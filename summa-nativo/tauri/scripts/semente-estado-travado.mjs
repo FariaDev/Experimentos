@@ -1,176 +1,117 @@
 // @ts-check
-/* Estado travado compartilhado dos pares fiel 1.5.3 × porte Tauri.
-   Único lugar que grava sementes de estado de par no harness. Cada preset
-   recebe o instante por parâmetro (nunca Date.now aqui) e grava o MESMO
-   estado de dados dos dois lados; o hash é o sha256 do JSON canônico da
-   projeção de dados (sem tema/bounds/voláteis). */
+/* Estado travado compartilhado dos pares fiel 1.5.3 × porte Tauri e presets
+   legados dos roteiros migrados. Único lugar que grava sementes de estado de
+   par no harness. Cada função recebe o instante por parâmetro (nunca Date.now
+   aqui) e grava o MESMO estado de dados dos dois lados; o hash é o sha256 do
+   JSON canônico da projeção de dados (sem tema/bounds/voláteis). */
 import {createHash} from 'node:crypto';
-import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import {copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
-
 import reviewschedule from '../casca-real/src/generated/reviewschedule.core.js';
 import studystats from '../casca-real/src/generated/studystats.core.js';
-
 export const NOMES_ESTADO_TRAVADO = Object.freeze(['mesa-limpa', 'plano-congelado', 'plano-congelado-vazio', 'revisao-b7a', 'plano-com-prova-b11f6']);
 export const INSTANTE_CONGELADO_MS = Date.parse('2026-12-14T15:00:00.000Z');
 export const CURSO_ID = 'curso-b1';
 export const CURSO_ID_CONGELADO = 'curso-b1';
 /** Único formato de `pdf-notes.json` vazio nos dois lados. */
 export const TEXTO_PDF_NOTES_VAZIO = '{}\n';
-
 const SEGUNDOS_TIMER = 120;
 const UUID_SESSAO_SINTETICA = '00000000-0000-4000-8000-000000000001';
 const MARCADOR_PADRAO = 'Estudo (B.1)';
 const BOUNDS_PADRAO = Object.freeze({x: 40, y: 50, width: 1100, height: 700});
-
 /** O dia local como os dois motores calculam (`localDay` fiel). */
 export function diaLocalDe(segundos) {
   const off = new Date(segundos * 1000).getTimezoneOffset();
   return Number(studystats.dayNumber(Math.floor(segundos), Math.abs(off), off > 0));
 }
-
 function diaDoInstante(ms) {
   const desloc = new Date(ms).getTimezoneOffset();
   return Number(studystats.dayNumber(Math.floor(ms / 1000), Math.abs(desloc), desloc > 0));
 }
-
 /** O dia local do instante congelado (chave de hoje na loja). */
 export function diaCongelado(instanteMs = INSTANTE_CONGELADO_MS) {
   return diaDoInstante(instanteMs);
 }
-
 function montarSementeRevisao(defs) {
-  const reviewItens = defs.map((d) => ({
-    question: d.question, attempt: '', difficulty: '',
-    ref: {name: 'sintetico.pdf', page: 2, path: ''},
-  }));
-  const agendaItens = defs.map((d, i) => ({
-    ...reviewItens[i],
-    id: createHash('sha1')
-      .update(String(reviewschedule.keySource(d.question, 'sintetico.pdf', 2, '', '')))
-      .digest('hex').slice(0, 16),
-    active: true, createdAt: 0, due: d.due, interval: 1, reps: 1, lapses: 0,
-    lastResult: null, history: [],
-  }));
+  const reviewItens = defs.map((d) => ({question: d.question, attempt: '', difficulty: '', ref: {name: 'sintetico.pdf', page: 2, path: ''}}));
+  const agendaItens = defs.map((d, i) => ({...reviewItens[i], id: createHash('sha1').update(String(reviewschedule.keySource(d.question, 'sintetico.pdf', 2, '', ''))).digest('hex').slice(0, 16),
+    active: true, createdAt: 0, due: d.due, interval: 1, reps: 1, lapses: 0, lastResult: null, history: []}));
   return {reviewStore: {[CURSO_ID]: reviewItens}, scheduleStore: {version: 1, courses: {[CURSO_ID]: {items: agendaItens}}}};
 }
-
 /** Semente B7a: 4 itens com due -1/0/+1/+3 no dia local do instante dado. */
 export function sementeRevisao(instanteMs = INSTANTE_CONGELADO_MS) {
   const hoje = diaLocalDe(Math.floor(instanteMs / 1000));
-  const defs = [
-    {question: 'O que o teorema garante?', due: hoje - 1},
-    {question: 'Qual é a derivada de x^2?', due: hoje},
-    {question: 'Quando uma matriz é diagonalizável?', due: hoje + 1},
-    {question: 'O que é uma série convergente?', due: hoje + 3},
-  ];
+  const defs = [{question: 'O que o teorema garante?', due: hoje - 1}, {question: 'Qual é a derivada de x^2?', due: hoje},
+    {question: 'Quando uma matriz é diagonalizável?', due: hoje + 1}, {question: 'O que é uma série convergente?', due: hoje + 3}];
   return {...montarSementeRevisao(defs), vencendoHoje: 2, hoje};
 }
-
 /** Mesa limpa: um item vencendo só daqui a `diasFuturos` dias. */
 export function sementeRevisaoFutura(diasFuturos = 30, instanteMs = INSTANTE_CONGELADO_MS) {
   const hoje = diaLocalDe(Math.floor(instanteMs / 1000));
   const due = hoje + diasFuturos;
-  return {
-    ...montarSementeRevisao([{question: 'O que o teorema garante?', due}]),
-    vencendoHoje: 0, hoje, due,
-  };
+  return {...montarSementeRevisao([{question: 'O que o teorema garante?', due}]), vencendoHoje: 0, hoje, due};
 }
-
 /** Grava review.json/review-schedule.json em `dir` (cria a pasta). */
 export function escreverSementeRevisao(dir, semente) {
   mkdirSync(dir, {recursive: true});
   writeFileSync(path.join(dir, 'review.json'), `${JSON.stringify(semente.reviewStore, null, 1)}\n`);
   writeFileSync(path.join(dir, 'review-schedule.json'), `${JSON.stringify(semente.scheduleStore, null, 1)}\n`);
 }
-
 /** O `studyPlan` limpo: uma tarefa só, marcada e sem texto. */
 export function planoLimpo() {
   return {tasks: [{id: 'tarefa-mesa-limpa', text: '', done: true, pdf: '', page: 0}], notes: '', exams: [], examDismissedOn: ''};
 }
-
 /** Grava a revisão de mesa limpa em `dirEstudo` e devolve o plano limpo. */
 export function escreverSementeMesaLimpa(dirEstudo, instanteMs = INSTANTE_CONGELADO_MS) {
   const semente = sementeRevisaoFutura(30, instanteMs);
   escreverSementeRevisao(dirEstudo, semente);
   return {plano: planoLimpo(), hoje: semente.hoje, due: semente.due};
 }
-
 function dataLocalDe(ms) {
   const d = new Date(ms);
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${mm}-${dd}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
-
 /** Plano congelado normal ou vazio, com a prova em +3 dias do instante. */
 export function planoCongelado(cena = 'normal', instanteMs = INSTANTE_CONGELADO_MS) {
-  if (cena === 'vazio') {
-    return {tasks: [], notes: 'Notas sintéticas do plano vazio.', exams: [], examDismissedOn: ''};
-  }
-  return {
-    tasks: [
-      {id: 'tarefa-b7-1', text: 'Ler o capítulo 1 do livro sintético', done: true, pdf: '', page: 1},
-      {id: 'tarefa-b7-2', text: 'Fazer o exercício 1.2 (f(3))', done: false, pdf: '', page: 3},
-      {id: 'tarefa-b7-3', text: 'Revisar limites e continuidade', done: false, pdf: '', page: 2},
-    ],
-    notes: 'Plano sintético da prova B.7.',
-    exams: [{id: 'prova-b7-1', date: dataLocalDe(instanteMs + 3 * 24 * 60 * 60 * 1000), name: 'Simulado sintético B.7'}],
-    examDismissedOn: '',
-  };
+  if (cena === 'vazio') return {tasks: [], notes: 'Notas sintéticas do plano vazio.', exams: [], examDismissedOn: ''};
+  return {tasks: [
+    {id: 'tarefa-b7-1', text: 'Ler o capítulo 1 do livro sintético', done: true, pdf: '', page: 1},
+    {id: 'tarefa-b7-2', text: 'Fazer o exercício 1.2 (f(3))', done: false, pdf: '', page: 3},
+    {id: 'tarefa-b7-3', text: 'Revisar limites e continuidade', done: false, pdf: '', page: 2},
+  ], notes: 'Plano sintético da prova B.7.', exams: [{id: 'prova-b7-1', date: dataLocalDe(instanteMs + 3 * 24 * 60 * 60 * 1000), name: 'Simulado sintético B.7'}], examDismissedOn: ''};
 }
-
 function planoComProvaB11f6(instanteMs) {
-  return {
-    tasks: [{id: 'tarefa-b11f6', text: 'Revisar derivadas', done: false, pdf: '', page: 0}], notes: '',
-    exams: [{id: 'prova-b11f6', date: dataLocalDe(instanteMs + 3 * 24 * 60 * 60 * 1000), name: 'Simulado B.11f6'}], examDismissedOn: '',
-  };
+  return {tasks: [{id: 'tarefa-b11f6', text: 'Revisar derivadas', done: false, pdf: '', page: 0}], notes: '',
+    exams: [{id: 'prova-b11f6', date: dataLocalDe(instanteMs + 3 * 24 * 60 * 60 * 1000), name: 'Simulado B.11f6'}], examDismissedOn: ''};
 }
-
 /** A loja `study-stats.json` congelada (objeto novo a cada chamada). */
 export function montarStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS) {
   const hoje = diaDoInstante(instanteMs);
   const activity = {};
   const segundosPorDia = [1800, 2700, 1200, 3600, 900, 2400];
-  for (let i = 0; i < 6; i++) {
-    activity[String(hoje - i)] = {[CURSO_ID_CONGELADO]: {seconds: segundosPorDia[i], sessions: 1 + (i % 3)}};
-  }
-  const prompts = Array.from({length: 4}, (_, i) => ({
-    id: `semente-b7-${i}`, day: hoje - i, courseId: CURSO_ID_CONGELADO,
-    engine: 'opencode', model: 'fake-opencode', attempt: 1,
-  }));
-  const timer = {
-    running: true, idle: false, held: false, courseId: CURSO_ID_CONGELADO,
-    startedAt: instanteMs - SEGUNDOS_TIMER * 1000, seconds: SEGUNDOS_TIMER, lastSession: null,
-  };
-  return {
-    version: 1, activity, prompts, usage: {},
-    meta: {
-      createdAt: Math.floor((instanteMs - 6 * 24 * 60 * 60 * 1000) / 1000),
-      activeAt: Math.floor(instanteMs / 1000), resetAt: 0, frozen: true,
-      beats: {[CURSO_ID_CONGELADO]: 0}, timer,
-      boot: {id: '', at: 0}, seen: [], seenStable: [],
-    },
-  };
+  for (let i = 0; i < 6; i++) activity[String(hoje - i)] = {[CURSO_ID_CONGELADO]: {seconds: segundosPorDia[i], sessions: 1 + (i % 3)}};
+  const prompts = Array.from({length: 4}, (_, i) => ({id: `semente-b7-${i}`, day: hoje - i, courseId: CURSO_ID_CONGELADO,
+    engine: 'opencode', model: 'fake-opencode', attempt: 1}));
+  const timer = {running: true, idle: false, held: false, courseId: CURSO_ID_CONGELADO,
+    startedAt: instanteMs - SEGUNDOS_TIMER * 1000, seconds: SEGUNDOS_TIMER, lastSession: null};
+  return {version: 1, activity, prompts, usage: {}, meta: {
+    createdAt: Math.floor((instanteMs - 6 * 24 * 60 * 60 * 1000) / 1000), activeAt: Math.floor(instanteMs / 1000),
+    resetAt: 0, frozen: true, beats: {[CURSO_ID_CONGELADO]: 0}, timer, boot: {id: '', at: 0}, seen: [], seenStable: [],
+  }};
 }
-
 export function textoStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS) {
   return `${JSON.stringify(montarStoreStatsCongelado(instanteMs), null, 1)}\n`;
 }
-
 function canonizar(valor) {
   if (valor === null || typeof valor !== 'object') {
     if (valor === undefined) return 'null';
     if (typeof valor === 'number' && !Number.isFinite(valor)) return 'null';
     return JSON.stringify(valor);
   }
-  if (Array.isArray(valor)) {
-    return `[${valor.map((item) => canonizar(item === undefined ? null : item)).join(',')}]`;
-  }
+  if (Array.isArray(valor)) return `[${valor.map((item) => canonizar(item === undefined ? null : item)).join(',')}]`;
   const chaves = Object.keys(valor).filter((chave) => valor[chave] !== undefined).sort();
   return `{${chaves.map((chave) => `${JSON.stringify(chave)}:${canonizar(valor[chave])}`).join(',')}}`;
 }
-
 /** sha256 hex do JSON canônico (chaves ordenadas, sem espaços, UTF-8). */
 export function hashEstadoDados(projecao) {
   if (!projecao || typeof projecao !== 'object' || Array.isArray(projecao)) {
@@ -178,45 +119,29 @@ export function hashEstadoDados(projecao) {
   }
   return createHash('sha256').update(canonizar(projecao), 'utf8').digest('hex');
 }
-
 function lerJson(caminho) {
   if (!existsSync(caminho)) return null;
-  try {
-    return JSON.parse(readFileSync(caminho, 'utf8'));
-  } catch {
-    return {__ilegivel: true};
-  }
+  try { return JSON.parse(readFileSync(caminho, 'utf8')); } catch { return {__ilegivel: true}; }
 }
-
 function normalizarPlano(plano) {
   if (!plano || typeof plano !== 'object' || Array.isArray(plano)) return null;
-  const tasks = Array.isArray(plano.tasks) ? plano.tasks.map((t) => ({
-    id: String(t?.id ?? ''), text: String(t?.text ?? ''), done: !!t?.done, pdf: String(t?.pdf ?? ''), page: Number(t?.page ?? 0),
-  })) : [];
-  const exams = Array.isArray(plano.exams) ? plano.exams.map((e) => ({
-    id: String(e?.id ?? ''), date: String(e?.date ?? ''), name: String(e?.name ?? ''),
-  })) : [];
+  const tasks = Array.isArray(plano.tasks) ? plano.tasks.map((t) => ({id: String(t?.id ?? ''), text: String(t?.text ?? ''),
+    done: !!t?.done, pdf: String(t?.pdf ?? ''), page: Number(t?.page ?? 0)})) : [];
+  const exams = Array.isArray(plano.exams) ? plano.exams.map((e) => ({id: String(e?.id ?? ''), date: String(e?.date ?? ''), name: String(e?.name ?? '')})) : [];
   return {tasks, notes: String(plano.notes ?? ''), exams, examDismissedOn: String(plano.examDismissedOn ?? '')};
 }
-
 function normalizarStats(stats) {
   if (!stats || typeof stats !== 'object' || Array.isArray(stats)) return null;
   const meta = stats.meta && typeof stats.meta === 'object' ? stats.meta : {};
   const t = meta.timer && typeof meta.timer === 'object' ? meta.timer : {};
-  const timer = {
-    running: t.running ?? null, idle: t.idle ?? null, held: t.held ?? null,
-    courseId: t.courseId ?? null, startedAt: t.startedAt ?? null, seconds: t.seconds ?? null, lastSession: t.lastSession ?? null,
-  };
-  return {
-    version: stats.version ?? null, activity: stats.activity ?? {}, prompts: stats.prompts ?? [], usage: stats.usage ?? {},
-    meta: {createdAt: meta.createdAt ?? null, resetAt: meta.resetAt ?? null, frozen: meta.frozen ?? null, timer},
-  };
+  const timer = {running: t.running ?? null, idle: t.idle ?? null, held: t.held ?? null,
+    courseId: t.courseId ?? null, startedAt: t.startedAt ?? null, seconds: t.seconds ?? null, lastSession: t.lastSession ?? null};
+  return {version: stats.version ?? null, activity: stats.activity ?? {}, prompts: stats.prompts ?? [], usage: stats.usage ?? {},
+    meta: {createdAt: meta.createdAt ?? null, resetAt: meta.resetAt ?? null, frozen: meta.frozen ?? null, timer}};
 }
-
 function sha256Texto(texto) {
   return createHash('sha256').update(texto).digest('hex');
 }
-
 function arquivosSob(raiz) {
   if (!existsSync(raiz)) return [];
   const encontrados = [];
@@ -231,111 +156,81 @@ function arquivosSob(raiz) {
   }
   return encontrados.sort();
 }
-
 function digestPasta(raiz) {
   if (!existsSync(raiz) || !statSync(raiz).isDirectory()) return null;
-  const arquivos = arquivosSob(raiz).map((rel) => ({
-    caminho: rel, sha256: sha256Texto(readFileSync(path.join(raiz, ...rel.split('/'))).toString('base64')),
-  }));
+  const arquivos = arquivosSob(raiz).map((rel) => ({caminho: rel,
+    sha256: sha256Texto(readFileSync(path.join(raiz, ...rel.split('/'))).toString('base64'))}));
   /* Lista de arquivos, não projeção: hashEstadoDados recusa array (achado na captura real 17/12, livros/ do porte). */
   return createHash('sha256').update(canonizar(arquivos), 'utf8').digest('hex');
 }
-
 function lerNotas(pastaCurso) {
   const dir = pastaCurso ? path.join(pastaCurso, 'Notas') : '';
   if (!dir || !existsSync(dir)) return [];
-  return arquivosSob(dir)
-    .filter((rel) => rel.endsWith('.md'))
-    .map((rel) => ({caminho: rel, sha256: sha256Texto(readFileSync(path.join(dir, ...rel.split('/')), 'utf8'))}));
+  return arquivosSob(dir).filter((rel) => rel.endsWith('.md')).map((rel) => ({
+    caminho: rel, sha256: sha256Texto(readFileSync(path.join(dir, ...rel.split('/')), 'utf8'))}));
 }
-
 function normalizarSessoes(sessoes) {
   if (!Array.isArray(sessoes) || sessoes.length === 0) return null;
   return sessoes.map((s) => ({engine: String(s?.engine ?? ''), started: Number(s?.started ?? 0), preview: String(s?.preview ?? '')}));
 }
-
 function sessoesDoFiel(raiz, desk) {
   const caminhoSessao = typeof desk?.session === 'string' ? desk.session : '';
   if (!caminhoSessao) return null;
   const descriptor = lerJson(caminhoSessao);
-  if (!descriptor || typeof descriptor !== 'object') return null;
-  return normalizarSessoes([descriptor]);
+  return descriptor && typeof descriptor === 'object' ? normalizarSessoes([descriptor]) : null;
 }
-
 function sessoesDoPorte(raiz) {
   const loja = lerJson(path.join(raiz, 'estudo', 'tutor-sessoes.json'));
-  if (!loja || typeof loja !== 'object') return null;
-  return normalizarSessoes(loja.sessions);
+  return loja && typeof loja === 'object' ? normalizarSessoes(loja.sessions) : null;
 }
-
 function projetarFiel(raiz) {
   const desk = lerJson(path.join(raiz, 'desk.json')) || {};
   const config = lerJson(path.join(raiz, 'config.json')) || {};
   const cursoId = String(desk.courseId ?? config.courses?.[0]?.id ?? CURSO_ID);
-  const plano = desk.studyPlan ?? desk.courseStates?.[cursoId]?.studyPlan
-    ?? desk.courseStates?.[cursoId]?.state?.studyPlan ?? null;
+  const plano = desk.studyPlan ?? desk.courseStates?.[cursoId]?.studyPlan ?? desk.courseStates?.[cursoId]?.state?.studyPlan ?? null;
   const pastaCurso = config.courses?.[0]?.path ? String(config.courses[0].path) : '';
-  return {
-    versao: 1, cursoId, studyPlan: normalizarPlano(plano),
+  return {versao: 1, cursoId, studyPlan: normalizarPlano(plano),
     review: lerJson(path.join(raiz, 'review.json')), reviewSchedule: lerJson(path.join(raiz, 'review-schedule.json')),
     pdfNotes: lerJson(path.join(raiz, 'pdf-notes.json')), studyStats: normalizarStats(lerJson(path.join(raiz, 'study-stats.json'))),
     cards: lerJson(path.join(raiz, 'cards.json')), tutorSessoes: sessoesDoFiel(raiz, desk),
-    notas: lerNotas(pastaCurso), livrosDigest: digestPasta(path.join(raiz, 'livros')),
-  };
+    notas: lerNotas(pastaCurso), livrosDigest: digestPasta(path.join(raiz, 'livros'))};
 }
-
 function projetarPorte(raiz) {
   const estado = lerJson(path.join(raiz, 'estado.json')) || {};
   const config = lerJson(path.join(raiz, 'config.json')) || {};
   const cursoId = String(estado.courseId ?? config.courses?.[0]?.id ?? CURSO_ID);
   const estudo = path.join(raiz, 'estudo');
   const pastaCurso = config.courses?.[0]?.path ? String(config.courses[0].path) : '';
-  return {
-    versao: 1, cursoId, studyPlan: normalizarPlano(estado.studyPlan),
+  return {versao: 1, cursoId, studyPlan: normalizarPlano(estado.studyPlan),
     review: lerJson(path.join(estudo, 'review.json')), reviewSchedule: lerJson(path.join(estudo, 'review-schedule.json')),
     pdfNotes: lerJson(path.join(estudo, 'pdf-notes.json')), studyStats: normalizarStats(lerJson(path.join(estudo, 'study-stats.json'))),
     cards: lerJson(path.join(estudo, 'cards.json')), tutorSessoes: sessoesDoPorte(raiz),
-    notas: lerNotas(pastaCurso), livrosDigest: digestPasta(path.join(raiz, 'livros')),
-  };
+    notas: lerNotas(pastaCurso), livrosDigest: digestPasta(path.join(raiz, 'livros'))};
 }
-
 function projetarEstado(lado, raiz) {
   return lado === 'fiel' ? projetarFiel(raiz) : projetarPorte(raiz);
 }
-
-function exigirOpcao(condicao, mensagem) {
-  if (!condicao) throw new Error(mensagem);
-}
-
+function exigirOpcao(condicao, mensagem) { if (!condicao) throw new Error(mensagem); }
 function rotuloDe(ms) {
   const d = new Date(ms);
   const pad2 = (n) => String(n).padStart(2, '0');
   return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
-
 function gravarJson(caminho, valor, espacos = 2) {
   mkdirSync(path.dirname(caminho), {recursive: true});
   writeFileSync(caminho, `${JSON.stringify(valor, null, espacos)}\n`);
 }
-
 function prepararPreset(nome, opcoes) {
   const instanteMs = Number.isFinite(opcoes.instanteMs) ? Number(opcoes.instanteMs) : INSTANTE_CONGELADO_MS;
-  if (nome === 'mesa-limpa') {
-    return {instanteMs, plano: planoLimpo(), review: sementeRevisaoFutura(30, instanteMs), stats: false};
-  }
+  if (nome === 'mesa-limpa') return {instanteMs, plano: planoLimpo(), review: sementeRevisaoFutura(30, instanteMs), stats: false};
   if (nome === 'plano-congelado' || nome === 'plano-congelado-vazio') {
     const cena = nome === 'plano-congelado-vazio' ? 'vazio' : (opcoes.cena || 'normal');
     return {instanteMs, plano: planoCongelado(cena, instanteMs), review: sementeRevisao(instanteMs), stats: true};
   }
-  if (nome === 'revisao-b7a') {
-    return {instanteMs, plano: planoLimpo(), review: sementeRevisao(instanteMs), stats: false};
-  }
-  if (nome === 'plano-com-prova-b11f6') {
-    return {instanteMs, plano: planoComProvaB11f6(instanteMs), review: null, stats: false};
-  }
+  if (nome === 'revisao-b7a') return {instanteMs, plano: planoLimpo(), review: sementeRevisao(instanteMs), stats: false};
+  if (nome === 'plano-com-prova-b11f6') return {instanteMs, plano: planoComProvaB11f6(instanteMs), review: null, stats: false};
   throw new Error(`montarEstadoTravado: nome=${JSON.stringify(nome)}; esperado um de ${NOMES_ESTADO_TRAVADO.join(', ')}`);
 }
-
 function copiarFixtureLivros(raiz, fixture) {
   const origem = fixture && typeof fixture.livros === 'string' ? fixture.livros : '';
   if (!origem || !existsSync(origem)) return;
@@ -343,53 +238,38 @@ function copiarFixtureLivros(raiz, fixture) {
   rmSync(destino, {recursive: true, force: true});
   cpSync(origem, destino, {recursive: true});
 }
-
 function escreverConfigFiel(raiz, ctx) {
   const pastaCurso = path.resolve(raiz, ctx.pastaCurso);
   mkdirSync(path.join(pastaCurso, 'Notas'), {recursive: true});
-  gravarJson(path.join(raiz, 'config.json'), {
-    vaultPath: ctx.vaultPath ?? raiz,
-    courses: [{
-      id: ctx.cursoId, name: ctx.nomeCurso, path: pastaCurso, folder: pastaCurso, workspaceId: ctx.cursoId,
-      live: {structure: [{id: 'leitura-1', label: 'Enunciado', type: 'pdf'}]},
-    }],
-    desk: {panels: {[ctx.cursoId]: [{label: 'Enunciado', toggle: 'Formulário'}]}},
-  });
+  const curso = {id: ctx.cursoId, name: ctx.nomeCurso, path: pastaCurso, folder: pastaCurso, workspaceId: ctx.cursoId,
+    live: {structure: [{id: 'leitura-1', label: 'Enunciado', type: 'pdf'}]}};
+  gravarJson(path.join(raiz, 'config.json'), {vaultPath: ctx.vaultPath ?? raiz, courses: [curso],
+    desk: {panels: {[ctx.cursoId]: [{label: 'Enunciado', toggle: 'Formulário'}]}}});
   return pastaCurso;
 }
-
 function escreverConfigPorte(raiz, ctx) {
   const pastaCurso = path.resolve(raiz, ctx.pastaCurso);
   mkdirSync(pastaCurso, {recursive: true});
-  gravarJson(path.join(raiz, 'config.json'), {
-    vaultPath: '', runtimePath: raiz, piPath: '', claudePath: '', xournalPath: '', opencodePath: ctx.opencodePath ?? '',
-    courses: [{id: ctx.cursoId, name: ctx.nomeCurso, path: pastaCurso, color: '#graphite'}], hiddenCourses: [],
-  });
+  gravarJson(path.join(raiz, 'config.json'), {vaultPath: '', runtimePath: raiz, piPath: '', claudePath: '', xournalPath: '',
+    opencodePath: ctx.opencodePath ?? '', courses: [{id: ctx.cursoId, name: ctx.nomeCurso, path: pastaCurso, color: '#graphite'}], hiddenCourses: []});
   return pastaCurso;
 }
-
 function criarSessaoFiel(raiz, ctx) {
-  if (typeof ctx.criarSessao === 'function') {
-    return ctx.criarSessao({runtime: raiz, courseId: ctx.cursoId, engine: 'opencode'});
-  }
+  if (typeof ctx.criarSessao === 'function') return ctx.criarSessao({runtime: raiz, courseId: ctx.cursoId, engine: 'opencode'});
   if (typeof ctx.sessao === 'string' && ctx.sessao) return ctx.sessao;
   const dir = path.join(raiz, 'conversations');
   mkdirSync(dir, {recursive: true});
   const arquivo = path.join(dir, `opencode-${UUID_SESSAO_SINTETICA}.json`);
-  gravarJson(arquivo, {
-    schemaVersion: 1, engine: 'opencode', id: UUID_SESSAO_SINTETICA, nativeSessionId: null, nativeEstablished: false,
-    courseId: ctx.cursoId, started: ctx.instanteMs, preview: '',
-  });
+  gravarJson(arquivo, {schemaVersion: 1, engine: 'opencode', id: UUID_SESSAO_SINTETICA, nativeSessionId: null,
+    nativeEstablished: false, courseId: ctx.cursoId, started: ctx.instanteMs, preview: ''});
   return arquivo;
 }
-
 function escreverLojas(dir, ctx) {
   mkdirSync(dir, {recursive: true});
   if (ctx.review) escreverSementeRevisao(dir, ctx.review);
   if (ctx.pdfNotes) writeFileSync(path.join(dir, 'pdf-notes.json'), ctx.pdfNotes);
   if (ctx.stats) writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsCongelado(ctx.instanteMs));
 }
-
 function montarLadoFiel(raiz, ctx) {
   mkdirSync(path.join(raiz, 'config'), {recursive: true});
   mkdirSync(path.join(raiz, 'home'), {recursive: true});
@@ -397,40 +277,30 @@ function montarLadoFiel(raiz, ctx) {
   escreverLojas(raiz, ctx);
   const pastaCurso = escreverConfigFiel(raiz, ctx);
   const sessao = criarSessaoFiel(raiz, ctx);
-  const desk = {
-    courseId: ctx.cursoId, session: sessao, studyPlan: ctx.plano,
+  const desk = {courseId: ctx.cursoId, session: sessao, studyPlan: ctx.plano,
     courseStates: {[ctx.cursoId]: {session: sessao, sessions: [{path: sessao}], studyPlan: ctx.plano, state: {studyPlan: ctx.plano}}},
     theme: ctx.tema === 'escuro' ? 'dark' : 'light', uiLanguage: ctx.uiLanguage, bounds: ctx.bounds,
-    releaseNotesSeen: ctx.releaseNotesSeen, pdfs: [], ...ctx.extrasDesk,
-  };
+    releaseNotesSeen: ctx.releaseNotesSeen, pdfs: [], ...ctx.extrasDesk};
   gravarJson(path.join(raiz, 'desk.json'), desk);
   gravarJson(path.join(raiz, 'estado.json'), {theme: desk.theme, uiLanguage: ctx.uiLanguage, bounds: ctx.bounds, releaseNotesSeen: ctx.releaseNotesSeen, ...ctx.extrasEstado});
   return pastaCurso;
 }
-
 function montarLadoPorte(raiz, ctx) {
   mkdirSync(path.join(raiz, ctx.cursoId), {recursive: true});
   mkdirSync(path.join(raiz, 'dados'), {recursive: true});
   const estudo = path.join(raiz, 'estudo');
   escreverLojas(estudo, ctx);
   if (ctx.tutorSessoes) {
-    gravarJson(path.join(estudo, 'tutor-sessoes.json'), {
-      counter: 1, current: 'ses_local_1', selecao: null, resumos: {},
-      sessions: [{
-        id: 'ses_local_1', path: 'tutor/ses_local_1', label: rotuloDe(ctx.instanteMs), preview: '',
-        started: ctx.instanteMs, engine: 'opencode', origin: 'mesa', model: '', instruida: false,
-      }],
-    });
+    gravarJson(path.join(estudo, 'tutor-sessoes.json'), {counter: 1, current: 'ses_local_1', selecao: null, resumos: {},
+      sessions: [{id: 'ses_local_1', path: 'tutor/ses_local_1', label: rotuloDe(ctx.instanteMs), preview: '',
+        started: ctx.instanteMs, engine: 'opencode', origin: 'mesa', model: '', instruida: false}]});
   }
   const pastaCurso = escreverConfigPorte(raiz, ctx);
-  gravarJson(path.join(raiz, 'estado.json'), {
-    theme: ctx.tema === 'escuro' ? 'dark' : 'light', chatWidth: 390, pdfSplit: 0.5,
-    releaseNotesSeen: ctx.releaseNotesSeen, uiLanguage: ctx.uiLanguage, studyPlan: ctx.plano, ...ctx.extrasEstado,
-  });
+  gravarJson(path.join(raiz, 'estado.json'), {theme: ctx.tema === 'escuro' ? 'dark' : 'light', chatWidth: 390, pdfSplit: 0.5,
+    releaseNotesSeen: ctx.releaseNotesSeen, uiLanguage: ctx.uiLanguage, studyPlan: ctx.plano, ...ctx.extrasEstado});
   gravarJson(path.join(raiz, 'janela-limites.json'), ctx.bounds);
   return pastaCurso;
 }
-
 /** Monta o estado travado no lado pedido e devolve o hash lido do disco. @param {string} nome @param {Record<string, any>} opcoes */
 export function montarEstadoTravado(nome, opcoes = {}) {
   exigirOpcao(NOMES_ESTADO_TRAVADO.includes(nome), `montarEstadoTravado: nome=${JSON.stringify(nome)}; esperado um de ${NOMES_ESTADO_TRAVADO.join(', ')}`);
@@ -440,16 +310,12 @@ export function montarEstadoTravado(nome, opcoes = {}) {
   const tema = opcoes.tema === 'escuro' ? 'escuro' : 'claro';
   const cursoId = opcoes.cursoId ?? CURSO_ID;
   const nomeCurso = opcoes.nomeCurso ?? MARCADOR_PADRAO;
-  const ctx = {
-    ...preset, tema, cursoId, nomeCurso,
+  const ctx = {...preset, tema, cursoId, nomeCurso, vaultPath: opcoes.vaultPath, opencodePath: opcoes.opencodePath,
     pastaCurso: opcoes.pastaCurso ?? (opcoes.lado === 'fiel' ? nomeCurso : cursoId),
-    vaultPath: opcoes.vaultPath, opencodePath: opcoes.opencodePath,
-    sessao: opcoes.sessao, criarSessao: opcoes.criarSessao,
-    bounds: opcoes.bounds ?? BOUNDS_PADRAO, uiLanguage: opcoes.uiLanguage ?? 'pt-BR',
-    releaseNotesSeen: opcoes.releaseNotesSeen ?? '1.5.3',
+    sessao: opcoes.sessao, criarSessao: opcoes.criarSessao, bounds: opcoes.bounds ?? BOUNDS_PADRAO,
+    uiLanguage: opcoes.uiLanguage ?? 'pt-BR', releaseNotesSeen: opcoes.releaseNotesSeen ?? '1.5.3',
     extrasDesk: opcoes.extrasDesk ?? {}, extrasEstado: opcoes.extrasEstado ?? {},
-    pdfNotes: opcoes.pdfNotes ?? TEXTO_PDF_NOTES_VAZIO, tutorSessoes: opcoes.tutorSessoes ?? true,
-  };
+    pdfNotes: opcoes.pdfNotes ?? TEXTO_PDF_NOTES_VAZIO, tutorSessoes: opcoes.tutorSessoes ?? true};
   const raiz = path.resolve(opcoes.raiz);
   mkdirSync(raiz, {recursive: true});
   copiarFixtureLivros(raiz, opcoes.fixture);
@@ -458,7 +324,6 @@ export function montarEstadoTravado(nome, opcoes = {}) {
   const projecao = projetarEstado(opcoes.lado, raiz);
   return {nome, lado: opcoes.lado, raiz, hash: hashEstadoDados(projecao), arquivos: arquivosSob(raiz), estado: projecao};
 }
-
 /** Lê o disco depois do boot e confere o hash contra o declarado. @param {{nome: string, lado: string, raiz: string, hashDeclarado: string}} opcoes */
 export function conferirEstadoTravado({nome, lado, raiz, hashDeclarado}) {
   exigirOpcao(NOMES_ESTADO_TRAVADO.includes(nome), `conferirEstadoTravado: nome=${JSON.stringify(nome)}; esperado um de ${NOMES_ESTADO_TRAVADO.join(', ')}`);
@@ -466,9 +331,7 @@ export function conferirEstadoTravado({nome, lado, raiz, hashDeclarado}) {
   exigirOpcao(typeof raiz === 'string' && raiz !== '', `conferirEstadoTravado: raiz=${JSON.stringify(raiz)}; esperado caminho não vazio`);
   const divergencias = [];
   const arquivosObrigatorios = lado === 'fiel' ? ['desk.json', 'config.json'] : ['estado.json', 'config.json'];
-  for (const nomeArquivo of arquivosObrigatorios) {
-    if (!existsSync(path.join(raiz, nomeArquivo))) divergencias.push(`arquivo ausente: ${nomeArquivo}`);
-  }
+  for (const nomeArquivo of arquivosObrigatorios) if (!existsSync(path.join(raiz, nomeArquivo))) divergencias.push(`arquivo ausente: ${nomeArquivo}`);
   const projecao = projetarEstado(lado, raiz);
   const hash = hashEstadoDados(projecao);
   if (typeof hashDeclarado !== 'string' || hashDeclarado === '') {
@@ -478,21 +341,159 @@ export function conferirEstadoTravado({nome, lado, raiz, hashDeclarado}) {
   }
   return {hash, ok: divergencias.length === 0, hashDeclarado, divergencias};
 }
-
-/**
- * Metadado do par que o comparador exige: o hash declarado (o do estado
- * montado) e o hash conferido no disco de cada lado no momento da foto.
- * `valido` só é true se os dois lados conferiram com o declarado.
- * @param {string} estado
- * @param {{hashDeclarado: string, conferencia?: {hash: string, ok: boolean} | null}} ladoFiel
- * @param {{conferencia?: {hash: string, ok: boolean} | null}} ladoPorte
- */
+/** Metadado do par: hash declarado + hashes conferidos no disco dos dois lados; `valido` exige os dois conferindo. */
 export function metadadoDoPar(estado, ladoFiel, ladoPorte) {
-  return {
-    estado,
-    hashDeclarado: ladoFiel.hashDeclarado,
-    hashFiel: ladoFiel.conferencia?.hash ?? null,
-    hashPorte: ladoPorte.conferencia?.hash ?? null,
-    valido: !!(ladoFiel.conferencia?.ok && ladoPorte.conferencia?.ok),
+  return {estado, hashDeclarado: ladoFiel.hashDeclarado, hashFiel: ladoFiel.conferencia?.hash ?? null,
+    hashPorte: ladoPorte.conferencia?.hash ?? null, valido: !!(ladoFiel.conferencia?.ok && ladoPorte.conferencia?.ok)};
+}
+/* Presets legados dos roteiros B.3/B.4/B.5/B.6/B.9/G4 e dos portes B.6/B.8/G4:
+   preservam byte a byte o runtime de antes da migração. A sessão nativa vem de
+   `criarSessao` (módulo de conversas copiado); sem callback cai no descritor
+   determinístico com `instanteMs`. */
+const CURSO_ESTUDO_B1 = 'curso-estudo-b1';
+const MARCADOR_ESTUDO_B1 = 'Estudo (B.1)';
+function criarSessaoLegada(raiz, cursoId, instanteMs, criarSessao) {
+  if (typeof criarSessao === 'function') return criarSessao({runtime: raiz, courseId: cursoId, engine: 'opencode'});
+  const dir = path.join(raiz, 'conversations');
+  mkdirSync(dir, {recursive: true});
+  const arquivo = path.join(dir, `opencode-${UUID_SESSAO_SINTETICA}.json`);
+  const started = Number.isFinite(instanteMs) ? instanteMs : INSTANTE_CONGELADO_MS;
+  writeFileSync(arquivo, JSON.stringify({schemaVersion: 1, engine: 'opencode', id: UUID_SESSAO_SINTETICA,
+    nativeSessionId: null, nativeEstablished: false, courseId: cursoId, started, preview: ''}));
+  return arquivo;
+}
+function configCursoB1(raiz, pastaCurso, estrutura, paineis) {
+  const curso = {id: CURSO_ESTUDO_B1, name: MARCADOR_ESTUDO_B1, path: pastaCurso, folder: pastaCurso,
+    workspaceId: CURSO_ESTUDO_B1, live: {structure: estrutura}};
+  return {vaultPath: raiz, courses: [curso], desk: {panels: {[CURSO_ESTUDO_B1]: paineis}}};
+}
+function deskEstudoB1(sessao, tema, uiLanguage, pdfs, extras = {}) {
+  const curso = {session: sessao, sessions: [{path: sessao}]};
+  return {courseId: CURSO_ESTUDO_B1, session: sessao, courseStates: {[CURSO_ESTUDO_B1]: curso}, theme: tema === 'escuro' ? 'dark' : 'light', uiLanguage, ...extras, pdfs};
+}
+/** Runtime fiel da matéria Estudo (B.1) com PDF sintético (B.3/B.4/B.6/G4). */
+export function montarRuntimeEstudoB1(opcoes = {}) {
+  const {raiz, tema = 'claro', idioma = 'pt', pdfOrigem, pdfObrigatorio = false,
+    releaseNotesSeen, limparRaiz = false, instanteMs = INSTANTE_CONGELADO_MS, criarSessao} = opcoes;
+  if (typeof raiz !== 'string' || raiz === '') throw new Error(`montarRuntimeEstudoB1: raiz=${JSON.stringify(raiz)}; esperado caminho não vazio`);
+  if (limparRaiz === true) rmSync(raiz, {recursive: true, force: true});
+  const pastaCurso = path.join(raiz, MARCADOR_ESTUDO_B1);
+  for (const dir of ['config', MARCADOR_ESTUDO_B1, 'home', 'tmp']) mkdirSync(path.join(raiz, dir), {recursive: true});
+  const pdfCopiado = path.join(pastaCurso, 'sintetico-1000.pdf');
+  if (!existsSync(pdfCopiado) && (pdfObrigatorio || existsSync(pdfOrigem))) copyFileSync(pdfOrigem, pdfCopiado);
+  const estrutura = [{id: 'leitura-1', label: 'Enunciado', type: 'pdf'}];
+  const paineis = [{label: 'Enunciado', document: 'sintetico-1000.pdf', page: 1}, {label: 'Formulário & apoio', toggle: 'Formulário'}];
+  gravarJson(path.join(raiz, 'config.json'), configCursoB1(raiz, pastaCurso, estrutura, paineis), 2);
+  const sessao = criarSessaoLegada(raiz, CURSO_ESTUDO_B1, instanteMs, criarSessao);
+  const extras = releaseNotesSeen === undefined ? {} : {releaseNotesSeen};
+  const desk = deskEstudoB1(sessao, tema, idioma === 'en' ? 'en' : 'pt-BR', [{path: pdfCopiado, page: 1}], extras);
+  gravarJson(path.join(raiz, 'desk.json'), desk, 2);
+  return desk;
+}
+/** Runtime fiel da B.5: painel vazio, matéria com aba de chat, sem PDF. */
+export function montarRuntimeEstudoB1Chat(opcoes = {}) {
+  const {raiz, tema = 'claro', instanteMs = INSTANTE_CONGELADO_MS, criarSessao} = opcoes;
+  if (typeof raiz !== 'string' || raiz === '') throw new Error(`montarRuntimeEstudoB1Chat: raiz=${JSON.stringify(raiz)}; esperado caminho não vazio`);
+  if (existsSync(path.join(raiz, 'desk.json'))) return {montado: false, desk: null};
+  const pastaCurso = path.join(raiz, MARCADOR_ESTUDO_B1);
+  for (const dir of ['config', MARCADOR_ESTUDO_B1, 'home', 'tmp']) mkdirSync(path.join(raiz, dir), {recursive: true});
+  const estrutura = [{id: 'chat', label: 'Sessão', type: 'chat'}];
+  const paineis = [{label: 'Enunciado', empty: true}, {label: 'Formulário & apoio', toggle: 'Formulário'}];
+  gravarJson(path.join(raiz, 'config.json'), configCursoB1(raiz, pastaCurso, estrutura, paineis), 2);
+  const sessao = criarSessaoLegada(raiz, CURSO_ESTUDO_B1, instanteMs, criarSessao);
+  const desk = deskEstudoB1(sessao, tema, 'pt-BR', []);
+  gravarJson(path.join(raiz, 'desk.json'), desk, 2);
+  return {montado: true, desk};
+}
+function textoPdfMinimoB9() {
+  const objetos = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    '<< /Length 44 >>\nstream\nBT /F1 24 Tf 72 720 Td (B9) Tj ET\nendstream', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  let pdf = '%PDF-1.4\n';
+  const desloc = [];
+  objetos.forEach((corpo, i) => { desloc.push(pdf.length); pdf += `${i + 1} 0 obj\n${corpo}\nendobj\n`; });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objetos.length + 1}\n0000000000 65535 f \n`;
+  for (const d of desloc) pdf += `${String(d).padStart(10, '0')} 00000 n \n`;
+  pdf += `trailer\n<< /Size ${objetos.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return pdf;
+}
+/** Runtime fiel da B.9: curso-b9, PDF mínimo sintético e releaseNotesSeen/cena. */
+export function montarRuntimeEstudoB9(opcoes = {}) {
+  const {raiz, base, tema = 'claro', cenario = 'novidades', instanteMs = INSTANTE_CONGELADO_MS, criarSessao} = opcoes;
+  if (typeof raiz !== 'string' || raiz === '' || typeof base !== 'string' || base === '') {
+    throw new Error(`montarRuntimeEstudoB9: raiz=${JSON.stringify(raiz)} base=${JSON.stringify(base)}; esperado caminhos não vazios`);
+  }
+  const cursoId = 'curso-b9';
+  const cursoPasta = path.join(raiz, cursoId);
+  mkdirSync(cursoPasta, {recursive: true});
+  const pdf = path.join(cursoPasta, 'sintetico-b9.pdf');
+  const textoPdf = textoPdfMinimoB9();
+  writeFileSync(pdf, textoPdf);
+  writeFileSync(path.join(base, 'soltado-b9.pdf'), textoPdf);
+  const curso = {id: cursoId, name: 'Estudo (B.9)', path: cursoPasta, folder: cursoPasta, workspaceId: cursoId,
+    live: {structure: [{id: 'leitura-1', label: 'Enunciado', type: 'pdf'}]}};
+  gravarJson(path.join(raiz, 'config.json'), {vaultPath: raiz, courses: [curso],
+    desk: {panels: {[cursoId]: [{label: 'Enunciado', document: 'sintetico-b9.pdf', page: 1}]}}}, 2);
+  const sessao = criarSessaoLegada(raiz, cursoId, instanteMs, criarSessao);
+  const desk = {
+    courseId: cursoId, session: sessao, courseStates: {[cursoId]: {session: sessao, sessions: [{path: sessao}]}},
+    theme: tema === 'escuro' ? 'dark' : 'light', uiLanguage: 'pt-BR', pdfs: [{path: pdf, page: 1}],
+    releaseNotesSeen: cenario === 'novidades' ? '1.4.0' : '1.5.3',
+    ...(cenario === 'janela' ? {bounds: {x: 240, y: 120, width: 1300, height: 860}} : {}),
   };
+  gravarJson(path.join(raiz, 'desk.json'), desk, 2);
+  return desk;
+}
+/** Porte B.6: copia o PDF sintético para `<raiz>/dados` quando a origem existe. */
+export function prepararPdfPorteB6({raiz, pdfOrigem}) {
+  mkdirSync(path.join(raiz, 'dados'), {recursive: true});
+  const pdfNaPasta = path.join(raiz, 'dados', 'sintetico-1000.pdf');
+  if (!existsSync(pdfNaPasta) && existsSync(pdfOrigem)) copyFileSync(pdfOrigem, pdfNaPasta);
+}
+/** Porte B.6 cenário virgem: limites da janela e idioma pt-BR (JSON compacto). */
+export function montarRuntimeVirgemPorteB6({raiz, largura = 1200}) {
+  gravarJson(path.join(raiz, 'janela-limites.json'), {x: 40, y: 50, width: largura, height: 700}, 0);
+  gravarJson(path.join(raiz, 'estado.json'), {uiLanguage: 'pt-BR'}, 0);
+}
+/** Porte B.6 cenário config: espelha desk.json da origem em estado.json ou grava config mínimo. */
+export function montarRuntimeConfigPorteB6({raiz, tema = 'claro', origem = '', marcador = MARCADOR_ESTUDO_B1}) {
+  if (origem) {
+    cpSync(origem, raiz, {recursive: true});
+    const caminhoDesk = path.join(raiz, 'desk.json');
+    if (!existsSync(caminhoDesk)) return null;
+    const desk = JSON.parse(readFileSync(caminhoDesk, 'utf8'));
+    gravarJson(path.join(raiz, 'estado.json'), {...desk,
+      theme: typeof desk.theme === 'string' ? desk.theme : (tema === 'escuro' ? 'dark' : 'light'),
+      uiLanguage: typeof desk.uiLanguage === 'string' ? desk.uiLanguage : 'pt-BR'}, 0);
+    return null;
+  }
+  const pastaCurso = path.join(raiz, 'curso-b6');
+  mkdirSync(pastaCurso, {recursive: true});
+  gravarJson(path.join(raiz, 'config.json'), {vaultPath: '', runtimePath: raiz, piPath: '', claudePath: '',
+    xournalPath: '', opencodePath: '', courses: [{id: 'curso-b6', name: marcador, path: pastaCurso, color: '#graphite'}], hiddenCourses: []}, 0);
+  gravarJson(path.join(raiz, 'estado.json'), {theme: tema === 'escuro' ? 'dark' : 'light', chatWidth: 390, pdfSplit: 0.5,
+    releaseNotesSeen: '1.5.3', uiLanguage: 'pt-BR'}, 0);
+  return null;
+}
+/** Porte B.8: copia o runtime B.7 (ou repõe do zero) para a pasta da semente. */
+export function prepararRuntimeB7Porte({origem, destino, forcar = false}) {
+  if (forcar === true) {
+    rmSync(destino, {recursive: true, force: true});
+    cpSync(origem, destino, {recursive: true});
+    return {resetou: true, copiou: false};
+  }
+  if (existsSync(path.join(destino, 'config.json'))) return {resetou: false, copiou: false};
+  if (!existsSync(origem)) throw new Error(`semente B.7 não achada em ${JSON.stringify(origem)}; esperado runtime semeado em casca-b7-prova/virgem`);
+  cpSync(origem, destino, {recursive: true});
+  return {resetou: false, copiou: true};
+}
+/** Porte G4: copia o runtime fiel e espelha desk.json em estado.json (tema/idioma/novidades). */
+export function montarEspelhoPorteG4({origem, destino, tema = 'claro', cenario = 'paleta'}) {
+  cpSync(origem, destino, {recursive: true});
+  const caminhoDesk = path.join(destino, 'desk.json');
+  const desk = existsSync(caminhoDesk) ? JSON.parse(readFileSync(caminhoDesk, 'utf8')) : {};
+  const estado = {...desk, theme: tema === 'escuro' ? 'dark' : 'light', uiLanguage: 'pt-BR', releaseNotesSeen: cenario === 'novidades' ? '1.4.0' : '1.5.3'};
+  gravarJson(path.join(destino, 'estado.json'), estado, 2);
+  return estado;
 }
