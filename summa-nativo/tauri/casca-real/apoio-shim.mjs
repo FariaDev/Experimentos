@@ -5,6 +5,7 @@
    para ele caber no teto de linhas. Funções de fiação: quem chama entra
    por parâmetro. */
 import {providerView} from './src/opencode-providers-state.mjs';
+import {describeReceived as descreverRecebidoFiel} from './src/error-detail.mjs';
 import {converterHistoricoTutor, historicoVisivelDoPayload, idDoFioDeMensagem, lerHistoricoVisivelTutor, mensagemTutor, rotuloDataHoraTutor, tituloSessaoServidorTutor} from './tutor-fake.mjs';
 import {MSG_COMPACTACAO_INCONFIRMADA, MSG_COMPACTACAO_OCUPADA, MSG_COMPACTACAO_RECUSADA, classificarRespostaHttp} from './tutor-falhas.mjs';
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
@@ -589,6 +590,7 @@ export async function publicarInstrucoesTutor({tutorHttp, serverId, texto, regis
  *   usoTutor: () => Promise<any>, metaTutor: (m: Array<Record<string, any>>) => Record<string, unknown> | Promise<Record<string, unknown>>,
  *   tradutorTutor: any, emitirParaRenderer: (evento: Record<string, unknown>) => void,
  *   estadoEnviosTutor?: {emCurso: number}, configurandoTutor?: () => boolean,
+ *   dialogosPendentes?: Set<string>,
  *   estaEntregaIncerta?: () => boolean | Promise<boolean>, marcarEntregaIncerta?: () => void | Promise<void>,
  *   geracaoServe?: () => number,
  *   tutorReal?: () => boolean,
@@ -1097,11 +1099,23 @@ export function criarMetodosTutor(deps) {
       if (recusaRodada) throw new Error(recusaRodada);
       /* `deliverPrompt` fiel: `deliveryEpoch` cresce antes do POST, não no aceite. */
       if (!steering && typeof deps.iniciarEntrega === 'function') deps.iniciarEntrega();
-      await garantirTutor();
       /* Os fatos de passividade vão em todo resultado (aceito ou recusado),
-         como o `attach` do `promptWithPassivity` fiel; sem fatos, sem campo. */
+         como o `attach` do `promptWithPassivity` fiel; sem fatos, sem campo.
+         Como no `pi-prompt` fiel (`tutor-prompt-host.cjs:120,125,129`), são
+         lidos antes do connect: a falha antes do POST também os leva. */
       const fatosPassividade = typeof deps.fatosPassividade === 'function'
         ? await deps.fatosPassividade(payload?.passivityRedo === true) : null;
+      try {
+        await garantirTutor();
+      } catch (erro) {
+        /* `tutor-prompt-host.cjs:176-177` fiel: falha do connect antes do POST
+           devolve retryable true com a mensagem do erro, sem incerteza. */
+        return {
+          sent: false, retryable: true,
+          error: /** @type {any} */ (erro)?.message || String(erro),
+          ...(fatosPassividade ? {passivity: fatosPassividade} : {}),
+        };
+      }
       await turnoPrincipal.aguardar();
       const {loja, descricao, pasta, registro} = await sessaoCorrenteCompleta();
       const serverId = String(descricao.nativeSessionId || '');
@@ -1557,28 +1571,40 @@ export function criarMetodosTutor(deps) {
     },
     respond: async (/** @type {any} */ pedido) => {
       if (!tutorLigado()) return stubNomeado('respond')(pedido);
+      const id = typeof pedido?.id === 'string' ? pedido.id : '';
+      const pendentes = deps.dialogosPendentes instanceof Set ? deps.dialogosPendentes : new Set();
+      /* `tutor-session-ipc.cjs:177-179` fiel: sem id ou fora de
+         `pendingDialogs`, recusa com `err.dialog.noPending` e o recebido em
+         notação curta (`src/error-detail.mjs:30-50`). O OpenCode auto-recusa
+         permissão (`opencode-adapter.cjs:292,301-310`) e nunca emite
+         `extension_ui_request` (`tutor-bridge-host.cjs:80-81`): o conjunto
+         fica vazio. */
+      if (!id || !pendentes.has(id)) {
+        throw Error(mensagemTutor('err.dialog.noPending', {received: descreverRecebidoFiel(pedido?.id)}));
+      }
       /* O canal de resposta é real (`POST .../permission/:id/reply`): o
          `confirmed` aprova uma vez, o cancelamento recusa — o mesmo corpo
          que a recusa automática da permissão usa. Diálogo de permissão não
          abre na 1.5.3 (DECISÃO B.8 nº 2); este caminho serve aos diálogos
          `select/confirm/input/editor` que o renderer mostre. */
       registrarReal('respond', `resposta ${pedido?.id || '?'} ao servidor`);
-      const id = typeof pedido?.id === 'string' ? pedido.id : '';
-      if (!id) return undefined;
       const atual = await deps.sessaoAtualTutor().catch(() => null);
       const serverId = atual?.nativeSessionId || ultimoTurno?.serverId || '';
       if (!serverId) return undefined;
       const decisao = pedido.cancelled === true ? 'reject' : 'once';
       const aceitaResposta = (/** @type {any} */ resposta) => Boolean(resposta && resposta.status < 400);
       let resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {decision: decisao}).catch(() => null);
-      if (resposta && !aceitaResposta(resposta)) {
-        resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {reply: decisao === 'reject' ? 'deny' : 'allow'}).catch(() => null);
+      /* Reenvio com `{reply}` só em HTTP 400, como `refusePermission` fiel
+         (`opencode-adapter.cjs:306-308`: `{reply:'reject'}`). */
+      if (resposta?.status === 400) {
+        resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {reply: decisao === 'reject' ? 'reject' : 'allow'}).catch(() => null);
       }
-      /* `tutor-session-ipc.cjs:185` fiel: resposta não aceita no motor nativo
-         recusa com a chave do catálogo (`err.dialog.notAccepted`). */
+      /* `tutor-session-ipc.cjs:185-186` fiel: resposta recusada no motor nativo
+         mantém o id pendente; o aceite apaga. */
       if (classificarRespostaHttp(aceitaResposta(resposta), resposta?.status) !== 'aceita') {
         throw Error(mensagemTutor('err.dialog.notAccepted'));
       }
+      pendentes.delete(id);
       return {ok: true};
     },
     retryLastTurn: () => contandoEnvio(async () => {

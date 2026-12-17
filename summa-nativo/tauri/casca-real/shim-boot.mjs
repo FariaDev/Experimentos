@@ -680,6 +680,8 @@ const estadoEnviosTutor = {emCurso: 0};
 let configuracoesTutorEmCurso = 0;
 /** @type {Set<string>} conversas com entrega incerta (ponte/`live.bridge.uncertain` fiel) */
 const conversasComEntregaIncertaTutor = new Set();
+/** @type {Set<string>} diálogos pendentes do tutor principal (`pendingDialogs` fiel de `tutor-bridge-host.cjs:23,70,80-86,121,152`) */
+const dialogosPendentesTutor = new Set();
 
 /** @returns {string} caminho da conversa corrente (chave da loja/descritor) */
 function caminhoConversaAtualTutor() {
@@ -712,7 +714,9 @@ const lojaTurnosAluno = criarLojaTurnosAluno();
 /** @param {any} descritor o descritor público vindo da loja de sessões */
 function trocarSessaoAtual(descritor) {
   if (descritor && typeof descritor.id === 'string' && descritor.id) {
+    const sessaoAnterior = sessaoAtualVar.id;
     sessaoAtualVar = {...sessaoAtualVar, ...descritor};
+    if (sessaoAnterior !== sessaoAtualVar.id) dialogosPendentesTutor.clear();
     geracaoRevisao += 1;
   }
 }
@@ -785,6 +789,24 @@ const turnoPrincipal = criarTurnoPrincipal({invoke});
 
 /** @param {Record<string, unknown>} evento o evento Pi já traduzido */
 function emitirParaOuvintes(evento) {
+  /* `tutor-bridge-host.cjs:70,80-86` fiel: `agent_request_cancelled` tira o
+     pedido e `extension_ui_request` de select/confirm/input/editor/question
+     entra em `pendingDialogs` (teto 32, despeja o mais antigo). O OpenCode
+     auto-recusa permissão no adaptador (`opencode-adapter.cjs:292,301-310`)
+     e nunca emite `extension_ui_request`: o conjunto fica vazio. */
+  if (evento.type === 'agent_request_cancelled') dialogosPendentesTutor.delete(/** @type {string} */ (evento.id));
+  if (evento.type === 'extension_ui_request'
+    && ['select', 'confirm', 'input', 'editor', 'question'].includes(/** @type {string} */ (evento.method))
+    && typeof evento.id === 'string') {
+    dialogosPendentesTutor.add(evento.id);
+    if (dialogosPendentesTutor.size > 32) {
+      const despejado = dialogosPendentesTutor.values().next().value;
+      dialogosPendentesTutor.delete(/** @type {string} */ (despejado));
+      /* A fiel ainda chama `b.respond({id:despejado,cancelled:true})` dentro de
+         try/catch (`tutor-bridge-host.cjs:82-85`); no OpenCode o adaptador não
+         tem `respond`, então não há efeito observável além de tirar do conjunto. */
+    }
+  }
   const marcaTurno = registrarMarcaDeTurno(invoke, sessaoAtualVar.id, evento);
   if (marcaTurno) void marcaTurno.catch((erro) => registrarChamada('turnoMarca', `${sessaoAtualVar.id}: ${erro}`));
   const turnoGravado = turnoPrincipal.aoEvento(evento);
@@ -858,15 +880,16 @@ const tradutorTutor = criarTradutorTutor({
     tiposSseIgnorados.add(tipo);
     registrarChamada('sseIgnorado', `quadro ${tipo} fora do subconjunto B.3`);
   },
-  /* A recusa automática da permissão (1.5.3): `decision: 'reject'` e, no 400,
-     o `reply` de reserva — o `refusePermission` do adaptador real. */
+  /* A recusa automática da permissão (1.5.3): `decision: 'reject'` e, só no
+     400, o `reply: 'reject'` de reserva — o `refusePermission` do adaptador
+     real (`opencode-adapter.cjs:301-310`, em especial :308). */
   aoRecusarPermissao: (id, dados) => {
     void (async () => {
       const serverId = typeof dados?.sessionID === 'string' && dados.sessionID
         ? dados.sessionID : await idServidorSessaoAtual();
       const resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {decision: 'reject'});
-      if (resposta && resposta.status >= 400) {
-        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {reply: 'deny'});
+      if (resposta?.status === 400) {
+        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {reply: 'reject'});
       }
     })().catch(() => {});
   },
@@ -925,6 +948,7 @@ const relinkTutorPonteBase = criarReligadorPonteTutor({
     baseDoServe = '';
     ponteTutorSubida = false;
     tradutorTutor.fecharSse();
+    dialogosPendentesTutor.clear();
   },
 });
 const relinkTutorPonte = async () => {
@@ -5011,6 +5035,7 @@ const deskReal = {
     lerCatalogoTutor, selecaoCorrenteTutor, definirSelecaoTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
     tradutorTutor, emitirParaRenderer: emitirParaOuvintes, invoke, turnoPrincipal, sessoes,
     estadoEnviosTutor,
+    dialogosPendentes: dialogosPendentesTutor,
     configurandoTutor: () => configuracoesTutorEmCurso > 0,
     estaEntregaIncerta: entregaIncertaNaConversaAtualTutor,
     marcarEntregaIncerta: marcarConversaIncertaTutor,

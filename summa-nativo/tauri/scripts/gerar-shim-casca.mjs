@@ -30,6 +30,7 @@ const MODULOS_EMBUTIDOS = [
   'backup-shim.mjs',
   'src/opencode-providers-state.mjs',
   'src/study/study-plan.mjs',
+  'src/error-detail.mjs',
   'tutor-falhas.mjs',
   'src/agents/tutor-prompt-text.mjs',
   'tutor-fake.mjs',
@@ -116,7 +117,16 @@ function corpoEmbutivel(relativo) {
     .replace(/^export /gm, '');
 }
 
-const prefixos = MODULOS_EMBUTIDOS.map((relativo) => corpoEmbutivel(relativo));
+/* `error-detail.mjs` compartilha o nome `describeReceived` com o
+   `backup-regras.mjs` embutido (semânticas diferentes): o módulo fiel vai
+   num escopo isolado e expõe a versão dele como `descreverRecebidoFiel`.
+   @param {string} relativo @returns {string} */
+function corpoEmbutivelIsolado(relativo) {
+  if (relativo !== 'src/error-detail.mjs') return corpoEmbutivel(relativo);
+  return `const {describeReceived: descreverRecebidoFiel} = (() => {\n${corpoEmbutivel(relativo)}\nreturn {describeReceived};\n})();`;
+}
+
+const prefixos = MODULOS_EMBUTIDOS.map(corpoEmbutivelIsolado);
 
 const corpo = lerNormalizado(fonte)
   .replace(/^\/\/ @ts-check\n/, '')
