@@ -1,7 +1,9 @@
 //! Testes do cache do GeoGebra por matéria: o formato do
 //! `desk/ggb-cache.cjs` (`trim`, base64, teto 400000), a escrita crua, o
-//! apagar ausente tolerado e o id inseguro recusado com o recebido e o
-//! esperado sem tocar fora de `<casca>/ggb/`.
+//! apagar ausente tolerado e a regra de id da 1.5.3 (`desk/ggb-cache.cjs:22,29`:
+//! aceita `Cálculo I`, `.`, `..` no nome; id com `/` vira subcaminho e falha ao
+//! gravar/ler vazio como lá; `../x` que sairia de `<casca>/ggb` é recusado com
+//! o recebido e o formato esperado).
 
 use super::{apagar_cache, gravar_cache, id_valido, ler_cache, MAX_GGB_CHARS};
 
@@ -52,10 +54,55 @@ fn gravar_ler_apagar_como_cache_fiel() {
 }
 
 #[test]
-fn id_inseguro_recusado_com_o_recebido_e_o_esperado() {
+fn aceita_ids_reais_da_153_com_acento_espaco_e_pontos() {
+    let dir = pasta_teste("ids-fieis");
+    for id in ["Cálculo I", "Calculus I", ".", "..", "a..b"] {
+        gravar_cache(&dir, id, "QUJD").unwrap_or_else(|erro| panic!("id aceito pela 1.5.3 {id:?}: {erro}"));
+        assert_eq!(ler_cache(&dir, id).unwrap(), "QUJD", "grava e lê {id:?}");
+        apagar_cache(&dir, id).unwrap();
+        assert_eq!(ler_cache(&dir, id).unwrap(), "", "apagar remove {id:?}");
+    }
+    gravar_cache(&dir, "Cálculo I", "QUJD").unwrap();
+    assert_eq!(
+        std::fs::read_to_string(dir.join("ggb").join("Cálculo I.b64")).unwrap(),
+        "QUJD",
+        "o arquivo fica em <casca>/ggb/Cálculo I.b64"
+    );
+    gravar_cache(&dir, "..", "REVG").unwrap();
+    assert!(dir.join("ggb").join("...b64").exists(), "id \"..\" vira \"...b64\" dentro de ggb");
+    assert!(id_valido("Cálculo I"));
+    assert!(id_valido("."));
+    assert!(id_valido(".."));
+    assert!(id_valido("Materia_A.2"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn id_com_barra_falha_ao_gravar_e_le_vazio_como_a_153() {
+    let dir = pasta_teste("id-barra");
+    gravar_cache(&dir, "materia/a", "QUJD").expect_err("subpasta não é criada: writeFileSync falha ENOENT");
+    assert_eq!(ler_cache(&dir, "materia/a").unwrap(), "", "ler id com / devolve vazio como a 1.5.3");
+    assert!(!dir.join("ggb").join("materia").exists(), "gravar não cria a subpasta do id");
+    assert!(!dir.join("ggb").join("materia").join("a.b64").exists());
+
+    // Barra invertida: no Windows é separador (falha como '/'); no macOS/Linux
+    // é caractere comum do nome do arquivo (grava e lê, como a 1.5.3).
+    if cfg!(windows) {
+        gravar_cache(&dir, "materia\\a", "QUJD").expect_err("no Windows \\ separa caminho");
+        assert_eq!(ler_cache(&dir, "materia\\a").unwrap(), "");
+        assert!(!dir.join("ggb").join("materia").exists());
+    } else {
+        gravar_cache(&dir, "materia\\a", "QUJD").unwrap();
+        assert_eq!(ler_cache(&dir, "materia\\a").unwrap(), "QUJD");
+        assert!(dir.join("ggb").join("materia\\a.b64").exists());
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn id_que_escapa_ou_tem_nul_eh_recusado_com_o_recebido_e_o_esperado() {
     let dir = pasta_teste("id-inseguro");
-    let long_id = "a".repeat(129);
-    let invalidos = ["../fora", "a/b", "a\\b", "..", "a..b", ".oculto", "id com espaco", "", long_id.as_str()];
+    let invalidos = ["../fora", "a/../../fora", "a\u{0000}b", ""];
     for id in invalidos {
         for erro in [
             ler_cache(&dir, id).expect_err("ler deve recusar id inseguro"),
@@ -64,20 +111,19 @@ fn id_inseguro_recusado_com_o_recebido_e_o_esperado() {
         ] {
             assert!(erro.contains("recebido id"), "erro nomeia o recebido: {erro}");
             assert!(
-                erro.contains("esperado id [A-Za-z0-9][A-Za-z0-9._-]{0,127} sem \"..\""),
-                "erro nomeia o esperado: {erro}"
+                erro.contains("esperado id texto não vazio, sem NUL e sem \"..\" que saia de <casca>/ggb"),
+                "erro nomeia o formato esperado: {erro}"
             );
-            if !id.is_empty() && id.len() <= 40 {
+            if !id.contains('\0') {
                 assert!(erro.contains(id) || erro.contains(&format!("{id:?}")), "erro traz o id: {erro}");
             }
         }
     }
     assert!(!dir.join("fora.b64").exists(), "nada é criado fora de <casca>/ggb/");
     assert!(!dir.join("ggb").exists(), "gravação recusada nem cria a pasta ggb");
-
-    assert!(id_valido("curso-123"));
-    assert!(id_valido("Materia_A.2"));
-    gravar_cache(&dir, "Materia_A.2", "QUJD").unwrap();
-    assert_eq!(ler_cache(&dir, "Materia_A.2").unwrap(), "QUJD");
+    assert!(!id_valido("../fora"));
+    assert!(!id_valido("a/../../fora"));
+    assert!(!id_valido("a\0b"));
+    assert!(!id_valido(""));
     let _ = std::fs::remove_dir_all(&dir);
 }

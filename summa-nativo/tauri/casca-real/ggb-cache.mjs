@@ -3,14 +3,48 @@
    porte de `desk/ggb-cache.cjs` da 1.5.3 sobre os comandos Rust confinados
    `casca_ggb_cache_ler/gravar/apagar`: `written` lembra o último valor
    gravado para não regravar o mesmo base64 a cada persistência; `clear()`
-   limpa só a memória e o disco continua legível por `read(id)`. O id é
-   conferido aqui e de novo no Rust (formato sem `..` nem separador). */
-const FORMATO_ID_CACHE_GGB = 'id [A-Za-z0-9][A-Za-z0-9._-]{0,127} sem ".."';
-const REGEX_ID_CACHE_GGB = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+   limpa só a memória e o disco continua legível por `read(id)`.
+   Aceita todo id não vazio que a 1.5.3 aceita (`desk/ggb-cache.cjs:22,29`:
+   espaços, acentos, `.` e `..` no nome do arquivo). Só recusa NUL e `..` que
+   sairia de `<casca>/ggb` ao normalizar o caminho com os separadores do SO
+   (endurecimento invisível: a 1.5.3 deixaria escapar). A mesma regra está
+   em `src-tauri/src/ggb_cache.rs`. */
+const FORMATO_ID_CACHE_GGB = 'id texto não vazio, sem NUL e sem ".." que saia de <casca>/ggb';
 
-/** @param {unknown} id @returns {boolean} o id seguro do cache (`ggb/<id>.b64`) */
-function idCacheGgbSeguro(id) {
-  return typeof id === 'string' && REGEX_ID_CACHE_GGB.test(id) && !id.includes('..');
+/** `true` no Windows, onde `\` também separa caminho (na 1.5.3 vira subpasta). */
+function ehWindowsCacheGgb() {
+  if (typeof process !== 'undefined' && process && typeof process.platform === 'string') {
+    return process.platform === 'win32';
+  }
+  const navegador = typeof navigator !== 'undefined' ? navigator : null;
+  return /win/i.test(`${navegador?.platform || ''} ${navegador?.userAgent || ''}`);
+}
+
+/**
+ * Valida o id pela mesma regra do Rust: não vazio, sem NUL e sem `..` que
+ * saia de `<casca>/ggb` ao normalizar `${id}.b64` com os separadores do SO
+ * (como o `path.join(dir, `${id}.b64`)` da 1.5.3, mas confinado à pasta).
+ * @param {unknown} id
+ * @returns {boolean}
+ */
+function idCacheGgbValido(id) {
+  if (typeof id !== 'string' || !id || id.includes('\0')) return false;
+  const windows = ehWindowsCacheGgb();
+  const separadores = windows ? /[\\/]/ : /\//;
+  /** @type {string[]} */
+  const pilha = [];
+  for (const segmento of `${id}.b64`.split(separadores)) {
+    const nome = windows ? segmento.replace(/[ .]+$/, '') : segmento;
+    if (!nome || nome === '.') continue;
+    if (nome === '..') {
+      if (!pilha.length) return false;
+      pilha.pop();
+      continue;
+    }
+    if (windows && nome.includes(':')) return false;
+    pilha.push(nome);
+  }
+  return true;
 }
 
 /**
@@ -30,14 +64,14 @@ export function criarCacheGgb({invoke, log = () => {}}) {
     if (!id) return;
     if (!value) {
       if (written.has(id)) {
-        if (idCacheGgbSeguro(id)) {
+        if (idCacheGgbValido(id)) {
           try { await invoke('casca_ggb_cache_apagar', {id}); } catch { /* disco: ficar para trás é inofensivo */ }
         }
         written.delete(id);
       }
       return;
     }
-    if (!idCacheGgbSeguro(id)) {
+    if (!idCacheGgbValido(id)) {
       log(`cache do applet não gravado: recebido id ${JSON.stringify(id)}; esperado ${FORMATO_ID_CACHE_GGB}.`);
       return;
     }
@@ -51,7 +85,7 @@ export function criarCacheGgb({invoke, log = () => {}}) {
   }
   /** @param {string} id @returns {Promise<string>} */
   async function read(id) {
-    if (!id || !idCacheGgbSeguro(id)) return '';
+    if (!id || !idCacheGgbValido(id)) return '';
     try {
       const text = await invoke('casca_ggb_cache_ler', {id});
       return typeof text === 'string' ? text : '';

@@ -1,37 +1,76 @@
 //! Cache em disco do applet GeoGebra por matéria (`<casca>/ggb/<id>.b64`),
 //! porte de `desk/ggb-cache.cjs` da 1.5.3: `ler` apara e só aceita base64
-//! de até 400000 caracteres; `gravar` cria a pasta e escreve o valor cru;
+//! de até 400000 caracteres; `gravar` cria a pasta base e escreve o valor cru;
 //! `apagar` remove o arquivo (ausente vale sucesso, como o
-//! `rmSync({force:true})` fiel). O id é validado (sem `..`, sem separador)
-//! para o caminho ficar confinado à pasta da casca; erro diz o recebido e
-//! o esperado.
+//! `rmSync({force:true})` fiel). Aceita todo id não vazio que a 1.5.3 aceita
+//! (`desk/ggb-cache.cjs:22,29`: espaços, acentos, `.` e `..` no nome do
+//! arquivo); só recusa NUL e `..` que sairia de `<casca>/ggb` ao normalizar
+//! `<id>.b64` com os separadores do SO (endurecimento invisível). Erro diz o
+//! recebido e o formato esperado.
 
 use std::path::{Path, PathBuf};
 
 /// Teto do snapshot em base64 (`MAX_GGB_CHARS` do `ggb-cache.cjs`).
 pub const MAX_GGB_CHARS: usize = 400_000;
-const FORMATO_ID: &str = "id [A-Za-z0-9][A-Za-z0-9._-]{0,127} sem \"..\"";
+const FORMATO_ID: &str = "id texto não vazio, sem NUL e sem \"..\" que saia de <casca>/ggb";
 
-/// Id seguro do cache: um único componente iniciado por alfanumérico,
-/// apenas `[A-Za-z0-9._-]` até 128 bytes e sem `..`.
+/// Separadores do SO, como o `path.join` da 1.5.3: no Windows `\` também
+/// separa (no macOS/Linux é caractere comum do nome do arquivo).
+fn separador_cache(c: char) -> bool {
+    if cfg!(windows) {
+        c == '/' || c == '\\'
+    } else {
+        c == '/'
+    }
+}
+
+/// Segmentos normalizados de `<id>.b64` dentro de `<casca>/ggb`, como o
+/// `path.join(dir, `${id}.b64`)` fiel (`.` e separadores repetidos somem,
+/// `..` sobe um segmento). `None` para id vazio, com NUL ou cujo `..` sairia
+/// da pasta (endurecimento invisível: a 1.5.3 deixaria escapar).
+fn normalizar_id(id: &str) -> Option<Vec<String>> {
+    if id.is_empty() || id.contains('\0') {
+        return None;
+    }
+    let nome = format!("{id}.b64");
+    let mut pilha: Vec<String> = Vec::new();
+    for segmento in nome.split(separador_cache) {
+        let segmento = if cfg!(windows) {
+            segmento.trim_end_matches([' ', '.'])
+        } else {
+            segmento
+        };
+        match segmento {
+            "" | "." => continue,
+            ".." => {
+                pilha.pop()?;
+            }
+            outro => {
+                if cfg!(windows) && outro.contains(':') {
+                    return None;
+                }
+                pilha.push(outro.to_string());
+            }
+        }
+    }
+    Some(pilha)
+}
+
 fn id_valido(id: &str) -> bool {
-    let mut bytes = id.bytes();
-    let Some(primeiro) = bytes.next() else {
-        return false;
-    };
-    id.len() <= 128
-        && primeiro.is_ascii_alphanumeric()
-        && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
-        && !id.contains("..")
+    normalizar_id(id).is_some()
 }
 
 fn caminho_cache(dir: &Path, id: &str, comando: &str) -> Result<PathBuf, String> {
-    if !id_valido(id) {
+    let Some(segmentos) = normalizar_id(id) else {
         return Err(format!(
             "{comando}: recebido id {id:?}; esperado {FORMATO_ID}."
         ));
+    };
+    let mut caminho = dir.join("ggb");
+    for segmento in segmentos {
+        caminho.push(segmento);
     }
-    Ok(dir.join("ggb").join(format!("{id}.b64")))
+    Ok(caminho)
 }
 
 /// Lê o cache da matéria como o `read(id)` fiel: ausente, ilegível ou fora do
@@ -51,13 +90,14 @@ pub fn ler_cache(dir: &Path, id: &str) -> Result<String, String> {
     Ok(if valido { aparado.to_string() } else { String::new() })
 }
 
-/// Grava o valor cru em `<casca>/ggb/<id>.b64`, criando a pasta se faltar.
+/// Grava o valor cru em `<casca>/ggb/<id>.b64`, criando só a pasta base
+/// `<casca>/ggb` (como o `mkdirSync(dir)` fiel, não as subpastas do id: um id
+/// com `/` ou `\` no Windows falha com ENOENT e não persiste, como na 1.5.3).
 pub fn gravar_cache(dir: &Path, id: &str, valor: &str) -> Result<(), String> {
     let caminho = caminho_cache(dir, id, "casca_ggb_cache_gravar")?;
-    if let Some(pai) = caminho.parent() {
-        std::fs::create_dir_all(pai)
-            .map_err(|erro| format!("casca_ggb_cache_gravar: criar {} falhou: {erro}", pai.display()))?;
-    }
+    let base = dir.join("ggb");
+    std::fs::create_dir_all(&base)
+        .map_err(|erro| format!("casca_ggb_cache_gravar: criar {} falhou: {erro}", base.display()))?;
     std::fs::write(&caminho, valor.as_bytes())
         .map_err(|erro| format!("casca_ggb_cache_gravar: escrita de {} falhou: {erro}", caminho.display()))
 }
