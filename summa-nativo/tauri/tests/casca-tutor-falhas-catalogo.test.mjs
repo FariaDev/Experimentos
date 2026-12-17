@@ -181,7 +181,12 @@ test('retryLastTurn recusado antes do aceite invalida a recuperação de modelo 
   cena.pendentePadrao = adiar();
   emitirSse('session.execution.failed', {sessionID: 'ses_falhas', error: MODEL_NOT_FOUND_400});
   cena.promptStatus = 503;
-  await assert.rejects(() => desk.retryLastTurn(), /reenvio recusado pelo tutor \(HTTP 503\)/);
+  await assert.rejects(() => desk.retryLastTurn(), (/** @type {any} */ erro) => {
+    assert.deepEqual(parseMessage(erro.message), {key: 'err.opencode.unconfirmed', args: {action: 'opencode.action.prompt'}});
+    assert.equal(erro.uncertain, true);
+    assert.equal(erro.notSent, false);
+    return true;
+  });
   assert.ok(cena.http.some((a) => a.metodo === 'POST' && a.rota.endsWith('/revert/stage')), 'retry passou pelo stage antes do POST recusado');
   cena.pendentePadrao.resolver({providerID: 'opencode', id: 'deepseek-v4.1-flash-free'});
   await new Promise((resolve) => setTimeout(resolve, 20));
