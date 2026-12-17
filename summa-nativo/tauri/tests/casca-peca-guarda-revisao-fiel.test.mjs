@@ -175,8 +175,12 @@ test('guard: callerMissing depois do escopo e antes da mutação/gravação, nos
 });
 
 test('publishPreview sintetiza toolCallId previa:… e revisa o mesmo quadro por previaId/activityId', async () => {
-  const mundo = criarMundo({deps: {previews: [{previaId: 'prv-guardarev1', spec: SPEC_COMUM}]}});
+  const mundo = criarMundo();
   const escopo = await mundo.escopo();
+  /* A prévia nasce do caminho real da fiel: a medição lembra o rascunho em
+     memória no escopo da conversa (`desk/activity-preview-drafts.cjs:24-45,70-120`;
+     `desk/activity-preview.cjs:268` → `registrarPreviaMedida`). */
+  assert.equal(mundo.cartao.registrarPreviaMedida(escopo, 'prv-guardarev1', SPEC_COMUM), true);
   const primeiro = await mundo.cartao.metodos.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: 'prv-guardarev1'});
   assert.equal(primeiro.version, 1);
   assert.equal(primeiro.toolCallId, 'previa:prv-guardarev1', 'o rascunho publica no id sintético da prévia (activity-host.cjs:147)');
@@ -215,8 +219,10 @@ test('publishPreview sintetiza toolCallId previa:… e revisa o mesmo quadro por
     'spec direto sem previaId/toolCallId não ganha id sintético',
   );
 
-  const en = criarMundo({idioma: 'en', deps: {previews: [{previaId: 'prv-guardarev1', spec: SPEC_COMUM}]}});
+  const en = criarMundo({idioma: 'en'});
   const escopoEn = await en.escopo();
+  /* Mesmo caminho real da prévia em inglês (`desk/activity-preview-drafts.cjs:24-45,70-120`). */
+  assert.equal(en.cartao.registrarPreviaMedida(escopoEn, 'prv-guardarev1', SPEC_COMUM), true);
   const en1 = await en.cartao.metodos.activityPublishPreview({scopeRef: escopoEn.scopeRef, previaId: 'prv-guardarev1'});
   assert.equal(en1.toolCallId, 'previa:prv-guardarev1');
 });

@@ -293,8 +293,12 @@ test('publicarCopiaAtividade valida activityId como o store fiel (fieldError) e 
 test('previaId valida prv-[a-z0-9]{8,24} com o texto do catálogo fiel (pt/en) e a prévia válida publica e revisa', async () => {
   const valido = 'prv-0123456789ab';
   for (const idioma of ['pt-BR', 'en']) {
-    const mundo = criarMundo({idioma, deps: {previews: [{previaId: valido, spec: SPEC}]}});
+    const mundo = criarMundo({idioma});
     const escopo = await mundo.escopo();
+    /* Prévia criada pelo caminho real da medição, não por semente: o rascunho
+       vive só na memória da conversa (`desk/activity-preview-drafts.cjs:24-45,70-120`;
+       `desk/activity-preview.cjs:268`). */
+    assert.equal(mundo.cartao.registrarPreviaMedida(escopo, valido, SPEC), true);
     const invalido = 'previa-ruim';
     const esperado = idioma === 'en'
       ? 'Preview: previaId received "previa-ruim"; expected a preview id from this conversation (prv-…).'
@@ -332,8 +336,11 @@ test('previaId valida prv-[a-z0-9]{8,24} com o texto do catálogo fiel (pt/en) e
 });
 
 test('activityPublishPreview exige previaId e publica só o rascunho, como preload/host fiéis (preload.cjs:51-56; activity-host.cjs:141-148)', async () => {
-  const mundo = criarMundo({deps: {previews: [{previaId: 'prv-publica01', spec: SPEC}]}});
+  const mundo = criarMundo();
   const escopo = await mundo.escopo();
+  /* O rascunho nasce da medição real e fica só em memória, com TTL e escopo da
+     conversa (`desk/activity-preview-drafts.cjs:24-45,70-120`). */
+  assert.equal(mundo.cartao.registrarPreviaMedida(escopo, 'prv-publica01', SPEC), true);
   await assert.rejects(
     () => mundo.cartao.metodos.activityPublishPreview({scopeRef: escopo.scopeRef, spec: SPEC, toolCallId: 'call-direto'}),
     (erro) => erro instanceof Error && erro.message === 'A prévia "" não existe mais ou é de outra conversa; envie html/css/js completos ou rode a prévia de novo.',
@@ -383,8 +390,11 @@ test('rascunhos de prévia fiéis: TTL 30 min, teto 32, escopo por conversa e co
 
 test('prévias no porte seguem TTL 30 min, teto 32, escopo e conflito da ponte (activity-preview-drafts.cjs:22-23,70-120; activity-bridge.cjs:140-153)', async () => {
   for (const idioma of ['pt-BR', 'en']) {
-    const mundo = criarMundo({idioma, deps: {previews: [{previaId: 'prv-conflito1', spec: SPEC}]}});
+    const mundo = criarMundo({idioma});
     const escopo = await mundo.escopo();
+    /* Prévia real da conversa (`desk/activity-preview-drafts.cjs:24-45,70-120`):
+       o conflito com html/css/js acontece antes de qualquer resolução. */
+    assert.equal(mundo.cartao.registrarPreviaMedida(escopo, 'prv-conflito1', SPEC), true);
     const conflito = idioma === 'en'
       ? 'Send previaId alone or the full html/css/js, not both: the preview already carries the content. Nothing was published.'
       : 'Mande previaId sozinho ou html/css/js completos, não os dois: a prévia já carrega o conteúdo. Nada foi publicado.';
@@ -399,8 +409,11 @@ test('prévias no porte seguem TTL 30 min, teto 32, escopo e conflito da ponte (
   }
 
   let relogio = 5000;
-  const mundo = criarMundo({deps: {agora: () => relogio, previews: [{previaId: 'prv-ttl00001', spec: SPEC}]}});
+  const mundo = criarMundo({deps: {agora: () => relogio}});
   const escopo = await mundo.escopo();
+  /* O rascunho nasce da medição real e vence em 30 min, como na fiel
+     (`desk/activity-preview-drafts.cjs:24-45,70-120`). */
+  assert.equal(mundo.cartao.registrarPreviaMedida(escopo, 'prv-ttl00001', SPEC), true);
   const publicado = await mundo.cartao.publicarAtividadeDaPonte({
     scopeRef: escopo.scopeRef, previaId: 'prv-ttl00001', toolCallId: 'call-ttl-1',
   });
@@ -412,11 +425,13 @@ test('prévias no porte seguem TTL 30 min, teto 32, escopo e conflito da ponte (
     'rascunho vencido em 30 min não publica (desk/activity-preview-drafts.cjs:22,89-91; desk/activity-host.cjs:144-145)',
   );
 
-  const previews = Array.from({length: 33}, (_, indice) => ({
-    previaId: `prv-${String(indice).padStart(8, '0')}`, spec: SPEC,
-  }));
-  const cheio = criarMundo({deps: {previews}});
+  const cheio = criarMundo();
   const escopoCheio = await cheio.escopo();
+  /* 33 medições reais seguidas: o teto de 32 descarta o rascunho mais antigo
+     (`desk/activity-preview-drafts.cjs:24-45,70-120`). */
+  for (let indice = 0; indice < 33; indice += 1) {
+    assert.equal(cheio.cartao.registrarPreviaMedida(escopoCheio, `prv-${String(indice).padStart(8, '0')}`, SPEC), true);
+  }
   await assert.rejects(
     () => cheio.cartao.publicarAtividadeDaPonte({scopeRef: escopoCheio.scopeRef, previaId: 'prv-00000000', toolCallId: 'call-velho'}),
     /não existe mais ou é de outra conversa/,
@@ -430,8 +445,11 @@ test('prévias no porte seguem TTL 30 min, teto 32, escopo e conflito da ponte (
   let conversa = 'sess-1';
   const trocado = criarMundo({deps: {
     sessaoAtual: () => ({sessionId: conversa, conversationId: conversa}),
-    previews: [{previaId: 'prv-escopo01', spec: SPEC}],
   }});
+  const escopoOriginal = await trocado.escopo();
+  /* O rascunho é da conversa que pediu a prévia ("sess-1"), não da atual
+     (`desk/activity-preview-drafts.cjs:24-45,70-120`). */
+  assert.equal(trocado.cartao.registrarPreviaMedida(escopoOriginal, 'prv-escopo01', SPEC), true);
   conversa = 'sess-2';
   const escopoOutro = await trocado.escopo();
   await assert.rejects(

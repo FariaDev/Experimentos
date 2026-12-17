@@ -1046,14 +1046,27 @@ test('cartão de nota: guardar grava no Caderno isolado uma vez só', async () =
 
 /* ---- Atividades ---- */
 
-test('atividade: publicar a prévia semeada, ler, salvar e reler o estado', async () => {
+const SPEC_PREVIA_ESTUDO = {
+  title: 'Contador sintético B.7',
+  objective: 'Contar cliques e guardar o total no estado da atividade.',
+  alternativeMarkdown: 'Botão "Contar" que soma 1 a cada clique. O total aparece no texto "Total: N" e fica guardado no estado da atividade.',
+  html: '<p><button id="contar" type="button">Contar</button></p><p>Total: <strong id="total">0</strong></p>',
+  css: 'button { font: inherit; padding: 6px 14px; }',
+  js: '(function(){var total=0;function pintar(){var el=document.getElementById("total");if(el)el.textContent=String(total);try{window.mesa.state({value:total});}catch(e){}}var botao=document.getElementById("contar");if(botao)botao.addEventListener("click",function(){total++;pintar();});pintar();try{window.mesa.ready();}catch(e){}})();',
+};
+
+test('atividade: publicar a prévia medida, ler, salvar e reler o estado', async () => {
   const mundo = criarMundo();
   const cartao = criarMetodosCartaoAtividades(depsCartao(mundo));
   const publicados = [];
   cartao.assinarAtividade((carga) => publicados.push(carga));
   const escopo = await cartao.metodos.activityScope();
+  /* A prévia nasce do caminho real da fiel: a medição guarda o rascunho no
+     mapa em memória da conversa (`desk/activity-preview-drafts.cjs:24-45,70-120`;
+     `desk/activity-preview.cjs:268` → `registrarPreviaMedida`). */
+  assert.equal(cartao.registrarPreviaMedida(escopo, 'prv-contador01', SPEC_PREVIA_ESTUDO), true);
   const item = await cartao.metodos.activityPublishPreview({
-    scopeRef: escopo.scopeRef, previaId: 'prv-contadorb7',
+    scopeRef: escopo.scopeRef, previaId: 'prv-contador01',
   });
   assert.match(item.id, /^act-[0-9a-f]+$/);
   assert.equal(item.version, 1);
@@ -1084,12 +1097,15 @@ test('atividade: prévia desconhecida e escopo velho são recusados pelo nome', 
   const mundo = criarMundo();
   const cartao = criarMetodosCartaoAtividades(depsCartao(mundo));
   const escopo = await cartao.metodos.activityScope();
+  /* Rascunho criado pela API real da medição (`desk/activity-preview-drafts.cjs:24-45,70-120`;
+     `desk/activity-preview.cjs:268`): só existe na conversa e tem TTL. */
+  assert.equal(cartao.registrarPreviaMedida(escopo, 'prv-conhecida1', SPEC_PREVIA_ESTUDO), true);
   await assert.rejects(
     cartao.metodos.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: 'prv-naoexiste12'}),
     /não existe mais/,
   );
   await assert.rejects(
-    cartao.metodos.activityPublishPreview({scopeRef: 'escopo-velho', previaId: 'prv-contadorb7'}),
+    cartao.metodos.activityPublishPreview({scopeRef: 'escopo-velho', previaId: 'prv-conhecida1'}),
     /sessão mudou/,
   );
 });

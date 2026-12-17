@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-fcw2JUnn0+5t7qQ+3fhMkR/dHWDtO/b0V8UMjNdE8ow=' 'wasm-unsafe-eval' 'sha256-fcw2JUnn0+5t7qQ+3fhMkR/dHWDtO/b0V8UMjNdE8ow=' 'sha256-fcw2JUnn0+5t7qQ+3fhMkR/dHWDtO/b0V8UMjNdE8ow='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-dlkzx2wMeBApqUfrs4MhG0FjBNr8XI2eS48pNn6vPeM=' 'wasm-unsafe-eval' 'sha256-dlkzx2wMeBApqUfrs4MhG0FjBNr8XI2eS48pNn6vPeM=' 'sha256-dlkzx2wMeBApqUfrs4MhG0FjBNr8XI2eS48pNn6vPeM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -11528,8 +11528,9 @@ function criarMetodosEstudo(deps) {
    `mesa-activity://` (um site por revisão, como na 1.5.3).
  *
  * Limite nomeado (DECISÃO B.7 nº 3): a medição de prévia (`publishPreview` com
- * quadro real, console, altura) é do motor do agente, fora do recorte; aqui a
- * prévia semeada é publicada direto na loja isolada e a prévia desconhecida
+ * quadro real, console, altura) é do motor do agente, fora do recorte; o
+ * rascunho medido é guardado no mapa em memória (`activity-preview-drafts.cjs`,
+ * via `registrarPreviaMedida`), publicado pela prévia e a prévia desconhecida
  * devolve o mesmo erro do host. Os cartões nascem da ponte do tutor no chat
  * (DECISÃO B.7 nº 6); responder/descartar/concluir/guardar são reais. */
 
@@ -11833,15 +11834,6 @@ ${abreScript}${escaparScriptInline(spec.js)}${fechaScript}
 </html>`;
 }
 
-const SPEC_CONTADOR_B7 = {
-  title: 'Contador sintético B.7',
-  objective: 'Contar cliques e guardar o total no estado da atividade.',
-  alternativeMarkdown: 'Botão "Contar" que soma 1 a cada clique. O total aparece no texto "Total: N" e fica guardado no estado da atividade.',
-  html: '<p><button id="contar" type="button">Contar</button></p><p>Total: <strong id="total">0</strong></p>',
-  css: 'button { font: inherit; padding: 6px 14px; }',
-  js: '(function(){var total=0;function pintar(){var el=document.getElementById("total");if(el)el.textContent=String(total);try{window.mesa.state({value:total});}catch(e){}}var botao=document.getElementById("contar");if(botao)botao.addEventListener("click",function(){total++;pintar();});pintar();try{window.mesa.ready();}catch(e){}})();',
-};
-
 /**
  * @param {{invoke: (comando: string, args?: Record<string, any>) => Promise<any>,
  *   nucleos?: any, ajudantes?: any, agora?: () => number,
@@ -12006,24 +11998,12 @@ function criarMetodosCartaoAtividades(deps) {
      atômica; aqui mora a decisão (identidade portátil, revisão, estado). */
   const MAX_SCAN_DIRS_ATIVIDADE = 500;
   const MAX_CONVERSAO_ATIVIDADE = 512;
-  const PREVIA_PADRAO_ATIVIDADE = 'prv-contadorb7';
-  /* Rascunhos fiéis (`desk/activity-preview-drafts.cjs`): TTL, teto 32 e
-     escopo por conversa. `deps.rascunhosPrevia` permite compartilhar o mesmo
-     mapa com o medidor de prévia do boot; sem ele, a fábrica cria o seu. */
+  /* Rascunhos fiéis (`desk/activity-preview-drafts.cjs:24-45,70-120`): TTL,
+     teto 32 e escopo por conversa; nascem só da medição real
+     (`activity-preview.cjs:268` → `registrarPreviaMedida`). `deps.rascunhosPrevia`
+     permite compartilhar o mesmo mapa com o medidor de prévia do boot; sem
+     ele, a fábrica cria o seu. */
   const rascunhosPrevia = deps.rascunhosPrevia || criarRascunhosPreviaAtividade({now: agora});
-  const registrarPreviaSemente = (previaId, spec) => {
-    if (typeof previaId !== 'string' || !PATTERN_PREVIA_ATIVIDADE.test(previaId) || !ehObjetoCartao(spec)) return;
-    try {
-      rascunhosPrevia.registrar({conversationId: conversaAtual()}, previaId, normalizarSpecAtividade(spec));
-    } catch { /* fixture fora do contrato */ }
-  };
-  registrarPreviaSemente(PREVIA_PADRAO_ATIVIDADE, SPEC_CONTADOR_B7);
-  if (Array.isArray(deps.previews)) {
-    for (const previa of deps.previews) {
-      if (!ehObjetoCartao(previa) || typeof previa.previaId !== 'string' || !ehObjetoCartao(previa.spec)) continue;
-      registrarPreviaSemente(previa.previaId, previa.spec);
-    }
-  }
   function temConteudoAtividade(bruto) {
     if (!ehObjetoCartao(bruto)) return false;
     return ['html', 'css', 'js'].some((campo) => (typeof bruto[campo] === 'string' ? bruto[campo] : '').trim() !== '');

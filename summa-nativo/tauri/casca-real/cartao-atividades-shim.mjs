@@ -8,8 +8,9 @@
    `mesa-activity://` (um site por revisão, como na 1.5.3).
  *
  * Limite nomeado (DECISÃO B.7 nº 3): a medição de prévia (`publishPreview` com
- * quadro real, console, altura) é do motor do agente, fora do recorte; aqui a
- * prévia semeada é publicada direto na loja isolada e a prévia desconhecida
+ * quadro real, console, altura) é do motor do agente, fora do recorte; o
+ * rascunho medido é guardado no mapa em memória (`activity-preview-drafts.cjs`,
+ * via `registrarPreviaMedida`), publicado pela prévia e a prévia desconhecida
  * devolve o mesmo erro do host. Os cartões nascem da ponte do tutor no chat
  * (DECISÃO B.7 nº 6); responder/descartar/concluir/guardar são reais. */
 
@@ -317,15 +318,6 @@ ${abreScript}${escaparScriptInline(spec.js)}${fechaScript}
 </html>`;
 }
 
-const SPEC_CONTADOR_B7 = {
-  title: 'Contador sintético B.7',
-  objective: 'Contar cliques e guardar o total no estado da atividade.',
-  alternativeMarkdown: 'Botão "Contar" que soma 1 a cada clique. O total aparece no texto "Total: N" e fica guardado no estado da atividade.',
-  html: '<p><button id="contar" type="button">Contar</button></p><p>Total: <strong id="total">0</strong></p>',
-  css: 'button { font: inherit; padding: 6px 14px; }',
-  js: '(function(){var total=0;function pintar(){var el=document.getElementById("total");if(el)el.textContent=String(total);try{window.mesa.state({value:total});}catch(e){}}var botao=document.getElementById("contar");if(botao)botao.addEventListener("click",function(){total++;pintar();});pintar();try{window.mesa.ready();}catch(e){}})();',
-};
-
 /**
  * @param {{invoke: (comando: string, args?: Record<string, any>) => Promise<any>,
  *   nucleos?: any, ajudantes?: any, agora?: () => number,
@@ -490,24 +482,12 @@ function criarMetodosCartaoAtividades(deps) {
      atômica; aqui mora a decisão (identidade portátil, revisão, estado). */
   const MAX_SCAN_DIRS_ATIVIDADE = 500;
   const MAX_CONVERSAO_ATIVIDADE = 512;
-  const PREVIA_PADRAO_ATIVIDADE = 'prv-contadorb7';
-  /* Rascunhos fiéis (`desk/activity-preview-drafts.cjs`): TTL, teto 32 e
-     escopo por conversa. `deps.rascunhosPrevia` permite compartilhar o mesmo
-     mapa com o medidor de prévia do boot; sem ele, a fábrica cria o seu. */
+  /* Rascunhos fiéis (`desk/activity-preview-drafts.cjs:24-45,70-120`): TTL,
+     teto 32 e escopo por conversa; nascem só da medição real
+     (`activity-preview.cjs:268` → `registrarPreviaMedida`). `deps.rascunhosPrevia`
+     permite compartilhar o mesmo mapa com o medidor de prévia do boot; sem
+     ele, a fábrica cria o seu. */
   const rascunhosPrevia = deps.rascunhosPrevia || criarRascunhosPreviaAtividade({now: agora});
-  const registrarPreviaSemente = (previaId, spec) => {
-    if (typeof previaId !== 'string' || !PATTERN_PREVIA_ATIVIDADE.test(previaId) || !ehObjetoCartao(spec)) return;
-    try {
-      rascunhosPrevia.registrar({conversationId: conversaAtual()}, previaId, normalizarSpecAtividade(spec));
-    } catch { /* fixture fora do contrato */ }
-  };
-  registrarPreviaSemente(PREVIA_PADRAO_ATIVIDADE, SPEC_CONTADOR_B7);
-  if (Array.isArray(deps.previews)) {
-    for (const previa of deps.previews) {
-      if (!ehObjetoCartao(previa) || typeof previa.previaId !== 'string' || !ehObjetoCartao(previa.spec)) continue;
-      registrarPreviaSemente(previa.previaId, previa.spec);
-    }
-  }
   function temConteudoAtividade(bruto) {
     if (!ehObjetoCartao(bruto)) return false;
     return ['html', 'css', 'js'].some((campo) => (typeof bruto[campo] === 'string' ? bruto[campo] : '').trim() !== '');

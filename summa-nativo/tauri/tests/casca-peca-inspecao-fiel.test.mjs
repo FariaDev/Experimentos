@@ -231,10 +231,12 @@ test('checkPiece e inspect só rodam com escopo vigente, após resolver a prévi
     deps: {
       checkPiece: async (spec) => { chamadasPrevia.push({titulo: spec.peca.titulo}); return 2; },
       measure: async () => ({heights: [[320, 400]], consoleMessages: []}),
-      previews: [{previaId: 'prv-pecaok01', spec: pecaDe(PECA_OK)}],
     },
   });
   const escopoPrevia = await mundoPrevia.escopo();
+  /* Prévia lembrada pela medição real, no escopo da conversa, sem semente de
+     loja (`desk/activity-preview-drafts.cjs:24-45,70-120`). */
+  assert.equal(mundoPrevia.cartao.registrarPreviaMedida(escopoPrevia, 'prv-pecaok01', pecaDe(PECA_OK)), true);
   /* `contentOf` fiel não guarda `peca` (`desk/activity-preview-drafts.cjs:25,
      39-45`): rascunho de prévia não carrega a peça; a peça vai pelo spec
      direto (`desk/activity-piece.cjs:16-26`; `desk/activity-bridge.cjs:320`). */
