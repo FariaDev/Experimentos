@@ -5,18 +5,23 @@
    Antes de comparar, exige o metadado do estado travado do par: os dois
    hashes têm de ser iguais ao hash declarado; senão recusa e FALHA sem
    gerar o relatório (RESULTADO). O relatório imprime o estado e o hash
-   para o [x] citar.
+   para o [x] citar. As relações de alinhamento (módulo puro
+   `estrutural-alinhamento.mjs`) entram como falhas ALINHAMENTO no
+   relatório e no veredito; `--json` imprime o resumo JSON com a lista
+   `alinhamento`.
    Uso: node scripts/estrutural-comparar.mjs <fiel.json> <porte.json>
-        <relatorio.txt> [baseFiel] [basePorte] <estado.json> */
+        <relatorio.txt> [baseFiel] [basePorte] <estado.json> [--json] */
 import {readFileSync, writeFileSync} from 'node:fs';
 
 import {validarMetadadoPar} from './estado-par-captura.mjs';
 import {compararEstruturas, filtrarEscopo, normalizarColecao} from './estrutural.mjs';
 
+const argumentos = process.argv.slice(2);
+const json = argumentos.includes('--json');
 const [caminhoFiel, caminhoPorte, relatorio, baseFiel = '', basePorte = '', caminhoEstadoArg = ''] =
-  process.argv.slice(2);
+  argumentos.filter((arg) => arg !== '--json');
 if (!caminhoFiel || !caminhoPorte || !relatorio) {
-  throw new Error('uso: estrutural-comparar.mjs <fiel.json> <porte.json> <relatorio.txt> [baseFiel] [basePorte] <estado.json> (recebido: argumentos insuficientes)');
+  throw new Error('uso: estrutural-comparar.mjs <fiel.json> <porte.json> <relatorio.txt> [baseFiel] [basePorte] <estado.json> [--json] (recebido: argumentos insuficientes)');
 }
 
 function validarEstadoTravado(caminhoEstado) {
@@ -52,10 +57,29 @@ const texto = [
   `porte: ${caminhoPorte} (locale ${porte.locale}, ${porte.linhas.length} linhas)`,
   `falhas: ${resultado.falhas.length}`,
   ...resultado.falhas,
+  `alinhamento: ${resultado.alinhamento.length}`,
   `avisos de métrica: ${resultado.avisos.length}`,
   ...resultado.avisos,
   '',
 ].join('\n');
 writeFileSync(relatorio, texto);
-console.log(`estado=${metadado.estado} hashEstado=${metadado.hashDeclarado} falhas=${resultado.falhas.length} avisos=${resultado.avisos.length} -> ${relatorio}`);
+if (json) {
+  console.log(JSON.stringify({
+    estado: metadado.estado,
+    hashEstado: metadado.hashDeclarado,
+    hashFiel: metadado.hashFiel,
+    hashPorte: metadado.hashPorte,
+    fiel: {arquivo: caminhoFiel, locale: fiel.locale, linhas: fiel.linhas.length},
+    porte: {arquivo: caminhoPorte, locale: porte.locale, linhas: porte.linhas.length},
+    falhas: resultado.falhas,
+    alinhamento: resultado.alinhamento,
+    avisos: resultado.avisos,
+    totalFalhas: resultado.falhas.length,
+    totalAlinhamento: resultado.alinhamento.length,
+    totalAvisos: resultado.avisos.length,
+    relatorio,
+  }, null, 2));
+} else {
+  console.log(`estado=${metadado.estado} hashEstado=${metadado.hashDeclarado} falhas=${resultado.falhas.length} alinhamento=${resultado.alinhamento.length} avisos=${resultado.avisos.length} -> ${relatorio}`);
+}
 if (resultado.falhas.length) process.exit(1);

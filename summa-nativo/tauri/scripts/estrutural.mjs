@@ -9,6 +9,8 @@
    sobe cada lado é o script de captura da tela (fiel via CDP, porte
    pela sonda), e este módulo só lê os despejos. */
 
+import {compararAlinhamento} from './estrutural-alinhamento.mjs';
+
 const INICIO = '/* INICIO-ESTRUTURAL */';
 const FIM = '/* FIM-ESTRUTURAL */';
 
@@ -222,7 +224,7 @@ export function filtrarEscopo(linhas, prefixo) {
  * @param {Array<Record<string, unknown>>} fiel
  * @param {Array<Record<string, unknown>>} porte
  * @param {{toleranciaPx?: number}} [opcoes]
- * @returns {{falhas: string[], avisos: string[]}}
+ * @returns {{falhas: string[], avisos: string[], alinhamento: string[]}}
  */
 export function compararEstruturas(fiel, porte, opcoes = {}) {
   const tolerancia = opcoes.toleranciaPx ?? 1;
@@ -290,7 +292,9 @@ export function compararEstruturas(fiel, porte, opcoes = {}) {
       falhas.push(`SOBRA-NO-PORTE ${caminho} <${registro.tag}> "${String(registro.texto || '').slice(0, 60)}"`);
     }
   }
-  return {falhas, avisos};
+  const alinhamento = compararAlinhamento(fiel, porte);
+  falhas.push(...alinhamento);
+  return {falhas, avisos, alinhamento};
 }
 
 /* Textos de tempo/duração que o diálogo de Estatísticas exibe: a

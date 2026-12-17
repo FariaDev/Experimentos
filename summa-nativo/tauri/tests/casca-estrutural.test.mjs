@@ -59,7 +59,7 @@ test('comparador: texto, presença, atributo e cor reprovam; 1 px passa, 2 px re
     estilo: {color: 'rgb(0, 0, 0)', 'font-size': '16px'},
   }];
   const copia = () => JSON.parse(JSON.stringify(base));
-  assert.deepEqual(compararEstruturas(copia(), copia()), {falhas: [], avisos: []});
+  assert.deepEqual(compararEstruturas(copia(), copia()), {falhas: [], avisos: [], alinhamento: []});
   const trocouTexto = copia(); trocouTexto[0].texto = 'Settings';
   assert.match(compararEstruturas(base, trocouTexto).falhas[0], /^TEXTO /);
   assert.match(compararEstruturas(base, []).falhas[0], /^FALTA-NO-PORTE /);
