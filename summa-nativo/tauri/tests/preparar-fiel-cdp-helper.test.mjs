@@ -42,7 +42,11 @@ test('ref153: montagem copia o helper fiel com sha256 igual, execução e idempo
     assert.equal(primeira.sha256, esperado);
     assert.equal(primeira.copiou, true);
     assert.deepEqual(readFileSync(alvo), bytes, 'bytes do helper têm de ser iguais aos da origem');
-    assert.notEqual(statSync(alvo).mode & 0o111, 0, 'helper copiado precisa ter permissão de execução');
+    /* O helper é ferramenta de macOS; no Windows o NTFS não guarda bit de
+       execução e o `mode` não o reflete (CI 50107454736, Windows). */
+    if (process.platform !== 'win32') {
+      assert.notEqual(statSync(alvo).mode & 0o111, 0, 'helper copiado precisa ter permissão de execução');
+    }
     assert.equal(readFileSync(registro, 'utf8').trim().split(/\s+/)[0], esperado);
 
     const mtime = statSync(alvo).mtimeMs;
