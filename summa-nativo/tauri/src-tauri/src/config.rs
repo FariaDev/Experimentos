@@ -41,6 +41,29 @@ pub(crate) fn gravar_atomico_privado(caminho: &Path, bytes: &[u8]) -> Result<(),
 }
 
 fn gravar_atomico_com_privacidade(caminho: &Path, bytes: &[u8], privado: bool) -> Result<(), String> {
+    gravar_atomico_costura(
+        caminho,
+        bytes,
+        privado,
+        &|arquivo, dados| {
+            arquivo.write_all(dados)?;
+            arquivo.sync_all()
+        },
+        &|de, para| renomear_com_retry(de, para),
+    )
+}
+
+/// Costura do `gravar_atomico` para injetar falha de escrita/rename sem
+/// depender da plataforma: em produção escreve+sincroniza de verdade e
+/// renomeia com o retry do Windows; nos testes simula disco cheio ou
+/// rename recusado e observa que o destino antigo fica intacto.
+fn gravar_atomico_costura(
+    caminho: &Path,
+    bytes: &[u8],
+    privado: bool,
+    escrever: &dyn Fn(&mut std::fs::File, &[u8]) -> Result<(), std::io::Error>,
+    renomear: &dyn Fn(&Path, &Path) -> Result<(), std::io::Error>,
+) -> Result<(), String> {
     if let Some(pai) = caminho.parent() {
         if !pai.as_os_str().is_empty() {
             std::fs::create_dir_all(pai).map_err(|e| {
@@ -62,7 +85,7 @@ fn gravar_atomico_com_privacidade(caminho: &Path, bytes: &[u8], privado: bool) -
         caminho.display(),
         std::process::id()
     ));
-    let resultado = gravar_temporario(&temporario, caminho, bytes, privado);
+    let resultado = gravar_temporario(&temporario, caminho, bytes, privado, escrever, renomear);
     if resultado.is_err() {
         let _ = std::fs::remove_file(&temporario);
     }
@@ -182,7 +205,14 @@ pub(crate) fn ler_texto_com_retry(caminho: &Path) -> Result<String, std::io::Err
 /// renomeia por cima do destino (com o retry do Windows da fiel),
 /// descarregando a pasta em seguida (onde a plataforma permite — o
 /// `fsyncDirBestEffort` fiel).
-fn gravar_temporario(temporario: &Path, caminho: &Path, bytes: &[u8], _privado: bool) -> Result<(), String> {
+fn gravar_temporario(
+    temporario: &Path,
+    caminho: &Path,
+    bytes: &[u8],
+    _privado: bool,
+    escrever: &dyn Fn(&mut std::fs::File, &[u8]) -> Result<(), std::io::Error>,
+    renomear: &dyn Fn(&Path, &Path) -> Result<(), std::io::Error>,
+) -> Result<(), String> {
     let mut opcoes = std::fs::OpenOptions::new();
     opcoes.write(true).create_new(true);
     #[cfg(unix)]
@@ -200,23 +230,16 @@ fn gravar_temporario(temporario: &Path, caminho: &Path, bytes: &[u8], _privado: 
                 temporario.display()
             )
         })?;
-    arquivo.write_all(bytes).map_err(|e| {
+    escrever(&mut arquivo, bytes).map_err(|e| {
         format!(
-            "gravar_atomico: recebido caminho {:?} ({} bytes); esperado gravar em {:?}: {e}",
+            "gravar_atomico: recebido caminho {:?} ({} bytes); esperado gravar e sincronizar {:?}: {e}",
             caminho.display(),
             bytes.len(),
             temporario.display()
         )
     })?;
-    arquivo.sync_all().map_err(|e| {
-        format!(
-            "gravar_atomico: recebido caminho {:?}; esperado sincronizar {:?}: {e}",
-            caminho.display(),
-            temporario.display()
-        )
-    })?;
     drop(arquivo);
-    renomear_com_retry(temporario, caminho).map_err(|e| {
+    renomear(temporario, caminho).map_err(|e| {
         format!(
             "gravar_atomico: recebido temporário {:?}; esperado rename para {:?}: {e}",
             temporario.display(),
@@ -907,8 +930,51 @@ mod testes {
         std::fs::create_dir(&destino).unwrap();
         let erro = gravar_atomico(&destino, b"{\"tema\":\"x\"}").unwrap_err();
         assert!(erro.contains("rename"), "{erro}");
+        assert!(erro.contains("recebido") && erro.contains("esperado"), "erro nomeia recebido e esperado: {erro}");
         assert!(destino.is_dir(), "destino preservado");
         assert!(sobras_temporarias(&dir).is_empty(), "temporário limpo após a falha");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn gravar_atomico_escrita_interrompida_preserva_destino_e_limpa_temporario() {
+        let dir = dir_temporario("interrompida");
+        let alvo = dir.join("estado.json");
+        let anterior = br#"{"tema":"claro","itens":[1,2,3]}"#;
+        gravar_atomico(&alvo, anterior).unwrap();
+        let escrever_meio = |arquivo: &mut std::fs::File, bytes: &[u8]| -> Result<(), std::io::Error> {
+            use std::io::Write as _;
+            arquivo.write_all(&bytes[..bytes.len() / 2])?;
+            Err(std::io::Error::new(
+                std::io::ErrorKind::Other,
+                "falha simulada no meio da escrita",
+            ))
+        };
+        let erro = gravar_atomico_costura(
+            &alvo,
+            br#"{"tema":"escuro","itens":[9,8,7,6,5]}"#,
+            false,
+            &escrever_meio,
+            &|de, para| std::fs::rename(de, para),
+        )
+        .unwrap_err();
+        assert_eq!(std::fs::read(&alvo).unwrap(), anterior, "destino não pode ficar truncado");
+        let caminho = alvo.display().to_string();
+        assert!(erro.contains(&caminho), "erro cita o caminho recebido: {erro}");
+        assert!(erro.contains("esperado"), "erro cita o esperado: {erro}");
+        assert!(sobras_temporarias(&dir).is_empty(), "temporário interrompido foi limpo");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn gravar_atomico_substitui_destino_existente_inteiro() {
+        let dir = dir_temporario("substitui");
+        let alvo = dir.join("estado.json");
+        gravar_atomico(&alvo, br#"{"v":1}"#).unwrap();
+        let novo = br#"{"v":2,"maior":"conteudo completo do estado novo"}"#;
+        gravar_atomico(&alvo, novo).unwrap();
+        assert_eq!(std::fs::read(&alvo).unwrap(), novo);
+        assert!(sobras_temporarias(&dir).is_empty(), "sem temporário sobrando");
         std::fs::remove_dir_all(&dir).ok();
     }
 }

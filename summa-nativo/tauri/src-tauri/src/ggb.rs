@@ -342,7 +342,7 @@ fn pasta_guardadas() -> PathBuf {
 #[tauri::command]
 pub fn casca_ggb_guardados_ler(chave: String) -> Vec<ConstrucaoGuardada> {
     let arquivo = pasta_guardadas().join(nome_arquivo_guardadas(&chave));
-    std::fs::read_to_string(arquivo)
+    crate::config::ler_texto_com_retry(&arquivo)
         .ok()
         .and_then(|texto| serde_json::from_str::<Vec<ConstrucaoGuardada>>(&texto).ok())
         .map(|itens| itens.into_iter().filter(construcao_valida).collect())
@@ -375,7 +375,7 @@ pub fn casca_ggb_guardados_gravar(
         .map_err(|erro| format!("pasta das construções guardadas não criada: {erro}"))?;
     let texto = serde_json::to_string(&itens)
         .map_err(|erro| format!("construções guardadas não serializadas: {erro}"))?;
-    std::fs::write(&arquivo, texto)
+    crate::config::gravar_atomico(&arquivo, texto.as_bytes())
         .map_err(|erro| format!("construções guardadas não gravadas em {}: {erro}", arquivo.display()))
 }
 
