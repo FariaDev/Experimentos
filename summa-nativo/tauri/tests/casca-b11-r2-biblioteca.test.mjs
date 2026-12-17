@@ -130,14 +130,27 @@ test('R2: loja de rótulos ilegível/inválida recusa a lista com o texto fiel',
 const comandosDesk = [];
 /** @type {Map<string, string>} */
 const arquivosDesk = new Map();
-arquivosDesk.set('tutor-sessoes.json', JSON.stringify({
-  counter: 2, current: 'ses_local_2',
-  sessions: [
-    {id: 'ses_local_1', path: 'tutor/ses_local_1', label: 'Conversa 1', preview: 'Como faço fração?', started: 1700000001000, engine: 'opencode', origin: 'mesa', model: ''},
-    {id: 'ses_local_2', path: 'tutor/ses_local_2', label: 'Conversa 2', preview: 'Treino de equações', started: 1700000002000, engine: 'opencode', origin: 'mesa', model: ''},
-  ],
-  selecao: null, resumos: {},
-}));
+const U_BIB1 = '11111111-1111-4111-8111-111111111111';
+const U_BIB2 = '22222222-2222-4222-8222-222222222222';
+const CAMINHO_BIB1 = `/tmp/casca-teste-r2/conversations/opencode-${U_BIB1}.json`;
+const CAMINHO_BIB2 = `/tmp/casca-teste-r2/conversations/opencode-${U_BIB2}.json`;
+const descritorBib = (/** @type {string} */ id, /** @type {number} */ started, /** @type {string} */ preview) => JSON.stringify({
+  schemaVersion: 1, engine: 'opencode', id, nativeSessionId: `ses_${id.slice(0, 4)}`,
+  nativeEstablished: true, courseId: 'curso-b1', started, preview, messages: [],
+});
+/** @type {Map<string, string>} */
+const conversasDesk = new Map([
+  [`opencode-${U_BIB1}.json`, descritorBib(U_BIB1, 1700000001000, 'Como faço fração?')],
+  [`opencode-${U_BIB2}.json`, descritorBib(U_BIB2, 1700000002000, 'Treino de equações')],
+]);
+const estadoDesk = {
+  courseId: 'curso-b1', activeCourseId: 'curso-b1', session: CAMINHO_BIB2,
+  courseStates: {'curso-b1': {session: CAMINHO_BIB2, sessions: [
+    {path: CAMINHO_BIB1, started: 1700000001000, preview: 'Como faço fração?'},
+    {path: CAMINHO_BIB2, started: 1700000002000, preview: 'Treino de equações'},
+  ]}},
+};
+let estadoDeskTexto = JSON.stringify(estadoDesk);
 
 globalThis.window = globalThis;
 /* R5: sem idioma salvo, o boot virgem resolve do locale do sistema
@@ -149,15 +162,26 @@ globalThis.__TAURI_INTERNALS__ = {
   invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
     comandosDesk.push([comando, args]);
     if (comando === 'casca_config') {
-      return {dir: '/tmp/casca-teste-r2', estadoJson: null, pdf: null, medir: false, tutorFake: false, tutorBinario: '', capturarDisponivel: true};
+      return {dir: '/tmp/casca-teste-r2', estadoJson: estadoDeskTexto, pdf: null, medir: false, tutorFake: false, tutorBinario: '', capturarDisponivel: true};
     }
+    if (comando === 'casca_config_ler') return {existe: true, vault_existe: false, config: {
+      courses: [{id: 'curso-b1', name: 'Estudo (B.1)', path: '/tmp/casca-teste-r2/curso-b1'}], hiddenCourses: [], desk: {panels: {}},
+    }};
+    if (comando === 'casca_gravar_estado') { estadoDeskTexto = String(args?.estadoJson || '{}'); return undefined; }
+    if (comando === 'casca_conversa_ler') return conversasDesk.get(String(args?.nome || '')) ?? null;
+    if (comando === 'casca_conversa_gravar') {
+      conversasDesk.set(String(args?.nome || ''), String(args?.texto || ''));
+      return `/tmp/casca-teste-r2/conversations/${String(args?.nome || '')}`;
+    }
+    if (comando === 'casca_conversa_turno_ler') return null;
+    if (comando === 'casca_conversa_turno_remover') return false;
     if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
     if (comando === 'casca_estudo_ler') {
-      if (!['tutor-sessoes.json', 'chat-library.json'].includes(args.nome)) throw new Error(`nome fora da lista: ${args.nome}`);
+      if (args.nome !== 'chat-library.json') throw new Error(`nome fora da lista: ${args.nome}`);
       return arquivosDesk.get(args.nome) ?? null;
     }
     if (comando === 'casca_estudo_gravar') {
-      if (!['tutor-sessoes.json', 'chat-library.json'].includes(args.nome)) throw new Error(`nome fora da lista: ${args.nome}`);
+      if (args.nome !== 'chat-library.json') throw new Error(`nome fora da lista: ${args.nome}`);
       arquivosDesk.set(args.nome, args.texto);
       return undefined;
     }
@@ -167,8 +191,10 @@ globalThis.__TAURI_INTERNALS__ = {
 
 await import('../casca-real/shim-boot.mjs');
 const desk = globalThis.window.desk;
+const pronto = desk.init();
 
 test('R2: window.desk.libraryChats existe e lista a loja de sessões do tutor', async () => {
+  await pronto;
   assert.equal(typeof desk.libraryChats, 'function');
   assert.equal(typeof desk.libraryChatOpen, 'function');
   assert.equal(typeof desk.libraryChatUpdate, 'function');
@@ -228,18 +254,32 @@ test('R2: bloco embutido do casca.html expõe libraryChats funcional', async () 
   };
   contexto.window = contexto;
   contexto.globalThis = contexto;
+  const estadoBloco = {
+    courseId: 'curso-b1', activeCourseId: 'curso-b1', session: '/tmp/casca-teste-r2-bloco/conversations/opencode-' + U_BIB2 + '.json',
+    courseStates: {'curso-b1': {session: '/tmp/casca-teste-r2-bloco/conversations/opencode-' + U_BIB2 + '.json', sessions: [
+      {path: '/tmp/casca-teste-r2-bloco/conversations/opencode-' + U_BIB1 + '.json', started: 1700000001000, preview: 'Como faço fração?'},
+      {path: '/tmp/casca-teste-r2-bloco/conversations/opencode-' + U_BIB2 + '.json', started: 1700000002000, preview: 'Treino de equações'},
+    ]}},
+  };
   contexto.__TAURI_INTERNALS__ = {
     invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
-      if (comando === 'casca_config') return {dir: '/tmp/casca-teste-r2-bloco', estadoJson: null, pdf: null, medir: false, tutorFake: false, tutorBinario: '', capturarDisponivel: true};
+      if (comando === 'casca_config') return {dir: '/tmp/casca-teste-r2-bloco', estadoJson: JSON.stringify(estadoBloco), pdf: null, medir: false, tutorFake: false, tutorBinario: '', capturarDisponivel: true};
+      if (comando === 'casca_config_ler') return {existe: true, vault_existe: false, config: {
+        courses: [{id: 'curso-b1', name: 'Estudo (B.1)', path: '/tmp/casca-teste-r2-bloco/curso-b1'}], hiddenCourses: [], desk: {panels: {}},
+      }};
+      if (comando === 'casca_gravar_estado') return undefined;
+      if (comando === 'casca_conversa_ler') return conversasDesk.get(String(args?.nome || '')) ?? null;
+      if (comando === 'casca_conversa_turno_ler') return null;
       if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
-      if (comando === 'casca_estudo_ler' && args.nome === 'tutor-sessoes.json') return arquivosDesk.get('tutor-sessoes.json');
       if (comando === 'casca_estudo_ler') return null;
+      if (comando === 'casca_legado_listar') return [];
       return undefined;
     },
   };
   vm.createContext(contexto);
   vm.runInContext(bloco, contexto, {filename: 'bloco-r2.js', timeout: 20000});
   const deskEmbutido = contexto.window.desk;
+  await deskEmbutido.init();
   assert.equal(typeof deskEmbutido.libraryChats, 'function');
   const linhas = await deskEmbutido.libraryChats();
   assert.equal(linhas.length, 2, 'o bloco embutido lista a loja semeada (sem ReferenceError de alias)');

@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
+import {criarEstadoLojaFiel, lojaTutorDaFila} from './ajuda-estado-loja.mjs';
 
 const dirBase = fs.mkdtempSync(path.join(os.tmpdir(), 'casca-loja-principal-fiel-'));
 const CONVERSAS = path.join(dirBase, 'conversations');
@@ -123,7 +124,8 @@ globalThis.window = globalThis;
 globalThis.__summaB7 = {ajudantes, nucleos};
 Object.defineProperty(globalThis, 'navigator', {value: {language: 'pt-BR', languages: ['pt-BR']}, configurable: true});
 globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
-globalThis.__TAURI_INTERNALS__ = {invoke: invokeFake};
+const __estadoLoja = criarEstadoLojaFiel();
+globalThis.__TAURI_INTERNALS__ = {invoke: __estadoLoja.embrulhar(invokeFake)};
 
 await import('../casca-real/shim-boot.mjs');
 const desk = globalThis.window.desk;
@@ -131,18 +133,19 @@ await desk.init();
 
 test.after(() => fs.rmSync(dirBase, {recursive: true, force: true}));
 
-const lojaTutor = () => JSON.parse(estudo.get('tutor-sessoes.json') || '{}');
+const lerDescritor = (/** @type {string} */ id) => JSON.parse(fs.readFileSync(path.join(CONVERSAS, `opencode-${id}.json`), 'utf8'));
+const lojaTutor = () => lojaTutorDaFila(__estadoLoja, lerDescritor);
 const arquivoDescritor = (/** @type {string} */ id) => path.join(CONVERSAS, `opencode-${id}.json`);
 const nomesDescritores = () => (fs.existsSync(CONVERSAS) ? fs.readdirSync(CONVERSAS).filter((nome) => /^opencode-[0-9a-f-]{36}\.json$/.test(nome)).sort() : []);
 
 test('connect cria conversations/opencode-<uuid>.json com campos e ordem da fiel, sem newline', async () => {
   const carga = await desk.connect();
   const loja = lojaTutor();
-  assert.equal(loja.sessions.length, 1, 'o índice de sessões continua em tutor-sessoes.json (unidade 2 fora)');
+  assert.equal(loja.sessions.length, 1, 'o estado guarda a lista do curso (courseStates[curso].sessions)');
   const registro = loja.sessions[0];
   assert.match(String(registro.id), UUID_RE);
   assert.equal(loja.current, registro.id);
-  assert.equal(carga.session, `tutor/${registro.id}`);
+  assert.equal(carga.session, arquivoDescritor(registro.id), 'a sessão é o caminho absoluto do descritor, como na fiel');
   const arquivo = arquivoDescritor(registro.id);
   assert.ok(fs.existsSync(arquivo), `descritor nativo criado em ${arquivo}`);
   const texto = fs.readFileSync(arquivo, 'utf8');
@@ -170,7 +173,7 @@ test('newSession cria um descritor novo sem tocar o anterior e mantém o índice
   assert.equal(loja.sessions.length, 2);
   const segunda = loja.sessions[1];
   assert.equal(loja.current, segunda.id);
-  assert.equal(nova.session, `tutor/${segunda.id}`);
+  assert.equal(nova.session, arquivoDescritor(segunda.id));
   assert.match(String(segunda.id), UUID_RE);
   assert.notEqual(segunda.id, primeira.id);
   assert.equal(fs.readFileSync(arquivoPrimeiro, 'utf8'), textoPrimeiro, 'descritor da primeira conversa intacto');
@@ -206,11 +209,13 @@ test('openSession lê o descritor e grava nele o ses_ que ainda faltava', async 
   const texto = fs.readFileSync(arquivo, 'utf8');
   assert.equal(texto.endsWith('\n'), false);
   const depois = JSON.parse(texto);
-  assert.equal(depois.nativeSessionId, primeira.nativeSessionId, 'openSession grava o ses_ no descritor que estava null');
+  assert.match(String(depois.nativeSessionId), /^ses_servidor_\d+$/,
+    'openSession admite a sessão que faltava no servidor e grava o ses_ no descritor (descriptor.id + prepareNative)');
   assert.equal(depois.preview, 'Prévia do descritor');
   assert.equal(depois.model, 'opencode/modelo-lido');
-  assert.ok(chamadasTutor.some((c) => c.metodo === 'POST' && c.rota === '/api/session' && c.corpo?.id === primeira.nativeSessionId),
-    'a retomada admite o ses_ no servidor');
+  assert.ok(chamadasTutor.some((c) => c.metodo === 'POST' && c.rota === '/api/session'
+    && !c.corpo?.id && c.corpo?.location?.directory === path.join(RAIZ_WORKSPACES, primeira.id)),
+    'a retomada admite a sessão no servidor sem id (o servidor cunha o ses_; opencode-adapter.cjs:191-213)');
 });
 
 test('exportChat lê as mensagens do descritor quando o descritor as tem', async () => {

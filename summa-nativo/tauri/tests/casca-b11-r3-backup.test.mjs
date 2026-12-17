@@ -8,7 +8,18 @@
    prova os 16 no `window.desk` real. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {criarBackupShim} from '../casca-real/backup-shim.mjs';
+import {createI18n, parseMessage} from '../casca-real/src/i18n.mjs';
+
+const catalogoBackup = (/** @type {string} */ idioma) => JSON.parse(
+  fs.readFileSync(new URL(`../casca-real/src/locales/${idioma}.json`, import.meta.url), 'utf8'),
+);
+const i18nBackup = createI18n({catalogs: {'pt-BR': catalogoBackup('pt-BR'), en: catalogoBackup('en')}});
+const textoBackup = (/** @type {'pt-BR' | 'en'} */ idioma, /** @type {string} */ mensagem) => {
+  i18nBackup.setLanguage(idioma);
+  return i18nBackup.text(mensagem);
+};
 
 /* ---- Fábrica com fakes nomeados ---- */
 
@@ -262,7 +273,13 @@ test('R3: guardas de ocupado — operação e lateral barram fiéis antes do Rus
   await assert.rejects(backup.metodos.backupRun({}), /Pare a resposta antes desta operação/);
   await assert.rejects(backup.metodos.backupGitPush(), /Pare a resposta antes desta operação/);
   ocupadoAtual = 'lateral';
-  await assert.rejects(backup.metodos.backupRun({}), /Pare a resposta do chat lateral antes desta operação/);
+  await assert.rejects(backup.metodos.backupRun({}), (/** @type {any} */ erro) => {
+    /* Fiel `main.cjs:270` (`message('err.sidechat.busy')`), `pt-BR.json:1028` / `en.json:1028`. */
+    assert.deepEqual(parseMessage(erro.message), {key: 'err.sidechat.busy', args: {}});
+    assert.equal(textoBackup('pt-BR', erro.message), 'Pare a resposta do chat lateral antes desta operação.');
+    assert.equal(textoBackup('en', erro.message), 'Stop the side chat reply before this operation.');
+    return true;
+  });
   ocupadoAtual = false;
 });
 

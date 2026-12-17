@@ -63,6 +63,12 @@ arquivosEstudoFalsos.set('tutor-sessoes.json', JSON.stringify({
    (`chat-export-host.cjs:56-65`); nada de fallback de servidor. */
 const ID_SESSAO_FALSA = uuidDeterministicoDe('ses_local_1');
 const NOME_DESCRITOR_FALSO = `opencode-${ID_SESSAO_FALSA}.json`;
+const CAMINHO_DESCRITOR_FALSO = path.join(dirExportacaoFalso, 'conversations', NOME_DESCRITOR_FALSO);
+/** Estado no formato do `desk.json` fiel (`desk-state-sanitize`/`course-state-host`). */
+const estadoExportacaoFalso = {
+  courseId: 'calc', activeCourseId: 'calc', session: CAMINHO_DESCRITOR_FALSO,
+  courseStates: {calc: {session: CAMINHO_DESCRITOR_FALSO, sessions: [{path: CAMINHO_DESCRITOR_FALSO, started: 1, preview: ''}]}},
+};
 const ANEXO_MARCADO_FALSO = `${'a'.repeat(64)}.png`;
 const RELATIVO_ANEXO_FALSO = `conversations/attachments/opencode-${ID_SESSAO_FALSA}/${ANEXO_MARCADO_FALSO}`;
 /** @type {Map<string, string>} descritores nativos do invoke fake */
@@ -140,6 +146,9 @@ function metodosTutorFalsos(/** @type {any} */ sobrescrever = {}) {
     tradutorTutor: null,
     emitirParaRenderer: () => {},
     invoke: invokeFalsoExportacao,
+    lerEstado: () => estadoExportacaoFalso,
+    aplicarEstado: (/** @type {Record<string, any>} */ patch) => { Object.assign(estadoExportacaoFalso, patch); },
+    gravarEstado: async () => {},
     tutorBinario: () => '',
     dirCasca: () => dirExportacaoFalso,
     sessaoAtualTutor: async () => null,
@@ -184,8 +193,8 @@ test('exportChat cancelado no diálogo devolve {saved:false} e não grava nada',
 });
 
 test('exportChat sem conversa na loja devolve o erro fiel do registro ausente (pt e en)', async () => {
-  const guardado = arquivosEstudoFalsos.get('tutor-sessoes.json');
-  arquivosEstudoFalsos.delete('tutor-sessoes.json');
+  const guardado = conversasFalsas.get(NOME_DESCRITOR_FALSO);
+  conversasFalsas.delete(NOME_DESCRITOR_FALSO);
   try {
     await assert.rejects(
       metodosTutorFalsos().exportChat(),
@@ -198,7 +207,8 @@ test('exportChat sem conversa na loja devolve o erro fiel do registro ausente (p
     );
   } finally {
     idiomaFalso = 'pt-BR';
-    arquivosEstudoFalsos.set('tutor-sessoes.json', guardado);
+    if (guardado === undefined) conversasFalsas.delete(NOME_DESCRITOR_FALSO);
+    else conversasFalsas.set(NOME_DESCRITOR_FALSO, guardado);
   }
 });
 
@@ -259,8 +269,12 @@ globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.htm
 globalThis.__TAURI_INTERNALS__ = {
   invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
     if (comando === 'casca_config') {
-      return {dir: dirDesk, estadoJson: null, pdf: null, medir: false, tutorFake: true, tutorBinario: '', capturarDisponivel: true};
+      const caminhoDesk = path.join(dirDesk, 'conversations', NOME_DESCRITOR_FALSO);
+      return {dir: dirDesk, estadoJson: JSON.stringify({courseId: 'calc', activeCourseId: 'calc', session: caminhoDesk,
+        courseStates: {calc: {session: caminhoDesk, sessions: [{path: caminhoDesk, started: 1, preview: ''}]}}}),
+      pdf: null, medir: false, tutorFake: true, tutorBinario: '', capturarDisponivel: true};
     }
+    if (comando === 'casca_gravar_estado') return undefined;
     if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
     if (comando === 'casca_estudo_ler') return arquivosDesk.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') throw new Error(`tripwire do P0 no window.desk: ${args.nome}`);
@@ -290,8 +304,12 @@ globalThis.__TAURI_INTERNALS__ = {
 
 await import('../casca-real/shim-boot.mjs');
 const desk = globalThis.window.desk;
+/* Sem `await` aqui: o módulo precisa terminar de declarar os testes antes
+   de o runner começar (os hooks `after` apagariam os diretórios no meio). */
+const prontoDesk = desk.init();
 
 test('window.desk.exportChat exporta a conversa da loja com o cabeçalho da matéria da casca', async () => {
+  await prontoDesk;
   assert.equal(typeof desk.exportChat, 'function');
   const resultado = await desk.exportChat();
   assert.equal(resultado.saved, true);
@@ -302,13 +320,15 @@ test('window.desk.exportChat exporta a conversa da loja com o cabeçalho da mat�
   assert.match(corpo, /## OpenCode\n\nVale 1\./);
 });
 
-test('window.desk.exportChat sem sessão corrente rejeita com o erro fiel (não cria sessão vazia)', async () => {
-  const guardado = arquivosDesk.get('tutor-sessoes.json');
-  arquivosDesk.delete('tutor-sessoes.json');
+test('window.desk.exportChat sem conversa na loja rejeita com o erro fiel (não cria sessão vazia)', async () => {
+  await prontoDesk;
+  const guardado = conversasDesk.get(NOME_DESCRITOR_FALSO);
+  conversasDesk.delete(NOME_DESCRITOR_FALSO);
   try {
     await assert.rejects(desk.exportChat(), /O registro desta sessão está indisponível/);
   } finally {
-    arquivosDesk.set('tutor-sessoes.json', guardado);
+    if (guardado === undefined) conversasDesk.delete(NOME_DESCRITOR_FALSO);
+    else conversasDesk.set(NOME_DESCRITOR_FALSO, guardado);
   }
 });
 

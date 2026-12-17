@@ -16,6 +16,7 @@
    (`desk-state-sanitize.cjs`, `state-adapter.cjs`, `study.cjs`). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {ConversasNativasFake} from '../testes-fakes/fake-conversas.mjs';
 
 const CURSO = {id: 'curso-restauro', name: 'Matéria sintética restaurada', path: '/sintetico/restaurada'};
 const PLANO_TOPO = {
@@ -27,11 +28,10 @@ const PLANO_TOPO = {
  * Sobe o shim real com invoke fake e aplica o backup pelo
  * `desk.backupRestoreApply`.
  * @param {{sufixo: string, estadoDoBackup: Record<string, any>, cursos?: any[],
- *   existentes?: string[], atividades?: Record<string, string>, lojaTutor?: Record<string, any>}} opcoes
+ *   existentes?: string[], atividades?: Record<string, string>, conversas?: ConversasNativasFake}} opcoes
  */
-async function subirCascaDeRestauro({sufixo, estadoDoBackup, cursos = [CURSO], existentes = [], atividades = {}, lojaTutor = null}) {
+async function subirCascaDeRestauro({sufixo, estadoDoBackup, cursos = [CURSO], existentes = [], atividades = {}, conversas = new ConversasNativasFake('/sintetico')}) {
   let estadoJson = JSON.stringify({courseId: cursos[0]?.id || 'mesa-free', draft: 'Antes do restauro'});
-  let tutorSessoes = lojaTutor ? JSON.stringify(lojaTutor) : null;
   /** @type {Array<Record<string, any>>} */
   const gravacoes = [];
   const existentesSet = new Set(existentes);
@@ -39,6 +39,7 @@ async function subirCascaDeRestauro({sufixo, estadoDoBackup, cursos = [CURSO], e
   globalThis.location = new URL('http://tauri.localhost/?lang=pt-BR');
   globalThis.__TAURI_INTERNALS__ = {
     invoke: async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
+      if (conversas.atende(comando)) return conversas.invoke(comando, args);
       if (comando === 'casca_config') {
         return {dir: '/sintetico', platform: 'darwin', estadoJson, medir: false, pdf: null, livre: false,
           tutorFake: false, tutorReal: false, tutorBinario: '', capturarDisponivel: false};
@@ -61,13 +62,9 @@ async function subirCascaDeRestauro({sufixo, estadoDoBackup, cursos = [CURSO], e
       if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
       if (comando === 'casca_retomada_ler') return null;
       if (comando === 'casca_estudo_ler') {
-        if (args.nome === 'tutor-sessoes.json') return tutorSessoes;
         return args.nome && atividades[args.nome] != null ? atividades[args.nome] : null;
       }
-      if (comando === 'casca_estudo_gravar') {
-        if (args.nome === 'tutor-sessoes.json') tutorSessoes = args.texto;
-        return null;
-      }
+      if (comando === 'casca_estudo_gravar') return null;
       if (comando === 'casca_caminho_real') return args.caminho;
       if (comando === 'casca_xopp_canonico') return null;
       if (comando === 'casca_stat_simples') {
@@ -98,6 +95,8 @@ function layoutDe(estado) {
 }
 
 test('restauro matéria: pdfs/study/studyPlan/session/ggb saem de courseStates[target] como no applyCourse fiel', async () => {
+  const conversas = new ConversasNativasFake('/sintetico');
+  const sessaoAlvo = conversas.plantar({courseId: CURSO.id, started: 1});
   const backup = {
     courseId: CURSO.id,
     activeCourseId: CURSO.id,
@@ -125,9 +124,9 @@ test('restauro matéria: pdfs/study/studyPlan/session/ggb saem de courseStates[t
       [CURSO.id]: {
         pdfs: [{path: '/alvo/alvo.pdf', page: 4, zoom: 1.5, rotation: 90, scrollX: 2, scrollY: 3, invert: true, minimized: false}],
         sessions: [{path: '/alvo/sessao.jsonl', started: 123}],
-        session: 'tutor/ses_alvo',
+        session: sessaoAlvo,
         sessionStudies: {
-          'tutor/ses_alvo': {title: `  ${'S'.repeat(260)}  `, xopp: ''},
+          [sessaoAlvo]: {title: `  ${'S'.repeat(260)}  `, xopp: ''},
           'sessao-do-topo': {title: 'Estudo da sessão do topo', xopp: ''},
         },
         study: {title: 'Estudo geral do alvo', xopp: ''},
@@ -157,18 +156,14 @@ test('restauro matéria: pdfs/study/studyPlan/session/ggb saem de courseStates[t
       },
     },
   };
-  const lojaTutor = {
-    counter: 1, current: 'ses_outra', selecao: null, resumos: {},
-    sessions: [{id: 'ses_alvo', path: 'tutor/ses_alvo', label: '01/01, 00:00', preview: '', started: 1, engine: 'opencode', origin: 'mesa', model: ''}],
-  };
-  const {data} = await subirCascaDeRestauro({sufixo: 'materia', estadoDoBackup: backup, lojaTutor});
+  const {data} = await subirCascaDeRestauro({sufixo: 'materia', estadoDoBackup: backup, conversas});
   const estado = data.state;
 
   assert.equal(data.courseId, CURSO.id);
   assert.deepEqual(estado.pdfs, [
     {path: '/alvo/alvo.pdf', page: 4, zoom: 1.5, rotation: 90, scrollX: 2, scrollY: 3, invert: true, minimized: false},
   ]);
-  assert.equal(estado.session, 'tutor/ses_alvo', 'sessão opencode da loja é retomada como resumeSession fiel');
+  assert.equal(estado.session, sessaoAlvo, 'conversa opencode com descritor é retomada como resumeSession fiel');
   assert.deepEqual(estado.study, {title: 'S'.repeat(240), xopp: ''},
     'study vem de sessionStudies da sessão de courseStates[target], limpo como cleanStudy');
   assert.deepEqual(estado.pdfRotations, {'/alvo/alvo.pdf': 270});

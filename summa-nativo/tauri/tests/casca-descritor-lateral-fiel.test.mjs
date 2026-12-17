@@ -28,6 +28,7 @@ const CAMPOS_LATERAL = ['schemaVersion', 'id', 'engine', 'courseId', 'mainSessio
 
 const MODELOS_HTTP = {data: [
   {id: 'deepseek-v4.1-flash-free', providerID: 'opencode', name: 'DeepSeek V4.1 Flash Free', capabilities: {input: ['text']}, variants: [{id: 'low'}], cost: [{input: 0, output: 0}], limit: {context: 200000}},
+  {id: 'm2', providerID: 'opencode', name: 'M2', capabilities: {input: ['text']}, variants: [], cost: [{input: 0, output: 0}], limit: {context: 200000}},
 ]};
 
 function tutorHttpFake(metodo, rota, corpoTexto, chamadas, servidorSessoes, contador) {

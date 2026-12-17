@@ -61,7 +61,22 @@ export function validarIndiceLateral(texto) {
  * @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
  * @returns {Promise<{mapping: Record<string, string>, descriptors: Record<string, any>, temIndice: boolean}>}
  */
-export async function lerLojaLateral(invoke) {
+async function mainSessionLegadoAbsoluto(mainSession, invoke, dirCasca) {
+  if (!caminhoAbsolutoLegado(mainSession)) return false;
+  if (dirCasca) {
+    const raiz = String(dirCasca).replace(/\\/g, '/').replace(/\/+$/, '');
+    const alvo = String(mainSession).replace(/\\/g, '/');
+    return !alvo.startsWith(`${raiz}/conversations/`);
+  }
+  const nome = String(mainSession).replace(/\\/g, '/').split('/').pop() || '';
+  if (!nome) return true;
+  try {
+    const texto = await invoke('casca_conversa_ler', {nome});
+    return texto === null;
+  } catch { return true; }
+}
+
+export async function lerLojaLateral(invoke, {dirCasca = ''} = {}) {
   /** @type {string[]} */
   let nomes = [];
   try {
@@ -85,7 +100,8 @@ export async function lerLojaLateral(invoke) {
     try { texto = await invoke('casca_lateral_ler', {nome}); } catch { texto = null; }
     if (typeof texto !== 'string' || new TextEncoder().encode(texto).length > LOJA_LATERAL_MAX_BYTES) continue;
     const descritor = analisarDescritorLateral(texto, id);
-    if (!descritor || caminhoAbsolutoLegado(descritor.mainSession)) continue;
+    if (!descritor) continue;
+    if (await mainSessionLegadoAbsoluto(descritor.mainSession, invoke, dirCasca)) continue;
     descriptors[id] = descritor;
   }
   return {mapping, descriptors, temIndice};
