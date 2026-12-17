@@ -51,11 +51,11 @@ pub fn entregar_notificacao(via: &dyn ViaNotificacao, corpo: &str) -> Result<boo
     let pedido = montar_pedido(corpo);
     match via.entregar(&pedido) {
         Ok(()) => {
-            eprintln!("[casca-notify] entregue ao centro de notificações (notify-rust)");
+            diag!("[casca-notify] entregue ao centro de notificações (notify-rust)");
             Ok(true)
         }
         Err(erro) => {
-            eprintln!("[casca-notify] entrega recusada pelo notify-rust: {erro}");
+            diag!("[casca-notify] entrega recusada pelo notify-rust: {erro}");
             Ok(false)
         }
     }
@@ -97,7 +97,7 @@ fn acompanhar_clique(handle: notify_rust::NotificationHandle) {
             });
         });
     if let Err(erro) = criada {
-        eprintln!("[casca-notify] ouvinte de clique não iniciado: {erro}");
+        diag!("[casca-notify] ouvinte de clique não iniciado: {erro}");
     }
 }
 

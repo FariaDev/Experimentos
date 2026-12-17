@@ -158,8 +158,8 @@ fn aplicar_visibilidade_guardada(janela: &tauri::WebviewWindow) {
         return;
     }
     match janela.hide_menu() {
-        Ok(()) => eprintln!("[casca-menu] barra escondida janela={}", janela.label()),
-        Err(erro) => eprintln!(
+        Ok(()) => diag!("[casca-menu] barra escondida janela={}", janela.label()),
+        Err(erro) => diag!(
             "[casca-menu] esconder a barra recusado janela={}: {erro}",
             janela.label()
         ),
@@ -200,7 +200,7 @@ pub fn casca_menu_alternar(
         )
     })?;
     guardar_visivel(&rotulo, proximo);
-    eprintln!("[casca-menu] alternado tecla={tecla} janela={rotulo} visivel={proximo}");
+    diag!("[casca-menu] alternado tecla={tecla} janela={rotulo} visivel={proximo}");
     Ok(proximo)
 }
 
@@ -464,7 +464,7 @@ pub fn tratar_clique(app: &tauri::AppHandle, id: &str) {
     if id == "menu:reload" {
         if let Some(janela) = app.get_webview_window("principal") {
             let _ = janela.eval("location.reload()");
-            eprintln!("[casca-menu] recarregar via=eval");
+            diag!("[casca-menu] recarregar via=eval");
         }
         return;
     }
@@ -472,12 +472,12 @@ pub fn tratar_clique(app: &tauri::AppHandle, id: &str) {
         if let Some(janela) = app.get_webview_window("principal") {
             let atual = janela.is_fullscreen().unwrap_or(false);
             let _ = janela.set_fullscreen(!atual);
-            eprintln!("[casca-menu] tela cheia alternada para {}", !atual);
+            diag!("[casca-menu] tela cheia alternada para {}", !atual);
         }
         return;
     }
     let Some(evento) = evento_de(id) else { return };
-    eprintln!("[casca-menu] clique id={id} evento={evento}");
+    diag!("[casca-menu] clique id={id} evento={evento}");
     let _ = app.emit_to("principal", evento, ());
 }
 
@@ -502,11 +502,11 @@ pub fn aplicar_atualizacao_pendente(app: &tauri::AppHandle) {
         return;
     };
     match instalar_menu(app, &pedido) {
-        Ok(aplicados) => eprintln!(
+        Ok(aplicados) => diag!(
             "[casca-menu] atualização pendente aplicada accelerators={aplicados} conferir={}",
             pedido.conferir
         ),
-        Err(erro) => eprintln!("[casca-menu] atualização pendente falhou: {erro}"),
+        Err(erro) => diag!("[casca-menu] atualização pendente falhou: {erro}"),
     }
 }
 
@@ -517,11 +517,11 @@ pub fn aplicar_atualizacao_pendente(app: &tauri::AppHandle) {
 pub fn casca_menu_atualizar(app: tauri::AppHandle, pedido: PedidoMenu) -> Result<usize, String> {
     if crate::barra_titulo::menu_popup_aberto() {
         guardar_atualizacao_pendente_em(&ATUALIZACAO_PENDENTE, pedido);
-        eprintln!("[casca-menu] atualização adiada enquanto o popup do menu está aberto");
+        diag!("[casca-menu] atualização adiada enquanto o popup do menu está aberto");
         return Ok(0);
     }
     let aplicados = instalar_menu(&app, &pedido)?;
-    eprintln!("[casca-menu] atualizado accelerators={aplicados} conferir={}", pedido.conferir);
+    diag!("[casca-menu] atualizado accelerators={aplicados} conferir={}", pedido.conferir);
     Ok(aplicados)
 }
 

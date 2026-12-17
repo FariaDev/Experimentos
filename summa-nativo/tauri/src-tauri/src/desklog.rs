@@ -9,6 +9,13 @@ const ROTATE_BYTES: u64 = 262_144;
 
 static TAMANHO_LOG: Mutex<u64> = Mutex::new(u64::MAX);
 
+/// `SUMMA_NATIVO_DEBUG=1`: a mesma flag que liga `config.debug` e
+/// `window.__SUMMA_DEBUG__` no renderer (`src/main.js:41`). Fonte única do
+/// gate de diagnóstico (stderr e `desk.log`).
+pub fn debug_ligado() -> bool {
+    std::env::var("SUMMA_NATIVO_DEBUG").as_deref() == Ok("1")
+}
+
 fn caminho_log(dir: &str) -> String {
     format!("{dir}/desk.log")
 }
@@ -17,16 +24,21 @@ fn tamanho_inicial(dir: &str) -> u64 {
     std::fs::metadata(caminho_log(dir)).map(|m| m.len()).unwrap_or(0)
 }
 
-/// Grava uma linha JSON no `desk.log`; nunca lança (como o gravador fiel).
-/// O instante é epoch em milissegundos, próximo do `ts` do formato fiel.
-pub fn anexar(dir: &str, area: &str, mensagem: &str) {
+/// Grava uma linha JSON no `desk.log` com área/nível dados; nunca lança
+/// (como o gravador fiel). O instante é epoch em milissegundos, próximo do
+/// `ts` do formato fiel.
+pub fn anexar_entrada(dir: &str, area: &str, level: &str, mensagem: &str) {
+    let mensagem = mensagem.trim_end();
+    if mensagem.is_empty() {
+        return;
+    }
     let agora_ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0);
     let entrada = serde_json::json!({
         "ts": agora_ms,
-        "level": "info",
+        "level": level,
         "area": area,
         "msg": mensagem,
     })
@@ -47,6 +59,69 @@ pub fn anexar(dir: &str, area: &str, mensagem: &str) {
     {
         if arquivo.write_all(format!("{entrada}\n").as_bytes()).is_ok() {
             *tamanho += entrada.len() as u64 + 1;
+        }
+    }
+}
+
+/// Grava uma linha JSON no `desk.log`; nunca lança (como o gravador fiel).
+pub fn anexar(dir: &str, area: &str, mensagem: &str) {
+    anexar_entrada(dir, area, "info", mensagem);
+}
+
+/// Entrada do `registrar_log` já classificada para o `desk.log`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EntradaRegistro {
+    pub area: &'static str,
+    pub level: &'static str,
+    pub mensagem: String,
+}
+
+/// Contrapartida 1.5.3: o renderer (`window.desk.logError`) chega ao main
+/// pelo canal `desk-log` e vira `appendLog('renderer', line, {level:'error'})`
+/// (`desk/src/boot-ipc-host.mts:89`), sem gate de debug. O resto que chega
+/// pelo `registrar_log` é diagnóstico do porte (`SUMMA_CASCA REAL/STUB`,
+/// `SUMMA_TESTE_ESTADO`, `SUMMA_ATUALIZADOR`) e só grava com
+/// `SUMMA_NATIVO_DEBUG=1`.
+pub fn entrada_do_registro(mensagem: &str, debug: bool) -> Option<EntradaRegistro> {
+    if let Some(resto) = mensagem.strip_prefix("SUMMA_CASCA_ERRO ") {
+        return Some(EntradaRegistro {
+            area: "renderer",
+            level: "error",
+            mensagem: resto.to_string(),
+        });
+    }
+    if !mensagem.starts_with("SUMMA_") {
+        return Some(EntradaRegistro {
+            area: "renderer",
+            level: "error",
+            mensagem: mensagem.to_string(),
+        });
+    }
+    debug.then(|| EntradaRegistro {
+        area: "casca",
+        level: "info",
+        mensagem: mensagem.to_string(),
+    })
+}
+
+/// Gate único do `registrar_log`: stderr de diagnóstico e escrita no
+/// `desk.log`. O `stderr` é injetado para o teste usar um fake nomeado.
+pub fn registrar_mensagem(
+    dir: &str,
+    mensagem: &str,
+    debug: bool,
+    casca_real: bool,
+    mut escrever_stderr: impl FnMut(&str),
+) {
+    if debug {
+        escrever_stderr(&format!(
+            "[summa-nativo-tauri] {}",
+            mensagem.chars().take(500).collect::<String>()
+        ));
+    }
+    if let Some(entrada) = entrada_do_registro(mensagem, debug) {
+        if casca_real {
+            anexar_entrada(dir, entrada.area, entrada.level, &entrada.mensagem);
         }
     }
 }
@@ -102,13 +177,13 @@ pub fn casca_abrir_log(dir_casca: String) -> Result<ResultadoLog, String> {
     std::fs::write(&legivel, texto_legivel(&junta))
         .map_err(|e| format!("casca_abrir_log: recebido log em {dir_casca:?}; esperado escrita em {legivel:?}: {e}"))?;
     if std::env::var("SUMMA_NATIVO_CASCA_LOG_SEM_ABRIR").as_deref() == Ok("1") {
-        eprintln!("[casca-log] legivel gravado sem abrir caminho={legivel}");
+        diag!("[casca-log] legivel gravado sem abrir caminho={legivel}");
         return Ok(ResultadoLog { ok: true, caminho: legivel });
     }
     crate::abrir_so::abrir_caminho(std::path::Path::new(&legivel)).map_err(|e| {
         format!("casca_abrir_log: recebido caminho {legivel:?}; esperado abertura no editor padrão: {e}")
     })?;
-    eprintln!("[casca-log] legivel aberto caminho={legivel}");
+    diag!("[casca-log] legivel aberto caminho={legivel}");
     Ok(ResultadoLog { ok: true, caminho: legivel })
 }
 
@@ -158,6 +233,100 @@ mod testes_desklog {
         let lido = ler_se_existe(&caminho_log(&dir));
         assert!(lido.contains("\"msg\":\"mensagem de teste\""), "lido: {lido}");
         assert!(texto_legivel(&lido).contains("mensagem de teste"));
+    }
+
+    /// Fake nomeado do stderr do `registrar_log` nos testes do gate.
+    struct StderrFake {
+        linhas: Vec<String>,
+    }
+
+    impl StderrFake {
+        fn novo() -> Self {
+            Self { linhas: Vec::new() }
+        }
+
+        fn escrever(&mut self, linha: &str) {
+            self.linhas.push(linha.to_string());
+        }
+    }
+
+    fn dir_do_teste(nome: &str) -> String {
+        let dir = std::env::temp_dir().join(format!("summa-desklog-{}-{nome}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::create_dir_all(&dir);
+        *TAMANHO_LOG.lock().unwrap() = u64::MAX;
+        dir.to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn sem_debug_registrar_real_sem_contrapartida_nao_grava_desk_log_nem_stderr() {
+        let dir = dir_do_teste("real-sem-debug");
+        let mut stderr = StderrFake::novo();
+        registrar_mensagem(
+            &dir,
+            "SUMMA_CASCA REAL desk.openSession sessao=ses_123",
+            false,
+            true,
+            |linha| stderr.escrever(linha),
+        );
+        assert!(!std::path::Path::new(&caminho_log(&dir)).exists(), "sem debug não cria desk.log");
+        assert!(stderr.linhas.is_empty(), "sem debug não escreve stderr: {:?}", stderr.linhas);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn com_debug_registrar_real_grava_desk_log_e_stderr() {
+        let dir = dir_do_teste("real-com-debug");
+        let mut stderr = StderrFake::novo();
+        registrar_mensagem(
+            &dir,
+            "SUMMA_CASCA REAL desk.openSession sessao=ses_123",
+            true,
+            true,
+            |linha| stderr.escrever(linha),
+        );
+        let lido = ler_se_existe(&caminho_log(&dir));
+        assert!(lido.contains("\"area\":\"casca\""), "lido: {lido}");
+        assert!(lido.contains("\"level\":\"info\""), "lido: {lido}");
+        assert!(lido.contains("\"msg\":\"SUMMA_CASCA REAL desk.openSession sessao=ses_123\""), "lido: {lido}");
+        assert_eq!(
+            stderr.linhas,
+            vec!["[summa-nativo-tauri] SUMMA_CASCA REAL desk.openSession sessao=ses_123".to_string()]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn linha_do_renderer_da_153_continua_sem_debug_com_area_e_nivel_fieis() {
+        let dir = dir_do_teste("renderer-sem-debug");
+        let mut stderr = StderrFake::novo();
+        registrar_mensagem(
+            &dir,
+            "SUMMA_CASCA_ERRO PDF não abriu: falha sintética",
+            false,
+            true,
+            |linha| stderr.escrever(linha),
+        );
+        let lido = ler_se_existe(&caminho_log(&dir));
+        assert!(lido.contains("\"area\":\"renderer\""), "lido: {lido}");
+        assert!(lido.contains("\"level\":\"error\""), "lido: {lido}");
+        assert!(lido.contains("\"msg\":\"PDF não abriu: falha sintética\""), "lido: {lido}");
+        assert!(stderr.linhas.is_empty(), "renderer não espelha stderr do porte: {:?}", stderr.linhas);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn diagnostico_do_porte_sem_prefixo_tambem_so_sai_com_debug() {
+        assert_eq!(entrada_do_registro("SUMMA_TESTE_ESTADO {}", false), None);
+        assert_eq!(entrada_do_registro("SUMMA_ATUALIZADOR verificando", false), None);
+        assert_eq_area_renderer(entrada_do_registro("erro cru do renderer", false));
+    }
+
+    fn assert_eq_area_renderer(entrada: Option<EntradaRegistro>) {
+        let entrada = entrada.expect("erro cru do renderer tem contrapartida 1.5.3");
+        assert_eq!(entrada.area, "renderer");
+        assert_eq!(entrada.level, "error");
+        assert_eq!(entrada.mensagem, "erro cru do renderer");
     }
 
     #[test]

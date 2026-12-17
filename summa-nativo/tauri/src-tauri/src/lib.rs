@@ -5,6 +5,18 @@
 //! guardar a configuração de partida (`--pdf`, `SUMMA_NATIVO_*`) e imprimir
 //! os eventos do contrato de medição no stdout. Todo o renderer é webview.
 
+/// `eprintln!` de diagnóstico: só sai com `SUMMA_NATIVO_DEBUG=1` (mesma
+/// flag de `desklog::debug_ligado`, que liga `config.debug` e
+/// `window.__SUMMA_DEBUG__` no renderer). Exceção: os `[atualizador]` de
+/// `lib.rs` espelham o harness do atualizador e não passam por aqui.
+macro_rules! diag {
+    ($($arg:tt)*) => {
+        if $crate::desklog::debug_ligado() {
+            eprintln!($($arg)*);
+        }
+    };
+}
+
 mod abrir_so;
 mod ambitus;
 mod barra_titulo;
@@ -207,7 +219,7 @@ fn migrar_pasta_propria_uma_vez(app: &tauri::AppHandle) {
     let origem = dir_legado_de(casa, appdata, xdg, std::env::consts::OS);
     match migracao::migrar_para_pasta_propria(
         std::path::Path::new(&destino), std::path::Path::new(&origem)) {
-        Ok(res) if !res.copiados.is_empty() => eprintln!(
+        Ok(res) if !res.copiados.is_empty() => diag!(
             "[summa-nativo] migração da primeira abertura: {} arquivos copiados de {} para {}",
             res.copiados.len(), origem, destino),
         Ok(_) => {}
@@ -299,7 +311,7 @@ fn ler_config_inicial() -> ConfigInicial {
         atualizar_instalar: std::env::var("SUMMA_NATIVO_ATUALIZAR_INSTALAR").as_deref() == Ok("1"),
         atualizador_build: ATUALIZADOR_BUILD.to_string(),
         versao_app: String::new(),
-        debug: std::env::var("SUMMA_NATIVO_DEBUG").as_deref() == Ok("1"),
+        debug: desklog::debug_ligado(),
         casca_real: casca_real_ligada(),
         casca_dir: dir_casca_sem_criar(),
         idioma_salvo: idioma_salvo_do_estado(),
@@ -470,7 +482,7 @@ fn ler_config_casca() -> ConfigCasca {
         system_locale: locale_sistema_do_processo(),
         pdf: pdf_da_casca(),
         medir: std::env::var("SUMMA_NATIVO_MEDIR").as_deref() == Ok("1"),
-        debug: std::env::var("SUMMA_NATIVO_DEBUG").as_deref() == Ok("1"),
+        debug: desklog::debug_ligado(),
         tutor_fake,
         tutor_real: !tutor_fake && !tutor_binario.is_empty() && tutor_versao_antiga.is_none(),
         tutor_binario,
@@ -531,15 +543,15 @@ fn casca_fechar_janela(app: tauri::AppHandle) -> Result<(), String> {
     FECHANDO_APOS_FLUSH.store(true, std::sync::atomic::Ordering::SeqCst);
     if let Some(limites) = limites_atuais_da_janela(&app) {
         if let Err(erro) = geometria::gravar_bounds_no_estado(&dir_casca(), limites) {
-            eprintln!("[casca-janela] não gravou os bounds no fechamento: {erro}");
+            diag!("[casca-janela] não gravou os bounds no fechamento: {erro}");
         }
     }
     if SAINDO_PELO_MENU.load(std::sync::atomic::Ordering::SeqCst) {
-        eprintln!("[casca-janela] flush concluído; saindo pelo menu");
+        diag!("[casca-janela] flush concluído; saindo pelo menu");
         app.exit(0);
         return Ok(());
     }
-    eprintln!("[casca-janela] flush concluído; fechando");
+    diag!("[casca-janela] flush concluído; fechando");
     /* Fechar no mini lembra os bounds dele e solta a foto (o
        `leave({closing:true})` fiel); a geometria não é restaurada
        porque a janela é destruída logo em seguida. */
@@ -584,7 +596,7 @@ fn via_abertura_pdf(costura_ligada: bool) -> &'static str {
 async fn casca_abrir_pdf(app: tauri::AppHandle) -> Option<InfoPdf> {
     let costura = std::env::var("SUMMA_NATIVO_CASCA_ESCOLHA")
         .is_ok_and(|v| !v.trim().is_empty());
-    eprintln!("[casca] abrir_pdf via={}", via_abertura_pdf(costura));
+    diag!("[casca] abrir_pdf via={}", via_abertura_pdf(costura));
     match janela::casca_escolher(app, "pdf".into(), None, None).await {
         Ok(escolha) => escolha
             .caminho
@@ -1064,14 +1076,19 @@ fn emitir_evento(evento: String, epoch_ms: u64) -> Result<(), String> {
     Ok(())
 }
 
-/// Destino do `logError` do calço (stderr do processo, uma linha por aviso).
+/// Destino do `logError` do calço e dos registros do shim (stderr do
+/// processo e `desk.log` da casca). O gate fica num lugar só
+/// (`desklog::registrar_mensagem`): diagnóstico do porte só com
+/// `SUMMA_NATIVO_DEBUG=1`; erro do renderer (contrapartida `desk-log` da
+/// 1.5.3) continua no `desk.log` sem debug.
 #[tauri::command]
 fn registrar_log(mensagem: String) {
-    eprintln!("[summa-nativo-tauri] {}", mensagem.chars().take(500).collect::<String>());
-    // B.9: a mesma linha também entra no desk.log da casca (o destino do
-    // "Ver o log" fiel); a fatia de teste não escreve nada em disco.
+    let debug = desklog::debug_ligado();
     if casca_real_ligada() {
-        desklog::anexar(&dir_casca(), "casca", &mensagem);
+        desklog::registrar_mensagem(&dir_casca(), &mensagem, debug, true, |linha| eprintln!("{linha}"));
+    } else {
+        // A fatia de teste não escreve nada em disco.
+        desklog::registrar_mensagem("", &mensagem, debug, false, |linha| eprintln!("{linha}"));
     }
 }
 
@@ -1204,7 +1221,7 @@ fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
             area: area_util(m),
         })
         .collect();
-    eprintln!(
+    diag!(
         "[casca-janela] monitores={} fichas={:?} alvo={:?}",
         fichas.len(),
         fichas
@@ -1261,7 +1278,7 @@ fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
             altura_interna,
         ));
     }
-    eprintln!(
+    diag!(
         "[casca-janela] colocada x={} y={} w={} h={} guardados={} fonte={fonte}",
         posto.x as i32,
         posto.y as i32,
@@ -1728,7 +1745,7 @@ pub fn run() {
             }
             match evento {
                 WindowEvent::DragDrop(tauri::DragDropEvent::Drop {paths, position}) => {
-                    eprintln!(
+                    diag!(
                         "[casca-janela] solto caminhos={} posicao={position:?}",
                         paths.len()
                     );
@@ -1769,7 +1786,7 @@ pub fn run() {
                         && !FECHANDO_APOS_FLUSH.load(std::sync::atomic::Ordering::SeqCst) =>
                 {
                     api.prevent_close();
-                    eprintln!("[casca-janela] fechamento pedido; aguardando flush da UI");
+                    diag!("[casca-janela] fechamento pedido; aguardando flush da UI");
                     let _ = janela.emit("casca-save-flush", ());
                 }
                 // B.11 D27/D28: com a janela morta, o arquivo da ponte
@@ -1813,9 +1830,9 @@ pub fn run() {
                     let transporte = app.state::<ambitus::TransporteAmbitus>();
                     match ambitus::iniciar(&transporte, app.handle(), &dir_casca()) {
                         Ok(porta) => {
-                            eprintln!("[casca-ambitus] ponte no ar porta={porta}")
+                            diag!("[casca-ambitus] ponte no ar porta={porta}")
                         }
-                        Err(erro) => eprintln!("[casca-ambitus] ponte nao subiu: {erro}"),
+                        Err(erro) => diag!("[casca-ambitus] ponte nao subiu: {erro}"),
                     }
                 }
                 colocar_janela(app.handle(), &dir_casca());
@@ -1827,7 +1844,7 @@ pub fn run() {
                         conferir_app: None,
                     };
                 if let Err(erro) = menu::instalar_menu(app.handle(), &inicial) {
-                    eprintln!("[casca-menu] menu inicial falhou: {erro}");
+                    diag!("[casca-menu] menu inicial falhou: {erro}");
                 }
             }
             Ok(())
@@ -2019,7 +2036,7 @@ pub fn run() {
                 if saida_precisa_de_flush(casca_real_ligada(), flush_concluido, teto_forcado) {
                     api.prevent_exit();
                     SAINDO_PELO_MENU.store(true, std::sync::atomic::Ordering::SeqCst);
-                    eprintln!("[casca-janela] saída pelo menu pedida; aguardando flush da UI");
+                    diag!("[casca-janela] saída pelo menu pedida; aguardando flush da UI");
                     if let Some(janela) = app_handle.get_webview_window("principal") {
                         let _ = janela.emit("casca-save-flush", ());
                     }
@@ -2028,7 +2045,7 @@ pub fn run() {
                         std::thread::sleep(std::time::Duration::from_millis(3000));
                         if !FECHANDO_APOS_FLUSH.load(std::sync::atomic::Ordering::SeqCst) {
                             SAIDA_FORCADA.store(true, std::sync::atomic::Ordering::SeqCst);
-                            eprintln!("[casca-janela] teto do flush estourou; saindo à força");
+                            diag!("[casca-janela] teto do flush estourou; saindo à força");
                             handle.exit(0);
                         }
                     });

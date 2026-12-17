@@ -386,7 +386,7 @@ pub fn renomear_livro_bak(dir: &Path, id: &str, nome: &str) -> Result<bool, Stri
             bak.display()
         )
     })?;
-    eprintln!(
+    diag!(
         "[casca-b7b] {} renomeado para .bak (conteúdo preservado)",
         caminho.display()
     );

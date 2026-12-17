@@ -649,7 +649,7 @@ fn entrar_no_mini(
             rotulo.to_string(),
             AntesMini { bounds, maximizada, tela_cheia, sempre_topo: topo_antes },
         );
-    eprintln!("[casca-mini] modo mini ligado ({}×{})", colocada.width as i32, colocada.height as i32);
+    diag!("[casca-mini] modo mini ligado ({}×{})", colocada.width as i32, colocada.height as i32);
     Ok(())
 }
 
@@ -707,7 +707,7 @@ fn sair_do_mini(
             format!("casca_mini_modo: recebido pedido de desligar na janela {rotulo} em tela cheia; esperado voltar à tela cheia: {e}")
         })?;
     }
-    eprintln!("[casca-mini] modo mini desligado");
+    diag!("[casca-mini] modo mini desligado");
     Ok(())
 }
 
@@ -862,7 +862,7 @@ pub async fn casca_ggb_capturar_vista(
         conteudo.width as f64 / escala,
         conteudo.height as f64 / escala,
     );
-    eprintln!("[ggb-vista] rect-css={x:.0},{y:.0} {width:.0}x{height:.0} viewport={viewport_height:.0}x{viewport_width:.0} outer={} inner={} escala={escala:.2}", tamanho.height, conteudo.height);
+    diag!("[ggb-vista] rect-css={x:.0},{y:.0} {width:.0}x{height:.0} viewport={viewport_height:.0}x{viewport_width:.0} outer={} inner={} escala={escala:.2}", tamanho.height, conteudo.height);
     // GGB-03: primeiro o snapshot da própria webview, sem permissão
     // (o `capturePage` fiel); a reserva ScreenCaptureKit só entra com
     // a permissão já concedida e nunca pede a do sistema.
@@ -876,7 +876,7 @@ pub async fn casca_ggb_capturar_vista(
     {
         Ok(bytes) => bytes,
         Err(erro_snapshot) => {
-            eprintln!("[ggb-vista] snapshot falhou: {erro_snapshot}");
+            diag!("[ggb-vista] snapshot falhou: {erro_snapshot}");
             capturar_via_sck_se_autorizado(
                 escala,
                 largura_logica,
@@ -1064,7 +1064,7 @@ fn escolha_da_costura(tipo: &str) -> Option<Option<String>> {
         "mesa-materia" => caminho.is_file() && ext.eq_ignore_ascii_case("mesa-materia"),
         _ => false,
     };
-    eprintln!("[casca-dialogo] tipo={tipo} via=costura caminho={bruto} valido={valido}");
+    diag!("[casca-dialogo] tipo={tipo} via=costura caminho={bruto} valido={valido}");
     Some(if valido { Some(bruto) } else { None })
 }
 
@@ -1136,7 +1136,7 @@ pub async fn casca_escolher(
         return Ok(Escolha { caminho, nativo: false });
     }
     let caminho = escolher_nativo(&app, &tipo, titulo.as_deref(), filtro.as_deref())?;
-    eprintln!("[casca-dialogo] tipo={tipo} via=nativo caminho={}", caminho.as_deref().unwrap_or("<cancelado>"));
+    diag!("[casca-dialogo] tipo={tipo} via=nativo caminho={}", caminho.as_deref().unwrap_or("<cancelado>"));
     Ok(Escolha { caminho, nativo: true })
 }
 
@@ -1155,7 +1155,7 @@ pub async fn casca_confirmar(
     if let Ok(resposta) = std::env::var("SUMMA_NATIVO_CASCA_CONFIRMAR") {
         let resposta = resposta.trim().to_ascii_lowercase();
         if resposta == "sim" || resposta == "nao" {
-            eprintln!("[casca-confirmar] via=costura resposta={resposta}");
+            diag!("[casca-confirmar] via=costura resposta={resposta}");
             return Ok(resposta == "sim");
         }
     }
@@ -1183,7 +1183,7 @@ pub async fn casca_confirmar(
         _ => None,
     };
     let confirmado = interpretar_clique_confirmacao(rotulo, &confirmar);
-    eprintln!("[casca-confirmar] via=nativo rotulo={rotulo:?} confirmado={confirmado}");
+    diag!("[casca-confirmar] via=nativo rotulo={rotulo:?} confirmado={confirmado}");
     Ok(confirmado)
 }
 
@@ -1208,8 +1208,8 @@ pub struct ResultadoExportacao {
 /// Revela o arquivo salvo no gerenciador, como o `shell.showItemInFolder` fiel.
 fn revelar_exportacao(caminho: &Path) {
     match crate::abrir_so::revelar(caminho) {
-        Ok(()) => eprintln!("[casca-exportar] revelado: {}", caminho.display()),
-        Err(e) => eprintln!("[casca-exportar] revelar {} falhou: {e}", caminho.display()),
+        Ok(()) => diag!("[casca-exportar] revelado: {}", caminho.display()),
+        Err(e) => diag!("[casca-exportar] revelar {} falhou: {e}", caminho.display()),
     }
 }
 
@@ -1259,7 +1259,7 @@ pub async fn casca_exportar_chat(
         };
         let caminho = Path::new(&bruto).to_path_buf();
         crate::estudo::gravar_exportacao(&caminho, &texto)?;
-        eprintln!("[casca-exportar] via=costura caminho={bruto}");
+        diag!("[casca-exportar] via=costura caminho={bruto}");
         return Ok(ResultadoExportacao {
             saved: true,
             file: Some(bruto),
@@ -1268,7 +1268,7 @@ pub async fn casca_exportar_chat(
     let dir_casca = crate::dir_casca();
     let vault_path = crate::config::vault_path_do_dir(&dir_casca);
     let dir_sugerido = pasta_sugerida_exportacao(Path::new(&dir_casca), vault_path.as_deref());
-    eprintln!("[casca-exportar] pasta sugerida={}", dir_sugerido.display());
+    diag!("[casca-exportar] pasta sugerida={}", dir_sugerido.display());
     std::fs::create_dir_all(&dir_sugerido).map_err(|e| {
         format!(
             "casca_exportar_chat: criar {} falhou: {e}",
@@ -1284,7 +1284,7 @@ pub async fn casca_exportar_chat(
         .set_file_name(&nome)
         .blocking_save_file();
     let Some(escolhido) = escolhido else {
-        eprintln!("[casca-exportar] via=nativo cancelado");
+        diag!("[casca-exportar] via=nativo cancelado");
         return Ok(ResultadoExportacao {
             saved: false,
             file: None,
@@ -1298,7 +1298,7 @@ pub async fn casca_exportar_chat(
     };
     crate::estudo::gravar_exportacao(&caminho, &texto)?;
     let arquivo = caminho.to_string_lossy().into_owned();
-    eprintln!("[casca-exportar] via=nativo caminho={arquivo}");
+    diag!("[casca-exportar] via=nativo caminho={arquivo}");
     revelar_exportacao(&caminho);
     Ok(ResultadoExportacao {
         saved: true,
@@ -1319,12 +1319,12 @@ pub fn casca_abrir_pasta(caminho: String) -> Result<String, String> {
         ));
     }
     if std::env::var("SUMMA_NATIVO_CASCA_SEM_ABRIR").as_deref() == Ok("1") {
-        eprintln!("[casca-abrir-pasta] sem abrir caminho={caminho}");
+        diag!("[casca-abrir-pasta] sem abrir caminho={caminho}");
         return Ok(String::new());
     }
     crate::abrir_so::abrir_caminho(alvo)
         .map_err(|e| format!("casca_abrir_pasta: recebido caminho {caminho:?}; esperado abertura pelo sistema: {e}"))?;
-    eprintln!("[casca-abrir-pasta] aberto caminho={caminho}");
+    diag!("[casca-abrir-pasta] aberto caminho={caminho}");
     Ok(String::new())
 }
 

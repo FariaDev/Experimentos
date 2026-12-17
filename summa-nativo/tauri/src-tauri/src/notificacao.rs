@@ -37,7 +37,7 @@ pub fn mostrar(app: &tauri::AppHandle, bruto: &str) -> Result<bool, String> {
         .ok_or_else(|| "notify: nenhuma janela principal; esperado a janela aberta.".to_string())?;
     let forcar = std::env::var("SUMMA_NATIVO_NOTIFICAR_FORCAR").as_deref() == Ok("1");
     if !forcar && janela_em_foco(&janela) {
-        eprintln!("[casca-notify] suprimida: janela em foco");
+        diag!("[casca-notify] suprimida: janela em foco");
         return Ok(false);
     }
     entregar(app, &corpo)
@@ -80,7 +80,7 @@ fn entregar(_app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
     let conclusao = block2::RcBlock::new(
         |concedida: objc2::runtime::Bool, erro: *mut objc2_foundation::NSError| {
             if !concedida.as_bool() || !erro.is_null() {
-                eprintln!("[casca-notify] autorização não concedida pelo sistema");
+                diag!("[casca-notify] autorização não concedida pelo sistema");
             }
         },
     );
@@ -100,9 +100,9 @@ fn entregar(_app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
     let conclusao_add =
         block2::RcBlock::new(|erro: *mut objc2_foundation::NSError| {
             if erro.is_null() {
-                eprintln!("[casca-notify] entregue ao centro de notificações");
+                diag!("[casca-notify] entregue ao centro de notificações");
             } else {
-                eprintln!("[casca-notify] entrega recusada pelo sistema");
+                diag!("[casca-notify] entrega recusada pelo sistema");
             }
         });
     centro.addNotificationRequest_withCompletionHandler(&pedido, Some(&conclusao_add));
@@ -122,11 +122,11 @@ fn entregar_plugin(app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> 
     use tauri_plugin_notification::NotificationExt;
     match app.notification().builder().title("Summa").body(corpo).show() {
         Ok(()) => {
-            eprintln!("[casca-notify] entregue ao centro de notificações (plugin)");
+            diag!("[casca-notify] entregue ao centro de notificações (plugin)");
             Ok(true)
         }
         Err(erro) => {
-            eprintln!("[casca-notify] entrega recusada pelo plugin: {erro}");
+            diag!("[casca-notify] entrega recusada pelo plugin: {erro}");
             Ok(false)
         }
     }
@@ -229,15 +229,15 @@ pub fn garantir_atalho_iniciar() {
 #[cfg(target_os = "windows")]
 fn garantir_atalho_iniciar_windows() {
     let Ok(exe) = std::env::current_exe() else {
-        eprintln!("[casca-notify] atalho Iniciar: exe atual indisponível; pulando");
+        diag!("[casca-notify] atalho Iniciar: exe atual indisponível; pulando");
         return;
     };
     if exe_em_desenvolvimento(&exe) {
-        eprintln!("[casca-notify] atalho Iniciar: exe de desenvolvimento; pulando");
+        diag!("[casca-notify] atalho Iniciar: exe de desenvolvimento; pulando");
         return;
     }
     let Some(appdata) = std::env::var_os("APPDATA").filter(|v| !v.is_empty()) else {
-        eprintln!("[casca-notify] atalho Iniciar: APPDATA ausente (esperado o caminho de %APPDATA%); pulando");
+        diag!("[casca-notify] atalho Iniciar: APPDATA ausente (esperado o caminho de %APPDATA%); pulando");
         return;
     };
     let esperado = detalhes_esperados(&exe);
@@ -249,19 +249,19 @@ fn garantir_atalho_iniciar_windows() {
 fn garantir_um_atalho(caminho: &std::path::Path, esperado: &DetalhesAtalho) {
     if let Some(pai) = caminho.parent() {
         if let Err(erro) = std::fs::create_dir_all(pai) {
-            eprintln!("[casca-notify] atalho Iniciar: pasta {} não criada: {erro}", pai.display());
+            diag!("[casca-notify] atalho Iniciar: pasta {} não criada: {erro}", pai.display());
             return;
         }
     }
     if let Some(atual) = ler_detalhes_atalho(caminho) {
         if mesmo_atalho(&atual, esperado) {
-            eprintln!("[casca-notify] atalho Iniciar já confere: {}", caminho.display());
+            diag!("[casca-notify] atalho Iniciar já confere: {}", caminho.display());
             return;
         }
     }
     match gravar_atalho(caminho, esperado) {
-        Ok(()) => eprintln!("[casca-notify] atalho Iniciar garantido: {} AUMID={AUMID_FIEL}", caminho.display()),
-        Err(erro) => eprintln!("[casca-notify] atalho Iniciar não atualizado: {}: {erro}", caminho.display()),
+        Ok(()) => diag!("[casca-notify] atalho Iniciar garantido: {} AUMID={AUMID_FIEL}", caminho.display()),
+        Err(erro) => diag!("[casca-notify] atalho Iniciar não atualizado: {}: {erro}", caminho.display()),
     }
 }
 
@@ -388,7 +388,7 @@ static APP_NOTIFICACAO: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceL
 pub(crate) fn focar_janela_principal() {
     let Some(app) = APP_NOTIFICACAO.get() else { return };
     let Some(janela) = app.get_webview_window("principal") else { return };
-    eprintln!("[casca-notify] clique na notificação; focando a janela");
+    diag!("[casca-notify] clique na notificação; focando a janela");
 
     #[cfg(target_os = "linux")]
     {
@@ -396,10 +396,10 @@ pub(crate) fn focar_janela_principal() {
         let janela_gtk = janela.clone();
         let resultado = janela.run_on_main_thread(move || match janela_gtk.gtk_window() {
             Ok(gtk) => gtk.present(),
-            Err(erro) => eprintln!("[casca-notify] janela GTK indisponível: {erro}"),
+            Err(erro) => diag!("[casca-notify] janela GTK indisponível: {erro}"),
         });
         if let Err(erro) = resultado {
-            eprintln!("[casca-notify] foco não agendado: {erro}");
+            diag!("[casca-notify] foco não agendado: {erro}");
         }
     }
     #[cfg(not(target_os = "linux"))]
@@ -465,7 +465,7 @@ pub fn instalar_foco(app: &tauri::AppHandle) {
             unsafe { objc2::msg_send![foco::DelegateFoco::alloc(), init] };
         centro.setDelegate(Some(ProtocolObject::from_ref(&*desenhado)));
         std::mem::forget(desenhado);
-        eprintln!("[casca-notify] delegate de clique instalado");
+        diag!("[casca-notify] delegate de clique instalado");
     }
     #[cfg(all(not(target_os = "macos"), not(target_os = "linux")))]
     {
@@ -477,9 +477,9 @@ pub fn instalar_foco(app: &tauri::AppHandle) {
                         focar_janela_principal();
                     }
                 });
-                eprintln!("[casca-notify] handler de clique do plugin instalado");
+                diag!("[casca-notify] handler de clique do plugin instalado");
             }
-            None => eprintln!("[casca-notify] plugin de notificação ausente; clique sem handler"),
+            None => diag!("[casca-notify] plugin de notificação ausente; clique sem handler"),
         }
     }
     if let Ok(corpo) = std::env::var("SUMMA_NATIVO_NOTIFICAR_PROVA") {
@@ -487,13 +487,13 @@ pub fn instalar_foco(app: &tauri::AppHandle) {
             let app_prova = app.clone();
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_millis(2500));
-                eprintln!("[casca-notify] prova agendada disparando");
+                diag!("[casca-notify] prova agendada disparando");
                 match mostrar(&app_prova, &corpo) {
-                    Ok(mostrou) => eprintln!("[casca-notify] prova entregou={mostrou}"),
-                    Err(erro) => eprintln!("[casca-notify] prova recusada: {erro}"),
+                    Ok(mostrou) => diag!("[casca-notify] prova entregou={mostrou}"),
+                    Err(erro) => diag!("[casca-notify] prova recusada: {erro}"),
                 }
             });
-            eprintln!("[casca-notify] prova agendada para daqui a 2,5 s");
+            diag!("[casca-notify] prova agendada para daqui a 2,5 s");
         }
     }
 }
@@ -502,7 +502,7 @@ pub fn instalar_foco(app: &tauri::AppHandle) {
 #[tauri::command]
 pub fn casca_notificar(app: tauri::AppHandle, body: String) -> Result<bool, String> {
     let mostrou = mostrar(&app, &body)?;
-    eprintln!("[casca-notify] body={body:?} mostrou={mostrou}");
+    diag!("[casca-notify] body={body:?} mostrou={mostrou}");
     Ok(mostrou)
 }
 
