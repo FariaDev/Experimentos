@@ -49,7 +49,7 @@ test('tradutor: execução falhada vira desk_error não fatal + agent_settled is
   tradutor.abrirTurno('msg_u2');
   tradutor.receberSse('session.text.delta', {assistantMessageID: 'msg_a2', delta: 'Começou…'});
   tradutor.receberSse('session.execution.failed', {sessionID: 'ses_1', error: {message: 'boom'}});
-  assert.deepEqual(eventos.map((e) => e.type), ['agent_start', 'message_start', 'message_update', 'desk_error', 'message_end', 'agent_settled']);
+  assert.deepEqual(eventos.map((e) => e.type), ['agent_start', 'message_start', 'message_update', 'message_end', 'desk_error', 'agent_settled']);
   assert.equal(eventos.find((e) => e.type === 'desk_error').fatal, false);
   assert.equal(eventos.at(-1).isError, true);
 });
