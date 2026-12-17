@@ -15,8 +15,8 @@ import {existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import zlib from 'node:zlib';
-import {hashEstadoAtual, montarEstadoTravado} from './semente-estado-travado.mjs';
-import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
+import {montarEstadoTravado} from './semente-estado-travado.mjs';
+import {conferirAntesDoGesto, executarModoSeco, gravarEstadoPosGestoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 import {criarClienteAmbitusFake, esperarPonteAmbitusFake, pngSinteticoAmbitus} from '../testes-fakes/fake-ambitus-cliente.mjs';
 
@@ -40,6 +40,7 @@ const PAGINA = 2;
 const qualquerEstado = filtro === 'todos';
 const INSTANTE_CADERNO_MS = new Date(2026, 11, 15, 14, 32, 0).getTime();
 let estadoMontado = null;
+let conferenciaAntes = null;
 
 function opcoesEstadoTravado(raiz, temaAtual) {
   const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CADERNO_MS;
@@ -78,6 +79,9 @@ function semearPorte() {
   writeFileSync(path.join(DIR, XOPP_NOME), xoppSintetico());
   estadoMontado = montarEstadoTravado('plano-congelado', {
     ...opcoesEstadoTravado(DIR, tema), lado: 'porte', raiz: DIR, tema,
+  });
+  conferenciaAntes = conferirAntesDoGesto({
+    estado: 'plano-congelado', lado: 'porte', raiz: DIR, hashSemente: estadoMontado.hash,
   });
   conferirSementeSintetica(DIR, MARCADOR);
   console.log(`semente do porte: ${DIR} (estado travado hash=${estadoMontado.hash})`);
@@ -242,10 +246,10 @@ async function bootEstado(estado, trecho, gesto) {
     try {
       await gesto(filho.pid);
       await fotografar(filho.pid, path.join(SAIDA, `porte-${tema}-${estado}.png`));
-      gravarEstadoLado({
+      gravarEstadoPosGestoLado({
         estado: 'plano-congelado', lado: 'porte', raiz: DIR,
-        hashDeclarado: hashEstadoAtual({nome: 'plano-congelado', lado: 'porte', raiz: DIR}),
-        caminhoPar: path.join(SAIDA, `estado-${tema}-${estado}.json`),
+        hashSemente: estadoMontado.hash, roteiro: `caderno-anotacoes/${estado}`,
+        antes: conferenciaAntes, caminhoPar: path.join(SAIDA, `estado-${tema}-${estado}.json`),
       });
       const fim = await esperarEstruturaFim(finsAntes + 1);
       console.log(`sonda ${estado} tentativa ${tentativa}: fim=${fim}`);

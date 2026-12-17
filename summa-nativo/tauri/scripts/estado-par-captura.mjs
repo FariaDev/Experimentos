@@ -10,7 +10,10 @@ import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync}
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 
-import {CAMPOS_DE_BOOT, conferirEstadoTravado, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {
+  CAMPOS_DE_BOOT, TIPO_PAR_POS_GESTO, conferirEstadoTravado, hashEstadoAtual, lerConjuntoLivros,
+  metadadoDoParPosGesto, montarEstadoTravado, validarMetadadoPosGesto,
+} from './semente-estado-travado.mjs';
 
 function lerJsonSeExistir(caminho) {
   if (!existsSync(caminho)) return null;
@@ -88,6 +91,59 @@ export function gravarEstadoLado({estado, lado, raiz, hashDeclarado, caminhoPar}
 }
 
 /**
+ * Confere o estado ANTES do gesto contra a semente declarada; o resultado
+ * vai para `gravarEstadoPosGestoLado` junto com o hash lido depois do gesto.
+ * @param {{estado: string, lado: 'fiel'|'porte', raiz: string, hashSemente: string}} opcoes
+ */
+export function conferirAntesDoGesto({estado, lado, raiz, hashSemente}) {
+  const conferencia = conferirEstadoTravado({nome: estado, lado, raiz, hashDeclarado: hashSemente});
+  return {hash: conferencia.hash, ok: conferencia.ok, divergencias: conferencia.divergencias};
+}
+
+/**
+ * Grava o metadado do lado e o metadado combinado do par pós-gesto. O hash
+ * depois é lido do disco agora; o antes veio de `conferirAntesDoGesto`.
+ * @param {{estado: string, lado: 'fiel'|'porte', raiz: string, hashSemente: string, roteiro: string | {id: string, hash?: string}, antes: {hash: string, ok: boolean, divergencias?: string[]}, caminhoPar: string, conferirLivros?: boolean}} opcoes
+ */
+export function gravarEstadoPosGestoLado({estado, lado, raiz, hashSemente, roteiro, antes, caminhoPar, conferirLivros = false}) {
+  if (lado !== 'fiel' && lado !== 'porte') {
+    throw new Error(`gravarEstadoPosGestoLado: lado=${JSON.stringify(lado)}; esperado 'fiel' ou 'porte'`);
+  }
+  if (typeof hashSemente !== 'string' || hashSemente === '') {
+    throw new Error(`gravarEstadoPosGestoLado: hashSemente=${JSON.stringify(hashSemente)}; esperado sha256 hex de 64 caracteres`);
+  }
+  const caminhos = caminhosDoMetadado(caminhoPar);
+  const depois = hashEstadoAtual({nome: estado, lado, raiz});
+  const doLado = {
+    tipo: TIPO_PAR_POS_GESTO, estado, lado, hashSemente, roteiro,
+    antes: {
+      hash: antes?.hash ?? null, ok: antes?.ok === true,
+      divergencias: Array.isArray(antes?.divergencias) ? antes.divergencias : [],
+    },
+    depois: {hash: depois},
+    ...(conferirLivros ? {livros: lerConjuntoLivros(raiz)} : {}),
+  };
+  gravarJson(caminhos[lado], doLado);
+  const outroLado = lado === 'fiel' ? 'porte' : 'fiel';
+  const outro = lerJsonSeExistir(caminhos[outroLado]);
+  const ladoFiel = lado === 'fiel' ? doLado : outro;
+  const ladoPorte = lado === 'porte' ? doLado : outro;
+  const metadado = metadadoDoParPosGesto(estado, ladoFiel, ladoPorte, {exigirLivros: conferirLivros});
+  gravarJson(caminhoPar, metadado);
+  console.log(`estado travado pós-gesto (${estado} ${lado}): roteiro=${JSON.stringify(metadado.roteiro[lado]?.id ?? roteiro)} `
+    + `hashSemente=${hashSemente} antes=${doLado.antes.hash} depois=${depois} valido=${metadado.valido}`);
+  const antesRuim = !doLado.antes.ok || doLado.antes.hash !== hashSemente;
+  if (antesRuim) {
+    const linha = metadado.divergencias.find((d) => d.startsWith('antes:')) ?? metadado.divergencias.join('; ');
+    throw new Error(`ERRO_ESTADO_TRAVADO: estado=${estado} lado=${lado} ${linha}`);
+  }
+  if (outro && !metadado.valido) {
+    throw new Error(`ERRO_ESTADO_TRAVADO: estado=${estado} lado=${lado} ${metadado.divergencias.join('; ')}`);
+  }
+  return {metadado, caminhoPar, caminhos, depois};
+}
+
+/**
  * Valida o metadado combinado do par antes do comparador gerar relatório.
  * @param {string} caminhoEstado
  */
@@ -103,6 +159,24 @@ export function validarMetadadoPar(caminhoEstado) {
     meta = JSON.parse(readFileSync(caminhoEstado, 'utf8'));
   } catch (erro) {
     return {ok: false, mensagem: `metadados do estado travado ilegíveis em ${caminhoEstado}: ${erro instanceof Error ? erro.message : String(erro)}`};
+  }
+  if (meta && typeof meta === 'object' && meta.tipo === TIPO_PAR_POS_GESTO) {
+    const validado = validarMetadadoPosGesto(meta);
+    if (!validado.ok) {
+      return {
+        ok: false,
+        mensagem: `estado=${JSON.stringify(meta.estado)} pós-gesto ${validado.mensagem}; `
+          + 'esperado antes===semente nos dois lados, mesmo roteiro, depois.fiel===depois.porte e livros/ iguais quando exigido',
+      };
+    }
+    return {
+      ok: true, tipo: TIPO_PAR_POS_GESTO, estado: validado.estado,
+      hashDeclarado: validado.meta.depois.fiel,
+      hashFiel: validado.meta.depois.fiel, hashPorte: validado.meta.depois.porte,
+      roteiro: validado.meta.roteiro.fiel, sementeDeclarada: validado.meta.sementeDeclarada,
+      antes: validado.meta.antes, depois: validado.meta.depois,
+      ...(validado.meta.livros ? {livros: validado.meta.livros} : {}),
+    };
   }
   const {estado, hashDeclarado, hashFiel, hashPorte, valido, divergenciaBoot} = meta || {};
   const bootRuim = Array.isArray(divergenciaBoot) && divergenciaBoot.length > 0;

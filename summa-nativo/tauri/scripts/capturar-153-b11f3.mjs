@@ -13,7 +13,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
-import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
+import {conferirAntesDoGesto, executarModoSeco, gravarEstadoLado, gravarEstadoPosGestoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 import {extrairFonteDespejo} from './estrutural.mjs';
 
@@ -37,6 +37,7 @@ const CURSO_NOME = 'Cálculo ILucas';
 const PAPEL_PAR = cenario === 'estante' ? 'importar' : 'caderno';
 const CAMINHO_ESTADO = path.join(BASE, `estado-b7a-${PAPEL_PAR}-${tema}.json`);
 let estadoMontado = null;
+let conferenciaAntes = null;
 
 function opcoesEstadoTravado(raiz, temaAtual) {
   const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
@@ -65,6 +66,9 @@ function semearRuntime() {
   mkdirSync(path.join(RUNTIME, 'tmp'), {recursive: true});
   estadoMontado = montarEstadoTravado('revisao-b7a', {
     ...opcoesEstadoTravado(RUNTIME, tema), lado: 'fiel', raiz: RUNTIME, tema,
+  });
+  conferenciaAntes = conferirAntesDoGesto({
+    estado: 'revisao-b7a', lado: 'fiel', raiz: RUNTIME, hashSemente: estadoMontado.hash,
   });
   console.log(`estado travado B7a: hash=${estadoMontado.hash}`);
 }
@@ -283,7 +287,14 @@ try {
     await new Promise((r) => setTimeout(r, 2000));
     await capturarJanela(filho.pid, path.join(BASE, `153-b11f3-estante-${tema}.png`));
   }
-  gravarEstadoLado({estado: 'revisao-b7a', lado: 'fiel', raiz: RUNTIME, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
+  if (cenario === 'estante') {
+    gravarEstadoPosGestoLado({
+      estado: 'revisao-b7a', lado: 'fiel', raiz: RUNTIME, hashSemente: estadoMontado.hash,
+      roteiro: 'B7#2/importar', antes: conferenciaAntes, caminhoPar: CAMINHO_ESTADO, conferirLivros: true,
+    });
+  } else {
+    gravarEstadoLado({estado: 'revisao-b7a', lado: 'fiel', raiz: RUNTIME, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
+  }
 } finally {
   await derrubar();
 }

@@ -14,8 +14,8 @@ import {existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import zlib from 'node:zlib';
-import {hashEstadoAtual, montarEstadoTravado} from './semente-estado-travado.mjs';
-import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
+import {montarEstadoTravado} from './semente-estado-travado.mjs';
+import {conferirAntesDoGesto, executarModoSeco, gravarEstadoPosGestoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 import {expandirDespejo, extrairFonteDespejo} from './estrutural.mjs';
 import {criarClienteAmbitusFake, esperarPonteAmbitusFake, pngSinteticoAmbitus} from '../testes-fakes/fake-ambitus-cliente.mjs';
@@ -41,6 +41,7 @@ const NOTEBOOK_NOME = 'Caderno sintético';
 const PAGINA = 2;
 const INSTANTE_CADERNO_MS = new Date(2026, 11, 15, 14, 32, 0).getTime();
 let estadoMontado = null;
+let conferenciaAntes = null;
 
 function opcoesEstadoTravado(raiz, temaAtual) {
   const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CADERNO_MS;
@@ -79,15 +80,18 @@ function semearRuntime() {
   estadoMontado = montarEstadoTravado('plano-congelado', {
     ...opcoesEstadoTravado(RUNTIME, tema), lado: 'fiel', raiz: RUNTIME, tema,
   });
+  conferenciaAntes = conferirAntesDoGesto({
+    estado: 'plano-congelado', lado: 'fiel', raiz: RUNTIME, hashSemente: estadoMontado.hash,
+  });
   console.log(`estado travado caderno: hash=${estadoMontado.hash}`);
 }
 
 /** @param {string} estado @param {string} temaAtual */
 function registrarEstadoPar(estado, temaAtual) {
-  gravarEstadoLado({
+  gravarEstadoPosGestoLado({
     estado: 'plano-congelado', lado: 'fiel', raiz: RUNTIME,
-    hashDeclarado: hashEstadoAtual({nome: 'plano-congelado', lado: 'fiel', raiz: RUNTIME}),
-    caminhoPar: path.join(SAIDA, `estado-${temaAtual}-${estado}.json`),
+    hashSemente: estadoMontado.hash, roteiro: `caderno-anotacoes/${estado}`,
+    antes: conferenciaAntes, caminhoPar: path.join(SAIDA, `estado-${temaAtual}-${estado}.json`),
   });
 }
 
