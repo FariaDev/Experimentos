@@ -324,7 +324,7 @@ test('notAccepted: resposta a diálogo pendente que o servidor recusa mantém o 
     criarTradutorLateral,
     sobreHttp: (metodo, rota) => {
       if (metodo === 'POST' && rota.includes('/permission/') && rota.endsWith('/reply')) {
-        return {status: recusarResposta ? 500 : 200, payload: {}};
+        return {status: recusarResposta ? 400 : 200, payload: {}};
       }
       return undefined;
     },
