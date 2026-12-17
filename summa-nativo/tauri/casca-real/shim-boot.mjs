@@ -20,7 +20,7 @@ import {criarPassividade} from './passividade-shim.mjs';
 import {ID_LIVRE} from './livre-shim.mjs';
 import {criarSessoesLivres} from './livre-metodos.mjs';
 import {criarMateriaisLivres} from './livre-materiais.mjs';
-import {normalizarEstadoAoGravar, normalizarLayoutCarregado, sanitizarRotacoesPdf} from './estado-shim.mjs';
+import {normalizarEstadoAoGravar, normalizarEstadoCarregado, normalizarLayoutCarregado} from './estado-shim.mjs';
 import {criarConjuntoXopp} from './xopp-shim.mjs';
 /* Plano de estudo da 1.5.3 (arquivo fiel copiado, intocado): o padrão
    `{tasks:[],notes:'',exams:[],examDismissedOn:''}` nasce do
@@ -486,7 +486,7 @@ function estadoSintetico() {
     passivityNotice: true, webSearch: false, composerPins: ['check'], composerAlong: true,
     pdfRotations: {}, materialFolders: {}, conferirApp: null, conferirGlobal: false,
     uiLanguage: '', tutorLanguage: 'follow', modelRecents: {}, modelFavorites: {},
-    modelDefault: {}, modelLast: {}, sidechatDetached: false, sidechatAlwaysOnTop: true,
+    modelDefault: {}, modelLast: {}, sidechatDetached: false, sidechatAlwaysOnTop: false,
     miniAlwaysOnTop: true, inkReading: false, opencodeModel: '', opencodePaidOk: false,
     pdfModels: {}, quadro: null, free: {}, viewLayout: null, layoutPresets: null,
     ggbBase64: '', a11y: null, readingSize: 'normal', readingWidth: 'normal', codeSize: 'normal',
@@ -512,25 +512,6 @@ function estadoSintetico() {
 /* O plano semeado da prova B.7 saiu (opencode-catalogo): a fiel nasce com o
    plano vazio e o gatilho mostra só "Plano", sem "· agora: …". Plano salvo
    com tarefas continua vindo do estado. */
-
-/* Sanitização mínima do estado restaurado (achado 13/P2), espelhando o
-   sanitizador fiel (desk-state-sanitize.cjs): `pdfDark` fora de
-   {invert, soft} volta ao padrão do estado sintético; `pdfRotations`
-   só aceita objeto simples, ignora chave vazia e `__proto__`, guarda
-   só giros inteiros de 0–270 nos quartos de volta válidos do núcleo
-   (`rotationNormalize`) e descarta o giro 0. Sem isto, um estado salvo
-   adulterado entrava cru no renderer. */
-const PDF_DARK_VALIDOS = new Set(['invert', 'soft']);
-
-/** @param {Record<string, any>} estado @returns {void} */
-function sanitizarLeitorRestaurado(estado) {
-  if (!PDF_DARK_VALIDOS.has(estado.pdfDark)) estado.pdfDark = 'invert';
-  estado.pdfRotations = sanitizarRotacoesPdf(estado.pdfRotations);
-  /* O `sanitizeState` fiel (`desk-state-sanitize.cjs:86`) passa o
-     `studyPlan` salvo pelo `sanitizeStudyPlan`: ausente/inválido vira o
-     plano vazio objeto, nunca `null`. */
-  estado.studyPlan = sanitizeStudyPlan(estado.studyPlan);
-}
 
 function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: false, binario: '', versaoAntiga: ''}) {
   const curso = {kind: 'course', id: 'curso-b1', name: 'Estudo (B.1)', path: '', color: '#graphite'};
@@ -4123,25 +4104,20 @@ const deskReal = {
     registrarChamada('init', 'real: dados iniciais sintéticos');
     try {
       const lido = await lerConfigCasca();
-      if (lido.estadoJson) {
-        const salvo = JSON.parse(lido.estadoJson);
-        if (salvo && typeof salvo === 'object') {
-          estadoEmMemoria = {...estadoSintetico(), ...salvo};
-          if (!salvo.activeCourseId && typeof salvo.courseId === 'string' && salvo.courseId) {
-            estadoEmMemoria.activeCourseId = salvo.courseId;
-          }
-        }
-        /* O tema da URL (captura claro/escuro) vence o estado salvo. */
-        if (temaParam === 'claro' || temaParam === 'escuro') estadoEmMemoria.theme = temaEstado;
-        /* Achado 13/P2: estado salvo adulterado não entra cru no
-           renderer (`pdfDark`/`pdfRotations` pelos desenhos fiéis). */
-        sanitizarLeitorRestaurado(estadoEmMemoria);
+      /* A carga fiel (`desk-state-sanitize.cjs` + `boot-host.mts:113-120`):
+         o estado salvo (ou o sintético sem arquivo) entra saneado campo a
+         campo antes do renderer. */
+      const salvo = lido.estadoJson ? JSON.parse(lido.estadoJson) : null;
+      const carregado = normalizarEstadoCarregado(salvo ?? estadoSintetico(), {plataforma: plataformaAtual()});
+      if (salvo && typeof salvo === 'object' && !salvo.activeCourseId && typeof salvo.courseId === 'string' && salvo.courseId) {
+        carregado.activeCourseId = salvo.courseId;
       }
-      /* B.11 fatia 13 (ESTADO-CRU + B1): o layout do salvo entra como o
-         `deskLayout` fiel normaliza; o estudo restaurado limpa e
-         autoriza (o `authorizeRestoredStudy` do `initialData` fiel). A
-         sonda `bootPdfSplit` prova a semente de produção (plano §6). */
-      Object.assign(estadoEmMemoria, normalizarLayoutCarregado(estadoEmMemoria));
+      /* O tema da URL (captura claro/escuro) vence o estado salvo. */
+      if (temaParam === 'claro' || temaParam === 'escuro') carregado.theme = temaEstado;
+      estadoEmMemoria = {...estadoSintetico(), ...carregado};
+      /* O estudo restaurado limpa e autoriza (o `authorizeRestoredStudy` do
+         `initialData` fiel). A sonda `bootPdfSplit` prova a semente de
+         produção (plano §6). */
       estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
       /* A Livre precisa de sessão antes de entregar os dados, inclusive
          quando não há matérias e o assistente cobre a Mesa. */

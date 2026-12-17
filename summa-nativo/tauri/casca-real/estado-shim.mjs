@@ -7,11 +7,16 @@
 import {normalizeRecents, normalizeFavorites} from './src/model-picker.mjs';
 import {normalizeMaterialFolders} from './src/material-picker.mjs';
 import {normalizeModelDefault} from './src/model-default.mjs';
-import {savedComposerPins} from './src/composer/composer-pins.mjs';
+import {loadedComposerPins, savedComposerPins} from './src/composer/composer-pins.mjs';
 import {normalizeAccessibility} from './src/settings/accessibility-preferences.mjs';
 import {normalizeDisplayChoices} from './src/settings/display-preferences.mjs';
 import {ACCENT_IDS} from './src/accent-picker.mjs';
 import {sanitizeStudyPlan} from './src/study/study-plan.mjs';
+import {sanitizeMemory} from './src/materials/model.mjs';
+import {sanitizeQuadro} from './src/study/quadro/quadro-state.mjs';
+import {cleanDismissals} from './src/passivity-calibration.mjs';
+import {normalizarEscolhaConferir} from './conferir-shim.mjs';
+import {idiomaSalvoNormalizado, normalizarIdiomaTutor, sanitizarLojaPresetsConfig} from './config-shim.mjs';
 
 /** @typedef {{draft: string, theme: string, referenceVisible: boolean, chatWidth: number, calcHeight: number, pdfSplit: number}} LayoutNormalizadoEstado */
 
@@ -156,6 +161,173 @@ function comoAlturaComposer(valor) {
   return Number.isFinite(numero) && numero > 0 ? Math.round(numero) : undefined;
 }
 
+/** @param {unknown} valor @returns {boolean} o `isPlainObject` fiel */
+function objetoSimples(valor) {
+  return !!valor && typeof valor === 'object' && !Array.isArray(valor);
+}
+
+/** @param {unknown} valor @returns {Record<string, any>} */
+function registroOuVazio(valor) {
+  return objetoSimples(valor) ? /** @type {Record<string, any>} */ (valor) : {};
+}
+
+/** @param {unknown} valor @returns {string} */
+function textoOuVazio(valor) {
+  return typeof valor === 'string' ? valor : '';
+}
+
+/** @param {unknown} valor @returns {unknown[]} */
+function listaOuVazia(valor) {
+  return Array.isArray(valor) ? valor : [];
+}
+
+/** O `asBounds` fiel (`desk/desk-state-sanitize.cjs:35-41`). @param {unknown} valor @returns {{x: number, y: number, width: number, height: number} | undefined} */
+function comoBounds(valor) {
+  if (!objetoSimples(valor)) return undefined;
+  const registro = /** @type {Record<string, unknown>} */ (valor);
+  const finito = (/** @type {unknown} */ numero) => typeof numero === 'number' && Number.isFinite(numero);
+  const {x, y, width, height} = registro;
+  if (!finito(x) || !finito(y) || !finito(width) || !finito(height) || /** @type {number} */ (width) <= 0 || /** @type {number} */ (height) <= 0) return undefined;
+  return {x: /** @type {number} */ (x), y: /** @type {number} */ (y), width: /** @type {number} */ (width), height: /** @type {number} */ (height)};
+}
+
+/** @param {unknown} valor @returns {string | null} */
+function acentoValido(valor) {
+  return ACCENT_IDS.includes(/** @type {any} */ (valor)) ? /** @type {string} */ (valor) : null;
+}
+
+/** O `sanitizeCourseState` fiel (`desk/desk-state-sanitize.cjs:76-89`). @param {unknown} valor @returns {Record<string, any>} */
+function sanitizarEstadoCurso(valor) {
+  const fonte = registroOuVazio(valor);
+  return {
+    ...fonte,
+    pdfs: listaOuVazia(fonte.pdfs),
+    sessions: listaOuVazia(fonte.sessions).filter((entrada) =>
+      objetoSimples(entrada) && typeof /** @type {any} */ (entrada).path === 'string' && /** @type {any} */ (entrada).path),
+    session: textoOuVazio(fonte.session),
+    sessionStudies: objetoSimples(fonte.sessionStudies) ? fonte.sessionStudies : {},
+    study: objetoSimples(fonte.study) ? fonte.study : {},
+    pdfRotations: sanitizarRotacoesPdf(fonte.pdfRotations),
+    materialFolders: normalizeMaterialFolders(fonte.materialFolders),
+    studyPlan: sanitizeStudyPlan(fonte.studyPlan),
+    passivityDismissals: cleanDismissals(fonte.passivityDismissals),
+    ggbBase64: textoOuVazio(fonte.ggbBase64),
+  };
+}
+
+/** @param {unknown} valor @returns {Record<string, Record<string, any>>} */
+function sanitizarSessoesLivres(valor) {
+  /** @type {Record<string, Record<string, any>>} */
+  const saida = {};
+  if (!objetoSimples(valor)) return saida;
+  for (const [id, entrada] of Object.entries(/** @type {Record<string, unknown>} */ (valor))) {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id)) continue;
+    if (!objetoSimples(entrada)) continue;
+    saida[id] = sanitizarEstadoCurso(entrada);
+  }
+  return saida;
+}
+
+/** O `sanitizeFreeState` fiel (`desk/desk-state-sanitize.cjs:70-75`), com os `workspaces` do porte (B.11). @param {unknown} valor @returns {Record<string, any>} */
+function sanitizarEstadoLivre(valor) {
+  const fonte = registroOuVazio(valor);
+  const sessions = sanitizarSessoesLivres(fonte.sessions);
+  const activeId = typeof fonte.activeId === 'string' && sessions[fonte.activeId]
+    ? fonte.activeId : (Object.keys(sessions)[0] || '');
+  /** @type {Record<string, any>} */
+  const saida = {activeId, sessions};
+  if (objetoSimples(fonte.workspaces)) saida.workspaces = fonte.workspaces;
+  return saida;
+}
+
+/** O `path.isAbsolute` do Node para a plataforma corrente. @param {string} arquivo @param {string} plataforma @returns {boolean} */
+function caminhoAbsoluto(arquivo, plataforma) {
+  if (plataforma === 'win32') return arquivo.startsWith('/') || arquivo.startsWith('\\') || /^[A-Za-z]:[\\/]/.test(arquivo);
+  return arquivo.startsWith('/');
+}
+
+/** O `sanitizePdfPageOffsets` fiel (`desk/desk-state-sanitize.cjs:155-161`). @param {unknown} valor @param {string} [plataforma] @returns {Record<string, number>} */
+export function sanitizarDeslocamentosPaginaPdf(valor, plataforma = '') {
+  /** @type {Record<string, number>} */
+  const saida = {};
+  if (!objetoSimples(valor)) return saida;
+  for (const [arquivo, deslocamento] of Object.entries(/** @type {Record<string, unknown>} */ (valor)).slice(0, 2000)) {
+    if (caminhoAbsoluto(arquivo, plataforma) && arquivo.length <= 4096
+      && Number.isInteger(deslocamento) && Math.abs(/** @type {number} */ (deslocamento)) <= 1000000) {
+      saida[arquivo] = /** @type {number} */ (deslocamento);
+    }
+  }
+  return saida;
+}
+
+/**
+ * A carga do estado da fiel (`desk/desk-state-sanitize.cjs:90-151` +
+ * `src/boot-host.mts:113-120`): `sanitizeState`, `sanitizePdfPageOffsets`,
+ * `deskLayout` (layout, acento, preferências de leitura) e `mascot`/`appIcon`
+ * fora. `studyPlan` do topo e `sidechatDetachedBounds` são do porte.
+ * @param {unknown} salvoBruto
+ * @param {{plataforma?: string}} [opcoes]
+ * @returns {Record<string, any>}
+ */
+export function normalizarEstadoCarregado(salvoBruto, {plataforma = ''} = {}) {
+  const fonte = registroOuVazio(salvoBruto);
+  /** @type {Record<string, any>} */
+  const saida = {
+    ...fonte,
+    pdfs: listaOuVazia(fonte.pdfs),
+    session: textoOuVazio(fonte.session),
+    study: objetoSimples(fonte.study) ? fonte.study : {},
+    pdfRotations: sanitizarRotacoesPdf(fonte.pdfRotations),
+    materialFolders: normalizeMaterialFolders(fonte.materialFolders),
+    ggbBase64: textoOuVazio(fonte.ggbBase64),
+    viewLayout: normalizarViewLayout(fonte.viewLayout),
+    layoutPresets: sanitizarLojaPresetsConfig(fonte.layoutPresets),
+    free: sanitizarEstadoLivre(fonte.free),
+    conferirApp: normalizarEscolhaConferir(fonte.conferirApp),
+    conferirGlobal: fonte.conferirGlobal === true,
+    uiLanguage: idiomaSalvoNormalizado(fonte.uiLanguage),
+    tutorLanguage: normalizarIdiomaTutor(fonte.tutorLanguage),
+    opencodeModel: textoOuVazio(fonte.opencodeModel).slice(0, 120),
+    opencodePaidOk: fonte.opencodePaidOk === true,
+    pdfModels: sanitizeMemory(fonte.pdfModels),
+    quadro: sanitizeQuadro(fonte.quadro),
+    modelRecents: normalizeRecents(fonte.modelRecents),
+    modelFavorites: normalizeFavorites(fonte.modelFavorites),
+    modelDefault: normalizeModelDefault(fonte.modelDefault),
+    modelLast: normalizeModelDefault(fonte.modelLast),
+    sidechatDetached: fonte.sidechatDetached === true,
+    sidechatAlwaysOnTop: fonte.sidechatAlwaysOnTop === true,
+    miniAlwaysOnTop: fonte.miniAlwaysOnTop !== false,
+    inkReading: fonte.inkReading === true,
+    passivityNotice: fonte.passivityNotice !== false,
+    webSearch: fonte.webSearch === true,
+    composerPins: loadedComposerPins(fonte.composerPins),
+    a11y: normalizeAccessibility(fonte.a11y),
+    composerAlong: fonte.composerAlong !== false,
+    releaseNotesSeen: textoOuVazio(fonte.releaseNotesSeen).slice(0, 24),
+    courseStates: {},
+    studyPlan: sanitizeStudyPlan(fonte.studyPlan),
+  };
+  const estados = objetoSimples(fonte.courseStates) ? fonte.courseStates : {};
+  for (const [id, entrada] of Object.entries(/** @type {Record<string, unknown>} */ (estados))) {
+    if (id === '__proto__') continue;
+    saida.courseStates[id] = sanitizarEstadoCurso(entrada);
+  }
+  const alturaComposer = comoAlturaComposer(fonte.composerHeight);
+  if (alturaComposer) saida.composerHeight = alturaComposer; else delete saida.composerHeight;
+  for (const campo of ['bounds', 'sidechatBounds', 'miniBounds', 'sidechatDetachedBounds']) {
+    const limites = comoBounds(fonte[campo]);
+    if (limites) saida[campo] = limites; else delete saida[campo];
+  }
+  saida.pdfPageOffsets = sanitizarDeslocamentosPaginaPdf(fonte.pdfPageOffsets, plataforma);
+  Object.assign(saida, normalizarLayoutCarregado(fonte));
+  saida.accent = acentoValido(fonte.accent) ?? 'graphite';
+  Object.assign(saida, normalizeDisplayChoices(fonte, fonte));
+  delete saida.mascot;
+  delete saida.appIcon;
+  return saida;
+}
+
 /** @param {unknown} pdfs @param {Set<string>} permitidos @returns {Record<string, unknown>[]} */
 function normalizarPdfsAoGravar(pdfs, permitidos) {
   return (/** @type {any[]} */ (pdfs) || []).slice(0, 2)
@@ -180,8 +352,7 @@ export function normalizarEstadoAoGravar(atualBruto, recebidoBruto, {allowed} = 
   const atual = registroDeEstado(atualBruto);
   const recebido = registroDeEstado(recebidoBruto);
   const permitidos = allowed instanceof Set ? allowed : new Set();
-  const acentoAtual = ACCENT_IDS.includes(/** @type {any} */ (atual.accent)) ? atual.accent : 'graphite';
-  const accent = ACCENT_IDS.includes(/** @type {any} */ (recebido.accent)) ? recebido.accent : acentoAtual;
+  const accent = acentoValido(recebido.accent) ?? acentoValido(atual.accent) ?? 'graphite';
   return {
     ...normalizarLayoutAoGravar(atualBruto, recebidoBruto),
     accent,
