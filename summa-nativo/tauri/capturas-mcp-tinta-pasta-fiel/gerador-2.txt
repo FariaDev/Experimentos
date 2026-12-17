@@ -1,0 +1,1 @@
+gerar-shim-casca: shim inalterado (sha256-bdLu4w1fDRJ8/S26y3aIwSjGP9XYd5grtoLuSyEjBwg=)

@@ -26,7 +26,7 @@ import {
  * @param {{invoke: (comando: string, args?: Record<string, unknown>) => Promise<any>,
  *   registrar?: (nome: string, detalhe: unknown) => void}} deps
  * @returns {{listarConversas: () => Promise<LinhaLegada[]>,
- *   abrirConversa: (token: string) => Promise<{engine: string, courseId: string, messages: Record<string, any>[], invalid: boolean, uncertain: boolean, nativeSessionId: string, nativeEstablished: boolean, model: string, started: number, preview: string, mensagensBase: Record<string, any>[]}>,
+ *   abrirConversa: (token: string) => Promise<{engine: string, courseId: string, id: string, messages: Record<string, any>[], invalid: boolean, uncertain: boolean, nativeSessionId: string, nativeEstablished: boolean, model: string, started: number, preview: string, mensagensBase: Record<string, any>[]}>,
  *   listarLateral: () => Promise<{mapping: Record<string, string>, descriptors: Record<string, Record<string, any>>}>,
  *   listarAtividades: () => Promise<{items: Record<string, any>[], states: Record<string, any>}>}}
  */
@@ -200,7 +200,7 @@ function criarLeitorLegado(deps) {
         const linha = rows.find((r) => r.rel === rel);
         const pi = analisarConversaPi(await lerTexto(rel));
         return {
-          engine: 'pi', courseId: linha?.courseId || '', messages: pi.messages,
+          engine: 'pi', courseId: linha?.courseId || '', id: '', messages: pi.messages,
           invalid: false, uncertain: false, nativeSessionId: '', nativeEstablished: false,
           model: '', started: linha?.started || pi.started || 0,
           preview: linha?.preview || pi.preview || '', mensagensBase: pi.messages,
@@ -211,7 +211,7 @@ function criarLeitorLegado(deps) {
         const rows = await listarConversas();
         const linha = rows.find((r) => r.rel === rel);
         return {
-          engine: nativo[1], courseId: linha?.courseId || '', messages: [],
+          engine: nativo[1], courseId: linha?.courseId || '', id: '', messages: [],
           invalid: true, uncertain: false, nativeSessionId: '', nativeEstablished: false,
           model: '', started: linha?.started || 0, preview: linha?.preview || '', mensagensBase: [],
         };
@@ -222,7 +222,11 @@ function criarLeitorLegado(deps) {
       const mensagensBase = normalizarMensagensLegadas(registro.messages || []);
       const mensagens = await resolverAnexos(mensagensBase, rel);
       return {
-        engine: nativo[1], courseId: textoLegado(registro.courseId), messages: mensagens,
+        engine: nativo[1], courseId: textoLegado(registro.courseId),
+        /* O `record.id` fiel do descritor legado (UUID): chave da pasta da
+           conversa em `opencode-workspaces/<uuid>`. */
+        id: typeof registro.id === 'string' ? registro.id : '',
+        messages: mensagens,
         invalid: false, uncertain: ehObjetoLegado(registro.delivery) && registro.delivery.status === 'uncertain',
         nativeSessionId: typeof registro.nativeSessionId === 'string' ? registro.nativeSessionId : '',
         nativeEstablished: registro.nativeEstablished === true,
@@ -283,6 +287,7 @@ function criarLeitorLegado(deps) {
               retomadaLegada = {
                 nativeSessionId: textoLegado(registroNativo.nativeSessionId),
                 model: textoLegado(registroNativo.model), token: tokenDeRelativo(relNativo),
+                nativeId: typeof registroNativo.id === 'string' ? registroNativo.id : '',
               };
             }
           }

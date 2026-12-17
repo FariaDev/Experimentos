@@ -1,0 +1,182 @@
+[casca-b1] STUB desk.menuAlt "STUB sem addEventListener: Alt sem escuta até o boot no webview"
+[casca-b1] STUB desk.endereco "tauri://localhost/casca.html?tema=claro tema=claro temaEstado=light"
+[casca-b2] REAL desk.phoneBootStop "casca_phone_stop no boot"
+[casca-b1] shim window.desk instalado (mínimo de boot)
+[casca-b2] REAL desk.studyHeartbeat "batimento de estudo a cada 15 s com a janela visível"
+[casca-b2] REAL desk.configModo "config"
+[casca-b2] REAL desk.relogioProva "congelado=inativo"
+[casca-b2] REAL desk.sondaDispatch "modo=\"\" respondeu=true"
+[casca-b2] REAL desk.ambitusTransporte "identidade retirada porta=43210"
+[casca-b1] STUB desk.init "real: dados iniciais sintéticos"
+[casca-b2] REAL desk.limpezaCadernos "removidos=nenhum mantidos=nenhum"
+[casca-b2] REAL desk.menuNativo "sincronizado accelerators=undefined conferir=true"
+[casca-b2] REAL desk.bootPdfSplit "0.5"
+[casca-b2] REAL desk.studyNotesRead "B.7"
+[casca-b2] REAL desk.studyNotesSave "B.7"
+[casca-b2] REAL desk.studyNotesUndo "B.7"
+[casca-b2] REAL desk.studyReviewToday "B.7"
+[casca-b2] REAL desk.studyReviewGrade "B.7"
+[casca-b2] REAL desk.studyReviewKind "B.7"
+[casca-b2] REAL desk.reviewSave "B.7"
+[casca-b2] REAL desk.reviewDraft "B.7"
+[casca-b2] REAL desk.reviewDraftCancel "B.7"
+[casca-b2] REAL desk.reviewProposalRespond "B.7"
+[casca-b2] REAL desk.reviewRemove "B.7"
+[casca-b2] REAL desk.reviewUndoRemoved "B.7"
+[casca-b2] REAL desk.reviewUndo "B.7"
+[casca-b2] REAL desk.studySearch "B.7"
+[casca-b2] REAL desk.studySearchCatalog "B.7"
+[casca-b2] REAL desk.studySearchResolve "B.7"
+[casca-b2] REAL desk.studySearchOpen "B.7"
+[casca-b2] REAL desk.studyStatsSummary "B.7"
+[casca-b2] REAL desk.studyStatsControl "B.7"
+[casca-b2] REAL desk.studyStatsReset "B.7"
+[casca-b2] REAL desk.studyStatsEvent "B.7"
+[casca-b2] REAL desk.examRound "B.7"
+[casca-b2] REAL desk.courseNotesList "B.7"
+[casca-b2] REAL desk.courseNotesRead "B.7"
+[casca-b2] REAL desk.courseNotesWrite "B.7"
+[casca-b2] REAL desk.courseNotesReveal "B.7"
+[casca-b2] REAL desk.courseNotesObsidian "B.7"
+[casca-b2] REAL desk.courseNotesOpenObsidian "B.7"
+[casca-b2] REAL desk.activityList "B.7"
+[casca-b2] REAL desk.activityRead "B.7"
+[casca-b2] REAL desk.activityStateGet "B.7"
+[casca-b2] REAL desk.activityStateSave "B.7"
+[casca-b2] REAL desk.activityScope "B.7"
+[casca-b2] REAL desk.activityColumn "B.7"
+[casca-b2] REAL desk.activityPublishPreview "B.7"
+[casca-b2] REAL desk.cardAnswer "B.7"
+[casca-b2] REAL desk.cardDraft "B.7"
+[casca-b2] REAL desk.cardDismiss "B.7"
+[casca-b2] REAL desk.cardConclude "B.7"
+[casca-b2] REAL desk.cardSaveNote "B.7"
+[casca-b2] REAL desk.noteCardSave "B.7"
+[casca-b2] REAL desk.cardList "B.7"
+[casca-b2] REAL desk.pendingInit "itens=0 anexos=0"
+[casca-b2] REAL desk.onCaptureAvailability "captureAvailable=true ambitusLinked=false"
+[casca-b2] REAL desk.connect "sessão, modelos e medidor pelo OpenCode local"
+[casca-b2] REAL desk.onEvent "ouvintes do turno sobre o SSE do OpenCode"
+(node:22757) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✖ instruções do lateral: mesmo montador openCodePrompt com sidechat:true (só base + motor + sessão lateral + perfil) (5.787291ms)
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.midiaHistorico "0 mídia(s) da conversa markerizada(s) no registro"
+[casca-b2] REAL desk.sidechatOpen "lateral sc-6afea554-fca9-482a-a712-9ff2bff9d83b criado com o contexto copiado"
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.sidechatCanal "sessão ses_servidor_2 do lateral sc-6afea554-fca9-482a-a712-9ff2bff9d83b pronta no fake"
+✖ canal do lateral publica base + sessão lateral no instructions/entries depois do POST /api/session e antes do prompt (510.426542ms)
+[casca-b2] REAL desk.sidechatOpen "lateral sc-13b238b5-5948-49b4-8086-a80adef1eb09 criado com o contexto copiado"
+[casca-b1] STUB desk.mcpMesa "MCP mesa não conectou na pasta da conversa: status failed"
+[casca-b2] REAL desk.sidechatCanal "sessão ses_servidor_3 do lateral sc-13b238b5-5948-49b4-8086-a80adef1eb09 pronta no fake"
+[casca-b2] REAL desk.mcpMesa "MCP mesa failed antes do envio; religando"
+[casca-b1] STUB desk.mcpMesa "MCP mesa não conectou na pasta da conversa: status failed"
+[casca-b2] REAL desk.sidechatPrompt "[Contexto do chat lateral]\n- conversa principal: tutor/e65c3 [imagens=0 contexto=1]"
+✖ MCP indisponível no lateral: nota fiel no prompt publicado; ao voltar, republica sem nota antes do envio (3.7865ms)
+[casca-b2] REAL desk.sidechatOpen "lateral sc-c458c690-9c0c-4a83-8e23-2582a04d10ab criado com o contexto copiado"
+[casca-b1] STUB desk.mcpMesa "MCP mesa não conectou na pasta da conversa: status failed"
+[casca-b2] REAL desk.sidechatCanal "sessão ses_servidor_4 do lateral sc-c458c690-9c0c-4a83-8e23-2582a04d10ab pronta no fake"
+[casca-b2] REAL desk.mcpMesa "MCP mesa failed antes do envio; religando"
+[casca-b1] STUB desk.mcpMesa "MCP mesa não conectou na pasta da conversa: status failed"
+[casca-b2] REAL desk.languageSet "pt-BR/en"
+[casca-b2] REAL desk.menuNativo "sincronizado accelerators=undefined conferir=true"
+✖ canal de instruções ausente no lateral: o prefixo do envio leva prompt + nota fiéis; a bolha fica limpa (1.105125ms)
+[casca-b2] REAL desk.sidechatOpen "lateral sc-82bbc202-1889-4a51-b05e-89284b81b5d5 criado com o contexto copiado"
+[casca-b1] STUB desk.mcpMesa "MCP mesa não conectou na pasta da conversa: status failed"
+[casca-b2] REAL desk.sidechatCanal "sessão ses_servidor_5 do lateral sc-82bbc202-1889-4a51-b05e-89284b81b5d5 pronta no fake"
+[casca-b2] REAL desk.mcpMesa "MCP mesa failed antes do envio; religando"
+[casca-b1] STUB desk.mcpMesa "MCP mesa não conectou na pasta da conversa: status failed"
+[casca-b2] REAL desk.languageSet "pt-BR/follow"
+[casca-b2] REAL desk.menuNativo "sincronizado accelerators=undefined conferir=true"
+✖ idioma do tutor en: sessão lateral em inglês na base e nota exata do catálogo en (0.971042ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 0
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 721.192333
+
+✖ failing tests:
+
+test at tests/casca-lateral-prompt-fiel.test.mjs:26:1
+✖ instruções do lateral: mesmo montador openCodePrompt com sidechat:true (só base + motor + sessão lateral + perfil) (5.787291ms)
+  AssertionError [ERR_ASSERTION]: motor + texto lateral exato da fiel
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/descritor-conversa-fiel/summa-nativo/tauri/tests/casca-lateral-prompt-fiel.test.mjs:34:10)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests/casca-lateral-prompt-fiel.test.mjs:214:1
+✖ canal do lateral publica base + sessão lateral no instructions/entries depois do POST /api/session e antes do prompt (510.426542ms)
+  AssertionError [ERR_ASSERTION]: abertura da base do desk no canal de instruções
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/descritor-conversa-fiel/summa-nativo/tauri/tests/casca-lateral-prompt-fiel.test.mjs:226:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests/casca-lateral-prompt-fiel.test.mjs:252:1
+✖ MCP indisponível no lateral: nota fiel no prompt publicado; ao voltar, republica sem nota antes do envio (3.7865ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(comNota.includes(PROMPT_LATERAL_FIEL))
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/descritor-conversa-fiel/summa-nativo/tauri/tests/casca-lateral-prompt-fiel.test.mjs:263:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests/casca-lateral-prompt-fiel.test.mjs:297:1
+✖ canal de instruções ausente no lateral: o prefixo do envio leva prompt + nota fiéis; a bolha fica limpa (1.105125ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  false !== true
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/descritor-conversa-fiel/summa-nativo/tauri/tests/casca-lateral-prompt-fiel.test.mjs:306:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/casca-lateral-prompt-fiel.test.mjs:338:1
+✖ idioma do tutor en: sessão lateral em inglês na base e nota exata do catálogo en (0.971042ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  false !== true
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/descritor-conversa-fiel/summa-nativo/tauri/tests/casca-lateral-prompt-fiel.test.mjs:347:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

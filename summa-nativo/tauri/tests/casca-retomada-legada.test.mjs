@@ -186,6 +186,7 @@ globalThis.__TAURI_INTERNALS__ = {
     }
     if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
     if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-retomada/runtime/opencode-workspaces/${args.id}`;
     if (comando === 'casca_tutor_http') return tutorHttpFake(String(args.metodo || ''), String(args.rota || ''), args.corpo ?? null);
     if (comando === 'casca_estudo_ler') return estudoVirtual.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { estudoVirtual.set(args.nome, args.texto); return undefined; }
@@ -221,7 +222,7 @@ test('abrir legado opencode retomável adota o ses_ e recria a sessão no servid
   const alvo = linhaPorTitulo(linhas, 'Equações do 1º grau');
   assert.ok(alvo, `legado na biblioteca: ${JSON.stringify(linhas.map((l) => l.title))}`);
   const carga = await desk.libraryChatOpen(alvo.id);
-  assert.equal(carga.session, `tutor/${SES_LEGADO}`);
+  assert.equal(carga.session, `tutor/${U_OPENCODE}`, 'sessão = tutor/<UUID do descritor legado>, como o record.id fiel');
   assert.equal(carga.engine, 'opencode');
   assert.deepEqual(carga.messages.map((/** @type {any} */ m) => m.content[0].text),
     ['Monte a equação', 'x + 3 = 10, então x = 7.']);
@@ -252,7 +253,7 @@ test('enviar na conversa legada retomada vai ao tutor no mesmo ses_ e volta no r
     .join('');
   assert.ok(!instrucoesEstabelecida.includes('Transcrição importada para continuar este estudo'),
     'conversa estabelecida não recebe transcrição importada no prompt');
-  assert.ok(eventos.some((e) => e.type === 'agent_start' && e.conversationId === `tutor/${SES_LEGADO}`),
+  assert.ok(eventos.some((e) => e.type === 'agent_start' && e.conversationId === `tutor/${U_OPENCODE}`),
     `turno aberto na conversa adotada: ${JSON.stringify(eventos.map((e) => e.type))}`);
 
   const recarga = await desk.connect();
@@ -271,13 +272,16 @@ test('enviar na conversa legada retomada vai ao tutor no mesmo ses_ e volta no r
 
 test('persistência: adoção única na loja do porte, sessão própria intacta, legado intacto', async () => {
   const loja = JSON.parse(estudoVirtual.get('tutor-sessoes.json') || '{}');
-  const adotadas = (loja.sessions || []).filter((/** @type {any} */ s) => s.id === SES_LEGADO);
+  const adotadas = (loja.sessions || []).filter((/** @type {any} */ s) => s.nativeSessionId === SES_LEGADO);
   assert.equal(adotadas.length, 1, 'uma entrada só para o ses_ legado');
-  assert.equal(loja.current, SES_LEGADO);
-  assert.equal(adotadas[0].path, `tutor/${SES_LEGADO}`);
+  assert.equal(adotadas[0].id, U_OPENCODE, 'id do descritor = record.id UUID da fiel');
+  assert.equal(adotadas[0].nativeSessionId, SES_LEGADO, 'o ses_ legado fica em nativeSessionId');
+  assert.equal(loja.current, U_OPENCODE);
+  assert.equal(adotadas[0].path, `tutor/${U_OPENCODE}`);
   assert.equal(adotadas[0].mensagensLegadas?.length, 4, 'antigo+novo persistido na loja própria');
-  assert.ok((loja.sessions || []).some((/** @type {any} */ s) => s.id === 'ses_local_1' && s.preview === 'Porte atual'),
-    'sessão própria do porte preservada');
+  assert.ok((loja.sessions || []).some((/** @type {any} */ s) => s.nativeSessionId === 'ses_local_1'
+    && s.path === 'tutor/ses_local_1' && s.preview === 'Porte atual'),
+  'sessão própria do porte migrada e preservada');
   assert.deepEqual(legadoVirtual, legadoCopia, 'arquivo legado byte a byte intacto (adoção não escreve nele)');
 
   /* Listas sem duplicar: adotada sai da loja; a linha legada some. */
@@ -298,12 +302,13 @@ test('opencode não estabelecida sem ses_ retoma com id cunhado na loja própria
   const loja = JSON.parse(estudoVirtual.get('tutor-sessoes.json') || '{}');
   const adotada = (loja.sessions || []).find((/** @type {any} */ s) => s.legadoRaiz === token);
   assert.ok(adotada, `não estabelecida adotada pela raiz legada: ${JSON.stringify(loja.sessions)}`);
-  assert.match(String(adotada.id), /^ses_local_\d+$/, 'id cunhado no padrão das sessões próprias');
+  assert.equal(adotada.id, U_NAO_ESTABELECIDA, 'id = record.id UUID do descritor legado');
+  assert.match(String(adotada.nativeSessionId), /^ses_local_\d+$/, 'ses cunhado no padrão das sessões próprias fica em nativeSessionId');
   assert.equal(carga.session, `tutor/${adotada.id}`);
   assert.deepEqual(carga.messages.map((/** @type {any} */ m) => m.content[0].text), ['pergunta sem resposta']);
-  assert.ok(servidorSessoes.has(adotada.id), 'sessão cunhada garantida no servidor (POST {id})');
-  assert.ok(chamadasTutor.some((c) => c.metodo === 'POST' && c.rota === '/api/session' && c.corpo?.id === adotada.id),
-    'POST /api/session com o id cunhado');
+  assert.ok(servidorSessoes.has(adotada.nativeSessionId), 'sessão cunhada garantida no servidor (POST {id})');
+  assert.ok(chamadasTutor.some((c) => c.metodo === 'POST' && c.rota === '/api/session' && c.corpo?.id === adotada.nativeSessionId),
+    'POST /api/session com o ses_ cunhado em nativeSessionId');
 
   /* Fiel `prepareNative` (`tutor-engine-host.cjs:232-235`): ao retomar
      opencode NÃO estabelecido com mensagens, carimba `importedTranscript`
@@ -315,7 +320,7 @@ test('opencode não estabelecida sem ses_ retoma com id cunhado na loja própria
   assert.equal(adotada.importedPrefixLength, 1, 'prefixo importado = quantidade de mensagens do descritor');
   const retorno = await desk.prompt({text: 'continua daí?', attemptId: 'tentativa-nao-estabelecida'});
   assert.deepEqual(retorno, {streaming: true}, 'envio na não estabelecida é aceito, como na fiel');
-  assert.ok(chamadasTutor.some((c) => c.metodo === 'POST' && c.rota === `/api/session/${adotada.id}/prompt`),
+  assert.ok(chamadasTutor.some((c) => c.metodo === 'POST' && c.rota === `/api/session/${adotada.nativeSessionId}/prompt`),
     'turno foi ao POST /prompt da sessão cunhada');
   const instrucoesNaoEstabelecida = chamadasTutor
     .filter((c) => c.metodo === 'PUT' && c.rota.includes('/instructions/entries/'))

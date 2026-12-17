@@ -221,6 +221,7 @@ globalThis.__TAURI_INTERNALS__ = {
     }
     if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
     if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-retomada-lateral/runtime/opencode-workspaces/${args.id}`;
     if (comando === 'casca_tutor_http') return tutorHttpFake(String(args.metodo || ''), String(args.rota || ''), args.corpo ?? null);
     if (comando === 'casca_estudo_ler') return estudoVirtual.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { estudoVirtual.set(args.nome, args.texto); return undefined; }
@@ -261,7 +262,9 @@ test('abrir o lateral legado retomável adota na loja própria com o ses_ do nat
   const loja = JSON.parse(estudoVirtual.get('sidechats.json') || '{}');
   const adotado = loja.descriptors?.[SC1];
   assert.ok(adotado, 'descritor adotado mora em sidechats.json');
-  assert.equal(adotado.serverId, SES_LATERAL);
+  assert.equal(adotado.nativeId, U_SL, 'nativeId = record.id UUID do descritor nativo da fiel');
+  assert.equal(adotado.nativeSessionId, SES_LATERAL, 'o ses_ do nativo fica em nativeSessionId');
+  assert.equal(Object.hasOwn(adotado, 'serverId'), false);
   assert.equal(adotado.legado, undefined, 'adotado não é mais somente-leitura');
   assert.equal(adotado.legadoRaiz, `legado:${arqNat1}`);
   assert.equal(loja.mapping?.[`legado:${arqMain}`], SC1);
@@ -282,8 +285,14 @@ test('aquecer e enviar no lateral adotado: GET 404 → POST mesmo id, turno pers
   assert.equal(envio.sent, true, `turno aceito no lateral adotado: ${JSON.stringify(envio)}`);
   const postPrompt = chamadasTutor.find((c) => c.metodo === 'POST' && c.rota === `/api/session/${SES_LATERAL}/prompt`);
   assert.ok(postPrompt, 'prompt foi ao servico do ses_ legado');
-  assert.ok(String(postPrompt.corpo?.text || '').startsWith('[Contexto do chat lateral]'),
-    'primeiro envio após adoção leva o envelope congelado (contextDeliveredKey legado vazio)');
+  /* Sem a rota de instruções neste fake, a fiel cai no modo prefixo
+     (`opencode-adapter.cjs:233-239`) e o primeiro envio leva o `tutorPrompt()`
+     marcado por `markTutorPrompt` (`tutor-prompt-text.mjs:7-8,40-42`;
+     `opencode-adapter.cjs:393-394`); o envelope do lateral vem depois. */
+  assert.ok(String(postPrompt.corpo?.text || '').startsWith('[[mesa-tutor-prompt]]\nVocê é o tutor da Summa:'),
+    'sem canal, o primeiro envio abre com o marcador fiel e o prefixo do tutor (opencode-adapter.cjs:393-394)');
+  assert.ok(String(postPrompt.corpo?.text || '').includes('\n[[/mesa-tutor-prompt]]\n\n[Contexto do chat lateral]'),
+    'fecho do marcador antes do envelope congelado (tutor-prompt-text.mjs:40-42)');
   assert.ok(String(postPrompt.corpo?.text || '').endsWith('continua daí'));
 
   const lida = await desk.sidechatRead({id: SC1});
@@ -308,10 +317,14 @@ test('lateral opencode não estabelecido adota e aquece com ses cunhado', async 
   assert.ok(adotado2, 'lateral não estabelecido adotado na loja própria');
   assert.equal(adotado2.legado, undefined, 'adotado não é somente leitura');
   assert.equal(adotado2.legadoRaiz, `legado:${arqNat2}`);
-  assert.match(String(adotado2.serverId), /^ses_side_\d+$/, 'ses cunhado no padrão do lateral próprio');
-  assert.ok(servidorSessoes.has(adotado2.serverId), 'sessão cunhada criada no servidor do porte');
-  assert.ok(chamadasTutor.some((c) => c.metodo === 'POST' && c.rota === '/api/session' && c.corpo?.id === adotado2.serverId),
-    'POST /api/session com o id cunhado');
+  assert.equal(adotado2.nativeId, U_SL2, 'nativeId = record.id UUID do descritor nativo não estabelecido');
+  assert.match(String(adotado2.nativeSessionId), /^ses_fake_\d+$/, 'ses_ cunhado pelo servidor (admitSession fiel)');
+  assert.ok(servidorSessoes.has(adotado2.nativeSessionId), 'sessão cunhada criada no servidor do porte');
+  const postAdotado2 = chamadasTutor.findLast((c) => c.metodo === 'POST' && c.rota === '/api/session'
+    && c.corpo?.location?.directory === `/tmp/casca-teste-retomada-lateral/runtime/opencode-workspaces/${U_SL2}`);
+  assert.ok(postAdotado2, 'POST /api/session do lateral não estabelecido');
+  assert.equal('id' in (postAdotado2?.corpo || {}), false, 'POST do lateral novo nasce sem id: o servidor cunha o ses_');
+  assert.equal(postAdotado2?.corpo?.title, 'Summa');
   assert.deepEqual(hashLegado(), hashesAntes, 'arquivos legados byte a byte intactos');
 });
 
@@ -355,10 +368,12 @@ async function montarLateralDireto(opcoes = {}) {
     retomadaLegada: {nativeSessionId, model: modelo, token: tokenNativo},
   };
   let contador = 0;
+  let contadorSessoes = 0;
   const lateral = criarLateral({
     invoke: async (comando, args = {}) => {
       if (comando === 'casca_estudo_ler') return arquivos.get(args.nome) ?? null;
       if (comando === 'casca_estudo_gravar') { arquivos.set(String(args.nome), String(args.texto)); return null; }
+      if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca/runtime/opencode-workspaces/${args.id}`;
       return null;
     },
     tutorHttp: async (metodo, rota, corpo) => {
@@ -367,7 +382,11 @@ async function montarLateralDireto(opcoes = {}) {
         const idSessao = decodeURIComponent(rota.slice('/api/session/'.length).split('/')[0]);
         return sessoes.has(idSessao) ? {status: 200, payload: {data: {id: idSessao}}} : {status: 404, payload: null};
       }
-      if (metodo === 'POST' && rota === '/api/session') { sessoes.add(String(corpo?.id)); return {status: 200, payload: {data: {id: corpo?.id}}}; }
+      if (metodo === 'POST' && rota === '/api/session') {
+        const id = typeof corpo?.id === 'string' && corpo.id ? corpo.id : `ses_direto_${++contadorSessoes}`;
+        sessoes.add(id);
+        return {status: 200, payload: {data: {id}}};
+      }
       if (metodo === 'POST' && rota.endsWith('/prompt')) return {status: 200, payload: {id: corpo.id, type: 'user'}};
       return {status: 200, payload: {}};
     },
@@ -427,10 +446,11 @@ test('adotado: turno SSE entra no histórico e persiste; salvar e modelo funcion
   loja = JSON.parse(arquivos.get('sidechats.json') || '{}');
   assert.equal(loja.descriptors?.[SC1]?.draft, 'rascunho novo');
   assert.equal(loja.descriptors?.[SC1]?.model, 'opencode/m2');
-  assert.equal(loja.descriptors?.[SC1]?.serverId, SES_LATERAL, 'vínculo com o ses_ legado mantido');
+  assert.equal(loja.descriptors?.[SC1]?.nativeSessionId, SES_LATERAL, 'vínculo com o ses_ legado mantido em nativeSessionId');
+  assert.equal(Object.hasOwn(loja.descriptors?.[SC1] || {}, 'serverId'), false);
 });
 
-test('adotado sem ses_: prompt cunha o id na loja, turno persiste e assenta', async () => {
+test('adotado sem ses_: servidor cunha o id, prompt adota e persiste, turno assenta', async () => {
   const {lateral, http, arquivos} = await montarLateralDireto({
     scId: SC2, disco: lateralNaoEstabelecidoDisco, tokenNativo: `legado:${arqNat2}`,
     nativeSessionId: '', modelo: null,
@@ -441,10 +461,11 @@ test('adotado sem ses_: prompt cunha o id na loja, turno persiste e assenta', as
   const envio = await lateral.metodos.sidechatPrompt({id: SC2, text: 'continua?'});
   assert.equal(envio.sent, true, `turno aceito no lateral não estabelecido: ${JSON.stringify(envio)}`);
   const lojaAntesDoAssentamento = JSON.parse(arquivos.get('sidechats.json') || '{}');
-  const serverId = String(lojaAntesDoAssentamento.descriptors?.[SC2]?.serverId || '');
-  assert.match(serverId, /^ses_side_\d+$/, 'id cunhado na loja própria do lateral');
-  assert.ok(http.some((c) => c.metodo === 'POST' && c.rota === '/api/session' && c.corpo?.id === serverId),
-    'POST /api/session criou a sessão cunhada');
+  const serverId = String(lojaAntesDoAssentamento.descriptors?.[SC2]?.nativeSessionId || '');
+  assert.match(serverId, /^ses_direto_\d+$/, 'id cunhado pelo servidor e adotado no descritor');
+  const postCriacao = http.find((c) => c.metodo === 'POST' && c.rota === '/api/session');
+  assert.ok(postCriacao, 'POST /api/session criou a sessão');
+  assert.equal('id' in (postCriacao?.corpo || {}), false, 'POST do lateral novo nasce sem id: o servidor cunha o ses_');
   assert.ok(http.some((c) => c.metodo === 'POST' && c.rota === `/api/session/${serverId}/prompt`),
     'prompt foi ao serviço da sessão cunhada');
 
@@ -456,6 +477,6 @@ test('adotado sem ses_: prompt cunha o id na loja, turno persiste e assenta', as
     ['pergunta sem resposta', 'continua?', 'Resposta do lateral não estabelecido.']);
   const loja = JSON.parse(arquivos.get('sidechats.json') || '{}');
   assert.equal(loja.descriptors?.[SC2]?.messages?.length, 3, 'antigo + turno assentado na loja própria');
-  assert.equal(loja.descriptors?.[SC2]?.serverId, serverId, 'vínculo cunhado mantido');
+  assert.equal(loja.descriptors?.[SC2]?.nativeSessionId, serverId, 'vínculo cunhado mantido');
   assert.equal(loja.descriptors?.[SC2]?.legadoRaiz, `legado:${arqNat2}`);
 });

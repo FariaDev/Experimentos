@@ -44,6 +44,7 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_tutor_sse_abrir') return null;
     if (comando === 'casca_tutor_parar') return null;
     if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-tutor-pasta/${args.id}`;
     if (comando === 'casca_estudo_ler') return cena.estudo.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { cena.estudo.set(args.nome, args.texto); return null; }
     if (comando === 'registrar_log') { cena.logs.push(String(args?.mensagem ?? '')); return null; }
@@ -51,7 +52,7 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_tutor_http') {
       const {metodo, rota} = args;
       cena.http.push(args);
-      if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: 'ses_compact'}}};
+      if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: (args.corpo ? JSON.parse(args.corpo).id : '') || 'ses_compact'}}};
       if (metodo === 'GET' && rota === '/api/model') {
         return {status: 200, payload: {data: [{id: 'deepseek-v4.1-flash-free', providerID: 'opencode', name: 'DeepSeek', capabilities: {input: ['text']}, variants: [], cost: [{input: 0, output: 0}], limit: {context: 200000}}]}};
       }
@@ -103,7 +104,7 @@ test('compact: recusa HTTP comprovada rejeita com err.opencode.refused, flags e 
   relogioFake(t);
   /** @type {any[]} */
   const avisos = [];
-  desk.onEvent((/** @type {any} */ e) => avisos.push(e));
+  desk.onEvent((/** @type {any} */ e) => { if (e?.code !== 'OPENCODE_MCP_FAILED') avisos.push(e); });
   for (const status of [400, 401, 404, 409]) {
     cena.compactar = () => ({status, payload: null});
     await assert.rejects(() => desk.compact(''), (/** @type {any} */ erro) => {
@@ -173,7 +174,7 @@ test('compact: timeout de 240000 ms resolve como a fiel (relógio fake) e libera
   const {desk} = await carregarApp('timeout');
   /** @type {any[]} */
   const avisos = [];
-  desk.onEvent((/** @type {any} */ e) => avisos.push(e));
+  desk.onEvent((/** @type {any} */ e) => { if (e?.code !== 'OPENCODE_MCP_FAILED') avisos.push(e); });
   relogioFake(t);
   let resultado = /** @type {any} */ (null);
   let erro = /** @type {any} */ (null);

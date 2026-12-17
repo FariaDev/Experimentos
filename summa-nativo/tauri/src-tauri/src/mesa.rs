@@ -55,7 +55,6 @@ pub const EVENTO_MESA_CANCELAR: &str = "casca-mesa-cancelar";
 #[derive(Debug, serde::Serialize)]
 pub struct RegistroMesa {
     pub command: Vec<String>,
-    pub cwd: String,
     pub environment: std::collections::BTreeMap<String, String>,
 }
 
@@ -331,16 +330,24 @@ fn atender_pedido(fluxo: &mut std::net::TcpStream, app: &AppHandle, estado: &Est
 }
 
 /// Sobe o ouvinte da ponte uma vez e escreve o arquivo da ponte + o script
-/// do MCP; devolve o registro que o shim manda ao fake no envio.
+/// do MCP; devolve o registro que o shim manda ao fake no envio, sem `cwd`
+/// como o `mesaMcpConfig` fiel (a pasta da conversa vai só em
+/// `location[directory]`). Valida a pasta recebida antes de subir a ponte.
 #[tauri::command]
 pub fn casca_mesa_registro(
     app: AppHandle,
     estado: State<'_, EstadoMesa>,
+    pasta: String,
 ) -> Result<RegistroMesa, String> {
+    let dir = crate::dir_casca();
+    let runtime = crate::opencode_processo::raiz_runtime(
+        std::path::Path::new(&dir),
+        &crate::opencode_processo::arquivo_config(std::path::Path::new(&dir)),
+    );
+    crate::opencode_processo::pasta_conversa_de_caminho(&runtime, &pasta)?;
     let node = encontrar_node().ok_or_else(|| {
         "casca_mesa_registro: recebido pedido sem `node` no PATH; esperado Node para subir o servidor MCP mesa.".to_string()
     })?;
-    let dir = crate::dir_casca();
     let ponte = format!("{dir}/mesa-ponte.json");
     let script = format!("{dir}/mesa-mcp.mjs");
     {
@@ -390,7 +397,7 @@ pub fn casca_mesa_registro(
     environment.insert("LEARNING_DESK_MATERIAL_BRIDGE".to_string(), concessao("/pdf"));
     environment.insert("LEARNING_DESK_CARD_BRIDGE".to_string(), concessao("/activity"));
     environment.insert("LEARNING_DESK_TUTOR_LANGUAGE".to_string(), "pt-BR".to_string());
-    Ok(RegistroMesa {command: vec![node, script], cwd: dir, environment})
+    Ok(RegistroMesa {command: vec![node, script], environment})
 }
 
 #[cfg(test)]
