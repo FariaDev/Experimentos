@@ -2,21 +2,15 @@
 /* Semente de mesa limpa para capturas (B.11 export-where): o par fiel×porte
    do diálogo de exportar tem de nascer dos dois lados com a mesa limpa
    equivalente à fiel — chip `Plano` seco e Caderno sem selo.
-   A fiel nasce assim de uma loja vazia (sem studyPlan, sem revisão: o
-   renderer pinta o vazio). O porte, com a loja vazia, semeia o plano
-   sintético B.7 e a revisão sintética no boot do shim
-   (`semearPlanoSeVazio` em shim-boot.mjs, `semearRevisao` em
-   estudo-shim.mjs), e as fotos ganhavam o chip `Plano · agora: Fazer o
-   exercício 1.2 (f(3))` e o selo `Caderno 1` (DECISÃO nº 1 das capturas).
-   Aqui as lojas nascem ocupadas do jeito que renderiza limpo: plano só
-   com tarefa marcada (nenhum "agora", `currentTaskId` vazio) e revisão
-   com vencimento futuro (due 0 hoje). É semente de harness, não produto:
-   o shim segue semeando B.7 para as provas da fatia própria. */
+   A fiel e o porte nascem de loja vazia com o vazio pintado (o shim não
+   semeia mais Plano nem Caderno). Aqui as lojas do harness nascem ocupadas
+   do jeito que renderiza limpo: plano só com tarefa marcada (nenhum
+   "agora", `currentTaskId` vazio) e revisão com vencimento futuro (due 0
+   hoje). É semente de harness, não produto. */
 import {escreverSementeRevisao, sementeRevisaoFutura} from './semente-b11f3.mjs';
 
 /**
- * O `studyPlan` limpo: uma tarefa só, marcada e sem texto — o
- * `semearPlanoSeVazio` não troca plano com tarefas, e com tudo marcado o
+ * O `studyPlan` limpo: uma tarefa só, marcada e sem texto — com tudo marcado o
  * gatilho pinta só `Plano` (study-plan-view.mjs, `paintTrigger`).
  * @returns {{tasks: Array<{id: string, text: string, done: boolean, pdf: string, page: number}>, notes: string, exams: Array<unknown>, examDismissedOn: string}}
  */

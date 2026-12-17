@@ -594,9 +594,18 @@ test('tinta: sem material autorizado, salvar sem caminho salva com ref vazia, co
   assert.equal(salvo.items[0].ref.path, '');
 });
 
-test('revisão: item semeado entra na fila, graduar agenda a próxima data', async () => {
+test('revisão: item salvo entra na fila, graduar agenda a próxima data', async () => {
+  /* O shim não semeia Caderno (a fiel nasce vazio): o item da fila é o que
+     o aluno salvou (`reviewSave`), não mais um sintético da costura. */
   const mundo = criarMundo();
-  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
+  await estudo.metodos.reviewSave({
+    courseId: 'curso-b1', mode: 'add',
+    item: {
+      question: 'Qual é a derivada de x^2?', attempt: '2x', solution: '2x', difficulty: '',
+      ref: {name: 'livro.pdf', page: 3, path: '/iso/livro.pdf'},
+    },
+  });
   const hoje = await estudo.metodos.studyReviewToday();
   assert.ok(hoje.items.length >= 1);
   const primeiro = hoje.items[0];

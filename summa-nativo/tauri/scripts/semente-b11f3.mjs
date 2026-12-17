@@ -57,9 +57,9 @@ export function sementeRevisao() {
 
 /**
  * Semente de mesa limpa (B.11 export-where): um único item vencendo só daqui
- * a `diasFuturos` dias — bloqueia a semente sintética do shim
- * (`semearRevisao` só age com a loja vazia) sem somar nada ao selo do
- * Caderno (`summary.due` conta só o que vence hoje ou antes).
+ * a `diasFuturos` dias — o Caderno do harness nasce com um item próprio sem
+ * somar nada ao selo do Caderno (`summary.due` conta só o que vence hoje ou
+ * antes).
  * @param {number} [diasFuturos]
  * @returns {{reviewStore: object, scheduleStore: object, vencendoHoje: number, hoje: number, due: number}}
  */
