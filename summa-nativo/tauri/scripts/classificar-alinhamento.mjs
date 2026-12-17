@@ -21,8 +21,8 @@ const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 /** @typedef {'texto/glifo'|'ícone'|'controle'|'contêiner de layout'} ClasseFolha */
 /** @typedef {{tipo: string, folhas: string[], tagFolha: string, tagContainer: string, classeFolha: string, classeContainer: ClasseFolha, delta: number, par: string, fiel: string, porte: string, caminhoContainer: string, falha: string, caminhoDuplicado: boolean}} FalhaClassificada */
 /** @typedef {{grupo: string, tipo: string, tagFolha: string, tagContainer: string, classeFolha: string, contagem: number, deltaMin: number, deltaMediana: number, deltaMax: number, paresAfetados: number}} Grupo */
-/** @typedef {{caminho: string, rect: number[], tag: string}} NoCru */
-/** @typedef {{tipo: string, folhas: string[], container: string, fiel: [number, number], porte: [number, number]}} FalhaInterpretada */
+/** @typedef {{caminho: string, rect: number[], rectF: number[] | null, tag: string}} NoCru */
+/** @typedef {{tipo: string, folhas: string[], container: string, fiel: [number, number], porte: [number, number], usarFloat: boolean}} FalhaInterpretada */
 
 const TAGS_ICONE = new Set(['svg', 'path', 'g', 'circle', 'rect', 'line', 'polyline', 'polygon', 'ellipse', 'use']);
 const TAGS_CONTROLE = new Set(['input', 'button', 'select', 'textarea', 'option', 'a']);
@@ -148,6 +148,9 @@ function tagDoNo(caminho, mapa) {
  * @param {string} falha @returns {FalhaInterpretada}
  */
 export function interpretarFalha(falha) {
+  /* O sufixo `; delta=` só existe no modo float (os quatro nós com rectF),
+     então sua presença diz qual geometria o comparador usou. */
+  const usarFloat = /; delta=-?[\d.]+$/.test(falha);
   const simetria = /^ALINHAMENTO (SIMETRIA-[HV]) (\S+) \(contêiner (\S+)\): fiel \S+=(-?[\d.]+) \S+=(-?[\d.]+); porte \S+=(-?[\d.]+) \S+=(-?[\d.]+)(?:; delta=(-?[\d.]+))?$/.exec(falha);
   if (simetria) {
     return {
@@ -156,6 +159,7 @@ export function interpretarFalha(falha) {
       container: simetria[3],
       fiel: [Number(simetria[4]), Number(simetria[5])],
       porte: [Number(simetria[6]), Number(simetria[7])],
+      usarFloat,
     };
   }
   const borda = /^ALINHAMENTO (BORDA-[A-Z]+) (\S+) x (\S+) \(contêiner (\S+)\): fiel=(-?[\d.]+),(-?[\d.]+); porte=(-?[\d.]+),(-?[\d.]+)(?:; delta=(-?[\d.]+))?$/.exec(falha);
@@ -166,6 +170,7 @@ export function interpretarFalha(falha) {
       container: borda[4],
       fiel: [Number(borda[5]), Number(borda[6])],
       porte: [Number(borda[7]), Number(borda[8])],
+      usarFloat,
     };
   }
   throw new Error(`falha de alinhamento não reconhecida: recebido ${JSON.stringify(falha)}; esperado "ALINHAMENTO SIMETRIA-H|V ..." ou "ALINHAMENTO BORDA-* ..."`);
@@ -181,7 +186,9 @@ function classificarFalha(par, falha, mapaFiel) {
   const classes = tags.map(classificarTag);
   const tagContainer = tagDoNo(partes.container, mapaFiel);
   const classeContainer = classificarTag(tagContainer);
-  const delta = Math.abs(Math.abs(partes.porte[0] - partes.porte[1]) - Math.abs(partes.fiel[0] - partes.fiel[1]));
+  const delta = Math.round(Math.abs(
+    Math.abs(partes.porte[0] - partes.porte[1]) - Math.abs(partes.fiel[0] - partes.fiel[1]),
+  ) * 100) / 100;
   const tagFolha = [...new Set(tags)].join('×');
   const classeFolha = [...new Set(classes)].join('+');
   return {
@@ -224,8 +231,9 @@ function carregarDespejo(arquivo) {
     const registro = /** @type {Record<string, unknown>} */ (linha);
     const caminho = String(registro.caminho || '');
     const rect = Array.isArray(registro.rect) ? registro.rect.map(Number) : [];
-    if (temFracionario(rect)) fracionario = true;
-    const no = {caminho, rect, tag: String(registro.tag || '')};
+    const rectF = Array.isArray(registro.rectF) ? registro.rectF.map(Number) : null;
+    if (temFracionario(rect) || (rectF && temFracionario(rectF))) fracionario = true;
+    const no = {caminho, rect, rectF, tag: String(registro.tag || '')};
     const lista = mapaCru.get(caminho);
     if (lista) lista.push(no);
     else mapaCru.set(caminho, [no]);
@@ -274,37 +282,61 @@ export function agruparFalhas(falhas) {
 }
 
 /**
- * @param {string} tipo @param {number[]} rect @returns {number}
+ * @param {number} valor @returns {number}
  */
-function valorDaBorda(tipo, rect) {
+function centesimo(valor) {
+  const arredondado = Math.round(valor * 100) / 100;
+  return arredondado === 0 ? 0 : arredondado;
+}
+
+/**
+ * @param {NoCru} no @param {boolean} usarFloat @returns {number[]}
+ */
+function retanguloDoCru(no, usarFloat) {
+  return usarFloat && Array.isArray(no.rectF) ? no.rectF : no.rect;
+}
+
+/**
+ * @param {string} tipo @param {number[]} rect @param {boolean} usarFloat @returns {number}
+ */
+function valorDaBorda(tipo, rect, usarFloat) {
   const [x, y, w, h] = rect;
-  if (tipo === 'BORDA-ESQUERDA') return x;
-  if (tipo === 'BORDA-DIREITA') return x + w;
-  if (tipo === 'BORDA-TOPO') return y;
-  return y + h;
+  /** @type {(n: number) => number} */
+  const ajustar = usarFloat ? centesimo : (n) => n;
+  if (tipo === 'BORDA-ESQUERDA') return ajustar(x);
+  if (tipo === 'BORDA-DIREITA') return ajustar(x + w);
+  if (tipo === 'BORDA-TOPO') return ajustar(y);
+  return ajustar(y + h);
 }
 
 /**
  * Acha a ocorrência concreta do nó que produziu a falha (o despejo pode
  * ter caminhos repetidos quando um ancestral foi pulado); quando o
  * contêiner também se repete, exige que o filho esteja contido nele.
+ * Usa `rectF` no modo float e `rect` no modo inteiro (o mesmo do comparador).
  * @param {FalhaInterpretada} partes @param {Map<string, NoCru[]>} mapa
  * @param {'fiel'|'porte'} lado @returns {{folhas: NoCru[], container: NoCru | null}}
  */
 function acharOcorrencia(partes, mapa, lado) {
   const esperado = partes[lado];
+  const usarFloat = partes.usarFloat === true;
+  /** @type {(n: number) => number} */
+  const ajustar = usarFloat ? centesimo : (n) => n;
+  const alvo = esperado.map(ajustar);
   const containers = mapa.get(partes.container) || [];
   if (partes.folhas.length === 1) {
     const filhos = mapa.get(partes.folhas[0]) || [];
     for (const container of containers) {
+      const rectPai = retanguloDoCru(container, usarFloat);
       for (const filho of filhos) {
-        if (!rectContem(container.rect, filho.rect)) continue;
-        const [fx, fy, fw, fh] = filho.rect;
-        const [px, py, pw, ph] = container.rect;
+        const rectFilho = retanguloDoCru(filho, usarFloat);
+        if (!rectContem(rectPai, rectFilho)) continue;
+        const [fx, fy, fw, fh] = rectFilho;
+        const [px, py, pw, ph] = rectPai;
         const par = partes.tipo === 'SIMETRIA-H'
-          ? [fx - px, px + pw - (fx + fw)]
-          : [fy - py, py + ph - (fy + fh)];
-        if (par[0] === esperado[0] && par[1] === esperado[1]) return {folhas: [filho], container};
+          ? [ajustar(fx - px), ajustar(px + pw - (fx + fw))]
+          : [ajustar(fy - py), ajustar(py + ph - (fy + fh))];
+        if (par[0] === alvo[0] && par[1] === alvo[1]) return {folhas: [filho], container};
       }
     }
     return {folhas: filhos.slice(0, 1), container: containers[containers.length - 1] || null};
@@ -312,11 +344,14 @@ function acharOcorrencia(partes, mapa, lado) {
   const a = mapa.get(partes.folhas[0]) || [];
   const b = mapa.get(partes.folhas[1]) || [];
   for (const container of containers) {
+    const rectPai = retanguloDoCru(container, usarFloat);
     for (const noA of a) {
-      if (!rectContem(container.rect, noA.rect) || valorDaBorda(partes.tipo, noA.rect) !== esperado[0]) continue;
+      const rectA = retanguloDoCru(noA, usarFloat);
+      if (!rectContem(rectPai, rectA) || valorDaBorda(partes.tipo, rectA, usarFloat) !== alvo[0]) continue;
       for (const noB of b) {
-        if (!rectContem(container.rect, noB.rect)) continue;
-        if (valorDaBorda(partes.tipo, noB.rect) === esperado[1]) return {folhas: [noA, noB], container};
+        const rectB = retanguloDoCru(noB, usarFloat);
+        if (!rectContem(rectPai, rectB)) continue;
+        if (valorDaBorda(partes.tipo, rectB, usarFloat) === alvo[1]) return {folhas: [noA, noB], container};
       }
     }
   }
@@ -448,7 +483,7 @@ function renderizarMarkdown(dados) {
     `- Falhas ALINHAMENTO: ${dados.totalFalhas}`,
     `- Avisos CAMINHO-AMBIGUO (não contam como falha): ${dados.avisosCaminho.length}`,
     ...dados.avisosCaminho.map((aviso) => `  - ${aviso}`),
-    `- Coordenadas fracionárias nos despejos: ${dados.coordenadasFracionarias ? 'sim' : 'não (rect já arredondado por Math.round no shim; delta fracionário não verificável)'}`,
+    `- Coordenadas fracionárias nos despejos: ${dados.coordenadasFracionarias ? 'sim (`rectF` do despejo com valores não inteiros)' : 'não (rect já arredondado por Math.round no shim; delta fracionário não verificável)'}`,
     `- Falhas em caminho repetido no despejo (colisão de caminho): ${dados.falhas.filter((falha) => falha.caminhoDuplicado).length}`,
     '',
     '## Grupos',

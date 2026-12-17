@@ -1,0 +1,3555 @@
+[
+  {
+    "par": "config-recursos-claro",
+    "i": 1,
+    "classe": "iii",
+    "tipo": "SIMETRIA-V",
+    "delta": 0.17,
+    "folhas": [
+      "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)"
+    ],
+    "container": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)",
+    "tagsFolha": [
+      "div"
+    ],
+    "tagsCont": "div",
+    "classeFolha": "contêiner de layout",
+    "classeContainer": "contêiner de layout",
+    "texto": "",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        0,
+        84,
+        754,
+        1067
+      ]
+    ],
+    "rectsPorte": [
+      [
+        0,
+        84,
+        752,
+        1064
+      ]
+    ],
+    "contFiel": [
+      0,
+      84,
+      754,
+      1067
+    ],
+    "contPorte": [
+      0,
+      84,
+      752,
+      1064.17
+    ],
+    "fontSize": "13px",
+    "fontWeight": "400",
+    "fontFamily": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": "body>dialog:nth-of-type(8)",
+    "visF": true,
+    "visP": true,
+    "invisibleReason": "encoberto por body>dialog:nth-of-type(8)",
+    "isContainer": true,
+    "inkF": null,
+    "inkP": null,
+    "diff": null,
+    "samePlace": null,
+    "inkNote": null,
+    "lineHeight": {
+      "familia": "sans",
+      "size": 13,
+      "peso": 400,
+      "predF": 17,
+      "predP": 17,
+      "match": false
+    },
+    "falha": "ALINHAMENTO SIMETRIA-V body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1) (contêiner body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)): fiel topo=0.00 base=0.00; porte topo=0.00 base=0.17; delta=0.17",
+    "textoFilhos": "Capitulo 1 - pagina impressa i O determinante muda de sinal ",
+    "resumoNo": "div \"Capitulo 1 - pagina impressa i O determinante muda de sinal \"",
+    "resumoCont": "div"
+  },
+  {
+    "par": "config-recursos-claro",
+    "i": 2,
+    "classe": "iii",
+    "tipo": "SIMETRIA-V",
+    "delta": 0.17,
+    "folhas": [
+      "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)"
+    ],
+    "container": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)",
+    "tagsFolha": [
+      "div"
+    ],
+    "tagsCont": "div",
+    "classeFolha": "contêiner de layout",
+    "classeContainer": "contêiner de layout",
+    "texto": "",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        0,
+        1157,
+        754,
+        1067
+      ]
+    ],
+    "rectsPorte": [
+      [
+        0,
+        1154.17,
+        752,
+        1064
+      ]
+    ],
+    "contFiel": [
+      0,
+      1157,
+      754,
+      1067
+    ],
+    "contPorte": [
+      0,
+      1154.17,
+      752,
+      1064.17
+    ],
+    "fontSize": "13px",
+    "fontWeight": "400",
+    "fontFamily": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": false,
+    "visP": false,
+    "invisibleReason": "fora da viewport/ clip #messages",
+    "isContainer": true,
+    "inkF": null,
+    "inkP": null,
+    "diff": null,
+    "samePlace": null,
+    "inkNote": null,
+    "lineHeight": {
+      "familia": "sans",
+      "size": 13,
+      "peso": 400,
+      "predF": 17,
+      "predP": 17,
+      "match": false
+    },
+    "falha": "ALINHAMENTO SIMETRIA-V body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1) (contêiner body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)): fiel topo=0.00 base=0.00; porte topo=0.00 base=0.17; delta=0.17",
+    "textoFilhos": "Capitulo 1 - pagina impressa ii Uma sequencia limitada e mon",
+    "resumoNo": "div \"Capitulo 1 - pagina impressa ii Uma sequencia limitada e mon\"",
+    "resumoCont": "div"
+  },
+  {
+    "par": "config-recursos-claro",
+    "i": 3,
+    "classe": "iv",
+    "tipo": "SIMETRIA-H",
+    "delta": 0.02,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(4)>p:nth-of-type(1)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(4)",
+    "tagsFolha": [
+      "p"
+    ],
+    "tagsCont": "div",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "contêiner de layout",
+    "texto": "Pergunte aqui.",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        956.15,
+        287.5,
+        77.7,
+        16
+      ]
+    ],
+    "rectsPorte": [
+      [
+        956.14,
+        288,
+        77.7,
+        15
+      ]
+    ],
+    "contFiel": [
+      800,
+      104,
+      390,
+      383
+    ],
+    "contPorte": [
+      800,
+      104,
+      390,
+      383
+    ],
+    "fontSize": "12px",
+    "fontWeight": "400",
+    "fontFamily": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": "body>dialog:nth-of-type(8)",
+    "visF": true,
+    "visP": true,
+    "invisibleReason": "encoberto por body>dialog:nth-of-type(8)",
+    "isContainer": false,
+    "inkF": null,
+    "inkP": null,
+    "diff": null,
+    "samePlace": null,
+    "inkNote": null,
+    "lineHeight": {
+      "familia": "sans",
+      "size": 12,
+      "peso": 400,
+      "predF": 16,
+      "predP": 15,
+      "match": true
+    },
+    "falha": "ALINHAMENTO SIMETRIA-H body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(4)>p:nth-of-type(1) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(4)): fiel esquerda=156.15 direita=156.15; porte esquerda=156.14 direita=156.16; delta=0.02",
+    "textoFilhos": "",
+    "resumoNo": "p \"Pergunte aqui.\"",
+    "resumoCont": "div"
+  },
+  {
+    "par": "config-recursos-claro",
+    "i": 4,
+    "classe": "i",
+    "tipo": "SIMETRIA-V",
+    "delta": 0.02,
+    "folhas": [
+      "body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(4)>div:nth-of-type(3)>label:nth-of-type(8)>input:nth-of-type(1)"
+    ],
+    "container": "body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(4)>div:nth-of-type(3)>label:nth-of-type(8)",
+    "tagsFolha": [
+      "input"
+    ],
+    "tagsCont": "label",
+    "classeFolha": "controle",
+    "classeContainer": "texto/glifo",
+    "texto": "",
+    "attrs": {
+      "id": "cfg-web-search",
+      "value": "on"
+    },
+    "rectsFiel": [
+      [
+        1053.5,
+        487.74,
+        40,
+        20
+      ]
+    ],
+    "rectsPorte": [
+      [
+        1053.5,
+        488.23,
+        40,
+        20
+      ]
+    ],
+    "contFiel": [
+      373.5,
+      471.09,
+      720,
+      53.3
+    ],
+    "contPorte": [
+      373.5,
+      471.59,
+      720,
+      53.3
+    ],
+    "fontSize": "13px",
+    "fontWeight": "400",
+    "fontFamily": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": true,
+    "visP": true,
+    "invisibleReason": null,
+    "isContainer": false,
+    "inkF": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        2105,
+        1037,
+        2189,
+        1082
+      ],
+      "bg": [
+        141,
+        141,
+        141
+      ],
+      "n": 1564,
+      "bbox": [
+        2105,
+        1037,
+        2188,
+        1081
+      ],
+      "c": [
+        2138.52,
+        1059.71
+      ]
+    },
+    "inkP": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        2105,
+        1038,
+        2189,
+        1083
+      ],
+      "bg": [
+        141,
+        141,
+        141
+      ],
+      "n": 1572,
+      "bbox": [
+        2105,
+        1038,
+        2188,
+        1082
+      ],
+      "c": [
+        2138.46,
+        1060.7
+      ]
+    },
+    "diff": null,
+    "samePlace": true,
+    "inkNote": {
+      "bboxDeltaDev": [
+        0,
+        1,
+        0,
+        1
+      ],
+      "centroidDeltaDev": [
+        -0.06,
+        0.99
+      ],
+      "sameWithin1dev": true,
+      "exact": false
+    },
+    "lineHeight": {
+      "familia": "sans",
+      "size": 13,
+      "peso": 400,
+      "predF": 17,
+      "predP": 17,
+      "match": false
+    },
+    "falha": "ALINHAMENTO SIMETRIA-V body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(4)>div:nth-of-type(3)>label:nth-of-type(8)>input:nth-of-type(1) (contêiner body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(4)>div:nth-of-type(3)>label:nth-of-type(8)): fiel topo=16.65 base=16.65; porte topo=16.64 base=16.66; delta=0.02",
+    "textoFilhos": "",
+    "resumoNo": "input",
+    "resumoCont": "label#cfg-web-search"
+  },
+  {
+    "par": "config-recursos-claro",
+    "i": 5,
+    "classe": "i",
+    "tipo": "SIMETRIA-V",
+    "delta": 0.02,
+    "folhas": [
+      "body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(4)>div:nth-of-type(5)>label:nth-of-type(1)>input:nth-of-type(1)"
+    ],
+    "container": "body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(4)>div:nth-of-type(5)>label:nth-of-type(1)",
+    "tagsFolha": [
+      "input"
+    ],
+    "tagsCont": "label",
+    "classeFolha": "controle",
+    "classeContainer": "texto/glifo",
+    "texto": "",
+    "attrs": {
+      "id": "cfg-composer-along",
+      "value": "on"
+    },
+    "rectsFiel": [
+      [
+        1053.5,
+        653.34,
+        40,
+        20
+      ]
+    ],
+    "rectsPorte": [
+      [
+        1053.5,
+        653.83,
+        40,
+        20
+      ]
+    ],
+    "contFiel": [
+      373.5,
+      636.69,
+      720,
+      53.3
+    ],
+    "contPorte": [
+      373.5,
+      637.19,
+      720,
+      53.3
+    ],
+    "fontSize": "13px",
+    "fontWeight": "400",
+    "fontFamily": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": true,
+    "visP": true,
+    "invisibleReason": null,
+    "isContainer": false,
+    "inkF": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        2105,
+        1368,
+        2189,
+        1413
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 1522,
+      "bbox": [
+        2107,
+        1371,
+        2186,
+        1397
+      ],
+      "c": [
+        2140.19,
+        1383.6
+      ]
+    },
+    "inkP": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        2105,
+        1369,
+        2189,
+        1414
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 1474,
+      "bbox": [
+        2107,
+        1372,
+        2186,
+        1397
+      ],
+      "c": [
+        2140.39,
+        1384.12
+      ]
+    },
+    "diff": null,
+    "samePlace": true,
+    "inkNote": {
+      "bboxDeltaDev": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "centroidDeltaDev": [
+        0.2,
+        0.52
+      ],
+      "sameWithin1dev": true,
+      "exact": false
+    },
+    "lineHeight": {
+      "familia": "sans",
+      "size": 13,
+      "peso": 400,
+      "predF": 17,
+      "predP": 17,
+      "match": false
+    },
+    "falha": "ALINHAMENTO SIMETRIA-V body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(4)>div:nth-of-type(5)>label:nth-of-type(1)>input:nth-of-type(1) (contêiner body>dialog:nth-of-type(8)>form:nth-of-type(1)>div:nth-of-type(1)>section:nth-of-type(4)>div:nth-of-type(5)>label:nth-of-type(1)): fiel topo=16.65 base=16.65; porte topo=16.64 base=16.66; delta=0.02",
+    "textoFilhos": "",
+    "resumoNo": "input",
+    "resumoCont": "label#cfg-composer-along"
+  },
+  {
+    "par": "paleta-claro",
+    "i": 1,
+    "classe": "iii",
+    "tipo": "SIMETRIA-V",
+    "delta": 0.17,
+    "folhas": [
+      "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)"
+    ],
+    "container": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)",
+    "tagsFolha": [
+      "div"
+    ],
+    "tagsCont": "div",
+    "classeFolha": "contêiner de layout",
+    "classeContainer": "contêiner de layout",
+    "texto": "",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        0,
+        84,
+        754,
+        1067
+      ]
+    ],
+    "rectsPorte": [
+      [
+        0,
+        84,
+        752,
+        1064
+      ]
+    ],
+    "contFiel": [
+      0,
+      84,
+      754,
+      1067
+    ],
+    "contPorte": [
+      0,
+      84,
+      752,
+      1064.17
+    ],
+    "fontSize": "13px",
+    "fontWeight": "400",
+    "fontFamily": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": true,
+    "visP": true,
+    "invisibleReason": null,
+    "isContainer": true,
+    "inkF": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        0,
+        230,
+        1510,
+        1526
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 1014020,
+      "bbox": [
+        0,
+        230,
+        1509,
+        1525
+      ],
+      "c": [
+        455.24,
+        952.29
+      ]
+    },
+    "inkP": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        0,
+        230,
+        1506,
+        1526
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 1013472,
+      "bbox": [
+        0,
+        230,
+        1505,
+        1525
+      ],
+      "c": [
+        454.43,
+        952.06
+      ]
+    },
+    "diff": {
+      "diff": 227820,
+      "total": 1951776,
+      "pct": 11.67
+    },
+    "samePlace": null,
+    "inkNote": "contêiner sem glifo próprio",
+    "lineHeight": {
+      "familia": "sans",
+      "size": 13,
+      "peso": 400,
+      "predF": 17,
+      "predP": 17,
+      "match": false
+    },
+    "falha": "ALINHAMENTO SIMETRIA-V body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1) (contêiner body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)): fiel topo=0.00 base=0.00; porte topo=0.00 base=0.17; delta=0.17",
+    "textoFilhos": "Capitulo 1 - pagina impressa i O determinante muda de sinal ",
+    "resumoNo": "div \"Capitulo 1 - pagina impressa i O determinante muda de sinal \"",
+    "resumoCont": "div"
+  },
+  {
+    "par": "paleta-claro",
+    "i": 2,
+    "classe": "iii",
+    "tipo": "SIMETRIA-V",
+    "delta": 0.17,
+    "folhas": [
+      "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)"
+    ],
+    "container": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)",
+    "tagsFolha": [
+      "div"
+    ],
+    "tagsCont": "div",
+    "classeFolha": "contêiner de layout",
+    "classeContainer": "contêiner de layout",
+    "texto": "",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        0,
+        1157,
+        754,
+        1067
+      ]
+    ],
+    "rectsPorte": [
+      [
+        0,
+        1154.17,
+        752,
+        1064
+      ]
+    ],
+    "contFiel": [
+      0,
+      1157,
+      754,
+      1067
+    ],
+    "contPorte": [
+      0,
+      1154.17,
+      752,
+      1064.17
+    ],
+    "fontSize": "13px",
+    "fontWeight": "400",
+    "fontFamily": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": false,
+    "visP": false,
+    "invisibleReason": "fora da viewport/ clip #messages",
+    "isContainer": true,
+    "inkF": null,
+    "inkP": null,
+    "diff": null,
+    "samePlace": null,
+    "inkNote": null,
+    "lineHeight": {
+      "familia": "sans",
+      "size": 13,
+      "peso": 400,
+      "predF": 17,
+      "predP": 17,
+      "match": false
+    },
+    "falha": "ALINHAMENTO SIMETRIA-V body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1) (contêiner body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)): fiel topo=0.00 base=0.00; porte topo=0.00 base=0.17; delta=0.17",
+    "textoFilhos": "Capitulo 1 - pagina impressa ii Uma sequencia limitada e mon",
+    "resumoNo": "div \"Capitulo 1 - pagina impressa ii Uma sequencia limitada e mon\"",
+    "resumoCont": "div"
+  },
+  {
+    "par": "paleta-claro",
+    "i": 3,
+    "classe": "iv",
+    "tipo": "SIMETRIA-H",
+    "delta": 0.02,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(4)>p:nth-of-type(1)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(4)",
+    "tagsFolha": [
+      "p"
+    ],
+    "tagsCont": "div",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "contêiner de layout",
+    "texto": "Pergunte aqui.",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        956.15,
+        287.5,
+        77.7,
+        16
+      ]
+    ],
+    "rectsPorte": [
+      [
+        956.14,
+        288,
+        77.7,
+        15
+      ]
+    ],
+    "contFiel": [
+      800,
+      104,
+      390,
+      383
+    ],
+    "contPorte": [
+      800,
+      104,
+      390,
+      383
+    ],
+    "fontSize": "12px",
+    "fontWeight": "400",
+    "fontFamily": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": true,
+    "visP": true,
+    "invisibleReason": null,
+    "isContainer": false,
+    "inkF": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        1910,
+        637,
+        2070,
+        673
+      ],
+      "bg": [
+        184,
+        184,
+        184
+      ],
+      "n": 846,
+      "bbox": [
+        1914,
+        646,
+        2065,
+        668
+      ],
+      "c": [
+        1984.24,
+        657.09
+      ]
+    },
+    "inkP": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        1910,
+        638,
+        2070,
+        672
+      ],
+      "bg": [
+        184,
+        184,
+        184
+      ],
+      "n": 830,
+      "bbox": [
+        1914,
+        646,
+        2065,
+        668
+      ],
+      "c": [
+        1984.69,
+        657.15
+      ]
+    },
+    "diff": null,
+    "samePlace": true,
+    "inkNote": {
+      "bboxDeltaDev": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "centroidDeltaDev": [
+        0.45,
+        0.06
+      ],
+      "sameWithin1dev": true,
+      "exact": true
+    },
+    "lineHeight": {
+      "familia": "sans",
+      "size": 12,
+      "peso": 400,
+      "predF": 16,
+      "predP": 15,
+      "match": true
+    },
+    "falha": "ALINHAMENTO SIMETRIA-H body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(4)>p:nth-of-type(1) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(4)): fiel esquerda=156.15 direita=156.15; porte esquerda=156.14 direita=156.16; delta=0.02",
+    "textoFilhos": "",
+    "resumoNo": "p \"Pergunte aqui.\"",
+    "resumoCont": "div"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 1,
+    "classe": "i",
+    "tipo": "BORDA-ESQUERDA",
+    "delta": 0.01,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)",
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)",
+    "tagsFolha": [
+      "span",
+      "span"
+    ],
+    "tagsCont": "span",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        888.3,
+        28.59,
+        1,
+        1
+      ],
+      [
+        888.3,
+        29.59,
+        77.2,
+        21.5
+      ]
+    ],
+    "rectsPorte": [
+      [
+        888.28,
+        28.59,
+        1,
+        1
+      ],
+      [
+        888.29,
+        29.83,
+        77.19,
+        21.33
+      ]
+    ],
+    "contFiel": [
+      888.3,
+      29.59,
+      77.2,
+      21.5
+    ],
+    "contPorte": [
+      888.29,
+      29.83,
+      77.19,
+      21.33
+    ],
+    "fontSize": "18.15px",
+    "fontWeight": "400",
+    "fontFamily": "KaTeX_Main, math, \"Times New Roman\", serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": false,
+    "visP": false,
+    "invisibleReason": "fora da viewport/ clip #messages",
+    "isContainer": false,
+    "inkF": null,
+    "inkP": null,
+    "diff": null,
+    "samePlace": null,
+    "inkNote": null,
+    "lineHeight": null,
+    "falha": "ALINHAMENTO BORDA-ESQUERDA body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1) x body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)): fiel=888.30,888.30; porte=888.28,888.29; delta=0.01",
+    "textoFilhos": "f(x) = x^2 f ( x ) = x 2 | f ( x ) = x 2",
+    "resumoNo": "span \"f(x) = x^2 f ( x ) = x 2 | f ( x ) = x 2\"",
+    "resumoCont": "span"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 2,
+    "classe": "ii",
+    "tipo": "BORDA-BASE",
+    "delta": 3.9,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>mi:nth-of-type(1)",
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>mi:nth-of-type(2)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)",
+    "tagsFolha": [
+      "mi",
+      "mi"
+    ],
+    "tagsCont": "mrow",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "f",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        888.3,
+        33.03,
+        10.48,
+        12.38
+      ],
+      [
+        904.82,
+        37.27,
+        10.15,
+        8.14
+      ]
+    ],
+    "rectsPorte": [
+      [
+        888.28,
+        32.3,
+        10.47,
+        16.98
+      ],
+      [
+        905.23,
+        36.5,
+        10.14,
+        8.88
+      ]
+    ],
+    "contFiel": [
+      888.3,
+      28.59,
+      73.05,
+      20.05
+    ],
+    "contPorte": [
+      888.28,
+      30.48,
+      73.88,
+      18.8
+    ],
+    "fontSize": "18.15px",
+    "fontWeight": "400",
+    "fontFamily": "math",
+    "usarFloat": true,
+    "mathML": true,
+    "occludedBy": null,
+    "visF": false,
+    "visP": false,
+    "invisibleReason": "MathML oculto (katex-mathml clip)",
+    "isContainer": false,
+    "inkF": null,
+    "inkP": null,
+    "diff": null,
+    "samePlace": null,
+    "inkNote": null,
+    "lineHeight": null,
+    "falha": "ALINHAMENTO BORDA-BASE body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>mi:nth-of-type(1) x body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>mi:nth-of-type(2) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)): fiel=45.41,45.41; porte=49.28,45.38; delta=3.90",
+    "textoFilhos": "",
+    "resumoNo": "mi \"f\"",
+    "resumoCont": "mrow"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 3,
+    "classe": "ii",
+    "tipo": "BORDA-BASE",
+    "delta": 3.91,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>mi:nth-of-type(1)",
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>msup:nth-of-type(1)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)",
+    "tagsFolha": [
+      "mi",
+      "msup"
+    ],
+    "tagsCont": "mrow",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "f",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        888.3,
+        33.03,
+        10.48,
+        12.38
+      ],
+      [
+        941.26,
+        28.59,
+        20.09,
+        16.82
+      ]
+    ],
+    "rectsPorte": [
+      [
+        888.28,
+        32.3,
+        10.47,
+        16.98
+      ],
+      [
+        945,
+        30.48,
+        17.16,
+        14.89
+      ]
+    ],
+    "contFiel": [
+      888.3,
+      28.59,
+      73.05,
+      20.05
+    ],
+    "contPorte": [
+      888.28,
+      30.48,
+      73.88,
+      18.8
+    ],
+    "fontSize": "18.15px",
+    "fontWeight": "400",
+    "fontFamily": "math",
+    "usarFloat": true,
+    "mathML": true,
+    "occludedBy": null,
+    "visF": false,
+    "visP": false,
+    "invisibleReason": "MathML oculto (katex-mathml clip)",
+    "isContainer": false,
+    "inkF": null,
+    "inkP": null,
+    "diff": null,
+    "samePlace": null,
+    "inkNote": null,
+    "lineHeight": null,
+    "falha": "ALINHAMENTO BORDA-BASE body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>mi:nth-of-type(1) x body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>msup:nth-of-type(1) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)): fiel=45.41,45.41; porte=49.28,45.37; delta=3.91",
+    "textoFilhos": "x 2",
+    "resumoNo": "mi \"f\"",
+    "resumoCont": "mrow"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 4,
+    "classe": "i",
+    "tipo": "BORDA-BASE",
+    "delta": 0.01,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>mi:nth-of-type(2)",
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>msup:nth-of-type(1)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)",
+    "tagsFolha": [
+      "mi",
+      "msup"
+    ],
+    "tagsCont": "mrow",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "x",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        904.82,
+        37.27,
+        10.15,
+        8.14
+      ],
+      [
+        941.26,
+        28.59,
+        20.09,
+        16.82
+      ]
+    ],
+    "rectsPorte": [
+      [
+        905.23,
+        36.5,
+        10.14,
+        8.88
+      ],
+      [
+        945,
+        30.48,
+        17.16,
+        14.89
+      ]
+    ],
+    "contFiel": [
+      888.3,
+      28.59,
+      73.05,
+      20.05
+    ],
+    "contPorte": [
+      888.28,
+      30.48,
+      73.88,
+      18.8
+    ],
+    "fontSize": "18.15px",
+    "fontWeight": "400",
+    "fontFamily": "math",
+    "usarFloat": true,
+    "mathML": true,
+    "occludedBy": null,
+    "visF": false,
+    "visP": false,
+    "invisibleReason": "MathML oculto (katex-mathml clip)",
+    "isContainer": false,
+    "inkF": null,
+    "inkP": null,
+    "diff": null,
+    "samePlace": null,
+    "inkNote": null,
+    "lineHeight": null,
+    "falha": "ALINHAMENTO BORDA-BASE body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>mi:nth-of-type(2) x body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>msup:nth-of-type(1) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)): fiel=45.41,45.41; porte=45.38,45.37; delta=0.01",
+    "textoFilhos": "x 2",
+    "resumoNo": "mi \"x\"",
+    "resumoCont": "mrow"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 5,
+    "classe": "i",
+    "tipo": "SIMETRIA-H",
+    "delta": 0.01,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(2)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(2)",
+    "tagsFolha": [
+      "span"
+    ],
+    "tagsCont": "span",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        947.85,
+        29.59,
+        17.65,
+        21.5
+      ]
+    ],
+    "rectsPorte": [
+      [
+        947.81,
+        29.84,
+        17.65,
+        21.33
+      ]
+    ],
+    "contFiel": [
+      947.85,
+      29.59,
+      17.65,
+      23.27
+    ],
+    "contPorte": [
+      947.81,
+      29.63,
+      17.66,
+      22.95
+    ],
+    "fontSize": "18.15px",
+    "fontWeight": "400",
+    "fontFamily": "KaTeX_Main, math, \"Times New Roman\", serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": false,
+    "visP": false,
+    "invisibleReason": "fora da viewport/ clip #messages",
+    "isContainer": false,
+    "inkF": null,
+    "inkP": null,
+    "diff": null,
+    "samePlace": null,
+    "inkNote": null,
+    "lineHeight": null,
+    "falha": "ALINHAMENTO SIMETRIA-H body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(2) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(2)): fiel esquerda=0.00 direita=0.00; porte esquerda=0.00 direita=0.01; delta=0.01",
+    "textoFilhos": "x 2",
+    "resumoNo": "span \"x 2\"",
+    "resumoCont": "span"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 6,
+    "classe": "i",
+    "tipo": "SIMETRIA-H",
+    "delta": 0.01,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)",
+    "tagsFolha": [
+      "span"
+    ],
+    "tagsCont": "span",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "2",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        958.23,
+        28.01,
+        6.36,
+        15
+      ]
+    ],
+    "rectsPorte": [
+      [
+        958.19,
+        28.17,
+        6.35,
+        14.93
+      ]
+    ],
+    "contFiel": [
+      958.23,
+      28.01,
+      6.36,
+      15.24
+    ],
+    "contPorte": [
+      958.19,
+      28.02,
+      6.36,
+      15.23
+    ],
+    "fontSize": "12.705px",
+    "fontWeight": "400",
+    "fontFamily": "KaTeX_Main, math, \"Times New Roman\", serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": false,
+    "visP": false,
+    "invisibleReason": "fora da viewport/ clip #messages",
+    "isContainer": false,
+    "inkF": null,
+    "inkP": null,
+    "diff": null,
+    "samePlace": null,
+    "inkNote": null,
+    "lineHeight": null,
+    "falha": "ALINHAMENTO SIMETRIA-H body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)): fiel esquerda=0.00 direita=0.00; porte esquerda=0.00 direita=0.01; delta=0.01",
+    "textoFilhos": "",
+    "resumoNo": "span \"2\"",
+    "resumoCont": "span"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 7,
+    "classe": "i",
+    "tipo": "SIMETRIA-H",
+    "delta": 0.01,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(2)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(1)",
+    "tagsFolha": [
+      "span"
+    ],
+    "tagsCont": "span",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "x",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        1023.44,
+        33.09,
+        10.38,
+        17
+      ]
+    ],
+    "rectsPorte": [
+      [
+        1023.41,
+        33.22,
+        10.38,
+        16.97
+      ]
+    ],
+    "contFiel": [
+      1023.44,
+      29.59,
+      10.38,
+      23.27
+    ],
+    "contPorte": [
+      1023.41,
+      29.63,
+      10.39,
+      22.95
+    ],
+    "fontSize": "18.15px",
+    "fontWeight": "400",
+    "fontFamily": "KaTeX_Math",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": false,
+    "visP": false,
+    "invisibleReason": "fora da viewport/ clip #messages",
+    "isContainer": false,
+    "inkF": null,
+    "inkP": null,
+    "diff": null,
+    "samePlace": null,
+    "inkNote": null,
+    "lineHeight": null,
+    "falha": "ALINHAMENTO SIMETRIA-H body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(2) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(1)): fiel esquerda=0.00 direita=0.00; porte esquerda=0.00 direita=0.01; delta=0.01",
+    "textoFilhos": "",
+    "resumoNo": "span \"x\"",
+    "resumoCont": "span"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 8,
+    "classe": "i",
+    "tipo": "SIMETRIA-H",
+    "delta": 0.01,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(3)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(2)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(3)>span:nth-of-type(2)>span:nth-of-type(1)",
+    "tagsFolha": [
+      "span"
+    ],
+    "tagsCont": "span",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "2",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        1143.28,
+        29.59,
+        9.08,
+        21.5
+      ]
+    ],
+    "rectsPorte": [
+      [
+        1143.25,
+        29.84,
+        9.07,
+        21.33
+      ]
+    ],
+    "contFiel": [
+      1143.28,
+      29.59,
+      9.08,
+      21.77
+    ],
+    "contPorte": [
+      1143.25,
+      29.63,
+      9.08,
+      21.77
+    ],
+    "fontSize": "18.15px",
+    "fontWeight": "400",
+    "fontFamily": "KaTeX_Main, math, \"Times New Roman\", serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": false,
+    "visP": false,
+    "invisibleReason": "fora da viewport/ clip #messages",
+    "isContainer": false,
+    "inkF": null,
+    "inkP": null,
+    "diff": null,
+    "samePlace": null,
+    "inkNote": null,
+    "lineHeight": null,
+    "falha": "ALINHAMENTO SIMETRIA-H body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(3)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(2) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(3)>span:nth-of-type(2)>span:nth-of-type(1)): fiel esquerda=0.00 direita=0.00; porte esquerda=0.00 direita=0.01; delta=0.01",
+    "textoFilhos": "",
+    "resumoNo": "span \"2\"",
+    "resumoCont": "span"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 9,
+    "classe": "i",
+    "tipo": "BORDA-ESQUERDA",
+    "delta": 0.01,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(4)>span:nth-of-type(1)",
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(4)>span:nth-of-type(2)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(4)",
+    "tagsFolha": [
+      "span",
+      "span"
+    ],
+    "tagsCont": "span",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        894.3,
+        76.87,
+        1,
+        1
+      ],
+      [
+        894.3,
+        77.87,
+        9.08,
+        21.5
+      ]
+    ],
+    "rectsPorte": [
+      [
+        894.28,
+        76.59,
+        1,
+        1
+      ],
+      [
+        894.29,
+        77.83,
+        9.08,
+        21.33
+      ]
+    ],
+    "contFiel": [
+      894.3,
+      77.87,
+      9.08,
+      21.5
+    ],
+    "contPorte": [
+      894.29,
+      77.83,
+      9.08,
+      21.33
+    ],
+    "fontSize": "18.15px",
+    "fontWeight": "400",
+    "fontFamily": "KaTeX_Main, math, \"Times New Roman\", serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": true,
+    "visP": true,
+    "invisibleReason": null,
+    "isContainer": false,
+    "inkF": {
+      "empty": false,
+      "clipped": true,
+      "region": [
+        1786,
+        232,
+        1809,
+        265
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 149,
+      "bbox": [
+        1790,
+        232,
+        1804,
+        252
+      ],
+      "c": [
+        1797.91,
+        242.89
+      ]
+    },
+    "inkP": {
+      "empty": false,
+      "clipped": true,
+      "region": [
+        1786,
+        232,
+        1809,
+        265
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 142,
+      "bbox": [
+        1789,
+        232,
+        1804,
+        251
+      ],
+      "c": [
+        1797.4,
+        242.76
+      ]
+    },
+    "diff": null,
+    "samePlace": true,
+    "inkNote": {
+      "bboxDeltaDev": [
+        -1,
+        0,
+        0,
+        -1
+      ],
+      "centroidDeltaDev": [
+        -0.51,
+        -0.13
+      ],
+      "sameWithin1dev": true,
+      "exact": false
+    },
+    "lineHeight": null,
+    "falha": "ALINHAMENTO BORDA-ESQUERDA body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(4)>span:nth-of-type(1) x body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(4)>span:nth-of-type(2) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(4)): fiel=894.30,894.30; porte=894.28,894.29; delta=0.01",
+    "textoFilhos": "2 2 | 2",
+    "resumoNo": "span \"2 2 | 2\"",
+    "resumoCont": "span"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 10,
+    "classe": "i",
+    "tipo": "SIMETRIA-H",
+    "delta": 0.02,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(4)>span:nth-of-type(2)>span:nth-of-type(1)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(4)>span:nth-of-type(2)",
+    "tagsFolha": [
+      "span"
+    ],
+    "tagsCont": "span",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        894.3,
+        77.87,
+        9.08,
+        21.77
+      ]
+    ],
+    "rectsPorte": [
+      [
+        894.28,
+        77.63,
+        9.08,
+        21.77
+      ]
+    ],
+    "contFiel": [
+      894.3,
+      77.87,
+      9.08,
+      21.5
+    ],
+    "contPorte": [
+      894.29,
+      77.83,
+      9.08,
+      21.33
+    ],
+    "fontSize": "18.15px",
+    "fontWeight": "400",
+    "fontFamily": "KaTeX_Main, math, \"Times New Roman\", serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": true,
+    "visP": true,
+    "invisibleReason": null,
+    "isContainer": false,
+    "inkF": {
+      "empty": false,
+      "clipped": true,
+      "region": [
+        1786,
+        232,
+        1809,
+        266
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 149,
+      "bbox": [
+        1790,
+        232,
+        1804,
+        252
+      ],
+      "c": [
+        1797.91,
+        242.89
+      ]
+    },
+    "inkP": {
+      "empty": false,
+      "clipped": true,
+      "region": [
+        1786,
+        232,
+        1809,
+        265
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 142,
+      "bbox": [
+        1789,
+        232,
+        1804,
+        251
+      ],
+      "c": [
+        1797.4,
+        242.76
+      ]
+    },
+    "diff": null,
+    "samePlace": true,
+    "inkNote": {
+      "bboxDeltaDev": [
+        -1,
+        0,
+        0,
+        -1
+      ],
+      "centroidDeltaDev": [
+        -0.51,
+        -0.13
+      ],
+      "sameWithin1dev": true,
+      "exact": false
+    },
+    "lineHeight": null,
+    "falha": "ALINHAMENTO SIMETRIA-H body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(4)>span:nth-of-type(2)>span:nth-of-type(1) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(1)>span:nth-of-type(4)>span:nth-of-type(2)): fiel esquerda=0.00 direita=0.00; porte esquerda=-0.01 direita=0.01; delta=0.02",
+    "textoFilhos": "2",
+    "resumoNo": "span \"2\"",
+    "resumoCont": "span"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 11,
+    "classe": "ii",
+    "tipo": "SIMETRIA-H",
+    "delta": 80.73,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)",
+    "tagsFolha": [
+      "math"
+    ],
+    "tagsCont": "span",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "\\lim_{x \\to 2} x^2 = 4",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        989.5,
+        119.87,
+        1,
+        29.07
+      ]
+    ],
+    "rectsPorte": [
+      [
+        988.5,
+        119.59,
+        81.73,
+        27.39
+      ]
+    ],
+    "contFiel": [
+      989.5,
+      119.87,
+      1,
+      1
+    ],
+    "contPorte": [
+      988.5,
+      119.59,
+      1,
+      1
+    ],
+    "fontSize": "18.15px",
+    "fontWeight": "400",
+    "fontFamily": "math",
+    "usarFloat": true,
+    "mathML": true,
+    "occludedBy": null,
+    "visF": true,
+    "visP": true,
+    "invisibleReason": "MathML oculto (katex-mathml clip)",
+    "isContainer": false,
+    "inkF": null,
+    "inkP": null,
+    "diff": null,
+    "samePlace": null,
+    "inkNote": null,
+    "lineHeight": null,
+    "falha": "ALINHAMENTO SIMETRIA-H body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)): fiel esquerda=0.00 direita=0.00; porte esquerda=0.00 direita=-80.73; delta=80.73",
+    "textoFilhos": "lim x → 2 x 2 = 4",
+    "resumoNo": "math \"\\lim_{x \\to 2} x^2 = 4\"",
+    "resumoCont": "span"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 12,
+    "classe": "i",
+    "tipo": "BORDA-BASE",
+    "delta": 0.19,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>msup:nth-of-type(1)",
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>mn:nth-of-type(1)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)",
+    "tagsFolha": [
+      "msup",
+      "mn"
+    ],
+    "tagsCont": "mrow",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        1023.26,
+        119.87,
+        20.09,
+        16.82
+      ],
+      [
+        1063.59,
+        124.52,
+        9.08,
+        12.17
+      ]
+    ],
+    "rectsPorte": [
+      [
+        1020.95,
+        119.59,
+        17.16,
+        14.89
+      ],
+      [
+        1061.25,
+        122.59,
+        8.98,
+        11.7
+      ]
+    ],
+    "contFiel": [
+      989.5,
+      119.87,
+      83.17,
+      29.07
+    ],
+    "contPorte": [
+      988.5,
+      119.59,
+      81.73,
+      27.39
+    ],
+    "fontSize": "18.15px",
+    "fontWeight": "400",
+    "fontFamily": "math",
+    "usarFloat": true,
+    "mathML": true,
+    "occludedBy": null,
+    "visF": true,
+    "visP": true,
+    "invisibleReason": "MathML oculto (katex-mathml clip)",
+    "isContainer": false,
+    "inkF": null,
+    "inkP": null,
+    "diff": null,
+    "samePlace": null,
+    "inkNote": null,
+    "lineHeight": null,
+    "falha": "ALINHAMENTO BORDA-BASE body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>msup:nth-of-type(1) x body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>mn:nth-of-type(1) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)): fiel=136.69,136.69; porte=134.48,134.29; delta=0.19",
+    "textoFilhos": "x 2",
+    "resumoNo": "msup \"x 2\"",
+    "resumoCont": "mrow"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 13,
+    "classe": "i",
+    "tipo": "SIMETRIA-V",
+    "delta": 0.13,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>munder:nth-of-type(1)>mrow:nth-of-type(2)>mn:nth-of-type(1)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>munder:nth-of-type(1)>mrow:nth-of-type(2)",
+    "tagsFolha": [
+      "mn"
+    ],
+    "tagsCont": "mrow",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "2",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        1016.81,
+        139.37,
+        6.45,
+        8.68
+      ]
+    ],
+    "rectsPorte": [
+      [
+        1014.66,
+        137.47,
+        6.3,
+        8.17
+      ]
+    ],
+    "contFiel": [
+      989.5,
+      139.37,
+      33.76,
+      8.68
+    ],
+    "contPorte": [
+      988.5,
+      137.47,
+      32.45,
+      8.3
+    ],
+    "fontSize": "12.8865px",
+    "fontWeight": "400",
+    "fontFamily": "math",
+    "usarFloat": true,
+    "mathML": true,
+    "occludedBy": null,
+    "visF": true,
+    "visP": true,
+    "invisibleReason": "MathML oculto (katex-mathml clip)",
+    "isContainer": false,
+    "inkF": null,
+    "inkP": null,
+    "diff": null,
+    "samePlace": null,
+    "inkNote": null,
+    "lineHeight": null,
+    "falha": "ALINHAMENTO SIMETRIA-V body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>munder:nth-of-type(1)>mrow:nth-of-type(2)>mn:nth-of-type(1) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>munder:nth-of-type(1)>mrow:nth-of-type(2)): fiel topo=0.00 base=0.00; porte topo=0.00 base=0.13; delta=0.13",
+    "textoFilhos": "",
+    "resumoNo": "mn \"2\"",
+    "resumoCont": "mrow"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 14,
+    "classe": "i",
+    "tipo": "BORDA-BASE",
+    "delta": 0.12,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>munder:nth-of-type(1)>mrow:nth-of-type(2)>mi:nth-of-type(1)",
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>munder:nth-of-type(1)>mrow:nth-of-type(2)>mn:nth-of-type(1)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>munder:nth-of-type(1)>mrow:nth-of-type(2)",
+    "tagsFolha": [
+      "mi",
+      "mn"
+    ],
+    "tagsCont": "mrow",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "x",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        989.5,
+        142.27,
+        7.2,
+        5.78
+      ],
+      [
+        1016.81,
+        139.37,
+        6.45,
+        8.68
+      ]
+    ],
+    "rectsPorte": [
+      [
+        988.5,
+        139.56,
+        7.09,
+        6.2
+      ],
+      [
+        1014.66,
+        137.47,
+        6.3,
+        8.17
+      ]
+    ],
+    "contFiel": [
+      989.5,
+      139.37,
+      33.76,
+      8.68
+    ],
+    "contPorte": [
+      988.5,
+      137.47,
+      32.45,
+      8.3
+    ],
+    "fontSize": "12.8865px",
+    "fontWeight": "400",
+    "fontFamily": "math",
+    "usarFloat": true,
+    "mathML": true,
+    "occludedBy": null,
+    "visF": true,
+    "visP": true,
+    "invisibleReason": "MathML oculto (katex-mathml clip)",
+    "isContainer": false,
+    "inkF": null,
+    "inkP": null,
+    "diff": null,
+    "samePlace": null,
+    "inkNote": null,
+    "lineHeight": null,
+    "falha": "ALINHAMENTO BORDA-BASE body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>munder:nth-of-type(1)>mrow:nth-of-type(2)>mi:nth-of-type(1) x body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>munder:nth-of-type(1)>mrow:nth-of-type(2)>mn:nth-of-type(1) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>munder:nth-of-type(1)>mrow:nth-of-type(2)): fiel=148.05,148.05; porte=145.76,145.64; delta=0.12",
+    "textoFilhos": "",
+    "resumoNo": "mi \"x\"",
+    "resumoCont": "mrow"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 15,
+    "classe": "i",
+    "tipo": "SIMETRIA-H",
+    "delta": 0.01,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)",
+    "tagsFolha": [
+      "span"
+    ],
+    "tagsCont": "span",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        949.35,
+        136.07,
+        26.34,
+        15
+      ]
+    ],
+    "rectsPorte": [
+      [
+        948.36,
+        135.92,
+        26.32,
+        14.93
+      ]
+    ],
+    "contFiel": [
+      949.35,
+      136.07,
+      26.34,
+      16.24
+    ],
+    "contPorte": [
+      948.36,
+      135.77,
+      26.33,
+      16.06
+    ],
+    "fontSize": "12.705px",
+    "fontWeight": "400",
+    "fontFamily": "KaTeX_Main, math, \"Times New Roman\", serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": true,
+    "visP": true,
+    "invisibleReason": null,
+    "isContainer": false,
+    "inkF": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        1896,
+        334,
+        1954,
+        369
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 323,
+      "bbox": [
+        1899,
+        334,
+        1949,
+        359
+      ],
+      "c": [
+        1926.56,
+        345.97
+      ]
+    },
+    "inkP": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        1894,
+        333,
+        1952,
+        368
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 319,
+      "bbox": [
+        1897,
+        333,
+        1947,
+        359
+      ],
+      "c": [
+        1924.82,
+        345.8
+      ]
+    },
+    "diff": null,
+    "samePlace": false,
+    "inkNote": {
+      "bboxDeltaDev": [
+        -2,
+        -1,
+        -2,
+        0
+      ],
+      "centroidDeltaDev": [
+        -1.74,
+        -0.17
+      ],
+      "sameWithin1dev": false,
+      "exact": false
+    },
+    "lineHeight": null,
+    "falha": "ALINHAMENTO SIMETRIA-H body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)): fiel esquerda=0.00 direita=0.00; porte esquerda=0.00 direita=0.01; delta=0.01",
+    "textoFilhos": "x → 2",
+    "resumoNo": "span \"x → 2\"",
+    "resumoCont": "span"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 16,
+    "classe": "i",
+    "tipo": "SIMETRIA-H",
+    "delta": 0.01,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)",
+    "tagsFolha": [
+      "span"
+    ],
+    "tagsCont": "span",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        949.35,
+        136.07,
+        26.34,
+        15
+      ]
+    ],
+    "rectsPorte": [
+      [
+        948.36,
+        135.92,
+        26.32,
+        14.93
+      ]
+    ],
+    "contFiel": [
+      949.35,
+      136.07,
+      26.34,
+      16.24
+    ],
+    "contPorte": [
+      948.36,
+      135.77,
+      26.33,
+      16.06
+    ],
+    "fontSize": "12.705px",
+    "fontWeight": "400",
+    "fontFamily": "KaTeX_Main, math, \"Times New Roman\", serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": true,
+    "visP": true,
+    "invisibleReason": null,
+    "isContainer": false,
+    "inkF": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        1896,
+        334,
+        1954,
+        369
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 323,
+      "bbox": [
+        1899,
+        334,
+        1949,
+        359
+      ],
+      "c": [
+        1926.56,
+        345.97
+      ]
+    },
+    "inkP": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        1894,
+        333,
+        1952,
+        368
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 319,
+      "bbox": [
+        1897,
+        333,
+        1947,
+        359
+      ],
+      "c": [
+        1924.82,
+        345.8
+      ]
+    },
+    "diff": null,
+    "samePlace": false,
+    "inkNote": {
+      "bboxDeltaDev": [
+        -2,
+        -1,
+        -2,
+        0
+      ],
+      "centroidDeltaDev": [
+        -1.74,
+        -0.17
+      ],
+      "sameWithin1dev": false,
+      "exact": false
+    },
+    "lineHeight": null,
+    "falha": "ALINHAMENTO SIMETRIA-H body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)): fiel esquerda=0.00 direita=0.00; porte esquerda=0.00 direita=0.01; delta=0.01",
+    "textoFilhos": "x → 2",
+    "resumoNo": "span \"x → 2\"",
+    "resumoCont": "span"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 17,
+    "classe": "i",
+    "tipo": "SIMETRIA-H",
+    "delta": 0.02,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(4)>span:nth-of-type(2)>span:nth-of-type(1)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(4)>span:nth-of-type(2)",
+    "tagsFolha": [
+      "span"
+    ],
+    "tagsCont": "span",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        989.1,
+        120.69,
+        7.27,
+        15.68
+      ]
+    ],
+    "rectsPorte": [
+      [
+        988.09,
+        120.52,
+        7.27,
+        15.67
+      ]
+    ],
+    "contFiel": [
+      989.1,
+      119.87,
+      7.27,
+      21.5
+    ],
+    "contPorte": [
+      988.1,
+      119.81,
+      7.27,
+      21.33
+    ],
+    "fontSize": "18.15px",
+    "fontWeight": "400",
+    "fontFamily": "KaTeX_Main, math, \"Times New Roman\", serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": true,
+    "visP": true,
+    "invisibleReason": null,
+    "isContainer": false,
+    "inkF": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        1976,
+        303,
+        1995,
+        339
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 98,
+      "bbox": [
+        1976,
+        305,
+        1989,
+        324
+      ],
+      "c": [
+        1984.38,
+        313.65
+      ]
+    },
+    "inkP": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        1974,
+        303,
+        1993,
+        339
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 95,
+      "bbox": [
+        1977,
+        304,
+        1987,
+        320
+      ],
+      "c": [
+        1982.32,
+        312.2
+      ]
+    },
+    "diff": null,
+    "samePlace": false,
+    "inkNote": {
+      "bboxDeltaDev": [
+        1,
+        -1,
+        -2,
+        -4
+      ],
+      "centroidDeltaDev": [
+        -2.06,
+        -1.45
+      ],
+      "sameWithin1dev": false,
+      "exact": false
+    },
+    "lineHeight": null,
+    "falha": "ALINHAMENTO SIMETRIA-H body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(4)>span:nth-of-type(2)>span:nth-of-type(1) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(4)>span:nth-of-type(2)): fiel esquerda=0.00 direita=0.00; porte esquerda=-0.01 direita=0.01; delta=0.02",
+    "textoFilhos": "2",
+    "resumoNo": "span \"2\"",
+    "resumoCont": "span"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 18,
+    "classe": "i",
+    "tipo": "SIMETRIA-H",
+    "delta": 0.01,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(4)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(4)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)",
+    "tagsFolha": [
+      "span"
+    ],
+    "tagsCont": "span",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "2",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        989.1,
+        117.37,
+        6.36,
+        15
+      ]
+    ],
+    "rectsPorte": [
+      [
+        988.09,
+        117.22,
+        6.35,
+        14.93
+      ]
+    ],
+    "contFiel": [
+      989.1,
+      117.37,
+      6.36,
+      15.24
+    ],
+    "contPorte": [
+      988.09,
+      117.06,
+      6.36,
+      15.23
+    ],
+    "fontSize": "12.705px",
+    "fontWeight": "400",
+    "fontFamily": "KaTeX_Main, math, \"Times New Roman\", serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": true,
+    "visP": true,
+    "invisibleReason": null,
+    "isContainer": false,
+    "inkF": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        1976,
+        296,
+        1993,
+        331
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 98,
+      "bbox": [
+        1976,
+        305,
+        1989,
+        324
+      ],
+      "c": [
+        1984.38,
+        313.65
+      ]
+    },
+    "inkP": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        1974,
+        296,
+        1991,
+        331
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 95,
+      "bbox": [
+        1977,
+        304,
+        1987,
+        320
+      ],
+      "c": [
+        1982.32,
+        312.2
+      ]
+    },
+    "diff": null,
+    "samePlace": false,
+    "inkNote": {
+      "bboxDeltaDev": [
+        1,
+        -1,
+        -2,
+        -4
+      ],
+      "centroidDeltaDev": [
+        -2.06,
+        -1.45
+      ],
+      "sameWithin1dev": false,
+      "exact": false
+    },
+    "lineHeight": null,
+    "falha": "ALINHAMENTO SIMETRIA-H body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(4)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(4)>span:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)): fiel esquerda=0.00 direita=0.00; porte esquerda=0.00 direita=0.01; delta=0.01",
+    "textoFilhos": "",
+    "resumoNo": "span \"2\"",
+    "resumoCont": "span"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 19,
+    "classe": "i",
+    "tipo": "SIMETRIA-H",
+    "delta": 0.01,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(2)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(2)",
+    "tagsFolha": [
+      "span"
+    ],
+    "tagsCont": "span",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "4",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        1020.57,
+        119.87,
+        9.08,
+        21.5
+      ]
+    ],
+    "rectsPorte": [
+      [
+        1019.58,
+        119.81,
+        9.07,
+        21.33
+      ]
+    ],
+    "contFiel": [
+      1020.57,
+      119.87,
+      9.08,
+      21.77
+    ],
+    "contPorte": [
+      1019.58,
+      119.59,
+      9.08,
+      21.77
+    ],
+    "fontSize": "18.15px",
+    "fontWeight": "400",
+    "fontFamily": "KaTeX_Main, math, \"Times New Roman\", serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": true,
+    "visP": true,
+    "invisibleReason": null,
+    "isContainer": false,
+    "inkF": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        2039,
+        301,
+        2062,
+        349
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 154,
+      "bbox": [
+        2042,
+        312,
+        2058,
+        336
+      ],
+      "c": [
+        2051.06,
+        326.05
+      ]
+    },
+    "inkP": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        2037,
+        301,
+        2060,
+        349
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 163,
+      "bbox": [
+        2040,
+        311,
+        2055,
+        335
+      ],
+      "c": [
+        2048.82,
+        324.59
+      ]
+    },
+    "diff": null,
+    "samePlace": false,
+    "inkNote": {
+      "bboxDeltaDev": [
+        -2,
+        -1,
+        -3,
+        -1
+      ],
+      "centroidDeltaDev": [
+        -2.24,
+        -1.46
+      ],
+      "sameWithin1dev": false,
+      "exact": false
+    },
+    "lineHeight": null,
+    "falha": "ALINHAMENTO SIMETRIA-H body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(2) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>p:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(2)): fiel esquerda=0.00 direita=0.00; porte esquerda=0.00 direita=0.01; delta=0.01",
+    "textoFilhos": "",
+    "resumoNo": "span \"4\"",
+    "resumoCont": "span"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 20,
+    "classe": "i",
+    "tipo": "BORDA-ESQUERDA",
+    "delta": 0.02,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>ul:nth-of-type(1)>li:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)",
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>ul:nth-of-type(1)>li:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>ul:nth-of-type(1)>li:nth-of-type(1)>span:nth-of-type(1)",
+    "tagsFolha": [
+      "span",
+      "span"
+    ],
+    "tagsCont": "span",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        900.08,
+        207.38,
+        1,
+        1
+      ],
+      [
+        900.08,
+        208.38,
+        43.66,
+        21.5
+      ]
+    ],
+    "rectsPorte": [
+      [
+        900.06,
+        207.2,
+        1,
+        1
+      ],
+      [
+        900.08,
+        208.44,
+        43.66,
+        21.33
+      ]
+    ],
+    "contFiel": [
+      900.08,
+      208.38,
+      43.66,
+      21.5
+    ],
+    "contPorte": [
+      900.08,
+      208.44,
+      43.66,
+      21.33
+    ],
+    "fontSize": "18.15px",
+    "fontWeight": "400",
+    "fontFamily": "KaTeX_Main, math, \"Times New Roman\", serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": true,
+    "visP": true,
+    "invisibleReason": null,
+    "isContainer": false,
+    "inkF": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        1798,
+        476,
+        1890,
+        526
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 415,
+      "bbox": [
+        1801,
+        490,
+        1885,
+        514
+      ],
+      "c": [
+        1846.95,
+        503.78
+      ]
+    },
+    "inkP": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        1798,
+        476,
+        1890,
+        526
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 413,
+      "bbox": [
+        1801,
+        490,
+        1885,
+        514
+      ],
+      "c": [
+        1846.51,
+        503.78
+      ]
+    },
+    "diff": null,
+    "samePlace": true,
+    "inkNote": {
+      "bboxDeltaDev": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "centroidDeltaDev": [
+        -0.44,
+        0
+      ],
+      "sameWithin1dev": true,
+      "exact": true
+    },
+    "lineHeight": null,
+    "falha": "ALINHAMENTO BORDA-ESQUERDA body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>ul:nth-of-type(1)>li:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1) x body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>ul:nth-of-type(1)>li:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>ul:nth-of-type(1)>li:nth-of-type(1)>span:nth-of-type(1)): fiel=900.08,900.08; porte=900.06,900.08; delta=0.02",
+    "textoFilhos": "x = 2 x = 2 | x = 2",
+    "resumoNo": "span \"x = 2 x = 2 | x = 2\"",
+    "resumoCont": "span"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 21,
+    "classe": "i",
+    "tipo": "SIMETRIA-V",
+    "delta": 0.19,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>ul:nth-of-type(1)>li:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>mn:nth-of-type(1)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>ul:nth-of-type(1)>li:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)",
+    "tagsFolha": [
+      "mn"
+    ],
+    "tagsCont": "mrow",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "2",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        930.47,
+        211.65,
+        9.08,
+        12.23
+      ]
+    ],
+    "rectsPorte": [
+      [
+        933.34,
+        212.11,
+        8.98,
+        11.69
+      ]
+    ],
+    "contFiel": [
+      900.08,
+      211.65,
+      39.47,
+      12.23
+    ],
+    "contPorte": [
+      900.06,
+      212.11,
+      42.27,
+      11.88
+    ],
+    "fontSize": "18.15px",
+    "fontWeight": "400",
+    "fontFamily": "math",
+    "usarFloat": true,
+    "mathML": true,
+    "occludedBy": null,
+    "visF": true,
+    "visP": true,
+    "invisibleReason": "MathML oculto (katex-mathml clip)",
+    "isContainer": false,
+    "inkF": null,
+    "inkP": null,
+    "diff": null,
+    "samePlace": null,
+    "inkNote": null,
+    "lineHeight": null,
+    "falha": "ALINHAMENTO SIMETRIA-V body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>ul:nth-of-type(1)>li:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)>mn:nth-of-type(1) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>ul:nth-of-type(1)>li:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(1)>math:nth-of-type(1)>mrow:nth-of-type(1)): fiel topo=0.00 base=0.00; porte topo=0.00 base=0.19; delta=0.19",
+    "textoFilhos": "",
+    "resumoNo": "mn \"2\"",
+    "resumoCont": "mrow"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 22,
+    "classe": "i",
+    "tipo": "BORDA-ESQUERDA",
+    "delta": 0.01,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>ul:nth-of-type(1)>li:nth-of-type(3)>span:nth-of-type(1)>span:nth-of-type(1)",
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>ul:nth-of-type(1)>li:nth-of-type(3)>span:nth-of-type(1)>span:nth-of-type(2)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>ul:nth-of-type(1)>li:nth-of-type(3)>span:nth-of-type(1)",
+    "tagsFolha": [
+      "span",
+      "span"
+    ],
+    "tagsCont": "span",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        1017.88,
+        255.65,
+        1,
+        1
+      ],
+      [
+        1017.88,
+        256.65,
+        32.28,
+        21.5
+      ]
+    ],
+    "rectsPorte": [
+      [
+        1017.86,
+        255.2,
+        1,
+        1
+      ],
+      [
+        1017.87,
+        256.44,
+        32.28,
+        21.33
+      ]
+    ],
+    "contFiel": [
+      1017.88,
+      256.65,
+      32.28,
+      21.5
+    ],
+    "contPorte": [
+      1017.87,
+      256.44,
+      32.28,
+      21.33
+    ],
+    "fontSize": "18.15px",
+    "fontWeight": "400",
+    "fontFamily": "KaTeX_Main, math, \"Times New Roman\", serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": true,
+    "visP": true,
+    "invisibleReason": null,
+    "isContainer": false,
+    "inkF": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        2033,
+        573,
+        2103,
+        623
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 523,
+      "bbox": [
+        2037,
+        586,
+        2102,
+        616
+      ],
+      "c": [
+        2067,
+        598.99
+      ]
+    },
+    "inkP": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        2033,
+        572,
+        2103,
+        622
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 521,
+      "bbox": [
+        2036,
+        586,
+        2102,
+        616
+      ],
+      "c": [
+        2066,
+        599.02
+      ]
+    },
+    "diff": null,
+    "samePlace": true,
+    "inkNote": {
+      "bboxDeltaDev": [
+        -1,
+        0,
+        0,
+        0
+      ],
+      "centroidDeltaDev": [
+        -1,
+        0.03
+      ],
+      "sameWithin1dev": true,
+      "exact": false
+    },
+    "lineHeight": null,
+    "falha": "ALINHAMENTO BORDA-ESQUERDA body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>ul:nth-of-type(1)>li:nth-of-type(3)>span:nth-of-type(1)>span:nth-of-type(1) x body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>ul:nth-of-type(1)>li:nth-of-type(3)>span:nth-of-type(1)>span:nth-of-type(2) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>ul:nth-of-type(1)>li:nth-of-type(3)>span:nth-of-type(1)): fiel=1017.88,1017.88; porte=1017.86,1017.87; delta=0.01",
+    "textoFilhos": "2{,}01 2,01 | 2 , 01",
+    "resumoNo": "span \"2{,}01 2,01 | 2 , 01\"",
+    "resumoCont": "span"
+  },
+  {
+    "par": "tutor-mesa-claro",
+    "i": 23,
+    "classe": "i",
+    "tipo": "SIMETRIA-H",
+    "delta": 0.02,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>ul:nth-of-type(1)>li:nth-of-type(3)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>ul:nth-of-type(1)>li:nth-of-type(3)>span:nth-of-type(1)>span:nth-of-type(2)",
+    "tagsFolha": [
+      "span"
+    ],
+    "tagsCont": "span",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        1017.88,
+        256.65,
+        32.28,
+        21.77
+      ]
+    ],
+    "rectsPorte": [
+      [
+        1017.86,
+        256.23,
+        32.28,
+        21.77
+      ]
+    ],
+    "contFiel": [
+      1017.88,
+      256.65,
+      32.28,
+      21.5
+    ],
+    "contPorte": [
+      1017.87,
+      256.44,
+      32.28,
+      21.33
+    ],
+    "fontSize": "18.15px",
+    "fontWeight": "400",
+    "fontFamily": "KaTeX_Main, math, \"Times New Roman\", serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": true,
+    "visP": true,
+    "invisibleReason": null,
+    "isContainer": false,
+    "inkF": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        2033,
+        575,
+        2103,
+        623
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 523,
+      "bbox": [
+        2037,
+        586,
+        2102,
+        616
+      ],
+      "c": [
+        2067,
+        598.99
+      ]
+    },
+    "inkP": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        2033,
+        574,
+        2103,
+        622
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 521,
+      "bbox": [
+        2036,
+        586,
+        2102,
+        616
+      ],
+      "c": [
+        2066,
+        599.02
+      ]
+    },
+    "diff": null,
+    "samePlace": true,
+    "inkNote": {
+      "bboxDeltaDev": [
+        -1,
+        0,
+        0,
+        0
+      ],
+      "centroidDeltaDev": [
+        -1,
+        0.03
+      ],
+      "sameWithin1dev": true,
+      "exact": false
+    },
+    "lineHeight": null,
+    "falha": "ALINHAMENTO SIMETRIA-H body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>ul:nth-of-type(1)>li:nth-of-type(3)>span:nth-of-type(1)>span:nth-of-type(2)>span:nth-of-type(1) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)>article:nth-of-type(2)>div:nth-of-type(2)>ul:nth-of-type(1)>li:nth-of-type(3)>span:nth-of-type(1)>span:nth-of-type(2)): fiel esquerda=0.00 direita=0.00; porte esquerda=-0.01 direita=0.01; delta=0.02",
+    "textoFilhos": "2 , 01",
+    "resumoNo": "span \"2 , 01\"",
+    "resumoCont": "span"
+  },
+  {
+    "par": "tutor-real-lado-claro",
+    "i": 1,
+    "classe": "i",
+    "tipo": "SIMETRIA-V",
+    "delta": 0.02,
+    "folhas": [
+      "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(1)>h3:nth-of-type(1)>span:nth-of-type(2)"
+    ],
+    "container": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(1)>h3:nth-of-type(1)",
+    "tagsFolha": [
+      "span"
+    ],
+    "tagsCont": "h3",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "texto/glifo",
+    "texto": "OpenCode",
+    "attrs": {
+      "id": "sidechat-engine"
+    },
+    "rectsFiel": [
+      [
+        494.2,
+        55.6,
+        65.6,
+        16.8
+      ]
+    ],
+    "rectsPorte": [
+      [
+        494.2,
+        55.59,
+        63.61,
+        16.8
+      ]
+    ],
+    "contFiel": [
+      412.5,
+      50,
+      282.5,
+      28
+    ],
+    "contPorte": [
+      412.5,
+      50,
+      282.5,
+      28
+    ],
+    "fontSize": "12px",
+    "fontWeight": "600",
+    "fontFamily": "\"IBM Plex Mono\", ui-monospace, SFMono-Regular, Menlo, \"Cascadia Mono\", Consolas, \"Liberation Mono\", monospace",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": true,
+    "visP": true,
+    "invisibleReason": null,
+    "isContainer": false,
+    "inkF": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        986,
+        173,
+        1122,
+        211
+      ],
+      "bg": [
+        244,
+        244,
+        244
+      ],
+      "n": 1082,
+      "bbox": [
+        997,
+        181,
+        1110,
+        205
+      ],
+      "c": [
+        1052.05,
+        192.71
+      ]
+    },
+    "inkP": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        986,
+        173,
+        1118,
+        211
+      ],
+      "bg": [
+        244,
+        244,
+        244
+      ],
+      "n": 797,
+      "bbox": [
+        997,
+        183,
+        1106,
+        205
+      ],
+      "c": [
+        1049.83,
+        193.44
+      ]
+    },
+    "diff": null,
+    "samePlace": false,
+    "inkNote": {
+      "bboxDeltaDev": [
+        0,
+        2,
+        -4,
+        0
+      ],
+      "centroidDeltaDev": [
+        -2.22,
+        0.73
+      ],
+      "sameWithin1dev": false,
+      "exact": false
+    },
+    "lineHeight": {
+      "familia": "mono",
+      "size": 12,
+      "peso": 600,
+      "predF": 16,
+      "predP": 15,
+      "match": false
+    },
+    "falha": "ALINHAMENTO SIMETRIA-V body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(1)>h3:nth-of-type(1)>span:nth-of-type(2) (contêiner body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(1)>h3:nth-of-type(1)): fiel topo=5.60 base=5.60; porte topo=5.59 base=5.61; delta=0.02",
+    "textoFilhos": "",
+    "resumoNo": "span \"OpenCode\"",
+    "resumoCont": "h3#sidechat-engine"
+  },
+  {
+    "par": "tutor-real-lado-claro",
+    "i": 2,
+    "classe": "i",
+    "tipo": "SIMETRIA-V",
+    "delta": 0.01,
+    "folhas": [
+      "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(6)>div:nth-of-type(1)>div:nth-of-type(1)>span:nth-of-type(2)"
+    ],
+    "container": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(6)>div:nth-of-type(1)>div:nth-of-type(1)",
+    "tagsFolha": [
+      "span"
+    ],
+    "tagsCont": "div",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "contêiner de layout",
+    "texto": "Só aqui",
+    "attrs": {
+      "id": "sidechat-scope-note"
+    },
+    "rectsFiel": [
+      [
+        621.09,
+        664.3,
+        36.41,
+        15.4
+      ]
+    ],
+    "rectsPorte": [
+      [
+        621.09,
+        664.3,
+        36.41,
+        15.39
+      ]
+    ],
+    "contFiel": [
+      591.09,
+      660,
+      195.91,
+      24
+    ],
+    "contPorte": [
+      591.09,
+      660,
+      195.91,
+      24
+    ],
+    "fontSize": "11px",
+    "fontWeight": "400",
+    "fontFamily": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": true,
+    "visP": true,
+    "invisibleReason": null,
+    "isContainer": false,
+    "inkF": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        1240,
+        1390,
+        1317,
+        1426
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 393,
+      "bbox": [
+        1243,
+        1399,
+        1313,
+        1420
+      ],
+      "c": [
+        1277.49,
+        1409.32
+      ]
+    },
+    "inkP": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        1240,
+        1390,
+        1317,
+        1426
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 382,
+      "bbox": [
+        1243,
+        1399,
+        1312,
+        1420
+      ],
+      "c": [
+        1276.59,
+        1409.32
+      ]
+    },
+    "diff": null,
+    "samePlace": true,
+    "inkNote": {
+      "bboxDeltaDev": [
+        0,
+        0,
+        -1,
+        0
+      ],
+      "centroidDeltaDev": [
+        -0.9,
+        0
+      ],
+      "sameWithin1dev": true,
+      "exact": false
+    },
+    "lineHeight": {
+      "familia": "sans",
+      "size": 11,
+      "peso": 400,
+      "predF": 14.5,
+      "predP": 14,
+      "match": false
+    },
+    "falha": "ALINHAMENTO SIMETRIA-V body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(6)>div:nth-of-type(1)>div:nth-of-type(1)>span:nth-of-type(2) (contêiner body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(9)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(6)>div:nth-of-type(1)>div:nth-of-type(1)): fiel topo=4.30 base=4.30; porte topo=4.30 base=4.31; delta=0.01",
+    "textoFilhos": "",
+    "resumoNo": "span \"Só aqui\"",
+    "resumoCont": "div#sidechat-scope-note"
+  },
+  {
+    "par": "tutor-real-lado-claro",
+    "i": 3,
+    "classe": "iv",
+    "tipo": "SIMETRIA-H",
+    "delta": 0.02,
+    "folhas": [
+      "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(4)>p:nth-of-type(1)"
+    ],
+    "container": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(4)",
+    "tagsFolha": [
+      "p"
+    ],
+    "tagsCont": "div",
+    "classeFolha": "texto/glifo",
+    "classeContainer": "contêiner de layout",
+    "texto": "Pergunte aqui.",
+    "attrs": {},
+    "rectsFiel": [
+      [
+        956.15,
+        287.5,
+        77.7,
+        16
+      ]
+    ],
+    "rectsPorte": [
+      [
+        956.14,
+        288,
+        77.7,
+        15
+      ]
+    ],
+    "contFiel": [
+      800,
+      104,
+      390,
+      383
+    ],
+    "contPorte": [
+      800,
+      104,
+      390,
+      383
+    ],
+    "fontSize": "12px",
+    "fontWeight": "400",
+    "fontFamily": "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+    "usarFloat": true,
+    "mathML": false,
+    "occludedBy": null,
+    "visF": true,
+    "visP": true,
+    "invisibleReason": null,
+    "isContainer": false,
+    "inkF": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        1910,
+        637,
+        2070,
+        673
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 907,
+      "bbox": [
+        1914,
+        646,
+        2065,
+        668
+      ],
+      "c": [
+        1984.11,
+        657.06
+      ]
+    },
+    "inkP": {
+      "empty": false,
+      "clipped": false,
+      "region": [
+        1910,
+        638,
+        2070,
+        672
+      ],
+      "bg": [
+        255,
+        255,
+        255
+      ],
+      "n": 906,
+      "bbox": [
+        1914,
+        646,
+        2065,
+        668
+      ],
+      "c": [
+        1983.2,
+        657.12
+      ]
+    },
+    "diff": null,
+    "samePlace": true,
+    "inkNote": {
+      "bboxDeltaDev": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "centroidDeltaDev": [
+        -0.91,
+        0.06
+      ],
+      "sameWithin1dev": true,
+      "exact": true
+    },
+    "lineHeight": {
+      "familia": "sans",
+      "size": 12,
+      "peso": 400,
+      "predF": 16,
+      "predP": 15,
+      "match": true
+    },
+    "falha": "ALINHAMENTO SIMETRIA-H body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(4)>p:nth-of-type(1) (contêiner body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(4)): fiel esquerda=156.15 direita=156.15; porte esquerda=156.14 direita=156.16; delta=0.02",
+    "textoFilhos": "",
+    "resumoNo": "p \"Pergunte aqui.\"",
+    "resumoCont": "div"
+  }
+]

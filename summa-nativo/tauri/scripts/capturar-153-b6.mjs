@@ -139,7 +139,8 @@ function capturarJanela(pid, destinoPng) {
   });
 }
 
-montarRuntimeEstudoB1({raiz: RUNTIME, tema, idioma, pdfOrigem: PDF_ORIGEM, criarSessao});
+montarRuntimeEstudoB1({raiz: RUNTIME, tema, idioma, pdfOrigem: PDF_ORIGEM, criarSessao,
+  releaseNotesSeen: '1.5.3'});
 const ambiente = ambienteIsolado(iso, {
   LEARNING_DESK_RUNTIME: RUNTIME,
   /* Estado travado da varredura: com LANG do shell (C.UTF-8) o

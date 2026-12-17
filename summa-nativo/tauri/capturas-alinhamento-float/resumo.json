@@ -1,0 +1,254 @@
+{
+  "fatia": "despejo-float-amostra",
+  "data": "2026-12-17",
+  "worktree": "/Volumes/Hd 1tb/summa-slices/fix-paleta-2",
+  "branch": "t3/despejo-float",
+  "head": "eccd7003b37331723ecfa8caca766656025a3a25",
+  "tema": "claro",
+  "build": {
+    "comando": "./scripts/build-macos-assinado.sh",
+    "app_md5": "1abc47c8973dacd1ef48e024efc9696f",
+    "binario_sha256": "43061265d5c40644b2418127e7474d8a48b096ce8757dfe57bc7d5127633dd2c",
+    "copia": "$HOME/Library/Caches/summa-nativo/float-amostra-prova/Summa.app",
+    "debug": "target-tauri/debug ausente; release intocado"
+  },
+  "telas": [
+    {
+      "nome": "Configurações › Recursos (claro)",
+      "arquivo_base": "config-recursos-claro",
+      "scripts": {
+        "fiel": "scripts/capturar-153-b6.mjs",
+        "porte": "scripts/provar-tauri-g4.mjs (config claro recursos)",
+        "decoder": "scripts/estrutural-do-log.mjs"
+      },
+      "arquivos": {
+        "fiel_json": "fiel-config-recursos-claro.json",
+        "fiel_png": "fiel-config-recursos-claro.png",
+        "porte_json": "porte-config-recursos-claro.json",
+        "porte_png": "porte-config-recursos-claro.png"
+      },
+      "linhas": {
+        "fiel": 1318,
+        "porte": 1318
+      },
+      "viewport_body": {
+        "fiel": [
+          0,
+          0,
+          1190,
+          731
+        ],
+        "porte": [
+          0,
+          0,
+          1190,
+          731
+        ]
+      },
+      "locale": {
+        "fiel": "pt-BR",
+        "porte": "pt-BR"
+      },
+      "rectF_presente": true,
+      "hashes_estado": {
+        "fiel_desk_sha256": "97df5da2b2da7cff4f28f05c5232991c4fce1f8a02af28dfc4c31ca33dfea637",
+        "fiel_config_sha256": "2e28b7274efac102c34349bb844f1c884cda9eed106dd01f56d20813d9dcbad5",
+        "porte_estado_sha256": "6bb5d0c871153f3095101026ebebcca7cf303153a897ad822c0af4a5db2b0cad",
+        "porte_config_sha256": "2e28b7274efac102c34349bb844f1c884cda9eed106dd01f56d20813d9dcbad5",
+        "hashEstadoDados_fiel": "9af28947f34934fc93d4595011be3eb17b5e4c313867484adb2e08294ac8cf43",
+        "hashEstadoDados_porte": "9af28947f34934fc93d4595011be3eb17b5e4c313867484adb2e08294ac8cf43",
+        "hashEstadoDados_igual": true
+      },
+      "falhas_alinhamento": 5,
+      "classes": {
+        "iii": 2,
+        "iv": 1,
+        "i": 2
+      }
+    },
+    {
+      "nome": "Paleta ⌘K (claro)",
+      "arquivo_base": "paleta-claro",
+      "scripts": {
+        "fiel": "scripts/capturar-153-g4.mjs (claro paleta)",
+        "porte": "scripts/provar-tauri-g4.mjs (paleta claro)",
+        "decoder": "scripts/estrutural-do-log.mjs"
+      },
+      "arquivos": {
+        "fiel_json": "fiel-paleta-claro.json",
+        "fiel_png": "fiel-paleta-claro.png",
+        "porte_json": "porte-paleta-claro.json",
+        "porte_png": "porte-paleta-claro.png"
+      },
+      "linhas": {
+        "fiel": 1476,
+        "porte": 1476
+      },
+      "viewport_body": {
+        "fiel": [
+          0,
+          0,
+          1190,
+          731
+        ],
+        "porte": [
+          0,
+          0,
+          1190,
+          731
+        ]
+      },
+      "locale": {
+        "fiel": "pt-BR",
+        "porte": "pt-BR"
+      },
+      "rectF_presente": true,
+      "hashes_estado": {
+        "fiel_desk_sha256": "9dab3786c161821ac27cfe2a45f83e5a25b55501a2faa79052530f255f4518e7",
+        "fiel_config_sha256": "d6ecdb8d005574c12e001aba105a41aa4cc0dbf56e2a1bba8615dd3743ef9764",
+        "porte_estado_sha256": "ac5b0cd849b2de7e44588047a4125b88abfbc72ed81060d32fce658fdafe57b5",
+        "porte_config_sha256": "d6ecdb8d005574c12e001aba105a41aa4cc0dbf56e2a1bba8615dd3743ef9764",
+        "hashEstadoDados_fiel": "3659a5e54cbc7928a71f1b7854d556cd259fd165851d97fae98b6127178f5c7f",
+        "hashEstadoDados_porte": "3659a5e54cbc7928a71f1b7854d556cd259fd165851d97fae98b6127178f5c7f",
+        "hashEstadoDados_igual": true
+      },
+      "falhas_alinhamento": 3,
+      "classes": {
+        "iii": 2,
+        "iv": 1
+      }
+    },
+    {
+      "nome": "Mesa do tutor — pós-turno/hover (claro)",
+      "arquivo_base": "tutor-mesa-claro",
+      "scripts": {
+        "fiel": "scripts/capturar-153-tutormesa.mjs (claro, TUTORMESA_TRAVADO=1)",
+        "porte": "scripts/provar-tauri-tutormesa.mjs (claro, TUTORMESA_DUMP)",
+        "decoder": "TUTORMESA_DUMP do próprio roteiro"
+      },
+      "arquivos": {
+        "fiel_json": "fiel-tutor-mesa-claro.json",
+        "fiel_png": "fiel-tutor-mesa-claro.png",
+        "porte_json": "porte-tutor-mesa-claro.json",
+        "porte_png": "porte-tutor-mesa-claro.png"
+      },
+      "linhas": {
+        "fiel": 317,
+        "porte": 320
+      },
+      "viewport_body": {
+        "fiel": [
+          0,
+          0,
+          1190,
+          731
+        ],
+        "porte": [
+          0,
+          0,
+          1190,
+          731
+        ]
+      },
+      "locale": {
+        "fiel": "pt-BR",
+        "porte": "pt-BR"
+      },
+      "rectF_presente": true,
+      "hashes_estado": {
+        "fiel_desk_sha256": "a1d57cf43f3a0b0e2a01bc3890fa2b9f09eb1b0ad2c3d1c9587b618991ff0f9f",
+        "fiel_config_sha256": "34b2e6b44a7db28ee325db6479824572417ab5f3b6676b4c463f804262585601",
+        "porte_estado_sha256": "c19b9b7e8afb80657550e13c9a9deb5ebdfe1402eb0e5fc9e2bb298e954b9791",
+        "porte_config_sha256": "b289e0162ebd243c8a04dc9d2a81a610cef484f852b0e70563172daebcbeec8c",
+        "nota": "roteiros legados sem metadado estado-par-captura; sha256 dos arquivos de estado registrados abaixo"
+      },
+      "falhas_alinhamento": 23,
+      "classes": {
+        "i": 20,
+        "ii": 3
+      }
+    },
+    {
+      "nome": "Tela inteira do tutor — lateral (claro)",
+      "arquivo_base": "tutor-real-lado-claro",
+      "scripts": {
+        "fiel": "scripts/capturar-153-tutorreal.mjs (lado claro)",
+        "porte": "scripts/provar-tauri-tutorreal.mjs (lado claro)",
+        "decoder": "scripts/estrutural-do-log.mjs (ggb-kept do runtime)"
+      },
+      "arquivos": {
+        "fiel_json": "fiel-tutor-real-lado-claro.json",
+        "fiel_png": "fiel-tutor-real-lado-claro.png",
+        "porte_json": "porte-tutor-real-lado-claro.json",
+        "porte_png": "porte-tutor-real-lado-claro.png"
+      },
+      "linhas": {
+        "fiel": 199,
+        "porte": 205
+      },
+      "viewport_body": {
+        "fiel": [
+          0,
+          0,
+          1190,
+          731
+        ],
+        "porte": [
+          0,
+          0,
+          1190,
+          731
+        ]
+      },
+      "locale": {
+        "fiel": "pt-BR",
+        "porte": "pt-BR"
+      },
+      "rectF_presente": true,
+      "hashes_estado": {
+        "fiel_desk_sha256": "1d8e90a05bbe0839da432bf63b2f221d0edd73f2674ce2faf27b1aaf2426388b",
+        "fiel_config_sha256": "2b4639590185f8c84b140c669ada2ba824fa9ce3a5375fd6859bf34ec906c216",
+        "porte_estado_sha256": "97f321a4d7f3bc327bef357e5242aefcce759ec7a909c616d96b38d6e42cf6d0",
+        "porte_config_sha256": "26848ff1f17211392e2d565edd19d35516f0833c24aef158fd736fff576cbe0f",
+        "nota": "roteiros legados sem metadado estado-par-captura; sha256 dos arquivos de estado registrados abaixo"
+      },
+      "falhas_alinhamento": 3,
+      "classes": {
+        "i": 2,
+        "iv": 1
+      }
+    }
+  ],
+  "total": {
+    "pares": 4,
+    "falhas_alinhamento": 34,
+    "classes": {
+      "iii": 4,
+      "iv": 3,
+      "i": 24,
+      "ii": 3
+    }
+  },
+  "classificador": {
+    "comando": "node scripts/classificar-alinhamento.mjs --json",
+    "totalPares": 158,
+    "totalFalhas": 1985,
+    "avisos": 0,
+    "coordenadasFracionarias": true,
+    "antigos": {
+      "pares": 154,
+      "falhas": 1951,
+      "candidatos": 632
+    },
+    "novos": {
+      "pares": 4,
+      "falhas": 34,
+      "candidatos": 11
+    }
+  },
+  "popover_nao_recapturado": "Familia opencode-popover-rolagem (170 candidatas antigas) nao recapturada: scripts capturar-153-opencode-popover-rolagem.mjs e provar-tauri-opencode-popover-rolagem.mjs exigem rede real + copia do login OpenCode + prova viva de custo zero (/api/model); bloqueado por \"Sem rede real\". 4a tela veio de capturas-tutor-real-tela-inteira (86 candidatas antigas), cenario lado.",
+  "observacoes": [
+    "tinta medida nos PNGs 2380x1526 (DPR 2, titlebar 32 CSS: y_png=(y_css+32)*2), recorte dos nos rectF com pad 1 CSS, clip viewport + #messages, fundo cor modal, tinta=max delta canal>40; mesmo lugar = bbox e centroide dentro de 1 px de dispositivo (0.5 CSS); MathML oculto/clip/oclusao registrados como sem tinta.",
+    "hashes de estado: pares G4 tem hashEstadoDados da projecao {courseId,session,courseStates,uiLanguage,releaseNotesSeen,pdfs} igual nos dois lados; pares do tutor usam roteiros legados sem metadado estado-par-captura e os arquivos diferem tambem por sobras do virgem (studyPlan, livros/estudo) e, no tutor-real-lado, study.title vazio na fiel x preenchido no porte; registrado como lacuna."
+  ]
+}
