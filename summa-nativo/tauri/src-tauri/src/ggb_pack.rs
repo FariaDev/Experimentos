@@ -449,6 +449,24 @@ pub async fn instalar_pack_producao(
     instalar_pack_baixado(dir, &PACK_ESPERADO, &zip, &extrair_zip_pacote, registrar)
 }
 
+/// Apaga o pacote baixado (o `removePack` de `geogebra-pack.cjs:146`:
+/// `fs.rmSync(dir, {recursive: true, force: true})`): a pasta inteira
+/// some, sem erro se já não existe; arquivo ou link no lugar também é
+/// removido, como o `rmSync` fiel.
+pub fn remover_pack(dir: &Path) -> Result<(), String> {
+    let meta = match std::fs::symlink_metadata(dir) {
+        Ok(meta) => meta,
+        Err(erro) if erro.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(erro) => return Err(format!("{}: {erro}", dir.display())),
+    };
+    let resultado = if meta.is_dir() {
+        std::fs::remove_dir_all(dir)
+    } else {
+        std::fs::remove_file(dir)
+    };
+    resultado.map_err(|erro| format!("{}: {erro}", dir.display()))
+}
+
 /// Instala o pacote offline do GeoGebra quando chamado (o passo do
 /// `setup` fiel, `offerGeogebraOffline`, sem a pergunta de terminal:
 /// lá quem chama pergunta antes; aqui quem chama é código da casca —

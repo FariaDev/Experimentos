@@ -13,8 +13,8 @@
 //! `ggb_pack.rs`; recusar ou não haver terminal segue o caminho fiel:
 //! nada baixa, a aba segue no applet da web). Nenhuma tela nova foi
 //! inventada; a oferta pela GUI segue limite nomeado no resultado.
-//! A remoção (`--remove`/`removePack` fiéis) NÃO foi portada: fora de
-//! escopo, registrada como limite.
+//! A remoção (`--remove`/`removePack` fiéis) roda no mesmo espelho: apaga
+//! a pasta do pacote e anuncia a volta ao applet, como o script fiel.
 
 use crate::ggb_pack::{instalar_pack_producao, PacoteEsperado, PACK_ESPERADO};
 use std::io::{IsTerminal, Write};
@@ -24,6 +24,11 @@ use std::path::Path;
 pub const LICENCA_URL: &str = "https://www.geogebra.org/license";
 /// A pergunta s/N literal da fiel (`offerGeogebraOffline`).
 pub const PERGUNTA_BAIXAR: &str = "Baixar o GeoGebra offline agora? [s/N] ";
+/// Como baixar depois: o comando literal da fiel (`geogebra-offline.mjs:56,65`),
+/// sem inventar o caminho do porte.
+pub const COMO_BAIXAR_DEPOIS: &str = "npm run geogebra:offline";
+/// A linha de sucesso do `--remove` fiel (`geogebra-offline.mjs:74`).
+pub const REMOCAO_CONCLUIDA: &str = "GeoGebra offline removido; a aba volta ao applet da web.";
 
 /// O consentimento: o que será baixado, de onde e sob qual licença
 /// (o `consentText` da fiel, pt-BR fixo fora dos locales). Os valores
@@ -143,19 +148,26 @@ fn instalar_producao(dir: &Path, registrar: &(dyn Fn(&str) + Send + Sync)) -> Re
     tauri::async_runtime::block_on(instalar_pack_producao(dir, registrar))
 }
 
-/// O nome do executável para a dica de como baixar depois; sem nome
-/// legível, o nome do pacote (o binário do porte).
-fn nome_do_executavel() -> String {
-    std::env::current_exe()
-        .ok()
-        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
-        .filter(|n| !n.trim().is_empty())
-        .unwrap_or_else(|| "summa-nativo-tauri".to_string())
+/// A remoção do `--remove` fiel (`geogebra-offline.mjs:72-74`): apaga a
+/// pasta do pacote (o `removePack` de `ggb_pack.rs`) e anuncia a volta
+/// ao applet; pasta já ausente também é sucesso, como o `rmSync` fiel.
+/// Devolve o código de saída (0 no sucesso, 1 no erro do sistema).
+pub fn remover_pack_terminal(dir: &Path, registrar: &dyn Fn(&str)) -> i32 {
+    match crate::ggb_pack::remover_pack(dir) {
+        Ok(()) => {
+            registrar(REMOCAO_CONCLUIDA);
+            0
+        }
+        Err(erro) => {
+            registrar(&erro);
+            1
+        }
+    }
 }
 
 /// A oferta pedida na linha de comando: `--geogebra-offline` presente
-/// manda; `--yes` é o consentimento dado; `--remove` pede a remoção
-/// não portada (limite nomeado — nunca vira instalação).
+/// manda; `--yes` é o consentimento dado; `--remove` é a remoção do
+/// pacote (como o `--remove` fiel, nunca vira instalação).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OfertaDaLinhaDeComando {
     pub escolha: EscolhaOferta,
@@ -180,23 +192,18 @@ pub fn oferta_dos_argumentos<'a>(args: impl Iterator<Item = &'a str>) -> Option<
 }
 
 /// Roda a oferta no terminal e devolve o código de saída: `failed`
-/// vale 1 (o `process.exitCode=1` fiel); a remoção não portada vale 2
-/// avisando o limite, sem tocar em nada.
+/// vale 1 (o `process.exitCode=1` fiel); `--remove` apaga o pacote e
+/// anuncia a volta ao applet (o `--remove` do script fiel).
 pub fn executar_oferta_terminal(oferta: &OfertaDaLinhaDeComando) -> i32 {
-    if oferta.remover {
-        println!(
-            "Remoção do pacote offline do GeoGebra não portada no porte Tauri \
-             (limite nomeado da fatia GGB-04-consentimento): nada foi removido."
-        );
-        return 2;
-    }
     let dir = crate::ggb::diretorio_do_pack();
-    let como_baixar = format!("{} --geogebra-offline", nome_do_executavel());
+    if oferta.remover {
+        return remover_pack_terminal(&dir, &|linha: &str| println!("{linha}"));
+    }
     let resultado = oferecer_instalacao_offline(
         oferta.escolha,
         crate::ggb::pack_instalado(&dir),
         &dir,
-        &como_baixar,
+        COMO_BAIXAR_DEPOIS,
         &PACK_ESPERADO,
         &perguntar_no_terminal,
         &instalar_producao,
