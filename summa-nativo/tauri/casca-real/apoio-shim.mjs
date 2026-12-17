@@ -390,6 +390,46 @@ export async function pastaDaConversa(invoke, descricao) {
   return pasta;
 }
 
+const LIMITE_PAGINAS_HISTORICO = 200;
+
+/** Lista de mensagens de uma página (`messageList` fiel, `opencode-history.cjs:17-22`). */
+function listaDaPaginaDoHistorico(/** @type {any} */ payload) {
+  if (Array.isArray(payload)) return payload;
+  const dados = payload && typeof payload === 'object' ? payload.data : null;
+  return Array.isArray(dados) ? dados : [];
+}
+
+/** Próximo cursor da página (`nextCursor` fiel, `opencode-history.cjs:30-34`). */
+function proximoCursorDaPagina(/** @type {any} */ payload) {
+  const cursor = payload && typeof payload === 'object' ? payload.cursor : null;
+  const proximo = cursor && typeof cursor === 'object' ? cursor.next : null;
+  return typeof proximo === 'string' ? proximo : '';
+}
+
+/**
+ * Todas as páginas de `GET /api/session/<id>/message` como `allMessages` fiel
+ * (`opencode-history.cjs:143-167`): primeira página com `order=asc`, as
+ * seguintes com `cursor.next`, até 200 páginas. Resposta não-ok para e devolve
+ * o parcial já lido; o teto com cursor pendente também marca incompleto.
+ * @param {(metodo: string, rota: string, corpo?: unknown) => Promise<{status: number, payload: unknown}>} tutorHttp
+ * @param {string} serverId
+ * @returns {Promise<{itens: unknown[], completo: boolean}>}
+ */
+export async function lerHistoricoPaginadoTutor(tutorHttp, serverId) {
+  const itens = [];
+  let consulta = new URLSearchParams({order: 'asc'}).toString();
+  for (let pagina = 0; pagina < LIMITE_PAGINAS_HISTORICO; pagina += 1) {
+    const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?${consulta}`);
+    if (resposta?.status !== 200) return {itens, completo: false};
+    itens.push(...listaDaPaginaDoHistorico(resposta.payload));
+    const proximo = proximoCursorDaPagina(resposta.payload);
+    if (!proximo) return {itens, completo: true};
+    if (pagina === LIMITE_PAGINAS_HISTORICO - 1) return {itens, completo: false};
+    consulta = new URLSearchParams({cursor: proximo}).toString();
+  }
+  return {itens, completo: false};
+}
+
 /**
  * Métodos `desk.*` do tutor fake (B.3) para espalhar no objeto do shim:
  * cada um só é real com o fake ligado; desligado, devolve o stub nomeado
@@ -663,15 +703,25 @@ export function criarMetodosTutor(deps) {
     return {loja, descricao, pasta, registro: sincronizado.registro};
   }
 
+  /** A paginação do histórico do servidor, como o `adapter.historyComplete` fiel: rastrea a última leitura. */
+  let historicoServidorCompleto = true;
+
   /** As mensagens da conversa vindas do servidor (o resumo da compactação
    *  não entra: o `normalizeHistory` fiel pula o registro — B.11/B8#6). */
   async function historicoConvertido(serverId) {
-    const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?limit=100`).catch(() => null);
-    return resposta?.status === 200 ? converterHistoricoTutor(resposta.payload) : [];
+    try {
+      const {itens, completo} = await lerHistoricoPaginadoTutor(tutorHttp, serverId);
+      historicoServidorCompleto = completo;
+      return converterHistoricoTutor({data: itens});
+    } catch {
+      historicoServidorCompleto = false;
+      return [];
+    }
   }
 
   /** `adapter.historyComplete !== false` fiel (`service.cjs:295`): só o histórico completo substitui o local. */
   function historicoDaSessaoCompleto() {
+    if (!historicoServidorCompleto) return false;
     const completo = typeof deps.historicoCompleto === 'function' ? deps.historicoCompleto() : deps.historicoCompleto;
     return completo !== false;
   }
@@ -854,6 +904,8 @@ export function criarMetodosTutor(deps) {
   /** @type {Promise<any> | null} */
   let connectEmVoo = null;
   return {
+    /** Sinal da última paginação do histórico do servidor para a fiação do `historicoCompleto`. */
+    historicoDoServidorCompleto: () => historicoServidorCompleto,
     /* Connect simultâneo (renderer + sonda/outro painel) compartilha o
        MESMO voo: duas cargas concorrentes liam a loja vazia e criavam duas
        sessões no serve, deixando S.currentSession (renderer) e
@@ -1172,12 +1224,14 @@ export function criarMetodosTutor(deps) {
         await tutorHttp('POST', '/api/session', {
           id: descricao.nativeSessionId, title: tituloSessaoServidorTutor(), location: {directory: await pastaDaConversa(invoke, descricao.id)},
         }).catch(() => null);
-        const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(String(descricao.nativeSessionId || ''))}/message?limit=100`).catch(() => null);
-        if (!resposta || resposta.status !== 200) {
-          registrarReal('exportChat', `mensagens da sessão HTTP ${resposta?.status ?? 'erro de rede'}`);
+        let leitura;
+        try { leitura = await lerHistoricoPaginadoTutor(tutorHttp, String(descricao.nativeSessionId || '')); }
+        catch { leitura = null; }
+        if (!leitura || !leitura.completo) {
+          registrarReal('exportChat', 'mensagens da sessão: paginação incompleta ou erro de rede');
           throw Error(rotulos.registroIndisponivel);
         }
-        mensagens = converterHistoricoTutor(resposta.payload);
+        mensagens = converterHistoricoTutor({data: leitura.itens});
       }
       const fatos = typeof deps.fatosExportacao === 'function' ? deps.fatosExportacao() : {cursoId: '', cursoNome: ''};
       const cursoNome = String(fatos.cursoNome || '') || String(fatos.cursoId || '') || rotulos.fallbackCourse;

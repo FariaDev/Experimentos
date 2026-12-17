@@ -10,7 +10,7 @@
    isola nas provas — comandos casca_* no Rust); o PDF
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
-import {TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, pastaDaConversa, proximoPassoRolagem, registrarMarcaDeTurno} from './apoio-shim.mjs';
+import {TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, lerHistoricoPaginadoTutor, palpiteModoBarra, pastaDaConversa, proximoPassoRolagem, registrarMarcaDeTurno} from './apoio-shim.mjs';
 import {criarTurnoPrincipal} from './turno-principal.mjs';
 import {registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
 import {ehUuidTutor, lerLojaTutor, normalizarLojaTutor, uuidDeterministicoDe} from './loja-tutor.mjs';
@@ -1041,8 +1041,8 @@ lateral = criarLateral({
     ? leitorLegado.listarLateral()
     : Promise.resolve({mapping: {}, descriptors: {}})),
   historicoPrincipal: async (serverId) => {
-    const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?limit=100`);
-    return converterHistoricoTutor(resposta.payload);
+    const leitura = await lerHistoricoPaginadoTutor(tutorHttp, serverId);
+    return converterHistoricoTutor({data: leitura.itens});
   },
   estudoAtual: estudoDoDom,
   estudoDesligado: () => configCasca?.desk?.studyContext === false,
@@ -4155,6 +4155,9 @@ const componentesAtualizador = criarComponentesAtualizador({
   }),
 });
 
+/** Sinal de histórico completo do tutor da tela, ligado depois de criar o `deskReal`. @type {() => boolean} */
+let historicoCompletoDoTutorTela = () => true;
+
 const deskReal = {
   initialLanguage: idioma,
   tempoEnabled: false,
@@ -4639,6 +4642,9 @@ const deskReal = {
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
        `history-media.json` no Rust, como o `markerize` fiel do connect. */
     markerizarHistorico,
+    /* A guarda `historicoCompleto` da fatia anterior recebe o sinal da
+       paginação do histórico do servidor (`allMessages` fiel). */
+    historicoCompleto: () => historicoCompletoDoTutorTela(),
     /* R10: a loja de sessões (`tutor-sessoes.json`) conta falha/sucesso no
        mesmo watchdog do save principal. */
     registrarFalhaGravacao, registrarGravacaoOk,
@@ -4886,6 +4892,7 @@ const deskReal = {
      do host fiel; a geometria é do Rust. */
   miniMode: criarMiniMode(invoke),
 };
+historicoCompletoDoTutorTela = deskReal.historicoDoServidorCompleto;
 
 /* B.11 fatia 5: trocar/abrir conversa suspende o canal lateral antes, como o
    `suspendSidechat` do host fiel no `newSession`/`openSession`. */
