@@ -311,7 +311,7 @@ function criarMateriaisLivres(sessoes, deps) {
         await deps.apagarMaterial(gravado.path).catch(() => false);
         throw erro;
       }
-      deps.aoMaterialLivreGerado?.(entrada);
+      await deps.aoMaterialLivreGerado?.(entrada);
       await deps.lembrarModeloPdf?.({model: gerado.modelo, options: gerado.opcoes}).catch(() => {});
       deps.registrarReal('livre.salvarMaterial', `${entrada.name} bytes=${entrada.bytes}`);
       return {saved: true, material: entrada, data: await deps.dadosCorrentes()};

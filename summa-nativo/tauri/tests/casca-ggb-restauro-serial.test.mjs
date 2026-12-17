@@ -31,9 +31,9 @@ const ID_LIVRE = 'mesa-free';
  * Sobe o shim real com invoke fake e cache em memória no formato
  * `<casca>/ggb/<id>.b64`.
  * @param {{sufixo: string, estadoInicial: Record<string, any>, cacheInicial: Record<string, string>,
- *   cursos?: any[], aoAplicarBackup?: () => Promise<void>}} opcoes
+ *   cursos?: any[], aoAplicarBackup?: () => Promise<void>, recusarGravacao?: () => boolean}} opcoes
  */
-async function subirCasca({sufixo, estadoInicial, cacheInicial, cursos = [CURSO_A, CURSO_B], aoAplicarBackup = null}) {
+async function subirCasca({sufixo, estadoInicial, cacheInicial, cursos = [CURSO_A, CURSO_B], aoAplicarBackup = null, recusarGravacao = null}) {
   let estadoJson = JSON.stringify(estadoInicial);
   const cache = new Map(Object.entries(cacheInicial));
   const estudio = new Map();
@@ -47,7 +47,20 @@ async function subirCasca({sufixo, estadoInicial, cacheInicial, cursos = [CURSO_
       }
       if (comando === 'casca_config_ler') return {existe: true, config: {courses: cursos}, vault_existe: false};
       if (comando === 'casca_barra_modo') return 'system';
-      if (comando === 'casca_gravar_estado') { estadoJson = args.estadoJson; return null; }
+      if (comando === 'casca_gravar_estado') {
+        if (recusarGravacao?.()) throw new Error('gravação recusada (sintético)');
+        estadoJson = args.estadoJson;
+        return null;
+      }
+      if (comando === 'casca_material_gerar_pdf') {
+        return {ok: true, pdfBase64: Buffer.from('%PDF-1.4\n%%EOF\n').toString('base64'), modelo: null, opcoes: null};
+      }
+      if (comando === 'casca_free_material_gravar') {
+        return {
+          path: `/sintetico/free/${args.sessaoId}/materials/${args.nome}`,
+          bytes: Buffer.from(String(args.base64 || ''), 'base64').length,
+        };
+      }
       if (comando === 'casca_ggb_cache_ler') return cache.get(args.id) || '';
       if (comando === 'casca_ggb_cache_gravar') { cache.set(args.id, args.valor); return null; }
       if (comando === 'casca_ggb_cache_apagar') { cache.delete(args.id); return null; }
@@ -345,6 +358,135 @@ test('Livre: snapshot viva regrava o rascunho no workspace e os campos do layout
     assert.equal(layout.calcHeight, 200);
     assert.equal(layout.pdfSplit, 0.4);
     assert.equal(salvo.ggbBase64, undefined, 'o desk.json omite o ggbBase64 de topo igual ao layout ativo');
+  } finally {
+    quadro.restaurarGlobais();
+  }
+});
+
+test('withoutSnapshots limpa snapshotVivo: saveRefused vale no reload só até a suspensão', async () => {
+  let recusar = false;
+  const {desk, estadoAtual} = await subirCasca({
+    sufixo: 'live-save-refused',
+    estadoInicial: {courseId: CURSO_A.id, activeCourseId: CURSO_A.id, draft: 'inicial'},
+    cacheInicial: {[CURSO_A.id]: DESENHO_A},
+    recusarGravacao: () => recusar,
+  });
+  await desk.init();
+  const quadro = montarQuadroFake(DESENHO_A);
+  try {
+    await desk.ggbShow({visible: true, rect: [0, 0, 800, 600]});
+    quadro.carregarEPronto();
+    await quadro.aguardar(() => quadro.pagina.restaurados.length === 1);
+
+    const estadoAntes = estadoAtual();
+    quadro.pagina.desenho = DESENHO_NOVO;
+    recusar = true;
+    assert.deepEqual(await desk.ggbSnapshot(), {saved: false, reason: 'saveRefused', size: DESENHO_NOVO.length});
+    recusar = false;
+    assert.deepEqual(estadoAtual(), estadoAntes, 'a recusa não grava o desenho novo no estado persistido');
+
+    quadro.carregarEPronto();
+    await quadro.aguardar(() => quadro.pagina.restaurados.length === 2);
+    assert.deepEqual(quadro.pagina.restaurados.map((item) => item.b64), [DESENHO_A, DESENHO_NOVO],
+      'sem withoutSnapshots o snapshotVivo de saveRefused vence o persistido no reload');
+
+    quadro.pagina.desenho = DESENHO_B;
+    recusar = true;
+    assert.deepEqual(await desk.ggbSnapshot(), {saved: false, reason: 'saveRefused', size: DESENHO_B.length});
+    recusar = false;
+    await desk.withoutSnapshots(async () => {});
+    quadro.carregarEPronto();
+    await quadro.aguardar(() => quadro.pagina.restaurados.length === 3);
+    assert.deepEqual(quadro.pagina.restaurados.map((item) => item.b64), [DESENHO_A, DESENHO_NOVO, DESENHO_A],
+      'withoutSnapshots limpa o snapshotVivo: o reload volta ao snapshot persistido');
+  } finally {
+    quadro.restaurarGlobais();
+  }
+});
+
+test('withoutSnapshots limpa snapshotVivo: tooBig vale no reload só até a suspensão', async () => {
+  const desenhoGrande = 'A'.repeat(400001);
+  const {desk, estadoAtual} = await subirCasca({
+    sufixo: 'live-too-big',
+    estadoInicial: {courseId: CURSO_A.id, activeCourseId: CURSO_A.id, draft: 'inicial'},
+    cacheInicial: {[CURSO_A.id]: DESENHO_A},
+  });
+  await desk.init();
+  const quadro = montarQuadroFake(DESENHO_A);
+  try {
+    await desk.ggbShow({visible: true, rect: [0, 0, 800, 600]});
+    quadro.carregarEPronto();
+    await quadro.aguardar(() => quadro.pagina.restaurados.length === 1);
+
+    const estadoAntes = estadoAtual();
+    quadro.pagina.desenho = desenhoGrande;
+    assert.deepEqual(await desk.ggbSnapshot(), {saved: false, reason: 'tooBig', size: desenhoGrande.length});
+    assert.deepEqual(estadoAtual(), estadoAntes, 'o desenho acima do teto fica só em memória');
+
+    quadro.carregarEPronto();
+    await quadro.aguardar(() => quadro.pagina.restaurados.length === 2);
+    assert.equal(quadro.pagina.restaurados[1]?.b64, desenhoGrande,
+      'sem withoutSnapshots o snapshotVivo de tooBig vence o persistido no reload');
+
+    await desk.withoutSnapshots(async () => {});
+    quadro.carregarEPronto();
+    await quadro.aguardar(() => quadro.pagina.restaurados.length === 3);
+    assert.equal(quadro.pagina.restaurados[2]?.b64, DESENHO_A,
+      'withoutSnapshots limpa o snapshotVivo: o reload volta ao snapshot persistido');
+  } finally {
+    quadro.restaurarGlobais();
+  }
+});
+
+test('Livre: pdf de aoMaterialLivreGerado entra no layout pelo persistFreeSession', async () => {
+  const registro = (/** @type {string} */ id, draft) => ({
+    version: 2, id, title: `Sessão ${id}`, draft, nativePath: `free-session:${id}`,
+    materials: [], promotion: null, rev: 0,
+    createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+  });
+  const pdfAntigo = (/** @type {string} */ path, /** @type {number} */ page) => ({
+    path, page, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false,
+  });
+  const segundo = pdfAntigo('/sintetico/antigo2.pdf', 2);
+  const {desk, estadoAtual} = await subirCasca({
+    sufixo: 'livre-pdfs-gerado',
+    estadoInicial: {
+      courseId: ID_LIVRE,
+      activeCourseId: ID_LIVRE,
+      free: {
+        activeId: 's1',
+        sessions: {
+          s1: {
+            nativePath: 'free-session:s1', engine: 'opencode', draft: '',
+            pdfs: [pdfAntigo('/sintetico/antigo1.pdf', 1), segundo], pdfRotations: {},
+            study: {title: '', xopp: ''}, referenceVisible: true, chatWidth: 390, calcHeight: 220, pdfSplit: 0.5,
+            ggbBase64: DESENHO_S1,
+          },
+        },
+        workspaces: {s1: registro('s1', '')},
+      },
+    },
+    cacheInicial: {},
+  });
+  await desk.init();
+  const quadro = montarQuadroFake(DESENHO_S1);
+  try {
+    const salvoMaterial = await desk.freeSaveMaterial({title: 'Aula', markdown: '# Óptica'});
+    assert.equal(salvoMaterial.saved, true);
+    const primeiro = {path: '/sintetico/free/s1/materials/Aula.pdf', page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false};
+    assert.equal(salvoMaterial.material.path, primeiro.path);
+    assert.deepEqual(estadoAtual().free.sessions.s1.pdfs, [primeiro, segundo],
+      'aoMaterialLivreGerado + persistFreeSession gravam o pdf novo no primeiro leitor e preservam o segundo (free-host.cjs:75)');
+
+    await desk.ggbShow({visible: true, rect: [0, 0, 800, 600]});
+    quadro.carregarEPronto();
+    await quadro.aguardar(() => quadro.pagina.restaurados.length === 1);
+    quadro.pagina.desenho = DESENHO_NOVO;
+    assert.deepEqual(await desk.ggbSnapshot(), {saved: true, size: DESENHO_NOVO.length});
+    const salvo = estadoAtual();
+    assert.deepEqual(salvo.free.sessions.s1.pdfs, [primeiro, segundo],
+      'o persistFreeSession do snapshot preserva os pdfs vindos de aoMaterialLivreGerado');
+    assert.equal(salvo.free.sessions.s1.ggbBase64, DESENHO_NOVO);
   } finally {
     quadro.restaurarGlobais();
   }
