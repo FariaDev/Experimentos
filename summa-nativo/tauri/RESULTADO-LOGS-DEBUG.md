@@ -180,4 +180,10 @@ Caminhos que chegam ao `desk.log` no porte:
 
 ## 6. Run CI
 
-(pendente do push)
+- Run `50153584128` em `https://github.com/FariaDev/Experimentos/actions/runs/50153584128`
+  (`summa-nativo-tauri-builds`, push de `t3/logs-debug-fiel`, SHA `b77c6a4a9890a3e3611603778ca80e6f0b1c960d`):
+  **success** — checagem rápida (macos/windows/linux), instaladores
+  (macos/windows/linux), dois monitores Linux, notificação Linux e demais
+  jobs concluídos com sucesso. Observado com `gh run watch 50153584128 --exit-status`.
+- Diff de app code: `/Volumes/Hd 1tb/summa-slices/orq5/diff-logs-debug.diff`
+  (21 arquivos, 319 inserções / 112 remoções; sem o `RESULTADO`).
