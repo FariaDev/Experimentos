@@ -85,7 +85,7 @@ async function rejeitaCom(/** @type {Promise<any>} */ promessa, /** @type {strin
   assert.equal(erro.message, texto, `${rotulo}: mensagem fiel`);
 }
 
-async function subirCasca({sufixo, estadoInicial, estudio = new Map(), config = {courses: [{id: 'curso-b1', name: 'Básico', path: '/sintetico/b1'}]}}) {
+async function subirCasca({sufixo, estadoInicial, estudio = new Map(), livros = [], config = {courses: [{id: 'curso-b1', name: 'Básico', path: '/sintetico/b1'}]}}) {
   let estadoJson = JSON.stringify(estadoInicial);
   let configAtual = JSON.parse(JSON.stringify(config));
   /** @type {Array<[string, any]>} */
@@ -121,7 +121,7 @@ async function subirCasca({sufixo, estadoInicial, estudio = new Map(), config = 
       if (comando === 'casca_listar_pdfs') return [];
       if (comando === 'casca_curso_pdfs_listar') return [];
       if (comando === 'casca_curso_notas_listar') return [];
-      if (comando === 'casca_livros_listar') return [];
+      if (comando === 'casca_livros_listar') return [...livros];
       if (comando === 'casca_stat_simples') return {tamanho: 10, mtimeMs: 0, ehArquivo: true};
       if (comando === 'casca_ggb_cache_ler') return '';
       if (comando === 'casca_ggb_cache_gravar') return null;
@@ -391,7 +391,9 @@ test('proposta de revisão durante navegação é recusada como sessão mudada (
 });
 
 test('chat-attach-pdf e review-save do livro não são barrados pela mutação Livre (como a fiel)', async () => {
-  const casca = await subirCasca({sufixo: 'excecoes', estadoInicial: estadoLivre()});
+  /* O livro precisa existir no Livros: `review-save` fiel confere
+     `bookReferenceExists` antes das guardas (`study-records-host.cjs:117`). */
+  const casca = await subirCasca({sufixo: 'excecoes', estadoInicial: estadoLivre(), livros: [LIVRO_KEY.slice(6)]});
   await casca.desk.init();
   const trava = casca.bloquear('casca_material_gerar_pdf');
   const salvando = casca.desk.freeSaveMaterial({title: 'Aula', markdown: '# Óptica'});

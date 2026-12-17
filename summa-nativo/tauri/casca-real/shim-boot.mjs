@@ -24,7 +24,7 @@ import {criarSessoesLivres} from './livre-metodos.mjs';
 import {criarMateriaisLivres} from './livre-materiais.mjs';
 import {aplicarCursoDoRestauroFiel, normalizarEstadoAoGravar, normalizarEstadoCarregado, normalizarLayoutCarregado, sanitizarEstadoCurso, sanitizarEstadoFiel} from './estado-shim.mjs';
 import {restoreQuadro} from './src/study/quadro/quadro-state.mjs';
-import {isKnownModel, modelId, normalizeOptions, sanitizeMemory} from './src/materials/model.mjs';
+import {isKnownModel, MODEL_IDS, modelId, normalizeOptions, sanitizeMemory} from './src/materials/model.mjs';
 import {criarConjuntoXopp} from './xopp-shim.mjs';
 /* Plano de estudo da 1.5.3 (arquivo fiel copiado, intocado): o padrão
    `{tasks:[],notes:'',exams:[],examDismissedOn:''}` nasce do
@@ -46,6 +46,7 @@ import {criarMetodosPeca, idAtividadeSeguro} from './peca-shim.mjs';
 import {criarLeitorPaginasPdf, renderizarPaginaPdf} from './pdfpagina-shim.mjs';
 import {lerPaginaCaderno, descomprimirGzipCaderno} from './caderno-shim.mjs';
 import {criarMedidorDePrevia} from './previsao-shim.mjs';
+import {criarHostPreviaMaterial} from './material-previa-shim.mjs';
 /* B.11 fatia 11: impressão PNG do executor (nº 6), figura do plot (nº 8) e
    diálogo de revisão (nº 9) — três shims irmãos embutidos no bloco clássico. */
 import {criarImpressora} from './impressao-shim.mjs';
@@ -2183,6 +2184,12 @@ function bytesParaBase64(bytes) {
   return btoa(binario);
 }
 
+/** SHA-256 hex de bytes (materiais da Livre e prévia do material). @param {Uint8Array} bytes @returns {Promise<string>} */
+async function sha256HexBytes(bytes) {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 /** Persiste o estado corrente no disco isolado, logando a falha sem lançar. */
 async function gravarEstadoImediato19() {
   try {
@@ -2248,10 +2255,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   apagarMaterial: (/** @type {string} */ caminho) => invoke('casca_free_material_apagar', {
     dirCasca: configCasca?.dir || '', caminho,
   }),
-  sha256Hex: async (/** @type {Uint8Array} */ bytes) => {
-    const digest = await crypto.subtle.digest('SHA-256', bytes);
-    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-  },
+  sha256Hex: sha256HexBytes,
   novoId: () => crypto.randomUUID(),
   agoraIso: () => new Date().toISOString(),
   registrarReal, registrarChamada,
@@ -3168,6 +3172,23 @@ function obterEstudoB7() {
     textosSessaoMudou: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en'
       ? {salvar: 'The session changed; reopen the notes before saving.', desfazer: 'The session changed; reopen the notes before undoing.'}
       : {salvar: 'A sessão mudou; reabra as anotações antes de salvar.', desfazer: 'A sessão mudou; reabra as anotações antes de desfazer.'}),
+    /* `review.error.bookMissing` dos locales fiéis, no idioma da UI. */
+    textoLivroSumiu: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en'
+      ? "This card's book is no longer in Books. Nothing was saved."
+      : 'O livro deste cartão não está mais no Livros. Nada foi gravado.'),
+    /* O `bookReferenceExists` fiel (`review.cjs:150-158`): a pasta do livro
+       com `livro.pdf` e `indice.json` — a estante Rust (`casca_livros_listar`)
+       já exige o índice; o PDF é conferido pelo stat na mesma pasta. */
+    livroReferenciaExiste: async (/** @type {string} */ chave) => {
+      const id = typeof chave === 'string' && /^livro:[a-f0-9]{64}$/.test(chave) ? chave.slice(6) : '';
+      if (!id) return false;
+      const ids = await invoke('casca_livros_listar').catch(() => null);
+      if (!Array.isArray(ids) || !ids.includes(id)) return false;
+      const dir = typeof configCasca?.dir === 'string' ? configCasca.dir : '';
+      if (!dir) return false;
+      const info = await invoke('casca_stat_simples', {caminho: `${dir}/livros/${id}/livro.pdf`}).catch(() => null);
+      return Boolean(info && info.ehArquivo === true);
+    },
     cursoAtual: cursoAtualB7,
     chaveLegadaCurso,
     sessaoAtual: () => ({sessionId: sessaoB7(), conversationId: sessaoB7()}),
@@ -3446,8 +3467,10 @@ async function executarPedidoMesa(pedido) {
     };
     if (!mensagens.some((/** @type {any} */ m) => m.level === 'error') && !(medido.errors || []).length) {
       try {
-        const escopo = await cartao.metodos.activityScope();
-        const publicado = await cartao.activityPublishPreview({
+        /* `publishPreviewResult` fiel: a ponte publica pelo `publish` do host
+           (sem o requireScope do canal do renderer) com o escopo cru. */
+        const escopo = await cartao.capturarEscopoAtividade();
+        const publicado = await cartao.publicarAtividadeDaPonte({
           scopeRef: escopo.scopeRef, spec: specPlano(),
           toolCallId: typeof specPlano()?.toolCallId === 'string' ? specPlano().toolCallId : '',
         });
@@ -3461,8 +3484,8 @@ async function executarPedidoMesa(pedido) {
   if (pedido.kind === 'activity-publish') {
     const spec = specPlano();
     if (!spec || (!spec.html && !spec.js && !pedido.previaId)) throw new Error('A atividade precisa de html ou js: os dois vieram vazios.');
-    const escopo = await cartao.metodos.activityScope();
-    const publicado = await cartao.activityPublishPreview({
+    const escopo = await cartao.capturarEscopoAtividade();
+    const publicado = await cartao.publicarAtividadeDaPonte({
       scopeRef: escopo.scopeRef, spec,
       toolCallId: typeof spec?.toolCallId === 'string' ? spec.toolCallId : '',
     });
@@ -3479,8 +3502,8 @@ async function executarPedidoMesa(pedido) {
     const peca = obterPeca12();
     const payload = peca.montarPayloadPeca(plano);
     await verificarPecaExecutor12(payload.spec.peca);
-    const escopo = await cartao.metodos.activityScope();
-    const publicado = await cartao.activityPublishPreview({
+    const escopo = await cartao.capturarEscopoAtividade();
+    const publicado = await cartao.publicarAtividadeDaPonte({
       scopeRef: escopo.scopeRef, spec: payload.spec, toolCallId: payload.toolCallId,
     });
     return {
@@ -4088,6 +4111,12 @@ function obterCartaoB7() {
   cartaoB7 = criarMetodosCartaoAtividades({
     invoke, nucleos, ajudantes,
     agora: () => Date.now(),
+    /* Guardas da loja Livre (o `activityScopeIsCurrent`/`activityMutate`
+       fiéis: boot-host.mts:261 e desk-guards-host.cjs:42-44). */
+    emNavegacao: () => livreSessoes.navegacaoAtiva(),
+    mutacaoAtiva: () => livreSessoes.mutacaoAtiva(),
+    esperarMutacao: () => livreSessoes.esperarMutacao(),
+    comMutacao: (/** @type {string} */ rotulo, /** @type {any} */ fn) => livreSessoes.comMutacao(rotulo, fn),
     sessaoAtual: () => (escopoLegadoVar
       ? {sessionId: escopoLegadoVar.token, conversationId: escopoLegadoVar.token}
       : {sessionId: sessaoB7(), conversationId: sessaoB7()}),
@@ -6157,6 +6186,9 @@ function backupPreguicoso() {
       }
     }).catch(() => {});
     setInterval(() => {
+      /* `main.cjs:287` fiel: durante mutação Livre ou navegação o tique só
+         pula (nem erro, nem log, nem `auto()`). */
+      if (livreSessoes.mutacaoAtiva() || livreSessoes.navegacaoAtiva()) return;
       void backupCasca.auto().catch(() => {});
     }, 60000)?.unref?.();
   }
@@ -6174,6 +6206,49 @@ for (const nomeBackup of [
     return backupPreguicoso()[nomeBackup](...args);
   };
 }
+
+/* Prévia do PDF do material (`material-preview`/`material-preview-cancel`
+   fiéis, `boot-host.mts:381-388`): o `scopeIsCurrent` é falso durante a
+   navegação e quando curso, sessão ou sessão Livre mudam. */
+function escopoPreviaMaterial() {
+  return {
+    courseId: String(estadoEmMemoria.courseId || estadoEmMemoria.activeCourseId || ''),
+    session: sessaoB7(),
+    freeSessionId: String(estadoEmMemoria.free?.activeId || ''),
+  };
+}
+function escopoPreviaMaterialVigente(/** @type {any} */ escopo) {
+  if (livreSessoes.navegacaoAtiva()) return false;
+  const atual = escopoPreviaMaterial();
+  return escopo.courseId === atual.courseId && escopo.session === atual.session && escopo.freeSessionId === atual.freeSessionId;
+}
+const previaMaterial = criarHostPreviaMaterial({
+  renderPdf: async (/** @type {any} */ pedido) => {
+    const {bytes, relatorio} = await livreMateriais.gerarRelatorioPdf(pedido);
+    /* O relatório da página de impressão fala `model`/`options`
+       (material-print.mjs:138-139); os falsos dos testes usam
+       `modelo`/`opcoes` — os dois valem. */
+    return {
+      buffer: bytes,
+      sha256: await sha256HexBytes(bytes),
+      diagnostics: relatorio.diagnosticos ?? (Array.isArray(relatorio.diagnostics) ? relatorio.diagnostics : []),
+      templateHash: typeof relatorio.templateHash === 'string' ? relatorio.templateHash : null,
+      model: relatorio.modelo ?? relatorio.model ?? pedido.model,
+      options: relatorio.opcoes ?? relatorio.options ?? pedido.options,
+      columns: Number(relatorio.columns) || 1,
+      columnsAuto: relatorio.columnsAuto === true,
+      columnsLabel: typeof relatorio.columnsLabel === 'string' ? relatorio.columnsLabel : '',
+      fit: relatorio.fit && typeof relatorio.fit === 'object' ? relatorio.fit : null,
+    };
+  },
+  capturarEscopo: escopoPreviaMaterial,
+  escopoVigente: escopoPreviaMaterialVigente,
+  modelosConhecidos: MODEL_IDS,
+  idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
+  contextName: () => (estadoEmMemoria.courseId === ID_LIVRE ? '' : (cursoAtualB7().name || '')),
+});
+deskReal.materialPreview = previaMaterial.previa;
+deskReal.materialPreviewCancel = previaMaterial.cancelamento;
 
 /* Qualquer outra propriedade vira stub nomeado — inclusive chamadas feitas
    durante a avaliação dos módulos importados, antes do primeiro await. */
