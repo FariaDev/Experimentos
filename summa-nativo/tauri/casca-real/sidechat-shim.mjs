@@ -1,5 +1,5 @@
 // @ts-check
-import {criarTradutorTutor, idDoFioDeMensagem} from './tutor-fake.mjs';
+import {criarTradutorTutor, idDoFioDeMensagem, lerHistoricoVisivelTutor} from './tutor-fake.mjs';
 import {TEXTO_OPENCODE_AUSENTE, abrirConversaNoServe, pastaDaConversa, publicarInstrucoesTutor} from './apoio-shim.mjs';
 import {comporPromptTutor, garantirMcpMesaNaPasta, mensagemFalhaMcp, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
@@ -469,6 +469,24 @@ export function criarLateral(deps) {
           : parte)),
       };
     });
+  }
+
+  /** Sincroniza o histórico do lateral com o servidor como o `get_messages`
+   *  fiel (`opencode-adapter.cjs:429-431`, `service.cjs:294-295`,
+   *  `sidechat-engine.cjs:87-93`, `opencode-tutor-host.cjs:178-199`): lê
+   *  `GET /api/session/<ses>/message` com `visibleHistory`; falha de
+   *  rede/HTTP ou lista vazia mantém o descritor, como o
+   *  `adapter.history().catch(() => [])` do serviço (`service.cjs:294-295`). */
+  async function sincronizarHistoricoDoLateral(entrada) {
+    const descritor = entrada.descriptor;
+    if (descritor.legado === true || descritor.engine !== 'opencode') return;
+    const serverId = String(descritor.nativeSessionId || '');
+    if (!serverId) return;
+    const lista = await lerHistoricoVisivelTutor(deps.tutorHttp, serverId, String(entrada.promptLateral || ''));
+    const atuais = Array.isArray(descritor.messages) ? descritor.messages : [];
+    if (!lista.length || (atuais.length && lista.length < atuais.length)) return;
+    descritor.messages = lista;
+    await salvarDescritor(descritor);
   }
 
   /* O tradutor do canal lateral: segunda instância do tradutor do fake, com
@@ -1052,7 +1070,9 @@ export function criarLateral(deps) {
         return deps.stubNomeado('sidechatRead')(input);
       }
       deps.registrarReal('sidechatRead', 'leitura do lateral sem tocar o motor');
-      return payloadPara(await resolverEntrada(input));
+      const entrada = await resolverEntrada(input);
+      await sincronizarHistoricoDoLateral(entrada);
+      return payloadPara(entrada);
     },
     sidechatPrompt: async (input = {}) => {
       if (!deps.tutorLigado()) {

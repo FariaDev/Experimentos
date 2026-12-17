@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ZfXlon9SeqgTl+QhTiR8w1kYfK4ZqLdI6YwMJay8ktA=' 'wasm-unsafe-eval' 'sha256-ZfXlon9SeqgTl+QhTiR8w1kYfK4ZqLdI6YwMJay8ktA=' 'sha256-ZfXlon9SeqgTl+QhTiR8w1kYfK4ZqLdI6YwMJay8ktA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1+30epqB7VgM+9Muym+oLX5RXLf49o/Jf2EyLziC0iQ=' 'wasm-unsafe-eval' 'sha256-1+30epqB7VgM+9Muym+oLX5RXLf49o/Jf2EyLziC0iQ=' 'sha256-1+30epqB7VgM+9Muym+oLX5RXLf49o/Jf2EyLziC0iQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2976,6 +2976,7 @@ function userContentWithoutPrompt(content, prompt) {
    `message.part.*` de versões antigas — tipo fora daqui é ignorado e
    contado para o shim logar nomeado. */
 
+
 /** Descritor local da conversa B.3 (o papel do arquivo da conversa). */
 const DESCRITOR_TUTOR = 'summa-nativo-b3';
 /** Id da sessão no servidor falso (fixo: o fake é idempotente pelo id). */
@@ -3898,6 +3899,34 @@ function converterHistoricoTutor(payload) {
     }
   }
   return saida;
+}
+
+/**
+ * Histórico do servidor na projeção visível da fiel: `visibleHistory` depois
+ * da conversão (`opencode-adapter.cjs:429-431`, `service.cjs:294-295`;
+ * `tutor-prompt-text.mjs:102-129` tira marcador, prefixo antigo e bolha que
+ * era só prompt).
+ * @param {unknown} payload `GET /api/session/<id>/message` (`{data}` ou lista)
+ * @param {string} [prompt]
+ * @returns {Array<Record<string, unknown>>}
+ */
+function historicoVisivelDoPayload(payload, prompt = '') {
+  return visibleHistory(converterHistoricoTutor(payload), prompt);
+}
+
+/**
+ * Lê o histórico do servidor pela rota da fiel (`opencode-adapter.cjs:429-431`)
+ * já com `visibleHistory`; falha de rede/HTTP vira lista vazia, como o
+ * `adapter.history().catch(() => [])` do serviço (`service.cjs:294-295`).
+ * @param {(metodo: string, rota: string, corpo?: unknown) => Promise<any>} tutorHttp
+ * @param {string} serverId
+ * @param {string} [prompt]
+ * @returns {Promise<Array<Record<string, unknown>>>}
+ */
+async function lerHistoricoVisivelTutor(tutorHttp, serverId, prompt = '') {
+  const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?limit=100`).catch(() => null);
+  if (!resposta || resposta.status !== 200) return [];
+  return historicoVisivelDoPayload(resposta.payload, prompt);
 }
 
 /* MCP `mesa` por pasta de conversa (fiel 1.5.3): o registro é da pasta
@@ -16868,6 +16897,24 @@ function criarLateral(deps) {
     });
   }
 
+  /** Sincroniza o histórico do lateral com o servidor como o `get_messages`
+   *  fiel (`opencode-adapter.cjs:429-431`, `service.cjs:294-295`,
+   *  `sidechat-engine.cjs:87-93`, `opencode-tutor-host.cjs:178-199`): lê
+   *  `GET /api/session/<ses>/message` com `visibleHistory`; falha de
+   *  rede/HTTP ou lista vazia mantém o descritor, como o
+   *  `adapter.history().catch(() => [])` do serviço (`service.cjs:294-295`). */
+  async function sincronizarHistoricoDoLateral(entrada) {
+    const descritor = entrada.descriptor;
+    if (descritor.legado === true || descritor.engine !== 'opencode') return;
+    const serverId = String(descritor.nativeSessionId || '');
+    if (!serverId) return;
+    const lista = await lerHistoricoVisivelTutor(deps.tutorHttp, serverId, String(entrada.promptLateral || ''));
+    const atuais = Array.isArray(descritor.messages) ? descritor.messages : [];
+    if (!lista.length || (atuais.length && lista.length < atuais.length)) return;
+    descritor.messages = lista;
+    await salvarDescritor(descritor);
+  }
+
   /* O tradutor do canal lateral: segunda instância do tradutor do fake, com
      a conversa do evento = o id do lateral corrente (o manager embrulha). */
   const tradutorLateral = criarTradutorTutor({
@@ -17449,7 +17496,9 @@ function criarLateral(deps) {
         return deps.stubNomeado('sidechatRead')(input);
       }
       deps.registrarReal('sidechatRead', 'leitura do lateral sem tocar o motor');
-      return payloadPara(await resolverEntrada(input));
+      const entrada = await resolverEntrada(input);
+      await sincronizarHistoricoDoLateral(entrada);
+      return payloadPara(entrada);
     },
     sidechatPrompt: async (input = {}) => {
       if (!deps.tutorLigado()) {
@@ -19584,6 +19633,14 @@ function criarMetodosTutor(deps) {
   const mcpIndisponivelPorPasta = new Set();
   /** Estado da nota do MCP já publicado no prompt de cada sessão. */
   const mcpNotaPublicadaPorSessao = new Map();
+  /** Último estado do MCP sincronizado no prompt de cada sessão (canal ou prefixo). */
+  const mcpEstadoSincronizadoPorSessao = new Map();
+  /** Modo de instruções por sessão como o `instructionMode` fiel (`opencode-adapter.cjs:233-239`). */
+  const modoInstrucoesPorSessao = new Map();
+  /** Sessões cujo prefixo marcado já foi armado neste bind (`prefixArmed` fiel, `opencode-adapter.cjs:393-394`). */
+  const prefixoArmadoPorSessao = new Set();
+  /** Último prompt montado por sessão, para `visibleHistory` na leitura (`opencode-adapter.cjs:429-431`). */
+  const promptPorSessao = new Map();
   const chaveMcpDaPasta = (/** @type {string} */ pasta) => `${deps.geracaoServe?.() ?? 0}\0${pasta}`;
   const chaveNotaDaSessao = (/** @type {string} */ sessao) => `${deps.geracaoServe?.() ?? 0}\0${sessao}`;
   function anotarMcpDaPasta(/** @type {string} */ pasta, /** @type {any} */ desfecho) {
@@ -19733,10 +19790,11 @@ function criarMetodosTutor(deps) {
   }
 
   /** As mensagens da conversa vindas do servidor (o resumo da compactação
-   *  não entra: o `normalizeHistory` fiel pula o registro — B.11/B8#6). */
+   *  não entra: o `normalizeHistory` fiel pula o registro — B.11/B8#6) na
+   *  projeção visível fiel (`visibleHistory`, `opencode-adapter.cjs:429-431`,
+   *  `service.cjs:294-295`). */
   async function historicoConvertido(serverId) {
-    const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?limit=100`).catch(() => null);
-    return resposta?.status === 200 ? converterHistoricoTutor(resposta.payload) : [];
+    return await lerHistoricoVisivelTutor(tutorHttp, serverId, promptPorSessao.get(chaveNotaDaSessao(serverId)) || '');
   }
 
   /* R8-followup: o payload de tela do connect/openSession leva as imagens
@@ -19767,17 +19825,31 @@ function criarMetodosTutor(deps) {
 
   /**
    * Sincroniza o prompt do tutor antes do envio, como o `publishTutorPrompt`
-   * do adaptador fiel: publica quando a sessão ainda não foi instruída, quando
-   * a disponibilidade do MCP mudou ou quando este processo ainda não registrou
-   * a última publicação. Falha do canal devolve o prefixo para o envio.
+   * do adaptador fiel (`opencode-adapter.cjs:233-239`): publica quando a
+   * sessão ainda não foi instruída ou quando a disponibilidade do MCP mudou.
+   * Falha do canal devolve o prompt para o prefixo marcado do primeiro envio
+   * (`:393-400`, `markTutorPrompt` em `tutor-prompt-text.mjs:40-42`); o
+   * `prefixArmed` fiel arma uma vez e desarma na recusa.
    */
   async function sincronizarPromptTutor(descricao, pasta, serverId, loja) {
     const chave = chaveNotaDaSessao(serverId);
     const indisponivel = mcpIndisponivelNaPasta(pasta);
-    if (descricao.instruida && mcpNotaPublicadaPorSessao.get(chave) === indisponivel) return '';
+    const modo = modoInstrucoesPorSessao.get(chave) || '';
+    const sincronizado = descricao.instruida || modo === 'prefix';
+    if (sincronizado && mcpEstadoSincronizadoPorSessao.get(chave) === indisponivel) {
+      if (modo === 'prefix' && !prefixoArmadoPorSessao.has(chave)) return promptPorSessao.get(chave) || '';
+      return '';
+    }
     const texto = await montarPromptTutor(serverId, pasta);
+    promptPorSessao.set(chave, texto);
+    prefixoArmadoPorSessao.delete(chave);
     const publicou = await publicarInstrucoes(serverId, texto).catch(() => false);
-    if (!publicou) return `${texto}\n\n`;
+    mcpEstadoSincronizadoPorSessao.set(chave, indisponivel);
+    if (!publicou) {
+      modoInstrucoesPorSessao.set(chave, 'prefix');
+      return texto;
+    }
+    modoInstrucoesPorSessao.set(chave, 'channel');
     mcpNotaPublicadaPorSessao.set(chave, indisponivel);
     if (!descricao.instruida) {
       descricao.instruida = true;
@@ -19894,9 +19966,12 @@ function criarMetodosTutor(deps) {
       const imagens = partesDeImagem(payload);
       const textoBase = typeof payload?.text === 'string' ? payload.text : '';
       const textoImagem = !textoBase.trim() && imagens.length ? 'Responda de acordo com a imagem que mandei.' : textoBase;
-      const texto = [prefixoInstrucoes + textoImagem,
+      const textoDaFala = [textoImagem,
         contexto.bloco ? `\n\n${contexto.bloco}` : '',
         pdfs ? `\n\n${pdfs}` : '', peca, blocoMencoes].join('');
+      const chaveDaSessao = chaveNotaDaSessao(serverId);
+      if (prefixoInstrucoes) prefixoArmadoPorSessao.add(chaveDaSessao);
+      const texto = prefixoInstrucoes ? markTutorPrompt(prefixoInstrucoes, textoDaFala) : textoDaFala;
       registrarReal('prompt', `${texto.slice(0, 60)} [imagens=${imagens.length} refs=${contexto.bloco ? 1 : 0} pdfs=${pdfs ? 1 : 0}]`);
       const modelos = await lerCatalogoTutor().catch(() => []);
       const selecao = await selecaoCorrenteTutor(modelos).catch(() => null);
@@ -19918,6 +19993,7 @@ function criarMetodosTutor(deps) {
       const aceito = resposta.status === 200 && item && (item.type === 'user' || item.role === 'user');
       if (!aceito) {
         tradutorTutor.recusar();
+        if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
         return {sent: false, retryable: true, error: `O tutor recusou a mensagem (HTTP ${resposta.status}).`, ...(fatosPassividade ? {passivity: fatosPassividade} : {})};
       }
       contextosEnviados.set(serverId, contexto.chave);
@@ -20104,7 +20180,7 @@ function criarMetodosTutor(deps) {
         registrarReal('exportChat', `mensagens da sessão HTTP ${resposta?.status ?? 'erro de rede'}`);
         throw Error(rotulos.registroIndisponivel);
       }
-      const mensagens = converterHistoricoTutor(resposta.payload);
+      const mensagens = historicoVisivelDoPayload(resposta.payload, promptPorSessao.get(chaveNotaDaSessao(String(descricao.nativeSessionId || ''))) || '');
       const fatos = typeof deps.fatosExportacao === 'function' ? deps.fatosExportacao() : {cursoId: '', cursoNome: ''};
       const cursoNome = String(fatos.cursoNome || '') || String(fatos.cursoId || '') || rotulos.fallbackCourse;
       const agora = new Date();
@@ -20245,10 +20321,13 @@ function criarMetodosTutor(deps) {
       }
       await garantirMcpNaPasta(pasta, String(descricao.path || ''));
       const prefixoInstrucoes = await sincronizarPromptTutor(descricao, pasta, serverId, loja);
+      const chaveDaSessao = chaveNotaDaSessao(serverId);
+      if (prefixoInstrucoes) prefixoArmadoPorSessao.add(chaveDaSessao);
       tradutorTutor.aguardarAceite();
+      const textoReenvio = anterior.text || '';
       const corpo = {
         id: idDoFioDeMensagem(''),
-        text: `${prefixoInstrucoes}${anterior.text || ''}`, resume: true,
+        text: prefixoInstrucoes ? markTutorPrompt(prefixoInstrucoes, textoReenvio) : textoReenvio, resume: true,
         ...(anterior.files?.length ? {files: anterior.files} : {}),
         ...(anterior.modelo ? {model: anterior.modelo} : {}),
       };
@@ -20256,6 +20335,7 @@ function criarMetodosTutor(deps) {
       const item = resposta.payload?.data ?? resposta.payload;
       if (resposta.status !== 200 || !item || (item.type !== 'user' && item.role !== 'user')) {
         tradutorTutor.recusar();
+        if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
         throw Error(`reenvio recusado pelo tutor (HTTP ${resposta.status})`);
       }
       ultimoTurno = {...anterior, messageId: String(item.id || corpo.id)};
@@ -24590,10 +24670,7 @@ lateral = criarLateral({
   lerLateralLegado: () => (leitorLegado
     ? leitorLegado.listarLateral()
     : Promise.resolve({mapping: {}, descriptors: {}})),
-  historicoPrincipal: async (serverId) => {
-    const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?limit=100`);
-    return converterHistoricoTutor(resposta.payload);
-  },
+  historicoPrincipal: async (serverId) => await lerHistoricoVisivelTutor(tutorHttp, serverId),
   estudoAtual: estudoDoDom,
   estudoDesligado: () => configCasca?.desk?.studyContext === false,
   nomeCurso: () => String(estadoEmMemoria.courseName || 'Estudo (B.1)'),

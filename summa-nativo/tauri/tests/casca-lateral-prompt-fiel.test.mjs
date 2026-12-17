@@ -71,6 +71,10 @@ const mcpSempreFalhoPorPasta = new Set();
 let falharInstrucoes = false;
 let limiteInstrucoesBytes = 0;
 let ocultarMaxBytesNo413 = false;
+/** @type {Map<string, Array<Record<string, any>>>} histórico que o serve fake devolve em GET /message */
+const mensagensPorSessao = new Map();
+/** @type {Set<string>} sessões cujo GET /message responde 500 (falha de leitura) */
+const falharMensagensPorSessao = new Set();
 /** @type {Array<[string, string]>} entradas antigas semeadas na próxima sessão criada */
 let sementesProximaSessao = [];
 let contadorServe = 0;
@@ -145,7 +149,10 @@ function tutorHttpFake(metodo, rota, corpoTexto) {
     const id = decodeURIComponent(casa[1]);
     const cauda = casa[2] || '';
     if (metodo === 'GET' && cauda === '') return {status: 200, payload: {data: {id}}};
-    if (metodo === 'GET' && cauda === '/message') return {status: 200, payload: {data: []}};
+    if (metodo === 'GET' && cauda === '/message') {
+      if (falharMensagensPorSessao.has(id)) return {status: 500, payload: null};
+      return {status: 200, payload: {data: mensagensPorSessao.get(id) || []}};
+    }
     if (metodo === 'POST' && cauda === '/prompt') {
       return {status: 200, payload: {data: {type: 'user', id: String(corpo?.id || 'msg_u1'), sessionID: id}}};
     }
@@ -477,6 +484,117 @@ test('canal com 413 sem maxBytes no payload: teto cai pela metade até caber (op
   } finally {
     limiteInstrucoesBytes = 0;
     ocultarMaxBytesNo413 = false;
+  }
+});
+
+test('conversa principal sem canal: prefixo marcado fiel (markTutorPrompt) e prefixArmed (opencode-adapter.cjs:393-394; tutor-prompt-text.mjs:7-8,40-42)', async () => {
+  await desk.connect('principal-prefixo-marcado');
+  falharInstrucoes = true;
+  try {
+    const nova = await desk.newSession();
+    const loja = JSON.parse(estudo.get('tutor-sessoes.json') || '{}');
+    const registro = loja.sessions.find((/** @type {any} */ s) => s.path === nova.session);
+    const ses = String(registro.nativeSessionId);
+    const marco = chamadasTutor.length;
+    const envio = await desk.prompt({text: 'oi principal sem canal'});
+    assert.equal(envio?.streaming, true);
+    const post = chamadasTutor.slice(marco).find((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho === `/api/session/${ses}/prompt`);
+    const texto = String(post?.corpo?.text || '');
+    assert.ok(texto.startsWith(`${MARCA_PROMPT_ABRE}\n${ABERTURA_PROMPT}`),
+      'sem canal, a principal usa markTutorPrompt como a fiel (opencode-adapter.cjs:393-394)');
+    const fimMarcador = `\n${MARCA_PROMPT_FECHA}\n\n`;
+    const posFecho = texto.indexOf(fimMarcador);
+    assert.ok(posFecho > `${MARCA_PROMPT_ABRE}\n${ABERTURA_PROMPT}`.length, 'o marcador fecha o prompt antes da fala');
+    const promptMarcado = texto.slice(MARCA_PROMPT_ABRE.length + 1, posFecho);
+    assert.ok(promptMarcado.includes('Você é o tutor da Summa:') && promptMarcado.includes('Além do texto, você pode oferecer:'),
+      'o prefixo leva o prompt completo da sessão principal');
+    assert.ok(texto.slice(posFecho + fimMarcador.length).endsWith('oi principal sem canal'), 'a fala do aluno fecha a mensagem');
+    await liquidarLateral(ses);
+
+    const marco2 = chamadasTutor.length;
+    const envio2 = await desk.prompt({text: 'segunda sem canal'});
+    assert.equal(envio2?.streaming, true);
+    const post2 = chamadasTutor.slice(marco2).find((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho === `/api/session/${ses}/prompt`);
+    assert.equal(String(post2?.corpo?.text || ''), 'segunda sem canal',
+      'prefixArmed fiel (opencode-adapter.cjs:393-394): o prefixo vai uma vez por bind');
+    await liquidarLateral(ses);
+  } finally {
+    falharInstrucoes = false;
+  }
+});
+
+test('leitura da conversa principal aplica visibleHistory fiel e lê prefixo antigo plano (opencode-adapter.cjs:429-431; service.cjs:294-295; tutor-prompt-text.mjs:102-129)', async () => {
+  const carga0 = await desk.connect('principal-leitura-visivel');
+  const loja = JSON.parse(estudo.get('tutor-sessoes.json') || '{}');
+  const sessao = loja.sessions.find((/** @type {any} */ s) => s.path === carga0.session);
+  const ses = String(sessao.nativeSessionId);
+  const marca = (/** @type {string} */ prompt) => `${MARCA_PROMPT_ABRE}\n${prompt}\n${MARCA_PROMPT_FECHA}\n\n`;
+  mensagensPorSessao.set(ses, [
+    {id: 'msg_p1', type: 'user', text: `${marca(`${ABERTURA_PROMPT} base marcada\n\nTUTOR.md\nperfil`)}fala marcada`},
+    {id: 'msg_p2', type: 'assistant', content: [{type: 'text', text: 'resposta principal'}]},
+    {id: 'msg_p3', type: 'user', text: `${ABERTURA_PROMPT} base antiga\n\nfala antiga`},
+    {id: 'msg_p4', type: 'user', text: `${marca(`${ABERTURA_PROMPT} base antiga\n\nTUTOR.md\nperfil`)}`},
+  ]);
+  try {
+    const antes = chamadasTutor.length;
+    const carga = await desk.openSession(`tutor/${sessao.id}`);
+    assert.ok(chamadasTutor.slice(antes).some((c) => c.metodo === 'GET' && partesDaRota(c.rota).caminho === `/api/session/${ses}/message`),
+      'a leitura da principal vem do servidor (opencode-adapter.cjs:429-431)');
+    assert.deepEqual(carga.messages.map((/** @type {any} */ m) => m.content?.[0]?.text),
+      ['fala marcada', 'resposta principal', 'fala antiga'],
+      'visibleHistory fiel tira marcador, prefixo antigo plano e bolha que era só prompt');
+  } finally {
+    mensagensPorSessao.delete(ses);
+  }
+});
+
+test('leitura do lateral vem do servidor com visibleHistory e mantém o descritor em falha (opencode-adapter.cjs:429-431; service.cjs:294-295; sidechat-engine.cjs:87-93; opencode-tutor-host.cjs:178-199)', async () => {
+  await desk.connect('leitura-lateral-servidor');
+  const envelope = '[Contexto do chat lateral]\n- conversa principal: x\n[Fim do contexto do chat lateral]\n\n';
+  const marca = (/** @type {string} */ prompt) => `${MARCA_PROMPT_ABRE}\n${prompt}\n${MARCA_PROMPT_FECHA}\n\n`;
+  const lateral = await desk.sidechatOpen({fresh: true});
+  const id = String(lateral.id);
+  assert.deepEqual(await desk.sidechatWarm({id}), {warmed: true});
+  const ses = String(descritorLateral(id).nativeSessionId);
+  const envioLocal = await desk.sidechatPrompt({id, text: 'mensagem local antiga'});
+  assert.equal(envioLocal.sent, true);
+  await liquidarLateral(ses);
+  mensagensPorSessao.set(ses, [
+    {id: 'msg_l1', type: 'user', text: `${marca(`${ABERTURA_PROMPT} base marcada\n\nTUTOR.md\nperfil`)}${envelope}fala marcada do servidor`},
+    {id: 'msg_l2', type: 'user', text: `${ABERTURA_PROMPT} base antiga\n\nfala antiga do servidor`},
+    {id: 'msg_l3', type: 'assistant', content: [{type: 'text', text: 'resposta do servidor'}]},
+  ]);
+  try {
+    const antes = chamadasTutor.length;
+    const lida = await desk.sidechatRead({id});
+    assert.ok(chamadasTutor.slice(antes).some((c) => c.metodo === 'GET' && partesDaRota(c.rota).caminho === `/api/session/${ses}/message`),
+      'a leitura do lateral busca GET /api/session/<ses>/message como a fiel (opencode-adapter.cjs:429-431)');
+    assert.deepEqual(lida.messages.map((/** @type {any} */ m) => m.content?.[0]?.text),
+      ['fala marcada do servidor', 'fala antiga do servidor', 'resposta do servidor'],
+      'visibleHistory fiel (tutor-prompt-text.mjs:102-129) e displayUserText depois; a mensagem local antiga sai');
+    assert.equal(JSON.stringify(descritorLateral(id).messages).includes('mensagem local antiga'), false,
+      'o descritor foi ressincronizado com o histórico do servidor (service.cjs:295)');
+  } finally {
+    mensagensPorSessao.delete(ses);
+  }
+
+  const lateralFalha = await desk.sidechatOpen({fresh: true});
+  const idFalha = String(lateralFalha.id);
+  assert.deepEqual(await desk.sidechatWarm({id: idFalha}), {warmed: true});
+  const sesFalha = String(descritorLateral(idFalha).nativeSessionId);
+  const envioFalha = await desk.sidechatPrompt({id: idFalha, text: 'fala local preservada'});
+  assert.equal(envioFalha.sent, true);
+  await liquidarLateral(sesFalha);
+  falharMensagensPorSessao.add(sesFalha);
+  try {
+    const antesFalha = chamadasTutor.length;
+    const lida = await desk.sidechatRead({id: idFalha});
+    assert.ok(chamadasTutor.slice(antesFalha).some((c) => c.metodo === 'GET' && partesDaRota(c.rota).caminho === `/api/session/${sesFalha}/message`),
+      'tenta a leitura do servidor antes de manter o descritor');
+    assert.deepEqual(lida.messages.map((/** @type {any} */ m) => m.content?.[0]?.text), ['fala local preservada', 'resposta sintética'],
+      'falha HTTP/lista vazia mantém o descritor, como adapter.history().catch(() => []) (service.cjs:294-295)');
+  } finally {
+    falharMensagensPorSessao.delete(sesFalha);
   }
 });
 

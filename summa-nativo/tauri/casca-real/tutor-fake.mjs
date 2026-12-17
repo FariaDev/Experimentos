@@ -17,6 +17,8 @@
    `message.part.*` de versões antigas — tipo fora daqui é ignorado e
    contado para o shim logar nomeado. */
 
+import {visibleHistory} from './src/agents/tutor-prompt-text.mjs';
+
 /** Descritor local da conversa B.3 (o papel do arquivo da conversa). */
 export const DESCRITOR_TUTOR = 'summa-nativo-b3';
 /** Id da sessão no servidor falso (fixo: o fake é idempotente pelo id). */
@@ -939,4 +941,32 @@ export function converterHistoricoTutor(payload) {
     }
   }
   return saida;
+}
+
+/**
+ * Histórico do servidor na projeção visível da fiel: `visibleHistory` depois
+ * da conversão (`opencode-adapter.cjs:429-431`, `service.cjs:294-295`;
+ * `tutor-prompt-text.mjs:102-129` tira marcador, prefixo antigo e bolha que
+ * era só prompt).
+ * @param {unknown} payload `GET /api/session/<id>/message` (`{data}` ou lista)
+ * @param {string} [prompt]
+ * @returns {Array<Record<string, unknown>>}
+ */
+export function historicoVisivelDoPayload(payload, prompt = '') {
+  return visibleHistory(converterHistoricoTutor(payload), prompt);
+}
+
+/**
+ * Lê o histórico do servidor pela rota da fiel (`opencode-adapter.cjs:429-431`)
+ * já com `visibleHistory`; falha de rede/HTTP vira lista vazia, como o
+ * `adapter.history().catch(() => [])` do serviço (`service.cjs:294-295`).
+ * @param {(metodo: string, rota: string, corpo?: unknown) => Promise<any>} tutorHttp
+ * @param {string} serverId
+ * @param {string} [prompt]
+ * @returns {Promise<Array<Record<string, unknown>>>}
+ */
+export async function lerHistoricoVisivelTutor(tutorHttp, serverId, prompt = '') {
+  const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?limit=100`).catch(() => null);
+  if (!resposta || resposta.status !== 200) return [];
+  return historicoVisivelDoPayload(resposta.payload, prompt);
 }

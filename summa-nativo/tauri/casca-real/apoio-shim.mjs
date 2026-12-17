@@ -5,8 +5,9 @@
    para ele caber no teto de linhas. Funções de fiação: quem chama entra
    por parâmetro. */
 import {providerView} from './src/opencode-providers-state.mjs';
-import {converterHistoricoTutor, idDoFioDeMensagem, MSG_COMPACTACAO_FALHOU, rotuloDataHoraTutor, tituloSessaoServidorTutor} from './tutor-fake.mjs';
+import {historicoVisivelDoPayload, idDoFioDeMensagem, lerHistoricoVisivelTutor, MSG_COMPACTACAO_FALHOU, rotuloDataHoraTutor, tituloSessaoServidorTutor} from './tutor-fake.mjs';
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
+import {markTutorPrompt} from './src/agents/tutor-prompt-text.mjs';
 import {admitirSessaoDaResposta, comporPromptTutor, garantirMcpMesaNaPasta, mensagemFalhaMcp, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
 import {lerLojaTutor} from './loja-tutor.mjs';
 
@@ -577,6 +578,14 @@ export function criarMetodosTutor(deps) {
   const mcpIndisponivelPorPasta = new Set();
   /** Estado da nota do MCP já publicado no prompt de cada sessão. */
   const mcpNotaPublicadaPorSessao = new Map();
+  /** Último estado do MCP sincronizado no prompt de cada sessão (canal ou prefixo). */
+  const mcpEstadoSincronizadoPorSessao = new Map();
+  /** Modo de instruções por sessão como o `instructionMode` fiel (`opencode-adapter.cjs:233-239`). */
+  const modoInstrucoesPorSessao = new Map();
+  /** Sessões cujo prefixo marcado já foi armado neste bind (`prefixArmed` fiel, `opencode-adapter.cjs:393-394`). */
+  const prefixoArmadoPorSessao = new Set();
+  /** Último prompt montado por sessão, para `visibleHistory` na leitura (`opencode-adapter.cjs:429-431`). */
+  const promptPorSessao = new Map();
   const chaveMcpDaPasta = (/** @type {string} */ pasta) => `${deps.geracaoServe?.() ?? 0}\0${pasta}`;
   const chaveNotaDaSessao = (/** @type {string} */ sessao) => `${deps.geracaoServe?.() ?? 0}\0${sessao}`;
   function anotarMcpDaPasta(/** @type {string} */ pasta, /** @type {any} */ desfecho) {
@@ -726,10 +735,11 @@ export function criarMetodosTutor(deps) {
   }
 
   /** As mensagens da conversa vindas do servidor (o resumo da compactação
-   *  não entra: o `normalizeHistory` fiel pula o registro — B.11/B8#6). */
+   *  não entra: o `normalizeHistory` fiel pula o registro — B.11/B8#6) na
+   *  projeção visível fiel (`visibleHistory`, `opencode-adapter.cjs:429-431`,
+   *  `service.cjs:294-295`). */
   async function historicoConvertido(serverId) {
-    const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?limit=100`).catch(() => null);
-    return resposta?.status === 200 ? converterHistoricoTutor(resposta.payload) : [];
+    return await lerHistoricoVisivelTutor(tutorHttp, serverId, promptPorSessao.get(chaveNotaDaSessao(serverId)) || '');
   }
 
   /* R8-followup: o payload de tela do connect/openSession leva as imagens
@@ -760,17 +770,31 @@ export function criarMetodosTutor(deps) {
 
   /**
    * Sincroniza o prompt do tutor antes do envio, como o `publishTutorPrompt`
-   * do adaptador fiel: publica quando a sessão ainda não foi instruída, quando
-   * a disponibilidade do MCP mudou ou quando este processo ainda não registrou
-   * a última publicação. Falha do canal devolve o prefixo para o envio.
+   * do adaptador fiel (`opencode-adapter.cjs:233-239`): publica quando a
+   * sessão ainda não foi instruída ou quando a disponibilidade do MCP mudou.
+   * Falha do canal devolve o prompt para o prefixo marcado do primeiro envio
+   * (`:393-400`, `markTutorPrompt` em `tutor-prompt-text.mjs:40-42`); o
+   * `prefixArmed` fiel arma uma vez e desarma na recusa.
    */
   async function sincronizarPromptTutor(descricao, pasta, serverId, loja) {
     const chave = chaveNotaDaSessao(serverId);
     const indisponivel = mcpIndisponivelNaPasta(pasta);
-    if (descricao.instruida && mcpNotaPublicadaPorSessao.get(chave) === indisponivel) return '';
+    const modo = modoInstrucoesPorSessao.get(chave) || '';
+    const sincronizado = descricao.instruida || modo === 'prefix';
+    if (sincronizado && mcpEstadoSincronizadoPorSessao.get(chave) === indisponivel) {
+      if (modo === 'prefix' && !prefixoArmadoPorSessao.has(chave)) return promptPorSessao.get(chave) || '';
+      return '';
+    }
     const texto = await montarPromptTutor(serverId, pasta);
+    promptPorSessao.set(chave, texto);
+    prefixoArmadoPorSessao.delete(chave);
     const publicou = await publicarInstrucoes(serverId, texto).catch(() => false);
-    if (!publicou) return `${texto}\n\n`;
+    mcpEstadoSincronizadoPorSessao.set(chave, indisponivel);
+    if (!publicou) {
+      modoInstrucoesPorSessao.set(chave, 'prefix');
+      return texto;
+    }
+    modoInstrucoesPorSessao.set(chave, 'channel');
     mcpNotaPublicadaPorSessao.set(chave, indisponivel);
     if (!descricao.instruida) {
       descricao.instruida = true;
@@ -887,9 +911,12 @@ export function criarMetodosTutor(deps) {
       const imagens = partesDeImagem(payload);
       const textoBase = typeof payload?.text === 'string' ? payload.text : '';
       const textoImagem = !textoBase.trim() && imagens.length ? 'Responda de acordo com a imagem que mandei.' : textoBase;
-      const texto = [prefixoInstrucoes + textoImagem,
+      const textoDaFala = [textoImagem,
         contexto.bloco ? `\n\n${contexto.bloco}` : '',
         pdfs ? `\n\n${pdfs}` : '', peca, blocoMencoes].join('');
+      const chaveDaSessao = chaveNotaDaSessao(serverId);
+      if (prefixoInstrucoes) prefixoArmadoPorSessao.add(chaveDaSessao);
+      const texto = prefixoInstrucoes ? markTutorPrompt(prefixoInstrucoes, textoDaFala) : textoDaFala;
       registrarReal('prompt', `${texto.slice(0, 60)} [imagens=${imagens.length} refs=${contexto.bloco ? 1 : 0} pdfs=${pdfs ? 1 : 0}]`);
       const modelos = await lerCatalogoTutor().catch(() => []);
       const selecao = await selecaoCorrenteTutor(modelos).catch(() => null);
@@ -911,6 +938,7 @@ export function criarMetodosTutor(deps) {
       const aceito = resposta.status === 200 && item && (item.type === 'user' || item.role === 'user');
       if (!aceito) {
         tradutorTutor.recusar();
+        if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
         return {sent: false, retryable: true, error: `O tutor recusou a mensagem (HTTP ${resposta.status}).`, ...(fatosPassividade ? {passivity: fatosPassividade} : {})};
       }
       contextosEnviados.set(serverId, contexto.chave);
@@ -1097,7 +1125,7 @@ export function criarMetodosTutor(deps) {
         registrarReal('exportChat', `mensagens da sessão HTTP ${resposta?.status ?? 'erro de rede'}`);
         throw Error(rotulos.registroIndisponivel);
       }
-      const mensagens = converterHistoricoTutor(resposta.payload);
+      const mensagens = historicoVisivelDoPayload(resposta.payload, promptPorSessao.get(chaveNotaDaSessao(String(descricao.nativeSessionId || ''))) || '');
       const fatos = typeof deps.fatosExportacao === 'function' ? deps.fatosExportacao() : {cursoId: '', cursoNome: ''};
       const cursoNome = String(fatos.cursoNome || '') || String(fatos.cursoId || '') || rotulos.fallbackCourse;
       const agora = new Date();
@@ -1238,10 +1266,13 @@ export function criarMetodosTutor(deps) {
       }
       await garantirMcpNaPasta(pasta, String(descricao.path || ''));
       const prefixoInstrucoes = await sincronizarPromptTutor(descricao, pasta, serverId, loja);
+      const chaveDaSessao = chaveNotaDaSessao(serverId);
+      if (prefixoInstrucoes) prefixoArmadoPorSessao.add(chaveDaSessao);
       tradutorTutor.aguardarAceite();
+      const textoReenvio = anterior.text || '';
       const corpo = {
         id: idDoFioDeMensagem(''),
-        text: `${prefixoInstrucoes}${anterior.text || ''}`, resume: true,
+        text: prefixoInstrucoes ? markTutorPrompt(prefixoInstrucoes, textoReenvio) : textoReenvio, resume: true,
         ...(anterior.files?.length ? {files: anterior.files} : {}),
         ...(anterior.modelo ? {model: anterior.modelo} : {}),
       };
@@ -1249,6 +1280,7 @@ export function criarMetodosTutor(deps) {
       const item = resposta.payload?.data ?? resposta.payload;
       if (resposta.status !== 200 || !item || (item.type !== 'user' && item.role !== 'user')) {
         tradutorTutor.recusar();
+        if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
         throw Error(`reenvio recusado pelo tutor (HTTP ${resposta.status})`);
       }
       ultimoTurno = {...anterior, messageId: String(item.id || corpo.id)};
