@@ -116,7 +116,9 @@ export function sincronizarHelperVisualCheck({origem, destino, helper}) {
   mkdirSync(pasta, {recursive: true});
   const shaOrigem = sha256DeArquivo(origemHelper);
   const registroAtual = existsSync(registro) ? readFileSync(registro, 'utf8').trim().split(/\s+/)[0] : '';
-  const executavel = existsSync(arquivo) && (statSync(arquivo).mode & 0o111) !== 0;
+  /* No Windows o NTFS não guarda bit de execução e o `mode` nunca traz 0o111:
+     exigir o bit reescrevia o helper a cada montagem (CI 50111014121). */
+  const executavel = existsSync(arquivo) && (process.platform === 'win32' || (statSync(arquivo).mode & 0o111) !== 0);
   const destinoIgual = executavel && sha256DeArquivo(arquivo) === shaOrigem;
   if (destinoIgual) {
     if (registroAtual !== shaOrigem) writeFileSync(registro, `${shaOrigem}  windows\n`);
