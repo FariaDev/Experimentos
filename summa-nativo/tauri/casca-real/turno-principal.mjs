@@ -163,6 +163,12 @@ export function criarTurnoPrincipal({invoke}) {
     /** Aguarda as gravações do turno já enfileiradas. */
     aguardar: () => cadeia,
 
+    /** Recria o estado do serviço como o `stopBridge` fiel: o dedupe de imagens marcadas nasce vazio (`service.cjs:77`). */
+    reiniciarServico() {
+      marcadas = new Set();
+      conversaDasMarcadas = '';
+    },
+
     /**
      * Aceite do envio: fala pendente, entrega aceita com estabelecimento
      * nativo e lista de turnos do motor no sidecar.

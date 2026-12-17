@@ -424,6 +424,7 @@ export async function pastaDaConversa(invoke, descricao) {
  *   idiomaUi?: () => string, idiomaTutor?: () => string,
  *   fatosExportacao?: () => {cursoId: string, cursoNome: string},
  *   capturarDisponivel?: () => boolean,
+ *   historicoCompleto?: (() => boolean) | boolean,
  *   markerizarHistorico?: (mensagens: any[], sessao: string) => Promise<any[]>}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
  */
@@ -669,12 +670,60 @@ export function criarMetodosTutor(deps) {
     return resposta?.status === 200 ? converterHistoricoTutor(resposta.payload) : [];
   }
 
-  /** `get_messages` fiel (service.cjs:294-295): servidor + marcadas; grava quando local vazio ou servidor maior/igual. */
+  /** `adapter.historyComplete !== false` fiel (`service.cjs:295`): só o histórico completo substitui o local. */
+  function historicoDaSessaoCompleto() {
+    const completo = typeof deps.historicoCompleto === 'function' ? deps.historicoCompleto() : deps.historicoCompleto;
+    return completo !== false;
+  }
+
+  const ANEXO_DA_CONVERSA_RE = /^[0-9a-f]{64}\.[a-z0-9]{1,8}$/;
+  const pastaDeAnexosDaConversa = (/** @type {any} */ descricao) =>
+    `conversations/attachments/${nomeDeConversaNativa(descricao.id).slice(0, -'.json'.length)}`;
+
+  /** `resolveMessages` fiel (`conversation-attachments.cjs:223-242`): anexo vira `data` inline; ausente/inválido vira `[imagem indisponível]`. */
+  async function resolverAnexosDaExibicao(mensagens, descricao) {
+    if (!Array.isArray(mensagens)) return mensagens;
+    let mudou = false;
+    const saida = [];
+    for (const mensagem of mensagens) {
+      if (!mensagem || typeof mensagem !== 'object' || !Array.isArray(mensagem.content)) { saida.push(mensagem); continue; }
+      let conteudoMudou = false;
+      const conteudo = [];
+      for (const parte of mensagem.content) {
+        if (!parte || typeof parte !== 'object' || parte.type !== 'image'
+          || (typeof parte.data === 'string' && parte.data)
+          || typeof parte.attachment !== 'string' || !parte.attachment) { conteudo.push(parte); continue; }
+        conteudoMudou = true;
+        let lido = null;
+        if (ANEXO_DA_CONVERSA_RE.test(parte.attachment)) {
+          lido = await invoke('casca_legado_ler_base64', {
+            relativo: `${pastaDeAnexosDaConversa(descricao)}/${parte.attachment}`,
+          }).catch(() => null);
+        }
+        if (typeof lido === 'string') {
+          conteudo.push({
+            type: 'image', data: lido,
+            mimeType: typeof parte.mimeType === 'string' && parte.mimeType ? parte.mimeType : 'image/png',
+            ...(typeof parte.source === 'string' && parte.source ? {source: parte.source} : {}),
+          });
+        } else {
+          conteudo.push({type: 'text', text: '[imagem indisponível]'});
+        }
+      }
+      if (!conteudoMudou) { saida.push(mensagem); continue; }
+      mudou = true;
+      saida.push({...mensagem, content: conteudo});
+    }
+    return mudou ? saida : mensagens;
+  }
+
+  /** `get_messages` fiel (service.cjs:294-295): servidor + marcadas; grava quando local vazio ou servidor completo maior/igual. */
   async function abrirHistoricoDaSessao(descricao, registro) {
     const brutas = await historicoConvertido(String(descricao.nativeSessionId || ''));
     const locais = Array.isArray(registro?.messages) ? registro.messages : [];
     const doServidor = reinserirPaginasMarcadas(brutas, locais);
-    const substitui = doServidor.length > 0 && (!locais.length || doServidor.length >= locais.length);
+    const substitui = doServidor.length > 0
+      && (!locais.length || (historicoDaSessaoCompleto() && doServidor.length >= locais.length));
     let marcas = Array.isArray(registro?.turnMarks) ? registro.turnMarks : [];
     if (substitui) {
       try {
@@ -682,7 +731,7 @@ export function criarMetodosTutor(deps) {
         if (atualizado) marcas = Array.isArray(atualizado.turnMarks) ? atualizado.turnMarks : [];
       } catch (erro) { registrarErroDescritor(descricao.id, erro); }
     }
-    return {historico: await historicoParaTela(substitui ? doServidor : locais, descricao.path), marcas};
+    return {historico: await historicoParaTela(substitui ? doServidor : locais, descricao), marcas};
   }
 
   /** Resolve imagens da pergunta antiga como `resolveImageParts` fiel (data inline ou anexo; ausente omite). */
@@ -714,10 +763,11 @@ export function criarMetodosTutor(deps) {
      fonte convertida — carryFrom/export/retry seguem lendo a fonte cheia
      por `historicoConvertido`, como a fiel lê o descritor. Sem a
      dependência (harnesses antigos), o payload segue como antes. */
-  async function historicoParaTela(mensagens, sessao) {
+  async function historicoParaTela(mensagens, descricao) {
+    const resolvidas = await resolverAnexosDaExibicao(mensagens, descricao);
     return typeof deps.markerizarHistorico === 'function'
-      ? await deps.markerizarHistorico(mensagens, sessao)
-      : mensagens;
+      ? await deps.markerizarHistorico(resolvidas, descricao.path)
+      : resolvidas;
   }
 
   /** Monta o prompt do tutor com a nota do MCP quando ele não conectou (`tutorPrompt` fiel). */
@@ -1064,6 +1114,7 @@ export function criarMetodosTutor(deps) {
       }
       registrarReal('openSession', 'retomada: troca a sessão corrente e relê o histórico do servidor');
       await turnoPrincipal.aguardar();
+      turnoPrincipal.reiniciarServico?.();
       await garantirTutor();
       const loja = await lerLojaSessoes();
       const alvo = typeof arquivo === 'string' ? arquivo : '';
