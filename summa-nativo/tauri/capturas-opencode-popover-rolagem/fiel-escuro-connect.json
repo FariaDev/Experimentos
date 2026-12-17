@@ -1,0 +1,17 @@
+{
+  "stateModel": null,
+  "sessions": [
+    {
+      "label": "16/12, 11:51",
+      "title": null
+    }
+  ],
+  "modelsCount": 126,
+  "provedores": {
+    "opencode-go": 32,
+    "openai": 81,
+    "meta": 6,
+    "xai": 7
+  },
+  "gratisNaLista": false
+}

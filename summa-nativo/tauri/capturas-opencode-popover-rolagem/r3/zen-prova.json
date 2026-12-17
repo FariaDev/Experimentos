@@ -1,0 +1,51 @@
+{
+  "arquivo": "capturas-opencode-popover-rolagem/r3/zen-models.json",
+  "origem": "GET https://opencode.ai/inference/v1/models gravado em 16/12/2026 antes da captura e servido aos dois lados na cópia isolada",
+  "sha256": "0438da57f6e18af0a745af3137a7e0b660a44f8779236ab165e33c30b0aee8ec",
+  "ids": 130,
+  "gratisNaResposta": [
+    "mimo-v2.6-flash-free",
+    "deepseek-v4.1-flash-free",
+    "iceman-free",
+    "nemotron-3.5-super-vl-free",
+    "jev-1.13-free",
+    "nemotron-3.5-lightning-free",
+    "hy4-flash-free",
+    "subq-savant-1.4-free",
+    "muse-ember-1.1-free",
+    "flint-v1.1-free"
+  ],
+  "antesRodada2": {
+    "claro": "fiel tinha 2 ATTR + 1 TEXTO do aviso \"Pode ter saído do plano gratuito\" em model-opt-83; porte não tinha (sem rede no isolamento)"
+  },
+  "depoisRodada3": {
+    "fielClaro": [
+      {
+        "id": "model-opt-89",
+        "title": "1 mi · raciocínio · Sem informação de privacidade · Pode ter saído do plano gratuito",
+        "aviso": true
+      }
+    ],
+    "porteClaro": [
+      {
+        "id": "model-opt-89",
+        "title": "1 mi · raciocínio · Sem informação de privacidade · Pode ter saído do plano gratuito",
+        "aviso": true
+      }
+    ],
+    "fielEscuro": [
+      {
+        "id": "model-opt-89",
+        "title": "1 mi · raciocínio · Sem informação de privacidade · Pode ter saído do plano gratuito",
+        "aviso": true
+      }
+    ],
+    "porteEscuro": [
+      {
+        "id": "model-opt-89",
+        "title": "1 mi · raciocínio · Sem informação de privacidade · Pode ter saído do plano gratuito",
+        "aviso": true
+      }
+    ]
+  }
+}
