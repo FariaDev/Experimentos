@@ -10,6 +10,7 @@
    `_attachPendingMarkedImages`, `_flushPendingMarkedImages`,
    service.cjs:97-107,146-180; marked-pages.mjs:137-145). */
 import {atualizarConversaNativa} from './loja-conversa.mjs';
+import {previaDaConversaNativa} from './anexos-conversa.mjs';
 import {anexarMensagemPendenteTurno, escreverMetadadosTurno} from './turno-sidecar.mjs';
 
 const TURNO_REFUSAO_HTTP = new Set([400, 401, 404, 409]);
@@ -53,7 +54,7 @@ function mensagemDeImagemMarcada(images, at, callId) {
 }
 
 /** @typedef {{nomeConversa: string, id: string, mensagens: Record<string, any>[],
- *   pendentes: Map<string, any[]>}} TurnoAtivo */
+ *   pendentes: Map<string, any[]>, prefixoImportado: number, previa: string}} TurnoAtivo */
 
 /** @param {any} mensagem @returns {boolean} */
 function ehMensagemDeImagemMarcada(mensagem) {
@@ -153,10 +154,19 @@ export function criarTurnoPrincipal({invoke}) {
     return vez;
   }
 
+  /** Patch de gravação das mensagens com os três campos do `onMessages` fiel (`native-persistence.cjs:55-57`). */
+  function patchDeMensagens(ativo, messages) {
+    return {
+      messages,
+      importedPrefixLength: ativo.prefixoImportado,
+      preview: previaDaConversaNativa(messages, ativo.previa),
+    };
+  }
+
   function inserirEGravar(ativo, images, at, id) {
     if (!inserirImagemMarcada(ativo.mensagens, marcadas, images, at, id)) return null;
-    const messages = ativo.mensagens.slice();
-    return enfileirar(async () => { await atualizarConversaNativa(invoke, ativo.nomeConversa, {messages}); });
+    const patch = patchDeMensagens(ativo, ativo.mensagens.slice());
+    return enfileirar(async () => { await atualizarConversaNativa(invoke, ativo.nomeConversa, patch); });
   }
 
   return {
@@ -167,7 +177,8 @@ export function criarTurnoPrincipal({invoke}) {
      * Aceite do envio: fala pendente, entrega aceita com estabelecimento
      * nativo e lista de turnos do motor no sidecar.
      * @param {{nomeConversa: string, id: string, fala: Record<string, any>,
-     *   turnos: Array<{user: string, messageId: string}>, base?: Record<string, any>[]}} entrada
+     *   turnos: Array<{user: string, messageId: string}>, base?: Record<string, any>[],
+     *   importedPrefixLength?: number, preview?: string}} entrada
      * @returns {Promise<void>}
      */
     aceitar(entrada) {
@@ -178,6 +189,9 @@ export function criarTurnoPrincipal({invoke}) {
         id: entrada.id,
         mensagens: [...base, entrada.fala],
         pendentes: new Map(),
+        prefixoImportado: Number.isInteger(entrada.importedPrefixLength) && /** @type {number} */ (entrada.importedPrefixLength) >= 0
+          ? /** @type {number} */ (entrada.importedPrefixLength) : 0,
+        previa: typeof entrada.preview === 'string' ? entrada.preview : '',
       };
       return enfileirar(async () => {
         await anexarMensagemPendenteTurno(invoke, entrada.nomeConversa, entrada.fala);
@@ -231,10 +245,10 @@ export function criarTurnoPrincipal({invoke}) {
       ativo.pendentes.clear();
       turno = null;
       const status = evento.uncertain === true ? 'uncertain' : 'settled';
-      const messages = ativo.mensagens;
+      const patch = patchDeMensagens(ativo, ativo.mensagens);
       return enfileirar(async () => {
         await escreverMetadadosTurno(invoke, ativo.nomeConversa, {delivery: {id: ativo.id, status}});
-        await atualizarConversaNativa(invoke, ativo.nomeConversa, {messages});
+        await atualizarConversaNativa(invoke, ativo.nomeConversa, patch);
       });
     },
   };

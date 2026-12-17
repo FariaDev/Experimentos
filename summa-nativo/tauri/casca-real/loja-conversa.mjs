@@ -9,13 +9,13 @@
 
 import {ehUuidConversa, nomeDescritorNativo} from './conversa-lateral.mjs';
 import {MAX_FERRAMENTA, MAX_IMAGEM_BYTES, MAX_IMAGEM_CHARS, MAX_MODELO, MAX_PARTES, MAX_TEXTO} from './leitor-mensagens.mjs';
+import {prepararPatchComAnexos} from './anexos-conversa.mjs';
 import {atualizarMarcaTurno, normalizarMarcasTurno, podarMarcasTurno} from './marcas-turno.mjs';
 import {
   TURNO_LADO_MAX_ENTREGA_ID, entregaLadoValida, turnosLadoValidos, lerLadoTurno,
   patchDoTurno, limparLadoTurno, mensagensPendentesDoLado, mensagensPendentesParaRecuperacao,
   entregaTerminalGravada, escreverMetadadosTurno,
 } from './turno-sidecar.mjs';
-
 const LOJA_CONVERSA_SCHEMA = 1;
 const LOJA_CONVERSA_MAX_BYTES = 13 * 1024 * 1024;
 const LOJA_CONVERSA_NOME_RE = /^(opencode|claude)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/;
@@ -349,6 +349,7 @@ export function aplicarPatchConversa(atual, patch) {
     } else {
       if (!p.messages.every(lcMensagemValida)) throw lcErroPatch(p.messages, 'messages', 'array de mensagens válidas|null');
       const mensagens = lcLimitarMensagens(p.messages);
+      if (next.importedPrefixLength !== undefined) next.importedPrefixLength = Math.max(0, Math.min(mensagens.length, next.importedPrefixLength - (p.messages.length - mensagens.length)));
       if (mensagens.length) next.messages = mensagens;
       else delete next.messages;
     }
@@ -456,7 +457,8 @@ export async function atualizarConversaNativa(invoke, idOuNome, patch) {
   if (!atual) throw Error(`Descritor de sessão inválido: ${nome}`);
   const lado = await lerLadoTurno(invoke, nome);
   const patchTurno = patchDoTurno(lado);
-  const next = aplicarPatchConversa(patchTurno ? {...atual, ...patchTurno} : atual, patch);
+  const preparo = await prepararPatchComAnexos(invoke, nome, patchTurno ? {...atual, ...patchTurno} : atual, patch, lcMensagemValida);
+  const next = aplicarPatchConversa(preparo.base, preparo.patch);
   await gravarConversaNativa(invoke, next);
   const pendentes = Object.hasOwn(patch, 'messages') ? null : mensagensPendentesDoLado(lado);
   await limparLadoTurno(invoke, nome);

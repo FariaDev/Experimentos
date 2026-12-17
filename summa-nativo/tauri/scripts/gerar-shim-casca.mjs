@@ -64,6 +64,7 @@ const MODULOS_EMBUTIDOS = [
   'estado-shim.mjs',
   'conversa-lateral.mjs',
   'marcas-turno.mjs',
+  'anexos-conversa.mjs',
   'turno-sidecar.mjs',
   'loja-conversa.mjs',
   'turno-principal.mjs',
