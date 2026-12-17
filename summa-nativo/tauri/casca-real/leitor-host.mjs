@@ -97,7 +97,7 @@ function criarLeitorLegado(deps) {
       if (RE_DESCRITOR_LEGADO.test(base)) nomes.add(base);
     };
     try {
-      const texto = await deps.invoke('casca_estudo_ler', {nome: 'sidechats.json'});
+      const texto = await deps.invoke('casca_lateral_antiga_ler');
       const loja = typeof texto === 'string' && texto ? JSON.parse(texto) : null;
       for (const descritor of Object.values(ehObjetoLegado(loja?.descriptors) ? loja.descriptors : {})) {
         if (!ehObjetoLegado(descritor)) continue;
@@ -107,7 +107,7 @@ function criarLeitorLegado(deps) {
           nomes.add(`opencode-${descritor.nativeId}.json`);
         }
       }
-    } catch { /* loja ausente ou ilegível: segue só com o legado */ }
+    } catch { /* loja antiga ausente ou ilegível: segue só com o legado */ }
     for (const rel of await listarPasta('sidechats')) {
       if (rel.split('/').length !== 2 || !/^sc-[0-9a-f-]{36}\.json$/.test(baseDeRelativo(rel))) continue;
       const texto = await lerTexto(rel);
@@ -294,6 +294,7 @@ function criarLeitorLegado(deps) {
         }
         /** @type {Record<string, Record<string, any>>} */
         const descriptors = {};
+        const vivos = new Set();
         for (const rel of rels) {
           const base = baseDeRelativo(rel);
           if (rel.split('/').length !== 2 || !/^sc-[0-9a-f-]{36}\.json$/.test(base)) continue;
@@ -301,6 +302,13 @@ function criarLeitorLegado(deps) {
           const descritor = analisarDescritorLateral(await lerTexto(rel), id);
           if (!descritor) {
             deps.registrar?.('leitorLegadoLateral', `${rel} corrompido: pulado`);
+            continue;
+          }
+          /* Loja viva do porte em `sidechats/` (mesmo caminho da fiel):
+             `mainSession` é `tutor/<uuid>`/`legado:...`, não o caminho
+             absoluto antigo da 1.5.3 — fica para o store lateral, não aqui. */
+          if (!/^(\/|[A-Za-z]:[\\/]|\\\\)/.test(textoLegado(descritor.mainSession))) {
+            vivos.add(id);
             continue;
           }
           const reescrever = (/** @type {string} */ caminho) => {
@@ -330,6 +338,9 @@ function criarLeitorLegado(deps) {
             }
           }
           descriptors[id] = {...descritor, legado: true, ...(retomadaLegada ? {retomadaLegada} : {})};
+        }
+        for (const [sessao, id] of Object.entries(mapping)) {
+          if (vivos.has(id)) delete mapping[sessao];
         }
         return {mapping, descriptors};
       })();

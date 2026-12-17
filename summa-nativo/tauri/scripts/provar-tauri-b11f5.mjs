@@ -13,7 +13,7 @@
    estrutura (a foto sai antes do despejo, como no b6).
    Uso: node scripts/provar-tauri-b11f5.mjs <lado|detach|passividade> <claro|escuro> */
 import {spawn, execFile} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, readdirSync} from 'node:fs';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -200,8 +200,10 @@ async function esperarLiquidaçao() {
       if (/aviso de passividade visível/.test(`${lerDeskLog()}\n${log.join('')}`)) return true;
     } else {
       try {
-        const loja = JSON.parse(readFileSync(path.join(runtime, 'estudo', 'sidechats.json'), 'utf8'));
-        const descritores = Object.values(loja.descriptors || {});
+        const pasta = path.join(runtime, 'sidechats');
+        const descritores = readdirSync(pasta)
+          .filter((nome) => /^sc-[0-9a-f-]{36}\.json$/.test(nome))
+          .map((nome) => JSON.parse(readFileSync(path.join(pasta, nome), 'utf8')));
         const pronto = descritores.some((/** @type {any} */ d) => Array.isArray(d.messages) && d.messages.length >= 2);
         const soltado = cenario !== 'detach' || /clique de soltar/.test(`${lerDeskLog()}\n${log.join('')}`);
         /* A loja grava a resposta antes de o renderer pintar o fim do
@@ -248,9 +250,9 @@ try {
   }
   /* A intendência do lateral fica no arquivo isolado para conferência. */
   try {
-    const loja = JSON.parse(readFileSync(path.join(runtime, 'estudo', 'sidechats.json'), 'utf8'));
-    for (const descritor of Object.values(loja.descriptors || {})) {
-      const d = /** @type {any} */ (descritor);
+    const pasta = path.join(runtime, 'sidechats');
+    for (const nome of readdirSync(pasta).filter((n) => /^sc-[0-9a-f-]{36}\.json$/.test(n))) {
+      const d = /** @type {any} */ (JSON.parse(readFileSync(path.join(pasta, nome), 'utf8')));
       /** @type {any} */
       let nativo = {};
       try { nativo = JSON.parse(readFileSync(String(d.claude || ''), 'utf8')); } catch { /* descritor nativo ausente */ }

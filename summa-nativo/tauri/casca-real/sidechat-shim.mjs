@@ -6,7 +6,8 @@ import {comporPromptTutor, garantirMcpMesaNaPasta, mensagemFalhaMcp, registrarMc
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
 import {ehUuidTutor, uuidDeterministicoDe} from './loja-tutor.mjs';
 import {markTutorPrompt, visibleHistory} from './src/agents/tutor-prompt-text.mjs';
-import {analisarDescritorNativo, criarDescritorNativo, ehUuidConversa, lateralDoDisco, lateralParaDisco, montarDescritorLateralFiel, nomeDeCaminhoNativo, nomeDescritorNativo, nativoDeLateralAntigo, previaDeMensagens} from './conversa-lateral.mjs';
+import {analisarDescritorNativo, criarDescritorNativo, ehUuidConversa, lateralDoDisco, montarDescritorLateralFiel, nomeDeCaminhoNativo, nomeDescritorNativo, nativoDeLateralAntigo, previaDeMensagens} from './conversa-lateral.mjs';
+import {gravarDescritorLateral, gravarIndiceLateral, lerLojaAntiga, lerLojaLateral, maiorNumeroSessaoLateral, removerLojaAntiga, validarIndiceLateral} from './loja-lateral.mjs';
 
 /* Chat lateral do porte (B.11 fatia 5): o manager da 1.5.3
    (`desk/sidechat-manager.cjs` + `desk/sidechat-store.cjs` +
@@ -28,7 +29,6 @@ const MAX_DIALOGOS = 32;
 const MAX_ID_MENSAGEM = 200;
 const MAX_MENSAGENS = 5000;
 const MAX_BYTES_MENSAGENS = 12 * 1024 * 1024;
-const NOME_LOJA = 'sidechats.json';
 export const CONTEXT_START = '[Contexto do chat lateral]';
 const CONTEXT_END = '[Fim do contexto do chat lateral]';
 export const CONTEXT_END_MARKER = `\n${CONTEXT_END}\n\n`;
@@ -205,8 +205,8 @@ export function refsLimpasLateral(raw, t) {
 
 /**
  * O manager do chat lateral do porte. Deps por parâmetro: o transporte foi o
- * mesmo do tutor principal (`tutorHttp` sobre o fake), a loja é um arquivo de
- * estudo (`sidechats.json`, descritores + índice por conversa principal) e os
+ * mesmo do tutor principal (`tutorHttp` sobre o fake), a loja é a da fiel
+ * (`sidechats/sc-<uuid>.json` + `sidechats/index.json`) e os
  * cartões reusam a fábrica B.7 com a sessão forçada no escopo do lateral.
  * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>,
@@ -346,25 +346,61 @@ export function criarLateral(deps) {
 
   async function carregarLoja() {
     if (loja) return loja;
-    /** @type {any} */
-    let bruto = null;
-    try {
-      const texto = await deps.invoke('casca_estudo_ler', {nome: NOME_LOJA});
-      bruto = typeof texto === 'string' && texto ? JSON.parse(texto) : null;
-    } catch { bruto = null; }
-    loja = {
-      mapping: ehObjetoLateral(bruto?.mapping) ? bruto.mapping : {},
-      descriptors: ehObjetoLateral(bruto?.descriptors) ? bruto.descriptors : {},
-      counter: Number.isSafeInteger(bruto?.counter) && bruto.counter >= 0 ? bruto.counter : 0,
-    };
-    let migrou = false;
-    for (const [id, descritor] of Object.entries(loja.descriptors)) {
-      if (!ehObjetoLateral(descritor)) continue;
-      const resultado = await normalizarDescritorLateralLegado(descritor);
-      loja.descriptors[id] = resultado.descritor;
-      if (resultado.mudou) migrou = true;
+    const nova = await lerLojaLateral(deps.invoke);
+    /** @type {Record<string, any>} */
+    let descriptors = nova.descriptors;
+    /** @type {Record<string, string>} */
+    let mapping = nova.mapping;
+    const textoAntigo = await lerLojaAntiga(deps.invoke);
+    if (textoAntigo) {
+      /** @type {any} */
+      let antiga = null;
+      try { antiga = JSON.parse(textoAntigo); } catch { antiga = null; }
+      if (ehObjetoLateral(antiga)) {
+        const antigos = ehObjetoLateral(antiga.descriptors) ? antiga.descriptors : {};
+        const mappingAntigo = validarIndiceLateral(JSON.stringify({version: 1, mapping: ehObjetoLateral(antiga.mapping) ? antiga.mapping : {}}));
+        /** @type {Record<string, any>} */
+        const normalizados = {};
+        let todosOk = true;
+        for (const [id, descritor] of Object.entries(antigos)) {
+          if (!ehObjetoLateral(descritor)) continue;
+          const resultado = await normalizarDescritorLateralLegado(descritor);
+          normalizados[id] = resultado.descritor;
+          if (resultado.falhou) todosOk = false;
+        }
+        const mesclados = {...descriptors, ...normalizados};
+        const mappingMesclado = {...mapping, ...mappingAntigo};
+        if (todosOk) {
+          let gravouDescritores = true;
+          for (const descritor of Object.values(normalizados)) {
+            try { await gravarDescritorLateral(deps.invoke, descritor); }
+            catch (erro) {
+              gravouDescritores = false;
+              deps.registrarChamada('sidechatMigrar', `descritor lateral ${String(descritor?.id || '?')}: ${erro}`);
+              break;
+            }
+          }
+          let gravouIndice = false;
+          if (gravouDescritores) {
+            try { await gravarIndiceLateral(deps.invoke, mappingMesclado); gravouIndice = true; }
+            catch (erro) { deps.registrarChamada('sidechatMigrar', `índice lateral: ${erro}`); }
+          }
+          if (gravouIndice) await removerLojaAntiga(deps.invoke);
+        } else {
+          deps.registrarChamada('sidechatMigrar', 'loja antiga mantida: descritor nativo não migrou');
+        }
+        descriptors = mesclados;
+        mapping = mappingMesclado;
+      } else {
+        deps.registrarChamada('sidechatMigrar', 'sidechats.json antigo ilegível: preservado no disco');
+      }
     }
-    if (migrou) await gravarLoja();
+    loja = {mapping, descriptors, counter: 0};
+    for (const descritor of Object.values(loja.descriptors)) {
+      if (!ehObjetoLateral(descritor) || typeof descritor.nativePath !== 'string' || !descritor.nativePath) continue;
+      await nativoDe(descritor);
+    }
+    loja.counter = maiorNumeroSessaoLateral(nativos);
     return loja;
   }
 
@@ -372,15 +408,14 @@ export function criarLateral(deps) {
    *  (`sidechat-store.cjs`) e o caminho nativo em `nativePath` (disco:
    *  `claude`). A entrada antiga do porte com descritor nativo embutido
    *  (`nativeId`/`nativeSessionId`/`serverId`/`model`) migra uma vez para
-   *  `conversations/opencode-<uuid>.json` e persiste a loja já migrada. */
+   *  `conversations/opencode-<uuid>.json` e o descritor lateral vai para
+   *  `sidechats/sc-<uuid>.json`. */
   async function normalizarDescritorLateralLegado(descritor) {
     const embutido = ['nativeId', 'nativeSessionId', 'serverId', 'registroId', 'model']
       .some((campo) => Object.hasOwn(descritor, campo));
     const jaFiel = typeof descritor.claude === 'string' && descritor.claude && !embutido;
-    if (jaFiel) {
-      const descritorFiel = lateralDoDisco(descritor);
-      if (!nativos.has(descritorFiel.id) && descritorFiel.nativePath) await nativoDe(descritorFiel);
-      return {descritor: descritorFiel, mudou: false};
+    if (jaFiel || (descritor.engine === 'pi' && typeof descritor.session === 'string' && descritor.session && !embutido)) {
+      return {descritor: lateralDoDisco(descritor), falhou: false};
     }
     const nativeId = ehUuidConversa(descritor.nativeId)
       ? descritor.nativeId
@@ -396,22 +431,11 @@ export function criarLateral(deps) {
     }
     if (!caminho) {
       nativos.set(descritor.id, nativo);
-      return {descritor, nativo, mudou: false};
+      return {descritor, falhou: true};
     }
     const descritorFiel = montarDescritorLateralFiel({...lateralDoDisco(descritor), nativePath: caminho});
     nativos.set(descritorFiel.id, nativo);
-    return {descritor: descritorFiel, nativo, mudou: true};
-  }
-
-  async function gravarLoja() {
-    if (!loja) return;
-    try {
-      const descriptors = Object.fromEntries(Object.entries(loja.descriptors)
-        .map(([id, descritor]) => [id, ehObjetoLateral(descritor) ? lateralParaDisco(descritor) : descritor]));
-      await deps.invoke('casca_estudo_gravar', {nome: NOME_LOJA, texto: `${JSON.stringify({...loja, descriptors})}\n`});
-    } catch (erro) {
-      deps.registrarChamada('sidechatGravar', `loja do lateral não gravou: ${erro}`);
-    }
+    return {descritor: descritorFiel, falhou: false};
   }
 
   /** @param {any} descritor @returns {Record<string, any> | null} */
@@ -514,17 +538,18 @@ export function criarLateral(deps) {
   async function salvarDescritor(descritor) {
     /* Descritor legado não adotado é somente-leitura: gravar a loja do porte
        com ele viraria cópia própria silenciosa. O adotado já nasceu sem a
-       marca `legado` e persiste só em `sidechats.json`. */
+       marca `legado` e persiste em `sidechats/sc-<uuid>.json`. */
     if (descritor.legado === true) return;
     descritor.updatedAt = agora();
     if (loja) loja.descriptors[descritor.id] = descritor;
     await sincronizarNativo(descritor);
-    await gravarLoja();
+    try { await gravarDescritorLateral(deps.invoke, descritor); }
+    catch (erro) { deps.registrarChamada('sidechatGravar', `descritor lateral ${String(descritor?.id || '?')}: ${erro}`); }
   }
 
   /**
    * Adoção do lateral legado retomável (decisão A, espelho do `connectSide`
-   * fiel): cópia única na loja própria `sidechats.json` com o descritor
+   * fiel): cópia única na loja própria `sidechats/sc-<uuid>.json` com o descritor
    * nativo próprio em `conversations/opencode-<uuid>.json` (o `ses_` legado,
    * o modelo e as mensagens vão para lá). Daqui em diante a loja própria é a
    * fonte viva — o arquivo legado (lateral e nativo) fica byte a byte
@@ -580,7 +605,10 @@ export function criarLateral(deps) {
       loja.descriptors[adotado.id] = adotado;
       const ctx = deps.sessaoPrincipal();
       if (!loja.mapping[ctx.path] || loja.mapping[ctx.path] === adotado.id) loja.mapping[ctx.path] = adotado.id;
-      await gravarLoja();
+      try { await gravarDescritorLateral(deps.invoke, adotado); }
+      catch (erro) { deps.registrarChamada('sidechatGravar', `descritor lateral ${adotado.id}: ${erro}`); }
+      try { await gravarIndiceLateral(deps.invoke, loja.mapping); }
+      catch (erro) { deps.registrarChamada('sidechatGravar', `índice lateral: ${erro}`); }
     }
     deps.registrarReal('sidechatLegadoRetomada', `lateral ${adotado.id} adotado da 1.5.3 (${ses ? `ses ${ses}` : 'sem ses_ no descritor; id cunhado no canal'}) na loja própria`);
     return adotado;
@@ -833,7 +861,6 @@ export function criarLateral(deps) {
       if (idSessao && idSessao !== nativo.nativeSessionId) {
         nativo.nativeSessionId = idSessao;
         await gravarNativo(descritor, nativo);
-        await gravarLoja();
       }
       serverId = String(nativo.nativeSessionId || idSessao || '');
       sessoesProntas.add(serverId);
@@ -1242,7 +1269,10 @@ export function criarLateral(deps) {
       nativos.set(descritor.id, nativo);
       loja.descriptors[descritor.id] = descritor;
       loja.mapping[ctx.path] = descritor.id;
-      await gravarLoja();
+      try { await gravarDescritorLateral(deps.invoke, descritor); }
+      catch (erro) { deps.registrarChamada('sidechatGravar', `descritor lateral ${descritor.id}: ${erro}`); }
+      try { await gravarIndiceLateral(deps.invoke, loja.mapping); }
+      catch (erro) { deps.registrarChamada('sidechatGravar', `índice lateral: ${erro}`); }
       const entrada = novaEntrada(descritor);
       ativar(entrada);
       deps.registrarReal('sidechatOpen', `lateral ${descritor.id} criado com o contexto copiado`);

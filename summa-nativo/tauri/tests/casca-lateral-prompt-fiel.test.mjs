@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
+import {lerLateralDoMapa, tratarComandoLateral} from './ajuda-loja-lateral.mjs';
 import {instrucoesCompletasTutor, montarInstrucoesTutor} from '../casca-real/instrucoes-tutor.mjs';
 import {lerHistoricoVisivelTutor} from '../casca-real/tutor-fake.mjs';
 
@@ -217,6 +218,7 @@ async function invokeFake(comando, args = {}) {
   if (comando === 'casca_tutor_http') return tutorHttpFake(String(args.metodo || ''), String(args.rota || ''), args.corpo ?? null);
   if (comando === 'casca_estudo_ler') return estudo.get(args.nome) ?? null;
   if (comando === 'casca_estudo_gravar') { estudo.set(args.nome, args.texto); return undefined; }
+  if (comando.startsWith('casca_lateral_')) return tratarComandoLateral(comando, args, {mapa: estudo});
   if (comando === 'casca_conversa_ler') return conversas.get(String(args.nome)) ?? null;
   if (comando === 'casca_conversa_gravar') {
     conversas.set(String(args.nome), String(args.texto));
@@ -282,7 +284,7 @@ async function liquidarLateral(/** @type {string} */ sessao) {
 
 /** @param {string} id @returns {any} */
 const descritorLateral = (id) => {
-  const descritor = JSON.parse(estudo.get('sidechats.json') || '{}').descriptors?.[id];
+  const descritor = lerLateralDoMapa(estudo, id);
   if (!descritor) return descritor;
   const nativo = JSON.parse(conversas.get(path.basename(String(descritor.claude || ''))) || '{}');
   return {...descritor, ...nativo, nativeId: nativo.id, messages: descritor.messages};

@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
+import {lerLojaLateralDoMapa, tratarComandoLateral} from './ajuda-loja-lateral.mjs';
 
 const dirBase = fs.mkdtempSync(path.join(os.tmpdir(), 'casca-descritor-fiel-'));
 const RAIZ_WORKSPACES = path.join(dirBase, 'runtime', 'opencode-workspaces');
@@ -144,6 +145,7 @@ async function invokeFake(comando, args = {}) {
     fs.writeFileSync(arquivo, String(args.texto));
     return arquivo;
   }
+  if (comando.startsWith('casca_lateral_')) return tratarComandoLateral(comando, args, {mapa: estudo});
   if (comando === 'casca_legado_listar') {
     return [...legadoVirtual.keys()].filter((rel) => rel.startsWith(`${args.pasta}/`)).sort();
   }
@@ -176,7 +178,7 @@ function emitirSseTutorSettled() {
 test.after(() => fs.rmSync(dirBase, {recursive: true, force: true}));
 
 const lojaTutor = () => JSON.parse(estudo.get('tutor-sessoes.json') || '{}');
-const lojaLateral = () => JSON.parse(estudo.get('sidechats.json') || '{}');
+const lojaLateral = () => lerLojaLateralDoMapa(estudo);
 
 test('conversa nova: id UUID do descritor, nativeSessionId ses_ à parte, pasta = UUID', async () => {
   const carga = await desk.connect('identidade-descritor');

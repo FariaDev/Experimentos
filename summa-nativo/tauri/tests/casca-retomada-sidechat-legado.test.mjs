@@ -21,6 +21,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {ehRetomavelLateralLegado} from '../casca-real/leitor-legado.mjs';
 import {criarLateral} from '../casca-real/sidechat-shim.mjs';
+import {lerIndiceLateralDoMapa, lerLateralDoMapa, tratarComandoLateral} from './ajuda-loja-lateral.mjs';
 
 const U_MAIN = '22222222-2222-4222-8222-222222222222';
 const U_SL = '55555555-5555-4555-8555-555555555555';
@@ -227,6 +228,7 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_tutor_http') return tutorHttpFake(String(args.metodo || ''), String(args.rota || ''), args.corpo ?? null);
     if (comando === 'casca_estudo_ler') return estudoVirtual.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { estudoVirtual.set(args.nome, args.texto); return undefined; }
+    if (comando.startsWith('casca_lateral_')) return tratarComandoLateral(comando, args, {mapa: estudoVirtual, base: '/tmp/casca-teste-retomada-lateral'});
     if (comando === 'casca_conversa_ler') return conversasProprias.get(String(args.nome)) ?? null;
     if (comando === 'casca_conversa_gravar') {
       conversasProprias.set(String(args.nome), String(args.texto));
@@ -253,7 +255,7 @@ const copiaDe = (mapa) => new Map(mapa);
 /** Lojas alteradas entre duas cópias do FS próprio (nome → antes/depois difere). */
 const lojasMudadas = (/** @type {Map<string, string>} */ antes) => {
   const nomes = new Set([...antes.keys(), ...estudoVirtual.keys()]);
-  return [...nomes].filter((nome) => antes.get(nome) !== estudoVirtual.get(nome));
+  return [...nomes].filter((nome) => antes.get(nome) !== estudoVirtual.get(nome)).sort();
 };
 
 test('abrir o lateral legado retomável adota na loja própria com o ses_ do nativo', async () => {
@@ -266,9 +268,8 @@ test('abrir o lateral legado retomável adota na loja própria com o ses_ do nat
   assert.deepEqual(carga.messages.map((/** @type {any} */ m) => m.content[0].text),
     ['Me ajude com fração', 'Claro, vamos por partes.'], 'histórico antigo sem o envelope, como hoje');
   assert.ok(!servidorSessoes.has(SES_LATERAL), 'abrir não sobe o canal no servidor');
-  const loja = JSON.parse(estudoVirtual.get('sidechats.json') || '{}');
-  const adotado = loja.descriptors?.[SC1];
-  assert.ok(adotado, 'descritor adotado mora em sidechats.json');
+  const adotado = lerLateralDoMapa(estudoVirtual, SC1);
+  assert.ok(adotado, 'descritor adotado mora em sidechats/sc-<uuid>.json');
   assert.equal(Object.hasOwn(adotado, 'serverId'), false);
   assert.equal(Object.hasOwn(adotado, 'nativeId'), false);
   assert.equal(Object.hasOwn(adotado, 'nativeSessionId'), false);
@@ -278,8 +279,8 @@ test('abrir o lateral legado retomável adota na loja própria com o ses_ do nat
   assert.equal(nativoAdotado.id, U_SL, 'descritor nativo próprio com o record.id UUID da fiel');
   assert.equal(nativoAdotado.nativeSessionId, SES_LATERAL, 'o ses_ do nativo fica no descritor nativo');
   assert.equal(adotado.claude, `/tmp/casca-teste-retomada-lateral/conversations/opencode-${U_SL}.json`);
-  assert.equal(loja.mapping?.[`legado:${arqMain}`], SC1);
-  assert.deepEqual(lojasMudadas(aposAbrirPrincipal), ['sidechats.json'], 'só a loja própria do lateral mudou');
+  assert.equal(lerIndiceLateralDoMapa(estudoVirtual)?.mapping?.[`legado:${arqMain}`], SC1);
+  assert.deepEqual(lojasMudadas(aposAbrirPrincipal), [`sidechats/${SC1}.json`, 'sidechats/index.json'].sort(), 'só a loja própria do lateral mudou');
   assert.deepEqual(hashLegado(), hashesAntes, 'arquivos legados byte a byte intactos na adoção');
 });
 
@@ -309,10 +310,10 @@ test('aquecer e enviar no lateral adotado: GET 404 → POST mesmo id, turno pers
   const lida = await desk.sidechatRead({id: SC1});
   assert.deepEqual(lida.messages.map((/** @type {any} */ m) => m.content[0].text),
     ['Me ajude com fração', 'Claro, vamos por partes.', 'continua daí'], 'antigo + novo, sem duplicar');
-  const loja = JSON.parse(estudoVirtual.get('sidechats.json') || '{}');
-  assert.equal(loja.descriptors?.[SC1]?.messages?.length, 3, 'turno persistido na loja própria');
-  assert.equal(loja.descriptors?.[SC1]?.delivery?.status, 'accepted');
-  assert.deepEqual(lojasMudadas(aposAquecer), ['sidechats.json'], 'envio só escreve a loja própria');
+  const descritor1 = lerLateralDoMapa(estudoVirtual, SC1);
+  assert.equal(descritor1?.messages?.length, 3, 'turno persistido na loja própria');
+  assert.equal(descritor1?.delivery?.status, 'accepted');
+  assert.deepEqual(lojasMudadas(aposAquecer), [`sidechats/${SC1}.json`], 'envio só escreve o descritor do lateral');
   assert.deepEqual(hashLegado(), hashesAntes, 'legado byte a byte intacto depois do envio');
 });
 
@@ -323,8 +324,7 @@ test('lateral opencode não estabelecido adota e aquece com ses cunhado', async 
   const lida2 = await desk.sidechatRead({id: SC2});
   assert.equal(lida2.messages[0].content[0].text, 'pergunta sem resposta', 'leitura histórica preservada');
   assert.deepEqual(await desk.sidechatWarm({id: SC2}), {warmed: true}, 'aquecer o não estabelecido sobe o canal, como na fiel');
-  const loja = JSON.parse(estudoVirtual.get('sidechats.json') || '{}');
-  const adotado2 = loja.descriptors?.[SC2];
+  const adotado2 = lerLateralDoMapa(estudoVirtual, SC2);
   assert.ok(adotado2, 'lateral não estabelecido adotado na loja própria');
   assert.equal(adotado2.legado, undefined, 'adotado não é somente leitura');
   assert.equal(adotado2.legadoRaiz, undefined);
@@ -351,9 +351,8 @@ test('laterais pi e claude legados seguem somente leitura e nada criam', async (
   assert.equal(recusado4.sent, false, 'lateral claude legado segue somente leitura');
   assert.match(String(recusado4.error || ''), /somente leitura/i);
   assert.equal(servidorSessoes.size, sessoesAntes, 'nenhuma sessão criada para os somente leitura');
-  const loja = JSON.parse(estudoVirtual.get('sidechats.json') || '{}');
   for (const id of [SC3, SC4]) {
-    assert.equal(loja.descriptors?.[id], undefined, `${id} não foi adotado nem copiado`);
+    assert.equal(lerLateralDoMapa(estudoVirtual, id), null, `${id} não foi adotado nem copiado`);
   }
   assert.deepEqual(hashLegado(), hashesAntes, 'leituras e recusas não tocaram o legado');
 });
@@ -385,6 +384,7 @@ async function montarLateralDireto(opcoes = {}) {
     invoke: async (comando, args = {}) => {
       if (comando === 'casca_estudo_ler') return arquivos.get(args.nome) ?? null;
       if (comando === 'casca_estudo_gravar') { arquivos.set(String(args.nome), String(args.texto)); return null; }
+      if (comando.startsWith('casca_lateral_')) return tratarComandoLateral(comando, args, {mapa: arquivos});
       if (comando === 'casca_conversa_ler') return arquivos.get(`conversations/${args.nome}`) ?? null;
       if (comando === 'casca_conversa_gravar') {
         arquivos.set(`conversations/${args.nome}`, String(args.texto));
@@ -457,22 +457,22 @@ test('adotado: turno SSE entra no histórico e persiste; salvar e modelo funcion
   const lida = await lateral.metodos.sidechatRead({id: SC1});
   assert.deepEqual(lida.messages.map((/** @type {any} */ m) => m.content[0].text),
     ['Me ajude com fração', 'Claro, vamos por partes.', 'e agora?', 'Resposta nova do lateral.']);
-  let loja = JSON.parse(arquivos.get('sidechats.json') || '{}');
-  assert.equal(loja.descriptors?.[SC1]?.messages?.length, 4, 'resposta do SSE persistida na loja própria');
-  assert.equal(loja.descriptors?.[SC1]?.delivery?.status, 'settled');
+  let descritor = lerLateralDoMapa(arquivos, SC1);
+  assert.equal(descritor?.messages?.length, 4, 'resposta do SSE persistida na loja própria');
+  assert.equal(descritor?.delivery?.status, 'settled');
 
   const salvo = await lateral.metodos.sidechatSave({id: SC1, draft: 'rascunho novo'});
   assert.deepEqual(salvo, {ok: true, draft: 'rascunho novo'});
   const trocado = await lateral.metodos.sidechatSetModel({id: SC1, model: {id: 'm2', provider: 'opencode'}});
   assert.equal(trocado.model, 'opencode/m2');
-  loja = JSON.parse(arquivos.get('sidechats.json') || '{}');
-  assert.equal(loja.descriptors?.[SC1]?.draft, 'rascunho novo');
-  assert.equal(Object.hasOwn(loja.descriptors?.[SC1] || {}, 'model'), false);
-  assert.equal(Object.hasOwn(loja.descriptors?.[SC1] || {}, 'nativeSessionId'), false);
+  descritor = lerLateralDoMapa(arquivos, SC1);
+  assert.equal(descritor?.draft, 'rascunho novo');
+  assert.equal(Object.hasOwn(descritor || {}, 'model'), false);
+  assert.equal(Object.hasOwn(descritor || {}, 'nativeSessionId'), false);
   const nativo = JSON.parse(arquivos.get(`conversations/opencode-${U_SL}.json`) || '{}');
   assert.equal(nativo.model, 'opencode/m2', 'modelo gravado no descritor nativo');
   assert.equal(nativo.nativeSessionId, SES_LATERAL, 'vínculo com o ses_ legado mantido no descritor nativo');
-  assert.equal(Object.hasOwn(loja.descriptors?.[SC1] || {}, 'serverId'), false);
+  assert.equal(Object.hasOwn(descritor || {}, 'serverId'), false);
 });
 
 test('adotado sem ses_: servidor cunha o id, prompt adota e persiste, turno assenta', async () => {
@@ -500,9 +500,9 @@ test('adotado sem ses_: servidor cunha o id, prompt adota e persiste, turno asse
   const lida = await lateral.metodos.sidechatRead({id: SC2});
   assert.deepEqual(lida.messages.map((/** @type {any} */ m) => m.content[0].text),
     ['pergunta sem resposta', 'continua?', 'Resposta do lateral não estabelecido.']);
-  const loja = JSON.parse(arquivos.get('sidechats.json') || '{}');
-  assert.equal(loja.descriptors?.[SC2]?.messages?.length, 3, 'antigo + turno assentado na loja própria');
+  const descritor2 = lerLateralDoMapa(arquivos, SC2);
+  assert.equal(descritor2?.messages?.length, 3, 'antigo + turno assentado na loja própria');
   const nativoDepois = JSON.parse(arquivos.get(`conversations/opencode-${U_SL2}.json`) || '{}');
   assert.equal(nativoDepois.nativeSessionId, serverId, 'vínculo cunhado mantido no descritor nativo');
-  assert.equal(Object.hasOwn(loja.descriptors?.[SC2] || {}, 'legadoRaiz'), false);
+  assert.equal(Object.hasOwn(descritor2 || {}, 'legadoRaiz'), false);
 });

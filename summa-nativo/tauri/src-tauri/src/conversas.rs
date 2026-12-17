@@ -13,7 +13,7 @@ use crate::config::{gravar_atomico, ler_bytes_com_retry};
 pub const MAX_CONVERSA_BYTES: usize = 13 * 1024 * 1024;
 const PASTA_CONVERSAS: &str = "conversations";
 
-fn uuid_valido(texto: &str) -> bool {
+pub(crate) fn uuid_valido(texto: &str) -> bool {
     if texto.len() != 36 {
         return false;
     }

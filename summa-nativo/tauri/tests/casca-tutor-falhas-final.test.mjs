@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {createI18n, parseMessage} from '../casca-real/src/i18n.mjs';
 import {criarLateral} from '../casca-real/sidechat-shim.mjs';
+import {tratarComandoLateral} from './ajuda-loja-lateral.mjs';
 import {
   MSG_MODELO_INDISPONIVEL, MSG_MODELO_TROCADO,
   classificarRespostaHttp, ehRecusaHttp,
@@ -173,9 +174,20 @@ test('classificação HTTP é uma só e o side chat segue refused/uncertain da f
       if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-tutor-pasta/${args.id}`;
       if (comando === 'casca_estudo_ler') return arquivos.get(args.nome) ?? null;
       if (comando === 'casca_estudo_gravar') { arquivos.set(String(args.nome), String(args.texto)); return null; }
+      if (comando === 'casca_conversa_ler') return arquivos.get(`conversations/${args.nome}`) ?? null;
+      if (comando === 'casca_conversa_gravar') {
+        arquivos.set(`conversations/${args.nome}`, String(args.texto));
+        return `/tmp/casca/conversations/${args.nome}`;
+      }
+      if (comando.startsWith('casca_lateral_')) return tratarComandoLateral(comando, args, {mapa: arquivos});
       return null;
     },
     tutorHttp: async (/** @type {string} */ metodo, /** @type {string} */ rota, /** @type {any} */ corpo) => {
+      if (metodo === 'GET' && rota.startsWith('/api/mcp')) return {status: 200, payload: {data: [{name: 'mesa', status: {status: 'connected'}}]}};
+      if (metodo === 'PUT' && rota.startsWith('/api/experimental/mcp')) return {status: 200, payload: {data: {}}};
+      if (metodo === 'GET' && rota.includes('/instructions/entries')) return {status: 200, payload: {data: []}};
+      if (metodo === 'PUT' && rota.includes('/instructions/entries')) return {status: 204, payload: null};
+      if (metodo === 'DELETE') return {status: 204, payload: null};
       if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: corpo?.id || 'ses_side_1'}}};
       if (metodo === 'POST' && rota.endsWith('/prompt')) {
         if (statusResposta !== 200) return {status: statusResposta, payload: null};

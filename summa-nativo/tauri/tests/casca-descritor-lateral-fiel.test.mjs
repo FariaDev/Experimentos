@@ -15,6 +15,7 @@ import path from 'node:path';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarLateral} from '../casca-real/sidechat-shim.mjs';
+import {lerIndiceLateralDoMapa, lerLateralDoMapa, tratarComandoLateral} from './ajuda-loja-lateral.mjs';
 
 const dirBase = fs.mkdtempSync(path.join(os.tmpdir(), 'casca-descritor-lateral-'));
 const CONVERSAS = path.join(dirBase, 'conversations');
@@ -116,6 +117,7 @@ async function invokeFake(comando, args = {}) {
     fs.writeFileSync(arquivo, String(args.texto));
     return arquivo;
   }
+  if (comando.startsWith('casca_lateral_')) return tratarComandoLateral(comando, args, {mapa: estudo});
   if (comando === 'casca_legado_listar') return [];
   if (comando === 'casca_legado_ler' || comando === 'casca_legado_ler_base64') return null;
   return undefined;
@@ -133,14 +135,16 @@ await desk.init();
 
 test.after(() => fs.rmSync(dirBase, {recursive: true, force: true}));
 
-const lojaLateral = () => JSON.parse(estudo.get('sidechats.json') || '{}');
 
 test('lateral novo grava conversations/opencode-<uuid>.json igual ao da fiel e a entrada só com os campos da fiel', async () => {
   await desk.connect('descritor-lateral-novo');
   const lateral = await desk.sidechatOpen({fresh: true, refs: []});
   const id = String(lateral.id);
-  const entrada = lojaLateral().descriptors?.[id];
+  const entrada = lerLateralDoMapa(estudo, id);
   assert.ok(entrada, 'lateral na loja própria');
+  const indice = lerIndiceLateralDoMapa(estudo);
+  assert.equal(indice?.version, 1);
+  assert.deepEqual(Object.values(indice?.mapping || {}), [id], 'índice em sidechats/index.json aponta a sessão principal para o lateral');
   assert.deepEqual(Object.keys(entrada), CAMPOS_LATERAL, 'entrada do lateral com os campos (e ordem) do descritor lateral fiel');
   for (const campo of ['nativeId', 'nativeSessionId', 'serverId', 'registroId', 'model']) {
     assert.equal(Object.hasOwn(entrada, campo), false, `${campo} não fica embutido na entrada do lateral`);
@@ -170,7 +174,7 @@ test('lateral novo grava conversations/opencode-<uuid>.json igual ao da fiel e a
   assert.deepEqual(await desk.sidechatWarm({id}), {warmed: true});
   const nativoAquecido = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
   assert.match(String(nativoAquecido.nativeSessionId), /^ses_servidor_\d+$/, 'ses_ cunhado pelo servidor gravado no descritor nativo');
-  assert.equal(lojaLateral().descriptors?.[id]?.nativeSessionId, undefined, 'entrada do lateral continua sem nativeSessionId');
+  assert.equal(lerLateralDoMapa(estudo, id)?.nativeSessionId, undefined, 'entrada do lateral continua sem nativeSessionId');
   const pasta = path.join(RAIZ_WORKSPACES, idNativo);
   assert.ok(fs.existsSync(pasta), `pasta da conversa = opencode-workspaces/<record.id>: ${pasta}`);
   const post = chamadas.slice(antes).find((c) => c.metodo === 'POST' && c.rota === '/api/session');
@@ -180,7 +184,7 @@ test('lateral novo grava conversations/opencode-<uuid>.json igual ao da fiel e a
   const trocado = await desk.sidechatSetModel({id, model: {id: 'm2', provider: 'opencode'}});
   assert.equal(trocado.model, 'opencode/m2');
   assert.equal(JSON.parse(fs.readFileSync(arquivo, 'utf8')).model, 'opencode/m2', 'modelo gravado no descritor nativo');
-  assert.equal(Object.hasOwn(lojaLateral().descriptors?.[id] || {}, 'model'), false);
+  assert.equal(Object.hasOwn(lerLateralDoMapa(estudo, id) || {}, 'model'), false);
 
   const envio = await desk.sidechatPrompt({id, text: 'me ajude com fração'});
   assert.equal(envio.sent, true, JSON.stringify(envio));
@@ -192,8 +196,8 @@ test('lateral novo grava conversations/opencode-<uuid>.json igual ao da fiel e a
   const falaGravada = nativoDepois.messages.find((m) => m.role === 'user')?.content?.[0]?.text || '';
   assert.equal(nativoDepois.preview, falaGravada.slice(0, 160), 'prévia = primeira fala do aluno, como previewOf fiel');
   assert.equal(nativoDepois.model, 'opencode/m2', 'modelo continua no descritor nativo');
-  assert.equal(lojaLateral().descriptors?.[id]?.delivery?.status, 'accepted');
-  assert.equal(Object.hasOwn(lojaLateral().descriptors?.[id] || {}, 'model'), false, 'modelo mora no descritor nativo');
+  assert.equal(lerLateralDoMapa(estudo, id)?.delivery?.status, 'accepted');
+  assert.equal(Object.hasOwn(lerLateralDoMapa(estudo, id) || {}, 'model'), false, 'modelo mora no descritor nativo');
 
   const conversas = await desk.conversations();
   assert.equal(conversas.some((linha) => String(linha?.path || linha?.id || '').includes(nome)),
@@ -222,6 +226,7 @@ function montarLateralDireto({estudoMapa, legadoMapa = new Map(), modelo = 'open
     }
     if (comando === 'casca_tutor_pasta_conversa') return path.join(RAIZ_WORKSPACES, String(args.id));
     if (comando === 'casca_mesa_registro') return {command: ['mesa'], environment: {}};
+    if (comando.startsWith('casca_lateral_')) return tratarComandoLateral(comando, args, {mapa: estudoMapa});
     if (comando === 'casca_legado_listar') return [...legadoMapa.keys()].filter((rel) => rel.startsWith(`${args.pasta}/`)).sort();
     if (comando === 'casca_legado_ler') return legadoMapa.get(args.relativo) ?? null;
     if (comando === 'casca_legado_ler_base64') {
@@ -284,7 +289,9 @@ test('lateral antigo do porte (descritor embutido) migra uma vez, idempotente, e
   assert.equal(lido.model, 'opencode/modelo-antigo', 'modelo lido do descritor nativo migrado');
   assert.equal(lido.draft, 'rascunho antigo');
 
-  const entrada = JSON.parse(estudoMapa.get('sidechats.json') || '{}').descriptors?.[SC_ANTIGO];
+  const entrada = lerLateralDoMapa(estudoMapa, SC_ANTIGO);
+  assert.ok(entrada, 'descritor migrado em sidechats/sc-<uuid>.json');
+  assert.equal(estudoMapa.has('sidechats.json'), false, 'loja antiga removida após migrar');
   assert.deepEqual(Object.keys(entrada), CAMPOS_LATERAL, 'entrada migrada só com os campos da fiel');
   for (const campo of ['nativeId', 'nativeSessionId', 'serverId', 'registroId', 'model']) {
     assert.equal(Object.hasOwn(entrada, campo), false, `${campo} removido da entrada`);
@@ -302,13 +309,15 @@ test('lateral antigo do porte (descritor embutido) migra uma vez, idempotente, e
   assert.equal(nativo.started, T(3));
 
   /* Idempotência: nova instância relê a loja migrada sem reescrever nada. */
-  const textoLoja = estudoMapa.get('sidechats.json');
+  const textoDescritor = estudoMapa.get(`sidechats/${SC_ANTIGO}.json`);
+  const textoIndice = estudoMapa.get('sidechats/index.json');
   const textoNativo = fs.readFileSync(arquivo, 'utf8');
   const segunda = montarLateralDireto({estudoMapa});
   const reaberto = await segunda.lateral.metodos.sidechatRead({id: SC_ANTIGO});
   assert.deepEqual(reaberto.messages.map((m) => m.content[0].text), ['fala antiga do lateral', 'resposta antiga']);
   assert.equal(reaberto.model, 'opencode/modelo-antigo');
-  assert.equal(estudoMapa.get('sidechats.json'), textoLoja, 'segunda leitura não reescreve a loja migrada');
+  assert.equal(estudoMapa.get(`sidechats/${SC_ANTIGO}.json`), textoDescritor, 'segunda leitura não reescreve o descritor migrado');
+  assert.equal(estudoMapa.get('sidechats/index.json'), textoIndice, 'segunda leitura não reescreve o índice migrado');
   assert.equal(fs.readFileSync(arquivo, 'utf8'), textoNativo, 'segunda leitura não reescreve o descritor nativo');
   assert.equal(fs.readdirSync(CONVERSAS).filter((nome) => nome.startsWith(`opencode-${U_ANTIGO}`)).length, 1, 'uma migração só');
 
@@ -380,6 +389,7 @@ test('lateral legado da fiel continua abrindo e adota descritor nativo próprio 
       }
       if (comando === 'casca_tutor_pasta_conversa') return path.join(RAIZ_WORKSPACES, String(args.id));
       if (comando === 'casca_mesa_registro') return {command: ['mesa'], environment: {}};
+      if (comando.startsWith('casca_lateral_')) return tratarComandoLateral(comando, args, {mapa: estudoMapa});
       return null;
     },
     tutorHttp: async (/** @type {string} */ metodo, /** @type {string} */ rota, /** @type {any} */ corpo) =>
@@ -397,7 +407,7 @@ test('lateral legado da fiel continua abrindo e adota descritor nativo próprio 
   assert.equal(aberta.id, SC);
   assert.equal(aberta.model, 'opencode/modelo-lateral');
   assert.deepEqual(aberta.messages.map((m) => m.content[0].text), ['Me ajude com fração', 'Claro, vamos por partes.']);
-  const entrada = JSON.parse(estudoMapa.get('sidechats.json') || '{}').descriptors?.[SC];
+  const entrada = lerLateralDoMapa(estudoMapa, SC);
   assert.ok(entrada, 'lateral legado adotado na loja própria');
   assert.deepEqual(Object.keys(entrada), CAMPOS_LATERAL);
   assert.equal(entrada.legado, undefined);
