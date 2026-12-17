@@ -6,11 +6,12 @@
    TMPDIR e LEARNING_DESK_RUNTIME próprios; guarda de isolamento em todo
    lançamento. Uso: node scripts/capturar-153-fullscreen.mjs <claro|escuro> <destino.png> */
 import {spawn, execFile, execFileSync} from 'node:child_process';
-import {mkdirSync, writeFileSync, existsSync, cpSync, rmSync, readdirSync} from 'node:fs';
-import {createRequire} from 'node:module';
+import {existsSync, rmSync} from 'node:fs';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -29,79 +30,23 @@ const iso = criarBaseIsolada('capturar-153-b7');
 const PROVA_TAURI = path.join(BASE, 'virgem');
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const CURSO_ID = 'curso-b1';
+const FIXTURE_DIR = process.env.B7_FIXTURE_DIR || PROVA_TAURI;
+const CAMINHO_ESTADO = path.join(RAIZ_SCRIPTS, '..', 'capturas', `estado-fullscreen-${tema}.json`);
+let estadoMontado = null;
 
 if (!existsSync(BINARIO)) throw new Error(`Electron da fiel 1.5.3 não achado em ${BINARIO} (ref153 sem node_modules? instale antes)`);
 if (!existsSync(path.join(PROVA_TAURI, 'livros'))) throw new Error(`semente da prova Tauri não achada em ${PROVA_TAURI} (rode antes: provar-tauri-b7.mjs tinta/livros com B7_SEED_DIR=${PROVA_TAURI})`);
 
-/** Plano sintético idêntico ao semeado na casca Tauri (estudo-shim planoSemeado). */
-function planoSemeado() {
-  const d = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return {
-    tasks: [
-      {id: 'tarefa-b7-1', text: 'Ler o capítulo 1 do livro sintético', done: true, pdf: '', page: 1},
-      {id: 'tarefa-b7-2', text: 'Fazer o exercício 1.2 (f(3))', done: false, pdf: '', page: 3},
-      {id: 'tarefa-b7-3', text: 'Revisar limites e continuidade', done: false, pdf: '', page: 2},
-    ],
-    notes: 'Plano sintético da prova B.7.',
-    exams: [{id: 'prova-b7-1', date: `${d.getFullYear()}-${mm}-${dd}`, name: 'Simulado sintético B.7'}],
-    examDismissedOn: '',
-  };
-}
-
 function semearRuntime() {
   rmSync(RUNTIME, {recursive: true, force: true});
-  const pastaCurso = path.join(RUNTIME, 'Estudo (B.1)');
-  mkdirSync(path.join(RUNTIME, 'config'), {recursive: true});
-  mkdirSync(pastaCurso, {recursive: true});
-  mkdirSync(path.join(RUNTIME, 'home'), {recursive: true});
-  mkdirSync(path.join(RUNTIME, 'tmp'), {recursive: true});
-  // Mesmas lojas sintéticas da prova Tauri, nos caminhos que o host 1.5.3 lê:
-  // livros/ na raiz do runtime; review/schedule/annotations idem (nomes do host).
-  cpSync(path.join(PROVA_TAURI, 'livros'), path.join(RUNTIME, 'livros'), {recursive: true});
-  // study-stats.json: o porte guarda em estudo/, a fiel lê na raiz do
-  // runtime (statistics.cjs) — a cópia para a raiz fecha o par da F3.
-  for (const nome of ['review.json', 'review-schedule.json', 'pdf-notes.json', 'study-stats.json']) {
-    const origem = path.join(PROVA_TAURI, 'estudo', nome);
-    if (existsSync(origem)) cpSync(origem, path.join(RUNTIME, nome));
-  }
-  const pastaNotas = path.join(PROVA_TAURI, 'Notas');
-  if (existsSync(pastaNotas)) {
-    for (const nome of readdirSync(pastaNotas)) {
-      if (nome.endsWith('.md')) cpSync(path.join(pastaNotas, nome), path.join(pastaCurso, nome));
-    }
-  }
-  const config = {
-    vaultPath: RUNTIME,
-    courses: [{
-      id: CURSO_ID, name: 'Estudo (B.1)', path: pastaCurso, folder: pastaCurso, workspaceId: CURSO_ID,
-      live: {structure: [{id: 'leitura-1', label: 'Enunciado', type: 'pdf'}]},
-    }],
-    desk: {panels: {[CURSO_ID]: [
-      {label: 'Enunciado', toggle: 'Formulário'},
-    ]}},
-  };
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
-  const conversations = createRequire(path.join(REF_DESK, 'package.json'))('./src/agents/conversations.cjs');
-  const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: CURSO_ID, engine: 'opencode'});
-  const desk = {
-    courseId: CURSO_ID, session: sessao,
-    // O plano mora na raiz do desk.json (`live.state.studyPlan`), no topo do
-    // estado do curso (`courseStates[cid].studyPlan`) e o renderer o lê de
-    // `data.state.studyPlan` ao abrir a matéria — semeio nos três lugares.
-    studyPlan: planoSemeado(),
-    courseStates: {[CURSO_ID]: {session: sessao, sessions: [{path: sessao}], studyPlan: planoSemeado(), state: {studyPlan: planoSemeado()}}},
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    uiLanguage: 'pt-BR',
-    pdfs: [],
-    // Bounds 1100x700 fixos (mesmo mecanismo da F1: a fiel lê `bounds` do
-    // desk.json; o porte lê o espelho `janela-limites.json`).
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  estadoMontado = montarEstadoTravado('mesa-limpa', {
+    lado: 'fiel', raiz: RUNTIME, tema, instanteMs,
+    cursoId: CURSO_ID, nomeCurso: 'Estudo (B.1)', pastaCurso: 'Estudo (B.1)', vaultPath: RUNTIME,
     bounds: {x: 40, y: 50, width: 1100, height: 700},
-    releaseNotesSeen: '1.5.3',
-  };
-  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
-  writeFileSync(path.join(RUNTIME, 'estado.json'), `${JSON.stringify({theme: desk.theme, uiLanguage: 'pt-BR', bounds: desk.bounds, releaseNotesSeen: '1.5.3'}, null, 2)}\n`);
+    fixture: {livros: path.join(FIXTURE_DIR, 'livros'), notas: FIXTURE_DIR},
+  });
+  console.log(`estado travado fullscreen: hash=${estadoMontado.hash}`);
 }
 
 class ClienteCdp {
@@ -363,6 +308,7 @@ try {
   if (!process.env.FS_SO_MENUBAR) {
     await capturarJanela(filho.pid, DESTINO);
     console.log(`captura salva: ${DESTINO} (tema ${tema})`);
+    gravarEstadoLado({estado: 'mesa-limpa', lado: 'fiel', raiz: RUNTIME, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
   }
 } finally {
   await derrubar();

@@ -15,6 +15,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -93,10 +95,21 @@ mkdirSync(BASE, {recursive: true});
 writeFileSync(PDF_SINTETICO, gerarPdfSintetico());
 
 const runtime = path.join(BASE, `casca-${tema}`);
+const CAMINHO_ESTADO = path.join(RAIZ, 'capturas', `estado-fullscreen-${tema}.json`);
+const FIXTURE_DIR = process.env.B7_FIXTURE_DIR || VIRGEM;
 const iso = criarBaseIsolada('provar-tauri-b11f4');
+let estadoMontado = null;
 rmSync(runtime, {recursive: true, force: true});
-if (existsSync(VIRGEM)) cpSync(VIRGEM, runtime, {recursive: true});
-else mkdirSync(runtime, {recursive: true});
+const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+estadoMontado = montarEstadoTravado('mesa-limpa', {
+  lado: 'porte', raiz: runtime, tema, instanteMs,
+  cursoId: 'curso-b1', nomeCurso: 'Estudo (B.1)', pastaCurso: 'Estudo (B.1)',
+  bounds: {x: 40, y: 50, width: 1100, height: 700},
+  fixture: existsSync(path.join(FIXTURE_DIR, 'livros'))
+    ? {livros: path.join(FIXTURE_DIR, 'livros'), notas: FIXTURE_DIR}
+    : undefined,
+});
+console.log(`estado travado fullscreen: hash=${estadoMontado.hash}`);
 
 const homeIso = path.join(BASE, `home-${tema}`);
 const ambiente = ambienteIsolado(iso, {
@@ -192,6 +205,7 @@ try {
     if (/,1100,700$/.test(geoFs)) throw new Error(`fullscreen não engatou em 3 tentativas (geometria seguiu 1100x700): ${geoFs}`);
     await fotografarTela(path.join(SAIDA, `casca-b11f4-tela-fullscreen-${tema}.png`));
     await fotografarJanela(filho.pid, path.join(SAIDA, `casca-b11f4-fullscreen-${tema}.png`));
+    gravarEstadoLado({estado: 'mesa-limpa', lado: 'porte', raiz: runtime, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
   }
 } finally {
   await derrubar();

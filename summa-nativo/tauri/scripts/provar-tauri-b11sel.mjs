@@ -16,6 +16,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -36,6 +38,8 @@ const RUNTIME = path.join(PROVA, `tauri-${TEMA}`, 'casca');
 const iso = criarBaseIsolada('provar-tauri-b11sel');
 const HOME_PROVA = path.join(PROVA, `home-tauri-${TEMA}`);
 const DESK_LOG = path.join(RUNTIME, 'desk.log');
+const CAMINHO_ESTADO = path.join(CAPTURAS, `estado-${TEMA}.json`);
+let estadoMontado = null;
 const OBSERVACAO = 'rever o teorema desta pagina';
 const ORIGEM = '(livro-outline.pdf, p. 1)';
 
@@ -45,29 +49,21 @@ const resumo = (/** @type {unknown} */ valor) => JSON.stringify(valor)?.slice(0,
 function semearRuntime() {
   rmSync(RUNTIME, {recursive: true, force: true});
   rmSync(HOME_PROVA, {recursive: true, force: true});
-  const curso = path.join(RUNTIME, 'curso-b1');
-  mkdirSync(path.join(curso, 'material'), {recursive: true});
-  mkdirSync(path.join(RUNTIME, 'estudo'), {recursive: true});
   mkdirSync(HOME_PROVA, {recursive: true});
-  writeFileSync(path.join(curso, 'material/livro-outline.pdf'), gerarPdfComOutline());
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify({
-    vaultPath: '', runtimePath: RUNTIME, piPath: '', claudePath: '', xournalPath: '',
-    opencodePath: FAKE,
-    courses: [{id: 'curso-b1', name: 'Curso B11 Sel', path: curso, color: '#graphite'}],
-    hiddenCourses: [],
-  }, null, 1)}\n`);
-  writeFileSync(path.join(RUNTIME, 'estado.json'), `${JSON.stringify({
-    theme: TEMA_NOME, releaseNotesSeen: '1.5.3', pdfSplit: 0.5, chatWidth: 390, passivityNotice: true,
-    /* Recaptura B.11 (padrão da fatia curta): mesmos bounds do lado fiel
-       (1191×763 lógicos em 69,49 → 2382×1526 px); a semente antiga de
-       janela-limites 1600×803 nascia maior que a fiel e o par saía
-       2382×1526 × 3200×1606. Janela em x positivo (69): com x=-420
-       (fatia 15) o arrasto caía fora das telas e nunca selecionava. */
+  const pdfAula = path.join(RUNTIME, 'curso-b1/material/livro-outline.pdf');
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  estadoMontado = montarEstadoTravado('mesa-limpa', {
+    lado: 'porte', raiz: RUNTIME, tema: TEMA, instanteMs,
+    cursoId: 'curso-b1', nomeCurso: 'Curso B11 Sel', pastaCurso: 'curso-b1', opencodePath: FAKE,
     bounds: {x: 69, y: 49, width: 1191, height: 763},
-  }, null, 1)}\n`);
-  /* Escopo virgem alinhado dos dois lados: a lista vazia pré-semeada
-     impede a nota sintética da B.7 no porte (ver RESULTADO). */
-  writeFileSync(path.join(RUNTIME, 'estudo/pdf-notes.json'), '{"curso-b1": []}\n');
+    extrasEstado: {passivityNotice: true, pdfs: [{
+      path: pdfAula, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, cursoId: 'curso-b1',
+    }]},
+    pdfNotes: '{"curso-b1": []}\n',
+  });
+  mkdirSync(path.dirname(pdfAula), {recursive: true});
+  writeFileSync(pdfAula, gerarPdfComOutline());
+  console.log(`estado travado B11sel: hash=${estadoMontado.hash}`);
 }
 
 function prepararApp() {
@@ -312,6 +308,7 @@ async function boot1() {
     console.log(`PRONTA linha=${resumo(pronta.linha)} zoom=${pronta.zoom} inner=${pronta.innerW}x${pronta.innerH}`);
     await esperar(600);
     fotografar(pid, `tauri-${TEMA}-antes.png`);
+    gravarEstadoLado({estado: 'mesa-limpa', lado: 'porte', raiz: RUNTIME, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
     const payloadSelecao = await tentarAtePayload('arrastar seleção', 'sel-botao', deslocamento,
       () => arrastarSelecao(pid, pronta.linha, pronta.innerW, pronta.innerH));
     console.log(`SELECAO ${resumo(payloadSelecao)}`);

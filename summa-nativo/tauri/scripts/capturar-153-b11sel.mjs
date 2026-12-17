@@ -16,6 +16,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -35,6 +37,8 @@ const RUNTIME = path.join(APP_ROOT, 'runtime');
 const HOME_PROVA = path.join(APP_ROOT, 'home');
 const iso = criarBaseIsolada('capturar-153-b11sel');
 const PDF_AULA = path.join(RUNTIME, 'curso-b1/livro-outline.pdf');
+const CAMINHO_ESTADO = path.join(CAPTURAS, `estado-${TEMA}.json`);
+let estadoMontado = null;
 const OBSERVACAO = 'rever o teorema desta pagina';
 const ORIGEM = '(livro-outline.pdf, p. 1)';
 
@@ -62,42 +66,21 @@ function prepararCopia() {
 function semearRuntime() {
   rmSync(RUNTIME, {recursive: true, force: true});
   rmSync(HOME_PROVA, {recursive: true, force: true});
-  const curso = path.join(RUNTIME, 'curso-b1');
-  mkdirSync(path.join(curso, 'material'), {recursive: true});
   mkdirSync(HOME_PROVA, {recursive: true});
-  writeFileSync(PDF_AULA, gerarPdfComOutline());
-  /* Semente no formato da fiel (o mesmo da fatia 15): o `validPdf` do
-     host só aceita caminho da biblioteca varrida a partir do config. */
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify({
-    vaultPath: '', runtimePath: RUNTIME, piPath: '', claudePath: '', xournalPath: '',
-    opencodePath: FAKE,
-    courses: [{id: 'curso-b1', name: 'Curso B11 Sel', path: curso, color: '#graphite'}],
-    hiddenCourses: [],
-  }, null, 1)}\n`);
-  /* A fiel lê desk.json (boot-host.mts): só tema/avisos ali, SEM pdfs —
-     com pdfs no desk.json o renderer restaura o painel antes do
-     initialData popular o `allowed` e o host recusa (err.pdf.pick,
-     medido nas duas tentativas desta fatia). O painel abre pelo PDF
-     preferido da biblioteca, como na fatia 15. O espelho em
-     estado.json mantém o formato das fatias anteriores. */
-  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify({
-    theme: TEMA_NOME, chatWidth: 390, pdfSplit: 0.5, passivityNotice: true,
-    releaseNotesSeen: '1.5.3',
-    /* Recaptura B.11 (padrão da fatia curta): bounds completos iguais aos
-       do porte (1191×763 lógicos → 2382×1526 px), senão o par sai em
-       tamanhos diferentes e o item não fecha no PARIDADE. */
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  estadoMontado = montarEstadoTravado('mesa-limpa', {
+    lado: 'fiel', raiz: RUNTIME, tema: TEMA, instanteMs,
+    nomeCurso: 'Curso B11 Sel', pastaCurso: 'curso-b1', vaultPath: '', opencodePath: FAKE,
     bounds: {x: 69, y: 49, width: 1191, height: 763},
-  }, null, 1)}\n`);
-  writeFileSync(path.join(RUNTIME, 'estado.json'), `${JSON.stringify({
-    theme: TEMA_NOME, chatWidth: 390, pdfSplit: 0.5, passivityNotice: true,
-    pdfs: [{
-      path: PDF_AULA, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false,
-      cursoId: 'curso-b1',
-    }],
-    releaseNotesSeen: '1.5.3',
-  }, null, 1)}\n`);
-  /* Escopo virgem alinhado dos dois lados (impede a semente da B.7 no porte). */
-  writeFileSync(path.join(RUNTIME, 'pdf-notes.json'), '{"curso-b1": []}\n');
+    extrasDesk: {chatWidth: 390, pdfSplit: 0.5, passivityNotice: true},
+    extrasEstado: {chatWidth: 390, pdfSplit: 0.5, passivityNotice: true, pdfs: [{
+      path: PDF_AULA, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, cursoId: 'curso-b1',
+    }]},
+    pdfNotes: '{"curso-b1": []}\n',
+  });
+  mkdirSync(path.dirname(PDF_AULA), {recursive: true});
+  writeFileSync(PDF_AULA, gerarPdfComOutline());
+  console.log(`estado travado B11sel: hash=${estadoMontado.hash}`);
 }
 
 /* ---- CDP mínimo (só leitura de DOM + reserva de clique nomeada) ---- */
@@ -452,6 +435,7 @@ async function boot1() {
     console.log(`PRONTA linha=${resumo(pronta.linha)} zoom=${pronta.zoom}`);
     await esperar(600);
     fotografar(sessao.pid, `153-${TEMA}-antes.png`);
+    gravarEstadoLado({estado: 'mesa-limpa', lado: 'fiel', raiz: RUNTIME, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
     const selecionado = await selecionarLinha(sessao, pronta);
     console.log(`SELECAO botao=${resumo(selecionado.botao)} texto=${resumo(selecionado.selecao)}`);
     vereditos.selecao = true;

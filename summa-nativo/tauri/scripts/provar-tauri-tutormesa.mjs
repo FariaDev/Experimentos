@@ -15,6 +15,8 @@ import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {montarEstadoTravado} from './semente-estado-travado.mjs';
+import {gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -29,7 +31,6 @@ const BUNDLE = path.join(
 );
 const APP_PRONTA = process.env.SUMMA_TUTORMESA_APP || '';
 const BIN = path.join(APP_PRONTA || APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');
-const VIRGEM = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b7-prova/virgem');
 const RESPOSTA = readFileSync(path.join(RAIZ_PORT, 'capturas-tutor-mesa-correcao', 'resposta-markdown.md'), 'utf8');
 const SENTINELA = 'sentinela-tutormesa-correcao';
 
@@ -68,41 +69,19 @@ if (APP_PRONTA) {
 mkdirSync(BASE, {recursive: true});
 
 const runtime = path.join(BASE, `casca-mesa-${tema}`);
+const CAMINHO_ESTADO = path.join(BASE, `estado-${tema}.json`);
 const iso = criarBaseIsolada('provar-tauri-tutormesa');
+let estadoMontado = null;
 rmSync(runtime, {recursive: true, force: true});
-if (existsSync(VIRGEM)) cpSync(VIRGEM, runtime, {recursive: true});
-else mkdirSync(runtime, {recursive: true});
-
-/* Travamento da semente: bounds da fiel, caminhos do runtime próprio
-   e sessão do tutor estável e datada antes do clique. */
-{
-  const caminhoEstado = path.join(runtime, 'estado.json');
-  const estado = JSON.parse(readFileSync(caminhoEstado, 'utf8'));
-  estado.study = {title: 'Lista de teste — limites', xopp: ''};
-  estado.passivityNotice = true;
-  estado.bounds = {x: 40, y: 50, width: 1190, height: 763};
-  writeFileSync(path.join(runtime, 'janela-limites.json'),
-    `${JSON.stringify({x: 40, y: 50, width: 1190, height: 763})}\n`);
-  writeFileSync(caminhoEstado, `${JSON.stringify(estado)}\n`);
-  const caminhoConfig = path.join(runtime, 'config.json');
-  const config = JSON.parse(readFileSync(caminhoConfig, 'utf8'));
-  config.runtimePath = runtime;
-  config.opencodePath = '';
-  for (const curso of config.courses || []) {
-    curso.path = path.join(runtime, 'curso-b1');
-    curso.folder = curso.path;
-  }
-  writeFileSync(caminhoConfig, `${JSON.stringify(config, null, 2)}\n`);
-  mkdirSync(path.join(runtime, 'estudo'), {recursive: true});
-  writeFileSync(path.join(runtime, 'estudo', 'tutor-sessoes.json'), `${JSON.stringify({
-    counter: 1, current: 'ses_local_1',
-    sessions: [{
-      id: 'ses_local_1', path: 'tutor/ses_local_1', label: '15/12, 12:00', preview: '',
-      started: 1797346800000, engine: 'opencode', origin: 'mesa', model: '', instruida: false,
-    }],
-    selecao: null, resumos: {},
-  })}\n`);
-}
+const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || 1797346800000;
+estadoMontado = montarEstadoTravado('mesa-limpa', {
+  lado: 'porte', raiz: runtime, tema, instanteMs,
+  cursoId: 'curso-b1', nomeCurso: 'Estudo (B.1)', pastaCurso: 'curso-b1',
+  bounds: {x: 40, y: 50, width: 1190, height: 763},
+  rotuloSessao: '15/12, 12:00',
+  extrasEstado: {study: {title: 'Lista de teste — limites', xopp: ''}, passivityNotice: true},
+});
+console.log(`estado travado tutormesa: hash=${estadoMontado.hash}`);
 
 /* A cópia do virgem traz desk.log e kept de provas antigas — sem
    limpar, a espera dos marcos casa com o log velho. */
@@ -207,6 +186,7 @@ try {
   await esperar(700);
   const destinoPng = process.env.TUTORMESA_PNG || path.join(BASE, `porte-tutormesa-${tema}.png`);
   await fotografarJanela(filho.pid, destinoPng);
+  gravarEstadoLado({estado: 'mesa-limpa', lado: 'porte', raiz: runtime, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
   let pbpaste = '';
   try {
     pbpaste = String((await execFileP('pbpaste', [])).stdout);

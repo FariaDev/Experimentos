@@ -15,6 +15,8 @@ import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -43,39 +45,25 @@ const PECA_SINTETICA = {
   roteiro: 'function (k, e) { var v = k.vetor("v", [3, 1, 4, 1, 5]); k.linha(1, "comeca no indice 0"); v.marcar(0, "atual"); k.linha(3, "achou o 5 no indice 4"); v.marcar(4, "achado"); }',
 };
 
+const CAMINHO_ESTADO = path.join(CAPTURAS, `estado-${tema}.json`);
+let estadoMontado = null;
+
 /** @returns {Promise<{sessao: string, id: string, version: number}>} */
 async function semearRuntime() {
   rmSync(RUNTIME, {recursive: true, force: true});
-  const pastaCurso = path.join(RUNTIME, 'curso-b11f12');
-  mkdirSync(path.join(RUNTIME, 'config'), {recursive: true});
-  mkdirSync(pastaCurso, {recursive: true});
-  mkdirSync(path.join(RUNTIME, 'home'), {recursive: true});
-  mkdirSync(path.join(RUNTIME, 'tmp'), {recursive: true});
-  const config = {
-    vaultPath: RUNTIME,
-    courses: [{
-      id: CURSO_ID, name: 'Cálculo ILucas', path: pastaCurso, folder: pastaCurso,
-      workspaceId: CURSO_ID, kind: 'course',
-      live: {structure: [{id: 'leitura-1', label: 'Enunciado', type: 'pdf'}]},
-    }],
-    desk: {panels: {[CURSO_ID]: [{label: 'Enunciado', toggle: 'Formulário'}]}},
-  };
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
-  const requireFonte = createRequire(path.join(FONTE, 'package.json'));
-  const conversations = requireFonte('./src/agents/conversations.cjs');
-  const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: CURSO_ID, engine: 'opencode'});
-  const desk = {
-    courseId: CURSO_ID, session: sessao,
-    courseStates: {[CURSO_ID]: {session: sessao, sessions: [{path: sessao}]}},
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    uiLanguage: 'pt-BR',
-    pdfs: [],
-  };
-  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  estadoMontado = montarEstadoTravado('mesa-limpa', {
+    lado: 'fiel', raiz: RUNTIME, tema, instanteMs,
+    cursoId: CURSO_ID, nomeCurso: 'Cálculo ILucas', pastaCurso: 'curso-b11f12', vaultPath: RUNTIME,
+    opencodePath: FAKE, kindCurso: 'course',
+  });
+  const desk = JSON.parse(readFileSync(path.join(RUNTIME, 'desk.json'), 'utf8'));
+  const sessao = String(desk.session || '');
   /* Fixture nomeada: publica a peça sintética na loja da fiel com a API do
      próprio host da cópia isolada (publicação sem janela oculta: o
      `recordPiece` da prévia não roda aqui; o documento sai do mesmo
      `activity-document.cjs` que o card embute). */
+  const requireFonte = createRequire(path.join(FONTE, 'package.json'));
   const {createActivityStore} = requireFonte('./activity-store.cjs');
   const store = createActivityStore({runtime: RUNTIME});
   const publicado = await store.publish({
@@ -85,7 +73,7 @@ async function semearRuntime() {
       html: '', css: '', js: '', peca: PECA_SINTETICA,
     },
   });
-  console.log(`peça semeada na loja da fiel: ${publicado.id} v${publicado.version}`);
+  console.log(`estado travado B11f12: hash=${estadoMontado.hash}; peça semeada na loja da fiel: ${publicado.id} v${publicado.version}`);
   return {sessao, id: publicado.id, version: publicado.version};
 }
 
@@ -242,6 +230,7 @@ try {
   console.log(`diagnóstico da moldura: ${JSON.stringify(diagnostico)}`);
   await new Promise((r) => setTimeout(r, 4000));
   await capturarJanela(filho.pid, path.join(CAPTURAS, `153-b11f12-peca-${tema}.png`));
+  gravarEstadoLado({estado: 'mesa-limpa', lado: 'fiel', raiz: RUNTIME, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
 } finally {
   await derrubar();
 }

@@ -11,7 +11,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
-import {montarEstadoTravado} from './semente-estado-travado.mjs';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -30,7 +31,9 @@ const BUNDLE = path.join(
   'Summa.app',
 );
 const BIN = path.join(APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');
-const VIRGEM = process.env.B11F3_VIRGEM || process.env.B7_SEED_DIR || path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b7-prova/virgem');
+const LIVROS_FIXTURE = path.join(BASE, 'casca-claro/livros');
+const PAPEL_PAR = cenario === 'caderno' ? 'caderno' : 'importar';
+const CAMINHO_ESTADO = path.join(BASE, `estado-b7a-${PAPEL_PAR}-${tema}.json`);
 const PDF_IMPORTAR = path.join(BASE, 'importado-teste.pdf');
 
 /* Frações de clique calibradas nas fotos (ajustadas vendo estante-antes). */
@@ -78,12 +81,12 @@ writeFileSync(PDF_IMPORTAR, gerarPdfSintetico());
 const runtime = path.join(BASE, `casca-${tema}`);
 const iso = criarBaseIsolada('provar-tauri-b11f3');
 rmSync(runtime, {recursive: true, force: true});
-const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || Date.now();
+const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
 const montado = montarEstadoTravado('revisao-b7a', {
   lado: 'porte', raiz: runtime, tema, instanteMs,
   cursoId: 'curso-b1', nomeCurso: 'Cálculo ILucas', pastaCurso: 'curso-b11f3',
   extrasEstado: {courseId: 'curso-b1', courseName: 'Cálculo ILucas'},
-  fixture: existsSync(path.join(VIRGEM, 'livros')) ? {livros: path.join(VIRGEM, 'livros')} : undefined,
+  fixture: existsSync(LIVROS_FIXTURE) ? {livros: LIVROS_FIXTURE} : undefined,
 });
 console.log(`estado travado B7a: hash=${montado.hash}`);
 
@@ -158,6 +161,7 @@ try {
     await tocar('click', ...FRAC_CONFIRMAR, 'wait', '3000');
     await fotografar(filho.pid, path.join(SAIDA, `casca-b11f3-estante-depois-${tema}.png`));
   }
+  gravarEstadoLado({estado: 'revisao-b7a', lado: 'porte', raiz: runtime, hashDeclarado: montado.hash, caminhoPar: CAMINHO_ESTADO});
 } finally {
   await derrubar();
 }

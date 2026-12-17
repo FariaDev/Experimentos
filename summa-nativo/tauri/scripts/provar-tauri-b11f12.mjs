@@ -11,6 +11,8 @@ import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -25,12 +27,9 @@ const BUNDLE = path.join(
   'Summa.app',
 );
 const BIN = path.join(APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');
-const TEMPLATE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b11f8-prova/casca-lado-claro');
-
 if (!existsSync(path.join(BUNDLE, 'Contents/MacOS/summa-nativo-tauri'))) {
   throw new Error(`bundle ausente: ${BUNDLE} (tauri build --bundles app antes)`);
 }
-if (!existsSync(TEMPLATE)) throw new Error(`semente modelo ausente: ${TEMPLATE}`);
 
 /** @param {number} ms @returns {Promise<void>} */
 const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -50,16 +49,17 @@ mkdirSync(BASE, {recursive: true});
 execFileSync('ditto', [BUNDLE, APP_NOVO]);
 
 const runtime = path.join(BASE, `casca-peca12-${tema}`);
+const CAMINHO_ESTADO = path.join(CAPTURAS, `estado-${tema}.json`);
 const iso = criarBaseIsolada('provar-tauri-b11f12');
+let estadoMontado = null;
 rmSync(runtime, {recursive: true, force: true});
-cpSync(TEMPLATE, runtime, {recursive: true});
-rmSync(path.join(runtime, 'desk.log'), {force: true});
-{
-  const caminhoEstado = path.join(runtime, 'estado.json');
-  const estado = JSON.parse(readFileSync(caminhoEstado, 'utf8'));
-  estado.theme = tema === 'escuro' ? 'dark' : 'light';
-  writeFileSync(caminhoEstado, `${JSON.stringify(estado)}\n`);
-}
+const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+estadoMontado = montarEstadoTravado('mesa-limpa', {
+  lado: 'porte', raiz: runtime, tema, instanteMs,
+  cursoId: 'curso-b1', nomeCurso: 'Cálculo ILucas', pastaCurso: 'curso-b11f12',
+  opencodePath: process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs'),
+});
+console.log(`estado travado B11f12: hash=${estadoMontado.hash}`);
 
 const homeIso = path.join(BASE, `home-peca12-${tema}`);
 const ambiente = ambienteIsolado(iso, {
@@ -129,6 +129,7 @@ try {
     const destino = path.join(CAPTURAS, `casca-b11f12-peca-${tema}.png`);
     await fotografarJanela(filho.pid, destino);
     console.log(`foto: ${destino}`);
+    gravarEstadoLado({estado: 'mesa-limpa', lado: 'porte', raiz: runtime, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
   } else {
     try { console.log(readFileSync(caminhoLog, 'utf8').slice(-3000)); } catch { /* sem log */ }
   }

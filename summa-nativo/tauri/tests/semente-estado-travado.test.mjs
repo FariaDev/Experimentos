@@ -5,7 +5,7 @@
    gerar RESULTADO quando os hashes não batem com o declarado. */
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -139,6 +139,27 @@ test('comparador de par: sem metadado recusa; com hashes iguais gera relatório 
     const texto = readFileSync(relatorio, 'utf8');
     assert.match(texto, /^estado: plano-congelado/m);
     assert.ok(texto.includes(`hashEstado: ${hash}`), 'relatório imprime o hash do estado');
+  });
+});
+
+test('fixture de livros e notas entra no hash dos dois lados e muda com o arquivo', () => {
+  comBase((base) => {
+    const fixture = path.join(base, 'fixture');
+    mkdirSync(path.join(fixture, 'livros', 'livro-1'), {recursive: true});
+    mkdirSync(path.join(fixture, 'Notas'), {recursive: true});
+    writeFileSync(path.join(fixture, 'livros', 'livro-1', 'indice.json'), '{"titulo":"Sintético"}\n');
+    writeFileSync(path.join(fixture, 'Notas', 'aula.md'), '# Nota sintética\n');
+    const opcoes = {instanteMs: INSTANTE, fixture: {livros: path.join(fixture, 'livros'), notas: fixture}};
+    const fiel = montarEstadoTravado('plano-congelado', {...opcoes, lado: 'fiel', raiz: path.join(base, 'fiel')});
+    const porte = montarEstadoTravado('plano-congelado', {...opcoes, lado: 'porte', raiz: path.join(base, 'porte')});
+    assert.equal(fiel.hash, porte.hash, 'fixture copiada igual dos dois lados');
+    assert.notEqual(fiel.estado.livrosDigest, null);
+    assert.equal(fiel.estado.notas.length, 1);
+    assert.equal(conferirEstadoTravado({nome: 'plano-congelado', lado: 'fiel', raiz: fiel.raiz, hashDeclarado: fiel.hash}).ok, true);
+    writeFileSync(path.join(fiel.raiz, 'livros', 'livro-1', 'indice.json'), '{"titulo":"Outro"}\n');
+    const mudado = conferirEstadoTravado({nome: 'plano-congelado', lado: 'fiel', raiz: fiel.raiz, hashDeclarado: fiel.hash});
+    assert.equal(mudado.ok, false);
+    assert.notEqual(mudado.hash, fiel.hash);
   });
 });
 

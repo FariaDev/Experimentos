@@ -15,6 +15,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -30,7 +32,6 @@ const BUNDLE = path.join(
   'Summa.app',
 );
 const BIN = path.join(APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');
-const TEMPLATE = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b11f8-prova/casca-lado-claro');
 const PDF_SINTETICO = path.join(BASE, 'leitura-teste.pdf');
 
 /** @param {number} ms @returns {Promise<void>} */
@@ -47,7 +48,6 @@ async function fotografarJanela(pid, destino) {
 }
 
 if (!existsSync(BUNDLE)) throw new Error(`bundle ausente: ${BUNDLE} (tauri build --bundles app antes)`);
-if (!existsSync(TEMPLATE)) throw new Error(`runtime-modelo da fatia 8 ausente: ${TEMPLATE}`);
 rmSync(APP_NOVO, {recursive: true, force: true});
 cpSync(BUNDLE, APP_NOVO, {recursive: true});
 mkdirSync(BASE, {recursive: true});
@@ -55,23 +55,23 @@ mkdirSync(CAPTURAS, {recursive: true});
 writeFileSync(PDF_SINTETICO, gerarPdfSintetico());
 
 const runtime = path.join(BASE, `casca-${cenario}-${tema}`);
+const CAMINHO_ESTADO = path.join(CAPTURAS, `estado-${cenario}-${tema}.json`);
 const iso = criarBaseIsolada('provar-tauri-b11f10');
+let estadoMontado = null;
 rmSync(runtime, {recursive: true, force: true});
-cpSync(TEMPLATE, runtime, {recursive: true});
 const caderno = path.join(runtime, 'caderno-b11f10.xopp');
+const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+estadoMontado = montarEstadoTravado('mesa-limpa', {
+  lado: 'porte', raiz: runtime, tema, instanteMs,
+  cursoId: 'curso-b1', nomeCurso: 'Cálculo ILucas', pastaCurso: 'curso-b11f10',
+  opencodePath: process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs'),
+  extrasEstado: {
+    study: {title: 'Lista de teste — limites', xopp: caderno}, passivityNotice: true,
+  },
+});
 writeFileSync(caderno, 'xopp sintético da fatia 10 — só o mtime importa\n');
-/* Rodada limpa na semente dos dois modos: o modo rodada abre pela UI.
-   O desk.log copiado do modelo sai de cena: os marcos são desta corrida. */
-rmSync(path.join(runtime, 'estudo', 'exam-rounds.json'), {force: true});
 rmSync(path.join(runtime, 'desk.log'), {force: true});
-{
-  const caminhoEstado = path.join(runtime, 'estado.json');
-  const estado = JSON.parse(readFileSync(caminhoEstado, 'utf8'));
-  estado.theme = tema === 'escuro' ? 'dark' : 'light';
-  estado.study = {title: 'Lista de teste — limites', xopp: caderno};
-  estado.passivityNotice = true;
-  writeFileSync(caminhoEstado, `${JSON.stringify(estado)}\n`);
-}
+console.log(`estado travado B11f10: hash=${estadoMontado.hash}`);
 
 const homeIso = path.join(BASE, `home-${cenario}-${tema}`);
 const ambiente = ambienteIsolado(iso, {
@@ -152,6 +152,7 @@ try {
       if (l.includes('sondaF10')) console.log(l.slice(0, 300));
     }
   } catch { /* sem log */ }
+  gravarEstadoLado({estado: 'mesa-limpa', lado: 'porte', raiz: runtime, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
 } finally {
   await derrubar();
 }

@@ -13,10 +13,11 @@
    Uso: node scripts/capturar-153-b11f8.mjs <lado|detach> <claro|escuro> */
 import {spawn, execFile} from 'node:child_process';
 import {existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
-import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -37,6 +38,8 @@ const iso = criarBaseIsolada('capturar-153-b11f8');
 const FAKE = process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs');
 const CURSO_ID = 'curso-b1';
 const CURSO_NOME = 'Cálculo ILucas';
+const CAMINHO_ESTADO = path.join(CAPTURAS, `estado-b11f8-${cenario}-${tema}.json`);
+let estadoMontado = null;
 
 if (!existsSync(FAKE)) throw new Error(`fake OpenCode ausente: ${FAKE}`);
 
@@ -60,42 +63,22 @@ async function prepararFonte() {
 /** @returns {void} */
 function semearRuntime() {
   rmSync(RUNTIME, {recursive: true, force: true});
-  const pastaCurso = path.join(RUNTIME, 'curso-b11f8');
-  mkdirSync(path.join(RUNTIME, 'config'), {recursive: true});
-  mkdirSync(pastaCurso, {recursive: true});
   mkdirSync(path.join(RUNTIME, 'home'), {recursive: true});
   mkdirSync(path.join(RUNTIME, 'tmp'), {recursive: true});
-  const config = {
-    vaultPath: RUNTIME,
-    courses: [{
-      id: CURSO_ID, name: CURSO_NOME, path: pastaCurso, folder: pastaCurso, workspaceId: CURSO_ID, kind: 'course',
-      live: {structure: [{id: 'leitura-1', label: 'Enunciado', type: 'pdf'}]},
-    }],
-    desk: {panels: {[CURSO_ID]: [{label: 'Enunciado', toggle: 'Formulário'}]}},
-  };
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
-  const conversations = createRequire(path.join(FONTE, 'package.json'))('./src/agents/conversations.cjs');
-  const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: CURSO_ID, engine: 'opencode'});
-  const desk = {
-    courseId: CURSO_ID, session: sessao,
-    courseStates: {[CURSO_ID]: {
-      session: sessao, sessions: [{path: sessao}],
-      study: {title: 'Lista de teste — limites', xopp: ''},
-    }},
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    uiLanguage: 'pt-BR',
-    passivityNotice: true,
-    /* Semente da fatia 8, a mesma do porte: split 0.5 (coluna do lateral
-       > 300px, chip visível), janela 1600x1020 limitada pela tela igual
-       à do Tauri, sempre-no-topo ligado para o pino aparecer na solta. */
-    chatWidth: 390,
-    pdfSplit: 0.5,
-    sidechatAlwaysOnTop: true,
-    sidechatDetached: false,
-    bounds: {width: 1600, height: 1020},
-    pdfs: [],
-  };
-  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  estadoMontado = montarEstadoTravado('mesa-limpa', {
+    lado: 'fiel', raiz: RUNTIME, tema, instanteMs,
+    cursoId: CURSO_ID, nomeCurso: CURSO_NOME, pastaCurso: 'curso-b11f8', vaultPath: RUNTIME,
+    opencodePath: FAKE, kindCurso: 'course',
+    bounds: {x: 40, y: 50, width: 1600, height: 1020},
+    extrasDesk: {
+      chatWidth: 390, pdfSplit: 0.5, passivityNotice: true,
+      sidechatAlwaysOnTop: true, sidechatDetached: false,
+    },
+    extrasCurso: {study: {title: 'Lista de teste — limites', xopp: ''}},
+    extrasEstado: {passivityNotice: true, sidechatAlwaysOnTop: true, sidechatDetached: false},
+  });
+  console.log(`estado travado B11f8: hash=${estadoMontado.hash}`);
 }
 
 class ClienteCdp {
@@ -341,6 +324,7 @@ try {
   } else {
     await capturarJanela(filho.pid, path.join(CAPTURAS, `153-b11f8-lateral-${tema}.png`));
   }
+  gravarEstadoLado({estado: 'mesa-limpa', lado: 'fiel', raiz: RUNTIME, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
 } finally {
   await derrubar();
 }

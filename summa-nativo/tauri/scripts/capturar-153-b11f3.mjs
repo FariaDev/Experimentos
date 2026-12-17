@@ -12,7 +12,8 @@ import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import {montarEstadoTravado} from './semente-estado-travado.mjs';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 import {extrairFonteDespejo} from './estrutural.mjs';
 
@@ -34,6 +35,9 @@ const iso = criarBaseIsolada('capturar-153-b11f3');
 const LIVROS_PORTE = path.join(BASE, 'casca-claro/livros');
 const CURSO_ID = 'curso-b1';
 const CURSO_NOME = 'Cálculo ILucas';
+const PAPEL_PAR = cenario === 'estante' ? 'importar' : 'caderno';
+const CAMINHO_ESTADO = path.join(BASE, `estado-b7a-${PAPEL_PAR}-${tema}.json`);
+let estadoMontado = null;
 
 if (!existsSync(BINARIO)) {
   throw new Error(`fonte 1.5.3 isolada ausente em ${FONTE} (cp -R de /tmp/summa-nativo-ref/desk + npm ci + electron install.js)`);
@@ -46,13 +50,13 @@ function semearRuntime() {
   rmSync(RUNTIME, {recursive: true, force: true});
   mkdirSync(path.join(RUNTIME, 'home'), {recursive: true});
   mkdirSync(path.join(RUNTIME, 'tmp'), {recursive: true});
-  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || Date.now();
-  const montado = montarEstadoTravado('revisao-b7a', {
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  estadoMontado = montarEstadoTravado('revisao-b7a', {
     lado: 'fiel', raiz: RUNTIME, tema, instanteMs,
     nomeCurso: CURSO_NOME, pastaCurso: 'curso-b11f3', vaultPath: RUNTIME,
     fixture: {livros: LIVROS_PORTE},
   });
-  console.log(`estado travado B7a: hash=${montado.hash}`);
+  console.log(`estado travado B7a: hash=${estadoMontado.hash}`);
 }
 
 class ClienteCdp {
@@ -269,6 +273,7 @@ try {
     await new Promise((r) => setTimeout(r, 2000));
     await capturarJanela(filho.pid, path.join(BASE, `153-b11f3-estante-${tema}.png`));
   }
+  gravarEstadoLado({estado: 'revisao-b7a', lado: 'fiel', raiz: RUNTIME, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
 } finally {
   await derrubar();
 }

@@ -23,9 +23,11 @@ import {join} from 'node:path';
 import pixelmatch from 'pixelmatch';
 import {PNG} from 'pngjs';
 
+import {validarMetadadoPar} from './estado-par-captura.mjs';
+
 const LIMIAR_PADRAO = 0.1;
 const USO = 'uso: comparar-capturas.mjs A.png B.png [--limiar 0..1] [--incluir-aa] '
-  + '[--heatmap saida.png] [--json]  |  PASTA_FIEL PASTA_PORTE [--json]';
+  + '[--heatmap saida.png] [--json] [--estado estado.json]  |  PASTA_FIEL PASTA_PORTE [--json] [--estado estado.json]';
 
 /** Erro com código nomeado na primeira linha (stderr, saída 1). */
 class ErroNomeado extends Error {
@@ -36,7 +38,7 @@ class ErroNomeado extends Error {
   }
 }
 
-/** @typedef {{a: string, b: string, limiar: number, incluirAa: boolean, heatmap: string|null, json: boolean}} Opcoes */
+/** @typedef {{a: string, b: string, limiar: number, incluirAa: boolean, heatmap: string|null, json: boolean, estado: string}} Opcoes */
 /** @typedef {{x0: number, y0: number, x1: number, y1: number, largura: number, altura: number}} CaixaEnvolvente */
 /** @typedef {{arquivo: string, a: string, b: string, largura: number, altura: number, total: number, diferentes: number, percentual: number, bbox: CaixaEnvolvente|null}} ResultadoPar */
 
@@ -74,11 +76,12 @@ function analisarArgumentos(argv) {
   let incluirAa = false;
   let heatmap = null;
   let json = false;
+  let estado = '';
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--json') { json = true; continue; }
     if (arg === '--incluir-aa') { incluirAa = true; continue; }
-    if (arg === '--limiar' || arg === '--heatmap') {
+    if (arg === '--limiar' || arg === '--heatmap' || arg === '--estado') {
       const valor = argv[++i];
       if (valor === undefined) {
         throw new ErroNomeado('ERRO_USO', `${arg} sem valor; ${USO}`);
@@ -89,8 +92,10 @@ function analisarArgumentos(argv) {
           throw new ErroNomeado('ERRO_USO',
             `--limiar=${valor}; esperado número entre 0 e 1`);
         }
-      } else {
+      } else if (arg === '--heatmap') {
         heatmap = valor;
+      } else {
+        estado = valor;
       }
       continue;
     }
@@ -103,7 +108,7 @@ function analisarArgumentos(argv) {
     throw new ErroNomeado('ERRO_USO',
       `recebidos ${posicionais.length} caminhos posicionais (${posicionais.join(' ')}); ${USO}`);
   }
-  return {a: posicionais[0], b: posicionais[1], limiar, incluirAa, heatmap, json};
+  return {a: posicionais[0], b: posicionais[1], limiar, incluirAa, heatmap, json, estado};
 }
 
 /**
@@ -318,6 +323,18 @@ function linhaDePar(resultado) {
  */
 function principal(argv) {
   const opcoes = analisarArgumentos(argv);
+  const caminhoEstado = opcoes.estado || process.env.ESTADO_PAR_METADADOS || '';
+  const validado = validarMetadadoPar(caminhoEstado);
+  if (!validado.ok) {
+    console.error(`ERRO_ESTADO_TRAVADO: ${validado.mensagem}`);
+    return 1;
+  }
+  const cabecalho = {
+    estado: validado.estado,
+    hashEstado: validado.hashDeclarado,
+    hashFiel: validado.hashFiel,
+    hashPorte: validado.hashPorte,
+  };
   const tipoA = tipoDeCaminho(opcoes.a);
   const tipoB = tipoDeCaminho(opcoes.b);
   if (tipoA !== tipoB) {
@@ -328,10 +345,14 @@ function principal(argv) {
     const resultado = compararParUnico(opcoes);
     if (opcoes.json) {
       console.log(JSON.stringify({
-        modo: 'par', limiar: opcoes.limiar, incluirAa: opcoes.incluirAa,
+        modo: 'par', ...cabecalho, limiar: opcoes.limiar, incluirAa: opcoes.incluirAa,
         heatmap: opcoes.heatmap, ...resultado,
       }, null, 2));
     } else {
+      console.log(`estado: ${cabecalho.estado}`);
+      console.log(`hashEstado: ${cabecalho.hashEstado}`);
+      console.log(`hashFiel: ${cabecalho.hashFiel}`);
+      console.log(`hashPorte: ${cabecalho.hashPorte}`);
       console.log(linhaDePar(resultado));
       console.log(`limiar=${opcoes.limiar} incluir-aa=${opcoes.incluirAa}`);
       if (opcoes.heatmap) console.log(`heatmap=${opcoes.heatmap}`);
@@ -341,9 +362,13 @@ function principal(argv) {
   const agregado = compararPastas(opcoes);
   if (opcoes.json) {
     console.log(JSON.stringify({
-      modo: 'pastas', limiar: opcoes.limiar, incluirAa: opcoes.incluirAa, ...agregado,
+      modo: 'pastas', ...cabecalho, limiar: opcoes.limiar, incluirAa: opcoes.incluirAa, ...agregado,
     }, null, 2));
   } else {
+    console.log(`estado: ${cabecalho.estado}`);
+    console.log(`hashEstado: ${cabecalho.hashEstado}`);
+    console.log(`hashFiel: ${cabecalho.hashFiel}`);
+    console.log(`hashPorte: ${cabecalho.hashPorte}`);
     for (const resultado of agregado.pares) console.log(linhaDePar(resultado));
     console.log(`TOTAL pastas: diferentes=${agregado.totalDiferentes} `
       + `(${agregado.percentualTotal.toFixed(3)}%) total=${agregado.totalPixels} `

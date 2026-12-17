@@ -22,6 +22,8 @@ import {fileURLToPath} from 'node:url';
 
 import {ClienteCdp, dimensoesPng} from './captura-cdp.mjs';
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -42,6 +44,8 @@ const RUNTIME = path.join(APP_ROOT, 'runtime');
 const HOME_PROVA = path.join(APP_ROOT, 'home');
 const iso = criarBaseIsolada('capturar-153-b11r5menu');
 const PDF_AULA = path.join(RUNTIME, 'curso-b1/livro-outline.pdf');
+const CAMINHO_ESTADO = path.join(CAPTURAS, `estado-${TEMA}.json`);
+let estadoMontado = null;
 
 /** @param {number} ms @returns {Promise<void>} */
 const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -65,31 +69,20 @@ function prepararCopia() {
 function semearRuntime() {
   rmSync(RUNTIME, {recursive: true, force: true});
   rmSync(HOME_PROVA, {recursive: true, force: true});
-  const curso = path.join(RUNTIME, 'curso-b1');
-  mkdirSync(path.join(curso, 'material'), {recursive: true});
   mkdirSync(HOME_PROVA, {recursive: true});
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  estadoMontado = montarEstadoTravado('mesa-limpa', {
+    lado: 'fiel', raiz: RUNTIME, tema: TEMA, instanteMs,
+    nomeCurso: 'Curso B11 R5', pastaCurso: 'curso-b1', vaultPath: '', opencodePath: FAKE,
+    semUiLanguage: true, bounds: {x: 69, y: 49, width: 1191, height: 763},
+    extrasDesk: {chatWidth: 390, pdfSplit: 0.5, passivityNotice: true},
+    extrasEstado: {chatWidth: 390, pdfSplit: 0.5, passivityNotice: true, pdfs: [{
+      path: PDF_AULA, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, cursoId: 'curso-b1',
+    }]},
+  });
+  mkdirSync(path.dirname(PDF_AULA), {recursive: true});
   writeFileSync(PDF_AULA, gerarPdfComOutline());
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify({
-    vaultPath: '', runtimePath: RUNTIME, piPath: '', claudePath: '', xournalPath: '',
-    opencodePath: FAKE,
-    courses: [{id: 'curso-b1', name: 'Curso B11 R5', path: curso, color: '#graphite'}],
-    hiddenCourses: [],
-  }, null, 1)}\n`);
-  /* Virgem de idioma de propósito: nenhum uiLanguage/tutorLanguage aqui. */
-  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify({
-    theme: TEMA_NOME, chatWidth: 390, pdfSplit: 0.5, passivityNotice: true,
-    releaseNotesSeen: '1.5.3',
-    bounds: {x: 69, y: 49, width: 1191, height: 763},
-  }, null, 1)}\n`);
-  writeFileSync(path.join(RUNTIME, 'estado.json'), `${JSON.stringify({
-    theme: TEMA_NOME, chatWidth: 390, pdfSplit: 0.5, passivityNotice: true,
-    pdfs: [{
-      path: PDF_AULA, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false,
-      cursoId: 'curso-b1',
-    }],
-    releaseNotesSeen: '1.5.3',
-  }, null, 1)}\n`);
-  writeFileSync(path.join(RUNTIME, 'pdf-notes.json'), '{"curso-b1": []}\n');
+  console.log(`estado travado R5menu: hash=${estadoMontado.hash}`);
 }
 
 function lancarFiel() {
@@ -239,6 +232,7 @@ try {
   /* Região fixa do par (a mesma do roteiro R5). */
   fotografar(path.join(CAPTURAS, `153-${TEMA}-en-menu.png`), ['-R150,28,500,240'], 1000, 480);
   spawnSync('swift', [gestos, String(pidElectron), 'key', 'escape'], {encoding: 'utf8', timeout: 30000});
+  gravarEstadoLado({estado: 'mesa-limpa', lado: 'fiel', raiz: RUNTIME, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
   console.log(`RESULTADO-R5MENU fiel ${TEMA} ok`);
 } finally {
   await derrubar(filho, true);
