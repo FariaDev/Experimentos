@@ -1331,7 +1331,7 @@ function criarMetodosEstudo(deps) {
           } : null,
         };
       }
-      if (Array.isArray(bruto.meta.seen)) store.meta.seen = bruto.meta.seen.map((v) => textoStats(v, 200)).filter(Boolean).slice(-MAX_SEEN_STATS);
+      if (Array.isArray(bruto.meta.seen)) store.meta.seen = bruto.meta.seen.map((v) => (typeof v === 'string' ? v.slice(0, 120) : '')).filter(Boolean).slice(-MAX_SEEN_STATS);
       if (Array.isArray(bruto.meta.seenStable)) {
         store.meta.seenStable = bruto.meta.seenStable.filter((v) => typeof v === 'string' && /^[a-f0-9]{16}$/.test(v)).slice(-MAX_SEEN_STABLE_STATS);
       }
@@ -1674,6 +1674,16 @@ function criarMetodosEstudo(deps) {
     return {ok: true};
   }
 
+  /* Fiel `addSeen` (`statistics.cjs:265-268`) + `idOf` (`:263`, teto 120):
+     o id do evento (UUID do host em `services.cjs:157-158`) entra em
+     `meta.seen`, que guarda os últimos 4000 (`MAX_SEEN`, `:49`). */
+  function adicionarSeenStats(store, id) {
+    const valor = typeof id === 'string' ? id.slice(0, 120) : '';
+    if (!valor) return;
+    store.meta.seen.push(valor);
+    if (store.meta.seen.length > MAX_SEEN_STATS) store.meta.seen = store.meta.seen.slice(-MAX_SEEN_STATS);
+  }
+
   /* Porta de `recordLifecycle` (`statistics.cjs:483-499`): o boot fiel
      escuta `show`/`restore` da janela (`main.cjs:195`) e grava
      `meta.frozen: false` (ou `true` em freeze/suspend) antes do primeiro
@@ -1687,9 +1697,7 @@ function criarMetodosEstudo(deps) {
     if (kind === 'resume' || kind === 'show') store.meta.frozen = false;
     store.meta.lifecycle = {kind, at};
     if (store.meta.boot?.id !== BOOT_ESTUDO.id) store.meta.boot = {...BOOT_ESTUDO};
-    const id = uuid();
-    store.meta.seen.push(id);
-    if (store.meta.seen.length > MAX_SEEN_STATS) store.meta.seen = store.meta.seen.slice(-MAX_SEEN_STATS);
+    adicionarSeenStats(store, uuid());
     await gravarStoreStats(store);
     return {ok: true};
   }
@@ -1723,6 +1731,9 @@ function criarMetodosEstudo(deps) {
       store.activity[chaveDia][cid] = {seconds: balde.seconds + delta, sessions: balde.sessions};
       store.meta.timer.seconds = inteiroStats(store.meta.timer.seconds) + delta;
     }
+    /* `recordActivity` fiel (`statistics.cjs:393`) chama `addSeen` sempre
+       que grava com sessão rodando (`services.cjs:157`). */
+    if (timer.running) adicionarSeenStats(store, uuid());
     await gravarStoreStats(store);
     return {ok: true};
   }

@@ -1,0 +1,54 @@
+[casca-b1] STUB desk.menuAlt "STUB sem addEventListener: Alt sem escuta até o boot no webview"
+[casca-b1] STUB desk.endereco "tauri://localhost/casca.html?tema=claro tema=claro temaEstado=light"
+[casca-b2] REAL desk.phoneBootStop "casca_phone_stop no boot"
+[casca-b1] shim window.desk instalado (mínimo de boot)
+[casca-b2] REAL desk.studyHeartbeat "batimento de estudo a cada 15 s com a janela visível"
+[casca-b2] REAL desk.studyNotesRead "B.7"
+[casca-b2] REAL desk.studyNotesSave "B.7"
+[casca-b2] REAL desk.studyNotesUndo "B.7"
+[casca-b2] REAL desk.studyReviewToday "B.7"
+[casca-b2] REAL desk.studyReviewGrade "B.7"
+[casca-b2] REAL desk.studyReviewKind "B.7"
+[casca-b2] REAL desk.reviewSave "B.7"
+[casca-b2] REAL desk.reviewDraft "B.7"
+[casca-b2] REAL desk.reviewDraftCancel "B.7"
+[casca-b2] REAL desk.reviewProposalRespond "B.7"
+[casca-b2] REAL desk.reviewRemove "B.7"
+[casca-b2] REAL desk.reviewUndoRemoved "B.7"
+[casca-b2] REAL desk.reviewUndo "B.7"
+[casca-b2] REAL desk.studySearch "B.7"
+[casca-b2] REAL desk.studySearchCatalog "B.7"
+[casca-b2] REAL desk.studySearchResolve "B.7"
+[casca-b2] REAL desk.studySearchOpen "B.7"
+[casca-b2] REAL desk.studyStatsSummary "B.7"
+[casca-b2] REAL desk.studyStatsControl "B.7"
+[casca-b2] REAL desk.studyStatsReset "B.7"
+[casca-b2] REAL desk.studyStatsEvent "B.7"
+[casca-b2] REAL desk.examRound "B.7"
+[casca-b2] REAL desk.courseNotesList "B.7"
+[casca-b2] REAL desk.courseNotesRead "B.7"
+[casca-b2] REAL desk.courseNotesWrite "B.7"
+[casca-b2] REAL desk.courseNotesReveal "B.7"
+[casca-b2] REAL desk.courseNotesObsidian "B.7"
+[casca-b2] REAL desk.courseNotesOpenObsidian "B.7"
+[casca-b1] STUB desk.configModo "legado (lida=undefined)"
+[casca-b2] REAL desk.relogioProva "congelado=inativo"
+[casca-b2] REAL desk.sondaDispatch "modo=\"\" respondeu=true"
+[casca-b2] REAL desk.ambitusTransporte "identidade retirada porta=0"
+[casca-b2] REAL desk.menuNativo "sincronizado accelerators=undefined conferir=true"
+(node:33797) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ boot plano-congelado: porte não regrava review-schedule e grava study-stats como a fiel (13.001834ms)
+✔ batimento sem sessão rodando e janela escondida não regrava study-stats (como a fiel) (1.14675ms)
+✔ meta.seen: show do boot e batimento acrescentam UUID no teto de 4000 (como a fiel) (7.551667ms)
+✔ ciclo de vida: show/hide/suspend/resume/freeze gravam bytes iguais aos da fiel (3.166667ms)
+[casca-b2] REAL desk.casca-save-flush "ouvintes=0"
+✔ shim-boot: visibilitychange, eventos Tauri de janela/suspensão e freeze no fechar gravam study-stats (1194.132792ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8312.923333

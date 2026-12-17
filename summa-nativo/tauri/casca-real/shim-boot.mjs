@@ -3827,10 +3827,11 @@ async function descarregarEFechar() {
   if (fechamentoEmCurso) return;
   fechamentoEmCurso = true;
   registrarReal('casca-save-flush', `ouvintes=${ouvintesSaveFlush.length}`);
+  const ciclo = avisarCicloEstudo('freeze');
   const flush = Promise.allSettled(
     ouvintesSaveFlush.map((fn) => Promise.resolve().then(() => fn())),
   );
-  await Promise.race([flush, new Promise((resolver) => setTimeout(resolver, 3000))]);
+  await Promise.race([Promise.allSettled([flush, ciclo]), new Promise((resolver) => setTimeout(resolver, 3000))]);
   try {
     await invoke('casca_fechar_janela');
   } catch (erro) {
@@ -8771,17 +8772,31 @@ if (typeof setInterval !== 'undefined') {
   registrarReal('studyHeartbeat', 'batimento de estudo a cada 15 s com a janela visível');
 }
 
-/* Ciclo de vida da janela no boot (host fiel: `main.cjs:195` escuta
-   `show`/`restore` e chama `studyServices.lifecycle('show')` →
-   `recordLifecycle`, que grava `meta.frozen:false`). No renderer, a janela
-   visível no boot e a visibilidade da página emitem o mesmo ciclo. */
+/* Ciclo de vida da janela (host fiel: `main.cjs:184,195,292-293,451`):
+   `hide`/`minimize` → `hide`; `show`/`restore` → `show`; `powerMonitor`
+   suspend/resume → `suspend`/`resume`; `before-quit` → `freeze` →
+   `recordLifecycle` (`statistics.cjs:483-499`). No porte: a visibilidade da
+   página cobre show/hide; o Rust emite `casca-estudo-ciclo` ao minimizar/
+   restaurar (`WindowEvent::Focused`/`Resized` + `is_minimized`); os eventos
+   `tauri://suspended`/`resumed` são os nomes do Tauri (só mobile); o
+   fechamento (`casca-save-flush` do CloseRequested/ExitRequested) grava
+   `freeze` antes de fechar. */
+let cicloEstudo = '';
+let cicloEstudoEmCurso = Promise.resolve();
+const avisarCicloEstudo = (/** @type {string} */ kind) => {
+  if (!['freeze', 'suspend', 'resume', 'hide', 'show'].includes(kind) || kind === cicloEstudo) {
+    return cicloEstudoEmCurso;
+  }
+  cicloEstudo = kind;
+  cicloEstudoEmCurso = obterEstudoB7().metodos.studyStatsEvent({kind}).catch(() => {});
+  return cicloEstudoEmCurso;
+};
+escutarEventoTauri('casca-estudo-ciclo', (/** @type {any} */ carga) => {
+  void avisarCicloEstudo(typeof carga?.kind === 'string' ? carga.kind : '');
+});
+escutarEventoTauri('tauri://suspended', () => { void avisarCicloEstudo('suspend'); });
+escutarEventoTauri('tauri://resumed', () => { void avisarCicloEstudo('resume'); });
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-  let cicloEstudo = '';
-  const avisarCicloEstudo = (/** @type {string} */ kind) => {
-    if (kind === cicloEstudo) return;
-    cicloEstudo = kind;
-    void obterEstudoB7().metodos.studyStatsEvent({kind}).catch(() => {});
-  };
   if (document.visibilityState === 'visible' && !document.hidden) avisarCicloEstudo('show');
   document.addEventListener('visibilitychange', () => {
     avisarCicloEstudo(document.hidden ? 'hide' : 'show');

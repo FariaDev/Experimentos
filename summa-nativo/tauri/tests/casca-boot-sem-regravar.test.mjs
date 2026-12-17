@@ -79,6 +79,9 @@ function ladoFiel(textos) {
     show() {
       estatisticasFiel.recordLifecycle(dir, {id: randomUUID(), at: AGORA, kind: 'show'});
     },
+    lifecycle(kind) {
+      estatisticasFiel.recordLifecycle(dir, {id: randomUUID(), at: AGORA, kind});
+    },
     /* main.cjs:301 → services.beat(true) → statistics.cjs:345. */
     beat() {
       estatisticasFiel.recordActivity(dir, {
@@ -114,6 +117,7 @@ function ladoPorte(textos) {
   return {
     async boot() { await estudo.metodos.studyReviewToday(); },
     async show() { await estudo.metodos.studyStatsEvent({kind: 'show'}); },
+    async ciclo(kind) { await estudo.metodos.studyStatsEvent({kind}); },
     async beat(visible = true) { await estudo.metodos.studyStatsEvent({kind: 'activity', visible}); },
     ler(nome) {
       const texto = loja.get(nome);
@@ -123,11 +127,13 @@ function ladoPorte(textos) {
   };
 }
 
-/** Zera só os voláteis de cada boot (ids/timestamps aleatórios), preservando ordem e bytes do resto. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Zera só os voláteis de cada boot (ids/timestamps aleatórios), preservando ordem, tamanho de `seen` e bytes do resto. */
 function mascararVolateis(texto) {
   const store = JSON.parse(texto);
   store.meta.boot = {id: '<boot>', at: 0};
-  store.meta.seen = Array.isArray(store.meta.seen) && store.meta.seen.length ? ['<seen>'] : [];
+  store.meta.seen = Array.isArray(store.meta.seen) ? store.meta.seen.map(() => '<seen>') : [];
   store.meta.beats = Object.fromEntries(Object.keys(store.meta.beats || {}).map((chave) => [chave, 0]));
   if (store.meta.lifecycle) store.meta.lifecycle = {...store.meta.lifecycle, at: 0};
   return `${JSON.stringify(store, null, 1)}\n`;
@@ -206,4 +212,138 @@ test('batimento sem sessão rodando e janela escondida não regrava study-stats 
   await porte.boot();
   await porte.beat(false);
   assert.equal(porte.ler('study-stats.json'), textosParado['study-stats.json'], 'sem sessão rodando o batimento não regrava a loja');
+});
+
+test('meta.seen: show do boot e batimento acrescentam UUID no teto de 4000 (como a fiel)', async () => {
+  const textos = textosPlanoCongelado();
+  const base = JSON.parse(textos['study-stats.json']);
+  base.meta.seen = Array.from({length: 4000}, (_, i) => `visto-${i}`);
+  const textosCheios = {...textos, 'study-stats.json': `${JSON.stringify(base, null, 1)}\n`};
+  const fiel = ladoFiel(textosCheios);
+  const porte = ladoPorte(textosCheios);
+  try {
+    fiel.show();
+    await porte.show();
+    const fielShow = JSON.parse(fiel.ler('study-stats.json'));
+    const porteShow = JSON.parse(porte.ler('study-stats.json'));
+    assert.equal(porteShow.meta.seen.length, 4000, 'show mantém o teto de 4000 ids em seen');
+    assert.equal(fielShow.meta.seen.length, 4000);
+    assert.equal(porteShow.meta.seen[0], 'visto-1', 'o id mais antigo saiu pelo teto');
+    assert.deepEqual(porteShow.meta.seen.slice(0, -1), fielShow.meta.seen.slice(0, -1));
+    assert.match(porteShow.meta.seen.at(-1), UUID, 'o id novo é UUID como randomUUID do host fiel');
+    assert.match(fielShow.meta.seen.at(-1), UUID);
+
+    fiel.beat();
+    await porte.beat();
+    const fielBeat = JSON.parse(fiel.ler('study-stats.json'));
+    const porteBeat = JSON.parse(porte.ler('study-stats.json'));
+    assert.equal(porteBeat.meta.seen.length, 4000);
+    assert.deepEqual(porteBeat.meta.seen.slice(0, -2), fielBeat.meta.seen.slice(0, -2));
+    assert.match(porteBeat.meta.seen.at(-2), UUID, 'o show anterior ficou em seen');
+    assert.match(porteBeat.meta.seen.at(-1), UUID, 'o batimento acrescenta outro UUID em seen');
+    assert.notEqual(porteBeat.meta.seen.at(-1), porteBeat.meta.seen.at(-2), 'cada evento usa id novo');
+    assert.equal(mascararVolateis(porte.ler('study-stats.json')), mascararVolateis(fiel.ler('study-stats.json')));
+  } finally {
+    fiel.limpar();
+  }
+});
+
+test('ciclo de vida: show/hide/suspend/resume/freeze gravam bytes iguais aos da fiel', async () => {
+  const textos = textosPlanoCongelado();
+  const fiel = ladoFiel(textos);
+  const porte = ladoPorte(textos);
+  try {
+    for (const kind of ['show', 'hide', 'show', 'suspend', 'resume', 'freeze']) {
+      fiel.lifecycle(kind);
+      await porte.ciclo(kind);
+      const textoFiel = fiel.ler('study-stats.json');
+      const textoPorte = porte.ler('study-stats.json');
+      const sFiel = JSON.parse(textoFiel);
+      const sPorte = JSON.parse(textoPorte);
+      assert.equal(sPorte.meta.lifecycle.kind, kind, `lifecycle.kind=${kind} no porte`);
+      assert.equal(sFiel.meta.lifecycle.kind, kind);
+      assert.equal(sPorte.meta.lifecycle.at, sFiel.meta.lifecycle.at, `lifecycle.at igual em ${kind}`);
+      assert.equal(sPorte.meta.frozen, sFiel.meta.frozen, `frozen igual em ${kind}`);
+      assert.match(sPorte.meta.seen.at(-1), UUID, `seen ganha UUID em ${kind}`);
+      assert.equal(sPorte.meta.seen.length, sFiel.meta.seen.length, `seen cresce um por ciclo em ${kind}`);
+      assert.equal(mascararVolateis(textoPorte), mascararVolateis(textoFiel), `bytes iguais aos da fiel em ${kind}`);
+    }
+  } finally {
+    fiel.limpar();
+  }
+});
+
+test('shim-boot: visibilitychange, eventos Tauri de janela/suspensão e freeze no fechar gravam study-stats', async () => {
+  const loja = new Map([['study-stats.json', textosPlanoCongelado()['study-stats.json']]]);
+  /** @type {Record<string, (evento: any) => void>} */
+  const escutas = {};
+  /** @type {Record<string, Array<() => void>>} */
+  const ouvintesDoc = {};
+  const documento = {
+    visibilityState: 'visible', hidden: false,
+    addEventListener: (/** @type {string} */ tipo, /** @type {() => void} */ fn) => { (ouvintesDoc[tipo] ??= []).push(fn); },
+    removeEventListener: () => {},
+    querySelector: () => null, querySelectorAll: () => [], getElementById: () => null,
+    documentElement: {style: {setProperty: () => {}}, classList: {add: () => {}, remove: () => {}}},
+    body: {classList: {add: () => {}, remove: () => {}}, appendChild: () => {}, innerText: ''},
+    createElement: () => ({style: {}, classList: {add: () => {}, remove: () => {}}, setAttribute: () => {}, appendChild: () => {}}),
+    head: {appendChild: () => {}},
+  };
+  const comandos = [];
+  Object.assign(globalThis, {window: globalThis, document: documento});
+  globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
+  globalThis.__TAURI__ = {event: {listen: async (/** @type {string} */ canal, /** @type {(evento: any) => void} */ fn) => {
+    escutas[canal] = fn;
+    return () => {};
+  }}};
+  globalThis.__TAURI_INTERNALS__ = {invoke: async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
+    comandos.push(comando);
+    if (comando === 'casca_config') return {dir: '/tmp/casca-boot-batimento-fiel', estadoJson: null};
+    if (comando === 'casca_estudo_ler') return loja.get(args.nome) ?? null;
+    if (comando === 'casca_estudo_gravar') { loja.set(args.nome, args.texto); return null; }
+    if (comando === 'casca_estudo_quarentenar' || comando === 'casca_livros_listar') return null;
+    return undefined;
+  }};
+  const esperar = async (/** @type {() => boolean} */ condicao, /** @type {string} */ rotulo) => {
+    const limite = Date.now() + 1500;
+    while (!condicao()) {
+      if (Date.now() > limite) throw new Error(`tempo esgotado esperando ${rotulo}`);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+  };
+  await import('../casca-real/shim-boot.mjs?boot-batimento-fiel');
+  const estado = () => JSON.parse(String(loja.get('study-stats.json')));
+  const viu = () => estado().meta.seen.length;
+  await esperar(() => estado().meta.lifecycle?.kind === 'show', 'show do boot');
+  assert.equal(viu(), 1);
+  assert.match(estado().meta.seen.at(-1), UUID);
+
+  documento.hidden = true; documento.visibilityState = 'hidden';
+  for (const fn of ouvintesDoc.visibilitychange || []) fn();
+  await esperar(() => estado().meta.lifecycle?.kind === 'hide', 'hide por visibilitychange');
+  assert.equal(estado().meta.frozen, false, 'hide não congela como a fiel');
+  documento.hidden = false; documento.visibilityState = 'visible';
+  for (const fn of ouvintesDoc.visibilitychange || []) fn();
+  await esperar(() => estado().meta.lifecycle?.kind === 'show' && viu() === 3, 'show por visibilitychange');
+
+  assert.equal(typeof escutas['casca-estudo-ciclo'], 'function', 'Rust emite o ciclo de janela pelo canal Tauri');
+  escutas['casca-estudo-ciclo']({payload: {kind: 'hide'}});
+  await esperar(() => estado().meta.lifecycle?.kind === 'hide' && viu() === 4, 'hide pelo evento Tauri de minimizada');
+  escutas['casca-estudo-ciclo']({payload: {kind: 'show'}});
+  await esperar(() => estado().meta.lifecycle?.kind === 'show' && viu() === 5, 'show pelo evento Tauri de restaurada');
+  escutas['tauri://suspended']({payload: null});
+  await esperar(() => estado().meta.lifecycle?.kind === 'suspend' && viu() === 6, 'suspend pelo evento Tauri');
+  assert.equal(estado().meta.frozen, true);
+  escutas['tauri://resumed']({payload: null});
+  await esperar(() => estado().meta.lifecycle?.kind === 'resume' && viu() === 7, 'resume pelo evento Tauri');
+  assert.equal(estado().meta.frozen, false);
+
+  const antesFechar = comandos.length;
+  escutas['casca-save-flush']({payload: undefined});
+  await esperar(() => comandos.slice(antesFechar).includes('casca_fechar_janela'), 'freeze antes de fechar');
+  assert.equal(estado().meta.lifecycle?.kind, 'freeze', 'freeze do before-quit gravado antes de fechar');
+  assert.equal(estado().meta.frozen, true);
+  assert.equal(viu(), 8);
+  assert.ok(comandos.lastIndexOf('casca_estudo_gravar') < comandos.lastIndexOf('casca_fechar_janela'),
+    'freeze gravou study-stats antes de casca_fechar_janela');
 });

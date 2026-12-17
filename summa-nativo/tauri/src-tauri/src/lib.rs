@@ -519,6 +519,21 @@ fn saida_precisa_de_flush(casca_real: bool, flush_concluido: bool, teto_forcado:
 static SAIDA_FORCADA: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
+/// Ciclo de estudo da janela principal (fiel `main.cjs:184,195`): minimizou
+/// vira `hide`, restaurou vira `show`. O Tauri 2 não tem evento de
+/// minimizar/restaurar, então o estado sai de `is_minimized` a cada
+/// `Focused`/`Resized` da principal.
+static JANELA_MINIMIZADA: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+fn ciclo_minimizada(antes: bool, minimizada: bool) -> Option<&'static str> {
+    match (antes, minimizada) {
+        (false, true) => Some("hide"),
+        (true, false) => Some("show"),
+        _ => None,
+    }
+}
+
 /// Resposta ao `casca-save-flush`: os saves da UI terminaram, pode fechar.
 /// Na saída pelo menu (P2-10) sai o app; no fechar da janela, só ela.
 #[tauri::command]
@@ -1722,6 +1737,14 @@ pub fn run() {
             {
                 return;
             }
+            if matches!(evento, WindowEvent::Focused(_) | WindowEvent::Resized(_)) {
+                if let Ok(minimizada) = janela.is_minimized() {
+                    let antes = JANELA_MINIMIZADA.swap(minimizada, std::sync::atomic::Ordering::SeqCst);
+                    if let Some(kind) = ciclo_minimizada(antes, minimizada) {
+                        let _ = janela.emit_to("principal", "casca-estudo-ciclo", serde_json::json!({"kind": kind}));
+                    }
+                }
+            }
             match evento {
                 WindowEvent::DragDrop(tauri::DragDropEvent::Drop {paths, position}) => {
                     eprintln!(
@@ -2069,6 +2092,19 @@ mod test_idioma_e_saida {
         assert!(!saida_precisa_de_flush(true, true, false));
         assert!(!saida_precisa_de_flush(true, false, true));
         assert!(!saida_precisa_de_flush(false, false, false));
+    }
+}
+
+#[cfg(test)]
+mod test_ciclo_minimizada {
+    use super::ciclo_minimizada;
+
+    #[test]
+    fn minimizar_e_restaurar_viram_hide_e_show_como_na_fiel() {
+        assert_eq!(ciclo_minimizada(false, false), None);
+        assert_eq!(ciclo_minimizada(false, true), Some("hide"));
+        assert_eq!(ciclo_minimizada(true, true), None);
+        assert_eq!(ciclo_minimizada(true, false), Some("show"));
     }
 }
 
