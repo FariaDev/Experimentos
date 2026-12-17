@@ -50,6 +50,9 @@ async function subirCasca({sufixo, estadoInicial, estadoDoBackup = null, cursos 
       if (comando === 'casca_ggb_cache_ler') return cache.get(args.id) || '';
       if (comando === 'casca_ggb_cache_gravar') { cache.set(args.id, args.valor); return null; }
       if (comando === 'casca_ggb_cache_apagar') { cache.delete(args.id); return null; }
+      if (comando === 'casca_barra_modo') return 'system';
+      if (comando === 'casca_ggb_guardados_ler') return [];
+      if (comando === 'casca_ggb_guardados_gravar') return null;
       if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
       if (comando === 'casca_retomada_ler') return null;
       if (comando === 'casca_estudo_ler') return estudio.get(args.nome) ?? null;
@@ -92,7 +95,96 @@ test('restauro: construção só no cache em disco recupera o desenho como apply
     'ggbCache.read(target) || saved.ggbBase64 || "" recupera o desenho que só está no cache');
 });
 
-test('boot, save e troca de matéria leem e gravam o cache por matéria', async () => {
+/**
+ * Monta o DOM fake do quadro e a página fake do applet; o snapshot capturado
+ * grava no cache da matéria viva pelo `alvoSnapshot`/`persist` fiéis.
+ * @param {string} desenhoInicial base64 restaurado na primeira abertura
+ */
+function montarQuadroFake(desenhoInicial) {
+  /** @type {(evento: any) => void} */
+  let ouvinteMensagem = () => {};
+  /** @type {(evento: any) => void} */
+  let ouvinteLoad = () => {};
+  const pagina = {
+    desenho: desenhoInicial,
+    /** @type {number | undefined} */
+    epoca: undefined,
+    /** @type {string[]} */
+    restaurados: [],
+    /** @param {Record<string, any>} mensagem @param {(resposta: Record<string, any>) => void} entregar */
+    atender(mensagem, entregar) {
+      if (mensagem.origem !== 'summa-ggb-pai') return;
+      const responder = (/** @type {any} */ resultado) => ({
+        origem: 'summa-ggb', tipo: 'summa-ggb-resposta', id: mensagem.id, ok: true, resultado,
+      });
+      switch (mensagem.comando) {
+        case 'estado': entregar(responder({pronto: true})); return;
+        case 'restaurar':
+          this.restaurados.push(mensagem.argumentos.b64);
+          if (typeof mensagem.argumentos.epoca === 'number') this.epoca = mensagem.argumentos.epoca;
+          this.desenho = mensagem.argumentos.b64;
+          entregar(responder(true));
+          return;
+        case 'base64':
+          if (this.epoca === undefined) this.epoca = mensagem.argumentos?.epoca;
+          entregar(responder({data: this.desenho, epoch: this.epoca}));
+          return;
+        case 'epoca':
+          this.epoca = mensagem.argumentos.epoca;
+          entregar(responder(true));
+          return;
+        case 'resumo': entregar(responder({objects: '[]', count: 0})); return;
+        case 'limpar': entregar(responder(true)); return;
+        case 'comando': entregar(responder({ok: true})); return;
+        default: entregar(responder(null)); return;
+      }
+    },
+  };
+  const conteudoFake = {
+    /** @param {Record<string, any>} mensagem */
+    postMessage: (mensagem) => pagina.atender(mensagem, (resposta) => {
+      queueMicrotask(() => ouvinteMensagem({data: resposta, source: conteudoFake}));
+    }),
+  };
+  const iframeFake = {
+    id: '', title: '', src: '', style: {}, contentWindow: conteudoFake,
+    /** @param {string} tipo @param {(evento: any) => void} fn */
+    addEventListener: (tipo, fn) => { if (tipo === 'load') ouvinteLoad = fn; },
+    getBoundingClientRect: () => ({x: 0, y: 0, width: 800, height: 600, top: 0, left: 0}),
+  };
+  const documentoFake = {
+    createElement: () => iframeFake,
+    body: {appendChild: () => {}},
+    documentElement: {appendChild: () => {}},
+  };
+  const documentAnterior = globalThis.document;
+  const addEventListenerAnterior = globalThis.addEventListener;
+  globalThis.document = /** @type {any} */ (documentoFake);
+  globalThis.addEventListener = /** @type {any} */ ((/** @type {string} */ tipo, /** @type {(evento: any) => void} */ fn) => {
+    if (tipo === 'message') ouvinteMensagem = fn;
+  });
+  return {
+    pagina,
+    carregarEPronto() {
+      ouvinteLoad({type: 'load'});
+      ouvinteMensagem({data: {origem: 'summa-ggb', tipo: 'summa-ggb-pronto'}, source: conteudoFake});
+    },
+    /** @param {() => boolean} condicao */
+    async aguardar(condicao) {
+      for (let i = 0; i < 100; i++) {
+        if (condicao()) return;
+        await new Promise((resolver) => setTimeout(resolver, 0));
+      }
+      throw new Error('tempo esgotado aguardando o quadro fake');
+    },
+    restaurarGlobais() {
+      globalThis.document = documentAnterior;
+      globalThis.addEventListener = addEventListenerAnterior;
+    },
+  };
+}
+
+test('boot, snapshot e troca de matéria leem e gravam o cache por matéria', async () => {
   const {desk, cache} = await subirCasca({
     sufixo: 'troca',
     estadoInicial: {courseId: CURSO_A.id, activeCourseId: CURSO_A.id, draft: 'rascunho'},
@@ -101,15 +193,29 @@ test('boot, save e troca de matéria leem e gravam o cache por matéria', async 
   const inicial = await desk.init();
   assert.equal(inicial.state.ggbBase64, 'REVTQkhP', 'boot preenche ggbBase64 do cache da matéria A');
 
+  /* `save-state` fiel não copia `ggbBase64` do snapshot (`desk-state-host.cjs:42`). */
   await desk.save({draft: 'novo', ggbBase64: 'Tk9WTw=='});
-  assert.equal(cache.get(CURSO_A.id), 'Tk9WTw==', 'save da matéria viva grava o cache como o persist fiel');
+  assert.equal(cache.get(CURSO_A.id), 'REVTQkhP', 'save-state ignora ggbBase64 do snapshot do renderer');
+
+  const quadro = montarQuadroFake('REVTQkhP');
+  try {
+    await desk.ggbShow({visible: true, rect: [0, 0, 800, 600]});
+    quadro.carregarEPronto();
+    await quadro.aguardar(() => quadro.pagina.restaurados.length === 1);
+    quadro.pagina.desenho = 'Tk9WTw==';
+    assert.deepEqual(await desk.ggbSnapshot(), {saved: true, size: 'Tk9WTw=='.length},
+      'captura grava o snapshot e o persist do host grava o cache (course-state-host.cjs:93,129)');
+    assert.equal(cache.get(CURSO_A.id), 'Tk9WTw==', 'cache da matéria viva recebe o desenho novo');
+  } finally {
+    quadro.restaurarGlobais();
+  }
 
   const trocada = await desk.switchCourse(CURSO_B.id);
   assert.equal(trocada.courseId, CURSO_B.id);
   assert.equal(trocada.state.ggbBase64, 'RE9JUw==', 'troca de matéria lê o cache da matéria B');
 
   const voltada = await desk.switchCourse(CURSO_A.id);
-  assert.equal(voltada.state.ggbBase64, 'Tk9WTw==', 'voltar para A lê o desenho gravado no save');
+  assert.equal(voltada.state.ggbBase64, 'Tk9WTw==', 'voltar para A lê o desenho gravado no cache');
   assert.equal(cache.get(CURSO_B.id), 'RE9JUw==', 'o cache de B não recebe o desenho de A');
 });
 

@@ -499,7 +499,7 @@ test('f19: fiação estática — shim, gerador, casca.html e Rust nomeiam a Liv
   const nucleos = readFileSync(join(RAIZ, 'casca-real', 'nucleos-casca.mjs'), 'utf8');
   const casca = readFileSync(join(RAIZ, 'casca.html'), 'utf8');
   const libRs = readFileSync(join(RAIZ, 'src-tauri', 'src', 'lib.rs'), 'utf8');
-  for (const trecho of ['criarSessoesLivres', 'criarMateriaisLivres', 'livreSessoes.restaurar', 'trocarCursoLivre', 'freeGuardado19', 'freeOpenPdf', 'freeRename', 'freeSaveMaterial', 'freePromote', 'casca_free_material_gravar']) {
+  for (const trecho of ['criarSessoesLivres', 'criarMateriaisLivres', 'livreSessoes.restaurar', 'trocarCursoLivre', 'normalizarEstadoAoGravar', 'freeOpenPdf', 'freeRename', 'freeSaveMaterial', 'freePromote', 'casca_free_material_gravar']) {
     assert.ok(shimBoot.includes(trecho), `shim-boot sem ${trecho}`);
   }
   for (const modulo of ['livre-shim.mjs', 'livre-metodos.mjs', 'livre-materiais.mjs']) {
