@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5SBnfepaUg1mQQlt9gruMgUld7WnjIS0cbOBd8B/GNo=' 'wasm-unsafe-eval' 'sha256-5SBnfepaUg1mQQlt9gruMgUld7WnjIS0cbOBd8B/GNo=' 'sha256-5SBnfepaUg1mQQlt9gruMgUld7WnjIS0cbOBd8B/GNo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-DsD/ouePwvw//x+a+nz59mUMWjxYBp4bWRHnUNZeJg0=' 'wasm-unsafe-eval' 'sha256-DsD/ouePwvw//x+a+nz59mUMWjxYBp4bWRHnUNZeJg0=' 'sha256-DsD/ouePwvw//x+a+nz59mUMWjxYBp4bWRHnUNZeJg0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -11652,11 +11652,26 @@ function criarMetodosCartaoAtividades(deps) {
   const mutacaoAtivaPorta = typeof deps.mutacaoAtiva === 'function' ? deps.mutacaoAtiva : () => false;
   const esperarMutacaoPorta = typeof deps.esperarMutacao === 'function' ? deps.esperarMutacao : null;
   const comMutacaoPorta = typeof deps.comMutacao === 'function' ? deps.comMutacao : null;
-  const TEXTO_NAO_PUBLICADA = {
-    'pt-BR': 'A sessão mudou; a atividade não foi publicada.',
-    en: 'The session changed; the activity was not published.',
+  /* Textos dos catálogos fiéis (`desk/src/locales/{pt-BR,en}.json`):
+     `err.activity.sessionChangedNotPublished`, `err.activity.pieceRecording`
+     e `err.activity.publishConsoleErrors`. */
+  const TEXTOS_ATIVIDADE = {
+    'pt-BR': {
+      naoPublicada: 'A sessão mudou; a atividade não foi publicada.',
+      pieceRecording: 'A peça retornou {received}; esperadas duas gravações idênticas de 1 a 400 passos.',
+      publishConsoleErrors: 'O quadro tem {count} erro(s) no console e não foi publicado: {first} Corrija o html/js e rode a prévia de novo.',
+    },
+    en: {
+      naoPublicada: 'The session changed; the activity was not published.',
+      pieceRecording: 'The piece returned {received}; expected two identical recordings with 1 to 400 steps.',
+      publishConsoleErrors: 'The board has {count} console error(s) and was not published: {first} Fix the html/js and run the preview again.',
+    },
   };
-  const textoNaoPublicada = () => TEXTO_NAO_PUBLICADA[deps.idiomaAtividade?.() === 'en' ? 'en' : 'pt-BR'];
+  const textoAtividade = (chave, variaveis = {}) => {
+    const tabela = TEXTOS_ATIVIDADE[deps.idiomaAtividade?.() === 'en' ? 'en' : 'pt-BR'];
+    return tabela[chave].replace(/\{(\w+)\}/g, (_marca, nome) => String(variaveis[nome] ?? `{${nome}}`));
+  };
+  const textoNaoPublicada = () => textoAtividade('naoPublicada');
   /**
    * O `activityMutate` fiel (`desk-guards-host.cjs:42-44`): `while(freeMutation)`
    * espera TODA gravação Livre em curso terminar (mesmo com navegação em voo
@@ -11718,6 +11733,21 @@ function criarMetodosCartaoAtividades(deps) {
 
   /* ---- atividades: escopo, índice e estado ---- */
 
+  /* Pares largura→altura medidos pela prévia antes de publicar (#42), como
+     `normalizeHeights` de `desk/activity-store.cjs:145-155`: no máximo 24,
+     inteiros, em ordem crescente de largura; fora disso descarta tudo. */
+  function normalizarAlturas(bruto) {
+    if (!Array.isArray(bruto) || bruto.length === 0 || bruto.length > 24) return undefined;
+    const pares = [];
+    for (const entrada of bruto) {
+      if (!Array.isArray(entrada) || entrada.length !== 2) return undefined;
+      const [largura, altura] = entrada.map(Number);
+      if (!Number.isInteger(largura) || largura < 1 || largura > 10000 || !Number.isInteger(altura) || altura < 0 || altura > 100000) return undefined;
+      pares.push([largura, altura]);
+    }
+    return pares.sort((a, b) => a[0] - b[0]);
+  }
+
   function storeAtividadesVazio() {
     return {items: [], states: {}, generations: {}};
   }
@@ -11728,6 +11758,7 @@ function criarMetodosCartaoAtividades(deps) {
     if (Array.isArray(bruto.items)) {
       for (const item of bruto.items) {
         if (!ehObjetoCartao(item) || typeof item.id !== 'string' || !item.id) continue;
+        const alturas = normalizarAlturas(item.heights);
         store.items.push({
           id: item.id,
           version: Number.isInteger(item.version) && item.version >= 1 ? item.version : 1,
@@ -11739,6 +11770,7 @@ function criarMetodosCartaoAtividades(deps) {
           /* R9: a peça do quadro — o renderer fiel só reconhece peça com
              `pieceCallId` (quadro-pieces/state), como no store fiel. */
           ...(typeof item.pieceCallId === 'string' && item.pieceCallId ? {pieceCallId: item.pieceCallId} : {}),
+          ...(alturas ? {heights: alturas} : {}),
           scopeRef: typeof item.scopeRef === 'string' ? item.scopeRef : '',
           createdAt: Number.isFinite(item.createdAt) ? item.createdAt : 0,
           spec: ehObjetoCartao(item.spec) ? item.spec : null,
@@ -11836,6 +11868,15 @@ function criarMetodosCartaoAtividades(deps) {
       : `${conversationId}\u0000${generation}`;
     const scopeRef = sha256HexTexto(identidade).slice(0, 40);
     return {conversationId, generation, courseId, freeSessionId, scopeRef};
+  }
+
+  /* O `scopeIsCurrent` do host fiel (`activity-host.cjs:42,50,107,111`):
+     sessão sem navegação/encerramento e mesmo `scopeRef` capturado. Reusado
+     pela guarda e pelos passos `checkPiece`/`inspect`. */
+  async function escopoVigentePara(scopeRef) {
+    if (sessaoMudou()) return null;
+    const escopo = await escopoAtividade();
+    return scopeRef === escopo.scopeRef ? escopo : null;
   }
 
   async function activityScope() {
@@ -11960,12 +12001,39 @@ function criarMetodosCartaoAtividades(deps) {
     }
   }
 
+  /* O `inspect` fiel (`desk/activity-host.cjs:92-104`): mede o quadro fora da
+     trava; erro de console recusa a publicação (`err.activity.publishConsoleErrors`);
+     falha da medição em si publica com aviso (`failed: true`). */
+  async function inspecionarPublicacao(spec) {
+    if (typeof deps.measure !== 'function') return {};
+    try {
+      const medido = await deps.measure(spec);
+      const resultado = medido && typeof medido === 'object' ? medido : {};
+      const erros = (Array.isArray(resultado.consoleMessages) ? resultado.consoleMessages : [])
+        .filter((/** @type {any} */ entrada) => entrada && entrada.level === 'error');
+      if (erros.length) {
+        const erro = new Error(textoAtividade('publishConsoleErrors', {
+          count: erros.length,
+          first: String(erros[0].text || '').slice(0, 300),
+        }));
+        /** @type {any} */ (erro).chaveCatalogo = 'err.activity.publishConsoleErrors';
+        throw erro;
+      }
+      return {heights: Array.isArray(resultado.heights) ? resultado.heights : undefined, failed: !Array.isArray(resultado.heights)};
+    } catch (erro) {
+      if (erro && (/** @type {any} */ (erro).chaveCatalogo === 'err.activity.publishConsoleErrors'
+        || String(/** @type {any} */ (erro).message || '').includes('err.activity.publishConsoleErrors'))) throw erro;
+      return {failed: true};
+    }
+  }
+
   /**
    * O `publish` fiel (`activity-host.cjs:105-137`): spec comum passa pelo
    * `activityMutate` (espera a gravação Livre e recusa a navegação com
    * `err.busy.operation`); peça (`spec.peca`) chama o `guard()` fora do
    * mutate — durante a navegação recusa `err.activity.sessionChangedNotPublished`
-   * — e só a gravação passa pelo mutate.
+   * — e só a gravação passa pelo mutate. Antes da guarda e da mutação, sob o
+   * escopo vigente: `checkPiece` para peça (`:107-110`) e `inspect` (`:111`).
    * @param {Record<string, any>} entrada {scopeRef, previaId?, spec?, toolCallId?}
    */
   async function publicarAtividade(entrada = {}) {
@@ -11981,13 +12049,17 @@ function criarMetodosCartaoAtividades(deps) {
     const hash = sha256HexTexto(JSON.stringify(spec)).slice(0, 32);
     const toolCallId = typeof entrada.toolCallId === 'string' ? entrada.toolCallId : '';
     const guarda = async () => {
-      if (sessaoMudou()) throw new Error(textoNaoPublicada());
-      const escopo = await escopoAtividade();
-      /* `guard()` fiel (`activity-host.cjs:112-115`): depois da espera a
-         sessão precisa continuar a mesma. */
-      if (entrada.scopeRef !== escopo.scopeRef) throw new Error(textoNaoPublicada());
+      const escopo = await escopoVigentePara(entrada.scopeRef);
+      if (!escopo) throw new Error(textoNaoPublicada());
       return escopo;
     };
+    if (spec.peca && await escopoVigentePara(entrada.scopeRef)) {
+      if (typeof deps.checkPiece !== 'function') {
+        throw new Error(textoAtividade('pieceRecording', {received: descreverRecebido(deps.checkPiece ?? null)}));
+      }
+      await deps.checkPiece(spec);
+    }
+    const medido = await escopoVigentePara(entrada.scopeRef) ? await inspecionarPublicacao(spec) : {};
     const executar = async () => {
       const escopo = await guarda();
       store = await lerAtividades();
@@ -12006,10 +12078,12 @@ function criarMetodosCartaoAtividades(deps) {
         corpoPeca: deps.montarCorpoPeca, cssPeca: deps.cssRoteiroPeca, idioma: deps.idiomaAtividade?.(),
       });
       await deps.invoke('casca_atividade_doc_gravar', {id, versao, html: documento});
+      const alturas = normalizarAlturas(medido.heights);
       const item = {
         id, version: versao, hash,
         conversationId: escopo.conversationId, generation: escopo.generation, courseId: escopo.courseId,
         toolCallId, scopeRef: escopo.scopeRef, createdAt: agora(), spec,
+        ...(alturas ? {heights: alturas} : {}),
         /* R9: peça publicada pelo tutor carrega o `pieceCallId` do store
            fiel, sem o qual o quadro nem reconheceria a peça da matéria. */
         ...(spec.peca && toolCallId ? {pieceCallId: toolCallId} : {}),
@@ -12017,8 +12091,9 @@ function criarMetodosCartaoAtividades(deps) {
       store.items.push(item);
       await gravarAtividades(store);
       const leve = itemLeve(item);
-      emitirAtividade({status: 'published', activity: leve, scope: escopo});
-      return leve;
+      const atividade = medido.failed ? {...leve, measureFailed: true} : leve;
+      emitirAtividade({status: 'published', activity: atividade, scope: escopo});
+      return atividade;
     };
     if (spec.peca) await guarda();
     return mutacaoDeAtividade('activity-publish', executar);
@@ -12531,21 +12606,28 @@ function criarMetodosCartaoAtividades(deps) {
 const MAX_TITULO_PECA = 160;
 const MAX_ROTEIRO_PECA = 32768;
 
-/** `describeReceived` fiel (`src/error-detail.mjs`), recorte de strings longas. */
-function valorRecebido(valor) {
-  if (valor === null || valor === undefined) return String(valor);
-  if (typeof valor === 'string') return /^[\x20-\x7E]*$/.test(valor) ? JSON.stringify(valor) : `string(${valor.length})`;
-  if (['number', 'boolean', 'bigint'].includes(typeof valor)) return String(valor);
-  if (typeof valor === 'function') return 'function';
-  if (Array.isArray(valor)) return `array(${valor.length})`;
-  if (typeof valor !== 'object') return typeof valor;
-  const chaves = Object.keys(valor);
-  return chaves.length ? `{${chaves.join(', ')}}` : '{}';
+/* Textos dos catálogos fiéis (`desk/src/locales/{pt-BR,en}.json`):
+   `err.activity.pieceRecording` e `err.activity.pieceBlocked`. */
+const TEXTOS_ERRO_PECA = {
+  'pt-BR': {
+    pieceRecording: 'A peça retornou {received}; esperadas duas gravações idênticas de 1 a 400 passos.',
+    pieceBlocked: 'A peça não foi publicada por aviso bloqueante: {reasons}',
+  },
+  en: {
+    pieceRecording: 'The piece returned {received}; expected two identical recordings with 1 to 400 steps.',
+    pieceBlocked: 'The piece was not published due to a blocking warning: {reasons}',
+  },
+};
+
+/** @param {string} idioma @param {'pieceRecording'|'pieceBlocked'} chave @param {Record<string, unknown>} [variaveis] @returns {string} */
+function mensagemErroPeca(idioma, chave, variaveis = {}) {
+  const tabela = TEXTOS_ERRO_PECA[idioma === 'en' ? 'en' : 'pt-BR'];
+  return tabela[chave].replace(/\{(\w+)\}/g, (_marca, nome) => String(variaveis[nome] ?? `{${nome}}`));
 }
 
 /** Mensagem fiel de campo inválido (`err.activity.field`). */
 function erroCampoPeca(campo, valor, esperado) {
-  return new Error(`Atividade: ${campo} recebeu ${valorRecebido(valor)}; esperado ${esperado}.`);
+  return new Error(`Atividade: ${campo} recebeu ${descreverRecebido(valor)}; esperado ${esperado}.`);
 }
 
 const ehObjetoPeca = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && [Object.prototype, null].includes(Object.getPrototypeOf(v));
@@ -12818,17 +12900,21 @@ function inspecionarRoteiro(peca, entradasBrutas, idioma) {
   const estagio = palco();
   const gravar = gravador(elemento, estagio.medidas, textos);
   const inspetor = inspecionar(gravar, estagio.medirArvore, textos, elemento.mensagem);
-  const definicao = {titulo: peca.titulo, codigo: peca.codigo, roteiro: funcaoRoteiro(peca.roteiro)};
   let resultado;
   try {
+    const definicao = {titulo: peca.titulo, codigo: peca.codigo, roteiro: funcaoRoteiro(peca.roteiro)};
     resultado = inspetor.analisar(definicao, valores);
   } catch (erro) {
     const recebido = erro instanceof Error ? erro.message : String(erro);
-    throw new Error(`A peça retornou ${recebido}; esperadas duas gravações idênticas de 1 a 400 passos.`);
+    throw new Error(mensagemErroPeca(idioma, 'pieceRecording', {received: recebido}));
+  }
+  const passos = resultado.passos;
+  if (!(typeof passos === 'number' && Number.isInteger(passos) && passos >= 1 && passos <= 400)) {
+    throw new Error(mensagemErroPeca(idioma, 'pieceRecording', {received: descreverRecebido(passos)}));
   }
   const avisos = resultado.avisos;
   return {
-    passos: resultado.passos, avisos, quadros: resultado.quadros, entradas: valores,
+    passos, avisos, quadros: resultado.quadros, entradas: valores,
     bloqueante: avisos.some((aviso) => aviso?.bloqueante === true),
   };
 }
@@ -12841,7 +12927,7 @@ function verificarRoteiro(peca, entradas, idioma) {
   const resultado = inspecionarRoteiro(peca, entradas, idioma);
   if (resultado.bloqueante) {
     const motivos = resultado.avisos.filter((aviso) => aviso.bloqueante).map((aviso) => aviso.texto).join('; ');
-    throw new Error(`A peça não foi publicada por aviso bloqueante: ${motivos}`);
+    throw new Error(mensagemErroPeca(idioma, 'pieceBlocked', {reasons: motivos}));
   }
   return resultado.passos;
 }
@@ -17891,6 +17977,9 @@ const QUIET_MS = 300;
 const SETTLE_MAX_MS = 3000;
 const MAX_CONSOLE = 200;
 const MAX_TEXTO_CONSOLE = 2000;
+/* Larguras do núcleo (`measureWidths` fiel, `desk/src/activity-view.mjs:43`
+   → `activityview.core.js:221-223`), usadas pela publicação (`measure`). */
+const LARGURAS_QUADRO = [320, 375, 430, 520, 640, 728, 860, 1000, 1144];
 
 /** @param {number} ms @returns {Promise<void>} */
 const esperarAssentar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -18105,8 +18194,92 @@ function criarMedidorDePrevia({montarDocumento, montarDocumentoEstatico, gravarD
     }
   }
 
+  /**
+   * Mede o spec nas larguras do núcleo (`measureWidths` fiel) num só iframe,
+   * como o `measure` de `desk/activity-preview.cjs:283-306`: devolve os pares
+   * largura→altura e o console da medição (erro de console recusa a publicação
+   * no host; falha da medição em si vai como `heights: undefined`).
+   * @param {any} spec
+   * @returns {Promise<{heights?: number[][], consoleMessages: {level: string, text: string}[]}>}
+   */
+  async function medirAlturas(spec) {
+    /** @type {{level: string, text: string}[]} */
+    const consoleMessages = [];
+    if (typeof document === 'undefined' || typeof window === 'undefined') {
+      return {heights: undefined, consoleMessages};
+    }
+    const quadro = document.createElement('iframe');
+    quadro.style.cssText = `position:fixed;left:-10000px;top:0;width:${LARGURAS_QUADRO[0]}px;height:900px;visibility:hidden;border:0`;
+    quadro.title = 'Medição da atividade';
+    let altura = 0;
+    let pronto = false;
+    let tamanhos = 0;
+    /** @param {MessageEvent} evento */
+    const aoReceber = (evento) => {
+      if (evento.source !== quadro.contentWindow) return;
+      const dados = evento.data;
+      if (!dados || typeof dados !== 'object') return;
+      if (dados.v === 1 && dados.type === 'ready' && dados.payload && typeof dados.payload.height === 'number') {
+        altura = dados.payload.height;
+        pronto = true;
+      } else if (dados.jsonrpc === '2.0' && dados.method === 'notifications/message' && dados.params) {
+        const nivel = NIVEIS_CONSOLE[String(dados.params.logger || '')]
+          || (dados.params.level === 'error' ? 'error' : dados.params.level === 'warning' ? 'warning' : 'info');
+        if (consoleMessages.length < MAX_CONSOLE) {
+          consoleMessages.push({level: nivel, text: String(dados.params.data || '').slice(0, MAX_TEXTO_CONSOLE)});
+        }
+      } else if (dados.jsonrpc === '2.0' && dados.method === 'ui/notifications/size-changed' && typeof dados.params?.height === 'number') {
+        altura = dados.params.height;
+        tamanhos += 1;
+      }
+    };
+    window.addEventListener('message', aoReceber);
+    /** @type {number[][]} */
+    let pares = [];
+    try {
+      (document.body || document.documentElement).appendChild(quadro);
+      const documento = montarDocumento(spec, 'light');
+      contador += 1;
+      quadro.src = await urlDoProtocolo(`act-med-alt-${contador}`, 1, documento);
+      const inicio = Date.now();
+      while (!pronto && Date.now() - inicio < prazoMs) {
+        await esperarAssentar(100);
+      }
+      if (pronto) {
+        for (const largura of LARGURAS_QUADRO) {
+          quadro.style.width = `${largura}px`;
+          let ultimoConhecido = tamanhos;
+          let ultimaMudanca = Date.now();
+          const inicioSettle = Date.now();
+          while (Date.now() - inicioSettle < SETTLE_MAX_MS) {
+            await esperarAssentar(40);
+            if (tamanhos !== ultimoConhecido) {
+              ultimoConhecido = tamanhos;
+              ultimaMudanca = Date.now();
+            } else if (Date.now() - ultimaMudanca >= QUIET_MS) {
+              break;
+            }
+          }
+          if (!(Number(altura) > 0)) {
+            pares = [];
+            break;
+          }
+          pares.push([largura, Math.round(Number(altura))]);
+        }
+        if (pares.length !== LARGURAS_QUADRO.length) pares = [];
+      }
+    } catch {
+      pares = [];
+    } finally {
+      window.removeEventListener('message', aoReceber);
+      quadro.remove();
+    }
+    return {heights: pares.length ? pares : undefined, consoleMessages};
+  }
+
   return {
     medir,
+    medirAlturas,
     medirDocumento,
     /** O documento que `medir` montaria (a impressão relê os mesmos bytes). @param {any} spec @param {string} [tema] @returns {string} */
     montarDocumento: (spec, tema) => montarDocumento(spec, tema),
@@ -30274,6 +30447,20 @@ function obterMedidorPrevia() {
   return medidorPrevia;
 }
 
+/** O `measure` do host fiel (`desk/activity-preview.cjs:283-306`,
+    `desk/activity-host.cjs:25,93-99`): mede a publicação nas larguras do
+    núcleo (ou no medidor falso de teste, que só tem `medir`). */
+async function medirPublicacaoAtividade(spec) {
+  const medidor = obterMedidorPrevia();
+  if (typeof medidor.medirAlturas === 'function') return medidor.medirAlturas(spec);
+  const medido = await medidor.medir(spec);
+  const altura = Number(medido?.height);
+  return {
+    heights: Number.isFinite(altura) && altura > 0 ? [[360, Math.round(altura)]] : undefined,
+    consoleMessages: Array.isArray(medido?.consoleMessages) ? medido.consoleMessages : [],
+  };
+}
+
 /* Impressora PNG do executor (DECISÃO nº 6): iframe próprio, fora do
    medidor. A costura `__summaImpressora` é o falso nomeado dos testes. */
 /** @type {any} */
@@ -30449,16 +30636,17 @@ async function executarPedidoMesa(pedido) {
     return {
       published: true, id: publicado.id, version: publicado.version,
       title: publicado.title || spec.title || '', view: spec.kind || 'atividade',
+      ...(publicado.measureFailed ? {measureFailed: true} : {}),
       previaId: typeof pedido.previaId === 'string' && pedido.previaId ? pedido.previaId : undefined,
     };
   }
   if (pedido.kind === 'piece-publish') {
-    /* DECISÃO B.11 nº 7 (fatia 12): pick fiel, gravação dupla do roteiro com
-       recusa nos avisos bloqueantes (o mesmo texto da 1.5.3) e publicação na
-       loja com o documento do kit. */
+    /* DECISÃO B.11 nº 7 (fatia 12): pick fiel e publicação na loja com o
+       documento do kit. A validação (`checkPiece`) e a inspeção (`inspect`)
+       moram no `publish` da ponte (`publicarAtividade`, sob o escopo de
+       atividade), como no `activity-host.cjs:105-137` da 1.5.3. */
     const peca = obterPeca12();
     const payload = peca.montarPayloadPeca(plano);
-    await verificarPecaExecutor12(payload.spec.peca);
     const escopo = await cartao.capturarEscopoAtividade();
     const publicado = await cartao.publicarAtividadeDaPonte({
       scopeRef: escopo.scopeRef, spec: payload.spec, toolCallId: payload.toolCallId,
@@ -30466,6 +30654,7 @@ async function executarPedidoMesa(pedido) {
     return {
       published: true, id: publicado.id, version: publicado.version,
       title: publicado.title || payload.spec.title || '', view: 'atividade',
+      ...(publicado.measureFailed ? {measureFailed: true} : {}),
       activity: {id: publicado.id, version: publicado.version, title: publicado.title || payload.spec.title || ''},
     };
   }
@@ -31013,7 +31202,7 @@ async function inspecionarPecaExecutor12(definicao, entradas) {
     (document.body || document.documentElement).appendChild(quadro);
   }).finally(() => quadro.remove());
   if (resultado?.erro) {
-    throw new Error(`A peça retornou ${resultado.erro}; esperadas duas gravações idênticas de 1 a 400 passos.`);
+    throw new Error(mensagemErroPeca(idiomaPeca12(), 'pieceRecording', {received: resultado.erro}));
   }
   const avisos = resultado?.avisos || [];
   return {
@@ -31027,18 +31216,21 @@ async function verificarPecaExecutor12(definicao) {
   const resultado = await inspecionarPecaExecutor12(definicao, {});
   if (resultado.bloqueante) {
     const motivos = resultado.avisos.filter((aviso) => aviso.bloqueante).map((aviso) => aviso.texto).join('; ');
-    throw new Error(`A peça não foi publicada por aviso bloqueante: ${motivos}`);
+    throw new Error(mensagemErroPeca(idiomaPeca12(), 'pieceBlocked', {reasons: motivos}));
   }
   return resultado.passos;
+}
+
+/** Idioma da casca para as mensagens de peça/atividade (`estadoEmMemoria` ou URL). */
+function idiomaPeca12() {
+  return String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
 }
 
 /** Runtime de peças (peca-shim) preguiçoso, no idioma da UI. */
 let peca12 = null;
 function obterPeca12() {
   if (!peca12) {
-    peca12 = criarMetodosPeca({
-      idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
-    });
+    peca12 = criarMetodosPeca({idioma: () => idiomaPeca12()});
   }
   return peca12;
 }
@@ -31152,7 +31344,11 @@ function obterCartaoB7() {
        peças (peca-shim) — corpo do roteiro + folha do kit. */
     montarCorpoPeca: (peca) => obterPeca12().montarCorpoPeca(peca),
     cssRoteiroPeca: () => obterPeca12().cssRoteiro(),
-    idiomaAtividade: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
+    idiomaAtividade: () => idiomaPeca12(),
+    /* Os passos do `publish` fiel (`desk/activity-host.cjs:107-111,369`):
+       validação da peça e medição do quadro sob o escopo de atividade. */
+    checkPiece: (spec) => verificarPecaExecutor12(spec.peca),
+    measure: (spec) => medirPublicacaoAtividade(spec),
   });
   cartaoB7.registrar(registrarReal, () => {});
   return cartaoB7;

@@ -343,6 +343,9 @@ test('publish de peça durante navegação recusa sessionChangedNotPublished; sp
     montarCorpoPeca: (/** @type {any} */ peca) => `<div id="mesa-activity-root">${peca.titulo}</div>`,
     cssRoteiroPeca: () => '',
     idiomaAtividade: () => 'pt-BR',
+    /* `checkPiece` do host fiel (`desk/activity-host.cjs:107-110`): sem ele o
+       publish de peça recusa `err.activity.pieceRecording`. */
+    checkPiece: async () => 1,
   });
   const escopo = await cartao.capturarEscopoAtividade();
   let soltarNav = () => {};

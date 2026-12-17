@@ -16,6 +16,7 @@
 import {HOST_CSS, RUNTIME_SCRIPT} from './activity-page-script.mjs';
 import {LOCKDOWN_SCRIPT} from './activity-lockdown-script.mjs';
 import {normalizarPeca} from './peca-shim.mjs';
+import {descreverRecebido} from './figura-shim.mjs';
 
 /** SHA-256 hex (a chave da sessão do cartão e o hash do documento). */
 const sha256HexTexto = (texto) => {
@@ -216,11 +217,26 @@ function criarMetodosCartaoAtividades(deps) {
   const mutacaoAtivaPorta = typeof deps.mutacaoAtiva === 'function' ? deps.mutacaoAtiva : () => false;
   const esperarMutacaoPorta = typeof deps.esperarMutacao === 'function' ? deps.esperarMutacao : null;
   const comMutacaoPorta = typeof deps.comMutacao === 'function' ? deps.comMutacao : null;
-  const TEXTO_NAO_PUBLICADA = {
-    'pt-BR': 'A sessão mudou; a atividade não foi publicada.',
-    en: 'The session changed; the activity was not published.',
+  /* Textos dos catálogos fiéis (`desk/src/locales/{pt-BR,en}.json`):
+     `err.activity.sessionChangedNotPublished`, `err.activity.pieceRecording`
+     e `err.activity.publishConsoleErrors`. */
+  const TEXTOS_ATIVIDADE = {
+    'pt-BR': {
+      naoPublicada: 'A sessão mudou; a atividade não foi publicada.',
+      pieceRecording: 'A peça retornou {received}; esperadas duas gravações idênticas de 1 a 400 passos.',
+      publishConsoleErrors: 'O quadro tem {count} erro(s) no console e não foi publicado: {first} Corrija o html/js e rode a prévia de novo.',
+    },
+    en: {
+      naoPublicada: 'The session changed; the activity was not published.',
+      pieceRecording: 'The piece returned {received}; expected two identical recordings with 1 to 400 steps.',
+      publishConsoleErrors: 'The board has {count} console error(s) and was not published: {first} Fix the html/js and run the preview again.',
+    },
   };
-  const textoNaoPublicada = () => TEXTO_NAO_PUBLICADA[deps.idiomaAtividade?.() === 'en' ? 'en' : 'pt-BR'];
+  const textoAtividade = (chave, variaveis = {}) => {
+    const tabela = TEXTOS_ATIVIDADE[deps.idiomaAtividade?.() === 'en' ? 'en' : 'pt-BR'];
+    return tabela[chave].replace(/\{(\w+)\}/g, (_marca, nome) => String(variaveis[nome] ?? `{${nome}}`));
+  };
+  const textoNaoPublicada = () => textoAtividade('naoPublicada');
   /**
    * O `activityMutate` fiel (`desk-guards-host.cjs:42-44`): `while(freeMutation)`
    * espera TODA gravação Livre em curso terminar (mesmo com navegação em voo
@@ -282,6 +298,21 @@ function criarMetodosCartaoAtividades(deps) {
 
   /* ---- atividades: escopo, índice e estado ---- */
 
+  /* Pares largura→altura medidos pela prévia antes de publicar (#42), como
+     `normalizeHeights` de `desk/activity-store.cjs:145-155`: no máximo 24,
+     inteiros, em ordem crescente de largura; fora disso descarta tudo. */
+  function normalizarAlturas(bruto) {
+    if (!Array.isArray(bruto) || bruto.length === 0 || bruto.length > 24) return undefined;
+    const pares = [];
+    for (const entrada of bruto) {
+      if (!Array.isArray(entrada) || entrada.length !== 2) return undefined;
+      const [largura, altura] = entrada.map(Number);
+      if (!Number.isInteger(largura) || largura < 1 || largura > 10000 || !Number.isInteger(altura) || altura < 0 || altura > 100000) return undefined;
+      pares.push([largura, altura]);
+    }
+    return pares.sort((a, b) => a[0] - b[0]);
+  }
+
   function storeAtividadesVazio() {
     return {items: [], states: {}, generations: {}};
   }
@@ -292,6 +323,7 @@ function criarMetodosCartaoAtividades(deps) {
     if (Array.isArray(bruto.items)) {
       for (const item of bruto.items) {
         if (!ehObjetoCartao(item) || typeof item.id !== 'string' || !item.id) continue;
+        const alturas = normalizarAlturas(item.heights);
         store.items.push({
           id: item.id,
           version: Number.isInteger(item.version) && item.version >= 1 ? item.version : 1,
@@ -303,6 +335,7 @@ function criarMetodosCartaoAtividades(deps) {
           /* R9: a peça do quadro — o renderer fiel só reconhece peça com
              `pieceCallId` (quadro-pieces/state), como no store fiel. */
           ...(typeof item.pieceCallId === 'string' && item.pieceCallId ? {pieceCallId: item.pieceCallId} : {}),
+          ...(alturas ? {heights: alturas} : {}),
           scopeRef: typeof item.scopeRef === 'string' ? item.scopeRef : '',
           createdAt: Number.isFinite(item.createdAt) ? item.createdAt : 0,
           spec: ehObjetoCartao(item.spec) ? item.spec : null,
@@ -400,6 +433,15 @@ function criarMetodosCartaoAtividades(deps) {
       : `${conversationId}\u0000${generation}`;
     const scopeRef = sha256HexTexto(identidade).slice(0, 40);
     return {conversationId, generation, courseId, freeSessionId, scopeRef};
+  }
+
+  /* O `scopeIsCurrent` do host fiel (`activity-host.cjs:42,50,107,111`):
+     sessão sem navegação/encerramento e mesmo `scopeRef` capturado. Reusado
+     pela guarda e pelos passos `checkPiece`/`inspect`. */
+  async function escopoVigentePara(scopeRef) {
+    if (sessaoMudou()) return null;
+    const escopo = await escopoAtividade();
+    return scopeRef === escopo.scopeRef ? escopo : null;
   }
 
   async function activityScope() {
@@ -524,12 +566,39 @@ function criarMetodosCartaoAtividades(deps) {
     }
   }
 
+  /* O `inspect` fiel (`desk/activity-host.cjs:92-104`): mede o quadro fora da
+     trava; erro de console recusa a publicação (`err.activity.publishConsoleErrors`);
+     falha da medição em si publica com aviso (`failed: true`). */
+  async function inspecionarPublicacao(spec) {
+    if (typeof deps.measure !== 'function') return {};
+    try {
+      const medido = await deps.measure(spec);
+      const resultado = medido && typeof medido === 'object' ? medido : {};
+      const erros = (Array.isArray(resultado.consoleMessages) ? resultado.consoleMessages : [])
+        .filter((/** @type {any} */ entrada) => entrada && entrada.level === 'error');
+      if (erros.length) {
+        const erro = new Error(textoAtividade('publishConsoleErrors', {
+          count: erros.length,
+          first: String(erros[0].text || '').slice(0, 300),
+        }));
+        /** @type {any} */ (erro).chaveCatalogo = 'err.activity.publishConsoleErrors';
+        throw erro;
+      }
+      return {heights: Array.isArray(resultado.heights) ? resultado.heights : undefined, failed: !Array.isArray(resultado.heights)};
+    } catch (erro) {
+      if (erro && (/** @type {any} */ (erro).chaveCatalogo === 'err.activity.publishConsoleErrors'
+        || String(/** @type {any} */ (erro).message || '').includes('err.activity.publishConsoleErrors'))) throw erro;
+      return {failed: true};
+    }
+  }
+
   /**
    * O `publish` fiel (`activity-host.cjs:105-137`): spec comum passa pelo
    * `activityMutate` (espera a gravação Livre e recusa a navegação com
    * `err.busy.operation`); peça (`spec.peca`) chama o `guard()` fora do
    * mutate — durante a navegação recusa `err.activity.sessionChangedNotPublished`
-   * — e só a gravação passa pelo mutate.
+   * — e só a gravação passa pelo mutate. Antes da guarda e da mutação, sob o
+   * escopo vigente: `checkPiece` para peça (`:107-110`) e `inspect` (`:111`).
    * @param {Record<string, any>} entrada {scopeRef, previaId?, spec?, toolCallId?}
    */
   async function publicarAtividade(entrada = {}) {
@@ -545,13 +614,17 @@ function criarMetodosCartaoAtividades(deps) {
     const hash = sha256HexTexto(JSON.stringify(spec)).slice(0, 32);
     const toolCallId = typeof entrada.toolCallId === 'string' ? entrada.toolCallId : '';
     const guarda = async () => {
-      if (sessaoMudou()) throw new Error(textoNaoPublicada());
-      const escopo = await escopoAtividade();
-      /* `guard()` fiel (`activity-host.cjs:112-115`): depois da espera a
-         sessão precisa continuar a mesma. */
-      if (entrada.scopeRef !== escopo.scopeRef) throw new Error(textoNaoPublicada());
+      const escopo = await escopoVigentePara(entrada.scopeRef);
+      if (!escopo) throw new Error(textoNaoPublicada());
       return escopo;
     };
+    if (spec.peca && await escopoVigentePara(entrada.scopeRef)) {
+      if (typeof deps.checkPiece !== 'function') {
+        throw new Error(textoAtividade('pieceRecording', {received: descreverRecebido(deps.checkPiece ?? null)}));
+      }
+      await deps.checkPiece(spec);
+    }
+    const medido = await escopoVigentePara(entrada.scopeRef) ? await inspecionarPublicacao(spec) : {};
     const executar = async () => {
       const escopo = await guarda();
       store = await lerAtividades();
@@ -570,10 +643,12 @@ function criarMetodosCartaoAtividades(deps) {
         corpoPeca: deps.montarCorpoPeca, cssPeca: deps.cssRoteiroPeca, idioma: deps.idiomaAtividade?.(),
       });
       await deps.invoke('casca_atividade_doc_gravar', {id, versao, html: documento});
+      const alturas = normalizarAlturas(medido.heights);
       const item = {
         id, version: versao, hash,
         conversationId: escopo.conversationId, generation: escopo.generation, courseId: escopo.courseId,
         toolCallId, scopeRef: escopo.scopeRef, createdAt: agora(), spec,
+        ...(alturas ? {heights: alturas} : {}),
         /* R9: peça publicada pelo tutor carrega o `pieceCallId` do store
            fiel, sem o qual o quadro nem reconheceria a peça da matéria. */
         ...(spec.peca && toolCallId ? {pieceCallId: toolCallId} : {}),
@@ -581,8 +656,9 @@ function criarMetodosCartaoAtividades(deps) {
       store.items.push(item);
       await gravarAtividades(store);
       const leve = itemLeve(item);
-      emitirAtividade({status: 'published', activity: leve, scope: escopo});
-      return leve;
+      const atividade = medido.failed ? {...leve, measureFailed: true} : leve;
+      emitirAtividade({status: 'published', activity: atividade, scope: escopo});
+      return atividade;
     };
     if (spec.peca) await guarda();
     return mutacaoDeAtividade('activity-publish', executar);
