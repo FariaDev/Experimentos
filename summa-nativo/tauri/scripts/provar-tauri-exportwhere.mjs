@@ -4,7 +4,7 @@
    tamanho (2382×1526), com a pasta inicial igual (`Summa`, agora pela
    regra do produto espelhada da fiel: `<vaultPath>/Summa` do config
    isolado) e a barra da mesa limpa igual à fiel — a semente de revisão e
-   o plano limpo de scripts/semente-mesa-limpa.mjs ocupam as lojas que o
+   o plano limpo de scripts/semente-estado-travado.mjs ocupam as lojas que o
    shim semearia no boot (chip `Plano · agora: …` e selo `Caderno 1` das
    fotos anteriores). A sonda `exportpend` (shim-boot) clica o item real
    Exportar do menu ⋯ e registra a barra da mesa antes do clique; o
@@ -27,7 +27,7 @@ import {promisify} from 'node:util';
 import {lancarAppIsolado, 
   ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
-import {escreverSementeMesaLimpa} from './semente-mesa-limpa.mjs';
+import {escreverSementeMesaLimpa} from './semente-estado-travado.mjs';
 
 const execFileP = promisify(execFile);
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));

@@ -11,7 +11,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
-import {escreverSementeRevisao, sementeRevisao} from './semente-b11f3.mjs';
+import {montarEstadoTravado} from './semente-estado-travado.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -75,30 +75,17 @@ rmSync(APP_NOVO, {recursive: true, force: true});
 cpSync(BUNDLE, APP_NOVO, {recursive: true});
 writeFileSync(PDF_IMPORTAR, gerarPdfSintetico());
 
-const semente = sementeRevisao();
 const runtime = path.join(BASE, `casca-${tema}`);
 const iso = criarBaseIsolada('provar-tauri-b11f3');
 rmSync(runtime, {recursive: true, force: true});
-/* Semente mínima do curso (varredura G1): copiar a virgem inteira da b7
-   arrastava estado de outras provas (plano de outro dia, Notas, PDF
-   aberto) e o par nascia com estados diferentes. Só livros/ vem da
-   virgem (mesmos bytes dos dois lados); o resto é semeado aqui, igual
-   ao runtime da fiel. */
-mkdirSync(path.join(runtime, 'curso-b11f3'), {recursive: true});
-if (existsSync(path.join(VIRGEM, 'livros'))) cpSync(path.join(VIRGEM, 'livros'), path.join(runtime, 'livros'), {recursive: true});
-writeFileSync(path.join(runtime, 'config.json'), `${JSON.stringify({
-  vaultPath: '', runtimePath: runtime, piPath: '', claudePath: '', xournalPath: '', opencodePath: '',
-  courses: [{id: 'curso-b1', name: 'Cálculo ILucas', path: path.join(runtime, 'curso-b11f3'), color: '#graphite'}],
-  hiddenCourses: [],
-})}\n`);
-writeFileSync(path.join(runtime, 'estado.json'), `${JSON.stringify({
-  theme: tema === 'escuro' ? 'dark' : 'light', chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
-  uiLanguage: 'pt-BR', courseId: 'curso-b1', courseName: 'Cálculo ILucas',
-})}\n`);
-writeFileSync(path.join(runtime, 'janela-limites.json'), `${JSON.stringify({x: 40, y: 50, width: 1100, height: 700})}\n`);
-escreverSementeRevisao(path.join(runtime, 'estudo'), semente);
-writeFileSync(path.join(runtime, 'estudo', 'pdf-notes.json'), '{}\n');
-console.log(`semente B7a: hoje=${semente.hoje} vencendoHoje=${semente.vencendoHoje}`);
+const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || Date.now();
+const montado = montarEstadoTravado('revisao-b7a', {
+  lado: 'porte', raiz: runtime, tema, instanteMs,
+  cursoId: 'curso-b1', nomeCurso: 'Cálculo ILucas', pastaCurso: 'curso-b11f3',
+  extrasEstado: {courseId: 'curso-b1', courseName: 'Cálculo ILucas'},
+  fixture: existsSync(path.join(VIRGEM, 'livros')) ? {livros: path.join(VIRGEM, 'livros')} : undefined,
+});
+console.log(`estado travado B7a: hash=${montado.hash}`);
 
 const homeIso = path.join(BASE, `home-${tema}`);
 const ESTRUTURA = process.env.SUMMA_NATIVO_LADO_PROVA === 'estrutura';

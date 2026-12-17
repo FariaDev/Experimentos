@@ -10,7 +10,7 @@
    porte (`SUMMA_NATIVO_PHONE_HOST=<en0>`, `phone.rs`) para os dois
    lados servirem na mesma interface; token e porta nascem aleatórios
    a cada start, como no produto. A mesa nasce limpa como a da fiel
-   (semente-mesa-limpa), igual ao par do export-where.
+   (semente-estado-travado), igual ao par do export-where.
    Isolamento obrigatório (scripts/isolamento-captura.mjs): base
    temporária própria (SUMMA_NATIVO_CASCA_DIR/HOME/TMPDIR temporários,
    cofre sintético) e guarda de matéria sintética antes do spawn e no
@@ -29,7 +29,7 @@ import {promisify} from 'node:util';
 import {lancarAppIsolado, 
   ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
-import {escreverSementeMesaLimpa} from './semente-mesa-limpa.mjs';
+import {escreverSementeMesaLimpa} from './semente-estado-travado.mjs';
 
 const execFileP = promisify(execFile);
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));

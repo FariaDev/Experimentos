@@ -18,9 +18,9 @@ import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarMetodosEstudo} from '../casca-real/estudo-shim.mjs';
 import studystatsCore from '../casca-real/src/generated/studystats.core.js';
 import {
-  INSTANTE_CONGELADO_MS, extrairTextosDeTempo, montarStoreStatsCongelado,
-  textoStoreStatsCongelado,
-} from '../scripts/semente-estatisticas-congelada.mjs';
+  INSTANTE_CONGELADO_MS, montarStoreStatsCongelado, textoStoreStatsCongelado,
+} from '../scripts/semente-estado-travado.mjs';
+import {extrairTextosDeTempo} from '../scripts/estrutural.mjs';
 
 const estatisticasFiel = createRequire(import.meta.url)('../casca-real/src/study-data/statistics.cjs');
 const CURSO_ID = 'curso-b1';
