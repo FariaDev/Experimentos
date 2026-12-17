@@ -7,6 +7,7 @@
 
 mod abrir_so;
 mod ambitus;
+mod aparencia;
 mod barra_titulo;
 mod caminho;
 mod chatpdf;
@@ -1949,6 +1950,7 @@ pub fn run() {
             estudo::casca_caderno_exportar,
             menu::casca_menu_atualizar,
             menu::casca_menu_alternar,
+            aparencia::casca_aparencia_janela,
             barra_titulo::casca_barra_modo,
             barra_titulo::casca_barra_overlay,
             barra_titulo::casca_barra_menu,

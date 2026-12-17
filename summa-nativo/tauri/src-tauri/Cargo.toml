@@ -40,6 +40,8 @@ base64 = { version = "0.23", features = ["std"] }
 if-addrs = "0.14"
 # Caminho canônico sem o prefixo `\\?\` do Windows; já no grafo via Tauri.
 dunce = "1"
+# PNG/ICO dos ícones integrais (decodificação já no grafo via tauri-utils).
+ico = "0.6"
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }

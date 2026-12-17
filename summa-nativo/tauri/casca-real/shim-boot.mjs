@@ -4867,10 +4867,16 @@ const deskReal = {
     if (estadoEmMemoria.courseId === ID_LIVRE && registroLivre) {
       await atualizarSessaoLivre();
     }
-    /* O fiel ainda aplica `window.setBackgroundColor(theme...)` e
-       `appIcon().apply(window, accent, theme)` (`desk-state-host.cjs:49-50`);
-       o porte não tem comando Tauri equivalente (tema/acento ficam no
-       renderer e a barra no Rust). */
+    /* O `window.setBackgroundColor(theme==='dark'?'#191919':'#f7f7f7')` e o
+       `appIcon().apply(window, live.state.accent, live.state.theme)` do
+       save-state fiel (`desk/desk-state-host.cjs:49-50`), antes do
+       `persist()` (`:51`): o Rust escolhe a cor pelo tema e o ícone pelo
+       tema/acento/SO como `app-icon-host.cjs` (`aparencia.rs`). Falha de
+       aparência não impede a gravação do estado. */
+    await invoke('casca_aparencia_janela', {
+      theme: estadoEmMemoria.theme,
+      accent: estadoEmMemoria.accent,
+    }).catch(() => undefined);
     /* B.10 + R10: o save espera a escrita de verdade e conta a falha no
        watchdog compartilhado — o mesmo contador das escritas vizinhas
        (patch, loja de sessões, sidechat solto), espelho do
