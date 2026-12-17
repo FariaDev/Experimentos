@@ -9,7 +9,8 @@ import {converterHistoricoTutor, idDoFioDeMensagem, MSG_COMPACTACAO_FALHOU, rotu
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
 import {comporPromptTutor, garantirMcpMesaNaPasta, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
 import {lerLojaTutor} from './loja-tutor.mjs';
-import {atualizarConversaNativa, criarConversaNativa, existeConversaNativa, gravarConversaNativa, lerConversaNativa} from './loja-conversa.mjs';
+import {LOJA_CONVERSA_MAX_TURNOS, acrescentarMarcaTurno, atualizarConversaNativa, criarConversaNativa, existeConversaNativa, gravarConversaNativa, lerConversaNativa, recuperarConversaNativa} from './loja-conversa.mjs';
+import {injetarMarcasTurno} from './marcas-turno.mjs';
 
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
    textos catalogados fiéis que o host da 1.5.3 lança quando o programa não
@@ -220,13 +221,17 @@ function nomeMotorNaExportacao(/** @type {unknown} */ motor) {
  * ferramenta/pensamento não entram e mensagem sem texto/imagem não gera
  * seção.
  * @param {{cursoNome: string, motor: string, mensagens: any[],
- *   rotulos: ReturnType<typeof rotulosDeExportacao>, agora: Date}} entrada
+ *   marcasTurno?: unknown[], rotulos: ReturnType<typeof rotulosDeExportacao>, agora: Date}} entrada
  * @returns {string}
  */
-function corpoMarkdownExportacao({cursoNome, motor, mensagens, rotulos, agora}) {
+function corpoMarkdownExportacao({cursoNome, motor, mensagens, marcasTurno = [], rotulos, agora}) {
   const partes = [];
-  for (const mensagem of mensagens) {
+  for (const mensagem of injetarMarcasTurno(mensagens, marcasTurno)) {
     if (!mensagem || (mensagem.role !== 'user' && mensagem.role !== 'assistant')) continue;
+    if (mensagem.turnMark && typeof mensagem.turnMark.text === 'string' && mensagem.turnMark.text.trim()) {
+      partes.push(`## ${nomeMotorNaExportacao(motor)}\n\n> ${mensagem.turnMark.text.trim()}`);
+      continue;
+    }
     let texto = '';
     for (const parte of Array.isArray(mensagem.content) ? mensagem.content : []) {
       if (parte?.type === 'text' && !(mensagem.role === 'user' && ehEnvioSoImagemExportacao(parte.text))) {
@@ -527,7 +532,7 @@ export function criarMetodosTutor(deps) {
    *  legado). Devolve o registro válido ou null. */
   async function garantirDescritorSessao(descricao) {
     if (!descricao || typeof descricao.id !== 'string' || !descricao.id) return null;
-    const lido = await lerConversaNativa(invoke, descricao.id);
+    const lido = await recuperarConversaNativa(invoke, descricao.id).catch(() => null);
     if (lido) return lido;
     if (descricao.legadoRaiz || await existeConversaNativa(invoke, descricao.id)) return null;
     const descritor = criarConversaNativa({
@@ -646,7 +651,7 @@ export function criarMetodosTutor(deps) {
       if (criada.status !== 200) throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
     }
     deps.trocarSessaoAtual(descritorPublico(descricao));
-    return {loja, descricao, pasta};
+    return {loja, descricao, pasta, registro: sincronizado.registro};
   }
 
   /** As mensagens da conversa vindas do servidor (o resumo da compactação
@@ -733,10 +738,11 @@ export function criarMetodosTutor(deps) {
 
   /** A carga completa de connect/openSession da sessão corrente. */
   async function cargaDaSessao() {
-    const {loja, descricao} = await sessaoCorrenteCompleta({registrarMcp: true});
+    const {loja, descricao, registro} = await sessaoCorrenteCompleta({registrarMcp: true});
     const modelos = await lerCatalogoTutor();
     await selecaoCorrenteTutor(modelos);
-    const mensagens = await historicoParaTela(await historicoConvertido(String(descricao.nativeSessionId || '')), descricao.path);
+    const historico = await historicoParaTela(await historicoConvertido(String(descricao.nativeSessionId || '')), descricao.path);
+    const mensagens = injetarMarcasTurno(historico, Array.isArray(registro?.turnMarks) ? registro.turnMarks : []);
     return {
       state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
       session: descricao.path,
@@ -793,7 +799,7 @@ export function criarMetodosTutor(deps) {
          como o `attach` do `promptWithPassivity` fiel; sem fatos, sem campo. */
       const fatosPassividade = typeof deps.fatosPassividade === 'function'
         ? await deps.fatosPassividade(payload?.passivityRedo === true) : null;
-      const {loja, descricao, pasta} = await sessaoCorrenteCompleta();
+      const {loja, descricao, pasta, registro} = await sessaoCorrenteCompleta();
       const serverId = String(descricao.nativeSessionId || '');
       /* B16: a conversa e o revisável do turno são capturados na entrega,
          como `studentSession`/`studentCourse` do `tutor-prompt-host.cjs:124`
@@ -877,6 +883,11 @@ export function criarMetodosTutor(deps) {
       const idInterno = typeof payload?.attemptId === 'string' && payload.attemptId
         ? payload.attemptId : String(item.id || corpo.id);
       tradutorTutor.abrirTurno(idInterno);
+      const messageId = String(item.id || corpo.id);
+      const turnos = [...(Array.isArray(registro?.nativeTurns) ? registro.nativeTurns : []),
+        {user: idInterno, messageId}].slice(-LOJA_CONVERSA_MAX_TURNOS);
+      try { await atualizarConversaNativa(invoke, descricao.id, {nativeTurns: turnos}); }
+      catch (erro) { registrarErroDescritor(descricao.id, erro); }
       if (deps.registrarPromptAceito) {
         const capturas = (Array.isArray(payload?.images) ? payload.images : [])
           .filter((/** @type {any} */ imagem) => imagem && typeof imagem === 'object' && Number(imagem.capturedAt) > 0);
@@ -993,7 +1004,7 @@ export function criarMetodosTutor(deps) {
       const alvo = typeof arquivo === 'string' ? arquivo : '';
       const descricao = loja.sessions.find((/** @type {any} */ s) => s.path === alvo || s.id === alvo || s.nativeSessionId === alvo);
       if (!descricao) throw Error(`Conversa não encontrada: ${alvo}`);
-      await sincronizarDescritorSessao(descricao);
+      const sincronizado = await sincronizarDescritorSessao(descricao);
       loja.current = descricao.id;
       await gravarLojaSessoes(loja);
       deps.trocarSessaoAtual(descritorPublico(descricao));
@@ -1004,7 +1015,8 @@ export function criarMetodosTutor(deps) {
       });
       const modelos = await lerCatalogoTutor().catch(() => []);
       await selecaoCorrenteTutor(modelos).catch(() => null);
-      const mensagens = await historicoParaTela(await historicoConvertido(String(descricao.nativeSessionId || '')), descricao.path);
+      const historico = await historicoParaTela(await historicoConvertido(String(descricao.nativeSessionId || '')), descricao.path);
+      const mensagens = injetarMarcasTurno(historico, Array.isArray(sincronizado.registro?.turnMarks) ? sincronizado.registro.turnMarks : []);
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: loja.sessions.map(descritorPublico),
@@ -1055,7 +1067,8 @@ export function criarMetodosTutor(deps) {
       const cursoNome = String(fatos.cursoNome || '') || String(fatos.cursoId || '') || rotulos.fallbackCourse;
       const agora = new Date();
       const corpo = corpoMarkdownExportacao({
-        cursoNome, motor: descricao.engine || 'opencode', mensagens, rotulos, agora,
+        cursoNome, motor: descricao.engine || 'opencode', mensagens,
+        marcasTurno: Array.isArray(registro?.turnMarks) ? registro.turnMarks : [], rotulos, agora,
       });
       const nome = nomeArquivoExportacao(cursoNome, agora, rotulos);
       const resultado = await invoke('casca_exportar_chat', {nome, texto: corpo});
@@ -1164,7 +1177,7 @@ export function criarMetodosTutor(deps) {
       registrarReal('retryLastTurn', 'revert do host: stage no servidor e reenvio da mesma mensagem');
       await garantirTutor();
       if (tradutorTutor.ocupado()) return {refused: true, code: 'RETRY_BUSY'};
-      const {loja, descricao, pasta} = await sessaoCorrenteCompleta();
+      const {loja, descricao, pasta, registro} = await sessaoCorrenteCompleta();
       const serverId = String(descricao.nativeSessionId || '');
       let anterior = ultimoTurno && ultimoTurno.serverId === serverId ? ultimoTurno : null;
       /* Sem o turno na memória (app reaberto): a última fala do aluno no
@@ -1179,7 +1192,9 @@ export function criarMetodosTutor(deps) {
         }
       }
       if (!anterior) return {refused: true, code: 'RETRY_NO_TURN'};
-      const messageID = (/** @type {any} */ anterior).messageId
+      const turnos = Array.isArray(registro?.nativeTurns) ? registro.nativeTurns.slice() : [];
+      const messageID = (typeof turnos.at(-1)?.messageId === 'string' && turnos.at(-1)?.messageId ? turnos.at(-1)?.messageId : '')
+        || (/** @type {any} */ anterior).messageId
         || (await historicoConvertido(serverId).catch(() => []))
           .filter((/** @type {any} */ m) => m.role === 'user').pop()?.id;
       if (!messageID) return {refused: true, code: 'RETRY_NO_TURN'};
@@ -1204,10 +1219,14 @@ export function criarMetodosTutor(deps) {
         tradutorTutor.recusar();
         throw Error(`reenvio recusado pelo tutor (HTTP ${resposta.status})`);
       }
-      ultimoTurno = {...anterior, messageId: String(item.id || corpo.id)};
-      (/** @type {any} */ ultimoTurno).messageId = String(item.id || corpo.id);
-      tradutorTutor.abrirTurno(String(item.id || corpo.id));
-      return {streaming: true, retried: true, messageId: String(item.id || corpo.id)};
+      const messageId = String(item.id || corpo.id);
+      ultimoTurno = {...anterior, messageId};
+      if (turnos.length) turnos.pop();
+      turnos.push({user: typeof (/** @type {any} */ (anterior)).user === 'string' ? (/** @type {any} */ (anterior)).user : messageId, messageId});
+      try { await atualizarConversaNativa(invoke, descricao.id, {nativeTurns: turnos.slice(-LOJA_CONVERSA_MAX_TURNOS)}); }
+      catch (erro) { registrarErroDescritor(descricao.id, erro); }
+      tradutorTutor.abrirTurno(messageId);
+      return {streaming: true, retried: true, messageId};
     },
   };
 }
@@ -1288,6 +1307,25 @@ export function criarReligadorPonteTutor(deps) {
     await deps.pararPonte();
     return {relinked: true};
   };
+}
+
+/** Marca de turno recusado dos eventos fiéis (`service.cjs:115-116`). */
+export function marcaDeTurnoDoEvento(evento) {
+  const estado = evento?.type === 'model_refusal' || evento?.type === 'turn_mark' ? 'pending'
+    : evento?.type === 'provider_auth' ? 'pick'
+      : evento?.type === 'desk_warn' && evento?.code === 'OPENCODE_MODEL_UNAVAILABLE' && (evento.turnId || evento.turnKey)
+        ? (evento.applied === true ? 'fallback' : 'pick') : '';
+  const turnKey = String(evento?.turnKey || evento?.turnId || '');
+  const text = String(evento?.message || '').trim();
+  if (!estado || !turnKey || !text) return null;
+  return {turnKey, text, state: estado, at: Number(evento?.at) || Date.now()};
+}
+
+/** `persistTurnMark` fiel: grava no descritor da conversa dona. */
+export function registrarMarcaDeTurno(invoke, idConversa, evento) {
+  const marca = marcaDeTurnoDoEvento(evento);
+  if (!marca || typeof idConversa !== 'string' || !idConversa) return null;
+  return acrescentarMarcaTurno(invoke, idConversa, marca);
 }
 
 /**

@@ -11,6 +11,11 @@ const UUID_CONVERSA_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 const NOME_CONVERSA_RE = /^(opencode|claude)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/;
 const SESSAO_WIRE_RE = /^ses[A-Za-z0-9_-]{1,80}$/;
 
+const turnosValidos = (/** @type {unknown} */ turnos) => Array.isArray(turnos) && turnos.length <= 200
+  && turnos.every((/** @type {any} */ turno) => turno && typeof turno === 'object' && !Array.isArray(turno)
+    && typeof turno.user === 'string' && turno.user.length <= 200
+    && typeof turno.messageId === 'string' && turno.messageId.length <= 200);
+
 /** @param {unknown} valor @returns {boolean} */
 export function ehUuidConversa(valor) {
   return typeof valor === 'string' && UUID_CONVERSA_RE.test(valor);
@@ -82,6 +87,7 @@ export function validarDescritorNativo(raw, nome) {
   if (bruto.messages !== undefined && !Array.isArray(bruto.messages)) return null;
   if (bruto.delivery !== undefined && (!bruto.delivery || typeof bruto.delivery !== 'object'
     || typeof bruto.delivery.id !== 'string' || !bruto.delivery.id || typeof bruto.delivery.status !== 'string')) return null;
+  if (bruto.nativeTurns !== undefined && !turnosValidos(bruto.nativeTurns)) return null;
   return bruto;
 }
 

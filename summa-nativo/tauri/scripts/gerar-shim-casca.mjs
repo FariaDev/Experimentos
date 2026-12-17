@@ -63,6 +63,7 @@ const MODULOS_EMBUTIDOS = [
   'pdf-grants-shim.mjs',
   'estado-shim.mjs',
   'conversa-lateral.mjs',
+  'marcas-turno.mjs',
   'loja-conversa.mjs',
   'loja-lateral.mjs',
   'sidechat-shim.mjs',

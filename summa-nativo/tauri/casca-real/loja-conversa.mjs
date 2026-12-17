@@ -9,6 +9,7 @@
 
 import {ehUuidConversa, nomeDescritorNativo} from './conversa-lateral.mjs';
 import {MAX_FERRAMENTA, MAX_IMAGEM_BYTES, MAX_IMAGEM_CHARS, MAX_MODELO, MAX_PARTES, MAX_TEXTO} from './leitor-mensagens.mjs';
+import {atualizarMarcaTurno, normalizarMarcasTurno, podarMarcasTurno} from './marcas-turno.mjs';
 
 const LOJA_CONVERSA_SCHEMA = 1;
 const LOJA_CONVERSA_MAX_BYTES = 13 * 1024 * 1024;
@@ -21,7 +22,7 @@ const LOJA_CONVERSA_MAX_ESFORCO = 24;
 const LOJA_CONVERSA_MAX_CAMINHO = 4096;
 const LOJA_CONVERSA_MAX_ENTREGA_ID = 200;
 const LOJA_CONVERSA_STATUS_ENTREGA = ['transmitting', 'accepted', 'settled', 'uncertain', 'refused'];
-const LOJA_CONVERSA_MAX_TURNOS = 200;
+export const LOJA_CONVERSA_MAX_TURNOS = 200;
 const LOJA_CONVERSA_MAX_TURNO_ID = 200;
 const LOJA_CONVERSA_MAX_IMPORTADO = 50000;
 const LOJA_CONVERSA_MAX_MENSAGENS = 5000;
@@ -212,7 +213,11 @@ export function analisarConversaNativa(texto, nome) {
   /** @type {any} */
   let raw;
   try { raw = JSON.parse(texto); } catch { return null; }
-  return validarConversaNativa(raw, nome, bytes) ? raw : null;
+  if (!validarConversaNativa(raw, nome, bytes)) return null;
+  const marcas = normalizarMarcasTurno(raw.turnMarks);
+  if (marcas.length) raw.turnMarks = marcas;
+  else delete raw.turnMarks;
+  return raw;
 }
 
 /**
@@ -362,6 +367,12 @@ export function aplicarPatchConversa(atual, patch) {
       else delete next.messages;
     }
   }
+  if (Object.hasOwn(p, 'turnMarks') || Object.hasOwn(p, 'messages')) {
+    const origem = Object.hasOwn(p, 'turnMarks') ? p.turnMarks : next.turnMarks;
+    const marcas = Object.hasOwn(p, 'messages') ? podarMarcasTurno(origem, next.messages) : normalizarMarcasTurno(origem);
+    if (marcas.length) next.turnMarks = marcas;
+    else delete next.turnMarks;
+  }
   if (Object.hasOwn(p, 'importedTranscript')) {
     if (!lcTextoAte(p.importedTranscript, LOJA_CONVERSA_MAX_IMPORTADO)) throw lcErroPatch(p.importedTranscript, 'importedTranscript', `string(0..${LOJA_CONVERSA_MAX_IMPORTADO})`);
     if (atual.importedTranscript !== undefined && atual.importedTranscript !== p.importedTranscript) {
@@ -457,4 +468,23 @@ export async function atualizarConversaNativa(invoke, idOuNome, patch) {
   const next = aplicarPatchConversa(atual, patch);
   await gravarConversaNativa(invoke, next);
   return next;
+}
+
+export async function acrescentarMarcaTurno(invoke, idOuNome, marca) {
+  const atual = await lerConversaNativa(invoke, idOuNome);
+  if (!atual) return null;
+  return await atualizarConversaNativa(invoke, idOuNome, {turnMarks: atualizarMarcaTurno(atual.turnMarks, marca)});
+}
+
+export async function recuperarConversaNativa(invoke, idOuNome) {
+  let nome;
+  try { nome = nomeDeConversaNativa(idOuNome); } catch { return null; }
+  const atual = await lerConversaNativa(invoke, idOuNome);
+  if (!atual) {
+    if (await existeConversaNativa(invoke, idOuNome)) throw Error(`Descritor de sessão inválido: ${nome}`);
+    return null;
+  }
+  const status = atual.delivery?.status;
+  if (status !== 'transmitting' && status !== 'accepted') return atual;
+  return await atualizarConversaNativa(invoke, idOuNome, {delivery: {id: atual.delivery.id, status: 'uncertain'}});
 }
