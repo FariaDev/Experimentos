@@ -788,3 +788,256 @@ Dentro do `suite-mac`:
   que apaga os três builtins antes de importar o build legacy.
 - O push e o run foram feitos nesta rodada conforme pedido; o commit de
   documentação (esta seção) não altera código.
+
+## Rodada 4 — pdf.js legacy sempre (main + worker), causa do boot-sem-regravar, versões e tempos
+
+Data: 17/12/2026. Branch `t3/suite-mac-ci`; base final da fase-1
+`origin/summa-nativo/fase-1` em `0af18ce6` (merges `2100e560` de `5d3c37ef`
+e `c9ca88a9` de `0af18ce6`). Commits sem trailer `Co-Authored-By`.
+
+### Caminho escolhido: build `legacy/` do pdf.js 6.5.438 SEMPRE
+
+O app passa a carregar o build `legacy/` do próprio pdf.js 6.5.438 em todas
+as plataformas, no contexto principal E no worker, sem troca por
+`SUMMA_TESTE_CI` (removida de `src-tauri/src/lib.rs`, `src/main.js` e
+`src/pdf/pdfjs-loader.mjs`). `scripts/copiar-pdfjs.mjs` copia worker e
+`pdf.mjs` legacy; o `vite.config.js` reescreve o import do pdf.js da casca
+real para o legacy; `casca-real` embarcado usa o worker legacy de
+`public/pdfjs-worker/pdf.worker.mjs`.
+
+Por quê: o build moderno do pdf.js 6.5.438 (main e worker) depende de
+built-ins modernos ausentes no WebKit antigo, e o legacy não é só um
+detalhe de polyfill — ele é o mesmo renderizador com os polyfills core-js
+do pdf.js. Built-ins modernos usados pelo moderno (levantados no
+`testes-fakes/fake-webkit-antigo.mjs`, que os apaga para provar o legacy):
+
+- `Map.prototype.getOrInsertComputed`, `Map.prototype.getOrInsert`
+- `WeakMap.prototype.getOrInsertComputed`, `WeakMap.prototype.getOrInsert`
+- `Math.sumPrecise`, `Promise.try`
+- `Uint8Array.fromBase64`, `Uint8Array.prototype.toBase64`, `toHex`,
+  `setFromBase64`, `setFromHex`, `with`
+- `Set.prototype.intersection`, `union`, `difference`,
+  `symmetricDifference`, `isSubsetOf`, `isSupersetOf`, `isDisjointFrom`
+- `Iterator.prototype.some`, `every`, `find`, `filter`, `map`, `flatMap`,
+  `forEach`, `take`, `drop`, `toArray`
+- `URL.parse`
+
+O build `legacy/` repõe os 30 built-ins acima via core-js (o worker não
+usa `Iterator.prototype.take/drop`). Fica de fora, de propósito,
+`Promise.withResolvers`: o pdf.js 6.5.438 (legacy incluso) assume o nativo
+da base Safari 18+ e não o polyfilla; por isso o mínimo efetivo do leitor
+é Safari/WebKit 17.4+ (ver Versões mínimas).
+
+O caminho antigo por polyfill dos 3 built-ins foi descartado porque o
+moderno precisa de mais do que os 3 (`getOrInsertComputed`,
+`Math.sumPrecise`, `Promise.try`): também `Set.intersection`/helpers de
+`Iterator`/`Uint8Array.fromBase64`/`URL.parse`/`WeakMap.getOrInsert*`.
+O teste `tests/pdfjs-legado.test.mjs` e os fakes nomeados
+`testes-fakes/fake-webkit-antigo.mjs` / `fake-pdfjs-worker-antigo.mjs`
+cobrem main e worker; `tests/pdfjs-loader-ci.test.mjs` foi substituído.
+
+### Causa do `boot-sem-regravar` (teste/espelho, não relógio nem app)
+
+Não é dependência de data/hora, fuso ou virada de dia, e não é código do
+app (o `review.mjs`/`header-tabs.mjs` são cópia fiel 1.5.3 conferida pelo
+`verify:fidelidade`). Prova nos runs:
+
+- Run `50129464334` (rodada 3, `92682189`): `boot-sem-regravar` passou
+  em `17.3 s` com `caderno total=4 hoje=2 selo=2 seen=2`.
+- Run `50142298833` (rodada 4, `4be1b81a`, tentativas 1 e 2): falhou
+  nas duas, em `3.5 s` e `4.4 s`, com o MESMO estado transitório:
+  `desk.caderno.boot "total=4 hoje=4 selo=0 pergunta=\"O que o teorema
+  garante?\""`. O stderr do artefato da tentativa 1 mostra
+  `desk.relogioProva "congelado=1797260400000"` — o relógio congelado
+  ESTAVA valendo. Se o relógio real (17/12) valesse, o selo seria 4,
+  não 0: os 4 itens do `review.json` salvo aparecem todos como "hoje" e
+  o selo da aba é 0.
+- O harness usa relógio fixo `SUMMA_NATIVO_RELOGIO_PROVA=INSTANTE_CONGELADO_MS`
+  (`testes-janela/executar.mjs:533`), `LANG/LC_ALL=pt_BR.UTF-8` e
+  `ambienteIsolado` (o processo Node do harness e o app herdam o mesmo
+  `TZ`/fuso do processo; a semente calcula os `due` com o mesmo dia local
+  que o app usa sobre o instante congelado — não há UTC × local). A
+  mesma dependência não existe na suíte local porque o caso usa o mesmo
+  harness e semente.
+- A causa é uma corrida no espelho de DOM do Caderno em
+  `casca-real/shim-boot.mjs`: `review.mjs` pinta duas vezes ao abrir a
+  aba — `drawReview()` chama `paint()` sincronamente com `board.data=null`
+  (fallback `scheduleItems()` usa `S.reviewItems`: 4 itens, todos
+  `dueNow=true`, e `notebook.attach(..., known?due:0)` = selo 0), e só
+  depois `refresh()` aguarda `studyReviewToday()`, repinta com a grade
+  real (2 vencendo hoje, 2 adiante) e atualiza o selo para 2. O espelho
+  esperava apenas `#review-list .review-row` > 0, condição satisfeita
+  sincronamente pela 1ª pintura; na rodada 3 leu depois do refresh, nas
+  duas tentativas da rodada 4 leu o estado transitório 4/4/0.
+- Correção só no harness/espelho (`casca-real/shim-boot.mjs` em
+  `272ef05f`): observa a chamada `studyReviewToday` disparada pela
+  abertura e só lê o DOM depois que ela resolve; timeout explícito em vez
+  de publicar estado transitório. Nenhuma asserção foi afrouxada
+  (`total === 4`, `hoje === 2`, `selo === 2` continuam). No run final
+  `50154570729`, `boot-sem-regravar (17.4 s)` passou com
+  `caderno total=4 hoje=2 selo=2 seen=2`.
+
+### `window.__SUMMA_DEBUG__` / log de `pintarPagina`
+
+Ligado exatamente por `SUMMA_NATIVO_DEBUG=1`: `src-tauri/src/lib.rs:302`
+(`ConfigInicial.debug`) e `:473` (`ConfigCasca.debug`) fazem
+`std::env::var("SUMMA_NATIVO_DEBUG").as_deref() == Ok("1")`; `src/main.js:41`
+faz `if (config.debug) window.__SUMMA_DEBUG__ = true;`. Em
+`src/leitor.js:214-216,239-242` o `catch` de `pintarPagina` só chama
+`window.desk.logError` quando `window.__SUMMA_DEBUG__` é verdadeiro; na
+UI o erro continua silencioso (1:1 com a 1.5.3), e o harness mantém
+`<caso>-stderr.log` no artefato.
+
+### Versões mínimas
+
+- **Porte Tauri:** `src-tauri/tauri.conf.json` não define
+  `bundle.macOS.minimumSystemVersion`; o default do Tauri 2 (crate
+  `tauri-utils` 2.11.0, `Cargo.lock` com `tauri` 2.13.0) é `10.13`
+  (`~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tauri-utils-2.11.0/src/config.rs:888,901,934,946-948`:
+  `macos_minimum_system_version() -> Some("10.13")`). Ou seja, o porte
+  declara macOS 10.13 — bem abaixo do que o leitor de PDF exige.
+- **Electron 45 da 1.5.3:** `~/Developer/summa/desk/package.json` tem
+  `electron: ^45.6.1` (instalado `45.6.1`). Electron 45 exige macOS 13
+  (Ventura) ou superior: `docs/breaking-changes.md` do Electron 44 removeu
+  o macOS 12 ("macOS 13 (Ventura) or later will be required to run Electron
+  v44.0.0 and higher"), e o README do pacote `electron@45.6.1` declara
+  `macOS (Ventura and up)`. O blog do Electron 45 (21/10/2026) confirma
+  Chromium 156/V8 15.6/Node 24.22.0 no Electron 45.
+- **Mínimo efetivo do leitor de PDF (legacy sem polyfill de
+  `Promise.withResolvers`):** WebKit/Safari 17.4+ (Safari 17.4, de
+  05/03/2024, adicionou `Promise.withResolvers`; disponível no macOS
+  Sonoma 14.4, Ventura e Monterey via atualização de Safari). Na prática:
+  macOS 12 Monterey ou 13 Ventura com Safari/WebKit ≥ 17.4, ou macOS
+  14.4+ de fábrica; Big Sur (Safari 16.x no máximo) não atende.
+- **Recomendação:** fixar `bundle.macOS.minimumSystemVersion` como
+  `"13.0"` (Ventura), alinhando o piso do porte ao Electron 45 da 1.5.3
+  (paridade de plataforma) e barrindo instalações em 10.13–12; quem
+  quiser garantia sem depender da atualização de Safari pode usar
+  `"14.4"`, ao custo de excluir Ventura/Monterey que a 1.5.3 suporta.
+  A configuração não foi alterada nesta rodada.
+
+### Tempos de render (moderno × legacy, mesmo PDF, mediana ≥ 5)
+
+PDF sintético `/tmp/summa-nativo-1000.pdf` (sha256
+`77548b5b5cdc5f503787ab07a514f54b06b34d9a4d34d6458b3db6d6ffa7614d`),
+página 1 em escala 2× (canvas 1190×1684).
+
+1. **Benchmark do pdf.js (main + worker, processo novo por amostra,
+   `HOME`/`TMPDIR` temporários por amostra, n=7 alternando legacy e
+   moderno, macOS 27.2.1, MacBook Air M2):**
+
+   | Mediana (ms) | legacy | moderno |
+   |---|---:|---:|
+   | import/avaliar módulo (`eval`) | 34.3 | 12.2 |
+   | abrir documento (`doc`) | 45.9 | 37.9 |
+   | `page.render` (pintar página) | 60.7 | 56.3 |
+   | total (eval+doc+render) | 141.1 | 107.4 |
+   | pixels não brancos (canvas) | 160898 | 161257 |
+
+   O legacy é ~34 ms (~32%) mais lento no total por causa do custo de
+   carregar os polyfills core-js na avaliação do módulo; o desenho da
+   página em si é equivalente (60.7 × 56.3 ms). Ambos pintam a página
+   (160898 × 161257 pixels não brancos no canvas).
+
+2. **App empacotado (casca real, base isolada `criarBaseIsolada` +
+   `ambienteIsolado`, sem dados reais, mesma PDF, n=5 por variante,
+   janela ativada):** mediana `spawn→1ª página` (evento
+   `primeira_pagina_pdf`) de **1390 ms no moderno** e **1461 ms no legacy**
+   (legacy +71 ms, ~5%; mediana `pintura→página`: 139 ms × 137 ms;
+   primeira amostra legacy fria ficou 6075 ms e entra na mediana). A
+   máquina estava compartilhada com builds de outras worktrees, então o
+   benchmark do item 1 é a comparação controlada; o app confirma que o
+   legacy cabe no mesmo budget (~1,4 s até a 1ª página).
+
+### Pixels não brancos no runner macOS 15 (artefato final)
+
+Artefato `suite-mac-test-janela` do run `50154570729` (id
+`17162504135`), capturas da janela em 1024×681–682. Região do PDF do
+harness (`pagina: 0.05,0.18,0.50,0.65`), pixels com algum canal RGB < 250
+(contagem idêntica à do artefato verde da rodada 3 `50129464334`):
+
+| Captura | pixels não brancos | área | média/desvio (`pixel.swift`) |
+|---|---:|---:|---|
+| `boot-eventos.png` | 36757 | 226816 | página media=237 desvio=52 |
+| `salto-impressa-700.png` | 38759 | 227328 | `pagina_px desvio=52` |
+| `busca-contador.png` | 43679 | 227328 | — |
+| `chat-formulas.png` | 37015 | 227328 | chat media=231 desvio=41 |
+| `tema-claro.png` | 37015 | 227328 | barra media=255 |
+| `tema-escuro.png` | 63647 | 227328 | barra media=32 |
+
+### Merge da fase-1, workflow e diff
+
+- `origin/summa-nativo/fase-1` atual (`0af18ce6`) mesclado; `casca.html`
+  resolvido com `--ours` e `node scripts/gerar-shim-casca.mjs` 2×:
+  `shim inalterado (sha256-he9iAhgBpmac2FZ16J1KwIVg3C7UOMvGUesMTmO7GJ4=)`
+  nas duas; 0 marcadores de conflito.
+- `git diff origin/summa-nativo/fase-1 --stat -- .github/`: só
+  `.github/workflows/summa-nativo-tauri-builds.yml | 140 ++++++++++++++++++++++++`
+  (o job `suite-mac` acrescentado ao fim; os jobs da fase-1
+  `checagem-rapida`, `notificacao-linux` e `dois-monitores-linux`
+  continuam presentes e iguais).
+- Diff de app code pedido atualizado em
+  `/Volumes/Hd 1tb/summa-slices/orq5/diff-pdfjs-app.diff` (201 linhas,
+  comando `git diff origin/summa-nativo/fase-1 -- summa-nativo/tauri/src
+  summa-nativo/tauri/src-tauri summa-nativo/tauri/scripts
+  summa-nativo/tauri/vite.config.js summa-nativo/tauri/casca-real
+  ':!summa-nativo/tauri/casca-real/src'`): `casca-real/nucleos-casca.mjs`,
+  `casca-real/shim-boot.mjs`, `scripts/copiar-pdfjs.mjs`,
+  `src/leitor.js`, `src/pdf/pdfjs-loader.mjs`, `vite.config.js`
+  (`src-tauri/src/lib.rs` e `src/main.js` ficam iguais à fase-1: o
+  `teste_ci` da rodada 3 foi removido na rodada 4). O diff relativo a
+  `185c2437` inclui as mudanças da fase-1 mesclada (53 arquivos,
+  +4867/−672 nas mesmas pastas); o recorte só desta fatia é o arquivo
+  acima e o `.github` +140.
+
+### Gates (c9ca88a9, nesta worktree)
+
+- `node scripts/gerar-shim-casca.mjs` 2×: `shim inalterado
+  (sha256-he9iAhgBpmac2FZ16J1KwIVg3C7UOMvGUesMTmO7GJ4=)` nas duas.
+- `npm run check`: `sintaxe ok em 466 arquivos`; `guarda-sementes: ok —
+  62 entrada(s) na allowlist conferem; 148 declarações no módulo travado`.
+- `npm test`: `tests 1277 / suites 9 / pass 1274 / fail 0 / skipped 3 /
+  duration_ms 57225`.
+- `npm run verify:fidelidade`: `ok — 673 arquivos conferem com desk/src
+  v1.5.3 (nenhum byte divergiu)`.
+- `npm run build`: `✓ built in 11.92s`.
+
+### CI final (run 50154570729 em `c9ca88a9`)
+
+`https://github.com/FariaDev/Experimentos/actions/runs/50154570729` —
+`completed success`, head `c9ca88a9c0f01d219db83fbb293368e5ea77a28e`.
+
+| Job | Resultado |
+|---|---|
+| `confirmar SHA já verificado em t3/*` | `success` |
+| `checagem rápida (macos)` | `success` |
+| `checagem rápida (linux)` | `success` |
+| `checagem rápida (windows)` | `success` |
+| `suite-mac` | `success` |
+| `notificacao Linux (dbus-monitor)` | `success` |
+| `dois monitores Linux (Xvfb + RandR)` | `success` |
+| `instaladores (macos)` | `success` |
+| `instaladores (linux)` | `success` |
+| `instaladores (windows)` | `success` |
+
+Dentro do `suite-mac`: `Copiar pdfjs e gerar shim (2ª passagem
+inalterada)` `success`; `Build macOS assinado ad-hoc (.app + .dmg)`
+`success`; `Testes de janela` `success` — `11/11 casos passaram em
+111.9 s`, `boot-eventos (17.2 s) pintura→página 1463 ms; página media=237
+desvio=52`, `boot-sem-regravar (17.4 s)` 4/2/2; `Artefato saida do
+test:janela` `success`; `Builds de teste do atualizador` `success`;
+`Testes do atualizador` `success` — `RESULTADO: 4/4 PASS`.
+Os casos de PDF passaram também nas tentativas vermelhas da rodada 4
+(`boot-eventos`, `salto-impressa-700`, `busca-contador`, `chat-formulas`,
+`tema-claro`, `tema-escuro`); a única falha era `boot-sem-regravar`.
+
+### Lacunas
+
+- O benchmark do item 1 mede o pdf.js em Node com `@napi-rs/canvas`, não
+  o WebKit do runner; o CI não mede tempo, só pixels/eventos. O tempo do
+  app empacotado (item 2) foi medido localmente (macOS 27.2.1) com
+  isolamento, sob carga de outras worktrees.
+- `minimumSystemVersion` ficou como recomendação (não alterado nesta
+  rodada); a decisão de fixar `"13.0"` é do Duet.
+- O commit desta seção é documentação (`[skip ci]`); o run final é o de
+  `c9ca88a9`.
