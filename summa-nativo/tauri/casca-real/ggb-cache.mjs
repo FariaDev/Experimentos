@@ -5,10 +5,11 @@
    gravado para não regravar o mesmo base64 a cada persistência; `clear()`
    limpa só a memória e o disco continua legível por `read(id)`.
    Aceita todo id não vazio que a 1.5.3 aceita (`desk/ggb-cache.cjs:22,29`:
-   espaços, acentos, `.` e `..` no nome do arquivo). Só recusa NUL e `..` que
-   sairia de `<casca>/ggb` ao normalizar o caminho com os separadores do SO
-   (endurecimento invisível: a 1.5.3 deixaria escapar). A mesma regra está
-   em `src-tauri/src/ggb_cache.rs`. */
+   espaços, acentos, `.`, `..` e `:` no nome do arquivo — no Windows `a:b`
+   vira ADS `b.b64` do arquivo `a` dentro de `<casca>/ggb`, grava e relê como
+   a fiel). Só recusa NUL e `..` que sairia de `<casca>/ggb` ao normalizar o
+   caminho com os separadores do SO (endurecimento invisível: a 1.5.3
+   deixaria escapar). A mesma regra está em `src-tauri/src/ggb_cache.rs`. */
 const FORMATO_ID_CACHE_GGB = 'id texto não vazio, sem NUL e sem ".." que saia de <casca>/ggb';
 
 /** `true` no Windows, onde `\` também separa caminho (na 1.5.3 vira subpasta). */
@@ -43,9 +44,12 @@ function idCacheGgbValido(id) {
         continue;
       }
       /* No Windows o SO apara espaços/pontos finais do componente; não
-         transformar ".." em vazio (era a fuga que o CI windows pegou). */
+         transformar ".." em vazio (era a fuga que o CI windows pegou).
+         `:` num componente depois de `<casca>/ggb` é ADS do NTFS (ou nome
+         inválido), nunca troca de unidade: fica dentro da pasta como na
+         1.5.3. */
       const nome = segmento.replace(/[ .]+$/, '');
-      if (!nome || nome === '.' || nome === '..' || nome.includes(':')) return false;
+      if (!nome || nome === '.' || nome === '..') return false;
       pilha.push(nome);
       continue;
     }

@@ -40,7 +40,7 @@ export function normalizarIdFakeGgb(id) {
         continue;
       }
       const nome = segmento.replace(/[ .]+$/, '');
-      if (!nome || nome === '.' || nome === '..' || nome.includes(':')) return null;
+      if (!nome || nome === '.' || nome === '..') return null;
       pilha.push(nome);
       continue;
     }

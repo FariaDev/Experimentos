@@ -3,10 +3,11 @@
 //! de até 400000 caracteres; `gravar` cria a pasta base e escreve o valor cru;
 //! `apagar` remove o arquivo (ausente vale sucesso, como o
 //! `rmSync({force:true})` fiel). Aceita todo id não vazio que a 1.5.3 aceita
-//! (`desk/ggb-cache.cjs:22,29`: espaços, acentos, `.` e `..` no nome do
-//! arquivo); só recusa NUL e `..` que sairia de `<casca>/ggb` ao normalizar
-//! `<id>.b64` com os separadores do SO (endurecimento invisível). Erro diz o
-//! recebido e o formato esperado.
+//! (`desk/ggb-cache.cjs:22,29`: espaços, acentos, `.`, `..` e `:` no nome do
+//! arquivo — no Windows `a:b` é ADS `b.b64` do arquivo `a` dentro de
+//! `<casca>/ggb`); só recusa NUL e `..` que sairia de `<casca>/ggb` ao
+//! normalizar `<id>.b64` com os separadores do SO (endurecimento invisível).
+//! Erro diz o recebido e o formato esperado.
 
 use std::path::{Path, PathBuf};
 
@@ -47,9 +48,12 @@ fn normalizar_id(id: &str) -> Option<Vec<String>> {
                 continue;
             }
             /* O Windows apara espaços/pontos finais do componente; nunca
-               deixar ".." virar vazio (fuga que o CI windows pegou). */
+               deixar ".." virar vazio (fuga que o CI windows pegou).
+               `:` num componente depois de `<casca>/ggb` é ADS do NTFS (ou
+               nome inválido), nunca troca de unidade: fica dentro da pasta
+               como na 1.5.3. */
             let nome = segmento.trim_end_matches([' ', '.']);
-            if nome.is_empty() || nome == "." || nome == ".." || nome.contains(':') {
+            if nome.is_empty() || nome == "." || nome == ".." {
                 return None;
             }
             pilha.push(nome.to_string());
