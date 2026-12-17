@@ -69,16 +69,19 @@ export function idDoFioDeMensagem(id) {
 }
 
 /**
- * Capacidades do OpenCode com catálogo lido (`agentcaps.core`:
- * `opencodeControlCaps(true, esforço)`) — na B.8 o `retryLastTurn` entra
- * com a máquina de revert do host (`opencode-revert.cjs`).
+ * Capacidades do OpenCode (`agentcaps.core`: `opencodeControlCaps(catalogReady,
+ * esforço)`; sem catálogo/controles vira `opencodeCaps()`, com `modelSelection`
+ * e `effort` falsos). `retryLastTurn` entra com a máquina de revert do host
+ * (`opencode-revert.cjs`).
  * @param {boolean} esforco se o modelo escolhido tem variantes de esforço
+ * @param {boolean} [modelSelection] se o controlsSnapshot tem modelos (`models.length > 0`)
  * @returns {Record<string, boolean>} capacidades para `connect`/`getConfig`
  */
-export function capacidadesTutor(esforco) {
+export function capacidadesTutor(esforco, modelSelection = true) {
+  const comControles = modelSelection === true;
   return {
     images: true, permissions: true, steer: true, compact: true,
-    autoCompaction: false, modelSelection: true, effort: esforco === true,
+    autoCompaction: false, modelSelection: comControles, effort: comControles && esforco === true,
     reviewDraft: true, commands: true, geogebra: true, quiz: true,
     contextUsage: true, retryLastTurn: true,
   };
