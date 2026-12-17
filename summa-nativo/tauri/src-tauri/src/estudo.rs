@@ -186,7 +186,7 @@ pub fn quarentenar_corrompido(dir: &Path, nome: &str, carimbo: &str) -> Result<O
     let radical = nome.strip_suffix(".json").unwrap_or(nome);
     let destino_nome = format!("{radical}.corrupt-{carimbo}.json");
     let destino = caminho.with_file_name(&destino_nome);
-    std::fs::rename(&caminho, &destino).map_err(|e| {
+    crate::config::renomear_com_retry(&caminho, &destino).map_err(|e| {
         format!(
             "casca_estudo_quarentenar: renomear {} para {} falhou: {e}; esperado preservar o conteúdo corrompido.",
             caminho.display(),
@@ -379,7 +379,7 @@ pub fn renomear_livro_bak(dir: &Path, id: &str, nome: &str) -> Result<bool, Stri
             ))
         }
     }
-    std::fs::rename(&caminho, &bak).map_err(|e| {
+    crate::config::renomear_com_retry(&caminho, &bak).map_err(|e| {
         format!(
             "casca_livro_bak: renomear {} para {} falhou: {e}; esperado preservar o conteúdo no .bak.",
             caminho.display(),

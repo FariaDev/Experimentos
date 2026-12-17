@@ -290,12 +290,15 @@ pub fn ler_guardados(dir: &str) -> Option<Limites> {
     }
 }
 
-/// Grava os limites (escrita simples; o custo é um JSON pequeno por evento
-/// de mover/redimensionar, filtrado na borda por mudança de valor).
-pub fn gravar_guardados(dir: &str, limites: Limites) {
-    if let Ok(texto) = serde_json::to_string(&LimitesGuardados::de(limites)) {
-        let _ = std::fs::write(format!("{dir}/janela-limites.json"), texto);
-    }
+/// Grava os limites pelo caminho atômico único do projeto (o custo é um
+/// JSON pequeno por evento de mover/redimensionar, filtrado na borda por
+/// mudança de valor).
+pub fn gravar_guardados(dir: &str, limites: Limites) -> Result<(), String> {
+    let texto = serde_json::to_string(&LimitesGuardados::de(limites)).map_err(|e| {
+        format!("gravar_guardados: recebido limites {limites:?}; esperado JSON serializável: {e}")
+    })?;
+    let caminho = std::path::Path::new(dir).join("janela-limites.json");
+    crate::config::gravar_atomico(&caminho, texto.as_bytes())
 }
 
 /// Lugar da janela solta do chat lateral (B.11 fatia 13): espelho puro do
@@ -709,9 +712,27 @@ mod testes_geometria {
         let dir = std::env::temp_dir().join("summa-geometria-teste");
         let _ = std::fs::create_dir_all(&dir);
         let dir = dir.to_string_lossy().into_owned();
-        gravar_guardados(&dir, lim(10.0, 20.0, 1280.0, 800.0));
+        gravar_guardados(&dir, lim(10.0, 20.0, 1280.0, 800.0)).unwrap();
         assert_eq!(ler_guardados(&dir), Some(lim(10.0, 20.0, 1280.0, 800.0)));
         assert_eq!(ler_guardados("/inexistente-summa"), None);
+    }
+
+    #[test]
+    fn falha_ao_gravar_limites_preserva_destino_e_limpa_temporario() {
+        let pasta = tempfile::tempdir().unwrap();
+        let dir = pasta.path().to_str().unwrap();
+        let destino = pasta.path().join("janela-limites.json");
+        std::fs::create_dir_all(&destino).unwrap();
+        let erro = gravar_guardados(dir, lim(10.0, 20.0, 1280.0, 800.0)).unwrap_err();
+        assert!(destino.is_dir(), "destino preservado");
+        assert!(erro.contains("recebido") && erro.contains("esperado"), "{erro}");
+        let sobras: Vec<String> = std::fs::read_dir(pasta.path())
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|nome| nome.contains(".tmp"))
+            .collect();
+        assert!(sobras.is_empty(), "temporários sobrando: {sobras:?}");
     }
 
     fn area_como(x: f64) -> AreaUtil {

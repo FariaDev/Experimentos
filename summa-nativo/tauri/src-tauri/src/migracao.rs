@@ -404,7 +404,7 @@ pub fn migrar_para_pasta_propria(
             Ok(()) => {
                 parcial.copiados.sort();
                 if destino.exists() { let _ = std::fs::remove_dir(destino); }
-                std::fs::rename(&temporaria, destino).map_err(|e| format!(
+                crate::config::renomear_com_retry(&temporaria, destino).map_err(|e| format!(
                     "mover a cópia de {} para {}; esperado renomear na mesma pasta: {e}",
                     temporaria.display(), destino.display()))?;
                 registrar_no_log(destino, &parcial);

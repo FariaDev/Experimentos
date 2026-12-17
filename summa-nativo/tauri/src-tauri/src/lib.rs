@@ -630,7 +630,7 @@ fn quarentenar_rotulos_em(dir: &std::path::Path) -> Option<String> {
         .map(|d| d.as_millis())
         .unwrap_or(0);
     let bak = dir.join(format!("rotulos-pagina.corrupt-{carimbo}.json"));
-    std::fs::rename(caminho_rotulos_em(dir), &bak).ok()?;
+    config::renomear_com_retry(&caminho_rotulos_em(dir), &bak).ok()?;
     Some(bak.to_string_lossy().into_owned())
 }
 
@@ -1284,7 +1284,7 @@ fn guardar_limites_atualizados(janela: &tauri::Window) {
             || (g.width - atuais.width).abs() > 0.5
             || (g.height - atuais.height).abs() > 0.5
     }) {
-        geometria::gravar_guardados(&dir, atuais);
+        let _ = geometria::gravar_guardados(&dir, atuais);
     }
 }
 
