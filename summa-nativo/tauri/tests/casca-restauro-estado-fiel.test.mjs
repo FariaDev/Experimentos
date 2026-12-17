@@ -1,9 +1,15 @@
 // @ts-check
-/* Restauro de backup reaplica os saneadores da carga fiel: o `afterRestore`
-   do `main.cjs:274` passa o estado restaurado pelo mesmo caminho da carga
-   (`normalizarEstadoCarregado` no porte). Os casos provam pelo
-   `desk.backupRestoreApply()` real que campo sujo do backup não sobrevive no
-   estado vivo entregue ao renderer, e que estado válido fica como está. */
+/* Restauro de backup espelha a fiel: o `afterRestore` (`main.cjs:273-279`)
+   roda só `sanitizeState` (`desk-state-sanitize.cjs:90-152`) — não a limpeza
+   completa de `loadBootState` (`boot-host.mts:113-120`). No porte,
+   `recarregarAposRestaurar` aplica só o espelho `sanitizarEstadoFiel`; a
+   carga (`normalizarEstadoCarregado`) continua sendo sanitizeState + offsets
+   + deskLayout + preferências + `mascot`/`appIcon` fora. Os casos provam pelo
+   `desk.backupRestoreApply()` real que o saneamento de `sanitizeState` vale
+   no estado vivo, que `mascot`/layout fora do padrão ficam como na fiel
+   (layout normalizado pelo `applyCourse`/`construirDadosIniciais`,
+   `mascot`/`appIcon`/acento/leitura/offsets crus) e que estado válido fica
+   como está. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -220,21 +226,82 @@ test('restauro: estado sujo do backup entra saneado como na carga da fiel', asyn
   assert.equal('bounds' in estado, false);
   assert.equal('sidechatBounds' in estado, false);
   assert.deepEqual(estado.miniBounds, {x: 10, y: 20, width: 360, height: 480});
-  assert.deepEqual(estado.pdfPageOffsets, {'/a.pdf': 3});
-  assert.equal(Object.hasOwn(estado, 'mascot'), false);
-  assert.equal(Object.hasOwn(estado, 'appIcon'), false);
+  assert.deepEqual(estado.pdfPageOffsets, {'/a.pdf': 3, 'rel.pdf': 2, '/b.pdf': 1.5, '/c.pdf': 2000000},
+    'restauro não passa por sanitizePdfPageOffsets (isso é do loadBootState fiel)');
+  assert.equal(Object.hasOwn(estado, 'mascot'), true, 'sanitizeState preserva mascot');
+  assert.deepEqual(estado.mascot, {foo: 1});
+  assert.equal(Object.hasOwn(estado, 'appIcon'), true, 'sanitizeState preserva appIcon');
+  assert.equal(estado.appIcon, 'x');
   assert.equal(estado.theme, 'auto');
-  assert.equal(estado.accent, 'graphite');
-  assert.equal(estado.readingSize, 'normal');
-  assert.equal(estado.readingWidth, 'normal');
-  assert.equal(estado.codeSize, 'normal');
-  assert.equal(estado.pdfDark, 'invert');
+  assert.equal(estado.accent, 'roxo', 'sanitizeState não normaliza accent; deskLayout só no boot');
+  assert.equal(estado.readingSize, 'huge');
+  assert.equal(estado.readingWidth, 7);
+  assert.equal(estado.codeSize, '');
+  assert.equal(estado.pdfDark, 'qualquer');
   assert.equal(estado.draft, '');
   assert.equal(estado.chatWidth, 700);
   assert.equal(estado.calcHeight, 900);
   assert.equal(estado.pdfSplit, .2);
   assert.equal(estado.referenceVisible, true);
   assert.equal(estado.extra, 7, 'campo desconhecido do backup segue intacto');
+});
+
+test('restauro: backup com mascot e layout fora do padrão fica igual ao estado vivo da fiel', async () => {
+  /* Fiel (`desk/main.cjs:273-279`): `afterRestore` faz `state=sanitizeState(...)`
+     e `applyCourse(target)` + `initialData()`; não há `loadBootState` de novo.
+     O layout vivo sai de `deskLayout` sobre o `courseStates[target]` restaurado
+     (`course-state-host.cjs:148-160`) e os campos fora do `sanitizeState`
+     (mascot, appIcon, accent, preferências de leitura, offsets) ficam crus. */
+  const backup = estadoSujoDoBackup({
+    mascot: {foo: 1},
+    appIcon: 'x',
+    draft: 42,
+    theme: 'roxo',
+    chatWidth: 1000,
+    calcHeight: 5000,
+    pdfSplit: .05,
+    referenceVisible: 'x',
+    accent: 'roxo',
+    readingSize: 'huge',
+    readingWidth: 7,
+    codeSize: '',
+    pdfDark: 'qualquer',
+    pdfPageOffsets: {'/a.pdf': 2.5, 'rel.pdf': 3},
+    bounds: {x: 0, y: 0, width: 0, height: 10},
+    sidechatBounds: {x: 'a', y: 0, width: 10, height: 10},
+    sidechatDetachedBounds: {x: 0, y: 0, width: 400, height: 700},
+    courseStates: {
+      [CURSO.id]: {
+        chatWidth: 1000, calcHeight: 5000, pdfSplit: .05, draft: 42, referenceVisible: 'x',
+      },
+    },
+  });
+  const {desk} = await subirCascaDeRestauro({
+    sufixo: 'mascot-layout',
+    estadoInicial: {courseId: CURSO.id, activeCourseId: CURSO.id, draft: 'Antes do restauro'},
+    estadoDoBackup: backup,
+  });
+  const previa = await desk.backupRestorePreview('snap-sintetico');
+  const restaurado = await desk.backupRestoreApply(previa.planId);
+  const estado = restaurado.data.state;
+
+  assert.deepEqual(estado.mascot, {foo: 1}, 'mascot do backup segue vivo, como na fiel');
+  assert.equal(estado.appIcon, 'x', 'appIcon do backup segue vivo, como na fiel');
+  assert.equal(estado.chatWidth, 700, 'deskLayout normaliza o layout da matéria restaurada');
+  assert.equal(estado.calcHeight, 900);
+  assert.equal(estado.pdfSplit, .2);
+  assert.equal(estado.draft, '');
+  assert.equal(estado.theme, 'auto');
+  assert.equal(estado.referenceVisible, true);
+  assert.equal(estado.accent, 'roxo', 'acento cru: sanitizeState não normaliza');
+  assert.equal(estado.readingSize, 'huge', 'leitura crua: sanitizeState não normaliza');
+  assert.equal(estado.readingWidth, 7);
+  assert.equal(estado.codeSize, '');
+  assert.equal(estado.pdfDark, 'qualquer');
+  assert.deepEqual(estado.pdfPageOffsets, {'/a.pdf': 2.5, 'rel.pdf': 3}, 'offsets crus: fora do sanitizeState');
+  assert.equal('bounds' in estado, false, 'bounds inválido cai no asBounds do sanitizeState');
+  assert.equal('sidechatBounds' in estado, false, 'ambos existem: vale sidechatBounds (inválido cai fora)');
+  assert.equal('sidechatDetachedBounds' in estado, false, 'nome antigo do porte não sobrevive');
 });
 
 test('restauro: estado válido do backup fica como está', async () => {

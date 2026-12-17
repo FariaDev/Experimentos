@@ -330,7 +330,8 @@ test('carga: estado válido fica como está', async () => {
   assert.deepEqual(estado.modelLast, gravado.modelLast);
   assert.equal(estado.sidechatDetached, true);
   assert.equal(estado.sidechatAlwaysOnTop, true);
-  assert.deepEqual(estado.sidechatDetachedBounds, gravado.sidechatDetachedBounds);
+  assert.deepEqual(estado.sidechatBounds, gravado.sidechatBounds, 'se ambos existem, vale o sidechatBounds da fiel');
+  assert.equal('sidechatDetachedBounds' in estado, false, 'nome antigo some do estado vivo');
   assert.equal(estado.miniAlwaysOnTop, false);
   assert.equal(estado.inkReading, true);
   assert.equal(estado.passivityNotice, false);
@@ -357,6 +358,48 @@ test('carga: estado válido fica como está', async () => {
   assert.equal(estado.pdfSplit, .6);
   assert.equal(estado.referenceVisible, false);
   assert.deepEqual(estado.studyPlan, plano);
+});
+
+test('carga: estado antigo com sidechatDetachedBounds migra para sidechatBounds e o nome antigo some no próximo save', async () => {
+  const antigo = {x: 50, y: 60, width: 420, height: 700};
+  const {desk, inicial, estadoPersistido} = await carregarCasca({
+    sufixo: 'legado-sidechat',
+    estado: {courseId: 'curso-b1', sidechatDetached: true, sidechatDetachedBounds: antigo},
+  });
+  assert.deepEqual(inicial.state.sidechatBounds, antigo, 'legado é lido uma vez como sidechatBounds pelo mesmo asBounds');
+  assert.equal('sidechatDetachedBounds' in inicial.state, false, 'nome antigo não sobrevive no estado vivo');
+  await desk.save({});
+  assert.deepEqual(estadoPersistido().sidechatBounds, antigo, 'próximo save grava sidechatBounds');
+  assert.equal('sidechatDetachedBounds' in estadoPersistido(), false, 'próximo save não grava o nome antigo');
+
+  const ambos = await carregarCasca({
+    sufixo: 'ambos-sidechat',
+    estado: {
+      courseId: 'curso-b1', sidechatDetached: true,
+      sidechatDetachedBounds: antigo,
+      sidechatBounds: {x: 100, y: 120, width: 400, height: 700},
+    },
+  });
+  assert.deepEqual(ambos.inicial.state.sidechatBounds, {x: 100, y: 120, width: 400, height: 700});
+  assert.equal('sidechatDetachedBounds' in ambos.inicial.state, false);
+
+  const ambosInvalido = await carregarCasca({
+    sufixo: 'ambos-sidechat-invalido',
+    estado: {
+      courseId: 'curso-b1', sidechatDetached: true,
+      sidechatDetachedBounds: antigo,
+      sidechatBounds: {x: 'a', y: 0, width: 10, height: 10},
+    },
+  });
+  assert.equal('sidechatBounds' in ambosInvalido.inicial.state, false, 'sidechatBounds inválido cai fora mesmo com o legado presente');
+  assert.equal('sidechatDetachedBounds' in ambosInvalido.inicial.state, false);
+
+  const legadoInvalido = await carregarCasca({
+    sufixo: 'legado-sidechat-invalido',
+    estado: {courseId: 'curso-b1', sidechatDetachedBounds: {x: 'a', y: 0, width: 0, height: 0}},
+  });
+  assert.equal('sidechatBounds' in legadoInvalido.inicial.state, false, 'legado inválido cai no asBounds');
+  assert.equal('sidechatDetachedBounds' in legadoInvalido.inicial.state, false);
 });
 
 test('carga: campos ausentes caem nos padrões da fiel', async () => {
