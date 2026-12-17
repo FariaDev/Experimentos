@@ -23,6 +23,7 @@ import {criarLateral} from '../casca-real/sidechat-shim.mjs';
 
 const dirBase = fs.mkdtempSync(path.join(os.tmpdir(), 'casca-pasta-conversa-'));
 const RAIZ_WORKSPACES = path.join(dirBase, 'runtime', 'opencode-workspaces');
+const CONVERSAS = path.join(dirBase, 'conversations');
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 const U_LEGADO = '33333333-3333-4333-8333-333333333333';
@@ -148,6 +149,16 @@ async function invokeFake(comando, args = {}) {
   if (comando === 'casca_tutor_http') return tutorHttpFake(String(args.metodo || ''), String(args.rota || ''), args.corpo ?? null);
   if (comando === 'casca_estudo_ler') return estudo.get(args.nome) ?? null;
   if (comando === 'casca_estudo_gravar') { estudo.set(args.nome, args.texto); return undefined; }
+  if (comando === 'casca_conversa_ler') {
+    const arquivo = path.join(CONVERSAS, String(args.nome || ''));
+    return fs.existsSync(arquivo) ? fs.readFileSync(arquivo, 'utf8') : null;
+  }
+  if (comando === 'casca_conversa_gravar') {
+    fs.mkdirSync(CONVERSAS, {recursive: true});
+    const arquivo = path.join(CONVERSAS, String(args.nome || ''));
+    fs.writeFileSync(arquivo, String(args.texto));
+    return arquivo;
+  }
   if (comando === 'casca_legado_listar') {
     return [...legadoVirtual.keys()].filter((rel) => rel.startsWith(`${args.pasta}/`)).sort();
   }
@@ -274,9 +285,11 @@ test('chat lateral novo tem pasta própria por descritor nativo (nativeId UUID) 
   assert.match(id1, /^sc-[0-9a-f-]{36}$/);
   assert.deepEqual(await desk.sidechatWarm({id: id1}), {warmed: true});
   const descritor1 = JSON.parse(estudo.get('sidechats.json') || '{}').descriptors?.[id1];
-  assert.match(String(descritor1?.nativeId), UUID_RE, 'o descritor nativo do lateral tem UUID próprio');
-  assert.equal(descritor1?.nativeSessionId, 'ses_side_1');
-  const pasta1 = pastaEsperada(descritor1.nativeId);
+  const nativo1 = JSON.parse(fs.readFileSync(String(descritor1?.claude), 'utf8'));
+  assert.match(String(nativo1?.id), UUID_RE, 'o descritor nativo do lateral tem UUID próprio');
+  assert.equal(nativo1?.nativeSessionId, 'ses_side_1');
+  assert.equal(Object.hasOwn(descritor1 || {}, 'nativeId'), false, 'nativeId não fica embutido na entrada');
+  const pasta1 = pastaEsperada(nativo1.id);
   assert.ok(ehPastaDaConversa(pasta1), `pasta do lateral em ${pasta1}`);
   assert.equal(fs.existsSync(pastaEsperada(id1)), false, 'não usa o id sc- como pasta');
   const post1 = chamadasTutor.slice(antes).find((c) => c.metodo === 'POST' && c.rota === '/api/session' && c.corpo?.id === 'ses_side_1');
@@ -287,7 +300,8 @@ test('chat lateral novo tem pasta própria por descritor nativo (nativeId UUID) 
   assert.notEqual(id2, id1);
   assert.deepEqual(await desk.sidechatWarm({id: id2}), {warmed: true});
   const descritor2 = JSON.parse(estudo.get('sidechats.json') || '{}').descriptors?.[id2];
-  const pasta2 = pastaEsperada(descritor2.nativeId);
+  const nativo2 = JSON.parse(fs.readFileSync(String(descritor2?.claude), 'utf8'));
+  const pasta2 = pastaEsperada(nativo2.id);
   assert.ok(ehPastaDaConversa(pasta2) && pasta2 !== pasta1, 'segundo lateral, segunda pasta');
   const post2 = chamadasTutor.find((c) => c.metodo === 'POST' && c.rota === '/api/session' && c.corpo?.id === 'ses_side_2');
   assert.deepEqual(post2?.corpo, {id: 'ses_side_2', title: 'Summa', location: {directory: pasta2}});
@@ -323,7 +337,11 @@ test('lateral legado adotado usa o record.id nativo da fiel (UUID do descritor n
   const post = chamadasTutor.slice(antes).find((c) => c.metodo === 'POST' && c.rota === '/api/session' && c.corpo?.id === SES_SIDE_LEGADO);
   assert.deepEqual(post?.corpo, {id: SES_SIDE_LEGADO, title: 'Summa', location: {directory: pastaNativa}});
   const loja = JSON.parse(estudo.get('sidechats.json') || '{}');
-  assert.equal(loja.descriptors?.[SC_SIDE]?.nativeId, U_SIDE_NAT, 'a cópia adotada guarda o record.id do nativo em nativeId');
-  assert.equal(loja.descriptors?.[SC_SIDE]?.nativeSessionId, SES_SIDE_LEGADO, 'o ses_ legado fica em nativeSessionId');
-  assert.equal(Object.hasOwn(loja.descriptors?.[SC_SIDE] || {}, 'registroId'), false);
+  const adotado = loja.descriptors?.[SC_SIDE];
+  assert.equal(Object.hasOwn(adotado || {}, 'registroId'), false);
+  assert.equal(Object.hasOwn(adotado || {}, 'nativeId'), false);
+  assert.match(String(adotado?.claude), new RegExp(`/conversations/opencode-${U_SIDE_NAT}\\.json$`));
+  const nativoAdotado = JSON.parse(fs.readFileSync(String(adotado?.claude), 'utf8'));
+  assert.equal(nativoAdotado.id, U_SIDE_NAT, 'a cópia adotada usa o record.id do nativo da fiel');
+  assert.equal(nativoAdotado.nativeSessionId, SES_SIDE_LEGADO, 'o ses_ legado fica no descritor nativo');
 });
