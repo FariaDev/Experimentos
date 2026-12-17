@@ -298,7 +298,7 @@ export function criarMetodosConfig(deps) {
        fábrica do shim injeta o payload da sessão, a Livre encabeçando as
        matérias e o índice de conversas livres, como no host fiel. */
     if (ehLivre && typeof deps.livrePayload === 'function') {
-      const livre = deps.livrePayload();
+      const livre = await deps.livrePayload();
       if (livre) {
         dados.workspace = livre.workspace;
         dados.courses = livre.courses(dados.courses);

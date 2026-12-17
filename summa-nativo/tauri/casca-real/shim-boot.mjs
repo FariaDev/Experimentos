@@ -20,7 +20,7 @@ import {criarPassividade} from './passividade-shim.mjs';
 import {ID_LIVRE} from './livre-shim.mjs';
 import {criarSessoesLivres} from './livre-metodos.mjs';
 import {criarMateriaisLivres} from './livre-materiais.mjs';
-import {aplicarCursoDoRestauroFiel, normalizarEstadoAoGravar, normalizarEstadoCarregado, normalizarLayoutCarregado, sanitizarEstadoFiel} from './estado-shim.mjs';
+import {aplicarCursoDoRestauroFiel, normalizarEstadoAoGravar, normalizarEstadoCarregado, normalizarLayoutCarregado, sanitizarEstadoCurso, sanitizarEstadoFiel} from './estado-shim.mjs';
 import {restoreQuadro} from './src/study/quadro/quadro-state.mjs';
 import {criarConjuntoXopp} from './xopp-shim.mjs';
 /* Plano de estudo da 1.5.3 (arquivo fiel copiado, intocado): o padrão
@@ -514,7 +514,7 @@ function estadoSintetico() {
    plano vazio e o gatilho mostra só "Plano", sem "· agora: …". Plano salvo
    com tarefas continua vindo do estado. */
 
-function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: false, binario: '', versaoAntiga: ''}) {
+async function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: false, binario: '', versaoAntiga: ''}) {
   const curso = {kind: 'course', id: 'curso-b1', name: 'Estudo (B.1)', path: '', color: '#graphite'};
   const config = {
     vaultPath: '', courses: [curso],
@@ -578,7 +578,7 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
      payload da sessão, a biblioteca é a dos materiais e as conversas são
      o índice livre. Preferido/resume/bookmarks/pfdDraft vazios, como lá. */
   if (emLivre19) {
-    const payloadLivre = livreSessoes.payloadAtivo(quadroOpenDaSessaoAtiva());
+    const payloadLivre = await payloadLivreComMateriaisDisponiveis(livreSessoes.payloadAtivo(quadroOpenDaSessaoAtiva()));
     const registroLivre = livreSessoes.ativo();
     dadosIniciais19.courses = [{kind: 'free', id: ID_LIVRE, name: nomeAbaLivre, path: ''}, curso];
     dadosIniciais19.course = nomeAbaLivre;
@@ -837,12 +837,13 @@ const conjuntoXopp = criarConjuntoXopp({
    receber o caminho — sem depender do save do painel. */
 const concessoesLeitor = criarConcessoesLeitor();
 
-/** O `reset(library, state.pdfs)` fiel sobre o estado corrente. */
-function reiniciarConcessoesLeitor() {
+/** O `reset(library, state.pdfs)` fiel sobre o estado corrente: na Livre a
+ * biblioteca é só o manifesto disponível da sessão (`availableFreeMaterials`). */
+async function reiniciarConcessoesLeitor() {
   const biblioteca = [];
   if (typeof configCasca?.pdf === 'string' && configCasca.pdf) biblioteca.push(configCasca.pdf);
   if (estadoEmMemoria.courseId === ID_LIVRE) {
-    for (const material of livreSessoes.payloadAtivo()?.materials || []) {
+    for (const material of await materiaisLivresDisponiveis(livreSessoes.payloadAtivo()?.materials || [])) {
       if (typeof material?.path === 'string' && material.path) biblioteca.push(material.path);
     }
   }
@@ -1195,7 +1196,7 @@ let tratarLinkExternoDoAplet = (url) => {
    ggb-quadro.mjs/ggb-shim.mjs; aqui só entram o log nomeado, os ouvintes, a
    configuração do Rust e o snapshot no estado isolado (o campo `ggbBase64`
    que o `save` do renderer não conhece — ver a guarda no merge do save). */
-const {quadroGuardado: _quadroGuardadoB4, ...metodosGgbQuadro} = criarMetodosGgbQuadro({
+const {quadroGuardado: _quadroGuardadoB4, resetRestored: resetarGgbRestored, ...metodosGgbQuadro} = criarMetodosGgbQuadro({
   registrarReal,
   disparar: dispararOuvintes,
   configGgb: () => ({
@@ -1988,7 +1989,7 @@ async function dadosLegadosB1(/** @type {Record<string, any>} */ estadoSalvo) {
   /* B.11 fatia 13 (B1): o restore do estudo limpa e autoriza, como no
      `initialData` fiel — idempotente com o do `construirDadosIniciais`. */
   estadoSalvo.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoSalvo.study || {});
-  const dados = dadosIniciais(estadoSalvo, typeof configCasca?.pdf === 'string' ? configCasca.pdf : null, fatosDoTutor());
+  const dados = await dadosIniciais(estadoSalvo, typeof configCasca?.pdf === 'string' ? configCasca.pdf : null, fatosDoTutor());
   dados.config.vaultPath = configCasca?.dir || '';
   const cursoLegado = dados.courses.find((/** @type {any} */ curso) => curso?.id === 'curso-b1');
   if (cursoLegado) cursoLegado.path = configCasca?.dir || '';
@@ -2000,7 +2001,7 @@ async function comMetaTutorB6(/** @type {any} */ dados) {
   if (!tutorLigado()) return dados;
   return {
     ...dados,
-    session: DESCRITOR_TUTOR,
+    session: typeof sessaoAtualVar.path === 'string' && sessaoAtualVar.path ? sessaoAtualVar.path : DESCRITOR_TUTOR,
     sessions: [sessaoDoTutor()],
     capabilities: capacidadesTutor(true),
     conversationStatus: {uncertain: false, invalid: false},
@@ -2312,6 +2313,25 @@ function obterAbridorQuadro9() {
   return abridorQuadro9;
 }
 
+/** O `availableFreeMaterials` fiel (`free-session-host.cjs:22-24`): materiais
+ * cujo caminho existe, conferido pelo stat confinado `casca_stat_simples`. */
+async function materiaisLivresDisponiveis(materiais) {
+  const disponiveis = [];
+  for (const material of Array.isArray(materiais) ? materiais : []) {
+    if (typeof material?.path === 'string' && material.path && (await statExecutor12(material.path)) !== null) {
+      disponiveis.push(material);
+    }
+  }
+  return disponiveis;
+}
+
+/** O `freeWorkspacePayload` fiel (`free-session-host.cjs:174-180`): o payload
+ * da sessão Livre com `materials` filtrado por existência (quando há registro). */
+async function payloadLivreComMateriaisDisponiveis(payload) {
+  if (!payload || typeof payload !== 'object') return payload;
+  return {...payload, materials: await materiaisLivresDisponiveis(payload.materials)};
+}
+
 /**
  * O `hydrateFreeRecord` fiel (`desk/free-session-host.cjs:104-132`) sobre a
  * loja livre do porte: o patch saneado de `livreSessoes.hidratar`
@@ -2326,10 +2346,7 @@ async function aplicarHidratacaoLivre(registro) {
   const patch = livreSessoes.hidratar(registro, estadoEmMemoria.theme);
   estadoEmMemoria = {...estadoEmMemoria, ...patch, free: livreSessoes.brutoEstado(), courseId: ID_LIVRE, activeCourseId: ID_LIVRE};
   estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
-  const materiais = [];
-  for (const material of Array.isArray(registro.materials) ? registro.materials : []) {
-    if (typeof material?.path === 'string' && material.path && (await statExecutor12(material.path)) !== null) materiais.push(material);
-  }
+  const materiais = await materiaisLivresDisponiveis(registro.materials);
   let atividades = [];
   if (registro.nativePath) {
     try {
@@ -2427,7 +2444,7 @@ async function trocarCursoLivre(idBruto) {
     const registro = await livreSessoes.garantirAtivo();
     await aplicarHidratacaoLivre(registro);
     await gravarEstadoImediato19();
-    reiniciarConcessoesLeitor();
+    await reiniciarConcessoesLeitor();
     registrarReal('switchCourse', ID_LIVRE);
     return dadosMesaCorrente();
   }
@@ -2437,7 +2454,7 @@ async function trocarCursoLivre(idBruto) {
   if (!id || !idsConhecidos.has(id)) throw new Error('Matéria não encontrada.');
   if (!estaLivre) {
     const dados = await metodosConfig.metodos.switchCourse(id);
-    reiniciarConcessoesLeitor();
+    await reiniciarConcessoesLeitor();
     return entregarBibliotecaDoCurso(dados);
   }
   await livreSessoes.persistirSessao(snapshotEstadoLivre());
@@ -2459,7 +2476,7 @@ async function trocarCursoLivre(idBruto) {
     cursoAntesDoLivre = null;
   }
   await gravarEstadoImediato19();
-  reiniciarConcessoesLeitor();
+  await reiniciarConcessoesLeitor();
   registrarReal('switchCourse', id);
   return entregarBibliotecaDoCurso(await dadosMesaCorrente());
 }
@@ -2505,11 +2522,12 @@ const metodosConfig = criarMetodosConfig({
   aoEscolherXopp: (/** @type {string} */ caminho) => conjuntoXopp.autorizar(caminho),
   // R1: o `resume` do payload volta do disco isolado, como o `resumePayload` fiel.
   lerResume: (/** @type {any} */ dados) => lerResumeDoPayload(dados),
-  // B.11 fatia 19: o payload da aba Livre para o ramo de config.
-  livrePayload: () => {
+  // B.11 fatia 19: o payload da aba Livre para o ramo de config — filtrado por
+  // existência dos materiais como o `freeWorkspacePayload` fiel (`:174-180`).
+  livrePayload: async () => {
     if (estadoEmMemoria.courseId !== ID_LIVRE) return null;
     const registro = livreSessoes.ativo();
-    const payload = livreSessoes.payloadAtivo(quadroOpenDaSessaoAtiva());
+    const payload = await payloadLivreComMateriaisDisponiveis(livreSessoes.payloadAtivo(quadroOpenDaSessaoAtiva()));
     const nomeAba = idioma === 'en' ? 'Free' : 'Livre';
     return {
       workspace: payload,
@@ -4185,7 +4203,7 @@ const deskReal = {
       }
       /* P0 do editor: o `reset` fiel do `initialData` — a biblioteca volta
          como biblioteca e o painel restaurado fora dela, como avulso. */
-      reiniciarConcessoesLeitor();
+      await reiniciarConcessoesLeitor();
       registrarReal('bootPdfSplit', String(estadoEmMemoria.pdfSplit));
       aplicarGlobalConferirSalvo();
       aplicarEstiloPlaceholderArxiv();
@@ -4235,8 +4253,8 @@ const deskReal = {
       return dados;
     } catch (erro) {
       registrarChamada('init', `falha casca_config: ${erro}`);
-      reiniciarConcessoesLeitor();
-      return popularSessoesDesligado(dadosIniciais(estadoEmMemoria));
+      await reiniciarConcessoesLeitor();
+      return popularSessoesDesligado(await dadosIniciais(estadoEmMemoria));
     }
   },
   /* Leitor real (B.2): bytes do PDF via ler_pdf (base64 do Rust) decodificados
@@ -5014,8 +5032,8 @@ async function popularSessoesDesligado(dados) {
   const loja = await lerLojaTutorRetomada();
   if (!loja.sessions.length) return dados;
   dados.sessions = loja.sessions;
-  dados.session = loja.sessions.some((/** @type {any} */ sessao) => sessao?.path === loja.current)
-    ? loja.current : (loja.sessions[0]?.path || '');
+  const atual = loja.sessions.find((/** @type {any} */ sessao) => sessao?.path === loja.current || sessao?.id === loja.current);
+  dados.session = atual?.path || (loja.sessions[0]?.path || '');
   registrarReal('sessaoDesligado', `sessões da loja no boot desligado: ${dados.sessions.length} atual=${dados.session}`);
   return dados;
 }
@@ -5054,6 +5072,65 @@ async function gravarLojaTutorRetomada(loja, entrada) {
     registrarChamada('retomadaLegadaGravar', `tutor-sessoes.json não gravado: ${erro}`);
     return false;
   }
+}
+
+/** O descritor público de uma entrada da loja do tutor para `trocarSessaoAtual`
+ * (o mesmo formato de `descritorPublico` do apoio, `apoio-shim.mjs:462-470`).
+ * @param {Record<string, any>} entrada @returns {Record<string, any>} */
+function descritorSessaoTutorDaLoja(entrada) {
+  return {
+    id: entrada.id, file: entrada.path, path: entrada.path,
+    label: entrada.label, preview: entrada.preview || '',
+    at: entrada.started || 0, started: entrada.started || 0,
+    engine: entrada.engine || 'opencode', origin: entrada.origin || 'mesa',
+    model: entrada.model || '',
+  };
+}
+
+/** O `newSessionPath` fiel no cabeçalho offline: entrada nova na loja do tutor
+ * como `novaDescricao` do apoio (`apoio-shim.mjs:482-500`), sem apagar as antigas.
+ * @param {Record<string, any>} loja @returns {Record<string, any>} */
+function novaSessaoDaLojaTutor(loja) {
+  const criadaEm = new Date();
+  let sequencia = Number(loja.counter) || 0;
+  let id = '';
+  do {
+    sequencia += 1;
+    id = `ses_local_${sequencia}`;
+  } while (loja.sessions.some((/** @type {any} */ entrada) => entrada?.id === id || entrada?.path === `tutor/${id}`));
+  loja.counter = sequencia;
+  return {
+    id, path: `tutor/${id}`, label: rotuloDataHoraTutor(criadaEm), preview: '',
+    started: criadaEm.getTime(), engine: 'opencode', origin: 'mesa', model: '', instruida: false,
+  };
+}
+
+/**
+ * O `resumeSession(file,course)` fiel (`tutor-engine-host.cjs:149-153`) no
+ * restauro de matéria: sessão salva que existe na loja do tutor com o motor
+ * visível (`opencode`, o único de `visibleEngines`) é retomada (vira a atual);
+ * caminho ausente/desconhecido ou engine fora da vista ganha sessão nova sem
+ * tocar a antiga (`newSessionPath`). Devolve o caminho resolvido para
+ * `live.session`/`estado.session`.
+ * @param {unknown} sessaoSalva `saved.session` de `courseStates[alvo]`
+ * @returns {Promise<string>}
+ */
+async function resolverSessaoDoRestauroFiel(sessaoSalva) {
+  const loja = await lerLojaTutorRetomada();
+  const caminho = typeof sessaoSalva === 'string' ? sessaoSalva : '';
+  const existente = caminho
+    ? loja.sessions.find((/** @type {any} */ entrada) => entrada?.path === caminho
+      && (typeof entrada.engine !== 'string' || !entrada.engine || entrada.engine === 'opencode'))
+    : null;
+  const escolhida = existente || novaSessaoDaLojaTutor(loja);
+  if (!existente) loja.sessions.push(escolhida);
+  loja.current = escolhida.id;
+  await gravarLojaTutorRetomada(loja, escolhida);
+  trocarSessaoAtual(descritorSessaoTutorDaLoja(escolhida));
+  registrarReal('restauroSessao', existente
+    ? `retomada ${escolhida.path}`
+    : `nova ${escolhida.path} (salva=${JSON.stringify(caminho)})`);
+  return escolhida.path;
 }
 
 /**
@@ -5577,15 +5654,23 @@ function backupPreguicoso() {
           estadoEmMemoria.courseId = alvo;
           estadoEmMemoria.activeCourseId = alvo;
           if (alvo === ID_LIVRE) {
-            /* `applyFreeCourse` fiel: `ensureFreeRecord` + `hydrateFreeRecord`. */
+            /* `applyFreeCourse` fiel: `ensureFreeRecord` + `hydrateFreeRecord`
+               (incluindo `ggb.resetRestored()`, `free-session-host.cjs:131`). */
             const registro = await livreSessoes.garantirAtivo();
             await aplicarHidratacaoLivre(registro);
+            resetarGgbRestored();
           } else {
-            /* `applyCourse(target)` fiel (`course-state-host.cjs:148-163`). */
-            estadoEmMemoria = aplicarCursoDoRestauroFiel(estadoEmMemoria, alvo);
+            /* `applyCourse(target)` fiel (`course-state-host.cjs:148-163`):
+               `live.session = resumeSession(saved.session, id)` (`:157`) antes
+               do estudo (`sessionStudies[session] || study`, `:158`) e, no fim,
+               `ggb.resetRestored()` (`:163`). */
+            const sessaoSalva = sanitizarEstadoCurso(estadoEmMemoria.courseStates?.[alvo]).session;
+            const sessaoResolvida = await resolverSessaoDoRestauroFiel(sessaoSalva);
+            estadoEmMemoria = aplicarCursoDoRestauroFiel(estadoEmMemoria, alvo, sessaoResolvida);
+            resetarGgbRestored();
           }
         }
-        reiniciarConcessoesLeitor();
+        await reiniciarConcessoesLeitor();
         const dados = entregarBibliotecaDoCurso(await dadosMesaCorrente());
         return restaurarPendentesDaMesa(dados);
       },
