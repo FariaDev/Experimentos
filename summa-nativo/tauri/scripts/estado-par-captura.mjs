@@ -12,6 +12,8 @@ import path from 'node:path';
 
 import {CAMPOS_DE_BOOT, conferirEstadoTravado, montarEstadoTravado} from './semente-estado-travado.mjs';
 
+export const ORIGEM_FIXTURE_CI = 'fixture-ci';
+
 function lerJsonSeExistir(caminho) {
   if (!existsSync(caminho)) return null;
   try {
@@ -87,11 +89,7 @@ export function gravarEstadoLado({estado, lado, raiz, hashDeclarado, caminhoPar}
   return {conferencia, metadado, caminhoPar, caminhos};
 }
 
-/**
- * Valida o metadado combinado do par antes do comparador gerar relatório.
- * @param {string} caminhoEstado
- */
-export function validarMetadadoPar(caminhoEstado) {
+function validarMetadado(caminhoEstado, aceitarFixtureCi) {
   if (!caminhoEstado) {
     return {ok: false, mensagem: 'metadados do estado travado ausentes (recebido: ausente; esperado caminho JSON {estado, hashDeclarado, hashFiel, hashPorte, valido})'};
   }
@@ -104,7 +102,7 @@ export function validarMetadadoPar(caminhoEstado) {
   } catch (erro) {
     return {ok: false, mensagem: `metadados do estado travado ilegíveis em ${caminhoEstado}: ${erro instanceof Error ? erro.message : String(erro)}`};
   }
-  const {estado, hashDeclarado, hashFiel, hashPorte, valido, divergenciaBoot} = meta || {};
+  const {estado, hashDeclarado, hashFiel, hashPorte, valido, divergenciaBoot, origem} = meta || {};
   const bootRuim = Array.isArray(divergenciaBoot) && divergenciaBoot.length > 0;
   if (valido !== true || !hashDeclarado || hashFiel !== hashDeclarado || hashPorte !== hashDeclarado || bootRuim) {
     return {
@@ -115,7 +113,36 @@ export function validarMetadadoPar(caminhoEstado) {
         + 'esperado hashFiel === hashPorte === hashDeclarado com valido=true',
     };
   }
-  return {ok: true, estado, hashDeclarado, hashFiel, hashPorte};
+  if (origem !== undefined && origem !== ORIGEM_FIXTURE_CI) {
+    return {ok: false, mensagem: `estado=${JSON.stringify(estado)} origem=${JSON.stringify(origem)}; esperado ausência de origem ou origem="fixture-ci"`};
+  }
+  if (origem === ORIGEM_FIXTURE_CI && !aceitarFixtureCi) {
+    return {
+      ok: false,
+      mensagem: `estado=${JSON.stringify(estado)} origem="fixture-ci" hashDeclarado=${JSON.stringify(hashDeclarado)}; `
+        + 'par marcado como fixture-ci não sustenta [x] nem entra na contagem de paridade (esperado metadado de par real sem origem)',
+    };
+  }
+  return {ok: true, estado, hashDeclarado, hashFiel, hashPorte, ...(origem ? {origem} : {})};
+}
+
+/**
+ * Valida o metadado combinado do par para evidência de paridade (relatório
+ * estrutural/[x]); recusa par marcado origem fixture-ci.
+ * @param {string} caminhoEstado
+ */
+export function validarMetadadoPar(caminhoEstado) {
+  return validarMetadado(caminhoEstado, false);
+}
+
+/**
+ * Valida o metadado combinado para o comparador de capturas: aceita também
+ * o par marcado origem fixture-ci (só para as fixtures PNG da CI, não como
+ * evidência de paridade).
+ * @param {string} caminhoEstado
+ */
+export function validarMetadadoParComparador(caminhoEstado) {
+  return validarMetadado(caminhoEstado, true);
 }
 
 function fixtureSintetica(base, fixture) {

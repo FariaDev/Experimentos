@@ -16,14 +16,17 @@
    limiar dado (padrão 0.1) e AA excluído salvo --incluir-aa. Heatmap:
    fundo = A achatado sobre branco e esmaecido; vermelho = delta > 32;
    magenta = delta 1..32 (delta = maior diferença entre canais RGB
-   achatados, como nas evidências). Bbox inclusiva: x0,y0..x1,y1. */
+   achatados, como nas evidências). Bbox inclusiva: x0,y0..x1,y1.
+   Aceita metadado marcado origem="fixture-ci" só para as fixtures da CI;
+   evidência de paridade ([x]/relatório estrutural) usa validarMetadadoPar,
+   que recusa essa origem. */
 
 import {readdirSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import pixelmatch from 'pixelmatch';
 import {PNG} from 'pngjs';
 
-import {validarMetadadoPar} from './estado-par-captura.mjs';
+import {validarMetadadoParComparador} from './estado-par-captura.mjs';
 
 const LIMIAR_PADRAO = 0.1;
 const USO = 'uso: comparar-capturas.mjs A.png B.png [--limiar 0..1] [--incluir-aa] '
@@ -324,12 +327,13 @@ function linhaDePar(resultado) {
 function principal(argv) {
   const opcoes = analisarArgumentos(argv);
   const caminhoEstado = opcoes.estado || process.env.ESTADO_PAR_METADADOS || '';
-  const validado = validarMetadadoPar(caminhoEstado);
+  const validado = validarMetadadoParComparador(caminhoEstado);
   if (!validado.ok) {
     console.error(`ERRO_ESTADO_TRAVADO: ${validado.mensagem}`);
     return 1;
   }
   const cabecalho = {
+    ...(validado.origem ? {origem: validado.origem} : {}),
     estado: validado.estado,
     hashEstado: validado.hashDeclarado,
     hashFiel: validado.hashFiel,
@@ -349,6 +353,7 @@ function principal(argv) {
         heatmap: opcoes.heatmap, ...resultado,
       }, null, 2));
     } else {
+      if (cabecalho.origem) console.log(`origem: ${cabecalho.origem}`);
       console.log(`estado: ${cabecalho.estado}`);
       console.log(`hashEstado: ${cabecalho.hashEstado}`);
       console.log(`hashFiel: ${cabecalho.hashFiel}`);
@@ -365,6 +370,7 @@ function principal(argv) {
       modo: 'pastas', ...cabecalho, limiar: opcoes.limiar, incluirAa: opcoes.incluirAa, ...agregado,
     }, null, 2));
   } else {
+    if (cabecalho.origem) console.log(`origem: ${cabecalho.origem}`);
     console.log(`estado: ${cabecalho.estado}`);
     console.log(`hashEstado: ${cabecalho.hashEstado}`);
     console.log(`hashFiel: ${cabecalho.hashFiel}`);

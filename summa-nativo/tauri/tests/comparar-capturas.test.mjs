@@ -17,6 +17,7 @@ const DIR_TAURI = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURES = join(DIR_TAURI, 'fixtures-capturas');
 const SCRIPT = join(DIR_TAURI, 'scripts', 'comparar-capturas.mjs');
 const GERADOR = join(DIR_TAURI, 'scripts', 'gerar-fixtures-capturas.mjs');
+const METADADO_FIXTURE = join(FIXTURES, 'estado-fixture-ci.json');
 const HASH_BOM = 'a'.repeat(64);
 
 /**
@@ -202,6 +203,68 @@ describe('comparar-capturas: fixtures determinísticas', () => {
       assert.ok(r.stderr.includes(hashRuim), 'stderr nomeia o hash divergente');
       assert.equal(r.stdout, '');
       assert.equal(existsSync(heatmap), false);
+    } finally {
+      rmSync(base, {recursive: true, force: true});
+    }
+  });
+
+  it('fixture CI: metadado marcado origem fixture-ci sustenta a comparação das fixtures', () => {
+    const r = rodarComparador([
+      join(FIXTURES, 'iguais-a.png'), join(FIXTURES, 'iguais-b.png'), '--estado', METADADO_FIXTURE, '--json',
+    ], {comEstado: false});
+    assert.equal(r.status, 0, r.stderr);
+    const saida = JSON.parse(r.stdout);
+    assert.equal(saida.origem, 'fixture-ci');
+    assert.equal(saida.estado, 'mesa-limpa');
+    assert.equal(saida.diferentes, 0);
+  });
+
+  it('fixture CI: remover o metadado continua falhando com ERRO_ESTADO_TRAVADO', () => {
+    const base = mkdtempSync(join(tmpdir(), 'summa-fixture-sem-estado-'));
+    try {
+      const estado = join(base, 'estado-fixture-ci.json');
+      copyFileSync(METADADO_FIXTURE, estado);
+      const heatmap = join(base, 'heatmap.png');
+      const com = rodarComparador([
+        join(FIXTURES, 'iguais-a.png'), join(FIXTURES, 'iguais-b.png'), '--heatmap', heatmap, '--estado', estado,
+      ], {comEstado: false});
+      assert.equal(com.status, 0, com.stderr);
+      assert.equal(existsSync(heatmap), true);
+      rmSync(estado);
+      const heatmapSem = join(base, 'heatmap-sem.png');
+      const sem = rodarComparador([
+        join(FIXTURES, 'iguais-a.png'), join(FIXTURES, 'iguais-b.png'), '--heatmap', heatmapSem, '--estado', estado,
+      ], {comEstado: false});
+      assert.equal(sem.status, 1);
+      assert.match(sem.stderr, /ERRO_ESTADO_TRAVADO/);
+      assert.equal(sem.stdout, '');
+      assert.equal(existsSync(heatmapSem), false);
+      const semArg = rodarComparador([
+        join(FIXTURES, 'iguais-a.png'), join(FIXTURES, 'iguais-b.png'),
+      ], {comEstado: false});
+      assert.equal(semArg.status, 1);
+      assert.match(semArg.stderr, /ERRO_ESTADO_TRAVADO/);
+    } finally {
+      rmSync(base, {recursive: true, force: true});
+    }
+  });
+
+  it('fixture CI: hash divergente no metadado marcado fixture continua falhando', () => {
+    const base = mkdtempSync(join(tmpdir(), 'summa-fixture-hash-ruim-'));
+    try {
+      const estado = join(base, 'estado-fixture-ci.json');
+      const meta = JSON.parse(readFileSync(METADADO_FIXTURE, 'utf8'));
+      meta.hashPorte = 'b'.repeat(64);
+      meta.valido = false;
+      writeFileSync(estado, JSON.stringify(meta));
+      const r = rodarComparador([
+        join(FIXTURES, 'iguais-a.png'), join(FIXTURES, 'iguais-b.png'), '--estado', estado,
+      ], {comEstado: false});
+      assert.equal(r.status, 1);
+      assert.match(r.stderr, /ERRO_ESTADO_TRAVADO/);
+      assert.ok(r.stderr.includes(meta.hashDeclarado), 'stderr nomeia o hash declarado');
+      assert.ok(r.stderr.includes(meta.hashPorte), 'stderr nomeia o hash divergente');
+      assert.equal(r.stdout, '');
     } finally {
       rmSync(base, {recursive: true, force: true});
     }
