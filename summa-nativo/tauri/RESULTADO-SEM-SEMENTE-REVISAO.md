@@ -225,3 +225,14 @@ Plano/Caderno visível): `scripts/semente-mesa-limpa.mjs` usada por
 - O `npm test` inteiro foi rodado neste Mac conforme o pedido (1005/1002
   pass/3 skipped); o teste novo e os adjacentes foram também rodados
   isoladamente (`verde-fatia.txt`, `verde-fatia-adjacentes.txt`).
+
+## Revisão da orquestradora (16/12 ~21:45 BRT)
+
+O `enriquecerB7` **não era semente**: ele lia o Caderno persistido (`lerItensReview` sobre `review.json`) e a lista de cartões
+(`cardList`) para o `init`, como o `review: reviewPayload()` da fiel (`desk/course-state-host.cjs:191-196,263`). A semente era só a
+`semearRevisao()` (que gravava um item sintético quando o balde estava vazio), já removida. Removê-lo fazia o `init` devolver sempre
+`review: []` mesmo com Caderno salvo pelo aluno (regressão em relação à fiel). `shim-boot.mjs` voltou ao conteúdo da fase-1 (com o
+`enriquecerB7`); sem a `semearRevisao`, ele devolve `[]` no perfil virgem, como a fiel.
+
+Teste de regressão em `tests/casca-sem-semente-revisao.test.mjs`: item salvo por `reviewSave` volta no `init` seguinte.
+Vermelho com o `shim-boot.mjs` sem `enriquecerB7`: `pass 1, fail 1`; verde com ele: `pass 2, fail 0`.

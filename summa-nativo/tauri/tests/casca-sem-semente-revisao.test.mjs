@@ -1,8 +1,8 @@
 // @ts-check
 /* Prova sem semente (Duet 16/12): a fiel 1.5.3 não semeia revisões nem
    cartões de estudo num perfil virgem. O porte nasce igual: nem o shim do
-   estudo (`semearRevisao`) nem o enriquecimento do boot (`enriquecerB7`)
-   podem injetar Caderno ou cartões que o aluno não criou. */
+   estudo (`semearRevisao`) injeta Caderno que o aluno não criou; o `enriquecerB7` do boot só lê o
+   Caderno persistido, como o `reviewPayload` fiel. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -88,4 +88,18 @@ test('boot: perfil virgem com tutor fake nasce sem revisões e sem cartões de e
   );
   const listados = await desk.cardList();
   assert.deepEqual(listados, []);
+  /* Regressão (revisão da orquestradora 16/12): o `enriquecerB7` do init lê
+     o Caderno PERSISTIDO, como o `review: reviewPayload()` fiel
+     (`course-state-host.cjs:263`); não é semente. Item salvo pelo aluno
+     tem que voltar no init seguinte. */
+  await desk.reviewSave({
+    courseId: dados.courseId, mode: 'add',
+    item: {
+      question: 'Item salvo pelo aluno', attempt: '', solution: '', difficulty: '',
+      ref: {name: 'livro.pdf', page: 2, path: ''},
+    },
+  });
+  const depois = await desk.init();
+  assert.equal(depois.review.length, 1, 'init devolve o Caderno persistido');
+  assert.equal(depois.review[0].question, 'Item salvo pelo aluno');
 });

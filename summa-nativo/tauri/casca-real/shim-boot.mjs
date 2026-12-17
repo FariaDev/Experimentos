@@ -2358,7 +2358,7 @@ async function aplicarHidratacaoLivre(registro) {
 
 /** Os dados iniciais da mesa corrente, enriquecidos como no init. */
 async function dadosMesaCorrente() {
-  return popularSessoesDesligado(await metodosConfig.construirDadosIniciais());
+  return popularSessoesDesligado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
 }
 
 /** @param {any} dados */
@@ -3783,6 +3783,25 @@ const delegadosLivrosB7 = delegarB7(obterLivrosB7, NOMES_LIVROS_B7);
 const delegadosEstudoB7 = delegarB7(obterEstudoB7, NOMES_ESTUDO_B7);
 const delegadosCartaoB7 = delegarB7(obterCartaoB7, NOMES_CARTAO_B7);
 
+/** Enriquece os dados iniciais com Caderno/cartões isolados (B.7); falha por
+    item não derruba o boot (o log nomeia). */
+async function enriquecerB7(dados) {
+  try {
+    /* Nº3: na Livre o Caderno de curso é vazio (o `reviewPayload` fiel
+       devolve só livros nela); sem a guarda, um balde semeado antigo
+       vazava para a mesa livre. */
+    dados.review = dados.courseId === ID_LIVRE
+      ? []
+      : await obterEstudoB7().lerItensReview(dados.courseId || 'curso-b1');
+  } catch (erro) {
+    registrarChamada('init.review', `Caderno isolado indisponível: ${erro}`);
+  }
+  try {
+    dados.cards = await obterCartaoB7().metodos.cardList();
+  } catch { /* sem sessão de cartões: lista vazia, como no boot sem conversa */ }
+  return dados;
+}
+
 /** @type {any} */
 /* B.10: as pontes do atualizador de produção para o painel fiel do Sobre
    (`update-host.cjs` + `about-update.mjs` da 1.5.3). O check guarda o
@@ -4182,7 +4201,7 @@ const deskReal = {
       aplicarEstiloTutorBolhas();
       await aplicarCorrecoesPreMonoWebKit(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       instalarSincroniaTituloAbaCaderno();
-      const dados = await popularSessoesDesligado(await metodosConfig.construirDadosIniciais());
+      const dados = await popularSessoesDesligado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
       if (dados.courseId !== ID_LIVRE && estadoEmMemoria.courseId !== ID_LIVRE) {
         const biblioteca = await bibliotecaDoCurso(cursoAtualB7(), dados);
         if (biblioteca.library.length) Object.assign(dados, biblioteca);
