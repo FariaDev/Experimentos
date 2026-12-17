@@ -3,14 +3,37 @@
    (diretórios gerados por provar-ax-mac.mjs): prova que o DOM/ARIA dos
    pop-ups é o mesmo e separa as paradas extras da API AX do WKWebView
    (AXWebArea e AXGroup AXApplicationDialog) das paradas de DOM.
-   Uso: node scripts/comparar-acessmac.mjs <dir-fiel> <dir-porte> */
+   Exige o metadado do par por --estado <json> ou ESTADO_PAR_METADADOS e
+   falha nomeando os hashes antes de ler os resumos.
+   Uso: node scripts/comparar-acessmac.mjs <dir-fiel> <dir-porte> [--estado <json>] */
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
+import {linhasDoMetadadoPar, validarMetadadosDePares} from './estado-par-captura.mjs';
 
-const [dirFielArg, dirPorteArg] = process.argv.slice(2);
-if (!dirFielArg || !dirPorteArg) throw new Error('uso: node scripts/comparar-acessmac.mjs <dir-fiel> <dir-porte>');
+const posicionais = [];
+let caminhoEstado = '';
+for (let i = 2; i < process.argv.length; i++) {
+  const arg = process.argv[i];
+  if (arg === '--estado') {
+    caminhoEstado = process.argv[++i] || '';
+    if (!caminhoEstado) throw new Error('--estado sem valor; esperado caminho do metadado {estado, hashDeclarado, hashFiel, hashPorte, valido}');
+    continue;
+  }
+  posicionais.push(arg);
+}
+const [dirFielArg, dirPorteArg] = posicionais;
+if (!dirFielArg || !dirPorteArg) throw new Error('uso: node scripts/comparar-acessmac.mjs <dir-fiel> <dir-porte> [--estado <json>]');
 const dirFiel = path.resolve(dirFielArg);
 const dirPorte = path.resolve(dirPorteArg);
+const validado = validarMetadadosDePares([{
+  chave: `${path.basename(dirFiel)}×${path.basename(dirPorte)}`,
+  caminho: caminhoEstado || process.env.ESTADO_PAR_METADADOS || '',
+}]);
+if (!validado.ok) {
+  console.error(`ERRO_ESTADO_TRAVADO: ${validado.mensagem}`);
+  process.exit(1);
+}
+const metadado = validado.metadados[0];
 const ler = (/** @type {string} */ dir, /** @type {string} */ arq) => JSON.parse(readFileSync(path.join(dir, arq), 'utf8'));
 const normalizarNome = (/** @type {string} */ texto) => String(texto || '')
   .replace(/Sessão de \d{2}\/\d{2}, \d{2}:\d{2}/g, 'Sessão de <data>');
@@ -81,6 +104,7 @@ while (prefixoModDom < Math.min(domModFiel.length, domModPorteSem.length) && dom
 if (prefixoModDom < Math.min(domModFiel.length, domModPorteSem.length)) erros.push('ordem DOM do modal diverge além do dialog#settings-dialog');
 ok.push(`modal: fiel=${axModFiel.length} paradas AX; porte=${axModPorte.length} AX, extras=${extrasMod.length} (${[...new Set(extrasMod)].join(', ')}); prefixo AX igual ${prefixoModAx}/${axModPorteSem.length}; DOM (−dialog#settings-dialog=${domModPorte.length - domModPorteSem.length}) prefixo igual ${prefixoModDom}/${domModPorteSem.length}`);
 
+for (const linha of linhasDoMetadadoPar(metadado)) console.log(linha);
 for (const linha of ok) console.log(`ok: ${linha}`);
 for (const linha of erros) console.log(`FALHA: ${linha}`);
 if (erros.length) process.exit(1);

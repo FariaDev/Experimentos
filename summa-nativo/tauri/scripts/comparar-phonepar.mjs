@@ -6,15 +6,20 @@
    aleatórios por desenho; a caixa do QR entra no par) e a própria URL
    do endereço, compara com tolerância de 1 px e grava relatórios
    *-estrutural.txt + resumo.json (viewports, linhas, falhas e CAIXA por
-   estado×tema). Sai 1 com qualquer falha — residual vira DECISÃO no
-   RESULTADO, nunca máscara aqui. */
+   estado×tema). Exige um metadado por par em `estado-<tema>-<estado>.json`
+   na pasta de saída e falha nomeando os hashes antes de ler dumps ou
+   gravar relatórios. Uso: node scripts/comparar-phonepar.mjs [pasta].
+   Sai 1 com qualquer falha — residual vira DECISÃO no RESULTADO, nunca
+   máscara aqui. */
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {compararEstruturas, expandirDespejo, normalizarColecao} from './estrutural.mjs';
+import {linhasDoMetadadoPar, validarMetadadosDaPasta} from './estado-par-captura.mjs';
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const SAIDA = path.join(RAIZ, 'capturas-phone-par-estrutural');
+const argPasta = process.argv[2];
+const SAIDA = argPasta ? path.resolve(argPasta) : path.join(RAIZ, 'capturas-phone-par-estrutural');
 const TEMAS = ['claro', 'escuro'];
 const ESTADOS = ['popover', 'pagina'];
 const JANELA_CSS = {largura: 1191, altura: 763};
@@ -81,10 +86,18 @@ function dimensoesPng(caminho) {
   return {largura: buf.readUInt32BE(16), altura: buf.readUInt32BE(20)};
 }
 
+const CHAVES_PARES = TEMAS.flatMap((tema) => ESTADOS.map((estado) => `${tema}-${estado}`));
+const validado = validarMetadadosDaPasta(SAIDA, CHAVES_PARES);
+if (!validado.ok) {
+  console.error(`ERRO_ESTADO_TRAVADO: ${validado.mensagem}`);
+  process.exit(1);
+}
+const metadados = new Map(validado.metadados.map((meta) => [meta.chave, meta]));
 const resumo = {viewportCss: JANELA_CSS, pares: []};
 let totalFalhas = 0;
 for (const tema of TEMAS) {
   for (const estado of ESTADOS) {
+    const meta = metadados.get(`${tema}-${estado}`);
     const fiel = lerDespejo('fiel', tema, estado);
     const porte = lerDespejo('porte', tema, estado);
     const fielNorm = apagarUrlELimparQr(recortar(normalizarColecao(fiel, []), estado));
@@ -94,6 +107,7 @@ for (const tema of TEMAS) {
     totalFalhas += resultado.falhas.length;
     const relatorio = path.join(SAIDA, `${tema}-${estado}-estrutural.txt`);
     writeFileSync(relatorio, [
+      ...linhasDoMetadadoPar(meta),
       `par: ${estado} × ${tema} (viewport CSS ${JANELA_CSS.largura}×${JANELA_CSS.altura}; tolerância CAIXA 1 px)`,
       `fiel: locale ${fiel.locale}, ${fiel.linhas.length} linhas (escopo ${fielNorm.length})`,
       `porte: locale ${porte.locale}, ${porte.linhas.length} linhas (escopo ${porteNorm.length})`,
@@ -104,8 +118,10 @@ for (const tema of TEMAS) {
       '',
     ].join('\n'));
     console.log(`${estado}×${tema}: linhas fiel=${fielNorm.length} porte=${porteNorm.length} falhas=${resultado.falhas.length} CAIXA=${caixas} -> ${relatorio}`);
+    console.log(`estado=${meta.estado} hashEstado=${meta.hashDeclarado} hashFiel=${meta.hashFiel} hashPorte=${meta.hashPorte} valido=true`);
     resumo.pares.push({
       estado, tema,
+      estadoTravado: {estado: meta.estado, hashEstado: meta.hashDeclarado, hashFiel: meta.hashFiel, hashPorte: meta.hashPorte, valido: true},
       viewportCss: JANELA_CSS,
       pngFiel: dimensoesPng(path.join(SAIDA, `fiel-${tema}-${estado}.png`)),
       pngPorte: dimensoesPng(path.join(SAIDA, `porte-${tema}-${estado}.png`)),

@@ -19,6 +19,8 @@ import {promisify} from 'node:util';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados,
   conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 import {extrairFonteDespejo} from './estrutural.mjs';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {gravarEstadoLado} from './estado-par-captura.mjs';
 
 const execFileP = promisify(execFile);
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
@@ -34,7 +36,9 @@ const TEMAS = argTema === 'ambos' ? ['claro', 'escuro']
 if (!TEMAS.length) { console.error(`tema=${JSON.stringify(argTema)}; esperado claro|escuro|ambos`); process.exit(2); }
 const CURSO_ID = 'curso-b1';
 const NOME_CURSO = 'Estudo (B.1)';
-const inicioSessao = (() => { const d = new Date(); d.setHours(5, 57, 0, 0); return d.getTime(); })();
+const FAKE = path.join(RAIZ, 'testes-fakes/fake-opencode.mjs');
+const BOUNDS = {x: 20, y: 40, width: 1191, height: 763};
+const INSTANTE_MS = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
 const fonteDespejo = extrairFonteDespejo(readFileSync(path.join(RAIZ, 'casca-real/shim-boot.mjs'), 'utf8'));
 
 /** @returns {string} endereço IPv4 LAN da máquina (en0 preferido). */
@@ -180,36 +184,24 @@ async function despejarEFotografarPagina(iso, url, perfilDir, destinoPng) {
   }
 }
 
-/** @param {{base: string, userDataDir: string, runtimeDir: string}} iso */
-function semear(iso) {
+/** @param {{base: string, userDataDir: string, runtimeDir: string}} iso @param {string} tema */
+function prepararEstado(iso, tema) {
   const runtime = iso.runtimeDir;
   const vault = path.join(iso.base, 'vault-sintetico');
   const pastaCurso = path.join(iso.base, 'curso-sintetico');
-  const fake = path.join(RAIZ, 'testes-fakes/fake-opencode.mjs');
   mkdirSync(vault, {recursive: true});
-  mkdirSync(pastaCurso, {recursive: true});
-  const sessao = path.join(runtime, `pi-${inicioSessao}.jsonl`);
-  writeFileSync(sessao, '');
+  mkdirSync(path.join(pastaCurso, 'material'), {recursive: true});
+  /* Bounds 20/40: dentro da área útil (Dock à esquerda encolhe o
+     `workArea`); com x/y em 0 o `placeWindow` da fiel descarta os
+     bounds e cai em 1190×763, fora do viewport 1191×763 do par. */
+  const montado = montarEstadoTravado('mesa-limpa', {
+    lado: 'fiel', raiz: runtime, tema, instanteMs: INSTANTE_MS,
+    cursoId: CURSO_ID, nomeCurso: NOME_CURSO, pastaCurso, vaultPath: vault,
+    opencodePath: FAKE, bounds: BOUNDS,
+  });
   writeFileSync(path.join(runtime, 'desk-ui.json'), JSON.stringify({sidebarWidth: 392}));
-  writeFileSync(path.join(iso.userDataDir, 'config.json'), JSON.stringify({
-    vaultPath: vault, runtimePath: runtime, opencodePath: fake,
-    courses: [{id: CURSO_ID, name: NOME_CURSO, path: pastaCurso}],
-  }, null, 1));
-  return {runtime, sessao};
-}
-
-/** @param {{runtime: string, sessao: string}} paths @param {string} tema */
-function escreverDeskTema(paths, tema) {
-  writeFileSync(path.join(paths.runtime, 'desk.json'), JSON.stringify({
-    courseStates: {[CURSO_ID]: {session: paths.sessao, sessions: [{path: paths.sessao, started: inicioSessao, preview: 'sessão'}]}},
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    /* Dentro da área útil (Dock à esquerda encolhe o `workArea`): com
-       x/y em 0 o `placeWindow` da fiel descarta os bounds e cai no
-       tamanho adaptado (1190×763 com a Dock à esquerda); em 20/40 a
-       janela mantém 1191×763, o mesmo viewport do porte. */
-    bounds: {x: 20, y: 40, width: 1191, height: 763},
-    uiLanguage: 'pt-BR', releaseNotesSeen: '1.5.3',
-  }));
+  writeFileSync(path.join(iso.userDataDir, 'config.json'), readFileSync(path.join(runtime, 'config.json')));
+  return montado;
 }
 
 /**
@@ -217,20 +209,21 @@ function escreverDeskTema(paths, tema) {
  * página (boot DESK_TEST em 127.0.0.1, dump Helium + foto Helium).
  * @param {string} tema @param {'popover'|'pagina'} fase
  * @param {{base: string, userDataDir: string, runtimeDir: string}} iso
- * @param {{runtime: string, sessao: string}} paths
  * @returns {Promise<{url: string}>}
  */
-async function fotografarTema(tema, fase, iso, paths) {
-  escreverDeskTema(paths, tema);
+async function fotografarTema(tema, fase, iso) {
+  const montado = prepararEstado(iso, tema);
+  conferirSementeSintetica(iso.runtimeDir, NOME_CURSO);
   const porta = 20000 + Math.floor(Math.random() * 20000);
   const titulo = `Summa — ${NOME_CURSO}`;
   const env = ambienteIsolado(iso, {
     SUMMA_NATIVO_TEMA: tema,
+    LEARNING_DESK_RUNTIME: iso.runtimeDir,
+    LEARNING_DESK_OPENCODE: FAKE,
     LANG: 'pt_BR.UTF-8', LC_ALL: 'pt_BR.UTF-8',
     PATH: process.env.PATH || '/usr/bin:/bin:/usr/local/bin',
     ...(fase === 'pagina' ? {DESK_TEST: '1', LEARNING_DESK_PHONE_HOST: '127.0.0.1'} : {}),
   });
-  delete env.LEARNING_DESK_RUNTIME;
   const filho = lancarAppIsolado(iso, ELECTRON, [REF, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${porta}`, '--lang=pt-BR'],
     {env, stdio: ['ignore', 'pipe', 'pipe']});
   let logErr = '';
@@ -285,6 +278,10 @@ async function fotografarTema(tema, fase, iso, paths) {
       writeFileSync(path.join(SAIDA, `fiel-${tema}-pagina.json`), `${JSON.stringify(despejoPag, null, 2)}\n`);
       console.log(`[153-${tema}] estrutura pagina (viewer): ${despejoPag.linhas?.length} linhas`);
     }
+    gravarEstadoLado({
+      estado: 'mesa-limpa', lado: 'fiel', raiz: iso.runtimeDir, hashDeclarado: montado.hash,
+      caminhoPar: path.join(SAIDA, `estado-${tema}-${fase}.json`),
+    });
     return {url};
   } finally {
     cliente?.fechar();
@@ -298,15 +295,12 @@ async function principal() {
   if (!existsSync(ELECTRON)) throw new Error(`Electron da fiel ausente: ${ELECTRON} esperado; recebido: sem o binário`);
   if (!existsSync(ELECTRON)) throw new Error(`Electron do viewer ausente: ${ELECTRON} esperado; recebido: sem o binário`);
   const iso = criarBaseIsolada('capturar-153-phonepar');
-  const paths = semear(iso);
-  escreverDeskTema(paths, 'claro');
-  conferirSementeSintetica(iso.userDataDir, NOME_CURSO);
   console.log(`[isolamento] base=${iso.base} lan=${ENDERECO_LAN} (temporários, apagados no fim)`);
   mkdirSync(SAIDA, {recursive: true});
   try {
     for (const tema of TEMAS) {
-      await fotografarTema(tema, 'popover', iso, paths);
-      const {url} = await fotografarTema(tema, 'pagina', iso, paths);
+      await fotografarTema(tema, 'popover', iso);
+      const {url} = await fotografarTema(tema, 'pagina', iso);
       console.log(`[153-${tema}] página aberta de ${url}`);
     }
   } finally {

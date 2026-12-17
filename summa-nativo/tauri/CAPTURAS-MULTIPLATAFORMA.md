@@ -12,8 +12,9 @@ código nos três SOs. O **porte** ganhou cliente WebDriver mínimo
 para o tauri-driver (`scripts/capturar-tauri-webdriver.mjs`, HTTP
 puro): funciona onde o driver tem servidor (Linux/Windows) e
 imprime o bloqueio real onde não tem (macOS). A **medição**
-(`scripts/comparar-capturas.mjs`) não mudou. Os scripts históricos
-do macOS seguem intactos valendo no Mac.
+(`scripts/comparar-capturas.mjs`) não mudou na B.11; hoje ela exige o
+metadado do estado travado por `--estado` (ver Comparar). Os scripts
+históricos do macOS seguem intactos valendo no Mac.
 
 ## Auditoria: o que era (e o que segue) só-macOS
 
@@ -176,20 +177,35 @@ no push — até lá o item segue `[~]` com esse motivo.
 
 A partir de `summa-nativo/tauri/`:
 
+O comparador exige o metadado do estado travado do par, por
+`--estado <arquivo.json>` ou `ESTADO_PAR_METADADOS=<arquivo.json>`.
+O arquivo tem o contrato gravado pelos scripts de captura do par:
+
+```json
+{"estado":"mesa-limpa","hashDeclarado":"<sha256>","hashFiel":"<sha256>","hashPorte":"<sha256>","valido":true}
+```
+
+Metadado ausente, ilegível ou com `hashFiel !== hashPorte === hashDeclarado`
+ou `valido !== true` imprime `ERRO_ESTADO_TRAVADO` no stderr, sai 1 e
+não grava heatmap nem relatório. Com o par válido, a saída imprime
+`estado:`, `hashEstado:`, `hashFiel:` e `hashPorte:` no texto e no JSON.
+
 ```sh
 # macOS (Terminal) e Linux (shell qualquer) — bash/zsh
-node scripts/comparar-capturas.mjs fiel.png porte.png
-node scripts/comparar-capturas.mjs capturas-fiel capturas-porte
-node scripts/comparar-capturas.mjs fiel.png porte.png --heatmap heatmap.png
-node scripts/comparar-capturas.mjs capturas-fiel capturas-porte --json
+node scripts/comparar-capturas.mjs fiel.png porte.png --estado estado-claro.json
+node scripts/comparar-capturas.mjs capturas-fiel capturas-porte --estado estado-claro.json
+node scripts/comparar-capturas.mjs fiel.png porte.png --heatmap heatmap.png --estado estado-claro.json
+node scripts/comparar-capturas.mjs capturas-fiel capturas-porte --json --estado estado-claro.json
+ESTADO_PAR_METADADOS=estado-claro.json node scripts/comparar-capturas.mjs fiel.png porte.png
 ```
 
 ```powershell
 # Windows (PowerShell) — as mesmas linhas, sem trocar barras nem flags
-node scripts/comparar-capturas.mjs fiel.png porte.png
-node scripts/comparar-capturas.mjs capturas-fiel capturas-porte
-node scripts/comparar-capturas.mjs fiel.png porte.png --heatmap heatmap.png
-node scripts/comparar-capturas.mjs capturas-fiel capturas-porte --json
+node scripts/comparar-capturas.mjs fiel.png porte.png --estado estado-claro.json
+node scripts/comparar-capturas.mjs capturas-fiel capturas-porte --estado estado-claro.json
+node scripts/comparar-capturas.mjs fiel.png porte.png --heatmap heatmap.png --estado estado-claro.json
+node scripts/comparar-capturas.mjs capturas-fiel capturas-porte --json --estado estado-claro.json
+$env:ESTADO_PAR_METADADOS = 'estado-claro.json'; node scripts/comparar-capturas.mjs fiel.png porte.png
 ```
 
 - Par único: dois PNGs. Pasta: duas pastas; cada PNG casa pelo nome
@@ -199,6 +215,48 @@ node scripts/comparar-capturas.mjs capturas-fiel capturas-porte --json
   pixels de antialiasing, que o padrão exclui.
 - `--heatmap saida.png`: só com par único. `--json`: saída legível
   por máquina (um objeto; em modo pastas, `pares[]` + totais).
+- `--estado estado.json`: obrigatório (ou `ESTADO_PAR_METADADOS`). Os
+  scripts de captura de par gravam o metadado com `gravarEstadoLado`
+  (`scripts/estado-par-captura.mjs`); a captura genérica CDP/WebDriver
+  ainda não o emite.
+
+### Pares de phone e acessibilidade (um metadado por par)
+
+Estes comparadores leem vários dumps/diretórios e usam o mesmo
+adaptador `validarMetadadosDePares` de `scripts/estado-par-captura.mjs`.
+Cada par tem o seu `estado-<chave>.json` no contrato acima. Metadado
+ausente ou inválido falha nomeando os dois hashes antes de ler os dumps
+e não grava relatório.
+
+```sh
+# Phone par estrutural: metadados em capturas-phone-par-estrutural/
+# estado-<tema>-<estado>.json (4 pares: claro/escuro × popover/pagina)
+node scripts/capturar-153-phonepar.mjs ambos
+node scripts/provar-tauri-phonepar.mjs ambos
+node scripts/comparar-phonepar.mjs
+
+# Sonda de fonte do popover: metadados em capturas-phone-sonda-fonte/
+# estado-<tema>.json (2 pares: claro/escuro)
+node scripts/capturar-153-phone-sonda-fonte.mjs ambos
+node scripts/provar-tauri-phone-sonda-fonte.mjs ambos
+node scripts/comparar-phone-sonda-fonte.mjs
+
+# Acessibilidade no macOS: um metadado por tema em
+# capturas-prova-acessibilidade-mac/medidas/estado-<tema>.json
+node scripts/provar-ax-mac.mjs fiel claro capturas-prova-acessibilidade-mac/medidas/fiel-claro
+node scripts/provar-ax-mac.mjs porte claro capturas-prova-acessibilidade-mac/medidas/porte-claro
+node scripts/comparar-acessmac.mjs capturas-prova-acessibilidade-mac/medidas/fiel-claro capturas-prova-acessibilidade-mac/medidas/porte-claro --estado capturas-prova-acessibilidade-mac/medidas/estado-claro.json
+```
+
+- `comparar-phonepar.mjs [pasta]` e `comparar-phone-sonda-fonte.mjs [pasta]`:
+  sem argumento usam a pasta de saída padrão; com pasta, comparam os dumps
+  e metadados dela.
+- `comparar-acessmac.mjs <dir-fiel> <dir-porte> --estado <json>`: o
+  metadado pode vir de `--estado` ou de `ESTADO_PAR_METADADOS`.
+- `provar-ax-mac.mjs` grava o metadado em
+  `<pasta-pai-da-saida>/estado-<tema>.json`; `--estado <json>` troca o
+  caminho. O relatório da comparação (stdout) imprime `estado:`,
+  `hashEstado:`, `hashFiel:` e `hashPorte:`.
 
 ### Como ler o %
 
@@ -227,6 +285,7 @@ node scripts/comparar-capturas.mjs capturas-fiel capturas-porte --json
 | `ERRO_PNG_INVALIDO` | arquivo não é PNG válido |
 | `ERRO_TIPOS_DIFERENTES` | um lado arquivo, outro pasta |
 | `ERRO_HEATMAP_PASTAS` | `--heatmap` com duas pastas |
+| `ERRO_ESTADO_TRAVADO` | metadado do estado travado ausente ou inválido; a mensagem nomeia os hashes |
 | `ERRO_USO` | argumentos/limiar fora do formato |
 
 ### Fluxo do Devin (capturar → comparar → ler o %)
@@ -237,8 +296,12 @@ node scripts/comparar-capturas.mjs capturas-fiel capturas-porte --json
    `capturas-fiel/boot-claro.png`, `capturas-porte/boot-claro.png`.
    Se um par sair de tamanhos diferentes, o comparador reprova com
    `ERRO_TAMANHOS_DIFERENTES` — corrija a captura, não o número.
-2. **Comparar** com o comando de pastas acima (acrescente `--json`
-   se for colar em relatório estruturado).
+   O par precisa do metadado do estado travado
+   (`{estado, hashDeclarado, hashFiel, hashPorte, valido}`) para o
+   `--estado`; scripts de captura de par o gravam com `gravarEstadoLado`.
+2. **Comparar** com o comando de pastas acima, sempre com
+   `--estado estado-claro.json` (acrescente `--json` se for colar em
+   relatório estruturado).
 3. **Ler o %**: `0,000%` = idêntico sob o limiar; por arquivo, a
    bbox diz onde a diferença mora. Par com % alto ou bbox cobrindo
    a tela inteira = deslocamento real para investigar; gere o

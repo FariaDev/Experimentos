@@ -2,14 +2,19 @@
 /* Compara as medições da sonda de fonte do popover do QR (fatia
    phone-sonda-fonte): lê capturas-phone-sonda-fonte/{fiel,porte}-{tema}.json
    e grava comparacao.txt com cada propriedade lado a lado e o veredito
-   factual (iguais/diferentes). Não decide aceite nem falha o processo por
-   diferença: só mede e relata. */
+   factual (iguais/diferentes). Exige um metadado por tema em
+   `estado-<tema>.json` na pasta de saída e falha nomeando os hashes
+   antes de ler medições ou gravar comparação. Uso:
+   node scripts/comparar-phone-sonda-fonte.mjs [pasta]. Não decide aceite
+   nem falha o processo por diferença: só mede e relata. */
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {linhasDoMetadadoPar, validarMetadadosDaPasta} from './estado-par-captura.mjs';
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const SAIDA = path.join(RAIZ, 'capturas-phone-sonda-fonte');
+const argPasta = process.argv[2];
+const SAIDA = argPasta ? path.resolve(argPasta) : path.join(RAIZ, 'capturas-phone-sonda-fonte');
 const TEMAS = ['claro', 'escuro'];
 const PROPRIEDADES = [
   'font-family', 'font-size', 'font-weight', 'line-height',
@@ -38,11 +43,18 @@ function veredito(a, b) {
   return JSON.stringify(a) === JSON.stringify(b) ? 'IGUAIS' : 'DIFERENTES';
 }
 
+const validado = validarMetadadosDaPasta(SAIDA, TEMAS);
+if (!validado.ok) {
+  console.error(`ERRO_ESTADO_TRAVADO: ${validado.mensagem}`);
+  process.exit(1);
+}
+const metadados = new Map(validado.metadados.map((meta) => [meta.chave, meta]));
 const linhas = [new Date().toISOString()];
 for (const tema of TEMAS) {
+  const meta = metadados.get(tema);
   const fiel = lerMedicao('fiel', tema);
   const porte = lerMedicao('porte', tema);
-  linhas.push('', `== ${tema} ==`);
+  linhas.push('', `== ${tema} ==`, ...linhasDoMetadadoPar(meta));
   linhas.push(`locale: fiel=${texto(fiel.locale)} porte=${texto(porte.locale)} -> ${veredito(fiel.locale, porte.locale)}`);
   linhas.push(`texto do span: fiel=${texto(fiel.texto)} porte=${texto(porte.texto)} -> ${veredito(fiel.texto, porte.texto)}`);
   for (const campo of ['status', 'consulta', 'check']) {

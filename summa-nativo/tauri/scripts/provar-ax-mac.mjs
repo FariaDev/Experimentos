@@ -3,7 +3,7 @@
    tema, isolado por isolamento-captura.mjs, pela árvore AX nativa do
    macOS + DOM (CDP na fiel; sonda inerte `acessmac` no shim do porte) e
    pelo ciclo de Tab real (CGEvent). Grava JSONs em <saida>.
-   Uso: node scripts/provar-ax-mac.mjs <fiel|porte> <claro|escuro> <saida> [bundle.app] */
+   Uso: node scripts/provar-ax-mac.mjs <fiel|porte> <claro|escuro> <saida> [bundle.app] [--estado <json>] */
 import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -13,14 +13,29 @@ import {
 } from './isolamento-captura.mjs';
 import * as med from './medir-acessibilidade-mac.mjs';
 import {TRIGGERS, estadoDosGatilhosSonda, dialogoAbertoNaSonda, focosDaSonda} from './medir-acessibilidade-mac.mjs';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {gravarEstadoLado} from './estado-par-captura.mjs';
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const [ladoArg, temaArg, saidaArg, bundleArg] = process.argv.slice(2);
+const posicionais = [];
+let estadoArg = '';
+for (let i = 2; i < process.argv.length; i++) {
+  if (process.argv[i] === '--estado') {
+    estadoArg = process.argv[++i] || '';
+    if (!estadoArg) throw new Error('--estado sem valor; esperado caminho do metadado {estado, hashDeclarado, hashFiel, hashPorte, valido}');
+    continue;
+  }
+  posicionais.push(process.argv[i]);
+}
+const [ladoArg, temaArg, saidaArg, bundleArg] = posicionais;
 const lado = ladoArg === 'porte' ? 'porte' : 'fiel';
 const tema = temaArg === 'escuro' ? 'escuro' : 'claro';
-if (!saidaArg) throw new Error('uso: node scripts/provar-ax-mac.mjs <fiel|porte> <claro|escuro> <saida> [bundle.app]');
+if (!saidaArg) throw new Error('uso: node scripts/provar-ax-mac.mjs <fiel|porte> <claro|escuro> <saida> [bundle.app] [--estado <json>]');
 const saida = path.resolve(saidaArg);
 mkdirSync(saida, {recursive: true});
+const caminhoEstado = estadoArg ? path.resolve(estadoArg) : path.join(path.dirname(saida), `estado-${tema}.json`);
+const FAKE = process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ, 'testes-fakes', 'fake-opencode.mjs');
+const INSTANTE_MS = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
 const portaCdp = 19380 + (tema === 'escuro' ? 4 : 0) + (lado === 'porte' ? 8 : 0);
 
 /** @param {any} no @returns {any} */
@@ -92,7 +107,16 @@ let filho = /** @type {any} */ (null);
 let ws = /** @type {WebSocket|null} */ (null);
 const logProcesso = [];
 const iso = criarBaseIsolada(`acessmac-${lado}-${tema}`);
-const semente = med.semearRuntime(iso, tema);
+const runtime = path.join(iso.base, 'Summa Nativo');
+const marcador = 'Curso sintético B9';
+const bounds = {x: 80, y: 80, width: 1100, height: 700};
+const estadoMontado = montarEstadoTravado('mesa-limpa', {
+  lado, raiz: runtime, tema, instanteMs: INSTANTE_MS,
+  cursoId: 'curso-b9', nomeCurso: marcador, pastaCurso: 'curso-b9', vaultPath: runtime,
+  opencodePath: FAKE, bounds, extrasDesk: {passivityNotice: true}, extrasEstado: {passivityNotice: true},
+});
+mkdirSync(path.join(runtime, 'curso-b9', 'material'), {recursive: true});
+const semente = {runtime, marcador, fake: FAKE, hash: estadoMontado.hash};
 conferirSementeSintetica(semente.runtime, semente.marcador);
 const deskLog = med.caminhoDeskLog(semente.runtime);
 
@@ -426,6 +450,10 @@ try {
 
   const sondaFinal = lado === 'porte' ? linhasSonda() : [];
   writeFileSync(path.join(saida, 'sonda-acessmac.log'), `${sondaFinal.join('\n')}\n`);
+  gravarEstadoLado({
+    estado: 'mesa-limpa', lado, raiz: semente.runtime, hashDeclarado: semente.hash,
+    caminhoPar: caminhoEstado,
+  });
   writeFileSync(path.join(saida, 'resumo.json'), JSON.stringify({
     lado, tema, data: new Date().toISOString(), semente: semente.runtime,
     pid, geometria: await med.geometriaJanela(pid),
