@@ -23,6 +23,7 @@ import {
   cargaDeErroDoTurno, detalheDoErro, ehRecusaDeConta, ehRecusaDeModelo, mensagemRecusaConta,
   redigirDetalheDoErro,
 } from './tutor-falhas.mjs';
+import {visibleHistory} from './src/agents/tutor-prompt-text.mjs';
 
 /** Descritor local da conversa B.3 (o papel do arquivo da conversa). */
 export const DESCRITOR_TUTOR = 'summa-nativo-b3';
@@ -950,6 +951,36 @@ export function textosDoAssistente(carga) {
   return achados;
 }
 
+/** Carimbo de parede em ms (`positiveStamp` fiel, `opencode-history.cjs:58-62`): 0 não é instante. */
+function carimboPositivo(valor) {
+  const carimbo = Number(valor);
+  return Number.isFinite(carimbo) && carimbo > 0 ? carimbo : 0;
+}
+
+/** Carimbo da mensagem (`createdStamp` fiel, `opencode-history.cjs:64-68`): `time.created`, senão `timestamp`. */
+function carimboDaCriacao(item) {
+  const time = ehObjeto(item.time) ? item.time : {};
+  return carimboPositivo(time.created) || carimboPositivo(item.timestamp);
+}
+
+/**
+ * A sessão na ordem cronológica da fiel (`chronological`, `opencode-history.cjs:91-109`,
+ * chamada por `normalizeHistory` em `:120`): ordena por carimbo; empate mantém a ordem
+ * do servidor; item sem carimbo fica colado no anterior (antes do primeiro, carimbo 0).
+ * @param {unknown[]} lista
+ * @returns {unknown[]}
+ */
+function ordenarCronologicamente(lista) {
+  let anterior = 0;
+  const comCarimbo = lista.map((item, indice) => {
+    const carimbo = ehObjeto(item) ? carimboDaCriacao(item) : 0;
+    if (carimbo) anterior = carimbo;
+    return {item, indice, carimbo: anterior};
+  });
+  comCarimbo.sort((esquerda, direita) => esquerda.carimbo - direita.carimbo || esquerda.indice - direita.indice);
+  return comCarimbo.map((entrada) => entrada.item);
+}
+
 /**
  * O histórico do servidor nas mensagens do renderer (`historyTurns` do host
  * real, no formato que o fake grava): cada mensagem vira uma bolha; a peça
@@ -966,13 +997,13 @@ export function converterHistoricoTutor(payload) {
     : ehObjeto(payload) && Array.isArray(payload.data) ? payload.data : [];
   /** @type {Array<Record<string, unknown>>} */
   const saida = [];
-  for (const bruto of lista) {
+  for (const bruto of ordenarCronologicamente(lista)) {
     if (!ehObjeto(bruto) || typeof bruto.id !== 'string' || !bruto.id) continue;
-    const criado = ehObjeto(bruto.time) && typeof bruto.time.created === 'number' ? bruto.time.created : 0;
+    const criado = carimboDaCriacao(bruto);
     if (bruto.type === 'user') {
       const texto = typeof bruto.text === 'string' ? bruto.text : '';
       if (!texto) continue;
-      saida.push({role: 'user', id: bruto.id, uuid: bruto.id, content: [{type: 'text', text: texto}], timestamp: criado});
+      saida.push({role: 'user', id: bruto.id, uuid: bruto.id, content: [{type: 'text', text: texto}], ...(criado > 0 ? {timestamp: criado} : {})});
       continue;
     }
     if (bruto.type === 'compaction') {
@@ -1017,11 +1048,11 @@ export function converterHistoricoTutor(payload) {
     if (!conteudo.length) continue;
     const campos = camposModelo(bruto.model);
     const indexes = conteudo.map((parte, at) => parte.type === 'text' ? 0 : at);
-    saida.push({role: 'assistant', id: bruto.id, uuid: bruto.id, content: conteudo, contentIndexes: indexes, timestamp: criado, ...(campos || {})});
+    saida.push({role: 'assistant', id: bruto.id, uuid: bruto.id, content: conteudo, contentIndexes: indexes, ...(criado > 0 ? {timestamp: criado} : {}), ...(campos || {})});
     for (const {chamada, imagens} of marcadasDoTurno) {
       const idMarcada = `${bruto.id}#marcadas-${chamada}`;
       saida.push({
-        role: 'assistant', id: idMarcada, uuid: idMarcada, toolCallId: chamada, timestamp: criado,
+        role: 'assistant', id: idMarcada, uuid: idMarcada, toolCallId: chamada, ...(criado > 0 ? {timestamp: criado} : {}),
         content: imagens.map((imagem) => ({
           type: 'image', data: imagem.data, mimeType: imagem.mimeType,
           source: fonteDaMarca(imagem.page, imagem.file, chamada),
@@ -1030,4 +1061,75 @@ export function converterHistoricoTutor(payload) {
     }
   }
   return saida;
+}
+
+/**
+ * Histórico do servidor na projeção visível da fiel: `visibleHistory` depois
+ * da conversão (`opencode-adapter.cjs:429-431`, `service.cjs:294-295`;
+ * `tutor-prompt-text.mjs:102-129` tira marcador, prefixo antigo e bolha que
+ * era só prompt).
+ * @param {unknown} payload `GET /api/session/<id>/message` (`{data}` ou lista)
+ * @param {string} [prompt]
+ * @returns {Array<Record<string, unknown>>}
+ */
+export function historicoVisivelDoPayload(payload, prompt = '') {
+  return visibleHistory(converterHistoricoTutor(payload), prompt);
+}
+
+/* Teto de páginas do `allMessages` fiel (`opencode-history.cjs:143,158`):
+   evita laço se o servidor repetir o cursor. */
+const HISTORY_MAX_PAGES = 200;
+
+/**
+ * A lista de mensagens da resposta (`{data}` ou lista crua), como o
+ * `messageList` fiel (`opencode-history.cjs:17-22`).
+ * @param {unknown} payload
+ * @returns {unknown[]}
+ */
+function listaDeMensagensDoHistorico(payload) {
+  if (Array.isArray(payload)) return payload;
+  return ehObjeto(payload) && Array.isArray(payload.data) ? payload.data : [];
+}
+
+/**
+ * O `cursor.next` da resposta, ou `''` quando acabou, como o `nextCursor`
+ * fiel (`opencode-history.cjs:30-34`).
+ * @param {unknown} payload
+ * @returns {string}
+ */
+function proximoCursorDoHistorico(payload) {
+  const cursor = ehObjeto(payload) ? payload.cursor : null;
+  const proximo = ehObjeto(cursor) ? cursor.next : null;
+  return typeof proximo === 'string' ? proximo : '';
+}
+
+/**
+ * Lê o histórico do servidor pela rota da fiel (`opencode-adapter.cjs:429-431`)
+ * já com `visibleHistory`; percorre todas as páginas pelo `cursor.next`, como
+ * o `allMessages` fiel (`opencode-history.cjs:143,154-167`): primeira página
+ * com `order=asc`, seguintes com `cursor`, parando em resposta não-ok, cursor
+ * vazio ou no teto de 200 páginas. Falha de rede vira lista vazia, como o
+ * `adapter.history().catch(() => [])` do serviço (`service.cjs:294-295`).
+ * @param {(metodo: string, rota: string, corpo?: unknown) => Promise<any>} tutorHttp
+ * @param {string} serverId
+ * @param {string} [prompt]
+ * @returns {Promise<Array<Record<string, unknown>>>}
+ */
+export async function lerHistoricoVisivelTutor(tutorHttp, serverId, prompt = '') {
+  /** @type {unknown[]} */
+  const itens = [];
+  let consulta = 'order=asc';
+  try {
+    for (let pagina = 0; pagina < HISTORY_MAX_PAGES; pagina += 1) {
+      const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?${consulta}`);
+      if (!resposta || resposta.status !== 200) break;
+      itens.push(...listaDeMensagensDoHistorico(resposta.payload));
+      const proximo = proximoCursorDoHistorico(resposta.payload);
+      if (!proximo) break;
+      consulta = `cursor=${encodeURIComponent(proximo)}`;
+    }
+  } catch {
+    return [];
+  }
+  return historicoVisivelDoPayload(itens, prompt);
 }

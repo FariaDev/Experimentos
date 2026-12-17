@@ -8,10 +8,21 @@
    fica; campo ausente cai no padrão da fiel. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
 
 import {nucleos, ajudantes} from '../casca-real/nucleos-casca.mjs';
 
 const XOPP_AUTORIZADO = '/caderno/autorizado.xopp';
+
+/** Boot fiel (`boot-host.mts:225`, `course-state-host.cjs:157`): `resumeSession`
+ *  troca `session` ausente/inválida pelo descritor novo em `conversations/`. */
+function assertSessaoDoBoot(estado, sufixo) {
+  const sessao = String(estado.session || '');
+  assert.equal(path.dirname(sessao), `/tmp/casca-load-fiel-${sufixo}/conversations`,
+    'boot sincroniza a sessão no descritor nativo, como a fiel');
+  assert.match(path.basename(sessao), /^opencode-[0-9a-f-]{36}\.json$/,
+    'sessão nova usa o descritor em conversations/opencode-<uuid>.json');
+}
 
 /**
  * Sobe o shim real com invoke fake e devolve o `desk` e o `init()`.
@@ -167,7 +178,7 @@ test('carga: campos inválidos do estado gravado voltam saneados como na fiel', 
   const estado = inicial.state;
 
   assert.deepEqual(estado.pdfs, []);
-  assert.equal(estado.session, '');
+  assertSessaoDoBoot(estado, 'invalido');
   assert.deepEqual(estado.study, {title: '', xopp: ''});
   assert.deepEqual(estado.pdfRotations, {'/a.pdf': 90});
   assert.deepEqual(estado.materialFolders, {'Listas/2024': false, 'A/B': true});
@@ -308,7 +319,7 @@ test('carga: estado válido fica como está', async () => {
   const estado = inicial.state;
 
   assert.deepEqual(estado.pdfs, gravado.pdfs);
-  assert.equal(estado.session, 'sessao-ok');
+  assertSessaoDoBoot(estado, 'valido');
   assert.deepEqual(estado.study, {title: 'Cálculo', xopp: ''});
   assert.deepEqual(estado.pdfRotations, {'/iso/a.pdf': 180});
   assert.deepEqual(estado.materialFolders, {Listas: false});
@@ -340,7 +351,10 @@ test('carga: estado válido fica como está', async () => {
   assert.deepEqual(estado.a11y, gravado.a11y);
   assert.equal(estado.composerAlong, false);
   assert.equal(estado.releaseNotesSeen, '1.5.3');
-  assert.deepEqual(estado.courseStates, {'curso-1': curso});
+  const {['curso-b1']: cursoBoot, ...demaisCursos} = estado.courseStates;
+  assert.deepEqual(demaisCursos, {'curso-1': curso});
+  assert.equal(cursoBoot.session, estado.session, 'boot grava a sessão sincronizada no curso corrente');
+  assert.deepEqual(cursoBoot.sessions.map((s) => s.path), [estado.session]);
   assert.equal(estado.composerHeight, 144);
   assert.deepEqual(estado.bounds, gravado.bounds);
   assert.deepEqual(estado.sidechatBounds, gravado.sidechatBounds);
@@ -406,7 +420,7 @@ test('carga: campos ausentes caem nos padrões da fiel', async () => {
   const {inicial} = await carregarCasca({sufixo: 'ausentes', estado: {courseId: 'curso-b1'}});
   const estado = inicial.state;
   assert.deepEqual(estado.pdfs, []);
-  assert.equal(estado.session, '');
+  assertSessaoDoBoot(estado, 'ausentes');
   assert.deepEqual(estado.study, {title: '', xopp: ''});
   assert.deepEqual(estado.pdfRotations, {});
   assert.deepEqual(estado.materialFolders, {});
@@ -436,7 +450,10 @@ test('carga: campos ausentes caem nos padrões da fiel', async () => {
   assert.deepEqual(estado.a11y, A11Y_PADRAO);
   assert.equal(estado.composerAlong, true);
   assert.equal(estado.releaseNotesSeen, '');
-  assert.deepEqual(estado.courseStates, {});
+  const {['curso-b1']: cursoBoot, ...demaisCursos} = estado.courseStates;
+  assert.deepEqual(demaisCursos, {});
+  assert.equal(cursoBoot.session, estado.session, 'boot grava a sessão sincronizada no curso corrente');
+  assert.deepEqual(cursoBoot.sessions.map((s) => s.path), [estado.session]);
   assert.equal('composerHeight' in estado, false);
   assert.equal('bounds' in estado, false);
   assert.equal('sidechatBounds' in estado, false);

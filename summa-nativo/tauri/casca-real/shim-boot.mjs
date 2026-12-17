@@ -11,10 +11,15 @@
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
 import {CSS_LINE_HEIGHT_NORMAL} from './line-height-normal-gerado.mjs';
-import {TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, proximoPassoRolagem} from './apoio-shim.mjs';
+import {TEXTO_OPENCODE_AUSENTE, abrirConversaNoServe, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, pastaDaConversa, proximoPassoRolagem, registrarMarcaDeTurno} from './apoio-shim.mjs';
+import {criarTurnoPrincipal} from './turno-principal.mjs';
+import {gravarConversaNativa, lerConversaNativa} from './loja-conversa.mjs';
+import {admitirSessaoDaResposta, mensagemFalhaMcp, registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
+import {caminhoDoDescritorConversa, criarLojaDeSessoes, ehCaminhoDeConversaNativa, nomeDoCaminhoConversa, rotuloDaSessao, sessaoPublica, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
+import {uuidDeterministicoDe} from './loja-tutor.mjs';
 import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
 import {aplicarCorrecoesModelosRolagem, medirTextoLinhasModelos} from './modelos-rolagem-shim.mjs';
-import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, usoDeContexto} from './tutor-fake.mjs';
+import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, lerHistoricoVisivelTutor, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, tituloSessaoServidorTutor, usoDeContexto} from './tutor-fake.mjs';
 import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO, criarRecuperacaoModelo, erroDeTransporteTutor} from './tutor-falhas.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
@@ -697,6 +702,19 @@ async function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligad
 /** @type {Record<string, unknown>} */
 let estadoEmMemoria = estadoSintetico();
 
+/* Dono da lista e da corrente da conversa principal: descritores em
+   `conversations/opencode-<uuid>.json` + `session`/`courseStates` do estado
+   (equivalente ao `desk.json`), como a fiel 1.5.3. */
+const sessoes = criarLojaDeSessoes({
+  invoke,
+  dirCasca: () => String(configCasca?.dir || ''),
+  lerEstado: () => estadoEmMemoria,
+  aplicarEstado: (patch) => { estadoEmMemoria = {...estadoEmMemoria, ...patch}; },
+  gravarEstado: async (origem = 'sessao') => { await gravarEstadoComAviso(origem); },
+  cursoAtual: () => String(cursoAtualB7().id || ''),
+  registrarChamada, registrarReal,
+});
+
 /* ---- Tutor: fiação desk.* sobre o transporte do Rust ---- */
 
 /** @returns {boolean} há um tutor disponível nesta sessão (config do Rust) */
@@ -723,15 +741,16 @@ function caminhoConversaAtualTutor() {
   return String(sessaoAtualVar.path || DESCRITOR_TUTOR);
 }
 
-/** A sessão corrente do tutor (B.8: a loja `tutor-sessoes.json` manda; o
- *  valor inicial é o descritor único da B.3 até a primeira leitura). O
- *  rótulo inicial é a data/hora do host fiel ("DD/MM, HH:MM"), que o
- *  renderer mostra como "Sessão de <data, hora>" — o título de servidor
- *  `opencode.session.title` ("Summa") não é o rótulo do cabeçalho, e o
- *  marcador "(fake B.3)" do desenvolvimento não aparece. */
+/** A sessão corrente do tutor (B.8: o estado — `session`/`courseStates` +
+ *  descritor em `conversations/` — manda; o valor inicial é o descritor único
+ *  da B.3 até a primeira leitura). O rótulo inicial é a data/hora do host
+ *  fiel ("DD/MM, HH:MM"), que o renderer mostra como "Sessão de <data, hora>"
+ *  — o título de servidor `opencode.session.title` ("Summa") não é o rótulo
+ *  do cabeçalho, e o marcador "(fake B.3)" do desenvolvimento não aparece. */
 const inicioDaSessaoTutor = Date.now();
 let sessaoAtualVar = {
-  id: SESSAO_TUTOR, path: DESCRITOR_TUTOR, label: rotuloDataHoraTutor(new Date(inicioDaSessaoTutor)),
+  id: SESSAO_TUTOR, nativeSessionId: SESSAO_TUTOR, path: DESCRITOR_TUTOR,
+  label: rotuloDataHoraTutor(new Date(inicioDaSessaoTutor)),
   engine: 'opencode', preview: '', started: inicioDaSessaoTutor,
   file: DESCRITOR_TUTOR, at: inicioDaSessaoTutor,
   origin: 'mesa', model: '',
@@ -753,9 +772,24 @@ function trocarSessaoAtual(descritor) {
   }
 }
 
+/** O `ses_` do servidor da sessão corrente: o `nativeSessionId` do
+ *  descritor, resolvido no descritor quando a sessão veio só do caminho (Livre). */
+async function idServidorSessaoAtual() {
+  const atual = String(sessaoAtualVar.nativeSessionId || '');
+  if (atual) return atual;
+  if (sessaoAtualVar.id === SESSAO_TUTOR) return SESSAO_TUTOR;
+  const registro = sessaoAtualVar.path ? await sessoes.lerRegistro(sessaoAtualVar.path) : null;
+  if (registro?.nativeSessionId) {
+    sessaoAtualVar = {...sessaoAtualVar, nativeSessionId: registro.nativeSessionId};
+    return String(registro.nativeSessionId);
+  }
+  return String(sessaoAtualVar.id || '');
+}
+
 /** @returns {Promise<any>} o descritor público da sessão corrente */
 async function sessaoAtualTutor() {
-  return {...sessaoAtualVar};
+  const nativeSessionId = await idServidorSessaoAtual();
+  return {...sessaoAtualVar, nativeSessionId};
 }
 
 /** A sessão local que o connect anuncia (papel da linha da lista de sessões). */
@@ -801,9 +835,15 @@ async function esperarZenAoVivoTutor(ms = 1500) {
 }
 /** @type {Set<string>} tipos SSE ignorados pelo tradutor (log nomeado uma vez) */
 const tiposSseIgnorados = new Set();
+/** Ciclo do turno principal no sidecar `.turn`/descritor (aceite, entrega, conclusão). */
+const turnoPrincipal = criarTurnoPrincipal({invoke});
 
 /** @param {Record<string, unknown>} evento o evento Pi já traduzido */
 function emitirParaOuvintes(evento) {
+  const marcaTurno = registrarMarcaDeTurno(invoke, sessaoAtualVar.id, evento);
+  if (marcaTurno) void marcaTurno.catch((erro) => registrarChamada('turnoMarca', `${sessaoAtualVar.id}: ${erro}`));
+  const turnoGravado = turnoPrincipal.aoEvento(evento);
+  if (turnoGravado) void turnoGravado.catch((erro) => registrarChamada('turnoPrincipal', `${sessaoAtualVar.id}: ${erro}`));
   for (const fn of ouvintes.onEvent || []) {
     try { fn(evento); } catch { /* ouvinte do renderer não derruba o turno */ }
   }
@@ -835,7 +875,15 @@ const recuperacaoModeloTutor = criarRecuperacaoModelo({
   aplicarNaSessao: async (modelo) => {
     const corte = modelo.indexOf('/');
     const ref = {providerID: modelo.slice(0, corte), id: modelo.slice(corte + 1)};
-    const troca = await tutorHttp('POST', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/model`, {model: ref}).catch(() => null);
+    /* O `ses_` do servidor, não o UUID local do descritor: desde 7907f561 o
+       `id` da sessão corrente é o UUID do descritor e o servidor só conhece o
+       `nativeSessionId` — POST no UUID dava 404 e a recuperação revertia para
+       "escolha outro". O fiel posta na rota do adaptador da sessão do servidor
+       (`switchModel` → `adapter.route('/model')`,
+       `opencode-adapter-controls.mts:178-181`; rota do `ses_` em
+       `opencode-tutor-host.cjs:146-152`). */
+    const serverId = await idServidorSessaoAtual();
+    const troca = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/model`, {model: ref}).catch(() => null);
     return !!troca && troca.status >= 200 && troca.status < 300;
   },
   definirSelecao: async (selecao) => {
@@ -876,14 +924,14 @@ const tradutorTutor = criarTradutorTutor({
   /* A recusa automática da permissão (1.5.3): `decision: 'reject'` e, no 400,
      o `reply` de reserva — o `refusePermission` do adaptador real. */
   aoRecusarPermissao: (id, dados) => {
-    const serverId = typeof dados?.sessionID === 'string' && dados.sessionID ? dados.sessionID : sessaoAtualVar.id;
-    void tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {decision: 'reject'})
-      .then(async (resposta) => {
-        if (resposta && resposta.status >= 400) {
-          await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {reply: 'deny'});
-        }
-      })
-      .catch(() => {});
+    void (async () => {
+      const serverId = typeof dados?.sessionID === 'string' && dados.sessionID
+        ? dados.sessionID : await idServidorSessaoAtual();
+      const resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {decision: 'reject'});
+      if (resposta && resposta.status >= 400) {
+        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {reply: 'deny'});
+      }
+    })().catch(() => {});
   },
   /* Recusa de modelo no turno (#528/#551): a escolha salva cai no padrão do
      servidor e a conversa recebe a marca com a frase curta — o mesmo caminho
@@ -931,7 +979,7 @@ async function garantirTutor() {
    principal; a parada é o comando Rust que mata o fake e o fluxo SSE,
    e o tradutor fecha o lado dele — a próxima conexão do renderer sobe
    tudo de novo pelo `garantirTutor` embrulhado. */
-const relinkTutorPonte = criarReligadorPonteTutor({
+const relinkTutorPonteBase = criarReligadorPonteTutor({
   ponteSubida: () => ponteTutorSubida,
   tutorOcupado: () => tradutorTutor.ocupado() || tradutorTutor.compactando(),
   gravarEstado: async () => { await gravarEstadoComAviso('relinkTutor'); },
@@ -942,6 +990,11 @@ const relinkTutorPonte = criarReligadorPonteTutor({
     tradutorTutor.fecharSse();
   },
 });
+const relinkTutorPonte = async () => {
+  const resultado = await relinkTutorPonteBase();
+  if (resultado?.relinked) turnoPrincipal.reiniciarServico?.();
+  return resultado;
+};
 
 let ultimoMsDaMensagem = 0;
 let contadorMensagemNoMs = 0;
@@ -1146,25 +1199,66 @@ const passividadeLateral = criarPassividade({
    legada — token `legado:...` e matéria do descritor. Nasce null e toda
    abertura/troca do porte limpa. */
 let leitorLegado = null;
-/** @type {{token: string, courseId: string, engine: string, retomavel?: boolean, nativeSessionId?: string} | null} */
+/** @type {{token: string, courseId: string, engine: string, retomavel?: boolean, nativeSessionId?: string, sessao?: string} | null} */
 let escopoLegadoVar = null;
 /* O `connect` do tutor antes do embrulho legado (retomada): preenchido no
    bloco do fim do boot; `abrirLegado` só roda depois dele. */
 let connectNormalTutor = null;
+
+/** Fatos comuns do prompt do tutor (principal e lateral): idioma do tutor,
+ *  Conferir, busca e matéria; o perfil é resolvido no Rust por
+ *  `casca_tutor_perfil` (`desk-prompts.cjs:182-186`). */
+function fatosDasInstrucoesTutor() {
+  return {
+    tutorLanguage: String(estadoEmMemoria?.tutorLanguage || 'follow'),
+    writingApp: String(estadoEmMemoria?.conferirApp?.app || ''),
+    webSearch: estadoEmMemoria?.webSearch === true,
+    courseId: String(estadoEmMemoria?.courseId || 'curso-b1'),
+    courseDir: '',
+    vaultPath: '',
+  };
+}
+
+/** Idioma do tutor como o `languageHost.tutorLanguage()` fiel: escolha
+ *  explícita ou o da UI quando "acompanhar" (`follow`). */
+function idiomaTutorAtual() {
+  const escolhido = normalizarIdiomaTutor(estadoEmMemoria?.tutorLanguage);
+  if (escolhido === 'en' || escolhido === 'pt-BR') return escolhido;
+  return String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
+}
+
+/**
+ * Histórico da conversa principal lido do descritor nativo, como o
+ * `mainHistoryLines` fiel (`sidechat-host.cjs:22-51`): grava o turno em voo
+ * antes (`bridge()?.flush?.()` em `:33`) e lê `readNativeConversation` do
+ * descritor (`:34`; `descriptorCache` é só cache do mesmo leitor). Descritor
+ * ausente ou corrompido devolve lista vazia, sem erro. No escopo legado em
+ * leitura, cai no leitor legado já portado (descritor ou JSONL Pi).
+ * @returns {Promise<Array<Record<string, any>>>}
+ */
+async function historicoDoDescritorPrincipal() {
+  if (escopoLegadoVar && !escopoLegadoVar.retomavel) {
+    if (!leitorLegado) return [];
+    const dados = await leitorLegado.abrirConversa(escopoLegadoVar.token).catch(() => null);
+    return Array.isArray(dados?.messages) ? dados.messages : [];
+  }
+  try { await turnoPrincipal.flush(); }
+  catch (erro) { registrarChamada('turnoPrincipal', `flush antes do histórico do lateral: ${erro}`); }
+  const registro = await lerConversaNativa(invoke, String(sessaoAtualVar.id || ''));
+  return registro && Array.isArray(registro.messages) ? registro.messages : [];
+}
 
 lateral = criarLateral({
   invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado,
   dirCasca: () => String(configCasca?.dir || ''),
   sessaoPrincipal: () => (escopoLegadoVar
     ? {id: escopoLegadoVar.token, path: escopoLegadoVar.token, courseId: escopoLegadoVar.courseId}
-    : {id: sessaoAtualVar.id, path: String(sessaoAtualVar.path || DESCRITOR_TUTOR), courseId: 'curso-b1'}),
+    : {id: String(sessaoAtualVar.nativeSessionId || sessaoAtualVar.id),
+      path: String(sessaoAtualVar.path || DESCRITOR_TUTOR), courseId: 'curso-b1'}),
   lerLateralLegado: () => (leitorLegado
     ? leitorLegado.listarLateral()
     : Promise.resolve({mapping: {}, descriptors: {}})),
-  historicoPrincipal: async (serverId) => {
-    const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?limit=100`);
-    return converterHistoricoTutor(resposta.payload);
-  },
+  historicoPrincipal: historicoDoDescritorPrincipal,
   estudoAtual: estudoDoDom,
   estudoDesligado: () => configCasca?.desk?.studyContext === false,
   nomeCurso: () => String(estadoEmMemoria.courseName || 'Estudo (B.1)'),
@@ -1181,6 +1275,8 @@ lateral = criarLateral({
      host fiel, só com caminhos admitidos no restore/diálogo/bandeja. */
   xoppPermitido: (xopp) => conjuntoXopp.tem(xopp),
   idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
+  idiomaTutor: () => idiomaTutorAtual(),
+  instrucoesFatos: async () => fatosDasInstrucoesTutor(),
   modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
   tradutorPrincipalOcupado: () => tradutorTutor.ocupado(),
   cartao: () => obterCartaoB7(),
@@ -1259,45 +1355,35 @@ async function lerCatalogoTutor(keepFree = true, {forcar = false} = {}) {
 }
 
 /**
- * A seleção salva na loja de sessões (`provider/id`), lida uma vez.
- * @returns {Promise<string>} a seleção salva ou ''
+ * A seleção salva no descritor da conversa corrente (`model`/`effort`,
+ * `native-persistence.cjs:58-60`), lida uma vez.
+ * @returns {Promise<{model: string, effort: string | null}>}
  */
 async function selecaoSalvaTutor() {
-  try {
-    const texto = await invoke('casca_estudo_ler', {nome: 'tutor-sessoes.json'});
-    if (typeof texto === 'string' && texto) {
-      const loja = JSON.parse(texto);
-      if (typeof loja?.selecao === 'string') return loja.selecao;
-    }
-  } catch { /* loja ausente: nenhuma seleção salva */ }
-  return '';
+  const caminho = sessoes.caminhoAtualDoCurso(sessoes.cursoAtualId()) || sessaoAtualVar.path;
+  const registro = caminho ? await sessoes.lerRegistro(caminho) : null;
+  return {
+    model: typeof registro?.model === 'string' ? registro.model : '',
+    effort: typeof registro?.effort === 'string' ? registro.effort : null,
+  };
 }
 
 /**
- * A seleção definida pelo aluno (`settings`): persiste na loja para o chip
- * nascer com ela nas próximas aberturas, como o host real persiste.
+ * A seleção definida pelo aluno (`settings`): persiste no descritor da
+ * conversa corrente (`onSelection`, `native-persistence.cjs:58-60`), não
+ * numa loja própria.
  * @param {{provider: string, id: string, name: string, effort: string | null} | null} selecao
  */
 async function definirSelecaoTutor(selecao) {
   selecaoTutor = selecao;
   try {
-    let loja = null;
-    try {
-      const texto = await invoke('casca_estudo_ler', {nome: 'tutor-sessoes.json'});
-      loja = typeof texto === 'string' && texto ? JSON.parse(texto) : null;
-    } catch { loja = null; }
-    if (!loja || typeof loja !== 'object') loja = {counter: 0, current: '', sessions: [], resumos: {}};
-    const chave = selecao?.provider ? `${selecao.provider}/${selecao.id}` : null;
-    loja.selecao = chave;
-    if (selecao?.effort) loja.esforco = selecao.effort;
-    /* O `persistSelection` fiel grava a escolha no descritor da conversa
-       corrente (`opencode-adapter-controls.mts:227`; `native-persistence.cjs:55-57`). */
-    if (Array.isArray(loja.sessions)) {
-      const atual = loja.sessions.find((/** @type {any} */ s) => s && s.id === loja.current);
-      if (atual) atual.model = chave || '';
-    }
-    sessaoAtualVar = {...sessaoAtualVar, model: chave || ''};
-    await invoke('casca_estudo_gravar', {nome: 'tutor-sessoes.json', texto: JSON.stringify(loja)});
+    const caminho = sessoes.caminhoAtualDoCurso(sessoes.cursoAtualId()) || sessaoAtualVar.path;
+    if (!caminho || !ehCaminhoDeConversaNativa(caminho)) return;
+    await sessoes.atualizarDescritor(caminho, {
+      model: selecao?.provider ? `${selecao.provider}/${selecao.id}` : null,
+      effort: selecao?.effort || null,
+    });
+    sessaoAtualVar = {...sessaoAtualVar, model: selecao?.provider ? `${selecao.provider}/${selecao.id}` : ''};
   } catch { /* a seleção vale na sessão mesmo sem persistir */ }
 }
 
@@ -1315,17 +1401,18 @@ async function selecaoCorrenteTutor(modelos) {
     return {...selecaoTutor, name: achado?.name || selecaoTutor.name};
   }
   const salva = await selecaoSalvaTutor();
-  if (!salva) {
+  const texto = salva.model;
+  if (!texto) {
     selecaoTutor = null;
     return null;
   }
-  const corte = salva.indexOf('/');
-  const provider = corte >= 0 ? salva.slice(0, corte) : '';
-  const id = corte >= 0 ? salva.slice(corte + 1) : salva;
+  const corte = texto.indexOf('/');
+  const provider = corte >= 0 ? texto.slice(0, corte) : '';
+  const id = corte >= 0 ? texto.slice(corte + 1) : texto;
   const achado = modelos.find((m) => m.provider === provider && m.id === id);
   /* Como o `view()` fiel: escolha salva fora do catálogo corrente continua
      selecionada (o nome vira o id até o refresh do seletor trazer o nome). */
-  selecaoTutor = provider && id ? {provider, id, name: achado?.name || id, effort: null} : null;
+  selecaoTutor = provider && id ? {provider, id, name: achado?.name || id, effort: salva.effort} : null;
   return selecaoTutor;
 }
 
@@ -1403,26 +1490,19 @@ function marcarConversaIncertaTutor(alvo = caminhoConversaAtualTutor()) {
 /** `conversationStatus` fiel (`tutor-engine-host.cjs:209`): `uncertain` do
  *  descritor/ponte e `invalid: !record` (loja sem a sessão corrente válida). */
 async function estadoConversacaoTutor() {
-  const bruto = await lerLojaSessoesBrutaTutor();
+  const curso = String(cursoAtualB7().id || estadoEmMemoria?.courseId || '');
+  const caminho = sessoes.caminhoAtualDoCurso(curso)
+    || (sessaoAtualVar.path !== DESCRITOR_TUTOR ? String(sessaoAtualVar.path || '') : '');
   let valida = true;
-  let entrada = null;
-  if (bruto.existe) {
-    if (!bruto.valida) valida = false;
-    else {
-      const loja = bruto.loja || {};
-      const atual = typeof loja.current === 'string' ? loja.current : '';
-      if (atual) {
-        const achada = Array.isArray(loja.sessions) ? loja.sessions.find((/** @type {any} */ item) => item && item.id === atual) : null;
-        if (!achada || typeof achada.path !== 'string' || !achada.path) valida = false;
-        else entrada = achada;
-      } else if (Array.isArray(loja.sessions) && loja.sessions.length > 0) {
-        valida = false;
-      }
-    }
+  let registro = null;
+  if (caminho) {
+    try { registro = await sessoes.lerRegistro(caminho); } catch { registro = null; }
+    if (!registro) valida = false;
   }
-  const caminho = caminhoConversaAtualTutor();
-  const incerta = conversasComEntregaIncertaTutor.has(caminho)
-    || (entrada !== null && (entrada.delivery?.status === 'uncertain' || conversasComEntregaIncertaTutor.has(String(entrada.path || ''))));
+  const atual = caminhoConversaAtualTutor();
+  const incerta = conversasComEntregaIncertaTutor.has(atual)
+    || (caminho !== '' && conversasComEntregaIncertaTutor.has(caminho))
+    || registro?.delivery?.status === 'uncertain';
   return {uncertain: incerta, invalid: !valida};
 }
 
@@ -1507,13 +1587,20 @@ const {quadroGuardado: _quadroGuardadoB4, resetRestored: resetarGgbRestored, ...
    um OpenCode real o caminho segue sem prova de campo — ver RESULTADO). */
 async function lerTintaAmbitus(pngBase64, opcoes) {
   await garantirTutor();
-  const diretorio = configCasca?.dir || '';
-  const idNovaSessao = () => globalThis.crypto?.randomUUID?.() || `notebook-ink-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
-  const idSessaoInk = `notebook-ink-${idNovaSessao()}`;
+  const diretorio = await invoke('casca_tutor_pasta_tinta');
+  if (typeof diretorio !== 'string' || !diretorio) {
+    throw Error(`ler-tinta: recebido ${JSON.stringify(diretorio)} do comando casca_tutor_pasta_tinta; esperado o caminho da pasta compartilhada runtime/opencode-workspaces/notebook-ink.`);
+  }
+  const idNovaSessao = () => globalThis.crypto?.randomUUID?.() || `mesa-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
   const promptInk = idioma === 'en'
     ? 'Transcribe only the handwritten text in the image, with no commentary; formulas in LaTeX between $; if there is no text, answer empty.'
     : 'Transcreva só o texto manuscrito da imagem, sem comentar; fórmulas em LaTeX entre $; se não houver texto, responda vazio.';
-  await tutorHttp('POST', '/api/session', {id: idSessaoInk, location: {directory: diretorio}});
+  /* Como a ponte fiel (`notebook-ink-bridge.cjs` com `sessionId: ''`): o POST
+     vai sem id e o servidor cunha o `ses_`; falhou a criação, o `admitSession`
+     fiel lança `err.opencode.sessionRefused`/`otherSession` antes do envio e
+     do DELETE (o `/ler-tinta` segue respondendo 500 `A leitura falhou.`). */
+  const criada = await tutorHttp('POST', '/api/session', {location: {directory: diretorio}});
+  const idSessaoInk = admitirSessaoDaResposta(criada, {sessaoAtual: '', registrarChamada});
   try {
     await tutorHttp('POST', `/api/session/${encodeURIComponent(idSessaoInk)}/prompt`, {
       id: idDoFioDeMensagem(idNovaSessao()),
@@ -1535,7 +1622,7 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
     }
     return {text: null, reason: 'timeout'};
   } finally {
-    await tutorHttp('DELETE', `/api/session/${encodeURIComponent(idSessaoInk)}`).catch(() => null);
+    await tutorHttp('DELETE', `/api/session/${encodeURIComponent(idSessaoInk)}?location[directory]=${encodeURIComponent(diretorio)}`).catch(() => null);
   }
 }
 
@@ -2373,7 +2460,7 @@ const livreSessoes = criarSessoesLivres({
     if (tutorLigado() && novoCaminhoTutorApoio) {
       /* Só o caminho nativo interessa aqui: `alocarCaminho` evita esperar
          catálogo e Zen no boot da aba Livre. */
-      const dados = await novoCaminhoTutorApoio({engine, alocarCaminho: true});
+      const dados = await novoCaminhoTutorApoio({engine, alocarCaminho: true, cursoId: ID_LIVRE});
       if (dados && typeof dados.session === 'string' && dados.session) return dados.session;
     }
     return `free-session:${sessionId}`;
@@ -2383,13 +2470,26 @@ const livreSessoes = criarSessoesLivres({
   registrarReal, registrarChamada,
   rotuloPadrao: idioma === 'en' ? 'Explore session' : 'Sessão livre',
   aoEntrarSessao: (/** @type {any} */ registro) => {
-    if (!tutorLigado() || typeof registro.nativePath !== 'string' || !registro.nativePath.startsWith('tutor/')) return;
+    const caminho = registro?.nativePath;
+    if (!tutorLigado() || typeof caminho !== 'string' || !ehCaminhoDeConversaNativa(caminho)) return;
+    const idSessao = uuidDoCaminhoConversa(caminho);
     trocarSessaoAtual({
-      id: registro.nativePath.slice('tutor/'.length), path: registro.nativePath, file: registro.nativePath,
+      id: idSessao, nativeSessionId: '', path: caminho, file: caminho,
       label: registro.title || registro.id, engine: 'opencode',
       origin: 'mesa', started: Date.parse(registro.createdAt) || 0, at: Date.parse(registro.updatedAt) || 0,
       preview: '', model: '',
     });
+    void sessoes.lerRegistro(caminho).then((registroDescritor) => {
+      if (!registroDescritor || sessaoAtualVar.path !== caminho) return;
+      sessaoAtualVar = {
+        ...sessaoAtualVar,
+        id: registroDescritor.id || idSessao,
+        nativeSessionId: registroDescritor.nativeSessionId ?? '',
+        preview: typeof registroDescritor.preview === 'string' ? registroDescritor.preview : sessaoAtualVar.preview,
+        model: typeof registroDescritor.model === 'string' ? registroDescritor.model : sessaoAtualVar.model,
+        ...(Number.isFinite(registroDescritor.started) ? {started: registroDescritor.started} : {}),
+      };
+    }).catch(() => {});
   },
 });
 
@@ -2558,6 +2658,8 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     /* A adoção pós-commit fiel (`free-promotion-host.cjs:155-168`):
        `courseStates[novo]`, `applyCourse` (layout/estudo/ggb do courseState
        novo), `ggbCache.persist` e `persist()` — adiado pelo freeMutate. */
+    await turnoPrincipal.aguardar();
+    turnoPrincipal.reiniciarServico?.();
     metodosConfig.adotarConfigPromovida(alvo.configAtualizada);
     cursoAntesDoLivre = null;
     const idPromovido = String(alvo.cursoId || '');
@@ -2867,8 +2969,10 @@ async function payloadLivreComMateriaisDisponiveis(payload) {
  * @param {any} registro
  */
 async function aplicarHidratacaoLivre(registro) {
+  await turnoPrincipal.aguardar();
+  turnoPrincipal.reiniciarServico?.();
   const patch = livreSessoes.hidratar(registro, estadoEmMemoria.theme);
-  estadoEmMemoria = {...estadoEmMemoria, ...patch, free: livreSessoes.brutoEstado(), courseId: ID_LIVRE, activeCourseId: ID_LIVRE};
+  estadoEmMemoria = {...estadoEmMemoria, ...patch, free: livreSessoes.brutoEstado(), session: registro?.nativePath || estadoEmMemoria.session || '', courseId: ID_LIVRE, activeCourseId: ID_LIVRE};
   estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
   const materiais = await materiaisLivresDisponiveis(registro.materials);
   const chave = `free:${registro.id}`;
@@ -2891,7 +2995,7 @@ async function aplicarHidratacaoLivre(registro) {
 
 /** Os dados iniciais da mesa corrente, enriquecidos como no init. */
 async function dadosMesaCorrente() {
-  return popularSessoesDesligado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
+  return popularSessoesDoEstado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
 }
 
 /** @param {any} dados */
@@ -2907,15 +3011,13 @@ function entregarBibliotecaDoCurso(dados) {
    corrente da loja; ler no init com o descritor inicial perdia a bandeja
    (cartão de caderno incluso) na reabertura. Adotar aqui, antes da leitura. */
 async function adotarSessaoCorrenteDaLoja() {
-  if (!tutorLigado() || sessaoAtualVar.path !== DESCRITOR_TUTOR) return;
-  const loja = await lerLojaTutorRetomada();
-  const entrada = (loja.sessions || []).find((/** @type {any} */ s) => s?.id === loja.current);
-  if (!entrada?.id || typeof entrada.path !== 'string' || !entrada.path) return;
-  trocarSessaoAtual({
-    id: entrada.id, path: entrada.path, label: entrada.label,
-    preview: entrada.preview, at: entrada.started, started: entrada.started,
-    engine: 'opencode', origin: 'mesa', model: entrada.model || '',
-  });
+  if (sessaoAtualVar.path !== DESCRITOR_TUTOR) return;
+  if (estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE) return;
+  const caminho = sessoes.caminhoAtualDoCurso(cursoAtualB7().id);
+  if (!caminho) return;
+  const publico = await sessoes.publicoDeCaminho(caminho);
+  if (!publico?.id) return;
+  trocarSessaoAtual(publico);
 }
 
 /** @param {any} dados */
@@ -2944,6 +3046,16 @@ function snapshotCursoAtual19() {
   return retrato;
 }
 
+/** Aplica a sessão escolhida para um curso ao estado e ao ponteiro vivo.
+ * @param {string} cursoId @param {string} caminho */
+async function aplicarSessaoDoCurso(cursoId, caminho) {
+  estadoEmMemoria = {...estadoEmMemoria, session: caminho};
+  await sessoes.gravarSessaoAtual(cursoId, caminho, {gravar: false});
+  const publico = await sessoes.publicoDeCaminho(caminho);
+  trocarSessaoAtual(publico);
+  return publico;
+}
+
 /**
  * O trecho de `ggbBase64` do `applyCourse` fiel
  * (`course-state-host.cjs:159-160`): `ggbCache.read(id) || saved.ggbBase64 ||
@@ -2960,19 +3072,26 @@ async function aplicarGgbDoCursoNoEstado(id) {
 }
 
 /**
- * O `switch-course` com a Livre: persiste a sessão livre ao sair, guarda o
- * retrato da matéria ao entrar, hidrata a sessão garantida e devolve o
- * initialData da mesa nova. Destino que não é a Livre nem matéria conhecida
- * recusa com o texto fiel; já em matéria, delega ao switch do config.
+ * O `switch-course` com a Livre, com a corrente/lista da conversa por
+ * matéria como a fiel (`course-state-host.cjs:148-164` `applyCourse` lê
+ * `courseStates[curso].session` e chama `resumeSession`): persiste a sessão
+ * corrente no curso antigo, guarda o retrato ao entrar na Livre, escolhe a
+ * sessão do curso destino e devolve o `initialData` da mesa nova.
  * @param {any} idBruto
  */
 async function trocarCursoLivre(idBruto) {
   const id = typeof idBruto === 'string' ? idBruto : '';
   await livreSessoes.esperarMutacao();
-  const estaLivre = estadoEmMemoria.courseId === ID_LIVRE;
+  await turnoPrincipal.aguardar();
+  turnoPrincipal.reiniciarServico?.();
+  const estaLivre = estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE;
   if (id === ID_LIVRE) {
     if (!estaLivre) {
       await persistirGgbDaMateriaAtual();
+      const cursoAnterior = String(cursoAtualB7().id || '');
+      if (cursoAnterior && typeof estadoEmMemoria.session === 'string' && estadoEmMemoria.session) {
+        await sessoes.gravarSessaoAtual(cursoAnterior, estadoEmMemoria.session, {gravar: false});
+      }
       cursoAntesDoLivre = snapshotCursoAtual19();
     }
     const registro = await livreSessoes.garantirAtivo();
@@ -2987,9 +3106,19 @@ async function trocarCursoLivre(idBruto) {
   idsConhecidos.add('curso-b1');
   if (!id || !idsConhecidos.has(id)) throw new Error('Matéria não encontrada.');
   if (!estaLivre) {
-    const dados = await metodosConfig.metodos.switchCourse(id);
-    await reiniciarConcessoesLeitor();
-    return entregarBibliotecaDoCurso(dados);
+    const cursoAnterior = String(cursoAtualB7().id || '');
+    if (cursoAnterior && typeof estadoEmMemoria.session === 'string' && estadoEmMemoria.session) {
+      await sessoes.gravarSessaoAtual(cursoAnterior, estadoEmMemoria.session, {gravar: false});
+    }
+    await metodosConfig.metodos.switchCourse(id);
+    estadoEmMemoria = {...estadoEmMemoria, courseId: id, activeCourseId: id};
+    const salva = sessoes.sessaoSalvaDoCurso(id);
+    const escolhida = await sessoes.resumirSessao(salva, id);
+    await aplicarSessaoDoCurso(id, escolhida);
+    await gravarEstadoImediato19();
+    reiniciarConcessoesLeitor();
+    registrarReal('switchCourse', id);
+    return entregarBibliotecaDoCurso(await dadosMesaCorrente());
   }
   await persistirSessaoLivre();
   const salvo = cursoAntesDoLivre;
@@ -3013,6 +3142,11 @@ async function trocarCursoLivre(idBruto) {
     cursoAntesDoLivre = null;
     await aplicarGgbDoCursoNoEstado(id);
   }
+  /* A conversa corrente do curso volta pelo estado (`courseStates[id].session`),
+     validada pelo `resumeSession` fiel — nunca pelo palpite do retrato. */
+  const salvaCurso = sessoes.sessaoSalvaDoCurso(id) || (typeof salvo?.session === 'string' ? salvo.session : '');
+  const escolhida = await sessoes.resumirSessao(salvaCurso, id);
+  await aplicarSessaoDoCurso(id, escolhida);
   /* `applyCourse` fiel (`course-state-host.cjs:163`): a troca normal de
      matéria também reseta o quadro para reaplicar o desenho da matéria nova. */
   resetarGgbRestored();
@@ -3054,6 +3188,7 @@ const metodosConfig = criarMetodosConfig({
   aoSalvarConfig: async (_config, mudouOpenCode) => {
     void sincronizarMenuNativo();
     void reaplicarGlobalConferir();
+    turnoPrincipal.reiniciarServico?.();
     if (!mudouOpenCode || configCasca?.tutorFake) return;
     const lido = await invoke('casca_config').catch(() => null);
     if (!lido || !configCasca) return;
@@ -4492,13 +4627,10 @@ async function dirigirRolagemCasca() {
 }
 
 /* R2 (revisão geral B.11): as autorizadas da biblioteca nascem das mesmas
-   duas fontes vivas do host fiel (`libraryAuthorizedChats`,
-   session-library-host.cjs:46-61): as sessões da matéria sintética na loja
-   do tutor (`tutor-sessoes.json`, a fonte do `conversations` do apoio) e o
-   índice livre não promovido. A abertura troca de mesa quando o destino
-   é outro escopo e delega ao `openSession` já embrulhado (suspensão do
-   lateral, geração de revisão, hidratação livre), cuja carga é a mesma
-   que o `resume` do renderer entrega ao `loadCourse`. */
+   fontes vivas do host fiel (`libraryAuthorizedChats`,
+   session-library-host.cjs:46-61): `courseSessions()` da matéria corrente,
+   `courseStates[curso].sessions` das outras, o índice livre não promovido e
+   o histórico legado ainda não adotado. */
 async function autorizadasBiblioteca() {
   /** @type {Record<string, any>[]} */
   const autorizadas = [];
@@ -4510,15 +4642,7 @@ async function autorizadasBiblioteca() {
     vistos.add(chave);
     autorizadas.push(entrada);
   };
-  const cursoCorrente = String(estadoEmMemoria.courseId || 'curso-b1');
-  let lojaTutor = null;
-  try {
-    const texto = await invoke('casca_estudo_ler', {nome: 'tutor-sessoes.json'});
-    if (typeof texto === 'string' && texto) lojaTutor = JSON.parse(texto);
-  } catch { /* loja ausente/ilegível: sem sessões de matéria, como o apoio */ }
-  const nomeCurso = cursoCorrente === 'curso-b1'
-    ? (typeof estadoEmMemoria.courseName === 'string' && estadoEmMemoria.courseName ? estadoEmMemoria.courseName : 'Estudo (B.1)')
-    : 'Estudo (B.1)';
+  const cursoCorrente = String(cursoAtualB7().id || estadoEmMemoria.courseId || 'curso-b1');
   const nomeAbaLivre = idioma === 'en' ? 'Free' : 'Livre';
   const cfgBiblioteca = metodosConfig.configGuardadaAtual();
   /** @type {Map<string, string>} */
@@ -4526,67 +4650,65 @@ async function autorizadasBiblioteca() {
   for (const curso of Array.isArray(cfgBiblioteca?.courses) ? cfgBiblioteca.courses : []) {
     if (curso?.id) nomesCursos.set(String(curso.id), String(curso.name || curso.id));
   }
-  for (const descricao of Array.isArray(lojaTutor?.sessions) ? lojaTutor.sessions : []) {
-    /* Sessão adotada da retomada legada guarda o `courseId` do descritor
-       da 1.5.3 (curso real da conversa); sessões próprias seguem a matéria
-       sintética `curso-b1` da loja do tutor. */
-    const cursoId = typeof descricao?.courseId === 'string' && descricao.courseId
-      ? descricao.courseId : 'curso-b1';
-    const nomeMateria = cursoId === 'curso-b1' ? nomeCurso
-      : cursoId === ID_LIVRE ? nomeAbaLivre
+  const nomeSintetico = typeof estadoEmMemoria.courseName === 'string' && estadoEmMemoria.courseName
+    ? estadoEmMemoria.courseName : 'Estudo (B.1)';
+  const idsCursos = new Set([...nomesCursos.keys(), cursoCorrente]);
+  if (!cfgBiblioteca || !Array.isArray(cfgBiblioteca.courses) || !cfgBiblioteca.courses.length) idsCursos.add('curso-b1');
+  const caminhoAtual = sessoes.caminhoAtualDoCurso(cursoCorrente);
+  for (const cursoId of idsCursos) {
+    if (cursoId === ID_LIVRE) continue;
+    const incluirAtual = cursoId === cursoCorrente;
+    const lista = await sessoes.listaDoCurso(cursoId, {incluirAtual});
+    const nomeMateria = cursoId === ID_LIVRE ? nomeAbaLivre
+      : cursoId === 'curso-b1' ? nomeSintetico
         : (nomesCursos.get(cursoId) || cursoId);
-    adicionar({
-      session: typeof descricao?.path === 'string' ? descricao.path : '',
-      courseId: cursoId, courseName: nomeMateria,
-      engine: typeof descricao?.engine === 'string' && descricao.engine ? descricao.engine : 'opencode',
-      preview: typeof descricao?.preview === 'string' ? descricao.preview : '',
-      /* O host fiel monta a autorizada da matéria sem título
-         (`title:item.title||''` sobre itens {path,started,preview} de
-         `courseSessions()`): a fileira cai para a prévia, não para o
-         rótulo da loja — o `Conversa N` fica no seletor de sessões. */
-      title: '',
-      at: Number(descricao?.started) || 0, started: Number(descricao?.started) || 0,
-      current: cursoCorrente === cursoId && descricao?.path === sessaoAtualVar.path,
-    });
-  }
-  const nativoAtivo = livreSessoes.ativo()?.nativePath || '';
-  /* A prévia fiel da conversa livre nasce do arquivo da sessão
-     (`previewFile`); aqui o equivalente é o descritor da loja do tutor,
-     que guarda a primeira fala — o layout do índice pode ainda não ter
-     sido persistido desde o primeiro turno. */
-  const previaPorCaminho = new Map();
-  for (const descricao of Array.isArray(lojaTutor?.sessions) ? lojaTutor.sessions : []) {
-    if (typeof descricao?.path === 'string' && typeof descricao?.preview === 'string' && descricao.preview) {
-      previaPorCaminho.set(descricao.path, descricao.preview);
+    for (const sessao of lista) {
+      const caminho = typeof sessao.path === 'string' ? sessao.path : '';
+      if (!caminho) continue;
+      adicionar({
+        session: caminho,
+        courseId: cursoId, courseName: nomeMateria,
+        engine: typeof sessao.engine === 'string' && sessao.engine ? sessao.engine : 'opencode',
+        preview: typeof sessao.preview === 'string' ? sessao.preview : '',
+        /* O host fiel monta a autorizada da matéria sem título
+           (`title:item.title||''` sobre itens {path,started,preview} de
+           `courseSessions()`): a fileira cai para a prévia, não para o
+           rótulo da loja — o `Conversa N` fica no seletor de sessões. */
+        title: '',
+        at: Number(sessao.started) || 0, started: Number(sessao.started) || 0,
+        current: incluirAtual && caminho === caminhoAtual,
+      });
     }
   }
+  const nativoAtivo = livreSessoes.ativo()?.nativePath || '';
   for (const item of livreSessoes.indice()) {
     if (item.promoted) continue;
+    let previa = typeof item.preview === 'string' ? item.preview : '';
+    if (!previa && typeof item.path === 'string' && item.path) {
+      try { previa = await sessoes.previewDaSessao(item.path); } catch { /* prévia vazia */ }
+    }
     adicionar({
       session: typeof item.path === 'string' ? item.path : '',
       courseId: ID_LIVRE, courseName: nomeAbaLivre,
       engine: typeof item.engine === 'string' && item.engine ? item.engine : 'opencode',
-      preview: typeof item.preview === 'string' && item.preview ? item.preview : (previaPorCaminho.get(item.path) || ''),
+      preview: previa,
       title: typeof item.label === 'string' ? item.label : '',
       at: Number(item.started) || 0, started: Number(item.started) || 0,
       current: cursoCorrente === ID_LIVRE && item.path === nativoAtivo,
     });
   }
-  /* Histórico da 1.5.3 (`conversations/` legado): as mesmas autorizadas do
-     host fiel, com a matéria do descritor (ou do registro migrado para
-     Pi/corrompido). Matéria fora da config viva não entra, como lá
-     (`live.courses` manda); a sintética `curso-b1` do porte e a matéria
-     corrente sempre entram. */
+  /* Histórico da 1.5.3 (`conversations/` legado) ainda não adotado: as
+     mesmas autorizadas do host fiel, com a matéria do descritor (ou do
+     registro migrado para Pi/corrompido). */
   if (leitorLegado) {
+    const adotados = new Set(autorizadas.flatMap((item) => {
+      const caminho = String(item.session || '');
+      return [caminho, uuidDoCaminhoConversa(caminho), nomeDoCaminhoConversa(caminho)].filter(Boolean);
+    }));
+    const nomesVivos = new Set(autorizadas.map((item) => nomeDoCaminhoConversa(String(item.session || ''))).filter(Boolean));
     for (const linha of await leitorLegado.listarConversas()) {
-      /* Retomada: `ses_` já adotado (ou a raiz legada, quando o descritor
-         não tinha `ses_`) vira linha da loja própria (acima) — a linha
-         legada some para a conversa não duplicar na biblioteca. */
-      if (Array.isArray(lojaTutor?.sessions)
-        && lojaTutor.sessions.some((/** @type {any} */ s) => (linha.nativeSessionId && s?.id === linha.nativeSessionId)
-          || s?.legadoRaiz === linha.session)) {
-        continue;
-      }
+      if ((linha.nativeSessionId && adotados.has(linha.nativeSessionId))
+        || nomesVivos.has(nomeDoCaminhoConversa(String(linha.rel || linha.session || '')))) continue;
       const conhecido = linha.courseId === ID_LIVRE || nomesCursos.has(linha.courseId)
         || linha.courseId === cursoCorrente || linha.courseId === 'curso-b1';
       if (!conhecido) {
@@ -4595,7 +4717,7 @@ async function autorizadasBiblioteca() {
       }
       adicionar({
         session: linha.session, courseId: linha.courseId,
-        courseName: linha.courseId === ID_LIVRE ? nomeAbaLivre : (nomesCursos.get(linha.courseId) || nomeCurso),
+        courseName: linha.courseId === ID_LIVRE ? nomeAbaLivre : (nomesCursos.get(linha.courseId) || nomeSintetico),
         engine: linha.engine, preview: linha.preview, title: '',
         at: linha.at, started: linha.started, current: false,
         ...(linha.model ? {model: linha.model} : {}),
@@ -4693,6 +4815,13 @@ const deskReal = {
   tempoEnabled: false,
   init: async () => {
     registrarChamada('init', 'real: dados iniciais sintéticos');
+    void invoke('casca_cadernos_limpar')
+      .then((resultado) => {
+        if (resultado?.ran === true) {
+          registrarReal('limpezaCadernos', `removidos=${(resultado.removed || []).join(',') || 'nenhum'} mantidos=${(resultado.kept || []).join(',') || 'nenhum'}`);
+        }
+      })
+      .catch((erro) => registrarChamada('limpezaCadernos', `limpeza falhou: ${erro}`));
     try {
       const lido = await lerConfigCasca();
       /* A carga fiel (`desk-state-sanitize.cjs` + `boot-host.mts:113-120`):
@@ -4746,6 +4875,7 @@ const deskReal = {
           estadoEmMemoria.ggbBase64 = ggbSalvo || ggbDoCache;
           ggbCache.remember(idDoCurso, estadoEmMemoria.ggbBase64);
         }
+        await sincronizarSessaoDoBoot();
       }
       /* P0 do editor: o `reset` fiel do `initialData` — a biblioteca volta
          como biblioteca e o painel restaurado fora dela, como avulso. */
@@ -4776,7 +4906,7 @@ const deskReal = {
       aplicarCorrecoesModelosRolagem(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       await aplicarCorrecoesPreMonoWebKit(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       instalarSincroniaTituloAbaCaderno();
-      const dados = await popularSessoesDesligado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
+      const dados = await popularSessoesDoEstado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
       if (dados.courseId !== ID_LIVRE && estadoEmMemoria.courseId !== ID_LIVRE) {
         const biblioteca = await bibliotecaDoCurso(cursoAtualB7(), dados);
         if (biblioteca.library.length) Object.assign(dados, biblioteca);
@@ -4802,7 +4932,7 @@ const deskReal = {
     } catch (erro) {
       registrarChamada('init', `falha casca_config: ${erro}`);
       await reiniciarConcessoesLeitor();
-      return popularSessoesDesligado(await dadosIniciais(estadoEmMemoria));
+      return popularSessoesDoEstado(await dadosIniciais(estadoEmMemoria));
     }
   },
   /* Leitor real (B.2): bytes do PDF via ler_pdf (base64 do Rust) decodificados
@@ -4892,7 +5022,9 @@ const deskReal = {
       needsSetup: false, deskVersion: dados.deskVersion, usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
       engine: 'opencode', caps: null, capabilities: null, conversationStatus: null,
       detectedOpenCode: '', detectedOpenCodeOldVersion: String(configCasca?.tutorVersaoAntiga || ''),
-      visibleEngines: ['opencode'], cards: await cartoesDaConversaTutor(), session: '', sessions: [],
+      visibleEngines: ['opencode'], cards: await cartoesDaConversaTutor(),
+      session: String(dados?.session || ''),
+      sessions: Array.isArray(dados?.sessions) ? dados.sessions : [],
     };
     if (!tutorLigado()) return base;
     /* B.3: os fatos do motor no mesmo payload do `conversationData` real. */
@@ -4900,7 +5032,6 @@ const deskReal = {
     await selecaoCorrenteTutor(modelos).catch(() => null);
     return {
       ...base, ...(await metaTutor(modelos)),
-      session: DESCRITOR_TUTOR, sessions: [sessaoDoTutor()],
     };
   },
   settings: async (/** @type {any} */ change) => {
@@ -4908,6 +5039,7 @@ const deskReal = {
       registrarChamada('settings', 'tutor desligado');
       throw new Error(TEXTO_OPENCODE_AUSENTE);
     }
+
     const mudanca = change && typeof change === 'object' ? change : {};
     const temModelo = Object.prototype.hasOwnProperty.call(mudanca, 'model');
     const temNivel = Object.prototype.hasOwnProperty.call(mudanca, 'level');
@@ -4927,10 +5059,15 @@ const deskReal = {
     if (await entregaIncertaNaConversaAtualTutor()) {
       throw Error(mensagemTutor(temModelo || temNivel ? 'err.model.uncertain' : 'opencode.svc.waitTurn'));
     }
-    if (configCasca?.tutorReal === true && sessaoAtualVar.id === SESSAO_TUTOR) {
+    const registroAtual = sessaoAtualVar.path ? await sessoes.lerRegistro(sessaoAtualVar.path) : null;
+    if (configCasca?.tutorReal === true && (sessaoAtualVar.path === DESCRITOR_TUTOR || !registroAtual?.nativeSessionId)) {
+      /* Boot/retomada com descritor ainda sem `ses_` (o servidor cunha no
+         `admitSession` fiel): o connect admite a sessão e grava o id. */
       await deskReal.connect();
-    } else {
-      await tutorHttp('POST', '/api/session', {id: sessaoAtualVar.id}).catch(() => null);
+    }
+    const serverId = await idServidorSessaoAtual();
+    if (configCasca?.tutorReal !== true || sessaoAtualVar.path === DESCRITOR_TUTOR || registroAtual?.nativeSessionId) {
+      await tutorHttp('POST', '/api/session', {id: serverId}).catch(() => null);
     }
     /* `openCodeSettings` fiel: abrir/atualizar o seletor (mudança vazia) pede
        `initialize_controls({refresh:true})`; uma troca de modelo/esforço usa
@@ -4986,7 +5123,7 @@ const deskReal = {
         })), {notSent: true, reason: resultado.reason});
       }
       if (resultado.ref) {
-        const resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/model`, {model: resultado.ref});
+        const resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/model`, {model: resultado.ref});
         if (!resposta || resposta.status < 200 || resposta.status >= 300) {
           throw Object.assign(Error(mensagemTutor('err.opencode.modelRefused', {
             model: `${resultado.ref.providerID}/${resultado.ref.id}`,
@@ -5006,9 +5143,12 @@ const deskReal = {
       configuracoesTutorEmCurso -= 1;
     }
     const modelos = await lerCatalogoTutor();
+    const cursoSettings = String(cursoAtualB7().id || '');
+    const listaSettings = await sessoes.listaDoCurso(cursoSettings);
     return {
       state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
-      session: DESCRITOR_TUTOR, sessions: [sessaoDoTutor()],
+      session: sessoes.caminhoAtualDoCurso(cursoSettings) || sessaoAtualVar.path || '',
+      sessions: listaSettings.map(sessaoPublica),
       contextUsage: await usoTutor(), ...(await metaTutor(modelos)),
     };
   },
@@ -5207,14 +5347,18 @@ const deskReal = {
     tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
     geracaoServe: () => geracaoDoServe,
     tutorReal: () => configCasca?.tutorReal === true,
+    modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
+    ponteTutorSubida: () => ponteTutorSubida,
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
        `history-media.json` no Rust, como o `markerize` fiel do connect. */
     markerizarHistorico,
-    /* R10: a loja de sessões (`tutor-sessoes.json`) conta falha/sucesso no
+    /* O `get_messages` do lateral no `pi-connect` fiel (`tutor-session-ipc.cjs:64`):
+       o connect do tutor sincroniza o histórico do lateral com o servidor. */
+    sincronizarHistoricoLateral: () => lateral.sincronizarHistoricoNoConnect(),
+    /* R10: as escritas do estado (`session`/`courseStates`) passam pelo
        mesmo watchdog do save principal. */
-    registrarFalhaGravacao, registrarGravacaoOk,
     lerCatalogoTutor, selecaoCorrenteTutor, definirSelecaoTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
-    tradutorTutor, emitirParaRenderer: emitirParaOuvintes, invoke,
+    tradutorTutor, emitirParaRenderer: emitirParaOuvintes, invoke, turnoPrincipal, sessoes,
     estadoEnviosTutor,
     configurandoTutor: () => configuracoesTutorEmCurso > 0,
     estaEntregaIncerta: entregaIncertaNaConversaAtualTutor,
@@ -5251,6 +5395,10 @@ const deskReal = {
        e o cabeçalho do arquivo exportado (o `languageHost`/`courses`
        fiéis); o nome da matéria sintética é o mesmo do `dadosIniciais`. */
     idiomaUi: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
+    /* Idioma do tutor como o `languageHost.tutorLanguage()` fiel: escolha
+       explícita ou o da UI quando "acompanhar" (`follow`); a nota do MCP
+       indisponível usa `tutorT`, não o idioma da tela. */
+    idiomaTutor: () => idiomaTutorAtual(),
     fatosExportacao: () => {
       const cursoId = String(estadoEmMemoria.courseId || 'curso-b1');
       const emIngles = String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en';
@@ -5274,21 +5422,18 @@ const deskReal = {
     instrucoesFatos: async (/** @type {string} */ sessaoId) => {
       let transcript = '';
       try {
-        const loja = await lerLojaTutorRetomada();
-        const alvo = sessaoId
-          ? loja.sessions.find((/** @type {any} */ s) => s?.id === sessaoId)
-          : loja.sessions.find((/** @type {any} */ s) => s?.id === loja.current);
-        if (alvo && typeof alvo.importedTranscript === 'string') transcript = alvo.importedTranscript;
-      } catch { /* sem loja: instruções seguem sem transcript, como sessão própria */ }
-      return {
-        tutorLanguage: String(estadoEmMemoria?.tutorLanguage || 'follow'),
-        writingApp: String(estadoEmMemoria?.conferirApp?.app || ''),
-        webSearch: estadoEmMemoria?.webSearch === true,
-        courseId: String(estadoEmMemoria?.courseId || 'curso-b1'),
-        courseDir: '',
-        vaultPath: '',
-        transcript,
-      };
+        const curso = String(cursoAtualB7().id || estadoEmMemoria?.courseId || '');
+        let caminho = '';
+        if (sessaoId) {
+          const lista = await sessoes.listaDoCurso(curso);
+          const alvo = lista.find((/** @type {any} */ s) => s?.nativeSessionId === sessaoId || s?.id === sessaoId);
+          if (alvo?.path) caminho = String(alvo.path);
+        }
+        if (!caminho) caminho = sessoes.caminhoAtualDoCurso(curso) || (sessaoAtualVar.path !== DESCRITOR_TUTOR ? sessaoAtualVar.path : '');
+        const registro = caminho ? await sessoes.lerRegistro(caminho) : null;
+        if (registro && typeof registro.importedTranscript === 'string') transcript = registro.importedTranscript;
+      } catch { /* sem descritor: instruções seguem sem transcript, como sessão própria */ }
+      return {...fatosDasInstrucoesTutor(), transcript};
     },
   }),
   /* GeoGebra real (B.4): métodos em ggb-quadro.mjs. */
@@ -5555,24 +5700,19 @@ novoCaminhoTutorApoio = deskReal.newSession;
   const conversationsAntes19 = deskReal.conversations;
   deskReal.conversations = async () => {
     if (estadoEmMemoria.courseId === ID_LIVRE) {
-      /** @type {Map<string, string>} */
-      const previas = new Map();
-      try {
-        const texto = await invoke('casca_estudo_ler', {nome: 'tutor-sessoes.json'});
-        const lojaTutor = typeof texto === 'string' && texto ? JSON.parse(texto) : null;
-        for (const descricao of Array.isArray(lojaTutor?.sessions) ? lojaTutor.sessions : []) {
-          if (typeof descricao?.path === 'string' && typeof descricao?.preview === 'string' && descricao.preview) {
-            previas.set(descricao.path, descricao.preview);
-          }
+      return await Promise.all(livreSessoes.indice().map(async (/** @type {any} */ linha) => {
+        let previa = typeof linha.preview === 'string' ? linha.preview : '';
+        if (!previa && typeof linha.path === 'string' && linha.path) {
+          try { previa = await sessoes.previewDaSessao(linha.path); } catch { previa = ''; }
         }
-      } catch { /* loja ausente: a prévia do layout basta */ }
-      return livreSessoes.indice().map((/** @type {any} */ linha) => ({
-        id: linha.path, path: linha.path,
-        title: linha.label, label: linha.label,
-        preview: (linha.preview || previas.get(linha.path) || '').slice(0, 200),
-        at: linha.started, started: linha.started,
-        engine: linha.engine === 'claude' || linha.engine === 'pi' ? linha.engine : 'opencode',
-        sessionId: linha.sessionId,
+        return {
+          id: linha.path, path: linha.path,
+          title: linha.label, label: linha.label,
+          preview: previa.slice(0, 200),
+          at: linha.started, started: linha.started,
+          engine: linha.engine === 'claude' || linha.engine === 'pi' ? linha.engine : 'opencode',
+          sessionId: linha.sessionId,
+        };
       }));
     }
     const todas = await conversationsAntes19();
@@ -5587,211 +5727,146 @@ novoCaminhoTutorApoio = deskReal.newSession;
    descritor/Pi, anexos resolvidos), como as sessões de motor antigo da
    fiel. Retomada (fatias retomada-legada + retomada-legado-restante): a
    conversa `opencode` continua de verdade, estabelecida ou não, como na
-   fiel — o `ses_` do descritor é adotado na loja própria
-   (`tutor-sessoes.json`) ou, sem ele, um id próprio é cunhado nela; a
-   sessão é garantida no servidor do porte (`GET` → `POST {id}` se ele não
-   a conhece, o `admitSession` fiel) e o turno vai pelo tutor real/fake de
-   sempre; o histórico mescla retrato×servidor pela regra fiel (ver
+   fiel — o descritor validado é copiado/adotado em `conversations/` (ou,
+   sem ele no `ses_`, um id próprio é cunhado no descritor); a sessão é
+   garantida no servidor do porte (`GET` → `POST {id}` se ele não a conhece,
+   o `admitSession` fiel) e o turno vai pelo tutor real/fake de sempre; o
+   histórico mescla retrato×servidor pela regra fiel (ver
    `mesclarHistoricoRetomada`). O arquivo legado nunca é escrito: o retrato
-   vive na loja própria como `mensagensLegadas` da entrada adotada.
-   Pi/Claude seguem somente leitura, como na fiel. */
-leitorLegado = criarLeitorLegado({invoke, registrar: registrarReal});
+   vive no descritor adotado. Pi/Claude seguem somente leitura, como na fiel. */
+leitorLegado = criarLeitorLegado({invoke, registrar: registrarReal, dirCasca: () => String(configCasca?.dir || '')});
 
-/** Teto do `casca_estudo_gravar` (cupado no Rust): retrato maior que ele
- *  não persiste — a adoção segue sem retrato e o log nomeia a perda. */
-const MAX_LOJA_TUTOR_BYTES = 8 * 1024 * 1024;
-
-/** Tela inteira do tutor: com o tutor desligado o cabeçalho fiel mostra
- *  a sessão guardada (a loja de conversas nasce com o host, não com o
- *  motor); o porte nascia com `Sessão` vazio. Sem lista montada e fora
- *  da Livre, a loja `tutor-sessoes.json` preenche sessão/lista do boot.
- *  @param {any} dados @returns {Promise<any>} */
-async function popularSessoesDesligado(dados) {
-  if (!dados || tutorLigado() || dados.courseId === ID_LIVRE) return dados;
-  if (Array.isArray(dados.sessions) && dados.sessions.length) return dados;
-  const loja = await lerLojaTutorRetomada();
-  if (!loja.sessions.length) return dados;
-  dados.sessions = loja.sessions;
-  const atual = loja.sessions.find((/** @type {any} */ sessao) => sessao?.path === loja.current || sessao?.id === loja.current);
-  dados.session = atual?.path || (loja.sessions[0]?.path || '');
-  registrarReal('sessaoDesligado', `sessões da loja no boot desligado: ${dados.sessions.length} atual=${dados.session}`);
+/** Lista e corrente da conversa principal no payload (`initialData` fiel:
+ *  `session: live.session, sessions: courseSessions()`), venha do tutor
+ *  ligado ou desligado, a partir do estado + descritores. */
+async function popularSessoesDoEstado(dados) {
+  if (!dados || dados.courseId === ID_LIVRE) return dados;
+  const curso = String(dados.courseId || cursoAtualB7().id || sessoes.cursoAtualId() || '');
+  const atual = (typeof estadoEmMemoria.session === 'string' && estadoEmMemoria.session)
+    || (sessaoAtualVar.path !== DESCRITOR_TUTOR ? sessaoAtualVar.path : '');
+  if (sessaoAtualVar.path === DESCRITOR_TUTOR && atual) {
+    const publico = await sessoes.publicoDeCaminho(atual);
+    if (publico?.id) trocarSessaoAtual(publico);
+  }
+  const lista = await sessoes.listaDoCurso(curso, {sessaoAtual: atual || undefined});
+  dados.sessions = lista.map(sessaoPublica);
+  dados.session = atual || lista[0]?.path || '';
   return dados;
 }
 
-/** @returns {Promise<{counter: number, current: string, sessions: any[], selecao: any, resumos: Record<string, any>}>} a loja de sessões do tutor */
-async function lerLojaTutorRetomada() {
-  try {
-    const texto = await invoke('casca_estudo_ler', {nome: 'tutor-sessoes.json'});
-    if (typeof texto === 'string' && texto) {
-      const valor = JSON.parse(texto);
-      if (valor && typeof valor === 'object' && Array.isArray(valor.sessions)) {
-        return {selecao: null, resumos: {}, counter: 0, current: '', ...valor};
-      }
-    }
-  } catch { /* loja ausente: a adoção nasce com o formato padrão do apoio */ }
-  return {counter: 0, current: '', sessions: [], selecao: null, resumos: {}};
+/** Boot fiel (`boot-host.mts:223-225` + `tutor-engine-host.cjs:149-153`):
+ *  lê o `session` do estado (o `desk.json`), valida pelo `resumeSession` e,
+ *  se preciso, cria o descritor novo e grava `session`/`courseStates`. */
+async function sincronizarSessaoDoBoot() {
+  if (estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE || metodosConfig.configSemMaterias()) return;
+  const curso = String(cursoAtualB7().id || sessoes.cursoAtualId() || '');
+  const estado = sessoes.estado();
+  const anterior = typeof estado.session === 'string' ? estado.session : '';
+  const escolhido = await sessoes.resumirSessao(anterior, curso);
+  const publico = await sessoes.publicoDeCaminho(escolhido);
+  if (publico?.id) trocarSessaoAtual(publico);
+  const estadoCurso = sessoes.estadoDoCurso(curso);
+  const listaAtual = await sessoes.listaDoCurso(curso, {sessaoAtual: escolhido});
+  const resumo = (/** @type {any[]} */ lista) => lista.map((s) => ({path: s.path, started: s.started, preview: s.preview}));
+  const precisaGravar = estado.session !== escolhido
+    || estadoCurso.session !== escolhido
+    || JSON.stringify(resumo(estadoCurso.sessions)) !== JSON.stringify(resumo(listaAtual));
+  if (precisaGravar) await sessoes.gravarSessaoAtual(curso, escolhido, {gravar: true, origem: 'sessaoBoot'});
+  registrarReal('sessaoBoot', `curso=${curso} atual=${escolhido}${precisaGravar ? ' (gravado)' : ''}`);
 }
 
 /**
- * Grava a loja da retomada; retrato que estoura o teto do `casca_estudo_gravar`
- * sai da cópia gravada (nomeado no log) em vez de derrubar a loja inteira.
- * @param {any} loja @param {any} [entrada] entrada adotada (dona do retrato)
- * @returns {Promise<boolean>}
- */
-async function gravarLojaTutorRetomada(loja, entrada) {
-  let texto = JSON.stringify(loja);
-  if (new TextEncoder().encode(texto).length > MAX_LOJA_TUTOR_BYTES) {
-    if (entrada) delete entrada.mensagensLegadas;
-    texto = JSON.stringify(loja);
-    registrarChamada('retomadaLegada', `retrato de ${String(entrada?.id || '?')} não persistido: tutor-sessoes.json excederia ${MAX_LOJA_TUTOR_BYTES} bytes`);
-  }
-  try {
-    await invoke('casca_estudo_gravar', {nome: 'tutor-sessoes.json', texto});
-    return true;
-  } catch (erro) {
-    registrarChamada('retomadaLegadaGravar', `tutor-sessoes.json não gravado: ${erro}`);
-    return false;
-  }
-}
-
-/** O descritor público de uma entrada da loja do tutor para `trocarSessaoAtual`
- * (o mesmo formato de `descritorPublico` do apoio, `apoio-shim.mjs:462-470`).
- * @param {Record<string, any>} entrada @returns {Record<string, any>} */
-function descritorSessaoTutorDaLoja(entrada) {
-  return {
-    id: entrada.id, file: entrada.path, path: entrada.path,
-    label: entrada.label, preview: entrada.preview || '',
-    at: entrada.started || 0, started: entrada.started || 0,
-    engine: entrada.engine || 'opencode', origin: entrada.origin || 'mesa',
-    model: entrada.model || '',
-  };
-}
-
-/** O `newSessionPath` fiel no cabeçalho offline: entrada nova na loja do tutor
- * como `novaDescricao` do apoio (`apoio-shim.mjs:482-500`), sem apagar as antigas.
- * @param {Record<string, any>} loja @returns {Record<string, any>} */
-function novaSessaoDaLojaTutor(loja) {
-  const criadaEm = new Date();
-  let sequencia = Number(loja.counter) || 0;
-  let id = '';
-  do {
-    sequencia += 1;
-    id = `ses_local_${sequencia}`;
-  } while (loja.sessions.some((/** @type {any} */ entrada) => entrada?.id === id || entrada?.path === `tutor/${id}`));
-  loja.counter = sequencia;
-  return {
-    id, path: `tutor/${id}`, label: rotuloDataHoraTutor(criadaEm), preview: '',
-    started: criadaEm.getTime(), engine: 'opencode', origin: 'mesa', model: '', instruida: false,
-  };
-}
-
-/**
- * O `resumeSession(file,course)` fiel (`tutor-engine-host.cjs:149-153`) no
- * restauro de matéria: sessão salva que existe na loja do tutor com o motor
- * visível (`opencode`, o único de `visibleEngines`) é retomada (vira a atual);
- * caminho ausente/desconhecido ou engine fora da vista ganha sessão nova sem
- * tocar a antiga (`newSessionPath`). Devolve o caminho resolvido para
- * `live.session`/`estado.session`.
- * @param {unknown} sessaoSalva `saved.session` de `courseStates[alvo]`
- * @returns {Promise<string>}
- */
-async function resolverSessaoDoRestauroFiel(sessaoSalva) {
-  const loja = await lerLojaTutorRetomada();
-  const caminho = typeof sessaoSalva === 'string' ? sessaoSalva : '';
-  const existente = caminho
-    ? loja.sessions.find((/** @type {any} */ entrada) => entrada?.path === caminho
-      && (typeof entrada.engine !== 'string' || !entrada.engine || entrada.engine === 'opencode'))
-    : null;
-  const escolhida = existente || novaSessaoDaLojaTutor(loja);
-  if (!existente) loja.sessions.push(escolhida);
-  loja.current = escolhida.id;
-  await gravarLojaTutorRetomada(loja, escolhida);
-  trocarSessaoAtual(descritorSessaoTutorDaLoja(escolhida));
-  registrarReal('restauroSessao', existente
-    ? `retomada ${escolhida.path}`
-    : `nova ${escolhida.path} (salva=${JSON.stringify(caminho)})`);
-  return escolhida.path;
-}
-
-/**
- * Adota o `ses_` legado na loja própria (uma entrada só, `current` nele), com
- * as mensagens resolvidas do descritor como retrato inicial. Idempotente:
- * reabrir não duplica nem apaga turnos já mesclados no retrato.
+ * Adota o descritor legado opencode na loja viva (`conversations/`), sem
+ * tocar no arquivo legado: se o descritor ainda não existe na pasta viva,
+ * copia o conteúdo validado para `conversations/opencode-<uuid>.json`; o
+ * `ses_` legado fica no descritor e, sem ele (`null`), cunha `ses_local_N`
+ * como o `admitSession` fiel. Idempotente.
  * @param {string} token @param {Record<string, any>} dados o `abrirConversa` do leitor
- * @returns {Promise<any>} a entrada da loja
+ * @returns {Promise<{caminho: string, registro: Record<string, any>, nativeSessionId: string}>}
  */
 async function adotarConversaLegadaOpencode(token, dados) {
-  const loja = await lerLojaTutorRetomada();
-  const ses = String(dados.nativeSessionId || '');
-  /* Sem `ses_` no descritor (o `null` fiel), a raiz legada é a chave: a
-     reabertura encontra a entrada já cunhada em vez de cunhar outra. */
-  let entrada = (ses ? loja.sessions.find((/** @type {any} */ s) => s?.id === ses) : null)
-    || loja.sessions.find((/** @type {any} */ s) => s?.legadoRaiz === token) || null;
-  if (!entrada) {
-    /* Id cunhado no padrão das sessões próprias (o servidor fiel cunharia o
-       dele no POST sem id; aqui o `POST {id}` do porte garante o mesmo). */
-    if (!ses) loja.counter = Number(loja.counter) + 1;
-    const idAdotado = ses || `ses_local_${loja.counter}`;
-    entrada = {
-      id: idAdotado, path: `tutor/${idAdotado}`,
-      label: String(dados.preview || 'Conversa legada'), preview: String(dados.preview || ''),
-      started: Number(dados.started) || Date.now(),
-      engine: 'opencode', origin: 'mesa', model: String(dados.model || ''),
-      courseId: String(dados.courseId || '') || 'curso-b1',
-      instruida: false, legadoRaiz: token,
-      mensagensLegadas: Array.isArray(dados.messages) ? dados.messages : [],
-    };
-    loja.sessions.push(entrada);
-  } else {
-    entrada.legadoRaiz = token;
-    if (typeof dados.courseId === 'string' && dados.courseId) entrada.courseId = dados.courseId;
-    if (!Array.isArray(entrada.mensagensLegadas) || !entrada.mensagensLegadas.length) {
-      entrada.mensagensLegadas = Array.isArray(dados.messages) ? dados.messages : [];
-    }
-    if (!entrada.preview && dados.preview) entrada.preview = String(dados.preview);
+  const rel = token.startsWith(PREFIXO_LEGADO) ? token.slice(PREFIXO_LEGADO.length) : token;
+  const base = nomeDoCaminhoConversa(rel);
+  const uuid = (typeof dados.id === 'string' && dados.id)
+    || uuidDoCaminhoConversa(rel)
+    || uuidDeterministicoDe(token);
+  const caminho = caminhoDoDescritorConversa(String(configCasca?.dir || ''), uuid, 'opencode');
+  let registro = await sessoes.lerRegistro(caminho);
+  if (!registro) {
+    let texto = null;
+    try { texto = await invoke('casca_legado_ler', {relativo: `conversations/${base}`}); } catch { texto = null; }
+    if (typeof texto !== 'string' || !texto) throw Error(`Descritor legado ilegível: ${token}`);
+    let descritor = null;
+    try { descritor = JSON.parse(texto); } catch { throw Error(`Descritor legado inválido: ${token}`); }
+    try { await gravarConversaNativa(invoke, descritor); }
+    catch (erro) { registrarChamada('retomadaLegada', `cópia do descritor legado falhou: ${erro}`); throw erro; }
+    registro = await sessoes.lerRegistro(caminho);
+  }
+  if (!registro) throw Error(`Descritor legado ilegível: ${token}`);
+  let nativeSessionId = typeof registro.nativeSessionId === 'string' && registro.nativeSessionId
+    ? registro.nativeSessionId : '';
+  if (!nativeSessionId) {
+    nativeSessionId = `ses_local_${await sessoes.proximoNumeroLocal()}`;
+    const atualizado = await sessoes.atualizarDescritor(caminho, {nativeSessionId});
+    registro = atualizado || {...registro, nativeSessionId};
   }
   /* Fiel `prepareNative` (`tutor-engine-host.cjs:232-235`): o transcript
      importado é carimbado uma vez ao retomar opencode NÃO estabelecido com
-     mensagens (ou preservado do descritor, quando já existe), e entra no
-     prompt do tutor como o `record.importedTranscript` de `:243`. O
-     descritor legado nunca é escrito; vive na entrada da loja própria. */
-  if (!entrada.importedTranscript) {
-    const baseMensagens = Array.isArray(dados.mensagensBase) ? dados.mensagensBase : [];
-    const transcricaoLegada = typeof dados.importedTranscript === 'string' && dados.importedTranscript ? dados.importedTranscript : '';
-    if (transcricaoLegada) {
-      entrada.importedTranscript = transcricaoLegada;
-      if (Number.isInteger(dados.importedPrefixLength) && dados.importedPrefixLength > 0) {
-        entrada.importedPrefixLength = dados.importedPrefixLength;
-      }
-    } else if (dados.nativeEstablished !== true && baseMensagens.length) {
-      entrada.importedTranscript = transcricaoImportada(baseMensagens);
-      entrada.importedPrefixLength = baseMensagens.length;
+     mensagens, no próprio descritor. */
+  if (!registro.importedTranscript && !registro.nativeEstablished) {
+    const baseMensagens = Array.isArray(dados.mensagensBase) && dados.mensagensBase.length
+      ? dados.mensagensBase : (Array.isArray(registro.messages) ? registro.messages : []);
+    if (baseMensagens.length) {
+      const transcricaoLegada = typeof dados.importedTranscript === 'string' && dados.importedTranscript
+        ? dados.importedTranscript : transcricaoImportada(baseMensagens);
+      const patch = {
+        importedTranscript: transcricaoLegada,
+        importedPrefixLength: Number.isInteger(dados.importedPrefixLength) && dados.importedPrefixLength > 0
+          ? dados.importedPrefixLength : baseMensagens.length,
+      };
+      try {
+        const atualizado = await sessoes.atualizarDescritor(caminho, patch);
+        registro = atualizado || {...registro, ...patch};
+      } catch (erro) { registrarChamada('retomadaLegada', `transcript importado falhou: ${erro}`); }
     }
   }
-  loja.current = entrada.id;
-  await gravarLojaTutorRetomada(loja, entrada);
-  return entrada;
+  return {caminho, registro, nativeSessionId};
 }
 
 /**
  * Garante o `ses_` no servidor do porte, como o `admitSession` fiel: achou →
  * reaproveita; não achou → `POST /api/session` com o mesmo id (o servidor
- * novo recria a sessão vazia com esse id).
- * @param {string} ses @returns {Promise<boolean>}
+ * novo recria a sessão vazia com esse id). A pasta da conversa é criada
+ * antes, como o `prepareNative` fiel (`tutor-engine-host.cjs:230`).
+ * @param {string} ses @param {any} entrada registro adotado @returns {Promise<boolean>}
  */
-async function garantirSessaoLegadaNoServidor(ses) {
+async function garantirSessaoLegadaNoServidor(ses, entrada) {
   try {
     await garantirTutor();
-    const achada = await tutorHttp('GET', `/api/session/${encodeURIComponent(ses)}`);
-    if (achada.status >= 200 && achada.status < 300) {
-      registrarReal('retomadaLegada', `${ses} já está no servidor do porte`);
-      return true;
-    }
-    registrarReal('retomadaLegada', `${ses} ausente no servidor (HTTP ${achada.status}); recriando com o mesmo id`);
-    const criada = await tutorHttp('POST', '/api/session', {id: ses, location: {directory: String(configCasca?.dir || '')}});
-    if (criada.status >= 200 && criada.status < 300) return true;
-    registrarChamada('retomadaLegada', `${ses} não recriado no servidor (HTTP ${criada.status})`);
-    return false;
+    await abrirConversaNoServe({
+      invoke, tutorHttp, idConversa: entrada.id, sessaoAtual: ses,
+      registrarMcp: async (pasta) => {
+        const desfecho = await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada});
+        if (desfecho?.connected !== true) {
+          emitirParaOuvintes({
+            type: 'desk_warn', conversationId: String(entrada.path || ''),
+            message: mensagemFalhaMcp(desfecho?.status), code: 'OPENCODE_MCP_FAILED',
+          });
+        }
+        return desfecho;
+      },
+      registrarReal, registrarChamada,
+      antesDoPost: async () => {
+        const achada = await tutorHttp('GET', `/api/session/${encodeURIComponent(ses)}`);
+        if (achada.status >= 200 && achada.status < 300) {
+          registrarReal('retomadaLegada', `${ses} já está no servidor do porte`);
+          return true;
+        }
+        registrarReal('retomadaLegada', `${ses} ausente no servidor (HTTP ${achada.status}); recriando com o mesmo id`);
+        return false;
+      },
+    });
+    return true;
   } catch (erro) {
     registrarChamada('retomadaLegada', `${ses} não garantido no servidor: ${erro}`);
     return false;
@@ -5799,9 +5874,8 @@ async function garantirSessaoLegadaNoServidor(ses) {
 }
 
 /**
- * Troca as mensagens da carga normal da sessão adotada pela mescla
- * retrato×servidor e persiste a mescla de volta na entrada adotada (é o
- * `onMessages` fiel escrevendo o descritor, aqui na loja própria).
+ * Mescla retrato×servidor da retomada legada e persiste a mescla no
+ * descritor vivo (o `onMessages` fiel).
  * @param {Record<string, any>} carga a carga do `connect` normal
  * @param {string} token token legado (retrato de reserva, relido do disco)
  * @param {string} ses o `ses_` adotado
@@ -5809,23 +5883,28 @@ async function garantirSessaoLegadaNoServidor(ses) {
  */
 async function mesclarCargaRetomada(carga, token, ses) {
   const doServidor = Array.isArray(carga?.messages) ? carga.messages : [];
-  const loja = await lerLojaTutorRetomada();
-  const entrada = loja.sessions.find((/** @type {any} */ s) => s?.id === ses) || null;
-  let retrato = Array.isArray(entrada?.mensagensLegadas) && entrada.mensagensLegadas.length
-    ? entrada.mensagensLegadas : null;
-  if (!retrato && leitorLegado) {
-    try { retrato = (await leitorLegado.abrirConversa(token)).messages; } catch { retrato = []; }
+  const curso = String(cursoAtualB7().id || '');
+  const caminho = sessaoAtualVar.path !== DESCRITOR_TUTOR
+    ? String(sessaoAtualVar.path || '') : sessoes.caminhoAtualDoCurso(curso);
+  const registro = caminho ? await sessoes.lerRegistro(caminho) : null;
+  let retrato = Array.isArray(registro?.messages) && registro.messages.length ? registro.messages : null;
+  if (leitorLegado) {
+    try {
+      const legado = await leitorLegado.abrirConversa(token);
+      const originais = Array.isArray(legado?.messages) ? legado.messages : [];
+      if (originais.length) retrato = retrato ? mesclarHistoricoRetomada(originais, retrato) : originais;
+    } catch { /* legado ilegível: segue com o descritor vivo */ }
   }
   const mesclado = mesclarHistoricoRetomada(retrato || [], doServidor);
-  if (entrada && JSON.stringify(mesclado) !== JSON.stringify(entrada.mensagensLegadas || [])) {
-    entrada.mensagensLegadas = mesclado;
-    await gravarLojaTutorRetomada(loja, entrada);
+  if (registro && caminho && JSON.stringify(mesclado) !== JSON.stringify(registro.messages || [])) {
+    try { await sessoes.atualizarDescritor(caminho, {messages: mesclado}); }
+    catch (erro) { registrarChamada('retomadaLegada', `${String(ses || '?')}: mescla não gravada: ${erro}`); }
   }
   return mesclado;
 }
 
 /** @param {string} token @param {{engine: string, messages: Record<string, any>[], invalid: boolean, uncertain: boolean}} dados
- * @param {Record<string, any>[]} sessions @param {string} [sessaoOverride] sessão do payload quando a conversa foi adotada (`tutor/<ses>`) em vez do token legado
+ * @param {Record<string, any>[]} sessions @param {string} [sessaoOverride] sessão do payload quando a conversa foi adotada
  * @returns {Record<string, any>} a carga do renderer */
 function montarCargaLegada(token, dados, sessions, sessaoOverride) {
   return {
@@ -5851,24 +5930,23 @@ async function abrirLegado(token, courseIdHint = '') {
   }
   lateral.suspender();
   const retomavel = ehRetomavelLegada(dados);
-  /* O id vivo é o da entrada adotada: o `ses_` do descritor quando ele
-     existe, ou o cunhado na loja própria quando o descritor não tinha. */
+  /* O `ses_` vivo mora no descritor da conversa adotada; a sessão é o
+     caminho absoluto de `conversations/opencode-<uuid>.json`, como a fiel. */
   let sesLegado = '';
+  let sessaoAdotada = '';
   if (retomavel) {
-    /* Adoção + sessão corrente do tutor: daqui em diante a conversa é uma
-       sessão do porte (loja, `current`, tradutor), com o retrato legado. */
-    const entrada = await adotarConversaLegadaOpencode(token, dados);
-    sesLegado = String(entrada.id || '');
-    trocarSessaoAtual({
-      id: entrada.id, path: entrada.path, label: entrada.label,
-      preview: entrada.preview, at: entrada.started, started: entrada.started,
-      engine: 'opencode', origin: 'mesa', model: entrada.model || '',
-    });
-    if (tutorLigado()) await garantirSessaoLegadaNoServidor(sesLegado);
+    const adotada = await adotarConversaLegadaOpencode(token, dados);
+    sesLegado = String(adotada.nativeSessionId || adotada.registro?.nativeSessionId || '');
+    sessaoAdotada = adotada.caminho;
+    const curso = String(adotada.registro?.courseId || destino || cursoAtualB7().id || '');
+    await sessoes.definirCorrenteDoCurso(curso, sessaoAdotada, {gravar: true, origem: 'abrirLegado'});
+    const publico = await sessoes.publicoDeCaminho(sessaoAdotada);
+    trocarSessaoAtual(publico);
+    if (tutorLigado()) await garantirSessaoLegadaNoServidor(sesLegado, {id: uuidDoCaminhoConversa(sessaoAdotada)});
   }
   escopoLegadoVar = {
     token, courseId: destino || cursoAtualB7().id, engine: dados.engine,
-    ...(retomavel ? {retomavel: true, nativeSessionId: sesLegado} : {}),
+    ...(retomavel ? {retomavel: true, nativeSessionId: sesLegado, sessao: sessaoAdotada} : {}),
   };
   if (retomavel && tutorLigado() && connectNormalTutor) {
     try {
@@ -5885,7 +5963,7 @@ async function abrirLegado(token, courseIdHint = '') {
     ? `${token} (${dados.engine}, ${dados.messages.length} mensagens, retomada adotada; tutor desligado ou carga indisponível)`
     : `${token} (${dados.engine}, ${dados.messages.length} mensagens, somente leitura)`);
   return montarCargaLegada(token, dados, Array.isArray(sessions) ? sessions : [],
-    retomavel ? `tutor/${sesLegado}` : undefined);
+    retomavel ? sessaoAdotada : undefined);
 }
 
 /* O seletor de histórico funde as linhas legadas do escopo vivo (matéria
@@ -5896,16 +5974,14 @@ async function abrirLegado(token, courseIdHint = '') {
     const lista = await conversationsAntesLegado();
     if (!leitorLegado || !Array.isArray(lista)) return lista;
     const escopo = estadoEmMemoria.courseId === ID_LIVRE
-      ? ID_LIVRE : String(estadoEmMemoria.courseId || 'curso-b1');
-    /* Legado já adotado na retomada sai da loja do porte: a linha legada
-       some para a conversa não aparecer duas vezes no seletor. Sem `ses_`
-       no descritor, a raiz legada da entrada adotada é quem casa. */
-    const adotados = new Set((lista || []).map((/** @type {any} */ item) => item?.id).filter(Boolean));
-    const raizesAdotadas = new Set((await lerLojaTutorRetomada()).sessions
-      .map((/** @type {any} */ s) => s?.legadoRaiz).filter(Boolean));
+      ? ID_LIVRE : String(cursoAtualB7().id || estadoEmMemoria.courseId || 'curso-b1');
+    /* Legado já adotado na loja viva sai da lista: o mesmo descritor agora
+       vive em `conversations/` com a sessão corrente do estado. */
+    const adotados = new Set((lista || []).flatMap((/** @type {any} */ item) => [item?.id, item?.nativeSessionId]).filter(Boolean));
+    const nomesVivos = new Set((lista || []).map((/** @type {any} */ item) => nomeDoCaminhoConversa(String(item?.path || item?.id || ''))).filter(Boolean));
     const legadas = (await leitorLegado.listarConversas())
       .filter((linha) => !(linha.nativeSessionId && adotados.has(linha.nativeSessionId))
-        && !raizesAdotadas.has(linha.session))
+        && !nomesVivos.has(nomeDoCaminhoConversa(String(linha.rel || linha.session || ''))))
       .filter((linha) => linha.courseId === escopo
         || (escopo === 'curso-b1' && linha.courseId === 'curso-b1'))
       .map((linha) => ({
@@ -5954,7 +6030,7 @@ async function abrirLegado(token, courseIdHint = '') {
       const dados = await leitorLegado.abrirConversa(escopoLegadoVar.token);
       const sessions = await deskReal.conversations().catch(() => []);
       return montarCargaLegada(escopoLegadoVar.token, dados, Array.isArray(sessions) ? sessions : [],
-        escopoLegadoVar.retomavel ? `tutor/${escopoLegadoVar.nativeSessionId || ''}` : undefined);
+        escopoLegadoVar.retomavel ? String(escopoLegadoVar.sessao || '') : undefined);
     }
     /* Connect como o `pi-connect` fiel (`keepFree: kind === 'opencode'`):
        os grátis do Zen ficam no catálogo anotado, e o connect reusa o cache
@@ -6225,6 +6301,8 @@ function backupPreguicoso() {
       ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
       idioma: () => idioma,
       recarregarAposRestaurar: async () => {
+        await turnoPrincipal.aguardar();
+        turnoPrincipal.reiniciarServico?.();
         /** @type {string | null} */
         let cursoSalvo = null;
         try {
@@ -6274,7 +6352,13 @@ function backupPreguicoso() {
                `ggbCache.read(id) || saved.ggbBase64 || ''` + `remember` (`:159-160`)
                e, no fim, `ggb.resetRestored()` (`:163`). */
             const salvoDoCurso = sanitizarEstadoCurso(estadoEmMemoria.courseStates?.[alvo]);
-            const sessaoResolvida = await resolverSessaoDoRestauroFiel(salvoDoCurso.session);
+            const sessaoResolvida = await sessoes.resumirSessao(salvoDoCurso.session, alvo);
+            /* Só a sessão viva muda: o `applyCourse` fiel não escreve em
+               `courseStates`; a lista da matéria é do próximo `persist()`. */
+            trocarSessaoAtual(await sessoes.publicoDeCaminho(sessaoResolvida));
+            registrarReal('restauroSessao', sessaoResolvida === salvoDoCurso.session
+              ? `retomada ${sessaoResolvida}`
+              : `nova ${sessaoResolvida} (salva=${JSON.stringify(salvoDoCurso.session || '')})`);
             const ggbEmCache = await ggbCache.read(alvo);
             estadoEmMemoria = aplicarCursoDoRestauroFiel(estadoEmMemoria, alvo, sessaoResolvida, ggbEmCache);
             ggbCache.remember(alvo, ggbEmCache || salvoDoCurso.ggbBase64 || '');

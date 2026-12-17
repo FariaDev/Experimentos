@@ -36,11 +36,17 @@ async function carregarBootLivre({sufixo, tutorLigado}) {
       if (comando === 'casca_zen_ao_vivo') return pendente();
       if (comando === 'casca_tutor_http') {
         if (args?.metodo === 'GET' && args?.rota === '/api/model') return pendente();
+        if (args?.metodo === 'POST' && args?.rota === '/api/session') {
+          let pedido = {};
+          try { pedido = args.corpo ? JSON.parse(args.corpo) : {}; } catch { pedido = {}; }
+          return {status: 200, payload: {data: {id: pedido.id || 'ses_sumnativo-free'}}};
+        }
         return {status: 200, payload: {data: {id: 'ses_sumnativo-free'}}};
       }
       if (comando === 'casca_estudo_ler') return null;
       if (comando === 'casca_estudo_gravar') return null;
       if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
+      if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-boot-${sufixo}/runtime/opencode-workspaces/${args.id}`;
       return undefined;
     },
   };
@@ -70,7 +76,7 @@ test('boot Livre com tutor não espera GET /api/model nem Zen: init entrega os d
   assert.equal(dados.courseId, 'mesa-free');
   assert.equal(dados.state.courseId, 'mesa-free');
   assert.deepEqual(dados.state.studyPlan, {tasks: [], notes: '', exams: [], examDismissedOn: ''});
-  assert.equal(dados.session, 'tutor/ses_local_1');
+  assert.match(String(dados.session), /\/conversations\/opencode-[0-9a-f-]{36}\.json$/, 'sessão = caminho absoluto do descritor, como a fiel');
   const leiturasCatalogo = chamadas.filter(([c, a]) => c === 'casca_tutor_http' && a?.metodo === 'GET' && a?.rota === '/api/model');
   assert.equal(leiturasCatalogo.length, 0, 'boot livre não deve chamar GET /api/model antes de entregar a mesa');
 });

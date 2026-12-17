@@ -104,10 +104,22 @@ if (process.argv[2] === '--sondar') {
 
 /** @param {'fiel'|'porte'} camada @param {string} id @returns {any} */
 function rodarSonda(camada, id) {
+  /* Cada sonda ganha um tmp só dela: no tmp comum, as pastas que outros testes
+     criam no mesmo instante contavam como fuga do porte. */
+  const tmpDaSonda = fs.mkdtempSync(path.join(os.tmpdir(), 'summa-ggb-pai-'));
+  try {
+    return lerSonda(camada, id, tmpDaSonda);
+  } finally {
+    fs.rmSync(tmpDaSonda, {recursive: true, force: true});
+  }
+}
+
+/** @param {'fiel'|'porte'} camada @param {string} id @param {string} tmpDaSonda @returns {any} */
+function lerSonda(camada, id, tmpDaSonda) {
   const r = spawnSync(process.execPath, [AQUI, '--sondar', camada, id], {
     encoding: 'utf8',
     timeout: 15000,
-    env: {...process.env, SUMMA_GGB_SONDA: '1'},
+    env: {...process.env, SUMMA_GGB_SONDA: '1', TMPDIR: tmpDaSonda, TEMP: tmpDaSonda, TMP: tmpDaSonda},
   });
   const linha = (r.stdout || '').split(/\r?\n/).find((l) => l.startsWith('PROVA_GGB_CACHE_JSON '));
   if (!linha) {

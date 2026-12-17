@@ -37,8 +37,18 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
     if (comando === 'casca_tutor_sse_abrir') return null;
     if (comando === 'casca_tutor_parar') return null;
-    if (comando === 'casca_gravar_estado') return null;
+    if (comando === 'casca_gravar_estado') { cena.estadoTexto = String(args?.estadoJson ?? '{}'); return null; }
+    if (comando === 'casca_conversa_ler') return cena.conversas.get(String(args.nome || '')) ?? null;
+    if (comando === 'casca_conversa_gravar') {
+      cena.conversas.set(String(args.nome || ''), String(args.texto || ''));
+      return `/tmp/casca-teste-conversa-meta/conversations/${String(args.nome || '')}`;
+    }
+    if (comando === 'casca_conversa_turno_remover') { cena.conversas.delete(`${String(args.nome || '')}.turn`); return true; }
+    if (comando === 'casca_lateral_listar') return [];
+    if (comando === 'casca_lateral_ler') return null;
+    if (comando === 'casca_lateral_antiga_ler') return null;
     if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-tutor-pasta/${args.id}`;
     if (comando === 'casca_estudo_ler') return cena.estudo.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { cena.gravacoes.push(String(args.nome)); cena.estudo.set(args.nome, args.texto); return null; }
     if (comando === 'registrar_log') { cena.logs.push(String(args?.mensagem ?? '')); return null; }
@@ -46,7 +56,7 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_tutor_http') {
       const {metodo, rota} = args;
       cena.http.push(args);
-      if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: args.corpo ? JSON.parse(args.corpo).id : 'ses_meta'}}};
+      if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: (args.corpo ? JSON.parse(args.corpo).id : '') || 'ses_meta'}}};
       if (metodo === 'GET' && rota === '/api/model') return {status: 200, payload: {data: MODELOS}};
       if (metodo === 'GET' && rota === '/api/model/default') return {status: 200, payload: {data: {providerID: 'opencode', id: 'deepseek-v4.1-flash-free'}}};
       if (metodo === 'GET' && rota.includes('/message')) return {status: 200, payload: {data: []}};
@@ -69,7 +79,7 @@ function aceitarPrompt(/** @type {any} */ args) {
 async function carregarApp(sufixo, extras = {}) {
   cena = {
     config: {dir: '/tmp/casca-teste-conversa-meta', estadoJson: null, pdf: null, medir: false, tutorFake: true, tutorBinario: '/fake/opencode', ...extras},
-    estudo: new Map(), gravacoes: [], eventos: new Map(), http: [], logs: [],
+    estudo: new Map(), gravacoes: [], eventos: new Map(), http: [], logs: [], conversas: new Map(), estadoTexto: null,
     promptar: aceitarPrompt, modelar: () => ({status: 204, payload: null}),
   };
   globalThis.__TAURI__ = {event: {listen: async (/** @type {string} */ canal, /** @type {(carga: any) => void} */ fn) => { cena.eventos.set(canal, fn); }}};
@@ -143,7 +153,9 @@ function conferirForma(/** @type {Record<string, any>} */ payload, /** @type {st
 
 test('metadados: caps, visibleEngines, detectedOpenCodeOldVersion e cards em todo payload de conversa', async () => {
   const {desk, inicio} = await carregarApp('metadados');
-  const sessao = 'tutor/ses_local_1';
+  const primeiro = await desk.connect('id-meta');
+  const sessao = primeiro.session;
+  assert.match(sessao, /\/conversations\/opencode-[0-9a-f-]{36}\.json$/, 'connect devolve o caminho do descritor UUID');
   semearCartao(sessao);
 
   const conectado = await desk.connect('id-meta');
@@ -154,7 +166,7 @@ test('metadados: caps, visibleEngines, detectedOpenCodeOldVersion e cards em tod
   conferirForma(metadados(await desk.settings({})), 'settings(refresh)', sessao);
 
   const nova = await desk.newSession();
-  assert.equal(nova.session, 'tutor/ses_local_2');
+  assert.match(nova.session, /\/conversations\/opencode-[0-9a-f-]{36}\.json$/, 'sessão nova tem o caminho do descritor UUID');
   conferirForma(metadados(nova), 'newSession', '');
   assert.equal(nova.cards.length, 0, 'sessão nova não herda os cartões da anterior');
   conferirForma(metadados(await desk.health()), 'health(nova)', '');
@@ -190,61 +202,46 @@ test('metadados: OpenCode antigo zera detectedOpenCode e preserva detectedOpenCo
 
 test('conversationStatus: invalid acompanha o descritor da loja e volta ao normal quando ele volta', async () => {
   const {desk} = await carregarApp('status-invalid');
-  await desk.connect('id-status');
-  const lojaBoa = cena.estudo.get('tutor-sessoes.json');
-  assert.ok(lojaBoa, 'connect grava a loja/descritor');
+  const sessao = (await desk.connect('id-status')).session;
+  const nome = sessao.split('/').at(-1);
+  const bom = cena.conversas.get(nome);
+  assert.ok(bom, 'connect grava o descritor nativo');
 
-  cena.estudo.set('tutor-sessoes.json', '{corrompido');
+  cena.conversas.set(nome, '{corrompido');
   assert.deepEqual((await desk.health()).conversationStatus, {uncertain: false, invalid: true}, 'descritor corrompido: invalid');
   assert.deepEqual((await desk.getConfig()).conversationStatus, {uncertain: false, invalid: true}, 'getConfig também lê o descritor');
   assert.deepEqual((await desk.settings({})).conversationStatus, {uncertain: false, invalid: true}, 'settings também lê o descritor');
 
-  cena.estudo.set('tutor-sessoes.json', lojaBoa);
+  cena.conversas.set(nome, bom);
   assert.deepEqual((await desk.health()).conversationStatus, {uncertain: false, invalid: false}, 'descritor válido: volta a false');
 });
 
 test('conversationStatus: incerteza não grava tutor-sessoes.json (fiel persiste no descritor conversations/) e recusa reenvio na mesma abertura', async () => {
   const {desk} = await carregarApp('status-uncertain-sem-escrita');
   await desk.connect('id-incerta-sem-escrita');
-  /* Sessão já instruída: tira do caminho a escrita legítima de
-     `publicarInstrucoes` (`apoio-shim.mjs:755`, `gravarLojaSessoes`) para que
-     qualquer gravação aqui seja só a marca de incerteza. */
-  const lojaInicial = JSON.parse(String(cena.estudo.get('tutor-sessoes.json')));
-  lojaInicial.sessions.find((/** @type {any} */ s) => s.id === lojaInicial.current).instruida = true;
-  cena.estudo.set('tutor-sessoes.json', JSON.stringify(lojaInicial));
-  const lojaAntes = cena.estudo.get('tutor-sessoes.json');
-  const gravacoesLojaAntes = cena.gravacoes.filter((nome) => nome === 'tutor-sessoes.json').length;
-  /* Neste bloco a entrega incerta vem do timeout de transporte; o 503 como
-     incerto só chega com tutor-ocupado-recusa (bloco 3 da revisão). */
+  const estudoAntes = JSON.stringify([...cena.estudo.entries()]);
+  const gravacoesEstudoAntes = cena.gravacoes.filter((nome) => nome === 'tutor-sessoes.json').length;
   cena.promptar = () => { throw {code: 'timeout', timeout: true}; };
   await assert.rejects(
     () => desk.prompt({text: 'Pergunta incerta.', attemptId: 't-incerta-sem-escrita'}),
     (/** @type {any} */ erro) => erro.uncertain === true && erro.notSent === false,
   );
-  /* Fiel 1.5.3: `desk/src/agents/native-persistence.cjs:49-50` grava o
-     `delivery` do turno via `conversations.writeTurnMetadata`
-     (`desk/src/agents/conversation-turn.cjs:166-190`) no descritor
-     `runtime/conversations/opencode-<uuid>.json` (sidecar `.turn`), lido de
-     volta em `desk/opencode-tutor-host.cjs:159` e
-     `desk/tutor-engine-host.cjs:209`. Nesta branch o descritor só chega com a
-     cadeia B (`conversa-loja-fiel`): a regra do Duet proíbe escrita nova em
-     `tutor-sessoes.json`; a marca fica só em memória nesta abertura. */
-  assert.equal(cena.estudo.get('tutor-sessoes.json'), lojaAntes, 'não grava tutor-sessoes.json ao marcar entrega incerta');
+  assert.equal(JSON.stringify([...cena.estudo.entries()]), estudoAntes, 'não grava nada em estudo/ ao marcar entrega incerta');
   assert.equal(
     cena.gravacoes.filter((nome) => nome === 'tutor-sessoes.json').length,
-    gravacoesLojaAntes,
+    gravacoesEstudoAntes,
     'nenhum casca_estudo_gravar de tutor-sessoes.json na entrega incerta',
   );
-  assert.deepEqual((await desk.health()).conversationStatus, {uncertain: true, invalid: false}, 'marca em memória vale nesta abertura');
+  assert.deepEqual((await desk.health()).conversationStatus, {uncertain: true, invalid: false}, 'marca em memória/descritor vale nesta abertura');
   const recusa = await desk.prompt({text: 'Outra.', attemptId: 't-outra-sem-escrita'});
   assert.equal(recusa.sent, false);
-  assert.equal(recusa.retryable, false, 'marca em memória recusa reenvio como a fiel');
+  assert.equal(recusa.retryable, false, 'marca recusa reenvio como a fiel');
   assert.equal(recusa.uncertain, true);
 });
 
 test('conversationStatus: incerteza de transporte marca uncertain, reabre incerta e não vaza para a nova', async () => {
   const {desk} = await carregarApp('status-uncertain');
-  await desk.connect('id-incerta');
+  const sessao = (await desk.connect('id-incerta')).session;
   cena.promptar = () => { throw {code: 'timeout', timeout: true}; };
   await assert.rejects(
     () => desk.prompt({text: 'Pergunta incerta.', attemptId: 't-incerta'}),
@@ -261,7 +258,7 @@ test('conversationStatus: incerteza de transporte marca uncertain, reabre incert
 
   const nova = await desk.newSession();
   assert.deepEqual(nova.conversationStatus, {uncertain: false, invalid: false}, 'sessão nova nasce sem incerteza');
-  const reaberta = await desk.openSession('tutor/ses_local_1');
+  const reaberta = await desk.openSession(sessao);
   assert.deepEqual(reaberta.conversationStatus, {uncertain: true, invalid: false}, 'reabrir a conversa incerta mantém a incerteza');
 });
 

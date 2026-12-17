@@ -10,6 +10,7 @@
 import {resolverConfigBackup, decidirAutoBackup, stampId, ehObjetoSimples} from './backup-regras.mjs';
 import {mensagemBackup} from './backup-textos.mjs';
 import {montarMetodosBackup} from './backup-metodos-shim.mjs';
+import {mensagemTutor} from './tutor-fake.mjs';
 
 /**
  * @typedef {object} DependenciasBackupShim
@@ -71,7 +72,9 @@ export function criarBackupShim(deps) {
   function assertOidioso() {
     const estado = ocupado();
     if (estado === 'operacao') throw new Error(t('err.idle.operation'));
-    if (estado === 'lateral') throw new Error(t('err.sidechat.busy'));
+    /* Fiel `main.cjs:270`: `message('err.sidechat.busy')` do catálogo, resolvido
+       pelo renderer no idioma da interface. */
+    if (estado === 'lateral') throw new Error(mensagemTutor('err.sidechat.busy'));
   }
 
   async function lerConfigBruto() {

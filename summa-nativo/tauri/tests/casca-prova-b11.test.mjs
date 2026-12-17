@@ -22,6 +22,7 @@ function criarMundoIntegracao() {
   const invoke = async (/** @type {string} */ comando, /** @type {Record<string, any>} */ args = {}) => {
     if (comando === 'casca_estudo_ler') return loja.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { loja.set(args.nome, args.texto); return null; }
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-prova/runtime/opencode-workspaces/${args.id}`;
     return null;
   };
   /** @type {string[]} */
@@ -63,7 +64,11 @@ function criarMundoIntegracao() {
     registrarReal: () => {}, registrarChamada: () => {},
     stubNomeado: () => async () => { throw new Error('stub'); },
     garantirTutor: async () => {},
-    tutorHttp: async (/** @type {string} */ metodo, /** @type {string} */ caminho) => { posts.push(`${metodo} ${caminho}`); return {}; },
+    tutorHttp: async (/** @type {string} */ metodo, /** @type {string} */ caminho, /** @type {any} */ corpo) => {
+      posts.push(`${metodo} ${caminho}`);
+      if (metodo === 'POST' && caminho === '/api/session') return {status: 200, payload: {data: {id: corpo?.id || 'ses_prova_fake'}}};
+      return {status: 200, payload: {}};
+    },
     lerCatalogoTutor: async () => [],
     selecaoCorrenteTutor: async () => null,
     definirSelecaoTutor: async () => {},
@@ -87,7 +92,7 @@ function criarMundoIntegracao() {
 test('B8#10: sessão com roundExamId abre a rodada, gera itens do tutor, captura e corrige', async () => {
   const mundo = criarMundoIntegracao();
   const dados = await mundo.tutor.newSession({roundExamId: 'prova-1'});
-  assert.match(dados.session, /^tutor\/ses_local_/);
+  assert.match(dados.session, /\/conversations\/opencode-[0-9a-f-]{36}\.json$/, 'sessão = caminho absoluto do descritor, como a fiel');
   assert.notEqual(mundo.sessao(), 'ses-antiga');
   assert.ok(mundo.posts.includes('POST /api/session'));
 

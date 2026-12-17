@@ -1,0 +1,25 @@
+{
+  "data": "2026-12-16",
+  "fiel": {
+    "title": "Summa",
+    "location.directory": "<BASE>/runtime153/opencode-workspaces/<record.id (UUID do descritor)>",
+    "chaves": [
+      "location",
+      "title"
+    ],
+    "fonte": "capturas-opencode-catalogo/rodada3/fiel-rotulos-completo.json (fakeLog POST /api/session)"
+  },
+  "porte": {
+    "title": "Summa",
+    "location.directory": "<DIR>/runtime/opencode-workspaces/<registroId (UUID do registro da loja)>",
+    "chaves": [
+      "location",
+      "title"
+    ],
+    "fonte": "capturas-pasta-por-conversa/post-session-porte.json (shim real, invoke fake, tutorReal=true, sem rede)"
+  },
+  "chavesIguais": true,
+  "titleIgual": true,
+  "estruturaDoDirectoryIgual": true,
+  "nota": "Mesmas chaves e mesmo título; location.directory agora é a pasta própria da conversa sob <runtime>/opencode-workspaces/<id do registro>, criada vazia antes do POST (como prepareNative/prepareOpenCode da fiel em tutor-engine-host.cjs:230,239-246). O id é o UUID local do registro (registroId), não o ses_ que o servidor cunha no POST."
+}

@@ -1,0 +1,1 @@
+MD5 (/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T//descritor-conversa-fiel-app.IxbI/Summa.app/Contents/MacOS/summa-nativo-tauri) = 307dea706c9eebe0c9a95e6e516b07d0

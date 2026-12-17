@@ -1,0 +1,159 @@
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-geogebra nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-stop nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-chat-toggle nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-help nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-palette nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-settings nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-about nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-update-progress nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-save-flush nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-mesa-cancelar nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-check nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-pdf-soltado nomeado até o boot no Tauri"
+[casca-b1] STUB desk.menuAlt "STUB sem addEventListener: Alt sem escuta até o boot no webview"
+[casca-b1] STUB desk.endereco "tauri://localhost/casca.html?tema=claro tema=claro temaEstado=light"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal phone-event nomeado até o boot no Tauri"
+[casca-b2] REAL desk.phoneBootStop "casca_phone_stop no boot"
+[casca-b1] shim window.desk instalado (mínimo de boot)
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-limites nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-fechou nomeado até o boot no Tauri"
+[casca-b2] REAL desk.studyHeartbeat "batimento de estudo a cada 15 s com a janela visível"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-ambitus-request nomeado até o boot no Tauri"
+[casca-b2] REAL desk.ambitusTransporte "STUB sem escuta de casca-ambitus-request: ponte só local (boot fora do Tauri)"
+[casca-b2] REAL desk.configModo "config"
+[casca-b2] REAL desk.relogioProva "congelado=inativo"
+[casca-b2] REAL desk.sondaDispatch "modo=\"\" respondeu=true"
+[casca-b1] STUB desk.init "real: dados iniciais sintéticos"
+[casca-b2] REAL desk.menuNativo "sincronizado accelerators=undefined conferir=true"
+[casca-b2] REAL desk.bootPdfSplit "0.5"
+[casca-b2] REAL desk.studyNotesRead "B.7"
+[casca-b2] REAL desk.studyNotesSave "B.7"
+[casca-b2] REAL desk.studyNotesUndo "B.7"
+[casca-b2] REAL desk.studyReviewToday "B.7"
+[casca-b2] REAL desk.studyReviewGrade "B.7"
+[casca-b2] REAL desk.studyReviewKind "B.7"
+[casca-b2] REAL desk.reviewSave "B.7"
+[casca-b2] REAL desk.reviewDraft "B.7"
+[casca-b2] REAL desk.reviewDraftCancel "B.7"
+[casca-b2] REAL desk.reviewProposalRespond "B.7"
+[casca-b2] REAL desk.reviewRemove "B.7"
+[casca-b2] REAL desk.reviewUndoRemoved "B.7"
+[casca-b2] REAL desk.reviewUndo "B.7"
+[casca-b2] REAL desk.studySearch "B.7"
+[casca-b2] REAL desk.studySearchCatalog "B.7"
+[casca-b2] REAL desk.studySearchResolve "B.7"
+[casca-b2] REAL desk.studySearchOpen "B.7"
+[casca-b2] REAL desk.studyStatsSummary "B.7"
+[casca-b2] REAL desk.studyStatsControl "B.7"
+[casca-b2] REAL desk.studyStatsReset "B.7"
+[casca-b2] REAL desk.studyStatsEvent "B.7"
+[casca-b2] REAL desk.examRound "B.7"
+[casca-b2] REAL desk.courseNotesList "B.7"
+[casca-b2] REAL desk.courseNotesRead "B.7"
+[casca-b2] REAL desk.courseNotesWrite "B.7"
+[casca-b2] REAL desk.courseNotesReveal "B.7"
+[casca-b2] REAL desk.courseNotesObsidian "B.7"
+[casca-b2] REAL desk.courseNotesOpenObsidian "B.7"
+[casca-b2] REAL desk.activityList "B.7"
+[casca-b2] REAL desk.activityRead "B.7"
+[casca-b2] REAL desk.activityStateGet "B.7"
+[casca-b2] REAL desk.activityStateSave "B.7"
+[casca-b2] REAL desk.activityScope "B.7"
+[casca-b2] REAL desk.activityColumn "B.7"
+[casca-b2] REAL desk.activityPublishPreview "B.7"
+[casca-b2] REAL desk.cardAnswer "B.7"
+[casca-b2] REAL desk.cardDraft "B.7"
+[casca-b2] REAL desk.cardDismiss "B.7"
+[casca-b2] REAL desk.cardConclude "B.7"
+[casca-b2] REAL desk.cardSaveNote "B.7"
+[casca-b2] REAL desk.noteCardSave "B.7"
+[casca-b2] REAL desk.cardList "B.7"
+[casca-b2] REAL desk.pendingInit "itens=0 anexos=0"
+[casca-b2] REAL desk.onCaptureAvailability "captureAvailable=false ambitusLinked=false"
+[casca-b2] REAL desk.connect "sessão, modelos e medidor pelo OpenCode local"
+[casca-b2] REAL desk.onEvent "ouvintes do turno sobre o SSE do OpenCode"
+(node:62112) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.midiaHistorico "0 mídia(s) da conversa markerizada(s) no registro"
+[casca-b2] REAL desk.newSession "sessão nova na loja + POST /api/session"
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.instrucoes "prompt base publicado no canal de instruções (1 entrada(s))"
+[casca-b2] REAL desk.prompt "pergunta da entrega [imagens=0 refs=0 pdfs=0]"
+[casca-b2] REAL desk.eventoTutor "agent_start runId=msg_2834a4aa7001MuPzviV5pVMxZf"
+[casca-b2] REAL desk.newSession "sessão nova na loja + POST /api/session"
+✖ shim principal: aceite grava delivery/nativeEstablished no sidecar e conclusão grava messages no descritor (512.06275ms)
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.instrucoes "prompt base publicado no canal de instruções (1 entrada(s))"
+[casca-b2] REAL desk.prompt "mesma pergunta [imagens=0 refs=0 pdfs=0]"
+[casca-b2] REAL desk.eventoTutor "agent_start runId=msg_2834a4ba7001wM1Jw500kUUndB"
+[casca-b2] REAL desk.openSession "retomada: troca a sessão corrente e relê o histórico do servidor"
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.midiaHistorico "0 mídia(s) da conversa markerizada(s) no registro"
+[casca-b2] REAL desk.eventoTutor "agent_settled runId=msg_2834a4ba7001wM1Jw500kUUndB"
+[casca-b2] REAL desk.retryLastTurn "revert do host: stage no servidor e reenvio da mesma mensagem"
+[casca-b2] REAL desk.eventoTutor "agent_start runId=msg_2834a4ca6001d9FtwNXVbQh68g"
+[casca-b2] REAL desk.openSession "retomada: troca a sessão corrente e relê o histórico do servidor"
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.midiaHistorico "0 mídia(s) da conversa markerizada(s) no registro"
+[casca-b2] REAL desk.newSession "sessão nova na loja + POST /api/session"
+✖ shim principal: retry com o mesmo texto não colide na recuperação (identidade de entrega) (762.283875ms)
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.instrucoes "prompt base publicado no canal de instruções (1 entrada(s))"
+[casca-b2] REAL desk.prompt "pergunta recusada [imagens=0 refs=0 pdfs=0]"
+✖ shim principal: recusa HTTP grava refused e falha 5xx grava uncertain no sidecar (254.038584ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 0
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1731.0405
+
+✖ failing tests:
+
+test at tests/casca-turno-entrega-principal.test.mjs:168:1
+✖ shim principal: aceite grava delivery/nativeEstablished no sidecar e conclusão grava messages no descritor (512.06275ms)
+  AssertionError [ERR_ASSERTION]: delivery id é o uuid local do turno
+      at TestContext.<anonymous> (file:///private/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/turno-entrega-red.IFEb/summa-nativo/tauri/tests/casca-turno-entrega-principal.test.mjs:178:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at tests/casca-turno-entrega-principal.test.mjs:204:1
+✖ shim principal: retry com o mesmo texto não colide na recuperação (identidade de entrega) (762.283875ms)
+  AssertionError [ERR_ASSERTION]: a fala do retry com o mesmo texto não colide com a anterior
+  
+  1 !== 2
+  
+      at TestContext.<anonymous> (file:///private/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/turno-entrega-red.IFEb/summa-nativo/tauri/tests/casca-turno-entrega-principal.test.mjs:229:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 2,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/casca-turno-entrega-principal.test.mjs:244:1
+✖ shim principal: recusa HTTP grava refused e falha 5xx grava uncertain no sidecar (254.038584ms)
+  Error: ENOENT: no such file or directory, open '/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/casca-turno-entrega-principal-fKTyGl/principal/conversations/opencode-de37eadb-05f8-4ee2-9537-fe59f18a05b7.json.turn'
+      at Object.readFileSync (node:fs:624:20)
+      at lerLado (file:///private/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/turno-entrega-red.IFEb/summa-nativo/tauri/tests/casca-turno-entrega-principal.test.mjs:158:61)
+      at TestContext.<anonymous> (file:///private/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/turno-entrega-red.IFEb/summa-nativo/tauri/tests/casca-turno-entrega-principal.test.mjs:253:22)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    errno: -2,
+    code: 'ENOENT',
+    syscall: 'open',
+    path: '/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/casca-turno-entrega-principal-fKTyGl/principal/conversations/opencode-de37eadb-05f8-4ee2-9537-fe59f18a05b7.json.turn'
+  }

@@ -8,6 +8,7 @@
 mod abrir_so;
 mod ambitus;
 mod barra_titulo;
+mod cadernos;
 mod caminho;
 mod chatpdf;
 mod copia;
@@ -19,7 +20,10 @@ mod restauracao;
 mod cofre;
 mod conferir;
 mod config;
+mod anexos_conversa;
+mod conversas;
 mod estudo;
+mod lateral;
 mod legado;
 mod desklog;
 mod dialogo_pagina;
@@ -1863,6 +1867,9 @@ pub fn run() {
             tutor::casca_tutor_sse_abrir,
             tutor::casca_tutor_sse_fechar,
             tutor::casca_tutor_perfil,
+            tutor::casca_tutor_pasta_conversa,
+            tutor::casca_tutor_pasta_tinta,
+            cadernos::casca_cadernos_limpar,
             mesa::casca_mesa_registro,
             mesa::casca_mesa_responder,
             impressao::casca_mesa_imprimir,
@@ -1911,6 +1918,16 @@ pub fn run() {
             legado::casca_legado_listar,
             legado::casca_legado_ler,
             legado::casca_legado_ler_base64,
+            conversas::casca_conversa_ler,
+            conversas::casca_conversa_gravar,
+            conversas::casca_conversa_turno_remover,
+            anexos_conversa::casca_conversa_anexo_gravar,
+            anexos_conversa::casca_conversa_remover,
+            lateral::casca_lateral_listar,
+            lateral::casca_lateral_ler,
+            lateral::casca_lateral_gravar,
+            lateral::casca_lateral_antiga_ler,
+            lateral::casca_lateral_antiga_remover,
             estudo::casca_curso_pdfs_listar,
             livre::casca_free_material_gravar,
             livre::casca_free_material_apagar,

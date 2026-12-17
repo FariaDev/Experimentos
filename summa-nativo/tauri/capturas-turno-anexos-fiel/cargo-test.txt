@@ -1,0 +1,358 @@
+   Compiling summa-nativo-tauri v0.1.0 (/Volumes/Hd 1tb/summa-slices/descritor-lateral-fiel/summa-nativo/tauri/src-tauri)
+warning: use of deprecated function `rustls::crypto::ring::default_provider`: no support for post-quantum algorithms
+   --> src/lib.rs:983:43
+    |
+983 |             let _ = rustls::crypto::ring::default_provider().install_default();
+    |                                           ^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+
+warning: unused variable: `e`
+    --> src/estudo.rs:1357:23
+     |
+1357 | ...   .map_err(|e| erro_exportar_caderno(&idioma, "Não foi possível ler o caderno. Confira o caminho e tente de novo.", "Could not...
+     |                 ^ help: if this is intentional, prefix it with an underscore: `_e`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `profundidade` is never read
+   --> src/vista.rs:104:28
+    |
+104 |     let mut profundidade = 0u8;
+    |                            ^^^ this value is reassigned later and never used
+...
+118 |                 profundidade = dados[8];
+    |                 ----------------------- `profundidade` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: type `InternoGlobal` is more private than the item `EstadoConferirGlobal::0`
+   --> src/conferir.rs:765:33
+    |
+765 | pub struct EstadoConferirGlobal(pub Mutex<InternoGlobal>);
+    |                                 ^^^^^^^^^^^^^^^^^^^^^^^^ field `EstadoConferirGlobal::0` is reachable at visibility `pub(crate)`
+    |
+note: but type `InternoGlobal` is only usable at visibility `pub(self)`
+   --> src/conferir.rs:758:1
+    |
+758 | struct InternoGlobal {
+    | ^^^^^^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `InternoGlobal` is more private than the item `registrar_atalho`
+   --> src/conferir/mundo.rs:545:1
+    |
+545 | / pub fn registrar_atalho(
+546 | |     app: &tauri::AppHandle,
+547 | |     interno: &mut InternoGlobal,
+548 | | ) -> bool {
+    | |_________^ function `registrar_atalho` is reachable at visibility `pub(crate)`
+    |
+note: but type `InternoGlobal` is only usable at visibility `pub(self)`
+   --> src/conferir.rs:758:1
+    |
+758 | struct InternoGlobal {
+    | ^^^^^^^^^^^^^^^^^^^^
+
+warning: type `InternoGlobal` is more private than the item `soltar_atalho`
+   --> src/conferir/mundo.rs:587:1
+    |
+587 | pub fn soltar_atalho(interno: &mut InternoGlobal) -> bool {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `soltar_atalho` is reachable at visibility `pub(crate)`
+    |
+note: but type `InternoGlobal` is only usable at visibility `pub(self)`
+   --> src/conferir.rs:758:1
+    |
+758 | struct InternoGlobal {
+    | ^^^^^^^^^^^^^^^^^^^^
+
+warning: type `InternoMesa` is more private than the item `EstadoMesa::0`
+  --> src/mesa.rs:70:23
+   |
+70 | pub struct EstadoMesa(pub Arc<Mutex<InternoMesa>>);
+   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `EstadoMesa::0` is reachable at visibility `pub(crate)`
+   |
+note: but type `InternoMesa` is only usable at visibility `pub(self)`
+  --> src/mesa.rs:61:1
+   |
+61 | struct InternoMesa {
+   | ^^^^^^^^^^^^^^^^^^
+
+warning: type `InternoGlobal` is more private than the item `mundo::registrar_atalho`
+   --> src/conferir/mundo.rs:545:1
+    |
+545 | / pub fn registrar_atalho(
+546 | |     app: &tauri::AppHandle,
+547 | |     interno: &mut InternoGlobal,
+548 | | ) -> bool {
+    | |_________^ function `mundo::registrar_atalho` is reachable at visibility `pub(crate)`
+    |
+note: but type `InternoGlobal` is only usable at visibility `pub(self)`
+   --> src/conferir.rs:758:1
+    |
+758 | struct InternoGlobal {
+    | ^^^^^^^^^^^^^^^^^^^^
+
+warning: type `InternoGlobal` is more private than the item `mundo::soltar_atalho`
+   --> src/conferir/mundo.rs:587:1
+    |
+587 | pub fn soltar_atalho(interno: &mut InternoGlobal) -> bool {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `mundo::soltar_atalho` is reachable at visibility `pub(crate)`
+    |
+note: but type `InternoGlobal` is only usable at visibility `pub(self)`
+   --> src/conferir.rs:758:1
+    |
+758 | struct InternoGlobal {
+    | ^^^^^^^^^^^^^^^^^^^^
+
+warning: type `InternoGlobal` is more private than the item `atalho_win::soltar_atalho`
+   --> src/conferir/atalho_win.rs:29:1
+    |
+ 29 | pub fn soltar_atalho(app: &tauri::AppHandle, interno: &mut super::InternoGlobal) -> bool {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `atalho_win::soltar_atalho` is reachable at visibility `pub(crate)`
+    |
+note: but type `InternoGlobal` is only usable at visibility `pub(self)`
+   --> src/conferir.rs:758:1
+    |
+758 | struct InternoGlobal {
+    | ^^^^^^^^^^^^^^^^^^^^
+
+warning: type `InternoMesa` is more private than the item `mesa::EstadoMesa::0`
+  --> src/mesa.rs:70:23
+   |
+70 | pub struct EstadoMesa(pub Arc<Mutex<InternoMesa>>);
+   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `mesa::EstadoMesa::0` is reachable at visibility `pub(crate)`
+   |
+note: but type `InternoMesa` is only usable at visibility `pub(self)`
+  --> src/mesa.rs:61:1
+   |
+61 | struct InternoMesa {
+   | ^^^^^^^^^^^^^^^^^^
+
+warning: function `agora_ms` is never used
+    --> src/lib.rs:1335:4
+     |
+1335 | fn agora_ms() -> u64 {
+     |    ^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `overlay_padrao` is never used
+  --> src/barra_titulo.rs:37:8
+   |
+37 | pub fn overlay_padrao() -> OverlayTitulo {
+   |        ^^^^^^^^^^^^^^
+
+warning: function `overlay_atual` is never used
+  --> src/barra_titulo.rs:50:8
+   |
+50 | pub fn overlay_atual() -> OverlayTitulo {
+   |        ^^^^^^^^^^^^^
+
+warning: field `bytes` is never read
+   --> src/pacote.rs:109:5
+    |
+106 | struct ArquivoCaminhada {
+    |        ---------------- field in this struct
+...
+109 |     bytes: u64,
+    |     ^^^^^
+
+warning: function `crc32_png` is never used
+   --> src/conferir.rs:161:4
+    |
+161 | fn crc32_png(dados: &[u8]) -> u32 {
+    |    ^^^^^^^^^
+
+warning: function `adler32` is never used
+   --> src/conferir.rs:176:4
+    |
+176 | fn adler32(dados: &[u8]) -> u32 {
+    |    ^^^^^^^
+
+warning: function `png_codificar` is never used
+   --> src/conferir.rs:188:8
+    |
+188 | pub fn png_codificar(rgba: &[u8], largura: u32, altura: u32) -> Vec<u8> {
+    |        ^^^^^^^^^^^^^
+
+warning: function `esquema_e_host` is never used
+   --> src/ggb.rs:172:4
+    |
+172 | fn esquema_e_host(bruta: &str) -> Option<(String, String)> {
+    |    ^^^^^^^^^^^^^^
+
+warning: function `caminho_de_file` is never used
+   --> src/ggb.rs:206:4
+    |
+206 | fn caminho_de_file(bruta: &str) -> Option<PathBuf> {
+    |    ^^^^^^^^^^^^^^^
+
+warning: function `ggb_online_permitido` is never used
+   --> src/ggb.rs:214:8
+    |
+214 | pub fn ggb_online_permitido(bruta: &str, pasta_app: &Path) -> bool {
+    |        ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `rede_offline_bloqueada` is never used
+   --> src/ggb.rs:244:8
+    |
+244 | pub fn rede_offline_bloqueada(bruta: &str) -> bool {
+    |        ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `rede_permitida` is never used
+   --> src/ggb.rs:254:8
+    |
+254 | pub fn rede_permitida(offline: bool, bruta: &str, pasta_app: &Path) -> bool {
+    |        ^^^^^^^^^^^^^^
+
+warning: function `texto_rede_recusada` is never used
+   --> src/ggb.rs:264:8
+    |
+264 | pub fn texto_rede_recusada(offline: bool, bruta: &str) -> String {
+    |        ^^^^^^^^^^^^^^^^^^^
+
+warning: function `juntar_componentes` is never used
+   --> src/migracao_reescrita.rs:183:8
+    |
+183 | pub fn juntar_componentes(base: &Path, comps: &[String]) -> PathBuf {
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: constant `AUMID_FIEL` is never used
+   --> src/notificacao.rs:141:11
+    |
+141 | pub const AUMID_FIEL: &str = "br.com.fariadev.mesa-de-estudos";
+    |           ^^^^^^^^^^
+
+warning: struct `DetalhesAtalho` is never constructed
+   --> src/notificacao.rs:147:12
+    |
+147 | pub struct DetalhesAtalho {
+    |            ^^^^^^^^^^^^^^
+
+warning: function `caminho_atalho_iniciar` is never used
+   --> src/notificacao.rs:158:8
+    |
+158 | pub fn caminho_atalho_iniciar(appdata: &std::path::Path) -> std::path::PathBuf {
+    |        ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `detalhes_esperados` is never used
+   --> src/notificacao.rs:170:8
+    |
+170 | pub fn detalhes_esperados(exe: &std::path::Path) -> DetalhesAtalho {
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: function `mesmo_atalho` is never used
+   --> src/notificacao.rs:183:8
+    |
+183 | pub fn mesmo_atalho(atual: &DetalhesAtalho, esperado: &DetalhesAtalho) -> bool {
+    |        ^^^^^^^^^^^^
+
+warning: function `exe_em_desenvolvimento` is never used
+   --> src/notificacao.rs:191:8
+    |
+191 | pub fn exe_em_desenvolvimento(exe: &std::path::Path) -> bool {
+    |        ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `retangulo_em_pixels` is never used
+  --> src/vista.rs:46:8
+   |
+46 | pub fn retangulo_em_pixels(
+   |        ^^^^^^^^^^^^^^^^^^^
+
+warning: function `dimensoes_png` is never used
+  --> src/vista.rs:72:8
+   |
+72 | pub fn dimensoes_png(bytes: &[u8]) -> Result<(u32, u32), String> {
+   |        ^^^^^^^^^^^^^
+
+warning: struct `ImagemRgba` is never constructed
+  --> src/vista.rs:88:8
+   |
+88 | struct ImagemRgba {
+   |        ^^^^^^^^^^
+
+warning: function `decodificar_png` is never used
+  --> src/vista.rs:96:4
+   |
+96 | fn decodificar_png(bytes: &[u8]) -> Result<ImagemRgba, String> {
+   |    ^^^^^^^^^^^^^^^
+
+warning: function `canais_png` is never used
+   --> src/vista.rs:137:4
+    |
+137 | fn canais_png(tipo_de_cor: u8) -> Option<usize> {
+    |    ^^^^^^^^^^
+
+warning: function `descomprimir` is never used
+   --> src/vista.rs:148:4
+    |
+148 | fn descomprimir(comprimido: &[u8], recusa: &dyn Fn(&str) -> String) -> Result<Vec<u8>, String> {
+    |    ^^^^^^^^^^^^
+
+warning: function `expandir_rgba` is never used
+   --> src/vista.rs:157:4
+    |
+157 | fn expandir_rgba(
+    |    ^^^^^^^^^^^^^
+
+warning: function `expandir_linha` is never used
+   --> src/vista.rs:182:4
+    |
+182 | fn expandir_linha(
+    |    ^^^^^^^^^^^^^^
+
+warning: function `desfazer_filtro` is never used
+   --> src/vista.rs:222:4
+    |
+222 | fn desfazer_filtro(filtro: u8, atual: &mut [u8], anterior: &[u8], canais: usize) {
+    |    ^^^^^^^^^^^^^^^
+
+warning: function `paeth` is never used
+   --> src/vista.rs:240:4
+    |
+240 | fn paeth(esquerda: u8, cima: u8, canto: u8) -> u8 {
+    |    ^^^^^
+
+warning: function `recortar_png` is never used
+   --> src/vista.rs:255:8
+    |
+255 | pub fn recortar_png(
+    |        ^^^^^^^^^^^^
+
+warning: function `codificar_png` is never used
+   --> src/vista.rs:283:4
+    |
+283 | fn codificar_png(largura: u32, altura: u32, pixels: &[u8]) -> Vec<u8> {
+    |    ^^^^^^^^^^^^^
+
+warning: function `escrever_chunk` is never used
+   --> src/vista.rs:307:4
+    |
+307 | fn escrever_chunk(saida: &mut Vec<u8>, tipo: &[u8; 4], dados: &[u8]) {
+    |    ^^^^^^^^^^^^^^
+
+warning: function `crc32` is never used
+   --> src/vista.rs:316:4
+    |
+316 | fn crc32(dados: &[u8]) -> u32 {
+    |    ^^^^^
+
+warning: `summa-nativo-tauri` (lib test) generated 11 warnings (7 duplicates)
+warning: `summa-nativo-tauri` (lib) generated 41 warnings (run `cargo fix --lib -p summa-nativo-tauri` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 17s
+     Running unittests src/lib.rs (/Users/would/Library/Caches/summa-nativo/target-tauri/debug/build/summa-nativo-tauri/3859b70d6b3c6e3f/out/summa_nativo_tauri_lib-3859b70d6b3c6e3f)
+
+running 3 tests
+test anexos_conversa::testes::recusa_link_para_fora_da_pasta_de_anexos ... ok
+test anexos_conversa::testes::recusa_nome_anexo_base64_hash_e_tamanho_com_o_valor ... ok
+test anexos_conversa::testes::grava_no_caminho_da_fiel_e_nao_sobrescreve_o_mesmo_conteudo ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 377 filtered out; finished in 0.01s
+
+     Running unittests src/main.rs (/Users/would/Library/Caches/summa-nativo/target-tauri/debug/build/summa-nativo-tauri/ff63c12702980a3c/out/summa_nativo_tauri-ff63c12702980a3c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

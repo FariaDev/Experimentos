@@ -592,6 +592,46 @@ pub fn resolver_perfil_tutor(course_id: &str, curso_dir: &str, vault: &str) -> V
     perfil
 }
 
+/// Cria (idempotente) a pasta própria da conversa em
+/// `<runtime>/opencode-workspaces/<id do registro>` — o `mkdirSync(cwd,
+/// {recursive:true})` da fiel (`prepareNative`/`prepareSide`,
+/// `tutor-engine-host.cjs:230,251`). Nunca apaga: a fiel também não apaga.
+pub(crate) fn preparar_pasta_conversa(dir: &Path, id: &str) -> Result<std::path::PathBuf, String> {
+    let runtime = opencode_processo::raiz_runtime(dir, &opencode_processo::arquivo_config(dir));
+    let pasta = opencode_processo::pasta_conversa(&runtime, id)?;
+    std::fs::create_dir_all(&pasta).map_err(|e| format!(
+        "casca_tutor_pasta_conversa: recebido id {id:?}; esperado criar a pasta {}: {e}", pasta.display()))?;
+    Ok(pasta)
+}
+
+/// Devolve o caminho absoluto da pasta da conversa para o shim mandar em
+/// `location.directory` do `POST /api/session`.
+#[tauri::command]
+pub fn casca_tutor_pasta_conversa(id: String) -> Result<String, String> {
+    let dir = crate::dir_casca();
+    Ok(preparar_pasta_conversa(Path::new(&dir), &id)?.to_string_lossy().into_owned())
+}
+
+/// Cria (idempotente) o workspace compartilhado da leitura de tinta,
+/// `<runtime>/opencode-workspaces/notebook-ink` (`inkTmpDir()` fiel em
+/// `ambitus-bridge-wiring.cjs:150`), irmão das pastas de conversa.
+pub(crate) fn preparar_pasta_tinta(dir: &Path) -> Result<std::path::PathBuf, String> {
+    let runtime = opencode_processo::raiz_runtime(dir, &opencode_processo::arquivo_config(dir));
+    let pasta = runtime.join("opencode-workspaces").join(opencode_processo::PASTA_TINTA);
+    std::fs::create_dir_all(&pasta).map_err(|e| format!(
+        "casca_tutor_pasta_tinta: recebido pasta {pasta:?}; esperado criar o workspace da tinta: {e}"
+    ))?;
+    Ok(pasta)
+}
+
+/// Devolve o caminho absoluto do workspace compartilhado da tinta para o
+/// shim mandar em `location.directory` da sessão descartável do `/ler-tinta`.
+#[tauri::command]
+pub fn casca_tutor_pasta_tinta() -> Result<String, String> {
+    let dir = crate::dir_casca();
+    Ok(preparar_pasta_tinta(Path::new(&dir))?.to_string_lossy().into_owned())
+}
+
 /// Perfil de estudo (TUTOR.md/LEARNER.md) para as instruções da sessão:
 /// o shim recebe só `{name, text}`, como o `studyProfile()` fiel.
 #[tauri::command]
@@ -602,6 +642,65 @@ pub fn casca_tutor_perfil(course_id: String, course_dir: String, vault_path: Str
 #[cfg(test)]
 mod test_tutor {
     use super::*;
+
+    #[test]
+    fn pasta_da_conversa_cria_uma_pasta_por_registro_no_runtime_do_diretorio() {
+        let dir = tempfile::tempdir().unwrap();
+        let id = "e7972879-610a-4ddf-b122-45dc3520cd4d";
+        let pasta = preparar_pasta_conversa(dir.path(), id).unwrap();
+        assert_eq!(pasta, dir.path().join("runtime").join("opencode-workspaces").join(id));
+        assert!(pasta.is_dir(), "a pasta da conversa nasce vazia, como a fiel cria");
+        assert_eq!(std::fs::read_dir(&pasta).unwrap().count(), 0);
+        /* Retomada/connect repetido: o mesmo caminho, idempotente. */
+        assert_eq!(preparar_pasta_conversa(dir.path(), id).unwrap(), pasta);
+        /* Outra conversa: outra pasta irmã. */
+        let outra = preparar_pasta_conversa(dir.path(), "sc-11111111-2222-4333-8444-555555555555").unwrap();
+        assert_ne!(outra, pasta);
+        assert_eq!(outra.parent(), pasta.parent());
+        assert!(outra.is_dir());
+        /* A pasta da tinta não é pasta de conversa. */
+        assert!(preparar_pasta_conversa(dir.path(), "notebook-ink").is_err());
+        assert!(!pasta.parent().unwrap().join("notebook-ink").exists());
+    }
+
+    #[test]
+    fn pasta_da_tinta_cria_o_workspace_compartilhado_sob_opencode_workspaces() {
+        let dir = tempfile::tempdir().unwrap();
+        let pasta = preparar_pasta_tinta(dir.path()).unwrap();
+        assert_eq!(pasta, dir.path().join("runtime").join("opencode-workspaces").join("notebook-ink"));
+        assert!(pasta.is_dir());
+        assert_eq!(preparar_pasta_tinta(dir.path()).unwrap(), pasta, "idempotente como inkTmpDir");
+        let conversa = preparar_pasta_conversa(dir.path(), "e7972879-610a-4ddf-b122-45dc3520cd4d").unwrap();
+        assert_eq!(conversa.parent(), pasta.parent());
+        assert_ne!(conversa, pasta);
+    }
+
+    #[test]
+    fn registro_mcp_aceita_so_pasta_de_conversa_sob_o_runtime() {
+        let dir = tempfile::tempdir().unwrap();
+        let runtime = dir.path().join("runtime");
+        let conversa = preparar_pasta_conversa(dir.path(), "e7972879-610a-4ddf-b122-45dc3520cd4d").unwrap();
+        let texto = conversa.to_string_lossy().into_owned();
+        assert_eq!(opencode_processo::pasta_conversa_de_caminho(&runtime, &texto).unwrap(), conversa);
+        let tinta = preparar_pasta_tinta(dir.path()).unwrap().to_string_lossy().into_owned();
+        let casca = dir.path().to_string_lossy().into_owned();
+        for invalida in [tinta.as_str(), casca.as_str(), "/qualquer/pasta", ""] {
+            let erro = opencode_processo::pasta_conversa_de_caminho(&runtime, invalida).unwrap_err();
+            assert!(erro.contains("casca_mesa_registro"), "erro nomeia o comando: {erro}");
+            assert!(erro.contains(&format!("{invalida:?}")), "erro traz o recebido entre aspas (Debug escapa a barra do Windows): {erro}");
+        }
+    }
+
+    #[test]
+    fn pasta_da_conversa_segue_o_runtime_path_do_config() {
+        let dir = tempfile::tempdir().unwrap();
+        let runtime = dir.path().join("rt-proprio");
+        std::fs::write(dir.path().join("config.json"), format!("{{\"runtimePath\":{:?}}}", runtime.to_string_lossy())).unwrap();
+        let pasta = preparar_pasta_conversa(dir.path(), "ses_local_1").unwrap();
+        assert_eq!(pasta, runtime.join("opencode-workspaces").join("ses_local_1"));
+        assert!(pasta.is_dir());
+        assert!(!dir.path().join("runtime").join("opencode-workspaces").exists());
+    }
 
     #[test]
     fn chunked_decodifica_varios_e_guarda_incompleto() {
