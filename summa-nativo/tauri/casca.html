@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-qh5fZCnrBfZWMXMAhNBDWu/YgtWeYVk3PQRbrtwQHEE=' 'wasm-unsafe-eval' 'sha256-qh5fZCnrBfZWMXMAhNBDWu/YgtWeYVk3PQRbrtwQHEE=' 'sha256-qh5fZCnrBfZWMXMAhNBDWu/YgtWeYVk3PQRbrtwQHEE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-IvCEf9PDMgV3G9liFf3X4SSzYMZY9u5EaE5KASmwB8s=' 'wasm-unsafe-eval' 'sha256-IvCEf9PDMgV3G9liFf3X4SSzYMZY9u5EaE5KASmwB8s=' 'sha256-IvCEf9PDMgV3G9liFf3X4SSzYMZY9u5EaE5KASmwB8s='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -17579,9 +17579,9 @@ function criarTurnoPrincipal({invoke}) {
     flush() {
       if (!turno) return Promise.resolve();
       const ativo = turno;
-      const messages = ativo.mensagens.slice();
+      const patch = patchDeMensagens(ativo, ativo.mensagens.slice());
       return enfileirar(async () => {
-        await atualizarConversaNativa(invoke, ativo.nomeConversa, {messages});
+        await atualizarConversaNativa(invoke, ativo.nomeConversa, patch);
       });
     },
 
@@ -18071,6 +18071,43 @@ function criarLateral(deps) {
   const lateraisAdiados = new Set();
   /** @type {Map<string, Record<string, any>>} descritor nativo por id do lateral */
   const nativos = new Map();
+  /** Persistência do turno no sidecar `.turn` do descritor nativo, um por conversa (`native-persistence.cjs`). */
+  const turnosNativos = new Map();
+
+  /** @param {any} descritor @returns {ReturnType<typeof criarTurnoPrincipal> | null} */
+  function turnoNativoDe(descritor) {
+    if (!descritor || typeof descritor.nativePath !== 'string' || !descritor.nativePath) return null;
+    const nome = nomeDeCaminhoNativo(descritor.nativePath);
+    let turno = turnosNativos.get(nome);
+    if (!turno) {
+      turno = criarTurnoPrincipal({invoke: deps.invoke});
+      turnosNativos.set(nome, turno);
+    }
+    return turno;
+  }
+
+  /** @param {any} descritor @param {any} evento */
+  function registrarEventoNativo(descritor, evento) {
+    const turno = turnoNativoDe(descritor);
+    if (!turno) return null;
+    const gravacao = turno.aoEvento(evento);
+    if (!gravacao) return null;
+    return gravacao.then(async () => {
+      const lido = await lerConversaNativa(deps.invoke, nomeDeCaminhoNativo(descritor.nativePath)).catch(() => null);
+      if (lido) nativos.set(descritor.id, lido);
+    });
+  }
+
+  /** @param {any} descritor @param {string} id @param {string} status */
+  async function registrarEntregaNativa(descritor, id, status) {
+    const turno = turnoNativoDe(descritor);
+    if (!turno || typeof descritor.nativePath !== 'string' || !descritor.nativePath) return;
+    try {
+      await turno.registrarEntrega({nomeConversa: nomeDeCaminhoNativo(descritor.nativePath), id, status});
+    } catch (erro) {
+      deps.registrarChamada('sidechatTurno', `${descritor.id}: ${erro}`);
+    }
+  }
   /* Laterais históricos da 1.5.3 (`sidechats/` legado), lidos uma vez pelo
      leitor: exibem em leitura (payload da leitura fiel) e só entram na
      loja do porte pela adoção explícita do retomável (`adotarLateralLegado`,
@@ -18257,50 +18294,6 @@ function criarLateral(deps) {
     }
   }
 
-  /** Espelha no descritor nativo os campos que a fiel grava por lá
-   *  (`native-persistence.cjs`): mensagens, prévia, entrega e estabelecida. */
-  async function sincronizarNativo(descritor) {
-    const nativo = await nativoDe(descritor);
-    if (!nativo) return;
-    let mudou = false;
-    if (Array.isArray(descritor.messages)) {
-      const mensagens = await externalizarMensagensDaConversa(deps.invoke, nomeDeCaminhoNativo(descritor.nativePath), descritor.messages);
-      if (JSON.stringify(nativo.messages || []) !== JSON.stringify(mensagens)) {
-        if (mensagens.length) { nativo.messages = mensagens.slice(); nativo.importedPrefixLength = 0; }
-        else delete nativo.messages;
-        mudou = true;
-      }
-      if (!nativo.preview) {
-        const previa = previaDeMensagens(mensagens);
-        if (previa) {
-          nativo.preview = previa;
-          mudou = true;
-        }
-      }
-      const marcas = podarMarcasTurno(nativo.turnMarks, nativo.messages);
-      if (marcas.length) { if (JSON.stringify(nativo.turnMarks) !== JSON.stringify(marcas)) { nativo.turnMarks = marcas; mudou = true; } }
-      else if (Object.hasOwn(nativo, 'turnMarks')) { delete nativo.turnMarks; mudou = true; }
-    }
-    const entrega = descritor.delivery && typeof descritor.delivery === 'object'
-      && typeof descritor.delivery.id === 'string' && descritor.delivery.id
-      && typeof descritor.delivery.status === 'string' && descritor.delivery.status
-      ? {id: descritor.delivery.id, status: descritor.delivery.status} : null;
-    if (entrega) {
-      if (!nativo.delivery || nativo.delivery.id !== entrega.id || nativo.delivery.status !== entrega.status) {
-        nativo.delivery = entrega;
-        mudou = true;
-      }
-      if ((entrega.status === 'accepted' || entrega.status === 'settled') && nativo.nativeEstablished !== true) {
-        nativo.nativeEstablished = true;
-        mudou = true;
-      }
-    } else if (Object.hasOwn(nativo, 'delivery')) {
-      delete nativo.delivery;
-      mudou = true;
-    }
-    if (mudou) await gravarNativo(descritor, nativo);
-  }
-
   /** @param {any} descritor */
   async function salvarDescritor(descritor) {
     /* Descritor legado não adotado é somente-leitura: gravar a loja do porte
@@ -18309,7 +18302,6 @@ function criarLateral(deps) {
     if (descritor.legado === true) return;
     descritor.updatedAt = agora();
     if (loja) loja.descriptors[descritor.id] = descritor;
-    await sincronizarNativo(descritor);
     let gravado = true;
     try { await gravarDescritorLateral(deps.invoke, descritor); }
     catch (erro) {
@@ -18476,6 +18468,10 @@ function criarLateral(deps) {
       while (entrada.pending.size > MAX_DIALOGOS) entrada.pending.delete(entrada.pending.values().next().value);
     }
     if (pi?.type === 'agent_request_cancelled' && typeof pi.id === 'string') entrada.pending.delete(pi.id);
+    const gravacaoNativa = registrarEventoNativo(descritor, pi);
+    if (gravacaoNativa) {
+      void gravacaoNativa.catch((erro) => deps.registrarChamada('sidechatTurno', `${descritor.id}: ${erro}`));
+    }
     if (pi?.type === 'message_end' && pi.message?.role === 'assistant' && anexarMensagem(descritor, pi.message)) {
       void salvarDescritor(descritor);
     }
@@ -18930,6 +18926,7 @@ function criarLateral(deps) {
       tradutorLateral.recusar();
       if (!aindaVivo()) return interrompido(true);
       descritor.delivery = {id: promptId, status: 'uncertain', at: agora()};
+      await registrarEntregaNativa(descritor, promptId, 'uncertain');
       await salvarDescritor(descritor);
       emitirLiquidacao(entrada, {uncertain: true});
       return {sent: false, retryable: false, uncertain: true, error: String(/** @type {any} */ (erro)?.message || erro)};
@@ -18945,6 +18942,7 @@ function criarLateral(deps) {
         entrada.pendingUser = null;
       }
       descritor.delivery = {id: promptId, status: 'refused', at: agora()};
+      await registrarEntregaNativa(descritor, promptId, 'refused');
       await salvarDescritor(descritor);
       return {sent: false, retryable: true, error: `O tutor recusou a mensagem (HTTP ${resposta.status}).`};
     }
@@ -18954,10 +18952,6 @@ function criarLateral(deps) {
     if (!aindaVivo()) return interrompido(true);
     const messageIdMotor = String(item.id || corpo.id);
     falaUsuario.serverId = messageIdMotor;
-    if (nativo) {
-      nativo.nativeTurns = [...(Array.isArray(nativo.nativeTurns) ? nativo.nativeTurns : []),
-        {user: promptId, messageId: messageIdMotor}].slice(-LOJA_CONVERSA_MAX_TURNOS);
-    }
     entrada.pendingUser = null;
     const liquidada = entrada.settledTurn?.id === promptId ? entrada.settledTurn : null;
     entrada.settledTurn = null;
@@ -18965,6 +18959,30 @@ function criarLateral(deps) {
       id: promptId, status: liquidada ? (liquidada.uncertain ? 'uncertain' : 'settled') : 'accepted', at: agora(),
     };
     if (incluirContexto) descritor.contextDeliveredKey = contexto.key || '';
+    if (descritor.nativePath) {
+      const nomeNativo = nomeDeCaminhoNativo(descritor.nativePath);
+      const registroNativo = await lerConversaNativa(deps.invoke, nomeNativo).catch(() => null);
+      const base = Array.isArray(registroNativo?.messages) ? registroNativo.messages : (Array.isArray(nativo?.messages) ? nativo.messages : []);
+      const turnos = [...(Array.isArray(registroNativo?.nativeTurns) ? registroNativo.nativeTurns : (Array.isArray(nativo?.nativeTurns) ? nativo.nativeTurns : [])),
+        {user: promptId, messageId: messageIdMotor}].slice(-LOJA_CONVERSA_MAX_TURNOS);
+      const turno = turnoNativoDe(descritor);
+      if (turno) {
+        try {
+          await turno.aceitar({
+            nomeConversa: nomeNativo, id: promptId,
+            fala: {role: 'user', content: [{type: 'text', text: mensagem}], uuid: promptId, serverId: messageIdMotor},
+            turnos, base,
+            importedPrefixLength: Number.isInteger(registroNativo?.importedPrefixLength) ? registroNativo.importedPrefixLength : 0,
+            preview: typeof registroNativo?.preview === 'string' ? registroNativo.preview : '',
+          });
+          const lido = await lerConversaNativa(deps.invoke, nomeNativo).catch(() => null);
+          if (lido) nativos.set(descritor.id, lido);
+        } catch (erro) {
+          deps.registrarChamada('sidechatTurno', `${descritor.id}: ${erro}`);
+        }
+      }
+      if (liquidada) await registrarEntregaNativa(descritor, promptId, liquidada.uncertain ? 'uncertain' : 'settled');
+    }
     await salvarDescritor(descritor);
     return {sent: true, id: descritor.id, engine: 'opencode', streaming: tradutorLateral.ocupado()};
   }
@@ -19249,6 +19267,8 @@ function criarLateral(deps) {
     suspender: () => {
       let fechados = 0;
       for (const [id, entrada] of [...entradas]) {
+        const turno = turnoNativoDe(entrada.descriptor);
+        if (turno) void turno.flush().catch((erro) => deps.registrarChamada('sidechatTurno', `${entrada.descriptor.id}: ${erro}`));
         marcarInterrompida(entrada);
         /* O settled guardado sai direto, sem transicionar a entrega: um aceite
            órfão continua incerto na retomada, como no host fiel. */
@@ -21695,6 +21715,8 @@ function criarMetodosTutor(deps) {
         throw new Error(TEXTO_OPENCODE_AUSENTE);
       }
       registrarReal('newSession', 'sessão nova na loja + POST /api/session');
+      await turnoPrincipal.aguardar();
+      turnoPrincipal.reiniciarServico?.();
       await garantirTutor();
       const loja = await lerLojaSessoes(true);
       const anterior = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);
@@ -26188,7 +26210,7 @@ async function garantirTutor() {
    principal; a parada é o comando Rust que mata o fake e o fluxo SSE,
    e o tradutor fecha o lado dele — a próxima conexão do renderer sobe
    tudo de novo pelo `garantirTutor` embrulhado. */
-const relinkTutorPonte = criarReligadorPonteTutor({
+const relinkTutorPonteBase = criarReligadorPonteTutor({
   ponteSubida: () => ponteTutorSubida,
   tutorOcupado: () => tradutorTutor.ocupado() || tradutorTutor.compactando(),
   gravarEstado: async () => { await gravarEstadoComAviso('relinkTutor'); },
@@ -26199,6 +26221,11 @@ const relinkTutorPonte = criarReligadorPonteTutor({
     tradutorTutor.fecharSse();
   },
 });
+const relinkTutorPonte = async () => {
+  const resultado = await relinkTutorPonteBase();
+  if (resultado?.relinked) turnoPrincipal.reiniciarServico?.();
+  return resultado;
+};
 
 let ultimoMsDaMensagem = 0;
 let contadorMensagemNoMs = 0;
@@ -27670,6 +27697,8 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     return {config: `${dir}/config.json`, desk: `${dir}/estado.json`, descritor: ''};
   },
   adotarPromocao: async (/** @type {any} */ alvo) => {
+    await turnoPrincipal.aguardar();
+    turnoPrincipal.reiniciarServico?.();
     metodosConfig.adotarConfigPromovida(alvo.configAtualizada);
     cursoAntesDoLivre = null;
     estadoEmMemoria = {
@@ -27763,6 +27792,8 @@ function obterAbridorQuadro9() {
 
 /** Aplica a hidratação da sessão livre ao estado em memória (e limpa o estudo). @param {any} registro */
 async function aplicarHidratacaoLivre(registro) {
+  await turnoPrincipal.aguardar();
+  turnoPrincipal.reiniciarServico?.();
   const patch = livreSessoes.hidratar(registro);
   estadoEmMemoria = {...estadoEmMemoria, ...patch, courseId: ID_LIVRE, activeCourseId: ID_LIVRE};
   estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
@@ -27833,6 +27864,8 @@ function snapshotCursoAtual19() {
 async function trocarCursoLivre(idBruto) {
   const id = typeof idBruto === 'string' ? idBruto : '';
   await livreSessoes.esperarMutacao();
+  await turnoPrincipal.aguardar();
+  turnoPrincipal.reiniciarServico?.();
   const estaLivre = estadoEmMemoria.courseId === ID_LIVRE;
   if (id === ID_LIVRE) {
     if (!estaLivre) cursoAntesDoLivre = snapshotCursoAtual19();
@@ -27902,6 +27935,7 @@ const metodosConfig = criarMetodosConfig({
   aoSalvarConfig: async (_config, mudouOpenCode) => {
     void sincronizarMenuNativo();
     void reaplicarGlobalConferir();
+    turnoPrincipal.reiniciarServico?.();
     if (!mudouOpenCode || configCasca?.tutorFake) return;
     const lido = await invoke('casca_config').catch(() => null);
     if (!lido || !configCasca) return;
@@ -30950,6 +30984,8 @@ function backupPreguicoso() {
       ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
       idioma: () => idioma,
       recarregarAposRestaurar: async () => {
+        await turnoPrincipal.aguardar();
+        turnoPrincipal.reiniciarServico?.();
         try {
           const lido = await invoke('casca_config');
           if (lido?.estadoJson) {

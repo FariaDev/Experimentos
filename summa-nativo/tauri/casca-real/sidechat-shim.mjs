@@ -1,9 +1,10 @@
 // @ts-check
 import {criarTradutorTutor, idDoFioDeMensagem, tituloSessaoServidorTutor} from './tutor-fake.mjs';
 import {TEXTO_OPENCODE_AUSENTE, pastaDaConversa, registrarMarcaDeTurno} from './apoio-shim.mjs';
-import {LOJA_CONVERSA_MAX_TURNOS, recuperarConversaNativa} from './loja-conversa.mjs';
+import {LOJA_CONVERSA_MAX_TURNOS, lerConversaNativa, recuperarConversaNativa} from './loja-conversa.mjs';
+import {criarTurnoPrincipal} from './turno-principal.mjs';
 import {externalizarMensagensDaConversa, resolverMensagensDaConversa} from './anexos-conversa.mjs';
-import {injetarMarcasTurno, normalizarMarcasTurno, podarMarcasTurno} from './marcas-turno.mjs';
+import {injetarMarcasTurno, normalizarMarcasTurno} from './marcas-turno.mjs';
 import {garantirMcpMesaNaPasta, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
 import {uuidDeterministicoDe} from './loja-tutor.mjs';
 import {analisarDescritorNativo, criarDescritorNativo, ehUuidConversa, lateralDoDisco, montarDescritorLateralFiel, nomeDeCaminhoNativo, nomeDescritorNativo, nativoDeLateralAntigo, previaDeMensagens} from './conversa-lateral.mjs';
@@ -242,6 +243,43 @@ export function criarLateral(deps) {
   const lateraisAdiados = new Set();
   /** @type {Map<string, Record<string, any>>} descritor nativo por id do lateral */
   const nativos = new Map();
+  /** Persistência do turno no sidecar `.turn` do descritor nativo, um por conversa (`native-persistence.cjs`). */
+  const turnosNativos = new Map();
+
+  /** @param {any} descritor @returns {ReturnType<typeof criarTurnoPrincipal> | null} */
+  function turnoNativoDe(descritor) {
+    if (!descritor || typeof descritor.nativePath !== 'string' || !descritor.nativePath) return null;
+    const nome = nomeDeCaminhoNativo(descritor.nativePath);
+    let turno = turnosNativos.get(nome);
+    if (!turno) {
+      turno = criarTurnoPrincipal({invoke: deps.invoke});
+      turnosNativos.set(nome, turno);
+    }
+    return turno;
+  }
+
+  /** @param {any} descritor @param {any} evento */
+  function registrarEventoNativo(descritor, evento) {
+    const turno = turnoNativoDe(descritor);
+    if (!turno) return null;
+    const gravacao = turno.aoEvento(evento);
+    if (!gravacao) return null;
+    return gravacao.then(async () => {
+      const lido = await lerConversaNativa(deps.invoke, nomeDeCaminhoNativo(descritor.nativePath)).catch(() => null);
+      if (lido) nativos.set(descritor.id, lido);
+    });
+  }
+
+  /** @param {any} descritor @param {string} id @param {string} status */
+  async function registrarEntregaNativa(descritor, id, status) {
+    const turno = turnoNativoDe(descritor);
+    if (!turno || typeof descritor.nativePath !== 'string' || !descritor.nativePath) return;
+    try {
+      await turno.registrarEntrega({nomeConversa: nomeDeCaminhoNativo(descritor.nativePath), id, status});
+    } catch (erro) {
+      deps.registrarChamada('sidechatTurno', `${descritor.id}: ${erro}`);
+    }
+  }
   /* Laterais históricos da 1.5.3 (`sidechats/` legado), lidos uma vez pelo
      leitor: exibem em leitura (payload da leitura fiel) e só entram na
      loja do porte pela adoção explícita do retomável (`adotarLateralLegado`,
@@ -428,50 +466,6 @@ export function criarLateral(deps) {
     }
   }
 
-  /** Espelha no descritor nativo os campos que a fiel grava por lá
-   *  (`native-persistence.cjs`): mensagens, prévia, entrega e estabelecida. */
-  async function sincronizarNativo(descritor) {
-    const nativo = await nativoDe(descritor);
-    if (!nativo) return;
-    let mudou = false;
-    if (Array.isArray(descritor.messages)) {
-      const mensagens = await externalizarMensagensDaConversa(deps.invoke, nomeDeCaminhoNativo(descritor.nativePath), descritor.messages);
-      if (JSON.stringify(nativo.messages || []) !== JSON.stringify(mensagens)) {
-        if (mensagens.length) { nativo.messages = mensagens.slice(); nativo.importedPrefixLength = 0; }
-        else delete nativo.messages;
-        mudou = true;
-      }
-      if (!nativo.preview) {
-        const previa = previaDeMensagens(mensagens);
-        if (previa) {
-          nativo.preview = previa;
-          mudou = true;
-        }
-      }
-      const marcas = podarMarcasTurno(nativo.turnMarks, nativo.messages);
-      if (marcas.length) { if (JSON.stringify(nativo.turnMarks) !== JSON.stringify(marcas)) { nativo.turnMarks = marcas; mudou = true; } }
-      else if (Object.hasOwn(nativo, 'turnMarks')) { delete nativo.turnMarks; mudou = true; }
-    }
-    const entrega = descritor.delivery && typeof descritor.delivery === 'object'
-      && typeof descritor.delivery.id === 'string' && descritor.delivery.id
-      && typeof descritor.delivery.status === 'string' && descritor.delivery.status
-      ? {id: descritor.delivery.id, status: descritor.delivery.status} : null;
-    if (entrega) {
-      if (!nativo.delivery || nativo.delivery.id !== entrega.id || nativo.delivery.status !== entrega.status) {
-        nativo.delivery = entrega;
-        mudou = true;
-      }
-      if ((entrega.status === 'accepted' || entrega.status === 'settled') && nativo.nativeEstablished !== true) {
-        nativo.nativeEstablished = true;
-        mudou = true;
-      }
-    } else if (Object.hasOwn(nativo, 'delivery')) {
-      delete nativo.delivery;
-      mudou = true;
-    }
-    if (mudou) await gravarNativo(descritor, nativo);
-  }
-
   /** @param {any} descritor */
   async function salvarDescritor(descritor) {
     /* Descritor legado não adotado é somente-leitura: gravar a loja do porte
@@ -480,7 +474,6 @@ export function criarLateral(deps) {
     if (descritor.legado === true) return;
     descritor.updatedAt = agora();
     if (loja) loja.descriptors[descritor.id] = descritor;
-    await sincronizarNativo(descritor);
     let gravado = true;
     try { await gravarDescritorLateral(deps.invoke, descritor); }
     catch (erro) {
@@ -647,6 +640,10 @@ export function criarLateral(deps) {
       while (entrada.pending.size > MAX_DIALOGOS) entrada.pending.delete(entrada.pending.values().next().value);
     }
     if (pi?.type === 'agent_request_cancelled' && typeof pi.id === 'string') entrada.pending.delete(pi.id);
+    const gravacaoNativa = registrarEventoNativo(descritor, pi);
+    if (gravacaoNativa) {
+      void gravacaoNativa.catch((erro) => deps.registrarChamada('sidechatTurno', `${descritor.id}: ${erro}`));
+    }
     if (pi?.type === 'message_end' && pi.message?.role === 'assistant' && anexarMensagem(descritor, pi.message)) {
       void salvarDescritor(descritor);
     }
@@ -1101,6 +1098,7 @@ export function criarLateral(deps) {
       tradutorLateral.recusar();
       if (!aindaVivo()) return interrompido(true);
       descritor.delivery = {id: promptId, status: 'uncertain', at: agora()};
+      await registrarEntregaNativa(descritor, promptId, 'uncertain');
       await salvarDescritor(descritor);
       emitirLiquidacao(entrada, {uncertain: true});
       return {sent: false, retryable: false, uncertain: true, error: String(/** @type {any} */ (erro)?.message || erro)};
@@ -1116,6 +1114,7 @@ export function criarLateral(deps) {
         entrada.pendingUser = null;
       }
       descritor.delivery = {id: promptId, status: 'refused', at: agora()};
+      await registrarEntregaNativa(descritor, promptId, 'refused');
       await salvarDescritor(descritor);
       return {sent: false, retryable: true, error: `O tutor recusou a mensagem (HTTP ${resposta.status}).`};
     }
@@ -1125,10 +1124,6 @@ export function criarLateral(deps) {
     if (!aindaVivo()) return interrompido(true);
     const messageIdMotor = String(item.id || corpo.id);
     falaUsuario.serverId = messageIdMotor;
-    if (nativo) {
-      nativo.nativeTurns = [...(Array.isArray(nativo.nativeTurns) ? nativo.nativeTurns : []),
-        {user: promptId, messageId: messageIdMotor}].slice(-LOJA_CONVERSA_MAX_TURNOS);
-    }
     entrada.pendingUser = null;
     const liquidada = entrada.settledTurn?.id === promptId ? entrada.settledTurn : null;
     entrada.settledTurn = null;
@@ -1136,6 +1131,30 @@ export function criarLateral(deps) {
       id: promptId, status: liquidada ? (liquidada.uncertain ? 'uncertain' : 'settled') : 'accepted', at: agora(),
     };
     if (incluirContexto) descritor.contextDeliveredKey = contexto.key || '';
+    if (descritor.nativePath) {
+      const nomeNativo = nomeDeCaminhoNativo(descritor.nativePath);
+      const registroNativo = await lerConversaNativa(deps.invoke, nomeNativo).catch(() => null);
+      const base = Array.isArray(registroNativo?.messages) ? registroNativo.messages : (Array.isArray(nativo?.messages) ? nativo.messages : []);
+      const turnos = [...(Array.isArray(registroNativo?.nativeTurns) ? registroNativo.nativeTurns : (Array.isArray(nativo?.nativeTurns) ? nativo.nativeTurns : [])),
+        {user: promptId, messageId: messageIdMotor}].slice(-LOJA_CONVERSA_MAX_TURNOS);
+      const turno = turnoNativoDe(descritor);
+      if (turno) {
+        try {
+          await turno.aceitar({
+            nomeConversa: nomeNativo, id: promptId,
+            fala: {role: 'user', content: [{type: 'text', text: mensagem}], uuid: promptId, serverId: messageIdMotor},
+            turnos, base,
+            importedPrefixLength: Number.isInteger(registroNativo?.importedPrefixLength) ? registroNativo.importedPrefixLength : 0,
+            preview: typeof registroNativo?.preview === 'string' ? registroNativo.preview : '',
+          });
+          const lido = await lerConversaNativa(deps.invoke, nomeNativo).catch(() => null);
+          if (lido) nativos.set(descritor.id, lido);
+        } catch (erro) {
+          deps.registrarChamada('sidechatTurno', `${descritor.id}: ${erro}`);
+        }
+      }
+      if (liquidada) await registrarEntregaNativa(descritor, promptId, liquidada.uncertain ? 'uncertain' : 'settled');
+    }
     await salvarDescritor(descritor);
     return {sent: true, id: descritor.id, engine: 'opencode', streaming: tradutorLateral.ocupado()};
   }
@@ -1420,6 +1439,8 @@ export function criarLateral(deps) {
     suspender: () => {
       let fechados = 0;
       for (const [id, entrada] of [...entradas]) {
+        const turno = turnoNativoDe(entrada.descriptor);
+        if (turno) void turno.flush().catch((erro) => deps.registrarChamada('sidechatTurno', `${entrada.descriptor.id}: ${erro}`));
         marcarInterrompida(entrada);
         /* O settled guardado sai direto, sem transicionar a entrega: um aceite
            órfão continua incerto na retomada, como no host fiel. */

@@ -1065,6 +1065,8 @@ export function criarMetodosTutor(deps) {
         throw new Error(TEXTO_OPENCODE_AUSENTE);
       }
       registrarReal('newSession', 'sessão nova na loja + POST /api/session');
+      await turnoPrincipal.aguardar();
+      turnoPrincipal.reiniciarServico?.();
       await garantirTutor();
       const loja = await lerLojaSessoes(true);
       const anterior = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);

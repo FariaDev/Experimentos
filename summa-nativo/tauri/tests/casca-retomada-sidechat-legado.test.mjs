@@ -234,6 +234,17 @@ globalThis.__TAURI_INTERNALS__ = {
       conversasProprias.set(String(args.nome), String(args.texto));
       return `/tmp/casca-teste-retomada-lateral/conversations/${args.nome}`;
     }
+    if (comando === 'casca_conversa_turno_remover') {
+      const nome = `${String(args.nome || '')}.turn`;
+      if (!conversasProprias.has(nome)) return false;
+      conversasProprias.delete(nome);
+      return true;
+    }
+    if (comando === 'casca_conversa_anexo_gravar') {
+      const rel = `conversations/attachments/${String(args.nome || '').slice(0, -'.json'.length)}/${String(args.anexo || '')}`;
+      if (!conversasProprias.has(rel)) conversasProprias.set(rel, Buffer.from(String(args.base64 || ''), 'base64').toString('base64'));
+      return `/tmp/casca-teste-retomada-lateral/${rel}`;
+    }
     if (comando === 'casca_legado_listar') {
       return [...legadoVirtual.keys()].filter((rel) => rel.startsWith(`${args.pasta}/`)).sort();
     }
@@ -380,6 +391,17 @@ async function montarLateralDireto(opcoes = {}) {
       if (comando === 'casca_conversa_gravar') {
         arquivos.set(`conversations/${args.nome}`, String(args.texto));
         return `/tmp/casca/conversations/${args.nome}`;
+      }
+      if (comando === 'casca_conversa_turno_remover') {
+        const rel = `conversations/${String(args.nome || '')}.turn`;
+        if (!arquivos.has(rel)) return false;
+        arquivos.delete(rel);
+        return true;
+      }
+      if (comando === 'casca_conversa_anexo_gravar') {
+        const rel = `conversations/attachments/${String(args.nome || '').slice(0, -'.json'.length)}/${String(args.anexo || '')}`;
+        if (!arquivos.has(rel)) arquivos.set(rel, Buffer.from(String(args.base64 || ''), 'base64').toString('base64'));
+        return `/tmp/casca/${rel}`;
       }
       if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca/runtime/opencode-workspaces/${args.id}`;
       if (comando === 'casca_mesa_registro') return {command: ['mesa'], environment: {}};

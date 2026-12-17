@@ -184,9 +184,9 @@ export function criarTurnoPrincipal({invoke}) {
     flush() {
       if (!turno) return Promise.resolve();
       const ativo = turno;
-      const messages = ativo.mensagens.slice();
+      const patch = patchDeMensagens(ativo, ativo.mensagens.slice());
       return enfileirar(async () => {
-        await atualizarConversaNativa(invoke, ativo.nomeConversa, {messages});
+        await atualizarConversaNativa(invoke, ativo.nomeConversa, patch);
       });
     },
 

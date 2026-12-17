@@ -92,11 +92,25 @@ function criarAmbiente(base, {legado = {mapping: {}, descriptors: {}}, modelo = 
     }
     if (comando === 'casca_conversa_gravar') {
       const nome = String(args.nome || '');
-      if (!/^(opencode|claude)-[0-9a-f-]{36}\.json$/.test(nome)) throw Error(`nome inválido: ${nome}`);
+      if (!/^(opencode|claude)-[0-9a-f-]{36}\.json(?:\.turn)?$/.test(nome)) throw Error(`nome inválido: ${nome}`);
       fs.mkdirSync(PASTA_CONVERSAS, {recursive: true});
       const arquivo = path.join(PASTA_CONVERSAS, nome);
       fs.writeFileSync(arquivo, String(args.texto));
       return arquivo;
+    }
+    if (comando === 'casca_conversa_anexo_gravar') {
+      const pasta = path.join(PASTA_CONVERSAS, 'attachments', String(args.nome || '').slice(0, -'.json'.length));
+      const alvo = path.join(pasta, String(args.anexo || ''));
+      if (fs.existsSync(alvo)) return alvo;
+      fs.mkdirSync(pasta, {recursive: true});
+      fs.writeFileSync(alvo, Buffer.from(String(args.base64 || ''), 'base64'));
+      return alvo;
+    }
+    if (comando === 'casca_conversa_turno_remover') {
+      const arquivo = path.join(PASTA_CONVERSAS, `${String(args.nome || '')}.turn`);
+      if (!fs.existsSync(arquivo)) return false;
+      fs.unlinkSync(arquivo);
+      return true;
     }
     if (comando === 'casca_lateral_listar') {
       if (!fs.existsSync(PASTA_LATERAIS)) return [];
@@ -190,8 +204,9 @@ test('lateral novo grava um arquivo por chat em sidechats/ e o índice como a fi
   assert.deepEqual(Object.keys(nativo).slice(0, CAMPOS_NATIVO.length), CAMPOS_NATIVO);
   const envio = await lateral.metodos.sidechatPrompt({id, text: 'fala nova no lateral'});
   assert.equal(envio.sent, true, JSON.stringify(envio));
-  const nativoDepois = lerJson(String(descritor.claude));
-  assert.ok(nativoDepois.messages.some((/** @type {any} */ m) => JSON.stringify(m).includes('fala nova no lateral')));
+  const ladoTurno = lerJson(`${String(descritor.claude)}.turn`);
+  assert.ok(ladoTurno.pendingMessages.some((/** @type {any} */ m) => JSON.stringify(m).includes('fala nova no lateral')),
+    'fala aceita fica no sidecar .turn até o fim do turno (conversation-turn.cjs:207-218)');
   await lateral.metodos.sidechatSave({id, draft: 'rascunho fiel'});
   assert.equal(lerJson(arquivo).draft, 'rascunho fiel');
   assert.equal(fs.readFileSync(indice, 'utf8'), textoIndice, 'salvar descritor não reescreve o índice');
