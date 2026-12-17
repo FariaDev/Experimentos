@@ -58,6 +58,7 @@ globalThis.__TAURI_INTERNALS__ = {
       return {name: nomeBase(args.caminho), path: `${args.caminho}-real`};
     }
     if (comando === 'casca_escolher') return {caminho: escolhaCaminho, nativo: true};
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-r4/runtime/opencode-workspaces/${args.id}`;
     return undefined;
   },
 };
@@ -190,8 +191,9 @@ function tutorParaTeste(autorizarImpl) {
       compactando: () => false,
     },
     emitirParaRenderer: () => {},
-    invoke: async (/** @type {string} */ comando) => {
+    invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
       if (comando === 'casca_mesa_registro') return {cwd: '/tmp', command: 'mesa', environment: {}};
+      if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-r4/runtime/opencode-workspaces/${args.id}`;
       return undefined;
     },
     tutorBinario: () => '',

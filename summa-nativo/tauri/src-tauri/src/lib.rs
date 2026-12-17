@@ -1855,6 +1855,7 @@ pub fn run() {
             tutor::casca_tutor_sse_abrir,
             tutor::casca_tutor_sse_fechar,
             tutor::casca_tutor_perfil,
+            tutor::casca_tutor_pasta_conversa,
             mesa::casca_mesa_registro,
             mesa::casca_mesa_responder,
             impressao::casca_mesa_imprimir,

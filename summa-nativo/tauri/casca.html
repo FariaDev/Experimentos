@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iv7VqzhL2yXkqbduirv0AamUbTcppMdz1DyRlAuTQxo=' 'wasm-unsafe-eval' 'sha256-iv7VqzhL2yXkqbduirv0AamUbTcppMdz1DyRlAuTQxo=' 'sha256-iv7VqzhL2yXkqbduirv0AamUbTcppMdz1DyRlAuTQxo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-n9L0LIcjNQVTQEfpFuplwox5WJvCtuIH71MnziILmFA=' 'wasm-unsafe-eval' 'sha256-n9L0LIcjNQVTQEfpFuplwox5WJvCtuIH71MnziILmFA=' 'sha256-n9L0LIcjNQVTQEfpFuplwox5WJvCtuIH71MnziILmFA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -16129,7 +16129,7 @@ function refsLimpasLateral(raw, t) {
  *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>,
  *   garantirTutor: () => Promise<void>, tutorLigado: () => boolean,
  *   registrarReal: (n: string, d?: unknown) => void, registrarChamada: (n: string, d?: unknown) => void,
- *   stubNomeado: (n: string) => any, dirCasca: () => string,
+ *   stubNomeado: (n: string) => any,
  *   sessaoPrincipal: () => {id: string, path: string, courseId: string},
  *   historicoPrincipal: (serverId: string) => Promise<Array<Record<string, any>>>,
  *   estudoAtual: () => {title: string, xopp: string}, estudoDesligado: () => boolean,
@@ -16229,8 +16229,10 @@ function criarLateral(deps) {
   async function adotarLateralLegado(descritorLegado) {
     await carregarLoja();
     const ses = String(descritorLegado.retomadaLegada?.nativeSessionId || '');
+    const registroId = String(descritorLegado.retomadaLegada?.registroId || '');
     /** @type {any} */
-    const adotado = {...descritorLegado, serverId: ses, legadoRaiz: String(descritorLegado.retomadaLegada?.token || '')};
+    const adotado = {...descritorLegado, serverId: ses, legadoRaiz: String(descritorLegado.retomadaLegada?.token || ''),
+      ...(registroId ? {registroId} : {})};
     delete adotado.legado;
     delete adotado.retomadaLegada;
     const modeloNativo = descritorLegado.retomadaLegada?.model;
@@ -16449,8 +16451,11 @@ function criarLateral(deps) {
       }
     }
     if (!sessoesProntas.has(descritor.serverId)) {
+      /* Pasta própria do lateral (`prepareSide`, `tutor-engine-host.cjs:251`):
+         o id é o do registro do lateral (o `registroId` do nativo adotado da
+         1.5.3, ou o próprio `sc-<uuid>`). */
       const criada = await deps.tutorHttp('POST', '/api/session', {
-        id: descritor.serverId, location: {directory: deps.dirCasca()},
+        id: descritor.serverId, title: tituloSessaoServidorTutor(), location: {directory: await pastaDaConversa(deps.invoke, descritor)},
       });
       if (criada.status !== 200 && criada.status !== 201) {
         throw Error(`A sessão lateral foi recusada (HTTP ${criada.status}).`);
@@ -18749,6 +18754,26 @@ function partesDeImagem(payload) {
 }
 
 /**
+ * A pasta própria da conversa (`<runtime>/opencode-workspaces/<id do
+ * registro>`), criada pelo comando Rust no mesmo momento da fiel
+ * (`prepareNative`/`prepareSide`, `tutor-engine-host.cjs:230,251`): o id é o
+ * do registro da conversa (`registroId`; entrada antiga da loja sem o campo
+ * usa o próprio `id`). Devolve o caminho mandado em `location.directory` do
+ * `POST /api/session`.
+ * @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
+ * @param {{id?: string, registroId?: string} | null | undefined} descricao
+ * @returns {Promise<string>}
+ */
+async function pastaDaConversa(invoke, descricao) {
+  const idRegistro = String(descricao?.registroId || descricao?.id || '');
+  const pasta = await invoke('casca_tutor_pasta_conversa', {id: idRegistro});
+  if (typeof pasta !== 'string' || !pasta) {
+    throw Error(`pasta da conversa: recebido ${JSON.stringify(pasta)} do comando casca_tutor_pasta_conversa para o registro ${JSON.stringify(idRegistro)}; esperado o caminho da pasta da conversa.`);
+  }
+  return pasta;
+}
+
+/**
  * Métodos `desk.*` do tutor fake (B.3) para espalhar no objeto do shim:
  * cada um só é real com o fake ligado; desligado, devolve o stub nomeado
  * do caminho B.1/B.2. O estado e o transporte moram no shim (dependências
@@ -18766,7 +18791,7 @@ function partesDeImagem(payload) {
  *   geracaoServe?: () => number,
  *   tutorReal?: () => boolean,
  *   invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
- *   tutorBinario: () => string, dirCasca: () => string,
+ *   tutorBinario: () => string,
  *   instrucoesFatos?: () => Record<string, unknown>,
  *   sessaoAtualTutor: () => Promise<any>, trocarSessaoAtual: (descritor: any) => void,
  *   capasDeSessao: (descritor: any) => any,
@@ -18869,9 +18894,15 @@ function criarMetodosTutor(deps) {
        1.5.3 — "Conversa N" era nome inventado do porte. */
     const criadaEm = new Date();
     const label = rotuloDataHoraTutor(criadaEm);
+    /* O registro da conversa tem id próprio, como o descritor da fiel
+       (`createNativeConversation`): a pasta da conversa é
+       `runtime/opencode-workspaces/<registroId>`, não o `ses_` que o
+       servidor cunha depois do POST. */
+    const registroId = globalThis.crypto.randomUUID();
     let id = `ses_local_${loja.counter + 1}`;
     if (deps.tutorReal?.()) {
-      const criada = await tutorHttp('POST', '/api/session', {title: tituloSessaoServidorTutor(), location: {directory: deps.dirCasca()}});
+      const pasta = await pastaDaConversa(invoke, {registroId});
+      const criada = await tutorHttp('POST', '/api/session', {title: tituloSessaoServidorTutor(), location: {directory: pasta}});
       id = criada.payload?.data?.id ?? criada.payload?.id ?? '';
       if (criada.status < 200 || criada.status >= 300 || typeof id !== 'string' || !/^ses[A-Za-z0-9_-]{1,80}$/.test(id)) {
         throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
@@ -18879,7 +18910,7 @@ function criarMetodosTutor(deps) {
     }
     loja.counter += 1;
     return {id, path: `tutor/${id}`, label, preview: '', started: criadaEm.getTime(),
-      engine: 'opencode', origin: 'mesa', model: '', instruida: false};
+      engine: 'opencode', origin: 'mesa', model: '', instruida: false, registroId};
   }
 
   /** Garante a sessão corrente no servidor e a devolve com as mensagens. */
@@ -18895,7 +18926,7 @@ function criarMetodosTutor(deps) {
     }
     if (!criadaNoServe) {
       const criada = await tutorHttp('POST', '/api/session', {
-        id: descricao.id, location: {directory: deps.dirCasca()},
+        id: descricao.id, title: tituloSessaoServidorTutor(), location: {directory: await pastaDaConversa(invoke, descricao)},
       });
       if (criada.status !== 200) throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
     }
@@ -19216,7 +19247,9 @@ function criarMetodosTutor(deps) {
       const rodadaId = opcoes && typeof opcoes === 'object' && typeof opcoes.roundExamId === 'string' ? opcoes.roundExamId : '';
       if (rodadaId && typeof deps.abrirRodadaProva === 'function') await deps.abrirRodadaProva(rodadaId);
       if (!deps.tutorReal?.()) {
-        await tutorHttp('POST', '/api/session', {id: descricao.id, location: {directory: deps.dirCasca()}});
+        await tutorHttp('POST', '/api/session', {
+          id: descricao.id, title: tituloSessaoServidorTutor(), location: {directory: await pastaDaConversa(invoke, descricao)},
+        });
       }
       if (descricao.digest) {
         await tutorHttp('PUT', `/api/experimental/session/${encodeURIComponent(descricao.id)}/instructions/entries/a-carry`, {value: descricao.digest}).catch(() => null);
@@ -19252,7 +19285,9 @@ function criarMetodosTutor(deps) {
       loja.current = descricao.id;
       await gravarLojaSessoes(loja);
       deps.trocarSessaoAtual(descritorPublico(descricao));
-      await tutorHttp('POST', '/api/session', {id: descricao.id, location: {directory: deps.dirCasca()}});
+      await tutorHttp('POST', '/api/session', {
+        id: descricao.id, title: tituloSessaoServidorTutor(), location: {directory: await pastaDaConversa(invoke, descricao)},
+      });
       const modelos = await lerCatalogoTutor().catch(() => []);
       await selecaoCorrenteTutor(modelos).catch(() => null);
       const mensagens = await historicoParaTela(await historicoConvertido(descricao.id), descricao.path);
@@ -19286,7 +19321,7 @@ function criarMetodosTutor(deps) {
          após o boot — sessão só retomada da loja local — lê 404 e o
          diálogo de salvar nunca abre. */
       await tutorHttp('POST', '/api/session', {
-        id: descricao.id, location: {directory: deps.dirCasca()},
+        id: descricao.id, title: tituloSessaoServidorTutor(), location: {directory: await pastaDaConversa(invoke, descricao)},
       }).catch(() => null);
       const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(descricao.id)}/message?limit=100`).catch(() => null);
       if (!resposta || resposta.status !== 200) {
@@ -20853,7 +20888,7 @@ function relativoDeToken(token) {
  * @param {{invoke: (comando: string, args?: Record<string, unknown>) => Promise<any>,
  *   registrar?: (nome: string, detalhe: unknown) => void}} deps
  * @returns {{listarConversas: () => Promise<LinhaLegada[]>,
- *   abrirConversa: (token: string) => Promise<{engine: string, courseId: string, messages: Record<string, any>[], invalid: boolean, uncertain: boolean, nativeSessionId: string, nativeEstablished: boolean, model: string, started: number, preview: string, mensagensBase: Record<string, any>[]}>,
+ *   abrirConversa: (token: string) => Promise<{engine: string, courseId: string, id: string, messages: Record<string, any>[], invalid: boolean, uncertain: boolean, nativeSessionId: string, nativeEstablished: boolean, model: string, started: number, preview: string, mensagensBase: Record<string, any>[]}>,
  *   listarLateral: () => Promise<{mapping: Record<string, string>, descriptors: Record<string, Record<string, any>>}>,
  *   listarAtividades: () => Promise<{items: Record<string, any>[], states: Record<string, any>}>}}
  */
@@ -21027,7 +21062,7 @@ function criarLeitorLegado(deps) {
         const linha = rows.find((r) => r.rel === rel);
         const pi = analisarConversaPi(await lerTexto(rel));
         return {
-          engine: 'pi', courseId: linha?.courseId || '', messages: pi.messages,
+          engine: 'pi', courseId: linha?.courseId || '', id: '', messages: pi.messages,
           invalid: false, uncertain: false, nativeSessionId: '', nativeEstablished: false,
           model: '', started: linha?.started || pi.started || 0,
           preview: linha?.preview || pi.preview || '', mensagensBase: pi.messages,
@@ -21038,7 +21073,7 @@ function criarLeitorLegado(deps) {
         const rows = await listarConversas();
         const linha = rows.find((r) => r.rel === rel);
         return {
-          engine: nativo[1], courseId: linha?.courseId || '', messages: [],
+          engine: nativo[1], courseId: linha?.courseId || '', id: '', messages: [],
           invalid: true, uncertain: false, nativeSessionId: '', nativeEstablished: false,
           model: '', started: linha?.started || 0, preview: linha?.preview || '', mensagensBase: [],
         };
@@ -21049,7 +21084,11 @@ function criarLeitorLegado(deps) {
       const mensagensBase = normalizarMensagensLegadas(registro.messages || []);
       const mensagens = await resolverAnexos(mensagensBase, rel);
       return {
-        engine: nativo[1], courseId: textoLegado(registro.courseId), messages: mensagens,
+        engine: nativo[1], courseId: textoLegado(registro.courseId),
+        /* O `record.id` fiel do descritor legado (UUID): chave da pasta da
+           conversa em `opencode-workspaces/<uuid>`. */
+        id: typeof registro.id === 'string' ? registro.id : '',
+        messages: mensagens,
         invalid: false, uncertain: ehObjetoLegado(registro.delivery) && registro.delivery.status === 'uncertain',
         nativeSessionId: typeof registro.nativeSessionId === 'string' ? registro.nativeSessionId : '',
         nativeEstablished: registro.nativeEstablished === true,
@@ -21110,6 +21149,7 @@ function criarLeitorLegado(deps) {
               retomadaLegada = {
                 nativeSessionId: textoLegado(registroNativo.nativeSessionId),
                 model: textoLegado(registroNativo.model), token: tokenDeRelativo(relNativo),
+                registroId: typeof registroNativo.id === 'string' ? registroNativo.id : '',
               };
             }
           }
@@ -27769,6 +27809,10 @@ async function adotarConversaLegadaOpencode(token, dados) {
      reabertura encontra a entrada já cunhada em vez de cunhar outra. */
   let entrada = (ses ? loja.sessions.find((/** @type {any} */ s) => s?.id === ses) : null)
     || loja.sessions.find((/** @type {any} */ s) => s?.legadoRaiz === token) || null;
+  /* O `record.id` da fiel para esta conversa é o UUID do descritor legado
+     (`conversations/opencode-<uuid>.json`): a pasta da conversa é a mesma
+     que a 1.5.3 usa (`opencode-workspaces/<uuid>`), não o `ses_` nem o token. */
+  const registroId = typeof dados.id === 'string' && dados.id ? dados.id : '';
   if (!entrada) {
     /* Id cunhado no padrão das sessões próprias (o servidor fiel cunharia o
        dele no POST sem id; aqui o `POST {id}` do porte garante o mesmo). */
@@ -27781,11 +27825,13 @@ async function adotarConversaLegadaOpencode(token, dados) {
       engine: 'opencode', origin: 'mesa', model: String(dados.model || ''),
       courseId: String(dados.courseId || '') || 'curso-b1',
       instruida: false, legadoRaiz: token,
+      ...(registroId ? {registroId} : {}),
       mensagensLegadas: Array.isArray(dados.messages) ? dados.messages : [],
     };
     loja.sessions.push(entrada);
   } else {
     entrada.legadoRaiz = token;
+    if (!entrada.registroId && registroId) entrada.registroId = registroId;
     if (typeof dados.courseId === 'string' && dados.courseId) entrada.courseId = dados.courseId;
     if (!Array.isArray(entrada.mensagensLegadas) || !entrada.mensagensLegadas.length) {
       entrada.mensagensLegadas = Array.isArray(dados.messages) ? dados.messages : [];
@@ -27818,19 +27864,21 @@ async function adotarConversaLegadaOpencode(token, dados) {
 /**
  * Garante o `ses_` no servidor do porte, como o `admitSession` fiel: achou →
  * reaproveita; não achou → `POST /api/session` com o mesmo id (o servidor
- * novo recria a sessão vazia com esse id).
- * @param {string} ses @returns {Promise<boolean>}
+ * novo recria a sessão vazia com esse id). A pasta da conversa é criada
+ * antes, como o `prepareNative` fiel (`tutor-engine-host.cjs:230`).
+ * @param {string} ses @param {any} entrada registro adotado na loja @returns {Promise<boolean>}
  */
-async function garantirSessaoLegadaNoServidor(ses) {
+async function garantirSessaoLegadaNoServidor(ses, entrada) {
   try {
     await garantirTutor();
+    const pasta = await pastaDaConversa(invoke, entrada);
     const achada = await tutorHttp('GET', `/api/session/${encodeURIComponent(ses)}`);
     if (achada.status >= 200 && achada.status < 300) {
       registrarReal('retomadaLegada', `${ses} já está no servidor do porte`);
       return true;
     }
     registrarReal('retomadaLegada', `${ses} ausente no servidor (HTTP ${achada.status}); recriando com o mesmo id`);
-    const criada = await tutorHttp('POST', '/api/session', {id: ses, location: {directory: String(configCasca?.dir || '')}});
+    const criada = await tutorHttp('POST', '/api/session', {id: ses, title: tituloSessaoServidorTutor(), location: {directory: pasta}});
     if (criada.status >= 200 && criada.status < 300) return true;
     registrarChamada('retomadaLegada', `${ses} não recriado no servidor (HTTP ${criada.status})`);
     return false;
@@ -27906,7 +27954,7 @@ async function abrirLegado(token, courseIdHint = '') {
       preview: entrada.preview, at: entrada.started, started: entrada.started,
       engine: 'opencode', origin: 'mesa', model: entrada.model || '',
     });
-    if (tutorLigado()) await garantirSessaoLegadaNoServidor(sesLegado);
+    if (tutorLigado()) await garantirSessaoLegadaNoServidor(sesLegado, entrada);
   }
   escopoLegadoVar = {
     token, courseId: destino || cursoAtualB7().id, engine: dados.engine,

@@ -41,6 +41,7 @@ async function carregarBootLivre({sufixo, tutorLigado}) {
       if (comando === 'casca_estudo_ler') return null;
       if (comando === 'casca_estudo_gravar') return null;
       if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
+      if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-boot-${sufixo}/runtime/opencode-workspaces/${args.id}`;
       return undefined;
     },
   };

@@ -183,6 +183,7 @@ globalThis.__TAURI_INTERNALS__ = {
     }
     if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
     if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-retomada/runtime/opencode-workspaces/${args.id}`;
     if (comando === 'casca_tutor_http') return tutorHttpFake(String(args.metodo || ''), String(args.rota || ''), args.corpo ?? null);
     if (comando === 'casca_estudo_ler') return estudoVirtual.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { estudoVirtual.set(args.nome, args.texto); return undefined; }

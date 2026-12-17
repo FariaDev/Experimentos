@@ -1,6 +1,6 @@
 // @ts-check
-import {criarTradutorTutor, idDoFioDeMensagem} from './tutor-fake.mjs';
-import {TEXTO_OPENCODE_AUSENTE} from './apoio-shim.mjs';
+import {criarTradutorTutor, idDoFioDeMensagem, tituloSessaoServidorTutor} from './tutor-fake.mjs';
+import {TEXTO_OPENCODE_AUSENTE, pastaDaConversa} from './apoio-shim.mjs';
 
 /* Chat lateral do porte (B.11 fatia 5): o manager da 1.5.3
    (`desk/sidechat-manager.cjs` + `desk/sidechat-store.cjs` +
@@ -206,7 +206,7 @@ export function refsLimpasLateral(raw, t) {
  *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>,
  *   garantirTutor: () => Promise<void>, tutorLigado: () => boolean,
  *   registrarReal: (n: string, d?: unknown) => void, registrarChamada: (n: string, d?: unknown) => void,
- *   stubNomeado: (n: string) => any, dirCasca: () => string,
+ *   stubNomeado: (n: string) => any,
  *   sessaoPrincipal: () => {id: string, path: string, courseId: string},
  *   historicoPrincipal: (serverId: string) => Promise<Array<Record<string, any>>>,
  *   estudoAtual: () => {title: string, xopp: string}, estudoDesligado: () => boolean,
@@ -306,8 +306,10 @@ export function criarLateral(deps) {
   async function adotarLateralLegado(descritorLegado) {
     await carregarLoja();
     const ses = String(descritorLegado.retomadaLegada?.nativeSessionId || '');
+    const registroId = String(descritorLegado.retomadaLegada?.registroId || '');
     /** @type {any} */
-    const adotado = {...descritorLegado, serverId: ses, legadoRaiz: String(descritorLegado.retomadaLegada?.token || '')};
+    const adotado = {...descritorLegado, serverId: ses, legadoRaiz: String(descritorLegado.retomadaLegada?.token || ''),
+      ...(registroId ? {registroId} : {})};
     delete adotado.legado;
     delete adotado.retomadaLegada;
     const modeloNativo = descritorLegado.retomadaLegada?.model;
@@ -526,8 +528,11 @@ export function criarLateral(deps) {
       }
     }
     if (!sessoesProntas.has(descritor.serverId)) {
+      /* Pasta própria do lateral (`prepareSide`, `tutor-engine-host.cjs:251`):
+         o id é o do registro do lateral (o `registroId` do nativo adotado da
+         1.5.3, ou o próprio `sc-<uuid>`). */
       const criada = await deps.tutorHttp('POST', '/api/session', {
-        id: descritor.serverId, location: {directory: deps.dirCasca()},
+        id: descritor.serverId, title: tituloSessaoServidorTutor(), location: {directory: await pastaDaConversa(deps.invoke, descritor)},
       });
       if (criada.status !== 200 && criada.status !== 201) {
         throw Error(`A sessão lateral foi recusada (HTTP ${criada.status}).`);

@@ -10,9 +10,9 @@
    isola nas provas — comandos casca_* no Rust); o PDF
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
-import {TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, proximoPassoRolagem} from './apoio-shim.mjs';
+import {TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, pastaDaConversa, proximoPassoRolagem} from './apoio-shim.mjs';
 import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
-import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, usoDeContexto} from './tutor-fake.mjs';
+import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, tituloSessaoServidorTutor, usoDeContexto} from './tutor-fake.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
 /* B.11 fatia 19: sessões e materiais da aba Livre (espelho dos hosts
@@ -5050,6 +5050,10 @@ async function adotarConversaLegadaOpencode(token, dados) {
      reabertura encontra a entrada já cunhada em vez de cunhar outra. */
   let entrada = (ses ? loja.sessions.find((/** @type {any} */ s) => s?.id === ses) : null)
     || loja.sessions.find((/** @type {any} */ s) => s?.legadoRaiz === token) || null;
+  /* O `record.id` da fiel para esta conversa é o UUID do descritor legado
+     (`conversations/opencode-<uuid>.json`): a pasta da conversa é a mesma
+     que a 1.5.3 usa (`opencode-workspaces/<uuid>`), não o `ses_` nem o token. */
+  const registroId = typeof dados.id === 'string' && dados.id ? dados.id : '';
   if (!entrada) {
     /* Id cunhado no padrão das sessões próprias (o servidor fiel cunharia o
        dele no POST sem id; aqui o `POST {id}` do porte garante o mesmo). */
@@ -5062,11 +5066,13 @@ async function adotarConversaLegadaOpencode(token, dados) {
       engine: 'opencode', origin: 'mesa', model: String(dados.model || ''),
       courseId: String(dados.courseId || '') || 'curso-b1',
       instruida: false, legadoRaiz: token,
+      ...(registroId ? {registroId} : {}),
       mensagensLegadas: Array.isArray(dados.messages) ? dados.messages : [],
     };
     loja.sessions.push(entrada);
   } else {
     entrada.legadoRaiz = token;
+    if (!entrada.registroId && registroId) entrada.registroId = registroId;
     if (typeof dados.courseId === 'string' && dados.courseId) entrada.courseId = dados.courseId;
     if (!Array.isArray(entrada.mensagensLegadas) || !entrada.mensagensLegadas.length) {
       entrada.mensagensLegadas = Array.isArray(dados.messages) ? dados.messages : [];
@@ -5099,19 +5105,21 @@ async function adotarConversaLegadaOpencode(token, dados) {
 /**
  * Garante o `ses_` no servidor do porte, como o `admitSession` fiel: achou →
  * reaproveita; não achou → `POST /api/session` com o mesmo id (o servidor
- * novo recria a sessão vazia com esse id).
- * @param {string} ses @returns {Promise<boolean>}
+ * novo recria a sessão vazia com esse id). A pasta da conversa é criada
+ * antes, como o `prepareNative` fiel (`tutor-engine-host.cjs:230`).
+ * @param {string} ses @param {any} entrada registro adotado na loja @returns {Promise<boolean>}
  */
-async function garantirSessaoLegadaNoServidor(ses) {
+async function garantirSessaoLegadaNoServidor(ses, entrada) {
   try {
     await garantirTutor();
+    const pasta = await pastaDaConversa(invoke, entrada);
     const achada = await tutorHttp('GET', `/api/session/${encodeURIComponent(ses)}`);
     if (achada.status >= 200 && achada.status < 300) {
       registrarReal('retomadaLegada', `${ses} já está no servidor do porte`);
       return true;
     }
     registrarReal('retomadaLegada', `${ses} ausente no servidor (HTTP ${achada.status}); recriando com o mesmo id`);
-    const criada = await tutorHttp('POST', '/api/session', {id: ses, location: {directory: String(configCasca?.dir || '')}});
+    const criada = await tutorHttp('POST', '/api/session', {id: ses, title: tituloSessaoServidorTutor(), location: {directory: pasta}});
     if (criada.status >= 200 && criada.status < 300) return true;
     registrarChamada('retomadaLegada', `${ses} não recriado no servidor (HTTP ${criada.status})`);
     return false;
@@ -5187,7 +5195,7 @@ async function abrirLegado(token, courseIdHint = '') {
       preview: entrada.preview, at: entrada.started, started: entrada.started,
       engine: 'opencode', origin: 'mesa', model: entrada.model || '',
     });
-    if (tutorLigado()) await garantirSessaoLegadaNoServidor(sesLegado);
+    if (tutorLigado()) await garantirSessaoLegadaNoServidor(sesLegado, entrada);
   }
   escopoLegadoVar = {
     token, courseId: destino || cursoAtualB7().id, engine: dados.engine,

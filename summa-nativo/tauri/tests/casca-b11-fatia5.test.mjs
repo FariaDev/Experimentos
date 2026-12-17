@@ -159,6 +159,7 @@ function montarLateral(cenario = {}) {
       arquivos.set(String(args.nome), String(args.texto));
       return null;
     }
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca/runtime/opencode-workspaces/${args.id}`;
     return null;
   };
   const tutorHttp = async (metodo, rota, corpo) => {

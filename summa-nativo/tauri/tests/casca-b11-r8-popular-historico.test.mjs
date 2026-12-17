@@ -51,6 +51,7 @@ class InvokeRegistroFake {
     this.comandos.push([comando, args]);
     if (comando === 'casca_estudo_ler') return this.loja.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { this.loja.set(args.nome, args.texto); return undefined; }
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-r8/runtime/opencode-workspaces/${args.id}`;
     if (comando === 'casca_midia_historico_gravar') {
       if (this.falharGravar) throw this.falharGravar;
       const entradas = JSON.parse(args.entradasJson);

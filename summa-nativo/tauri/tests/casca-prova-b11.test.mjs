@@ -22,6 +22,7 @@ function criarMundoIntegracao() {
   const invoke = async (/** @type {string} */ comando, /** @type {Record<string, any>} */ args = {}) => {
     if (comando === 'casca_estudo_ler') return loja.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { loja.set(args.nome, args.texto); return null; }
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-prova/runtime/opencode-workspaces/${args.id}`;
     return null;
   };
   /** @type {string[]} */

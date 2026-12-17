@@ -46,6 +46,7 @@ globalThis.__TAURI_INTERNALS__ = {
     }
     if (comando === 'casca_menu_atualizar') return 6;
     if (comando === 'emitir_evento') return undefined;
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-r10/runtime/opencode-workspaces/${args.id}`;
     return undefined;
   },
 };
@@ -177,6 +178,7 @@ test('R10 loja de sessões: newSession com a loja falhando conta no watchdog e n
         lojaJson = args.texto;
         return undefined;
       }
+      if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-r10/runtime/opencode-workspaces/${args.id}`;
       return undefined;
     },
     registrarFalhaGravacao: (origem) => { falhas.push(origem); },

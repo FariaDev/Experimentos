@@ -28,6 +28,7 @@ function montarLoja() {
       arquivos.set(String(args.nome), String(args.texto));
       return null;
     }
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca/runtime/opencode-workspaces/${args.id}`;
     return null;
   };
   return {arquivos, invoke};
@@ -111,7 +112,10 @@ function montarSuperficies(recusaRodada) {
     metaTutor: () => ({}),
     tradutorTutor: {ocupado: () => false, aguardarAceite: () => {}, recusar: () => {}, abrirTurno: () => {}},
     emitirParaRenderer: () => {},
-    invoke: async () => null,
+    invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
+      if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca/runtime/opencode-workspaces/${args.id}`;
+      return null;
+    },
     tutorBinario: () => '',
     dirCasca: () => '/tmp/casca',
     sessaoAtualTutor: async () => ({id: 'ses_local_1', path: 'tutor/ses_local_1'}),

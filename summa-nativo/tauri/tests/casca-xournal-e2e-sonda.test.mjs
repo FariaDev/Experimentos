@@ -64,6 +64,7 @@ function tutorComCaptura(disponivel) {
     invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
       if (comando === 'casca_estudo_ler') return lojaJson;
       if (comando === 'casca_estudo_gravar') { lojaJson = args.texto; return undefined; }
+      if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-xournal-e2e/runtime/opencode-workspaces/${args.id}`;
       return undefined;
     },
     tutorBinario: () => '',
@@ -119,6 +120,7 @@ test('connect simultâneo compartilha o voo: uma sessão só, mesmo conversation
     invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
       if (comando === 'casca_estudo_ler') return lojaJson;
       if (comando === 'casca_estudo_gravar') { lojaJson = args.texto; return undefined; }
+      if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-concorrente/runtime/opencode-workspaces/${args.id}`;
       return undefined;
     },
     tutorBinario: () => '',

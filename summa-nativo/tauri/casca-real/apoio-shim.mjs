@@ -366,6 +366,26 @@ function partesDeImagem(payload) {
 }
 
 /**
+ * A pasta própria da conversa (`<runtime>/opencode-workspaces/<id do
+ * registro>`), criada pelo comando Rust no mesmo momento da fiel
+ * (`prepareNative`/`prepareSide`, `tutor-engine-host.cjs:230,251`): o id é o
+ * do registro da conversa (`registroId`; entrada antiga da loja sem o campo
+ * usa o próprio `id`). Devolve o caminho mandado em `location.directory` do
+ * `POST /api/session`.
+ * @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
+ * @param {{id?: string, registroId?: string} | null | undefined} descricao
+ * @returns {Promise<string>}
+ */
+export async function pastaDaConversa(invoke, descricao) {
+  const idRegistro = String(descricao?.registroId || descricao?.id || '');
+  const pasta = await invoke('casca_tutor_pasta_conversa', {id: idRegistro});
+  if (typeof pasta !== 'string' || !pasta) {
+    throw Error(`pasta da conversa: recebido ${JSON.stringify(pasta)} do comando casca_tutor_pasta_conversa para o registro ${JSON.stringify(idRegistro)}; esperado o caminho da pasta da conversa.`);
+  }
+  return pasta;
+}
+
+/**
  * Métodos `desk.*` do tutor fake (B.3) para espalhar no objeto do shim:
  * cada um só é real com o fake ligado; desligado, devolve o stub nomeado
  * do caminho B.1/B.2. O estado e o transporte moram no shim (dependências
@@ -383,7 +403,7 @@ function partesDeImagem(payload) {
  *   geracaoServe?: () => number,
  *   tutorReal?: () => boolean,
  *   invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
- *   tutorBinario: () => string, dirCasca: () => string,
+ *   tutorBinario: () => string,
  *   instrucoesFatos?: () => Record<string, unknown>,
  *   sessaoAtualTutor: () => Promise<any>, trocarSessaoAtual: (descritor: any) => void,
  *   capasDeSessao: (descritor: any) => any,
@@ -486,9 +506,15 @@ export function criarMetodosTutor(deps) {
        1.5.3 — "Conversa N" era nome inventado do porte. */
     const criadaEm = new Date();
     const label = rotuloDataHoraTutor(criadaEm);
+    /* O registro da conversa tem id próprio, como o descritor da fiel
+       (`createNativeConversation`): a pasta da conversa é
+       `runtime/opencode-workspaces/<registroId>`, não o `ses_` que o
+       servidor cunha depois do POST. */
+    const registroId = globalThis.crypto.randomUUID();
     let id = `ses_local_${loja.counter + 1}`;
     if (deps.tutorReal?.()) {
-      const criada = await tutorHttp('POST', '/api/session', {title: tituloSessaoServidorTutor(), location: {directory: deps.dirCasca()}});
+      const pasta = await pastaDaConversa(invoke, {registroId});
+      const criada = await tutorHttp('POST', '/api/session', {title: tituloSessaoServidorTutor(), location: {directory: pasta}});
       id = criada.payload?.data?.id ?? criada.payload?.id ?? '';
       if (criada.status < 200 || criada.status >= 300 || typeof id !== 'string' || !/^ses[A-Za-z0-9_-]{1,80}$/.test(id)) {
         throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
@@ -496,7 +522,7 @@ export function criarMetodosTutor(deps) {
     }
     loja.counter += 1;
     return {id, path: `tutor/${id}`, label, preview: '', started: criadaEm.getTime(),
-      engine: 'opencode', origin: 'mesa', model: '', instruida: false};
+      engine: 'opencode', origin: 'mesa', model: '', instruida: false, registroId};
   }
 
   /** Garante a sessão corrente no servidor e a devolve com as mensagens. */
@@ -512,7 +538,7 @@ export function criarMetodosTutor(deps) {
     }
     if (!criadaNoServe) {
       const criada = await tutorHttp('POST', '/api/session', {
-        id: descricao.id, location: {directory: deps.dirCasca()},
+        id: descricao.id, title: tituloSessaoServidorTutor(), location: {directory: await pastaDaConversa(invoke, descricao)},
       });
       if (criada.status !== 200) throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
     }
@@ -833,7 +859,9 @@ export function criarMetodosTutor(deps) {
       const rodadaId = opcoes && typeof opcoes === 'object' && typeof opcoes.roundExamId === 'string' ? opcoes.roundExamId : '';
       if (rodadaId && typeof deps.abrirRodadaProva === 'function') await deps.abrirRodadaProva(rodadaId);
       if (!deps.tutorReal?.()) {
-        await tutorHttp('POST', '/api/session', {id: descricao.id, location: {directory: deps.dirCasca()}});
+        await tutorHttp('POST', '/api/session', {
+          id: descricao.id, title: tituloSessaoServidorTutor(), location: {directory: await pastaDaConversa(invoke, descricao)},
+        });
       }
       if (descricao.digest) {
         await tutorHttp('PUT', `/api/experimental/session/${encodeURIComponent(descricao.id)}/instructions/entries/a-carry`, {value: descricao.digest}).catch(() => null);
@@ -869,7 +897,9 @@ export function criarMetodosTutor(deps) {
       loja.current = descricao.id;
       await gravarLojaSessoes(loja);
       deps.trocarSessaoAtual(descritorPublico(descricao));
-      await tutorHttp('POST', '/api/session', {id: descricao.id, location: {directory: deps.dirCasca()}});
+      await tutorHttp('POST', '/api/session', {
+        id: descricao.id, title: tituloSessaoServidorTutor(), location: {directory: await pastaDaConversa(invoke, descricao)},
+      });
       const modelos = await lerCatalogoTutor().catch(() => []);
       await selecaoCorrenteTutor(modelos).catch(() => null);
       const mensagens = await historicoParaTela(await historicoConvertido(descricao.id), descricao.path);
@@ -903,7 +933,7 @@ export function criarMetodosTutor(deps) {
          após o boot — sessão só retomada da loja local — lê 404 e o
          diálogo de salvar nunca abre. */
       await tutorHttp('POST', '/api/session', {
-        id: descricao.id, location: {directory: deps.dirCasca()},
+        id: descricao.id, title: tituloSessaoServidorTutor(), location: {directory: await pastaDaConversa(invoke, descricao)},
       }).catch(() => null);
       const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(descricao.id)}/message?limit=100`).catch(() => null);
       if (!resposta || resposta.status !== 200) {

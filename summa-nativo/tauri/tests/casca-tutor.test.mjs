@@ -206,6 +206,7 @@ globalThis.__TAURI_INTERNALS__ = {
       return {dir: '/tmp/casca-teste-b3', estadoJson: null, pdf: null, medir: false, tutorFake: true, tutorBinario: '/fake/opencode'};
     }
     if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-b3/runtime/opencode-workspaces/${args.id}`;
     if (comando === 'casca_estudo_ler') return estudo.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') {
       estudo.set(args.nome, args.texto);

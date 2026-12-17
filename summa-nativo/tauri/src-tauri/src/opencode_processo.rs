@@ -11,7 +11,7 @@ use serde_json::Value;
 const ARGS: [&str; 5] = ["serve", "--hostname", "127.0.0.1", "--port", "0"];
 const VERSOES: &str = include_str!("../../casca-real/src/tested-versions.json");
 
-fn raiz_runtime(dir: &Path, config: &Value) -> PathBuf {
+pub(crate) fn raiz_runtime(dir: &Path, config: &Value) -> PathBuf {
     std::env::var_os("LEARNING_DESK_RUNTIME")
         .filter(|valor| !valor.is_empty())
         .map(PathBuf::from)
@@ -49,7 +49,7 @@ fn candidatos(
     caminhos
 }
 
-fn arquivo_config(dir: &Path) -> Value {
+pub(crate) fn arquivo_config(dir: &Path) -> Value {
     std::fs::read(dir.join("config.json")).ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or(Value::Null)
 }
@@ -234,6 +234,31 @@ pub(crate) fn versao_antiga(binario: &Path) -> Option<String> {
     None
 }
 
+/// Pasta compartilhada da leitura de tinta (`ambitus-bridge-wiring.cjs:150`):
+/// irmã das pastas de conversa, nunca uma conversa.
+pub(crate) const PASTA_TINTA: &str = "notebook-ink";
+/// Teto do id da conversa na pasta (`UUID`/`ses_`/`sc-<uuid>` cabem folgados).
+pub(crate) const MAX_ID_PASTA_CONVERSA: usize = 100;
+
+/// Pasta própria da conversa: `<runtime>/opencode-workspaces/<id do
+/// registro>`, a mesma da fiel (`prepareNative`/`prepareSide`,
+/// `tutor-engine-host.cjs:230,251`), irmã do `cwd` do `opencode serve`
+/// (`opencode-tutor-host.cjs:114`). O id é um único segmento seguro: sem
+/// separador, sem `..`, sem o nome reservado da tinta.
+pub(crate) fn pasta_conversa(runtime: &Path, id: &str) -> Result<PathBuf, String> {
+    let seguro = !id.is_empty()
+        && id.len() <= MAX_ID_PASTA_CONVERSA
+        && id != "." && id != ".." && !id.contains("..")
+        && id != PASTA_TINTA
+        && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'));
+    if !seguro {
+        return Err(format!(
+            "casca_tutor_pasta_conversa: recebido id {id:?}; esperado um segmento de pasta com letras, dígitos, '-', '_' ou '.', até {MAX_ID_PASTA_CONVERSA} caracteres, sem '..' e diferente de {PASTA_TINTA:?}."
+        ));
+    }
+    Ok(runtime.join("opencode-workspaces").join(id))
+}
+
 pub(crate) fn iniciar(dir: &Path, fake: Option<&str>) -> Result<(FilhoServe, String, String), String> {
     let senha = senha_nova()?;
     let mut comando = match fake {
@@ -275,6 +300,22 @@ pub(crate) fn iniciar(dir: &Path, fake: Option<&str>) -> Result<(FilhoServe, Str
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn pasta_da_conversa_fica_sob_opencode_workspaces_e_recusa_id_inseguro() {
+        let runtime = Path::new("/dados/isolados/runtime");
+        assert_eq!(
+            pasta_conversa(runtime, "e7972879-610a-4ddf-b122-45dc3520cd4d").unwrap(),
+            PathBuf::from("/dados/isolados/runtime/opencode-workspaces/e7972879-610a-4ddf-b122-45dc3520cd4d")
+        );
+        assert_eq!(pasta_conversa(runtime, "ses_local_1").unwrap(), runtime.join("opencode-workspaces").join("ses_local_1"));
+        assert_eq!(pasta_conversa(runtime, "sc-11111111-2222-4333-8444-555555555555").unwrap(), runtime.join("opencode-workspaces").join("sc-11111111-2222-4333-8444-555555555555"));
+        let longo = "x".repeat(MAX_ID_PASTA_CONVERSA + 1);
+        for id in ["", ".", "..", "../fora", "a/b", "a\\b", "a..b", PASTA_TINTA, "com espaço", "a:b", longo.as_str()] {
+            let erro = pasta_conversa(runtime, id).unwrap_err();
+            assert!(erro.contains("casca_tutor_pasta_conversa"), "erro nomeia o comando e o recebido: {erro}");
+        }
+    }
 
     #[test]
     fn exige_api_v2_se_a_versao_for_reconhecida() {

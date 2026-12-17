@@ -138,6 +138,7 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_retomada_ler') return null;
     if (comando === 'casca_estudo_ler') return estudoBib.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { estudoBib.set(args.nome, args.texto); return null; }
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-bib/runtime/opencode-workspaces/${args.id}`;
     if (comando === 'casca_tutor_http') return {status: 200, payload: {data: {}}};
     if (comando === 'casca_pdf_soltado_validar') return {name: nomeBaseBib(args.caminho), path: args.caminho};
     if (comando === 'ler_pdf') return PDF_SINTETICO_BIB_B64;
