@@ -2768,13 +2768,29 @@ function caminhosAutorizadosB7() {
   return lista;
 }
 
+/** O `allowed` fiel do save (`desk-state-host.cjs:42`): PDFs do estado e da
+ *  biblioteca da matéria mais as concessões vivas do leitor (`pdfGrants`,
+ *  `boot-host.mts:132-133`) — `Set` exato, sem normalizar caminho.
+ *  @returns {Set<string>} */
+function pdfsAutorizadosLeitor() {
+  const pdfs = new Set(concessoesLeitor.autorizados());
+  for (const entrada of Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : []) {
+    const caminho = typeof entrada === 'string' ? entrada : entrada?.path;
+    if (typeof caminho === 'string' && caminho) pdfs.add(caminho);
+  }
+  if (typeof configCasca?.pdf === 'string' && configCasca.pdf) pdfs.add(configCasca.pdf);
+  return pdfs;
+}
+
+async function idsDosLivrosB7() {
+  const ids = await invoke('casca_livros_listar');
+  caminhosLivroB7 = ids.map((id) => `livro:${id}`);
+  return ids;
+}
+
 let estudoB7 = null;
 let livrosB7 = null;
 let cartaoB7 = null;
-
-function sementeDeProvaB7() {
-  return configCasca?.tutorFake === true || configCasca?.medir === true;
-}
 
 function obterEstudoB7() {
   if (estudoB7) return estudoB7;
@@ -2793,7 +2809,6 @@ function obterEstudoB7() {
       : {salvar: 'A sessão mudou; reabra as anotações antes de salvar.', desfazer: 'A sessão mudou; reabra as anotações antes de desfazer.'}),
     cursoAtual: cursoAtualB7,
     chaveLegadaCurso,
-    sementeDeProva: sementeDeProvaB7,
     sessaoAtual: () => ({sessionId: sessaoB7(), conversationId: sessaoB7()}),
     planoAtual: () => estadoEmMemoria.studyPlan || {tasks: [], notes: '', exams: [], examDismissedOn: ''},
     pdfPartida: () => configCasca?.pdf || '',
@@ -2809,14 +2824,9 @@ function obterEstudoB7() {
       ...caminhosAutorizadosB7(),
       ...concessoesLeitor.autorizados(),
     ],
-    livrosIds: async () => {
-      const ids = await obterLivrosB7().garantirLivroSemeado();
-      caminhosLivroB7 = ids.map((id) => `livro:${id}`);
-      return ids;
-    },
+    livrosIds: idsDosLivrosB7,
     lerIndiceLivroTexto: async () => {
-      const ids = await obterLivrosB7().garantirLivroSemeado();
-      caminhosLivroB7 = ids.map((id) => `livro:${id}`);
+      const ids = await idsDosLivrosB7();
       const blocos = [];
       for (const id of ids) {
         const bruto = await obterLivrosB7().lerIndiceBruto(id);
@@ -2864,7 +2874,6 @@ function obterLivrosB7() {
   const {nucleos, ajudantes} = nucleosB7();
   livrosB7 = criarMetodosLivros({
     invoke, nucleos, ajudantes,
-    sementeDeProva: sementeDeProvaB7,
     coletarTutor: async (pedido) => coletarTextoTutor(String(pedido?.text || pedido?.texto || '')),
     enviarTextoTutor: async (turno) => coletarTextoTutor(String(turno?.text || turno?.texto || '')),
     pararTutor: async () => { registrarChamada('livrosTutorParar', 'fake B.3 sem cancelamento de turno'); },
@@ -3267,7 +3276,7 @@ async function executarPedidoMesa(pedido) {
   }
   if (pedido.kind === 'materials-list') {
     const livros = obterLivrosB7();
-    const ids = await livros.garantirLivroSemeado();
+    const ids = await invoke('casca_livros_listar');
     const materials = [];
     for (const id of ids) {
       const bruto = await livros.lerIndiceBruto(id);
@@ -4453,6 +4462,7 @@ const deskReal = {
     const ggbGuardado = estadoEmMemoria.ggbBase64;
     const freeGuardado19 = estadoEmMemoria.free;
     const antesDoSave = estadoEmMemoria;
+    const allowed = pdfsAutorizadosLeitor();
     estadoEmMemoria = {...estadoEmMemoria, ...estado};
     /* O save do renderer não conhece o snapshot do GeoGebra (no host quem
        guarda é o main): um `ggbBase64` vazio não apaga o guardado. */
@@ -4467,10 +4477,11 @@ const deskReal = {
        antes de persistir. */
     Object.assign(estadoEmMemoria, normalizarLayoutAoGravar(antesDoSave, estado));
     /* O `saveState` fiel (`desk-state-host.cjs:42`): `studyPlan` ausente
-       mantém o atual; presente passa pelo `sanitizeStudyPlan`. */
+       mantém o atual; presente passa pelo `sanitizeStudyPlan` com o mesmo
+       `allowed` do leitor (`pdfGrants` fiel). */
     estadoEmMemoria.studyPlan = estado?.studyPlan === undefined
-      ? sanitizeStudyPlan(estadoEmMemoria.studyPlan)
-      : sanitizeStudyPlan(estado.studyPlan);
+      ? antesDoSave.studyPlan
+      : sanitizeStudyPlan(estado.studyPlan, {allowed});
     estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estadoEmMemoria.study || {});
     if (estadoEmMemoria.courseId === ID_LIVRE && livreSessoes.atualizarSessao(snapshotEstadoLivre())) {
       estadoEmMemoria.free = livreSessoes.brutoEstado();

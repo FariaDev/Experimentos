@@ -1925,7 +1925,6 @@ pub fn run() {
             estudo::casca_livro_gravar,
             estudo::casca_livro_bak,
             estudo::casca_livros_listar,
-            estudo::casca_livro_pdf_sintetico,
             estudo::casca_curso_notas_listar,
             estudo::casca_curso_notas_ler,
             estudo::casca_curso_notas_gravar,

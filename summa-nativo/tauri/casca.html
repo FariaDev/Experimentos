@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-qexjge+/7Z3Fvf+jnkFtlAzkBdGvff/YzdxpQf2z7yk=' 'wasm-unsafe-eval' 'sha256-qexjge+/7Z3Fvf+jnkFtlAzkBdGvff/YzdxpQf2z7yk=' 'sha256-qexjge+/7Z3Fvf+jnkFtlAzkBdGvff/YzdxpQf2z7yk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-YRM46AYyZ1nusyrDWlcSJsOMgyDL7VYNvuJ0Mxt+kqE=' 'wasm-unsafe-eval' 'sha256-YRM46AYyZ1nusyrDWlcSJsOMgyDL7VYNvuJ0Mxt+kqE=' 'sha256-YRM46AYyZ1nusyrDWlcSJsOMgyDL7VYNvuJ0Mxt+kqE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -7964,97 +7964,7 @@ const TEXTOS_ROTEIRO_EN = {"rodar":"Play","pausar":"Pause","anterior":"Previous 
    O índice de um PDF arbitrário (o `indexar` da 1.5.3) é real: importar
    indexa os bytes via `deps.indexar` (no boot, o `ajudantes.indexarLivro`
    do renderer) e só devolve o erro nomeado quando o indexador não está
-   ligado. O livro sintético semeado na primeira listagem é o caminho
-   funcional da prova. */
-
-/** @type {any} */
-const FRASES = [
-  'Seja f uma funcao continua no intervalo fechado [a, b].',
-  'O teorema garante a existencia de um ponto c tal que f(c) = 0.',
-  'Considere a serie de potencias centrada na origem.',
-  'A matriz A e diagonalizavel se possui n autovetores independentes.',
-  'Pela regra da cadeia, a derivada da composta e o produto das derivadas.',
-  'O fluxo do campo atraves da superficie fechada e igual ao divergente integrado.',
-  'Uma sequencia limitada e monotona converge.',
-  'O determinante muda de sinal ao trocar duas linhas.',
-  'A integral definida acumula a area sob a curva.',
-  'O limite da sequencia eh o numero para o qual ela converge.',
-  'Uma tabela organiza os proximos elementos um a um.',
-  'A soma dos angulos internos do triangulo eh pi radianos.',
-];
-
-/* Capa 240x320 gerada na semente (PNG sólido em gradiente, base64). */
-/* Capa 240x320 do livro sintético, codificada na semente (PNG com blocos
-   zlib armazenados — sem dependência, determinística entre execuções). */
-function gerarCapaPngB64() {
-  const crc32 = (bytes) => {
-    let crc = 0xffffffff;
-    for (const b of bytes) {
-      crc ^= b;
-      for (let i = 0; i < 8; i++) crc = crc & 1 ? 0xedb88320 ^ (crc >>> 1) : crc >>> 1;
-    }
-    return (crc ^ 0xffffffff) >>> 0;
-  };
-  const chunk = (tipo, dados) => {
-    const tipoBytes = new TextEncoder().encode(tipo);
-    const total = new Uint8Array(12 + dados.length);
-    const vista = new DataView(total.buffer);
-    vista.setUint32(0, dados.length);
-    total.set(tipoBytes, 4);
-    total.set(dados, 8);
-    vista.setUint32(8 + dados.length, crc32(total.subarray(4, 8 + dados.length)));
-    return total;
-  };
-  const largura = 240;
-  const altura = 320;
-  const cru = new Uint8Array(altura * (1 + largura * 3));
-  for (let y = 0; y < altura; y++) {
-    const base = y * (1 + largura * 3);
-    cru[base] = 0;
-    for (let x = 0; x < largura; x++) {
-      cru[base + 1 + x * 3] = 30 + Math.floor(y / 3);
-      cru[base + 2 + x * 3] = 60 + Math.floor((y * 40) / altura);
-      cru[base + 3 + x * 3] = 110;
-    }
-  }
-  const zlibArmazenado = (dados) => {
-    let a = 1;
-    let bb = 0;
-    for (const b of dados) { a = (a + b) % 65521; bb = (bb + a) % 65521; }
-    const adler = bb * 65536 + a;
-    const blocos = [];
-    for (let i = 0; i < dados.length; i += 65535) {
-      const parte = dados.subarray(i, Math.min(i + 65535, dados.length));
-      const ultimo = i + parte.length >= dados.length;
-      const cab = new Uint8Array(5);
-      cab[0] = ultimo ? 1 : 0;
-      cab[1] = parte.length & 0xff;
-      cab[2] = (parte.length >> 8) & 0xff;
-      const nlen = 0xffff ^ parte.length;
-      cab[3] = nlen & 0xff;
-      cab[4] = (nlen >> 8) & 0xff;
-      blocos.push(cab, parte);
-    }
-    const corpo = new Uint8Array(2 + blocos.reduce((n, b) => n + b.length, 0) + 4);
-    corpo.set([0x78, 0x01], 0);
-    let pos = 2;
-    for (const b of blocos) { corpo.set(b, pos); pos += b.length; }
-    new DataView(corpo.buffer).setUint32(pos, adler >>> 0);
-    return corpo;
-  };
-  const ihdr = new Uint8Array(13);
-  const vista = new DataView(ihdr.buffer);
-  vista.setUint32(0, largura);
-  vista.setUint32(4, altura);
-  ihdr.set([8, 2, 0, 0, 0], 8);
-  const partes = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
-    chunk('IHDR', ihdr), chunk('IDAT', zlibArmazenado(cru)), chunk('IEND', new Uint8Array())];
-  const png = new Uint8Array(partes.reduce((n, b) => n + b.length, 0));
-  let pos = 0;
-  for (const b of partes) { png.set(b, pos); pos += b.length; }
-  return b64DeBytes(png);
-}
-
+   ligado. A estante nasce vazia, como a fiel. */
 
 /** Decodifica base64 em bytes (WKWebView e Node). */
 function bytesDeB64(b64) {
@@ -8116,65 +8026,6 @@ function semExtensao(nome) {
 const ehIdLivro = (id) => typeof id === 'string' && /^[a-f0-9]{64}$/.test(id);
 const semNumero = (texto) => String(texto || '').replace(/^\s*\d+\.\d+(?:[.):])?\s*/, '').trim();
 const normalizarFrase = (texto) => texto.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-
-/** O índice do livro sintético (mesmas frases do PDF gerado no Rust). */
-function indiceSementeLivro() {
-  const blocos = [];
-  for (let pagina = 1; pagina <= 12; pagina++) {
-    const linhas = [0, 1, 2, 3].map((i) => ({
-      texto: FRASES[(pagina * 3 + i * 5) % FRASES.length],
-      caixa: [56, 700 - i * 16, 480, 12],
-    }));
-    blocos.push({
-      pagina, passo: 1, tipo: 'texto',
-      texto: linhas.map((l) => l.texto).join(' '),
-      caixa: [56, 652, 480, 64], linhas,
-    });
-    blocos.push({pagina, passo: 2, tipo: 'figura', caixa: [120, 120 + (pagina % 5) * 30, 200, 90]});
-    if (pagina === 3) {
-      blocos.push({
-        pagina, passo: 3, tipo: 'texto',
-        texto: '1.2 Seja f(x) = x^2. Qual e o valor de f(3)?',
-        caixa: [56, 560, 480, 16],
-        linhas: [{texto: '1.2 Seja f(x) = x^2. Qual e o valor de f(3)?', caixa: [56, 560, 480, 12]}],
-        exercicio: '1.2', exercicioId: '3:3',
-      });
-    }
-    if (pagina === 7) {
-      blocos.push({
-        pagina, passo: 3, tipo: 'texto',
-        texto: '2.1 Uma tabela tem 3 linhas. Quantas celulas tem se cada linha tem 4 colunas?',
-        caixa: [56, 560, 480, 16],
-        linhas: [{texto: '2.1 Uma tabela tem 3 linhas. Quantas celulas tem se cada linha tem 4 colunas?', caixa: [56, 560, 480, 12]}],
-        exercicio: '2.1', exercicioId: '7:3',
-      });
-    }
-  }
-  return {
-    versao: 2,
-    titulo: 'Cálculo sintético — funções e limites',
-    paginas: 12,
-    secoes: [
-      {titulo: 'Capítulo 1 — Funções', pagina: 1, nivel: 1},
-      {titulo: 'Limites e continuidade', pagina: 2, nivel: 2},
-      {titulo: 'Derivadas', pagina: 3, nivel: 2},
-      {titulo: 'Capítulo 2 — Matrizes e séries', pagina: 5, nivel: 1},
-      {titulo: 'Séries de potências', pagina: 6, nivel: 2},
-      {titulo: 'Capítulo 3 — Integrais', pagina: 9, nivel: 1},
-      {titulo: 'Respostas dos exercícios', pagina: 12, nivel: 1},
-    ],
-    capitulos: 3,
-    blocos,
-    semTexto: [],
-    paginasRespostas: [12],
-    origemSumario: 'titulos',
-    operacoes: [],
-    respostas: {
-      '3:3': {texto: '2. 9', pagina: 12},
-      '7:3': {texto: '2. 12', pagina: 12},
-    },
-  };
-}
 
 /* ---- leitura (porta de leitura-host.cjs) ---- */
 
@@ -8314,7 +8165,6 @@ function criarMetodosLivros(deps) {
     };
   }
 
-  let semeando = null;
   /* Importação em curso e montagem aguardando confirmação (porta do
      `ocupando`/`pendente` de livros-host.cjs, em memória do processo). */
   let importando = false;
@@ -8331,30 +8181,10 @@ function criarMetodosLivros(deps) {
   function exigirLivroAberto(id) {
     if (!livrosAbertos.has(id)) throw new Error('livros: livro não aberto');
   }
-  async function garantirLivroSemeado() {
-    const ids = await invoke('casca_livros_listar');
-    if (ids.length || deps.sementeDeProva?.() !== true) return ids;
-    semeando = semeando || (async () => {
-      const pdfB64 = await invoke('casca_livro_pdf_sintetico');
-      const bytes = bytesDeB64(pdfB64);
-      const id = await sha256Hex(bytes);
-      await invoke('casca_livro_gravar', {id, nome: 'livro.pdf', base64: pdfB64});
-      await gravarJsonLivro(id, 'indice.json', indiceSementeLivro());
-      await invoke('casca_livro_gravar', {id, nome: 'capa.png', base64: gerarCapaPngB64()});
-      return id;
-    })();
-    try {
-      await semeando;
-    } finally {
-      semeando = null;
-    }
-    return invoke('casca_livros_listar');
-  }
-
   /* ---- estante / abertura / leitura / correção ---- */
 
   async function livrosListar() {
-    const ids = await garantirLivroSemeado();
+    const ids = await invoke('casca_livros_listar');
     const livros = [];
     for (const id of ids) {
       try {
@@ -9197,10 +9027,10 @@ function criarMetodosLivros(deps) {
     void registrarChamada;
   }
 
-  return {metodos, registrar, garantirLivroSemeado, indiceSementeLivro, lerIndiceBruto, prepararLivro, livroLeituraTutor};
+  return {metodos, registrar, lerIndiceBruto, prepararLivro, livroLeituraTutor};
 }
 
-{criarMetodosLivros, indiceSementeLivro, FRASES, idDoArxiv};
+{criarMetodosLivros, idDoArxiv};
 
 /* Estudo da casca (Etapa B.7): anotações do leitor (a tinta), Caderno de
    revisão + agenda, busca, estatísticas, rodada sem dicas e notas do curso —
@@ -9210,8 +9040,8 @@ function criarMetodosLivros(deps) {
    `course-notes.cjs`, `no-hints-host.cjs`, `deletion-undo.cjs`).
  *
  * A decisão mora nos núcleos Bend gerados (via `nucleos`, os mesmos que o
-   renderer usa); aqui ficam arquivo isolado, leitura tolerante, autorização
-   de caminho e a semente sintética. A geração do tutor (rascunho, gabarito)
+   renderer usa); aqui ficam arquivo isolado, leitura tolerante e autorização
+   de caminho. A geração do tutor (rascunho, gabarito)
    passa por `coletarTutor` — o transporte fake da B.3 (DECISÃO B.7 nº 1):
    formato e erros são os do host; o texto é o do fake. */
 
@@ -9539,7 +9369,7 @@ function criarMetodosEstudo(deps) {
 
   /* Quarentena de loja ilegível (o `backupCorrupt` fiel): o comando Rust
      renomeia para `pdf-notes.corrupt-<carimbo>.json` antes de qualquer
-     gravação por cima (persistir e a semente sob a costura). Falha é
+     gravação por cima (persistir). Falha é
      engolida como lá — a gravação seguinte decide. */
   async function quarentenarLojaCorrompida() {
     const carimbo = new Date(agora()).toISOString().replace(/[:.]/g, '-').replace(/Z$/, '');
@@ -9599,38 +9429,10 @@ function criarMetodosEstudo(deps) {
     return {items: normalizarListaNotas(store[legado ?? key]), legado};
   }
 
-  /* Semente sintética só sob a costura de prova (`sementeDeProva` do
-     boot: tutor fake ou medir ligados): runtime comum nasce vazio,
-     como a fiel — ninguém vê anotação que não escreveu. Substrato da
-     metade A do qual o repasse `corrupt` da B depende (união do prep
-     P2: sem o portão, os testes P2-10/P2-16 veem a semente onde a
-     fiel devolve vazio). */
-  const sementeDeProvaAtiva = () => deps.sementeDeProva?.() === true;
-
-  async function semearNotas(store, key, corrupt = false) {
-    if (!sementeDeProvaAtiva()) return;
-    if (store[key]) return;
-    const pdf = deps.pdfPartida?.() || '';
-    const item = normalizarNota({
-      id: 'nota-semeada-b7', quote: 'Seja f uma funcao continua no intervalo fechado [a, b].',
-      note: 'Anotação sintética da prova B.7: rever o enunciado do teorema.',
-      kind: 'note', createdAt: agora(), updatedAt: agora(),
-      ref: {name: pdf.split('/').pop() || 'sintetico.pdf', page: 2, path: pdf, rel: ''},
-    });
-    if (item) {
-      /* A semente grava sobre o arquivo como qualquer persistir: loja
-         corrompida é quarentenada antes, nunca sobrescrita em silêncio. */
-      if (corrupt) await quarentenarLojaCorrompida();
-      store[key] = [item];
-      await gravarStore('pdf-notes.json', store);
-    }
-  }
-
   async function studyNotesRead(_payload) {
     const key = await escopoAtual();
     escopoCapturado = key;
-    const {store, corrupt} = await lerNotasStore();
-    if (!store[key] && !notasDoEscopo(store, key).legado) await semearNotas(store, key, corrupt);
+    const {store} = await lerNotasStore();
     return {items: notasDoEscopo(store, key).items, scope: key};
   }
 
@@ -10594,39 +10396,8 @@ function criarMetodosEstudo(deps) {
     });
   }
 
-  async function semearStats(store) {
-    if (!sementeDeProvaAtiva()) return store;
-    if (Object.keys(store.activity).length || store.prompts.length) return store;
-    const curso = deps.cursoAtual?.() || {};
-    const cid = curso.id || 'curso-b1';
-    const hojeMs = agora();
-    const diaMs = 24 * 60 * 60 * 1000;
-    for (let i = 0; i < 6; i++) {
-      const dia = diaLocalDe(hojeMs - i * diaMs);
-      store.activity[String(dia)] = {[cid]: {seconds: [1800, 2700, 1200, 3600, 900, 2400][i], sessions: 1 + (i % 3)}};
-      store.usage[String(dia)] = {[cid]: {
-        input: 12000 + i * 3000, output: 3000 + i * 700, cache: 800,
-        engine: 'opencode', model: 'fake-opencode', engines: ['opencode'], models: ['fake-opencode'],
-      }};
-    }
-    /* Prompts na forma da fiel (`recordPrompt`): pergunta aceita com
-       captura do Conferir (`attempt: 1`), sem exercício — o resumo
-       conta o total e a seção de exercícios fica vazia, como na fiel
-       com a mesma semente. */
-    for (let i = 0; i < 4; i++) {
-      store.prompts.push({
-        id: `semente-b7-${i}`, day: diaLocalDe(hojeMs - i * diaMs), courseId: cid,
-        engine: 'opencode', model: 'fake-opencode', attempt: 1,
-      });
-    }
-    store.meta.createdAt = Math.floor((hojeMs - 6 * diaMs) / 1000);
-    store.meta.activeAt = Math.floor(hojeMs / 1000);
-    await gravarStoreStats(store);
-    return store;
-  }
-
   async function studyStatsSummary(payload = {}) {
-    const store = await enfileirarStats(async () => semearStats(await lerStoreStats()));
+    const store = await enfileirarStats(lerStoreStats);
     const at = agora();
     const hoje = diaLocalDe(at);
     const brutoPeriodo = payload.period;
@@ -11110,7 +10881,7 @@ function criarMetodosEstudo(deps) {
   /* `eligible + start` fiel: prova na janela de oferta (até 7 dias) e
      captura de tela disponível abrem a rodada na sessão corrente. */
   async function abrirRodada(examId) {
-    const plano = deps.planoAtual?.() || {exams: []};
+    const plano = sanitizeStudyPlan(deps.planoAtual?.() || {exams: []});
     const prova = (plano.exams || []).find((e) => e.id === examId);
     const dias = prova ? diasAteProva(prova) : null;
     if (!prova || dias === null || dias > 7) throw new Error(MSG.examUnavailable);
@@ -11277,8 +11048,8 @@ function criarMetodosEstudo(deps) {
    `mesa-activity://` (um site por revisão, como na 1.5.3).
  *
  * Limite nomeado (DECISÃO B.7 nº 3): a medição de prévia (`publishPreview` com
- * quadro real, console, altura) é do motor do agente, fora do recorte; aqui a
- * prévia semeada é publicada direto na loja isolada e a prévia desconhecida
+ * quadro real, console, altura) é do motor do agente, fora do recorte; aqui o
+ * spec completo é publicado direto na loja isolada e a prévia desconhecida
  * devolve o mesmo erro do host. Os cartões nascem da ponte do tutor no chat
  * (DECISÃO B.7 nº 6); responder/descartar/concluir/guardar são reais. */
 
@@ -11462,15 +11233,6 @@ ${abreScript}${escaparScriptInline(spec.js)}${fechaScript}
 </html>`;
 }
 
-const SPEC_CONTADOR_B7 = {
-  title: 'Contador sintético B.7',
-  objective: 'Contar cliques e guardar o total no estado da atividade.',
-  alternativeMarkdown: 'Botão "Contar" que soma 1 a cada clique. O total aparece no texto "Total: N" e fica guardado no estado da atividade.',
-  html: '<p><button id="contar" type="button">Contar</button></p><p>Total: <strong id="total">0</strong></p>',
-  css: 'button { font: inherit; padding: 6px 14px; }',
-  js: '(function(){var total=0;function pintar(){var el=document.getElementById("total");if(el)el.textContent=String(total);try{window.mesa.state({value:total});}catch(e){}}var botao=document.getElementById("contar");if(botao)botao.addEventListener("click",function(){total++;pintar();});pintar();try{window.mesa.ready();}catch(e){}})();',
-};
-
 /**
  * @param {{invoke: (comando: string, args?: Record<string, any>) => Promise<any>,
  *   nucleos?: any, ajudantes?: any, agora?: () => number,
@@ -11528,7 +11290,7 @@ function criarMetodosCartaoAtividades(deps) {
   /* ---- atividades: escopo, índice e estado ---- */
 
   function storeAtividadesVazio() {
-    return {items: [], states: {}, previews: [], generations: {}};
+    return {items: [], states: {}, generations: {}};
   }
 
   function normalizarStoreAtividades(bruto) {
@@ -11558,13 +11320,6 @@ function criarMetodosCartaoAtividades(deps) {
     if (ehObjetoCartao(bruto.states)) {
       for (const [chave, valor] of Object.entries(bruto.states)) {
         if (ehObjetoCartao(valor)) store.states[chave] = valor;
-      }
-    }
-    if (Array.isArray(bruto.previews)) {
-      for (const previa of bruto.previews) {
-        if (ehObjetoCartao(previa) && typeof previa.previaId === 'string' && ehObjetoCartao(previa.spec)) {
-          store.previews.push({previaId: previa.previaId, spec: previa.spec});
-        }
       }
     }
     if (ehObjetoCartao(bruto.generations)) {
@@ -11629,13 +11384,6 @@ function criarMetodosCartaoAtividades(deps) {
     await gravarStoreCartao('activities.json', store);
   }
 
-  async function semearPrevia(store) {
-    if (store.previews.some((p) => p.previaId === 'previa-b7-1')) return store;
-    store.previews.push({previaId: 'previa-b7-1', spec: normalizarSpecAtividade(SPEC_CONTADOR_B7)});
-    await gravarAtividades(store);
-    return store;
-  }
-
   function conversaAtual() {
     /* B.11 fatia 5: o chat lateral força a sessão dele aqui (o escopo dos
        cartões dele), sem tocar a conversa principal. */
@@ -11670,7 +11418,7 @@ function criarMetodosCartaoAtividades(deps) {
 
   async function activityList() {
     const escopo = await escopoAtividade();
-    const store = await semearPrevia(await lerAtividades());
+    const store = await lerAtividades();
     const items = store.items
       .filter((item) => item.conversationId === escopo.conversationId)
       .map(itemLeve);
@@ -11758,8 +11506,8 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   /**
-   * Publica um spec (prévia medida no host Electron; aqui, a prévia semeada ou
-   * o spec completo) na loja isolada: grava o documento no protocolo e indexa.
+   * Publica um spec (prévia medida no host Electron; aqui, o spec completo
+   * recebido) na loja isolada: grava o documento no protocolo e indexa.
    * @param {Record<string, any>} entrada {scopeRef, previaId?, spec?, toolCallId?}
    */
   async function activityPublishPreview(entrada = {}) {
@@ -11767,14 +11515,10 @@ function criarMetodosCartaoAtividades(deps) {
     if (entrada.scopeRef !== escopo.scopeRef) {
       throw new Error('A sessão mudou; a atividade não foi publicada.');
     }
-    let store = await semearPrevia(await lerAtividades());
-    let brutoSpec = entrada.spec;
+    const store = await lerAtividades();
+    const brutoSpec = entrada.spec;
     if (brutoSpec === undefined && entrada.previaId !== undefined) {
-      const previa = store.previews.find((p) => p.previaId === entrada.previaId);
-      if (!previa) {
-        throw new Error(`A prévia ${entrada.previaId} não existe mais ou é de outra conversa; envie html/css/js completos ou rode a prévia de novo.`);
-      }
-      brutoSpec = previa.spec;
+      throw new Error(`A prévia ${entrada.previaId} não existe mais ou é de outra conversa; envie html/css/js completos ou rode a prévia de novo.`);
     }
     if (brutoSpec === undefined) {
       throw invalido('previaId/spec', entrada.previaId ?? null, 'prévia desta conversa ou spec completo');
@@ -25895,13 +25639,29 @@ function caminhosAutorizadosB7() {
   return lista;
 }
 
+/** O `allowed` fiel do save (`desk-state-host.cjs:42`): PDFs do estado e da
+ *  biblioteca da matéria mais as concessões vivas do leitor (`pdfGrants`,
+ *  `boot-host.mts:132-133`) — `Set` exato, sem normalizar caminho.
+ *  @returns {Set<string>} */
+function pdfsAutorizadosLeitor() {
+  const pdfs = new Set(concessoesLeitor.autorizados());
+  for (const entrada of Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : []) {
+    const caminho = typeof entrada === 'string' ? entrada : entrada?.path;
+    if (typeof caminho === 'string' && caminho) pdfs.add(caminho);
+  }
+  if (typeof configCasca?.pdf === 'string' && configCasca.pdf) pdfs.add(configCasca.pdf);
+  return pdfs;
+}
+
+async function idsDosLivrosB7() {
+  const ids = await invoke('casca_livros_listar');
+  caminhosLivroB7 = ids.map((id) => `livro:${id}`);
+  return ids;
+}
+
 let estudoB7 = null;
 let livrosB7 = null;
 let cartaoB7 = null;
-
-function sementeDeProvaB7() {
-  return configCasca?.tutorFake === true || configCasca?.medir === true;
-}
 
 function obterEstudoB7() {
   if (estudoB7) return estudoB7;
@@ -25920,7 +25680,6 @@ function obterEstudoB7() {
       : {salvar: 'A sessão mudou; reabra as anotações antes de salvar.', desfazer: 'A sessão mudou; reabra as anotações antes de desfazer.'}),
     cursoAtual: cursoAtualB7,
     chaveLegadaCurso,
-    sementeDeProva: sementeDeProvaB7,
     sessaoAtual: () => ({sessionId: sessaoB7(), conversationId: sessaoB7()}),
     planoAtual: () => estadoEmMemoria.studyPlan || {tasks: [], notes: '', exams: [], examDismissedOn: ''},
     pdfPartida: () => configCasca?.pdf || '',
@@ -25936,14 +25695,9 @@ function obterEstudoB7() {
       ...caminhosAutorizadosB7(),
       ...concessoesLeitor.autorizados(),
     ],
-    livrosIds: async () => {
-      const ids = await obterLivrosB7().garantirLivroSemeado();
-      caminhosLivroB7 = ids.map((id) => `livro:${id}`);
-      return ids;
-    },
+    livrosIds: idsDosLivrosB7,
     lerIndiceLivroTexto: async () => {
-      const ids = await obterLivrosB7().garantirLivroSemeado();
-      caminhosLivroB7 = ids.map((id) => `livro:${id}`);
+      const ids = await idsDosLivrosB7();
       const blocos = [];
       for (const id of ids) {
         const bruto = await obterLivrosB7().lerIndiceBruto(id);
@@ -25991,7 +25745,6 @@ function obterLivrosB7() {
   const {nucleos, ajudantes} = nucleosB7();
   livrosB7 = criarMetodosLivros({
     invoke, nucleos, ajudantes,
-    sementeDeProva: sementeDeProvaB7,
     coletarTutor: async (pedido) => coletarTextoTutor(String(pedido?.text || pedido?.texto || '')),
     enviarTextoTutor: async (turno) => coletarTextoTutor(String(turno?.text || turno?.texto || '')),
     pararTutor: async () => { registrarChamada('livrosTutorParar', 'fake B.3 sem cancelamento de turno'); },
@@ -26394,7 +26147,7 @@ async function executarPedidoMesa(pedido) {
   }
   if (pedido.kind === 'materials-list') {
     const livros = obterLivrosB7();
-    const ids = await livros.garantirLivroSemeado();
+    const ids = await invoke('casca_livros_listar');
     const materials = [];
     for (const id of ids) {
       const bruto = await livros.lerIndiceBruto(id);
@@ -27580,6 +27333,7 @@ const deskReal = {
     const ggbGuardado = estadoEmMemoria.ggbBase64;
     const freeGuardado19 = estadoEmMemoria.free;
     const antesDoSave = estadoEmMemoria;
+    const allowed = pdfsAutorizadosLeitor();
     estadoEmMemoria = {...estadoEmMemoria, ...estado};
     /* O save do renderer não conhece o snapshot do GeoGebra (no host quem
        guarda é o main): um `ggbBase64` vazio não apaga o guardado. */
@@ -27594,10 +27348,11 @@ const deskReal = {
        antes de persistir. */
     Object.assign(estadoEmMemoria, normalizarLayoutAoGravar(antesDoSave, estado));
     /* O `saveState` fiel (`desk-state-host.cjs:42`): `studyPlan` ausente
-       mantém o atual; presente passa pelo `sanitizeStudyPlan`. */
+       mantém o atual; presente passa pelo `sanitizeStudyPlan` com o mesmo
+       `allowed` do leitor (`pdfGrants` fiel). */
     estadoEmMemoria.studyPlan = estado?.studyPlan === undefined
-      ? sanitizeStudyPlan(estadoEmMemoria.studyPlan)
-      : sanitizeStudyPlan(estado.studyPlan);
+      ? antesDoSave.studyPlan
+      : sanitizeStudyPlan(estado.studyPlan, {allowed});
     estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estadoEmMemoria.study || {});
     if (estadoEmMemoria.courseId === ID_LIVRE && livreSessoes.atualizarSessao(snapshotEstadoLivre())) {
       estadoEmMemoria.free = livreSessoes.brutoEstado();

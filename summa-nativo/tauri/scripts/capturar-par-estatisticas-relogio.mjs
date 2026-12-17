@@ -1,7 +1,7 @@
 // @ts-check
 /* Par fiel×porte do diálogo de Estatísticas com o relógio congelado
    igual dos dois lados (harness-relogio): mesma semente sintética
-   (`study-stats.json` byte a byte, `semente-estatisticas-congelada`),
+   (`study-stats.json` byte a byte, `semente-estado-travado`),
    mesmo instante em todos os relógios que calculam o resumo —
    fiel: `Date.now` do processo principal via inspector do Node
    (`--inspect`, patch e resume) e do renderer via CDP; porte: env
@@ -13,7 +13,6 @@
    `estrutural-comparar.mjs` escopado no diálogo). Sai 1 se os textos
    de tempo divergirem (par inválido) mesmo com o relatório gravado. */
 import {execFile} from 'node:child_process';
-import {createRequire} from 'node:module';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {createServer} from 'node:net';
 import path from 'node:path';
@@ -21,16 +20,12 @@ import {promisify} from 'node:util';
 import {fileURLToPath} from 'node:url';
 
 import {ClienteCdp, derrubarArvore} from './captura-cdp.mjs';
-import {expandirDespejo, extrairFonteDespejo, filtrarEscopo} from './estrutural.mjs';
+import {expandirDespejo, extrairFonteDespejo, extrairTextosDeTempo, filtrarEscopo} from './estrutural.mjs';
 import {
   ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica,
   criarBaseIsolada, exigirMateriaSintetica, lancarAppIsolado,
 } from './isolamento-captura.mjs';
-import {escreverSementeRevisao, sementeRevisao} from './semente-b11f3.mjs';
-import {
-  CURSO_ID_CONGELADO, INSTANTE_CONGELADO_MS, diaCongelado, extrairTextosDeTempo,
-  textoStoreStatsCongelado,
-} from './semente-estatisticas-congelada.mjs';
+import {CURSO_ID_CONGELADO, INSTANTE_CONGELADO_MS, diaCongelado, montarEstadoTravado, conferirEstadoTravado} from './semente-estado-travado.mjs';
 
 const execFileP = promisify(execFile);
 const temaBruto = process.argv[2];
@@ -81,92 +76,6 @@ function portaLivre() {
 /** Espera `ms` de relógio real do harness (nunca o congelado). */
 function aguardar(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/** Plano sintético ancorado no instante congelado (exame em +3 dias). */
-function planoCongelado() {
-  const d = new Date(INSTANTE_CONGELADO_MS + 3 * 24 * 60 * 60 * 1000);
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return {
-    tasks: [
-      {id: 'tarefa-b7-1', text: 'Ler o capítulo 1 do livro sintético', done: true, pdf: '', page: 1},
-      {id: 'tarefa-b7-2', text: 'Fazer o exercício 1.2 (f(3))', done: false, pdf: '', page: 3},
-      {id: 'tarefa-b7-3', text: 'Revisar limites e continuidade', done: false, pdf: '', page: 2},
-    ],
-    notes: 'Plano sintético da prova B.7.',
-    exams: [{id: 'prova-b7-1', date: `${d.getFullYear()}-${mm}-${dd}`, name: 'Simulado sintético B.7'}],
-    examDismissedOn: '',
-  };
-}
-
-/** Grava um JSON com quebra final (o formato das lojas dos dois lados). */
-function gravarJson(dir, nome, valor) {
-  writeFileSync(path.join(dir, nome), `${JSON.stringify(valor, null, 2)}\n`);
-}
-
-/** Sementes comuns às duas lojas: revisão, notas vazias e stats congelado. */
-function semearLojas(dirDasLojas) {
-  mkdirSync(dirDasLojas, {recursive: true});
-  escreverSementeRevisao(dirDasLojas, sementeRevisao());
-  writeFileSync(path.join(dirDasLojas, 'pdf-notes.json'), '{}\n');
-  writeFileSync(path.join(dirDasLojas, 'study-stats.json'), textoStoreStatsCongelado());
-}
-
-/** Runtime sintético da fiel (mesma matéria/bounds do par da altura-linha). */
-function semearFiel(iso) {
-  const runtime = iso.runtimeDir;
-  const plano = planoCongelado();
-  const pastaCurso = path.join(runtime, MARCADOR);
-  mkdirSync(path.join(runtime, 'config'), {recursive: true});
-  mkdirSync(path.join(pastaCurso, 'Notas'), {recursive: true});
-  mkdirSync(path.join(runtime, 'home'), {recursive: true});
-  mkdirSync(path.join(runtime, 'tmp'), {recursive: true});
-  semearLojas(runtime);
-  gravarJson(runtime, 'config.json', {
-    vaultPath: runtime,
-    courses: [{
-      id: CURSO_ID_CONGELADO, name: MARCADOR, path: pastaCurso, folder: pastaCurso,
-      workspaceId: CURSO_ID_CONGELADO,
-      live: {structure: [{id: 'leitura-1', label: 'Enunciado', type: 'pdf'}]},
-    }],
-    desk: {panels: {[CURSO_ID_CONGELADO]: [{label: 'Enunciado', toggle: 'Formulário'}]}},
-  });
-  const conversations = createRequire(path.join(REF_DESK, 'package.json'))('./src/agents/conversations.cjs');
-  const sessao = conversations.createNativeConversation({runtime, courseId: CURSO_ID_CONGELADO, engine: 'opencode'});
-  const desk = {
-    courseId: CURSO_ID_CONGELADO, session: sessao, studyPlan: plano,
-    courseStates: {[CURSO_ID_CONGELADO]: {session: sessao, sessions: [{path: sessao}], studyPlan: plano, state: {studyPlan: plano}}},
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    uiLanguage: 'pt-BR',
-    bounds: {x: 40, y: 50, width: 1100, height: 700},
-    releaseNotesSeen: '1.5.3',
-    pdfs: [],
-  };
-  gravarJson(runtime, 'desk.json', desk);
-  gravarJson(runtime, 'estado.json', {theme: desk.theme, uiLanguage: 'pt-BR', bounds: desk.bounds, releaseNotesSeen: '1.5.3'});
-  conferirSementeSintetica(runtime, MARCADOR);
-  return runtime;
-}
-
-/** Pasta da casca do porte (config/estado/limites do par da altura-linha). */
-function semearPorte(iso) {
-  const casca = iso.runtimeDir;
-  mkdirSync(path.join(casca, CURSO_ID_CONGELADO), {recursive: true});
-  mkdirSync(path.join(casca, 'dados'), {recursive: true});
-  semearLojas(path.join(casca, 'estudo'));
-  gravarJson(casca, 'config.json', {
-    vaultPath: '', runtimePath: casca, piPath: '', claudePath: '', xournalPath: '', opencodePath: '',
-    courses: [{id: CURSO_ID_CONGELADO, name: MARCADOR, path: path.join(casca, CURSO_ID_CONGELADO), color: '#graphite'}],
-    hiddenCourses: [],
-  });
-  gravarJson(casca, 'estado.json', {
-    theme: tema === 'escuro' ? 'dark' : 'light', chatWidth: 390, pdfSplit: 0.5,
-    releaseNotesSeen: '1.5.3', uiLanguage: 'pt-BR', studyPlan: planoCongelado(),
-  });
-  gravarJson(casca, 'janela-limites.json', {x: 40, y: 50, width: 1100, height: 700});
-  conferirSementeSintetica(casca, MARCADOR);
-  return casca;
 }
 
 /** Pós-conferência: a loja gravada pelo app não pode ter somado tempo vivo. */
@@ -282,7 +191,11 @@ async function capturarFiel() {
     throw new Error(`Electron da fiel 1.5.3 não achado em ${BIN_FIEL} (recebido: ausente; esperado: fonte ref153 com node_modules)`);
   }
   const iso = criarBaseIsolada('capturar-par-estatisticas-fiel');
-  const runtime = semearFiel(iso);
+  const estadoMontado = montarEstadoTravado('plano-congelado', {
+    lado: 'fiel', raiz: iso.runtimeDir, tema, instanteMs: INSTANTE_CONGELADO_MS,
+  });
+  const runtime = iso.runtimeDir;
+  conferirSementeSintetica(runtime, MARCADOR);
   const portaInspector = await portaLivre();
   const ambiente = ambienteIsolado(iso, {
     LEARNING_DESK_RUNTIME: runtime,
@@ -298,6 +211,7 @@ async function capturarFiel() {
     `--inspect=${portaInspector}`,
   ], {cwd: REF_DESK, env: ambiente, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe']});
   let saidaDevtools = '';
+  let conferencia = null;
   const acumular = (pedaco) => { saidaDevtools += String(pedaco); };
   filho.stderr.on('data', acumular);
   filho.stdout.on('data', acumular);
@@ -426,11 +340,14 @@ async function capturarFiel() {
     writeFileSync(CAMINHO_FIEL, `${JSON.stringify(despejo, null, 2)}\n`);
     console.log(`estrutura fiel salva: ${CAMINHO_FIEL} (${despejo?.linhas?.length} linhas, locale ${despejo?.locale})`);
     await janelaPng(filho.pid, path.join(SAIDA, `estatisticas-${tema}-fiel.png`));
+    conferencia = conferirEstadoTravado({
+      nome: 'plano-congelado', lado: 'fiel', raiz: runtime, hashDeclarado: estadoMontado.hash,
+    });
   } finally {
     await derrubarArvore(filho).catch(() => null);
   }
   conferirStatsIntocado(path.join(runtime, 'study-stats.json'), 'FIEL');
-  return {iso, runtime};
+  return {iso, runtime, hashDeclarado: estadoMontado.hash, conferencia};
 }
 
 /** Conta os fins da sonda estrutura no desk.log da casca. */
@@ -454,7 +371,11 @@ async function esperarEstruturaFim(casca, minimo) {
 async function capturarPorte() {
   const binario = binarioPorte();
   const iso = criarBaseIsolada('capturar-par-estatisticas-porte');
-  const casca = semearPorte(iso);
+  const estadoMontado = montarEstadoTravado('plano-congelado', {
+    lado: 'porte', raiz: iso.runtimeDir, tema, instanteMs: INSTANTE_CONGELADO_MS,
+  });
+  const casca = iso.runtimeDir;
+  conferirSementeSintetica(casca, MARCADOR);
   const finsAntes = contarFinsEstrutura(casca);
   const filho = lancarAppIsolado(iso, binario, ['-AppleLanguages', '(pt-BR)'], {
     env: ambienteIsolado(iso, {
@@ -471,6 +392,7 @@ async function capturarPorte() {
   });
   filho.stderr.on('data', (pedaco) => process.stderr.write(`[casca] ${pedaco}`));
   if (!filho.pid) throw new Error(`binário do porte sem pid: ${binario}`);
+  let conferencia = null;
   try {
     const limiteJanela = Date.now() + 45000;
     for (;;) {
@@ -505,6 +427,9 @@ async function capturarPorte() {
       'key', 'return', 'wait', '1500', 'click', '0.273', '0.218', 'wait', '3000');
     mkdirSync(SAIDA, {recursive: true});
     await janelaPng(filho.pid, path.join(SAIDA, `estatisticas-${tema}-porte.png`));
+    conferencia = conferirEstadoTravado({
+      nome: 'plano-congelado', lado: 'porte', raiz: casca, hashDeclarado: estadoMontado.hash,
+    });
     const fim = await esperarEstruturaFim(casca, finsAntes + 1);
     console.log(`sonda estrutura do porte: ${fim ? 'fim' : 'NAO concluída em 120 s'}`);
     if (!fim) throw new Error('sonda estrutura do porte não terminou (despejo ausente; par sem evidência)');
@@ -516,7 +441,7 @@ async function capturarPorte() {
   const origem = existsSync(kept) ? kept : path.join(casca, 'desk.log');
   await execFileP('node', [path.join(RAIZ_SCRIPTS, 'estrutural-do-log.mjs'), origem, CAMINHO_PORTE]);
   conferirStatsIntocado(path.join(casca, 'estudo', 'study-stats.json'), 'PORTE');
-  return {iso, casca};
+  return {iso, casca, hashDeclarado: estadoMontado.hash, conferencia};
 }
 
 /** O caminho do diálogo de Estatísticas num despejo (subárvore com o resumo). */
@@ -554,7 +479,7 @@ function escreverRenormPorte(fiel, porte) {
 }
 
 /** Compara escopado no diálogo e confere os textos de tempo dos dois lados. */
-async function compararPar(temaAtual, baseFiel, basePorte) {
+async function compararPar(temaAtual, baseFiel, basePorte, caminhoEstado) {
   const fiel = expandirDespejo(JSON.parse(readFileSync(CAMINHO_FIEL, 'utf8')));
   const porte = expandirDespejo(JSON.parse(readFileSync(CAMINHO_RENORM, 'utf8')));
   const escopo = caminhoDoDialogo(fiel.linhas);
@@ -563,7 +488,7 @@ async function compararPar(temaAtual, baseFiel, basePorte) {
   try {
     const r = await execFileP('node', [
       path.join(RAIZ_SCRIPTS, 'estrutural-comparar.mjs'),
-      CAMINHO_FIEL, CAMINHO_RENORM, CAMINHO_RELATORIO, baseFiel, basePorte,
+      CAMINHO_FIEL, CAMINHO_RENORM, CAMINHO_RELATORIO, baseFiel, basePorte, caminhoEstado,
     ], {env: {...process.env, ESTRUTURA_ESCOPO: escopo}});
     saidaComparador = `${r.stdout}\n${r.stderr}`;
   } catch (erro) {
@@ -588,10 +513,23 @@ const ladoPorte = await capturarPorte();
 const despejoFiel = expandirDespejo(JSON.parse(readFileSync(CAMINHO_FIEL, 'utf8')));
 const despejoPorte = expandirDespejo(JSON.parse(readFileSync(CAMINHO_PORTE, 'utf8')));
 escreverRenormPorte(despejoFiel, despejoPorte);
-const {iguais} = await compararPar(tema, ladoFiel.runtime, ladoPorte.casca);
+const caminhoEstado = path.join(SAIDA, `estatisticas-${tema}-estado.json`);
+const metadadoEstado = {
+  estado: 'plano-congelado',
+  hashDeclarado: ladoFiel.hashDeclarado,
+  hashFiel: ladoFiel.conferencia?.hash ?? null,
+  hashPorte: ladoPorte.conferencia?.hash ?? null,
+  valido: !!(ladoFiel.conferencia?.ok && ladoPorte.conferencia?.ok),
+};
+writeFileSync(caminhoEstado, `${JSON.stringify(metadadoEstado, null, 2)}\n`);
+console.log(`estado travado (estatísticas ${tema}): hash=${metadadoEstado.hashDeclarado} valido=${metadadoEstado.valido}`);
+const {iguais, codigoComparador} = await compararPar(tema, ladoFiel.runtime, ladoPorte.casca, caminhoEstado);
 if (!iguais) {
   throw new Error(`PAR INVÁLIDO (${tema}): textos de tempo divergem entre fiel e porte congelados — ver ${CAMINHO_RELATORIO}`);
 }
-console.log(`par válido (estatísticas ${tema}): textos de tempo iguais; relatório em ${CAMINHO_RELATORIO}`);
+if (!existsSync(CAMINHO_RELATORIO) || !metadadoEstado.valido) {
+  throw new Error(`PAR INVÁLIDO (${tema}): estado travado não confere (hashDeclarado=${metadadoEstado.hashDeclarado}, hashFiel=${metadadoEstado.hashFiel}, hashPorte=${metadadoEstado.hashPorte}); comparador código ${codigoComparador}`);
+}
+console.log(`par válido (estatísticas ${tema}): textos de tempo iguais; estado=${metadadoEstado.estado} hash=${metadadoEstado.hashDeclarado}; relatório em ${CAMINHO_RELATORIO}`);
 // Limpeza explícita das bases não é feita aqui: o gancho de saída do
 // isolamento encerra serves e apaga o armazenamento webview das bases.
