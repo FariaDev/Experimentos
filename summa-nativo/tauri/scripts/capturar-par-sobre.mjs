@@ -1,21 +1,15 @@
 // @ts-check
 /* Par visual fiel 1.5.3 × porte Tauri do diálogo Sobre (fatia sobre-par):
-   mesma semente sintética `plano-congelado` nos dois lados, base isolada por
-   `isolamento-captura.mjs` (nada de dados reais), janela 1100×700 e tema
-   pedido. O Sobre abre pelo mesmo caminho do usuário dos dois lados: a
-   paleta de comandos (⌘K → "Sobre" → abrir o comando). Sem rede real:
-   na fiel o `fetch` do processo principal é trocado por recusa offline
-   via inspector e o renderer tem http/https bloqueado pelo CDP; no porte
-   o build normal já recusa `verificar_atualizacao` sem feature
-   `atualizador` (e o ambiente isolado leva SUMMA_NATIVO_SEM_REDE=1).
-   Os dois pintam o mesmo UpdateFailed, sem endpoint real tocado.
-
-   Despeja estrutura + estilo resolvido (claro e escuro) e fotografa a
-   janela só no tema claro. Uso:
-     node scripts/capturar-par-sobre.mjs <claro|escuro>
-   Saídas em capturas-par-sobre/: bundle.json, <tema>-fiel.json,
-   <tema>-porte.json, <tema>-estrutural.txt, <tema>-estado.json e, no
-   claro, claro-fiel.png, claro-porte.png e claro-pixel.json. */
+   mesma semente `plano-congelado`, base isolada por `isolamento-captura.mjs`,
+   janela 1100×700, mesmo caminho do usuário (paleta → Sobre) e sem rede real
+   (fetch do main da fiel trocado por recusa offline via inspector; renderer
+   com http/https bloqueado pelo CDP; porte com SUMMA_NATIVO_SEM_REDE=1).
+   A fiel roda no modo de app instalado/oficial DMG pelo marcador
+   `release-install.json` (`kind: 'macos-dmg'`) na cópia em cache do ref153,
+   restaurado ao fim. Despeja estrutura + estilo resolvido (claro e escuro)
+   e fotografa a janela só no claro; o pixel compara o recorte do diálogo.
+   Uso: node scripts/capturar-par-sobre.mjs <claro|escuro> [etapa]
+   Saídas em capturas-par-sobre/ com prefixo `<etapa>-` quando informado. */
 import {execFile} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {createServer} from 'node:net';
@@ -30,13 +24,20 @@ import {
   criarBaseIsolada, exigirMateriaSintetica, lancarAppIsolado,
 } from './isolamento-captura.mjs';
 import {INSTANTE_CONGELADO_MS, conferirEstadoTravado, metadadoDoPar, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {conferirDespejoSobre, conferirModoInstaladoFiel, prepararModoInstaladoFiel} from './sobre-par-apoio.mjs';
+import {recortarParDialogo} from './sobre-par-recorte.mjs';
 
 const execFileP = promisify(execFile);
 const temaBruto = process.argv[2];
 if (temaBruto !== 'claro' && temaBruto !== 'escuro') {
-  throw new Error(`uso: capturar-par-sobre.mjs <claro|escuro>; tema recebido ${JSON.stringify(temaBruto)}, esperado "claro" ou "escuro"`);
+  throw new Error(`uso: capturar-par-sobre.mjs <claro|escuro> [etapa]; tema recebido ${JSON.stringify(temaBruto)}, esperado "claro" ou "escuro"`);
+}
+const etapaBruta = process.argv[3] || '';
+if (etapaBruta && !/^[a-z0-9][a-z0-9-]*$/.test(etapaBruta)) {
+  throw new Error(`uso: capturar-par-sobre.mjs <claro|escuro> [etapa]; etapa recebida ${JSON.stringify(etapaBruta)}, esperado rótulo em minúsculas [a-z0-9-] (ex.: r2)`);
 }
 const tema = temaBruto;
+const PREFIXO = etapaBruta ? `${etapaBruta}-` : '';
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ_TAURI = path.join(RAIZ_SCRIPTS, '..');
 const SAIDA = path.join(RAIZ_TAURI, 'capturas-par-sobre');
@@ -53,10 +54,11 @@ const INFO_PLIST = path.join(APP_PORTE, 'Contents/Info.plist');
 const MARCADOR = 'Estudo (B.1)';
 const ESTADO = 'plano-congelado';
 const TEXTO_UPDATE_FALHA = 'Não foi possível verificar agora.';
-const CAMINHO_FIEL = path.join(SAIDA, `${tema}-fiel.json`);
-const CAMINHO_PORTE = path.join(SAIDA, `${tema}-porte.json`);
-const CAMINHO_RELATORIO = path.join(SAIDA, `${tema}-estrutural.txt`);
-const CAMINHO_ESTADO = path.join(SAIDA, `${tema}-estado.json`);
+const CAMINHO_FIEL = path.join(SAIDA, `${PREFIXO}${tema}-fiel.json`);
+const CAMINHO_PORTE = path.join(SAIDA, `${PREFIXO}${tema}-porte.json`);
+const CAMINHO_RELATORIO = path.join(SAIDA, `${PREFIXO}${tema}-estrutural.txt`);
+const CAMINHO_ESTADO = path.join(SAIDA, `${PREFIXO}${tema}-estado.json`);
+const CAMINHO_MODO = path.join(SAIDA, `${PREFIXO}modo-fiel.json`);
 
 /** Espera `ms` de relógio real do harness. */
 function aguardar(ms) {
@@ -178,27 +180,6 @@ async function clicarTextoFiel(cdp, texto) {
   return clicou;
 }
 
-/** Confere que o despejo compacto mostra o diálogo Sobre assentado no UpdateFailed. */
-function conferirDespejoSobre(despejo, rotulo) {
-  const linhas = despejo?.linhas;
-  if (!Array.isArray(linhas)) {
-    throw new Error(`despejo ${rotulo} sem linhas (recebido: ${JSON.stringify(despejo?.linhas)}; esperado array de linhas do despejo compacto)`);
-  }
-  if (!String(despejo.locale || '').startsWith('pt')) {
-    throw new Error(`locale do despejo ${rotulo} ≠ pt-BR (recebido: ${JSON.stringify(despejo.locale)}; esperado pt*)`);
-  }
-  const textos = linhas.map((l) => String(l?.[3] || ''));
-  if (!linhas.some((l) => l?.[4]?.id === 'about-dialog')) {
-    throw new Error(`despejo ${rotulo} sem #about-dialog (recebido: ${linhas.length} linhas; esperado o diálogo Sobre aberto)`);
-  }
-  if (!textos.some((t) => t.includes('Versão 1.5.3'))) {
-    throw new Error(`despejo ${rotulo} sem o lead "Versão 1.5.3" (recebido: ${JSON.stringify(textos.slice(0, 6))}; esperado lead do Sobre aberto)`);
-  }
-  if (!textos.some((t) => t.includes(TEXTO_UPDATE_FALHA))) {
-    throw new Error(`despejo ${rotulo} sem "${TEXTO_UPDATE_FALHA}" (recebido: ${JSON.stringify(textos.filter((t) => /verificar|Atualizada|internet/i.test(t)).slice(0, 5))}; esperado UpdateFailed sem rede)`);
-  }
-}
-
 /** O caminho do diálogo Sobre num despejo (subárvore com id about-dialog). */
 function caminhoDoDialogoSobre(despejo) {
   const linhas = expandirDespejo(despejo).linhas;
@@ -247,16 +228,18 @@ async function capturarFiel() {
     LEARNING_DESK_OPENCODE: FAKE_OPENCODE,
     LEARNING_DESK_OPENCODE_BASE: 'http://127.0.0.1:9',
   });
-  const filho = lancarAppIsolado(iso, BIN_FIEL, [
-    REF_DESK, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0', '--lang=pt-BR',
-    `--inspect=${portaInspector}`, '-AppleShowScrollBars', 'WhenScrolling',
-  ], {cwd: REF_DESK, env: ambiente, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe']});
+  const marcadorModo = prepararModoInstaladoFiel(REF_DESK);
+  let filho = null;
   let saidaDevtools = '';
   let conferencia = null;
-  const acumular = (pedaco) => { saidaDevtools += String(pedaco); };
-  filho.stderr.on('data', acumular);
-  filho.stdout.on('data', acumular);
   try {
+    filho = lancarAppIsolado(iso, BIN_FIEL, [
+      REF_DESK, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0', '--lang=pt-BR',
+      `--inspect=${portaInspector}`, '-AppleShowScrollBars', 'WhenScrolling',
+    ], {cwd: REF_DESK, env: ambiente, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe']});
+    const acumular = (pedaco) => { saidaDevtools += String(pedaco); };
+    filho.stderr.on('data', acumular);
+    filho.stdout.on('data', acumular);
     await congelarMainFiel(portaInspector);
     const wsDevtools = await new Promise((resolve, reject) => {
       const limite = Date.now() + 45000;
@@ -337,6 +320,8 @@ async function capturarFiel() {
       const b = document.querySelector('#component-rows');
       return !!b && b.children.length > 0 && !(b.innerText || '').includes('Verificando');
     })()`, 30000);
+    const modo = await conferirModoInstaladoFiel(cdp);
+    console.log(`fiel: modo instalado/oficial confirmado: updateOrigin=${JSON.stringify(modo.origem)} updateSwitchTarget=${JSON.stringify(modo.alvoSwitch)} origem=${JSON.stringify(modo.dom.origemTexto)}`);
     await aguardar(1600);
     await moverPonteiroFora(filho.pid, 1200);
     await cdp.avaliar(`document.activeElement && document.activeElement.blur ? document.activeElement.blur() : null`).catch(() => null);
@@ -346,16 +331,21 @@ async function capturarFiel() {
     if (!String(despejo?.locale || '').startsWith('pt')) {
       throw new Error(`locale da fiel ≠ pt-BR (recebido: ${JSON.stringify(despejo?.locale)}; esperado pt*; despejo recusado)`);
     }
-    conferirDespejoSobre(despejo, 'FIEL');
+    conferirDespejoSobre(despejo, 'FIEL', TEXTO_UPDATE_FALHA);
     mkdirSync(SAIDA, {recursive: true});
     writeFileSync(CAMINHO_FIEL, `${JSON.stringify(despejo, null, 2)}\n`);
+    writeFileSync(CAMINHO_MODO, `${JSON.stringify({
+      marcador: {arquivo: marcadorModo.arquivo, conteudo: marcadorModo.conteudo, existiaAntes: marcadorModo.existiaAntes},
+      ...modo,
+    }, null, 2)}\n`);
     console.log(`estrutura fiel salva: ${CAMINHO_FIEL} (${despejo?.linhas?.length} linhas, locale ${despejo?.locale})`);
-    if (tema === 'claro') await janelaPng(filho.pid, path.join(SAIDA, 'claro-fiel.png'));
+    if (tema === 'claro') await janelaPng(filho.pid, path.join(SAIDA, `${PREFIXO}${tema}-fiel.png`));
     conferencia = conferirEstadoTravado({
       nome: ESTADO, lado: 'fiel', raiz: runtime, hashDeclarado: estadoMontado.hash,
     });
   } finally {
-    await derrubarArvore(filho).catch(() => null);
+    if (filho) await derrubarArvore(filho).catch(() => null);
+    marcadorModo.restaurar();
   }
   return {runtime, hashDeclarado: estadoMontado.hash, conferencia, estadoDeclarado: estadoMontado.estado};
 }
@@ -403,7 +393,7 @@ async function capturarPorte() {
     await moverPonteiroFora(filho.pid, 2500);
     await aguardar(1400);
     mkdirSync(SAIDA, {recursive: true});
-    if (tema === 'claro') await janelaPng(filho.pid, path.join(SAIDA, 'claro-porte.png'));
+    if (tema === 'claro') await janelaPng(filho.pid, path.join(SAIDA, `${PREFIXO}${tema}-porte.png`));
     conferencia = conferirEstadoTravado({
       nome: ESTADO, lado: 'porte', raiz: casca, hashDeclarado: estadoMontado.hash,
     });
@@ -418,20 +408,20 @@ async function capturarPorte() {
   const origem = existsSync(kept) ? kept : path.join(casca, 'desk.log');
   await execFileP('node', [path.join(RAIZ_SCRIPTS, 'estrutural-do-log.mjs'), origem, CAMINHO_PORTE]);
   const despejo = JSON.parse(readFileSync(CAMINHO_PORTE, 'utf8'));
-  conferirDespejoSobre(despejo, 'PORTE');
+  conferirDespejoSobre(despejo, 'PORTE', TEXTO_UPDATE_FALHA);
   return {casca, hashDeclarado: estadoMontado.hash, conferencia};
 }
 
 mkdirSync(SAIDA, {recursive: true});
 const dadosBundle = await lerDadosDoBundle();
-writeFileSync(path.join(SAIDA, 'bundle.json'), `${JSON.stringify(dadosBundle, null, 2)}\n`);
+writeFileSync(path.join(SAIDA, `${PREFIXO}bundle.json`), `${JSON.stringify(dadosBundle, null, 2)}\n`);
 const ladoFiel = await capturarFiel();
 const ladoPorte = await capturarPorte();
 const metadadoEstado = metadadoDoPar(ESTADO, ladoFiel, ladoPorte);
 for (const [rotulo, lado] of [['fiel', ladoFiel], ['porte', ladoPorte]]) {
-  writeFileSync(path.join(SAIDA, `${tema}-projecao-${rotulo}.json`), `${JSON.stringify(lado.conferencia?.projecao ?? null, null, 2)}\n`);
+  writeFileSync(path.join(SAIDA, `${PREFIXO}${tema}-projecao-${rotulo}.json`), `${JSON.stringify(lado.conferencia?.projecao ?? null, null, 2)}\n`);
 }
-writeFileSync(path.join(SAIDA, `${tema}-projecao-declarada.json`), `${JSON.stringify(ladoFiel.estadoDeclarado ?? null, null, 2)}\n`);
+writeFileSync(path.join(SAIDA, `${PREFIXO}${tema}-projecao-declarada.json`), `${JSON.stringify(ladoFiel.estadoDeclarado ?? null, null, 2)}\n`);
 writeFileSync(CAMINHO_ESTADO, `${JSON.stringify(metadadoEstado, null, 2)}\n`);
 console.log(`estado travado (sobre ${tema}): estado=${ESTADO} hashDeclarado=${metadadoEstado.hashDeclarado} hashFiel=${metadadoEstado.hashFiel} hashPorte=${metadadoEstado.hashPorte} valido=${metadadoEstado.valido}`);
 if (!metadadoEstado.valido) {
@@ -456,19 +446,31 @@ if (!existsSync(CAMINHO_RELATORIO)) {
 }
 let codigoPixel = 0;
 if (tema === 'claro') {
-  const caminhoPixel = path.join(SAIDA, 'claro-pixel.json');
+  const caminhoPixel = path.join(SAIDA, `${PREFIXO}claro-pixel.json`);
+  const caminhoRecorte = path.join(SAIDA, `${PREFIXO}claro-recorte.json`);
   try {
+    const recorte = recortarParDialogo({
+      pngFiel: path.join(SAIDA, `${PREFIXO}claro-fiel.png`),
+      pngPorte: path.join(SAIDA, `${PREFIXO}claro-porte.png`),
+      despejoFiel: JSON.parse(readFileSync(CAMINHO_FIEL, 'utf8')),
+      despejoPorte: JSON.parse(readFileSync(CAMINHO_PORTE, 'utf8')),
+      escopo,
+      destinoFiel: path.join(SAIDA, `${PREFIXO}claro-recorte-fiel.png`),
+      destinoPorte: path.join(SAIDA, `${PREFIXO}claro-recorte-porte.png`),
+    });
+    writeFileSync(caminhoRecorte, `${JSON.stringify(recorte, null, 2)}\n`);
+    console.log(`recorte do diálogo (claro): ${JSON.stringify(recorte.recortePx)} rectFiel=${JSON.stringify(recorte.rectCssFiel)} rectPorte=${JSON.stringify(recorte.rectCssPorte)} -> ${caminhoRecorte}`);
     const r = await execFileP('node', [
       path.join(RAIZ_SCRIPTS, 'comparar-capturas.mjs'),
-      path.join(SAIDA, 'claro-fiel.png'), path.join(SAIDA, 'claro-porte.png'),
+      recorte.destinoFiel, recorte.destinoPorte,
       '--json', '--estado', CAMINHO_ESTADO,
     ]);
     writeFileSync(caminhoPixel, String(r.stdout));
     const pixel = JSON.parse(String(r.stdout));
-    console.log(`comparador de pixel (claro): diferentes=${pixel.diferentes} (${Number(pixel.percentual).toFixed(3)}%) total=${pixel.total} bbox=${pixel.bbox ? `${pixel.bbox.x0},${pixel.bbox.y0}..${pixel.bbox.x1},${pixel.bbox.y1}` : 'nenhuma'} -> ${caminhoPixel}`);
+    console.log(`comparador de pixel (claro, recorte): diferentes=${pixel.diferentes} (${Number(pixel.percentual).toFixed(3)}%) total=${pixel.total} bbox=${pixel.bbox ? `${pixel.bbox.x0},${pixel.bbox.y0}..${pixel.bbox.x1},${pixel.bbox.y1}` : 'nenhuma'} -> ${caminhoPixel}`);
   } catch (erro) {
     codigoPixel = erro.code ?? 1;
-    console.error(`comparador de pixel (claro) falhou: ${erro.stderr || erro.message}`);
+    console.error(`comparador de pixel (claro, recorte) falhou: ${erro.stderr || erro.message}`);
   }
 }
 if (codigoComparador !== 0 || codigoPixel !== 0) process.exitCode = 1;

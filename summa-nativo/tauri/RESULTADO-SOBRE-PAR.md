@@ -241,3 +241,205 @@ temas, `camposDeBoot` iguais (`studyStats.meta.frozen=false`), `valido=true`:
 - Este relatório: `RESULTADO-SOBRE-PAR.md`.
 - Commit local único desta fatia (sem push, sem trailer); hash no retorno
   final e em `git log -1`; árvore limpa após o commit.
+
+## Rodada 2
+
+2026-12-17 — **par revalidado no modo instalado/oficial da fiel**: as três
+diferenças de presença/texto da rodada 1 (botão DMG, “Versão oficial” e linha
+Node) eram só do modo de execução da fiel (`ref153` fonte × porte bundle) e
+desapareceram. Restam 18 falhas de estrutura/estilo por tema (17 `CAIXA` de
+geometria por `line-height: normal` e 1 `ESTILO` de serialização `color-mix`,
+que é a mesma cor efetiva) e o pixel recortado do diálogo tem 4,492% de
+diferença, puxado pelo deslocamento vertical de 2 px causado pela altura
+362 px × 358 px do diálogo.
+
+### Progresso (linhas datadas)
+
+- 2026-12-17 13:01 — Ambiente: `NSScreen.screens.count` = `1`;
+  `UserIsActive` = `1` (pid 429 WindowServer,
+  `com.apple.iohideventsystem.queue.tickle.nxevent`); `uptime` =
+  `13:01  up 14 days, 21:20, 2 users, load averages: 2.17 3.17 3.87`;
+  livre em `/` = `40.577.128 KiB`. Uma repetição era permitida por
+  `UserIsActive=1`; não foi necessária (um par por tema).
+- 2026-12-17 13:02 — Build do porte por
+  `summa-nativo/tauri/scripts/build-macos-assinado.sh` (trava `pesado.sh`,
+  identidade `Learning Canvas Code Signing`, notarização não executada por
+  falta de credenciais); `.app` copiado com `ditto` para
+  `~/Library/Caches/summa-nativo/sobre-par/Summa.app` logo após o build.
+  Info.plist mtime **2026-12-17 13:02:27 -0300**
+  (`2026-12-17T16:02:27.681Z`), versão `0.1.0`, md5 do binário
+  `Contents/MacOS/summa-nativo-tauri`:
+  **`0f5a227c4be42c1b6c56f15577128bad`** (`r2-bundle.json`). Livre após o
+  build: `40.497.632 KiB`.
+- 2026-12-17 13:03 — Captura claro `r2`: fiel no modo oficial confirmado por
+  IPC+DOM (`r2-modo-fiel.json`), despejo fiel com 199 linhas, PNGs 2× de
+  janela, recorte do diálogo e comparadores.
+- 2026-12-17 13:05 — Captura escuro `r2`: mesmo modo confirmado, despejo fiel
+  199 linhas × porte 194, mesmo padrão de 18 falhas (1 `ESTILO` escuro).
+- 2026-12-17 13:07 — Gates, limpeza e commit.
+
+### Sinal da fiel para o modo instalado/oficial (arquivo:linha)
+
+- `desk/main.cjs:74`: `const deskDir=__dirname;` — o `deskDir` da fiel é a
+  própria cópia `~/Library/Caches/summa-nativo/ref153` (cache), nunca
+  `~/Developer/summa`.
+- `desk/macos-release.cjs:18-20`: `isMacosRelease` devolve
+  `platform==='darwin' && readJson(path.join(deskDir,'release-install.json'))?.kind==='macos-dmg'`.
+- `desk/scripts/build-macos-dmg.mjs:29`: uma instalação DMG real escreve
+  `release-install.json` como `{kind:'macos-dmg',version}`; foi semeado
+  **somente** em `~/Library/Caches/summa-nativo/ref153/release-install.json`
+  com `{"kind":"macos-dmg","version":"1.5.3"}\n`, criado antes de cada
+  lançamento da fiel e removido no `finally` (arquivo ausente ao fim; ref153
+  volta ao modo fonte). `~/Developer/summa` não foi escrita.
+- `desk/update-host.cjs:69`: com `isMacosRelease` verdadeiro,
+  `usesSystemNode=false`.
+- `desk/update-host.cjs:70-76`: `originFacts()` tem o atalho
+  `if(isMacosRelease(...)) return {kind:'normal',path:'',worktree:false}`
+  (`:72`) antes de `updateOrigin({packaged:!!app.isPackaged,...})` (`:73`);
+  por isso `desk/update-origin.cjs:155` (`if(!packaged) return {kind:'source'…}`)
+  não é alcançado e não foi preciso forjar `app.isPackaged`.
+- `desk/update-host.cjs:81-85`: `switchTarget()` devolve `null` quando
+  `!usesSystemNode`; `desk/src/installer-switch.mjs:27-45` só cria
+  `#installer-switch` com alvo `exe|dmg|appimage`, então o botão DMG some
+  como no porte.
+- `desk/update-host.cjs:400-404`: `components.collect` recebe
+  `systemNode:usesSystemNode` (`false`); `desk/components.cjs:150-161` só
+  cria a linha `node` quando `systemNode`; ordem em
+  `desk/src/generated/dialogsview.core.js:1386-1387`.
+- `desk/update-host.cjs:452` devolve `usesSystemNode`; `desk/main.cjs:437`
+  captura; `desk/main.cjs:228` passa `usesSystemNode:()=>usesSystemNode`
+  para `createBootIpcHost`; `desk/src/boot-ipc-host.mts:107` devolve no
+  `get-config`; `desk/src/state.mjs:524` grava `S.usesSystemNode`;
+  `desk/src/about-update.mjs:192` chama
+  `renderComponentChecking({systemNode:S.usesSystemNode})` e
+  `desk/src/dialogs.mjs:244-250` só inclui “Node (sistema)” se `systemNode`.
+- `desk/src/about-update.mjs:119-123` (`readOrigin` → `renderAboutOrigin`),
+  `desk/src/dialogs.mjs:152-172` (`normal` → `OriginNormal`) e
+  `desk/src/generated/dialogsview.core.js:1098-1106` (`OriginNormal` →
+  `originShown=true`), então “Versão oficial” aparece como no porte.
+- Evidência gravada em `capturas-par-sobre/r2-modo-fiel.json` (idêntica nas
+  execuções claro/escuro): `updateOrigin()` devolveu
+  `{"kind":"normal","path":"","worktree":false}`; `updateSwitchTarget()`
+  devolveu `null`; DOM com `#about-origin` visível “Versão oficial”,
+  `#installer-switch` ausente e `#component-rows` só com OpenCode 2.2.4 e
+  Xournal++ 1.3.4 (sem Node).
+
+### Hashes de estado (`r2-*`)
+
+`plano-congelado`; `hashDeclarado = hashFiel = hashPorte` nos dois temas,
+`camposDeBoot` iguais (`studyStats.meta.frozen=false`), `valido=true`:
+
+- Claro (`capturas-par-sobre/r2-claro-estado.json`):
+  `1b5ce580b0847a718d6360abd57ba860eafba46aed591d6283274aea84057568`.
+- Escuro (`capturas-par-sobre/r2-escuro-estado.json`):
+  `1b5ce580b0847a718d6360abd57ba860eafba46aed591d6283274aea84057568`.
+
+### Comparador estrutural + estilo resolvido por tema
+
+Escopo `#about-dialog` (`body>dialog:nth-of-type(9)`); nos dois temas **18
+falhas, 0 avisos de métrica**, sem `FALTA-NO-PORTE`, `SOBRA-NO-PORTE`,
+`TEXTO`, `ATTR` ou `ERROVISIVEL` — texto, aria, presença/ordem e todas as
+propriedades de estilo resolvidas coincidem, exceto a serialização
+`color-mix` abaixo.
+
+- Claro (`capturas-par-sobre/r2-claro-estrutural.txt`): 18 = **17 `CAIXA`**
+  + **1 `ESTILO`** (`oklab(...)`, classe `serializacao`).
+- Escuro (`capturas-par-sobre/r2-escuro-estrutural.txt`): 18 = **17 `CAIXA`**
+  + **1 `ESTILO`** (`oklab(...)`, classe `serializacao`).
+
+As 17 `CAIXA` por tema são a mesma família de geometria: diálogo
+`[280,153,540,362]` (fiel) × `[280,155,540,358]` (porte), 4 px de altura a
+menos no porte (centro vertical desloca 2 px) e caixas internas 1 px mais
+baixas nos textos com `font-size` sem `line-height` explícito.
+
+### Pixel recortado (só claro, só a área do diálogo)
+
+- Método (`scripts/sobre-par-recorte.mjs`, registrado em
+  `capturas-par-sobre/r2-claro-recorte.json`): viewport CSS `1100×668` no
+  PNG 2× `2200×1400` → escala 2; barra de título = 32 CSS px = 64 px no topo.
+  `rect` CSS do `#about-dialog` vindo do despejo estrutural:
+  fiel `{x:280,y:153,largura:540,altura:362}`, porte
+  `{x:280,y:155,largura:540,altura:358}`, união `{x:280,y:153,largura:540,altura:362}`.
+  Recorte aplicado igual aos dois PNGs: **x=560, y=370, 1080×724 px**.
+  Recortes salvos: `capturas-par-sobre/r2-claro-recorte-fiel.png` e
+  `r2-claro-recorte-porte.png` (o fundo do tutor fake fica fora; a união
+  inclui só a faixa de 4 px de fundo no topo/base do porte causada pelo
+  deslocamento real de 2 px).
+- Comparador nos recortes (`comparar-capturas.mjs --json --estado
+  r2-claro-estado.json`, `capturas-par-sobre/r2-claro-pixel.json`):
+  `1080×724`, total `781920`, **diferentes=35121 (4.492%)**, bbox
+  `0,0..1079,723`, limiar 0,1, AA excluído. O diff é dominado pelo
+  deslocamento vertical de 2 px e pelas caixas 1 px mais baixas da lista
+  abaixo; não inclui mais o fundo do tutor fake.
+
+### Diferenças restantes
+
+1. **Geometria por `line-height: normal` (diferença real do porte; 17
+   `CAIXA` por tema).** O CSS do Sobre é idêntico ao da fiel 1.5.3
+   (`verify:fidelidade` 673 arquivos), mas nos elementos com `font-size` sem
+   `line-height` explícito o WebKit mede 16 px de caixa de linha e o
+   Chromium 15 px (escala padrão `--fs-sm:12px` / `--fs-xs:11px` em
+   `desk/style.css:136`), encolhendo o diálogo em 4 px:
+   - Cabeçalho `.about-lead` (`desk/src/help-about.css:123`, dentro de
+     `.about-head` `:117`): `p` 16 px (fiel) × 15 px (porte); cabeçalho
+     99 px × 98 px → diálogo 362 px × 358 px (centro vertical 2 px acima no
+     porte). `.about-origin` (`:126`) tem `line-height:1.5` e bate 17 px.
+   - Faixa de atualização `.about-update .update-text` (`:137`; contêiner
+     `min-height:44px` em `:131`): `p` 16 px × 15 px; a faixa mantém 44 px,
+     mas o texto desloca 1 px dentro dela.
+   - Título da seção `.about-section-head h3` (`:208`, dentro de
+     `.about-body` `:206`): 16 px × 15 px → cabeçalho da seção 16 px × 15 px.
+   - Linhas de componentes `.component-row` (`:211`) / `.component-head`
+     (`:214`): `.component-head` 16 px × 15 px, `component-main` 34 px ×
+     33 px, cada `.component-row` 58/59 px (fiel) × 57/58 px (porte) → lista
+     `div:nth-of-type(2)` 117 px × 115 px. `.component-hint` (`:223`) tem
+     `line-height:1.45` e fica 16 px nos dois, confirmando que só o
+     `normal` diverge.
+   - Rodapé `.about-foot` / `.about-by` (`:249-250`): `span` 16 px × 15 px,
+     absorvido pelo `min-height:52px` (deslocamento de 1 px, dentro da
+     tolerância; mesma causa).
+   Nada foi corrigido no porte (fora do escopo desta fatia de teste); se o
+   critério exigir caixa tolerância 1 px sem deslocamento de diálogo, falta
+   ao porte override de `line-height` para esses textos do Sobre.
+
+2. **Serialização de `color-mix` do ícone `warn` — mesma cor efetiva
+   (diferença de motor).** Fiel `desk/src/help-about.css:136`
+   (`color-mix(in oklab,var(--warn) 22%,transparent)`) e
+   `desk/src/generated/dialogsview.core.js:1342` (`UpdateFailed` →
+   `updateIcon("warn","!")`). Verificado por
+   `comparar-cor-efetiva.mjs` (`--conta` e inventário `--json`, 2
+   ocorrências `r2-*`, ambas `serializacao`, `correcao=0`,
+   `inconclusivo=0`):
+   - Claro: fiel `oklab(0.665845 0.0827062 0.133972 / 0.22)` × porte
+     `oklab(0.66584 0.082678 0.133963 / 0.22)` → ambos `rgb(217, 119, 6)`
+     alfa `56.10/255`, deltas `r=0 g=0 b=0 alfa=0`.
+   - Escuro: fiel `oklab(0.836863 0.0160027 0.163654 / 0.22)` × porte
+     `oklab(0.836861 0.015963 0.163645 / 0.22)` → ambos `rgb(251, 191, 36)`
+     alfa `56.10/255`, deltas `r=0 g=0 b=0 alfa=0`.
+
+### Gates, limpeza e lacunas da rodada 2
+
+- Gates: `npm run check` → `check: sintaxe ok em 432 arquivos` e
+  `guarda-sementes: ok` (62 entradas na allowlist, 148 declarações no módulo
+  travado); `npm run verify:fidelidade` → `ok — 673 arquivos conferem com
+  desk/src v1.5.3`; `node --test tests/guardas-ci.test.mjs
+  tests/guarda-sementes.test.mjs` → `43 pass, 0 fail`.
+- Limpeza: `~/Library/Caches/summa-nativo/sobre-par/` e os quatro
+  `iso-capturar-par-sobre-*` desta rodada apagados; nenhum
+  `release-install.json` restou em ref153; `target-tauri/debug` não existia
+  e `target-tauri/release` não foi apagado nem tocado por esta limpeza.
+- Lacunas: `ALINHAMENTO` continua ausente no comparador da base
+  (`grep -rn ALINHAMENTO scripts tests` sem ocorrências), então continua sem
+  rodar; pixel só no claro por critério (escuro só estrutura/estilo); o
+  recorte usa a união dos retângulos porque os diálogos diferem 2 px em y e
+  4 px em altura, então o percentual de pixel inclui esse deslocamento não
+  alinhado; `app.isPackaged` da fiel segue `false` (o modo instalado foi
+  provado pelo mesmo `release-install.json` que `originFacts()` consulta
+  antes de `app.isPackaged` e pelos três sinais IPC/DOM); a diferença de
+  `line-height` restante não foi corrigida no porte.
+- Artefatos novos da rodada 2 em `capturas-par-sobre/`: `r2-bundle.json`,
+  `r2-modo-fiel.json`, `r2-claro-*` e `r2-escuro-*` (estados, despejos,
+  estruturais, projeções; no claro também PNGs da janela, recortes e
+  pixel). Roteiro ajustado: `scripts/capturar-par-sobre.mjs` (prefixo de
+  etapa opcional, marcador de modo restaurado, checagem IPC/DOM e recorte)
+  + `scripts/sobre-par-apoio.mjs` + `scripts/sobre-par-recorte.mjs`.

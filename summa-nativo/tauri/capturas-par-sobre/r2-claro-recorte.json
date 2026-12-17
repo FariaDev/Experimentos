@@ -1,0 +1,42 @@
+{
+  "escopo": "body>dialog:nth-of-type(9)",
+  "origemFiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-par-sobre/r2-claro-fiel.png",
+  "origemPorte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-par-sobre/r2-claro-porte.png",
+  "destinoFiel": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-par-sobre/r2-claro-recorte-fiel.png",
+  "destinoPorte": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-par-sobre/r2-claro-recorte-porte.png",
+  "imagem": {
+    "largura": 2200,
+    "altura": 1400
+  },
+  "viewportCss": {
+    "largura": 1100,
+    "altura": 668
+  },
+  "escala": 2,
+  "offsetTopoPx": 64,
+  "barraTituloCss": 32,
+  "rectCssFiel": {
+    "x": 280,
+    "y": 153,
+    "largura": 540,
+    "altura": 362
+  },
+  "rectCssPorte": {
+    "x": 280,
+    "y": 155,
+    "largura": 540,
+    "altura": 358
+  },
+  "rectCssUniao": {
+    "x": 280,
+    "y": 153,
+    "largura": 540,
+    "altura": 362
+  },
+  "recortePx": {
+    "x": 560,
+    "y": 370,
+    "largura": 1080,
+    "altura": 724
+  }
+}

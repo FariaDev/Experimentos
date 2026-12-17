@@ -1,0 +1,26 @@
+estado: plano-congelado
+hashEstado: 1b5ce580b0847a718d6360abd57ba860eafba46aed591d6283274aea84057568
+hashFiel: 1b5ce580b0847a718d6360abd57ba860eafba46aed591d6283274aea84057568
+hashPorte: 1b5ce580b0847a718d6360abd57ba860eafba46aed591d6283274aea84057568
+fiel: /Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-par-sobre/r2-escuro-fiel.json (locale pt-BR, 199 linhas)
+porte: /Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-par-sobre/r2-escuro-porte.json (locale pt-BR, 194 linhas)
+falhas: 18
+CAIXA body>dialog:nth-of-type(9): fiel=[280,153,540,362] porte=[280,155,540,358]
+CAIXA body>dialog:nth-of-type(9)>form:nth-of-type(1): fiel=[281,154,538,360] porte=[281,156,538,356]
+CAIXA body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(1): fiel=[281,154,538,99] porte=[281,156,538,98]
+CAIXA body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1): fiel=[359,174,398,63] porte=[359,176,398,62]
+CAIXA body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1): fiel=[359,174,398,26] porte=[359,176,398,26]
+CAIXA body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>p:nth-of-type(1): fiel=[359,203,398,16] porte=[359,205,398,15]
+CAIXA body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1): fiel=[771,174,28,28] porte=[771,176,28,28]
+ESTILO body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(2)>span:nth-of-type(1) background-color: fiel=oklab(0.836863 0.0160027 0.163654 / 0.22) porte=oklab(0.836861 0.015963 0.163645 / 0.22)
+CAIXA body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(2)>p:nth-of-type(1): fiel=[331,267,428,16] porte=[331,269,428,15]
+CAIXA body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(5): fiel=[281,297,538,165] porte=[281,298,538,162]
+CAIXA body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(5)>div:nth-of-type(2): fiel=[301,333,498,117] porte=[301,333,498,115]
+CAIXA body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(5)>div:nth-of-type(2)>div:nth-of-type(2)>div:nth-of-type(1)>small:nth-of-type(1): fiel=[301,422,408,16] porte=[301,420,408,16]
+CAIXA body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(5)>div:nth-of-type(2)>div:nth-of-type(2)>div:nth-of-type(2): fiel=[721,406,78,30] porte=[721,404,78,30]
+CAIXA body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(5)>div:nth-of-type(2)>div:nth-of-type(2)>div:nth-of-type(2)>button:nth-of-type(1): fiel=[721,406,78,30] porte=[721,404,78,30]
+CAIXA body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(6): fiel=[281,462,538,52] porte=[281,460,538,52]
+CAIXA body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(6)>span:nth-of-type(2): fiel=[594,473,205,30] porte=[594,471,205,30]
+CAIXA body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(6)>span:nth-of-type(2)>button:nth-of-type(1): fiel=[594,473,126,30] porte=[594,471,126,30]
+CAIXA body>dialog:nth-of-type(9)>form:nth-of-type(1)>div:nth-of-type(6)>span:nth-of-type(2)>button:nth-of-type(2): fiel=[723,473,76,30] porte=[723,471,76,30]
+avisos de métrica: 0
