@@ -108,7 +108,58 @@ function corpoEmbutivel(relativo) {
     .replace(/^export /gm, '');
 }
 
-const prefixos = MODULOS_EMBUTIDOS.map((relativo) => corpoEmbutivel(relativo));
+/* Módulos fiéis que só emprestam funções puras ao estado-shim: vão em bloco
+   próprio porque têm `const` de topo repetido entre si (`NAME_ORDER`/`byName`
+   de model-picker e material-picker) e não podem colidir no escopo clássico. */
+const MODULOS_EM_ESCOPO = [
+  {relativo: 'src/model-picker.mjs', nomes: ['normalizeRecents', 'normalizeFavorites', 'foldSearch', 'stepActive']},
+  {relativo: 'src/material-picker.mjs', nomes: ['normalizeMaterialFolders']},
+  {relativo: 'src/model-default.mjs', nomes: ['normalizeModelDefault']},
+  {relativo: 'src/composer/composer-pins.mjs', nomes: ['savedComposerPins', 'loadedComposerPins']},
+  {relativo: 'src/settings/accessibility-preferences.mjs', nomes: ['normalizeAccessibility']},
+  {relativo: 'src/settings/display-preferences.mjs', nomes: ['normalizeDisplayChoices']},
+  {relativo: 'src/accent-picker.mjs', nomes: ['ACCENT_IDS']},
+  {relativo: 'src/study/quadro/quadro-state.mjs', nomes: ['sanitizeQuadro'], cores: {quadro: 'src/generated/quadroview.core.js'}},
+  {relativo: 'src/passivity-calibration.mjs', nomes: ['cleanDismissals'], cores: {core: 'src/generated/passivity.core.js'}},
+  {
+    relativo: 'src/materials/model.mjs', nomes: ['sanitizeMemory'],
+    cores: {core: 'src/generated/materialmodel.core.js'},
+    preludios: ['src/i18n.mjs', 'src/error-detail.mjs', 'src/bend-nat.mjs'],
+  },
+];
+
+/** Núcleo gerado (`export { nome as default };`) vira IIFE que devolve o default. @param {string} relativo @returns {string} */
+function corpoCoreEmbutivel(relativo) {
+  const corpo = lerNormalizado(path.join(RAIZ, 'casca-real', relativo)).replace(/^\/\/ @ts-check\n/, '');
+  const exportacao = corpo.match(/^export \{\s*([A-Za-z_$][\w$]*) as default\s*\};?\s*$/m);
+  if (!exportacao) {
+    throw new Error(`gerar-shim-casca: módulo de núcleo ${relativo} sem export default; esperado "export { <nome> as default };"`);
+  }
+  return corpo.replace(/^export \{\s*([A-Za-z_$][\w$]*) as default\s*\};?\s*$/m, `return ${exportacao[1]};`).replace(/^export /gm, '');
+}
+
+/**
+ * @param {{relativo: string, nomes: string[], cores?: Record<string, string>, preludios?: string[]}} modulo
+ * @returns {string}
+ */
+function moduloEmEscopo({relativo, nomes, cores = {}, preludios = []}) {
+  const blocos = [];
+  for (const [nome, arquivoCore] of Object.entries(cores)) {
+    blocos.push(`const ${nome} = (() => {\n${corpoCoreEmbutivel(arquivoCore)}\n})();`);
+  }
+  for (const preludio of preludios) blocos.push(corpoEmbutivel(preludio));
+  let corpo = corpoEmbutivel(relativo);
+  for (const nome of Object.keys(cores)) {
+    corpo = corpo.replace(new RegExp(`^import ${nome} from '[^']+';\\n`, 'm'), '');
+  }
+  blocos.push(corpo);
+  return `const {${nomes.join(', ')}} = (() => {\n${blocos.join('\n')}\nreturn {${nomes.join(', ')}};\n})();\n`;
+}
+
+const prefixos = [
+  ...MODULOS_EMBUTIDOS.map((relativo) => corpoEmbutivel(relativo)),
+  ...MODULOS_EM_ESCOPO.map(moduloEmEscopo),
+];
 
 const corpo = lerNormalizado(fonte)
   .replace(/^\/\/ @ts-check\n/, '')
