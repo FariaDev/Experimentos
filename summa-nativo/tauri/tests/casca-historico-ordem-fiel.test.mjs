@@ -3,9 +3,11 @@
    (`opencode-history.cjs`: `chronological` em `:100-114`, chamada por
    `normalizeHistory` em `:118-141`): ordena por `time.created` (ou
    `timestamp`), empate mantém a ordem do servidor, item sem carimbo fica
-   colado no anterior e carimbo 0 não é instante. Cobre também os leitores
-   paginados do shim: `historicoPrincipal` do lateral e o fallback do
-   `exportChat` quando o descritor não tem `messages`. */
+   colado no anterior e carimbo 0 não é instante. O connect ainda lê o
+   histórico paginado do servidor e grava o descritor. O lateral e o export
+   leem o descritor nativo (`sidechat-host.cjs:22-51`,
+   `chat-export-host.cjs:56-65`) e não têm fallback de servidor: cobertos em
+   `casca-conversa-descritor-leitura.test.mjs`. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,7 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
-import {lerLateralDoMapa, tratarComandoLateral} from './ajuda-loja-lateral.mjs';
+import {tratarComandoLateral} from './ajuda-loja-lateral.mjs';
 
 const RAIZ_TESTE = fs.mkdtempSync(path.join(os.tmpdir(), 'casca-historico-ordem-fiel-'));
 const NOME_LADO_RE = /^(opencode|claude)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.json(?:\.turn)?$/;
@@ -209,85 +211,4 @@ test('histórico fora de ordem sai como chronological: carimbo, empate e item se
     `/api/session/${encodeURIComponent(String(atual.nativeSessionId))}/message?cursor=c2`,
     `/api/session/${encodeURIComponent(String(atual.nativeSessionId))}/message?cursor=c3`,
   ]);
-});
-
-test('historicoPrincipal do lateral lê 3 páginas e ordena como chronological', async () => {
-  const {atual, sessao} = await sessaoNova();
-  const todas = Array.from({length: 105}, (_, indice) => ({
-    id: `msg_m${String(indice).padStart(3, '0')}`,
-    type: 'user',
-    text: `M${String(indice).padStart(3, '0')}`,
-    time: {created: indice === 0 ? 9000 : 1000 + indice},
-  }));
-  sessao.paginacao = {paginas: [todas.slice(0, 100), todas.slice(100, 103), todas.slice(103)]};
-  chamadasMensagem.length = 0;
-
-  const aberto = await desk.sidechatOpen({fresh: true, refs: []});
-  const lateral = lerLateralDoMapa(estudo, String(aberto.id));
-  assert.ok(lateral, 'descritor do lateral gravado');
-  const digest = lateral.context?.digest;
-  const noDigest = [...String(digest).matchAll(/(?:você|assistente): (M\d{3})/g)].map((match) => match[1]);
-  const esperado = [...Array.from({length: 11}, (_, k) => `M${String(94 + k).padStart(3, '0')}`), 'M000'];
-  assert.deepEqual(noDigest, esperado,
-    'o digest copia as 12 últimas falas em ordem cronológica, inclusive M000 (a mais nova) que estava na 1ª página');
-  assert.deepEqual(rotasDaSessao(String(atual.nativeSessionId)), [
-    `/api/session/${encodeURIComponent(String(atual.nativeSessionId))}/message?order=asc`,
-    `/api/session/${encodeURIComponent(String(atual.nativeSessionId))}/message?cursor=c2`,
-    `/api/session/${encodeURIComponent(String(atual.nativeSessionId))}/message?cursor=c3`,
-  ], 'historicoPrincipal pagina com allMessages');
-});
-
-test('fallback do exportChat pagina por cursor.next e exporta em ordem cronológica', async () => {
-  const {atual, sessao} = await sessaoNova();
-  const item = (/** @type {string} */ texto, /** @type {Record<string, unknown>} */ extra = {}) => ({
-    id: `msg_${texto}`, type: 'user', text: texto, ...extra,
-  });
-  sessao.paginacao = {paginas: [
-    [item('P1', {time: {created: 3000}}), item('P2', {time: {created: 1000}})],
-    [item('P3', {time: {created: 2000}}), item('P4')],
-    [item('P5', {time: {created: 1500}}), item('P6', {time: {created: 2500}})],
-  ]};
-  chamadasMensagem.length = 0;
-
-  const resultado = await desk.exportChat();
-  assert.equal(resultado.saved, true);
-  const corpo = fs.readFileSync(resultado.file, 'utf8');
-  const secoes = [...corpo.matchAll(/## Você\n\n(P\d)/g)].map((match) => match[1]);
-  assert.deepEqual(secoes, ['P2', 'P5', 'P3', 'P4', 'P6', 'P1'],
-    'exporta as 3 páginas do servidor em ordem cronológica; P4 sem tempo fica colado em P3');
-  assert.deepEqual(rotasDaSessao(String(atual.nativeSessionId)), [
-    `/api/session/${encodeURIComponent(String(atual.nativeSessionId))}/message?order=asc`,
-    `/api/session/${encodeURIComponent(String(atual.nativeSessionId))}/message?cursor=c2`,
-    `/api/session/${encodeURIComponent(String(atual.nativeSessionId))}/message?cursor=c3`,
-  ], 'o fallback do exportChat pagina com allMessages');
-});
-
-test('fallback do exportChat com erro na 2ª página exporta o parcial, sem recusar como inventado', async () => {
-  const {atual, sessao} = await sessaoNova();
-  const item = (/** @type {string} */ texto, /** @type {number} */ criado) => ({
-    id: `msg_${texto}`, type: 'user', text: texto, time: {created: criado},
-  });
-  sessao.paginacao = {
-    paginas: [
-      [item('P1', 1000), item('P2', 2000)],
-      [item('P3', 3000)],
-    ],
-    falharPagina: 1,
-  };
-  chamadasMensagem.length = 0;
-
-  const resultado = await desk.exportChat();
-  assert.equal(resultado.saved, true, 'resposta não-ok devolve o parcial, sem recusar o export');
-  const corpo = fs.readFileSync(resultado.file, 'utf8');
-  const secoes = [...corpo.matchAll(/## Você\n\n(P\d)/g)].map((match) => match[1]);
-  assert.deepEqual(secoes, ['P1', 'P2'], 'só o parcial da 1ª página entra no arquivo');
-  const sessaoId = encodeURIComponent(String(atual.nativeSessionId));
-  assert.deepEqual(rotasDaSessao(String(atual.nativeSessionId)), [
-    `/api/session/${sessaoId}/message?order=asc`,
-    `/api/session/${sessaoId}/message?cursor=c2`,
-  ], 'para no erro da 2ª página, sem pedir a 3ª');
-
-  sessao.paginacao = {paginas: [[item('P1', 1000)]], falharTransportePagina: 0};
-  await assert.rejects(desk.exportChat(), /O registro desta sessão está indisponível/,
-    'exceção de transporte no fallback mantém o erro fiel de registro indisponível');
 });

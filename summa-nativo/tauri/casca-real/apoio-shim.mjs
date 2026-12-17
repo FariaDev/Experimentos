@@ -464,6 +464,7 @@ export async function lerHistoricoPaginadoTutor(tutorHttp, serverId) {
  *   idiomaUi?: () => string, idiomaTutor?: () => string,
  *   fatosExportacao?: () => {cursoId: string, cursoNome: string},
  *   capturarDisponivel?: () => boolean,
+ *   ponteTutorSubida?: () => boolean,
  *   historicoCompleto?: (() => boolean) | boolean,
  *   markerizarHistorico?: (mensagens: any[], sessao: string) => Promise<any[]>}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
@@ -1203,34 +1204,29 @@ export function criarMetodosTutor(deps) {
         registrarReal('exportChat', `loja sem a sessão corrente=${JSON.stringify(loja.current)}`);
         throw Error(rotulos.registroIndisponivel);
       }
-      const {registro} = await sincronizarDescritorSessao(descricao);
-      /* O export fiel lê o descritor nativo (mensagens já gravadas nele);
-         enquanto os turnos ainda não são espelhados, sessão sem `messages`
-         no descritor cai no histórico do servidor como antes. */
-      let mensagens = registro && Array.isArray(registro.messages) && registro.messages.length
-        ? registro.messages : null;
-      if (!mensagens) {
-        /* Garante a sessão no servidor antes de ler (POST idempotente pelo
-           id, o mesmo da `sessaoCorrenteCompleta`): sem isto, exportar logo
-           após o boot — sessão só retomada da loja local — lê 404 e o
-           diálogo de salvar nunca abre. */
-        await tutorHttp('POST', '/api/session', {
-          id: descricao.nativeSessionId, title: tituloSessaoServidorTutor(), location: {directory: await pastaDaConversa(invoke, descricao.id)},
-        }).catch(() => null);
-        let itens;
-        try { itens = await lerHistoricoPaginadoTutor(tutorHttp, String(descricao.nativeSessionId || '')); }
-        catch {
-          registrarReal('exportChat', 'mensagens da sessão: erro de rede');
-          throw Error(rotulos.registroIndisponivel);
-        }
-        mensagens = converterHistoricoTutor({data: itens});
+      try { await turnoPrincipal.flush(); }
+      catch (erro) { registrarChamada('turnoPrincipal', `flush antes do export: ${erro}`); }
+      /* A fiel exporta do descritor nativo, nunca do servidor
+         (`chat-export-host.cjs:56-65`): com a ponte viva lê o descritor pelo
+         `readNativeConversation` (ausente/corrompido → null → recordMissing);
+         sem ponte, usa `recoverNativeConversation` (ausente → null →
+         recordMissing; corrompido → erro do descritor inválido). */
+      const ponteViva = typeof deps.ponteTutorSubida === 'function' ? deps.ponteTutorSubida() !== false : true;
+      const lido = ponteViva
+        ? await lerConversaNativa(invoke, descricao.id)
+        : await recuperarConversaNativa(invoke, descricao.id);
+      if (!lido) {
+        registrarReal('exportChat', `descritor ausente ou ilegível: ${String(descricao.id || '')}`);
+        throw Error(rotulos.registroIndisponivel);
       }
+      const mensagens = await resolverAnexosDaExibicao(
+        Array.isArray(lido.messages) ? lido.messages : [], descricao);
       const fatos = typeof deps.fatosExportacao === 'function' ? deps.fatosExportacao() : {cursoId: '', cursoNome: ''};
       const cursoNome = String(fatos.cursoNome || '') || String(fatos.cursoId || '') || rotulos.fallbackCourse;
       const agora = new Date();
       const corpo = corpoMarkdownExportacao({
         cursoNome, motor: descricao.engine || 'opencode', mensagens,
-        marcasTurno: Array.isArray(registro?.turnMarks) ? registro.turnMarks : [], rotulos, agora,
+        marcasTurno: Array.isArray(lido.turnMarks) ? lido.turnMarks : [], rotulos, agora,
       });
       const nome = nomeArquivoExportacao(cursoNome, agora, rotulos);
       const resultado = await invoke('casca_exportar_chat', {nome, texto: corpo});

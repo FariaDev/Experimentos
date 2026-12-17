@@ -163,6 +163,23 @@ export function criarTurnoPrincipal({invoke}) {
     /** Aguarda as gravações do turno já enfileiradas. */
     aguardar: () => cadeia,
 
+    /**
+     * Grava agora as mensagens já recebidas do turno em voo no descritor,
+     * como o `service.flush()` fiel (`service.cjs:265-273`): o lateral e a
+     * exportação chamam antes de ler o descritor (`sidechat-host.cjs:33`,
+     * `chat-export-host.cjs:58`) para a resposta parcial não ficar de fora
+     * (#116). Sem turno ativo não toca no disco.
+     * @returns {Promise<void>}
+     */
+    flush() {
+      if (!turno) return Promise.resolve();
+      const ativo = turno;
+      const messages = ativo.mensagens.slice();
+      return enfileirar(async () => {
+        await atualizarConversaNativa(invoke, ativo.nomeConversa, {messages});
+      });
+    },
+
     /** Recria o estado do serviço como o `stopBridge` fiel: o dedupe de imagens marcadas nasce vazio (`service.cjs:77`). */
     reiniciarServico() {
       marcadas = new Set();

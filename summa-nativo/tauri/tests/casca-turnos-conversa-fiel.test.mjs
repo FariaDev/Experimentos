@@ -413,6 +413,15 @@ test('shim principal: prompt e retry gravam nativeTurns (retry troca a última e
   assert.equal(lado3.nativeTurns.length, 2, 'retry substitui a última pergunta, não empilha');
   assert.deepEqual(lado3.nativeTurns.map((/** @type {any} */ t) => t.messageId), [id1, id3]);
 
+  /* Assenta o turno do retry antes de trocar o retrato pelo cenário da marca:
+     o export grava o turno em voo antes de ler o descritor
+     (`chat-export-host.cjs:58`, `service.flush()` fiel). */
+  emitirEvento('casca-tutor-sse', {type: 'session.execution.succeeded', data: {sessionID: atual.nativeSessionId}});
+  for (let tentativa = 0; tentativa < 200 && fs.existsSync(`${arquivoDescritor(atual.id)}.turn`); tentativa += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  assert.equal(fs.existsSync(`${arquivoDescritor(atual.id)}.turn`), false, 'sidecar do retry assentado');
+
   const paraExportar = {
     ...d3,
     messages: [

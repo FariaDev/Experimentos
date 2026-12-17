@@ -1,0 +1,512 @@
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-geogebra nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-stop nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-chat-toggle nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-help nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-palette nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-settings nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-about nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-update-progress nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-save-flush nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-mesa-cancelar nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-check nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-pdf-soltado nomeado até o boot no Tauri"
+[casca-b1] STUB desk.menuAlt "STUB sem addEventListener: Alt sem escuta até o boot no webview"
+[casca-b1] STUB desk.endereco "tauri://localhost/casca.html?tema=claro tema=claro temaEstado=light"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal phone-event nomeado até o boot no Tauri"
+[casca-b2] REAL desk.phoneBootStop "casca_phone_stop no boot"
+[casca-b1] shim window.desk instalado (mínimo de boot)
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-limites nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-fechou nomeado até o boot no Tauri"
+[casca-b2] REAL desk.studyHeartbeat "batimento de estudo a cada 15 s com a janela visível"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-ambitus-request nomeado até o boot no Tauri"
+[casca-b2] REAL desk.ambitusTransporte "STUB sem escuta de casca-ambitus-request: ponte só local (boot fora do Tauri)"
+[casca-b1] STUB desk.configModo "legado (lida=undefined)"
+[casca-b2] REAL desk.relogioProva "congelado=inativo"
+[casca-b2] REAL desk.sondaDispatch "modo=\"\" respondeu=true"
+[casca-b2] REAL desk.menuNativo "sincronizado accelerators=undefined conferir=true"
+[casca-b2] REAL desk.exportChat "conversa exportada pelo diálogo de salvar (casca_exportar_chat)"
+[casca-b2] REAL desk.exportChat "conversa exportada pelo diálogo de salvar (casca_exportar_chat)"
+[casca-b2] REAL desk.exportChat "loja sem a sessão corrente=\"\""
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-geogebra nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-stop nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-chat-toggle nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-help nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-palette nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-settings nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-about nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-update-progress nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-save-flush nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-mesa-cancelar nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-check nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-pdf-soltado nomeado até o boot no Tauri"
+[casca-b1] STUB desk.menuAlt "STUB sem addEventListener: Alt sem escuta até o boot no webview"
+[casca-b1] STUB desk.endereco "tauri://localhost/casca.html?tema=claro tema=claro temaEstado=light"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal phone-event nomeado até o boot no Tauri"
+[casca-b2] REAL desk.phoneBootStop "casca_phone_stop no boot"
+[casca-b1] shim window.desk instalado (mínimo de boot)
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-limites nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-fechou nomeado até o boot no Tauri"
+[casca-b2] REAL desk.studyHeartbeat "batimento de estudo a cada 15 s com a janela visível"
+[casca-b1] STUB desk.exportChat "tutor desligado; sem registro local de conversa no porte"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-ambitus-request nomeado até o boot no Tauri"
+[casca-b2] REAL desk.ambitusTransporte "STUB sem escuta de casca-ambitus-request: ponte só local (boot fora do Tauri)"
+[casca-b1] STUB desk.configModo "legado (lida=undefined)"
+[casca-b2] REAL desk.relogioProva "congelado=inativo"
+[casca-b2] REAL desk.sondaDispatch "modo=\"\" respondeu=true"
+[casca-b2] REAL desk.menuNativo "sincronizado accelerators=undefined conferir=true"
+✖ exportChat grava o Markdown fiel no nome datado e devolve {saved,file} (8.776833ms)
+✔ exportChat cancelado no diálogo devolve {saved:false} e não grava nada (0.662125ms)
+✔ exportChat sem conversa na loja devolve o erro fiel do registro ausente (pt e en) (0.2985ms)
+✔ exportChat com o tutor desligado rejeita com o recordMissing fiel (não finge sucesso) (0.116916ms)
+✖ exportChat sem ponte usa recoverNativeConversation: ausente vira recordMissing e corrompido lança o erro do descritor (chat-export-host.cjs:59-60) (1.19925ms)
+✔ window.desk.exportChat exporta a conversa da loja com o cabeçalho da matéria da casca (0.446208ms)
+✔ window.desk.exportChat sem sessão corrente rejeita com o erro fiel (não cria sessão vazia) (0.119ms)
+✔ bloco embutido do casca.html tem o exportChat novo (inexistente rejeita com o erro fiel) (23.886292ms)
+(node:13297) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-geogebra nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-stop nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-chat-toggle nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-help nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-palette nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-settings nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-about nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-update-progress nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-save-flush nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-mesa-cancelar nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-check nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-pdf-soltado nomeado até o boot no Tauri"
+[casca-b1] STUB desk.menuAlt "STUB sem addEventListener: Alt sem escuta até o boot no webview"
+[casca-b1] STUB desk.endereco "tauri://localhost/casca.html?tema=claro tema=claro temaEstado=light"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal phone-event nomeado até o boot no Tauri"
+[casca-b2] REAL desk.phoneBootStop "casca_phone_stop no boot"
+[casca-b1] shim window.desk instalado (mínimo de boot)
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-limites nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-fechou nomeado até o boot no Tauri"
+[casca-b2] REAL desk.studyHeartbeat "batimento de estudo a cada 15 s com a janela visível"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-ambitus-request nomeado até o boot no Tauri"
+[casca-b2] REAL desk.ambitusTransporte "STUB sem escuta de casca-ambitus-request: ponte só local (boot fora do Tauri)"
+[casca-b2] REAL desk.configModo "config"
+[casca-b2] REAL desk.relogioProva "congelado=inativo"
+[casca-b2] REAL desk.sondaDispatch "modo=\"\" respondeu=true"
+[casca-b1] STUB desk.init "real: dados iniciais sintéticos"
+[casca-b2] REAL desk.menuNativo "sincronizado accelerators=undefined conferir=true"
+[casca-b2] REAL desk.bootPdfSplit "0.5"
+[casca-b2] REAL desk.studyNotesRead "B.7"
+[casca-b2] REAL desk.studyNotesSave "B.7"
+[casca-b2] REAL desk.studyNotesUndo "B.7"
+[casca-b2] REAL desk.studyReviewToday "B.7"
+[casca-b2] REAL desk.studyReviewGrade "B.7"
+[casca-b2] REAL desk.studyReviewKind "B.7"
+[casca-b2] REAL desk.reviewSave "B.7"
+[casca-b2] REAL desk.reviewDraft "B.7"
+[casca-b2] REAL desk.reviewDraftCancel "B.7"
+[casca-b2] REAL desk.reviewProposalRespond "B.7"
+[casca-b2] REAL desk.reviewRemove "B.7"
+[casca-b2] REAL desk.reviewUndoRemoved "B.7"
+[casca-b2] REAL desk.reviewUndo "B.7"
+[casca-b2] REAL desk.studySearch "B.7"
+[casca-b2] REAL desk.studySearchCatalog "B.7"
+[casca-b2] REAL desk.studySearchResolve "B.7"
+[casca-b2] REAL desk.studySearchOpen "B.7"
+[casca-b2] REAL desk.studyStatsSummary "B.7"
+[casca-b2] REAL desk.studyStatsControl "B.7"
+[casca-b2] REAL desk.studyStatsReset "B.7"
+[casca-b2] REAL desk.studyStatsEvent "B.7"
+[casca-b2] REAL desk.examRound "B.7"
+[casca-b2] REAL desk.courseNotesList "B.7"
+[casca-b2] REAL desk.courseNotesRead "B.7"
+[casca-b2] REAL desk.courseNotesWrite "B.7"
+[casca-b2] REAL desk.courseNotesReveal "B.7"
+[casca-b2] REAL desk.courseNotesObsidian "B.7"
+[casca-b2] REAL desk.courseNotesOpenObsidian "B.7"
+[casca-b2] REAL desk.activityList "B.7"
+[casca-b2] REAL desk.activityRead "B.7"
+[casca-b2] REAL desk.activityStateGet "B.7"
+[casca-b2] REAL desk.activityStateSave "B.7"
+[casca-b2] REAL desk.activityScope "B.7"
+[casca-b2] REAL desk.activityColumn "B.7"
+[casca-b2] REAL desk.activityPublishPreview "B.7"
+[casca-b2] REAL desk.cardAnswer "B.7"
+[casca-b2] REAL desk.cardDraft "B.7"
+[casca-b2] REAL desk.cardDismiss "B.7"
+[casca-b2] REAL desk.cardConclude "B.7"
+[casca-b2] REAL desk.cardSaveNote "B.7"
+[casca-b2] REAL desk.noteCardSave "B.7"
+[casca-b2] REAL desk.cardList "B.7"
+[casca-b2] REAL desk.pendingInit "itens=0 anexos=0"
+[casca-b2] REAL desk.onCaptureAvailability "captureAvailable=true ambitusLinked=false"
+[casca-b2] REAL desk.newSession "sessão nova na loja + POST /api/session"
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.sidechatOpen "lateral sc-1e4f4557-592b-402d-9b20-fb9aa8ec7cae criado com o contexto copiado"
+[casca-b2] REAL desk.newSession "sessão nova na loja + POST /api/session"
+✖ lateral lê o histórico do descritor nativo, não do servidor (sidechat-host.cjs:30-38) (257.893625ms)
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.exportChat "conversa exportada pelo diálogo de salvar (casca_exportar_chat)"
+[casca-b2] REAL desk.newSession "sessão nova na loja + POST /api/session"
+✖ exportChat lê o descritor nativo e resolve anexos externalizados (chat-export-host.cjs:56-65) (251.486584ms)
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.instrucoes "prompt base publicado no canal de instruções (1 entrada(s))"
+[casca-b2] REAL desk.prompt "Pergunta ainda sem resposta [imagens=0 refs=0 pdfs=0]"
+[casca-b2] REAL desk.eventoTutor "agent_start runId=msg_283f80b75001eO0zCKKlkPJvXF"
+[casca-b2] REAL desk.sidechatOpen "lateral sc-ff3e46dc-68d6-4a93-8aef-866cc84e7939 criado com o contexto copiado"
+[casca-b2] REAL desk.newSession "sessão nova na loja + POST /api/session"
+✖ turno em voo: lateral e exportChat gravam o descritor antes de ler (sidechat-host.cjs:31-33, chat-export-host.cjs:57-58) (254.827167ms)
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.sidechatOpen "lateral sc-1c71d129-fec3-4c4f-b677-7d7c609cf233 criado com o contexto copiado"
+✖ descritor ausente ou corrompido: lateral sem histórico e exportChat recusa com recordMissing (sidechat-host.cjs:34-38, chat-export-host.cjs:59-60) (252.460083ms)
+(node:13299) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-geogebra nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-stop nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-chat-toggle nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-help nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-palette nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-settings nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-about nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-update-progress nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-save-flush nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-mesa-cancelar nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-check nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-pdf-soltado nomeado até o boot no Tauri"
+[casca-b1] STUB desk.menuAlt "STUB sem addEventListener: Alt sem escuta até o boot no webview"
+[casca-b1] STUB desk.endereco "tauri://localhost/casca.html?tema=claro tema=claro temaEstado=light"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal phone-event nomeado até o boot no Tauri"
+[casca-b2] REAL desk.phoneBootStop "casca_phone_stop no boot"
+[casca-b1] shim window.desk instalado (mínimo de boot)
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-limites nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-fechou nomeado até o boot no Tauri"
+[casca-b2] REAL desk.studyHeartbeat "batimento de estudo a cada 15 s com a janela visível"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-ambitus-request nomeado até o boot no Tauri"
+[casca-b2] REAL desk.ambitusTransporte "STUB sem escuta de casca-ambitus-request: ponte só local (boot fora do Tauri)"
+[casca-b2] REAL desk.configModo "config"
+[casca-b2] REAL desk.relogioProva "congelado=inativo"
+[casca-b2] REAL desk.sondaDispatch "modo=\"\" respondeu=true"
+[casca-b1] STUB desk.init "real: dados iniciais sintéticos"
+[casca-b2] REAL desk.menuNativo "sincronizado accelerators=undefined conferir=true"
+[casca-b2] REAL desk.bootPdfSplit "0.5"
+[casca-b2] REAL desk.studyNotesRead "B.7"
+[casca-b2] REAL desk.studyNotesSave "B.7"
+[casca-b2] REAL desk.studyNotesUndo "B.7"
+[casca-b2] REAL desk.studyReviewToday "B.7"
+[casca-b2] REAL desk.studyReviewGrade "B.7"
+[casca-b2] REAL desk.studyReviewKind "B.7"
+[casca-b2] REAL desk.reviewSave "B.7"
+[casca-b2] REAL desk.reviewDraft "B.7"
+[casca-b2] REAL desk.reviewDraftCancel "B.7"
+[casca-b2] REAL desk.reviewProposalRespond "B.7"
+[casca-b2] REAL desk.reviewRemove "B.7"
+[casca-b2] REAL desk.reviewUndoRemoved "B.7"
+[casca-b2] REAL desk.reviewUndo "B.7"
+[casca-b2] REAL desk.studySearch "B.7"
+[casca-b2] REAL desk.studySearchCatalog "B.7"
+[casca-b2] REAL desk.studySearchResolve "B.7"
+[casca-b2] REAL desk.studySearchOpen "B.7"
+[casca-b2] REAL desk.studyStatsSummary "B.7"
+[casca-b2] REAL desk.studyStatsControl "B.7"
+[casca-b2] REAL desk.studyStatsReset "B.7"
+[casca-b2] REAL desk.studyStatsEvent "B.7"
+[casca-b2] REAL desk.examRound "B.7"
+[casca-b2] REAL desk.courseNotesList "B.7"
+[casca-b2] REAL desk.courseNotesRead "B.7"
+[casca-b2] REAL desk.courseNotesWrite "B.7"
+[casca-b2] REAL desk.courseNotesReveal "B.7"
+[casca-b2] REAL desk.courseNotesObsidian "B.7"
+[casca-b2] REAL desk.courseNotesOpenObsidian "B.7"
+[casca-b2] REAL desk.activityList "B.7"
+[casca-b2] REAL desk.activityRead "B.7"
+[casca-b2] REAL desk.activityStateGet "B.7"
+[casca-b2] REAL desk.activityStateSave "B.7"
+[casca-b2] REAL desk.activityScope "B.7"
+[casca-b2] REAL desk.activityColumn "B.7"
+[casca-b2] REAL desk.activityPublishPreview "B.7"
+[casca-b2] REAL desk.cardAnswer "B.7"
+[casca-b2] REAL desk.cardDraft "B.7"
+[casca-b2] REAL desk.cardDismiss "B.7"
+[casca-b2] REAL desk.cardConclude "B.7"
+[casca-b2] REAL desk.cardSaveNote "B.7"
+[casca-b2] REAL desk.noteCardSave "B.7"
+[casca-b2] REAL desk.cardList "B.7"
+[casca-b2] REAL desk.pendingInit "itens=0 anexos=0"
+[casca-b2] REAL desk.onCaptureAvailability "captureAvailable=false ambitusLinked=false"
+[casca-b2] REAL desk.newSession "sessão nova na loja + POST /api/session"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-tutor-sse nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-tutor-sse-queda nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-tutor-sse-fim nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-mesa-pedido nomeado até o boot no Tauri"
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.connect "sessão, modelos e medidor pelo OpenCode local"
+[casca-b2] REAL desk.onEvent "ouvintes do turno sobre o SSE do OpenCode"
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.midiaHistorico "0 mídia(s) da conversa markerizada(s) no registro"
+✔ histórico fora de ordem sai como chronological: carimbo, empate e item sem tempo colado no anterior (508.36025ms)
+(node:13300) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-geogebra nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-stop nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-chat-toggle nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-help nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-palette nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-settings nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-about nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-update-progress nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-save-flush nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-mesa-cancelar nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-check nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-pdf-soltado nomeado até o boot no Tauri"
+[casca-b1] STUB desk.menuAlt "STUB sem addEventListener: Alt sem escuta até o boot no webview"
+[casca-b1] STUB desk.endereco "tauri://localhost/casca.html?tema=claro tema=claro temaEstado=light"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal phone-event nomeado até o boot no Tauri"
+[casca-b2] REAL desk.phoneBootStop "casca_phone_stop no boot"
+[casca-b1] shim window.desk instalado (mínimo de boot)
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-limites nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-fechou nomeado até o boot no Tauri"
+[casca-b2] REAL desk.studyHeartbeat "batimento de estudo a cada 15 s com a janela visível"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-ambitus-request nomeado até o boot no Tauri"
+[casca-b2] REAL desk.ambitusTransporte "STUB sem escuta de casca-ambitus-request: ponte só local (boot fora do Tauri)"
+[casca-b2] REAL desk.configModo "config"
+[casca-b2] REAL desk.relogioProva "congelado=inativo"
+[casca-b2] REAL desk.sondaDispatch "modo=\"\" respondeu=true"
+[casca-b1] STUB desk.init "real: dados iniciais sintéticos"
+[casca-b2] REAL desk.menuNativo "sincronizado accelerators=undefined conferir=true"
+[casca-b2] REAL desk.bootPdfSplit "0.5"
+[casca-b2] REAL desk.studyNotesRead "B.7"
+[casca-b2] REAL desk.studyNotesSave "B.7"
+[casca-b2] REAL desk.studyNotesUndo "B.7"
+[casca-b2] REAL desk.studyReviewToday "B.7"
+[casca-b2] REAL desk.studyReviewGrade "B.7"
+[casca-b2] REAL desk.studyReviewKind "B.7"
+[casca-b2] REAL desk.reviewSave "B.7"
+[casca-b2] REAL desk.reviewDraft "B.7"
+[casca-b2] REAL desk.reviewDraftCancel "B.7"
+[casca-b2] REAL desk.reviewProposalRespond "B.7"
+[casca-b2] REAL desk.reviewRemove "B.7"
+[casca-b2] REAL desk.reviewUndoRemoved "B.7"
+[casca-b2] REAL desk.reviewUndo "B.7"
+[casca-b2] REAL desk.studySearch "B.7"
+[casca-b2] REAL desk.studySearchCatalog "B.7"
+[casca-b2] REAL desk.studySearchResolve "B.7"
+[casca-b2] REAL desk.studySearchOpen "B.7"
+[casca-b2] REAL desk.studyStatsSummary "B.7"
+[casca-b2] REAL desk.studyStatsControl "B.7"
+[casca-b2] REAL desk.studyStatsReset "B.7"
+[casca-b2] REAL desk.studyStatsEvent "B.7"
+[casca-b2] REAL desk.examRound "B.7"
+[casca-b2] REAL desk.courseNotesList "B.7"
+[casca-b2] REAL desk.courseNotesRead "B.7"
+[casca-b2] REAL desk.courseNotesWrite "B.7"
+[casca-b2] REAL desk.courseNotesReveal "B.7"
+[casca-b2] REAL desk.courseNotesObsidian "B.7"
+[casca-b2] REAL desk.courseNotesOpenObsidian "B.7"
+[casca-b2] REAL desk.activityList "B.7"
+[casca-b2] REAL desk.activityRead "B.7"
+[casca-b2] REAL desk.activityStateGet "B.7"
+[casca-b2] REAL desk.activityStateSave "B.7"
+[casca-b2] REAL desk.activityScope "B.7"
+[casca-b2] REAL desk.activityColumn "B.7"
+[casca-b2] REAL desk.activityPublishPreview "B.7"
+[casca-b2] REAL desk.cardAnswer "B.7"
+[casca-b2] REAL desk.cardDraft "B.7"
+[casca-b2] REAL desk.cardDismiss "B.7"
+[casca-b2] REAL desk.cardConclude "B.7"
+[casca-b2] REAL desk.cardSaveNote "B.7"
+[casca-b2] REAL desk.noteCardSave "B.7"
+[casca-b2] REAL desk.cardList "B.7"
+[casca-b2] REAL desk.pendingInit "itens=0 anexos=0"
+[casca-b2] REAL desk.onCaptureAvailability "captureAvailable=false ambitusLinked=false"
+[casca-b2] REAL desk.connect "sessão, modelos e medidor pelo OpenCode local"
+[casca-b2] REAL desk.onEvent "ouvintes do turno sobre o SSE do OpenCode"
+✔ loja-conversa: descritor guarda nativeTurns/turnMarks nos campos, ordem e tetos da fiel (12.289833ms)
+✔ loja-conversa: upsert preserva o at original, prune poda por uuid/serverId e append grava no descritor (1.49775ms)
+✔ loja-conversa: recoverNativeConversation converte transmitting/accepted em uncertain e preserva nativeTurns/turnMarks (0.527208ms)
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.midiaHistorico "0 mídia(s) da conversa markerizada(s) no registro"
+[casca-b2] REAL desk.openSession "retomada: troca a sessão corrente e relê o histórico do servidor"
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.midiaHistorico "0 mídia(s) da conversa markerizada(s) no registro"
+[casca-b2] REAL desk.newSession "sessão nova na loja + POST /api/session"
+✔ shim principal: openSession recupera entrega em voo e injeta turnMarks nas mensagens do descritor (506.66725ms)
+✔ shim principal: marca de evento de recusa grava turnMarks no descritor da sessão (0.777667ms)
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.instrucoes "prompt base publicado no canal de instruções (1 entrada(s))"
+[casca-b2] REAL desk.prompt "primeira pergunta [imagens=0 refs=0 pdfs=0]"
+[casca-b2] REAL desk.eventoTutor "agent_start runId=msg_283f80b75001ECCzVNEo5sTuYE"
+[casca-b2] REAL desk.prompt "segunda pergunta [imagens=0 refs=0 pdfs=0]"
+[casca-b2] REAL desk.eventoTutor "agent_start runId=msg_283f80b78001YySM5ba6BW1vYN"
+[casca-b2] REAL desk.eventoTutor "agent_settled runId=msg_283f80b78001YySM5ba6BW1vYN"
+[casca-b2] REAL desk.retryLastTurn "revert do host: stage no servidor e reenvio da mesma mensagem"
+[casca-b2] REAL desk.eventoTutor "agent_start runId=msg_283f80b790014awZlc7xoIcUq6"
+[casca-b2] REAL desk.eventoTutor "agent_settled runId=msg_283f80b790014awZlc7xoIcUq6"
+[casca-b2] REAL desk.exportChat "conversa exportada pelo diálogo de salvar (casca_exportar_chat)"
+✔ shim principal: prompt e retry gravam nativeTurns (retry troca a última entrada) e exportChat inclui a marca (266.233125ms)
+✔ shim lateral: prompt grava nativeTurns no descritor nativo (256.77675ms)
+✔ shim lateral: turnMarks do descritor nativo são sanitizados e injetados nas mensagens; sync poda pela pergunta (1.713125ms)
+✔ shim lateral: abrir recupera e converte entrega em voo do nativo em uncertain e preserva nativeTurns (1.035625ms)
+✔ shim lateral: wake/garantirCanal recupera entrega em voo do descritor nativo (252.637125ms)
+(node:13301) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 17
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1885.593666
+
+✖ failing tests:
+
+test at tests/casca-b11-exportchat.test.mjs:154:1
+✖ exportChat grava o Markdown fiel no nome datado e devolve {saved,file} (8.776833ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /## OpenCode\n\n!\[Página 2 de Aula 1\.pdf com marcas do tutor\]\(data:image\/png;base64,QUJD\)/. Input:
+  
+  '# Summa — Cálculo/1\n' +
+    '\n' +
+    'Exportado em 2026-12-17T12:26:40.067Z\n' +
+    '\n' +
+    '## Você\n' +
+    '\n' +
+    'Quanto é o limite de x→0 de (sen x)/x?\n' +
+    '\n' +
+    '## OpenCode\n' +
+    '\n' +
+    'Vale 1.\n' +
+    '\n' +
+    '## OpenCode\n' +
+    '\n' +
+    '[imagem anexada]\n' +
+    '\n' +
+    '## OpenCode\n' +
+    '\n' +
+    'Vejo uma reta.\n'
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/turno-reabrir/summa-nativo/tauri/tests/casca-b11-exportchat.test.mjs:166:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '# Summa — Cálculo/1\n\nExportado em 2026-12-17T12:26:40.067Z\n\n## Você\n\nQuanto é o limite de x→0 de (sen x)/x?\n\n## OpenCode\n\nVale 1.\n\n## OpenCode\n\n[imagem anexada]\n\n## OpenCode\n\nVejo uma reta.\n',
+    expected: /## OpenCode\n\n!\[Página 2 de Aula 1\.pdf com marcas do tutor\]\(data:image\/png;base64,QUJD\)/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at tests/casca-b11-exportchat.test.mjs:218:1
+✖ exportChat sem ponte usa recoverNativeConversation: ausente vira recordMissing e corrompido lança o erro do descritor (chat-export-host.cjs:59-60) (1.19925ms)
+  AssertionError [ERR_ASSERTION]: Missing expected rejection.
+      at async TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/turno-reabrir/summa-nativo/tauri/tests/casca-b11-exportchat.test.mjs:223:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /O registro desta sessão está indisponível\. O arquivo foi preservado; comece outra sessão\./,
+    operator: 'rejects',
+    diff: 'simple'
+  }
+
+test at tests/casca-conversa-descritor-leitura.test.mjs:167:1
+✖ lateral lê o histórico do descritor nativo, não do servidor (sidechat-host.cjs:30-38) (257.893625ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /você: Pergunta do descritor nativo/. Input:
+  
+  '[Contexto do chat lateral]\n' +
+    '- conversa principal: tutor/d9a6ca98-9744-4eb2-974d-48cd0dbfe152\n' +
+    '- copiado em: 2026-12-17T12:26:40.377Z\n' +
+    '\n' +
+    '[Chat principal até aqui]\n' +
+    'você: Mensagem que só está no servidor\n' +
+    '\n' +
+    '[Contexto da Mesa]\n' +
+    '- matéria: Estudo (B.1)'
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/turno-reabrir/summa-nativo/tauri/tests/casca-conversa-descritor-leitura.test.mjs:187:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '[Contexto do chat lateral]\n- conversa principal: tutor/d9a6ca98-9744-4eb2-974d-48cd0dbfe152\n- copiado em: 2026-12-17T12:26:40.377Z\n\n[Chat principal até aqui]\nvocê: Mensagem que só está no servidor\n\n[Contexto da Mesa]\n- matéria: Estudo (B.1)',
+    expected: /você: Pergunta do descritor nativo/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at tests/casca-conversa-descritor-leitura.test.mjs:194:1
+✖ exportChat lê o descritor nativo e resolve anexos externalizados (chat-export-host.cjs:56-65) (251.486584ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /## Você\n\nVeja as imagens\n!\[Página 2 de Aula 1\.pdf com marcas do tutor\]\(data:image\/png;base64,QUJD\)\n\[imagem anexada\]\n\[imagem indisponível\]/. Input:
+  
+  '# Summa — Estudo (B.1)\n' +
+    '\n' +
+    'Exportado em 2026-12-17T12:26:40.632Z\n' +
+    '\n' +
+    '## Você\n' +
+    '\n' +
+    'Veja as imagens\n' +
+    '[imagem anexada]\n' +
+    '[imagem anexada]\n' +
+    '[imagem anexada]\n' +
+    '\n' +
+    '## OpenCode\n' +
+    '\n' +
+    'Resposta do descritor\n'
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/turno-reabrir/summa-nativo/tauri/tests/casca-conversa-descritor-leitura.test.mjs:221:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '# Summa — Estudo (B.1)\n\nExportado em 2026-12-17T12:26:40.632Z\n\n## Você\n\nVeja as imagens\n[imagem anexada]\n[imagem anexada]\n[imagem anexada]\n\n## OpenCode\n\nResposta do descritor\n',
+    expected: /## Você\n\nVeja as imagens\n!\[Página 2 de Aula 1\.pdf com marcas do tutor\]\(data:image\/png;base64,QUJD\)\n\[imagem anexada\]\n\[imagem indisponível\]/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at tests/casca-conversa-descritor-leitura.test.mjs:233:1
+✖ turno em voo: lateral e exportChat gravam o descritor antes de ler (sidechat-host.cjs:31-33, chat-export-host.cjs:57-58) (254.827167ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /assistente: Resposta parcial/. Input:
+  
+  '[Contexto do chat lateral]\n' +
+    '- conversa principal: tutor/3526ab5a-2796-480a-9dc5-1d002cf2eb31\n' +
+    '- copiado em: 2026-12-17T12:26:40.887Z\n' +
+    '\n' +
+    '[Chat principal até aqui]\n' +
+    'você: Pergunta ainda sem resposta\n' +
+    '\n' +
+    '[Contexto da Mesa]\n' +
+    '- matéria: Estudo (B.1)'
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/turno-reabrir/summa-nativo/tauri/tests/casca-conversa-descritor-leitura.test.mjs:246:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '[Contexto do chat lateral]\n- conversa principal: tutor/3526ab5a-2796-480a-9dc5-1d002cf2eb31\n- copiado em: 2026-12-17T12:26:40.887Z\n\n[Chat principal até aqui]\nvocê: Pergunta ainda sem resposta\n\n[Contexto da Mesa]\n- matéria: Estudo (B.1)',
+    expected: /assistente: Resposta parcial/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at tests/casca-conversa-descritor-leitura.test.mjs:254:1
+✖ descritor ausente ou corrompido: lateral sem histórico e exportChat recusa com recordMissing (sidechat-host.cjs:34-38, chat-export-host.cjs:59-60) (252.460083ms)
+  AssertionError [ERR_ASSERTION]: The input was expected to not match the regular expression /Chat principal até aqui|Servidor não deve ser lido/. Input:
+  
+  '[Contexto do chat lateral]\n' +
+    '- conversa principal: tutor/68bb241d-b659-41be-882e-c6acfe17d02c\n' +
+    '- copiado em: 2026-12-17T12:26:41.139Z\n' +
+    '\n' +
+    '[Chat principal até aqui]\n' +
+    'você: Servidor não deve ser lido\n' +
+    '\n' +
+    '[Contexto da Mesa]\n' +
+    '- matéria: Estudo (B.1)'
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/turno-reabrir/summa-nativo/tauri/tests/casca-conversa-descritor-leitura.test.mjs:263:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '[Contexto do chat lateral]\n- conversa principal: tutor/68bb241d-b659-41be-882e-c6acfe17d02c\n- copiado em: 2026-12-17T12:26:41.139Z\n\n[Chat principal até aqui]\nvocê: Servidor não deve ser lido\n\n[Contexto da Mesa]\n- matéria: Estudo (B.1)',
+    expected: /Chat principal até aqui|Servidor não deve ser lido/,
+    operator: 'doesNotMatch',
+    diff: 'simple'
+  }
+exit=1

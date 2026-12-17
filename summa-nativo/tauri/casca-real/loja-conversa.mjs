@@ -33,10 +33,18 @@ const LOJA_CONVERSA_MAX_ARGUMENTOS = 262144;
 const LOJA_CONVERSA_MAX_ANEXO_FONTE = 2000;
 const LOJA_CONVERSA_MAX_ANEXO = /^[0-9a-f]{64}\.[a-z0-9]{1,8}$/;
 const LOJA_CONVERSA_MAX_HANDOFF = 10 * 1024 * 1024;
+const LOJA_CONVERSA_CORRUPTO = 'CLAUDE_DESCRIPTOR_INVALID';
 
 /** @param {unknown} valor @returns {boolean} */
 function lcObjeto(valor) {
   return !!valor && typeof valor === 'object' && !Array.isArray(valor);
+}
+
+/** `corruptError` fiel (`conversations.cjs:84-88`): mensagem e `code` do descritor inválido. */
+function erroDescritorInvalido(/** @type {string} */ nome) {
+  const erro = /** @type {Error & {code?: string}} */ (Error(`Descritor de sessão inválido: ${nome}`));
+  erro.code = LOJA_CONVERSA_CORRUPTO;
+  return erro;
 }
 
 /** @param {unknown} valor @param {number} max @returns {boolean} */
@@ -453,7 +461,7 @@ export async function atualizarConversaNativa(invoke, idOuNome, patch) {
   try { texto = await invoke('casca_conversa_ler', {nome}); } catch { return null; }
   if (texto === null || texto === undefined) return null;
   const atual = analisarConversaNativa(texto, nome);
-  if (!atual) throw Error(`Descritor de sessão inválido: ${nome}`);
+  if (!atual) throw erroDescritorInvalido(nome);
   const lado = await lerLadoTurno(invoke, nome);
   const patchTurno = patchDoTurno(lado);
   const next = aplicarPatchConversa(patchTurno ? {...atual, ...patchTurno} : atual, patch);
@@ -477,7 +485,7 @@ export async function recuperarConversaNativa(invoke, idOuNome) {
   try { texto = await invoke('casca_conversa_ler', {nome}); } catch { return null; }
   if (texto === null || texto === undefined) return null;
   const bruto = analisarConversaNativa(texto, nome);
-  if (!bruto) throw Error(`Descritor de sessão inválido: ${nome}`);
+  if (!bruto) throw erroDescritorInvalido(nome);
   const lado = await lerLadoTurno(invoke, nome);
   const patchTurno = patchDoTurno(lado);
   const atual = patchTurno ? {...bruto, ...patchTurno} : bruto;
