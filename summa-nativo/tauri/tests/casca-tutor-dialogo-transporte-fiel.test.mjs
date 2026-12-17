@@ -1,8 +1,11 @@
 // @ts-check
 /* Diálogo do tutor principal e falha de transporte no prompt como a fiel:
-   - `desk.respond` recusado pelo servidor rejeita com `err.dialog.notAccepted`
-     marcado pelo catálogo (`tutor-session-ipc.cjs:177-188`, em especial :185;
-     `pt-BR.json:756` / `en.json:756`; renderer `chat-dialogs.mjs:14` só loga);
+   - `desk.respond` sem diálogo pendente recusa com `err.dialog.noPending`
+     marcado pelo catálogo e o id recebido (`tutor-session-ipc.cjs:177-179`;
+     `src/error-detail.mjs:30-50`; `pt-BR.json:755` / `en.json:755`; OpenCode
+     auto-recusa permissão em `opencode-adapter.cjs:292,301-310` e nunca emite
+     `extension_ui_request` para encher `pendingDialogs`
+     (`tutor-bridge-host.cjs:80-81`); renderer `chat-dialogs.mjs:14` só loga);
    - falha de transporte no `prompt` principal RESOLVE `{sent:false,
      retryable:false, uncertain:true, error}` com `err.opencode.unreachable`
      marcado e marca a entrega como incerta (`tutor-prompt-host.cjs:167-183`,
@@ -88,32 +91,44 @@ const postsPermissao = (/** @type {string} */ id) => cena.http.filter(
   (a) => a.metodo === 'POST' && String(a.rota).includes(`/permission/${id}/reply`),
 );
 
-test('respond: resposta recusada pelo servidor rejeita com err.dialog.notAccepted do catálogo e não grava a loja', async () => {
+test('respond: sem diálogo pendente no OpenCode recusa com err.dialog.noPending do catálogo e não grava a loja', async () => {
   const {desk} = await carregarApp('respond');
   await desk.connect('id-respond');
   const lojaAntes = cena.estudo.get('tutor-sessoes.json');
+  /* OpenCode nunca emite `extension_ui_request` (`tutor-bridge-host.cjs:80-81`;
+     `opencode-adapter.cjs:292,301-310`): `pendingDialogs` fica vazio e
+     `pi-response` recusa em `tutor-session-ipc.cjs:177-179` com
+     `err.dialog.noPending` e `describeReceived(data?.id)`
+     (`src/error-detail.mjs:30-50`; `pt-BR.json:755` / `en.json:755`). */
   cena.responder = () => ({status: 500, payload: {}});
   await assert.rejects(
     () => desk.respond({id: 'pedido-1', confirmed: true}),
     (/** @type {any} */ erro) => {
-      /* Fiel `tutor-session-ipc.cjs:185` + `pt-BR.json:756` / `en.json:756`. */
-      assert.deepEqual(parseMessage(erro.message), {key: 'err.dialog.notAccepted', args: {}});
-      assert.equal(texto('pt-BR', erro.message), 'A resposta não foi aceita pelo pedido atual. Confira as opções e tente novamente.');
-      assert.equal(texto('en', erro.message), 'The answer was not accepted by the current request. Check the options and try again.');
+      assert.deepEqual(parseMessage(erro.message), {key: 'err.dialog.noPending', args: {received: '"pedido-1"'}});
+      assert.equal(texto('pt-BR', erro.message), 'Não há diálogo pendente para esta resposta: recebido o id "pedido-1".');
+      assert.equal(texto('en', erro.message), 'There is no pending dialog for this answer: received id "pedido-1".');
       return true;
     },
   );
-  const tentativas = postsPermissao('pedido-1');
-  assert.equal(tentativas.length, 2, 'tentativa com decision e reserva com reply');
-  assert.deepEqual(JSON.parse(tentativas[0].corpo), {decision: 'once'});
-  assert.deepEqual(JSON.parse(tentativas[1].corpo), {reply: 'allow'});
-  assert.equal(cena.estudo.get('tutor-sessoes.json'), lojaAntes, 'respond não grava nada novo em tutor-sessoes.json');
+  assert.equal(postsPermissao('pedido-1').length, 0, 'sem pendente não tenta decision nem reply no servidor');
 
   cena.responder = () => ({status: 204, payload: null});
-  assert.deepEqual(await desk.respond({id: 'pedido-1', confirmed: true}), {ok: true});
-  assert.equal(postsPermissao('pedido-1').length, 3, 'aceite não chama a reserva do servidor');
-  assert.deepEqual(await desk.respond({id: 'pedido-2', cancelled: true}), {ok: true});
-  assert.deepEqual(JSON.parse(postsPermissao('pedido-2')[0].corpo), {decision: 'reject'});
+  await assert.rejects(
+    () => desk.respond({id: 'pedido-1', confirmed: true}),
+    (/** @type {any} */ erro) => {
+      assert.deepEqual(parseMessage(erro.message), {key: 'err.dialog.noPending', args: {received: '"pedido-1"'}});
+      return true;
+    },
+  );
+  await assert.rejects(
+    () => desk.respond({id: 'pedido-2', cancelled: true}),
+    (/** @type {any} */ erro) => {
+      assert.deepEqual(parseMessage(erro.message), {key: 'err.dialog.noPending', args: {received: '"pedido-2"'}});
+      return true;
+    },
+  );
+  assert.equal(postsPermissao('pedido-2').length, 0, 'cancelamento também recusa antes do servidor');
+  assert.equal(cena.estudo.get('tutor-sessoes.json'), lojaAntes, 'respond não grava nada novo em tutor-sessoes.json');
 });
 
 test('prompt: falha de transporte resolve com err.opencode.unreachable marcado, incerta e não grava tutor-sessoes.json', async () => {
