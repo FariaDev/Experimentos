@@ -162,11 +162,15 @@ pub(crate) fn configurar(comando: &mut Command, dir: &Path, runtime: &Path) -> R
        sanitizador fiel ignora (ex.: `providers.claude-agent...limit.context`
        mudava o Haiku 5.5 de 1 mi para 100 mil no par estrutural). */
     let dir_config = runtime.join("opencode-config");
-    let escrito = std::fs::create_dir_all(&dir_config).and_then(|_| {
-        let mut texto = serde_json::to_string_pretty(&servidor).map_err(std::io::Error::other)?;
-        texto.push('\n');
-        std::fs::write(dir_config.join("opencode.json"), texto)
-    });
+    let escrito = serde_json::to_string_pretty(&servidor)
+        .map(|mut texto| {
+            texto.push('\n');
+            texto
+        })
+        .map_err(|e| e.to_string())
+        .and_then(|texto| {
+            crate::config::gravar_atomico(&dir_config.join("opencode.json"), texto.as_bytes())
+        });
     comando.env_remove("OPENCODE_CONFIG").env_remove("OPENCODE_PERMISSION")
         .env_remove("OPENCODE_CLI_CONFIG_CONTENT")
         .env("OPENCODE_DISABLE_PROJECT_CONFIG", "1").env("OPENCODE_DISABLE_CLAUDE_CODE", "1");

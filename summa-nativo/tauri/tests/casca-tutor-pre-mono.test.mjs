@@ -45,30 +45,88 @@ class RegraFonteFalsa {
   }
 }
 
+/** Métricas arredondadas pelo motor a partir das tabelas das duas fontes. */
+function metricasDaFonte(familia, px) {
+  if (!Number.isFinite(px) || px <= 0) {
+    throw new Error(`tamanhoFontePx=${JSON.stringify(px)}; esperado px positivo na sonda de métricas`);
+  }
+  if (familia === 'menlo') {
+    return {ascent: Math.round(px * 1901 / 2048), descent: Math.round(px * 483 / 2048)};
+  }
+  return {ascent: Math.round(px * 1025 / 1000), descent: Math.round(px * 275 / 1000)};
+}
+
 /**
  * Documento mínimo que registra os <style> inseridos no head e simula o
  * que o motor devolve para a derivação: font-size/line-height computados
  * do `pre` da fiel (sonda oculta), fontes carregadas e métricas do canvas
  * em `fontBoundingBoxAscent/Descent` (inteiros iguais em Blink e WebKit).
+ * A raiz `<html>` tem atributos data-reading-size/data-code-size e um
+ * MutationObserver que avisa nas mudanças, como o navegador; o
+ * getComputedStyle do `pre` segue a folha da fiel (font-size pela variável
+ * e line-height 1.55) a não ser que o <style> do shim declare line-height.
  */
 function criarDocumentoFalso(opcoes = {}) {
-  const tamanhoFontePx = opcoes.tamanhoFontePx ?? 15;
-  const linhaComputadaPx = opcoes.linhaComputadaPx ?? Number((tamanhoFontePx * 1.55).toFixed(2));
-  const metricas = opcoes.metricas ?? {menlo: {ascent: 14, descent: 4}, plex: {ascent: 15, descent: 4}};
+  const tamanhosLeitura = {small: 14, normal: 15, large: 16, larger: 17};
   /** @type {any[]} */
   const estilos = [];
   /** @type {any[]} */
   const corpo = [];
   const regras = [new RegraFonteFalsa('"IBM Plex Mono"', '500', 'url(fonts/IBMPlexMono-Medium.woff2) format("woff2")')];
+  const atributos = new Map();
+  const observadores = new Set();
+  const avisar = (/** @type {string} */ nome) => {
+    for (const observador of [...observadores]) {
+      const filtro = observador.opcoes && observador.opcoes.attributeFilter;
+      if (Array.isArray(filtro) && !filtro.includes(nome)) continue;
+      queueMicrotask(() => observador.callback([{type: 'attributes', attributeName: nome, target: raiz}], observador));
+    }
+  };
+  const raiz = {
+    setAttribute: (/** @type {string} */ nome, /** @type {string} */ valor) => {
+      atributos.set(nome, String(valor));
+      avisar(nome);
+    },
+    removeAttribute: (/** @type {string} */ nome) => {
+      if (!atributos.has(nome)) return;
+      atributos.delete(nome);
+      avisar(nome);
+    },
+    getAttribute: (/** @type {string} */ nome) => (atributos.has(nome) ? atributos.get(nome) : null),
+  };
+  class ObservadorMutacaoFalso {
+    constructor(callback) {
+      this.callback = callback;
+      this.alvo = null;
+      this.opcoes = null;
+    }
+    observe(alvo, opcoes) {
+      this.alvo = alvo;
+      this.opcoes = opcoes;
+      observadores.add(this);
+    }
+    disconnect() { observadores.delete(this); }
+  }
+  const lerTamanhoCodigoPx = () => {
+    const leitura = tamanhosLeitura[String(raiz.getAttribute('data-reading-size') || 'normal')] ?? 15;
+    const codigo = raiz.getAttribute('data-code-size');
+    if (codigo === 'small') return leitura - 2;
+    if (codigo === 'large') return leitura + 2;
+    return leitura;
+  };
   const criarElemento = (/** @type {string} */ tag) => {
     if (tag === 'style') return {tagName: 'STYLE', id: '', textContent: ''};
     if (tag === 'canvas') {
       const contexto = {
         font: '',
         measureText: (/** @type {string} */ texto) => {
-          const medida = /IBM Plex Mono/.test(contexto.font) ? metricas.plex
-            : /Menlo/.test(contexto.font) ? metricas.menlo : null;
-          if (!medida) throw new Error(`fonte=${JSON.stringify(contexto.font)}; esperado Menlo ou IBM Plex Mono na sonda`);
+          const ehPlex = /IBM Plex Mono/.test(contexto.font);
+          const ehMenlo = /Menlo/.test(contexto.font);
+          if (!ehPlex && !ehMenlo) throw new Error(`fonte=${JSON.stringify(contexto.font)}; esperado Menlo ou IBM Plex Mono na sonda`);
+          const px = Number.parseFloat((contexto.font.match(/([0-9.]+)px/) || [])[1]);
+          const medida = opcoes.metricas
+            ? (ehPlex ? opcoes.metricas.plex : opcoes.metricas.menlo)
+            : metricasDaFonte(ehPlex ? 'plex' : 'menlo', px);
           return {texto, width: 45, fontBoundingBoxAscent: medida.ascent, fontBoundingBoxDescent: medida.descent};
         },
       };
@@ -86,6 +144,7 @@ function criarDocumentoFalso(opcoes = {}) {
     return elemento;
   };
   const doc = {
+    documentElement: raiz,
     head: {
       appendChild: (/** @type {any} */ el) => { estilos.push(el); },
     },
@@ -96,14 +155,21 @@ function criarDocumentoFalso(opcoes = {}) {
     fonts: {
       load: async (/** @type {string} */ fonte) => {
         if (!/IBM Plex Mono/.test(fonte)) throw new Error(`fonte=${JSON.stringify(fonte)}; esperado IBM Plex Mono`);
+        if (typeof opcoes.carregarFonte === 'function') return opcoes.carregarFonte(fonte);
         return [{}];
       },
     },
     defaultView: {
-      getComputedStyle: (/** @type {any} */ el) => ({
-        fontSize: el.tagName === 'PRE' ? `${tamanhoFontePx}px` : '',
-        lineHeight: el.tagName === 'PRE' ? `${linhaComputadaPx}px` : '',
-      }),
+      MutationObserver: ObservadorMutacaoFalso,
+      getComputedStyle: (/** @type {any} */ el) => {
+        if (el.tagName !== 'PRE') return {fontSize: '', lineHeight: ''};
+        const fontePx = opcoes.tamanhoFontePx ?? lerTamanhoCodigoPx();
+        const estiloShim = estilos.find((item) => item.id === 'shim-pre-mono');
+        const casamento = estiloShim && estiloShim.textContent.match(/\.message pre[^{]*\{[^}]*line-height:([0-9.]+)px/);
+        const linhaFielPx = Number((fontePx * 1.55).toFixed(2));
+        const linhaPx = casamento ? Number(casamento[1]) : (opcoes.linhaComputadaPx ?? linhaFielPx);
+        return {fontSize: `${fontePx}px`, lineHeight: `${linhaPx}px`};
+      },
     },
     createElement: criarElemento,
     getElementById: (/** @type {string} */ id) => estilos.find((el) => el.id === id) || null,
@@ -213,6 +279,88 @@ test('derivação da linha do pre: métricas do motor dão 23,75px a 15px e acom
     assert.equal(pre16.textContent, '.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:25.3px}'
       + '.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}', 'line-height vem das métricas do degrau, não de número fixo');
     assert.ok(!pre16.textContent.includes('23.75px'), '16px não herda um valor fixo de 15px');
+  } finally {
+    if (original === undefined) delete globalThis.CSSFontFaceRule;
+    else globalThis.CSSFontFaceRule = original;
+  }
+});
+
+/** Espera o MutationObserver assíncrono e a derivação (fontes assíncronas) gravarem. */
+async function esperarAte(condicao, mensagem, tentativas = 40) {
+  for (let i = 0; i < tentativas; i += 1) {
+    if (condicao()) return;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  assert.ok(condicao(), mensagem);
+}
+
+test('regra derivada acompanha data-reading-size e data-code-size trocados na sessão', async () => {
+  const modulo = exigirModuloPreMono();
+  const original = globalThis.CSSFontFaceRule;
+  globalThis.CSSFontFaceRule = /** @type {any} */ (RegraFonteFalsa);
+  try {
+    const alvo = criarDocumentoFalso();
+    const eventos = [];
+    await modulo.aplicarCorrecoesPreMonoWebKit(alvo.doc, 'darwin', (/** @type {string} */ m, /** @type {unknown} */ d) => eventos.push([m, d]));
+    const estilo = alvo.doc.getElementById('shim-pre-mono');
+    assert.ok(estilo, 'style de pre/kw presente');
+    const regra = (/** @type {string} */ linhaPx) => `.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:${linhaPx}px}`
+      + '.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}';
+    assert.equal(estilo.textContent, regra('23.75'), 'boot em 15px segue 23,75px');
+
+    const premono = () => eventos.filter(([m]) => m === 'preMono').length;
+    const antesDasTrocas = premono();
+    alvo.doc.documentElement.setAttribute('data-reading-size', 'large');
+    await esperarAte(() => estilo.textContent === regra('25.3'), 'data-reading-size=large (16px) recalcula para 25,3px');
+    alvo.doc.documentElement.setAttribute('data-code-size', 'small');
+    await esperarAte(() => estilo.textContent === regra('21.7'), 'código menor com texto grande (16 − 2 = 14px) recalcula para 21,7px');
+    alvo.doc.documentElement.setAttribute('data-reading-size', 'larger');
+    alvo.doc.documentElement.setAttribute('data-code-size', 'large');
+    await esperarAte(() => estilo.textContent === regra('29.45'), 'texto Maior (17px) com código maior (19px) recalcula para 29,45px');
+    alvo.doc.documentElement.removeAttribute('data-code-size');
+    alvo.doc.documentElement.removeAttribute('data-reading-size');
+    await esperarAte(() => estilo.textContent === regra('23.75'), 'voltar ao padrão restaura 23,75px');
+    assert.ok(premono() >= antesDasTrocas + 4, 'cada troca efetiva registra preMono no desk.log');
+
+    const depoisDasTrocas = premono();
+    alvo.doc.documentElement.setAttribute('data-reading-width', 'wide');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(estilo.textContent, regra('23.75'), 'mudar a largura de leitura não recalcula a linha do pre');
+    assert.equal(premono(), depoisDasTrocas, 'mudança de atributo fora do tamanho não registra preMono');
+  } finally {
+    if (original === undefined) delete globalThis.CSSFontFaceRule;
+    else globalThis.CSSFontFaceRule = original;
+  }
+});
+
+test('trocas seguidas de tamanho: só a última geração grava a regra derivada', async () => {
+  const modulo = exigirModuloPreMono();
+  const original = globalThis.CSSFontFaceRule;
+  globalThis.CSSFontFaceRule = /** @type {any} */ (RegraFonteFalsa);
+  try {
+    /** @type {Array<() => void>} */
+    const pendentes = [];
+    const alvo = criarDocumentoFalso({
+      carregarFonte: () => new Promise((resolve) => { pendentes.push(() => resolve([{}])); }),
+    });
+    const boot = modulo.aplicarCorrecoesPreMonoWebKit(alvo.doc, 'darwin');
+    await esperarAte(() => pendentes.length === 1, 'boot pede a carga da IBM Plex Mono');
+    const resolverBoot = pendentes.shift();
+    resolverBoot();
+    await boot;
+    const estilo = alvo.doc.getElementById('shim-pre-mono');
+    assert.ok(estilo && estilo.textContent.includes('line-height:23.75px'), 'boot em 15px deriva 23,75px');
+    alvo.doc.documentElement.setAttribute('data-reading-size', 'large');
+    await esperarAte(() => pendentes.length === 1, 'troca para 16px inicia a primeira derivação');
+    alvo.doc.documentElement.setAttribute('data-reading-size', 'small');
+    await esperarAte(() => pendentes.length === 2, 'troca para 14px inicia a segunda derivação');
+    const resolverGrande = pendentes.shift();
+    const resolverPequena = pendentes.shift();
+    resolverPequena();
+    await esperarAte(() => estilo.textContent.includes('line-height:21.7px'), 'última geração (14px) grava 21,7px');
+    resolverGrande();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.ok(estilo.textContent.includes('line-height:21.7px'), 'geração antiga não sobrescreve a linha da troca mais nova');
   } finally {
     if (original === undefined) delete globalThis.CSSFontFaceRule;
     else globalThis.CSSFontFaceRule = original;
