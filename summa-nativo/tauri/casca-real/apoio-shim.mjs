@@ -9,11 +9,12 @@ import {converterHistoricoTutor, idDoFioDeMensagem, mensagemTutor, rotuloDataHor
 import {MSG_COMPACTACAO_INCONFIRMADA, MSG_COMPACTACAO_OCUPADA, MSG_COMPACTACAO_RECUSADA} from './tutor-falhas.mjs';
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
 
-/* `opencode-compaction.cjs:20,140,142-144` da fiel: só 200 com item
-   `compaction` é aceite; 400/401/404/409 provam recusa (`isRefusal` de
-   `opencode-http.cjs:21,142`); o resto é incerteza; o timeout é 240 s. */
+/* `opencode-http.cjs:21,142` / `opencode-delivery.cjs:106-116` da fiel:
+   400/401/404/409 provam recusa (`isRefusal`), o resto de resposta HTTP não
+   aceita é incerteza (`err.opencode.unconfirmed`). O mesmo vale para a
+   compactação manual (`opencode-compaction.cjs:20,140-144`). */
 const TEMPO_LIMITE_COMPACTACAO = 240000;
-const STATUS_RECUSA_COMPACTACAO = new Set([400, 401, 404, 409]);
+const STATUS_RECUSA_HTTP = new Set([400, 401, 404, 409]);
 const COMPACTACAO_ESGOTOU = Symbol('compactacao-esgotou');
 
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
@@ -693,9 +694,10 @@ export function criarMetodosTutor(deps) {
       const configurando = typeof deps.configurandoTutor === 'function' && deps.configurandoTutor() === true;
       const turnoAberto = tradutorTutor.ocupado();
       const steering = payload?.steer === true && turnoAberto && !outrosEnvios && !configurando;
-      /* `service.cjs:280,433-434`: `_busy()` inclui `_configuring`, então
-         durante `set_controls` nem envio normal nem steer passam. */
-      if (configurando || outrosEnvios) {
+      /* `service.cjs:280,433-434` + `agentdelivery.core.js:canBegin/canSteer`:
+         ocupado (`_sending`/`_retrying`/`_configuring`/turno aberto) recusa;
+         steer só passa com turno aberto e nada nosso pendente. */
+      if (configurando || outrosEnvios || (turnoAberto && !steering)) {
         return {sent: false, retryable: true, error: mensagemTutor('opencode.svc.busy')};
       }
       return contandoEnvio(async () => {
@@ -788,7 +790,19 @@ export function criarMetodosTutor(deps) {
       const aceito = resposta.status === 200 && item && (item.type === 'user' || item.role === 'user');
       if (!aceito) {
         tradutorTutor.recusar();
-        return {sent: false, retryable: true, error: `O tutor recusou a mensagem (HTTP ${resposta.status}).`, ...(fatosPassividade ? {passivity: fatosPassividade} : {})};
+        if (STATUS_RECUSA_HTTP.has(resposta.status)) {
+          return {
+            sent: false, retryable: true, uncertain: false,
+            error: mensagemTutor('err.opencode.refused', {action: 'opencode.action.prompt'}),
+            ...(fatosPassividade ? {passivity: fatosPassividade} : {}),
+          };
+        }
+        if (typeof deps.marcarEntregaIncerta === 'function') await deps.marcarEntregaIncerta();
+        return {
+          sent: false, retryable: false, uncertain: true,
+          error: mensagemTutor('err.opencode.unconfirmed', {action: 'opencode.action.prompt'}),
+          ...(fatosPassividade ? {passivity: fatosPassividade} : {}),
+        };
       }
       contextosEnviados.set(serverId, contexto.chave);
       /* B16: aceite guardado na loja de turnos do aluno (o `onAccepted` fiel
@@ -1057,7 +1071,7 @@ export function criarMetodosTutor(deps) {
       const item = resposta?.payload?.data ?? resposta?.payload;
       if (resposta?.status !== 200 || item?.type !== 'compaction') {
         tradutorTutor.abandonarCompactacao();
-        if (STATUS_RECUSA_COMPACTACAO.has(resposta?.status)) {
+        if (STATUS_RECUSA_HTTP.has(resposta?.status)) {
           throw Object.assign(Error(MSG_COMPACTACAO_RECUSADA), {notSent: true, status: resposta?.status});
         }
         throw Object.assign(Error(MSG_COMPACTACAO_INCONFIRMADA), {uncertain: true, notSent: false, status: resposta?.status});
