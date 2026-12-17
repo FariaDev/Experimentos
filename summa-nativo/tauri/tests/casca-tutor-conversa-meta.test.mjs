@@ -28,7 +28,7 @@ globalThis.window = globalThis;
 globalThis.__summaB7 = {ajudantes, nucleos};
 globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
 
-/** @type {{config: Record<string, any>, estudo: Map<string, string>, eventos: Map<string, (carga: any) => void>, http: any[], logs: string[], promptar: (args: any) => any, modelar: (args: any) => any}} */
+/** @type {{config: Record<string, any>, estudo: Map<string, string>, gravacoes: string[], eventos: Map<string, (carga: any) => void>, http: any[], logs: string[], promptar: (args: any) => any, modelar: (args: any) => any}} */
 let cena;
 
 globalThis.__TAURI_INTERNALS__ = {
@@ -40,7 +40,7 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_gravar_estado') return null;
     if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
     if (comando === 'casca_estudo_ler') return cena.estudo.get(args.nome) ?? null;
-    if (comando === 'casca_estudo_gravar') { cena.estudo.set(args.nome, args.texto); return null; }
+    if (comando === 'casca_estudo_gravar') { cena.gravacoes.push(String(args.nome)); cena.estudo.set(args.nome, args.texto); return null; }
     if (comando === 'registrar_log') { cena.logs.push(String(args?.mensagem ?? '')); return null; }
     if (comando === 'casca_zen_ao_vivo') return [];
     if (comando === 'casca_tutor_http') {
@@ -69,7 +69,7 @@ function aceitarPrompt(/** @type {any} */ args) {
 async function carregarApp(sufixo, extras = {}) {
   cena = {
     config: {dir: '/tmp/casca-teste-conversa-meta', estadoJson: null, pdf: null, medir: false, tutorFake: true, tutorBinario: '/fake/opencode', ...extras},
-    estudo: new Map(), eventos: new Map(), http: [], logs: [],
+    estudo: new Map(), gravacoes: [], eventos: new Map(), http: [], logs: [],
     promptar: aceitarPrompt, modelar: () => ({status: 204, payload: null}),
   };
   globalThis.__TAURI__ = {event: {listen: async (/** @type {string} */ canal, /** @type {(carga: any) => void} */ fn) => { cena.eventos.set(canal, fn); }}};
@@ -203,7 +203,46 @@ test('conversationStatus: invalid acompanha o descritor da loja e volta ao norma
   assert.deepEqual((await desk.health()).conversationStatus, {uncertain: false, invalid: false}, 'descritor válido: volta a false');
 });
 
-test('conversationStatus: incerteza de transporte marca uncertain, persiste na conversa e não vaza para a nova', async () => {
+test('conversationStatus: incerteza não grava tutor-sessoes.json (fiel persiste no descritor conversations/) e recusa reenvio na mesma abertura', async () => {
+  const {desk} = await carregarApp('status-uncertain-sem-escrita');
+  await desk.connect('id-incerta-sem-escrita');
+  /* Sessão já instruída: tira do caminho a escrita legítima de
+     `publicarInstrucoes` (`apoio-shim.mjs:755`, `gravarLojaSessoes`) para que
+     qualquer gravação aqui seja só a marca de incerteza. */
+  const lojaInicial = JSON.parse(String(cena.estudo.get('tutor-sessoes.json')));
+  lojaInicial.sessions.find((/** @type {any} */ s) => s.id === lojaInicial.current).instruida = true;
+  cena.estudo.set('tutor-sessoes.json', JSON.stringify(lojaInicial));
+  const lojaAntes = cena.estudo.get('tutor-sessoes.json');
+  const gravacoesLojaAntes = cena.gravacoes.filter((nome) => nome === 'tutor-sessoes.json').length;
+  /* Neste bloco a entrega incerta vem do timeout de transporte; o 503 como
+     incerto só chega com tutor-ocupado-recusa (bloco 3 da revisão). */
+  cena.promptar = () => { throw {code: 'timeout', timeout: true}; };
+  await assert.rejects(
+    () => desk.prompt({text: 'Pergunta incerta.', attemptId: 't-incerta-sem-escrita'}),
+    (/** @type {any} */ erro) => erro.uncertain === true && erro.notSent === false,
+  );
+  /* Fiel 1.5.3: `desk/src/agents/native-persistence.cjs:49-50` grava o
+     `delivery` do turno via `conversations.writeTurnMetadata`
+     (`desk/src/agents/conversation-turn.cjs:166-190`) no descritor
+     `runtime/conversations/opencode-<uuid>.json` (sidecar `.turn`), lido de
+     volta em `desk/opencode-tutor-host.cjs:159` e
+     `desk/tutor-engine-host.cjs:209`. Nesta branch o descritor só chega com a
+     cadeia B (`conversa-loja-fiel`): a regra do Duet proíbe escrita nova em
+     `tutor-sessoes.json`; a marca fica só em memória nesta abertura. */
+  assert.equal(cena.estudo.get('tutor-sessoes.json'), lojaAntes, 'não grava tutor-sessoes.json ao marcar entrega incerta');
+  assert.equal(
+    cena.gravacoes.filter((nome) => nome === 'tutor-sessoes.json').length,
+    gravacoesLojaAntes,
+    'nenhum casca_estudo_gravar de tutor-sessoes.json na entrega incerta',
+  );
+  assert.deepEqual((await desk.health()).conversationStatus, {uncertain: true, invalid: false}, 'marca em memória vale nesta abertura');
+  const recusa = await desk.prompt({text: 'Outra.', attemptId: 't-outra-sem-escrita'});
+  assert.equal(recusa.sent, false);
+  assert.equal(recusa.retryable, false, 'marca em memória recusa reenvio como a fiel');
+  assert.equal(recusa.uncertain, true);
+});
+
+test('conversationStatus: incerteza de transporte marca uncertain, reabre incerta e não vaza para a nova', async () => {
   const {desk} = await carregarApp('status-uncertain');
   await desk.connect('id-incerta');
   cena.promptar = () => { throw {code: 'timeout', timeout: true}; };
