@@ -109,13 +109,29 @@ async function invokeFake(comando, args = {}) {
   }
   if (comando === 'casca_conversa_gravar') {
     const nome = String(args.nome || '');
-    if (!/^(opencode|claude)-[0-9a-f-]{36}\.json$/.test(nome)) {
-      throw Error(`casca_conversa_gravar: recebido nome ${JSON.stringify(nome)}; esperado (opencode|claude)-<uuid>.json.`);
+    if (!/^(opencode|claude)-[0-9a-f-]{36}\.json(?:\.turn)?$/.test(nome)) {
+      throw Error(`casca_conversa_gravar: recebido nome ${JSON.stringify(nome)}; esperado (opencode|claude)-<uuid>.json[.turn].`);
     }
     fs.mkdirSync(CONVERSAS, {recursive: true});
     const arquivo = path.join(CONVERSAS, nome);
     fs.writeFileSync(arquivo, String(args.texto));
     return arquivo;
+  }
+  if (comando === 'casca_conversa_anexo_gravar') {
+    const nome = String(args.nome || '');
+    if (!/^(opencode|claude)-[0-9a-f-]{36}\.json$/.test(nome)) throw Error(`casca_conversa_anexo_gravar: nome inválido ${nome}`);
+    const pasta = path.join(CONVERSAS, 'attachments', nome.slice(0, -'.json'.length));
+    const alvo = path.join(pasta, String(args.anexo || ''));
+    if (fs.existsSync(alvo)) return alvo;
+    fs.mkdirSync(pasta, {recursive: true});
+    fs.writeFileSync(alvo, Buffer.from(String(args.base64 || ''), 'base64'));
+    return alvo;
+  }
+  if (comando === 'casca_conversa_turno_remover') {
+    const arquivo = path.join(CONVERSAS, `${String(args.nome || '')}.turn`);
+    if (!fs.existsSync(arquivo)) return false;
+    fs.unlinkSync(arquivo);
+    return true;
   }
   if (comando.startsWith('casca_lateral_')) return tratarComandoLateral(comando, args, {mapa: estudo});
   if (comando === 'casca_legado_listar') return [];
@@ -189,12 +205,16 @@ test('lateral novo grava conversations/opencode-<uuid>.json igual ao da fiel e a
   const envio = await desk.sidechatPrompt({id, text: 'me ajude com fração'});
   assert.equal(envio.sent, true, JSON.stringify(envio));
   const nativoDepois = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
-  assert.ok(Array.isArray(nativoDepois.messages) && nativoDepois.messages.some((m) => JSON.stringify(m).includes('me ajude com fração')),
-    'mensagens espelhadas no descritor nativo');
-  assert.equal(nativoDepois.nativeEstablished, true, 'nativeEstablished vira true no aceite, como a persistência fiel');
-  assert.equal(nativoDepois.delivery?.status, 'accepted');
-  const falaGravada = nativoDepois.messages.find((m) => m.role === 'user')?.content?.[0]?.text || '';
-  assert.equal(nativoDepois.preview, falaGravada.slice(0, 160), 'prévia = primeira fala do aluno, como previewOf fiel');
+  const ladoTurno = JSON.parse(fs.readFileSync(`${arquivo}.turn`, 'utf8'));
+  assert.equal(nativoDepois.nativeEstablished, false, 'o aceite não reescreve o descritor: o turno mora no .turn (conversations.cjs:200-202,368-373)');
+  assert.equal(Object.hasOwn(nativoDepois, 'messages'), false, 'aceite não reescreve messages no descritor: o turno mora no .turn até o flush (conversations.cjs:200-202,368-373)');
+  assert.equal(ladoTurno.delivery?.status, 'accepted', 'fase accepted gravada no .turn (native-persistence.cjs:52-54)');
+  assert.equal(ladoTurno.nativeEstablished, true, 'nativeEstablished vira true no aceite no .turn (native-persistence.cjs:52-54)');
+  assert.equal(ladoTurno.pendingMessages.length, 1, 'fala aceita pendente no .turn (conversation-turn.cjs:207-218)');
+  assert.ok(ladoTurno.pendingMessages[0].content[0].text.includes('me ajude com fração'));
+  assert.equal(ladoTurno.nativeTurns.length, 1, 'nativeTurns no .turn (native-persistence.cjs:78-86)');
+  assert.equal(ladoTurno.pendingMessages[0].uuid, ladoTurno.delivery.id, 'identidade local é a mesma da entrega');
+  assert.equal(ladoTurno.nativeTurns[0].user, ladoTurno.delivery.id);
   assert.equal(nativoDepois.model, 'opencode/m2', 'modelo continua no descritor nativo');
   assert.equal(lerLateralDoMapa(estudo, id)?.delivery?.status, 'accepted');
   assert.equal(Object.hasOwn(lerLateralDoMapa(estudo, id) || {}, 'model'), false, 'modelo mora no descritor nativo');
@@ -223,6 +243,20 @@ function montarLateralDireto({estudoMapa, legadoMapa = new Map(), modelo = 'open
       const arquivo = path.join(CONVERSAS, String(args.nome || ''));
       fs.writeFileSync(arquivo, String(args.texto));
       return arquivo;
+    }
+    if (comando === 'casca_conversa_anexo_gravar') {
+      const pasta = path.join(CONVERSAS, 'attachments', String(args.nome || '').slice(0, -'.json'.length));
+      const alvo = path.join(pasta, String(args.anexo || ''));
+      if (fs.existsSync(alvo)) return alvo;
+      fs.mkdirSync(pasta, {recursive: true});
+      fs.writeFileSync(alvo, Buffer.from(String(args.base64 || ''), 'base64'));
+      return alvo;
+    }
+    if (comando === 'casca_conversa_turno_remover') {
+      const arquivo = path.join(CONVERSAS, `${String(args.nome || '')}.turn`);
+      if (!fs.existsSync(arquivo)) return false;
+      fs.unlinkSync(arquivo);
+      return true;
     }
     if (comando === 'casca_tutor_pasta_conversa') return path.join(RAIZ_WORKSPACES, String(args.id));
     if (comando === 'casca_mesa_registro') return {command: ['mesa'], environment: {}};

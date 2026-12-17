@@ -933,47 +933,6 @@ export function criarMetodosTutor(deps) {
     return completo !== false;
   }
 
-  const ANEXO_DA_CONVERSA_RE = /^[0-9a-f]{64}\.[a-z0-9]{1,8}$/;
-  const pastaDeAnexosDaConversa = (/** @type {any} */ descricao) =>
-    `conversations/attachments/${nomeDeConversaNativa(descricao.id).slice(0, -'.json'.length)}`;
-
-  /** `resolveMessages` fiel (`conversation-attachments.cjs:223-242`): anexo vira `data` inline; ausente/inválido vira `[imagem indisponível]`. */
-  async function resolverAnexosDaExibicao(mensagens, descricao) {
-    if (!Array.isArray(mensagens)) return mensagens;
-    let mudou = false;
-    const saida = [];
-    for (const mensagem of mensagens) {
-      if (!mensagem || typeof mensagem !== 'object' || !Array.isArray(mensagem.content)) { saida.push(mensagem); continue; }
-      let conteudoMudou = false;
-      const conteudo = [];
-      for (const parte of mensagem.content) {
-        if (!parte || typeof parte !== 'object' || parte.type !== 'image'
-          || (typeof parte.data === 'string' && parte.data)
-          || typeof parte.attachment !== 'string' || !parte.attachment) { conteudo.push(parte); continue; }
-        conteudoMudou = true;
-        let lido = null;
-        if (ANEXO_DA_CONVERSA_RE.test(parte.attachment)) {
-          lido = await invoke('casca_legado_ler_base64', {
-            relativo: `${pastaDeAnexosDaConversa(descricao)}/${parte.attachment}`,
-          }).catch(() => null);
-        }
-        if (typeof lido === 'string') {
-          conteudo.push({
-            type: 'image', data: lido,
-            mimeType: typeof parte.mimeType === 'string' && parte.mimeType ? parte.mimeType : 'image/png',
-            ...(typeof parte.source === 'string' && parte.source ? {source: parte.source} : {}),
-          });
-        } else {
-          conteudo.push({type: 'text', text: '[imagem indisponível]'});
-        }
-      }
-      if (!conteudoMudou) { saida.push(mensagem); continue; }
-      mudou = true;
-      saida.push({...mensagem, content: conteudo});
-    }
-    return mudou ? saida : mensagens;
-  }
-
   /** `get_messages` fiel (service.cjs:294-295): servidor + marcadas; grava quando local vazio ou servidor completo maior/igual. */
   async function abrirHistoricoDaSessao(descricao, registro) {
     const brutas = await historicoConvertido(String(descricao.nativeSessionId || ''));
@@ -1026,10 +985,9 @@ export function criarMetodosTutor(deps) {
      por `historicoConvertido`, como a fiel lê o descritor. Sem a
      dependência (harnesses antigos), o payload segue como antes. */
   async function historicoParaTela(mensagens, descricao) {
-    const resolvidas = await resolverAnexosDaExibicao(mensagens, descricao);
     return typeof deps.markerizarHistorico === 'function'
-      ? await deps.markerizarHistorico(resolvidas, descricao.path)
-      : resolvidas;
+      ? await deps.markerizarHistorico(mensagens, descricao.path)
+      : mensagens;
   }
 
   /** Monta o prompt do tutor com a nota do MCP quando ele não conectou (`tutorPrompt` fiel). */
@@ -1365,6 +1323,8 @@ export function criarMetodosTutor(deps) {
         throw new Error(TEXTO_OPENCODE_AUSENTE);
       }
       registrarReal('newSession', 'sessão nova na loja + POST /api/session');
+      await turnoPrincipal.aguardar();
+      turnoPrincipal.reiniciarServico?.();
       await garantirTutor();
       const loja = await lerLojaSessoes(true);
       const anterior = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);

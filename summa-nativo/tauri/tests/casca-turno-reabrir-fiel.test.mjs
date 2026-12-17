@@ -115,13 +115,30 @@ async function invokePrincipal(/** @type {string} */ comando, /** @type {any} */
     fs.writeFileSync(arquivo, String(args.texto ?? ''));
     return arquivo;
   }
+  if (comando === 'casca_conversa_anexo_gravar') {
+    const nome = String(args.nome || '');
+    if (!NOME_LADO_RE.test(nome) || nome.endsWith('.turn')) throw Error(`casca_conversa_anexo_gravar: nome inválido ${nome}`);
+    const anexo = String(args.anexo || '');
+    const bytes = Buffer.from(String(args.base64 || ''), 'base64');
+    const pasta = path.join(CONVERSAS, 'attachments', nome.slice(0, -'.json'.length));
+    const alvo = path.join(pasta, anexo);
+    if (fs.existsSync(alvo)) return alvo;
+    fs.mkdirSync(pasta, {recursive: true});
+    fs.writeFileSync(alvo, bytes);
+    return alvo;
+  }
   if (comando === 'casca_conversa_turno_remover') {
     const arquivo = path.join(CONVERSAS, `${String(args.nome || '')}.turn`);
     if (!fs.existsSync(arquivo)) return false;
     fs.unlinkSync(arquivo);
     return true;
   }
-  if (comando === 'casca_legado_ler_base64') return anexosLegado.get(String(args.relativo || '')) ?? null;
+  if (comando === 'casca_legado_ler_base64') {
+    const rel = String(args.relativo || '');
+    if (anexosLegado.has(rel)) return anexosLegado.get(rel) ?? null;
+    const arquivo = path.join(dirPrincipal, ...rel.split('/'));
+    return fs.existsSync(arquivo) ? fs.readFileSync(arquivo).toString('base64') : null;
+  }
   if (comando === 'casca_exportar_chat') {
     fs.mkdirSync(EXPORTADOS, {recursive: true});
     const alvo = path.join(EXPORTADOS, String(args.nome || 'exportado.md'));

@@ -572,16 +572,16 @@ test('shim lateral: nova fala do aluno no descritor carrega uuid local e serverI
   assert.equal(envio.sent, true, JSON.stringify(envio));
   const prompt = chamadas.filter((c) => c.metodo === 'POST' && /\/prompt$/.test(c.rota)).at(-1);
   const idMotor = String(prompt?.corpo?.id || '');
-  const nativo = JSON.parse(fs.readFileSync(caminhoNativo, 'utf8'));
-  const falaNativa = nativo.messages.find((/** @type {any} */ m) => m.role === 'user' && m.content?.[0]?.text?.includes('pergunta do lateral'));
-  assert.ok(falaNativa, 'fala do aluno no descritor nativo');
-  assert.match(String(falaNativa.uuid || ''), UUID_RE, 'uuid local no descritor nativo');
-  assert.equal(falaNativa.serverId, idMotor, 'serverId é o id do motor no descritor nativo');
-  assert.deepEqual(nativo.nativeTurns, [{user: falaNativa.uuid, messageId: idMotor}], 'nativeTurns casa com uuid/serverId da fala');
+  const lado = JSON.parse(fs.readFileSync(`${caminhoNativo}.turn`, 'utf8'));
+  const falaPendente = lado.pendingMessages.find((/** @type {any} */ m) => m.role === 'user' && m.content?.[0]?.text?.includes('pergunta do lateral'));
+  assert.ok(falaPendente, 'fala do aluno no sidecar .turn do nativo (conversation-turn.cjs:207-218)');
+  assert.match(String(falaPendente.uuid || ''), UUID_RE, 'uuid local na fala pendente');
+  assert.equal(falaPendente.serverId, idMotor, 'serverId é o id do motor na fala pendente');
+  assert.deepEqual(lado.nativeTurns, [{user: falaPendente.uuid, messageId: idMotor}], 'nativeTurns no .turn casa com uuid/serverId da fala (native-persistence.cjs:78-86)');
 
   const lateralSalvo = JSON.parse(fs.readFileSync(lateralFile, 'utf8'));
   const falaLateral = lateralSalvo.messages.find((/** @type {any} */ m) => m.role === 'user' && m.content?.[0]?.text?.includes('pergunta do lateral'));
   assert.ok(falaLateral, 'fala do aluno no descritor lateral');
-  assert.equal(falaLateral.uuid, falaNativa.uuid, 'mesmo uuid local no descritor lateral');
+  assert.equal(falaLateral.uuid, falaPendente.uuid, 'mesmo uuid local no descritor lateral');
   assert.equal(falaLateral.serverId, idMotor, 'mesmo serverId no descritor lateral');
 });

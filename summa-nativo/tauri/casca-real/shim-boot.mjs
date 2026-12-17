@@ -909,7 +909,7 @@ async function garantirTutor() {
    principal; a parada é o comando Rust que mata o fake e o fluxo SSE,
    e o tradutor fecha o lado dele — a próxima conexão do renderer sobe
    tudo de novo pelo `garantirTutor` embrulhado. */
-const relinkTutorPonte = criarReligadorPonteTutor({
+const relinkTutorPonteBase = criarReligadorPonteTutor({
   ponteSubida: () => ponteTutorSubida,
   tutorOcupado: () => tradutorTutor.ocupado() || tradutorTutor.compactando(),
   gravarEstado: async () => { await gravarEstadoComAviso('relinkTutor'); },
@@ -920,6 +920,11 @@ const relinkTutorPonte = criarReligadorPonteTutor({
     tradutorTutor.fecharSse();
   },
 });
+const relinkTutorPonte = async () => {
+  const resultado = await relinkTutorPonteBase();
+  if (resultado?.relinked) turnoPrincipal.reiniciarServico?.();
+  return resultado;
+};
 
 let ultimoMsDaMensagem = 0;
 let contadorMensagemNoMs = 0;
@@ -2554,6 +2559,8 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     return {config: `${dir}/config.json`, desk: `${dir}/estado.json`, descritor: ''};
   },
   adotarPromocao: async (/** @type {any} */ alvo) => {
+    await turnoPrincipal.aguardar();
+    turnoPrincipal.reiniciarServico?.();
     metodosConfig.adotarConfigPromovida(alvo.configAtualizada);
     cursoAntesDoLivre = null;
     estadoEmMemoria = {
@@ -2647,6 +2654,8 @@ function obterAbridorQuadro9() {
 
 /** Aplica a hidratação da sessão livre ao estado em memória (e limpa o estudo). @param {any} registro */
 async function aplicarHidratacaoLivre(registro) {
+  await turnoPrincipal.aguardar();
+  turnoPrincipal.reiniciarServico?.();
   const patch = livreSessoes.hidratar(registro);
   estadoEmMemoria = {...estadoEmMemoria, ...patch, courseId: ID_LIVRE, activeCourseId: ID_LIVRE};
   estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
@@ -2717,6 +2726,8 @@ function snapshotCursoAtual19() {
 async function trocarCursoLivre(idBruto) {
   const id = typeof idBruto === 'string' ? idBruto : '';
   await livreSessoes.esperarMutacao();
+  await turnoPrincipal.aguardar();
+  turnoPrincipal.reiniciarServico?.();
   const estaLivre = estadoEmMemoria.courseId === ID_LIVRE;
   if (id === ID_LIVRE) {
     if (!estaLivre) cursoAntesDoLivre = snapshotCursoAtual19();
@@ -2786,6 +2797,7 @@ const metodosConfig = criarMetodosConfig({
   aoSalvarConfig: async (_config, mudouOpenCode) => {
     void sincronizarMenuNativo();
     void reaplicarGlobalConferir();
+    turnoPrincipal.reiniciarServico?.();
     if (!mudouOpenCode || configCasca?.tutorFake) return;
     const lido = await invoke('casca_config').catch(() => null);
     if (!lido || !configCasca) return;
@@ -5925,6 +5937,8 @@ function backupPreguicoso() {
       ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
       idioma: () => idioma,
       recarregarAposRestaurar: async () => {
+        await turnoPrincipal.aguardar();
+        turnoPrincipal.reiniciarServico?.();
         try {
           const lido = await invoke('casca_config');
           if (lido?.estadoJson) {

@@ -480,11 +480,25 @@ function criarAmbienteLateral(/** @type {ReturnType<typeof baseLateral>} */ base
     }
     if (comando === 'casca_conversa_gravar') {
       const nome = String(args.nome || '');
-      if (!/^(opencode|claude)-[0-9a-f-]{36}\.json$/.test(nome)) throw Error(`nome inválido: ${nome}`);
+      if (!/^(opencode|claude)-[0-9a-f-]{36}\.json(?:\.turn)?$/.test(nome)) throw Error(`nome inválido: ${nome}`);
       fs.mkdirSync(PASTA_CONVERSAS, {recursive: true});
       const arquivo = path.join(PASTA_CONVERSAS, nome);
       fs.writeFileSync(arquivo, String(args.texto || ''));
       return arquivo;
+    }
+    if (comando === 'casca_conversa_turno_remover') {
+      const arquivo = path.join(PASTA_CONVERSAS, `${String(args.nome || '')}.turn`);
+      if (!fs.existsSync(arquivo)) return false;
+      fs.unlinkSync(arquivo);
+      return true;
+    }
+    if (comando === 'casca_conversa_anexo_gravar') {
+      const pasta = path.join(PASTA_CONVERSAS, 'attachments', String(args.nome || '').slice(0, -'.json'.length));
+      const alvo = path.join(pasta, String(args.anexo || ''));
+      if (fs.existsSync(alvo)) return alvo;
+      fs.mkdirSync(pasta, {recursive: true});
+      fs.writeFileSync(alvo, Buffer.from(String(args.base64 || ''), 'base64'));
+      return alvo;
     }
     if (comando === 'casca_lateral_listar') {
       if (!fs.existsSync(PASTA_LATERAIS)) return [];
@@ -560,7 +574,7 @@ function criarAmbienteLateral(/** @type {ReturnType<typeof baseLateral>} */ base
     uuid: () => `00000000-0000-4000-8000-${String(++contadorIds).padStart(12, '0')}`,
     lerLateralLegado: async () => legado,
   });
-  return {lateral, chamadas};
+  return {lateral, chamadas, invoke};
 }
 
 function descritorLateralSeed(/** @type {string} */ id, /** @type {string} */ caminhoNativo, /** @type {string} */ deliveryStatus, /** @type {any[]} */ messages = []) {
@@ -590,15 +604,17 @@ test('shim lateral: prompt grava nativeTurns no descritor nativo', async () => {
   const envio = await lateral.metodos.sidechatPrompt({id, text: 'pergunta do lateral'});
   assert.equal(envio.sent, true, JSON.stringify(envio));
   const prompt = chamadas.filter((c) => c.metodo === 'POST' && /\/prompt$/.test(c.rota)).at(-1);
-  const nativo = JSON.parse(fs.readFileSync(caminhoNativo, 'utf8'));
-  assert.equal(Array.isArray(nativo.nativeTurns), true);
-  assert.equal(nativo.nativeTurns.length, 1);
-  assert.deepEqual(Object.keys(nativo.nativeTurns[0]), CAMPOS_TURNO);
-  assert.equal(nativo.nativeTurns[0].messageId, String(prompt?.corpo?.id));
-  assert.equal(nativo.nativeTurns[0].user, String(nativo.nativeTurns[0].user));
+  const lado = JSON.parse(fs.readFileSync(`${caminhoNativo}.turn`, 'utf8'));
+  assert.equal(Array.isArray(lado.nativeTurns), true, 'nativeTurns grava no .turn do descritor nativo (native-persistence.cjs:78-86)');
+  assert.equal(lado.nativeTurns.length, 1);
+  assert.deepEqual(Object.keys(lado.nativeTurns[0]), CAMPOS_TURNO);
+  assert.equal(lado.nativeTurns[0].messageId, String(prompt?.corpo?.id));
+  assert.equal(lado.nativeTurns[0].user, String(lado.nativeTurns[0].user));
+  assert.equal(Object.hasOwn(JSON.parse(fs.readFileSync(caminhoNativo, 'utf8')), 'nativeTurns'), false,
+    'o descritor só recebe nativeTurns na gravação completa/recuperação (conversations.cjs:368-373)');
 });
 
-test('shim lateral: turnMarks do descritor nativo são sanitizados e injetados nas mensagens; sync poda pela pergunta', async () => {
+test('shim lateral: turnMarks do descritor nativo são sanitizados e injetados; gravar messages poda pela pergunta', async () => {
   const base = baseLateral('marcas');
   const SC = 'sc-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   const UN = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -620,7 +636,7 @@ test('shim lateral: turnMarks do descritor nativo são sanitizados e injetados n
     ],
     nativeTurns: [{user: 'u1', messageId: 'msg_1'}],
   })));
-  const {lateral} = criarAmbienteLateral(base);
+  const {lateral, invoke} = criarAmbienteLateral(base);
   const lido = await lateral.metodos.sidechatRead({id: SC});
   const indice = lido.messages.findIndex((/** @type {any} */ m) => m.role === 'user' && m.serverId === 'msg_marca');
   assert.ok(indice >= 0);
@@ -628,12 +644,17 @@ test('shim lateral: turnMarks do descritor nativo são sanitizados e injetados n
     role: 'assistant', content: [], timestamp: 77,
     turnMark: {turnKey: 'msg_marca', text: 'Modelo indisponível.', state: 'pick', at: 77},
   }, 'marca sanitizada e injetada depois da pergunta dona');
+  const textoNativoAntes = fs.readFileSync(caminhoNativo, 'utf8');
   await lateral.metodos.sidechatSave({id: SC, draft: 'rascunho'});
+  assert.equal(fs.readFileSync(caminhoNativo, 'utf8'), textoNativoAntes,
+    'salvar rascunho só grava o descritor lateral; não reescreve o nativo (sidechat-manager.cjs:694)');
+  const {atualizarConversaNativa} = await import('../casca-real/loja-conversa.mjs');
+  await atualizarConversaNativa(invoke, `opencode-${UN}.json`, {messages: mensagens});
   const nativo = JSON.parse(fs.readFileSync(caminhoNativo, 'utf8'));
   assert.deepEqual(nativo.turnMarks, [
     {turnKey: 'msg_marca', text: 'Modelo indisponível.', state: 'pick', at: 77},
-  ], 'sync com messages poda marca sem pergunta correspondente no nativeTurns/messages');
-  assert.deepEqual(nativo.nativeTurns, [{user: 'u1', messageId: 'msg_1'}], 'sync preserva nativeTurns');
+  ], 'atualizar com messages poda marca sem pergunta correspondente (conversations.cjs:344-349)');
+  assert.deepEqual(nativo.nativeTurns, [{user: 'u1', messageId: 'msg_1'}], 'atualização preserva nativeTurns');
 });
 
 test('shim lateral: abrir recupera e converte entrega em voo do nativo em uncertain e preserva nativeTurns', async () => {
