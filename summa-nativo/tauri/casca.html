@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-OS+TCu+iL47geizavngUm/z4ZjEBf5YKzOYI5I+/+4g=' 'wasm-unsafe-eval' 'sha256-OS+TCu+iL47geizavngUm/z4ZjEBf5YKzOYI5I+/+4g=' 'sha256-OS+TCu+iL47geizavngUm/z4ZjEBf5YKzOYI5I+/+4g='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-x9oZ8LCI6rqhRYIdaAoB5pxnayX/x76i/ppNKIqV5iA=' 'wasm-unsafe-eval' 'sha256-x9oZ8LCI6rqhRYIdaAoB5pxnayX/x76i/ppNKIqV5iA=' 'sha256-x9oZ8LCI6rqhRYIdaAoB5pxnayX/x76i/ppNKIqV5iA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2837,6 +2837,9 @@ const MSG_PROVEDOR_FALHOU = marcaCatalogo('opencode.event.providerFailed');
 const MSG_TURNO_FALHOU = marcaCatalogo('opencode.event.turnFailed');
 const MSG_CONTA_SEM_PROVEDOR = marcaCatalogo('opencode.event.providerAuthNoProvider');
 const MSG_COMPACTACAO_FALHOU = marcaCatalogo('opencode.compact.failed');
+const MSG_COMPACTACAO_RECUSADA = marcaCatalogo('err.opencode.refused', {action: 'opencode.action.compact'});
+const MSG_COMPACTACAO_INCONFIRMADA = marcaCatalogo('err.opencode.unconfirmed', {action: 'opencode.action.compact'});
+const MSG_COMPACTACAO_PERDIDA = marcaCatalogo('opencode.compact.lost');
 const MSG_COMPACTADA = marcaCatalogo('opencode.compacted');
 const MSG_GRATIS_RECUSADO = marcaCatalogo('opencode.event.freeTier');
 const MSG_GRATIS_LIMITE = marcaCatalogo('opencode.event.freeLimit');
@@ -3564,7 +3567,8 @@ function imagemMarcadaParaInjetar(nome, argumentos, imagens) {
  * @returns {{aguardarAceite: () => void, abrirTurno: (runId: string, modelo?: string) => void,
  *   recusar: () => void, receberSse: (tipo: string, dados: Record<string, unknown>) => void,
  *   fecharSse: () => void, ocupado: () => boolean, compactando: () => boolean,
- *   aguardarCompactacao: () => Promise<string>, permissoesPendentes: () => string[]}}
+ *   aguardarCompactacao: () => Promise<string>, abandonarCompactacao: () => string,
+ *   permissoesPendentes: () => string[]}}
  */
 function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), aoIgnorar = () => {}, aoRecusarPermissao = () => {}, aoRecusarModelo = () => {}, aoAbrirTurno = () => {}, aoRegistrarLog = () => {}}) {
   /** @type {Map<string, {text: string, thinking: string, startedAt: number, tools: Array<Record<string, unknown>>}>} */
@@ -3754,7 +3758,7 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     if (esperaCompactacao) {
       const espera = esperaCompactacao;
       esperaCompactacao = null;
-      espera.rejeitar(new Error(MSG_COMPACTACAO_FALHOU));
+      espera.rejeitar(Object.assign(new Error(MSG_COMPACTACAO_FALHOU), {notSent: false}));
       return;
     }
     emitirPi({type: 'desk_error', code: 'OPENCODE_COMPACT_FAILED', message: MSG_COMPACTACAO_FALHOU, fatal: false});
@@ -3938,7 +3942,7 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
       if (esperaCompactacao) {
         const espera = esperaCompactacao;
         esperaCompactacao = null;
-        espera.rejeitar(new Error(MSG_COMPACTACAO_FALHOU));
+        espera.rejeitar(Object.assign(new Error(MSG_COMPACTACAO_PERDIDA), {uncertain: true, notSent: false}));
       }
       liquidar({uncertain: true});
     },
@@ -3950,6 +3954,16 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
       return new Promise((resolver, rejeitar) => {
         esperaCompactacao = {reason: 'manual', texto: '', resolver, rejeitar};
       });
+    },
+    /** `abandon` fiel: recusa HTTP, falha do POST ou timeout do pedido soltam
+     *  a espera sem resolver pedido; devolve o resumo parcial acumulado.
+     *  @returns {string} */
+    abandonarCompactacao() {
+      if (!esperaCompactacao) return '';
+      const espera = esperaCompactacao;
+      esperaCompactacao = null;
+      espera.resolver(espera.texto);
+      return espera.texto;
     },
     permissoesPendentes() { return [...permissoes.keys()]; },
   };
@@ -18480,6 +18494,13 @@ async function montarInstrucoesTutor(fatos) {
    para ele caber no teto de linhas. Funções de fiação: quem chama entra
    por parâmetro. */
 
+/* `opencode-compaction.cjs:20,140,142-144` da fiel: só 200 com item
+   `compaction` é aceite; 400/401/404/409 provam recusa (`isRefusal` de
+   `opencode-http.cjs:21,142`); o resto é incerteza; o timeout é 240 s. */
+const TEMPO_LIMITE_COMPACTACAO = 240000;
+const STATUS_RECUSA_COMPACTACAO = new Set([400, 401, 404, 409]);
+const COMPACTACAO_ESGOTOU = Symbol('compactacao-esgotou');
+
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
    textos catalogados fiéis que o host da 1.5.3 lança quando o programa não
    sobe (`err.opencode.notFound` / `err.opencode.recordMissing` do pt-BR) —
@@ -19457,22 +19478,45 @@ function criarMetodosTutor(deps) {
       await garantirTutor();
       const {loja, descricao} = await sessaoCorrenteCompleta();
       const antes = await usoTutor().catch(() => null);
+      const tokensAntes = typeof antes?.tokens === 'number' ? antes.tokens : 0;
       const espera = tradutorTutor.aguardarCompactacao();
-      const disparo = tutorHttp('POST', `/api/session/${encodeURIComponent(descricao.id)}/compact`, {
-        id: globalThis.crypto?.randomUUID?.() || `msg-c-${Date.now()}`,
+      void espera.catch(() => {});
+      let resposta;
+      try {
+        resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(descricao.id)}/compact`, {
+          id: globalThis.crypto?.randomUUID?.() || `msg-c-${Date.now()}`,
+        });
+      } catch (erro) {
+        tradutorTutor.abandonarCompactacao();
+        throw erro;
+      }
+      const item = resposta?.payload?.data ?? resposta?.payload;
+      if (resposta?.status !== 200 || item?.type !== 'compaction') {
+        tradutorTutor.abandonarCompactacao();
+        if (STATUS_RECUSA_COMPACTACAO.has(resposta?.status)) {
+          throw Object.assign(Error(MSG_COMPACTACAO_RECUSADA), {notSent: true, status: resposta?.status});
+        }
+        throw Object.assign(Error(MSG_COMPACTACAO_INCONFIRMADA), {uncertain: true, notSent: false, status: resposta?.status});
+      }
+      let temporizador;
+      const tempoEsgotado = new Promise((resolver) => {
+        temporizador = setTimeout(() => resolver(COMPACTACAO_ESGOTOU), TEMPO_LIMITE_COMPACTACAO);
       });
-      const resumo = await Promise.race([
-        espera,
-        disparo.then(async (resposta) => {
-          if (resposta.status === 202 || resposta.status === 200) return espera;
-          throw Error(MSG_COMPACTACAO_FALHOU);
-        }),
-        new Promise((_, rejeitar) => setTimeout(() => rejeitar(Error(MSG_COMPACTACAO_FALHOU)), 120000)),
-      ]);
-      /* B.11 (B8#6): na 1.5.3 o resumo não vira bolha — o renderer só recebe
-         o fim pelo toast e o histórico pula o registro. Aqui fica só a
-         resolução devolvida ao chamador, como o `pi-compact` fiel. */
-      return {summary: resumo.slice(0, 300), tokensBefore: typeof antes?.tokens === 'number' ? antes.tokens : 0};
+      try {
+        const resumo = await Promise.race([espera, tempoEsgotado]);
+        if (resumo === COMPACTACAO_ESGOTOU) {
+          /* `settledResult` fiel (:113-119): timeout devolve o resumo parcial
+             como pendente; o `pi-compact` fiel entrega `{summary, tokensBefore}`. */
+          const parcial = tradutorTutor.abandonarCompactacao();
+          return {summary: String(parcial || '').slice(0, 300), tokensBefore: tokensAntes};
+        }
+        /* B.11 (B8#6): na 1.5.3 o resumo não vira bolha — o renderer só recebe
+           o fim pelo toast e o histórico pula o registro. Aqui fica só a
+           resolução devolvida ao chamador, como o `pi-compact` fiel. */
+        return {summary: String(resumo || '').slice(0, 300), tokensBefore: tokensAntes};
+      } finally {
+        clearTimeout(temporizador);
+      }
     },
     respond: async (/** @type {any} */ pedido) => {
       if (!tutorLigado()) return stubNomeado('respond')(pedido);
