@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-CkogsDQX3A7ZemaSho4RZhCZZ8+4yHGmBTEUOt1dUMg=' 'wasm-unsafe-eval' 'sha256-CkogsDQX3A7ZemaSho4RZhCZZ8+4yHGmBTEUOt1dUMg=' 'sha256-CkogsDQX3A7ZemaSho4RZhCZZ8+4yHGmBTEUOt1dUMg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-RHvOe9T0Lp4xwEilJrvibifOAkOH8THA8cdI98LruaI=' 'wasm-unsafe-eval' 'sha256-RHvOe9T0Lp4xwEilJrvibifOAkOH8THA8cdI98LruaI=' 'sha256-RHvOe9T0Lp4xwEilJrvibifOAkOH8THA8cdI98LruaI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -10364,7 +10364,7 @@ function criarMetodosEstudo(deps) {
           } : null,
         };
       }
-      if (Array.isArray(bruto.meta.seen)) store.meta.seen = bruto.meta.seen.map((v) => textoStats(v, 200)).filter(Boolean).slice(-MAX_SEEN_STATS);
+      if (Array.isArray(bruto.meta.seen)) store.meta.seen = bruto.meta.seen.map((v) => (typeof v === 'string' ? v.slice(0, 120) : '')).filter(Boolean).slice(-MAX_SEEN_STATS);
       if (Array.isArray(bruto.meta.seenStable)) {
         store.meta.seenStable = bruto.meta.seenStable.filter((v) => typeof v === 'string' && /^[a-f0-9]{16}$/.test(v)).slice(-MAX_SEEN_STABLE_STATS);
       }
@@ -10707,6 +10707,16 @@ function criarMetodosEstudo(deps) {
     return {ok: true};
   }
 
+  /* Fiel `addSeen` (`statistics.cjs:265-268`) + `idOf` (`:263`, teto 120):
+     o id do evento (UUID do host em `services.cjs:157-158`) entra em
+     `meta.seen`, que guarda os últimos 4000 (`MAX_SEEN`, `:49`). */
+  function adicionarSeenStats(store, id) {
+    const valor = typeof id === 'string' ? id.slice(0, 120) : '';
+    if (!valor) return;
+    store.meta.seen.push(valor);
+    if (store.meta.seen.length > MAX_SEEN_STATS) store.meta.seen = store.meta.seen.slice(-MAX_SEEN_STATS);
+  }
+
   /* Porta de `recordLifecycle` (`statistics.cjs:483-499`): o boot fiel
      escuta `show`/`restore` da janela (`main.cjs:195`) e grava
      `meta.frozen: false` (ou `true` em freeze/suspend) antes do primeiro
@@ -10720,9 +10730,7 @@ function criarMetodosEstudo(deps) {
     if (kind === 'resume' || kind === 'show') store.meta.frozen = false;
     store.meta.lifecycle = {kind, at};
     if (store.meta.boot?.id !== BOOT_ESTUDO.id) store.meta.boot = {...BOOT_ESTUDO};
-    const id = uuid();
-    store.meta.seen.push(id);
-    if (store.meta.seen.length > MAX_SEEN_STATS) store.meta.seen = store.meta.seen.slice(-MAX_SEEN_STATS);
+    adicionarSeenStats(store, uuid());
     await gravarStoreStats(store);
     return {ok: true};
   }
@@ -10756,6 +10764,9 @@ function criarMetodosEstudo(deps) {
       store.activity[chaveDia][cid] = {seconds: balde.seconds + delta, sessions: balde.sessions};
       store.meta.timer.seconds = inteiroStats(store.meta.timer.seconds) + delta;
     }
+    /* `recordActivity` fiel (`statistics.cjs:393`) chama `addSeen` sempre
+       que grava com sessão rodando (`services.cjs:157`). */
+    if (timer.running) adicionarSeenStats(store, uuid());
     await gravarStoreStats(store);
     return {ok: true};
   }
@@ -23186,8 +23197,6 @@ function caminhoLeitorAutorizado(caminho) {
   const alvo = chaveLeitorPdf(caminho);
   if (!alvo) return false;
   const autorizados = [
-    ...((Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
-      .map((/** @type {{path?: string}} */ p) => p?.path).filter(Boolean)),
     ...caminhosAutorizadosB7(),
     ...concessoesLeitor.autorizados(),
   ];
@@ -23938,18 +23947,35 @@ const conjuntoXopp = criarConjuntoXopp({
    receber o caminho — sem depender do save do painel. */
 const concessoesLeitor = criarConcessoesLeitor();
 
-/** O `reset(library, state.pdfs)` fiel sobre o estado corrente. */
-function reiniciarConcessoesLeitor() {
+/** `fs.existsSync` fiel para painel restaurado: `casca_stat_simples` usa
+ *  `std::fs::metadata` (segue link, Some quando existe). @param {string} caminho */
+async function painelPdfExiste(caminho) {
+  try {
+    return Boolean(await invoke('casca_stat_simples', {caminho}));
+  } catch {
+    return false;
+  }
+}
+
+/** O `reset(library, state.pdfs)` fiel sobre o estado corrente
+ *  (`course-state-host.cjs:233`): só painel restaurado que existe no disco
+ *  volta como avulso. */
+async function reiniciarConcessoesLeitor() {
   const biblioteca = [];
   if (typeof configCasca?.pdf === 'string' && configCasca.pdf) biblioteca.push(configCasca.pdf);
-  if (estadoEmMemoria.courseId === ID_LIVRE) {
+  if (estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE) {
     for (const material of livreSessoes.payloadAtivo()?.materials || []) {
       if (typeof material?.path === 'string' && material.path) biblioteca.push(material.path);
     }
   }
-  const restaurados = (Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
+  const candidatos = (Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
     .map((/** @type {any} */ painel) => (typeof painel === 'string' ? painel : painel?.path))
     .filter((/** @type {any} */ caminho) => typeof caminho === 'string' && caminho);
+  const restaurados = [];
+  for (const caminho of candidatos) {
+    if (biblioteca.includes(caminho)) continue;
+    if (await painelPdfExiste(caminho)) restaurados.push(caminho);
+  }
   concessoesLeitor.reiniciar({biblioteca, restaurados});
 }
 
@@ -24084,8 +24110,6 @@ lateral = criarLateral({
      P0 do editor, as concessões vivas do leitor (`allowed()` fiel):
      aberto/solto concede no ato, sem esperar o save do painel. */
   caminhosAutorizados: () => [
-    ...((Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
-      .map((/** @type {{path?: string}} */ p) => p?.path).filter(Boolean)),
     ...caminhosAutorizadosB7(),
     ...concessoesLeitor.autorizados(),
   ],
@@ -25491,7 +25515,7 @@ async function trocarCursoLivre(idBruto) {
     const registro = await livreSessoes.garantirAtivo();
     await aplicarHidratacaoLivre(registro);
     await gravarEstadoImediato19();
-    reiniciarConcessoesLeitor();
+    await reiniciarConcessoesLeitor();
     registrarReal('switchCourse', ID_LIVRE);
     return dadosMesaCorrente();
   }
@@ -25501,7 +25525,7 @@ async function trocarCursoLivre(idBruto) {
   if (!id || !idsConhecidos.has(id)) throw new Error('Matéria não encontrada.');
   if (!estaLivre) {
     const dados = await metodosConfig.metodos.switchCourse(id);
-    reiniciarConcessoesLeitor();
+    await reiniciarConcessoesLeitor();
     return entregarBibliotecaDoCurso(dados);
   }
   await livreSessoes.persistirSessao(snapshotEstadoLivre());
@@ -25523,7 +25547,7 @@ async function trocarCursoLivre(idBruto) {
     cursoAntesDoLivre = null;
   }
   await gravarEstadoImediato19();
-  reiniciarConcessoesLeitor();
+  await reiniciarConcessoesLeitor();
   registrarReal('switchCourse', id);
   return entregarBibliotecaDoCurso(await dadosMesaCorrente());
 }
@@ -25789,18 +25813,13 @@ function caminhosAutorizadosB7() {
   return lista;
 }
 
-/** O `allowed` fiel do save (`desk-state-host.cjs:42`): PDFs do estado e da
- *  biblioteca da matéria mais as concessões vivas do leitor (`pdfGrants`,
- *  `boot-host.mts:132-133`) — `Set` exato, sem normalizar caminho.
+/** O `allowed` fiel do save (`desk-state-host.cjs:34`; `boot-host.mts:132-133`
+ *  + `pdfGrants`): o conjunto vivo do leitor — biblioteca e avulsos, com o
+ *  reset já filtrado por existência (`course-state-host.cjs:233`) — `Set`
+ *  exato, sem normalizar caminho.
  *  @returns {Set<string>} */
 function pdfsAutorizadosLeitor() {
-  const pdfs = new Set(concessoesLeitor.autorizados());
-  for (const entrada of Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : []) {
-    const caminho = typeof entrada === 'string' ? entrada : entrada?.path;
-    if (typeof caminho === 'string' && caminho) pdfs.add(caminho);
-  }
-  if (typeof configCasca?.pdf === 'string' && configCasca.pdf) pdfs.add(configCasca.pdf);
-  return pdfs;
+  return new Set(concessoesLeitor.autorizados());
 }
 
 async function idsDosLivrosB7() {
@@ -25840,8 +25859,6 @@ function obterEstudoB7() {
        PDF de prova), não só a lista B.7; sem isso o Salvar de anotação de
        material aberto recusava com annotUnauthorized. */
     caminhosAutorizados: () => [
-      ...((Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
-        .map((/** @type {{path?: string}} */ p) => p?.path).filter(Boolean)),
       ...caminhosAutorizadosB7(),
       ...concessoesLeitor.autorizados(),
     ],
@@ -27249,7 +27266,7 @@ const deskReal = {
       }
       /* P0 do editor: o `reset` fiel do `initialData` — a biblioteca volta
          como biblioteca e o painel restaurado fora dela, como avulso. */
-      reiniciarConcessoesLeitor();
+      await reiniciarConcessoesLeitor();
       registrarReal('bootPdfSplit', String(estadoEmMemoria.pdfSplit));
       aplicarGlobalConferirSalvo();
       aplicarEstiloPlaceholderArxiv();
@@ -27300,7 +27317,7 @@ const deskReal = {
       return dados;
     } catch (erro) {
       registrarChamada('init', `falha casca_config: ${erro}`);
-      reiniciarConcessoesLeitor();
+      await reiniciarConcessoesLeitor();
       return popularSessoesDesligado(dadosIniciais(estadoEmMemoria));
     }
   },
@@ -27484,7 +27501,21 @@ const deskReal = {
     const freeGuardado19 = estadoEmMemoria.free;
     const antesDoSave = estadoEmMemoria;
     const allowed = pdfsAutorizadosLeitor();
-    estadoEmMemoria = {...estadoEmMemoria, ...estado};
+    /* O `save` fiel (`desk-state-host.cjs:34`): corta em 2 painéis, descarta
+       quem tem `path` fora do `allowed` do leitor e sanitiza os campos. */
+    const pdfs = (estado?.pdfs || []).slice(0, 2)
+      .filter((/** @type {any} */ p) => !p?.path || allowed.has(p.path))
+      .map((/** @type {any} */ p) => ({
+        path: p.path,
+        page: p.page,
+        zoom: p.zoom,
+        rotation: sanitizarRotacaoLeitor(p.rotation),
+        scrollX: Number(p.scrollX) || 0,
+        scrollY: Number(p.scrollY) || 0,
+        invert: !!p.invert,
+        minimized: !!p.minimized,
+      }));
+    estadoEmMemoria = {...estadoEmMemoria, ...estado, pdfs};
     /* O save do renderer não conhece o snapshot do GeoGebra (no host quem
        guarda é o main): um `ggbBase64` vazio não apaga o guardado. */
     if (!estadoEmMemoria.ggbBase64 && ggbGuardado) estadoEmMemoria.ggbBase64 = ggbGuardado;
@@ -27597,6 +27628,7 @@ const deskReal = {
         }
       }
       await livreSessoes.persistirSessao(snapshotEstadoLivre());
+      await reiniciarConcessoesLeitor();
       registrarReal('openDroppedPDF', `livre ${importado.path}`);
       return {name: importado.name, path: importado.path, data: await dadosMesaCorrente()};
     }
@@ -27874,13 +27906,18 @@ const deskReal = {
       ...abertos.slice(1),
     ];
     await livreSessoes.persistirSessao(snapshotEstadoLivre());
+    await reiniciarConcessoesLeitor();
     return restaurarPendentesDaMesa(await dadosMesaCorrente());
   },
   freeRename: async (/** @type {any} */ titulo) => {
     await livreSessoes.renomear(titulo);
     return dadosMesaCorrente();
   },
-  freeSaveMaterial: async (/** @type {any} */ payload) => livreMateriais.salvarMaterial(payload),
+  freeSaveMaterial: async (/** @type {any} */ payload) => {
+    const resultado = await livreMateriais.salvarMaterial(payload);
+    await reiniciarConcessoesLeitor();
+    return resultado;
+  },
   courseSaveMaterial: async (/** @type {any} */ payload) => livreMateriais.salvarMaterialCurso(payload),
   freePromote: async (/** @type {any} */ payload) => livreMateriais.promover(payload?.name),
   freeAddMaterial: async (/** @type {any} */ payload) => livreMateriais.adicionarMaterialCurso(payload),
@@ -28579,6 +28616,29 @@ deskReal.onEvent = (/** @type {(dado: any) => void} */ fn) => {
    interrompidas e o timer do automático (60 s, como o `main.cjs` fiel)
    nascem com a primeira chamada. */
 let backupCasca = null;
+
+/** A matéria ativa do Backup/Compartilhar no boot (`boot-host.mts:127` +
+ *  `main.cjs:88,270`): resolvida contra a lista de cursos da config, não o
+ *  `estadoEmMemoria.activeCourseId` cru quando ele aponta para o sintético. */
+function cursoAtivoIdBackup() {
+  if (estadoEmMemoria.activeCourseId === ID_LIVRE || estadoEmMemoria.courseId === ID_LIVRE
+    || metodosConfig.configSemMaterias()) return ID_LIVRE;
+  const ativo = metodosConfig.cursoAtivoConfig();
+  if (ativo?.id) return ativo.id;
+  return estadoEmMemoria.activeCourseId || estadoEmMemoria.courseId || null;
+}
+
+/** A lista de cursos do Backup/Compartilhar no boot (`boot-host.mts:124` +
+ *  `main.cjs:88,270`): a config guardada manda; cursos adotados na sessão
+ *  entram no fim, sem duplicar id. */
+function cursosBackup() {
+  const config = metodosConfig.configGuardadaAtual();
+  const daConfig = config && Array.isArray(config.courses) ? config.courses : [];
+  const extras = (Array.isArray(estadoEmMemoria.courses) ? estadoEmMemoria.courses : [])
+    .filter((/** @type {any} */ curso) => !daConfig.some((/** @type {any} */ item) => item?.id === curso?.id));
+  return [...daConfig, ...extras];
+}
+
 function backupPreguicoso() {
   if (!backupCasca) {
     backupCasca = criarBackupShim({
@@ -28593,8 +28653,8 @@ function backupPreguicoso() {
         return typeof resposta?.caminho === 'string' ? resposta.caminho : null;
       },
       confirmarRestauracao: ({title, detail, confirm, cancel}) => invoke('casca_confirmar', {titulo: title, mensagem: detail, confirmar: confirm, cancelar: cancel}),
-      cursoAtivoId: () => estadoEmMemoria.activeCourseId || estadoEmMemoria.courseId || null,
-      cursos: () => (Array.isArray(estadoEmMemoria.courses) ? estadoEmMemoria.courses : []),
+      cursoAtivoId: cursoAtivoIdBackup,
+      cursos: cursosBackup,
       ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
       idioma: () => idioma,
       recarregarAposRestaurar: async () => {
@@ -28619,7 +28679,7 @@ function backupPreguicoso() {
           /* estado em memória fica como estava */
         }
         await metodosConfig.carregarConfig(true);
-        reiniciarConcessoesLeitor();
+        await reiniciarConcessoesLeitor();
         const dados = entregarBibliotecaDoCurso(await dadosMesaCorrente());
         return restaurarPendentesDaMesa(dados);
       },
@@ -31877,6 +31937,31 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     acompanharCicloEstudo();
   }
 }
+
+/* Espelho de DOM do Caderno (harness de par com relógio congelado e
+   SUMMA_NATIVO_DEBUG=1): abre a aba pelo botão real e publica em linha
+   SUMMA_CASCA o que o aluno vê — total de itens, os de hoje e o selo da
+   aba — para pegar a regressão do Caderno vazio sem driver
+   (TENTATIVA-DRIVER.md). Sem debug ou sem o relógio de prova não toca em
+   nada (produção e os demais casos do test:janela seguem iguais). */
+void (async () => {
+  try {
+    if (typeof document === 'undefined') return;
+    const config = await invoke('config_inicial').catch(() => null);
+    if (config?.debug !== true) return;
+    const congelado = await invoke('casca_relogio_prova').catch(() => null);
+    if (typeof congelado !== 'number' || congelado <= 0) return;
+    if (!await esperarSonda(() => document.querySelector('#review-tab'), 60000)) return;
+    document.querySelector('#review-tab')?.click();
+    await esperarSonda(() => document.querySelectorAll('#review-list .review-row').length > 0, 15000);
+    const linhas = document.querySelectorAll('#review-list .review-row');
+    const grupos = document.querySelectorAll('#review-list .review-group');
+    const hoje = grupos.length ? grupos[0].querySelectorAll('.review-row').length : 0;
+    const selo = (document.querySelector('#review-count')?.textContent || '').trim();
+    const pergunta = (document.querySelector('#review-today .review-question')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    registrarReal('caderno.boot', `total=${linhas.length} hoje=${hoje} selo=${selo} pergunta=${JSON.stringify(pergunta)}`);
+  } catch { /* sem a costura: nada */ }
+})();
 
 /* Caminhos do pdf.js na casca (B.2), em apoio-shim.mjs. */
 instalarReescritaPdfjs(registrarReal);
