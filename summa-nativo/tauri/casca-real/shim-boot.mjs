@@ -11,7 +11,7 @@
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
 import {TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, pastaDaConversa, proximoPassoRolagem} from './apoio-shim.mjs';
-import {registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
+import {registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
 import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, tituloSessaoServidorTutor, usoDeContexto} from './tutor-fake.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
@@ -1279,14 +1279,11 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
     ? 'Transcribe only the handwritten text in the image, with no commentary; formulas in LaTeX between $; if there is no text, answer empty.'
     : 'Transcreva só o texto manuscrito da imagem, sem comentar; fórmulas em LaTeX entre $; se não houver texto, responda vazio.';
   /* Como a ponte fiel (`notebook-ink-bridge.cjs` com `sessionId: ''`): o POST
-     vai sem id e o servidor cunha o `ses_`; falhou a criação, não há sessão
-     para enviar nem apagar (o `admitSession` fiel lança antes do envio). */
+     vai sem id e o servidor cunha o `ses_`; falhou a criação, o `admitSession`
+     fiel lança `err.opencode.sessionRefused`/`otherSession` antes do envio e
+     do DELETE (o `/ler-tinta` segue respondendo 500 `A leitura falhou.`). */
   const criada = await tutorHttp('POST', '/api/session', {location: {directory: diretorio}});
-  const idSessaoInk = String(criada?.payload?.data?.id ?? criada?.payload?.id ?? '');
-  const criadaOk = Number(criada?.status) >= 200 && Number(criada?.status) < 300;
-  if (!criadaOk || !/^ses[A-Za-z0-9_-]{1,80}$/.test(idSessaoInk)) {
-    throw Error(`ler-tinta: sessão descartável não criada: HTTP ${criada?.status ?? 'sem resposta'}, id recebido ${JSON.stringify(idSessaoInk)}; esperado HTTP 2xx com id /^ses[A-Za-z0-9_-]{1,80}$/.`);
-  }
+  const idSessaoInk = sessaoDescartavelDaTinta(criada);
   try {
     await tutorHttp('POST', `/api/session/${encodeURIComponent(idSessaoInk)}/prompt`, {
       id: idDoFioDeMensagem(idNovaSessao()),

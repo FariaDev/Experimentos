@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
+import {parseMessage} from '../casca-real/src/i18n.mjs';
 
 const dirBase = fs.mkdtempSync(path.join(os.tmpdir(), 'casca-mcp-tinta-'));
 const RAIZ_WORKSPACES = path.join(dirBase, 'runtime', 'opencode-workspaces');
@@ -55,6 +56,7 @@ const sessoesDaTinta = new Set();
 const instrucoesPublicadas = [];
 let falharInstrucoes = false;
 let falharPostSessaoDaTinta = false;
+let postSessaoDaTintaIdInvalido = false;
 
 /** @param {string} rota */
 function partesDaRota(rota) {
@@ -101,6 +103,10 @@ function tutorHttpFake(metodo, rota, corpoTexto) {
     if (location?.directory === PASTA_TINTA && falharPostSessaoDaTinta) {
       eventos.push(['http:POST session falhou', location.directory]);
       return {status: 500, payload: {_tag: 'Refused'}};
+    }
+    if (location?.directory === PASTA_TINTA && postSessaoDaTintaIdInvalido) {
+      eventos.push(['http:POST session id inválido', location.directory]);
+      return {status: 200, payload: {data: {id: 'sem-prefixo-ses'}}};
     }
     const id = typeof corpo?.id === 'string' && corpo.id ? corpo.id : `ses_servidor_${++contadorServe}`;
     if (location?.directory === PASTA_TINTA) sessoesDaTinta.add(id);
@@ -174,8 +180,8 @@ async function invokeFake(comando, args = {}) {
     const pasta = typeof args?.pasta === 'string' && args.pasta ? args.pasta : '';
     registrosMcp.push({pasta});
     eventos.push(['invoke:casca_mesa_registro', pasta]);
-    if (!pasta) return {cwd: dirBase, command: ['node', 'mesa-mcp.mjs'], environment: {SUMMA_MESA_BRIDGE: path.join(dirBase, 'mesa-ponte.json')}};
-    return {cwd: pasta, command: ['node', path.join(dirBase, 'mesa-mcp.mjs')], environment: {SUMMA_MESA_BRIDGE: path.join(dirBase, 'mesa-ponte.json')}};
+    if (!pasta) return {command: ['node', 'mesa-mcp.mjs'], environment: {SUMMA_MESA_BRIDGE: path.join(dirBase, 'mesa-ponte.json')}};
+    return {command: ['node', path.join(dirBase, 'mesa-mcp.mjs')], environment: {SUMMA_MESA_BRIDGE: path.join(dirBase, 'mesa-ponte.json')}};
   }
   if (comando === 'casca_cadernos_limpar') {
     limpezasChamadas += 1;
@@ -229,6 +235,18 @@ const getsMcpDaPasta = (pasta) => chamadasTutor.filter((c) => c.metodo === 'GET'
 /** @param {string} evento @param {unknown} valor */
 const indiceEvento = (evento, valor) => eventos.findIndex(([nome, dado]) => nome === evento && dado === valor);
 const dormir = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** @param {any} config */
+function conferirConfigMcpFiel(config) {
+  assert.deepEqual(Object.keys(config || {}), ['type', 'command', 'environment', 'enabled', 'codemode'],
+    'config do MCP com campos e ordem do mesaMcpConfig fiel');
+  assert.equal(config.type, 'local');
+  assert.ok(Array.isArray(config.command) && config.command.every((/** @type {unknown} */ parte) => typeof parte === 'string'),
+    'config.command é lista de strings');
+  assert.ok(config.environment && typeof config.environment === 'object', 'config.environment é objeto');
+  assert.equal(config.enabled, true);
+  assert.equal(config.codemode, false, 'codemode false, como o mesaMcpConfig fiel');
+  assert.equal('cwd' in config, false, 'config do MCP não leva cwd (a pasta vai só em location[directory])');
+}
 
 test('boot chama a limpeza única de sobras de cadernos', async () => {
   await dormir(0);
@@ -246,8 +264,13 @@ test('nova conversa registra o MCP mesa com a pasta da conversa antes do POST /a
   assert.ok(registrosMcp.some((r) => r.pasta === pasta), `casca_mesa_registro recebeu a pasta da conversa ${pasta}`);
   const puts = putsMcpDaPasta(pasta);
   assert.equal(puts.length, 1, 'PUT do MCP mesa com location[directory] = pasta da conversa');
-  assert.equal(puts[0].corpo?.config?.cwd, pasta, 'config.cwd do MCP é a pasta da conversa, não a da casca');
-  assert.equal(puts[0].corpo?.config?.codemode, false, 'codemode false, como o mesaMcpConfig fiel');
+  const configFiel = {
+    type: 'local', command: ['node', path.join(dirBase, 'mesa-mcp.mjs')],
+    environment: {SUMMA_MESA_BRIDGE: path.join(dirBase, 'mesa-ponte.json')}, enabled: true, codemode: false,
+  };
+  assert.equal(JSON.stringify(puts[0].corpo?.config), JSON.stringify(configFiel),
+    'corpo da config igual ao mesaMcpConfig fiel em campos, ordem e valores (sem cwd)');
+  conferirConfigMcpFiel(puts[0].corpo?.config);
   assert.ok(getsMcpDaPasta(pasta).length >= 1, 'consulta GET /api/mcp?location[directory] = pasta da conversa');
   const post = postsDeSessao().find((c) => c.corpo?.location?.directory === pasta);
   assert.ok(post, 'POST /api/session com a pasta da conversa');
@@ -267,7 +290,7 @@ test('duas conversas, duas pastas: cada conversa registra e consulta o MCP na pr
   const pasta2 = pastaDoRegistro(segunda);
   assert.notEqual(pasta1, pasta2);
   assert.ok(putsMcpDaPasta(pasta2).length >= 1, 'segunda conversa registrou o MCP na pasta2');
-  assert.ok(putsMcpDaPasta(pasta2).every((c) => c.corpo?.config?.cwd === pasta2));
+  putsMcpDaPasta(pasta2).forEach((c) => conferirConfigMcpFiel(c.corpo?.config));
   assert.ok(mcpPorPasta.has(pasta1) && mcpPorPasta.has(pasta2), 'dois MCPs, um por pasta');
 
   /* Retomada da primeira: registra de novo na pasta1 e não toca na pasta2. */
@@ -311,7 +334,7 @@ test('chat lateral registra e consulta o MCP na pasta própria do lateral', asyn
   assert.deepEqual(await desk.sidechatWarm({id}), {warmed: true});
   const pasta = path.join(RAIZ_WORKSPACES, id);
   assert.ok(putsMcpDaPasta(pasta).length >= 1, `lateral registrou o MCP na própria pasta ${pasta}`);
-  assert.ok(putsMcpDaPasta(pasta).every((c) => c.corpo?.config?.cwd === pasta));
+  putsMcpDaPasta(pasta).forEach((c) => conferirConfigMcpFiel(c.corpo?.config));
   assert.equal(mcpPorPasta.has(pasta), true);
   const post = postsDeSessao().find((c) => partesDaRota(c.rota).pasta === '' && c.corpo?.location?.directory === pasta);
   assert.ok(post, 'POST /api/session do lateral com a mesma pasta do MCP');
@@ -387,6 +410,47 @@ test('tinta: se o POST /api/session falhar, não envia prompt nem DELETE e /ler-
   } finally {
     falharPostSessaoDaTinta = false;
   }
+});
+
+test('tinta: POST /api/session 2xx sem ses_ válido (otherSession fiel) responde 500 sem prompt nem DELETE', async () => {
+  const antes = chamadasTutor.length;
+  postSessaoDaTintaIdInvalido = true;
+  try {
+    const resposta = await pedirTinta('ambitus-post-id-invalido');
+    assert.equal(resposta.status, 500, `resposta do /ler-tinta com id inválido: ${JSON.stringify(resposta)}`);
+    assert.equal(resposta.corpoJson?.error, 'A leitura falhou.');
+    const chamadas = chamadasTutor.slice(antes);
+    assert.ok(chamadas.some((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho === '/api/session'), 'tentou criar a sessão');
+    assert.equal(chamadas.some((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho.endsWith('/prompt')), false,
+      'id inválido: nenhum prompt é enviado (fiel: admitSession lança otherSession antes do envio)');
+    assert.equal(chamadas.some((c) => c.metodo === 'DELETE' && partesDaRota(c.rota).caminho.startsWith('/api/session/')), false,
+      'id inválido: sem sessionId adotado não há DELETE');
+  } finally {
+    postSessaoDaTintaIdInvalido = false;
+  }
+});
+
+test('tinta: a resposta do POST /api/session descartável vira as chaves codificadas do admitSession fiel', async () => {
+  const {sessaoDescartavelDaTinta} = await import('../casca-real/tutor-mcp-shim.mjs');
+  assert.equal(typeof sessaoDescartavelDaTinta, 'function', 'o shim valida a criação da sessão descartável como o admitSession fiel');
+  /** @param {() => unknown} acao @returns {{chave: string, notSent: boolean}} */
+  const erroDe = (acao) => {
+    let capturado = null;
+    try { acao(); } catch (erro) { capturado = erro; }
+    assert.ok(capturado instanceof Error, 'deveria lançar o erro codificado');
+    const erro = /** @type {any} */ (capturado);
+    return {chave: parseMessage(String(erro.message || ''))?.key || '', notSent: erro.notSent === true};
+  };
+  assert.equal(sessaoDescartavelDaTinta({status: 200, payload: {data: {id: 'ses_servidor_1'}}}), 'ses_servidor_1');
+  assert.equal(sessaoDescartavelDaTinta({status: 201, payload: {id: 'ses_abc'}}), 'ses_abc', 'item cru do envelope, como wireItem fiel');
+  assert.deepEqual(erroDe(() => sessaoDescartavelDaTinta({status: 500, payload: {_tag: 'Refused'}})),
+    {chave: 'err.opencode.sessionRefused', notSent: true});
+  assert.deepEqual(erroDe(() => sessaoDescartavelDaTinta({status: 500, payload: {data: {id: 'ses_servidor_1'}}})),
+    {chave: 'err.opencode.sessionRefused', notSent: true}, 'HTTP fora de 2xx é sessionRefused mesmo com id no corpo (created.ok fiel)');
+  assert.deepEqual(erroDe(() => sessaoDescartavelDaTinta({status: 200, payload: {data: {}}})),
+    {chave: 'err.opencode.otherSession', notSent: true}, 'HTTP 2xx sem id é otherSession');
+  assert.deepEqual(erroDe(() => sessaoDescartavelDaTinta({status: 200, payload: {data: {id: 'sem-prefixo-ses'}}})),
+    {chave: 'err.opencode.otherSession', notSent: true}, 'HTTP 2xx com id fora de /^ses[A-Za-z0-9_-]{1,80}$/ é otherSession');
 });
 
 test('MCP failed no envio: o prompt do tutor leva a nota fiel do catálogo; conectado fica sem nota', async () => {

@@ -6,9 +6,12 @@
    `opencode-mcp-recovery.cjs`). Aqui ficam o PUT + espera pelo `connected`,
    a consulta GET e a religação com DELETE + PUT quando o MCP caiu. */
 
+import {mensagemTutor} from './tutor-fake.mjs';
+
 const MCP_TIMEOUT_MS = 10000;
 const MCP_POLL_MS = 100;
 const MCP_GRACE_MS = 250;
+const SESSAO_OPENCODE_RE = /^ses[A-Za-z0-9_-]{1,80}$/;
 
 /* A linha de indisponibilidade do tutor (#55) nos catálogos fiéis
    (`desk/src/locales/{pt-BR,en}.json:1963`, chave
@@ -36,6 +39,33 @@ export function comporPromptTutor(prompt, {mcpIndisponivel = false, idioma = 'pt
   const base = String(prompt || '').trim();
   if (!mcpIndisponivel) return base;
   return [base, notaMcpMesaIndisponivel(idioma)].filter(Boolean).join('\n\n');
+}
+
+/** O id do envelope de resposta como `wireItem(payload).id` fiel (`opencode-http.cjs:151-154`). @param {unknown} payload @returns {string} */
+function idDaSessaoCriada(payload) {
+  if (!payload || typeof payload !== 'object') return '';
+  const interno = /** @type {{data?: unknown}} */ (payload).data ?? payload;
+  if (!interno || typeof interno !== 'object') return '';
+  return String(/** @type {{id?: unknown}} */ (interno).id || '');
+}
+
+/**
+ * Lê a resposta do `POST /api/session` da sessão descartável da tinta como o
+ * `admitSession` fiel (`opencode-adapter.cjs:204-211`): HTTP 2xx com id `ses_`
+ * devolve o id; senão lança a mensagem codificada (`err.opencode.sessionRefused`
+ * fora de 2xx, `err.opencode.otherSession` em 2xx sem id válido), com `notSent`.
+ * @param {unknown} criada
+ * @returns {string}
+ * @example sessaoDescartavelDaTinta({status: 200, payload: {data: {id: 'ses_x'}}}) // 'ses_x'
+ */
+export function sessaoDescartavelDaTinta(criada) {
+  const resposta = /** @type {{status?: unknown, payload?: unknown}} */ (criada && typeof criada === 'object' ? criada : {});
+  const status = Number(resposta.status);
+  const criadaOk = Number.isFinite(status) && status >= 200 && status < 300;
+  const id = idDaSessaoCriada(resposta.payload);
+  if (criadaOk && SESSAO_OPENCODE_RE.test(id)) return id;
+  const chave = criadaOk ? 'err.opencode.otherSession' : 'err.opencode.sessionRefused';
+  throw Object.assign(Error(mensagemTutor(chave)), {notSent: true});
 }
 
 /** @param {unknown} payload @returns {string} */
@@ -105,15 +135,17 @@ export async function registrarMcpMesaNaPasta({
   try {
     const local = consultaDaPasta(pasta);
     const registro = await invoke('casca_mesa_registro', {pasta});
-    if (!registro || !Array.isArray(registro.command) || registro.cwd !== pasta || !registro.environment || typeof registro.environment !== 'object') {
+    if (!registro || !Array.isArray(registro.command) || !registro.environment || typeof registro.environment !== 'object') {
       const recebido = registro && typeof registro === 'object'
-        ? {command: Array.isArray(registro.command) ? 'lista' : typeof registro.command, cwd: registro.cwd, environment: typeof registro.environment}
+        ? {command: Array.isArray(registro.command) ? 'lista' : typeof registro.command, environment: typeof registro.environment}
         : registro;
-      throw Error(`mcp mesa: recebido ${JSON.stringify(recebido)} de casca_mesa_registro; esperado {command: string[], cwd: a pasta da conversa, environment: objeto}.`);
+      throw Error(`mcp mesa: recebido ${JSON.stringify(recebido)} de casca_mesa_registro; esperado {command: string[], environment: objeto}.`);
     }
     if (replace) await tutorHttp('DELETE', `/api/experimental/mcp/mesa${local}`).catch(() => null);
+    /* O corpo segue o `mesaMcpConfig` fiel: campos, ordem e valores, sem
+       `cwd`; a pasta da conversa vai só em `location[directory]` (`local`). */
     const resposta = await tutorHttp('PUT', `/api/experimental/mcp/mesa${local}`, {
-      config: {type: 'local', command: registro.command, cwd: registro.cwd, environment: registro.environment, enabled: true, codemode: false},
+      config: {type: 'local', command: registro.command, environment: registro.environment, enabled: true, codemode: false},
     }).catch(() => ({status: 0, payload: null}));
     if (!resposta || resposta.status < 200 || resposta.status >= 300) {
       const status = resposta?.status ? String(resposta.status) : 'sem resposta';
