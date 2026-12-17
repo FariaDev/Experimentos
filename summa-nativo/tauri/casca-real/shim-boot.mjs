@@ -2315,16 +2315,11 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     await gravarEstadoImediato19();
   },
   aoMaterialLivreGerado: async (/** @type {any} */ entrada) => {
-    const abertos = Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [];
-    estadoEmMemoria = {
-      ...estadoEmMemoria,
-      pdfs: [{path: entrada.path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false}, ...abertos.slice(1)],
-    };
     /* O `focusFreeMaterial(saved.material); persist();` fiel
-       (`free-host.cjs:75` → `course-state-host.cjs:84-87` →
-       `free-session-host.cjs:135-156`): o pdf novo entra no layout da
-       sessão ativa já na geração, não só no próximo persist. */
-    if (livreSessoes.ativo()) await livreSessoes.persistirSessao(snapshotEstadoLivre());
+       (`free-host.cjs:75-76` → `free-session-host.cjs:184-192,135-156`):
+       foca o primeiro leitor (no máximo dois), limpa o open lembrado e refaz
+       o quadro com materiais disponíveis e atividades. */
+    await focarEPersistirMaterialLivre(entrada);
   },
   dadosCorrentes: () => dadosMesaCorrente(),
   atualizarTitulo: async (/** @type {string} */ nome) => { await livreSessoes.renomear(nome); },
@@ -2477,6 +2472,64 @@ async function materiaisLivresDisponiveis(materiais) {
   return disponiveis;
 }
 
+/** As peças com `pieceCallId` da conversa em ordem reversa, sem repetir id
+ * (o trecho de `restoreFreeQuadro`, `free-session-host.cjs:95-103`). */
+async function pecasLivresDaConversa(nativePath) {
+  if (!nativePath) return [];
+  try {
+    const atividades = await obterCartaoB7().lojaAtividades.listar(nativePath);
+    return [...new Set((Array.isArray(atividades) ? atividades : []).slice().reverse()
+      .filter((item) => item?.pieceCallId).map((item) => item.id))].map((id) => ({id}));
+  } catch {
+    return [];
+  }
+}
+
+/** O `restoreFreeQuadro` fiel (`free-session-host.cjs:95-103`): materiais
+ * disponíveis + peças da conversa + `restoreQuadro` com a aba lembrada e o
+ * leitor só quando não há peça lembrada. */
+async function montarQuadroLivre(registro, leitorPath, materiais = null) {
+  const disponiveis = materiais ?? await materiaisLivresDisponiveis(registro.materials);
+  const pecas = await pecasLivresDaConversa(registro.nativePath);
+  const chave = `free:${registro.id}`;
+  const quadroAtual = estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object' && !Array.isArray(estadoEmMemoria.quadro)
+    ? estadoEmMemoria.quadro : {};
+  const lembrado = typeof quadroAtual[chave]?.open === 'string' ? quadroAtual[chave].open : '';
+  return restoreQuadro([...disponiveis, ...pecas], lembrado, lembrado.startsWith('act-') ? undefined : leitorPath);
+}
+
+/** O `focusFreeMaterial` fiel (`free-session-host.cjs:184-192`): os dois
+ * primeiros leitores (`current.slice(0,2)`), o material no índice pedido e,
+ * no índice 0, limpa a peça lembrada de `quadro[free:<id>].open`. */
+function focarMaterialLivre(material, indice = 0) {
+  if (!material || typeof material.path !== 'string' || !material.path) return;
+  const atuais = Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [null, null];
+  const leitores = atuais.slice(0, 2);
+  leitores[indice] = {path: material.path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false};
+  estadoEmMemoria = {...estadoEmMemoria, pdfs: leitores};
+  if (indice !== 0) return;
+  const registro = livreSessoes.ativo();
+  const quadro = estadoEmMemoria.quadro;
+  const chave = registro ? `free:${registro.id}` : '';
+  const entrada = chave && quadro && typeof quadro === 'object' && !Array.isArray(quadro) ? quadro[chave] : null;
+  if (!entrada || typeof entrada !== 'object') return;
+  estadoEmMemoria = {...estadoEmMemoria, quadro: {...quadro, [chave]: {...entrada, open: ''}}};
+}
+
+/** O `focusFreeMaterial(...); persist();` fiel dos hosts da Livre
+ * (`free-host.cjs:46-47,75-76`; `pdf-host.cjs:59`): foca o material e refaz
+ * `quadro[free:<id>]` com `restoreFreeQuadro` antes de gravar o layout. */
+async function focarEPersistirMaterialLivre(material, indice = 0) {
+  const registro = livreSessoes.ativo();
+  focarMaterialLivre(material, indice);
+  if (!registro) return;
+  const quadro = await montarQuadroLivre(registro, estadoEmMemoria.pdfs?.[0]?.path);
+  const atual = estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object' && !Array.isArray(estadoEmMemoria.quadro)
+    ? estadoEmMemoria.quadro : {};
+  estadoEmMemoria = {...estadoEmMemoria, quadro: {...atual, [`free:${registro.id}`]: quadro}};
+  await livreSessoes.persistirSessao(snapshotEstadoLivre());
+}
+
 /** O `freeWorkspacePayload` fiel (`free-session-host.cjs:174-180`): o payload
  * da sessão Livre com `materials` filtrado por existência (quando há registro). */
 async function payloadLivreComMateriaisDisponiveis(payload) {
@@ -2499,21 +2552,10 @@ async function aplicarHidratacaoLivre(registro) {
   estadoEmMemoria = {...estadoEmMemoria, ...patch, free: livreSessoes.brutoEstado(), courseId: ID_LIVRE, activeCourseId: ID_LIVRE};
   estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
   const materiais = await materiaisLivresDisponiveis(registro.materials);
-  let atividades = [];
-  if (registro.nativePath) {
-    try {
-      atividades = await obterCartaoB7().lojaAtividades.listar(registro.nativePath);
-    } catch {
-      atividades = [];
-    }
-  }
-  const pecas = [...new Set((Array.isArray(atividades) ? atividades : []).slice().reverse()
-    .filter((item) => item?.pieceCallId).map((item) => item.id))].map((id) => ({id}));
   const chave = `free:${registro.id}`;
   const entradaQuadro = estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object' ? estadoEmMemoria.quadro[chave] : undefined;
-  const lembrado = typeof entradaQuadro?.open === 'string' ? entradaQuadro.open : '';
   const leitor = entradaQuadro ? undefined : estadoEmMemoria.pdfs?.[0]?.path;
-  const quadro = restoreQuadro([...materiais, ...pecas], lembrado, lembrado.startsWith('act-') ? undefined : leitor);
+  const quadro = await montarQuadroLivre(registro, leitor, materiais);
   const pdfs = Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs.slice() : [];
   const selecionado = materiais.find((material) => material.id === quadro.open);
   if (selecionado && selecionado.path !== pdfs[0]?.path) pdfs[0] = {path: selecionado.path, page: 1, zoom: 1};
@@ -2617,7 +2659,7 @@ async function trocarCursoLivre(idBruto) {
     const registro = await livreSessoes.garantirAtivo();
     await aplicarHidratacaoLivre(registro);
     await gravarEstadoImediato19();
-    await reiniciarConcessoesLeitor();
+      await reiniciarConcessoesLeitor();
     registrarReal('switchCourse', ID_LIVRE);
     return dadosMesaCorrente();
   }
@@ -2627,7 +2669,7 @@ async function trocarCursoLivre(idBruto) {
   if (!id || !idsConhecidos.has(id)) throw new Error('Matéria não encontrada.');
   if (!estaLivre) {
     const dados = await metodosConfig.metodos.switchCourse(id);
-    await reiniciarConcessoesLeitor();
+      await reiniciarConcessoesLeitor();
     return entregarBibliotecaDoCurso(dados);
   }
   await livreSessoes.persistirSessao(snapshotEstadoLivre());
@@ -4734,17 +4776,7 @@ const deskReal = {
        concede como avulso no ato (P0 do editor). */
     if (estadoEmMemoria.courseId === ID_LIVRE) {
       const importado = await livreMateriais.importarPdfSoltado(caminhoValidado);
-      const paineis = Array.isArray(estadoEmMemoria.pdfs) ? [...estadoEmMemoria.pdfs] : [];
-      paineis[indicePainel] = {path: importado.path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false};
-      estadoEmMemoria.pdfs = paineis;
-      if (indicePainel === 0) {
-        const registroAtivo = livreSessoes.ativo();
-        if (registroAtivo) {
-          const quadroAtual = estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object' ? estadoEmMemoria.quadro : {};
-          estadoEmMemoria.quadro = {...quadroAtual, [`free:${registroAtivo.id}`]: {...(quadroAtual[`free:${registroAtivo.id}`] || {}), open: ''}};
-        }
-      }
-      await livreSessoes.persistirSessao(snapshotEstadoLivre());
+      await focarEPersistirMaterialLivre(importado.material ?? importado, indicePainel);
       await reiniciarConcessoesLeitor();
       registrarReal('openDroppedPDF', `livre ${importado.path}`);
       return {name: importado.name, path: importado.path, data: await dadosMesaCorrente()};
@@ -5017,13 +5049,8 @@ const deskReal = {
   freeOpenPdf: async () => {
     const resultado = await livreMateriais.importarPdf();
     if (resultado?.cancelled) return {cancelled: true};
-    const abertos = Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [];
-    estadoEmMemoria.pdfs = [
-      {path: resultado.path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false},
-      ...abertos.slice(1),
-    ];
-    await livreSessoes.persistirSessao(snapshotEstadoLivre());
-    await reiniciarConcessoesLeitor();
+    await focarEPersistirMaterialLivre(resultado.material ?? resultado);
+      await reiniciarConcessoesLeitor();
     return restaurarPendentesDaMesa(await dadosMesaCorrente());
   },
   freeRename: async (/** @type {any} */ titulo) => {
@@ -5032,7 +5059,7 @@ const deskReal = {
   },
   freeSaveMaterial: async (/** @type {any} */ payload) => {
     const resultado = await livreMateriais.salvarMaterial(payload);
-    await reiniciarConcessoesLeitor();
+      await reiniciarConcessoesLeitor();
     return resultado;
   },
   courseSaveMaterial: async (/** @type {any} */ payload) => livreMateriais.salvarMaterialCurso(payload),
