@@ -29,11 +29,24 @@ function no(caminho, rect) {
 }
 
 /**
- * @param {string} caminho @param {number[]} rect
- * @returns {{caminho: string, tag: string, texto: string, attrs: Record<string, string>, rect: number[], estilo: Record<string, string>}}
+ * @param {string} caminho @param {number[]} rect @returns {{caminho: string, tag: string, texto: string, attrs: Record<string, string>, rect: number[], estilo: Record<string, string>}}
  */
 function copiaNo(caminho, rect) {
   return no(caminho, [...rect]);
+}
+
+/**
+ * @param {string} caminho @param {number[]} rect @param {number[]} rectF
+ */
+function noComRectF(caminho, rect, rectF) {
+  return {...no(caminho, rect), rectF: [...rectF]};
+}
+
+/**
+ * @param {string} caminho @param {number[]} rect @param {number[]} rectF
+ */
+function copiaNoComRectF(caminho, rect, rectF) {
+  return {...copiaNo(caminho, rect), rectF: [...rectF]};
 }
 
 function comBase(usar) {
@@ -103,6 +116,94 @@ test('irmãos alinhados na fiel e desalinhados no porte vira ALINHAMENTO', () =>
   assert.match(falhas[0], /^ALINHAMENTO BORDA-ESQUERDA body>div:nth-of-type\(1\) x body>div:nth-of-type\(2\) /);
   assert.ok(falhas[0].includes('fiel=10,10'), 'bordas da fiel');
   assert.ok(falhas[0].includes('porte=10,11'), 'bordas do porte');
+});
+
+test('ALINHAMENTO com rectF nos dois lados usa float e registra delta', () => {
+  const fiel = [
+    noComRectF('body', [0, 0, 200, 100], [0, 0, 200, 100]),
+    noComRectF('body>div:nth-of-type(1)', [10, 12, 180, 76], [10, 12, 180, 76]),
+  ];
+  const porte = [
+    copiaNoComRectF('body', [0, 0, 200, 100], [0, 0, 200, 100]),
+    copiaNoComRectF('body>div:nth-of-type(1)', [10, 12, 180, 76], [10, 12.5, 180, 76]),
+  ];
+  const falhas = compararAlinhamento(fiel, porte);
+  assert.equal(falhas.length, 1, `falhas: ${falhas.join(' | ')}`);
+  assert.equal(
+    falhas[0],
+    'ALINHAMENTO SIMETRIA-V body>div:nth-of-type(1) (contêiner body): fiel topo=12.00 base=12.00; porte topo=12.50 base=11.50; delta=1.00',
+  );
+  const horizontal = compararAlinhamento(
+    [noComRectF('body', [0, 0, 200, 100], [0, 0, 200, 100]),
+      noComRectF('body>div:nth-of-type(1)', [10, 10, 180, 80], [10, 10, 180, 80])],
+    [copiaNoComRectF('body', [0, 0, 200, 100], [0, 0, 200, 100]),
+      copiaNoComRectF('body>div:nth-of-type(1)', [10, 10, 180, 80], [10.25, 10, 180, 80])],
+  );
+  assert.equal(horizontal.length, 1, `falhas horizontais: ${horizontal.join(' | ')}`);
+  assert.equal(
+    horizontal[0],
+    'ALINHAMENTO SIMETRIA-H body>div:nth-of-type(1) (contêiner body): fiel esquerda=10.00 direita=10.00; porte esquerda=10.25 direita=9.75; delta=0.50',
+    '0,5 px já reprova (nada foi afrouxado)',
+  );
+  const borda = compararAlinhamento(
+    [noComRectF('body', [0, 0, 300, 200], [0, 0, 300, 200]),
+      noComRectF('body>div:nth-of-type(1)', [10, 10, 80, 20], [10, 10, 80, 20]),
+      noComRectF('body>div:nth-of-type(2)', [10, 45, 70, 20], [10, 45, 70, 20])],
+    [copiaNoComRectF('body', [0, 0, 300, 200], [0, 0, 300, 200]),
+      copiaNoComRectF('body>div:nth-of-type(1)', [10, 10, 80, 20], [10, 10, 80, 20]),
+      copiaNoComRectF('body>div:nth-of-type(2)', [11, 45, 70, 20], [10.5, 45, 70, 20])],
+  );
+  assert.equal(borda.length, 1, `falhas de borda: ${borda.join(' | ')}`);
+  assert.equal(
+    borda[0],
+    'ALINHAMENTO BORDA-ESQUERDA body>div:nth-of-type(1) x body>div:nth-of-type(2) (contêiner body): fiel=10.00,10.00; porte=10.00,10.50; delta=0.50',
+  );
+});
+
+test('sem rectF nos dois lados mantém a saída inteira atual (sem delta)', () => {
+  const fiel = [
+    no('body', [0, 0, 200, 100]),
+    no('body>div:nth-of-type(1)', [10, 10, 180, 80]),
+  ];
+  const porte = [
+    copiaNo('body', [0, 0, 200, 100]),
+    copiaNo('body>div:nth-of-type(1)', [11, 10, 180, 80]),
+  ];
+  const falhas = compararAlinhamento(fiel, porte);
+  assert.equal(falhas.length, 1, `falhas: ${falhas.join(' | ')}`);
+  assert.equal(
+    falhas[0],
+    'ALINHAMENTO SIMETRIA-H body>div:nth-of-type(1) (contêiner body): fiel esquerda=10 direita=10; porte esquerda=11 direita=9',
+  );
+  const irmaosFiel = [
+    no('body', [0, 0, 300, 200]),
+    no('body>div:nth-of-type(1)', [10, 10, 80, 20]),
+    no('body>div:nth-of-type(2)', [10, 45, 70, 20]),
+  ];
+  const irmaosPorte = [
+    copiaNo('body', [0, 0, 300, 200]),
+    copiaNo('body>div:nth-of-type(1)', [10, 10, 80, 20]),
+    copiaNo('body>div:nth-of-type(2)', [11, 45, 70, 20]),
+  ];
+  assert.equal(
+    compararAlinhamento(irmaosFiel, irmaosPorte)[0],
+    'ALINHAMENTO BORDA-ESQUERDA body>div:nth-of-type(1) x body>div:nth-of-type(2) (contêiner body): fiel=10,10; porte=10,11',
+  );
+  const soFielComRectF = fiel.map((registro, i) => (
+    i === 1 ? {...registro, rectF: [10, 10, 180, 80]} : registro
+  ));
+  assert.equal(
+    compararAlinhamento(soFielComRectF, porte)[0],
+    falhas[0],
+    'rectF em um lado só não liga o modo float',
+  );
+});
+
+test('rectF inválido é recusado na fronteira com recebido e esperado', () => {
+  assert.throws(
+    () => compararAlinhamento([{caminho: 'body', rect: [0, 0, 10, 10], rectF: [0, 0, 10]}], []),
+    /fiel: nó body rectF recebido \[0,0,10\]; esperado \[x, y, largura, altura\] com 4 números finitos/,
+  );
 });
 
 test('módulo puro: entrada inválida falha nomeando recebido e esperado', () => {

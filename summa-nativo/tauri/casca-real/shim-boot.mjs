@@ -5765,16 +5765,21 @@ async function esperarTurnoSonda(ocupado) {
 /**
  * Despejo estrutural determinístico da página (varredura de paridade):
  * um registro por elemento visível, em ordem de documento, com caminho
- * DOM, texto próprio, atributos de acessibilidade, caixa arredondada e
- * estilos computados relevantes. Autônoma de propósito: a mesma fonte,
- * extraída entre os marcadores, roda na fiel via CDP (ver scripts).
+ * DOM, texto próprio, atributos de acessibilidade, caixa arredondada,
+ * caixa fracionária (2 casas) e estilos computados relevantes. Autônoma
+ * de propósito: a mesma fonte, extraída entre os marcadores, roda na
+ * fiel via CDP (ver scripts).
  * Formato compacto (comparador-erro-raio-2, 15/12): o despejo cheio de
  * Configurações passava de 1,1M em base64 no formato de objetos (teto
  * do canal guardado: 400.000) — estilos repetidos vão para a tabela
  * `estilos` (99 únicos em 1496 linhas), tags para `tags`, e cada linha
- * é posicional `[pai, tag, nth, texto, attrs, rect, estilo]`: o
- * caminho se reconstrói pela cadeia de pais, sem repetir os prefixos.
- * Nenhum campo computado se perde (`expandirDespejo` no comparador).
+ * é posicional `[pai, tag, nth, texto, attrs, rect, estilo, rectF]`:
+ * o caminho se reconstrói pela cadeia de pais, sem repetir os prefixos.
+ * `rect` continua inteiro (CAIXA e pares versionados não mudam);
+ * `rectF` (Duet 17/12) guarda x/y/largura/altura de
+ * `getBoundingClientRect` com 2 casas para separar arredondamento de
+ * diferença real no ALINHAMENTO. Linhas antigas de 7 campos seguem
+ * válidas sem `rectF` (`expandirDespejo` no comparador).
  * @returns {{locale: string, propriedades: string[], estilos: string[][], tags: string[], linhas: Array<Array<unknown>>}}
  */
 function despejarEstrutura() {
@@ -5871,6 +5876,7 @@ function despejarEstrutura() {
       atributos,
       [caixa.x, caixa.y, caixa.width, caixa.height].map((n) => Math.round(n)),
       indiceDeEstilo(valores),
+      [caixa.x, caixa.y, caixa.width, caixa.height].map((n) => Math.round(n * 100) / 100),
     ]);
   }
   return {locale: navigator.language || '', propriedades, estilos, tags, linhas};

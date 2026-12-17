@@ -13,13 +13,65 @@
 
 import {emparelharCaminhos, rectContem} from './estrutural-caminhos.mjs';
 
-/** @typedef {{caminho: string, rect: number[]}} NoAlinhamento */
+/** @typedef {{caminho: string, rect: number[], rectF?: number[]}} NoAlinhamento */
 /** @typedef {{fiel: NoAlinhamento, porte: NoAlinhamento}} ParNoAlinhamento */
 /** @typedef {{esquerda: number, direita: number, topo: number, base: number}} Folgas */
 /** @typedef {'esquerda'|'direita'|'topo'|'base'} Borda */
 
 /** @type {Borda[]} */
 const BORDAS = ['esquerda', 'direita', 'topo', 'base'];
+
+/**
+ * @param {unknown} rect @returns {boolean}
+ */
+function rectValido(rect) {
+  return Array.isArray(rect) && rect.length === 4
+    && rect.every((n) => typeof n === 'number' && Number.isFinite(n));
+}
+
+/**
+ * Arredonda para centésimos (2 casas) e normaliza -0 em 0: o `rectF` do
+ * despejo já vem com 2 casas, mas somas/subtrações binárias podem deixar
+ * resíduo (ex.: 9.999999999999998) que atrapalharia a igualdade exata.
+ * @param {number} n @returns {number}
+ */
+function centesimo(n) {
+  const arredondado = Math.round(n * 100) / 100;
+  return arredondado === 0 ? 0 : arredondado;
+}
+
+/**
+ * @param {NoAlinhamento} no @returns {boolean}
+ */
+function temRectF(no) {
+  return rectValido(no.rectF);
+}
+
+/**
+ * @param {NoAlinhamento} no @param {boolean} usarFloat @returns {number[]}
+ */
+function retanguloDoNo(no, usarFloat) {
+  return usarFloat && temRectF(no) ? /** @type {number[]} */ (no.rectF) : no.rect;
+}
+
+/**
+ * @param {number} valor @param {boolean} usarFloat @returns {string}
+ */
+function formatarValor(valor, usarFloat) {
+  return usarFloat ? valor.toFixed(2) : String(valor);
+}
+
+/**
+ * Diferença medida em px entre a assimetria/desalinhamento do porte e o da
+ * fiel: | |porteA - porteB| - |fielA - fielB| |. Só entra no texto quando os
+ * dois lados têm `rectF`; sem `rectF` a mensagem continua a inteira antiga.
+ * @param {number[]} parFiel @param {number[]} parPorte @returns {number}
+ */
+function deltaMedido(parFiel, parPorte) {
+  return centesimo(Math.abs(
+    Math.abs(parPorte[0] - parPorte[1]) - Math.abs(parFiel[0] - parFiel[1]),
+  ));
+}
 
 /**
  * Valida uma árvore recebida na fronteira do módulo.
@@ -38,8 +90,12 @@ export function validarArvoreAlinhamento(valor, rotulo) {
       throw new Error(`${rotulo}: caminho recebido ${JSON.stringify(no.caminho)}; esperado string não vazia`);
     }
     const rect = no.rect;
-    if (!Array.isArray(rect) || rect.length !== 4 || !rect.every((n) => typeof n === 'number' && Number.isFinite(n))) {
+    if (!rectValido(rect)) {
       throw new Error(`${rotulo}: nó ${no.caminho} rect recebido ${JSON.stringify(rect)}; esperado [x, y, largura, altura] com 4 números finitos`);
+    }
+    const rectF = /** @type {{rectF?: unknown}} */ (item).rectF;
+    if (rectF !== undefined && !rectValido(rectF)) {
+      throw new Error(`${rotulo}: nó ${no.caminho} rectF recebido ${JSON.stringify(rectF)}; esperado [x, y, largura, altura] com 4 números finitos`);
     }
   }
   return /** @type {NoAlinhamento[]} */ (valor);
@@ -54,25 +110,29 @@ function caminhoDoPai(caminho) {
 }
 
 /**
- * @param {NoAlinhamento} filho @param {NoAlinhamento} pai @returns {Folgas}
+ * @param {NoAlinhamento} filho @param {NoAlinhamento} pai @param {boolean} usarFloat @returns {Folgas}
  */
-function folgasDoFilho(filho, pai) {
-  const [fx, fy, fw, fh] = filho.rect;
-  const [px, py, pw, ph] = pai.rect;
+function folgasDoFilho(filho, pai, usarFloat) {
+  const [fx, fy, fw, fh] = retanguloDoNo(filho, usarFloat);
+  const [px, py, pw, ph] = retanguloDoNo(pai, usarFloat);
+  /** @type {(n: number) => number} */
+  const ajustar = usarFloat ? centesimo : (n) => n;
   return {
-    esquerda: fx - px,
-    direita: px + pw - (fx + fw),
-    topo: fy - py,
-    base: py + ph - (fy + fh),
+    esquerda: ajustar(fx - px),
+    direita: ajustar(px + pw - (fx + fw)),
+    topo: ajustar(fy - py),
+    base: ajustar(py + ph - (fy + fh)),
   };
 }
 
 /**
- * @param {NoAlinhamento} no @returns {Record<Borda, number>}
+ * @param {NoAlinhamento} no @param {boolean} usarFloat @returns {Record<Borda, number>}
  */
-function bordasDoNo(no) {
-  const [x, y, w, h] = no.rect;
-  return {esquerda: x, direita: x + w, topo: y, base: y + h};
+function bordasDoNo(no, usarFloat) {
+  const [x, y, w, h] = retanguloDoNo(no, usarFloat);
+  /** @type {(n: number) => number} */
+  const ajustar = usarFloat ? centesimo : (n) => n;
+  return {esquerda: ajustar(x), direita: ajustar(x + w), topo: ajustar(y), base: ajustar(y + h)};
 }
 
 /**
@@ -81,17 +141,27 @@ function bordasDoNo(no) {
  * @returns {string[]}
  */
 function falhasDeFolga(filhoFiel, filhoPorte, paiFiel, paiPorte) {
-  const fiel = folgasDoFilho(filhoFiel, paiFiel);
-  const porte = folgasDoFilho(filhoPorte, paiPorte);
+  const usarFloat = temRectF(filhoFiel) && temRectF(filhoPorte)
+    && temRectF(paiFiel) && temRectF(paiPorte);
+  const fiel = folgasDoFilho(filhoFiel, paiFiel, usarFloat);
+  const porte = folgasDoFilho(filhoPorte, paiPorte, usarFloat);
   /** @type {string[]} */
   const falhas = [];
+  const fmt = (/** @type {number} */ valor) => formatarValor(valor, usarFloat);
+  const delta = (/** @type {number[]} */ parFiel, /** @type {number[]} */ parPorte) => (
+    usarFloat ? `; delta=${formatarValor(deltaMedido(parFiel, parPorte), true)}` : ''
+  );
   if (fiel.esquerda === fiel.direita && porte.esquerda !== porte.direita) {
     falhas.push(`ALINHAMENTO SIMETRIA-H ${filhoFiel.caminho} (contêiner ${paiFiel.caminho}): `
-      + `fiel esquerda=${fiel.esquerda} direita=${fiel.direita}; porte esquerda=${porte.esquerda} direita=${porte.direita}`);
+      + `fiel esquerda=${fmt(fiel.esquerda)} direita=${fmt(fiel.direita)}; `
+      + `porte esquerda=${fmt(porte.esquerda)} direita=${fmt(porte.direita)}`
+      + delta([fiel.esquerda, fiel.direita], [porte.esquerda, porte.direita]));
   }
   if (fiel.topo === fiel.base && porte.topo !== porte.base) {
     falhas.push(`ALINHAMENTO SIMETRIA-V ${filhoFiel.caminho} (contêiner ${paiFiel.caminho}): `
-      + `fiel topo=${fiel.topo} base=${fiel.base}; porte topo=${porte.topo} base=${porte.base}`);
+      + `fiel topo=${fmt(fiel.topo)} base=${fmt(fiel.base)}; `
+      + `porte topo=${fmt(porte.topo)} base=${fmt(porte.base)}`
+      + delta([fiel.topo, fiel.base], [porte.topo, porte.base]));
   }
   return falhas;
 }
@@ -103,17 +173,26 @@ function falhasDeFolga(filhoFiel, filhoPorte, paiFiel, paiPorte) {
  * @returns {string[]}
  */
 function falhasDeIrmaos(aFiel, bFiel, aPorte, bPorte, caminhoContainer) {
-  const bordasAFiel = bordasDoNo(aFiel);
-  const bordasBFiel = bordasDoNo(bFiel);
-  const bordasAPorte = bordasDoNo(aPorte);
-  const bordasBPorte = bordasDoNo(bPorte);
+  const usarFloat = temRectF(aFiel) && temRectF(bFiel) && temRectF(aPorte) && temRectF(bPorte);
+  const bordasAFiel = bordasDoNo(aFiel, usarFloat);
+  const bordasBFiel = bordasDoNo(bFiel, usarFloat);
+  const bordasAPorte = bordasDoNo(aPorte, usarFloat);
+  const bordasBPorte = bordasDoNo(bPorte, usarFloat);
   /** @type {string[]} */
   const falhas = [];
+  const fmt = (/** @type {number} */ valor) => formatarValor(valor, usarFloat);
   for (const borda of BORDAS) {
     if (bordasAFiel[borda] !== bordasBFiel[borda]) continue;
     if (bordasAPorte[borda] === bordasBPorte[borda]) continue;
+    const delta = usarFloat
+      ? `; delta=${formatarValor(deltaMedido(
+        [bordasAFiel[borda], bordasBFiel[borda]],
+        [bordasAPorte[borda], bordasBPorte[borda]],
+      ), true)}`
+      : '';
     falhas.push(`ALINHAMENTO BORDA-${borda.toUpperCase()} ${aFiel.caminho} x ${bFiel.caminho} `
-      + `(contêiner ${caminhoContainer}): fiel=${bordasAFiel[borda]},${bordasBFiel[borda]}; porte=${bordasAPorte[borda]},${bordasBPorte[borda]}`);
+      + `(contêiner ${caminhoContainer}): fiel=${fmt(bordasAFiel[borda])},${fmt(bordasBFiel[borda])}; `
+      + `porte=${fmt(bordasAPorte[borda])},${fmt(bordasBPorte[borda])}${delta}`);
   }
   return falhas;
 }
@@ -148,7 +227,10 @@ function ocorrenciaDoContainer(filhoFiel, paresContainer) {
   /** @type {number[]} */
   const candidatos = [];
   paresContainer.forEach((par, indice) => {
-    if (rectContem(par.fiel.rect, filhoFiel.rect)) candidatos.push(indice);
+    const usarFloat = temRectF(par.fiel) && temRectF(filhoFiel);
+    const rectPai = retanguloDoNo(par.fiel, usarFloat);
+    const rectFilho = retanguloDoNo(filhoFiel, usarFloat);
+    if (rectContem(rectPai, rectFilho)) candidatos.push(indice);
   });
   return candidatos.length === 1 ? candidatos[0] : -1;
 }

@@ -116,7 +116,8 @@ function textoEhErroVisivel(texto) {
  * Expande um despejo para o formato legado de linhas completas. Aceita
  * o formato legado (`{linhas: [registros]}` ou o array puro) e o
  * compacto (tabelas `propriedades`/`estilos`/`tags` + linhas
- * posicionais `[pai, tag, nth, texto, attrs, rect, estilo]`), cuja
+ * posicionais `[pai, tag, nth, texto, attrs, rect, estilo, rectF]`,
+ * com `rectF` opcional nas linhas antigas de 7 campos), cuja
  * reconstrução de `caminho` segue a cadeia de pais — a mesma função
  * dos dois lados produz os mesmos caminhos, sem o teto de 14 níveis
  * do `caminhoDe` legado. Valor vazio de estilo some da expansão: é o
@@ -142,7 +143,7 @@ export function expandirDespejo(despejo) {
   /** @type {string[]} */
   const caminhos = [];
   const linhas = linhasBrutas.map((bruta) => {
-    const [pai, indiceTag, nth, texto, attrs, rect, indiceEstilo] = /** @type {[number, number, number, string, object, number[], number]} */ (bruta);
+    const [pai, indiceTag, nth, texto, attrs, rect, indiceEstilo, rectF] = /** @type {[number, number, number, string, object, number[], number, number[]|undefined]} */ (bruta);
     const tag = String(tags[indiceTag] || '');
     const caminho = pai < 0 ? 'body' : `${caminhos[pai]}>${tag}:nth-of-type(${nth})`;
     caminhos.push(caminho);
@@ -152,7 +153,7 @@ export function expandirDespejo(despejo) {
     propriedades.forEach((nome, i) => {
       if (valores[i] !== '') estilo[nome] = String(valores[i] ?? '');
     });
-    return {caminho, tag, texto, attrs, rect, estilo};
+    return {caminho, tag, texto, attrs, rect, ...(Array.isArray(rectF) ? {rectF} : {}), estilo};
   });
   return {locale: String(bruto?.locale || ''), linhas};
 }
@@ -186,12 +187,16 @@ export function normalizarColecao(colecao, bases) {
         ? String(valor).replace(/["']/g, '').replace(/\s+/g, ' ').trim().toLowerCase()
         : String(valor);
     }
+    const rectF = Array.isArray(registro.rectF)
+      ? registro.rectF.map((n) => Math.round(Number(n) * 100) / 100)
+      : undefined;
     return {
       caminho: String(registro.caminho || ''),
       tag: String(registro.tag || ''),
       texto: normalizarTexto(apagarBases(String(registro.texto || ''))),
       attrs,
       rect: /** @type {number[]} */ (registro.rect || []).map((n) => Math.round(Number(n))),
+      ...(rectF ? {rectF} : {}),
       estilo,
     };
   });

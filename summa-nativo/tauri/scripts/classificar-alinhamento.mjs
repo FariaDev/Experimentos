@@ -51,7 +51,7 @@ function ehDespejoEstrutural(arquivo) {
     const bruto = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
     if (!bruto || Array.isArray(bruto) || !Array.isArray(bruto.linhas) || !bruto.linhas.length) return false;
     const primeiro = bruto.linhas[0];
-    const compacto = Array.isArray(primeiro) && primeiro.length === 7;
+    const compacto = Array.isArray(primeiro) && (primeiro.length === 7 || primeiro.length === 8);
     const legado = primeiro && typeof primeiro === 'object' && typeof primeiro.caminho === 'string' && Array.isArray(primeiro.rect);
     return compacto || legado;
   } catch {
@@ -148,7 +148,7 @@ function tagDoNo(caminho, mapa) {
  * @param {string} falha @returns {FalhaInterpretada}
  */
 export function interpretarFalha(falha) {
-  const simetria = /^ALINHAMENTO (SIMETRIA-[HV]) (\S+) \(contêiner (\S+)\): fiel \S+=(-?[\d.]+) \S+=(-?[\d.]+); porte \S+=(-?[\d.]+) \S+=(-?[\d.]+)$/.exec(falha);
+  const simetria = /^ALINHAMENTO (SIMETRIA-[HV]) (\S+) \(contêiner (\S+)\): fiel \S+=(-?[\d.]+) \S+=(-?[\d.]+); porte \S+=(-?[\d.]+) \S+=(-?[\d.]+)(?:; delta=(-?[\d.]+))?$/.exec(falha);
   if (simetria) {
     return {
       tipo: simetria[1],
@@ -158,7 +158,7 @@ export function interpretarFalha(falha) {
       porte: [Number(simetria[6]), Number(simetria[7])],
     };
   }
-  const borda = /^ALINHAMENTO (BORDA-[A-Z]+) (\S+) x (\S+) \(contêiner (\S+)\): fiel=(-?[\d.]+),(-?[\d.]+); porte=(-?[\d.]+),(-?[\d.]+)$/.exec(falha);
+  const borda = /^ALINHAMENTO (BORDA-[A-Z]+) (\S+) x (\S+) \(contêiner (\S+)\): fiel=(-?[\d.]+),(-?[\d.]+); porte=(-?[\d.]+),(-?[\d.]+)(?:; delta=(-?[\d.]+))?$/.exec(falha);
   if (borda) {
     return {
       tipo: borda[1],

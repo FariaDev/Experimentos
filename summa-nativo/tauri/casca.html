@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+hdoGmHvux/iW8AYWhJCPKwY4tXHUpGfcCUxNzrBjUo=' 'wasm-unsafe-eval' 'sha256-+hdoGmHvux/iW8AYWhJCPKwY4tXHUpGfcCUxNzrBjUo=' 'sha256-+hdoGmHvux/iW8AYWhJCPKwY4tXHUpGfcCUxNzrBjUo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-080bol4Xs3x9dvdtj96O1VMfhv7s44PvCDGgnHdShvU=' 'wasm-unsafe-eval' 'sha256-080bol4Xs3x9dvdtj96O1VMfhv7s44PvCDGgnHdShvU=' 'sha256-080bol4Xs3x9dvdtj96O1VMfhv7s44PvCDGgnHdShvU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -28697,16 +28697,21 @@ async function esperarTurnoSonda(ocupado) {
 /**
  * Despejo estrutural determinístico da página (varredura de paridade):
  * um registro por elemento visível, em ordem de documento, com caminho
- * DOM, texto próprio, atributos de acessibilidade, caixa arredondada e
- * estilos computados relevantes. Autônoma de propósito: a mesma fonte,
- * extraída entre os marcadores, roda na fiel via CDP (ver scripts).
+ * DOM, texto próprio, atributos de acessibilidade, caixa arredondada,
+ * caixa fracionária (2 casas) e estilos computados relevantes. Autônoma
+ * de propósito: a mesma fonte, extraída entre os marcadores, roda na
+ * fiel via CDP (ver scripts).
  * Formato compacto (comparador-erro-raio-2, 15/12): o despejo cheio de
  * Configurações passava de 1,1M em base64 no formato de objetos (teto
  * do canal guardado: 400.000) — estilos repetidos vão para a tabela
  * `estilos` (99 únicos em 1496 linhas), tags para `tags`, e cada linha
- * é posicional `[pai, tag, nth, texto, attrs, rect, estilo]`: o
- * caminho se reconstrói pela cadeia de pais, sem repetir os prefixos.
- * Nenhum campo computado se perde (`expandirDespejo` no comparador).
+ * é posicional `[pai, tag, nth, texto, attrs, rect, estilo, rectF]`:
+ * o caminho se reconstrói pela cadeia de pais, sem repetir os prefixos.
+ * `rect` continua inteiro (CAIXA e pares versionados não mudam);
+ * `rectF` (Duet 17/12) guarda x/y/largura/altura de
+ * `getBoundingClientRect` com 2 casas para separar arredondamento de
+ * diferença real no ALINHAMENTO. Linhas antigas de 7 campos seguem
+ * válidas sem `rectF` (`expandirDespejo` no comparador).
  * @returns {{locale: string, propriedades: string[], estilos: string[][], tags: string[], linhas: Array<Array<unknown>>}}
  */
 function despejarEstrutura() {
@@ -28803,6 +28808,7 @@ function despejarEstrutura() {
       atributos,
       [caixa.x, caixa.y, caixa.width, caixa.height].map((n) => Math.round(n)),
       indiceDeEstilo(valores),
+      [caixa.x, caixa.y, caixa.width, caixa.height].map((n) => Math.round(n * 100) / 100),
     ]);
   }
   return {locale: navigator.language || '', propriedades, estilos, tags, linhas};

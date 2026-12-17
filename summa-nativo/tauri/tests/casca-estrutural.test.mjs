@@ -16,7 +16,7 @@ import {dirname, join} from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 
-import {compararEstruturas, extrairFonteDespejo, filtrarEscopo, normalizarColecao} from '../scripts/estrutural.mjs';
+import {compararEstruturas, expandirDespejo, extrairFonteDespejo, filtrarEscopo, normalizarColecao} from '../scripts/estrutural.mjs';
 import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -214,6 +214,83 @@ function despejoCompactoSintetico() {
   };
 }
 
+test('despejo compacto grava rectF com 2 casas ao lado do rect inteiro', () => {
+  const fonte = extrairFonteDespejo(ler('casca-real/shim-boot.mjs'));
+  const criarEl = (tag, rect, {attrs = {}, texto = '', filhos = []} = {}) => {
+    const el = {
+      tagName: tag.toUpperCase(),
+      children: filhos,
+      parentElement: null,
+      previousElementSibling: null,
+      childNodes: texto ? [{nodeType: 3, nodeValue: texto}] : [],
+      getAttribute: (nome) => (nome in attrs ? attrs[nome] : null),
+      getBoundingClientRect: () => rect,
+      value: '',
+    };
+    filhos.forEach((filho, i) => {
+      filho.parentElement = el;
+      filho.previousElementSibling = i > 0 ? filhos[i - 1] : null;
+    });
+    return el;
+  };
+  const div = criarEl('div', {x: 10.126, y: 20.004, width: 100.554, height: 40.446}, {texto: 'Olá'});
+  const body = criarEl('body', {x: 0, y: 0, width: 200, height: 100}, {filhos: [div]});
+  const documento = {body};
+  const lerEstilo = () => ({
+    display: 'block', visibility: 'visible', opacity: '1', getPropertyValue: () => '',
+  });
+  const despejo = new Function(
+    'document', 'getComputedStyle', 'navigator', 'HTMLInputElement', 'HTMLTextAreaElement',
+    `return (${fonte})()`,
+  )(documento, lerEstilo, {language: 'pt-BR'}, class {}, class {});
+  assert.equal(despejo.linhas.length, 2, `linhas: ${despejo.linhas.length}`);
+  const linha = despejo.linhas[1];
+  assert.equal(linha.length, 8, `linha compacta recebida: ${JSON.stringify(linha)}; esperado 8 campos [pai, tag, nth, texto, attrs, rect, estilo, rectF]`);
+  assert.deepEqual(linha[5], [10, 20, 101, 40], 'rect inteiro continua igual (Math.round)');
+  assert.deepEqual(linha[7], [10.13, 20, 100.55, 40.45], 'rectF é float com 2 casas');
+  for (const valor of linha[7]) {
+    assert.equal(valor, Math.round(valor * 100) / 100, `rectF ${valor} tem no máximo 2 casas`);
+  }
+});
+
+test('expandirDespejo/normalizarColecao preservam rectF; linha antiga de 7 campos fica sem rectF', () => {
+  const nova = {
+    locale: 'pt-BR', propriedades: [], estilos: [[]], tags: ['body'],
+    linhas: [[-1, 0, 1, '', {}, [0, 0, 10, 10], 0, [0.25, 0.5, 9.75, 9.5]]],
+  };
+  const [expandida] = expandirDespejo(nova).linhas;
+  assert.deepEqual(expandida.rect, [0, 0, 10, 10]);
+  assert.deepEqual(expandida.rectF, [0.25, 0.5, 9.75, 9.5]);
+  const normalizada = normalizarColecao(nova, [])[0];
+  assert.deepEqual(normalizada.rect, [0, 0, 10, 10]);
+  assert.deepEqual(normalizada.rectF, [0.25, 0.5, 9.75, 9.5]);
+  const antiga = {
+    locale: 'pt-BR', propriedades: [], estilos: [[]], tags: ['body'],
+    linhas: [[-1, 0, 1, '', {}, [0, 0, 10, 10], 0]],
+  };
+  const [antigaExpandida] = expandirDespejo(antiga).linhas;
+  assert.equal('rectF' in antigaExpandida, false, 'linha antiga não ganha rectF inventado');
+  assert.equal('rectF' in normalizarColecao(antiga, [])[0], false, 'normalização antiga não ganha rectF');
+});
+
+test('compacto com rectF cruza o comparador e o ALINHAMENTO mostra delta float', () => {
+  const dump = (rectF) => ({
+    locale: 'pt-BR', propriedades: [], estilos: [[]], tags: ['body', 'div'],
+    linhas: [
+      [-1, 0, 1, '', {}, [0, 0, 200, 100], 0, [0, 0, 200, 100]],
+      [0, 1, 1, '', {}, [10, 12, 180, 76], 0, rectF],
+    ],
+  });
+  const fiel = normalizarColecao(dump([10, 12, 180, 76]), []);
+  const porte = normalizarColecao(dump([10, 12.5, 180, 76]), []);
+  const resultado = compararEstruturas(fiel, porte);
+  assert.equal(resultado.alinhamento.length, 1, `alinhamento: ${resultado.alinhamento.join(' | ')}`);
+  assert.equal(
+    resultado.alinhamento[0],
+    'ALINHAMENTO SIMETRIA-V body>div:nth-of-type(1) (contêiner body): fiel topo=12.00 base=12.00; porte topo=12.50 base=11.50; delta=1.00',
+  );
+});
+
 test('compacto: normalizar expande pai/tag/nth e tabelas; vazio de placeholder some', () => {
   const normalizadas = normalizarColecao(despejoCompactoSintetico(), []);
   assert.deepEqual(normalizadas.map((l) => l.caminho), [
@@ -253,9 +330,10 @@ test('compacto: despejo do tamanho de Configurações cabe no teto KEPT_MAX_B64'
     'block', 'visible', '1', 'auto', '4px', '4px', '4px', '4px', '',
   ]];
   const tags = ['body', 'div', 'span', 'button', 'input'];
-  const linhas = [[-1, 0, 1, '', {}, [0, 0, 1190, 731], 0]];
+  const linhas = [[-1, 0, 1, '', {}, [0, 0, 1190, 731], 0, [0, 0, 1190, 731]]];
   for (let i = 1; i < 1500; i += 1) {
-    linhas.push([0, 1 + (i % 4), i, i % 3 ? '' : 'texto da linha', i % 17 ? {} : {title: 'rótulo'}, [10, 10 + i, 100, 20], 0]);
+    const fracao = ((i + 0.25) % 7) / 2;
+    linhas.push([0, 1 + (i % 4), i, i % 3 ? '' : 'texto da linha', i % 17 ? {} : {title: 'rótulo'}, [10, 10 + i, 100, 20], 0, [10 + fracao, 10 + i + fracao, 100 + fracao, 20 + fracao]]);
   }
   const compacto = {locale: 'pt-BR', propriedades, estilos, tags, linhas};
   const b64 = Buffer.from(JSON.stringify(compacto), 'utf8').toString('base64');
