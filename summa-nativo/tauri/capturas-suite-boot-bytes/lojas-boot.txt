@@ -1,0 +1,13 @@
+✔ semearLojasBoot monta o preset plano-congelado e devolve os bytes das lojas (11.700291ms)
+✔ compararLojasBoot: boot que só grava CAMPOS_DE_BOOT e voláteis passa (igual salvo a lista) (3.191542ms)
+✔ compararLojasBoot: mudança fora da lista falha nomeando o campo e os dois valores (3.492625ms)
+✔ compararLojasBoot: regressões do boot falham nomeando o que faltou (3.6945ms)
+✔ compararLojasBoot: bytesLojasBoot lê as duas lojas da pasta isolada (2.79875ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 145.142292

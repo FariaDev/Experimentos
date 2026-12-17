@@ -8815,6 +8815,31 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   }
 }
 
+/* Espelho de DOM do Caderno (harness de par com relógio congelado e
+   SUMMA_NATIVO_DEBUG=1): abre a aba pelo botão real e publica em linha
+   SUMMA_CASCA o que o aluno vê — total de itens, os de hoje e o selo da
+   aba — para pegar a regressão do Caderno vazio sem driver
+   (TENTATIVA-DRIVER.md). Sem debug ou sem o relógio de prova não toca em
+   nada (produção e os demais casos do test:janela seguem iguais). */
+void (async () => {
+  try {
+    if (typeof document === 'undefined') return;
+    const config = await invoke('config_inicial').catch(() => null);
+    if (config?.debug !== true) return;
+    const congelado = await invoke('casca_relogio_prova').catch(() => null);
+    if (typeof congelado !== 'number' || congelado <= 0) return;
+    if (!await esperarSonda(() => document.querySelector('#review-tab'), 60000)) return;
+    document.querySelector('#review-tab')?.click();
+    await esperarSonda(() => document.querySelectorAll('#review-list .review-row').length > 0, 15000);
+    const linhas = document.querySelectorAll('#review-list .review-row');
+    const grupos = document.querySelectorAll('#review-list .review-group');
+    const hoje = grupos.length ? grupos[0].querySelectorAll('.review-row').length : 0;
+    const selo = (document.querySelector('#review-count')?.textContent || '').trim();
+    const pergunta = (document.querySelector('#review-today .review-question')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    registrarReal('caderno.boot', `total=${linhas.length} hoje=${hoje} selo=${selo} pergunta=${JSON.stringify(pergunta)}`);
+  } catch { /* sem a costura: nada */ }
+})();
+
 /* Caminhos do pdf.js na casca (B.2), em apoio-shim.mjs. */
 instalarReescritaPdfjs(registrarReal);
 

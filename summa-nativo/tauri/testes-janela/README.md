@@ -30,7 +30,8 @@ npm run test:janela
 Saída esperada (rodadas reais de 2026-12-10, carga ~4–6): 8/8 em ~38 s,
 exit 0, duas rodadas seguidas sem flake (os 2 casos da casca, da fatia
 19, rodam verdes com `SUMMA_TESTE_SO=casca-livre,casca-curso` em ~10 s;
-a suíte cheia com 10 casos é do merge). Sem o binário, o harness falha no
+a suíte cheia com os 11 casos atuais — merge das fatias e do caso
+`boot-sem-regravar` — é do merge). Sem o binário, o harness falha no
 preflight com o comando de build e sai 1 (provado). As fotos de cada caso
 ficam em `testes-janela/saida/<caso>.png` (regeneráveis, ignoradas no git).
 
@@ -93,6 +94,7 @@ exemplo `após 60 s sem contador "1 de 3" … retrato={…}`.
 | `tema-claro` / `tema-escuro` | `TEMA=claro\|escuro` | `data-tema` no retrato **e** luminância da barra (claro > 150; escuro < 110) |
 | `casca-livre` (fatia 19) | `CASCA=1 CASCA_LIVRE=1`, sem `--pdf` | linha `SUMMA_CASCA REAL desk.livre.boot` no stderr + mesa pintada (desvio > 3; observado 17) e barra clara |
 | `casca-curso` (fatia 19) | `CASCA=1`, sem `--pdf` | boot real da casca sem nenhuma linha `livre.boot` + mesa pintada (desvio observado 14) |
+| `boot-sem-regravar` (suite-boot-bytes) | `CASCA=1 SEMENTE_BOOT=plano-congelado RELOGIO_PROVA=<instante>`, sem `--pdf` | bytes de `review-schedule.json` iguais aos semeados e `study-stats.json` igual salvo `CAMPOS_DE_BOOT` e os voláteis de boot (`testes-janela/lojas-boot.mjs`); Caderno com 4 itens / 2 para hoje pelo espelho de DOM `desk.caderno.boot` |
 
 Nota sobre "as 5 fórmulas": o README da fatia nomeia 5 (inline
 `e^{iπ}`, `\frac{a}{b}`; integral, `pmatrix` e soma em bloco), mas o
@@ -119,11 +121,16 @@ cada captura.
 - **Sem acessibilidade.** A árvore AX da web area não existe neste
   WKWebView (sonda em TENTATIVA-DRIVER.md); VoiceOver, papéis ARIA e `aria-live` não
   são exercitados. O espelho lê `textContent`, não a árvore exposta.
-- **Casca sem espelho.** Os casos `casca-*` rodam a casca real
+- **Casca quase sem espelho.** Os casos `casca-*` rodam a casca real
   (`SUMMA_NATIVO_CASCA=1`), que não instala o espelho
   `SUMMA_TESTE_ESTADO` (ele mora na fatia `src/main.js`); o boot se
   prova pela linha `SUMMA_CASCA REAL …` do stderr, coletada pelo
-  harness, mais o pixel. Gestos dentro da aba seguem sem driver.
+  harness, mais o pixel. Exceção do caso `boot-sem-regravar`: com
+  `SUMMA_NATIVO_DEBUG=1` e o relógio de prova congelado, o shim da casca
+  abre a aba Caderno pelo botão real e publica a contagem do DOM
+  (`desk.caderno.boot`) — o espelho de DOM que pega a regressão do
+  Caderno vazio; nos outros casos e em produção ele não roda. Gestos
+  dentro da aba seguem sem driver.
 - **O espelho é código do app.** Ele só liga com `SUMMA_NATIVO_DEBUG=1`
   e lê os nós crus; ainda assim, um bug futuro no espelho pode mascarar
   uma regressão de UI. Mitigação declarada: eventos do Rust e pixel da
