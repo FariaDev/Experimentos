@@ -959,7 +959,9 @@ mod testes {
         )
         .unwrap_err();
         assert_eq!(std::fs::read(&alvo).unwrap(), anterior, "destino não pode ficar truncado");
-        let caminho = alvo.display().to_string();
+        /* A mensagem formata o caminho com `{:?}`: no Windows as `\\` saem
+           escapadas e o `display()` cru não casava (CI 50088408709). */
+        let caminho = format!("{:?}", alvo);
         assert!(erro.contains(&caminho), "erro cita o caminho recebido: {erro}");
         assert!(erro.contains("esperado"), "erro cita o esperado: {erro}");
         assert!(sobras_temporarias(&dir).is_empty(), "temporário interrompido foi limpo");
