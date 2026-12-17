@@ -25,6 +25,7 @@ import {lancarAppIsolado,
   criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
 import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
+import {definirTemaB11attachFiel, presetB11attachFiel} from './semente-estado-travado.mjs';
 
 const execFileP = promisify(execFile);
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -45,7 +46,6 @@ if (!TEMAS.length || (GESTO !== 'pdf' && GESTO !== 'imagem')) {
   console.error(`uso: tema=${JSON.stringify(argTema)} gesto=${JSON.stringify(GESTO)}; esperado tema claro|escuro|ambos e gesto pdf|imagem`);
   process.exit(2);
 }
-const CURSO_ID = 'curso-b1';
 const NOME_CURSO = 'Estudo (B.1)';
 const NOME_PDF = 'aula-sintetica.pdf';
 const NOME_PNG = 'figura-sintetica.png';
@@ -163,32 +163,6 @@ async function prepararFonte() {
 }
 
 /**
- * Semeia a base isolada da fiel: runtime com sessão sintética, userData
- * com o config do cofre sintético e o arquivo do gesto sob anexo-sintetico/.
- * @param {{base: string, userDataDir: string, runtimeDir: string}} iso
- * @param {string} pastaCursoSeed
- * @returns {{runtime: string, caminhoAnexo: string}}
- */
-function semear(iso, pastaCursoSeed) {
-  const runtime = iso.runtimeDir;
-  const vault = path.join(iso.base, 'vault-sintetico');
-  const pastaCurso = path.join(iso.base, 'curso-sintetico');
-  mkdirSync(path.join(vault, 'Summa'), {recursive: true});
-  mkdirSync(pastaCurso, {recursive: true});
-  writeFileSync(path.join(runtime, `pi-${inicioSessao}.jsonl`), '');
-  const config = {
-    vaultPath: vault, runtimePath: runtime, opencodePath: pastaCursoSeed,
-    courses: [{id: CURSO_ID, name: NOME_CURSO, path: pastaCurso}],
-  };
-  mkdirSync(iso.userDataDir, {recursive: true});
-  writeFileSync(path.join(iso.userDataDir, 'config.json'), JSON.stringify(config, null, 1));
-  const pastaAnexo = path.join(runtime, 'anexo-sintetico');
-  mkdirSync(pastaAnexo, {recursive: true});
-  const caminhoAnexo = path.join(pastaAnexo, GESTO === 'imagem' ? NOME_PNG : NOME_PDF);
-  return {runtime, caminhoAnexo};
-}
-
-/**
  * Roda um tema: desk.json do tema, Electron isolado, CDP anexa pelo
  * input real, espera o chip e fotografa a janela do app.
  * @param {string} tema
@@ -197,12 +171,7 @@ function semear(iso, pastaCursoSeed) {
  * @returns {Promise<string>} caminho da foto
  */
 async function fotografarTema(tema, iso, paths) {
-  writeFileSync(path.join(paths.runtime, 'desk.json'), JSON.stringify({
-    courseStates: {[CURSO_ID]: {session: path.join(paths.runtime, `pi-${inicioSessao}.jsonl`), sessions: [{path: path.join(paths.runtime, `pi-${inicioSessao}.jsonl`), started: inicioSessao, preview: 'sessão'}]}},
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    bounds: {x: 69, y: 49, width: 1191, height: 763},
-    uiLanguage: 'pt-BR', releaseNotesSeen: '1.5.3', chatWidth: 390, pdfSplit: 0.5,
-  }));
+  definirTemaB11attachFiel({runtimeDir: paths.runtime, inicioSessao, tema});
   const porta = 20000 + Math.floor(Math.random() * 20000);
   const titulo = `Summa — ${NOME_CURSO}`;
   const electron = path.join(FONTE, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
@@ -292,7 +261,9 @@ async function principal() {
   }
   const iso = criarBaseIsolada('capturar-153-b11attach');
   const fake = path.join(RAIZ, 'testes-fakes/fake-opencode.mjs');
-  const paths = semear(iso, fake);
+  const paths = presetB11attachFiel({
+    ...iso, opencodePath: fake, inicioSessao, nomeAnexo: GESTO === 'imagem' ? NOME_PNG : NOME_PDF,
+  });
   if (GESTO === 'imagem') {
     await execFileP('/opt/homebrew/bin/python3', [GERADOR_PNG, paths.caminhoAnexo], {timeout: 60000});
     if (!existsSync(paths.caminhoAnexo)) throw new Error(`PNG sintético ausente após gerar: ${paths.caminhoAnexo} esperado`);

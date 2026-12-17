@@ -9,12 +9,13 @@
    B.4 nº 1; a cópia é apagada ao fim da fatia). Uso:
    node scripts/capturar-153-b11f14.mjs <claro|escuro> */
 import {spawn, execFile} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {semearRuntimeFatiaJanela153} from './semente-estado-travado.mjs';
 
 /** O caminho do fake do OpenCode do repositório (nada de cache alheio). */
 function ambiente_fake_path() {
@@ -66,42 +67,6 @@ function ajustarPinDaCopia() {
   if (!ajustado.includes("version:'5.4.938.0'")) throw new Error('pin da cópia não ajustou');
   writeFileSync(arquivo, ajustado);
   console.log('pin do pack ajustado NA CÓPIA para 5.4.938.0 (sha conferido)');
-}
-
-/** Semeia o runtime isolado no formato que a 1.5.3 lê de verdade
-    (desk/config.json + desk.json com a sessão nativa, igual ao seed da
-    fatia 8) e o pack offline em runtime/geogebra. */
-function semearRuntime() {
-  rmSync(RUNTIME, {recursive: true, force: true});
-  rmSync(HOME_ISO, {recursive: true, force: true});
-  const pastaCurso = path.join(RUNTIME, 'curso-sintetico');
-  mkdirSync(path.join(RUNTIME, 'config'), {recursive: true});
-  mkdirSync(pastaCurso, {recursive: true});
-  // Link (não cópia) para /tmp do pack: o piso de disco desta corrida
-  // não comporta a cópia de 116 MB por runtime; o protocolo só lê.
-  symlinkSync(PACK938, path.join(RUNTIME, 'geogebra'), 'dir');
-  const fake = ambiente_fake_path();
-  const config = {
-    vaultPath: RUNTIME, runtimePath: RUNTIME, opencodePath: fake,
-    courses: [{id: 'curso-sintetico', name: 'Cálculo ILucas', path: pastaCurso}],
-  };
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
-  const conversations = createRequire(path.join(FONTE, 'package.json'))('./src/agents/conversations.cjs');
-  const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: 'curso-sintetico', engine: 'opencode'});
-  const desk = {
-    courseId: 'curso-sintetico', session: sessao,
-    courseStates: {'curso-sintetico': {session: sessao, sessions: [{path: sessao}]}},
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    uiLanguage: 'pt-BR',
-    chatWidth: 390, pdfSplit: 0.5,
-    // Os MESMOS bounds do lado porte (estado.json `bounds`): o
-    // `asBounds` fiel exige x/y/width/height finitos, e o
-    // `placeWindow` restaura bounds visíveis como estão.
-    bounds: {x: 40, y: 50, width: 1100, height: 700},
-    releaseNotesSeen: '1.5.3',
-    pdfs: [],
-  };
-  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
 }
 
 /** Envia um comando CDP e devolve o resultado. */
@@ -172,7 +137,10 @@ await prepararFonte();
 ajustarPinDaCopia();
 mkdirSync(BASE, {recursive: true});
 mkdirSync(CAPTURAS, {recursive: true});
-semearRuntime();
+semearRuntimeFatiaJanela153({
+  raiz: RUNTIME, tema, opencodePath: ambiente_fake_path(), pack938: PACK938, homeIso: HOME_ISO,
+  criarSessao: (opcoes) => createRequire(path.join(FONTE, 'package.json'))('./src/agents/conversations.cjs').createNativeConversation(opcoes),
+});
 /* Guarda da matéria sintética ANTES do lançamento (fatia pixels,
    transplante reprep2): sem o marcador "Cálculo ILucas" na semente,
    aborta sem fotografar nada. A guarda de DOM pós-boot segue abaixo. */

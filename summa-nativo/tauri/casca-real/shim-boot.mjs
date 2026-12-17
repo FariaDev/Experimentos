@@ -8829,6 +8829,59 @@ if (typeof setInterval !== 'undefined') {
   registrarReal('studyHeartbeat', 'batimento de estudo a cada 15 s com a janela visível');
 }
 
+/* Ciclo de vida da janela no boot (host fiel: `main.cjs:195` escuta
+   `show`/`restore` e chama `studyServices.lifecycle('show')` →
+   `recordLifecycle`, que grava `meta.frozen:false`). No renderer, a janela
+   visível no boot e a visibilidade da página emitem o mesmo ciclo. */
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  let cicloEstudo = '';
+  const avisarCicloEstudo = (/** @type {string} */ kind) => {
+    if (kind === cicloEstudo) return;
+    cicloEstudo = kind;
+    void obterEstudoB7().metodos.studyStatsEvent({kind}).catch(() => {});
+  };
+  const acompanharCicloEstudo = () => {
+    if (document.visibilityState === 'visible' && !document.hidden) avisarCicloEstudo('show');
+    document.addEventListener('visibilitychange', () => {
+      avisarCicloEstudo(document.hidden ? 'hide' : 'show');
+    });
+  };
+  /* O shim clássico roda antes do módulo do renderer que publica
+     `__summaB7` (`casca-real/renderer.mjs`): só depois de DOMContentLoaded
+     `obterEstudoB7` encontra os núcleos; criá-lo antes deixava `estudoB7`
+     com núcleos vazios e o Caderno lia 0 itens. */
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', acompanharCicloEstudo, {once: true});
+  } else {
+    acompanharCicloEstudo();
+  }
+}
+
+/* Espelho de DOM do Caderno (harness de par com relógio congelado e
+   SUMMA_NATIVO_DEBUG=1): abre a aba pelo botão real e publica em linha
+   SUMMA_CASCA o que o aluno vê — total de itens, os de hoje e o selo da
+   aba — para pegar a regressão do Caderno vazio sem driver
+   (TENTATIVA-DRIVER.md). Sem debug ou sem o relógio de prova não toca em
+   nada (produção e os demais casos do test:janela seguem iguais). */
+void (async () => {
+  try {
+    if (typeof document === 'undefined') return;
+    const config = await invoke('config_inicial').catch(() => null);
+    if (config?.debug !== true) return;
+    const congelado = await invoke('casca_relogio_prova').catch(() => null);
+    if (typeof congelado !== 'number' || congelado <= 0) return;
+    if (!await esperarSonda(() => document.querySelector('#review-tab'), 60000)) return;
+    document.querySelector('#review-tab')?.click();
+    await esperarSonda(() => document.querySelectorAll('#review-list .review-row').length > 0, 15000);
+    const linhas = document.querySelectorAll('#review-list .review-row');
+    const grupos = document.querySelectorAll('#review-list .review-group');
+    const hoje = grupos.length ? grupos[0].querySelectorAll('.review-row').length : 0;
+    const selo = (document.querySelector('#review-count')?.textContent || '').trim();
+    const pergunta = (document.querySelector('#review-today .review-question')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    registrarReal('caderno.boot', `total=${linhas.length} hoje=${hoje} selo=${selo} pergunta=${JSON.stringify(pergunta)}`);
+  } catch { /* sem a costura: nada */ }
+})();
+
 /* Caminhos do pdf.js na casca (B.2), em apoio-shim.mjs. */
 instalarReescritaPdfjs(registrarReal);
 

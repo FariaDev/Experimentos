@@ -12,12 +12,13 @@
    Uso: node scripts/provar-tauri-b11editor.mjs claro|escuro
    EDITOR_DIAG=1 como no script da fiel. */
 import {spawn, spawnSync} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
 import {lancarAppIsolado, ambienteIsolado, criarBaseIsolada, registrarDirCascaDaProva, registrarRaizDaProva} from './isolamento-captura.mjs';
+import {semearRuntimeB11Editor} from './semente-estado-travado.mjs';
 
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11editor');
@@ -51,44 +52,6 @@ const ORIGEM = '(livro-outline.pdf, p. 1)';
 
 const esperar = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const resumo = (/** @type {unknown} */ valor) => JSON.stringify(valor)?.slice(0, 400);
-
-function semearRuntime() {
-  rmSync(RUNTIME, {recursive: true, force: true});
-  rmSync(HOME_PROVA, {recursive: true, force: true});
-  const curso = path.join(RUNTIME, 'curso-b1');
-  /* Matéria sem PDF (biblioteca vazia, painel vazio) e o sintético no
-     avulso, fora da raiz varrida — mesmo desenho do lado fiel. */
-  mkdirSync(path.join(curso, 'material'), {recursive: true});
-  mkdirSync(path.join(RUNTIME, 'avulso'), {recursive: true});
-  mkdirSync(path.join(RUNTIME, 'estudo'), {recursive: true});
-  mkdirSync(HOME_PROVA, {recursive: true});
-  writeFileSync(PDF_AULA, gerarPdfComOutline());
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify({
-    /* Idioma salvo pt-BR: o locale virgem do WKWebView nesta máquina é
-       en (navigator.language) e o par sairia fiel pt-BR × porte en;
-       a fiel alinha com --lang=pt-BR (ver capturar-153-b11editor.mjs). */
-    language: 'pt-BR',
-    vaultPath: '', runtimePath: RUNTIME, piPath: '', claudePath: '', xournalPath: '',
-    opencodePath: FAKE,
-    courses: [{id: 'curso-b1', name: 'Curso B11 Sel', path: curso, color: '#graphite'}],
-    hiddenCourses: [],
-  }, null, 1)}\n`);
-  writeFileSync(path.join(RUNTIME, 'estado.json'), `${JSON.stringify({
-    /* uiLanguage salvo pt-BR (o shim lê daqui): sem ele o locale virgem
-       en do WKWebView vence e o par sai fiel pt-BR × porte en. */
-    uiLanguage: 'pt-BR',
-    theme: TEMA_NOME, releaseNotesSeen: '1.5.3', pdfSplit: 0.5, chatWidth: 390, passivityNotice: true,
-    /* Recaptura B.11 (padrão da fatia curta): mesmos bounds do lado fiel
-       (1191×763 lógicos em 69,49 → 2382×1526 px); a semente antiga de
-       janela-limites 1600×803 nascia maior que a fiel e o par saía
-       2382×1526 × 3200×1606. Janela em x positivo (69): com x=-420
-       (fatia 15) o arrasto caía fora das telas e nunca selecionava. */
-    bounds: {x: 69, y: 49, width: 1191, height: 763},
-  }, null, 1)}\n`);
-  /* Escopo virgem alinhado dos dois lados: a lista vazia pré-semeada
-     impede a nota sintética da B.7 no porte (ver RESULTADO). */
-  writeFileSync(path.join(RUNTIME, 'estudo/pdf-notes.json'), '{"curso-b1": []}\n');
-}
 
 function prepararApp() {
   if (!existsSync(path.join(APP_ORIGEM, 'Contents/MacOS/summa-nativo-tauri'))) {
@@ -453,7 +416,9 @@ async function principal() {
   mkdirSync(CAPTURAS, {recursive: true});
   garantirGestosBin();
   prepararApp();
-  semearRuntime();
+  semearRuntimeB11Editor({
+    lado: 'porte', raiz: RUNTIME, tema: TEMA, opencodePath: FAKE, homeProva: HOME_PROVA, pdfAula: gerarPdfComOutline(),
+  });
   await boot1();
   await boot2();
   console.log(`RESULTADO ${TEMA} aberta=${vereditos.aberta ? 'ok' : 'FALHOU'} tinta=${vereditos.tinta ? 'ok' : 'FALHOU'} reaberta=${vereditos.reaberta ? 'ok' : 'FALHOU'}`);

@@ -5605,3 +5605,30 @@ provas). Itens `[x]` cuja evidência pode ter passado por elas: **Estatísticas 
 boot-sem-regravar (OK do Duet antes; par do Plano em curso) → cadeia de sementes (guarda-sementes-ci → sementes-modulo → divida-sementes-e →
 sementes-relogio → recaptura-roteiros) → pasta-por-conversa e o resto da cadeia mcp-tinta → GeoGebra → tutor. Uma suíte Mac sempre rodando
 quando o disco estiver livre de capturas. Xournal/chave do OpenCode Go: aguarda o Lucas.
+
+## DISCO — 17/12/2026 07:55 BRT (orquestradora 5; Duet 07:22 item 5)
+
+- `df -k /`: **24027172 KiB livres**; guarda do build (`scripts/build-macos-assinado.sh`) exige
+  >= 24414063 KiB (25 GB). Suíte do Mac em `t3/suite-boot-bytes` `ac753e92` falhou só por isso
+  (`orq5/suite-suite-boot-bytes-ac753e92.log`: `erro: disco com 24041068 KiB livres`, `bundle=1 copia=1 janela=nao-rodou`).
+- Limpezas permitidas já feitas: `~/Library/Caches/summa-nativo/target-tauri` inteiro (debug e release, pela trava), `iso-*` com mais de
+  60 min, `target-check-win`, diretórios temporários de testes nossos em `$TMPDIR` com mais de 60 min. O que resta em `/` e é nosso é
+  pequeno (`ref153` 569 MB é a referência fiel em uso; provas `*-prova` ~300 MB).
+- Sem suíte do Mac até haver >= 25 GB: fila de merge parada (suite-boot-bytes, cadeia de sementes depois de fixtures-windows).
+  Subagentes seguem (piso 15 GB). Pedido ao Duet: tmutil com o Lucas.
+- `t3/limpeza-temp` `edea04be` evita o vazamento de `iso-*`/`$TMPDIR` (aguarda OK do Duet por tocar isolamento).
+
+## DISCO E MERGE — 17/12/2026 (orquestradora 5; Duet 08:28 e 09:19)
+
+- tmutil (Lucas, ~08:28, `thinlocalsnapshots / 20000000000 4`): `df -k /` antes **24043720 KiB**, depois **45460136 KiB**; agora ~48436000 KiB.
+  Fila de merge retomada (>= 25 GB).
+- Tela antes da suíte (só leitura): `caffeinate` pid 31105, `PreventUserIdleDisplaySleep 1`, `UserIsActive 0`; travamento de tela não
+  determinável sem mexer em energia (Lucas: só reduz o brilho).
+- MERGE `t3/fixtures-windows` `ef8fe2f8` (ff-only): CI 50050800228 verde nos 3 OS nesse sha; suíte do Mac OK
+  (`orq5/suite-fixtures-windows-ef8fe2f8.log`, 18 casos de janela, `### SUITE OK`, FIM df 48422528). Merge ≠ `[x]`.
+- Donos dos `[~]` (Duet 08:22/09:19): passividade2/B7a → `estado-pos-gesto` (recaptura dos dois temas); lacunas do tutor-ocupado-recusa
+  (`err.model.uncertain`, retryLastTurn, classificação HTTP do side chat) → `tutor-compactacao-final`; Xournal → `xournal-captura-fiel`
+  (preparar-fiel-cdp no ref153 real, rebuild, par Plano nos dois temas).
+- Prova Xournal com catálogo real: parada. `auth.json` com stat inalterado (2316 bytes, mtime 12/09/2026 13:13:37); reportado ao Duet.
+- Próximo na fila: cadeia de sementes (divida-sementes-e → sementes-relogio → recaptura-roteiros → fixtures-ci-estado → projecao-ampla →
+  projecao-legado → estado-pos-gesto), uma por merge; depois boot-batimento-caso (aguarda OK do Duet).

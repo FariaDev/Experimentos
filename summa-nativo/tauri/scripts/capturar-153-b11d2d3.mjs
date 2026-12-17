@@ -6,13 +6,13 @@
    apagada ao fim da fatia. com a sessão livre semeada com um material (free/<id>/workspace.json).
    Uso: node scripts/capturar-153-b11d2d3.mjs <claro|escuro> */
 import {spawn, execFile} from 'node:child_process';
-import {createHash} from 'node:crypto';
 import {cpSync, existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {presetB11d2d3Fiel} from './semente-estado-travado.mjs';
 
 /** O caminho do fake do OpenCode do repositório (nada de cache alheio). */
 function ambiente_fake_path() {
@@ -46,58 +46,6 @@ async function prepararFonte() {
   await execFileP('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], {cwd: FONTE, timeout: 240000});
   await execFileP('node', ['node_modules/electron/install.js'], {cwd: FONTE, timeout: 240000});
   console.log('fonte própria preparada em', FONTE);
-}
-
-/** Semeia o runtime isolado no formato que a 1.5.3 lê de verdade
-    (desk/config.json + desk.json com a sessão nativa). */
-function semearRuntime() {
-  rmSync(RUNTIME, {recursive: true, force: true});
-  rmSync(HOME_ISO, {recursive: true, force: true});
-  const pastaCurso = path.join(RUNTIME, 'curso-sintetico');
-  mkdirSync(path.join(RUNTIME, 'config'), {recursive: true});
-  mkdirSync(pastaCurso, {recursive: true});
-  const fake = ambiente_fake_path();
-  const config = {
-    vaultPath: RUNTIME, runtimePath: RUNTIME, opencodePath: fake,
-    courses: [{id: 'curso-sintetico', name: 'Cálculo ILucas', path: pastaCurso}],
-  };
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
-  const conversations = createRequire(path.join(FONTE, 'package.json'))('./src/agents/conversations.cjs');
-  const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: 'curso-sintetico', engine: 'opencode'});
-  const desk = {
-    courseId: 'curso-sintetico', session: sessao,
-    courseStates: {'curso-sintetico': {session: sessao, sessions: [{path: sessao}]}},
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    uiLanguage: 'pt-BR',
-    chatWidth: 390, pdfSplit: 0.5,
-    /* Fatia curta (Nº3): bounds completos iguais aos do porte (1191×763
-       lógicos) — a semente antiga só com width/height era inválida e o par
-       saía em tamanhos diferentes nos dois lados. */
-    bounds: {x: 69, y: 49, width: 1191, height: 763},
-    releaseNotesSeen: '1.5.3',
-    pdfs: [],
-  };
-  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
-  /* Sessão livre semeada no formato que a 1.5.3 lê (workspace.json v2). */
-  const dirLivre = path.join(RUNTIME, 'free', 'sessao-prova-d2d3', 'materials');
-  mkdirSync(dirLivre, {recursive: true});
-  const bytesAula = Buffer.from('%PDF-1.7 aula-base sintética da prova D2D3\n');
-  writeFileSync(path.join(dirLivre, 'Aula-base.pdf'), bytesAula);
-  const agoraIso = new Date().toISOString();
-  const registroLivre = {
-    version: 2, id: 'sessao-prova-d2d3', title: 'Sessão livre', draft: '',
-    nativePath: '',
-    materials: [{
-      id: 'materials/Aula-base.pdf', name: 'Aula-base.pdf',
-      path: path.join(dirLivre, 'Aula-base.pdf'), kind: 'generated',
-      bytes: bytesAula.length,
-      sha256: createHash('sha256').update(bytesAula).digest('hex'),
-      addedAt: agoraIso,
-    }],
-    promotion: null, rev: 1, createdAt: agoraIso, updatedAt: agoraIso,
-  };
-  writeFileSync(path.join(RUNTIME, 'free', 'sessao-prova-d2d3', 'workspace.json'),
-    `${JSON.stringify(registroLivre, null, 2)}\n`);
 }
 
 /** Envia um comando CDP e devolve o resultado. */
@@ -161,7 +109,12 @@ async function fotografarJanela(pid, destino) {
 await prepararFonte();
 mkdirSync(BASE, {recursive: true});
 mkdirSync(CAPTURAS, {recursive: true});
-semearRuntime();
+const conversations = createRequire(path.join(FONTE, 'package.json'))('./src/agents/conversations.cjs');
+const agoraIso = new Date().toISOString();
+presetB11d2d3Fiel({
+  runtime: RUNTIME, homeIso: HOME_ISO, opencodePath: ambiente_fake_path(), tema, agoraIso,
+  criarSessao: (/** @type {{runtime: string, courseId: string, engine: string}} */ opcoes) => conversations.createNativeConversation(opcoes),
+});
 const ambiente153 = ambienteIsolado(iso, {});
 /* ELECTRON_RUN_AS_NODE=1 vem do ambiente do harness e faria o
    Electron rodar como node puro: fora do filho (fatia 16). */

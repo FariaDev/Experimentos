@@ -11,6 +11,8 @@ import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from '../scripts/isolamento-captura.mjs';
+import {INSTANTE_CONGELADO_MS} from '../scripts/semente-estado-travado.mjs';
+import {compararLojasBoot, semearLojasBoot} from './lojas-boot.mjs';
 
 const DIR_TESTES = dirname(fileURLToPath(import.meta.url));
 const DIR_TAURI = resolve(DIR_TESTES, '..');
@@ -175,13 +177,27 @@ class SessaoApp {
     this.bufferStdout = '';
     this.bufferStderr = '';
     this.morto = false;
+    this.cascaDir = '';
+    this.lojasBootAntes = null;
 
     if (envExtra.SUMMA_NATIVO_CASCA_DIR) {
-      if (typeof preparar === 'function') preparar(envExtra.SUMMA_NATIVO_CASCA_DIR);
-      else semearCascaJanela(envExtra.SUMMA_NATIVO_CASCA_DIR, envExtra.SUMMA_NATIVO_TEMA ?? '');
+      /* boot-sem-regravar: a pasta isolada nasce do estado travado
+         (montarEstadoTravado, semente só no módulo compartilhado) e os
+         bytes das lojas ficam guardados para o caso conferir depois;
+         caso com `preparar` próprio usa o dele; nos demais, a semente
+         própria da janela. */
+      this.cascaDir = envExtra.SUMMA_NATIVO_CASCA_DIR;
+      if (typeof preparar === 'function') {
+        preparar(envExtra.SUMMA_NATIVO_CASCA_DIR);
+      } else if (envExtra.SUMMA_NATIVO_SEMENTE_BOOT === 'plano-congelado') {
+        this.lojasBootAntes = semearLojasBoot(envExtra.SUMMA_NATIVO_CASCA_DIR);
+      } else {
+        semearCascaJanela(envExtra.SUMMA_NATIVO_CASCA_DIR, envExtra.SUMMA_NATIVO_TEMA ?? '');
+      }
     }
     /* R16: casca real é o default; fatia pede opt-out `=0` e pasta tmp.
-       União com a guarda: ambienteIsolado por baixo. */
+       União com a guarda: ambienteIsolado por baixo. O marcador da
+       semeadura não chega ao app (só decide qual semente sobe aqui). */
     const env = ambienteIsolado(iso, {
       SUMMA_NATIVO_MEDIR: '1',
       SUMMA_NATIVO_DEBUG: '1',
@@ -194,6 +210,7 @@ class SessaoApp {
       LANG: 'pt_BR.UTF-8',
       LC_ALL: 'pt_BR.UTF-8',
       ...envExtra,
+      SUMMA_NATIVO_SEMENTE_BOOT: undefined,
     });
     this.filho = lancarAppIsolado(iso, BIN, ['-AppleLanguages', '(pt-BR)', ...args], {env, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
     this.pid = this.filho.pid;
@@ -482,6 +499,47 @@ const CASOS = [
       afirmar(m !== undefined && m.desvio > 3, m, 'mesa do curso pintada (desvio > 3)');
       afirmar(b !== undefined && b.media > 150, b, 'barra do app clara (media > 150)');
       return `linhas casca=${s.casacaLinhas.length} livre_px media=${m.media} desvio=${m.desvio} barra media=${b.media}`;
+    },
+  },
+  {
+    /* Boot não regrava as lojas (Duet 17/12 05:21 item 2): com o estado
+       travado plano-congelado na pasta isolada e o relógio congelado, o
+       boot + o primeiro batimento não mexem em review-schedule.json e
+       deixam study-stats.json igual salvo CAMPOS_DE_BOOT e os voláteis de
+       processo (testes-janela/lojas-boot.mjs); o espelho de DOM do Caderno
+       (SUMMA_NATIVO_DEBUG=1 + relógio de prova) publica os 4 itens / 2
+       para hoje — a regressão do Caderno vazio. A conferência de dados
+       reais da suíte não vê isto: o app isolado nunca toca a pasta real. */
+    nome: 'boot-sem-regravar',
+    env: {
+      SUMMA_NATIVO_CASCA: '1',
+      SUMMA_NATIVO_CASCA_DIR: join(SAIDA, 'boot-sem-regravar-run'),
+      SUMMA_NATIVO_TEMA: 'claro', SUMMA_NATIVO_TUTOR_FAKE: '1',
+      SUMMA_NATIVO_SEMENTE_BOOT: 'plano-congelado',
+      SUMMA_NATIVO_RELOGIO_PROVA: String(INSTANTE_CONGELADO_MS),
+    },
+    args: [],
+    correr: async (s) => {
+      const espelho = await s.aguardar(
+        (x) => x.casacaLinhas.find((l) => l.includes('REAL desk.caderno.boot')) ?? null,
+        60000,
+        'linha SUMMA_CASCA REAL desk.caderno.boot no stderr (espelho de DOM do Caderno com SUMMA_NATIVO_DEBUG=1)',
+      );
+      const total = Number(/total=(\d+)/.exec(espelho)?.[1] ?? -1);
+      const hoje = Number(/hoje=(\d+)/.exec(espelho)?.[1] ?? -1);
+      const selo = Number(/selo=(\d+)/.exec(espelho)?.[1] ?? -1);
+      afirmar(total === 4, espelho, 'Caderno com 4 itens (regressão do Caderno vazio: 0)');
+      afirmar(hoje === 2, espelho, 'Caderno com 2 itens para hoje');
+      afirmar(selo === 2, espelho, 'selo da aba Caderno com 2');
+      const vistos = await s.aguardar(() => {
+        try {
+          const store = JSON.parse(readFileSync(join(s.cascaDir, 'estudo', 'study-stats.json'), 'utf8'));
+          return Array.isArray(store.meta?.seen) && store.meta.seen.length >= 2 ? store.meta.seen.length : null;
+        } catch { return null; }
+      }, 45000, 'primeiro batimento gravado no study-stats.json (meta.seen com o id do show e o do batimento)');
+      afirmar(s.lojasBootAntes !== null, s.lojasBootAntes, 'bytes das lojas guardados antes do boot pela semeadura do caso');
+      const {detalhe} = compararLojasBoot(s.lojasBootAntes, s.cascaDir);
+      return `${detalhe}; caderno total=4 hoje=2 selo=2 seen=${vistos}`;
     },
   },
   {

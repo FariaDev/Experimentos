@@ -19,6 +19,7 @@ import {fileURLToPath} from 'node:url';
 import {lancarAppIsolado, 
   ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
+import {semearRuntimeB11AmbitusGui} from './semente-estado-travado.mjs';
 
 const execFileP = promisify(execFile);
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
@@ -75,46 +76,6 @@ async function gestos(pid, ...args) {
   await execFileP('swift', [path.join(RAIZ_SCRIPTS, 'gestos.swift'), String(pid), ...args], {timeout: 60000});
 }
 
-/**
- * Semeia o runtime sintético da prova (mesmo formato das fatias B.11:
- * config + estado com bounds do par 1191×763, tinta ligada e modelo pago
- * com visão de reserva para o `pickReader`).
- * @param {string} runtime @returns {string} caminho do .xopp sintético
- */
-function semear(runtime) {
-  const pastaCurso = path.join(runtime, 'curso-b1');
-  mkdirSync(pastaCurso, {recursive: true});
-  const fakeOpencode = process.env.SUMMA_NATIVO_FAKE_OPENCODE
-    || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs');
-  writeFileSync(path.join(runtime, 'config.json'), `${JSON.stringify({
-    vaultPath: '', runtimePath: runtime, piPath: '', claudePath: '', xournalPath: '',
-    opencodePath: fakeOpencode,
-    courses: [{id: 'curso-b1', name: MARCADOR, path: pastaCurso, color: '#graphite'}],
-    hiddenCourses: [],
-  }, null, 2)}\n`);
-  writeFileSync(path.join(runtime, 'estado.json'), `${JSON.stringify({
-    uiLanguage: 'pt-BR',
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    chatWidth: 390, pdfSplit: 0.5, passivityNotice: true,
-    releaseNotesSeen: '1.5.3',
-    courseId: 'curso-b1', activeCourseId: 'curso-b1',
-    inkReading: true,
-    modelDefault: {provider: 'opencode', id: 'gpt-5.5'},
-    /* Mesmos bounds do par (1191×763 lógicos = 2382×1526 px @2x). */
-    bounds: {x: 69, y: 49, width: 1191, height: 763},
-    /* O marcador sintético também mora no estado (guarda da semente). */
-    study: {title: MARCADOR, xopp: ''},
-  }, null, 2)}\n`);
-  writeFileSync(path.join(runtime, 'desk.json'), `${JSON.stringify({
-    uiLanguage: 'pt-BR',
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    chatWidth: 390, pdfSplit: 0.5, passivityNotice: true, releaseNotesSeen: '1.5.3',
-  }, null, 2)}\n`);
-  const xopp = path.join(runtime, 'caderno-sintetico-ambitus.xopp');
-  writeFileSync(xopp, 'xopp sintético da prova B.11 Ambitus GUI — só a existência importa\n');
-  return xopp;
-}
-
 if (!existsSync(BUNDLE)) throw new Error(`bundle ausente: ${BUNDLE} (build-macos-assinado.sh antes)`);
 {
   const binarioBundle = path.join(BUNDLE, 'Contents/MacOS/summa-nativo-tauri');
@@ -127,7 +88,10 @@ if (!existsSync(BUNDLE)) throw new Error(`bundle ausente: ${BUNDLE} (build-macos
 
 const iso = criarBaseIsolada(`provar-ambitus-gui-${tema}`);
 const runtime = iso.runtimeDir;
-const xoppSintetico = semear(runtime);
+const xoppSintetico = semearRuntimeB11AmbitusGui({
+  raiz: runtime, tema, marcador: MARCADOR,
+  opencodePath: process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs'),
+});
 /* Guarda dura: a pasta semeada precisa mostrar o marcador ANTES do spawn. */
 conferirSementeSintetica(runtime, MARCADOR);
 console.log(`guarda: semente sintética conferida em ${runtime}`);
