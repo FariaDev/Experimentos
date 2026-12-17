@@ -41,6 +41,7 @@ mod migracao;
 mod migracao_coleta;
 mod migracao_reescrita;
 mod notificacao;
+mod notificacao_linux;
 mod processo;
 mod promocao;
 mod promocao_diario;
@@ -630,7 +631,7 @@ fn quarentenar_rotulos_em(dir: &std::path::Path) -> Option<String> {
         .map(|d| d.as_millis())
         .unwrap_or(0);
     let bak = dir.join(format!("rotulos-pagina.corrupt-{carimbo}.json"));
-    std::fs::rename(caminho_rotulos_em(dir), &bak).ok()?;
+    config::renomear_com_retry(&caminho_rotulos_em(dir), &bak).ok()?;
     Some(bak.to_string_lossy().into_owned())
 }
 
@@ -1236,10 +1237,10 @@ fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
     /* Sem monitor alvo a fiel devolve só {width, height} (o Electron
        centraliza): aqui só o tamanho muda, a posição fica a da config. */
     if indice.is_some() {
-        let _ = janela.set_position(tauri::PhysicalPosition::new(
-            (posto.x * escala) as i32,
-            (posto.y * escala) as i32,
-        ));
+        let _ = match geometria::posicao_para_aplicar(std::env::consts::OS, posto.x, posto.y, escala) {
+            geometria::PosicaoJanela::Logica(x, y) => janela.set_position(tauri::LogicalPosition::new(x, y)),
+            geometria::PosicaoJanela::Fisica(x, y) => janela.set_position(tauri::PhysicalPosition::new(x, y)),
+        };
     }
     /* Os bounds são de moldura (o `getBounds` fiel); com a faixa
        opaca do macOS o `set_size` (conteúdo) desconta a faixa para
@@ -1284,7 +1285,7 @@ fn guardar_limites_atualizados(janela: &tauri::Window) {
             || (g.width - atuais.width).abs() > 0.5
             || (g.height - atuais.height).abs() > 0.5
     }) {
-        geometria::gravar_guardados(&dir, atuais);
+        let _ = geometria::gravar_guardados(&dir, atuais);
     }
 }
 

@@ -13,6 +13,7 @@ import {
   criarLateral, escopoConfere, podeEnviarLateral, contextoMudou,
   statusRecuperadoLateral, textoVisivelLateral, refsLimpasLateral, CONTEXT_START, CONTEXT_END_MARKER,
 } from '../casca-real/sidechat-shim.mjs';
+import {parseMessage} from '../casca-real/src/i18n.mjs';
 import {
   criarPassividade, diaCivilLocal, limparDispensacoes, limitePassividade, registrarDispensacao,
 } from '../casca-real/passividade-shim.mjs';
@@ -296,7 +297,8 @@ test('fatias 5: HTTP 400 tira a bolha; exceção vira incerto que trava o próxi
   const envioRec = await recusado.lateral.metodos.sidechatPrompt({id: abertaRec.id, text: 'vai falhar'});
   assert.equal(envioRec.sent, false);
   assert.equal(envioRec.retryable, true);
-  assert.match(envioRec.error, /HTTP 400/);
+  assert.equal(envioRec.uncertain, false);
+  assert.deepEqual(parseMessage(envioRec.error), {key: 'err.opencode.refused', args: {action: 'opencode.action.prompt'}});
   const lidaRec = await recusado.lateral.metodos.sidechatRead({id: abertaRec.id});
   assert.equal(lidaRec.messages.length, 0, 'a bolha recusada sai da coluna');
   assert.equal(lidaRec.delivery.status, 'refused');
@@ -312,7 +314,7 @@ test('fatias 5: HTTP 400 tira a bolha; exceção vira incerto que trava o próxi
   assert.match(proximo.error, /incerta/);
 });
 
-test('fatias 5: rascunho tem teto, modelo do lateral vale no envio, abortar só interrompe o lateral', async () => {
+test('fatias 5: rascunho tem teto, modelo do lateral vai por /model, abortar só interrompe o lateral', async () => {
   const ambiente = montarLateral();
   const aberta = await ambiente.lateral.metodos.sidechatOpen({refs: []});
   await ambiente.lateral.metodos.sidechatSave({id: aberta.id, draft: 'x'.repeat(150000)});
@@ -322,9 +324,15 @@ test('fatias 5: rascunho tem teto, modelo do lateral vale no envio, abortar só 
     id: aberta.id, model: {provider: 'opencode', id: 'free-modelo'},
   });
   assert.equal(comModelo.model, 'opencode/free-modelo');
+  /* A troca do lateral vai por POST /api/session/<ses>/model na 1.5.3
+     (opencode-adapter-controls.mts:178-181), não no corpo do prompt. */
+  const trocaModelo = ambiente.http.filter((c) => c.metodo === 'POST' && c.rota === '/api/session/ses_side_1/model').at(-1);
+  assert.ok(trocaModelo, 'modelo do lateral aplicado por POST /model (opencode-adapter-controls.mts:178-181)');
+  assert.deepEqual(trocaModelo.corpo, {model: {providerID: 'opencode', id: 'free-modelo'}});
   await ambiente.lateral.metodos.sidechatPrompt({id: aberta.id, text: 'com modelo'});
   const corpo = ambiente.http.filter((c) => c.rota.endsWith('/prompt')).at(-1)?.corpo;
-  assert.equal(corpo.model, 'opencode/free-modelo');
+  /* O corpo do /prompt não leva `model` (opencode-adapter.cjs:396). */
+  assert.equal(Object.hasOwn(corpo, 'model'), false, 'prompt do lateral sem model no corpo (opencode-adapter.cjs:396)');
 
   const aborto = await ambiente.lateral.metodos.sidechatAbort({id: aberta.id});
   assert.equal(aborto.aborted, true);

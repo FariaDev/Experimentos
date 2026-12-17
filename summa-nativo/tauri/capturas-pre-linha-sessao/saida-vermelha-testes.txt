@@ -1,0 +1,49 @@
+✔ gate de motor: win32 não insere nenhum <style>; darwin e linux inserem face 600 e overrides (1.693625ms)
+✔ overrides WebKit: pre Plex Mono/23.75px e kw com text-stroke 0.5px, sem paddings fracionários do KaTeX (0.127292ms)
+✔ derivação da linha do pre: métricas do motor dão 23,75px a 15px e acompanham o degrau de leitura (0.202041ms)
+✖ regra derivada acompanha data-reading-size e data-code-size trocados na sessão (52.662ms)
+✖ trocas seguidas de tamanho: só a última geração grava a regra derivada (51.2945ms)
+✔ absolutizarUrlsFonte resolve url relativa contra a folha e preserva data/absolutas (0.462375ms)
+✔ shim chama o módulo com plataformaAtual() no boot e casca.html gerado contém os overrides sem paddings mágicos (4.217083ms)
+✔ medição pré-mono é extraível do shim e fiada nos dois harnesses (0.291834ms)
+✔ CSS vendorizado da fiel segue intocado (sem line-height 23,75px e Plex Mono só 400/500) (0.200541ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 7
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 238.17675
+
+✖ failing tests:
+
+test at ../../../../../../private/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/red-pre-linha.c3WH/tests/casca-tutor-pre-mono.test.mjs:297:1
+✖ regra derivada acompanha data-reading-size e data-code-size trocados na sessão (52.662ms)
+  AssertionError [ERR_ASSERTION]: data-reading-size=large (16px) recalcula para 25,3px
+      at esperarAte (file:///private/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/red-pre-linha.c3WH/tests/casca-tutor-pre-mono.test.mjs:294:10)
+      at async TestContext.<anonymous> (file:///private/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/red-pre-linha.c3WH/tests/casca-tutor-pre-mono.test.mjs:314:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at ../../../../../../private/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/red-pre-linha.c3WH/tests/casca-tutor-pre-mono.test.mjs:336:1
+✖ trocas seguidas de tamanho: só a última geração grava a regra derivada (51.2945ms)
+  AssertionError [ERR_ASSERTION]: troca para 16px inicia a primeira derivação
+      at esperarAte (file:///private/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/red-pre-linha.c3WH/tests/casca-tutor-pre-mono.test.mjs:294:10)
+      at async TestContext.<anonymous> (file:///private/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/red-pre-linha.c3WH/tests/casca-tutor-pre-mono.test.mjs:354:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

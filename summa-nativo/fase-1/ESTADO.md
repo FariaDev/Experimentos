@@ -5632,3 +5632,29 @@ quando o disco estiver livre de capturas. Xournal/chave do OpenCode Go: aguarda 
 - Prova Xournal com catálogo real: parada. `auth.json` com stat inalterado (2316 bytes, mtime 12/09/2026 13:13:37); reportado ao Duet.
 - Próximo na fila: cadeia de sementes (divida-sementes-e → sementes-relogio → recaptura-roteiros → fixtures-ci-estado → projecao-ampla →
   projecao-legado → estado-pos-gesto), uma por merge; depois boot-batimento-caso (aguarda OK do Duet).
+
+## MERGES E REGISTROS — 17/12/2026 15:05 BRT (orquestradora 5; Duet 12:22–15:00)
+
+- MERGE Lote A (ff `a03c3d41`, CI 50093258460, suíte OK): plano-residuos `352e2797`, estado-windows-atomico `62fdcab8`+`cd48c818`,
+  pre-linha-sessao `e76e5bb1`. MERGE dois-monitores-mac-fiel `690d0ac3` (topo `0037fc23`, CI 50100390005, suíte OK).
+- MERGE Lote X (ff `9761c24c`, CI 50114588879 verde nos 3 OS, suíte do Mac OK no sha, md5 dos reais inalterado):
+  xournal-disponivel-fiel `8dc2a33a`, xournal-captura-fiel `b6e08dc6` + correções Windows `ca86a25e` (bit de execução no teste)
+  e `6d5a7d70` (helper não é reescrito a cada montagem; `scripts/preparar-fiel-cdp.mjs:119`). Merge ≠ `[x]`.
+- `[x]` B9#2 no macOS com escalas mistas (Duet 12:22): prova física em `tauri/RESULTADO-DOIS-MONITORES-MAC.md` e
+  `tauri/provas-dois-monitores/antes|depois` (porte antes nascia em -900,-132; depois -1800,-265 igual à 1.5.3).
+- Aposentadas (branches mantidas, nada apagado):
+  - `t3/tutor-opencode-real` `b9d9ad13` e `t3/tutor-study-stats` `7599e0f3` — ver `orq5/revisao-pilha-tutor.md` (Duet 14:20).
+  - `t3/pdf-boot-course-library` `646f8c77` — árvore idêntica a `e14c5025` (PR #25), já ancestral (Duet 15:00).
+  - `t3/estado-travado-p2` `381f5248` — aposenta quando `t3/estado-travado-p3-resync` entrar (Duet 15:00).
+- `[~]` com dono:
+  - `activities.json` (loja própria do porte onde a 1.5.3 não tem) → `atividades-loja-fiel` (correção da semente em curso, Duet 15:00 item 4).
+  - `estudo/tutor-sessoes.json` → `conversa-loja-fiel` (cadeia B).
+  - Entrega incerta só em memória (não persiste entre aberturas) → cadeia B (`conversa-descritor`); nenhum item do tutor que dependa
+    dela vira `[x]` antes (Duet 14:22).
+  - Lacunas da `line-height-normal-fiel` (CSS inline em `.mjs`, `em`/`pt`/`calc`, herança via JS, `#tutor-state`) → dono
+    `line-height-lacunas` (Duet 15:00 item 7). Depois do merge dela: recaptura de todos os pares no claro + diff estrutural; `[x]`
+    que ganhar CAIXA/ALINHAMENTO volta a `[~]`; nenhum `[x]` novo antes dessa varredura.
+- Diferenças técnicas sem efeito visual (Duet 13:24): `allowSender` e o `console.warn` do side chat.
+- Diferença de motor aceita: serialização de `color-mix`/oklab no estilo resolvido (WebKit × Chromium), mesma cor.
+- Regra 14:23 (Lucas via Duet): a cadeia principal do tutor (17 fatias) entra em 4 merges ff, um por bloco de
+  `orq5/revisao-pilha-tutor.md`, com CI 3 OS + suíte no topo exato e só fatias já aprovadas individualmente (Duet 15:00 item 3).

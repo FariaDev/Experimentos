@@ -80,7 +80,11 @@ test('save grava o estado na pasta isolada via comando casca', async () => {
   assert.ok(comandos.some(([c]) => c === 'casca_gravar_estado'));
 });
 
-test('a janela principal e a janela lateral solta instalam o batimento de estudo', async (t) => {
+test('só a janela principal instala o batimento de estudo; a lateral solta não instala timer próprio', async (t) => {
+  /* 1.5.3: um único batimento no processo main, ativo conforme a janela
+     principal (main.cjs:301; study-heartbeat.mts:32-46); a janela filha do
+     chat lateral não instala timer (sidechat-window-host.cjs:139-142,191-211;
+     sidechat-detach.mjs:193-198). */
   assert.ok(globalThis.window.__deskChamadasBoot.some(linha => linha.startsWith('REAL desk.studyHeartbeat ')));
 
   const intervalos = t.mock.method(globalThis, 'setInterval', () => ({unref() {}}));
@@ -88,7 +92,10 @@ test('a janela principal e a janela lateral solta instalam o batimento de estudo
   globalThis.__TAURI_INTERNALS__ = {...internals, metadata: {currentWindow: {label: 'mesa-sidechat'}}};
   try {
     await import('../casca-real/shim-boot.mjs?janela-lateral');
-    assert.ok(intervalos.mock.calls.some(({arguments: [, atraso]}) => atraso === 15000));
+    assert.ok(!intervalos.mock.calls.some(({arguments: [, atraso]}) => atraso === 15000),
+      'janela lateral solta não instala batimento de estudo próprio (sidechat-detach.mjs:193-198)');
+    assert.ok(!globalThis.window.__deskChamadasBoot.some(linha => linha.startsWith('REAL desk.studyHeartbeat ')),
+      'janela lateral solta não registra batimento de estudo');
   } finally {
     globalThis.__TAURI_INTERNALS__ = internals;
   }

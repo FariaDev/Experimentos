@@ -1,0 +1,111 @@
+// @ts-check
+/* Gerador de `line-height: normal` por fonte × tamanho (fatia
+   line-height-normal-fiel, 17/12): lê as folhas fiéis e a tabela medida
+   (`capturas-line-height-normal/fiel.json` × `porte-webkit.json`) e emite
+   só as regras cuja cascata fiel deixa `normal` e cuja altura fiel difere
+   do WebKit. Os testes cobrem o comportamento puro (tamanhos da escala,
+   famílias, exclusões, erro fora da tabela) e falham se o módulo
+   versionado ou a casca.html ficarem desatualizados ("shim inalterado"). */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+import {
+  calcularModuloLineHeightNormalDaArvore, gerarLineHeightNormal, lerRegrasCss,
+  lerTokensFieis, montarModuloLineHeightNormal, montarTabelaMedida,
+} from '../scripts/gerar-line-height-normal.mjs';
+import {CSS_LINE_HEIGHT_NORMAL} from '../casca-real/line-height-normal-gerado.mjs';
+
+const RAIZ = new URL('../', import.meta.url);
+const TOKENS = lerTokensFieis(readFileSync(new URL('casca-real/style.css', RAIZ), 'utf8'));
+const TABELA = montarTabelaMedida(
+  JSON.parse(readFileSync(new URL('capturas-line-height-normal/fiel.json', RAIZ), 'utf8')),
+  JSON.parse(readFileSync(new URL('capturas-line-height-normal/porte-webkit.json', RAIZ), 'utf8')),
+);
+const MODULO_VERSIONADO = readFileSync(new URL('casca-real/line-height-normal-gerado.mjs', RAIZ), 'utf8');
+const CASCA = readFileSync(new URL('casca.html', RAIZ), 'utf8');
+
+/** @param {string} css @param {string} [arquivo] @returns {string} */
+function gerar(css, arquivo = 'casca-real/src/teste.css') {
+  return gerarLineHeightNormal([{arquivo, css}], TOKENS, TABELA).css;
+}
+
+test('tabela medida: 12px Plex difere (16×15), 13px Plex empata, 13px STIX difere', () => {
+  assert.deepEqual(TABELA.porFamilia.sans['12'], {fiel: 16, webkit: 15});
+  assert.deepEqual(TABELA.porFamilia.sans['11'], {fiel: 14.5, webkit: 14});
+  assert.deepEqual(TABELA.porFamilia.sans['13'], {fiel: 17, webkit: 17});
+  assert.deepEqual(TABELA.porFamilia.serif['13'], {fiel: 16.5, webkit: 16});
+  assert.deepEqual(TABELA.porFamilia.mono['12'], {fiel: 16, webkit: 15});
+  assert.ok(TABELA.tamanhos.includes(11) && TABELA.tamanhos.includes(32), 'grade da sonda presente');
+});
+
+test('gera line-height da tabela só onde fiel ≠ WebKit, resolvendo tokens --fs-* e literais', () => {
+  const css = gerar('.sm{font-size:var(--fs-sm)}.xs{font-size:var(--fs-xs)}'
+    + '.md{font-size:var(--fs-md)}.lg{font-size:14px}.imp{font-size:var(--fs-sm)!important}');
+  assert.equal(css, '.sm{line-height:16px}.xs{line-height:14.5px}.lg{line-height:18.5px}.imp{line-height:16px}');
+});
+
+test('escolhe a família da regra (sans, mono e serif) e preserva contexto @media/@container', () => {
+  const css = gerar('@media (max-width:10px){.m{font-family:var(--font-mono);font-size:var(--fs-xl)}'
+    + '.s{font-family:var(--serif);font-size:var(--fs-md)}.n{font-size:var(--fs-md)}}');
+  assert.equal(css, '@media (max-width:10px){.m{line-height:19.5px}}@media (max-width:10px){.s{line-height:16.5px}}');
+});
+
+test('fica fora line-height explícito (propriedade ou font com /), KaTeX e herança de ancestral', () => {
+  const css = gerar('.a{font-size:12px;line-height:1.5}.b{font:500 12px/1.2 sans-serif}'
+    + '.sh{font:500 12px sans-serif}.pai{line-height:1.6}.pai .filho{font-size:12px}'
+    + '.livros-exercicio{line-height:1.5}.livros-exercicio-head span{font-size:12px}'
+    + '.katex{font-size:12px}.katex-display{font-size:12px}.ok{font-size:12px}');
+  assert.equal(css, '.sh{line-height:16px}.ok{line-height:16px}');
+});
+
+test('arquivo com line-height em body/:root fica fora e soma de fontes relativas não quebra', () => {
+  const css = gerar('body{font-size:16px;line-height:1.45}.a{font-size:12px}.b{font-size:1.1em}'
+    + '.c{font-size:clamp(13px,3.1cqw,16px)}.d{font-size:9pt}.e{font-size:var(--reading-size)}');
+  assert.equal(css, '');
+});
+
+test('tamanho fora da tabela erra com o valor recebido e os tamanhos esperados', () => {
+  assert.throws(
+    () => gerar('.x{font-size:12.3px}'),
+    (erro) => {
+      assert.match(String(erro.message), /12\.3px/);
+      assert.match(String(erro.message), /esperados: 6, 7, 8, 9, 10, 11/);
+      return true;
+    },
+  );
+  assert.throws(
+    () => gerar('.x{font-size:var(--fs-inexistente)}'),
+    (erro) => {
+      assert.match(String(erro.message), /--fs-inexistente/);
+      assert.match(String(erro.message), /esperados: --fs-2xl/);
+      return true;
+    },
+  );
+});
+
+test('régua de cascata rejeita seletor ancestral e mantém o que é normal', () => {
+  const regras = lerRegrasCss('.a{font-size:12px}.b{line-height:1.5}.b .c{font-size:12px}', 'x.css');
+  assert.equal(regras.length, 3);
+  assert.equal(gerar('.b{line-height:1.5}.b .c{font-size:12px}.sem{font-size:12px}'), '.sem{line-height:16px}');
+});
+
+test('saída versionada e casca.html atualizadas — padrão "shim inalterado"', () => {
+  const esperado = calcularModuloLineHeightNormalDaArvore();
+  assert.equal(
+    MODULO_VERSIONADO,
+    esperado.modulo,
+    'casca-real/line-height-normal-gerado.mjs desatualizado; rode node scripts/gerar-line-height-normal.mjs (padrão "shim inalterado")',
+  );
+  assert.equal(esperado.css, CSS_LINE_HEIGHT_NORMAL, 'CSS exportado difere do calculado das folhas fiéis');
+  assert.ok(
+    CASCA.includes(`const CSS_LINE_HEIGHT_NORMAL = ${JSON.stringify(esperado.css)};`),
+    'casca.html desatualizado: rode node scripts/gerar-shim-casca.mjs (shim inalterado = CSS embutido igual ao módulo)',
+  );
+  assert.equal(esperado.regras.length > 250, true, `esperado o conjunto geral de regras; recebido ${esperado.regras.length}`);
+  assert.ok(esperado.porArquivo['casca-real/src/settings/settings.css'] >= 15, 'regras das Configurações geradas');
+  assert.ok(esperado.porArquivo['casca-real/src/review-notebook.css'] >= 10, 'regras do Caderno geradas');
+  assert.ok(esperado.porArquivo['casca-real/src/help-about.css'] >= 16, 'regras do Sobre geradas');
+  assert.ok(!CSS_LINE_HEIGHT_NORMAL.includes('.katex{'), 'KaTeX fora do CSS gerado');
+  assert.ok(!CSS_LINE_HEIGHT_NORMAL.includes('.about-name{'), 'regra com font shorthand /1.2 fica fora');
+});

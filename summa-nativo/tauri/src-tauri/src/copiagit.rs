@@ -512,7 +512,7 @@ impl RepoGitBackup {
             let _ = fs::create_dir_all(pai);
         }
         if !exclude_file.exists() {
-            let _ = fs::write(&exclude_file, format!("{GIT_DIR}/\n"));
+            let _ = crate::config::gravar_atomico(&exclude_file, format!("{GIT_DIR}/\n").as_bytes());
         }
         self.ensure_gitignore()?;
         Ok(true)
@@ -597,7 +597,7 @@ impl RepoGitBackup {
             if entrada.file_name().to_string_lossy() == "journal.json" {
                 continue;
             }
-            fs::rename(entrada.path(), self.dest.join(entrada.file_name()))
+            crate::config::renomear_com_retry(&entrada.path(), &self.dest.join(entrada.file_name()))
                 .map_err(|e| format!("não foi possível mover {}: {e}", entrada.path().display()))?;
         }
         if state_dir.join("journal.json").exists() {

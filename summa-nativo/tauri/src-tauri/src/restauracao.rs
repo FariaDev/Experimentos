@@ -378,7 +378,7 @@ fn copiar_via_temporario(de: &Path, para: &Path, sufixo: &str) -> Result<(), Str
     let temporario = PathBuf::from(format!("{}.mesa-{sufixo}-{}", para.display(), std::process::id()));
     fs::copy(de, &temporario)
         .map_err(|e| format!("não foi possível copiar {}: {e}", de.display()))?;
-    fs::rename(&temporario, para).map_err(|e| {
+    crate::config::renomear_com_retry(&temporario, para).map_err(|e| {
         let _ = fs::remove_file(&temporario);
         format!("não foi possível gravar {}: {e}", para.display())
     })
@@ -783,49 +783,12 @@ fn config_nav_diario(diario: &Value) -> bool {
     em_substituidos || em_criados
 }
 
-/* Escrita fiel da config mesclada: temporário com criação exclusiva e modo
-   0600 (unix) no mesmo diretório, depois rename; o temporário sai sempre. */
+/* Escrita fiel da config mesclada: temporário 0600 (unix) e rename pelo
+   caminho atômico único do projeto. */
 fn escrever_config_0600(alvo: &Path, valor: &Value) -> Result<(), String> {
-    if let Some(pai) = alvo.parent() {
-        if !pai.as_os_str().is_empty() {
-            fs::create_dir_all(pai)
-                .map_err(|e| format!("não foi possível criar {}: {e}", pai.display()))?;
-        }
-    }
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let temporario = PathBuf::from(format!(
-        "{}.{nanos}.tmp",
-        alvo.display()
-    ));
     let texto = format!("{}\n", serde_json::to_string_pretty(valor).unwrap_or_default());
-    let escrita = (|| -> Result<(), String> {
-        let mut opcoes = fs::OpenOptions::new();
-        opcoes.write(true).create_new(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            opcoes.mode(0o600);
-        }
-        let mut arquivo = opcoes
-            .open(&temporario)
-            .map_err(|e| format!("não foi possível gravar {}: {e}", alvo.display()))?;
-        use std::io::Write;
-        arquivo
-            .write_all(texto.as_bytes())
-            .map_err(|e| format!("não foi possível gravar {}: {e}", alvo.display()))
-    })();
-    if escrita.is_ok() {
-        if let Err(e) = fs::rename(&temporario, alvo) {
-            let _ = fs::remove_file(&temporario);
-            return Err(format!("não foi possível gravar {}: {e}", alvo.display()));
-        }
-    } else {
-        let _ = fs::remove_file(&temporario);
-    }
-    escrita
+    crate::config::gravar_atomico_privado(alvo, texto.as_bytes())
+        .map_err(|e| format!("não foi possível gravar {}: {e}", alvo.display()))
 }
 
 /* Resultado da devolução da config externa: se a fusão gravou e os avisos
@@ -1010,7 +973,7 @@ fn restaurar_config_externa(
         if restaurada_ok {
             match &antes_bytes {
                 Some(bytes) => {
-                    let _ = fs::write(&alvo, bytes);
+                    let _ = crate::config::gravar_atomico_privado(&alvo, bytes);
                     #[cfg(unix)]
                     if antes_modo != 0 {
                         use std::os::unix::fs::PermissionsExt;

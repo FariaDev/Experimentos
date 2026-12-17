@@ -1113,7 +1113,7 @@ fn gravar_dentro(raiz: &Path, rel: &str, dados: &[u8]) -> Result<PathBuf, String
         fs::create_dir_all(pai)
             .map_err(|e| format!("não foi possível criar {}: {e}", pai.display()))?;
     }
-    fs::write(&alvo, dados)
+    crate::config::gravar_atomico(&alvo, dados)
         .map_err(|e| format!("não foi possível gravar {}: {e}", alvo.display()))?;
     Ok(alvo)
 }
