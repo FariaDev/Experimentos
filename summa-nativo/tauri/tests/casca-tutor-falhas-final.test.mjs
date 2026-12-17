@@ -231,7 +231,8 @@ test('classificação HTTP é uma só e o side chat segue refused/uncertain da f
   assert.equal(lidaIncerta.uncertain, true);
   const proximo = await lateral.metodos.sidechatPrompt({id: incerta.id, text: 'de novo'});
   assert.equal(proximo.appended, false);
-  assert.match(proximo.error, /incerta/);
+  /* Fiel `sidechat-manager.cjs:559` + `pt-BR.json:1045`: uiMsg('err.sidechat.uncertain'). */
+  assert.deepEqual(parseMessage(proximo.error), {key: 'err.sidechat.uncertain', args: {}});
 });
 
 test('retryLastTurn reenvia o mesmo pacote, usa o messageId do aceite e recusa ocupado/sem turno/id/texto', async () => {
@@ -279,10 +280,19 @@ test('retryLastTurn reenvia o mesmo pacote, usa o messageId do aceite e recusa o
   assert.deepEqual(await desk3.retryLastTurn(), {refused: true, code: 'OPENCODE_REVERT_REFUSED'});
   assert.equal(postsRota('/prompt').length, 1, 'falha no revert não reenvia nada');
 
-  /* Sem turno, sem id do motor e texto vazio recusam antes do stage. */
+  /* Sem turno, sem id do motor e texto vazio recusam antes do stage.
+     `service.cjs:387-393` + `native-persistence.cjs:70-85`: texto vazio só
+     chega ao RETRY_EMPTY depois do turno salvo em `nativeTurns` e da fala no
+     histórico; descritor sem `nativeTurns` recusa RETRY_NO_TURN. */
   const {desk: desk4} = await carregarApp('retry-recusas');
   await desk4.connect('id-retry-vazio');
   assert.deepEqual(await desk4.retryLastTurn(), {refused: true, code: 'RETRY_NO_TURN'});
+  cena.estudo.set('tutor-sessoes.json', JSON.stringify({
+    counter: 1, current: 'ses_local_1',
+    sessions: [{id: 'ses_local_1', path: 'tutor/ses_local_1', label: 'Conversa 1', preview: '', started: 1700000000000,
+      engine: 'opencode', origin: 'mesa', model: '', nativeTurns: [{user: 'u', messageId: 'msg_vazio'}]}],
+    selecao: null, resumos: {},
+  }));
   cena.mensagens = [{id: 'msg_vazio', type: 'user', text: '   '}];
   assert.deepEqual(await desk4.retryLastTurn(), {refused: true, code: 'RETRY_EMPTY'});
   assert.equal(postsRota('/revert/stage').length, 0, 'texto vazio não chama stage');

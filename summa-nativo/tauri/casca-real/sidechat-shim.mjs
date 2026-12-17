@@ -1,5 +1,8 @@
 // @ts-check
-import {criarTradutorTutor, idDoFioDeMensagem, mensagemTutor} from './tutor-fake.mjs';
+import {
+  criarTradutorTutor, idDoFioDeMensagem, mensagemTutor,
+  catalogoDoServe, compilarSelecao, selecaoDeMudanca,
+} from './tutor-fake.mjs';
 import {classificarRespostaHttp} from './tutor-falhas.mjs';
 import {TEXTO_OPENCODE_AUSENTE} from './apoio-shim.mjs';
 
@@ -50,27 +53,6 @@ const TEXTOS_TUTOR = {
     'studyctx.refsHeader': '- referências abertas na mesa (abertas, não lidas por você):',
     'quiz.sentQuiz': 'Resultado do quiz enviado ao tutor.',
     'quiz.sentAsk': 'Respostas enviadas ao tutor.',
-    'err.sidechat.attachInvalid': 'Anexos inválidos no chat lateral: recebi {received}; esperava até 4 imagens e até 4 cadernos.',
-    'err.sidechat.copyFail': 'Não foi possível copiar o contexto da sessão principal.',
-    'err.sidechat.createFail': 'Não foi possível criar o chat lateral.',
-    'err.sidechat.engineChanged': 'O programa do tutor desta sessão mudou; abra um novo chat lateral.',
-    'err.sidechat.interrupted': 'O envio foi interrompido antes da confirmação; a mensagem não é repetida automaticamente.',
-    'err.sidechat.mainChanged': 'A sessão principal mudou durante a abertura; tente de novo.',
-    'err.sidechat.noDialog': 'Não há diálogo pendente para esta resposta neste chat lateral.',
-    'err.sidechat.noPending': 'Nenhum pedido pendente neste chat lateral.',
-    'err.sidechat.notFound': 'Chat lateral não encontrado.',
-    'err.sidechat.notebookUnknown': 'O caderno {received} não é um que a Summa conheça; mande a página de novo pelo Ambitus.',
-    'err.sidechat.notebookRecorte': 'O trecho {received} não tem x, y, largura e altura válidos; mande a página de novo pelo Ambitus.',
-    'err.sidechat.pending': 'O envio anterior ainda não foi confirmado; aguarde um instante.',
-    'err.sidechat.refRange': 'Referência inválida: página fora do intervalo.',
-    'err.sidechat.refsMax': 'Referências demais: no máximo duas páginas.',
-    'err.sidechat.tooLong': 'Mensagem grande demais para o chat lateral.',
-    'err.sidechat.uncertain': 'A entrega anterior está incerta; abra um novo chat lateral para continuar sem repetir a mensagem.',
-    'err.sidechat.waitTurn': 'Aguarde o turno atual antes de enviar outra mensagem.',
-    'err.sidechat.wrongSession': 'Este chat lateral não pertence à sessão atual.',
-    'err.ref.reselect': 'Referência inválida: selecione as páginas de novo.',
-    'err.model.notInTutor': 'Modelo não disponível no tutor.',
-    'err.dialog.notAccepted': 'A resposta não foi aceita pelo pedido atual. Confira as opções e tente novamente.',
   },
   en: {
     'sidechatctx.main': '- main conversation: {session}',
@@ -89,27 +71,6 @@ const TEXTOS_TUTOR = {
     'studyctx.refsHeader': '- references open on the desk (open, not read by you):',
     'quiz.sentQuiz': 'Quiz result sent to the tutor.',
     'quiz.sentAsk': 'Answers sent to the tutor.',
-    'err.sidechat.attachInvalid': 'Invalid attachments in the side chat: got {received}; expected up to 4 images and up to 4 notebooks.',
-    'err.sidechat.copyFail': 'Could not copy the context from the main session.',
-    'err.sidechat.createFail': 'Could not create the side chat.',
-    'err.sidechat.engineChanged': 'The tutor program of this session changed; open a new side chat.',
-    'err.sidechat.interrupted': 'The send was interrupted before confirmation; the message is not resent automatically.',
-    'err.sidechat.mainChanged': 'The main session changed while opening; try again.',
-    'err.sidechat.noDialog': 'No pending dialog for this answer in this side chat.',
-    'err.sidechat.noPending': 'No pending request in this side chat.',
-    'err.sidechat.notFound': 'Side chat not found.',
-    'err.sidechat.notebookUnknown': 'The notebook {received} is not one Summa knows; send the page again through Ambitus.',
-    'err.sidechat.notebookRecorte': 'The excerpt {received} does not have valid x, y, width and height; send the page again through Ambitus.',
-    'err.sidechat.pending': 'The previous send has not been confirmed yet; wait a moment.',
-    'err.sidechat.refRange': 'Invalid reference: page out of range.',
-    'err.sidechat.refsMax': 'Too many references: at most two pages.',
-    'err.sidechat.tooLong': 'Message too large for the side chat.',
-    'err.sidechat.uncertain': 'The previous delivery is uncertain; open a new side chat to continue without repeating the message.',
-    'err.sidechat.waitTurn': 'Wait for the current turn before sending another message.',
-    'err.sidechat.wrongSession': 'This side chat does not belong to the current session.',
-    'err.ref.reselect': 'Invalid reference: select the pages again.',
-    'err.model.notInTutor': 'Model not available in the tutor.',
-    'err.dialog.notAccepted': 'The answer was not accepted by the current request. Check the options and try again.',
   },
 };
 
@@ -167,11 +128,27 @@ export function textoVisivelLateral(text, idioma) {
 
 /**
  * A validação estrita das refs do renderer, espelho do `normalizeRefs` fiel
- * (`sidechat-store.cjs`): no máximo duas, caminho curto, página 1..100000.
+ * (`sidechat-store.cjs:214-227`): no máximo duas, caminho curto, página
+ * 1..100000, com os erros de catálogo (`uiMsg` fiel) marcados.
  * @param {unknown} raw o que veio do renderer
- * @param {(chave: string, args?: Record<string, string>) => string} t o tradutor do tutor
  * @returns {Array<{path: string, page: number}>} as refs limpas
  */
+export function refsLimpasLateral(raw) {
+  if (raw == null) return [];
+  if (!Array.isArray(raw)) throw Error('Referências inválidas: envie uma lista de páginas.');
+  if (raw.length > MAX_REFS) throw Error(mensagemTutor('err.sidechat.refsMax'));
+  /** @type {Array<{path: string, page: number}>} */
+  const saida = [];
+  for (const item of raw) {
+    if (!ehObjetoLateral(item) || typeof item.path !== 'string' || !item.path) throw Error(mensagemTutor('err.ref.reselect'));
+    if (item.path.length > MAX_CAMINHO) throw Error('Referência inválida: caminho grande demais.');
+    const page = item.page === undefined || item.page === null ? 1 : Math.trunc(Number(item.page));
+    if (!Number.isFinite(page) || page < 1 || page > MAX_PAGINA) throw Error(mensagemTutor('err.sidechat.refRange'));
+    saida.push({path: item.path, page});
+  }
+  return saida;
+}
+
 /** Ouvintes do `onSidechatEvent` registrados pelo renderer. */
 const ouvintesLateral = new Set();
 
@@ -180,22 +157,6 @@ function dispararCargaLateral(carga) {
   for (const ouvinte of ouvintesLateral) {
     try { ouvinte(carga); } catch { /* ouvinte do renderer não derruba o turno */ }
   }
-}
-
-export function refsLimpasLateral(raw, t) {
-  if (raw == null) return [];
-  if (!Array.isArray(raw)) throw Error('Referências inválidas: envie uma lista de páginas.');
-  if (raw.length > MAX_REFS) throw Error(t('err.sidechat.refsMax'));
-  /** @type {Array<{path: string, page: number}>} */
-  const saida = [];
-  for (const item of raw) {
-    if (!ehObjetoLateral(item) || typeof item.path !== 'string' || !item.path) throw Error(t('err.ref.reselect'));
-    if (item.path.length > MAX_CAMINHO) throw Error('Referência inválida: caminho grande demais.');
-    const page = item.page === undefined || item.page === null ? 1 : Math.trunc(Number(item.page));
-    if (!Number.isFinite(page) || page < 1 || page > MAX_PAGINA) throw Error(t('err.sidechat.refRange'));
-    saida.push({path: item.path, page});
-  }
-  return saida;
 }
 
 /**
@@ -229,6 +190,18 @@ export function criarLateral(deps) {
     for (const [nome, valor] of Object.entries(args)) texto = texto.replaceAll(`{${nome}}`, String(valor));
     return texto;
   };
+  /** O catálogo do servidor na leitura do `OpenCodeControls.load` fiel
+   *  (`opencode-controls.cjs:68-78`): resposta não-200 ou falha de rede não
+   *  apaga o catálogo anterior; sem resposta, lista vazia. */
+  async function carregarCatalogoLateral() {
+    try {
+      const resposta = await deps.tutorHttp('GET', '/api/model');
+      if (!resposta || resposta.status !== 200) return [];
+      return catalogoDoServe(resposta.payload);
+    } catch {
+      return [];
+    }
+  }
   /** @type {{mapping: Record<string, string>, descriptors: Record<string, any>, counter: number} | null} */
   let loja = null;
   /* Laterais históricos da 1.5.3 (`sidechats/` legado), lidos uma vez pelo
@@ -451,6 +424,7 @@ export function criarLateral(deps) {
     return {
       descriptor: descritor, channelReady: false, warming: null,
       pending: new Set(), pendingUser: null, settledTurn: null, generation: 0,
+      catalogoModelos: null, modeloAplicado: false, configurando: false,
     };
   }
 
@@ -466,12 +440,12 @@ export function criarLateral(deps) {
       const historicos = await carregarLegados();
       descritor = historicos.descriptors[id];
     }
-    if (!descritor) throw Error(t('err.sidechat.notFound'));
+    if (!descritor) throw Error(mensagemTutor('err.sidechat.notFound'));
     const ctx = deps.sessaoPrincipal();
     if (!escopoConfere(descritor.mainSession, ctx.path, descritor.courseId, ctx.courseId)) {
-      throw Error(t('err.sidechat.wrongSession'));
+      throw Error(mensagemTutor('err.sidechat.wrongSession'));
     }
-    if (descritor.legado !== true && descritor.engine !== 'opencode') throw Error(t('err.sidechat.engineChanged'));
+    if (descritor.legado !== true && descritor.engine !== 'opencode') throw Error(mensagemTutor('err.sidechat.engineChanged'));
     const viva = entradas.get(id);
     if (viva && viva.descriptor.mainSession === descritor.mainSession) {
       if (!viva.channelReady) await recuperarDescritor(viva.descriptor);
@@ -505,7 +479,7 @@ export function criarLateral(deps) {
     }
     await carregarLoja();
     if (!descritor.serverId) {
-      if (!loja) throw Error(t('err.sidechat.createFail'));
+      if (!loja) throw Error(mensagemTutor('err.sidechat.createFail'));
       loja.counter += 1;
       descritor.serverId = `ses_side_${loja.counter}`;
       await salvarDescritor(descritor);
@@ -537,7 +511,7 @@ export function criarLateral(deps) {
   /** Valida as refs do pedido contra a biblioteca do porte. */
   function refsValidadas(raw) {
     const autorizados = deps.caminhosAutorizados();
-    return refsLimpasLateral(raw, t).map((ref) => {
+    return refsLimpasLateral(raw).map((ref) => {
       if (autorizados.includes(ref.path) || ref.path.startsWith('livro:')) return ref;
       throw Error(`Referência inválida: ${ref.path}; esperado um PDF da biblioteca aberta.`);
     });
@@ -618,7 +592,7 @@ export function criarLateral(deps) {
     const snap = await montarSnapshot(refsValidadas(rawRefs));
     const ctx = deps.sessaoPrincipal();
     if (snap.mainSession !== ctx.path || typeof snap.digest !== 'string' || typeof snap.key !== 'string') {
-      throw Error(t('err.sidechat.copyFail'));
+      throw Error(mensagemTutor('err.sidechat.copyFail'));
     }
     return snap;
   }
@@ -646,7 +620,7 @@ export function criarLateral(deps) {
       messages: mensagensVisiveis(descritor),
       draft: typeof descritor.draft === 'string' ? descritor.draft : '',
       busy: (entrada.channelReady && descritor.id === idCorrente && tradutorLateral.ocupado())
-        || descritor.delivery?.status === 'transmitting',
+        || descritor.delivery?.status === 'transmitting' || entrada.configurando === true,
       uncertain: entregaIncerta(entrada, descritor),
       context: {
         mainSession: descritor.context?.mainSession || '',
@@ -665,7 +639,7 @@ export function criarLateral(deps) {
   function imagensAnexadas(raw) {
     if (raw === undefined || (Array.isArray(raw) && !raw.length)) return [];
     const invalido = () => {
-      throw Error(t('err.sidechat.attachInvalid', {received: JSON.stringify(raw)?.slice(0, 80) ?? 'undefined'}));
+      throw Error(mensagemTutor('err.sidechat.attachInvalid', {received: JSON.stringify(raw)?.slice(0, 80) ?? 'undefined'}));
     };
     if (!Array.isArray(raw) || raw.length > 4) invalido();
     /** @type {Array<{type: string, mime: string, uri: string}>} */
@@ -683,14 +657,14 @@ export function criarLateral(deps) {
   function notaDeCadernos(raw) {
     if (raw === undefined || (Array.isArray(raw) && !raw.length)) return '';
     if (!Array.isArray(raw) || raw.length > 4) {
-      throw Error(t('err.sidechat.attachInvalid', {received: JSON.stringify(raw)?.slice(0, 80) ?? 'undefined'}));
+      throw Error(mensagemTutor('err.sidechat.attachInvalid', {received: JSON.stringify(raw)?.slice(0, 80) ?? 'undefined'}));
     }
     /** @type {string[]} */
     const linhas = [];
     for (const item of /** @type {any[]} */ (raw)) {
       const caminho = typeof item?.caminho === 'string' ? item.caminho : '';
       if (!caminho || !deps.xoppPermitido(caminho)) {
-        throw Error(t('err.sidechat.notebookUnknown', {received: caminho.slice(0, 200)}));
+        throw Error(mensagemTutor('err.sidechat.notebookUnknown', {received: caminho.slice(0, 200)}));
       }
       const page = Number.isInteger(item.pagina) && item.pagina >= 1 ? item.pagina : 1;
       const nome = umaLinhaLateral(item.nome).slice(0, 200) || caminho.split(/[/\\]/).pop()?.replace(/\.xopp$/i, '') || '';
@@ -698,7 +672,7 @@ export function criarLateral(deps) {
         const recorte = ehObjetoLateral(item.recorte) ? item.recorte : {};
         const numeros = [recorte.x, recorte.y, recorte.largura, recorte.altura].map((valor) => Number(valor));
         if (numeros.some((numero) => !Number.isFinite(numero) || numero <= 0)) {
-          throw Error(t('err.sidechat.notebookRecorte', {received: JSON.stringify(item.recorte)?.slice(0, 200)}));
+          throw Error(mensagemTutor('err.sidechat.notebookRecorte', {received: JSON.stringify(item.recorte)?.slice(0, 200)}));
         }
         linhas.push(t('sidechatctx.notebookExcerpt', {
           name: nome, page: String(page), path: caminho,
@@ -722,19 +696,19 @@ export function criarLateral(deps) {
     const generation = entrada.generation;
     const vivo = () => entrada.generation === generation && entradas.get(descritor.id) === entrada;
     const interrompido = (/** @type {boolean} */ anexada) => ({
-      sent: false, retryable: false, uncertain: true, appended: anexada, error: t('err.sidechat.interrupted'),
+      sent: false, retryable: false, uncertain: true, appended: anexada, error: mensagemTutor('err.sidechat.interrupted'),
     });
     const imagens = imagensAnexadas(input?.images);
     if (typeof input?.text !== 'string' || (!input.text.trim() && !imagens.length)) throw Error('Mensagem inválida.');
-    if (input.text.length > MAX_RASCUNHO) throw Error(t('err.sidechat.tooLong'));
+    if (input.text.length > MAX_RASCUNHO) throw Error(mensagemTutor('err.sidechat.tooLong'));
     const nota = notaDeCadernos(input.notebooks);
     if (entrada.warming) await entrada.warming.catch(() => {});
     if (!vivo()) return interrompido(false);
     if (descritor.delivery?.status === 'transmitting') {
-      return {sent: false, retryable: true, error: t('err.sidechat.pending')};
+      return {sent: false, retryable: true, error: mensagemTutor('err.sidechat.pending')};
     }
     if (entregaIncerta(entrada, descritor)) {
-      return {sent: false, retryable: false, uncertain: true, appended: false, error: t('err.sidechat.uncertain')};
+      return {sent: false, retryable: false, uncertain: true, appended: false, error: mensagemTutor('err.sidechat.uncertain')};
     }
     try {
       await garantirCanal(entrada);
@@ -744,10 +718,10 @@ export function criarLateral(deps) {
     }
     if (!vivo()) return interrompido(false);
     if (entregaIncerta(entrada, descritor)) {
-      return {sent: false, retryable: false, uncertain: true, appended: false, error: t('err.sidechat.uncertain')};
+      return {sent: false, retryable: false, uncertain: true, appended: false, error: mensagemTutor('err.sidechat.uncertain')};
     }
-    if (!podeEnviarLateral(tradutorLateral.ocupado(), descritor.delivery?.status === 'transmitting')) {
-      return {sent: false, retryable: true, error: t('err.sidechat.waitTurn')};
+    if (!podeEnviarLateral(tradutorLateral.ocupado(), descritor.delivery?.status === 'transmitting' || entrada.configurando === true)) {
+      return {sent: false, retryable: true, error: mensagemTutor('err.sidechat.waitTurn')};
     }
     const contexto = descritor.context;
     const incluirContexto = opcoes.cartao !== true && !!contexto?.digest
@@ -849,7 +823,7 @@ export function criarLateral(deps) {
     sidechatOpen: async (input = {}) => {
       if (!ehObjetoLateral(input)) throw Error('Pedido inválido.');
       if (input.fresh !== undefined && typeof input.fresh !== 'boolean') throw Error('Pedido inválido.');
-      refsLimpasLateral(input.refs, t);
+      refsLimpasLateral(input.refs);
       const ctx = deps.sessaoPrincipal();
       /* Lateral histórico da conversa legada aberta: o painel mostra o
          descritor da 1.5.3 em leitura mesmo desligado (a leitura fiel do
@@ -881,15 +855,15 @@ export function criarLateral(deps) {
         }
       }
       const snap = await snapshotOuFalha(input.refs);
-      if (snap.mainSession !== ctx.path) throw Error(t('err.sidechat.mainChanged'));
+      if (snap.mainSession !== ctx.path) throw Error(mensagemTutor('err.sidechat.mainChanged'));
       const descritor = {
         schemaVersion: 1, id: `sc-${uuid()}`, engine: 'opencode',
         courseId: ctx.courseId, mainSession: ctx.path,
         createdAt: agora(), updatedAt: agora(), draft: '', messages: [], delivery: null,
         context: snap, contextDeliveredKey: '', serverId: null, model: deps.modeloPrincipal(),
       };
-      if (!ID_LATERAL_RE.test(descritor.id)) throw Error(t('err.sidechat.createFail'));
-      if (!loja) throw Error(t('err.sidechat.createFail'));
+      if (!ID_LATERAL_RE.test(descritor.id)) throw Error(mensagemTutor('err.sidechat.createFail'));
+      if (!loja) throw Error(mensagemTutor('err.sidechat.createFail'));
       loja.descriptors[descritor.id] = descritor;
       loja.mapping[ctx.path] = descritor.id;
       await gravarLoja();
@@ -969,23 +943,57 @@ export function criarLateral(deps) {
     },
     sidechatSetModel: async (input = {}) => {
       if (!deps.tutorLigado()) return deps.stubNomeado('sidechatSetModel')(input);
+      if (!ehObjetoLateral(input)) throw Error('Pedido inválido.');
       const entrada = await resolverEntrada(input);
-      if (entrada.descriptor.legado === true) throw Error('Chat lateral legado somente leitura.');
-      /** @type {string} */
-      let modelo = '';
-      if (typeof input.model === 'string') modelo = umaLinhaLateral(input.model).slice(0, 128);
-      else if (ehObjetoLateral(input.model)) {
-        const idModelo = umaLinhaLateral(input.model.id).slice(0, 128);
-        const provedor = umaLinhaLateral(input.model.provider).slice(0, 64);
-        modelo = idModelo ? (provedor ? `${provedor}/${idModelo}` : idModelo) : '';
-      }
-      if (!modelo && input.model !== null && input.model !== undefined) throw Error(t('err.model.notInTutor'));
-      if (entregaIncerta(entrada, entrada.descriptor)) throw Error(t('err.sidechat.uncertain'));
+      const descritor = entrada.descriptor;
+      if (descritor.legado === true) throw Error('Chat lateral legado somente leitura.');
+      /* `sidechat-manager.cjs:675-685` fiel: resolve → modelo objeto →
+         incerta → sobe o canal → ocupado → `channel.setModel` (o
+         `set_controls` de `sidechat-engine.cjs:98-104`/`service.cjs:329-343`). */
+      if (!ehObjetoLateral(input.model)) throw Error(mensagemTutor('err.model.notInTutor'));
+      if (entregaIncerta(entrada, descritor)) throw Error(mensagemTutor('err.sidechat.uncertain'));
       await garantirCanal(entrada);
-      if (tradutorLateral.ocupado()) throw Error(t('err.sidechat.waitTurn'));
-      entrada.descriptor.model = modelo || null;
-      await salvarDescritor(entrada.descriptor);
-      deps.registrarReal('sidechatSetModel', `modelo do lateral = ${modelo || '(padrão)'}`);
+      if (tradutorLateral.ocupado() || descritor.delivery?.status === 'transmitting' || entrada.configurando === true) {
+        throw Error(mensagemTutor('err.sidechat.waitTurn'));
+      }
+      if (entregaIncerta(entrada, descritor)) throw Error(mensagemTutor('opencode.svc.waitTurn'));
+      const atual = {model: typeof descritor.model === 'string' && descritor.model ? descritor.model : null, effort: null};
+      const proxima = selecaoDeMudanca(atual, {model: input.model});
+      if (!proxima.ok) throw Object.assign(Error(mensagemTutor('err.model.notInTutor')), {notSent: true});
+      entrada.configurando = true;
+      try {
+        /* `opencode-adapter-controls.mts:214-229` + `opencode-controls.cjs:52-78,170-178`
+           fiéis: catálogo do canal na primeira troca, escolha conferida
+           contra ele, POST /model na sessão do lateral, seleção gravada no
+           descritor só depois do aceite. */
+        const visto = Array.isArray(entrada.catalogoModelos) ? entrada.catalogoModelos : [];
+        if (!(visto.length > 0 && entrada.modeloAplicado)) entrada.catalogoModelos = await carregarCatalogoLateral();
+        const catalogo = visto.length > 0 ? visto : entrada.catalogoModelos;
+        const escolha = proxima.selection;
+        const compilada = compilarSelecao(escolha, catalogo);
+        if (!compilada.ok) {
+          const modelo = String(escolha.model || '').trim().slice(0, 400);
+          const esforco = String(escolha.effort || '').trim().slice(0, 24);
+          const chave = compilada.reason === 'model_unknown' || compilada.reason === 'model_invalid'
+            ? 'opencode.controls.modelUnavailable' : 'opencode.controls.effortUnsupported';
+          throw Object.assign(Error(mensagemTutor(chave, {model: modelo, effort: esforco})), {
+            notSent: true, reason: compilada.reason,
+          });
+        }
+        const resposta = await deps.tutorHttp('POST',
+          `/api/session/${encodeURIComponent(descritor.serverId)}/model`, {model: compilada.ref});
+        if (!resposta || resposta.status < 200 || resposta.status >= 300) {
+          throw Object.assign(Error(mensagemTutor('err.opencode.modelRefused', {
+            model: `${compilada.ref.providerID}/${compilada.ref.id}`,
+          })), {notSent: true, status: resposta?.status});
+        }
+        descritor.model = compilada.model;
+        entrada.modeloAplicado = true;
+        await salvarDescritor(descritor);
+      } finally {
+        entrada.configurando = false;
+      }
+      deps.registrarReal('sidechatSetModel', `modelo do lateral = ${descritor.model || '(padrão)'}`);
       return payloadPara(entrada);
     },
     sidechatContext: async (input = {}) => {
@@ -1033,8 +1041,8 @@ export function criarLateral(deps) {
         || resposta.id.length > MAX_ID_MENSAGEM) {
         throw Error('Resposta inválida.');
       }
-      if (!entrada.channelReady) throw Error(t('err.sidechat.noPending'));
-      if (!entrada.pending.has(resposta.id)) throw Error(t('err.sidechat.noDialog'));
+      if (!entrada.channelReady) throw Error(mensagemTutor('err.sidechat.noPending'));
+      if (!entrada.pending.has(resposta.id)) throw Error(mensagemTutor('err.sidechat.noDialog'));
       entrada.pending.delete(resposta.id);
       const decisao = resposta.cancelled === true ? 'reject' : 'once';
       /** @type {any} */
@@ -1046,7 +1054,7 @@ export function criarLateral(deps) {
           `/api/session/${encodeURIComponent(entrada.descriptor.serverId)}/permission/${encodeURIComponent(resposta.id)}/reply`,
           {reply: decisao === 'reject' ? 'deny' : 'allow'}).catch(() => null);
       }
-      if (!retorno || retorno.status >= 400) throw Error(t('err.dialog.notAccepted'));
+      if (!retorno || retorno.status >= 400) throw Error(mensagemTutor('err.dialog.notAccepted'));
       deps.registrarReal('sidechatRespond', `resposta ${resposta.id} ao canal lateral`);
       return {ok: true};
     },

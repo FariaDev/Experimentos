@@ -162,6 +162,7 @@ const chamadasTutor = [];
 
 const MODELOS_HTTP = {data: [
   {id: 'deepseek-v4.1-flash-free', providerID: 'opencode', name: 'DeepSeek V4.1 Flash Free', capabilities: {input: ['text', 'image']}, variants: [{id: 'low'}], cost: [{input: 0, output: 0}], limit: {context: 200000}},
+  {id: 'm2', providerID: 'opencode', name: 'Modelo 2', capabilities: {input: ['text']}, variants: [], cost: [{input: 1, output: 1}], limit: {context: 200000}},
 ]};
 
 /**
@@ -368,6 +369,8 @@ async function montarLateralDireto(opcoes = {}) {
         return sessoes.has(idSessao) ? {status: 200, payload: {data: {id: idSessao}}} : {status: 404, payload: null};
       }
       if (metodo === 'POST' && rota === '/api/session') { sessoes.add(String(corpo?.id)); return {status: 200, payload: {data: {id: corpo?.id}}}; }
+      if (metodo === 'GET' && rota === '/api/model') return {status: 200, payload: MODELOS_HTTP};
+      if (metodo === 'POST' && rota.endsWith('/model')) return {status: 204, payload: null};
       if (metodo === 'POST' && rota.endsWith('/prompt')) return {status: 200, payload: {id: corpo.id, type: 'user'}};
       return {status: 200, payload: {}};
     },
