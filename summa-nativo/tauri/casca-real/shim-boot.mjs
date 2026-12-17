@@ -5583,14 +5583,17 @@ function backupPreguicoso() {
           if (lido?.estadoJson) {
             const salvo = JSON.parse(lido.estadoJson);
             if (salvo && typeof salvo === 'object') {
-              estadoEmMemoria = {...estadoSintetico(), ...salvo};
-              estadoEmMemoria.studyPlan = sanitizeStudyPlan(estadoEmMemoria.studyPlan);
+              /* O `afterRestore` fiel (`main.cjs:274`) repete o saneador da
+                 carga sobre o estado restaurado; aqui é o mesmo
+                 `normalizarEstadoCarregado` do `init`. */
+              const carregado = normalizarEstadoCarregado(salvo, {plataforma: plataformaAtual()});
+              estadoEmMemoria = {...estadoSintetico(), ...carregado};
               const cursoSalvo = salvo.courseId || salvo.activeCourseId;
               if (cursoSalvo) estadoEmMemoria.courseId = estadoEmMemoria.activeCourseId = cursoSalvo;
               livreSessoes.restaurar(estadoEmMemoria.free);
               if (cursoSalvo === ID_LIVRE && salvo.ggbBase64 === undefined) {
                 const ativo = livreSessoes.ativo();
-                const construcao = ativo && salvo.free?.sessions?.[ativo.id]?.ggbBase64;
+                const construcao = ativo && carregado.free?.sessions?.[ativo.id]?.ggbBase64;
                 if (typeof construcao === 'string') estadoEmMemoria.ggbBase64 = construcao;
               }
             }
