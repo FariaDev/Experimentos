@@ -576,16 +576,16 @@ test('recentes e favoritos do seletor voltam no estado do connect/settings segui
      `loadModelRecents(undefined)` zera a lista em memória e a seção
      Recentes nunca renderiza no porte. */
   await desk.save({
-    modelRecents: {opencode: ['opencode/gpt-5.5']},
-    modelFavorites: {opencode: ['opencode/deepseek-v4.1-flash-free']},
+    modelRecents: {opencode: [['opencode', 'gpt-5.5']]},
+    modelFavorites: {opencode: [['opencode', 'deepseek-v4.1-flash-free']]},
     modelLast: {provider: 'opencode', id: 'gpt-5.5', effort: ''},
   });
   const conectado = await desk.connect('identidade-recentes');
-  assert.deepEqual(conectado.state.modelRecents, {opencode: ['opencode/gpt-5.5']});
-  assert.deepEqual(conectado.state.modelFavorites, {opencode: ['opencode/deepseek-v4.1-flash-free']});
+  assert.deepEqual(conectado.state.modelRecents, {opencode: [['opencode', 'gpt-5.5']]});
+  assert.deepEqual(conectado.state.modelFavorites, {opencode: [['opencode', 'deepseek-v4.1-flash-free']]});
   assert.deepEqual(conectado.state.modelLast, {provider: 'opencode', id: 'gpt-5.5', effort: ''});
   const atualizado = await desk.settings({});
-  assert.deepEqual(atualizado.state.modelRecents, {opencode: ['opencode/gpt-5.5']});
+  assert.deepEqual(atualizado.state.modelRecents, {opencode: [['opencode', 'gpt-5.5']]});
 });
 
 test('provedores: com o serve respondendo, a lista e a curada da fiel mesmo sem ponte ligada', async () => {
