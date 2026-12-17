@@ -1914,6 +1914,7 @@ pub fn run() {
             conversas::casca_conversa_gravar,
             conversas::casca_conversa_turno_remover,
             anexos_conversa::casca_conversa_anexo_gravar,
+            anexos_conversa::casca_conversa_remover,
             lateral::casca_lateral_listar,
             lateral::casca_lateral_ler,
             lateral::casca_lateral_gravar,

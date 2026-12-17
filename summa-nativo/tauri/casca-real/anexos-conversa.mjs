@@ -194,3 +194,24 @@ export function previaDaConversaNativa(mensagens, previaAtual) {
   const parte = Array.isArray(primeira?.content) ? primeira.content.find((item) => item?.type === 'text') : null;
   return parte && typeof parte === 'object' && 'text' in parte ? String(parte.text).slice(0, 160) : '';
 }
+
+const CONVERSA_NOME_RE = /^(?:opencode|claude)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.json$/;
+const CONVERSA_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * `removeConversation` fiel (`conversation-attachments.cjs:274-296`, exposto
+ * como `conversations.removeNativeConversation`): apaga o descritor, o sidecar
+ * `.turn` e a pasta de anexos DAQUELA conversa via comando Rust, que só apaga
+ * dentro de `conversations/` e de `conversations/attachments/<id>/`. Nome fora
+ * de `<engine>-<uuid>.json` é recusado antes de virar caminho.
+ * @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
+ * @param {unknown} idOuNome UUID ou `<engine>-<uuid>.json`
+ * @returns {Promise<{descriptor: boolean, attachments: boolean}>}
+ */
+export async function removerConversaNativa(invoke, idOuNome) {
+  const nome = typeof idOuNome === 'string' && CONVERSA_UUID_RE.test(idOuNome) ? `opencode-${idOuNome}.json` : idOuNome;
+  if (typeof nome !== 'string' || !CONVERSA_NOME_RE.test(nome)) {
+    throw Error(`conversa nativa: recebido ${JSON.stringify(idOuNome)}; esperado UUID ou (opencode|claude)-<uuid>.json.`);
+  }
+  return await invoke('casca_conversa_remover', {nome});
+}

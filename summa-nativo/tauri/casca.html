@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ttmydPHpg/N+wrNTAF69iu4iUk4lsgHR1q6IF7Dv/t4=' 'wasm-unsafe-eval' 'sha256-ttmydPHpg/N+wrNTAF69iu4iUk4lsgHR1q6IF7Dv/t4=' 'sha256-ttmydPHpg/N+wrNTAF69iu4iUk4lsgHR1q6IF7Dv/t4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-mPrDSSlv6p8W3ZTza0Vrpq7m8ofhKk1zCQ8qBmL0HOw=' 'wasm-unsafe-eval' 'sha256-mPrDSSlv6p8W3ZTza0Vrpq7m8ofhKk1zCQ8qBmL0HOw=' 'sha256-mPrDSSlv6p8W3ZTza0Vrpq7m8ofhKk1zCQ8qBmL0HOw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -16659,6 +16659,27 @@ function previaDaConversaNativa(mensagens, previaAtual) {
   return parte && typeof parte === 'object' && 'text' in parte ? String(parte.text).slice(0, 160) : '';
 }
 
+const CONVERSA_NOME_RE = /^(?:opencode|claude)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.json$/;
+const CONVERSA_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * `removeConversation` fiel (`conversation-attachments.cjs:274-296`, exposto
+ * como `conversations.removeNativeConversation`): apaga o descritor, o sidecar
+ * `.turn` e a pasta de anexos DAQUELA conversa via comando Rust, que só apaga
+ * dentro de `conversations/` e de `conversations/attachments/<id>/`. Nome fora
+ * de `<engine>-<uuid>.json` é recusado antes de virar caminho.
+ * @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
+ * @param {unknown} idOuNome UUID ou `<engine>-<uuid>.json`
+ * @returns {Promise<{descriptor: boolean, attachments: boolean}>}
+ */
+async function removerConversaNativa(invoke, idOuNome) {
+  const nome = typeof idOuNome === 'string' && CONVERSA_UUID_RE.test(idOuNome) ? `opencode-${idOuNome}.json` : idOuNome;
+  if (typeof nome !== 'string' || !CONVERSA_NOME_RE.test(nome)) {
+    throw Error(`conversa nativa: recebido ${JSON.stringify(idOuNome)}; esperado UUID ou (opencode|claude)-<uuid>.json.`);
+  }
+  return await invoke('casca_conversa_remover', {nome});
+}
+
 /* Sidecar `<descritor>.turn` da fiel 1.5.3 (`conversation-turn.cjs`): metadados do turno em
    arquivo próprio (3 MiB, pendingMessages só do aluno), fora do descritor; lê/grava por
    `casca_conversa_ler`/`gravar` com `<descritor>.turn` e remove por comando próprio. */
@@ -16855,7 +16876,7 @@ async function anexarMensagemPendenteTurno(invoke, nome, mensagem) {
    `casca_conversa_ler`/`casca_conversa_gravar` (Rust grava atômico, JSON
    válido, teto 13 MiB e nome fechado; aqui o texto é `JSON.stringify` sem
    newline, como `writeJsonAtomic`/`createNativeConversation`). */
-
+{removerConversaNativa};
 const LOJA_CONVERSA_SCHEMA = 1;
 const LOJA_CONVERSA_MAX_BYTES = 13 * 1024 * 1024;
 const LOJA_CONVERSA_NOME_RE = /^(opencode|claude)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/;
@@ -18093,7 +18114,10 @@ function criarLateral(deps) {
       : (ehUuidConversa(descritor.registroId) ? descritor.registroId : uuidDeterministicoDe(String(descritor.id || 'lateral')));
     const nativo = nativoDeLateralAntigo(descritor, nativeId, agora());
     const nome = nomeDescritorNativo(nativeId, 'opencode');
-    if (Array.isArray(nativo.messages)) nativo.messages = await externalizarMensagensDaConversa(deps.invoke, nome, nativo.messages);
+    if (Array.isArray(nativo.messages)) {
+      nativo.importedPrefixLength = 0;
+      nativo.messages = await externalizarMensagensDaConversa(deps.invoke, nome, nativo.messages);
+    }
     let caminho = '';
     try {
       const gravado = await deps.invoke('casca_conversa_gravar', {nome, texto: JSON.stringify(nativo)});
@@ -18282,7 +18306,10 @@ function criarLateral(deps) {
       nativo.nativeEstablished = descritorLegado.retomadaLegada?.nativeEstablished !== undefined
         ? descritorLegado.retomadaLegada.nativeEstablished === true
         : Boolean(sessionId);
-      if (mensagens.length) nativo.messages = await externalizarMensagensDaConversa(deps.invoke, nome, mensagens);
+      if (mensagens.length) {
+        nativo.importedPrefixLength = 0;
+        nativo.messages = await externalizarMensagensDaConversa(deps.invoke, nome, mensagens);
+      }
       caminho = String(await deps.invoke('casca_conversa_gravar', {nome, texto: JSON.stringify(nativo)}));
       if (!caminho) throw Error(t('err.sidechat.createFail'));
     }

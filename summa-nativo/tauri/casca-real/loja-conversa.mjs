@@ -6,10 +6,10 @@
    `casca_conversa_ler`/`casca_conversa_gravar` (Rust grava atômico, JSON
    válido, teto 13 MiB e nome fechado; aqui o texto é `JSON.stringify` sem
    newline, como `writeJsonAtomic`/`createNativeConversation`). */
-
 import {ehUuidConversa, nomeDescritorNativo} from './conversa-lateral.mjs';
 import {MAX_FERRAMENTA, MAX_IMAGEM_BYTES, MAX_IMAGEM_CHARS, MAX_MODELO, MAX_PARTES, MAX_TEXTO} from './leitor-mensagens.mjs';
-import {prepararPatchComAnexos} from './anexos-conversa.mjs';
+import {prepararPatchComAnexos, removerConversaNativa} from './anexos-conversa.mjs';
+export {removerConversaNativa};
 import {atualizarMarcaTurno, normalizarMarcasTurno, podarMarcasTurno} from './marcas-turno.mjs';
 import {
   TURNO_LADO_MAX_ENTREGA_ID, entregaLadoValida, turnosLadoValidos, lerLadoTurno,

@@ -346,7 +346,10 @@ export function criarLateral(deps) {
       : (ehUuidConversa(descritor.registroId) ? descritor.registroId : uuidDeterministicoDe(String(descritor.id || 'lateral')));
     const nativo = nativoDeLateralAntigo(descritor, nativeId, agora());
     const nome = nomeDescritorNativo(nativeId, 'opencode');
-    if (Array.isArray(nativo.messages)) nativo.messages = await externalizarMensagensDaConversa(deps.invoke, nome, nativo.messages);
+    if (Array.isArray(nativo.messages)) {
+      nativo.importedPrefixLength = 0;
+      nativo.messages = await externalizarMensagensDaConversa(deps.invoke, nome, nativo.messages);
+    }
     let caminho = '';
     try {
       const gravado = await deps.invoke('casca_conversa_gravar', {nome, texto: JSON.stringify(nativo)});
@@ -535,7 +538,10 @@ export function criarLateral(deps) {
       nativo.nativeEstablished = descritorLegado.retomadaLegada?.nativeEstablished !== undefined
         ? descritorLegado.retomadaLegada.nativeEstablished === true
         : Boolean(sessionId);
-      if (mensagens.length) nativo.messages = await externalizarMensagensDaConversa(deps.invoke, nome, mensagens);
+      if (mensagens.length) {
+        nativo.importedPrefixLength = 0;
+        nativo.messages = await externalizarMensagensDaConversa(deps.invoke, nome, mensagens);
+      }
       caminho = String(await deps.invoke('casca_conversa_gravar', {nome, texto: JSON.stringify(nativo)}));
       if (!caminho) throw Error(t('err.sidechat.createFail'));
     }
