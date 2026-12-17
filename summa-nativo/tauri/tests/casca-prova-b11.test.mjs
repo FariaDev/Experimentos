@@ -88,7 +88,7 @@ function criarMundoIntegracao() {
 test('B8#10: sessão com roundExamId abre a rodada, gera itens do tutor, captura e corrige', async () => {
   const mundo = criarMundoIntegracao();
   const dados = await mundo.tutor.newSession({roundExamId: 'prova-1'});
-  assert.match(dados.session, /^tutor\/ses_local_/);
+  assert.match(dados.session, /^tutor\/[0-9a-f-]{36}$/, 'sessão = tutor/<UUID do descritor>');
   assert.notEqual(mundo.sessao(), 'ses-antiga');
   assert.ok(mundo.posts.includes('POST /api/session'));
 

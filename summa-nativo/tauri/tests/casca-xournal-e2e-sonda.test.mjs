@@ -132,7 +132,10 @@ test('connect simultâneo compartilha o voo: uma sessão só, mesmo conversation
   const [um, dois] = await Promise.all([metodos.connect(), metodos.connect()]);
   assert.equal(criadas.length, 1, 'dois connects simultâneos fazem um único POST /api/session');
   assert.equal(um.session, dois.session, 'os dois callers recebem a mesma sessão');
-  assert.equal(um.session, 'tutor/ses_conc_1');
-  assert.deepEqual(trocas, ['ses_conc_1'], 'a sessão corrente dos eventos é a mesma do renderer');
-  assert.equal(JSON.parse(lojaJson).sessions.length, 1, 'a loja guarda uma sessão só');
+  const sessaoId = um.session.slice('tutor/'.length);
+  assert.match(sessaoId, /^[0-9a-f-]{36}$/, 'sessão = tutor/<UUID do descritor>');
+  assert.deepEqual(trocas, [sessaoId], 'a sessão corrente dos eventos é a mesma do renderer');
+  const lojaFinal = JSON.parse(lojaJson);
+  assert.equal(lojaFinal.sessions.length, 1, 'a loja guarda uma sessão só');
+  assert.equal(lojaFinal.sessions[0].nativeSessionId, 'ses_conc_1', 'o ses_ do servidor fica em nativeSessionId');
 });

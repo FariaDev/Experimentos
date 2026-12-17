@@ -262,7 +262,9 @@ test('abrir o lateral legado retomável adota na loja própria com o ses_ do nat
   const loja = JSON.parse(estudoVirtual.get('sidechats.json') || '{}');
   const adotado = loja.descriptors?.[SC1];
   assert.ok(adotado, 'descritor adotado mora em sidechats.json');
-  assert.equal(adotado.serverId, SES_LATERAL);
+  assert.equal(adotado.nativeId, U_SL, 'nativeId = record.id UUID do descritor nativo da fiel');
+  assert.equal(adotado.nativeSessionId, SES_LATERAL, 'o ses_ do nativo fica em nativeSessionId');
+  assert.equal(Object.hasOwn(adotado, 'serverId'), false);
   assert.equal(adotado.legado, undefined, 'adotado não é mais somente-leitura');
   assert.equal(adotado.legadoRaiz, `legado:${arqNat1}`);
   assert.equal(loja.mapping?.[`legado:${arqMain}`], SC1);
@@ -309,9 +311,10 @@ test('lateral opencode não estabelecido adota e aquece com ses cunhado', async 
   assert.ok(adotado2, 'lateral não estabelecido adotado na loja própria');
   assert.equal(adotado2.legado, undefined, 'adotado não é somente leitura');
   assert.equal(adotado2.legadoRaiz, `legado:${arqNat2}`);
-  assert.match(String(adotado2.serverId), /^ses_side_\d+$/, 'ses cunhado no padrão do lateral próprio');
-  assert.ok(servidorSessoes.has(adotado2.serverId), 'sessão cunhada criada no servidor do porte');
-  assert.ok(chamadasTutor.some((c) => c.metodo === 'POST' && c.rota === '/api/session' && c.corpo?.id === adotado2.serverId),
+  assert.equal(adotado2.nativeId, U_SL2, 'nativeId = record.id UUID do descritor nativo não estabelecido');
+  assert.match(String(adotado2.nativeSessionId), /^ses_side_\d+$/, 'ses cunhado no padrão do lateral próprio');
+  assert.ok(servidorSessoes.has(adotado2.nativeSessionId), 'sessão cunhada criada no servidor do porte');
+  assert.ok(chamadasTutor.some((c) => c.metodo === 'POST' && c.rota === '/api/session' && c.corpo?.id === adotado2.nativeSessionId),
     'POST /api/session com o id cunhado');
   assert.deepEqual(hashLegado(), hashesAntes, 'arquivos legados byte a byte intactos');
 });
@@ -429,7 +432,8 @@ test('adotado: turno SSE entra no histórico e persiste; salvar e modelo funcion
   loja = JSON.parse(arquivos.get('sidechats.json') || '{}');
   assert.equal(loja.descriptors?.[SC1]?.draft, 'rascunho novo');
   assert.equal(loja.descriptors?.[SC1]?.model, 'opencode/m2');
-  assert.equal(loja.descriptors?.[SC1]?.serverId, SES_LATERAL, 'vínculo com o ses_ legado mantido');
+  assert.equal(loja.descriptors?.[SC1]?.nativeSessionId, SES_LATERAL, 'vínculo com o ses_ legado mantido em nativeSessionId');
+  assert.equal(Object.hasOwn(loja.descriptors?.[SC1] || {}, 'serverId'), false);
 });
 
 test('adotado sem ses_: prompt cunha o id na loja, turno persiste e assenta', async () => {
@@ -443,7 +447,7 @@ test('adotado sem ses_: prompt cunha o id na loja, turno persiste e assenta', as
   const envio = await lateral.metodos.sidechatPrompt({id: SC2, text: 'continua?'});
   assert.equal(envio.sent, true, `turno aceito no lateral não estabelecido: ${JSON.stringify(envio)}`);
   const lojaAntesDoAssentamento = JSON.parse(arquivos.get('sidechats.json') || '{}');
-  const serverId = String(lojaAntesDoAssentamento.descriptors?.[SC2]?.serverId || '');
+  const serverId = String(lojaAntesDoAssentamento.descriptors?.[SC2]?.nativeSessionId || '');
   assert.match(serverId, /^ses_side_\d+$/, 'id cunhado na loja própria do lateral');
   assert.ok(http.some((c) => c.metodo === 'POST' && c.rota === '/api/session' && c.corpo?.id === serverId),
     'POST /api/session criou a sessão cunhada');
@@ -458,6 +462,6 @@ test('adotado sem ses_: prompt cunha o id na loja, turno persiste e assenta', as
     ['pergunta sem resposta', 'continua?', 'Resposta do lateral não estabelecido.']);
   const loja = JSON.parse(arquivos.get('sidechats.json') || '{}');
   assert.equal(loja.descriptors?.[SC2]?.messages?.length, 3, 'antigo + turno assentado na loja própria');
-  assert.equal(loja.descriptors?.[SC2]?.serverId, serverId, 'vínculo cunhado mantido');
+  assert.equal(loja.descriptors?.[SC2]?.nativeSessionId, serverId, 'vínculo cunhado mantido');
   assert.equal(loja.descriptors?.[SC2]?.legadoRaiz, `legado:${arqNat2}`);
 });

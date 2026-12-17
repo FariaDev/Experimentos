@@ -225,7 +225,7 @@ const postsDeSessao = () => chamadasTutor.filter((c) => c.metodo === 'POST' && p
 /** @returns {{counter: number, current: string, sessions: Array<Record<string, any>>}} */
 const lojaTutor = () => JSON.parse(estudo.get('tutor-sessoes.json') || '{}');
 /** @param {Record<string, any>} registro @returns {string} */
-const pastaDoRegistro = (registro) => path.join(RAIZ_WORKSPACES, String(registro.registroId || registro.id));
+const pastaDoRegistro = (registro) => path.join(RAIZ_WORKSPACES, String(registro.id));
 /** @param {string} pasta @returns {Array<{metodo: string, rota: string, corpo: any}>} */
 const putsMcpDaPasta = (pasta) => chamadasTutor.filter((c) => c.metodo === 'PUT'
   && partesDaRota(c.rota).caminho === '/api/experimental/mcp/mesa' && partesDaRota(c.rota).pasta === pasta);
@@ -258,7 +258,8 @@ test('nova conversa registra o MCP mesa com a pasta da conversa antes do POST /a
   const loja = lojaTutor();
   assert.equal(loja.sessions.length, 1);
   const registro = loja.sessions[0];
-  assert.match(registro.registroId, UUID_RE);
+  assert.match(registro.id, UUID_RE);
+  assert.match(registro.nativeSessionId, /^ses_/, 'o ses_ do servidor fica à parte em nativeSessionId');
   const pasta = pastaDoRegistro(registro);
   assert.equal(carga.session, `tutor/${registro.id}`);
   assert.ok(registrosMcp.some((r) => r.pasta === pasta), `casca_mesa_registro recebeu a pasta da conversa ${pasta}`);
@@ -332,7 +333,7 @@ test('chat lateral registra e consulta o MCP na pasta própria do lateral', asyn
   const lateral = await desk.sidechatOpen({fresh: true});
   const id = String(lateral.id);
   assert.deepEqual(await desk.sidechatWarm({id}), {warmed: true});
-  const pasta = path.join(RAIZ_WORKSPACES, id);
+  const pasta = path.join(RAIZ_WORKSPACES, String(JSON.parse(estudo.get('sidechats.json') || '{}').descriptors?.[id]?.nativeId));
   assert.ok(putsMcpDaPasta(pasta).length >= 1, `lateral registrou o MCP na própria pasta ${pasta}`);
   putsMcpDaPasta(pasta).forEach((c) => conferirConfigMcpFiel(c.corpo?.config));
   assert.equal(mcpPorPasta.has(pasta), true);
@@ -460,7 +461,7 @@ test('MCP failed no envio: o prompt do tutor leva a nota fiel do catálogo; cone
   const pasta = pastaDoRegistro(registro);
   mcpSempreFalhoPorPasta.add(pasta);
   await desk.prompt({text: 'pergunta com MCP indisponível'});
-  const comFalha = instrucaoDaSessao(String(registro.id));
+  const comFalha = instrucaoDaSessao(String(registro.nativeSessionId));
   assert.ok(comFalha.startsWith(ABERTURA_PROMPT_TUTOR), 'o canal de instruções recebeu o prompt base do tutor');
   assert.ok(comFalha.endsWith(`\n\n${NOTA_MCP_INDISPONIVEL}`), 'MCP failed: o prompt enviado termina com a nota fiel');
   assert.equal(comFalha.includes(NOTA_MCP_INDISPONIVEL), true, 'a nota é a de opencode.mcp.unavailableTutor do catálogo fiel');
@@ -469,9 +470,9 @@ test('MCP failed no envio: o prompt do tutor leva a nota fiel do catálogo; cone
   mcpSempreFalhoPorPasta.delete(pasta);
   const antesRecuperado = instrucoesPublicadas.length;
   await desk.prompt({text: 'pergunta com MCP de volta'});
-  const republicadas = instrucoesPublicadas.slice(antesRecuperado).filter((i) => i.sessao === String(registro.id));
+  const republicadas = instrucoesPublicadas.slice(antesRecuperado).filter((i) => i.sessao === String(registro.nativeSessionId));
   assert.ok(republicadas.length >= 1, 'ao voltar a conectar, o prompt é republicado');
-  const semFalha = instrucaoDaSessao(String(registro.id));
+  const semFalha = instrucaoDaSessao(String(registro.nativeSessionId));
   assert.equal(semFalha.startsWith(ABERTURA_PROMPT_TUTOR), true);
   assert.equal(semFalha.includes(NOTA_MCP_INDISPONIVEL), false, 'MCP connected: o prompt enviado fica sem a nota');
 });
@@ -488,7 +489,7 @@ test('MCP failed sem canal de instruções: o prefixo do prompt enviado leva a n
     await desk.prompt({text: 'pergunta sem canal'});
     await dormir(250);
     const corpoFalha = chamadasTutor.slice(antesFalha)
-      .find((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho === `/api/session/${encodeURIComponent(String(registro.id))}/prompt`)?.corpo?.text || '';
+      .find((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho === `/api/session/${encodeURIComponent(String(registro.nativeSessionId))}/prompt`)?.corpo?.text || '';
     assert.ok(String(corpoFalha).includes(ABERTURA_PROMPT_TUTOR), 'o prefixo traz o prompt base do tutor');
     assert.ok(String(corpoFalha).includes(NOTA_MCP_INDISPONIVEL), 'MCP failed sem canal: o prompt enviado contém a nota fiel');
     assert.match(String(corpoFalha), /pergunta sem canal$/);
@@ -499,7 +500,7 @@ test('MCP failed sem canal de instruções: o prefixo do prompt enviado leva a n
     await desk.prompt({text: 'pergunta conectada sem canal'});
     await dormir(250);
     const corpoOk = chamadasTutor.slice(antesOk)
-      .find((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho === `/api/session/${encodeURIComponent(String(registroOk.id))}/prompt`)?.corpo?.text || '';
+      .find((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho === `/api/session/${encodeURIComponent(String(registroOk.nativeSessionId))}/prompt`)?.corpo?.text || '';
     assert.ok(String(corpoOk).includes(ABERTURA_PROMPT_TUTOR), 'conectado também leva o prompt base no prefixo');
     assert.equal(String(corpoOk).includes(NOTA_MCP_INDISPONIVEL), false, 'MCP connected sem canal: o prompt enviado fica sem a nota');
   } finally {

@@ -158,7 +158,7 @@ test('R8-popular: connect markeriza a imagem, popula o registro no formato fiel 
   const imagens = partesDeImagem(carga.messages);
   assert.equal(imagens.length, 1);
   const parte = imagens[0];
-  const id = idEsperado(SESSAO, dataUrlDe('imagem-0'));
+  const id = idEsperado(carga.session, dataUrlDe('imagem-0'));
   assert.equal(parte.data, undefined, 'o base64 não atravessa no payload de abertura');
   assert.equal(parte.historyMedia.id, id, 'o id é o sha256(session\\0image\\0dataUrl) fiel');
   assert.match(parte.url, new RegExp(`^mesa-history-media:${id}\\?b=8&m=image%2Fpng$`));

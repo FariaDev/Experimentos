@@ -277,8 +277,11 @@ test('connect devolve estado, modelos, níveis e sessão nos formatos do host re
   assert.ok(resultado.sessions.every((/** @type {{label?: string}} */ s) => !String(s.label || '').includes('fake')));
   assert.ok(resultado.sessions.every((/** @type {Record<string, unknown>} */ s) => !Object.hasOwn(s, 'title')));
   assert.deepEqual(resultado.levels, []); // B.8: sem seleção, sem níveis (chip desligado)
-  assert.equal(resultado.session, 'tutor/ses_local_1'); // B.8: path da sessão, como o host real
-  assert.equal(resultado.sessions[0].path, 'tutor/ses_local_1');
+  const sessao = JSON.parse(estudo.get('tutor-sessoes.json') || '{}').sessions[0];
+  assert.match(String(sessao.id), /^[0-9a-f-]{36}$/);
+  assert.equal(sessao.nativeSessionId, 'ses_local_1');
+  assert.equal(resultado.session, `tutor/${sessao.id}`); // B.8: path da sessão, como o host real
+  assert.equal(resultado.sessions[0].path, `tutor/${sessao.id}`);
   assert.deepEqual(resultado.messages, []);
   assert.equal(resultado.capabilities.contextUsage, true);
   assert.equal(resultado.capabilities.retryLastTurn, true); // B.8 nº 8
@@ -299,7 +302,8 @@ test('prompt aceito abre o turno no ouvinte onEvent e devolve streaming', async 
   assert.deepEqual(retorno, {streaming: true});
   assert.equal(vistos[0]?.type, 'agent_start');
   assert.equal(vistos[0]?.runId, 'tentativa-1');
-  assert.equal(vistos[0]?.conversationId, 'tutor/ses_local_1'); // B.8: id dinâmico da sessão corrente
+  const sessao = JSON.parse(estudo.get('tutor-sessoes.json') || '{}').sessions[0];
+  assert.equal(vistos[0]?.conversationId, `tutor/${sessao.id}`); // B.8: id dinâmico da sessão corrente
   const http = comandosTutor.find(([c, a]) => c === 'casca_tutor_http' && a.rota.endsWith('/prompt'));
   assert.ok(JSON.parse(http[1].corpo).text.includes('Explique.')); // B.8: texto vai dentro do prompt montado
   assert.ok(JSON.parse(http[1].corpo).text.includes('/tmp/x.pdf')); // B.8: refs do PDF entram de verdade no prompt
@@ -394,7 +398,10 @@ test('tutor real sem o fake sobe para listar provedores, envia id e modelo nativ
     assert.ok(chamadas.findIndex(([c]) => c === 'casca_tutor_subir') <
       chamadas.findIndex(([, a]) => a?.rota === '/api/integration'));
     await real.settings({model: 'openai/modelo-local'});
-    assert.equal(JSON.parse(lojaReal).current, primeiraSessao);
+    const lojaSalva = JSON.parse(lojaReal);
+    assert.equal(lojaSalva.sessions[0].nativeSessionId, primeiraSessao, 'o ses_ do servidor fica em nativeSessionId');
+    assert.equal(lojaSalva.current, lojaSalva.sessions[0].id, 'current é o id UUID do descritor');
+    assert.match(lojaSalva.sessions[0].id, /^[0-9a-f-]{36}$/);
     const comecoPrompt = comandosTutor.length;
     assert.equal((await real.prompt({attemptId: 'tentativa-ui', text: 'Teste sintético', model: 'modelo-local'})).streaming, true);
     const prompt = comandosTutor.slice(comecoPrompt).find(([c, a]) => c === 'casca_tutor_http' && a.rota.endsWith('/prompt'));
@@ -405,7 +412,10 @@ test('tutor real sem o fake sobe para listar provedores, envia id e modelo nativ
     await real.abort('tentativa-ui');
     assert.ok(comandosTutor.slice(comecoPrompt).some(([, a]) => a?.metodo === 'POST' && a.rota.endsWith('/interrupt')));
     const nova = await real.newSession();
-    assert.equal(nova.session, 'tutor/ses_abc0123456SegundaSessao');
+    const lojaDepois = JSON.parse(lojaReal);
+    const segunda = lojaDepois.sessions.find((/** @type {any} */ s) => s.nativeSessionId === 'ses_abc0123456SegundaSessao');
+    assert.ok(segunda, 'segunda sessão com o ses_ do servidor em nativeSessionId');
+    assert.equal(nova.session, `tutor/${segunda.id}`);
     assert.equal(criacoes.length, 2);
     assert.ok(criacoes.every((pedido) => pedido.title === 'Summa'), 'título da sessão no servidor = opencode.session.title da fiel ("Summa")');
   } finally {
@@ -447,7 +457,10 @@ test('tutor real não envia turno nem troca de conversa antes de gravar a sessã
     assert.equal(loja, '');
     gravacaoFalha = false;
     assert.equal((await real.prompt({text: 'agora enviar'})).streaming, true);
-    assert.equal(JSON.parse(loja).current, 'ses_servidor3');
+    const lojaSalva = JSON.parse(loja);
+    const sessaoSalva = lojaSalva.sessions.find((/** @type {any} */ s) => s.nativeSessionId === 'ses_servidor3');
+    assert.ok(sessaoSalva, 'o ses_ do servidor fica em nativeSessionId');
+    assert.equal(lojaSalva.current, sessaoSalva.id);
     assert.deepEqual(prompts, ['/api/session/ses_servidor3/prompt']);
   } finally {
     globalThis.__TAURI_INTERNALS__.invoke = anterior;

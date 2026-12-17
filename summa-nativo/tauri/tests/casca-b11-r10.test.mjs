@@ -190,7 +190,7 @@ test('R10 loja de sessões: newSession com a loja falhando conta no watchdog e n
     capasDeSessao: () => [],
   });
   const primeira = await metodos.newSession({});
-  assert.equal(primeira.session, 'tutor/ses_local_1');
+  assert.match(primeira.session, /^tutor\/[0-9a-f-]{36}$/, 'sessão = tutor/<UUID do descritor>');
   await metodos.newSession({});
   assert.deepEqual(falhas, ['tutorSessoes.gravar', 'tutorSessoes.gravar']);
   assert.equal(sucessos, 0);
@@ -199,10 +199,12 @@ test('R10 loja de sessões: newSession com a loja falhando conta no watchdog e n
   gravarLojaFalha = false;
   const quarta = await metodos.newSession({});
   assert.equal(sucessos, 1);
-  /* Sem gravação, a loja relida nasce vazia a cada vez (ses_local_1); a
-     primeira gravação boa persiste essa sessão de verdade. */
-  assert.equal(quarta.session, 'tutor/ses_local_1');
-  assert.deepEqual(quarta.sessions.map((/** @type {any} */ s) => s.id), ['ses_local_1']);
+  /* Sem gravação, a loja relida nasce vazia a cada vez; a primeira
+     gravação boa persiste a sessão nova de verdade. */
+  const idQuarta = quarta.session.slice('tutor/'.length);
+  assert.match(idQuarta, /^[0-9a-f-]{36}$/);
+  assert.deepEqual(quarta.sessions.map((/** @type {any} */ s) => s.id), [idQuarta]);
+  assert.equal(quarta.sessions[0].nativeSessionId, 'ses_local_1');
 });
 
 test('R17: firstRunDefaults é o real do config (dataFolder), não o literal morto', async () => {

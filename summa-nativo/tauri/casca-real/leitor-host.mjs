@@ -287,7 +287,7 @@ function criarLeitorLegado(deps) {
               retomadaLegada = {
                 nativeSessionId: textoLegado(registroNativo.nativeSessionId),
                 model: textoLegado(registroNativo.model), token: tokenDeRelativo(relNativo),
-                registroId: typeof registroNativo.id === 'string' ? registroNativo.id : '',
+                nativeId: typeof registroNativo.id === 'string' ? registroNativo.id : '',
               };
             }
           }
