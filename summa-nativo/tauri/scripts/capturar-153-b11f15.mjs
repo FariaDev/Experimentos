@@ -7,12 +7,13 @@
    sistema operacional, igual ao porte. Capturas screencapture -l.
    Uso: node scripts/capturar-153-b11f15.mjs <claro|escuro> */
 import {spawn, execFile, execFileSync} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
+import {presetB11f15Fiel} from './semente-estado-travado.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -91,20 +92,7 @@ writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify({
    recorta na borda do display; medido 2460 px em vez de 3200 na
    recaptura F1). A fiel 1.5.3 lê `desk.json` (não `estado.json`) —
    os dois recebem a mesma semente. */
-const boundsLeitor = {x: 40, y: 50, width: 1100, height: 700};
-const sementeLeitor = {
-  theme: tema === 'escuro' ? 'dark' : 'light',
-  chatWidth: 390, pdfSplit: 0.5,
-  passivityNotice: true,
-  bounds: boundsLeitor,
-  pdfs: [{
-    path: pdfPath, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false,
-    cursoId: 'curso-b1',
-  }],
-  releaseNotesSeen: '1.5.3',
-};
-writeFileSync(path.join(RUNTIME, 'estado.json'), `${JSON.stringify(sementeLeitor)}\n`);
-writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(sementeLeitor)}\n`);
+presetB11f15Fiel({runtime: RUNTIME, tema, pdfPath});
 
 const ambiente153 = ambienteIsolado(iso, {
     LEARNING_DESK_RUNTIME: RUNTIME,

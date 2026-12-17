@@ -14,6 +14,7 @@ import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {presetB11f16Fiel} from './semente-estado-travado.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 /** O caminho do fake do OpenCode do repositório (nada de cache alheio). */
@@ -56,36 +57,6 @@ async function prepararFonte() {
   await execFileP('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], {cwd: FONTE, timeout: 240000});
   await execFileP('node', ['node_modules/electron/install.js'], {cwd: FONTE, timeout: 240000});
   console.log('fonte própria preparada em', FONTE);
-}
-
-/** Semeia o runtime isolado no formato que a 1.5.3 lê de verdade
-    (desk/config.json + desk.json com a sessão nativa, igual ao seed
-    da fatia 14, sem o pack do GeoGebra — esta auditoria não o abre). */
-function semearRuntime() {
-  rmSync(RUNTIME, {recursive: true, force: true});
-  rmSync(HOME_ISO, {recursive: true, force: true});
-  const pastaCurso = path.join(RUNTIME, 'curso-sintetico');
-  mkdirSync(path.join(RUNTIME, 'config'), {recursive: true});
-  mkdirSync(pastaCurso, {recursive: true});
-  const fake = ambiente_fake_path();
-  const config = {
-    vaultPath: RUNTIME, runtimePath: RUNTIME, opencodePath: fake,
-    courses: [{id: 'curso-sintetico', name: 'Cálculo ILucas', path: pastaCurso}],
-  };
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
-  const conversations = createRequire(path.join(FONTE, 'package.json'))('./src/agents/conversations.cjs');
-  const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: 'curso-sintetico', engine: 'opencode'});
-  const desk = {
-    courseId: 'curso-sintetico', session: sessao,
-    courseStates: {'curso-sintetico': {session: sessao, sessions: [{path: sessao}]}},
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    uiLanguage: 'pt-BR',
-    chatWidth: 390, pdfSplit: 0.5,
-    bounds: {width: 1600, height: 1020},
-    releaseNotesSeen: '1.5.3',
-    pdfs: [],
-  };
-  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
 }
 
 /** Envia um comando CDP e devolve o resultado. */
@@ -185,7 +156,10 @@ async function fotografarJanela(pid, destino) {
 await prepararFonte();
 mkdirSync(BASE, {recursive: true});
 mkdirSync(CAPTURAS, {recursive: true});
-semearRuntime();
+presetB11f16Fiel({
+  runtime: RUNTIME, homeIso: HOME_ISO, tema, opencodePath: ambiente_fake_path(),
+  criarSessao: (opcoes) => createRequire(path.join(FONTE, 'package.json'))('./src/agents/conversations.cjs').createNativeConversation(opcoes),
+});
 const fakeLog = path.join(BASE, `fake153-a11y16-${tema}.log`);
 /* ELECTRON_RUN_AS_NODE=1 vem do ambiente do harness e faria o
    Electron rodar como node puro: fora do filho (fatia 14). */
