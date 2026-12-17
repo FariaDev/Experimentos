@@ -1,0 +1,5 @@
+Pares do Duet — rodada 3 (opencode-popover-rolagem), posição topo, 2200×1400.
+Tema claro: par-claro-fiel.png (fiel 1.5.3) × par-claro-porte.png (porte Tauri/WebKit).
+Tema escuro: par-escuro-fiel.png × par-escuro-porte.png.
+Os dois lados usam a mesma resposta gravada do Zen (zen-models.json, sha256 em
+../zen-prova.json) e o mesmo modelo grátis de custo zero (../custo-zero.json).
