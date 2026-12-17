@@ -207,10 +207,13 @@ test('conversationStatus: incerteza de transporte marca uncertain, persiste na c
   const {desk} = await carregarApp('status-uncertain');
   await desk.connect('id-incerta');
   cena.promptar = () => { throw {code: 'timeout', timeout: true}; };
-  await assert.rejects(
-    () => desk.prompt({text: 'Pergunta incerta.', attemptId: 't-incerta'}),
-    (/** @type {any} */ erro) => erro.uncertain === true && erro.notSent === false,
-  );
+  const incerta = await desk.prompt({text: 'Pergunta incerta.', attemptId: 't-incerta'});
+  /* Fiel `tutor-prompt-host.cjs:182` + `opencode-http.cjs:60-69`: falha de
+     transporte resolve com a marca do catálogo e incerteza, não rejeita. */
+  assert.equal(incerta.sent, false);
+  assert.equal(incerta.retryable, false);
+  assert.equal(incerta.uncertain, true);
+  assert.deepEqual(parseMessage(incerta.error), {key: 'err.opencode.unreachable', args: {}});
   assert.deepEqual((await desk.health()).conversationStatus, {uncertain: true, invalid: false}, 'health: uncertain da entrega');
   assert.deepEqual((await desk.getConfig()).conversationStatus, {uncertain: true, invalid: false}, 'getConfig: uncertain');
   const recarga = await desk.connect('id-incerta-2');
