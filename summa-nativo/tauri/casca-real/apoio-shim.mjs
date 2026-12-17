@@ -6,7 +6,7 @@
    por parâmetro. */
 import {providerView} from './src/opencode-providers-state.mjs';
 import {converterHistoricoTutor, idDoFioDeMensagem, rotuloDataHoraTutor, tituloSessaoServidorTutor} from './tutor-fake.mjs';
-import {MSG_COMPACTACAO_INCONFIRMADA, MSG_COMPACTACAO_RECUSADA} from './tutor-falhas.mjs';
+import {MSG_COMPACTACAO_INCONFIRMADA, MSG_COMPACTACAO_OCUPADA, MSG_COMPACTACAO_RECUSADA} from './tutor-falhas.mjs';
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
 
 /* `opencode-compaction.cjs:20,140,142-144` da fiel: só 200 com item
@@ -991,15 +991,16 @@ export function criarMetodosTutor(deps) {
       if (!tutorLigado()) return stubNomeado('compact')();
       registrarReal('compact', 'POST compact do fake; o resumo resolve pela espera do SSE (compaction.ended)');
       await garantirTutor();
-      const {loja, descricao} = await sessaoCorrenteCompleta();
-      const antes = await usoTutor().catch(() => null);
-      const tokensAntes = typeof antes?.tokens === 'number' ? antes.tokens : 0;
+      if (tradutorTutor.compactacaoEmEspera()) {
+        throw Object.assign(Error(MSG_COMPACTACAO_OCUPADA), {notSent: true});
+      }
       const espera = tradutorTutor.aguardarCompactacao();
       void espera.catch(() => {});
       let resposta;
       try {
+        const {descricao} = await sessaoCorrenteCompleta();
         resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(descricao.id)}/compact`, {
-          id: globalThis.crypto?.randomUUID?.() || `msg-c-${Date.now()}`,
+          id: idDoFioDeMensagem(), delivery: 'steer',
         });
       } catch (erro) {
         tradutorTutor.abandonarCompactacao();
@@ -1021,14 +1022,15 @@ export function criarMetodosTutor(deps) {
         const resumo = await Promise.race([espera, tempoEsgotado]);
         if (resumo === COMPACTACAO_ESGOTOU) {
           /* `settledResult` fiel (:113-119): timeout devolve o resumo parcial
-             como pendente; o `pi-compact` fiel entrega `{summary, tokensBefore}`. */
+             como pendente; o `pi-compact` fiel entrega `{summary, tokensBefore}`
+             com `tokensBefore: 0` (:118, `tutor-session-ipc.cjs:138`). */
           const parcial = tradutorTutor.abandonarCompactacao();
-          return {summary: String(parcial || '').slice(0, 300), tokensBefore: tokensAntes};
+          return {summary: String(parcial || '').slice(0, 300), tokensBefore: 0};
         }
         /* B.11 (B8#6): na 1.5.3 o resumo não vira bolha — o renderer só recebe
            o fim pelo toast e o histórico pula o registro. Aqui fica só a
            resolução devolvida ao chamador, como o `pi-compact` fiel. */
-        return {summary: String(resumo || '').slice(0, 300), tokensBefore: tokensAntes};
+        return {summary: String(resumo || '').slice(0, 300), tokensBefore: 0};
       } finally {
         clearTimeout(temporizador);
       }

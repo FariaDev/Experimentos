@@ -23,9 +23,11 @@ export const MSG_PROVEDOR_FALHOU = marcaCatalogo('opencode.event.providerFailed'
 export const MSG_TURNO_FALHOU = marcaCatalogo('opencode.event.turnFailed');
 export const MSG_CONTA_SEM_PROVEDOR = marcaCatalogo('opencode.event.providerAuthNoProvider');
 export const MSG_COMPACTACAO_FALHOU = marcaCatalogo('opencode.compact.failed');
+export const MSG_COMPACTACAO_OCUPADA = marcaCatalogo('opencode.compact.busy');
 export const MSG_COMPACTACAO_RECUSADA = marcaCatalogo('err.opencode.refused', {action: 'opencode.action.compact'});
 export const MSG_COMPACTACAO_INCONFIRMADA = marcaCatalogo('err.opencode.unconfirmed', {action: 'opencode.action.compact'});
 export const MSG_COMPACTACAO_PERDIDA = marcaCatalogo('opencode.compact.lost');
+export const MSG_OPENCODE_INALCANCAVEL = marcaCatalogo('err.opencode.unreachable');
 export const MSG_COMPACTADA = marcaCatalogo('opencode.compacted');
 export const MSG_GRATIS_RECUSADO = marcaCatalogo('opencode.event.freeTier');
 export const MSG_GRATIS_LIMITE = marcaCatalogo('opencode.event.freeLimit');
@@ -70,6 +72,25 @@ function textoDeBuscaTutorFalha(raw) {
 /** @param {unknown} raw @returns {string} */
 export function detalheDoErro(raw) {
   return textoDeBuscaTutorFalha(raw).trim().slice(0, 400);
+}
+
+/**
+ * O `unreachable` fiel do cliente HTTP (`opencode-http.cjs:60-69`): falha de
+ * transporte vira erro marcado do catálogo com incerteza — o servidor pode
+ * ter recebido.
+ * @param {unknown} causa valor bruto da rejeição do invoke
+ * @returns {Error & {uncertain: true, notSent: false, code: string, timeout: boolean}}
+ */
+export function erroDeTransporteTutor(causa) {
+  const bruto = ehObjetoTutorFalha(causa) ? causa : {};
+  const detalhe = textoDoErro(causa) || String(causa ?? '');
+  const tempoEsgotado = String(bruto.name || '') === 'TimeoutError' || /\btimed out\b|\btimeout\b/i.test(detalhe);
+  return Object.assign(Error(MSG_OPENCODE_INALCANCAVEL), {
+    uncertain: true,
+    notSent: false,
+    code: tempoEsgotado ? 'timeout' : String(bruto.code || ''),
+    timeout: tempoEsgotado,
+  });
 }
 
 const RECUSA_MODELO_TUTOR = /provider[._ -]?no-route|model[._ -]?unavailable|model[._ -]?not[._ -]?found|model is not supported|models?\/[\w.-]+\s+(?:does not exist|is not found)|models?\b[\s:'"`]*[\w][\w.-]*['"`]?\s+(?:does not exist|is not found)|models?\s+(?:does not exist|is not found)/i;
