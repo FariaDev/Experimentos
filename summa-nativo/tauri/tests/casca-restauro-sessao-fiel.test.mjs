@@ -249,7 +249,7 @@ test('resetRestored do host GeoGebra reaplica o snapshot novo na próxima abertu
       disparar: () => {},
       configGgb: () => ({offline: true, comando: null}),
       snapshotPersistido: () => snapshotAtual,
-      gravarSnapshotPersistido: async () => true,
+      alvoSnapshot: () => ({chave: 'curso-restauro', salvar: async () => true}),
       lerGuardadas: async () => [],
       gravarGuardadas: async () => {},
     });

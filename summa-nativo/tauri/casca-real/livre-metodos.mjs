@@ -305,6 +305,18 @@ function criarSessoesLivres(deps) {
   }
 
   /**
+   * Grava o `ggbBase64` no layout de uma sessão livre já hidratada (o ramo
+   * livre do `captureGgbSnapshotTarget` fiel, `course-state-host.cjs:132-137`).
+   * @param {string} id @param {string} ggbBase64 @returns {boolean}
+   */
+  function definirGgbDaSessao(id, ggbBase64) {
+    const entrada = layouts[id];
+    if (!id || !entrada || typeof entrada !== 'object') return false;
+    layouts = {...layouts, [id]: {...entrada, ggbBase64}};
+    return true;
+  }
+
+  /**
    * O `persistFreeSession` fiel (free-session-host.cjs:135): rascunho e
    * caminho vão ao registro (STALE relê e segue), o resto fica no layout.
    * @param {Record<string, any>} entradaCorrente
@@ -465,7 +477,7 @@ function criarSessoesLivres(deps) {
     restaurar, brutoEstado, persistir, listar, buscar, ativo, gravarRegistro,
     capturarEscopo, escopoAtual, assertEscopo, assertAberto, mutacaoAtiva,
     esperarMutacao, comMutacao, garantirCaminho, criarRegistro, garantirAtivo,
-    registrarPorToken, hidratar, atualizarSessao, persistirSessao, indice, payloadAtivo,
+    registrarPorToken, hidratar, definirGgbDaSessao, atualizarSessao, persistirSessao, indice, payloadAtivo,
     ligadasDe, vincularSessao, registroAtivoOuErro, renomear,
   };
 }

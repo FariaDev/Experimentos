@@ -54,7 +54,7 @@ function retanguloNormalizado(rect) {
  *   disparar: (canal: string, dado: unknown) => void,
  *   configGgb: () => ConfigGgb,
  *   snapshotPersistido: () => string,
- *   gravarSnapshotPersistido: (b64: string) => Promise<boolean>,
+ *   alvoSnapshot: () => {chave: string, salvar: (b64: string) => Promise<boolean> | boolean},
  *   lerGuardadas: (chave: string) => Promise<any[]>,
  *   gravarGuardadas: (chave: string, itens: any[]) => Promise<void>,
  *   capturarVista?: ((rect: RectDoRenderer) => Promise<string>) | null,
@@ -73,7 +73,7 @@ export function criarMetodosGgbQuadro(deps) {
   let ativo = false;
   let restauradoNaEpoca = false;
   let comandoDeProvaFeito = false;
-  /** @type {string | null} desenho vivo que a persistência recusou ou o teto cortou */
+  /** @type {{chave: string, dados: string} | null} desenho vivo que a persistência recusou ou o teto cortou */
   let snapshotVivo = null;
   /** @type {number[] | null} */
   let ultimoRetangulo = null;
@@ -146,8 +146,11 @@ export function criarMetodosGgbQuadro(deps) {
     aoMudar: (estado) => disparar('onGgbBoard', estado),
   });
 
-  /** @returns {Promise<ResultadoSnapshot>} o passo único de captura (atrás da fila) */
-  async function capturarSnapshot() {
+  /**
+   * @param {{chave: string, salvar: (b64: string) => Promise<boolean> | boolean}} alvo
+   * @returns {Promise<ResultadoSnapshot>} o passo único de captura (atrás da fila)
+   */
+  async function capturarSnapshot(alvo) {
     if (!quadroEl || !pronto || !ponte) return {saved: false, reason: 'unavailable'};
     /** @type {string | null} */
     let dados = null;
@@ -157,13 +160,14 @@ export function criarMetodosGgbQuadro(deps) {
     } catch { return {saved: false, reason: 'unavailable'}; }
     if (!dados) return {saved: false, reason: 'unavailable'};
     if (dados.length > GGB_TETO_SNAPSHOT) {
-      snapshotVivo = dados;
+      snapshotVivo = {chave: alvo.chave, dados};
       registrarReal('ggbSnapshot', `grande demais (${dados.length} > ${GGB_TETO_SNAPSHOT} caracteres): fica só em memória`);
       return {saved: false, reason: 'tooBig', size: dados.length};
     }
-    const gravou = await deps.gravarSnapshotPersistido(dados).catch(() => false);
+    let gravou = false;
+    try { gravou = await alvo.salvar(dados); } catch { gravou = false; }
     if (!gravou) {
-      snapshotVivo = dados;
+      snapshotVivo = {chave: alvo.chave, dados};
       registrarReal('ggbSnapshot', `persistência recusada (${dados.length} caracteres): fica só em memória`);
       return {saved: false, reason: 'saveRefused', size: dados.length};
     }
@@ -174,7 +178,9 @@ export function criarMetodosGgbQuadro(deps) {
 
   /** @returns {Promise<ResultadoSnapshot>} a captura enfileirada (uma por vez, como no host) */
   function enfileirarSnapshot() {
-    filaSnapshot = filaSnapshot.then(capturarSnapshot, capturarSnapshot);
+    const alvo = deps.alvoSnapshot();
+    const passo = () => capturarSnapshot(alvo);
+    filaSnapshot = filaSnapshot.then(passo, passo);
     return filaSnapshot;
   }
 
@@ -183,7 +189,9 @@ export function criarMetodosGgbQuadro(deps) {
     try {
       if (!restauradoNaEpoca) {
         restauradoNaEpoca = true;
-        const alvo = snapshotVivo && snapshotValido(snapshotVivo) ? snapshotVivo : deps.snapshotPersistido();
+        const vivo = snapshotVivo && snapshotVivo.chave === deps.alvoSnapshot().chave && snapshotValido(snapshotVivo.dados)
+          ? snapshotVivo.dados : '';
+        const alvo = vivo || deps.snapshotPersistido();
         if (alvo && snapshotValido(alvo) && ponte) {
           await ponte.chamar('restaurar', {b64: alvo}, 15000);
           registrarReal('ggbRestoreSnapshot', `desenho restaurado (${alvo.length} caracteres)`);
@@ -264,7 +272,9 @@ export function criarMetodosGgbQuadro(deps) {
         destino.postMessage(mensagem, origemAlvo);
       },
       aoPronto,
-      aoQuaseSaindo: (b64) => { if (snapshotValido(b64)) snapshotVivo = b64; },
+      aoQuaseSaindo: (b64) => {
+        if (snapshotValido(b64)) snapshotVivo = {chave: deps.alvoSnapshot().chave, dados: b64};
+      },
       aoLinkDoAplet,
       /* GGB-05: a recusa já aconteceu na página; o log é o texto fiel do
          host (`appendLog('ggb', …)`), com o teto de 5 por documento. */
