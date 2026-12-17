@@ -10,6 +10,7 @@
    isola nas provas — comandos casca_* no Rust); o PDF
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
+import {CSS_LINE_HEIGHT_NORMAL} from './line-height-normal-gerado.mjs';
 import {TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, proximoPassoRolagem} from './apoio-shim.mjs';
 import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
 import {aplicarCorrecoesModelosRolagem, medirTextoLinhasModelos} from './modelos-rolagem-shim.mjs';
@@ -1228,8 +1229,16 @@ async function definirSelecaoTutor(selecao) {
       loja = typeof texto === 'string' && texto ? JSON.parse(texto) : null;
     } catch { loja = null; }
     if (!loja || typeof loja !== 'object') loja = {counter: 0, current: '', sessions: [], resumos: {}};
-    loja.selecao = selecao?.provider ? `${selecao.provider}/${selecao.id}` : null;
+    const chave = selecao?.provider ? `${selecao.provider}/${selecao.id}` : null;
+    loja.selecao = chave;
     if (selecao?.effort) loja.esforco = selecao.effort;
+    /* O `persistSelection` fiel grava a escolha no descritor da conversa
+       corrente (`opencode-adapter-controls.mts:227`; `native-persistence.cjs:55-57`). */
+    if (Array.isArray(loja.sessions)) {
+      const atual = loja.sessions.find((/** @type {any} */ s) => s && s.id === loja.current);
+      if (atual) atual.model = chave || '';
+    }
+    sessaoAtualVar = {...sessaoAtualVar, model: chave || ''};
     await invoke('casca_estudo_gravar', {nome: 'tutor-sessoes.json', texto: JSON.stringify(loja)});
   } catch { /* a seleção vale na sessão mesmo sem persistir */ }
 }
@@ -2107,6 +2116,31 @@ function aplicarEstiloConfigLineHeight() {
   estilo.textContent = '#settings-sec-abas .set-head h3,#settings-sec-mesa .set-head h3,#settings-sec-avisos .set-head h3,#settings-sec-pastas .set-head h3,#settings-sec-leitores .set-head h3{line-height:24px}#settings-sec-abas .set-text>span:first-child,#settings-sec-mesa .set-text>span:first-child,#settings-sec-avisos .set-text>span:first-child,#settings-sec-pastas .set-text>span:first-child{line-height:18.5px}#settings-sec-pastas .cfg-conferir-label{line-height:18.5px}#settings-sec-pastas .set-text{line-height:18.5px}#settings-sec-abas .set-group-label,#settings-sec-mesa .set-group-label,#settings-sec-avisos .set-group-label,#settings-sec-pastas .set-group-label{line-height:16px}#settings-sec-avisos #accent-mode>.set-group-label{line-height:18.5px}#settings-sec-mesa .fine:not(.set-desc),#settings-sec-pastas .fine:not(.set-desc){line-height:16px}#settings-sec-pastas .op-others summary{line-height:16px}#settings-sec-pastas .op-name{line-height:17px}#settings-sec-pastas .op-sub,#settings-sec-pastas .op-status,#settings-sec-pastas .provider-mono{line-height:14.6px}#cfg-layout .set-sec>legend{line-height:16px;width:fit-content}#cfg-layout .cfg-layout-panel>label,#cfg-layout .cfg-layout-prefer-title{line-height:16px}#cfg-layout .fine{line-height:16px}#cfg-layout .cfg-layout-preview-toggle{line-height:14.6px}#settings-dialog .settings-hint{line-height:16px}';
   document.head.appendChild(estilo);
   registrarReal('configLineHeight', 'override de line-height das Configurações aplicado (24px/18.5px/16px, legend fit-content)');
+}
+
+/** `line-height: normal` por fonte × tamanho (fatia line-height-normal-fiel,
+ *  gerador 17/12): medido por fonte × tamanho nos dois motores (sonda da
+ *  fatia no branch `t3/sobre-par`, `capturas-line-height-normal/fiel.json` ×
+ *  `porte-webkit.json`): o Chromium arredonda asc e desc cada um para o meio
+ *  px mais próximo e soma, o WebKit para o inteiro — Plex Sans/Mono 12px
+ *  resolve `normal` em 16px na fiel × 15px no porte, 11px em 14,5px × 14px,
+ *  14px em 18,5px × 18px, 15px em 19,5px × 19px, e 13px em 17px nos dois
+ *  (sem regra). O CSS vem de `scripts/gerar-line-height-normal.mjs`:
+ *  lê `casca-real/src/**\/*.css` (cópia fiel 1.5.3), resolve font-size
+ *  literal/`--fs-*` e emite `line-height` só nas regras cuja cascata fiel
+ *  fica em `normal` (sem `line-height` próprio nem herdado de ancestral) e
+ *  só nos tamanhos em que fiel ≠ WebKit — o bloco do Sobre agora sai do
+ *  gerador junto com as demais telas; KaTeX e regras com `line-height`
+ *  explícito ficam fora. Heurística e lacunas na seção "Gerador 17/12" do
+ *  RESULTADO-LINE-HEIGHT-NORMAL-FIEL.md. */
+function aplicarEstiloLineHeightNormal() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-line-height-normal')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-line-height-normal';
+  estilo.textContent = CSS_LINE_HEIGHT_NORMAL;
+  document.head.appendChild(estilo);
+  registrarReal('lineHeightNormal', 'override de line-height normal por fonte × tamanho aplicado (CSS gerado das folhas fiéis e da tabela medida)');
 }
 
 /** Largura do corpo rolável das Configurações (fatia
@@ -4374,6 +4408,7 @@ const deskReal = {
       aplicarEstiloPaletaLineHeight();
       aplicarAjusteLarguraPaleta();
       aplicarEstiloConfigLineHeight();
+      aplicarEstiloLineHeightNormal();
       aplicarAjusteLarguraCorpoConfig();
       aplicarEstiloTutorBolhas();
       aplicarCorrecoesModelosRolagem(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
@@ -9012,11 +9047,13 @@ if (typeof setInterval !== 'undefined') {
   varreduraTopo.unref?.();
 }
 
-/* Batimento do cronômetro de estudo (host fiel: `createStudyHeartbeat`
-   a cada 15 s com a janela à vista → `services.beat` →
-   `followCourse`/`recordActivity`). Sem ele a sessão nunca ligava
-   sozinha e as Estatísticas ficavam em "Pausado" para sempre. */
-if (typeof setInterval !== 'undefined') {
+/* Batimento do cronômetro de estudo: na 1.5.3 há um único batimento no
+   processo main, ativo conforme a janela principal (`main.cjs:301`;
+   `study-heartbeat.mts:32-46`), e a janela lateral filha não instala timer
+   (`sidechat-window-host.cjs:139-142,191-211`; `sidechat-detach.mjs:193-198`).
+   Sem ele a sessão nunca ligava sozinha e as Estatísticas ficavam em
+   "Pausado" para sempre. */
+if (!ehLateralSoltado && typeof setInterval !== 'undefined') {
   const batimentoEstudo = setInterval(() => {
     if (typeof document === 'undefined' || document.visibilityState !== 'visible' || document.hidden) return;
     void obterEstudoB7().metodos.studyStatsEvent({kind: 'activity', visible: true}).catch(() => {});

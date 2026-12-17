@@ -28,7 +28,7 @@ test('pontos de envio do porte cunham o id do fio antes do POST /prompt', () => 
   const apoio = fs.readFileSync(new URL('../casca-real/apoio-shim.mjs', import.meta.url), 'utf8');
   assert.match(apoio, /id:\s*idDoFioDeMensagem\(/, 'prompt principal usa id do fio');
   assert.equal((apoio.match(/idDoFioDeMensagem\(/g) || []).length >= 2, true, 'reenvio também usa id do fio');
-  assert.match(apoio, /const idInterno = typeof payload\?\.attemptId/, 'runId/estatísticas seguem no attemptId interno, não no id do fio');
+  assert.match(apoio, /const idInterno = typeof payload\?\.attemptId/, 'runId segue no attemptId interno, não no id do fio; estatísticas usam id novo por aceite (tutor-prompt-host.cjs:125)');
   const lateral = fs.readFileSync(new URL('../casca-real/sidechat-shim.mjs', import.meta.url), 'utf8');
   assert.match(lateral, /idDoFioDeMensagem\(promptId\)/, 'lateral usa id do fio');
   assert.match(lateral, /abrirTurno\(promptId\)/, 'runId lateral segue no promptId interno');
