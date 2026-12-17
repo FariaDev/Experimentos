@@ -5,11 +5,11 @@
    chamadores existentes. */
 export {
   NOMES_ESTADO_TRAVADO, INSTANTE_CONGELADO_MS, CURSO_ID, CURSO_ID_CONGELADO,
-  TEXTO_PDF_NOTES_VAZIO, CAMPOS_DE_BOOT, separarCamposDeBoot, diaLocalDe, diaCongelado, sementeRevisao,
+  TEXTO_PDF_NOTES_VAZIO, diaLocalDe, diaCongelado, sementeRevisao,
   sementeRevisaoFutura, escreverSementeRevisao, planoLimpo,
   escreverSementeMesaLimpa, planoCongelado, montarStoreStatsCongelado,
   textoStoreStatsCongelado, hashEstadoDados, montarEstadoTravado,
-  conferirEstadoTravado, metadadoDoPar,
+  conferirEstadoTravado, metadadoDoPar, CAMPOS_DE_BOOT, separarCamposDeBoot,
 } from './estado-travado/nucleo.mjs';
 export * from './estado-travado/presets-estudo.mjs';
 export * from './estado-travado/presets-pares-b11.mjs';

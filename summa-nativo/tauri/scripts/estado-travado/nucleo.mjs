@@ -70,7 +70,8 @@ function dataLocalDe(ms) {
   const d = new Date(ms);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
-/** Plano congelado normal ou vazio, com a prova em +3 dias do instante. */
+/** Plano congelado normal ou vazio, com a prova em +3 dias do instante. Tarefa sem `pdf` vai com `page: 0`,
+ *  a forma que os dois apps gravam no boot (captura real 17/12; OK Duet 04:25). */
 export function planoCongelado(cena = 'normal', instanteMs = INSTANTE_CONGELADO_MS) {
   if (cena === 'vazio') return {tasks: [], notes: 'Notas sintéticas do plano vazio.', exams: [], examDismissedOn: ''};
   return {tasks: [
@@ -111,10 +112,12 @@ function canonizar(valor) {
   const chaves = Object.keys(valor).filter((chave) => valor[chave] !== undefined).sort();
   return `{${chaves.map((chave) => `${JSON.stringify(chave)}:${canonizar(valor[chave])}`).join(',')}}`;
 }
-/** Campos que o FIEL grava no boot (lista explícita e versionada; Duet 17/12 04:25). Saem só da comparação
- *  declarado × disco; entre os lados, depois do boot, o porte tem de gravar o mesmo valor que o fiel
- *  (`metadadoDoPar` compara). `studyStats.meta.frozen`: `recordActivity` do boot fiel grava `false`
- *  (`desk/src/study-data/statistics.cjs:359`). */
+/**
+ * Campos que o FIEL grava no boot (lista explícita e versionada; Duet 17/12 04:25). Saem só da comparação
+ * declarado × disco; entre os lados, depois do boot, o porte tem de gravar o mesmo valor que o fiel
+ * (`metadadoDoPar` compara). `studyStats.meta.frozen`: `recordActivity` do boot fiel grava `false`
+ * (`desk/src/study-data/statistics.cjs:359`).
+ */
 export const CAMPOS_DE_BOOT = Object.freeze(['studyStats.meta.frozen']);
 
 /** Separa os campos de boot da projeção: `{semBoot, valoresDeBoot}` (cópia; a projeção recebida não muda). */
@@ -378,27 +381,14 @@ export function conferirEstadoTravado({nome, lado, raiz, hashDeclarado}) {
   }
   return {hash, ok: divergencias.length === 0, hashDeclarado, divergencias, projecao, valoresDeBoot};
 }
-/**
- * Metadado do par que o comparador exige: o hash declarado (o do estado
- * montado) e o hash conferido no disco de cada lado no momento da foto.
- * `valido` só é true se os dois lados conferiram com o declarado.
- * @param {string} estado
- * @param {{hashDeclarado: string, conferencia?: {hash: string, ok: boolean} | null}} ladoFiel
- * @param {{conferencia?: {hash: string, ok: boolean} | null}} ladoPorte
- */
+/** Metadado do par: hash declarado + hashes conferidos no disco dos dois lados; `valido` exige os dois conferindo
+ *  e o mesmo valor de boot nos dois lados (Duet 04:25). */
 export function metadadoDoPar(estado, ladoFiel, ladoPorte) {
   const bootFiel = ladoFiel.conferencia?.valoresDeBoot ?? null;
   const bootPorte = ladoPorte.conferencia?.valoresDeBoot ?? null;
-  /* Campo de boot: o porte grava o mesmo que o fiel (Duet 04:25); diferença invalida o par. */
   const divergenciaBoot = CAMPOS_DE_BOOT.filter((campo) => JSON.stringify(bootFiel?.[campo] ?? null) !== JSON.stringify(bootPorte?.[campo] ?? null))
     .map((campo) => `${campo}: fiel=${JSON.stringify(bootFiel?.[campo] ?? null)} porte=${JSON.stringify(bootPorte?.[campo] ?? null)}`);
-  return {
-    estado,
-    hashDeclarado: ladoFiel.hashDeclarado,
-    hashFiel: ladoFiel.conferencia?.hash ?? null,
-    hashPorte: ladoPorte.conferencia?.hash ?? null,
-    camposDeBoot: {fiel: bootFiel, porte: bootPorte},
-    divergenciaBoot,
-    valido: !!(ladoFiel.conferencia?.ok && ladoPorte.conferencia?.ok) && divergenciaBoot.length === 0,
-  };
+  return {estado, hashDeclarado: ladoFiel.hashDeclarado, hashFiel: ladoFiel.conferencia?.hash ?? null,
+    hashPorte: ladoPorte.conferencia?.hash ?? null, camposDeBoot: {fiel: bootFiel, porte: bootPorte}, divergenciaBoot,
+    valido: !!(ladoFiel.conferencia?.ok && ladoPorte.conferencia?.ok) && divergenciaBoot.length === 0};
 }

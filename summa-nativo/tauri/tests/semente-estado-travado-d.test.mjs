@@ -11,6 +11,7 @@ import path from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 
+import {normalizarCaminhoDeFixture} from './caminho-de-fixture.mjs';
 import {
   NOTA_MARKDOWN_SEMENTE, copiarSementeDeOrigem, hashEstadoDados,
   semearRuntimeB11AmbitusGui, semearRuntimeB11Editor, semearRuntimeB11Porte,
@@ -39,22 +40,22 @@ function fotografia(raiz) {
   const dirs = [];
   const links = {};
   const arquivos = {};
-  const visitar = (dir, rel) => {
+  const visitar = (dir) => {
     for (const entrada of readdirSync(dir, {withFileTypes: true}).sort((a, b) => a.name.localeCompare(b.name))) {
       const abs = path.join(dir, entrada.name);
-      const item = rel ? `${rel}/${entrada.name}` : entrada.name;
+      const item = normalizarCaminhoDeFixture(path.relative(raiz, abs), [], {valorDeCaminho: true});
       const st = lstatSync(abs);
       if (st.isSymbolicLink()) {
-        links[item] = readlinkSync(abs).split(raiz).join('{{RAIZ}}');
+        links[item] = normalizarCaminhoDeFixture(readlinkSync(abs), [[raiz, '{{RAIZ}}']], {valorDeCaminho: true});
       } else if (st.isDirectory()) {
         dirs.push(item);
-        visitar(abs, item);
+        visitar(abs);
       } else if (st.isFile()) {
         arquivos[item] = readFileSync(abs);
       }
     }
   };
-  visitar(raiz, '');
+  visitar(raiz);
   return {dirs: dirs.sort(), links, arquivos};
 }
 
@@ -67,7 +68,7 @@ function conferirCaso(nome, raiz, obterBase64) {
   for (const [rel, info] of Object.entries(esperado.arquivos)) {
     const bytes = obtido.arquivos[rel];
     if (typeof info.texto === 'string') {
-      const atual = bytes.toString('utf8').split(raiz).join('{{RAIZ}}');
+      const atual = normalizarCaminhoDeFixture(bytes.toString('utf8'), [[raiz, '{{RAIZ}}']]);
       assert.equal(atual, info.texto, `${nome}: ${rel} (texto byte a byte)`);
     } else {
       const alvo = Buffer.from(obterBase64(info.binario), 'base64');
