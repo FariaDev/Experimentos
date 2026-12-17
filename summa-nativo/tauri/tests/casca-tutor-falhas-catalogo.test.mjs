@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {createI18n, parseMessage} from '../casca-real/src/i18n.mjs';
 import {
+  MSG_COMPACTACAO_FALHOU, MSG_COMPACTADA,
   MSG_CONTA_SEM_PROVEDOR, MSG_MODELO_ESCOLHA, MSG_MODELO_INDISPONIVEL, MSG_MODELO_TROCADO,
   MSG_PROVEDOR_FALHOU, MSG_TURNO_FALHOU, cargaDeErroDoTurno, mensagemRecusaConta,
 } from '../casca-real/tutor-falhas.mjs';
@@ -31,6 +32,8 @@ test('falhas: frases antigas são marcadas do catálogo fiel e traduzem em pt-BR
   assert.equal(MSG_MODELO_INDISPONIVEL, '\uE000opencode.controls.turnUnavailable');
   assert.equal(MSG_MODELO_TROCADO, '\uE000opencode.controls.savedUnavailableRetry');
   assert.equal(MSG_MODELO_ESCOLHA, '\uE000opencode.controls.savedUnavailablePick');
+  assert.equal(MSG_COMPACTACAO_FALHOU, '\uE000opencode.compact.failed');
+  assert.equal(MSG_COMPACTADA, '\uE000opencode.compacted');
   assert.equal(cargaDeErroDoTurno({status: 401}).mensagem, MSG_CONTA_SEM_PROVEDOR);
   assert.deepEqual(parseMessage(mensagemRecusaConta('xai/grok-4.7')), {
     key: 'opencode.event.providerAuth', args: {provider: '\uE000opencodeProviders.grok'},
@@ -44,6 +47,8 @@ test('falhas: frases antigas são marcadas do catálogo fiel e traduzem em pt-BR
     [MSG_MODELO_INDISPONIVEL, 'Modelo indisponível.', 'Model unavailable.'],
     [MSG_MODELO_TROCADO, 'Modelo indisponível; troquei para o padrão. Envie de novo.', 'Model unavailable; I switched to the default. Send again.'],
     [MSG_MODELO_ESCOLHA, 'Modelo indisponível; escolha outro.', 'Model unavailable; choose another.'],
+    [MSG_COMPACTACAO_FALHOU, 'O OpenCode não conseguiu compactar o contexto. Abra uma sessão nova para continuar.', 'OpenCode could not compact the context. Start a new session to continue.'],
+    [MSG_COMPACTADA, 'A sessão foi resumida para caber no contexto.', 'The session was summarized to fit the context.'],
   ];
   for (const [mensagem, pt, en] of casos) {
     assert.equal(texto('pt-BR', mensagem), pt);
@@ -66,7 +71,7 @@ function adiar() {
   return {promessa, resolver};
 }
 
-/** @type {{estudo: Map<string, string>, eventos: Map<string, (carga: any) => void>, http: any[], promptStatus: number, pendentePadrao: ReturnType<typeof adiar> | null}} */
+/** @type {{estudo: Map<string, string>, eventos: Map<string, (carga: any) => void>, http: any[], promptStatus: number, pendentePadrao: ReturnType<typeof adiar> | null, pendentePostPadrao: ReturnType<typeof adiar> | null, mensagens: any[]}} */
 let cena;
 
 globalThis.__TAURI_INTERNALS__ = {
@@ -88,13 +93,18 @@ globalThis.__TAURI_INTERNALS__ = {
         const dado = cena.pendentePadrao ? await cena.pendentePadrao.promessa : {providerID: 'opencode', id: 'deepseek-v4.1-flash-free'};
         return {status: 200, payload: {data: dado}};
       }
-      if (metodo === 'POST' && rota.endsWith('/model')) return {status: 204, payload: null};
+      if (metodo === 'POST' && rota.endsWith('/model')) {
+        const corpoModelo = JSON.parse(args.corpo || '{}');
+        if (cena.pendentePostPadrao && corpoModelo.model?.id === 'deepseek-v4.1-flash-free') await cena.pendentePostPadrao.promessa;
+        return {status: 204, payload: null};
+      }
       if (metodo === 'POST' && rota.endsWith('/prompt')) {
         if (cena.promptStatus !== 200) return {status: cena.promptStatus, payload: null};
         const corpo = JSON.parse(args.corpo || '{}');
         return {status: 200, payload: {data: {type: 'user', id: corpo.id || 'msg_x'}}};
       }
-      if (metodo === 'GET' && rota.includes('/message?')) return {status: 200, payload: {data: []}};
+      if (metodo === 'POST' && rota.endsWith('/revert/stage')) return {status: 200, payload: {data: {}}};
+      if (metodo === 'GET' && rota.includes('/message?')) return {status: 200, payload: {data: cena.mensagens}};
       if (metodo === 'GET' && rota.startsWith('/api/mcp')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};
       if (metodo === 'PUT' && rota.startsWith('/api/experimental/')) return {status: 204, payload: null};
       return {status: 404, payload: null};
@@ -105,7 +115,7 @@ globalThis.__TAURI_INTERNALS__ = {
 
 /** @param {string} sufixo */
 async function carregarApp(sufixo) {
-  cena = {estudo: new Map(), eventos: new Map(), http: [], promptStatus: 200, pendentePadrao: null};
+  cena = {estudo: new Map(), eventos: new Map(), http: [], promptStatus: 200, pendentePadrao: null, pendentePostPadrao: null, mensagens: []};
   globalThis.__TAURI__ = {event: {listen: async (/** @type {string} */ canal, /** @type {(carga: any) => void} */ fn) => { cena.eventos.set(canal, fn); }}};
   await import(`../casca-real/shim-boot.mjs?falhas-catalogo-${sufixo}`);
 }
@@ -156,4 +166,59 @@ test('settings concorrente pelo shim-boot: escolha do aluno vence a recuperaçã
   assert.equal(avisos.some((e) => e.code === 'OPENCODE_MODEL_UNAVAILABLE'), false);
   const postsModelo = cena.http.filter((a) => a.metodo === 'POST' && a.rota.endsWith('/model')).map((a) => JSON.parse(a.corpo).model.id);
   assert.deepEqual(postsModelo, ['gpt-6.2-astra', 'grok-4.7']);
+});
+
+test('retryLastTurn recusado antes do aceite invalida a recuperação de modelo em voo', async () => {
+  await carregarApp('retry-recusa');
+  const desk = globalThis.window.desk;
+  const avisos = [];
+  desk.onEvent((/** @type {any} */ e) => avisos.push(e));
+  await desk.init();
+  await desk.connect('id-retry');
+  await desk.settings({model: {provider: 'openai', id: 'gpt-6.2-astra'}});
+  await desk.prompt({text: 'pergunta', attemptId: 'run-retry'});
+  cena.mensagens = [{id: 'msg_user_retry', type: 'user', text: 'pergunta'}];
+  cena.pendentePadrao = adiar();
+  emitirSse('session.execution.failed', {sessionID: 'ses_falhas', error: MODEL_NOT_FOUND_400});
+  cena.promptStatus = 503;
+  await assert.rejects(() => desk.retryLastTurn(), /reenvio recusado pelo tutor \(HTTP 503\)/);
+  assert.ok(cena.http.some((a) => a.metodo === 'POST' && a.rota.endsWith('/revert/stage')), 'retry passou pelo stage antes do POST recusado');
+  cena.pendentePadrao.resolver({providerID: 'opencode', id: 'deepseek-v4.1-flash-free'});
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(avisos.some((e) => e.code === 'OPENCODE_MODEL_UNAVAILABLE'), false);
+  const postsPadrao = cena.http.filter((a) => a.metodo === 'POST' && a.rota.endsWith('/model')).map((a) => JSON.parse(a.corpo).model.id);
+  assert.deepEqual(postsPadrao, ['gpt-6.2-astra']);
+  const estado = await desk.connect('id-retry-depois');
+  assert.equal(estado.state.model.id, 'gpt-6.2-astra');
+});
+
+test('settings durante o POST do padrão pelo shim-boot: espera a recuperação e a escolha prevalece', async () => {
+  await carregarApp('settings-post-padrao');
+  const desk = globalThis.window.desk;
+  const avisos = [];
+  desk.onEvent((/** @type {any} */ e) => avisos.push(e));
+  await desk.init();
+  await desk.connect('id-settings-post');
+  await desk.settings({model: {provider: 'openai', id: 'gpt-6.2-astra'}});
+  await desk.prompt({text: 'pergunta', attemptId: 'run-settings-post'});
+  cena.pendentePostPadrao = adiar();
+  emitirSse('session.execution.failed', {sessionID: 'ses_falhas', error: MODEL_NOT_FOUND_400});
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  let escolhaResolvida = false;
+  const escolha = desk.settings({model: {provider: 'xai', id: 'grok-4.7'}}).then((/** @type {any} */ r) => { escolhaResolvida = true; return r; });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(escolhaResolvida, false, 'settings espera o POST do padrão antes de aplicar a escolha');
+  assert.equal(avisos.some((e) => e.code === 'OPENCODE_MODEL_UNAVAILABLE'), false);
+  cena.pendentePostPadrao.resolver(null);
+  const resultado = await escolha;
+  assert.equal(resultado.state.model.id, 'grok-4.7');
+  const postsModelo = cena.http.filter((a) => a.metodo === 'POST' && a.rota.endsWith('/model')).map((a) => JSON.parse(a.corpo).model.id);
+  assert.deepEqual(postsModelo, ['gpt-6.2-astra', 'deepseek-v4.1-flash-free', 'grok-4.7']);
+  const avisosRecuperacao = avisos.filter((e) => e.code === 'OPENCODE_MODEL_UNAVAILABLE');
+  assert.equal(avisosRecuperacao.length, 1);
+  assert.equal(avisosRecuperacao[0].applied, true);
+  assert.equal(avisosRecuperacao[0].message, MSG_MODELO_TROCADO);
+  assert.equal(avisosRecuperacao[0].model.id, 'deepseek-v4.1-flash-free');
+  const estado = await desk.connect('id-settings-post-depois');
+  assert.equal(estado.state.model.id, 'grok-4.7');
 });

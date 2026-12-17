@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import {criarTradutorTutor} from '../casca-real/tutor-fake.mjs';
 import {parseMessage} from '../casca-real/src/i18n.mjs';
 import {
-  MSG_GRATIS_LIMITE, MSG_GRATIS_RECUSADO, MSG_MODELO_INDISPONIVEL, MSG_PROVEDOR_FALHOU,
+  MSG_COMPACTACAO_FALHOU, MSG_GRATIS_LIMITE, MSG_GRATIS_RECUSADO, MSG_MODELO_INDISPONIVEL, MSG_PROVEDOR_FALHOU,
   MSG_REDE, MSG_SERVICO_INALCANCAVEL, MSG_TURNO_FALHOU,
   cargaDeErroDoTurno, criarRecuperacaoModelo, ehErroDeRede, ehGratisLimite, ehGratisRecusado,
   ehRecusaDeConta, ehRecusaDeModelo, ehServicoInalcancavel, mensagemFalhaProvedor, redigirDetalheDoErro,
@@ -186,7 +186,7 @@ test('tradutor: session.error classificado e compactação que falha seguem a fr
   compact.tradutor.abrirTurno('run-compact', '');
   compact.tradutor.receberSse('session.compaction.started', {sessionID: 'ses_1', reason: 'threshold'});
   compact.tradutor.receberSse('session.compaction.failed', {sessionID: 'ses_1', reason: 'threshold', error: {message: 'insufficient credits zzz'}});
-  assert.equal(compact.eventos.find((e) => e.type === 'desk_error')?.message, 'O OpenCode não conseguiu compactar o contexto. Abra uma sessão nova para continuar.');
+  assert.equal(compact.eventos.find((e) => e.type === 'desk_error')?.message, MSG_COMPACTACAO_FALHOU);
   assert.ok(compact.logs.some((linha) => linha.startsWith('compactação falhou:') && linha.includes('insufficient credits zzz')));
 });
 
