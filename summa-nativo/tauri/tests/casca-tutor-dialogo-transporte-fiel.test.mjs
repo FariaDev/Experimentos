@@ -58,7 +58,7 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-dialogo-transporte-fiel/runtime/opencode-workspaces/${args.id}`;
     if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
     if (comando === 'casca_estudo_ler') return cena.estudo.get(args.nome) ?? null;
-    if (comando === 'casca_estudo_gravar') { cena.estudo.set(args.nome, args.texto); return null; }
+    if (comando === 'casca_estudo_gravar') { cena.gravacoes.push(String(args.nome)); cena.estudo.set(args.nome, args.texto); return null; }
     if (comando === 'casca_lateral_listar' || comando === 'casca_lateral_antiga_ler') return [];
     if (comando === 'casca_lateral_ler') return null;
     if (comando === 'registrar_log') { cena.logs.push(String(args?.mensagem ?? '')); return null; }
@@ -83,7 +83,7 @@ globalThis.__TAURI_INTERNALS__ = {
 /** @param {string} sufixo */
 async function carregarApp(sufixo) {
   cena = {
-    estudo: new Map(), conversas: new Map(), estadoJson: null, eventos: new Map(), http: [], logs: [],
+    estudo: new Map(), gravacoes: [], conversas: new Map(), estadoJson: null, eventos: new Map(), http: [], logs: [],
     responder: () => ({status: 204, payload: null}),
     promptar: aceitarPrompt,
   };
@@ -126,9 +126,12 @@ test('respond: resposta recusada pelo servidor rejeita com err.dialog.notAccepte
   assert.deepEqual(JSON.parse(postsPermissao('pedido-2')[0].corpo), {decision: 'reject'});
 });
 
-test('prompt: falha de transporte resolve com err.opencode.unreachable marcado, incerta e persiste delivery como a fiel', async () => {
+test('prompt: falha de transporte resolve com err.opencode.unreachable marcado, incerta, persiste delivery no sidecar e não grava tutor-sessoes.json', async () => {
   const {desk} = await carregarApp('prompt');
+  const legado = JSON.stringify({counter: 1, current: 'ses_legado', sessions: [{id: 'ses_legado', instruida: true}]});
+  cena.estudo.set('tutor-sessoes.json', legado);
   await desk.connect('id-transporte');
+  const gravacoesLojaAntes = cena.gravacoes.filter((nome) => nome === 'tutor-sessoes.json').length;
   cena.promptar = () => { throw {code: 'timeout', timeout: true}; };
   const envio = await desk.prompt({text: 'Pergunta incerta.', attemptId: 't-transporte'});
   /* Fiel `tutor-prompt-host.cjs:182` + `opencode-http.cjs:60-69` +
@@ -148,6 +151,12 @@ test('prompt: falha de transporte resolve com err.opencode.unreachable marcado, 
   const nome = String(JSON.parse(String(cena.estadoJson || '{}')).session || '').split('/').pop();
   const lado = JSON.parse(String(cena.conversas.get(`${nome}.turn`) || '{}'));
   assert.equal(lado.delivery?.status, 'uncertain', 'fase uncertain persistida no sidecar do turno');
+  assert.equal(cena.estudo.get('tutor-sessoes.json'), legado, 'falha de transporte incerta não grava tutor-sessoes.json');
+  assert.equal(
+    cena.gravacoes.filter((nome) => nome === 'tutor-sessoes.json').length,
+    gravacoesLojaAntes,
+    'nenhum casca_estudo_gravar de tutor-sessoes.json na entrega incerta',
+  );
   const proximo = await desk.prompt({text: 'Outra.', attemptId: 't-outra'});
   assert.equal(proximo.sent, false);
   assert.equal(proximo.retryable, false);
