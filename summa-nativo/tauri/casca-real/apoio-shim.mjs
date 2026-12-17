@@ -423,6 +423,14 @@ export function criarMetodosTutor(deps) {
   }
   /** @type {{serverId: string, text: string, files: any[], modelo: string, messageId?: string} | null} */
   let ultimoTurno = null;
+  /* Envios em voo (prompt e refazer): `_sending`/`_retrying` do serviço fiel
+     (`service.cjs:280,399-406,435`) contam em `health.isRunning`. */
+  let enviosEmCurso = 0;
+  /** @template T @param {() => Promise<T>} trabalho @returns {Promise<T>} */
+  async function contandoEnvio(trabalho) {
+    enviosEmCurso += 1;
+    try { return await trabalho(); } finally { enviosEmCurso -= 1; }
+  }
   /** @type {Map<string, string>} chave do contexto já enviado, por sessão */
   const contextosEnviados = new Map();
   let mcpRegistradoNaGeracao = -1;
@@ -656,7 +664,7 @@ export function criarMetodosTutor(deps) {
       registrarReal('connectCancel', 'sem subida em voo para cancelar no fake B.3');
       return true;
     },
-    prompt: async (/** @type {any} */ payload) => {
+    prompt: (/** @type {any} */ payload) => contandoEnvio(async () => {
       if (!tutorLigado()) {
         registrarChamada('prompt', 'tutor desligado');
         return {sent: false, retryable: true, error: TEXTO_OPENCODE_AUSENTE};
@@ -781,15 +789,16 @@ export function criarMetodosTutor(deps) {
         await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt?resume=true`, {}).catch(() => null);
       }
       return {streaming: true, ...(fatosPassividade ? {passivity: fatosPassividade} : {})};
-    },
+    }),
     health: async () => {
       if (!tutorLigado()) return stubNomeado('health')();
       const ocupado = tradutorTutor.ocupado();
       const compactando = typeof tradutorTutor.compactando === 'function' ? tradutorTutor.compactando() : false;
-      registrarReal('health', `isStreaming=${ocupado} isCompacting=${compactando}`);
+      const isRunning = enviosEmCurso > 0 || ocupado || compactando;
+      registrarReal('health', `isRunning=${isRunning} isStreaming=${ocupado} isCompacting=${compactando}`);
       return {
-        ok: true, isRunning: ocupado, isStreaming: ocupado, isCompacting: compactando,
-        pendingMessageCount: 0, contextUsage: ocupado ? null : await usoTutor(),
+        ok: true, isRunning, isStreaming: ocupado, isCompacting: compactando,
+        pendingMessageCount: 0, contextUsage: await usoTutor(),
         ...metaTutor(await lerCatalogoTutor().catch(() => [])),
       };
     },
@@ -1055,7 +1064,7 @@ export function criarMetodosTutor(deps) {
       }
       return {ok: Boolean(resposta && resposta.status < 400)};
     },
-    retryLastTurn: async () => {
+    retryLastTurn: () => contandoEnvio(async () => {
       if (!tutorLigado()) return stubNomeado('retryLastTurn')();
       registrarReal('retryLastTurn', 'revert do host: stage no servidor e reenvio da mesma mensagem');
       await garantirTutor();
@@ -1103,7 +1112,7 @@ export function criarMetodosTutor(deps) {
       (/** @type {any} */ ultimoTurno).messageId = String(item.id || corpo.id);
       tradutorTutor.abrirTurno(String(item.id || corpo.id), String(anterior.modelo || ''));
       return {streaming: true, retried: true, messageId: String(item.id || corpo.id)};
-    },
+    }),
   };
 }
 
