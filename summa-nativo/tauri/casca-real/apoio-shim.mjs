@@ -420,36 +420,103 @@ export async function abrirConversaNoServe(opcoes) {
   return {pasta, mcp, idSessao};
 }
 
+const LIMITE_PADRAO_INSTRUCOES_BYTES = 7000;
+const CHAVE_MESA_INSTRUCAO = /^mesa(?:\.\d+)?$/;
+
+/** @param {unknown} resposta @returns {boolean} */
+function instrucaoAceita(resposta) {
+  const status = Number(/** @type {any} */ (resposta)?.status);
+  return Number.isFinite(status) && status >= 200 && status < 300;
+}
+
+/**
+ * Pedaços do prompt em até `maxBytes` UTF-8 (`chunksOf` fiel,
+ * `opencode-instructions.cjs:21-34`); null se um caractere sozinho não cabe.
+ * @param {unknown} texto @param {number} maxBytes
+ * @returns {string[]|null}
+ */
+function fatiarInstrucaoEmBytes(texto, maxBytes) {
+  const origem = String(texto || '');
+  /** @type {string[]} */
+  const partes = [];
+  let resto = origem;
+  while (resto) {
+    let fim = resto.length;
+    while (fim > 0 && tamanhoUtf8(resto.slice(0, fim)) > maxBytes) fim -= 1;
+    if (!fim) return null;
+    partes.push(resto.slice(0, fim));
+    resto = resto.slice(fim);
+  }
+  return partes;
+}
+
+/**
+ * Apaga entradas `mesa`/`mesa.N` que sobraram de uma publicação anterior
+ * (`deleteStale` fiel, `opencode-instructions.cjs:60-73`).
+ * @param {(m: string, r: string, c?: unknown) => Promise<any>} tutorHttp
+ * @param {string} base rota `/instructions/entries` da sessão
+ * @param {Set<string>} manter chaves da publicação atual
+ */
+async function apagarInstrucoesObsoletas(tutorHttp, base, manter) {
+  const listada = await tutorHttp('GET', base).catch(() => null);
+  const payload = listada?.payload;
+  const data = instrucaoAceita(listada) && payload && typeof payload === 'object' && !Array.isArray(payload)
+    && Array.isArray(payload.data) ? payload.data : [];
+  for (const entrada of data) {
+    const chave = String(entrada?.key || '');
+    if (!CHAVE_MESA_INSTRUCAO.test(chave) || manter.has(chave)) continue;
+    await tutorHttp('DELETE', `${base}/${encodeURIComponent(chave)}`).catch(() => {});
+  }
+}
+
+/**
+ * Publica o prompt no canal em fatias de até `limiteBytes`; em 413 refaz com
+ * o `maxBytes` informado pelo servidor ou metade do teto atual
+ * (`publishSessionInstructions` fiel, `opencode-instructions.cjs:85-103`).
+ * @param {{tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, base: string, texto: string, limiteBytes: number}} opcoes
+ * @returns {Promise<{publicou: boolean, entradas: number}>}
+ */
+async function publicarInstrucoesEmFatias({tutorHttp, base, texto, limiteBytes}) {
+  const partes = fatiarInstrucaoEmBytes(texto, limiteBytes);
+  if (!partes || !partes.length) return {publicou: false, entradas: 0};
+  /** @type {string[]} */
+  const chaves = [];
+  for (let indice = 0; indice < partes.length; indice += 1) {
+    const chave = indice === 0 ? 'mesa' : `mesa.${indice}`;
+    const rota = `${base}/${encodeURIComponent(chave)}`;
+    let resposta = await tutorHttp('PUT', rota, {value: partes[indice]}).catch(() => null);
+    if (resposta?.status === 400) {
+      resposta = await tutorHttp('PUT', rota, {value: {text: partes[indice]}}).catch(() => null);
+    }
+    if (resposta?.status === 413 && limiteBytes > 512) {
+      const payload = resposta.payload;
+      const informado = Number(payload && typeof payload === 'object' && !Array.isArray(payload) ? payload.maxBytes : 0);
+      const proximo = informado >= 512 && informado < limiteBytes ? informado : Math.floor(limiteBytes / 2);
+      return publicarInstrucoesEmFatias({tutorHttp, base, texto, limiteBytes: proximo});
+    }
+    if (!instrucaoAceita(resposta)) return {publicou: false, entradas: 0};
+    chaves.push(chave);
+  }
+  await apagarInstrucoesObsoletas(tutorHttp, base, new Set(chaves));
+  return {publicou: true, entradas: chaves.length};
+}
+
 /**
  * Publica o prompt do tutor no canal de instruções da sessão (`mesa`, `mesa.1`…),
- * espelho do `publishSessionInstructions` fiel (`opencode-instructions.cjs:85-103`):
+ * espelho fiel de `publishSessionInstructions` (`opencode-instructions.cjs:85-103`):
  * fatias de até 7000 bytes UTF-8 em `PUT …/instructions/entries/<chave>` com
- * `{value: parte}` (e `{value:{text: parte}}` quando o servidor responde 400).
- * Devolve false quando o canal não existe/recusa; quem chama usa o prefixo.
+ * `{value: parte}` (e `{value:{text: parte}}` quando o servidor responde 400);
+ * em 413 reduz o teto para o `maxBytes` informado ou metade até caber (`:93-97`);
+ * ao final apaga entradas `mesa*` obsoletas (`deleteStale`, `:60-73,101`).
+ * Devolve false quando o canal não existe/recusa; quem chama usa o prefixo marcado.
  * @param {{tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, serverId: string, texto: string, registrarReal?: (n: string, d: unknown) => void}} opcoes
  * @returns {Promise<boolean>}
  */
 export async function publicarInstrucoesTutor({tutorHttp, serverId, texto, registrarReal = () => {}}) {
   const base = `/api/experimental/session/${encodeURIComponent(serverId)}/instructions/entries`;
-  /** @type {string[]} */
-  const partes = [];
-  let resto = texto;
-  while (resto) {
-    let fim = resto.length;
-    while (fim > 0 && tamanhoUtf8(resto.slice(0, fim)) > 7000) fim -= 1;
-    if (!fim) return false;
-    partes.push(resto.slice(0, fim));
-    resto = resto.slice(fim);
-  }
-  for (let indice = 0; indice < partes.length; indice += 1) {
-    const chave = indice === 0 ? 'mesa' : `mesa.${indice}`;
-    let resposta = await tutorHttp('PUT', `${base}/${chave}`, {value: partes[indice]}).catch(() => null);
-    if (resposta?.status === 400) {
-      resposta = await tutorHttp('PUT', `${base}/${chave}`, {value: {text: partes[indice]}}).catch(() => null);
-    }
-    if (!resposta || (resposta.status !== 200 && resposta.status !== 204)) return false;
-  }
-  registrarReal('instrucoes', `prompt base publicado no canal de instruções (${partes.length} entrada(s))`);
+  const publicou = await publicarInstrucoesEmFatias({tutorHttp, base, texto, limiteBytes: LIMITE_PADRAO_INSTRUCOES_BYTES});
+  if (!publicou.publicou) return false;
+  registrarReal('instrucoes', `prompt base publicado no canal de instruções (${publicou.entradas} entrada(s))`);
   return true;
 }
 

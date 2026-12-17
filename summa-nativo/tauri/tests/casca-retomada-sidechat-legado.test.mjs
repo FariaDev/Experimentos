@@ -287,11 +287,12 @@ test('aquecer e enviar no lateral adotado: GET 404 → POST mesmo id, turno pers
   assert.ok(postPrompt, 'prompt foi ao servico do ses_ legado');
   /* Sem a rota de instruções neste fake, a fiel cai no modo prefixo
      (`opencode-adapter.cjs:233-239`) e o primeiro envio leva o `tutorPrompt()`
-     antes do texto (`:392-394`); o envelope do lateral vem depois do prefixo. */
-  assert.ok(String(postPrompt.corpo?.text || '').startsWith('Você é o tutor da Summa:'),
-    'sem canal, o primeiro envio leva o prefixo do prompt do tutor (opencode-adapter.cjs:233-239,393-394)');
-  assert.ok(String(postPrompt.corpo?.text || '').includes('[Contexto do chat lateral]'),
-    'primeiro envio após adoção leva o envelope congelado (contextDeliveredKey legado vazio), depois do prefixo');
+     marcado por `markTutorPrompt` (`tutor-prompt-text.mjs:7-8,40-42`;
+     `opencode-adapter.cjs:393-394`); o envelope do lateral vem depois. */
+  assert.ok(String(postPrompt.corpo?.text || '').startsWith('[[mesa-tutor-prompt]]\nVocê é o tutor da Summa:'),
+    'sem canal, o primeiro envio abre com o marcador fiel e o prefixo do tutor (opencode-adapter.cjs:393-394)');
+  assert.ok(String(postPrompt.corpo?.text || '').includes('\n[[/mesa-tutor-prompt]]\n\n[Contexto do chat lateral]'),
+    'fecho do marcador antes do envelope congelado (tutor-prompt-text.mjs:40-42)');
   assert.ok(String(postPrompt.corpo?.text || '').endsWith('continua daí'));
 
   const lida = await desk.sidechatRead({id: SC1});

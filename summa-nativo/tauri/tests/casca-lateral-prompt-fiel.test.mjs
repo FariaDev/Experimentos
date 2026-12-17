@@ -18,6 +18,8 @@ import {instrucoesCompletasTutor, montarInstrucoesTutor} from '../casca-real/ins
 
 const PROMPT_LATERAL_FIEL = 'Este chat lateral só lê e busca nos PDFs, lista materiais, calcula e mostra quiz/perguntas com mesa_quiz/mesa_perguntar: não mostra quadro nem figura.';
 const ABERTURA_PROMPT = 'Você é o tutor da Summa:';
+const MARCA_PROMPT_ABRE = '[[mesa-tutor-prompt]]';
+const MARCA_PROMPT_FECHA = '[[/mesa-tutor-prompt]]';
 const MOTOR_OPENCODE = 'Quando a resposta depender de uma página de PDF, use mesa_ler_pdf. Para achar um exercício, uma definição, um tema ou uma página, use mesa_buscar_material antes de varrer a aula com mesa_ler_pdf.';
 const PERFIL_FIEL = [{name: 'TUTOR.md', text: 'Você é um tutor atento às fontes.'}];
 const NOTA_PT = JSON.parse(fs.readFileSync(new URL('../casca-real/src/locales/pt-BR.json', import.meta.url), 'utf8'))['opencode.mcp.unavailableTutor'];
@@ -58,6 +60,8 @@ const MODELOS_HTTP = {data: [
 const chamadasTutor = [];
 /** @type {Array<{sessao: string, chave: string, valor: string}>} */
 const instrucoesPublicadas = [];
+/** @type {Map<string, Map<string, string>>} entradas `instructions/entries` por sessão do serve fake */
+const instrucoesPorSessao = new Map();
 /** @type {Map<string, string>} */
 const estudo = new Map();
 /** @type {Map<string, {config: any, status: string}>} */
@@ -65,7 +69,17 @@ const mcpPorPasta = new Map();
 /** @type {Set<string>} pastas cujo MCP nunca conecta */
 const mcpSempreFalhoPorPasta = new Set();
 let falharInstrucoes = false;
+let limiteInstrucoesBytes = 0;
+let ocultarMaxBytesNo413 = false;
+/** @type {Array<[string, string]>} entradas antigas semeadas na próxima sessão criada */
+let sementesProximaSessao = [];
 let contadorServe = 0;
+
+/** @param {string} sessao @returns {Map<string, string>} */
+const entradasDaSessao = (sessao) => {
+  if (!instrucoesPorSessao.has(sessao)) instrucoesPorSessao.set(sessao, new Map());
+  return /** @type {Map<string, string>} */ (instrucoesPorSessao.get(sessao));
+};
 
 /** @param {string} rota @returns {{caminho: string, pasta: string}} */
 function partesDaRota(rota) {
@@ -92,17 +106,38 @@ function tutorHttpFake(metodo, rota, corpoTexto) {
     const status = mcpSempreFalhoPorPasta.has(pasta) ? 'failed' : (mcpPorPasta.get(pasta)?.status || '');
     return {status: 200, payload: {data: status ? [{name: 'mesa', status: {status}}] : []}};
   }
+  const listaInstrucoes = /^\/api\/experimental\/session\/([^/]+)\/instructions\/entries$/.exec(caminho);
+  if (metodo === 'GET' && listaInstrucoes) {
+    if (falharInstrucoes) return {status: 404, payload: null};
+    return {status: 200, payload: {data: [...entradasDaSessao(decodeURIComponent(listaInstrucoes[1])).entries()].map(([key, value]) => ({key, value}))}};
+  }
   const instrucao = /^\/api\/experimental\/session\/([^/]+)\/instructions\/entries\/([^/]+)$/.exec(caminho);
   if (metodo === 'PUT' && instrucao) {
     if (falharInstrucoes) return {status: 404, payload: null};
-    instrucoesPublicadas.push({
-      sessao: decodeURIComponent(instrucao[1]), chave: decodeURIComponent(instrucao[2]),
-      valor: String(corpo?.value?.text ?? corpo?.value ?? ''),
-    });
+    const valor = String(corpo?.value?.text ?? corpo?.value ?? '');
+    const bytes = Buffer.byteLength(valor, 'utf8');
+    if (limiteInstrucoesBytes > 0 && bytes > limiteInstrucoesBytes) {
+      const payload = {_tag: 'InstructionEntryValueTooLargeError', actualBytes: bytes,
+        ...(ocultarMaxBytesNo413 ? {} : {maxBytes: limiteInstrucoesBytes})};
+      return {status: 413, payload};
+    }
+    const sessao = decodeURIComponent(instrucao[1]);
+    const chave = decodeURIComponent(instrucao[2]);
+    entradasDaSessao(sessao).set(chave, valor);
+    instrucoesPublicadas.push({sessao, chave, valor});
+    return {status: 204, payload: null};
+  }
+  if (metodo === 'DELETE' && instrucao) {
+    if (falharInstrucoes) return {status: 404, payload: null};
+    entradasDaSessao(decodeURIComponent(instrucao[1])).delete(decodeURIComponent(instrucao[2]));
     return {status: 204, payload: null};
   }
   if (metodo === 'POST' && caminho === '/api/session') {
     const id = typeof corpo?.id === 'string' && corpo.id ? corpo.id : `ses_servidor_${++contadorServe}`;
+    if (!instrucoesPorSessao.has(id) && sementesProximaSessao.length) {
+      instrucoesPorSessao.set(id, new Map(sementesProximaSessao));
+      sementesProximaSessao = [];
+    }
     return {status: 200, payload: {data: {id}}};
   }
   const casa = /^\/api\/session\/([^/]+)(\/.*)?$/.exec(caminho);
@@ -185,6 +220,29 @@ globalThis.__TAURI_INTERNALS__ = {invoke: invokeFake};
 await import('../casca-real/shim-boot.mjs');
 const desk = globalThis.window.desk;
 await desk.init();
+
+test('leitura do lateral aplica visibleHistory fiel: tira marcador/prefixo antigo e some com a bolha que era só prompt', async () => {
+  await desk.connect('leitura-lateral-marcada');
+  const sessao = (JSON.parse(estudo.get('tutor-sessoes.json') || '{}').sessions || []).find((/** @type {any} */ s) => s.id === JSON.parse(estudo.get('tutor-sessoes.json') || '{}').current);
+  assert.ok(sessao, 'sessão principal corrente criada pelo connect');
+  const id = 'sc-99999999-9999-4999-8999-999999999999';
+  const envelope = '[Contexto do chat lateral]\n- conversa principal: x\n[Fim do contexto do chat lateral]\n\n';
+  const marca = (/** @type {string} */ prompt) => `${MARCA_PROMPT_ABRE}\n${prompt}\n${MARCA_PROMPT_FECHA}\n\n`;
+  estudo.set('sidechats.json', JSON.stringify({mapping: {[sessao.path]: id}, descriptors: {[id]: {
+    schemaVersion: 1, id, nativeId: '99999999-9999-4999-8999-999999999999', nativeSessionId: 'ses_semente_1',
+    engine: 'opencode', courseId: 'curso-b1', mainSession: sessao.path, createdAt: 1, updatedAt: 1, draft: '', delivery: null,
+    context: {mainSession: sessao.path, refs: [], study: {title: '', xopp: ''}, at: 0, digest: '[Contexto do chat lateral]', key: 'k'},
+    messages: [
+      {role: 'user', content: [{type: 'text', text: `${marca(`${ABERTURA_PROMPT} base marcada\n\nTUTOR.md\nperfil`)}${envelope}fala marcada`}]},
+      {role: 'user', content: [{type: 'text', text: `${marca(`${ABERTURA_PROMPT} base antiga\n\nTUTOR.md\nperfil`)}`}]},
+      {role: 'user', content: [{type: 'text', text: `${ABERTURA_PROMPT} base sem marca\n\nfala antiga`}]},
+      {role: 'assistant', content: [{type: 'text', text: 'resposta'}]},
+    ],
+  }}}));
+  const lida = await desk.sidechatRead({id});
+  assert.deepEqual(lida.messages.map((/** @type {any} */ m) => m.content[0]?.text), ['fala marcada', 'fala antiga', 'resposta'],
+    'visibleHistory fiel (opencode-adapter.cjs:429-431; service.cjs:295; tutor-prompt-text.mjs:102-129) e displayUserText depois');
+});
 
 test.after(() => fs.rmSync(dirBase, {recursive: true, force: true}));
 
@@ -294,44 +352,55 @@ test('MCP indisponível no lateral: nota fiel no prompt publicado; ao voltar, re
   }
 });
 
-test('canal de instruções ausente no lateral: o prefixo do envio leva prompt + nota fiéis; a bolha fica limpa', async () => {
+test('canal de instruções ausente no lateral: prefixo marcado fiel (markTutorPrompt) leva prompt + nota; a bolha fica limpa', async () => {
   const lateral = await desk.sidechatOpen({fresh: true});
   const id = String(lateral.id);
   const desc0 = descritorLateral(id);
   const pasta = path.join(RAIZ_WORKSPACES, desc0.nativeId);
   mcpSempreFalhoPorPasta.add(pasta);
   falharInstrucoes = true;
+  let turnoAberto = '';
   try {
     const envio = await desk.sidechatPrompt({id, text: 'oi sem canal'});
     assert.equal(envio.sent, true);
     const ses = String(descritorLateral(id).nativeSessionId);
-    const corpo = chamadasTutor.find((c) => c.metodo === 'POST'
-      && partesDaRota(c.rota).caminho === `/api/session/${ses}/prompt`)?.corpo;
+    turnoAberto = ses;
+    const corpo = chamadasTutor.find((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho === `/api/session/${ses}/prompt`)?.corpo;
     const texto = String(corpo?.text || '');
-    assert.ok(texto.startsWith(ABERTURA_PROMPT), 'sem canal, o prefixo abre com a base do tutor');
-    assert.ok(texto.includes(PROMPT_LATERAL_FIEL), 'prefixo leva o texto lateral exato');
-    assert.ok(texto.includes(NOTA_PT), 'prefixo leva a nota fiel de MCP indisponível');
-    assert.ok(texto.includes('[Contexto do chat lateral]'), 'envelope do lateral depois do prefixo');
-    assert.ok(texto.endsWith('oi sem canal'), 'fala do aluno fecha a mensagem');
+    /* Fiel: `markTutorPrompt(prefix, text)` (`tutor-prompt-text.mjs:7-8,40-42`)
+       no primeiro envio do modo prefixo (`opencode-adapter.cjs:393-394`). */
+    const aberturaMarcada = `${MARCA_PROMPT_ABRE}\n${ABERTURA_PROMPT}`;
+    assert.ok(texto.startsWith(aberturaMarcada),
+      'sem canal, o prefixo abre com [[mesa-tutor-prompt]] e a base (markTutorPrompt fiel)');
+    const fimMarcador = `\n${MARCA_PROMPT_FECHA}\n\n`;
+    const posFecho = texto.indexOf(fimMarcador);
+    assert.ok(posFecho > aberturaMarcada.length, 'o marcador fecha o prompt antes do envelope/fala');
+    const promptMarcado = texto.slice(MARCA_PROMPT_ABRE.length + 1, posFecho);
+    assert.ok(promptMarcado.includes(PROMPT_LATERAL_FIEL), 'prefixo leva o texto lateral exato da fiel');
+    assert.ok(promptMarcado.endsWith(`\n\n${NOTA_PT}`), 'prefixo leva a nota fiel de MCP indisponível');
+    assert.equal(promptMarcado.includes('[Contexto do chat lateral]'), false, 'o envelope fica fora do marcador');
+    const depoisDoFecho = texto.slice(posFecho + fimMarcador.length);
+    assert.ok(depoisDoFecho.startsWith('[Contexto do chat lateral]'), 'envelope do lateral depois do prefixo marcado');
+    assert.ok(depoisDoFecho.endsWith('oi sem canal'), 'fala do aluno fecha a mensagem');
     assert.equal(instrucoesPublicadas.some((i) => i.sessao === ses), false, 'canal recusou: nada publicado');
 
     const lida = await desk.sidechatRead({id});
     const ultima = lida.messages.filter((m) => m.role === 'user').at(-1);
     assert.equal(ultima?.content?.[0]?.text, 'oi sem canal', 'a bolha não mostra o prompt/nota do prefixo');
-    await liquidarLateral(ses);
-
+    await liquidarLateral(ses); turnoAberto = '';
     const marco = chamadasTutor.length;
     const envio2 = await desk.sidechatPrompt({id, text: 'outro sem canal'});
     assert.equal(envio2.sent, true);
-    const texto2 = String(chamadasTutor.slice(marco).find((c) => c.metodo === 'POST'
-      && partesDaRota(c.rota).caminho === `/api/session/${ses}/prompt`)?.corpo?.text || '');
-    assert.equal(texto2.includes(ABERTURA_PROMPT), false,
+    turnoAberto = ses;
+    const texto2 = String(chamadasTutor.slice(marco).find((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho === `/api/session/${ses}/prompt`)?.corpo?.text || '');
+    assert.equal(texto2.includes(ABERTURA_PROMPT) || texto2.includes(MARCA_PROMPT_ABRE), false,
       'prefixArmed fiel (opencode-adapter.cjs:393-394): o prefixo vai uma vez por bind');
     assert.equal(texto2, 'outro sem canal');
-    await liquidarLateral(ses);
+    await liquidarLateral(ses); turnoAberto = '';
   } finally {
     falharInstrucoes = false;
     mcpSempreFalhoPorPasta.delete(pasta);
+    if (turnoAberto) await liquidarLateral(turnoAberto);
   }
 });
 
@@ -354,5 +423,77 @@ test('idioma do tutor en: sessão lateral em inglês na base e nota exata do cat
   } finally {
     mcpSempreFalhoPorPasta.delete(pasta);
     await desk.languageSet({tutor: 'follow'});
+  }
+});
+
+test('canal com 413 no PUT: publicarInstrucoesTutor refaz em fatias com o maxBytes do erro (opencode-instructions.cjs:93-97)', async () => {
+  limiteInstrucoesBytes = 1024;
+  try {
+    const lateral = await desk.sidechatOpen({fresh: true}); const id = String(lateral.id);
+    assert.deepEqual(await desk.sidechatWarm({id}), {warmed: true});
+    const ses = String(descritorLateral(id).nativeSessionId); const entradas = entradasDaSessao(ses);
+    assert.ok(entradas.size >= 2, `prompt refeito em fatias (${entradas.size} entradas)`);
+    for (const [chave, valor] of entradas) {
+      assert.match(chave, /^mesa(?:\.\d+)?$/, 'chave mesa/mesa.N fiel (opencode-instructions.cjs:37-39)');
+      assert.ok(Buffer.byteLength(valor, 'utf8') <= 1024, `fatia ${chave} cabe no maxBytes informado no 413`);
+    }
+    const publicado = promptPublicado(ses);
+    assert.ok(publicado.startsWith(ABERTURA_PROMPT) && publicado.includes(PROMPT_LATERAL_FIEL), 'prompt integral republicado depois do 413');
+    assert.ok(publicado.endsWith(`\n\nTUTOR.md\n${PERFIL_FIEL[0].text}`));
+    const caminhoMesa = `/api/experimental/session/${ses}/instructions/entries/mesa`;
+    const tentativasGigantes = chamadasTutor.filter((c) => c.metodo === 'PUT' && partesDaRota(c.rota).caminho === caminhoMesa
+      && Buffer.byteLength(String(c.corpo?.value ?? ''), 'utf8') > 1024);
+    assert.ok(tentativasGigantes.length >= 1, 'a primeira tentativa levou fatia acima do teto e o fake respondeu 413');
+    const envio = await desk.sidechatPrompt({id, text: 'oi apos 413'});
+    assert.equal(envio.sent, true);
+    const corpo = chamadasTutor.find((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho === `/api/session/${ses}/prompt`)?.corpo;
+    assert.ok(String(corpo?.text || '').endsWith('oi apos 413'));
+    assert.equal(String(corpo?.text || '').includes(ABERTURA_PROMPT), false, 'canal aceito depois do 413: não cai no prefixo de reserva');
+    await liquidarLateral(ses);
+  } finally {
+    limiteInstrucoesBytes = 0;
+    ocultarMaxBytesNo413 = false;
+    sementesProximaSessao = [];
+  }
+});
+
+test('canal com 413 sem maxBytes no payload: teto cai pela metade até caber (opencode-instructions.cjs:94-96)', async () => {
+  limiteInstrucoesBytes = 2500; ocultarMaxBytesNo413 = true;
+  try {
+    const lateral = await desk.sidechatOpen({fresh: true}); const id = String(lateral.id);
+    assert.deepEqual(await desk.sidechatWarm({id}), {warmed: true});
+    const ses = String(descritorLateral(id).nativeSessionId); const entradas = entradasDaSessao(ses);
+    assert.ok(entradas.size >= 2, 'publicou em mais de uma fatia depois de reduzir o teto');
+    for (const [chave, valor] of entradas) {
+      assert.ok(Buffer.byteLength(valor, 'utf8') <= 1750,
+        `${chave}: 7000 → 3500 → 1750 (metade até caber, sem maxBytes no payload)`);
+    }
+    const publicado = promptPublicado(ses);
+    assert.ok(publicado.startsWith(ABERTURA_PROMPT) && publicado.includes(PROMPT_LATERAL_FIEL));
+    const caminhoMesa = `/api/experimental/session/${ses}/instructions/entries/mesa`;
+    const tentativas = chamadasTutor.filter((c) => c.metodo === 'PUT' && partesDaRota(c.rota).caminho === caminhoMesa
+      && Buffer.byteLength(String(c.corpo?.value ?? ''), 'utf8') > 2500);
+    assert.equal(tentativas.length, 2, '7000 e 3500 receberam 413 antes de 1750 caber');
+  } finally {
+    limiteInstrucoesBytes = 0;
+    ocultarMaxBytesNo413 = false;
+  }
+});
+
+test('publicarInstrucoesTutor faz deleteStale das entradas mesa antigas e preserva chave alheia (opencode-instructions.cjs:60-73,101)', async () => {
+  sementesProximaSessao = [['mesa.2', 'antiga'], ['mesa', 'antiga'], ['outro', 'manter']];
+  try {
+    const lateral = await desk.sidechatOpen({fresh: true}); const id = String(lateral.id);
+    assert.deepEqual(await desk.sidechatWarm({id}), {warmed: true});
+    const ses = String(descritorLateral(id).nativeSessionId); const entradas = entradasDaSessao(ses);
+    assert.equal(entradas.has('mesa.2'), false, 'entrada mesa.2 da publicação antiga foi apagada');
+    assert.equal(entradas.get('outro'), 'manter', 'chave fora de mesa/mesa.N não é apagada (MESA_KEY fiel :12)');
+    assert.equal(entradas.get('mesa'), promptPublicado(ses), 'entrada mesa nova substitui a antiga');
+    const caminhoBase = `/api/experimental/session/${ses}/instructions/entries`;
+    assert.ok(chamadasTutor.some((c) => c.metodo === 'GET' && partesDaRota(c.rota).caminho === caminhoBase), 'GET da lista antes de apagar (:66)');
+    assert.ok(chamadasTutor.some((c) => c.metodo === 'DELETE' && partesDaRota(c.rota).caminho === `${caminhoBase}/mesa.2`), 'DELETE da entrada antiga (:70-71)');
+    assert.equal(chamadasTutor.some((c) => c.metodo === 'DELETE' && partesDaRota(c.rota).caminho === `${caminhoBase}/outro`), false);
+  } finally {
+    sementesProximaSessao = [];
   }
 });

@@ -4,6 +4,7 @@ import {TEXTO_OPENCODE_AUSENTE, abrirConversaNoServe, pastaDaConversa, publicarI
 import {comporPromptTutor, garantirMcpMesaNaPasta, mensagemFalhaMcp, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
 import {ehUuidTutor, uuidDeterministicoDe} from './loja-tutor.mjs';
+import {markTutorPrompt, visibleHistory} from './src/agents/tutor-prompt-text.mjs';
 
 /* Chat lateral do porte (B.11 fatia 5): o manager da 1.5.3
    (`desk/sidechat-manager.cjs` + `desk/sidechat-store.cjs` +
@@ -452,10 +453,14 @@ export function criarLateral(deps) {
     return true;
   }
 
-  /** A projeção de exibição (`displayMessages` fiel): a fala do usuário sem o envelope. */
-  function mensagensVisiveis(descritor) {
+  /** A projeção de exibição (`displayMessages` fiel): primeiro
+   *  `visibleHistory` tira o prompt marcado ou antigo (`opencode-adapter.cjs:429-431`,
+   *  `service.cjs:295`, `tutor-prompt-text.mjs:118-129`) e depois
+   *  `displayUserText` corta o envelope (a fala do usuário sem o envelope). */
+  function mensagensVisiveis(descritor, prompt = '') {
     const idiomaAtual = idioma();
-    return (Array.isArray(descritor.messages) ? descritor.messages : []).map((mensagem) => {
+    const lista = Array.isArray(descritor.messages) ? descritor.messages : [];
+    return visibleHistory(lista, prompt).map((mensagem) => {
       if (!ehObjetoLateral(mensagem) || mensagem.role !== 'user' || !Array.isArray(mensagem.content)) return mensagem;
       return {
         ...mensagem,
@@ -775,7 +780,7 @@ export function criarLateral(deps) {
       id: descritor.id,
       engine: typeof descritor.engine === 'string' && descritor.engine ? descritor.engine : 'opencode',
       model: typeof descritor.model === 'string' && descritor.model ? descritor.model : null,
-      messages: mensagensVisiveis(descritor),
+      messages: mensagensVisiveis(descritor, String(entrada.promptLateral || '')),
       draft: typeof descritor.draft === 'string' ? descritor.draft : '',
       busy: (entrada.channelReady && descritor.id === idCorrente && tradutorLateral.ocupado())
         || descritor.delivery?.status === 'transmitting',
@@ -890,12 +895,14 @@ export function criarLateral(deps) {
     const texto = falada || (imagens.length ? t('send.imageOnly') : '');
     const envelope = [incluirContexto ? contexto.digest : (nota ? CONTEXT_START : ''), nota].filter(Boolean).join('\n');
     const mensagem = envelope ? `${envelope}${CONTEXT_END_MARKER}${texto}` : texto;
-    /* Sem canal de instruções, o adaptador fiel cola o prompt no primeiro envio
-       (`instructionMode==='prefix' && !prefixArmed`, `opencode-adapter.cjs:393-394`);
-       a recusa desarma para a tentativa seguinte (`onRefused`, `:400`). */
+    /* Sem canal de instruções, o adaptador fiel cola o prompt marcado no
+       primeiro envio (`instructionMode==='prefix' && !prefixArmed`,
+       `opencode-adapter.cjs:393-394`; formato `markTutorPrompt`,
+       `tutor-prompt-text.mjs:7-8,40-42`); a recusa desarma para a tentativa
+       seguinte (`onRefused`, `:400`). */
     const prefixo = entrada.instrucoesModo === 'prefix' && !entrada.prefixoArmado ? String(entrada.promptLateral || '') : '';
     if (prefixo) entrada.prefixoArmado = true;
-    const textoDoFio = prefixo ? `${prefixo}\n\n${mensagem}` : mensagem;
+    const textoDoFio = prefixo ? markTutorPrompt(prefixo, mensagem) : mensagem;
     const promptId = uuid();
     const cadernosVisiveis = (Array.isArray(input.notebooks) ? input.notebooks : []).slice(0, 4)
       .map((item) => ({nome: String(item?.nome || '').slice(0, 200), pagina: Math.max(1, Math.trunc(Number(item?.pagina)) || 1)}))

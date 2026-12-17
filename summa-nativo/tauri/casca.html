@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Qc/K5hFrrA8TteB5uuIgnjjeOmSble99o7KmzVcvSgA=' 'wasm-unsafe-eval' 'sha256-Qc/K5hFrrA8TteB5uuIgnjjeOmSble99o7KmzVcvSgA=' 'sha256-Qc/K5hFrrA8TteB5uuIgnjjeOmSble99o7KmzVcvSgA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ZfXlon9SeqgTl+QhTiR8w1kYfK4ZqLdI6YwMJay8ktA=' 'wasm-unsafe-eval' 'sha256-ZfXlon9SeqgTl+QhTiR8w1kYfK4ZqLdI6YwMJay8ktA=' 'sha256-ZfXlon9SeqgTl+QhTiR8w1kYfK4ZqLdI6YwMJay8ktA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2812,6 +2812,151 @@ function setStudyPlan(next) {
 function loadStudyPlan(value) {
   current = sanitizeStudyPlan(value);
 }
+
+/* O prompt do tutor não é fala do aluno. O OpenCode antigo o colava no
+ * primeiro (e, às vezes, num) envio; ao reler a sessão ele voltava como bolha.
+ * Os três motores passam por aqui na hora de mostrar ou de guardar o histórico.
+ * Módulo .mjs: o renderer importa direto (a CSP da janela bloqueia `node:`). */
+
+const OPEN_MARK = '[[mesa-tutor-prompt]]';
+const CLOSE_MARK = '[[/mesa-tutor-prompt]]';
+/** Abertura estável de `deskBasePrompt` — vale mesmo se o resto do prompt mudou. */
+const TUTOR_OPENING = 'Você é o tutor da Summa:';
+
+/* Parágrafos que só existem nas instruções (base, motor, oferta, perfil, transcrição). */
+const INSTRUCTION_STARTS = [
+  TUTOR_OPENING,
+  'Gráfico de função, pontos ou retas',
+  /* Motor antes do sandbox e depois dele (#78): históricos antigos ainda trazem o primeiro. */
+  'Você não edita arquivos',
+  'Você não executa comandos',
+  'Quando a resposta depender de uma página de PDF',
+  'Você pode ler, editar, criar arquivos',
+  'Você pode ler, criar e editar arquivos',
+  'Mostre tudo nesta conversa',
+  'Os caminhos de PDF',
+  'Cite um PDF',
+  'Este chat lateral',
+  'Além do texto, você pode oferecer:',
+  'Ofereça quando ajudar o aluno a avançar',
+  'LEARNER.md',
+  'Transcrição importada para continuar este estudo',
+];
+
+/**
+ * Prefixo marcado para o servidor que não tem canal de instruções.
+ * O marcador volta no histórico e sai na leitura, mesmo se o texto do prompt mudar.
+ * @param {string} prompt
+ * @param {string} text fala do aluno
+ * @returns {string}
+ * @example markTutorPrompt('Você é o tutor da Summa: …', 'oi') // '[[mesa-tutor-prompt]]\n…'
+ */
+function markTutorPrompt(prompt, text) {
+  return `${OPEN_MARK}\n${String(prompt || '').trim()}\n${CLOSE_MARK}\n\n${text}`;
+}
+
+/** @param {string} text */
+function stripMarks(text) {
+  if (!text.includes(OPEN_MARK)) return text;
+  let out = '';
+  let cursor = 0;
+  while (cursor < text.length) {
+    const start = text.indexOf(OPEN_MARK, cursor);
+    if (start < 0) return out + text.slice(cursor);
+    out += text.slice(cursor, start);
+    /* Sem fechamento, o resto da mensagem não é do prompt: fica como está. */
+    const end = text.indexOf(CLOSE_MARK, start + OPEN_MARK.length);
+    if (end < 0) return out + text.slice(start);
+    cursor = end + CLOSE_MARK.length;
+  }
+  return out;
+}
+
+/** @param {string} text @param {string} prompt */
+function stripExactPrompt(text, prompt) {
+  const body = String(prompt || '').trim();
+  if (!body) return text;
+  const trimmed = text.trimStart();
+  if (trimmed === body) return '';
+  if (!trimmed.startsWith(body)) return text;
+  return trimmed.slice(body.length).replace(/^\s+/, '');
+}
+
+/** @param {string} part */
+function instructionParagraph(part) {
+  const line = String(part || '').trim();
+  if (!line) return true;
+  if (INSTRUCTION_STARTS.some((start) => line.startsWith(start))) return true;
+  if (/^(user|assistant):\s/.test(line)) return true;
+  if (line.startsWith('- quando um erro')) return true;
+  return false;
+}
+
+/* Roda inicial de parágrafos de instrução. A fala do aluno, quando veio colada
+ * com `\n\n`, fica depois. Um prompt que mudou uma frase continua começando
+ * pela abertura estável, então a comparação byte a byte não é a única via. */
+function stripInstructionRun(text) {
+  const trimmed = text.trim();
+  if (!trimmed.startsWith(TUTOR_OPENING)) return text;
+  const parts = trimmed.split('\n\n');
+  let index = 0;
+  while (index < parts.length && instructionParagraph(parts[index])) index += 1;
+  if (!index) return text;
+  return parts.slice(index).join('\n\n').trim();
+}
+
+/**
+ * Tira o prompt do tutor de um texto de usuário. Sem sobra, devolve vazio
+ * (a bolha não nasce). `prompt` é o texto atual; a abertura estável cobre o que divergiu.
+ * @param {unknown} text
+ * @param {string} [prompt]
+ * @returns {string}
+ * @example withoutTutorPrompt('[[mesa-tutor-prompt]]\nVocê é o tutor da Summa: …\n[[/mesa-tutor-prompt]]\n\noi', '') // 'oi'
+ */
+function withoutTutorPrompt(text, prompt = '') {
+  if (typeof text !== 'string' || !text) return '';
+  const marked = text.includes(OPEN_MARK);
+  const stripped = stripInstructionRun(stripExactPrompt(stripMarks(text), prompt));
+  /* O prefixo marcado deixa as quebras que o separavam da fala. A fala crua não se apara. */
+  return marked || stripped !== text ? stripped.trim() : stripped;
+}
+
+/**
+ * Histórico de exibição sem a bolha que era só o prompt. Vale para qualquer mensagem
+ * de usuário, não só a primeira — um envio posterior também recebia o prefixo.
+ * @param {Array<{role?: string, content?: Array<{type?: string, text?: string}>}>} list
+ * @param {string} [prompt]
+ * @returns {typeof list}
+ * @example visibleHistory([{role:'user', content:[{type:'text', text:'Você é o tutor da Summa: …'}]}], '') // []
+ */
+function visibleHistory(list, prompt = '') {
+  const out = [];
+  for (const message of list || []) {
+    if (!message || message.role !== 'user') {
+      out.push(message);
+      continue;
+    }
+    const content = userContentWithoutPrompt(message.content, prompt);
+    if (content.length) out.push({...message, content});
+  }
+  return out;
+}
+
+/** @param {Array<{type?: string, text?: string}>|undefined} content @param {string} prompt */
+function userContentWithoutPrompt(content, prompt) {
+  const out = [];
+  for (const part of Array.isArray(content) ? content : []) {
+    if (!part || part.type !== 'text' || typeof part.text !== 'string') {
+      if (part) out.push(part);
+      continue;
+    }
+    const text = withoutTutorPrompt(part.text, prompt);
+    if (text) out.push({...part, text});
+  }
+  return out;
+}
+
+
 
 /* Tutor da casca (Etapas B.3/B.8): tradução pura dos quadros SSE do
    `opencode serve` para o vocabulário Pi que o renderer real consome —
@@ -16705,10 +16850,14 @@ function criarLateral(deps) {
     return true;
   }
 
-  /** A projeção de exibição (`displayMessages` fiel): a fala do usuário sem o envelope. */
-  function mensagensVisiveis(descritor) {
+  /** A projeção de exibição (`displayMessages` fiel): primeiro
+   *  `visibleHistory` tira o prompt marcado ou antigo (`opencode-adapter.cjs:429-431`,
+   *  `service.cjs:295`, `tutor-prompt-text.mjs:118-129`) e depois
+   *  `displayUserText` corta o envelope (a fala do usuário sem o envelope). */
+  function mensagensVisiveis(descritor, prompt = '') {
     const idiomaAtual = idioma();
-    return (Array.isArray(descritor.messages) ? descritor.messages : []).map((mensagem) => {
+    const lista = Array.isArray(descritor.messages) ? descritor.messages : [];
+    return visibleHistory(lista, prompt).map((mensagem) => {
       if (!ehObjetoLateral(mensagem) || mensagem.role !== 'user' || !Array.isArray(mensagem.content)) return mensagem;
       return {
         ...mensagem,
@@ -17028,7 +17177,7 @@ function criarLateral(deps) {
       id: descritor.id,
       engine: typeof descritor.engine === 'string' && descritor.engine ? descritor.engine : 'opencode',
       model: typeof descritor.model === 'string' && descritor.model ? descritor.model : null,
-      messages: mensagensVisiveis(descritor),
+      messages: mensagensVisiveis(descritor, String(entrada.promptLateral || '')),
       draft: typeof descritor.draft === 'string' ? descritor.draft : '',
       busy: (entrada.channelReady && descritor.id === idCorrente && tradutorLateral.ocupado())
         || descritor.delivery?.status === 'transmitting',
@@ -17143,12 +17292,14 @@ function criarLateral(deps) {
     const texto = falada || (imagens.length ? t('send.imageOnly') : '');
     const envelope = [incluirContexto ? contexto.digest : (nota ? CONTEXT_START : ''), nota].filter(Boolean).join('\n');
     const mensagem = envelope ? `${envelope}${CONTEXT_END_MARKER}${texto}` : texto;
-    /* Sem canal de instruções, o adaptador fiel cola o prompt no primeiro envio
-       (`instructionMode==='prefix' && !prefixArmed`, `opencode-adapter.cjs:393-394`);
-       a recusa desarma para a tentativa seguinte (`onRefused`, `:400`). */
+    /* Sem canal de instruções, o adaptador fiel cola o prompt marcado no
+       primeiro envio (`instructionMode==='prefix' && !prefixArmed`,
+       `opencode-adapter.cjs:393-394`; formato `markTutorPrompt`,
+       `tutor-prompt-text.mjs:7-8,40-42`); a recusa desarma para a tentativa
+       seguinte (`onRefused`, `:400`). */
     const prefixo = entrada.instrucoesModo === 'prefix' && !entrada.prefixoArmado ? String(entrada.promptLateral || '') : '';
     if (prefixo) entrada.prefixoArmado = true;
-    const textoDoFio = prefixo ? `${prefixo}\n\n${mensagem}` : mensagem;
+    const textoDoFio = prefixo ? markTutorPrompt(prefixo, mensagem) : mensagem;
     const promptId = uuid();
     const cadernosVisiveis = (Array.isArray(input.notebooks) ? input.notebooks : []).slice(0, 4)
       .map((item) => ({nome: String(item?.nome || '').slice(0, 200), pagina: Math.max(1, Math.trunc(Number(item?.pagina)) || 1)}))
@@ -19276,36 +19427,103 @@ async function abrirConversaNoServe(opcoes) {
   return {pasta, mcp, idSessao};
 }
 
+const LIMITE_PADRAO_INSTRUCOES_BYTES = 7000;
+const CHAVE_MESA_INSTRUCAO = /^mesa(?:\.\d+)?$/;
+
+/** @param {unknown} resposta @returns {boolean} */
+function instrucaoAceita(resposta) {
+  const status = Number(/** @type {any} */ (resposta)?.status);
+  return Number.isFinite(status) && status >= 200 && status < 300;
+}
+
+/**
+ * Pedaços do prompt em até `maxBytes` UTF-8 (`chunksOf` fiel,
+ * `opencode-instructions.cjs:21-34`); null se um caractere sozinho não cabe.
+ * @param {unknown} texto @param {number} maxBytes
+ * @returns {string[]|null}
+ */
+function fatiarInstrucaoEmBytes(texto, maxBytes) {
+  const origem = String(texto || '');
+  /** @type {string[]} */
+  const partes = [];
+  let resto = origem;
+  while (resto) {
+    let fim = resto.length;
+    while (fim > 0 && tamanhoUtf8(resto.slice(0, fim)) > maxBytes) fim -= 1;
+    if (!fim) return null;
+    partes.push(resto.slice(0, fim));
+    resto = resto.slice(fim);
+  }
+  return partes;
+}
+
+/**
+ * Apaga entradas `mesa`/`mesa.N` que sobraram de uma publicação anterior
+ * (`deleteStale` fiel, `opencode-instructions.cjs:60-73`).
+ * @param {(m: string, r: string, c?: unknown) => Promise<any>} tutorHttp
+ * @param {string} base rota `/instructions/entries` da sessão
+ * @param {Set<string>} manter chaves da publicação atual
+ */
+async function apagarInstrucoesObsoletas(tutorHttp, base, manter) {
+  const listada = await tutorHttp('GET', base).catch(() => null);
+  const payload = listada?.payload;
+  const data = instrucaoAceita(listada) && payload && typeof payload === 'object' && !Array.isArray(payload)
+    && Array.isArray(payload.data) ? payload.data : [];
+  for (const entrada of data) {
+    const chave = String(entrada?.key || '');
+    if (!CHAVE_MESA_INSTRUCAO.test(chave) || manter.has(chave)) continue;
+    await tutorHttp('DELETE', `${base}/${encodeURIComponent(chave)}`).catch(() => {});
+  }
+}
+
+/**
+ * Publica o prompt no canal em fatias de até `limiteBytes`; em 413 refaz com
+ * o `maxBytes` informado pelo servidor ou metade do teto atual
+ * (`publishSessionInstructions` fiel, `opencode-instructions.cjs:85-103`).
+ * @param {{tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, base: string, texto: string, limiteBytes: number}} opcoes
+ * @returns {Promise<{publicou: boolean, entradas: number}>}
+ */
+async function publicarInstrucoesEmFatias({tutorHttp, base, texto, limiteBytes}) {
+  const partes = fatiarInstrucaoEmBytes(texto, limiteBytes);
+  if (!partes || !partes.length) return {publicou: false, entradas: 0};
+  /** @type {string[]} */
+  const chaves = [];
+  for (let indice = 0; indice < partes.length; indice += 1) {
+    const chave = indice === 0 ? 'mesa' : `mesa.${indice}`;
+    const rota = `${base}/${encodeURIComponent(chave)}`;
+    let resposta = await tutorHttp('PUT', rota, {value: partes[indice]}).catch(() => null);
+    if (resposta?.status === 400) {
+      resposta = await tutorHttp('PUT', rota, {value: {text: partes[indice]}}).catch(() => null);
+    }
+    if (resposta?.status === 413 && limiteBytes > 512) {
+      const payload = resposta.payload;
+      const informado = Number(payload && typeof payload === 'object' && !Array.isArray(payload) ? payload.maxBytes : 0);
+      const proximo = informado >= 512 && informado < limiteBytes ? informado : Math.floor(limiteBytes / 2);
+      return publicarInstrucoesEmFatias({tutorHttp, base, texto, limiteBytes: proximo});
+    }
+    if (!instrucaoAceita(resposta)) return {publicou: false, entradas: 0};
+    chaves.push(chave);
+  }
+  await apagarInstrucoesObsoletas(tutorHttp, base, new Set(chaves));
+  return {publicou: true, entradas: chaves.length};
+}
+
 /**
  * Publica o prompt do tutor no canal de instruções da sessão (`mesa`, `mesa.1`…),
- * espelho do `publishSessionInstructions` fiel (`opencode-instructions.cjs:85-103`):
+ * espelho fiel de `publishSessionInstructions` (`opencode-instructions.cjs:85-103`):
  * fatias de até 7000 bytes UTF-8 em `PUT …/instructions/entries/<chave>` com
- * `{value: parte}` (e `{value:{text: parte}}` quando o servidor responde 400).
- * Devolve false quando o canal não existe/recusa; quem chama usa o prefixo.
+ * `{value: parte}` (e `{value:{text: parte}}` quando o servidor responde 400);
+ * em 413 reduz o teto para o `maxBytes` informado ou metade até caber (`:93-97`);
+ * ao final apaga entradas `mesa*` obsoletas (`deleteStale`, `:60-73,101`).
+ * Devolve false quando o canal não existe/recusa; quem chama usa o prefixo marcado.
  * @param {{tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, serverId: string, texto: string, registrarReal?: (n: string, d: unknown) => void}} opcoes
  * @returns {Promise<boolean>}
  */
 async function publicarInstrucoesTutor({tutorHttp, serverId, texto, registrarReal = () => {}}) {
   const base = `/api/experimental/session/${encodeURIComponent(serverId)}/instructions/entries`;
-  /** @type {string[]} */
-  const partes = [];
-  let resto = texto;
-  while (resto) {
-    let fim = resto.length;
-    while (fim > 0 && tamanhoUtf8(resto.slice(0, fim)) > 7000) fim -= 1;
-    if (!fim) return false;
-    partes.push(resto.slice(0, fim));
-    resto = resto.slice(fim);
-  }
-  for (let indice = 0; indice < partes.length; indice += 1) {
-    const chave = indice === 0 ? 'mesa' : `mesa.${indice}`;
-    let resposta = await tutorHttp('PUT', `${base}/${chave}`, {value: partes[indice]}).catch(() => null);
-    if (resposta?.status === 400) {
-      resposta = await tutorHttp('PUT', `${base}/${chave}`, {value: {text: partes[indice]}}).catch(() => null);
-    }
-    if (!resposta || (resposta.status !== 200 && resposta.status !== 204)) return false;
-  }
-  registrarReal('instrucoes', `prompt base publicado no canal de instruções (${partes.length} entrada(s))`);
+  const publicou = await publicarInstrucoesEmFatias({tutorHttp, base, texto, limiteBytes: LIMITE_PADRAO_INSTRUCOES_BYTES});
+  if (!publicou.publicou) return false;
+  registrarReal('instrucoes', `prompt base publicado no canal de instruções (${publicou.entradas} entrada(s))`);
   return true;
 }
 

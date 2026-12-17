@@ -156,3 +156,120 @@ Linha datada (17/12/2026): fatia concluída; vermelho 5/0/5 e relacionado 7/6/1;
 5/5/0 e relacionados 66/66/0; gates `npm test` 1035/9/1032/0/0/3, `check` 397,
 `verify:fidelidade` 673, gerador 2× com 2ª "shim inalterado"; commit local sem push; árvore
 limpa.
+
+## Correção 17/12 (Duet 12:22)
+
+Worktree `/Volumes/Hd 1tb/summa-slices/fix-pastas-2`, branch `t3/lateral-prompt-fiel`, base
+`b3e650d0`. Fecham as lacunas 2 e 3 da seção 4 anterior: o prefixo de reserva e a leitura do
+lateral passam a usar o tratamento fiel de `tutor-prompt-text.mjs` (`markTutorPrompt` /
+`visibleHistory`), e `publicarInstrucoesTutor` ganha o HTTP 413 e o `deleteStale` de
+`opencode-instructions.cjs`. `casca-real/src` intocável (`verify:fidelidade` 673); sem Rust,
+sem app/fiel/`opencode serve` real, sem dados reais; sem subagentes, `git stash`, push ou
+trailer; `ESTADO.md`, `PARIDADE.md`, `scripts/semente-*`, `scripts/estado-travado/`,
+`estudo/tutor-sessoes.json` e `activities.json` não foram tocados.
+
+### Citações da fiel 1.5.3 (`~/Developer/summa/desk`, só leitura)
+
+| Ponto | Fiel |
+|---|---|
+| Marcador e prefixo de reserva | `src/agents/opencode-adapter.cjs:41` importa `{markTutorPrompt, visibleHistory}` de `./tutor-prompt-text.mjs`; `:393-394` `const prefix = this.instructionMode === 'prefix' && !this.prefixArmed ? this.tutorPrompt() : ''`; `if (prefix) { this.prefixArmed = true; text = markTutorPrompt(prefix, text); }`; `:400` `onRefused` desarma `prefixArmed` (já portado). `src/agents/tutor-prompt-text.mjs:7-8` `OPEN_MARK`/`CLOSE_MARK` (`[[mesa-tutor-prompt]]` / `[[/mesa-tutor-prompt]]`); `:40-42` `markTutorPrompt` = `${OPEN_MARK}\n${prompt.trim()}\n${CLOSE_MARK}\n\n${text}`. |
+| Leitura (`visibleHistory`) | `src/agents/opencode-adapter.cjs:429-431` `history()` = `visibleHistory(normalizeHistory(await allMessages(...)), this.tutorPrompt())`; `src/agents/service.cjs:294-295` `get_messages` guarda essa lista limpa no descritor; `src/agents/tutor-prompt-text.mjs:102-108` `withoutTutorPrompt` (marcador + texto exato + bloco de instruções), `:118-129` `visibleHistory` (tira a bolha que fica vazia), `:132-143` `userContentWithoutPrompt`; depois `sidechat-store.cjs:45-58` `displayUserText` corta o envelope (e `:60-81` `displayMessages`). O lateral usa o mesmo adaptador via `sidechat-engine.cjs:87-93` + `opencode-tutor-host.cjs:178-199`. |
+| Canal de instruções | `src/agents/opencode-instructions.cjs:11-12` `DEFAULT_MAX_BYTES = 7000` e `MESA_KEY = /^mesa(?:\.\d+)?$/`; `:21-34` `chunksOf`; `:37-39` `instructionKey` (`mesa`, `mesa.N`); `:42-44` `instructionRoute`; `:52-58` `putChunk` (`{value}`; 400 repete `{value:{text: value}}`); `:60-73` `deleteStale` (GET `/instructions/entries`; só apaga `MESA_KEY` fora de `keep`; DELETE engole erro); `:85-103` `publishSessionInstructions`; `:93-97` 413 com `maxBytes > 512`: `reported = Number(isPlainObject(payload) ? payload.maxBytes : 0)`, `next = reported >= 512 && reported < maxBytes ? reported : Math.floor(maxBytes / 2)` e recursão; `:98` `!response.ok` → false; `:101` `deleteStale` ao final. `opencode-adapter.cjs:233-239` `publishTutorPrompt` usa o canal ou cai em `prefix` (`:237-238`). |
+
+### O que mudou
+
+- `casca-real/sidechat-shim.mjs`: importa `markTutorPrompt, visibleHistory` de
+  `./src/agents/tutor-prompt-text.mjs` (`:7`); no envio em modo prefixo,
+  `textoDoFio = prefixo ? markTutorPrompt(prefixo, mensagem) : mensagem` (`:905`), com envelope/fala
+  dentro do texto e a bolha guardada limpa como antes (`falaUsuario` com `mensagem`, `:909-911`);
+  `mensagensVisiveis(descritor, prompt)` (`:460-473`) aplica primeiro `visibleHistory(lista, prompt)`
+  e depois `textoVisivelLateral` (corte do envelope), na ordem fiel adapter→`displayUserText`;
+  `payloadPara` passa `entrada.promptLateral || ''` (`:783`).
+- `casca-real/apoio-shim.mjs`: `publicarInstrucoesTutor` (`:515`) delega a
+  `publicarInstrucoesEmFatias` (`:479`) e `apagarInstrucoesObsoletas` (`:460`), com
+  `fatiarInstrucaoEmBytes` (`:438`), `CHAVE_MESA_INSTRUCAO` (`:424`) e `instrucaoAceita` 2xx
+  (`:427`); `{value}`/400 `{value:{text}}`, 413 com `maxBytes` informado ou metade (`:491-497`),
+  piso `limiteBytes > 512`, `deleteStale` no fim (`:500`); 413 que não cabe até 512 devolve false
+  (quem chama usa o prefixo marcado).
+- `scripts/gerar-shim-casca.mjs`: `src/agents/tutor-prompt-text.mjs` entra em
+  `MODULOS_EMBUTIDOS` (`:30`) porque `sidechat-shim` importa o módulo fiel; `casca.html` regenerado
+  pelo gerador (2×).
+- Testes:
+  - `tests/casca-lateral-prompt-fiel.test.mjs` (499 linhas, 9 testes): leitura com descritor
+    semeado e mensagens marcada/antiga/só-prompt → `visibleHistory` (`:224`); prefixo marcado
+    `[[mesa-tutor-prompt]] … [[/mesa-tutor-prompt]]\n\n` com envelope/fala fora do marcador e
+    segundo envio sem repetir (`:355`); 413 com `maxBytes` no payload refazendo em fatias
+    `mesa`/`mesa.N` (`:429`); 413 sem `maxBytes` caindo pela metade 7000→3500→1750 (`:460`);
+    `deleteStale` apagando `mesa.2` antiga, preservando `outro` e mantendo `mesa` nova (`:483`).
+    O serve fake em memória ganhou GET/PUT/DELETE de `instructions/entries`, 413 com teto
+    configurável e sementes de entradas antigas.
+  - `tests/casca-retomada-sidechat-legado.test.mjs:289-296`: asserção do primeiro envio sem canal
+    atualizada para exigir `[[mesa-tutor-prompt]]\nVocê é o tutor da Summa:` e
+    `\n[[/mesa-tutor-prompt]]\n\n[Contexto do chat lateral]` (fiel
+    `tutor-prompt-text.mjs:40-42`; `opencode-adapter.cjs:393-394`).
+
+### Vermelho → verde (saídas reais)
+
+- Vermelho (produto da base `b3e650d0` restaurado temporariamente por cópia em `$TMPDIR` +
+  `git checkout --` nos 3 arquivos de produto, sem stash; testes finais mantidos; cópias
+  restauradas depois):
+  - `node --test tests/casca-lateral-prompt-fiel.test.mjs` → `ℹ tests 9`, `pass 4`, `fail 5`
+    (`capturas-lateral-prompt-fiel/correcao-vermelho-foco.txt`); falharam leitura
+    `visibleHistory`, prefixo marcado, 413 com `maxBytes`, 413 sem `maxBytes` e `deleteStale`.
+  - `node --test tests/casca-retomada-sidechat-legado.test.mjs` → `ℹ tests 7`, `pass 6`, `fail 1`
+    (`capturas-lateral-prompt-fiel/correcao-vermelho-relacionado.txt`): a asserção que esperava
+    começar direto em `Você é o tutor da Summa:` (base sem marcador).
+- Verde:
+  - `node --test tests/casca-lateral-prompt-fiel.test.mjs` → `ℹ tests 9`, `pass 9`, `fail 0`
+    (`capturas-lateral-prompt-fiel/correcao-verde-foco.txt`).
+  - 8 arquivos relacionados (`casca-mcp-tinta-pasta-fiel`, `casca-b11-fatia5`,
+    `casca-descritor-conversa-fiel`, `casca-pasta-por-conversa`, `casca-retomada-sidechat-legado`,
+    `casca-tutor-b11`, `casca-b11-fatia10`, `casca-b11-r10`) → `ℹ tests 66`, `pass 66`,
+    `fail 0` (`capturas-lateral-prompt-fiel/correcao-verde-relacionados.txt`).
+
+### Gates
+
+- Gerador 2× (rodada final): 1ª `gerar-shim-casca: CSP
+  sha256-TAsupCO/xKNylyh97VRG7s4NDXkea2fctlYQSJx8f/0= ->
+  sha256-ZfXlon9SeqgTl+QhTiR8w1kYfK4ZqLdI6YwMJay8ktA= (3 ocorrências)`
+  (`correcao-gerador-1.txt`); 2ª `gerar-shim-casca: shim inalterado
+  (sha256-ZfXlon9SeqgTl+QhTiR8w1kYfK4ZqLdI6YwMJay8ktA=)` (`correcao-gerador-2.txt`);
+  `shasum -a 256 casca.html` = `7f5f08feff275d149d437bd71634424fc50ea358804d39f345b7a6cb208b343e`
+  (`correcao-gerador-sha256.txt`). O bloco embutido do shim parseia (`new Function`).
+- `npm test` (bash): `ℹ tests 1039`, `suites 9`, `pass 1036`, `fail 0`, `cancelled 0`,
+  `skipped 3`, duração 56897 ms (`correcao-npm-test-resumo.txt`; +4 testes sobre os
+  1035/1032/0/3 da base; falha 0).
+- `npm run check`: `check: sintaxe ok em 397 arquivos.` (`correcao-check.txt`).
+- `npm run verify:fidelidade`: `verify:fidelidade: ok — 673 arquivos conferem com desk/src v1.5.3
+  (nenhum byte divergiu).` (`correcao-fidelidade.txt`).
+- Rust: nenhum arquivo de `src-tauri/src` alterado; nenhum `cargo test`/build rodado;
+  `target-tauri/release` intocado; `target-tauri/debug` já estava ausente ao fim (outro agente
+  estava com `cargo test` via `pesado.sh` durante a fatia; nada foi apagado por esta fatia).
+
+### Lacunas
+
+1. **Sem build, app, fiel ou `opencode serve` real (pedido):** a prova é Node com o shim-boot real
+   e serve fake em memória; nenhuma captura nova. 413, `deleteStale`, marcador e `visibleHistory`
+   são observados nos `PUT`/`GET`/`DELETE`/`POST` do fake.
+2. **Leitura não busca `GET /api/session/<ses>/message`:** o porte mantém o histórico do lateral
+   no descritor (como nas fatias anteriores); `visibleHistory` é aplicado na projeção
+   `mensagensVisiveis`, então mensagem marcada/antiga guardada no descritor sai limpa na leitura,
+   mas o descritor não é ressincronizado com o histórico do servidor. Na fiel o `get_messages`
+   (`service.cjs:294-295`) atualiza o cache a partir de `adapter.history()`
+   (`opencode-adapter.cjs:429-431`). Divergência estrutural pré-existente do porte, não introduzida
+   aqui.
+3. **`prompt` para `visibleHistory`:** vem de `entrada.promptLateral` (último prompt publicado na
+   entrada); em leitura sem canal (descritor só em disco) vai `''` e valem os reconhecimentos do
+   próprio fiel (`markTutorPrompt`, abertura estável `TUTOR_OPENING` e bloco de instruções); o
+   prompt atual sempre abre por `TUTOR_OPENING`.
+4. **Mudança compartilhada com a principal:** `publicarInstrucoesTutor` é o dono único do canal
+   para principal e lateral; 413 e `deleteStale` passam a valer também para a principal (mesmo
+   fiel `opencode-instructions.cjs:85-103`). O prefixo plano da principal não foi alterado nesta
+   fatia (fora do pedido); os testes relacionados da principal seguem verdes (66/66).
+5. **Fora do escopo:** `mcpUnavailableNote` no principal, id do lateral e demais itens das seções
+   anteriores; `node_modules` por symlink não reinstalado; nenhum arquivo Rust alterado.
+
+Linha datada (17/12/2026): correção do Duet 12:22 concluída; vermelho foco 9/4/5 e relacionado
+7/6/1; verde foco 9/9/0 e relacionados 66/66/0; gates `npm test` 1039/9/1036/0/0/3, `check` 397,
+`verify:fidelidade` 673, gerador 2× com 2ª "shim inalterado"; commit local sem push; árvore
+limpa.
