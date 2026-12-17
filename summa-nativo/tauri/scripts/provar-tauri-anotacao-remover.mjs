@@ -3,7 +3,8 @@
    por tauri-driver (Linux/WebKitGTK ou Windows/WebView2; o macOS não tem
    servidor WebDriver). Runtime, HOME e TMPDIR isolados
    (isolamento-captura.mjs) e só a semente sintética de prova
-   (SUMMA_NATIVO_TUTOR_FAKE=1 liga `semearNotas`, a anotação da página 2).
+   (dependia de `semearNotas`, a anotação da página 2, removido em
+   sem-semente-porte; precisa de semente própria do harness na parte 1).
    Fluxo, como na 1.5.3 (`removeItem` → `confirm`): Anotações → Remover →
    o painel "Remover a anotação da página 2?" aparece → Cancelar mantém a
    anotação na lista e no disco → Remover de novo → OK tira das duas.

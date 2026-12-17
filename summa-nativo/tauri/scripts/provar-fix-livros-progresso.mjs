@@ -90,7 +90,8 @@ async function subir() {
   const filho = spawn(BINARIO, [], {
     env: ambienteIsolado(iso, {
       SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: RUNTIME, SUMMA_NATIVO_TEMA: 'claro',
-      /* tutorFake liga a semente de prova dos livros (sementeDeProvaB7 no boot). */
+      /* Dependia do livro sintético semeado no boot; após sem-semente-porte
+         precisa de semente própria do harness na recaptura da parte 1. */
       SUMMA_NATIVO_TUTOR_FAKE: '1',
     }),
     stdio: ['ignore', 'pipe', 'pipe'],
