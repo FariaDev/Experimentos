@@ -76,6 +76,11 @@ export function criarMetodosConfig(deps) {
   /** @type {Map<string, string>} */
   const caminhosSoltos = new Map();
   let solturaRegistada = false;
+  /* Guardas de navegação/mutação fiéis (`desk-guards-host.cjs:21-22,46-52`):
+     injetadas pelo shim-boot; fakes antigos sem elas seguem passando. */
+  const comNavegacao = typeof deps.comNavegacao === 'function' ? deps.comNavegacao : (/** @type {any} */ fn) => fn();
+  const afirmarSemMutacao = typeof deps.afirmarSemMutacao === 'function' ? deps.afirmarSemMutacao : () => {};
+  const afirmarSemNavegacao = typeof deps.afirmarSemNavegacao === 'function' ? deps.afirmarSemNavegacao : () => {};
 
   /** Captura os caminhos de um arrastar-e-soltar quando a webview os expõe
    *  (`File.path`); sem caminho, regista uma vez o que o evento trouxe. */
@@ -410,7 +415,7 @@ export function criarMetodosConfig(deps) {
       deps.registrarReal('getConfig', dados.needsSetup ? 'com setup' : 'com config');
       return dados;
     },
-    saveConfig: async (/** @type {any} */ recebida) => {
+    saveConfig: async (/** @type {any} */ recebida) => comNavegacao(async () => {
       await carregarConfig();
       if (modo === 'legado') {
         deps.registrarReal('saveConfig', 'legado B.1 (descarta, como antes)');
@@ -430,7 +435,7 @@ export function criarMetodosConfig(deps) {
       // B.9: o menu nativo guarda a flag do Conferir e o nome do app.
       if (typeof deps.aoSalvarConfig === 'function') await deps.aoSalvarConfig(normalizada, mudouOpenCode);
       return construirDadosIniciais();
-    },
+    }),
     switchCourse: async (/** @type {any} */ id) => {
       deps.registrarReal('switchCourse', String(id || ''));
       await carregarConfig();
@@ -472,6 +477,7 @@ export function criarMetodosConfig(deps) {
     },
     layoutPresetsSave: async (/** @type {any} */ payload) => {
       deps.registrarReal('layoutPresetsSave', String(payload?.action || ''));
+      afirmarSemMutacao();afirmarSemNavegacao();
       const resultado = modificarLojaPresetsConfig(deps, deps.lerEstado().layoutPresets, payload);
       if (!resultado.ok) throw new Error(resultado.error || 'Layout inválido.');
       await deps.aplicarEstado({layoutPresets: resultado.store});

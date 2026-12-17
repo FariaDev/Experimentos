@@ -156,9 +156,33 @@ function criarSessoesLivres(deps) {
     if (!escopoAtual(escopo)) throw new ErroLivre('STALE', 'a sessão mudou desde a captura; operação cancelada');
   }
 
+  /** Textos fiéis de `err.busy.operation`/`err.busy.switch` no idioma corrente. */
+  function textosOcupado() {
+    const textos = typeof deps.textosOcupado === 'function' ? deps.textosOcupado() : null;
+    return {
+      operacao: textos?.operacao || 'Aguarde a operação em andamento terminar.',
+      troca: textos?.troca || 'Aguarde a troca de sessão terminar.',
+    };
+  }
+
   /** Há mutação livre em andamento (o `freeMutate` fiel)? @returns {boolean} */
   function mutacaoAtiva() {
     return rotuloMutacao !== '';
+  }
+
+  /** Há navegação em andamento (o `withHostNav` fiel)? @returns {boolean} */
+  function navegacaoAtiva() {
+    return navEmCurso;
+  }
+
+  /** O `assertNoFreeMutation` fiel (desk-guards-host.cjs:21). */
+  function afirmarSemMutacao() {
+    if (rotuloMutacao) throw new ErroLivre('BUSY', textosOcupado().operacao);
+  }
+
+  /** O `assertNoNav` fiel (desk-guards-host.cjs:22). */
+  function afirmarSemNavegacao() {
+    if (navEmCurso) throw new ErroLivre('BUSY', textosOcupado().troca);
   }
 
   /**
@@ -184,7 +208,7 @@ function criarSessoesLivres(deps) {
    * @returns {Promise<T>}
    */
   async function comMutacao(rotulo, operacao) {
-    if (rotuloMutacao || navEmCurso) throw new ErroLivre('BUSY', 'Aguarde a operação em andamento terminar.');
+    if (rotuloMutacao || navEmCurso) throw new ErroLivre('BUSY', textosOcupado().operacao);
     rotuloMutacao = rotulo;
     try {
       return await operacao();
@@ -204,7 +228,8 @@ function criarSessoesLivres(deps) {
    * @template T @param {() => Promise<T>} operacao @returns {Promise<T>}
    */
   async function comNavegacao(operacao) {
-    if (rotuloMutacao || navEmCurso) throw new ErroLivre('BUSY', 'Aguarde a operação em andamento terminar.');
+    afirmarSemMutacao();
+    afirmarSemNavegacao();
     navEmCurso = true;
     try {
       return await operacao();
@@ -502,8 +527,8 @@ function criarSessoesLivres(deps) {
 
   return {
     restaurar, brutoEstado, persistir, listar, buscar, ativo, gravarRegistro,
-    capturarEscopo, escopoAtual, assertEscopo, assertAberto, mutacaoAtiva,
-    esperarMutacao, comMutacao, comNavegacao, garantirCaminho, criarRegistro, garantirAtivo,
+    capturarEscopo, escopoAtual, assertEscopo, assertAberto, mutacaoAtiva, navegacaoAtiva,
+    afirmarSemMutacao, afirmarSemNavegacao, esperarMutacao, comMutacao, comNavegacao, garantirCaminho, criarRegistro, garantirAtivo,
     registrarPorToken, hidratar, definirGgbDaSessao, atualizarSessao, persistirSessao, indice, payloadAtivo,
     ligadasDe, vincularSessao, registroAtivoOuErro, renomear,
   };

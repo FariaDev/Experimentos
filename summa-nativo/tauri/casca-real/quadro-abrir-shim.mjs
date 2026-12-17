@@ -245,7 +245,6 @@ export function criarAbridorQuadro(deps) {
   async function quadroOpenFromCourse(idBruto, estadoBruto) {
     const pieceId = idPecaQuadroAbrir(idBruto);
     const pendente = estadoPendenteQuadro(estadoBruto);
-    await deps.livre.esperarMutacao();
     const abrir = async () => {
       const lida = await lerPecaDaMateria(pieceId);
       const fonte = pendente ? {...lida, state: pendente, updatedAt: deps.agora()} : lida;

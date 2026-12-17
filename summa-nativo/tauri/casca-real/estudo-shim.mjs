@@ -151,6 +151,11 @@ const MSG = {
 /** @param {any} deps */
 function criarMetodosEstudo(deps) {
   const {invoke, nucleos} = deps;
+  /* Guardas de navegação/mutação fiéis (`desk-guards-host.cjs`/hosts da
+     1.5.3): injetadas pelo shim-boot; fakes antigos sem elas seguem passando. */
+  const comNavegacao = typeof deps.comNavegacao === 'function' ? deps.comNavegacao : (/** @type {any} */ fn) => fn();
+  const afirmarSemMutacao = typeof deps.afirmarSemMutacao === 'function' ? deps.afirmarSemMutacao : () => {};
+  const afirmarSemNavegacao = typeof deps.afirmarSemNavegacao === 'function' ? deps.afirmarSemNavegacao : () => {};
   const annotCore = nucleos.studyannotations;
   const scheduleCore = nucleos.reviewschedule;
   const kindCore = nucleos.errorkind;
@@ -433,6 +438,7 @@ function criarMetodosEstudo(deps) {
   }
 
   async function studyNotesSave(payload = {}) {
+    afirmarSemMutacao();afirmarSemNavegacao();
     const key = await escopoAtual();
     conferirEscopoCapturado(key, 'salvar');
     const {store, corrupt} = await lerNotasStore();
@@ -481,6 +487,7 @@ function criarMetodosEstudo(deps) {
   }
 
   async function studyNotesUndo(token) {
+    afirmarSemMutacao();afirmarSemNavegacao();
     const key = await escopoAtual();
     conferirEscopoCapturado(key, 'desfazer');
     const decisao = undoStore.take(key, token);
@@ -1176,19 +1183,22 @@ function criarMetodosEstudo(deps) {
 
   async function studySearchOpen(id) {
     /* O preload da 1.5.3 expõe `studySearchOpen({id, destino?})`: resolve o
-       destino e devolve os dados da conversa de destino (conversa/caderno). */
-    const destino = id?.destino || id;
-    const resolvido = await studySearchResolve({id: destino?.id || String(id?.id || '')});
-    if (resolvido.ok === false) throw new Error(resolvido.error);
-    const dados = await deps.dadosIniciais?.(resolvido);
-    if (resolvido.kind === 'curso') {
-      if (dados?.config?.desk?.notebookTab === false) {
-        const idioma = dados.language?.ui === 'en' ? 'en' : 'pt-BR';
-        throw new Error(MSG.searchNotebookHidden[idioma]);
+       destino e devolve os dados da conversa de destino (conversa/caderno).
+       O `withHostNav` fiel (`study-host.cjs:30`) envolve o handler inteiro. */
+    return comNavegacao(async () => {
+      const destino = id?.destino || id;
+      const resolvido = await studySearchResolve({id: destino?.id || String(id?.id || '')});
+      if (resolvido.ok === false) throw new Error(resolvido.error);
+      const dados = await deps.dadosIniciais?.(resolvido);
+      if (resolvido.kind === 'curso') {
+        if (dados?.config?.desk?.notebookTab === false) {
+          const idioma = dados.language?.ui === 'en' ? 'en' : 'pt-BR';
+          throw new Error(MSG.searchNotebookHidden[idioma]);
+        }
+        deps.abrirNotaDoCaderno?.(resolvido);
       }
-      deps.abrirNotaDoCaderno?.(resolvido);
-    }
-    return {destination: resolvido, data: dados};
+      return {destination: resolvido, data: dados};
+    });
   }
 
   async function studySearchResolve(payload = {}) {
@@ -2027,6 +2037,14 @@ function criarMetodosEstudo(deps) {
        seguem devolvendo o array, como o host fiel. */
     reviewSave: async (payload) => {
       const p = payload || {};
+      /* `review-save` fiel (`study-records-host.cjs:107-121`): o caderno do
+         livro pula `assertNoFreeMutation`, mas passa por `assertNoNav`. */
+      const bookRef = (p.key || p.item)?.ref?.path;
+      const editingBook = ehLivroKey(bookRef) && (p.mode === 'remove' || (p.mode === 'edit' && p.key?.ref));
+      const addingBook = ehLivroKey(bookRef) && p.mode === 'add' && p.courseId === bookRef;
+      const book = editingBook || addingBook;
+      if (!book) afirmarSemMutacao();
+      afirmarSemNavegacao();
       if (p.mode !== 'remove') return reviewSaveOp(p);
       const antes = await lerItensReview(p.courseId);
       const items = await reviewSaveOp(p);
@@ -2044,10 +2062,16 @@ function criarMetodosEstudo(deps) {
     reviewProposalRespond,
     reviewRemove: async (payload) => reviewRemoveCourseNote((deps.cursoAtual?.() || {}).id, payload || {}),
     reviewUndoRemoved,
-    reviewUndo: async (payload) => reviewUndoRemoved(
-      typeof payload === 'string' ? payload : String(payload?.token || ''),
-      typeof payload === 'string' ? undefined : payload?.courseId,
-    ),
+    reviewUndo: async (payload) => {
+      /* `review-undo` fiel (`study-records-host.cjs:130-134`). */
+      const courseId = typeof payload === 'string' ? undefined : payload?.courseId;
+      if (!ehLivroKey(courseId)) afirmarSemMutacao();
+      afirmarSemNavegacao();
+      return reviewUndoRemoved(
+        typeof payload === 'string' ? payload : String(payload?.token || ''),
+        courseId,
+      );
+    },
     studySearch,
     studySearchCatalog,
     studySearchResolve,
