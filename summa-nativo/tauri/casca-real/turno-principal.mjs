@@ -14,6 +14,7 @@ import {anexarMensagemPendenteTurno, escreverMetadadosTurno} from './turno-sidec
 
 const TURNO_REFUSAO_HTTP = new Set([400, 401, 404, 409]);
 const MARCA_PDF_RE = /^mesa-pdf-mark:(\d+):(.*)$/;
+const SUFIXO_CHAMADA_MARCA = '#call=';
 
 /** @param {unknown} status @returns {'refused' | 'uncertain'} */
 export function entregaPorStatusHttp(status) {
@@ -52,7 +53,7 @@ function mensagemDeImagemMarcada(images, at, callId) {
 }
 
 /** @typedef {{nomeConversa: string, id: string, mensagens: Record<string, any>[],
- *   pendentes: Map<string, any[]>, marcadas: Set<string>}} TurnoAtivo */
+ *   pendentes: Map<string, any[]>}} TurnoAtivo */
 
 /** @param {any} mensagem @returns {boolean} */
 function ehMensagemDeImagemMarcada(mensagem) {
@@ -60,14 +61,41 @@ function ehMensagemDeImagemMarcada(mensagem) {
     && mensagem.content.some((/** @type {any} */ parte) => parte?.type === 'image' && ehMarcaPdf(parte.source));
 }
 
-/** @param {TurnoAtivo} turno @param {any[]} images @param {number} at @param {string} callId */
-function inserirImagemMarcada(turno, images, at, callId) {
+/** `reinsertMarkedImages` fiel (marked-pages.mjs:187-219). */
+export function reinserirPaginasMarcadas(servidor, anteriores) {
+  const lista = Array.isArray(servidor) ? servidor.slice() : [];
+  const vistas = new Set();
+  const marcadas = [];
+  for (const mensagem of Array.isArray(anteriores) ? anteriores : []) {
+    const fontes = Array.isArray(mensagem?.content) ? mensagem.content.filter((/** @type {any} */ p) => p?.type === 'image' && ehMarcaPdf(p.source)).map((/** @type {any} */ p) => String(p.source)) : [];
+    if (!fontes.length) continue;
+    let chamada = typeof mensagem.toolCallId === 'string' ? mensagem.toolCallId : '';
+    for (const fonte of fontes) {
+      const at = fonte.lastIndexOf(SUFIXO_CHAMADA_MARCA);
+      if (!chamada && at >= 0) try { chamada = decodeURIComponent(fonte.slice(at + SUFIXO_CHAMADA_MARCA.length)); } catch { chamada = ''; }
+    }
+    const chave = `${chamada}|${fontes.join(',')}|${chamada ? '' : (mensagem.timestamp ?? '')}`;
+    if (vistas.has(chave)) continue;
+    vistas.add(chave);
+    marcadas.push({mensagem, chamada});
+  }
+  const cauda = [];
+  for (const {mensagem, chamada} of marcadas) {
+    const at = chamada ? lista.findLastIndex((item) => Array.isArray(item?.content) && item.content.some((parte) => parte?.type === 'toolCall' && String(parte.id ?? '') === chamada)) : -1;
+    if (at < 0) cauda.push(mensagem); else lista.splice(at + 1, 0, mensagem);
+  }
+  lista.push(...cauda);
+  return lista;
+}
+
+function inserirImagemMarcada(mensagens, marcadas, images, at, callId) {
   const chave = `${callId}|${images.map((image) => image.source).join(',')}`;
-  if (turno.marcadas.has(chave)) return;
-  turno.marcadas.add(chave);
-  let indice = Math.max(0, Math.min(at, turno.mensagens.length));
-  while (indice < turno.mensagens.length && ehMensagemDeImagemMarcada(turno.mensagens[indice])) indice += 1;
-  turno.mensagens.splice(indice, 0, mensagemDeImagemMarcada(images, Date.now(), callId));
+  if (marcadas.has(chave)) return false;
+  marcadas.add(chave);
+  let indice = Math.max(0, Math.min(at, mensagens.length));
+  while (indice < mensagens.length && ehMensagemDeImagemMarcada(mensagens[indice])) indice += 1;
+  mensagens.splice(indice, 0, mensagemDeImagemMarcada(images, Date.now(), callId));
+  return true;
 }
 
 /** @param {TurnoAtivo} turno @param {Record<string, any>} mensagem */
@@ -90,19 +118,21 @@ function lembrarMensagem(turno, mensagem) {
   if (mudou) atual.content = conteudo;
 }
 
-/** @param {TurnoAtivo} turno @param {Record<string, any>} mensagem */
-function anexarImagensPendentes(turno, mensagem) {
-  if (!turno.pendentes.size || !Array.isArray(mensagem?.content)) return;
+function anexarImagensPendentes(turno, mensagem, inserir) {
+  if (!turno.pendentes.size || !Array.isArray(mensagem?.content)) return null;
   const ids = new Set(mensagem.content.filter((/** @type {any} */ parte) => parte?.type === 'toolCall')
     .map((/** @type {any} */ parte) => String(parte.id ?? '')));
+  let gravacao = null;
   for (const id of ids) {
     const images = turno.pendentes.get(id);
     if (!images) continue;
     turno.pendentes.delete(id);
     const at = turno.mensagens.findLastIndex((item) => item === mensagem
       || (mensagem.uuid && item.uuid === mensagem.uuid) || (mensagem.id && item.id === mensagem.id));
-    inserirImagemMarcada(turno, images, at >= 0 ? at + 1 : turno.mensagens.length, id);
+    const promessa = inserir(images, at >= 0 ? at + 1 : turno.mensagens.length, id);
+    if (promessa) gravacao = promessa;
   }
+  return gravacao;
 }
 
 /**
@@ -113,12 +143,20 @@ export function criarTurnoPrincipal({invoke}) {
   let turno = null;
   /** @type {Promise<void>} */
   let cadeia = Promise.resolve();
+  let marcadas = new Set();
+  let conversaDasMarcadas = '';
 
   /** @param {() => Promise<void>} tarefa @returns {Promise<void>} */
   function enfileirar(tarefa) {
     const vez = cadeia.then(tarefa, tarefa);
     cadeia = vez.catch(() => {});
     return vez;
+  }
+
+  function inserirEGravar(ativo, images, at, id) {
+    if (!inserirImagemMarcada(ativo.mensagens, marcadas, images, at, id)) return null;
+    const messages = ativo.mensagens.slice();
+    return enfileirar(async () => { await atualizarConversaNativa(invoke, ativo.nomeConversa, {messages}); });
   }
 
   return {
@@ -134,12 +172,12 @@ export function criarTurnoPrincipal({invoke}) {
      */
     aceitar(entrada) {
       const base = Array.isArray(entrada.base) ? entrada.base : [];
+      if (entrada.nomeConversa !== conversaDasMarcadas) { marcadas = new Set(); conversaDasMarcadas = entrada.nomeConversa; }
       turno = {
         nomeConversa: entrada.nomeConversa,
         id: entrada.id,
         mensagens: [...base, entrada.fala],
         pendentes: new Map(),
-        marcadas: new Set(),
       };
       return enfileirar(async () => {
         await anexarMensagemPendenteTurno(invoke, entrada.nomeConversa, entrada.fala);
@@ -180,17 +218,16 @@ export function criarTurnoPrincipal({invoke}) {
         if (!id || !images.length) return null;
         const at = ativo.mensagens.findLastIndex((mensagem) => Array.isArray(mensagem?.content)
           && mensagem.content.some((/** @type {any} */ parte) => parte?.type === 'toolCall' && String(parte.id ?? '') === id));
-        if (at >= 0) inserirImagemMarcada(ativo, images, at + 1, id);
-        else ativo.pendentes.set(id, images);
+        if (at >= 0) return inserirEGravar(ativo, images, at + 1, id);
+        ativo.pendentes.set(id, images);
         return null;
       }
       if (evento?.type === 'message_end' && evento.message?.role === 'assistant') {
         lembrarMensagem(ativo, evento.message);
-        anexarImagensPendentes(ativo, evento.message);
-        return null;
+        return anexarImagensPendentes(ativo, evento.message, (images, at, id) => inserirEGravar(ativo, images, at, id));
       }
       if (evento?.type !== 'agent_settled') return null;
-      for (const [id, images] of ativo.pendentes) inserirImagemMarcada(ativo, images, ativo.mensagens.length, id);
+      for (const [id, images] of ativo.pendentes) inserirEGravar(ativo, images, ativo.mensagens.length, id);
       ativo.pendentes.clear();
       turno = null;
       const status = evento.uncertain === true ? 'uncertain' : 'settled';

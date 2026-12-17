@@ -881,7 +881,7 @@ export function converterHistoricoTutor(payload) {
     if (bruto.type === 'user') {
       const texto = typeof bruto.text === 'string' ? bruto.text : '';
       if (!texto) continue;
-      saida.push({role: 'user', id: bruto.id, uuid: bruto.id, content: [{type: 'text', text: texto}], timestamp: criado});
+      saida.push({role: 'user', id: bruto.id, uuid: bruto.id, content: [{type: 'text', text: texto}], ...(criado > 0 ? {timestamp: criado} : {})});
       continue;
     }
     if (bruto.type === 'compaction') {
@@ -926,11 +926,11 @@ export function converterHistoricoTutor(payload) {
     if (!conteudo.length) continue;
     const campos = camposModelo(bruto.model);
     const indexes = conteudo.map((parte, at) => parte.type === 'text' ? 0 : at);
-    saida.push({role: 'assistant', id: bruto.id, uuid: bruto.id, content: conteudo, contentIndexes: indexes, timestamp: criado, ...(campos || {})});
+    saida.push({role: 'assistant', id: bruto.id, uuid: bruto.id, content: conteudo, contentIndexes: indexes, ...(criado > 0 ? {timestamp: criado} : {}), ...(campos || {})});
     for (const {chamada, imagens} of marcadasDoTurno) {
       const idMarcada = `${bruto.id}#marcadas-${chamada}`;
       saida.push({
-        role: 'assistant', id: idMarcada, uuid: idMarcada, toolCallId: chamada, timestamp: criado,
+        role: 'assistant', id: idMarcada, uuid: idMarcada, toolCallId: chamada, ...(criado > 0 ? {timestamp: criado} : {}),
         content: imagens.map((imagem) => ({
           type: 'image', data: imagem.data, mimeType: imagem.mimeType,
           source: fonteDaMarca(imagem.page, imagem.file, chamada),

@@ -213,8 +213,8 @@ test('shim principal: retry com o mesmo texto não colide na recuperação (iden
 
   await desk.openSession(atual.path);
   const aberto = lerDescritor(atual.id);
-  assert.equal(aberto.messages?.length, 1, 'abertura dobra a fala pendente no descritor');
-  assert.equal(aberto.messages[0].serverId, id1);
+  assert.equal(aberto.messages?.length, 1, 'abertura grava o histórico do servidor no descritor (get_messages, service.cjs:294-295)');
+  assert.equal(aberto.messages[0].uuid, id1, 'a fala do histórico do servidor carrega o id do motor');
 
   emitirEvento('casca-tutor-sse', {type: 'session.execution.succeeded', data: {sessionID: atual.nativeSessionId}});
 
@@ -236,8 +236,8 @@ test('shim principal: retry com o mesmo texto não colide na recuperação (iden
   assert.equal(lado2.pendingMessages[0].serverId, id2);
   assert.match(lado2.pendingMessages[0].content[0].text, /mesma pergunta/);
   assert.deepEqual(recuperado.delivery, {id: lado2.delivery.id, status: 'uncertain'}, 'retry em voo vira uncertain com a identidade nova');
-  assert.equal(perguntas.at(-1).uuid, lado2.delivery.id);
-  assert.equal(perguntas.at(-1).serverId, id2);
+  assert.equal(perguntas.at(-1).uuid, id2, 'o histórico do servidor traz a pergunta refeita pelo id do motor');
+  assert.equal(perguntas.at(-1).serverId, undefined, 'a mensagem normalizada do servidor usa uuid/id, como a fiel');
   assert.equal(fs.existsSync(arquivoLado(atual.id)), false, 'recuperação limpa o sidecar');
 });
 

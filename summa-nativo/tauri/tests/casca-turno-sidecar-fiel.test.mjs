@@ -417,7 +417,10 @@ test('shim principal: prompt/retry gravam nativeTurns e pendingMessages no sidec
   assert.equal(fs.existsSync(arquivoLado(atual.id)), false, 'abertura/recuperação lê o pendente e limpa o sidecar');
   const dobrado = lerDescritor(atual.id);
   assert.deepEqual(dobrado.nativeTurns.map((/** @type {any} */ t) => t.messageId), [id1, id2]);
-  assert.deepEqual(dobrado.messages, [fala1, fala2], 'falas pendentes recuperadas entram no histórico uma vez cada');
+  assert.deepEqual(dobrado.messages.map((/** @type {any} */ m) => m.content[0].text), ['primeira pergunta', 'segunda pergunta'],
+    'get_messages grava o histórico do servidor no descritor (local vazio/maior-igual)');
+  assert.deepEqual(dobrado.messages.map((/** @type {any} */ m) => m.uuid), [id1, id2],
+    'cada pergunta do histórico carrega o id do motor, como o normalizeHistory fiel');
 
   emitirEvento('casca-tutor-sse', {type: 'session.execution.succeeded', data: {sessionID: atual.nativeSessionId}});
   const retorno = await desk.retryLastTurn();
