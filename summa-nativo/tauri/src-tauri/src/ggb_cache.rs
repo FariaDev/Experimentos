@@ -80,11 +80,18 @@ fn caminho_cache(dir: &Path, id: &str, comando: &str) -> Result<PathBuf, String>
             "{comando}: recebido id {id:?}; esperado {FORMATO_ID}."
         ));
     };
-    let mut caminho = dir.join("ggb");
+    let base = dir.join("ggb");
+    // Concatena o texto com separador em vez de `PathBuf::push`: no Windows
+    // um segmento como `a:b.b64` ou `C:foo.b64` tem prefixo de unidade para
+    // o `Path::push`, que descartaria `<casca>/ggb` e resolveria o caminho
+    // relativo à unidade (fuga). O `path.join` da 1.5.3 só concatena, então
+    // `a:b.b64` vira ADS dentro de `<casca>/ggb` — igual ao Node.
+    let mut texto = base.into_os_string();
     for segmento in segmentos {
-        caminho.push(segmento);
+        texto.push(std::path::MAIN_SEPARATOR.to_string());
+        texto.push(segmento);
     }
-    Ok(caminho)
+    Ok(PathBuf::from(texto))
 }
 
 /// Lê o cache da matéria como o `read(id)` fiel: ausente, ilegível ou fora do
