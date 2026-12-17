@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-dXazTeVisiefeZbPsh4lPRmVur0WDFZbBLi7oHInge8=' 'wasm-unsafe-eval' 'sha256-dXazTeVisiefeZbPsh4lPRmVur0WDFZbBLi7oHInge8=' 'sha256-dXazTeVisiefeZbPsh4lPRmVur0WDFZbBLi7oHInge8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-A51Obv8C5leTErnLuqC5lxr8cs3LX/UAiYR6MSyemt0=' 'wasm-unsafe-eval' 'sha256-A51Obv8C5leTErnLuqC5lxr8cs3LX/UAiYR6MSyemt0=' 'sha256-A51Obv8C5leTErnLuqC5lxr8cs3LX/UAiYR6MSyemt0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -940,7 +940,6 @@ const TEXTOS_BACKUP_PT = {
   'err.pkg.unreadableManifest': 'manifesto do arquivo de matéria ilegível',
   'err.preload.config': 'Configuração inválida.',
   'err.restore.interrupted': 'Não foi possível recuperar a restauração interrompida. Os dados de recuperação foram preservados.',
-  'err.sidechat.busy': 'Pare a resposta do chat lateral antes desta operação.',
   'err.zip.badCompressedSize': 'zip inconsistente (tamanho comprimido de {name})',
   'err.zip.badContent': 'zip corrompido (conteúdo de {name})',
   'err.zip.badCrc': 'zip corrompido (CRC de {name})',
@@ -1052,7 +1051,6 @@ const TEXTOS_BACKUP_EN = {
   'err.pkg.unreadableManifest': 'the course file’s manifest is unreadable',
   'err.preload.config': 'Invalid configuration.',
   'err.restore.interrupted': 'Could not recover the interrupted restore. The recovery data was kept.',
-  'err.sidechat.busy': 'Stop the side chat reply before this operation.',
   'err.zip.badCompressedSize': 'inconsistent zip (compressed size of {name})',
   'err.zip.badContent': 'corrupted zip (content of {name})',
   'err.zip.badCrc': 'corrupted zip (CRC of {name})',
@@ -1765,7 +1763,9 @@ function criarBackupShim(deps) {
   function assertOidioso() {
     const estado = ocupado();
     if (estado === 'operacao') throw new Error(t('err.idle.operation'));
-    if (estado === 'lateral') throw new Error(t('err.sidechat.busy'));
+    /* Fiel `main.cjs:270`: `message('err.sidechat.busy')` do catálogo, resolvido
+       pelo renderer no idioma da interface. */
+    if (estado === 'lateral') throw new Error(mensagemTutor('err.sidechat.busy'));
   }
 
   async function lerConfigBruto() {
@@ -16463,6 +16463,7 @@ function dispararCargaLateral(carga) {
  *   modeloPrincipal: () => string | null, tradutorPrincipalOcupado: () => boolean,
  *   cartao: () => any, definirSessaoCartaoForcada: (sessao: string | null) => void,
  *   recusaRodada?: () => string | null | Promise<string | null>, agora?: () => number, uuid?: () => string,
+ *   criarTradutorLateral?: (opcoes: any) => any,
  *   lerLateralLegado?: () => Promise<{mapping: Record<string, string>, descriptors: Record<string, any>}>}} deps a fiação do shim
  * @returns {Record<string, any>} o host do lateral para o shim montar
  */
@@ -16515,6 +16516,25 @@ function criarLateral(deps) {
   const entradas = new Map();
   const sessoesProntas = new Set();
   let idCorrente = '';
+
+  /**
+   * O registro persistido do lateral em `sidechats.json`, a leitura que o
+   * `ensureChannel` fiel faz do descritor nativo (`sidechat-manager.cjs:278-282`,
+   * `conversations.readNativeConversation`): ausente ou ilegível é
+   * `err.sidechat.recordMissing`, nunca um canal novo sobre registro sumido.
+   * @param {string} id
+   * @returns {Promise<any>}
+   */
+  async function registroPersistidoLateral(id) {
+    try {
+      const texto = await deps.invoke('casca_estudo_ler', {nome: NOME_LOJA});
+      const bruto = typeof texto === 'string' && texto ? JSON.parse(texto) : null;
+      const registro = ehObjetoLateral(bruto?.descriptors) ? bruto.descriptors[id] : null;
+      return ehObjetoLateral(registro) && registro.id === id ? registro : null;
+    } catch {
+      return null;
+    }
+  }
 
   async function carregarLoja() {
     if (loja) return loja;
@@ -16617,7 +16637,8 @@ function criarLateral(deps) {
 
   /* O tradutor do canal lateral: segunda instância do tradutor do fake, com
      a conversa do evento = o id do lateral corrente (o manager embrulha). */
-  const tradutorLateral = criarTradutorTutor({
+  const criarTradutor = typeof deps.criarTradutorLateral === 'function' ? deps.criarTradutorLateral : criarTradutorTutor;
+  const tradutorLateral = criarTradutor({
     emitir: (pi) => {
       const entrada = entradas.get(idCorrente);
       if (entrada) rotaEvento(entrada, pi);
@@ -16764,6 +16785,9 @@ function criarLateral(deps) {
       throw Error('Chat lateral legado somente leitura: abra uma conversa nova para continuar.');
     }
     await carregarLoja();
+    if (!(await registroPersistidoLateral(descritor.id))) {
+      throw Error(mensagemTutor('err.sidechat.recordMissing'));
+    }
     if (!descritor.serverId) {
       if (!loja) throw Error(mensagemTutor('err.sidechat.createFail'));
       loja.counter += 1;
@@ -17073,8 +17097,11 @@ function criarLateral(deps) {
     }
     /* runId interno = promptId da entrega (o fio usa o id cunhado
        `msg_…`; o eco do servidor não pode virar a chave interna). */
+    if (!aindaVivo()) {
+      tradutorLateral.recusar();
+      return interrompido(true);
+    }
     tradutorLateral.abrirTurno(promptId);
-    if (!aindaVivo()) return interrompido(true);
     entrada.pendingUser = null;
     const liquidada = entrada.settledTurn?.id === promptId ? entrada.settledTurn : null;
     entrada.settledTurn = null;
@@ -17329,7 +17356,6 @@ function criarLateral(deps) {
       }
       if (!entrada.channelReady) throw Error(mensagemTutor('err.sidechat.noPending'));
       if (!entrada.pending.has(resposta.id)) throw Error(mensagemTutor('err.sidechat.noDialog'));
-      entrada.pending.delete(resposta.id);
       const decisao = resposta.cancelled === true ? 'reject' : 'once';
       /** @type {any} */
       let retorno = await deps.tutorHttp('POST',
@@ -17341,6 +17367,7 @@ function criarLateral(deps) {
           {reply: decisao === 'reject' ? 'deny' : 'allow'}).catch(() => null);
       }
       if (!retorno || retorno.status >= 400) throw Error(mensagemTutor('err.dialog.notAccepted'));
+      entrada.pending.delete(resposta.id);
       deps.registrarReal('sidechatRespond', `resposta ${resposta.id} ao canal lateral`);
       return {ok: true};
     },
