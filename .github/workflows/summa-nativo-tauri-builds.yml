@@ -98,9 +98,96 @@ jobs:
           fi
           echo "pular=$pular" >> "$GITHUB_OUTPUT"
 
+  # Checagem rápida antes da suíte completa: só checkout, Node/cache de
+  # node_modules, npm ci, `npm run check` e os testes npm nos três SOs.
+  # Sem Rust, sem build, sem bend e sem captura. Falhou aqui, os
+  # instaladores nem começam. Segue o mesmo atalho da fase-1: com a
+  # prova positiva do SHA exato em t3/* (onde esta checagem já rodou),
+  # também é pulada.
+  checagem-rapida:
+    name: checagem rápida (${{ matrix.label }})
+    needs: confirmar-verificado-em-t3
+    if: ${{ needs.confirmar-verificado-em-t3.outputs.pular != 'true' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            label: macos
+          - os: windows-latest
+            label: windows
+          - os: ubuntu-22.04
+            label: linux
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Restaurar cache de node_modules
+        id: node-modules-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: summa-nativo/tauri/node_modules
+          key: ${{ runner.os == 'Linux' && matrix.os || runner.os }}-node-modules-${{ hashFiles('summa-nativo/tauri/package-lock.json') }}
+
+      - name: npm ci
+        working-directory: summa-nativo/tauri
+        shell: bash
+        env:
+          NODE_MODULES_CACHE_HIT: ${{ steps.node-modules-cache.outputs.cache-hit }}
+        run: |
+          if [ "$NODE_MODULES_CACHE_HIT" = "true" ] && [ -f node_modules/@tauri-apps/api/core.js ]; then
+            echo "node_modules restaurado do cache (npm ci pulado)"
+            exit 0
+          fi
+          npm ci
+          # Flaky de instalação do runner (2 ocorrências Linux,
+          # run 49101557716 e 49118413068): o @tauri-apps/api aparecia
+          # sem o core.js e o casca-b11-phone quebrava com
+          # ERR_MODULE_NOT_FOUND. Se faltar, reinstala uma vez.
+          if [ ! -f node_modules/@tauri-apps/api/core.js ]; then
+            echo "npm ci incompleto: @tauri-apps/api/core.js ausente; reinstalando"
+            rm -rf node_modules
+            npm ci
+          fi
+          test -f node_modules/@tauri-apps/api/core.js
+
+      - name: Salvar cache de node_modules
+        if: steps.node-modules-cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/summa-nativo/fase-1' || github.ref == 'refs/heads/t3/ci-rapido')
+        uses: actions/cache/save@v4
+        with:
+          path: summa-nativo/tauri/node_modules
+          key: ${{ steps.node-modules-cache.outputs.cache-primary-key }}
+
+      - name: Sentinelas e retrato dos dados reais (antes dos testes)
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: |
+          node scripts/retrato-dados-reais.mjs semear
+          node scripts/retrato-dados-reais.mjs tirar
+
+      - name: Verificadores de sintaxe e guarda-sementes
+        working-directory: summa-nativo/tauri
+        run: npm run check
+
+      - name: Testes npm (suíte Node nos três sistemas)
+        working-directory: summa-nativo/tauri
+        run: npm test
+
+      - name: Conferir retrato dos dados reais (depois dos testes)
+        if: always()
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: node scripts/retrato-dados-reais.mjs conferir
+
   instaladores:
     name: instaladores (${{ matrix.label }})
-    needs: confirmar-verificado-em-t3
+    needs: [confirmar-verificado-em-t3, checagem-rapida]
     # Roda sempre, exceto com a prova positiva do SHA exato em t3/*.
     if: ${{ needs.confirmar-verificado-em-t3.outputs.pular != 'true' }}
     runs-on: ${{ matrix.os }}
