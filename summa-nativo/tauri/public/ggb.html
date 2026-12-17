@@ -278,12 +278,24 @@
           resultado = {pronto: apiPronta()};
           break;
         case 'base64': {
+          /* A época lida é a do documento (`geogebra-host.cjs:206`): sem
+             carimbo ainda, a emissão inicial grava a época corrente. */
+          if (window.__ggbEpoch === undefined) window.__ggbEpoch = dados.argumentos && dados.argumentos.epoca;
           var b64 = api().getBase64();
-          resultado = {data: typeof b64 === 'string' && b64 ? b64 : null};
+          resultado = {data: typeof b64 === 'string' && b64 ? b64 : null, epoch: window.__ggbEpoch};
           break;
         }
         case 'restaurar':
+          /* O RESTORE_SCRIPT fiel (`geogebra-host.cjs:71`) carimba a época
+             antes do setBase64. */
+          if (dados.argumentos && typeof dados.argumentos.epoca === 'number') window.__ggbEpoch = dados.argumentos.epoca;
           api().setBase64(dados.argumentos.b64);
+          resultado = {ok: true};
+          break;
+        case 'epoca':
+          /* O `resetRestored` fiel (`geogebra-host.cjs:496`) carimba a época
+             nova na página viva antes da próxima leitura. */
+          window.__ggbEpoch = dados.argumentos.epoca;
           resultado = {ok: true};
           break;
         case 'comando':

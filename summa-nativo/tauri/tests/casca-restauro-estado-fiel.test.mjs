@@ -20,10 +20,11 @@ const PLANO_VAZIO = {tasks: [], notes: '', exams: [], examDismissedOn: ''};
 /**
  * Sobe o shim real com invoke fake, faz o boot e expõe o estado que o
  * `casca_copia_aplicar` planta como estado restaurado.
- * @param {{sufixo: string, estadoInicial: Record<string, any>, estadoDoBackup: Record<string, any>}} opcoes
+ * @param {{sufixo: string, estadoInicial: Record<string, any>, estadoDoBackup: Record<string, any>, lojaTutor?: Record<string, any> | null}} opcoes
  */
-async function subirCascaDeRestauro({sufixo, estadoInicial, estadoDoBackup}) {
+async function subirCascaDeRestauro({sufixo, estadoInicial, estadoDoBackup, lojaTutor = null}) {
   let estadoJson = JSON.stringify(estadoInicial);
+  let tutorSessoes = lojaTutor ? JSON.stringify(lojaTutor) : null;
   /** @type {Array<Record<string, any>>} */
   const gravacoes = [];
   globalThis.window = globalThis;
@@ -51,8 +52,11 @@ async function subirCascaDeRestauro({sufixo, estadoInicial, estadoDoBackup}) {
       }
       if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
       if (comando === 'casca_retomada_ler') return null;
-      if (comando === 'casca_estudo_ler') return null;
-      if (comando === 'casca_estudo_gravar') return null;
+      if (comando === 'casca_estudo_ler') return args.nome === 'tutor-sessoes.json' ? tutorSessoes : null;
+      if (comando === 'casca_estudo_gravar') {
+        if (args.nome === 'tutor-sessoes.json') tutorSessoes = args.texto;
+        return null;
+      }
       if (comando === 'casca_caminho_real') return args.caminho;
       if (comando === 'casca_xopp_canonico') return args.caminho === XOPP_AUTORIZADO ? args.caminho : null;
       return undefined;
@@ -130,6 +134,14 @@ test('restauro: estado sujo do backup entra saneado como na carga da fiel', asyn
     composerAlong: 'não',
     releaseNotesSeen: 'v'.repeat(30),
     courseStates: {
+      [CURSO.id]: {
+        pdfs: 'não é lista',
+        session: 42,
+        study: {title: '  Cálculo  ', xopp: ' /fora.xopp '},
+        pdfRotations: {'/a.pdf': 90, '/b.pdf': 45, '': 180},
+        materialFolders: {'\\Listas\\2024\\': false, '': true, x: 'não', 'A/B': true},
+        ggbBase64: 9,
+      },
       curso1: {
         pdfs: 'x',
         sessions: [{path: '/s'}, {path: ''}, 3],
@@ -173,7 +185,7 @@ test('restauro: estado sujo do backup entra saneado como na carga da fiel', asyn
   const estado = restaurado.data.state;
 
   assert.deepEqual(estado.pdfs, []);
-  assert.equal(estado.session, '');
+  assert.equal(estado.session, 'tutor/ses_local_1', 'session 42 vira "" e o caminho ausente ganha sessão nova (resumeSession)');
   assert.deepEqual(estado.study, {title: 'Cálculo', xopp: ''});
   assert.deepEqual(estado.pdfRotations, {'/a.pdf': 90});
   assert.deepEqual(estado.materialFolders, {'Listas/2024': false, 'A/B': true});
@@ -238,7 +250,7 @@ test('restauro: estado sujo do backup entra saneado como na carga da fiel', asyn
   assert.equal(estado.readingWidth, 7);
   assert.equal(estado.codeSize, '');
   assert.equal(estado.pdfDark, 'qualquer');
-  assert.equal(estado.draft, '', 'courseStates[target] ausente: deskLayout da matéria vazia');
+  assert.equal(estado.draft, '', 'courseStates[target] sem layout: deskLayout da matéria vazia');
   assert.equal(estado.chatWidth, 390);
   assert.equal(estado.calcHeight, 220);
   assert.equal(estado.pdfSplit, .5);
@@ -308,7 +320,7 @@ test('restauro: estado válido do backup fica como está', async () => {
   const plano = {tasks: [{id: 'p1', text: 'Tarefa', done: true, pdf: '/iso/a.pdf', page: 4}], notes: 'notas', exams: [], examDismissedOn: ''};
   const valido = estadoSujoDoBackup({
     pdfs: [{path: '/iso/a.pdf', page: 2, zoom: 1.25, rotation: 90, scrollX: 1, scrollY: 2, invert: true, minimized: false}],
-    session: 'sessao-ok',
+    session: 'tutor/ses_ok',
     study: {title: `  ${'T'.repeat(260)}  `, xopp: ` ${XOPP_AUTORIZADO} `},
     pdfRotations: {'/iso/a.pdf': 180},
     materialFolders: {Listas: false},
@@ -350,9 +362,11 @@ test('restauro: estado válido do backup fica como está', async () => {
     releaseNotesSeen: '1.5.3',
     courseStates: {
       [CURSO.id]: {
-        pdfs: [], sessions: [], session: '', sessionStudies: {}, study: {},
-        pdfRotations: {}, materialFolders: {}, studyPlan: PLANO_VAZIO,
-        passivityDismissals: {}, ggbBase64: '',
+        pdfs: [{path: '/iso/a.pdf', page: 2, zoom: 1.25, rotation: 90, scrollX: 1, scrollY: 2, invert: true, minimized: false}],
+        sessions: [], session: 'tutor/ses_ok', sessionStudies: {},
+        study: {title: `  ${'T'.repeat(260)}  `, xopp: ` ${XOPP_AUTORIZADO} `},
+        pdfRotations: {'/iso/a.pdf': 180}, materialFolders: {Listas: false}, studyPlan: plano,
+        passivityDismissals: {}, ggbBase64: 'QUJD',
         draft: 'rascunho', theme: 'dark', chatWidth: 480, calcHeight: 320, pdfSplit: .6, referenceVisible: false,
       },
       'curso-1': {
@@ -373,13 +387,17 @@ test('restauro: estado válido do backup fica como está', async () => {
     sufixo: 'valido',
     estadoInicial: {courseId: CURSO.id, activeCourseId: CURSO.id, draft: 'Antes do restauro'},
     estadoDoBackup: valido,
+    lojaTutor: {
+      counter: 1, current: 'ses_ok', selecao: null, resumos: {},
+      sessions: [{id: 'ses_ok', path: 'tutor/ses_ok', label: '01/01, 00:00', preview: '', started: 1, engine: 'opencode', origin: 'mesa', model: ''}],
+    },
   });
   const previa = await desk.backupRestorePreview('snap-sintetico');
   const restaurado = await desk.backupRestoreApply(previa.planId);
   const estado = restaurado.data.state;
 
   assert.deepEqual(estado.pdfs, valido.pdfs);
-  assert.equal(estado.session, 'sessao-ok');
+  assert.equal(estado.session, 'tutor/ses_ok');
   assert.deepEqual(estado.study, {title: 'T'.repeat(240), xopp: XOPP_AUTORIZADO});
   assert.deepEqual(estado.pdfRotations, {'/iso/a.pdf': 180});
   assert.deepEqual(estado.materialFolders, {Listas: false});

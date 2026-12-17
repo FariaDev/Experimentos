@@ -152,6 +152,10 @@ globalThis.__TAURI_INTERNALS__ = {
       return {path: caminho, bytes};
     }
     if (comando === 'casca_free_material_apagar') { materiaisGravadosBib.delete(args.caminho); return null; }
+    if (comando === 'casca_stat_simples') {
+      const bytes = materiaisGravadosBib.get(args.caminho);
+      return typeof bytes === 'number' ? {tamanho: bytes, mtimeMs: 0, ehArquivo: true} : null;
+    }
     return undefined;
   },
 };
