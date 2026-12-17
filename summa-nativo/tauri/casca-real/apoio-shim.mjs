@@ -13,6 +13,7 @@ import {admitirSessaoDaResposta, comporPromptTutor, garantirMcpMesaNaPasta, mens
 import {lerLojaTutor} from './loja-tutor.mjs';
 import {LOJA_CONVERSA_MAX_TURNOS, acrescentarMarcaTurno, atualizarConversaNativa, criarConversaNativa, existeConversaNativa, gravarConversaNativa, lerConversaNativa, nomeDeConversaNativa, recuperarConversaNativa} from './loja-conversa.mjs';
 import {injetarMarcasTurno} from './marcas-turno.mjs';
+import {previaDaConversaNativa, resolverMensagensDaConversa} from './anexos-conversa.mjs';
 import {criarTurnoPrincipal, entregaPorStatusHttp, reinserirPaginasMarcadas} from './turno-principal.mjs';
 
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
@@ -983,11 +984,16 @@ export function criarMetodosTutor(deps) {
     let marcas = Array.isArray(registro?.turnMarks) ? registro.turnMarks : [];
     if (substitui) {
       try {
-        const atualizado = await atualizarConversaNativa(invoke, descricao.id, {messages: doServidor});
+        const atualizado = await atualizarConversaNativa(invoke, descricao.id, {
+          messages: doServidor,
+          importedPrefixLength: Number.isInteger(registro?.importedPrefixLength) ? registro.importedPrefixLength : 0,
+          preview: previaDaConversaNativa(doServidor, typeof registro?.preview === 'string' ? registro.preview : ''),
+        });
         if (atualizado) marcas = Array.isArray(atualizado.turnMarks) ? atualizado.turnMarks : [];
       } catch (erro) { registrarErroDescritor(descricao.id, erro); }
     }
-    return {historico: await historicoParaTela(substitui ? doServidor : locais, descricao), marcas};
+    const resolvidas = await resolverMensagensDaConversa(invoke, nomeDeConversaNativa(descricao.id), substitui ? doServidor : locais);
+    return {historico: await historicoParaTela(resolvidas, descricao), marcas};
   }
 
   /** Resolve imagens da pergunta antiga como `resolveImageParts` fiel (data inline ou anexo; ausente omite). */
@@ -1300,6 +1306,8 @@ export function criarMetodosTutor(deps) {
       const persistencia = turnoPrincipal.aceitar({
         nomeConversa, id: usuarioUuid, fala: falaPendente, turnos,
         base: Array.isArray(registro?.messages) ? registro.messages : [],
+        importedPrefixLength: Number.isInteger(registro?.importedPrefixLength) ? registro.importedPrefixLength : 0,
+        preview: typeof registro?.preview === 'string' ? registro.preview : '',
       });
       tradutorTutor.abrirTurno(idInterno, modelo);
       try { await persistencia; } catch (erro) { registrarErroDescritor(descricao.id, erro); }
@@ -1477,8 +1485,8 @@ export function criarMetodosTutor(deps) {
         registrarReal('exportChat', `descritor ausente ou ilegível: ${String(descricao.id || '')}`);
         throw Error(rotulos.registroIndisponivel);
       }
-      const mensagens = await resolverAnexosDaExibicao(
-        Array.isArray(lido.messages) ? lido.messages : [], descricao);
+      const mensagens = await resolverMensagensDaConversa(
+        invoke, nomeDeConversaNativa(descricao.id), Array.isArray(lido.messages) ? lido.messages : []);
       const fatos = typeof deps.fatosExportacao === 'function' ? deps.fatosExportacao() : {cursoId: '', cursoNome: ''};
       const cursoNome = String(fatos.cursoNome || '') || String(fatos.cursoId || '') || rotulos.fallbackCourse;
       const agora = new Date();
@@ -1732,6 +1740,8 @@ export function criarMetodosTutor(deps) {
         nomeConversa, id: usuarioUuid, fala: falaPendente,
         turnos: turnos.slice(-LOJA_CONVERSA_MAX_TURNOS),
         base: ultimaPergunta >= 0 ? base.slice(0, ultimaPergunta) : base,
+        importedPrefixLength: Number.isInteger(registro?.importedPrefixLength) ? registro.importedPrefixLength : 0,
+        preview: typeof registro?.preview === 'string' ? registro.preview : '',
       });
       tradutorTutor.abrirTurno(messageId, String(anterior.modelo || ''));
       try { await persistencia; } catch (erro) { registrarErroDescritor(descricao.id, erro); }

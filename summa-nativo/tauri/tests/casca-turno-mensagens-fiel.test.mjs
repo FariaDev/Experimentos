@@ -7,6 +7,7 @@
    histórico do servidor como a fiel (`service.cjs:294-295`, `382-405`). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -115,6 +116,17 @@ async function invokePrincipal(/** @type {string} */ comando, /** @type {any} */
     fs.unlinkSync(arquivo);
     return true;
   }
+  if (comando === 'casca_conversa_anexo_gravar') {
+    const nome = String(args.nome || '');
+    if (!NOME_LADO_RE.test(nome) || nome.endsWith('.turn')) throw Error(`casca_conversa_anexo_gravar: nome inválido ${nome}`);
+    const anexo = String(args.anexo || '');
+    if (!/^[0-9a-f]{64}\.[a-z0-9]{1,8}$/.test(anexo)) throw Error(`casca_conversa_anexo_gravar: anexo inválido ${anexo}`);
+    const bytes = Buffer.from(String(args.base64 || ''), 'base64');
+    const pasta = path.join(CONVERSAS, 'attachments', nome.slice(0, -'.json'.length));
+    const alvo = path.join(pasta, anexo);
+    if (!fs.existsSync(alvo)) { fs.mkdirSync(pasta, {recursive: true}); fs.writeFileSync(alvo, bytes); }
+    return alvo;
+  }
   if (comando === 'casca_exportar_chat') {
     fs.mkdirSync(EXPORTADOS, {recursive: true});
     const alvo = path.join(EXPORTADOS, String(args.nome || 'exportado.md'));
@@ -214,9 +226,13 @@ test('shim principal: message_end com o mesmo uuid funde partes e insere a image
   assert.ok(Number.isFinite(marcada.timestamp) && marcada.timestamp > 0);
   assert.equal(marcada.content.length, 1);
   assert.equal(marcada.content[0].type, 'image');
-  assert.equal(marcada.content[0].data, PNG_1PX_B64);
-  assert.equal(marcada.content[0].mimeType, 'image/png');
-  assert.equal(marcada.content[0].source, 'mesa-pdf-mark:2:Aula.pdf#call=call_1');
+  const bytesImagem = Buffer.from(PNG_1PX_B64, 'base64');
+  const anexoMarcada = `${createHash('sha256').update(bytesImagem).digest('hex')}.png`;
+  assert.deepEqual(marcada.content[0], {
+    type: 'image', attachment: anexoMarcada, mimeType: 'image/png',
+    source: 'mesa-pdf-mark:2:Aula.pdf#call=call_1', bytes: bytesImagem.length,
+  }, 'imagem marcada é externalizada no descritor como a fiel');
+  assert.deepEqual(fs.readFileSync(path.join(CONVERSAS, 'attachments', `opencode-${atual.id}`, anexoMarcada)), bytesImagem);
 });
 
 test('shim principal: retry sem messages no descritor usa a base do histórico do servidor', async () => {

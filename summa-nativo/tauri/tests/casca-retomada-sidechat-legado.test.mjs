@@ -278,6 +278,7 @@ test('abrir o lateral legado retomável adota na loja própria com o ses_ do nat
   const nativoAdotado = JSON.parse(conversasProprias.get(`opencode-${U_SL}.json`) || '{}');
   assert.equal(nativoAdotado.id, U_SL, 'descritor nativo próprio com o record.id UUID da fiel');
   assert.equal(nativoAdotado.nativeSessionId, SES_LATERAL, 'o ses_ do nativo fica no descritor nativo');
+  assert.equal(nativoAdotado.importedPrefixLength, 0, 'adoção legada grava importedPrefixLength no primeiro arquivo, como o onMessages fiel');
   assert.equal(adotado.claude, `/tmp/casca-teste-retomada-lateral/conversations/opencode-${U_SL}.json`);
   assert.equal(lerIndiceLateralDoMapa(estudoVirtual)?.mapping?.[`legado:${arqMain}`], SC1);
   assert.deepEqual(lojasMudadas(aposAbrirPrincipal), [`sidechats/${SC1}.json`, 'sidechats/index.json'].sort(), 'só a loja própria do lateral mudou');

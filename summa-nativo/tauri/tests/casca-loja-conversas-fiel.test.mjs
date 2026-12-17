@@ -236,6 +236,7 @@ test('porte antigo (estudo/sidechats.json) migra uma vez, idempotente, sem perde
   assert.equal(nativo.nativeSessionId, 'ses_side_antigo');
   assert.equal(nativo.model, 'opencode/modelo-antigo');
   assert.equal(nativo.preview, 'fala antiga do lateral');
+  assert.equal(nativo.importedPrefixLength, 0, 'migração legada grava importedPrefixLength no primeiro arquivo, como o sync fiel');
   const textoIndice = fs.readFileSync(indice, 'utf8');
   const textoNativo = fs.readFileSync(path.join(PASTA_CONVERSAS, `opencode-${U_ANTIGO}.json`), 'utf8');
   const segunda = criarAmbiente(base);
@@ -286,6 +287,7 @@ test('lateral legado da fiel segue abrindo e adota arquivo próprio em sidechats
   assert.equal(nativo.id, U_SL);
   assert.equal(nativo.nativeSessionId, 'ses_lateral_legado1');
   assert.equal(nativo.model, 'opencode/modelo-lateral');
+  assert.equal(nativo.importedPrefixLength, 0, 'adoção legada grava importedPrefixLength no primeiro arquivo, sem esperar o turno');
   assert.equal(JSON.stringify(legado), copiaLegado, 'fonte legada virtual intacta');
   const envio = await lateral.metodos.sidechatPrompt({id: SC, text: 'continua'});
   assert.equal(envio.sent, true, JSON.stringify(envio));
