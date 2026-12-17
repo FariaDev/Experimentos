@@ -153,3 +153,29 @@ test('guarda: nenhum arquivo do projeto chama mkdtemp direto fora do auxiliar', 
   }
   assert.deepEqual(infratores.sort(), []);
 });
+
+/* Duet 17/12 08:22 item 4: o auxiliar só apaga o que ele mesmo criou
+   (realpath dentro da raiz onde criou) e nunca segue link simbólico. */
+test('apagarDiretorioTemporario recusa pasta que não criou, link simbólico e link para pasta própria', async (t) => {
+  const {apagarDiretorioTemporario} = await import('../scripts/diretorio-temporario.mjs');
+  const {symlinkSync, mkdirSync: mk} = await import('node:fs');
+  const raiz = criarDiretorioTemporario('limpeza-guarda-', {t});
+  const alheia = path.join(raiz, 'alheia');
+  mk(alheia);
+  writeFileSync(path.join(alheia, 'dado.txt'), 'nao apagar\n');
+  assert.throws(() => apagarDiretorioTemporario(alheia), /não foi criado por criarDiretorioTemporario/);
+  assert.ok(existsSync(path.join(alheia, 'dado.txt')), 'pasta alheia intacta');
+
+  const propria = criarDiretorioTemporario('propria-', {raiz});
+  const linkParaPropria = path.join(raiz, 'link-propria');
+  const linkParaAlheia = path.join(raiz, 'link-alheia');
+  symlinkSync(propria, linkParaPropria, 'dir');
+  symlinkSync(alheia, linkParaAlheia, 'dir');
+  assert.throws(() => apagarDiretorioTemporario(linkParaPropria), /link simbólico/);
+  assert.throws(() => apagarDiretorioTemporario(linkParaAlheia), /link simbólico/);
+  assert.ok(existsSync(propria) && existsSync(path.join(alheia, 'dado.txt')), 'nada apagado através de link');
+
+  apagarDiretorioTemporario(propria);
+  assert.equal(existsSync(propria), false, 'pasta própria apagada');
+  apagarDiretorioTemporario(propria);
+});
