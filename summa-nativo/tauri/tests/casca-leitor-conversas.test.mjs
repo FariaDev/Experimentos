@@ -16,6 +16,7 @@ import {
   analisarConversaPi, analisarDescritorLateral, analisarDescritorNativo,
   montarAtividadesLegadas,
 } from '../casca-real/leitor-legado.mjs';
+import {normalizarSpecAtividade, sha256HexTexto} from '../casca-real/cartao-atividades-shim.mjs';
 
 const U_CLAUDE = '11111111-1111-4111-8111-111111111111';
 const U_OPENCODE = '22222222-2222-4222-8222-222222222222';
@@ -85,17 +86,19 @@ const descritorLateralDisco = {
   claude: `${BASE_ANTIGA}/conversations/opencode-${SC_BOM}.json`,
   delivery: null,
 };
+const specAtividade = {
+  title: 'Contador de frações', objective: 'Representar frações', alternativeMarkdown: 'sem applet',
+  html: '<p>1/2</p>', css: '', js: '', katex: false,
+};
+const HASH_ATIVIDADE = 'sha256:' + sha256HexTexto(JSON.stringify(normalizarSpecAtividade(specAtividade)));
 const indiceAtividade = {
   schema: 1, conversationId: caminhoAbs(arquivoClaude),
   portableId: `rel:${arquivoClaude}`,
-  items: [{id: 'act-fracao1', version: 1, hash: 'sha256:fracao', conversationId: caminhoAbs(arquivoClaude),
+  items: [{id: 'act-fracao1', version: 1, hash: HASH_ATIVIDADE, conversationId: caminhoAbs(arquivoClaude),
     generation: 1, toolCallId: 'call1', callRef: '', kind: 'activity', title: 'Contador de frações',
     objective: 'Representar frações', createdAt: T(3), bytes: 10, katex: false}],
 };
-const docAtividade = {schema: 1, hash: 'sha256:fracao', spec: {
-  title: 'Contador de frações', objective: 'Representar frações', alternativeMarkdown: 'sem applet',
-  html: '<p>1/2</p>', css: '', js: '', katex: false,
-}};
+const docAtividade = {schema: 1, hash: HASH_ATIVIDADE, spec: specAtividade};
 const DIR_ATIVIDADE = 'b'.repeat(24);
 
 /** @type {Map<string, string>} FS virtual legado (relativo → texto) */
@@ -115,8 +118,8 @@ const legadoVirtual = new Map([
   [`activities/${DIR_ATIVIDADE}/index.json`, JSON.stringify(indiceAtividade)],
   [`activities/${DIR_ATIVIDADE}/docs/act-fracao1-v1.json`, JSON.stringify(docAtividade)],
   [`activities/${DIR_ATIVIDADE}/state.json`, JSON.stringify({schema: 1, items: {
-    'act-fracao1@1@sha256:fracao': {state: {values: {n: 3}, attempt: null}, updatedAt: T(4)}},
-  })],
+    [`act-fracao1@1@${HASH_ATIVIDADE}`]: {state: {values: {n: 3}, attempt: null}, updatedAt: T(4)},
+  }})],
   ['estado.json', JSON.stringify({courseStates: {'curso-b1': {sessions: [
     {path: caminhoAbs(arquivoPi), started: T(3), preview: ''},
     {path: caminhoAbs(arquivoCorrompido), started: T(4), preview: ''},
@@ -156,7 +159,7 @@ test('leitor: atividades montam item do porte com spec e estado da conversa lega
   assert.equal(items[0].id, 'act-fracao1');
   assert.equal(items[0].conversationId, `legado:${arquivoClaude}`);
   assert.equal(items[0].spec.html, '<p>1/2</p>');
-  assert.equal(states['act-fracao1@1@sha256:fracao'].values.n, 3);
+  assert.equal(states[`act-fracao1@1@${HASH_ATIVIDADE}`].values.n, 3);
 });
 
 /* ---- fiação no shim-boot (window.desk real, invoke fake) ---- */
@@ -299,7 +302,7 @@ test('activities históricas: lista e lê a atividade da conversa legada com o e
   assert.equal(item.title, 'Contador de frações');
   const lida = await desk.activityRead({id: 'act-fracao1', version: 1});
   assert.equal(lida.spec.html, '<p>1/2</p>');
-  const estado = await desk.activityStateGet({id: 'act-fracao1', version: 1, hash: 'sha256:fracao'});
+  const estado = await desk.activityStateGet({id: 'act-fracao1', version: 1, hash: HASH_ATIVIDADE});
   assert.equal(estado.state.values.n, 3);
 });
 

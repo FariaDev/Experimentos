@@ -20,6 +20,7 @@ mod cofre;
 mod conferir;
 mod config;
 mod estudo;
+mod atividade_loja;
 mod legado;
 mod desklog;
 mod dialogo_pagina;
@@ -1937,6 +1938,13 @@ pub fn run() {
             estudo::casca_curso_obsidian,
             estudo::casca_curso_abrir_obsidian,
             estudo::casca_atividade_doc_gravar,
+            atividade_loja::casca_atividade_loja_ler_index,
+            atividade_loja::casca_atividade_loja_gravar_index,
+            atividade_loja::casca_atividade_loja_ler_state,
+            atividade_loja::casca_atividade_loja_gravar_state,
+            atividade_loja::casca_atividade_loja_ler_doc,
+            atividade_loja::casca_atividade_loja_gravar_doc,
+            atividade_loja::casca_atividade_loja_listar_pastas,
             estudo::casca_pdf_resolver,
             chatpdf::casca_chat_pdf_validar,
             chatpdf::casca_chat_pdf_conceder,

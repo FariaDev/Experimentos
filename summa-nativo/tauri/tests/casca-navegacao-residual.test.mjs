@@ -13,6 +13,7 @@ import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarSessoesLivres} from '../casca-real/livre-metodos.mjs';
 import {criarMetodosCartaoAtividades} from '../casca-real/cartao-atividades-shim.mjs';
 import {criarHostRevisao} from '../casca-real/revisao-shim.mjs';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 
 const ID_LIVRE = 'mesa-free';
 const PDF_BASE64 = Buffer.from('%PDF-1.4\n%%EOF\n').toString('base64');
@@ -97,6 +98,7 @@ async function subirCasca({sufixo, estadoInicial, livros = [], livrosRegulares =
   let configAtual = {courses: [{id: 'curso-b1', name: 'Básico', path: '/sintetico/b1'}]};
   /** @type {Array<[string, any]>} */
   const comandos = [];
+  const loja = criarLojaAtividadesFake();
   /** @type {Map<string, {gate: Promise<void>, liberar: () => void, chegou: () => void}>} */
   const travas = new Map();
   /** @type {Map<string, (evento: any) => void>} */
@@ -132,6 +134,7 @@ async function subirCasca({sufixo, estadoInicial, livros = [], livrosRegulares =
       if (comando === 'casca_estudo_ler') return null;
       if (comando === 'casca_estudo_gravar') return null;
       if (comando === 'casca_estudo_quarentenar') return null;
+      if (comando && comando.startsWith('casca_atividade_loja_')) return loja.invoke(comando, args);
       if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
       if (comando === 'casca_retomada_ler') return null;
       if (comando === 'casca_caminho_real') return args.caminho;
@@ -195,6 +198,7 @@ function capturarIntervalos() {
 }
 function estudioEmMemoria() {
   const estudio = new Map();
+  const loja = criarLojaAtividadesFake();
   /** @type {string[]} */
   const comandos = [];
   return {
@@ -205,6 +209,7 @@ function estudioEmMemoria() {
       if (comando === 'casca_estudo_ler') return estudio.get(args.nome) ?? null;
       if (comando === 'casca_estudo_gravar') { estudio.set(args.nome, args.texto); return null; }
       if (comando === 'casca_atividade_doc_gravar') return null;
+      if (comando && comando.startsWith('casca_atividade_loja_')) return loja.invoke(comando, args);
       return null;
     },
   };

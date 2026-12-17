@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarMetodosCartaoAtividades} from '../casca-real/cartao-atividades-shim.mjs';
 import {criarMetodosPeca} from '../casca-real/peca-shim.mjs';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 
 const NAO_PUBLICADA = 'A sessão mudou; a atividade não foi publicada.';
 const OPERACAO = 'Aguarde a operação em andamento terminar.';
@@ -32,6 +33,7 @@ function pecaDe(peca) {
 
 function criarMundo({idioma = 'pt-BR', deps = {}, registro = []} = {}) {
   const estudo = new Map();
+  const lojaAtividades = criarLojaAtividadesFake();
   const documentos = new Map();
   const eventos = [];
   const lingua = {atual: idioma};
@@ -45,6 +47,7 @@ function criarMundo({idioma = 'pt-BR', deps = {}, registro = []} = {}) {
       documentos.set(`${args.id}-v${args.versao}`, args.html);
       return null;
     }
+    if (comando && comando.startsWith('casca_atividade_loja_')) return lojaAtividades.invoke(comando, args);
     return null;
   };
   const peca = criarMetodosPeca({idioma: () => lingua.atual});
@@ -68,10 +71,10 @@ function criarMundo({idioma = 'pt-BR', deps = {}, registro = []} = {}) {
   });
   cartao.assinarAtividade((carga) => eventos.push(carga));
   return {
-    cartao, estudo, documentos, eventos, registro, lingua, peca,
+    cartao, estudo, lojaAtividades, documentos, eventos, registro, lingua, peca,
     escopo: () => cartao.capturarEscopoAtividade(),
     navegar: (valor) => { emNav = valor; },
-    itens: () => JSON.parse(String(estudo.get('activities.json') || '{}')).items || [],
+    itens: () => lojaAtividades.itens('sess-1'),
   };
 }
 
@@ -228,22 +231,19 @@ test('checkPiece e inspect só rodam com escopo vigente, após resolver a prévi
     deps: {
       checkPiece: async (spec) => { chamadasPrevia.push({titulo: spec.peca.titulo}); return 2; },
       measure: async () => ({heights: [[320, 400]], consoleMessages: []}),
+      previews: [{previaId: 'prv-pecaok01', spec: pecaDe(PECA_OK)}],
     },
   });
-  mundoPrevia.estudo.set('activities.json', JSON.stringify({
-    items: [], states: {}, generations: {},
-    previews: [{previaId: 'prv-peca', spec: pecaDe(PECA_OK)}],
-  }));
   const escopoPrevia = await mundoPrevia.escopo();
   const publicado = await mundoPrevia.cartao.publicarAtividadeDaPonte({
-    scopeRef: escopoPrevia.scopeRef, previaId: 'prv-peca', toolCallId: 'tc-previa',
+    scopeRef: escopoPrevia.scopeRef, previaId: 'prv-pecaok01', toolCallId: 'tc-previa',
   });
   assert.ok(publicado && publicado.id);
   assert.deepEqual(chamadasPrevia, [{titulo: 'Busca linear'}], 'checkPiece recebe o spec resolvido da prévia');
 
   chamadasPrevia.length = 0;
   await rejeitaCom(
-    mundoPrevia.cartao.publicarAtividadeDaPonte({scopeRef: escopoPrevia.scopeRef, previaId: 'prv-outra', toolCallId: 'tc-previa-ausente'}),
+    mundoPrevia.cartao.publicarAtividadeDaPonte({scopeRef: escopoPrevia.scopeRef, previaId: 'prv-outra001', toolCallId: 'tc-previa-ausente'}),
     /não existe mais ou é de outra conversa/,
     'prévia desconhecida',
   );
@@ -352,7 +352,7 @@ test('inspect: falha de infraestrutura publica com measureFailed; alturas válid
     id: comAlturas.id, version: comAlturas.version, scopeRef: escopoAlturas.scopeRef,
   });
   assert.deepEqual(lido.item.heights, [[320, 400], [520, 300]], 'a leitura preserva as alturas');
-  assert.equal(JSON.parse(String(mundoAlturas.estudo.get('activities.json'))).items[0].heights.length, 2);
+  assert.equal(mundoAlturas.itens()[0].heights.length, 2);
 
   const mundoSemLista = criarMundo({
     deps: {measure: async () => ({heights: 'invalido', consoleMessages: []})},

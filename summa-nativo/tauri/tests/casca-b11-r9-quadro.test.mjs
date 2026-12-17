@@ -20,6 +20,7 @@ import {
   criarAbridorQuadro, idChamadaAberturaQuadro, ligarConversaQuadro,
   pendenteDePayloadQuadro, sanitizarLigadasQuadro, ultimoItemQuadro,
 } from '../casca-real/quadro-abrir-shim.mjs';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 
 /** Fake nomeado do corpo da peça (o kit roteiro real é do renderer). */
 const montarCorpoPecaFalso = (/** @type {any} */ peca) =>
@@ -45,6 +46,7 @@ function specPecaQuadroR9() {
 /** O mundo do R9: invoke em memória + relógio/lugar mutáveis nomeados. */
 function criarMundoQuadroR9() {
   const estudo = new Map();
+  const loja = criarLojaAtividadesFake();
   const documentos = new Map();
   const relogio = {agoraMs: 1000};
   const lugar = {cursoId: 'curso-b1', sessao: 'conversa-materia-r9'};
@@ -57,7 +59,9 @@ function criarMundoQuadroR9() {
       case 'casca_estudo_gravar': estudo.set(args.nome, args.texto); return null;
       case 'casca_atividade_doc_gravar':
         documentos.set(`${args.id}-v${args.versao}`, args.html); return null;
-      default: throw new Error(`invoke fake sem dono: ${comando}`);
+      default:
+        if (comando && comando.startsWith('casca_atividade_loja_')) return loja.invoke(comando, args);
+        throw new Error(`invoke fake sem dono: ${comando}`);
     }
   };
 
@@ -281,21 +285,20 @@ test('R9: erros fiéis — peça ausente, id inválido, já na Livre, pendente i
 
 const estudoBootR9 = new Map();
 const documentosBootR9 = new Map();
+const lojaBootR9 = criarLojaAtividadesFake();
 const specBootR9 = normalizarSpecAtividade(specPecaQuadroR9());
-const hashBootR9 = sha256HexTexto(JSON.stringify(specBootR9)).slice(0, 32);
+const hashBootR9 = 'sha256:' + sha256HexTexto(JSON.stringify(specBootR9));
 const ID_PECA_BOOT_R9 = 'act-pecar9semente1';
-estudoBootR9.set('activities.json', JSON.stringify({
+lojaBootR9.semear('sessao-b7', {
   items: [{
     id: ID_PECA_BOOT_R9, version: 1, hash: hashBootR9, conversationId: 'sessao-b7',
-    generation: 1, courseId: 'curso-b1', toolCallId: 'chamada-tutor-r9-boot',
-    pieceCallId: 'chamada-tutor-r9-boot', scopeRef: 'escopo-semente-r9',
-    createdAt: 1000, spec: specBootR9,
+    generation: 1, toolCallId: 'chamada-tutor-r9-boot',
+    pieceCallId: 'chamada-tutor-r9-boot', createdAt: 1000, spec: specBootR9,
   }],
   states: {
     [`${ID_PECA_BOOT_R9}@1@${hashBootR9}`]: {values: {passo: 8, entradas: {}}, attempt: null, updatedAt: 1000},
   },
-  previews: [], generations: {},
-}));
+});
 
 globalThis.window = globalThis;
 globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
@@ -311,7 +314,9 @@ globalThis.__TAURI_INTERNALS__ = {
       case 'casca_atividade_doc_gravar':
         documentosBootR9.set(`${args.id}-v${args.versao}`, args.html); return null;
       case 'casca_gravar_estado': return null;
-      default: return undefined;
+      default:
+        if (comando && comando.startsWith('casca_atividade_loja_')) return lojaBootR9.invoke(comando, args);
+        return undefined;
     }
   },
 };
@@ -325,16 +330,18 @@ test('R9 (boot): desk.quadroOpenFromCourse abre na Livre com o pendente e o quad
   assert.equal(dados.courseId, 'mesa-free');
   assert.match(dados.workspace.quadroOpen, /^act-[0-9a-f]+$/);
 
-  const loja = JSON.parse(estudoBootR9.get('activities.json'));
-  const copia = loja.items.find((/** @type {any} */ item) => item.id === dados.workspace.quadroOpen);
+  const copia = lojaBootR9.todosItens().find((/** @type {any} */ item) => item.id === dados.workspace.quadroOpen);
   assert.ok(copia, 'o workspace.quadroOpen aponta a cópia publicada');
   assert.equal(copia.toolCallId, `quadro-open:${ID_PECA_BOOT_R9}`);
   assert.equal(copia.pieceCallId, `quadro-open:${ID_PECA_BOOT_R9}`);
-  assert.equal(loja.states[`${copia.id}@${copia.version}@${copia.hash}`].values.passo, 9);
+  const estadosCopia = lojaBootR9.estadoItens(copia.conversationId);
+  assert.equal(estadosCopia[`${copia.id}@${copia.version}@${copia.hash}`].state.values.passo, 9,
+    'state.json guarda {state,updatedAt} por id@versao@hash (activity-store.cjs:541-542,556)');
   assert.equal(documentosBootR9.has(`${copia.id}-v${copia.version}`), true);
 
-  const fonte = loja.items.find((/** @type {any} */ item) => item.id === ID_PECA_BOOT_R9);
-  assert.equal(loja.states[`${fonte.id}@${fonte.version}@${fonte.hash}`].values.passo, 8);
+  const fonte = lojaBootR9.todosItens().find((/** @type {any} */ item) => item.id === ID_PECA_BOOT_R9);
+  const estadosFonte = lojaBootR9.estadoItens(fonte.conversationId);
+  assert.equal(estadosFonte[`${fonte.id}@${fonte.version}@${fonte.hash}`].state.values.passo, 8);
 });
 
 test('R9 (boot): já na Livre, o erro fiel sobe em vez de resolver undefined', async () => {

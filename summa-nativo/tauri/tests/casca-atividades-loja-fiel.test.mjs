@@ -1,0 +1,318 @@
+// @ts-check
+/* Loja de atividades da 1.5.3 no porte: layout de diretório
+   `activities/<sha256(portableId)[0:24]>/{index.json, docs/<id>-v<versao>.json, state.json}`
+   (`desk/activity-store.cjs:5-10,311,338-347,396-410,437-446,452-568`),
+   hash `sha256:` + 64 hex do spec canônico (`:162-164`), validação de
+   `activityId` no store (`:471-473`), de `previaId` `prv-[a-z0-9]{8,24}`
+   (`desk/activity-bridge.cjs:29,104-106`; `desk/activity-preview-drafts.cjs:24,33-34`)
+   e `documentInvalid` do `read` sem documento/spec (`desk/activity-host.cjs:171-172`;
+   `desk/activity-runtime.cjs:49-66`). O porte não lê nem grava mais
+   `activities.json`: o arquivo legado fica intacto no disco. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
+import {criarMetodosCartaoAtividades, normalizarSpecAtividade, sha256HexTexto} from '../casca-real/cartao-atividades-shim.mjs';
+import {criarMetodosPeca} from '../casca-real/peca-shim.mjs';
+import {criarLojaAtividadesFake, caminhoDoc, caminhoIndice, caminhoEstado, pastaDaConversa} from './apoio-loja-atividades-fake.mjs';
+
+const SPEC = {
+  title: 'Contador', objective: 'Contar', alternativeMarkdown: 'some',
+  html: '<p>1</p>', css: '', js: '',
+};
+const PECA_OK = {
+  kit: 'roteiro', titulo: 'Busca linear', arquivo: 'busca.js', linguagem: 'JavaScript',
+  codigo: ['function busca(v, alvo) {', '  for (var i = 0; i < v.length; i++) {', '  }', '}'],
+  entradas: {alvo: {valor: '5', rotulo: 'alvo'}},
+  roteiro: 'function (k, e) { var v = k.vetor("v", [3, 1, 4]); k.linha(1, "comeca"); v.marcar(0, "atual"); k.linha(2, "compara"); }',
+};
+const SPEC_PECA = {
+  title: 'Busca linear', objective: 'Achar o passo', alternativeMarkdown: 'Busca linear.',
+  html: '', css: '', js: '', katex: false, peca: PECA_OK,
+};
+const HASH_SPEC = 'sha256:' + sha256HexTexto(JSON.stringify(normalizarSpecAtividade(SPEC)));
+const HASH_SPEC_PECA = 'sha256:' + sha256HexTexto(JSON.stringify(normalizarSpecAtividade(SPEC_PECA)));
+
+function criarMundo({idioma = 'pt-BR', deps = {}, conversa = 'sess-1'} = {}) {
+  const estudo = new Map();
+  const loja = criarLojaAtividadesFake();
+  const documentos = new Map();
+  const lidosEstudo = [];
+  const gravadosEstudo = [];
+  const invoke = async (comando, args = {}) => {
+    if (comando === 'casca_estudo_ler') {
+      lidosEstudo.push(args.nome);
+      return estudo.get(args.nome) ?? null;
+    }
+    if (comando === 'casca_estudo_gravar') {
+      gravadosEstudo.push(args.nome);
+      estudo.set(args.nome, args.texto);
+      return null;
+    }
+    if (comando === 'casca_atividade_doc_gravar') {
+      documentos.set(`${args.id}-v${args.versao}`, args.html);
+      return null;
+    }
+    if (comando.startsWith('casca_atividade_loja_')) return loja.invoke(comando, args);
+    return null;
+  };
+  const peca = criarMetodosPeca({idioma: () => idioma});
+  const cartao = criarMetodosCartaoAtividades({
+    invoke, nucleos, ajudantes,
+    sessaoAtual: () => ({sessionId: conversa, conversationId: conversa}),
+    cursoAtual: () => ({id: 'curso-b1'}),
+    temaAtual: () => 'light',
+    idiomaAtividade: () => idioma,
+    montarCorpoPeca: (definicao) => `<div id="mesa-activity-root">${definicao.titulo}</div>`,
+    cssRoteiroPeca: () => '',
+    agora: () => 1000,
+    checkPiece: async (spec, entradas) => peca.verificarRoteiro(spec.peca, entradas || {}),
+    ...deps,
+  });
+  return {
+    cartao, estudo, loja, documentos, lidosEstudo, gravadosEstudo, peca,
+    escopo: () => cartao.capturarEscopoAtividade(),
+  };
+}
+
+test('publicar grava a loja fiel em activities/<hash>/ e não toca em activities.json', async () => {
+  const mundo = criarMundo();
+  mundo.estudo.set('activities.json', JSON.stringify({items: [], states: {}, previews: [], generations: {}}));
+  const escopo = await mundo.escopo();
+  const item = await mundo.cartao.publicarAtividadeDaPonte({
+    scopeRef: escopo.scopeRef, spec: SPEC, toolCallId: 'call-1', callRef: 'ref-1',
+  });
+  assert.match(item.id, /^act-[a-z0-9][a-z0-9-]{2,63}$/);
+  assert.equal(item.version, 1);
+  assert.equal(item.hash, HASH_SPEC, 'hash fiel: sha256: + 64 hex do spec canônico (activity-store.cjs:162-164,455)');
+  assert.equal(item.bytes, Buffer.byteLength(JSON.stringify(normalizarSpecAtividade(SPEC)), 'utf8'));
+  assert.equal(item.katex, false);
+  assert.equal(item.kind, 'activity');
+  assert.equal(item.callRef, 'ref-1');
+  assert.equal(item.scopeRef, escopo.scopeRef, 'scopeRef é do host (activity-host.cjs:48,132), não do índice');
+
+  const pasta = pastaDaConversa('sess-1');
+  assert.ok(mundo.loja.arquivos.has(caminhoIndice('sess-1')), 'index.json em activities/<24-hex>/index.json (activity-store.cjs:311,338-347)');
+  assert.equal(pasta.length, 24);
+  const indice = mundo.loja.indice('sess-1');
+  assert.equal(indice.schema, 1);
+  assert.equal(indice.conversationId, 'sess-1');
+  assert.equal(indice.portableId, 'id:sess-1');
+  assert.equal(indice.items.length, 1);
+  const salvo = indice.items[0];
+  assert.equal(salvo.id, item.id);
+  assert.equal(salvo.version, 1);
+  assert.equal(salvo.hash, HASH_SPEC);
+  assert.equal(salvo.title, SPEC.title);
+  assert.equal(salvo.objective, SPEC.objective);
+  assert.equal(salvo.createdAt, 1000);
+  assert.equal('spec' in salvo, false, 'o spec mora em docs/<id>-v<versao>.json, não no índice (activity-store.cjs:8-9,477-483,499)');
+  assert.equal('scopeRef' in salvo, false);
+  assert.equal('courseId' in salvo, false);
+
+  const doc = mundo.loja.doc('sess-1', item.id, 1);
+  assert.deepEqual(doc, {schema: 1, hash: HASH_SPEC, spec: normalizarSpecAtividade(SPEC)},
+    'docs/<id>-v<versao>.json {schema, hash, spec} (activity-store.cjs:9,400,499)');
+  assert.equal(mundo.loja.arquivos.has(caminhoDoc('sess-1', item.id, 1)), true);
+
+  const lida = await mundo.cartao.metodos.activityRead({id: item.id, version: 1, scopeRef: escopo.scopeRef});
+  assert.deepEqual(lida.spec, normalizarSpecAtividade(SPEC));
+  assert.equal(lida.item.id, item.id);
+  assert.equal(lida.item.scopeRef, escopo.scopeRef);
+
+  assert.equal(mundo.estudo.get('activities.json'), JSON.stringify({items: [], states: {}, previews: [], generations: {}}),
+    'activities.json antigo nunca é regravado');
+  assert.equal(mundo.lidosEstudo.includes('activities.json'), false, 'o porte não lê mais activities.json');
+  assert.equal(mundo.gravadosEstudo.includes('activities.json'), false, 'o porte não grava mais activities.json');
+  assert.equal(mundo.documentos.has(`${item.id}-v1`), true, 'documento HTML também é gravado no protocolo');
+});
+
+test('estado fica em state.json com {state, updatedAt} por id@versao@hash (activity-store.cjs:541-542,556)', async () => {
+  const mundo = criarMundo();
+  const escopo = await mundo.escopo();
+  const item = await mundo.cartao.publicarAtividadeDaPonte({scopeRef: escopo.scopeRef, spec: SPEC, toolCallId: 'call-1'});
+  await mundo.cartao.metodos.activityStateSave({
+    id: item.id, version: 1, hash: item.hash, scopeRef: escopo.scopeRef,
+    state: {values: {value: 3}, attempt: null},
+  });
+  const arquivo = JSON.parse(String(mundo.loja.arquivos.get(caminhoEstado('sess-1'))));
+  assert.equal(arquivo.schema, 1);
+  const chave = `${item.id}@1@${item.hash}`;
+  assert.deepEqual(arquivo.items[chave].state, {values: {value: 3}, attempt: null},
+    'state.json guarda {items:{chave:{state,updatedAt}}} (activity-store.cjs:10,541-542,556)');
+  assert.equal(arquivo.items[chave].updatedAt, 1000);
+  const lido = await mundo.cartao.metodos.activityStateGet({
+    id: item.id, version: 1, hash: item.hash, scopeRef: escopo.scopeRef,
+  });
+  assert.deepEqual(lido.state, {values: {value: 3}, attempt: null});
+});
+
+test('revisão grava docs v2 separado, preserva v1 e leva o estado revisado ao state.json', async () => {
+  const mundo = criarMundo();
+  const escopo = await mundo.escopo();
+  const v1 = await mundo.cartao.publicarAtividadeDaPonte({
+    scopeRef: escopo.scopeRef, spec: SPEC_PECA, toolCallId: 'piece-1',
+  });
+  assert.equal(v1.hash, HASH_SPEC_PECA);
+  await mundo.cartao.metodos.activityStateSave({
+    id: v1.id, version: 1, hash: v1.hash, scopeRef: escopo.scopeRef,
+    state: {values: {passo: 5, entradas: {alvo: '5', removida: 'x'}}, attempt: null},
+  });
+  mundo.loja.definirEstado('sess-1', `${v1.id}@1@${v1.hash}`, {
+    state: {values: {passo: 5, entradas: {alvo: '5', removida: 'x'}}}, updatedAt: 200,
+  });
+  const v2 = await mundo.cartao.publicarAtividadeDaPonte({
+    scopeRef: escopo.scopeRef,
+    spec: {...SPEC_PECA, title: 'Revisão', activityId: v1.id},
+    toolCallId: 'piece-2',
+  });
+  assert.equal(v2.id, v1.id);
+  assert.equal(v2.version, 2);
+  assert.notEqual(v2.hash, v1.hash);
+  assert.equal(v2.pieceCallId, 'piece-1');
+  const indice = mundo.loja.indice('sess-1');
+  assert.deepEqual(indice.items.map((/** @type {any} */ n) => [n.id, n.version]), [[v1.id, 1], [v1.id, 2]]);
+  assert.deepEqual(mundo.loja.doc('sess-1', v1.id, 1).spec, normalizarSpecAtividade(SPEC_PECA),
+    'a versão 1 do documento nunca muda (activity-store.cjs:8,437-446)');
+  assert.equal(mundo.loja.doc('sess-1', v1.id, 2).spec.title, 'Revisão');
+  const estados = mundo.loja.estadoItens('sess-1');
+  assert.deepEqual(estados[`${v1.id}@2@${v2.hash}`], {
+    state: {values: {passo: 1, entradas: {alvo: '5'}}}, updatedAt: 200,
+  }, 'estado revisado {values:{passo,entradas}} com updatedAt anterior (activity-store.cjs:492-496)');
+  assert.deepEqual(estados[`${v1.id}@1@${v1.hash}`], {
+    state: {values: {passo: 5, entradas: {alvo: '5', removida: 'x'}}}, updatedAt: 200,
+  }, 'estado da versão anterior intacto');
+});
+
+test('activityRead sem documento/spec válido recusa documentInvalid (pt/en)', async () => {
+  for (const idioma of ['pt-BR', 'en']) {
+    const mundo = criarMundo({idioma});
+    const escopo = await mundo.escopo();
+    const id = 'act-semdoc1';
+    mundo.loja.semearIndice('sess-1', [{
+      id, version: 1, hash: HASH_SPEC, title: SPEC.title, objective: SPEC.objective,
+      conversationId: 'sess-1', generation: 1, kind: 'activity', toolCallId: 'call-1', createdAt: 1,
+    }]);
+    const esperado = idioma === 'en'
+      ? `The document for activity ${id} (version 1) could not be opened.`
+      : `O documento da atividade ${id} (versão 1) não pôde ser aberto.`;
+    await assert.rejects(
+      () => mundo.cartao.metodos.activityRead({id, version: 1, scopeRef: escopo.scopeRef}),
+      (erro) => erro instanceof Error && erro.message === esperado,
+      `item sem spec deve virar documentInvalid (activity-host.cjs:171-172; activity-runtime.cjs:49-66) [${idioma}]`,
+    );
+
+    const semSpec = 'act-semspec1';
+    mundo.loja.semear('sess-1', {
+      items: [{id: semSpec, version: 1, hash: HASH_SPEC, title: SPEC.title, objective: SPEC.objective, spec: null}],
+      docs: false,
+    });
+    mundo.loja.arquivos.set(caminhoDoc('sess-1', semSpec, 1), JSON.stringify({schema: 1, hash: HASH_SPEC, spec: null}));
+    await assert.rejects(
+      () => mundo.cartao.metodos.activityRead({id: semSpec, version: 1, scopeRef: escopo.scopeRef}),
+      (erro) => erro instanceof Error && erro.message === esperado.replace(id, semSpec),
+      `documento sem spec deve virar documentInvalid [${idioma}]`,
+    );
+
+    const hashRuim = 'act-hashruim1';
+    mundo.loja.semear('sess-1', {
+      items: [{id: hashRuim, version: 1, hash: 'sha256:' + '0'.repeat(64), spec: SPEC}],
+    });
+    await assert.rejects(
+      () => mundo.cartao.metodos.activityRead({id: hashRuim, version: 1, scopeRef: escopo.scopeRef}),
+      (erro) => erro instanceof Error && erro.message === esperado.replace(id, hashRuim),
+      `hash guardado diferente do spec também é documentInvalid (activity-host.cjs:172) [${idioma}]`,
+    );
+  }
+});
+
+test('publicarCopiaAtividade valida activityId como o store fiel (fieldError) e recusa revisão ausente', async () => {
+  const mundo = criarMundo();
+  await assert.rejects(
+    () => mundo.cartao.lojaAtividades.publicarCopia({
+      conversationId: 'free:1', courseId: 'mesa-free', toolCallId: 'quadro-open:act-1',
+      activityId: '../etc', spec: SPEC, heights: null,
+    }),
+    (erro) => erro instanceof Error
+      && erro.message === 'Atividade: activityId recebeu "../etc"; esperado act-[a-z0-9-]{3,64}.',
+    'activityId inválido no store (activity-store.cjs:471-473)',
+  );
+  await assert.rejects(
+    () => mundo.cartao.lojaAtividades.publicarCopia({
+      conversationId: 'free:1', courseId: 'mesa-free', toolCallId: 'quadro-open:act-1',
+      activityId: 'act-naoexiste1', spec: SPEC, heights: null,
+    }),
+    (erro) => erro instanceof Error && erro.message === 'atividade de revisão não encontrada nesta sessão.',
+    'revisão ausente (activity-store.cjs:473)',
+  );
+  const copia = await mundo.cartao.lojaAtividades.publicarCopia({
+    conversationId: 'free:1', courseId: 'mesa-free', toolCallId: 'quadro-open:act-1',
+    activityId: '', spec: SPEC, heights: [[360, 400]],
+  });
+  assert.equal(copia.version, 1);
+  assert.deepEqual(copia.heights, [[360, 400]]);
+  assert.equal(mundo.loja.itens('free:1').length, 1);
+});
+
+test('previaId valida prv-[a-z0-9]{8,24} com o texto do catálogo fiel (pt/en) e o válido publica', async () => {
+  for (const idioma of ['pt-BR', 'en']) {
+    const mundo = criarMundo({idioma});
+    const escopo = await mundo.escopo();
+    const invalido = 'previa-ruim';
+    const esperado = idioma === 'en'
+      ? 'Preview: previaId received "previa-ruim"; expected a preview id from this conversation (prv-…).'
+      : 'Prévia: previaId recebeu "previa-ruim"; esperado um id de prévia desta conversa (prv-…).';
+    await assert.rejects(
+      () => mundo.cartao.publicarAtividadeDaPonte({
+        scopeRef: escopo.scopeRef, spec: {...SPEC, previaId: invalido}, toolCallId: 'call-1',
+      }),
+      (erro) => erro instanceof Error && erro.message === esperado,
+      `previaId no publish (activity-bridge.cjs:29,104-106) [${idioma}]`,
+    );
+    await assert.rejects(
+      () => mundo.cartao.metodos.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: invalido}),
+      (erro) => erro instanceof Error && erro.message === esperado,
+      `previaId no publishPreview (preload.cjs:52-56; activity-preview-drafts.cjs:24,33-34) [${idioma}]`,
+    );
+    assert.equal(mundo.loja.itens('sess-1').length, 0, 'inválido não grava nada');
+    const valido = 'prv-0123456789ab';
+    const publicado = await mundo.cartao.publicarAtividadeDaPonte({
+      scopeRef: escopo.scopeRef, spec: {...SPEC, previaId: valido}, toolCallId: `previa:${valido}`,
+    });
+    assert.equal(publicado.toolCallId, `previa:${valido}`);
+    assert.equal(publicado.version, 1);
+    const revisado = await mundo.cartao.metodos.activityPublishPreview({
+      scopeRef: escopo.scopeRef, previaId: valido,
+      spec: {...SPEC, title: 'Contador v2', previaId: valido}, toolCallId: 'call-revisao',
+    });
+    assert.equal(revisado.id, publicado.id);
+    assert.equal(revisado.version, 2);
+    assert.equal(revisado.previaId, valido, 'prévia publicada revisa o mesmo quadro e devolve previaId (activity-host.cjs:83-84,132)');
+    assert.equal(revisado.toolCallId, `previa:${valido}`);
+  }
+});
+
+test('activities.json é ignorado como loja: não alimenta list/read e fica preservado byte a byte', async () => {
+  const mundo = criarMundo();
+  const legado = JSON.stringify({
+    items: [{
+      id: 'act-antiga1', version: 1, hash: HASH_SPEC, conversationId: 'sess-1',
+      generation: 1, createdAt: 1, toolCallId: 'call-velho', spec: SPEC,
+    }],
+    states: {}, previews: [], generations: {},
+  });
+  mundo.estudo.set('activities.json', legado);
+  const escopo = await mundo.escopo();
+  const lista = await mundo.cartao.metodos.activityList();
+  assert.deepEqual(lista.items, [], 'o porte lê a loja fiel (vazia), não activities.json');
+  await assert.rejects(
+    () => mundo.cartao.metodos.activityRead({id: 'act-antiga1', version: 1, scopeRef: escopo.scopeRef}),
+    (erro) => erro instanceof Error && erro.message === 'atividade ou versão não encontrada.',
+  );
+  const novo = await mundo.cartao.publicarAtividadeDaPonte({scopeRef: escopo.scopeRef, spec: SPEC, toolCallId: 'call-1'});
+  assert.equal(mundo.estudo.get('activities.json'), legado, 'activities.json antigo não é migrado nem apagado');
+  assert.equal(mundo.loja.itens('sess-1').length, 1);
+  assert.match(mundo.loja.arquivos.get(caminhoIndice('sess-1')) || '', new RegExp(novo.id));
+  assert.equal(mundo.lidosEstudo.includes('activities.json'), false);
+  assert.equal(mundo.gravadosEstudo.includes('activities.json'), false);
+});

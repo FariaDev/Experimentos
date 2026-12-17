@@ -4175,6 +4175,7 @@ function obterCartaoB7() {
   cartaoB7 = criarMetodosCartaoAtividades({
     invoke, nucleos, ajudantes,
     agora: () => Date.now(),
+    diretorioCasca: () => String(configCasca?.dir || ''),
     /* Guardas da loja Livre (o `activityScopeIsCurrent`/`activityMutate`
        fiéis: boot-host.mts:261 e desk-guards-host.cjs:42-44). */
     emNavegacao: () => livreSessoes.navegacaoAtiva(),

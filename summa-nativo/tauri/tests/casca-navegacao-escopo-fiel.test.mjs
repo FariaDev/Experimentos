@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarSessoesLivres} from '../casca-real/livre-metodos.mjs';
 import {criarMetodosCartaoAtividades} from '../casca-real/cartao-atividades-shim.mjs';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 
 const ID_LIVRE = 'mesa-free';
 const PDF_BASE64 = Buffer.from('%PDF-1.4\n%%EOF\n').toString('base64');
@@ -88,6 +89,7 @@ async function subirCasca({sufixo, estadoInicial, estudio = new Map(), livros = 
   let configAtual = {courses: [{id: 'curso-b1', name: 'Básico', path: '/sintetico/b1'}]};
   /** @type {Array<[string, any]>} */
   const comandos = [];
+  const loja = criarLojaAtividadesFake();
   /** @type {Map<string, {gate: Promise<void>, liberar: () => void, chegou: () => void}>} */
   const travas = new Map();
   globalThis.__summaB7 = {nucleos, ajudantes};
@@ -112,6 +114,7 @@ async function subirCasca({sufixo, estadoInicial, estudio = new Map(), livros = 
       if (comando === 'casca_estudo_ler') return estudio.get(args.nome) ?? null;
       if (comando === 'casca_estudo_gravar') { estudio.set(args.nome, args.texto); return null; }
       if (comando === 'casca_estudo_quarentenar') return null;
+      if (comando && comando.startsWith('casca_atividade_loja_')) return loja.invoke(comando, args);
       if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
       if (comando === 'casca_retomada_ler') return null;
       if (comando === 'casca_caminho_real') return args.caminho;
@@ -208,6 +211,7 @@ test('atividade da ponte: espera a mutação Livre e recusa a navegação com er
     registrarChamada: () => {},
   });
   const estudio = new Map();
+  const loja = criarLojaAtividadesFake();
   /** @type {string[]} */
   const comandos = [];
   const cartao = criarMetodosCartaoAtividades({
@@ -215,6 +219,7 @@ test('atividade da ponte: espera a mutação Livre e recusa a navegação com er
       comandos.push(comando);
       if (comando === 'casca_estudo_ler') return estudio.get(args.nome) ?? null;
       if (comando === 'casca_estudo_gravar') { estudio.set(args.nome, args.texto); return null; }
+      if (comando && comando.startsWith('casca_atividade_loja_')) return loja.invoke(comando, args);
       return null;
     },
     nucleos, ajudantes,

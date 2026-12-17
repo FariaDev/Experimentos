@@ -70,7 +70,8 @@ export function criarMedidorDePrevia({montarDocumento, montarDocumentoEstatico, 
    */
   async function medir(spec, tema, largura) {
     contador += 1;
-    const previaId = `prv-${Date.now().toString(36)}-${contador}`;
+    const sufixo = `${Date.now().toString(36)}${(contador % 46656).toString(36).padStart(3, '0')}`.slice(-16);
+    const previaId = `prv-${sufixo.padStart(8, '0')}`;
     previas.set(previaId, spec);
     if (typeof document === 'undefined' || typeof window === 'undefined') {
       return {previaId, height: 0, errors: ['medição de prévia indisponível sem janela (ambiente de teste)'], consoleMessages: []};

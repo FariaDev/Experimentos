@@ -10,6 +10,7 @@ import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarMetodosLivros} from '../casca-real/livros-shim.mjs';
 import {criarMetodosEstudo, sha1Hex} from '../casca-real/estudo-shim.mjs';
 import {criarMetodosCartaoAtividades, sha256HexTexto} from '../casca-real/cartao-atividades-shim.mjs';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 
 const AGORA = Date.parse('2026-12-11T12:00:00-03:00');
 const b64 = (texto) => Buffer.from(texto, 'utf8').toString('base64');
@@ -17,6 +18,7 @@ const tituloDeRel = (rel) => rel.split('/').pop().replace(/\.md$/i, '');
 
 function criarMundo() {
   const estudo = new Map();
+  const loja = criarLojaAtividadesFake();
   const livros = new Map();
   const notas = new Map();
   const documentos = new Map();
@@ -81,6 +83,7 @@ function criarMundo() {
         documentos.set(`${args.id}-v${args.versao}`, args.html);
         return null;
       default:
+        if (comando && comando.startsWith('casca_atividade_loja_')) return loja.invoke(comando, args);
         throw new Error(`invoke fake sem dono: ${comando} ${JSON.stringify(args)}`);
     }
   };
@@ -1050,7 +1053,7 @@ test('atividade: publicar a prévia semeada, ler, salvar e reler o estado', asyn
   cartao.assinarAtividade((carga) => publicados.push(carga));
   const escopo = await cartao.metodos.activityScope();
   const item = await cartao.metodos.activityPublishPreview({
-    scopeRef: escopo.scopeRef, previaId: 'previa-b7-1',
+    scopeRef: escopo.scopeRef, previaId: 'prv-contadorb7',
   });
   assert.match(item.id, /^act-[0-9a-f]+$/);
   assert.equal(item.version, 1);
@@ -1082,11 +1085,11 @@ test('atividade: prévia desconhecida e escopo velho são recusados pelo nome', 
   const cartao = criarMetodosCartaoAtividades(depsCartao(mundo));
   const escopo = await cartao.metodos.activityScope();
   await assert.rejects(
-    cartao.metodos.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: 'previa-que-nao-existe'}),
+    cartao.metodos.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: 'prv-naoexiste12'}),
     /não existe mais/,
   );
   await assert.rejects(
-    cartao.metodos.activityPublishPreview({scopeRef: 'escopo-velho', previaId: 'previa-b7-1'}),
+    cartao.metodos.activityPublishPreview({scopeRef: 'escopo-velho', previaId: 'prv-contadorb7'}),
     /sessão mudou/,
   );
 });
