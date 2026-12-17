@@ -18,12 +18,12 @@ import {
 } from './isolamento-captura.mjs';
 import {
   CENARIOS_DOIS_MONITORES, interpretarListaXrandr, placeWindow,
+  validarLayoutDoisMonitores,
 } from './geometria-dois-monitores.mjs';
 
 const MARCADOR_SINTETICO = 'Curso sintético dois monitores';
 const CURSO_ID = 'dois-monitores';
 const FAKE_OPENCODE = fileURLToPath(new URL('../testes-fakes/fake-opencode.mjs', import.meta.url));
-const LAYOUT_ESPERADO = '2 monitores RandR com primário 1920x1080 em (0,0) e segundo 1280x800 em (1920,0)';
 
 /** @typedef {{x: number, y: number, width: number, height: number}} Retangulo */
 /** @typedef {{nome: string, primario: boolean, area: Retangulo}} MonitorLido */
@@ -71,18 +71,7 @@ function prepararBaseDaProva(runtime, bounds) {
 /** @returns {MonitorLido[]} */
 function lerMonitoresDoDisplay() {
   const bruto = execFileSync('xrandr', ['--listmonitors'], {encoding: 'utf8'});
-  const monitores = interpretarListaXrandr(bruto);
-  const primario = monitores.find((m) => m.primario);
-  const segundo = monitores.find((m) => !m.primario);
-  const layoutOk = monitores.length === 2 && primario && segundo
-    && primario.area.x === 0 && primario.area.y === 0
-    && primario.area.width === 1920 && primario.area.height === 1080
-    && segundo.area.x === 1920 && segundo.area.y === 0
-    && segundo.area.width === 1280 && segundo.area.height === 800;
-  if (!layoutOk) {
-    throw new Error(`prova-dois-monitores-linux: xrandr --listmonitors recebido ${JSON.stringify(monitores)} (bruto ${JSON.stringify(bruto)}); esperado ${LAYOUT_ESPERADO}.`);
-  }
-  return monitores;
+  return validarLayoutDoisMonitores(interpretarListaXrandr(bruto), bruto);
 }
 
 /**

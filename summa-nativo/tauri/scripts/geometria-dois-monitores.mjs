@@ -10,6 +10,9 @@
 /** @typedef {{nome: string, primario: boolean, area: Retangulo}} MonitorXrandr */
 /** @typedef {{nome: string, descricao: string, bounds: Retangulo}} CenarioDoisMonitores */
 
+/** Layout RandR exigido da prova (posição não pode afrouxar). */
+export const LAYOUT_ESPERADO_DOIS_MONITORES = '2 monitores RandR com primário 1920x1080 em (0,0) e segundo 1280x800 em (1920,0)';
+
 /** Cenários da prova: bounds inteiros no 2º monitor e bounds fora de todos. @type {readonly CenarioDoisMonitores[]} */
 export const CENARIOS_DOIS_MONITORES = Object.freeze([
   {nome: 'segunda', descricao: 'bounds inteiros no 2º monitor', bounds: {x: 2000, y: 80, width: 1100, height: 700}},
@@ -105,6 +108,28 @@ export function interpretarListaXrandr(texto) {
         height: Number(geo[2]),
       },
     });
+  }
+  return monitores;
+}
+
+/**
+ * Valida o layout lido do Xvfb sem afrouxar: exatamente dois monitores,
+ * primário 1920×1080 em (0,0) e segundo 1280×800 em (1920,0). Reprova
+ * com recebido × esperado.
+ * @param {MonitorXrandr[]} monitores
+ * @param {string} bruto
+ * @returns {MonitorXrandr[]}
+ */
+export function validarLayoutDoisMonitores(monitores, bruto) {
+  const primario = monitores.find((m) => m.primario);
+  const segundo = monitores.find((m) => !m.primario);
+  const layoutOk = monitores.length === 2 && primario && segundo
+    && primario.area.x === 0 && primario.area.y === 0
+    && primario.area.width === 1920 && primario.area.height === 1080
+    && segundo.area.x === 1920 && segundo.area.y === 0
+    && segundo.area.width === 1280 && segundo.area.height === 800;
+  if (!layoutOk) {
+    throw new Error(`prova-dois-monitores-linux: xrandr --listmonitors recebido ${JSON.stringify(monitores)} (bruto ${JSON.stringify(bruto)}); esperado ${LAYOUT_ESPERADO_DOIS_MONITORES}.`);
   }
   return monitores;
 }

@@ -549,7 +549,7 @@ jobs:
   # 1.5.3. Só adiciona este job; nada dos jobs existentes muda.
   dois-monitores-linux:
     name: dois monitores Linux (Xvfb + RandR)
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/summa-nativo/tauri/src-tauri/target
@@ -610,7 +610,9 @@ jobs:
         working-directory: summa-nativo/tauri
         shell: bash
         run: |
-          Xvfb :99 -screen 0 3200x1080x24 -nolisten tcp -ac > /tmp/xvfb-dois-monitores.log 2>&1 &
+          # Xvfb 21.1.12 (Ubuntu 24.04) aceita dois monitores RandR 1.5 sobre a
+          # mesma saida screen; -noreset mantem os monitores entre os xrandr.
+          Xvfb :99 -screen 0 3200x1080x24 -nolisten tcp -ac -noreset > /tmp/xvfb-dois-monitores.log 2>&1 &
           XVFB_PID=$!
           trap 'kill "$XVFB_PID" 2>/dev/null || true' EXIT
           export DISPLAY=:99

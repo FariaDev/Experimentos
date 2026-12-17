@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   CENARIOS_DOIS_MONITORES, interpretarListaXrandr, placeWindow, titleBarVisible,
+  validarLayoutDoisMonitores,
 } from '../scripts/geometria-dois-monitores.mjs';
 
 const SAIDA_XRANDR = [
@@ -75,4 +76,40 @@ test('regra fiel: na tela mais estreita o tamanho encolhe até a área menos 40'
   const salvo = {x: 0, y: 0, width: 1600, height: 900};
   assert.deepEqual(placeWindow(TELAS, PRIMARIO, salvo), {x: 1940, y: 20, width: 1240, height: 760});
   assert.deepEqual(placeWindow([], 'sem-monitor', null), {width: 1200, height: 800});
+});
+
+test('layout da prova: aceita a saída capturada de 2 monitores e mantém o primário à esquerda', () => {
+  assert.deepEqual(validarLayoutDoisMonitores(interpretarListaXrandr(SAIDA_XRANDR), SAIDA_XRANDR), [
+    {nome: 'esquerdo', primario: true, area: {x: 0, y: 0, width: 1920, height: 1080}},
+    {nome: 'direito', primario: false, area: {x: 1920, y: 0, width: 1280, height: 800}},
+  ]);
+});
+
+test('layout da prova: reprova a saída real da rodada 1 (CI 50089847297) com recebido × esperado', () => {
+  const brutoRodada1 = [
+    'Monitors: 1',
+    ' 0: +screen 3200/847x1080/286+0+0  screen',
+    '',
+  ].join('\n');
+  assert.throws(
+    () => validarLayoutDoisMonitores(interpretarListaXrandr(brutoRodada1), brutoRodada1),
+    (erro) => {
+      assert.match(erro.message, /recebido \[.*"nome":"screen".*"width":3200/);
+      assert.match(erro.message, /esperado 2 monitores RandR com primário 1920x1080 em \(0,0\) e segundo 1280x800 em \(1920,0\)/);
+      return true;
+    },
+  );
+});
+
+test('layout da prova: reprova segundo monitor fora de (1920,0) sem afrouxar posição', () => {
+  const brutoErrado = [
+    'Monitors: 2',
+    ' 0: *esquerdo 1920/508x1080/286+0+0  screen',
+    ' 1: direito 1280/339x800/212+1920+100  screen',
+    '',
+  ].join('\n');
+  assert.throws(
+    () => validarLayoutDoisMonitores(interpretarListaXrandr(brutoErrado), brutoErrado),
+    /recebido \[.*"y":100.*; esperado 2 monitores RandR com primário 1920x1080 em \(0,0\) e segundo 1280x800 em \(1920,0\)/,
+  );
 });
