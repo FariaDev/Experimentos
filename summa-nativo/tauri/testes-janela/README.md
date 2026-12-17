@@ -39,7 +39,9 @@ Variáveis do harness (todas opcionais): `SUMMA_TESTE_BIN` (binário do
 `.app`; padrão: bundle em `CARGO_TARGET_DIR`), `SUMMA_TESTE_PDF`,
 `SUMMA_TESTE_SAIDA`, `SUMMA_TESTE_SO=<caso1,visual…>` (só os casos
 listados, separados por vírgula), `SUMMA_TESTE_CARGA=<texto>` (só ecoa a
-carga no cabeçalho, para registrar em log).
+carga no cabeçalho, para registrar em log), `SUMMA_TESTE_CI=1` (pula com
+motivo explícito os casos que exigem permissão de Acessibilidade do
+macOS; sem a variável todos rodam com os mesmos critérios).
 
 ## O caminho escolhido, e por quê (com evidência)
 
@@ -95,6 +97,13 @@ exemplo `após 60 s sem contador "1 de 3" … retrato={…}`.
 | `casca-livre` (fatia 19) | `CASCA=1 CASCA_LIVRE=1`, sem `--pdf` | linha `SUMMA_CASCA REAL desk.livre.boot` no stderr + mesa pintada (desvio > 3; observado 17) e barra clara |
 | `casca-curso` (fatia 19) | `CASCA=1`, sem `--pdf` | boot real da casca sem nenhuma linha `livre.boot` + mesa pintada (desvio observado 14) |
 | `boot-sem-regravar` (suite-boot-bytes) | `CASCA=1 SEMENTE_BOOT=plano-congelado RELOGIO_PROVA=<instante>`, sem `--pdf` | bytes de `review-schedule.json` iguais aos semeados e `study-stats.json` igual salvo `CAMPOS_DE_BOOT` e os voláteis de boot (`testes-janela/lojas-boot.mjs`); Caderno com 4 itens / 2 para hoje pelo espelho de DOM `desk.caderno.boot` |
+
+No CI (`SUMMA_TESTE_CI=1`) ficam pulados, com motivo explícito no log,
+os casos que usam `gestos.swift` (eventos CGEvent) e exigem permissão de
+Acessibilidade do macOS: `primeira-abertura`, `configuracoes`,
+`modelo-recusado`, `conta-recusada`, `erro-generico` e
+`compactacao-falha`. Localmente, sem a variável, eles continuam
+obrigatórios e os critérios não mudam.
 
 Nota sobre "as 5 fórmulas": o README da fatia nomeia 5 (inline
 `e^{iπ}`, `\frac{a}{b}`; integral, `pmatrix` e soma em bloco), mas o

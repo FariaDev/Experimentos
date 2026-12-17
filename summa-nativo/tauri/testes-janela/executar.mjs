@@ -13,6 +13,7 @@ import {fileURLToPath} from 'node:url';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from '../scripts/isolamento-captura.mjs';
 import {INSTANTE_CONGELADO_MS} from '../scripts/semente-estado-travado.mjs';
 import {compararLojasBoot, semearLojasBoot} from './lojas-boot.mjs';
+import {motivoPuloNoCi} from './ci.mjs';
 
 const DIR_TESTES = dirname(fileURLToPath(import.meta.url));
 const DIR_TAURI = resolve(DIR_TESTES, '..');
@@ -360,7 +361,9 @@ class SessaoApp {
   }
 }
 
-/** @typedef {{nome: string, env: Record<string, string>, args?: string[], correr: (s: SessaoApp) => Promise<string>}} Caso */
+/** @typedef {{nome: string, env: Record<string, string>, args?: string[], exigeAcessibilidade?: string, correr: (s: SessaoApp) => Promise<string>}} Caso */
+
+const MOTIVO_ACESSIBILIDADE = 'usa gestos.swift (CGEvent) para clicar/digitar e exige permissão de Acessibilidade do macOS';
 
 /** @type {Caso[]} */
 const CASOS = [
@@ -560,6 +563,7 @@ const CASOS = [
     /* verify:flow primeira-abertura: wizard com nome, pasta escolhida,
        cofre do Obsidian como opção e pasta das notas em ~/Documents/Summa. */
     nome: 'primeira-abertura',
+    exigeAcessibilidade: MOTIVO_ACESSIBILIDADE,
     env: {
       SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_VIRGEM: '1',
       SUMMA_NATIVO_CASCA_DIR: join(SAIDA, 'primeira-abertura-run'),
@@ -595,6 +599,7 @@ const CASOS = [
   {
     /* verify:flow configuracoes: ⌘, abre as Configurações e a seção Avisos. */
     nome: 'configuracoes',
+    exigeAcessibilidade: MOTIVO_ACESSIBILIDADE,
     env: {
       SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: join(SAIDA, 'configuracoes-run'),
       SUMMA_NATIVO_TEMA: 'claro', SUMMA_NATIVO_TUTOR_FAKE: '1',
@@ -614,6 +619,7 @@ const CASOS = [
     /* verify:flow modelo-recusado (#577): turno recusado pelo modelo da
        conta; a marca entra no diário com a frase do padrão aplicado. */
     nome: 'modelo-recusado',
+    exigeAcessibilidade: MOTIVO_ACESSIBILIDADE,
     env: {
       SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: join(SAIDA, 'modelo-recusado-run'),
       SUMMA_NATIVO_TEMA: 'claro', SUMMA_NATIVO_TUTOR_FAKE: '1', FAKE_OPENCODE_FAIL: 'model-not-found',
@@ -637,6 +643,7 @@ const CASOS = [
     /* verify:flow conta-recusada (#577): xAI invalid_grant pede reconexão
        do Grok na frase do catálogo. */
     nome: 'conta-recusada',
+    exigeAcessibilidade: MOTIVO_ACESSIBILIDADE,
     env: {
       SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: join(SAIDA, 'conta-recusada-run'),
       SUMMA_NATIVO_TEMA: 'claro', SUMMA_NATIVO_TUTOR_FAKE: '1', FAKE_OPENCODE_FAIL: 'auth-invalid-grant',
@@ -657,6 +664,7 @@ const CASOS = [
     /* verify:flow erro-generico (#577): falha do provedor sem classe
        conhecida mostra a frase curta, sem o texto cru na conversa. */
     nome: 'erro-generico',
+    exigeAcessibilidade: MOTIVO_ACESSIBILIDADE,
     env: {
       SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: join(SAIDA, 'erro-generico-run'),
       SUMMA_NATIVO_TEMA: 'claro', SUMMA_NATIVO_TUTOR_FAKE: '1',
@@ -681,6 +689,7 @@ const CASOS = [
        e deixa uma linha no diário com a saída, sem toast repetindo a frase e
        sem o texto cru do provedor no histórico. */
     nome: 'compactacao-falha',
+    exigeAcessibilidade: MOTIVO_ACESSIBILIDADE,
     env: {
       SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: join(SAIDA, 'compactacao-falha-run'),
       SUMMA_NATIVO_TEMA: 'claro', SUMMA_NATIVO_TUTOR_FAKE: '1',
@@ -738,12 +747,21 @@ async function principal() {
   const casos = soCasos.length ? CASOS.filter((c) => soCasos.includes(c.nome)) : CASOS;
   afirmar(casos.length > 0, soCasos, 'nomes de caso conhecidos: ' + CASOS.map((c) => c.nome).join(', '));
 
+  const ci = process.env.SUMMA_TESTE_CI === '1';
   let passaram = 0;
   const falhas = [];
+  /** @type {string[]} */
+  const pulados = [];
   const inicioTotal = Date.now();
   /** @type {number|undefined} */ let pidAnterior;
   for (const caso of CASOS) {
     if (!casos.includes(caso)) continue;
+    const motivoPulo = motivoPuloNoCi(caso, ci);
+    if (motivoPulo) {
+      pulados.push(`${caso.nome}: ${motivoPulo}`);
+      console.log(`⏭ ${caso.nome} (${motivoPulo})`);
+      continue;
+    }
     const inicio = Date.now();
     /* B.11 janela-isolamento: portão pré-lançamento — sem ESRCH do caso
        anterior, este caso nem sobe (falha legível, nenhuma foto alheia). */
@@ -772,7 +790,12 @@ async function principal() {
     }
   }
 
-  console.log(`\n${passaram}/${casos.length} casos passaram em ${((Date.now() - inicioTotal) / 1000).toFixed(1)} s; fotos em ${SAIDA}`);
+  const executados = casos.length - pulados.length;
+  console.log(`\n${passaram}/${executados} casos passaram em ${((Date.now() - inicioTotal) / 1000).toFixed(1)} s; fotos em ${SAIDA}`);
+  if (pulados.length) {
+    console.log(`PULADOS NO CI (${pulados.length}):`);
+    for (const p of pulados) console.log(`  - ${p}`);
+  }
   if (falhas.length) {
     console.log('FALHAS:');
     for (const f of falhas) console.log(`  - ${f}`);
