@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-myE8yW8yviZ4UYZe5ghn6+HhsghENEPiouva6zvqtQs=' 'wasm-unsafe-eval' 'sha256-myE8yW8yviZ4UYZe5ghn6+HhsghENEPiouva6zvqtQs=' 'sha256-myE8yW8yviZ4UYZe5ghn6+HhsghENEPiouva6zvqtQs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-OH8FoLHKGfPz32zpUjtncg8gH+M195Sp3bA24HB7TnU=' 'wasm-unsafe-eval' 'sha256-OH8FoLHKGfPz32zpUjtncg8gH+M195Sp3bA24HB7TnU=' 'sha256-OH8FoLHKGfPz32zpUjtncg8gH+M195Sp3bA24HB7TnU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -19116,6 +19116,14 @@ function criarMetodosTutor(deps) {
   }
   /** @type {{serverId: string, text: string, files: any[], modelo: string, messageId?: string} | null} */
   let ultimoTurno = null;
+  /* Envios em voo (prompt e refazer): `_sending`/`_retrying` do serviço fiel
+     (`service.cjs:280,399-406,435`) contam em `health.isRunning`. */
+  let enviosEmCurso = 0;
+  /** @template T @param {() => Promise<T>} trabalho @returns {Promise<T>} */
+  async function contandoEnvio(trabalho) {
+    enviosEmCurso += 1;
+    try { return await trabalho(); } finally { enviosEmCurso -= 1; }
+  }
   /** @type {Map<string, string>} chave do contexto já enviado, por sessão */
   const contextosEnviados = new Map();
   let mcpRegistradoNaGeracao = -1;
@@ -19349,7 +19357,7 @@ function criarMetodosTutor(deps) {
       registrarReal('connectCancel', 'sem subida em voo para cancelar no fake B.3');
       return true;
     },
-    prompt: async (/** @type {any} */ payload) => {
+    prompt: (/** @type {any} */ payload) => contandoEnvio(async () => {
       if (!tutorLigado()) {
         registrarChamada('prompt', 'tutor desligado');
         return {sent: false, retryable: true, error: TEXTO_OPENCODE_AUSENTE};
@@ -19474,15 +19482,16 @@ function criarMetodosTutor(deps) {
         await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt?resume=true`, {}).catch(() => null);
       }
       return {streaming: true, ...(fatosPassividade ? {passivity: fatosPassividade} : {})};
-    },
+    }),
     health: async () => {
       if (!tutorLigado()) return stubNomeado('health')();
       const ocupado = tradutorTutor.ocupado();
       const compactando = typeof tradutorTutor.compactando === 'function' ? tradutorTutor.compactando() : false;
-      registrarReal('health', `isStreaming=${ocupado} isCompacting=${compactando}`);
+      const isRunning = enviosEmCurso > 0 || ocupado || compactando;
+      registrarReal('health', `isRunning=${isRunning} isStreaming=${ocupado} isCompacting=${compactando}`);
       return {
-        ok: true, isRunning: ocupado, isStreaming: ocupado, isCompacting: compactando,
-        pendingMessageCount: 0, contextUsage: ocupado ? null : await usoTutor(),
+        ok: true, isRunning, isStreaming: ocupado, isCompacting: compactando,
+        pendingMessageCount: 0, contextUsage: await usoTutor(),
         ...metaTutor(await lerCatalogoTutor().catch(() => [])),
       };
     },
@@ -19748,7 +19757,7 @@ function criarMetodosTutor(deps) {
       }
       return {ok: Boolean(resposta && resposta.status < 400)};
     },
-    retryLastTurn: async () => {
+    retryLastTurn: () => contandoEnvio(async () => {
       if (!tutorLigado()) return stubNomeado('retryLastTurn')();
       registrarReal('retryLastTurn', 'revert do host: stage no servidor e reenvio da mesma mensagem');
       await garantirTutor();
@@ -19796,7 +19805,7 @@ function criarMetodosTutor(deps) {
       (/** @type {any} */ ultimoTurno).messageId = String(item.id || corpo.id);
       tradutorTutor.abrirTurno(String(item.id || corpo.id), String(anterior.modelo || ''));
       return {streaming: true, retried: true, messageId: String(item.id || corpo.id)};
-    },
+    }),
   };
 }
 
