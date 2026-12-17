@@ -1,0 +1,18 @@
+{
+  "estado": "plano-congelado",
+  "hashDeclarado": "1b5ce580b0847a718d6360abd57ba860eafba46aed591d6283274aea84057568",
+  "hashFiel": "1b5ce580b0847a718d6360abd57ba860eafba46aed591d6283274aea84057568",
+  "hashPorte": "34a36932523e1ec96b80a86dc11fffa875276f0062f0cb0c1c9be5f2c2da0f7f",
+  "camposDeBoot": {
+    "fiel": {
+      "studyStats.meta.frozen": false
+    },
+    "porte": {
+      "studyStats.meta.frozen": true
+    }
+  },
+  "divergenciaBoot": [
+    "studyStats.meta.frozen: fiel=false porte=true"
+  ],
+  "valido": false
+}
