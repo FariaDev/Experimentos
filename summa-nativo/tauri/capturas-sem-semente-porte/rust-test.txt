@@ -1,0 +1,779 @@
+   Compiling objc2-exception-helper v0.1.1
+   Compiling objc2 v0.6.5
+   Compiling aws-lc-sys v0.47.0
+   Compiling ring v0.17.14
+   Compiling mac-notification-sys v0.6.16
+   Compiling summa-nativo-tauri v0.1.0 (/Volumes/Hd 1tb/summa-slices/prova-sem-semente/summa-nativo/tauri/src-tauri)
+   Compiling objc2-foundation v0.3.2
+   Compiling block2 v0.6.2
+   Compiling objc2-javascript-core v0.3.2
+   Compiling dispatch2 v0.3.1
+   Compiling wry v0.58.2
+   Compiling objc2-core-foundation v0.3.2
+   Compiling objc2-core-graphics v0.3.2
+   Compiling objc2-core-video v0.3.2
+   Compiling objc2-core-text v0.3.2
+   Compiling objc2-security v0.3.2
+   Compiling objc2-cloud-kit v0.3.2
+   Compiling objc2-core-image v0.3.2
+   Compiling objc2-quartz-core v0.3.2
+   Compiling objc2-core-data v0.3.2
+   Compiling objc2-uniform-type-identifiers v0.3.2
+   Compiling notify-rust v4.19.0
+   Compiling objc2-core-location v0.3.2
+   Compiling objc2-app-kit v0.3.2
+   Compiling objc2-user-notifications v0.3.2
+   Compiling aws-lc-rs v1.19.0
+   Compiling rustls v0.23.48
+   Compiling rustls-webpki v0.103.17
+   Compiling tokio-rustls v0.26.6
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling hyper-rustls v0.27.10
+   Compiling reqwest v0.13.5
+   Compiling objc2-web-kit v0.3.2
+   Compiling tao v0.38.0
+   Compiling window-vibrancy v0.8.1
+   Compiling muda v0.22.2
+   Compiling global-hotkey v0.8.0
+   Compiling rfd v0.18.0
+   Compiling tauri-runtime v2.13.0
+   Compiling tauri-runtime-wry v2.13.0
+   Compiling tauri v2.13.0
+   Compiling tauri-plugin-fs v2.8.0
+   Compiling tauri-plugin-notification v2.8.1
+   Compiling tauri-plugin-global-shortcut v2.4.1
+   Compiling tauri-plugin-dialog v2.9.0
+warning: use of deprecated function `rustls::crypto::ring::default_provider`: no support for post-quantum algorithms
+   --> src/lib.rs:979:43
+    |
+979 |             let _ = rustls::crypto::ring::default_provider().install_default();
+    |                                           ^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+
+warning: unused variable: `e`
+    --> src/estudo.rs:1263:23
+     |
+1263 | ...   .map_err(|e| erro_exportar_caderno(&idioma, "Não foi possível ler o caderno. Confira o caminho e tente de novo.", "Could not...
+     |                 ^ help: if this is intentional, prefix it with an underscore: `_e`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `profundidade` is never read
+   --> src/vista.rs:104:28
+    |
+104 |     let mut profundidade = 0u8;
+    |                            ^^^ this value is reassigned later and never used
+...
+118 |                 profundidade = dados[8];
+    |                 ----------------------- `profundidade` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: type `InternoGlobal` is more private than the item `EstadoConferirGlobal::0`
+   --> src/conferir.rs:765:33
+    |
+765 | pub struct EstadoConferirGlobal(pub Mutex<InternoGlobal>);
+    |                                 ^^^^^^^^^^^^^^^^^^^^^^^^ field `EstadoConferirGlobal::0` is reachable at visibility `pub(crate)`
+    |
+note: but type `InternoGlobal` is only usable at visibility `pub(self)`
+   --> src/conferir.rs:758:1
+    |
+758 | struct InternoGlobal {
+    | ^^^^^^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `InternoGlobal` is more private than the item `registrar_atalho`
+   --> src/conferir/mundo.rs:545:1
+    |
+545 | / pub fn registrar_atalho(
+546 | |     app: &tauri::AppHandle,
+547 | |     interno: &mut InternoGlobal,
+548 | | ) -> bool {
+    | |_________^ function `registrar_atalho` is reachable at visibility `pub(crate)`
+    |
+note: but type `InternoGlobal` is only usable at visibility `pub(self)`
+   --> src/conferir.rs:758:1
+    |
+758 | struct InternoGlobal {
+    | ^^^^^^^^^^^^^^^^^^^^
+
+warning: type `InternoGlobal` is more private than the item `soltar_atalho`
+   --> src/conferir/mundo.rs:587:1
+    |
+587 | pub fn soltar_atalho(interno: &mut InternoGlobal) -> bool {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `soltar_atalho` is reachable at visibility `pub(crate)`
+    |
+note: but type `InternoGlobal` is only usable at visibility `pub(self)`
+   --> src/conferir.rs:758:1
+    |
+758 | struct InternoGlobal {
+    | ^^^^^^^^^^^^^^^^^^^^
+
+warning: type `InternoMesa` is more private than the item `EstadoMesa::0`
+  --> src/mesa.rs:71:23
+   |
+71 | pub struct EstadoMesa(pub Arc<Mutex<InternoMesa>>);
+   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `EstadoMesa::0` is reachable at visibility `pub(crate)`
+   |
+note: but type `InternoMesa` is only usable at visibility `pub(self)`
+  --> src/mesa.rs:62:1
+   |
+62 | struct InternoMesa {
+   | ^^^^^^^^^^^^^^^^^^
+
+warning: function `agora_ms` is never used
+    --> src/lib.rs:1331:4
+     |
+1331 | fn agora_ms() -> u64 {
+     |    ^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `overlay_padrao` is never used
+  --> src/barra_titulo.rs:37:8
+   |
+37 | pub fn overlay_padrao() -> OverlayTitulo {
+   |        ^^^^^^^^^^^^^^
+
+warning: function `overlay_atual` is never used
+  --> src/barra_titulo.rs:50:8
+   |
+50 | pub fn overlay_atual() -> OverlayTitulo {
+   |        ^^^^^^^^^^^^^
+
+warning: field `bytes` is never read
+   --> src/pacote.rs:109:5
+    |
+106 | struct ArquivoCaminhada {
+    |        ---------------- field in this struct
+...
+109 |     bytes: u64,
+    |     ^^^^^
+
+warning: function `crc32_png` is never used
+   --> src/conferir.rs:161:4
+    |
+161 | fn crc32_png(dados: &[u8]) -> u32 {
+    |    ^^^^^^^^^
+
+warning: function `adler32` is never used
+   --> src/conferir.rs:176:4
+    |
+176 | fn adler32(dados: &[u8]) -> u32 {
+    |    ^^^^^^^
+
+warning: function `png_codificar` is never used
+   --> src/conferir.rs:188:8
+    |
+188 | pub fn png_codificar(rgba: &[u8], largura: u32, altura: u32) -> Vec<u8> {
+    |        ^^^^^^^^^^^^^
+
+warning: function `esquema_e_host` is never used
+   --> src/ggb.rs:172:4
+    |
+172 | fn esquema_e_host(bruta: &str) -> Option<(String, String)> {
+    |    ^^^^^^^^^^^^^^
+
+warning: function `caminho_de_file` is never used
+   --> src/ggb.rs:206:4
+    |
+206 | fn caminho_de_file(bruta: &str) -> Option<PathBuf> {
+    |    ^^^^^^^^^^^^^^^
+
+warning: function `ggb_online_permitido` is never used
+   --> src/ggb.rs:214:8
+    |
+214 | pub fn ggb_online_permitido(bruta: &str, pasta_app: &Path) -> bool {
+    |        ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `rede_offline_bloqueada` is never used
+   --> src/ggb.rs:244:8
+    |
+244 | pub fn rede_offline_bloqueada(bruta: &str) -> bool {
+    |        ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `rede_permitida` is never used
+   --> src/ggb.rs:254:8
+    |
+254 | pub fn rede_permitida(offline: bool, bruta: &str, pasta_app: &Path) -> bool {
+    |        ^^^^^^^^^^^^^^
+
+warning: function `texto_rede_recusada` is never used
+   --> src/ggb.rs:264:8
+    |
+264 | pub fn texto_rede_recusada(offline: bool, bruta: &str) -> String {
+    |        ^^^^^^^^^^^^^^^^^^^
+
+warning: function `juntar_componentes` is never used
+   --> src/migracao_reescrita.rs:183:8
+    |
+183 | pub fn juntar_componentes(base: &Path, comps: &[String]) -> PathBuf {
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: constant `AUMID_FIEL` is never used
+   --> src/notificacao.rs:141:11
+    |
+141 | pub const AUMID_FIEL: &str = "br.com.fariadev.mesa-de-estudos";
+    |           ^^^^^^^^^^
+
+warning: struct `DetalhesAtalho` is never constructed
+   --> src/notificacao.rs:147:12
+    |
+147 | pub struct DetalhesAtalho {
+    |            ^^^^^^^^^^^^^^
+
+warning: function `caminho_atalho_iniciar` is never used
+   --> src/notificacao.rs:158:8
+    |
+158 | pub fn caminho_atalho_iniciar(appdata: &std::path::Path) -> std::path::PathBuf {
+    |        ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `detalhes_esperados` is never used
+   --> src/notificacao.rs:170:8
+    |
+170 | pub fn detalhes_esperados(exe: &std::path::Path) -> DetalhesAtalho {
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: function `mesmo_atalho` is never used
+   --> src/notificacao.rs:183:8
+    |
+183 | pub fn mesmo_atalho(atual: &DetalhesAtalho, esperado: &DetalhesAtalho) -> bool {
+    |        ^^^^^^^^^^^^
+
+warning: function `exe_em_desenvolvimento` is never used
+   --> src/notificacao.rs:191:8
+    |
+191 | pub fn exe_em_desenvolvimento(exe: &std::path::Path) -> bool {
+    |        ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `retangulo_em_pixels` is never used
+  --> src/vista.rs:46:8
+   |
+46 | pub fn retangulo_em_pixels(
+   |        ^^^^^^^^^^^^^^^^^^^
+
+warning: function `dimensoes_png` is never used
+  --> src/vista.rs:72:8
+   |
+72 | pub fn dimensoes_png(bytes: &[u8]) -> Result<(u32, u32), String> {
+   |        ^^^^^^^^^^^^^
+
+warning: struct `ImagemRgba` is never constructed
+  --> src/vista.rs:88:8
+   |
+88 | struct ImagemRgba {
+   |        ^^^^^^^^^^
+
+warning: function `decodificar_png` is never used
+  --> src/vista.rs:96:4
+   |
+96 | fn decodificar_png(bytes: &[u8]) -> Result<ImagemRgba, String> {
+   |    ^^^^^^^^^^^^^^^
+
+warning: function `canais_png` is never used
+   --> src/vista.rs:137:4
+    |
+137 | fn canais_png(tipo_de_cor: u8) -> Option<usize> {
+    |    ^^^^^^^^^^
+
+warning: function `descomprimir` is never used
+   --> src/vista.rs:148:4
+    |
+148 | fn descomprimir(comprimido: &[u8], recusa: &dyn Fn(&str) -> String) -> Result<Vec<u8>, String> {
+    |    ^^^^^^^^^^^^
+
+warning: function `expandir_rgba` is never used
+   --> src/vista.rs:157:4
+    |
+157 | fn expandir_rgba(
+    |    ^^^^^^^^^^^^^
+
+warning: function `expandir_linha` is never used
+   --> src/vista.rs:182:4
+    |
+182 | fn expandir_linha(
+    |    ^^^^^^^^^^^^^^
+
+warning: function `desfazer_filtro` is never used
+   --> src/vista.rs:222:4
+    |
+222 | fn desfazer_filtro(filtro: u8, atual: &mut [u8], anterior: &[u8], canais: usize) {
+    |    ^^^^^^^^^^^^^^^
+
+warning: function `paeth` is never used
+   --> src/vista.rs:240:4
+    |
+240 | fn paeth(esquerda: u8, cima: u8, canto: u8) -> u8 {
+    |    ^^^^^
+
+warning: function `recortar_png` is never used
+   --> src/vista.rs:255:8
+    |
+255 | pub fn recortar_png(
+    |        ^^^^^^^^^^^^
+
+warning: function `codificar_png` is never used
+   --> src/vista.rs:283:4
+    |
+283 | fn codificar_png(largura: u32, altura: u32, pixels: &[u8]) -> Vec<u8> {
+    |    ^^^^^^^^^^^^^
+
+warning: function `escrever_chunk` is never used
+   --> src/vista.rs:307:4
+    |
+307 | fn escrever_chunk(saida: &mut Vec<u8>, tipo: &[u8; 4], dados: &[u8]) {
+    |    ^^^^^^^^^^^^^^
+
+warning: function `crc32` is never used
+   --> src/vista.rs:316:4
+    |
+316 | fn crc32(dados: &[u8]) -> u32 {
+    |    ^^^^^
+
+warning: type `InternoGlobal` is more private than the item `mundo::registrar_atalho`
+   --> src/conferir/mundo.rs:545:1
+    |
+545 | / pub fn registrar_atalho(
+546 | |     app: &tauri::AppHandle,
+547 | |     interno: &mut InternoGlobal,
+548 | | ) -> bool {
+    | |_________^ function `mundo::registrar_atalho` is reachable at visibility `pub(crate)`
+    |
+note: but type `InternoGlobal` is only usable at visibility `pub(self)`
+   --> src/conferir.rs:758:1
+    |
+758 | struct InternoGlobal {
+    | ^^^^^^^^^^^^^^^^^^^^
+
+warning: type `InternoGlobal` is more private than the item `mundo::soltar_atalho`
+   --> src/conferir/mundo.rs:587:1
+    |
+587 | pub fn soltar_atalho(interno: &mut InternoGlobal) -> bool {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `mundo::soltar_atalho` is reachable at visibility `pub(crate)`
+    |
+note: but type `InternoGlobal` is only usable at visibility `pub(self)`
+   --> src/conferir.rs:758:1
+    |
+758 | struct InternoGlobal {
+    | ^^^^^^^^^^^^^^^^^^^^
+
+warning: type `InternoGlobal` is more private than the item `atalho_win::soltar_atalho`
+   --> src/conferir/atalho_win.rs:29:1
+    |
+ 29 | pub fn soltar_atalho(app: &tauri::AppHandle, interno: &mut super::InternoGlobal) -> bool {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `atalho_win::soltar_atalho` is reachable at visibility `pub(crate)`
+    |
+note: but type `InternoGlobal` is only usable at visibility `pub(self)`
+   --> src/conferir.rs:758:1
+    |
+758 | struct InternoGlobal {
+    | ^^^^^^^^^^^^^^^^^^^^
+
+warning: type `InternoMesa` is more private than the item `mesa::EstadoMesa::0`
+  --> src/mesa.rs:71:23
+   |
+71 | pub struct EstadoMesa(pub Arc<Mutex<InternoMesa>>);
+   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `mesa::EstadoMesa::0` is reachable at visibility `pub(crate)`
+   |
+note: but type `InternoMesa` is only usable at visibility `pub(self)`
+  --> src/mesa.rs:62:1
+   |
+62 | struct InternoMesa {
+   | ^^^^^^^^^^^^^^^^^^
+
+warning: `summa-nativo-tauri` (lib test) generated 11 warnings (7 duplicates)
+warning: `summa-nativo-tauri` (lib) generated 41 warnings (run `cargo fix --lib -p summa-nativo-tauri` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 6m 22s
+     Running unittests src/lib.rs (/Users/would/Library/Caches/summa-nativo/target-tauri/release/build/summa-nativo-tauri/87a197dbff08c4ef/out/summa_nativo_tauri_lib-87a197dbff08c4ef)
+
+running 355 tests
+test barra_titulo::testes_barra_titulo::altura_extra_da_moldura_e_a_diferenca_sem_negativo ... ok
+test ambitus::testes::hex_aleatorio_tem_32_digitos_minusculos_e_muda_a_cada_chamada ... ok
+test abrir_so::testes::abertura_e_revelacao_usam_o_alvo_correto_sem_shell ... ok
+test barra_titulo::testes_barra_titulo::faixa_escura_fixa_so_no_macos_e_cor_45 ... ok
+test barra_titulo::testes_barra_titulo::guarda_popup_bloqueia_reentrada_e_libera_ao_sair ... ok
+test barra_titulo::testes_barra_titulo::modo_agora_reflete_a_plataforma ... ok
+test barra_titulo::testes_barra_titulo::overlay_no_windows_e_linux_sistema_no_mac_e_no_escape ... ok
+test barra_titulo::testes_barra_titulo::overlay_invalido_recusa_com_o_recebido_e_o_esperado ... ok
+test barra_titulo::testes_barra_titulo::overlay_valido_passa_e_borda_tambem ... ok
+test barra_titulo::testes_barra_titulo::padrao_fiel_ate_o_renderer_mandar ... ok
+test barra_titulo::testes_barra_titulo::guarda_popup_libera_mesmo_em_unwind ... ok
+test abrir_so::testes::abertura_retorna_antes_do_processo_encerrar ... ok
+test caminho::testes::caminho_canonico_existe_e_nao_tem_o_prefixo_do_windows ... ok
+test chatpdf::testes_chatpdf::anexar_inexistente_nao_grava_nada ... ok
+test chatpdf::testes_chatpdf::autorizar_outra_sessao_recusa_e_fato_invalido_cai_fora ... ok
+test ambitus::testes::arquivo_da_ponte_tem_identidade_e_modo_0600 ... ok
+test chatpdf::testes_chatpdf::autorizar_recusa_nao_concedido_sem_gravar_e_sem_a_pasta ... ok
+test ambitus::testes::ler_tinta_corpo_binario_e_token_errado_atravessam_para_o_shim ... ok
+test chatpdf::testes_chatpdf::loja_tolerante_teto_de_64_e_sessao_vazia ... ok
+test chatpdf::testes_chatpdf::autorizar_pula_o_sumido_com_so_o_nome_e_os_outros_seguem ... ok
+test chatpdf::testes_chatpdf::validar_recusa_acima_de_80mb_com_os_bytes ... ok
+test cofre::testes_cofre::chave_valida_tem_tamanho_e_caracteres_do_nucleo ... ok
+test cofre::testes_cofre::cofre_real_grava_le_apaga ... ignored, toca o Keychain real; ligar com SUMMA_TESTE_COFRE_REAL=1
+test chatpdf::testes_chatpdf::validar_e_anexar_concede_so_nesta_sessao_sem_copiar ... ok
+test cofre::testes_cofre::cofre_sonda_zen_usa_https_sem_o_fake ... ok
+test cofre::testes_cofre::desfecho_pelo_status ... ok
+test cofre::testes_cofre::mascara_espelha_o_nucleo ... ok
+test cofre::testes_cofre::status_erro_nao_finge_chave_legivel ... ok
+test chatpdf::testes_chatpdf::validar_nomeia_os_erros_fieis ... ok
+test conferir::test_conferir::atalho_windows_eh_ctrl_shift_c ... ok
+test conferir::test_conferir::disponivel_no_macos_e_no_windows ... ok
+test conferir::test_conferir::fixture_forca_o_estado_anunciado ... ok
+test conferir::test_conferir::global_registra_so_com_os_tres_ligados ... ok
+test conferir::test_conferir::textos_do_conferir_seguem_o_idioma_guardado ... ok
+test conferir::test_conferir::png_um_pixel_vermelho_confere_o_dourado ... ok
+test conferir::test_conferir::status_global_serializa_no_formato_do_host ... ok
+test conferir::test_conferir::validar_png_exige_assinatura_e_tamanho_minimo ... ok
+test conferir::test_conferir::trava_envenenada_recupera_sem_panic ... ok
+test cofre::testes_cofre::cofre_sonda_zen_envia_o_bearer ... ok
+test config::testes::ler_com_retry_esgotado_devolve_o_erro_real_nao_vazio ... ok
+test config::testes::ler_com_retry_nao_repete_fora_do_windows_nem_erro_permanente ... ok
+test config::testes::ler_com_retry_repete_no_windows_ate_passar_com_esperas_crescentes ... ok
+
+running 1 test
+test cofre::testes_cofre::auth_info_perfil_sintetico ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 354 filtered out; finished in 0.00s
+
+test config::testes::biblioteca_da_materia_devolve_subpastas_relativas ... ok
+test config::testes::renomear_com_retry_desiste_na_oitava_tentativa_no_windows ... ok
+test config::testes::renomear_com_retry_nao_repete_fora_do_windows_nem_erro_permanente ... ok
+test config::testes::gravar_atomico_rename_falhando_preserva_destino_e_limpa_temporario ... ok
+test config::testes::renomear_com_retry_repete_no_windows_ate_passar_com_esperas_crescentes ... ok
+test copiagit::testes_copiagit::ref_format_por_versao ... ok
+test copiagit::testes_copiagit::remoto_com_credencial_eh_sanitizado ... ok
+test desklog::testes_desklog::abrir_caminho_vazio_recusa_nomeado ... ok
+test desklog::testes_desklog::json_vira_linha_legivel_e_torto_passa ... ok
+
+running 1 test
+test cofre::testes_cofre::auth_usa_home_do_sistema_quando_home_nao_esta_definido ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 354 filtered out; finished in 0.00s
+
+test config::testes::primeira_abertura_usa_documentos_nativos_e_preserva_cofre_configurado ... ok
+test estudo::testes::base64_ida_e_volta ... ok
+test cofre::testes_cofre::auth_usa_home_do_sistema_quando_home_nao_esta_definido ... ok
+test desklog::testes_desklog::anexa_e_rele_pelo_arquivo ... ok
+
+running 1 test
+test cofre::testes_cofre::auth_info_perfil_sintetico ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 354 filtered out; finished in 0.00s
+
+test estudo::testes::bak_quiz_preserva_conteudo_e_recomeca_vazio ... ok
+test estudo::testes::chat_library_simbolica_recusa ... ok
+test estudo::testes::doc_atividade_grava_e_recusa_id_ruim ... ok
+test cofre::testes_cofre::auth_info_perfil_sintetico ... ok
+test estudo::testes::biblioteca_varre_pdfs_com_folder_e_recusas ... ok
+test estudo::testes::estudo_ler_gravar_e_recusas ... ok
+test estudo::testes::exportacao_grava_markdown_atomico_e_recusa_fora_do_contrato ... ok
+test estudo::testes::gravar_nota_mantem_a_nota_privada_como_na_153 ... ok
+test estudo::testes::nota_cria_le_e_regrava_com_revisao ... ok
+test estudo::testes::pdf_sem_decoracao_casos ... ok
+test estudo::testes::pasta_abrir_validar_recusas_nomeadas ... ok
+test estudo::testes::livro_roundtrip_e_lista ... ok
+test estudo::testes::pdf_notes_por_link_recusa_outros_arquivos_nao ... ok
+test estudo::testes::sha256_conhecido ... ok
+test geometria::testes_geometria::alvo_guarda_os_guardados_visiveis_na_tela_escolhida ... ok
+test geometria::testes_geometria::alvo_prefere_externo_marcado_mesmo_com_guardados_no_interno ... ok
+test geometria::testes_geometria::alvo_respeita_a_marca_quando_o_externo_eh_o_primario ... ok
+test geometria::testes_geometria::alvo_sem_marca_cai_no_nao_primario_e_sem_externo_no_interno ... ok
+test geometria::testes_geometria::bounds_do_estado_exige_xy_e_tamanho_positivo ... ok
+test geometria::testes_geometria::encostar_alguns_pixels_nao_conta ... ok
+test geometria::testes_geometria::estado_sem_bounds_validos_cai_no_clamp_com_offset ... ok
+test geometria::testes_geometria::externos_primeiro_primario_por_ultimo ... ok
+test estudo::testes::quarentena_preserva_corrompido_com_carimbo_fiel ... ok
+test geometria::testes_geometria::guarda_e_rele_os_limites ... ok
+test geometria::testes_geometria::guardados_fora_da_tela_nascem_20px_dentro_com_teto ... ok
+test geometria::testes_geometria::guardados_visiveis_ficam ... ok
+test geometria::testes_geometria::guardados_visiveis_ficam_como_estao_sem_teto_nem_piso ... ok
+test geometria::testes_geometria::mesclar_bounds_preserva_o_estado_e_sobrescreve_os_bounds ... ok
+test geometria::testes_geometria::sem_guardados_nasce_1600x1020_adaptado_a_area ... ok
+test geometria::testes_geometria::sem_monitores_vale_o_reserva_fiel ... ok
+test geometria::testes_geometria::sem_primario_mantem_a_ordem_e_vazio_segue_vazio ... ok
+test geometria::testes_lateral_solta::encostar_a_direita_usa_400_por_altura_da_area ... ok
+test geometria::testes_lateral_solta::salvo_fora_da_tela_encosta_no_primario ... ok
+test geometria::testes_lateral_solta::salvo_visivel_e_limitado_ao_minimo_e_a_area ... ok
+test geometria::testes_lateral_solta::sem_salvo_encosta_na_preferida_e_sem_areas_vale_400x800 ... ok
+test geometria::testes_mini::canto_e_o_exemplo_do_host_fiel ... ok
+test geometria::testes_mini::limitar_e_o_exemplo_do_host_fiel ... ok
+test geometria::testes_mini::mini_do_estado_le_bounds_e_topo_e_mescla_sem_tocar_o_resto ... ok
+test geometria::testes_mini::resgate_fica_quando_visivel_e_recoloca_quando_fora ... ok
+test geometria::testes_mini::salvo_visivel_manda_e_fora_da_tela_cai_no_canto_da_main ... ok
+test estudo::testes::primeira_nota_livre_cria_workspace_sem_pdf ... ok
+test geometria::testes_multimonitor_virtual::escala_fisica_eh_a_do_monitor_alvo_nao_a_da_janela ... ok
+test geometria::testes_multimonitor_virtual::parcialmente_fora_a_metade_da_barra_fica_e_menos_renasce ... ok
+test geometria::testes_multimonitor_virtual::primario_trocado_sem_marca_o_alvo_inverte_com_marca_nao ... ok
+test geometria::testes_multimonitor_virtual::resgate_em_runtime_so_age_quando_a_barra_some_de_toda_tela ... ok
+test geometria::testes_multimonitor_virtual::salvar_maximizada_ou_minimizada_preserva_os_bounds_normais ... ok
+test geometria::testes_multimonitor_virtual::tela_removida_a_janela_renasce_na_tela_que_ficou ... ok
+test geometria::testes_multimonitor_virtual::tela_removida_so_um_encosto_de_20px_nao_conta ... ok
+test geometria::testes_multimonitor_virtual::totalmente_fora_nas_quatro_direcoes_renasce_na_area ... ok
+test estudo::testes::quarentena_renomeia_diretorio_no_lugar_da_loja ... ok
+test ambitus::testes::cliente_que_cai_no_poll_aborta_e_resposta_tardia_e_ignorada ... ok
+test ggb::test_ggb::mime_e_nome_e_item_validos ... ok
+test geometria::testes_geometria::fechamento_atualiza_bounds_obsoletos_sem_regravar_o_layout_da_ui ... ok
+test ggb::test_ggb::pack_sem_env_mora_na_pasta_de_dados ... ok
+test geometria::testes_multimonitor_virtual::bounds_zerados_e_invalidos_valem_o_padrao_fiel ... ok
+test ggb::test_ggb::guarda_offline_forca_sem_rede_e_textos_fieis ... ok
+test ggb::test_ggb::pedido_serve_pagina_pacote_e_404 ... ok
+test ggb::test_ggb::pack_confere_versao_hash_e_entrada ... ok
+test ggb::test_ggb::guarda_online_so_geogebra_e_o_app ... ok
+test estudo::testes::notas_usam_a_pasta_configurada_sem_misturar_materias_ou_livre ... ok
+test ggb_consentimento::testes_ggb_consentimento::ggbconsent_argumentos_da_linha_de_comando ... ok
+test ggb_consentimento::testes_ggb_consentimento::ggbconsent_dica_do_erro_offline_aponta_para_o_espelho ... ok
+test ggb_consentimento::testes_ggb_consentimento::ggbconsent_falha_mantem_applet_web_e_dica ... ok
+test ggb_consentimento::testes_ggb_consentimento::ggbconsent_aceite_instala_uma_vez_e_avisa_reabrir ... ok
+test ggb::test_ggb::pacote_recusa_saida_da_raiz ... ok
+test ggb_consentimento::testes_ggb_consentimento::ggbconsent_resposta_afirmativa_so_s_sim_y_yes ... ok
+test ggb_consentimento::testes_ggb_consentimento::ggbconsent_ja_instalado_nao_pergunta_nem_instala ... ok
+test ggb_consentimento::testes_ggb_consentimento::ggbconsent_nao_pula_sem_perguntar_nem_instalar ... ok
+test ggb_consentimento::testes_ggb_consentimento::ggbconsent_texto_verbatim_ptbr_do_pin_do_porte ... ok
+test ggb_consentimento::testes_ggb_consentimento::ggbconsent_recusa_nao_cria_pasta_do_pacote ... ok
+test ggb_consentimento::testes_ggb_consentimento::ggbconsent_sim_nao_pergunta ... ok
+test ggb_consentimento::testes_ggb_consentimento::ggbconsent_recusa_nao_instala_e_diz_como_baixar_depois ... ok
+test ggb_pack::testes_ggb_pack::ggb04_download_recusado_texto_fiel ... ok
+test ambitus::testes::produtor_sintetico_poll_mandar_e_atual_de_ponta_a_ponta ... ok
+test ggb_pack::testes_ggb_pack::ggb04_pack_json_sha_divergente_recusa ... ok
+test ggb_consentimento::testes_ggb_consentimento::ggbconsent_aceite_instala_pacote_sintetico_com_hash_conferido ... ok
+test ggb_pack::testes_ggb_pack::ggb04_leitor_recusa_suspeito_simbolico_e_duplicado ... ok
+test impressao::test_impressao::pagina_embala_o_svg_em_data_url_base64 ... ok
+test ggb_pack::testes_ggb_pack::ggb04_pin_fixado_coerente ... ok
+test impressao::test_impressao::url_da_pagina_escapa_o_que_quebraria_a_url ... ok
+test impressao::test_impressao::validar_aceita_os_dois_começos_e_rejeita_o_resto ... ok
+test isolamento_webview::test_isolamento_webview::caminho_relativo_vira_absoluto_lexical ... ok
+test isolamento_webview::test_isolamento_webview::hex_tem_32_minusculos ... ok
+test isolamento_webview::test_isolamento_webview::identificador_eh_sha256_do_caminho_absoluto ... ok
+test isolamento_webview::test_isolamento_webview::sem_pasta_da_casca_nao_ha_isolamento ... ok
+test janela::testes_janela::botoes_do_confirmar_nascem_cancelar_primeiro ... ok
+test janela::testes_janela::clique_no_confirmar_e_o_unico_que_confirma ... ok
+test janela::testes_janela::comando_de_soltar_lateral_e_assincrono_para_webview2 ... ok
+test janela::testes_janela::comando_de_titulo_e_zoom_respeita_a_janela_chamadora ... ok
+test janela::testes_janela::escala_so_aceita_as_cinco_da_acessibilidade ... ok
+test janela::testes_janela::externo_so_aceita_web_e_correio ... ok
+test janela::testes_janela::lateral_nasce_com_lang_e_sem_titulo_fixo ... ok
+test janela::testes_janela::lateral_nasce_com_titulo_localizado_antes_do_bootstrap ... ok
+test ggb_pack::testes_ggb_pack::ggb04_sha_divergente_recusa_sem_instalar ... ok
+test janela::testes_janela::mini_topo_padrao_ligado_e_minimo_por_janela ... ok
+test ggb_pack::testes_ggb_pack::ggb04_pack_presente_valido_serve ... ok
+test janela::testes_janela::mtime_ausente_ou_errado_devolve_none ... ok
+test janela::testes_janela::canonico_de_xopp_exige_arquivo_xopp_existente ... ok
+test ggb_pack::testes_ggb_pack::ggb04_pack_ausente_baixa_e_instala_valido ... ok
+test janela::testes_janela::relogio_prova_so_aceita_instante_decimal_plausivel ... ok
+test janela::testes_janela::retangulo_da_vista_exige_finito_e_tamanho_positivo ... ok
+test janela::testes_janela::mtime_de_xopp_presente_e_somente_leitura ... ok
+test janela::testes_revisor_janela::revisor_p2_rotulo_do_filtro_da_materia_vem_do_locale_com_default_pt ... ok
+test janela::testes_revisor_janela::storage_prova_aceita_so_ler_e_gravar_de_um_token ... ok
+test janela::testes_janela::mini_gravar_e_reler_bounds_e_topo_no_estado ... ok
+test janela::testes_janela::pdf_solto_exige_cabeca_e_rejeita_pasta_e_texto ... ok
+test janela::testes_revisor_janela::revisor_p2_costura_aceita_pasta_criar_como_pasta ... ok
+test ggb_pack::testes_ggb_pack::ggb04_extrator_de_producao_instala ... ok
+test janela::testes_janela::pasta_sugerida_exportacao_espelha_a_fiel ... ok
+test livre::testes::grava_material_de_curso_em_materiais_da_mesa_e_apaga_so_la ... ok
+test livre::testes::apagar_so_dentro_da_area_gerenciada ... ok
+test ggb_pack::testes_ggb_pack::ggb04_pacote_sem_entrada_recusa_e_mantem_anterior ... ok
+test material_pdf::nativo::testes_paginacao::paginar_cria_folhas_a4_com_cm_escalado_recorte_e_trailer_valido ... ok
+test material_pdf::nativo::testes_paginacao::paginar_folha_unica_tambem_sai_a4 ... ok
+test material_pdf::testes::script_gerar_embute_a_carga_como_json ... ok
+test material_pdf::testes::traduzir_resultado_bloqueia_transbordo_e_preserva_falha ... ok
+test material_pdf::testes::validar_pedido_conta_caracteres_e_bytes_no_multibyte_como_o_fiel ... ok
+test material_pdf::testes::validar_pedido_conta_utf16_como_o_length_fiel ... ok
+test material_pdf::testes::validar_pedido_recusa_markdown_so_com_espacos_como_o_trim_fiel ... ok
+test material_pdf::testes::validar_pedido_recusa_vazio_e_acima_do_teto ... ok
+test menu::testes_menu::atualizacao_pendente_guarda_o_ultimo_pedido_e_drena_uma_vez ... ok
+test menu::testes_menu::eventos_cobrem_os_itens_custom ... ok
+test menu::testes_menu::mapa_limpa_ids_desconhecidos_e_invalidos ... ok
+test menu::testes_menu::menu_alt_alterna_so_com_alt_e_o_macos_nunca_esconde ... ok
+test menu::testes_menu::menu_alt_nasce_escondido_no_windows_e_linux_e_visivel_no_macos ... ok
+test menu::testes_menu::menu_editar_recorta_antes_de_copiar ... ok
+test menu::testes_menu::recarregar_tem_accelerator_fixo_do_papel ... ok
+test menu::testes_menu::remapeado_manda_e_null_tira ... ok
+test livre::testes::recusa_id_e_nome_fora_do_molde ... ok
+test menu::testes_menu::tecla_multibyte_conta_caractere_nao_byte ... ok
+test menu::testes_menu::teto_de_quarenta_segue_a_ordem_de_envio ... ok
+test menu::testes_menu::todo_padrao_do_menu_eh_valido ... ok
+test menu::testes_menu::validacao_espelha_o_fiel ... ok
+test menu::testes_menu::visualizar_tem_dois_tela_cheia_no_macos ... ok
+test mesa::test_mesa::caminhos_mapeiam_para_os_tipos_da_janela ... ok
+test legado::testes::recusas_nomeadas_fora_do_formato ... ok
+test mesa::test_mesa::encontra_node_no_path_com_varias_entradas ... ok
+test mesa::test_mesa::pedido_http_separa_caminho_token_e_corpo ... ok
+test mesa::test_mesa::prazo_da_revisao_espera_o_dialogo_e_o_resto_espera_a_janela ... ok
+test mesa::test_mesa::resposta_chega_quem_esperava ... ok
+test mesa::test_mesa::token_tem_32_hex_e_node_existe_nesta_maquina ... ok
+test mesa::test_mesa::resposta_grande_nao_trunca_com_socket_nao_bloqueante_r1 ... ok
+test livre::testes::grava_material_e_recusa_o_mesmo_nome ... ok
+test legado::testes::listar_e_ler_dentro_da_raiz ... ok
+test midia::testes_midia::abrir_imagem_aceita_png_e_relativo_sob_a_raiz_sem_lancar_app ... ok
+test legado::testes::link_para_fora_e_pulado_e_recusado ... ok
+test midia::testes_midia::id_do_historico_exige_hm_mais_32_hex_minusculos ... ok
+test midia::testes_midia::abrir_imagem_recusa_svg_com_o_codigo_que_o_shim_localiza ... ok
+test midia::testes_midia::abrir_imagem_recusa_ausente_fora_da_raiz_e_acima_do_teto_nomeando_o_recebido ... ok
+test midia::testes_midia::historico_recusa_id_malformado_desconhecido_e_acima_do_teto ... ok
+test midia_registro::testes_midia_registro::gravar_recusa_entrada_malformada_com_recebido_e_esperado ... ok
+test midia_registro::testes_midia_registro::monte_registro_despeja_pelas_antigas_nos_tetos_de_entradas_e_bytes ... ok
+test midia::testes_midia::historico_valido_devolve_a_forma_do_canal_fiel ... ok
+test midia::testes_midia::imagem_dentro_da_raiz_le_os_bytes_certos ... ok
+test legado::testes::texto_nao_utf8_e_teto_recusam_preservando ... ok
+test midia::testes_midia::imagem_fora_da_raiz_ou_sem_extensao_recusa_sem_hit ... ok
+test midia_registro::testes_midia_registro::gravar_popula_o_registro_e_a_leitura_resolve_os_mesmos_bytes ... ok
+test migracao::testes_migracao_pasta::config_so_com_runtime_path_neutraliza_na_copia ... ok
+test menu::testes_menu::rotulos_iniciais_iguam_os_catalogos ... ok
+test migracao::testes_migracao_pasta::config_ilegivel_e_erro_sem_criar_destino ... ok
+test migracao::testes_migracao_pasta::idioma_salvo_do_estado_nao_cria_pasta_do_porte ... ok
+test migracao::testes_migracao_pasta::destino_com_dados_nao_copia_nem_sobrescreve ... ok
+test migracao::testes_migracao_pasta::mesa_so_com_compile_cache_e_app_novo ... ok
+test config::testes::gravar_atomico_publica_sem_leitura_rasgada_sob_concorrencia ... ok
+test migracao::testes_migracao_pasta::falhas_nao_criam_a_pasta_do_porte ... ok
+test migracao::testes_migracao_pasta::colisao_estado_velho_perde_para_desk_do_runtime ... ok
+test migracao::testes_migracao_pasta::origem_alterada_reprova_mudanca_durante_a_coleta ... ok
+test migracao::testes_migracao_pasta::salvar_runtime_diferente_da_casca_e_recusado ... ok
+test migracao::testes_migracao_pasta::origem_ilegivel_aborta_sem_criar_destino ... ok
+test migracao::testes_migracao_pasta::links_relativos_internos_sao_reescritos_para_o_mapa_do_porte ... ok
+test migracao::testes_migracao_pasta::queda_no_meio_descarta_temporaria_e_recomeca ... ok
+test migracao::testes_migracao_pasta::origem_por_link_canonico_nao_duplica_runtime ... ok
+test notificacao::testes_notificacao::caminho_do_atalho_eh_o_do_iniciar_com_o_nome_da_fiel ... ok
+test notificacao::testes_notificacao::corpo_colapsa_espacos_e_corta_em_200 ... ok
+test notificacao::testes_notificacao::corpo_vazio_ou_so_espacos_eh_erro_com_o_recebido ... ok
+test notificacao::testes_notificacao::detalhes_esperados_apontam_para_o_exe_com_o_aumid_da_fiel ... ok
+test notificacao::testes_notificacao::exe_em_desenvolvimento_so_em_target_debug_ou_release ... ok
+test notificacao::testes_notificacao::mesmo_atalho_so_quando_todos_os_campos_batem ... ok
+test notificacao::testes_notificacao::via_de_entrega_eh_a_do_so ... ok
+test opencode_config::testes::aceita_comentario_entre_virgula_final_e_fechamento ... ok
+test opencode_config::testes::config_pessoal_ignora_providers_em_plural_como_a_fiel ... ok
+test opencode_config::testes::config_so_herda_catalogo_conexao_e_modelo_sem_reabrir_ferramentas ... ok
+test opencode_processo::testes::exige_api_v2_se_a_versao_for_reconhecida ... ok
+test opencode_processo::testes::senha_do_serve_aleatoria_de_32_bytes ... ok
+test opencode_processo::testes::serve_so_aceita_anuncio_do_loopback_e_usa_porta_dinamica ... ok
+test pacote::testes_pacote::nome_seguro_limpa_e_apara ... ok
+test pacote::testes_pacote::remoto_sanitizado_tem_forma_de_uuid ... ok
+test opencode_processo::testes::descoberta_prioriza_env_config_runtime_e_instaladores_do_sistema ... ok
+test pending::testes_pending::arquivo_torto_vira_nada_guardado ... ok
+test pending::testes_pending::contagens_acima_do_teto_do_host_sao_recusadas ... ok
+test pending::testes_pending::bandeja_sobrevive_a_releitura_como_reinicio ... ok
+test pending::testes_pending::esvaziar_a_bandeja_apaga_a_entrada ... ok
+test pending::testes_pending::dedupe_da_loja_eh_por_pasta_nao_global ... ok
+test pending::testes_pending::falha_de_escrita_retorna_erro_e_a_firma_seguinte_refaz ... ok
+test migracao::testes_migracao_pasta::gravar_pelo_porte_muda_so_a_copia ... ok
+test phone::imagem::test_imagem::jpeg_cortado_devolve_erro_nomeado ... ok
+test phone::imagem::test_imagem::jpeg_tira_exif_e_comentario_e_guarda_rotacao ... ok
+test phone::imagem::test_imagem::png_tira_bloco_de_texto ... ok
+test phone::imagem::test_imagem::tipo_desconhecido_nao_e_foto ... ok
+test phone::pagina::test_pagina::pagina_tem_contrato_da_fiel ... ok
+test pending::testes_pending::fila_e_bandeja_compartilham_a_entrada ... ok
+test phone::rede::test_rede::filtra_virtual_publica_e_interna_e_ordena ... ok
+test phone::qr::test_vetor_fiel::matriz_byte_igual_a_da_fiel ... ok
+test pending::testes_pending::imagem_invalida_cai_fora_e_valida_fica_com_proveniencia ... ok
+test migracao::testes_migracao_pasta::texto_com_barra_invertida_so_napi_nao_e_caminho_no_unix ... ok
+test migracao::testes_migracao_pasta::segunda_abertura_nao_copia_nem_sobrescreve ... ok
+test phone::test_integracao_http::stop_sem_estar_ligado_mantem_off_sem_evento ... ok
+test migracao::testes_migracao_pasta::duas_formas_copiam_e_leitores_reais_leem_da_copia ... ok
+test migracao::testes_migracao_pasta::trava_de_abertura_morta_nao_prende_a_proxima ... ok
+test phone::test_integracao_http::upload_jpeg_limpo_e_eventos_na_ordem_fiel ... ok
+test promocao::testes::pasta_nova_usa_o_proximo_candidato_e_copia_numera ... ok
+test migracao::testes_migracao_pasta::duas_aberturas_simultaneas_nao_se_atropelam ... ok
+test promocao::testes::prepara_recusa_hash_divergente_e_limpa_o_palco ... ok
+test promocao::testes::prepara_confere_commit_e_desfaz ... ok
+test promocao_diario::testes::diario_recusa_token_invalido_e_fase_desconhecida ... ok
+test restauracao::testes_revisor_restauracao::revisor_p1_restore_config_ilegivel_vira_aviso_sem_tocar_o_alvo ... ok
+test promocao_diario::testes::diario_abre_marca_restaura_e_conclui ... ok
+test restauracao::testes_revisor_restauracao::revisor_p1_restore_config_preserva_executaveis_salvos_e_tira_pi_path ... ok
+test restauracao::testes_revisor_restauracao::revisor_p1_restore_config_recusa_alvo_simbolico_com_aviso ... ok
+test restauracao::testes_revisor_restauracao::revisor_p1_restore_config_sem_staging_vira_aviso_e_aplica_o_resto ... ok
+test restauracao::testes_revisor_restauracao::revisor_p2_falha_de_apply_usa_a_frase_fiel_de_rollback ... ok
+test restauracao::testes_revisor_restauracao::revisor_p2_config_externa_so_remapeia_grupos_decididos ... ok
+test restauracao::testes_revisor_restauracao::revisor_p2_fase2_remapeia_na_falha_da_fase1 ... ok
+test restauracao::testes_revisor_restauracao::revisor_p2_fusao_normaliza_como_o_nucleo_fiel ... ok
+test restauracao::testes_revisor_restauracao::revisor_p2_plano_ausente_usa_o_texto_fiel_sem_sufixo ... ok
+test restauracao::testes_revisor_restauracao::revisor_p2_journal_restore_config_nao_duplica_config_json ... ok
+test retomada::test_retomada::erro_de_escrita_sobe ... ok
+test restauracao::testes_revisor_restauracao::revisor_p2_rollback_parcial_usa_a_frase_fiel_completa ... ok
+test retomada::test_retomada::filtro_do_host_descarta_pagina_fora_da_biblioteca_e_xopp_nao_autorizado ... ok
+test retomada::test_retomada::ida_e_volta_apara_pagina_e_corta_em_dois_pdfs ... ok
+test retomada::test_retomada::sem_o_miolo_recusa_sem_gravar_e_sem_materia_tambem ... ok
+test retomada::test_retomada::texto_grande_corta_no_teto_e_pagina_estranha_vira_um ... ok
+test sobre::test_sobre::alvo_app_so_anexa_quando_falta ... ok
+test retomada::test_retomada::leitura_tolerante_e_limpar_so_a_materia_pedida ... ok
+test sobre::test_sobre::json_nao_retenta_quando_retry_after_passa_de_3s ... ok
+test sobre::test_sobre::json_nao_retenta_apos_403_final ... ok
+test sobre::test_sobre::plist_binario_le_a_versao_curta ... ok
+test sobre::test_sobre::plist_binario_truncado_ou_sem_chave_devolve_vazio ... ok
+test sobre::test_sobre::plist_de_bytes_aceita_xml_e_binario ... ok
+test sobre::test_sobre::plist_le_a_versao_curta ... ok
+test sobre::test_sobre::plist_sem_chave_ou_sem_string_devolve_vazio ... ok
+test sobre::test_sobre::retry_atraso_respeita_segundos_data_e_teto ... ok
+test phone::test_integracao_http::upload_recusa_tipo_tamanho_e_repetido ... ok
+test sobre::test_sobre::rodar_versao_com_prazo_spawn_que_falha_devolve_vazio ... ok
+test sobre::test_sobre::ultima_pagina_e_json_da_fixture_local ... ok
+test sobre::test_sobre::versao_xournal_sem_alvo_devolve_vazio ... ok
+test test_abrir_pdf::origem_eh_sempre_dialogo ... ok
+test test_arxiv::baixa_pdf_e_titulo_da_fixture_local ... ok
+test test_arxiv::ids_com_traversal_ou_espaco_recusam ... ok
+test test_arxiv::ids_novos_e_antigos_passam ... ok
+test test_arxiv::query_codifica_barra_do_id_antigo ... ok
+test test_arxiv::titulo_desescapa_xml_e_recusa_error ... ok
+test test_arxiv::titulo_vem_da_entry_nao_do_feed ... ok
+test test_base64::todos_os_bytes_tem_comprimento_esperado ... ok
+test test_base64::vetores_conhecidos ... ok
+test test_costuras_inertes::arxiv_com_env_usa_a_base_dita_nos_dois_endpoints ... ok
+test test_costuras_inertes::arxiv_sem_env_usa_as_bases_publicas ... ok
+test test_costuras_inertes::casca_ligada_por_default_e_so_o_zero_desliga ... ok
+test test_costuras_inertes::lado_prova_sem_env_e_vazio_e_so_os_modos_conhecidos_passam ... ok
+test test_costuras_inertes::modos_prova_nao_tem_repetidos ... ok
+test test_costuras_inertes::pasta_sem_env_e_a_propria_ao_lado_da_153 ... ok
+test test_costuras_inertes::pdf_com_env_ou_argumento_abre_o_dito ... ok
+test test_costuras_inertes::pdf_dos_argumentos_le_as_duas_formas ... ok
+test test_costuras_inertes::pdf_sem_env_nem_argumento_nao_abre_material ... ok
+test test_costuras_inertes::virgem_por_default_e_so_o_zero_desliga ... ok
+test test_idioma_e_saida::idioma_resolve_salvo_manda_e_virgem_segue_o_sistema ... ok
+test test_idioma_e_saida::locale_preferido_e_a_primeira_lingua_da_lista ... ok
+test test_idioma_e_saida::saida_so_precisa_de_flush_na_primeira_vez_da_casca_real ... ok
+test test_motivo_atualizador::motivo_mapeia_para_a_chave_fiel_do_painel ... ok
+test test_motivo_atualizador::motivo_vai_no_fio_de_mensagens_que_o_text_traduz ... ok
+test promocao::testes::copia_material_tenta_ate_o_teto_fiel_de_500 ... ok
+test test_rotulos::chave_nova_no_teto_de_2000_recusa_atualizar_e_apagar_passa ... ok
+test test_rotulos::corrompido_le_vazio_marcado_e_quarentena_preserva_o_arquivo ... ok
+test test_rotulos::grava_apaga_e_recusa_com_o_teto_da_summa ... ok
+test tutor::test_tutor::autorizacao_eh_basica_do_usuario_fixo ... ok
+test tutor::test_tutor::base_fora_do_loopback_eh_recusada_com_o_recebido ... ok
+test tutor::test_tutor::bloque_sse_espelha_o_corte_do_host_real ... ok
+test tutor::test_tutor::chunked_decodifica_varios_e_guarda_incompleto ... ok
+test tutor::test_tutor::ids_zen_ao_vivo_le_a_lista_e_recusa_vazia_ou_invalida ... ok
+test tutor::test_tutor::perfil_sem_pasta_cai_para_os_templates_e_livre_nao_tem_contrato ... ok
+test tutor::test_tutor::reconexao_reatravessa_a_queda_e_entrega_o_quadro_seguinte ... ok
+test tutor::test_tutor::recuo_dobra_e_teta ... ok
+test tutor::test_tutor::zen_ao_vivo_so_fica_sem_rede_com_o_marcador_do_isolamento ... ok
+test vista::test_vista::png_que_nao_e_png_recusa_nomeando_o_esperado ... ok
+test vista::test_vista::recorte_fora_da_imagem_recusa_nomeando_o_recebido ... ok
+test vista::test_vista::recorte_preserva_os_pixels_e_as_dimensoes ... ok
+test vista::test_vista::retangulo_css_vira_pixels_pela_razao_com_bordas_arredondadas ... ok
+test vista::test_vista::retangulo_fora_vazio_ou_invalido_e_none_e_borda_prende ... ok
+test vista::test_vista::zoom_vem_do_conteudo_sobre_o_viewport_com_trava ... ok
+test zipmin::testes::crc32_vetor_conhecido ... ok
+test zipmin::testes::sha256_vetores_conhecidos ... ok
+test zipmin::testes::zip_ida_e_volta_store_e_deflate ... ok
+test zipmin::testes::zip_recusa_caminho_suspeito_e_cruza ... ok
+test phone::test_integracao_http::pagina_rotas_e_portao_do_token ... ok
+test sobre::test_sobre::json_retenta_uma_vez_apos_503_transitorio ... ok
+test sobre::test_sobre::rodar_versao_com_prazo_le_a_saida_aparada ... ok
+test phone::test_integracao_http::duplo_start_troca_o_token_e_stop_desliga ... ok
+test test_plataforma::traduz_os_para_process_platform_e_expoe_no_casca_config ... ok
+test phone::test_integracao_http::sessao_cheia_recusa_a_decima_terceira ... ok
+test phone::test_integracao_http::ociosidade_desliga_como_expirado ... ok
+
+test result: ok. 354 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 1.57s
+
+     Running unittests src/main.rs (/Users/would/Library/Caches/summa-nativo/target-tauri/release/build/summa-nativo-tauri/596a7a9a784cea3f/out/summa_nativo_tauri-596a7a9a784cea3f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests summa_nativo_tauri_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+exit=0
