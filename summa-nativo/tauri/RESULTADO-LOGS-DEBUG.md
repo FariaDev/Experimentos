@@ -1,6 +1,7 @@
 # RESULTADO — logs do porte só com `SUMMA_NATIVO_DEBUG=1`
 
-Branch: `t3/logs-debug-fiel` (criada de `origin/summa-nativo/fase-1` = `5d3c37ef`).
+Branch: `t3/logs-debug-fiel` (criada de `origin/summa-nativo/fase-1` = `5d3c37ef`;
+atualizada com merge de `origin/summa-nativo/fase-1` = `0af18ce6`, sem tocar na fase-1).
 Worktree: `/Volumes/Hd 1tb/summa-slices/pre-linha-sessao`. Sem merge em `summa-nativo/fase-1`.
 
 ## 1. Lista da 1.5.3 (o que ela grava em `desk.log` sem debug)
@@ -171,8 +172,8 @@ Caminhos que chegam ao `desk.log` no porte:
 
 - Gerador do shim 2×: ok (`node scripts/gerar-shim-casca.mjs`; 2ª execução
   "shim inalterado").
-- `npm run check`: ok (456 arquivos, guarda-sementes 62 allowlist).
-- `npm test`: ok (1242 testes: 1239 pass, 3 skipped, 0 fail).
+- `npm run check`: ok (461 arquivos, guarda-sementes 62 allowlist).
+- `npm test`: ok (1271 testes: 1268 pass, 3 skipped, 0 fail).
 - `npm run verify:fidelidade`: ok (673 arquivos).
 - `cargo check --lib`: ok.
 - `cargo test --lib testes_desklog`: ok (7 passaram, 0 falharam; 368 filtrados).
