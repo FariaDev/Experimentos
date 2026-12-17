@@ -273,7 +273,7 @@ test('GGB-05 quadro: recusa vira o log fiel e o teto de 5 recomeça no documento
     disparar: () => {},
     configGgb: () => ({offline: false, comando: null}),
     snapshotPersistido: () => '',
-    gravarSnapshotPersistido: async () => true,
+    alvoSnapshot: () => ({chave: 'curso-b1', salvar: async () => true}),
     lerGuardadas: async () => [],
     gravarGuardadas: async () => {},
   });

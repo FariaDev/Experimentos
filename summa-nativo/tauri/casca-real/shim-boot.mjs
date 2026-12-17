@@ -28,7 +28,8 @@ import {criarPassividade} from './passividade-shim.mjs';
 import {ID_LIVRE} from './livre-shim.mjs';
 import {criarSessoesLivres} from './livre-metodos.mjs';
 import {criarMateriaisLivres} from './livre-materiais.mjs';
-import {aplicarLayoutDoRestauroFiel, normalizarEstadoAoGravar, normalizarEstadoCarregado, normalizarLayoutCarregado, sanitizarEstadoFiel} from './estado-shim.mjs';
+import {aplicarCursoDoRestauroFiel, normalizarEstadoAoGravar, normalizarEstadoCarregado, normalizarLayoutCarregado, sanitizarEstadoCurso, sanitizarEstadoFiel} from './estado-shim.mjs';
+import {restoreQuadro} from './src/study/quadro/quadro-state.mjs';
 import {criarConjuntoXopp} from './xopp-shim.mjs';
 /* Plano de estudo da 1.5.3 (arquivo fiel copiado, intocado): o padrão
    `{tasks:[],notes:'',exams:[],examDismissedOn:''}` nasce do
@@ -37,6 +38,7 @@ import {criarConjuntoXopp} from './xopp-shim.mjs';
 import {sanitizeStudyPlan} from './src/study/study-plan.mjs';
 import {criarConcessoesLeitor} from './pdf-grants-shim.mjs';
 import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
+import {criarCacheGgb} from './ggb-cache.mjs';
 import {appDoRotuloConferir, assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mjs';
 import {criarMetodosAtalhos, intencaoZoomJanela} from './atalhos-shim.mjs';
 import {criarMetodosConfig} from './config-metodos.mjs';
@@ -284,7 +286,94 @@ function registrarGravacaoOk() {
   }
 }
 
-function gravarEstadoDaMesa() {
+/* Cache do GeoGebra por matéria (`<casca>/ggb/<id>.b64`), porte de
+   `desk/ggb-cache.cjs` da 1.5.3: o persist fiel grava o desenho da matéria
+   viva (`course-state-host.cjs:93`) e lê no boot/troca/restauro
+   (`boot-host.mts:130`, `course-state-host.cjs:159-160`). A leitura e a
+   escrita passam pelos comandos Rust confinados ao runtime. */
+const ggbCache = criarCacheGgb({
+  invoke,
+  log: (linha) => registrarChamada('ggbCache', linha),
+});
+
+/** Id da matéria viva para o cache do GeoGebra; a Livre não entra. */
+function idCursoDaMateriaParaCacheGgb() {
+  if (estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE) return '';
+  const id = cursoAtualB7().id;
+  return id && id !== ID_LIVRE ? id : '';
+}
+
+/** O `ggbCache.persist(live.courseId, live.state.ggbBase64)` do `persist()`
+ *  fiel (`course-state-host.cjs:93`): a falha só loga, nunca derruba o save. */
+async function persistirGgbDaMateriaAtual() {
+  const id = idCursoDaMateriaParaCacheGgb();
+  if (!id) return;
+  await ggbCache.persist(id, typeof estadoEmMemoria.ggbBase64 === 'string' ? estadoEmMemoria.ggbBase64 : '');
+}
+
+/**
+ * O `captureGgbSnapshotTarget` fiel (`course-state-host.cjs:123-139`): fixa
+ * a matéria (ou sessão Livre) de origem no pedido da captura e grava nela o
+ * snapshot que chegar depois da troca — no cache `ggb/<id>.b64` da origem
+ * quando é matéria, ou no layout da sessão Livre de origem.
+ * @returns {{chave: string, salvar: (b64: string) => Promise<boolean>}}
+ */
+function alvoSnapshotGgb() {
+  const cursoId = String(estadoEmMemoria.courseId || estadoEmMemoria.activeCourseId || '');
+  const naLivre = cursoId === ID_LIVRE;
+  const sessaoLivre = naLivre ? String(estadoEmMemoria.free?.activeId || '') : '';
+  return {
+    chave: JSON.stringify([cursoId, sessaoLivre]),
+    async salvar(/** @type {string} */ b64) {
+      if (!cursoId || (naLivre && !sessaoLivre)) return false;
+      const aindaNaOrigem = estadoEmMemoria.courseId === cursoId
+        && String(estadoEmMemoria.activeCourseId || estadoEmMemoria.courseId || '') === cursoId
+        && (!naLivre || String(estadoEmMemoria.free?.activeId || '') === sessaoLivre);
+      if (aindaNaOrigem) {
+        const anterior = estadoEmMemoria.ggbBase64;
+        const livreAnterior = naLivre
+          ? String(estadoEmMemoria.free?.sessions?.[sessaoLivre]?.ggbBase64 || '') : '';
+        if (naLivre && !livreSessoes.definirGgbDaSessao(sessaoLivre, b64)) return false;
+        estadoEmMemoria = {...estadoEmMemoria, ggbBase64: b64};
+        if (naLivre) {
+          /* O `persist()` da fiel na Livre chama `persistFreeSession()`
+             (`free-session-host.cjs:135-156`), que espelha o `ggbBase64` no
+             layout da sessão ativa além do estado de topo. */
+          estadoEmMemoria = {...estadoEmMemoria, free: livreSessoes.brutoEstado()};
+        }
+        try {
+          await gravarEstadoDaMesa();
+          return true;
+        } catch {
+          estadoEmMemoria = {...estadoEmMemoria, ggbBase64: anterior};
+          if (naLivre) {
+            livreSessoes.definirGgbDaSessao(sessaoLivre, livreAnterior);
+            estadoEmMemoria = {...estadoEmMemoria, free: livreSessoes.brutoEstado()};
+          }
+          return false;
+        }
+      }
+      if (!naLivre) {
+        await ggbCache.persist(cursoId, b64);
+        return true;
+      }
+      const entradaAnterior = estadoEmMemoria.free?.sessions?.[sessaoLivre];
+      if (!entradaAnterior || typeof entradaAnterior !== 'object') return false;
+      if (!livreSessoes.definirGgbDaSessao(sessaoLivre, b64)) return false;
+      estadoEmMemoria = {...estadoEmMemoria, free: livreSessoes.brutoEstado()};
+      try {
+        await gravarEstadoDaMesa(false);
+        return true;
+      } catch {
+        livreSessoes.definirGgbDaSessao(sessaoLivre, typeof entradaAnterior.ggbBase64 === 'string' ? entradaAnterior.ggbBase64 : '');
+        return false;
+      }
+    },
+  };
+}
+
+async function gravarEstadoDaMesa(persistirGgb = true) {
+  if (persistirGgb) await persistirGgbDaMateriaAtual();
   const estado = estadoEmMemoria;
   const livre = estado.free;
   const copiaAtiva = estado.courseId === ID_LIVRE && livre?.sessions?.[livre.activeId]?.ggbBase64;
@@ -293,10 +382,11 @@ function gravarEstadoDaMesa() {
 }
 
 /** Persiste `estadoEmMemoria` pelo watchdog do R10; nunca lança.
- *  @param {string} origem nome logado da escrita */
-async function gravarEstadoComAviso(origem) {
+ *  @param {string} origem nome logado da escrita
+ *  @param {boolean} [persistirGgb] grava também o cache da matéria viva */
+async function gravarEstadoComAviso(origem, persistirGgb = true) {
   try {
-    await gravarEstadoDaMesa();
+    await gravarEstadoDaMesa(persistirGgb);
     registrarGravacaoOk();
   } catch (erro) {
     registrarFalhaGravacao(origem, erro);
@@ -519,7 +609,7 @@ function estadoSintetico() {
    plano vazio e o gatilho mostra só "Plano", sem "· agora: …". Plano salvo
    com tarefas continua vindo do estado. */
 
-function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: false, binario: '', versaoAntiga: ''}) {
+async function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: false, binario: '', versaoAntiga: ''}) {
   const curso = {kind: 'course', id: 'curso-b1', name: 'Estudo (B.1)', path: '', color: '#graphite'};
   const config = {
     vaultPath: '', courses: [curso],
@@ -587,7 +677,7 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
      payload da sessão, a biblioteca é a dos materiais e as conversas são
      o índice livre. Preferido/resume/bookmarks/pfdDraft vazios, como lá. */
   if (emLivre19) {
-    const payloadLivre = livreSessoes.payloadAtivo(quadroOpenDaSessaoAtiva());
+    const payloadLivre = await payloadLivreComMateriaisDisponiveis(livreSessoes.payloadAtivo(quadroOpenDaSessaoAtiva()));
     const registroLivre = livreSessoes.ativo();
     dadosIniciais19.courses = [{kind: 'free', id: ID_LIVRE, name: nomeAbaLivre, path: ''}, curso];
     dadosIniciais19.course = nomeAbaLivre;
@@ -804,7 +894,15 @@ const recuperacaoModeloTutor = criarRecuperacaoModelo({
   aplicarNaSessao: async (modelo) => {
     const corte = modelo.indexOf('/');
     const ref = {providerID: modelo.slice(0, corte), id: modelo.slice(corte + 1)};
-    const troca = await tutorHttp('POST', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/model`, {model: ref}).catch(() => null);
+    /* O `ses_` do servidor, não o UUID local do descritor: desde 7907f561 o
+       `id` da sessão corrente é o UUID do descritor e o servidor só conhece o
+       `nativeSessionId` — POST no UUID dava 404 e a recuperação revertia para
+       "escolha outro". O fiel posta na rota do adaptador da sessão do servidor
+       (`switchModel` → `adapter.route('/model')`,
+       `opencode-adapter-controls.mts:178-181`; rota do `ses_` em
+       `opencode-tutor-host.cjs:146-152`). */
+    const serverId = await idServidorSessaoAtual();
+    const troca = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/model`, {model: ref}).catch(() => null);
     return !!troca && troca.status >= 200 && troca.status < 300;
   },
   definirSelecao: async (selecao) => {
@@ -997,13 +1095,14 @@ async function painelPdfExiste(caminho) {
 }
 
 /** O `reset(library, state.pdfs)` fiel sobre o estado corrente
- *  (`course-state-host.cjs:233`): só painel restaurado que existe no disco
- *  volta como avulso. */
+ *  (`course-state-host.cjs:233`): na Livre a biblioteca é só o manifesto
+ *  disponível da sessão (`availableFreeMaterials`) e só painel restaurado que
+ *  existe no disco volta como avulso. */
 async function reiniciarConcessoesLeitor() {
   const biblioteca = [];
   if (typeof configCasca?.pdf === 'string' && configCasca.pdf) biblioteca.push(configCasca.pdf);
   if (estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE) {
-    for (const material of livreSessoes.payloadAtivo()?.materials || []) {
+    for (const material of await materiaisLivresDisponiveis(livreSessoes.payloadAtivo()?.materials || [])) {
       if (typeof material?.path === 'string' && material.path) biblioteca.push(material.path);
     }
   }
@@ -1482,7 +1581,7 @@ let tratarLinkExternoDoAplet = (url) => {
    ggb-quadro.mjs/ggb-shim.mjs; aqui só entram o log nomeado, os ouvintes, a
    configuração do Rust e o snapshot no estado isolado (o campo `ggbBase64`
    que o `save` do renderer não conhece — ver a guarda no merge do save). */
-const {quadroGuardado: _quadroGuardadoB4, ...metodosGgbQuadro} = criarMetodosGgbQuadro({
+const {quadroGuardado: _quadroGuardadoB4, resetRestored: resetarGgbRestored, ...metodosGgbQuadro} = criarMetodosGgbQuadro({
   registrarReal,
   disparar: dispararOuvintes,
   configGgb: () => ({
@@ -1490,17 +1589,7 @@ const {quadroGuardado: _quadroGuardadoB4, ...metodosGgbQuadro} = criarMetodosGgb
     comando: typeof configCasca?.ggbComando === 'string' && configCasca.ggbComando ? configCasca.ggbComando : null,
   }),
   snapshotPersistido: () => String(estadoEmMemoria.ggbBase64 || ''),
-  gravarSnapshotPersistido: async (b64) => {
-    const anterior = estadoEmMemoria.ggbBase64;
-    estadoEmMemoria.ggbBase64 = b64;
-    try {
-      await gravarEstadoDaMesa();
-      return true;
-    } catch {
-      estadoEmMemoria.ggbBase64 = anterior;
-      return false;
-    }
-  },
+  alvoSnapshot: () => alvoSnapshotGgb(),
   lerGuardadas: (chave) => invoke('casca_ggb_guardados_ler', {chave}),
   gravarGuardadas: (chave, itens) => invoke('casca_ggb_guardados_gravar', {chave, itens}),
   // A vista inteira do applet (o `capturePage` fiel): recorte da
@@ -2298,8 +2387,9 @@ function aplicarEstiloTutorBolhas() {
  *  R10: a escrita passa pelo watchdog do save (nunca lança, como o
  *  `patchState` fiel, que persiste na hora — `main.cjs:328`). */
 async function aplicarPatchEstado(/** @type {Record<string, unknown>} */ patch) {
+  await persistirGgbDaMateriaAtual();
   estadoEmMemoria = {...estadoEmMemoria, ...patch};
-  await gravarEstadoComAviso('aplicarPatchEstado');
+  await gravarEstadoComAviso('aplicarPatchEstado', false);
 }
 
 /** Os dados iniciais no modo legado (B.1), com as gentilezas do init antigo. */
@@ -2307,7 +2397,7 @@ async function dadosLegadosB1(/** @type {Record<string, any>} */ estadoSalvo) {
   /* B.11 fatia 13 (B1): o restore do estudo limpa e autoriza, como no
      `initialData` fiel — idempotente com o do `construirDadosIniciais`. */
   estadoSalvo.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoSalvo.study || {});
-  const dados = dadosIniciais(estadoSalvo, typeof configCasca?.pdf === 'string' ? configCasca.pdf : null, fatosDoTutor());
+  const dados = await dadosIniciais(estadoSalvo, typeof configCasca?.pdf === 'string' ? configCasca.pdf : null, fatosDoTutor());
   dados.config.vaultPath = configCasca?.dir || '';
   const cursoLegado = dados.courses.find((/** @type {any} */ curso) => curso?.id === 'curso-b1');
   if (cursoLegado) cursoLegado.path = configCasca?.dir || '';
@@ -2317,7 +2407,9 @@ async function dadosLegadosB1(/** @type {Record<string, any>} */ estadoSalvo) {
 /** A meta do tutor fake sobre os dados montados (o que o `init` antigo fazia). */
 async function comMetaTutorB6(/** @type {any} */ dados) {
   if (!tutorLigado()) return dados;
-  const session = typeof dados.session === 'string' && dados.session ? dados.session : DESCRITOR_TUTOR;
+  const session = typeof sessaoAtualVar.path === 'string' && sessaoAtualVar.path
+    ? sessaoAtualVar.path
+    : (typeof dados.session === 'string' && dados.session ? dados.session : DESCRITOR_TUTOR);
   const sessions = Array.isArray(dados.sessions) && dados.sessions.length ? dados.sessions : [sessaoDoTutor()];
   return {
     ...dados,
@@ -2492,9 +2584,11 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
      (caso B da varredura, 14/12). */
   systemLocale: () => configCasca?.systemLocale || localeSistema,
   gravarDesk: async (/** @type {any} */ desk) => {
-    /* O `free` vivo é da loja de sessões; o desk gravado aqui não o regride. */
+    /* O `free` vivo é da loja de sessões; o desk gravado aqui não o regride.
+       O snapshot pré-commit da promoção ainda não é o estado vivo da matéria
+       nova: não grava o cache do GeoGebra com o desenho antigo. */
     estadoEmMemoria = {...desk, free: estadoEmMemoria.free};
-    await gravarEstadoDaMesa();
+    await gravarEstadoDaMesa(false);
   },
   limparRascunhoCurso: async (/** @type {any} */ draftId) => {
     if (draftId && estadoEmMemoria.pdfDraft && estadoEmMemoria.pdfDraft.id === draftId) {
@@ -2556,13 +2650,16 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     turnoPrincipal.reiniciarServico?.();
     metodosConfig.adotarConfigPromovida(alvo.configAtualizada);
     cursoAntesDoLivre = null;
+    const idPromovido = String(alvo.cursoId || '');
+    const ggbPromovido = (await ggbCache.read(idPromovido)) || sanitizarEstadoCurso(alvo.courseState).ggbBase64 || '';
     estadoEmMemoria = {
       ...estadoEmMemoria,
-      courseId: alvo.cursoId, activeCourseId: alvo.cursoId,
+      courseId: alvo.cursoId, activeCourseId: alvo.cursoId, ggbBase64: ggbPromovido,
       activeSession: alvo.sessaoToken || estadoEmMemoria.activeSession || '',
       activeFreePdf: null,
       courseStates: {...(estadoEmMemoria.courseStates || {}), [alvo.cursoId]: alvo.cursoState || {}},
     };
+    resetarGgbRestored();
     await gravarEstadoImediato19();
   },
 });
@@ -2612,13 +2709,19 @@ function obterAbridorQuadro9() {
       ligadasDe: (/** @type {string} */ id) => livreSessoes.ligadasDe(id),
       vincularSessao: (/** @type {string} */ id, /** @type {any} */ fonte) => livreSessoes.vincularSessao(id, fonte),
       criarSessao: async () => {
-        if (estadoEmMemoria.courseId !== ID_LIVRE) cursoAntesDoLivre = snapshotCursoAtual19();
+        if (estadoEmMemoria.courseId !== ID_LIVRE) {
+          await persistirGgbDaMateriaAtual();
+          cursoAntesDoLivre = snapshotCursoAtual19();
+        }
         const registro = await livreSessoes.criarRegistro();
         await aplicarHidratacaoLivre(registro);
         return registro;
       },
       hidratarSessao: async (/** @type {any} */ registro) => {
-        if (estadoEmMemoria.courseId !== ID_LIVRE) cursoAntesDoLivre = snapshotCursoAtual19();
+        if (estadoEmMemoria.courseId !== ID_LIVRE) {
+          await persistirGgbDaMateriaAtual();
+          cursoAntesDoLivre = snapshotCursoAtual19();
+        }
         await aplicarHidratacaoLivre(registro);
       },
       esperarMutacao: () => livreSessoes.esperarMutacao(),
@@ -2645,13 +2748,69 @@ function obterAbridorQuadro9() {
   return abridorQuadro9;
 }
 
-/** Aplica a hidratação da sessão livre ao estado em memória (e limpa o estudo). @param {any} registro */
+/** O `availableFreeMaterials` fiel (`free-session-host.cjs:22-24`): materiais
+ * cujo caminho existe, conferido pelo stat confinado `casca_stat_simples`. */
+async function materiaisLivresDisponiveis(materiais) {
+  const disponiveis = [];
+  for (const material of Array.isArray(materiais) ? materiais : []) {
+    if (typeof material?.path === 'string' && material.path && (await statExecutor12(material.path)) !== null) {
+      disponiveis.push(material);
+    }
+  }
+  return disponiveis;
+}
+
+/** O `freeWorkspacePayload` fiel (`free-session-host.cjs:174-180`): o payload
+ * da sessão Livre com `materials` filtrado por existência (quando há registro). */
+async function payloadLivreComMateriaisDisponiveis(payload) {
+  if (!payload || typeof payload !== 'object') return payload;
+  return {...payload, materials: await materiaisLivresDisponiveis(payload.materials)};
+}
+
+/**
+ * O `hydrateFreeRecord` fiel (`desk/free-session-host.cjs:104-132`) sobre a
+ * loja livre do porte: o patch saneado de `livreSessoes.hidratar`
+ * (`sanitizeCourseState` + `deskLayout` com o tema do topo), o `free` vivo
+ * atualizado, o quadro restaurado por `restoreFreeQuadro` (`:95-103`:
+ * materiais disponíveis por `statExecutor12`, peças com `pieceCallId` da
+ * conversa em ordem reversa, `restoreQuadro`) e o primeiro leitor trocado ou
+ * limpo como `:115-116`. O `study` limpa e autoriza como no `initialData`.
+ * @param {any} registro
+ */
 async function aplicarHidratacaoLivre(registro) {
   await turnoPrincipal.aguardar();
   turnoPrincipal.reiniciarServico?.();
-  const patch = livreSessoes.hidratar(registro);
-  estadoEmMemoria = {...estadoEmMemoria, ...patch, session: registro?.nativePath || estadoEmMemoria.session || '', courseId: ID_LIVRE, activeCourseId: ID_LIVRE};
+  const patch = livreSessoes.hidratar(registro, estadoEmMemoria.theme);
+  estadoEmMemoria = {...estadoEmMemoria, ...patch, free: livreSessoes.brutoEstado(), session: registro?.nativePath || estadoEmMemoria.session || '', courseId: ID_LIVRE, activeCourseId: ID_LIVRE};
   estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
+  const materiais = await materiaisLivresDisponiveis(registro.materials);
+  let atividades = [];
+  if (registro.nativePath) {
+    try {
+      atividades = await obterCartaoB7().lojaAtividades.listar(registro.nativePath);
+    } catch {
+      atividades = [];
+    }
+  }
+  const pecas = [...new Set((Array.isArray(atividades) ? atividades : []).slice().reverse()
+    .filter((item) => item?.pieceCallId).map((item) => item.id))].map((id) => ({id}));
+  const chave = `free:${registro.id}`;
+  const entradaQuadro = estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object' ? estadoEmMemoria.quadro[chave] : undefined;
+  const lembrado = typeof entradaQuadro?.open === 'string' ? entradaQuadro.open : '';
+  const leitor = entradaQuadro ? undefined : estadoEmMemoria.pdfs?.[0]?.path;
+  const quadro = restoreQuadro([...materiais, ...pecas], lembrado, lembrado.startsWith('act-') ? undefined : leitor);
+  const pdfs = Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs.slice() : [];
+  const selecionado = materiais.find((material) => material.id === quadro.open);
+  if (selecionado && selecionado.path !== pdfs[0]?.path) pdfs[0] = {path: selecionado.path, page: 1, zoom: 1};
+  else if (!selecionado && pdfs[0]?.path && (await statExecutor12(pdfs[0].path)) === null) pdfs[0] = {path: '', page: 1, zoom: 1};
+  estadoEmMemoria = {
+    ...estadoEmMemoria,
+    pdfs,
+    quadro: {...(estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object' ? estadoEmMemoria.quadro : {}), [chave]: quadro},
+  };
+  /* `hydrateFreeRecord` fiel (`free-session-host.cjs:131`): toda troca ou
+     hidratação de sessão Livre reseta o quadro como `applyCourse`. */
+  resetarGgbRestored();
 }
 
 /** Os dados iniciais da mesa corrente, enriquecidos como no init. */
@@ -2718,6 +2877,21 @@ async function aplicarSessaoDoCurso(cursoId, caminho) {
 }
 
 /**
+ * O trecho de `ggbBase64` do `applyCourse` fiel
+ * (`course-state-host.cjs:159-160`): `ggbCache.read(id) || saved.ggbBase64 ||
+ * ''` + `remember`, deixando o estado vivo na matéria `id`.
+ * @param {string} id
+ * @returns {Promise<string>}
+ */
+async function aplicarGgbDoCursoNoEstado(id) {
+  const salvo = sanitizarEstadoCurso(estadoEmMemoria.courseStates?.[id]);
+  const ggbSalvo = (await ggbCache.read(id)) || salvo.ggbBase64 || '';
+  ggbCache.remember(id, ggbSalvo);
+  estadoEmMemoria = {...estadoEmMemoria, courseId: id, activeCourseId: id, ggbBase64: ggbSalvo};
+  return ggbSalvo;
+}
+
+/**
  * O `switch-course` com a Livre, com a corrente/lista da conversa por
  * matéria como a fiel (`course-state-host.cjs:148-164` `applyCourse` lê
  * `courseStates[curso].session` e chama `resumeSession`): persiste a sessão
@@ -2733,6 +2907,7 @@ async function trocarCursoLivre(idBruto) {
   const estaLivre = estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE;
   if (id === ID_LIVRE) {
     if (!estaLivre) {
+      await persistirGgbDaMateriaAtual();
       const cursoAnterior = String(cursoAtualB7().id || '');
       if (cursoAnterior && typeof estadoEmMemoria.session === 'string' && estadoEmMemoria.session) {
         await sessoes.gravarSessaoAtual(cursoAnterior, estadoEmMemoria.session, {gravar: false});
@@ -2771,7 +2946,10 @@ async function trocarCursoLivre(idBruto) {
     /** @type {Record<string, any>} */
     const campos = {};
     for (const campo of CAMPOS_SNAPSHOT_CURSO19) campos[campo] = salvo[campo];
-    estadoEmMemoria = {...estadoEmMemoria, ...campos, courseId: id, activeCourseId: id};
+    const ggbEmCache = await ggbCache.read(id);
+    const ggbSalvo = ggbEmCache || (typeof salvo.ggbBase64 === 'string' ? salvo.ggbBase64 : '');
+    ggbCache.remember(id, ggbSalvo);
+    estadoEmMemoria = {...estadoEmMemoria, ...campos, ggbBase64: ggbSalvo, courseId: id, activeCourseId: id};
   } else {
     const base = estadoSintetico();
     estadoEmMemoria = {
@@ -2782,12 +2960,16 @@ async function trocarCursoLivre(idBruto) {
       session: '', courseId: id, activeCourseId: id,
     };
     cursoAntesDoLivre = null;
+    await aplicarGgbDoCursoNoEstado(id);
   }
   /* A conversa corrente do curso volta pelo estado (`courseStates[id].session`),
      validada pelo `resumeSession` fiel — nunca pelo palpite do retrato. */
   const salvaCurso = sessoes.sessaoSalvaDoCurso(id) || (typeof salvo?.session === 'string' ? salvo.session : '');
   const escolhida = await sessoes.resumirSessao(salvaCurso, id);
   await aplicarSessaoDoCurso(id, escolhida);
+  /* `applyCourse` fiel (`course-state-host.cjs:163`): a troca normal de
+     matéria também reseta o quadro para reaplicar o desenho da matéria nova. */
+  resetarGgbRestored();
   await gravarEstadoImediato19();
   await reiniciarConcessoesLeitor();
   registrarReal('switchCourse', id);
@@ -2801,6 +2983,12 @@ const metodosConfig = criarMetodosConfig({
   lerConfigCasca: () => lerConfigCasca(),
   lerEstado: () => estadoEmMemoria,
   aplicarEstado: aplicarPatchEstado,
+  aoAplicarCurso: async (/** @type {string} */ id) => {
+    if (!id || id === ID_LIVRE) return;
+    await aplicarGgbDoCursoNoEstado(id);
+    resetarGgbRestored();
+    await gravarEstadoComAviso('switchCourse');
+  },
   idiomaAtual: () => idioma,
   definirIdioma: (/** @type {string} */ novo) => { idioma = novo === 'en' ? 'en' : 'pt-BR'; },
   /* R5: o locale do sistema capturado no boot (navigator/`?lang=`), para o
@@ -2836,11 +3024,12 @@ const metodosConfig = criarMetodosConfig({
   aoEscolherXopp: (/** @type {string} */ caminho) => conjuntoXopp.autorizar(caminho),
   // R1: o `resume` do payload volta do disco isolado, como o `resumePayload` fiel.
   lerResume: (/** @type {any} */ dados) => lerResumeDoPayload(dados),
-  // B.11 fatia 19: o payload da aba Livre para o ramo de config.
-  livrePayload: () => {
+  // B.11 fatia 19: o payload da aba Livre para o ramo de config — filtrado por
+  // existência dos materiais como o `freeWorkspacePayload` fiel (`:174-180`).
+  livrePayload: async () => {
     if (estadoEmMemoria.courseId !== ID_LIVRE) return null;
     const registro = livreSessoes.ativo();
-    const payload = livreSessoes.payloadAtivo(quadroOpenDaSessaoAtiva());
+    const payload = await payloadLivreComMateriaisDisponiveis(livreSessoes.payloadAtivo(quadroOpenDaSessaoAtiva()));
     const nomeAba = idioma === 'en' ? 'Free' : 'Livre';
     return {
       workspace: payload,
@@ -4495,6 +4684,17 @@ const deskReal = {
           estadoEmMemoria.cursoDonoDoEstudoLegado = cursoConfigurado.id;
           await gravarEstadoComAviso('estudoLegado');
         }
+        /* O boot fiel (`boot-host.mts:130-131`): `state.ggbBase64 =
+           state.ggbBase64 || ggbCache.read(courseId)` e `remember`. */
+        const idDoCurso = cursoConfigurado?.id || estadoEmMemoria.courseId || '';
+        if (idDoCurso && idDoCurso !== ID_LIVRE) {
+          estadoEmMemoria.courseId = idDoCurso;
+          const ggbDoCache = await ggbCache.read(idDoCurso);
+          const ggbSalvo = typeof estadoEmMemoria.ggbBase64 === 'string' ? estadoEmMemoria.ggbBase64 : '';
+          if (ggbSalvo && ggbDoCache !== ggbSalvo) await ggbCache.persist(idDoCurso, ggbSalvo);
+          estadoEmMemoria.ggbBase64 = ggbSalvo || ggbDoCache;
+          ggbCache.remember(idDoCurso, estadoEmMemoria.ggbBase64);
+        }
         await sincronizarSessaoDoBoot();
       }
       /* P0 do editor: o `reset` fiel do `initialData` — a biblioteca volta
@@ -4552,7 +4752,7 @@ const deskReal = {
     } catch (erro) {
       registrarChamada('init', `falha casca_config: ${erro}`);
       await reiniciarConcessoesLeitor();
-      return popularSessoesDoEstado(dadosIniciais(estadoEmMemoria));
+      return popularSessoesDoEstado(await dadosIniciais(estadoEmMemoria));
     }
   },
   /* Leitor real (B.2): bytes do PDF via ler_pdf (base64 do Rust) decodificados
@@ -5935,7 +6135,6 @@ function backupPreguicoso() {
         turnoPrincipal.reiniciarServico?.();
         /** @type {string | null} */
         let cursoSalvo = null;
-        let ggbAusenteLivre = false;
         try {
           const lido = await invoke('casca_config');
           if (lido?.estadoJson) {
@@ -5951,7 +6150,6 @@ function backupPreguicoso() {
               cursoSalvo = typeof salvo.courseId === 'string' && salvo.courseId
                 ? salvo.courseId
                 : (typeof salvo.activeCourseId === 'string' ? salvo.activeCourseId : '');
-              ggbAusenteLivre = salvo.ggbBase64 === undefined;
               livreSessoes.restaurar(estadoEmMemoria.free);
             }
           }
@@ -5967,13 +6165,34 @@ function backupPreguicoso() {
           const alvo = cursoSalvo === ID_LIVRE
             ? ID_LIVRE
             : (cursos.find((/** @type {any} */ curso) => curso?.id === cursoSalvo)?.id || cursos[0]?.id || ID_LIVRE);
-          estadoEmMemoria = aplicarLayoutDoRestauroFiel(estadoEmMemoria, alvo, ID_LIVRE);
           estadoEmMemoria.courseId = alvo;
           estadoEmMemoria.activeCourseId = alvo;
-          if (alvo === ID_LIVRE && ggbAusenteLivre) {
-            const ativo = livreSessoes.ativo();
-            const construcao = ativo && estadoEmMemoria.free?.sessions?.[ativo.id]?.ggbBase64;
-            if (typeof construcao === 'string') estadoEmMemoria.ggbBase64 = construcao;
+          /* `main.cjs:278`: `ggbCache.clear()` limpa só a memória antes de
+             aplicar a matéria restaurada; o cache em disco segue legível. */
+          ggbCache.clear();
+          if (alvo === ID_LIVRE) {
+            /* `applyFreeCourse` fiel: `ensureFreeRecord` + `hydrateFreeRecord`
+               (incluindo `ggb.resetRestored()`, `free-session-host.cjs:131`). */
+            const registro = await livreSessoes.garantirAtivo();
+            await aplicarHidratacaoLivre(registro);
+          } else {
+            /* `applyCourse(target)` fiel (`course-state-host.cjs:148-163`):
+               `live.session = resumeSession(saved.session, id)` (`:157`) antes
+               do estudo (`sessionStudies[session] || study`, `:158`),
+               `ggbCache.read(id) || saved.ggbBase64 || ''` + `remember` (`:159-160`)
+               e, no fim, `ggb.resetRestored()` (`:163`). */
+            const salvoDoCurso = sanitizarEstadoCurso(estadoEmMemoria.courseStates?.[alvo]);
+            const sessaoResolvida = await sessoes.resumirSessao(salvoDoCurso.session, alvo);
+            /* Só a sessão viva muda: o `applyCourse` fiel não escreve em
+               `courseStates`; a lista da matéria é do próximo `persist()`. */
+            trocarSessaoAtual(await sessoes.publicoDeCaminho(sessaoResolvida));
+            registrarReal('restauroSessao', sessaoResolvida === salvoDoCurso.session
+              ? `retomada ${sessaoResolvida}`
+              : `nova ${sessaoResolvida} (salva=${JSON.stringify(salvoDoCurso.session || '')})`);
+            const ggbEmCache = await ggbCache.read(alvo);
+            estadoEmMemoria = aplicarCursoDoRestauroFiel(estadoEmMemoria, alvo, sessaoResolvida, ggbEmCache);
+            ggbCache.remember(alvo, ggbEmCache || salvoDoCurso.ggbBase64 || '');
+            resetarGgbRestored();
           }
         }
         await reiniciarConcessoesLeitor();

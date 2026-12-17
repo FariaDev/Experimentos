@@ -96,7 +96,7 @@ async function montar(capturarVista) {
       disparar: () => {},
       configGgb: () => ({offline: true, comando: null}),
       snapshotPersistido: () => '',
-      gravarSnapshotPersistido: async () => false,
+      alvoSnapshot: () => ({chave: 'curso-b1', salvar: async () => false}),
       lerGuardadas: async () => [],
       gravarGuardadas: async () => {},
       capturarVista,
