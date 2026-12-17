@@ -192,7 +192,8 @@ test('lateral novo grava um arquivo por chat em sidechats/ e o índice como a fi
   assert.deepEqual(Object.keys(descritor), CAMPOS_LATERAL, 'campos e ordem do descritor lateral fiel');
   assert.equal(descritor.id, id);
   assert.equal(descritor.mainSession, 'tutor/ses_local_1');
-  assert.match(String(descritor.claude), new RegExp(`^${PASTA_CONVERSAS.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/opencode-[0-9a-f-]{36}\\.json$`));
+  assert.equal(path.dirname(String(descritor.claude)), PASTA_CONVERSAS, 'descritor nativo em conversations/');
+  assert.match(path.basename(String(descritor.claude)), /^opencode-[0-9a-f-]{36}\.json$/);
   const indice = path.join(PASTA_LATERAIS, 'index.json');
   assert.ok(fs.existsSync(indice), 'índice em sidechats/index.json');
   const textoIndice = fs.readFileSync(indice, 'utf8');

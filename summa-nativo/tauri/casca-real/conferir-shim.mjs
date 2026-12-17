@@ -211,18 +211,32 @@ export function decidirConferir(fatos, escolha) {
 }
 
 /**
- * A escolha do usuário normalizada (`normalizeChoice` do host fiel):
- * programa sem nome legível ou chave vazia viram "sem escolha".
+ * O `normalizeChoice` fiel (`desk/conferir-host.cjs:29-37`): só texto com
+ * nome; a chave é recalculada do nome e o PID do Windows só vale se for
+ * inteiro positivo de 32 bits.
  * @param {unknown} valor
- * @returns {EscolhaConferir | null}
+ * @returns {{app: string, key: string, processId?: string} | null}
  */
-function escolhaNormalizadaConferir(valor) {
+export function normalizarEscolhaConferir(valor) {
   if (!valor || typeof valor !== 'object') return null;
   const registro = /** @type {Record<string, unknown>} */ (valor);
   const app = typeof registro.app === 'string' ? registro.app.trim() : '';
-  if (!app || app.length > MAX_APP_CONFERIR || app === 'Electron') return null;
+  if (!app || app.length > MAX_APP_CONFERIR) return null;
   const key = chaveConferir(app);
-  return key ? {app, key} : null;
+  const processId = String(registro.processId ?? '');
+  const alvo = /^[1-9]\d*$/.test(processId) && Number(processId) <= 0xffffffff ? {processId} : {};
+  return key ? {app, key, ...alvo} : null;
+}
+
+/**
+ * A escolha do usuário normalizada (`normalizeChoice` do host fiel), sem o
+ * `Electron` que não existe no porte (DECISÃO B.5 nº 4).
+ * @param {unknown} valor
+ * @returns {{app: string, key: string} | null}
+ */
+function escolhaNormalizadaConferir(valor) {
+  const escolhida = normalizarEscolhaConferir(valor);
+  return escolhida && escolhida.app === 'Electron' ? null : escolhida;
 }
 
 /**
