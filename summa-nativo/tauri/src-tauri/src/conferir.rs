@@ -94,27 +94,55 @@ pub fn textos_salvos() -> TextosConferir {
     TextosConferir::do_idioma(Some(crate::idioma_resolvido_do_processo()))
 }
 
-/// A captura de janela existe nesta plataforma, como o
-/// `windowCaptureAvailable` fiel (`boot-host.mts:239`): macOS e
-/// Windows têm captura de verdade (ScreenCaptureKit / PrintWindow
-/// abaixo); o resto, não. Disponibilidade e captura andam juntas.
+/// A captura nativa compilada para a plataforma é o equivalente do porte
+/// à existência do helper `visual-check/windows` na fiel
+/// (`boot-host.mts:236,239`): macOS captura pelo ScreenCaptureKit e
+/// Windows pelo PrintWindow, ambos no próprio binário; o resto não tem
+/// captura. Nenhuma checagem de permissão aqui — a fiel também só olha a
+/// existência do helper (`state.mjs:276-316`).
+fn captura_nativa_compilada() -> bool {
+    cfg!(any(target_os = "macos", target_os = "windows"))
+}
+
+/// Decisão pura da disponibilidade da captura de janela com os fatos do
+/// ambiente passados por parâmetro:
+/// - `SUMMA_NATIVO_CAPTURA_FIXTURE` `"0"`/`"1"` força o estado (costura de
+///   teste); outro valor ou ausência cai na regra da fiel;
+/// - Windows sempre pode (PowerShell do sistema);
+/// - macOS pode quando a captura nativa está compilada (`captura_nativa`,
+///   equivalente ao helper `visual-check/windows` da fiel);
+/// - demais sistemas não.
+pub fn capturar_disponivel_em(
+    plataforma: &str,
+    fixture: Option<&str>,
+    captura_nativa: bool,
+) -> bool {
+    match fixture {
+        Some("0") => false,
+        Some("1") => true,
+        _ => match plataforma {
+            "windows" => true,
+            "macos" => captura_nativa,
+            _ => false,
+        },
+    }
+}
+
 /// A costura `SUMMA_NATIVO_CAPTURA_FIXTURE` espelha a
 /// `LEARNING_DESK_CAPTURE_FIXTURE` da fiel para o harness poder
-/// anunciar o mesmo estado da árvore comparada; sem a env, o
-/// comportamento é o de plataforma, como antes.
+/// anunciar o mesmo estado da árvore comparada; sem a env, lê a regra
+/// da fiel no ambiente real.
 pub fn capturar_disponivel() -> bool {
     capturar_disponivel_de(std::env::var("SUMMA_NATIVO_CAPTURA_FIXTURE").ok().as_deref())
 }
 
 /// O valor anunciado pela costura de fixture: `"0"` força
 /// indisponível, `"1"` força disponível; qualquer outro valor (ou a
-/// ausência dela) vale a plataforma.
+/// ausência dela) vale a regra da fiel no ambiente real.
 pub fn capturar_disponivel_de(fixture: Option<&str>) -> bool {
-    match fixture {
-        Some("0") => false,
-        Some("1") => true,
-        _ => cfg!(any(target_os = "macos", target_os = "windows")),
-    }
+    let plataforma = std::env::consts::OS;
+    let captura_nativa = captura_nativa_compilada();
+    capturar_disponivel_em(plataforma, fixture, captura_nativa)
 }
 
 /// O registro do atalho global só vale com os três simultâneos: a chave
@@ -889,15 +917,41 @@ pub(crate) mod atalho_win;
 #[cfg(test)]
 mod test_conferir {
     use super::{
-        capturar_disponivel_de, deve_registrar_global, png_codificar, validar_png,
-        EstadoConferirGlobal, StatusGlobal, TextosConferir, ACELERADOR_GLOBAL, ERRO_NAO_PNG,
-        ERRO_NAO_PNG_EN, ERRO_PERMISSAO_EN, ERRO_PLATAFORMA_EN,
+        capturar_disponivel_de, capturar_disponivel_em, deve_registrar_global, png_codificar,
+        validar_png, EstadoConferirGlobal, StatusGlobal, TextosConferir, ACELERADOR_GLOBAL,
+        ERRO_NAO_PNG, ERRO_NAO_PNG_EN, ERRO_PERMISSAO_EN, ERRO_PLATAFORMA_EN,
     };
 
-    /// P0-1: a disponibilidade espelha o `windowCaptureAvailable` fiel —
-    /// macOS e Windows têm captura de verdade; o resto, não.
+    /// Regra da fiel (`boot-host.mts:236,239`, `state.mjs:276-316`) com
+    /// ambiente fake: no macOS a captura nativa compilada equivale ao helper
+    /// `visual-check/windows` da fiel (presente → disponível; ausente →
+    /// indisponível); Windows sempre pode; Linux nunca; fixture "0"/"1" manda.
     #[test]
-    fn disponivel_no_macos_e_no_windows() {
+    fn decisao_pura_segue_a_regra_da_fiel() {
+        assert!(
+            capturar_disponivel_em("macos", None, true),
+            "macOS com captura nativa compilada é disponível como a fiel com o helper"
+        );
+        assert!(
+            !capturar_disponivel_em("macos", None, false),
+            "macOS sem captura nativa compilada é indisponível como a fiel sem o helper"
+        );
+        assert!(
+            capturar_disponivel_em("windows", None, false),
+            "Windows usa o PowerShell do sistema, não o helper do macOS"
+        );
+        assert!(!capturar_disponivel_em("linux", None, false));
+        assert!(!capturar_disponivel_em("linux", None, true));
+        assert!(!capturar_disponivel_em("macos", Some("0"), true));
+        assert!(capturar_disponivel_em("linux", Some("1"), false));
+        assert!(!capturar_disponivel_em("macos", Some("sim"), false));
+        assert!(capturar_disponivel_em("macos", Some("sim"), true));
+    }
+
+    /// O porte tem captura nativa compilada no macOS e no Windows; no Linux
+    /// (e no macOS sem compilação, que a costura de fixture cobre acima) não.
+    #[test]
+    fn captura_nativa_do_ambiente_segue_a_plataforma() {
         assert_eq!(
             capturar_disponivel_de(None),
             cfg!(any(target_os = "macos", target_os = "windows"))
@@ -906,19 +960,17 @@ mod test_conferir {
 
     /// Fix-pastas-fixture: a costura força o estado anunciado pelo
     /// harness ("0" indisponível, "1" disponível); valor estranho ou
-    /// ausente volta à plataforma.
+    /// ausente volta à regra da fiel no ambiente.
     #[test]
     fn fixture_forca_o_estado_anunciado() {
         assert!(!capturar_disponivel_de(Some("0")));
         assert!(capturar_disponivel_de(Some("1")));
-        assert_eq!(
-            capturar_disponivel_de(Some("sim")),
-            cfg!(any(target_os = "macos", target_os = "windows"))
-        );
-        assert_eq!(
-            capturar_disponivel_de(None),
-            cfg!(any(target_os = "macos", target_os = "windows"))
-        );
+        assert!(!capturar_disponivel_em("macos", Some("0"), true));
+        assert!(capturar_disponivel_em("macos", Some("1"), false));
+        assert!(!capturar_disponivel_em("macos", Some("sim"), false));
+        assert!(capturar_disponivel_em("macos", Some("sim"), true));
+        assert!(!capturar_disponivel_em("windows", Some("0"), false));
+        assert!(capturar_disponivel_em("linux", Some("1"), false));
     }
 
     /// P1-1: o global só registra com chave ligada, captura e flag
