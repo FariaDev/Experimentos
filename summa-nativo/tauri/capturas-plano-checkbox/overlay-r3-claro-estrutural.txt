@@ -1,0 +1,36 @@
+estado: plano-congelado
+hashEstado: 1b5ce580b0847a718d6360abd57ba860eafba46aed591d6283274aea84057568
+hashFiel: 1b5ce580b0847a718d6360abd57ba860eafba46aed591d6283274aea84057568
+hashPorte: 1b5ce580b0847a718d6360abd57ba860eafba46aed591d6283274aea84057568
+fiel: /Volumes/Hd 1tb/summa-slices/barra-titulo-fiel/summa-nativo/tauri/capturas-plano-checkbox/overlay-r3-fiel-claro.json (locale pt-BR, 266 linhas)
+porte: /Volumes/Hd 1tb/summa-slices/barra-titulo-fiel/summa-nativo/tauri/capturas-plano-checkbox/overlay-r3-porte-claro.json (locale pt-BR, 266 linhas)
+falhas: 28
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) background-color: fiel=rgba(0, 0, 0, 0) porte=rgb(48, 48, 48)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) border-top-color: fiel=rgb(22, 22, 22) porte=rgba(0, 0, 0, 0)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) border-top-width: fiel=0px porte=1px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) border-top-style: fiel=none porte=solid
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) appearance: fiel=auto porte=none
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) border-top-left-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) border-top-right-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) border-bottom-left-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>input:nth-of-type(1) border-bottom-right-radius: fiel=0px porte=2px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) background-color: fiel=rgba(0, 0, 0, 0) porte=rgb(255, 255, 255)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) border-top-color: fiel=rgb(22, 22, 22) porte=rgb(118, 118, 118)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) border-top-width: fiel=0px porte=1px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) border-top-style: fiel=none porte=solid
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) appearance: fiel=auto porte=none
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) border-top-left-radius: fiel=0px porte=2.5px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) border-top-right-radius: fiel=0px porte=2.5px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) border-bottom-left-radius: fiel=0px porte=2.5px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>input:nth-of-type(1) border-bottom-right-radius: fiel=0px porte=2.5px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) background-color: fiel=rgba(0, 0, 0, 0) porte=rgb(255, 255, 255)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) border-top-color: fiel=rgb(22, 22, 22) porte=rgb(118, 118, 118)
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) border-top-width: fiel=0px porte=1px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) border-top-style: fiel=none porte=solid
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) appearance: fiel=auto porte=none
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) border-top-left-radius: fiel=0px porte=2.5px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) border-top-right-radius: fiel=0px porte=2.5px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) border-bottom-left-radius: fiel=0px porte=2.5px
+ESTILO body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>input:nth-of-type(1) border-bottom-right-radius: fiel=0px porte=2.5px
+ESTILO body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(4)>div:nth-of-type(4)>button:nth-of-type(3) background-color: fiel=oklab(0.309184 0.000014022 0.00000619888 / 0.11) porte=oklab(0.309186 0 0 / 0.11)
+avisos de métrica: 0
