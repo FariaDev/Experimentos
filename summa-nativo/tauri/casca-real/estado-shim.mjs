@@ -356,6 +356,50 @@ export function normalizarEstadoCarregado(salvoBruto, {plataforma = ''} = {}) {
   return saida;
 }
 
+/**
+ * O trecho de layout do `applyCourse(target)` fiel
+ * (`desk/course-state-host.cjs:148-162`): `deskLayout({...saved, theme:
+ * estado.theme})` sobre o `courseStates[target]` saneado (`:153`) — os seis
+ * campos de layout vêm da matéria e o tema normalizado é o do topo. Na Livre,
+ * o `hydrateFreeRecord` (`desk/free-session-host.cjs:105-123`) usa o mesmo
+ * `deskLayout` sobre a sessão ativa e o rascunho cru da entrada/registro.
+ * `accent` e leitura não entram aqui: ficam os do topo cru, como o
+ * `sanitizeState` (`main.cjs:274`) os deixou.
+ * @param {unknown} estadoBruto estado já passado pelo `sanitizarEstadoFiel`
+ * @param {string} idAlvo matéria resolvida ou o id da Livre
+ * @param {string} [idLivre]
+ * @returns {Record<string, any>}
+ */
+export function aplicarLayoutDoRestauroFiel(estadoBruto, idAlvo, idLivre = 'mesa-free') {
+  const estado = registroDeEstado(estadoBruto);
+  /** @type {LayoutNormalizadoEstado} */
+  let layout;
+  /** @type {string} */
+  let rascunho;
+  if (idAlvo === idLivre) {
+    const livre = registroOuVazio(estado.free);
+    const idAtivo = typeof livre.activeId === 'string' ? livre.activeId : '';
+    const entradas = registroOuVazio(livre.sessions);
+    const entrada = objetoSimples(entradas[idAtivo]) ? /** @type {Record<string, any>} */ (entradas[idAtivo]) : {};
+    const registro = registroOuVazio(registroOuVazio(livre.workspaces)[idAtivo]);
+    layout = normalizarLayoutCarregado({...sanitizarEstadoCurso(entrada), theme: estado.theme});
+    rascunho = typeof entrada.draft === 'string' ? entrada.draft : (typeof registro.draft === 'string' ? registro.draft : '');
+  } else {
+    const salvo = sanitizarEstadoCurso(registroOuVazio(estado.courseStates)[idAlvo]);
+    layout = normalizarLayoutCarregado({...salvo, theme: estado.theme});
+    rascunho = layout.draft;
+  }
+  return {
+    ...estado,
+    referenceVisible: layout.referenceVisible,
+    chatWidth: layout.chatWidth,
+    calcHeight: layout.calcHeight,
+    pdfSplit: layout.pdfSplit,
+    draft: rascunho,
+    theme: layout.theme,
+  };
+}
+
 /** @param {unknown} pdfs @param {Set<string>} permitidos @returns {Record<string, unknown>[]} */
 function normalizarPdfsAoGravar(pdfs, permitidos) {
   return (/** @type {any[]} */ (pdfs) || []).slice(0, 2)
