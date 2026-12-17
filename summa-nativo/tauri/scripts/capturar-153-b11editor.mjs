@@ -15,13 +15,14 @@
    EDITOR_DIAG=1 fotografa a janela logo após o clique no "Abrir"
    (diagnóstico do gesto, sai da pasta de capturas ao fim). */
 import {spawn, spawnSync} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readFileSync} from 'node:fs';
 import {homedir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, registrarRaizDaProva} from './isolamento-captura.mjs';
+import {semearRuntimeB11Editor} from './semente-estado-travado.mjs';
 
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11editor');
@@ -35,7 +36,6 @@ const PORTA_CDP = 9347;
 const ITEM_DESLOC_Y = Number(process.env.EDITOR_ITEM_DESLOC_Y || 25);
 const DIAG = process.env.EDITOR_DIAG === '1';
 const TEMA = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
-const TEMA_NOME = TEMA === 'escuro' ? 'dark' : 'light';
 const APP_ROOT = path.join(BASE, `app-${TEMA}`);
 const RUNTIME = path.join(APP_ROOT, 'runtime');
 const HOME_PROVA = path.join(APP_ROOT, 'home');
@@ -58,47 +58,6 @@ function prepararCopia() {
   if (!existsSync(ELECTRON_BIN)) {
     throw new Error(`cópia isolada da fiel sem Electron em ${ELECTRON_BIN}; ditto de /tmp/summa-nativo-ref e npm ci antes`);
   }
-}
-
-function semearRuntime() {
-  rmSync(RUNTIME, {recursive: true, force: true});
-  rmSync(HOME_PROVA, {recursive: true, force: true});
-  const curso = path.join(RUNTIME, 'curso-b1');
-  /* Pasta da matéria VAZIA de PDFs: a biblioteca varrida nasce vazia e
-     o painel abre sem material — abrir o avulso é o gesto da prova. */
-  mkdirSync(path.join(curso, 'material'), {recursive: true});
-  mkdirSync(path.join(RUNTIME, 'avulso'), {recursive: true});
-  mkdirSync(HOME_PROVA, {recursive: true});
-  writeFileSync(PDF_AULA, gerarPdfComOutline());
-  /* Semente no formato da fiel (o mesmo da fatia 15): o `validPdf` do
-     host só aceita caminho da biblioteca varrida a partir do config. */
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify({
-    vaultPath: '', runtimePath: RUNTIME, piPath: '', claudePath: '', xournalPath: '',
-    opencodePath: FAKE,
-    courses: [{id: 'curso-b1', name: 'Curso B11 Sel', path: curso, color: '#graphite'}],
-    hiddenCourses: [],
-  }, null, 1)}\n`);
-  /* A fiel lê desk.json (boot-host.mts): só tema/avisos ali, SEM pdfs —
-     com pdfs no desk.json o renderer restaura o painel antes do
-     initialData popular o `allowed` e o host recusa (err.pdf.pick,
-     medido nas duas tentativas desta fatia). O painel abre pelo PDF
-     preferido da biblioteca, como na fatia 15. O espelho em
-     estado.json mantém o formato das fatias anteriores. */
-  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify({
-    theme: TEMA_NOME, chatWidth: 390, pdfSplit: 0.5, passivityNotice: true,
-    releaseNotesSeen: '1.5.3',
-    /* Recaptura B.11 (padrão da fatia curta): bounds completos iguais aos
-       do porte (1191×763 lógicos → 2382×1526 px), senão o par sai em
-       tamanhos diferentes e o item não fecha no PARIDADE. */
-    bounds: {x: 69, y: 49, width: 1191, height: 763},
-  }, null, 1)}\n`);
-  writeFileSync(path.join(RUNTIME, 'estado.json'), `${JSON.stringify({
-    theme: TEMA_NOME, chatWidth: 390, pdfSplit: 0.5, passivityNotice: true,
-    pdfs: [],
-    releaseNotesSeen: '1.5.3',
-  }, null, 1)}\n`);
-  /* Escopo virgem alinhado dos dois lados (impede a semente da B.7 no porte). */
-  writeFileSync(path.join(RUNTIME, 'pdf-notes.json'), '{"curso-b1": []}\n');
 }
 
 /* ---- CDP mínimo (só leitura de DOM + reserva de clique nomeada) ---- */
@@ -712,7 +671,9 @@ async function principal() {
   mkdirSync(CAPTURAS, {recursive: true});
   garantirGestosBin();
   prepararCopia();
-  semearRuntime();
+  semearRuntimeB11Editor({
+    lado: 'fiel', raiz: RUNTIME, tema: TEMA, opencodePath: FAKE, homeProva: HOME_PROVA, pdfAula: gerarPdfComOutline(),
+  });
   await boot1();
   await boot2();
   console.log(`RESULTADO ${TEMA} aberta=${vereditos.aberta ? 'ok' : 'FALHOU'} tinta=${vereditos.tinta ? 'ok' : 'FALHOU'} reaberta=${vereditos.reaberta ? 'ok' : 'FALHOU'}`);

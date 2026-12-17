@@ -12,7 +12,6 @@
    Linux: xvfb-run -a node scripts/provar-tauri-nota-markdown.mjs ... */
 
 import {spawn} from 'node:child_process';
-import {createHash} from 'node:crypto';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -20,16 +19,15 @@ import {fileURLToPath} from 'node:url';
 import {ErroNomeadoCaptura, dimensoesPng} from './captura-cdp.mjs';
 import {localizarTauriDriver} from './capturar-tauri-webdriver.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
-import {DESCRITOR_TUTOR, SESSAO_TUTOR} from '../casca-real/tutor-fake.mjs';
+import {NOTA_MARKDOWN_SEMENTE, semearRuntimeNotaMarkdown} from './semente-estado-travado.mjs';
 
-const MARCADOR_SINTETICO = 'Curso Sintético Notas';
-const TITULO_DA_SEMENTE = 'Aula 1 — nota da matéria';
-const TEXTO_DA_SEMENTE = 'Funções contínuas, limites e o teorema do valor intermediário.';
+const MARCADOR_SINTETICO = NOTA_MARKDOWN_SEMENTE.marcador;
+const TITULO_DA_SEMENTE = NOTA_MARKDOWN_SEMENTE.titulo;
+const TEXTO_DA_SEMENTE = NOTA_MARKDOWN_SEMENTE.texto;
 const LINHA_NOVA = 'Linha nova gravada pela prova de janela.';
-const TITULO_NOVO = 'Nota nova: síntese';
 const NOME_NOVO = 'Nota nova- síntese.md';
-const CONTEUDO_NOVO = '# Nova nota sintética\n\nResumo para a prova de janela.\n';
-const CARTAO = 'card-11111111-2222-4333-8444-555555555555';
+const CONTEUDO_NOVO = NOTA_MARKDOWN_SEMENTE.conteudoNovo;
+const CARTAO = NOTA_MARKDOWN_SEMENTE.cartao;
 
 /** @param {string[]} argv @returns {{binario: string, tema: string, saida: string, porta: number}} */
 export function analisarArgumentosNota(argv) {
@@ -45,38 +43,6 @@ export function analisarArgumentosNota(argv) {
       `recebido ${JSON.stringify(argv)}; esperado --binario <app> --tema claro|escuro --saida <pasta> [--porta 4444]`);
   }
   return {binario: path.resolve(binario), tema, saida: path.resolve(saida), porta: Number(valor('--porta') || 4444)};
-}
-
-/** Semeia o runtime isolado com a matéria sintética e o tema. @param {string} dir @param {string} tema */
-function semearRuntime(dir, tema) {
-  const pastaCurso = path.join(dir, 'curso-notas');
-  const pastaNotas = path.join(pastaCurso, 'Notas');
-  mkdirSync(pastaNotas, {recursive: true});
-  const nota = path.join(pastaNotas, `${TITULO_DA_SEMENTE}.md`);
-  writeFileSync(nota, `# ${TITULO_DA_SEMENTE}\n\n${TEXTO_DA_SEMENTE}\n`);
-  writeFileSync(path.join(dir, 'config.json'), `${JSON.stringify({
-    vaultPath: '', runtimePath: dir, piPath: '', claudePath: '', xournalPath: '', opencodePath: '',
-    courses: [{id: 'curso-notas', name: MARCADOR_SINTETICO, path: pastaCurso, color: '#graphite'}], hiddenCourses: [],
-  })}\n`);
-  writeFileSync(path.join(dir, 'estado.json'), `${JSON.stringify({
-    theme: tema === 'escuro' ? 'dark' : 'light', chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
-  })}\n`);
-  conferirSementeSintetica(dir, MARCADOR_SINTETICO);
-  const estudo = path.join(dir, 'estudo');
-  mkdirSync(estudo, {recursive: true});
-  const sessao = {id: SESSAO_TUTOR, path: DESCRITOR_TUTOR, label: 'Conversa sintética de notas', engine: 'opencode', started: Date.now()};
-  writeFileSync(path.join(estudo, 'tutor-sessoes.json'), JSON.stringify({
-    counter: 1, current: sessao.id, sessions: [sessao], selecao: null, resumos: {},
-  }));
-  const cartao = {
-    schemaVersion: 1, id: CARTAO, kind: 'note', session: sessao.path, createdAt: sessao.started,
-    state: {$: 'NoteStatus.Pending'}, title: TITULO_NOVO, content: CONTEUDO_NOVO,
-  };
-  const chave = createHash('sha256').update(sessao.path).digest('hex').slice(0, 40);
-  writeFileSync(path.join(estudo, 'cards.json'), JSON.stringify({
-    sessions: {[chave]: {session: sessao.path, cards: [cartao]}},
-  }));
-  return nota;
 }
 
 /** Cliente WebDriver mínimo (fetch do Node 22). @param {number} porta */
@@ -110,7 +76,8 @@ async function esperar(condicao, oQue, ms = 20000) {
 async function principal(argv) {
   const args = analisarArgumentosNota(argv);
   const iso = criarBaseIsolada(`provar-tauri-nota-markdown-${args.tema}`);
-  const notaDaMateria = semearRuntime(iso.runtimeDir, args.tema);
+  const notaDaMateria = semearRuntimeNotaMarkdown({raiz: iso.runtimeDir, tema: args.tema, instanteMs: Date.now()});
+  conferirSementeSintetica(iso.runtimeDir, MARCADOR_SINTETICO);
   mkdirSync(args.saida, {recursive: true});
   const filho = lancarAppIsolado(iso, localizarTauriDriver(null), ['--port', String(args.porta)], {
     env: ambienteIsolado(iso, {
