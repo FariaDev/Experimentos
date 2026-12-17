@@ -49,7 +49,7 @@ test('tradutor: execução falhada vira desk_error não fatal + agent_settled is
   tradutor.abrirTurno('msg_u2');
   tradutor.receberSse('session.text.delta', {assistantMessageID: 'msg_a2', delta: 'Começou…'});
   tradutor.receberSse('session.execution.failed', {sessionID: 'ses_1', error: {message: 'boom'}});
-  assert.deepEqual(eventos.map((e) => e.type), ['agent_start', 'message_start', 'message_update', 'desk_error', 'message_end', 'agent_settled']);
+  assert.deepEqual(eventos.map((e) => e.type), ['agent_start', 'message_start', 'message_update', 'message_end', 'desk_error', 'agent_settled']);
   assert.equal(eventos.find((e) => e.type === 'desk_error').fatal, false);
   assert.equal(eventos.at(-1).isError, true);
 });
@@ -189,7 +189,10 @@ test('turno de verdade contra o fake servindo: prompt aceito, deltas KaTeX e set
 
 const comandosTutor = [];
 const estudo = new Map();
-let recusarPrompt = false;
+/** @type {number} 0 = aceita; status HTTP = recusa a resposta do prompt */
+let recusarPrompt = 0;
+/** @type {Map<string, (carga: any) => void>} */
+const eventosSseTutor = new Map();
 /* Primeiras respostas de GET /api/model vazias (serve aquecendo). */
 let catalogoVazioRestante = 0;
 const MODELOS_HTTP = {data: [
@@ -199,6 +202,7 @@ const MODELOS_HTTP = {data: [
 globalThis.window = globalThis;
 globalThis.__summaB7 = {ajudantes, nucleos};
 globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
+globalThis.__TAURI__ = {event: {listen: async (/** @type {string} */ canal, /** @type {(carga: any) => void} */ fn) => { eventosSseTutor.set(canal, fn); }}};
 globalThis.__TAURI_INTERNALS__ = {
   invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
     comandosTutor.push([comando, args]);
@@ -229,7 +233,7 @@ globalThis.__TAURI_INTERNALS__ = {
       if (metodo === 'GET' && rota === '/api/command') return {status: 200, payload: {data: [{name: 'init', description: 'guia'}]}};
       if (metodo === 'GET' && rota.includes('/message?')) return {status: 200, payload: {data: []}};
       if (metodo === 'POST' && rota.endsWith('/prompt')) {
-        if (recusarPrompt) return {status: 503, payload: null};
+        if (recusarPrompt) return {status: recusarPrompt, payload: null};
         return {status: 200, payload: {data: {type: 'user', id: args.corpo ? JSON.parse(args.corpo).id : 'msg_x'}}};
       }
       if (metodo === 'POST' && rota.endsWith('/model')) return {status: 204, payload: null};
@@ -242,11 +246,17 @@ globalThis.__TAURI_INTERNALS__ = {
 await import('../casca-real/shim-boot.mjs');
 const desk = globalThis.window.desk;
 
+/** @param {Record<string, unknown>} [dados] */
+function emitirSseTutorSettled(dados = {}) {
+  eventosSseTutor.get('casca-tutor-sse')?.({payload: {type: 'session.execution.succeeded', data: dados}});
+}
+
 test('init com tutor ligado anuncia o binário do fake e a sessão local', async () => {
   const dados = await desk.init();
   assert.equal(dados.detectedOpenCode, '/fake/opencode');
   assert.equal(dados.session, 'summa-nativo-b3');
-  assert.equal(dados.capabilities.modelSelection, true);
+  assert.equal(dados.capabilities.modelSelection, false);
+  assert.equal(dados.capabilities.effort, false);
   assert.equal(dados.visibleEngines[0], 'opencode');
   /* O rótulo inicial é a data/hora do host fiel ("DD/MM, HH:MM"), que o
      renderer mostra como "Sessão de <data, hora>" — sem "(fake B.3)" e sem
@@ -302,37 +312,62 @@ test('prompt aceito abre o turno no ouvinte onEvent e devolve streaming', async 
   const http = comandosTutor.find(([c, a]) => c === 'casca_tutor_http' && a.rota.endsWith('/prompt'));
   assert.ok(JSON.parse(http[1].corpo).text.includes('Explique.')); // B.8: texto vai dentro do prompt montado
   assert.ok(JSON.parse(http[1].corpo).text.includes('/tmp/x.pdf')); // B.8: refs do PDF entram de verdade no prompt
+  emitirSseTutorSettled();
 });
 
 test('estatísticas da matéria contam só o prompt aceito e não guardam seu texto', async () => {
-  const filtro = {period: 'all', courseId: 'curso-b1'};
-  const antes = (await desk.studyStatsSummary(filtro)).totals.prompts;
-  const prompt = {
-    text: 'Pergunta sintética privada.', attemptId: 'pergunta-stats', model: 'opencode/deepseek-v4.1-flash-free',
-    images: [{capturedAt: 1, exercise: '  Lista 2 · Q3  '}],
-  };
-
-  recusarPrompt = true;
+  /* O modelo das estatísticas vem do descritor da conversa na 1.5.3
+     (`tutor-prompt-host.cjs:125`), não do corpo do prompt, que não leva
+     `model` (`opencode-adapter.cjs:396`). */
+  const lojaAntes = estudo.get('tutor-sessoes.json');
+  const lojaStats = JSON.parse(lojaAntes || '{}');
+  const sessaoStats = (lojaStats.sessions || []).find((s) => s.id === lojaStats.current);
+  assert.ok(sessaoStats, 'sessão corrente na loja para o modelo do descritor');
+  sessaoStats.model = 'opencode/deepseek-v4.1-flash-free';
+  estudo.set('tutor-sessoes.json', JSON.stringify(lojaStats));
   try {
-    assert.equal((await desk.prompt(prompt)).sent, false);
-    assert.equal((await desk.studyStatsSummary(filtro)).totals.prompts, antes);
+    const filtro = {period: 'all', courseId: 'curso-b1'};
+    const antes = (await desk.studyStatsSummary(filtro)).totals.prompts;
+    const prompt = {
+      text: 'Pergunta sintética privada.', attemptId: 'pergunta-stats',
+      images: [{capturedAt: 1, exercise: '  Lista 2 · Q3  '}],
+    };
+
+    recusarPrompt = 409;
+    try {
+      assert.equal((await desk.prompt(prompt)).sent, false);
+      assert.equal((await desk.studyStatsSummary(filtro)).totals.prompts, antes);
+    } finally {
+      recusarPrompt = 0;
+    }
+
+    assert.equal((await desk.prompt(prompt)).streaming, true);
+    assert.equal((await desk.studyStatsSummary(filtro)).totals.prompts, antes + 1);
+    const persistido = estudo.get('study-stats.json');
+    const registro = JSON.parse(persistido).prompts.at(-1);
+    assert.equal(registro.courseId, filtro.courseId);
+    assert.equal(registro.engine, 'opencode');
+    assert.equal(registro.model, 'opencode/deepseek-v4.1-flash-free');
+    assert.equal(registro.attempt, 1);
+    assert.equal(registro.exercise, 'Lista 2 · Q3');
+    assert.ok(!persistido.includes(prompt.text));
+    /* O host gera `id: crypto.randomUUID()` novo a cada aceite
+       (`tutor-prompt-host.cjs:125`); `attemptId` só serve ao Parar
+       (`service.cjs:427-440`). O dedupe é por `id`
+       (`statistics.cjs:277-279,407-408`), então o mesmo attemptId reenviado
+       ganha outro id e volta a contar. */
+    assert.match(registro.id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    assert.notEqual(registro.id, prompt.attemptId);
+
+    emitirSseTutorSettled();
+    assert.equal((await desk.prompt(prompt)).streaming, true);
+    assert.equal((await desk.studyStatsSummary(filtro)).totals.prompts, antes + 2);
+    const segundo = JSON.parse(estudo.get('study-stats.json')).prompts.at(-1);
+    assert.notEqual(segundo.id, registro.id);
+    emitirSseTutorSettled();
   } finally {
-    recusarPrompt = false;
+    estudo.set('tutor-sessoes.json', lojaAntes);
   }
-
-  assert.equal((await desk.prompt(prompt)).streaming, true);
-  assert.equal((await desk.studyStatsSummary(filtro)).totals.prompts, antes + 1);
-  const persistido = estudo.get('study-stats.json');
-  const registro = JSON.parse(persistido).prompts.at(-1);
-  assert.equal(registro.courseId, filtro.courseId);
-  assert.equal(registro.engine, 'opencode');
-  assert.equal(registro.model, prompt.model);
-  assert.equal(registro.attempt, 1);
-  assert.equal(registro.exercise, 'Lista 2 · Q3');
-  assert.ok(!persistido.includes(prompt.text));
-
-  assert.equal((await desk.prompt(prompt)).streaming, true);
-  assert.equal((await desk.studyStatsSummary(filtro)).totals.prompts, antes + 1);
 });
 
 test('status e provedores têm formato completo (nunca undefined para o renderer)', async () => {
@@ -394,25 +429,35 @@ test('tutor real sem o fake sobe para listar provedores, envia id e modelo nativ
       chamadas.findIndex(([, a]) => a?.rota === '/api/integration'));
     await real.settings({model: 'openai/modelo-local'});
     assert.equal(JSON.parse(lojaReal).current, primeiraSessao);
+    const trocaModelo = comandosTutor.slice(inicio).filter(([c, a]) => c === 'casca_tutor_http'
+      && a.metodo === 'POST' && a.rota === `/api/session/${primeiraSessao}/model`).at(-1);
+    assert.ok(trocaModelo, 'modelo aplicado por POST /api/session/<ses>/model (opencode-adapter-controls.mts:178-181)');
+    assert.equal(JSON.parse(trocaModelo[1].corpo).model.id, 'modelo-local');
     const comecoPrompt = comandosTutor.length;
-    assert.equal((await real.prompt({attemptId: 'tentativa-ui', text: 'Teste sintético', model: 'modelo-local'})).streaming, true);
+    assert.equal((await real.prompt({attemptId: 'tentativa-ui', text: 'Teste sintético'})).streaming, true);
     const prompt = comandosTutor.slice(comecoPrompt).find(([c, a]) => c === 'casca_tutor_http' && a.rota.endsWith('/prompt'));
     const corpo = JSON.parse(prompt[1].corpo);
     assert.equal(prompt[1].rota, `/api/session/${primeiraSessao}/prompt`);
     assert.match(corpo.id, /^msg_[a-f0-9]{12}[A-Za-z0-9]{14}$/);
-    assert.equal(corpo.model, 'openai/modelo-local');
+    /* A 1.5.3 monta o corpo do prompt sem `model` (opencode-adapter.cjs:396):
+       o modelo foi por POST /model (acima) e vai na criação (abaixo). */
+    assert.equal(Object.hasOwn(corpo, 'model'), false, 'corpo do /prompt sem model (opencode-adapter.cjs:396)');
     await real.abort('tentativa-ui');
     assert.ok(comandosTutor.slice(comecoPrompt).some(([, a]) => a?.metodo === 'POST' && a.rota.endsWith('/interrupt')));
     const nova = await real.newSession();
     assert.equal(nova.session, 'tutor/ses_abc0123456SegundaSessao');
     assert.equal(criacoes.length, 2);
     assert.ok(criacoes.every((pedido) => pedido.title === 'Summa'), 'título da sessão no servidor = opencode.session.title da fiel ("Summa")');
+    /* A criação da sessão leva o modelo escolhido como ref `{providerID, id}`
+       na 1.5.3 (opencode-adapter.cjs:204-205); a primeira nasceu antes da escolha. */
+    assert.equal(Object.hasOwn(criacoes[0], 'model'), false);
+    assert.deepEqual(criacoes[1].model, {providerID: 'openai', id: 'modelo-local'});
   } finally {
     globalThis.__TAURI_INTERNALS__.invoke = invokeFake;
   }
 });
 
-test('tutor real não envia turno nem troca de conversa antes de gravar a sessão nova', async () => {
+test('tutor real só loga a falha ao gravar a sessão nova e segue sem recusar o prompt', async () => {
   const anterior = globalThis.__TAURI_INTERNALS__.invoke;
   let gravacaoFalha = true;
   let loja = '';
@@ -439,15 +484,31 @@ test('tutor real não envia turno nem troca de conversa antes de gravar a sessã
     await import('../casca-real/shim-boot.mjs?real-falha-indice');
     const real = globalThis.window.desk;
     await real.init();
-    const erro = /Não foi possível salvar a nova conversa/;
-    await assert.rejects(real.prompt({text: 'não enviar'}), erro);
-    await assert.rejects(real.newSession(), erro);
-    assert.deepEqual(prompts, []);
+    /* A 1.5.3 só loga a falha da gravação da sessão nova e segue
+       (opencode-session-record.mts:8-10,42-58; opencode-adapter.cjs:385-400;
+       tutor-prompt-host.cjs:168-171): o prompt não recusa com
+       "Não foi possível salvar a nova conversa". */
+    assert.equal((await real.prompt({text: 'enviar com falha'})).streaming, true);
+    assert.deepEqual(prompts, ['/api/session/ses_servidor1/prompt']);
     assert.equal(loja, '');
+    const falhasNoPrompt = globalThis.window.__deskChamadasBoot.filter((linha) => linha.includes('tutorSessoes.gravar')).length;
+    assert.ok(falhasNoPrompt >= 1, 'falha da loja de sessões fica no log nomeado, não no retorno do prompt');
+    /* A ordem do host fiel continua: grava o descritor antes de trocar a
+       conversa (session-library-host.cjs:116-119; conversations.cjs:230-276);
+       a falha só loga e o newSession também segue. */
+    const nova = await real.newSession();
+    assert.equal(nova.session, 'tutor/ses_servidor2');
+    assert.equal(loja, '');
+    assert.equal(globalThis.window.__deskChamadasBoot.filter((linha) => linha.includes('tutorSessoes.gravar')).length, falhasNoPrompt + 1,
+      'newSession tentou gravar o descritor antes de trocar a conversa');
+    assert.deepEqual(prompts, ['/api/session/ses_servidor1/prompt']);
     gravacaoFalha = false;
+    /* Com o bloco 3 do tutor o turno aceito fica aberto até o settled do SSE
+       e o próximo envio seria recusado como ocupado; fecha o turno antes. */
+    emitirSseTutorSettled();
     assert.equal((await real.prompt({text: 'agora enviar'})).streaming, true);
     assert.equal(JSON.parse(loja).current, 'ses_servidor3');
-    assert.deepEqual(prompts, ['/api/session/ses_servidor3/prompt']);
+    assert.deepEqual(prompts, ['/api/session/ses_servidor1/prompt', '/api/session/ses_servidor3/prompt']);
   } finally {
     globalThis.__TAURI_INTERNALS__.invoke = anterior;
   }

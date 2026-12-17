@@ -10,11 +10,12 @@
    isola nas provas — comandos casca_* no Rust); o PDF
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
+import {CSS_LINE_HEIGHT_NORMAL} from './line-height-normal-gerado.mjs';
 import {TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, proximoPassoRolagem} from './apoio-shim.mjs';
 import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
 import {aplicarCorrecoesModelosRolagem, medirTextoLinhasModelos} from './modelos-rolagem-shim.mjs';
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, usoDeContexto} from './tutor-fake.mjs';
-import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO} from './tutor-falhas.mjs';
+import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO, criarRecuperacaoModelo, erroDeTransporteTutor} from './tutor-falhas.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
 /* B.11 fatia 19: sessões e materiais da aba Livre (espelho dos hosts
@@ -125,9 +126,9 @@ function registrarChamada(nome, detalhe) {
   void invoke('registrar_log', {mensagem: `SUMMA_CASCA ${linha}`}).catch(() => {});
 }
 
-/** Chamada real do B.2: mesmo destino do stub, prefixo REAL para o log separar. @param {string} nome @param {unknown} detalhe */
-function registrarReal(nome, detalhe) {
-  const linha = `REAL desk.${nome} ${detalhe === undefined ? '' : JSON.stringify(detalhe)?.slice(0, 160) ?? ''}`;
+/** Chamada real do B.2: mesmo destino do stub, prefixo REAL para o log separar. @param {string} nome @param {unknown} detalhe @param {number} [limite] */
+function registrarReal(nome, detalhe, limite = 160) {
+  const linha = `REAL desk.${nome} ${detalhe === undefined ? '' : JSON.stringify(detalhe)?.slice(0, limite) ?? ''}`;
   if (!chamadas.includes(linha)) chamadas.push(linha);
   console.info(`[casca-b2] ${linha}`);
   void invoke('registrar_log', {mensagem: `SUMMA_CASCA ${linha}`}).catch(() => {});
@@ -578,6 +579,9 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     ];
   }
   const tutor = fatosTutor.ligado;
+  /* Sem bridge/controlsSnapshot no init a fiel usa `opencodeCaps()`
+     (`service.cjs:28`, `agentcaps.core.js:14-21`): nada de modelSelection. */
+  const capsTutor = tutor ? capacidadesTutor(false, false) : null;
   const nomeAbaLivre = idioma === 'en' ? 'Free' : 'Livre';
   const dadosIniciais19 = {
     library: pdfPartida ? [{name: nomeDoPdf(pdfPartida), path: pdfPartida, folder: ''}] : [],
@@ -589,10 +593,11 @@ function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: fal
     session: tutor ? DESCRITOR_TUTOR : '',
     sessions: tutor ? [sessaoDoTutor()] : [],
     engine: 'opencode',
-    capabilities: tutor ? capacidadesTutor(true) : null,
+    caps: capsTutor,
+    capabilities: capsTutor,
     conversationStatus: tutor ? {uncertain: false, invalid: false} : null,
-    detectedOpenCode: tutor ? fatosTutor.binario : '',
-    detectedOpenCodeOldVersion: fatosTutor.versaoAntiga, visibleEngines: tutor ? ['opencode'] : null,
+    detectedOpenCode: tutor && !fatosTutor.versaoAntiga ? fatosTutor.binario : '',
+    detectedOpenCodeOldVersion: fatosTutor.versaoAntiga || '', visibleEngines: ['opencode'],
     messages: [], cards: [], pending: null, resume: null, bookmarks: [], review: [],
     config, preferred: pdfPartida ? [pdfPartida, null] : [null, null], needsSetup: false,
     // B.11 Ambitus (D27): a captura de janela existe no macOS pelo mundo
@@ -648,6 +653,19 @@ function tutorLigado() {
 function fatosDoTutor() {
   return {ligado: tutorLigado(), binario: String(configCasca?.tutorBinario || ''),
     versaoAntiga: configCasca?.tutorVersaoAntiga || ''};
+}
+
+/* Ocupação do tutor compartilhada entre `apoio-shim` (envio/health) e
+   `settings` (`_busy` fiel de `service.cjs:280`: envios, `_configuring`,
+   turno aberto e compactação manual armada). */
+const estadoEnviosTutor = {emCurso: 0};
+let configuracoesTutorEmCurso = 0;
+/** @type {Set<string>} conversas com entrega incerta (ponte/`live.bridge.uncertain` fiel) */
+const conversasComEntregaIncertaTutor = new Set();
+
+/** @returns {string} caminho da conversa corrente (chave da loja/descritor) */
+function caminhoConversaAtualTutor() {
+  return String(sessaoAtualVar.path || DESCRITOR_TUTOR);
 }
 
 /** A sessão corrente do tutor (B.8: a loja `tutor-sessoes.json` manda; o
@@ -734,10 +752,63 @@ function emitirParaOuvintes(evento) {
   for (const fn of ouvintes.onEvent || []) {
     try { fn(evento); } catch { /* ouvinte do renderer não derruba o turno */ }
   }
+  if (evento.type === 'agent_settled' && evento.uncertain === true) {
+    void marcarConversaIncertaTutor();
+  }
   if (evento.type === 'agent_start' || evento.type === 'agent_settled') {
     registrarReal('eventoTutor', `${evento.type} runId=${String(evento.runId || '')}`);
   }
 }
+
+/* Recusa de modelo no turno (#528/#551): a escolha salva cai no padrão do
+   servidor e a conversa recebe a marca com a frase curta — o mesmo caminho
+   do `recoverModelChoice` fiel, com as épocas/guardas de corrida em
+   `criarRecuperacaoModelo` (`opencode-adapter-controls.mts`). */
+const recuperacaoModeloTutor = criarRecuperacaoModelo({
+  lerSelecao: () => (selecaoTutor?.provider
+    ? {model: `${selecaoTutor.provider}/${selecaoTutor.id}`, effort: selecaoTutor.effort || null, name: selecaoTutor.name}
+    : null),
+  buscarPadrao: async () => {
+    const resposta = await tutorHttp('GET', '/api/model/default').catch(() => null);
+    const dado = resposta?.status === 200 && resposta.payload?.data && typeof resposta.payload.data === 'object'
+      ? resposta.payload.data : null;
+    const providerID = dado && typeof dado.providerID === 'string' ? dado.providerID : '';
+    const id = dado && typeof dado.id === 'string' ? dado.id : '';
+    if (!providerID || !id) return null;
+    return {model: `${providerID}/${id}`, effort: null, name: typeof dado.name === 'string' && dado.name ? dado.name : id};
+  },
+  aplicarNaSessao: async (modelo) => {
+    const corte = modelo.indexOf('/');
+    const ref = {providerID: modelo.slice(0, corte), id: modelo.slice(corte + 1)};
+    const troca = await tutorHttp('POST', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/model`, {model: ref}).catch(() => null);
+    return !!troca && troca.status >= 200 && troca.status < 300;
+  },
+  definirSelecao: async (selecao) => {
+    if (!selecao?.model) { await definirSelecaoTutor(null); return; }
+    const corte = selecao.model.indexOf('/');
+    await definirSelecaoTutor({
+      provider: selecao.model.slice(0, corte), id: selecao.model.slice(corte + 1),
+      name: selecao.name || selecao.model.slice(corte + 1), effort: selecao.effort || null,
+    });
+  },
+  avisar: ({turnKey, aplicado}) => {
+    const atual = selecaoTutor;
+    emitirParaOuvintes({
+      type: 'desk_warn',
+      conversationId: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
+      runId: String(turnKey || ''),
+      code: 'OPENCODE_MODEL_UNAVAILABLE',
+      message: aplicado ? MSG_MODELO_TROCADO : MSG_MODELO_ESCOLHA,
+      turnId: String(turnKey || ''),
+      turnKey: String(turnKey || ''),
+      applied: aplicado,
+      model: atual ? {provider: atual.provider, id: atual.id, name: atual.name} : null,
+      thinkingLevel: atual?.effort || 'default',
+      selection: atual ? {model: `${atual.provider}/${atual.id}`, effort: atual.effort || null} : null,
+    });
+  },
+  logar: (linha) => registrarReal('opencode', linha, 440),
+});
 
 const tradutorTutor = criarTradutorTutor({
   emitir: emitirParaOuvintes,
@@ -762,45 +833,10 @@ const tradutorTutor = criarTradutorTutor({
   /* Recusa de modelo no turno (#528/#551): a escolha salva cai no padrão do
      servidor e a conversa recebe a marca com a frase curta — o mesmo caminho
      do `recoverModelChoice` fiel. */
-  aoRecusarModelo: (info) => { void recuperarModeloRecusado(info); },
+  aoRecusarModelo: (info) => { void recuperacaoModeloTutor.recuperar(info); },
+  aoAbrirTurno: (turno) => { recuperacaoModeloTutor.abrirTurno(turno); },
+  aoRegistrarLog: (linha) => { registrarReal('opencode', linha, 440); },
 });
-
-/** Recusa de modelo no turno: aplica o padrão do servidor e avisa a janela.
- *  @param {{turnKey?: string, model?: string}} info */
-async function recuperarModeloRecusado(info) {
-  const recusado = String(info?.model || (selecaoTutor?.provider ? `${selecaoTutor.provider}/${selecaoTutor.id}` : ''));
-  if (!recusado) return;
-  const resposta = await tutorHttp('GET', '/api/model/default').catch(() => null);
-  const dado = resposta?.status === 200 && resposta.payload?.data && typeof resposta.payload.data === 'object'
-    ? resposta.payload.data : null;
-  const fallback = dado && typeof dado.providerID === 'string' && dado.providerID && typeof dado.id === 'string' && dado.id
-    ? `${dado.providerID}/${dado.id}` : '';
-  let aplicado = false;
-  if (fallback && fallback !== recusado) {
-    const corte = fallback.indexOf('/');
-    const ref = {providerID: fallback.slice(0, corte), id: fallback.slice(corte + 1)};
-    const troca = await tutorHttp('POST', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/model`, {model: ref}).catch(() => null);
-    if (troca && troca.status >= 200 && troca.status < 300) {
-      aplicado = true;
-      const nome = typeof dado?.name === 'string' && dado.name ? dado.name : ref.id;
-      await definirSelecaoTutor({provider: ref.providerID, id: ref.id, name: nome, effort: null});
-    }
-  }
-  const atual = selecaoTutor;
-  emitirParaOuvintes({
-    type: 'desk_warn',
-    conversationId: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
-    runId: String(info?.turnKey || ''),
-    code: 'OPENCODE_MODEL_UNAVAILABLE',
-    message: aplicado ? MSG_MODELO_TROCADO : MSG_MODELO_ESCOLHA,
-    turnId: String(info?.turnKey || ''),
-    turnKey: String(info?.turnKey || ''),
-    applied: aplicado,
-    model: atual ? {provider: atual.provider, id: atual.id, name: atual.name} : null,
-    thinkingLevel: atual?.effort || 'default',
-    selection: atual ? {model: `${atual.provider}/${atual.id}`, effort: atual.effort || null} : null,
-  });
-}
 
 /* B.11 fatia 5: o lateral e a passividade são montados depois do transporte
    (o roteador do SSE lê a referência tardia). */
@@ -836,7 +872,7 @@ async function garantirTutor() {
 }
 
 /* O religamento real da ponte ociosa (criarReligadorPonteTutor em
-   apoio-shim.mjs): ocupado = turno ou compactação em curso no tradutor
+   apoio-shim.mjs): ocupado = turno ou compactação manual armada no tradutor
    principal; a parada é o comando Rust que mata o fake e o fluxo SSE,
    e o tradutor fecha o lado dele — a próxima conexão do renderer sobe
    tudo de novo pelo `garantirTutor` embrulhado. */
@@ -878,9 +914,13 @@ async function tutorHttp(metodo, rota, corpo) {
     const dados = /** @type {Record<string, unknown>} */ (corpo);
     corpo = {...dados, id: idMensagemDoServe(dados.id)};
   }
-  return await invoke('casca_tutor_http', {
-    metodo, rota, corpo: corpo === undefined ? null : JSON.stringify(corpo),
-  });
+  try {
+    return await invoke('casca_tutor_http', {
+      metodo, rota, corpo: corpo === undefined ? null : JSON.stringify(corpo),
+    });
+  } catch (erro) {
+    throw erroDeTransporteTutor(erro);
+  }
 }
 
 /* ----- B.11 fatia 5: chat lateral + passividade ----- */
@@ -1191,8 +1231,16 @@ async function definirSelecaoTutor(selecao) {
       loja = typeof texto === 'string' && texto ? JSON.parse(texto) : null;
     } catch { loja = null; }
     if (!loja || typeof loja !== 'object') loja = {counter: 0, current: '', sessions: [], resumos: {}};
-    loja.selecao = selecao?.provider ? `${selecao.provider}/${selecao.id}` : null;
+    const chave = selecao?.provider ? `${selecao.provider}/${selecao.id}` : null;
+    loja.selecao = chave;
     if (selecao?.effort) loja.esforco = selecao.effort;
+    /* O `persistSelection` fiel grava a escolha no descritor da conversa
+       corrente (`opencode-adapter-controls.mts:227`; `native-persistence.cjs:55-57`). */
+    if (Array.isArray(loja.sessions)) {
+      const atual = loja.sessions.find((/** @type {any} */ s) => s && s.id === loja.current);
+      if (atual) atual.model = chave || '';
+    }
+    sessaoAtualVar = {...sessaoAtualVar, model: chave || ''};
     await invoke('casca_estudo_gravar', {nome: 'tutor-sessoes.json', texto: JSON.stringify(loja)});
   } catch { /* a seleção vale na sessão mesmo sem persistir */ }
 }
@@ -1263,13 +1311,101 @@ async function usoTutor() {
   }
 }
 
-/** @param {Array<Record<string, any>>} modelos metadados engine/caps do payload */
-function metaTutor(modelos) {
+/** Lê a loja/descritor sem esconder corrupção: `existe` separa boot virgem
+ *  de arquivo presente e inválido. @returns {Promise<{existe: boolean, valida: boolean, loja: Record<string, any> | null}>} */
+async function lerLojaSessoesBrutaTutor() {
+  try {
+    const texto = await invoke('casca_estudo_ler', {nome: 'tutor-sessoes.json'});
+    if (texto === null || texto === undefined || texto === '') return {existe: false, valida: true, loja: null};
+    if (typeof texto !== 'string') return {existe: true, valida: false, loja: null};
+    let loja;
+    try { loja = JSON.parse(texto); } catch { return {existe: true, valida: false, loja: null}; }
+    if (!loja || typeof loja !== 'object' || Array.isArray(loja)) return {existe: true, valida: false, loja: null};
+    if (loja.sessions !== undefined && !Array.isArray(loja.sessions)) return {existe: true, valida: false, loja: null};
+    return {existe: true, valida: true, loja};
+  } catch {
+    return {existe: true, valida: false, loja: null};
+  }
+}
+
+/** Marca incerteza na conversa corrente só em memória
+ *  (`conversasComEntregaIncertaTutor`). A fiel 1.5.3 persiste
+ *  `delivery.status='uncertain'` no descritor
+ *  (`desk/src/agents/native-persistence.cjs:49-50` ->
+ *  `conversations.writeTurnMetadata`, sidecar `.turn` /
+ *  `runtime/conversations/opencode-<uuid>.json`; lido em
+ *  `desk/opencode-tutor-host.cjs:159` e `desk/tutor-engine-host.cjs:209`).
+ *  Nesta branch ainda não há gravação de descritor (chega com a cadeia B,
+ *  `conversa-loja-fiel`): a regra do Duet veda escrita nova em
+ *  `tutor-sessoes.json`. Lacuna: a marca se perde entre reaberturas do app
+ *  até a B entrar. */
+function marcarConversaIncertaTutor(alvo = caminhoConversaAtualTutor()) {
+  const caminho = String(alvo || DESCRITOR_TUTOR);
+  conversasComEntregaIncertaTutor.add(caminho);
+}
+
+/** `conversationStatus` fiel (`tutor-engine-host.cjs:209`): `uncertain` do
+ *  descritor/ponte e `invalid: !record` (loja sem a sessão corrente válida). */
+async function estadoConversacaoTutor() {
+  const bruto = await lerLojaSessoesBrutaTutor();
+  let valida = true;
+  let entrada = null;
+  if (bruto.existe) {
+    if (!bruto.valida) valida = false;
+    else {
+      const loja = bruto.loja || {};
+      const atual = typeof loja.current === 'string' ? loja.current : '';
+      if (atual) {
+        const achada = Array.isArray(loja.sessions) ? loja.sessions.find((/** @type {any} */ item) => item && item.id === atual) : null;
+        if (!achada || typeof achada.path !== 'string' || !achada.path) valida = false;
+        else entrada = achada;
+      } else if (Array.isArray(loja.sessions) && loja.sessions.length > 0) {
+        valida = false;
+      }
+    }
+  }
+  const caminho = caminhoConversaAtualTutor();
+  const incerta = conversasComEntregaIncertaTutor.has(caminho)
+    || (entrada !== null && (entrada.delivery?.status === 'uncertain' || conversasComEntregaIncertaTutor.has(String(entrada.path || ''))));
+  return {uncertain: incerta, invalid: !valida};
+}
+
+/** `live.bridge.uncertain`/descritor incerto para recusar envio como a fiel. */
+async function entregaIncertaNaConversaAtualTutor() {
+  return (await estadoConversacaoTutor()).uncertain === true;
+}
+
+/** Cartões públicos da conversa corrente (`cardHost.list(live.session)` fiel). */
+async function cartoesDaConversaTutor() {
+  try {
+    const cartao = obterCartaoB7();
+    const lista = typeof cartao?.metodos?.cardList === 'function' ? await cartao.metodos.cardList() : [];
+    return Array.isArray(lista) ? lista : [];
+  } catch { return []; }
+}
+
+/** Metadados de `conversationData({messages:false})` como a fiel
+ *  (`tutor-engine-host.cjs:209`, `service.cjs:30-34`): `caps` alias de
+ *  `capabilities`, `detectedOpenCodeOldVersion` dos fatos, `visibleEngines`,
+ *  `cards` resolvidos e `conversationStatus` dinâmico. */
+async function metaTutor(modelos) {
+  const versaoAntiga = String(configCasca?.tutorVersaoAntiga || '');
+  /* `agentMetadata(kind, controlsSnapshot)` fiel (`service.cjs:25-34`,
+     `tutor-engine-host.cjs:209`): com catálogo lido o snapshot liga
+     `modelSelection`; `effort` só quando há níveis do modelo escolhido
+     (`opencode-controls.cjs:155-159`, `agentcaps.core.js:14-30`). */
+  const temModelos = Array.isArray(modelos) && modelos.length > 0;
+  const caps = capacidadesTutor(temModelos && niveisTutor(modelos).length > 0, temModelos);
+  const [conversationStatus, cards] = await Promise.all([estadoConversacaoTutor(), cartoesDaConversaTutor()]);
   return {
     engine: 'opencode',
-    capabilities: capacidadesTutor(niveisTutor(modelos).length > 0),
-    detectedOpenCode: String(configCasca?.tutorBinario || ''),
-    conversationStatus: {uncertain: false, invalid: false},
+    caps,
+    capabilities: caps,
+    conversationStatus,
+    detectedOpenCode: versaoAntiga ? '' : String(configCasca?.tutorBinario || ''),
+    detectedOpenCodeOldVersion: versaoAntiga,
+    visibleEngines: ['opencode'],
+    cards,
   };
 }
 
@@ -1989,6 +2125,31 @@ function aplicarEstiloConfigLineHeight() {
   registrarReal('configLineHeight', 'override de line-height das Configurações aplicado (24px/18.5px/16px, legend fit-content)');
 }
 
+/** `line-height: normal` por fonte × tamanho (fatia line-height-normal-fiel,
+ *  gerador 17/12): medido por fonte × tamanho nos dois motores (sonda da
+ *  fatia no branch `t3/sobre-par`, `capturas-line-height-normal/fiel.json` ×
+ *  `porte-webkit.json`): o Chromium arredonda asc e desc cada um para o meio
+ *  px mais próximo e soma, o WebKit para o inteiro — Plex Sans/Mono 12px
+ *  resolve `normal` em 16px na fiel × 15px no porte, 11px em 14,5px × 14px,
+ *  14px em 18,5px × 18px, 15px em 19,5px × 19px, e 13px em 17px nos dois
+ *  (sem regra). O CSS vem de `scripts/gerar-line-height-normal.mjs`:
+ *  lê `casca-real/src/**\/*.css` (cópia fiel 1.5.3), resolve font-size
+ *  literal/`--fs-*` e emite `line-height` só nas regras cuja cascata fiel
+ *  fica em `normal` (sem `line-height` próprio nem herdado de ancestral) e
+ *  só nos tamanhos em que fiel ≠ WebKit — o bloco do Sobre agora sai do
+ *  gerador junto com as demais telas; KaTeX e regras com `line-height`
+ *  explícito ficam fora. Heurística e lacunas na seção "Gerador 17/12" do
+ *  RESULTADO-LINE-HEIGHT-NORMAL-FIEL.md. */
+function aplicarEstiloLineHeightNormal() {
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById('shim-line-height-normal')) return;
+  const estilo = document.createElement('style');
+  estilo.id = 'shim-line-height-normal';
+  estilo.textContent = CSS_LINE_HEIGHT_NORMAL;
+  document.head.appendChild(estilo);
+  registrarReal('lineHeightNormal', 'override de line-height normal por fonte × tamanho aplicado (CSS gerado das folhas fiéis e da tabela medida)');
+}
+
 /** Largura do corpo rolável das Configurações (fatia
  *  config-scroll-dx, 15/12): com a seção rolando, o respiro da
  *  barra clássica difere por motor — medido na config-g4-layout,
@@ -2091,14 +2252,13 @@ async function dadosLegadosB1(/** @type {Record<string, any>} */ estadoSalvo) {
 /** A meta do tutor fake sobre os dados montados (o que o `init` antigo fazia). */
 async function comMetaTutorB6(/** @type {any} */ dados) {
   if (!tutorLigado()) return dados;
+  const session = typeof dados.session === 'string' && dados.session ? dados.session : DESCRITOR_TUTOR;
+  const sessions = Array.isArray(dados.sessions) && dados.sessions.length ? dados.sessions : [sessaoDoTutor()];
   return {
     ...dados,
-    session: DESCRITOR_TUTOR,
-    sessions: [sessaoDoTutor()],
-    capabilities: capacidadesTutor(true),
-    conversationStatus: {uncertain: false, invalid: false},
-    detectedOpenCode: fatosDoTutor().binario,
-    visibleEngines: ['opencode'],
+    session,
+    sessions,
+    ...(await metaTutor([])),
   };
 }
 
@@ -4255,6 +4415,7 @@ const deskReal = {
       aplicarEstiloPaletaLineHeight();
       aplicarAjusteLarguraPaleta();
       aplicarEstiloConfigLineHeight();
+      aplicarEstiloLineHeightNormal();
       aplicarAjusteLarguraCorpoConfig();
       aplicarEstiloTutorBolhas();
       aplicarCorrecoesModelosRolagem(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
@@ -4374,17 +4535,17 @@ const deskReal = {
       windowCaptureAvailable: configCasca?.capturarDisponivel === true,
       ambitusLinked: ponteAmbitus.linked(), platform: plataformaAtual(),
       needsSetup: false, deskVersion: dados.deskVersion, usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */
-      engine: 'opencode', detectedOpenCode: '', session: '', sessions: [],
+      engine: 'opencode', caps: null, capabilities: null, conversationStatus: null,
+      detectedOpenCode: '', detectedOpenCodeOldVersion: String(configCasca?.tutorVersaoAntiga || ''),
+      visibleEngines: ['opencode'], cards: await cartoesDaConversaTutor(), session: '', sessions: [],
     };
     if (!tutorLigado()) return base;
     /* B.3: os fatos do motor no mesmo payload do `conversationData` real. */
     const modelos = await lerCatalogoTutor().catch(() => []);
     await selecaoCorrenteTutor(modelos).catch(() => null);
     return {
-      ...base, ...metaTutor(modelos),
-      detectedOpenCode: String(configCasca?.tutorBinario || ''),
+      ...base, ...(await metaTutor(modelos)),
       session: DESCRITOR_TUTOR, sessions: [sessaoDoTutor()],
-      visibleEngines: ['opencode'],
     };
   },
   settings: async (/** @type {any} */ change) => {
@@ -4392,23 +4553,54 @@ const deskReal = {
       registrarChamada('settings', 'tutor desligado');
       throw new Error(TEXTO_OPENCODE_AUSENTE);
     }
+    const mudanca = change && typeof change === 'object' ? change : {};
+    const temModelo = Object.prototype.hasOwnProperty.call(mudanca, 'model');
+    const temNivel = Object.prototype.hasOwnProperty.call(mudanca, 'level');
     registrarReal('settings', change && Object.keys(change).length ? Object.keys(change) : '(refresh)');
     await garantirTutor();
+    /* `pi-settings` fiel (`tutor-session-ipc.cjs:141-155`): `isRunning` cobre
+       envio em voo, `_configuring`, turno aberto e compactação manual;
+       ocupado recusa com `err.model.busy` antes de tocar em qualquer controle. */
+    const ocupadoAgora = estadoEnviosTutor.emCurso > 0
+      || tradutorTutor.ocupado()
+      || (typeof tradutorTutor.compactando === 'function' && tradutorTutor.compactando() === true)
+      || configuracoesTutorEmCurso > 0;
+    if (ocupadoAgora) throw Error(mensagemTutor('err.model.busy'));
+    /* `tutor-session-ipc.cjs:145` fiel: entrega incerta recusa troca de
+       modelo/esforço com `err.model.uncertain`; o refresh `{}` segue para
+       `initialize_controls`, que `service.cjs:330` recusa com waitTurn. */
+    if (await entregaIncertaNaConversaAtualTutor()) {
+      throw Error(mensagemTutor(temModelo || temNivel ? 'err.model.uncertain' : 'opencode.svc.waitTurn'));
+    }
     if (configCasca?.tutorReal === true && sessaoAtualVar.id === SESSAO_TUTOR) {
       await deskReal.connect();
     } else {
       await tutorHttp('POST', '/api/session', {id: sessaoAtualVar.id}).catch(() => null);
     }
-    const mudanca = change && typeof change === 'object' ? change : {};
-    const temModelo = Object.prototype.hasOwnProperty.call(mudanca, 'model');
-    const temNivel = Object.prototype.hasOwnProperty.call(mudanca, 'level');
     /* `openCodeSettings` fiel: abrir/atualizar o seletor (mudança vazia) pede
        `initialize_controls({refresh:true})`; uma troca de modelo/esforço usa
        o catálogo corrente sem reler (`set_controls` confere contra ele). */
-    if (!temModelo && !temNivel) await carregarCatalogoTutor({forcar: true});
-    const modelos0 = await lerCatalogoTutor();
-    const atual = await selecaoCorrenteTutor(modelos0);
-    if (temModelo || temNivel) {
+    if (!temModelo && !temNivel) {
+      await carregarCatalogoTutor({forcar: true});
+      const modelos = await lerCatalogoTutor();
+      await selecaoCorrenteTutor(modelos);
+      return {
+        state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
+        session: DESCRITOR_TUTOR, sessions: [sessaoDoTutor()],
+        contextUsage: await usoTutor(), ...(await metaTutor(modelos)),
+      };
+    }
+    /* `_configuring` fiel (`service.cjs:280,329-343`): só no `set_controls`
+       (troca de modelo/esforço), cobrindo a espera da recuperação, a conferência
+       no catálogo, o POST /model e a persistência da escolha; não cobre refresh. */
+    configuracoesTutorEmCurso += 1;
+    try {
+      /* `setControls` fiel: a escolha do aluno conta antes de qualquer espera;
+         a troca atrasada da recuperação lê a época e desiste se ela mudou. */
+      const esperaRecuperacao = recuperacaoModeloTutor.escolhaDoAluno();
+      if (esperaRecuperacao) await esperaRecuperacao;
+      const modelos0 = await lerCatalogoTutor();
+      const atual = await selecaoCorrenteTutor(modelos0);
       const selecaoAtual = atual?.provider
         ? {model: `${atual.provider}/${atual.id}`, effort: atual.effort || null}
         : {model: null, effort: null};
@@ -4455,12 +4647,14 @@ const deskReal = {
       } else {
         await definirSelecaoTutor(null);
       }
+    } finally {
+      configuracoesTutorEmCurso -= 1;
     }
-    const modelos = temModelo || temNivel ? await lerCatalogoTutor() : modelos0;
+    const modelos = await lerCatalogoTutor();
     return {
       state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
       session: DESCRITOR_TUTOR, sessions: [sessaoDoTutor()],
-      contextUsage: await usoTutor(), ...metaTutor(modelos),
+      contextUsage: await usoTutor(), ...(await metaTutor(modelos)),
     };
   },
   save: async (/** @type {any} */ estado) => {
@@ -4678,6 +4872,10 @@ const deskReal = {
     registrarFalhaGravacao, registrarGravacaoOk,
     lerCatalogoTutor, selecaoCorrenteTutor, definirSelecaoTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
     tradutorTutor, emitirParaRenderer: emitirParaOuvintes, invoke,
+    estadoEnviosTutor,
+    configurandoTutor: () => configuracoesTutorEmCurso > 0,
+    estaEntregaIncerta: entregaIncertaNaConversaAtualTutor,
+    marcarEntregaIncerta: marcarConversaIncertaTutor,
     sessaoAtualTutor, trocarSessaoAtual,
     /* B16: o aceite do prompt guarda a fala crua na loja de turnos; a aba
        Livre não entra (o `reviewable: studentCourse !== FREE_ID` fiel). */
@@ -4703,6 +4901,7 @@ const deskReal = {
     /* DECISÃO B.11 nº 28: a recusa `exam.round.noHints` do `pi-prompt`
        fiel quando a rodada está travada (`roundsLocked`). */
     recusaRodada: async () => obterEstudoB7().recusaRodada(),
+    iniciarEntrega: () => { recuperacaoModeloTutor.novaEntrega(); },
     /* R1: o `resume` dos payloads de sessão é o registro da matéria corrente. */
     lerResume: () => lerResumeDoPayload(null),
     /* B11-exportchat: o idioma da UI e a matéria corrente para os rótulos
@@ -5237,7 +5436,7 @@ function montarCargaLegada(token, dados, sessions, sessaoOverride) {
     models: [], levels: [],
     session: sessaoOverride || token, sessions, messages: dados.messages, cards: [],
     captureAvailable: false, contextUsage: null, resume: null, pending: null,
-    engine: dados.engine, capabilities: null,
+    engine: dados.engine, caps: null, capabilities: null,
     conversationStatus: {uncertain: dados.uncertain, invalid: dados.invalid},
     detectedOpenCode: '', detectedOpenCodeOldVersion: '', visibleEngines: ['opencode'],
   };
@@ -8865,11 +9064,13 @@ if (typeof setInterval !== 'undefined') {
   varreduraTopo.unref?.();
 }
 
-/* Batimento do cronômetro de estudo (host fiel: `createStudyHeartbeat`
-   a cada 15 s com a janela à vista → `services.beat` →
-   `followCourse`/`recordActivity`). Sem ele a sessão nunca ligava
-   sozinha e as Estatísticas ficavam em "Pausado" para sempre. */
-if (typeof setInterval !== 'undefined') {
+/* Batimento do cronômetro de estudo: na 1.5.3 há um único batimento no
+   processo main, ativo conforme a janela principal (`main.cjs:301`;
+   `study-heartbeat.mts:32-46`), e a janela lateral filha não instala timer
+   (`sidechat-window-host.cjs:139-142,191-211`; `sidechat-detach.mjs:193-198`).
+   Sem ele a sessão nunca ligava sozinha e as Estatísticas ficavam em
+   "Pausado" para sempre. */
+if (!ehLateralSoltado && typeof setInterval !== 'undefined') {
   const batimentoEstudo = setInterval(() => {
     if (typeof document === 'undefined' || document.visibilityState !== 'visible' || document.hidden) return;
     void obterEstudoB7().metodos.studyStatsEvent({kind: 'activity', visible: true}).catch(() => {});
