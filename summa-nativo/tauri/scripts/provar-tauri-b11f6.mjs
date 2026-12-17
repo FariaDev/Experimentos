@@ -10,6 +10,8 @@ import {execFileSync, spawn} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import url from 'node:url';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.dirname(path.dirname(url.fileURLToPath(import.meta.url)));
@@ -33,6 +35,8 @@ const BINARIO = process.env.SUMMA_B11F6_BINARIO || path.join(APP, 'Contents/MacO
 const FAKE = process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs');
 const PDF_SINTETICO = path.join(BASE, 'pdf-sintetico.pdf');
 const PASTA_CURSO = path.join(C, 'curso-b1');
+const CAMINHO_ESTADO = path.join(BASE, `estado-${tema}.json`);
+let estadoMontado = null;
 
 /** @param {string} texto */
 const registrar = (/** @type {string} */ texto) => { console.log(texto); fs.appendFileSync(LOG, `${texto}\n`); };
@@ -53,24 +57,15 @@ function preparar() {
   if (fs.existsSync(path.join(PASTA_CURSO, 'material'))) fs.rmSync(path.join(PASTA_CURSO, 'material'), {recursive: true, force: true});
   fs.mkdirSync(path.join(PASTA_CURSO, 'material'), {recursive: true});
   garantirPdfSintetico();
-  /* Sem config.json, o boot cai na semente sem matérias e a tela de boas-vindas
-     cobre a mesa (`wantsFirstRunScreen`: needsSetup ou nenhuma matéria de
-     verdade). A semente declara a matéria sintética curso-b1, como uma
-     instalação já configurada. */
-  fs.writeFileSync(path.join(C, 'config.json'), `${JSON.stringify({
-    vaultPath: '', runtimePath: C, piPath: '', claudePath: '', xournalPath: '',
-    opencodePath: FAKE,
-    courses: [{id: 'curso-b1', name: 'Estudo (B.1)', path: PASTA_CURSO, color: '#graphite'}],
-    hiddenCourses: [],
-  })}\n`);
-  /* O modal "Novidades" (notas da versão) cobre a mesa na primeira abertura;
-     marcar a 1.5.3 como vista é o estado de uma instalação que já abriu. */
-  fs.writeFileSync(path.join(C, 'estado.json'), `${JSON.stringify({releaseNotesSeen: '1.5.3'})}\n`);
-  /* Janela lógica 1100x700, a mesma do lado fiel (revisão de
-     paridade F2; o par original media 2476x1618 px no porte). */
-  fs.writeFileSync(path.join(C, 'janela-limites.json'), `${JSON.stringify({x: 40, y: 50, width: 1100, height: 700})}\n`);
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  estadoMontado = montarEstadoTravado('plano-com-prova-b11f6', {
+    lado: 'porte', raiz: C, tema, instanteMs,
+    cursoId: 'curso-b1', nomeCurso: 'Cálculo 1', pastaCurso: 'curso-b1', opencodePath: FAKE,
+    bounds: {x: 40, y: 50, width: 1100, height: 700},
+    extrasEstado: {passivityNotice: true},
+  });
   fs.writeFileSync(LOG, '');
-  registrar('semente: runtime virgem isolado (o plano com a prova nasce no boot: semearPlanoSeVazio)');
+  registrar(`semente: estado travado plano-com-prova-b11f6 hash=${estadoMontado.hash}`);
   if (!fs.existsSync(APP) && !APP_PRONTA) {
     if (!fs.existsSync(BUNDLE)) throw new Error(`bundle do porte não achado em ${BUNDLE}; rode antes: CARGO_TARGET_DIR=~/Library/Caches/summa-nativo/target-tauri npx tauri build --bundles app`);
     fs.cpSync(BUNDLE, APP, {recursive: true});
@@ -136,7 +131,7 @@ async function main() {
     SUMMA_NATIVO_TEMA: tema,
   });
   registrar(`porte b11f6: tema=${tema} binário=${binario} runtime=${C} portaTutor=${porta}`);
-  conferirSementeSintetica(C, 'Estudo (B.1)');
+  conferirSementeSintetica(C, 'Cálculo 1');
 const filho = lancarAppIsolado(iso, binario, [], {env, stdio: ['ignore', 'pipe', 'pipe']});
   let saidaProcesso = '';
   filho.stdout.on('data', (/** @type {Buffer} */ d) => { saidaProcesso += d.toString(); });
@@ -169,6 +164,9 @@ const filho = lancarAppIsolado(iso, binario, [], {env, stdio: ['ignore', 'pipe',
       for (const pidTexto of pids) { const pid = Number(pidTexto); if (pid && pid !== process.pid) { try { process.kill(pid, 'SIGKILL'); } catch { /* já saiu */ } } }
     } catch { /* nenhum resto */ }
     fs.writeFileSync(path.join(SAIDA, 'stdout.txt'), saidaProcesso);
+  }
+  if (estadoMontado) {
+    gravarEstadoLado({estado: 'plano-com-prova-b11f6', lado: 'porte', raiz: C, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
   }
   try {
     const linhas = fs.readFileSync(path.join(C, 'desk.log'), 'utf8').split('\n')

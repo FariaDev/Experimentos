@@ -4,8 +4,10 @@
    do disco no momento da foto, grava o metadado do lado e recompõe o
    metadado do par `{estado, hashDeclarado, hashFiel, hashPorte, valido}`;
    os comparadores recusam o metadado inválido nomeando os dois hashes,
-   sem gerar relatório. `executarModoSeco` roda o roteiro sem app para
-   provar que o estado monta e que um par divergente é recusado. */
+   sem gerar relatório. `validarMetadadosDePares` é o adaptador único dos
+   comparadores multi-dump (um metadado por par). `executarModoSeco` roda
+   o roteiro sem app para provar que o estado monta e que um par
+   divergente é recusado. */
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
@@ -202,4 +204,59 @@ export function executarModoSeco({roteiro, estado, lado, tema, montarOpcoes}) {
   } finally {
     rmSync(base, {recursive: true, force: true});
   }
+}
+
+/** Caminho do metadado de um par na pasta de saída (um metadado por par). */
+export function caminhoMetadadoDoPar(pasta, chave) {
+  if (typeof chave !== 'string' || chave === '') {
+    throw new Error(`chave do par recebida ${JSON.stringify(chave)}; esperado texto não vazio (ex.: claro-popover)`);
+  }
+  return path.join(pasta, `estado-${chave}.json`);
+}
+
+/**
+ * Adaptador único dos comparadores que comparam vários pares/dumps:
+ * valida cada metadado com `validarMetadadoPar` antes de o comparador
+ * ler dados ou gravar relatório. Devolve todos os metadados validados
+ * ou a primeira recusa no contrato ERRO_ESTADO_TRAVADO, nomeando o par.
+ * @param {Array<{chave: string, caminho: string}>} entradas
+ */
+export function validarMetadadosDePares(entradas) {
+  if (!Array.isArray(entradas) || entradas.length === 0) {
+    return {ok: false, mensagem: `lista de pares recebida ${JSON.stringify(entradas)}; esperado [{chave, caminho}] não vazio`};
+  }
+  /** @type {Array<{chave: string, estado: string, hashDeclarado: string, hashFiel: string, hashPorte: string}>} */
+  const metadados = [];
+  for (const entrada of entradas) {
+    const validado = validarMetadadoPar(entrada?.caminho || '');
+    if (!validado.ok) {
+      return {ok: false, mensagem: `par ${JSON.stringify(entrada?.chave ?? null)}: ${validado.mensagem}`};
+    }
+    metadados.push({
+      chave: entrada.chave,
+      estado: validado.estado,
+      hashDeclarado: validado.hashDeclarado,
+      hashFiel: validado.hashFiel,
+      hashPorte: validado.hashPorte,
+    });
+  }
+  return {ok: true, metadados};
+}
+
+/**
+ * Valida, na pasta de saída, um metadado por par: `estado-<chave>.json`.
+ * @param {string} pasta @param {string[]} chaves
+ */
+export function validarMetadadosDaPasta(pasta, chaves) {
+  return validarMetadadosDePares(chaves.map((chave) => ({chave, caminho: caminhoMetadadoDoPar(pasta, chave)})));
+}
+
+/** Linhas do relatório que imprimem o estado e os hashes do par. */
+export function linhasDoMetadadoPar(meta) {
+  return [
+    `estado: ${meta.estado}`,
+    `hashEstado: ${meta.hashDeclarado}`,
+    `hashFiel: ${meta.hashFiel}`,
+    `hashPorte: ${meta.hashPorte}`,
+  ];
 }

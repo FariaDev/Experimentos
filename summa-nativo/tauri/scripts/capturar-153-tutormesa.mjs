@@ -13,11 +13,12 @@
    Uso: TUTORMESA_TRAVADO=0|1 ESTRUTURA_SAIDA=... PROBE_SAIDA=...
    TUTORMESA_PNG=... MEDICAO_SAIDA=... node scripts/capturar-153-tutormesa.mjs <claro|escuro> */
 import {execFile, spawn} from 'node:child_process';
-import {existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
-import {createRequire} from 'node:module';
+import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {montarEstadoTravado} from './semente-estado-travado.mjs';
+import {gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 import {extrairFonteDespejo, extrairFonteMedicaoPreMono} from './estrutural.mjs';
 
@@ -40,6 +41,8 @@ const PERGUNTA = 'o que é limite?';
 const MARCA_RESPOSTA = 'Limite de uma função';
 const STARTED_FIXO = 1797346800000;
 const SENTINELA = 'sentinela-tutormesa-correcao';
+const CAMINHO_ESTADO = path.join(BASE, `estado-${tema}.json`);
+let estadoMontado = null;
 
 if (!existsSync(BINARIO)) {
   throw new Error(`fonte 1.5.3 isolada ausente em ${FONTE} (symlink para f1-ref153-base/ref153)`);
@@ -49,46 +52,17 @@ if (!existsSync(FAKE)) throw new Error(`fake OpenCode ausente: ${FAKE}`);
 /** @returns {void} */
 function semearRuntime() {
   rmSync(RUNTIME, {recursive: true, force: true});
-  const pastaCurso = path.join(RUNTIME, 'curso-b1');
-  mkdirSync(path.join(RUNTIME, 'config'), {recursive: true});
-  mkdirSync(pastaCurso, {recursive: true});
-  mkdirSync(path.join(RUNTIME, 'home'), {recursive: true});
-  mkdirSync(path.join(RUNTIME, 'tmp'), {recursive: true});
-  const config = {
-    vaultPath: RUNTIME,
-    courses: [{
-      id: CURSO_ID, name: CURSO_NOME, path: pastaCurso, folder: pastaCurso,
-      workspaceId: CURSO_ID, kind: 'course',
-      live: {structure: [{id: 'leitura-1', label: 'Enunciado', type: 'pdf'}]},
-    }],
-    desk: {panels: {[CURSO_ID]: [{label: 'Enunciado', toggle: 'Formulário'}]}},
-  };
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
-  const conversations = createRequire(path.join(FONTE, 'package.json'))('./src/agents/conversations.cjs');
-  const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: CURSO_ID, engine: 'opencode'});
-  const desk = {
-    courseId: CURSO_ID, session: sessao,
-    courseStates: {[CURSO_ID]: {
-      session: sessao, sessions: [{path: sessao}],
-      study: {title: 'Lista de teste — limites', xopp: ''},
-    }},
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    uiLanguage: 'pt-BR',
-    passivityNotice: true,
-    chatWidth: 390,
-    pdfSplit: 0.5,
-    releaseNotesSeen: '1.5.3',
-    bounds: {x: 40, y: 50, width: 1190, height: 763},
-    pdfs: [],
-  };
-  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
-  for (const arquivo of readdirSync(path.join(RUNTIME, 'conversations'))) {
-    if (!arquivo.endsWith('.json')) continue;
-    const caminhoArq = path.join(RUNTIME, 'conversations', arquivo);
-    const registro = JSON.parse(readFileSync(caminhoArq, 'utf8'));
-    registro.started = STARTED_FIXO;
-    writeFileSync(caminhoArq, `${JSON.stringify(registro)}\n`);
-  }
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || STARTED_FIXO;
+  estadoMontado = montarEstadoTravado('mesa-limpa', {
+    lado: 'fiel', raiz: RUNTIME, tema, instanteMs,
+    cursoId: CURSO_ID, nomeCurso: CURSO_NOME, pastaCurso: 'curso-b1', vaultPath: RUNTIME,
+    kindCurso: 'course', bounds: {x: 40, y: 50, width: 1190, height: 763},
+    rotuloSessao: '15/12, 12:00',
+    extrasDesk: {chatWidth: 390, pdfSplit: 0.5, passivityNotice: true},
+    extrasCurso: {study: {title: 'Lista de teste — limites', xopp: ''}},
+    extrasEstado: {passivityNotice: true},
+  });
+  console.log(`estado travado tutormesa: hash=${estadoMontado.hash}`);
 }
 
 class ClienteCdp {
@@ -403,6 +377,7 @@ try {
     console.log(`probe salva: ${probeSaida}`);
   }
   console.log(`runtime fiel: ${RUNTIME}`);
+  gravarEstadoLado({estado: 'mesa-limpa', lado: 'fiel', raiz: RUNTIME, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
 } finally {
   await derrubar();
 }

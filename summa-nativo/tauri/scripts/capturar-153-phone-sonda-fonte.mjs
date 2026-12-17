@@ -16,6 +16,8 @@ import {fileURLToPath} from 'node:url';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados,
   conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 import {extrairFonteSondaFontePopover} from './estrutural.mjs';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {gravarEstadoLado} from './estado-par-captura.mjs';
 
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = path.dirname(RAIZ_SCRIPTS);
@@ -28,7 +30,9 @@ const TEMAS = argTema === 'ambos' ? ['claro', 'escuro']
 if (!TEMAS.length) { console.error(`tema=${JSON.stringify(argTema)}; esperado claro|escuro|ambos`); process.exit(2); }
 const CURSO_ID = 'curso-b1';
 const NOME_CURSO = 'Estudo (B.1)';
-const inicioSessao = (() => { const d = new Date(); d.setHours(5, 57, 0, 0); return d.getTime(); })();
+const FAKE = path.join(RAIZ, 'testes-fakes/fake-opencode.mjs');
+const BOUNDS = {x: 20, y: 40, width: 1191, height: 763};
+const INSTANTE_MS = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
 const fonteSonda = extrairFonteSondaFontePopover(readFileSync(path.join(RAIZ, 'casca-real/shim-boot.mjs'), 'utf8'));
 
 /** @param {number} ms @returns {Promise<void>} */
@@ -83,32 +87,21 @@ async function alvoCdp(porta, achar) {
   throw new Error(`CDP não apresentou o alvo em 180s (porta ${porta})`);
 }
 
-/** @param {{base: string, userDataDir: string, runtimeDir: string}} iso */
-function semear(iso) {
+/** @param {{base: string, userDataDir: string, runtimeDir: string}} iso @param {string} tema */
+function prepararEstado(iso, tema) {
   const runtime = iso.runtimeDir;
   const vault = path.join(iso.base, 'vault-sintetico');
   const pastaCurso = path.join(iso.base, 'curso-sintetico');
-  const fake = path.join(RAIZ, 'testes-fakes/fake-opencode.mjs');
   mkdirSync(vault, {recursive: true});
-  mkdirSync(pastaCurso, {recursive: true});
-  const sessao = path.join(runtime, `pi-${inicioSessao}.jsonl`);
-  writeFileSync(sessao, '');
+  mkdirSync(path.join(pastaCurso, 'material'), {recursive: true});
+  const montado = montarEstadoTravado('mesa-limpa', {
+    lado: 'fiel', raiz: runtime, tema, instanteMs: INSTANTE_MS,
+    cursoId: CURSO_ID, nomeCurso: NOME_CURSO, pastaCurso, vaultPath: vault,
+    opencodePath: FAKE, bounds: BOUNDS,
+  });
   writeFileSync(path.join(runtime, 'desk-ui.json'), JSON.stringify({sidebarWidth: 392}));
-  writeFileSync(path.join(iso.userDataDir, 'config.json'), JSON.stringify({
-    vaultPath: vault, runtimePath: runtime, opencodePath: fake,
-    courses: [{id: CURSO_ID, name: NOME_CURSO, path: pastaCurso}],
-  }, null, 1));
-  return {runtime, sessao};
-}
-
-/** @param {{runtime: string, sessao: string}} paths @param {string} tema */
-function escreverDeskTema(paths, tema) {
-  writeFileSync(path.join(paths.runtime, 'desk.json'), JSON.stringify({
-    courseStates: {[CURSO_ID]: {session: paths.sessao, sessions: [{path: paths.sessao, started: inicioSessao, preview: 'sessão'}]}},
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    bounds: {x: 20, y: 40, width: 1191, height: 763},
-    uiLanguage: 'pt-BR', releaseNotesSeen: '1.5.3',
-  }));
+  writeFileSync(path.join(iso.userDataDir, 'config.json'), readFileSync(path.join(runtime, 'config.json')));
+  return montado;
 }
 
 /**
@@ -116,18 +109,19 @@ function escreverDeskTema(paths, tema) {
  * espera do popover travado (QR + assentado) e sonda por CDP.
  * @param {string} tema
  * @param {{base: string, userDataDir: string, runtimeDir: string}} iso
- * @param {{runtime: string, sessao: string}} paths
  */
-async function medirTema(tema, iso, paths) {
-  escreverDeskTema(paths, tema);
+async function medirTema(tema, iso) {
+  const montado = prepararEstado(iso, tema);
+  conferirSementeSintetica(iso.runtimeDir, NOME_CURSO);
   const porta = 20000 + Math.floor(Math.random() * 20000);
   const titulo = `Summa — ${NOME_CURSO}`;
   const env = ambienteIsolado(iso, {
     SUMMA_NATIVO_TEMA: tema,
+    LEARNING_DESK_RUNTIME: iso.runtimeDir,
+    LEARNING_DESK_OPENCODE: FAKE,
     LANG: 'pt_BR.UTF-8', LC_ALL: 'pt_BR.UTF-8',
     PATH: process.env.PATH || '/usr/bin:/bin:/usr/local/bin',
   });
-  delete env.LEARNING_DESK_RUNTIME;
   const filho = lancarAppIsolado(iso, ELECTRON, [REF, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${porta}`, '--lang=pt-BR'],
     {env, stdio: ['ignore', 'pipe', 'pipe']});
   let logErr = '';
@@ -170,6 +164,10 @@ async function medirTema(tema, iso, paths) {
     const destino = path.join(SAIDA, `fiel-${tema}.json`);
     writeFileSync(destino, `${JSON.stringify(medicao, null, 2)}\n`);
     console.log(`[fiel-${tema}] sonda: check=${JSON.stringify(medicao.fontes.check)} face=${JSON.stringify(medicao.fontes.efetiva)} span=${JSON.stringify(medicao.span.caixa)} pai=${JSON.stringify(medicao.pai.caixa)} -> ${destino}`);
+    gravarEstadoLado({
+      estado: 'mesa-limpa', lado: 'fiel', raiz: iso.runtimeDir, hashDeclarado: montado.hash,
+      caminhoPar: path.join(SAIDA, `estado-${tema}.json`),
+    });
     return medicao;
   } finally {
     cliente?.fechar();
@@ -182,13 +180,10 @@ async function principal() {
   if (!existsSync(path.join(REF, 'package.json'))) throw new Error(`cópia da fiel ausente: ${REF}/package.json esperado; recebido: sem o arquivo`);
   if (!existsSync(ELECTRON)) throw new Error(`Electron da fiel ausente: ${ELECTRON} esperado; recebido: sem o binário`);
   const iso = criarBaseIsolada('capturar-153-phone-sonda-fonte');
-  const paths = semear(iso);
-  escreverDeskTema(paths, 'claro');
-  conferirSementeSintetica(iso.userDataDir, NOME_CURSO);
   console.log(`[isolamento] base=${iso.base} (temporários, apagados no fim)`);
   mkdirSync(SAIDA, {recursive: true});
   try {
-    for (const tema of TEMAS) await medirTema(tema, iso, paths);
+    for (const tema of TEMAS) await medirTema(tema, iso);
   } finally {
     const {rm} = await import('node:fs/promises');
     await rm(iso.base, {recursive: true, force: true});

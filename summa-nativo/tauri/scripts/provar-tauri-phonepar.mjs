@@ -18,7 +18,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
-import {escreverSementeMesaLimpa} from './semente-estado-travado.mjs';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {gravarEstadoLado} from './estado-par-captura.mjs';
 import {extrairFonteDespejo} from './estrutural.mjs';
 import {extrairUrlSonda} from './provar-tauri-b11d23phone.mjs';
 
@@ -38,14 +39,8 @@ const BUNDLE_APP = process.env.SUMMA_D23_BUNDLE_APP
 const CURSO_ID = 'curso-b1';
 const NOME_CURSO = 'Estudo (B.1)';
 const FAKE = path.join(RAIZ, 'testes-fakes/fake-opencode.mjs');
-const inicioSessao = (() => { const d = new Date(); d.setHours(5, 57, 0, 0); return d.getTime(); })();
-/** @param {number} ms @returns {string} */
-function rotuloDe(ms) {
-  const d = new Date(ms);
-  const dois = (/** @type {number} */ n) => String(n).padStart(2, '0');
-  return `${dois(d.getDate())}/${dois(d.getMonth() + 1)}, ${dois(d.getHours())}:${dois(d.getMinutes())}`;
-}
-const ROTULO = rotuloDe(inicioSessao);
+const BOUNDS = {x: 20, y: 40, width: 1191, height: 763};
+const INSTANTE_MS = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
 const fonteDespejo = extrairFonteDespejo(readFileSync(path.join(RAIZ, 'casca-real/shim-boot.mjs'), 'utf8'));
 
 /** @returns {string} endereço IPv4 LAN da máquina (en0 preferido). */
@@ -187,33 +182,20 @@ async function despejarEFotografarPagina(iso, url, perfilDir, destinoPng) {
   }
 }
 
-/** @param {{base: string, runtimeDir: string}} iso @returns {{runtime: string}} */
-function semear(iso) {
+/** @param {{base: string, runtimeDir: string}} iso @param {string} tema */
+function prepararEstado(iso, tema) {
   const runtime = iso.runtimeDir;
   const vault = path.join(iso.base, 'vault-sintetico');
   const pastaCurso = path.join(iso.base, 'curso-sintetico');
   mkdirSync(path.join(vault, 'Summa'), {recursive: true});
   mkdirSync(path.join(pastaCurso, 'material'), {recursive: true});
-  mkdirSync(path.join(runtime, 'estudo'), {recursive: true});
-  writeFileSync(path.join(runtime, 'config.json'), JSON.stringify({
-    vaultPath: vault, runtimePath: runtime, opencodePath: FAKE, uiLanguage: 'pt-BR',
-    courses: [{id: CURSO_ID, name: NOME_CURSO, path: pastaCurso}],
-  }, null, 1));
-  const mesaLimpa = escreverSementeMesaLimpa(path.join(runtime, 'estudo'));
-  writeFileSync(path.join(runtime, 'estado.json'), JSON.stringify({
-    theme: 'light', uiLanguage: 'pt-BR', chatWidth: 390,
-    bounds: {x: 20, y: 40, width: 1191, height: 763},
-    studyPlan: mesaLimpa.plano, releaseNotesSeen: '1.5.3',
-  }));
-  writeFileSync(path.join(runtime, 'estudo/tutor-sessoes.json'), JSON.stringify({
-    counter: 2, current: 'ses_local_1',
-    sessions: [{
-      id: 'ses_local_1', path: 'tutor/ses_local_1',
-      started: inicioSessao, label: ROTULO, preview: '', engine: 'opencode', origin: 'mesa', model: '',
-    }],
-  }));
-  console.log(`[semente] mesa limpa: plano só marcado; revisão due=${mesaLimpa.due} (hoje=${mesaLimpa.hoje})`);
-  return {runtime};
+  const montado = montarEstadoTravado('mesa-limpa', {
+    lado: 'porte', raiz: runtime, tema, instanteMs: INSTANTE_MS,
+    cursoId: CURSO_ID, nomeCurso: NOME_CURSO, pastaCurso, opencodePath: FAKE,
+    bounds: BOUNDS,
+  });
+  console.log(`[semente] mesa limpa (${tema}): estado travado hash=${montado.hash}`);
+  return montado;
 }
 
 /** @param {import('node:child_process').ChildProcessWithoutNullStreams | null} filho */
@@ -244,14 +226,15 @@ async function derrubarFilho(filho) {
  * Uma fase de um tema: popover (dump da sonda + foto) ou página (dump
  * Helium + foto Helium com o servidor ainda no ar).
  * @param {string} bin @param {string} tema @param {'popover'|'pagina'} fase
- * @param {{base: string, runtimeDir: string}} iso
- * @param {{runtime: string}} paths @param {string} lan
+ * @param {{base: string, runtimeDir: string}} iso @param {string} lan
  * @returns {Promise<{url: string}>}
  */
-async function fotografarTema(bin, tema, fase, iso, paths, lan) {
+async function fotografarTema(bin, tema, fase, iso, lan) {
+  const montado = prepararEstado(iso, tema);
+  conferirSementeSintetica(iso.runtimeDir, NOME_CURSO);
   const env = ambienteIsolado(iso, {
     SUMMA_NATIVO_CASCA: '1',
-    SUMMA_NATIVO_CASCA_DIR: paths.runtime,
+    SUMMA_NATIVO_CASCA_DIR: iso.runtimeDir,
     SUMMA_NATIVO_LADO_PROVA: 'phonepare',
     SUMMA_NATIVO_PHONE_HOST: fase === 'pagina' ? '127.0.0.1' : lan,
     SUMMA_NATIVO_TEMA: tema,
@@ -260,7 +243,7 @@ async function fotografarTema(bin, tema, fase, iso, paths, lan) {
     LANG: 'pt_BR.UTF-8', LC_ALL: 'pt_BR.UTF-8',
     PATH: process.env.PATH || '/usr/bin:/bin:/usr/local/bin',
   });
-  const caminhoDeskLog = path.join(paths.runtime, 'desk.log');
+  const caminhoDeskLog = path.join(iso.runtimeDir, 'desk.log');
   const inicioDeskLog = existsSync(caminhoDeskLog) ? statSync(caminhoDeskLog).size : 0;
   const lerDeskLogNovo = () => {
     if (!existsSync(caminhoDeskLog)) return '';
@@ -303,7 +286,7 @@ async function fotografarTema(bin, tema, fase, iso, paths, lan) {
        a URL e despeja no Helium — esperar o fim ali só gastaria tempo. */
     if (fase === 'popover') {
       await esperarNoLog('gravado b64=', 'despejo da sonda phonepare');
-      const kept = path.join(paths.runtime, 'ggb-kept/sonda-phonepar.kept.json');
+      const kept = path.join(iso.runtimeDir, 'ggb-kept/sonda-phonepar.kept.json');
       if (!existsSync(kept)) throw new Error(`despejo da sonda ausente: recebido sem ${kept}; esperado o arquivo das guardadas após sondaPhonePar gravado`);
       const itens = JSON.parse(readFileSync(kept, 'utf8'));
       const despejo = JSON.parse(Buffer.from(String(itens?.[0]?.b64 || ''), 'base64').toString('utf8'));
@@ -322,6 +305,10 @@ async function fotografarTema(bin, tema, fase, iso, paths, lan) {
       writeFileSync(path.join(SAIDA, `porte-${tema}-pagina.json`), `${JSON.stringify(despejoPag, null, 2)}\n`);
       console.log(`[tauri-${tema}] estrutura pagina (viewer): ${despejoPag.linhas?.length} linhas`);
     }
+    gravarEstadoLado({
+      estado: 'mesa-limpa', lado: 'porte', raiz: iso.runtimeDir, hashDeclarado: montado.hash,
+      caminhoPar: path.join(SAIDA, `estado-${tema}-${fase}.json`),
+    });
     return {url};
   } finally {
     await derrubarFilho(/** @type {import('node:child_process').ChildProcessWithoutNullStreams} */ (filho));
@@ -334,17 +321,15 @@ async function principal() {
   if (!existsSync(ELECTRON)) throw new Error(`Electron do viewer ausente: ${ELECTRON} esperado; recebido: sem o binário`);
   const lan = enderecoLan();
   const iso = criarBaseIsolada('provar-tauri-phonepar');
-  const paths = semear(iso);
-  conferirSementeSintetica(paths.runtime, NOME_CURSO);
   const app = path.join(iso.base, 'bundle-meu.app');
   cpSync(BUNDLE_APP, app, {recursive: true});
   const bin = path.join(app, 'Contents/MacOS/summa-nativo-tauri');
-  console.log(`[isolamento] base=${iso.base} casca=${paths.runtime} lan=${lan} (temporários, apagados no fim)`);
+  console.log(`[isolamento] base=${iso.base} casca=${iso.runtimeDir} lan=${lan} (temporários, apagados no fim)`);
   mkdirSync(SAIDA, {recursive: true});
   try {
     for (const tema of TEMAS) {
-      await fotografarTema(bin, tema, 'popover', iso, paths, lan);
-      const {url} = await fotografarTema(bin, tema, 'pagina', iso, paths, lan);
+      await fotografarTema(bin, tema, 'popover', iso, lan);
+      const {url} = await fotografarTema(bin, tema, 'pagina', iso, lan);
       console.log(`[tauri-${tema}] página aberta de ${url}`);
     }
   } finally {

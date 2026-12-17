@@ -10,11 +10,12 @@
    dicas" → painel → Conferir → Entregar, com foto de cada etapa.
    Uso: node scripts/capturar-153-b11f6.mjs <claro|escuro>. */
 import {spawn} from 'node:child_process';
-import {createRequire} from 'node:module';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import url from 'node:url';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.dirname(path.dirname(url.fileURLToPath(import.meta.url)));
@@ -65,6 +66,9 @@ function dataRelativa(dias) {
   return `${ano}-${mes}-${dia}`;
 }
 
+let estadoMontado = null;
+const CAMINHO_ESTADO = path.join(BASE, `estado-${tema}.json`);
+
 function preparar() {
   if (!fs.existsSync(path.join(FONTE, 'node_modules/electron/dist/Electron.app'))) {
     throw new Error(`cópia isolada da 1.5.3 não preparada em ${FONTE}. Prepare uma vez: ditto /tmp/summa-nativo-ref/desk ${FONTE} && (cd ${FONTE} && npm ci && node node_modules/electron/install.js)`);
@@ -74,58 +78,24 @@ function preparar() {
   fs.mkdirSync(path.join(PASTA_CURSO, 'material'), {recursive: true});
   fs.mkdirSync(CAPTURAS, {recursive: true});
   const hoje = dataRelativa(0);
-  /* A sessão nativa nasce pela fábrica do próprio produto (a semente da
-     fatia 5): sem ela o boot espera a sessão e as abas não pintam. */
-  const conversations = createRequire(path.join(FONTE, 'package.json'))('./src/agents/conversations.cjs');
-  const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: 'curso-b1', engine: 'opencode'});
-  const desk = {
-    courseId: 'curso-b1',
-    session: sessao,
-    studyPlan: {
-      tasks: [{id: 'tarefa-b11f6', text: 'Revisar derivadas', done: false, pdf: '', page: 0}],
-      notes: '',
-      exams: [{id: 'prova-b11f6', date: dataRelativa(3), name: 'Simulado B.11f6'}],
-      examDismissedOn: '',
-    },
-    courseStates: {
-      'curso-b1': {
-        session: sessao, sessions: [{path: sessao}],
-        study: {
-          title: 'Cálculo 1', name: 'Cálculo 1', code: 'MAT-1', teacher: 'Prof. Sintético',
-          coursePath: PASTA_CURSO, semester: '2026/2', credits: 4,
-          schedule: 'Seg 10h', ementa: 'Limites e derivadas (ementa sintética).',
-          calendar: 'Prova em 3 dias (calendário sintético).',
-          goals: 'Passar na prova (meta sintética).',
-        },
-        live: {estrutura: [{id: 'cap1', titulo: 'Capítulo 1'}, {id: 'cap2', titulo: 'Capítulo 2'}]},
-        questions: {day: hoje, topic: 'Derivadas', seen: ['q1', 'q2', 'q3', 'q4', 'q5'], next: 6, generated_at: hoje, source: 'synthetic-b11f6'},
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  estadoMontado = montarEstadoTravado('plano-com-prova-b11f6', {
+    lado: 'fiel', raiz: RUNTIME, tema, instanteMs,
+    cursoId: 'curso-b1', nomeCurso: 'Cálculo 1', pastaCurso: 'curso-b1', vaultPath: RUNTIME,
+    kindCurso: 'course', bounds: {x: 40, y: 50, width: 1100, height: 700},
+    extrasDesk: {passivityNotice: true},
+    extrasCurso: {
+      study: {
+        title: 'Cálculo 1', name: 'Cálculo 1', code: 'MAT-1', teacher: 'Prof. Sintético',
+        coursePath: PASTA_CURSO, semester: '2026/2', credits: 4,
+        schedule: 'Seg 10h', ementa: 'Limites e derivadas (ementa sintética).',
+        calendar: 'Prova em 3 dias (calendário sintético).',
+        goals: 'Passar na prova (meta sintética).',
       },
+      live: {estrutura: [{id: 'cap1', titulo: 'Capítulo 1'}, {id: 'cap2', titulo: 'Capítulo 2'}]},
+      questions: {day: hoje, topic: 'Derivadas', seen: ['q1', 'q2', 'q3', 'q4', 'q5'], next: 6, generated_at: hoje, source: 'synthetic-b11f6'},
     },
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    /* Bounds 1100x700, os mesmos do lado porte (revisão de paridade
-       F2: o par original media 2384x1462 fiel x 2476x1618 porte). A
-       fiel lê `desk.json`; `estado.json` vai em espelho, como na F1. */
-    bounds: {x: 40, y: 50, width: 1100, height: 700},
-    uiLanguage: 'pt-BR',
-    /* Sem isto o modal "Novidades" da primeira abertura cobre a mesa. */
-    releaseNotesSeen: '1.5.3',
-    passivityNotice: true,
-    pdfs: [],
-  };
-  fs.writeFileSync(path.join(RUNTIME, 'desk.json'), JSON.stringify(desk));
-  fs.writeFileSync(path.join(RUNTIME, 'estado.json'), `${JSON.stringify({bounds: desk.bounds})}\n`);
-  /* Sem config.json a 1.5.3 entra na primeira abertura (needsSetup ou nenhuma
-     matéria de verdade cobre a mesa); a semente declara a matéria sintética
-     curso-b1, como no par da fatia 5. */
-  fs.writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify({
-    vaultPath: RUNTIME,
-    courses: [{
-      id: 'curso-b1', name: 'Cálculo 1', path: PASTA_CURSO, folder: PASTA_CURSO,
-      workspaceId: 'curso-b1', kind: 'course',
-      live: {structure: [{id: 'leitura-1', label: 'Enunciado', type: 'pdf'}]},
-    }],
-    desk: {panels: {'curso-b1': [{label: 'Enunciado', toggle: 'Formulário'}]}},
-  }, null, 2)}\n`);
+  });
   /* A folha do Xournal++ da costura de teste do produto: janela usable
      1200x800 com a folha sintética válida (o `ready()` do conferir-host
      decide ConfCapture para ela — verificado na fatia). */
@@ -135,7 +105,7 @@ function preparar() {
   };
   fs.writeFileSync(path.join(RUNTIME, 'captura-prova.json'), JSON.stringify(fixture));
   fs.writeFileSync(LOG, '');
-  registrar(`semente fiel b11f6 (${tema}): desk.json com prova em +3 dias; fixture de captura do Xournal++ em runtime/captura-prova.json`);
+  registrar(`semente fiel b11f6 (${tema}): estado travado hash=${estadoMontado.hash}; fixture de captura do Xournal++ em runtime/captura-prova.json`);
 }
 
 /** @param {any} ws @param {number} id @param {string} method @param {object} [params] */
@@ -297,6 +267,7 @@ async function main() {
     fotos[`153-b11f6-resultado-${tema}.png`] = await fotografarViewport(ws, `153-b11f6-resultado-${tema}.png`);
     const textoPainel = await avaliar(ws, `document.querySelector('#exam-round')?.innerText || ''`);
     registrar(`painel final (DOM pintado): ${String(textoPainel).replace(/\s+/g, ' ').slice(0, 400)}`);
+    gravarEstadoLado({estado: 'plano-com-prova-b11f6', lado: 'fiel', raiz: RUNTIME, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
     ws.close();
   } finally {
     if (filho.pid) {
