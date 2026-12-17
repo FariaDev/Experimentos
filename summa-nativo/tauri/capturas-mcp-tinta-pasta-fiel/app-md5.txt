@@ -1,0 +1,2 @@
+MD5 (/tmp/mcp-tinta-app/Summa.app/Contents/MacOS/summa-nativo-tauri) = 6a9fa84b6befd2a86b8b5a1db431b166
+ 26M	/tmp/mcp-tinta-app/Summa.app

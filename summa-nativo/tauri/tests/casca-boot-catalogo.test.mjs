@@ -41,6 +41,7 @@ async function carregarBootLivre({sufixo, tutorLigado}) {
       if (comando === 'casca_estudo_ler') return null;
       if (comando === 'casca_estudo_gravar') return null;
       if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
+      if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-boot-${sufixo}/runtime/opencode-workspaces/${args.id}`;
       return undefined;
     },
   };
@@ -70,7 +71,7 @@ test('boot Livre com tutor não espera GET /api/model nem Zen: init entrega os d
   assert.equal(dados.courseId, 'mesa-free');
   assert.equal(dados.state.courseId, 'mesa-free');
   assert.deepEqual(dados.state.studyPlan, {tasks: [], notes: '', exams: [], examDismissedOn: ''});
-  assert.equal(dados.session, 'tutor/ses_local_1');
+  assert.match(String(dados.session), /^tutor\/[0-9a-f-]{36}$/, 'sessão = tutor/<UUID do descritor>');
   const leiturasCatalogo = chamadas.filter(([c, a]) => c === 'casca_tutor_http' && a?.metodo === 'GET' && a?.rota === '/api/model');
   assert.equal(leiturasCatalogo.length, 0, 'boot livre não deve chamar GET /api/model antes de entregar a mesa');
 });

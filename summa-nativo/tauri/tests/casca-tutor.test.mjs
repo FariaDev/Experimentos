@@ -210,6 +210,7 @@ globalThis.__TAURI_INTERNALS__ = {
       return {dir: '/tmp/casca-teste-b3', estadoJson: null, pdf: null, medir: false, tutorFake: true, tutorBinario: '/fake/opencode'};
     }
     if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-b3/runtime/opencode-workspaces/${args.id}`;
     if (comando === 'casca_estudo_ler') return estudo.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') {
       estudo.set(args.nome, args.texto);
@@ -286,8 +287,11 @@ test('connect devolve estado, modelos, níveis e sessão nos formatos do host re
   assert.ok(resultado.sessions.every((/** @type {{label?: string}} */ s) => !String(s.label || '').includes('fake')));
   assert.ok(resultado.sessions.every((/** @type {Record<string, unknown>} */ s) => !Object.hasOwn(s, 'title')));
   assert.deepEqual(resultado.levels, []); // B.8: sem seleção, sem níveis (chip desligado)
-  assert.equal(resultado.session, 'tutor/ses_local_1'); // B.8: path da sessão, como o host real
-  assert.equal(resultado.sessions[0].path, 'tutor/ses_local_1');
+  const sessao = JSON.parse(estudo.get('tutor-sessoes.json') || '{}').sessions[0];
+  assert.match(String(sessao.id), /^[0-9a-f-]{36}$/);
+  assert.equal(sessao.nativeSessionId, 'ses_local_1');
+  assert.equal(resultado.session, `tutor/${sessao.id}`); // B.8: path da sessão, como o host real
+  assert.equal(resultado.sessions[0].path, `tutor/${sessao.id}`);
   assert.deepEqual(resultado.messages, []);
   assert.equal(resultado.capabilities.contextUsage, true);
   assert.equal(resultado.capabilities.retryLastTurn, true); // B.8 nº 8
@@ -308,7 +312,8 @@ test('prompt aceito abre o turno no ouvinte onEvent e devolve streaming', async 
   assert.deepEqual(retorno, {streaming: true});
   assert.equal(vistos[0]?.type, 'agent_start');
   assert.equal(vistos[0]?.runId, 'tentativa-1');
-  assert.equal(vistos[0]?.conversationId, 'tutor/ses_local_1'); // B.8: id dinâmico da sessão corrente
+  const sessao = JSON.parse(estudo.get('tutor-sessoes.json') || '{}').sessions[0];
+  assert.equal(vistos[0]?.conversationId, `tutor/${sessao.id}`); // B.8: id dinâmico da sessão corrente
   const http = comandosTutor.find(([c, a]) => c === 'casca_tutor_http' && a.rota.endsWith('/prompt'));
   assert.ok(JSON.parse(http[1].corpo).text.includes('Explique.')); // B.8: texto vai dentro do prompt montado
   assert.ok(JSON.parse(http[1].corpo).text.includes('/tmp/x.pdf')); // B.8: refs do PDF entram de verdade no prompt
@@ -428,7 +433,10 @@ test('tutor real sem o fake sobe para listar provedores, envia id e modelo nativ
     assert.ok(chamadas.findIndex(([c]) => c === 'casca_tutor_subir') <
       chamadas.findIndex(([, a]) => a?.rota === '/api/integration'));
     await real.settings({model: 'openai/modelo-local'});
-    assert.equal(JSON.parse(lojaReal).current, primeiraSessao);
+    const lojaSalva = JSON.parse(lojaReal);
+    assert.equal(lojaSalva.sessions[0].nativeSessionId, primeiraSessao, 'o ses_ do servidor fica em nativeSessionId');
+    assert.equal(lojaSalva.current, lojaSalva.sessions[0].id, 'current é o id UUID do descritor');
+    assert.match(lojaSalva.sessions[0].id, /^[0-9a-f-]{36}$/);
     const trocaModelo = comandosTutor.slice(inicio).filter(([c, a]) => c === 'casca_tutor_http'
       && a.metodo === 'POST' && a.rota === `/api/session/${primeiraSessao}/model`).at(-1);
     assert.ok(trocaModelo, 'modelo aplicado por POST /api/session/<ses>/model (opencode-adapter-controls.mts:178-181)');
@@ -445,7 +453,10 @@ test('tutor real sem o fake sobe para listar provedores, envia id e modelo nativ
     await real.abort('tentativa-ui');
     assert.ok(comandosTutor.slice(comecoPrompt).some(([, a]) => a?.metodo === 'POST' && a.rota.endsWith('/interrupt')));
     const nova = await real.newSession();
-    assert.equal(nova.session, 'tutor/ses_abc0123456SegundaSessao');
+    const lojaDepois = JSON.parse(lojaReal);
+    const segunda = lojaDepois.sessions.find((/** @type {any} */ s) => s.nativeSessionId === 'ses_abc0123456SegundaSessao');
+    assert.ok(segunda, 'segunda sessão com o ses_ do servidor em nativeSessionId');
+    assert.equal(nova.session, `tutor/${segunda.id}`);
     assert.equal(criacoes.length, 2);
     assert.ok(criacoes.every((pedido) => pedido.title === 'Summa'), 'título da sessão no servidor = opencode.session.title da fiel ("Summa")');
     /* A criação da sessão leva o modelo escolhido como ref `{providerID, id}`
@@ -497,7 +508,7 @@ test('tutor real só loga a falha ao gravar a sessão nova e segue sem recusar o
        conversa (session-library-host.cjs:116-119; conversations.cjs:230-276);
        a falha só loga e o newSession também segue. */
     const nova = await real.newSession();
-    assert.equal(nova.session, 'tutor/ses_servidor2');
+    assert.match(nova.session, /^tutor\/[0-9a-f-]{36}$/, 'a sessão nova é o descritor UUID');
     assert.equal(loja, '');
     assert.equal(globalThis.window.__deskChamadasBoot.filter((linha) => linha.includes('tutorSessoes.gravar')).length, falhasNoPrompt + 1,
       'newSession tentou gravar o descritor antes de trocar a conversa');
@@ -507,7 +518,10 @@ test('tutor real só loga a falha ao gravar a sessão nova e segue sem recusar o
        e o próximo envio seria recusado como ocupado; fecha o turno antes. */
     emitirSseTutorSettled();
     assert.equal((await real.prompt({text: 'agora enviar'})).streaming, true);
-    assert.equal(JSON.parse(loja).current, 'ses_servidor3');
+    const lojaSalva = JSON.parse(loja);
+    const sessaoSalva = lojaSalva.sessions.find((/** @type {any} */ s) => s.nativeSessionId === 'ses_servidor3');
+    assert.ok(sessaoSalva, 'o ses_ do servidor fica em nativeSessionId');
+    assert.equal(lojaSalva.current, sessaoSalva.id);
     assert.deepEqual(prompts, ['/api/session/ses_servidor1/prompt', '/api/session/ses_servidor3/prompt']);
   } finally {
     globalThis.__TAURI_INTERNALS__.invoke = anterior;
@@ -524,7 +538,7 @@ test('login com ponte ociosa registra o MCP Mesa de novo no próximo turno', asy
   globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => {
     if (comando === 'casca_tutor_subir') return `http://127.0.0.1:${porta}`;
     if (comando === 'casca_tutor_parar') { porta++; return; }
-    if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
+    if (comando === 'casca_mesa_registro') return {cwd: args.pasta, command: ['mesa'], environment: {}};
     if (comando === 'casca_tutor_http') {
       if (args.rota.startsWith('/api/experimental/mcp/mesa')) registros.push(porta);
       if (args.rota.startsWith('/api/mcp?')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};

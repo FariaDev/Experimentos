@@ -323,6 +323,7 @@ globalThis.__TAURI_INTERNALS__ = {
     comandosInvokeI18nP1.push([comando, args]);
     if (comando === 'casca_config') return {dir: '/tmp/casca-i18n-p1', estadoJson: null, pdf: null, medir: false, tutorFake: true, tutorBinario: 'opencode-fake', capturarDisponivel: false};
     if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:9';
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-i18n-p1/runtime/opencode-workspaces/${args.id}`;
     if (comando === 'casca_config_ler') return {existe: false, config: null, vault_existe: false};
     if (comando === 'casca_menu_atualizar') return 6;
     if (comando === 'casca_escolher') return {caminho: '/tmp/sintetico/documento.pdf', nativo: true};

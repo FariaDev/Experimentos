@@ -103,6 +103,7 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
     if (comando === 'casca_retomada_ler') return null;
     if (comando === 'casca_estudo_ler') return null;
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-notas-args/runtime/opencode-workspaces/${args.id}`;
     if (comando === 'casca_chat_pdf_concedidos') return [];
     return undefined;
   },

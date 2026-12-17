@@ -73,6 +73,7 @@ const invokeFalsoExportacao = async (/** @type {string} */ comando, /** @type {a
     fs.writeFileSync(alvo, args.texto);
     return {saved: true, file: alvo};
   }
+  if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-exportchat/runtime/opencode-workspaces/${args.id}`;
   return undefined;
 };
 
@@ -202,6 +203,7 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
     if (comando === 'casca_estudo_ler') return arquivosDesk.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') throw new Error(`tripwire do P0 no window.desk: ${args.nome}`);
+    if (comando === 'casca_tutor_pasta_conversa') return path.join(dirDesk, 'runtime', 'opencode-workspaces', args.id);
     if (comando === 'casca_tutor_http') {
       const rota = String(args.rota || '');
       if (rota.includes('/message')) return {status: 200, payload: historicoServidorFalso};

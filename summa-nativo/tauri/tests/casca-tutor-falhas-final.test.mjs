@@ -59,6 +59,7 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_tutor_parar') return null;
     if (comando === 'casca_gravar_estado') return null;
     if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-tutor-pasta/${args.id}`;
     if (comando === 'casca_estudo_ler') return cena.estudo.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { cena.estudo.set(args.nome, args.texto); return null; }
     if (comando === 'registrar_log') { cena.logs.push(String(args?.mensagem ?? '')); return null; }
@@ -66,7 +67,7 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_tutor_http') {
       const {metodo, rota} = args;
       cena.http.push(args);
-      if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: 'ses_final'}}};
+      if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: (args.corpo ? JSON.parse(args.corpo).id : '') || 'ses_final'}}};
       if (metodo === 'GET' && rota === '/api/model') return {status: 200, payload: MODELOS};
       if (metodo === 'GET' && rota === '/api/model/default') {
         const dado = cena.pendentePadrao ? await cena.pendentePadrao.promessa : {providerID: 'opencode', id: 'deepseek-v4.1-flash-free'};
@@ -169,12 +170,13 @@ test('classificação HTTP é uma só e o side chat segue refused/uncertain da f
   let contador = 0;
   const lateral = criarLateral({
     invoke: async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
+      if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-tutor-pasta/${args.id}`;
       if (comando === 'casca_estudo_ler') return arquivos.get(args.nome) ?? null;
       if (comando === 'casca_estudo_gravar') { arquivos.set(String(args.nome), String(args.texto)); return null; }
       return null;
     },
     tutorHttp: async (/** @type {string} */ metodo, /** @type {string} */ rota, /** @type {any} */ corpo) => {
-      if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {}};
+      if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: corpo?.id || 'ses_side_1'}}};
       if (metodo === 'POST' && rota.endsWith('/prompt')) {
         if (statusResposta !== 200) return {status: statusResposta, payload: null};
         return {status: 200, payload: {data: {type: 'user', id: corpo?.id || 'msg_s'}}};

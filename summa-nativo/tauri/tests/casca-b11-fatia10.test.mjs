@@ -154,6 +154,7 @@ function montarLateralComRecusa(/** @type {() => string | Promise<string>} */ re
       arquivos.set(String(args.nome), String(args.texto));
       return null;
     }
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca/runtime/opencode-workspaces/${args.id}`;
     return null;
   };
   const tutorHttp = async (/** @type {string} */ metodo, /** @type {string} */ rota, /** @type {any} */ corpo) => {
@@ -227,7 +228,10 @@ test('fatia 10 nº 28: prompt principal recusa travado e passa destravado', asyn
       ocupado: () => false, aguardarAceite: () => {}, recusar: () => {}, abrirTurno: () => {},
     },
     emitirParaRenderer: () => {},
-    invoke: async () => null,
+    invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
+      if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca/runtime/opencode-workspaces/${args.id}`;
+      return null;
+    },
     tutorBinario: () => '',
     dirCasca: () => '/tmp/casca',
     sessaoAtualTutor: async () => ({id: 'ses_local_1', path: 'tutor/ses_local_1'}),
