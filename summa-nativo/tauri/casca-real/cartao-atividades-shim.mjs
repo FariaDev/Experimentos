@@ -574,6 +574,10 @@ function criarMetodosCartaoAtividades(deps) {
    */
   async function activityPublishPreview(entrada = {}) {
     if (sessaoMudou()) throw new Error('A sessão mudou; reabra a atividade.');
+    const escopo = await escopoAtividade();
+    if (entrada.scopeRef !== escopo.scopeRef) {
+      throw new Error('A sessão mudou; a atividade não foi publicada.');
+    }
     return publicarAtividade(entrada);
   }
 
