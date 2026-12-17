@@ -169,6 +169,9 @@ function tutorHttpFake(metodo, rota, corpoTexto) {
 globalThis.window = globalThis;
 Object.defineProperty(globalThis, 'navigator', {value: {language: 'pt-BR', languages: ['pt-BR']}, configurable: true});
 globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
+/** @type {Map<string, (carga: any) => void>} */
+const eventosSse = new Map();
+globalThis.__TAURI__ = {event: {listen: async (/** @type {string} */ canal, /** @type {(carga: any) => void} */ fn) => { eventosSse.set(canal, fn); }}};
 globalThis.__TAURI_INTERNALS__ = {
   invoke: async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
     if (comando === 'casca_config') {
@@ -201,6 +204,11 @@ globalThis.__TAURI_INTERNALS__ = {
 await import('../casca-real/shim-boot.mjs');
 const desk = globalThis.window.desk;
 await desk.init();
+
+/** @param {string} tipo @param {Record<string, unknown>} [dados] */
+function emitirSse(/** @type {string} */ tipo, /** @type {Record<string, unknown>} */ dados = {}) {
+  eventosSse.get('casca-tutor-sse')?.({payload: {type: tipo, data: dados}});
+}
 
 /** @param {Record<string, any>[]} linhas @param {string} titulo */
 function linhaPorTitulo(linhas, titulo) {
@@ -258,6 +266,7 @@ test('enviar na conversa legada retomada vai ao tutor no mesmo ses_ e volta no r
   /* Segunda recarga: a mescla persistida não duplica os turnos do servidor. */
   const recarga2 = await desk.connect();
   assert.equal(recarga2.messages.length, 4);
+  emitirSse('session.execution.succeeded', {});
 });
 
 test('persistência: adoção única na loja do porte, sessão própria intacta, legado intacto', async () => {
