@@ -165,7 +165,8 @@ test('lateral novo grava conversations/opencode-<uuid>.json igual ao da fiel e a
   for (const campo of ['nativeId', 'nativeSessionId', 'serverId', 'registroId', 'model']) {
     assert.equal(Object.hasOwn(entrada, campo), false, `${campo} não fica embutido na entrada do lateral`);
   }
-  assert.match(String(entrada.claude), new RegExp(`^${CONVERSAS.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/opencode-[0-9a-f-]{36}\\.json$`));
+  assert.equal(path.dirname(String(entrada.claude)), CONVERSAS, 'descritor nativo em conversations/');
+  assert.match(path.basename(String(entrada.claude)), /^opencode-[0-9a-f-]{36}\.json$/);
   const nome = path.basename(entrada.claude);
   const arquivo = path.join(CONVERSAS, nome);
   assert.ok(fs.existsSync(arquivo), `descritor nativo em conversations/: ${arquivo}`);
@@ -184,7 +185,8 @@ test('lateral novo grava conversations/opencode-<uuid>.json igual ao da fiel e a
   assert.equal(nativo.nativeEstablished, false);
   assert.equal(nativo.courseId, 'curso-b1');
   assert.equal(nativo.preview, '');
-  assert.equal((fs.statSync(arquivo).mode & 0o777), 0o644, 'permissão padrão de escrita da fiel (0666 & umask)');
+  const modoEsperado = process.platform === 'win32' ? 0o666 : 0o644;
+  assert.equal((fs.statSync(arquivo).mode & 0o777), modoEsperado, 'permissão padrão de escrita da fiel (0666 & umask; no Windows o Node reporta 0666)');
 
   const antes = chamadas.length;
   assert.deepEqual(await desk.sidechatWarm({id}), {warmed: true});

@@ -347,7 +347,8 @@ test('lateral legado adotado usa o record.id nativo da fiel (UUID do descritor n
   const adotado = lerLateralDoMapa(estudo, SC_SIDE);
   assert.equal(Object.hasOwn(adotado || {}, 'registroId'), false);
   assert.equal(Object.hasOwn(adotado || {}, 'nativeId'), false);
-  assert.match(String(adotado?.claude), new RegExp(`/conversations/opencode-${U_SIDE_NAT}\\.json$`));
+  assert.equal(path.dirname(String(adotado?.claude)), CONVERSAS, 'descritor nativo adotado em conversations/');
+  assert.equal(path.basename(String(adotado?.claude)), `opencode-${U_SIDE_NAT}.json`);
   const nativoAdotado = JSON.parse(fs.readFileSync(String(adotado?.claude), 'utf8'));
   assert.equal(nativoAdotado.id, U_SIDE_NAT, 'a cópia adotada usa o record.id do nativo da fiel');
   assert.equal(nativoAdotado.nativeSessionId, SES_SIDE_LEGADO, 'o ses_ legado fica no descritor nativo');
