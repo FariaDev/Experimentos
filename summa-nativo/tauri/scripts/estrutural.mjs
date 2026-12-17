@@ -9,7 +9,8 @@
    sobe cada lado é o script de captura da tela (fiel via CDP, porte
    pela sonda), e este módulo só lê os despejos. */
 
-import {compararAlinhamento} from './estrutural-alinhamento.mjs';
+import {compararAlinhamentoDetalhado} from './estrutural-alinhamento.mjs';
+import {agruparOcorrenciasPorCaminho, emparelharCaminhos, rectContem} from './estrutural-caminhos.mjs';
 
 const INICIO = '/* INICIO-ESTRUTURAL */';
 const FIM = '/* FIM-ESTRUTURAL */';
@@ -220,7 +221,11 @@ export function filtrarEscopo(linhas, prefixo) {
 }
 
 /**
- * Compara dois despejos já normalizados, por caminho DOM.
+ * Compara dois despejos já normalizados, por caminho DOM. Ocorrências de
+ * caminho repetido (ancestral invisível pulado no despejo) são casadas por
+ * `emparelharCaminhos` — todas as ocorrências, não só a última — e caminho
+ * repetido com contagem diferente entre os lados fica ambíguo: vira aviso
+ * `CAMINHO-AMBIGUO` e não conta como falha.
  * @param {Array<Record<string, unknown>>} fiel
  * @param {Array<Record<string, unknown>>} porte
  * @param {{toleranciaPx?: number}} [opcoes]
@@ -228,72 +233,92 @@ export function filtrarEscopo(linhas, prefixo) {
  */
 export function compararEstruturas(fiel, porte, opcoes = {}) {
   const tolerancia = opcoes.toleranciaPx ?? 1;
-  const porCaminho = (/** @type {Array<Record<string, unknown>>} */ colecao) =>
-    new Map(colecao.map((linha) => [String(linha.caminho), linha]));
-  const mapaFiel = porCaminho(fiel);
-  const mapaPorte = porCaminho(porte);
+  const {pares, avisos: avisosCaminho} = emparelharCaminhos(fiel, porte);
+  const ocorrenciasFiel = agruparOcorrenciasPorCaminho(fiel);
+  const ocorrenciasPorte = agruparOcorrenciasPorCaminho(porte);
   /** @type {string[]} */
   const falhas = [];
   /** @type {string[]} */
-  const avisos = [];
-  for (const [caminho, registroFiel] of mapaFiel) {
-    const registroPorte = mapaPorte.get(caminho);
-    if (!registroPorte) {
+  const avisos = [...avisosCaminho];
+  /** O par do pai direto de um registro, resolvendo por contenção quando o caminho do pai se repete. */
+  const parDoPai = (/** @type {Record<string, unknown>} */ registroFiel) => {
+    const caminho = String(registroFiel.caminho || '');
+    const pai = caminho.slice(0, caminho.lastIndexOf('>'));
+    if (!pai) return null;
+    const paresPai = pares.get(pai);
+    if (!paresPai) return null;
+    if (paresPai.length === 1) return paresPai[0];
+    const candidatos = paresPai.filter((par) => rectContem(
+      /** @type {number[]} */ (par.fiel.rect), /** @type {number[]} */ (registroFiel.rect),
+    ));
+    return candidatos.length === 1 ? candidatos[0] : null;
+  };
+  for (const [caminho, listaFiel] of ocorrenciasFiel) {
+    if (!ocorrenciasPorte.has(caminho)) {
+      const registroFiel = listaFiel[listaFiel.length - 1];
       falhas.push(`FALTA-NO-PORTE ${caminho} <${registroFiel.tag}> "${String(registroFiel.texto || '').slice(0, 60)}"`);
       continue;
     }
-    if (registroFiel.texto !== registroPorte.texto) {
-      falhas.push(`TEXTO ${caminho}: fiel="${String(registroFiel.texto).slice(0, 80)}" porte="${String(registroPorte.texto).slice(0, 80)}"`);
-    }
-    const attrsFiel = /** @type {Record<string, string>} */ (registroFiel.attrs);
-    const attrsPorte = /** @type {Record<string, string>} */ (registroPorte.attrs);
-    for (const nome of new Set([...Object.keys(attrsFiel), ...Object.keys(attrsPorte)])) {
-      if (attrsFiel[nome] !== attrsPorte[nome]) {
-        falhas.push(`ATTR ${caminho} ${nome}: fiel=${JSON.stringify(attrsFiel[nome] ?? null)} porte=${JSON.stringify(attrsPorte[nome] ?? null)}`);
+    const paresDoCaminho = pares.get(caminho);
+    if (!paresDoCaminho) continue; /* caminho ambíguo: aviso CAMINHO-AMBIGUO já emitido */
+    for (const {fiel: registroFiel, porte: registroPorte} of paresDoCaminho) {
+      if (registroFiel.texto !== registroPorte.texto) {
+        falhas.push(`TEXTO ${caminho}: fiel="${String(registroFiel.texto).slice(0, 80)}" porte="${String(registroPorte.texto).slice(0, 80)}"`);
       }
-    }
-    if (!caixaIgual(/** @type {number[]} */ (registroFiel.rect), /** @type {number[]} */ (registroPorte.rect), tolerancia)) {
-      falhas.push(`CAIXA ${caminho}: fiel=${JSON.stringify(registroFiel.rect)} porte=${JSON.stringify(registroPorte.rect)}`);
-    }
-    const pai = caminho.slice(0, caminho.lastIndexOf('>'));
-    const paiFiel = mapaFiel.get(pai);
-    const paiPorte = mapaPorte.get(pai);
-    const paiIgual = paiFiel && paiPorte
-      && caixaIgual(/** @type {number[]} */ (paiFiel.rect), /** @type {number[]} */ (paiPorte.rect), tolerancia);
-    const estiloFiel = /** @type {Record<string, string>} */ (registroFiel.estilo);
-    const estiloPorte = /** @type {Record<string, string>} */ (registroPorte.estilo);
-    for (const nome of new Set([...Object.keys(estiloFiel), ...Object.keys(estiloPorte)])) {
-      if (estiloFiel[nome] === estiloPorte[nome]) continue;
-      const metricaDeFonte = nome === 'font-size' || nome === 'font-family';
-      if (metricaDeFonte && registroFiel.texto === registroPorte.texto && paiIgual) {
-        avisos.push(`METRICA ${caminho} ${nome}: fiel=${estiloFiel[nome]} porte=${estiloPorte[nome]} (texto e caixa do pai iguais)`);
-      } else {
-        falhas.push(`ESTILO ${caminho} ${nome}: fiel=${estiloFiel[nome]} porte=${estiloPorte[nome]}`);
+      const attrsFiel = /** @type {Record<string, string>} */ (registroFiel.attrs);
+      const attrsPorte = /** @type {Record<string, string>} */ (registroPorte.attrs);
+      for (const nome of new Set([...Object.keys(attrsFiel), ...Object.keys(attrsPorte)])) {
+        if (attrsFiel[nome] !== attrsPorte[nome]) {
+          falhas.push(`ATTR ${caminho} ${nome}: fiel=${JSON.stringify(attrsFiel[nome] ?? null)} porte=${JSON.stringify(attrsPorte[nome] ?? null)}`);
+        }
+      }
+      if (!caixaIgual(/** @type {number[]} */ (registroFiel.rect), /** @type {number[]} */ (registroPorte.rect), tolerancia)) {
+        falhas.push(`CAIXA ${caminho}: fiel=${JSON.stringify(registroFiel.rect)} porte=${JSON.stringify(registroPorte.rect)}`);
+      }
+      const parPai = parDoPai(registroFiel);
+      const paiIgual = Boolean(parPai)
+        && caixaIgual(/** @type {number[]} */ (parPai.fiel.rect), /** @type {number[]} */ (parPai.porte.rect), tolerancia);
+      const estiloFiel = /** @type {Record<string, string>} */ (registroFiel.estilo);
+      const estiloPorte = /** @type {Record<string, string>} */ (registroPorte.estilo);
+      for (const nome of new Set([...Object.keys(estiloFiel), ...Object.keys(estiloPorte)])) {
+        if (estiloFiel[nome] === estiloPorte[nome]) continue;
+        const metricaDeFonte = nome === 'font-size' || nome === 'font-family';
+        if (metricaDeFonte && registroFiel.texto === registroPorte.texto && paiIgual) {
+          avisos.push(`METRICA ${caminho} ${nome}: fiel=${estiloFiel[nome]} porte=${estiloPorte[nome]} (texto e caixa do pai iguais)`);
+        } else {
+          falhas.push(`ESTILO ${caminho} ${nome}: fiel=${estiloFiel[nome]} porte=${estiloPorte[nome]}`);
+        }
       }
     }
   }
   /* ERROVISIVEL: texto de erro visível só no porte (normalizado fora
      do lado fiel) reprova o par com nome próprio, mesmo quando o
      caminho nem existe na fiel. Um aviso por texto distinto. */
-  const textosFiel = new Set(
-    [...mapaFiel.values()].map((registro) => normalizarTexto(String(registro.texto || ''))),
-  );
-  const errosJaCitados = new Set();
-  for (const [caminho, registroPorte] of mapaPorte) {
-    const texto = normalizarTexto(String(registroPorte.texto || ''));
-    if (!texto || textosFiel.has(texto) || errosJaCitados.has(texto)) continue;
-    if (!textoEhErroVisivel(texto)) continue;
-    errosJaCitados.add(texto);
-    falhas.push(`ERROVISIVEL ${caminho}: "${texto.slice(0, 80)}"`);
+  const textosFiel = new Set();
+  for (const lista of ocorrenciasFiel.values()) {
+    for (const registro of lista) textosFiel.add(normalizarTexto(String(registro.texto || '')));
   }
-  for (const caminho of mapaPorte.keys()) {
-    if (!mapaFiel.has(caminho)) {
-      const registro = mapaPorte.get(caminho);
-      falhas.push(`SOBRA-NO-PORTE ${caminho} <${registro.tag}> "${String(registro.texto || '').slice(0, 60)}"`);
+  const errosJaCitados = new Set();
+  for (const listaPorte of ocorrenciasPorte.values()) {
+    for (const registroPorte of listaPorte) {
+      const texto = normalizarTexto(String(registroPorte.texto || ''));
+      if (!texto || textosFiel.has(texto) || errosJaCitados.has(texto)) continue;
+      if (!textoEhErroVisivel(texto)) continue;
+      errosJaCitados.add(texto);
+      falhas.push(`ERROVISIVEL ${String(registroPorte.caminho || '')}: "${texto.slice(0, 80)}"`);
     }
   }
-  const alinhamento = compararAlinhamento(fiel, porte);
+  for (const [caminho, listaPorte] of ocorrenciasPorte) {
+    if (ocorrenciasFiel.has(caminho)) continue;
+    const registro = listaPorte[listaPorte.length - 1];
+    falhas.push(`SOBRA-NO-PORTE ${caminho} <${registro.tag}> "${String(registro.texto || '').slice(0, 60)}"`);
+  }
+  const detalhe = compararAlinhamentoDetalhado(fiel, porte);
+  const alinhamento = detalhe.falhas;
   falhas.push(...alinhamento);
+  for (const aviso of detalhe.avisos) {
+    if (!avisos.includes(aviso)) avisos.push(aviso);
+  }
   return {falhas, avisos, alinhamento};
 }
 

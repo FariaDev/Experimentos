@@ -11,10 +11,12 @@
    caminho) e devolve a lista de falhas `ALINHAMENTO ...` com caminho do
    nó, relação e valores dos dois lados. Não altera as entradas. */
 
+import {emparelharCaminhos, rectContem} from './estrutural-caminhos.mjs';
+
 /** @typedef {{caminho: string, rect: number[]}} NoAlinhamento */
+/** @typedef {{fiel: NoAlinhamento, porte: NoAlinhamento}} ParNoAlinhamento */
 /** @typedef {{esquerda: number, direita: number, topo: number, base: number}} Folgas */
 /** @typedef {'esquerda'|'direita'|'topo'|'base'} Borda */
-/** @typedef {Map<string, NoAlinhamento>} MapaPorCaminho */
 
 /** @type {Borda[]} */
 const BORDAS = ['esquerda', 'direita', 'topo', 'base'];
@@ -134,30 +136,89 @@ function agruparFilhos(arvore) {
 }
 
 /**
+ * Resolve a ocorrência do contêiner que contém o filho quando o caminho do
+ * contêiner se repete no despejo: o filho não pode estar em duas ocorrências
+ * nem em nenhuma. Contêiner com ocorrência única dispensa a resolução.
+ * @param {NoAlinhamento} filhoFiel
+ * @param {ParNoAlinhamento[]} paresContainer
+ * @returns {number} índice da ocorrência, ou -1 quando ambíguo
+ */
+function ocorrenciaDoContainer(filhoFiel, paresContainer) {
+  if (paresContainer.length === 1) return 0;
+  /** @type {number[]} */
+  const candidatos = [];
+  paresContainer.forEach((par, indice) => {
+    if (rectContem(par.fiel.rect, filhoFiel.rect)) candidatos.push(indice);
+  });
+  return candidatos.length === 1 ? candidatos[0] : -1;
+}
+
+/**
+ * Compara um contêiner (por ocorrência, quando o caminho se repete): folgas
+ * de cada filho casado até a ocorrência que o contém e bordas entre irmãos
+ * da mesma ocorrência.
  * @param {string} caminhoContainer @param {NoAlinhamento[]} filhosFiel
- * @param {MapaPorCaminho} mapaPorte
- * @param {NoAlinhamento} containerFiel @param {NoAlinhamento} containerPorte
+ * @param {Map<string, ParNoAlinhamento[]>} pares
+ * @param {ParNoAlinhamento[]} paresContainer @param {Set<string>} avisos
  * @returns {string[]}
  */
-function compararContainer(caminhoContainer, filhosFiel, mapaPorte, containerFiel, containerPorte) {
+function compararContainer(caminhoContainer, filhosFiel, pares, paresContainer, avisos) {
   /** @type {string[]} */
   const falhas = [];
-  /** @type {Array<{fiel: NoAlinhamento, porte: NoAlinhamento}>} */
-  const pareados = [];
+  /** @type {ParNoAlinhamento[][]} */
+  const porOcorrencia = paresContainer.map(() => []);
   for (const filhoFiel of filhosFiel) {
-    const filhoPorte = mapaPorte.get(filhoFiel.caminho);
-    if (!filhoPorte) continue;
-    pareados.push({fiel: filhoFiel, porte: filhoPorte});
-    falhas.push(...falhasDeFolga(filhoFiel, filhoPorte, containerFiel, containerPorte));
-  }
-  for (let i = 0; i < pareados.length; i += 1) {
-    for (let j = i + 1; j < pareados.length; j += 1) {
-      falhas.push(...falhasDeIrmaos(
-        pareados[i].fiel, pareados[j].fiel, pareados[i].porte, pareados[j].porte, caminhoContainer,
-      ));
+    const paresFilho = pares.get(filhoFiel.caminho);
+    if (!paresFilho) continue;
+    const parFilho = paresFilho.find((par) => par.fiel === filhoFiel);
+    if (!parFilho) continue;
+    const indice = ocorrenciaDoContainer(filhoFiel, paresContainer);
+    if (indice < 0) {
+      avisos.add(
+        `CAMINHO-AMBIGUO ${filhoFiel.caminho}: contêiner ${caminhoContainer} com `
+        + `${paresContainer.length} ocorrência(s) não identifica a ocorrência do filho`,
+      );
+      continue;
     }
+    porOcorrencia[indice].push(parFilho);
   }
+  paresContainer.forEach((parContainer, indice) => {
+    const filhos = porOcorrencia[indice];
+    for (const parFilho of filhos) {
+      falhas.push(...falhasDeFolga(parFilho.fiel, parFilho.porte, parContainer.fiel, parContainer.porte));
+    }
+    for (let i = 0; i < filhos.length; i += 1) {
+      for (let j = i + 1; j < filhos.length; j += 1) {
+        falhas.push(...falhasDeIrmaos(
+          filhos[i].fiel, filhos[j].fiel, filhos[i].porte, filhos[j].porte, caminhoContainer,
+        ));
+      }
+    }
+  });
   return falhas;
+}
+
+/**
+ * Compara o alinhamento das duas árvores estruturais normalizadas, com as
+ * ocorrências de caminho repetido casadas por `emparelharCaminhos` (ordem do
+ * despejo não troca os nós). Avisos `CAMINHO-AMBIGUO` não contam como
+ * ALINHAMENTO.
+ * @param {unknown} fiel @param {unknown} porte
+ * @returns {{falhas: string[], avisos: string[]}}
+ */
+export function compararAlinhamentoDetalhado(fiel, porte) {
+  const arvoreFiel = validarArvoreAlinhamento(fiel, 'fiel');
+  const arvorePorte = validarArvoreAlinhamento(porte, 'porte');
+  const {pares, avisos} = emparelharCaminhos(arvoreFiel, arvorePorte);
+  const avisosVistos = new Set(avisos);
+  /** @type {string[]} */
+  const falhas = [];
+  for (const [caminhoContainer, filhosFiel] of agruparFilhos(arvoreFiel)) {
+    const paresContainer = pares.get(caminhoContainer);
+    if (!paresContainer) continue;
+    falhas.push(...compararContainer(caminhoContainer, filhosFiel, pares, paresContainer, avisosVistos));
+  }
+  return {falhas, avisos: [...avisosVistos]};
 }
 
 /**
@@ -166,19 +227,5 @@ function compararContainer(caminhoContainer, filhosFiel, mapaPorte, containerFie
  * @returns {string[]} falhas `ALINHAMENTO ...`; vazio quando as relações da fiel se mantêm no porte
  */
 export function compararAlinhamento(fiel, porte) {
-  const arvoreFiel = validarArvoreAlinhamento(fiel, 'fiel');
-  const arvorePorte = validarArvoreAlinhamento(porte, 'porte');
-  /** @type {MapaPorCaminho} */
-  const mapaFiel = new Map(arvoreFiel.map((no) => [no.caminho, no]));
-  /** @type {MapaPorCaminho} */
-  const mapaPorte = new Map(arvorePorte.map((no) => [no.caminho, no]));
-  /** @type {string[]} */
-  const falhas = [];
-  for (const [caminhoContainer, filhosFiel] of agruparFilhos(arvoreFiel)) {
-    const containerFiel = mapaFiel.get(caminhoContainer);
-    const containerPorte = mapaPorte.get(caminhoContainer);
-    if (!containerFiel || !containerPorte) continue;
-    falhas.push(...compararContainer(caminhoContainer, filhosFiel, mapaPorte, containerFiel, containerPorte));
-  }
-  return falhas;
+  return compararAlinhamentoDetalhado(fiel, porte).falhas;
 }

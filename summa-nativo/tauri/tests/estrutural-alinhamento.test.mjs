@@ -13,7 +13,7 @@ import path from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 
-import {compararAlinhamento} from '../scripts/estrutural-alinhamento.mjs';
+import {compararAlinhamento, compararAlinhamentoDetalhado} from '../scripts/estrutural-alinhamento.mjs';
 import {compararEstruturas} from '../scripts/estrutural.mjs';
 
 const RAIZ_TAURI = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -174,4 +174,148 @@ test('estrutural-comparar liga o alinhamento ao relatório e ao veredito; --json
     assert.deepEqual(saidaOk.alinhamento, []);
     assert.equal(existsSync(relatorio), true);
   });
+});
+
+test('caminho repetido em ordem trocada entre os lados não gera ALINHAMENTO falso', () => {
+  const caminho = 'body>div:nth-of-type(1)';
+  // Dois nós distintos com o mesmo caminho (o ancestral invisível some do
+  // despejo): B assimétrico [10,10,60,20] e A simétrico [20,10,60,20] no
+  // contêiner [0,0,100,40]; a ordem no despejo é trocada entre os lados.
+  const fiel = [
+    no('body', [0, 0, 100, 40]),
+    no(caminho, [10, 10, 60, 20]),
+    no(caminho, [20, 10, 60, 20]),
+  ];
+  const porte = [
+    copiaNo('body', [0, 0, 100, 40]),
+    copiaNo(caminho, [20, 10, 60, 20]),
+    copiaNo(caminho, [10, 10, 60, 20]),
+  ];
+  assert.deepEqual(compararAlinhamento(fiel, porte), []);
+});
+
+test('desalinhamento real de 1 px em nó não ambíguo continua reprovando com caminho repetido presente', () => {
+  const fiel = [
+    no('body', [0, 0, 200, 100]),
+    no('body>div:nth-of-type(1)', [20, 10, 160, 80]),
+    no('body>span:nth-of-type(1)', [50, 40, 30, 10]),
+    no('body>span:nth-of-type(1)', [85, 40, 30, 10]),
+  ];
+  const porte = [
+    copiaNo('body', [0, 0, 200, 100]),
+    copiaNo('body>div:nth-of-type(1)', [21, 10, 160, 80]),
+    copiaNo('body>span:nth-of-type(1)', [85, 40, 30, 10]),
+    copiaNo('body>span:nth-of-type(1)', [50, 40, 30, 10]),
+  ];
+  const falhas = compararAlinhamento(fiel, porte);
+  assert.equal(falhas.length, 1, `falhas: ${falhas.join(' | ')}`);
+  assert.match(
+    falhas[0],
+    /^ALINHAMENTO SIMETRIA-H body>div:nth-of-type\(1\) \(contêiner body\): fiel esquerda=20 direita=20; porte esquerda=21 direita=19$/,
+  );
+});
+
+test('desalinhamento real de 1 px em caminho repetido continua reprovando após parear por geometria', () => {
+  const caminho = 'body>div:nth-of-type(1)';
+  const fiel = [
+    no('body', [0, 0, 100, 40]),
+    no(caminho, [10, 10, 60, 20]),
+    no(caminho, [20, 10, 60, 20]),
+  ];
+  const porte = [
+    copiaNo('body', [0, 0, 100, 40]),
+    copiaNo(caminho, [10, 10, 60, 20]),
+    copiaNo(caminho, [21, 10, 60, 20]),
+  ];
+  const falhas = compararAlinhamento(fiel, porte);
+  assert.equal(falhas.length, 1, `falhas: ${falhas.join(' | ')}`);
+  assert.match(
+    falhas[0],
+    /^ALINHAMENTO SIMETRIA-H body>div:nth-of-type\(1\) \(contêiner body\): fiel esquerda=20 direita=20; porte esquerda=21 direita=19$/,
+  );
+});
+
+test('contagem diferente de ocorrências vira aviso CAMINHO-AMBIGUO sem contar como ALINHAMENTO', () => {
+  const caminho = 'body>div:nth-of-type(1)';
+  const fiel = [
+    no('body', [0, 0, 100, 40]),
+    no(caminho, [10, 10, 60, 20]),
+    no(caminho, [20, 10, 60, 20]),
+  ];
+  const porte = [
+    copiaNo('body', [0, 0, 100, 40]),
+    copiaNo(caminho, [10, 10, 60, 20]),
+  ];
+  const detalhado = compararAlinhamentoDetalhado(fiel, porte);
+  assert.deepEqual(detalhado.falhas, []);
+  assert.equal(detalhado.avisos.length, 1, `avisos: ${detalhado.avisos.join(' | ')}`);
+  assert.match(
+    detalhado.avisos[0],
+    /^CAMINHO-AMBIGUO body>div:nth-of-type\(1\): fiel=2 ocorrência\(s\), porte=1 ocorrência\(s\)/,
+  );
+  const resultado = compararEstruturas(fiel, porte);
+  assert.deepEqual(resultado.falhas, []);
+  assert.deepEqual(resultado.alinhamento, []);
+  assert.ok(resultado.avisos.some((aviso) => aviso.startsWith('CAMINHO-AMBIGUO ')), 'aviso visível no comparador estrutural');
+});
+
+test('contêiner e filho com caminho repetido são pareados por contenção e ordem trocada não troca os nós', () => {
+  const container = 'body>div:nth-of-type(1)';
+  const filho = `${container}>path:nth-of-type(1)`;
+  // Dois contêineres com o mesmo caminho: A simétrico [40,10,20,20] e
+  // B assimétrico [10,10,20,20] no body [0,0,100,40]; cada um com seu path.
+  const fiel = [
+    no('body', [0, 0, 100, 40]),
+    no(container, [10, 10, 20, 20]),
+    no(filho, [15, 15, 10, 5]),
+    no(container, [40, 10, 20, 20]),
+    no(filho, [45, 15, 10, 5]),
+  ];
+  const porte = [
+    copiaNo('body', [0, 0, 100, 40]),
+    copiaNo(container, [40, 10, 20, 20]),
+    copiaNo(filho, [46, 15, 10, 5]),
+    copiaNo(container, [10, 10, 20, 20]),
+    copiaNo(filho, [15, 15, 10, 5]),
+  ];
+  const falhas = compararAlinhamento(fiel, porte);
+  assert.equal(falhas.length, 1, `falhas: ${falhas.join(' | ')}`);
+  assert.match(
+    falhas[0],
+    /^ALINHAMENTO SIMETRIA-H body>div:nth-of-type\(1\)>path:nth-of-type\(1\) \(contêiner body>div:nth-of-type\(1\)\): fiel esquerda=5 direita=5; porte esquerda=6 direita=4$/,
+  );
+  assert.deepEqual(compararAlinhamento(fiel, fiel.map((registro) => ({...registro, rect: [...registro.rect]}))), []);
+});
+
+test('CAIXA/ESTILO em caminho repetido pareia todas as ocorrências por geometria e ignora a ordem do despejo', () => {
+  const caminho = 'body>div:nth-of-type(1)';
+  const fiel = [
+    no('body', [0, 0, 200, 100]),
+    no(caminho, [10, 10, 20, 20]),
+    no(caminho, [50, 10, 20, 20]),
+  ];
+  const porteTrocado = [
+    copiaNo('body', [0, 0, 200, 100]),
+    copiaNo(caminho, [50, 10, 20, 20]),
+    copiaNo(caminho, [10, 10, 20, 20]),
+  ];
+  assert.deepEqual(compararEstruturas(fiel, porteTrocado).falhas, [], 'ordem trocada não gera CAIXA falso');
+  const porteDeslocado = [
+    copiaNo('body', [0, 0, 200, 100]),
+    copiaNo(caminho, [50, 10, 20, 20]),
+    copiaNo(caminho, [12, 10, 20, 20]),
+  ];
+  const resultado = compararEstruturas(fiel, porteDeslocado);
+  assert.equal(resultado.falhas.length, 1, `falhas: ${resultado.falhas.join(' | ')}`);
+  assert.match(resultado.falhas[0], /^CAIXA body>div:nth-of-type\(1\): fiel=\[10,10,20,20\] porte=\[12,10,20,20\]$/);
+  const porteEstilo = [
+    copiaNo('body', [0, 0, 200, 100]),
+    copiaNo(caminho, [50, 10, 20, 20]),
+    {...copiaNo(caminho, [10, 10, 20, 20]), estilo: {color: 'rgb(1, 1, 1)'}},
+  ];
+  const resultadoEstilo = compararEstruturas(fiel, porteEstilo);
+  assert.ok(
+    resultadoEstilo.falhas.some((falha) => falha.startsWith('ESTILO body>div:nth-of-type(1) color:')),
+    `falhas: ${resultadoEstilo.falhas.join(' | ')}`,
+  );
 });

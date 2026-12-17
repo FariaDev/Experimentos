@@ -7,6 +7,124 @@
 - 17/12/2026 — módulo puro criado e ligado a `estrutural.mjs`/`estrutural-comparar.mjs`; verde focado (61/61) e `npm test` completo (1153 pass, 0 fail, 3 skipped).
 - 17/12/2026 12:54 BRT — comparador novo rodado sobre os pares estruturais versionados em `capturas-*`: 154 pares, 3343 falhas `ALINHAMENTO` (só relato; nenhum par alterado).
 - 17/12/2026 — gates `npm test`, `npm run check` e `npm run verify:fidelidade` verdes; commit local sem push.
+- 17/12/2026 — **Caminhos 17/12**: corrigido no comparador o bug da colisão de caminho repetido no despejo (1546 de 3343 falhas ALINHAMENTO eram falsas); 3343 → 1951 falhas nos mesmos 154 pares, 0 avisos `CAMINHO-AMBIGUO`; mesma correção aplicada à comparação CAIXA/ESTILO em `estrutural.mjs` (12 pares ganham 793 CAIXA reais; nenhum par muda de aprovação). Gates rodados de novo (1162 testes, 1159 pass, 0 fail, 3 skipped). Detalhes na seção "Caminhos 17/12" abaixo.
+
+## Caminhos 17/12
+
+### O bug do comparador (colisão de caminho no despejo)
+
+A classificação anterior apontou 1546 de 3343 falhas ALINHAMENTO (46%) em caminho repetido. A causa: o despejo empurra os filhos para a pilha **antes** de pular o elemento invisível (`casca-real/shim-boot.mjs:5837-5839` — `opacity:0` dos wrappers do popover de modelos, `.model-row-check`/`.model-row-star`), então o filho do wrapper invisível continua despejado com `nth` contado entre os irmãos reais e o wrapper some da árvore: dois nós distintos ganham o **mesmo caminho**, e o despejo não guarda o caminho do wrapper pulado (o `pai` da linha compacta aponta para o ancestral despejado mais próximo). O comparador indexava por caminho em `Map` (última ocorrência vence) e comparava **todas** as ocorrências da fiel contra a última do porte — nós trocados viravam ALINHAMENTO falso (no exemplo da classificação, o `path` da estrela da fiel contra o `svg` do check do porte; os retângulos nem se contêm). É bug do comparador, não do porte; corrigido só no lado do comparador, sem tocar no despejo, no shim, em `casca-real/`, em ESTADO/PARIDADE e nos pares.
+
+### Correção e a escolha da desambiguação
+
+Módulo puro novo `scripts/estrutural-caminhos.mjs` (`@ts-check`, JSDoc, sem I/O, sem mutar as entradas):
+
+- `emparelharCaminhos(fiel, porte)` agrupa as ocorrências de cada caminho nos dois lados. Caminho único casa direto. Caminho repetido com **a mesma contagem** nos dois lados é ordenado pela mesma chave canônica `chaveDoNo` — `rect` primeiro, depois tag, texto, attrs e estilo (chaves ordenadas) — e casado índice a índice: a ordenação é idêntica nos dois lados e independe da ordem do despejo, então **ordem trocada não troca os nós**.
+- Caminho repetido com **contagem diferente** entre os lados não dá para casar com segurança: o caminho não é comparado e vira aviso `CAMINHO-AMBIGUO <caminho>: fiel=N ocorrência(s), porte=M ocorrência(s); caminho repetido não é casado` — não conta como ALINHAMENTO nem como falha.
+- `rectContem(pai, filho)` (folga de 1 px, a mesma tolerância da caixa) resolve a qual ocorrência de um contêiner repetido cada filho pertence; sem ocorrência única, o filho também vira aviso `CAMINHO-AMBIGUO`.
+
+**Por que índice de ocorrência no despejo não:** a ordem do despejo é a ordem DOM de cada lado e não há garantia de que seja igual entre fiel e porte — o teste "ordem trocada" mostra que casar ocorrência i com ocorrência i gera ALINHAMENTO falso quando as ordens diferem. **Por que caminho do wrapper não:** o despejo não guarda o caminho do ancestral pulado. Os nós repetidos reais (check/estrela ocultos, base e limite do `\lim` KaTeX) têm tag, attrs e texto iguais — a única identidade estável disponível no dado é a **geometria + identidade não geométrica**, que é o que a chave canônica ordena, da mesma forma nos dois lados. Quando nem isso casa (contagens diferentes), aviso em vez de falha: nunca afirmamos uma relação que o dado não sustenta.
+
+Ligações:
+
+- `scripts/estrutural-alinhamento.mjs`: `compararAlinhamentoDetalhado(fiel, porte)` devolve `{falhas, avisos}`; `compararAlinhamento` continua devolvendo `string[]` com só as falhas (API preservada). Contêiner repetido é comparado **por ocorrência**: folgas de cada filho até a ocorrência que o contém e bordas entre irmãos da mesma ocorrência.
+- `scripts/estrutural.mjs` (`compararEstruturas`): TEXTO/ATTR/CAIXA/ESTILO passam a comparar **todas** as ocorrências casadas de caminho repetido (antes o `Map` descartava todas menos a última); o `paiIgual` da métrica de fonte resolve o pai por contenção quando o caminho do pai se repete; os avisos `CAMINHO-AMBIGUO` entram em `avisos` e não no veredito. `scripts/estrutural-comparar.mjs` não mudou (já imprimia avisos e `--json`); `scripts/classificar-alinhamento.mjs` passou a usar `compararAlinhamentoDetalhado` e a contar os avisos à parte.
+
+### Testes (vermelho → verde)
+
+Vermelho real antes da implementação (o export novo não existia):
+
+```
+$ node --test tests/estrutural-alinhamento.test.mjs
+SyntaxError: The requested module '../scripts/estrutural-alinhamento.mjs' does not provide an export named 'compararAlinhamentoDetalhado'
+ℹ tests 1
+ℹ pass 0
+ℹ fail 1
+ (exit 1)
+```
+
+E o comportamento de ontem gerava as falhas falsas que os testes novos proíbem (mesma entrada, código antigo):
+
+```
+ALINHAMENTO SIMETRIA-H body>div:nth-of-type(1) (contêiner body): fiel esquerda=20 direita=20; porte esquerda=10 direita=30   ← falso: dois nós com mesmo caminho em ordem trocada
+CAIXA body>div:nth-of-type(1): fiel=[50,10,20,20] porte=[10,10,20,20]                                                          ← falso: últimas ocorrências trocadas
+```
+
+Verde (6 testes novos + os 6 anteriores + `casca-estrutural`):
+
+```
+$ node --test tests/estrutural-alinhamento.test.mjs tests/casca-estrutural.test.mjs
+ℹ tests 31
+ℹ pass 31
+ℹ fail 0
+```
+
+Os testes novos cobrem: dois nós com mesmo caminho em ordem trocada não geram ALINHAMENTO falso; desalinhamento real de 1 px em nó **não ambíguo** (com caminho repetido presente na mesma árvore) continua reprovando; desalinhamento real de 1 px em caminho repetido continua reprovando após o pareamento por geometria; contêiner **e** filho com caminho repetido pareados por contenção (a falha real de 1 px é apontada na ocorrência certa); contagem diferente de ocorrências vira aviso `CAMINHO-AMBIGUO` sem contar como ALINHAMENTO (nem como CAIXA); CAIXA/ESTILO em caminho repetido compara todas as ocorrências e ignora a ordem do despejo (2 px reais na primeira ocorrência reprovam; ordem trocada sem diferença passa).
+
+### Pares versionados — números novos
+
+`compararAlinhamento` sobre os mesmos 154 pares: **3343 → 1951 falhas ALINHAMENTO** (−1392), **0 avisos `CAMINHO-AMBIGUO`** (as 5912 instâncias de caminho repetido dos pares versionados têm contagem igual nos dois lados e contenção única — todas desambiguadas pela chave canônica). 154 das 1951 falhas ficam em caminho repetido e agora são reais: 100 `SIMETRIA-V path em svg` (delta 2, arredondamento de SVG nos ícones ocultos do popover de modelos/rolagem) e 54 `span em span` KaTeX.
+
+O que sumiu e o que apareceu (os demais 32 grupos ficaram com as mesmas contagens):
+
+- `SIMETRIA-V | path em svg`: 1482 → 110. As 1472 falhas por colisão (nós trocados) desapareceram; 100 falhas reais delta 2 apareceram nos ícones ocultos (check/estrela) agora pareados certo, somando às 10 do check visível — todas em `capturas-opencode-popover-rolagem` (11 por par nos 10 pares da raiz).
+- `SIMETRIA-H | span em span`: 20 → 0 (delta 1, 20 pares mesa/lado): a fórmula com `\lim` tem spans duplicados (base e limite); comparados contra a última ocorrência do porte, geravam falha falsa; pareados por geometria, a relação se mantém.
+
+52 pares mudaram de contagem ALINHAMENTO (todos reduziram; nenhum ganhou):
+
+| pares | ALINHAMENTO antes → depois |
+|---|---|
+| `capturas-opencode-paridade-estrutural` modelos, claro e escuro (2 pares) | 55 → 9 |
+| `capturas-opencode-popover-rolagem` raiz (10 pares) | 56 → 20 |
+| `capturas-opencode-popover-rolagem/r2` (10 pares) | 56 → 9 |
+| `capturas-opencode-popover-rolagem/r3` (10 pares) | 54 → 9 |
+| `capturas-pre-linha-derivada` fiel-mesa claro/escuro (2 pares) | 31 → 30 |
+| `capturas-tutor-mesa-correcao` antes e depois, claro e escuro (4 pares) | 32 → 31 |
+| `capturas-tutor-pre-mono` antes claro/escuro (2) / depois claro/escuro (2) / rodada2 claro/escuro (2) | 32 → 31 / 29 → 28 / 31 → 30 |
+| `capturas-tutor-real-tela-inteira` antes: lado-claro, lado-escuro, mesa claro, mesa escuro / depois: idem (8 pares) | 46→45, 31→30, 32→31, 32→31 / 29→28, 31→30, 32→31, 32→31 |
+
+### CAIXA/ESTILO — mesmo problema, mesma correção
+
+Sim, afetava: o `Map` por caminho (última ocorrência vence) descartava todas as ocorrências repetidas menos a última — o check oculto, por exemplo, nunca era comparado — e, se a ordem do despejo diferisse entre os lados, compararia nós trocados (provado no teste vermelho→verde acima). A mesma correção foi aplicada: `compararEstruturas` agora compara todas as ocorrências casadas por `emparelharCaminhos`.
+
+Nos 154 pares versionados a ordem das ocorrências é idêntica nos dois lados e as contagens são iguais (medido: sequências de rank iguais nas 5912 instâncias), então **nenhum par perde falha e nenhum muda de aprovação/reprovação**; 12 pares ganham falhas CAIXA reais de ocorrências que antes nem eram comparadas (+793 no total; os 12 já reprovavam por outras categorias):
+
+| par (fiel × porte) | CAIXA novas | falhas totais antes → depois |
+|---|---:|---|
+| `capturas-opencode-paridade-estrutural/fiel-claro-modelos-estrutural.json` × `porte-claro-modelos.json` | +154 | 793 → 901 |
+| `capturas-opencode-paridade-estrutural/fiel-escuro-modelos-estrutural.json` × `porte-escuro-modelos.json` | +154 | 793 → 901 |
+| `capturas-opencode-popover-rolagem/fiel-claro-rolagem-topo.json` × `porte-claro-rolagem-topo.json` | +96 | 555 → 615 |
+| `capturas-opencode-popover-rolagem/fiel-claro-rolagem-y1200.json` × `porte-claro-rolagem-y1200.json` | +90 | 531 → 585 |
+| `capturas-opencode-popover-rolagem/fiel-claro-rolagem-y2400.json` × `porte-claro-rolagem-y2400.json` | +42 | 339 → 345 |
+| `capturas-opencode-popover-rolagem/fiel-claro-rolagem-y3600.json` × `porte-claro-rolagem-y3600.json` | +12 | 204 → 180 |
+| `capturas-opencode-popover-rolagem/fiel-escuro-rolagem-topo.json` × `porte-escuro-rolagem-topo.json` | +96 | 554 → 614 |
+| `capturas-opencode-popover-rolagem/fiel-escuro-rolagem-y1200.json` × `porte-escuro-rolagem-y1200.json` | +90 | 530 → 584 |
+| `capturas-opencode-popover-rolagem/fiel-escuro-rolagem-y2400.json` × `porte-escuro-rolagem-y2400.json` | +42 | 338 → 344 |
+| `capturas-opencode-popover-rolagem/fiel-escuro-rolagem-y3600.json` × `porte-escuro-rolagem-y3600.json` | +12 | 203 → 179 |
+| `capturas-tutor-real-tela-inteira/antes/fiel-lado-claro.json` × `porte-lado-claro.json` | +2 | 219 → 220 |
+| `capturas-tutor-real-tela-inteira/depois/fiel-lado-claro.json` × `porte-lado-claro.json` | +3 | 318 → 320 |
+
+Nenhum par versionado foi alterado; a tabela é só relato.
+
+### Gates (rodados de novo após a correção)
+
+```
+$ npm test
+ℹ tests 1162
+ℹ pass 1159
+ℹ fail 0
+ℹ skipped 3
+ (exit 0)
+
+$ npm run check
+check: sintaxe ok em 433 arquivos.
+guarda-sementes: ok — nenhuma semente fora de scripts/semente-estado-travado.mjs nem de scripts/estado-travado/MODULO.txt; 62 entrada(s) na allowlist conferem; 148 declarações no módulo travado.
+ (exit 0)
+
+$ npm run verify:fidelidade
+verify:fidelidade: ok — 673 arquivos conferem com desk/src v1.5.3 (nenhum byte divergiu).
+ (exit 0)
+```
 
 ## Regra implementada
 
@@ -337,6 +455,7 @@ verify:fidelidade: ok — 673 arquivos conferem com desk/src v1.5.3 (nenhum byte
 
 ## Lacunas / o que não foi verificado
 
+- As tabelas da seção "Pares versionados × ALINHAMENTO" acima foram geradas **antes** da correção da colisão de caminho (commit anterior); os números vigentes são os da seção "Caminhos 17/12" (1951 falhas nos mesmos 154 pares; 52 pares mudaram de contagem, nenhum ganhou).
 - Não abri o app (proibido pelo pedido), não rodei build/cargo/tear, não recapturei pares nem mexi em `capturas-*`/`fixtures-capturas/`; a validação de alinhamento foi por testes Node sintéticos e pelos despejos versionados.
 - `scripts/comparar-capturas.mjs` (PNG) não tem árvore estrutural e não foi alterado; `--json` com `alinhamento: [...]` foi implementado no `scripts/estrutural-comparar.mjs` (que tem veredito por falhas) e `compararEstruturas` expõe `alinhamento` para os demais consumidores.
 - A tabela usa a árvore inteira normalizada sem aplicar `ESTRUTURA_ESCOPO`, recorte/re-enraizamento (ex.: `capturas-recaptura-isolada`, `webkit-controls`) nem trocas de variante além das listadas; onde o relatório original era escopado, o número de `ALINHAMENTO` pode incluir nós fora do escopo original. `capturas-altura-linha` e `capturas-prova-estatisticas-relogio` aparecem com `porte.json` e `porte-renorm.json` como pares separados.

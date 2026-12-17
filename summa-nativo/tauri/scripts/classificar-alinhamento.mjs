@@ -3,14 +3,17 @@
    (os mesmos 154 pares do RESULTADO-ALINHAMENTO-ESTRUTURAL.md) por tipo,
    tag da folha e do contêiner, classe da folha, delta em px entre a
    assimetria fiel e a do porte, e disponibilidade de coordenadas
-   fracionárias. Uso: node scripts/classificar-alinhamento.mjs [--json]
+   fracionárias. As ocorrências de caminho repetido já vêm casadas por
+   geometria (`estrutural-caminhos.mjs`); avisos `CAMINHO-AMBIGUO` são
+   contados à parte (não são falhas). Uso: node scripts/classificar-alinhamento.mjs [--json]
    Só lê arquivos; não altera despejos, módulo ou testes. */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import {compararAlinhamento} from './estrutural-alinhamento.mjs';
+import {compararAlinhamentoDetalhado} from './estrutural-alinhamento.mjs';
+import {rectContem} from './estrutural-caminhos.mjs';
 import {expandirDespejo, normalizarColecao} from './estrutural.mjs';
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -283,7 +286,8 @@ function valorDaBorda(tipo, rect) {
 
 /**
  * Acha a ocorrência concreta do nó que produziu a falha (o despejo pode
- * ter caminhos repetidos quando um ancestral foi pulado).
+ * ter caminhos repetidos quando um ancestral foi pulado); quando o
+ * contêiner também se repete, exige que o filho esteja contido nele.
  * @param {FalhaInterpretada} partes @param {Map<string, NoCru[]>} mapa
  * @param {'fiel'|'porte'} lado @returns {{folhas: NoCru[], container: NoCru | null}}
  */
@@ -292,9 +296,9 @@ function acharOcorrencia(partes, mapa, lado) {
   const containers = mapa.get(partes.container) || [];
   if (partes.folhas.length === 1) {
     const filhos = mapa.get(partes.folhas[0]) || [];
-    const container = containers[containers.length - 1] || null;
-    if (container) {
+    for (const container of containers) {
       for (const filho of filhos) {
+        if (!rectContem(container.rect, filho.rect)) continue;
         const [fx, fy, fw, fh] = filho.rect;
         const [px, py, pw, ph] = container.rect;
         const par = partes.tipo === 'SIMETRIA-H'
@@ -303,25 +307,22 @@ function acharOcorrencia(partes, mapa, lado) {
         if (par[0] === esperado[0] && par[1] === esperado[1]) return {folhas: [filho], container};
       }
     }
-    return {folhas: filhos.slice(0, 1), container};
+    return {folhas: filhos.slice(0, 1), container: containers[containers.length - 1] || null};
   }
   const a = mapa.get(partes.folhas[0]) || [];
   const b = mapa.get(partes.folhas[1]) || [];
-  const container = containers[containers.length - 1] || null;
-  const ultimoA = a[a.length - 1];
-  const ultimoB = b[b.length - 1];
-  if (ultimoA && ultimoB && valorDaBorda(partes.tipo, ultimoA.rect) === esperado[0]
-    && valorDaBorda(partes.tipo, ultimoB.rect) === esperado[1]) {
-    return {folhas: [ultimoA, ultimoB], container};
-  }
-  for (const noA of a) {
-    for (const noB of b) {
-      if (valorDaBorda(partes.tipo, noA.rect) === esperado[0] && valorDaBorda(partes.tipo, noB.rect) === esperado[1]) {
-        return {folhas: [noA, noB], container};
+  for (const container of containers) {
+    for (const noA of a) {
+      if (!rectContem(container.rect, noA.rect) || valorDaBorda(partes.tipo, noA.rect) !== esperado[0]) continue;
+      for (const noB of b) {
+        if (!rectContem(container.rect, noB.rect)) continue;
+        if (valorDaBorda(partes.tipo, noB.rect) === esperado[1]) return {folhas: [noA, noB], container};
       }
     }
   }
-  return {folhas: [ultimoA, ultimoB].filter(Boolean), container};
+  const ultimoA = a[a.length - 1];
+  const ultimoB = b[b.length - 1];
+  return {folhas: [ultimoA, ultimoB].filter(Boolean), container: containers[containers.length - 1] || null};
 }
 
 /**
@@ -382,7 +383,7 @@ function exemplosDosMaiores(falhas, grupos, mapasCrus) {
 }
 
 /**
- * @returns {{totalPares: number, totalFalhas: number, coordenadasFracionarias: boolean, grupos: Grupo[], exemplos: Array<Record<string, unknown>>, candidatos: FalhaClassificada[], falhas: FalhaClassificada[]}}
+ * @returns {{totalPares: number, totalFalhas: number, coordenadasFracionarias: boolean, avisosCaminho: string[], grupos: Grupo[], exemplos: Array<Record<string, unknown>>, candidatos: FalhaClassificada[], falhas: FalhaClassificada[]}}
  */
 export function classificarTodos() {
   const pares = descobrirPares();
@@ -398,6 +399,8 @@ export function classificarTodos() {
   };
   /** @type {FalhaClassificada[]} */
   const falhas = [];
+  /** @type {Set<string>} */
+  const avisosCaminho = new Set();
   let coordenadasFracionarias = false;
   /** @type {Map<string, Map<string, NoCru[]>>} */
   const mapasCrus = new Map();
@@ -409,8 +412,9 @@ export function classificarTodos() {
     const par = `${fiel}|${porte}`;
     mapasCrus.set(fiel, dadosFiel.mapaCru);
     mapasCrus.set(porte, dadosPorte.mapaCru);
-    const lista = compararAlinhamento(dadosFiel.normalizado, dadosPorte.normalizado);
-    for (const falha of lista) {
+    const detalhado = compararAlinhamentoDetalhado(dadosFiel.normalizado, dadosPorte.normalizado);
+    for (const aviso of detalhado.avisos) avisosCaminho.add(aviso);
+    for (const falha of detalhado.falhas) {
       const classificada = classificarFalha(par, falha, mapaFiel);
       const caminhos = [...classificada.folhas, classificada.caminhoContainer];
       classificada.caminhoDuplicado = caminhos.some((caminho) => (dadosFiel.contagens.get(caminho) || 0) > 1
@@ -425,6 +429,7 @@ export function classificarTodos() {
     totalPares: pares.length,
     totalFalhas: falhas.length,
     coordenadasFracionarias,
+    avisosCaminho: [...avisosCaminho],
     grupos,
     exemplos,
     candidatos,
@@ -441,6 +446,8 @@ function renderizarMarkdown(dados) {
     '',
     `- Pares analisados: ${dados.totalPares}`,
     `- Falhas ALINHAMENTO: ${dados.totalFalhas}`,
+    `- Avisos CAMINHO-AMBIGUO (não contam como falha): ${dados.avisosCaminho.length}`,
+    ...dados.avisosCaminho.map((aviso) => `  - ${aviso}`),
     `- Coordenadas fracionárias nos despejos: ${dados.coordenadasFracionarias ? 'sim' : 'não (rect já arredondado por Math.round no shim; delta fracionário não verificável)'}`,
     `- Falhas em caminho repetido no despejo (colisão de caminho): ${dados.falhas.filter((falha) => falha.caminhoDuplicado).length}`,
     '',
