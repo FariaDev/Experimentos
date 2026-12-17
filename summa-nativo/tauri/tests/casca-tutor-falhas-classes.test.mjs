@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 import {criarTradutorTutor} from '../casca-real/tutor-fake.mjs';
+import {parseMessage} from '../casca-real/src/i18n.mjs';
 import {
   MSG_GRATIS_LIMITE, MSG_GRATIS_RECUSADO, MSG_MODELO_INDISPONIVEL, MSG_PROVEDOR_FALHOU,
   MSG_REDE, MSG_SERVICO_INALCANCAVEL, MSG_TURNO_FALHOU,
@@ -139,7 +140,7 @@ test('tradutor: conta e fallback sem classe gravam o detalhe cru redigido só no
   conta.tradutor.receberSse('session.execution.failed', {sessionID: 'ses_1', error: INVALID_GRANT_400});
   assert.ok(conta.logs.some((linha) => linha.startsWith('erro do provedor:') && linha.includes('invalid_grant')));
   assert.equal(conta.eventos.some((e) => e.type === 'desk_error'), false);
-  assert.equal(conta.eventos.find((e) => e.type === 'turn_mark')?.message, 'Reconecte o Grok em Configurações → Pastas e programas e envie de novo.');
+  assert.equal(parseMessage(conta.eventos.find((e) => e.type === 'turn_mark')?.message)?.key, 'opencode.event.providerAuth');
 
   const generico = tradutorComRegistro();
   generico.tradutor.abrirTurno('run-erro', '');
@@ -220,7 +221,7 @@ function cenarioDeRecuperacao() {
 
 test('recuperação: escolha do aluno durante a consulta do padrão vence o aviso atrasado', async () => {
   const c = cenarioDeRecuperacao();
-  c.recuperacao.novaEntrega('run-1');
+  c.recuperacao.abrirTurno('run-1');
   const rec = c.recuperacao.recuperar({turnKey: 'run-1', model: 'openai/gpt-6.2-astra'});
   const escolha = c.recuperacao.escolhaDoAluno();
   c.definir({model: 'xai/grok-4.7', effort: null, name: 'Grok 4.7'});
@@ -243,7 +244,7 @@ test('recuperação: escolha do aluno durante o POST do padrão não perde o avi
     definirSelecao: async (novo) => { c.definicoes.push(novo); c.definir(novo); },
     avisar: (info) => { c.avisos.push({...info, selecaoNoAviso: c.selecao()?.model}); },
   });
-  recuperacao.novaEntrega('run-1');
+  recuperacao.abrirTurno('run-1');
   const rec = recuperacao.recuperar({turnKey: 'run-1', model: 'openai/gpt-6.2-astra'});
   c.buscarPadrao.resolver({model: 'opencode/deepseek-v4.1-flash-free', effort: null, name: 'DeepSeek'});
   await iniciouPost.promessa;
@@ -260,10 +261,10 @@ test('recuperação: escolha do aluno durante o POST do padrão não perde o avi
 
 test('recuperação: envio novo cancela o atraso e cada turno recupera uma vez', async () => {
   const c = cenarioDeRecuperacao();
-  c.recuperacao.novaEntrega('run-1');
+  c.recuperacao.abrirTurno('run-1');
   const rec = c.recuperacao.recuperar({turnKey: 'run-1', model: 'openai/gpt-6.2-astra'});
   await c.recuperacao.recuperar({turnKey: 'run-1', model: 'openai/gpt-6.2-astra'});
-  c.recuperacao.novaEntrega('run-2');
+  c.recuperacao.novaEntrega(); c.recuperacao.abrirTurno('run-2');
   c.buscarPadrao.resolver({model: 'opencode/deepseek-v4.1-flash-free', effort: null, name: 'DeepSeek'});
   await rec;
   assert.deepEqual(c.aplicados, []);
@@ -271,7 +272,7 @@ test('recuperação: envio novo cancela o atraso e cada turno recupera uma vez',
   assert.equal(c.selecao().model, 'openai/gpt-6.2-astra');
 
   const d = cenarioDeRecuperacao();
-  d.recuperacao.novaEntrega('run-9');
+  d.recuperacao.abrirTurno('run-9');
   const primeira = d.recuperacao.recuperar({turnKey: 'run-9', model: 'openai/gpt-6.2-astra'});
   const repetida = d.recuperacao.recuperar({turnKey: 'run-9', model: 'openai/gpt-6.2-astra'});
   d.buscarPadrao.resolver({model: 'opencode/deepseek-v4.1-flash-free', effort: null, name: 'DeepSeek'});
@@ -282,7 +283,7 @@ test('recuperação: envio novo cancela o atraso e cada turno recupera uma vez',
 
 test('recuperação: padrão igual ao recusado não é saída e POST recusado restaura a salva', async () => {
   const igual = cenarioDeRecuperacao();
-  igual.recuperacao.novaEntrega('run-1');
+  igual.recuperacao.abrirTurno('run-1');
   const rec1 = igual.recuperacao.recuperar({turnKey: 'run-1', model: 'openai/gpt-6.2-astra'});
   igual.buscarPadrao.resolver({model: 'openai/gpt-6.2-astra', effort: null, name: 'GPT'});
   await rec1;
@@ -298,7 +299,7 @@ test('recuperação: padrão igual ao recusado não é saída e POST recusado re
     definirSelecao: async (novo) => { negado.definicoes.push(novo); negado.definir(novo); },
     avisar: (info) => { negado.avisos.push({...info, selecaoNoAviso: negado.selecao()?.model}); },
   });
-  recuperacao.novaEntrega('run-2');
+  recuperacao.abrirTurno('run-2');
   const rec2 = recuperacao.recuperar({turnKey: 'run-2', model: 'openai/gpt-6.2-astra'});
   negado.buscarPadrao.resolver({model: 'opencode/deepseek-v4.1-flash-free', effort: null, name: 'DeepSeek'});
   await rec2;
