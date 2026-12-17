@@ -1,0 +1,17 @@
+✔ gate de motor: win32 não insere nenhum <style>; darwin e linux inserem face 600 e overrides (1.672291ms)
+✔ overrides WebKit: pre Plex Mono/23.75px e kw com text-stroke 0.5px, sem paddings fracionários do KaTeX (0.134625ms)
+✔ derivação da linha do pre: métricas do motor dão 23,75px a 15px e acompanham o degrau de leitura (0.2085ms)
+✔ regra derivada acompanha data-reading-size e data-code-size trocados na sessão (18.548625ms)
+✔ trocas seguidas de tamanho: só a última geração grava a regra derivada (15.728792ms)
+✔ absolutizarUrlsFonte resolve url relativa contra a folha e preserva data/absolutas (0.229208ms)
+✔ shim chama o módulo com plataformaAtual() no boot e casca.html gerado contém os overrides sem paddings mágicos (3.102916ms)
+✔ medição pré-mono é extraível do shim e fiada nos dois harnesses (0.196084ms)
+✔ CSS vendorizado da fiel segue intocado (sem line-height 23,75px e Plex Mono só 400/500) (0.14975ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 157.993833
