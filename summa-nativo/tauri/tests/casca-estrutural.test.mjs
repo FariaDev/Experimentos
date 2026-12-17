@@ -336,7 +336,7 @@ test('backup: geometria escopada à seção (line-height 16px medida; coluna 303
 
 test('b6 config: locale pt-BR travado na semente e no spawn', () => {
   const fonte = ler('scripts/provar-tauri-b6.mjs');
-  const semente = ler('scripts/semente-estado-travado.mjs');
+  const semente = ler('scripts/estado-travado/presets-estudo.mjs');
   assert.match(semente, /uiLanguage: 'pt-BR'/, 'a semente do config carrega o idioma');
   assert.match(fonte, /montarRuntimeConfigPorteB6\(/, 'o config usa o preset do módulo travado');
   assert.match(fonte, /LC_ALL: 'pt_BR\.UTF-8'/, 'o spawn trava LC_ALL');

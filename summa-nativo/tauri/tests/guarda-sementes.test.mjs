@@ -244,3 +244,95 @@ test('guarda-sementes: árvore atual passa com a allowlist e a referência versi
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /guarda-sementes: ok — nenhuma semente fora de scripts\/semente-estado-travado\.mjs/);
 });
+
+const MODULO_TXT = 'scripts/estado-travado/MODULO.txt';
+const NUCLEO_MODULO = 'scripts/estado-travado/nucleo.mjs';
+
+test('guarda-sementes: arquivo no diretório do módulo fora de MODULO.txt falha nomeando recebido e esperado', () => {
+  const raiz = cenario({
+    [NUCLEO_MODULO]: PLANTAR,
+    'scripts/estado-travado/presets-extra.mjs': 'export const extra = 1;\n',
+    [MODULO_TXT]: `${NUCLEO_MODULO}\n`,
+  });
+  comCenario(raiz, (r) => {
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /scripts\/estado-travado\/presets-extra\.mjs: arquivo no diretório do módulo fora da lista scripts\/estado-travado\/MODULO\.txt/);
+    assert.match(r.stderr, /recebido scripts\/estado-travado\/presets-extra\.mjs/);
+    assert.match(r.stderr, /esperado um caminho listado em scripts\/estado-travado\/MODULO\.txt/);
+  });
+});
+
+test('guarda-sementes: remoção de arquivo do módulo passa quando a lista também encolhe; listado ausente falha', () => {
+  const dois = cenario({
+    [NUCLEO_MODULO]: PLANTAR,
+    'scripts/estado-travado/presets-extra.mjs': PLANTAR,
+    [MODULO_TXT]: `${NUCLEO_MODULO}\nscripts/estado-travado/presets-extra.mjs\n`,
+  });
+  comCenario(dois, (r) => {
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /2 declarações no módulo travado/);
+  });
+  const removido = cenario({
+    [NUCLEO_MODULO]: PLANTAR,
+    [MODULO_TXT]: `${NUCLEO_MODULO}\n`,
+  });
+  comCenario(removido, (r) => {
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /1 declarações no módulo travado/);
+  });
+  const ausente = cenario({
+    [NUCLEO_MODULO]: PLANTAR,
+    [MODULO_TXT]: `${NUCLEO_MODULO}\nscripts/estado-travado/presets-ausente.mjs\n`,
+  });
+  comCenario(ausente, (r) => {
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /scripts\/estado-travado\/presets-ausente\.mjs: listado em scripts\/estado-travado\/MODULO\.txt mas ausente; recebido ausente; esperado arquivo existente/);
+  });
+});
+
+test('guarda-sementes: crescimento do diretório do módulo sem editar MODULO.txt falha; com edição explícita da lista passa', () => {
+  const semEdicao = cenario({
+    [NUCLEO_MODULO]: PLANTAR,
+    'scripts/estado-travado/presets-novo.mjs': PLANTAR,
+    [MODULO_TXT]: `${NUCLEO_MODULO}\n`,
+  });
+  comCenario(semEdicao, (r) => {
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /scripts\/estado-travado\/presets-novo\.mjs: arquivo no diretório do módulo fora da lista scripts\/estado-travado\/MODULO\.txt/);
+    assert.match(r.stderr, /esperado um caminho listado em scripts\/estado-travado\/MODULO\.txt/);
+  });
+  const comEdicao = cenario({
+    [NUCLEO_MODULO]: PLANTAR,
+    'scripts/estado-travado/presets-novo.mjs': PLANTAR,
+    [MODULO_TXT]: `${NUCLEO_MODULO}\nscripts/estado-travado/presets-novo.mjs\n`,
+  });
+  comCenario(comEdicao, (r) => {
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /2 declarações no módulo travado/);
+  });
+});
+
+test('guarda-sementes: MODULO.txt com linha fora do diretório, duplicada ou malformada falha nomeando recebido e esperado', () => {
+  comCenario(cenario({
+    [NUCLEO_MODULO]: PLANTAR,
+    [MODULO_TXT]: `${NUCLEO_MODULO}\nscripts/fora.mjs\n`,
+  }), (r) => {
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /MODULO\.txt:2: linha inválida "scripts\/fora\.mjs"; esperado caminho de arquivo do módulo em scripts\/estado-travado\//);
+  });
+  comCenario(cenario({
+    [NUCLEO_MODULO]: PLANTAR,
+    [MODULO_TXT]: `${NUCLEO_MODULO}\n${NUCLEO_MODULO}\n`,
+  }), (r) => {
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /MODULO\.txt:2: caminho duplicado "scripts\/estado-travado\/nucleo\.mjs"; esperado uma linha por arquivo/);
+  });
+  comCenario(cenario({
+    [NUCLEO_MODULO]: PLANTAR,
+    'scripts/estado-travado/presets-x.mjs': 'export const x = 1;\n',
+    [MODULO_TXT]: '',
+  }), (r) => {
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /arquivo no diretório do módulo fora da lista/);
+  });
+});
