@@ -136,7 +136,9 @@ test('P1-recheck-6: leitura corrompida sem costura não escreve nem quarentena',
 });
 
 test('P1-recheck-5: courseLibrary na Livre devolve vazio sem varrer nem conceder', async () => {
-  await desk.save({courseId: 'mesa-free', pdfs: []});
+  /* Troca de matéria é `switch-course` fiel (`boot-ipc-host.mts:87-94`); o
+     `save-state` não carrega `courseId` (`desk-state-host.cjs:42`). */
+  await desk.switchCourse('mesa-free');
   const varredurasAntes = comandos.filter(([c]) => c === 'casca_curso_pdfs_listar').length;
   const livre = await desk.courseLibrary();
   assert.deepEqual(livre, {courseId: 'mesa-free', library: [], preferred: []});

@@ -1342,7 +1342,7 @@ let tratarLinkExternoDoAplet = (url) => {
 /* GeoGebra real (B.4): o iframe, a ponte e o quadro guardado moram em
    ggb-quadro.mjs/ggb-shim.mjs; aqui só entram o log nomeado, os ouvintes, a
    configuração do Rust e o snapshot no estado isolado (o campo `ggbBase64`
-   que o `save` do renderer não conhece — ver a guarda no merge do save). */
+   que o `save` do renderer não conhece e o `save-state` fiel ignora). */
 const {quadroGuardado: _quadroGuardadoB4, resetRestored: resetarGgbRestored, ...metodosGgbQuadro} = criarMetodosGgbQuadro({
   registrarReal,
   disparar: dispararOuvintes,
@@ -1516,7 +1516,7 @@ void Promise.resolve().then(() => ligarTransporteAmbitus()).catch(
 /* Conferir real (B.5): o host da captura mora em conferir-shim.mjs; a
    escolha salva e o atalho global ⌘⇧C vivem no estado isolado (os
    campos `conferirApp`/`conferirGlobal` que o save do renderer não
-   conhece como host — o merge do save os preserva por ausência). */
+   conhece como host — o `save-state` fiel os preserva por ausência). */
 const metodosConferir = criarMetodosConferir({
   invoke,
   registrarReal,
@@ -4842,28 +4842,14 @@ const deskReal = {
   },
   save: async (/** @type {any} */ estado) => {
     if (estadoEmMemoria.courseId === ID_LIVRE && livreSessoes.mutacaoAtiva()) await livreSessoes.esperarMutacao();
-    const ggbGuardado = estadoEmMemoria.ggbBase64;
-    const freeGuardado19 = estadoEmMemoria.free;
     const antesDoSave = estadoEmMemoria;
     const allowed = pdfsAutorizadosLeitor();
-    const campos = estado && typeof estado === 'object' ? {...estado} : {};
-    delete campos.quadroPiece;
-    /* O `save-state` fiel (`desk/desk-state-host.cjs:33-52`): cada campo
-       passa pelo saneador do host/`desk-state-sanitize.cjs` com o estado
-       antigo de base; `allowed` é o conjunto do leitor (`pdfGrants`). */
+    /* O `save-state` fiel (`desk/desk-state-host.cjs:42`): só os campos que
+       o host copia para `live.state` mudam; campos extras do snapshot do
+       renderer (inclusive `courseId`, `ggbBase64`, `free`, `session`,
+       `pdfModels` e `sidechat*`) são ignorados, não mesclados. */
     const camposSanados = normalizarEstadoAoGravar(antesDoSave, estado, {allowed});
-    estadoEmMemoria = {...estadoEmMemoria, ...campos, ...camposSanados};
-    /* O `save-state` fiel não copia `pdfModels` do renderer: o mapa lembrado
-       pelo host fica no `{...live.state,...}` (`desk-state-host.cjs:41`). */
-    if (antesDoSave.pdfModels && typeof antesDoSave.pdfModels === 'object') estadoEmMemoria.pdfModels = antesDoSave.pdfModels;
-    /* O save do renderer não conhece o snapshot do GeoGebra (no host quem
-       guarda é o main): um `ggbBase64` vazio não apaga o guardado. */
-    if (!estadoEmMemoria.ggbBase64 && ggbGuardado) estadoEmMemoria.ggbBase64 = ggbGuardado;
-    /* B.11 fatia 19: o `free` é da loja livre (o snapshot do renderer é o
-       do boot e apagaria sessões criadas depois); o guardado manda. */
-    if (freeGuardado19 && typeof freeGuardado19 === 'object' && Object.keys(freeGuardado19.workspaces || {}).length > 0) {
-      estadoEmMemoria.free = freeGuardado19;
-    }
+    estadoEmMemoria = {...estadoEmMemoria, ...camposSanados};
     /* O `cleanStudy(value.study)` + `allowedXopp` fiéis (`desk-state-host.cjs:36-37`). */
     estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estado?.study || {});
     /* O `quadroPiece` do save-state fiel (`desk-state-host.cjs:44-48`). */
@@ -4881,6 +4867,10 @@ const deskReal = {
     if (estadoEmMemoria.courseId === ID_LIVRE && registroLivre) {
       await atualizarSessaoLivre();
     }
+    /* O fiel ainda aplica `window.setBackgroundColor(theme...)` e
+       `appIcon().apply(window, accent, theme)` (`desk-state-host.cjs:49-50`);
+       o porte não tem comando Tauri equivalente (tema/acento ficam no
+       renderer e a barra no Rust). */
     /* B.10 + R10: o save espera a escrita de verdade e conta a falha no
        watchdog compartilhado — o mesmo contador das escritas vizinhas
        (patch, loja de sessões, sidechat solto), espelho do

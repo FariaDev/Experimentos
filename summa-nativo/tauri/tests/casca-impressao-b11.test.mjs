@@ -50,7 +50,7 @@ async function invokeFalso(comando, args = {}) {
     case 'casca_lado_prova':
       return '';
     case 'casca_config':
-      return {dir: '', estadoJson: null, pdf: null, medir: false, tutorFake: true, tutorBinario: 'fake-de-teste', ggbPack: false, ggbComando: null, capturarDisponivel: false};
+      return {dir: '', estadoJson: JSON.stringify({courseId: 'curso-b14-teste', courseName: 'Matéria B14'}), pdf: null, medir: false, tutorFake: true, tutorBinario: 'fake-de-teste', ggbPack: false, ggbComando: null, capturarDisponivel: false};
     default:
       return {};
   }
@@ -810,29 +810,26 @@ test('B16 dos dois lados: mesmo fluxo na loja e no host da 1.5.3', async (contex
 
 test('escopo de revisão usa o curso aberto do estado, não a constante (B14)', async () => {
   lojaEstudo.clear();
-  await mesa.window.desk.save({courseId: 'curso-b14-teste', courseName: 'Matéria B14'});
-  try {
-    const carga = await abrirDialogoPeloExecutor({
-      id: 'pedido-revisao-curso', kind: 'review-proposal',
-      question: 'Quanto é 9 × 9?', attempt: '', difficulty: '',
-    });
-    await mesa.window.desk.reviewProposalRespond({
-      id: carga.id, status: 'approved',
-      item: {question: 'Quanto é 9 × 9?', attempt: '', difficulty: '', ref: {name: 'sintetico.pdf', page: 1}},
-    });
-    const resposta = await esperarRespostaMesa('pedido-revisao-curso');
-    assert.equal(resposta.saved, true);
-    const gravado = JSON.parse(String(lojaEstudo.get('review.json') || '{}'));
-    const baldeCurso = gravado['curso-b14-teste'] || gravado.courses?.['curso-b14-teste'];
-    assert.ok(
-      Array.isArray(baldeCurso) && baldeCurso.some((/** @type {any} */ item) => item.question === 'Quanto é 9 × 9?'),
-      `o item caiu no curso aberto; baldes=${JSON.stringify(Object.keys(gravado))}`,
-    );
-    const baldePadrao = gravado['curso-b1'] || gravado.courses?.['curso-b1'];
-    assert.equal(baldePadrao, undefined, 'nada foi para o balde da constante antiga');
-  } finally {
-    await mesa.window.desk.save({courseId: 'curso-b1', courseName: 'Estudo (B.1)'});
-  }
+  /* O curso aberto vem do estado carregado (`courseId`/`courseName`); o
+     `save-state` fiel não os carrega (`desk-state-host.cjs:42`). */
+  const carga = await abrirDialogoPeloExecutor({
+    id: 'pedido-revisao-curso', kind: 'review-proposal',
+    question: 'Quanto é 9 × 9?', attempt: '', difficulty: '',
+  });
+  await mesa.window.desk.reviewProposalRespond({
+    id: carga.id, status: 'approved',
+    item: {question: 'Quanto é 9 × 9?', attempt: '', difficulty: '', ref: {name: 'sintetico.pdf', page: 1}},
+  });
+  const resposta = await esperarRespostaMesa('pedido-revisao-curso');
+  assert.equal(resposta.saved, true);
+  const gravado = JSON.parse(String(lojaEstudo.get('review.json') || '{}'));
+  const baldeCurso = gravado['curso-b14-teste'] || gravado.courses?.['curso-b14-teste'];
+  assert.ok(
+    Array.isArray(baldeCurso) && baldeCurso.some((/** @type {any} */ item) => item.question === 'Quanto é 9 × 9?'),
+    `o item caiu no curso aberto; baldes=${JSON.stringify(Object.keys(gravado))}`,
+  );
+  const baldePadrao = gravado['curso-b1'] || gravado.courses?.['curso-b1'];
+  assert.equal(baldePadrao, undefined, 'nada foi para o balde da constante antiga');
 });
 
 test('figura: validação fiel e nomes removidos do SVG', () => {
