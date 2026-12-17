@@ -87,7 +87,10 @@ fn acompanhar_clique(handle: notify_rust::NotificationHandle) {
     let criada = std::thread::Builder::new()
         .name("notificacao-clique".into())
         .spawn(move || {
-            let _ = handle.wait_for_response(|resposta| {
+            /* notify-rust 4.19 entrega a resposta por referência
+               (`ActionResponseHandler`, xdg/mod.rs:134); por valor não
+               compilava no Linux (CI 50100702423). */
+            let _ = handle.wait_for_response(|resposta: &notify_rust::NotificationResponse| {
                 if matches!(resposta, notify_rust::NotificationResponse::Default) {
                     crate::notificacao::focar_janela_principal();
                 }
