@@ -1236,10 +1236,10 @@ fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
     /* Sem monitor alvo a fiel devolve só {width, height} (o Electron
        centraliza): aqui só o tamanho muda, a posição fica a da config. */
     if indice.is_some() {
-        let _ = janela.set_position(tauri::PhysicalPosition::new(
-            (posto.x * escala) as i32,
-            (posto.y * escala) as i32,
-        ));
+        let _ = match geometria::posicao_para_aplicar(std::env::consts::OS, posto.x, posto.y, escala) {
+            geometria::PosicaoJanela::Logica(x, y) => janela.set_position(tauri::LogicalPosition::new(x, y)),
+            geometria::PosicaoJanela::Fisica(x, y) => janela.set_position(tauri::PhysicalPosition::new(x, y)),
+        };
     }
     /* Os bounds são de moldura (o `getBounds` fiel); com a faixa
        opaca do macOS o `set_size` (conteúdo) desconta a faixa para
