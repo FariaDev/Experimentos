@@ -42,6 +42,7 @@ mod migracao;
 mod migracao_coleta;
 mod migracao_reescrita;
 mod notificacao;
+mod notificacao_linux;
 mod processo;
 mod promocao;
 mod promocao_diario;
