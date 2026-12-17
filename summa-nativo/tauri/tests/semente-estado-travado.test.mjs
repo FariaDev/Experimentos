@@ -5,7 +5,7 @@
    gerar RESULTADO quando os hashes não batem com o declarado. */
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -180,5 +180,17 @@ test('par com dado alterado no porte: metadado sai inválido, o comparador FALHA
     assert.match(r.stderr, /ERRO_ESTADO_TRAVADO/);
     assert.ok(r.stderr.includes(meta.hashFiel) && r.stderr.includes(meta.hashPorte), r.stderr);
     assert.equal(existsSync(relatorio), false, 'sem RESULTADO quando um lado mudou de dado');
+  });
+});
+
+test('regressão (captura real 17/12): pasta livros/ no porte entra no hash sem estourar e muda o hash', () => {
+  comBase((base) => {
+    const nome = 'plano-congelado';
+    const porte = montarEstadoTravado(nome, {lado: 'porte', raiz: path.join(base, 'porte'), instanteMs: INSTANTE});
+    mkdirSync(path.join(porte.raiz, 'livros', 'livro-1'), {recursive: true});
+    writeFileSync(path.join(porte.raiz, 'livros', 'livro-1', 'indice.json'), '{"titulo":"Sintético"}\n');
+    const c = conferirEstadoTravado({nome, lado: 'porte', raiz: porte.raiz, hashDeclarado: porte.hash});
+    assert.match(c.hash, /^[0-9a-f]{64}$/);
+    assert.notEqual(c.hash, porte.hash, 'livro novo no disco muda o hash');
   });
 });

@@ -237,7 +237,8 @@ function digestPasta(raiz) {
   const arquivos = arquivosSob(raiz).map((rel) => ({
     caminho: rel, sha256: sha256Texto(readFileSync(path.join(raiz, ...rel.split('/'))).toString('base64')),
   }));
-  return hashEstadoDados(arquivos);
+  /* Lista de arquivos, não projeção: hashEstadoDados recusa array (achado na captura real 17/12, livros/ do porte). */
+  return createHash('sha256').update(canonizar(arquivos), 'utf8').digest('hex');
 }
 
 function lerNotas(pastaCurso) {
