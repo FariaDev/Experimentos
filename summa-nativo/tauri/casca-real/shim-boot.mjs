@@ -851,7 +851,7 @@ async function garantirTutor() {
 }
 
 /* O religamento real da ponte ociosa (criarReligadorPonteTutor em
-   apoio-shim.mjs): ocupado = turno ou compactação em curso no tradutor
+   apoio-shim.mjs): ocupado = turno ou compactação manual armada no tradutor
    principal; a parada é o comando Rust que mata o fake e o fluxo SSE,
    e o tradutor fecha o lado dele — a próxima conexão do renderer sobe
    tudo de novo pelo `garantirTutor` embrulhado. */

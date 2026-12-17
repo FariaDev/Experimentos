@@ -517,7 +517,6 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
   const fila = [];
   /** @type {{reason: string, texto: string, resolver: (texto: string) => void, rejeitar: (erro: Error) => void} | null} */
   let esperaCompactacao = null;
-  let compactandoAtivo = false;
   let bloqueado = false;
   let aberto = false;
   let runId = '';
@@ -648,19 +647,8 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
     emitirPi({type: 'desk_warn', code: 'OPENCODE_PERMISSION_REFUSED', message: MSG_PERMISSAO_RECUSADA});
   }
 
-  /** @param {Record<string, unknown>} dados o miolo de `compaction.started` */
-  function compactacaoComecou(dados) {
-    compactandoAtivo = true;
-    if (String(dados.reason || '') === 'manual' && !esperaCompactacao) {
-      /* Espera armada pelo `desk.compact` antes do POST; sem ela, o resumo
-         só entra pelo histórico (o caminho da compactação automática). */
-      return;
-    }
-  }
-
   /** @param {Record<string, unknown>} dados o miolo de `compaction.ended` */
   function compactacaoTerminou(dados) {
-    compactandoAtivo = false;
     const texto = typeof dados.text === 'string' && dados.text ? dados.text : (esperaCompactacao?.texto || '');
     if (esperaCompactacao) {
       const espera = esperaCompactacao;
@@ -673,7 +661,6 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
 
   /** @param {Record<string, unknown>} dados o miolo de `compaction.failed` */
   function compactacaoFalhou(dados) {
-    compactandoAtivo = false;
     const bruto = dados.error;
     const detalhe = typeof bruto === 'string' ? bruto : JSON.stringify(bruto ?? '');
     aoRegistrarLog(`compactação falhou: ${redigirDetalheDoErro(detalhe)}`);
@@ -799,7 +786,7 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
     if (tipo === 'session.tool.success' || tipo === 'session.tool.completed') return ferramentaTerminada(dados, false);
     if (tipo === 'session.tool.failed') return ferramentaTerminada(dados, true);
     if (tipo === 'permission.asked' || tipo === 'permission.updated' || tipo === 'permission.v2.asked') return permissaoPedida(dados);
-    if (tipo === 'session.compaction.started') return compactacaoComecou(dados);
+    if (tipo === 'session.compaction.started') return;
     if (tipo === 'session.compaction.delta') {
       if (esperaCompactacao && typeof dados.text === 'string') esperaCompactacao.texto += dados.text;
       return;
@@ -869,7 +856,8 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
       liquidar({uncertain: true});
     },
     ocupado() { return aberto; },
-    compactando() { return compactandoAtivo || esperaCompactacao !== null; },
+    /** `snapshot().compacting` fiel (`opencode-adapter.cjs:457`): só espera manual. */
+    compactando() { return esperaCompactacao !== null; },
     /** Há espera manual armada (`compactions.current` fiel)? */
     compactacaoEmEspera() { return esperaCompactacao !== null; },
     /** Arma a espera do resumo da compactação manual (o `tracker.begin()`). */
