@@ -12,12 +12,14 @@
 //! (desenhados com a cor/altura do overlay) e a janela perde as
 //! decorações do SO — o arrasto é o `data-tauri-drag-region` na faixa.
 //!
-//! No macOS a faixa é a do sistema nos dois lados, mas com cor
-//! oposta: na fiel 1.5.3 ela é escura (45,45,45) no tema claro e no
-//! escuro, ativa ou inativa (medido na varredura G4); no porte ela
-//! seguia o tema web. A correção trava a faixa da janela principal
-//! em escura (`aplicar_barra_escura_mac`), sem tocar o tema do
-//! conteúdo.
+//! No macOS a faixa é a barra padrão do sistema, como o
+//! `titleBarOptions` fiel (`title-bar-host.cjs:33-34`) devolve `{}` no
+//! `darwin`: sem cor nem aparência fixas, a janela herda a aparência
+//! do sistema. O tema do app (claro/escuro das Configurações) é só
+//! `data-theme` na página; o `nativeTheme` fiel não muda com ele. O
+//! Tauri liga `FullSizeContentView` em `TitleBarStyle::Visible`, o que
+//! deixa a faixa translúcida sobre a página; a correção tira esse
+//! estilo para a barra padrão opaca aparecer, sem tocar o conteúdo.
 
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -65,21 +67,38 @@ pub fn usa_overlay(plataforma: &str, sistema: bool) -> bool {
     !sistema
 }
 
-/// O fundo da faixa de título do macOS na fiel 1.5.3: 45,45,45 nos
-/// dois temas web, ativa e inativa (varredura G4 em
-/// `RESULTADO-VARREDURA-G4.md`, seção "Cromo nativo"; `#2d2d2d`).
-/// É ele que o porte pinta como fundo da janela principal no macOS.
-pub const COR_BARRA_MACOS_ESCURA: (u8, u8, u8) = (45, 45, 45);
-
-/// Diz se a faixa do sistema vai travada escura nesta plataforma:
-/// só no macOS, onde a janela principal usa a moldura do SO (nunca o
-/// overlay). Nos outros sistemas a decisão segue `usa_overlay`.
-pub fn barra_escura_fixa(plataforma: &str) -> bool {
+/// Diz se a janela principal usa a barra padrão do sistema (opaca, fora
+/// do conteúdo): só no macOS, onde a fiel não usa o overlay próprio. Nos
+/// outros sistemas a decisão segue `usa_overlay`.
+pub fn barra_do_sistema(plataforma: &str) -> bool {
     matches!(plataforma, "macos" | "darwin")
 }
 
+/// A barra que a janela principal usa, decidida só por SO, tema do app
+/// e ambiente. `Sistema` é a barra padrão do SO, sem aparência nem cor
+/// fixas: segue a aparência do sistema, não o tema do app (o `{}` do
+/// Electron no `darwin`); `Overlay` é a barra própria do Windows/Linux.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AparenciaDaBarra {
+    Sistema,
+    Overlay,
+}
+
+pub fn aparencia_da_barra(
+    plataforma: &str,
+    tema_do_app: &str,
+    sistema: bool,
+) -> AparenciaDaBarra {
+    let _ = tema_do_app;
+    if usa_overlay(plataforma, sistema) {
+        AparenciaDaBarra::Overlay
+    } else {
+        AparenciaDaBarra::Sistema
+    }
+}
+
 /// A altura que a moldura soma ao conteúdo, em pixels físicos
-/// (externa − interna, nunca negativa): com a faixa opaca do macOS
+/// (externa − interna, nunca negativa): com a barra padrão do macOS
 /// a moldura cresce esta altura sobre o conteúdo, e quem recebe
 /// bounds de moldura mas chama `set_size` (conteúdo) desconta a
 /// delta para a janela cair no tamanho da moldura pedida.
@@ -145,16 +164,15 @@ fn janela_principal(app: &tauri::AppHandle) -> Option<tauri::WebviewWindow> {
     app.get_webview_window("principal")
 }
 
-/// Trava a faixa da janela principal em escura no macOS: estilo
-/// `Transparent` do Tauri (o conteúdo sai de baixo da faixa e o
-/// fundo da janela é quem aparece nela), fundo da janela em
-/// `COR_BARRA_MACOS_ESCURA` e aparência `DarkAqua` só na `NSWindow`
-/// (título e discos como na faixa escura da fiel). O tema do
-/// conteúdo web não muda. Fora do macOS, nada acontece.
+/// Devolve a janela principal do macOS à barra padrão do sistema, sem
+/// aparência nem cor fixas: tira o `FullSizeContentView` (o Tauri liga
+/// em `TitleBarStyle::Visible` e a faixa fica translúcida sobre a
+/// página) e garante a barra opaca. O tema do conteúdo web não muda.
+/// Fora do macOS, nada acontece.
 #[cfg(target_os = "macos")]
-fn aplicar_barra_escura_mac(app: &tauri::AppHandle) {
+fn aplicar_barra_do_sistema_mac(app: &tauri::AppHandle) {
     let Some(janela) = janela_principal(app) else {
-        eprintln!("[casca-barra] mac sem janela principal; faixa escura nao aplicada");
+        eprintln!("[casca-barra] mac sem janela principal; barra do sistema nao ajustada");
         return;
     };
     /* Síncrono no `setup` (main thread), ANTES do `colocar_janela`:
@@ -162,29 +180,23 @@ fn aplicar_barra_escura_mac(app: &tauri::AppHandle) {
        já existir quando a colocação desconta a faixa do tamanho —
        pelo caminho assíncrono do runtime a moldura crescia 32 pt
        depois da colocação (medido na fatia). */
-    fixar_aparencia_escura(&janela);
-    let (vermelho, verde, azul) = COR_BARRA_MACOS_ESCURA;
-    let fundo = tauri::window::Color(vermelho, verde, azul, 255);
-    if let Err(erro) = janela.set_background_color(Some(fundo)) {
-        eprintln!("[casca-barra] mac fundo da janela recusado: {erro}");
-    }
-    eprintln!("[casca-barra] mac faixa escura 45,45,45 DarkAqua na janela principal");
+    fixar_barra_padrao(&janela);
+    eprintln!("[casca-barra] mac barra padrao do sistema (sem aparencia/cor fixas)");
 }
 
-/// Fora do macOS não há faixa do sistema para travar (o overlay
-/// próprio é quem vale), então a trava é um no-op.
+/// Fora do macOS não há barra do sistema a ajustar (o overlay próprio
+/// é quem vale), então o ajuste é um no-op.
 #[cfg(not(target_os = "macos"))]
-fn aplicar_barra_escura_mac(_app: &tauri::AppHandle) {}
+fn aplicar_barra_do_sistema_mac(_app: &tauri::AppHandle) {}
 
-/// Opaca a faixa e pina `NSAppearanceNameDarkAqua` na `NSWindow`
-/// da principal: sai o `FullSizeContentView` (o conteúdo deixa de
-/// ficar sob a faixa, como no estilo `Transparent` do Tauri) e a
-/// aparência é só da janela — não do app nem da página.
+/// Tira o `FullSizeContentView` da `NSWindow` principal (o conteúdo
+/// deixa de ficar sob a faixa) e mantém a barra opaca. Não fixa
+/// aparência nem cor: a janela herda a aparência do sistema, como o
+/// Electron `{}` da fiel.
 #[cfg(target_os = "macos")]
-fn fixar_aparencia_escura(janela: &tauri::WebviewWindow) {
-    use objc2_app_kit::NSAppearanceCustomization;
+fn fixar_barra_padrao(janela: &tauri::WebviewWindow) {
     let Ok(ponteiro) = janela.ns_window() else {
-        eprintln!("[casca-barra] mac sem NSWindow para a aparencia escura");
+        eprintln!("[casca-barra] mac sem NSWindow para a barra padrao");
         return;
     };
     let ns_window: &objc2_app_kit::NSWindow =
@@ -192,22 +204,16 @@ fn fixar_aparencia_escura(janela: &tauri::WebviewWindow) {
     let mut mascara = ns_window.styleMask();
     mascara &= !objc2_app_kit::NSWindowStyleMask::FullSizeContentView;
     ns_window.setStyleMask(mascara);
-    ns_window.setTitlebarAppearsTransparent(true);
-    let nome = unsafe { objc2_app_kit::NSAppearanceNameDarkAqua };
-    let Some(aparencia) = objc2_app_kit::NSAppearance::appearanceNamed(nome) else {
-        eprintln!("[casca-barra] mac NSAppearanceNameDarkAqua indisponivel");
-        return;
-    };
-    ns_window.setAppearance(Some(&aparencia));
+    ns_window.setTitlebarAppearsTransparent(false);
 }
 
 /// Desliga as decorações do SO quando a barra própria vale (o
-/// `titleBarStyle: 'hidden'` fiel); no macOS trava a faixa do
-/// sistema em escura e com `SUMMA_SYSTEM_TITLEBAR=1` fora dele nada
+/// `titleBarStyle: 'hidden'` fiel); no macOS devolve a janela à barra
+/// padrão do sistema e com `SUMMA_SYSTEM_TITLEBAR=1` fora dele nada
 /// muda. Chamado no `setup` da casca real, antes da primeira pintura.
 pub fn aplicar_decoracoes(app: &tauri::AppHandle) {
-    if barra_escura_fixa(std::env::consts::OS) {
-        aplicar_barra_escura_mac(app);
+    if barra_do_sistema(std::env::consts::OS) {
+        aplicar_barra_do_sistema_mac(app);
         return;
     }
     if !usa_overlay_agora() {
@@ -369,14 +375,37 @@ mod testes_barra_titulo {
     }
 
     #[test]
-    fn faixa_escura_fixa_so_no_macos_e_cor_45() {
-        // Medido na fiel (G4): fundo 45,45,45 nos dois temas web.
-        assert!(barra_escura_fixa("macos"));
-        assert!(barra_escura_fixa("darwin"));
-        assert!(!barra_escura_fixa("windows"));
-        assert!(!barra_escura_fixa("win32"));
-        assert!(!barra_escura_fixa("linux"));
-        assert_eq!(COR_BARRA_MACOS_ESCURA, (45, 45, 45));
+    fn barra_do_sistema_so_no_macos() {
+        assert!(barra_do_sistema("macos"));
+        assert!(barra_do_sistema("darwin"));
+        assert!(!barra_do_sistema("windows"));
+        assert!(!barra_do_sistema("win32"));
+        assert!(!barra_do_sistema("linux"));
+    }
+
+    #[test]
+    fn macos_usa_barra_do_sistema_sem_aparencia_nem_cor_fixas_em_nenhum_tema() {
+        for tema in ["claro", "escuro", "sistema"] {
+            assert_eq!(aparencia_da_barra("macos", tema, false), AparenciaDaBarra::Sistema);
+            assert_eq!(aparencia_da_barra("darwin", tema, false), AparenciaDaBarra::Sistema);
+            assert_eq!(aparencia_da_barra("macos", tema, true), AparenciaDaBarra::Sistema);
+        }
+    }
+
+    #[test]
+    fn windows_e_linux_mantem_overlay_por_so_e_ambiente_sem_depender_do_tema() {
+        for plataforma in ["windows", "win32", "linux"] {
+            for tema in ["claro", "escuro", "sistema"] {
+                assert_eq!(
+                    aparencia_da_barra(plataforma, tema, false),
+                    AparenciaDaBarra::Overlay
+                );
+                assert_eq!(
+                    aparencia_da_barra(plataforma, tema, true),
+                    AparenciaDaBarra::Sistema
+                );
+            }
+        }
     }
 
     #[test]

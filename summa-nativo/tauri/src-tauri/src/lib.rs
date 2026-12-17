@@ -734,12 +734,12 @@ fn limites_atuais_da_janela(app: &tauri::AppHandle) -> Option<geometria::Limites
 }
 
 /// A altura física que a moldura soma ao conteúdo nesta janela:
-/// a faixa opaca do macOS (`barra_titulo::barra_escura_fixa`), ou 0
-/// fora dela. Quem recebe bounds de moldura e chama `set_size`
+/// a barra padrão do sistema no macOS (`barra_titulo::barra_do_sistema`),
+/// ou 0 fora dela. Quem recebe bounds de moldura e chama `set_size`
 /// (conteúdo) desconta esta delta para a moldura cair no tamanho
 /// pedido.
 pub(crate) fn delta_da_moldura(janela: &tauri::WebviewWindow) -> u32 {
-    if !barra_titulo::barra_escura_fixa(std::env::consts::OS) {
+    if !barra_titulo::barra_do_sistema(std::env::consts::OS) {
         return 0;
     }
     let externa = janela.outer_size().map(|t| t.height).unwrap_or(0);
@@ -748,12 +748,13 @@ pub(crate) fn delta_da_moldura(janela: &tauri::WebviewWindow) -> u32 {
 }
 
 /// Mesmo espaço de `set_position` (moldura) e `set_size` (conteúdo),
-/// com uma exceção: com a faixa opaca do macOS a altura devolvida é
-/// a da moldura (o `getBounds` fiel), porque o conteúdo volta a ser
-/// menor que a moldura — sem a faixa, os dois eram o mesmo tamanho.
+/// com uma exceção: com a barra padrão do sistema no macOS a altura
+/// devolvida é a da moldura (o `getBounds` fiel), porque o conteúdo
+/// volta a ser menor que a moldura — sem a barra, os dois eram o
+/// mesmo tamanho.
 fn limites_logicos_da_janela(janela: &tauri::Window) -> Option<geometria::Limites> {
     let posicao = janela.outer_position().ok()?;
-    let tamanho = if barra_titulo::barra_escura_fixa(std::env::consts::OS) {
+    let tamanho = if barra_titulo::barra_do_sistema(std::env::consts::OS) {
         janela.outer_size().ok()?
     } else {
         janela.inner_size().ok()?
@@ -1238,11 +1239,11 @@ fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
             (posto.y * escala) as i32,
         ));
     }
-    /* Os bounds são de moldura (o `getBounds` fiel); com a faixa
-       opaca do macOS o `set_size` (conteúdo) desconta a faixa para
-       a moldura cair nos bounds pedidos. Na abertura, a primeira
-       passada no tamanho cheio força a divisão moldura/conteúdo
-       (medido: logo após o estilo `Transparent`, externa e interna
+    /* Os bounds são de moldura (o `getBounds` fiel); com a barra
+       padrão do sistema no macOS o `set_size` (conteúdo) desconta a
+       faixa para a moldura cair nos bounds pedidos. Na abertura, a
+       primeira passada no tamanho cheio força a divisão moldura/
+       conteúdo (medido: logo após ajustar a barra, externa e interna
        ainda liam o mesmo tamanho; só após um `set_size` a interna
        passa a excluir a faixa). */
     let altura_posted = (posto.height * escala) as u32;
@@ -1798,8 +1799,9 @@ pub fn run() {
             if casca_real_ligada() {
                 notificacao::instalar_foco(app.handle());
                 // B.11 (B9#3): no Windows/Linux a moldura do SO sai e a
-                // barra própria (overlay do renderer) assume; no macOS
-                // a decisão devolve "system" e nada muda.
+                // barra própria (overlay do renderer) assume; no macOS a
+                // janela fica com a barra padrão do sistema, sem aparência
+                // nem cor fixas.
                 barra_titulo::aplicar_decoracoes(app.handle());
                 // B.11 D27/D28: o ouvinte da ponte Ambitus sobe junto da
                 // casca real (só nesse modo o shim escuta os eventos dele).
