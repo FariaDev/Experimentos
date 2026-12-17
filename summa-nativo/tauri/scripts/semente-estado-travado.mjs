@@ -15,3 +15,4 @@ export * from './estado-travado/presets-estudo.mjs';
 export * from './estado-travado/presets-pares-b11.mjs';
 export * from './estado-travado/presets-b11-captura.mjs';
 export * from './estado-travado/presets-roteiros.mjs';
+export * from './estado-travado/presets-opencode.mjs';

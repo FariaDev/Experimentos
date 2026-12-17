@@ -7,3 +7,4 @@ scripts/estado-travado/presets-estudo.mjs
 scripts/estado-travado/presets-pares-b11.mjs
 scripts/estado-travado/presets-b11-captura.mjs
 scripts/estado-travado/presets-roteiros.mjs
+scripts/estado-travado/presets-opencode.mjs
