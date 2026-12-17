@@ -350,12 +350,14 @@ function arredondarNatConfig(valor) {
 }
 
 /**
- * O nome do preset (o `name` do núcleo): aparado e cortado em 60.
+ * O nome do preset (o `name` do núcleo `mesaqollayout`: `String_trim` só
+ * tira espaço/controle ASCII e o corte é por pontos de código).
  * @param {unknown} bruto
  * @returns {string}
  */
 export function nomePresetConfig(bruto) {
-  return typeof bruto === 'string' ? bruto.trim().slice(0, MAX_NOME_PRESET_CONFIG) : '';
+  if (typeof bruto !== 'string') return '';
+  return [...bruto.replace(/^[\t\n\v\f\r ]+|[\t\n\v\f\r ]+$/g, '')].slice(0, MAX_NOME_PRESET_CONFIG).join('');
 }
 
 /**
