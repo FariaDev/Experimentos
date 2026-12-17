@@ -26,9 +26,9 @@ test('fix-pastas-fixture: capturar_disponivel delega à env SUMMA_NATIVO_CAPTURA
   );
 });
 
-test('fix-pastas-fixture: _de delega à regra pura com a plataforma e o helper do macOS', () => {
+test('fix-pastas-fixture: _de delega à regra pura com a plataforma e a captura nativa', () => {
   assert.match(conferir, /pub fn capturar_disponivel_de\(fixture: Option<&str>\) -> bool \{/);
-  assert.match(conferir, /capturar_disponivel_em\(plataforma, fixture, helper_macos\)/);
+  assert.match(conferir, /capturar_disponivel_em\(plataforma, fixture, captura_nativa\)/);
   assert.match(conferir, /Some\("0"\) => false,/);
   assert.match(conferir, /Some\("1"\) => true,/);
 });

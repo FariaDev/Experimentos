@@ -94,31 +94,14 @@ pub fn textos_salvos() -> TextosConferir {
     TextosConferir::do_idioma(Some(crate::idioma_resolvido_do_processo()))
 }
 
-/// As raízes onde o helper `visual-check/windows` pode morar no porte,
-/// espelhando os dois caminhos do `captureHelper` fiel (`boot-host.mts:236`):
-/// a pasta irmã do código do app (na fiel, `desk/..`; aqui, `src-tauri/..`)
-/// e a pasta de recursos do bundle macOS (`Contents/Resources`, irmã de
-/// `Contents/MacOS`, como o `Contents/Resources/visual-check/windows` que o
-/// bundle da fiel copia em `bundle-runtime.cjs:121-124`).
-fn raizes_helper_visual_check() -> Vec<std::path::PathBuf> {
-    let mut raizes = Vec::new();
-    if let Some(pacote) = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent() {
-        raizes.push(pacote.to_path_buf());
-    }
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(contents) = exe.parent().and_then(|pai| pai.parent()) {
-            raizes.push(contents.join("Resources"));
-        }
-    }
-    raizes
-}
-
-/// O `fs.existsSync` da fiel (`boot-host.mts:236`) sobre as raízes dadas:
-/// existe `visual-check/windows` em alguma delas?
-pub fn helper_visual_check_em(raizes: &[std::path::PathBuf]) -> bool {
-    raizes
-        .iter()
-        .any(|raiz| raiz.join("visual-check").join("windows").exists())
+/// A captura nativa compilada para a plataforma é o equivalente do porte
+/// à existência do helper `visual-check/windows` na fiel
+/// (`boot-host.mts:236,239`): macOS captura pelo ScreenCaptureKit e
+/// Windows pelo PrintWindow, ambos no próprio binário; o resto não tem
+/// captura. Nenhuma checagem de permissão aqui — a fiel também só olha a
+/// existência do helper (`state.mjs:276-316`).
+fn captura_nativa_compilada() -> bool {
+    cfg!(any(target_os = "macos", target_os = "windows"))
 }
 
 /// Decisão pura da disponibilidade da captura de janela com os fatos do
@@ -126,20 +109,20 @@ pub fn helper_visual_check_em(raizes: &[std::path::PathBuf]) -> bool {
 /// - `SUMMA_NATIVO_CAPTURA_FIXTURE` `"0"`/`"1"` força o estado (costura de
 ///   teste); outro valor ou ausência cai na regra da fiel;
 /// - Windows sempre pode (PowerShell do sistema);
-/// - macOS só com o helper `visual-check/windows` presente (fiel
-///   `boot-host.mts:236,239`);
+/// - macOS pode quando a captura nativa está compilada (`captura_nativa`,
+///   equivalente ao helper `visual-check/windows` da fiel);
 /// - demais sistemas não.
 pub fn capturar_disponivel_em(
     plataforma: &str,
     fixture: Option<&str>,
-    helper_macos: bool,
+    captura_nativa: bool,
 ) -> bool {
     match fixture {
         Some("0") => false,
         Some("1") => true,
         _ => match plataforma {
             "windows" => true,
-            "macos" => helper_macos,
+            "macos" => captura_nativa,
             _ => false,
         },
     }
@@ -158,9 +141,8 @@ pub fn capturar_disponivel() -> bool {
 /// ausência dela) vale a regra da fiel no ambiente real.
 pub fn capturar_disponivel_de(fixture: Option<&str>) -> bool {
     let plataforma = std::env::consts::OS;
-    let helper_macos =
-        plataforma == "macos" && helper_visual_check_em(&raizes_helper_visual_check());
-    capturar_disponivel_em(plataforma, fixture, helper_macos)
+    let captura_nativa = captura_nativa_compilada();
+    capturar_disponivel_em(plataforma, fixture, captura_nativa)
 }
 
 /// O registro do atalho global só vale com os três simultâneos: a chave
@@ -935,24 +917,24 @@ pub(crate) mod atalho_win;
 #[cfg(test)]
 mod test_conferir {
     use super::{
-        capturar_disponivel_de, capturar_disponivel_em, deve_registrar_global, helper_visual_check_em,
-        png_codificar, validar_png, EstadoConferirGlobal, StatusGlobal, TextosConferir,
-        ACELERADOR_GLOBAL, ERRO_NAO_PNG, ERRO_NAO_PNG_EN, ERRO_PERMISSAO_EN, ERRO_PLATAFORMA_EN,
+        capturar_disponivel_de, capturar_disponivel_em, deve_registrar_global, png_codificar,
+        validar_png, EstadoConferirGlobal, StatusGlobal, TextosConferir, ACELERADOR_GLOBAL,
+        ERRO_NAO_PNG, ERRO_NAO_PNG_EN, ERRO_PERMISSAO_EN, ERRO_PLATAFORMA_EN,
     };
 
-    /// Regra da fiel (`boot-host.mts:236,239`, `state.mjs:291,315-316`) com
-    /// ambiente fake: macOS sem `visual-check/windows` na árvore fica
-    /// indisponível como a árvore isolada da 1.5.3 (sem helper); com helper,
-    /// disponível; Windows sempre; Linux nunca; fixture "0"/"1" manda.
+    /// Regra da fiel (`boot-host.mts:236,239`, `state.mjs:276-316`) com
+    /// ambiente fake: no macOS a captura nativa compilada equivale ao helper
+    /// `visual-check/windows` da fiel (presente → disponível; ausente →
+    /// indisponível); Windows sempre pode; Linux nunca; fixture "0"/"1" manda.
     #[test]
     fn decisao_pura_segue_a_regra_da_fiel() {
         assert!(
-            !capturar_disponivel_em("macos", None, false),
-            "macOS sem helper visual-check/windows é indisponível como a árvore isolada da fiel"
+            capturar_disponivel_em("macos", None, true),
+            "macOS com captura nativa compilada é disponível como a fiel com o helper"
         );
         assert!(
-            capturar_disponivel_em("macos", None, true),
-            "macOS com helper visual-check/windows é disponível como a fiel empacotada"
+            !capturar_disponivel_em("macos", None, false),
+            "macOS sem captura nativa compilada é indisponível como a fiel sem o helper"
         );
         assert!(
             capturar_disponivel_em("windows", None, false),
@@ -966,31 +948,13 @@ mod test_conferir {
         assert!(capturar_disponivel_em("macos", Some("sim"), true));
     }
 
-    /// O helper é procurado exatamente em `<raiz>/visual-check/windows`,
-    /// como o `captureHelper` fiel; raiz fake sem o arquivo não basta.
+    /// O porte tem captura nativa compilada no macOS e no Windows; no Linux
+    /// (e no macOS sem compilação, que a costura de fixture cobre acima) não.
     #[test]
-    fn helper_visual_check_em_raiz_falsa() {
-        let raiz = tempfile::tempdir().unwrap();
-        let raizes = [raiz.path().to_path_buf()];
-        assert!(!helper_visual_check_em(&raizes));
-        std::fs::create_dir_all(raiz.path().join("visual-check")).unwrap();
-        assert!(
-            !helper_visual_check_em(&raizes),
-            "só a pasta visual-check sem o binário windows não disponibiliza"
-        );
-        std::fs::write(raiz.path().join("visual-check/windows"), b"helper").unwrap();
-        assert!(helper_visual_check_em(&raizes));
-        assert!(!helper_visual_check_em(&[]));
-    }
-
-    /// O ambiente de teste do porte não tem `visual-check/windows`: no
-    /// macOS (e no Linux) o padrão é indisponível, como a árvore isolada da
-    /// fiel; no Windows, sempre disponível (PowerShell do sistema).
-    #[test]
-    fn sem_helper_macos_fica_indisponivel() {
+    fn captura_nativa_do_ambiente_segue_a_plataforma() {
         assert_eq!(
             capturar_disponivel_de(None),
-            cfg!(target_os = "windows")
+            cfg!(any(target_os = "macos", target_os = "windows"))
         );
     }
 

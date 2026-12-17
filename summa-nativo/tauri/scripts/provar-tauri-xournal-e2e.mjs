@@ -86,12 +86,6 @@ conferirSementeSintetica(iso.runtimeDir, CURSO);
 const env = ambienteIsolado(iso, {
   SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_TEMA: tema, SUMMA_NATIVO_TUTOR_FAKE: '0',
   SUMMA_NATIVO_LADO_PROVA: 'xournale2e', OPENCODE_DISABLE_AUTOUPDATE: '1',
-  /* Como a árvore-fonte da fiel (ref153) não traz o helper
-     `visual-check/windows`, a regra fiel deixa a captura indisponível no
-     macOS; a costura de teste do porte força o estado disponível para a
-     sonda clicar o #check real e exercitar o caminho nativo do Rust —
-     espelho do DESK_TEST=1 + LEARNING_DESK_CAPTURE_FIXTURE da fiel. */
-  SUMMA_NATIVO_CAPTURA_FIXTURE: '1',
 });
 env.XDG_DATA_HOME = xdgDataCopia;
 env.XDG_CONFIG_HOME = xdgConfigCopia;
