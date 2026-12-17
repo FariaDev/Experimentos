@@ -8,8 +8,9 @@
    para o [x] citar.
    Uso: node scripts/estrutural-comparar.mjs <fiel.json> <porte.json>
         <relatorio.txt> [baseFiel] [basePorte] <estado.json> */
-import {existsSync, readFileSync, writeFileSync} from 'node:fs';
+import {readFileSync, writeFileSync} from 'node:fs';
 
+import {validarMetadadoPar} from './estado-par-captura.mjs';
 import {compararEstruturas, filtrarEscopo, normalizarColecao} from './estrutural.mjs';
 
 const [caminhoFiel, caminhoPorte, relatorio, baseFiel = '', basePorte = '', caminhoEstadoArg = ''] =
@@ -18,34 +19,13 @@ if (!caminhoFiel || !caminhoPorte || !relatorio) {
   throw new Error('uso: estrutural-comparar.mjs <fiel.json> <porte.json> <relatorio.txt> [baseFiel] [basePorte] <estado.json> (recebido: argumentos insuficientes)');
 }
 
-function recusarEstado(mensagem) {
-  console.error(`ERRO_ESTADO_TRAVADO: ${mensagem}`);
-  process.exit(1);
-}
-
 function validarEstadoTravado(caminhoEstado) {
-  if (!caminhoEstado) {
-    recusarEstado('metadados do estado travado ausentes (recebido: ausente; esperado caminho JSON {estado, hashDeclarado, hashFiel, hashPorte, valido})');
+  const validado = validarMetadadoPar(caminhoEstado);
+  if (!validado.ok) {
+    console.error(`ERRO_ESTADO_TRAVADO: ${validado.mensagem}`);
+    process.exit(1);
   }
-  if (!existsSync(caminhoEstado)) {
-    recusarEstado(`metadados do estado travado não achados em ${caminhoEstado} (recebido: ausente; esperado JSON {estado, hashDeclarado, hashFiel, hashPorte, valido})`);
-  }
-  let meta;
-  try {
-    meta = JSON.parse(readFileSync(caminhoEstado, 'utf8'));
-  } catch (erro) {
-    recusarEstado(`metadados do estado travado ilegíveis em ${caminhoEstado}: ${erro instanceof Error ? erro.message : String(erro)}`);
-  }
-  const {estado, hashDeclarado, hashFiel, hashPorte, valido, divergenciaBoot} = meta || {};
-  if (valido !== true || !hashDeclarado || hashFiel !== hashDeclarado || hashPorte !== hashDeclarado) {
-    recusarEstado(
-      `estado=${JSON.stringify(estado)} hashDeclarado=${JSON.stringify(hashDeclarado)} `
-      + `hashFiel=${JSON.stringify(hashFiel)} hashPorte=${JSON.stringify(hashPorte)} valido=${JSON.stringify(valido)}`
-      + `${Array.isArray(divergenciaBoot) && divergenciaBoot.length ? ` camposDeBoot=${JSON.stringify(divergenciaBoot)}` : ''}; `
-      + 'esperado hashFiel === hashPorte === hashDeclarado com valido=true',
-    );
-  }
-  return {estado, hashDeclarado, hashFiel, hashPorte};
+  return {estado: validado.estado, hashDeclarado: validado.hashDeclarado, hashFiel: validado.hashFiel, hashPorte: validado.hashPorte};
 }
 
 const caminhoEstado = caminhoEstadoArg || process.env.ESTADO_PAR_METADADOS || '';
