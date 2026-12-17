@@ -28,7 +28,7 @@ import {criarPassividade} from './passividade-shim.mjs';
 import {ID_LIVRE} from './livre-shim.mjs';
 import {criarSessoesLivres} from './livre-metodos.mjs';
 import {criarMateriaisLivres} from './livre-materiais.mjs';
-import {normalizarLayoutAoGravar, normalizarLayoutCarregado} from './estado-shim.mjs';
+import {aplicarLayoutDoRestauroFiel, normalizarEstadoAoGravar, normalizarEstadoCarregado, normalizarLayoutCarregado, sanitizarEstadoFiel} from './estado-shim.mjs';
 import {criarConjuntoXopp} from './xopp-shim.mjs';
 /* Plano de estudo da 1.5.3 (arquivo fiel copiado, intocado): o padrão
    `{tasks:[],notes:'',exams:[],examDismissedOn:''}` nasce do
@@ -45,7 +45,7 @@ import {criarMetodosProvedores} from './provedores-shim.mjs';
 import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
 import {criarMetodosCartaoAtividades, montarDocumentoAtividade, normalizarSpecAtividade} from './cartao-atividades-shim.mjs';
-import {criarMetodosPeca} from './peca-shim.mjs';
+import {criarMetodosPeca, idAtividadeSeguro} from './peca-shim.mjs';
 import {criarLeitorPaginasPdf, renderizarPaginaPdf} from './pdfpagina-shim.mjs';
 import {lerPaginaCaderno, descomprimirGzipCaderno} from './caderno-shim.mjs';
 import {criarMedidorDePrevia} from './previsao-shim.mjs';
@@ -492,7 +492,7 @@ function estadoSintetico() {
     passivityNotice: true, webSearch: false, composerPins: ['check'], composerAlong: true,
     pdfRotations: {}, materialFolders: {}, conferirApp: null, conferirGlobal: false,
     uiLanguage: '', tutorLanguage: 'follow', modelRecents: {}, modelFavorites: {},
-    modelDefault: {}, modelLast: {}, sidechatDetached: false, sidechatAlwaysOnTop: true,
+    modelDefault: {}, modelLast: {}, sidechatDetached: false, sidechatAlwaysOnTop: false,
     miniAlwaysOnTop: true, inkReading: false, opencodeModel: '', opencodePaidOk: false,
     pdfModels: {}, quadro: null, free: {}, viewLayout: null, layoutPresets: null,
     ggbBase64: '', a11y: null, readingSize: 'normal', readingWidth: 'normal', codeSize: 'normal',
@@ -518,44 +518,6 @@ function estadoSintetico() {
 /* O plano semeado da prova B.7 saiu (opencode-catalogo): a fiel nasce com o
    plano vazio e o gatilho mostra só "Plano", sem "· agora: …". Plano salvo
    com tarefas continua vindo do estado. */
-
-/* Sanitização mínima do estado restaurado (achado 13/P2), espelhando o
-   sanitizador fiel (desk-state-sanitize.cjs): `pdfDark` fora de
-   {invert, soft} volta ao padrão do estado sintético; `pdfRotations`
-   só aceita objeto simples, ignora chave vazia e `__proto__`, guarda
-   só giros inteiros de 0–270 nos quartos de volta válidos do núcleo
-   (`rotationNormalize`) e descarta o giro 0. Sem isto, um estado salvo
-   adulterado entrava cru no renderer. */
-const PDF_DARK_VALIDOS = new Set(['invert', 'soft']);
-
-/** @param {unknown} valor @returns {number} */
-function sanitizarRotacaoLeitor(valor) {
-  if (typeof valor !== 'number' || !Number.isInteger(valor) || valor < 0 || valor > 270) return 0;
-  return [0, 90, 180, 270].includes(valor) ? valor : 0;
-}
-
-/** @param {unknown} valor @returns {Record<string, number>} */
-function sanitizarRotacoesPdf(valor) {
-  /** @type {Record<string, number>} */
-  const saidas = {};
-  if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return saidas;
-  for (const [chave, rotacao] of Object.entries(valor)) {
-    if (!chave || chave === '__proto__') continue;
-    const giro = sanitizarRotacaoLeitor(rotacao);
-    if (giro) saidas[chave] = giro;
-  }
-  return saidas;
-}
-
-/** @param {Record<string, any>} estado @returns {void} */
-function sanitizarLeitorRestaurado(estado) {
-  if (!PDF_DARK_VALIDOS.has(estado.pdfDark)) estado.pdfDark = 'invert';
-  estado.pdfRotations = sanitizarRotacoesPdf(estado.pdfRotations);
-  /* O `sanitizeState` fiel (`desk-state-sanitize.cjs:86`) passa o
-     `studyPlan` salvo pelo `sanitizeStudyPlan`: ausente/inválido vira o
-     plano vazio objeto, nunca `null`. */
-  estado.studyPlan = sanitizeStudyPlan(estado.studyPlan);
-}
 
 function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: false, binario: '', versaoAntiga: ''}) {
   const curso = {kind: 'course', id: 'curso-b1', name: 'Estudo (B.1)', path: '', color: '#graphite'};
@@ -4493,25 +4455,20 @@ const deskReal = {
       .catch((erro) => registrarChamada('limpezaCadernos', `limpeza falhou: ${erro}`));
     try {
       const lido = await lerConfigCasca();
-      if (lido.estadoJson) {
-        const salvo = JSON.parse(lido.estadoJson);
-        if (salvo && typeof salvo === 'object') {
-          estadoEmMemoria = {...estadoSintetico(), ...salvo};
-          if (!salvo.activeCourseId && typeof salvo.courseId === 'string' && salvo.courseId) {
-            estadoEmMemoria.activeCourseId = salvo.courseId;
-          }
-        }
-        /* O tema da URL (captura claro/escuro) vence o estado salvo. */
-        if (temaParam === 'claro' || temaParam === 'escuro') estadoEmMemoria.theme = temaEstado;
-        /* Achado 13/P2: estado salvo adulterado não entra cru no
-           renderer (`pdfDark`/`pdfRotations` pelos desenhos fiéis). */
-        sanitizarLeitorRestaurado(estadoEmMemoria);
+      /* A carga fiel (`desk-state-sanitize.cjs` + `boot-host.mts:113-120`):
+         o estado salvo (ou o sintético sem arquivo) entra saneado campo a
+         campo antes do renderer. */
+      const salvo = lido.estadoJson ? JSON.parse(lido.estadoJson) : null;
+      const carregado = normalizarEstadoCarregado(salvo ?? estadoSintetico(), {plataforma: plataformaAtual()});
+      if (salvo && typeof salvo === 'object' && !salvo.activeCourseId && typeof salvo.courseId === 'string' && salvo.courseId) {
+        carregado.activeCourseId = salvo.courseId;
       }
-      /* B.11 fatia 13 (ESTADO-CRU + B1): o layout do salvo entra como o
-         `deskLayout` fiel normaliza; o estudo restaurado limpa e
-         autoriza (o `authorizeRestoredStudy` do `initialData` fiel). A
-         sonda `bootPdfSplit` prova a semente de produção (plano §6). */
-      Object.assign(estadoEmMemoria, normalizarLayoutCarregado(estadoEmMemoria));
+      /* O tema da URL (captura claro/escuro) vence o estado salvo. */
+      if (temaParam === 'claro' || temaParam === 'escuro') carregado.theme = temaEstado;
+      estadoEmMemoria = {...estadoSintetico(), ...carregado};
+      /* O estudo restaurado limpa e autoriza (o `authorizeRestoredStudy` do
+         `initialData` fiel). A sonda `bootPdfSplit` prova a semente de
+         produção (plano §6). */
       estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
       /* A Livre precisa de sessão antes de entregar os dados, inclusive
          quando não há matérias e o assistente cobre a Mesa. */
@@ -4821,21 +4778,13 @@ const deskReal = {
     const freeGuardado19 = estadoEmMemoria.free;
     const antesDoSave = estadoEmMemoria;
     const allowed = pdfsAutorizadosLeitor();
-    /* O `save` fiel (`desk-state-host.cjs:34`): corta em 2 painéis, descarta
-       quem tem `path` fora do `allowed` do leitor e sanitiza os campos. */
-    const pdfs = (estado?.pdfs || []).slice(0, 2)
-      .filter((/** @type {any} */ p) => !p?.path || allowed.has(p.path))
-      .map((/** @type {any} */ p) => ({
-        path: p.path,
-        page: p.page,
-        zoom: p.zoom,
-        rotation: sanitizarRotacaoLeitor(p.rotation),
-        scrollX: Number(p.scrollX) || 0,
-        scrollY: Number(p.scrollY) || 0,
-        invert: !!p.invert,
-        minimized: !!p.minimized,
-      }));
-    estadoEmMemoria = {...estadoEmMemoria, ...estado, pdfs};
+    const campos = estado && typeof estado === 'object' ? {...estado} : {};
+    delete campos.quadroPiece;
+    /* O `save-state` fiel (`desk/desk-state-host.cjs:33-52`): cada campo
+       passa pelo saneador do host/`desk-state-sanitize.cjs` com o estado
+       antigo de base; `allowed` é o conjunto do leitor (`pdfGrants`). */
+    const camposSanados = normalizarEstadoAoGravar(antesDoSave, estado, {allowed});
+    estadoEmMemoria = {...estadoEmMemoria, ...campos, ...camposSanados};
     /* O save do renderer não conhece o snapshot do GeoGebra (no host quem
        guarda é o main): um `ggbBase64` vazio não apaga o guardado. */
     if (!estadoEmMemoria.ggbBase64 && ggbGuardado) estadoEmMemoria.ggbBase64 = ggbGuardado;
@@ -4844,17 +4793,20 @@ const deskReal = {
     if (freeGuardado19 && typeof freeGuardado19 === 'object' && Object.keys(freeGuardado19.workspaces || {}).length > 0) {
       estadoEmMemoria.free = freeGuardado19;
     }
-    /* B.11 fatia 13 (ESTADO-CRU + B4): o `saveState` fiel normaliza o
-       layout no núcleo e o host cerca o estudo ao conjunto autorizado
-       antes de persistir. */
-    Object.assign(estadoEmMemoria, normalizarLayoutAoGravar(antesDoSave, estado));
-    /* O `saveState` fiel (`desk-state-host.cjs:42`): `studyPlan` ausente
-       mantém o atual; presente passa pelo `sanitizeStudyPlan` com o mesmo
-       `allowed` do leitor (`pdfGrants` fiel). */
-    estadoEmMemoria.studyPlan = estado?.studyPlan === undefined
-      ? antesDoSave.studyPlan
-      : sanitizeStudyPlan(estado.studyPlan, {allowed});
-    estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estadoEmMemoria.study || {});
+    /* O `cleanStudy(value.study)` + `allowedXopp` fiéis (`desk-state-host.cjs:36-37`). */
+    estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estado?.study || {});
+    /* O `quadroPiece` do save-state fiel (`desk-state-host.cjs:44-48`). */
+    const selecaoQuadro = estado?.quadroPiece;
+    const registroLivre = estadoEmMemoria.courseId === ID_LIVRE ? livreSessoes.ativo() : null;
+    if (estadoEmMemoria.courseId === ID_LIVRE && registroLivre?.id
+      && selecaoQuadro?.session === (registroLivre.nativePath || '')
+      && (selecaoQuadro.id === '' || idAtividadeSeguro(selecaoQuadro.id))) {
+      const chaveQuadro = `free:${registroLivre.id}`;
+      estadoEmMemoria.quadro = {
+        ...estadoEmMemoria.quadro,
+        [chaveQuadro]: {tabs: estadoEmMemoria.quadro?.[chaveQuadro]?.tabs || [], open: selecaoQuadro.id},
+      };
+    }
     if (estadoEmMemoria.courseId === ID_LIVRE && livreSessoes.atualizarSessao(snapshotEstadoLivre())) {
       estadoEmMemoria.free = livreSessoes.brutoEstado();
     }
@@ -5981,27 +5933,49 @@ function backupPreguicoso() {
       recarregarAposRestaurar: async () => {
         await turnoPrincipal.aguardar();
         turnoPrincipal.reiniciarServico?.();
+        /** @type {string | null} */
+        let cursoSalvo = null;
+        let ggbAusenteLivre = false;
         try {
           const lido = await invoke('casca_config');
           if (lido?.estadoJson) {
             const salvo = JSON.parse(lido.estadoJson);
             if (salvo && typeof salvo === 'object') {
-              estadoEmMemoria = {...estadoSintetico(), ...salvo};
-              estadoEmMemoria.studyPlan = sanitizeStudyPlan(estadoEmMemoria.studyPlan);
-              const cursoSalvo = salvo.courseId || salvo.activeCourseId;
-              if (cursoSalvo) estadoEmMemoria.courseId = estadoEmMemoria.activeCourseId = cursoSalvo;
+              /* O `afterRestore` fiel (`main.cjs:273-279`) roda só
+                 `sanitizeState` no estado restaurado, não a limpeza completa
+                 de `loadBootState` (`boot-host.mts:113-120`); aqui é o
+                 espelho `sanitizarEstadoFiel`, sem `deskLayout`/offsets/
+                 `delete mascot,appIcon` e sem base do `estadoSintetico`
+                 (a fiel não tem equivalente). */
+              estadoEmMemoria = sanitizarEstadoFiel(salvo);
+              cursoSalvo = typeof salvo.courseId === 'string' && salvo.courseId
+                ? salvo.courseId
+                : (typeof salvo.activeCourseId === 'string' ? salvo.activeCourseId : '');
+              ggbAusenteLivre = salvo.ggbBase64 === undefined;
               livreSessoes.restaurar(estadoEmMemoria.free);
-              if (cursoSalvo === ID_LIVRE && salvo.ggbBase64 === undefined) {
-                const ativo = livreSessoes.ativo();
-                const construcao = ativo && salvo.free?.sessions?.[ativo.id]?.ggbBase64;
-                if (typeof construcao === 'string') estadoEmMemoria.ggbBase64 = construcao;
-              }
             }
           }
         } catch {
           /* estado em memória fica como estava */
         }
         await metodosConfig.carregarConfig(true);
+        if (cursoSalvo !== null) {
+          /* `target` do `afterRestore` fiel (`main.cjs:277-278`): a matéria
+             de `state.courseId` ou a primeira da config, senão a Livre. */
+          const configRestaurada = metodosConfig.configGuardadaAtual();
+          const cursos = Array.isArray(configRestaurada?.courses) ? configRestaurada.courses : [];
+          const alvo = cursoSalvo === ID_LIVRE
+            ? ID_LIVRE
+            : (cursos.find((/** @type {any} */ curso) => curso?.id === cursoSalvo)?.id || cursos[0]?.id || ID_LIVRE);
+          estadoEmMemoria = aplicarLayoutDoRestauroFiel(estadoEmMemoria, alvo, ID_LIVRE);
+          estadoEmMemoria.courseId = alvo;
+          estadoEmMemoria.activeCourseId = alvo;
+          if (alvo === ID_LIVRE && ggbAusenteLivre) {
+            const ativo = livreSessoes.ativo();
+            const construcao = ativo && estadoEmMemoria.free?.sessions?.[ativo.id]?.ggbBase64;
+            if (typeof construcao === 'string') estadoEmMemoria.ggbBase64 = construcao;
+          }
+        }
         await reiniciarConcessoesLeitor();
         const dados = entregarBibliotecaDoCurso(await dadosMesaCorrente());
         return restaurarPendentesDaMesa(dados);
@@ -9063,8 +9037,8 @@ function focarAoMontarCompositorLateral(doc, janela, pintar) {
 }
 
 async function soltarLateralPorte() {
-  const limites = (estadoEmMemoria.sidechatDetachedBounds && typeof estadoEmMemoria.sidechatDetachedBounds === 'object')
-    ? estadoEmMemoria.sidechatDetachedBounds : {};
+  const limites = (estadoEmMemoria.sidechatBounds && typeof estadoEmMemoria.sidechatBounds === 'object')
+    ? estadoEmMemoria.sidechatBounds : {};
   await invoke('casca_sidechat_soltar', {
     largura: limites.width ?? null, altura: limites.height ?? null,
     x: limites.x ?? null, y: limites.y ?? null,
@@ -9102,7 +9076,7 @@ if (!ehLateralSoltado) {
     if (!limites || typeof limites !== 'object') return;
     if (gravarLimitesTimer) clearTimeout(gravarLimitesTimer);
     gravarLimitesTimer = setTimeout(() => {
-      estadoEmMemoria = {...estadoEmMemoria, sidechatDetachedBounds: limites};
+      estadoEmMemoria = {...estadoEmMemoria, sidechatBounds: limites};
       void gravarEstadoComAviso('sidechatLimites');
     }, 600);
     gravarLimitesTimer.unref?.();

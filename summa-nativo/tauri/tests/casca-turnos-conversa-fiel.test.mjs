@@ -23,8 +23,6 @@ const CAMPOS_CONVERSA = ['schemaVersion', 'engine', 'id', 'nativeSessionId', 'na
 const CAMPOS_MARCA = ['turnKey', 'text', 'state', 'at'];
 const CAMPOS_TURNO = ['user', 'messageId'];
 
-test.after(() => fs.rmSync(RAIZ_TESTE, {recursive: true, force: true}));
-
 /* ---- espelho puro (loja-conversa) ---- */
 
 function lojaMemoria() {
@@ -703,3 +701,5 @@ test('shim lateral: wake/garantirCanal recupera entrega em voo do descritor nati
   assert.equal(nativo.delivery.status, 'uncertain', 'canal recupera entrega em voo do nativo como a fiel');
   assert.deepEqual(nativo.nativeTurns, [{user: 'u1', messageId: 'msg_1'}]);
 });
+
+process.on('exit', () => fs.rmSync(RAIZ_TESTE, {recursive: true, force: true}));

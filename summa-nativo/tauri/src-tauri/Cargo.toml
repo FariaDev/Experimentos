@@ -102,6 +102,12 @@ windows = { version = "0.62", features = [
 ] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+# Notificação direta só no Linux (fatia notificacao-linux-appname):
+# `notify-rust` já está no grafo via `tauri-plugin-notification`; declarado
+# direto para mandar `appname("Summa")` (a fiel: `desk/main.cjs:72`) sem
+# passar pelo plugin, que não expõe `appname`. Mesma versão do Cargo.lock
+# (4.19.0), sem bump.
+notify-rust = "4.19.0"
 dbus-secret-service = { version = "4.1", features = ["crypto-rust", "vendored"] }
 webkit2gtk = { version = "3", features = ["v2_38"] }
 gtk = "0.19"
