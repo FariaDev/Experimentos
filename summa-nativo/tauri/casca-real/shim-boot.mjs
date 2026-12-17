@@ -2314,12 +2314,17 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     estadoEmMemoria = {...estadoEmMemoria, pdfModel: {model: escolha.model ?? null, options: escolha.options ?? null}};
     await gravarEstadoImediato19();
   },
-  aoMaterialLivreGerado: (/** @type {any} */ entrada) => {
+  aoMaterialLivreGerado: async (/** @type {any} */ entrada) => {
     const abertos = Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [];
     estadoEmMemoria = {
       ...estadoEmMemoria,
       pdfs: [{path: entrada.path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false}, ...abertos.slice(1)],
     };
+    /* O `focusFreeMaterial(saved.material); persist();` fiel
+       (`free-host.cjs:75` → `course-state-host.cjs:84-87` →
+       `free-session-host.cjs:135-156`): o pdf novo entra no layout da
+       sessão ativa já na geração, não só no próximo persist. */
+    if (livreSessoes.ativo()) await livreSessoes.persistirSessao(snapshotEstadoLivre());
   },
   dadosCorrentes: () => dadosMesaCorrente(),
   atualizarTitulo: async (/** @type {string} */ nome) => { await livreSessoes.renomear(nome); },
