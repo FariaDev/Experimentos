@@ -229,3 +229,147 @@ Os demais casos do `test:janela` rodam no CI sem afrouxamento:
 - O job faz três builds release (normal + atualizador 0.1.0 + atualizador 0.1.1); `timeout-minutes: 90` é uma estimativa, não medida em CI ainda.
 - `test:janela` e `test:atualizador` não foram rodados localmente (regra de não abrir o app no Mac); a prova de execução deles será o primeiro run do job.
 - Push pendente (feito pela orquestradora).
+
+## Rodada 2 (CI 50091256664)
+
+Data: 17/12/2026. Worktree `/Volumes/Hd 1tb/summa-slices/navegacao-residual`,
+branch `t3/suite-mac-ci` (HEAD de partida `9f2b777e`). Sem push, sem trailer,
+sem abrir o app no Mac. Log e artefatos baixados só para leitura/inspeção em
+pasta temporária (`gh run view 50091256664 --log-failed`,
+`gh run download 50091256664 -n suite-mac-test-janela`,
+`summa-nativo-tauri-macos`).
+
+### Causa real
+
+**1) `boot-eventos`, `primeira-pagina`, `tema-claro`, `tema-escuro` — janela
+não ativada no runner; `requestAnimationFrame` suspenso.**
+
+- `suite-mac/test-janela.log:9,10,15,19`: os quatro falham só por ausência de
+  `primeira_pagina_pdf` (`boot-eventos` também exige `primeira_pintura`, que
+  chegou); o retrato já mostra `"estado":"PDF aberto","pagina":"física 1 de
+  1000 · impressa i"` e 14 retratos recebidos em 30 s. O PDF abriu e o app
+  respondeu; não é lentidão nem PDF ausente (`test-janela.log:8` mostra a
+  geração antes de o caso começar; os casos que não esperam o evento passaram
+  em `:11-14`, inclusive `salto-impressa-700` em 22,3 s e `busca-contador` em
+  13,5 s).
+- `summa-nativo/tauri/src/leitor.js:235`: `primeira_pagina_pdf` é emitido só
+  depois de **dois** `requestAnimationFrame`; `src/main.js:115` usa o mesmo
+  padrão para `primeira_pintura`, que disparou no início do boot antes de o
+  WKWebView ficar sem quadro.
+- O harness só ativava a janela (`scripts/ativar-app.swift`) dentro de
+  `fotografar` (`testes-janela/executar.mjs`), depois da espera do evento; os
+  casos que esperavam `primeira_pagina_pdf` nunca ativavam a janela. Sonda
+  WKWebView local desta rodada: com a view oculta, `requestAnimationFrame`
+  não chega; ao mostrar/ativar a mesma view, o callback pendente executa
+  (`RAF1`/`RAF2`). É o mesmo motivo que o comentário de `fotografar` já
+  registrava para a captura sair preta.
+
+**2) `boot-sem-regravar` — `DOMContentLoaded` chegou antes de
+`globalThis.__summaB7` no WebKit do runner; `estudoB7` cacheou núcleos
+vazios.**
+
+- Artefato `janela/boot-sem-regravar-run/desk.log:118`:
+  `SUMMA_CASCA STUB desk.init.review "Caderno isolado indisponível: TypeError:
+  undefined is not an object (evaluating 'reviewCore.maxItems')"`; `:142`:
+  `desk.caderno.boot "total=0 hoje=0 selo=0 pergunta=\"\""`; `:140` toast
+  `"Não foi possível carregar a agenda: undefined is not an object ..."`.
+  O mesmo `desk.init.review` aparece em `casca-curso-run/desk.log:118`; em
+  `casca-livre-run/desk.log:90` não aparece porque a aba Livre devolve
+  `dados.review=[]` sem chamar `lerItensReview` (`shim-boot.mjs:3845-3847`).
+- Em todos os três boots de casca, `desk.log:26-53` traz o laço
+  `registrar` de `obterEstudoB7()` (`desk.studyNotesRead ... "B.7"` até
+  `desk.courseNotesOpenObsidian "B.7"`) **antes** de `desk.init` (`:89/90`).
+  O único chamador direto antes do init é `acompanharCicloEstudo` em
+  `DOMContentLoaded` (`casca-real/shim-boot.mjs:8850-8870`), que chama
+  `avisarCicloEstudo('show')` → `obterEstudoB7()` (`:8839-8842`).
+- Em `casca-real/shim-boot.mjs:2795-2797`, `obterEstudoB7()` usa
+  `nucleosB7()` → `globalThis.__summaB7 || {nucleos:{}, ajudantes:{}}`;
+  `casca-real/estudo-shim.mjs:158` faz `const reviewCore = nucleos.review`.
+  Como no runner (macOS 15.8.3 / WebKit mais antigo que o local) o
+  `DOMContentLoaded` disparou antes de o módulo do renderer publicar
+  `globalThis.__summaB7` (`casca-real/nucleos-casca.mjs:121`), o singleton
+  `estudoB7` nasceu com `reviewCore === undefined` e ficou cacheado; o
+  `enriquecerB7` do `init` falhou em `reviewCore.maxItems`, o Caderno ficou
+  vazio e `studyReviewToday` caiu no mesmo erro. No Safari 27 local o
+  `DOMContentLoaded` espera o módulo começar e `__summaB7` já existe; em
+  ambos os casos a dependência de só `DOMContentLoaded` era a corrida.
+
+### Correção
+
+- **Harness (`testes-janela/ci.mjs`, `testes-janela/executar.mjs`)**:
+  `ativarAppNoInicio(pid, {ci, rodar, dormir})` ativa a janela no início do
+  caso **somente no CI** (`SUMMA_TESTE_CI=1`, usando o mesmo
+  `scripts/ativar-app.swift` de `fotografar`), repetindo até o stdout do
+  script confirmar `ativado` (o pid pode ainda não estar no
+  `NSRunningApplication`). `SessaoApp` guarda `this.ativacao` e o `principal`
+  faz `await sessao.ativacao` antes de `caso.correr(sessao)`
+  (`executar.mjs:256-264,788`). Localmente `ci=false` não chama nada: casos,
+  timeouts e critérios locais ficam iguais. Provado em
+  `tests/testes-janela-ci.test.mjs` (local não chama `rodar`; CI repete até
+  `ativado`; esgota tentativas retornando `false`).
+- **App/shim (`casca-real/nucleos-casca.mjs`, `casca-real/shim-boot.mjs`,
+  `casca.html`)**: `nucleos-casca.mjs:121-128` publica `globalThis.__summaB7`
+  e dispara `summa:nucleos-prontos` em `document`;
+  `shim-boot.mjs:8850-8861` fez `acompanharCicloEstudo` esperar
+  `__summaB7` (se `DOMContentLoaded` chegar antes, registra o ouvinte do
+  evento e só então emite `show`/`visibilitychange`); o batimento de 15 s
+  também ignora enquanto `__summaB7` não existe (`:8825`). `casca.html` foi
+  regenerado só pelo gerador (2×): CSP `sha256-+hdoGmHvux/iW8AYWhJCPKwY4tXHUpGfcCUxNzrBjUo=`
+  → `sha256-uHR3diDKK/jj6HGnbHQxsnQVbRFrfgFkfo1lf/mNyAs=`, depois `shim
+  inalterado (sha256-uHR3diDKK/jj6HGnbHQxsnQVbRFrfgFkfo1lf/mNyAs=)`;
+  sha256 de `casca.html` `e99cb14a86a46f48dfbea28d7954a7acb59797c1ce60030c9d1b863206b57c4c`.
+  Provado em `tests/casca-revisao-vazia-porte.test.mjs`: novo caso dispara
+  `DOMContentLoaded` **sem** `__summaB7`, confere `study-stats` ainda
+  `frozen:true` (o `show` não roda cedo), publica `__summaB7` e o evento, e
+  então `studyReviewToday` devolve 4/2 com `meta.frozen:false` e
+  `meta.lifecycle.kind='show'`; outro caso confere o evento emitido por
+  `nucleos-casca.mjs`. Também reexecutei o WKWebView local sobre o `dist`
+  reconstruído com a correção: `desk.caderno.boot total=4 hoje=2 selo=2`.
+- Nada em `casca-real/src`, `scripts/semente-*`, `scripts/estado-travado/`,
+  `ESTADO.md`, `PARIDADE.md` ou Rust foi tocado.
+
+### Diff do workflow
+
+Nesta rodada o workflow **não foi alterado**. O diff contra a base continua
+com o bloco `suite-mac` só em linhas `+` (140 linhas `+`, 0 linhas `-`):
+
+```sh
+git diff origin/summa-nativo/fase-1 -- .github/workflows/summa-nativo-tauri-builds.yml \
+  | grep -E '^[-+]' | grep -v '^+++\|^---' | cut -c1 | sort | uniq -c
+#     140 +
+```
+
+(é o mesmo diff já colado na seção "Diff do workflow (colado)" acima).
+
+### Gates (bash, nesta worktree)
+
+- `node --test tests/casca-revisao-vazia-porte.test.mjs tests/testes-janela-ci.test.mjs`:
+  `tests 5 / pass 5 / fail 0`.
+- `npm test`: `tests 1154 / suites 9 / pass 1151 / fail 0 / cancelled 0 /
+  skipped 3 / todo 0 / duration_ms 43105.259334`.
+- `npm run check`: `check: sintaxe ok em 431 arquivos.` e
+  `guarda-sementes: ok — nenhuma semente fora de scripts/semente-estado-travado.mjs
+  nem de scripts/estado-travado/MODULO.txt; 62 entrada(s) na allowlist conferem;
+  148 declarações no módulo travado.`
+- `npm run verify:fidelidade`: `verify:fidelidade: ok — 673 arquivos conferem
+  com desk/src v1.5.3 (nenhum byte divergiu).`
+- `git diff --stat` (código + este resultado): `8 files changed, 318
+  insertions(+), 5 deletions(-)`; só o código/testes: `7 files changed, 174
+  insertions(+), 5 deletions(-)`.
+
+### Lacunas
+
+- A rodada 2 ainda não foi observada no CI: o push/run é da orquestradora.
+  A ordem `DOMContentLoaded` antes do módulo foi inferida dos logs/artefatos
+  da rodada 1 (o `desk.init.review` com `reviewCore` indefinido + o laço de
+  registro de `obterEstudoB7` antes do init) e reproduzida no teste Node;
+  não houve execução do `.app` no Mac 27 nem no runner macOS 15.
+- A ativação da janela no harness depende de `ativar-app.swift` achar o pid
+  em `NSRunningApplication` (repete 10× a cada 200 ms); se o runner não
+  ativar a janela, os casos continuam falhando honestamente pelos mesmos
+  critérios e prazos (nada foi afrouxado).
+- `test:atualizador` continua sem observação em CI: a rodada 1 parou antes
+  do passo; a rodada 2 dirá.
+- O caso `boot-sem-regravar` e a publicação de núcleos foram corrigidos no
+  shim do app (fora do workflow), porque a corrida é de boot do WKWebView,
+  não do job; a verificação de fidelidade (673 arquivos) seguiu verde.

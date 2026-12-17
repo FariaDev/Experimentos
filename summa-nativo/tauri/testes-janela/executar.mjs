@@ -13,7 +13,7 @@ import {fileURLToPath} from 'node:url';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from '../scripts/isolamento-captura.mjs';
 import {INSTANTE_CONGELADO_MS} from '../scripts/semente-estado-travado.mjs';
 import {compararLojasBoot, semearLojasBoot} from './lojas-boot.mjs';
-import {motivoPuloNoCi} from './ci.mjs';
+import {ativarAppNoInicio, motivoPuloNoCi} from './ci.mjs';
 
 const DIR_TESTES = dirname(fileURLToPath(import.meta.url));
 const DIR_TAURI = resolve(DIR_TESTES, '..');
@@ -254,6 +254,14 @@ class SessaoApp {
       }
     });
     this.filho.on('exit', () => { this.morto = true; });
+    /* No CI o runner não deixa a janela do app em primeiro plano e o WKWebView
+       suspende requestAnimationFrame: sem ativar a janela, `primeira_pagina_pdf`
+       (dois rAF no leitor) não sai. Localmente (ci=false) nada muda. */
+    this.ativacao = ativarAppNoInicio(this.pid, {
+      ci: process.env.SUMMA_TESTE_CI === '1',
+      rodar: (alvo) => rodarComando('swift', [ATIVAR_SWIFT, String(alvo)], 30000),
+      dormir,
+    });
   }
   /** @param {string} nome @returns {boolean} */
   temEvento(nome) { return this.eventos.some((e) => e.evento === nome); }
@@ -777,6 +785,7 @@ async function principal() {
     let detalhe = '';
     try {
       afirmar(sessao.pid !== undefined, sessao.pid, 'pid do app empacotado');
+      await sessao.ativacao;
       detalhe = await caso.correr(sessao);
       passaram += 1;
       console.log(`✓ ${caso.nome} (${((Date.now() - inicio) / 1000).toFixed(1)} s) ${detalhe}`);

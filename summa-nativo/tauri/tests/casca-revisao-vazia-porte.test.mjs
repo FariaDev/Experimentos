@@ -71,3 +71,75 @@ test('boot clássico antes do renderer: studyReviewToday devolve 4 itens / 2 par
     rmSync(raiz, {recursive: true, force: true});
   }
 });
+
+test('DOMContentLoaded antes de __summaB7 (WebKit/CI 50091256664): ciclo show espera a publicação dos núcleos', async () => {
+  const raiz = mkdtempSync(path.join(tmpdir(), 'revisao-vazia-porte-dcl-'));
+  montarEstadoTravado('plano-congelado', {lado: 'porte', raiz});
+  const estudoDir = path.join(raiz, 'estudo');
+  /** @type {Map<string, Function[]>} */
+  const ouvintes = new Map();
+  globalThis.window = globalThis;
+  delete globalThis.__summaB7;
+  globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
+  globalThis.document = /** @type {any} */ ({
+    visibilityState: 'visible', hidden: false, readyState: 'loading',
+    addEventListener(/** @type {string} */ tipo, /** @type {Function} */ fn) {
+      const lista = ouvintes.get(tipo) || [];
+      lista.push(fn);
+      ouvintes.set(tipo, lista);
+    },
+  });
+  globalThis.__TAURI_INTERNALS__ = {
+    metadata: {currentWindow: {label: 'principal'}},
+    invoke: async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
+      if (comando === 'casca_estudo_ler') {
+        try { return readFileSync(path.join(estudoDir, args.nome), 'utf8'); } catch { return null; }
+      }
+      if (comando === 'casca_estudo_gravar') {
+        writeFileSync(path.join(estudoDir, args.nome), args.texto);
+        return null;
+      }
+      if (comando === 'casca_livros_listar') return [];
+      if (comando === 'casca_relogio_prova') return INSTANTE_CONGELADO_MS;
+      if (comando === 'casca_config') {
+        return {
+          dir: raiz, estadoJson: readFileSync(path.join(raiz, 'estado.json'), 'utf8'),
+          pdf: null, medir: false, tutorFake: false, tutorReal: false, tutorBinario: '',
+        };
+      }
+      if (comando === 'casca_barra_modo') return 'system';
+      return undefined;
+    },
+  };
+  try {
+    await import('../casca-real/shim-boot.mjs?revisao-vazia-porte-dcl');
+    assert.equal(globalThis.__summaB7, undefined, 'shim clássico roda antes do módulo do renderer');
+    for (const fn of ouvintes.get('DOMContentLoaded') || []) fn();
+    await new Promise((resolver) => setTimeout(resolver, 0));
+    assert.equal((ouvintes.get('summa:nucleos-prontos') || []).length, 1, 'ciclo de estudo espera a publicação dos núcleos');
+    const antes = JSON.parse(readFileSync(path.join(estudoDir, 'study-stats.json'), 'utf8'));
+    assert.equal(antes.meta.frozen, true, 'sem núcleos publicados o show ainda não grava a loja');
+    globalThis.__summaB7 = {nucleos, ajudantes};
+    for (const fn of ouvintes.get('summa:nucleos-prontos') || []) fn();
+    await new Promise((resolver) => setTimeout(resolver, 0));
+    const hoje = await globalThis.window.desk.studyReviewToday();
+    assert.equal(hoje.all.length, 4, 'todos os itens do Caderno depois da publicação');
+    assert.equal(hoje.items.length, 2, 'itens vencendo no dia congelado');
+    assert.equal(hoje.summary.total, 4);
+    assert.equal(hoje.summary.due, 2);
+    const depois = JSON.parse(readFileSync(path.join(estudoDir, 'study-stats.json'), 'utf8'));
+    assert.equal(depois.meta.frozen, false, 'show do boot grava meta.frozen:false como a fiel');
+    assert.equal(depois.meta.lifecycle?.kind, 'show', 'ciclo show emitido depois da publicação');
+  } finally {
+    rmSync(raiz, {recursive: true, force: true});
+  }
+});
+
+test('nucleos-casca avisa summa:nucleos-prontos ao publicar __summaB7', async () => {
+  const eventos = [];
+  globalThis.document = /** @type {any} */ ({dispatchEvent(evento) { eventos.push(evento.type); return true; }});
+  await import('../casca-real/nucleos-casca.mjs?evento-publicacao');
+  assert.equal(eventos.length, 1);
+  assert.equal(eventos[0], 'summa:nucleos-prontos');
+  assert.equal(globalThis.__summaB7?.nucleos?.review !== undefined, true);
+});

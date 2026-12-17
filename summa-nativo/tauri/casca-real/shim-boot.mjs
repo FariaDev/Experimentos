@@ -8822,6 +8822,7 @@ if (typeof setInterval !== 'undefined') {
    sozinha e as Estatísticas ficavam em "Pausado" para sempre. */
 if (typeof setInterval !== 'undefined') {
   const batimentoEstudo = setInterval(() => {
+    if (!globalThis.__summaB7) return;
     if (typeof document === 'undefined' || document.visibilityState !== 'visible' || document.hidden) return;
     void obterEstudoB7().metodos.studyStatsEvent({kind: 'activity', visible: true}).catch(() => {});
   }, 15000);
@@ -8840,11 +8841,23 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     cicloEstudo = kind;
     void obterEstudoB7().metodos.studyStatsEvent({kind}).catch(() => {});
   };
-  const acompanharCicloEstudo = () => {
+  const iniciarCicloEstudo = () => {
     if (document.visibilityState === 'visible' && !document.hidden) avisarCicloEstudo('show');
     document.addEventListener('visibilitychange', () => {
       avisarCicloEstudo(document.hidden ? 'hide' : 'show');
     });
+  };
+  const acompanharCicloEstudo = () => {
+    /* O shim clássico roda antes do módulo do renderer que publica
+       `__summaB7` (`casca-real/renderer.mjs`). Além de DOMContentLoaded,
+       espera a publicação em si: em WebKit o DOMContentLoaded pode disparar
+       antes de o módulo executar (CI 50091256664), e criar `estudoB7` antes
+       deixava o Caderno com núcleos vazios (0 itens). */
+    if (!globalThis.__summaB7) {
+      document.addEventListener('summa:nucleos-prontos', acompanharCicloEstudo, {once: true});
+      return;
+    }
+    iniciarCicloEstudo();
   };
   /* O shim clássico roda antes do módulo do renderer que publica
      `__summaB7` (`casca-real/renderer.mjs`): só depois de DOMContentLoaded

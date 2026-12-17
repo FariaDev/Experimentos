@@ -119,5 +119,12 @@ const ajudantes = {
 };
 
 globalThis.__summaB7 = {nucleos, ajudantes};
+/* Avisa o shim clássico (carregado antes deste módulo) que os núcleos já
+   estão publicados. Em WebKit o DOMContentLoaded pode disparar antes de o
+   módulo do renderer rodar (CI 50091256664): sem este aviso o ciclo de boot
+   criava `estudoB7` com núcleos vazios e o Caderno lia 0 itens. */
+if (typeof document !== 'undefined' && typeof document.dispatchEvent === 'function' && typeof Event === 'function') {
+  document.dispatchEvent(new Event('summa:nucleos-prontos'));
+}
 
 export {nucleos, ajudantes};
