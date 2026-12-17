@@ -16,10 +16,11 @@
 import {spawn, execFile} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {existsSync, mkdirSync, rmSync, writeFileSync, utimesSync, readFileSync} from 'node:fs';
-import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -35,11 +36,31 @@ const BASE = path.join(CASA, 'Library/Caches/summa-nativo/casca-b11f10-prova');
 const FONTE = path.join(BASE, 'ref153');
 const BINARIO = path.join(FONTE, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
 const RUNTIME = path.join(BASE, `runtime153-b11f10-${tema}`);
-const iso = criarBaseIsolada('capturar-153-b11f10');
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11f10');
 const FAKE = process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs');
 const CURSO_ID = 'curso-b1';
 const CURSO_NOME = 'Cálculo ILucas';
+const CAMINHO_ESTADO = path.join(CAPTURAS, `estado-${cenario}-${tema}.json`);
+let estadoMontado = null;
+
+function opcoesEstadoTravado(raiz, temaAtual) {
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  const caderno = path.join(raiz, 'curso-b11f10', 'caderno-b11f10.xopp');
+  const study = {title: 'Lista de teste — limites', xopp: caderno};
+  return {
+    instanteMs,
+    cursoId: CURSO_ID, nomeCurso: CURSO_NOME, pastaCurso: 'curso-b11f10', vaultPath: raiz,
+    opencodePath: FAKE, kindCurso: 'course',
+    extrasDesk: {passivityNotice: true, study},
+    extrasCurso: {study},
+    extrasEstado: {passivityNotice: true, study},
+  };
+}
+if (process.argv.includes('--seco')) {
+  executarModoSeco({roteiro: 'capturar-153-b11f10', estado: 'mesa-limpa', lado: 'fiel', tema, montarOpcoes: opcoesEstadoTravado});
+  process.exit(0);
+}
+const iso = criarBaseIsolada('capturar-153-b11f10');
 
 if (!existsSync(BINARIO)) {
   throw new Error(`fonte 1.5.3 isolada ausente em ${FONTE} (ditto de /tmp/summa-nativo-ref/desk + npm ci + electron install.js)`);
@@ -49,40 +70,18 @@ if (!existsSync(FAKE)) throw new Error(`fake OpenCode ausente: ${FAKE}`);
 /** @returns {{caderno: string, sessao: string}} */
 function semearRuntime() {
   rmSync(RUNTIME, {recursive: true, force: true});
-  const pastaCurso = path.join(RUNTIME, 'curso-b11f10');
-  mkdirSync(path.join(RUNTIME, 'config'), {recursive: true});
-  mkdirSync(pastaCurso, {recursive: true});
   mkdirSync(path.join(RUNTIME, 'home'), {recursive: true});
   mkdirSync(path.join(RUNTIME, 'tmp'), {recursive: true});
+  const pastaCurso = path.join(RUNTIME, 'curso-b11f10');
   const caderno = path.join(pastaCurso, 'caderno-b11f10.xopp');
+  estadoMontado = montarEstadoTravado('mesa-limpa', {
+    ...opcoesEstadoTravado(RUNTIME, tema), lado: 'fiel', raiz: RUNTIME, tema,
+  });
+  mkdirSync(pastaCurso, {recursive: true});
   writeFileSync(caderno, 'xopp sintético da fatia 10 — só o mtime importa\n');
-  const config = {
-    vaultPath: RUNTIME,
-    courses: [{
-      id: CURSO_ID, name: CURSO_NOME, path: pastaCurso, folder: pastaCurso, workspaceId: CURSO_ID, kind: 'course',
-      live: {structure: [{id: 'leitura-1', label: 'Enunciado', type: 'pdf'}]},
-    }],
-    desk: {panels: {[CURSO_ID]: [{label: 'Enunciado', toggle: 'Formulário'}]}},
-  };
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
-  const conversations = createRequire(path.join(FONTE, 'package.json'))('./src/agents/conversations.cjs');
-  const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: CURSO_ID, engine: 'opencode'});
-  const desk = {
-    courseId: CURSO_ID, session: sessao,
-    courseStates: {[CURSO_ID]: {
-      session: sessao, sessions: [{path: sessao}],
-      study: {title: 'Lista de teste — limites', xopp: caderno},
-    }},
-    /* O boot monta o estado vivo do `study` do NÍVEL SUPERIOR (sanitizeState
-       no loadBootState); o de courseStates entra no applyCourse. Os dois com
-       o mesmo caderno sintético, como um desk.json gravado pela fiel. */
-    study: {title: 'Lista de teste — limites', xopp: caderno},
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    uiLanguage: 'pt-BR',
-    passivityNotice: true,
-    pdfs: [],
-  };
-  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
+  const desk = JSON.parse(readFileSync(path.join(RUNTIME, 'desk.json'), 'utf8'));
+  const sessao = String(desk.session || '');
+  console.log(`estado travado B11f10: hash=${estadoMontado.hash}`);
   if (cenario === 'rodada') {
     /* O registro travado no formato do host fiel (`no-hints-host.cjs`:
        sha256 de JSON [curso, basename da sessão], fase Tentando). */
@@ -415,6 +414,7 @@ try {
     console.log(`resposta em quadro: ${JSON.stringify(emQuadro)}`);
     await capturarJanela(filho.pid, path.join(CAPTURAS, `153-b11f10-rodada-livre-${tema}.png`));
   }
+  gravarEstadoLado({estado: 'mesa-limpa', lado: 'fiel', raiz: RUNTIME, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
 } finally {
   await derrubar();
 }

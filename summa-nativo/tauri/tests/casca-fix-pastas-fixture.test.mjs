@@ -26,11 +26,11 @@ test('fix-pastas-fixture: capturar_disponivel delega à env SUMMA_NATIVO_CAPTURA
   );
 });
 
-test('fix-pastas-fixture: _de mapeia "0" e "1" e o resto cai na plataforma', () => {
+test('fix-pastas-fixture: _de delega à regra pura com a plataforma e a captura nativa', () => {
   assert.match(conferir, /pub fn capturar_disponivel_de\(fixture: Option<&str>\) -> bool \{/);
+  assert.match(conferir, /capturar_disponivel_em\(plataforma, fixture, captura_nativa\)/);
   assert.match(conferir, /Some\("0"\) => false,/);
   assert.match(conferir, /Some\("1"\) => true,/);
-  assert.match(conferir, /cfg!\(any\(target_os = "macos", target_os = "windows"\)\)/);
 });
 
 test('fix-pastas-fixture: o teste Rust comportamental cobre "0", "1" e valor estranho', () => {
@@ -39,7 +39,7 @@ test('fix-pastas-fixture: o teste Rust comportamental cobre "0", "1" e valor est
   const corpo = conferir.slice(inicio, inicio + 1200);
   assert.match(corpo, /capturar_disponivel_de\(Some\("0"\)\)/);
   assert.match(corpo, /capturar_disponivel_de\(Some\("1"\)\)/);
-  assert.match(corpo, /capturar_disponivel_de\(Some\("sim"\)\)/);
+  assert.match(corpo, /capturar_disponivel_em\("macos", Some\("sim"\), false\)/);
 });
 
 test("fix-pastas-fixture: o harness G4 semeia SUMMA_NATIVO_CAPTURA_FIXTURE '0' no filho", () => {

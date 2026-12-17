@@ -1,0 +1,303 @@
+✔ plano limpo: tem tarefas (bloqueia a semente B.7) e nenhuma é o agora (0.5355ms)
+✔ revisão limpa: item único vencendo no futuro, id do núcleo gerado (2.671459ms)
+✔ a sonda exportpend está na allowlist Rust e no artefato da casca (1885.781417ms)
+✔ importar: diálogo → indexa → confirmar publica → texto no índice buscável (232079.627708ms)
+✔ importar: Cancelar descarta a montagem e nada entra na estante (7.102875ms)
+✔ importar: mesmo PDF de novo conclui sem reindexar (dedupe por sha256) (8.887208ms)
+✔ importar: diálogo cancelado não indexa nem publica (0.119542ms)
+✔ importar: segunda importação durante a primeira responde ocupado (18.031667ms)
+✔ importar: sem índice restaurado, origem não-títulos publica direto (0.341167ms)
+✔ arxiv: idDoArxiv aceita as formas fiéis e recusa o resto (0.243459ms)
+✔ arxiv: importar baixa pela fixture, indexa e publica com o título da API (6.702584ms)
+✔ arxiv: texto inválido responde invalido sem tocar a rede (0.128834ms)
+✔ agenda: item novo nasce vencendo hoje (due = dia local, não 0) (4.48825ms)
+✔ agenda: id legado (sha1 do legacyKeySource) migra para o estável sem duplicar (4.541458ms)
+✔ agenda: runtime semeado consistente mantém due e contagem nos dois motores (1.405458ms)
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-geogebra nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-stop nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-chat-toggle nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-help nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-palette nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-settings nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-about nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-update-progress nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-save-flush nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-mesa-cancelar nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-check nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-pdf-soltado nomeado até o boot no Tauri"
+[casca-b1] STUB desk.menuAlt "STUB sem addEventListener: Alt sem escuta até o boot no webview"
+[casca-b1] STUB desk.endereco "tauri://localhost/casca.html?tema=claro tema=claro temaEstado=light"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal phone-event nomeado até o boot no Tauri"
+[casca-b2] REAL desk.phoneBootStop "casca_phone_stop no boot"
+[casca-b1] shim window.desk instalado (mínimo de boot)
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-limites nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-fechou nomeado até o boot no Tauri"
+[casca-b2] REAL desk.studyHeartbeat "batimento de estudo a cada 15 s com a janela visível"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-ambitus-request nomeado até o boot no Tauri"
+[casca-b2] REAL desk.ambitusTransporte "STUB sem escuta de casca-ambitus-request: ponte só local (boot fora do Tauri)"
+[casca-b1] STUB desk.configModo "legado (lida=undefined)"
+[casca-b2] REAL desk.relogioProva "congelado=inativo"
+[casca-b2] REAL desk.sondaDispatch "modo=\"\" respondeu=true"
+[casca-b2] REAL desk.menuNativo "sincronizado accelerators=undefined conferir=true"
+[casca-b2] REAL desk.cardList "B.7"
+[casca-b2] REAL desk.activityList "B.7"
+[casca-b2] REAL desk.activityRead "B.7"
+[casca-b2] REAL desk.activityStateGet "B.7"
+[casca-b2] REAL desk.activityStateSave "B.7"
+[casca-b2] REAL desk.activityScope "B.7"
+[casca-b2] REAL desk.activityColumn "B.7"
+[casca-b2] REAL desk.activityPublishPreview "B.7"
+[casca-b2] REAL desk.cardAnswer "B.7"
+[casca-b2] REAL desk.cardDraft "B.7"
+[casca-b2] REAL desk.cardDismiss "B.7"
+[casca-b2] REAL desk.cardConclude "B.7"
+[casca-b2] REAL desk.cardSaveNote "B.7"
+[casca-b2] REAL desk.noteCardSave "B.7"
+[casca-b2] REAL desk.cardList "B.7"
+[casca-b2] REAL desk.noteCardSave {"id":"card-00000000-0000-4000-8000-000000000001"}
+[casca-b2] REAL desk.cardList "B.7"
+[casca-b2] REAL desk.noteCardSave {"id":"card-00000000-0000-4000-8000-000000000002"}
+[casca-b2] REAL desk.noteCardSave {"id":"card-00000000-0000-4000-8000-000000000003"}
+[casca-b2] REAL desk.cardList "B.7"
+[casca-b2] REAL desk.noteCardSave {"id":"card-00000000-0000-4000-8000-000000000004"}
+[casca-b2] REAL desk.cardList "B.7"
+[casca-b2] REAL desk.noteCardSave {"id":"card-00000000-0000-4000-8000-000000000005"}
+[casca-b2] REAL desk.noteCardSave {"id":"abc"}
+[casca-b2] REAL desk.noteCardSave {"id":"card-00000000-0000-4000-8000-000000000077"}
+(node:8239) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ R11 fábrica: noteCardSave (nome do renderer) salva uma vez, persiste e relê igual (9.208584ms)
+✔ R11 fábrica: cartão inválido recusa antes de gravar (id, inexistente, outra espécie) (1.198334ms)
+✔ R11 fábrica: descartada não guarda; erro de escrita mantém pendente (0.528625ms)
+✔ R11 fábrica: sem curso/funil de escrita recusa com o texto fiel e não marca salvo (0.236708ms)
+✔ R11 desk: noteCardSave grava com o nome saneado da fiel e relê salvo (0.848917ms)
+✔ R11 desk: colisão avança para -2 sem sobrescrever a nota existente (0.211125ms)
+✔ R11 desk: erros fiéis pelo clique — título ruim, sem curso, descartada, id inválido (0.40625ms)
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-geogebra nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-stop nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-chat-toggle nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-help nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-palette nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-settings nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-about nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-update-progress nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-save-flush nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-mesa-cancelar nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-check nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-pdf-soltado nomeado até o boot no Tauri"
+[casca-b1] STUB desk.menuAlt "STUB sem addEventListener: Alt sem escuta até o boot no webview"
+[casca-b1] STUB desk.endereco "tauri://localhost/casca.html?tema=claro tema=claro temaEstado=light"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal phone-event nomeado até o boot no Tauri"
+[casca-b2] REAL desk.phoneBootStop "casca_phone_stop no boot"
+[casca-b1] shim window.desk instalado (mínimo de boot)
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-limites nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-fechou nomeado até o boot no Tauri"
+[casca-b2] REAL desk.studyHeartbeat "batimento de estudo a cada 15 s com a janela visível"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-ambitus-request nomeado até o boot no Tauri"
+[casca-b2] REAL desk.ambitusTransporte "STUB sem escuta de casca-ambitus-request: ponte só local (boot fora do Tauri)"
+[casca-b1] STUB desk.configModo "legado (lida=undefined)"
+[casca-b2] REAL desk.relogioProva "congelado=inativo"
+[casca-b2] REAL desk.sondaDispatch "modo=\"\" respondeu=true"
+[casca-b1] STUB desk.init "real: dados iniciais sintéticos"
+[casca-b2] REAL desk.menuNativo "sincronizado accelerators=undefined conferir=true"
+[casca-b2] REAL desk.newSession "sessão nova na loja + POST /api/session"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-tutor-sse nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-tutor-sse-queda nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-tutor-sse-fim nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-mesa-pedido nomeado até o boot no Tauri"
+[casca-b2] REAL desk.livre.criarSessao "849f434a-b67a-4e5b-a667-d669bf60635e engine=opencode"
+[casca-b2] REAL desk.livre.boot "849f434a-b67a-4e5b-a667-d669bf60635e tutor/ses_local_1"
+[casca-b2] REAL desk.bootPdfSplit "0.5"
+[casca-b2] REAL desk.pendingInit "itens=0 anexos=0"
+[casca-b2] REAL desk.onCaptureAvailability "captureAvailable=false ambitusLinked=false"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-geogebra nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-stop nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-chat-toggle nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-help nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-palette nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-settings nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-about nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-update-progress nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-save-flush nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-mesa-cancelar nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-check nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-pdf-soltado nomeado até o boot no Tauri"
+[casca-b1] STUB desk.menuAlt "STUB sem addEventListener: Alt sem escuta até o boot no webview"
+[casca-b1] STUB desk.endereco "tauri://localhost/casca.html?tema=claro tema=claro temaEstado=light"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal phone-event nomeado até o boot no Tauri"
+[casca-b2] REAL desk.phoneBootStop "casca_phone_stop no boot"
+[casca-b1] shim window.desk instalado (mínimo de boot)
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-limites nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-fechou nomeado até o boot no Tauri"
+[casca-b2] REAL desk.studyHeartbeat "batimento de estudo a cada 15 s com a janela visível"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-ambitus-request nomeado até o boot no Tauri"
+[casca-b2] REAL desk.ambitusTransporte "STUB sem escuta de casca-ambitus-request: ponte só local (boot fora do Tauri)"
+[casca-b1] STUB desk.configModo "legado (lida=undefined)"
+[casca-b2] REAL desk.relogioProva "congelado=inativo"
+[casca-b2] REAL desk.sondaDispatch "modo=\"\" respondeu=true"
+[casca-b1] STUB desk.init "real: dados iniciais sintéticos"
+[casca-b2] REAL desk.menuNativo "sincronizado accelerators=undefined conferir=true"
+[casca-b2] REAL desk.livre.criarSessao "9940878c-b817-49a7-a185-f8d2d3f1f4d0 engine=opencode"
+[casca-b2] REAL desk.livre.boot "9940878c-b817-49a7-a185-f8d2d3f1f4d0 free-session:9940878c-b817-49a7-a185-f8d2d3f1f4d0"
+[casca-b2] REAL desk.bootPdfSplit "0.5"
+[casca-b2] REAL desk.pendingInit "itens=0 anexos=0"
+[casca-b2] REAL desk.onCaptureAvailability "captureAvailable=false ambitusLinked=false"
+(node:8240) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ boot Livre com tutor não espera GET /api/model nem Zen: init entrega os dados da mesa (32.091208ms)
+✔ boot Livre sem tutor entrega a mesa com caminho free-session e não chama o tutor (7.286083ms)
+✔ sha256HexTexto confere o vetor "abc" (0.827084ms)
+▶ runtime limpo com matéria não semeia dados sem a flag de prova
+  ✔ estante vazia (0.635167ms)
+  ✔ revisão vazia (4.128416ms)
+  ✔ estatísticas zeradas (1.4115ms)
+✔ runtime limpo com matéria não semeia dados sem a flag de prova (6.468291ms)
+✔ livros: semente sintética entra na estante com capa e progresso (28.029417ms)
+✔ livros: leitura salva persiste entre fábricas (reabertura) (29.237833ms)
+✔ livros: salvar na página 5 conserva leuAte 8/3, grava a página atual e devolve a leitura fiel (15.428292ms)
+✔ livros: dois salvamentos ao mesmo tempo não perdem o ponto mais avançado (14.131458ms)
+✔ livros: salvar além do ponto avança; só zoom, inverter, largura ou texto não muda leuAte (14.674875ms)
+✔ livros: leitura.json gravado pela 1.5.3 é lido sem perda e o salvar conserva o ponto (13.782417ms)
+✔ livros: marca em trecho lido na página 8 continua aceita depois de salvar na página 5; futuro recusa (15.321625ms)
+✔ livros: o ponto continua depois de corrigir blocos e da regeneração do índice (16.942834ms)
+✔ livros: corrigir blocos devolve o índice corrigido e a leitura, como a 1.5.3 (15.145083ms)
+✔ livros: corrigir blocos sem abrir o livro recusa como a 1.5.3 e não grava (14.668458ms)
+✔ livros: salvar leitura e marcas sem abrir o livro recusam como a 1.5.3 e não gravam (13.870333ms)
+✔ livros: correção inválida ou sem efeito é recusada por inteiro e não grava nada (15.392458ms)
+✔ livros: salvar a leitura durante a correção não volta o ponto lido (15.146042ms)
+✔ livros: marcas do leitor {paginas, trechos} — pagina, trecho lido, remover; trecho futuro recusa (15.915958ms)
+✔ livros: exercício abre cartão; quiz da seção usa o tutor fake (14.783166ms)
+✔ tinta: anotar, persistir isolado e reabrir com a anotação; desfazer volta (1.379583ms)
+✔ tinta: caminho fora da lista autorizada é recusado com o valor recebido (0.1055ms)
+✔ tinta: salvar sem painel (ref.path vazio) salva com a ref vazia, como na 1.5.3, mesmo com autorizados (0.134667ms)
+✔ tinta: sem material autorizado, salvar sem caminho salva com ref vazia, como na 1.5.3 (0.099167ms)
+✔ revisão: item salvo entra na fila, graduar agenda a próxima data (3.404833ms)
+✔ revisão: salvar item novo e remover com desfazer (0.872208ms)
+✔ estatísticas: resumo semeado tem série de 7 dias, totais e cursos (1.11075ms)
+✔ estatísticas: tentativas contam só attempt 1, agrupadas pelo exercício (≥2) (0.499291ms)
+✔ estatísticas: arquivo com 6000 prompts conta todos (teto 20000 da fiel) (5.505833ms)
+✔ estatísticas: prompt novo com 6000 gravados preserva os antigos e entra (9.668208ms)
+✔ estatísticas: leitura acima de 20000 guarda os primeiros 20000 do arquivo (40.128125ms)
+✔ estatísticas: contagens de uso no formato {available,count} da fiel somam (0.5335ms)
+✔ estatísticas: leitura corta seen em 4000 e seenStable em 8000 (últimos) (5.080708ms)
+✔ estatísticas: prompt novo com 8000 seenStable mantém 8000 e entra no fim (2.659667ms)
+✔ estatísticas: reset preserva seen/seenStable nos tetos da fiel (4.346708ms)
+✔ estatísticas: engines/models do arquivo cortam em 8 na leitura (0.279709ms)
+✔ estatísticas: escrita >4MiB poda prompts para os últimos 10000 (48.117042ms)
+✔ estatísticas: escrita ainda >4MiB após prompts corta seen/seenStable ao meio (74.938042ms)
+✔ estatísticas: batimento liga o cronômetro do curso; pausa do usuário segura (held) (0.681084ms)
+✔ busca: acha o texto do livro e resolve o destino (1.2785ms)
+✔ notas do curso: virgem lista vazio; criada à mão, ler, gravar com revisão e conflito nomeado (0.280042ms)
+✔ prova: gerar sem registro cria a rodada da primeira prova do plano (0.457833ms)
+✔ cartão quiz: mostrar, responder certo, concluir envia uma vez e persiste (1.310166ms)
+✔ cartão de nota: guardar grava no Caderno isolado uma vez só (0.650125ms)
+✔ atividade: publicar a prévia semeada, ler, salvar e reler o estado (2.92175ms)
+✔ atividade: prévia desconhecida e escopo velho são recusados pelo nome (0.113041ms)
+✔ agenda (B7a): o id é sha1(keySource fiel) — a 1.5.3 reconhece o mesmo runtime (0.677083ms)
+✔ quiz (B7b): loja corrompida vira .bak com o conteúdo e recomeça vazia com aviso (20.440833ms)
+✔ revisão na mesa livre: sem semente, fila vazia e escopo de curso fora do resumo (0.273083ms)
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-geogebra nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-stop nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-chat-toggle nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-help nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-palette nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-settings nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-about nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-update-progress nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-save-flush nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-mesa-cancelar nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-check nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-pdf-soltado nomeado até o boot no Tauri"
+[casca-b1] STUB desk.menuAlt "STUB sem addEventListener: Alt sem escuta até o boot no webview"
+[casca-b1] STUB desk.endereco "tauri://localhost/casca.html?tema=claro tema=claro temaEstado=light"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal phone-event nomeado até o boot no Tauri"
+[casca-b2] REAL desk.phoneBootStop "casca_phone_stop no boot"
+[casca-b1] shim window.desk instalado (mínimo de boot)
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-limites nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-fechou nomeado até o boot no Tauri"
+[casca-b2] REAL desk.studyHeartbeat "batimento de estudo a cada 15 s com a janela visível"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-ambitus-request nomeado até o boot no Tauri"
+[casca-b2] REAL desk.ambitusTransporte "STUB sem escuta de casca-ambitus-request: ponte só local (boot fora do Tauri)"
+[casca-b1] STUB desk.configModo "legado (lida=undefined)"
+[casca-b2] REAL desk.relogioProva "congelado=inativo"
+[casca-b2] REAL desk.sondaDispatch "modo=\"\" respondeu=true"
+[casca-b1] STUB desk.init "real: dados iniciais sintéticos"
+[casca-b2] REAL desk.menuNativo "sincronizado accelerators=undefined conferir=true"
+[casca-b2] REAL desk.bootPdfSplit "0.5"
+[casca-b2] REAL desk.pendingInit "itens=0 anexos=0"
+[casca-b2] REAL desk.onCaptureAvailability "captureAvailable=false ambitusLinked=false"
+[casca-b2] REAL desk.studyReviewToday "B.7"
+[casca-b2] REAL desk.studyNotesRead "B.7"
+[casca-b2] REAL desk.studyNotesSave "B.7"
+[casca-b2] REAL desk.studyNotesUndo "B.7"
+[casca-b2] REAL desk.studyReviewToday "B.7"
+[casca-b2] REAL desk.studyReviewGrade "B.7"
+[casca-b2] REAL desk.studyReviewKind "B.7"
+[casca-b2] REAL desk.reviewSave "B.7"
+[casca-b2] REAL desk.reviewDraft "B.7"
+[casca-b2] REAL desk.reviewDraftCancel "B.7"
+[casca-b2] REAL desk.reviewProposalRespond "B.7"
+[casca-b2] REAL desk.reviewRemove "B.7"
+[casca-b2] REAL desk.reviewUndoRemoved "B.7"
+[casca-b2] REAL desk.reviewUndo "B.7"
+[casca-b2] REAL desk.studySearch "B.7"
+[casca-b2] REAL desk.studySearchCatalog "B.7"
+[casca-b2] REAL desk.studySearchResolve "B.7"
+[casca-b2] REAL desk.studySearchOpen "B.7"
+[casca-b2] REAL desk.studyStatsSummary "B.7"
+[casca-b2] REAL desk.studyStatsControl "B.7"
+[casca-b2] REAL desk.studyStatsReset "B.7"
+[casca-b2] REAL desk.studyStatsEvent "B.7"
+[casca-b2] REAL desk.examRound "B.7"
+[casca-b2] REAL desk.courseNotesList "B.7"
+[casca-b2] REAL desk.courseNotesRead "B.7"
+[casca-b2] REAL desk.courseNotesWrite "B.7"
+[casca-b2] REAL desk.courseNotesReveal "B.7"
+[casca-b2] REAL desk.courseNotesObsidian "B.7"
+[casca-b2] REAL desk.courseNotesOpenObsidian "B.7"
+[casca-b2] REAL desk.livrosListar "B.7"
+[casca-b2] REAL desk.livrosImportar "B.7"
+[casca-b2] REAL desk.livrosImportarArxiv "B.7"
+[casca-b2] REAL desk.livrosConfirmar "B.7"
+[casca-b2] REAL desk.livrosAbrir "B.7"
+[casca-b2] REAL desk.livrosSalvarLeitura "B.7"
+[casca-b2] REAL desk.livrosCorrigirBlocos "B.7"
+[casca-b2] REAL desk.livrosMarcas "B.7"
+[casca-b2] REAL desk.livrosMarcar "B.7"
+[casca-b2] REAL desk.livrosExercicio "B.7"
+[casca-b2] REAL desk.livrosQuizAbrir "B.7"
+[casca-b2] REAL desk.livrosQuizConcluir "B.7"
+[casca-b2] REAL desk.livrosQuizDispensar "B.7"
+[casca-b2] REAL desk.livrosProvaAbrir "B.7"
+[casca-b2] REAL desk.livrosProvaConcluir "B.7"
+[casca-b2] REAL desk.livrosTutorAbrir "B.7"
+[casca-b2] REAL desk.livrosTutorEnviar "B.7"
+[casca-b2] REAL desk.livrosTutorParar "B.7"
+[casca-b2] REAL desk.livrosTutorSelecao "B.7"
+[casca-b2] REAL desk.cardList "B.7"
+[casca-b2] REAL desk.activityList "B.7"
+[casca-b2] REAL desk.activityRead "B.7"
+[casca-b2] REAL desk.activityStateGet "B.7"
+[casca-b2] REAL desk.activityStateSave "B.7"
+[casca-b2] REAL desk.activityScope "B.7"
+[casca-b2] REAL desk.activityColumn "B.7"
+[casca-b2] REAL desk.activityPublishPreview "B.7"
+[casca-b2] REAL desk.cardAnswer "B.7"
+[casca-b2] REAL desk.cardDraft "B.7"
+[casca-b2] REAL desk.cardDismiss "B.7"
+[casca-b2] REAL desk.cardConclude "B.7"
+[casca-b2] REAL desk.cardSaveNote "B.7"
+[casca-b2] REAL desk.noteCardSave "B.7"
+[casca-b2] REAL desk.cardList "B.7"
+(node:8242) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ revisão: costura de prova em perfil virgem não semeia Caderno nem grava lojas (4.596709ms)
+✔ boot: perfil virgem com tutor fake nasce sem revisões e sem cartões de estudo (29.286917ms)
+ℹ tests 75
+ℹ suites 0
+ℹ pass 75
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 240571.35275

@@ -1,0 +1,40 @@
+{
+  "lado": "porte",
+  "tema": "claro",
+  "cenario": "fora",
+  "telas": [
+    {
+      "id": 1,
+      "x": 0,
+      "y": 0,
+      "w": 1470,
+      "h": 956,
+      "escala": 2,
+      "nome": "Built-in Retina Display"
+    },
+    {
+      "id": 2,
+      "x": -1920,
+      "y": -365,
+      "w": 1920,
+      "h": 1080,
+      "escala": 1,
+      "nome": "LG TV"
+    }
+  ],
+  "boundsSemeados": {
+    "x": 1970,
+    "y": 100,
+    "width": 1100,
+    "height": 700
+  },
+  "janela": {
+    "wid": "118323",
+    "x": -1845,
+    "y": -315,
+    "largura": 1100,
+    "altura": 700
+  },
+  "telaDaJanela": "LG TV",
+  "png": "fora-porte-claro.png"
+}

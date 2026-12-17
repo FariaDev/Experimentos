@@ -1,0 +1,195 @@
+[casca-b1] STUB desk.menuAlt "STUB sem addEventListener: Alt sem escuta até o boot no webview"
+[casca-b1] STUB desk.endereco "tauri://localhost/casca.html?tema=claro tema=claro temaEstado=light"
+[casca-b2] REAL desk.phoneBootStop "casca_phone_stop no boot"
+[casca-b1] shim window.desk instalado (mínimo de boot)
+[casca-b2] REAL desk.studyHeartbeat "batimento de estudo a cada 15 s com a janela visível"
+[casca-b2] REAL desk.studyNotesRead "B.7"
+[casca-b2] REAL desk.studyNotesSave "B.7"
+[casca-b2] REAL desk.studyNotesUndo "B.7"
+[casca-b2] REAL desk.studyReviewToday "B.7"
+[casca-b2] REAL desk.studyReviewGrade "B.7"
+[casca-b2] REAL desk.studyReviewKind "B.7"
+[casca-b2] REAL desk.reviewSave "B.7"
+[casca-b2] REAL desk.reviewDraft "B.7"
+[casca-b2] REAL desk.reviewDraftCancel "B.7"
+[casca-b2] REAL desk.reviewProposalRespond "B.7"
+[casca-b2] REAL desk.reviewRemove "B.7"
+[casca-b2] REAL desk.reviewUndoRemoved "B.7"
+[casca-b2] REAL desk.reviewUndo "B.7"
+[casca-b2] REAL desk.studySearch "B.7"
+[casca-b2] REAL desk.studySearchCatalog "B.7"
+[casca-b2] REAL desk.studySearchResolve "B.7"
+[casca-b2] REAL desk.studySearchOpen "B.7"
+[casca-b2] REAL desk.studyStatsSummary "B.7"
+[casca-b2] REAL desk.studyStatsControl "B.7"
+[casca-b2] REAL desk.studyStatsReset "B.7"
+[casca-b2] REAL desk.studyStatsEvent "B.7"
+[casca-b2] REAL desk.examRound "B.7"
+[casca-b2] REAL desk.courseNotesList "B.7"
+[casca-b2] REAL desk.courseNotesRead "B.7"
+[casca-b2] REAL desk.courseNotesWrite "B.7"
+[casca-b2] REAL desk.courseNotesReveal "B.7"
+[casca-b2] REAL desk.courseNotesObsidian "B.7"
+[casca-b2] REAL desk.courseNotesOpenObsidian "B.7"
+[casca-b2] REAL desk.configModo "config"
+[casca-b2] REAL desk.relogioProva "congelado=1797260400000"
+[casca-b2] REAL desk.sondaDispatch "modo=\"\" respondeu=true"
+[casca-b2] REAL desk.ambitusTransporte "identidade retirada porta=0"
+[casca-b2] REAL desk.menuNativo "sincronizado accelerators=undefined conferir=true"
+(node:80094) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✖ boot plano-congelado: porte não regrava review-schedule e grava study-stats como a fiel (14.805792ms)
+✔ batimento sem sessão rodando e janela escondida não regrava study-stats (como a fiel) (1.189459ms)
+✖ meta.seen: show do boot e batimento acrescentam UUID no teto de 4000 (como a fiel) (9.521209ms)
+✖ meta.seen: leitura corta id em 120 sem trim (idOf da fiel) (1.657375ms)
+✖ shim-boot real com semente plano-congelado: show grava 1 seen e o batimento de 15 s grava o 2º UUID (como a fiel) (109.284084ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 1
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 475.691917
+
+✖ failing tests:
+
+test at tests/casca-boot-sem-regravar.test.mjs:139:1
+✖ boot plano-congelado: porte não regrava review-schedule e grava study-stats como a fiel (14.805792ms)
+  AssertionError [ERR_ASSERTION]: bytes do study-stats do porte iguais aos da fiel depois do batimento (menos voláteis)
+  + actual - expected
+  ... Skipped lines
+  
+    '{\n' +
+      ' "version": 1,\n' +
+      ' "activity": {\n' +
+      '  "20796": {\n' +
+      '   "curso-b1": {\n' +
+  ...
+      '  "seen": [\n' +
+  -   '   "<seen>",\n' +
+      '   "<seen>"\n' +
+      '  ],\n' +
+      '  "seenStable": []\n' +
+      ' }\n' +
+      '}\n'
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/revisao-vazia-porte/summa-nativo/tauri/tests/casca-boot-sem-regravar.test.mjs:193:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '{\n "version": 1,\n "activity": {\n  "20796": {\n   "curso-b1": {\n    "seconds": 2400,\n    "sessions": 3\n   }\n  },\n  "20797": {\n   "curso-b1": {\n    "seconds": 900,\n    "sessions": 2\n   }\n  },\n  "20798": {\n   "curso-b1": {\n    "seconds": 3600,\n    "sessions": 1\n   }\n  },\n  "20799": {\n   "curso-b1": {\n    "seconds": 1200,\n    "sessions": 3\n   }\n  },\n  "20800": {\n   "curso-b1": {\n    "seconds": 2700,\n    "sessions": 2\n   }\n  },\n  "20801": {\n   "curso-b1": {\n    "seconds": 1800,\n    "sessions": 1\n   }\n  }\n },\n "prompts": [\n  {\n   "id": "semente-b7-0",\n   "day": 20801,\n   "courseId": "curso-b1",\n   "engine": "opencode",\n   "model": "fake-opencode",\n   "attempt": 1\n  },\n  {\n   "id": "semente-b7-1",\n   "day": 20800,\n   "courseId": "curso-b1",\n   "engine": "opencode",\n   "model": "fake-opencode",\n   "attempt": 1\n  },\n  {\n   "id": "semente-b7-2",\n   "day": 20799,\n   "courseId": "curso-b1",\n   "engine": "opencode",\n   "model": "fake-opencode",\n   "attempt": 1\n  },\n  {\n   "id": "semente-b7-3",\n   "day": 20798,\n   "courseId": "curso-b1",\n   "engine": "opencode",\n   "model": "fake-opencode",\n   "attempt": 1\n  }\n ],\n "usage": {},\n "meta": {\n  "createdAt": 1796742000,\n  "activeAt": 1797260400,\n  "resetAt": 0,\n  "frozen": false,\n  "beats": {\n   "curso-b1": 0\n  },\n  "timer": {\n   "running": true,\n   "idle": false,\n   "held": false,\n   "courseId": "curso-b1",\n   "startedAt": 1797260280000,\n   "seconds": 120,\n   "lastSession": null\n  },\n  "boot": {\n   "id": "<boot>",\n   "at": 0\n  },\n  "seen": [\n   "<seen>"\n  ],\n  "seenStable": []\n }\n}\n',
+    expected: '{\n "version": 1,\n "activity": {\n  "20796": {\n   "curso-b1": {\n    "seconds": 2400,\n    "sessions": 3\n   }\n  },\n  "20797": {\n   "curso-b1": {\n    "seconds": 900,\n    "sessions": 2\n   }\n  },\n  "20798": {\n   "curso-b1": {\n    "seconds": 3600,\n    "sessions": 1\n   }\n  },\n  "20799": {\n   "curso-b1": {\n    "seconds": 1200,\n    "sessions": 3\n   }\n  },\n  "20800": {\n   "curso-b1": {\n    "seconds": 2700,\n    "sessions": 2\n   }\n  },\n  "20801": {\n   "curso-b1": {\n    "seconds": 1800,\n    "sessions": 1\n   }\n  }\n },\n "prompts": [\n  {\n   "id": "semente-b7-0",\n   "day": 20801,\n   "courseId": "curso-b1",\n   "engine": "opencode",\n   "model": "fake-opencode",\n   "attempt": 1\n  },\n  {\n   "id": "semente-b7-1",\n   "day": 20800,\n   "courseId": "curso-b1",\n   "engine": "opencode",\n   "model": "fake-opencode",\n   "attempt": 1\n  },\n  {\n   "id": "semente-b7-2",\n   "day": 20799,\n   "courseId": "curso-b1",\n   "engine": "opencode",\n   "model": "fake-opencode",\n   "attempt": 1\n  },\n  {\n   "id": "semente-b7-3",\n   "day": 20798,\n   "courseId": "curso-b1",\n   "engine": "opencode",\n   "model": "fake-opencode",\n   "attempt": 1\n  }\n ],\n "usage": {},\n "meta": {\n  "createdAt": 1796742000,\n  "activeAt": 1797260400,\n  "resetAt": 0,\n  "frozen": false,\n  "beats": {\n   "curso-b1": 0\n  },\n  "timer": {\n   "running": true,\n   "idle": false,\n   "held": false,\n   "courseId": "curso-b1",\n   "startedAt": 1797260280000,\n   "seconds": 120,\n   "lastSession": null\n  },\n  "boot": {\n   "id": "<boot>",\n   "at": 0\n  },\n  "seen": [\n   "<seen>",\n   "<seen>"\n  ],\n  "seenStable": []\n }\n}\n',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/casca-boot-sem-regravar.test.mjs:214:1
+✖ meta.seen: show do boot e batimento acrescentam UUID no teto de 4000 (como a fiel) (9.521209ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  ... Skipped lines
+  
+    [
+  +   'visto-1',
+      'visto-2',
+      'visto-3',
+      'visto-4',
+      'visto-5',
+      'visto-6',
+  ...
+      'visto-3998',
+  -   'visto-3999'
+    ]
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/revisao-vazia-porte/summa-nativo/tauri/tests/casca-boot-sem-regravar.test.mjs:238:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [
+      'visto-1',  'visto-2',  'visto-3',  'visto-4',  'visto-5',
+      'visto-6',  'visto-7',  'visto-8',  'visto-9',  'visto-10',
+      'visto-11', 'visto-12', 'visto-13', 'visto-14', 'visto-15',
+      'visto-16', 'visto-17', 'visto-18', 'visto-19', 'visto-20',
+      'visto-21', 'visto-22', 'visto-23', 'visto-24', 'visto-25',
+      'visto-26', 'visto-27', 'visto-28', 'visto-29', 'visto-30',
+      'visto-31', 'visto-32', 'visto-33', 'visto-34', 'visto-35',
+      'visto-36', 'visto-37', 'visto-38', 'visto-39', 'visto-40',
+      'visto-41', 'visto-42', 'visto-43', 'visto-44', 'visto-45',
+      'visto-46', 'visto-47', 'visto-48', 'visto-49', 'visto-50',
+      'visto-51', 'visto-52', 'visto-53', 'visto-54', 'visto-55',
+      'visto-56', 'visto-57', 'visto-58', 'visto-59', 'visto-60',
+      'visto-61', 'visto-62', 'visto-63', 'visto-64', 'visto-65',
+      'visto-66', 'visto-67', 'visto-68', 'visto-69', 'visto-70',
+      'visto-71', 'visto-72', 'visto-73', 'visto-74', 'visto-75',
+      'visto-76', 'visto-77', 'visto-78', 'visto-79', 'visto-80',
+      'visto-81', 'visto-82', 'visto-83', 'visto-84', 'visto-85',
+      'visto-86', 'visto-87', 'visto-88', 'visto-89', 'visto-90',
+      'visto-91', 'visto-92', 'visto-93', 'visto-94', 'visto-95',
+      'visto-96', 'visto-97', 'visto-98', 'visto-99', 'visto-100',
+      ... 3898 more items
+    ],
+    expected: [
+      'visto-2',  'visto-3',  'visto-4',  'visto-5',   'visto-6',
+      'visto-7',  'visto-8',  'visto-9',  'visto-10',  'visto-11',
+      'visto-12', 'visto-13', 'visto-14', 'visto-15',  'visto-16',
+      'visto-17', 'visto-18', 'visto-19', 'visto-20',  'visto-21',
+      'visto-22', 'visto-23', 'visto-24', 'visto-25',  'visto-26',
+      'visto-27', 'visto-28', 'visto-29', 'visto-30',  'visto-31',
+      'visto-32', 'visto-33', 'visto-34', 'visto-35',  'visto-36',
+      'visto-37', 'visto-38', 'visto-39', 'visto-40',  'visto-41',
+      'visto-42', 'visto-43', 'visto-44', 'visto-45',  'visto-46',
+      'visto-47', 'visto-48', 'visto-49', 'visto-50',  'visto-51',
+      'visto-52', 'visto-53', 'visto-54', 'visto-55',  'visto-56',
+      'visto-57', 'visto-58', 'visto-59', 'visto-60',  'visto-61',
+      'visto-62', 'visto-63', 'visto-64', 'visto-65',  'visto-66',
+      'visto-67', 'visto-68', 'visto-69', 'visto-70',  'visto-71',
+      'visto-72', 'visto-73', 'visto-74', 'visto-75',  'visto-76',
+      'visto-77', 'visto-78', 'visto-79', 'visto-80',  'visto-81',
+      'visto-82', 'visto-83', 'visto-84', 'visto-85',  'visto-86',
+      'visto-87', 'visto-88', 'visto-89', 'visto-90',  'visto-91',
+      'visto-92', 'visto-93', 'visto-94', 'visto-95',  'visto-96',
+      'visto-97', 'visto-98', 'visto-99', 'visto-100', 'visto-101',
+      ... 3898 more items
+    ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at tests/casca-boot-sem-regravar.test.mjs:248:1
+✖ meta.seen: leitura corta id em 120 sem trim (idOf da fiel) (1.657375ms)
+  AssertionError [ERR_ASSERTION]: id do arquivo cortado em 120 sem trim como idOf fiel
+  + actual - expected
+  
+  + 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+  - '  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/revisao-vazia-porte/summa-nativo/tauri/tests/casca-boot-sem-regravar.test.mjs:262:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    expected: '  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/casca-boot-sem-regravar.test.mjs:292:1
+✖ shim-boot real com semente plano-congelado: show grava 1 seen e o batimento de 15 s grava o 2º UUID (como a fiel) (109.284084ms)
+  AssertionError [ERR_ASSERTION]: batimento acrescenta o 2º id em meta.seen (como recordActivity fiel, statistics.cjs:393)
+  
+  1 !== 2
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/revisao-vazia-porte/summa-nativo/tauri/tests/casca-boot-sem-regravar.test.mjs:370:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 2,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

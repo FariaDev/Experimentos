@@ -10,10 +10,11 @@
    Uso: node scripts/capturar-153-b11f5.mjs <lado|detach|passividade> <claro|escuro> */
 import {spawn, execFile} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
-import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 import {extrairFonteDespejo} from './estrutural.mjs';
 
@@ -30,10 +31,29 @@ const BASE = path.join(CASA, 'Library/Caches/summa-nativo/casca-b11f5-prova');
 const FONTE = path.join(BASE, 'ref153');
 const BINARIO = path.join(FONTE, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
 const RUNTIME = path.join(BASE, `runtime153-b11f5-${tema}`);
-const iso = criarBaseIsolada('capturar-153-b11f5');
 const FAKE = process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs');
 const CURSO_ID = 'curso-b1';
 const CURSO_NOME = 'Cálculo ILucas';
+const CAMINHO_ESTADO = path.join(BASE, `estado-${cenario}-${tema}.json`);
+let estadoMontado = null;
+
+function opcoesEstadoTravado(raiz, temaAtual) {
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  return {
+    instanteMs,
+    cursoId: CURSO_ID, nomeCurso: CURSO_NOME, pastaCurso: 'curso-b11f5', vaultPath: raiz,
+    opencodePath: FAKE, kindCurso: 'course',
+    bounds: {x: 40, y: 50, width: 1190, height: 763},
+    extrasDesk: {chatWidth: 390, pdfSplit: 0.5, passivityNotice: true},
+    extrasCurso: {study: {title: 'Lista de teste — limites', xopp: ''}},
+    extrasEstado: {passivityNotice: true},
+  };
+}
+if (process.argv.includes('--seco')) {
+  executarModoSeco({roteiro: 'capturar-153-b11f5', estado: 'mesa-limpa', lado: 'fiel', tema, montarOpcoes: opcoesEstadoTravado});
+  process.exit(0);
+}
+const iso = criarBaseIsolada('capturar-153-b11f5');
 
 if (!existsSync(BINARIO)) {
   throw new Error(`fonte 1.5.3 isolada ausente em ${FONTE} (ditto de /tmp/summa-nativo-ref/desk + npm ci + electron install.js)`);
@@ -43,45 +63,12 @@ if (!existsSync(FAKE)) throw new Error(`fake OpenCode ausente: ${FAKE}`);
 /** @returns {void} */
 function semearRuntime() {
   rmSync(RUNTIME, {recursive: true, force: true});
-  const pastaCurso = path.join(RUNTIME, 'curso-b11f5');
-  mkdirSync(path.join(RUNTIME, 'config'), {recursive: true});
-  mkdirSync(pastaCurso, {recursive: true});
   mkdirSync(path.join(RUNTIME, 'home'), {recursive: true});
   mkdirSync(path.join(RUNTIME, 'tmp'), {recursive: true});
-  const config = {
-    vaultPath: RUNTIME,
-    courses: [{
-      /* kind 'course': sem ele o gate do aviso de passividade fiel
-         (workspace.kind === 'course') nunca abre e a questão vai vazia. */
-      id: CURSO_ID, name: CURSO_NOME, path: pastaCurso, folder: pastaCurso, workspaceId: CURSO_ID, kind: 'course',
-      live: {structure: [{id: 'leitura-1', label: 'Enunciado', type: 'pdf'}]},
-    }],
-    desk: {panels: {[CURSO_ID]: [{label: 'Enunciado', toggle: 'Formulário'}]}},
-  };
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
-  const conversations = createRequire(path.join(FONTE, 'package.json'))('./src/agents/conversations.cjs');
-  const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: CURSO_ID, engine: 'opencode'});
-  const desk = {
-    courseId: CURSO_ID, session: sessao,
-    courseStates: {[CURSO_ID]: {
-      session: sessao, sessions: [{path: sessao}],
-      study: {title: 'Lista de teste — limites', xopp: ''},
-    }},
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    uiLanguage: 'pt-BR',
-    passivityNotice: true,
-    /* Varredura G3: mesmo layout da semente do porte (virgem B.7) —
-       sem isto o painel lateral nasce em largura diversa por semente,
-       não por produto. Bounds e releaseNotesSeen travam o tamanho da
-       janela (1190×763, o default medido) e fecham o diálogo de
-       Novidades que a semente crua abria sobre a foto. */
-    chatWidth: 390,
-    pdfSplit: 0.5,
-    releaseNotesSeen: '1.5.3',
-    bounds: {x: 40, y: 50, width: 1190, height: 763},
-    pdfs: [],
-  };
-  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
+  estadoMontado = montarEstadoTravado('mesa-limpa', {
+    ...opcoesEstadoTravado(RUNTIME, tema), lado: 'fiel', raiz: RUNTIME, tema,
+  });
+  console.log(`estado travado B11f5: hash=${estadoMontado.hash}`);
 }
 
 class ClienteCdp {
@@ -354,6 +341,7 @@ try {
     }
     await capturarJanela(filho.pid, path.join(BASE, `153-b11f5-lateral-${tema}.png`));
   }
+  gravarEstadoLado({estado: 'mesa-limpa', lado: 'fiel', raiz: RUNTIME, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
 } finally {
   await derrubar();
 }

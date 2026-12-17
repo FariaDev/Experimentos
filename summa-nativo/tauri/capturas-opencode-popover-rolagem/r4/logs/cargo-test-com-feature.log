@@ -1,0 +1,126 @@
+   Compiling summa-nativo-tauri v0.1.0 (/Volumes/Hd 1tb/summa-slices/opencode-popover-rolagem/summa-nativo/tauri/src-tauri)
+warning: use of deprecated function `rustls::crypto::ring::default_provider`: no support for post-quantum algorithms
+   --> src/lib.rs:979:43
+    |
+979 |             let _ = rustls::crypto::ring::default_provider().install_default();
+    |                                           ^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+
+warning: unused variable: `e`
+    --> src/estudo.rs:1358:23
+     |
+1358 | ...   .map_err(|e| erro_exportar_caderno(&idioma, "Não foi possível ler o caderno. Confira o caminho e tente de novo.", "Could not...
+     |                 ^ help: if this is intentional, prefix it with an underscore: `_e`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `profundidade` is never read
+   --> src/vista.rs:104:28
+    |
+104 |     let mut profundidade = 0u8;
+    |                            ^^^ this value is reassigned later and never used
+...
+118 |                 profundidade = dados[8];
+    |                 ----------------------- `profundidade` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: type `InternoGlobal` is more private than the item `EstadoConferirGlobal::0`
+   --> src/conferir.rs:765:33
+    |
+765 | pub struct EstadoConferirGlobal(pub Mutex<InternoGlobal>);
+    |                                 ^^^^^^^^^^^^^^^^^^^^^^^^ field `EstadoConferirGlobal::0` is reachable at visibility `pub(crate)`
+    |
+note: but type `InternoGlobal` is only usable at visibility `pub(self)`
+   --> src/conferir.rs:758:1
+    |
+758 | struct InternoGlobal {
+    | ^^^^^^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `InternoGlobal` is more private than the item `mundo::registrar_atalho`
+   --> src/conferir/mundo.rs:545:1
+    |
+545 | / pub fn registrar_atalho(
+546 | |     app: &tauri::AppHandle,
+547 | |     interno: &mut InternoGlobal,
+548 | | ) -> bool {
+    | |_________^ function `mundo::registrar_atalho` is reachable at visibility `pub(crate)`
+    |
+note: but type `InternoGlobal` is only usable at visibility `pub(self)`
+   --> src/conferir.rs:758:1
+    |
+758 | struct InternoGlobal {
+    | ^^^^^^^^^^^^^^^^^^^^
+
+warning: type `InternoGlobal` is more private than the item `mundo::soltar_atalho`
+   --> src/conferir/mundo.rs:587:1
+    |
+587 | pub fn soltar_atalho(interno: &mut InternoGlobal) -> bool {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `mundo::soltar_atalho` is reachable at visibility `pub(crate)`
+    |
+note: but type `InternoGlobal` is only usable at visibility `pub(self)`
+   --> src/conferir.rs:758:1
+    |
+758 | struct InternoGlobal {
+    | ^^^^^^^^^^^^^^^^^^^^
+
+warning: type `InternoGlobal` is more private than the item `atalho_win::soltar_atalho`
+   --> src/conferir/atalho_win.rs:29:1
+    |
+ 29 | pub fn soltar_atalho(app: &tauri::AppHandle, interno: &mut super::InternoGlobal) -> bool {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `atalho_win::soltar_atalho` is reachable at visibility `pub(crate)`
+    |
+note: but type `InternoGlobal` is only usable at visibility `pub(self)`
+   --> src/conferir.rs:758:1
+    |
+758 | struct InternoGlobal {
+    | ^^^^^^^^^^^^^^^^^^^^
+
+warning: type `InternoMesa` is more private than the item `mesa::EstadoMesa::0`
+  --> src/mesa.rs:71:23
+   |
+71 | pub struct EstadoMesa(pub Arc<Mutex<InternoMesa>>);
+   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `mesa::EstadoMesa::0` is reachable at visibility `pub(crate)`
+   |
+note: but type `InternoMesa` is only usable at visibility `pub(self)`
+  --> src/mesa.rs:62:1
+   |
+62 | struct InternoMesa {
+   | ^^^^^^^^^^^^^^^^^^
+
+warning: function `agora_ms` is never used
+    --> src/lib.rs:1331:4
+     |
+1331 | fn agora_ms() -> u64 {
+     |    ^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `bytes` is never read
+   --> src/pacote.rs:109:5
+    |
+106 | struct ArquivoCaminhada {
+    |        ---------------- field in this struct
+...
+109 |     bytes: u64,
+    |     ^^^^^
+
+warning: function `juntar_componentes` is never used
+   --> src/migracao_reescrita.rs:183:8
+    |
+183 | pub fn juntar_componentes(base: &Path, comps: &[String]) -> PathBuf {
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: `summa-nativo-tauri` (lib test) generated 11 warnings (run `cargo fix --lib -p summa-nativo-tauri --tests` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 33.45s
+     Running unittests src/lib.rs (/Users/would/Library/Caches/summa-nativo/target-tauri/release/build/summa-nativo-tauri/7e02c148066f2250/out/summa_nativo_tauri_lib-7e02c148066f2250)
+
+running 3 tests
+test tutor::test_tutor::zen_ao_vivo_so_fica_sem_rede_com_o_marcador_do_isolamento ... ok
+test tutor::test_tutor::zen_da_prova_le_a_resposta_gravada_sem_rede ... ok
+test tutor::test_tutor::zen_da_prova_pelo_comando_le_arquivo_com_sem_rede ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 355 filtered out; finished in 0.00s
+

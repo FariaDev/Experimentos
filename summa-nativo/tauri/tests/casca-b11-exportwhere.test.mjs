@@ -1,13 +1,11 @@
 // @ts-check
 /* B.11 export-where (DECISÃO nº 1 das capturas-porte): a semente de mesa
-   limpa do harness de captura. A fiel nasce com plano vazio e Caderno
-   zerado; o porte, com loja vazia, semeia plano sintético B.7 (chip
-   `Plano · agora: …`) e revisão sintética (selo `Caderno 1`) no shim
-   (`semearPlanoSeVazio`/`semearRevisao`). A semente limpa ocupa as lojas
-   com o que renderiza limpo: plano todo marcado (sem "agora") e revisão
-   vencendo só no futuro (due 0 hoje), com o id sha1(keySource) que o
-   núcleo gerado assina — o mesmo formato que a 1.5.3 grava. O default da
-   pasta do diálogo em si é provado em cargo
+   limpa do harness de captura. A fiel e o porte nascem com plano vazio e
+   Caderno zerado (o shim não semeia mais Plano nem Caderno). A semente
+   limpa do harness ocupa as lojas com o que renderiza limpo: plano todo
+   marcado (sem "agora") e revisão vencendo só no futuro (due 0 hoje), com o
+   id sha1(keySource) que o núcleo gerado assina — o mesmo formato que a
+   1.5.3 grava. O default da pasta do diálogo em si é provado em cargo
    (`pasta_sugerida_exportacao_espelha_a_fiel` em janela.rs). */
 import test, {after} from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,17 +15,15 @@ import os from 'node:os';
 import path from 'node:path';
 import reviewschedule from '../casca-real/src/generated/reviewschedule.core.js';
 import {currentTaskId, sanitizeStudyPlan} from '../casca-real/src/study/study-plan.mjs';
-import {planoLimpo, escreverSementeMesaLimpa} from '../scripts/semente-mesa-limpa.mjs';
+import {planoLimpo, escreverSementeMesaLimpa} from '../scripts/semente-estado-travado.mjs';
 import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
 
 const dirLimpo = fs.mkdtempSync(path.join(os.tmpdir(), 'summa-exportwhere-'));
 after(() => fs.rmSync(dirLimpo, {recursive: true, force: true}));
 
-test('plano limpo: tem tarefas (bloqueia a semente B.7) e nenhuma é o agora', () => {
+test('plano limpo: tem tarefas e nenhuma é o agora', () => {
   const plano = planoLimpo();
-  /* A condição do `semearPlanoSeVazio` (shim-boot.mjs): plano sem tarefas,
-     sem notas e sem provas é trocado pelo sintético B.7 — o limpo tem
-     tarefa, então fica. */
+  /* O plano do harness tem tarefa marcada e nada em andamento. */
   assert.equal(plano.tasks.length, 1);
   assert.equal(plano.tasks[0].done, true);
   /* O gatilho `Plano · agora: …` lê o "agora" do núcleo fiel: todo marcado
@@ -46,7 +42,7 @@ test('revisão limpa: item único vencendo no futuro, id do núcleo gerado', () 
   const agenda = JSON.parse(fs.readFileSync(path.join(dirLimpo, 'review-schedule.json'), 'utf8'));
   const itensReview = review['curso-b1'];
   const itensAgenda = agenda.courses['curso-b1'].items;
-  assert.equal(itensReview.length, 1, 'loja não vazia bloqueia o semearRevisao do shim');
+  assert.equal(itensReview.length, 1, 'loja da semente de mesa limpa tem um único item');
   assert.equal(itensAgenda.length, 1);
   const item = itensAgenda[0];
   assert.equal(item.due, marcos.due);

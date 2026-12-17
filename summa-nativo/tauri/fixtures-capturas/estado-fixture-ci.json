@@ -1,0 +1,19 @@
+{
+  "origem": "fixture-ci",
+  "estado": "mesa-limpa",
+  "preset": "mesa-limpa",
+  "instanteMs": 1797260400000,
+  "hashDeclarado": "e97d482afcf79fc2d7964417373d48973141182b2e49e89be39a62ee62ad8639",
+  "hashFiel": "e97d482afcf79fc2d7964417373d48973141182b2e49e89be39a62ee62ad8639",
+  "hashPorte": "e97d482afcf79fc2d7964417373d48973141182b2e49e89be39a62ee62ad8639",
+  "camposDeBoot": {
+    "fiel": {
+      "studyStats.meta.frozen": null
+    },
+    "porte": {
+      "studyStats.meta.frozen": null
+    }
+  },
+  "divergenciaBoot": [],
+  "valido": true
+}

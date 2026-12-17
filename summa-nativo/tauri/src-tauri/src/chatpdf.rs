@@ -229,28 +229,15 @@ fn ler_loja(dir: &Path) -> Map<String, Value> {
     out
 }
 
-/// Gravação atômica (tmp + rename, como a fiel). Erro de IO sobe nomeado.
+/// Gravação atômica pelo caminho único do projeto. Erro sobe nomeado.
 fn gravar_loja(dir: &Path, loja: &Map<String, Value>) -> Result<(), String> {
     let arquivo = caminho_loja(dir);
     let carga = Value::Object(loja.clone()).to_string();
-    std::fs::create_dir_all(dir).map_err(|e| {
+    crate::config::gravar_atomico(&arquivo, carga.as_bytes()).map_err(|e| {
         format!(
-            "casca_chat_pdf_conceder: recebido diretório {:?}; esperado pasta criável: {e}",
-            dir.display()
-        )
-    })?;
-    let temporario = arquivo.with_extension("json.tmp");
-    std::fs::write(&temporario, &carga).map_err(|e| {
-        format!(
-            "casca_chat_pdf_conceder: recebido {} bytes; esperado escrita aceita em {:?}: {e}",
+            "casca_chat_pdf_conceder: recebido diretório {:?} com {} bytes; esperado escrita atômica em {:?}: {e}",
+            dir.display(),
             carga.len(),
-            temporario.display()
-        )
-    })?;
-    std::fs::rename(&temporario, &arquivo).map_err(|e| {
-        format!(
-            "casca_chat_pdf_conceder: recebido temporário {:?}; esperado rename para {:?}: {e}",
-            temporario.display(),
             arquivo.display()
         )
     })
@@ -561,6 +548,24 @@ mod testes_chatpdf {
         assert_eq!(lista[0], "/tmp/p6.pdf");
         assert_eq!(lista[63], "/tmp/p69.pdf");
         assert!(concedidos(&dir, "").is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn falha_no_rename_preserva_destino_e_limpa_temporario() {
+        let dir = pasta_temporaria();
+        let destino = dir.join(FILE);
+        std::fs::create_dir_all(&destino).unwrap();
+        let erro = conceder(&dir, "sessao-a", "/tmp/Aula.pdf").unwrap_err();
+        assert!(destino.is_dir(), "destino preservado");
+        assert!(erro.contains("recebido") && erro.contains("esperado"), "{erro}");
+        let sobras: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|nome| nome.contains(".tmp"))
+            .collect();
+        assert!(sobras.is_empty(), "temporários sobrando: {sobras:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

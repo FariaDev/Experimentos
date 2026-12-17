@@ -11,9 +11,11 @@
    casca (passthrough análogo ao provar-tauri-b6) e locale pt-BR forçado
    por processo nos cenários do par (livros/editorpar). */
 import {spawn, execFile} from 'node:child_process';
-import {mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 import {expandirDespejo} from './estrutural.mjs';
 
@@ -36,21 +38,33 @@ const DIR_VIRGEM = process.env.B7_SEED_DIR || path.join(iso.runtimeDir, 'virgem'
 const MARCADOR_B7 = 'Estudo (B.1)';
 const CURSO_ID_B7 = 'curso-b1';
 
+const FIXTURE_DIR = process.env.B7_FIXTURE_DIR || path.resolve(BASE, 'virgem');
+let estadoMontado = null;
+let caminhoEstado = '';
+
+function opcoesEstadoTravado(raiz, temaAtual) {
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  return {
+    instanteMs,
+    cursoId: CURSO_ID_B7, nomeCurso: MARCADOR_B7, pastaCurso: 'curso-b1',
+    bounds: {x: 40, y: 50, width: 1100, height: 700},
+    fixture: {livros: path.join(FIXTURE_DIR, 'livros'), notas: FIXTURE_DIR},
+    pdfNotes: '{"curso-b1": []}\n',
+  };
+}
+
 /** Semeia a config sintética dos cenários pós-setup e confere o marcador. */
 function semearConfigB7() {
-  mkdirSync(path.join(DIR_VIRGEM, CURSO_ID_B7), {recursive: true});
-  writeFileSync(path.join(DIR_VIRGEM, 'config.json'), `${JSON.stringify({
-    vaultPath: '', runtimePath: DIR_VIRGEM, piPath: '', claudePath: '', xournalPath: '', opencodePath: '',
-    courses: [{id: CURSO_ID_B7, name: MARCADOR_B7, path: path.join(DIR_VIRGEM, CURSO_ID_B7), color: '#graphite'}],
-    hiddenCourses: [],
-  })}\n`);
-  writeFileSync(path.join(DIR_VIRGEM, 'estado.json'), `${JSON.stringify({
-    theme: 'light', chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3', uiLanguage: 'pt-BR',
-  })}\n`);
-  // Bounds 1100x700 fixos (mesmo mecanismo da F1; espelho do bounds fiel).
-  writeFileSync(path.join(DIR_VIRGEM, 'janela-limites.json'), `${JSON.stringify({x: 40, y: 50, width: 1100, height: 700})}\n`);
+  const tema = temaDe(process.argv[3]);
+  if (!existsSync(path.join(FIXTURE_DIR, 'livros'))) {
+    throw new Error(`fixture de livros não achada em ${FIXTURE_DIR}/livros (esperado asset declarado; ver RESULTADO)`);
+  }
+  caminhoEstado = path.join(BASE, `estado-b7-${tema}.json`);
+  estadoMontado = montarEstadoTravado('plano-congelado', {
+    ...opcoesEstadoTravado(DIR_VIRGEM, tema), lado: 'porte', raiz: DIR_VIRGEM, tema,
+  });
   conferirSementeSintetica(DIR_VIRGEM, MARCADOR_B7);
-  console.log(`runtime isolado: ${DIR_VIRGEM}`);
+  console.log(`runtime isolado: ${DIR_VIRGEM} (estado travado B7: hash=${estadoMontado.hash})`);
 }
 const PASTA_DADOS = path.join(DIR_VIRGEM, 'dados');
 
@@ -205,6 +219,11 @@ function temaDe(bruto) {
   return bruto === 'escuro' ? 'escuro' : 'claro';
 }
 
+if (process.argv.includes('--seco')) {
+  executarModoSeco({roteiro: 'provar-tauri-b7', estado: 'plano-congelado', lado: 'porte', tema: temaDe(process.argv[3]), montarOpcoes: opcoesEstadoTravado});
+  process.exit(0);
+}
+
 if (cenario === 'virgem') {
   const tema = temaDe(process.argv[3]);
   const {filho} = await subir({SUMMA_NATIVO_CASCA_VIRGEM: '1', SUMMA_NATIVO_TEMA: tema});
@@ -271,6 +290,7 @@ if (cenario === 'virgem') {
     if (process.env.SUMMA_NATIVO_LADO_PROVA === 'estrutura') {
       console.log(`sonda estrutura no desk.log: ${await esperarEstruturaFim(dir, finsAntes + 1) ? 'fim' : 'NAO concluída em 120 s'}`);
     }
+    gravarEstadoLado({estado: 'plano-congelado', lado: 'porte', raiz: dir, hashDeclarado: estadoMontado.hash, caminhoPar: caminhoEstado});
   } finally { await derrubar(filho); }
 } else if (cenario === 'tinta') {
   semearConfigB7();

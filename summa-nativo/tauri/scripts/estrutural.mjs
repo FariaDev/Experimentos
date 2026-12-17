@@ -292,3 +292,32 @@ export function compararEstruturas(fiel, porte, opcoes = {}) {
   }
   return {falhas, avisos};
 }
+
+/* Textos de tempo/duração que o diálogo de Estatísticas exibe: a
+   guarda de paridade do harness compara estes textos dos dois
+   despejos — divergência aqui é relógio divergente, não estilo. */
+const RE_TEMPO = /de estudo|neste bloco|melhor dia|minutos|menos de 1 min|\b\d{1,2}\s*min\b|\b\d+\s*h\b/i;
+
+/**
+ * Recolhe, em ordem e sem repetir, os textos/atributos de tempo de
+ * um despejo estrutural (`linhas` de `despejarEstrutura`).
+ * @param {Array<{texto?: string, attrs?: Record<string, string>}>} linhas
+ * @returns {string[]}
+ */
+export function extrairTextosDeTempo(linhas) {
+  const vistos = new Set();
+  const textos = [];
+  const recolher = (valor) => {
+    const texto = String(valor || '').replace(/\s+/g, ' ').trim();
+    if (!texto || vistos.has(texto)) return;
+    if (RE_TEMPO.test(texto) || texto === '<1') {
+      vistos.add(texto);
+      textos.push(texto);
+    }
+  };
+  for (const linha of linhas || []) {
+    recolher(linha.texto);
+    for (const valor of Object.values(linha.attrs || {})) recolher(valor);
+  }
+  return textos;
+}

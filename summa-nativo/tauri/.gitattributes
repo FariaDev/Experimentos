@@ -5,6 +5,9 @@ casca-real/src/** text=auto eol=lf
 casca-real/*.mjs text=auto eol=lf
 casca.html text=auto eol=lf
 scripts/provas-bend/** text=auto eol=lf
+# O teste compara byte a byte o metadado gerado com o versionado; sem LF fixo o
+# checkout Windows traz CRLF e o teste falha (CI 50069553260).
+fixtures-capturas/*.json text=auto eol=lf
 
 *.png binary
 *.ico binary

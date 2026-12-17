@@ -15,6 +15,7 @@ import {existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {montarRuntimeEstudoB9} from './semente-estado-travado.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica, conferirSementeSintetica} from './isolamento-captura.mjs';
 
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
@@ -38,58 +39,9 @@ for (const dir of [RUNTIME, HOME_ISO, TMP_ISO]) {
   rmSync(dir, {recursive: true, force: true});
   mkdirSync(dir, {recursive: true});
 }
-const cursoId = 'curso-b9';
-const cursoPasta = path.join(RUNTIME, 'curso-b9');
-mkdirSync(cursoPasta, {recursive: true});
-
-/** PDF mínimo válido de 1 página. */
-function pdfMinimo() {
-  const objetos = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
-    '<< /Length 44 >>\nstream\nBT /F1 24 Tf 72 720 Td (B9) Tj ET\nendstream',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-  ];
-  let pdf = '%PDF-1.4\n';
-  const desloc = [];
-  objetos.forEach((corpo, i) => {
-    desloc.push(pdf.length);
-    pdf += `${i + 1} 0 obj\n${corpo}\nendobj\n`;
-  });
-  const xref = pdf.length;
-  pdf += `xref\n0 ${objetos.length + 1}\n0000000000 65535 f \n`;
-  for (const d of desloc) pdf += `${String(d).padStart(10, '0')} 00000 n \n`;
-  pdf += `trailer\n<< /Size ${objetos.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return pdf;
-}
-
-const pdf = path.join(cursoPasta, 'sintetico-b9.pdf');
-writeFileSync(pdf, pdfMinimo());
-const solto = path.join(BASE, 'soltado-b9.pdf');
-writeFileSync(solto, pdfMinimo());
-writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify({
-  vaultPath: RUNTIME,
-  courses: [{
-    id: cursoId, name: 'Estudo (B.9)', path: cursoPasta, folder: cursoPasta, workspaceId: cursoId,
-    live: {structure: [{id: 'leitura-1', label: 'Enunciado', type: 'pdf'}]},
-  }],
-  desk: {panels: {[cursoId]: [{label: 'Enunciado', document: 'sintetico-b9.pdf', page: 1}]}},
-}, null, 2)}\n`);
-
-const conversations = createRequire(path.join(APP, 'Contents/Resources/app/package.json'))('./src/agents/conversations.cjs');
-const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: cursoId, engine: 'opencode'});
-const deskSeed = {
-  courseId: cursoId, session: sessao,
-  courseStates: {[cursoId]: {session: sessao, sessions: [{path: sessao}]}},
-  theme: tema === 'escuro' ? 'dark' : 'light',
-  uiLanguage: 'pt-BR',
-  pdfs: [{path: pdf, page: 1}],
-  // novidades: quem atualiza de uma versão anterior vê todas as notas.
-  releaseNotesSeen: cenario === 'novidades' ? '1.4.0' : '1.5.3',
-  ...(cenario === 'janela' ? {bounds: {x: 240, y: 120, width: 1300, height: 860}} : {}),
-};
-writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(deskSeed, null, 2)}\n`);
+const criarSessao = (opcoes) => createRequire(path.join(APP, 'Contents/Resources/app/package.json'))('./src/agents/conversations.cjs')
+  .createNativeConversation(opcoes);
+montarRuntimeEstudoB9({raiz: RUNTIME, base: BASE, tema, cenario, criarSessao});
 
 /** @param {number} pid @returns {Promise<string>} */
 function idDaJanela(pid) {

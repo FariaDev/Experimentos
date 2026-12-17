@@ -8,9 +8,10 @@
    Cenários: explorar <tema> | virgem <tema> | turno <tema> |
              permissao <tema> | biblioteca <tema> | retry <tema> */
 import {spawn, execFile} from 'node:child_process';
-import {mkdirSync, existsSync, cpSync, rmSync} from 'node:fs';
+import {mkdirSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {prepararRuntimeB7Porte} from './semente-estado-travado.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const cenario = process.argv[2] || 'explorar';
@@ -24,17 +25,10 @@ const SEED_ORIGEM = path.join(process.env.HOME || '', 'Library/Caches/summa-nati
 const DIR_SEED = path.join(BASE, 'semente');
 const DIR_VIRGEM = path.join(BASE, 'virgem-b8');
 
-/** Repõe a semente ao estado B.7 (transcrito e loja de sessões limpos). */
-function resetarSemente() {
-  rmSync(DIR_SEED, {recursive: true, force: true});
-  cpSync(SEED_ORIGEM, DIR_SEED, {recursive: true});
-}
-if (cenario === 'turno' || cenario === 'permissao') resetarSemente();
-if (!existsSync(path.join(DIR_SEED, 'config.json'))) {
-  if (!existsSync(SEED_ORIGEM)) throw new Error(`semente B.7 não achada em ${SEED_ORIGEM}`);
-  cpSync(SEED_ORIGEM, DIR_SEED, {recursive: true});
-  console.log(`semente copiada de ${SEED_ORIGEM} para ${DIR_SEED}`);
-}
+const inicial = prepararRuntimeB7Porte({
+  origem: SEED_ORIGEM, destino: DIR_SEED, forcar: cenario === 'turno' || cenario === 'permissao',
+});
+if (inicial.copiou) console.log(`semente copiada de ${SEED_ORIGEM} para ${DIR_SEED}`);
 mkdirSync(DIR_VIRGEM, {recursive: true});
 
 /**
@@ -158,7 +152,7 @@ if (cenario === 'virgem') {
   await fotografar(filho.pid, path.join(SAIDA, `casca-b8-biblioteca-${tema}.png`));
   await derrubar(filho);
 } else if (cenario === 'retry') {
-  resetarSemente();
+  prepararRuntimeB7Porte({origem: SEED_ORIGEM, destino: DIR_SEED, forcar: true});
   const {filho} = await subir({...ENV_TUTOR_FAKE});
   await esperar(10000);
   await gestos(filho.pid, 'click', String(FRACOES.composer[0]), String(FRACOES.composer[1]), 'wait', '600',

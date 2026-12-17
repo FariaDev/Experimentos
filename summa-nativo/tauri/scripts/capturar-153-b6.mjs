@@ -6,10 +6,11 @@
    disparar ⌘, (o atalho real do renderer) e fotografar a janela.
    Uso: node scripts/capturar-153-b6.mjs <claro|escuro> <pt|en> <destino.png> [textoDaSecao] */
 import {spawn, execFile, execFileSync} from 'node:child_process';
-import {mkdirSync, readFileSync, writeFileSync, existsSync, copyFileSync} from 'node:fs';
+import {readFileSync, writeFileSync, existsSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {montarRuntimeEstudoB1} from './semente-estado-travado.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 import {expandirDespejo, extrairFonteDespejo} from './estrutural.mjs';
 
@@ -31,38 +32,8 @@ const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 
 if (!existsSync(BINARIO)) throw new Error(`Electron da fiel 1.5.3 não achado em ${BINARIO} (ref153 sem node_modules? instale antes)`);
 
-function semearRuntime() {
-  const pastaCurso = path.join(RUNTIME, 'Estudo (B.1)');
-  mkdirSync(path.join(RUNTIME, 'config'), {recursive: true});
-  mkdirSync(pastaCurso, {recursive: true});
-  mkdirSync(path.join(RUNTIME, 'home'), {recursive: true});
-  mkdirSync(path.join(RUNTIME, 'tmp'), {recursive: true});
-  const pdfCopiado = path.join(pastaCurso, 'sintetico-1000.pdf');
-  if (!existsSync(pdfCopiado) && existsSync(PDF_ORIGEM)) copyFileSync(PDF_ORIGEM, pdfCopiado);
-  const cursoId = 'curso-estudo-b1';
-  const config = {
-    vaultPath: RUNTIME,
-    courses: [{
-      id: cursoId, name: 'Estudo (B.1)', path: pastaCurso, folder: pastaCurso, workspaceId: cursoId,
-      live: {structure: [{id: 'leitura-1', label: 'Enunciado', type: 'pdf'}]},
-    }],
-    desk: {panels: {[cursoId]: [
-      {label: 'Enunciado', document: 'sintetico-1000.pdf', page: 1},
-      {label: 'Formulário & apoio', toggle: 'Formulário'},
-    ]}},
-  };
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
-  const conversations = createRequire(path.join(REF_DESK, 'package.json'))('./src/agents/conversations.cjs');
-  const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: cursoId, engine: 'opencode'});
-  const desk = {
-    courseId: cursoId, session: sessao,
-    courseStates: {[cursoId]: {session: sessao, sessions: [{path: sessao}]}},
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    uiLanguage: idioma === 'en' ? 'en' : 'pt-BR',
-    pdfs: [{path: pdfCopiado, page: 1}],
-  };
-  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
-}
+const criarSessao = (opcoes) => createRequire(path.join(REF_DESK, 'package.json'))('./src/agents/conversations.cjs')
+  .createNativeConversation(opcoes);
 
 class ClienteCdp {
   /** @param {string} url ws do alvo */
@@ -168,7 +139,7 @@ function capturarJanela(pid, destinoPng) {
   });
 }
 
-semearRuntime();
+montarRuntimeEstudoB1({raiz: RUNTIME, tema, idioma, pdfOrigem: PDF_ORIGEM, criarSessao});
 const ambiente = ambienteIsolado(iso, {
   LEARNING_DESK_RUNTIME: RUNTIME,
   /* Estado travado da varredura: com LANG do shell (C.UTF-8) o

@@ -1,0 +1,33 @@
+novidades: ausente
+tutor estado 1: chip="automático" popFechado=true notaVisivel=false
+connect: 126 modelos (leitura igual 0/4)
+connect: 126 modelos (leitura igual 1/4)
+connect: 126 modelos (leitura igual 2/4)
+connect: 126 modelos (leitura igual 3/4)
+connect: 126 modelos em 4 provedores {"opencode-go":32,"openai":81,"meta":6,"xai":7}; grátis presente: false
+tutor estado 1: chip="automático" popFechado=true notaVisivel=false
+rodada 1: popover cheio para o pick: 92 itens
+pick do modelo: clicado: ["opencode","muse-ember-1.1-free"] Muse Ember 1.1 Free1 mi · visão · raciocínio · Sem informação de privacidade
+chip corrente: "automático"
+chip corrente: "Muse Ember 1.1 Free"
+novidades: dispensado
+novidades: ausente
+popover de modelos (clique real): 93 opções
+foco antes do blur: button#model-indicator
+rolagem claro/topo: st=0 sh=4844 ch=321 max=4523 linhas=94 vis=6 foco=body fv=0
+estrutura salva: capturas-opencode-popover-rolagem/fiel-claro-rolagem-topo.json (1160 linhas)
+foto: capturas-opencode-popover-rolagem/fiel-claro-modelos-topo.png
+rolagem claro/y1200: st=1200 sh=4892 ch=321 max=4571 linhas=94 vis=6 foco=body fv=0
+estrutura salva: capturas-opencode-popover-rolagem/fiel-claro-rolagem-y1200.json (1160 linhas)
+foto: capturas-opencode-popover-rolagem/fiel-claro-modelos-y1200.png
+rolagem claro/y2400: st=2400 sh=5260 ch=321 max=4939 linhas=94 vis=6 foco=body fv=0
+estrutura salva: capturas-opencode-popover-rolagem/fiel-claro-rolagem-y2400.json (1160 linhas)
+foto: capturas-opencode-popover-rolagem/fiel-claro-modelos-y2400.png
+rolagem claro/y3600: st=3600 sh=5436 ch=321 max=5115 linhas=94 vis=6 foco=body fv=0
+estrutura salva: capturas-opencode-popover-rolagem/fiel-claro-rolagem-y3600.json (1160 linhas)
+foto: capturas-opencode-popover-rolagem/fiel-claro-modelos-y3600.png
+rolagem claro/fim: st=5211 sh=5532 ch=321 max=5211 linhas=94 vis=5 foco=body fv=0
+estrutura salva: capturas-opencode-popover-rolagem/fiel-claro-rolagem-fim.json (1160 linhas)
+foto: capturas-opencode-popover-rolagem/fiel-claro-modelos-fim.png
+fechado: Electron encerrado e nenhum serve da base vivo
+[capturar-153-opencode-popover-rolagem] fim sem erro

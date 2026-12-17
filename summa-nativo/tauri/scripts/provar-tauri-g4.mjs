@@ -10,9 +10,10 @@
    Backup: env G4_BACKUP_FRACAO="rx,ry" clica o item no popover de
    Estudar; sem ela, só fotografa o popover (exploração de frações). */
 import {spawn, execFile, execFileSync} from 'node:child_process';
-import {cpSync, mkdirSync, readFileSync, existsSync, writeFileSync} from 'node:fs';
+import {mkdirSync, readFileSync, existsSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {montarEspelhoPorteG4} from './semente-estado-travado.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const cenario = process.argv[2] || 'config';
@@ -100,27 +101,9 @@ function esperar(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/**
- * Semeia o runtime do porte a partir da semente da fiel (mesma dos dois
- * lados) com o espelho desk.json → estado.json; novidades regride o
- * releaseNotesSeen para o modal aparecer, os demais marcam '1.5.3'.
- * @returns {string} dir semeado
- */
-function semear() {
-  cpSync(process.env.B6_SEED_ORIGEM, DIR, {recursive: true});
-  const deskSeed = path.join(DIR, 'desk.json');
-  const desk = existsSync(deskSeed) ? JSON.parse(readFileSync(deskSeed, 'utf8')) : {};
-  const estado = {
-    ...desk,
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    uiLanguage: 'pt-BR',
-    releaseNotesSeen: cenario === 'novidades' ? '1.4.0' : '1.5.3',
-  };
-  writeFileSync(path.join(DIR, 'estado.json'), `${JSON.stringify(estado, null, 2)}\n`);
-  conferirSementeSintetica(DIR, MARCADOR_B6);
-  console.log(`runtime isolado: ${DIR}`);
-  return DIR;
-}
+/* Semeia o runtime do porte a partir da semente da fiel (mesma dos dois
+   lados) com o espelho desk.json → estado.json; novidades regride o
+   releaseNotesSeen para o modal aparecer, os demais marcam '1.5.3'. */
 
 /**
  * @param {Record<string, string>} extras
@@ -175,7 +158,9 @@ async function esperarSondaEstrutura() {
   if (!wrote) throw new Error('sonda estrutura do porte não concluiu (despejo recusado)');
 }
 
-semear();
+montarEspelhoPorteG4({origem: process.env.B6_SEED_ORIGEM, destino: DIR, tema, cenario});
+conferirSementeSintetica(DIR, MARCADOR_B6);
+console.log(`runtime isolado: ${DIR}`);
 const {filho} = await subir({
   SUMMA_NATIVO_TEMA: tema, ARGV_LANGUAGES: 'pt-BR', LANG: 'pt_BR.UTF-8', LC_ALL: 'pt_BR.UTF-8',
 });

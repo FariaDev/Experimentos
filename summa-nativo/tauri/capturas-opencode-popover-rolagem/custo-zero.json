@@ -1,0 +1,27 @@
+{
+  "modelo": "opencode/muse-ember-1.1-free",
+  "provider": "opencode",
+  "id": "muse-ember-1.1-free",
+  "name": "Muse Ember 1.1 Free",
+  "cost": {
+    "input": 0,
+    "output": 0,
+    "cache": {
+      "read": 0,
+      "write": 0
+    }
+  },
+  "custoZero": true,
+  "via": "GET /api/model (opencode serve isolado na cópia)",
+  "catalogo": {
+    "modelos": 92,
+    "provedores": {
+      "opencode-go": 32,
+      "opencode": 11,
+      "openai": 22,
+      "meta": 6,
+      "xai": 7,
+      "claude-agent": 14
+    }
+  }
+}

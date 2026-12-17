@@ -10,7 +10,7 @@ import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
-import {escreverSementeMesaLimpa} from './semente-mesa-limpa.mjs';
+import {escreverSementeMesaLimpa} from './semente-estado-travado.mjs';
 
 const execFileP = promisify(execFile);
 export const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
