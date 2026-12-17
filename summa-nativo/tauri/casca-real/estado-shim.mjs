@@ -261,15 +261,17 @@ export function sanitizarDeslocamentosPaginaPdf(valor, plataforma = '') {
 }
 
 /**
- * A carga do estado da fiel (`desk/desk-state-sanitize.cjs:90-151` +
- * `src/boot-host.mts:113-120`): `sanitizeState`, `sanitizePdfPageOffsets`,
- * `deskLayout` (layout, acento, preferências de leitura) e `mascot`/`appIcon`
- * fora. `studyPlan` do topo e `sidechatDetachedBounds` são do porte.
+ * O espelho do `sanitizeState` fiel (`desk/desk-state-sanitize.cjs:90-152`):
+ * saneia só os campos que a fiel saneia ali e preserva o resto do `...source`
+ * (layout, `pdfPageOffsets`, `accent`, preferências de leitura, `mascot`,
+ * `appIcon` seguem crus, como no restauro de backup da fiel, `main.cjs:274`).
+ * Extensões do porte: `studyPlan` do topo e `free.workspaces`; o nome antigo
+ * `sidechatDetachedBounds` é lido uma vez como `sidechatBounds` (se ambos
+ * existirem, vale `sidechatBounds`) e some do estado saneado.
  * @param {unknown} salvoBruto
- * @param {{plataforma?: string}} [opcoes]
  * @returns {Record<string, any>}
  */
-export function normalizarEstadoCarregado(salvoBruto, {plataforma = ''} = {}) {
+export function sanitizarEstadoFiel(salvoBruto) {
   const fonte = registroOuVazio(salvoBruto);
   /** @type {Record<string, any>} */
   const saida = {
@@ -315,10 +317,36 @@ export function normalizarEstadoCarregado(salvoBruto, {plataforma = ''} = {}) {
   }
   const alturaComposer = comoAlturaComposer(fonte.composerHeight);
   if (alturaComposer) saida.composerHeight = alturaComposer; else delete saida.composerHeight;
-  for (const campo of ['bounds', 'sidechatBounds', 'miniBounds', 'sidechatDetachedBounds']) {
+  for (const campo of ['bounds', 'miniBounds']) {
     const limites = comoBounds(fonte[campo]);
     if (limites) saida[campo] = limites; else delete saida[campo];
   }
+  /* Fiel: `sidechatBounds` (`desk-state-sanitize.cjs:147-148`). Legado do
+     porte (`sidechatDetachedBounds`): lido uma vez como `sidechatBounds` só
+     quando é o único presente; com ambos vale `sidechatBounds`; o nome
+     antigo sai do estado saneado e não é regravado no próximo save. */
+  const fonteLimites = Object.hasOwn(fonte, 'sidechatBounds')
+    ? fonte.sidechatBounds
+    : (Object.hasOwn(fonte, 'sidechatDetachedBounds') ? fonte.sidechatDetachedBounds : undefined);
+  const limitesLateral = comoBounds(fonteLimites);
+  if (limitesLateral) saida.sidechatBounds = limitesLateral; else delete saida.sidechatBounds;
+  delete saida.sidechatDetachedBounds;
+  return saida;
+}
+
+/**
+ * A carga do estado da fiel (`desk/desk-state-sanitize.cjs:90-151` +
+ * `src/boot-host.mts:113-120`): o espelho `sanitizeState` +
+ * `sanitizePdfPageOffsets`, `deskLayout` (layout, acento, preferências de
+ * leitura) e `mascot`/`appIcon` fora. O restauro de backup da fiel roda só
+ * `sanitizeState` (`main.cjs:274`), então usa `sanitizarEstadoFiel` direto.
+ * @param {unknown} salvoBruto
+ * @param {{plataforma?: string}} [opcoes]
+ * @returns {Record<string, any>}
+ */
+export function normalizarEstadoCarregado(salvoBruto, {plataforma = ''} = {}) {
+  const fonte = registroOuVazio(salvoBruto);
+  const saida = sanitizarEstadoFiel(fonte);
   saida.pdfPageOffsets = sanitizarDeslocamentosPaginaPdf(fonte.pdfPageOffsets, plataforma);
   Object.assign(saida, normalizarLayoutCarregado(fonte));
   saida.accent = acentoValido(fonte.accent) ?? 'graphite';

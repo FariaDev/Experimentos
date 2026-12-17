@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-sC4EBCVLNb0SOPgLPTKPHTh9T2/WlcvdQIryNwpzruQ=' 'wasm-unsafe-eval' 'sha256-sC4EBCVLNb0SOPgLPTKPHTh9T2/WlcvdQIryNwpzruQ=' 'sha256-sC4EBCVLNb0SOPgLPTKPHTh9T2/WlcvdQIryNwpzruQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+7yjqFHIh2q8By9XgTtvH6vUZR9phyqMEvIUVefx4sI=' 'wasm-unsafe-eval' 'sha256-+7yjqFHIh2q8By9XgTtvH6vUZR9phyqMEvIUVefx4sI=' 'sha256-+7yjqFHIh2q8By9XgTtvH6vUZR9phyqMEvIUVefx4sI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -15995,15 +15995,17 @@ function sanitizarDeslocamentosPaginaPdf(valor, plataforma = '') {
 }
 
 /**
- * A carga do estado da fiel (`desk/desk-state-sanitize.cjs:90-151` +
- * `src/boot-host.mts:113-120`): `sanitizeState`, `sanitizePdfPageOffsets`,
- * `deskLayout` (layout, acento, preferências de leitura) e `mascot`/`appIcon`
- * fora. `studyPlan` do topo e `sidechatDetachedBounds` são do porte.
+ * O espelho do `sanitizeState` fiel (`desk/desk-state-sanitize.cjs:90-152`):
+ * saneia só os campos que a fiel saneia ali e preserva o resto do `...source`
+ * (layout, `pdfPageOffsets`, `accent`, preferências de leitura, `mascot`,
+ * `appIcon` seguem crus, como no restauro de backup da fiel, `main.cjs:274`).
+ * Extensões do porte: `studyPlan` do topo e `free.workspaces`; o nome antigo
+ * `sidechatDetachedBounds` é lido uma vez como `sidechatBounds` (se ambos
+ * existirem, vale `sidechatBounds`) e some do estado saneado.
  * @param {unknown} salvoBruto
- * @param {{plataforma?: string}} [opcoes]
  * @returns {Record<string, any>}
  */
-function normalizarEstadoCarregado(salvoBruto, {plataforma = ''} = {}) {
+function sanitizarEstadoFiel(salvoBruto) {
   const fonte = registroOuVazio(salvoBruto);
   /** @type {Record<string, any>} */
   const saida = {
@@ -16049,10 +16051,36 @@ function normalizarEstadoCarregado(salvoBruto, {plataforma = ''} = {}) {
   }
   const alturaComposer = comoAlturaComposer(fonte.composerHeight);
   if (alturaComposer) saida.composerHeight = alturaComposer; else delete saida.composerHeight;
-  for (const campo of ['bounds', 'sidechatBounds', 'miniBounds', 'sidechatDetachedBounds']) {
+  for (const campo of ['bounds', 'miniBounds']) {
     const limites = comoBounds(fonte[campo]);
     if (limites) saida[campo] = limites; else delete saida[campo];
   }
+  /* Fiel: `sidechatBounds` (`desk-state-sanitize.cjs:147-148`). Legado do
+     porte (`sidechatDetachedBounds`): lido uma vez como `sidechatBounds` só
+     quando é o único presente; com ambos vale `sidechatBounds`; o nome
+     antigo sai do estado saneado e não é regravado no próximo save. */
+  const fonteLimites = Object.hasOwn(fonte, 'sidechatBounds')
+    ? fonte.sidechatBounds
+    : (Object.hasOwn(fonte, 'sidechatDetachedBounds') ? fonte.sidechatDetachedBounds : undefined);
+  const limitesLateral = comoBounds(fonteLimites);
+  if (limitesLateral) saida.sidechatBounds = limitesLateral; else delete saida.sidechatBounds;
+  delete saida.sidechatDetachedBounds;
+  return saida;
+}
+
+/**
+ * A carga do estado da fiel (`desk/desk-state-sanitize.cjs:90-151` +
+ * `src/boot-host.mts:113-120`): o espelho `sanitizeState` +
+ * `sanitizePdfPageOffsets`, `deskLayout` (layout, acento, preferências de
+ * leitura) e `mascot`/`appIcon` fora. O restauro de backup da fiel roda só
+ * `sanitizeState` (`main.cjs:274`), então usa `sanitizarEstadoFiel` direto.
+ * @param {unknown} salvoBruto
+ * @param {{plataforma?: string}} [opcoes]
+ * @returns {Record<string, any>}
+ */
+function normalizarEstadoCarregado(salvoBruto, {plataforma = ''} = {}) {
+  const fonte = registroOuVazio(salvoBruto);
+  const saida = sanitizarEstadoFiel(fonte);
   saida.pdfPageOffsets = sanitizarDeslocamentosPaginaPdf(fonte.pdfPageOffsets, plataforma);
   Object.assign(saida, normalizarLayoutCarregado(fonte));
   saida.accent = acentoValido(fonte.accent) ?? 'graphite';
@@ -31785,10 +31813,12 @@ function backupPreguicoso() {
           if (lido?.estadoJson) {
             const salvo = JSON.parse(lido.estadoJson);
             if (salvo && typeof salvo === 'object') {
-              /* O `afterRestore` fiel (`main.cjs:274`) repete o saneador da
-                 carga sobre o estado restaurado; aqui é o mesmo
-                 `normalizarEstadoCarregado` do `init`. */
-              const carregado = normalizarEstadoCarregado(salvo, {plataforma: plataformaAtual()});
+              /* O `afterRestore` fiel (`main.cjs:273-279`) roda só
+                 `sanitizeState` no estado restaurado, não a limpeza completa
+                 de `loadBootState` (`boot-host.mts:113-120`); aqui é o
+                 espelho `sanitizarEstadoFiel`, sem `deskLayout`/offsets/
+                 `delete mascot,appIcon`. */
+              const carregado = sanitizarEstadoFiel(salvo);
               estadoEmMemoria = {...estadoSintetico(), ...carregado};
               const cursoSalvo = salvo.courseId || salvo.activeCourseId;
               if (cursoSalvo) estadoEmMemoria.courseId = estadoEmMemoria.activeCourseId = cursoSalvo;
@@ -34865,8 +34895,8 @@ function focarAoMontarCompositorLateral(doc, janela, pintar) {
 }
 
 async function soltarLateralPorte() {
-  const limites = (estadoEmMemoria.sidechatDetachedBounds && typeof estadoEmMemoria.sidechatDetachedBounds === 'object')
-    ? estadoEmMemoria.sidechatDetachedBounds : {};
+  const limites = (estadoEmMemoria.sidechatBounds && typeof estadoEmMemoria.sidechatBounds === 'object')
+    ? estadoEmMemoria.sidechatBounds : {};
   await invoke('casca_sidechat_soltar', {
     largura: limites.width ?? null, altura: limites.height ?? null,
     x: limites.x ?? null, y: limites.y ?? null,
@@ -34904,7 +34934,7 @@ if (!ehLateralSoltado) {
     if (!limites || typeof limites !== 'object') return;
     if (gravarLimitesTimer) clearTimeout(gravarLimitesTimer);
     gravarLimitesTimer = setTimeout(() => {
-      estadoEmMemoria = {...estadoEmMemoria, sidechatDetachedBounds: limites};
+      estadoEmMemoria = {...estadoEmMemoria, sidechatBounds: limites};
       void gravarEstadoComAviso('sidechatLimites');
     }, 600);
     gravarLimitesTimer.unref?.();

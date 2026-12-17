@@ -22,7 +22,7 @@ import {criarPassividade} from './passividade-shim.mjs';
 import {ID_LIVRE} from './livre-shim.mjs';
 import {criarSessoesLivres} from './livre-metodos.mjs';
 import {criarMateriaisLivres} from './livre-materiais.mjs';
-import {normalizarEstadoAoGravar, normalizarEstadoCarregado, normalizarLayoutCarregado} from './estado-shim.mjs';
+import {normalizarEstadoAoGravar, normalizarEstadoCarregado, normalizarLayoutCarregado, sanitizarEstadoFiel} from './estado-shim.mjs';
 import {criarConjuntoXopp} from './xopp-shim.mjs';
 /* Plano de estudo da 1.5.3 (arquivo fiel copiado, intocado): o padrão
    `{tasks:[],notes:'',exams:[],examDismissedOn:''}` nasce do
@@ -5583,10 +5583,12 @@ function backupPreguicoso() {
           if (lido?.estadoJson) {
             const salvo = JSON.parse(lido.estadoJson);
             if (salvo && typeof salvo === 'object') {
-              /* O `afterRestore` fiel (`main.cjs:274`) repete o saneador da
-                 carga sobre o estado restaurado; aqui é o mesmo
-                 `normalizarEstadoCarregado` do `init`. */
-              const carregado = normalizarEstadoCarregado(salvo, {plataforma: plataformaAtual()});
+              /* O `afterRestore` fiel (`main.cjs:273-279`) roda só
+                 `sanitizeState` no estado restaurado, não a limpeza completa
+                 de `loadBootState` (`boot-host.mts:113-120`); aqui é o
+                 espelho `sanitizarEstadoFiel`, sem `deskLayout`/offsets/
+                 `delete mascot,appIcon`. */
+              const carregado = sanitizarEstadoFiel(salvo);
               estadoEmMemoria = {...estadoSintetico(), ...carregado};
               const cursoSalvo = salvo.courseId || salvo.activeCourseId;
               if (cursoSalvo) estadoEmMemoria.courseId = estadoEmMemoria.activeCourseId = cursoSalvo;
@@ -8663,8 +8665,8 @@ function focarAoMontarCompositorLateral(doc, janela, pintar) {
 }
 
 async function soltarLateralPorte() {
-  const limites = (estadoEmMemoria.sidechatDetachedBounds && typeof estadoEmMemoria.sidechatDetachedBounds === 'object')
-    ? estadoEmMemoria.sidechatDetachedBounds : {};
+  const limites = (estadoEmMemoria.sidechatBounds && typeof estadoEmMemoria.sidechatBounds === 'object')
+    ? estadoEmMemoria.sidechatBounds : {};
   await invoke('casca_sidechat_soltar', {
     largura: limites.width ?? null, altura: limites.height ?? null,
     x: limites.x ?? null, y: limites.y ?? null,
@@ -8702,7 +8704,7 @@ if (!ehLateralSoltado) {
     if (!limites || typeof limites !== 'object') return;
     if (gravarLimitesTimer) clearTimeout(gravarLimitesTimer);
     gravarLimitesTimer = setTimeout(() => {
-      estadoEmMemoria = {...estadoEmMemoria, sidechatDetachedBounds: limites};
+      estadoEmMemoria = {...estadoEmMemoria, sidechatBounds: limites};
       void gravarEstadoComAviso('sidechatLimites');
     }, 600);
     gravarLimitesTimer.unref?.();
