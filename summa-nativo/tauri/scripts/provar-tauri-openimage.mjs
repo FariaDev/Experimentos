@@ -16,7 +16,7 @@
    Saída: capturas-prova-b11openimage/tauri-{claro,escuro}-openimage-{preview,app}.png
    Uso: node scripts/provar-tauri-openimage.mjs [claro|escuro|ambos] */
 import {execFile, spawn, spawnSync} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readFileSync, rmSync} from 'node:fs';
 import {homedir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -24,7 +24,7 @@ import {promisify} from 'node:util';
 import {lancarAppIsolado, 
   ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
-import {escreverSementeMesaLimpa} from './semente-estado-travado.mjs';
+import {presetOpenimagePorte} from './semente-estado-travado.mjs';
 
 const execFileP = promisify(execFile);
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -42,22 +42,13 @@ if (!TEMAS.length) {
 }
 const BUNDLE_APP = process.env.SUMMA_OPENIMAGE_BUNDLE_APP
   || path.join(homedir(), 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app');
-const CURSO_ID = 'curso-b1';
 const NOME_CURSO = 'Estudo (B.1)';
-const NOME_PNG = 'figura-openimage.png';
 const FAKE = path.join(RAIZ, 'testes-fakes/fake-opencode.mjs');
 const inicioSessao = (() => {
   const d = new Date();
   d.setHours(5, 57, 0, 0);
   return d.getTime();
 })();
-/** @param {number} ms @returns {string} `dd/MM, HH:mm` local */
-function rotuloDe(ms) {
-  const d = new Date(ms);
-  const dois = (/** @type {number} */ n) => String(n).padStart(2, '0');
-  return `${dois(d.getDate())}/${dois(d.getMonth() + 1)}, ${dois(d.getHours())}:${dois(d.getMinutes())}`;
-}
-const ROTULO = rotuloDe(inicioSessao);
 
 /** @param {number} ms @returns {Promise<void>} */
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -198,49 +189,16 @@ async function definirModoSistema(escuro, anterior) {
 }
 
 /**
- * Semeia a casca isolada do porte: config com o cofre sintético, estado
- * com o plano limpo, sessão tutor alinhada e o PNG sintético em saida/.
- * @param {{base: string, runtimeDir: string}} iso
- * @returns {{runtime: string, caminhoPng: string}}
+ * Gera o PNG sintético sob a raiz do porte (dirCasca), de onde o comando
+ * `casca_midia_imagem_abrir` o resolve.
+ * @param {string} caminhoPng
  */
-function semear(iso) {
-  const runtime = iso.runtimeDir;
-  const vault = path.join(iso.base, 'vault-sintetico');
-  const pastaCurso = path.join(iso.base, 'curso-sintetico');
-  mkdirSync(path.join(vault, 'Summa'), {recursive: true});
-  mkdirSync(path.join(pastaCurso, 'material'), {recursive: true});
-  mkdirSync(path.join(runtime, 'estudo'), {recursive: true});
-  writeFileSync(path.join(runtime, 'config.json'), JSON.stringify({
-    vaultPath: vault, runtimePath: runtime, opencodePath: FAKE, uiLanguage: 'pt-BR',
-    courses: [{id: CURSO_ID, name: NOME_CURSO, path: pastaCurso}],
-  }, null, 1));
-  const mesaLimpa = escreverSementeMesaLimpa(path.join(runtime, 'estudo'));
-  writeFileSync(path.join(runtime, 'estado.json'), JSON.stringify({
-    theme: 'light', uiLanguage: 'pt-BR', chatWidth: 390,
-    /* width 1190 (≈2380px @2x): casa pixel a pixel com a foto do app
-       fiel (1191pt no Electron rende 2380px; o Tauri rende 2× exato). */
-    bounds: {x: 20, y: 40, width: 1190, height: 763},
-    studyPlan: mesaLimpa.plano,
-    releaseNotesSeen: '1.5.3',
-  }));
-  writeFileSync(path.join(runtime, 'estudo/tutor-sessoes.json'), JSON.stringify({
-    counter: 2, current: 'ses_local_1',
-    sessions: [{
-      id: 'ses_local_1', path: 'tutor/ses_local_1',
-      started: inicioSessao, label: ROTULO, preview: '', engine: 'opencode', origin: 'mesa', model: '',
-    }],
-  }));
-  /* PNG sintético sob a raiz do porte (dirCasca): é desta raiz que o
-     `casca_midia_imagem_abrir` resolve (DECISÃO R8-D1 do RESULTADO). */
-  const pastaPng = path.join(runtime, 'saida');
-  mkdirSync(pastaPng, {recursive: true});
-  const caminhoPng = path.join(pastaPng, NOME_PNG);
+function gerarPng(caminhoPng) {
   const gerado = spawnSync('/opt/homebrew/bin/python3', [GERADOR_PNG, caminhoPng], {encoding: 'utf8', timeout: 60000});
   if (gerado.status !== 0 || !existsSync(caminhoPng)) {
     throw new Error(`gerador do PNG falhou: status=${gerado.status} stderr=${JSON.stringify(gerado.stderr)}`);
   }
   console.log(`[semente] PNG sintético: ${caminhoPng} (${gerado.stdout.trim()})`);
-  return {runtime, caminhoPng};
 }
 
 /**
@@ -360,7 +318,8 @@ async function principal() {
     throw new Error(`bundle do porte ausente: ${binOrigem} esperado; recebido: sem o binário — build via scripts/build-macos-assinado.sh direto antes da captura`);
   }
   const iso = criarBaseIsolada('provar-tauri-openimage');
-  const paths = semear(iso);
+  const paths = presetOpenimagePorte({...iso, opencodePath: FAKE, inicioSessao});
+  gerarPng(paths.caminhoPng);
   /* Guarda de semente antes do spawn: o config isolado é o sintético. */
   conferirSementeSintetica(paths.runtime, NOME_CURSO);
   const app = path.join(iso.base, 'bundle-meu.app');

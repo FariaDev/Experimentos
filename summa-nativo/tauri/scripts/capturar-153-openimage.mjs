@@ -17,7 +17,7 @@
    Saída: capturas-prova-b11openimage/153-{claro,escuro}-openimage-{preview,app}.png
    Uso: node scripts/capturar-153-openimage.mjs [claro|escuro|ambos] */
 import {execFile, spawn} from 'node:child_process';
-import {existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, rmSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
@@ -25,6 +25,7 @@ import {lancarAppIsolado,
   ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica,
   criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
+import {definirTemaOpenimageFiel, presetOpenimageFiel} from './semente-estado-travado.mjs';
 
 const execFileP = promisify(execFile);
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -41,9 +42,7 @@ if (!TEMAS.length) {
   console.error(`tema=${JSON.stringify(argTema)}; esperado claro|escuro|ambos`);
   process.exit(2);
 }
-const CURSO_ID = 'curso-b1';
 const NOME_CURSO = 'Estudo (B.1)';
-const NOME_PNG = 'figura-openimage.png';
 const inicioSessao = (() => {
   const d = new Date();
   d.setHours(5, 57, 0, 0);
@@ -206,36 +205,6 @@ async function prepararFonte(fonte) {
 }
 
 /**
- * Semeia a base isolada da fiel: runtime com desk.json, userData com o
- * config do cofre sintético, PNG sintético sob <runtime>/learning/.
- * @param {{base: string, userDataDir: string, runtimeDir: string}} iso
- * @param {string} pastaCursoSeed
- * @returns {{runtime: string, vault: string, caminhoPng: string}}
- */
-function semear(iso, pastaCursoSeed) {
-  const runtime = iso.runtimeDir;
-  const vault = path.join(iso.base, 'vault-sintetico');
-  const pastaCurso = path.join(iso.base, 'curso-sintetico');
-  mkdirSync(path.join(vault, 'Summa'), {recursive: true});
-  mkdirSync(pastaCurso, {recursive: true});
-  const sessao = path.join(runtime, `pi-${inicioSessao}.jsonl`);
-  mkdirSync(runtime, {recursive: true});
-  writeFileSync(sessao, '');
-  writeFileSync(path.join(runtime, 'desk-ui.json'), JSON.stringify({sidebarWidth: 392}));
-  const config = {
-    vaultPath: vault, runtimePath: runtime, opencodePath: pastaCursoSeed,
-    courses: [{id: CURSO_ID, name: NOME_CURSO, path: pastaCurso}],
-  };
-  writeFileSync(path.join(iso.userDataDir, 'config.json'), JSON.stringify(config, null, 1));
-  /* PNG sintético sob o learningRoot fiel (<runtime>/learning,
-     boot-host.mts:74): é desta raiz que o readableImage fiel resolve. */
-  const pastaPng = path.join(runtime, 'learning', 'saida');
-  mkdirSync(pastaPng, {recursive: true});
-  const caminhoPng = path.join(pastaPng, NOME_PNG);
-  return {runtime, vault, caminhoPng};
-}
-
-/**
  * @param {number} porta @param {string} titulo
  * @returns {Promise<string>} URL ws do alvo
  */
@@ -300,12 +269,7 @@ function clienteCdp(wsUrl) {
  * @returns {Promise<{preview: string, app: string}>}
  */
 async function fotografarTema(fonte, tema, iso, paths, previewPidAntes) {
-  writeFileSync(path.join(paths.runtime, 'desk.json'), JSON.stringify({
-    courseStates: {[CURSO_ID]: {session: path.join(paths.runtime, `pi-${inicioSessao}.jsonl`), sessions: [{path: path.join(paths.runtime, `pi-${inicioSessao}.jsonl`), started: inicioSessao, preview: 'sessão'}]}},
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    bounds: {x: 0, y: 0, width: 1191, height: 763},
-    uiLanguage: 'pt-BR', releaseNotesSeen: '1.5.3',
-  }));
+  definirTemaOpenimageFiel({runtimeDir: paths.runtime, inicioSessao, tema});
   const porta = 20000 + Math.floor(Math.random() * 20000);
   const titulo = `Summa — ${NOME_CURSO}`;
   const electron = path.join(fonte, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
@@ -371,7 +335,7 @@ async function principal() {
   const iso = criarBaseIsolada('capturar-153-openimage');
   const fonte = path.join(iso.base, 'ref153');
   const fake = path.join(RAIZ, 'testes-fakes/fake-opencode.mjs');
-  const paths = semear(iso, fake);
+  const paths = presetOpenimageFiel({...iso, opencodePath: fake, inicioSessao});
   /* O gerador do PNG é síncrono no efeito (arquivo precisa existir
      antes do spawn): roda e confere aqui, sem fire-and-forget. */
   await execFileP('/opt/homebrew/bin/python3', [GERADOR_PNG, paths.caminhoPng], {timeout: 60000});
