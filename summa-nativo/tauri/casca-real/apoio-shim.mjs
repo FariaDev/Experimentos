@@ -6,8 +6,15 @@
    por parâmetro. */
 import {providerView} from './src/opencode-providers-state.mjs';
 import {converterHistoricoTutor, idDoFioDeMensagem, rotuloDataHoraTutor, tituloSessaoServidorTutor} from './tutor-fake.mjs';
-import {MSG_COMPACTACAO_FALHOU} from './tutor-falhas.mjs';
+import {MSG_COMPACTACAO_INCONFIRMADA, MSG_COMPACTACAO_OCUPADA, MSG_COMPACTACAO_RECUSADA} from './tutor-falhas.mjs';
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
+
+/* `opencode-compaction.cjs:20,140,142-144` da fiel: só 200 com item
+   `compaction` é aceite; 400/401/404/409 provam recusa (`isRefusal` de
+   `opencode-http.cjs:21,142`); o resto é incerteza; o timeout é 240 s. */
+const TEMPO_LIMITE_COMPACTACAO = 240000;
+const STATUS_RECUSA_COMPACTACAO = new Set([400, 401, 404, 409]);
+const COMPACTACAO_ESGOTOU = Symbol('compactacao-esgotou');
 
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
    textos catalogados fiéis que o host da 1.5.3 lança quando o programa não
@@ -395,6 +402,7 @@ function partesDeImagem(payload) {
  *   cursoDoPrompt?: () => string,
  *   registrarPromptAceito?: (prompt: {id: string, courseId: string, engine: string, model: string, attempt?: number, exercise?: string}) => Promise<void>,
  *   recusaRodada?: () => string | Promise<string>,
+ *   iniciarEntrega?: () => void,
  *   autorizarPdfsChat?: (pdfs: any[]) => Promise<{pdfs: any[], ignorados: string[]}>,
  *   lerResume?: () => Promise<any>,
  *   idiomaUi?: () => string,
@@ -662,6 +670,8 @@ export function criarMetodosTutor(deps) {
          `exam.round.noHints` antes de qualquer contato com o tutor. */
       const recusaRodada = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : '';
       if (recusaRodada) throw new Error(recusaRodada);
+      /* `deliverPrompt` fiel: `deliveryEpoch` cresce antes do POST, não no aceite. */
+      if (payload?.steer !== true && typeof deps.iniciarEntrega === 'function') deps.iniciarEntrega();
       await garantirTutor();
       /* Os fatos de passividade vão em todo resultado (aceito ou recusado),
          como o `attach` do `promptWithPassivity` fiel; sem fatos, sem campo. */
@@ -985,24 +995,49 @@ export function criarMetodosTutor(deps) {
       if (!tutorLigado()) return stubNomeado('compact')();
       registrarReal('compact', 'POST compact do fake; o resumo resolve pela espera do SSE (compaction.ended)');
       await garantirTutor();
-      const {loja, descricao} = await sessaoCorrenteCompleta();
-      const antes = await usoTutor().catch(() => null);
+      if (tradutorTutor.compactacaoEmEspera()) {
+        throw Object.assign(Error(MSG_COMPACTACAO_OCUPADA), {notSent: true});
+      }
       const espera = tradutorTutor.aguardarCompactacao();
-      const disparo = tutorHttp('POST', `/api/session/${encodeURIComponent(descricao.id)}/compact`, {
-        id: globalThis.crypto?.randomUUID?.() || `msg-c-${Date.now()}`,
+      void espera.catch(() => {});
+      let resposta;
+      try {
+        const {descricao} = await sessaoCorrenteCompleta();
+        resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(descricao.id)}/compact`, {
+          id: idDoFioDeMensagem(), delivery: 'steer',
+        });
+      } catch (erro) {
+        tradutorTutor.abandonarCompactacao();
+        throw erro;
+      }
+      const item = resposta?.payload?.data ?? resposta?.payload;
+      if (resposta?.status !== 200 || item?.type !== 'compaction') {
+        tradutorTutor.abandonarCompactacao();
+        if (STATUS_RECUSA_COMPACTACAO.has(resposta?.status)) {
+          throw Object.assign(Error(MSG_COMPACTACAO_RECUSADA), {notSent: true, status: resposta?.status});
+        }
+        throw Object.assign(Error(MSG_COMPACTACAO_INCONFIRMADA), {uncertain: true, notSent: false, status: resposta?.status});
+      }
+      let temporizador;
+      const tempoEsgotado = new Promise((resolver) => {
+        temporizador = setTimeout(() => resolver(COMPACTACAO_ESGOTOU), TEMPO_LIMITE_COMPACTACAO);
       });
-      const resumo = await Promise.race([
-        espera,
-        disparo.then(async (resposta) => {
-          if (resposta.status === 202 || resposta.status === 200) return espera;
-          throw Error(MSG_COMPACTACAO_FALHOU);
-        }),
-        new Promise((_, rejeitar) => setTimeout(() => rejeitar(Error(MSG_COMPACTACAO_FALHOU)), 120000)),
-      ]);
-      /* B.11 (B8#6): na 1.5.3 o resumo não vira bolha — o renderer só recebe
-         o fim pelo toast e o histórico pula o registro. Aqui fica só a
-         resolução devolvida ao chamador, como o `pi-compact` fiel. */
-      return {summary: resumo.slice(0, 300), tokensBefore: typeof antes?.tokens === 'number' ? antes.tokens : 0};
+      try {
+        const resumo = await Promise.race([espera, tempoEsgotado]);
+        if (resumo === COMPACTACAO_ESGOTOU) {
+          /* `settledResult` fiel (:113-119): timeout devolve o resumo parcial
+             como pendente; o `pi-compact` fiel entrega `{summary, tokensBefore}`
+             com `tokensBefore: 0` (:118, `tutor-session-ipc.cjs:138`). */
+          const parcial = tradutorTutor.abandonarCompactacao();
+          return {summary: String(parcial || '').slice(0, 300), tokensBefore: 0};
+        }
+        /* B.11 (B8#6): na 1.5.3 o resumo não vira bolha — o renderer só recebe
+           o fim pelo toast e o histórico pula o registro. Aqui fica só a
+           resolução devolvida ao chamador, como o `pi-compact` fiel. */
+        return {summary: String(resumo || '').slice(0, 300), tokensBefore: 0};
+      } finally {
+        clearTimeout(temporizador);
+      }
     },
     respond: async (/** @type {any} */ pedido) => {
       if (!tutorLigado()) return stubNomeado('respond')(pedido);
@@ -1054,6 +1089,7 @@ export function criarMetodosTutor(deps) {
       if (staged.status !== 200) {
         return {refused: true, code: staged.status >= 500 ? 'RETRY_STAGE_FAILED' : 'RETRY_NOTHING_TO_RETRY'};
       }
+      if (typeof deps.iniciarEntrega === 'function') deps.iniciarEntrega();
       tradutorTutor.aguardarAceite();
       const corpo = {
         id: idDoFioDeMensagem(''),

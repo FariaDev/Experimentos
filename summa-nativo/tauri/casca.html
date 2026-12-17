@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-kWSKjpuyZcKstuOrQwe/4DtfLnw2XNiZ0K0sDv0r4xM=' 'wasm-unsafe-eval' 'sha256-kWSKjpuyZcKstuOrQwe/4DtfLnw2XNiZ0K0sDv0r4xM=' 'sha256-kWSKjpuyZcKstuOrQwe/4DtfLnw2XNiZ0K0sDv0r4xM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-TxTvutwygAcmvjEezgR8dNo0dWKnjIhC0w2di5Jq7Cs=' 'wasm-unsafe-eval' 'sha256-TxTvutwygAcmvjEezgR8dNo0dWKnjIhC0w2di5Jq7Cs=' 'sha256-TxTvutwygAcmvjEezgR8dNo0dWKnjIhC0w2di5Jq7Cs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2822,17 +2822,38 @@ function loadStudyPlan(value) {
 
 /* Classificação das falhas do turno OpenCode no shim (#577): espelho do
    núcleo fiel `desk/src/agents/opencode-failure.mts` +
-   `opencode-provider-auth.mts`, só com as frases curtas que a janela
-   mostra. O texto cru do provedor nunca entra na frase da conversa. */
+   `opencode-provider-auth.mts`, com as frases curtas que a janela mostra.
+   O texto cru do provedor nunca entra na frase da conversa: ele vai só para
+   o desk.log, redigido como no `redactErrorDetail` fiel. */
 
-const MSG_MODELO_INDISPONIVEL = 'Modelo indisponível.';
-const MSG_MODELO_TROCADO = 'Modelo indisponível; troquei para o padrão. Envie de novo.';
-const MSG_MODELO_ESCOLHA = 'Modelo indisponível; escolha outro.';
-const MSG_PROVEDOR_FALHOU = 'O OpenCode não respondeu neste turno. Envie de novo; se falhar outra vez, escolha outro modelo.';
-const MSG_TURNO_FALHOU = 'O OpenCode falhou neste turno.';
-const MSG_CONTA_SEM_PROVEDOR = 'Reconecte a conta em Configurações → Pastas e programas e envie de novo.';
-const MSG_COMPACTACAO_FALHOU = 'O OpenCode não conseguiu compactar o contexto. Abra uma sessão nova para continuar.';
-const MSG_COMPACTADA = 'A sessão foi resumida para caber no contexto.';
+/** Mensagem marcada do catálogo (`message(key, args)` de `src/i18n.mjs:103`):
+ *  o renderer resolve o idioma e reconhece chaves como o limite do grátis. */
+function marcaCatalogo(/** @type {string} */ chave, /** @type {Record<string, string | number>} */ args = {}) {
+  const escapar = (/** @type {string} */ texto) => texto
+    .replaceAll('\uE002', '\uE002\uE002')
+    .replaceAll('\uE000', '\uE002\uE000')
+    .replaceAll('\uE001', '\uE002\uE001');
+  const pares = Object.entries(args).flatMap(([nome, valor]) => [nome, escapar(String(valor))]);
+  return [`\uE000${chave}`, ...pares].join('\uE001');
+}
+
+const MSG_MODELO_INDISPONIVEL = marcaCatalogo('opencode.controls.turnUnavailable');
+const MSG_MODELO_TROCADO = marcaCatalogo('opencode.controls.savedUnavailableRetry');
+const MSG_MODELO_ESCOLHA = marcaCatalogo('opencode.controls.savedUnavailablePick');
+const MSG_PROVEDOR_FALHOU = marcaCatalogo('opencode.event.providerFailed');
+const MSG_TURNO_FALHOU = marcaCatalogo('opencode.event.turnFailed');
+const MSG_CONTA_SEM_PROVEDOR = marcaCatalogo('opencode.event.providerAuthNoProvider');
+const MSG_COMPACTACAO_FALHOU = marcaCatalogo('opencode.compact.failed');
+const MSG_COMPACTACAO_OCUPADA = marcaCatalogo('opencode.compact.busy');
+const MSG_COMPACTACAO_RECUSADA = marcaCatalogo('err.opencode.refused', {action: 'opencode.action.compact'});
+const MSG_COMPACTACAO_INCONFIRMADA = marcaCatalogo('err.opencode.unconfirmed', {action: 'opencode.action.compact'});
+const MSG_COMPACTACAO_PERDIDA = marcaCatalogo('opencode.compact.lost');
+const MSG_OPENCODE_INALCANCAVEL = marcaCatalogo('err.opencode.unreachable');
+const MSG_COMPACTADA = marcaCatalogo('opencode.compacted');
+const MSG_GRATIS_RECUSADO = marcaCatalogo('opencode.event.freeTier');
+const MSG_GRATIS_LIMITE = marcaCatalogo('opencode.event.freeLimit');
+const MSG_REDE = marcaCatalogo('opencode.event.network');
+const MSG_SERVICO_INALCANCAVEL = marcaCatalogo('opencode.event.providerUnreachable');
 
 /** @param {unknown} v @returns {v is Record<string, any>} */
 const ehObjetoTutorFalha = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -2874,6 +2895,25 @@ function detalheDoErro(raw) {
   return textoDeBuscaTutorFalha(raw).trim().slice(0, 400);
 }
 
+/**
+ * O `unreachable` fiel do cliente HTTP (`opencode-http.cjs:60-69`): falha de
+ * transporte vira erro marcado do catálogo com incerteza — o servidor pode
+ * ter recebido.
+ * @param {unknown} causa valor bruto da rejeição do invoke
+ * @returns {Error & {uncertain: true, notSent: false, code: string, timeout: boolean}}
+ */
+function erroDeTransporteTutor(causa) {
+  const bruto = ehObjetoTutorFalha(causa) ? causa : {};
+  const detalhe = textoDoErro(causa) || String(causa ?? '');
+  const tempoEsgotado = String(bruto.name || '') === 'TimeoutError' || /\btimed out\b|\btimeout\b/i.test(detalhe);
+  return Object.assign(Error(MSG_OPENCODE_INALCANCAVEL), {
+    uncertain: true,
+    notSent: false,
+    code: tempoEsgotado ? 'timeout' : String(bruto.code || ''),
+    timeout: tempoEsgotado,
+  });
+}
+
 const RECUSA_MODELO_TUTOR = /provider[._ -]?no-route|model[._ -]?unavailable|model[._ -]?not[._ -]?found|model is not supported|models?\/[\w.-]+\s+(?:does not exist|is not found)|models?\b[\s:'"`]*[\w][\w.-]*['"`]?\s+(?:does not exist|is not found)|models?\s+(?:does not exist|is not found)/i;
 
 /** @param {unknown} raw @returns {boolean} */
@@ -2892,12 +2932,174 @@ function ehRecusaDeConta(raw) {
   return /\b401\b|invalid[._ -]?grant|invalid[._ -]?credential|invalid[._ -]?api[._ -]?key|refresh token is invalid|invalid refresh token/i.test(textoDeBuscaTutorFalha(raw));
 }
 
+/* Códigos que provam falta de rede (DNS, roteamento, tempo esgotado) e
+   recusa local/TLS (porta parada, certificado vencido ou autoassinado). */
+const CODIGOS_REDE = ['ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'ETIMEDOUT'];
+const CODIGOS_INALCANCAVEL = ['ECONNREFUSED'];
+
+/** @param {unknown} raw @returns {string[]} */
+function codigosDoErro(raw) {
+  return cadeiaDoErroTutorFalha(raw).filter(ehObjetoTutorFalha).map((no) => (typeof no.code === 'string' ? no.code.toUpperCase() : ''));
+}
+
+/** @param {unknown} raw @returns {string} */
+function mensagensEmCadeia(raw) {
+  return cadeiaDoErroTutorFalha(raw).map((no) => textoDoErro(no)).filter(Boolean).join('\n');
+}
+
+/** @param {unknown} raw @returns {boolean} */
+function ehGratisRecusado(raw) {
+  if (!ehObjetoTutorFalha(raw) || raw.status !== 403) return false;
+  const resposta = ehObjetoTutorFalha(raw.response) ? raw.response : {};
+  return String(resposta.body ?? '').includes('FreeTierError');
+}
+
+/** @param {unknown} raw @returns {boolean} */
+function ehGratisLimite(raw) {
+  if (ehObjetoTutorFalha(raw) && String(raw.type) === 'provider.free-limit') return true;
+  if (ehObjetoTutorFalha(raw) && Number(raw.status) === 429) {
+    const resposta = ehObjetoTutorFalha(raw.response) ? raw.response : {};
+    if (String(resposta.body ?? '').includes('FreeUsageLimitError')) return true;
+  }
+  return /free usage limit reached|freeusagelimit/i.test(textoDoErro(raw));
+}
+
+/** @param {unknown} raw @returns {boolean} */
+function ehServicoInalcancavel(raw) {
+  const codigos = codigosDoErro(raw);
+  if (codigos.some((codigo) => CODIGOS_INALCANCAVEL.includes(codigo) || codigo.startsWith('CERT_') || codigo.startsWith('ERR_TLS') || codigo.startsWith('ERR_SSL'))) return true;
+  return /connection refused|ECONNREFUSED|certificad|certificate|self[ -]signed|unable to verify|fails to verify|SSL handshake|\bTLS\b|model is offline/i.test(mensagensEmCadeia(raw));
+}
+
+/** @param {unknown} raw @returns {boolean} */
+function ehErroDeRede(raw) {
+  const codigos = codigosDoErro(raw);
+  if (codigos.some((codigo) => CODIGOS_REDE.includes(codigo))) return true;
+  const texto = mensagensEmCadeia(raw);
+  if (/getaddrinfo|network error|ERR_INTERNET_DISCONNECTED|internet desconectada|sem (conex[aã]o|internet|rede)|appears to be offline|you're offline|está offline/i.test(texto)) return true;
+  return /fetch failed|failed to fetch/i.test(texto);
+}
+
 /** @param {unknown} raw @returns {string} */
 function mensagemFalhaProvedor(raw) {
+  if (ehGratisLimite(raw)) return MSG_GRATIS_LIMITE;
+  if (ehGratisRecusado(raw)) return MSG_GRATIS_RECUSADO;
+  if (ehServicoInalcancavel(raw)) return MSG_SERVICO_INALCANCAVEL;
+  if (ehErroDeRede(raw)) return MSG_REDE;
   return detalheDoErro(raw) ? MSG_PROVEDOR_FALHOU : MSG_TURNO_FALHOU;
 }
 
-const ROTULO_PROVEDOR_TUTOR = {openai: 'ChatGPT', xai: 'Grok'};
+/**
+ * O `turnErrorPayload` fiel: frase curta traduzida e, só na conta recusada e
+ * no fallback sem classe, o detalhe cru que vai ao desk.log (nunca à conversa).
+ * @param {unknown} falha @returns {{mensagem: string, auth: boolean, detalhe: string}}
+ */
+function cargaDeErroDoTurno(falha) {
+  const auth = ehRecusaDeConta(falha);
+  const mensagem = auth ? MSG_CONTA_SEM_PROVEDOR : mensagemFalhaProvedor(falha);
+  const fallback = mensagem === MSG_PROVEDOR_FALHOU;
+  return {mensagem, auth, detalhe: auth || fallback ? detalheDoErro(falha) : ''};
+}
+
+/**
+ * O `redactErrorDetail` fiel (`opencode-delivery.cjs:126`): o detalhe cru do
+ * desk.log não leva segredo nem caminho pessoal.
+ * @param {unknown} valor @returns {string}
+ */
+function redigirDetalheDoErro(valor) {
+  return String(valor || '')
+    .replace(/(?:[A-Za-z]:)?[\\/]Users[\\/][^\\/\\s"':]+/gi, '~')
+    .replace(/\/(?:Users|home)\/[^/\s"':]+/g, '~')
+    .replace(/((?:api[\s_-]?key|(?:access|refresh)[\s_-]?token|token|password|secret|authorization)["']?\s*[:=]\s*["']?(?:Bearer\s+)?)[^\s"',}]+/gi, '$1***')
+    .replace(/(\bkey["']?\s*[:=]\s*["']?)[^\s"',}]+/gi, '$1***')
+    .replace(/\bBearer\s+\S+/gi, 'Bearer ***')
+    .replace(/\b(sk-|xai-|gsk_|AIza)[A-Za-z0-9_-]{8,}/g, '$1***')
+    .slice(0, 400);
+}
+
+/**
+ * Estado de corrida da recuperação de modelo recusado no turno: o
+ * `selectionEpoch`/`deliveryEpoch`/`recoveryTurn`/`modelRecovery` de
+ * `opencode-adapter.cjs` com `sameRefusal`/`recoverSelection` de
+ * `opencode-adapter-controls.mts`. Cada espera é seguida pelo guarda: um
+ * aviso atrasado não pisa na escolha do aluno nem em outro turno.
+ * @param {{
+ *   lerSelecao: () => {model: string, effort?: string | null, name?: string} | null,
+ *   buscarPadrao: () => Promise<{model: string, effort?: string | null, name?: string} | null>,
+ *   aplicarNaSessao: (modelo: string) => Promise<boolean>,
+ *   definirSelecao: (selecao: {model: string, effort?: string | null, name?: string} | null) => Promise<void>,
+ *   avisar: (info: {turnKey: string, aplicado: boolean}) => void,
+ *   logar?: (linha: string) => void,
+ * }} deps
+ */
+function criarRecuperacaoModelo({lerSelecao, buscarPadrao, aplicarNaSessao, definirSelecao, avisar, logar = () => {}}) {
+  let epocaSelecao = 0;
+  let epocaEntrega = 0;
+  let turnoAtual = '';
+  let turnoRecuperado = '';
+  /** @type {Promise<void> | null} */
+  let recuperacao = null;
+
+  /** @param {string} modelo @param {string} turno @param {number} epoca @param {number} entrega */
+  const mesmoRecusado = (modelo, turno, epoca, entrega) => epocaSelecao === epoca
+    && epocaEntrega === entrega
+    && String(lerSelecao()?.model || '') === modelo
+    && turnoAtual === turno;
+
+  /** @param {{turnKey?: string, model?: string}} [info] */
+  async function recuperar(info = {}) {
+    const turno = String(info.turnKey || '');
+    const inicial = lerSelecao();
+    const salvo = String(info.model || inicial?.model || '');
+    if (!salvo || !turno || turnoRecuperado === turno) return;
+    turnoRecuperado = turno;
+    const epoca = epocaSelecao;
+    const entrega = epocaEntrega;
+    const rodando = (async () => {
+      const padrao = await buscarPadrao();
+      if (!mesmoRecusado(salvo, turno, epoca, entrega)) return;
+      let aplicado = false;
+      if (padrao?.model && padrao.model !== salvo) {
+        /* O padrão entra na seleção antes do POST (#657): mesmo com envio
+           novo ou escolha do aluno no meio, a seleção ativa é a aplicada. */
+        await definirSelecao({model: padrao.model, effort: padrao.effort ?? null, ...(padrao.name ? {name: padrao.name} : {})});
+        aplicado = await aplicarNaSessao(padrao.model);
+        if (!mesmoRecusado(padrao.model, turno, epoca, entrega)) {
+          if (aplicado) avisar({turnKey: turno, aplicado: true});
+          return;
+        }
+      }
+      if (!aplicado && String(lerSelecao()?.model || '') !== salvo) {
+        await definirSelecao({model: salvo, effort: inicial?.effort ?? null, ...(inicial?.name ? {name: inicial.name} : {})});
+      }
+      avisar({turnKey: turno, aplicado});
+    })();
+    recuperacao = rodando;
+    try { await rodando; }
+    catch (erro) { logar(`modelo padrão não aplicado: ${erro?.message || erro}`); }
+    finally { if (recuperacao === rodando) recuperacao = null; }
+  }
+
+  return {
+    recuperar,
+    /** `setControls` fiel: a escolha do aluno conta antes de qualquer espera. */
+    escolhaDoAluno() {
+      epocaSelecao += 1;
+      return recuperacao ? recuperacao.catch(() => {}) : Promise.resolve();
+    },
+    /** `deliverPrompt`/`deliverCommand` fiel: época nova antes do POST (a recusa antes do aceite invalida o atraso). */
+    novaEntrega() {
+      epocaEntrega += 1;
+    },
+    /** `openTurn` fiel: o turno aceito é o dono do próximo aviso. */
+    abrirTurno(turno) {
+      turnoAtual = String(turno || '');
+    },
+  };
+}
+
+/* `opencode-provider-auth.mts:15`: só os provedores que o app mostra pelo nome. */
+const ROTULO_PROVEDOR_TUTOR = {openai: 'opencodeProviders.chatgpt', xai: 'opencodeProviders.grok'};
 
 /** @param {string} modelo `provider/id` do turno @returns {string} */
 function mensagemRecusaConta(modelo) {
@@ -2905,8 +3107,8 @@ function mensagemRecusaConta(modelo) {
   const corte = bruto.indexOf('/');
   const provedor = corte > 0 ? bruto.slice(0, corte).trim() : '';
   if (!provedor) return MSG_CONTA_SEM_PROVEDOR;
-  const rotulo = ROTULO_PROVEDOR_TUTOR[/** @type {keyof typeof ROTULO_PROVEDOR_TUTOR} */ (provedor)] || provedor;
-  return `Reconecte o ${rotulo} em Configurações → Pastas e programas e envie de novo.`;
+  const rotulo = ROTULO_PROVEDOR_TUTOR[/** @type {keyof typeof ROTULO_PROVEDOR_TUTOR} */ (provedor)];
+  return marcaCatalogo('opencode.event.providerAuth', {provider: rotulo ? marcaCatalogo(rotulo) : provedor});
 }
 
 /* Tutor da casca (Etapas B.3/B.8): tradução pura dos quadros SSE do
@@ -3387,13 +3589,17 @@ function imagemMarcadaParaInjetar(nome, argumentos, imagens) {
  * @param {{emitir: (evento: Record<string, unknown>) => void, conversationId: string,
  *   agora?: () => number, aoIgnorar?: (tipo: string) => void,
  *   aoRecusarPermissao?: (id: string, dados: Record<string, unknown>) => void,
- *   aoRecusarModelo?: (info: {turnKey: string, model: string}) => void}} deps a saída de eventos
+ *   aoRecusarModelo?: (info: {turnKey: string, model: string}) => void,
+ *   aoAbrirTurno?: (runId: string, modelo: string) => void,
+ *   aoRegistrarLog?: (linha: string) => void}} deps a saída de eventos
  * @returns {{aguardarAceite: () => void, abrirTurno: (runId: string, modelo?: string) => void,
  *   recusar: () => void, receberSse: (tipo: string, dados: Record<string, unknown>) => void,
  *   fecharSse: () => void, ocupado: () => boolean, compactando: () => boolean,
- *   aguardarCompactacao: () => Promise<string>, permissoesPendentes: () => string[]}}
+ *   compactacaoEmEspera: () => boolean,
+ *   aguardarCompactacao: () => Promise<string>, abandonarCompactacao: () => string,
+ *   permissoesPendentes: () => string[]}}
  */
-function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), aoIgnorar = () => {}, aoRecusarPermissao = () => {}, aoRecusarModelo = () => {}}) {
+function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), aoIgnorar = () => {}, aoRecusarPermissao = () => {}, aoRecusarModelo = () => {}, aoAbrirTurno = () => {}, aoRegistrarLog = () => {}}) {
   /** @type {Map<string, {text: string, thinking: string, startedAt: number, tools: Array<Record<string, unknown>>}>} */
   const partes = new Map();
   /** @type {Set<string>} */
@@ -3572,16 +3778,53 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     emitirPi({type: 'desk_warn', code: 'OPENCODE_COMPACTED', message: MSG_COMPACTADA});
   }
 
-  /** @param {Record<string, unknown>} _dados o miolo de `compaction.failed` */
-  function compactacaoFalhou(_dados) {
+  /** @param {Record<string, unknown>} dados o miolo de `compaction.failed` */
+  function compactacaoFalhou(dados) {
     compactandoAtivo = false;
+    const bruto = dados.error;
+    const detalhe = typeof bruto === 'string' ? bruto : JSON.stringify(bruto ?? '');
+    aoRegistrarLog(`compactação falhou: ${redigirDetalheDoErro(detalhe)}`);
     if (esperaCompactacao) {
       const espera = esperaCompactacao;
       esperaCompactacao = null;
-      espera.rejeitar(new Error(MSG_COMPACTACAO_FALHOU));
+      espera.rejeitar(Object.assign(new Error(MSG_COMPACTACAO_FALHOU), {notSent: false}));
       return;
     }
     emitirPi({type: 'desk_error', code: 'OPENCODE_COMPACT_FAILED', message: MSG_COMPACTACAO_FALHOU, fatal: false});
+  }
+
+  /**
+   * Falha do provedor no turno (o `fromReader` de `opencode-adapter.cjs` com
+   * `providerFailureMessage`/`turnErrorPayload` de `opencode-failure.mts`): a
+   * recusa de modelo troca a escolha e marca o turno; a conta recusada marca
+   * com o provedor do turno; o resto vira `desk_error` não fatal com a frase
+   * da classe. O detalhe cru do provedor vai só ao desk.log, redigido.
+   * @param {unknown} falha @param {'OPENCODE_TURN_FAILED' | 'OPENCODE_SESSION_ERROR'} codigo
+   */
+  function falhaDoTurno(falha, codigo) {
+    if (ehRecusaDeModelo(falha)) {
+      aoRegistrarLog(`erro do provedor: ${redigirDetalheDoErro(JSON.stringify(falha))}`);
+      emitirPi({type: 'turn_mark', turnKey: runId, message: MSG_MODELO_INDISPONIVEL, at: agora()});
+      aoRecusarModelo({turnKey: runId, model: modeloDoTurno});
+      return liquidar({isError: true});
+    }
+    if (ehRecusaDeConta(falha)) {
+      const detalhe = detalheDoErro(falha);
+      if (detalhe) aoRegistrarLog(`erro do provedor: ${redigirDetalheDoErro(detalhe)}`);
+      emitirPi({type: 'turn_mark', turnKey: runId, message: mensagemRecusaConta(modeloDoTurno), at: agora()});
+      return liquidar({isError: true});
+    }
+    const carga = cargaDeErroDoTurno(falha);
+    if (carga.detalhe) aoRegistrarLog(`erro do provedor: ${redigirDetalheDoErro(carga.detalhe)}`);
+    if (aberto) {
+      emitirPi({
+        type: 'desk_error',
+        code: codigo,
+        message: permissaoRecusadaNoTurno ? MSG_PERMISSAO_RECUSADA : carga.mensagem,
+        fatal: false,
+      });
+    }
+    return liquidar({isError: true});
   }
 
   /** @param {Record<string, unknown>} dados o miolo do quadro SSE */
@@ -3669,40 +3912,19 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
       return;
     }
     if (tipo === 'session.compaction.ended') return compactacaoTerminou(dados);
-    if (tipo === 'session.compaction.failed') return compactacaoFalhou();
+    if (tipo === 'session.compaction.failed') return compactacaoFalhou(dados);
     if (tipo === 'session.execution.succeeded') return liquidar({});
     if (tipo === 'session.execution.interrupted') return liquidar({cancelled: true});
     if (tipo === 'session.step.failed') { falhaDoPasso = dados.error ?? null; return; }
     if (tipo === 'session.execution.failed') {
       const falha = dados.error ?? falhaDoPasso;
       falhaDoPasso = null;
-      if (ehRecusaDeModelo(falha)) {
-        emitirPi({type: 'turn_mark', turnKey: runId, message: MSG_MODELO_INDISPONIVEL, at: agora()});
-        aoRecusarModelo({turnKey: runId, model: modeloDoTurno});
-        return liquidar({isError: true});
-      }
-      if (ehRecusaDeConta(falha)) {
-        emitirPi({type: 'turn_mark', turnKey: runId, message: mensagemRecusaConta(modeloDoTurno), at: agora()});
-        return liquidar({isError: true});
-      }
-      if (aberto) {
-        emitirPi({
-          type: 'desk_error',
-          message: permissaoRecusadaNoTurno ? MSG_PERMISSAO_RECUSADA : mensagemFalhaProvedor(falha),
-          fatal: false,
-        });
-      }
-      return liquidar({isError: true});
+      return falhaDoTurno(falha, 'OPENCODE_TURN_FAILED');
     }
     if (tipo === 'session.error') {
-      if (aberto) {
-        emitirPi({
-          type: 'desk_error',
-          message: permissaoRecusadaNoTurno ? MSG_PERMISSAO_RECUSADA : 'O tutor não conseguiu concluir a resposta.',
-          fatal: false,
-        });
-      }
-      return liquidar({isError: true});
+      /* O `sessionError` fiel: a recusa de modelo pelo `session.error` segue o
+         mesmo caminho do `execution.failed`; o resto vira o erro classificado. */
+      return falhaDoTurno(dados.error ?? {}, 'OPENCODE_SESSION_ERROR');
     }
     if (tipo === 'session.idle') return liquidar({});
     if (tipo === 'message.updated') {
@@ -3722,6 +3944,7 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     abrirTurno(novoRunId, modelo = '') {
       runId = String(novoRunId || '');
       modeloDoTurno = String(modelo || '');
+      aoAbrirTurno(runId, modeloDoTurno);
       aberto = true;
       bloqueado = false;
       permissaoRecusadaNoTurno = false;
@@ -3748,18 +3971,30 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
       if (esperaCompactacao) {
         const espera = esperaCompactacao;
         esperaCompactacao = null;
-        espera.rejeitar(new Error(MSG_COMPACTACAO_FALHOU));
+        espera.rejeitar(Object.assign(new Error(MSG_COMPACTACAO_PERDIDA), {uncertain: true, notSent: false}));
       }
       liquidar({uncertain: true});
     },
     ocupado() { return aberto; },
     compactando() { return compactandoAtivo || esperaCompactacao !== null; },
+    /** Há espera manual armada (`compactions.current` fiel)? */
+    compactacaoEmEspera() { return esperaCompactacao !== null; },
     /** Arma a espera do resumo da compactação manual (o `tracker.begin()`). */
     aguardarCompactacao() {
-      if (esperaCompactacao) return Promise.reject(new Error(MSG_COMPACTACAO_FALHOU));
+      if (esperaCompactacao) return Promise.reject(Object.assign(new Error(MSG_COMPACTACAO_OCUPADA), {notSent: true}));
       return new Promise((resolver, rejeitar) => {
         esperaCompactacao = {reason: 'manual', texto: '', resolver, rejeitar};
       });
+    },
+    /** `abandon` fiel: recusa HTTP, falha do POST ou timeout do pedido soltam
+     *  a espera sem resolver pedido; devolve o resumo parcial acumulado.
+     *  @returns {string} */
+    abandonarCompactacao() {
+      if (!esperaCompactacao) return '';
+      const espera = esperaCompactacao;
+      esperaCompactacao = null;
+      espera.resolver(espera.texto);
+      return espera.texto;
     },
     permissoesPendentes() { return [...permissoes.keys()]; },
   };
@@ -20171,6 +20406,13 @@ async function montarInstrucoesTutor(fatos) {
    para ele caber no teto de linhas. Funções de fiação: quem chama entra
    por parâmetro. */
 
+/* `opencode-compaction.cjs:20,140,142-144` da fiel: só 200 com item
+   `compaction` é aceite; 400/401/404/409 provam recusa (`isRefusal` de
+   `opencode-http.cjs:21,142`); o resto é incerteza; o timeout é 240 s. */
+const TEMPO_LIMITE_COMPACTACAO = 240000;
+const STATUS_RECUSA_COMPACTACAO = new Set([400, 401, 404, 409]);
+const COMPACTACAO_ESGOTOU = Symbol('compactacao-esgotou');
+
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
    textos catalogados fiéis que o host da 1.5.3 lança quando o programa não
    sobe (`err.opencode.notFound` / `err.opencode.recordMissing` do pt-BR) —
@@ -20557,6 +20799,7 @@ function partesDeImagem(payload) {
  *   cursoDoPrompt?: () => string,
  *   registrarPromptAceito?: (prompt: {id: string, courseId: string, engine: string, model: string, attempt?: number, exercise?: string}) => Promise<void>,
  *   recusaRodada?: () => string | Promise<string>,
+ *   iniciarEntrega?: () => void,
  *   autorizarPdfsChat?: (pdfs: any[]) => Promise<{pdfs: any[], ignorados: string[]}>,
  *   lerResume?: () => Promise<any>,
  *   idiomaUi?: () => string,
@@ -20824,6 +21067,8 @@ function criarMetodosTutor(deps) {
          `exam.round.noHints` antes de qualquer contato com o tutor. */
       const recusaRodada = typeof deps.recusaRodada === 'function' ? await deps.recusaRodada() : '';
       if (recusaRodada) throw new Error(recusaRodada);
+      /* `deliverPrompt` fiel: `deliveryEpoch` cresce antes do POST, não no aceite. */
+      if (payload?.steer !== true && typeof deps.iniciarEntrega === 'function') deps.iniciarEntrega();
       await garantirTutor();
       /* Os fatos de passividade vão em todo resultado (aceito ou recusado),
          como o `attach` do `promptWithPassivity` fiel; sem fatos, sem campo. */
@@ -21147,24 +21392,49 @@ function criarMetodosTutor(deps) {
       if (!tutorLigado()) return stubNomeado('compact')();
       registrarReal('compact', 'POST compact do fake; o resumo resolve pela espera do SSE (compaction.ended)');
       await garantirTutor();
-      const {loja, descricao} = await sessaoCorrenteCompleta();
-      const antes = await usoTutor().catch(() => null);
+      if (tradutorTutor.compactacaoEmEspera()) {
+        throw Object.assign(Error(MSG_COMPACTACAO_OCUPADA), {notSent: true});
+      }
       const espera = tradutorTutor.aguardarCompactacao();
-      const disparo = tutorHttp('POST', `/api/session/${encodeURIComponent(descricao.id)}/compact`, {
-        id: globalThis.crypto?.randomUUID?.() || `msg-c-${Date.now()}`,
+      void espera.catch(() => {});
+      let resposta;
+      try {
+        const {descricao} = await sessaoCorrenteCompleta();
+        resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(descricao.id)}/compact`, {
+          id: idDoFioDeMensagem(), delivery: 'steer',
+        });
+      } catch (erro) {
+        tradutorTutor.abandonarCompactacao();
+        throw erro;
+      }
+      const item = resposta?.payload?.data ?? resposta?.payload;
+      if (resposta?.status !== 200 || item?.type !== 'compaction') {
+        tradutorTutor.abandonarCompactacao();
+        if (STATUS_RECUSA_COMPACTACAO.has(resposta?.status)) {
+          throw Object.assign(Error(MSG_COMPACTACAO_RECUSADA), {notSent: true, status: resposta?.status});
+        }
+        throw Object.assign(Error(MSG_COMPACTACAO_INCONFIRMADA), {uncertain: true, notSent: false, status: resposta?.status});
+      }
+      let temporizador;
+      const tempoEsgotado = new Promise((resolver) => {
+        temporizador = setTimeout(() => resolver(COMPACTACAO_ESGOTOU), TEMPO_LIMITE_COMPACTACAO);
       });
-      const resumo = await Promise.race([
-        espera,
-        disparo.then(async (resposta) => {
-          if (resposta.status === 202 || resposta.status === 200) return espera;
-          throw Error(MSG_COMPACTACAO_FALHOU);
-        }),
-        new Promise((_, rejeitar) => setTimeout(() => rejeitar(Error(MSG_COMPACTACAO_FALHOU)), 120000)),
-      ]);
-      /* B.11 (B8#6): na 1.5.3 o resumo não vira bolha — o renderer só recebe
-         o fim pelo toast e o histórico pula o registro. Aqui fica só a
-         resolução devolvida ao chamador, como o `pi-compact` fiel. */
-      return {summary: resumo.slice(0, 300), tokensBefore: typeof antes?.tokens === 'number' ? antes.tokens : 0};
+      try {
+        const resumo = await Promise.race([espera, tempoEsgotado]);
+        if (resumo === COMPACTACAO_ESGOTOU) {
+          /* `settledResult` fiel (:113-119): timeout devolve o resumo parcial
+             como pendente; o `pi-compact` fiel entrega `{summary, tokensBefore}`
+             com `tokensBefore: 0` (:118, `tutor-session-ipc.cjs:138`). */
+          const parcial = tradutorTutor.abandonarCompactacao();
+          return {summary: String(parcial || '').slice(0, 300), tokensBefore: 0};
+        }
+        /* B.11 (B8#6): na 1.5.3 o resumo não vira bolha — o renderer só recebe
+           o fim pelo toast e o histórico pula o registro. Aqui fica só a
+           resolução devolvida ao chamador, como o `pi-compact` fiel. */
+        return {summary: String(resumo || '').slice(0, 300), tokensBefore: 0};
+      } finally {
+        clearTimeout(temporizador);
+      }
     },
     respond: async (/** @type {any} */ pedido) => {
       if (!tutorLigado()) return stubNomeado('respond')(pedido);
@@ -21216,6 +21486,7 @@ function criarMetodosTutor(deps) {
       if (staged.status !== 200) {
         return {refused: true, code: staged.status >= 500 ? 'RETRY_STAGE_FAILED' : 'RETRY_NOTHING_TO_RETRY'};
       }
+      if (typeof deps.iniciarEntrega === 'function') deps.iniciarEntrega();
       tradutorTutor.aguardarAceite();
       const corpo = {
         id: idDoFioDeMensagem(''),
@@ -27933,9 +28204,9 @@ function registrarChamada(nome, detalhe) {
   void invoke('registrar_log', {mensagem: `SUMMA_CASCA ${linha}`}).catch(() => {});
 }
 
-/** Chamada real do B.2: mesmo destino do stub, prefixo REAL para o log separar. @param {string} nome @param {unknown} detalhe */
-function registrarReal(nome, detalhe) {
-  const linha = `REAL desk.${nome} ${detalhe === undefined ? '' : JSON.stringify(detalhe)?.slice(0, 160) ?? ''}`;
+/** Chamada real do B.2: mesmo destino do stub, prefixo REAL para o log separar. @param {string} nome @param {unknown} detalhe @param {number} [limite] */
+function registrarReal(nome, detalhe, limite = 160) {
+  const linha = `REAL desk.${nome} ${detalhe === undefined ? '' : JSON.stringify(detalhe)?.slice(0, limite) ?? ''}`;
   if (!chamadas.includes(linha)) chamadas.push(linha);
   console.info(`[casca-b2] ${linha}`);
   void invoke('registrar_log', {mensagem: `SUMMA_CASCA ${linha}`}).catch(() => {});
@@ -28599,6 +28870,56 @@ function emitirParaOuvintes(evento) {
   }
 }
 
+/* Recusa de modelo no turno (#528/#551): a escolha salva cai no padrão do
+   servidor e a conversa recebe a marca com a frase curta — o mesmo caminho
+   do `recoverModelChoice` fiel, com as épocas/guardas de corrida em
+   `criarRecuperacaoModelo` (`opencode-adapter-controls.mts`). */
+const recuperacaoModeloTutor = criarRecuperacaoModelo({
+  lerSelecao: () => (selecaoTutor?.provider
+    ? {model: `${selecaoTutor.provider}/${selecaoTutor.id}`, effort: selecaoTutor.effort || null, name: selecaoTutor.name}
+    : null),
+  buscarPadrao: async () => {
+    const resposta = await tutorHttp('GET', '/api/model/default').catch(() => null);
+    const dado = resposta?.status === 200 && resposta.payload?.data && typeof resposta.payload.data === 'object'
+      ? resposta.payload.data : null;
+    const providerID = dado && typeof dado.providerID === 'string' ? dado.providerID : '';
+    const id = dado && typeof dado.id === 'string' ? dado.id : '';
+    if (!providerID || !id) return null;
+    return {model: `${providerID}/${id}`, effort: null, name: typeof dado.name === 'string' && dado.name ? dado.name : id};
+  },
+  aplicarNaSessao: async (modelo) => {
+    const corte = modelo.indexOf('/');
+    const ref = {providerID: modelo.slice(0, corte), id: modelo.slice(corte + 1)};
+    const troca = await tutorHttp('POST', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/model`, {model: ref}).catch(() => null);
+    return !!troca && troca.status >= 200 && troca.status < 300;
+  },
+  definirSelecao: async (selecao) => {
+    if (!selecao?.model) { await definirSelecaoTutor(null); return; }
+    const corte = selecao.model.indexOf('/');
+    await definirSelecaoTutor({
+      provider: selecao.model.slice(0, corte), id: selecao.model.slice(corte + 1),
+      name: selecao.name || selecao.model.slice(corte + 1), effort: selecao.effort || null,
+    });
+  },
+  avisar: ({turnKey, aplicado}) => {
+    const atual = selecaoTutor;
+    emitirParaOuvintes({
+      type: 'desk_warn',
+      conversationId: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
+      runId: String(turnKey || ''),
+      code: 'OPENCODE_MODEL_UNAVAILABLE',
+      message: aplicado ? MSG_MODELO_TROCADO : MSG_MODELO_ESCOLHA,
+      turnId: String(turnKey || ''),
+      turnKey: String(turnKey || ''),
+      applied: aplicado,
+      model: atual ? {provider: atual.provider, id: atual.id, name: atual.name} : null,
+      thinkingLevel: atual?.effort || 'default',
+      selection: atual ? {model: `${atual.provider}/${atual.id}`, effort: atual.effort || null} : null,
+    });
+  },
+  logar: (linha) => registrarReal('opencode', linha, 440),
+});
+
 const tradutorTutor = criarTradutorTutor({
   emitir: emitirParaOuvintes,
   conversationId: () => String(sessaoAtualVar.path || DESCRITOR_TUTOR),
@@ -28622,45 +28943,10 @@ const tradutorTutor = criarTradutorTutor({
   /* Recusa de modelo no turno (#528/#551): a escolha salva cai no padrão do
      servidor e a conversa recebe a marca com a frase curta — o mesmo caminho
      do `recoverModelChoice` fiel. */
-  aoRecusarModelo: (info) => { void recuperarModeloRecusado(info); },
+  aoRecusarModelo: (info) => { void recuperacaoModeloTutor.recuperar(info); },
+  aoAbrirTurno: (turno) => { recuperacaoModeloTutor.abrirTurno(turno); },
+  aoRegistrarLog: (linha) => { registrarReal('opencode', linha, 440); },
 });
-
-/** Recusa de modelo no turno: aplica o padrão do servidor e avisa a janela.
- *  @param {{turnKey?: string, model?: string}} info */
-async function recuperarModeloRecusado(info) {
-  const recusado = String(info?.model || (selecaoTutor?.provider ? `${selecaoTutor.provider}/${selecaoTutor.id}` : ''));
-  if (!recusado) return;
-  const resposta = await tutorHttp('GET', '/api/model/default').catch(() => null);
-  const dado = resposta?.status === 200 && resposta.payload?.data && typeof resposta.payload.data === 'object'
-    ? resposta.payload.data : null;
-  const fallback = dado && typeof dado.providerID === 'string' && dado.providerID && typeof dado.id === 'string' && dado.id
-    ? `${dado.providerID}/${dado.id}` : '';
-  let aplicado = false;
-  if (fallback && fallback !== recusado) {
-    const corte = fallback.indexOf('/');
-    const ref = {providerID: fallback.slice(0, corte), id: fallback.slice(corte + 1)};
-    const troca = await tutorHttp('POST', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/model`, {model: ref}).catch(() => null);
-    if (troca && troca.status >= 200 && troca.status < 300) {
-      aplicado = true;
-      const nome = typeof dado?.name === 'string' && dado.name ? dado.name : ref.id;
-      await definirSelecaoTutor({provider: ref.providerID, id: ref.id, name: nome, effort: null});
-    }
-  }
-  const atual = selecaoTutor;
-  emitirParaOuvintes({
-    type: 'desk_warn',
-    conversationId: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
-    runId: String(info?.turnKey || ''),
-    code: 'OPENCODE_MODEL_UNAVAILABLE',
-    message: aplicado ? MSG_MODELO_TROCADO : MSG_MODELO_ESCOLHA,
-    turnId: String(info?.turnKey || ''),
-    turnKey: String(info?.turnKey || ''),
-    applied: aplicado,
-    model: atual ? {provider: atual.provider, id: atual.id, name: atual.name} : null,
-    thinkingLevel: atual?.effort || 'default',
-    selection: atual ? {model: `${atual.provider}/${atual.id}`, effort: atual.effort || null} : null,
-  });
-}
 
 /* B.11 fatia 5: o lateral e a passividade são montados depois do transporte
    (o roteador do SSE lê a referência tardia). */
@@ -28739,9 +29025,13 @@ async function tutorHttp(metodo, rota, corpo) {
     const dados = /** @type {Record<string, unknown>} */ (corpo);
     corpo = {...dados, id: idMensagemDoServe(dados.id)};
   }
-  return await invoke('casca_tutor_http', {
-    metodo, rota, corpo: corpo === undefined ? null : JSON.stringify(corpo),
-  });
+  try {
+    return await invoke('casca_tutor_http', {
+      metodo, rota, corpo: corpo === undefined ? null : JSON.stringify(corpo),
+    });
+  } catch (erro) {
+    throw erroDeTransporteTutor(erro);
+  }
 }
 
 /* ----- B.11 fatia 5: chat lateral + passividade ----- */
@@ -32744,6 +33034,12 @@ const deskReal = {
       registrarChamada('settings', 'tutor desligado');
       throw new Error(TEXTO_OPENCODE_AUSENTE);
     }
+    const mudanca = change && typeof change === 'object' ? change : {};
+    const temModelo = Object.prototype.hasOwnProperty.call(mudanca, 'model');
+    const temNivel = Object.prototype.hasOwnProperty.call(mudanca, 'level');
+    /* `setControls` fiel: a escolha do aluno conta antes de qualquer espera;
+       a troca atrasada da recuperação lê a época e desiste se ela mudou. */
+    const esperaRecuperacao = temModelo || temNivel ? recuperacaoModeloTutor.escolhaDoAluno() : null;
     registrarReal('settings', change && Object.keys(change).length ? Object.keys(change) : '(refresh)');
     await garantirTutor();
     if (configCasca?.tutorReal === true && sessaoAtualVar.id === SESSAO_TUTOR) {
@@ -32751,9 +33047,7 @@ const deskReal = {
     } else {
       await tutorHttp('POST', '/api/session', {id: sessaoAtualVar.id}).catch(() => null);
     }
-    const mudanca = change && typeof change === 'object' ? change : {};
-    const temModelo = Object.prototype.hasOwnProperty.call(mudanca, 'model');
-    const temNivel = Object.prototype.hasOwnProperty.call(mudanca, 'level');
+    if (esperaRecuperacao) await esperaRecuperacao;
     /* `openCodeSettings` fiel: abrir/atualizar o seletor (mudança vazia) pede
        `initialize_controls({refresh:true})`; uma troca de modelo/esforço usa
        o catálogo corrente sem reler (`set_controls` confere contra ele). */
@@ -33052,6 +33346,7 @@ const deskReal = {
     /* DECISÃO B.11 nº 28: a recusa `exam.round.noHints` do `pi-prompt`
        fiel quando a rodada está travada (`roundsLocked`). */
     recusaRodada: async () => obterEstudoB7().recusaRodada(),
+    iniciarEntrega: () => { recuperacaoModeloTutor.novaEntrega(); },
     /* R1: o `resume` dos payloads de sessão é o registro da matéria corrente. */
     lerResume: () => lerResumeDoPayload(null),
     /* B11-exportchat: o idioma da UI e a matéria corrente para os rótulos
