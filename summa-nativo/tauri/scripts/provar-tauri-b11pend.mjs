@@ -12,6 +12,7 @@ import {spawn, execFile} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {promisify} from 'node:util';
 import path from 'node:path';
+import {presetB11pendPorte} from './semente-estado-travado.mjs';
 import {lancarAppIsolado, ambienteIsolado, criarBaseIsolada, registrarDirCascaDaProva, registrarRaizDaProva} from './isolamento-captura.mjs';
 import {fileURLToPath} from 'node:url';
 
@@ -104,31 +105,7 @@ rmSync(APP_NOVO, {recursive: true, force: true});
 cpSync(BUNDLE, APP_NOVO, {recursive: true});
 mkdirSync(BASE, {recursive: true});
 mkdirSync(CAPTURAS, {recursive: true});
-rmSync(runtime, {recursive: true, force: true});
-mkdirSync(path.join(runtime, 'estudo'), {recursive: true});
-const PASTA_CURSO = path.join(runtime, 'curso-b1');
-mkdirSync(path.join(PASTA_CURSO, 'material'), {recursive: true});
-writeFileSync(path.join(runtime, 'config.json'), `${JSON.stringify({
-  vaultPath: '', runtimePath: runtime, piPath: '', claudePath: '', xournalPath: '',
-  opencodePath: ambiente_fake_path(),
-  courses: [{id: 'curso-b1', name: 'Estudo (B.1)', path: PASTA_CURSO, color: '#graphite'}],
-  hiddenCourses: [],
-})}\n`);
-writeFileSync(path.join(runtime, 'estado.json'), `${JSON.stringify({
-  theme: tema === 'escuro' ? 'dark' : 'light',
-  chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
-  /* Mesmos bounds lógicos do lado fiel (1191×763 = 2382×1526 px @2x). */
-  bounds: {x: 69, y: 49, width: 1191, height: 763},
-})}\n`);
-writeFileSync(path.join(runtime, 'estudo', 'tutor-sessoes.json'), `${JSON.stringify({
-  counter: 2, current: 'ses_local_1',
-  sessions: [
-    {id: 'ses_local_1', path: 'tutor/ses_local_1', label: 'Conversa 1', preview: 'Como faço fração?', started: T1, engine: 'opencode', origin: 'mesa', model: ''},
-    {id: 'ses_local_2', path: 'tutor/ses_local_2', label: 'Conversa 2', preview: 'Treino de equações', started: T2, engine: 'opencode', origin: 'mesa', model: ''},
-  ],
-  selecao: null, resumos: {},
-})}\n`);
-
+presetB11pendPorte({runtime, tema, opencodePath: ambiente_fake_path(), instanteMs: T1, instante2Ms: T2});
 const homeIso = path.join(BASE, 'home');
 rmSync(homeIso, {recursive: true, force: true});
 mkdirSync(homeIso, {recursive: true});

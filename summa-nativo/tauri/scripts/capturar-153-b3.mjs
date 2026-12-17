@@ -8,10 +8,11 @@
    porta morta do loopback) e sem tocar config/credencial do usuário.
    Uso: node scripts/capturar-153-b3.mjs <claro|escuro> <destinoMeio> <destinoCompleto> */
 import {spawn} from 'node:child_process';
-import {copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {montarRuntimeEstudoB1} from './semente-estado-travado.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
@@ -29,43 +30,8 @@ const iso = criarBaseIsolada('capturar-153-b3');
 const PDF_ORIGEM = path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b2-prova/sintetico-1000.pdf');
 const PROMPT = 'stream longo: explique Pitagoras com formulas';
 
-function semearRuntime() {
-  const pastaCurso = path.join(RUNTIME, 'Estudo (B.1)');
-  mkdirSync(path.join(RUNTIME, 'config'), {recursive: true});
-  mkdirSync(pastaCurso, {recursive: true});
-  mkdirSync(path.join(RUNTIME, 'home'), {recursive: true});
-  mkdirSync(path.join(RUNTIME, 'tmp'), {recursive: true});
-  const pdfCopiado = path.join(pastaCurso, 'sintetico-1000.pdf');
-  if (!existsSync(pdfCopiado)) copyFileSync(PDF_ORIGEM, pdfCopiado);
-  const cursoId = 'curso-estudo-b1';
-  const config = {
-    vaultPath: RUNTIME,
-    /* A 1.5.3 normaliza a matéria pelo `path` (o harness dos testes escreve
-       assim); `folder` sozinho é descartado e a janela cai no setup. */
-    courses: [{
-      id: cursoId, name: 'Estudo (B.1)', path: pastaCurso, folder: pastaCurso, workspaceId: cursoId,
-      live: {structure: [{id: 'leitura-1', label: 'Enunciado', type: 'pdf'}]},
-    }],
-    desk: {panels: {[cursoId]: [
-      {label: 'Enunciado', document: 'sintetico-1000.pdf', page: 1},
-      {label: 'Formulário & apoio', toggle: 'Formulário'},
-    ]}},
-  };
-  /* 1.5.3: com LEARNING_DESK_RUNTIME, configDir é o próprio runtime
-     (boot-host.mts) — config.json e desk.json moram na raiz dele. */
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
-  /* Conversa nativa OpenCode semeada como o harness dos testes: sem ela o
-     boot não liga o tutor na matéria. */
-  const conversations = createRequire(path.join(COPIA, 'package.json'))('./src/agents/conversations.cjs');
-  const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: cursoId, engine: 'opencode'});
-  const desk = {
-    courseId: cursoId, session: sessao,
-    courseStates: {[cursoId]: {session: sessao, sessions: [{path: sessao}]}},
-    theme: tema === 'escuro' ? 'dark' : 'light', uiLanguage: 'pt-BR',
-    pdfs: [{path: pdfCopiado, page: 1}],
-  };
-  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
-}
+const criarSessao = (opcoes) => createRequire(path.join(COPIA, 'package.json'))('./src/agents/conversations.cjs')
+  .createNativeConversation(opcoes);
 
 class ClienteCdp {
   /** @param {string} url ws do alvo */
@@ -159,7 +125,7 @@ class ClienteCdp {
   }
 }
 
-semearRuntime();
+montarRuntimeEstudoB1({raiz: RUNTIME, tema, pdfOrigem: PDF_ORIGEM, pdfObrigatorio: true, criarSessao});
 const ambiente = ambienteIsolado(iso, {
   LEARNING_DESK_RUNTIME: RUNTIME,
   LEARNING_DESK_OPENCODE: FAKE,

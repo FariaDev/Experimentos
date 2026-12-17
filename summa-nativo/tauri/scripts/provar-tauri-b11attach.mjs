@@ -24,7 +24,7 @@ import {promisify} from 'node:util';
 import {lancarAppIsolado, 
   ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
-import {escreverSementeMesaLimpa} from './semente-estado-travado.mjs';
+import {definirTemaB11attachPorte, presetB11attachPorte} from './semente-estado-travado.mjs';
 import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
 
 const execFileP = promisify(execFile);
@@ -43,7 +43,6 @@ if (!TEMAS.length || (GESTO !== 'pdf' && GESTO !== 'imagem')) {
 }
 const BUNDLE_APP = process.env.SUMMA_ATTACH_BUNDLE_APP
   || path.join(homedir(), 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app');
-const CURSO_ID = 'curso-b1';
 const NOME_CURSO = 'Estudo (B.1)';
 const NOME_PDF = 'aula-sintetica.pdf';
 const NOME_PNG = 'figura-sintetica.png';
@@ -53,13 +52,6 @@ const inicioSessao = (() => {
   d.setHours(5, 57, 0, 0);
   return d.getTime();
 })();
-/** @param {number} ms @returns {string} `dd/MM, HH:mm` local */
-function rotuloDe(ms) {
-  const d = new Date(ms);
-  const dois = (/** @type {number} */ n) => String(n).padStart(2, '0');
-  return `${dois(d.getDate())}/${dois(d.getMonth() + 1)}, ${dois(d.getHours())}:${dois(d.getMinutes())}`;
-}
-const ROTULO = rotuloDe(inicioSessao);
 
 /** @param {number} ms @returns {Promise<void>} */
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -85,51 +77,20 @@ async function dimensoesPng(arquivo) {
 }
 
 /**
- * Semeia a casca isolada do porte: config com o cofre sintético, estado
- * com a mesa limpa e o arquivo do gesto sob anexo-sintetico/.
- * @param {{base: string, runtimeDir: string}} iso
- * @returns {{runtime: string, caminhoAnexo: string}}
+ * Gera o arquivo sintético do gesto sob anexo-sintetico/ (PNG ou PDF).
+ * @param {string} caminhoAnexo
  */
-function semear(iso) {
-  const runtime = iso.runtimeDir;
-  const vault = path.join(iso.base, 'vault-sintetico');
-  const pastaCurso = path.join(iso.base, 'curso-sintetico');
-  mkdirSync(path.join(vault, 'Summa'), {recursive: true});
-  mkdirSync(path.join(pastaCurso, 'material'), {recursive: true});
-  mkdirSync(path.join(runtime, 'estudo'), {recursive: true});
-  writeFileSync(path.join(runtime, 'config.json'), JSON.stringify({
-    vaultPath: vault, runtimePath: runtime, opencodePath: FAKE, uiLanguage: 'pt-BR',
-    courses: [{id: CURSO_ID, name: NOME_CURSO, path: pastaCurso}],
-  }, null, 1));
-  const mesaLimpa = escreverSementeMesaLimpa(path.join(runtime, 'estudo'));
-  writeFileSync(path.join(runtime, 'estado.json'), JSON.stringify({
-    theme: 'light', uiLanguage: 'pt-BR', chatWidth: 390,
-    /* Mesmos bounds do lado fiel (1191×763 lógicos = 2382×1526 px). */
-    bounds: {x: 69, y: 49, width: 1191, height: 763},
-    studyPlan: mesaLimpa.plano,
-    releaseNotesSeen: '1.5.3',
-  }));
-  writeFileSync(path.join(runtime, 'estudo/tutor-sessoes.json'), JSON.stringify({
-    counter: 2, current: 'ses_local_1',
-    sessions: [{
-      id: 'ses_local_1', path: 'tutor/ses_local_1',
-      started: inicioSessao, label: ROTULO, preview: '', engine: 'opencode', origin: 'mesa', model: '',
-    }],
-  }));
-  const pastaAnexo = path.join(runtime, 'anexo-sintetico');
-  mkdirSync(pastaAnexo, {recursive: true});
-  const caminhoAnexo = path.join(pastaAnexo, GESTO === 'imagem' ? NOME_PNG : NOME_PDF);
+function gerarAnexo(caminhoAnexo) {
   if (GESTO === 'imagem') {
     const gerado = spawnSync('/opt/homebrew/bin/python3', [GERADOR_PNG, caminhoAnexo], {encoding: 'utf8', timeout: 60000});
     if (gerado.status !== 0 || !existsSync(caminhoAnexo)) {
       throw new Error(`gerador do PNG falhou: status=${gerado.status} stderr=${JSON.stringify(gerado.stderr)}`);
     }
     console.log(`[semente] PNG sintético: ${caminhoAnexo} (${gerado.stdout.trim()})`);
-  } else {
-    writeFileSync(caminhoAnexo, gerarPdfSintetico());
-    console.log(`[semente] PDF sintético: ${caminhoAnexo}`);
+    return;
   }
-  return {runtime, caminhoAnexo};
+  writeFileSync(caminhoAnexo, gerarPdfSintetico());
+  console.log(`[semente] PDF sintético: ${caminhoAnexo}`);
 }
 
 /**
@@ -168,9 +129,7 @@ async function derrubarFilho(filho) {
  */
 async function fotografarTema(bin, tema, iso, paths) {
   /* O tema entra no estado.json semeado (tema por execução, como no R2). */
-  const estado = JSON.parse(readFileSync(path.join(paths.runtime, 'estado.json'), 'utf8'));
-  estado.theme = tema === 'escuro' ? 'dark' : 'light';
-  writeFileSync(path.join(paths.runtime, 'estado.json'), JSON.stringify(estado, null, 1));
+  definirTemaB11attachPorte({runtimeDir: paths.runtime, tema});
   const env = ambienteIsolado(iso, {
     SUMMA_NATIVO_CASCA: '1',
     SUMMA_NATIVO_CASCA_DIR: paths.runtime,
@@ -243,7 +202,10 @@ async function principal() {
     throw new Error(`bundle do porte ausente: ${binOrigem} esperado; recebido: sem o binário — build via scripts/build-macos-assinado.sh direto antes da captura`);
   }
   const iso = criarBaseIsolada('provar-tauri-b11attach');
-  const paths = semear(iso);
+  const paths = presetB11attachPorte({
+    ...iso, opencodePath: FAKE, inicioSessao, nomeAnexo: GESTO === 'imagem' ? NOME_PNG : NOME_PDF,
+  });
+  gerarAnexo(paths.caminhoAnexo);
   /* Guarda de semente antes do spawn: o config isolado é o sintético. */
   conferirSementeSintetica(paths.runtime, NOME_CURSO);
   const app = path.join(iso.base, 'bundle-meu.app');

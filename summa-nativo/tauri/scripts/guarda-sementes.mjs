@@ -1,8 +1,10 @@
 // @ts-check
 /* Guarda de sementes (regra do Duet 16/12 20:38, item 3; regras-comuns
    "Prova sem semente"): função/const de semente fora do módulo travado
-   compartilhado (`scripts/semente-estado-travado.mjs`) só passa se estiver
-   na allowlist explícita versionada (`scripts/guarda-sementes-allowlist.json`,
+   compartilhado só passa se estiver nos arquivos listados explicitamente em
+   `scripts/estado-travado/MODULO.txt` (diretório único do módulo; ponto de
+   entrada legado `scripts/semente-estado-travado.mjs` também é aceito) ou na
+   allowlist explícita versionada (`scripts/guarda-sementes-allowlist.json`,
    cada entrada com caminho, símbolo, motivo e dono) e essa allowlist só
    pode encolher: toda chave precisa existir na referência versionada
    (`scripts/guarda-sementes-referencia.txt`, linhas `caminho::simbolo`),
@@ -34,7 +36,9 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {conferirEncolhimento, conferirTeto, lerReferencia, normalizarCaminho, chaveDe} from './guarda-sementes-referencia.mjs';
 
-const MODULO_PERMITIDO = 'scripts/semente-estado-travado.mjs';
+const DIRETORIO_MODULO = 'scripts/estado-travado';
+const ARQUIVO_LISTA_MODULO = 'scripts/estado-travado/MODULO.txt';
+const MODULO_ENTRADA = 'scripts/semente-estado-travado.mjs';
 const ARQUIVO_ALLOWLIST = 'scripts/guarda-sementes-allowlist.json';
 const SIMBOLO_NIVEL_MODULO = '(nível do módulo)';
 const RAIZ_PADRAO = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -274,15 +278,15 @@ function motivosDeEscrita(chamadas, corpoOrig) {
 
 /** @typedef {{caminho: string, linha: number, simbolo: string, motivos: string[]}} Achado */
 
-/** @param {string} arquivo @param {string} rel @returns {{achados: Achado[], declaracoes: number}} */
-function varrerArquivo(arquivo, rel) {
+/** @param {string} arquivo @param {string} rel @param {Set<string>} permitidosModulo @returns {{achados: Achado[], declaracoes: number}} */
+function varrerArquivo(arquivo, rel, permitidosModulo) {
   const texto = fs.readFileSync(arquivo, 'utf8').replace(/\r\n/g, '\n');
   const inicios = mapaDeLinhas(texto);
   const rs = arquivo.endsWith('.rs');
   const masc = rs ? mascararRs(texto) : mascararJs(texto);
   const decls = rs ? declaracoesRs(masc) : declaracoesJs(texto, masc);
   const reEscrita = rs ? ESCRITAS_RS : ESCRITAS_JS;
-  const permitido = rel === MODULO_PERMITIDO;
+  const permitido = permitidosModulo.has(rel) || rel === MODULO_ENTRADA;
   const achados = [];
   const coberto = new Uint8Array(texto.length);
   for (const d of decls) {
@@ -365,20 +369,77 @@ function lerAllowlist(raiz) {
   return {entradas, erros};
 }
 
+/** @param {string} raiz @returns {{arquivos: Set<string>, erros: string[]}} */
+function lerModulo(raiz) {
+  const dir = path.join(raiz, ...DIRETORIO_MODULO.split('/'));
+  const arquivoLista = path.join(raiz, ...ARQUIVO_LISTA_MODULO.split('/'));
+  const erros = [];
+  const arquivos = new Set();
+  if (!fs.existsSync(arquivoLista)) {
+    if (fs.existsSync(dir)) {
+      erros.push(`${ARQUIVO_LISTA_MODULO}: arquivo ausente; esperado lista explícita de arquivos do módulo no formato scripts/estado-travado/<arquivo> (um por linha).`);
+    }
+    return {arquivos, erros};
+  }
+  const linhas = fs.readFileSync(arquivoLista, 'utf8').replace(/\r\n/g, '\n').split('\n');
+  const vistos = new Set();
+  for (const [indice, bruta] of linhas.entries()) {
+    const linha = bruta.trim();
+    if (!linha || linha.startsWith('#')) continue;
+    const rotulo = `${ARQUIVO_LISTA_MODULO}:${indice + 1}`;
+    const normal = normalizarCaminho(linha);
+    const valido = /^scripts\/estado-travado\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(normal)
+      && normal !== ARQUIVO_LISTA_MODULO && !normal.endsWith('/MODULO.txt');
+    if (!valido) {
+      erros.push(`${rotulo}: linha inválida "${linha}"; esperado caminho de arquivo do módulo em ${DIRETORIO_MODULO}/ no formato scripts/estado-travado/<arquivo> (um por linha, sem subpasta).`);
+      continue;
+    }
+    if (vistos.has(normal)) {
+      erros.push(`${rotulo}: caminho duplicado "${normal}"; esperado uma linha por arquivo em ${ARQUIVO_LISTA_MODULO}.`);
+      continue;
+    }
+    vistos.add(normal);
+    arquivos.add(normal);
+  }
+  for (const rel of arquivos) {
+    if (!fs.existsSync(path.join(raiz, ...rel.split('/')))) {
+      erros.push(`${rel}: listado em ${ARQUIVO_LISTA_MODULO} mas ausente; recebido ausente; esperado arquivo existente em ${DIRETORIO_MODULO}/.`);
+    }
+  }
+  if (fs.existsSync(dir)) {
+    const encontrados = [];
+    const listar = (atual) => {
+      for (const entrada of fs.readdirSync(atual, {withFileTypes: true})) {
+        const abs = path.join(atual, entrada.name);
+        if (entrada.isDirectory()) listar(abs);
+        else if (entrada.isFile()) encontrados.push(abs);
+      }
+    };
+    listar(dir);
+    for (const abs of encontrados.sort()) {
+      const rel = normalizarCaminho(path.relative(raiz, abs));
+      if (rel === ARQUIVO_LISTA_MODULO || arquivos.has(rel)) continue;
+      erros.push(`${rel}: arquivo no diretório do módulo fora da lista ${ARQUIVO_LISTA_MODULO}; recebido ${rel}; esperado um caminho listado em ${ARQUIVO_LISTA_MODULO} (acrescentar arquivo exige editar explicitamente a lista).`);
+    }
+  }
+  return {arquivos, erros};
+}
+
 /** @param {string} raiz @returns {number} código de saída */
 function executar(raiz) {
   const arquivos = coletarArquivos(raiz);
+  const modulo = lerModulo(raiz);
   const achados = [];
   let declaracoesModulo = 0;
   for (const arquivo of arquivos) {
     const rel = normalizarCaminho(path.relative(raiz, arquivo));
-    const {achados: doArquivo, declaracoes} = varrerArquivo(arquivo, rel);
-    if (rel === MODULO_PERMITIDO) declaracoesModulo = declaracoes;
+    const {achados: doArquivo, declaracoes} = varrerArquivo(arquivo, rel, modulo.arquivos);
+    if (modulo.arquivos.has(rel) || rel === MODULO_ENTRADA) declaracoesModulo += declaracoes;
     achados.push(...doArquivo);
   }
   const {entradas, erros: errosAllowlist} = lerAllowlist(raiz);
   const referencia = lerReferencia(raiz);
-  const erros = [...errosAllowlist, ...referencia.erros, ...conferirTeto(entradas, referencia.chaves),
+  const erros = [...errosAllowlist, ...referencia.erros, ...modulo.erros, ...conferirTeto(entradas, referencia.chaves),
     ...conferirEncolhimento(raiz, [...referencia.chaves])];
   const permitidos = new Map(entradas.map((e) => [chaveDe(e.caminho, e.simbolo), e]));
   const usados = new Set();
@@ -391,17 +452,17 @@ function executar(raiz) {
   const orfas = entradas.filter((e) => !usados.has(chaveDe(e.caminho, e.simbolo)));
   for (const erro of erros) console.error(erro);
   for (const a of foraDaAllowlist) {
-    console.error(`${a.caminho}:${a.linha}: ${a.simbolo} é semente (${a.motivos.join('; ')}) fora de ${MODULO_PERMITIDO}; `
+    console.error(`${a.caminho}:${a.linha}: ${a.simbolo} é semente (${a.motivos.join('; ')}) fora do módulo travado (${ARQUIVO_LISTA_MODULO}); `
       + `mova ao módulo travado ou justifique em ${ARQUIVO_ALLOWLIST} (caminho, símbolo, motivo, dono).`);
   }
   for (const o of orfas) {
     console.error(`${ARQUIVO_ALLOWLIST}: entrada órfã ${o.caminho} ${o.simbolo} (não há semente correspondente fora do módulo); remova ou corrija.`);
   }
   if (foraDaAllowlist.length || orfas.length || erros.length) {
-    console.error(`guarda-sementes: ${foraDaAllowlist.length} semente(s) fora do módulo travado, ${orfas.length} entrada(s) órfã(s), ${erros.length} erro(s) de allowlist.`);
+    console.error(`guarda-sementes: ${foraDaAllowlist.length} semente(s) fora do módulo travado, ${orfas.length} entrada(s) órfã(s), ${erros.length} erro(s) de allowlist/módulo.`);
     return 1;
   }
-  console.log(`guarda-sementes: ok — nenhuma semente fora de ${MODULO_PERMITIDO}; `
+  console.log(`guarda-sementes: ok — nenhuma semente fora de ${MODULO_ENTRADA} nem de ${ARQUIVO_LISTA_MODULO}; `
     + `${entradas.length} entrada(s) na allowlist conferem; ${declaracoesModulo} declarações no módulo travado.`);
   return 0;
 }

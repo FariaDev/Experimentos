@@ -19,6 +19,7 @@ import {
   caminhoBinarioElectron, capturarViaCdp, dimensoesPng,
 } from './captura-cdp.mjs';
 import {argumentosElectronIsolados, criarBaseIsolada} from './isolamento-captura.mjs';
+import {semearRuntimeCapturar153Cdp} from './semente-estado-travado.mjs';
 
 const RAIZ_PORT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const FAKE_OPENCODE = process.env.SUMMA_NATIVO_FAKE_OPENCODE
@@ -40,34 +41,6 @@ function resolverDesk(deskInformado) {
     + 'prepare uma vez: node scripts/preparar-fiel-cdp.mjs --origem <desk> --destino <dir>');
 }
 
-/**
- * Runtime descartável da semente (mesmo formato das fatias B.11:
- * config.json + estado.json com o tema forçado).
- * @param {string} runtime @param {string} tema @returns {string} pasta do curso
- */
-function semearRuntime(runtime, tema) {
-  const pastaCurso = path.join(runtime, 'curso-b1');
-  mkdirSync(pastaCurso, {recursive: true});
-  writeFileSync(path.join(runtime, 'config.json'), `${JSON.stringify({
-    vaultPath: '', runtimePath: runtime, piPath: '', claudePath: '', xournalPath: '',
-    opencodePath: existsSync(FAKE_OPENCODE) ? FAKE_OPENCODE : '',
-    courses: [{id: 'curso-b1', name: 'Cálculo ILucas', path: pastaCurso, color: '#graphite'}],
-    hiddenCourses: [],
-  }, null, 2)}\n`);
-  const temaNome = tema === 'escuro' ? 'dark' : 'light';
-  /* A fiel lê o tema do desk.json (boot-host); sem ele vale o tema do
-     sistema — medido nesta fatia: "claro" saía escuro num Mac em dark. */
-  writeFileSync(path.join(runtime, 'desk.json'), `${JSON.stringify({
-    theme: temaNome, chatWidth: 390, pdfSplit: 0.5, passivityNotice: true,
-    releaseNotesSeen: '1.5.3',
-  }, null, 2)}\n`);
-  writeFileSync(path.join(runtime, 'estado.json'), `${JSON.stringify({
-    theme: temaNome,
-    chatWidth: 390, pdfSplit: 0.5, passivityNotice: true, pdfs: [], releaseNotesSeen: '1.5.3',
-  }, null, 2)}\n`);
-  return pastaCurso;
-}
-
 /** @param {string[]} argv @returns {Promise<number>} */
 async function principal(argv) {
   const argumentos = analisarArgumentosCaptura(argv);
@@ -84,7 +57,7 @@ async function principal(argv) {
   for (const sub of ['home', 'tmp', 'roaming', 'local']) {
     mkdirSync(path.join(base, sub), {recursive: true});
   }
-  semearRuntime(runtime, argumentos.tema);
+  semearRuntimeCapturar153Cdp({raiz: runtime, tema: argumentos.tema, opencodePath: FAKE_OPENCODE});
   const ambiente = ambienteIsoladoCaptura(base);
   Object.assign(ambiente, {
     LEARNING_DESK_RUNTIME: runtime,

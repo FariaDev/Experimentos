@@ -8,11 +8,12 @@
    temas. Cópia própria em /tmp/summa-b11r2-prova/ref153, apagada ao fim
    da fatia. Uso: node scripts/capturar-153-b11r2.mjs <claro|escuro> */
 import {spawn, execFile} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {presetB11r2Fiel} from './semente-estado-travado.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -51,58 +52,6 @@ async function prepararFonte() {
   await execFileP('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], {cwd: FONTE, timeout: 240000});
   await execFileP('node', ['node_modules/electron/install.js'], {cwd: FONTE, timeout: 240000});
   console.log('fonte própria preparada em', FONTE);
-}
-
-/** Semeia o runtime isolado no formato que a 1.5.3 lê de verdade. */
-function semearRuntime() {
-  rmSync(RUNTIME, {recursive: true, force: true});
-  rmSync(HOME_ISO, {recursive: true, force: true});
-  const pastaCurso = path.join(RUNTIME, 'curso-sintetico');
-  mkdirSync(path.join(RUNTIME, 'config'), {recursive: true});
-  mkdirSync(pastaCurso, {recursive: true});
-  const fake = ambiente_fake_path();
-  const config = {
-    vaultPath: RUNTIME, runtimePath: RUNTIME, opencodePath: fake,
-    /* Mesmo nome da matéria sintética do porte, para a fileira conferir. */
-    courses: [{id: 'curso-b1', name: 'Estudo (B.1)', path: pastaCurso}],
-  };
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
-  const conversations = createRequire(path.join(FONTE, 'package.json'))('./src/agents/conversations.cjs');
-  const s1 = conversations.createNativeConversation({runtime: RUNTIME, courseId: 'curso-b1', engine: 'opencode'});
-  const s2 = conversations.createNativeConversation({runtime: RUNTIME, courseId: 'curso-b1', engine: 'opencode'});
-  /** @param {string} arquivo @param {string} preview @param {number} started */
-  const ajustar = (arquivo, preview, started) => {
-    const valor = JSON.parse(readFileSync(arquivo, 'utf8'));
-    valor.preview = preview;
-    valor.started = started;
-    writeFileSync(arquivo, `${JSON.stringify(valor, null, 2)}\n`);
-  };
-  ajustar(s1, 'Como faço fração?', T1);
-  ajustar(s2, 'Treino de equações', T2);
-  /* O rótulo da segunda conversa, na chave do host fiel:
-     [cursoId, caminho relativo ao runtime]. */
-  const crypto = createRequire(path.join(FONTE, 'package.json'))('node:crypto');
-  const rel2 = path.relative(RUNTIME, s2);
-  const chave2 = JSON.stringify(['curso-b1', rel2]);
-  const rotulos = {version: 1, items: {[chave2]: {title: 'Equações — treino', topic: 'Equação', favorite: true}}};
-  writeFileSync(path.join(RUNTIME, 'chat-library.json'), `${JSON.stringify(rotulos, null, 2)}\n`);
-  void crypto;
-  const desk = {
-    courseId: 'curso-b1', session: s1,
-    courseStates: {'curso-b1': {session: s1, sessions: [
-      {path: s1, started: T1, preview: 'Como faço fração?'},
-      {path: s2, started: T2, preview: 'Treino de equações'},
-    ]}},
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    uiLanguage: 'pt-BR',
-    chatWidth: 390, pdfSplit: 0.5,
-    /* Bounds completos iguais aos do porte (1191×763 lógicos). */
-    bounds: {x: 69, y: 49, width: 1191, height: 763},
-    releaseNotesSeen: '1.5.3',
-    pdfs: [],
-  };
-  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
-  return {s1, s2};
 }
 
 /** Envia um comando CDP e devolve o resultado. */
@@ -166,7 +115,11 @@ async function fotografarJanela(pid, destino) {
 await prepararFonte();
 mkdirSync(BASE, {recursive: true});
 mkdirSync(CAPTURAS, {recursive: true});
-semearRuntime();
+presetB11r2Fiel({
+  runtime: RUNTIME, homeIso: HOME_ISO, tema, opencodePath: ambiente_fake_path(),
+  instanteMs: T1, instante2Ms: T2,
+  criarSessao: (opcoes) => createRequire(path.join(FONTE, 'package.json'))('./src/agents/conversations.cjs').createNativeConversation(opcoes),
+});
 const ambiente153 = ambienteIsolado(iso, {});
 mkdirSync(path.join(BASE, 'tmp'), {recursive: true});
 const filho = lancarAppIsolado(iso, BIN_ELECTRON, [
