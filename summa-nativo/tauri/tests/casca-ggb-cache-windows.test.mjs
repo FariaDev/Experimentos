@@ -126,22 +126,29 @@ test('fixture fiel 1.5.3 é cópia byte a byte com o md5 registrado', () => {
 });
 
 test('cache GGB: ids com :, ., espaço, con, separadores e acento têm o mesmo resultado visível da 1.5.3', () => {
+  /** @type {string[]} */
+  const diferencas = [];
   for (const id of IDS) {
     const fiel = rodarSonda('fiel', id);
     const porte = rodarSonda('porte', id);
     console.log(`PROVA_GGB_CACHE_JSON ${JSON.stringify(fiel)}`);
     console.log(`PROVA_GGB_CACHE_JSON ${JSON.stringify(porte)}`);
     const contexto = `id ${JSON.stringify(id)} em ${process.platform}`;
-    assert.equal(porte.gravou, fiel.gravou, `gravação difere da 1.5.3 (${contexto}); porte=${JSON.stringify(porte)}`);
-    assert.equal(porte.releu, fiel.releu, `releitura difere da 1.5.3 (${contexto}); porte=${JSON.stringify(porte)}`);
-    assert.equal(porte.valorLido, fiel.valorLido, `valor lido difere da 1.5.3 (${contexto}); porte=${JSON.stringify(porte)}`);
-    assert.deepEqual(
-      porte.arquivos.map((a) => [a.relativo, a.tamanho]),
-      fiel.arquivos.map((a) => [a.relativo, a.tamanho]),
-      `arquivos criados diferem da 1.5.3 (${contexto})`,
-    );
-    assert.deepEqual(porte.novosForaDoTmp, [], `porte não pode criar nada fora do tmp (${contexto})`);
+    try {
+      assert.equal(porte.gravou, fiel.gravou, `gravação difere da 1.5.3 (${contexto}); porte=${JSON.stringify(porte)}`);
+      assert.equal(porte.releu, fiel.releu, `releitura difere da 1.5.3 (${contexto}); porte=${JSON.stringify(porte)}`);
+      assert.equal(porte.valorLido, fiel.valorLido, `valor lido difere da 1.5.3 (${contexto}); porte=${JSON.stringify(porte)}`);
+      assert.deepEqual(
+        porte.arquivos.map((a) => [a.relativo, a.tamanho]),
+        fiel.arquivos.map((a) => [a.relativo, a.tamanho]),
+        `arquivos criados diferem da 1.5.3 (${contexto})`,
+      );
+      assert.deepEqual(porte.novosForaDoTmp, [], `porte não pode criar nada fora do tmp (${contexto})`);
+    } catch (erro) {
+      diferencas.push(erro instanceof Error ? erro.message : String(erro));
+    }
   }
+  assert.deepEqual(diferencas, [], `divergências com a 1.5.3:\n${diferencas.join('\n')}`);
 });
 
 test('cache GGB: "../x" é fuga da 1.5.3 e fica recusado no porte com recebido e esperado', () => {
