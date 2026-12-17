@@ -555,7 +555,8 @@ export async function publicarInstrucoesTutor({tutorHttp, serverId, texto, regis
  *   idiomaUi?: () => string, idiomaTutor?: () => string,
  *   fatosExportacao?: () => {cursoId: string, cursoNome: string},
  *   capturarDisponivel?: () => boolean,
- *   markerizarHistorico?: (mensagens: any[], sessao: string) => Promise<any[]>}} deps a fiação do shim
+ *   markerizarHistorico?: (mensagens: any[], sessao: string) => Promise<any[]>,
+ *   sincronizarHistoricoLateral?: () => Promise<void>}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
  */
 export function criarMetodosTutor(deps) {
@@ -845,7 +846,15 @@ export function criarMetodosTutor(deps) {
           registrarReal('connect', 'sessão, modelos e medidor pelo OpenCode local');
           await garantirTutor();
           registrarReal('onEvent', 'ouvintes do turno sobre o SSE do OpenCode');
-          return await cargaDaSessao();
+          const carga = await cargaDaSessao();
+          /* `pi-connect` fiel (`tutor-session-ipc.cjs:62-65`): o `get_messages`
+             do lateral é acionado no connect do tutor, com a condição/erro de
+             `service.cjs:294-295`; a leitura do lateral não toca o motor
+             (`sidechat-manager.cjs:499-503`). */
+          if (typeof deps.sincronizarHistoricoLateral === 'function') {
+            await deps.sincronizarHistoricoLateral();
+          }
+          return carga;
         })().finally(() => { connectEmVoo = null; });
       }
       return connectEmVoo;

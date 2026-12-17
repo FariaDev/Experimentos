@@ -472,17 +472,19 @@ export function criarLateral(deps) {
   }
 
   /** Sincroniza o histórico do lateral com o servidor como o `get_messages`
-   *  fiel (`opencode-adapter.cjs:429-431`, `service.cjs:294-295`,
-   *  `sidechat-engine.cjs:87-93`, `opencode-tutor-host.cjs:178-199`): lê
-   *  `GET /api/session/<ses>/message` com `visibleHistory`; falha de
-   *  rede/HTTP ou lista vazia mantém o descritor, como o
-   *  `adapter.history().catch(() => [])` do serviço (`service.cjs:294-295`). */
+   *  fiel (`tutor-session-ipc.cjs:62-65`, `opencode-adapter.cjs:429-431`,
+   *  `service.cjs:294-295`, `sidechat-engine.cjs:87-93`,
+   *  `opencode-tutor-host.cjs:178-199`): lê `GET /api/session/<ses>/message`
+   *  com `visibleHistory`; falha de rede/HTTP vira lista vazia e lista vazia
+   *  ou menor que o descritor mantém o descritor, como
+   *  `const list=await this.adapter.history().catch(()=>[]); if(list.length&&(!this.messages.length||(this.adapter.historyComplete!==false&&list.length>=this.messages.length))){this.messages=list;this._saveMessages();}`
+   *  (`service.cjs:294-295`). */
   async function sincronizarHistoricoDoLateral(entrada) {
     const descritor = entrada.descriptor;
     if (descritor.legado === true || descritor.engine !== 'opencode') return;
     const serverId = String(descritor.nativeSessionId || '');
     if (!serverId) return;
-    const lista = await lerHistoricoVisivelTutor(deps.tutorHttp, serverId, String(entrada.promptLateral || ''));
+    const lista = await lerHistoricoVisivelTutor(deps.tutorHttp, serverId, String(entrada.promptLateral || '')).catch(() => []);
     const atuais = Array.isArray(descritor.messages) ? descritor.messages : [];
     if (!lista.length || (atuais.length && lista.length < atuais.length)) return;
     descritor.messages = lista;
@@ -1070,9 +1072,7 @@ export function criarLateral(deps) {
         return deps.stubNomeado('sidechatRead')(input);
       }
       deps.registrarReal('sidechatRead', 'leitura do lateral sem tocar o motor');
-      const entrada = await resolverEntrada(input);
-      await sincronizarHistoricoDoLateral(entrada);
-      return payloadPara(entrada);
+      return payloadPara(await resolverEntrada(input));
     },
     sidechatPrompt: async (input = {}) => {
       if (!deps.tutorLigado()) {
@@ -1281,6 +1281,15 @@ export function criarLateral(deps) {
     temSessao: (/** @type {unknown} */ id) => typeof id === 'string' && entradas.has(id),
     tradutorOcupado: () => tradutorLateral.ocupado(),
     fecharSse: () => tradutorLateral.fecharSse(),
+    /* O `get_messages` fiel chamado no `pi-connect` (`tutor-session-ipc.cjs:62-65`):
+       o connect do tutor sincroniza o histórico dos laterais abertos com o
+       servidor, com a condição/erro de `service.cjs:294-295`. A leitura do
+       lateral (`sidechat-manager.cjs:499-503`) segue sem tocar no motor. */
+    sincronizarHistoricoNoConnect: async () => {
+      for (const entrada of [...entradas.values()]) {
+        await sincronizarHistoricoDoLateral(entrada);
+      }
+    },
   };
 }
 

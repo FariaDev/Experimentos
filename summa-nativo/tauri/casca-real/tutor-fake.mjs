@@ -956,9 +956,39 @@ export function historicoVisivelDoPayload(payload, prompt = '') {
   return visibleHistory(converterHistoricoTutor(payload), prompt);
 }
 
+/* Teto de páginas do `allMessages` fiel (`opencode-history.cjs:143,158`):
+   evita laço se o servidor repetir o cursor. */
+const HISTORY_MAX_PAGES = 200;
+
+/**
+ * A lista de mensagens da resposta (`{data}` ou lista crua), como o
+ * `messageList` fiel (`opencode-history.cjs:17-22`).
+ * @param {unknown} payload
+ * @returns {unknown[]}
+ */
+function listaDeMensagensDoHistorico(payload) {
+  if (Array.isArray(payload)) return payload;
+  return ehObjeto(payload) && Array.isArray(payload.data) ? payload.data : [];
+}
+
+/**
+ * O `cursor.next` da resposta, ou `''` quando acabou, como o `nextCursor`
+ * fiel (`opencode-history.cjs:30-34`).
+ * @param {unknown} payload
+ * @returns {string}
+ */
+function proximoCursorDoHistorico(payload) {
+  const cursor = ehObjeto(payload) ? payload.cursor : null;
+  const proximo = ehObjeto(cursor) ? cursor.next : null;
+  return typeof proximo === 'string' ? proximo : '';
+}
+
 /**
  * Lê o histórico do servidor pela rota da fiel (`opencode-adapter.cjs:429-431`)
- * já com `visibleHistory`; falha de rede/HTTP vira lista vazia, como o
+ * já com `visibleHistory`; percorre todas as páginas pelo `cursor.next`, como
+ * o `allMessages` fiel (`opencode-history.cjs:143,154-167`): primeira página
+ * com `order=asc`, seguintes com `cursor`, parando em resposta não-ok, cursor
+ * vazio ou no teto de 200 páginas. Falha de rede vira lista vazia, como o
  * `adapter.history().catch(() => [])` do serviço (`service.cjs:294-295`).
  * @param {(metodo: string, rota: string, corpo?: unknown) => Promise<any>} tutorHttp
  * @param {string} serverId
@@ -966,7 +996,20 @@ export function historicoVisivelDoPayload(payload, prompt = '') {
  * @returns {Promise<Array<Record<string, unknown>>>}
  */
 export async function lerHistoricoVisivelTutor(tutorHttp, serverId, prompt = '') {
-  const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?limit=100`).catch(() => null);
-  if (!resposta || resposta.status !== 200) return [];
-  return historicoVisivelDoPayload(resposta.payload, prompt);
+  /** @type {unknown[]} */
+  const itens = [];
+  let consulta = 'order=asc';
+  try {
+    for (let pagina = 0; pagina < HISTORY_MAX_PAGES; pagina += 1) {
+      const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?${consulta}`);
+      if (!resposta || resposta.status !== 200) break;
+      itens.push(...listaDeMensagensDoHistorico(resposta.payload));
+      const proximo = proximoCursorDoHistorico(resposta.payload);
+      if (!proximo) break;
+      consulta = `cursor=${encodeURIComponent(proximo)}`;
+    }
+  } catch {
+    return [];
+  }
+  return historicoVisivelDoPayload(itens, prompt);
 }

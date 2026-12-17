@@ -15,6 +15,7 @@ import path from 'node:path';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {instrucoesCompletasTutor, montarInstrucoesTutor} from '../casca-real/instrucoes-tutor.mjs';
+import {lerHistoricoVisivelTutor} from '../casca-real/tutor-fake.mjs';
 
 const PROMPT_LATERAL_FIEL = 'Este chat lateral só lê e busca nos PDFs, lista materiais, calcula e mostra quiz/perguntas com mesa_quiz/mesa_perguntar: não mostra quadro nem figura.';
 const ABERTURA_PROMPT = 'Você é o tutor da Summa:';
@@ -73,6 +74,8 @@ let limiteInstrucoesBytes = 0;
 let ocultarMaxBytesNo413 = false;
 /** @type {Map<string, Array<Record<string, any>>>} histórico que o serve fake devolve em GET /message */
 const mensagensPorSessao = new Map();
+/** @type {Map<string, number>} tamanho da página de GET /message por sessão (sem entrada = página única) */
+const tamanhoPaginaPorSessao = new Map();
 /** @type {Set<string>} sessões cujo GET /message responde 500 (falha de leitura) */
 const falharMensagensPorSessao = new Set();
 /** @type {Array<[string, string]>} entradas antigas semeadas na próxima sessão criada */
@@ -85,10 +88,11 @@ const entradasDaSessao = (sessao) => {
   return /** @type {Map<string, string>} */ (instrucoesPorSessao.get(sessao));
 };
 
-/** @param {string} rota @returns {{caminho: string, pasta: string}} */
+/** @param {string} rota @returns {{caminho: string, pasta: string, consulta: URLSearchParams}} */
 function partesDaRota(rota) {
   const [caminho, consulta = ''] = String(rota || '').split('?');
-  return {caminho, pasta: new URLSearchParams(consulta).get('location[directory]') || ''};
+  const parametros = new URLSearchParams(consulta);
+  return {caminho, pasta: parametros.get('location[directory]') || '', consulta: parametros};
 }
 
 /** @param {string} metodo @param {string} rota @param {string | null} corpoTexto */
@@ -151,7 +155,14 @@ function tutorHttpFake(metodo, rota, corpoTexto) {
     if (metodo === 'GET' && cauda === '') return {status: 200, payload: {data: {id}}};
     if (metodo === 'GET' && cauda === '/message') {
       if (falharMensagensPorSessao.has(id)) return {status: 500, payload: null};
-      return {status: 200, payload: {data: mensagensPorSessao.get(id) || []}};
+      const todas = mensagensPorSessao.get(id) || [];
+      const tamanho = tamanhoPaginaPorSessao.get(id) || 0;
+      if (!tamanho) return {status: 200, payload: {data: todas}};
+      const cursor = partesDaRota(rota).consulta.get('cursor') || '';
+      const inicio = cursor ? Number(cursor.replace(/^p/, '')) || 0 : 0;
+      const pagina = todas.slice(inicio, inicio + tamanho);
+      const proximo = inicio + tamanho < todas.length ? `p${inicio + tamanho}` : '';
+      return {status: 200, payload: {data: pagina, ...(proximo ? {cursor: {next: proximo}} : {})}};
     }
     if (metodo === 'POST' && cauda === '/prompt') {
       return {status: 200, payload: {data: {type: 'user', id: String(corpo?.id || 'msg_u1'), sessionID: id}}};
@@ -548,7 +559,54 @@ test('leitura da conversa principal aplica visibleHistory fiel e lê prefixo ant
   }
 });
 
-test('leitura do lateral vem do servidor com visibleHistory e mantém o descritor em falha (opencode-adapter.cjs:429-431; service.cjs:294-295; sidechat-engine.cjs:87-93; opencode-tutor-host.cjs:178-199)', async () => {
+test('lerHistoricoVisivelTutor lê todas as páginas pelo cursor como allMessages (opencode-history.cjs:17-34,143,154-167; opencode-adapter.cjs:429-431)', async () => {
+  const carga0 = await desk.connect('paginacao-principal');
+  const loja = JSON.parse(estudo.get('tutor-sessoes.json') || '{}');
+  const sessao = loja.sessions.find((/** @type {any} */ s) => s.path === carga0.session);
+  const ses = String(sessao.nativeSessionId);
+  mensagensPorSessao.set(ses, [
+    {id: 'msg_pg1', type: 'user', text: 'fala 1'},
+    {id: 'msg_pg2', type: 'assistant', content: [{type: 'text', text: 'fala 2'}]},
+    {id: 'msg_pg3', type: 'user', text: 'fala 3'},
+  ]);
+  tamanhoPaginaPorSessao.set(ses, 2);
+  try {
+    const antes = chamadasTutor.length;
+    const carga = await desk.connect('paginacao-principal');
+    const pedidos = chamadasTutor.slice(antes).filter((c) => c.metodo === 'GET' && partesDaRota(c.rota).caminho === `/api/session/${ses}/message`);
+    assert.equal(pedidos.length, 2, 'duas páginas: segue cursor.next até acabar (opencode-history.cjs:158-165)');
+    const primeira = partesDaRota(pedidos[0].rota).consulta;
+    const segunda = partesDaRota(pedidos[1].rota).consulta;
+    assert.equal(primeira.get('order'), 'asc', 'primeira página com order=asc (opencode-history.cjs:157)');
+    assert.equal(primeira.get('cursor'), null, 'primeira página sem cursor (opencode-history.cjs:157)');
+    assert.equal(segunda.get('cursor'), 'p2', 'página seguinte com cursor=next (opencode-history.cjs:162-164)');
+    assert.deepEqual(carga.messages.map((/** @type {any} */ m) => m.content?.[0]?.text),
+      ['fala 1', 'fala 2', 'fala 3'], 'todas as páginas entram no histórico (opencode-adapter.cjs:429-431)');
+  } finally {
+    mensagensPorSessao.delete(ses);
+    tamanhoPaginaPorSessao.delete(ses);
+  }
+});
+
+test('lerHistoricoVisivelTutor para no teto HISTORY_MAX_PAGES=200 com cursor repetido e em resposta não-ok (opencode-history.cjs:143,158-160)', async () => {
+  let pedidos = 0;
+  const lidas = await lerHistoricoVisivelTutor(async () => {
+    pedidos += 1;
+    return {status: 200, payload: {data: [], cursor: {next: 'mesmo-cursor'}}};
+  }, 'ses_cursor_repetido');
+  assert.equal(pedidos, 200, 'teto de 200 páginas evita laço se o servidor repetir o cursor (opencode-history.cjs:143,158)');
+  assert.deepEqual(lidas, []);
+
+  let tentativas = 0;
+  const erro = await lerHistoricoVisivelTutor(async () => {
+    tentativas += 1;
+    return {status: 500, payload: null};
+  }, 'ses_erro_http');
+  assert.equal(tentativas, 1, 'resposta não-ok para a leitura, como if (!response.ok) break (opencode-history.cjs:160)');
+  assert.deepEqual(erro, []);
+});
+
+test('connect do tutor aciona o get_messages do lateral como o pi-connect; a leitura não toca o servidor (tutor-session-ipc.cjs:62-65; service.cjs:294-295; opencode-adapter.cjs:429-431; sidechat-manager.cjs:499-503)', async () => {
   await desk.connect('leitura-lateral-servidor');
   const envelope = '[Contexto do chat lateral]\n- conversa principal: x\n[Fim do contexto do chat lateral]\n\n';
   const marca = (/** @type {string} */ prompt) => `${MARCA_PROMPT_ABRE}\n${prompt}\n${MARCA_PROMPT_FECHA}\n\n`;
@@ -565,15 +623,28 @@ test('leitura do lateral vem do servidor com visibleHistory e mantém o descrito
     {id: 'msg_l3', type: 'assistant', content: [{type: 'text', text: 'resposta do servidor'}]},
   ]);
   try {
-    const antes = chamadasTutor.length;
+    const antesConnect = chamadasTutor.length;
+    await desk.connect('leitura-lateral-servidor');
+    assert.ok(chamadasTutor.slice(antesConnect).some((c) => c.metodo === 'GET' && partesDaRota(c.rota).caminho === `/api/session/${ses}/message`),
+      'o get_messages do lateral é acionado no connect, equivalente ao pi-connect (tutor-session-ipc.cjs:62-65; service.cjs:294-295)');
+    const antesLeitura = chamadasTutor.length;
     const lida = await desk.sidechatRead({id});
-    assert.ok(chamadasTutor.slice(antes).some((c) => c.metodo === 'GET' && partesDaRota(c.rota).caminho === `/api/session/${ses}/message`),
-      'a leitura do lateral busca GET /api/session/<ses>/message como a fiel (opencode-adapter.cjs:429-431)');
+    assert.equal(chamadasTutor.slice(antesLeitura).some((c) => c.metodo === 'GET' && partesDaRota(c.rota).caminho === `/api/session/${ses}/message`), false,
+      'a leitura do lateral não toca o motor/servidor (sidechat-manager.cjs:499-503)');
     assert.deepEqual(lida.messages.map((/** @type {any} */ m) => m.content?.[0]?.text),
       ['fala marcada do servidor', 'fala antiga do servidor', 'resposta do servidor'],
       'visibleHistory fiel (tutor-prompt-text.mjs:102-129) e displayUserText depois; a mensagem local antiga sai');
     assert.equal(JSON.stringify(descritorLateral(id).messages).includes('mensagem local antiga'), false,
       'o descritor foi ressincronizado com o histórico do servidor (service.cjs:295)');
+
+    /* Mesma condição de service.cjs:295: lista menor que o descritor não troca. */
+    mensagensPorSessao.set(ses, [{id: 'msg_l4', type: 'user', text: 'só uma do servidor'}]);
+    const antesMenor = chamadasTutor.length;
+    await desk.connect('leitura-lateral-servidor');
+    assert.ok(chamadasTutor.slice(antesMenor).some((c) => c.metodo === 'GET' && partesDaRota(c.rota).caminho === `/api/session/${ses}/message`),
+      'o connect tenta a leitura mesmo quando o servidor tem menos');
+    assert.equal(JSON.stringify(descritorLateral(id).messages).includes('fala marcada do servidor'), true,
+      'lista menor que a guardada mantém o descritor, como list.length >= this.messages.length (service.cjs:295)');
   } finally {
     mensagensPorSessao.delete(ses);
   }
@@ -588,9 +659,10 @@ test('leitura do lateral vem do servidor com visibleHistory e mantém o descrito
   falharMensagensPorSessao.add(sesFalha);
   try {
     const antesFalha = chamadasTutor.length;
-    const lida = await desk.sidechatRead({id: idFalha});
+    await desk.connect('leitura-lateral-servidor');
     assert.ok(chamadasTutor.slice(antesFalha).some((c) => c.metodo === 'GET' && partesDaRota(c.rota).caminho === `/api/session/${sesFalha}/message`),
-      'tenta a leitura do servidor antes de manter o descritor');
+      'tenta a leitura do servidor no connect antes de manter o descritor');
+    const lida = await desk.sidechatRead({id: idFalha});
     assert.deepEqual(lida.messages.map((/** @type {any} */ m) => m.content?.[0]?.text), ['fala local preservada', 'resposta sintética'],
       'falha HTTP/lista vazia mantém o descritor, como adapter.history().catch(() => []) (service.cjs:294-295)');
   } finally {

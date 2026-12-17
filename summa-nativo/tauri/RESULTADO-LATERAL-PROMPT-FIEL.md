@@ -382,3 +382,116 @@ não foram tocados (o fake de estudo dos testes é memória).
 Linha datada (17/12/2026): residual concluído; vermelho foco 12/9/3; verde foco 12/12/0 e
 relacionados 66/66/0; gates `npm test` 1042/9/1039/0/0/3, `check` 397, `verify:fidelidade` 673,
 gerador 2× com 2ª "shim inalterado"; commit local sem push; árvore limpa.
+
+## Cursor 17/12
+
+Worktree `/Volumes/Hd 1tb/summa-slices/fix-pastas-2`, branch `t3/lateral-prompt-fiel`, base
+`085834f0`. Fecham as duas lacunas restantes do Residual 17/12: `lerHistoricoVisivelTutor` passa
+a percorrer todas as páginas pelo `cursor.next` como `allMessages`, e a sincronização do histórico
+do lateral sai do `sidechatRead` e vai para o connect do tutor (ponto equivalente ao `pi-connect`
+da fiel), com a condição e o erro de `service.cjs:294-295`. Sem build, app, fiel ou `opencode
+serve` real; serve fake em memória; sem Rust, dados reais, subagentes, `git stash`, push ou
+trailer; `casca-real/src`, `ESTADO.md`, `PARIDADE.md`, `scripts/semente-*`,
+`scripts/estado-travado/`, `estudo/tutor-sessoes.json` e `activities.json` não foram tocados (o
+fake de estudo dos testes é memória). `node_modules` por symlink não reinstalado.
+
+### Citações da fiel 1.5.3 (`~/Developer/summa/desk`, só leitura)
+
+| Ponto | Fiel |
+|---|---|
+| Paginação `allMessages` | `src/agents/opencode-history.cjs:143` `const HISTORY_MAX_PAGES = 200;`; `:154-167` `allMessages`: `let query = {order: 'asc'}` (`:157`), `request('GET', route, {query})` (`:159`), `if (!response.ok) break;` (`:160`), `items.push(...messageList(response.payload))` (`:161`), `nextCursor` (`:162`), `if (!next) break;` (`:163`), `query = {cursor: next};` (`:164`), teto de 200 páginas no `for` (`:158`). `messageList` `:17-22` (`Array` ou `payload.data`); `nextCursor` `:30-34` (`payload.cursor.next` string, senão `''`). |
+| Leitura do histórico | `src/agents/opencode-adapter.cjs:429-431` `history()` = `visibleHistory(normalizeHistory(await allMessages(this.http().request, this.route('/message'))), this.tutorPrompt())`; `src/agents/service.cjs:294-295` `get_messages`: `const list=await this.adapter.history().catch(()=>[]); if(list.length&&(!this.messages.length||(this.adapter.historyComplete!==false&&list.length>=this.messages.length))){this.messages=list;this._saveMessages();} return {messages:this.markedMessages()};`. |
+| `get_messages` no `pi-connect` | `tutor-session-ipc.cjs:46` `registrar.handle('pi-connect', ...)`; `:56` `b=await connect();`; `:62-69` `Promise.all` com `:64` `step(b.request('get_messages'))`. O `b` é a ponte principal; o serviço do lateral nasce em `sidechat-engine.cjs:87-93` + `opencode-tutor-host.cjs:178-212` (`connectSide`) e compartilha o mesmo `service.cjs:294-295`. `sidechat-manager.cjs:499-503` `read()` só resolve/ativa e devolve o payload, sem tocar no motor. No porte, o `connect` equivalente ao `pi-connect` é `apoio-shim.mjs:839-860` (comentário `shim-boot.mjs:5351-5354`: "Connect como o `pi-connect` fiel"). |
+
+### O que mudou
+
+- `casca-real/tutor-fake.mjs`: `HISTORY_MAX_PAGES = 200` (`:961`), `listaDeMensagensDoHistorico`
+  (`:969`, espelho de `messageList` `opencode-history.cjs:17-22`), `proximoCursorDoHistorico`
+  (`:980`, espelho de `nextCursor` `:30-34`); `lerHistoricoVisivelTutor` (`:998-1015`) agora
+  acumula todas as páginas: primeira consulta `?order=asc` (`:1001`), seguintes `?cursor=<next>`
+  (`:1009`), para em status ≠ 200 (`:1005`), cursor vazio (`:1008`) ou 200 páginas (`:1003`);
+  erro de rede vira `[]` como `adapter.history().catch(() => [])` (`service.cjs:294-295`), e
+  `historicoVisivelDoPayload` é aplicado à lista acumulada (`:1014`).
+- `casca-real/sidechat-shim.mjs`: `sincronizarHistoricoDoLateral` (`:482-492`) ganha o
+  `.catch(() => [])` explícito e mantém a condição fiel de `service.cjs:295` (`lista` vazia ou
+  menor que `descritor.messages` não troca; senão troca e salva); `sidechatRead` (`:1061-1075`)
+  volta a ser leitura pura, sem tocar no motor (`sidechat-manager.cjs:499-503`); novo
+  `sincronizarHistoricoNoConnect` (`:1288-1292`) sincroniza os laterais abertos (`entradas`)
+  quando o connect do tutor roda.
+- `casca-real/apoio-shim.mjs`: nova dep opcional `sincronizarHistoricoLateral` (`:559`), chamada
+  dentro do voo compartilhado de `connect` depois de `cargaDaSessao` (`:854-856`), com a citação
+  de `tutor-session-ipc.cjs:62-65`/`service.cjs:294-295`.
+- `casca-real/shim-boot.mjs`: liga `sincronizarHistoricoLateral: () => lateral.sincronizarHistoricoNoConnect()`
+  (`:4658`) ao `criarMetodosTutor`.
+- `tests/casca-lateral-prompt-fiel.test.mjs`: o serve fake ganhou paginação por sessão
+  (`tamanhoPaginaPorSessao`, `:78`, handler `/message` em `:156-166`, cursor `p2`/`p4`… e
+  `cursor: {next}`); `partesDaRota` expõe `consulta` (`:91-96`). Testes novos/atualizados:
+  - `:562` `lerHistoricoVisivelTutor lê todas as páginas pelo cursor como allMessages`: 3
+    mensagens em 2 páginas, primeira com `order=asc` sem cursor, segunda com `cursor=p2`, as 3
+    na carga de `desk.connect` (`opencode-history.cjs:157-164`; `opencode-adapter.cjs:429-431`).
+  - `:591` `lerHistoricoVisivelTutor para no teto HISTORY_MAX_PAGES=200 ...`: cursor repetido
+    para em 200 pedidos (`opencode-history.cjs:143,158`) e status 500 para na primeira
+    (`:160`).
+  - `:609` `connect do tutor aciona o get_messages do lateral como o pi-connect; a leitura não
+    toca o servidor`: `desk.connect` faz `GET /api/session/<ses>/message` do lateral com
+    `visibleHistory` e ressincroniza o descritor; `desk.sidechatRead` não faz `GET`; lista menor
+    que a guardada mantém o descritor (`service.cjs:295`); HTTP 500 no connect mantém o
+    descritor local (`service.cjs:294-295`).
+- `casca.html`: regenerado pelo gerador (2×; ver gates).
+
+### Vermelho → verde (saídas reais)
+
+- Vermelho (produto da base `085834f0` restaurado temporariamente por cópia em `$TMPDIR` +
+  `git checkout --` nos 4 arquivos de produto, sem stash; testes finais mantidos; cópias
+  restauradas depois):
+  - `node --test tests/casca-lateral-prompt-fiel.test.mjs` → `ℹ tests 14`, `pass 11`, `fail 3`
+    (`capturas-lateral-prompt-fiel/cursor-vermelho-foco.txt`); falharam os 3 testes de cursor
+    (paginação em 2 páginas, teto 200/não-ok, connect acionando o `get_messages` do lateral).
+- Verde:
+  - `node --test tests/casca-lateral-prompt-fiel.test.mjs` → `ℹ tests 14`, `pass 14`, `fail 0`
+    (`capturas-lateral-prompt-fiel/cursor-verde-foco.txt`).
+  - 8 arquivos relacionados (`casca-mcp-tinta-pasta-fiel`, `casca-b11-fatia5`,
+    `casca-descritor-conversa-fiel`, `casca-pasta-por-conversa`,
+    `casca-retomada-sidechat-legado`, `casca-tutor-b11`, `casca-b11-fatia10`,
+    `casca-b11-r10`) → `ℹ tests 66`, `pass 66`, `fail 0`
+    (`capturas-lateral-prompt-fiel/cursor-verde-relacionados.txt`).
+
+### Gates
+
+- Gerador 2× (rodada final): 1ª `gerar-shim-casca: CSP
+  sha256-1+30epqB7VgM+9Muym+oLX5RXLf49o/Jf2EyLziC0iQ= ->
+  sha256-ay+a2PDfmXAqrFbP9WZUV5i02x5hYHvL6Q7K7gLwo38= (3 ocorrências)`
+  (`capturas-lateral-prompt-fiel/cursor-gerador-1.txt`); 2ª `gerar-shim-casca: shim inalterado
+  (sha256-ay+a2PDfmXAqrFbP9WZUV5i02x5hYHvL6Q7K7gLwo38=)` (`cursor-gerador-2.txt`);
+  `shasum -a 256 casca.html` = `ed67b1d0fae1217c28dbf0cf16ff963742ca96eacad359fae38e1cfd75ca3ae9`
+  (`cursor-gerador-sha256.txt`).
+- `npm test` (bash): `ℹ tests 1044`, `suites 9`, `pass 1041`, `fail 0`, `cancelled 0`,
+  `skipped 3`, duração 41451.494333 ms (`capturas-lateral-prompt-fiel/cursor-npm-test-full.txt`;
+  +2 testes sobre os 1042/1039/0/3 da base).
+- `npm run check`: `check: sintaxe ok em 397 arquivos.`
+  (`capturas-lateral-prompt-fiel/cursor-check.txt`).
+- `npm run verify:fidelidade`: `verify:fidelidade: ok — 673 arquivos conferem com desk/src v1.5.3
+  (nenhum byte divergiu).` (`capturas-lateral-prompt-fiel/cursor-fidelidade.txt`).
+- Rust: nenhum arquivo de `src-tauri/src` alterado; nenhum `cargo test`/build/app rodado; sem
+  processos ou diretórios temporários deixados para trás.
+
+### Lacunas
+
+1. **Sem build, app, fiel ou `opencode serve` real (pedido):** a prova é Node com o shim-boot
+   real e serve fake em memória; nenhuma captura nova.
+2. **O `get_messages` da fiel é do `pi-connect` da ponte principal:** em 1.5.3 a única chamada de
+   `get_messages` está em `tutor-session-ipc.cjs:64` (`b` = ponte principal); `sidechat-manager.read`
+   (`sidechat-manager.cjs:499-503`) não toca no motor e o serviço do lateral
+   (`connectSide`) não chama `get_messages`. O porte mantém, por pedido, a leitura do lateral no
+   servidor e agora a aciona no `desk.connect` (`apoio-shim.mjs:854-856`), o ponto equivalente ao
+   `pi-connect` (`shim-boot.mjs:5351-5354`), apenas para laterais abertos nesta execução
+   (`entradas`); lateral só em disco (nunca aberto) segue lido do descritor.
+3. **`exportChat` ainda lê `?limit=100` direto:** `apoio-shim.mjs:1132` mantém a chamada própria
+   de `exportChat` fora de `lerHistoricoVisivelTutor` (fora do pedido); as leituras de connect,
+   openSession, `historicoPrincipal` do lateral e `retryLastTurn` passam pelo laço paginado.
+4. **Fora do escopo:** os demais itens das seções anteriores; `node_modules` por symlink não
+   reinstalado.
+
+Linha datada (17/12/2026): cursor concluído; vermelho foco 14/11/3; verde foco 14/14/0 e
+relacionados 66/66/0; gates `npm test` 1044/9/1041/0/0/3, `check` 397, `verify:fidelidade` 673,
+gerador 2× com 2ª "shim inalterado"; commit local sem push; árvore limpa.

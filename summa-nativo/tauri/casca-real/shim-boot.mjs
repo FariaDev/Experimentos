@@ -4653,6 +4653,9 @@ const deskReal = {
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
        `history-media.json` no Rust, como o `markerize` fiel do connect. */
     markerizarHistorico,
+    /* O `get_messages` do lateral no `pi-connect` fiel (`tutor-session-ipc.cjs:64`):
+       o connect do tutor sincroniza o histórico do lateral com o servidor. */
+    sincronizarHistoricoLateral: () => lateral.sincronizarHistoricoNoConnect(),
     /* R10: a loja de sessões (`tutor-sessoes.json`) conta falha/sucesso no
        mesmo watchdog do save principal. */
     registrarFalhaGravacao, registrarGravacaoOk,

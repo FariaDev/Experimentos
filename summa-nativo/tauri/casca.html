@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1+30epqB7VgM+9Muym+oLX5RXLf49o/Jf2EyLziC0iQ=' 'wasm-unsafe-eval' 'sha256-1+30epqB7VgM+9Muym+oLX5RXLf49o/Jf2EyLziC0iQ=' 'sha256-1+30epqB7VgM+9Muym+oLX5RXLf49o/Jf2EyLziC0iQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ay+a2PDfmXAqrFbP9WZUV5i02x5hYHvL6Q7K7gLwo38=' 'wasm-unsafe-eval' 'sha256-ay+a2PDfmXAqrFbP9WZUV5i02x5hYHvL6Q7K7gLwo38=' 'sha256-ay+a2PDfmXAqrFbP9WZUV5i02x5hYHvL6Q7K7gLwo38='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -3914,9 +3914,39 @@ function historicoVisivelDoPayload(payload, prompt = '') {
   return visibleHistory(converterHistoricoTutor(payload), prompt);
 }
 
+/* Teto de páginas do `allMessages` fiel (`opencode-history.cjs:143,158`):
+   evita laço se o servidor repetir o cursor. */
+const HISTORY_MAX_PAGES = 200;
+
+/**
+ * A lista de mensagens da resposta (`{data}` ou lista crua), como o
+ * `messageList` fiel (`opencode-history.cjs:17-22`).
+ * @param {unknown} payload
+ * @returns {unknown[]}
+ */
+function listaDeMensagensDoHistorico(payload) {
+  if (Array.isArray(payload)) return payload;
+  return ehObjeto(payload) && Array.isArray(payload.data) ? payload.data : [];
+}
+
+/**
+ * O `cursor.next` da resposta, ou `''` quando acabou, como o `nextCursor`
+ * fiel (`opencode-history.cjs:30-34`).
+ * @param {unknown} payload
+ * @returns {string}
+ */
+function proximoCursorDoHistorico(payload) {
+  const cursor = ehObjeto(payload) ? payload.cursor : null;
+  const proximo = ehObjeto(cursor) ? cursor.next : null;
+  return typeof proximo === 'string' ? proximo : '';
+}
+
 /**
  * Lê o histórico do servidor pela rota da fiel (`opencode-adapter.cjs:429-431`)
- * já com `visibleHistory`; falha de rede/HTTP vira lista vazia, como o
+ * já com `visibleHistory`; percorre todas as páginas pelo `cursor.next`, como
+ * o `allMessages` fiel (`opencode-history.cjs:143,154-167`): primeira página
+ * com `order=asc`, seguintes com `cursor`, parando em resposta não-ok, cursor
+ * vazio ou no teto de 200 páginas. Falha de rede vira lista vazia, como o
  * `adapter.history().catch(() => [])` do serviço (`service.cjs:294-295`).
  * @param {(metodo: string, rota: string, corpo?: unknown) => Promise<any>} tutorHttp
  * @param {string} serverId
@@ -3924,9 +3954,22 @@ function historicoVisivelDoPayload(payload, prompt = '') {
  * @returns {Promise<Array<Record<string, unknown>>>}
  */
 async function lerHistoricoVisivelTutor(tutorHttp, serverId, prompt = '') {
-  const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?limit=100`).catch(() => null);
-  if (!resposta || resposta.status !== 200) return [];
-  return historicoVisivelDoPayload(resposta.payload, prompt);
+  /** @type {unknown[]} */
+  const itens = [];
+  let consulta = 'order=asc';
+  try {
+    for (let pagina = 0; pagina < HISTORY_MAX_PAGES; pagina += 1) {
+      const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?${consulta}`);
+      if (!resposta || resposta.status !== 200) break;
+      itens.push(...listaDeMensagensDoHistorico(resposta.payload));
+      const proximo = proximoCursorDoHistorico(resposta.payload);
+      if (!proximo) break;
+      consulta = `cursor=${encodeURIComponent(proximo)}`;
+    }
+  } catch {
+    return [];
+  }
+  return historicoVisivelDoPayload(itens, prompt);
 }
 
 /* MCP `mesa` por pasta de conversa (fiel 1.5.3): o registro é da pasta
@@ -16898,17 +16941,19 @@ function criarLateral(deps) {
   }
 
   /** Sincroniza o histórico do lateral com o servidor como o `get_messages`
-   *  fiel (`opencode-adapter.cjs:429-431`, `service.cjs:294-295`,
-   *  `sidechat-engine.cjs:87-93`, `opencode-tutor-host.cjs:178-199`): lê
-   *  `GET /api/session/<ses>/message` com `visibleHistory`; falha de
-   *  rede/HTTP ou lista vazia mantém o descritor, como o
-   *  `adapter.history().catch(() => [])` do serviço (`service.cjs:294-295`). */
+   *  fiel (`tutor-session-ipc.cjs:62-65`, `opencode-adapter.cjs:429-431`,
+   *  `service.cjs:294-295`, `sidechat-engine.cjs:87-93`,
+   *  `opencode-tutor-host.cjs:178-199`): lê `GET /api/session/<ses>/message`
+   *  com `visibleHistory`; falha de rede/HTTP vira lista vazia e lista vazia
+   *  ou menor que o descritor mantém o descritor, como
+   *  `const list=await this.adapter.history().catch(()=>[]); if(list.length&&(!this.messages.length||(this.adapter.historyComplete!==false&&list.length>=this.messages.length))){this.messages=list;this._saveMessages();}`
+   *  (`service.cjs:294-295`). */
   async function sincronizarHistoricoDoLateral(entrada) {
     const descritor = entrada.descriptor;
     if (descritor.legado === true || descritor.engine !== 'opencode') return;
     const serverId = String(descritor.nativeSessionId || '');
     if (!serverId) return;
-    const lista = await lerHistoricoVisivelTutor(deps.tutorHttp, serverId, String(entrada.promptLateral || ''));
+    const lista = await lerHistoricoVisivelTutor(deps.tutorHttp, serverId, String(entrada.promptLateral || '')).catch(() => []);
     const atuais = Array.isArray(descritor.messages) ? descritor.messages : [];
     if (!lista.length || (atuais.length && lista.length < atuais.length)) return;
     descritor.messages = lista;
@@ -17496,9 +17541,7 @@ function criarLateral(deps) {
         return deps.stubNomeado('sidechatRead')(input);
       }
       deps.registrarReal('sidechatRead', 'leitura do lateral sem tocar o motor');
-      const entrada = await resolverEntrada(input);
-      await sincronizarHistoricoDoLateral(entrada);
-      return payloadPara(entrada);
+      return payloadPara(await resolverEntrada(input));
     },
     sidechatPrompt: async (input = {}) => {
       if (!deps.tutorLigado()) {
@@ -17707,6 +17750,15 @@ function criarLateral(deps) {
     temSessao: (/** @type {unknown} */ id) => typeof id === 'string' && entradas.has(id),
     tradutorOcupado: () => tradutorLateral.ocupado(),
     fecharSse: () => tradutorLateral.fecharSse(),
+    /* O `get_messages` fiel chamado no `pi-connect` (`tutor-session-ipc.cjs:62-65`):
+       o connect do tutor sincroniza o histórico dos laterais abertos com o
+       servidor, com a condição/erro de `service.cjs:294-295`. A leitura do
+       lateral (`sidechat-manager.cjs:499-503`) segue sem tocar no motor. */
+    sincronizarHistoricoNoConnect: async () => {
+      for (const entrada of [...entradas.values()]) {
+        await sincronizarHistoricoDoLateral(entrada);
+      }
+    },
   };
 }
 
@@ -19610,7 +19662,8 @@ async function publicarInstrucoesTutor({tutorHttp, serverId, texto, registrarRea
  *   idiomaUi?: () => string, idiomaTutor?: () => string,
  *   fatosExportacao?: () => {cursoId: string, cursoNome: string},
  *   capturarDisponivel?: () => boolean,
- *   markerizarHistorico?: (mensagens: any[], sessao: string) => Promise<any[]>}} deps a fiação do shim
+ *   markerizarHistorico?: (mensagens: any[], sessao: string) => Promise<any[]>,
+ *   sincronizarHistoricoLateral?: () => Promise<void>}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
  */
 function criarMetodosTutor(deps) {
@@ -19900,7 +19953,15 @@ function criarMetodosTutor(deps) {
           registrarReal('connect', 'sessão, modelos e medidor pelo OpenCode local');
           await garantirTutor();
           registrarReal('onEvent', 'ouvintes do turno sobre o SSE do OpenCode');
-          return await cargaDaSessao();
+          const carga = await cargaDaSessao();
+          /* `pi-connect` fiel (`tutor-session-ipc.cjs:62-65`): o `get_messages`
+             do lateral é acionado no connect do tutor, com a condição/erro de
+             `service.cjs:294-295`; a leitura do lateral não toca o motor
+             (`sidechat-manager.cjs:499-503`). */
+          if (typeof deps.sincronizarHistoricoLateral === 'function') {
+            await deps.sincronizarHistoricoLateral();
+          }
+          return carga;
         })().finally(() => { connectEmVoo = null; });
       }
       return connectEmVoo;
@@ -28268,6 +28329,9 @@ const deskReal = {
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
        `history-media.json` no Rust, como o `markerize` fiel do connect. */
     markerizarHistorico,
+    /* O `get_messages` do lateral no `pi-connect` fiel (`tutor-session-ipc.cjs:64`):
+       o connect do tutor sincroniza o histórico do lateral com o servidor. */
+    sincronizarHistoricoLateral: () => lateral.sincronizarHistoricoNoConnect(),
     /* R10: a loja de sessões (`tutor-sessoes.json`) conta falha/sucesso no
        mesmo watchdog do save principal. */
     registrarFalhaGravacao, registrarGravacaoOk,
