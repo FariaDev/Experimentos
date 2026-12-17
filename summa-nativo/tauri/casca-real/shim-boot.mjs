@@ -3233,6 +3233,14 @@ function obterMedidorPrevia() {
   if (/** @type {any} */ (globalThis).__summaMedidorPrevia) return /** @type {any} */ (globalThis).__summaMedidorPrevia;
   if (medidorPrevia) return medidorPrevia;
   const {ajudantes} = nucleosB7();
+  /* `previewSpec` fiel (`desk/activity-preview.cjs:67-81`) preserva `peca` no
+     spec normalizado para a janela oculta montar o kit (`activity-document.cjs:
+     66-97`); as opções abaixo levam o spec.peca ao documento da medição. */
+  const opcoesPecaDocumento = () => ({
+    corpoPeca: (peca) => obterPeca12().montarCorpoPeca(peca),
+    cssPeca: () => obterPeca12().cssRoteiro(),
+    idioma: idiomaPeca12(),
+  });
   medidorPrevia = criarMedidorDePrevia({
     /* B.11 fatia 11: o tema do pedido (`dark`/`light`) monta medição e
        impressão com os mesmos bytes; sem tema, o `system` de antes. */
@@ -3240,6 +3248,7 @@ function obterMedidorPrevia() {
       normalizarSpecAtividade(spec),
       {id: 'previa-medicao', version: 1, hash: 'medicao', theme: tema || 'system'},
       ajudantes.documentThemeCss(tema || 'system', 'graphite'),
+      opcoesPecaDocumento(),
     ),
     /* Variante estática para a impressão da prévia (iframe srcdoc da
        impressora, onde script inline não roda no WebKit). */
@@ -3247,7 +3256,7 @@ function obterMedidorPrevia() {
       normalizarSpecAtividade(spec),
       {id: 'previa-impressao', version: 1, hash: 'impressao', theme: tema || 'system'},
       ajudantes.documentThemeCss(tema || 'system', 'graphite'),
-      {estatico: true},
+      {estatico: true, ...opcoesPecaDocumento()},
     ),
     /* Prévia viva pelo protocolo mesa-activity: (o srcdoc herda o CSP da
        casca e o filho não executa script nenhum no WebKit — medido). */

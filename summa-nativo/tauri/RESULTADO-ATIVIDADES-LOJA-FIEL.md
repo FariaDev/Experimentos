@@ -482,3 +482,191 @@ app/fiel rodando, sem dados reais. `casca-real/src` intocado; Rust intocado
 - O item legado de `activityStateGet` devolve `item: itemLeve(legado)` (fusão
   só em memória do porte; item pode carregar `scopeRef: ''` do leitor legado);
   o renderer lê apenas `result.state`.
+
+## Residual 17/12
+
+Worktree `/Volumes/Hd 1tb/summa-slices/fix-paleta-2`, branch
+`t3/atividades-loja-fiel` (HEAD de partida `f66e45a3`). Sem subagentes, sem
+`git stash`, sem push, sem trailer, sem mudar config do T3, sem build, sem
+app/fiel rodando, sem dados reais. Fiel só leitura em `~/Developer/summa/desk`.
+`casca-real/src`/`scripts/semente-*`/`scripts/estado-travado/`/`testes-janela/`
+intocados; `node_modules` intocado. Rust intocado (não houve `cargo test`). Logs
+em `/private/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/opencode/`.
+
+### As 3 citações fiéis (1.5.3)
+
+1. **`activityStateSave` devolve `{saved, updatedAt}`** —
+   `desk/activity-store.cjs:546-568`: `stateSave` usa
+   `const stamp = Number(updatedAt) || Date.now()` (`:555`), grava
+   `{state: clean, updatedAt: stamp}` (`:556`) e devolve
+   `{saved: true, updatedAt: stamp}` (`:566`). O host passa o retorno do store
+   direto (`desk/activity-host.cjs:176-181`). No renderer fiel o único caller é
+   `desk/src/activity-frame.mjs:107-113`: `Promise.resolve(...).then(() =>
+   finish(false)).catch(() => finish(true))` — ele **não lê** campos do retorno,
+   só sucesso/falha; o contrato documentado em `desk/src/activity.mjs:11-12`
+   lista `activityStateSave({id,version,hash,scopeRef,state})` sem formato de
+   retorno. O porte agora devolve `{saved: true, updatedAt: carimbo}` com o
+   mesmo `carimbo` persistido em `state.json` (`casca-real/cartao-atividades-shim.mjs:1083-1091`).
+2. **`activityPublishPreview` exige `previaId` e só publica o rascunho** —
+   `desk/preload.cjs:51-56` (`previewArgs`): lê `raw.previaId` como string de
+   até 80, exige `/^prv-[a-z0-9]{8,24}$/` (erro `err.preload.preview`) e devolve
+   só `{previaId, scopeRef}` (descarta `spec`/`html`/`css`/`js`).
+   `desk/activity-host.cjs:141-148` (`publishPreview`): `requireScope` →
+   `draftFor(captured, previaId)` → `previewMissing` se não houver rascunho →
+   `publish(captured, {...spec, previaId}, {toolCallId: previa:<previaId>})`.
+   O único caller fiel no renderer é
+   `desk/src/chat/chat-preview-fallback.mjs:77` com `{scopeRef, previaId}`.
+   No porte, `activityPublishPreview` deixou de aceitar `spec` direto:
+   `previaId` é obrigatório, resolve só `rascunhosPrevia.draftSpec` no escopo
+   da conversa e publica com `previa:${previaId}`
+   (`casca-real/cartao-atividades-shim.mjs:1300-1324`); sem `previaId` (ou
+   ausente o rascunho) lança `err.activity.previewMissing` com o recebido
+   (`""` quando ausente), como o host em `:143-146`. O caller do renderer do
+   porte (`casca-real/src/chat/chat-preview-fallback.mjs:77`) já era fiel.
+3. **Rascunho de prévia não guarda `peca`; a peça chega ao kit pelo spec
+   direto** — `desk/activity-preview-drafts.cjs:25` define
+   `CONTENT_FIELDS = ['html', 'css', 'js', 'katex', 'kind', 'charts']`;
+   `contentOf` (`:39-45`) copia só essa lista e `textsOf` (`:47-53`) só os
+   textos; `resolve`/`draftSpec` (`:114-119`) devolvem conteúdo+textos. `peca`
+   entra no spec normalizado pelo `previewSpec` (`desk/activity-preview.cjs:67-81`,
+   `peca: raw.peca` em `:79`), usado por `preview` (`:243`), `inspectPiece`
+   (`:176`) e `measure` (`:285`); `normalizeSpec` preserva `peca`
+   (`desk/activity-store.cjs:126`) e o construtor do documento consome
+   `clean.peca` para montar corpo/CSS/CSP do roteiro
+   (`desk/activity-document.cjs:66-97`). A publicação de peça também é spec
+   direto: `criar_peca` (`desk/src/extensions/summa-mcp/tools.mjs:116-121`;
+   `desk/src/extensions/mesa-activity/client.mjs:36-39`) vai para a rota
+   `/peca` (`desk/activity-bridge.cjs:216,320`), `pickPiecePayload` normaliza
+   com `peca: raw` (`desk/activity-piece.cjs:16-26`) e o host publica com
+   `resolved?.peca` chamando `checkPiece` e `measure`
+   (`desk/activity-host.cjs:105-137`); `contentFor`/`resolveDraft` sem
+   `previaId` devolvem o spec intacto (`desk/activity-preview.cjs:314-316`).
+
+### O que mudou
+
+- **`casca-real/cartao-atividades-shim.mjs`**:
+  - `RASCUNHO_PREVIA_CAMPOS_CONTEUDO` voltou à lista literal fiel
+    `['html','css','js','katex','kind','charts']` (sem `peca`), com comentário
+    citando o caminho fiel do spec direto ao kit (`:96-102`).
+  - `activityStateSave` persiste e devolve `{saved: true, updatedAt: carimbo}`
+    (`:1083-1091`), igual a `desk/activity-store.cjs:546-568,566`.
+  - `activityPublishPreview` exige `previaId`, não lê `spec.previaId` nem
+    aceita `spec` direto, resolve `draftSpec` no escopo da conversa e recusa
+    ausência com `previewMissing` (`:1300-1324`), como
+    `desk/preload.cjs:51-56` + `desk/activity-host.cjs:141-148`.
+- **`casca-real/shim-boot.mjs`**: em `obterMedidorPrevia` (`:3233-3260`),
+  `montarDocumento`/`montarDocumentoEstatico` passam `corpoPeca`, `cssPeca` e
+  `idioma` a `montarDocumentoAtividade`, para o `spec.peca` normalizado chegar
+  ao kit na medição oculta como o `previewSpec` fiel
+  (`desk/activity-preview.cjs:67-81`; `desk/activity-document.cjs:66-97`).
+- **Callers de `activityPublishPreview` e de prévia de peça**:
+  - Renderer: `casca-real/src/chat/chat-preview-fallback.mjs:77` já passa
+    `{scopeRef, previaId}`; o teste `tests/casca-navegacao-escopo-fiel.test.mjs:184,192`
+    passou a usar o rascunho padrão semeado `previaId: 'prv-contadorb7'`.
+  - **Callers de peça relatados com arquivo:linha**:
+    `tests/casca-b11-fatia12.test.mjs` (antes em `:153` chamava
+    `cartao.activityPublishPreview({scopeRef, spec: payload.spec, toolCallId})`;
+    agora `:154-157` usa `publicarAtividadeDaPonte`) e
+    `tests/casca-b11-r9-quadro.test.mjs` (antes em `:126` o helper
+    `publicarPecaDaMateria` chamava
+    `cartao.metodos.activityPublishPreview({scopeRef, spec: specPecaQuadroR9(), toolCallId})`;
+    agora `:126-130` usa `publicarAtividadeDaPonte`).
+    Eles **não têm equivalente como chamada de `activityPublishPreview` na
+    1.5.3**: o fiel não publica peça por esse canal nem por rascunho de prévia
+    (`desk/preload.cjs:51-56`; `desk/activity-host.cjs:141-148`;
+    `desk/activity-preview-drafts.cjs:25`). O equivalente fiel de publicar peça
+    é o spec direto de `criar_peca` → `/peca`
+    (`desk/src/extensions/summa-mcp/tools.mjs:116-121`;
+    `desk/src/extensions/mesa-activity/client.mjs:36-39`;
+    `desk/activity-bridge.cjs:216,320`; `desk/activity-piece.cjs:16-26`;
+    `desk/activity-host.cjs:105-137`), que o porte já tinha em
+    `publicarAtividadeDaPonte` (`tests/casca-b11-fatia12.test.mjs:154-157`,
+    `tests/casca-b11-r9-quadro.test.mjs:126-130`; equivalente ao `piece-publish`
+    de `casca-real/shim-boot.mjs:3562-3581`). Os dois testes foram para esse
+    caminho direto, sem inventar rascunho de peça.
+  - `tests/casca-peca-inspecao-fiel.test.mjs:229-256` contava com o rascunho
+    carregando `peca` (`previews: [{previaId, spec: pecaDe(...)}]` + publish por
+    `previaId`); agora afirma o fiel: rascunho de prévia não carrega `peca`
+    (`desk/activity-preview-drafts.cjs:25,39-45`), então publicar só o rascunho
+    falha em `err.activity.specEmpty` (`desk/activity-store.cjs:133-135`) antes
+    do `checkPiece`; a peça segue pelo spec direto (já testado no mesmo
+    arquivo e na fatia 12/R9).
+- **Testes novos/ajustados com citação fiel**:
+  - `tests/casca-atividades-loja-fiel.test.mjs:142-147` verifica o retorno
+    `{saved: true, updatedAt: 1000}` de `activityStateSave`
+    (`desk/activity-store.cjs:546-568,566`; `desk/activity-host.cjs:176-181`;
+    `desk/src/activity-frame.mjs:107-113`).
+  - `tests/casca-atividades-loja-fiel.test.mjs:334-348` (novo) verifica que
+    `activityPublishPreview` recusa `spec` direto sem `previaId` com
+    `previewMissing` e nada grava, e que o `previaId` válido publica o
+    conteúdo do rascunho com `toolCallId` `previa:<id>`
+    (`desk/preload.cjs:51-56`; `desk/activity-host.cjs:141-148`;
+    `desk/activity-preview.cjs:315-322`).
+  - `tests/casca-atividades-loja-fiel.test.mjs:350-363` inclui `peca` no spec
+    do rascunho e afirma que `resolve`/`draftSpec` devolvem só os seis campos
+    do `contentOf` fiel (`desk/activity-preview-drafts.cjs:25,39-45,114-116`),
+    citando o caminho direto ao kit (`desk/activity-preview.cjs:67-81`;
+    `desk/activity-document.cjs:66-97`).
+  - `tests/casca-peca-inspecao-fiel.test.mjs:229-256` afirma que o rascunho
+    de prévia não entrega `peca` ao `checkPiece`
+    (`desk/activity-preview-drafts.cjs:25`; `desk/activity-store.cjs:133-135`;
+    `desk/activity-piece.cjs:16-26`; `desk/activity-bridge.cjs:320`).
+
+### Vermelho → verde
+
+- **Vermelho** (`atividades-loja-residual-vermelho.log`): `node --test
+  tests/casca-atividades-loja-fiel.test.mjs
+  tests/casca-peca-inspecao-fiel.test.mjs tests/casca-b11-fatia12.test.mjs
+  tests/casca-b11-r9-quadro.test.mjs tests/casca-navegacao-escopo-fiel.test.mjs`
+  exit 1; `ℹ tests 49`, `ℹ pass 45`, `ℹ fail 4`. Falhas reais:
+  `activityStateSave` devolveu `{ok:true}` em vez de
+  `{saved:true,updatedAt:1000}`; `activityPublishPreview` aceitou `spec` direto
+  sem `previaId` e publicou; `resolve` do rascunho devolveu `peca` extra; e a
+  prévia semeada com peça publicou chamando `checkPiece` em vez de recusar.
+- **Verde** (`atividades-loja-residual-verde.log`): exit 0; `ℹ tests 49`,
+  `ℹ pass 49`, `ℹ fail 0`, `ℹ cancelled 0`, `ℹ skipped 0`, `ℹ todo 0`,
+  `duration_ms 3241.190459`.
+
+### Gates
+
+- **Gerador 2×** (`atividades-loja-residual-gerador1.log`,
+  `...-gerador2.log`): 1ª exit 0, `gerar-shim-casca: CSP
+  sha256-MdQQWUgwJsDPCKvtj9uHDKW9ckcSzit1Fgtv7rJ62Xo= ->
+  sha256-fcw2JUnn0+5t7qQ+3fhMkR/dHWDtO/b0V8UMjNdE8ow= (3 ocorrências)`; 2ª exit
+  0, `gerar-shim-casca: shim inalterado
+  (sha256-fcw2JUnn0+5t7qQ+3fhMkR/dHWDtO/b0V8UMjNdE8ow=)`. `casca.html`
+  regenerado e commitado.
+- **`npm test`** (`atividades-loja-residual-npm-test.log`): exit 0; `ℹ tests
+  1131`, `ℹ suites 9`, `ℹ pass 1128`, `ℹ fail 0`, `ℹ cancelled 0`, `ℹ skipped
+  3`, `ℹ todo 0`, `duration_ms 46856.6725`.
+- **`npm run check`** (`atividades-loja-residual-check.log`): exit 0;
+  `check: sintaxe ok em 423 arquivos.`
+- **`npm run verify:fidelidade`** (`atividades-loja-residual-fidelidade.log`):
+  exit 0; `verify:fidelidade: ok — 673 arquivos conferem com desk/src v1.5.3
+  (nenhum byte divergiu).`
+- **`cargo test`**: não rodado; nenhum arquivo Rust foi alterado.
+- **`git diff --check`**: exit 0.
+
+### Lacunas / observações desta rodada
+
+- Sem app, build, WebKit real ou fiel rodando por regra; a prova é o shim real
+  em Node com invoke/medidor falsos nos testes e o bloco embutido de
+  `casca.html` conferido pelo gerador/`check` (não executado numa WebView
+  real). A fiação nova de `corpoPeca`/`cssPeca` no medidor oculto
+  (`shim-boot.mjs:3236-3260`) é o equivalente estrutural do `previewSpec` fiel,
+  mas não foi exercitada com DOM/WebKit real (o medidor falso dos testes
+  substitui `montarDocumento`).
+- `activityPublishPreview` sem `previaId` responde `err.activity.previewMissing`
+  com recebido `""` (comportamento do host `desk/activity-host.cjs:143-146`);
+  o preload fiel cortaria antes com `err.preload.preview` ("Prévia inválida.").
+  Como no porte a validação do preload e o host moram no mesmo shim, mantive
+  `err.activity.previewIdInvalid` para `previaId` malformado (texto já usado
+  pela correção anterior) e `previewMissing` para ausente/vencido.
+- Os testes de peça do porte não usam mais `activityPublishPreview` nem
+  rascunho de prévia com `peca`; usam o spec direto (`publicarAtividadeDaPonte`
+  / rota `/peca` da 1.5.3). O caminho de peça de produção já era o
+  `piece-publish` direto (`casca-real/shim-boot.mjs:3562-3581`), sem chamada a
+  `activityPublishPreview`.
+- `activityStateSave` agora devolve o objeto fiel, mas o renderer fiel não lê
+  seus campos (só resolve/rejeita, `desk/src/activity-frame.mjs:107-113`); não
+  há outro consumidor do retorno em `desk/src`.

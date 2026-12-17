@@ -139,10 +139,12 @@ test('estado fica em state.json com {state, updatedAt} por id@versao@hash e stat
   assert.equal(vazio.item.id, item.id);
   assert.equal(vazio.state, null);
   assert.equal(vazio.updatedAt, 0);
-  await mundo.cartao.metodos.activityStateSave({
+  const salvo = await mundo.cartao.metodos.activityStateSave({
     id: item.id, version: 1, hash: item.hash, scopeRef: escopo.scopeRef,
     state: {values: {value: 3}, attempt: null},
   });
+  assert.deepEqual(salvo, {saved: true, updatedAt: 1000},
+    'stateSave devolve {saved:true, updatedAt} como o store fiel (desk/activity-store.cjs:546-568,566; desk/activity-host.cjs:176-181); o renderer fiel só espera resolver/rejeitar (desk/src/activity-frame.mjs:107-113)');
   const arquivo = JSON.parse(String(mundo.loja.arquivos.get(caminhoEstado('sess-1'))));
   assert.equal(arquivo.schema, 1);
   const chave = `${item.id}@1@${item.hash}`;
@@ -329,15 +331,31 @@ test('previaId valida prv-[a-z0-9]{8,24} com o texto do catálogo fiel (pt/en) e
   }
 });
 
+test('activityPublishPreview exige previaId e publica só o rascunho, como preload/host fiéis (preload.cjs:51-56; activity-host.cjs:141-148)', async () => {
+  const mundo = criarMundo({deps: {previews: [{previaId: 'prv-publica01', spec: SPEC}]}});
+  const escopo = await mundo.escopo();
+  await assert.rejects(
+    () => mundo.cartao.metodos.activityPublishPreview({scopeRef: escopo.scopeRef, spec: SPEC, toolCallId: 'call-direto'}),
+    (erro) => erro instanceof Error && erro.message === 'A prévia "" não existe mais ou é de outra conversa; envie html/css/js completos ou rode a prévia de novo.',
+    'spec direto sem previaId não publica: o preload exige previaId e o host resolve o rascunho (desk/preload.cjs:51-56; desk/activity-host.cjs:141-148)',
+  );
+  assert.equal(mundo.loja.itens('sess-1').length, 0, 'spec direto recusado não grava nada');
+  const item = await mundo.cartao.metodos.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: 'prv-publica01'});
+  assert.equal(item.version, 1);
+  assert.equal(item.toolCallId, 'previa:prv-publica01', 'id sintético previa:<previaId> (desk/activity-host.cjs:147)');
+  assert.equal(mundo.loja.doc('sess-1', item.id, 1).spec.html, SPEC.html,
+    'conteúdo vem do rascunho (desk/activity-preview.cjs:315-322; desk/activity-host.cjs:141-148)');
+});
+
 test('rascunhos de prévia fiéis: TTL 30 min, teto 32, escopo por conversa e conteúdo separado dos textos (activity-preview-drafts.cjs:22-30,70-120)', () => {
   let relogio = 1000;
   const rascunhos = criarRascunhosPreviaAtividade({now: () => relogio});
-  const spec = {...SPEC, katex: true, kind: 'visualizacao', charts: true};
+  const spec = {...SPEC, katex: true, kind: 'visualizacao', charts: true, peca: PECA_OK};
   const id = rascunhos.remember({conversationId: 'conversa-a'}, spec);
   assert.match(id, /^prv-[a-z0-9]{8,24}$/, 'id prv- + 12 hex (activity-preview-drafts.cjs:24,103-105)');
   assert.deepEqual(rascunhos.resolve({conversationId: 'conversa-a'}, id), {
     html: spec.html, css: spec.css, js: spec.js, katex: true, kind: 'visualizacao', charts: true,
-  }, 'resolve devolve só o conteúdo (activity-preview-drafts.cjs:25,39-45,114-116)');
+  }, 'resolve devolve só o conteúdo sem peca (activity-preview-drafts.cjs:25,39-45,114-116); a peça chega ao kit pelo spec direto (activity-preview.cjs:67-81; activity-document.cjs:66-97)');
   assert.equal(rascunhos.resolve({conversationId: 'conversa-b'}, id), null, 'não cruza conversa (activity-preview-drafts.cjs:91)');
   assert.deepEqual(rascunhos.draftSpec({conversationId: 'conversa-a'}, id), {
     html: spec.html, css: spec.css, js: spec.js, katex: true, kind: 'visualizacao', charts: true,

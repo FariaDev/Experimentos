@@ -149,8 +149,10 @@ test('fatia12 nº 7: integração criar → inspecionar pela loja (a peça sai e
   assert.equal(peca.verificarRoteiro(payload.spec.peca, {}), 2);
   const escopo = await cartao.metodos.activityScope();
   /* `guard()` fiel (`desk/activity-host.cjs:114`): publicar exige toolCallId
-     não vazio; o payload de `criar_peca` sempre traz a identidade da chamada. */
-  const publicado = await cartao.activityPublishPreview({
+     não vazio; o payload de `criar_peca` sempre traz a identidade da chamada.
+     A 1.5.3 publica peça pelo spec direto da rota `/peca` (`desk/activity-bridge.cjs:216,320`;
+     `desk/activity-piece.cjs:16-26`; `desk/activity-host.cjs:105-137`), não por `publishPreview`. */
+  const publicado = await cartao.publicarAtividadeDaPonte({
     scopeRef: escopo.scopeRef, spec: payload.spec, toolCallId: payload.toolCallId || 'tc-fatia12',
   });
   assert.ok(/^act-[a-z0-9][a-z0-9-]{2,63}$/.test(publicado.id));

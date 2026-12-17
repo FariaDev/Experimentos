@@ -235,13 +235,18 @@ test('checkPiece e inspect só rodam com escopo vigente, após resolver a prévi
     },
   });
   const escopoPrevia = await mundoPrevia.escopo();
-  const publicado = await mundoPrevia.cartao.publicarAtividadeDaPonte({
-    scopeRef: escopoPrevia.scopeRef, previaId: 'prv-pecaok01', toolCallId: 'tc-previa',
-  });
-  assert.ok(publicado && publicado.id);
-  assert.deepEqual(chamadasPrevia, [{titulo: 'Busca linear'}], 'checkPiece recebe o spec resolvido da prévia');
+  /* `contentOf` fiel não guarda `peca` (`desk/activity-preview-drafts.cjs:25,
+     39-45`): rascunho de prévia não carrega a peça; a peça vai pelo spec
+     direto (`desk/activity-piece.cjs:16-26`; `desk/activity-bridge.cjs:320`). */
+  await rejeitaCom(
+    mundoPrevia.cartao.publicarAtividadeDaPonte({
+      scopeRef: escopoPrevia.scopeRef, previaId: 'prv-pecaok01', toolCallId: 'tc-previa',
+    }),
+    'A atividade precisa de html ou js: os dois vieram vazios.',
+    'rascunho de prévia não carrega peca (desk/activity-preview-drafts.cjs:25; desk/activity-store.cjs:133-135)',
+  );
+  assert.deepEqual(chamadasPrevia, [], 'sem peca resolvida do rascunho, checkPiece não roda');
 
-  chamadasPrevia.length = 0;
   await rejeitaCom(
     mundoPrevia.cartao.publicarAtividadeDaPonte({scopeRef: escopoPrevia.scopeRef, previaId: 'prv-outra001', toolCallId: 'tc-previa-ausente'}),
     /não existe mais ou é de outra conversa/,

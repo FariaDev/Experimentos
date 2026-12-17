@@ -120,10 +120,12 @@ function criarMundoQuadroR9() {
     agora: () => relogio.agoraMs,
   });
 
-  /** Publica a peça na matéria com o passo dado, como o tutor fiel faria. */
+  /** Publica a peça na matéria com o passo dado, como o tutor fiel faria:
+      spec direto da rota `/peca` (`desk/activity-bridge.cjs:216,320`;
+      `desk/activity-piece.cjs:16-26`; `desk/activity-host.cjs:105-137`). */
   async function publicarPecaDaMateria(passo) {
     const escopo = await cartao.metodos.activityScope();
-    const item = await cartao.metodos.activityPublishPreview({
+    const item = await cartao.publicarAtividadeDaPonte({
       scopeRef: escopo.scopeRef, spec: specPecaQuadroR9(), toolCallId: 'chamada-tutor-r9',
     });
     await cartao.metodos.activityStateSave({

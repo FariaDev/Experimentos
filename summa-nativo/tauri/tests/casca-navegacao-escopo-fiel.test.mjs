@@ -181,7 +181,7 @@ test('atividade durante navegação: escopo fiel (activityScopeIsCurrent, boot-h
     await rejeitaCom(casca.desk.activityScope(), SESSAO_MUDOU, 'activityScope durante navegação');
     await rejeitaCom(casca.desk.activityList(), SESSAO_MUDOU, 'activityList durante navegação');
     await rejeitaCom(
-      casca.desk.activityPublishPreview({scopeRef: escopo.scopeRef, spec: SPEC}),
+      casca.desk.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: 'prv-contadorb7'}),
       REABRIR, 'activityPublishPreview durante navegação',
     );
   } finally {
@@ -189,7 +189,7 @@ test('atividade durante navegação: escopo fiel (activityScopeIsCurrent, boot-h
     await comPrazo(navegando, 1500, 'fim da navegação');
   }
   const publicado = await comPrazo(
-    casca.desk.activityPublishPreview({scopeRef: escopo.scopeRef, spec: SPEC, toolCallId: 'tc-1'}),
+    casca.desk.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: 'prv-contadorb7'}),
     1000, 'publicação depois da navegação',
   );
   assert.ok(publicado && typeof publicado.id === 'string' && publicado.id, 'fora da navegação publica');

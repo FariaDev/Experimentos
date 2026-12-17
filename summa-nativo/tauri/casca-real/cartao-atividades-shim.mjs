@@ -93,10 +93,13 @@ const MAX_CARTOES = 200;
 const PATTERN_PREVIA_ATIVIDADE = /^prv-[a-z0-9]{8,24}$/;
 const RASCUNHO_PREVIA_TTL_MS = 30 * 60 * 1000;
 const RASCUNHO_PREVIA_MAX = 32;
-/* `peca` entra além dos campos do `contentOf` fiel (`activity-preview-drafts.cjs:25`)
-   porque o `previewSpec` fiel o carrega (`activity-preview.cjs:70`) e a prévia de
-   peça precisa do kit para publicar. */
-const RASCUNHO_PREVIA_CAMPOS_CONTEUDO = ['html', 'css', 'js', 'katex', 'kind', 'charts', 'peca'];
+/* Lista literal do `contentOf` fiel (`desk/activity-preview-drafts.cjs:25`):
+   `peca` fica fora do rascunho. Na 1.5.3 a peça chega ao kit pelo spec direto
+   normalizado no `previewSpec` (`desk/activity-preview.cjs:67-81`) e consumido
+   pelo documento (`desk/activity-document.cjs:66-97`); a publicação de peça vai
+   pelo spec direto da rota `/peca` (`desk/activity-piece.cjs:16-26`;
+   `desk/activity-bridge.cjs:320`), não pelo rascunho da prévia. */
+const RASCUNHO_PREVIA_CAMPOS_CONTEUDO = ['html', 'css', 'js', 'katex', 'kind', 'charts'];
 const RASCUNHO_PREVIA_CAMPOS_TEXTO = ['title', 'objective', 'alternativeMarkdown'];
 const invalidoRascunho = (campo, valor, esperado) => new Error(
   `${campo} inválido: recebido ${descreverRecebido(valor)}; esperado ${esperado}`,
@@ -1078,9 +1081,14 @@ function criarMetodosCartaoAtividades(deps) {
           throw erroLojaAtividade('STALE', textoAtividade('stale'));
         }
         const arquivo = await carregarStateAtividade(pasta);
-        arquivo.items[chaveEstadoAtividade(item)] = {state: limpo, updatedAt: agora()};
+        const carimbo = agora();
+        arquivo.items[chaveEstadoAtividade(item)] = {state: limpo, updatedAt: carimbo};
         await gravarStateAtividade(pasta, arquivo);
-        return {ok: true};
+        /* `store.stateSave` fiel devolve `{saved: true, updatedAt: stamp}`
+           (`desk/activity-store.cjs:546-568,566`); o host repassa
+           (`desk/activity-host.cjs:176-181`) e o renderer só espera resolver ou
+           rejeitar (`desk/src/activity-frame.mjs:107-113`). */
+        return {saved: true, updatedAt: carimbo};
       });
     });
   }
@@ -1290,31 +1298,29 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   /**
-   * Publica um spec (prévia medida no host Electron; aqui, a prévia semeada ou
-   * o spec completo) na loja isolada: grava o documento no protocolo e indexa.
-   * Canal do renderer: o `publishPreview` fiel (`activity-host.cjs:141-148`)
-   * chama `requireScope` antes de resolver o rascunho — navegação em voo
-   * recusa com o texto de reabrir a atividade — e publica com o id sintético
-   * `previa:${previaId}` (`:147`), que também é o `toolCallId` da revisão.
-   * @param {Record<string, any>} entrada {scopeRef, previaId?, spec?, toolCallId?}
+   * Canal do renderer: publica o rascunho da prévia na loja isolada (grava o
+   * documento no protocolo e indexa). O `preload` fiel exige `previaId`
+   * (`desk/preload.cjs:51-56`: só `{previaId, scopeRef}`, sem `spec`), e o
+   * `publishPreview` do host (`desk/activity-host.cjs:141-148`) chama
+   * `requireScope` antes de resolver o rascunho por `draftFor`, publica com o
+   * id sintético `previa:${previaId}` (`:147`) e recusa rascunho ausente com
+   * `err.activity.previewMissing`. Não há caminho de `spec` direto aqui:
+   * atividade comum publica pela ponte (`publicarAtividadeDaPonte`) e peça
+   * pelo spec direto da rota `/peca` (`desk/activity-piece.cjs:16-26`;
+   * `desk/activity-bridge.cjs:216,320`).
+   * @param {Record<string, any>} entrada {scopeRef, previaId}
    */
   async function activityPublishPreview(entrada = {}) {
     if (sessaoMudou()) throw new Error('A sessão mudou; reabra a atividade.');
     const previaBruta = entrada.previaId !== undefined && entrada.previaId !== null && entrada.previaId !== ''
-      ? entrada.previaId
-      : (entrada.spec?.previaId !== undefined && entrada.spec?.previaId !== null && entrada.spec?.previaId !== '' ? entrada.spec.previaId : '');
+      ? entrada.previaId : '';
     const previaId = validarPreviaIdAtividade(previaBruta);
-    if (previaId) {
-      /* `publishPreview` fiel (`desk/activity-host.cjs:141-148`): o rascunho
-         é a fonte (conteúdo + textos) e o id sintético é `previa:…`. */
-      const escopo = await escopoAtividade();
-      const rascunho = rascunhosPrevia.draftSpec(escopo, previaId);
-      if (!rascunho) {
-        throw new Error(textoAtividade('previewMissing', {received: descreverRecebido(previaBruta)}));
-      }
-      return publicarAtividade({...entrada, spec: rascunho, previaId, toolCallId: `previa:${previaId}`});
+    const escopo = previaId ? await escopoAtividade() : null;
+    const rascunho = previaId ? rascunhosPrevia.draftSpec(escopo, previaId) : null;
+    if (!rascunho) {
+      throw new Error(textoAtividade('previewMissing', {received: descreverRecebido(previaBruta)}));
     }
-    return publicarAtividade({...entrada, toolCallId: entrada.toolCallId});
+    return publicarAtividade({...entrada, spec: rascunho, previaId, toolCallId: `previa:${previaId}`});
   }
 
   /** `publishPreviewResult` fiel (`desk/activity-host.cjs:152-166`): publica
