@@ -10,10 +10,11 @@
    quadro" — import do módulo do renderer, com fallback documentado).
    Uso: node scripts/capturar-153-b11pend.mjs <export|mini|quadro> <claro|escuro> */
 import {spawn, execFile} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {promisify} from 'node:util';
 import path from 'node:path';
+import {presetB11pendFiel} from './semente-estado-travado.mjs';
 import {lancarAppIsolado, ambienteIsolado, criarBaseIsolada, registrarRaizDaProva} from './isolamento-captura.mjs';
 import {fileURLToPath} from 'node:url';
 
@@ -65,74 +66,6 @@ async function prepararFonte() {
   await execFileP('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], {cwd: FONTE, timeout: 240000});
   await execFileP('node', ['node_modules/electron/install.js'], {cwd: FONTE, timeout: 240000});
   console.log('fonte própria preparada em', FONTE);
-}
-
-/**
- * Semeia runtime+config sintéticos. Com `dialogo` (export), a config vai
- * para o userData do HOME isolado e o spawn NÃO recebe
- * LEARNING_DESK_RUNTIME — o host fiel abre o diálogo nativo de salvar.
- * Sem `dialogo`, o caminho clássico das fatias b11 (envRuntime).
- * @param {boolean} dialogo
- * @returns {Promise<{sessao: string, pecaId: string}>}
- */
-async function semear(dialogo) {
-  rmSync(RUNTIME, {recursive: true, force: true});
-  rmSync(HOME_ISO, {recursive: true, force: true});
-  rmSync(VAULT, {recursive: true, force: true});
-  const pastaCurso = path.join(RUNTIME, 'curso-sintetico');
-  mkdirSync(pastaCurso, {recursive: true});
-  mkdirSync(path.join(RUNTIME, 'config'), {recursive: true});
-  mkdirSync(path.join(RUNTIME, 'home'), {recursive: true});
-  mkdirSync(path.join(RUNTIME, 'tmp'), {recursive: true});
-  mkdirSync(path.join(VAULT, 'Summa'), {recursive: true});
-  const fake = ambiente_fake_path();
-  const requireFonte = createRequire(path.join(FONTE, 'package.json'));
-  const conversations = requireFonte('./src/agents/conversations.cjs');
-  const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: 'curso-b1', engine: 'opencode'});
-  const desk = {
-    courseId: 'curso-b1', session: sessao,
-    courseStates: {'curso-b1': {session: sessao, sessions: [{path: sessao, started: T1, preview: 'Como faço fração?'}]}},
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    uiLanguage: 'pt-BR', chatWidth: 390, pdfSplit: 0.5,
-    bounds: {x: 69, y: 49, width: 1191, height: 763},
-    releaseNotesSeen: '1.5.3', pdfs: [],
-  };
-  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
-  const config = {
-    vaultPath: dialogo ? VAULT : RUNTIME, runtimePath: RUNTIME, opencodePath: fake,
-    uiLanguage: 'pt-BR',
-    courses: [{id: 'curso-b1', name: 'Estudo (B.1)', path: pastaCurso}],
-  };
-  if (dialogo) {
-    /* O Electron ignora HOME para userData no macOS (confirmado nesta
-       fatia: a cópia leu o userData real). O isolamento do modo diálogo
-       é o --user-data-dir temporário: a config mora nele direto
-       (electronUserData devolve o dir do switch quando difere do
-       derivado). A guarda pós-boot aborta se algo real aparecer. */
-    const dirConfig = path.join(BASE, 'userdata');
-    rmSync(dirConfig, {recursive: true, force: true});
-    mkdirSync(dirConfig, {recursive: true});
-    writeFileSync(path.join(dirConfig, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
-  } else {
-    writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
-  }
-  let pecaId = '';
-  if (frente === 'quadro') {
-    const {createActivityStore} = requireFonte('./activity-store.cjs');
-    const store = createActivityStore({runtime: RUNTIME});
-    const publicado = await store.publish({
-      conversationId: sessao, toolCallId: 'call-quadropend',
-      spec: {
-        title: 'Busca linear', objective: 'Achar o alvo num vetor',
-        alternativeMarkdown: 'Busca linear passo a passo', html: '', css: '', js: '',
-        peca: PECA_SINTETICA,
-      },
-      recordPiece: async () => 1,
-    });
-    pecaId = publicado.id;
-    console.log(`peça semeada (quadro): ${pecaId} v${publicado.version} pieceCallId=${publicado.pieceCallId || '(sem)'}`);
-  }
-  return {sessao, pecaId};
 }
 
 /** Envia um comando CDP e devolve o resultado. */
@@ -205,7 +138,29 @@ await prepararFonte();
 mkdirSync(BASE, {recursive: true});
 mkdirSync(CAPTURAS, {recursive: true});
 const dialogoExport = frente === 'export';
-const semente = await semear(dialogoExport);
+const requireFonte = createRequire(path.join(FONTE, 'package.json'));
+const {sessao} = presetB11pendFiel({
+  runtime: RUNTIME, homeIso: HOME_ISO, vault: VAULT, base: BASE, tema,
+  opencodePath: ambiente_fake_path(), dialogo: dialogoExport, instanteMs: T1,
+  criarSessao: (opcoes) => requireFonte('./src/agents/conversations.cjs').createNativeConversation(opcoes),
+});
+let pecaId = '';
+if (frente === 'quadro') {
+  const {createActivityStore} = requireFonte('./activity-store.cjs');
+  const store = createActivityStore({runtime: RUNTIME});
+  const publicado = await store.publish({
+    conversationId: sessao, toolCallId: 'call-quadropend',
+    spec: {
+      title: 'Busca linear', objective: 'Achar o alvo num vetor',
+      alternativeMarkdown: 'Busca linear passo a passo', html: '', css: '', js: '',
+      peca: PECA_SINTETICA,
+    },
+    recordPiece: async () => 1,
+  });
+  pecaId = publicado.id;
+  console.log(`peça semeada (quadro): ${pecaId} v${publicado.version} pieceCallId=${publicado.pieceCallId || '(sem)'}`);
+}
+const preparado = {sessao, pecaId};
 const envSpawn = ambienteIsolado(iso, {
   LEARNING_DESK_DIR: FONTE,
   LEARNING_DESK_OPENCODE: ambiente_fake_path(),
@@ -362,11 +317,11 @@ try {
     /* quadro: registra a peça no protocolo em memória e abre pelo
        caminho do botão (módulo do renderer); fallback: host direto +
        clique na aba Livre — os marcos vão para o resumo. */
-    const registro = await avaliar(ws, 802, `(async () => { try { const sc = await window.desk.activityScope(); const r = await window.desk.activityRead({id: ${JSON.stringify(semente.pecaId)}, version: 1, scopeRef: sc.scopeRef}); return 'registrado: ' + r.item.title + ' conv=' + sc.conversationId; } catch (e) { return 'erro: ' + e.message; } })()`);
+    const registro = await avaliar(ws, 802, `(async () => { try { const sc = await window.desk.activityScope(); const r = await window.desk.activityRead({id: ${JSON.stringify(preparado.pecaId)}, version: 1, scopeRef: sc.scopeRef}); return 'registrado: ' + r.item.title + ' conv=' + sc.conversationId; } catch (e) { return 'erro: ' + e.message; } })()`);
     console.log(`activityRead: ${registro}`);
     resumo.push(`activityRead: ${registro}`);
     const abertura = await avaliar(ws, 803, `(async () => {
-      const id = ${JSON.stringify(semente.pecaId)};
+      const id = ${JSON.stringify(preparado.pecaId)};
       for (const caminho of ['./src/study/quadro/quadro-open.mjs', './study/quadro/quadro-open.mjs']) {
         try {
           const m = await import(caminho);

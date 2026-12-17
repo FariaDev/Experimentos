@@ -11,11 +11,11 @@
 import {spawn, execFile} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
-import {createHash} from 'node:crypto';
 import {deflateSync} from 'node:zlib';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {escreverSementeServidorB11follow, presetB11followFiel} from './semente-estado-travado.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -36,9 +36,6 @@ const PORTA = 9380 + ({fimdia: 1, nota: 3, historico: 5}[fluxo] || 0) + (tema ==
 const BIN_ELECTRON = path.join(FONTE, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
 const T1 = 1780000000000;
 const SES_ID = 'ses_b11follow01';
-const CALL_ID = 'call_b11follow1';
-const TITULO_NOTA = 'Nota sintética da captura';
-const CONTEUDO_NOTA = 'Resumo sintético para o par visual do cartão Guardar.';
 const ONDE = 'Parei na página 3 dos limites.';
 const PROX = 'Refazer o exercício 2 amanhã.';
 
@@ -118,75 +115,6 @@ async function prepararFonte() {
   console.log('fonte própria preparada em', FONTE);
 }
 
-/** Mensagens de exibição do descritor com a bolha marcada (R8). */
-function mensagensHistorico() {
-  return [
-    {role: 'user', uuid: 'msg_b11follow_u1', timestamp: T1, content: [{type: 'text', text: 'Mostra a página marcada do guia, por favor.'}]},
-    {role: 'assistant', uuid: 'msg_b11follow_a1', timestamp: T1 + 1000, content: [
-      {type: 'text', text: 'Aqui está a página 1 marcada do guia sintético:'},
-      {type: 'toolCall', id: CALL_ID, name: 'mesa_ler_pdf', arguments: {caminho: 'guia-sintetico.pdf', pagina: 1, marcas: [{x: 0.1, y: 0.2}]}, result: 'página 1'},
-    ]},
-    {role: 'toolResult', toolCallId: CALL_ID, toolName: 'mesa_ler_pdf', timestamp: T1 + 2000, content: [{type: 'text', text: 'página 1'}]},
-    {role: 'assistant', uuid: 'msg_b11follow_a1#marcadas-' + CALL_ID, toolCallId: CALL_ID, timestamp: T1 + 2000, content: [
-      {type: 'image', data: PNG_B64, mimeType: 'image/png', source: `mesa-pdf-mark:1:guia-sintetico.pdf#call=${CALL_ID}`},
-    ]},
-  ];
-}
-
-/** Semente do servidor falso (fio opencode) da mesma conversa. */
-function sementeServidor() {
-  return {sessions: {[SES_ID]: {messages: [
-    {id: 'msg_b11follow_u1', type: 'user', text: 'Mostra a página marcada do guia, por favor.', time: {created: T1}},
-    {id: 'msg_b11follow_a1', type: 'assistant', time: {created: T1 + 1000}, tokens: {input: 900, output: 120, reasoning: 0, cache: {read: 0, write: 0}}, model: {id: 'gpt-5-mini', providerID: 'opencode'}, content: [
-      {type: 'text', text: 'Aqui está a página 1 marcada do guia sintético:'},
-      {type: 'tool', id: CALL_ID, name: 'mesa_ler_pdf', state: {status: 'completed', input: {caminho: 'guia-sintetico.pdf', pagina: 1, marcas: [{x: 0.1, y: 0.2}]}, content: [{type: 'text', text: 'página 1'}, {type: 'image', data: PNG_B64, mimeType: 'image/png', page: 1, file: 'guia-sintetico.pdf'}]}, time: {created: T1 + 1000, completed: T1 + 2000}},
-    ]},
-  ]}}};
-}
-
-/** Semeia o runtime isolado no formato que a 1.5.3 lê de verdade. */
-function semearRuntime() {
-  rmSync(RUNTIME, {recursive: true, force: true});
-  rmSync(path.join(BASE, 'home'), {recursive: true, force: true});
-  const pastaCurso = path.join(RUNTIME, 'curso-sintetico');
-  mkdirSync(path.join(RUNTIME, 'config'), {recursive: true});
-  mkdirSync(pastaCurso, {recursive: true});
-  const fake = ambiente_fake_path();
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify({
-    vaultPath: RUNTIME, runtimePath: RUNTIME, opencodePath: fake,
-    courses: [{id: 'curso-b1', name: 'Estudo (B.1)', path: pastaCurso}],
-  }, null, 2)}\n`);
-  const conversations = createRequire(path.join(FONTE, 'package.json'))('./src/agents/conversations.cjs');
-  const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: 'curso-b1', engine: 'opencode'});
-  const valor = JSON.parse(readFileSync(sessao, 'utf8'));
-  valor.nativeSessionId = SES_ID;
-  valor.nativeEstablished = true;
-  valor.preview = 'Página marcada do guia';
-  valor.started = T1;
-  if (fluxo === 'historico') valor.messages = mensagensHistorico();
-  writeFileSync(sessao, `${JSON.stringify(valor, null, 2)}\n`);
-  if (fluxo === 'nota') {
-    const chave = createHash('sha256').update(sessao).digest('hex').slice(0, 40);
-    const cartao = {
-      schemaVersion: 1, id: 'card-11111111-2222-4333-8444-555555555555', kind: 'note',
-      session: sessao, createdAt: T1 + 5000, state: {$: 'NoteStatus.Pending'}, answer: {},
-      title: TITULO_NOTA, content: CONTEUDO_NOTA,
-    };
-    mkdirSync(path.join(RUNTIME, 'cards'), {recursive: true});
-    writeFileSync(path.join(RUNTIME, 'cards', `${chave}.json`), `${JSON.stringify({schemaVersion: 1, session: sessao, cards: [cartao]}, null, 2)}\n`);
-  }
-  const desk = {
-    courseId: 'curso-b1', session: sessao,
-    courseStates: {'curso-b1': {session: sessao, sessions: [{path: sessao, started: T1, preview: 'Página marcada do guia'}]}},
-    theme: tema === 'escuro' ? 'dark' : 'light',
-    uiLanguage: 'pt-BR', chatWidth: 390, pdfSplit: 0.5,
-    bounds: {x: 69, y: 49, width: 1191, height: 763},
-    releaseNotesSeen: '1.5.3', pdfs: [],
-  };
-  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
-  return {sessao, pastaCurso};
-}
-
 /** Envia um comando CDP e devolve o resultado. */
 function cdp(ws, id, metodo, params = {}) {
   return new Promise((resolve, reject) => {
@@ -254,11 +182,15 @@ async function fotografarJanela(pid, destino, linhas) {
 
 await prepararFonte();
 mkdirSync(BASE, {recursive: true});
-const {pastaCurso} = semearRuntime();
+const {pastaCurso} = presetB11followFiel({
+  runtime: RUNTIME, homeIso: path.join(BASE, 'home'), tema, opencodePath: ambiente_fake_path(),
+  fluxo, pngBase64: PNG_B64, instanteMs: T1,
+  criarSessao: (opcoes) => createRequire(path.join(FONTE, 'package.json'))('./src/agents/conversations.cjs').createNativeConversation(opcoes),
+});
 let caminhoSeed = '';
 if (fluxo === 'historico') {
   caminhoSeed = path.join(BASE_PROVA, `fake-seed-${tema}.json`);
-  writeFileSync(caminhoSeed, JSON.stringify(sementeServidor()));
+  escreverSementeServidorB11follow(caminhoSeed, {sessaoId: SES_ID, instanteMs: T1, pngBase64: PNG_B64});
 }
 mkdirSync(path.join(BASE, 'tmp'), {recursive: true});
 const filho = lancarAppIsolado(iso, BIN_ELECTRON, [
