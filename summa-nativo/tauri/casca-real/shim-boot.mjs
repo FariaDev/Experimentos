@@ -327,16 +327,18 @@ function alvoSnapshotGgb() {
         const anterior = estadoEmMemoria.ggbBase64;
         const livreAnterior = naLivre
           ? String(estadoEmMemoria.free?.sessions?.[sessaoLivre]?.ggbBase64 || '') : '';
-        if (naLivre && !livreSessoes.definirGgbDaSessao(sessaoLivre, b64)) return false;
         estadoEmMemoria = {...estadoEmMemoria, ggbBase64: b64};
-        if (naLivre) {
-          /* O `persist()` da fiel na Livre chama `persistFreeSession()`
-             (`free-session-host.cjs:135-156`), que espelha o `ggbBase64` no
-             layout da sessão ativa além do estado de topo. */
-          estadoEmMemoria = {...estadoEmMemoria, free: livreSessoes.brutoEstado()};
-        }
         try {
-          await gravarEstadoDaMesa();
+          if (naLivre && livreSessoes.ativo()) {
+            /* O `persist()` da fiel na Livre chama `persistFreeSession()`
+               (`course-state-host.cjs:84-87`, `free-session-host.cjs:135-156`):
+               regrava o registro (rascunho/caminho) e o layout da sessão ativa
+               no desk, omitindo o `ggbBase64` de topo igual ao do layout
+               (`deskPayload`, `course-state-host.cjs:145-146`). */
+            await livreSessoes.persistirSessao(snapshotEstadoLivre());
+          } else {
+            await gravarEstadoDaMesa();
+          }
           return true;
         } catch {
           estadoEmMemoria = {...estadoEmMemoria, ggbBase64: anterior};
@@ -5750,6 +5752,9 @@ function backupPreguicoso() {
         return typeof resposta?.caminho === 'string' ? resposta.caminho : null;
       },
       confirmarRestauracao: ({title, detail, confirm, cancel}) => invoke('casca_confirmar', {titulo: title, mensagem: detail, confirmar: confirm, cancelar: cancel}),
+      /* O `withRestore: ggb.withoutSnapshots` fiel (`main.cjs:271` →
+         `study-backup-host.cjs:42`): o restauro de backup suspende os snapshots. */
+      withRestore: (run) => metodosGgbQuadro.withoutSnapshots(run),
       cursoAtivoId: () => estadoEmMemoria.activeCourseId || estadoEmMemoria.courseId || null,
       cursos: () => (Array.isArray(estadoEmMemoria.courses) ? estadoEmMemoria.courses : []),
       ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
