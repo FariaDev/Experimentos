@@ -1,0 +1,150 @@
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-geogebra nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-stop nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-chat-toggle nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-help nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-palette nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-settings nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-about nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-update-progress nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-save-flush nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-mesa-cancelar nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-check nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-pdf-soltado nomeado até o boot no Tauri"
+[casca-b1] STUB desk.menuAlt "STUB sem addEventListener: Alt sem escuta até o boot no webview"
+[casca-b1] STUB desk.endereco "tauri://localhost/casca.html?tema=claro tema=claro temaEstado=light"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal phone-event nomeado até o boot no Tauri"
+[casca-b2] REAL desk.phoneBootStop "casca_phone_stop no boot"
+[casca-b1] shim window.desk instalado (mínimo de boot)
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-limites nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-fechou nomeado até o boot no Tauri"
+[casca-b2] REAL desk.studyHeartbeat "batimento de estudo a cada 15 s com a janela visível"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-ambitus-request nomeado até o boot no Tauri"
+[casca-b2] REAL desk.ambitusTransporte "STUB sem escuta de casca-ambitus-request: ponte só local (boot fora do Tauri)"
+[casca-b2] REAL desk.configModo "config"
+[casca-b2] REAL desk.relogioProva "congelado=inativo"
+[casca-b2] REAL desk.sondaDispatch "modo=\"\" respondeu=true"
+[casca-b1] STUB desk.init "real: dados iniciais sintéticos"
+[casca-b2] REAL desk.menuNativo "sincronizado accelerators=undefined conferir=true"
+[casca-b2] REAL desk.bootPdfSplit "0.5"
+[casca-b2] REAL desk.studyNotesRead "B.7"
+[casca-b2] REAL desk.studyNotesSave "B.7"
+[casca-b2] REAL desk.studyNotesUndo "B.7"
+[casca-b2] REAL desk.studyReviewToday "B.7"
+[casca-b2] REAL desk.studyReviewGrade "B.7"
+[casca-b2] REAL desk.studyReviewKind "B.7"
+[casca-b2] REAL desk.reviewSave "B.7"
+[casca-b2] REAL desk.reviewDraft "B.7"
+[casca-b2] REAL desk.reviewDraftCancel "B.7"
+[casca-b2] REAL desk.reviewProposalRespond "B.7"
+[casca-b2] REAL desk.reviewRemove "B.7"
+[casca-b2] REAL desk.reviewUndoRemoved "B.7"
+[casca-b2] REAL desk.reviewUndo "B.7"
+[casca-b2] REAL desk.studySearch "B.7"
+[casca-b2] REAL desk.studySearchCatalog "B.7"
+[casca-b2] REAL desk.studySearchResolve "B.7"
+[casca-b2] REAL desk.studySearchOpen "B.7"
+[casca-b2] REAL desk.studyStatsSummary "B.7"
+[casca-b2] REAL desk.studyStatsControl "B.7"
+[casca-b2] REAL desk.studyStatsReset "B.7"
+[casca-b2] REAL desk.studyStatsEvent "B.7"
+[casca-b2] REAL desk.examRound "B.7"
+[casca-b2] REAL desk.courseNotesList "B.7"
+[casca-b2] REAL desk.courseNotesRead "B.7"
+[casca-b2] REAL desk.courseNotesWrite "B.7"
+[casca-b2] REAL desk.courseNotesReveal "B.7"
+[casca-b2] REAL desk.courseNotesObsidian "B.7"
+[casca-b2] REAL desk.courseNotesOpenObsidian "B.7"
+[casca-b2] REAL desk.activityList "B.7"
+[casca-b2] REAL desk.activityRead "B.7"
+[casca-b2] REAL desk.activityStateGet "B.7"
+[casca-b2] REAL desk.activityStateSave "B.7"
+[casca-b2] REAL desk.activityScope "B.7"
+[casca-b2] REAL desk.activityColumn "B.7"
+[casca-b2] REAL desk.activityPublishPreview "B.7"
+[casca-b2] REAL desk.cardAnswer "B.7"
+[casca-b2] REAL desk.cardDraft "B.7"
+[casca-b2] REAL desk.cardDismiss "B.7"
+[casca-b2] REAL desk.cardConclude "B.7"
+[casca-b2] REAL desk.cardSaveNote "B.7"
+[casca-b2] REAL desk.noteCardSave "B.7"
+[casca-b2] REAL desk.cardList "B.7"
+[casca-b2] REAL desk.pendingInit "itens=0 anexos=0"
+[casca-b2] REAL desk.onCaptureAvailability "captureAvailable=false ambitusLinked=false"
+[casca-b2] REAL desk.connect "sessão, modelos e medidor pelo OpenCode local"
+[casca-b2] REAL desk.onEvent "ouvintes do turno sobre o SSE do OpenCode"
+(node:8218) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.midiaHistorico "0 mídia(s) da conversa markerizada(s) no registro"
+[casca-b2] REAL desk.instrucoes "prompt base publicado no canal de instruções (1 entrada(s))"
+[casca-b2] REAL desk.prompt "olha a imagem [imagens=1 refs=0 pdfs=0]"
+[casca-b2] REAL desk.eventoTutor "agent_start runId=msg_28391a9fc001VZasbgPlHacm39"
+[casca-b2] REAL desk.eventoTutor "agent_settled runId=msg_28391a9fc001VZasbgPlHacm39"
+[casca-b2] REAL desk.newSession "sessão nova na loja + POST /api/session"
+✖ descritor grava messages/importedPrefixLength/preview, externaliza a imagem e reabrir resolve os bytes (627.612667ms)
+✖ loja-conversa externaliza por conteúdo, deduplica, migra descritor antigo e recupera pendente com anexo (1.254ms)
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.openSession "retomada: troca a sessão corrente e relê o histórico do servidor"
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.midiaHistorico "1 mídia(s) da conversa markerizada(s) no registro"
+[casca-b2] REAL desk.historyMediaRead "hm-110098ddec87a18d6645e9b025096af7"
+✖ abertura resolve referência de anexo, conserva descritor antigo inline e marca anexo ausente (509.380208ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 0
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 51031.179292
+
+✖ failing tests:
+
+test at tests/casca-turno-anexos-fiel.test.mjs:214:1
+✖ descritor grava messages/importedPrefixLength/preview, externaliza a imagem e reabrir resolve os bytes (627.612667ms)
+  AssertionError [ERR_ASSERTION]: grava importedPrefixLength como onMessages fiel
+  
+  false !== true
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/descritor-lateral-fiel/summa-nativo/tauri/tests/casca-turno-anexos-fiel.test.mjs:232:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/casca-turno-anexos-fiel.test.mjs:257:1
+✖ loja-conversa externaliza por conteúdo, deduplica, migra descritor antigo e recupera pendente com anexo (1.254ms)
+  AssertionError [ERR_ASSERTION]: externaliza todas as imagens
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/descritor-lateral-fiel/summa-nativo/tauri/tests/casca-turno-anexos-fiel.test.mjs:300:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/casca-turno-anexos-fiel.test.mjs:342:1
+✖ abertura resolve referência de anexo, conserva descritor antigo inline e marca anexo ausente (509.380208ms)
+  AssertionError [ERR_ASSERTION]: referência de anexo é resolvida na abertura (resolveMessages fiel)
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/descritor-lateral-fiel/summa-nativo/tauri/tests/casca-turno-anexos-fiel.test.mjs:372:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+exit=1

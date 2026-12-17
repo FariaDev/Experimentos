@@ -160,11 +160,17 @@ function montarLateral(cenario = {}) {
       arquivos.set(String(args.nome), String(args.texto));
       return null;
     }
+    if (comando === 'casca_conversa_ler') return arquivos.get(`conversations/${args.nome}`) ?? null;
+    if (comando === 'casca_conversa_gravar') {
+      arquivos.set(`conversations/${args.nome}`, String(args.texto));
+      return `/tmp/casca/conversations/${args.nome}`;
+    }
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca/runtime/opencode-workspaces/${args.id}`;
     return null;
   };
   const tutorHttp = async (metodo, rota, corpo) => {
     http.push({metodo, rota, corpo});
-    if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {}};
+    if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: corpo?.id || 'ses_side_1'}}};
     if (metodo === 'GET' && rota.includes('/message')) return {status: 200, payload: {data: []}};
     if (metodo === 'POST' && rota.endsWith('/prompt')) {
       if (cenario.erroPrompt) throw Error('fake fora do ar');
@@ -250,6 +256,16 @@ test('fatias 5: abrir copia o contexto uma vez e o turno não toca a principal',
   assert.equal(liquidados.length, 1);
   assert.equal(liquidados[0].id, aberta.id);
   assert.equal(liquidados[0].engine, 'opencode');
+});
+
+test('fatias 5: MCP falho no lateral emite desk_warn OPENCODE_MCP_FAILED uma vez, como o adaptador fiel', async () => {
+  const ambiente = montarLateral();
+  const aberta = await ambiente.lateral.metodos.sidechatOpen({});
+  await ambiente.lateral.metodos.sidechatPrompt({id: aberta.id, text: 'oi com mcp falho'});
+  const avisos = ambiente.eventosLateral.filter((c) => c.event?.type === 'desk_warn' && c.event?.code === 'OPENCODE_MCP_FAILED');
+  assert.equal(avisos.length, 1, 'abrir o canal com MCP falho avisa uma vez; envio com MCP já indisponível não repete');
+  assert.equal(avisos[0].id, aberta.id);
+  assert.equal(parseMessage(String(avisos[0].event.message || ''))?.key, 'opencode.mcp.failed');
 });
 
 test('fatias 5: o segundo envio não repete o contexto; renovar repete uma vez', async () => {

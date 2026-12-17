@@ -51,6 +51,7 @@ class InvokeRegistroFake {
     this.comandos.push([comando, args]);
     if (comando === 'casca_estudo_ler') return this.loja.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { this.loja.set(args.nome, args.texto); return undefined; }
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-r8/runtime/opencode-workspaces/${args.id}`;
     if (comando === 'casca_midia_historico_gravar') {
       if (this.falharGravar) throw this.falharGravar;
       const entradas = JSON.parse(args.entradasJson);
@@ -120,9 +121,9 @@ function tutorParaTeste(invokeFake, imagens) {
     registrarChamada: (/** @type {string} */ nome, /** @type {any} */ detalhe) => chamadas.push([nome, detalhe]),
     stubNomeado: () => async () => undefined,
     garantirTutor: async () => {},
-    tutorHttp: async (/** @type {string} */ metodo, /** @type {string} */ rota) => {
+    tutorHttp: async (/** @type {string} */ metodo, /** @type {string} */ rota, /** @type {any} */ corpo) => {
       if (metodo === 'GET' && rota.includes('/message')) return cargaComImagens(imagens);
-      if (metodo === 'POST' && rota.endsWith('/api/session')) return {status: 200, payload: {data: {id: 'ses_local_1'}}};
+      if (metodo === 'POST' && rota.endsWith('/api/session')) return {status: 200, payload: {data: {id: corpo?.id || 'ses_local_1'}}};
       return {status: 200, payload: {}};
     },
     lerCatalogoTutor: async () => [],
@@ -157,7 +158,7 @@ test('R8-popular: connect markeriza a imagem, popula o registro no formato fiel 
   const imagens = partesDeImagem(carga.messages);
   assert.equal(imagens.length, 1);
   const parte = imagens[0];
-  const id = idEsperado(SESSAO, dataUrlDe('imagem-0'));
+  const id = idEsperado(carga.session, dataUrlDe('imagem-0'));
   assert.equal(parte.data, undefined, 'o base64 não atravessa no payload de abertura');
   assert.equal(parte.historyMedia.id, id, 'o id é o sha256(session\\0image\\0dataUrl) fiel');
   assert.match(parte.url, new RegExp(`^mesa-history-media:${id}\\?b=8&m=image%2Fpng$`));
@@ -209,9 +210,9 @@ test('R8-popular: sem a dependência markerizarHistorico, o payload segue inline
   const metodos = criarMetodosTutor({
     tutorLigado: () => true, registrarReal: () => {}, registrarChamada: () => {},
     stubNomeado: () => async () => undefined, garantirTutor: async () => {},
-    tutorHttp: async (/** @type {string} */ metodo, /** @type {string} */ rota) => {
+    tutorHttp: async (/** @type {string} */ metodo, /** @type {string} */ rota, /** @type {any} */ corpo) => {
       if (metodo === 'GET' && rota.includes('/message')) return cargaComImagens(1);
-      if (metodo === 'POST' && rota.endsWith('/api/session')) return {status: 200, payload: {data: {id: 'ses_local_1'}}};
+      if (metodo === 'POST' && rota.endsWith('/api/session')) return {status: 200, payload: {data: {id: corpo?.id || 'ses_local_1'}}};
       return {status: 200, payload: {}};
     },
     lerCatalogoTutor: async () => [], selecaoCorrenteTutor: async () => null,

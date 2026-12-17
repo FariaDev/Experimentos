@@ -138,7 +138,15 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_retomada_ler') return null;
     if (comando === 'casca_estudo_ler') return estudoBib.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { estudoBib.set(args.nome, args.texto); return null; }
-    if (comando === 'casca_tutor_http') return {status: 200, payload: {data: {}}};
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-bib/runtime/opencode-workspaces/${args.id}`;
+    if (comando === 'casca_tutor_http') {
+      if (args?.metodo === 'POST' && args?.rota === '/api/session') {
+        let pedido = {};
+        try { pedido = args.corpo ? JSON.parse(args.corpo) : {}; } catch { pedido = {}; }
+        return {status: 200, payload: {data: {id: pedido.id || 'ses_bib_1'}}};
+      }
+      return {status: 200, payload: {data: {}}};
+    }
     if (comando === 'casca_pdf_soltado_validar') return {name: nomeBaseBib(args.caminho), path: args.caminho};
     if (comando === 'ler_pdf') return PDF_SINTETICO_BIB_B64;
     if (comando === 'casca_chat_pdf_concedidos') return [];
@@ -171,7 +179,9 @@ test('BIB-P2-9/P1-7: na matéria, motor invisível recusa nomeando o valor e a l
   assert.ok(criada?.session, 'motor visível segue criando conversa');
   const lista = await desk.conversations();
   const caminhos = lista.map((/** @type {any} */ item) => item.path);
-  assert.ok(caminhos.includes('tutor/ses_local_1'), `a sessão de partida está na lista: ${caminhos}`);
+  const loja = JSON.parse(estudoBib.get('tutor-sessoes.json') || '{}');
+  const caminhoCriado = loja.sessions?.[0]?.path;
+  assert.ok(caminhoCriado && caminhos.includes(caminhoCriado), `a sessão de partida está na lista: ${caminhos}`);
   assert.ok(caminhos.includes(criada.session), 'a conversa nova da matéria está na lista');
 });
 
@@ -219,8 +229,10 @@ test('BIB-P2-8/P1-7: conversa livre não abre na matéria (e a lista da matéria
   const caminhoLivre = (listaLivre.sessions || []).find((/** @type {any} */ s) => s.preview === 'Como somo frações?')?.path;
   assert.ok(caminhoLivre, 'a conversa livre alocada está na loja do tutor');
   await assert.rejects(desk.openSession(caminhoLivre), /Conversa não encontrada\./);
-  const aberta = await desk.openSession('tutor/ses_local_1');
-  assert.equal(aberta?.session, 'tutor/ses_local_1', 'a sessão da matéria abre normalmente');
+  const sessaoMateria = (listaLivre.sessions || []).find((/** @type {any} */ s) => s.path !== caminhoLivre);
+  assert.ok(sessaoMateria?.path, 'sessão da matéria presente na loja');
+  const aberta = await desk.openSession(sessaoMateria.path);
+  assert.equal(aberta?.session, sessaoMateria.path, 'a sessão da matéria abre normalmente');
   const listaMateria = await desk.conversations();
   assert.ok(!listaMateria.some((/** @type {any} */ item) => item.path === caminhoLivre),
     'a conversa alocada pela Livre não vaza para o seletor da matéria');

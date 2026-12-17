@@ -1,0 +1,1 @@
+MD5 (/tmp/pasta-por-conversa-app/Summa.app/Contents/MacOS/summa-nativo-tauri) = 0545dc4c4c5176d090091df15c29eede

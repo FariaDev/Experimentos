@@ -26,7 +26,7 @@ import {
  * @param {{invoke: (comando: string, args?: Record<string, unknown>) => Promise<any>,
  *   registrar?: (nome: string, detalhe: unknown) => void}} deps
  * @returns {{listarConversas: () => Promise<LinhaLegada[]>,
- *   abrirConversa: (token: string) => Promise<{engine: string, courseId: string, messages: Record<string, any>[], invalid: boolean, uncertain: boolean, nativeSessionId: string, nativeEstablished: boolean, model: string, started: number, preview: string, mensagensBase: Record<string, any>[]}>,
+ *   abrirConversa: (token: string) => Promise<{engine: string, courseId: string, id: string, messages: Record<string, any>[], invalid: boolean, uncertain: boolean, nativeSessionId: string, nativeEstablished: boolean, model: string, started: number, preview: string, mensagensBase: Record<string, any>[]}>,
  *   listarLateral: () => Promise<{mapping: Record<string, string>, descriptors: Record<string, Record<string, any>>}>,
  *   listarAtividades: () => Promise<{items: Record<string, any>[], states: Record<string, any>}>}}
  */
@@ -86,14 +86,49 @@ function criarLeitorLegado(deps) {
     return mapa;
   }
 
+  /** Descritores nativos que pertencem a um chat lateral (loja própria ou
+   *  `sidechats/` legado) não viram conversa principal no seletor. */
+  async function nativosDeLaterais() {
+    /** @type {Set<string>} */
+    const nomes = new Set();
+    const guardar = (/** @type {unknown} */ caminho) => {
+      if (typeof caminho !== 'string' || !caminho) return;
+      const base = baseDeRelativo(caminho.replace(/\\/g, '/'));
+      if (RE_DESCRITOR_LEGADO.test(base)) nomes.add(base);
+    };
+    try {
+      const texto = await deps.invoke('casca_lateral_antiga_ler');
+      const loja = typeof texto === 'string' && texto ? JSON.parse(texto) : null;
+      for (const descritor of Object.values(ehObjetoLegado(loja?.descriptors) ? loja.descriptors : {})) {
+        if (!ehObjetoLegado(descritor)) continue;
+        guardar(descritor.claude);
+        guardar(descritor.nativePath);
+        if (typeof descritor.nativeId === 'string' && RE_DESCRITOR_LEGADO.test(`opencode-${descritor.nativeId}.json`)) {
+          nomes.add(`opencode-${descritor.nativeId}.json`);
+        }
+      }
+    } catch { /* loja antiga ausente ou ilegível: segue só com o legado */ }
+    for (const rel of await listarPasta('sidechats')) {
+      if (rel.split('/').length !== 2 || !/^sc-[0-9a-f-]{36}\.json$/.test(baseDeRelativo(rel))) continue;
+      const texto = await lerTexto(rel);
+      if (!texto) continue;
+      try {
+        const lateral = JSON.parse(texto);
+        if (ehObjetoLegado(lateral)) guardar(lateral.claude);
+      } catch { /* lateral corrompido: listarLateral já o pula */ }
+    }
+    return nomes;
+  }
+
   /** @returns {Promise<LinhaLegada[]>} */
   async function varrerConversas() {
-    const [rels, registro] = await Promise.all([listarPasta('conversations'), registroDeCursos()]);
+    const [rels, registro, laterais] = await Promise.all([listarPasta('conversations'), registroDeCursos(), nativosDeLaterais()]);
     /** @type {LinhaLegada[]} */
     const linhas = [];
     for (const rel of rels) {
       if (rel.split('/').length !== 2) continue;
       const base = baseDeRelativo(rel);
+      if (laterais.has(base)) continue;
       const nativo = RE_DESCRITOR_LEGADO.exec(base);
       if (nativo) {
         const registroNativo = analisarDescritorNativo(await lerTexto(rel), rel);
@@ -200,7 +235,7 @@ function criarLeitorLegado(deps) {
         const linha = rows.find((r) => r.rel === rel);
         const pi = analisarConversaPi(await lerTexto(rel));
         return {
-          engine: 'pi', courseId: linha?.courseId || '', messages: pi.messages,
+          engine: 'pi', courseId: linha?.courseId || '', id: '', messages: pi.messages,
           invalid: false, uncertain: false, nativeSessionId: '', nativeEstablished: false,
           model: '', started: linha?.started || pi.started || 0,
           preview: linha?.preview || pi.preview || '', mensagensBase: pi.messages,
@@ -211,7 +246,7 @@ function criarLeitorLegado(deps) {
         const rows = await listarConversas();
         const linha = rows.find((r) => r.rel === rel);
         return {
-          engine: nativo[1], courseId: linha?.courseId || '', messages: [],
+          engine: nativo[1], courseId: linha?.courseId || '', id: '', messages: [],
           invalid: true, uncertain: false, nativeSessionId: '', nativeEstablished: false,
           model: '', started: linha?.started || 0, preview: linha?.preview || '', mensagensBase: [],
         };
@@ -222,7 +257,11 @@ function criarLeitorLegado(deps) {
       const mensagensBase = normalizarMensagensLegadas(registro.messages || []);
       const mensagens = await resolverAnexos(mensagensBase, rel);
       return {
-        engine: nativo[1], courseId: textoLegado(registro.courseId), messages: mensagens,
+        engine: nativo[1], courseId: textoLegado(registro.courseId),
+        /* O `record.id` fiel do descritor legado (UUID): chave da pasta da
+           conversa em `opencode-workspaces/<uuid>`. */
+        id: typeof registro.id === 'string' ? registro.id : '',
+        messages: mensagens,
         invalid: false, uncertain: ehObjetoLegado(registro.delivery) && registro.delivery.status === 'uncertain',
         nativeSessionId: typeof registro.nativeSessionId === 'string' ? registro.nativeSessionId : '',
         nativeEstablished: registro.nativeEstablished === true,
@@ -255,6 +294,7 @@ function criarLeitorLegado(deps) {
         }
         /** @type {Record<string, Record<string, any>>} */
         const descriptors = {};
+        const vivos = new Set();
         for (const rel of rels) {
           const base = baseDeRelativo(rel);
           if (rel.split('/').length !== 2 || !/^sc-[0-9a-f-]{36}\.json$/.test(base)) continue;
@@ -262,6 +302,13 @@ function criarLeitorLegado(deps) {
           const descritor = analisarDescritorLateral(await lerTexto(rel), id);
           if (!descritor) {
             deps.registrar?.('leitorLegadoLateral', `${rel} corrompido: pulado`);
+            continue;
+          }
+          /* Loja viva do porte em `sidechats/` (mesmo caminho da fiel):
+             `mainSession` é `tutor/<uuid>`/`legado:...`, não o caminho
+             absoluto antigo da 1.5.3 — fica para o store lateral, não aqui. */
+          if (!/^(\/|[A-Za-z]:[\\/]|\\\\)/.test(textoLegado(descritor.mainSession))) {
+            vivos.add(id);
             continue;
           }
           const reescrever = (/** @type {string} */ caminho) => {
@@ -283,10 +330,17 @@ function criarLeitorLegado(deps) {
               retomadaLegada = {
                 nativeSessionId: textoLegado(registroNativo.nativeSessionId),
                 model: textoLegado(registroNativo.model), token: tokenDeRelativo(relNativo),
+                nativeId: typeof registroNativo.id === 'string' ? registroNativo.id : '',
+                nativeEstablished: registroNativo.nativeEstablished === true,
+                started: Number(registroNativo.started) || 0,
+                preview: textoLegado(registroNativo.preview),
               };
             }
           }
           descriptors[id] = {...descritor, legado: true, ...(retomadaLegada ? {retomadaLegada} : {})};
+        }
+        for (const [sessao, id] of Object.entries(mapping)) {
+          if (vivos.has(id)) delete mapping[sessao];
         }
         return {mapping, descriptors};
       })();

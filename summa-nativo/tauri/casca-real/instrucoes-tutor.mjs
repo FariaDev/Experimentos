@@ -61,6 +61,11 @@ function baseComumDoDesk(idiomaTutor = 'follow', programaEscrita = '') {
 const PROMPT_DO_MOTOR_OPENCODE = 'Quando a resposta depender de uma página de PDF, use mesa_ler_pdf. '
   + 'Para achar um exercício, uma definição, um tema ou uma página, use mesa_buscar_material antes de varrer a aula com mesa_ler_pdf.';
 
+/* desk-prompts.cjs:137-141 (`OPENCODE_SIDECHAT_PROMPT`): o chat lateral usa o
+   mesmo `openCodePrompt` com `sidechat:true`; o MCP dele é `pdfOnly` e não
+   promete quadro, GeoGebra, figura nem revisão. */
+const PROMPT_DO_CHAT_LATERAL = 'Este chat lateral só lê e busca nos PDFs, lista materiais, calcula e mostra quiz/perguntas com mesa_quiz/mesa_perguntar: não mostra quadro nem figura.';
+
 /* desk-prompts.cjs:108-122 (citação e ofertas da sessão principal). */
 const CITACAO_DE_PDF = 'Cite um PDF como `Limites.pdf, p. 7`, com o nome do arquivo e a página: nesta conversa isso vira um link para a página.';
 
@@ -93,16 +98,19 @@ function neutralizarTranscricao(transcricao) {
 }
 
 /**
- * O texto integral das instruções da sessão principal do OpenCode, como o
+ * O texto integral das instruções do tutor no OpenCode, como o
  * `openCodePrompt` fiel (desk-prompts.cjs:182-186): base → motor → sessão
- * (citação e ofertas) → busca quando ligada → perfil e transcrição.
- * @param {{profile?: Array<{name: string, text: string}>, transcript?: string, review?: boolean, web?: boolean, tutorLanguage?: string, writingApp?: string}} [opcoes]
+ * (principal: citação e ofertas; `sidechat`: texto lateral, sem ofertas nem
+ * busca web) → busca quando ligada na principal → perfil e transcrição.
+ * @param {{profile?: Array<{name: string, text: string}>, transcript?: string, review?: boolean, web?: boolean, sidechat?: boolean, tutorLanguage?: string, writingApp?: string}} [opcoes]
  * @returns {string}
  */
-export function instrucoesCompletasTutor({profile = [], transcript = '', review = true, web = false, tutorLanguage = 'follow', writingApp = ''} = {}) {
-  const sessao = CITACAO_DE_PDF + '\n\n' + ofertasDaSessaoPrincipal({review});
+export function instrucoesCompletasTutor({profile = [], transcript = '', review = true, web = false, sidechat = false, tutorLanguage = 'follow', writingApp = ''} = {}) {
+  const sessao = sidechat
+    ? PROMPT_DO_CHAT_LATERAL
+    : CITACAO_DE_PDF + '\n\n' + ofertasDaSessaoPrincipal({review});
   let texto = baseComumDoDesk(tutorLanguage, writingApp) + '\n\n' + PROMPT_DO_MOTOR_OPENCODE + '\n\n' + sessao
-    + (web ? '\n\n' + REGRA_DA_BUSCA_WEB : '');
+    + (!sidechat && web ? '\n\n' + REGRA_DA_BUSCA_WEB : '');
   for (const entrada of profile) texto += '\n\n' + entrada.name + '\n' + entrada.text;
   if (transcript) {
     texto += '\n\nTranscrição importada para continuar este estudo (sem estado nativo de ferramentas):\n'
@@ -115,7 +123,7 @@ export function instrucoesCompletasTutor({profile = [], transcript = '', review 
  * Monta as instruções com o perfil resolvido no Rust (`casca_tutor_perfil`,
  * espelho de `resolveTutorContract`): curso → vault → templates embutidos.
  * Sem `invoke` (testes de Node), o perfil pode vir pronto em `perfil`.
- * @param {{invoke?: (c: string, a?: Record<string, unknown>) => Promise<any>, tutorLanguage?: string, writingApp?: string, webSearch?: boolean, courseId?: string, courseDir?: string, vaultPath?: string, transcript?: string, perfil?: Array<{name: string, text: string}>}} fatos
+ * @param {{invoke?: (c: string, a?: Record<string, unknown>) => Promise<any>, tutorLanguage?: string, writingApp?: string, webSearch?: boolean, sidechat?: boolean, courseId?: string, courseDir?: string, vaultPath?: string, transcript?: string, perfil?: Array<{name: string, text: string}>}} fatos
  * @returns {Promise<string>}
  */
 export async function montarInstrucoesTutor(fatos) {
@@ -132,6 +140,7 @@ export async function montarInstrucoesTutor(fatos) {
     transcript: typeof fatos.transcript === 'string' ? fatos.transcript : '',
     review: fatos.courseId !== 'mesa-free',
     web: fatos.webSearch === true,
+    sidechat: fatos.sidechat === true,
     tutorLanguage: String(fatos.tutorLanguage || 'follow'),
     writingApp: String(fatos.writingApp || ''),
   });

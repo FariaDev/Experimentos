@@ -1,0 +1,17 @@
+{
+  "lado": "fiel",
+  "data": "2026-12-16",
+  "fonte": "capturas-opencode-catalogo/rodada3/fiel-rotulos-completo.json (fakeLog, POST /api/session; captura Electron 1.5.3 isolada da rodada 3, reaproveitada na r4)",
+  "sessoesCriadas": [
+    {
+      "bodyTitle": "Summa",
+      "bodyId": null
+    }
+  ],
+  "body": {
+    "title": "Summa",
+    "location": {
+      "directory": "<BASE>/runtime153/opencode-workspaces/e7972879-610a-4ddf-b122-45dc3520cd4d"
+    }
+  }
+}
