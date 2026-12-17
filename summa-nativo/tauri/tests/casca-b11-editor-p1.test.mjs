@@ -104,8 +104,8 @@ test('P1-3: runtime virgem lê anotações vazias e não grava semente na loja',
   assert.deepEqual(dados.library.map((/** @type {any} */ i) => i.path), [IRMAO, PROVA]);
   assert.deepEqual(dados.preferred, [PROVA, null]);
   const lido = await desk.studyNotesRead({});
-  assert.deepEqual(lido.items, [], 'antes: voltava a nota-semeada-b7 sintética');
-  assert.equal(lojaEstudoFake.has('pdf-notes.json'), false, 'a leitura virgem não semeia disco');
+  assert.deepEqual(lido.items, [], 'perfil virgem não tem anotação sintética');
+  assert.equal(lojaEstudoFake.has('pdf-notes.json'), false, 'a leitura virgem não grava disco');
 });
 
 test('P1-3: Caderno virgem lista vazio e nenhuma nota é criada sem costura de prova', async () => {
@@ -181,7 +181,7 @@ test('P1-7: interruptor de tinta recusa com ok:false e reason no-model traduzív
   assert.equal(inkReasonKey('no-model'), 'settings.ambitusInk.noModel');
 });
 
-test('P1-3 (fábrica): com a costura de prova ligada, as sementes voltam', async () => {
+test('P1-3 (fábrica): com a costura de prova ligada, a leitura virgem também nasce vazia', async () => {
   const mundo = new Map();
   const fake = async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
     if (comando === 'casca_estudo_ler') return mundo.get(args.nome) ?? null;
@@ -198,6 +198,6 @@ test('P1-3 (fábrica): com a costura de prova ligada, as sementes voltam', async
     sementeDeProva: () => true,
   });
   const lido = await estudo.metodos.studyNotesRead({});
-  assert.equal(lido.items.length, 1);
-  assert.equal(lido.items[0].id, 'nota-semeada-b7');
+  assert.deepEqual(lido.items, []);
+  assert.equal(mundo.has('pdf-notes.json'), false);
 });

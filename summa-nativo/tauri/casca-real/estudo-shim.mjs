@@ -7,8 +7,8 @@
    `course-notes.cjs`, `no-hints-host.cjs`, `deletion-undo.cjs`).
  *
  * A decisão mora nos núcleos Bend gerados (via `nucleos`, os mesmos que o
-   renderer usa); aqui ficam arquivo isolado, leitura tolerante, autorização
-   de caminho e a semente sintética. A geração do tutor (rascunho, gabarito)
+   renderer usa); aqui ficam arquivo isolado, leitura tolerante e autorização
+   de caminho. A geração do tutor (rascunho, gabarito)
    passa por `coletarTutor` — o transporte fake da B.3 (DECISÃO B.7 nº 1):
    formato e erros são os do host; o texto é o do fake. */
 
@@ -336,7 +336,7 @@ function criarMetodosEstudo(deps) {
 
   /* Quarentena de loja ilegível (o `backupCorrupt` fiel): o comando Rust
      renomeia para `pdf-notes.corrupt-<carimbo>.json` antes de qualquer
-     gravação por cima (persistir e a semente sob a costura). Falha é
+     gravação por cima (persistir). Falha é
      engolida como lá — a gravação seguinte decide. */
   async function quarentenarLojaCorrompida() {
     const carimbo = new Date(agora()).toISOString().replace(/[:.]/g, '-').replace(/Z$/, '');
@@ -396,38 +396,10 @@ function criarMetodosEstudo(deps) {
     return {items: normalizarListaNotas(store[legado ?? key]), legado};
   }
 
-  /* Semente sintética só sob a costura de prova (`sementeDeProva` do
-     boot: tutor fake ou medir ligados): runtime comum nasce vazio,
-     como a fiel — ninguém vê anotação que não escreveu. Substrato da
-     metade A do qual o repasse `corrupt` da B depende (união do prep
-     P2: sem o portão, os testes P2-10/P2-16 veem a semente onde a
-     fiel devolve vazio). */
-  const sementeDeProvaAtiva = () => deps.sementeDeProva?.() === true;
-
-  async function semearNotas(store, key, corrupt = false) {
-    if (!sementeDeProvaAtiva()) return;
-    if (store[key]) return;
-    const pdf = deps.pdfPartida?.() || '';
-    const item = normalizarNota({
-      id: 'nota-semeada-b7', quote: 'Seja f uma funcao continua no intervalo fechado [a, b].',
-      note: 'Anotação sintética da prova B.7: rever o enunciado do teorema.',
-      kind: 'note', createdAt: agora(), updatedAt: agora(),
-      ref: {name: pdf.split('/').pop() || 'sintetico.pdf', page: 2, path: pdf, rel: ''},
-    });
-    if (item) {
-      /* A semente grava sobre o arquivo como qualquer persistir: loja
-         corrompida é quarentenada antes, nunca sobrescrita em silêncio. */
-      if (corrupt) await quarentenarLojaCorrompida();
-      store[key] = [item];
-      await gravarStore('pdf-notes.json', store);
-    }
-  }
-
   async function studyNotesRead(_payload) {
     const key = await escopoAtual();
     escopoCapturado = key;
-    const {store, corrupt} = await lerNotasStore();
-    if (!store[key] && !notasDoEscopo(store, key).legado) await semearNotas(store, key, corrupt);
+    const {store} = await lerNotasStore();
     return {items: notasDoEscopo(store, key).items, scope: key};
   }
 
@@ -1391,39 +1363,8 @@ function criarMetodosEstudo(deps) {
     });
   }
 
-  async function semearStats(store) {
-    if (!sementeDeProvaAtiva()) return store;
-    if (Object.keys(store.activity).length || store.prompts.length) return store;
-    const curso = deps.cursoAtual?.() || {};
-    const cid = curso.id || 'curso-b1';
-    const hojeMs = agora();
-    const diaMs = 24 * 60 * 60 * 1000;
-    for (let i = 0; i < 6; i++) {
-      const dia = diaLocalDe(hojeMs - i * diaMs);
-      store.activity[String(dia)] = {[cid]: {seconds: [1800, 2700, 1200, 3600, 900, 2400][i], sessions: 1 + (i % 3)}};
-      store.usage[String(dia)] = {[cid]: {
-        input: 12000 + i * 3000, output: 3000 + i * 700, cache: 800,
-        engine: 'opencode', model: 'fake-opencode', engines: ['opencode'], models: ['fake-opencode'],
-      }};
-    }
-    /* Prompts na forma da fiel (`recordPrompt`): pergunta aceita com
-       captura do Conferir (`attempt: 1`), sem exercício — o resumo
-       conta o total e a seção de exercícios fica vazia, como na fiel
-       com a mesma semente. */
-    for (let i = 0; i < 4; i++) {
-      store.prompts.push({
-        id: `semente-b7-${i}`, day: diaLocalDe(hojeMs - i * diaMs), courseId: cid,
-        engine: 'opencode', model: 'fake-opencode', attempt: 1,
-      });
-    }
-    store.meta.createdAt = Math.floor((hojeMs - 6 * diaMs) / 1000);
-    store.meta.activeAt = Math.floor(hojeMs / 1000);
-    await gravarStoreStats(store);
-    return store;
-  }
-
   async function studyStatsSummary(payload = {}) {
-    const store = await enfileirarStats(async () => semearStats(await lerStoreStats()));
+    const store = await enfileirarStats(lerStoreStats);
     const at = agora();
     const hoje = diaLocalDe(at);
     const brutoPeriodo = payload.period;
