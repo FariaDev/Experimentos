@@ -31,7 +31,12 @@ function cascaNodeModules() {
     name: 'summa-nativo-casca-node-modules',
     resolveId(id, importer) {
       if (!importer?.includes('casca-real') || !id.includes('node_modules/')) return null;
-      return path.join(TAURI_DIR, id.slice(id.indexOf('node_modules/')));
+      const relativo = id.slice(id.indexOf('node_modules/'));
+      /* pdf.js sempre legacy (main + worker) também na casca real: a cópia
+         fiel 1.5.3 importa o build moderno, que usa built-ins ausentes no
+         WebKit antigo; o legacy é o mesmo renderizador com os polyfills. */
+      const legado = relativo.replace('node_modules/pdfjs-dist/build/pdf.mjs', 'node_modules/pdfjs-dist/legacy/build/pdf.mjs');
+      return path.join(TAURI_DIR, legado);
     },
   };
 }

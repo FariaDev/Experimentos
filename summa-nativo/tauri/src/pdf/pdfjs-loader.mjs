@@ -12,49 +12,22 @@
    este arquivo nos testes dos módulos que o importam. As pastas de dados
    seguem relativas à base (ver pdfjsDataUrls), copiadas para o build pelo
    vite.config.js. */
-const WORKER_URL_FALLBACK = new URL('../../node_modules/pdfjs-dist/build/pdf.worker.mjs', import.meta.url).href;
-const WORKER_URL_LEGADO_FALLBACK = new URL('../../node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs', import.meta.url).href;
+const WORKER_URL_FALLBACK = new URL('../../node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs', import.meta.url).href;
 
-/* suite-mac-ci: no CI (`SUMMA_TESTE_CI=1`, lido no Rust e repassado por
-   `configurarPdfjsLegado`) o WKWebView do runner não tem os builtins novos
-   que o pdf.js 6.5 usa no render (`Map.prototype.getOrInsertComputed` em
-   `getOptionalContentConfig`/`render`, `Math.sumPrecise` no worker etc.);
-   o build `legacy/` do próprio pdf.js traz os polyfills core-js e é o mesmo
-   renderizador. Fora do CI o build moderno continua igual. */
-let pdfjsLegado = false;
-
-/** Liga/desliga o build legado do pdf.js (só o CI liga). @param {boolean} ativo */
-export function configurarPdfjsLegado(ativo) {
-  pdfjsLegado = ativo === true;
-}
-
-/** @returns {boolean} */
-export function pdfjsLegadoAtivo() {
-  return pdfjsLegado;
-}
-
-/** Caminho do módulo principal do pdf.js para o modo pedido. @param {boolean} legado @returns {string} */
-export function moduloPdfjsPara(legado) {
-  return legado ? 'pdfjs-dist/legacy/build/pdf.mjs' : 'pdfjs-dist/build/pdf.mjs';
-}
-
-/** Caminho do worker do pdf.js para o modo pedido. @param {boolean} legado @returns {string} */
-export function workerPdfjsPara(legado) {
-  return legado ? 'pdfjs-dist/legacy/build/pdf.worker.mjs' : 'pdfjs-dist/build/pdf.worker.mjs';
-}
+/* pdf.js 6.5.438 sempre no build `legacy/` (main + worker), em todas as
+   plataformas: o build moderno usa built-ins ausentes no WebKit antigo
+   (Map/WeakMap.getOrInsertComputed, Math.sumPrecise, Promise.try,
+   Uint8Array.fromBase64/toBase64/toHex, Set.prototype.intersection, helpers
+   de Iterator, URL.parse, Promise.withResolvers); o `legacy/` traz os
+   polyfills core-js do próprio pdf.js (menos Promise.withResolvers, que o
+   6.5.438 assume nativo da base Safari 18+) e é o mesmo renderizador. Sem
+   troca por SUMMA_TESTE_CI: o app empacotado, local ou CI, carrega o mesmo
+   build. */
 
 /** URL do worker do pdf.js: asset do Vite no app, caminho do fonte no resto. @returns {Promise<string>} */
 async function resolverWorkerUrl() {
-  if (pdfjsLegado) {
-    try {
-      const modulo = await import('pdfjs-dist/legacy/build/pdf.worker.mjs?url');
-      return modulo.default || WORKER_URL_LEGADO_FALLBACK;
-    } catch {
-      return WORKER_URL_LEGADO_FALLBACK;
-    }
-  }
   try {
-    const modulo = await import('pdfjs-dist/build/pdf.worker.mjs?url');
+    const modulo = await import('pdfjs-dist/legacy/build/pdf.worker.mjs?url');
     return modulo.default || WORKER_URL_FALLBACK;
   } catch {
     return WORKER_URL_FALLBACK;
@@ -85,9 +58,7 @@ export function pdfjsDataUrls(base) {
  * @example const loadPdfjs = createPdfjsLoader();
  * const pdfjs = await loadPdfjs();
  */
-export function createPdfjsLoader({load = () => (pdfjsLegado
-  ? import('pdfjs-dist/legacy/build/pdf.mjs')
-  : import('pdfjs-dist/build/pdf.mjs'))} = {}) {
+export function createPdfjsLoader({load = () => import('pdfjs-dist/legacy/build/pdf.mjs')} = {}) {
   /** @type {Promise<any> | null} */
   let pending = null;
   return function loadPdfjs() {

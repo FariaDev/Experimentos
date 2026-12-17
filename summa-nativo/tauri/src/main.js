@@ -9,7 +9,6 @@ import {invoke} from '@tauri-apps/api/core';
 import {instalarCalcoElectron} from './calco-electron.js';
 import {criarLeitor} from './leitor.js';
 import {iniciarStreamingChat} from './chat-fatia.js';
-import {configurarPdfjsLegado} from './pdf/pdfjs-loader.mjs';
 
 /** @param {string} seletor @returns {HTMLElement} */
 function elemento(seletor) {
@@ -39,15 +38,6 @@ async function main() {
     location.replace(destino.href);
     return;
   }
-  /* No CI (`SUMMA_TESTE_CI=1`, lido pelo Rust em config_inicial) o WKWebView
-     do runner não tem os builtins novos que o pdf.js 6.5 usa no render
-     (`Map.prototype.getOrInsertComputed` em getOptionalContentConfig/render,
-     `Math.sumPrecise` no worker): `page.render` lançava TypeError síncrono e
-     o catch de pintarPagina deixava a página sem canvas e sem
-     `primeira_pagina_pdf`. O build `legacy/` do próprio pdf.js traz os
-     polyfills core-js e é o mesmo renderizador; localmente
-     (`testeCi=false`) o build moderno continua igual. */
-  if (config.testeCi) configurarPdfjsLegado(true);
   if (config.debug) window.__SUMMA_DEBUG__ = true;
   const parametros = new URLSearchParams(location.search);
   const tema = parametros.get('tema') ?? config.tema ?? 'claro';

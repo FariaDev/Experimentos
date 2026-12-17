@@ -102,11 +102,6 @@ pub struct ConfigInicial {
     /// `?lang=` também no virgem — sem ele, o virgem em sistema `en`
     /// pintava os fallbacks PT antes do catálogo (sem `i18n-pending`).
     pub idioma_resolvido: String,
-    /// suite-mac-ci: no CI (`SUMMA_TESTE_CI=1`) o WKWebView do runner não
-    /// tem os builtins novos que o pdf.js 6.5 usa no render; o renderer
-    /// troca para o build `legacy/` do pdf.js (polyfills core-js,
-    /// `src/pdf/pdfjs-loader.mjs`). Fora do CI fica desligado.
-    pub teste_ci: bool,
 }
 
 /// Nome da pasta própria de dados do porte, ao lado da antiga nos
@@ -308,7 +303,6 @@ fn ler_config_inicial() -> ConfigInicial {
         casca_dir: dir_casca_sem_criar(),
         idioma_salvo: idioma_salvo_do_estado(),
         idioma_resolvido: idioma_resolvido_do_processo().to_string(),
-        teste_ci: std::env::var("SUMMA_TESTE_CI").as_deref() == Ok("1"),
     }
 }
 

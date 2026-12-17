@@ -21,14 +21,17 @@ for (const dir of ['cmaps', 'standard_fonts', 'wasm']) {
   }
   fs.cpSync(origem, path.join(RAIZ, 'public', 'pdfjs-dist', dir), {recursive: true});
 }
-const worker = path.join(RAIZ, 'node_modules', 'pdfjs-dist', 'build', 'pdf.worker.mjs');
+const worker = path.join(RAIZ, 'node_modules', 'pdfjs-dist', 'legacy', 'build', 'pdf.worker.mjs');
 if (!fs.existsSync(worker)) {
   throw new Error(`copiar-pdfjs: worker não existe (${worker}); esperado npm install antes.`);
 }
 fs.cpSync(worker, path.join(RAIZ, 'public', 'pdfjs-worker', 'pdf.worker.mjs'));
 /* O executor da mesa (shim clássico) carrega o pdf.js por import dinâmico:
-   o build vai para public/pdfjs-dist/build/pdf.mjs (fatia 12, nº 10). */
-const moduloPdfjs = path.join(RAIZ, 'node_modules', 'pdfjs-dist', 'build', 'pdf.mjs');
+   o build vai para public/pdfjs-dist/build/pdf.mjs (fatia 12, nº 10).
+   Sempre o build legacy (main + worker), o mesmo do loader da fatia: o
+   moderno usa built-ins ausentes no WebKit antigo (ver
+   src/pdf/pdfjs-loader.mjs e RESULTADO-SUITE-MAC-CI.md, Rodada 4). */
+const moduloPdfjs = path.join(RAIZ, 'node_modules', 'pdfjs-dist', 'legacy', 'build', 'pdf.mjs');
 if (!fs.existsSync(moduloPdfjs)) {
   throw new Error(`copiar-pdfjs: pdf.mjs não existe (${moduloPdfjs}); esperado npm install antes.`);
 }
@@ -43,4 +46,4 @@ if (!fs.existsSync(iconeOrigem)) {
   throw new Error(`copiar-pdfjs: app-icon não existe em casca-real/assets/app-icon (${iconeOrigem}); esperado o asset versionado da casca.`);
 }
 fs.cpSync(iconeOrigem, path.join(RAIZ, 'public', 'assets', 'app-icon'), {recursive: true});
-console.log('copiar-pdfjs: cmaps, standard_fonts e wasm em public/pdfjs-dist/; worker em public/pdfjs-worker/; pdf.mjs em public/pdfjs-dist/build/; app-icon em public/assets/app-icon/');
+console.log('copiar-pdfjs: cmaps, standard_fonts e wasm em public/pdfjs-dist/; worker legacy em public/pdfjs-worker/; pdf.mjs legacy em public/pdfjs-dist/build/; app-icon em public/assets/app-icon/');

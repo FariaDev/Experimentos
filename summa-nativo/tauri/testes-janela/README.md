@@ -78,12 +78,15 @@ observáveis independentes**: evento do stdout (Rust), retrato do espelho
 processo). Os limiares de pixel foram calibrados nas capturas existentes
 em `../capturas/` (página pintada: média ~230, desvio ~66–73; barra clara
 254 × escura 32; applet desvio 11–22 contra ~0 do carregamento).
-No CI (`SUMMA_TESTE_CI=1`) o `.app` também troca o pdf.js pelo build
-`legacy/` (`src/pdf/pdfjs-loader.mjs`): o WKWebView do runner não tem os
-builtins novos que o pdf.js 6.5 usa no render
-(`Map.prototype.getOrInsertComputed`, `Math.sumPrecise` no worker), e o
-build legado do próprio pdf.js traz os polyfills core-js sem mudar o
-renderizador. Fora do CI o build moderno continua igual.
+O `.app` usa sempre o build `legacy/` do pdf.js (main + worker), em todas
+as plataformas e também fora do CI (`src/pdf/pdfjs-loader.mjs` e casca real):
+o WKWebView antigo não tem os builtins novos que o pdf.js 6.5 usa no render
+(`Map.prototype.getOrInsertComputed`, `Math.sumPrecise`, `Promise.try`,
+`Uint8Array.fromBase64/toBase64/toHex`, `Set.prototype.intersection`,
+helpers de `Iterator`, `URL.parse`, `Promise.withResolvers`); o build legado
+do próprio pdf.js traz os polyfills core-js (menos `Promise.withResolvers`,
+que o 6.5.438 assume nativo da base Safari 18+) sem mudar o renderizador.
+`SUMMA_TESTE_CI=1` não decide mais o build do pdf.js.
 
 ## O que cada caso prova
 
