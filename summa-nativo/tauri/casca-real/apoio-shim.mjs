@@ -12,10 +12,8 @@ import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
 /* `opencode-http.cjs:21,142` / `opencode-delivery.cjs:106-116` da fiel:
    400/401/404/409 provam recusa (`isRefusal`), o resto de resposta HTTP não
    aceita é incerteza (`err.opencode.unconfirmed`). O mesmo vale para a
-   compactação manual (`opencode-compaction.cjs:20,140-144`). */
-const TEMPO_LIMITE_COMPACTACAO = 240000;
+   compactação manual (`opencode-compaction.cjs:140-144`). */
 const STATUS_RECUSA_HTTP = new Set([400, 401, 404, 409]);
-const COMPACTACAO_ESGOTOU = Symbol('compactacao-esgotou');
 
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
    textos catalogados fiéis que o host da 1.5.3 lança quando o programa não
@@ -1076,26 +1074,14 @@ export function criarMetodosTutor(deps) {
         }
         throw Object.assign(Error(MSG_COMPACTACAO_INCONFIRMADA), {uncertain: true, notSent: false, status: resposta?.status});
       }
-      let temporizador;
-      const tempoEsgotado = new Promise((resolver) => {
-        temporizador = setTimeout(() => resolver(COMPACTACAO_ESGOTOU), TEMPO_LIMITE_COMPACTACAO);
-      });
-      try {
-        const resumo = await Promise.race([espera, tempoEsgotado]);
-        if (resumo === COMPACTACAO_ESGOTOU) {
-          /* `settledResult` fiel (:113-119): timeout devolve o resumo parcial
-             como pendente; o `pi-compact` fiel entrega `{summary, tokensBefore}`
-             com `tokensBefore: 0` (:118, `tutor-session-ipc.cjs:138`). */
-          const parcial = tradutorTutor.abandonarCompactacao();
-          return {summary: String(parcial || '').slice(0, 300), tokensBefore: 0};
-        }
-        /* B.11 (B8#6): na 1.5.3 o resumo não vira bolha — o renderer só recebe
-           o fim pelo toast e o histórico pula o registro. Aqui fica só a
-           resolução devolvida ao chamador, como o `pi-compact` fiel. */
-        return {summary: String(resumo || '').slice(0, 300), tokensBefore: 0};
-      } finally {
-        clearTimeout(temporizador);
-      }
+      /* `settledResult` fiel (`opencode-compaction.cjs:113-119`): o waiter do
+         tradutor já armou o timeout de 240000 ms no `begin()` antes do POST;
+         fim, timeout e abandon devolvem o resumo parcial, e o `pi-compact`
+         entrega `{summary: slice(0,300), tokensBefore: 0}`
+         (`tutor-session-ipc.cjs:137-139`). B.11 (B8#6): na 1.5.3 o resumo
+         não vira bolha — o renderer só recebe o fim pelo toast. */
+      const resumo = await espera;
+      return {summary: String(resumo || '').slice(0, 300), tokensBefore: 0};
     },
     respond: async (/** @type {any} */ pedido) => {
       if (!tutorLigado()) return stubNomeado('respond')(pedido);

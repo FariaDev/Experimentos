@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-fj9FBp+ItUWR4oRsAqHknMv7wHAHyHKkMpTOLeMPn5s=' 'wasm-unsafe-eval' 'sha256-fj9FBp+ItUWR4oRsAqHknMv7wHAHyHKkMpTOLeMPn5s=' 'sha256-fj9FBp+ItUWR4oRsAqHknMv7wHAHyHKkMpTOLeMPn5s='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-t8t1CKA0CwZx6XIb5iy0uWdDhbN78nsx1Osa73lOgjY=' 'wasm-unsafe-eval' 'sha256-t8t1CKA0CwZx6XIb5iy0uWdDhbN78nsx1Osa73lOgjY=' 'sha256-t8t1CKA0CwZx6XIb5iy0uWdDhbN78nsx1Osa73lOgjY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2836,6 +2836,7 @@ const MSG_MODELO_ESCOLHA = marcaCatalogo('opencode.controls.savedUnavailablePick
 const MSG_PROVEDOR_FALHOU = marcaCatalogo('opencode.event.providerFailed');
 const MSG_TURNO_FALHOU = marcaCatalogo('opencode.event.turnFailed');
 const MSG_CONTA_SEM_PROVEDOR = marcaCatalogo('opencode.event.providerAuthNoProvider');
+const MSG_PERMISSAO_RECUSADA = marcaCatalogo('opencode.permission.refused');
 const MSG_COMPACTACAO_FALHOU = marcaCatalogo('opencode.compact.failed');
 const MSG_COMPACTACAO_OCUPADA = marcaCatalogo('opencode.compact.busy');
 const MSG_COMPACTACAO_RECUSADA = marcaCatalogo('err.opencode.refused', {action: 'opencode.action.compact'});
@@ -3129,9 +3130,9 @@ const DESCRITOR_TUTOR = 'summa-nativo-b3';
 /** Id da sessão no servidor falso (fixo: o fake é idempotente pelo id). */
 const SESSAO_TUTOR = 'ses_sumnativo-b3';
 
-
-/** O aviso da permissão recusada (catálogo `opencode.permission.refused`). */
-const MSG_PERMISSAO_RECUSADA = 'O OpenCode pediu uma permissão inesperada; a chamada foi recusada.';
+/* `COMPACT_TIMEOUT_MS` fiel (`opencode-compaction.cjs:20`): o timer do waiter
+   começa no `begin()`, antes do POST (`:50-61,132-135`). */
+const TEMPO_LIMITE_COMPACTACAO = 240000;
 
 /* Id do fio da mensagem (`wireMessageId` da fiel, `opencode-ids.mts`):
    o `opencode serve` real recusa prompt cujo id não começa com `msg`
@@ -3619,7 +3620,7 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
   let modeloDoTurno = '';
   /** @type {Array<[string, Record<string, unknown>]>} */
   const fila = [];
-  /** @type {{reason: string, texto: string, resolver: (texto: string) => void, rejeitar: (erro: Error) => void} | null} */
+  /** @type {{reason: string, texto: string, resolver: (texto: string) => void, rejeitar: (erro: Error) => void, temporizador: ReturnType<typeof setTimeout> | null} | null} */
   let esperaCompactacao = null;
   let bloqueado = false;
   let aberto = false;
@@ -3751,12 +3752,19 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     emitirPi({type: 'desk_warn', code: 'OPENCODE_PERMISSION_REFUSED', message: MSG_PERMISSAO_RECUSADA});
   }
 
+  /** @param {{temporizador: ReturnType<typeof setTimeout> | null}} espera */
+  function limparTemporizadorCompactacao(espera) {
+    if (espera.temporizador) clearTimeout(espera.temporizador);
+    espera.temporizador = null;
+  }
+
   /** @param {Record<string, unknown>} dados o miolo de `compaction.ended` */
   function compactacaoTerminou(dados) {
     const texto = typeof dados.text === 'string' && dados.text ? dados.text : (esperaCompactacao?.texto || '');
     if (esperaCompactacao) {
       const espera = esperaCompactacao;
       esperaCompactacao = null;
+      limparTemporizadorCompactacao(espera);
       espera.resolver(texto || espera.texto);
       return;
     }
@@ -3771,6 +3779,7 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     if (esperaCompactacao) {
       const espera = esperaCompactacao;
       esperaCompactacao = null;
+      limparTemporizadorCompactacao(espera);
       espera.rejeitar(Object.assign(new Error(MSG_COMPACTACAO_FALHOU), {notSent: false}));
       return;
     }
@@ -3786,7 +3795,12 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
    * @param {unknown} falha @param {'OPENCODE_TURN_FAILED' | 'OPENCODE_SESSION_ERROR'} codigo
    */
   function falhaDoTurno(falha, codigo) {
-    if (ehRecusaDeModelo(falha)) {
+    const recusa = ehRecusaDeModelo(falha);
+    /* O `execution()` fiel (`opencode-events.cjs:220-226`) fecha as partes
+       antes de emitir o erro/execução falha; a recusa de modelo pelo
+       `session.error` passa pelo mesmo caminho (:293-302). */
+    if (recusa || codigo === 'OPENCODE_TURN_FAILED') fecharPartes();
+    if (recusa) {
       aoRegistrarLog(`erro do provedor: ${redigirDetalheDoErro(JSON.stringify(falha))}`);
       emitirPi({type: 'turn_mark', turnKey: runId, message: MSG_MODELO_INDISPONIVEL, at: agora()});
       aoRecusarModelo({turnKey: runId, model: modeloDoTurno});
@@ -3955,6 +3969,7 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
       if (esperaCompactacao) {
         const espera = esperaCompactacao;
         esperaCompactacao = null;
+        limparTemporizadorCompactacao(espera);
         espera.rejeitar(Object.assign(new Error(MSG_COMPACTACAO_PERDIDA), {uncertain: true, notSent: false}));
       }
       liquidar({uncertain: true});
@@ -3964,11 +3979,21 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     compactando() { return esperaCompactacao !== null; },
     /** Há espera manual armada (`compactions.current` fiel)? */
     compactacaoEmEspera() { return esperaCompactacao !== null; },
-    /** Arma a espera do resumo da compactação manual (o `tracker.begin()`). */
+    /** Arma a espera do resumo da compactação manual (o `tracker.begin()`):
+     *  o timer de 240000 ms começa aqui, antes do POST, como a fiel. */
     aguardarCompactacao() {
       if (esperaCompactacao) return Promise.reject(Object.assign(new Error(MSG_COMPACTACAO_OCUPADA), {notSent: true}));
       return new Promise((resolver, rejeitar) => {
-        esperaCompactacao = {reason: 'manual', texto: '', resolver, rejeitar};
+        /** @type {{reason: string, texto: string, resolver: (texto: string) => void, rejeitar: (erro: Error) => void, temporizador: ReturnType<typeof setTimeout> | null}} */
+        const espera = {reason: 'manual', texto: '', resolver, rejeitar, temporizador: null};
+        espera.temporizador = setTimeout(() => {
+          if (esperaCompactacao !== espera) return;
+          esperaCompactacao = null;
+          espera.temporizador = null;
+          resolver(espera.texto);
+        }, TEMPO_LIMITE_COMPACTACAO);
+        espera.temporizador?.unref?.();
+        esperaCompactacao = espera;
       });
     },
     /** `abandon` fiel: recusa HTTP, falha do POST ou timeout do pedido soltam
@@ -3978,6 +4003,7 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
       if (!esperaCompactacao) return '';
       const espera = esperaCompactacao;
       esperaCompactacao = null;
+      limparTemporizadorCompactacao(espera);
       espera.resolver(espera.texto);
       return espera.texto;
     },
@@ -18513,10 +18539,8 @@ async function montarInstrucoesTutor(fatos) {
 /* `opencode-http.cjs:21,142` / `opencode-delivery.cjs:106-116` da fiel:
    400/401/404/409 provam recusa (`isRefusal`), o resto de resposta HTTP não
    aceita é incerteza (`err.opencode.unconfirmed`). O mesmo vale para a
-   compactação manual (`opencode-compaction.cjs:20,140-144`). */
-const TEMPO_LIMITE_COMPACTACAO = 240000;
+   compactação manual (`opencode-compaction.cjs:140-144`). */
 const STATUS_RECUSA_HTTP = new Set([400, 401, 404, 409]);
-const COMPACTACAO_ESGOTOU = Symbol('compactacao-esgotou');
 
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
    textos catalogados fiéis que o host da 1.5.3 lança quando o programa não
@@ -19577,26 +19601,14 @@ function criarMetodosTutor(deps) {
         }
         throw Object.assign(Error(MSG_COMPACTACAO_INCONFIRMADA), {uncertain: true, notSent: false, status: resposta?.status});
       }
-      let temporizador;
-      const tempoEsgotado = new Promise((resolver) => {
-        temporizador = setTimeout(() => resolver(COMPACTACAO_ESGOTOU), TEMPO_LIMITE_COMPACTACAO);
-      });
-      try {
-        const resumo = await Promise.race([espera, tempoEsgotado]);
-        if (resumo === COMPACTACAO_ESGOTOU) {
-          /* `settledResult` fiel (:113-119): timeout devolve o resumo parcial
-             como pendente; o `pi-compact` fiel entrega `{summary, tokensBefore}`
-             com `tokensBefore: 0` (:118, `tutor-session-ipc.cjs:138`). */
-          const parcial = tradutorTutor.abandonarCompactacao();
-          return {summary: String(parcial || '').slice(0, 300), tokensBefore: 0};
-        }
-        /* B.11 (B8#6): na 1.5.3 o resumo não vira bolha — o renderer só recebe
-           o fim pelo toast e o histórico pula o registro. Aqui fica só a
-           resolução devolvida ao chamador, como o `pi-compact` fiel. */
-        return {summary: String(resumo || '').slice(0, 300), tokensBefore: 0};
-      } finally {
-        clearTimeout(temporizador);
-      }
+      /* `settledResult` fiel (`opencode-compaction.cjs:113-119`): o waiter do
+         tradutor já armou o timeout de 240000 ms no `begin()` antes do POST;
+         fim, timeout e abandon devolvem o resumo parcial, e o `pi-compact`
+         entrega `{summary: slice(0,300), tokensBefore: 0}`
+         (`tutor-session-ipc.cjs:137-139`). B.11 (B8#6): na 1.5.3 o resumo
+         não vira bolha — o renderer só recebe o fim pelo toast. */
+      const resumo = await espera;
+      return {summary: String(resumo || '').slice(0, 300), tokensBefore: 0};
     },
     respond: async (/** @type {any} */ pedido) => {
       if (!tutorLigado()) return stubNomeado('respond')(pedido);
