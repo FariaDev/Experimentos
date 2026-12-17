@@ -30,7 +30,6 @@ pub const NOMES_ESTUDO: &[&str] = &[
     "chat-library.json",
     "activity-state.json",
     "exam-rounds.json",
-    "sidechats.json",
 ];
 
 /// Arquivos por livro (pasta `livros/<sha256>/`). Lista fechada, mesmo regime.

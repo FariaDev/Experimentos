@@ -2,9 +2,10 @@
 /* Descritor nativo do chat lateral no formato e lugar da fiel 1.5.3:
    `conversations/opencode-<uuid>.json` (`createNativeConversation` em
    `desk/src/agents/conversations.cjs:230-266`). O descritor lateral em
-   `sidechats.json` guarda só os campos do descritor lateral fiel
-   (`sidechat-store.cjs:152-180`), com o caminho nativo em `claude` no disco
-   (em memória `nativePath`, `sidechat-store.cjs:191-207`). */
+   `sidechats/sc-<uuid>.json` guarda só os campos do descritor lateral fiel
+   (`sidechat-store.cjs:143-199`) e `sidechats/index.json` o mapa por conversa
+   principal; o caminho nativo fica em `claude` no disco (em memória
+   `nativePath`, `sidechat-store.cjs:169-179`). */
 
 const UUID_CONVERSA_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const NOME_CONVERSA_RE = /^(opencode|claude)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/;

@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
+import {lerLateralDoMapa, tratarComandoLateral} from './ajuda-loja-lateral.mjs';
 import {parseMessage} from '../casca-real/src/i18n.mjs';
 
 const dirBase = fs.mkdtempSync(path.join(os.tmpdir(), 'casca-mcp-tinta-'));
@@ -192,6 +193,7 @@ async function invokeFake(comando, args = {}) {
   if (comando === 'casca_tutor_http') return tutorHttpFake(String(args.metodo || ''), String(args.rota || ''), args.corpo ?? null);
   if (comando === 'casca_estudo_ler') return estudo.get(args.nome) ?? null;
   if (comando === 'casca_estudo_gravar') { estudo.set(args.nome, args.texto); return undefined; }
+  if (comando.startsWith('casca_lateral_')) return tratarComandoLateral(comando, args, {mapa: estudo});
   if (comando === 'casca_conversa_ler') {
     const arquivo = path.join(CONVERSAS, String(args.nome || ''));
     return fs.existsSync(arquivo) ? fs.readFileSync(arquivo, 'utf8') : null;
@@ -344,7 +346,7 @@ test('chat lateral registra e consulta o MCP na pasta própria do lateral', asyn
   const lateral = await desk.sidechatOpen({fresh: true});
   const id = String(lateral.id);
   assert.deepEqual(await desk.sidechatWarm({id}), {warmed: true});
-  const descritorLateral = JSON.parse(estudo.get('sidechats.json') || '{}').descriptors?.[id];
+  const descritorLateral = lerLateralDoMapa(estudo, id);
   const nativoLateral = JSON.parse(fs.readFileSync(String(descritorLateral?.claude), 'utf8'));
   const pasta = path.join(RAIZ_WORKSPACES, String(nativoLateral.id));
   assert.ok(putsMcpDaPasta(pasta).length >= 1, `lateral registrou o MCP na própria pasta ${pasta}`);

@@ -22,6 +22,7 @@ mod conferir;
 mod config;
 mod conversas;
 mod estudo;
+mod lateral;
 mod legado;
 mod desklog;
 mod dialogo_pagina;
@@ -1910,6 +1911,11 @@ pub fn run() {
             legado::casca_legado_ler_base64,
             conversas::casca_conversa_ler,
             conversas::casca_conversa_gravar,
+            lateral::casca_lateral_listar,
+            lateral::casca_lateral_ler,
+            lateral::casca_lateral_gravar,
+            lateral::casca_lateral_antiga_ler,
+            lateral::casca_lateral_antiga_remover,
             estudo::casca_curso_pdfs_listar,
             livre::casca_free_material_gravar,
             livre::casca_free_material_apagar,
