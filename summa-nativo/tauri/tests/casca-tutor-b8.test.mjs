@@ -189,11 +189,11 @@ test('tradutor (adendo B8c): sessão morta após recusa mostra o texto do catál
   assert.ok(erro, 'desk_error emitido no fim da sessão');
   assert.equal(erro.message, 'O OpenCode pediu uma permissão inesperada; a chamada foi recusada.');
 
-  /* Sem recusa no turno, o erro genérico continua o mesmo de antes. */
+  /* Sem recusa no turno, o erro genérico segue a classe fiel (providerFailed). */
   const eventos2 = [];
   const tradutor2 = criarTradutorTutor({emitir: (e) => eventos2.push(e), conversationId: 'conv-b10'});
   tradutor2.abrirTurno('msg_u_b8c11');
   tradutor2.receberSse('session.error', {sessionID: 'ses_1', error: {message: 'algo interno'}});
   const erro2 = eventos2.find((e) => e.type === 'desk_error');
-  assert.equal(erro2.message, 'O tutor não conseguiu concluir a resposta.');
+  assert.equal(erro2.message, 'O OpenCode não respondeu neste turno. Envie de novo; se falhar outra vez, escolha outro modelo.');
 });
