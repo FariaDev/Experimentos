@@ -169,7 +169,8 @@ test('lateral novo grava conversations/opencode-<uuid>.json igual ao da fiel e a
   assert.equal(nativo.nativeEstablished, false);
   assert.equal(nativo.courseId, 'curso-b1');
   assert.equal(nativo.preview, '');
-  assert.equal((fs.statSync(arquivo).mode & 0o777), 0o644, 'permissão padrão de escrita da fiel (0666 & umask)');
+  const modoEsperado = process.platform === 'win32' ? 0o666 : 0o644;
+  assert.equal((fs.statSync(arquivo).mode & 0o777), modoEsperado, 'permissão padrão de escrita da fiel (0666 & umask; no Windows o Node reporta 0666)');
 
   const antes = chamadas.length;
   assert.deepEqual(await desk.sidechatWarm({id}), {warmed: true});
