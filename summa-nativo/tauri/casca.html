@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lk5b9S1wJZoxZ3W+zhxIN/LBaE6GGUcBAEDFc093oHg=' 'wasm-unsafe-eval' 'sha256-lk5b9S1wJZoxZ3W+zhxIN/LBaE6GGUcBAEDFc093oHg=' 'sha256-lk5b9S1wJZoxZ3W+zhxIN/LBaE6GGUcBAEDFc093oHg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-scZ26rXSjAk3nl67bgJCLpTcABtsWn9KbbOOI6XVWeQ=' 'wasm-unsafe-eval' 'sha256-scZ26rXSjAk3nl67bgJCLpTcABtsWn9KbbOOI6XVWeQ=' 'sha256-scZ26rXSjAk3nl67bgJCLpTcABtsWn9KbbOOI6XVWeQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2813,6 +2813,95 @@ function loadStudyPlan(value) {
   current = sanitizeStudyPlan(value);
 }
 
+/* Classificação das falhas do turno OpenCode no shim (#577): espelho do
+   núcleo fiel `desk/src/agents/opencode-failure.mts` +
+   `opencode-provider-auth.mts`, só com as frases curtas que a janela
+   mostra. O texto cru do provedor nunca entra na frase da conversa. */
+
+const MSG_MODELO_INDISPONIVEL = 'Modelo indisponível.';
+const MSG_MODELO_TROCADO = 'Modelo indisponível; troquei para o padrão. Envie de novo.';
+const MSG_MODELO_ESCOLHA = 'Modelo indisponível; escolha outro.';
+const MSG_PROVEDOR_FALHOU = 'O OpenCode não respondeu neste turno. Envie de novo; se falhar outra vez, escolha outro modelo.';
+const MSG_TURNO_FALHOU = 'O OpenCode falhou neste turno.';
+const MSG_CONTA_SEM_PROVEDOR = 'Reconecte a conta em Configurações → Pastas e programas e envie de novo.';
+const MSG_COMPACTACAO_FALHOU = 'O OpenCode não conseguiu compactar o contexto. Abra uma sessão nova para continuar.';
+const MSG_COMPACTADA = 'A sessão foi resumida para caber no contexto.';
+
+/** @param {unknown} v @returns {v is Record<string, any>} */
+const ehObjetoTutorFalha = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** @param {unknown} raw @returns {string} */
+function textoDoErro(raw) {
+  if (typeof raw === 'string') return raw;
+  if (!ehObjetoTutorFalha(raw)) return '';
+  if (typeof raw.message === 'string') return raw.message;
+  return ehObjetoTutorFalha(raw.data) && typeof raw.data.message === 'string' ? raw.data.message : '';
+}
+
+/** @param {unknown} raw @returns {any[]} */
+function cadeiaDoErroTutorFalha(raw) {
+  /** @type {any[]} */
+  const cadeia = [];
+  let no = raw;
+  for (let nivel = 0; nivel < 3 && (typeof no === 'string' || ehObjetoTutorFalha(no)); nivel++) {
+    cadeia.push(no);
+    if (!ehObjetoTutorFalha(no)) break;
+    no = no.cause;
+  }
+  return cadeia;
+}
+
+/** @param {unknown} raw @returns {string} */
+function textoDeBuscaTutorFalha(raw) {
+  return cadeiaDoErroTutorFalha(raw).map((no) => {
+    if (typeof no === 'string') return no;
+    if (!ehObjetoTutorFalha(no)) return '';
+    const tipo = typeof no.type === 'string' ? no.type : typeof no.code === 'string' ? no.code : '';
+    const corpo = ehObjetoTutorFalha(no.response) ? String(no.response.body || '') : '';
+    return `${tipo} ${textoDoErro(no)} ${corpo}`;
+  }).filter(Boolean).join('\n');
+}
+
+/** @param {unknown} raw @returns {string} */
+function detalheDoErro(raw) {
+  return textoDeBuscaTutorFalha(raw).trim().slice(0, 400);
+}
+
+const RECUSA_MODELO_TUTOR = /provider[._ -]?no-route|model[._ -]?unavailable|model[._ -]?not[._ -]?found|model is not supported|models?\/[\w.-]+\s+(?:does not exist|is not found)|models?\b[\s:'"`]*[\w][\w.-]*['"`]?\s+(?:does not exist|is not found)|models?\s+(?:does not exist|is not found)/i;
+
+/** @param {unknown} raw @returns {boolean} */
+function ehRecusaDeModelo(raw) {
+  if (typeof raw === 'string') return RECUSA_MODELO_TUTOR.test(raw);
+  if (!ehObjetoTutorFalha(raw)) return false;
+  return raw.modelRefusal === true || RECUSA_MODELO_TUTOR.test(textoDeBuscaTutorFalha(raw));
+}
+
+/** @param {unknown} raw @returns {boolean} */
+function ehRecusaDeConta(raw) {
+  const nos = cadeiaDoErroTutorFalha(raw).filter(ehObjetoTutorFalha);
+  if (nos.some((no) => Number(no.status) === 401 || String(no.reason || '') === 'authentication')) return true;
+  const estruturado = nos.map((no) => `${typeof no.type === 'string' ? no.type : ''} ${typeof no.code === 'string' ? no.code : ''}`).join('\n');
+  if (/unauthorized|authentication/i.test(estruturado)) return true;
+  return /\b401\b|invalid[._ -]?grant|invalid[._ -]?credential|invalid[._ -]?api[._ -]?key|refresh token is invalid|invalid refresh token/i.test(textoDeBuscaTutorFalha(raw));
+}
+
+/** @param {unknown} raw @returns {string} */
+function mensagemFalhaProvedor(raw) {
+  return detalheDoErro(raw) ? MSG_PROVEDOR_FALHOU : MSG_TURNO_FALHOU;
+}
+
+const ROTULO_PROVEDOR_TUTOR = {openai: 'ChatGPT', xai: 'Grok'};
+
+/** @param {string} modelo `provider/id` do turno @returns {string} */
+function mensagemRecusaConta(modelo) {
+  const bruto = String(modelo || '').trim();
+  const corte = bruto.indexOf('/');
+  const provedor = corte > 0 ? bruto.slice(0, corte).trim() : '';
+  if (!provedor) return MSG_CONTA_SEM_PROVEDOR;
+  const rotulo = ROTULO_PROVEDOR_TUTOR[/** @type {keyof typeof ROTULO_PROVEDOR_TUTOR} */ (provedor)] || provedor;
+  return `Reconecte o ${rotulo} em Configurações → Pastas e programas e envie de novo.`;
+}
+
 /* Tutor da casca (Etapas B.3/B.8): tradução pura dos quadros SSE do
    `opencode serve` para o vocabulário Pi que o renderer real consome —
    `opencode-events.cjs` (leitor) + `agent-service-events` (tradução) +
@@ -2831,13 +2920,13 @@ function loadStudyPlan(value) {
    `message.part.*` de versões antigas — tipo fora daqui é ignorado e
    contado para o shim logar nomeado. */
 
+
 /** Descritor local da conversa B.3 (o papel do arquivo da conversa). */
 const DESCRITOR_TUTOR = 'summa-nativo-b3';
 /** Id da sessão no servidor falso (fixo: o fake é idempotente pelo id). */
 const SESSAO_TUTOR = 'ses_sumnativo-b3';
 
-/** A frase fixa quando a compactação falha (catálogo `opencode.compact.failed`). */
-const MSG_COMPACTACAO_FALHOU = 'O OpenCode não conseguiu compactar o contexto. Abra uma sessão nova para continuar.';
+
 /** O aviso da permissão recusada (catálogo `opencode.permission.refused`). */
 const MSG_PERMISSAO_RECUSADA = 'O OpenCode pediu uma permissão inesperada; a chamada foi recusada.';
 
@@ -3290,13 +3379,14 @@ function imagemMarcadaParaInjetar(nome, argumentos, imagens) {
  * o aviso vai à janela e o POST de recusa sai pelo `aoRecusarPermissao`.
  * @param {{emitir: (evento: Record<string, unknown>) => void, conversationId: string,
  *   agora?: () => number, aoIgnorar?: (tipo: string) => void,
- *   aoRecusarPermissao?: (id: string, dados: Record<string, unknown>) => void}} deps a saída de eventos
- * @returns {{aguardarAceite: () => void, abrirTurno: (runId: string) => void,
+ *   aoRecusarPermissao?: (id: string, dados: Record<string, unknown>) => void,
+ *   aoRecusarModelo?: (info: {turnKey: string, model: string}) => void}} deps a saída de eventos
+ * @returns {{aguardarAceite: () => void, abrirTurno: (runId: string, modelo?: string) => void,
  *   recusar: () => void, receberSse: (tipo: string, dados: Record<string, unknown>) => void,
  *   fecharSse: () => void, ocupado: () => boolean, compactando: () => boolean,
  *   aguardarCompactacao: () => Promise<string>, permissoesPendentes: () => string[]}}
  */
-function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), aoIgnorar = () => {}, aoRecusarPermissao = () => {}}) {
+function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), aoIgnorar = () => {}, aoRecusarPermissao = () => {}, aoRecusarModelo = () => {}}) {
   /** @type {Map<string, {text: string, thinking: string, startedAt: number, tools: Array<Record<string, unknown>>}>} */
   const partes = new Map();
   /** @type {Set<string>} */
@@ -3315,6 +3405,8 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
      o texto do catálogo (`opencode.permission.refused`), não com o erro
      genérico de sessão — o texto visível fiel. */
   let permissaoRecusadaNoTurno = false;
+  let falhaDoPasso = null;
+  let modeloDoTurno = '';
   /** @type {Array<[string, Record<string, unknown>]>} */
   const fila = [];
   /** @type {{reason: string, texto: string, resolver: (texto: string) => void, rejeitar: (erro: Error) => void} | null} */
@@ -3382,6 +3474,7 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     cancelarPermissoesPendentes();
     aberto = false;
     permissaoRecusadaNoTurno = false;
+    falhaDoPasso = null;
     emitirPi({type: 'agent_settled', cancelled: fim.cancelled === true, isError: fim.isError === true, uncertain: fim.uncertain === true});
   }
 
@@ -3467,17 +3560,21 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
       const espera = esperaCompactacao;
       esperaCompactacao = null;
       espera.resolver(texto || espera.texto);
+      return;
     }
+    emitirPi({type: 'desk_warn', code: 'OPENCODE_COMPACTED', message: MSG_COMPACTADA});
   }
 
-  /** @param {Record<string, unknown>} dados o miolo de `compaction.failed` */
-  function compactacaoFalhou() {
+  /** @param {Record<string, unknown>} _dados o miolo de `compaction.failed` */
+  function compactacaoFalhou(_dados) {
     compactandoAtivo = false;
     if (esperaCompactacao) {
       const espera = esperaCompactacao;
       esperaCompactacao = null;
       espera.rejeitar(new Error(MSG_COMPACTACAO_FALHOU));
+      return;
     }
+    emitirPi({type: 'desk_error', code: 'OPENCODE_COMPACT_FAILED', message: MSG_COMPACTACAO_FALHOU, fatal: false});
   }
 
   /** @param {Record<string, unknown>} dados o miolo do quadro SSE */
@@ -3568,8 +3665,29 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     if (tipo === 'session.compaction.failed') return compactacaoFalhou();
     if (tipo === 'session.execution.succeeded') return liquidar({});
     if (tipo === 'session.execution.interrupted') return liquidar({cancelled: true});
-    if (tipo === 'session.step.failed') return;
-    if (tipo === 'session.execution.failed' || tipo === 'session.error') {
+    if (tipo === 'session.step.failed') { falhaDoPasso = dados.error ?? null; return; }
+    if (tipo === 'session.execution.failed') {
+      const falha = dados.error ?? falhaDoPasso;
+      falhaDoPasso = null;
+      if (ehRecusaDeModelo(falha)) {
+        emitirPi({type: 'turn_mark', turnKey: runId, message: MSG_MODELO_INDISPONIVEL, at: agora()});
+        aoRecusarModelo({turnKey: runId, model: modeloDoTurno});
+        return liquidar({isError: true});
+      }
+      if (ehRecusaDeConta(falha)) {
+        emitirPi({type: 'turn_mark', turnKey: runId, message: mensagemRecusaConta(modeloDoTurno), at: agora()});
+        return liquidar({isError: true});
+      }
+      if (aberto) {
+        emitirPi({
+          type: 'desk_error',
+          message: permissaoRecusadaNoTurno ? MSG_PERMISSAO_RECUSADA : mensagemFalhaProvedor(falha),
+          fatal: false,
+        });
+      }
+      return liquidar({isError: true});
+    }
+    if (tipo === 'session.error') {
       if (aberto) {
         emitirPi({
           type: 'desk_error',
@@ -3592,12 +3710,15 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
 
   return {
     aguardarAceite() { bloqueado = true; },
-    /** @param {string} novoRunId o id da fala do aluno no servidor (o runId) */
-    abrirTurno(novoRunId) {
+    /** @param {string} novoRunId o id da fala do aluno no servidor (o runId)
+     *  @param {string} [modelo] `provider/id` do turno (a recusa de conta cita o provedor) */
+    abrirTurno(novoRunId, modelo = '') {
       runId = String(novoRunId || '');
+      modeloDoTurno = String(modelo || '');
       aberto = true;
       bloqueado = false;
       permissaoRecusadaNoTurno = false;
+      falhaDoPasso = null;
       emitirPi({type: 'agent_start'});
       while (fila.length) {
         const [tipo, dados] = /** @type {[string, Record<string, unknown>]} */ (fila.shift());
@@ -18896,7 +19017,7 @@ function criarMetodosTutor(deps) {
          attemptId, runId e a contagem divergiam (xournal-e2e). */
       const idInterno = typeof payload?.attemptId === 'string' && payload.attemptId
         ? payload.attemptId : String(item.id || corpo.id);
-      tradutorTutor.abrirTurno(idInterno);
+      tradutorTutor.abrirTurno(idInterno, modelo);
       if (deps.registrarPromptAceito) {
         const capturas = (Array.isArray(payload?.images) ? payload.images : [])
           .filter((/** @type {any} */ imagem) => imagem && typeof imagem === 'object' && Number(imagem.capturedAt) > 0);
@@ -19207,7 +19328,7 @@ function criarMetodosTutor(deps) {
       }
       ultimoTurno = {...anterior, messageId: String(item.id || corpo.id)};
       (/** @type {any} */ ultimoTurno).messageId = String(item.id || corpo.id);
-      tradutorTutor.abrirTurno(String(item.id || corpo.id));
+      tradutorTutor.abrirTurno(String(item.id || corpo.id), String(anterior.modelo || ''));
       return {streaming: true, retried: true, messageId: String(item.id || corpo.id)};
     },
   };
@@ -23561,7 +23682,48 @@ const tradutorTutor = criarTradutorTutor({
       })
       .catch(() => {});
   },
+  /* Recusa de modelo no turno (#528/#551): a escolha salva cai no padrão do
+     servidor e a conversa recebe a marca com a frase curta — o mesmo caminho
+     do `recoverModelChoice` fiel. */
+  aoRecusarModelo: (info) => { void recuperarModeloRecusado(info); },
 });
+
+/** Recusa de modelo no turno: aplica o padrão do servidor e avisa a janela.
+ *  @param {{turnKey?: string, model?: string}} info */
+async function recuperarModeloRecusado(info) {
+  const recusado = String(info?.model || (selecaoTutor?.provider ? `${selecaoTutor.provider}/${selecaoTutor.id}` : ''));
+  if (!recusado) return;
+  const resposta = await tutorHttp('GET', '/api/model/default').catch(() => null);
+  const dado = resposta?.status === 200 && resposta.payload?.data && typeof resposta.payload.data === 'object'
+    ? resposta.payload.data : null;
+  const fallback = dado && typeof dado.providerID === 'string' && dado.providerID && typeof dado.id === 'string' && dado.id
+    ? `${dado.providerID}/${dado.id}` : '';
+  let aplicado = false;
+  if (fallback && fallback !== recusado) {
+    const corte = fallback.indexOf('/');
+    const ref = {providerID: fallback.slice(0, corte), id: fallback.slice(corte + 1)};
+    const troca = await tutorHttp('POST', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/model`, {model: ref}).catch(() => null);
+    if (troca && troca.status >= 200 && troca.status < 300) {
+      aplicado = true;
+      const nome = typeof dado?.name === 'string' && dado.name ? dado.name : ref.id;
+      await definirSelecaoTutor({provider: ref.providerID, id: ref.id, name: nome, effort: null});
+    }
+  }
+  const atual = selecaoTutor;
+  emitirParaOuvintes({
+    type: 'desk_warn',
+    conversationId: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
+    runId: String(info?.turnKey || ''),
+    code: 'OPENCODE_MODEL_UNAVAILABLE',
+    message: aplicado ? MSG_MODELO_TROCADO : MSG_MODELO_ESCOLHA,
+    turnId: String(info?.turnKey || ''),
+    turnKey: String(info?.turnKey || ''),
+    applied: aplicado,
+    model: atual ? {provider: atual.provider, id: atual.id, name: atual.name} : null,
+    thinkingLevel: atual?.effort || 'default',
+    selection: atual ? {model: `${atual.provider}/${atual.id}`, effort: atual.effort || null} : null,
+  });
+}
 
 /* B.11 fatia 5: o lateral e a passividade são montados depois do transporte
    (o roteador do SSE lê a referência tardia). */
@@ -31643,6 +31805,82 @@ void (async () => {
 
 /* Caminhos do pdf.js na casca (B.2), em apoio-shim.mjs. */
 instalarReescritaPdfjs(registrarReal);
+
+/* Espelho de teste da casca (só com SUMMA_NATIVO_DEBUG=1): publica no stderr
+   o estado que o harness de janela observa (primeira abertura, Configurações,
+   diário do turno, mensagens e toasts), no mesmo desenho do espelho da fatia
+   (`src/main.js`). Sem debug, nada roda nem publica. */
+function instalarEspelhoCasca() {
+  if (typeof document === 'undefined' || typeof setInterval === 'undefined') return;
+  /** @type {string[]} */
+  const toasts = [];
+  let observandoToast = false;
+  const publicar = (/** @type {string} */ rotulo, /** @type {unknown} */ objeto, /** @type {string} */ anterior) => {
+    const linha = JSON.stringify(objeto);
+    if (linha === anterior) return anterior;
+    void invoke('registrar_log', {mensagem: `SUMMA_CASCA REAL desk.${rotulo} ${linha}`}).catch(() => {});
+    return linha;
+  };
+  let ultimoUi = '';
+  let ultimoTurno = '';
+  let ultimoMensagens = '';
+  const medir = () => {
+    const body = document.body;
+    if (!body) return;
+    if (!observandoToast) {
+      const caixa = document.querySelector('#toast');
+      if (caixa) {
+        observandoToast = true;
+        new MutationObserver((registros) => {
+          for (const registro of registros) {
+            for (const no of registro.addedNodes) {
+              if (no.nodeType !== 1) continue;
+              const el = /** @type {Element} */ (no);
+              const item = el.classList?.contains('toast-item') ? el : el.querySelector?.('.toast-item');
+              if (!item) continue;
+              const texto = String(item.textContent || '').trim();
+              if (texto && toasts.at(-1) !== texto) toasts.push(texto);
+            }
+          }
+        }).observe(caixa, {childList: true, subtree: true});
+      }
+    }
+    const setupCard = document.querySelector('#setup-card');
+    const secao = document.querySelector('#settings-body > [data-sec]:not([hidden])');
+    const indicador = document.querySelector('#model-indicator');
+    const ui = {
+      firstRun: body.hasAttribute('data-first-run'),
+      step: setupCard?.getAttribute('data-step') || '',
+      name: String(/** @type {HTMLInputElement|null} */ (document.querySelector('#first-run-name'))?.value || '').slice(0, 40),
+      folder: !!document.querySelector('#setup-chosen') && !/** @type {HTMLElement} */ (document.querySelector('#setup-chosen')).hidden,
+      nextDis: !!/** @type {HTMLButtonElement|null} */ (document.querySelector('#setup-next'))?.disabled,
+      dataPath: String(document.querySelector('#setup-data-path')?.textContent || '').slice(0, 120),
+      obs: !!document.querySelector('#first-run-data-obsidian'),
+      setOpen: !!document.querySelector('#settings-dialog[open]'),
+      setSec: secao?.getAttribute('data-sec') || '',
+      tutorOn: !!indicador && indicador.getAttribute('data-state') !== 'off',
+      model: String(document.querySelector('#model-indicator .mi-model')?.textContent || '').slice(0, 40),
+    };
+    ultimoUi = publicar('espelhoUi', ui, ultimoUi);
+    const works = [...document.querySelectorAll('#messages article.work')];
+    const ultimo = works.at(-1);
+    const turno = {
+      title: String(ultimo?.querySelector('.work-title')?.textContent || '').slice(0, 60),
+      text: String(ultimo?.textContent || '').slice(0, 190),
+      stopHidden: !!/** @type {HTMLElement|null} */ (document.querySelector('#stop'))?.hidden,
+      works: works.length,
+    };
+    ultimoTurno = publicar('espelhoTurno', turno, ultimoTurno);
+    const mensagens = {
+      text: String(document.querySelector('#messages')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 220),
+      toasts: toasts.slice(-2).map((texto) => texto.slice(0, 80)),
+    };
+    ultimoMensagens = publicar('espelhoMensagens', mensagens, ultimoMensagens);
+  };
+  setInterval(medir, 300);
+  medir();
+}
+void lerConfigCasca().then((cfg) => { if (cfg?.debug) instalarEspelhoCasca(); });
 
 /* Barra de título própria (B.11, B9#3): no Windows/Linux o Electron
    pintava os botões do sistema sobre a faixa das abas; o Tauri não
