@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-4MJ5hxjqbCW0BLawNRfVJlGzwH4h8zoJ9jLYy/N8e1k=' 'wasm-unsafe-eval' 'sha256-4MJ5hxjqbCW0BLawNRfVJlGzwH4h8zoJ9jLYy/N8e1k=' 'sha256-4MJ5hxjqbCW0BLawNRfVJlGzwH4h8zoJ9jLYy/N8e1k='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-m3Rx0omGYYWNvn8Fv9AtIFc+IXi7iFMIS0oxrPAJSA4=' 'wasm-unsafe-eval' 'sha256-m3Rx0omGYYWNvn8Fv9AtIFc+IXi7iFMIS0oxrPAJSA4=' 'sha256-m3Rx0omGYYWNvn8Fv9AtIFc+IXi7iFMIS0oxrPAJSA4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -6877,6 +6877,28 @@ function criarMetodosConfig(deps) {
   return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias, cursoAtivoConfig, bibliotecaCursoConfig, pastaMateriaAtiva, adotarConfigPromovida};
 }
 
+/* Recorte do `desk/src/error-detail.mjs` da 1.5.3 usado no envio do cartão
+   (`tutor-prompt-host.cjs:144`): `causeText` esconde caminho pessoal e
+   `causeArg` achatam texto comum para caber como argumento de outra mensagem
+   marcada; causa já marcada (começa em U+E000) volta intacta. */
+
+/* Um caminho absoluto (POSIX, `~`, Windows ou UNC) até o último separador;
+   caminho relativo (`desk/package.json`) não começa assim e fica como está. */
+const CAMINHO_ABSOLUTO_ERRO = /(?<![\w.~-])(?:[A-Za-z]:\\|\\\\|~?\/)(?:[^\s'"`:\\/]+[\\/])+/g;
+
+/** @param {unknown} erro @returns {string} */
+function causaTexto(erro) {
+  const bruto = erro instanceof Error ? erro.message : String(erro ?? '');
+  return bruto.replace(CAMINHO_ABSOLUTO_ERRO, '…/');
+}
+
+/** @param {unknown} erro @returns {string} */
+function causaArg(erro) {
+  const texto = causaTexto(erro);
+  if (texto.startsWith('\uE000')) return texto;
+  return texto.replace(/[\uE000\uE002]/g, '').replace(/\uE001/g, ' ');
+}
+
 /* Provedores e chave do Zen (B.6): o lugar de `desk/opencode-host.cjs`
    (chave: testar/guardar/remover, área de transferência, auth.json) e de
    `desk/opencode-providers-host.cjs` (lista de integrações e login
@@ -11714,20 +11736,30 @@ function criarMetodosCartaoAtividades(deps) {
   /* Guarda de navegação/mutação fiéis injetadas pelo shim-boot (a loja
      `livre-metodos`): fakes antigos sem elas seguem como antes. */
   const emNavegacao = typeof deps.emNavegacao === 'function' ? deps.emNavegacao : () => false;
-  const sessaoMudou = () => emNavegacao() === true;
+  const emEncerramento = typeof deps.emEncerramento === 'function' ? deps.emEncerramento : () => false;
+  const sessaoMudou = () => emNavegacao() === true || emEncerramento() === true;
+  const freeSessionIdAtual = typeof deps.freeSessionId === 'function' ? deps.freeSessionId : () => '';
   const mutacaoAtivaPorta = typeof deps.mutacaoAtiva === 'function' ? deps.mutacaoAtiva : () => false;
   const esperarMutacaoPorta = typeof deps.esperarMutacao === 'function' ? deps.esperarMutacao : null;
   const comMutacaoPorta = typeof deps.comMutacao === 'function' ? deps.comMutacao : null;
+  const TEXTO_NAO_PUBLICADA = {
+    'pt-BR': 'A sessão mudou; a atividade não foi publicada.',
+    en: 'The session changed; the activity was not published.',
+  };
+  const textoNaoPublicada = () => TEXTO_NAO_PUBLICADA[deps.idiomaAtividade?.() === 'en' ? 'en' : 'pt-BR'];
   /**
-   * O `activityMutate` fiel (`desk-guards-host.cjs:42-44`): espera a gravação
-   * Livre em curso e recusa a navegação com `err.busy.operation` (o
-   * `comMutacao` da loja faz as duas coisas). Navegação já em voo pula a
-   * espera — o fiel recusa no `beginFreeMutation`, não espera a troca.
+   * O `activityMutate` fiel (`desk-guards-host.cjs:42-44`): `while(freeMutation)`
+   * espera TODA gravação Livre em curso terminar (mesmo com navegação em voo
+   * ao mesmo tempo) e então `freeMutate` recusa a navegação com
+   * `err.busy.operation`.
    * @template T @param {string} rotulo @param {() => Promise<T>} operacao
    * @returns {Promise<T>}
    */
   async function mutacaoDeAtividade(rotulo, operacao) {
-    if (mutacaoAtivaPorta() && !sessaoMudou() && esperarMutacaoPorta) await esperarMutacaoPorta();
+    while (mutacaoAtivaPorta()) {
+      if (!esperarMutacaoPorta) break;
+      await esperarMutacaoPorta();
+    }
     if (!comMutacaoPorta) return operacao();
     return comMutacaoPorta(rotulo, operacao);
   }
@@ -11898,9 +11930,16 @@ function criarMetodosCartaoAtividades(deps) {
     const store = await lerAtividades();
     const conversationId = conversaAtual();
     const generation = store.generations[conversationId] || 1;
-    const scopeRef = sha256HexTexto(`${conversationId}\u0000${generation}`).slice(0, 40);
     const curso = deps.cursoAtual?.() || {};
-    return {conversationId, generation, courseId: curso.id || '', scopeRef};
+    const courseId = curso.id || '';
+    const freeSessionId = String(freeSessionIdAtual() || '');
+    /* O `activityScopeIsCurrent` fiel (`boot-host.mts:261`): fora da Livre
+       `freeSessionId` é resto da última visita e não entra na identidade. */
+    const identidade = courseId === 'mesa-free'
+      ? `${conversationId}\u0000${generation}\u0000${freeSessionId}`
+      : `${conversationId}\u0000${generation}`;
+    const scopeRef = sha256HexTexto(identidade).slice(0, 40);
+    return {conversationId, generation, courseId, freeSessionId, scopeRef};
   }
 
   async function activityScope() {
@@ -12026,9 +12065,11 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   /**
-   * O `publish` fiel (`activity-host.cjs:91-137`): o `guard()` revalida o
-   * escopo dentro do `activityMutate` (espera a gravação Livre em curso,
-   * recusa a navegação com `err.busy.operation`) antes de indexar.
+   * O `publish` fiel (`activity-host.cjs:105-137`): spec comum passa pelo
+   * `activityMutate` (espera a gravação Livre e recusa a navegação com
+   * `err.busy.operation`); peça (`spec.peca`) chama o `guard()` fora do
+   * mutate — durante a navegação recusa `err.activity.sessionChangedNotPublished`
+   * — e só a gravação passa pelo mutate.
    * @param {Record<string, any>} entrada {scopeRef, previaId?, spec?, toolCallId?}
    */
   async function publicarAtividade(entrada = {}) {
@@ -12047,13 +12088,16 @@ function criarMetodosCartaoAtividades(deps) {
     const spec = normalizarSpecAtividade(brutoSpec);
     const hash = sha256HexTexto(JSON.stringify(spec)).slice(0, 32);
     const toolCallId = typeof entrada.toolCallId === 'string' ? entrada.toolCallId : '';
-    return mutacaoDeAtividade('activity-publish', async () => {
+    const guarda = async () => {
+      if (sessaoMudou()) throw new Error(textoNaoPublicada());
       const escopo = await escopoAtividade();
-      /* `guard()` fiel (`activity-host.cjs:113-115`): depois da espera a
+      /* `guard()` fiel (`activity-host.cjs:112-115`): depois da espera a
          sessão precisa continuar a mesma. */
-      if (sessaoMudou() || entrada.scopeRef !== escopo.scopeRef) {
-        throw new Error('A sessão mudou; a atividade não foi publicada.');
-      }
+      if (entrada.scopeRef !== escopo.scopeRef) throw new Error(textoNaoPublicada());
+      return escopo;
+    };
+    const executar = async () => {
+      const escopo = await guarda();
       store = await lerAtividades();
       const repetido = toolCallId
         ? store.items.find((n) => n.toolCallId === toolCallId && n.hash === hash && n.conversationId === escopo.conversationId)
@@ -12083,7 +12127,9 @@ function criarMetodosCartaoAtividades(deps) {
       const leve = itemLeve(item);
       emitirAtividade({status: 'published', activity: leve, scope: escopo});
       return leve;
-    });
+    };
+    if (spec.peca) await guarda();
+    return mutacaoDeAtividade('activity-publish', executar);
   }
 
   /**
@@ -15059,12 +15105,13 @@ function criarSessoesLivres(deps) {
   }
 
   /**
-   * Espera a mutação corrente terminar — o `activityMutate` fiel espera;
-   * troca/nova/abrir por aqui nunca atropelam uma importação em curso.
+   * Espera a mutação Livre corrente terminar (o `freeMutationIdle` fiel de
+   * `desk-guards-host.cjs:26,43`): só a mutação acorda a espera; o fim de
+   * uma navegação não a libera.
    * @returns {Promise<void>}
    */
   function esperarMutacao() {
-    if (!rotuloMutacao && !navEmCurso) return Promise.resolve();
+    if (!rotuloMutacao) return Promise.resolve();
     return new Promise((resolver) => esperasMutacao.push(resolver));
   }
 
@@ -15108,7 +15155,6 @@ function criarSessoesLivres(deps) {
       return await operacao();
     } finally {
       navEmCurso = false;
-      acordarEsperasMutacao();
     }
   }
 
@@ -18725,7 +18771,7 @@ function montarAvisosFigura({kind, source, corpoHtml, infoDocumento, ajudantes, 
    da mesa chama `propor`; o renderer responde por `responder` (a ponte
    `desk.reviewProposalRespond` do shim-boot). */
 
-/** @typedef {{cursoId: string, conversaId: string, geracao: number}} EscopoRevisao */
+/** @typedef {{cursoId: string, conversaId: string, geracao: number, freeSessionId?: string}} EscopoRevisao */
 /** @typedef {{question: string, attempt: string, difficulty: string, errorKind?: string}} CamposProposta */
 
 const PRAZO_PADRAO_MS = 120000;
@@ -18874,6 +18920,7 @@ function itemPublico(item) {
  * @param {{
  *   escopoAtual: () => EscopoRevisao,
  *   emNavegacao?: () => boolean,
+ *   emEncerramento?: () => boolean,
  *   livre?: (escopo: EscopoRevisao) => boolean,
  *   lojaTurnos?: {turnos: (conversaId: string) => string[]},
  *   turnosDoAluno?: (escopo: EscopoRevisao) => Promise<unknown> | unknown,
@@ -18914,16 +18961,20 @@ function criarHostRevisao(deps) {
       cursoId: String(bruto.cursoId || ''),
       conversaId: String(bruto.conversaId || ''),
       geracao: Number(bruto.geracao) || 0,
+      freeSessionId: String(bruto.freeSessionId || ''),
     };
   }
 
   /** @param {EscopoRevisao} escopo @returns {boolean} */
   function escopoVigente(escopo) {
-    /* O `scopeIsCurrent` fiel (`boot-host.mts:261,384`) é falso durante a
-       navegação (`!live.navInFlight`). */
+    /* O `activityScopeIsCurrent` fiel (`boot-host.mts:261`) é falso durante a
+       navegação (`!live.navInFlight`), no encerramento (`!live.quitting`) e
+       quando a sessão Livre ativa muda (só na Livre). */
     if (typeof deps.emNavegacao === 'function' && deps.emNavegacao() === true) return false;
+    if (typeof deps.emEncerramento === 'function' && deps.emEncerramento() === true) return false;
     const atual = escopoAtual();
-    return escopo.cursoId === atual.cursoId && escopo.conversaId === atual.conversaId && escopo.geracao === atual.geracao;
+    return escopo.cursoId === atual.cursoId && escopo.conversaId === atual.conversaId && escopo.geracao === atual.geracao
+      && (atual.cursoId === 'mesa-free' ? (escopo.freeSessionId || '') === atual.freeSessionId : true);
   }
 
   /** @param {any} job @param {any} resultado */
@@ -29654,7 +29705,10 @@ async function lerResumeDoPayload(dados) {
 
 /** O escopo vivo da proposta de revisão (`captureActivityScope` fiel). */
 function escopoRevisaoAtual() {
-  return {cursoId: cursoAtualB7().id, conversaId: sessaoB7(), geracao: geracaoRevisao};
+  return {
+    cursoId: cursoAtualB7().id, conversaId: sessaoB7(), geracao: geracaoRevisao,
+    freeSessionId: String(livreSessoes.ativo()?.id || estadoEmMemoria.free?.activeId || ''),
+  };
 }
 
 function nucleosB7() {
@@ -29714,18 +29768,14 @@ function obterEstudoB7() {
     textoLivroSumiu: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en'
       ? "This card's book is no longer in Books. Nothing was saved."
       : 'O livro deste cartão não está mais no Livros. Nada foi gravado.'),
-    /* O `bookReferenceExists` fiel (`review.cjs:150-158`): a pasta do livro
-       com `livro.pdf` e `indice.json` — a estante Rust (`casca_livros_listar`)
-       já exige o índice; o PDF é conferido pelo stat na mesma pasta. */
+    /* O `bookReferenceExists` fiel (`review.cjs:150-158`): pasta do livro,
+       `livro.pdf` e `indice.json` regulares por `lstat` (link simbólico não
+       conta) — o comando Rust confere os três com `symlink_metadata`. */
     livroReferenciaExiste: async (/** @type {string} */ chave) => {
       const id = typeof chave === 'string' && /^livro:[a-f0-9]{64}$/.test(chave) ? chave.slice(6) : '';
       if (!id) return false;
-      const ids = await invoke('casca_livros_listar').catch(() => null);
-      if (!Array.isArray(ids) || !ids.includes(id)) return false;
-      const dir = typeof configCasca?.dir === 'string' ? configCasca.dir : '';
-      if (!dir) return false;
-      const info = await invoke('casca_stat_simples', {caminho: `${dir}/livros/${id}/livro.pdf`}).catch(() => null);
-      return Boolean(info && info.ehArquivo === true);
+      const existe = await invoke('casca_livro_referencia_existe', {id}).catch(() => null);
+      return existe === true;
     },
     cursoAtual: cursoAtualB7,
     chaveLegadaCurso,
@@ -29897,6 +29947,7 @@ function obterHostRevisao() {
        de antes nunca mudava, então a troca de sessão não era detectada. */
     escopoAtual: escopoRevisaoAtual,
     emNavegacao: () => livreSessoes.navegacaoAtiva(),
+    emEncerramento: () => fechamentoEmCurso,
     livre: () => ehSessaoLivre(),
     /* B17: os textos do host no idioma da UI, como o `message()` fiel. */
     idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
@@ -30661,6 +30712,7 @@ function obterCartaoB7() {
     /* Guardas da loja Livre (o `activityScopeIsCurrent`/`activityMutate`
        fiéis: boot-host.mts:261 e desk-guards-host.cjs:42-44). */
     emNavegacao: () => livreSessoes.navegacaoAtiva(),
+    emEncerramento: () => fechamentoEmCurso,
     mutacaoAtiva: () => livreSessoes.mutacaoAtiva(),
     esperarMutacao: () => livreSessoes.esperarMutacao(),
     comMutacao: (/** @type {string} */ rotulo, /** @type {any} */ fn) => livreSessoes.comMutacao(rotulo, fn),
@@ -30670,16 +30722,21 @@ function obterCartaoB7() {
     lerAtividadesLegadas: () => (leitorLegado
       ? leitorLegado.listarAtividades()
       : Promise.resolve({items: [], states: {}})),
-    cursoAtual: () => ({id: 'curso-b1', name: 'Estudo (B.1)'}),
+    cursoAtual: () => {
+      const curso = cursoAtualB7();
+      return {id: curso.id, name: curso.name, pastaCurso: curso.pastaCurso};
+    },
+    freeSessionId: () => String(livreSessoes.ativo()?.id || estadoEmMemoria.free?.activeId || ''),
     sessaoCartaoForcada: () => sessaoCartaoForcada,
     enviarTextoTutor: async (texto, sessao) => {
       /* O `sendText` fiel (`tutor-prompt-host.cjs:138-144`): durante mutação
-         Livre ou navegação o resultado do cartão espera na fila (retryable). */
+         Livre ou navegação o resultado do cartão espera na fila (retryable)
+         com a causa achatada por `causeArg`. */
       try {
         livreSessoes.afirmarSemMutacao();
         livreSessoes.afirmarSemNavegacao();
       } catch (erro) {
-        return {sent: false, retryable: true, error: erro instanceof Error ? erro.message : String(erro)};
+        return {sent: false, retryable: true, error: causaArg(erro)};
       }
       if (sessao && lateral?.temSessao(sessao)) return lateral.enviarTextoCartao(sessao, texto);
       await coletarTextoTutor(texto);
@@ -31415,7 +31472,6 @@ const deskReal = {
     };
   },
   save: async (/** @type {any} */ estado) => {
-    if (estadoEmMemoria.courseId === ID_LIVRE && livreSessoes.mutacaoAtiva()) await livreSessoes.esperarMutacao();
     const ggbGuardado = estadoEmMemoria.ggbBase64;
     const freeGuardado19 = estadoEmMemoria.free;
     const antesDoSave = estadoEmMemoria;
@@ -31451,6 +31507,13 @@ const deskReal = {
         ...estadoEmMemoria.quadro,
         [chaveQuadro]: {tabs: estadoEmMemoria.quadro?.[chaveQuadro]?.tabs || [], open: selecaoQuadro.id},
       };
+    }
+    /* O `persist()` fiel (`course-state-host.cjs:83`): dentro de mutação
+       Livre o estado em memória já foi atualizado e a gravação fica adiada
+       para o `endFreeMutation` (`desk-guards-host.cjs:29-33`). */
+    if (livreSessoes.mutacaoAtiva()) {
+      persistirAdiadoLivre = true;
+      return undefined;
     }
     if (estadoEmMemoria.courseId === ID_LIVRE && registroLivre) {
       await atualizarSessaoLivre();
@@ -32698,9 +32761,9 @@ function backupPreguicoso() {
       }
     }).catch(() => {});
     setInterval(() => {
-      /* `main.cjs:287` fiel: durante mutação Livre ou navegação o tique só
-         pula (nem erro, nem log, nem `auto()`). */
-      if (livreSessoes.mutacaoAtiva() || livreSessoes.navegacaoAtiva()) return;
+      /* `main.cjs:287` fiel: durante mutação Livre, navegação ou encerramento
+         o tique só pula (nem erro, nem log, nem `auto()`). */
+      if (livreSessoes.mutacaoAtiva() || livreSessoes.navegacaoAtiva() || fechamentoEmCurso) return;
       void backupCasca.auto().catch(() => {});
     }, 60000)?.unref?.();
   }
@@ -32730,7 +32793,7 @@ function escopoPreviaMaterial() {
   };
 }
 function escopoPreviaMaterialVigente(/** @type {any} */ escopo) {
-  if (livreSessoes.navegacaoAtiva()) return false;
+  if (fechamentoEmCurso || livreSessoes.navegacaoAtiva()) return false;
   const atual = escopoPreviaMaterial();
   return escopo.courseId === atual.courseId && escopo.session === atual.session && escopo.freeSessionId === atual.freeSessionId;
 }
