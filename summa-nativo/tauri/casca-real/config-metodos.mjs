@@ -15,7 +15,8 @@ import {normalizarLayoutCarregado} from './estado-shim.mjs';
 
 /**
  * @typedef {import('./config-shim.mjs').DepsConfig & {
- *   abrirNotaCurso?: (pedido: {courseId: string, rel: string}) => Promise<unknown>
+ *   abrirNotaCurso?: (pedido: {courseId: string, rel: string}) => Promise<unknown>,
+ *   aoAplicarCurso?: (id: string) => Promise<void> | void
  * }} DepsMetodosConfig
  */
 const ID_LIVRE_METODOS = 'mesa-free';
@@ -426,6 +427,7 @@ export function criarMetodosConfig(deps) {
       await carregarConfig();
       if (modo === 'legado') return deps.dadosLegados(deps.lerEstado());
       await deps.aplicarEstado({activeCourseId: String(id || '')});
+      if (typeof deps.aoAplicarCurso === 'function') await deps.aoAplicarCurso(String(id || ''));
       return construirDadosIniciais();
     },
     languageGet: async () => idiomaResolvido(deps.lerEstado()),

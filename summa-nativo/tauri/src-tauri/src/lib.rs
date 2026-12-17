@@ -25,6 +25,7 @@ mod desklog;
 mod dialogo_pagina;
 mod geometria;
 mod ggb;
+mod ggb_cache;
 mod ggb_consentimento;
 mod ggb_pack;
 mod impressao;
@@ -1847,6 +1848,9 @@ pub fn run() {
             casca_rotulos_save,
             ggb::casca_ggb_guardados_ler,
             ggb::casca_ggb_guardados_gravar,
+            ggb_cache::casca_ggb_cache_ler,
+            ggb_cache::casca_ggb_cache_gravar,
+            ggb_cache::casca_ggb_cache_apagar,
             ggb_pack::casca_ggb_pack_instalar,
             tutor::casca_tutor_subir,
             tutor::casca_tutor_parar,

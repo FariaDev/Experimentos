@@ -362,16 +362,18 @@ export function normalizarEstadoCarregado(salvoBruto, {plataforma = ''} = {}) {
  * sanitizeCourseState(courseStates[id])` (`:153`); `session` é o retorno do
  * equivalente fiel de `resumeSession` (`:157`, `sessaoResolvida`) e o estudo
  * restaurado usa essa sessão (`saved.sessionStudies[session] || saved.study`,
- * `:158`); `ggbBase64` (`:159`, sem o cache em disco do Electron); o layout de
+ * `:158`); `ggbBase64` (`:159`, `ggbCache.read(id) || saved.ggbBase64 || ''`
+ * com o cache lido da matéria em `ggbDoCache`); o layout de
  * `deskLayout({...saved, theme: estado.theme})` (`:161`); e os campos de
  * `live.state` (`:162`). `accent` e leitura ficam os do topo cru do
  * `sanitizeState` (`main.cjs:274`).
  * @param {unknown} estadoBruto estado já passado pelo `sanitizarEstadoFiel`
  * @param {string} idAlvo matéria resolvida
  * @param {string} [sessaoResolvida] resultado de `resumeSession(saved.session, id)`
+ * @param {string} [ggbDoCache] valor de `ggbCache.read(idAlvo)`
  * @returns {Record<string, any>}
  */
-export function aplicarCursoDoRestauroFiel(estadoBruto, idAlvo, sessaoResolvida) {
+export function aplicarCursoDoRestauroFiel(estadoBruto, idAlvo, sessaoResolvida, ggbDoCache = '') {
   const estado = registroDeEstado(estadoBruto);
   const salvo = sanitizarEstadoCurso(registroOuVazio(estado.courseStates)[idAlvo]);
   const layout = normalizarLayoutCarregado({...salvo, theme: estado.theme});
@@ -389,7 +391,7 @@ export function aplicarCursoDoRestauroFiel(estadoBruto, idAlvo, sessaoResolvida)
     pdfSplit: layout.pdfSplit,
     draft: layout.draft,
     theme: layout.theme,
-    ggbBase64: salvo.ggbBase64 || '',
+    ggbBase64: (typeof ggbDoCache === 'string' ? ggbDoCache : '') || salvo.ggbBase64 || '',
     study: estudo,
     studyPlan: salvo.studyPlan,
     session: sessao,
