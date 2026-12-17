@@ -495,7 +495,7 @@ pub fn casca_copia_criar(
             ),
             64 * 1024 * 1024,
         )?;
-        fs::rename(&staging, &dir_final)
+        crate::config::renomear_com_retry(&staging, &dir_final)
             .map_err(|e| format!("falha ao gravar a versão: {e}"))?;
         Ok(json!({
             "snapshotId": versao_id,

@@ -7,7 +7,6 @@
 //! backup, a marcação, a restauração e a listagem fechada a erros.
 
 use serde_json::Value;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use crate::promocao::{token_valido, ArquivoDiario};
@@ -41,33 +40,10 @@ fn rotulo_valido(rotulo: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
-/// Grava bytes por temporário + rename no mesmo diretório (atômico).
+/// Grava o arquivo do diário pelo caminho atômico único do projeto.
 fn gravar_atomico(caminho: &Path, bytes: &[u8], comando: &str) -> Result<(), String> {
-    let pai = caminho.parent().ok_or_else(|| {
-        format!("{comando}: recebido caminho {}; esperado caminho com pasta pai.", caminho.display())
-    })?;
-    let temporario = pai.join(format!(
-        ".summa-diario-{}-{}.tmp",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0)
-    ));
-    let mut arquivo = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&temporario)
-        .map_err(|e| format!("{comando}: criar {} falhou: {e}", temporario.display()))?;
-    arquivo
-        .write_all(bytes)
-        .map_err(|e| format!("{comando}: gravar {} falhou: {e}", temporario.display()))?;
-    arquivo
-        .sync_all()
-        .map_err(|e| format!("{comando}: sincronizar {} falhou: {e}", temporario.display()))?;
-    drop(arquivo);
-    std::fs::rename(&temporario, caminho)
-        .map_err(|e| format!("{comando}: renomear para {} falhou: {e}", caminho.display()))
+    crate::config::gravar_atomico(caminho, bytes)
+        .map_err(|e| format!("{comando}: {e}"))
 }
 
 /// Lê e confere o `journal.json` de um token.
@@ -363,6 +339,28 @@ mod testes {
         .unwrap_err();
         assert!(erro.contains("fase"), "{erro}");
         std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[test]
+    fn falha_no_rename_do_journal_preserva_destino_e_limpa_temporario() {
+        let dir = dir_temporario("journal-falha");
+        std::fs::create_dir(dir.join("journal.json")).unwrap();
+        let erro = gravar_journal(
+            &dir,
+            &serde_json::json!({"arquivos": [{"rotulo": "config"}]}),
+            "teste",
+        )
+        .unwrap_err();
+        assert!(dir.join("journal.json").is_dir(), "destino preservado");
+        assert!(erro.contains("recebido") && erro.contains("esperado"), "{erro}");
+        let sobras: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|nome| nome.contains(".tmp"))
+            .collect();
+        assert!(sobras.is_empty(), "temporários sobrando: {sobras:?}");
+        std::fs::remove_dir_all(&dir).ok();
     }
 }
 

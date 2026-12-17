@@ -165,8 +165,6 @@ function caminhoLeitorAutorizado(caminho) {
   const alvo = chaveLeitorPdf(caminho);
   if (!alvo) return false;
   const autorizados = [
-    ...((Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
-      .map((/** @type {{path?: string}} */ p) => p?.path).filter(Boolean)),
     ...caminhosAutorizadosB7(),
     ...concessoesLeitor.autorizados(),
   ];
@@ -917,18 +915,35 @@ const conjuntoXopp = criarConjuntoXopp({
    receber o caminho — sem depender do save do painel. */
 const concessoesLeitor = criarConcessoesLeitor();
 
-/** O `reset(library, state.pdfs)` fiel sobre o estado corrente. */
-function reiniciarConcessoesLeitor() {
+/** `fs.existsSync` fiel para painel restaurado: `casca_stat_simples` usa
+ *  `std::fs::metadata` (segue link, Some quando existe). @param {string} caminho */
+async function painelPdfExiste(caminho) {
+  try {
+    return Boolean(await invoke('casca_stat_simples', {caminho}));
+  } catch {
+    return false;
+  }
+}
+
+/** O `reset(library, state.pdfs)` fiel sobre o estado corrente
+ *  (`course-state-host.cjs:233`): só painel restaurado que existe no disco
+ *  volta como avulso. */
+async function reiniciarConcessoesLeitor() {
   const biblioteca = [];
   if (typeof configCasca?.pdf === 'string' && configCasca.pdf) biblioteca.push(configCasca.pdf);
-  if (estadoEmMemoria.courseId === ID_LIVRE) {
+  if (estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE) {
     for (const material of livreSessoes.payloadAtivo()?.materials || []) {
       if (typeof material?.path === 'string' && material.path) biblioteca.push(material.path);
     }
   }
-  const restaurados = (Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
+  const candidatos = (Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
     .map((/** @type {any} */ painel) => (typeof painel === 'string' ? painel : painel?.path))
     .filter((/** @type {any} */ caminho) => typeof caminho === 'string' && caminho);
+  const restaurados = [];
+  for (const caminho of candidatos) {
+    if (biblioteca.includes(caminho)) continue;
+    if (await painelPdfExiste(caminho)) restaurados.push(caminho);
+  }
   concessoesLeitor.reiniciar({biblioteca, restaurados});
 }
 
@@ -1063,8 +1078,6 @@ lateral = criarLateral({
      P0 do editor, as concessões vivas do leitor (`allowed()` fiel):
      aberto/solto concede no ato, sem esperar o save do painel. */
   caminhosAutorizados: () => [
-    ...((Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
-      .map((/** @type {{path?: string}} */ p) => p?.path).filter(Boolean)),
     ...caminhosAutorizadosB7(),
     ...concessoesLeitor.autorizados(),
   ],
@@ -2470,7 +2483,7 @@ async function trocarCursoLivre(idBruto) {
     const registro = await livreSessoes.garantirAtivo();
     await aplicarHidratacaoLivre(registro);
     await gravarEstadoImediato19();
-    reiniciarConcessoesLeitor();
+    await reiniciarConcessoesLeitor();
     registrarReal('switchCourse', ID_LIVRE);
     return dadosMesaCorrente();
   }
@@ -2480,7 +2493,7 @@ async function trocarCursoLivre(idBruto) {
   if (!id || !idsConhecidos.has(id)) throw new Error('Matéria não encontrada.');
   if (!estaLivre) {
     const dados = await metodosConfig.metodos.switchCourse(id);
-    reiniciarConcessoesLeitor();
+    await reiniciarConcessoesLeitor();
     return entregarBibliotecaDoCurso(dados);
   }
   await livreSessoes.persistirSessao(snapshotEstadoLivre());
@@ -2502,7 +2515,7 @@ async function trocarCursoLivre(idBruto) {
     cursoAntesDoLivre = null;
   }
   await gravarEstadoImediato19();
-  reiniciarConcessoesLeitor();
+  await reiniciarConcessoesLeitor();
   registrarReal('switchCourse', id);
   return entregarBibliotecaDoCurso(await dadosMesaCorrente());
 }
@@ -2768,18 +2781,13 @@ function caminhosAutorizadosB7() {
   return lista;
 }
 
-/** O `allowed` fiel do save (`desk-state-host.cjs:42`): PDFs do estado e da
- *  biblioteca da matéria mais as concessões vivas do leitor (`pdfGrants`,
- *  `boot-host.mts:132-133`) — `Set` exato, sem normalizar caminho.
+/** O `allowed` fiel do save (`desk-state-host.cjs:34`; `boot-host.mts:132-133`
+ *  + `pdfGrants`): o conjunto vivo do leitor — biblioteca e avulsos, com o
+ *  reset já filtrado por existência (`course-state-host.cjs:233`) — `Set`
+ *  exato, sem normalizar caminho.
  *  @returns {Set<string>} */
 function pdfsAutorizadosLeitor() {
-  const pdfs = new Set(concessoesLeitor.autorizados());
-  for (const entrada of Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : []) {
-    const caminho = typeof entrada === 'string' ? entrada : entrada?.path;
-    if (typeof caminho === 'string' && caminho) pdfs.add(caminho);
-  }
-  if (typeof configCasca?.pdf === 'string' && configCasca.pdf) pdfs.add(configCasca.pdf);
-  return pdfs;
+  return new Set(concessoesLeitor.autorizados());
 }
 
 async function idsDosLivrosB7() {
@@ -2819,8 +2827,6 @@ function obterEstudoB7() {
        PDF de prova), não só a lista B.7; sem isso o Salvar de anotação de
        material aberto recusava com annotUnauthorized. */
     caminhosAutorizados: () => [
-      ...((Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [])
-        .map((/** @type {{path?: string}} */ p) => p?.path).filter(Boolean)),
       ...caminhosAutorizadosB7(),
       ...concessoesLeitor.autorizados(),
     ],
@@ -4228,7 +4234,7 @@ const deskReal = {
       }
       /* P0 do editor: o `reset` fiel do `initialData` — a biblioteca volta
          como biblioteca e o painel restaurado fora dela, como avulso. */
-      reiniciarConcessoesLeitor();
+      await reiniciarConcessoesLeitor();
       registrarReal('bootPdfSplit', String(estadoEmMemoria.pdfSplit));
       aplicarGlobalConferirSalvo();
       aplicarEstiloPlaceholderArxiv();
@@ -4279,7 +4285,7 @@ const deskReal = {
       return dados;
     } catch (erro) {
       registrarChamada('init', `falha casca_config: ${erro}`);
-      reiniciarConcessoesLeitor();
+      await reiniciarConcessoesLeitor();
       return popularSessoesDesligado(dadosIniciais(estadoEmMemoria));
     }
   },
@@ -4463,7 +4469,21 @@ const deskReal = {
     const freeGuardado19 = estadoEmMemoria.free;
     const antesDoSave = estadoEmMemoria;
     const allowed = pdfsAutorizadosLeitor();
-    estadoEmMemoria = {...estadoEmMemoria, ...estado};
+    /* O `save` fiel (`desk-state-host.cjs:34`): corta em 2 painéis, descarta
+       quem tem `path` fora do `allowed` do leitor e sanitiza os campos. */
+    const pdfs = (estado?.pdfs || []).slice(0, 2)
+      .filter((/** @type {any} */ p) => !p?.path || allowed.has(p.path))
+      .map((/** @type {any} */ p) => ({
+        path: p.path,
+        page: p.page,
+        zoom: p.zoom,
+        rotation: sanitizarRotacaoLeitor(p.rotation),
+        scrollX: Number(p.scrollX) || 0,
+        scrollY: Number(p.scrollY) || 0,
+        invert: !!p.invert,
+        minimized: !!p.minimized,
+      }));
+    estadoEmMemoria = {...estadoEmMemoria, ...estado, pdfs};
     /* O save do renderer não conhece o snapshot do GeoGebra (no host quem
        guarda é o main): um `ggbBase64` vazio não apaga o guardado. */
     if (!estadoEmMemoria.ggbBase64 && ggbGuardado) estadoEmMemoria.ggbBase64 = ggbGuardado;
@@ -4576,6 +4596,7 @@ const deskReal = {
         }
       }
       await livreSessoes.persistirSessao(snapshotEstadoLivre());
+      await reiniciarConcessoesLeitor();
       registrarReal('openDroppedPDF', `livre ${importado.path}`);
       return {name: importado.name, path: importado.path, data: await dadosMesaCorrente()};
     }
@@ -4853,13 +4874,18 @@ const deskReal = {
       ...abertos.slice(1),
     ];
     await livreSessoes.persistirSessao(snapshotEstadoLivre());
+    await reiniciarConcessoesLeitor();
     return restaurarPendentesDaMesa(await dadosMesaCorrente());
   },
   freeRename: async (/** @type {any} */ titulo) => {
     await livreSessoes.renomear(titulo);
     return dadosMesaCorrente();
   },
-  freeSaveMaterial: async (/** @type {any} */ payload) => livreMateriais.salvarMaterial(payload),
+  freeSaveMaterial: async (/** @type {any} */ payload) => {
+    const resultado = await livreMateriais.salvarMaterial(payload);
+    await reiniciarConcessoesLeitor();
+    return resultado;
+  },
   courseSaveMaterial: async (/** @type {any} */ payload) => livreMateriais.salvarMaterialCurso(payload),
   freePromote: async (/** @type {any} */ payload) => livreMateriais.promover(payload?.name),
   freeAddMaterial: async (/** @type {any} */ payload) => livreMateriais.adicionarMaterialCurso(payload),
@@ -5558,6 +5584,29 @@ deskReal.onEvent = (/** @type {(dado: any) => void} */ fn) => {
    interrompidas e o timer do automático (60 s, como o `main.cjs` fiel)
    nascem com a primeira chamada. */
 let backupCasca = null;
+
+/** A matéria ativa do Backup/Compartilhar no boot (`boot-host.mts:127` +
+ *  `main.cjs:88,270`): resolvida contra a lista de cursos da config, não o
+ *  `estadoEmMemoria.activeCourseId` cru quando ele aponta para o sintético. */
+function cursoAtivoIdBackup() {
+  if (estadoEmMemoria.activeCourseId === ID_LIVRE || estadoEmMemoria.courseId === ID_LIVRE
+    || metodosConfig.configSemMaterias()) return ID_LIVRE;
+  const ativo = metodosConfig.cursoAtivoConfig();
+  if (ativo?.id) return ativo.id;
+  return estadoEmMemoria.activeCourseId || estadoEmMemoria.courseId || null;
+}
+
+/** A lista de cursos do Backup/Compartilhar no boot (`boot-host.mts:124` +
+ *  `main.cjs:88,270`): a config guardada manda; cursos adotados na sessão
+ *  entram no fim, sem duplicar id. */
+function cursosBackup() {
+  const config = metodosConfig.configGuardadaAtual();
+  const daConfig = config && Array.isArray(config.courses) ? config.courses : [];
+  const extras = (Array.isArray(estadoEmMemoria.courses) ? estadoEmMemoria.courses : [])
+    .filter((/** @type {any} */ curso) => !daConfig.some((/** @type {any} */ item) => item?.id === curso?.id));
+  return [...daConfig, ...extras];
+}
+
 function backupPreguicoso() {
   if (!backupCasca) {
     backupCasca = criarBackupShim({
@@ -5572,8 +5621,8 @@ function backupPreguicoso() {
         return typeof resposta?.caminho === 'string' ? resposta.caminho : null;
       },
       confirmarRestauracao: ({title, detail, confirm, cancel}) => invoke('casca_confirmar', {titulo: title, mensagem: detail, confirmar: confirm, cancelar: cancel}),
-      cursoAtivoId: () => estadoEmMemoria.activeCourseId || estadoEmMemoria.courseId || null,
-      cursos: () => (Array.isArray(estadoEmMemoria.courses) ? estadoEmMemoria.courses : []),
+      cursoAtivoId: cursoAtivoIdBackup,
+      cursos: cursosBackup,
       ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
       idioma: () => idioma,
       recarregarAposRestaurar: async () => {
@@ -5598,7 +5647,7 @@ function backupPreguicoso() {
           /* estado em memória fica como estava */
         }
         await metodosConfig.carregarConfig(true);
-        reiniciarConcessoesLeitor();
+        await reiniciarConcessoesLeitor();
         const dados = entregarBibliotecaDoCurso(await dadosMesaCorrente());
         return restaurarPendentesDaMesa(dados);
       },
