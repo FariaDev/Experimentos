@@ -11,6 +11,7 @@ import path from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 
+import {normalizarCaminhoDeFixture} from './caminho-de-fixture.mjs';
 import {
   hashEstadoDados, conferirEstadoTravado,
   presetB11followFiel, presetB11followPorte,
@@ -71,8 +72,12 @@ function listarArquivos(raiz, rel = '') {
 }
 
 function normalizar(texto, tokens) {
-  let out = texto;
-  for (const [de, para] of tokens) out = out.split(de).join(para);
+  let out = normalizarCaminhoDeFixture(texto, tokens);
+  /* Chave do chat-library é caminho RELATIVO nativo (fiel
+     `chat-library.cjs:16`, `path.relative`): no Windows sai
+     `conversations\\opencode-…` (JSON dentro de JSON), sem raiz para o
+     auxiliar ancorar. CI 50035473478 (b11r2 no Windows). */
+  out = out.replace(/conversations\\+(?=opencode-)/g, 'conversations/');
   out = out.replaceAll(String(INICIO), '__INICIO__');
   out = out.replaceAll(String(T1), '__T1__');
   out = out.replaceAll(String(T2), '__T2__');

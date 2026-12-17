@@ -5,7 +5,8 @@
    para ele caber no teto de linhas. Funções de fiação: quem chama entra
    por parâmetro. */
 import {providerView} from './src/opencode-providers-state.mjs';
-import {converterHistoricoTutor, idDoFioDeMensagem, MSG_COMPACTACAO_FALHOU, rotuloDataHoraTutor, tituloSessaoServidorTutor} from './tutor-fake.mjs';
+import {converterHistoricoTutor, idDoFioDeMensagem, rotuloDataHoraTutor, tituloSessaoServidorTutor} from './tutor-fake.mjs';
+import {MSG_COMPACTACAO_FALHOU} from './tutor-falhas.mjs';
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
 
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
@@ -753,7 +754,7 @@ export function criarMetodosTutor(deps) {
          attemptId, runId e a contagem divergiam (xournal-e2e). */
       const idInterno = typeof payload?.attemptId === 'string' && payload.attemptId
         ? payload.attemptId : String(item.id || corpo.id);
-      tradutorTutor.abrirTurno(idInterno);
+      tradutorTutor.abrirTurno(idInterno, modelo);
       if (deps.registrarPromptAceito) {
         const capturas = (Array.isArray(payload?.images) ? payload.images : [])
           .filter((/** @type {any} */ imagem) => imagem && typeof imagem === 'object' && Number(imagem.capturedAt) > 0);
@@ -1064,7 +1065,7 @@ export function criarMetodosTutor(deps) {
       }
       ultimoTurno = {...anterior, messageId: String(item.id || corpo.id)};
       (/** @type {any} */ ultimoTurno).messageId = String(item.id || corpo.id);
-      tradutorTutor.abrirTurno(String(item.id || corpo.id));
+      tradutorTutor.abrirTurno(String(item.id || corpo.id), String(anterior.modelo || ''));
       return {streaming: true, retried: true, messageId: String(item.id || corpo.id)};
     },
   };

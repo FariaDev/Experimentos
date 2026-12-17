@@ -10,6 +10,7 @@ import path from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 
+import {normalizarCaminhoDeFixture} from './caminho-de-fixture.mjs';
 import {
   INSTANTE_CONGELADO_MS, hashEstadoDados, montarEspelhoPorteG4,
   montarRuntimeConfigPorteB6, montarRuntimeEstudoB1, montarRuntimeEstudoB1Chat,
@@ -52,7 +53,7 @@ function listar(raiz) {
     const atual = pilha.pop();
     for (const e of readdirSync(atual, {withFileTypes: true}).sort((x, y) => x.name.localeCompare(y.name))) {
       const abs = path.join(atual, e.name);
-      const rel = path.relative(raiz, abs).split(path.sep).join('/');
+      const rel = normalizarCaminhoDeFixture(path.relative(raiz, abs), [], {valorDeCaminho: true});
       if (e.isDirectory()) { dirs.push(rel); pilha.push(abs); }
       else if (e.isFile()) arquivos[rel] = readFileSync(abs, 'utf8');
     }
@@ -60,24 +61,10 @@ function listar(raiz) {
   return {arquivos, dirs: dirs.sort()};
 }
 
-function normalizar(texto, substituicoes) {
-  let t = texto;
-  for (const [valor, marca] of [...substituicoes].sort((a, b) => b[0].length - a[0].length)) {
-    if (!valor) continue;
-    const abs = path.resolve(valor);
-    const variantes = new Set([
-      abs, abs.split(path.sep).join('/'),
-      JSON.stringify(abs).slice(1, -1), JSON.stringify(abs.split(path.sep).join('/')).slice(1, -1),
-    ]);
-    for (const v of variantes) if (v) t = t.split(v).join(marca);
-  }
-  return t;
-}
-
 function capturar(raiz, substituicoes) {
   const {arquivos, dirs} = listar(raiz);
   const norm = {};
-  for (const [rel, conteudo] of Object.entries(arquivos)) norm[rel] = normalizar(conteudo, substituicoes);
+  for (const [rel, conteudo] of Object.entries(arquivos)) norm[rel] = normalizarCaminhoDeFixture(conteudo, substituicoes);
   return {arquivos: norm, dirs};
 }
 
@@ -145,7 +132,7 @@ test('B.9: montarRuntimeEstudoB9 grava byte a byte config/desk/PDFs e solta o PD
         criarSessao: sessaoDeterministica,
       });
       conferirFixture(nome, raiz, [[raiz, '<RAIZ>'], [base, '<BASE>']]);
-      const soltado = normalizar(readFileSync(path.join(base, 'soltado-b9.pdf'), 'utf8'), [[raiz, '<RAIZ>'], [base, '<BASE>']]);
+      const soltado = normalizarCaminhoDeFixture(readFileSync(path.join(base, 'soltado-b9.pdf'), 'utf8'), [[raiz, '<RAIZ>'], [base, '<BASE>']]);
       assert.equal(soltado, FIXTURES[nome].soltado, `${nome}: soltado-b9.pdf byte a byte`);
     });
   }

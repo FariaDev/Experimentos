@@ -1,0 +1,111 @@
+--- a/summa-nativo/tauri/testes-janela/executar.mjs
++++ b/summa-nativo/tauri/testes-janela/executar.mjs
+@@ -5,12 +5,15 @@
+    no macOS (TENTATIVA-DRIVER.md). `npm run test:janela`; sai 0 só se todos passarem. */
+ 
+ import {spawn, execFile} from 'node:child_process';
+-import {existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
++import {createHash} from 'node:crypto';
++import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+ import {homedir} from 'node:os';
+ import {dirname, join, resolve} from 'node:path';
+ import {fileURLToPath} from 'node:url';
+ 
+ import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from '../scripts/isolamento-captura.mjs';
++import reviewschedule from '../casca-real/src/generated/reviewschedule.core.js';
++import {diaCongelado, textoStoreStatsCongelado} from '../scripts/semente-estatisticas-congelada.mjs';
+ 
+ const DIR_TESTES = dirname(fileURLToPath(import.meta.url));
+ const DIR_TAURI = resolve(DIR_TESTES, '..');
+@@ -59,6 +62,40 @@
+   conferirSementeSintetica(dir, 'Cálculo ILucas');
+ }
+ 
++/** Preset `plano-congelado` nas lojas da pasta isolada (mesmo estado do par real). */
++function semearLojasBoot(dir) {
++  const hoje = diaCongelado();
++  const defs = [
++    {question: 'O que o teorema garante?', due: hoje - 1},
++    {question: 'Qual é a derivada de x^2?', due: hoje},
++    {question: 'Quando uma matriz é diagonalizável?', due: hoje + 1},
++    {question: 'O que é uma série convergente?', due: hoje + 3},
++  ];
++  const itensReview = defs.map((d) => ({
++    question: d.question, attempt: '', difficulty: '',
++    ref: {name: 'sintetico.pdf', page: 2, path: ''},
++  }));
++  const itensAgenda = defs.map((d, i) => ({
++    ...itensReview[i],
++    id: createHash('sha1')
++      .update(String(reviewschedule.keySource(d.question, 'sintetico.pdf', 2, '', '')))
++      .digest('hex').slice(0, 16),
++    active: true, createdAt: 0, due: d.due, interval: 1, reps: 1, lapses: 0,
++    lastResult: null, history: [],
++  }));
++  const estudo = join(dir, 'estudo');
++  mkdirSync(estudo, {recursive: true});
++  writeFileSync(join(estudo, 'review.json'), `${JSON.stringify({'curso-b1': itensReview}, null, 1)}\n`);
++  writeFileSync(join(estudo, 'review-schedule.json'), `${JSON.stringify({version: 1, courses: {'curso-b1': {items: itensAgenda}}}, null, 1)}\n`);
++  writeFileSync(join(estudo, 'study-stats.json'), textoStoreStatsCongelado());
++}
++
++/** Bytes das lojas do boot na pasta isolada (antes/depois do app). */
++function bytesLojasBoot(dir) {
++  return Object.fromEntries(['review-schedule.json', 'study-stats.json']
++    .map((nome) => [nome, readFileSync(join(dir, 'estudo', nome), 'utf8')]));
++}
++
+ class FalhaCaso extends Error {}
+ 
+ /**
+@@ -124,8 +161,13 @@
+     this.bufferStderr = '';
+     this.morto = false;
+ 
++    this.cascaDir = envExtra.SUMMA_NATIVO_CASCA_DIR ?? '';
+     if (envExtra.SUMMA_NATIVO_CASCA_DIR) {
+       semearCascaJanela(envExtra.SUMMA_NATIVO_CASCA_DIR, envExtra.SUMMA_NATIVO_TEMA ?? '');
++      if (envExtra.SUMMA_NATIVO_SEMENTE_BOOT === 'plano-congelado') {
++        semearLojasBoot(envExtra.SUMMA_NATIVO_CASCA_DIR);
++        this.lojasBootAntes = bytesLojasBoot(envExtra.SUMMA_NATIVO_CASCA_DIR);
++      }
+     }
+     /* R16: casca real é o default; fatia pede opt-out `=0` e pasta tmp.
+        União com a guarda: ambienteIsolado por baixo. */
+@@ -417,7 +459,36 @@
+       afirmar(m !== undefined && m.desvio > 3, m, 'mesa do curso pintada (desvio > 3)');
+       afirmar(b !== undefined && b.media > 150, b, 'barra do app clara (media > 150)');
+       return `linhas casca=${s.casacaLinhas.length} livre_px media=${m.media} desvio=${m.desvio} barra media=${b.media}`;
++    },
++  },
++  {
++    /* Boot não regrava as lojas (Duet 17/12 04:25): com o preset
++       plano-congelado na pasta isolada, review-schedule.json fica byte a
++       byte igual (a fiel não regrava) e study-stats.json mantém version 1,
++       prompts sem campos padrão e meta.frozen:false depois do show e do
++       primeiro batimento de 15 s. A conferência de dados reais da suíte
++       não vê isto: o app isolado nunca toca a pasta real do Lucas. */
++    nome: 'boot-sem-regravar',
++    env: {
++      SUMMA_NATIVO_CASCA: '1',
++      SUMMA_NATIVO_CASCA_DIR: join(SAIDA, 'boot-sem-regravar-run'),
++      SUMMA_NATIVO_TEMA: 'claro', SUMMA_NATIVO_TUTOR_FAKE: '1',
++      SUMMA_NATIVO_SEMENTE_BOOT: 'plano-congelado',
+     },
++    args: [],
++    correr: async (s) => {
++      await s.aguardar((x) => x.casacaLinhas.some((l) => /REAL desk\./.test(l)) ? x.casacaLinhas : null, 60000, 'alguma linha SUMMA_CASCA REAL desk.* no stderr (boot da casca)');
++      await dormir(17000);
++      const antes = s.lojasBootAntes;
++      const depois = bytesLojasBoot(s.cascaDir);
++      afirmar(depois['review-schedule.json'] === antes['review-schedule.json'], depois['review-schedule.json'].slice(0, 240), 'review-schedule.json byte a byte igual ao semeado (a fiel não regrava no boot)');
++      const statsAntes = JSON.parse(antes['study-stats.json']);
++      const statsDepois = JSON.parse(depois['study-stats.json']);
++      afirmar(statsDepois.version === 1, statsDepois.version, 'study-stats.json com version 1');
++      afirmar(statsDepois.meta?.frozen === false, statsDepois.meta?.frozen, 'study-stats.json com meta.frozen false (show do boot)');
++      afirmar(JSON.stringify(statsDepois.prompts) === JSON.stringify(statsAntes.prompts), statsDepois.prompts, 'prompts sem question/correct/errorKind padrão');
++      return `lojas do boot: review-schedule inalterado (${depois['review-schedule.json'].length} B), study-stats version=${statsDepois.version} frozen=${statsDepois.meta.frozen}`;
++    },
+   },
+   {
+     nome: 'tema-escuro',

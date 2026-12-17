@@ -11,6 +11,7 @@
    de caminho. A geração do tutor (rascunho, gabarito)
    passa por `coletarTutor` — o transporte fake da B.3 (DECISÃO B.7 nº 1):
    formato e erros são os do host; o texto é o do fake. */
+import {sanitizeStudyPlan} from './src/study/study-plan.mjs';
 
 /** @type {any} */
 const sha1Hex = (texto) => {
@@ -619,16 +620,22 @@ function criarMetodosEstudo(deps) {
     return sha1Hex(fonte).slice(0, 16);
   };
 
-  function normalizarRefAgenda(raw, nomePadrao) {
+  /* Normalização e comparação do `sync` fiel (`review-schedule.cjs:120-189,
+     275-323`): `refState` é só de exibição (`viewOf`), nunca campo gravado;
+     `lastResult` vazio é `''`; a ordem das chaves é a de `normalizeItem`. */
+  const textoAgenda = (v, cap) => (typeof v === 'string' ? v.slice(0, cap) : '');
+  const inteiroAgenda = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? Math.trunc(n) : 0;
+  };
+
+  function normalizarRefAgenda(raw) {
     const ref = ehObjetoB7(raw) ? raw : {};
-    const refState = ref.refState === 'ok' || ref.refState === 'outside' || ref.refState === 'missing' ? ref.refState : null;
-    const nome = typeof ref.name === 'string' ? ref.name.trim().slice(0, Number(reviewCore.maxName())) : '';
     return {
-      name: nome || (typeof nomePadrao === 'string' ? nomePadrao.trim().slice(0, Number(reviewCore.maxName())) : ''),
-      page: Number.isSafeInteger(ref.page) && ref.page > 0 ? Math.floor(ref.page) : 0,
-      path: typeof ref.path === 'string' ? ref.path.trim().slice(0, Number(reviewCore.maxPath())) : '',
-      ...(typeof ref.exercise === 'string' && ref.exercise.trim() ? {exercise: ref.exercise.trim().slice(0, 40)} : {}),
-      ...(refState ? {refState} : {}),
+      name: textoAgenda(ref.name, Number(reviewCore.maxName())),
+      page: inteiroAgenda(ref.page),
+      path: textoAgenda(ref.path, Number(reviewCore.maxPath())),
+      ...(ref.exercise ? {exercise: textoAgenda(ref.exercise, 40)} : {}),
     };
   }
 
@@ -644,41 +651,57 @@ function criarMetodosEstudo(deps) {
     lapses: wholeNat(item.lapses), due: wholeNat(item.due),
   });
 
-  function normalizarItemAgenda(raw, nomePadrao = '') {
-    if (!ehObjetoB7(raw)) return null;
-    const texto = (v, cap) => (typeof v === 'string' ? v.trim().slice(0, cap) : '');
-    const item = {
-      id: typeof raw.id === 'string' && /^[a-f0-9]{16}$/.test(raw.id) ? raw.id : '',
-      question: texto(raw.question, Number(reviewCore.maxQuestion())),
-      attempt: texto(raw.attempt, Number(reviewCore.maxAttempt())),
-      difficulty: texto(raw.difficulty, Number(reviewCore.maxDifficulty())),
-      errorKind: tagKindValida(typeof raw.errorKind === 'string' ? raw.errorKind : ''),
-      active: raw.active !== false,
-      ref: normalizarRefAgenda(raw.ref, nomePadrao),
-      createdAt: Number.isSafeInteger(raw.createdAt) && raw.createdAt > 0 ? Math.floor(raw.createdAt) : 0,
-      due: Number.isSafeInteger(raw.due) && raw.due > 0 ? Math.floor(raw.due) : 0,
-      interval: Number.isSafeInteger(raw.interval) && raw.interval >= 0 ? Math.floor(raw.interval) : 0,
-      reps: Number.isSafeInteger(raw.reps) && raw.reps >= 0 ? Math.floor(raw.reps) : 0,
-      lapses: Number.isSafeInteger(raw.lapses) && raw.lapses >= 0 ? Math.floor(raw.lapses) : 0,
-      lastResult: TAGS_RESULTADO.includes(raw.lastResult) ? raw.lastResult : null,
-      history: [],
+  function normalizarLogAgenda(raw) {
+    const source = ehObjetoB7(raw) ? raw : {};
+    const resultado = registroResultado(textoAgenda(source.result, 20));
+    const primeiro = coreArray(scheduleCore.resultsOrder())[0];
+    const result = resultado || primeiro;
+    return {
+      day: inteiroAgenda(source.day),
+      result: String(scheduleCore.resultTag(result)),
+      kind: resultado ? String(kindCore.kindTag(scheduleCore.resultKind(resultado, registroKind(source.kind)))) : 'none',
+      at: inteiroAgenda(source.at),
     };
-    if (!item.question) return null;
-    const hist = Array.isArray(raw.history) ? raw.history.slice(-Number(scheduleCore.historyCap())) : [];
-    for (const entry of hist) {
-      if (!ehObjetoB7(entry)) continue;
-      const at = Number.isSafeInteger(entry.at) && entry.at > 0 ? Math.floor(entry.at) : 0;
-      const day = Number.isSafeInteger(entry.day) && entry.day > 0 ? Math.floor(entry.day) : 0;
-      if (!at || !day) continue;
-      item.history.push({
-        day,
-        result: TAGS_RESULTADO.includes(entry.result) ? entry.result : 'bom',
-        kind: tagKindValida(typeof entry.kind === 'string' ? entry.kind : ''),
-        at,
-      });
-    }
-    if (!item.id) item.id = estavelId(item);
-    return item;
+  }
+
+  function normalizarItemAgenda(raw) {
+    if (!ehObjetoB7(raw)) return null;
+    const solution = typeof raw.solution === 'string' && raw.solution
+      ? {solution: textoAgenda(raw.solution, Number(reviewCore.maxAttempt()))} : {};
+    return {
+      id: textoAgenda(raw.id, 40),
+      question: textoAgenda(raw.question, Number(reviewCore.maxQuestion())),
+      attempt: textoAgenda(raw.attempt, Number(reviewCore.maxAttempt())),
+      ...solution,
+      difficulty: textoAgenda(raw.difficulty, Number(reviewCore.maxDifficulty())),
+      errorKind: tagKindValida(typeof raw.errorKind === 'string' ? raw.errorKind : ''),
+      ref: normalizarRefAgenda(raw.ref),
+      interval: inteiroAgenda(raw.interval),
+      reps: inteiroAgenda(raw.reps),
+      lapses: inteiroAgenda(raw.lapses),
+      due: inteiroAgenda(raw.due),
+      lastResult: textoAgenda(raw.lastResult, 20),
+      history: (Array.isArray(raw.history) ? raw.history : [])
+        .slice(0, Number(scheduleCore.historyCap())).map(normalizarLogAgenda),
+      createdAt: inteiroAgenda(raw.createdAt),
+      updatedAt: inteiroAgenda(raw.updatedAt),
+      active: raw.active === false ? false : true,
+    };
+  }
+
+  /* `itemFromChecklist` fiel: item novo nasce vencendo hoje e só entra se
+     tiver questão (trim não vazio). */
+  function itemDaListaAgenda(one, at, today) {
+    const source = ehObjetoB7(one) ? one : {};
+    const ref = normalizarRefAgenda(source.ref);
+    const item = normalizarItemAgenda({
+      id: estavelId({...source, ref}),
+      question: source.question, attempt: source.attempt, solution: source.solution,
+      difficulty: source.difficulty, errorKind: source.errorKind, ref,
+      interval: 0, reps: 0, lapses: 0, due: today, lastResult: '', history: [],
+      createdAt: at, updatedAt: at, active: true,
+    });
+    return item && item.question.trim() ? item : null;
   }
 
   /* Migração de identidade legada (porta de `migrateItems`/`mergeHistory` de
@@ -744,16 +767,21 @@ function criarMetodosEstudo(deps) {
 
   async function lerAgendaStore() {
     const bruto = await lerStore('review-schedule.json', {});
-    const courses = {};
+    const store = {version: 1, courses: {}, meta: {createdAt: 0, lastSync: 0}};
     if (ehObjetoB7(bruto?.courses)) {
       for (const [curso, balde] of Object.entries(bruto.courses)) {
-        const itens = Array.isArray(balde?.items) ? balde.items : [];
-        courses[chaveCurso(curso)] = {
+        if (!ehObjetoB7(balde)) continue;
+        const itens = Array.isArray(balde.items) ? balde.items : [];
+        store.courses[chaveCurso(curso)] = {
           items: migrarItensAgenda(itens.map((one) => normalizarItemAgenda(one)).filter(Boolean)),
         };
       }
     }
-    return {version: 1, courses};
+    if (ehObjetoB7(bruto?.meta)) {
+      store.meta.createdAt = inteiroAgenda(bruto.meta.createdAt);
+      store.meta.lastSync = inteiroAgenda(bruto.meta.lastSync);
+    }
+    return store;
   }
 
   async function gravarAgendaStore(store) {
@@ -788,37 +816,52 @@ function criarMetodosEstudo(deps) {
     };
   }
 
-  async function sincronizarAgenda(courseId, nomePadrao = '') {
+  /* Porta de `schedule.sync` (`review-schedule.cjs:275-323`): a leitura
+     normaliza em memória, mas a loja só é regravada quando algum campo do
+     checklist mudou, entrou item novo ou um ativo saiu — o boot com a
+     agenda já sincronizada não toca no arquivo. */
+  async function sincronizarAgenda(courseId) {
     const store = await lerAgendaStore();
     const key = chaveCurso(courseId);
-    const atuais = store.courses[key]?.items || [];
+    const at = agora();
+    const hoje = diaLocalDe(at);
+    const balde = store.courses[key] || {items: []};
+    const porId = new Map(balde.items.map((one) => [one.id, one]));
     const guardados = await lerItensReview(courseId);
-    const porId = new Map(atuais.map((one) => [one.id, one]));
-    const proximos = [];
+    const daLista = [];
+    let mudou = false;
     for (const guardado of guardados) {
-      const base = normalizarItemAgenda(guardado, nomePadrao);
-      if (!base) continue;
-      const existente = porId.get(base.id);
-      const refState = base.ref.refState || existente?.ref.refState || 'ok';
-      /* Item novo nasce vencendo hoje (`itemFromChecklist` fiel), não com
-         due 0: due 0 também vence, mas ordena antes dos itens de hoje na
-         fila e diverge do arquivo que a 1.5.3 grava para o mesmo item. */
-      proximos.push({...base, ref: {...base.ref, refState}, ...(existente ? {
-        active: existente.active, createdAt: existente.createdAt, due: existente.due,
-        interval: existente.interval, reps: existente.reps, lapses: existente.lapses,
-        lastResult: existente.lastResult, history: existente.history,
-      } : {due: diaLocalDe(agora())})});
+      const item = itemDaListaAgenda(guardado, at, hoje);
+      if (!item) continue;
+      daLista.push(item);
+      if (!porId.has(item.id)) {
+        porId.set(item.id, item);
+        mudou = true;
+        continue;
+      }
+      const atual = porId.get(item.id);
+      const {question, attempt, solution, difficulty, ref, errorKind, active} = item;
+      const checklist = {question, attempt, solution, difficulty, ref, errorKind, active};
+      if (Object.entries(checklist).some(([campo, valor]) => JSON.stringify(atual[campo]) !== JSON.stringify(valor))) {
+        Object.assign(atual, checklist, {updatedAt: at});
+        mudou = true;
+      }
     }
-    const vivos = new Set(proximos.map((one) => one.id));
-    for (const antiga of atuais) {
-      if (!vivos.has(antiga.id)) proximos.push({...antiga, active: false});
+    const presentes = new Set(daLista.map((one) => one.id));
+    for (const item of porId.values()) {
+      if (!presentes.has(item.id) && item.active) {
+        item.active = false;
+        mudou = true;
+      }
     }
-    const mudou = JSON.stringify(proximos) !== JSON.stringify(atuais);
+    const itens = [...porId.values()];
     if (mudou) {
-      store.courses[key] = {items: proximos};
+      store.courses[key] = {items: itens};
+      store.meta.createdAt = store.meta.createdAt || at;
+      store.meta.lastSync = at;
       await gravarAgendaStore(store);
     }
-    return proximos;
+    return itens;
   }
 
   async function resumoAgenda(courseId, at, autorizados) {
@@ -839,7 +882,7 @@ function criarMetodosEstudo(deps) {
     const curso = deps.cursoAtual?.() || {};
     const at = agora();
     const autorizados = new Set(deps.caminhosAutorizados?.() || []);
-    const items = curso.id && !ehCursoLivreEstudo(curso.id) ? await sincronizarAgenda(curso.id, curso.name || '') : [];
+    const items = curso.id && !ehCursoLivreEstudo(curso.id) ? await sincronizarAgenda(curso.id) : [];
     const livroIds = deps.livrosIds ? await deps.livrosIds() : [];
     const livros = [];
     for (const livroId of livroIds) {
@@ -980,7 +1023,7 @@ function criarMetodosEstudo(deps) {
     if (status === 'accepted' && payload.item) {
       const curso = deps.cursoAtual?.() || {};
       const items = await reviewSaveOp({courseId: curso.id, mode: 'add', item: payload.item});
-      await sincronizarAgenda(curso.id, curso.name || '');
+      await sincronizarAgenda(curso.id);
       return {ok: true, items};
     }
     return {ok: true, items: await lerItensReview((deps.cursoAtual?.() || {}).id)};
@@ -1210,47 +1253,25 @@ function criarMetodosEstudo(deps) {
       models: Array.isArray(raw.models) ? raw.models.map((v) => textoStats(v)).filter(Boolean).slice(0, MAX_LABELS_STATS) : [],
     };
   }
-  /* Tentativa do Conferir (`stats-attempts.cjs` fiel): só `attempt: 1`
-     (ou `true`) com o exercício aparado até 120 conta; o resto fica com
-     a forma de revisão que `resumirTentativas` lê. */
+  /* Tentativa do Conferir (`stats-attempts.cjs` fiel, `cleanAttempt`): só
+     `attempt: 1` (ou `true`) com o exercício aparado até 120; nada de
+     campos padrão de revisão (`question`/`correct`/`errorKind`). */
   function tentativaLimpa(raw) {
-    const base = {
-      question: textoStats(raw?.question, 4000),
-      correct: raw?.correct === true,
-      errorKind: typeof raw?.errorKind === 'string' ? raw.errorKind.slice(0, 120) : '',
-    };
-    if (raw?.attempt === 1 || raw?.attempt === true) {
-      const exercise = typeof raw.exercise === 'string' ? raw.exercise.trim().slice(0, 120) : '';
-      return {...base, attempt: 1, ...(exercise ? {exercise} : {})};
-    }
-    return {...base, attempt: textoStats(raw?.attempt, 4000)};
-  }
-  function resumirTentativas(prompts) {
-    const porCurso = {};
-    for (const prompt of prompts) {
-      const curso = prompt.courseId || '';
-      porCurso[curso] = porCurso[curso] || {total: 0, attempts: 0, correct: 0, wrong: 0, byErrorKind: {}};
-      const balde = porCurso[curso];
-      balde.total++;
-      if (prompt.attempt) {
-        balde.attempts++;
-        if (prompt.correct) balde.correct++;
-        else {
-          balde.wrong++;
-          const kind = prompt.errorKind || 'semTipo';
-          balde.byErrorKind[kind] = (balde.byErrorKind[kind] || 0) + 1;
-        }
-      }
-    }
-    return {total: prompts.length, byCourse: porCurso};
+    if (!raw || (raw.attempt !== 1 && raw.attempt !== true)) return {};
+    const exercise = typeof raw.exercise === 'string' ? raw.exercise.trim().slice(0, 120) : '';
+    return exercise ? {attempt: 1, exercise} : {attempt: 1};
   }
 
+  /* Mesma forma e ordem de `freshStore()` fiel (`statistics.cjs:97-115`):
+     `version: 1` e `meta.timer` antes de `meta.boot`. */
   function storeStatsVazio() {
     return {
+      version: 1,
       activity: {}, prompts: [], usage: {},
       meta: {
-        createdAt: 0, activeAt: 0, resetAt: 0, frozen: false, beats: {}, boot: null,
+        createdAt: 0, activeAt: 0, resetAt: 0, frozen: false, beats: {},
         timer: {running: false, idle: false, held: false, courseId: '', startedAt: 0, seconds: 0, lastSession: null},
+        boot: {id: '', at: 0},
         seen: [], seenStable: [],
       },
     };
@@ -1647,8 +1668,31 @@ function criarMetodosEstudo(deps) {
 
   async function studyStatsEvent(payload = {}) {
     const kind = payload.kind;
-    if (kind !== 'activity') return {ok: true};
-    return enfileirarStats(() => registrarAtividadeStats(payload));
+    if (kind === 'activity') return enfileirarStats(() => registrarAtividadeStats(payload));
+    if (['freeze', 'suspend', 'resume', 'hide', 'show'].includes(kind)) {
+      return enfileirarStats(() => registrarCicloVidaStats(payload));
+    }
+    return {ok: true};
+  }
+
+  /* Porta de `recordLifecycle` (`statistics.cjs:483-499`): o boot fiel
+     escuta `show`/`restore` da janela (`main.cjs:195`) e grava
+     `meta.frozen: false` (ou `true` em freeze/suspend) antes do primeiro
+     batimento; `hide` não mexe em `frozen`. */
+  async function registrarCicloVidaStats(payload) {
+    const store = await lerStoreStats();
+    const at = agora();
+    const kind = payload.kind;
+    for (const curso of Object.keys(store.meta.beats)) store.meta.beats[curso] = at;
+    if (kind === 'freeze' || kind === 'suspend') store.meta.frozen = true;
+    if (kind === 'resume' || kind === 'show') store.meta.frozen = false;
+    store.meta.lifecycle = {kind, at};
+    if (store.meta.boot?.id !== BOOT_ESTUDO.id) store.meta.boot = {...BOOT_ESTUDO};
+    const id = uuid();
+    store.meta.seen.push(id);
+    if (store.meta.seen.length > MAX_SEEN_STATS) store.meta.seen = store.meta.seen.slice(-MAX_SEEN_STATS);
+    await gravarStoreStats(store);
+    return {ok: true};
   }
 
   async function registrarAtividadeStats(payload) {
@@ -1658,13 +1702,20 @@ function criarMetodosEstudo(deps) {
     if (!cid) return {ok: true};
     /* O batimento primeiro acompanha o curso (`followCourse` fiel);
        tempo só conta com a sessão rodando (`recordActivity` fiel). */
+    const timerAntes = JSON.stringify(store.meta.timer);
     seguirCurso(store, cid, payload.visible !== false);
+    const timer = store.meta.timer;
+    /* `services.beat` fiel: sem sessão rodando depois do `followCourse`,
+       não chama `recordActivity` e não grava a loja. */
+    if (!timer.running && JSON.stringify(timer) === timerAntes) return {ok: true};
     const at = agora();
     const dia = diaLocalDe(at);
     const ultimo = store.meta.beats[cid] || 0;
-    const delta = store.meta.timer.running && ultimo
+    const delta = timer.running && ultimo
       ? Math.min(Math.max(0, Math.floor((at - ultimo) / 1000)), 300) : 0;
-    store.meta.beats[cid] = at;
+    if (timer.running) store.meta.beats[cid] = at;
+    const bootado = !!store.meta.boot?.id && store.meta.boot.id !== BOOT_ESTUDO.id;
+    if (bootado) store.meta.frozen = false;
     if (store.meta.boot?.id !== BOOT_ESTUDO.id) store.meta.boot = {...BOOT_ESTUDO};
     if (delta > 0) {
       const chaveDia = String(dia);
@@ -1848,7 +1899,7 @@ function criarMetodosEstudo(deps) {
   /* `eligible + start` fiel: prova na janela de oferta (até 7 dias) e
      captura de tela disponível abrem a rodada na sessão corrente. */
   async function abrirRodada(examId) {
-    const plano = deps.planoAtual?.() || {exams: []};
+    const plano = sanitizeStudyPlan(deps.planoAtual?.() || {exams: []});
     const prova = (plano.exams || []).find((e) => e.id === examId);
     const dias = prova ? diasAteProva(prova) : null;
     if (!prova || dias === null || dias > 7) throw new Error(MSG.examUnavailable);

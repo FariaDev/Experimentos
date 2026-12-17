@@ -11,6 +11,7 @@ import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 
 import {hashEstadoDados, presetOpencodeRotulosFiel} from '../scripts/semente-estado-travado.mjs';
+import {normalizarCaminhoDeFixture} from './caminho-de-fixture.mjs';
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const FIXTURE = JSON.parse(readFileSync(path.join(RAIZ, 'tests', 'fixtures', 'semente-estado-travado-e.json'), 'utf8'));
@@ -42,12 +43,10 @@ function listar(raiz, rel = '') {
   return {dirs, arquivos};
 }
 
+/* Caminho com `\\` (JSON no Windows) também vira marca + `/`: o
+   `split(valor)` cru só casava o caminho posix. CI 50054627757 (Windows). */
 function normalizar(texto, tokens) {
-  let resultado = texto;
-  for (const [valor, marca] of [...tokens].sort((a, b) => b[0].length - a[0].length)) {
-    resultado = resultado.split(valor).join(marca);
-  }
-  return resultado;
+  return normalizarCaminhoDeFixture(texto, tokens);
 }
 
 function snapshot(raiz, tokens) {

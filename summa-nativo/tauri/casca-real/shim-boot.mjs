@@ -14,6 +14,7 @@ import {TEXTO_OPENCODE_AUSENTE, criarMetodosTutor, criarPonteDeMedicao, criarRel
 import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
 import {aplicarCorrecoesModelosRolagem, medirTextoLinhasModelos} from './modelos-rolagem-shim.mjs';
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, usoDeContexto} from './tutor-fake.mjs';
+import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO} from './tutor-falhas.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
 /* B.11 fatia 19: sessões e materiais da aba Livre (espelho dos hosts
@@ -760,7 +761,48 @@ const tradutorTutor = criarTradutorTutor({
       })
       .catch(() => {});
   },
+  /* Recusa de modelo no turno (#528/#551): a escolha salva cai no padrão do
+     servidor e a conversa recebe a marca com a frase curta — o mesmo caminho
+     do `recoverModelChoice` fiel. */
+  aoRecusarModelo: (info) => { void recuperarModeloRecusado(info); },
 });
+
+/** Recusa de modelo no turno: aplica o padrão do servidor e avisa a janela.
+ *  @param {{turnKey?: string, model?: string}} info */
+async function recuperarModeloRecusado(info) {
+  const recusado = String(info?.model || (selecaoTutor?.provider ? `${selecaoTutor.provider}/${selecaoTutor.id}` : ''));
+  if (!recusado) return;
+  const resposta = await tutorHttp('GET', '/api/model/default').catch(() => null);
+  const dado = resposta?.status === 200 && resposta.payload?.data && typeof resposta.payload.data === 'object'
+    ? resposta.payload.data : null;
+  const fallback = dado && typeof dado.providerID === 'string' && dado.providerID && typeof dado.id === 'string' && dado.id
+    ? `${dado.providerID}/${dado.id}` : '';
+  let aplicado = false;
+  if (fallback && fallback !== recusado) {
+    const corte = fallback.indexOf('/');
+    const ref = {providerID: fallback.slice(0, corte), id: fallback.slice(corte + 1)};
+    const troca = await tutorHttp('POST', `/api/session/${encodeURIComponent(sessaoAtualVar.id)}/model`, {model: ref}).catch(() => null);
+    if (troca && troca.status >= 200 && troca.status < 300) {
+      aplicado = true;
+      const nome = typeof dado?.name === 'string' && dado.name ? dado.name : ref.id;
+      await definirSelecaoTutor({provider: ref.providerID, id: ref.id, name: nome, effort: null});
+    }
+  }
+  const atual = selecaoTutor;
+  emitirParaOuvintes({
+    type: 'desk_warn',
+    conversationId: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
+    runId: String(info?.turnKey || ''),
+    code: 'OPENCODE_MODEL_UNAVAILABLE',
+    message: aplicado ? MSG_MODELO_TROCADO : MSG_MODELO_ESCOLHA,
+    turnId: String(info?.turnKey || ''),
+    turnKey: String(info?.turnKey || ''),
+    applied: aplicado,
+    model: atual ? {provider: atual.provider, id: atual.id, name: atual.name} : null,
+    thinkingLevel: atual?.effort || 'default',
+    selection: atual ? {model: `${atual.provider}/${atual.id}`, effort: atual.effort || null} : null,
+  });
+}
 
 /* B.11 fatia 5: o lateral e a passividade são montados depois do transporte
    (o roteador do SSE lê a referência tardia). */
@@ -2726,6 +2768,20 @@ function caminhosAutorizadosB7() {
   return lista;
 }
 
+/** O `allowed` fiel do save (`desk-state-host.cjs:42`): PDFs do estado e da
+ *  biblioteca da matéria mais as concessões vivas do leitor (`pdfGrants`,
+ *  `boot-host.mts:132-133`) — `Set` exato, sem normalizar caminho.
+ *  @returns {Set<string>} */
+function pdfsAutorizadosLeitor() {
+  const pdfs = new Set(concessoesLeitor.autorizados());
+  for (const entrada of Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : []) {
+    const caminho = typeof entrada === 'string' ? entrada : entrada?.path;
+    if (typeof caminho === 'string' && caminho) pdfs.add(caminho);
+  }
+  if (typeof configCasca?.pdf === 'string' && configCasca.pdf) pdfs.add(configCasca.pdf);
+  return pdfs;
+}
+
 async function idsDosLivrosB7() {
   const ids = await invoke('casca_livros_listar');
   caminhosLivroB7 = ids.map((id) => `livro:${id}`);
@@ -4406,6 +4462,7 @@ const deskReal = {
     const ggbGuardado = estadoEmMemoria.ggbBase64;
     const freeGuardado19 = estadoEmMemoria.free;
     const antesDoSave = estadoEmMemoria;
+    const allowed = pdfsAutorizadosLeitor();
     estadoEmMemoria = {...estadoEmMemoria, ...estado};
     /* O save do renderer não conhece o snapshot do GeoGebra (no host quem
        guarda é o main): um `ggbBase64` vazio não apaga o guardado. */
@@ -4420,10 +4477,11 @@ const deskReal = {
        antes de persistir. */
     Object.assign(estadoEmMemoria, normalizarLayoutAoGravar(antesDoSave, estado));
     /* O `saveState` fiel (`desk-state-host.cjs:42`): `studyPlan` ausente
-       mantém o atual; presente passa pelo `sanitizeStudyPlan`. */
+       mantém o atual; presente passa pelo `sanitizeStudyPlan` com o mesmo
+       `allowed` do leitor (`pdfGrants` fiel). */
     estadoEmMemoria.studyPlan = estado?.studyPlan === undefined
-      ? sanitizeStudyPlan(estadoEmMemoria.studyPlan)
-      : sanitizeStudyPlan(estado.studyPlan);
+      ? antesDoSave.studyPlan
+      : sanitizeStudyPlan(estado.studyPlan, {allowed});
     estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estadoEmMemoria.study || {});
     if (estadoEmMemoria.courseId === ID_LIVRE && livreSessoes.atualizarSessao(snapshotEstadoLivre())) {
       estadoEmMemoria.free = livreSessoes.brutoEstado();
@@ -8771,8 +8829,112 @@ if (typeof setInterval !== 'undefined') {
   registrarReal('studyHeartbeat', 'batimento de estudo a cada 15 s com a janela visível');
 }
 
+/* Ciclo de vida da janela no boot (host fiel: `main.cjs:195` escuta
+   `show`/`restore` e chama `studyServices.lifecycle('show')` →
+   `recordLifecycle`, que grava `meta.frozen:false`). No renderer, a janela
+   visível no boot e a visibilidade da página emitem o mesmo ciclo. */
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  let cicloEstudo = '';
+  const avisarCicloEstudo = (/** @type {string} */ kind) => {
+    if (kind === cicloEstudo) return;
+    cicloEstudo = kind;
+    void obterEstudoB7().metodos.studyStatsEvent({kind}).catch(() => {});
+  };
+  const acompanharCicloEstudo = () => {
+    if (document.visibilityState === 'visible' && !document.hidden) avisarCicloEstudo('show');
+    document.addEventListener('visibilitychange', () => {
+      avisarCicloEstudo(document.hidden ? 'hide' : 'show');
+    });
+  };
+  /* O shim clássico roda antes do módulo do renderer que publica
+     `__summaB7` (`casca-real/renderer.mjs`): só depois de DOMContentLoaded
+     `obterEstudoB7` encontra os núcleos; criá-lo antes deixava `estudoB7`
+     com núcleos vazios e o Caderno lia 0 itens. */
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', acompanharCicloEstudo, {once: true});
+  } else {
+    acompanharCicloEstudo();
+  }
+}
+
 /* Caminhos do pdf.js na casca (B.2), em apoio-shim.mjs. */
 instalarReescritaPdfjs(registrarReal);
+
+/* Espelho de teste da casca (só com SUMMA_NATIVO_DEBUG=1): publica no stderr
+   o estado que o harness de janela observa (primeira abertura, Configurações,
+   diário do turno, mensagens e toasts), no mesmo desenho do espelho da fatia
+   (`src/main.js`). Sem debug, nada roda nem publica. */
+function instalarEspelhoCasca() {
+  if (typeof document === 'undefined' || typeof setInterval === 'undefined') return;
+  /** @type {string[]} */
+  const toasts = [];
+  let observandoToast = false;
+  const publicar = (/** @type {string} */ rotulo, /** @type {unknown} */ objeto, /** @type {string} */ anterior) => {
+    const linha = JSON.stringify(objeto);
+    if (linha === anterior) return anterior;
+    void invoke('registrar_log', {mensagem: `SUMMA_CASCA REAL desk.${rotulo} ${linha}`}).catch(() => {});
+    return linha;
+  };
+  let ultimoUi = '';
+  let ultimoTurno = '';
+  let ultimoMensagens = '';
+  const medir = () => {
+    const body = document.body;
+    if (!body) return;
+    if (!observandoToast) {
+      const caixa = document.querySelector('#toast');
+      if (caixa) {
+        observandoToast = true;
+        new MutationObserver((registros) => {
+          for (const registro of registros) {
+            for (const no of registro.addedNodes) {
+              if (no.nodeType !== 1) continue;
+              const el = /** @type {Element} */ (no);
+              const item = el.classList?.contains('toast-item') ? el : el.querySelector?.('.toast-item');
+              if (!item) continue;
+              const texto = String(item.textContent || '').trim();
+              if (texto && toasts.at(-1) !== texto) toasts.push(texto);
+            }
+          }
+        }).observe(caixa, {childList: true, subtree: true});
+      }
+    }
+    const setupCard = document.querySelector('#setup-card');
+    const secao = document.querySelector('#settings-body > [data-sec]:not([hidden])');
+    const indicador = document.querySelector('#model-indicator');
+    const ui = {
+      firstRun: body.hasAttribute('data-first-run'),
+      step: setupCard?.getAttribute('data-step') || '',
+      name: String(/** @type {HTMLInputElement|null} */ (document.querySelector('#first-run-name'))?.value || '').slice(0, 40),
+      folder: !!document.querySelector('#setup-chosen') && !/** @type {HTMLElement} */ (document.querySelector('#setup-chosen')).hidden,
+      nextDis: !!/** @type {HTMLButtonElement|null} */ (document.querySelector('#setup-next'))?.disabled,
+      dataPath: String(document.querySelector('#setup-data-path')?.textContent || '').slice(0, 120),
+      obs: !!document.querySelector('#first-run-data-obsidian'),
+      setOpen: !!document.querySelector('#settings-dialog[open]'),
+      setSec: secao?.getAttribute('data-sec') || '',
+      tutorOn: !!indicador && indicador.getAttribute('data-state') !== 'off',
+      model: String(document.querySelector('#model-indicator .mi-model')?.textContent || '').slice(0, 40),
+    };
+    ultimoUi = publicar('espelhoUi', ui, ultimoUi);
+    const works = [...document.querySelectorAll('#messages article.work')];
+    const ultimo = works.at(-1);
+    const turno = {
+      title: String(ultimo?.querySelector('.work-title')?.textContent || '').slice(0, 60),
+      text: String(ultimo?.textContent || '').slice(0, 190),
+      stopHidden: !!/** @type {HTMLElement|null} */ (document.querySelector('#stop'))?.hidden,
+      works: works.length,
+    };
+    ultimoTurno = publicar('espelhoTurno', turno, ultimoTurno);
+    const mensagens = {
+      text: String(document.querySelector('#messages')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 220),
+      toasts: toasts.slice(-2).map((texto) => texto.slice(0, 80)),
+    };
+    ultimoMensagens = publicar('espelhoMensagens', mensagens, ultimoMensagens);
+  };
+  setInterval(medir, 300);
+  medir();
+}
+void lerConfigCasca().then((cfg) => { if (cfg?.debug) instalarEspelhoCasca(); });
 
 /* Barra de título própria (B.11, B9#3): no Windows/Linux o Electron
    pintava os botões do sistema sobre a faixa das abas; o Tauri não
