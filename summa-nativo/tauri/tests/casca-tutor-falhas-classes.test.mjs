@@ -179,7 +179,9 @@ test('tradutor: session.error classificado e compactação que falha seguem a fr
   const erro = eventos.find((e) => e.type === 'desk_error');
   assert.equal(erro.code, 'OPENCODE_SESSION_ERROR');
   assert.equal(erro.message, MSG_GRATIS_LIMITE);
-  assert.equal(erro.fatal, false);
+  /* `opencode-events.cjs:301` emite `turnErrorPayload` sem `fatal`; só o
+     `execution.failed` (`:224`) põe `fatal:false`. */
+  assert.equal(Object.hasOwn(erro, 'fatal'), false);
   assert.equal(logs.length, 0);
 
   const compact = tradutorComRegistro();

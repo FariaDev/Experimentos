@@ -6,14 +6,8 @@
    por parâmetro. */
 import {providerView} from './src/opencode-providers-state.mjs';
 import {converterHistoricoTutor, idDoFioDeMensagem, mensagemTutor, rotuloDataHoraTutor, tituloSessaoServidorTutor} from './tutor-fake.mjs';
-import {MSG_COMPACTACAO_INCONFIRMADA, MSG_COMPACTACAO_OCUPADA, MSG_COMPACTACAO_RECUSADA} from './tutor-falhas.mjs';
+import {MSG_COMPACTACAO_INCONFIRMADA, MSG_COMPACTACAO_OCUPADA, MSG_COMPACTACAO_RECUSADA, classificarRespostaHttp} from './tutor-falhas.mjs';
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
-
-/* `opencode-http.cjs:21,142` / `opencode-delivery.cjs:106-116` da fiel:
-   400/401/404/409 provam recusa (`isRefusal`), o resto de resposta HTTP não
-   aceita é incerteza (`err.opencode.unconfirmed`). O mesmo vale para a
-   compactação manual (`opencode-compaction.cjs:140-144`). */
-const STATUS_RECUSA_HTTP = new Set([400, 401, 404, 409]);
 
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
    textos catalogados fiéis que o host da 1.5.3 lança quando o programa não
@@ -786,9 +780,10 @@ export function criarMetodosTutor(deps) {
       }
       const item = resposta.payload?.data ?? resposta.payload;
       const aceito = resposta.status === 200 && item && (item.type === 'user' || item.role === 'user');
-      if (!aceito) {
+      const desfecho = classificarRespostaHttp(aceito, resposta.status);
+      if (desfecho !== 'aceita') {
         tradutorTutor.recusar();
-        if (STATUS_RECUSA_HTTP.has(resposta.status)) {
+        if (desfecho === 'recusa') {
           return {
             sent: false, retryable: true, uncertain: false,
             error: mensagemTutor('err.opencode.refused', {action: 'opencode.action.prompt'}),
@@ -807,7 +802,11 @@ export function criarMetodosTutor(deps) {
          guarda `payload.text` cru, antes do contexto da Mesa; steer incluso,
          resultado de cartão fora — ele não passa por este prompt). */
       deps.lembrarTurnoAluno?.(conversaDoTurno, typeof payload?.text === 'string' ? payload.text : '', turnoRevisavel);
-      ultimoTurno = {serverId, text: texto, files: imagens, modelo: String(corpo.model || '')};
+      const messageIdServidor = typeof item.id === 'string' ? item.id : '';
+      ultimoTurno = {
+        serverId, text: texto, files: imagens, modelo: String(corpo.model || ''),
+        ...(messageIdServidor ? {messageId: messageIdServidor} : {}),
+      };
       /* O contexto só conta como enviado no aceite; a etiqueta da sessão
          ganha o começo da conversa para a biblioteca (o preview do host). */
       if (!descricao.preview && textoBase.trim()) {
@@ -1069,7 +1068,7 @@ export function criarMetodosTutor(deps) {
       const item = resposta?.payload?.data ?? resposta?.payload;
       if (resposta?.status !== 200 || item?.type !== 'compaction') {
         tradutorTutor.abandonarCompactacao();
-        if (STATUS_RECUSA_HTTP.has(resposta?.status)) {
+        if (classificarRespostaHttp(false, resposta?.status) === 'recusa') {
           throw Object.assign(Error(MSG_COMPACTACAO_RECUSADA), {notSent: true, status: resposta?.status});
         }
         throw Object.assign(Error(MSG_COMPACTACAO_INCONFIRMADA), {uncertain: true, notSent: false, status: resposta?.status});
@@ -1107,7 +1106,13 @@ export function criarMetodosTutor(deps) {
       if (!tutorLigado()) return stubNomeado('retryLastTurn')();
       registrarReal('retryLastTurn', 'revert do host: stage no servidor e reenvio da mesma mensagem');
       await garantirTutor();
-      if (tradutorTutor.ocupado() || (typeof deps.configurandoTutor === 'function' && deps.configurandoTutor() === true)) return {refused: true, code: 'RETRY_BUSY'};
+      /* `service.cjs:382-394` fiel: ocupado (`_busy()` inclui envio/refazer
+         em curso, turno aberto e `_configuring`) recusa antes de qualquer
+         escrita; depois a incerteza; depois a falta de turno/id/texto. */
+      const ocupado = estadoEnvios.emCurso > 1
+        || tradutorTutor.ocupado()
+        || (typeof deps.configurandoTutor === 'function' && deps.configurandoTutor() === true);
+      if (ocupado) return {refused: true, code: 'RETRY_BUSY'};
       if (typeof deps.estaEntregaIncerta === 'function' && await deps.estaEntregaIncerta() === true) return {refused: true, code: 'RETRY_UNCERTAIN'};
       const {loja, descricao} = await sessaoCorrenteCompleta();
       void loja;
@@ -1124,15 +1129,18 @@ export function criarMetodosTutor(deps) {
         }
       }
       if (!anterior) return {refused: true, code: 'RETRY_NO_TURN'};
-      const messageID = (/** @type {any} */ anterior).messageId
+      const messageID = (typeof anterior.messageId === 'string' && anterior.messageId)
         || (await historicoConvertido(descricao.id).catch(() => []))
-          .filter((/** @type {any} */ m) => m.role === 'user').pop()?.id;
-      if (!messageID) return {refused: true, code: 'RETRY_NO_TURN'};
-      /* A máquina de revert do host (`opencode-revert.cjs`): o stage apaga a
-         fala e a resposta dela; o reenvio com o MESMO texto comita. */
+          .filter((/** @type {any} */ m) => m.role === 'user').pop()?.id
+        || '';
+      if (!messageID) return {refused: true, code: 'RETRY_NO_ENGINE_ID'};
+      if (!String(anterior.text || '').trim()) return {refused: true, code: 'RETRY_EMPTY'};
+      /* A máquina de revert do host (`opencode-revert.cjs:24-43`): o stage
+         marca a fala; o reenvio com o MESMO pacote comita o revert; falha
+         antes do aceite desfaz o revert com DELETE /revert. */
       const staged = await tutorHttp('POST', `/api/session/${encodeURIComponent(descricao.id)}/revert/stage`, {messageID});
-      if (staged.status !== 200) {
-        return {refused: true, code: staged.status >= 500 ? 'RETRY_STAGE_FAILED' : 'RETRY_NOTHING_TO_RETRY'};
+      if (!staged || staged.status < 200 || staged.status >= 300) {
+        return {refused: true, code: 'OPENCODE_REVERT_REFUSED'};
       }
       if (typeof deps.iniciarEntrega === 'function') deps.iniciarEntrega();
       tradutorTutor.aguardarAceite();
@@ -1142,16 +1150,51 @@ export function criarMetodosTutor(deps) {
         ...(anterior.files?.length ? {files: anterior.files} : {}),
         ...(anterior.modelo ? {model: anterior.modelo} : {}),
       };
-      const resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(descricao.id)}/prompt`, corpo);
-      const item = resposta.payload?.data ?? resposta.payload;
-      if (resposta.status !== 200 || !item || (item.type !== 'user' && item.role !== 'user')) {
+      let resposta;
+      try {
+        resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(descricao.id)}/prompt`, corpo);
+      } catch (erro) {
         tradutorTutor.recusar();
-        throw Error(`reenvio recusado pelo tutor (HTTP ${resposta.status})`);
+        if (typeof deps.marcarEntregaIncerta === 'function') await deps.marcarEntregaIncerta();
+        throw erro;
       }
-      ultimoTurno = {...anterior, messageId: String(item.id || corpo.id)};
-      (/** @type {any} */ ultimoTurno).messageId = String(item.id || corpo.id);
-      tradutorTutor.abrirTurno(String(item.id || corpo.id), String(anterior.modelo || ''));
-      return {streaming: true, retried: true, messageId: String(item.id || corpo.id)};
+      const item = resposta.payload?.data ?? resposta.payload;
+      const aceito = resposta.status === 200 && item && (item.type === 'user' || item.role === 'user');
+      const desfecho = classificarRespostaHttp(aceito, resposta.status);
+      if (desfecho !== 'aceita') {
+        tradutorTutor.recusar();
+        if (desfecho === 'recusa') {
+          /* `service.cjs:408-416` fiel: falha antes do aceite desfaz o revert
+             e restaura o histórico; o erro `err.opencode.refused` não tem
+             `code`, então o IPC o relança como erro (não como recusa). */
+          try {
+            const desfeito = await tutorHttp('DELETE', `/api/session/${encodeURIComponent(descricao.id)}/revert`);
+            if (!desfeito || desfeito.status < 200 || desfeito.status >= 300) {
+              throw Error(`O OpenCode não desfez o revert pendente (HTTP ${desfeito?.status}). A pergunta antiga pode ter saído do histórico do motor.`);
+            }
+          } catch (erroUndo) {
+            emitirParaRenderer({
+              type: 'desk_warn', conversationId: String(descricao.path || ''), runId: '',
+              message: String(/** @type {any} */ (erroUndo)?.message || erroUndo),
+            });
+          }
+          throw Object.assign(
+            Error(mensagemTutor('err.opencode.refused', {action: 'opencode.action.prompt'})),
+            {notSent: true, status: resposta.status},
+          );
+        }
+        /* `opencode-delivery.cjs:115-116` fiel: resposta fora da recusa prova
+           incerteza; o revert fica pendente e a conversa marca uncertain. */
+        if (typeof deps.marcarEntregaIncerta === 'function') await deps.marcarEntregaIncerta();
+        throw Object.assign(
+          Error(mensagemTutor('err.opencode.unconfirmed', {action: 'opencode.action.prompt'})),
+          {uncertain: true, notSent: false, status: resposta.status},
+        );
+      }
+      const novoId = String(item.id || corpo.id);
+      ultimoTurno = {...anterior, messageId: novoId};
+      tradutorTutor.abrirTurno(novoId, String(anterior.modelo || ''));
+      return {streaming: tradutorTutor.ocupado(), retried: true, messageId: novoId};
     }),
   };
 }

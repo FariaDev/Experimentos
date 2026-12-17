@@ -718,7 +718,11 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
         type: 'desk_error',
         code: codigo,
         message: permissaoRecusadaNoTurno ? MSG_PERMISSAO_RECUSADA : carga.mensagem,
-        fatal: false,
+        /* `opencode-events.cjs:224` põe `fatal:false` no execution.failed;
+           `:301` (session.error) emite `turnErrorPayload` sem `fatal`, e o
+           `rendererEvent` (`agent-service-events.mts:25`) só o inclui se
+           booleano. */
+        ...(codigo === 'OPENCODE_TURN_FAILED' ? {fatal: false} : {}),
       });
     }
     return liquidar({isError: true});
