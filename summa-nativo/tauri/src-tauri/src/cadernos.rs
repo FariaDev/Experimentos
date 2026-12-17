@@ -322,7 +322,28 @@ pub fn xournal_plugin_dirs_de(
         .unwrap_or_default()
 }
 
+/// Em teste/prova/cópia isolada a limpeza não recebe pastas de plugin do
+/// Xournal, como o `TEST_MODE` fiel (`main.cjs:90,165`). O porte reconhece
+/// esse modo pelos sinais que o resto do código já usa: o
+/// `SUMMA_NATIVO_SEM_REDE=1` da execução isolada de teste/prova
+/// (`tutor.rs:278-290`, posto por `scripts/isolamento-captura.mjs:257-260`)
+/// e a base da cópia isolada em `SUMMA_NATIVO_CASCA_DIR` não vazia
+/// (`isolamento_webview.rs:56-68`, `lib.rs:193-199`).
+fn em_teste_ou_copia_isolada(sem_rede: Option<&OsStr>, casca_dir: Option<&OsStr>) -> bool {
+    if sem_rede == Some(OsStr::new("1")) {
+        return true;
+    }
+    casca_dir.is_some_and(|dir| !dir.to_string_lossy().trim().is_empty())
+}
+
 fn xournal_plugin_dirs_do_ambiente() -> Vec<PathBuf> {
+    let em_teste = em_teste_ou_copia_isolada(
+        std::env::var_os("SUMMA_NATIVO_SEM_REDE").as_deref(),
+        std::env::var_os("SUMMA_NATIVO_CASCA_DIR").as_deref(),
+    );
+    if em_teste {
+        return Vec::new();
+    }
     xournal_plugin_dirs_de(
         std::env::consts::OS,
         std::env::var_os("XDG_CONFIG_HOME").as_deref(),
