@@ -16,12 +16,36 @@ function marcaCatalogo(/** @type {string} */ chave, /** @type {Record<string, st
   return [`\uE000${chave}`, ...pares].join('\uE001');
 }
 
+/* `opencode-http.cjs:21,142-144` fiel: recusa provada é só estes status; os
+   demais (500/503/202/200 sem item) são incerteza (`opencode-delivery.cjs:96-116`,
+   `opencode-compaction.cjs:140-144`). O mesmo classificador vale para o tutor
+   principal, o refazer, a compactação e o chat lateral. */
+export const STATUS_RECUSA_HTTP = Object.freeze([400, 401, 404, 409]);
+
+/** @param {unknown} status @returns {boolean} */
+export function ehRecusaHttp(status) {
+  return STATUS_RECUSA_HTTP.includes(Number(status));
+}
+
+/**
+ * O `deliveryCore.outcome(accepted, !accepted && !isRefusal(status))` fiel
+ * (`opencode-delivery.cjs:98-116`): resposta aceita, recusa provada ou incerteza.
+ * @param {boolean} aceita
+ * @param {unknown} status
+ * @returns {'aceita' | 'recusa' | 'incerta'}
+ */
+export function classificarRespostaHttp(aceita, status) {
+  if (aceita) return 'aceita';
+  return ehRecusaHttp(status) ? 'recusa' : 'incerta';
+}
+
 export const MSG_MODELO_INDISPONIVEL = marcaCatalogo('opencode.controls.turnUnavailable');
 export const MSG_MODELO_TROCADO = marcaCatalogo('opencode.controls.savedUnavailableRetry');
 export const MSG_MODELO_ESCOLHA = marcaCatalogo('opencode.controls.savedUnavailablePick');
 export const MSG_PROVEDOR_FALHOU = marcaCatalogo('opencode.event.providerFailed');
 export const MSG_TURNO_FALHOU = marcaCatalogo('opencode.event.turnFailed');
 export const MSG_CONTA_SEM_PROVEDOR = marcaCatalogo('opencode.event.providerAuthNoProvider');
+export const MSG_PERMISSAO_RECUSADA = marcaCatalogo('opencode.permission.refused');
 export const MSG_COMPACTACAO_FALHOU = marcaCatalogo('opencode.compact.failed');
 export const MSG_COMPACTACAO_OCUPADA = marcaCatalogo('opencode.compact.busy');
 export const MSG_COMPACTACAO_RECUSADA = marcaCatalogo('err.opencode.refused', {action: 'opencode.action.compact'});
@@ -77,19 +101,20 @@ export function detalheDoErro(raw) {
 /**
  * O `unreachable` fiel do cliente HTTP (`opencode-http.cjs:60-69`): falha de
  * transporte vira erro marcado do catálogo com incerteza — o servidor pode
- * ter recebido.
+ * ter recebido. A classe vem dos campos estruturados da rejeição do Rust
+ * (`code`, `timeout`, `status`), nunca do texto da mensagem recebida.
  * @param {unknown} causa valor bruto da rejeição do invoke
- * @returns {Error & {uncertain: true, notSent: false, code: string, timeout: boolean}}
+ * @returns {Error & {uncertain: true, notSent: false, code: string, timeout: boolean, status?: number}}
  */
 export function erroDeTransporteTutor(causa) {
   const bruto = ehObjetoTutorFalha(causa) ? causa : {};
-  const detalhe = textoDoErro(causa) || String(causa ?? '');
-  const tempoEsgotado = String(bruto.name || '') === 'TimeoutError' || /\btimed out\b|\btimeout\b/i.test(detalhe);
+  const tempoEsgotado = bruto.timeout === true || String(bruto.code || '') === 'timeout' || String(bruto.name || '') === 'TimeoutError';
   return Object.assign(Error(MSG_OPENCODE_INALCANCAVEL), {
     uncertain: true,
     notSent: false,
     code: tempoEsgotado ? 'timeout' : String(bruto.code || ''),
     timeout: tempoEsgotado,
+    ...(typeof bruto.status === 'number' ? {status: bruto.status} : {}),
   });
 }
 

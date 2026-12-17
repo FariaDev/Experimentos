@@ -1,5 +1,6 @@
 // @ts-check
-import {criarTradutorTutor, idDoFioDeMensagem} from './tutor-fake.mjs';
+import {criarTradutorTutor, idDoFioDeMensagem, mensagemTutor} from './tutor-fake.mjs';
+import {classificarRespostaHttp} from './tutor-falhas.mjs';
 import {TEXTO_OPENCODE_AUSENTE} from './apoio-shim.mjs';
 
 /* Chat lateral do porte (B.11 fatia 5): o manager da 1.5.3
@@ -402,13 +403,6 @@ export function criarLateral(deps) {
     dispararCargaLateral({id: descritor.id, engine: 'opencode', event: pi});
   }
 
-  /** @param {any} entrada @param {{uncertain?: boolean, cancelled?: boolean}} fim */
-  function emitirLiquidacao(entrada, fim) {
-    rotaEvento(entrada, {
-      type: 'agent_settled', cancelled: fim.cancelled === true, isError: false, uncertain: fim.uncertain === true,
-    });
-  }
-
   /** @param {any} descritor @returns {boolean} entrega incerta ou aceite órfão de execução morta */
   function entregaIncerta(entrada, descritor) {
     const status = descritor.delivery?.status;
@@ -800,22 +794,30 @@ export function criarLateral(deps) {
       if (!aindaVivo()) return interrompido(true);
       descritor.delivery = {id: promptId, status: 'uncertain', at: agora()};
       await salvarDescritor(descritor);
-      emitirLiquidacao(entrada, {uncertain: true});
       return {sent: false, retryable: false, uncertain: true, error: String(/** @type {any} */ (erro)?.message || erro)};
     }
     const item = resposta.payload?.data ?? resposta.payload;
     const aceito = resposta.status === 200 && item && (item.type === 'user' || item.role === 'user');
-    if (!aceito) {
+    const desfecho = classificarRespostaHttp(aceito, resposta.status);
+    if (desfecho !== 'aceita') {
+      /* `sidechat-manager.cjs:634-643` fiel + `opencode-delivery.cjs:108-116`:
+         recusa provada (400/401/404/409) tira a bolha e marca refused com
+         `err.opencode.refused`; o resto mantém a bolha, marca uncertain e
+         devolve `err.opencode.unconfirmed` (nunca reenvia sozinho). */
       tradutorLateral.recusar();
       if (!aindaVivo()) return interrompido(true);
-      if (entrada.pendingUser === falaUsuario) {
+      const recusada = desfecho === 'recusa';
+      if (recusada && entrada.pendingUser === falaUsuario) {
         descritor.messages = (Array.isArray(descritor.messages) ? descritor.messages : []).filter((m) => m !== falaUsuario);
         limitarMensagens(descritor);
-        entrada.pendingUser = null;
       }
-      descritor.delivery = {id: promptId, status: 'refused', at: agora()};
+      if (entrada.pendingUser === falaUsuario) entrada.pendingUser = null;
+      descritor.delivery = {id: promptId, status: recusada ? 'refused' : 'uncertain', at: agora()};
       await salvarDescritor(descritor);
-      return {sent: false, retryable: true, error: `O tutor recusou a mensagem (HTTP ${resposta.status}).`};
+      return {
+        sent: false, retryable: recusada, uncertain: !recusada,
+        error: mensagemTutor(recusada ? 'err.opencode.refused' : 'err.opencode.unconfirmed', {action: 'opencode.action.prompt'}),
+      };
     }
     /* runId interno = promptId da entrega (o fio usa o id cunhado
        `msg_…`; o eco do servidor não pode virar a chave interna). */
