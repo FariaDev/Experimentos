@@ -20,7 +20,7 @@ import {criarPassividade} from './passividade-shim.mjs';
 import {ID_LIVRE} from './livre-shim.mjs';
 import {criarSessoesLivres} from './livre-metodos.mjs';
 import {criarMateriaisLivres} from './livre-materiais.mjs';
-import {normalizarLayoutAoGravar, normalizarLayoutCarregado} from './estado-shim.mjs';
+import {normalizarEstadoAoGravar, normalizarLayoutCarregado, sanitizarRotacoesPdf} from './estado-shim.mjs';
 import {criarConjuntoXopp} from './xopp-shim.mjs';
 /* Plano de estudo da 1.5.3 (arquivo fiel copiado, intocado): o padrão
    `{tasks:[],notes:'',exams:[],examDismissedOn:''}` nasce do
@@ -37,7 +37,7 @@ import {criarMetodosProvedores} from './provedores-shim.mjs';
 import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
 import {criarMetodosCartaoAtividades, montarDocumentoAtividade, normalizarSpecAtividade} from './cartao-atividades-shim.mjs';
-import {criarMetodosPeca} from './peca-shim.mjs';
+import {criarMetodosPeca, idAtividadeSeguro} from './peca-shim.mjs';
 import {criarLeitorPaginasPdf, renderizarPaginaPdf} from './pdfpagina-shim.mjs';
 import {lerPaginaCaderno, descomprimirGzipCaderno} from './caderno-shim.mjs';
 import {criarMedidorDePrevia} from './previsao-shim.mjs';
@@ -521,25 +521,6 @@ function estadoSintetico() {
    (`rotationNormalize`) e descarta o giro 0. Sem isto, um estado salvo
    adulterado entrava cru no renderer. */
 const PDF_DARK_VALIDOS = new Set(['invert', 'soft']);
-
-/** @param {unknown} valor @returns {number} */
-function sanitizarRotacaoLeitor(valor) {
-  if (typeof valor !== 'number' || !Number.isInteger(valor) || valor < 0 || valor > 270) return 0;
-  return [0, 90, 180, 270].includes(valor) ? valor : 0;
-}
-
-/** @param {unknown} valor @returns {Record<string, number>} */
-function sanitizarRotacoesPdf(valor) {
-  /** @type {Record<string, number>} */
-  const saidas = {};
-  if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return saidas;
-  for (const [chave, rotacao] of Object.entries(valor)) {
-    if (!chave || chave === '__proto__') continue;
-    const giro = sanitizarRotacaoLeitor(rotacao);
-    if (giro) saidas[chave] = giro;
-  }
-  return saidas;
-}
 
 /** @param {Record<string, any>} estado @returns {void} */
 function sanitizarLeitorRestaurado(estado) {
@@ -4424,7 +4405,13 @@ const deskReal = {
     const freeGuardado19 = estadoEmMemoria.free;
     const antesDoSave = estadoEmMemoria;
     const allowed = pdfsAutorizadosLeitor();
-    estadoEmMemoria = {...estadoEmMemoria, ...estado};
+    const campos = estado && typeof estado === 'object' ? {...estado} : {};
+    delete campos.quadroPiece;
+    /* O `save-state` fiel (`desk/desk-state-host.cjs:33-52`): cada campo
+       passa pelo saneador do host/`desk-state-sanitize.cjs` com o estado
+       antigo de base; `allowed` é o conjunto do leitor (`pdfGrants`). */
+    const camposSanados = normalizarEstadoAoGravar(antesDoSave, estado, {allowed});
+    estadoEmMemoria = {...estadoEmMemoria, ...campos, ...camposSanados};
     /* O save do renderer não conhece o snapshot do GeoGebra (no host quem
        guarda é o main): um `ggbBase64` vazio não apaga o guardado. */
     if (!estadoEmMemoria.ggbBase64 && ggbGuardado) estadoEmMemoria.ggbBase64 = ggbGuardado;
@@ -4433,17 +4420,20 @@ const deskReal = {
     if (freeGuardado19 && typeof freeGuardado19 === 'object' && Object.keys(freeGuardado19.workspaces || {}).length > 0) {
       estadoEmMemoria.free = freeGuardado19;
     }
-    /* B.11 fatia 13 (ESTADO-CRU + B4): o `saveState` fiel normaliza o
-       layout no núcleo e o host cerca o estudo ao conjunto autorizado
-       antes de persistir. */
-    Object.assign(estadoEmMemoria, normalizarLayoutAoGravar(antesDoSave, estado));
-    /* O `saveState` fiel (`desk-state-host.cjs:42`): `studyPlan` ausente
-       mantém o atual; presente passa pelo `sanitizeStudyPlan` com o mesmo
-       `allowed` do leitor (`pdfGrants` fiel). */
-    estadoEmMemoria.studyPlan = estado?.studyPlan === undefined
-      ? antesDoSave.studyPlan
-      : sanitizeStudyPlan(estado.studyPlan, {allowed});
-    estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estadoEmMemoria.study || {});
+    /* O `cleanStudy(value.study)` + `allowedXopp` fiéis (`desk-state-host.cjs:36-37`). */
+    estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estado?.study || {});
+    /* O `quadroPiece` do save-state fiel (`desk-state-host.cjs:44-48`). */
+    const selecaoQuadro = estado?.quadroPiece;
+    const registroLivre = estadoEmMemoria.courseId === ID_LIVRE ? livreSessoes.ativo() : null;
+    if (estadoEmMemoria.courseId === ID_LIVRE && registroLivre?.id
+      && selecaoQuadro?.session === (registroLivre.nativePath || '')
+      && (selecaoQuadro.id === '' || idAtividadeSeguro(selecaoQuadro.id))) {
+      const chaveQuadro = `free:${registroLivre.id}`;
+      estadoEmMemoria.quadro = {
+        ...estadoEmMemoria.quadro,
+        [chaveQuadro]: {tabs: estadoEmMemoria.quadro?.[chaveQuadro]?.tabs || [], open: selecaoQuadro.id},
+      };
+    }
     if (estadoEmMemoria.courseId === ID_LIVRE && livreSessoes.atualizarSessao(snapshotEstadoLivre())) {
       estadoEmMemoria.free = livreSessoes.brutoEstado();
     }

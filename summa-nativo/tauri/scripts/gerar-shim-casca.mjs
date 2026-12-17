@@ -99,7 +99,28 @@ function corpoEmbutivel(relativo) {
     .replace(/^export /gm, '');
 }
 
-const prefixos = MODULOS_EMBUTIDOS.map((relativo) => corpoEmbutivel(relativo));
+/* Módulos fiéis que só emprestam funções puras ao estado-shim: vão em bloco
+   próprio porque têm `const` de topo repetido entre si (`NAME_ORDER`/`byName`
+   de model-picker e material-picker) e não podem colidir no escopo clássico. */
+const MODULOS_EM_ESCOPO = [
+  {relativo: 'src/model-picker.mjs', nomes: ['normalizeRecents', 'normalizeFavorites', 'foldSearch', 'stepActive']},
+  {relativo: 'src/material-picker.mjs', nomes: ['normalizeMaterialFolders']},
+  {relativo: 'src/model-default.mjs', nomes: ['normalizeModelDefault']},
+  {relativo: 'src/composer/composer-pins.mjs', nomes: ['savedComposerPins']},
+  {relativo: 'src/settings/accessibility-preferences.mjs', nomes: ['normalizeAccessibility']},
+  {relativo: 'src/settings/display-preferences.mjs', nomes: ['normalizeDisplayChoices']},
+  {relativo: 'src/accent-picker.mjs', nomes: ['ACCENT_IDS']},
+];
+
+/** @param {{relativo: string, nomes: string[]}} modulo @returns {string} */
+function moduloEmEscopo({relativo, nomes}) {
+  return `const {${nomes.join(', ')}} = (() => {\n${corpoEmbutivel(relativo)}\nreturn {${nomes.join(', ')}};\n})();\n`;
+}
+
+const prefixos = [
+  ...MODULOS_EMBUTIDOS.map((relativo) => corpoEmbutivel(relativo)),
+  ...MODULOS_EM_ESCOPO.map(moduloEmEscopo),
+];
 
 const corpo = lerNormalizado(fonte)
   .replace(/^\/\/ @ts-check\n/, '')
