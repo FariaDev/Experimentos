@@ -8782,10 +8782,21 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     cicloEstudo = kind;
     void obterEstudoB7().metodos.studyStatsEvent({kind}).catch(() => {});
   };
-  if (document.visibilityState === 'visible' && !document.hidden) avisarCicloEstudo('show');
-  document.addEventListener('visibilitychange', () => {
-    avisarCicloEstudo(document.hidden ? 'hide' : 'show');
-  });
+  const acompanharCicloEstudo = () => {
+    if (document.visibilityState === 'visible' && !document.hidden) avisarCicloEstudo('show');
+    document.addEventListener('visibilitychange', () => {
+      avisarCicloEstudo(document.hidden ? 'hide' : 'show');
+    });
+  };
+  /* O shim clássico roda antes do módulo do renderer que publica
+     `__summaB7` (`casca-real/renderer.mjs`): só depois de DOMContentLoaded
+     `obterEstudoB7` encontra os núcleos; criá-lo antes deixava `estudoB7`
+     com núcleos vazios e o Caderno lia 0 itens. */
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', acompanharCicloEstudo, {once: true});
+  } else {
+    acompanharCicloEstudo();
+  }
 }
 
 /* Caminhos do pdf.js na casca (B.2), em apoio-shim.mjs. */

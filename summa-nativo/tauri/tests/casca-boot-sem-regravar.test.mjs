@@ -20,7 +20,7 @@ import {criarMetodosEstudo} from '../casca-real/estudo-shim.mjs';
 import reviewschedule from '../casca-real/src/generated/reviewschedule.core.js';
 import {
   INSTANTE_CONGELADO_MS, diaCongelado, textoStoreStatsCongelado,
-} from '../scripts/semente-estatisticas-congelada.mjs';
+} from '../scripts/semente-estado-travado.mjs';
 
 const require = createRequire(import.meta.url);
 const estatisticasFiel = require('../casca-real/src/study-data/statistics.cjs');
