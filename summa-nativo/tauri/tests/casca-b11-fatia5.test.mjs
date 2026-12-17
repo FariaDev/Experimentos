@@ -13,6 +13,7 @@ import {
   criarLateral, escopoConfere, podeEnviarLateral, contextoMudou,
   statusRecuperadoLateral, textoVisivelLateral, refsLimpasLateral, CONTEXT_START, CONTEXT_END_MARKER,
 } from '../casca-real/sidechat-shim.mjs';
+import {parseMessage} from '../casca-real/src/i18n.mjs';
 import {
   criarPassividade, diaCivilLocal, limparDispensacoes, limitePassividade, registrarDispensacao,
 } from '../casca-real/passividade-shim.mjs';
@@ -296,7 +297,8 @@ test('fatias 5: HTTP 400 tira a bolha; exceção vira incerto que trava o próxi
   const envioRec = await recusado.lateral.metodos.sidechatPrompt({id: abertaRec.id, text: 'vai falhar'});
   assert.equal(envioRec.sent, false);
   assert.equal(envioRec.retryable, true);
-  assert.match(envioRec.error, /HTTP 400/);
+  assert.equal(envioRec.uncertain, false);
+  assert.deepEqual(parseMessage(envioRec.error), {key: 'err.opencode.refused', args: {action: 'opencode.action.prompt'}});
   const lidaRec = await recusado.lateral.metodos.sidechatRead({id: abertaRec.id});
   assert.equal(lidaRec.messages.length, 0, 'a bolha recusada sai da coluna');
   assert.equal(lidaRec.delivery.status, 'refused');

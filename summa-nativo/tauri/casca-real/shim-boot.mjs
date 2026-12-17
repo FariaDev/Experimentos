@@ -4516,6 +4516,12 @@ const deskReal = {
       || (typeof tradutorTutor.compactando === 'function' && tradutorTutor.compactando() === true)
       || configuracoesTutorEmCurso > 0;
     if (ocupadoAgora) throw Error(mensagemTutor('err.model.busy'));
+    /* `tutor-session-ipc.cjs:145` fiel: entrega incerta recusa troca de
+       modelo/esforço com `err.model.uncertain`; o refresh `{}` segue para
+       `initialize_controls`, que `service.cjs:330` recusa com waitTurn. */
+    if (await entregaIncertaNaConversaAtualTutor()) {
+      throw Error(mensagemTutor(temModelo || temNivel ? 'err.model.uncertain' : 'opencode.svc.waitTurn'));
+    }
     if (configCasca?.tutorReal === true && sessaoAtualVar.id === SESSAO_TUTOR) {
       await deskReal.connect();
     } else {

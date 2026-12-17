@@ -16,6 +16,29 @@ function marcaCatalogo(/** @type {string} */ chave, /** @type {Record<string, st
   return [`\uE000${chave}`, ...pares].join('\uE001');
 }
 
+/* `opencode-http.cjs:21,142-144` fiel: recusa provada é só estes status; os
+   demais (500/503/202/200 sem item) são incerteza (`opencode-delivery.cjs:96-116`,
+   `opencode-compaction.cjs:140-144`). O mesmo classificador vale para o tutor
+   principal, o refazer, a compactação e o chat lateral. */
+export const STATUS_RECUSA_HTTP = Object.freeze([400, 401, 404, 409]);
+
+/** @param {unknown} status @returns {boolean} */
+export function ehRecusaHttp(status) {
+  return STATUS_RECUSA_HTTP.includes(Number(status));
+}
+
+/**
+ * O `deliveryCore.outcome(accepted, !accepted && !isRefusal(status))` fiel
+ * (`opencode-delivery.cjs:98-116`): resposta aceita, recusa provada ou incerteza.
+ * @param {boolean} aceita
+ * @param {unknown} status
+ * @returns {'aceita' | 'recusa' | 'incerta'}
+ */
+export function classificarRespostaHttp(aceita, status) {
+  if (aceita) return 'aceita';
+  return ehRecusaHttp(status) ? 'recusa' : 'incerta';
+}
+
 export const MSG_MODELO_INDISPONIVEL = marcaCatalogo('opencode.controls.turnUnavailable');
 export const MSG_MODELO_TROCADO = marcaCatalogo('opencode.controls.savedUnavailableRetry');
 export const MSG_MODELO_ESCOLHA = marcaCatalogo('opencode.controls.savedUnavailablePick');
