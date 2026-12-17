@@ -219,6 +219,24 @@ describe('comparar-capturas: fixtures determinísticas', () => {
     assert.equal(saida.diferentes, 0);
   });
 
+  it('fixture CI: metadado fixture-ci recusado para imagens fora de fixtures-capturas (inclusive link para elas)', () => {
+    const base = mkdtempSync(join(tmpdir(), 'summa-fixture-fora-'));
+    try {
+      const a = join(base, 'captura-a.png');
+      const b = join(base, 'captura-b.png');
+      copyFileSync(join(FIXTURES, 'iguais-a.png'), a);
+      copyFileSync(join(FIXTURES, 'iguais-b.png'), b);
+      const r = rodarComparador([a, b, '--estado', METADADO_FIXTURE], {comEstado: false});
+      assert.equal(r.status, 1, r.stdout);
+      assert.match(r.stderr, /ERRO_ESTADO_TRAVADO: origem="fixture-ci"/);
+      const misto = rodarComparador([join(FIXTURES, 'iguais-a.png'), b, '--estado', METADADO_FIXTURE], {comEstado: false});
+      assert.equal(misto.status, 1, misto.stdout);
+      assert.match(misto.stderr, /par fixture-ci não compara capturas reais/);
+    } finally {
+      rmSync(base, {recursive: true, force: true});
+    }
+  });
+
   it('fixture CI: remover o metadado continua falhando com ERRO_ESTADO_TRAVADO', () => {
     const base = mkdtempSync(join(tmpdir(), 'summa-fixture-sem-estado-'));
     try {

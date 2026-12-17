@@ -21,14 +21,26 @@
    evidência de paridade ([x]/relatório estrutural) usa validarMetadadoPar,
    que recusa essa origem. */
 
-import {readdirSync, readFileSync, statSync, writeFileSync} from 'node:fs';
-import {join} from 'node:path';
+import {readdirSync, readFileSync, realpathSync, statSync, writeFileSync} from 'node:fs';
+import {dirname, join, relative, isAbsolute} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import pixelmatch from 'pixelmatch';
 import {PNG} from 'pngjs';
 
 import {validarMetadadoParComparador} from './estado-par-captura.mjs';
 
 const LIMIAR_PADRAO = 0.1;
+/* Única pasta onde um par origem="fixture-ci" é aceito (Duet 17/12:
+   fixture nunca vira evidência de paridade fora das PNGs sintéticas). */
+const PASTA_FIXTURES_CI = join(dirname(dirname(fileURLToPath(import.meta.url))), 'fixtures-capturas');
+
+/** @param {string} caminho @returns {boolean} */
+function dentroDasFixturesCi(caminho) {
+  let real;
+  try { real = realpathSync(caminho); } catch { return false; }
+  const rel = relative(realpathSync(PASTA_FIXTURES_CI), real);
+  return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
+}
 const USO = 'uso: comparar-capturas.mjs A.png B.png [--limiar 0..1] [--incluir-aa] '
   + '[--heatmap saida.png] [--json] [--estado estado.json]  |  PASTA_FIEL PASTA_PORTE [--json] [--estado estado.json]';
 
@@ -330,6 +342,11 @@ function principal(argv) {
   const validado = validarMetadadoParComparador(caminhoEstado);
   if (!validado.ok) {
     console.error(`ERRO_ESTADO_TRAVADO: ${validado.mensagem}`);
+    return 1;
+  }
+  if (validado.origem && !(dentroDasFixturesCi(opcoes.a) && dentroDasFixturesCi(opcoes.b))) {
+    console.error(`ERRO_ESTADO_TRAVADO: origem="${validado.origem}" com ${opcoes.a} x ${opcoes.b}; `
+      + `esperado as duas imagens dentro de ${PASTA_FIXTURES_CI} (par fixture-ci não compara capturas reais)`);
     return 1;
   }
   const cabecalho = {
