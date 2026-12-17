@@ -331,6 +331,7 @@ export function criarMetodosGgbQuadro(deps) {
       }
       const elemento = garantirQuadro();
       if (!elemento) return;
+      if (pronto && !restauradoNaEpoca) await aposPronto();
       const mudouTamanho = !!rect && !!ultimoRetangulo
         && (rect[2] !== ultimoRetangulo[2] || rect[3] !== ultimoRetangulo[3]);
       if (mudouTamanho && pronto) await enfileirarSnapshot().catch(() => ({saved: false, reason: 'unavailable'}));
@@ -459,5 +460,20 @@ export function criarMetodosGgbQuadro(deps) {
 
     /** O quadro guardado (a etapa do tutor usa `antesDeUsar`/`depoisDeExecutar`). */
     quadroGuardado,
+
+    /**
+     * O `resetRestored` do host fiel (`geogebra-host.cjs:493`): a matéria ou
+     * sessão Livre mudou (restauro/promoção), então a próxima abertura do
+     * quadro reaplica o snapshot da matéria nova em vez de pular pela época
+     * já restaurada; o snapshot vivo de outra matéria e os marcadores do
+     * quadro guardado caem junto (`liveSnapshot=null`, `board.reset()`).
+     */
+    resetRestored() {
+      restauradoNaEpoca = false;
+      snapshotVivo = null;
+      quadroGuardado.resetar();
+      epoca += 1;
+      registrarReal('ggbResetRestored', `época ${epoca}`);
+    },
   };
 }

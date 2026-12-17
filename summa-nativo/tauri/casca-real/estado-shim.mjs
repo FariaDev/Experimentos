@@ -359,21 +359,23 @@ export function normalizarEstadoCarregado(salvoBruto, {plataforma = ''} = {}) {
 /**
  * O ramo de matéria do `applyCourse(id)` fiel
  * (`desk/course-state-host.cjs:148-163`) no restauro: `saved =
- * sanitizeCourseState(courseStates[id])` (`:153`); `session` e o estudo
- * restaurado (`saved.sessionStudies[session] || saved.study`, `:157-158`);
- * `ggbBase64` (`:159`, sem o cache em disco do Electron); o layout de
+ * sanitizeCourseState(courseStates[id])` (`:153`); `session` é o retorno do
+ * equivalente fiel de `resumeSession` (`:157`, `sessaoResolvida`) e o estudo
+ * restaurado usa essa sessão (`saved.sessionStudies[session] || saved.study`,
+ * `:158`); `ggbBase64` (`:159`, sem o cache em disco do Electron); o layout de
  * `deskLayout({...saved, theme: estado.theme})` (`:161`); e os campos de
  * `live.state` (`:162`). `accent` e leitura ficam os do topo cru do
  * `sanitizeState` (`main.cjs:274`).
  * @param {unknown} estadoBruto estado já passado pelo `sanitizarEstadoFiel`
  * @param {string} idAlvo matéria resolvida
+ * @param {string} [sessaoResolvida] resultado de `resumeSession(saved.session, id)`
  * @returns {Record<string, any>}
  */
-export function aplicarCursoDoRestauroFiel(estadoBruto, idAlvo) {
+export function aplicarCursoDoRestauroFiel(estadoBruto, idAlvo, sessaoResolvida) {
   const estado = registroDeEstado(estadoBruto);
   const salvo = sanitizarEstadoCurso(registroOuVazio(estado.courseStates)[idAlvo]);
   const layout = normalizarLayoutCarregado({...salvo, theme: estado.theme});
-  const sessao = salvo.session;
+  const sessao = typeof sessaoResolvida === 'string' ? sessaoResolvida : salvo.session;
   const estudoDaSessao = sessao ? salvo.sessionStudies?.[sessao] : undefined;
   const estudo = estudoDaSessao || salvo.study || {};
   return {
