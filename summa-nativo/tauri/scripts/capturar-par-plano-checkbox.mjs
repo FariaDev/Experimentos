@@ -211,7 +211,7 @@ async function capturarFiel() {
   });
   const filho = lancarAppIsolado(iso, BIN_FIEL, [
     REF_DESK, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0', '--lang=pt-BR',
-    `--inspect=${portaInspector}`,
+    `--inspect=${portaInspector}`, '-AppleShowScrollBars', 'WhenScrolling',
   ], {cwd: REF_DESK, env: ambiente, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe']});
   let saidaDevtools = '';
   let conferencia = null;
@@ -306,7 +306,7 @@ async function capturarPorte() {
   const casca = iso.runtimeDir;
   conferirSementeSintetica(casca, MARCADOR);
   const finsAntes = contarFinsEstrutura(casca);
-  const filho = lancarAppIsolado(iso, BINARIO_PORTE, ['-AppleLanguages', '(pt-BR)'], {
+  const filho = lancarAppIsolado(iso, BINARIO_PORTE, ['-AppleLanguages', '(pt-BR)', '-AppleShowScrollBars', 'WhenScrolling'], {
     env: ambienteIsolado(iso, {
       SUMMA_NATIVO_CASCA: '1',
       SUMMA_NATIVO_CASCA_DIR: casca,
