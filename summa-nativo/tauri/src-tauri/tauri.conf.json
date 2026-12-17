@@ -51,6 +51,9 @@
           "windows/atalho-aumid.wxs"
         ]
       }
+    },
+    "macOS": {
+      "minimumSystemVersion": "13.0"
     }
   }
 }

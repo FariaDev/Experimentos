@@ -57,7 +57,10 @@ export default defineConfig({
     strictPort: true,
   },
   build: {
-    target: 'es2022',
+    /* Safari 16.0 = piso do WebKit do macOS 13 (Ventura): o pdf.js legacy
+       traz blocos estáticos de classe (Safari 16.4+); o alvo abaixo o
+       transforma para sintaxe que o WebKit 16.0–16.3 também parseia. */
+    target: 'safari16.0',
     outDir: path.join(TAURI_DIR, 'dist'),
     emptyOutDir: true,
     modulePreload: {polyfill: false},

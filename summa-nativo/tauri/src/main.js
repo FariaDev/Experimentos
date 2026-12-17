@@ -6,6 +6,7 @@
    SUMMA_NATIVO_MEDIR=1 (o Rust imprime; aqui só se pede com o instante). */
 
 import {invoke} from '@tauri-apps/api/core';
+import './pdf/polyfill-webkit-antigo.mjs';
 import {instalarCalcoElectron} from './calco-electron.js';
 import {criarLeitor} from './leitor.js';
 import {iniciarStreamingChat} from './chat-fatia.js';

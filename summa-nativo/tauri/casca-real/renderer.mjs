@@ -1,4 +1,8 @@
 // @ts-check
+/* Polyfills do WebKit antigo (Promise.withResolvers, AbortSignal.any,
+   ArrayBuffer.prototype.transferToFixedLength) antes de qualquer módulo que
+   possa carregar o pdf.js; a cópia fiel em casca-real/src fica intacta. */
+import '../src/pdf/polyfill-webkit-antigo.mjs';
 /* Primeiro de propósito (#teto-tempo): a marca de nascimento do renderer sai antes dos módulos pesados. */
 import './src/startup-marks.mjs';
 /* Etapa B.7: publica os núcleos Bend e ajudantes puros para o shim embutido

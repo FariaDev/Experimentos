@@ -1,18 +1,39 @@
 // @ts-check
+/* Polyfills com detecção carregados antes do pdf.js no contexto principal
+   (WebKit do macOS 13 / Safari 16.x não tem Promise.withResolvers,
+   AbortSignal.any nem ArrayBuffer.prototype.transferToFixedLength). */
+import './polyfill-webkit-antigo.mjs';
+
 /* O pdf.js é o maior módulo do renderer (~860 KiB) e só é necessário quando um
    material abre. O import estático no `pdf.mjs` fazia o navegador avaliar tudo
    isso antes do primeiro desenho da janela, para uma tela que ainda não tinha
    página nenhuma. O carregador guarda UMA promessa: dois leitores abrindo
    juntos não avaliam o módulo duas vezes (#desempenho). */
 
-/* Protótipo Tauri: o Vite emite o worker como asset (`?url`) e resolve o
-   módulo pela dependência; no Electron o caminho sob `../../node_modules`
-   resolvia sozinho a partir do fonte. A URL só é resolvida quando o pdf.js
-   carrega (nunca na avaliação do módulo), para o Node conseguir importar
-   este arquivo nos testes dos módulos que o importam. As pastas de dados
-   seguem relativas à base (ver pdfjsDataUrls), copiadas para o build pelo
-   vite.config.js. */
-const WORKER_URL_FALLBACK = new URL('../../node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs', import.meta.url).href;
+/* Protótipo Tauri: no browser o worker é o wrapper de public/pdfjs-worker/
+   pdf.worker.mjs (gerado por scripts/copiar-pdfjs.mjs: importa o polyfill
+   antes do worker legacy); no Node (testes) vale o worker legacy direto,
+   pois o pdf.js roda no mesmo processo que já importou o polyfill. A URL só é
+   resolvida quando o pdf.js carrega (nunca na avaliação do módulo), para o
+   Node conseguir importar este arquivo nos testes dos módulos que o importam.
+   As pastas de dados seguem relativas à base (ver pdfjsDataUrls), copiadas
+   para o build pelo vite.config.js. */
+/* O caminho fica numa constante e entra no new URL por variável de propósito:
+   com o literal inline o Vite emitiria o worker legacy cru como asset do
+   bundle (com blocos estáticos, sem o wrapper do polyfill), mesmo sem uso no
+   browser. No Node o caminho continua sendo o worker legacy direto. */
+const WORKER_LEGACY_RELATIVO = '../../node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs';
+const WORKER_URL_FALLBACK = new URL(WORKER_LEGACY_RELATIVO, import.meta.url).href;
+
+/**
+ * URL do worker wrapper (polyfill + worker legacy) relativo à base da página.
+ * @param {string} base URL base do documento (document.baseURI)
+ * @returns {string}
+ * @example pdfjsWorkerUrl('http://localhost:5173/') // 'http://localhost:5173/pdfjs-worker/pdf.worker.mjs'
+ */
+export function pdfjsWorkerUrl(base) {
+  return new URL('pdfjs-worker/pdf.worker.mjs', base).href;
+}
 
 /* pdf.js 6.5.438 sempre no build `legacy/` (main + worker), em todas as
    plataformas: o build moderno usa built-ins ausentes no WebKit antigo
@@ -24,14 +45,10 @@ const WORKER_URL_FALLBACK = new URL('../../node_modules/pdfjs-dist/legacy/build/
    troca por SUMMA_TESTE_CI: o app empacotado, local ou CI, carrega o mesmo
    build. */
 
-/** URL do worker do pdf.js: asset do Vite no app, caminho do fonte no resto. @returns {Promise<string>} */
+/** URL do worker do pdf.js: wrapper público no app, caminho do fonte no Node. @returns {Promise<string>} */
 async function resolverWorkerUrl() {
-  try {
-    const modulo = await import('pdfjs-dist/legacy/build/pdf.worker.mjs?url');
-    return modulo.default || WORKER_URL_FALLBACK;
-  } catch {
-    return WORKER_URL_FALLBACK;
-  }
+  if (typeof document !== 'undefined' && document.baseURI) return pdfjsWorkerUrl(document.baseURI);
+  return WORKER_URL_FALLBACK;
 }
 
 /**

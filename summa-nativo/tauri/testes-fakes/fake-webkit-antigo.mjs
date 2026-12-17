@@ -1,12 +1,13 @@
 // @ts-check
-/* Fake nomeado do WebKit antigo (macOS 11–15) para o teste do pdf.js legado:
-   apaga os built-ins modernos que o pdf.js 6.5.438 usa e que o WebKit antigo
-   não tem, para provar que o build `legacy/` (main + worker) os repõe via
-   core-js. `Promise.withResolvers` fica de fora de propósito: o pdf.js 6.5.438
-   (legacy incluso) declara Safari 18+ como base e não o polyfilla. */
+/* Fake nomeado do WebKit do macOS 13 sem Safari atualizado (Safari 16.0–16.6)
+   para o teste do pdf.js legado: apaga os built-ins modernos que o pdf.js
+   6.5.438 usa e que o WebKit antigo não tem. `BUILTINS_DO_LEGACY` são os que
+   o próprio build `legacy/` repõe via core-js; `BUILTINS_DO_POLYFILL` são os
+   três que o core-js do legacy NÃO cobre (Safari 17.4+) e que o módulo do
+   projeto `src/pdf/polyfill-webkit-antigo.mjs` repõe com detecção. */
 
-/** Recursos modernos usados pelo pdf.js 6.5.438 e polyfillados pelo legacy. */
-export const BUILTINS_POLIFILLADOS = [
+/** Recursos modernos polyfillados pelo core-js embutido no pdf.js legacy. */
+export const BUILTINS_DO_LEGACY = [
   ['Map.prototype.getOrInsertComputed', () => Map.prototype.getOrInsertComputed],
   ['Map.prototype.getOrInsert', () => Map.prototype.getOrInsert],
   ['WeakMap.prototype.getOrInsertComputed', () => WeakMap.prototype.getOrInsertComputed],
@@ -39,6 +40,16 @@ export const BUILTINS_POLIFILLADOS = [
   ['URL.parse', () => URL.parse],
 ];
 
+/** Recursos que o core-js do legacy não cobre: repostos por src/pdf/polyfill-webkit-antigo.mjs. */
+export const BUILTINS_DO_POLYFILL = [
+  ['Promise.withResolvers', () => Promise.withResolvers],
+  ['AbortSignal.any', () => AbortSignal.any],
+  ['ArrayBuffer.prototype.transferToFixedLength', () => ArrayBuffer.prototype.transferToFixedLength],
+];
+
+/** Recursos modernos apagados no fake (legacy + polyfill do projeto). */
+export const BUILTINS_POLIFILLADOS = [...BUILTINS_DO_LEGACY, ...BUILTINS_DO_POLYFILL];
+
 /** @param {string} nome @returns {boolean} apaga a propriedade onde ela mora (própria ou herdada) */
 function apagarPropriedade(nome) {
   const partes = nome.split('.');
@@ -55,10 +66,20 @@ function apagarPropriedade(nome) {
   return false;
 }
 
+/** Apaga um built-in pelo nome (`Promise.withResolvers`, etc.). @param {string} nome @returns {boolean} */
+export function apagarBuiltin(nome) {
+  return apagarPropriedade(nome);
+}
+
+/** Apaga os built-ins de uma lista (padrão: todos os modernos). @param {Array<[string, () => unknown]>} [lista] @returns {string[]} nomes apagados */
+export function apagarBuiltins(lista = BUILTINS_POLIFILLADOS) {
+  for (const [nome] of lista) apagarPropriedade(nome);
+  return lista.map(([nome]) => nome);
+}
+
 /** Apaga os built-ins modernos do processo atual. @returns {string[]} nomes apagados */
 export function apagarBuiltinsModernos() {
-  for (const [nome] of BUILTINS_POLIFILLADOS) apagarPropriedade(nome);
-  return BUILTINS_POLIFILLADOS.map(([nome]) => nome);
+  return apagarBuiltins(BUILTINS_POLIFILLADOS);
 }
 
 /** @param {Array<[string, () => unknown]>} [lista] @returns {string[]} built-ins que continuam ausentes */
