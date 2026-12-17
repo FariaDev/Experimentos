@@ -69,6 +69,8 @@ const MODULOS_EMBUTIDOS = [
   'pdf-grants-shim.mjs',
   'estado-shim.mjs',
   'conversa-lateral.mjs',
+  'marcas-turno.mjs',
+  'loja-conversa.mjs',
   'loja-lateral.mjs',
   'sidechat-shim.mjs',
   'previsao-shim.mjs',
@@ -114,7 +116,7 @@ const prefixos = MODULOS_EMBUTIDOS.map((relativo) => corpoEmbutivel(relativo));
 
 const corpo = lerNormalizado(fonte)
   .replace(/^\/\/ @ts-check\n/, '')
-  .replace(/^import \{[^}]*\} from '\.\/(backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|modelos-rolagem-shim|tutor-fake|tutor-falhas|tutor-mcp-shim|loja-tutor|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|provedores-shim|livros-shim|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-materiais|xopp-shim|estado-shim|sidechat-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim|line-height-normal-gerado)\.mjs';\n/gm, '')
+  .replace(/^import \{[^}]*\} from '\.\/(backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|modelos-rolagem-shim|tutor-fake|tutor-falhas|tutor-mcp-shim|loja-tutor|loja-conversa|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|provedores-shim|livros-shim|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-materiais|xopp-shim|estado-shim|sidechat-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim|line-height-normal-gerado)\.mjs';\n/gm, '')
   .replace(/^import \{[^}]*\} from '\.\/src\/(opencode-providers-state|study\/study-plan)\.mjs';\n/gm, '')
   .replace(
     "import {invoke} from '@tauri-apps/api/core';",

@@ -11,7 +11,7 @@
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
 import {CSS_LINE_HEIGHT_NORMAL} from './line-height-normal-gerado.mjs';
-import {TEXTO_OPENCODE_AUSENTE, abrirConversaNoServe, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, pastaDaConversa, proximoPassoRolagem} from './apoio-shim.mjs';
+import {TEXTO_OPENCODE_AUSENTE, abrirConversaNoServe, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, pastaDaConversa, proximoPassoRolagem, registrarMarcaDeTurno} from './apoio-shim.mjs';
 import {admitirSessaoDaResposta, mensagemFalhaMcp, registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
 import {ehUuidTutor, lerLojaTutor, normalizarLojaTutor, uuidDeterministicoDe} from './loja-tutor.mjs';
 import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
@@ -774,6 +774,8 @@ const tiposSseIgnorados = new Set();
 
 /** @param {Record<string, unknown>} evento o evento Pi já traduzido */
 function emitirParaOuvintes(evento) {
+  const marcaTurno = registrarMarcaDeTurno(invoke, sessaoAtualVar.id, evento);
+  if (marcaTurno) void marcaTurno.catch((erro) => registrarChamada('turnoMarca', `${sessaoAtualVar.id}: ${erro}`));
   for (const fn of ouvintes.onEvent || []) {
     try { fn(evento); } catch { /* ouvinte do renderer não derruba o turno */ }
   }

@@ -1,0 +1,203 @@
+✔ lateral novo grava um arquivo por chat em sidechats/ e o índice como a fiel (263.113959ms)
+✔ porte antigo (estudo/sidechats.json) migra uma vez, idempotente, sem perder a conversa (2.16525ms)
+✔ lateral legado da fiel segue abrindo e adota arquivo próprio em sidechats/ sem tocar o legado (253.455709ms)
+✖ lateral legado no mesmo arquivo da loja viva: abrir lê sem regravar até mudança real (2.213417ms)
+✔ arquivo lateral corrompido é pulado e índice tolera entradas inválidas (1.251083ms)
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-geogebra nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-stop nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-chat-toggle nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-help nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-palette nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-settings nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-about nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-update-progress nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-save-flush nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-mesa-cancelar nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-check nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-pdf-soltado nomeado até o boot no Tauri"
+[casca-b1] STUB desk.menuAlt "STUB sem addEventListener: Alt sem escuta até o boot no webview"
+[casca-b1] STUB desk.endereco "tauri://localhost/casca.html?tema=claro tema=claro temaEstado=light"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal phone-event nomeado até o boot no Tauri"
+[casca-b2] REAL desk.phoneBootStop "casca_phone_stop no boot"
+[casca-b1] shim window.desk instalado (mínimo de boot)
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-limites nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-fechou nomeado até o boot no Tauri"
+[casca-b2] REAL desk.studyHeartbeat "batimento de estudo a cada 15 s com a janela visível"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-ambitus-request nomeado até o boot no Tauri"
+[casca-b2] REAL desk.ambitusTransporte "STUB sem escuta de casca-ambitus-request: ponte só local (boot fora do Tauri)"
+[casca-b2] REAL desk.configModo "config"
+[casca-b2] REAL desk.relogioProva "congelado=inativo"
+[casca-b2] REAL desk.sondaDispatch "modo=\"\" respondeu=true"
+[casca-b1] STUB desk.init "real: dados iniciais sintéticos"
+[casca-b2] REAL desk.menuNativo "sincronizado accelerators=undefined conferir=true"
+[casca-b2] REAL desk.bootPdfSplit "0.5"
+[casca-b2] REAL desk.studyNotesRead "B.7"
+[casca-b2] REAL desk.studyNotesSave "B.7"
+[casca-b2] REAL desk.studyNotesUndo "B.7"
+[casca-b2] REAL desk.studyReviewToday "B.7"
+[casca-b2] REAL desk.studyReviewGrade "B.7"
+[casca-b2] REAL desk.studyReviewKind "B.7"
+[casca-b2] REAL desk.reviewSave "B.7"
+[casca-b2] REAL desk.reviewDraft "B.7"
+[casca-b2] REAL desk.reviewDraftCancel "B.7"
+[casca-b2] REAL desk.reviewProposalRespond "B.7"
+[casca-b2] REAL desk.reviewRemove "B.7"
+[casca-b2] REAL desk.reviewUndoRemoved "B.7"
+[casca-b2] REAL desk.reviewUndo "B.7"
+[casca-b2] REAL desk.studySearch "B.7"
+[casca-b2] REAL desk.studySearchCatalog "B.7"
+[casca-b2] REAL desk.studySearchResolve "B.7"
+[casca-b2] REAL desk.studySearchOpen "B.7"
+[casca-b2] REAL desk.studyStatsSummary "B.7"
+[casca-b2] REAL desk.studyStatsControl "B.7"
+[casca-b2] REAL desk.studyStatsReset "B.7"
+[casca-b2] REAL desk.studyStatsEvent "B.7"
+[casca-b2] REAL desk.examRound "B.7"
+[casca-b2] REAL desk.courseNotesList "B.7"
+[casca-b2] REAL desk.courseNotesRead "B.7"
+[casca-b2] REAL desk.courseNotesWrite "B.7"
+[casca-b2] REAL desk.courseNotesReveal "B.7"
+[casca-b2] REAL desk.courseNotesObsidian "B.7"
+[casca-b2] REAL desk.courseNotesOpenObsidian "B.7"
+[casca-b2] REAL desk.activityList "B.7"
+[casca-b2] REAL desk.activityRead "B.7"
+[casca-b2] REAL desk.activityStateGet "B.7"
+[casca-b2] REAL desk.activityStateSave "B.7"
+[casca-b2] REAL desk.activityScope "B.7"
+[casca-b2] REAL desk.activityColumn "B.7"
+[casca-b2] REAL desk.activityPublishPreview "B.7"
+[casca-b2] REAL desk.cardAnswer "B.7"
+[casca-b2] REAL desk.cardDraft "B.7"
+[casca-b2] REAL desk.cardDismiss "B.7"
+[casca-b2] REAL desk.cardConclude "B.7"
+[casca-b2] REAL desk.cardSaveNote "B.7"
+[casca-b2] REAL desk.noteCardSave "B.7"
+[casca-b2] REAL desk.cardList "B.7"
+[casca-b2] REAL desk.pendingInit "itens=0 anexos=0"
+[casca-b2] REAL desk.onCaptureAvailability "captureAvailable=false ambitusLinked=false"
+[casca-b2] REAL desk.connect "sessão, modelos e medidor pelo OpenCode local"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-tutor-sse nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-tutor-sse-queda nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-tutor-sse-fim nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-mesa-pedido nomeado até o boot no Tauri"
+[casca-b2] REAL desk.onEvent "ouvintes do turno sobre o SSE do OpenCode"
+(node:92396) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.midiaHistorico "0 mídia(s) da conversa markerizada(s) no registro"
+✖ connect cria conversations/opencode-<uuid>.json com campos e ordem da fiel, sem newline (253.257084ms)
+✖ newSession cria um descritor novo sem tocar o anterior e mantém o índice na loja (0.444ms)
+✖ openSession lê o descritor e grava nele o ses_ que ainda faltava (0.119208ms)
+✖ exportChat lê as mensagens do descritor quando o descritor as tem (0.1195ms)
+✖ loja-conversa espelha criar/ler/atualizar o descritor nativo da fiel (78.86425ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 4
+ℹ fail 6
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12164.793708
+
+✖ failing tests:
+
+test at tests/casca-loja-conversas-fiel.test.mjs:294:1
+✖ lateral legado no mesmo arquivo da loja viva: abrir lê sem regravar até mudança real (2.213417ms)
+  AssertionError [ERR_ASSERTION]: abrir o legado no mesmo arquivo não reescreve o descritor
+  + actual - expected
+  
+  + '{"schemaVersion":1,"id":"sc-21212121-2121-4121-8121-212121212121","engine":"opencode","courseId":"curso-b1","mainSession":"legado:conversations/opencode-20202020-2020-4020-8020-202020202020.json","createdAt":1700000002000,"updatedAt":1700000003000,"draft":"","messages":[{"role":"user","content":[{"type":"text","text":"Me ajude com fração"}]},{"role":"assistant","content":[{"type":"text","text":"Claro, vamos por partes."}]}],"delivery":null,"context":{"mainSession":"legado:conversations/opencode-20202020-2020-4020-8020-202020202020.json","refs":[],"study":{"title":"","xopp":""},"at":1700000002000,"digest":"[Contexto do chat lateral]\\ndigest congelado","key":"chave-1"},"contextDeliveredKey":"","session":null,"claude":"/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/casca-loja-lateral-fiel-bgUhmm/legado-mesmo-arquivo/conversations/opencode-21212121-2121-4121-8121-212121212121.json"}'
+  - '{"schemaVersion":1,"id":"sc-21212121-2121-4121-8121-212121212121","engine":"opencode","courseId":"curso-b1","mainSession":"/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/casca-loja-lateral-fiel-bgUhmm/legado-mesmo-arquivo/conversations/opencode-20202020-2020-4020-8020-202020202020.json","createdAt":1700000002000,"updatedAt":1700000003000,"draft":"","messages":[{"role":"user","content":[{"type":"text","text":"Me ajude com fração"}]},{"role":"assistant","content":[{"type":"text","text":"Claro, vamos por partes."}]}],"delivery":null,"context":{"mainSession":"/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/casca-loja-lateral-fiel-bgUhmm/legado-mesmo-arquivo/conversations/opencode-20202020-2020-4020-8020-202020202020.json","refs":[],"study":{"title":"","xopp":""},"at":1700000002000,"digest":"[Contexto do chat lateral]\\ndigest congelado","key":"chave-1"},"contextDeliveredKey":"","session":null,"claude":"/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/casca-loja-lateral-fiel-bgUhmm/legado-mesmo-arquivo/conversations/opencode-21212121-2121-4121-8121-212121212121.json"}'
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/descritor-lateral-fiel/summa-nativo/tauri/tests/casca-loja-conversas-fiel.test.mjs:354:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '{"schemaVersion":1,"id":"sc-21212121-2121-4121-8121-212121212121","engine":"opencode","courseId":"curso-b1","mainSession":"legado:conversations/opencode-20202020-2020-4020-8020-202020202020.json","createdAt":1700000002000,"updatedAt":1700000003000,"draft":"","messages":[{"role":"user","content":[{"type":"text","text":"Me ajude com fração"}]},{"role":"assistant","content":[{"type":"text","text":"Claro, vamos por partes."}]}],"delivery":null,"context":{"mainSession":"legado:conversations/opencode-20202020-2020-4020-8020-202020202020.json","refs":[],"study":{"title":"","xopp":""},"at":1700000002000,"digest":"[Contexto do chat lateral]\\ndigest congelado","key":"chave-1"},"contextDeliveredKey":"","session":null,"claude":"/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/casca-loja-lateral-fiel-bgUhmm/legado-mesmo-arquivo/conversations/opencode-21212121-2121-4121-8121-212121212121.json"}',
+    expected: '{"schemaVersion":1,"id":"sc-21212121-2121-4121-8121-212121212121","engine":"opencode","courseId":"curso-b1","mainSession":"/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/casca-loja-lateral-fiel-bgUhmm/legado-mesmo-arquivo/conversations/opencode-20202020-2020-4020-8020-202020202020.json","createdAt":1700000002000,"updatedAt":1700000003000,"draft":"","messages":[{"role":"user","content":[{"type":"text","text":"Me ajude com fração"}]},{"role":"assistant","content":[{"type":"text","text":"Claro, vamos por partes."}]}],"delivery":null,"context":{"mainSession":"/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/casca-loja-lateral-fiel-bgUhmm/legado-mesmo-arquivo/conversations/opencode-20202020-2020-4020-8020-202020202020.json","refs":[],"study":{"title":"","xopp":""},"at":1700000002000,"digest":"[Contexto do chat lateral]\\ndigest congelado","key":"chave-1"},"contextDeliveredKey":"","session":null,"claude":"/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/casca-loja-lateral-fiel-bgUhmm/legado-mesmo-arquivo/conversations/opencode-21212121-2121-4121-8121-212121212121.json"}',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/casca-loja-principal-fiel.test.mjs:138:1
+✖ connect cria conversations/opencode-<uuid>.json com campos e ordem da fiel, sem newline (253.257084ms)
+  AssertionError [ERR_ASSERTION]: descritor nativo criado em /var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/casca-loja-principal-fiel-nUeYTE/conversations/opencode-bd718406-d2fc-4fd6-86c8-b5ab63229df0.json
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/descritor-lateral-fiel/summa-nativo/tauri/tests/casca-loja-principal-fiel.test.mjs:147:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests/casca-loja-principal-fiel.test.mjs:163:1
+✖ newSession cria um descritor novo sem tocar o anterior e mantém o índice na loja (0.444ms)
+  Error: ENOENT: no such file or directory, open '/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/casca-loja-principal-fiel-nUeYTE/conversations/opencode-bd718406-d2fc-4fd6-86c8-b5ab63229df0.json'
+      at Object.readFileSync (node:fs:624:20)
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/descritor-lateral-fiel/summa-nativo/tauri/tests/casca-loja-principal-fiel.test.mjs:167:28)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    errno: -2,
+    code: 'ENOENT',
+    syscall: 'open',
+    path: '/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/casca-loja-principal-fiel-nUeYTE/conversations/opencode-bd718406-d2fc-4fd6-86c8-b5ab63229df0.json'
+  }
+
+test at tests/casca-loja-principal-fiel.test.mjs:189:1
+✖ openSession lê o descritor e grava nele o ses_ que ainda faltava (0.119208ms)
+  Error: ENOENT: no such file or directory, open '/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/casca-loja-principal-fiel-nUeYTE/conversations/opencode-bd718406-d2fc-4fd6-86c8-b5ab63229df0.json'
+      at Object.readFileSync (node:fs:624:20)
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/descritor-lateral-fiel/summa-nativo/tauri/tests/casca-loja-principal-fiel.test.mjs:193:35)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    errno: -2,
+    code: 'ENOENT',
+    syscall: 'open',
+    path: '/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/casca-loja-principal-fiel-nUeYTE/conversations/opencode-bd718406-d2fc-4fd6-86c8-b5ab63229df0.json'
+  }
+
+test at tests/casca-loja-principal-fiel.test.mjs:216:1
+✖ exportChat lê as mensagens do descritor quando o descritor as tem (0.1195ms)
+  Error: ENOENT: no such file or directory, open '/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/casca-loja-principal-fiel-nUeYTE/conversations/opencode-bd718406-d2fc-4fd6-86c8-b5ab63229df0.json'
+      at Object.readFileSync (node:fs:624:20)
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/descritor-lateral-fiel/summa-nativo/tauri/tests/casca-loja-principal-fiel.test.mjs:221:35)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    errno: -2,
+    code: 'ENOENT',
+    syscall: 'open',
+    path: '/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/casca-loja-principal-fiel-nUeYTE/conversations/opencode-bd718406-d2fc-4fd6-86c8-b5ab63229df0.json'
+  }
+
+test at tests/casca-loja-principal-fiel.test.mjs:238:1
+✖ loja-conversa espelha criar/ler/atualizar o descritor nativo da fiel (78.86425ms)
+  Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/Volumes/Hd 1tb/summa-slices/descritor-lateral-fiel/summa-nativo/tauri/casca-real/loja-conversa.mjs' imported from /Volumes/Hd 1tb/summa-slices/descritor-lateral-fiel/summa-nativo/tauri/tests/casca-loja-principal-fiel.test.mjs
+      at finalizeResolution (node:internal/modules/esm/resolve:241:11)
+      at moduleResolve (node:internal/modules/esm/resolve:846:10)
+      at defaultResolve (node:internal/modules/esm/resolve:973:11)
+      at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)
+      at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)
+      at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)
+      at #resolve (node:internal/modules/esm/loader:690:17)
+      at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)
+      at node:internal/modules/esm/loader:639:32
+      at TracingChannel.tracePromise (node:diagnostics_channel:582:22) {
+    code: 'ERR_MODULE_NOT_FOUND',
+    url: 'file:///Volumes/Hd%201tb/summa-slices/descritor-lateral-fiel/summa-nativo/tauri/casca-real/loja-conversa.mjs'
+  }
