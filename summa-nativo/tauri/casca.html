@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-bdLu4w1fDRJ8/S26y3aIwSjGP9XYd5grtoLuSyEjBwg=' 'wasm-unsafe-eval' 'sha256-bdLu4w1fDRJ8/S26y3aIwSjGP9XYd5grtoLuSyEjBwg=' 'sha256-bdLu4w1fDRJ8/S26y3aIwSjGP9XYd5grtoLuSyEjBwg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GVxLTdcGQC4xYkqLd9sX8aBsAYjy0o/1EgeUC29tD3w=' 'wasm-unsafe-eval' 'sha256-GVxLTdcGQC4xYkqLd9sX8aBsAYjy0o/1EgeUC29tD3w=' 'sha256-GVxLTdcGQC4xYkqLd9sX8aBsAYjy0o/1EgeUC29tD3w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -3765,6 +3765,34 @@ function converterHistoricoTutor(payload) {
 const MCP_TIMEOUT_MS = 10000;
 const MCP_POLL_MS = 100;
 const MCP_GRACE_MS = 250;
+
+/* A linha de indisponibilidade do tutor (#55) nos catálogos fiéis
+   (`desk/src/locales/{pt-BR,en}.json:1963`, chave
+   `opencode.mcp.unavailableTutor`), escolhida pelo idioma do tutor como o
+   `tutorT` do `languageHost` em `opencode-tutor-host.cjs:156,199`. */
+const NOTA_MCP_INDISPONIVEL_POR_IDIOMA = {
+  'pt-BR': 'As ferramentas da Summa não estão disponíveis nesta sessão. Diga isso ao aluno em vez de tentar `read` ou `skill`.',
+  en: 'The Summa tools are unavailable in this session. Tell the student that instead of trying `read` or `skill`.',
+};
+
+/** @param {unknown} idioma @returns {string} */
+function notaMcpMesaIndisponivel(idioma) {
+  return NOTA_MCP_INDISPONIVEL_POR_IDIOMA[idioma === 'en' ? 'en' : 'pt-BR'];
+}
+
+/**
+ * O prompt do tutor com a linha de indisponibilidade quando o MCP `mesa` não
+ * conectou (`opencode-adapter.cjs:222-229`: base trimada + nota trimada,
+ * separadas por linha em branco); conectado devolve só a base trimada.
+ * @param {unknown} prompt @param {{mcpIndisponivel?: boolean, idioma?: unknown}} [opcoes]
+ * @returns {string}
+ * @example comporPromptTutor('Tutor', {mcpIndisponivel: true, idioma: 'pt-BR'}).includes('não estão disponíveis')
+ */
+function comporPromptTutor(prompt, {mcpIndisponivel = false, idioma = 'pt-BR'} = {}) {
+  const base = String(prompt || '').trim();
+  if (!mcpIndisponivel) return base;
+  return [base, notaMcpMesaIndisponivel(idioma)].filter(Boolean).join('\n\n');
+}
 
 /** @param {unknown} payload @returns {string} */
 function statusMcpMesaDoPayload(payload) {
@@ -18658,10 +18686,7 @@ function instalarReescritaPdfjs(registrarReal) {
 
 /* B.11 (B8#4): o texto das instruções é o integral da 1.5.3
    (`openCodePrompt`), montado em `instrucoes-tutor.mjs` e publicado no canal
-   real de instruções da sessão; o perfil vem de `casca_tutor_perfil` (Rust).
-   O texto completo fica em memória aqui para a reserva do prefixo no envio
-   reusar exatamente o mesmo texto quando o canal recusar. */
-let textoInstrucoesCompleto = '';
+   real de instruções da sessão; o perfil vem de `casca_tutor_perfil` (Rust). */
 
 /** @param {unknown} valor @returns {string} */
 function umaLinha(valor) {
@@ -18941,7 +18966,7 @@ async function pastaDaConversa(invoke, descricao) {
  *   recusaRodada?: () => string | Promise<string>,
  *   autorizarPdfsChat?: (pdfs: any[]) => Promise<{pdfs: any[], ignorados: string[]}>,
  *   lerResume?: () => Promise<any>,
- *   idiomaUi?: () => string,
+ *   idiomaUi?: () => string, idiomaTutor?: () => string,
  *   fatosExportacao?: () => {cursoId: string, cursoNome: string},
  *   capturarDisponivel?: () => boolean,
  *   markerizarHistorico?: (mensagens: any[], sessao: string) => Promise<any[]>}} deps a fiação do shim
@@ -18963,16 +18988,28 @@ function criarMetodosTutor(deps) {
   const contextosEnviados = new Map();
   /** Pastas com o MCP `mesa` já registrado nesta geração do servidor. */
   const mcpRegistradoPorPasta = new Set();
+  /** Pastas cujo último registro/conferência do MCP `mesa` não conectou (#55). */
+  const mcpIndisponivelPorPasta = new Set();
+  /** Estado da nota do MCP já publicado no prompt de cada sessão. */
+  const mcpNotaPublicadaPorSessao = new Map();
   const chaveMcpDaPasta = (/** @type {string} */ pasta) => `${deps.geracaoServe?.() ?? 0}\0${pasta}`;
-  async function registrarMcpNaPasta(/** @type {string} */ pasta) {
-    const desfecho = await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada});
-    if (desfecho.connected) mcpRegistradoPorPasta.add(chaveMcpDaPasta(pasta));
+  const chaveNotaDaSessao = (/** @type {string} */ sessao) => `${deps.geracaoServe?.() ?? 0}\0${sessao}`;
+  function anotarMcpDaPasta(/** @type {string} */ pasta, /** @type {any} */ desfecho) {
+    const chave = chaveMcpDaPasta(pasta);
+    if (desfecho?.connected === true) {
+      mcpRegistradoPorPasta.add(chave);
+      mcpIndisponivelPorPasta.delete(chave);
+    } else {
+      mcpIndisponivelPorPasta.add(chave);
+    }
     return desfecho;
   }
+  const mcpIndisponivelNaPasta = (/** @type {string} */ pasta) => mcpIndisponivelPorPasta.has(chaveMcpDaPasta(pasta));
+  async function registrarMcpNaPasta(/** @type {string} */ pasta) {
+    return anotarMcpDaPasta(pasta, await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada}));
+  }
   async function garantirMcpNaPasta(/** @type {string} */ pasta) {
-    const desfecho = await garantirMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada});
-    if (desfecho.connected) mcpRegistradoPorPasta.add(chaveMcpDaPasta(pasta));
-    return desfecho;
+    return anotarMcpDaPasta(pasta, await garantirMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada}));
   }
 
   /** A loja das sessões do tutor na pasta da casca (`tutor-sessoes.json`). */
@@ -19106,12 +19143,19 @@ function criarMetodosTutor(deps) {
       : mensagens;
   }
 
-  /** Publica o prompt base no canal de instruções da sessão (`mesa`, `mesa.1`…). */
-  async function publicarInstrucoes(serverId) {
-    const base = `/api/experimental/session/${encodeURIComponent(serverId)}/instructions/entries`;
+  /** Monta o prompt do tutor com a nota do MCP quando ele não conectou (`tutorPrompt` fiel). */
+  async function montarPromptTutor(serverId, pasta) {
     const fatos = typeof deps.instrucoesFatos === 'function' ? await deps.instrucoesFatos(serverId) : {};
-    const texto = await montarInstrucoesTutor({invoke, ...fatos});
-    textoInstrucoesCompleto = texto;
+    const base = await montarInstrucoesTutor({invoke, ...fatos});
+    const idioma = typeof deps.idiomaTutor === 'function'
+      ? deps.idiomaTutor()
+      : (typeof deps.idiomaUi === 'function' ? deps.idiomaUi() : 'pt-BR');
+    return comporPromptTutor(base, {mcpIndisponivel: mcpIndisponivelNaPasta(pasta), idioma});
+  }
+
+  /** Publica o prompt do tutor no canal de instruções da sessão (`mesa`, `mesa.1`…). */
+  async function publicarInstrucoes(serverId, texto) {
+    const base = `/api/experimental/session/${encodeURIComponent(serverId)}/instructions/entries`;
     /** @type {string[]} */
     const partes = [];
     let resto = texto;
@@ -19132,6 +19176,27 @@ function criarMetodosTutor(deps) {
     }
     registrarReal('instrucoes', `prompt base publicado no canal de instruções (${partes.length} entrada(s))`);
     return true;
+  }
+
+  /**
+   * Sincroniza o prompt do tutor antes do envio, como o `publishTutorPrompt`
+   * do adaptador fiel: publica quando a sessão ainda não foi instruída, quando
+   * a disponibilidade do MCP mudou ou quando este processo ainda não registrou
+   * a última publicação. Falha do canal devolve o prefixo para o envio.
+   */
+  async function sincronizarPromptTutor(descricao, pasta, serverId, loja) {
+    const chave = chaveNotaDaSessao(serverId);
+    const indisponivel = mcpIndisponivelNaPasta(pasta);
+    if (descricao.instruida && mcpNotaPublicadaPorSessao.get(chave) === indisponivel) return '';
+    const texto = await montarPromptTutor(serverId, pasta);
+    const publicou = await publicarInstrucoes(serverId, texto).catch(() => false);
+    if (!publicou) return `${texto}\n\n`;
+    mcpNotaPublicadaPorSessao.set(chave, indisponivel);
+    if (!descricao.instruida) {
+      descricao.instruida = true;
+      await gravarLojaSessoes(loja);
+    }
+    return '';
   }
 
   /** O `captureAvailable` dos payloads de connect/openSession/newSession:
@@ -19219,16 +19284,7 @@ function criarMetodosTutor(deps) {
          de instrução cai no prefixo: o texto base vai na própria mensagem
          (a reserva do adaptador). */
       await garantirMcpNaPasta(pasta);
-      let prefixoInstrucoes = '';
-      if (!descricao.instruida) {
-        const publicou = await publicarInstrucoes(serverId).catch(() => false);
-        if (publicou) {
-          descricao.instruida = true;
-          await gravarLojaSessoes(loja);
-        } else {
-          prefixoInstrucoes = `${textoInstrucoesCompleto}\n\n`;
-        }
-      }
+      const prefixoInstrucoes = await sincronizarPromptTutor(descricao, pasta, serverId, loja);
       const contexto = blocoDeContexto(payload, contextosEnviados.get(serverId) || '');
       /* R4: os PDFs da bandeja passam pelo `authorizePdfs` fiel antes do
          bloco — caminho não concedido nesta sessão recusa o envio (o
@@ -19576,7 +19632,6 @@ function criarMetodosTutor(deps) {
       await garantirTutor();
       if (tradutorTutor.ocupado()) return {refused: true, code: 'RETRY_BUSY'};
       const {loja, descricao, pasta} = await sessaoCorrenteCompleta();
-      void loja;
       let anterior = ultimoTurno && ultimoTurno.serverId === descricao.id ? ultimoTurno : null;
       /* Sem o turno na memória (app reaberto): a última fala do aluno no
          histórico é a candidata, como o `latestUser` do host. */
@@ -19601,10 +19656,11 @@ function criarMetodosTutor(deps) {
         return {refused: true, code: staged.status >= 500 ? 'RETRY_STAGE_FAILED' : 'RETRY_NOTHING_TO_RETRY'};
       }
       await garantirMcpNaPasta(pasta);
+      const prefixoInstrucoes = await sincronizarPromptTutor(descricao, pasta, descricao.id, loja);
       tradutorTutor.aguardarAceite();
       const corpo = {
         id: idDoFioDeMensagem(''),
-        text: anterior.text, resume: true,
+        text: `${prefixoInstrucoes}${anterior.text || ''}`, resume: true,
         ...(anterior.files?.length ? {files: anterior.files} : {}),
         ...(anterior.modelo ? {model: anterior.modelo} : {}),
       };
@@ -24166,12 +24222,19 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
   if (typeof diretorio !== 'string' || !diretorio) {
     throw Error(`ler-tinta: recebido ${JSON.stringify(diretorio)} do comando casca_tutor_pasta_tinta; esperado o caminho da pasta compartilhada runtime/opencode-workspaces/notebook-ink.`);
   }
-  const idNovaSessao = () => globalThis.crypto?.randomUUID?.() || `notebook-ink-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
-  const idSessaoInk = `notebook-ink-${idNovaSessao()}`;
+  const idNovaSessao = () => globalThis.crypto?.randomUUID?.() || `mesa-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
   const promptInk = idioma === 'en'
     ? 'Transcribe only the handwritten text in the image, with no commentary; formulas in LaTeX between $; if there is no text, answer empty.'
     : 'Transcreva só o texto manuscrito da imagem, sem comentar; fórmulas em LaTeX entre $; se não houver texto, responda vazio.';
-  await tutorHttp('POST', '/api/session', {id: idSessaoInk, location: {directory: diretorio}});
+  /* Como a ponte fiel (`notebook-ink-bridge.cjs` com `sessionId: ''`): o POST
+     vai sem id e o servidor cunha o `ses_`; falhou a criação, não há sessão
+     para enviar nem apagar (o `admitSession` fiel lança antes do envio). */
+  const criada = await tutorHttp('POST', '/api/session', {location: {directory: diretorio}});
+  const idSessaoInk = String(criada?.payload?.data?.id ?? criada?.payload?.id ?? '');
+  const criadaOk = Number(criada?.status) >= 200 && Number(criada?.status) < 300;
+  if (!criadaOk || !/^ses[A-Za-z0-9_-]{1,80}$/.test(idSessaoInk)) {
+    throw Error(`ler-tinta: sessão descartável não criada: HTTP ${criada?.status ?? 'sem resposta'}, id recebido ${JSON.stringify(idSessaoInk)}; esperado HTTP 2xx com id /^ses[A-Za-z0-9_-]{1,80}$/.`);
+  }
   try {
     await tutorHttp('POST', `/api/session/${encodeURIComponent(idSessaoInk)}/prompt`, {
       id: idDoFioDeMensagem(idNovaSessao()),
@@ -27536,6 +27599,14 @@ const deskReal = {
        e o cabeçalho do arquivo exportado (o `languageHost`/`courses`
        fiéis); o nome da matéria sintética é o mesmo do `dadosIniciais`. */
     idiomaUi: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
+    /* Idioma do tutor como o `languageHost.tutorLanguage()` fiel: escolha
+       explícita ou o da UI quando "acompanhar" (`follow`); a nota do MCP
+       indisponível usa `tutorT`, não o idioma da tela. */
+    idiomaTutor: () => {
+      const escolhido = normalizarIdiomaTutor(estadoEmMemoria?.tutorLanguage);
+      if (escolhido === 'en' || escolhido === 'pt-BR') return escolhido;
+      return String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
+    },
     fatosExportacao: () => {
       const cursoId = String(estadoEmMemoria.courseId || 'curso-b1');
       const emIngles = String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en';

@@ -22,6 +22,9 @@ const PNG_1X1_RGB_B64_VALIDO = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAA
 const CATALOGO_VISAO = {data: [
   {id: 'visao', providerID: 'pago', name: 'Visão Paga', capabilities: {input: ['text', 'image']}, cost: [{input: 1, output: 2}], variants: [{id: 'high'}]},
 ]};
+const CATALOGO_LOCAL = JSON.parse(fs.readFileSync(new URL('../casca-real/src/locales/pt-BR.json', import.meta.url), 'utf8'));
+const NOTA_MCP_INDISPONIVEL = CATALOGO_LOCAL['opencode.mcp.unavailableTutor'];
+const ABERTURA_PROMPT_TUTOR = 'Você é o tutor da Summa:';
 
 /** @type {Array<[string, any]>} */
 const eventos = [];
@@ -44,6 +47,14 @@ let limpezasChamadas = 0;
 let pastasTintaCriadas = 0;
 /** @type {Array<{id: string, status: number, corpoJson: any}>} */
 const respostasAmbitus = [];
+/** @type {Set<string>} pastas cujo MCP nunca conecta (GET /api/mcp responde failed sempre). */
+const mcpSempreFalhoPorPasta = new Set();
+/** @type {Set<string>} ids de sessões criadas na pasta da tinta. */
+const sessoesDaTinta = new Set();
+/** @type {Array<{sessao: string, chave: string, valor: string}>} */
+const instrucoesPublicadas = [];
+let falharInstrucoes = false;
+let falharPostSessaoDaTinta = false;
 
 /** @param {string} rota */
 function partesDaRota(rota) {
@@ -73,12 +84,26 @@ function tutorHttpFake(metodo, rota, corpoTexto) {
   }
   if (metodo === 'GET' && caminho === '/api/mcp') {
     const achado = mcpPorPasta.get(pasta);
-    const status = statusForcadoPorPasta.get(pasta) || achado?.status || '';
+    const status = mcpSempreFalhoPorPasta.has(pasta) ? 'failed' : (statusForcadoPorPasta.get(pasta) || achado?.status || '');
     return {status: 200, payload: {data: achado ? [{name: 'mesa', status: {status}}] : []}};
   }
+  const instrucao = /^\/api\/experimental\/session\/([^/]+)\/instructions\/entries\/([^/]+)$/.exec(caminho);
+  if (metodo === 'PUT' && instrucao) {
+    if (falharInstrucoes) return {status: 404, payload: null};
+    instrucoesPublicadas.push({
+      sessao: decodeURIComponent(instrucao[1]), chave: decodeURIComponent(instrucao[2]),
+      valor: String(corpo?.value?.text ?? corpo?.value ?? ''),
+    });
+    return {status: 204, payload: null};
+  }
   if (metodo === 'POST' && caminho === '/api/session') {
-    const id = typeof corpo?.id === 'string' && corpo.id ? corpo.id : `ses_servidor_${++contadorServe}`;
     const location = corpo?.location || null;
+    if (location?.directory === PASTA_TINTA && falharPostSessaoDaTinta) {
+      eventos.push(['http:POST session falhou', location.directory]);
+      return {status: 500, payload: {_tag: 'Refused'}};
+    }
+    const id = typeof corpo?.id === 'string' && corpo.id ? corpo.id : `ses_servidor_${++contadorServe}`;
+    if (location?.directory === PASTA_TINTA) sessoesDaTinta.add(id);
     sessoesCriadas.push({id, location});
     eventos.push(['http:POST session', location?.directory || '']);
     return {status: 200, payload: {data: {id}}};
@@ -89,7 +114,7 @@ function tutorHttpFake(metodo, rota, corpoTexto) {
     const cauda = sessao[2] || '';
     if (metodo === 'GET' && cauda === '') return {status: 200, payload: {data: {id}}};
     if (metodo === 'GET' && cauda === '/message') {
-      if (id.startsWith('notebook-ink-')) {
+      if (sessoesDaTinta.has(id)) {
         return {status: 200, payload: {data: [
           {id: 'msg_a1', type: 'assistant', role: 'assistant', content: [{type: 'text', text: 'texto manuscrito sintético'}]},
         ]}};
@@ -297,31 +322,123 @@ test('chat lateral registra e consulta o MCP na pasta própria do lateral', asyn
   assert.equal(partesDaRota(consulta?.rota || '').pasta, pasta, 'o envio do lateral consulta o MCP da pasta do lateral');
 });
 
-test('tinta/Ambitus usa a pasta compartilhada runtime/opencode-workspaces/notebook-ink', async () => {
-  assert.equal(ouvintesTauri.has('casca-ambitus-request'), true, 'transporte Ambitus escutou o canal do ouvinte');
-  const status = await desk.ambitusInkStatus();
-  assert.deepEqual(status, {enabled: true, reason: null}, 'tinta ligada com modelo pago com visão no catálogo fake');
-  const antes = chamadasTutor.length;
+/** @param {string} id @returns {Promise<{id: string, status: number, corpoJson: any}>} */
+async function pedirTinta(id) {
   const pedido = {
-    id: 'ambitus-1', metodo: 'POST', caminho: '/ler-tinta',
+    id, metodo: 'POST', caminho: '/ler-tinta',
     host: '127.0.0.1:43210', token: 'tok-tinta', contentType: 'image/png',
     corpoBase64: PNG_1X1_RGB_B64_VALIDO,
   };
   ouvintesTauri.get('casca-ambitus-request')?.({payload: pedido});
   const fim = Date.now() + 10000;
-  while (!respostasAmbitus.some((r) => r.id === 'ambitus-1') && Date.now() < fim) await dormir(20);
-  const resposta = respostasAmbitus.find((r) => r.id === 'ambitus-1');
+  while (!respostasAmbitus.some((r) => r.id === id) && Date.now() < fim) await dormir(20);
+  return respostasAmbitus.find((r) => r.id === id) || {id, status: 0, corpoJson: null};
+}
+
+/** @param {string} sessao @param {string} [chave] @returns {string} */
+const instrucaoDaSessao = (sessao, chave = 'mesa') => instrucoesPublicadas
+  .filter((i) => i.sessao === sessao && i.chave === chave).at(-1)?.valor || '';
+
+test('tinta/Ambitus usa a pasta compartilhada e o id ses_ devolvido pelo POST /api/session', async () => {
+  assert.equal(ouvintesTauri.has('casca-ambitus-request'), true, 'transporte Ambitus escutou o canal do ouvinte');
+  const status = await desk.ambitusInkStatus();
+  assert.deepEqual(status, {enabled: true, reason: null}, 'tinta ligada com modelo pago com visão no catálogo fake');
+  const antes = chamadasTutor.length;
+  const resposta = await pedirTinta('ambitus-1');
   assert.equal(resposta?.status, 200, `resposta do /ler-tinta: ${JSON.stringify(resposta)}`);
   assert.equal(resposta?.corpoJson?.text, 'texto manuscrito sintético');
   assert.ok(pastasTintaCriadas >= 1, 'casca_tutor_pasta_tinta chamado para criar a pasta compartilhada');
   assert.ok(fs.existsSync(PASTA_TINTA) && fs.statSync(PASTA_TINTA).isDirectory());
   const chamadasDaTinta = chamadasTutor.slice(antes);
   const post = chamadasDaTinta.find((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho === '/api/session'
-    && String(c.corpo?.id || '').startsWith('notebook-ink-'));
+    && c.corpo?.location?.directory === PASTA_TINTA);
   assert.ok(post, 'POST /api/session da tinta');
+  assert.equal('id' in (post?.corpo || {}), false, 'a tinta não cunha id no POST: o servidor devolve o ses_ como na fiel');
   assert.equal(post?.corpo?.location?.directory, PASTA_TINTA, 'a tinta manda location.directory = runtime/opencode-workspaces/notebook-ink');
   assert.notEqual(post?.corpo?.location?.directory, dirBase, 'não usa a pasta da casca');
-  const del = chamadasDaTinta.find((c) => c.metodo === 'DELETE' && partesDaRota(c.rota).caminho.startsWith('/api/session/notebook-ink-'));
+  const criada = sessoesCriadas.findLast((s) => s.location?.directory === PASTA_TINTA);
+  assert.match(String(criada?.id), /^ses_/, 'o fake devolveu o id ses_ no POST');
+  const sessaoPost = `/api/session/${encodeURIComponent(criada?.id || '')}`;
+  assert.ok(chamadasDaTinta.some((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho === `${sessaoPost}/prompt`),
+    `o envio usa o id devolvido pelo servidor (${criada?.id})`);
+  assert.ok(chamadasDaTinta.some((c) => c.metodo === 'GET' && partesDaRota(c.rota).caminho === `${sessaoPost}/message`),
+    `a sondagem lê as mensagens pelo id devolvido pelo servidor (${criada?.id})`);
+  const del = chamadasDaTinta.find((c) => c.metodo === 'DELETE' && partesDaRota(c.rota).caminho === sessaoPost);
+  assert.ok(del, `o DELETE usa o id devolvido pelo servidor (${criada?.id})`);
   assert.equal(partesDaRota(del?.rota || '').pasta, PASTA_TINTA, 'o DELETE da sessão descartável leva a pasta da tinta');
+  assert.equal(chamadasDaTinta.some((c) => c.metodo === 'DELETE' && partesDaRota(c.rota).caminho.startsWith('/api/session/notebook-ink-')), false,
+    'nenhum DELETE com id inventado');
   assert.equal(registrosMcp.some((r) => r.pasta === PASTA_TINTA), false, 'a tinta não registra o MCP mesa (mcpConfig null fiel)');
+});
+
+test('tinta: se o POST /api/session falhar, não envia prompt nem DELETE e /ler-tinta responde 500 como a fiel', async () => {
+  const antes = chamadasTutor.length;
+  falharPostSessaoDaTinta = true;
+  try {
+    const resposta = await pedirTinta('ambitus-falha-post');
+    assert.equal(resposta.status, 500, `resposta do /ler-tinta com POST recusado: ${JSON.stringify(resposta)}`);
+    assert.equal(resposta.corpoJson?.error, 'A leitura falhou.');
+    const chamadas = chamadasTutor.slice(antes);
+    assert.ok(chamadas.some((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho === '/api/session'), 'tentou criar a sessão');
+    assert.equal(chamadas.some((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho.endsWith('/prompt')), false,
+      'POST falhou: nenhum prompt é enviado (fiel: admitSession lança antes do envio)');
+    assert.equal(chamadas.some((c) => c.metodo === 'DELETE' && partesDaRota(c.rota).caminho.startsWith('/api/session/')), false,
+      'POST falhou: sem sessionId não há DELETE (fiel: sessionId vazio)');
+  } finally {
+    falharPostSessaoDaTinta = false;
+  }
+});
+
+test('MCP failed no envio: o prompt do tutor leva a nota fiel do catálogo; conectado fica sem nota', async () => {
+  await desk.openSession(`tutor/${lojaTutor().sessions[0].id}`);
+  const nova = await desk.newSession();
+  const registro = lojaTutor().sessions.find((s) => s.path === nova.session);
+  const pasta = pastaDoRegistro(registro);
+  mcpSempreFalhoPorPasta.add(pasta);
+  await desk.prompt({text: 'pergunta com MCP indisponível'});
+  const comFalha = instrucaoDaSessao(String(registro.id));
+  assert.ok(comFalha.startsWith(ABERTURA_PROMPT_TUTOR), 'o canal de instruções recebeu o prompt base do tutor');
+  assert.ok(comFalha.endsWith(`\n\n${NOTA_MCP_INDISPONIVEL}`), 'MCP failed: o prompt enviado termina com a nota fiel');
+  assert.equal(comFalha.includes(NOTA_MCP_INDISPONIVEL), true, 'a nota é a de opencode.mcp.unavailableTutor do catálogo fiel');
+
+  /* O MCP volta a conectar antes do próximo envio: o prompt é republicado sem a nota (ensureMesaMcp fiel). */
+  mcpSempreFalhoPorPasta.delete(pasta);
+  const antesRecuperado = instrucoesPublicadas.length;
+  await desk.prompt({text: 'pergunta com MCP de volta'});
+  const republicadas = instrucoesPublicadas.slice(antesRecuperado).filter((i) => i.sessao === String(registro.id));
+  assert.ok(republicadas.length >= 1, 'ao voltar a conectar, o prompt é republicado');
+  const semFalha = instrucaoDaSessao(String(registro.id));
+  assert.equal(semFalha.startsWith(ABERTURA_PROMPT_TUTOR), true);
+  assert.equal(semFalha.includes(NOTA_MCP_INDISPONIVEL), false, 'MCP connected: o prompt enviado fica sem a nota');
+});
+
+test('MCP failed sem canal de instruções: o prefixo do prompt enviado leva a nota fiel; conectado sem nota', async () => {
+  await desk.openSession(`tutor/${lojaTutor().sessions[0].id}`);
+  falharInstrucoes = true;
+  try {
+    const nova = await desk.newSession();
+    const registro = lojaTutor().sessions.find((s) => s.path === nova.session);
+    const pasta = pastaDoRegistro(registro);
+    mcpSempreFalhoPorPasta.add(pasta);
+    const antesFalha = chamadasTutor.length;
+    await desk.prompt({text: 'pergunta sem canal'});
+    await dormir(250);
+    const corpoFalha = chamadasTutor.slice(antesFalha)
+      .find((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho === `/api/session/${encodeURIComponent(String(registro.id))}/prompt`)?.corpo?.text || '';
+    assert.ok(String(corpoFalha).includes(ABERTURA_PROMPT_TUTOR), 'o prefixo traz o prompt base do tutor');
+    assert.ok(String(corpoFalha).includes(NOTA_MCP_INDISPONIVEL), 'MCP failed sem canal: o prompt enviado contém a nota fiel');
+    assert.match(String(corpoFalha), /pergunta sem canal$/);
+
+    const novaOk = await desk.newSession();
+    const registroOk = lojaTutor().sessions.find((s) => s.path === novaOk.session);
+    const antesOk = chamadasTutor.length;
+    await desk.prompt({text: 'pergunta conectada sem canal'});
+    await dormir(250);
+    const corpoOk = chamadasTutor.slice(antesOk)
+      .find((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho === `/api/session/${encodeURIComponent(String(registroOk.id))}/prompt`)?.corpo?.text || '';
+    assert.ok(String(corpoOk).includes(ABERTURA_PROMPT_TUTOR), 'conectado também leva o prompt base no prefixo');
+    assert.equal(String(corpoOk).includes(NOTA_MCP_INDISPONIVEL), false, 'MCP connected sem canal: o prompt enviado fica sem a nota');
+  } finally {
+    falharInstrucoes = false;
+  }
 });

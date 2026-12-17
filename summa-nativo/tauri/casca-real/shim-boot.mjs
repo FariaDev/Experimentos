@@ -1274,12 +1274,19 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
   if (typeof diretorio !== 'string' || !diretorio) {
     throw Error(`ler-tinta: recebido ${JSON.stringify(diretorio)} do comando casca_tutor_pasta_tinta; esperado o caminho da pasta compartilhada runtime/opencode-workspaces/notebook-ink.`);
   }
-  const idNovaSessao = () => globalThis.crypto?.randomUUID?.() || `notebook-ink-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
-  const idSessaoInk = `notebook-ink-${idNovaSessao()}`;
+  const idNovaSessao = () => globalThis.crypto?.randomUUID?.() || `mesa-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
   const promptInk = idioma === 'en'
     ? 'Transcribe only the handwritten text in the image, with no commentary; formulas in LaTeX between $; if there is no text, answer empty.'
     : 'Transcreva só o texto manuscrito da imagem, sem comentar; fórmulas em LaTeX entre $; se não houver texto, responda vazio.';
-  await tutorHttp('POST', '/api/session', {id: idSessaoInk, location: {directory: diretorio}});
+  /* Como a ponte fiel (`notebook-ink-bridge.cjs` com `sessionId: ''`): o POST
+     vai sem id e o servidor cunha o `ses_`; falhou a criação, não há sessão
+     para enviar nem apagar (o `admitSession` fiel lança antes do envio). */
+  const criada = await tutorHttp('POST', '/api/session', {location: {directory: diretorio}});
+  const idSessaoInk = String(criada?.payload?.data?.id ?? criada?.payload?.id ?? '');
+  const criadaOk = Number(criada?.status) >= 200 && Number(criada?.status) < 300;
+  if (!criadaOk || !/^ses[A-Za-z0-9_-]{1,80}$/.test(idSessaoInk)) {
+    throw Error(`ler-tinta: sessão descartável não criada: HTTP ${criada?.status ?? 'sem resposta'}, id recebido ${JSON.stringify(idSessaoInk)}; esperado HTTP 2xx com id /^ses[A-Za-z0-9_-]{1,80}$/.`);
+  }
   try {
     await tutorHttp('POST', `/api/session/${encodeURIComponent(idSessaoInk)}/prompt`, {
       id: idDoFioDeMensagem(idNovaSessao()),
@@ -4644,6 +4651,14 @@ const deskReal = {
        e o cabeçalho do arquivo exportado (o `languageHost`/`courses`
        fiéis); o nome da matéria sintética é o mesmo do `dadosIniciais`. */
     idiomaUi: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
+    /* Idioma do tutor como o `languageHost.tutorLanguage()` fiel: escolha
+       explícita ou o da UI quando "acompanhar" (`follow`); a nota do MCP
+       indisponível usa `tutorT`, não o idioma da tela. */
+    idiomaTutor: () => {
+      const escolhido = normalizarIdiomaTutor(estadoEmMemoria?.tutorLanguage);
+      if (escolhido === 'en' || escolhido === 'pt-BR') return escolhido;
+      return String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
+    },
     fatosExportacao: () => {
       const cursoId = String(estadoEmMemoria.courseId || 'curso-b1');
       const emIngles = String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en';

@@ -1,0 +1,194 @@
+[casca-b1] STUB desk.menuAlt "STUB sem addEventListener: Alt sem escuta até o boot no webview"
+[casca-b1] STUB desk.endereco "tauri://localhost/casca.html?tema=claro tema=claro temaEstado=light"
+[casca-b2] REAL desk.phoneBootStop "casca_phone_stop no boot"
+[casca-b1] shim window.desk instalado (mínimo de boot)
+[casca-b2] REAL desk.studyHeartbeat "batimento de estudo a cada 15 s com a janela visível"
+[casca-b2] REAL desk.configModo "config"
+[casca-b2] REAL desk.relogioProva "congelado=inativo"
+[casca-b2] REAL desk.sondaDispatch "modo=\"\" respondeu=true"
+[casca-b2] REAL desk.ambitusTransporte "identidade retirada porta=43210"
+[casca-b1] STUB desk.init "real: dados iniciais sintéticos"
+[casca-b2] REAL desk.limpezaCadernos "removidos=notebook-ink mantidos=nenhum"
+[casca-b2] REAL desk.menuNativo "sincronizado accelerators=undefined conferir=true"
+[casca-b2] REAL desk.bootPdfSplit "0.5"
+[casca-b2] REAL desk.studyNotesRead "B.7"
+[casca-b2] REAL desk.studyNotesSave "B.7"
+[casca-b2] REAL desk.studyNotesUndo "B.7"
+[casca-b2] REAL desk.studyReviewToday "B.7"
+[casca-b2] REAL desk.studyReviewGrade "B.7"
+[casca-b2] REAL desk.studyReviewKind "B.7"
+[casca-b2] REAL desk.reviewSave "B.7"
+[casca-b2] REAL desk.reviewDraft "B.7"
+[casca-b2] REAL desk.reviewDraftCancel "B.7"
+[casca-b2] REAL desk.reviewProposalRespond "B.7"
+[casca-b2] REAL desk.reviewRemove "B.7"
+[casca-b2] REAL desk.reviewUndoRemoved "B.7"
+[casca-b2] REAL desk.reviewUndo "B.7"
+[casca-b2] REAL desk.studySearch "B.7"
+[casca-b2] REAL desk.studySearchCatalog "B.7"
+[casca-b2] REAL desk.studySearchResolve "B.7"
+[casca-b2] REAL desk.studySearchOpen "B.7"
+[casca-b2] REAL desk.studyStatsSummary "B.7"
+[casca-b2] REAL desk.studyStatsControl "B.7"
+[casca-b2] REAL desk.studyStatsReset "B.7"
+[casca-b2] REAL desk.studyStatsEvent "B.7"
+[casca-b2] REAL desk.examRound "B.7"
+[casca-b2] REAL desk.courseNotesList "B.7"
+[casca-b2] REAL desk.courseNotesRead "B.7"
+[casca-b2] REAL desk.courseNotesWrite "B.7"
+[casca-b2] REAL desk.courseNotesReveal "B.7"
+[casca-b2] REAL desk.courseNotesObsidian "B.7"
+[casca-b2] REAL desk.courseNotesOpenObsidian "B.7"
+[casca-b2] REAL desk.activityList "B.7"
+[casca-b2] REAL desk.activityRead "B.7"
+[casca-b2] REAL desk.activityStateGet "B.7"
+[casca-b2] REAL desk.activityStateSave "B.7"
+[casca-b2] REAL desk.activityScope "B.7"
+[casca-b2] REAL desk.activityColumn "B.7"
+[casca-b2] REAL desk.activityPublishPreview "B.7"
+[casca-b2] REAL desk.cardAnswer "B.7"
+[casca-b2] REAL desk.cardDraft "B.7"
+[casca-b2] REAL desk.cardDismiss "B.7"
+[casca-b2] REAL desk.cardConclude "B.7"
+[casca-b2] REAL desk.cardSaveNote "B.7"
+[casca-b2] REAL desk.noteCardSave "B.7"
+[casca-b2] REAL desk.cardList "B.7"
+[casca-b2] REAL desk.pendingInit "itens=0 anexos=0"
+[casca-b2] REAL desk.onCaptureAvailability "captureAvailable=true ambitusLinked=false"
+(node:89631) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[casca-b2] REAL desk.connect "sessão, modelos e medidor pelo OpenCode local"
+[casca-b2] REAL desk.onEvent "ouvintes do turno sobre o SSE do OpenCode"
+✔ boot chama a limpeza única de sobras de cadernos (1.31475ms)
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.midiaHistorico "0 mídia(s) da conversa markerizada(s) no registro"
+[casca-b2] REAL desk.newSession "sessão nova na loja + POST /api/session"
+✔ nova conversa registra o MCP mesa com a pasta da conversa antes do POST /api/session (255.553458ms)
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.openSession "retomada: troca a sessão corrente e relê o histórico do servidor"
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.midiaHistorico "0 mídia(s) da conversa markerizada(s) no registro"
+[casca-b2] REAL desk.instrucoes "prompt base publicado no canal de instruções (1 entrada(s))"
+[casca-b2] REAL desk.prompt "pergunta na primeira [imagens=0 refs=0 pdfs=0]"
+[casca-b2] REAL desk.eventoTutor "agent_start runId=msg_28214a6f0001LsJfv6HNDQ0sqU"
+[casca-b2] REAL desk.openSession "retomada: troca a sessão corrente e relê o histórico do servidor"
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.midiaHistorico "0 mídia(s) da conversa markerizada(s) no registro"
+[casca-b2] REAL desk.instrucoes "prompt base publicado no canal de instruções (1 entrada(s))"
+[casca-b2] REAL desk.prompt "pergunta na segunda [imagens=0 refs=0 pdfs=0]"
+[casca-b2] REAL desk.eventoTutor "agent_start runId=msg_28214a7ee001VbNA9IL1qr5s45"
+[casca-b2] REAL desk.mcpMesa "MCP mesa failed antes do envio; religando"
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.prompt "pergunta com mcp caído [imagens=0 refs=0 pdfs=0]"
+[casca-b2] REAL desk.eventoTutor "agent_start runId=msg_28214a8eb001eg7NMeC1ygoYVn"
+[casca-b2] REAL desk.openSession "retomada: troca a sessão corrente e relê o histórico do servidor"
+✔ duas conversas, duas pastas: cada conversa registra e consulta o MCP na própria pasta (1015.508459ms)
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.midiaHistorico "0 mídia(s) da conversa markerizada(s) no registro"
+[casca-b2] REAL desk.sidechatOpen "lateral sc-1b1463de-5fc9-4fd2-b5fd-6903ad350163 criado com o contexto copiado"
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.sidechatCanal "sessão ses_side_1 do lateral sc-1b1463de-5fc9-4fd2-b5fd-6903ad350163 pronta no fake"
+[casca-b2] REAL desk.sidechatPrompt "[Contexto do chat lateral]\n- conversa principal: tutor/ses_s [imagens=0 contexto=1]"
+[casca-b2] REAL desk.ambitusInkStatus "enabled=true reason=null"
+[casca-b2] REAL desk.ambitus "PNG não achatado (tipo de cor 4; esperado 2 (RGB) ou 6 (RGBA)); mantido o original"
+[casca-b2] REAL desk.ambitus "ambitus: ler-tinta pronto em 1 ms"
+[casca-b2] REAL desk.ambitusTransporte "POST /ler-tinta -> 200"
+✔ chat lateral registra e consulta o MCP na pasta própria do lateral (512.742375ms)
+[casca-b2] REAL desk.ambitus "PNG não achatado (tipo de cor 4; esperado 2 (RGB) ou 6 (RGBA)); mantido o original"
+✖ tinta/Ambitus usa a pasta compartilhada e o id ses_ devolvido pelo POST /api/session (24.148041ms)
+[casca-b2] REAL desk.openSession "retomada: troca a sessão corrente e relê o histórico do servidor"
+✖ tinta: se o POST /api/session falhar, não envia prompt nem DELETE e /ler-tinta responde 500 como a fiel (10000.834084ms)
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.midiaHistorico "0 mídia(s) da conversa markerizada(s) no registro"
+[casca-b2] REAL desk.newSession "sessão nova na loja + POST /api/session"
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.mcpMesa "MCP mesa failed antes do envio; religando"
+[casca-b1] STUB desk.mcpMesa "MCP mesa não conectou na pasta da conversa: status failed"
+[casca-b2] REAL desk.instrucoes "prompt base publicado no canal de instruções (1 entrada(s))"
+[casca-b2] REAL desk.prompt "pergunta com MCP indisponível [imagens=0 refs=0 pdfs=0]"
+[casca-b2] REAL desk.eventoTutor "agent_start runId=msg_28214d410001uk38rc3lCyPJ0K"
+[casca-b2] REAL desk.openSession "retomada: troca a sessão corrente e relê o histórico do servidor"
+✖ MCP failed no envio: o prompt do tutor leva a nota fiel do catálogo; conectado fica sem nota (506.858958ms)
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.midiaHistorico "0 mídia(s) da conversa markerizada(s) no registro"
+[casca-b2] REAL desk.newSession "sessão nova na loja + POST /api/session"
+[casca-b2] REAL desk.mcpMesa "MCP mesa registrado na pasta da conversa e conectado"
+[casca-b2] REAL desk.mcpMesa "MCP mesa failed antes do envio; religando"
+[casca-b1] STUB desk.mcpMesa "MCP mesa não conectou na pasta da conversa: status failed"
+[casca-b2] REAL desk.prompt "Você é o tutor da Summa: o aluno estuda com os PDFs do curso [imagens=0 refs=0 pdfs=0]"
+[casca-b2] REAL desk.eventoTutor "agent_start runId=msg_28214d60a001JvLU5ZDAnnTbNv"
+✖ MCP failed sem canal de instruções: o prefixo do prompt enviado leva a nota fiel; conectado sem nota (758.1055ms)
+[casca-b2] REAL desk.ambitus "ambitus: ler-tinta timeout em 85375 ms"
+[casca-b2] REAL desk.ambitusTransporte "POST /ler-tinta -> 200"
+ℹ tests 8
+ℹ suites 0
+ℹ pass 4
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 114716.953125
+
+✖ failing tests:
+
+test at tests/casca-mcp-tinta-pasta-fiel.test.mjs:342:1
+✖ tinta/Ambitus usa a pasta compartilhada e o id ses_ devolvido pelo POST /api/session (24.148041ms)
+  AssertionError [ERR_ASSERTION]: a tinta não cunha id no POST: o servidor devolve o ses_ como na fiel
+  
+  true !== false
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/tinta-sessao-fiel/summa-nativo/tauri/tests/casca-mcp-tinta-pasta-fiel.test.mjs:356:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/casca-mcp-tinta-pasta-fiel.test.mjs:374:1
+✖ tinta: se o POST /api/session falhar, não envia prompt nem DELETE e /ler-tinta responde 500 como a fiel (10000.834084ms)
+  AssertionError [ERR_ASSERTION]: resposta do /ler-tinta com POST recusado: {"id":"ambitus-falha-post","status":0,"corpoJson":null}
+  
+  0 !== 500
+  
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/tinta-sessao-fiel/summa-nativo/tauri/tests/casca-mcp-tinta-pasta-fiel.test.mjs:379:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 500,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/casca-mcp-tinta-pasta-fiel.test.mjs:392:1
+✖ MCP failed no envio: o prompt do tutor leva a nota fiel do catálogo; conectado fica sem nota (506.858958ms)
+  AssertionError [ERR_ASSERTION]: MCP failed: o prompt enviado termina com a nota fiel
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/tinta-sessao-fiel/summa-nativo/tauri/tests/casca-mcp-tinta-pasta-fiel.test.mjs:401:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests/casca-mcp-tinta-pasta-fiel.test.mjs:415:1
+✖ MCP failed sem canal de instruções: o prefixo do prompt enviado leva a nota fiel; conectado sem nota (758.1055ms)
+  AssertionError [ERR_ASSERTION]: MCP failed sem canal: o prompt enviado contém a nota fiel
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/tinta-sessao-fiel/summa-nativo/tauri/tests/casca-mcp-tinta-pasta-fiel.test.mjs:429:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

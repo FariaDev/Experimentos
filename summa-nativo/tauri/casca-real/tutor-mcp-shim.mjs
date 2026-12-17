@@ -10,6 +10,34 @@ const MCP_TIMEOUT_MS = 10000;
 const MCP_POLL_MS = 100;
 const MCP_GRACE_MS = 250;
 
+/* A linha de indisponibilidade do tutor (#55) nos catálogos fiéis
+   (`desk/src/locales/{pt-BR,en}.json:1963`, chave
+   `opencode.mcp.unavailableTutor`), escolhida pelo idioma do tutor como o
+   `tutorT` do `languageHost` em `opencode-tutor-host.cjs:156,199`. */
+const NOTA_MCP_INDISPONIVEL_POR_IDIOMA = {
+  'pt-BR': 'As ferramentas da Summa não estão disponíveis nesta sessão. Diga isso ao aluno em vez de tentar `read` ou `skill`.',
+  en: 'The Summa tools are unavailable in this session. Tell the student that instead of trying `read` or `skill`.',
+};
+
+/** @param {unknown} idioma @returns {string} */
+export function notaMcpMesaIndisponivel(idioma) {
+  return NOTA_MCP_INDISPONIVEL_POR_IDIOMA[idioma === 'en' ? 'en' : 'pt-BR'];
+}
+
+/**
+ * O prompt do tutor com a linha de indisponibilidade quando o MCP `mesa` não
+ * conectou (`opencode-adapter.cjs:222-229`: base trimada + nota trimada,
+ * separadas por linha em branco); conectado devolve só a base trimada.
+ * @param {unknown} prompt @param {{mcpIndisponivel?: boolean, idioma?: unknown}} [opcoes]
+ * @returns {string}
+ * @example comporPromptTutor('Tutor', {mcpIndisponivel: true, idioma: 'pt-BR'}).includes('não estão disponíveis')
+ */
+export function comporPromptTutor(prompt, {mcpIndisponivel = false, idioma = 'pt-BR'} = {}) {
+  const base = String(prompt || '').trim();
+  if (!mcpIndisponivel) return base;
+  return [base, notaMcpMesaIndisponivel(idioma)].filter(Boolean).join('\n\n');
+}
+
 /** @param {unknown} payload @returns {string} */
 export function statusMcpMesaDoPayload(payload) {
   const itens = Array.isArray(/** @type {any} */ (payload)?.data) ? /** @type {any} */ (payload).data : [];

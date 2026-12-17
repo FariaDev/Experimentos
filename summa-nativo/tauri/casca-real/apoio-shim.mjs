@@ -7,7 +7,7 @@
 import {providerView} from './src/opencode-providers-state.mjs';
 import {converterHistoricoTutor, idDoFioDeMensagem, MSG_COMPACTACAO_FALHOU, rotuloDataHoraTutor, tituloSessaoServidorTutor} from './tutor-fake.mjs';
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
-import {garantirMcpMesaNaPasta, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
+import {comporPromptTutor, garantirMcpMesaNaPasta, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
 
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
    textos catalogados fiéis que o host da 1.5.3 lança quando o programa não
@@ -134,10 +134,7 @@ export function instalarReescritaPdfjs(registrarReal) {
 
 /* B.11 (B8#4): o texto das instruções é o integral da 1.5.3
    (`openCodePrompt`), montado em `instrucoes-tutor.mjs` e publicado no canal
-   real de instruções da sessão; o perfil vem de `casca_tutor_perfil` (Rust).
-   O texto completo fica em memória aqui para a reserva do prefixo no envio
-   reusar exatamente o mesmo texto quando o canal recusar. */
-let textoInstrucoesCompleto = '';
+   real de instruções da sessão; o perfil vem de `casca_tutor_perfil` (Rust). */
 
 /** @param {unknown} valor @returns {string} */
 function umaLinha(valor) {
@@ -417,7 +414,7 @@ export async function pastaDaConversa(invoke, descricao) {
  *   recusaRodada?: () => string | Promise<string>,
  *   autorizarPdfsChat?: (pdfs: any[]) => Promise<{pdfs: any[], ignorados: string[]}>,
  *   lerResume?: () => Promise<any>,
- *   idiomaUi?: () => string,
+ *   idiomaUi?: () => string, idiomaTutor?: () => string,
  *   fatosExportacao?: () => {cursoId: string, cursoNome: string},
  *   capturarDisponivel?: () => boolean,
  *   markerizarHistorico?: (mensagens: any[], sessao: string) => Promise<any[]>}} deps a fiação do shim
@@ -439,16 +436,28 @@ export function criarMetodosTutor(deps) {
   const contextosEnviados = new Map();
   /** Pastas com o MCP `mesa` já registrado nesta geração do servidor. */
   const mcpRegistradoPorPasta = new Set();
+  /** Pastas cujo último registro/conferência do MCP `mesa` não conectou (#55). */
+  const mcpIndisponivelPorPasta = new Set();
+  /** Estado da nota do MCP já publicado no prompt de cada sessão. */
+  const mcpNotaPublicadaPorSessao = new Map();
   const chaveMcpDaPasta = (/** @type {string} */ pasta) => `${deps.geracaoServe?.() ?? 0}\0${pasta}`;
-  async function registrarMcpNaPasta(/** @type {string} */ pasta) {
-    const desfecho = await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada});
-    if (desfecho.connected) mcpRegistradoPorPasta.add(chaveMcpDaPasta(pasta));
+  const chaveNotaDaSessao = (/** @type {string} */ sessao) => `${deps.geracaoServe?.() ?? 0}\0${sessao}`;
+  function anotarMcpDaPasta(/** @type {string} */ pasta, /** @type {any} */ desfecho) {
+    const chave = chaveMcpDaPasta(pasta);
+    if (desfecho?.connected === true) {
+      mcpRegistradoPorPasta.add(chave);
+      mcpIndisponivelPorPasta.delete(chave);
+    } else {
+      mcpIndisponivelPorPasta.add(chave);
+    }
     return desfecho;
   }
+  const mcpIndisponivelNaPasta = (/** @type {string} */ pasta) => mcpIndisponivelPorPasta.has(chaveMcpDaPasta(pasta));
+  async function registrarMcpNaPasta(/** @type {string} */ pasta) {
+    return anotarMcpDaPasta(pasta, await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada}));
+  }
   async function garantirMcpNaPasta(/** @type {string} */ pasta) {
-    const desfecho = await garantirMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada});
-    if (desfecho.connected) mcpRegistradoPorPasta.add(chaveMcpDaPasta(pasta));
-    return desfecho;
+    return anotarMcpDaPasta(pasta, await garantirMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada}));
   }
 
   /** A loja das sessões do tutor na pasta da casca (`tutor-sessoes.json`). */
@@ -582,12 +591,19 @@ export function criarMetodosTutor(deps) {
       : mensagens;
   }
 
-  /** Publica o prompt base no canal de instruções da sessão (`mesa`, `mesa.1`…). */
-  async function publicarInstrucoes(serverId) {
-    const base = `/api/experimental/session/${encodeURIComponent(serverId)}/instructions/entries`;
+  /** Monta o prompt do tutor com a nota do MCP quando ele não conectou (`tutorPrompt` fiel). */
+  async function montarPromptTutor(serverId, pasta) {
     const fatos = typeof deps.instrucoesFatos === 'function' ? await deps.instrucoesFatos(serverId) : {};
-    const texto = await montarInstrucoesTutor({invoke, ...fatos});
-    textoInstrucoesCompleto = texto;
+    const base = await montarInstrucoesTutor({invoke, ...fatos});
+    const idioma = typeof deps.idiomaTutor === 'function'
+      ? deps.idiomaTutor()
+      : (typeof deps.idiomaUi === 'function' ? deps.idiomaUi() : 'pt-BR');
+    return comporPromptTutor(base, {mcpIndisponivel: mcpIndisponivelNaPasta(pasta), idioma});
+  }
+
+  /** Publica o prompt do tutor no canal de instruções da sessão (`mesa`, `mesa.1`…). */
+  async function publicarInstrucoes(serverId, texto) {
+    const base = `/api/experimental/session/${encodeURIComponent(serverId)}/instructions/entries`;
     /** @type {string[]} */
     const partes = [];
     let resto = texto;
@@ -608,6 +624,27 @@ export function criarMetodosTutor(deps) {
     }
     registrarReal('instrucoes', `prompt base publicado no canal de instruções (${partes.length} entrada(s))`);
     return true;
+  }
+
+  /**
+   * Sincroniza o prompt do tutor antes do envio, como o `publishTutorPrompt`
+   * do adaptador fiel: publica quando a sessão ainda não foi instruída, quando
+   * a disponibilidade do MCP mudou ou quando este processo ainda não registrou
+   * a última publicação. Falha do canal devolve o prefixo para o envio.
+   */
+  async function sincronizarPromptTutor(descricao, pasta, serverId, loja) {
+    const chave = chaveNotaDaSessao(serverId);
+    const indisponivel = mcpIndisponivelNaPasta(pasta);
+    if (descricao.instruida && mcpNotaPublicadaPorSessao.get(chave) === indisponivel) return '';
+    const texto = await montarPromptTutor(serverId, pasta);
+    const publicou = await publicarInstrucoes(serverId, texto).catch(() => false);
+    if (!publicou) return `${texto}\n\n`;
+    mcpNotaPublicadaPorSessao.set(chave, indisponivel);
+    if (!descricao.instruida) {
+      descricao.instruida = true;
+      await gravarLojaSessoes(loja);
+    }
+    return '';
   }
 
   /** O `captureAvailable` dos payloads de connect/openSession/newSession:
@@ -695,16 +732,7 @@ export function criarMetodosTutor(deps) {
          de instrução cai no prefixo: o texto base vai na própria mensagem
          (a reserva do adaptador). */
       await garantirMcpNaPasta(pasta);
-      let prefixoInstrucoes = '';
-      if (!descricao.instruida) {
-        const publicou = await publicarInstrucoes(serverId).catch(() => false);
-        if (publicou) {
-          descricao.instruida = true;
-          await gravarLojaSessoes(loja);
-        } else {
-          prefixoInstrucoes = `${textoInstrucoesCompleto}\n\n`;
-        }
-      }
+      const prefixoInstrucoes = await sincronizarPromptTutor(descricao, pasta, serverId, loja);
       const contexto = blocoDeContexto(payload, contextosEnviados.get(serverId) || '');
       /* R4: os PDFs da bandeja passam pelo `authorizePdfs` fiel antes do
          bloco — caminho não concedido nesta sessão recusa o envio (o
@@ -1052,7 +1080,6 @@ export function criarMetodosTutor(deps) {
       await garantirTutor();
       if (tradutorTutor.ocupado()) return {refused: true, code: 'RETRY_BUSY'};
       const {loja, descricao, pasta} = await sessaoCorrenteCompleta();
-      void loja;
       let anterior = ultimoTurno && ultimoTurno.serverId === descricao.id ? ultimoTurno : null;
       /* Sem o turno na memória (app reaberto): a última fala do aluno no
          histórico é a candidata, como o `latestUser` do host. */
@@ -1077,10 +1104,11 @@ export function criarMetodosTutor(deps) {
         return {refused: true, code: staged.status >= 500 ? 'RETRY_STAGE_FAILED' : 'RETRY_NOTHING_TO_RETRY'};
       }
       await garantirMcpNaPasta(pasta);
+      const prefixoInstrucoes = await sincronizarPromptTutor(descricao, pasta, descricao.id, loja);
       tradutorTutor.aguardarAceite();
       const corpo = {
         id: idDoFioDeMensagem(''),
-        text: anterior.text, resume: true,
+        text: `${prefixoInstrucoes}${anterior.text || ''}`, resume: true,
         ...(anterior.files?.length ? {files: anterior.files} : {}),
         ...(anterior.modelo ? {model: anterior.modelo} : {}),
       };
