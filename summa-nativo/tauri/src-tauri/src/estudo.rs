@@ -434,6 +434,26 @@ pub fn casca_livros_listar() -> Vec<String> {
     listar_livros(&dir_casca())
 }
 
+/// O `bookReferenceExists` fiel (`review.cjs:150-158`): pasta do livro,
+/// `livro.pdf` e `indice.json` regulares por `lstat` (link simbólico não conta).
+pub fn livro_referencia_existe(dir: &Path, id: &str) -> bool {
+    if !id_valido(id) {
+        return false;
+    }
+    let pasta = dir.join("livros").join(id);
+    let regular = |caminho: PathBuf| {
+        std::fs::symlink_metadata(caminho).is_ok_and(|meta| meta.file_type().is_file())
+    };
+    std::fs::symlink_metadata(&pasta).is_ok_and(|meta| meta.file_type().is_dir())
+        && regular(pasta.join("livro.pdf"))
+        && regular(pasta.join("indice.json"))
+}
+
+#[tauri::command]
+pub fn casca_livro_referencia_existe(id: String) -> bool {
+    livro_referencia_existe(&dir_casca(), &id)
+}
+
 /* ---- base64 (sem crate: alfabeto padrão, com padding) ---- */
 
 pub fn base64_decodificar(texto: &str) -> Result<Vec<u8>, String> {
@@ -1438,6 +1458,47 @@ mod testes {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn livro_referencia_existe_usa_lstat_sem_seguir_link() {
+        let dir = dir_teste("livroreferencia");
+        let id = "a".repeat(64);
+        let pasta = dir.join("livros").join(&id);
+        std::fs::create_dir_all(&pasta).unwrap();
+        assert!(!livro_referencia_existe(&dir, &id));
+        std::fs::write(pasta.join("livro.pdf"), "%PDF-1.4").unwrap();
+        assert!(!livro_referencia_existe(&dir, &id));
+        std::fs::write(pasta.join("indice.json"), "{}").unwrap();
+        assert!(livro_referencia_existe(&dir, &id));
+        assert!(!livro_referencia_existe(&dir, "../fora"));
+        assert!(!livro_referencia_existe(&dir, &id.to_uppercase()));
+
+        #[cfg(unix)]
+        {
+            let alvo = dir.join("fora");
+            std::fs::create_dir_all(&alvo).unwrap();
+            std::fs::write(alvo.join("livro.pdf"), "%PDF-1.4").unwrap();
+            std::fs::write(alvo.join("indice.json"), "{}").unwrap();
+
+            let link_pdf = pasta.join("livro.pdf");
+            std::fs::remove_file(&link_pdf).unwrap();
+            std::os::unix::fs::symlink(alvo.join("livro.pdf"), &link_pdf).unwrap();
+            assert!(!livro_referencia_existe(&dir, &id), "link em livro.pdf não conta");
+            std::fs::remove_file(&link_pdf).unwrap();
+            std::fs::write(&link_pdf, "%PDF-1.4").unwrap();
+
+            let link_indice = pasta.join("indice.json");
+            std::fs::remove_file(&link_indice).unwrap();
+            std::os::unix::fs::symlink(alvo.join("indice.json"), &link_indice).unwrap();
+            assert!(!livro_referencia_existe(&dir, &id), "link em indice.json não conta");
+
+            let id_link = "b".repeat(64);
+            let link_pasta = dir.join("livros").join(&id_link);
+            std::os::unix::fs::symlink(&alvo, &link_pasta).unwrap();
+            assert!(!livro_referencia_existe(&dir, &id_link), "pasta do livro como link não conta");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -210,20 +210,30 @@ function criarMetodosCartaoAtividades(deps) {
   /* Guarda de navegação/mutação fiéis injetadas pelo shim-boot (a loja
      `livre-metodos`): fakes antigos sem elas seguem como antes. */
   const emNavegacao = typeof deps.emNavegacao === 'function' ? deps.emNavegacao : () => false;
-  const sessaoMudou = () => emNavegacao() === true;
+  const emEncerramento = typeof deps.emEncerramento === 'function' ? deps.emEncerramento : () => false;
+  const sessaoMudou = () => emNavegacao() === true || emEncerramento() === true;
+  const freeSessionIdAtual = typeof deps.freeSessionId === 'function' ? deps.freeSessionId : () => '';
   const mutacaoAtivaPorta = typeof deps.mutacaoAtiva === 'function' ? deps.mutacaoAtiva : () => false;
   const esperarMutacaoPorta = typeof deps.esperarMutacao === 'function' ? deps.esperarMutacao : null;
   const comMutacaoPorta = typeof deps.comMutacao === 'function' ? deps.comMutacao : null;
+  const TEXTO_NAO_PUBLICADA = {
+    'pt-BR': 'A sessão mudou; a atividade não foi publicada.',
+    en: 'The session changed; the activity was not published.',
+  };
+  const textoNaoPublicada = () => TEXTO_NAO_PUBLICADA[deps.idiomaAtividade?.() === 'en' ? 'en' : 'pt-BR'];
   /**
-   * O `activityMutate` fiel (`desk-guards-host.cjs:42-44`): espera a gravação
-   * Livre em curso e recusa a navegação com `err.busy.operation` (o
-   * `comMutacao` da loja faz as duas coisas). Navegação já em voo pula a
-   * espera — o fiel recusa no `beginFreeMutation`, não espera a troca.
+   * O `activityMutate` fiel (`desk-guards-host.cjs:42-44`): `while(freeMutation)`
+   * espera TODA gravação Livre em curso terminar (mesmo com navegação em voo
+   * ao mesmo tempo) e então `freeMutate` recusa a navegação com
+   * `err.busy.operation`.
    * @template T @param {string} rotulo @param {() => Promise<T>} operacao
    * @returns {Promise<T>}
    */
   async function mutacaoDeAtividade(rotulo, operacao) {
-    if (mutacaoAtivaPorta() && !sessaoMudou() && esperarMutacaoPorta) await esperarMutacaoPorta();
+    while (mutacaoAtivaPorta()) {
+      if (!esperarMutacaoPorta) break;
+      await esperarMutacaoPorta();
+    }
     if (!comMutacaoPorta) return operacao();
     return comMutacaoPorta(rotulo, operacao);
   }
@@ -380,9 +390,16 @@ function criarMetodosCartaoAtividades(deps) {
     const store = await lerAtividades();
     const conversationId = conversaAtual();
     const generation = store.generations[conversationId] || 1;
-    const scopeRef = sha256HexTexto(`${conversationId}\u0000${generation}`).slice(0, 40);
     const curso = deps.cursoAtual?.() || {};
-    return {conversationId, generation, courseId: curso.id || '', scopeRef};
+    const courseId = curso.id || '';
+    const freeSessionId = String(freeSessionIdAtual() || '');
+    /* O `activityScopeIsCurrent` fiel (`boot-host.mts:261`): fora da Livre
+       `freeSessionId` é resto da última visita e não entra na identidade. */
+    const identidade = courseId === 'mesa-free'
+      ? `${conversationId}\u0000${generation}\u0000${freeSessionId}`
+      : `${conversationId}\u0000${generation}`;
+    const scopeRef = sha256HexTexto(identidade).slice(0, 40);
+    return {conversationId, generation, courseId, freeSessionId, scopeRef};
   }
 
   async function activityScope() {
@@ -508,9 +525,11 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   /**
-   * O `publish` fiel (`activity-host.cjs:91-137`): o `guard()` revalida o
-   * escopo dentro do `activityMutate` (espera a gravação Livre em curso,
-   * recusa a navegação com `err.busy.operation`) antes de indexar.
+   * O `publish` fiel (`activity-host.cjs:105-137`): spec comum passa pelo
+   * `activityMutate` (espera a gravação Livre e recusa a navegação com
+   * `err.busy.operation`); peça (`spec.peca`) chama o `guard()` fora do
+   * mutate — durante a navegação recusa `err.activity.sessionChangedNotPublished`
+   * — e só a gravação passa pelo mutate.
    * @param {Record<string, any>} entrada {scopeRef, previaId?, spec?, toolCallId?}
    */
   async function publicarAtividade(entrada = {}) {
@@ -525,13 +544,16 @@ function criarMetodosCartaoAtividades(deps) {
     const spec = normalizarSpecAtividade(brutoSpec);
     const hash = sha256HexTexto(JSON.stringify(spec)).slice(0, 32);
     const toolCallId = typeof entrada.toolCallId === 'string' ? entrada.toolCallId : '';
-    return mutacaoDeAtividade('activity-publish', async () => {
+    const guarda = async () => {
+      if (sessaoMudou()) throw new Error(textoNaoPublicada());
       const escopo = await escopoAtividade();
-      /* `guard()` fiel (`activity-host.cjs:113-115`): depois da espera a
+      /* `guard()` fiel (`activity-host.cjs:112-115`): depois da espera a
          sessão precisa continuar a mesma. */
-      if (sessaoMudou() || entrada.scopeRef !== escopo.scopeRef) {
-        throw new Error('A sessão mudou; a atividade não foi publicada.');
-      }
+      if (entrada.scopeRef !== escopo.scopeRef) throw new Error(textoNaoPublicada());
+      return escopo;
+    };
+    const executar = async () => {
+      const escopo = await guarda();
       store = await lerAtividades();
       const repetido = toolCallId
         ? store.items.find((n) => n.toolCallId === toolCallId && n.hash === hash && n.conversationId === escopo.conversationId)
@@ -561,7 +583,9 @@ function criarMetodosCartaoAtividades(deps) {
       const leve = itemLeve(item);
       emitirAtividade({status: 'published', activity: leve, scope: escopo});
       return leve;
-    });
+    };
+    if (spec.peca) await guarda();
+    return mutacaoDeAtividade('activity-publish', executar);
   }
 
   /**

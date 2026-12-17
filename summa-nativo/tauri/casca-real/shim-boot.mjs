@@ -37,6 +37,7 @@ import {criarCacheGgb} from './ggb-cache.mjs';
 import {appDoRotuloConferir, assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mjs';
 import {criarMetodosAtalhos, intencaoZoomJanela} from './atalhos-shim.mjs';
 import {criarMetodosConfig} from './config-metodos.mjs';
+import {causaArg} from './erro-detalhe.mjs';
 import {idiomaDoLocaleSistema, idiomaSalvoNormalizado, normalizarIdiomaTutor, resolverPlataforma} from './config-shim.mjs';
 import {criarMetodosProvedores} from './provedores-shim.mjs';
 import {criarMetodosLivros} from './livros-shim.mjs';
@@ -3091,7 +3092,10 @@ async function lerResumeDoPayload(dados) {
 
 /** O escopo vivo da proposta de revisão (`captureActivityScope` fiel). */
 function escopoRevisaoAtual() {
-  return {cursoId: cursoAtualB7().id, conversaId: sessaoB7(), geracao: geracaoRevisao};
+  return {
+    cursoId: cursoAtualB7().id, conversaId: sessaoB7(), geracao: geracaoRevisao,
+    freeSessionId: String(livreSessoes.ativo()?.id || estadoEmMemoria.free?.activeId || ''),
+  };
 }
 
 function nucleosB7() {
@@ -3148,18 +3152,14 @@ function obterEstudoB7() {
     textoLivroSumiu: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en'
       ? "This card's book is no longer in Books. Nothing was saved."
       : 'O livro deste cartão não está mais no Livros. Nada foi gravado.'),
-    /* O `bookReferenceExists` fiel (`review.cjs:150-158`): a pasta do livro
-       com `livro.pdf` e `indice.json` — a estante Rust (`casca_livros_listar`)
-       já exige o índice; o PDF é conferido pelo stat na mesma pasta. */
+    /* O `bookReferenceExists` fiel (`review.cjs:150-158`): pasta do livro,
+       `livro.pdf` e `indice.json` regulares por `lstat` (link simbólico não
+       conta) — o comando Rust confere os três com `symlink_metadata`. */
     livroReferenciaExiste: async (/** @type {string} */ chave) => {
       const id = typeof chave === 'string' && /^livro:[a-f0-9]{64}$/.test(chave) ? chave.slice(6) : '';
       if (!id) return false;
-      const ids = await invoke('casca_livros_listar').catch(() => null);
-      if (!Array.isArray(ids) || !ids.includes(id)) return false;
-      const dir = typeof configCasca?.dir === 'string' ? configCasca.dir : '';
-      if (!dir) return false;
-      const info = await invoke('casca_stat_simples', {caminho: `${dir}/livros/${id}/livro.pdf`}).catch(() => null);
-      return Boolean(info && info.ehArquivo === true);
+      const existe = await invoke('casca_livro_referencia_existe', {id}).catch(() => null);
+      return existe === true;
     },
     cursoAtual: cursoAtualB7,
     chaveLegadaCurso,
@@ -3322,6 +3322,7 @@ function obterHostRevisao() {
        de antes nunca mudava, então a troca de sessão não era detectada. */
     escopoAtual: escopoRevisaoAtual,
     emNavegacao: () => livreSessoes.navegacaoAtiva(),
+    emEncerramento: () => fechamentoEmCurso,
     livre: () => ehSessaoLivre(),
     /* B17: os textos do host no idioma da UI, como o `message()` fiel. */
     idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
@@ -4086,6 +4087,7 @@ function obterCartaoB7() {
     /* Guardas da loja Livre (o `activityScopeIsCurrent`/`activityMutate`
        fiéis: boot-host.mts:261 e desk-guards-host.cjs:42-44). */
     emNavegacao: () => livreSessoes.navegacaoAtiva(),
+    emEncerramento: () => fechamentoEmCurso,
     mutacaoAtiva: () => livreSessoes.mutacaoAtiva(),
     esperarMutacao: () => livreSessoes.esperarMutacao(),
     comMutacao: (/** @type {string} */ rotulo, /** @type {any} */ fn) => livreSessoes.comMutacao(rotulo, fn),
@@ -4095,16 +4097,21 @@ function obterCartaoB7() {
     lerAtividadesLegadas: () => (leitorLegado
       ? leitorLegado.listarAtividades()
       : Promise.resolve({items: [], states: {}})),
-    cursoAtual: () => ({id: 'curso-b1', name: 'Estudo (B.1)'}),
+    cursoAtual: () => {
+      const curso = cursoAtualB7();
+      return {id: curso.id, name: curso.name, pastaCurso: curso.pastaCurso};
+    },
+    freeSessionId: () => String(livreSessoes.ativo()?.id || estadoEmMemoria.free?.activeId || ''),
     sessaoCartaoForcada: () => sessaoCartaoForcada,
     enviarTextoTutor: async (texto, sessao) => {
       /* O `sendText` fiel (`tutor-prompt-host.cjs:138-144`): durante mutação
-         Livre ou navegação o resultado do cartão espera na fila (retryable). */
+         Livre ou navegação o resultado do cartão espera na fila (retryable)
+         com a causa achatada por `causeArg`. */
       try {
         livreSessoes.afirmarSemMutacao();
         livreSessoes.afirmarSemNavegacao();
       } catch (erro) {
-        return {sent: false, retryable: true, error: erro instanceof Error ? erro.message : String(erro)};
+        return {sent: false, retryable: true, error: causaArg(erro)};
       }
       if (sessao && lateral?.temSessao(sessao)) return lateral.enviarTextoCartao(sessao, texto);
       await coletarTextoTutor(texto);
@@ -4850,7 +4857,6 @@ const deskReal = {
     };
   },
   save: async (/** @type {any} */ estado) => {
-    if (estadoEmMemoria.courseId === ID_LIVRE && livreSessoes.mutacaoAtiva()) await livreSessoes.esperarMutacao();
     const antesDoSave = estadoEmMemoria;
     const allowed = pdfsAutorizadosLeitor();
     /* O `save-state` fiel (`desk/desk-state-host.cjs:42`): só os campos que
@@ -4872,6 +4878,13 @@ const deskReal = {
         ...estadoEmMemoria.quadro,
         [chaveQuadro]: {tabs: estadoEmMemoria.quadro?.[chaveQuadro]?.tabs || [], open: selecaoQuadro.id},
       };
+    }
+    /* O `persist()` fiel (`course-state-host.cjs:83`): dentro de mutação
+       Livre o estado em memória já foi atualizado e a gravação fica adiada
+       para o `endFreeMutation` (`desk-guards-host.cjs:29-33`). */
+    if (livreSessoes.mutacaoAtiva()) {
+      persistirAdiadoLivre = true;
+      return undefined;
     }
     if (estadoEmMemoria.courseId === ID_LIVRE && registroLivre) {
       await atualizarSessaoLivre();
@@ -6158,9 +6171,9 @@ function backupPreguicoso() {
       }
     }).catch(() => {});
     setInterval(() => {
-      /* `main.cjs:287` fiel: durante mutação Livre ou navegação o tique só
-         pula (nem erro, nem log, nem `auto()`). */
-      if (livreSessoes.mutacaoAtiva() || livreSessoes.navegacaoAtiva()) return;
+      /* `main.cjs:287` fiel: durante mutação Livre, navegação ou encerramento
+         o tique só pula (nem erro, nem log, nem `auto()`). */
+      if (livreSessoes.mutacaoAtiva() || livreSessoes.navegacaoAtiva() || fechamentoEmCurso) return;
       void backupCasca.auto().catch(() => {});
     }, 60000)?.unref?.();
   }
@@ -6190,7 +6203,7 @@ function escopoPreviaMaterial() {
   };
 }
 function escopoPreviaMaterialVigente(/** @type {any} */ escopo) {
-  if (livreSessoes.navegacaoAtiva()) return false;
+  if (fechamentoEmCurso || livreSessoes.navegacaoAtiva()) return false;
   const atual = escopoPreviaMaterial();
   return escopo.courseId === atual.courseId && escopo.session === atual.session && escopo.freeSessionId === atual.freeSessionId;
 }
