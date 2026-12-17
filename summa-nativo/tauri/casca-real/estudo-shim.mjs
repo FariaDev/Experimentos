@@ -500,8 +500,7 @@ function criarMetodosEstudo(deps) {
   const ehLivroKey = (k) => typeof k === 'string' && /^livro:[a-f0-9]{64}$/.test(k);
   const chaveCurso = (id) => (typeof id === 'string' ? id : '').slice(0, 120);
   /* A aba Livre não tem Caderno de curso (o `reviewPayload` fiel devolve []
-     nela, `course-state-host.cjs:192`): a semente sintética de demos e a
-     agenda do escopo livre ficam fora — sem isto o selo contava 1 vencido. */
+     nela, `course-state-host.cjs:192`): a agenda do escopo livre fica fora. */
   const ID_LIVRE_ESTUDO = 'mesa-free';
   const ehCursoLivreEstudo = (id) => chaveCurso(id) === ID_LIVRE_ESTUDO;
 
@@ -851,38 +850,6 @@ function criarMetodosEstudo(deps) {
     return proximos;
   }
 
-  async function semearRevisao() {
-    if (!sementeDeProvaAtiva()) return;
-    const curso = deps.cursoAtual?.() || {};
-    if (!curso.id || ehCursoLivreEstudo(curso.id)) return;
-    const existentes = await lerItensReview(curso.id);
-    if (existentes.length) return;
-    const pdf = deps.pdfPartida?.() || '';
-    const nome = pdf.split('/').pop() || 'sintetico.pdf';
-    const hoje = agora();
-    const itens = [
-      {question: 'O que o teorema garante para uma função contínua em [a, b]?', attempt: 'f(c) = 0 para algum c', difficulty: 'esquecer a condição', ref: {name: nome, page: 2, path: pdf}},
-      {question: 'Quando uma matriz é diagonalizável?', attempt: 'quando tem autovalores distintos', difficulty: 'caminho errado', ref: {name: nome, page: 4, path: pdf}},
-      {question: 'Qual é a derivada de x^2?', attempt: '2x', difficulty: '', ref: {name: nome, page: 3, path: pdf}},
-    ];
-    for (const item of itens) {
-      await reviewSaveOp({courseId: curso.id, mode: 'add', item});
-    }
-    await sincronizarAgenda(curso.id, curso.name || '');
-    /* Semeia graus: o primeiro vence hoje, o segundo amanhã, o terceiro em 3 dias. */
-    const store = await lerAgendaStore();
-    const balde = store.courses[chaveCurso(curso.id)];
-    if (balde) {
-      const diaHoje = diaLocalDe(hoje);
-      balde.items.forEach((item, i) => {
-        if (i === 0) { item.due = diaHoje; item.interval = 1; item.reps = 1; }
-        if (i === 1) { item.due = diaHoje + 1; item.interval = 2; item.reps = 1; }
-        if (i === 2) { item.due = diaHoje + 3; item.interval = 4; item.reps = 2; }
-      });
-      await gravarAgendaStore(store);
-    }
-  }
-
   async function resumoAgenda(courseId, at, autorizados) {
     const items = await sincronizarAgenda(courseId);
     const hoje = diaLocalDe(at);
@@ -898,7 +865,6 @@ function criarMetodosEstudo(deps) {
   }
 
   async function studyReviewToday() {
-    await semearRevisao();
     const curso = deps.cursoAtual?.() || {};
     const at = agora();
     const autorizados = new Set(deps.caminhosAutorizados?.() || []);
