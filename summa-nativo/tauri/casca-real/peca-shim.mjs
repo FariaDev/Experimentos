@@ -60,6 +60,34 @@ function textoPeca(valor, campo, max, {allowEmpty = false} = {}) {
   return valor;
 }
 
+/**
+ * Porta de `revisedPieceState` (`desk/activity-store.cjs:242-255`) com o
+ * `revisePiece` do núcleo (`quadroview.core.js`): na revisão de peça o passo
+ * salvo é limitado ao total de passos da peça nova e as entradas ficam só as
+ * que a peça nova declara; kit diferente zera passo e entradas.
+ * @param {{values?: {passo?: unknown, entradas?: unknown}} | null | undefined} estado
+ * @param {{kit: string, entradas: Record<string, unknown>}} pecaAnterior
+ * @param {{kit: string, entradas: Record<string, unknown>}} pecaNova
+ * @param {number} total
+ * @returns {{values: {passo: number, entradas: Record<string, string>}}}
+ */
+export function revisarEstadoPeca(estado, pecaAnterior, pecaNova, total) {
+  const valores = estado && typeof estado === 'object' ? /** @type {any} */ (estado).values : null;
+  const passo = Number.isSafeInteger(valores?.passo) ? valores.passo : 0;
+  if (pecaAnterior?.kit !== pecaNova?.kit) return {values: {passo: 0, entradas: {}}};
+  const limite = total < 1 ? 0 : total - 1;
+  const passoRevisado = passo < 0 ? 0 : (passo < limite ? passo : limite);
+  const nomes = new Set(Object.keys(pecaNova?.entradas || {}));
+  const entradas = {};
+  const brutas = ehObjetoPeca(valores?.entradas) ? valores.entradas : {};
+  for (const [nome, valor] of Object.entries(brutas)) {
+    if (!nomes.has(nome)) continue;
+    if (typeof valor !== 'string' || valor.length > 512) continue;
+    entradas[nome] = valor;
+  }
+  return {values: {passo: passoRevisado, entradas}};
+}
+
 /** Porta 1:1 de `normalizePeca` (activity-store.cjs). */
 export function normalizarPeca(bruto) {
   if (!ehObjetoPeca(bruto)) throw erroCampoPeca('peca', bruto, 'object');

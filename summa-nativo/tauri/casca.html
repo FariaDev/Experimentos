@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iFGzU7kfiyj1pD8IxcSTj1C9oWIWl2f6yy3KA874rhA=' 'wasm-unsafe-eval' 'sha256-iFGzU7kfiyj1pD8IxcSTj1C9oWIWl2f6yy3KA874rhA=' 'sha256-iFGzU7kfiyj1pD8IxcSTj1C9oWIWl2f6yy3KA874rhA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-/5nVfxm/smRR9a9HmtVOiHgGgyrqItc/qvhDOaJ8RDI=' 'wasm-unsafe-eval' 'sha256-/5nVfxm/smRR9a9HmtVOiHgGgyrqItc/qvhDOaJ8RDI=' 'sha256-/5nVfxm/smRR9a9HmtVOiHgGgyrqItc/qvhDOaJ8RDI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -11743,18 +11743,35 @@ function criarMetodosCartaoAtividades(deps) {
   const esperarMutacaoPorta = typeof deps.esperarMutacao === 'function' ? deps.esperarMutacao : null;
   const comMutacaoPorta = typeof deps.comMutacao === 'function' ? deps.comMutacao : null;
   /* Textos dos catálogos fiéis (`desk/src/locales/{pt-BR,en}.json`):
-     `err.activity.sessionChangedNotPublished`, `err.activity.pieceRecording`
-     e `err.activity.publishConsoleErrors`. */
+     `err.activity.sessionChangedNotPublished`, `err.activity.pieceRecording`,
+     `err.activity.publishConsoleErrors`, `err.activity.callerMissing`,
+     `err.activity.sessionChangedPublishing`, `err.activity.documentInvalid`,
+     `err.activity.reviewMissing`, `err.activity.limitReview`,
+     `err.activity.field` e `err.bridge.badRevision`. */
   const TEXTOS_ATIVIDADE = {
     'pt-BR': {
       naoPublicada: 'A sessão mudou; a atividade não foi publicada.',
       pieceRecording: 'A peça retornou {received}; esperadas duas gravações idênticas de 1 a 400 passos.',
       publishConsoleErrors: 'O quadro tem {count} erro(s) no console e não foi publicado: {first} Corrija o html/js e rode a prévia de novo.',
+      callerMissing: 'A chamada do tutor veio sem identidade: recebido {received}; esperado toolCallId não vazio.',
+      sessionChangedPublishing: 'A sessão mudou durante a publicação.',
+      documentInvalid: 'O documento da atividade {id} (versão {version}) não pôde ser aberto.',
+      reviewMissing: 'atividade de revisão não encontrada nesta sessão.',
+      limitReview: 'a sessão já tem {max} itens; não é possível publicar a revisão.',
+      field: 'Atividade: {field} recebeu {received}; esperado {expected}.',
+      badRevision: 'Atividade de revisão inválida: recebido {received}; esperado o id de uma atividade desta sessão.',
     },
     en: {
       naoPublicada: 'The session changed; the activity was not published.',
       pieceRecording: 'The piece returned {received}; expected two identical recordings with 1 to 400 steps.',
       publishConsoleErrors: 'The board has {count} console error(s) and was not published: {first} Fix the html/js and run the preview again.',
+      callerMissing: 'The tutor call has no identity: received {received}; expected a non-empty toolCallId.',
+      sessionChangedPublishing: 'The session changed while publishing.',
+      documentInvalid: 'The document for activity {id} (version {version}) could not be opened.',
+      reviewMissing: 'review activity not found in this session.',
+      limitReview: 'the session already has {max} items; the review cannot be published.',
+      field: 'Activity: {field} received {received}; expected {expected}.',
+      badRevision: 'Invalid revision activity: received {received}; expected the id of an activity in this session.',
     },
   };
   const textoAtividade = (chave, variaveis = {}) => {
@@ -12131,13 +12148,59 @@ function criarMetodosCartaoAtividades(deps) {
     }
   }
 
+  /** `previewIdOfCall` fiel (`activity-host.cjs:69`): id curto do `toolCallId` sintético `previa:…`. */
+  function previaIdDaChamada(toolCallId) {
+    const id = String(toolCallId || '');
+    return id.startsWith('previa:') ? id.slice('previa:'.length) : '';
+  }
+
+  /** `revisionTarget` fiel (`activity-host.cjs:75-85`): acha a versão alvo da revisão. */
+  function alvoDaRevisao(itensConversa, {activityId, previaId}) {
+    const ultimo = (/** @type {(item: any) => boolean} */ predicado) => itensConversa.reduce((achado, item) => {
+      if (!predicado(item)) return achado;
+      return !achado || Number(item.version) > Number(achado.version) ? item : achado;
+    }, null);
+    if (activityId) {
+      const ultimoItem = ultimo((item) => item.id === activityId);
+      const derivado = ultimoItem ? previaIdDaChamada(ultimoItem.toolCallId) : '';
+      return derivado
+        ? {activityId, previaId: derivado, toolCallId: `previa:${derivado}`}
+        : {activityId};
+    }
+    if (!previaId) return {};
+    const publicado = ultimo((item) => item.toolCallId === `previa:${previaId}`);
+    return publicado ? {activityId: publicado.id, previaId, toolCallId: `previa:${previaId}`} : {};
+  }
+
+  /** `runtime.remember` fiel (`activity-runtime.cjs:49-66`) sobre o store do porte:
+      valida id/versão/spec, confere o hash com o item e devolve a entrada registrada. */
+  function lembrarDocumentoAtividade(item, spec) {
+    if (!item || typeof item.id !== 'string') return null;
+    const version = Number(item.version);
+    if (!Number.isInteger(version) || version < 1) return null;
+    let normalizada;
+    try {
+      normalizada = normalizarSpecAtividade(spec);
+    } catch {
+      return null;
+    }
+    const hash = sha256HexTexto(JSON.stringify(normalizada)).slice(0, 32);
+    if (item.hash && item.hash !== hash) return null;
+    return {id: item.id, version, hash};
+  }
+
   /**
    * O `publish` fiel (`activity-host.cjs:105-137`): spec comum passa pelo
    * `activityMutate` (espera a gravação Livre e recusa a navegação com
-   * `err.busy.operation`); peça (`spec.peca`) chama o `guard()` fora do
-   * mutate — durante a navegação recusa `err.activity.sessionChangedNotPublished`
-   * — e só a gravação passa pelo mutate. Antes da guarda e da mutação, sob o
+   * `err.busy.operation`); peça (`spec.peca`) chama a guarda fora do mutate —
+   * durante a navegação recusa `err.activity.sessionChangedNotPublished` — e
+   * só a gravação passa pelo mutate. Antes da guarda e da mutação, sob o
    * escopo vigente: `checkPiece` para peça (`:107-110`) e `inspect` (`:111`).
+   * `guard()` confere o escopo e o `toolCallId` (`callerMissing`, `:114`); o
+   * `recordPiece` da revisão de peça (`:125-128`) relê o estado, regrava o
+   * passo/entradas (`activity-store.cjs:489-497`) e revalida o escopo; depois
+   * do store vêm `sessionChangedPublishing` (`:130`) e o remember/documento
+   * (`:131`).
    * @param {Record<string, any>} entrada {scopeRef, previaId?, spec?, toolCallId?}
    */
   async function publicarAtividade(entrada = {}) {
@@ -12156,9 +12219,23 @@ function criarMetodosCartaoAtividades(deps) {
     const spec = normalizarSpecAtividade(brutoSpec);
     const hash = sha256HexTexto(JSON.stringify(spec)).slice(0, 32);
     const toolCallId = typeof entrada.toolCallId === 'string' ? entrada.toolCallId : '';
+    const previaId = typeof brutoSpec?.previaId === 'string' && brutoSpec.previaId
+      ? brutoSpec.previaId
+      : (typeof entrada.previaId === 'string' ? entrada.previaId : '');
+    const activityIdBruto = brutoSpec?.activityId;
+    let activityId = '';
+    if (activityIdBruto !== undefined && activityIdBruto !== null && activityIdBruto !== '') {
+      if (typeof activityIdBruto !== 'string' || !idAtividadeSeguro(activityIdBruto)) {
+        throw new Error(textoAtividade('badRevision', {received: descreverRecebido(activityIdBruto)}));
+      }
+      activityId = activityIdBruto;
+    }
     const guarda = async () => {
       const escopo = await escopoVigentePara(entrada.scopeRef);
       if (!escopo) throw new Error(textoNaoPublicada());
+      if (typeof entrada.toolCallId !== 'string' || !entrada.toolCallId.trim()) {
+        throw new Error(textoAtividade('callerMissing', {received: descreverRecebido(entrada.toolCallId)}));
+      }
       return escopo;
     };
     if (spec.peca && await escopoVigentePara(entrada.scopeRef)) {
@@ -12168,56 +12245,143 @@ function criarMetodosCartaoAtividades(deps) {
       await deps.checkPiece(spec);
     }
     const medido = await escopoVigentePara(entrada.scopeRef) ? await inspecionarPublicacao(spec) : {};
-    const executar = async () => {
-      const escopo = await guarda();
-      store = await lerAtividades();
-      const repetido = toolCallId
-        ? store.items.find((n) => n.toolCallId === toolCallId && n.hash === hash && n.conversationId === escopo.conversationId)
-        : null;
-      if (repetido) return itemLeve(repetido);
-      const daConversa = store.items.filter((n) => n.conversationId === escopo.conversationId);
-      if (daConversa.length >= MAX_ITENS_ATIVIDADE) {
-        throw new Error(`a sessão já tem ${MAX_ITENS_ATIVIDADE} atividades; não é possível publicar mais nesta sessão.`);
+    const alturas = normalizarAlturas(medido.heights);
+    const recordPiece = spec.peca && typeof deps.checkPiece === 'function'
+      ? async (/** @type {Record<string, string>} */ entradas) => {
+        const total = await Promise.resolve().then(() => deps.checkPiece(spec, entradas)).catch(() => 1);
+        if (!await escopoVigentePara(entrada.scopeRef)) {
+          throw new Error(textoAtividade('sessionChangedPublishing'));
+        }
+        return total;
       }
-      const id = `act-${sha256HexTexto(`${escopo.conversationId}\u0000${toolCallId || entrada.previaId || ''}\u0000${hash}`).slice(0, 16)}`;
-      const versao = Math.max(0, ...store.items.filter((n) => n.id === id).map((n) => n.version)) + 1;
+      : undefined;
+    const lembrar = typeof deps.lembrarDocumento === 'function' ? deps.lembrarDocumento : lembrarDocumentoAtividade;
+    let total = 400;
+    let recorded;
+
+    const escrever = async (/** @type {any} */ escopo) => {
+      store = await lerAtividades();
+      const itensConversa = store.items.filter((n) => n.conversationId === escopo.conversationId);
+      const alvo = alvoDaRevisao(itensConversa, {activityId, previaId});
+      const chamada = alvo.toolCallId || toolCallId;
+      const repetido = chamada
+        ? itensConversa.find((n) => n.toolCallId === chamada && n.hash === hash)
+        : null;
+      if (repetido) return {item: repetido, alvo, escopo, repetido: true};
+
+      let id;
+      let versao;
+      let pieceCallId = '';
+      let estadoCarregado = null;
+      if (alvo.activityId) {
+        const revisoes = itensConversa.filter((n) => n.id === alvo.activityId);
+        if (!revisoes.length) throw new Error(textoAtividade('reviewMissing'));
+        if (itensConversa.length >= MAX_ITENS_ATIVIDADE) {
+          throw new Error(textoAtividade('limitReview', {max: MAX_ITENS_ATIVIDADE}));
+        }
+        id = alvo.activityId;
+        versao = Math.max(...revisoes.map((n) => Number(n.version) || 0)) + 1;
+        if (spec.peca) {
+          const anterior = revisoes.find((n) => n.version === versao - 1);
+          const pecaAnterior = anterior?.spec?.peca;
+          if (!pecaAnterior) {
+            throw new Error(textoAtividade('field', {field: 'pecaId', received: descreverRecebido(id), expected: 'id de peça'}));
+          }
+          if (recordPiece || anterior.pieceCallId) {
+            pieceCallId = anterior.pieceCallId || anterior.toolCallId || '';
+          }
+          const estadoAnterior = store.states[chaveEstado(anterior)];
+          if (estadoAnterior?.values) {
+            const carregado = revisarEstadoPeca(estadoAnterior, pecaAnterior, spec.peca, total);
+            const entradas = carregado.values.entradas;
+            if (recordPiece && JSON.stringify(entradas) !== recorded) return {recordInputs: entradas};
+            estadoCarregado = {
+              values: carregado.values,
+              updatedAt: Number.isFinite(estadoAnterior.updatedAt) ? estadoAnterior.updatedAt : 0,
+            };
+          }
+        }
+      } else {
+        if (itensConversa.length >= MAX_ITENS_ATIVIDADE) {
+          throw new Error(`a sessão já tem ${MAX_ITENS_ATIVIDADE} atividades; não é possível publicar mais nesta sessão.`);
+        }
+        id = `act-${sha256HexTexto(`${escopo.conversationId}\u0000${toolCallId || entrada.previaId || ''}\u0000${hash}`).slice(0, 16)}`;
+        versao = Math.max(0, ...store.items.filter((n) => n.id === id).map((n) => n.version)) + 1;
+        if (spec.peca && chamada) pieceCallId = chamada;
+      }
       const tema = deps.temaAtual?.() || 'system';
       const documento = montarDocumentoAtividade(spec, {id, version: versao, hash, theme: tema}, ajudantes.documentThemeCss(tema, 'graphite'), {
         corpoPeca: deps.montarCorpoPeca, cssPeca: deps.cssRoteiroPeca, idioma: deps.idiomaAtividade?.(),
       });
       await deps.invoke('casca_atividade_doc_gravar', {id, versao, html: documento});
-      const alturas = normalizarAlturas(medido.heights);
       const item = {
         id, version: versao, hash,
         conversationId: escopo.conversationId, generation: escopo.generation, courseId: escopo.courseId,
-        toolCallId, scopeRef: escopo.scopeRef, createdAt: agora(), spec,
+        toolCallId: chamada, scopeRef: escopo.scopeRef, createdAt: agora(), spec,
         ...(alturas ? {heights: alturas} : {}),
-        /* R9: peça publicada pelo tutor carrega o `pieceCallId` do store
-           fiel, sem o qual o quadro nem reconheceria a peça da matéria. */
-        ...(spec.peca && toolCallId ? {pieceCallId: toolCallId} : {}),
+        ...(pieceCallId ? {pieceCallId} : {}),
       };
+      if (estadoCarregado) store.states[chaveEstado(item)] = estadoCarregado;
       store.items.push(item);
       await gravarAtividades(store);
+      return {item, alvo, escopo, repetido: false, revision: Boolean(alvo.activityId)};
+    };
+
+    const publicarResolvida = async () => {
+      const escopoInicial = await guarda();
+      let resultado;
+      if (!recordPiece) {
+        resultado = await escrever(escopoInicial);
+      } else {
+        while (true) {
+          const carga = await mutacaoDeAtividade('activity-publish', async () => {
+            const escopo = await guarda();
+            return escrever(escopo);
+          });
+          if (!carga.recordInputs) {
+            resultado = carga;
+            break;
+          }
+          total = await recordPiece(carga.recordInputs);
+          recorded = JSON.stringify(carga.recordInputs);
+        }
+      }
+      if (!await escopoVigentePara(entrada.scopeRef)) {
+        throw new Error(textoAtividade('sessionChangedPublishing'));
+      }
+      const {item, alvo, escopo} = /** @type {any} */ (resultado);
+      if (!lembrar(item, spec)) {
+        throw new Error(textoAtividade('documentInvalid', {id: item.id, version: item.version}));
+      }
       const leve = itemLeve(item);
-      const atividade = medido.failed ? {...leve, measureFailed: true} : leve;
+      const atividade = {
+        ...leve,
+        ...(alvo.previaId ? {previaId: alvo.previaId} : {}),
+        ...(medido.failed ? {measureFailed: true} : {}),
+      };
       emitirAtividade({status: 'published', activity: atividade, scope: escopo});
       return atividade;
     };
-    if (spec.peca) await guarda();
-    return mutacaoDeAtividade('activity-publish', executar);
+    return spec.peca ? publicarResolvida() : mutacaoDeAtividade('activity-publish', publicarResolvida);
   }
 
   /**
    * Publica um spec (prévia medida no host Electron; aqui, a prévia semeada ou
    * o spec completo) na loja isolada: grava o documento no protocolo e indexa.
-   * Canal do renderer: o `publishPreview` fiel (`activity-host.cjs:154-160`)
+   * Canal do renderer: o `publishPreview` fiel (`activity-host.cjs:141-148`)
    * chama `requireScope` antes de resolver o rascunho — navegação em voo
-   * recusa com o texto de reabrir a atividade.
+   * recusa com o texto de reabrir a atividade — e publica com o id sintético
+   * `previa:${previaId}` (`:147`), que também é o `toolCallId` da revisão.
    * @param {Record<string, any>} entrada {scopeRef, previaId?, spec?, toolCallId?}
    */
   async function activityPublishPreview(entrada = {}) {
     if (sessaoMudou()) throw new Error('A sessão mudou; reabra a atividade.');
-    return publicarAtividade(entrada);
+    const previaId = typeof entrada.previaId === 'string'
+      ? entrada.previaId
+      : (typeof entrada.spec?.previaId === 'string' ? entrada.spec.previaId : '');
+    const temChamada = typeof entrada.toolCallId === 'string' && entrada.toolCallId.trim() !== '';
+    const chamada = temChamada ? entrada.toolCallId : (previaId ? `previa:${previaId}` : entrada.toolCallId);
+    return publicarAtividade({...entrada, ...(previaId ? {previaId} : {}), toolCallId: chamada});
   }
 
   /* ---- Loja interna por conversa (R9) ----
@@ -12256,50 +12420,87 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   /**
-   * Publica a cópia ligada na conversa destino (`publishCopy` fiel):
-   * mesma chamada+hash devolve o item; com `activityId`, revisa a cópia
-   * na mesma conversa; sem ele, nasce a cópia com `pieceCallId` como no
-   * store fiel. Sem emitir `onActivity`, como o `store.publish` direto.
+   * Publica a cópia ligada na conversa destino (`publishCopy` fiel,
+   * `desk/quadro-open-host.cjs:134-139`): mesma chamada+hash devolve o item;
+   * com `activityId`, revisa a cópia na mesma conversa reusando o fluxo de
+   * revisão do store (`activity-store.cjs:474-529`): `recordPiece` regrava o
+   * passo/entradas com o total da peça, `pieceCallId` é carregado, o estado
+   * revisado vai para a versão nova e `heights` entra no item. Sem emitir
+   * `onActivity`, como o `store.publish` direto.
    */
-  async function publicarCopiaAtividade({conversationId, courseId, toolCallId, activityId, spec: brutoSpec}) {
-    const store = await lerAtividades();
+  async function publicarCopiaAtividade({conversationId, courseId, toolCallId, activityId, spec: brutoSpec, heights}) {
     const spec = normalizarSpecAtividade(brutoSpec);
     const hash = sha256HexTexto(JSON.stringify(spec)).slice(0, 32);
-    const generation = store.generations[conversationId] || 1;
-    const scopeRef = sha256HexTexto(`${conversationId}\u0000${generation}`).slice(0, 40);
-    const repetido = toolCallId
-      ? store.items.find((n) => n.conversationId === conversationId && n.toolCallId === toolCallId && n.hash === hash)
-      : null;
-    if (repetido) return {...repetido};
-    if (store.items.filter((n) => n.conversationId === conversationId).length >= MAX_ITENS_ATIVIDADE) {
-      throw new Error(`a sessão já tem ${MAX_ITENS_ATIVIDADE} atividades; não é possível publicar mais nesta sessão.`);
-    }
-    let id; let versao; let pieceCallId;
-    if (activityId) {
-      const revisoes = store.items.filter((n) => n.id === activityId && n.conversationId === conversationId);
-      if (!revisoes.length) throw new Error('atividade de revisão não encontrada nesta sessão.');
-      id = activityId;
-      versao = Math.max(...revisoes.map((n) => n.version)) + 1;
-      const anterior = revisoes.find((n) => n.version === versao - 1) || revisoes[revisoes.length - 1];
-      pieceCallId = anterior.pieceCallId || anterior.toolCallId || '';
-    } else {
-      id = `act-${sha256HexTexto(`${conversationId}\u0000${toolCallId || ''}\u0000${hash}`).slice(0, 16)}`;
-      versao = Math.max(0, ...store.items.filter((n) => n.id === id).map((n) => n.version)) + 1;
-      pieceCallId = spec.peca && toolCallId ? toolCallId : '';
-    }
-    const tema = deps.temaAtual?.() || 'system';
-    const documento = montarDocumentoAtividade(spec, {id, version: versao, hash, theme: tema}, ajudantes.documentThemeCss(tema, 'graphite'), {
-      corpoPeca: deps.montarCorpoPeca, cssPeca: deps.cssRoteiroPeca, idioma: deps.idiomaAtividade?.(),
-    });
-    await deps.invoke('casca_atividade_doc_gravar', {id, versao, html: documento});
-    const item = {
-      id, version: versao, hash, conversationId, generation, courseId: courseId || '',
-      toolCallId: toolCallId || '', scopeRef, createdAt: agora(), spec,
-      ...(pieceCallId ? {pieceCallId} : {}),
+    const alturas = normalizarAlturas(heights);
+    const recordPiece = spec.peca && typeof deps.checkPiece === 'function'
+      ? (/** @type {Record<string, string>} */ entradas) => Promise.resolve().then(() => deps.checkPiece(spec, entradas)).catch(() => 1)
+      : undefined;
+    let total = 400;
+    let recorded;
+    const escrever = async () => {
+      const store = await lerAtividades();
+      const itensConversa = store.items.filter((n) => n.conversationId === conversationId);
+      const repetido = toolCallId
+        ? store.items.find((n) => n.conversationId === conversationId && n.toolCallId === toolCallId && n.hash === hash)
+        : null;
+      if (repetido) return {item: {...repetido}};
+      if (itensConversa.length >= MAX_ITENS_ATIVIDADE) {
+        throw new Error(`a sessão já tem ${MAX_ITENS_ATIVIDADE} atividades; não é possível publicar mais nesta sessão.`);
+      }
+      const generation = store.generations[conversationId] || 1;
+      const scopeRef = sha256HexTexto(`${conversationId}\u0000${generation}`).slice(0, 40);
+      let id; let versao; let pieceCallId = ''; let estadoCarregado = null;
+      if (activityId) {
+        const revisoes = itensConversa.filter((n) => n.id === activityId);
+        if (!revisoes.length) throw new Error(textoAtividade('reviewMissing'));
+        id = activityId;
+        versao = Math.max(...revisoes.map((n) => Number(n.version) || 0)) + 1;
+        const anterior = revisoes.find((n) => n.version === versao - 1) || revisoes[revisoes.length - 1];
+        if (spec.peca) {
+          const pecaAnterior = anterior?.spec?.peca;
+          if (!pecaAnterior) {
+            throw new Error(textoAtividade('field', {field: 'pecaId', received: descreverRecebido(id), expected: 'id de peça'}));
+          }
+          if (recordPiece || anterior.pieceCallId) pieceCallId = anterior.pieceCallId || anterior.toolCallId || '';
+          const estadoAnterior = store.states[chaveEstado(anterior)];
+          if (estadoAnterior?.values) {
+            const carregado = revisarEstadoPeca(estadoAnterior, pecaAnterior, spec.peca, total);
+            const entradas = carregado.values.entradas;
+            if (recordPiece && JSON.stringify(entradas) !== recorded) return {recordInputs: entradas};
+            estadoCarregado = {
+              values: carregado.values,
+              updatedAt: Number.isFinite(estadoAnterior.updatedAt) ? estadoAnterior.updatedAt : 0,
+            };
+          }
+        }
+      } else {
+        id = `act-${sha256HexTexto(`${conversationId}\u0000${toolCallId || ''}\u0000${hash}`).slice(0, 16)}`;
+        versao = Math.max(0, ...store.items.filter((n) => n.id === id).map((n) => n.version)) + 1;
+        pieceCallId = spec.peca && toolCallId ? toolCallId : '';
+      }
+      const tema = deps.temaAtual?.() || 'system';
+      const documento = montarDocumentoAtividade(spec, {id, version: versao, hash, theme: tema}, ajudantes.documentThemeCss(tema, 'graphite'), {
+        corpoPeca: deps.montarCorpoPeca, cssPeca: deps.cssRoteiroPeca, idioma: deps.idiomaAtividade?.(),
+      });
+      await deps.invoke('casca_atividade_doc_gravar', {id, versao, html: documento});
+      const item = {
+        id, version: versao, hash, conversationId, generation, courseId: courseId || '',
+        toolCallId: toolCallId || '', scopeRef, createdAt: agora(), spec,
+        ...(alturas ? {heights: alturas} : {}),
+        ...(pieceCallId ? {pieceCallId} : {}),
+      };
+      if (estadoCarregado) store.states[chaveEstado(item)] = estadoCarregado;
+      store.items.push(item);
+      await gravarAtividades(store);
+      return {item: {...item}};
     };
-    store.items.push(item);
-    await gravarAtividades(store);
-    return {...item};
+    if (!recordPiece) return (await escrever()).item;
+    while (true) {
+      const resultado = await escrever();
+      if (!resultado.recordInputs) return /** @type {any} */ (resultado).item;
+      total = await recordPiece(resultado.recordInputs);
+      recorded = JSON.stringify(resultado.recordInputs);
+    }
   }
 
   async function activityColumn(largura) {
@@ -12743,6 +12944,34 @@ function textoPeca(valor, campo, max, {allowEmpty = false} = {}) {
     throw erroCampoPeca(campo, valor, esperado);
   }
   return valor;
+}
+
+/**
+ * Porta de `revisedPieceState` (`desk/activity-store.cjs:242-255`) com o
+ * `revisePiece` do núcleo (`quadroview.core.js`): na revisão de peça o passo
+ * salvo é limitado ao total de passos da peça nova e as entradas ficam só as
+ * que a peça nova declara; kit diferente zera passo e entradas.
+ * @param {{values?: {passo?: unknown, entradas?: unknown}} | null | undefined} estado
+ * @param {{kit: string, entradas: Record<string, unknown>}} pecaAnterior
+ * @param {{kit: string, entradas: Record<string, unknown>}} pecaNova
+ * @param {number} total
+ * @returns {{values: {passo: number, entradas: Record<string, string>}}}
+ */
+function revisarEstadoPeca(estado, pecaAnterior, pecaNova, total) {
+  const valores = estado && typeof estado === 'object' ? /** @type {any} */ (estado).values : null;
+  const passo = Number.isSafeInteger(valores?.passo) ? valores.passo : 0;
+  if (pecaAnterior?.kit !== pecaNova?.kit) return {values: {passo: 0, entradas: {}}};
+  const limite = total < 1 ? 0 : total - 1;
+  const passoRevisado = passo < 0 ? 0 : (passo < limite ? passo : limite);
+  const nomes = new Set(Object.keys(pecaNova?.entradas || {}));
+  const entradas = {};
+  const brutas = ehObjetoPeca(valores?.entradas) ? valores.entradas : {};
+  for (const [nome, valor] of Object.entries(brutas)) {
+    if (!nomes.has(nome)) continue;
+    if (typeof valor !== 'string' || valor.length > 512) continue;
+    entradas[nome] = valor;
+  }
+  return {values: {passo: passoRevisado, entradas}};
 }
 
 /** Porta 1:1 de `normalizePeca` (activity-store.cjs). */
@@ -14886,7 +15115,7 @@ function ligarConversaQuadro(ligadas, fonte) {
  * @typedef {{
  *   listar: (conversationId: string) => Promise<any[]>,
  *   estadoDe: (item: any) => Promise<{state: any, updatedAt: number}>,
- *   publicarCopia: (entrada: {conversationId: string, courseId: string, toolCallId: string, activityId: string, spec: any}) => Promise<any>,
+ *   publicarCopia: (entrada: {conversationId: string, courseId: string, toolCallId: string, activityId: string, spec: any, heights?: number[][]}) => Promise<any>,
  *   gravarEstado: (item: any, estado: any, updatedAt: number) => Promise<any>,
  * }} LojaQuadroAbrir
  * @typedef {{
@@ -14963,6 +15192,7 @@ function criarAbridorQuadro(deps) {
       toolCallId: encontrada ? `${callId}@v${encontrada.copia.version + 1}` : callId,
       activityId: encontrada ? encontrada.copia.id : '',
       spec: fonte.spec,
+      heights: fonte.item.heights,
     });
   }
 
@@ -20708,10 +20938,11 @@ function criarMetodosTutor(deps) {
  *   tradutorTutor: any, registrarChamada: (n: string, d: unknown) => void,
  *   registrarReal?: (n: string, d: unknown) => void,
  *   aoPedidoMesa?: (pedido: any) => void,
+ *   aoQuadroSse?: ((quadro: any) => void) | null,
  *   escutaEvento?: (canal: string, tratar: (carga: any) => void) => boolean}} deps a fiação
  * @returns {{garantirTutor: () => Promise<string>}} o transporte já montado
  */
-function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registrarReal = () => {}, aoPedidoMesa = () => {}, escutaEvento, rotaSse, aoSseFim}) {
+function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registrarReal = () => {}, aoPedidoMesa = () => {}, aoQuadroSse = null, escutaEvento, rotaSse, aoSseFim}) {
   let escutando = false;
 
   /** Escuta os canais de evento uma única vez. */
@@ -20728,6 +20959,9 @@ function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registra
     };
     escutar('casca-tutor-sse', (quadro) => {
       if (quadro && typeof quadro.type === 'string') {
+        if (typeof aoQuadroSse === 'function') {
+          try { aoQuadroSse(quadro); } catch { /* observação do quadro não derruba o turno */ }
+        }
         /* B.11 fatia 5: quadro da sessão do chat lateral vai ao tradutor dele,
            nunca ao principal (a conversa principal não vê o turno lateral). */
         if (typeof rotaSse === 'function' && rotaSse(quadro)) return;
@@ -27670,6 +27904,7 @@ let sessaoCartaoForcada = null;
 const transporteTutor = criarTransporteTutor({
   invoke, tradutorTutor, registrarChamada, registrarReal,
   aoPedidoMesa: (pedido) => { void aoPedidoMesa(pedido); },
+  aoQuadroSse: (quadro) => observarChamadaAtividadeSse(quadro),
   escutaEvento: escutarEventoTauri,
   rotaSse: (quadro) => (lateral ? lateral.rotaSseQuadro(quadro) : false),
   aoSseFim: () => { lateral?.fecharSse(); },
@@ -30168,6 +30403,103 @@ function ehSessaoLivre() {
     || configCasca?.desk?.studyContext === false;
 }
 
+/* Identidade das chamadas de atividade do tutor (OpenCode): o MCP `mesa` manda
+   `toolCallId` vazio e um `callRef`; o quadro `session.tool.called` do SSE traz
+   o id real e os argumentos. Este livro casa os dois pelo hash dos argumentos
+   (`opencode-activity-calls.cjs:33-71`); sem evento no prazo, o id próprio
+   `opencode-mcp:…` mantém a publicação (o mesmo fallback fiel, :57-61). */
+function criarLivroChamadasAtividade() {
+  /** @type {Array<{hash: string, id: string}>} */
+  const chamadas = [];
+  /** @type {Map<string, Array<(id: string) => void>>} */
+  const esperando = new Map();
+  /** @param {string} hash @param {string} id */
+  function observar(hash, id) {
+    if (!hash || !id) return;
+    const fila = esperando.get(hash);
+    if (fila && fila.length) { fila.shift()(id); return; }
+    chamadas.push({hash, id});
+    if (chamadas.length > 64) chamadas.shift();
+  }
+  /** @param {string} hash @returns {Promise<string>} */
+  function reivindicar(hash) {
+    const indice = chamadas.findIndex((chamada) => chamada.hash === hash);
+    if (indice !== -1) return Promise.resolve(chamadas.splice(indice, 1)[0].id);
+    return new Promise((resolver) => {
+      const lista = esperando.get(hash) || [];
+      const prazo = setTimeout(() => {
+        const posicao = lista.indexOf(concluir);
+        if (posicao !== -1) lista.splice(posicao, 1);
+        if (!lista.length) esperando.delete(hash);
+        const proprio = `opencode-mcp:${globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`}`;
+        registrarChamada('atividadeSemToolCalled', `hash sem session.tool.called em 3000 ms; id próprio ${proprio}`);
+        resolver(proprio);
+      }, 3000);
+      /** @param {string} id */
+      function concluir(id) { clearTimeout(prazo); resolver(id); }
+      lista.push(concluir);
+      esperando.set(hash, lista);
+    });
+  }
+  return {observar, reivindicar};
+}
+const chamadasAtividadeTutor = criarLivroChamadasAtividade();
+
+/** Hash de `pickPayload` (`activity-bridge.cjs:116-122,155-183`). */
+function hashParamsAtividade(raw) {
+  try {
+    const activityId = typeof raw?.activityId === 'string' ? raw.activityId : '';
+    const previaId = typeof raw?.previaId === 'string' && raw.previaId ? raw.previaId : '';
+    const texto = (/** @type {unknown} */ valor) => (typeof valor === 'string' ? valor : '');
+    if (previaId) {
+      return `sha256:${sha256HexTexto(JSON.stringify({
+        previaId, activityId,
+        title: texto(raw?.title).trim(),
+        objective: texto(raw?.objective).trim(),
+        alternativeMarkdown: texto(raw?.alternativeMarkdown),
+      }))}`;
+    }
+    const spec = normalizarSpecAtividade({
+      title: raw?.title, objective: raw?.objective, alternativeMarkdown: raw?.alternativeMarkdown,
+      html: raw?.html, css: raw?.css, js: raw?.js, katex: raw?.katex === true,
+      kind: raw?.kind === 'visualizacao' ? 'visualizacao' : undefined, charts: raw?.charts === true,
+    });
+    return `sha256:${sha256HexTexto(JSON.stringify(spec) + '\n' + activityId)}`;
+  } catch {
+    return '';
+  }
+}
+
+/** Hash de `pickPiecePayload` (`activity-piece.cjs:16-26`) via `montarPayloadPeca`. */
+function hashParamsPeca(raw) {
+  try { return obterPeca12().montarPayloadPeca(raw).paramsHash; } catch { return ''; }
+}
+
+/** Observa `session.tool.called` do SSE para `criar_atividade`/`criar_peca`. */
+function observarChamadaAtividadeSse(quadro) {
+  if (!quadro || quadro.type !== 'session.tool.called') return;
+  const dados = quadro.data && typeof quadro.data === 'object' ? quadro.data : {};
+  const ferramenta = /(?:^|_)criar_(atividade|peca)$/.exec(String(dados.name || ''));
+  if (!ferramenta) return;
+  const id = String(dados.id || '');
+  if (!id) return;
+  const args = dados.input && typeof dados.input === 'object' ? dados.input : {};
+  const hash = ferramenta[1] === 'peca' ? hashParamsPeca(args) : hashParamsAtividade(args);
+  chamadasAtividadeTutor.observar(hash, id);
+}
+
+/** Resolve o `toolCallId` da chamada MCP: o do pedido ou o reivindicado do SSE. */
+async function identificarChamadaAtividade(/** @type {'atividade' | 'peca'} */ tipo, /** @type {any} */ pedido, /** @type {string} */ toolCallId, /** @type {string} */ hashPronto) {
+  if (typeof toolCallId === 'string' && toolCallId.trim() !== '') return toolCallId.slice(0, 160);
+  const corpo = pedido && pedido.spec && typeof pedido.spec === 'object'
+    ? {...pedido.spec, ...(pedido.activityId !== undefined ? {activityId: pedido.activityId} : {}), ...(pedido.previaId !== undefined ? {previaId: pedido.previaId} : {})}
+    : pedido;
+  const hash = typeof hashPronto === 'string' && hashPronto
+    ? hashPronto
+    : (tipo === 'peca' ? hashParamsPeca(corpo) : hashParamsAtividade(corpo));
+  return chamadasAtividadeTutor.reivindicar(hash);
+}
+
 /**
  * Executa um pedido do tutor via MCP `mesa` (B.8): GeoGebra pela ponte do
  * quadro, cartão pela fábrica B.7 (o `cardDraft` vindo do modelo) e
@@ -30251,17 +30583,22 @@ async function executarPedidoMesa(pedido) {
       screenshot: {data: impresso.data, mimeType: impresso.mimeType, width: impresso.width, height: impresso.height},
     };
     if (!mensagens.some((/** @type {any} */ m) => m.level === 'error') && !(medido.errors || []).length) {
-      try {
-        /* `publishPreviewResult` fiel: a ponte publica pelo `publish` do host
-           (sem o requireScope do canal do renderer) com o escopo cru. */
-        const escopo = await cartao.capturarEscopoAtividade();
-        const publicado = await cartao.publicarAtividadeDaPonte({
-          scopeRef: escopo.scopeRef, spec: specPlano(),
-          toolCallId: typeof specPlano()?.toolCallId === 'string' ? specPlano().toolCallId : '',
-        });
-        resultado.activity = {id: publicado.id, version: publicado.version};
-      } catch (erro) {
-        resultado.publishError = erro instanceof Error ? erro.message : String(erro);
+      const previaId = typeof medido.previaId === 'string' && medido.previaId ? medido.previaId : '';
+      if (previaId) {
+        try {
+          /* `publishPreviewResult` fiel (`activity-host.cjs:152-166`): publica o
+             rascunho no id sintético `previa:<previaId>` (`:161`). */
+          const escopo = await cartao.capturarEscopoAtividade();
+          const specPrevia = specPlano();
+          const publicado = await cartao.publicarAtividadeDaPonte({
+            scopeRef: escopo.scopeRef,
+            spec: {...specPrevia, previaId},
+            toolCallId: `previa:${previaId}`,
+          });
+          resultado.activity = {id: publicado.id, version: publicado.version};
+        } catch (erro) {
+          resultado.publishError = erro instanceof Error ? erro.message : String(erro);
+        }
       }
     }
     return resultado;
@@ -30270,27 +30607,38 @@ async function executarPedidoMesa(pedido) {
     const spec = specPlano();
     if (!spec || (!spec.html && !spec.js && !pedido.previaId)) throw new Error('A atividade precisa de html ou js: os dois vieram vazios.');
     const escopo = await cartao.capturarEscopoAtividade();
+    const toolCallIdPedido = typeof plano.toolCallId === 'string' && plano.toolCallId
+      ? plano.toolCallId
+      : (typeof spec?.toolCallId === 'string' ? spec.toolCallId : '');
+    const toolCallId = await identificarChamadaAtividade('atividade', pedido, toolCallIdPedido);
+    const specPublicacao = {
+      ...spec,
+      ...(typeof plano.activityId === 'string' && plano.activityId ? {activityId: plano.activityId} : {}),
+      ...(typeof plano.previaId === 'string' && plano.previaId ? {previaId: plano.previaId} : {}),
+    };
     const publicado = await cartao.publicarAtividadeDaPonte({
-      scopeRef: escopo.scopeRef, spec,
-      toolCallId: typeof spec?.toolCallId === 'string' ? spec.toolCallId : '',
+      scopeRef: escopo.scopeRef, spec: specPublicacao, toolCallId,
     });
     return {
       published: true, id: publicado.id, version: publicado.version,
       title: publicado.title || spec.title || '', view: spec.kind || 'atividade',
       ...(publicado.measureFailed ? {measureFailed: true} : {}),
-      previaId: typeof pedido.previaId === 'string' && pedido.previaId ? pedido.previaId : undefined,
+      ...(publicado.previaId ? {previaId: publicado.previaId} : {}),
     };
   }
   if (pedido.kind === 'piece-publish') {
     /* DECISÃO B.11 nº 7 (fatia 12): pick fiel e publicação na loja com o
        documento do kit. A validação (`checkPiece`) e a inspeção (`inspect`)
        moram no `publish` da ponte (`publicarAtividade`, sob o escopo de
-       atividade), como no `activity-host.cjs:105-137` da 1.5.3. */
+       atividade), como no `activity-host.cjs:105-137` da 1.5.3. A revisão
+       por `pecaId` vira `activityId` no spec (`activity-piece.cjs:16-26`). */
     const peca = obterPeca12();
     const payload = peca.montarPayloadPeca(plano);
     const escopo = await cartao.capturarEscopoAtividade();
+    const toolCallId = await identificarChamadaAtividade('peca', pedido, payload.toolCallId, payload.paramsHash);
+    const specPublicacao = payload.activityId ? {...payload.spec, activityId: payload.activityId} : payload.spec;
     const publicado = await cartao.publicarAtividadeDaPonte({
-      scopeRef: escopo.scopeRef, spec: payload.spec, toolCallId: payload.toolCallId,
+      scopeRef: escopo.scopeRef, spec: specPublicacao, toolCallId,
     });
     return {
       published: true, id: publicado.id, version: publicado.version,
@@ -30852,9 +31200,9 @@ async function inspecionarPecaExecutor12(definicao, entradas) {
   };
 }
 
-/** `checkPiece` no executor: inspeciona e recusa com os bloqueantes juntos. @param {any} definicao @returns {Promise<number>} */
-async function verificarPecaExecutor12(definicao) {
-  const resultado = await inspecionarPecaExecutor12(definicao, {});
+/** `checkPiece` no executor: inspeciona com as entradas da revisão e recusa com os bloqueantes juntos. @param {any} definicao @param {Record<string, string>} [entradas] */
+async function verificarPecaExecutor12(definicao, entradas = {}) {
+  const resultado = await inspecionarPecaExecutor12(definicao, entradas);
   if (resultado.bloqueante) {
     const motivos = resultado.avisos.filter((aviso) => aviso.bloqueante).map((aviso) => aviso.texto).join('; ');
     throw new Error(mensagemErroPeca(idiomaPeca12(), 'pieceBlocked', {reasons: motivos}));
@@ -30986,9 +31334,10 @@ function obterCartaoB7() {
     montarCorpoPeca: (peca) => obterPeca12().montarCorpoPeca(peca),
     cssRoteiroPeca: () => obterPeca12().cssRoteiro(),
     idiomaAtividade: () => idiomaPeca12(),
-    /* Os passos do `publish` fiel (`desk/activity-host.cjs:107-111,369`):
-       validação da peça e medição do quadro sob o escopo de atividade. */
-    checkPiece: (spec) => verificarPecaExecutor12(spec.peca),
+    /* Os passos do `publish` fiel (`desk/activity-host.cjs:107-111`):
+       validação da peça (com as entradas da revisão, `:125-127`) e medição
+       do quadro sob o escopo de atividade. */
+    checkPiece: (spec, entradas) => verificarPecaExecutor12(spec.peca, entradas || {}),
     measure: (spec) => medirPublicacaoAtividade(spec),
   });
   cartaoB7.registrar(registrarReal, () => {});
