@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-R6EZBTz66qoVfhQ57+ZLrOgSozdrHeNIQv0y262WipU=' 'wasm-unsafe-eval' 'sha256-R6EZBTz66qoVfhQ57+ZLrOgSozdrHeNIQv0y262WipU=' 'sha256-R6EZBTz66qoVfhQ57+ZLrOgSozdrHeNIQv0y262WipU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-O2sJEYkYPIPVy2116B01un/r8bRIwZaDh+9ghjqA5RA=' 'wasm-unsafe-eval' 'sha256-O2sJEYkYPIPVy2116B01un/r8bRIwZaDh+9ghjqA5RA=' 'sha256-O2sJEYkYPIPVy2116B01un/r8bRIwZaDh+9ghjqA5RA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2891,19 +2891,20 @@ function detalheDoErro(raw) {
 /**
  * O `unreachable` fiel do cliente HTTP (`opencode-http.cjs:60-69`): falha de
  * transporte vira erro marcado do catálogo com incerteza — o servidor pode
- * ter recebido.
+ * ter recebido. A classe vem dos campos estruturados da rejeição do Rust
+ * (`code`, `timeout`, `status`), nunca do texto da mensagem recebida.
  * @param {unknown} causa valor bruto da rejeição do invoke
- * @returns {Error & {uncertain: true, notSent: false, code: string, timeout: boolean}}
+ * @returns {Error & {uncertain: true, notSent: false, code: string, timeout: boolean, status?: number}}
  */
 function erroDeTransporteTutor(causa) {
   const bruto = ehObjetoTutorFalha(causa) ? causa : {};
-  const detalhe = textoDoErro(causa) || String(causa ?? '');
-  const tempoEsgotado = String(bruto.name || '') === 'TimeoutError' || /\btimed out\b|\btimeout\b/i.test(detalhe);
+  const tempoEsgotado = bruto.timeout === true || String(bruto.code || '') === 'timeout' || String(bruto.name || '') === 'TimeoutError';
   return Object.assign(Error(MSG_OPENCODE_INALCANCAVEL), {
     uncertain: true,
     notSent: false,
     code: tempoEsgotado ? 'timeout' : String(bruto.code || ''),
     timeout: tempoEsgotado,
+    ...(typeof bruto.status === 'number' ? {status: bruto.status} : {}),
   });
 }
 
@@ -3618,6 +3619,7 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
   /** @type {{reason: string, texto: string, resolver: (texto: string) => void, rejeitar: (erro: Error) => void} | null} */
   let esperaCompactacao = null;
   let compactandoAtivo = false;
+  function compactacaoEmCurso() { return compactandoAtivo || esperaCompactacao !== null; }
   let bloqueado = false;
   let aberto = false;
   let runId = '';
@@ -3901,7 +3903,7 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     if (tipo === 'permission.asked' || tipo === 'permission.updated' || tipo === 'permission.v2.asked') return permissaoPedida(dados);
     if (tipo === 'session.compaction.started') return compactacaoComecou(dados);
     if (tipo === 'session.compaction.delta') {
-      if (esperaCompactacao && typeof dados.text === 'string') esperaCompactacao.texto = dados.text;
+      if (esperaCompactacao && typeof dados.text === 'string') esperaCompactacao.texto += dados.text;
       return;
     }
     if (tipo === 'session.compaction.ended') return compactacaoTerminou(dados);
@@ -3969,12 +3971,12 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
       liquidar({uncertain: true});
     },
     ocupado() { return aberto; },
-    compactando() { return compactandoAtivo || esperaCompactacao !== null; },
-    /** Há espera manual armada (`compactions.current` fiel)? */
-    compactacaoEmEspera() { return esperaCompactacao !== null; },
+    compactando() { return compactacaoEmCurso(); },
+    /** Há compactação em curso ou espera manual armada (`compactions.current` fiel)? */
+    compactacaoEmEspera() { return compactacaoEmCurso(); },
     /** Arma a espera do resumo da compactação manual (o `tracker.begin()`). */
     aguardarCompactacao() {
-      if (esperaCompactacao) return Promise.reject(Object.assign(new Error(MSG_COMPACTACAO_OCUPADA), {notSent: true}));
+      if (compactacaoEmCurso()) return Promise.reject(Object.assign(new Error(MSG_COMPACTACAO_OCUPADA), {notSent: true}));
       return new Promise((resolver, rejeitar) => {
         esperaCompactacao = {reason: 'manual', texto: '', resolver, rejeitar};
       });

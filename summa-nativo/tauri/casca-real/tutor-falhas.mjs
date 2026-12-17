@@ -77,19 +77,20 @@ export function detalheDoErro(raw) {
 /**
  * O `unreachable` fiel do cliente HTTP (`opencode-http.cjs:60-69`): falha de
  * transporte vira erro marcado do catálogo com incerteza — o servidor pode
- * ter recebido.
+ * ter recebido. A classe vem dos campos estruturados da rejeição do Rust
+ * (`code`, `timeout`, `status`), nunca do texto da mensagem recebida.
  * @param {unknown} causa valor bruto da rejeição do invoke
- * @returns {Error & {uncertain: true, notSent: false, code: string, timeout: boolean}}
+ * @returns {Error & {uncertain: true, notSent: false, code: string, timeout: boolean, status?: number}}
  */
 export function erroDeTransporteTutor(causa) {
   const bruto = ehObjetoTutorFalha(causa) ? causa : {};
-  const detalhe = textoDoErro(causa) || String(causa ?? '');
-  const tempoEsgotado = String(bruto.name || '') === 'TimeoutError' || /\btimed out\b|\btimeout\b/i.test(detalhe);
+  const tempoEsgotado = bruto.timeout === true || String(bruto.code || '') === 'timeout' || String(bruto.name || '') === 'TimeoutError';
   return Object.assign(Error(MSG_OPENCODE_INALCANCAVEL), {
     uncertain: true,
     notSent: false,
     code: tempoEsgotado ? 'timeout' : String(bruto.code || ''),
     timeout: tempoEsgotado,
+    ...(typeof bruto.status === 'number' ? {status: bruto.status} : {}),
   });
 }
 

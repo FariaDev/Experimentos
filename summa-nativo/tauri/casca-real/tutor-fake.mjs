@@ -518,6 +518,7 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
   /** @type {{reason: string, texto: string, resolver: (texto: string) => void, rejeitar: (erro: Error) => void} | null} */
   let esperaCompactacao = null;
   let compactandoAtivo = false;
+  function compactacaoEmCurso() { return compactandoAtivo || esperaCompactacao !== null; }
   let bloqueado = false;
   let aberto = false;
   let runId = '';
@@ -801,7 +802,7 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
     if (tipo === 'permission.asked' || tipo === 'permission.updated' || tipo === 'permission.v2.asked') return permissaoPedida(dados);
     if (tipo === 'session.compaction.started') return compactacaoComecou(dados);
     if (tipo === 'session.compaction.delta') {
-      if (esperaCompactacao && typeof dados.text === 'string') esperaCompactacao.texto = dados.text;
+      if (esperaCompactacao && typeof dados.text === 'string') esperaCompactacao.texto += dados.text;
       return;
     }
     if (tipo === 'session.compaction.ended') return compactacaoTerminou(dados);
@@ -869,12 +870,12 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
       liquidar({uncertain: true});
     },
     ocupado() { return aberto; },
-    compactando() { return compactandoAtivo || esperaCompactacao !== null; },
-    /** Há espera manual armada (`compactions.current` fiel)? */
-    compactacaoEmEspera() { return esperaCompactacao !== null; },
+    compactando() { return compactacaoEmCurso(); },
+    /** Há compactação em curso ou espera manual armada (`compactions.current` fiel)? */
+    compactacaoEmEspera() { return compactacaoEmCurso(); },
     /** Arma a espera do resumo da compactação manual (o `tracker.begin()`). */
     aguardarCompactacao() {
-      if (esperaCompactacao) return Promise.reject(Object.assign(new Error(MSG_COMPACTACAO_OCUPADA), {notSent: true}));
+      if (compactacaoEmCurso()) return Promise.reject(Object.assign(new Error(MSG_COMPACTACAO_OCUPADA), {notSent: true}));
       return new Promise((resolver, rejeitar) => {
         esperaCompactacao = {reason: 'manual', texto: '', resolver, rejeitar};
       });
