@@ -177,6 +177,7 @@ function dispararCargaLateral(carga) {
  *   modeloPrincipal: () => string | null, tradutorPrincipalOcupado: () => boolean,
  *   cartao: () => any, definirSessaoCartaoForcada: (sessao: string | null) => void,
  *   recusaRodada?: () => string | null | Promise<string | null>, agora?: () => number, uuid?: () => string,
+ *   criarTradutorLateral?: (opcoes: any) => any,
  *   lerLateralLegado?: () => Promise<{mapping: Record<string, string>, descriptors: Record<string, any>}>}} deps a fiação do shim
  * @returns {Record<string, any>} o host do lateral para o shim montar
  */
@@ -229,6 +230,25 @@ export function criarLateral(deps) {
   const entradas = new Map();
   const sessoesProntas = new Set();
   let idCorrente = '';
+
+  /**
+   * O registro persistido do lateral em `sidechats.json`, a leitura que o
+   * `ensureChannel` fiel faz do descritor nativo (`sidechat-manager.cjs:278-282`,
+   * `conversations.readNativeConversation`): ausente ou ilegível é
+   * `err.sidechat.recordMissing`, nunca um canal novo sobre registro sumido.
+   * @param {string} id
+   * @returns {Promise<any>}
+   */
+  async function registroPersistidoLateral(id) {
+    try {
+      const texto = await deps.invoke('casca_estudo_ler', {nome: NOME_LOJA});
+      const bruto = typeof texto === 'string' && texto ? JSON.parse(texto) : null;
+      const registro = ehObjetoLateral(bruto?.descriptors) ? bruto.descriptors[id] : null;
+      return ehObjetoLateral(registro) && registro.id === id ? registro : null;
+    } catch {
+      return null;
+    }
+  }
 
   async function carregarLoja() {
     if (loja) return loja;
@@ -331,7 +351,8 @@ export function criarLateral(deps) {
 
   /* O tradutor do canal lateral: segunda instância do tradutor do fake, com
      a conversa do evento = o id do lateral corrente (o manager embrulha). */
-  const tradutorLateral = criarTradutorTutor({
+  const criarTradutor = typeof deps.criarTradutorLateral === 'function' ? deps.criarTradutorLateral : criarTradutorTutor;
+  const tradutorLateral = criarTradutor({
     emitir: (pi) => {
       const entrada = entradas.get(idCorrente);
       if (entrada) rotaEvento(entrada, pi);
@@ -478,6 +499,9 @@ export function criarLateral(deps) {
       throw Error('Chat lateral legado somente leitura: abra uma conversa nova para continuar.');
     }
     await carregarLoja();
+    if (!(await registroPersistidoLateral(descritor.id))) {
+      throw Error(mensagemTutor('err.sidechat.recordMissing'));
+    }
     if (!descritor.serverId) {
       if (!loja) throw Error(mensagemTutor('err.sidechat.createFail'));
       loja.counter += 1;
@@ -787,8 +811,11 @@ export function criarLateral(deps) {
     }
     /* runId interno = promptId da entrega (o fio usa o id cunhado
        `msg_…`; o eco do servidor não pode virar a chave interna). */
+    if (!aindaVivo()) {
+      tradutorLateral.recusar();
+      return interrompido(true);
+    }
     tradutorLateral.abrirTurno(promptId);
-    if (!aindaVivo()) return interrompido(true);
     entrada.pendingUser = null;
     const liquidada = entrada.settledTurn?.id === promptId ? entrada.settledTurn : null;
     entrada.settledTurn = null;
@@ -1043,7 +1070,6 @@ export function criarLateral(deps) {
       }
       if (!entrada.channelReady) throw Error(mensagemTutor('err.sidechat.noPending'));
       if (!entrada.pending.has(resposta.id)) throw Error(mensagemTutor('err.sidechat.noDialog'));
-      entrada.pending.delete(resposta.id);
       const decisao = resposta.cancelled === true ? 'reject' : 'once';
       /** @type {any} */
       let retorno = await deps.tutorHttp('POST',
@@ -1055,6 +1081,7 @@ export function criarLateral(deps) {
           {reply: decisao === 'reject' ? 'deny' : 'allow'}).catch(() => null);
       }
       if (!retorno || retorno.status >= 400) throw Error(mensagemTutor('err.dialog.notAccepted'));
+      entrada.pending.delete(resposta.id);
       deps.registrarReal('sidechatRespond', `resposta ${resposta.id} ao canal lateral`);
       return {ok: true};
     },
