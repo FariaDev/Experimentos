@@ -227,8 +227,8 @@ jobs:
         working-directory: summa-nativo/tauri
         shell: bash
         run: |
-          node scripts/comparar-capturas.mjs fixtures-capturas/iguais-a.png fixtures-capturas/iguais-b.png
-          node scripts/comparar-capturas.mjs fixtures-capturas/dif-a.png fixtures-capturas/dif-b.png --heatmap heatmap-fixture.png
+          node scripts/comparar-capturas.mjs fixtures-capturas/iguais-a.png fixtures-capturas/iguais-b.png --estado fixtures-capturas/estado-fixture-ci.json
+          node scripts/comparar-capturas.mjs fixtures-capturas/dif-a.png fixtures-capturas/dif-b.png --heatmap heatmap-fixture.png --estado fixtures-capturas/estado-fixture-ci.json
           node --test tests/comparar-capturas.test.mjs
 
       # B.11 fatia 18: os testes de modelo do tear rodam no Bun (o `tear

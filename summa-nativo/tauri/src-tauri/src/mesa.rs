@@ -353,7 +353,10 @@ pub fn casca_mesa_registro(
                 format!("casca_mesa_registro: recebido pedido de ponte loopback ({e}); esperado porta livre em 127.0.0.1.")
             })?;
             let porta = ouvinte.local_addr().map_err(|e| format!("casca_mesa_registro: porta da ponte ilegível ({e})."))?.port();
-            std::fs::write(&ponte, serde_json::json!({"port": porta, "token": token}).to_string())
+            crate::config::gravar_atomico(
+                std::path::Path::new(&ponte),
+                serde_json::json!({"port": porta, "token": token}).to_string().as_bytes(),
+            )
                 .map_err(|e| format!("casca_mesa_registro: recebido arquivo da ponte {ponte:?} ({e}); esperado escrita na pasta da casca."))?;
             interno.token = token;
             interno.iniciado = true;
@@ -366,10 +369,10 @@ pub fn casca_mesa_registro(
             });
         }
     }
-    std::fs::write(&script, include_str!("mesa-mcp.mjs"))
+    crate::config::gravar_atomico(std::path::Path::new(&script), include_str!("mesa-mcp.mjs").as_bytes())
         .map_err(|e| format!("casca_mesa_registro: recebido script do MCP {script:?} ({e}); esperado escrita na pasta da casca."))?;
     let guias = format!("{dir}/mesa-guias.mjs");
-    std::fs::write(&guias, include_str!("mesa-guias.mjs"))
+    crate::config::gravar_atomico(std::path::Path::new(&guias), include_str!("mesa-guias.mjs").as_bytes())
         .map_err(|e| format!("casca_mesa_registro: recebido guias do MCP {guias:?} ({e}); esperado escrita na pasta da casca."))?;
     let token_ponte = estado.travar()?.token.clone();
     let porta_ponte = std::fs::read_to_string(&ponte)

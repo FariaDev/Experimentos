@@ -259,13 +259,27 @@ function copiarFixtureLivros(raiz, fixture) {
   const origem = fixture && typeof fixture.livros === 'string' ? fixture.livros : '';
   if (!origem || !existsSync(origem)) return;
   const destino = path.join(raiz, 'livros');
+  if (path.resolve(origem) === path.resolve(destino)) return;
   rmSync(destino, {recursive: true, force: true});
   cpSync(origem, destino, {recursive: true});
+}
+function copiarFixtureNotas(pastaCurso, fixture, cursoId) {
+  const origem = fixture && typeof fixture.notas === 'string' ? fixture.notas : '';
+  if (!origem || !existsSync(origem)) return;
+  const destino = path.join(pastaCurso, 'Notas');
+  for (const dir of [path.join(origem, 'Notas'), path.join(origem, cursoId, 'Notas')]) {
+    if (!existsSync(dir)) continue;
+    mkdirSync(destino, {recursive: true});
+    for (const nome of readdirSync(dir)) {
+      if (nome.endsWith('.md')) cpSync(path.join(dir, nome), path.join(destino, nome));
+    }
+  }
 }
 function escreverConfigFiel(raiz, ctx) {
   const pastaCurso = path.resolve(raiz, ctx.pastaCurso);
   mkdirSync(path.join(pastaCurso, 'Notas'), {recursive: true});
   const curso = {id: ctx.cursoId, name: ctx.nomeCurso, path: pastaCurso, folder: pastaCurso, workspaceId: ctx.cursoId,
+    ...(ctx.kindCurso ? {kind: ctx.kindCurso} : {}),
     live: {structure: [{id: 'leitura-1', label: 'Enunciado', type: 'pdf'}]}};
   gravarJson(path.join(raiz, 'config.json'), {vaultPath: ctx.vaultPath ?? raiz, courses: [curso],
     desk: {panels: {[ctx.cursoId]: [{label: 'Enunciado', toggle: 'Formulário'}]}}});
@@ -302,11 +316,11 @@ function montarLadoFiel(raiz, ctx) {
   const pastaCurso = escreverConfigFiel(raiz, ctx);
   const sessao = criarSessaoFiel(raiz, ctx);
   const desk = {courseId: ctx.cursoId, session: sessao, studyPlan: ctx.plano,
-    courseStates: {[ctx.cursoId]: {session: sessao, sessions: [{path: sessao}], studyPlan: ctx.plano, state: {studyPlan: ctx.plano}}},
-    theme: ctx.tema === 'escuro' ? 'dark' : 'light', uiLanguage: ctx.uiLanguage, bounds: ctx.bounds,
+    courseStates: {[ctx.cursoId]: {session: sessao, sessions: [{path: sessao}], studyPlan: ctx.plano, state: {studyPlan: ctx.plano}, ...ctx.extrasCurso}},
+    theme: ctx.tema === 'escuro' ? 'dark' : 'light', ...(ctx.semUiLanguage ? {} : {uiLanguage: ctx.uiLanguage}), bounds: ctx.bounds,
     releaseNotesSeen: ctx.releaseNotesSeen, pdfs: [], ...ctx.extrasDesk};
   gravarJson(path.join(raiz, 'desk.json'), desk);
-  gravarJson(path.join(raiz, 'estado.json'), {theme: desk.theme, uiLanguage: ctx.uiLanguage, bounds: ctx.bounds, releaseNotesSeen: ctx.releaseNotesSeen, ...ctx.extrasEstado});
+  gravarJson(path.join(raiz, 'estado.json'), {theme: desk.theme, ...(ctx.semUiLanguage ? {} : {uiLanguage: ctx.uiLanguage}), bounds: ctx.bounds, releaseNotesSeen: ctx.releaseNotesSeen, ...ctx.extrasEstado});
   return pastaCurso;
 }
 function montarLadoPorte(raiz, ctx) {
@@ -316,12 +330,12 @@ function montarLadoPorte(raiz, ctx) {
   escreverLojas(estudo, ctx);
   if (ctx.tutorSessoes) {
     gravarJson(path.join(estudo, 'tutor-sessoes.json'), {counter: 1, current: 'ses_local_1', selecao: null, resumos: {},
-      sessions: [{id: 'ses_local_1', path: 'tutor/ses_local_1', label: rotuloDe(ctx.instanteMs), preview: '',
+      sessions: [{id: 'ses_local_1', path: 'tutor/ses_local_1', label: ctx.rotuloSessao ?? rotuloDe(ctx.instanteMs), preview: '',
         started: ctx.instanteMs, engine: 'opencode', origin: 'mesa', model: '', instruida: false}]});
   }
   const pastaCurso = escreverConfigPorte(raiz, ctx);
   gravarJson(path.join(raiz, 'estado.json'), {theme: ctx.tema === 'escuro' ? 'dark' : 'light', chatWidth: 390, pdfSplit: 0.5,
-    releaseNotesSeen: ctx.releaseNotesSeen, uiLanguage: ctx.uiLanguage, studyPlan: ctx.plano, ...ctx.extrasEstado});
+    releaseNotesSeen: ctx.releaseNotesSeen, ...(ctx.semUiLanguage ? {} : {uiLanguage: ctx.uiLanguage}), studyPlan: ctx.plano, ...ctx.extrasEstado});
   gravarJson(path.join(raiz, 'janela-limites.json'), ctx.bounds);
   return pastaCurso;
 }
@@ -336,15 +350,16 @@ export function montarEstadoTravado(nome, opcoes = {}) {
   const nomeCurso = opcoes.nomeCurso ?? MARCADOR_PADRAO;
   const ctx = {...preset, tema, cursoId, nomeCurso, vaultPath: opcoes.vaultPath, opencodePath: opcoes.opencodePath,
     pastaCurso: opcoes.pastaCurso ?? (opcoes.lado === 'fiel' ? nomeCurso : cursoId),
-    sessao: opcoes.sessao, criarSessao: opcoes.criarSessao, bounds: opcoes.bounds ?? BOUNDS_PADRAO,
-    uiLanguage: opcoes.uiLanguage ?? 'pt-BR', releaseNotesSeen: opcoes.releaseNotesSeen ?? '1.5.3',
-    extrasDesk: opcoes.extrasDesk ?? {}, extrasEstado: opcoes.extrasEstado ?? {},
+    sessao: opcoes.sessao, criarSessao: opcoes.criarSessao, kindCurso: opcoes.kindCurso, bounds: opcoes.bounds ?? BOUNDS_PADRAO,
+    uiLanguage: opcoes.uiLanguage ?? 'pt-BR', semUiLanguage: opcoes.semUiLanguage === true, rotuloSessao: opcoes.rotuloSessao,
+    releaseNotesSeen: opcoes.releaseNotesSeen ?? '1.5.3',
+    extrasDesk: opcoes.extrasDesk ?? {}, extrasEstado: opcoes.extrasEstado ?? {}, extrasCurso: opcoes.extrasCurso ?? {},
     pdfNotes: opcoes.pdfNotes ?? TEXTO_PDF_NOTES_VAZIO, tutorSessoes: opcoes.tutorSessoes ?? true};
   const raiz = path.resolve(opcoes.raiz);
   mkdirSync(raiz, {recursive: true});
   copiarFixtureLivros(raiz, opcoes.fixture);
-  if (opcoes.lado === 'fiel') montarLadoFiel(raiz, ctx);
-  else montarLadoPorte(raiz, ctx);
+  const pastaCurso = opcoes.lado === 'fiel' ? montarLadoFiel(raiz, ctx) : montarLadoPorte(raiz, ctx);
+  copiarFixtureNotas(pastaCurso, opcoes.fixture, ctx.cursoId);
   const projecao = projetarEstado(opcoes.lado, raiz);
   return {nome, lado: opcoes.lado, raiz, hash: hashEstadoDados(separarCamposDeBoot(projecao).semBoot), arquivos: arquivosSob(raiz), estado: projecao};
 }

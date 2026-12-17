@@ -336,3 +336,47 @@ test('guarda-sementes: MODULO.txt com linha fora do diretório, duplicada ou mal
     assert.match(r.stderr, /arquivo no diretório do módulo fora da lista/);
   });
 });
+
+test('guarda-sementes: MODULO.txt que ganha linha em relação a origin/summa-nativo/fase-1 falha nomeando recebido e formato; remover passa; sem o ref pula', () => {
+  const raiz = mkdtempSync(path.join(tmpdir(), 'guarda-sementes-modulo-git-'));
+  try {
+    git(raiz, ['init', '-q']);
+    git(raiz, ['config', 'user.email', 'guarda@teste.local']);
+    git(raiz, ['config', 'user.name', 'Guarda Teste']);
+    git(raiz, ['config', 'commit.gpgsign', 'false']);
+    git(raiz, ['config', 'core.autocrlf', 'false']);
+    const lista = path.join(raiz, ...MODULO_TXT.split('/'));
+    const nucleo = path.join(raiz, ...NUCLEO_MODULO.split('/'));
+    const novo = path.join(raiz, 'scripts', 'estado-travado', 'presets-novo.mjs');
+    mkdirSync(path.dirname(lista), {recursive: true});
+    mkdirSync(path.dirname(nucleo), {recursive: true});
+    writeFileSync(nucleo, PLANTAR);
+    writeFileSync(lista, `${NUCLEO_MODULO}\n`);
+    writeFileSync(path.join(raiz, 'scripts', 'guarda-sementes-allowlist.json'), JSON.stringify({versao: 1, entradas: []}));
+    writeFileSync(path.join(raiz, REFERENCIA), '');
+    git(raiz, ['add', '.']);
+    git(raiz, ['commit', '-q', '-m', 'base da lista do modulo']);
+    git(raiz, ['update-ref', 'refs/remotes/origin/summa-nativo/fase-1', 'HEAD']);
+
+    writeFileSync(novo, PLANTAR);
+    writeFileSync(lista, `${NUCLEO_MODULO}\nscripts/estado-travado/presets-novo.mjs\n`);
+    const cresceu = rodar(raiz);
+    assert.equal(cresceu.status, 1);
+    assert.match(cresceu.stderr, /MODULO\.txt: lista do módulo ganhou linha "scripts\/estado-travado\/presets-novo\.mjs" em relação a origin\/summa-nativo\/fase-1/);
+    assert.match(cresceu.stderr, /recebido scripts\/estado-travado\/presets-novo\.mjs/);
+    assert.match(cresceu.stderr, /formato scripts\/estado-travado\/<arquivo>/);
+
+    writeFileSync(lista, `${NUCLEO_MODULO}\n`);
+    rmSync(novo);
+    const removeu = rodar(raiz);
+    assert.equal(removeu.status, 0, removeu.stderr);
+
+    git(raiz, ['update-ref', '-d', 'refs/remotes/origin/summa-nativo/fase-1']);
+    writeFileSync(novo, PLANTAR);
+    writeFileSync(lista, `${NUCLEO_MODULO}\nscripts/estado-travado/presets-novo.mjs\n`);
+    const semRef = rodar(raiz);
+    assert.equal(semRef.status, 0, semRef.stderr);
+  } finally {
+    rmSync(raiz, {recursive: true, force: true});
+  }
+});

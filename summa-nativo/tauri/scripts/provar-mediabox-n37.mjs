@@ -23,7 +23,7 @@ import {lancarAppIsolado,
   ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica,
   criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
-import {semearRuntimeMediaboxN37} from './semente-estado-travado.mjs';
+import {INSTANTE_CONGELADO_MS, semearRuntimeMediaboxN37} from './semente-estado-travado.mjs';
 
 const execFileP = promisify(execFile);
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
@@ -97,7 +97,8 @@ async function rodarPorte() {
   mkdirSync(BASE_PORTE, {recursive: true});
   rmSync(APP_PORTE, {recursive: true, force: true});
   cpSync(BUNDLE, APP_PORTE, {recursive: true});
-  semearRuntimeMediaboxN37(RUNTIME, Date.now());
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  semearRuntimeMediaboxN37(RUNTIME, instanteMs);
   conferirSementeSintetica(RUNTIME, 'Cálculo ILucas');
   const iso = criarBaseIsolada('mediabox-n37-porte');
   const paiEscolhido = path.join(BASE_PORTE, 'pai-escolhido');

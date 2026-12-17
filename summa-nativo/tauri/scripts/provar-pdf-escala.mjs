@@ -14,7 +14,7 @@ import {fileURLToPath} from 'node:url';
 
 import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, lancarAppIsolado} from './isolamento-captura.mjs';
 import {analisarMedicao, conferirContraReferencia, paginasDoPdf} from './medir-pdf-material.mjs';
-import {semearRuntimePdfEscala} from './semente-estado-travado.mjs';
+import {INSTANTE_CONGELADO_MS, semearRuntimePdfEscala} from './semente-estado-travado.mjs';
 
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ_PORT = path.dirname(RAIZ_SCRIPTS);
@@ -48,7 +48,8 @@ async function main() {
   const iso = criarBaseIsolada('provar-pdf-escala');
   const runtime = iso.runtimeDir;
   mkdirSync(opcoes.saida, {recursive: true});
-  const dirMateriais = semearRuntimePdfEscala(runtime, Date.now());
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  const dirMateriais = semearRuntimePdfEscala(runtime, instanteMs);
   conferirSementeSintetica(runtime, 'Cálculo ILucas');
   console.log(`[pdf-escala] binario=${opcoes.binario} base=${iso.base}`);
   const filho = lancarAppIsolado(iso, opcoes.binario, [], {

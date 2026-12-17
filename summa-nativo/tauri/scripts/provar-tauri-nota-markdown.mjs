@@ -19,7 +19,7 @@ import {fileURLToPath} from 'node:url';
 import {ErroNomeadoCaptura, dimensoesPng} from './captura-cdp.mjs';
 import {localizarTauriDriver} from './capturar-tauri-webdriver.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
-import {NOTA_MARKDOWN_SEMENTE, semearRuntimeNotaMarkdown} from './semente-estado-travado.mjs';
+import {INSTANTE_CONGELADO_MS, NOTA_MARKDOWN_SEMENTE, semearRuntimeNotaMarkdown} from './semente-estado-travado.mjs';
 
 const MARCADOR_SINTETICO = NOTA_MARKDOWN_SEMENTE.marcador;
 const TITULO_DA_SEMENTE = NOTA_MARKDOWN_SEMENTE.titulo;
@@ -76,7 +76,8 @@ async function esperar(condicao, oQue, ms = 20000) {
 async function principal(argv) {
   const args = analisarArgumentosNota(argv);
   const iso = criarBaseIsolada(`provar-tauri-nota-markdown-${args.tema}`);
-  const notaDaMateria = semearRuntimeNotaMarkdown({raiz: iso.runtimeDir, tema: args.tema, instanteMs: Date.now()});
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  const notaDaMateria = semearRuntimeNotaMarkdown({raiz: iso.runtimeDir, tema: args.tema, instanteMs});
   conferirSementeSintetica(iso.runtimeDir, MARCADOR_SINTETICO);
   mkdirSync(args.saida, {recursive: true});
   const filho = lancarAppIsolado(iso, localizarTauriDriver(null), ['--port', String(args.porta)], {

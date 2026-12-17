@@ -1,0 +1,4384 @@
+{
+  "titulo": "sonda line-height normal",
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+  "devicePixelRatio": 2,
+  "locale": "en-GB",
+  "fontesStatus": "loaded",
+  "fontesCarregadas": [
+    "IBM Plex Sans|400|normal|loaded",
+    "IBM Plex Sans|500|normal|loaded",
+    "IBM Plex Sans|600|normal|loaded",
+    "IBM Plex Mono|400|normal|loaded",
+    "IBM Plex Mono|500|normal|loaded",
+    "STIX Two Text|400 700|normal|loaded",
+    "STIX Two Text|400 700|italic|loaded"
+  ],
+  "celulas": [
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 6,
+      "caixaAltura": 8,
+      "caixaLargura": 60.6094,
+      "computedLineHeight": "normal",
+      "computedFontSize": "6px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 10.452,
+        "subida": 6,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 7,
+      "caixaAltura": 9,
+      "caixaLargura": 70.7188,
+      "computedLineHeight": "normal",
+      "computedFontSize": "7px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 12.194,
+        "subida": 7,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 8,
+      "caixaAltura": 10,
+      "caixaLargura": 80.8125,
+      "computedLineHeight": "normal",
+      "computedFontSize": "8px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 13.936,
+        "subida": 8,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 9,
+      "caixaAltura": 11,
+      "caixaLargura": 90.9219,
+      "computedLineHeight": "normal",
+      "computedFontSize": "9px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 15.678,
+        "subida": 9,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 10,
+      "caixaAltura": 13,
+      "caixaLargura": 101.0156,
+      "computedLineHeight": "normal",
+      "computedFontSize": "10px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 17.42,
+        "subida": 10,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 11,
+      "caixaAltura": 14,
+      "caixaLargura": 111.125,
+      "computedLineHeight": "normal",
+      "computedFontSize": "11px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 19.162,
+        "subida": 11,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 11.5,
+      "caixaAltura": 15,
+      "caixaLargura": 116.1719,
+      "computedLineHeight": "normal",
+      "computedFontSize": "11.5px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 20.033,
+        "subida": 12,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 12,
+      "caixaAltura": 15,
+      "caixaLargura": 121.2188,
+      "computedLineHeight": "normal",
+      "computedFontSize": "12px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 20.904,
+        "subida": 12,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 12.5,
+      "caixaAltura": 16,
+      "caixaLargura": 126.2656,
+      "computedLineHeight": "normal",
+      "computedFontSize": "12.5px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 21.775,
+        "subida": 13,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 13,
+      "caixaAltura": 17,
+      "caixaLargura": 131.3281,
+      "computedLineHeight": "normal",
+      "computedFontSize": "13px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 22.646,
+        "subida": 13,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 13.5,
+      "caixaAltura": 18,
+      "caixaLargura": 136.375,
+      "computedLineHeight": "normal",
+      "computedFontSize": "13.5px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 23.517,
+        "subida": 14,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 14,
+      "caixaAltura": 18,
+      "caixaLargura": 141.4219,
+      "computedLineHeight": "normal",
+      "computedFontSize": "14px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 24.388,
+        "subida": 14,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 14.5,
+      "caixaAltura": 19,
+      "caixaLargura": 146.4688,
+      "computedLineHeight": "normal",
+      "computedFontSize": "14.5px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 25.259,
+        "subida": 15,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 15,
+      "caixaAltura": 19,
+      "caixaLargura": 151.5156,
+      "computedLineHeight": "normal",
+      "computedFontSize": "15px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 26.13,
+        "subida": 15,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 15.5,
+      "caixaAltura": 20,
+      "caixaLargura": 156.5781,
+      "computedLineHeight": "normal",
+      "computedFontSize": "15.5px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 27.001,
+        "subida": 16,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 16,
+      "caixaAltura": 20,
+      "caixaLargura": 161.625,
+      "computedLineHeight": "normal",
+      "computedFontSize": "16px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 27.872,
+        "subida": 16,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 17,
+      "caixaAltura": 22,
+      "caixaLargura": 171.7188,
+      "computedLineHeight": "normal",
+      "computedFontSize": "17px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 29.614,
+        "subida": 17,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 18,
+      "caixaAltura": 23,
+      "caixaLargura": 181.8281,
+      "computedLineHeight": "normal",
+      "computedFontSize": "18px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 31.356,
+        "subida": 18,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 19,
+      "caixaAltura": 24,
+      "caixaLargura": 191.9219,
+      "computedLineHeight": "normal",
+      "computedFontSize": "19px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 33.098,
+        "subida": 19,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 20,
+      "caixaAltura": 25,
+      "caixaLargura": 202.0313,
+      "computedLineHeight": "normal",
+      "computedFontSize": "20px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 34.84,
+        "subida": 20,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 21,
+      "caixaAltura": 28,
+      "caixaLargura": 212.125,
+      "computedLineHeight": "normal",
+      "computedFontSize": "21px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 36.582,
+        "subida": 22,
+        "descida": 6
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 22,
+      "caixaAltura": 29,
+      "caixaLargura": 222.2344,
+      "computedLineHeight": "normal",
+      "computedFontSize": "22px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 38.324,
+        "subida": 23,
+        "descida": 6
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 24,
+      "caixaAltura": 32,
+      "caixaLargura": 242.4375,
+      "computedLineHeight": "normal",
+      "computedFontSize": "24px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 41.808,
+        "subida": 25,
+        "descida": 7
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 26,
+      "caixaAltura": 34,
+      "caixaLargura": 262.6406,
+      "computedLineHeight": "normal",
+      "computedFontSize": "26px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 45.292,
+        "subida": 27,
+        "descida": 7
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 28,
+      "caixaAltura": 37,
+      "caixaLargura": 282.8281,
+      "computedLineHeight": "normal",
+      "computedFontSize": "28px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 48.776,
+        "subida": 29,
+        "descida": 8
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 30,
+      "caixaAltura": 39,
+      "caixaLargura": 303.0313,
+      "computedLineHeight": "normal",
+      "computedFontSize": "30px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 52.26,
+        "subida": 31,
+        "descida": 8
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 32,
+      "caixaAltura": 42,
+      "caixaLargura": 323.2344,
+      "computedLineHeight": "normal",
+      "computedFontSize": "32px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 55.744,
+        "subida": 33,
+        "descida": 9
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 6,
+      "caixaAltura": 8,
+      "caixaLargura": 61.4844,
+      "computedLineHeight": "normal",
+      "computedFontSize": "6px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 10.686,
+        "subida": 6,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 7,
+      "caixaAltura": 9,
+      "caixaLargura": 71.7344,
+      "computedLineHeight": "normal",
+      "computedFontSize": "7px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 12.467,
+        "subida": 7,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 8,
+      "caixaAltura": 10,
+      "caixaLargura": 81.9688,
+      "computedLineHeight": "normal",
+      "computedFontSize": "8px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 14.248,
+        "subida": 8,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 9,
+      "caixaAltura": 11,
+      "caixaLargura": 92.2188,
+      "computedLineHeight": "normal",
+      "computedFontSize": "9px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 16.029,
+        "subida": 9,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 10,
+      "caixaAltura": 13,
+      "caixaLargura": 102.4688,
+      "computedLineHeight": "normal",
+      "computedFontSize": "10px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 17.81,
+        "subida": 10,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 11,
+      "caixaAltura": 14,
+      "caixaLargura": 112.7188,
+      "computedLineHeight": "normal",
+      "computedFontSize": "11px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 19.591,
+        "subida": 11,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 11.5,
+      "caixaAltura": 15,
+      "caixaLargura": 117.8438,
+      "computedLineHeight": "normal",
+      "computedFontSize": "11.5px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 20.4815,
+        "subida": 12,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 12,
+      "caixaAltura": 15,
+      "caixaLargura": 122.9531,
+      "computedLineHeight": "normal",
+      "computedFontSize": "12px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 21.372,
+        "subida": 12,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 12.5,
+      "caixaAltura": 16,
+      "caixaLargura": 128.0781,
+      "computedLineHeight": "normal",
+      "computedFontSize": "12.5px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 22.2625,
+        "subida": 13,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 13,
+      "caixaAltura": 17,
+      "caixaLargura": 133.2031,
+      "computedLineHeight": "normal",
+      "computedFontSize": "13px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 23.153,
+        "subida": 13,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 13.5,
+      "caixaAltura": 18,
+      "caixaLargura": 138.3281,
+      "computedLineHeight": "normal",
+      "computedFontSize": "13.5px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 24.0435,
+        "subida": 14,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 14,
+      "caixaAltura": 18,
+      "caixaLargura": 143.4531,
+      "computedLineHeight": "normal",
+      "computedFontSize": "14px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 24.934,
+        "subida": 14,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 14.5,
+      "caixaAltura": 19,
+      "caixaLargura": 148.5781,
+      "computedLineHeight": "normal",
+      "computedFontSize": "14.5px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 25.8245,
+        "subida": 15,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 15,
+      "caixaAltura": 19,
+      "caixaLargura": 153.7031,
+      "computedLineHeight": "normal",
+      "computedFontSize": "15px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 26.715,
+        "subida": 15,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 15.5,
+      "caixaAltura": 20,
+      "caixaLargura": 158.8281,
+      "computedLineHeight": "normal",
+      "computedFontSize": "15.5px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 27.6055,
+        "subida": 16,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 16,
+      "caixaAltura": 20,
+      "caixaLargura": 163.9375,
+      "computedLineHeight": "normal",
+      "computedFontSize": "16px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 28.496,
+        "subida": 16,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 17,
+      "caixaAltura": 22,
+      "caixaLargura": 174.1875,
+      "computedLineHeight": "normal",
+      "computedFontSize": "17px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 30.277,
+        "subida": 17,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 18,
+      "caixaAltura": 23,
+      "caixaLargura": 184.4375,
+      "computedLineHeight": "normal",
+      "computedFontSize": "18px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 32.058,
+        "subida": 18,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 19,
+      "caixaAltura": 24,
+      "caixaLargura": 194.6875,
+      "computedLineHeight": "normal",
+      "computedFontSize": "19px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 33.839,
+        "subida": 19,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 20,
+      "caixaAltura": 25,
+      "caixaLargura": 204.9219,
+      "computedLineHeight": "normal",
+      "computedFontSize": "20px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 35.62,
+        "subida": 20,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 21,
+      "caixaAltura": 28,
+      "caixaLargura": 215.1719,
+      "computedLineHeight": "normal",
+      "computedFontSize": "21px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 37.401,
+        "subida": 22,
+        "descida": 6
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 22,
+      "caixaAltura": 29,
+      "caixaLargura": 225.4219,
+      "computedLineHeight": "normal",
+      "computedFontSize": "22px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 39.182,
+        "subida": 23,
+        "descida": 6
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 24,
+      "caixaAltura": 32,
+      "caixaLargura": 245.9063,
+      "computedLineHeight": "normal",
+      "computedFontSize": "24px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 42.744,
+        "subida": 25,
+        "descida": 7
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 26,
+      "caixaAltura": 34,
+      "caixaLargura": 266.4063,
+      "computedLineHeight": "normal",
+      "computedFontSize": "26px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 46.306,
+        "subida": 27,
+        "descida": 7
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 28,
+      "caixaAltura": 37,
+      "caixaLargura": 286.8906,
+      "computedLineHeight": "normal",
+      "computedFontSize": "28px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 49.868,
+        "subida": 29,
+        "descida": 8
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 30,
+      "caixaAltura": 39,
+      "caixaLargura": 307.3906,
+      "computedLineHeight": "normal",
+      "computedFontSize": "30px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 53.43,
+        "subida": 31,
+        "descida": 8
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 32,
+      "caixaAltura": 42,
+      "caixaLargura": 327.875,
+      "computedLineHeight": "normal",
+      "computedFontSize": "32px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 56.992,
+        "subida": 33,
+        "descida": 9
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 6,
+      "caixaAltura": 8,
+      "caixaLargura": 62.0781,
+      "computedLineHeight": "normal",
+      "computedFontSize": "6px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 10.848,
+        "subida": 6,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 7,
+      "caixaAltura": 9,
+      "caixaLargura": 72.4219,
+      "computedLineHeight": "normal",
+      "computedFontSize": "7px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 12.656,
+        "subida": 7,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 8,
+      "caixaAltura": 10,
+      "caixaLargura": 82.7656,
+      "computedLineHeight": "normal",
+      "computedFontSize": "8px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 14.464,
+        "subida": 8,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 9,
+      "caixaAltura": 11,
+      "caixaLargura": 93.1094,
+      "computedLineHeight": "normal",
+      "computedFontSize": "9px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 16.272,
+        "subida": 9,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 10,
+      "caixaAltura": 13,
+      "caixaLargura": 103.4531,
+      "computedLineHeight": "normal",
+      "computedFontSize": "10px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 18.08,
+        "subida": 10,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 11,
+      "caixaAltura": 14,
+      "caixaLargura": 113.7969,
+      "computedLineHeight": "normal",
+      "computedFontSize": "11px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 19.888,
+        "subida": 11,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 11.5,
+      "caixaAltura": 15,
+      "caixaLargura": 118.9688,
+      "computedLineHeight": "normal",
+      "computedFontSize": "11.5px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 20.792,
+        "subida": 12,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 12,
+      "caixaAltura": 15,
+      "caixaLargura": 124.1406,
+      "computedLineHeight": "normal",
+      "computedFontSize": "12px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 21.696,
+        "subida": 12,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 12.5,
+      "caixaAltura": 16,
+      "caixaLargura": 129.3125,
+      "computedLineHeight": "normal",
+      "computedFontSize": "12.5px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 22.6,
+        "subida": 13,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 13,
+      "caixaAltura": 17,
+      "caixaLargura": 134.5,
+      "computedLineHeight": "normal",
+      "computedFontSize": "13px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 23.504,
+        "subida": 13,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 13.5,
+      "caixaAltura": 18,
+      "caixaLargura": 139.6719,
+      "computedLineHeight": "normal",
+      "computedFontSize": "13.5px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 24.408,
+        "subida": 14,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 14,
+      "caixaAltura": 18,
+      "caixaLargura": 144.8438,
+      "computedLineHeight": "normal",
+      "computedFontSize": "14px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 25.312,
+        "subida": 14,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 14.5,
+      "caixaAltura": 19,
+      "caixaLargura": 150.0156,
+      "computedLineHeight": "normal",
+      "computedFontSize": "14.5px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 26.216,
+        "subida": 15,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 15,
+      "caixaAltura": 19,
+      "caixaLargura": 155.1875,
+      "computedLineHeight": "normal",
+      "computedFontSize": "15px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 27.12,
+        "subida": 15,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 15.5,
+      "caixaAltura": 20,
+      "caixaLargura": 160.3594,
+      "computedLineHeight": "normal",
+      "computedFontSize": "15.5px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 28.024,
+        "subida": 16,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 16,
+      "caixaAltura": 20,
+      "caixaLargura": 165.5313,
+      "computedLineHeight": "normal",
+      "computedFontSize": "16px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 28.928,
+        "subida": 16,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 17,
+      "caixaAltura": 22,
+      "caixaLargura": 175.875,
+      "computedLineHeight": "normal",
+      "computedFontSize": "17px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 30.736,
+        "subida": 17,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 18,
+      "caixaAltura": 23,
+      "caixaLargura": 186.2188,
+      "computedLineHeight": "normal",
+      "computedFontSize": "18px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 32.544,
+        "subida": 18,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 19,
+      "caixaAltura": 24,
+      "caixaLargura": 196.5625,
+      "computedLineHeight": "normal",
+      "computedFontSize": "19px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 34.352,
+        "subida": 19,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 20,
+      "caixaAltura": 25,
+      "caixaLargura": 206.9063,
+      "computedLineHeight": "normal",
+      "computedFontSize": "20px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 36.16,
+        "subida": 20,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 21,
+      "caixaAltura": 28,
+      "caixaLargura": 217.25,
+      "computedLineHeight": "normal",
+      "computedFontSize": "21px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 37.968,
+        "subida": 22,
+        "descida": 6
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 22,
+      "caixaAltura": 29,
+      "caixaLargura": 227.5938,
+      "computedLineHeight": "normal",
+      "computedFontSize": "22px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 39.776,
+        "subida": 23,
+        "descida": 6
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 24,
+      "caixaAltura": 32,
+      "caixaLargura": 248.2813,
+      "computedLineHeight": "normal",
+      "computedFontSize": "24px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 43.392,
+        "subida": 25,
+        "descida": 7
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 26,
+      "caixaAltura": 34,
+      "caixaLargura": 268.9844,
+      "computedLineHeight": "normal",
+      "computedFontSize": "26px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 47.008,
+        "subida": 27,
+        "descida": 7
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 28,
+      "caixaAltura": 37,
+      "caixaLargura": 289.6719,
+      "computedLineHeight": "normal",
+      "computedFontSize": "28px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 50.624,
+        "subida": 29,
+        "descida": 8
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 30,
+      "caixaAltura": 39,
+      "caixaLargura": 310.3594,
+      "computedLineHeight": "normal",
+      "computedFontSize": "30px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 54.24,
+        "subida": 31,
+        "descida": 8
+      }
+    },
+    {
+      "familia": "sans",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 32,
+      "caixaAltura": 42,
+      "caixaLargura": 331.0469,
+      "computedLineHeight": "normal",
+      "computedFontSize": "32px",
+      "computedFontFamily": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+      "canvas": {
+        "largura": 57.856,
+        "subida": 33,
+        "descida": 9
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 6,
+      "caixaAltura": 8,
+      "caixaLargura": 68.4063,
+      "computedLineHeight": "normal",
+      "computedFontSize": "6px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 10.8,
+        "subida": 6,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 7,
+      "caixaAltura": 9,
+      "caixaLargura": 79.8125,
+      "computedLineHeight": "normal",
+      "computedFontSize": "7px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 12.6,
+        "subida": 7,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 8,
+      "caixaAltura": 10,
+      "caixaLargura": 91.2031,
+      "computedLineHeight": "normal",
+      "computedFontSize": "8px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 14.4,
+        "subida": 8,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 9,
+      "caixaAltura": 11,
+      "caixaLargura": 102.6094,
+      "computedLineHeight": "normal",
+      "computedFontSize": "9px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 16.2,
+        "subida": 9,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 10,
+      "caixaAltura": 13,
+      "caixaLargura": 114,
+      "computedLineHeight": "normal",
+      "computedFontSize": "10px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 18,
+        "subida": 10,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 11,
+      "caixaAltura": 14,
+      "caixaLargura": 125.4063,
+      "computedLineHeight": "normal",
+      "computedFontSize": "11px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 19.8,
+        "subida": 11,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 11.5,
+      "caixaAltura": 15,
+      "caixaLargura": 131.1094,
+      "computedLineHeight": "normal",
+      "computedFontSize": "11.5px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 20.7,
+        "subida": 12,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 12,
+      "caixaAltura": 15,
+      "caixaLargura": 136.8125,
+      "computedLineHeight": "normal",
+      "computedFontSize": "12px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 21.6,
+        "subida": 12,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 12.5,
+      "caixaAltura": 16,
+      "caixaLargura": 142.5,
+      "computedLineHeight": "normal",
+      "computedFontSize": "12.5px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 22.5,
+        "subida": 13,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 13,
+      "caixaAltura": 17,
+      "caixaLargura": 148.2031,
+      "computedLineHeight": "normal",
+      "computedFontSize": "13px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 23.4,
+        "subida": 13,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 13.5,
+      "caixaAltura": 18,
+      "caixaLargura": 153.9063,
+      "computedLineHeight": "normal",
+      "computedFontSize": "13.5px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 24.3,
+        "subida": 14,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 14,
+      "caixaAltura": 18,
+      "caixaLargura": 159.6094,
+      "computedLineHeight": "normal",
+      "computedFontSize": "14px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 25.2,
+        "subida": 14,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 14.5,
+      "caixaAltura": 19,
+      "caixaLargura": 165.3125,
+      "computedLineHeight": "normal",
+      "computedFontSize": "14.5px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 26.1,
+        "subida": 15,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 15,
+      "caixaAltura": 19,
+      "caixaLargura": 171,
+      "computedLineHeight": "normal",
+      "computedFontSize": "15px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 27,
+        "subida": 15,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 15.5,
+      "caixaAltura": 20,
+      "caixaLargura": 176.7031,
+      "computedLineHeight": "normal",
+      "computedFontSize": "15.5px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 27.9,
+        "subida": 16,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 16,
+      "caixaAltura": 20,
+      "caixaLargura": 182.4063,
+      "computedLineHeight": "normal",
+      "computedFontSize": "16px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 28.8,
+        "subida": 16,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 17,
+      "caixaAltura": 22,
+      "caixaLargura": 193.8125,
+      "computedLineHeight": "normal",
+      "computedFontSize": "17px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 30.6,
+        "subida": 17,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 18,
+      "caixaAltura": 23,
+      "caixaLargura": 205.2031,
+      "computedLineHeight": "normal",
+      "computedFontSize": "18px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 32.4,
+        "subida": 18,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 19,
+      "caixaAltura": 24,
+      "caixaLargura": 216.6094,
+      "computedLineHeight": "normal",
+      "computedFontSize": "19px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 34.2,
+        "subida": 19,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 20,
+      "caixaAltura": 25,
+      "caixaLargura": 228,
+      "computedLineHeight": "normal",
+      "computedFontSize": "20px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 36,
+        "subida": 20,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 21,
+      "caixaAltura": 28,
+      "caixaLargura": 239.4063,
+      "computedLineHeight": "normal",
+      "computedFontSize": "21px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 37.8,
+        "subida": 22,
+        "descida": 6
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 22,
+      "caixaAltura": 29,
+      "caixaLargura": 250.8125,
+      "computedLineHeight": "normal",
+      "computedFontSize": "22px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 39.6,
+        "subida": 23,
+        "descida": 6
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 24,
+      "caixaAltura": 32,
+      "caixaLargura": 273.6094,
+      "computedLineHeight": "normal",
+      "computedFontSize": "24px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 43.2,
+        "subida": 25,
+        "descida": 7
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 26,
+      "caixaAltura": 34,
+      "caixaLargura": 296.4063,
+      "computedLineHeight": "normal",
+      "computedFontSize": "26px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 46.8,
+        "subida": 27,
+        "descida": 7
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 28,
+      "caixaAltura": 37,
+      "caixaLargura": 319.2031,
+      "computedLineHeight": "normal",
+      "computedFontSize": "28px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 50.4,
+        "subida": 29,
+        "descida": 8
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 30,
+      "caixaAltura": 39,
+      "caixaLargura": 342,
+      "computedLineHeight": "normal",
+      "computedFontSize": "30px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 54,
+        "subida": 31,
+        "descida": 8
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 32,
+      "caixaAltura": 42,
+      "caixaLargura": 364.8125,
+      "computedLineHeight": "normal",
+      "computedFontSize": "32px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 57.6,
+        "subida": 33,
+        "descida": 9
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 6,
+      "caixaAltura": 8,
+      "caixaLargura": 68.4063,
+      "computedLineHeight": "normal",
+      "computedFontSize": "6px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 10.8,
+        "subida": 6,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 7,
+      "caixaAltura": 9,
+      "caixaLargura": 79.8125,
+      "computedLineHeight": "normal",
+      "computedFontSize": "7px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 12.6,
+        "subida": 7,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 8,
+      "caixaAltura": 10,
+      "caixaLargura": 91.2031,
+      "computedLineHeight": "normal",
+      "computedFontSize": "8px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 14.4,
+        "subida": 8,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 9,
+      "caixaAltura": 11,
+      "caixaLargura": 102.6094,
+      "computedLineHeight": "normal",
+      "computedFontSize": "9px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 16.2,
+        "subida": 9,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 10,
+      "caixaAltura": 13,
+      "caixaLargura": 114,
+      "computedLineHeight": "normal",
+      "computedFontSize": "10px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 18,
+        "subida": 10,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 11,
+      "caixaAltura": 14,
+      "caixaLargura": 125.4063,
+      "computedLineHeight": "normal",
+      "computedFontSize": "11px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 19.8,
+        "subida": 11,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 11.5,
+      "caixaAltura": 15,
+      "caixaLargura": 131.1094,
+      "computedLineHeight": "normal",
+      "computedFontSize": "11.5px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 20.7,
+        "subida": 12,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 12,
+      "caixaAltura": 15,
+      "caixaLargura": 136.8125,
+      "computedLineHeight": "normal",
+      "computedFontSize": "12px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 21.6,
+        "subida": 12,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 12.5,
+      "caixaAltura": 16,
+      "caixaLargura": 142.5,
+      "computedLineHeight": "normal",
+      "computedFontSize": "12.5px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 22.5,
+        "subida": 13,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 13,
+      "caixaAltura": 17,
+      "caixaLargura": 148.2031,
+      "computedLineHeight": "normal",
+      "computedFontSize": "13px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 23.4,
+        "subida": 13,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 13.5,
+      "caixaAltura": 18,
+      "caixaLargura": 153.9063,
+      "computedLineHeight": "normal",
+      "computedFontSize": "13.5px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 24.3,
+        "subida": 14,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 14,
+      "caixaAltura": 18,
+      "caixaLargura": 159.6094,
+      "computedLineHeight": "normal",
+      "computedFontSize": "14px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 25.2,
+        "subida": 14,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 14.5,
+      "caixaAltura": 19,
+      "caixaLargura": 165.3125,
+      "computedLineHeight": "normal",
+      "computedFontSize": "14.5px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 26.1,
+        "subida": 15,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 15,
+      "caixaAltura": 19,
+      "caixaLargura": 171,
+      "computedLineHeight": "normal",
+      "computedFontSize": "15px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 27,
+        "subida": 15,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 15.5,
+      "caixaAltura": 20,
+      "caixaLargura": 176.7031,
+      "computedLineHeight": "normal",
+      "computedFontSize": "15.5px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 27.9,
+        "subida": 16,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 16,
+      "caixaAltura": 20,
+      "caixaLargura": 182.4063,
+      "computedLineHeight": "normal",
+      "computedFontSize": "16px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 28.8,
+        "subida": 16,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 17,
+      "caixaAltura": 22,
+      "caixaLargura": 193.8125,
+      "computedLineHeight": "normal",
+      "computedFontSize": "17px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 30.6,
+        "subida": 17,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 18,
+      "caixaAltura": 23,
+      "caixaLargura": 205.2031,
+      "computedLineHeight": "normal",
+      "computedFontSize": "18px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 32.4,
+        "subida": 18,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 19,
+      "caixaAltura": 24,
+      "caixaLargura": 216.6094,
+      "computedLineHeight": "normal",
+      "computedFontSize": "19px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 34.2,
+        "subida": 19,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 20,
+      "caixaAltura": 25,
+      "caixaLargura": 228,
+      "computedLineHeight": "normal",
+      "computedFontSize": "20px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 36,
+        "subida": 20,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 21,
+      "caixaAltura": 28,
+      "caixaLargura": 239.4063,
+      "computedLineHeight": "normal",
+      "computedFontSize": "21px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 37.8,
+        "subida": 22,
+        "descida": 6
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 22,
+      "caixaAltura": 29,
+      "caixaLargura": 250.8125,
+      "computedLineHeight": "normal",
+      "computedFontSize": "22px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 39.6,
+        "subida": 23,
+        "descida": 6
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 24,
+      "caixaAltura": 32,
+      "caixaLargura": 273.6094,
+      "computedLineHeight": "normal",
+      "computedFontSize": "24px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 43.2,
+        "subida": 25,
+        "descida": 7
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 26,
+      "caixaAltura": 34,
+      "caixaLargura": 296.4063,
+      "computedLineHeight": "normal",
+      "computedFontSize": "26px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 46.8,
+        "subida": 27,
+        "descida": 7
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 28,
+      "caixaAltura": 37,
+      "caixaLargura": 319.2031,
+      "computedLineHeight": "normal",
+      "computedFontSize": "28px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 50.4,
+        "subida": 29,
+        "descida": 8
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 30,
+      "caixaAltura": 39,
+      "caixaLargura": 342,
+      "computedLineHeight": "normal",
+      "computedFontSize": "30px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 54,
+        "subida": 31,
+        "descida": 8
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 32,
+      "caixaAltura": 42,
+      "caixaLargura": 364.8125,
+      "computedLineHeight": "normal",
+      "computedFontSize": "32px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 57.6,
+        "subida": 33,
+        "descida": 9
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 6,
+      "caixaAltura": 8,
+      "caixaLargura": 71.5781,
+      "computedLineHeight": "normal",
+      "computedFontSize": "6px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 11.3,
+        "subida": 6,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 7,
+      "caixaAltura": 9,
+      "caixaLargura": 83.5,
+      "computedLineHeight": "normal",
+      "computedFontSize": "7px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 13.1833,
+        "subida": 7,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 8,
+      "caixaAltura": 10,
+      "caixaLargura": 95.4375,
+      "computedLineHeight": "normal",
+      "computedFontSize": "8px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 15.0667,
+        "subida": 8,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 9,
+      "caixaAltura": 11,
+      "caixaLargura": 107.3594,
+      "computedLineHeight": "normal",
+      "computedFontSize": "9px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 16.95,
+        "subida": 9,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 10,
+      "caixaAltura": 13,
+      "caixaLargura": 119.2813,
+      "computedLineHeight": "normal",
+      "computedFontSize": "10px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 18.8333,
+        "subida": 10,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 11,
+      "caixaAltura": 14,
+      "caixaLargura": 131.2188,
+      "computedLineHeight": "normal",
+      "computedFontSize": "11px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 20.7167,
+        "subida": 11,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 11.5,
+      "caixaAltura": 15,
+      "caixaLargura": 137.1719,
+      "computedLineHeight": "normal",
+      "computedFontSize": "11.5px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 21.6583,
+        "subida": 12,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 12,
+      "caixaAltura": 15,
+      "caixaLargura": 143.1406,
+      "computedLineHeight": "normal",
+      "computedFontSize": "12px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 22.6,
+        "subida": 12,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 12.5,
+      "caixaAltura": 16,
+      "caixaLargura": 149.1094,
+      "computedLineHeight": "normal",
+      "computedFontSize": "12.5px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 23.5417,
+        "subida": 13,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 13,
+      "caixaAltura": 17,
+      "caixaLargura": 155.0625,
+      "computedLineHeight": "normal",
+      "computedFontSize": "13px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 24.4833,
+        "subida": 13,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 13.5,
+      "caixaAltura": 18,
+      "caixaLargura": 161.0313,
+      "computedLineHeight": "normal",
+      "computedFontSize": "13.5px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 25.425,
+        "subida": 14,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 14,
+      "caixaAltura": 18,
+      "caixaLargura": 167,
+      "computedLineHeight": "normal",
+      "computedFontSize": "14px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 26.3667,
+        "subida": 14,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 14.5,
+      "caixaAltura": 19,
+      "caixaLargura": 172.9531,
+      "computedLineHeight": "normal",
+      "computedFontSize": "14.5px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 27.3083,
+        "subida": 15,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 15,
+      "caixaAltura": 19,
+      "caixaLargura": 178.9219,
+      "computedLineHeight": "normal",
+      "computedFontSize": "15px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 28.25,
+        "subida": 15,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 15.5,
+      "caixaAltura": 20,
+      "caixaLargura": 184.8906,
+      "computedLineHeight": "normal",
+      "computedFontSize": "15.5px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 29.1917,
+        "subida": 16,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 16,
+      "caixaAltura": 20,
+      "caixaLargura": 190.8594,
+      "computedLineHeight": "normal",
+      "computedFontSize": "16px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 30.1333,
+        "subida": 16,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 17,
+      "caixaAltura": 22,
+      "caixaLargura": 202.7813,
+      "computedLineHeight": "normal",
+      "computedFontSize": "17px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 32.0167,
+        "subida": 17,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 18,
+      "caixaAltura": 23,
+      "caixaLargura": 214.7031,
+      "computedLineHeight": "normal",
+      "computedFontSize": "18px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 33.9,
+        "subida": 18,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 19,
+      "caixaAltura": 24,
+      "caixaLargura": 226.6406,
+      "computedLineHeight": "normal",
+      "computedFontSize": "19px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 35.7833,
+        "subida": 19,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 20,
+      "caixaAltura": 25,
+      "caixaLargura": 238.5625,
+      "computedLineHeight": "normal",
+      "computedFontSize": "20px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 37.6667,
+        "subida": 20,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 21,
+      "caixaAltura": 28,
+      "caixaLargura": 250.4844,
+      "computedLineHeight": "normal",
+      "computedFontSize": "21px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 39.55,
+        "subida": 22,
+        "descida": 6
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 22,
+      "caixaAltura": 29,
+      "caixaLargura": 262.4219,
+      "computedLineHeight": "normal",
+      "computedFontSize": "22px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 41.4333,
+        "subida": 23,
+        "descida": 6
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 24,
+      "caixaAltura": 32,
+      "caixaLargura": 286.2813,
+      "computedLineHeight": "normal",
+      "computedFontSize": "24px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 45.2,
+        "subida": 25,
+        "descida": 7
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 26,
+      "caixaAltura": 34,
+      "caixaLargura": 310.125,
+      "computedLineHeight": "normal",
+      "computedFontSize": "26px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 48.9667,
+        "subida": 27,
+        "descida": 7
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 28,
+      "caixaAltura": 37,
+      "caixaLargura": 333.9844,
+      "computedLineHeight": "normal",
+      "computedFontSize": "28px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 52.7333,
+        "subida": 29,
+        "descida": 8
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 30,
+      "caixaAltura": 39,
+      "caixaLargura": 357.8438,
+      "computedLineHeight": "normal",
+      "computedFontSize": "30px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 56.5,
+        "subida": 31,
+        "descida": 8
+      }
+    },
+    {
+      "familia": "mono",
+      "peso": 600,
+      "italica": false,
+      "tamanhoPx": 32,
+      "caixaAltura": 42,
+      "caixaLargura": 381.7031,
+      "computedLineHeight": "normal",
+      "computedFontSize": "32px",
+      "computedFontFamily": "IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, Cascadia Mono, Consolas, Liberation Mono, monospace",
+      "canvas": {
+        "largura": 60.2667,
+        "subida": 33,
+        "descida": 9
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 6,
+      "caixaAltura": 8,
+      "caixaLargura": 57.0313,
+      "computedLineHeight": "normal",
+      "computedFontSize": "6px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 10.44,
+        "subida": 5,
+        "descida": 1
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 7,
+      "caixaAltura": 9,
+      "caixaLargura": 66.5313,
+      "computedLineHeight": "normal",
+      "computedFontSize": "7px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 12.18,
+        "subida": 5,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 8,
+      "caixaAltura": 10,
+      "caixaLargura": 76.0313,
+      "computedLineHeight": "normal",
+      "computedFontSize": "8px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 13.92,
+        "subida": 6,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 9,
+      "caixaAltura": 11,
+      "caixaLargura": 85.5313,
+      "computedLineHeight": "normal",
+      "computedFontSize": "9px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 15.66,
+        "subida": 7,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 10,
+      "caixaAltura": 13,
+      "caixaLargura": 95.0313,
+      "computedLineHeight": "normal",
+      "computedFontSize": "10px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 17.4,
+        "subida": 8,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 11,
+      "caixaAltura": 14,
+      "caixaLargura": 104.5469,
+      "computedLineHeight": "normal",
+      "computedFontSize": "11px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 19.14,
+        "subida": 8,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 11.5,
+      "caixaAltura": 15,
+      "caixaLargura": 109.2969,
+      "computedLineHeight": "normal",
+      "computedFontSize": "11.5px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 20.01,
+        "subida": 9,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 12,
+      "caixaAltura": 15,
+      "caixaLargura": 114.0469,
+      "computedLineHeight": "normal",
+      "computedFontSize": "12px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 20.88,
+        "subida": 9,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 12.5,
+      "caixaAltura": 16,
+      "caixaLargura": 118.7969,
+      "computedLineHeight": "normal",
+      "computedFontSize": "12.5px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 21.75,
+        "subida": 10,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 13,
+      "caixaAltura": 16,
+      "caixaLargura": 123.5469,
+      "computedLineHeight": "normal",
+      "computedFontSize": "13px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 22.62,
+        "subida": 10,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 13.5,
+      "caixaAltura": 16,
+      "caixaLargura": 128.2969,
+      "computedLineHeight": "normal",
+      "computedFontSize": "13.5px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 23.49,
+        "subida": 10,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 14,
+      "caixaAltura": 18,
+      "caixaLargura": 133.0469,
+      "computedLineHeight": "normal",
+      "computedFontSize": "14px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 24.36,
+        "subida": 11,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 14.5,
+      "caixaAltura": 18,
+      "caixaLargura": 137.7969,
+      "computedLineHeight": "normal",
+      "computedFontSize": "14.5px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 25.23,
+        "subida": 11,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 15,
+      "caixaAltura": 19,
+      "caixaLargura": 142.5469,
+      "computedLineHeight": "normal",
+      "computedFontSize": "15px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 26.1,
+        "subida": 11,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 15.5,
+      "caixaAltura": 20,
+      "caixaLargura": 147.2969,
+      "computedLineHeight": "normal",
+      "computedFontSize": "15.5px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 26.97,
+        "subida": 12,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 16,
+      "caixaAltura": 20,
+      "caixaLargura": 152.0625,
+      "computedLineHeight": "normal",
+      "computedFontSize": "16px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 27.84,
+        "subida": 12,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 17,
+      "caixaAltura": 21,
+      "caixaLargura": 161.5625,
+      "computedLineHeight": "normal",
+      "computedFontSize": "17px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 29.58,
+        "subida": 13,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 18,
+      "caixaAltura": 23,
+      "caixaLargura": 171.0625,
+      "computedLineHeight": "normal",
+      "computedFontSize": "18px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 31.32,
+        "subida": 14,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 19,
+      "caixaAltura": 24,
+      "caixaLargura": 180.5625,
+      "computedLineHeight": "normal",
+      "computedFontSize": "19px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 33.06,
+        "subida": 14,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 20,
+      "caixaAltura": 25,
+      "caixaLargura": 190.0625,
+      "computedLineHeight": "normal",
+      "computedFontSize": "20px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 34.8,
+        "subida": 15,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 21,
+      "caixaAltura": 26,
+      "caixaLargura": 199.5781,
+      "computedLineHeight": "normal",
+      "computedFontSize": "21px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 36.54,
+        "subida": 16,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 22,
+      "caixaAltura": 28,
+      "caixaLargura": 209.0781,
+      "computedLineHeight": "normal",
+      "computedFontSize": "22px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 38.28,
+        "subida": 17,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 24,
+      "caixaAltura": 30,
+      "caixaLargura": 228.0781,
+      "computedLineHeight": "normal",
+      "computedFontSize": "24px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 41.76,
+        "subida": 18,
+        "descida": 6
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 26,
+      "caixaAltura": 33,
+      "caixaLargura": 247.0781,
+      "computedLineHeight": "normal",
+      "computedFontSize": "26px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 45.24,
+        "subida": 20,
+        "descida": 6
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 28,
+      "caixaAltura": 35,
+      "caixaLargura": 266.0938,
+      "computedLineHeight": "normal",
+      "computedFontSize": "28px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 48.72,
+        "subida": 21,
+        "descida": 7
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 30,
+      "caixaAltura": 38,
+      "caixaLargura": 285.0938,
+      "computedLineHeight": "normal",
+      "computedFontSize": "30px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 52.2,
+        "subida": 23,
+        "descida": 7
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": false,
+      "tamanhoPx": 32,
+      "caixaAltura": 40,
+      "caixaLargura": 304.1094,
+      "computedLineHeight": "normal",
+      "computedFontSize": "32px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 55.68,
+        "subida": 24,
+        "descida": 8
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 6,
+      "caixaAltura": 8,
+      "caixaLargura": 56.2344,
+      "computedLineHeight": "normal",
+      "computedFontSize": "6px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 9.966,
+        "subida": 5,
+        "descida": 1
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 7,
+      "caixaAltura": 9,
+      "caixaLargura": 65.5938,
+      "computedLineHeight": "normal",
+      "computedFontSize": "7px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 11.627,
+        "subida": 5,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 8,
+      "caixaAltura": 10,
+      "caixaLargura": 74.9688,
+      "computedLineHeight": "normal",
+      "computedFontSize": "8px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 13.288,
+        "subida": 6,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 9,
+      "caixaAltura": 11,
+      "caixaLargura": 84.3438,
+      "computedLineHeight": "normal",
+      "computedFontSize": "9px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 14.949,
+        "subida": 7,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 10,
+      "caixaAltura": 13,
+      "caixaLargura": 93.7031,
+      "computedLineHeight": "normal",
+      "computedFontSize": "10px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 16.61,
+        "subida": 8,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 11,
+      "caixaAltura": 14,
+      "caixaLargura": 103.0781,
+      "computedLineHeight": "normal",
+      "computedFontSize": "11px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 18.271,
+        "subida": 8,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 11.5,
+      "caixaAltura": 15,
+      "caixaLargura": 107.7656,
+      "computedLineHeight": "normal",
+      "computedFontSize": "11.5px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 19.1015,
+        "subida": 9,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 12,
+      "caixaAltura": 15,
+      "caixaLargura": 112.4531,
+      "computedLineHeight": "normal",
+      "computedFontSize": "12px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 19.932,
+        "subida": 9,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 12.5,
+      "caixaAltura": 16,
+      "caixaLargura": 117.125,
+      "computedLineHeight": "normal",
+      "computedFontSize": "12.5px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 20.7625,
+        "subida": 10,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 13,
+      "caixaAltura": 16,
+      "caixaLargura": 121.8125,
+      "computedLineHeight": "normal",
+      "computedFontSize": "13px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 21.593,
+        "subida": 10,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 13.5,
+      "caixaAltura": 16,
+      "caixaLargura": 126.5,
+      "computedLineHeight": "normal",
+      "computedFontSize": "13.5px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 22.4235,
+        "subida": 10,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 14,
+      "caixaAltura": 18,
+      "caixaLargura": 131.1875,
+      "computedLineHeight": "normal",
+      "computedFontSize": "14px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 23.254,
+        "subida": 11,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 14.5,
+      "caixaAltura": 18,
+      "caixaLargura": 135.875,
+      "computedLineHeight": "normal",
+      "computedFontSize": "14.5px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 24.0845,
+        "subida": 11,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 15,
+      "caixaAltura": 19,
+      "caixaLargura": 140.5625,
+      "computedLineHeight": "normal",
+      "computedFontSize": "15px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 24.915,
+        "subida": 11,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 15.5,
+      "caixaAltura": 20,
+      "caixaLargura": 145.25,
+      "computedLineHeight": "normal",
+      "computedFontSize": "15.5px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 25.7455,
+        "subida": 12,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 16,
+      "caixaAltura": 20,
+      "caixaLargura": 149.9219,
+      "computedLineHeight": "normal",
+      "computedFontSize": "16px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 26.576,
+        "subida": 12,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 17,
+      "caixaAltura": 21,
+      "caixaLargura": 159.2969,
+      "computedLineHeight": "normal",
+      "computedFontSize": "17px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 28.237,
+        "subida": 13,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 18,
+      "caixaAltura": 23,
+      "caixaLargura": 168.6719,
+      "computedLineHeight": "normal",
+      "computedFontSize": "18px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 29.898,
+        "subida": 14,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 19,
+      "caixaAltura": 24,
+      "caixaLargura": 178.0313,
+      "computedLineHeight": "normal",
+      "computedFontSize": "19px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 31.559,
+        "subida": 14,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 20,
+      "caixaAltura": 25,
+      "caixaLargura": 187.4063,
+      "computedLineHeight": "normal",
+      "computedFontSize": "20px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 33.22,
+        "subida": 15,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 21,
+      "caixaAltura": 26,
+      "caixaLargura": 196.7813,
+      "computedLineHeight": "normal",
+      "computedFontSize": "21px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 34.881,
+        "subida": 16,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 22,
+      "caixaAltura": 28,
+      "caixaLargura": 206.1406,
+      "computedLineHeight": "normal",
+      "computedFontSize": "22px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 36.542,
+        "subida": 17,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 24,
+      "caixaAltura": 30,
+      "caixaLargura": 224.8906,
+      "computedLineHeight": "normal",
+      "computedFontSize": "24px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 39.864,
+        "subida": 18,
+        "descida": 6
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 26,
+      "caixaAltura": 33,
+      "caixaLargura": 243.625,
+      "computedLineHeight": "normal",
+      "computedFontSize": "26px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 43.186,
+        "subida": 20,
+        "descida": 6
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 28,
+      "caixaAltura": 35,
+      "caixaLargura": 262.375,
+      "computedLineHeight": "normal",
+      "computedFontSize": "28px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 46.508,
+        "subida": 21,
+        "descida": 7
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 30,
+      "caixaAltura": 38,
+      "caixaLargura": 281.1094,
+      "computedLineHeight": "normal",
+      "computedFontSize": "30px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 49.83,
+        "subida": 23,
+        "descida": 7
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 400,
+      "italica": true,
+      "tamanhoPx": 32,
+      "caixaAltura": 40,
+      "caixaLargura": 299.8438,
+      "computedLineHeight": "normal",
+      "computedFontSize": "32px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 53.152,
+        "subida": 24,
+        "descida": 8
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 6,
+      "caixaAltura": 8,
+      "caixaLargura": 58.25,
+      "computedLineHeight": "normal",
+      "computedFontSize": "6px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 10.7526,
+        "subida": 5,
+        "descida": 1
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 7,
+      "caixaAltura": 9,
+      "caixaLargura": 67.9688,
+      "computedLineHeight": "normal",
+      "computedFontSize": "7px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 12.5447,
+        "subida": 5,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 8,
+      "caixaAltura": 10,
+      "caixaLargura": 77.6719,
+      "computedLineHeight": "normal",
+      "computedFontSize": "8px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 14.3369,
+        "subida": 6,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 9,
+      "caixaAltura": 11,
+      "caixaLargura": 87.375,
+      "computedLineHeight": "normal",
+      "computedFontSize": "9px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 16.129,
+        "subida": 7,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 10,
+      "caixaAltura": 13,
+      "caixaLargura": 97.0938,
+      "computedLineHeight": "normal",
+      "computedFontSize": "10px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 17.9211,
+        "subida": 8,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 11,
+      "caixaAltura": 14,
+      "caixaLargura": 106.7969,
+      "computedLineHeight": "normal",
+      "computedFontSize": "11px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 19.7132,
+        "subida": 8,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 11.5,
+      "caixaAltura": 15,
+      "caixaLargura": 111.6563,
+      "computedLineHeight": "normal",
+      "computedFontSize": "11.5px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 20.6092,
+        "subida": 9,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 12,
+      "caixaAltura": 15,
+      "caixaLargura": 116.5,
+      "computedLineHeight": "normal",
+      "computedFontSize": "12px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 21.5053,
+        "subida": 9,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 12.5,
+      "caixaAltura": 16,
+      "caixaLargura": 121.3594,
+      "computedLineHeight": "normal",
+      "computedFontSize": "12.5px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 22.4013,
+        "subida": 10,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 13,
+      "caixaAltura": 16,
+      "caixaLargura": 126.2188,
+      "computedLineHeight": "normal",
+      "computedFontSize": "13px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 23.2974,
+        "subida": 10,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 13.5,
+      "caixaAltura": 16,
+      "caixaLargura": 131.0625,
+      "computedLineHeight": "normal",
+      "computedFontSize": "13.5px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 24.1934,
+        "subida": 10,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 14,
+      "caixaAltura": 18,
+      "caixaLargura": 135.9219,
+      "computedLineHeight": "normal",
+      "computedFontSize": "14px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 25.0895,
+        "subida": 11,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 14.5,
+      "caixaAltura": 18,
+      "caixaLargura": 140.7656,
+      "computedLineHeight": "normal",
+      "computedFontSize": "14.5px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 25.9855,
+        "subida": 11,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 15,
+      "caixaAltura": 19,
+      "caixaLargura": 145.625,
+      "computedLineHeight": "normal",
+      "computedFontSize": "15px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 26.8816,
+        "subida": 11,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 15.5,
+      "caixaAltura": 20,
+      "caixaLargura": 150.4844,
+      "computedLineHeight": "normal",
+      "computedFontSize": "15.5px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 27.7776,
+        "subida": 12,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 16,
+      "caixaAltura": 20,
+      "caixaLargura": 155.3281,
+      "computedLineHeight": "normal",
+      "computedFontSize": "16px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 28.6737,
+        "subida": 12,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 17,
+      "caixaAltura": 21,
+      "caixaLargura": 165.0469,
+      "computedLineHeight": "normal",
+      "computedFontSize": "17px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 30.4658,
+        "subida": 13,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 18,
+      "caixaAltura": 23,
+      "caixaLargura": 174.75,
+      "computedLineHeight": "normal",
+      "computedFontSize": "18px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 32.2579,
+        "subida": 14,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 19,
+      "caixaAltura": 24,
+      "caixaLargura": 184.4531,
+      "computedLineHeight": "normal",
+      "computedFontSize": "19px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 34.05,
+        "subida": 14,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 20,
+      "caixaAltura": 25,
+      "caixaLargura": 194.1719,
+      "computedLineHeight": "normal",
+      "computedFontSize": "20px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 35.8421,
+        "subida": 15,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 21,
+      "caixaAltura": 26,
+      "caixaLargura": 203.875,
+      "computedLineHeight": "normal",
+      "computedFontSize": "21px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 37.6342,
+        "subida": 16,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 22,
+      "caixaAltura": 28,
+      "caixaLargura": 213.5781,
+      "computedLineHeight": "normal",
+      "computedFontSize": "22px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 39.4263,
+        "subida": 17,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 24,
+      "caixaAltura": 30,
+      "caixaLargura": 233,
+      "computedLineHeight": "normal",
+      "computedFontSize": "24px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 43.0106,
+        "subida": 18,
+        "descida": 6
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 26,
+      "caixaAltura": 33,
+      "caixaLargura": 252.4219,
+      "computedLineHeight": "normal",
+      "computedFontSize": "26px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 46.5948,
+        "subida": 20,
+        "descida": 6
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 28,
+      "caixaAltura": 35,
+      "caixaLargura": 271.8281,
+      "computedLineHeight": "normal",
+      "computedFontSize": "28px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 50.179,
+        "subida": 21,
+        "descida": 7
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 30,
+      "caixaAltura": 38,
+      "caixaLargura": 291.25,
+      "computedLineHeight": "normal",
+      "computedFontSize": "30px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 53.7632,
+        "subida": 23,
+        "descida": 7
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": false,
+      "tamanhoPx": 32,
+      "caixaAltura": 40,
+      "caixaLargura": 310.6563,
+      "computedLineHeight": "normal",
+      "computedFontSize": "32px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 57.3474,
+        "subida": 24,
+        "descida": 8
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 6,
+      "caixaAltura": 8,
+      "caixaLargura": 57.2969,
+      "computedLineHeight": "normal",
+      "computedFontSize": "6px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 10.2616,
+        "subida": 5,
+        "descida": 1
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 7,
+      "caixaAltura": 9,
+      "caixaLargura": 66.8438,
+      "computedLineHeight": "normal",
+      "computedFontSize": "7px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 11.9718,
+        "subida": 5,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 8,
+      "caixaAltura": 10,
+      "caixaLargura": 76.3906,
+      "computedLineHeight": "normal",
+      "computedFontSize": "8px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 13.6821,
+        "subida": 6,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 9,
+      "caixaAltura": 11,
+      "caixaLargura": 85.9375,
+      "computedLineHeight": "normal",
+      "computedFontSize": "9px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 15.3924,
+        "subida": 7,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 10,
+      "caixaAltura": 13,
+      "caixaLargura": 95.4844,
+      "computedLineHeight": "normal",
+      "computedFontSize": "10px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 17.1026,
+        "subida": 8,
+        "descida": 2
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 11,
+      "caixaAltura": 14,
+      "caixaLargura": 105.0313,
+      "computedLineHeight": "normal",
+      "computedFontSize": "11px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 18.8129,
+        "subida": 8,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 11.5,
+      "caixaAltura": 15,
+      "caixaLargura": 109.7969,
+      "computedLineHeight": "normal",
+      "computedFontSize": "11.5px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 19.668,
+        "subida": 9,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 12,
+      "caixaAltura": 15,
+      "caixaLargura": 114.5781,
+      "computedLineHeight": "normal",
+      "computedFontSize": "12px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 20.5232,
+        "subida": 9,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 12.5,
+      "caixaAltura": 16,
+      "caixaLargura": 119.3438,
+      "computedLineHeight": "normal",
+      "computedFontSize": "12.5px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 21.3783,
+        "subida": 10,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 13,
+      "caixaAltura": 16,
+      "caixaLargura": 124.125,
+      "computedLineHeight": "normal",
+      "computedFontSize": "13px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 22.2334,
+        "subida": 10,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 13.5,
+      "caixaAltura": 16,
+      "caixaLargura": 128.9063,
+      "computedLineHeight": "normal",
+      "computedFontSize": "13.5px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 23.0886,
+        "subida": 10,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 14,
+      "caixaAltura": 18,
+      "caixaLargura": 133.6719,
+      "computedLineHeight": "normal",
+      "computedFontSize": "14px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 23.9437,
+        "subida": 11,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 14.5,
+      "caixaAltura": 18,
+      "caixaLargura": 138.4531,
+      "computedLineHeight": "normal",
+      "computedFontSize": "14.5px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 24.7988,
+        "subida": 11,
+        "descida": 3
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 15,
+      "caixaAltura": 19,
+      "caixaLargura": 143.2188,
+      "computedLineHeight": "normal",
+      "computedFontSize": "15px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 25.654,
+        "subida": 11,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 15.5,
+      "caixaAltura": 20,
+      "caixaLargura": 148,
+      "computedLineHeight": "normal",
+      "computedFontSize": "15.5px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 26.5091,
+        "subida": 12,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 16,
+      "caixaAltura": 20,
+      "caixaLargura": 152.7656,
+      "computedLineHeight": "normal",
+      "computedFontSize": "16px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 27.3642,
+        "subida": 12,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 17,
+      "caixaAltura": 21,
+      "caixaLargura": 162.3125,
+      "computedLineHeight": "normal",
+      "computedFontSize": "17px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 29.0745,
+        "subida": 13,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 18,
+      "caixaAltura": 23,
+      "caixaLargura": 171.8594,
+      "computedLineHeight": "normal",
+      "computedFontSize": "18px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 30.7848,
+        "subida": 14,
+        "descida": 4
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 19,
+      "caixaAltura": 24,
+      "caixaLargura": 181.4063,
+      "computedLineHeight": "normal",
+      "computedFontSize": "19px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 32.495,
+        "subida": 14,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 20,
+      "caixaAltura": 25,
+      "caixaLargura": 190.9531,
+      "computedLineHeight": "normal",
+      "computedFontSize": "20px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 34.2053,
+        "subida": 15,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 21,
+      "caixaAltura": 26,
+      "caixaLargura": 200.5,
+      "computedLineHeight": "normal",
+      "computedFontSize": "21px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 35.9156,
+        "subida": 16,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 22,
+      "caixaAltura": 28,
+      "caixaLargura": 210.0469,
+      "computedLineHeight": "normal",
+      "computedFontSize": "22px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 37.6258,
+        "subida": 17,
+        "descida": 5
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 24,
+      "caixaAltura": 30,
+      "caixaLargura": 229.1406,
+      "computedLineHeight": "normal",
+      "computedFontSize": "24px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 41.0463,
+        "subida": 18,
+        "descida": 6
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 26,
+      "caixaAltura": 33,
+      "caixaLargura": 248.25,
+      "computedLineHeight": "normal",
+      "computedFontSize": "26px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 44.4669,
+        "subida": 20,
+        "descida": 6
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 28,
+      "caixaAltura": 35,
+      "caixaLargura": 267.3438,
+      "computedLineHeight": "normal",
+      "computedFontSize": "28px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 47.8874,
+        "subida": 21,
+        "descida": 7
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 30,
+      "caixaAltura": 38,
+      "caixaLargura": 286.4375,
+      "computedLineHeight": "normal",
+      "computedFontSize": "30px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 51.3079,
+        "subida": 23,
+        "descida": 7
+      }
+    },
+    {
+      "familia": "serif",
+      "peso": 500,
+      "italica": true,
+      "tamanhoPx": 32,
+      "caixaAltura": 40,
+      "caixaLargura": 305.5313,
+      "computedLineHeight": "normal",
+      "computedFontSize": "32px",
+      "computedFontFamily": "STIX Two Text, Iowan Old Style, Charter, Georgia, Times New Roman, serif",
+      "canvas": {
+        "largura": 54.7285,
+        "subida": 24,
+        "descida": 8
+      }
+    }
+  ],
+  "macos": "27.2.1",
+  "webkitBundleVersion": "22625.2.8.11.9",
+  "hashesFontes": [
+    {
+      "arquivo": "IBMPlexSans-Regular.woff2",
+      "fiel": "ba711a3085ff9f27440b6b9c4550cfc47c97bf36591d5da958b975bb3add8c1a",
+      "porte": "ba711a3085ff9f27440b6b9c4550cfc47c97bf36591d5da958b975bb3add8c1a",
+      "iguais": true
+    },
+    {
+      "arquivo": "IBMPlexSans-Medium.woff2",
+      "fiel": "5660f8a658f8bb50dbc005232f885eadffd2bc1c235c4f6fbb63469d1f9cde6d",
+      "porte": "5660f8a658f8bb50dbc005232f885eadffd2bc1c235c4f6fbb63469d1f9cde6d",
+      "iguais": true
+    },
+    {
+      "arquivo": "IBMPlexSans-SemiBold.woff2",
+      "fiel": "f78048030eab62e860efa39a0df79e2e5581bf122eb95b9bc42c0b8a4988d205",
+      "porte": "f78048030eab62e860efa39a0df79e2e5581bf122eb95b9bc42c0b8a4988d205",
+      "iguais": true
+    },
+    {
+      "arquivo": "IBMPlexMono-Regular.woff2",
+      "fiel": "ba204497f16b6d334cee9d1e963a831b73e3a56e1d6300a8489d18df7214b350",
+      "porte": "ba204497f16b6d334cee9d1e963a831b73e3a56e1d6300a8489d18df7214b350",
+      "iguais": true
+    },
+    {
+      "arquivo": "IBMPlexMono-Medium.woff2",
+      "fiel": "33faf307fa6031fb4062276d7320a6d632de890cbb347576fd80cfa01077bc25",
+      "porte": "33faf307fa6031fb4062276d7320a6d632de890cbb347576fd80cfa01077bc25",
+      "iguais": true
+    },
+    {
+      "arquivo": "STIXTwoText.woff2",
+      "fiel": "012f53adcc165f52327612b2a7006421afefe1da18c5f418ac5a8bce9076c393",
+      "porte": "012f53adcc165f52327612b2a7006421afefe1da18c5f418ac5a8bce9076c393",
+      "iguais": true
+    },
+    {
+      "arquivo": "STIXTwoText-Italic.woff2",
+      "fiel": "1fe19705d364e62cc680181a69c6116a5815d82496774a41244ca01cc7dddbf8",
+      "porte": "1fe19705d364e62cc680181a69c6116a5815d82496774a41244ca01cc7dddbf8",
+      "iguais": true
+    }
+  ]
+}
