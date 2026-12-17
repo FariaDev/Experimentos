@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-uHR3diDKK/jj6HGnbHQxsnQVbRFrfgFkfo1lf/mNyAs=' 'wasm-unsafe-eval' 'sha256-uHR3diDKK/jj6HGnbHQxsnQVbRFrfgFkfo1lf/mNyAs=' 'sha256-uHR3diDKK/jj6HGnbHQxsnQVbRFrfgFkfo1lf/mNyAs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-6irbx+U97B6eCLj6Zkhu4dzVKtiNKXWFCrZ8qdMvrsU=' 'wasm-unsafe-eval' 'sha256-6irbx+U97B6eCLj6Zkhu4dzVKtiNKXWFCrZ8qdMvrsU=' 'sha256-6irbx+U97B6eCLj6Zkhu4dzVKtiNKXWFCrZ8qdMvrsU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -31815,9 +31815,31 @@ void (async () => {
     if (config?.debug !== true) return;
     const congelado = await invoke('casca_relogio_prova').catch(() => null);
     if (typeof congelado !== 'number' || congelado <= 0) return;
-    if (!await esperarSonda(() => document.querySelector('#review-tab'), 60000)) return;
+    if (!await esperarSonda(() => document.querySelector('#review-tab') && typeof window.desk?.studyReviewToday === 'function', 60000)) return;
+    /* O Caderno pinta duas vezes ao abrir: primeiro o desenho síncrono com a
+       lista salva (tudo vencendo hoje, selo 0) e, quando `studyReviewToday()`
+       responde, a grade real com o selo de hoje. A 1ª pintura já tem linhas;
+       esperar só por elas lia o estado transitório (CI 50142298833:
+       total=4 hoje=4 selo=0; o run 50129464334 leu o estado assentado
+       4/2/2). Observa a chamada da abertura e só lê depois que ela resolve. */
+    const apiRevisao = window.desk;
+    const revisaoOriginal = apiRevisao.studyReviewToday;
+    let chamadasRevisao = 0;
+    let resolvidasRevisao = 0;
+    apiRevisao.studyReviewToday = async (...args) => {
+      const numero = ++chamadasRevisao;
+      try { return await revisaoOriginal(...args); }
+      finally { if (numero > resolvidasRevisao) resolvidasRevisao = numero; }
+    };
+    const chamadasAntesDoClique = chamadasRevisao;
     document.querySelector('#review-tab')?.click();
-    await esperarSonda(() => document.querySelectorAll('#review-list .review-row').length > 0, 15000);
+    const assentou = await esperarSonda(() => chamadasRevisao > chamadasAntesDoClique
+      && resolvidasRevisao === chamadasRevisao
+      && document.querySelectorAll('#review-list .review-row').length > 0, 15000);
+    if (!assentou) {
+      registrarReal('caderno.boot', 'timeout esperando studyReviewToday assentar o Caderno');
+      return;
+    }
     const linhas = document.querySelectorAll('#review-list .review-row');
     const grupos = document.querySelectorAll('#review-list .review-group');
     const hoje = grupos.length ? grupos[0].querySelectorAll('.review-row').length : 0;

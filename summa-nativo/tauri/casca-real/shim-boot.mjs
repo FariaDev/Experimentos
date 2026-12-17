@@ -8883,9 +8883,31 @@ void (async () => {
     if (config?.debug !== true) return;
     const congelado = await invoke('casca_relogio_prova').catch(() => null);
     if (typeof congelado !== 'number' || congelado <= 0) return;
-    if (!await esperarSonda(() => document.querySelector('#review-tab'), 60000)) return;
+    if (!await esperarSonda(() => document.querySelector('#review-tab') && typeof window.desk?.studyReviewToday === 'function', 60000)) return;
+    /* O Caderno pinta duas vezes ao abrir: primeiro o desenho síncrono com a
+       lista salva (tudo vencendo hoje, selo 0) e, quando `studyReviewToday()`
+       responde, a grade real com o selo de hoje. A 1ª pintura já tem linhas;
+       esperar só por elas lia o estado transitório (CI 50142298833:
+       total=4 hoje=4 selo=0; o run 50129464334 leu o estado assentado
+       4/2/2). Observa a chamada da abertura e só lê depois que ela resolve. */
+    const apiRevisao = window.desk;
+    const revisaoOriginal = apiRevisao.studyReviewToday;
+    let chamadasRevisao = 0;
+    let resolvidasRevisao = 0;
+    apiRevisao.studyReviewToday = async (...args) => {
+      const numero = ++chamadasRevisao;
+      try { return await revisaoOriginal(...args); }
+      finally { if (numero > resolvidasRevisao) resolvidasRevisao = numero; }
+    };
+    const chamadasAntesDoClique = chamadasRevisao;
     document.querySelector('#review-tab')?.click();
-    await esperarSonda(() => document.querySelectorAll('#review-list .review-row').length > 0, 15000);
+    const assentou = await esperarSonda(() => chamadasRevisao > chamadasAntesDoClique
+      && resolvidasRevisao === chamadasRevisao
+      && document.querySelectorAll('#review-list .review-row').length > 0, 15000);
+    if (!assentou) {
+      registrarReal('caderno.boot', 'timeout esperando studyReviewToday assentar o Caderno');
+      return;
+    }
     const linhas = document.querySelectorAll('#review-list .review-row');
     const grupos = document.querySelectorAll('#review-list .review-group');
     const hoje = grupos.length ? grupos[0].querySelectorAll('.review-row').length : 0;
