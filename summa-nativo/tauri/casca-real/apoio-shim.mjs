@@ -1173,9 +1173,17 @@ export function criarMetodosTutor(deps) {
         resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo);
       } catch (erro) {
         tradutorTutor.recusar();
+        if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
         await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, 'uncertain');
-        if (/** @type {any} */ (erro)?.uncertain === true && typeof deps.marcarEntregaIncerta === 'function') await deps.marcarEntregaIncerta();
-        throw erro;
+        /* `tutor-prompt-host.cjs:182` fiel: falha de transporte resolve com a
+           marca do catálogo e incerteza, não rejeita. */
+        const motivo = /** @type {any} */ (erro);
+        if (motivo?.uncertain === true && typeof deps.marcarEntregaIncerta === 'function') await deps.marcarEntregaIncerta();
+        return {
+          sent: false, retryable: motivo?.notSent === true,
+          error: motivo?.message || String(erro), uncertain: motivo?.notSent !== true,
+          ...(fatosPassividade ? {passivity: fatosPassividade} : {}),
+        };
       }
       const item = resposta.payload?.data ?? resposta.payload;
       const aceito = resposta.status === 200 && item && (item.type === 'user' || item.role === 'user');
@@ -1561,11 +1569,17 @@ export function criarMetodosTutor(deps) {
       const serverId = atual?.nativeSessionId || ultimoTurno?.serverId || '';
       if (!serverId) return undefined;
       const decisao = pedido.cancelled === true ? 'reject' : 'once';
+      const aceitaResposta = (/** @type {any} */ resposta) => Boolean(resposta && resposta.status < 400);
       let resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {decision: decisao}).catch(() => null);
-      if (resposta && resposta.status >= 400) {
+      if (resposta && !aceitaResposta(resposta)) {
         resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {reply: decisao === 'reject' ? 'deny' : 'allow'}).catch(() => null);
       }
-      return {ok: Boolean(resposta && resposta.status < 400)};
+      /* `tutor-session-ipc.cjs:185` fiel: resposta não aceita no motor nativo
+         recusa com a chave do catálogo (`err.dialog.notAccepted`). */
+      if (classificarRespostaHttp(aceitaResposta(resposta), resposta?.status) !== 'aceita') {
+        throw Error(mensagemTutor('err.dialog.notAccepted'));
+      }
+      return {ok: true};
     },
     retryLastTurn: () => contandoEnvio(async () => {
       if (!tutorLigado()) return stubNomeado('retryLastTurn')();

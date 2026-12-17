@@ -1,0 +1,156 @@
+// @ts-check
+/* Diálogo do tutor principal e falha de transporte no prompt como a fiel:
+   - `desk.respond` recusado pelo servidor rejeita com `err.dialog.notAccepted`
+     marcado pelo catálogo (`tutor-session-ipc.cjs:177-188`, em especial :185;
+     `pt-BR.json:756` / `en.json:756`; renderer `chat-dialogs.mjs:14` só loga);
+   - falha de transporte no `prompt` principal RESOLVE `{sent:false,
+     retryable:false, uncertain:true, error}` com `err.opencode.unreachable`
+     marcado e marca a entrega como incerta (`tutor-prompt-host.cjs:167-183`,
+     em especial :182; `opencode-http.cjs:60-69`; `opencode-delivery.cjs:99-106`). */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
+import {createI18n, message, parseMessage} from '../casca-real/src/i18n.mjs';
+
+const catalogo = (/** @type {string} */ idioma) => JSON.parse(
+  fs.readFileSync(new URL(`../casca-real/src/locales/${idioma}.json`, import.meta.url), 'utf8'),
+);
+const i18n = createI18n({catalogs: {'pt-BR': catalogo('pt-BR'), en: catalogo('en')}});
+const texto = (/** @type {'pt-BR' | 'en'} */ idioma, /** @type {string} */ mensagem) => {
+  i18n.setLanguage(idioma);
+  return i18n.text(mensagem);
+};
+
+const MODELOS = [
+  {id: 'deepseek-v4.1-flash-free', providerID: 'opencode', name: 'DeepSeek', capabilities: {input: ['text']}, variants: [], cost: [{input: 0, output: 0}], limit: {context: 200000}},
+];
+
+globalThis.window = globalThis;
+globalThis.__summaB7 = {ajudantes, nucleos};
+globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
+
+/** @type {{estudo: Map<string, string>, eventos: Map<string, (carga: any) => void>, http: any[], logs: string[], responder: (args: any) => any, promptar: (args: any) => any}} */
+let cena;
+
+function aceitarPrompt(/** @type {any} */ args) {
+  const corpo = args?.corpo ? JSON.parse(args.corpo) : {};
+  return {status: 200, payload: {data: {type: 'user', id: corpo.id || 'msg_u'}}};
+}
+
+globalThis.__TAURI_INTERNALS__ = {
+  invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
+    if (comando === 'casca_config') {
+      return {dir: '/tmp/casca-teste-dialogo-transporte-fiel', estadoJson: null, pdf: null, medir: false, tutorFake: true, tutorBinario: '/fake/opencode'};
+    }
+    if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
+    if (comando === 'casca_tutor_sse_abrir') return null;
+    if (comando === 'casca_tutor_parar') return null;
+    if (comando === 'casca_gravar_estado') { cena.estadoJson = String(args?.estadoJson ?? '{}'); return null; }
+    if (comando === 'casca_conversa_ler') return cena.conversas.get(String(args.nome || '')) ?? null;
+    if (comando === 'casca_conversa_gravar') {
+      const nome = String(args.nome || '');
+      cena.conversas.set(nome, String(args.texto || ''));
+      return `/tmp/casca-teste-dialogo-transporte-fiel/conversations/${nome}`;
+    }
+    if (comando === 'casca_conversa_turno_remover') return cena.conversas.delete(`${String(args.nome || '')}.turn`);
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-dialogo-transporte-fiel/runtime/opencode-workspaces/${args.id}`;
+    if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
+    if (comando === 'casca_estudo_ler') return cena.estudo.get(args.nome) ?? null;
+    if (comando === 'casca_estudo_gravar') { cena.estudo.set(args.nome, args.texto); return null; }
+    if (comando === 'casca_lateral_listar' || comando === 'casca_lateral_antiga_ler') return [];
+    if (comando === 'casca_lateral_ler') return null;
+    if (comando === 'registrar_log') { cena.logs.push(String(args?.mensagem ?? '')); return null; }
+    if (comando === 'casca_zen_ao_vivo') return [];
+    if (comando === 'casca_tutor_http') {
+      const {metodo, rota} = args;
+      cena.http.push(args);
+      if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: 'ses_dialogo'}}};
+      if (metodo === 'GET' && rota === '/api/model') return {status: 200, payload: {data: MODELOS}};
+      if (metodo === 'GET' && rota === '/api/model/default') return {status: 200, payload: {data: {providerID: 'opencode', id: 'deepseek-v4.1-flash-free'}}};
+      if (metodo === 'GET' && rota.includes('/message')) return {status: 200, payload: {data: []}};
+      if (metodo === 'PUT' && rota.startsWith('/api/experimental/')) return {status: 204, payload: null};
+      if (metodo === 'GET' && rota.startsWith('/api/mcp')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};
+      if (metodo === 'POST' && rota.includes('/permission/') && rota.endsWith('/reply')) return cena.responder(args);
+      if (metodo === 'POST' && rota.endsWith('/prompt')) return cena.promptar(args);
+      return {status: 404, payload: null};
+    }
+    return undefined;
+  },
+};
+
+/** @param {string} sufixo */
+async function carregarApp(sufixo) {
+  cena = {
+    estudo: new Map(), conversas: new Map(), estadoJson: null, eventos: new Map(), http: [], logs: [],
+    responder: () => ({status: 204, payload: null}),
+    promptar: aceitarPrompt,
+  };
+  globalThis.__TAURI__ = {event: {listen: async (/** @type {string} */ canal, /** @type {(carga: any) => void} */ fn) => { cena.eventos.set(canal, fn); }}};
+  await import(`../casca-real/shim-boot.mjs?dialogo-transporte-${sufixo}`);
+  const desk = globalThis.window.desk;
+  await desk.init();
+  return {desk};
+}
+
+const postsPermissao = (/** @type {string} */ id) => cena.http.filter(
+  (a) => a.metodo === 'POST' && String(a.rota).includes(`/permission/${id}/reply`),
+);
+
+test('respond: resposta recusada pelo servidor rejeita com err.dialog.notAccepted do catálogo e não grava a loja', async () => {
+  const {desk} = await carregarApp('respond');
+  await desk.connect('id-respond');
+  const lojaAntes = cena.estudo.get('tutor-sessoes.json');
+  cena.responder = () => ({status: 500, payload: {}});
+  await assert.rejects(
+    () => desk.respond({id: 'pedido-1', confirmed: true}),
+    (/** @type {any} */ erro) => {
+      /* Fiel `tutor-session-ipc.cjs:185` + `pt-BR.json:756` / `en.json:756`. */
+      assert.deepEqual(parseMessage(erro.message), {key: 'err.dialog.notAccepted', args: {}});
+      assert.equal(texto('pt-BR', erro.message), 'A resposta não foi aceita pelo pedido atual. Confira as opções e tente novamente.');
+      assert.equal(texto('en', erro.message), 'The answer was not accepted by the current request. Check the options and try again.');
+      return true;
+    },
+  );
+  const tentativas = postsPermissao('pedido-1');
+  assert.equal(tentativas.length, 2, 'tentativa com decision e reserva com reply');
+  assert.deepEqual(JSON.parse(tentativas[0].corpo), {decision: 'once'});
+  assert.deepEqual(JSON.parse(tentativas[1].corpo), {reply: 'allow'});
+  assert.equal(cena.estudo.get('tutor-sessoes.json'), lojaAntes, 'respond não grava nada novo em tutor-sessoes.json');
+
+  cena.responder = () => ({status: 204, payload: null});
+  assert.deepEqual(await desk.respond({id: 'pedido-1', confirmed: true}), {ok: true});
+  assert.equal(postsPermissao('pedido-1').length, 3, 'aceite não chama a reserva do servidor');
+  assert.deepEqual(await desk.respond({id: 'pedido-2', cancelled: true}), {ok: true});
+  assert.deepEqual(JSON.parse(postsPermissao('pedido-2')[0].corpo), {decision: 'reject'});
+});
+
+test('prompt: falha de transporte resolve com err.opencode.unreachable marcado, incerta e persiste delivery como a fiel', async () => {
+  const {desk} = await carregarApp('prompt');
+  await desk.connect('id-transporte');
+  cena.promptar = () => { throw {code: 'timeout', timeout: true}; };
+  const envio = await desk.prompt({text: 'Pergunta incerta.', attemptId: 't-transporte'});
+  /* Fiel `tutor-prompt-host.cjs:182` + `opencode-http.cjs:60-69` +
+     `opencode-delivery.cjs:99-106`: resolve, não rejeita. */
+  assert.deepEqual(envio, {
+    sent: false,
+    retryable: false,
+    uncertain: true,
+    error: message('err.opencode.unreachable'),
+  });
+  assert.deepEqual(parseMessage(envio.error), {key: 'err.opencode.unreachable', args: {}});
+  assert.equal(texto('pt-BR', envio.error), 'Não deu para falar com o programa do tutor agora. Pode ter chegado; nada será reenviado sozinho.');
+  assert.equal(texto('en', envio.error), 'Could not reach the tutor program right now. It may have arrived; nothing will be resent automatically.');
+  assert.equal(cena.http.filter((a) => a.metodo === 'POST' && String(a.rota).endsWith('/prompt')).length, 1, 'falha de transporte não reenvia sozinha');
+  assert.equal((await desk.health()).isRunning, false, 'tradutor é liberado depois da falha');
+  assert.deepEqual((await desk.health()).conversationStatus, {uncertain: true, invalid: false}, 'entrega incerta na conversa');
+  const nome = String(JSON.parse(String(cena.estadoJson || '{}')).session || '').split('/').pop();
+  const lado = JSON.parse(String(cena.conversas.get(`${nome}.turn`) || '{}'));
+  assert.equal(lado.delivery?.status, 'uncertain', 'fase uncertain persistida no sidecar do turno');
+  const proximo = await desk.prompt({text: 'Outra.', attemptId: 't-outra'});
+  assert.equal(proximo.sent, false);
+  assert.equal(proximo.retryable, false);
+  assert.equal(proximo.uncertain, true);
+  assert.equal(cena.http.filter((a) => a.metodo === 'POST' && String(a.rota).endsWith('/prompt')).length, 1, 'conversa incerta não manda novo POST');
+});

@@ -222,10 +222,11 @@ test('conversationStatus: incerteza não grava tutor-sessoes.json (fiel persiste
   const estudoAntes = JSON.stringify([...cena.estudo.entries()]);
   const gravacoesEstudoAntes = cena.gravacoes.filter((nome) => nome === 'tutor-sessoes.json').length;
   cena.promptar = () => { throw {code: 'timeout', timeout: true}; };
-  await assert.rejects(
-    () => desk.prompt({text: 'Pergunta incerta.', attemptId: 't-incerta-sem-escrita'}),
-    (/** @type {any} */ erro) => erro.uncertain === true && erro.notSent === false,
-  );
+  const incertaSemEscrita = await desk.prompt({text: 'Pergunta incerta.', attemptId: 't-incerta-sem-escrita'});
+  assert.equal(incertaSemEscrita.sent, false);
+  assert.equal(incertaSemEscrita.uncertain, true);
+  assert.equal(incertaSemEscrita.retryable, false);
+  assert.deepEqual(parseMessage(incertaSemEscrita.error), {key: 'err.opencode.unreachable', args: {}});
   assert.equal(JSON.stringify([...cena.estudo.entries()]), estudoAntes, 'não grava nada em estudo/ ao marcar entrega incerta');
   assert.equal(
     cena.gravacoes.filter((nome) => nome === 'tutor-sessoes.json').length,
@@ -243,10 +244,13 @@ test('conversationStatus: incerteza de transporte marca uncertain, reabre incert
   const {desk} = await carregarApp('status-uncertain');
   const sessao = (await desk.connect('id-incerta')).session;
   cena.promptar = () => { throw {code: 'timeout', timeout: true}; };
-  await assert.rejects(
-    () => desk.prompt({text: 'Pergunta incerta.', attemptId: 't-incerta'}),
-    (/** @type {any} */ erro) => erro.uncertain === true && erro.notSent === false,
-  );
+  const incerta = await desk.prompt({text: 'Pergunta incerta.', attemptId: 't-incerta'});
+  /* Fiel `tutor-prompt-host.cjs:182` + `opencode-http.cjs:60-69`: falha de
+     transporte resolve com a marca do catálogo e incerteza, não rejeita. */
+  assert.equal(incerta.sent, false);
+  assert.equal(incerta.retryable, false);
+  assert.equal(incerta.uncertain, true);
+  assert.deepEqual(parseMessage(incerta.error), {key: 'err.opencode.unreachable', args: {}});
   assert.deepEqual((await desk.health()).conversationStatus, {uncertain: true, invalid: false}, 'health: uncertain da entrega');
   assert.deepEqual((await desk.getConfig()).conversationStatus, {uncertain: true, invalid: false}, 'getConfig: uncertain');
   const recarga = await desk.connect('id-incerta-2');
