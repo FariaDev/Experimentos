@@ -291,7 +291,7 @@ async function capturarFiel() {
   } finally {
     await derrubarArvore(filho).catch(() => null);
   }
-  return {runtime, hashDeclarado: estadoMontado.hash, conferencia};
+  return {runtime, hashDeclarado: estadoMontado.hash, conferencia, estadoDeclarado: estadoMontado.estado};
 }
 
 /** Lado porte: lança isolado com o relógio congelado, gestos até o Plano, foto e despejo. */
@@ -365,6 +365,11 @@ const ladoPorte = await capturarPorte();
 const relatorio = path.join(SAIDA, `${etapa}-${tema}-estrutural.txt`);
 const caminhoEstado = path.join(SAIDA, `${etapa}-${tema}-estado.json`);
 const metadadoEstado = metadadoDoPar('plano-congelado', ladoFiel, ladoPorte);
+/* Diagnóstico (captura real 17/12): grava a projeção lida do disco de cada lado para achar o campo que diverge do declarado. */
+for (const [rotulo, lado] of [['fiel', ladoFiel], ['porte', ladoPorte]]) {
+  writeFileSync(path.join(SAIDA, `${etapa}-${tema}-projecao-${rotulo}.json`), `${JSON.stringify(lado.conferencia?.projecao ?? null, null, 2)}\n`);
+}
+writeFileSync(path.join(SAIDA, `${etapa}-${tema}-projecao-declarada.json`), `${JSON.stringify(ladoFiel.estadoDeclarado ?? null, null, 2)}\n`);
 writeFileSync(caminhoEstado, `${JSON.stringify(metadadoEstado, null, 2)}\n`);
 console.log(`estado travado (${etapa} ${tema}): hash=${metadadoEstado.hashDeclarado} valido=${metadadoEstado.valido}`);
 let saidaComparador = '';

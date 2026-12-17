@@ -36,11 +36,12 @@ function validarEstadoTravado(caminhoEstado) {
   } catch (erro) {
     recusarEstado(`metadados do estado travado ilegíveis em ${caminhoEstado}: ${erro instanceof Error ? erro.message : String(erro)}`);
   }
-  const {estado, hashDeclarado, hashFiel, hashPorte, valido} = meta || {};
+  const {estado, hashDeclarado, hashFiel, hashPorte, valido, divergenciaBoot} = meta || {};
   if (valido !== true || !hashDeclarado || hashFiel !== hashDeclarado || hashPorte !== hashDeclarado) {
     recusarEstado(
       `estado=${JSON.stringify(estado)} hashDeclarado=${JSON.stringify(hashDeclarado)} `
-      + `hashFiel=${JSON.stringify(hashFiel)} hashPorte=${JSON.stringify(hashPorte)} valido=${JSON.stringify(valido)}; `
+      + `hashFiel=${JSON.stringify(hashFiel)} hashPorte=${JSON.stringify(hashPorte)} valido=${JSON.stringify(valido)}`
+      + `${Array.isArray(divergenciaBoot) && divergenciaBoot.length ? ` camposDeBoot=${JSON.stringify(divergenciaBoot)}` : ''}; `
       + 'esperado hashFiel === hashPorte === hashDeclarado com valido=true',
     );
   }

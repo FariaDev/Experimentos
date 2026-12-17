@@ -5556,3 +5556,52 @@ provas). Itens `[x]` cuja evidência pode ter passado por elas: **Estatísticas 
 (`semearPrevia`), **Leitor real da casca (B.2)** (`semearNotas`/`garantirLivroSemeado`). Quando a lista vier: os que dependem voltam a
 `[~]`; os limpos voltam a contar citando o hash do estado.
 - Contagem: **41 `[x]` contados + 3 `[x]` sob revisão de semente, 15 `[~]`, 0 `[ ]`** (mecânica por checkbox: 44/15).
+
+## PASSAGEM — 17/12/2026 06:25 BRT (orquestradora 5; Duet 03:25, 04:25, 05:21)
+
+### Mesclados nesta rodada (ff-only, CI 3 SO no sha exato + suíte Mac; merge ≠ `[x]`)
+- popover-r4 `99c9c92f`; sem-semente-revisao `bd40613b` (CI 49962542320); sem-semente-porte `9f00a094` (CI 49973675240).
+- plano-pdfs-autorizados `2eb2c9dc` (CI 49994216554; suíte `orq5/suite-plano-pdfs-autorizados.log`).
+- estado-travado `4560cd2b` (CI 50012342001; suíte `orq5/suite-estado-travado-4560cd2b.log`): `CAMPOS_DE_BOOT = ['studyStats.meta.frozen']`
+  (fora do declarado × disco, comparado fiel × porte em `metadadoDoPar`), preset `plano-congelado` com `page: 0`. A 1ª CI (`5db95de1`, run
+  50009766198) caiu no Windows porque o teste usava `find`; corrigido para busca em node.
+- janela-fluxos `573b4532` (CI 50017134688; suíte `orq5/suite-janela-fluxos-573b4532.log`, test:janela 16/16): os 6 fluxos do verify:flow.
+
+### Consequência registrada (Duet 05:21)
+- **Pares capturados na fase-1 são recusados até a boot-sem-regravar entrar**: o porte regrava `review-schedule.json`/`study-stats.json` no
+  boot (refState/errorKind/version/prompts) e não grava `meta.frozen` como a fiel. Comportamento certo do estado travado.
+- Prova real (`orq5/par-checkbox-real-8148692b.log`, estado-travado + boot-sem-regravar): 3 hashes `1b5ce580…` iguais, valido=true; o
+  comparador gerou 205 falhas, quase todas do Caderno vazio no porte (achado abaixo).
+
+### Achados
+- **Caderno vazio no porte** (revisao-vazia-porte `698ea1b9`): a boot-sem-regravar emitia o ciclo `show` síncrono antes do renderer
+  publicar `__summaB7`; `obterEstudoB7()` cacheava núcleos vazios e o erro era engolido. Correção (adiar para `DOMContentLoaded`) entrou na
+  própria boot-sem-regravar (`49971fd9`) com teste que falha antes. O mesmo `maxItems` aparece no log de outros testes npm.
+- **Barra de título escura no tema claro do porte** (`barra_titulo.rs:72,77-79,155-201`; fiel `title-bar-host.cjs:21-22,33-34` devolve `{}`
+  no darwin): diferença de paridade não aceita (Duet 05:21). Correção em `t3/barra-titulo-fiel` `d7396ded`; falta o par nos dois temas.
+- **Por que a suíte não pegou a regravação**: a conferência de dados reais só faz md5 da pasta real do Lucas, que o app isolado não toca.
+  O caso `boot-sem-regravar` do test:janela sobre `montarEstadoTravado` está em `t3/suite-boot-bytes` (a proposta antiga com semente inline
+  foi recusada).
+- **Contenção do HD**: a fiel 1.5.3 lida do HD externo caía antes de anunciar o CDP; a referência fica copiada no SSD em
+  `~/Library/Caches/summa-nativo/ref153` (marca `.copia-completa`), via `SUMMA153_REF_DESK`. Capturas usam `--bundles app` (sem dmg).
+- **node_modules por symlink** (Duet 03:25, `orq3/regras-comuns.md`): worktree nova liga `node_modules` ao da fase-1; nunca npm install.
+
+### `[~]` com dono (sem mudança de contagem)
+- Loja da conversa principal: unidades 1, 3, 4 feitas (`t3/loja-principal-fiel`, `t3/turnos-conversa-fiel`, `t3/turno-sidecar-fiel`); faltam a
+  unidade 2 (índice `tutor-sessoes.json` → estado) e a 5; entrega da principal no `.turn` em `t3/turno-entrega-principal`.
+- mcp-tinta/descritor: nenhum vira `[x]` antes da `descritor-lateral-fiel` mesclar (Duet 03:25); lacuna 5 do mcp-tinta segue com ele.
+- `free.workspaces`: `[~]`, dono a cadeia de estado (restauro-sessao-fiel).
+- Layout pós-restauro: `[~]`, dono restauro-layout-fiel.
+- Guarda de sementes: lacunas heurísticas e o pulo da comparação com a fase-1 em checkout raso da CI ficam como lacuna registrada.
+- test:janela: posições calibradas nesta máquina são risco; `t3/janela-gestos-rects` troca por rects dos elementos. Falha por posição conta
+  como falha (regra de 2 seguidas).
+- GeoGebra: `t3/ggb-cache-fiel` → `ggb-snapshot-origem` → `ggb-captura-epoca` → `ggb-restauro-serial` → `ggb-quadro-dividir` →
+  `ggb-quadro-livre` (cadeia sobre restauro-sessao-fiel).
+- Tutor: `t3/tutor-falhas-classes` → `tutor-falhas-catalogo` → `tutor-compactacao-catalogo` → `tutor-compactacao-erros` (sobre janela-fluxos).
+- Recaptura sem semente dos itens que voltaram a `[~]` em 16/12 20:37: roteiros em `t3/recaptura-roteiros` (sobre sementes-relogio); a
+  orquestradora roda um por vez depois da cadeia de sementes.
+
+### Fila de merge (Duet 05:21)
+boot-sem-regravar (OK do Duet antes; par do Plano em curso) → cadeia de sementes (guarda-sementes-ci → sementes-modulo → divida-sementes-e →
+sementes-relogio → recaptura-roteiros) → pasta-por-conversa e o resto da cadeia mcp-tinta → GeoGebra → tutor. Uma suíte Mac sempre rodando
+quando o disco estiver livre de capturas. Xournal/chave do OpenCode Go: aguarda o Lucas.
