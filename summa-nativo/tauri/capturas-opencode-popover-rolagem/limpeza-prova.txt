@@ -1,0 +1,28 @@
+Limpeza e isolamento — fatia opencode-popover-rolagem (16/12/2026)
+
+Cópia isolada apagada:
+  COPIAMAE=/Volumes/Hd 1tb/summa-slices/opencode-popover-rolagem-copia-PQfI
+  comando: rm -rf "$COPIAMAE"
+  ls -ld "$COPIAMAE" -> ls: /Volumes/Hd 1tb/summa-slices/opencode-popover-rolagem-copia-PQfI: No such file or directory
+  test ! -e "$COPIAMAE" -> copia_inexistente=sim
+
+Auth real (só stat, nunca lido/imprimido):
+  antes:  python3 -I -c "import os;s=os.stat(os.path.expanduser('~/.local/share/opencode/auth.json'));print(s.st_size, s.st_mtime_ns)"
+          2316 1789229617905086667
+  depois: 2316 1789229617905086667
+
+Bases temporárias da fatia no cache removidas:
+  rm -rf "$HOME/Library/Caches/summa-nativo"/iso-custo-zero-rolagem-*
+  ls -d "$HOME/Library/Caches/summa-nativo"/iso-*rolagem* -> sem_bases_rolagem_no_cache
+  (as bases da fiel/porte ficaram em <cópia>/meta/iso-* e sumiram com a cópia)
+
+Processos após a limpeza (ps -eo pid,ppid,etime,command | grep -E 'summa-nativo-tauri|Summa\.app|Electron\.app|opencode serve' | grep -v grep):
+  27840     1 08-16:07:03 /Users/would/.opencode/bin/opencode serve --hostname 127.0.0.1 --port 0
+  76726     1 07-20:06:04 /Users/would/.opencode/bin/opencode serve --service
+  86105 18464    07:07:34 opencode serve --hostname=127.0.0.1 --port=63252
+  90596     1 08-15:09:25 /Users/would/.opencode/bin/opencode serve --hostname 127.0.0.1 --port 0
+  (nenhum app/Electron/serve da fatia vivo; 27840/76726/90596 intocados; 86105 já existia antes da fatia e não foi tocado)
+
+Disco final:
+  df -k / -> /dev/disk3s3s1 239362496 13439500 31706216 30% 486811 327458840 0% /
+  df -k "/Volumes/Hd 1tb" -> /dev/disk5s1 976557744 731789092 244566356 75% 1184010 2445663560 0% /
