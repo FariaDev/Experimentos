@@ -11,6 +11,7 @@ import path from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 
+import {normalizarCaminhoDeFixture} from './caminho-de-fixture.mjs';
 import {
   hashEstadoDados, conferirEstadoTravado,
   presetB11followFiel, presetB11followPorte,
@@ -71,8 +72,7 @@ function listarArquivos(raiz, rel = '') {
 }
 
 function normalizar(texto, tokens) {
-  let out = texto;
-  for (const [de, para] of tokens) out = out.split(de).join(para);
+  let out = normalizarCaminhoDeFixture(texto, tokens);
   out = out.replaceAll(String(INICIO), '__INICIO__');
   out = out.replaceAll(String(T1), '__T1__');
   out = out.replaceAll(String(T2), '__T2__');

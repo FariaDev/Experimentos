@@ -11,6 +11,7 @@ import path from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 
+import {normalizarCaminhoDeFixture} from './caminho-de-fixture.mjs';
 import {
   INSTANTE_CONGELADO_MS, hashEstadoDados, montarEstadoTravado,
   definirTemaB11attachFiel, definirTemaB11attachPorte,
@@ -55,8 +56,7 @@ function listarArquivos(raiz, rel = '') {
 }
 
 function normalizar(texto, tokens) {
-  let out = texto;
-  for (const [de, para] of tokens) out = out.split(de).join(para);
+  let out = normalizarCaminhoDeFixture(texto, tokens);
   out = out.replace(/"label":"[^"]*"/g, '"label":"__ROTULO__"');
   out = out.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/g, '__AGORA__');
   out = out.replaceAll(String(INICIO), '__INICIO__');
