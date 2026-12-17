@@ -24,7 +24,7 @@ import {promisify} from 'node:util';
 import {lancarAppIsolado, 
   ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
-import {escreverSementeMesaLimpa} from './semente-mesa-limpa.mjs';
+import {escreverSementeMesaLimpa} from './semente-estado-travado.mjs';
 import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
 
 const execFileP = promisify(execFile);

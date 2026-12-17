@@ -29,7 +29,7 @@ import {promisify} from 'node:util';
 import {lancarAppIsolado, 
   ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
-import {escreverSementeMesaLimpa} from './semente-mesa-limpa.mjs';
+import {escreverSementeMesaLimpa} from './semente-estado-travado.mjs';
 
 const execFileP = promisify(execFile);
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));

@@ -15,7 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import reviewschedule from '../casca-real/src/generated/reviewschedule.core.js';
 import {currentTaskId, sanitizeStudyPlan} from '../casca-real/src/study/study-plan.mjs';
-import {planoLimpo, escreverSementeMesaLimpa} from '../scripts/semente-mesa-limpa.mjs';
+import {planoLimpo, escreverSementeMesaLimpa} from '../scripts/semente-estado-travado.mjs';
 import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
 
 const dirLimpo = fs.mkdtempSync(path.join(os.tmpdir(), 'summa-exportwhere-'));

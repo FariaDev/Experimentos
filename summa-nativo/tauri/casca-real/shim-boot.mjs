@@ -2726,6 +2726,20 @@ function caminhosAutorizadosB7() {
   return lista;
 }
 
+/** O `allowed` fiel do save (`desk-state-host.cjs:42`): PDFs do estado e da
+ *  biblioteca da matéria mais as concessões vivas do leitor (`pdfGrants`,
+ *  `boot-host.mts:132-133`) — `Set` exato, sem normalizar caminho.
+ *  @returns {Set<string>} */
+function pdfsAutorizadosLeitor() {
+  const pdfs = new Set(concessoesLeitor.autorizados());
+  for (const entrada of Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : []) {
+    const caminho = typeof entrada === 'string' ? entrada : entrada?.path;
+    if (typeof caminho === 'string' && caminho) pdfs.add(caminho);
+  }
+  if (typeof configCasca?.pdf === 'string' && configCasca.pdf) pdfs.add(configCasca.pdf);
+  return pdfs;
+}
+
 async function idsDosLivrosB7() {
   const ids = await invoke('casca_livros_listar');
   caminhosLivroB7 = ids.map((id) => `livro:${id}`);
@@ -4406,6 +4420,7 @@ const deskReal = {
     const ggbGuardado = estadoEmMemoria.ggbBase64;
     const freeGuardado19 = estadoEmMemoria.free;
     const antesDoSave = estadoEmMemoria;
+    const allowed = pdfsAutorizadosLeitor();
     estadoEmMemoria = {...estadoEmMemoria, ...estado};
     /* O save do renderer não conhece o snapshot do GeoGebra (no host quem
        guarda é o main): um `ggbBase64` vazio não apaga o guardado. */
@@ -4420,10 +4435,11 @@ const deskReal = {
        antes de persistir. */
     Object.assign(estadoEmMemoria, normalizarLayoutAoGravar(antesDoSave, estado));
     /* O `saveState` fiel (`desk-state-host.cjs:42`): `studyPlan` ausente
-       mantém o atual; presente passa pelo `sanitizeStudyPlan`. */
+       mantém o atual; presente passa pelo `sanitizeStudyPlan` com o mesmo
+       `allowed` do leitor (`pdfGrants` fiel). */
     estadoEmMemoria.studyPlan = estado?.studyPlan === undefined
-      ? sanitizeStudyPlan(estadoEmMemoria.studyPlan)
-      : sanitizeStudyPlan(estado.studyPlan);
+      ? antesDoSave.studyPlan
+      : sanitizeStudyPlan(estado.studyPlan, {allowed});
     estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estadoEmMemoria.study || {});
     if (estadoEmMemoria.courseId === ID_LIVRE && livreSessoes.atualizarSessao(snapshotEstadoLivre())) {
       estadoEmMemoria.free = livreSessoes.brutoEstado();
