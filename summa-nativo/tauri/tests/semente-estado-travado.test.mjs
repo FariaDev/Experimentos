@@ -5,7 +5,7 @@
    gerar RESULTADO quando os hashes não batem com o declarado. */
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -197,7 +197,9 @@ test('regressão (captura real 17/12): pasta livros/ no porte entra no hash sem 
 
 /** Simula a gravação de boot do fiel (`statistics.cjs:359`): `meta.frozen` no `study-stats.json` do lado. */
 function gravarFrozenDeBoot(raiz, frozen) {
-  const achado = spawnSync('find', [raiz, '-name', 'study-stats.json'], {encoding: 'utf8'}).stdout.trim().split('\n')[0];
+  /* Busca em node, não `find`: no Windows `find` é outro programa (CI 50009766198). */
+  const achado = readdirSync(raiz, {recursive: true}).map(String).filter((rel) => path.basename(rel) === 'study-stats.json')
+    .map((rel) => path.join(raiz, rel))[0];
   assert.ok(achado, `study-stats.json ausente sob ${raiz}`);
   const stats = JSON.parse(readFileSync(achado, 'utf8'));
   stats.meta.frozen = frozen;
