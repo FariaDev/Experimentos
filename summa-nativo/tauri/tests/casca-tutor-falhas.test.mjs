@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import {criarTradutorTutor} from '../casca-real/tutor-fake.mjs';
 import {parseMessage} from '../casca-real/src/i18n.mjs';
 import {
-  MSG_COMPACTACAO_FALHOU, MSG_MODELO_INDISPONIVEL, MSG_PROVEDOR_FALHOU, MSG_TURNO_FALHOU,
+  MSG_COMPACTACAO_FALHOU, MSG_COMPACTADA, MSG_MODELO_INDISPONIVEL, MSG_PROVEDOR_FALHOU, MSG_TURNO_FALHOU,
   detalheDoErro, ehRecusaDeConta, ehRecusaDeModelo, mensagemFalhaProvedor,
   mensagemRecusaConta,
 } from '../casca-real/tutor-falhas.mjs';
@@ -104,4 +104,5 @@ test('tradutor: compactação automática falha com cartão no histórico; suces
   tradutor2.receberSse('session.compaction.ended', {sessionID: 'ses_1', reason: 'threshold', text: 'Resumo.'});
   const aviso = eventos2.find((e) => e.type === 'desk_warn' && e.code === 'OPENCODE_COMPACTED');
   assert.ok(aviso, 'aviso de compactação concluída');
+  assert.equal(aviso.message, MSG_COMPACTADA);
 });
