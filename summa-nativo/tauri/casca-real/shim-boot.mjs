@@ -1023,6 +1023,28 @@ let escopoLegadoVar = null;
    bloco do fim do boot; `abrirLegado` só roda depois dele. */
 let connectNormalTutor = null;
 
+/** Fatos comuns do prompt do tutor (principal e lateral): idioma do tutor,
+ *  Conferir, busca e matéria; o perfil é resolvido no Rust por
+ *  `casca_tutor_perfil` (`desk-prompts.cjs:182-186`). */
+function fatosDasInstrucoesTutor() {
+  return {
+    tutorLanguage: String(estadoEmMemoria?.tutorLanguage || 'follow'),
+    writingApp: String(estadoEmMemoria?.conferirApp?.app || ''),
+    webSearch: estadoEmMemoria?.webSearch === true,
+    courseId: String(estadoEmMemoria?.courseId || 'curso-b1'),
+    courseDir: '',
+    vaultPath: '',
+  };
+}
+
+/** Idioma do tutor como o `languageHost.tutorLanguage()` fiel: escolha
+ *  explícita ou o da UI quando "acompanhar" (`follow`). */
+function idiomaTutorAtual() {
+  const escolhido = normalizarIdiomaTutor(estadoEmMemoria?.tutorLanguage);
+  if (escolhido === 'en' || escolhido === 'pt-BR') return escolhido;
+  return String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
+}
+
 lateral = criarLateral({
   invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado,
   dirCasca: () => String(configCasca?.dir || ''),
@@ -1055,6 +1077,8 @@ lateral = criarLateral({
      host fiel, só com caminhos admitidos no restore/diálogo/bandeja. */
   xoppPermitido: (xopp) => conjuntoXopp.tem(xopp),
   idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
+  idiomaTutor: () => idiomaTutorAtual(),
+  instrucoesFatos: async () => fatosDasInstrucoesTutor(),
   modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
   tradutorPrincipalOcupado: () => tradutorTutor.ocupado(),
   cartao: () => obterCartaoB7(),
@@ -4671,11 +4695,7 @@ const deskReal = {
     /* Idioma do tutor como o `languageHost.tutorLanguage()` fiel: escolha
        explícita ou o da UI quando "acompanhar" (`follow`); a nota do MCP
        indisponível usa `tutorT`, não o idioma da tela. */
-    idiomaTutor: () => {
-      const escolhido = normalizarIdiomaTutor(estadoEmMemoria?.tutorLanguage);
-      if (escolhido === 'en' || escolhido === 'pt-BR') return escolhido;
-      return String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
-    },
+    idiomaTutor: () => idiomaTutorAtual(),
     fatosExportacao: () => {
       const cursoId = String(estadoEmMemoria.courseId || 'curso-b1');
       const emIngles = String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en';
@@ -4705,15 +4725,7 @@ const deskReal = {
           : loja.sessions.find((/** @type {any} */ s) => s?.id === loja.current);
         if (alvo && typeof alvo.importedTranscript === 'string') transcript = alvo.importedTranscript;
       } catch { /* sem loja: instruções seguem sem transcript, como sessão própria */ }
-      return {
-        tutorLanguage: String(estadoEmMemoria?.tutorLanguage || 'follow'),
-        writingApp: String(estadoEmMemoria?.conferirApp?.app || ''),
-        webSearch: estadoEmMemoria?.webSearch === true,
-        courseId: String(estadoEmMemoria?.courseId || 'curso-b1'),
-        courseDir: '',
-        vaultPath: '',
-        transcript,
-      };
+      return {...fatosDasInstrucoesTutor(), transcript};
     },
   }),
   /* GeoGebra real (B.4): métodos em ggb-quadro.mjs. */

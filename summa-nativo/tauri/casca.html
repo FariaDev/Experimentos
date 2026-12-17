@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-k9m1EtFd4qdF7dvlW6+tIvDl/bRRGg39l+4jBg4VDz8=' 'wasm-unsafe-eval' 'sha256-k9m1EtFd4qdF7dvlW6+tIvDl/bRRGg39l+4jBg4VDz8=' 'sha256-k9m1EtFd4qdF7dvlW6+tIvDl/bRRGg39l+4jBg4VDz8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Qc/K5hFrrA8TteB5uuIgnjjeOmSble99o7KmzVcvSgA=' 'wasm-unsafe-eval' 'sha256-Qc/K5hFrrA8TteB5uuIgnjjeOmSble99o7KmzVcvSgA=' 'sha256-Qc/K5hFrrA8TteB5uuIgnjjeOmSble99o7KmzVcvSgA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -16471,6 +16471,8 @@ function refsLimpasLateral(raw, t) {
  *   modeloPrincipal: () => string | null, tradutorPrincipalOcupado: () => boolean,
  *   cartao: () => any, definirSessaoCartaoForcada: (sessao: string | null) => void,
  *   recusaRodada?: () => string | null | Promise<string | null>, agora?: () => number, uuid?: () => string,
+ *   instrucoesFatos?: () => Record<string, unknown> | Promise<Record<string, unknown>>,
+ *   idiomaTutor?: () => string,
  *   lerLateralLegado?: () => Promise<{mapping: Record<string, string>, descriptors: Record<string, any>}>}} deps a fiação do shim
  * @returns {Record<string, any>} o host do lateral para o shim montar
  */
@@ -16523,6 +16525,38 @@ function criarLateral(deps) {
     }});
   }
 
+  /** O prompt do lateral da fiel (`prepareOpenCodeSide`, `tutor-engine-host.cjs:257-260`):
+   *  o MESMO `openCodePrompt` da principal com `sidechat:true`
+   *  (`desk-prompts.cjs:182-186`) — base + motor + sessão lateral + perfil, sem
+   *  transcrição/ofertas/web — e a nota quando o MCP da pasta não conectou
+   *  (`opencode-tutor-host.cjs:199`, `opencode-adapter.cjs:222-229`). */
+  async function montarPromptDoLateral(/** @type {any} */ descritor) {
+    const fatos = typeof deps.instrucoesFatos === 'function' ? await deps.instrucoesFatos() : {};
+    const base = await montarInstrucoesTutor({
+      ...(fatos && typeof fatos === 'object' ? fatos : {}),
+      invoke: deps.invoke, sidechat: true, transcript: '',
+    });
+    const idiomaNota = typeof deps.idiomaTutor === 'function' ? deps.idiomaTutor() : idioma();
+    return comporPromptTutor(base, {mcpIndisponivel: mcpIndisponivelPorLateral.has(descritor.id), idioma: idiomaNota});
+  }
+
+  /** Publica o prompt do lateral no canal de instruções da sessão, depois do
+   *  MCP e do admit, como o `publishTutorPrompt` fiel (`opencode-adapter.cjs:186,233-239`);
+   *  falha do canal cai no prefixo do primeiro envio (`:393-400`). */
+  async function publicarPromptDoLateral(/** @type {any} */ entrada) {
+    const descritor = entrada.descriptor;
+    const serverId = String(descritor.nativeSessionId || '');
+    if (!serverId) return false;
+    const texto = await montarPromptDoLateral(descritor);
+    entrada.promptLateral = texto;
+    entrada.prefixoArmado = false;
+    const publicou = await publicarInstrucoesTutor({
+      tutorHttp: deps.tutorHttp, serverId, texto, registrarReal: deps.registrarReal || (() => {}),
+    }).catch(() => false);
+    entrada.instrucoesModo = publicou ? 'channel' : 'prefix';
+    return publicou;
+  }
+
   async function registrarMcpDoLateral(/** @type {any} */ descritor, /** @type {string} */ pasta) {
     const desfecho = await registrarMcpMesaNaPasta({
       invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta,
@@ -16542,10 +16576,17 @@ function criarLateral(deps) {
       invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta,
       registrarReal: deps.registrarReal || (() => {}), registrarChamada: deps.registrarChamada || (() => {}),
     });
-    if (desfecho?.connected === true) mcpIndisponivelPorLateral.delete(descritor.id);
+    const disponivel = desfecho?.connected === true;
+    if (disponivel) mcpIndisponivelPorLateral.delete(descritor.id);
     else {
       mcpIndisponivelPorLateral.add(descritor.id);
       if (!eraIndisponivel) avisarMcpFalhoLateral(descritor, desfecho);
+    }
+    /* `ensureMesaMcp` fiel (`opencode-mcp-recovery.cjs:25-38`): só republica
+       quando a disponibilidade do MCP mudou desde o último registro. */
+    const entrada = entradas.get(descritor.id);
+    if (entrada && entrada.descriptor === descritor && eraIndisponivel !== !disponivel) {
+      await publicarPromptDoLateral(entrada);
     }
     return desfecho;
   }
@@ -16781,6 +16822,7 @@ function criarLateral(deps) {
     return {
       descriptor: descritor, channelReady: false, warming: null,
       pending: new Set(), pendingUser: null, settledTurn: null, generation: 0,
+      instrucoesModo: '', prefixoArmado: false, promptLateral: '',
     };
   }
 
@@ -16867,6 +16909,10 @@ function criarLateral(deps) {
       }
       sessoesProntas.add(idSessao);
     }
+    /* Publica o prompt do lateral no canal de instruções da sessão, depois do
+       MCP e do admit (`openSession`/`publishTutorPrompt` fiel,
+       `opencode-adapter.cjs:171-189,233-239`). */
+    await publicarPromptDoLateral(entrada);
     entrada.channelReady = true;
     idCorrente = descritor.id;
     deps.registrarReal('sidechatCanal', `sessão ${descritor.nativeSessionId} do lateral ${descritor.id} pronta no fake`);
@@ -17097,6 +17143,12 @@ function criarLateral(deps) {
     const texto = falada || (imagens.length ? t('send.imageOnly') : '');
     const envelope = [incluirContexto ? contexto.digest : (nota ? CONTEXT_START : ''), nota].filter(Boolean).join('\n');
     const mensagem = envelope ? `${envelope}${CONTEXT_END_MARKER}${texto}` : texto;
+    /* Sem canal de instruções, o adaptador fiel cola o prompt no primeiro envio
+       (`instructionMode==='prefix' && !prefixArmed`, `opencode-adapter.cjs:393-394`);
+       a recusa desarma para a tentativa seguinte (`onRefused`, `:400`). */
+    const prefixo = entrada.instrucoesModo === 'prefix' && !entrada.prefixoArmado ? String(entrada.promptLateral || '') : '';
+    if (prefixo) entrada.prefixoArmado = true;
+    const textoDoFio = prefixo ? `${prefixo}\n\n${mensagem}` : mensagem;
     const promptId = uuid();
     const cadernosVisiveis = (Array.isArray(input.notebooks) ? input.notebooks : []).slice(0, 4)
       .map((item) => ({nome: String(item?.nome || '').slice(0, 200), pagina: Math.max(1, Math.trunc(Number(item?.pagina)) || 1)}))
@@ -17114,11 +17166,11 @@ function criarLateral(deps) {
     tradutorLateral.aguardarAceite();
     /** @type {Record<string, unknown>} */
     const corpo = {
-      id: idDoFioDeMensagem(promptId), text: mensagem, resume: true,
+      id: idDoFioDeMensagem(promptId), text: textoDoFio, resume: true,
       ...(imagens.length ? {files: imagens} : {}),
       ...(descritor.model ? {model: descritor.model.includes('/') ? descritor.model : `opencode/${descritor.model}`} : {}),
     };
-    deps.registrarReal('sidechatPrompt', `${mensagem.slice(0, 60)} [imagens=${imagens.length} contexto=${incluirContexto ? 1 : 0}]`);
+    deps.registrarReal('sidechatPrompt', `${mensagem.slice(0, 60)} [imagens=${imagens.length} contexto=${incluirContexto ? 1 : 0} prefixo=${prefixo ? 1 : 0}]`);
     let resposta;
     try {
       resposta = await deps.tutorHttp('POST', `/api/session/${encodeURIComponent(descritor.nativeSessionId)}/prompt`, corpo);
@@ -17134,6 +17186,7 @@ function criarLateral(deps) {
     const aceito = resposta.status === 200 && item && (item.type === 'user' || item.role === 'user');
     if (!aceito) {
       tradutorLateral.recusar();
+      if (prefixo) entrada.prefixoArmado = false;
       if (!aindaVivo()) return interrompido(true);
       if (entrada.pendingUser === falaUsuario) {
         descritor.messages = (Array.isArray(descritor.messages) ? descritor.messages : []).filter((m) => m !== falaUsuario);
@@ -18722,6 +18775,11 @@ function baseComumDoDesk(idiomaTutor = 'follow', programaEscrita = '') {
 const PROMPT_DO_MOTOR_OPENCODE = 'Quando a resposta depender de uma página de PDF, use mesa_ler_pdf. '
   + 'Para achar um exercício, uma definição, um tema ou uma página, use mesa_buscar_material antes de varrer a aula com mesa_ler_pdf.';
 
+/* desk-prompts.cjs:137-141 (`OPENCODE_SIDECHAT_PROMPT`): o chat lateral usa o
+   mesmo `openCodePrompt` com `sidechat:true`; o MCP dele é `pdfOnly` e não
+   promete quadro, GeoGebra, figura nem revisão. */
+const PROMPT_DO_CHAT_LATERAL = 'Este chat lateral só lê e busca nos PDFs, lista materiais, calcula e mostra quiz/perguntas com mesa_quiz/mesa_perguntar: não mostra quadro nem figura.';
+
 /* desk-prompts.cjs:108-122 (citação e ofertas da sessão principal). */
 const CITACAO_DE_PDF = 'Cite um PDF como `Limites.pdf, p. 7`, com o nome do arquivo e a página: nesta conversa isso vira um link para a página.';
 
@@ -18754,16 +18812,19 @@ function neutralizarTranscricao(transcricao) {
 }
 
 /**
- * O texto integral das instruções da sessão principal do OpenCode, como o
+ * O texto integral das instruções do tutor no OpenCode, como o
  * `openCodePrompt` fiel (desk-prompts.cjs:182-186): base → motor → sessão
- * (citação e ofertas) → busca quando ligada → perfil e transcrição.
- * @param {{profile?: Array<{name: string, text: string}>, transcript?: string, review?: boolean, web?: boolean, tutorLanguage?: string, writingApp?: string}} [opcoes]
+ * (principal: citação e ofertas; `sidechat`: texto lateral, sem ofertas nem
+ * busca web) → busca quando ligada na principal → perfil e transcrição.
+ * @param {{profile?: Array<{name: string, text: string}>, transcript?: string, review?: boolean, web?: boolean, sidechat?: boolean, tutorLanguage?: string, writingApp?: string}} [opcoes]
  * @returns {string}
  */
-function instrucoesCompletasTutor({profile = [], transcript = '', review = true, web = false, tutorLanguage = 'follow', writingApp = ''} = {}) {
-  const sessao = CITACAO_DE_PDF + '\n\n' + ofertasDaSessaoPrincipal({review});
+function instrucoesCompletasTutor({profile = [], transcript = '', review = true, web = false, sidechat = false, tutorLanguage = 'follow', writingApp = ''} = {}) {
+  const sessao = sidechat
+    ? PROMPT_DO_CHAT_LATERAL
+    : CITACAO_DE_PDF + '\n\n' + ofertasDaSessaoPrincipal({review});
   let texto = baseComumDoDesk(tutorLanguage, writingApp) + '\n\n' + PROMPT_DO_MOTOR_OPENCODE + '\n\n' + sessao
-    + (web ? '\n\n' + REGRA_DA_BUSCA_WEB : '');
+    + (!sidechat && web ? '\n\n' + REGRA_DA_BUSCA_WEB : '');
   for (const entrada of profile) texto += '\n\n' + entrada.name + '\n' + entrada.text;
   if (transcript) {
     texto += '\n\nTranscrição importada para continuar este estudo (sem estado nativo de ferramentas):\n'
@@ -18776,7 +18837,7 @@ function instrucoesCompletasTutor({profile = [], transcript = '', review = true,
  * Monta as instruções com o perfil resolvido no Rust (`casca_tutor_perfil`,
  * espelho de `resolveTutorContract`): curso → vault → templates embutidos.
  * Sem `invoke` (testes de Node), o perfil pode vir pronto em `perfil`.
- * @param {{invoke?: (c: string, a?: Record<string, unknown>) => Promise<any>, tutorLanguage?: string, writingApp?: string, webSearch?: boolean, courseId?: string, courseDir?: string, vaultPath?: string, transcript?: string, perfil?: Array<{name: string, text: string}>}} fatos
+ * @param {{invoke?: (c: string, a?: Record<string, unknown>) => Promise<any>, tutorLanguage?: string, writingApp?: string, webSearch?: boolean, sidechat?: boolean, courseId?: string, courseDir?: string, vaultPath?: string, transcript?: string, perfil?: Array<{name: string, text: string}>}} fatos
  * @returns {Promise<string>}
  */
 async function montarInstrucoesTutor(fatos) {
@@ -18793,6 +18854,7 @@ async function montarInstrucoesTutor(fatos) {
     transcript: typeof fatos.transcript === 'string' ? fatos.transcript : '',
     review: fatos.courseId !== 'mesa-free',
     web: fatos.webSearch === true,
+    sidechat: fatos.sidechat === true,
     tutorLanguage: String(fatos.tutorLanguage || 'follow'),
     writingApp: String(fatos.writingApp || ''),
   });
@@ -19215,6 +19277,39 @@ async function abrirConversaNoServe(opcoes) {
 }
 
 /**
+ * Publica o prompt do tutor no canal de instruções da sessão (`mesa`, `mesa.1`…),
+ * espelho do `publishSessionInstructions` fiel (`opencode-instructions.cjs:85-103`):
+ * fatias de até 7000 bytes UTF-8 em `PUT …/instructions/entries/<chave>` com
+ * `{value: parte}` (e `{value:{text: parte}}` quando o servidor responde 400).
+ * Devolve false quando o canal não existe/recusa; quem chama usa o prefixo.
+ * @param {{tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, serverId: string, texto: string, registrarReal?: (n: string, d: unknown) => void}} opcoes
+ * @returns {Promise<boolean>}
+ */
+async function publicarInstrucoesTutor({tutorHttp, serverId, texto, registrarReal = () => {}}) {
+  const base = `/api/experimental/session/${encodeURIComponent(serverId)}/instructions/entries`;
+  /** @type {string[]} */
+  const partes = [];
+  let resto = texto;
+  while (resto) {
+    let fim = resto.length;
+    while (fim > 0 && tamanhoUtf8(resto.slice(0, fim)) > 7000) fim -= 1;
+    if (!fim) return false;
+    partes.push(resto.slice(0, fim));
+    resto = resto.slice(fim);
+  }
+  for (let indice = 0; indice < partes.length; indice += 1) {
+    const chave = indice === 0 ? 'mesa' : `mesa.${indice}`;
+    let resposta = await tutorHttp('PUT', `${base}/${chave}`, {value: partes[indice]}).catch(() => null);
+    if (resposta?.status === 400) {
+      resposta = await tutorHttp('PUT', `${base}/${chave}`, {value: {text: partes[indice]}}).catch(() => null);
+    }
+    if (!resposta || (resposta.status !== 200 && resposta.status !== 204)) return false;
+  }
+  registrarReal('instrucoes', `prompt base publicado no canal de instruções (${partes.length} entrada(s))`);
+  return true;
+}
+
+/**
  * Métodos `desk.*` do tutor fake (B.3) para espalhar no objeto do shim:
  * cada um só é real com o fake ligado; desligado, devolve o stub nomeado
  * do caminho B.1/B.2. O estado e o transporte moram no shim (dependências
@@ -19449,27 +19544,7 @@ function criarMetodosTutor(deps) {
 
   /** Publica o prompt do tutor no canal de instruções da sessão (`mesa`, `mesa.1`…). */
   async function publicarInstrucoes(serverId, texto) {
-    const base = `/api/experimental/session/${encodeURIComponent(serverId)}/instructions/entries`;
-    /** @type {string[]} */
-    const partes = [];
-    let resto = texto;
-    while (resto) {
-      let fim = resto.length;
-      while (fim > 0 && tamanhoUtf8(resto.slice(0, fim)) > 7000) fim -= 1;
-      if (!fim) return false;
-      partes.push(resto.slice(0, fim));
-      resto = resto.slice(fim);
-    }
-    for (let indice = 0; indice < partes.length; indice += 1) {
-      const chave = indice === 0 ? 'mesa' : `mesa.${indice}`;
-      let resposta = await tutorHttp('PUT', `${base}/${chave}`, {value: partes[indice]}).catch(() => null);
-      if (resposta?.status === 400) {
-        resposta = await tutorHttp('PUT', `${base}/${chave}`, {value: {text: partes[indice]}}).catch(() => null);
-      }
-      if (!resposta || (resposta.status !== 200 && resposta.status !== 204)) return false;
-    }
-    registrarReal('instrucoes', `prompt base publicado no canal de instruções (${partes.length} entrada(s))`);
-    return true;
+    return publicarInstrucoesTutor({tutorHttp, serverId, texto, registrarReal});
   }
 
   /**
@@ -24265,6 +24340,28 @@ let escopoLegadoVar = null;
    bloco do fim do boot; `abrirLegado` só roda depois dele. */
 let connectNormalTutor = null;
 
+/** Fatos comuns do prompt do tutor (principal e lateral): idioma do tutor,
+ *  Conferir, busca e matéria; o perfil é resolvido no Rust por
+ *  `casca_tutor_perfil` (`desk-prompts.cjs:182-186`). */
+function fatosDasInstrucoesTutor() {
+  return {
+    tutorLanguage: String(estadoEmMemoria?.tutorLanguage || 'follow'),
+    writingApp: String(estadoEmMemoria?.conferirApp?.app || ''),
+    webSearch: estadoEmMemoria?.webSearch === true,
+    courseId: String(estadoEmMemoria?.courseId || 'curso-b1'),
+    courseDir: '',
+    vaultPath: '',
+  };
+}
+
+/** Idioma do tutor como o `languageHost.tutorLanguage()` fiel: escolha
+ *  explícita ou o da UI quando "acompanhar" (`follow`). */
+function idiomaTutorAtual() {
+  const escolhido = normalizarIdiomaTutor(estadoEmMemoria?.tutorLanguage);
+  if (escolhido === 'en' || escolhido === 'pt-BR') return escolhido;
+  return String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
+}
+
 lateral = criarLateral({
   invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado,
   dirCasca: () => String(configCasca?.dir || ''),
@@ -24297,6 +24394,8 @@ lateral = criarLateral({
      host fiel, só com caminhos admitidos no restore/diálogo/bandeja. */
   xoppPermitido: (xopp) => conjuntoXopp.tem(xopp),
   idioma: () => (String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR'),
+  idiomaTutor: () => idiomaTutorAtual(),
+  instrucoesFatos: async () => fatosDasInstrucoesTutor(),
   modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
   tradutorPrincipalOcupado: () => tradutorTutor.ocupado(),
   cartao: () => obterCartaoB7(),
@@ -27913,11 +28012,7 @@ const deskReal = {
     /* Idioma do tutor como o `languageHost.tutorLanguage()` fiel: escolha
        explícita ou o da UI quando "acompanhar" (`follow`); a nota do MCP
        indisponível usa `tutorT`, não o idioma da tela. */
-    idiomaTutor: () => {
-      const escolhido = normalizarIdiomaTutor(estadoEmMemoria?.tutorLanguage);
-      if (escolhido === 'en' || escolhido === 'pt-BR') return escolhido;
-      return String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
-    },
+    idiomaTutor: () => idiomaTutorAtual(),
     fatosExportacao: () => {
       const cursoId = String(estadoEmMemoria.courseId || 'curso-b1');
       const emIngles = String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en';
@@ -27947,15 +28042,7 @@ const deskReal = {
           : loja.sessions.find((/** @type {any} */ s) => s?.id === loja.current);
         if (alvo && typeof alvo.importedTranscript === 'string') transcript = alvo.importedTranscript;
       } catch { /* sem loja: instruções seguem sem transcript, como sessão própria */ }
-      return {
-        tutorLanguage: String(estadoEmMemoria?.tutorLanguage || 'follow'),
-        writingApp: String(estadoEmMemoria?.conferirApp?.app || ''),
-        webSearch: estadoEmMemoria?.webSearch === true,
-        courseId: String(estadoEmMemoria?.courseId || 'curso-b1'),
-        courseDir: '',
-        vaultPath: '',
-        transcript,
-      };
+      return {...fatosDasInstrucoesTutor(), transcript};
     },
   }),
   /* GeoGebra real (B.4): métodos em ggb-quadro.mjs. */

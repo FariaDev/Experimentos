@@ -421,6 +421,39 @@ export async function abrirConversaNoServe(opcoes) {
 }
 
 /**
+ * Publica o prompt do tutor no canal de instruções da sessão (`mesa`, `mesa.1`…),
+ * espelho do `publishSessionInstructions` fiel (`opencode-instructions.cjs:85-103`):
+ * fatias de até 7000 bytes UTF-8 em `PUT …/instructions/entries/<chave>` com
+ * `{value: parte}` (e `{value:{text: parte}}` quando o servidor responde 400).
+ * Devolve false quando o canal não existe/recusa; quem chama usa o prefixo.
+ * @param {{tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>, serverId: string, texto: string, registrarReal?: (n: string, d: unknown) => void}} opcoes
+ * @returns {Promise<boolean>}
+ */
+export async function publicarInstrucoesTutor({tutorHttp, serverId, texto, registrarReal = () => {}}) {
+  const base = `/api/experimental/session/${encodeURIComponent(serverId)}/instructions/entries`;
+  /** @type {string[]} */
+  const partes = [];
+  let resto = texto;
+  while (resto) {
+    let fim = resto.length;
+    while (fim > 0 && tamanhoUtf8(resto.slice(0, fim)) > 7000) fim -= 1;
+    if (!fim) return false;
+    partes.push(resto.slice(0, fim));
+    resto = resto.slice(fim);
+  }
+  for (let indice = 0; indice < partes.length; indice += 1) {
+    const chave = indice === 0 ? 'mesa' : `mesa.${indice}`;
+    let resposta = await tutorHttp('PUT', `${base}/${chave}`, {value: partes[indice]}).catch(() => null);
+    if (resposta?.status === 400) {
+      resposta = await tutorHttp('PUT', `${base}/${chave}`, {value: {text: partes[indice]}}).catch(() => null);
+    }
+    if (!resposta || (resposta.status !== 200 && resposta.status !== 204)) return false;
+  }
+  registrarReal('instrucoes', `prompt base publicado no canal de instruções (${partes.length} entrada(s))`);
+  return true;
+}
+
+/**
  * Métodos `desk.*` do tutor fake (B.3) para espalhar no objeto do shim:
  * cada um só é real com o fake ligado; desligado, devolve o stub nomeado
  * do caminho B.1/B.2. O estado e o transporte moram no shim (dependências
@@ -655,27 +688,7 @@ export function criarMetodosTutor(deps) {
 
   /** Publica o prompt do tutor no canal de instruções da sessão (`mesa`, `mesa.1`…). */
   async function publicarInstrucoes(serverId, texto) {
-    const base = `/api/experimental/session/${encodeURIComponent(serverId)}/instructions/entries`;
-    /** @type {string[]} */
-    const partes = [];
-    let resto = texto;
-    while (resto) {
-      let fim = resto.length;
-      while (fim > 0 && tamanhoUtf8(resto.slice(0, fim)) > 7000) fim -= 1;
-      if (!fim) return false;
-      partes.push(resto.slice(0, fim));
-      resto = resto.slice(fim);
-    }
-    for (let indice = 0; indice < partes.length; indice += 1) {
-      const chave = indice === 0 ? 'mesa' : `mesa.${indice}`;
-      let resposta = await tutorHttp('PUT', `${base}/${chave}`, {value: partes[indice]}).catch(() => null);
-      if (resposta?.status === 400) {
-        resposta = await tutorHttp('PUT', `${base}/${chave}`, {value: {text: partes[indice]}}).catch(() => null);
-      }
-      if (!resposta || (resposta.status !== 200 && resposta.status !== 204)) return false;
-    }
-    registrarReal('instrucoes', `prompt base publicado no canal de instruções (${partes.length} entrada(s))`);
-    return true;
+    return publicarInstrucoesTutor({tutorHttp, serverId, texto, registrarReal});
   }
 
   /**

@@ -1,0 +1,128 @@
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-geogebra nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-stop nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-chat-toggle nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-help nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-palette nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-settings nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-about nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-update-progress nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-save-flush nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-mesa-cancelar nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-menu-check nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-pdf-soltado nomeado até o boot no Tauri"
+[casca-b1] STUB desk.menuAlt "STUB sem addEventListener: Alt sem escuta até o boot no webview"
+[casca-b1] STUB desk.endereco "tauri://localhost/casca.html?tema=claro tema=claro temaEstado=light"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal phone-event nomeado até o boot no Tauri"
+[casca-b2] REAL desk.phoneBootStop "casca_phone_stop no boot"
+[casca-b1] shim window.desk instalado (mínimo de boot)
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-limites nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-sidechat-fechou nomeado até o boot no Tauri"
+[casca-b2] REAL desk.studyHeartbeat "batimento de estudo a cada 15 s com a janela visível"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-ambitus-request nomeado até o boot no Tauri"
+[casca-b2] REAL desk.ambitusTransporte "STUB sem escuta de casca-ambitus-request: ponte só local (boot fora do Tauri)"
+[casca-b2] REAL desk.configModo "config"
+[casca-b2] REAL desk.relogioProva "congelado=inativo"
+[casca-b2] REAL desk.sondaDispatch "modo=\"\" respondeu=true"
+[casca-b1] STUB desk.init "real: dados iniciais sintéticos"
+[casca-b2] REAL desk.menuNativo "sincronizado accelerators=undefined conferir=true"
+[casca-b2] REAL desk.bootPdfSplit "0.5"
+[casca-b2] REAL desk.studyNotesRead "B.7"
+[casca-b2] REAL desk.studyNotesSave "B.7"
+[casca-b2] REAL desk.studyNotesUndo "B.7"
+[casca-b2] REAL desk.studyReviewToday "B.7"
+[casca-b2] REAL desk.studyReviewGrade "B.7"
+[casca-b2] REAL desk.studyReviewKind "B.7"
+[casca-b2] REAL desk.reviewSave "B.7"
+[casca-b2] REAL desk.reviewDraft "B.7"
+[casca-b2] REAL desk.reviewDraftCancel "B.7"
+[casca-b2] REAL desk.reviewProposalRespond "B.7"
+[casca-b2] REAL desk.reviewRemove "B.7"
+[casca-b2] REAL desk.reviewUndoRemoved "B.7"
+[casca-b2] REAL desk.reviewUndo "B.7"
+[casca-b2] REAL desk.studySearch "B.7"
+[casca-b2] REAL desk.studySearchCatalog "B.7"
+[casca-b2] REAL desk.studySearchResolve "B.7"
+[casca-b2] REAL desk.studySearchOpen "B.7"
+[casca-b2] REAL desk.studyStatsSummary "B.7"
+[casca-b2] REAL desk.studyStatsControl "B.7"
+[casca-b2] REAL desk.studyStatsReset "B.7"
+[casca-b2] REAL desk.studyStatsEvent "B.7"
+[casca-b2] REAL desk.examRound "B.7"
+[casca-b2] REAL desk.courseNotesList "B.7"
+[casca-b2] REAL desk.courseNotesRead "B.7"
+[casca-b2] REAL desk.courseNotesWrite "B.7"
+[casca-b2] REAL desk.courseNotesReveal "B.7"
+[casca-b2] REAL desk.courseNotesObsidian "B.7"
+[casca-b2] REAL desk.courseNotesOpenObsidian "B.7"
+[casca-b1] STUB desk.init.review "Caderno isolado indisponível: TypeError: Cannot read properties of undefined (reading 'maxItems')"
+[casca-b2] REAL desk.activityList "B.7"
+[casca-b2] REAL desk.activityRead "B.7"
+[casca-b2] REAL desk.activityStateGet "B.7"
+[casca-b2] REAL desk.activityStateSave "B.7"
+[casca-b2] REAL desk.activityScope "B.7"
+[casca-b2] REAL desk.activityColumn "B.7"
+[casca-b2] REAL desk.activityPublishPreview "B.7"
+[casca-b2] REAL desk.cardAnswer "B.7"
+[casca-b2] REAL desk.cardDraft "B.7"
+[casca-b2] REAL desk.cardDismiss "B.7"
+[casca-b2] REAL desk.cardConclude "B.7"
+[casca-b2] REAL desk.cardSaveNote "B.7"
+[casca-b2] REAL desk.noteCardSave "B.7"
+[casca-b2] REAL desk.cardList "B.7"
+[casca-b2] REAL desk.pendingInit "itens=0 anexos=0"
+[casca-b2] REAL desk.onCaptureAvailability "captureAvailable=true ambitusLinked=false"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-tutor-sse nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-tutor-sse-queda nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-tutor-sse-fim nomeado até o boot no Tauri"
+[casca-b1] STUB desk.escutaEvento "STUB sem __TAURI__.event.listen: canal casca-mesa-pedido nomeado até o boot no Tauri"
+[casca-b1] STUB desk.mcpMesa "registro do MCP mesa falhou: Error: mcp mesa: recebido undefined de casca_mesa_registro; esperado {command: string[], e
+[casca-b2] REAL desk.retomadaLegada "ses_principal_legado1 ausente no servidor (HTTP 404); recriando com o mesmo id"
+[casca-b2] REAL desk.connect "sessão, modelos e medidor pelo OpenCode local"
+[casca-b2] REAL desk.onEvent "ouvintes do turno sobre o SSE do OpenCode"
+[casca-b1] STUB desk.mcpMesa "registro do MCP mesa falhou: Error: mcp mesa: recebido undefined de casca_mesa_registro; esperado {command: string[], e
+[casca-b2] REAL desk.midiaHistorico "0 mídia(s) da conversa markerizada(s) no registro"
+[casca-b2] REAL desk.abrirLegado "legado:conversations/opencode-22222222-2222-4222-8222-222222222222.json retomada no tutor (ses_principal_legado1, 2 mensagens)"
+[casca-b2] REAL desk.sidechatOpen "lateral legado sc-55555555-5555-4555-8555-555555555555 retomado (ses_lateral_legado1)"
+[casca-b2] REAL desk.sidechatLegadoRetomada "lateral sc-55555555-5555-4555-8555-555555555555 adotado da 1.5.3 (ses ses_lateral_legado1) na loja própria"
+[casca-b1] STUB desk.mcpMesa "registro do MCP mesa falhou: Error: mcp mesa: recebido undefined de casca_mesa_registro; esperado {command: string[], e
+[casca-b2] REAL desk.sidechatCanal "sessão ses_lateral_legado1 do lateral sc-55555555-5555-4555-8555-555555555555 pronta no fake"
+[casca-b2] REAL desk.mcpMesa "MCP mesa sem resposta antes do envio; religando"
+[casca-b1] STUB desk.mcpMesa "registro do MCP mesa falhou: Error: mcp mesa: recebido undefined de casca_mesa_registro; esperado {command: string[], e
+[casca-b2] REAL desk.sidechatPrompt "[Contexto do chat lateral]\ndigest congelado\n[Fim do contexto [imagens=0 contexto=1]"
+[casca-b2] REAL desk.sidechatRead "leitura do lateral sem tocar o motor"
+[casca-b2] REAL desk.sidechatLegadoRetomada "lateral sc-66666666-6666-4666-8666-666666666666 adotado da 1.5.3 (sem ses_ no descritor; id cunhado no canal) na loja própria"
+[casca-b1] STUB desk.mcpMesa "registro do MCP mesa falhou: Error: mcp mesa: recebido undefined de casca_mesa_registro; esperado {command: string[], e
+[casca-b2] REAL desk.sidechatCanal "sessão ses_fake_1 do lateral sc-66666666-6666-4666-8666-666666666666 pronta no fake"
+✔ lateral legado: opencode retoma estabelecido ou não; pi/claude não (5.300958ms)
+✔ abrir o lateral legado retomável adota na loja própria com o ses_ do nativo (5.0475ms)
+✖ aquecer e enviar no lateral adotado: GET 404 → POST mesmo id, turno persiste na loja (1.92ms)
+✔ lateral opencode não estabelecido adota e aquece com ses cunhado (0.42125ms)
+✔ laterais pi e claude legados seguem somente leitura e nada criam (0.33725ms)
+✔ adotado: turno SSE entra no histórico e persiste; salvar e modelo funcionam na loja (1.007791ms)
+✔ adotado sem ses_: servidor cunha o id, prompt adota e persiste, turno assenta (0.426ms)
+(node:22772) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 6
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 190.832459
+
+✖ failing tests:
+
+test at tests/casca-retomada-sidechat-legado.test.mjs:275:1
+✖ aquecer e enviar no lateral adotado: GET 404 → POST mesmo id, turno persiste na loja (1.92ms)
+  AssertionError [ERR_ASSERTION]: sem canal, o primeiro envio leva o prefixo do prompt do tutor (opencode-adapter.cjs:233-239,393-394)
+      at TestContext.<anonymous> (file:///Volumes/Hd%201tb/summa-slices/descritor-conversa-fiel/summa-nativo/tauri/tests/casca-retomada-sidechat-legado.test.mjs:291:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
