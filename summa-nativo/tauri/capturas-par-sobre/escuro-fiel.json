@@ -1,0 +1,4781 @@
+{
+  "locale": "pt-BR",
+  "propriedades": [
+    "color",
+    "background-color",
+    "border-top-color",
+    "border-top-width",
+    "border-top-style",
+    "font-family",
+    "font-size",
+    "font-weight",
+    "display",
+    "visibility",
+    "opacity",
+    "appearance",
+    "border-top-left-radius",
+    "border-top-right-radius",
+    "border-bottom-left-radius",
+    "border-bottom-right-radius",
+    "::placeholder-color"
+  ],
+  "estilos": [
+    [
+      "rgb(244, 244, 244)",
+      "rgb(22, 22, 22)",
+      "rgb(244, 244, 244)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgb(57, 57, 57)",
+      "rgb(138, 138, 138)",
+      "1px",
+      "solid",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgb(22, 22, 22)",
+      "rgb(244, 244, 244)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(244, 244, 244)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(244, 244, 244)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(255, 255, 255)",
+      "rgba(0, 0, 0, 0)",
+      "rgba(0, 0, 0, 0)",
+      "1px",
+      "solid",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "600",
+      "inline-flex",
+      "visible",
+      "1",
+      "auto",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(255, 255, 255)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(255, 255, 255)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "600",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(198, 198, 198)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "600",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(198, 198, 198)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "600",
+      "inline",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(198, 198, 198)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "14px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "auto",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgb(57, 57, 57)",
+      "rgb(244, 244, 244)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(255, 255, 255)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(255, 255, 255)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "14px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "auto",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(255, 255, 255)",
+      "rgb(57, 57, 57)",
+      "rgb(255, 255, 255)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "11px",
+      "600",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(198, 198, 198)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "14px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(198, 198, 198)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "14px",
+      "400",
+      "inline",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgba(0, 0, 0, 0)",
+      "1px",
+      "solid",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "14px",
+      "400",
+      "grid",
+      "visible",
+      "1",
+      "auto",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(198, 198, 198)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "14px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(168, 168, 168)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(168, 168, 168)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "14px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgba(0, 0, 0, 0)",
+      "rgba(0, 0, 0, 0)",
+      "1px",
+      "solid",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "400",
+      "inline-flex",
+      "visible",
+      "1",
+      "auto",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgb(22, 22, 22)",
+      "rgb(57, 57, 57)",
+      "1px",
+      "solid",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "auto",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(198, 198, 198)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(198, 198, 198)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "400",
+      "inline",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(168, 168, 168)",
+      "rgb(22, 22, 22)",
+      "rgb(57, 57, 57)",
+      "1px",
+      "solid",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "11px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(244, 244, 244)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(244, 244, 244)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "400",
+      "inline",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(244, 244, 244)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "grid",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(168, 168, 168)",
+      "rgba(0, 0, 0, 0)",
+      "rgba(0, 0, 0, 0)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "14px",
+      "500",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgba(0, 0, 0, 0)",
+      "1px",
+      "solid",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "auto",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(198, 198, 198)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(198, 198, 198)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "inline",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgb(38, 38, 38)",
+      "rgb(244, 244, 244)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgb(22, 22, 22)",
+      "rgb(244, 244, 244)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "16px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(111, 111, 111)",
+      "1px",
+      "dashed",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "16px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "none",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(198, 198, 198)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "16px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(198, 198, 198)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "16px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(198, 198, 198)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "16px",
+      "400",
+      "inline",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(244, 244, 244)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "15px",
+      "500",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(244, 244, 244)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "16px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgb(22, 22, 22)",
+      "rgb(57, 57, 57)",
+      "1px",
+      "solid",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "auto",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgb(22, 22, 22)",
+      "rgb(198, 198, 198)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "auto",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(198, 198, 198)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgb(22, 22, 22)",
+      "rgb(244, 244, 244)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "grid",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(244, 244, 244)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "14px",
+      "600",
+      "flex",
+      "visible",
+      "1",
+      "auto",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(244, 244, 244)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "14px",
+      "600",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(168, 168, 168)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(168, 168, 168)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "14px",
+      "600",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(168, 168, 168)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(168, 168, 168)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "14px",
+      "600",
+      "inline",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(198, 198, 198)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "auto",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(255, 255, 255)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(255, 255, 255)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "15px",
+      "600",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(22, 22, 22)",
+      "rgb(230, 230, 230)",
+      "rgb(230, 230, 230)",
+      "1px",
+      "solid",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "600",
+      "flex",
+      "visible",
+      "1",
+      "auto",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgb(22, 22, 22)",
+      "rgb(57, 57, 57)",
+      "1px",
+      "solid",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "600",
+      "flex",
+      "visible",
+      "1",
+      "auto",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(198, 198, 198)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgb(22, 22, 22)",
+      "rgba(0, 0, 0, 0)",
+      "1px",
+      "solid",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgb(22, 22, 22)",
+      "rgb(138, 138, 138)",
+      "1px",
+      "solid",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(244, 244, 244)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "15px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      "rgb(244, 244, 244)"
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(244, 244, 244)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "15px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(244, 244, 244)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "15px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(168, 168, 168)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(168, 168, 168)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "15px",
+      "400",
+      "inline-block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgba(0, 0, 0, 0)",
+      "1px",
+      "solid",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "auto",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(230, 230, 230)",
+      "oklab(0.924934 0.0000422001 0.000018537 / 0.11)",
+      "rgba(0, 0, 0, 0)",
+      "1px",
+      "solid",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "auto",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(230, 230, 230)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(230, 230, 230)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(230, 230, 230)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(230, 230, 230)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "400",
+      "inline",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgb(226, 72, 61)",
+      "rgb(198, 198, 198)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "999px",
+      "999px",
+      "999px",
+      "999px",
+      ""
+    ],
+    [
+      "rgb(168, 168, 168)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(168, 168, 168)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(168, 168, 168)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(168, 168, 168)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(168, 168, 168)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(168, 168, 168)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "400",
+      "inline",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(57, 57, 57)",
+      "1px",
+      "solid",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(168, 168, 168)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(168, 168, 168)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(168, 168, 168)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(168, 168, 168)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(168, 168, 168)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(168, 168, 168)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "inline",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgba(0, 0, 0, 0)",
+      "1px",
+      "solid",
+      "\"IBM Plex Mono\", ui-monospace, SFMono-Regular, Menlo, \"Cascadia Mono\", Consolas, \"Liberation Mono\", monospace",
+      "12px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "auto",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      "rgb(168, 168, 168)"
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgba(0, 0, 0, 0)",
+      "1px",
+      "solid",
+      "\"IBM Plex Mono\", ui-monospace, SFMono-Regular, Menlo, \"Cascadia Mono\", Consolas, \"Liberation Mono\", monospace",
+      "13px",
+      "600",
+      "flex",
+      "visible",
+      "1",
+      "auto",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(168, 168, 168)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(168, 168, 168)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "11px",
+      "600",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgb(57, 57, 57)",
+      "rgb(138, 138, 138)",
+      "1px",
+      "solid",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "none",
+      "8px",
+      "8px",
+      "8px",
+      "8px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(244, 244, 244)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(255, 255, 255)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(255, 255, 255)",
+      "0px",
+      "none",
+      "\"STIX Two Text\", \"Iowan Old Style\", Charter, Georgia, \"Times New Roman\", serif",
+      "22px",
+      "500",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(198, 198, 198)",
+      "rgba(0, 0, 0, 0)",
+      "rgba(0, 0, 0, 0)",
+      "1px",
+      "solid",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "15px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "auto",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgb(38, 38, 38)",
+      "rgb(57, 57, 57)",
+      "1px",
+      "solid",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(251, 191, 36)",
+      "oklab(0.836863 0.0160027 0.163654 / 0.22)",
+      "rgb(251, 191, 36)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "700",
+      "grid",
+      "visible",
+      "1",
+      "none",
+      "999px",
+      "999px",
+      "999px",
+      "999px",
+      ""
+    ],
+    [
+      "rgb(255, 255, 255)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(255, 255, 255)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "600",
+      "inline",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(138, 138, 138)",
+      "1px",
+      "solid",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "400",
+      "inline-flex",
+      "visible",
+      "1",
+      "auto",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(244, 244, 244)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgb(66, 190, 101)",
+      "rgb(244, 244, 244)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "999px",
+      "999px",
+      "999px",
+      "999px",
+      ""
+    ],
+    [
+      "rgb(168, 168, 168)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(168, 168, 168)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "11px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "0px",
+      "0px",
+      "0px",
+      "0px",
+      ""
+    ],
+    [
+      "rgb(230, 230, 230)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(230, 230, 230)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "auto",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ],
+    [
+      "rgb(244, 244, 244)",
+      "rgb(168, 168, 168)",
+      "rgb(244, 244, 244)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "12px",
+      "400",
+      "block",
+      "visible",
+      "1",
+      "none",
+      "999px",
+      "999px",
+      "999px",
+      "999px",
+      ""
+    ],
+    [
+      "rgb(230, 230, 230)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(230, 230, 230)",
+      "0px",
+      "none",
+      "\"IBM Plex Sans\", system-ui, -apple-system, sans-serif",
+      "13px",
+      "400",
+      "flex",
+      "visible",
+      "1",
+      "auto",
+      "4px",
+      "4px",
+      "4px",
+      "4px",
+      ""
+    ]
+  ],
+  "tags": [
+    "body",
+    "a",
+    "header",
+    "div",
+    "button",
+    "span",
+    "svg",
+    "path",
+    "circle",
+    "kbd",
+    "main",
+    "section",
+    "strong",
+    "select",
+    "article",
+    "aside",
+    "p",
+    "summa-composer",
+    "rect",
+    "form",
+    "input",
+    "dialog",
+    "img",
+    "h3",
+    "small"
+  ],
+  "linhas": [
+    [
+      -1,
+      0,
+      1,
+      "",
+      {},
+      [
+        0,
+        0,
+        1100,
+        668
+      ],
+      0
+    ],
+    [
+      0,
+      1,
+      1,
+      "Pular para o tutor",
+      {},
+      [
+        8,
+        -64,
+        124,
+        31
+      ],
+      1
+    ],
+    [
+      0,
+      2,
+      1,
+      "",
+      {},
+      [
+        0,
+        0,
+        1100,
+        44
+      ],
+      2
+    ],
+    [
+      2,
+      3,
+      1,
+      "",
+      {},
+      [
+        12,
+        0,
+        798,
+        43
+      ],
+      3
+    ],
+    [
+      3,
+      3,
+      1,
+      "",
+      {
+        "id": "course-menu"
+      },
+      [
+        12,
+        8,
+        106,
+        28
+      ],
+      4
+    ],
+    [
+      4,
+      4,
+      1,
+      "",
+      {
+        "title": "Trocar de matéria"
+      },
+      [
+        12,
+        8,
+        106,
+        28
+      ],
+      5
+    ],
+    [
+      5,
+      5,
+      1,
+      "Estudo (B.1)",
+      {
+        "id": "course-menu-label"
+      },
+      [
+        21,
+        14,
+        68,
+        16
+      ],
+      6
+    ],
+    [
+      5,
+      6,
+      1,
+      "",
+      {},
+      [
+        95,
+        15,
+        14,
+        14
+      ],
+      7
+    ],
+    [
+      7,
+      7,
+      1,
+      "",
+      {},
+      [
+        99,
+        20,
+        7,
+        4
+      ],
+      8
+    ],
+    [
+      3,
+      3,
+      2,
+      "",
+      {
+        "id": "course-tabs",
+        "role": "tablist",
+        "aria-label": "Matérias"
+      },
+      [
+        122,
+        0,
+        400,
+        43
+      ],
+      3
+    ],
+    [
+      9,
+      4,
+      1,
+      "Livre",
+      {
+        "role": "tab"
+      },
+      [
+        122,
+        0,
+        54,
+        43
+      ],
+      9
+    ],
+    [
+      9,
+      4,
+      3,
+      "+",
+      {
+        "id": "new-tab",
+        "aria-label": "Nova matéria (abre as Configurações)",
+        "title": "Nova matéria (abre as Configurações)"
+      },
+      [
+        178,
+        0,
+        32,
+        43
+      ],
+      9
+    ],
+    [
+      9,
+      5,
+      1,
+      "",
+      {},
+      [
+        219,
+        14,
+        1,
+        16
+      ],
+      10
+    ],
+    [
+      9,
+      4,
+      4,
+      "Caderno",
+      {
+        "id": "review-tab",
+        "role": "tab",
+        "aria-label": "Abrir o Caderno de revisão — 2 itens",
+        "title": "Abrir o Caderno de revisão — 2 itens"
+      },
+      [
+        228,
+        0,
+        100,
+        43
+      ],
+      11
+    ],
+    [
+      13,
+      5,
+      1,
+      "2",
+      {
+        "id": "review-count"
+      },
+      [
+        297,
+        14,
+        19,
+        14
+      ],
+      12
+    ],
+    [
+      9,
+      4,
+      5,
+      "",
+      {
+        "role": "tab",
+        "title": "GeoGebra embutido (gráficos, geometria e CAS no applet da web)"
+      },
+      [
+        329,
+        0,
+        108,
+        43
+      ],
+      9
+    ],
+    [
+      15,
+      6,
+      1,
+      "",
+      {},
+      [
+        341,
+        13,
+        16,
+        16
+      ],
+      13
+    ],
+    [
+      16,
+      7,
+      1,
+      "",
+      {},
+      [
+        344,
+        15,
+        11,
+        11
+      ],
+      14
+    ],
+    [
+      16,
+      7,
+      2,
+      "",
+      {},
+      [
+        346,
+        19,
+        7,
+        5
+      ],
+      14
+    ],
+    [
+      15,
+      5,
+      1,
+      "GeoGebra",
+      {},
+      [
+        362,
+        11,
+        63,
+        19
+      ],
+      13
+    ],
+    [
+      9,
+      4,
+      6,
+      "",
+      {
+        "id": "livros-tab",
+        "role": "tab"
+      },
+      [
+        439,
+        0,
+        82,
+        43
+      ],
+      9
+    ],
+    [
+      20,
+      6,
+      1,
+      "",
+      {},
+      [
+        451,
+        13,
+        16,
+        16
+      ],
+      13
+    ],
+    [
+      21,
+      7,
+      1,
+      "",
+      {},
+      [
+        453,
+        15,
+        12,
+        11
+      ],
+      14
+    ],
+    [
+      20,
+      5,
+      1,
+      "Livros",
+      {},
+      [
+        472,
+        11,
+        37,
+        19
+      ],
+      13
+    ],
+    [
+      3,
+      3,
+      3,
+      "",
+      {
+        "id": "study-plan-menu"
+      },
+      [
+        526,
+        0,
+        285,
+        43
+      ],
+      3
+    ],
+    [
+      24,
+      4,
+      1,
+      "",
+      {},
+      [
+        526,
+        0,
+        285,
+        43
+      ],
+      15
+    ],
+    [
+      25,
+      5,
+      1,
+      "",
+      {},
+      [
+        539,
+        14,
+        16,
+        16
+      ],
+      16
+    ],
+    [
+      26,
+      6,
+      1,
+      "",
+      {},
+      [
+        539,
+        14,
+        16,
+        16
+      ],
+      13
+    ],
+    [
+      27,
+      7,
+      1,
+      "",
+      {},
+      [
+        541,
+        24,
+        4,
+        3
+      ],
+      14
+    ],
+    [
+      27,
+      7,
+      2,
+      "",
+      {},
+      [
+        541,
+        17,
+        4,
+        3
+      ],
+      14
+    ],
+    [
+      25,
+      5,
+      2,
+      "Plano",
+      {},
+      [
+        560,
+        12,
+        36,
+        19
+      ],
+      13
+    ],
+    [
+      25,
+      5,
+      3,
+      "· agora: Fazer o exercício 1.2 (f(3))",
+      {},
+      [
+        595,
+        12,
+        202,
+        19
+      ],
+      17
+    ],
+    [
+      2,
+      3,
+      2,
+      "",
+      {},
+      [
+        820,
+        8,
+        268,
+        28
+      ],
+      3
+    ],
+    [
+      32,
+      3,
+      2,
+      "",
+      {
+        "id": "study-menu"
+      },
+      [
+        820,
+        8,
+        64,
+        28
+      ],
+      4
+    ],
+    [
+      33,
+      4,
+      1,
+      "Estudar",
+      {},
+      [
+        820,
+        8,
+        64,
+        28
+      ],
+      18
+    ],
+    [
+      32,
+      4,
+      2,
+      "",
+      {
+        "id": "palette-field",
+        "aria-label": "Buscar ações",
+        "title": "Buscar uma ação pelo nome"
+      },
+      [
+        888,
+        8,
+        168,
+        28
+      ],
+      19
+    ],
+    [
+      35,
+      6,
+      1,
+      "",
+      {},
+      [
+        897,
+        15,
+        14,
+        14
+      ],
+      20
+    ],
+    [
+      36,
+      8,
+      1,
+      "",
+      {},
+      [
+        899,
+        16,
+        9,
+        9
+      ],
+      21
+    ],
+    [
+      36,
+      7,
+      1,
+      "",
+      {},
+      [
+        907,
+        24,
+        3,
+        3
+      ],
+      21
+    ],
+    [
+      35,
+      5,
+      1,
+      "Buscar…",
+      {},
+      [
+        919,
+        14,
+        87,
+        16
+      ],
+      20
+    ],
+    [
+      35,
+      9,
+      1,
+      "⌘K",
+      {
+        "id": "palette-field-kbd"
+      },
+      [
+        1015,
+        12,
+        31,
+        20
+      ],
+      22
+    ],
+    [
+      32,
+      3,
+      3,
+      "",
+      {
+        "id": "settings-menu"
+      },
+      [
+        1060,
+        8,
+        28,
+        28
+      ],
+      4
+    ],
+    [
+      41,
+      4,
+      1,
+      "",
+      {
+        "id": "settings-trigger",
+        "aria-label": "Configurações",
+        "title": "Configurações"
+      },
+      [
+        1060,
+        8,
+        28,
+        28
+      ],
+      18
+    ],
+    [
+      42,
+      6,
+      1,
+      "",
+      {},
+      [
+        1066,
+        14,
+        16,
+        16
+      ],
+      23
+    ],
+    [
+      43,
+      7,
+      1,
+      "",
+      {},
+      [
+        1072,
+        20,
+        4,
+        4
+      ],
+      24
+    ],
+    [
+      43,
+      7,
+      2,
+      "",
+      {},
+      [
+        1067,
+        14,
+        15,
+        15
+      ],
+      24
+    ],
+    [
+      0,
+      10,
+      1,
+      "",
+      {},
+      [
+        0,
+        44,
+        1100,
+        624
+      ],
+      25
+    ],
+    [
+      46,
+      11,
+      2,
+      "",
+      {
+        "id": "references",
+        "aria-label": "Referências de estudo"
+      },
+      [
+        0,
+        44,
+        709,
+        624
+      ],
+      2
+    ],
+    [
+      47,
+      3,
+      9,
+      "",
+      {
+        "id": "pdf-grid"
+      },
+      [
+        0,
+        44,
+        709,
+        624
+      ],
+      3
+    ],
+    [
+      48,
+      11,
+      1,
+      "",
+      {
+        "aria-label": "Enunciado"
+      },
+      [
+        0,
+        44,
+        675,
+        624
+      ],
+      2
+    ],
+    [
+      49,
+      3,
+      1,
+      "",
+      {},
+      [
+        0,
+        44,
+        675,
+        40
+      ],
+      2
+    ],
+    [
+      50,
+      12,
+      1,
+      "Enunciado",
+      {},
+      [
+        12,
+        50,
+        57,
+        28
+      ],
+      20
+    ],
+    [
+      50,
+      13,
+      1,
+      "",
+      {
+        "aria-label": "Documento de Enunciado",
+        "title": "Enunciado · Nenhum material"
+      },
+      [
+        77,
+        50,
+        560,
+        28
+      ],
+      26
+    ],
+    [
+      50,
+      4,
+      4,
+      "",
+      {
+        "aria-label": "Mais opções de Enunciado",
+        "title": "Mais opções"
+      },
+      [
+        641,
+        50,
+        28,
+        28
+      ],
+      27
+    ],
+    [
+      53,
+      6,
+      1,
+      "",
+      {},
+      [
+        647,
+        56,
+        16,
+        16
+      ],
+      28
+    ],
+    [
+      54,
+      8,
+      1,
+      "",
+      {},
+      [
+        654,
+        63,
+        1,
+        1
+      ],
+      29
+    ],
+    [
+      54,
+      8,
+      2,
+      "",
+      {},
+      [
+        659,
+        63,
+        1,
+        1
+      ],
+      29
+    ],
+    [
+      54,
+      8,
+      3,
+      "",
+      {},
+      [
+        650,
+        63,
+        1,
+        1
+      ],
+      29
+    ],
+    [
+      49,
+      3,
+      2,
+      "",
+      {},
+      [
+        0,
+        84,
+        675,
+        584
+      ],
+      3
+    ],
+    [
+      58,
+      3,
+      1,
+      "",
+      {},
+      [
+        0,
+        84,
+        675,
+        584
+      ],
+      30
+    ],
+    [
+      59,
+      14,
+      1,
+      "",
+      {
+        "aria-label": "Leitor de Estudo (B.1)"
+      },
+      [
+        0,
+        84,
+        675,
+        584
+      ],
+      31
+    ],
+    [
+      60,
+      3,
+      1,
+      "",
+      {},
+      [
+        52,
+        252,
+        571,
+        194
+      ],
+      32
+    ],
+    [
+      61,
+      5,
+      1,
+      "",
+      {},
+      [
+        327,
+        324,
+        22,
+        22
+      ],
+      33
+    ],
+    [
+      62,
+      6,
+      1,
+      "",
+      {},
+      [
+        327,
+        324,
+        22,
+        22
+      ],
+      34
+    ],
+    [
+      63,
+      7,
+      1,
+      "",
+      {},
+      [
+        329,
+        337,
+        17,
+        6
+      ],
+      35
+    ],
+    [
+      63,
+      7,
+      2,
+      "",
+      {},
+      [
+        333,
+        333,
+        9,
+        5
+      ],
+      35
+    ],
+    [
+      61,
+      12,
+      1,
+      "Solte um PDF aqui",
+      {},
+      [
+        275,
+        352,
+        126,
+        23
+      ],
+      36
+    ],
+    [
+      60,
+      3,
+      2,
+      "",
+      {},
+      [
+        52,
+        468,
+        571,
+        32
+      ],
+      37
+    ],
+    [
+      67,
+      4,
+      1,
+      "Abrir",
+      {},
+      [
+        234,
+        468,
+        48,
+        32
+      ],
+      38
+    ],
+    [
+      67,
+      4,
+      2,
+      "Pasta",
+      {},
+      [
+        288,
+        468,
+        52,
+        32
+      ],
+      38
+    ],
+    [
+      67,
+      4,
+      3,
+      "Pedir ao tutor",
+      {},
+      [
+        346,
+        468,
+        95,
+        32
+      ],
+      38
+    ],
+    [
+      48,
+      3,
+      2,
+      "",
+      {
+        "id": "support-slot"
+      },
+      [
+        675,
+        44,
+        34,
+        624
+      ],
+      3
+    ],
+    [
+      71,
+      4,
+      1,
+      "",
+      {
+        "id": "support-restore",
+        "aria-label": "Mostrar Formulário & apoio",
+        "title": "Mostrar Formulário & apoio"
+      },
+      [
+        676,
+        44,
+        33,
+        624
+      ],
+      39
+    ],
+    [
+      72,
+      5,
+      1,
+      "",
+      {},
+      [
+        676,
+        278,
+        33,
+        40
+      ],
+      40
+    ],
+    [
+      73,
+      6,
+      1,
+      "",
+      {},
+      [
+        685,
+        290,
+        16,
+        16
+      ],
+      28
+    ],
+    [
+      74,
+      7,
+      1,
+      "",
+      {},
+      [
+        691,
+        294,
+        4,
+        8
+      ],
+      29
+    ],
+    [
+      72,
+      5,
+      2,
+      "Formulário & apoio",
+      {},
+      [
+        685,
+        328,
+        16,
+        106
+      ],
+      6
+    ],
+    [
+      46,
+      3,
+      1,
+      "",
+      {
+        "id": "divider",
+        "role": "separator",
+        "aria-label": "Redimensionar o tutor",
+        "title": "Arraste para redimensionar o tutor"
+      },
+      [
+        709,
+        44,
+        1,
+        624
+      ],
+      10
+    ],
+    [
+      46,
+      15,
+      1,
+      "",
+      {
+        "id": "sidebar"
+      },
+      [
+        710,
+        44,
+        390,
+        624
+      ],
+      2
+    ],
+    [
+      78,
+      11,
+      1,
+      "",
+      {
+        "id": "chat"
+      },
+      [
+        710,
+        44,
+        390,
+        584
+      ],
+      3
+    ],
+    [
+      79,
+      3,
+      2,
+      "",
+      {},
+      [
+        710,
+        44,
+        390,
+        40
+      ],
+      0
+    ],
+    [
+      80,
+      3,
+      1,
+      "",
+      {},
+      [
+        710,
+        44,
+        390,
+        40
+      ],
+      41
+    ],
+    [
+      81,
+      4,
+      1,
+      "",
+      {
+        "id": "session-title",
+        "aria-label": "Sessão: Sessão de 14/12, 12:00. Abrir a lista de sessões da matéria",
+        "title": "Sessões da matéria"
+      },
+      [
+        722,
+        52,
+        274,
+        24
+      ],
+      42
+    ],
+    [
+      82,
+      5,
+      1,
+      "Sessão de 14/12, 12:00",
+      {},
+      [
+        728,
+        55,
+        154,
+        19
+      ],
+      43
+    ],
+    [
+      82,
+      6,
+      1,
+      "",
+      {},
+      [
+        886,
+        56,
+        16,
+        16
+      ],
+      44
+    ],
+    [
+      84,
+      7,
+      1,
+      "",
+      {},
+      [
+        890,
+        62,
+        8,
+        4
+      ],
+      45
+    ],
+    [
+      81,
+      3,
+      1,
+      "",
+      {},
+      [
+        1002,
+        50,
+        92,
+        28
+      ],
+      3
+    ],
+    [
+      86,
+      4,
+      1,
+      "",
+      {
+        "id": "sidechat-toggle",
+        "aria-label": "Chat lateral",
+        "title": "Abrir o chat lateral"
+      },
+      [
+        1002,
+        50,
+        28,
+        28
+      ],
+      46
+    ],
+    [
+      87,
+      6,
+      1,
+      "",
+      {},
+      [
+        1008,
+        56,
+        16,
+        16
+      ],
+      28
+    ],
+    [
+      88,
+      7,
+      1,
+      "",
+      {},
+      [
+        1010,
+        58,
+        12,
+        12
+      ],
+      29
+    ],
+    [
+      86,
+      4,
+      2,
+      "",
+      {
+        "id": "new-session",
+        "aria-label": "Nova sessão",
+        "title": "Nova sessão"
+      },
+      [
+        1034,
+        50,
+        28,
+        28
+      ],
+      46
+    ],
+    [
+      90,
+      6,
+      1,
+      "",
+      {},
+      [
+        1040,
+        56,
+        16,
+        16
+      ],
+      28
+    ],
+    [
+      86,
+      4,
+      3,
+      "",
+      {
+        "id": "chat-more",
+        "aria-label": "Mais opções do tutor",
+        "title": "Mais opções"
+      },
+      [
+        1066,
+        50,
+        28,
+        28
+      ],
+      46
+    ],
+    [
+      92,
+      6,
+      1,
+      "",
+      {},
+      [
+        1072,
+        56,
+        16,
+        16
+      ],
+      28
+    ],
+    [
+      93,
+      8,
+      1,
+      "",
+      {},
+      [
+        1079,
+        63,
+        1,
+        1
+      ],
+      29
+    ],
+    [
+      93,
+      8,
+      2,
+      "",
+      {},
+      [
+        1084,
+        63,
+        1,
+        1
+      ],
+      29
+    ],
+    [
+      93,
+      8,
+      3,
+      "",
+      {},
+      [
+        1075,
+        63,
+        1,
+        1
+      ],
+      29
+    ],
+    [
+      79,
+      3,
+      3,
+      "",
+      {
+        "id": "messages"
+      },
+      [
+        710,
+        84,
+        390,
+        237
+      ],
+      4
+    ],
+    [
+      79,
+      3,
+      4,
+      "",
+      {
+        "id": "tutor-state"
+      },
+      [
+        710,
+        321,
+        390,
+        105
+      ],
+      3
+    ],
+    [
+      98,
+      3,
+      1,
+      "",
+      {},
+      [
+        722,
+        327,
+        366,
+        61
+      ],
+      3
+    ],
+    [
+      99,
+      16,
+      1,
+      "O tutor não atendeu.",
+      {},
+      [
+        722,
+        327,
+        366,
+        21
+      ],
+      47
+    ],
+    [
+      99,
+      16,
+      2,
+      "Não deu para falar com o programa do tutor agora. Pode ter chegado; nada será reenviado sozinho.",
+      {},
+      [
+        722,
+        350,
+        366,
+        38
+      ],
+      28
+    ],
+    [
+      98,
+      3,
+      2,
+      "",
+      {},
+      [
+        722,
+        392,
+        366,
+        30
+      ],
+      3
+    ],
+    [
+      102,
+      4,
+      1,
+      "Chamar de novo",
+      {
+        "id": "connect",
+        "title": "Chama o tutor outra vez"
+      },
+      [
+        722,
+        392,
+        111,
+        30
+      ],
+      48
+    ],
+    [
+      102,
+      4,
+      2,
+      "Ver o log",
+      {
+        "id": "state-log",
+        "title": "Abre o registro de erros da Summa"
+      },
+      [
+        837,
+        392,
+        66,
+        30
+      ],
+      49
+    ],
+    [
+      79,
+      3,
+      5,
+      "",
+      {
+        "id": "activity",
+        "role": "status"
+      },
+      [
+        710,
+        426,
+        390,
+        18
+      ],
+      50
+    ],
+    [
+      79,
+      3,
+      7,
+      "",
+      {
+        "id": "composer"
+      },
+      [
+        710,
+        444,
+        390,
+        184
+      ],
+      51
+    ],
+    [
+      106,
+      3,
+      1,
+      "",
+      {
+        "id": "composer-grip",
+        "role": "separator",
+        "aria-label": "Altura da caixa de mensagem"
+      },
+      [
+        710,
+        445,
+        390,
+        8
+      ],
+      4
+    ],
+    [
+      106,
+      3,
+      4,
+      "",
+      {
+        "id": "composer-box"
+      },
+      [
+        722,
+        466,
+        366,
+        126
+      ],
+      52
+    ],
+    [
+      108,
+      17,
+      1,
+      "",
+      {
+        "id": "composer-field",
+        "aria-label": "Mensagem para o tutor",
+        "placeholder": "Pode ir escrevendo: vai assim que ele atender…"
+      },
+      [
+        731,
+        475,
+        352,
+        72
+      ],
+      53
+    ],
+    [
+      109,
+      3,
+      1,
+      "",
+      {},
+      [
+        731,
+        475,
+        346,
+        72
+      ],
+      54
+    ],
+    [
+      110,
+      3,
+      2,
+      "",
+      {},
+      [
+        731,
+        475,
+        346,
+        72
+      ],
+      54
+    ],
+    [
+      111,
+      3,
+      1,
+      "",
+      {
+        "id": "prompt",
+        "role": "textbox",
+        "aria-label": "Mensagem para o tutor"
+      },
+      [
+        731,
+        475,
+        346,
+        72
+      ],
+      55
+    ],
+    [
+      112,
+      3,
+      1,
+      "",
+      {},
+      [
+        731,
+        475,
+        346,
+        24
+      ],
+      55
+    ],
+    [
+      113,
+      5,
+      1,
+      "Pode ir escrevendo: vai assim que ele atender…",
+      {},
+      [
+        731,
+        475,
+        318,
+        24
+      ],
+      56
+    ],
+    [
+      108,
+      3,
+      4,
+      "",
+      {},
+      [
+        731,
+        547,
+        352,
+        40
+      ],
+      3
+    ],
+    [
+      115,
+      4,
+      1,
+      "",
+      {
+        "id": "attach",
+        "aria-label": "Anexar",
+        "title": "Anexar (⌘V)"
+      },
+      [
+        731,
+        555,
+        32,
+        32
+      ],
+      57
+    ],
+    [
+      116,
+      6,
+      1,
+      "",
+      {},
+      [
+        740,
+        564,
+        14,
+        14
+      ],
+      20
+    ],
+    [
+      117,
+      7,
+      1,
+      "",
+      {},
+      [
+        741,
+        565,
+        11,
+        12
+      ],
+      21
+    ],
+    [
+      115,
+      4,
+      2,
+      "",
+      {
+        "id": "check",
+        "aria-label": "Conferir Xournal++",
+        "title": "Anexar a captura do Xournal++ à mensagem (⌘⇧C)"
+      },
+      [
+        767,
+        555,
+        75,
+        32
+      ],
+      57
+    ],
+    [
+      119,
+      6,
+      1,
+      "",
+      {},
+      [
+        774,
+        564,
+        14,
+        14
+      ],
+      20
+    ],
+    [
+      120,
+      7,
+      1,
+      "",
+      {},
+      [
+        776,
+        566,
+        2,
+        2
+      ],
+      21
+    ],
+    [
+      120,
+      7,
+      2,
+      "",
+      {},
+      [
+        784,
+        566,
+        2,
+        2
+      ],
+      21
+    ],
+    [
+      120,
+      7,
+      3,
+      "",
+      {},
+      [
+        784,
+        574,
+        2,
+        2
+      ],
+      21
+    ],
+    [
+      120,
+      7,
+      4,
+      "",
+      {},
+      [
+        776,
+        574,
+        2,
+        2
+      ],
+      21
+    ],
+    [
+      120,
+      8,
+      1,
+      "",
+      {},
+      [
+        779,
+        569,
+        4,
+        4
+      ],
+      21
+    ],
+    [
+      119,
+      5,
+      2,
+      "Conferir",
+      {},
+      [
+        792,
+        563,
+        43,
+        16
+      ],
+      20
+    ],
+    [
+      115,
+      4,
+      3,
+      "",
+      {
+        "id": "include-refs",
+        "aria-label": "Referências",
+        "title": "Incluir PDFs na mensagem"
+      },
+      [
+        846,
+        555,
+        32,
+        32
+      ],
+      58
+    ],
+    [
+      127,
+      6,
+      1,
+      "",
+      {},
+      [
+        855,
+        564,
+        14,
+        14
+      ],
+      59
+    ],
+    [
+      128,
+      7,
+      1,
+      "",
+      {},
+      [
+        858,
+        565,
+        9,
+        12
+      ],
+      60
+    ],
+    [
+      115,
+      4,
+      5,
+      "",
+      {
+        "id": "send",
+        "aria-label": "Enviar mensagem"
+      },
+      [
+        1051,
+        555,
+        32,
+        32
+      ],
+      57
+    ],
+    [
+      130,
+      6,
+      1,
+      "",
+      {},
+      [
+        1060,
+        564,
+        14,
+        14
+      ],
+      20
+    ],
+    [
+      131,
+      7,
+      1,
+      "",
+      {},
+      [
+        1063,
+        567,
+        8,
+        4
+      ],
+      21
+    ],
+    [
+      106,
+      3,
+      5,
+      "",
+      {
+        "id": "composer-foot"
+      },
+      [
+        722,
+        596,
+        366,
+        24
+      ],
+      3
+    ],
+    [
+      133,
+      4,
+      2,
+      "",
+      {
+        "id": "model-indicator",
+        "aria-label": "Tutor sem resposta. Modelo e esforço."
+      },
+      [
+        938,
+        596,
+        150,
+        24
+      ],
+      57
+    ],
+    [
+      134,
+      5,
+      1,
+      "",
+      {
+        "id": "status-dot",
+        "role": "img",
+        "aria-label": "Tutor sem resposta"
+      },
+      [
+        945,
+        604,
+        8,
+        8
+      ],
+      61
+    ],
+    [
+      134,
+      5,
+      4,
+      "",
+      {},
+      [
+        959,
+        599,
+        104,
+        18
+      ],
+      62
+    ],
+    [
+      136,
+      5,
+      1,
+      "Tutor sem resposta",
+      {},
+      [
+        959,
+        599,
+        104,
+        18
+      ],
+      63
+    ],
+    [
+      134,
+      5,
+      5,
+      "",
+      {},
+      [
+        1069,
+        600,
+        12,
+        16
+      ],
+      20
+    ],
+    [
+      138,
+      6,
+      1,
+      "",
+      {},
+      [
+        1069,
+        601,
+        12,
+        12
+      ],
+      64
+    ],
+    [
+      139,
+      7,
+      1,
+      "",
+      {},
+      [
+        1072,
+        605,
+        6,
+        3
+      ],
+      64
+    ],
+    [
+      106,
+      5,
+      1,
+      "",
+      {
+        "id": "offline-live",
+        "role": "status"
+      },
+      [
+        721,
+        619,
+        1,
+        1
+      ],
+      4
+    ],
+    [
+      78,
+      11,
+      2,
+      "",
+      {
+        "id": "calculator"
+      },
+      [
+        710,
+        628,
+        390,
+        40
+      ],
+      3
+    ],
+    [
+      142,
+      3,
+      1,
+      "",
+      {
+        "id": "calc-bar",
+        "role": "group",
+        "aria-label": "Calculadora"
+      },
+      [
+        710,
+        628,
+        390,
+        40
+      ],
+      65
+    ],
+    [
+      143,
+      5,
+      1,
+      "",
+      {},
+      [
+        722,
+        640,
+        16,
+        16
+      ],
+      66
+    ],
+    [
+      144,
+      6,
+      1,
+      "",
+      {},
+      [
+        722,
+        640,
+        16,
+        16
+      ],
+      67
+    ],
+    [
+      145,
+      18,
+      1,
+      "",
+      {},
+      [
+        725,
+        641,
+        11,
+        13
+      ],
+      68
+    ],
+    [
+      143,
+      19,
+      1,
+      "",
+      {
+        "id": "calc-form"
+      },
+      [
+        746,
+        634,
+        281,
+        28
+      ],
+      3
+    ],
+    [
+      147,
+      20,
+      1,
+      "",
+      {
+        "id": "expression",
+        "aria-label": "Expressão matemática",
+        "placeholder": "sqrt(16) + sin(pi/2)",
+        "value": ""
+      },
+      [
+        746,
+        634,
+        253,
+        28
+      ],
+      69
+    ],
+    [
+      147,
+      4,
+      1,
+      "=",
+      {
+        "aria-label": "Calcular"
+      },
+      [
+        1003,
+        634,
+        24,
+        28
+      ],
+      70
+    ],
+    [
+      143,
+      5,
+      2,
+      "RAD",
+      {},
+      [
+        1035,
+        641,
+        23,
+        15
+      ],
+      71
+    ],
+    [
+      143,
+      4,
+      1,
+      "",
+      {
+        "id": "calc-toggle",
+        "aria-label": "Expandir calculadora",
+        "title": "Expandir calculadora"
+      },
+      [
+        1066,
+        634,
+        28,
+        28
+      ],
+      27
+    ],
+    [
+      151,
+      6,
+      1,
+      "",
+      {},
+      [
+        1072,
+        640,
+        16,
+        16
+      ],
+      28
+    ],
+    [
+      152,
+      7,
+      1,
+      "",
+      {},
+      [
+        1076,
+        646,
+        8,
+        4
+      ],
+      29
+    ],
+    [
+      0,
+      21,
+      9,
+      "",
+      {
+        "id": "about-dialog"
+      },
+      [
+        280,
+        111,
+        540,
+        445
+      ],
+      72
+    ],
+    [
+      154,
+      19,
+      1,
+      "",
+      {},
+      [
+        281,
+        112,
+        538,
+        443
+      ],
+      3
+    ],
+    [
+      155,
+      3,
+      1,
+      "",
+      {},
+      [
+        281,
+        112,
+        538,
+        80
+      ],
+      3
+    ],
+    [
+      156,
+      22,
+      1,
+      "",
+      {
+        "alt": ""
+      },
+      [
+        301,
+        133,
+        44,
+        44
+      ],
+      73
+    ],
+    [
+      156,
+      3,
+      1,
+      "",
+      {},
+      [
+        359,
+        132,
+        398,
+        44
+      ],
+      4
+    ],
+    [
+      158,
+      3,
+      1,
+      "Summa",
+      {
+        "id": "about-title",
+        "role": "heading"
+      },
+      [
+        359,
+        132,
+        398,
+        26
+      ],
+      74
+    ],
+    [
+      158,
+      16,
+      1,
+      "Versão 1.5.3 · licença GPL-3.0",
+      {
+        "id": "about-lead"
+      },
+      [
+        359,
+        161,
+        398,
+        16
+      ],
+      20
+    ],
+    [
+      156,
+      4,
+      1,
+      "×",
+      {
+        "aria-label": "Fechar o Sobre",
+        "title": "Fechar o Sobre"
+      },
+      [
+        771,
+        132,
+        28,
+        28
+      ],
+      75
+    ],
+    [
+      155,
+      3,
+      2,
+      "",
+      {
+        "id": "about-update"
+      },
+      [
+        281,
+        193,
+        538,
+        44
+      ],
+      76
+    ],
+    [
+      162,
+      5,
+      1,
+      "!",
+      {},
+      [
+        301,
+        205,
+        20,
+        20
+      ],
+      77
+    ],
+    [
+      162,
+      16,
+      1,
+      "",
+      {},
+      [
+        331,
+        207,
+        428,
+        16
+      ],
+      23
+    ],
+    [
+      164,
+      5,
+      1,
+      "Não foi possível verificar agora.",
+      {},
+      [
+        331,
+        207,
+        174,
+        16
+      ],
+      78
+    ],
+    [
+      164,
+      5,
+      2,
+      "Tente de novo quando quiser.",
+      {},
+      [
+        505,
+        207,
+        161,
+        16
+      ],
+      21
+    ],
+    [
+      162,
+      4,
+      1,
+      "↻",
+      {
+        "id": "update-check",
+        "aria-label": "Procurar atualização",
+        "title": "Procurar atualização"
+      },
+      [
+        769,
+        200,
+        30,
+        30
+      ],
+      27
+    ],
+    [
+      155,
+      3,
+      3,
+      "",
+      {
+        "id": "about-installer-switch"
+      },
+      [
+        281,
+        237,
+        538,
+        43
+      ],
+      4
+    ],
+    [
+      168,
+      4,
+      1,
+      "Instalar a versão para macOS (DMG)",
+      {
+        "id": "installer-switch"
+      },
+      [
+        301,
+        243,
+        217,
+        30
+      ],
+      79
+    ],
+    [
+      155,
+      3,
+      5,
+      "",
+      {},
+      [
+        281,
+        280,
+        538,
+        224
+      ],
+      4
+    ],
+    [
+      170,
+      3,
+      1,
+      "",
+      {},
+      [
+        301,
+        296,
+        498,
+        16
+      ],
+      3
+    ],
+    [
+      171,
+      23,
+      1,
+      "O que a Summa usa",
+      {
+        "id": "about-uses"
+      },
+      [
+        301,
+        296,
+        110,
+        16
+      ],
+      7
+    ],
+    [
+      170,
+      3,
+      2,
+      "",
+      {
+        "id": "component-rows"
+      },
+      [
+        301,
+        316,
+        498,
+        176
+      ],
+      3
+    ],
+    [
+      173,
+      3,
+      1,
+      "",
+      {},
+      [
+        301,
+        316,
+        498,
+        58
+      ],
+      3
+    ],
+    [
+      174,
+      3,
+      1,
+      "",
+      {},
+      [
+        301,
+        328,
+        408,
+        34
+      ],
+      4
+    ],
+    [
+      175,
+      3,
+      1,
+      "",
+      {},
+      [
+        301,
+        328,
+        408,
+        16
+      ],
+      80
+    ],
+    [
+      176,
+      5,
+      1,
+      "OpenCode",
+      {},
+      [
+        301,
+        328,
+        58,
+        16
+      ],
+      6
+    ],
+    [
+      176,
+      5,
+      2,
+      "2.2.4",
+      {},
+      [
+        367,
+        328,
+        28,
+        16
+      ],
+      20
+    ],
+    [
+      176,
+      5,
+      3,
+      "",
+      {},
+      [
+        403,
+        332,
+        7,
+        7
+      ],
+      81
+    ],
+    [
+      176,
+      5,
+      4,
+      "em dia",
+      {},
+      [
+        418,
+        328,
+        36,
+        16
+      ],
+      20
+    ],
+    [
+      175,
+      24,
+      1,
+      "O motor do tutor.",
+      {},
+      [
+        301,
+        346,
+        408,
+        16
+      ],
+      82
+    ],
+    [
+      174,
+      3,
+      2,
+      "",
+      {},
+      [
+        721,
+        330,
+        78,
+        30
+      ],
+      3
+    ],
+    [
+      182,
+      4,
+      1,
+      "Abrir o site",
+      {},
+      [
+        721,
+        330,
+        78,
+        30
+      ],
+      83
+    ],
+    [
+      173,
+      3,
+      2,
+      "",
+      {},
+      [
+        301,
+        374,
+        498,
+        59
+      ],
+      65
+    ],
+    [
+      184,
+      3,
+      1,
+      "",
+      {},
+      [
+        301,
+        387,
+        498,
+        34
+      ],
+      4
+    ],
+    [
+      185,
+      3,
+      1,
+      "",
+      {},
+      [
+        301,
+        387,
+        498,
+        16
+      ],
+      80
+    ],
+    [
+      186,
+      5,
+      1,
+      "Node (sistema)",
+      {},
+      [
+        301,
+        387,
+        84,
+        16
+      ],
+      6
+    ],
+    [
+      186,
+      5,
+      2,
+      "26.13.1",
+      {},
+      [
+        393,
+        387,
+        43,
+        16
+      ],
+      20
+    ],
+    [
+      186,
+      5,
+      3,
+      "",
+      {},
+      [
+        443,
+        391,
+        7,
+        7
+      ],
+      81
+    ],
+    [
+      186,
+      5,
+      4,
+      "em dia",
+      {},
+      [
+        458,
+        387,
+        36,
+        16
+      ],
+      20
+    ],
+    [
+      185,
+      24,
+      1,
+      "Roda as atualizações da Summa.",
+      {},
+      [
+        301,
+        405,
+        498,
+        16
+      ],
+      82
+    ],
+    [
+      173,
+      3,
+      3,
+      "",
+      {},
+      [
+        301,
+        433,
+        498,
+        59
+      ],
+      65
+    ],
+    [
+      192,
+      3,
+      1,
+      "",
+      {},
+      [
+        301,
+        446,
+        408,
+        34
+      ],
+      4
+    ],
+    [
+      193,
+      3,
+      1,
+      "",
+      {},
+      [
+        301,
+        446,
+        408,
+        16
+      ],
+      80
+    ],
+    [
+      194,
+      5,
+      1,
+      "Xournal++",
+      {},
+      [
+        301,
+        446,
+        58,
+        16
+      ],
+      6
+    ],
+    [
+      194,
+      5,
+      2,
+      "1.3.4",
+      {},
+      [
+        367,
+        446,
+        28,
+        16
+      ],
+      20
+    ],
+    [
+      194,
+      5,
+      3,
+      "",
+      {},
+      [
+        403,
+        450,
+        7,
+        7
+      ],
+      84
+    ],
+    [
+      194,
+      5,
+      4,
+      "não dá para conferir daqui",
+      {},
+      [
+        418,
+        446,
+        141,
+        16
+      ],
+      20
+    ],
+    [
+      193,
+      24,
+      1,
+      "Atualiza pelo site oficial.",
+      {},
+      [
+        301,
+        464,
+        408,
+        16
+      ],
+      82
+    ],
+    [
+      192,
+      3,
+      2,
+      "",
+      {},
+      [
+        721,
+        448,
+        78,
+        30
+      ],
+      3
+    ],
+    [
+      200,
+      4,
+      1,
+      "Abrir o site",
+      {},
+      [
+        721,
+        448,
+        78,
+        30
+      ],
+      83
+    ],
+    [
+      155,
+      3,
+      6,
+      "",
+      {},
+      [
+        281,
+        504,
+        538,
+        52
+      ],
+      65
+    ],
+    [
+      202,
+      5,
+      1,
+      "Feita por Lucas Faria",
+      {},
+      [
+        301,
+        522,
+        111,
+        16
+      ],
+      20
+    ],
+    [
+      202,
+      5,
+      2,
+      "",
+      {},
+      [
+        594,
+        515,
+        205,
+        30
+      ],
+      3
+    ],
+    [
+      204,
+      4,
+      1,
+      "Créditos e licenças",
+      {
+        "id": "about-credits-toggle"
+      },
+      [
+        594,
+        515,
+        126,
+        30
+      ],
+      85
+    ],
+    [
+      204,
+      4,
+      2,
+      "Abrir o log",
+      {
+        "id": "about-log"
+      },
+      [
+        723,
+        515,
+        76,
+        30
+      ],
+      85
+    ]
+  ]
+}

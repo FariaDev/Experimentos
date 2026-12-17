@@ -1,0 +1,26 @@
+{
+  "modo": "par",
+  "estado": "plano-congelado",
+  "hashEstado": "1b5ce580b0847a718d6360abd57ba860eafba46aed591d6283274aea84057568",
+  "hashFiel": "1b5ce580b0847a718d6360abd57ba860eafba46aed591d6283274aea84057568",
+  "hashPorte": "1b5ce580b0847a718d6360abd57ba860eafba46aed591d6283274aea84057568",
+  "limiar": 0.1,
+  "incluirAa": false,
+  "heatmap": null,
+  "arquivo": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-par-sobre/claro-fiel.png",
+  "a": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-par-sobre/claro-fiel.png",
+  "b": "/Volumes/Hd 1tb/summa-slices/fix-isolamento/summa-nativo/tauri/capturas-par-sobre/claro-porte.png",
+  "largura": 2200,
+  "altura": 1400,
+  "total": 3080000,
+  "diferentes": 375359,
+  "percentual": 12.18698051948052,
+  "bbox": {
+    "x0": 0,
+    "y0": 0,
+    "x1": 2199,
+    "y1": 1372,
+    "largura": 2200,
+    "altura": 1373
+  }
+}
