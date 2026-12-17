@@ -116,9 +116,9 @@ const estadoMontado = montarEstadoTravado('mesa-limpa', {
   opencodePath: FAKE, bounds, extrasDesk: {passivityNotice: true}, extrasEstado: {passivityNotice: true},
 });
 mkdirSync(path.join(runtime, 'curso-b9', 'material'), {recursive: true});
-const semente = {runtime, marcador, fake: FAKE, hash: estadoMontado.hash};
-conferirSementeSintetica(semente.runtime, semente.marcador);
-const deskLog = med.caminhoDeskLog(semente.runtime);
+const ambienteSintetico = {runtime, marcador, fake: FAKE, hash: estadoMontado.hash};
+conferirSementeSintetica(ambienteSintetico.runtime, ambienteSintetico.marcador);
+const deskLog = med.caminhoDeskLog(ambienteSintetico.runtime);
 
 /** @returns {string[]} */
 function linhasSonda() {
@@ -140,8 +140,8 @@ try {
       med.FIEL_REF, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${portaCdp}`, '--no-sandbox', '--lang=pt-BR',
     ], {
       env: ambienteIsolado(iso, {
-        LEARNING_DESK_DIR: med.FIEL_REF, LEARNING_DESK_RUNTIME: semente.runtime,
-        LEARNING_DESK_OPENCODE: semente.fake, SUMMA_CASCA_LOG: deskLog,
+        LEARNING_DESK_DIR: med.FIEL_REF, LEARNING_DESK_RUNTIME: ambienteSintetico.runtime,
+        LEARNING_DESK_OPENCODE: ambienteSintetico.fake, SUMMA_CASCA_LOG: deskLog,
         FAKE_OPENCODE_LOG: path.join(iso.base, 'fake.log'),
       }), stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -153,9 +153,9 @@ try {
     cpSync(bundle, app, {recursive: true});
     filho = lancarAppIsolado(iso, path.join(app, 'Contents/MacOS/summa-nativo-tauri'), [], {
       env: ambienteIsolado(iso, {
-        SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: semente.runtime, SUMMA_NATIVO_TEMA: tema,
+        SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: ambienteSintetico.runtime, SUMMA_NATIVO_TEMA: tema,
         SUMMA_NATIVO_TUTOR_FAKE: '1', SUMMA_NATIVO_LADO_PROVA: 'acessmac',
-        SUMMA_NATIVO_FAKE_OPENCODE: semente.fake, FAKE_OPENCODE_LOG: path.join(iso.base, 'fake.log'),
+        SUMMA_NATIVO_FAKE_OPENCODE: ambienteSintetico.fake, FAKE_OPENCODE_LOG: path.join(iso.base, 'fake.log'),
       }), stdio: ['ignore', 'pipe', 'pipe'],
     });
   }
@@ -177,8 +177,8 @@ try {
     if (!pronta) throw new Error('fiel não ficou pronta (settings-pop vazio ou rótulo da matéria ausente)');
     await esperar(800);
     const texto = String(await med.avaliarCdp(ws, 901, `document.body ? document.body.innerText : ''`));
-    conferirSementeSintetica(semente.runtime, semente.marcador);
-    if (!texto.includes(semente.marcador)) throw new Error(`matéria sintética ausente no DOM da fiel: ${texto.slice(0, 120)}`);
+    conferirSementeSintetica(ambienteSintetico.runtime, ambienteSintetico.marcador);
+    if (!texto.includes(ambienteSintetico.marcador)) throw new Error(`matéria sintética ausente no DOM da fiel: ${texto.slice(0, 120)}`);
   } else {
     const pronta = await esperarSondaPadrao((linhas) => linhas.some((l) => /pronto=1/.test(l))
       && linhas.some((l) => / dom=inicial /.test(l)), 90000);
@@ -451,11 +451,11 @@ try {
   const sondaFinal = lado === 'porte' ? linhasSonda() : [];
   writeFileSync(path.join(saida, 'sonda-acessmac.log'), `${sondaFinal.join('\n')}\n`);
   gravarEstadoLado({
-    estado: 'mesa-limpa', lado, raiz: semente.runtime, hashDeclarado: semente.hash,
+    estado: 'mesa-limpa', lado, raiz: ambienteSintetico.runtime, hashDeclarado: ambienteSintetico.hash,
     caminhoPar: caminhoEstado,
   });
   writeFileSync(path.join(saida, 'resumo.json'), JSON.stringify({
-    lado, tema, data: new Date().toISOString(), semente: semente.runtime,
+    lado, tema, data: new Date().toISOString(), semente: ambienteSintetico.runtime,
     pid, geometria: await med.geometriaJanela(pid),
     popups, principal: {focoInicial: resumirNo(focoInicialPrincipal), domInicial: domInicialPrincipal,
       tentativas: tentativasPrincipal, tabs: axPrincipal.length, focosDom: focosDomPrincipal?.length ?? 0},
