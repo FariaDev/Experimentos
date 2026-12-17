@@ -1,0 +1,4 @@
+check: sintaxe ok em 392 arquivos.
+check_exit=0
+verify:fidelidade: ok — 673 arquivos conferem com desk/src v1.5.3 (nenhum byte divergiu).
+fidelidade_exit=0

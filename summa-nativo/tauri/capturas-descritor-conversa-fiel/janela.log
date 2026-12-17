@@ -1,0 +1,17 @@
+npm notice run summa-nativo-tauri@0.1.0 test:janela
+npm notice run node testes-janela/executar.mjs
+binário: /var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T//descritor-conversa-fiel-app.IxbI/Summa.app/Contents/MacOS/summa-nativo-tauri
+pdf:     /tmp/summa-nativo-1000.pdf
+saída:   /var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T//descritor-janela-saida.FhaE
+✓ boot-eventos (4.8 s) pintura→página 100 ms; página media=233 desvio=65
+✓ primeira-pagina (1.8 s) pagina="física 1 de 1000 · impressa i"
+✓ salto-impressa-700 (3.2 s) pagina="física 710 de 1000 · impressa 700" pagina_px desvio=68
+✓ busca-contador (3.8 s) contador="1 de 3" pagina="física 13 de 1000 · impressa 3"
+✓ chat-formulas (4.2 s) fórmulas KaTeX=10 chat_px media=228 desvio=49
+✓ geogebra-carregado (3.9 s) ggbPronto=true geogebra_px media=254 desvio=11
+✓ tema-claro (3.2 s) tema=claro barra media=254
+✓ casca-livre (6.1 s) [summa-nativo-tauri] SUMMA_CASCA REAL desk.livre.boot "910630da-1369-4c8b-b8a1-7581a58e1bb0 tutor/6118a0cd-73ab-40d4-8ca9-5ee7d048d5a2" livre_px media=255 desvio=8 barra media=252
+✓ casca-curso (5.5 s) linhas casca=152 livre_px media=254 desvio=12 barra media=251
+✓ tema-escuro (3.2 s) tema=escuro barra media=32
+
+10/10 casos passaram em 45.7 s; fotos em /var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T//descritor-janela-saida.FhaE

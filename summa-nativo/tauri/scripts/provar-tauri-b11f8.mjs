@@ -10,7 +10,7 @@
    por container ≤300px quando a coluna nasce estreita), sempre-no-topo
    ligado. Uso: node scripts/provar-tauri-b11f8.mjs <lado|detach> <claro|escuro> */
 import {spawn, execFile} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, readdirSync} from 'node:fs';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -171,8 +171,10 @@ async function esperarLiquidaçao() {
   const limite = Date.now() + 150000;
   while (Date.now() < limite) {
     try {
-      const loja = JSON.parse(readFileSync(path.join(runtime, 'estudo', 'sidechats.json'), 'utf8'));
-      const descritores = Object.values(loja.descriptors || {});
+      const pasta = path.join(runtime, 'sidechats');
+      const descritores = readdirSync(pasta)
+        .filter((nome) => /^sc-[0-9a-f-]{36}\.json$/.test(nome))
+        .map((nome) => JSON.parse(readFileSync(path.join(pasta, nome), 'utf8')));
       const pronto = descritores.some((/** @type {any} */ d) => Array.isArray(d.messages) && d.messages.length >= 2);
       const soltado = cenario !== 'detach' || /clique sempre-no-topo \(religar\) feito/.test(`${lerDeskLog()}\n${log.join('')}`);
       if (pronto && soltado) return true;

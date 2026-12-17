@@ -23,6 +23,7 @@ import {
   cargaDeErroDoTurno, detalheDoErro, ehRecusaDeConta, ehRecusaDeModelo, mensagemRecusaConta,
   redigirDetalheDoErro,
 } from './tutor-falhas.mjs';
+import {visibleHistory} from './src/agents/tutor-prompt-text.mjs';
 
 /** Descritor local da conversa B.3 (o papel do arquivo da conversa). */
 export const DESCRITOR_TUTOR = 'summa-nativo-b3';
@@ -1030,4 +1031,75 @@ export function converterHistoricoTutor(payload) {
     }
   }
   return saida;
+}
+
+/**
+ * Histórico do servidor na projeção visível da fiel: `visibleHistory` depois
+ * da conversão (`opencode-adapter.cjs:429-431`, `service.cjs:294-295`;
+ * `tutor-prompt-text.mjs:102-129` tira marcador, prefixo antigo e bolha que
+ * era só prompt).
+ * @param {unknown} payload `GET /api/session/<id>/message` (`{data}` ou lista)
+ * @param {string} [prompt]
+ * @returns {Array<Record<string, unknown>>}
+ */
+export function historicoVisivelDoPayload(payload, prompt = '') {
+  return visibleHistory(converterHistoricoTutor(payload), prompt);
+}
+
+/* Teto de páginas do `allMessages` fiel (`opencode-history.cjs:143,158`):
+   evita laço se o servidor repetir o cursor. */
+const HISTORY_MAX_PAGES = 200;
+
+/**
+ * A lista de mensagens da resposta (`{data}` ou lista crua), como o
+ * `messageList` fiel (`opencode-history.cjs:17-22`).
+ * @param {unknown} payload
+ * @returns {unknown[]}
+ */
+function listaDeMensagensDoHistorico(payload) {
+  if (Array.isArray(payload)) return payload;
+  return ehObjeto(payload) && Array.isArray(payload.data) ? payload.data : [];
+}
+
+/**
+ * O `cursor.next` da resposta, ou `''` quando acabou, como o `nextCursor`
+ * fiel (`opencode-history.cjs:30-34`).
+ * @param {unknown} payload
+ * @returns {string}
+ */
+function proximoCursorDoHistorico(payload) {
+  const cursor = ehObjeto(payload) ? payload.cursor : null;
+  const proximo = ehObjeto(cursor) ? cursor.next : null;
+  return typeof proximo === 'string' ? proximo : '';
+}
+
+/**
+ * Lê o histórico do servidor pela rota da fiel (`opencode-adapter.cjs:429-431`)
+ * já com `visibleHistory`; percorre todas as páginas pelo `cursor.next`, como
+ * o `allMessages` fiel (`opencode-history.cjs:143,154-167`): primeira página
+ * com `order=asc`, seguintes com `cursor`, parando em resposta não-ok, cursor
+ * vazio ou no teto de 200 páginas. Falha de rede vira lista vazia, como o
+ * `adapter.history().catch(() => [])` do serviço (`service.cjs:294-295`).
+ * @param {(metodo: string, rota: string, corpo?: unknown) => Promise<any>} tutorHttp
+ * @param {string} serverId
+ * @param {string} [prompt]
+ * @returns {Promise<Array<Record<string, unknown>>>}
+ */
+export async function lerHistoricoVisivelTutor(tutorHttp, serverId, prompt = '') {
+  /** @type {unknown[]} */
+  const itens = [];
+  let consulta = 'order=asc';
+  try {
+    for (let pagina = 0; pagina < HISTORY_MAX_PAGES; pagina += 1) {
+      const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?${consulta}`);
+      if (!resposta || resposta.status !== 200) break;
+      itens.push(...listaDeMensagensDoHistorico(resposta.payload));
+      const proximo = proximoCursorDoHistorico(resposta.payload);
+      if (!proximo) break;
+      consulta = `cursor=${encodeURIComponent(proximo)}`;
+    }
+  } catch {
+    return [];
+  }
+  return historicoVisivelDoPayload(itens, prompt);
 }

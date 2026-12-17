@@ -28,6 +28,12 @@ function montarLoja() {
       arquivos.set(String(args.nome), String(args.texto));
       return null;
     }
+    if (comando === 'casca_conversa_ler') return arquivos.get(`conversations/${args.nome}`) ?? null;
+    if (comando === 'casca_conversa_gravar') {
+      arquivos.set(`conversations/${args.nome}`, String(args.texto));
+      return `/tmp/casca/conversations/${args.nome}`;
+    }
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca/runtime/opencode-workspaces/${args.id}`;
     return null;
   };
   return {arquivos, invoke};
@@ -58,7 +64,7 @@ function montarSuperficies(recusaRodada) {
   /** @type {{lateral: any}} */
   const titular = {lateral: null};
   const tutorHttp = async (/** @type {string} */ metodo, /** @type {string} */ rota, /** @type {any} */ corpo) => {
-    if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {}};
+    if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: corpo?.id || 'ses_side_1'}}};
     if (metodo === 'GET' && rota.includes('/message')) return {status: 200, payload: {data: []}};
     if (metodo === 'POST' && rota.endsWith('/prompt')) {
       postsPrompt += 1;
@@ -101,7 +107,10 @@ function montarSuperficies(recusaRodada) {
     registrarChamada: () => {},
     stubNomeado: () => async () => ({}),
     garantirTutor: async () => { contatos.push('garantirTutor'); },
-    tutorHttp: async () => ({status: 200, payload: {data: {id: 'm1', type: 'user'}}}),
+    tutorHttp: async (/** @type {string} */ metodo, /** @type {string} */ rota, /** @type {any} */ corpo) => {
+      if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: corpo?.id || 'ses_local_1'}}};
+      return {status: 200, payload: {data: {id: 'm1', type: 'user'}}};
+    },
     lerCatalogoTutor: async () => [],
     selecaoCorrenteTutor: async () => null,
     definirSelecaoTutor: async () => {},
@@ -111,7 +120,10 @@ function montarSuperficies(recusaRodada) {
     metaTutor: () => ({}),
     tradutorTutor: {ocupado: () => false, aguardarAceite: () => {}, recusar: () => {}, abrirTurno: () => {}},
     emitirParaRenderer: () => {},
-    invoke: async () => null,
+    invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
+      if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca/runtime/opencode-workspaces/${args.id}`;
+      return null;
+    },
     tutorBinario: () => '',
     dirCasca: () => '/tmp/casca',
     sessaoAtualTutor: async () => ({id: 'ses_local_1', path: 'tutor/ses_local_1'}),

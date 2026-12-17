@@ -1,0 +1,12 @@
+✔ lateral novo grava um arquivo por chat em sidechats/ e o índice como a fiel (263.266917ms)
+✔ porte antigo (estudo/sidechats.json) migra uma vez, idempotente, sem perder a conversa (2.031125ms)
+✔ lateral legado da fiel segue abrindo e adota arquivo próprio em sidechats/ sem tocar o legado (253.811333ms)
+✔ arquivo lateral corrompido é pulado e índice tolera entradas inválidas (1.585959ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1070.653667
