@@ -1,20 +1,29 @@
 // @ts-check
-/* Normalização do layout persistido do porte (B.11 fatia 13, bug
-   ESTADO-CRU): espelho em JS puro do `saveState`/`deskLayout` fiéis
-   (`desk/state-adapter.cjs` sobre o núcleo `core/state.bend`), nos seis
-   campos do oráculo `oldSave`/`oldLoad` de `desk/tests/state-parity.mjs`:
-   faixas chatWidth 300–700 (default 390), calcHeight 72–900 (220) e
-   pdfSplit .2–.8 (.5), coerção numérica `Number(v) || fallback` (string
-   numérica vale; 0, NaN, '' e false são ausência; ±Infinity encosta no
-   limite), tema na whitelist auto/light/dark, rascunho string cortado
-   em 100000 e refs sempre booleanas. O restante do estado do porte
-   (snapshot inteiro, desenho B.1) persiste cru, como persistia: aqui só
-   o layout que o diferencial da fatia 18 provou divergir. */
+/* Normalização do estado persistido do porte: o layout (`saveState`/
+   `deskLayout` de `desk/state-adapter.cjs` sobre o núcleo `core/state.bend`)
+   e os demais campos do `save-state` fiel (`desk/desk-state-host.cjs:33-52`),
+   usando os saneadores fiéis de `casca-real/src` quando existem. O restante
+   do estado do porte (snapshot inteiro, desenho B.1) persiste cru. */
+import {normalizeRecents, normalizeFavorites} from './src/model-picker.mjs';
+import {normalizeMaterialFolders} from './src/material-picker.mjs';
+import {normalizeModelDefault} from './src/model-default.mjs';
+import {loadedComposerPins, savedComposerPins} from './src/composer/composer-pins.mjs';
+import {normalizeAccessibility} from './src/settings/accessibility-preferences.mjs';
+import {normalizeDisplayChoices} from './src/settings/display-preferences.mjs';
+import {ACCENT_IDS} from './src/accent-picker.mjs';
+import {sanitizeStudyPlan} from './src/study/study-plan.mjs';
+import {sanitizeMemory} from './src/materials/model.mjs';
+import {sanitizeQuadro} from './src/study/quadro/quadro-state.mjs';
+import {cleanDismissals} from './src/passivity-calibration.mjs';
+import {normalizarEscolhaConferir} from './conferir-shim.mjs';
+import {idiomaSalvoNormalizado, normalizarIdiomaTutor, sanitizarLojaPresetsConfig} from './config-shim.mjs';
 
 /** @typedef {{draft: string, theme: string, referenceVisible: boolean, chatWidth: number, calcHeight: number, pdfSplit: number}} LayoutNormalizadoEstado */
 
 const TEMAS_DE_LAYOUT = ['auto', 'light', 'dark'];
 const TETO_RASCUNHO_ESTADO = 100000;
+const NAT_MAX_ESTADO = 2 ** 48 - 1;
+const MAX_MINIMIZED_VIEW = 2;
 
 /** @param {number} valor @param {number} minimo @param {number} maximo @returns {number} */
 function limitarFaixaLayout(valor, minimo, maximo) {
@@ -56,13 +65,11 @@ export function normalizarLayoutCarregado(salvoBruto) {
 }
 
 /**
- * O layout ao gravar (o `saveState` fiel, fallbacks por campo do JS
- * antigo): draft fora de string cai em '', tema fora da whitelist cai
- * no corrente, refs sempre coagidas com `!!`, chatWidth ausente em 390
- * e calcHeight/pdfSplit ausentes no corrente (já normalizado). Campo
- * omitido do recebido não apaga o corrente; campo presente com
- * `undefined` segue a fórmula fiel (`!!undefined` é false, `Number`
- * cai no fallback) — o snapshot do renderer sempre traz os seis.
+ * O layout ao gravar (`saveState` fiel de `desk/state-adapter.cjs:101-112`,
+ * fallbacks do JS antigo por campo): draft fora de string (inclusive ausente)
+ * cai em '', tema fora da whitelist cai no corrente, refs sempre coagidas com
+ * `!!` (ausente é false), chatWidth ausente em 390 e calcHeight/pdfSplit
+ * ausentes no corrente (já normalizado).
  * @param {unknown} atualBruto o estado em memória antes do save
  * @param {unknown} recebidoBruto o snapshot recebido no save
  * @returns {LayoutNormalizadoEstado}
@@ -70,17 +77,371 @@ export function normalizarLayoutCarregado(salvoBruto) {
 export function normalizarLayoutAoGravar(atualBruto, recebidoBruto) {
   const atual = normalizarLayoutCarregado(atualBruto);
   const recebido = registroDeEstado(recebidoBruto);
-  /** @param {string} campo @returns {unknown} */
-  const efetivo = (campo) =>
-    Object.prototype.hasOwnProperty.call(recebido, campo) ? recebido[campo] : atual[/** @type {keyof LayoutNormalizadoEstado} */ (campo)];
-  const rascunho = efetivo('draft');
-  const tema = efetivo('theme');
+  const rascunho = recebido.draft;
+  const tema = recebido.theme;
   return {
     draft: typeof rascunho === 'string' ? rascunho.slice(0, TETO_RASCUNHO_ESTADO) : '',
     theme: TEMAS_DE_LAYOUT.includes(/** @type {string} */ (tema)) ? /** @type {string} */ (tema) : atual.theme,
-    referenceVisible: !!efetivo('referenceVisible'),
-    chatWidth: limitarFaixaLayout(Number(efetivo('chatWidth')) || 390, 300, 700),
-    calcHeight: limitarFaixaLayout(Number(efetivo('calcHeight')) || atual.calcHeight || 220, 72, 900),
-    pdfSplit: splitCanonico(limitarFaixaLayout(Number(efetivo('pdfSplit')) || atual.pdfSplit || .5, .2, .8)),
+    referenceVisible: !!recebido.referenceVisible,
+    chatWidth: limitarFaixaLayout(Number(recebido.chatWidth) || 390, 300, 700),
+    calcHeight: limitarFaixaLayout(Number(recebido.calcHeight) || atual.calcHeight || 220, 72, 900),
+    pdfSplit: splitCanonico(limitarFaixaLayout(Number(recebido.pdfSplit) || atual.pdfSplit || .5, .2, .8)),
+  };
+}
+
+/** Giro do leitor: só o que `rotationNormalize` do núcleo aceita (0/90/180/270). @param {unknown} valor @returns {number} */
+export function sanitizarRotacaoLeitor(valor) {
+  if (typeof valor !== 'number' || !Number.isInteger(valor) || valor < 0 || valor > 270) return 0;
+  return [0, 90, 180, 270].includes(valor) ? valor : 0;
+}
+
+/** Mapa por caminho do `sanitizePdfRotations` fiel. @param {unknown} valor @returns {Record<string, number>} */
+export function sanitizarRotacoesPdf(valor) {
+  /** @type {Record<string, number>} */
+  const saidas = {};
+  if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return saidas;
+  for (const [chave, rotacao] of Object.entries(valor)) {
+    if (!chave || chave === '__proto__') continue;
+    const giro = sanitizarRotacaoLeitor(rotacao);
+    if (giro) saidas[chave] = giro;
+  }
+  return saidas;
+}
+
+/** @param {unknown} valor @returns {number} */
+function arredondarNatEstado(valor) {
+  const inteiro = Math.trunc(Math.round(Number(valor)));
+  if (!Number.isFinite(inteiro)) return 0;
+  return Math.min(NAT_MAX_ESTADO, Math.max(0, inteiro));
+}
+
+/** @param {unknown} valor @returns {number | null} */
+function numeroOuNulo(valor) {
+  if (typeof valor !== 'number' && (typeof valor !== 'string' || !valor.trim())) return null;
+  const numero = Number(valor);
+  return Number.isFinite(numero) ? numero : null;
+}
+
+/** @param {number} valor @returns {number} */
+function splitNatEstado(valor) {
+  const limitado = Math.max(200 / 1000, Math.min(800 / 1000, valor));
+  return arredondarNatEstado(limitado * 1000);
+}
+
+/**
+ * O `layoutPolicy.normalizeViewLayout` fiel (`desk/layout-presets.cjs:165-181`):
+ * parcial, apara as faixas do núcleo e devolve null quando não sobra campo.
+ * @param {unknown} bruto
+ * @returns {Record<string, unknown> | null}
+ */
+export function normalizarViewLayout(bruto) {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
+  const brutoRegistro = /** @type {Record<string, unknown>} */ (bruto);
+  /** @type {Record<string, unknown>} */
+  const saida = {};
+  const chatWidth = numeroOuNulo(brutoRegistro.chatWidth);
+  if (chatWidth !== null) saida.chatWidth = limitarFaixaLayout(arredondarNatEstado(chatWidth), 300, 700);
+  const calcHeight = numeroOuNulo(brutoRegistro.calcHeight);
+  if (calcHeight !== null) saida.calcHeight = limitarFaixaLayout(arredondarNatEstado(calcHeight), 72, 900);
+  const pdfSplit = numeroOuNulo(brutoRegistro.pdfSplit);
+  if (pdfSplit !== null) saida.pdfSplit = limitarFaixaLayout(splitNatEstado(pdfSplit), 200, 800) / 1000;
+  for (const chave of ['chatCollapsed', 'calculatorCollapsed', 'referenceVisible']) {
+    if (typeof brutoRegistro[chave] === 'boolean') saida[chave] = brutoRegistro[chave];
+  }
+  const minimizado = brutoRegistro.minimized;
+  if (Array.isArray(minimizado) && minimizado.length <= MAX_MINIMIZED_VIEW && minimizado.every((flag) => typeof flag === 'boolean')) {
+    saida.minimized = minimizado.slice();
+  }
+  return Object.keys(saida).length ? saida : null;
+}
+
+/** O `asComposerHeight` fiel (`desk/desk-state-sanitize.cjs:31-34`). @param {unknown} valor @returns {number | undefined} */
+function comoAlturaComposer(valor) {
+  const numero = Number(valor);
+  return Number.isFinite(numero) && numero > 0 ? Math.round(numero) : undefined;
+}
+
+/** @param {unknown} valor @returns {boolean} o `isPlainObject` fiel */
+function objetoSimples(valor) {
+  return !!valor && typeof valor === 'object' && !Array.isArray(valor);
+}
+
+/** @param {unknown} valor @returns {Record<string, any>} */
+function registroOuVazio(valor) {
+  return objetoSimples(valor) ? /** @type {Record<string, any>} */ (valor) : {};
+}
+
+/** @param {unknown} valor @returns {string} */
+function textoOuVazio(valor) {
+  return typeof valor === 'string' ? valor : '';
+}
+
+/** @param {unknown} valor @returns {unknown[]} */
+function listaOuVazia(valor) {
+  return Array.isArray(valor) ? valor : [];
+}
+
+/** O `asBounds` fiel (`desk/desk-state-sanitize.cjs:35-41`). @param {unknown} valor @returns {{x: number, y: number, width: number, height: number} | undefined} */
+function comoBounds(valor) {
+  if (!objetoSimples(valor)) return undefined;
+  const registro = /** @type {Record<string, unknown>} */ (valor);
+  const finito = (/** @type {unknown} */ numero) => typeof numero === 'number' && Number.isFinite(numero);
+  const {x, y, width, height} = registro;
+  if (!finito(x) || !finito(y) || !finito(width) || !finito(height) || /** @type {number} */ (width) <= 0 || /** @type {number} */ (height) <= 0) return undefined;
+  return {x: /** @type {number} */ (x), y: /** @type {number} */ (y), width: /** @type {number} */ (width), height: /** @type {number} */ (height)};
+}
+
+/** @param {unknown} valor @returns {string | null} */
+function acentoValido(valor) {
+  return ACCENT_IDS.includes(/** @type {any} */ (valor)) ? /** @type {string} */ (valor) : null;
+}
+
+/** O `sanitizeCourseState` fiel (`desk/desk-state-sanitize.cjs:76-89`). @param {unknown} valor @returns {Record<string, any>} */
+function sanitizarEstadoCurso(valor) {
+  const fonte = registroOuVazio(valor);
+  return {
+    ...fonte,
+    pdfs: listaOuVazia(fonte.pdfs),
+    sessions: listaOuVazia(fonte.sessions).filter((entrada) =>
+      objetoSimples(entrada) && typeof /** @type {any} */ (entrada).path === 'string' && /** @type {any} */ (entrada).path),
+    session: textoOuVazio(fonte.session),
+    sessionStudies: objetoSimples(fonte.sessionStudies) ? fonte.sessionStudies : {},
+    study: objetoSimples(fonte.study) ? fonte.study : {},
+    pdfRotations: sanitizarRotacoesPdf(fonte.pdfRotations),
+    materialFolders: normalizeMaterialFolders(fonte.materialFolders),
+    studyPlan: sanitizeStudyPlan(fonte.studyPlan),
+    passivityDismissals: cleanDismissals(fonte.passivityDismissals),
+    ggbBase64: textoOuVazio(fonte.ggbBase64),
+  };
+}
+
+/** @param {unknown} valor @returns {Record<string, Record<string, any>>} */
+function sanitizarSessoesLivres(valor) {
+  /** @type {Record<string, Record<string, any>>} */
+  const saida = {};
+  if (!objetoSimples(valor)) return saida;
+  for (const [id, entrada] of Object.entries(/** @type {Record<string, unknown>} */ (valor))) {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id)) continue;
+    if (!objetoSimples(entrada)) continue;
+    saida[id] = sanitizarEstadoCurso(entrada);
+  }
+  return saida;
+}
+
+/** O `sanitizeFreeState` fiel (`desk/desk-state-sanitize.cjs:70-75`), com os `workspaces` do porte (B.11). @param {unknown} valor @returns {Record<string, any>} */
+function sanitizarEstadoLivre(valor) {
+  const fonte = registroOuVazio(valor);
+  const sessions = sanitizarSessoesLivres(fonte.sessions);
+  const activeId = typeof fonte.activeId === 'string' && sessions[fonte.activeId]
+    ? fonte.activeId : (Object.keys(sessions)[0] || '');
+  /** @type {Record<string, any>} */
+  const saida = {activeId, sessions};
+  if (objetoSimples(fonte.workspaces)) saida.workspaces = fonte.workspaces;
+  return saida;
+}
+
+/** O `path.isAbsolute` do Node para a plataforma corrente. @param {string} arquivo @param {string} plataforma @returns {boolean} */
+function caminhoAbsoluto(arquivo, plataforma) {
+  if (plataforma === 'win32') return arquivo.startsWith('/') || arquivo.startsWith('\\') || /^[A-Za-z]:[\\/]/.test(arquivo);
+  return arquivo.startsWith('/');
+}
+
+/** O `sanitizePdfPageOffsets` fiel (`desk/desk-state-sanitize.cjs:155-161`). @param {unknown} valor @param {string} [plataforma] @returns {Record<string, number>} */
+export function sanitizarDeslocamentosPaginaPdf(valor, plataforma = '') {
+  /** @type {Record<string, number>} */
+  const saida = {};
+  if (!objetoSimples(valor)) return saida;
+  for (const [arquivo, deslocamento] of Object.entries(/** @type {Record<string, unknown>} */ (valor)).slice(0, 2000)) {
+    if (caminhoAbsoluto(arquivo, plataforma) && arquivo.length <= 4096
+      && Number.isInteger(deslocamento) && Math.abs(/** @type {number} */ (deslocamento)) <= 1000000) {
+      saida[arquivo] = /** @type {number} */ (deslocamento);
+    }
+  }
+  return saida;
+}
+
+/**
+ * O espelho do `sanitizeState` fiel (`desk/desk-state-sanitize.cjs:90-152`):
+ * saneia só os campos que a fiel saneia ali e preserva o resto do `...source`
+ * (layout, `pdfPageOffsets`, `accent`, preferências de leitura, `mascot`,
+ * `appIcon` seguem crus, como no restauro de backup da fiel, `main.cjs:274`).
+ * Extensões do porte: `studyPlan` do topo e `free.workspaces`; o nome antigo
+ * `sidechatDetachedBounds` é lido uma vez como `sidechatBounds` (se ambos
+ * existirem, vale `sidechatBounds`) e some do estado saneado.
+ * @param {unknown} salvoBruto
+ * @returns {Record<string, any>}
+ */
+export function sanitizarEstadoFiel(salvoBruto) {
+  const fonte = registroOuVazio(salvoBruto);
+  /** @type {Record<string, any>} */
+  const saida = {
+    ...fonte,
+    pdfs: listaOuVazia(fonte.pdfs),
+    session: textoOuVazio(fonte.session),
+    study: objetoSimples(fonte.study) ? fonte.study : {},
+    pdfRotations: sanitizarRotacoesPdf(fonte.pdfRotations),
+    materialFolders: normalizeMaterialFolders(fonte.materialFolders),
+    ggbBase64: textoOuVazio(fonte.ggbBase64),
+    viewLayout: normalizarViewLayout(fonte.viewLayout),
+    layoutPresets: sanitizarLojaPresetsConfig(fonte.layoutPresets),
+    free: sanitizarEstadoLivre(fonte.free),
+    conferirApp: normalizarEscolhaConferir(fonte.conferirApp),
+    conferirGlobal: fonte.conferirGlobal === true,
+    uiLanguage: idiomaSalvoNormalizado(fonte.uiLanguage),
+    tutorLanguage: normalizarIdiomaTutor(fonte.tutorLanguage),
+    opencodeModel: textoOuVazio(fonte.opencodeModel).slice(0, 120),
+    opencodePaidOk: fonte.opencodePaidOk === true,
+    pdfModels: sanitizeMemory(fonte.pdfModels),
+    quadro: sanitizeQuadro(fonte.quadro),
+    modelRecents: normalizeRecents(fonte.modelRecents),
+    modelFavorites: normalizeFavorites(fonte.modelFavorites),
+    modelDefault: normalizeModelDefault(fonte.modelDefault),
+    modelLast: normalizeModelDefault(fonte.modelLast),
+    sidechatDetached: fonte.sidechatDetached === true,
+    sidechatAlwaysOnTop: fonte.sidechatAlwaysOnTop === true,
+    miniAlwaysOnTop: fonte.miniAlwaysOnTop !== false,
+    inkReading: fonte.inkReading === true,
+    passivityNotice: fonte.passivityNotice !== false,
+    webSearch: fonte.webSearch === true,
+    composerPins: loadedComposerPins(fonte.composerPins),
+    a11y: normalizeAccessibility(fonte.a11y),
+    composerAlong: fonte.composerAlong !== false,
+    releaseNotesSeen: textoOuVazio(fonte.releaseNotesSeen).slice(0, 24),
+    courseStates: {},
+    studyPlan: sanitizeStudyPlan(fonte.studyPlan),
+  };
+  const estados = objetoSimples(fonte.courseStates) ? fonte.courseStates : {};
+  for (const [id, entrada] of Object.entries(/** @type {Record<string, unknown>} */ (estados))) {
+    if (id === '__proto__') continue;
+    saida.courseStates[id] = sanitizarEstadoCurso(entrada);
+  }
+  const alturaComposer = comoAlturaComposer(fonte.composerHeight);
+  if (alturaComposer) saida.composerHeight = alturaComposer; else delete saida.composerHeight;
+  for (const campo of ['bounds', 'miniBounds']) {
+    const limites = comoBounds(fonte[campo]);
+    if (limites) saida[campo] = limites; else delete saida[campo];
+  }
+  /* Fiel: `sidechatBounds` (`desk-state-sanitize.cjs:147-148`). Legado do
+     porte (`sidechatDetachedBounds`): lido uma vez como `sidechatBounds` só
+     quando é o único presente; com ambos vale `sidechatBounds`; o nome
+     antigo sai do estado saneado e não é regravado no próximo save. */
+  const fonteLimites = Object.hasOwn(fonte, 'sidechatBounds')
+    ? fonte.sidechatBounds
+    : (Object.hasOwn(fonte, 'sidechatDetachedBounds') ? fonte.sidechatDetachedBounds : undefined);
+  const limitesLateral = comoBounds(fonteLimites);
+  if (limitesLateral) saida.sidechatBounds = limitesLateral; else delete saida.sidechatBounds;
+  delete saida.sidechatDetachedBounds;
+  return saida;
+}
+
+/**
+ * A carga do estado da fiel (`desk/desk-state-sanitize.cjs:90-151` +
+ * `src/boot-host.mts:113-120`): o espelho `sanitizeState` +
+ * `sanitizePdfPageOffsets`, `deskLayout` (layout, acento, preferências de
+ * leitura) e `mascot`/`appIcon` fora. O restauro de backup da fiel roda só
+ * `sanitizeState` (`main.cjs:274`), então usa `sanitizarEstadoFiel` direto.
+ * @param {unknown} salvoBruto
+ * @param {{plataforma?: string}} [opcoes]
+ * @returns {Record<string, any>}
+ */
+export function normalizarEstadoCarregado(salvoBruto, {plataforma = ''} = {}) {
+  const fonte = registroOuVazio(salvoBruto);
+  const saida = sanitizarEstadoFiel(fonte);
+  saida.pdfPageOffsets = sanitizarDeslocamentosPaginaPdf(fonte.pdfPageOffsets, plataforma);
+  Object.assign(saida, normalizarLayoutCarregado(fonte));
+  saida.accent = acentoValido(fonte.accent) ?? 'graphite';
+  Object.assign(saida, normalizeDisplayChoices(fonte, fonte));
+  delete saida.mascot;
+  delete saida.appIcon;
+  return saida;
+}
+
+/**
+ * O trecho de layout do `applyCourse(target)` fiel
+ * (`desk/course-state-host.cjs:148-162`): `deskLayout({...saved, theme:
+ * estado.theme})` sobre o `courseStates[target]` saneado (`:153`) — os seis
+ * campos de layout vêm da matéria e o tema normalizado é o do topo. Na Livre,
+ * o `hydrateFreeRecord` (`desk/free-session-host.cjs:105-123`) usa o mesmo
+ * `deskLayout` sobre a sessão ativa e o rascunho cru da entrada/registro.
+ * `accent` e leitura não entram aqui: ficam os do topo cru, como o
+ * `sanitizeState` (`main.cjs:274`) os deixou.
+ * @param {unknown} estadoBruto estado já passado pelo `sanitizarEstadoFiel`
+ * @param {string} idAlvo matéria resolvida ou o id da Livre
+ * @param {string} [idLivre]
+ * @returns {Record<string, any>}
+ */
+export function aplicarLayoutDoRestauroFiel(estadoBruto, idAlvo, idLivre = 'mesa-free') {
+  const estado = registroDeEstado(estadoBruto);
+  /** @type {LayoutNormalizadoEstado} */
+  let layout;
+  /** @type {string} */
+  let rascunho;
+  if (idAlvo === idLivre) {
+    const livre = registroOuVazio(estado.free);
+    const idAtivo = typeof livre.activeId === 'string' ? livre.activeId : '';
+    const entradas = registroOuVazio(livre.sessions);
+    const entrada = objetoSimples(entradas[idAtivo]) ? /** @type {Record<string, any>} */ (entradas[idAtivo]) : {};
+    const registro = registroOuVazio(registroOuVazio(livre.workspaces)[idAtivo]);
+    layout = normalizarLayoutCarregado({...sanitizarEstadoCurso(entrada), theme: estado.theme});
+    rascunho = typeof entrada.draft === 'string' ? entrada.draft : (typeof registro.draft === 'string' ? registro.draft : '');
+  } else {
+    const salvo = sanitizarEstadoCurso(registroOuVazio(estado.courseStates)[idAlvo]);
+    layout = normalizarLayoutCarregado({...salvo, theme: estado.theme});
+    rascunho = layout.draft;
+  }
+  return {
+    ...estado,
+    referenceVisible: layout.referenceVisible,
+    chatWidth: layout.chatWidth,
+    calcHeight: layout.calcHeight,
+    pdfSplit: layout.pdfSplit,
+    draft: rascunho,
+    theme: layout.theme,
+  };
+}
+
+/** @param {unknown} pdfs @param {Set<string>} permitidos @returns {Record<string, unknown>[]} */
+function normalizarPdfsAoGravar(pdfs, permitidos) {
+  return (/** @type {any[]} */ (pdfs) || []).slice(0, 2)
+    .filter((p) => !p?.path || permitidos.has(p.path))
+    .map((p) => ({
+      path: p.path, page: p.page, zoom: p.zoom, rotation: sanitizarRotacaoLeitor(p.rotation),
+      scrollX: Number(p.scrollX) || 0, scrollY: Number(p.scrollY) || 0,
+      invert: !!p.invert, minimized: !!p.minimized,
+    }));
+}
+
+/**
+ * Os campos do `save-state` fiel (`desk/desk-state-host.cjs:34-42`): o estado
+ * antigo é a base dos campos ausentes/inválidos; o recebido é o snapshot do
+ * renderer; `allowed` é o conjunto exato do leitor (pdfGrants + estado).
+ * @param {unknown} atualBruto
+ * @param {unknown} recebidoBruto
+ * @param {{allowed?: Set<string>}} [opcoes]
+ * @returns {Record<string, unknown>}
+ */
+export function normalizarEstadoAoGravar(atualBruto, recebidoBruto, {allowed} = {}) {
+  const atual = registroDeEstado(atualBruto);
+  const recebido = registroDeEstado(recebidoBruto);
+  const permitidos = allowed instanceof Set ? allowed : new Set();
+  const accent = acentoValido(recebido.accent) ?? acentoValido(atual.accent) ?? 'graphite';
+  return {
+    ...normalizarLayoutAoGravar(atualBruto, recebidoBruto),
+    accent,
+    ...normalizeDisplayChoices(recebido, atual),
+    pdfs: normalizarPdfsAoGravar(recebido.pdfs, permitidos),
+    pdfRotations: sanitizarRotacoesPdf(recebido.pdfRotations),
+    viewLayout: normalizarViewLayout(recebido.viewLayout) ?? atual.viewLayout ?? null,
+    composerHeight: comoAlturaComposer(recebido.composerHeight) ?? atual.composerHeight,
+    modelRecents: recebido.modelRecents === undefined ? atual.modelRecents : normalizeRecents(recebido.modelRecents),
+    modelFavorites: recebido.modelFavorites === undefined ? atual.modelFavorites : normalizeFavorites(recebido.modelFavorites),
+    modelDefault: recebido.modelDefault === undefined ? atual.modelDefault : normalizeModelDefault(recebido.modelDefault),
+    modelLast: recebido.modelLast === undefined ? atual.modelLast : normalizeModelDefault(recebido.modelLast),
+    composerPins: savedComposerPins(atual.composerPins, recebido.composerPins),
+    composerAlong: typeof recebido.composerAlong === 'boolean' ? recebido.composerAlong : atual.composerAlong !== false,
+    a11y: recebido.a11y === undefined ? atual.a11y : normalizeAccessibility(recebido.a11y, atual.a11y),
+    studyPlan: recebido.studyPlan === undefined ? atual.studyPlan : sanitizeStudyPlan(recebido.studyPlan, {allowed: permitidos}),
+    materialFolders: recebido.materialFolders === undefined ? atual.materialFolders : normalizeMaterialFolders(recebido.materialFolders),
+    releaseNotesSeen: typeof recebido.releaseNotesSeen === 'string' ? recebido.releaseNotesSeen.slice(0, 24) : atual.releaseNotesSeen,
   };
 }

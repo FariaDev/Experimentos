@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-GpR2wgvDKXV9dJTSdi2i0Gc+xOZbjzw3Ua4vkvypag4=' 'wasm-unsafe-eval' 'sha256-GpR2wgvDKXV9dJTSdi2i0Gc+xOZbjzw3Ua4vkvypag4=' 'sha256-GpR2wgvDKXV9dJTSdi2i0Gc+xOZbjzw3Ua4vkvypag4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-4XQJAYEAFwMgIaNzev+NqYXL5zAN43r5ALCIwbv5//I=' 'wasm-unsafe-eval' 'sha256-4XQJAYEAFwMgIaNzev+NqYXL5zAN43r5ALCIwbv5//I=' 'sha256-4XQJAYEAFwMgIaNzev+NqYXL5zAN43r5ALCIwbv5//I='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -5296,18 +5296,32 @@ function decidirConferir(fatos, escolha) {
 }
 
 /**
- * A escolha do usuário normalizada (`normalizeChoice` do host fiel):
- * programa sem nome legível ou chave vazia viram "sem escolha".
+ * O `normalizeChoice` fiel (`desk/conferir-host.cjs:29-37`): só texto com
+ * nome; a chave é recalculada do nome e o PID do Windows só vale se for
+ * inteiro positivo de 32 bits.
  * @param {unknown} valor
- * @returns {EscolhaConferir | null}
+ * @returns {{app: string, key: string, processId?: string} | null}
  */
-function escolhaNormalizadaConferir(valor) {
+function normalizarEscolhaConferir(valor) {
   if (!valor || typeof valor !== 'object') return null;
   const registro = /** @type {Record<string, unknown>} */ (valor);
   const app = typeof registro.app === 'string' ? registro.app.trim() : '';
-  if (!app || app.length > MAX_APP_CONFERIR || app === 'Electron') return null;
+  if (!app || app.length > MAX_APP_CONFERIR) return null;
   const key = chaveConferir(app);
-  return key ? {app, key} : null;
+  const processId = String(registro.processId ?? '');
+  const alvo = /^[1-9]\d*$/.test(processId) && Number(processId) <= 0xffffffff ? {processId} : {};
+  return key ? {app, key, ...alvo} : null;
+}
+
+/**
+ * A escolha do usuário normalizada (`normalizeChoice` do host fiel), sem o
+ * `Electron` que não existe no porte (DECISÃO B.5 nº 4).
+ * @param {unknown} valor
+ * @returns {{app: string, key: string} | null}
+ */
+function escolhaNormalizadaConferir(valor) {
+  const escolhida = normalizarEscolhaConferir(valor);
+  return escolhida && escolhida.app === 'Electron' ? null : escolhida;
 }
 
 /**
@@ -6169,12 +6183,14 @@ function arredondarNatConfig(valor) {
 }
 
 /**
- * O nome do preset (o `name` do núcleo): aparado e cortado em 60.
+ * O nome do preset (o `name` do núcleo `mesaqollayout`: `String_trim` só
+ * tira espaço/controle ASCII e o corte é por pontos de código).
  * @param {unknown} bruto
  * @returns {string}
  */
 function nomePresetConfig(bruto) {
-  return typeof bruto === 'string' ? bruto.trim().slice(0, MAX_NOME_PRESET_CONFIG) : '';
+  if (typeof bruto !== 'string') return '';
+  return [...bruto.replace(/^[\t\n\v\f\r ]+|[\t\n\v\f\r ]+$/g, '')].slice(0, MAX_NOME_PRESET_CONFIG).join('');
 }
 
 /**
@@ -16015,22 +16031,18 @@ function criarConcessoesLeitor() {
   };
 }
 
-/* Normalização do layout persistido do porte (B.11 fatia 13, bug
-   ESTADO-CRU): espelho em JS puro do `saveState`/`deskLayout` fiéis
-   (`desk/state-adapter.cjs` sobre o núcleo `core/state.bend`), nos seis
-   campos do oráculo `oldSave`/`oldLoad` de `desk/tests/state-parity.mjs`:
-   faixas chatWidth 300–700 (default 390), calcHeight 72–900 (220) e
-   pdfSplit .2–.8 (.5), coerção numérica `Number(v) || fallback` (string
-   numérica vale; 0, NaN, '' e false são ausência; ±Infinity encosta no
-   limite), tema na whitelist auto/light/dark, rascunho string cortado
-   em 100000 e refs sempre booleanas. O restante do estado do porte
-   (snapshot inteiro, desenho B.1) persiste cru, como persistia: aqui só
-   o layout que o diferencial da fatia 18 provou divergir. */
+/* Normalização do estado persistido do porte: o layout (`saveState`/
+   `deskLayout` de `desk/state-adapter.cjs` sobre o núcleo `core/state.bend`)
+   e os demais campos do `save-state` fiel (`desk/desk-state-host.cjs:33-52`),
+   usando os saneadores fiéis de `casca-real/src` quando existem. O restante
+   do estado do porte (snapshot inteiro, desenho B.1) persiste cru. */
 
 /** @typedef {{draft: string, theme: string, referenceVisible: boolean, chatWidth: number, calcHeight: number, pdfSplit: number}} LayoutNormalizadoEstado */
 
 const TEMAS_DE_LAYOUT = ['auto', 'light', 'dark'];
 const TETO_RASCUNHO_ESTADO = 100000;
+const NAT_MAX_ESTADO = 2 ** 48 - 1;
+const MAX_MINIMIZED_VIEW = 2;
 
 /** @param {number} valor @param {number} minimo @param {number} maximo @returns {number} */
 function limitarFaixaLayout(valor, minimo, maximo) {
@@ -16072,13 +16084,11 @@ function normalizarLayoutCarregado(salvoBruto) {
 }
 
 /**
- * O layout ao gravar (o `saveState` fiel, fallbacks por campo do JS
- * antigo): draft fora de string cai em '', tema fora da whitelist cai
- * no corrente, refs sempre coagidas com `!!`, chatWidth ausente em 390
- * e calcHeight/pdfSplit ausentes no corrente (já normalizado). Campo
- * omitido do recebido não apaga o corrente; campo presente com
- * `undefined` segue a fórmula fiel (`!!undefined` é false, `Number`
- * cai no fallback) — o snapshot do renderer sempre traz os seis.
+ * O layout ao gravar (`saveState` fiel de `desk/state-adapter.cjs:101-112`,
+ * fallbacks do JS antigo por campo): draft fora de string (inclusive ausente)
+ * cai em '', tema fora da whitelist cai no corrente, refs sempre coagidas com
+ * `!!` (ausente é false), chatWidth ausente em 390 e calcHeight/pdfSplit
+ * ausentes no corrente (já normalizado).
  * @param {unknown} atualBruto o estado em memória antes do save
  * @param {unknown} recebidoBruto o snapshot recebido no save
  * @returns {LayoutNormalizadoEstado}
@@ -16086,18 +16096,372 @@ function normalizarLayoutCarregado(salvoBruto) {
 function normalizarLayoutAoGravar(atualBruto, recebidoBruto) {
   const atual = normalizarLayoutCarregado(atualBruto);
   const recebido = registroDeEstado(recebidoBruto);
-  /** @param {string} campo @returns {unknown} */
-  const efetivo = (campo) =>
-    Object.prototype.hasOwnProperty.call(recebido, campo) ? recebido[campo] : atual[/** @type {keyof LayoutNormalizadoEstado} */ (campo)];
-  const rascunho = efetivo('draft');
-  const tema = efetivo('theme');
+  const rascunho = recebido.draft;
+  const tema = recebido.theme;
   return {
     draft: typeof rascunho === 'string' ? rascunho.slice(0, TETO_RASCUNHO_ESTADO) : '',
     theme: TEMAS_DE_LAYOUT.includes(/** @type {string} */ (tema)) ? /** @type {string} */ (tema) : atual.theme,
-    referenceVisible: !!efetivo('referenceVisible'),
-    chatWidth: limitarFaixaLayout(Number(efetivo('chatWidth')) || 390, 300, 700),
-    calcHeight: limitarFaixaLayout(Number(efetivo('calcHeight')) || atual.calcHeight || 220, 72, 900),
-    pdfSplit: splitCanonico(limitarFaixaLayout(Number(efetivo('pdfSplit')) || atual.pdfSplit || .5, .2, .8)),
+    referenceVisible: !!recebido.referenceVisible,
+    chatWidth: limitarFaixaLayout(Number(recebido.chatWidth) || 390, 300, 700),
+    calcHeight: limitarFaixaLayout(Number(recebido.calcHeight) || atual.calcHeight || 220, 72, 900),
+    pdfSplit: splitCanonico(limitarFaixaLayout(Number(recebido.pdfSplit) || atual.pdfSplit || .5, .2, .8)),
+  };
+}
+
+/** Giro do leitor: só o que `rotationNormalize` do núcleo aceita (0/90/180/270). @param {unknown} valor @returns {number} */
+function sanitizarRotacaoLeitor(valor) {
+  if (typeof valor !== 'number' || !Number.isInteger(valor) || valor < 0 || valor > 270) return 0;
+  return [0, 90, 180, 270].includes(valor) ? valor : 0;
+}
+
+/** Mapa por caminho do `sanitizePdfRotations` fiel. @param {unknown} valor @returns {Record<string, number>} */
+function sanitizarRotacoesPdf(valor) {
+  /** @type {Record<string, number>} */
+  const saidas = {};
+  if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return saidas;
+  for (const [chave, rotacao] of Object.entries(valor)) {
+    if (!chave || chave === '__proto__') continue;
+    const giro = sanitizarRotacaoLeitor(rotacao);
+    if (giro) saidas[chave] = giro;
+  }
+  return saidas;
+}
+
+/** @param {unknown} valor @returns {number} */
+function arredondarNatEstado(valor) {
+  const inteiro = Math.trunc(Math.round(Number(valor)));
+  if (!Number.isFinite(inteiro)) return 0;
+  return Math.min(NAT_MAX_ESTADO, Math.max(0, inteiro));
+}
+
+/** @param {unknown} valor @returns {number | null} */
+function numeroOuNulo(valor) {
+  if (typeof valor !== 'number' && (typeof valor !== 'string' || !valor.trim())) return null;
+  const numero = Number(valor);
+  return Number.isFinite(numero) ? numero : null;
+}
+
+/** @param {number} valor @returns {number} */
+function splitNatEstado(valor) {
+  const limitado = Math.max(200 / 1000, Math.min(800 / 1000, valor));
+  return arredondarNatEstado(limitado * 1000);
+}
+
+/**
+ * O `layoutPolicy.normalizeViewLayout` fiel (`desk/layout-presets.cjs:165-181`):
+ * parcial, apara as faixas do núcleo e devolve null quando não sobra campo.
+ * @param {unknown} bruto
+ * @returns {Record<string, unknown> | null}
+ */
+function normalizarViewLayout(bruto) {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
+  const brutoRegistro = /** @type {Record<string, unknown>} */ (bruto);
+  /** @type {Record<string, unknown>} */
+  const saida = {};
+  const chatWidth = numeroOuNulo(brutoRegistro.chatWidth);
+  if (chatWidth !== null) saida.chatWidth = limitarFaixaLayout(arredondarNatEstado(chatWidth), 300, 700);
+  const calcHeight = numeroOuNulo(brutoRegistro.calcHeight);
+  if (calcHeight !== null) saida.calcHeight = limitarFaixaLayout(arredondarNatEstado(calcHeight), 72, 900);
+  const pdfSplit = numeroOuNulo(brutoRegistro.pdfSplit);
+  if (pdfSplit !== null) saida.pdfSplit = limitarFaixaLayout(splitNatEstado(pdfSplit), 200, 800) / 1000;
+  for (const chave of ['chatCollapsed', 'calculatorCollapsed', 'referenceVisible']) {
+    if (typeof brutoRegistro[chave] === 'boolean') saida[chave] = brutoRegistro[chave];
+  }
+  const minimizado = brutoRegistro.minimized;
+  if (Array.isArray(minimizado) && minimizado.length <= MAX_MINIMIZED_VIEW && minimizado.every((flag) => typeof flag === 'boolean')) {
+    saida.minimized = minimizado.slice();
+  }
+  return Object.keys(saida).length ? saida : null;
+}
+
+/** O `asComposerHeight` fiel (`desk/desk-state-sanitize.cjs:31-34`). @param {unknown} valor @returns {number | undefined} */
+function comoAlturaComposer(valor) {
+  const numero = Number(valor);
+  return Number.isFinite(numero) && numero > 0 ? Math.round(numero) : undefined;
+}
+
+/** @param {unknown} valor @returns {boolean} o `isPlainObject` fiel */
+function objetoSimples(valor) {
+  return !!valor && typeof valor === 'object' && !Array.isArray(valor);
+}
+
+/** @param {unknown} valor @returns {Record<string, any>} */
+function registroOuVazio(valor) {
+  return objetoSimples(valor) ? /** @type {Record<string, any>} */ (valor) : {};
+}
+
+/** @param {unknown} valor @returns {string} */
+function textoOuVazio(valor) {
+  return typeof valor === 'string' ? valor : '';
+}
+
+/** @param {unknown} valor @returns {unknown[]} */
+function listaOuVazia(valor) {
+  return Array.isArray(valor) ? valor : [];
+}
+
+/** O `asBounds` fiel (`desk/desk-state-sanitize.cjs:35-41`). @param {unknown} valor @returns {{x: number, y: number, width: number, height: number} | undefined} */
+function comoBounds(valor) {
+  if (!objetoSimples(valor)) return undefined;
+  const registro = /** @type {Record<string, unknown>} */ (valor);
+  const finito = (/** @type {unknown} */ numero) => typeof numero === 'number' && Number.isFinite(numero);
+  const {x, y, width, height} = registro;
+  if (!finito(x) || !finito(y) || !finito(width) || !finito(height) || /** @type {number} */ (width) <= 0 || /** @type {number} */ (height) <= 0) return undefined;
+  return {x: /** @type {number} */ (x), y: /** @type {number} */ (y), width: /** @type {number} */ (width), height: /** @type {number} */ (height)};
+}
+
+/** @param {unknown} valor @returns {string | null} */
+function acentoValido(valor) {
+  return ACCENT_IDS.includes(/** @type {any} */ (valor)) ? /** @type {string} */ (valor) : null;
+}
+
+/** O `sanitizeCourseState` fiel (`desk/desk-state-sanitize.cjs:76-89`). @param {unknown} valor @returns {Record<string, any>} */
+function sanitizarEstadoCurso(valor) {
+  const fonte = registroOuVazio(valor);
+  return {
+    ...fonte,
+    pdfs: listaOuVazia(fonte.pdfs),
+    sessions: listaOuVazia(fonte.sessions).filter((entrada) =>
+      objetoSimples(entrada) && typeof /** @type {any} */ (entrada).path === 'string' && /** @type {any} */ (entrada).path),
+    session: textoOuVazio(fonte.session),
+    sessionStudies: objetoSimples(fonte.sessionStudies) ? fonte.sessionStudies : {},
+    study: objetoSimples(fonte.study) ? fonte.study : {},
+    pdfRotations: sanitizarRotacoesPdf(fonte.pdfRotations),
+    materialFolders: normalizeMaterialFolders(fonte.materialFolders),
+    studyPlan: sanitizeStudyPlan(fonte.studyPlan),
+    passivityDismissals: cleanDismissals(fonte.passivityDismissals),
+    ggbBase64: textoOuVazio(fonte.ggbBase64),
+  };
+}
+
+/** @param {unknown} valor @returns {Record<string, Record<string, any>>} */
+function sanitizarSessoesLivres(valor) {
+  /** @type {Record<string, Record<string, any>>} */
+  const saida = {};
+  if (!objetoSimples(valor)) return saida;
+  for (const [id, entrada] of Object.entries(/** @type {Record<string, unknown>} */ (valor))) {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id)) continue;
+    if (!objetoSimples(entrada)) continue;
+    saida[id] = sanitizarEstadoCurso(entrada);
+  }
+  return saida;
+}
+
+/** O `sanitizeFreeState` fiel (`desk/desk-state-sanitize.cjs:70-75`), com os `workspaces` do porte (B.11). @param {unknown} valor @returns {Record<string, any>} */
+function sanitizarEstadoLivre(valor) {
+  const fonte = registroOuVazio(valor);
+  const sessions = sanitizarSessoesLivres(fonte.sessions);
+  const activeId = typeof fonte.activeId === 'string' && sessions[fonte.activeId]
+    ? fonte.activeId : (Object.keys(sessions)[0] || '');
+  /** @type {Record<string, any>} */
+  const saida = {activeId, sessions};
+  if (objetoSimples(fonte.workspaces)) saida.workspaces = fonte.workspaces;
+  return saida;
+}
+
+/** O `path.isAbsolute` do Node para a plataforma corrente. @param {string} arquivo @param {string} plataforma @returns {boolean} */
+function caminhoAbsoluto(arquivo, plataforma) {
+  if (plataforma === 'win32') return arquivo.startsWith('/') || arquivo.startsWith('\\') || /^[A-Za-z]:[\\/]/.test(arquivo);
+  return arquivo.startsWith('/');
+}
+
+/** O `sanitizePdfPageOffsets` fiel (`desk/desk-state-sanitize.cjs:155-161`). @param {unknown} valor @param {string} [plataforma] @returns {Record<string, number>} */
+function sanitizarDeslocamentosPaginaPdf(valor, plataforma = '') {
+  /** @type {Record<string, number>} */
+  const saida = {};
+  if (!objetoSimples(valor)) return saida;
+  for (const [arquivo, deslocamento] of Object.entries(/** @type {Record<string, unknown>} */ (valor)).slice(0, 2000)) {
+    if (caminhoAbsoluto(arquivo, plataforma) && arquivo.length <= 4096
+      && Number.isInteger(deslocamento) && Math.abs(/** @type {number} */ (deslocamento)) <= 1000000) {
+      saida[arquivo] = /** @type {number} */ (deslocamento);
+    }
+  }
+  return saida;
+}
+
+/**
+ * O espelho do `sanitizeState` fiel (`desk/desk-state-sanitize.cjs:90-152`):
+ * saneia só os campos que a fiel saneia ali e preserva o resto do `...source`
+ * (layout, `pdfPageOffsets`, `accent`, preferências de leitura, `mascot`,
+ * `appIcon` seguem crus, como no restauro de backup da fiel, `main.cjs:274`).
+ * Extensões do porte: `studyPlan` do topo e `free.workspaces`; o nome antigo
+ * `sidechatDetachedBounds` é lido uma vez como `sidechatBounds` (se ambos
+ * existirem, vale `sidechatBounds`) e some do estado saneado.
+ * @param {unknown} salvoBruto
+ * @returns {Record<string, any>}
+ */
+function sanitizarEstadoFiel(salvoBruto) {
+  const fonte = registroOuVazio(salvoBruto);
+  /** @type {Record<string, any>} */
+  const saida = {
+    ...fonte,
+    pdfs: listaOuVazia(fonte.pdfs),
+    session: textoOuVazio(fonte.session),
+    study: objetoSimples(fonte.study) ? fonte.study : {},
+    pdfRotations: sanitizarRotacoesPdf(fonte.pdfRotations),
+    materialFolders: normalizeMaterialFolders(fonte.materialFolders),
+    ggbBase64: textoOuVazio(fonte.ggbBase64),
+    viewLayout: normalizarViewLayout(fonte.viewLayout),
+    layoutPresets: sanitizarLojaPresetsConfig(fonte.layoutPresets),
+    free: sanitizarEstadoLivre(fonte.free),
+    conferirApp: normalizarEscolhaConferir(fonte.conferirApp),
+    conferirGlobal: fonte.conferirGlobal === true,
+    uiLanguage: idiomaSalvoNormalizado(fonte.uiLanguage),
+    tutorLanguage: normalizarIdiomaTutor(fonte.tutorLanguage),
+    opencodeModel: textoOuVazio(fonte.opencodeModel).slice(0, 120),
+    opencodePaidOk: fonte.opencodePaidOk === true,
+    pdfModels: sanitizeMemory(fonte.pdfModels),
+    quadro: sanitizeQuadro(fonte.quadro),
+    modelRecents: normalizeRecents(fonte.modelRecents),
+    modelFavorites: normalizeFavorites(fonte.modelFavorites),
+    modelDefault: normalizeModelDefault(fonte.modelDefault),
+    modelLast: normalizeModelDefault(fonte.modelLast),
+    sidechatDetached: fonte.sidechatDetached === true,
+    sidechatAlwaysOnTop: fonte.sidechatAlwaysOnTop === true,
+    miniAlwaysOnTop: fonte.miniAlwaysOnTop !== false,
+    inkReading: fonte.inkReading === true,
+    passivityNotice: fonte.passivityNotice !== false,
+    webSearch: fonte.webSearch === true,
+    composerPins: loadedComposerPins(fonte.composerPins),
+    a11y: normalizeAccessibility(fonte.a11y),
+    composerAlong: fonte.composerAlong !== false,
+    releaseNotesSeen: textoOuVazio(fonte.releaseNotesSeen).slice(0, 24),
+    courseStates: {},
+    studyPlan: sanitizeStudyPlan(fonte.studyPlan),
+  };
+  const estados = objetoSimples(fonte.courseStates) ? fonte.courseStates : {};
+  for (const [id, entrada] of Object.entries(/** @type {Record<string, unknown>} */ (estados))) {
+    if (id === '__proto__') continue;
+    saida.courseStates[id] = sanitizarEstadoCurso(entrada);
+  }
+  const alturaComposer = comoAlturaComposer(fonte.composerHeight);
+  if (alturaComposer) saida.composerHeight = alturaComposer; else delete saida.composerHeight;
+  for (const campo of ['bounds', 'miniBounds']) {
+    const limites = comoBounds(fonte[campo]);
+    if (limites) saida[campo] = limites; else delete saida[campo];
+  }
+  /* Fiel: `sidechatBounds` (`desk-state-sanitize.cjs:147-148`). Legado do
+     porte (`sidechatDetachedBounds`): lido uma vez como `sidechatBounds` só
+     quando é o único presente; com ambos vale `sidechatBounds`; o nome
+     antigo sai do estado saneado e não é regravado no próximo save. */
+  const fonteLimites = Object.hasOwn(fonte, 'sidechatBounds')
+    ? fonte.sidechatBounds
+    : (Object.hasOwn(fonte, 'sidechatDetachedBounds') ? fonte.sidechatDetachedBounds : undefined);
+  const limitesLateral = comoBounds(fonteLimites);
+  if (limitesLateral) saida.sidechatBounds = limitesLateral; else delete saida.sidechatBounds;
+  delete saida.sidechatDetachedBounds;
+  return saida;
+}
+
+/**
+ * A carga do estado da fiel (`desk/desk-state-sanitize.cjs:90-151` +
+ * `src/boot-host.mts:113-120`): o espelho `sanitizeState` +
+ * `sanitizePdfPageOffsets`, `deskLayout` (layout, acento, preferências de
+ * leitura) e `mascot`/`appIcon` fora. O restauro de backup da fiel roda só
+ * `sanitizeState` (`main.cjs:274`), então usa `sanitizarEstadoFiel` direto.
+ * @param {unknown} salvoBruto
+ * @param {{plataforma?: string}} [opcoes]
+ * @returns {Record<string, any>}
+ */
+function normalizarEstadoCarregado(salvoBruto, {plataforma = ''} = {}) {
+  const fonte = registroOuVazio(salvoBruto);
+  const saida = sanitizarEstadoFiel(fonte);
+  saida.pdfPageOffsets = sanitizarDeslocamentosPaginaPdf(fonte.pdfPageOffsets, plataforma);
+  Object.assign(saida, normalizarLayoutCarregado(fonte));
+  saida.accent = acentoValido(fonte.accent) ?? 'graphite';
+  Object.assign(saida, normalizeDisplayChoices(fonte, fonte));
+  delete saida.mascot;
+  delete saida.appIcon;
+  return saida;
+}
+
+/**
+ * O trecho de layout do `applyCourse(target)` fiel
+ * (`desk/course-state-host.cjs:148-162`): `deskLayout({...saved, theme:
+ * estado.theme})` sobre o `courseStates[target]` saneado (`:153`) — os seis
+ * campos de layout vêm da matéria e o tema normalizado é o do topo. Na Livre,
+ * o `hydrateFreeRecord` (`desk/free-session-host.cjs:105-123`) usa o mesmo
+ * `deskLayout` sobre a sessão ativa e o rascunho cru da entrada/registro.
+ * `accent` e leitura não entram aqui: ficam os do topo cru, como o
+ * `sanitizeState` (`main.cjs:274`) os deixou.
+ * @param {unknown} estadoBruto estado já passado pelo `sanitizarEstadoFiel`
+ * @param {string} idAlvo matéria resolvida ou o id da Livre
+ * @param {string} [idLivre]
+ * @returns {Record<string, any>}
+ */
+function aplicarLayoutDoRestauroFiel(estadoBruto, idAlvo, idLivre = 'mesa-free') {
+  const estado = registroDeEstado(estadoBruto);
+  /** @type {LayoutNormalizadoEstado} */
+  let layout;
+  /** @type {string} */
+  let rascunho;
+  if (idAlvo === idLivre) {
+    const livre = registroOuVazio(estado.free);
+    const idAtivo = typeof livre.activeId === 'string' ? livre.activeId : '';
+    const entradas = registroOuVazio(livre.sessions);
+    const entrada = objetoSimples(entradas[idAtivo]) ? /** @type {Record<string, any>} */ (entradas[idAtivo]) : {};
+    const registro = registroOuVazio(registroOuVazio(livre.workspaces)[idAtivo]);
+    layout = normalizarLayoutCarregado({...sanitizarEstadoCurso(entrada), theme: estado.theme});
+    rascunho = typeof entrada.draft === 'string' ? entrada.draft : (typeof registro.draft === 'string' ? registro.draft : '');
+  } else {
+    const salvo = sanitizarEstadoCurso(registroOuVazio(estado.courseStates)[idAlvo]);
+    layout = normalizarLayoutCarregado({...salvo, theme: estado.theme});
+    rascunho = layout.draft;
+  }
+  return {
+    ...estado,
+    referenceVisible: layout.referenceVisible,
+    chatWidth: layout.chatWidth,
+    calcHeight: layout.calcHeight,
+    pdfSplit: layout.pdfSplit,
+    draft: rascunho,
+    theme: layout.theme,
+  };
+}
+
+/** @param {unknown} pdfs @param {Set<string>} permitidos @returns {Record<string, unknown>[]} */
+function normalizarPdfsAoGravar(pdfs, permitidos) {
+  return (/** @type {any[]} */ (pdfs) || []).slice(0, 2)
+    .filter((p) => !p?.path || permitidos.has(p.path))
+    .map((p) => ({
+      path: p.path, page: p.page, zoom: p.zoom, rotation: sanitizarRotacaoLeitor(p.rotation),
+      scrollX: Number(p.scrollX) || 0, scrollY: Number(p.scrollY) || 0,
+      invert: !!p.invert, minimized: !!p.minimized,
+    }));
+}
+
+/**
+ * Os campos do `save-state` fiel (`desk/desk-state-host.cjs:34-42`): o estado
+ * antigo é a base dos campos ausentes/inválidos; o recebido é o snapshot do
+ * renderer; `allowed` é o conjunto exato do leitor (pdfGrants + estado).
+ * @param {unknown} atualBruto
+ * @param {unknown} recebidoBruto
+ * @param {{allowed?: Set<string>}} [opcoes]
+ * @returns {Record<string, unknown>}
+ */
+function normalizarEstadoAoGravar(atualBruto, recebidoBruto, {allowed} = {}) {
+  const atual = registroDeEstado(atualBruto);
+  const recebido = registroDeEstado(recebidoBruto);
+  const permitidos = allowed instanceof Set ? allowed : new Set();
+  const accent = acentoValido(recebido.accent) ?? acentoValido(atual.accent) ?? 'graphite';
+  return {
+    ...normalizarLayoutAoGravar(atualBruto, recebidoBruto),
+    accent,
+    ...normalizeDisplayChoices(recebido, atual),
+    pdfs: normalizarPdfsAoGravar(recebido.pdfs, permitidos),
+    pdfRotations: sanitizarRotacoesPdf(recebido.pdfRotations),
+    viewLayout: normalizarViewLayout(recebido.viewLayout) ?? atual.viewLayout ?? null,
+    composerHeight: comoAlturaComposer(recebido.composerHeight) ?? atual.composerHeight,
+    modelRecents: recebido.modelRecents === undefined ? atual.modelRecents : normalizeRecents(recebido.modelRecents),
+    modelFavorites: recebido.modelFavorites === undefined ? atual.modelFavorites : normalizeFavorites(recebido.modelFavorites),
+    modelDefault: recebido.modelDefault === undefined ? atual.modelDefault : normalizeModelDefault(recebido.modelDefault),
+    modelLast: recebido.modelLast === undefined ? atual.modelLast : normalizeModelDefault(recebido.modelLast),
+    composerPins: savedComposerPins(atual.composerPins, recebido.composerPins),
+    composerAlong: typeof recebido.composerAlong === 'boolean' ? recebido.composerAlong : atual.composerAlong !== false,
+    a11y: recebido.a11y === undefined ? atual.a11y : normalizeAccessibility(recebido.a11y, atual.a11y),
+    studyPlan: recebido.studyPlan === undefined ? atual.studyPlan : sanitizeStudyPlan(recebido.studyPlan, {allowed: permitidos}),
+    materialFolders: recebido.materialFolders === undefined ? atual.materialFolders : normalizeMaterialFolders(recebido.materialFolders),
+    releaseNotesSeen: typeof recebido.releaseNotesSeen === 'string' ? recebido.releaseNotesSeen.slice(0, 24) : atual.releaseNotesSeen,
   };
 }
 
@@ -23528,6 +23892,2884 @@ function instalarMenuAlt(deps) {
   return true;
 }
 
+const {normalizeRecents, normalizeFavorites, foldSearch, stepActive} = (() => {
+/* A lista do seletor de modelo (#59), a parte pura: agrupar por provedor,
+   pôr os recentes no topo, filtrar pela busca e andar pelo índice ativo. Os
+   modelos grátis do Zen continuam no catálogo, mas sem grupo nem selo próprio:
+   a Mesa não faz propaganda deles (#93). Nada aqui toca o DOM nem o idioma: o
+   desenho da lista é de `model-picker-rows.mjs`, e o texto das linhas chega por
+   `label`. É interface, então fica em JS com teste, não em Bend (ADR 0001). */
+
+/** @typedef {{name?: string, id: string, provider: string, free?: {is?: boolean, tail?: string[]}, contextWindow?: number, input?: string[], reasoning?: boolean, cost?: {input?: number, output?: number}, variants?: string[]}} CatalogModel */
+/** @typedef {{context: number, vision: boolean, reasoning: boolean, price: null | {input: number, output: number}}} ModelFacts o que o catálogo diz do modelo, para a segunda linha */
+/** @typedef {{key: string, provider: string, id: string, name: string, vendor: string, short: string, providerName: string, free: boolean, zenPaid: boolean, favorite: boolean, notes: string[], facts: ModelFacts}} PickerItem */
+/** @typedef {{vendor: string, items: PickerItem[]}} PickerSection subgrupo por fabricante de um provedor grande */
+/** @typedef {{kind: 'favorite' | 'recent' | 'provider', provider: string, title: string, items: PickerItem[], sections?: PickerSection[]}} PickerGroup */
+/** @typedef {Record<string, Array<[string, string]>>} ModelPairs pares `[provedor, id]` por motor */
+/** @typedef {ModelPairs} ModelRecents recentes por motor, do mais novo ao mais velho */
+/** @typedef {ModelPairs} ModelFavorites favoritos por motor, na ordem em que foram marcados */
+
+const RECENT_LIMIT = 5;
+/* Ajustes do seletor: o OpenRouter entrega centenas de modelos num provedor
+   só. A partir daqui o grupo do provedor se divide por fabricante. */
+const SECTION_THRESHOLD = 20;
+/* Nome sem diferença de caixa nem de acento, e "GPT 5" antes de "GPT 10". */
+const NAME_ORDER = new Intl.Collator('pt-BR', {sensitivity: 'base', numeric: true});
+/* Teto só contra arquivo editado à mão: ninguém marca 50 favoritos de verdade. */
+const FAVORITE_LIMIT = 50;
+
+/* Id do catálogo → nome para o título do grupo. Um id que não está aqui
+   aparece cru (`providerName`). */
+const PROVIDER_NAMES = Object.freeze({
+  anthropic: 'Anthropic',
+  'claude-agent': 'Claude',
+  openai: 'OpenAI',
+  'openai-codex': 'OpenAI Codex',
+  google: 'Google',
+  'google-vertex': 'Google Vertex',
+  xai: 'xAI',
+  opencode: 'OpenCode Zen',
+  'opencode-go': 'OpenCode Go',
+  commandcode: 'Command Code',
+  openrouter: 'OpenRouter',
+  groq: 'Groq',
+  cerebras: 'Cerebras',
+  mistral: 'Mistral',
+  deepseek: 'DeepSeek',
+  'github-copilot': 'GitHub Copilot',
+  'amazon-bedrock': 'Amazon Bedrock',
+  'azure-openai-responses': 'Azure OpenAI',
+  zai: 'Z.AI',
+  minimax: 'MiniMax',
+  huggingface: 'Hugging Face',
+});
+
+/**
+ * O nome do provedor para o título do grupo; id desconhecido volta cru.
+ * `providerName('xai')` → `'xAI'`; `providerName('meu-provedor')` → `'meu-provedor'`
+ * @param {string} id
+ * @returns {string}
+ */
+function providerName(id) {
+  return Object.hasOwn(PROVIDER_NAMES, id) ? PROVIDER_NAMES[/** @type {keyof typeof PROVIDER_NAMES} */ (id)] : id;
+}
+
+/* O nome que separa as duas assinaturas do OpenCode sem repetir o mesmo logo
+   sem explicação: a dica do trilho e o nome acessível usam esta forma longa; o
+   subtítulo da linha usa `providerName` + a nota ("· assinatura"/"· por uso"). */
+const PROVIDER_ACCESSIBLE = Object.freeze({
+  'opencode-go': 'OpenCode Go (assinatura)',
+  opencode: 'OpenCode Zen (por uso)',
+});
+
+/**
+ * O nome acessível do provedor, com a assinatura do OpenCode quando houver.
+ * `providerAccessibleName('opencode-go')` → `'OpenCode Go (assinatura)'`
+ * @param {string} id
+ * @returns {string}
+ */
+function providerAccessibleName(id) {
+  return Object.hasOwn(PROVIDER_ACCESSIBLE, id) ? PROVIDER_ACCESSIBLE[/** @type {keyof typeof PROVIDER_ACCESSIBLE} */ (id)] : providerName(id);
+}
+
+/* "Fabricante: Modelo" é o formato dos nomes do OpenRouter. O prefixo tem de
+   ser curto e sem dois-pontos, para um nome que só tem ":" no meio (raro, mas
+   possível) não perder pedaço. */
+const VENDOR_PREFIX = /^([^:]{1,40}):\s+(\S.*)$/u;
+
+/**
+ * Separa o fabricante do nome no formato do OpenRouter; sem prefixo, `vendor`
+ * vem vazio e `model` é o nome inteiro.
+ * `splitVendor('DeepSeek: DeepSeek V4.1 Flash')` → `{vendor: 'DeepSeek', model: 'DeepSeek V4.1 Flash'}`
+ * @param {string} name
+ * @returns {{vendor: string, model: string}}
+ */
+function splitVendor(name) {
+  const text = String(name ?? '').trim();
+  const hit = VENDOR_PREFIX.exec(text);
+  return hit ? {vendor: hit[1].trim(), model: hit[2].trim()} : {vendor: '', model: text};
+}
+
+/**
+ * O nome curto do modelo para o indicador da fileira: sem o "Fabricante: ".
+ * `shortModelName('Qwen: Qwen3.5 32B')` → `'Qwen3.5 32B'`; `shortModelName('Pi de teste')` → `'Pi de teste'`
+ * @param {string} name
+ * @returns {string}
+ */
+function shortModelName(name) {
+  return splitVendor(name).model;
+}
+
+/**
+ * A chave de uma linha: a mesma `[provedor, id]` em JSON que o host entende.
+ * `modelKey('anthropic', 'sonnet')` → `'["anthropic","sonnet"]'`
+ * @param {string} provider
+ * @param {string} id
+ * @returns {string}
+ */
+function modelKey(provider, id) {
+  return JSON.stringify([provider, id]);
+}
+
+/**
+ * Minúsculas e sem acento, para a busca achar "gratis" em "Grátis".
+ * `foldSearch('  Grátis ')` → `'gratis'`
+ * @param {string} value
+ * @returns {string}
+ */
+function foldSearch(value) {
+  return String(value).normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().trim();
+}
+
+/**
+ * A linha da lista a partir de um modelo do catálogo. A cauda do grátis traz a
+ * política de dados e o aviso "pode ter saído" (o selo "Grátis" saiu, #93).
+ * @param {CatalogModel} model
+ * @param {(raw: string) => string} label nome já no idioma da tela
+ * @returns {PickerItem}
+ */
+function itemOf(model, label) {
+  const free = model.free?.is === true;
+  const tail = Array.isArray(model.free?.tail) ? model.free.tail : [];
+  /* O grátis do Zen não leva propaganda; a assinatura do Go e o uso pago do
+     Zen entram como nota, para o subtítulo dizer qual OpenCode é. */
+  const plan = model.provider === 'opencode-go' ? ['assinatura'] : model.provider === 'opencode' && !free ? ['por uso'] : [];
+  const name = label(model.name || model.id);
+  const {vendor, model: short} = splitVendor(name);
+  return {
+    key: modelKey(model.provider, model.id),
+    provider: model.provider,
+    id: model.id,
+    name,
+    vendor,
+    short,
+    providerName: providerName(model.provider),
+    free,
+    zenPaid: model.provider === 'opencode' && model.free?.is === false,
+    favorite: false,
+    notes: free ? tail : plan,
+    facts: factsOf(model, free),
+  };
+}
+
+/**
+ * O que o catálogo já diz do modelo: janela de contexto, imagem na entrada,
+ * raciocínio e o preço por milhão de tokens (só de pago com preço conhecido).
+ * `factsOf({id: 'a', provider: 'p', contextWindow: 128000, input: ['text', 'image']}, false)`
+ * → `{context: 128000, vision: true, reasoning: false, price: null}`
+ * @param {CatalogModel} model
+ * @param {boolean} free
+ * @returns {ModelFacts}
+ */
+function factsOf(model, free) {
+  const context = Number(model.contextWindow);
+  const input = Number(model.cost?.input), output = Number(model.cost?.output);
+  const priced = !free && model.cost !== undefined && Number.isFinite(input) && Number.isFinite(output) && input + output > 0;
+  return {
+    context: Number.isFinite(context) && context > 0 ? context : 0,
+    vision: Array.isArray(model.input) && model.input.includes('image'),
+    reasoning: model.reasoning === true,
+    price: priced ? {input, output} : null,
+  };
+}
+
+/**
+ * A janela de contexto em mil ou milhão, para o texto curto da linha.
+ * `contextSize(131072)` → `{unit: 'K', value: 131}`; `contextSize(1048576)` → `{unit: 'M', value: 1}`
+ * @param {number} tokens
+ * @returns {{unit: 'K' | 'M', value: number}}
+ */
+function contextSize(tokens) {
+  if (tokens >= 1e6) return {unit: 'M', value: Math.round(tokens / 1e5) / 10};
+  return {unit: 'K', value: Math.max(1, Math.round(tokens / 1e3))};
+}
+
+/**
+ * Ordem por nome, sem caixa nem acento, com números em ordem natural; o id desempata.
+ * `[{name: 'b', id: '1'}, {name: 'Á', id: '2'}].sort(byName)` → Á antes de b
+ * @param {{name: string, id: string}} left
+ * @param {{name: string, id: string}} right
+ * @returns {number}
+ */
+function byName(left, right) {
+  return NAME_ORDER.compare(left.name, right.name) || NAME_ORDER.compare(left.id, right.id);
+}
+
+/**
+ * Cada termo da busca tem de aparecer no nome, no id ou no provedor.
+ * `matchesQuery(item, 'grok xai')` → `true` para o Grok do xAI
+ * @param {PickerItem} item
+ * @param {string} query
+ * @returns {boolean}
+ */
+function matchesQuery(item, query) {
+  const terms = foldSearch(query).split(/\s+/).filter(Boolean);
+  if (!terms.length) return true;
+  const haystack = foldSearch(`${item.name} ${item.id} ${item.providerName} ${item.provider}`);
+  return terms.every((term) => haystack.includes(term));
+}
+
+/**
+ * Os pares guardados que ainda estão no catálogo, na ordem guardada, até
+ * `limit`. Um recente ou favorito que saiu do catálogo não aparece.
+ * @param {PickerItem[]} items todos os itens do catálogo
+ * @param {Array<[string, string]>} pairs
+ * @param {number} limit
+ * @returns {PickerItem[]}
+ */
+function livePairs(items, pairs, limit) {
+  const byKey = new Map(items.map((item) => [item.key, item]));
+  const live = pairs.map(([provider, id]) => byKey.get(modelKey(provider, id))).filter((item) => item !== undefined);
+  return live.slice(0, limit);
+}
+
+/**
+ * Os grupos da lista, na ordem em que aparecem: Favoritos, Recentes e um por
+ * provedor (por nome, A–Z; dentro dele, a ordem do catálogo). Com busca, Favoritos e
+ * Recentes saem (as linhas já estão nos outros grupos) e grupos sem resultado
+ * somem. Toda linha de um modelo favorito leva `favorite: true`, para a estrela.
+ * @param {CatalogModel[]} catalog
+ * @param {{engine?: string, query?: string, recents?: Array<[string, string]>, favorites?: Array<[string, string]>, label?: (raw: string) => string}} [options]
+ * @returns {PickerGroup[]}
+ * @example groupModels([{id: 'a', provider: 'xai'}], {engine: 'pi'}).map((g) => g.title) // ['xAI']
+ */
+function groupModels(catalog, {query = '', recents = [], favorites = [], label = (raw) => raw} = {}) {
+  const starred = new Set(favorites.map(([provider, id]) => modelKey(provider, id)));
+  const all = catalog.map((model) => ({...itemOf(model, label), favorite: starred.has(modelKey(model.provider, model.id))}));
+  const shown = all.filter((item) => matchesQuery(item, query));
+  const groups = [];
+  const searching = query.trim() !== '';
+  const favorite = searching ? [] : livePairs(all, favorites, FAVORITE_LIMIT);
+  if (favorite.length) groups.push({kind: 'favorite', provider: '', title: '', items: favorite});
+  /* Recentes não repetem um modelo que já está em Favoritos (#release OpenCode). */
+  const recent = searching ? [] : livePairs(all, recents.filter(([provider, id]) => !starred.has(modelKey(provider, id))), RECENT_LIMIT);
+  if (recent.length) groups.push({kind: 'recent', provider: '', title: '', items: recent});
+  groups.push(...providerGroups(shown));
+  return groups;
+}
+
+/**
+ * Um grupo por provedor (A–Z) com as linhas por nome; o grande se divide por
+ * fabricante (`sectionsOf`), e então `items` segue a ordem das seções.
+ * @param {PickerItem[]} items
+ * @returns {PickerGroup[]}
+ */
+function providerGroups(items) {
+  /** @type {Map<string, PickerItem[]>} */
+  const byProvider = new Map();
+  for (const item of items) {
+    const rows = byProvider.get(item.provider);
+    if (rows) rows.push(item); else byProvider.set(item.provider, [item]);
+  }
+  return [...byProvider.entries()]
+    .map(([provider, rows]) => providerGroup(provider, rows))
+    .sort((left, right) => NAME_ORDER.compare(left.title, right.title));
+}
+
+/** @param {string} provider @param {PickerItem[]} rows @returns {PickerGroup} */
+function providerGroup(provider, rows) {
+  const sections = sectionsOf(rows);
+  const items = sections ? sections.flatMap((section) => section.items) : rows.sort(byName);
+  return {kind: 'provider', provider, title: providerName(provider), items, ...(sections ? {sections} : {})};
+}
+
+/**
+ * Subgrupos por fabricante ("Fabricante: Modelo") de um provedor com
+ * `SECTION_THRESHOLD` linhas ou mais: fabricantes A–Z, as linhas sem
+ * fabricante por último, e dentro de cada um por nome curto. Sem dois
+ * fabricantes distintos, não vale dividir: `null`.
+ * `sectionsOf(vinteDoDeepSeekEDoQwen).map((s) => s.vendor)` → `['DeepSeek', 'Qwen']`
+ * @param {PickerItem[]} rows
+ * @returns {PickerSection[] | null}
+ */
+function sectionsOf(rows) {
+  if (rows.length < SECTION_THRESHOLD) return null;
+  /** @type {Map<string, PickerItem[]>} */
+  const byVendor = new Map();
+  for (const item of rows) {
+    const list = byVendor.get(item.vendor);
+    if (list) list.push(item); else byVendor.set(item.vendor, [item]);
+  }
+  const named = [...byVendor.keys()].filter(Boolean);
+  if (named.length < 2) return null;
+  const shortOrder = (/** @type {PickerItem} */ left, /** @type {PickerItem} */ right) => byName({name: left.short, id: left.id}, {name: right.short, id: right.id});
+  const vendors = named.sort((left, right) => NAME_ORDER.compare(left, right));
+  if (byVendor.has('')) vendors.push('');
+  return vendors.map((vendor) => ({vendor, items: /** @type {PickerItem[]} */ (byVendor.get(vendor)).sort(shortOrder)}));
+}
+
+/**
+ * As entradas do trilho de provedores ao lado da lista (como o seletor do T3
+ * Code): uma por grupo, para pular até ele. Um grupo só não precisa de trilho.
+ * O desenho escolhe o ícone: o logo do `provider`, ou a
+ * estrela e o relógio de Favoritos e Recentes.
+ * `railEntries(groupModels(catalog, {engine: 'pi'}))` → `[{group: 0, kind: 'provider', title: 'xAI', provider: 'xai'}]`
+ * @param {PickerGroup[]} groups
+ * @returns {Array<{group: number, kind: PickerGroup['kind'], title: string, provider: string}>}
+ */
+function railEntries(groups) {
+  if (groups.length < 2) return [];
+  return groups.map((group, at) => ({group: at, kind: group.kind, title: group.title, provider: group.provider}));
+}
+
+/**
+ * As linhas na ordem em que aparecem na tela, que é a ordem do teclado.
+ * @param {PickerGroup[]} groups
+ * @returns {PickerItem[]}
+ */
+function flattenGroups(groups) {
+  return groups.flatMap((group) => group.items);
+}
+
+/**
+ * Anda o índice ativo, com volta nas pontas (como o menu `@`, #53). Sem linhas, -1.
+ * `stepActive(3, 2, 1)` → `0`; `stepActive(3, 0, -1)` → `2`; `stepActive(0, -1, 1)` → `-1`
+ * @param {number} count quantas linhas há
+ * @param {number} index o índice ativo (-1 se nenhum)
+ * @param {number} delta +1 desce, -1 sobe
+ * @returns {number}
+ */
+function stepActive(count, index, delta) {
+  if (count <= 0) return -1;
+  if (index < 0) return delta > 0 ? 0 : count - 1;
+  return (index + delta + count) % count;
+}
+
+/**
+ * Atalho da estrela na linha ativa (#58): ⌘D no macOS, Ctrl+D fora, o mesmo
+ * "favoritar" dos navegadores. Livre na Mesa (⌘⇧D é a densidade) e sem
+ * colidir com a busca, que só recebe letras sem modificador.
+ * `isFavoriteShortcut({key: 'd', metaKey: true}, true)` → `true`
+ * @param {{key: string, metaKey?: boolean, ctrlKey?: boolean, altKey?: boolean, shiftKey?: boolean}} event
+ * @param {boolean} isMac
+ * @returns {boolean}
+ */
+function isFavoriteShortcut(event, isMac) {
+  if (String(event.key || '').toLowerCase() !== 'd' || event.altKey || event.shiftKey) return false;
+  return isMac ? !!event.metaKey && !event.ctrlKey : !!event.ctrlKey && !event.metaKey;
+}
+
+/**
+ * Depois da estrela, a linha ativa segue o MESMO modelo: o favorito ganha uma
+ * cópia no grupo do topo (ou a perde), e os índices andam. Fica a cópia mais
+ * perto de onde o foco estava (no empate, a de baixo: o original desceu uma
+ * casa quando a cópia entrou no topo); sem nenhuma, o índice antigo na lista.
+ * `activeAfterFlip([{key: 'a'}, {key: 'b'}, {key: 'a'}], 'a', 3)` → `2`
+ * @param {Array<{key: string}>} items @param {string} key @param {number} previous
+ * @returns {number}
+ */
+function activeAfterFlip(items, key, previous) {
+  let best = -1;
+  items.forEach((item, at) => {
+    if (item.key === key && (best < 0 || Math.abs(at - previous) <= Math.abs(best - previous))) best = at;
+  });
+  return best >= 0 ? best : Math.min(previous, items.length - 1);
+}
+
+/**
+ * A linha ativa ao abrir ou refiltrar: a do modelo em uso, se estiver à vista;
+ * senão a primeira.
+ * `initialActive([{key: 'a'}, {key: 'b'}], 'b')` → `1`
+ * @param {Array<{key: string}>} items
+ * @param {string} selectedKey
+ * @returns {number}
+ */
+function initialActive(items, selectedKey) {
+  const at = items.findIndex((item) => item.key === selectedKey);
+  if (at >= 0) return at;
+  return items.length ? 0 : -1;
+}
+
+/**
+ * Lê pares `[provedor, id]` por motor do estado de interface; o que não for
+ * lista de pares de texto é descartado, e cada motor guarda até `limit`.
+ * @param {unknown} raw
+ * @param {number} limit
+ * @returns {ModelPairs}
+ */
+function normalizePairs(raw, limit) {
+  /** @type {ModelPairs} */
+  const out = {};
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return out;
+  for (const [engine, list] of Object.entries(raw)) {
+    if (!Array.isArray(list) || engine === '__proto__') continue;
+    const pairs = list.filter(isModelPair).slice(0, limit).map(([provider, id]) => /** @type {[string, string]} */ ([provider, id]));
+    if (pairs.length) out[engine] = pairs;
+  }
+  return out;
+}
+
+/**
+ * Lê os recentes guardados no estado de interface; cada motor guarda até `RECENT_LIMIT`.
+ * `normalizeRecents({pi: [['xai', 'grok']], x: 3})` → `{pi: [['xai', 'grok']]}`
+ * @param {unknown} raw
+ * @returns {ModelRecents}
+ */
+function normalizeRecents(raw) {
+  return normalizePairs(raw, RECENT_LIMIT);
+}
+
+/**
+ * Lê os favoritos guardados no estado de interface; cada motor guarda até `FAVORITE_LIMIT`.
+ * `normalizeFavorites({pi: [['xai', 'grok']], claude: 'x'})` → `{pi: [['xai', 'grok']]}`
+ * @param {unknown} raw
+ * @returns {ModelFavorites}
+ */
+function normalizeFavorites(raw) {
+  return normalizePairs(raw, FAVORITE_LIMIT);
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is [string, string]}
+ */
+function isModelPair(value) {
+  return Array.isArray(value) && value.length === 2 && typeof value[0] === 'string' && typeof value[1] === 'string' && value[0] !== '' && value[1].length <= 200;
+}
+
+/**
+ * Põe um modelo no topo dos recentes do motor, sem repetir e sem passar de
+ * `RECENT_LIMIT`. Não muda o objeto recebido.
+ * `pushRecent({}, 'pi', 'xai', 'grok')` → `{pi: [['xai', 'grok']]}`
+ * @param {ModelRecents} recents
+ * @param {string} engine
+ * @param {string} provider
+ * @param {string} id
+ * @returns {ModelRecents}
+ */
+function pushRecent(recents, engine, provider, id) {
+  const kept = (recents[engine] || []).filter(([p, i]) => p !== provider || i !== id);
+  /** @type {Array<[string, string]>} */
+  const next = [[provider, id], ...kept];
+  return {...recents, [engine]: next.slice(0, RECENT_LIMIT)};
+}
+
+/**
+ * Liga ou desliga a estrela de um modelo no motor: um favorito novo vai para o
+ * fim (a ordem é a em que foram marcados); desmarcar tira. O motor sem favorito
+ * some do objeto. Não muda o objeto recebido.
+ * `toggleFavorite({}, 'pi', 'xai', 'grok')` → `{pi: [['xai', 'grok']]}`
+ * @param {ModelFavorites} favorites
+ * @param {string} engine
+ * @param {string} provider
+ * @param {string} id
+ * @returns {ModelFavorites}
+ */
+function toggleFavorite(favorites, engine, provider, id) {
+  const current = favorites[engine] || [];
+  const kept = current.filter(([p, i]) => p !== provider || i !== id);
+  /** @type {Array<[string, string]>} */
+  const next = kept.length === current.length ? [...current, /** @type {[string, string]} */ ([provider, id])].slice(-FAVORITE_LIMIT) : kept;
+  const others = Object.fromEntries(Object.entries(favorites).filter(([key]) => key !== engine));
+  return next.length ? {...others, [engine]: next} : others;
+}
+
+/**
+ * Onde parar a rolagem para nenhuma linha ficar cortada no topo: se o topo da
+ * lista cai no meio de um item (título de grupo ou linha), sobe até o começo
+ * dele. `edges` são os itens em coordenadas da lista (`offsetTop`), em ordem.
+ * `alignedScrollTop(50, [{top: 0, bottom: 36}, {top: 36, bottom: 72}])` → `36`
+ * @param {number} scrollTop
+ * @param {Array<{top: number, bottom: number}>} edges
+ * @param {number} [inset] o respiro de cima da lista (padding), que fica acima do item
+ * @returns {number}
+ */
+function alignedScrollTop(scrollTop, edges, inset = 0) {
+  const line = scrollTop + inset;
+  const cut = edges.find((edge) => edge.top < line - 0.5 && edge.bottom > line + 0.5);
+  if (!cut) return scrollTop;
+  return Math.max(0, Math.round(cut.top - inset));
+}
+
+return {normalizeRecents, normalizeFavorites, foldSearch, stepActive};
+})();
+
+const {normalizeMaterialFolders} = (() => {
+/* O seletor de material do leitor (#74), a parte pura: a raiz da pasta da
+   matéria no topo, cada subpasta como um nó dentro da pasta mãe (título = último
+   pedaço do caminho), busca pelo nome do arquivo e o estado aberto/fechado de
+   cada grupo. A organização é a do disco: nada de cadastro de capítulo dentro
+   da Summa. Agrupar, ordenar e filtrar é interface sem consequência de domínio,
+   então fica em JS com teste (ADR 0003). Nada aqui toca o DOM, o idioma ou o
+   estado de interface. */
+
+
+/** @typedef {{name: string, path: string, folder?: string}} MaterialEntry */
+/** @typedef {{kind: 'group', folder: string, label: string, open: boolean, count: number, depth: number} | {kind: 'file', entry: MaterialEntry, folder: string, depth: number}} MaterialRow */
+/**
+ * @typedef {Record<string, any>} FolderNode
+ * @property {string} folder
+ * @property {string} label
+ * @property {MaterialEntry[]} files
+ * @property {FolderNode[]} children
+ * @property {number} count
+ */
+
+/* Ordem natural de nome, em pt-BR: "Cap 3" antes de "Cap 10" e acento sem
+   peso. É a mesma régua da busca do seletor de modelo (#59). */
+const NAME_ORDER = new Intl.Collator('pt-BR', {sensitivity: 'base', numeric: true});
+/* Teto só contra estado editado à mão: ninguém fecha 500 pastas de verdade. */
+const FOLDER_LIMIT = 500;
+
+/**
+ * O caminho relativo de uma subpasta, com `/` nos dois sistemas e sem barras
+ * sobrando, mantendo os espaços dos nomes no disco. Vazio é a raiz da pasta da matéria.
+ * `normalizeFolder('\\Listas\\2024\\')` → `'Listas/2024'`
+ * @param {unknown} value
+ * @returns {string}
+ */
+function normalizeFolder(value) {
+  return String(value ?? '')
+    .replace(/\\/g, '/')
+    .split('/')
+    .filter((part) => part && part !== '.' && part !== '..')
+    .join('/');
+}
+
+/**
+ * O estado aberto/fechado lido do `desk.json`: só pares pasta → booleano.
+ * `__proto__`, chave vazia e valor de outro tipo caem; o resto vale até o teto.
+ * `normalizeMaterialFolders({'Listas': false, '': true, x: 'não'})` → `{'Listas': false}`
+ * @param {unknown} raw
+ * @returns {Record<string, boolean>}
+ */
+function normalizeMaterialFolders(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [key, value] of Object.entries(raw).slice(0, FOLDER_LIMIT)) {
+    const folder = normalizeFolder(key);
+    if (!folder || folder === '__proto__' || typeof value !== 'boolean') continue;
+    out[folder] = value;
+  }
+  return out;
+}
+
+/**
+ * O grupo está aberto? Ausente vale aberto: o seletor abre como o `<select>`
+ * nativo (tudo à vista) e a pessoa fecha o que não quer ver; o fechamento é o
+ * que fica guardado.
+ * `folderOpen({}, 'Listas')` → `true`; `folderOpen({'Listas': false}, 'Listas')` → `false`
+ * @param {Record<string, boolean>} folders
+ * @param {string} folder
+ * @returns {boolean}
+ */
+function folderOpen(folders, folder) {
+  return folders[folder] !== false;
+}
+
+/**
+ * O nome do arquivo casa com a busca, sem caixa nem acento.
+ * `matchesMaterialQuery('Aula 3 — Derivadas.pdf', 'derivadas')` → `true`
+ * @param {string} name
+ * @param {string} query
+ * @returns {boolean}
+ */
+function matchesMaterialQuery(name, query) {
+  const needle = foldSearch(query);
+  return !needle || foldSearch(name).includes(needle);
+}
+
+const byName = (left, right) => NAME_ORDER.compare(left.name, right.name);
+const parentFolder = (folder) => folder.split('/').slice(0, -1).join('/');
+
+/**
+ * A árvore de pastas da biblioteca, com os arquivos de cada pasta e as
+ * subpastas. Pasta intermediária que só tem descendentes também nasce (senão
+ * `Semestre 1/Cap 3/x.pdf` perderia o nó "Semestre 1"); a busca já filtrou os
+ * arquivos, então pasta sem achado em descendente nem aparece (#74).
+ * @param {Array<MaterialEntry & {folder: string}>} entries
+ * @returns {FolderNode[]} as pastas de nível 0, já ordenadas
+ */
+function folderTree(entries) {
+  /** @type {Map<string, FolderNode>} */
+  const nodes = new Map();
+  for (const entry of entries) {
+    const parts = entry.folder.split('/');
+    for (let end = 1; end <= parts.length; end += 1) {
+      const folder = parts.slice(0, end).join('/');
+      let node = nodes.get(folder);
+      if (!node) {
+        node = {folder, label: parts[end - 1], files: [], children: [], count: 0};
+        nodes.set(folder, node);
+      }
+      if (end === parts.length) node.files.push(entry);
+    }
+  }
+  /** @type {FolderNode[]} */
+  const roots = [];
+  for (const node of nodes.values()) {
+    node.files.sort(byName);
+    const parent = nodes.get(parentFolder(node.folder));
+    if (parent) parent.children.push(node);
+    else roots.push(node);
+  }
+  for (const node of nodes.values()) node.children.sort((left, right) => NAME_ORDER.compare(left.label, right.label));
+  for (const root of roots) countFolder(root);
+  roots.sort((left, right) => NAME_ORDER.compare(left.label, right.label));
+  return roots;
+}
+
+/**
+ * A contagem do grupo é o total de arquivos visíveis nele e nas subpastas.
+ * @param {FolderNode} node
+ * @returns {number}
+ */
+function countFolder(node) {
+  node.count = node.files.length + node.children.reduce((sum, child) => sum + countFolder(child), 0);
+  return node.count;
+}
+
+/**
+ * Uma pasta e tudo abaixo dela, na ordem de leitura: subpastas antes dos
+ * arquivos da própria pasta, todas em ordem natural. Grupo fechado esconde o
+ * que está abaixo; a busca força aberto para o achado aparecer.
+ * @param {FolderNode} node
+ * @param {number} depth
+ * @param {MaterialRow[]} rows
+ * @param {{folders: Record<string, boolean>, searching: boolean}} state
+ */
+function emitFolder(node, depth, rows, state) {
+  const open = state.searching || folderOpen(state.folders, node.folder);
+  rows.push({kind: 'group', folder: node.folder, label: node.label, open, count: node.count, depth});
+  if (!open) return;
+  for (const child of node.children) emitFolder(child, depth + 1, rows, state);
+  for (const entry of node.files) rows.push({kind: 'file', entry, folder: node.folder, depth: depth + 1});
+}
+
+/**
+ * As linhas do seletor na ordem de leitura: arquivos da raiz no topo, depois
+ * cada subpasta como nó dentro da pasta mãe, com as subpastas antes dos
+ * arquivos da pasta (todos em ordem natural). A busca filtra pelo NOME do
+ * arquivo e força abertos os ancestrais do achado; pasta sem achado em
+ * descendente não entra.
+ * @param {MaterialEntry[]} library
+ * @param {{folders?: Record<string, boolean>, query?: string}} [options]
+ * @returns {MaterialRow[]}
+ */
+function materialRows(library, {folders = {}, query = ''} = {}) {
+  const searching = String(query ?? '').trim().length > 0;
+  /** @type {MaterialEntry[]} */
+  const root = [];
+  /** @type {Array<MaterialEntry & {folder: string}>} */
+  const nested = [];
+  for (const raw of Array.isArray(library) ? library : []) {
+    if (!raw || typeof raw.path !== 'string' || !raw.path) continue;
+    const entry = {
+      name: String(raw.name || raw.path.split(/[/\\]/).at(-1) || ''),
+      path: raw.path,
+      folder: normalizeFolder(raw.folder),
+    };
+    if (!matchesMaterialQuery(entry.name, query)) continue;
+    (entry.folder ? nested : root).push(entry);
+  }
+  root.sort(byName);
+  /** @type {MaterialRow[]} */
+  const rows = root.map((entry) => ({kind: 'file', entry, folder: '', depth: 0}));
+  for (const node of folderTree(nested)) emitFolder(node, 0, rows, {folders, searching});
+  return rows;
+}
+
+/**
+ * A linha ativa ao abrir: o material em uso quando ele está à vista; senão a
+ * primeira linha. `-1` para uma lista vazia.
+ * @param {MaterialRow[]} rows
+ * @param {string} path
+ * @returns {number}
+ */
+function materialActive(rows, path) {
+  const at = rows.findIndex((row) => row.kind === 'file' && row.entry.path === path);
+  if (at >= 0) return at;
+  return rows.length ? 0 : -1;
+}
+
+/* Reexportado para o DOM andar o índice sem repetir a conta do seletor de
+   modelo (#59): é a mesma lista com volta nas pontas. */
+{stepActive};
+
+return {normalizeMaterialFolders};
+})();
+
+const {normalizeModelDefault} = (() => {
+
+/* Modelo padrão da sessão nova (#release OpenCode): estado de interface, fora do
+   `config.json`, com modelo e esforço juntos. */
+
+/**
+ * Lê o modelo padrão escolhido para sessão nova (estado de interface, fora do
+ * `config.json`). O esforço vai junto; sem modelo, não há padrão.
+ * `normalizeModelDefault({provider: 'opencode', id: 'big-pickle', effort: 'high'})`
+ * → `{provider: 'opencode', id: 'big-pickle', effort: 'high'}`
+ * @param {unknown} raw
+ * @returns {{provider: string, id: string, effort: string}|null}
+ */
+function normalizeModelDefault(raw) {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+  const source = /** @type {{provider?: unknown, id?: unknown, effort?: unknown}} */ (raw);
+  const provider = typeof source.provider === 'string' ? source.provider.trim() : '';
+  const id = typeof source.id === 'string' ? source.id.trim() : '';
+  const effort = typeof source.effort === 'string' ? source.effort.trim().slice(0, 24) : '';
+  if (!provider || !id || provider.length > 100 || id.length > 200) return null;
+  return {provider, id, effort};
+}
+
+/**
+ * Liga ou desliga o modelo padrão de sessão nova. A mesma ação desfaz: a linha
+ * que já é padrão volta ao "Automático (o OpenCode escolhe)".
+ * `toggleModelDefault(null, 'opencode', 'big-pickle', 'high')`
+ * → `{provider: 'opencode', id: 'big-pickle', effort: 'high'}`
+ * @param {{provider: string, id: string, effort: string}|null} current
+ * @param {string} provider @param {string} id @param {string} [effort]
+ * @returns {{provider: string, id: string, effort: string}|null}
+ */
+function toggleModelDefault(current, provider, id, effort = '') {
+  if (current && current.provider === provider && current.id === id) return null;
+  return normalizeModelDefault({provider, id, effort});
+}
+
+
+return {normalizeModelDefault};
+})();
+
+const {savedComposerPins, loadedComposerPins} = (() => {
+/* Ações fixas do menu Anexar (#99): a pessoa escolhe até duas ações do clipe
+   para ficarem à vista na fileira do composer; o resto continua no menu. A
+   preferência é estado de interface (`desk.json`), fora dos defaults do
+   `config.json`. Regra de interface com consequência para o aluno cabe em JS
+   com teste (ADR 0003). */
+
+/** Teto de ações fixas: o composer precisa continuar cabendo em coluna estreita. */
+const PIN_LIMIT = 2;
+/** As ações que podem ser fixadas, na ordem canônica do menu Anexar. */
+const PIN_IDS = /** @type {const} */ (['attach-file', 'phone-photo', 'check']);
+
+/** Fixos de quem nunca escolheu (Mesa afinada, carbon-r3): o Conferir fica à
+ *  vista, com nome, porque é a ação que liga os dois apps. Quem desafixa grava
+ *  a lista vazia e ela vale dali em diante. */
+const DEFAULT_PINS = /** @type {const} */ (['check']);
+
+/**
+ * Lê os fixos gravados no `desk.json`: campo ausente vira o padrão.
+ * @param {unknown} value
+ * @returns {Array<'attach-file' | 'phone-photo' | 'check'>}
+ * @example loadedComposerPins(undefined) // ['check']
+ * @example loadedComposerPins([]) // []
+ */
+function loadedComposerPins(value) {
+  return value === undefined ? [...DEFAULT_PINS] : normalizeComposerPins(value);
+}
+
+/**
+ * O valor é o id de uma ação fixável?
+ * @param {unknown} value
+ * @returns {value is 'attach-file' | 'phone-photo' | 'check'}
+ */
+function isPinId(value) {
+  return typeof value === 'string' && PIN_IDS.some((id) => id === value);
+}
+
+/**
+ * Lê a lista gravada: só ids conhecidos, sem repetição e até `PIN_LIMIT`.
+ * @param {unknown} value
+ * @returns {Array<'attach-file' | 'phone-photo' | 'check'>}
+ * @example normalizeComposerPins(['check', 'bogus', 'attach-file']) // ['check', 'attach-file']
+ */
+function normalizeComposerPins(value) {
+  /** @type {Array<'attach-file' | 'phone-photo' | 'check'>} */
+  const out = [];
+  if (!Array.isArray(value)) return out;
+  for (const item of value) {
+    if (!isPinId(item) || out.includes(item)) continue;
+    if (out.length >= PIN_LIMIT) break;
+    out.push(item);
+  }
+  return out;
+}
+
+/**
+ * Fixa ou desafixa uma ação. O terceiro fixo é recusado sem mudar a lista.
+ * @param {unknown} pins lista corrente (a que veio do estado)
+ * @param {unknown} id ação escolhida
+ * @returns {{pins: Array<'attach-file' | 'phone-photo' | 'check'>, changed: boolean, refused: boolean}}
+ * @example toggleComposerPin(['check'], 'attach-file') // {pins: ['check', 'attach-file'], changed: true, refused: false}
+ */
+function toggleComposerPin(pins, id) {
+  const current = normalizeComposerPins(pins);
+  if (!isPinId(id)) return {pins: current, changed: false, refused: false};
+  if (current.includes(id)) return {pins: current.filter((pin) => pin !== id), changed: true, refused: false};
+  if (current.length >= PIN_LIMIT) return {pins: current, changed: false, refused: true};
+  return {pins: [...current, id], changed: true, refused: false};
+}
+
+/**
+ * O que o `save-state` grava: campo ausente mantém a corrente; o resto passa
+ * pelo mesmo saneamento da carga.
+ * @param {unknown} current
+ * @param {unknown} value
+ * @returns {Array<'attach-file' | 'phone-photo' | 'check'>}
+ * @example savedComposerPins(['check'], undefined) // ['check']
+ */
+function savedComposerPins(current, value) {
+  return value === undefined ? normalizeComposerPins(current) : normalizeComposerPins(value);
+}
+
+return {savedComposerPins, loadedComposerPins};
+})();
+
+const {normalizeAccessibility} = (() => {
+/* Acessibilidade (pedido do Lucas em 2026-12-04): quatro escolhas de estado de
+   interface, no `desk.json` e nunca no `config.json`. Os padrões são o que a
+   Summa já fazia; quem não mexe não vê diferença.
+
+   - reduceMotion: liga a mesma redução de movimento que o sistema liga com
+     `prefers-reduced-motion` (motion.css e as regras de cada tela). Desligado,
+     a Summa segue o sistema; não há "nunca reduzir", porque desligar o pedido
+     do sistema iria contra quem precisa dele.
+   - uiScale: tamanho da interface inteira (zoom da janela), 90% a 150%.
+   - moreContrast: textos secundários e bordas mais escuros (ou claros no escuro).
+   - underlineLinks: links e botões com cara de link sempre sublinhados.
+
+   A parte pura (`normalizeAccessibility`) também roda no processo principal
+   (desk-state-sanitize.cjs), para o desk.json nunca guardar valor estranho. */
+
+
+const UI_SCALES = /** @type {const} */ ([0.9, 1, 1.1, 1.25, 1.5]);
+
+/** @typedef {{reduceMotion: boolean, uiScale: number, moreContrast: boolean, underlineLinks: boolean}} Accessibility */
+
+/** @type {Readonly<Accessibility>} */
+const DEFAULT_ACCESSIBILITY = Object.freeze({reduceMotion: false, uiScale: 1, moreContrast: false, underlineLinks: false});
+
+/**
+ * Normaliza o que veio do desk.json ou de um controle; o que faltar ou vier
+ * errado fica com `current` (e, por fim, com o padrão).
+ * @param {unknown} value
+ * @param {Partial<Accessibility>} [current]
+ * @returns {Accessibility}
+ * @example normalizeAccessibility({uiScale: 1.25}) // {reduceMotion:false, uiScale:1.25, moreContrast:false, underlineLinks:false}
+ */
+function normalizeAccessibility(value, current = DEFAULT_ACCESSIBILITY) {
+  const source = value && typeof value === 'object' && !Array.isArray(value) ? /** @type {Record<string, unknown>} */ (value) : {};
+  const base = {...DEFAULT_ACCESSIBILITY, ...(current && typeof current === 'object' ? current : {})};
+  const flag = (/** @type {keyof Accessibility} */ key) => (typeof source[key] === 'boolean' ? /** @type {boolean} */ (source[key]) : base[key] === true);
+  const scale = Number(source.uiScale);
+  const fallbackScale = UI_SCALES.includes(/** @type {any} */ (base.uiScale)) ? base.uiScale : 1;
+  return {
+    reduceMotion: flag('reduceMotion'),
+    uiScale: UI_SCALES.includes(/** @type {any} */ (scale)) ? scale : fallbackScale,
+    moreContrast: flag('moreContrast'),
+    underlineLinks: flag('underlineLinks'),
+  };
+}
+
+/**
+ * Pinta as escolhas no documento (atributos no `<html>`) e ajusta o zoom da
+ * janela. Devolve o valor normalizado.
+ * @param {unknown} value
+ * @param {Document} [doc]
+ * @returns {Accessibility}
+ */
+function applyAccessibility(value, doc = document) {
+  const next = normalizeAccessibility(value);
+  const root = doc.documentElement;
+  toggle(root, 'motion', next.reduceMotion ? 'reduce' : '');
+  toggle(root, 'contrast', next.moreContrast ? 'more' : '');
+  toggle(root, 'underlineLinks', next.underlineLinks ? 'true' : '');
+  globalThis.window?.desk?.setUiScale?.(next.uiScale);
+  /* Os controles das Configurações acompanham (como os seletores de leitura). */
+  for (const [id, on] of /** @type {const} */ ([['a11y-motion', next.reduceMotion], ['a11y-contrast', next.moreContrast], ['a11y-underline', next.underlineLinks]])) {
+    const input = /** @type {HTMLInputElement | null} */ (doc.getElementById(id));
+    if (input) input.checked = on;
+  }
+  paintChoiceStrip(doc.getElementById('a11y-scale'), String(next.uiScale));
+  return next;
+}
+
+/** @param {HTMLElement} root @param {string} key @param {string} value */
+function toggle(root, key, value) {
+  if (value) root.dataset[key] = value;
+  else delete root.dataset[key];
+}
+
+/**
+ * Pede menos movimento? A escolha da Summa ou o sistema. Para quem anima em JS
+ * (rolagem suave, mascote).
+ * @param {Document} [doc]
+ * @returns {boolean}
+ */
+function reducedMotion(doc = document) {
+  if (doc.documentElement.dataset.motion === 'reduce') return true;
+  return !!doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+}
+
+return {normalizeAccessibility};
+})();
+
+const {normalizeDisplayChoices} = (() => {
+/* Preferências de leitura da Mesa (#106, #107, #206): tamanho e largura do texto
+   do chat, tamanho próprio de código e fórmulas e o tom da página escura do PDF.
+   São estado de interface, como o tema e o acento: moram no `desk.json`, valem
+   na hora e não passam pelo Salvar das Configurações. Os nomes são os únicos
+   valores gravados; os pixels de cada degrau ficam no CSS (`style.css`), com o
+   padrão igual ao de antes dos tickets. O adaptador do main
+   (`state-adapter.cjs`) repete estas listas para sanear o estado;
+   `tests/display-preferences.test.mjs` compara as duas cópias. */
+
+
+/** Degraus do tamanho do texto, do menor ao maior. `normal` é o padrão. */
+const READING_SIZES = /** @type {const} */ (['small', 'normal', 'large', 'larger']);
+/** Degraus da largura da coluna de leitura. `normal` é o padrão (720px). */
+const READING_WIDTHS = /** @type {const} */ (['narrow', 'normal', 'wide']);
+/** Degraus de código e fórmulas (#206). `normal` é "igual ao texto", o padrão. */
+const CODE_SIZES = /** @type {const} */ (['small', 'normal', 'large']);
+/** Tons da página escura do PDF. `invert` é o padrão (#42). */
+const PDF_DARK_STYLES = /** @type {const} */ (['invert', 'soft']);
+
+/**
+ * Escolhe um nome válido ou mantém o anterior (e o padrão no fim).
+ * @param {readonly string[]} valid
+ * @param {unknown} value
+ * @param {string} fallback
+ * @returns {string}
+ */
+function choice(valid, value, fallback) {
+  return typeof value === 'string' && valid.includes(value) ? value : fallback;
+}
+
+/**
+ * Normaliza as quatro escolhas sem tocar no DOM. Campo ausente mantém o
+ * corrente; valor desconhecido também, como no núcleo do tema e do acento.
+ * @param {{readingSize?: unknown, readingWidth?: unknown, codeSize?: unknown, pdfDark?: unknown}} [value]
+ * @param {{readingSize?: string, readingWidth?: string, codeSize?: string, pdfDark?: string}} [current]
+ * @returns {{readingSize: string, readingWidth: string, codeSize: string, pdfDark: string}}
+ * @example normalizeDisplayChoices({readingSize: 'larger'}, {readingSize: 'normal'})
+ */
+function normalizeDisplayChoices(value = {}, current = {}) {
+  return {
+    readingSize: choice(READING_SIZES, value.readingSize, choice(READING_SIZES, current.readingSize, 'normal')),
+    readingWidth: choice(READING_WIDTHS, value.readingWidth, choice(READING_WIDTHS, current.readingWidth, 'normal')),
+    codeSize: choice(CODE_SIZES, value.codeSize, choice(CODE_SIZES, current.codeSize, 'normal')),
+    pdfDark: choice(PDF_DARK_STYLES, value.pdfDark, choice(PDF_DARK_STYLES, current.pdfDark, 'invert')),
+  };
+}
+
+/**
+ * Põe um atributo `data-*` no `<html>` só quando o valor difere do padrão: quem
+ * nunca escolheu continua com o DOM e os pixels de antes.
+ * @param {HTMLElement} root
+ * @param {string} name
+ * @param {string} value
+ * @param {string} fallback
+ */
+function paintAttribute(root, name, value, fallback) {
+  if (value === fallback) delete root.dataset[name];
+  else root.dataset[name] = value;
+}
+
+/**
+ * Aplica as escolhas no `<html>` e mantém os seletores das Configurações em dia.
+ * @param {any} S estado da Mesa
+ * @param {{readingSize?: unknown, readingWidth?: unknown, codeSize?: unknown, pdfDark?: unknown}} [value]
+ * @param {Document} [doc]
+ * @returns {{readingSize: string, readingWidth: string, codeSize: string, pdfDark: string}} o que valeu
+ * @example applyDisplayState(S, {pdfDark: 'soft'})
+ */
+function applyDisplayState(S, value = {}, doc = document) {
+  const next = normalizeDisplayChoices(value, S);
+  S.readingSize = next.readingSize;
+  S.readingWidth = next.readingWidth;
+  S.codeSize = next.codeSize;
+  S.pdfDark = next.pdfDark;
+  const root = /** @type {HTMLElement} */ (doc.documentElement);
+  paintAttribute(root, 'readingSize', next.readingSize, 'normal');
+  paintAttribute(root, 'readingWidth', next.readingWidth, 'normal');
+  paintAttribute(root, 'codeSize', next.codeSize, 'normal');
+  paintAttribute(root, 'pdfDark', next.pdfDark, 'invert');
+  const strips = [
+    ['reading-size', next.readingSize],
+    ['reading-width', next.readingWidth],
+    ['code-size', next.codeSize],
+    ['pdf-dark', next.pdfDark],
+  ];
+  for (const [id, chosen] of strips) {
+    paintChoiceStrip(doc.querySelector(`#${id}`), chosen);
+  }
+  return next;
+}
+
+return {normalizeDisplayChoices};
+})();
+
+const {ACCENT_IDS} = (() => {
+/* O seletor da cor de acento, um só para as Configurações e para a primeira
+   abertura (#70: no teste manual a cor só aparecia depois do setup). Os dois
+   grupos têm a mesma marcação e o mesmo teclado; aplicar e guardar entram por
+   parâmetro, porque quem sabe do estado é o `state.mjs`. */
+
+/** Os acentos na ordem das opções; grafite é o padrão (`core/accent.bend`). */
+const ACCENT_IDS = /** @type {const} */ (['graphite', 'violet']);
+
+/**
+ * As opções do grupo, com `data-i18n` para a tradução estática.
+ * @returns {string}
+ * @example accentOptionsMarkup().includes('data-accent="violet"') // true
+ */
+function accentOptionsMarkup() {
+  return ACCENT_IDS.map((id, i) => `<button type="button" role="radio" class="accent-option" data-accent="${id}" aria-checked="${i === 0}" tabindex="${i === 0 ? 0 : -1}"><span class="accent-dot" aria-hidden="true"></span><span data-i18n="settings.accent.${id}"></span></button>`).join('');
+}
+
+/**
+ * Preenche os grupos vazios (`.accent-options`) das Configurações e do setup.
+ * Roda antes do primeiro `setUiLanguage`, para os rótulos serem traduzidos.
+ * @param {Document} [doc]
+ * @example mountAccentOptions() // #accent-mode e #setup-accent ganham as duas opções
+ */
+function mountAccentOptions(doc = document) {
+  for (const box of doc.querySelectorAll('.accent-options')) if (!box.childElementCount) box.innerHTML = accentOptionsMarkup();
+}
+
+/**
+ * O acento vizinho pelas setas, dando a volta; outra tecla devolve ''.
+ * @param {string} current @param {string} key
+ * @returns {string}
+ * @example nextAccent('graphite', 'ArrowRight') // 'violet'
+ */
+function nextAccent(current, key) {
+  const step = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[key];
+  if (!step) return '';
+  const index = Math.max(0, ACCENT_IDS.indexOf(/** @type {any} */ (current)));
+  return ACCENT_IDS[(index + step + ACCENT_IDS.length) % ACCENT_IDS.length];
+}
+
+/**
+ * Liga clique e setas de um grupo: o acento vale na hora e fica guardado.
+ * @param {HTMLElement | null} group o elemento com `role="radiogroup"`
+ * @param {{current: () => string, choose: (id: string) => void}} deps
+ * @example wireAccentPicker($('#setup-accent'), {current: () => S.currentAccent, choose: id => {applyAccent(id); save(true);}})
+ */
+function wireAccentPicker(group, {current, choose}) {
+  if (!group) return;
+  group.addEventListener('click', (event) => {
+    const option = /** @type {HTMLElement | null} */ (/** @type {Element} */ (event.target).closest?.('[data-accent]'));
+    const id = option?.getAttribute('data-accent');
+    if (id) choose(id);
+  });
+  group.addEventListener('keydown', (event) => {
+    const next = nextAccent(current(), event.key);
+    if (!next) return;
+    event.preventDefault();
+    choose(next);
+    /** @type {HTMLElement | null} */ (group.querySelector(`[data-accent="${next}"]`))?.focus();
+  });
+}
+
+return {ACCENT_IDS};
+})();
+
+const {sanitizeQuadro} = (() => {
+const quadro = (() => {
+// GERADO de core/quadroview.bend por `bun core/build.mjs` — não editar à mão.
+// core/quadroview.bend
+function cmp_new(a, b) {
+  return { $: a < b ? "LT" : a === b ? "EQ" : "GT" };
+}
+function nat_in(n) {
+  if (!Number.isInteger(n) || n < 0 || n > 2 ** 53) {
+    throw "bend: expected a Nat host number: an integer from 0 to 2^53";
+  }
+  return n;
+}
+function char_len(s, at = 0) {
+  return s[at] === "\uDC00" ? 4 : s.codePointAt(at) > 65535 ? 2 : 1;
+}
+function char_code(s) {
+  return s.length < 4 ? s.codePointAt(0) : (s.charCodeAt(1) << 22 | s.charCodeAt(2) << 11 | s.charCodeAt(3)) >>> 0;
+}
+function str_out(s) {
+  return s.replace(/\uDC00[^]{3}/gu, "�");
+}
+function str_in(s) {
+  return s.replace(/\p{Cs}/gu, "�");
+}
+function run_loop(r) {
+  while (r !== null && typeof r === "object" && r.$ === "$JMP") {
+    r = r.f(r.x);
+  }
+  return r;
+}
+function run_lib(f, n) {
+  return (...a) => a.length < n ? run_lib((...b) => f(...a, ...b), n - a.length) : run_loop(f(...a));
+}
+var $0eff = Object.create(null);
+var io_file_append = new Set;
+function $restoreTab_has(_tabs_0, _open_0) {
+  if (_tabs_0.$ === "Nil") {
+    return false;
+  } else {
+    const _head_0 = _tabs_0["head"];
+    const _tail_0 = _tabs_0["tail"];
+    const _x_0 = $$String_eq(_head_0, _open_0);
+    const _x_1 = $$restoreTab_has(_tail_0, _open_0);
+    return _x_0 || _x_1;
+  }
+}
+function $restoreTab_last($0, $1) {
+  for (;; ) {
+    {
+      const _tabs_0 = $0;
+      const _last_0 = $1;
+      if (_tabs_0.$ === "Nil") {
+        return _last_0;
+      } else {
+        const _head_0 = _tabs_0["head"];
+        const _tail_0 = _tabs_0["tail"];
+        $0 = _tail_0;
+        $1 = _head_0;
+        continue;
+      }
+    }
+  }
+}
+function $restoreTab_pick(_matched_0, _tabs_0, _open_0) {
+  if (_matched_0) {
+    return _open_0;
+  } else {
+    return $restoreTab_last(_tabs_0, "");
+  }
+}
+function $restoreTab(_tabs_0, _open_0) {
+  return $restoreTab_pick($$restoreTab_has(_tabs_0, _open_0), _tabs_0, _open_0);
+}
+function $clampStep(_negative_0, _step_0, _total_0) {
+  if (_negative_0) {
+    return 0;
+  } else {
+    const _x_0 = _total_0 < 1 ? 0 : _total_0 - 1;
+    return _step_0 < _x_0 ? _step_0 : _x_0;
+  }
+}
+function $revisePiece_keep(_found_0, _input_0, _tail_0) {
+  if (_found_0) {
+    return { $: "Con", head: _input_0, tail: _tail_0 };
+  } else {
+    return _tail_0;
+  }
+}
+function $revisePiece_inputs(_inputs_0, _names_0) {
+  if (_inputs_0.$ === "Nil") {
+    return { $: "Nil" };
+  } else {
+    const _t_0 = _inputs_0["head"];
+    const _name_0 = _t_0["name"];
+    const _value_0 = _t_0["value"];
+    const _tail_0 = _inputs_0["tail"];
+    return $revisePiece_keep($$restoreTab_has(_names_0, _name_0), { $: "Entrada", name: _name_0, value: _value_0 }, $$revisePiece_inputs(_tail_0, _names_0));
+  }
+}
+function $revisePiece_byKit(_same_0, _negative_0, _step_0, _total_0, _inputs_0, _names_0) {
+  if (_same_0) {
+    return { $: "Revisao", step: $$clampStep(_negative_0, _step_0, _total_0), inputs: $$revisePiece_inputs(_inputs_0, _names_0) };
+  } else {
+    return { $: "Revisao", step: 0, inputs: { $: "Nil" } };
+  }
+}
+function $revisePiece(_oldKit_0, _newKit_0, _negative_0, _step_0, _total_0, _inputs_0, _names_0) {
+  return $revisePiece_byKit($$String_eq(_oldKit_0, _newKit_0), _negative_0, _step_0, _total_0, _inputs_0, _names_0);
+}
+function $askStep(_painted_0, _total_0) {
+  return $clampStep(false, _painted_0, _total_0);
+}
+function $String_eq(_a_0, _b_0) {
+  return $Cmp_is_eq($$String_order(_a_0, _b_0));
+}
+function $Cmp_is_eq(_c_0) {
+  if (_c_0.$ === "EQ") {
+    return true;
+  } else {
+    return false;
+  }
+}
+function $String_order(_a_0, _b_0) {
+  return $String_order_go(_a_0, _b_0, { $: "EQ" });
+}
+function $String_order_go($0, $1, $2) {
+  for (;; ) {
+    {
+      const _a_0 = $0;
+      const _b_0 = $1;
+      const _c_0 = $2;
+      if (_a_0 === "") {
+        if (_b_0 !== "") {
+          if (_c_0.$ === "EQ") {
+            return { $: "LT" };
+          } else {
+            return _c_0;
+          }
+        } else {
+          return _c_0;
+        }
+      } else {
+        const _t_1 = _a_0.slice(0, char_len(_a_0));
+        const _x_0 = char_code(_t_1);
+        const _t_2 = _a_0.slice(char_len(_a_0));
+        if (_b_0 === "") {
+          if (_c_0.$ === "EQ") {
+            return { $: "GT" };
+          } else {
+            return _c_0;
+          }
+        } else {
+          const _t_3 = _b_0.slice(0, char_len(_b_0));
+          const _y_0 = char_code(_t_3);
+          const _t2_0 = _b_0.slice(char_len(_b_0));
+          if (_c_0.$ === "EQ") {
+            $0 = _t_2;
+            $1 = _t2_0;
+            $2 = cmp_new(_x_0, _y_0);
+            continue;
+          } else {
+            return _c_0;
+          }
+        }
+      }
+    }
+  }
+}
+var $$String_eq = $String_eq;
+var $$restoreTab_has = $restoreTab_has;
+var $$revisePiece_inputs = $revisePiece_inputs;
+var $$clampStep = $clampStep;
+var $$String_order = $String_order;
+var quadroview_default = {
+  "restoreTab.has": run_lib((a0, a1) => run_loop($restoreTab_has(a0, str_in(a1))), 2),
+  "restoreTab.last": run_lib((a0, a1) => str_out(run_loop($restoreTab_last(a0, str_in(a1)))), 2),
+  "restoreTab.pick": run_lib((a0, a1, a2) => str_out(run_loop($restoreTab_pick(a0, a1, str_in(a2)))), 3),
+  restoreTab: run_lib((a0, a1) => str_out(run_loop($restoreTab(a0, str_in(a1)))), 2),
+  clampStep: run_lib((a0, a1, a2) => run_loop($clampStep(a0, nat_in(a1), nat_in(a2))), 3),
+  "revisePiece.keep": run_lib((a0, a1, a2) => run_loop($revisePiece_keep(a0, a1, a2)), 3),
+  "revisePiece.inputs": run_lib((a0, a1) => run_loop($revisePiece_inputs(a0, a1)), 2),
+  "revisePiece.byKit": run_lib((a0, a1, a2, a3, a4, a5) => run_loop($revisePiece_byKit(a0, a1, nat_in(a2), nat_in(a3), a4, a5)), 6),
+  revisePiece: run_lib((a0, a1, a2, a3, a4, a5, a6) => run_loop($revisePiece(str_in(a0), str_in(a1), a2, nat_in(a3), nat_in(a4), a5, a6)), 7),
+  askStep: run_lib((a0, a1) => run_loop($askStep(nat_in(a0), nat_in(a1))), 2)
+};
+return quadroview_default;
+})();
+
+/** @typedef {{tabs: string[], open: string}} QuadroState */
+/** @typedef {{id: string, path?: string}} QuadroTab */
+
+/**
+ * Lê do desk.json apenas entradas de sessão e identidades de peça válidas.
+ * @param {unknown} value
+ * @returns {Record<string, QuadroState>}
+ * @example sanitizeQuadro({ 'free:a': {tabs: ['m1'], open: 'm1'} })
+ */
+function sanitizeQuadro(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))return {};
+ return Object.fromEntries(Object.entries(value).flatMap(([key,entry])=>{
+  if(!/^free:[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(key)||!Array.isArray(entry?.tabs))return [];
+  const ids=/** @type {unknown[]} */ (entry.tabs).filter(id=>typeof id==='string');
+  const tabs=[...new Set(ids.filter(Boolean))];
+  return [[key,{tabs,open:typeof entry.open==='string'?entry.open:''}]];
+ }));
+}
+
+/**
+ * Reconcilia o manifesto em ordem de entrada com a última aba aberta. Um
+ * caminho explícito identifica o PDF do leitor atual (ou o layout legado).
+ * @param {QuadroTab[]} materials
+ * @param {string} open
+ * @param {string} [readerPath]
+ * @returns {QuadroState}
+ * @example restoreQuadro([{id:'m1',path:'/a.pdf'}], 'material-removido')
+ */
+function restoreQuadro(materials,open,readerPath){
+ const tabs=materials.map(material=>material.id);
+ const preferred=(readerPath&&materials.find(material=>material.path===readerPath)?.id)||open;
+ const list=tabs.reduceRight((tail,head)=>({$:'Con',head,tail}),/** @type {any} */ ({$:'Nil'}));
+ return {tabs,open:quadro.restoreTab(list,preferred)};
+}
+
+return {sanitizeQuadro};
+})();
+
+const {cleanDismissals} = (() => {
+const core = (() => {
+// GERADO de core/passivity.bend por `bun core/build.mjs` — não editar à mão.
+// core/passivity.bend
+function cmp_new(a, b) {
+  return { $: a < b ? "LT" : a === b ? "EQ" : "GT" };
+}
+function nat_chk(n) {
+  if (n > 281474976710655) {
+    throw "bend: a Nat past the largest immediate 2^48-1";
+  }
+  return n;
+}
+function nat_in(n) {
+  if (!Number.isInteger(n) || n < 0 || n > 2 ** 53) {
+    throw "bend: expected a Nat host number: an integer from 0 to 2^53";
+  }
+  return n;
+}
+function run_loop(r) {
+  while (r !== null && typeof r === "object" && r.$ === "$JMP") {
+    r = r.f(r.x);
+  }
+  return r;
+}
+function run_lib(f, n) {
+  return (...a) => a.length < n ? run_lib((...b) => f(...a, ...b), n - a.length) : run_loop(f(...a));
+}
+var $0eff = Object.create(null);
+var io_file_append = new Set;
+function $hasAttempt(_facts_0) {
+  const _image_0 = _facts_0["image"];
+  const _notebookChanged_0 = _facts_0["notebookChanged"];
+  const _quiz_0 = _facts_0["quiz"];
+  const _math_0 = _facts_0["math"];
+  const _words_0 = _facts_0["words"];
+  const _x_0 = $$Nat_is_le(12, _words_0);
+  const _x_1 = _math_0 || _x_0;
+  const _x_2 = _quiz_0 || _x_1;
+  const _x_3 = _notebookChanged_0 || _x_2;
+  return _image_0 || _x_3;
+}
+function $nextStreak(_streak_0, _attempted_0) {
+  if (_attempted_0) {
+    return 0;
+  } else {
+    return nat_chk(_streak_0 + 1);
+  }
+}
+function $within(_today_0, _day_0, _days_0) {
+  const _x_0 = _today_0 < _day_0 ? 0 : _today_0 - _day_0;
+  return $Bool_and($$Nat_is_le(_day_0, _today_0), _x_0 < _days_0);
+}
+function $recordDismissal(_today_0, _previous_0) {
+  if (_previous_0.$ === "NoDismissal") {
+    return { $: "Dismissed", day: _today_0, raised: false };
+  } else {
+    const _day_0 = _previous_0["day"];
+    const _raised_0 = _previous_0["raised"];
+    const _x_0 = $$within(_today_0, _day_0, 14);
+    const _x_1 = $$Bool_and(_raised_0, $$within(_today_0, _day_0, 30));
+    return { $: "Dismissed", day: _today_0, raised: _x_0 || _x_1 };
+  }
+}
+function $threshold_value(_raised_0) {
+  if (_raised_0) {
+    return 6;
+  } else {
+    return 4;
+  }
+}
+function $threshold_at(_today_0, _dismissal_0) {
+  if (_dismissal_0.$ === "NoDismissal") {
+    return 4;
+  } else {
+    const _day_0 = _dismissal_0["day"];
+    const _raised_0 = _dismissal_0["raised"];
+    return $threshold_value($$Bool_and(_raised_0, $$within(_today_0, _day_0, 30)));
+  }
+}
+function $threshold(_recentDismissals_0, _context_0) {
+  const _today_0 = _recentDismissals_0["today"];
+  const _exercise_0 = _recentDismissals_0["exercise"];
+  const __0 = _recentDismissals_0["reviewRedo"];
+  if (_context_0.$ === "Exercise") {
+    return $threshold_at(_today_0, _exercise_0);
+  } else {
+    return $threshold_at(_today_0, __0);
+  }
+}
+function $shouldWarn(_streak_0, _limit_0, _gateOpen_0, _warnedThisSession_0, _silenced_0) {
+  return $Bool_and(_gateOpen_0, $$Bool_and($$Bool_not(_warnedThisSession_0), $$Bool_and($$Bool_not(_silenced_0), $$Nat_is_le(_limit_0, _streak_0))));
+}
+function $Nat_is_le(_a_0, _b_0) {
+  return $Cmp_is_le(cmp_new(_a_0, _b_0));
+}
+function $Bool_and(_a_0, _b_0) {
+  if (!_a_0) {
+    return false;
+  } else {
+    return _b_0;
+  }
+}
+function $Bool_not(_b_0) {
+  if (!_b_0) {
+    return true;
+  } else {
+    return false;
+  }
+}
+function $Cmp_is_le(_c_0) {
+  if (_c_0.$ === "GT") {
+    return false;
+  } else {
+    return true;
+  }
+}
+var $$Nat_is_le = $Nat_is_le;
+var $$within = $within;
+var $$Bool_and = $Bool_and;
+var $$Bool_not = $Bool_not;
+var passivity_default = {
+  hasAttempt: run_lib((a0) => run_loop($hasAttempt(a0)), 1),
+  nextStreak: run_lib((a0, a1) => run_loop($nextStreak(nat_in(a0), a1)), 2),
+  within: run_lib((a0, a1, a2) => run_loop($within(nat_in(a0), nat_in(a1), nat_in(a2))), 3),
+  recordDismissal: run_lib((a0, a1) => run_loop($recordDismissal(nat_in(a0), a1)), 2),
+  "threshold.value": run_lib((a0) => run_loop($threshold_value(a0)), 1),
+  "threshold.at": run_lib((a0, a1) => run_loop($threshold_at(nat_in(a0), a1)), 2),
+  threshold: run_lib((a0, a1) => run_loop($threshold(a0, a1)), 2),
+  shouldWarn: run_lib((a0, a1, a2, a3, a4) => run_loop($shouldWarn(nat_in(a0), nat_in(a1), a2, a3, a4)), 5)
+};
+return passivity_default;
+})();
+
+/** @param {unknown} value @example cleanDismissals({exercise:{day:10,raised:false}}) */
+function cleanDismissals(value) {
+ const pair = /** @type {Record<string, unknown>} */ (value || {});
+ return Object.fromEntries(['exercise', 'reviewRedo'].flatMap(key => {
+  const row = /** @type {{day?: unknown, raised?: unknown}} */ (pair[key] || {});
+  return typeof row.day === 'number' && Number.isSafeInteger(row.day) && row.day >= 0
+   ? [[key, {day: row.day, raised: row.raised === true}]] : [];
+ }));
+}
+
+/** @param {{day:number, raised:boolean}|undefined} row */
+const dismissal = row => row ? {$:'Dismissed', day:wholeNat(row.day), raised:row.raised} : {$:'NoDismissal'};
+
+/** @param {unknown} value @param {number} today @param {boolean} redo @example passivityLimit({}, 20, false) */
+function passivityLimit(value, today, redo) {
+ const {exercise, reviewRedo} = cleanDismissals(value);
+ return core.threshold({$:'RecentDismissals', today:wholeNat(today), exercise:dismissal(exercise), reviewRedo:dismissal(reviewRedo)}, {$:redo?'ReviewRedo':'Exercise'});
+}
+
+/** @param {unknown} value @param {number} today @param {boolean} redo @example addPassivityDismissal({}, 20, false) */
+function addPassivityDismissal(value, today, redo) {
+ const recent = cleanDismissals(value);
+ const key = redo?'reviewRedo':'exercise';
+ const {day, raised} = core.recordDismissal(wholeNat(today), dismissal(recent[key]));
+ return {...recent, [key]: {day:Number(day), raised}};
+}
+
+return {cleanDismissals};
+})();
+
+const {sanitizeMemory} = (() => {
+const core = (() => {
+// GERADO de core/materialmodel.bend por `bun core/build.mjs` — não editar à mão.
+// core/materialmodel.bend
+function cmp_new(a, b) {
+  return { $: a < b ? "LT" : a === b ? "EQ" : "GT" };
+}
+function nat_divmod(a, b) {
+  return b === 0 ? { $: "Tuple", fst: 0, snd: a } : { $: "Tuple", fst: Math.trunc(a / b), snd: a % b };
+}
+function nat_chk(n) {
+  if (n > 281474976710655) {
+    throw "bend: a Nat past the largest immediate 2^48-1";
+  }
+  return n;
+}
+function nat_in(n) {
+  if (!Number.isInteger(n) || n < 0 || n > 2 ** 53) {
+    throw "bend: expected a Nat host number: an integer from 0 to 2^53";
+  }
+  return n;
+}
+var char_new = function char_new(c) {
+  return c < 55296 || c >= 57344 && c <= 1114111 ? String.fromCodePoint(c) : String.fromCharCode(56320, c >>> 22, c >>> 11 & 2047, c & 2047);
+};
+function char_len(s, at = 0) {
+  return s[at] === "\uDC00" ? 4 : s.codePointAt(at) > 65535 ? 2 : 1;
+}
+function char_code(s) {
+  return s.length < 4 ? s.codePointAt(0) : (s.charCodeAt(1) << 22 | s.charCodeAt(2) << 11 | s.charCodeAt(3)) >>> 0;
+}
+function str_out(s) {
+  return s.replace(/\uDC00[^]{3}/gu, "�");
+}
+function str_in(s) {
+  return s.replace(/\p{Cs}/gu, "�");
+}
+function run_loop(r) {
+  while (r !== null && typeof r === "object" && r.$ === "$JMP") {
+    r = r.f(r.x);
+  }
+  return r;
+}
+function run_lib(f, n) {
+  return (...a) => a.length < n ? run_lib((...b) => f(...a, ...b), n - a.length) : run_loop(f(...a));
+}
+var $0eff = Object.create(null);
+var io_file_append = new Set;
+function $msg_mark() {
+  return "";
+}
+function $msg_sep() {
+  return "";
+}
+function $msg_esc() {
+  return "";
+}
+function $msg_charStr(_c_0) {
+  return _c_0 + "";
+}
+function $msg_escapeChar_go(_c_0, _code_0) {
+  if (_code_0 == 57344) {
+    const _x_0 = $$msg_esc();
+    const _x_1 = $$msg_mark();
+    return _x_0 + _x_1;
+  } else if ((_code_0 & 3) == 0) {
+    return $msg_charStr(_c_0);
+  } else if (_code_0 == 57346) {
+    const _x_2 = $$msg_esc();
+    const _x_3 = $$msg_esc();
+    return _x_2 + _x_3;
+  } else if ((_code_0 & 3) == 2) {
+    return $msg_charStr(_c_0);
+  } else if (_code_0 == 57345) {
+    const _x_4 = $$msg_esc();
+    const _x_5 = $$msg_sep();
+    return _x_4 + _x_5;
+  } else {
+    return $msg_charStr(_c_0);
+  }
+}
+function $msg_escapeChar(_c_0) {
+  return $msg_escapeChar_go(_c_0, $$Char_to_u32(_c_0));
+}
+function $msg_escapeGo($0, $1) {
+  for (;; ) {
+    {
+      const _s_0 = $0;
+      const _acc_0 = $1;
+      if (_s_0 === "") {
+        return $String_reverse(_acc_0);
+      } else {
+        const _h_0 = _s_0.slice(0, char_len(_s_0));
+        const _t_0 = _s_0.slice(char_len(_s_0));
+        const _x_0 = $$String_reverse($$msg_escapeChar(_h_0));
+        $0 = _t_0;
+        $1 = _x_0 + _acc_0;
+        continue;
+      }
+    }
+  }
+}
+function $msg_escape(_s_0) {
+  return $msg_escapeGo(_s_0, "");
+}
+function $msg_escapeParts(_parts_0) {
+  if (_parts_0.$ === "Nil") {
+    return { $: "Nil" };
+  } else {
+    const _h_0 = _parts_0["head"];
+    const _t_0 = _parts_0["tail"];
+    return { $: "Con", head: $$msg_escape(_h_0), tail: $$msg_escapeParts(_t_0) };
+  }
+}
+function $msg_pack(_parts_0) {
+  const _x_0 = $$msg_mark();
+  const _x_1 = $$String_join($$msg_escapeParts(_parts_0), $$msg_sep());
+  return _x_0 + _x_1;
+}
+function $msg_msg(_key_0) {
+  return $msg_pack({ $: "Con", head: _key_0, tail: { $: "Nil" } });
+}
+function $msg_msg1(_key_0, _n1_0, _v1_0) {
+  return $msg_pack({ $: "Con", head: _key_0, tail: { $: "Con", head: _n1_0, tail: { $: "Con", head: _v1_0, tail: { $: "Nil" } } } });
+}
+function $msg_msg2(_key_0, _n1_0, _v1_0, _n2_0, _v2_0) {
+  return $msg_pack({ $: "Con", head: _key_0, tail: { $: "Con", head: _n1_0, tail: { $: "Con", head: _v1_0, tail: { $: "Con", head: _n2_0, tail: { $: "Con", head: _v2_0, tail: { $: "Nil" } } } } } });
+}
+function $msg_msg3(_key_0, _n1_0, _v1_0, _n2_0, _v2_0, _n3_0, _v3_0) {
+  return $msg_pack({ $: "Con", head: _key_0, tail: { $: "Con", head: _n1_0, tail: { $: "Con", head: _v1_0, tail: { $: "Con", head: _n2_0, tail: { $: "Con", head: _v2_0, tail: { $: "Con", head: _n3_0, tail: { $: "Con", head: _v3_0, tail: { $: "Nil" } } } } } } } });
+}
+function $msg_msg4(_key_0, _n1_0, _v1_0, _n2_0, _v2_0, _n3_0, _v3_0, _n4_0, _v4_0) {
+  return $msg_pack({ $: "Con", head: _key_0, tail: { $: "Con", head: _n1_0, tail: { $: "Con", head: _v1_0, tail: { $: "Con", head: _n2_0, tail: { $: "Con", head: _v2_0, tail: { $: "Con", head: _n3_0, tail: { $: "Con", head: _v3_0, tail: { $: "Con", head: _n4_0, tail: { $: "Con", head: _v4_0, tail: { $: "Nil" } } } } } } } } } });
+}
+function $msg_isMsg(_s_0) {
+  return $String_starts_with(_s_0, $$msg_mark());
+}
+function $strIf(_hit_0, _found_0, _rest_0) {
+  if (_hit_0) {
+    return _found_0;
+  } else {
+    return _rest_0;
+  }
+}
+function $natIf(_hit_0, _found_0, _rest_0) {
+  if (_hit_0) {
+    return _found_0;
+  } else {
+    return _rest_0;
+  }
+}
+function $boolIf(_hit_0, _found_0, _rest_0) {
+  if (_hit_0) {
+    return _found_0;
+  } else {
+    return _rest_0;
+  }
+}
+function $modelIf(_hit_0, _found_0, _rest_0) {
+  if (_hit_0) {
+    return _found_0;
+  } else {
+    return _rest_0;
+  }
+}
+function $both(_a_0, _b_0) {
+  return $boolIf(_a_0, _b_0, false);
+}
+function $either(_a_0, _b_0) {
+  return $boolIf(_a_0, true, _b_0);
+}
+function $modelCount() {
+  return 6;
+}
+function $modelId(_m_0) {
+  if (_m_0.$ === "ModelLista") {
+    return "lista";
+  } else if (_m_0.$ === "ModelApostila") {
+    return "apostila";
+  } else if (_m_0.$ === "ModelResumo") {
+    return "resumo";
+  } else if (_m_0.$ === "ModelSimulado") {
+    return "simulado";
+  } else if (_m_0.$ === "ModelFormulario") {
+    return "formulario";
+  } else {
+    return "livre";
+  }
+}
+function $modelDefault() {
+  return { $: "ModelLivre" };
+}
+function $modelAt(_i_0) {
+  return $modelIf($$Nat_is_eq(_i_0, 0), { $: "ModelLista" }, $$modelIf($$Nat_is_eq(_i_0, 1), { $: "ModelApostila" }, $$modelIf($$Nat_is_eq(_i_0, 2), { $: "ModelResumo" }, $$modelIf($$Nat_is_eq(_i_0, 3), { $: "ModelSimulado" }, $$modelIf($$Nat_is_eq(_i_0, 4), { $: "ModelFormulario" }, { $: "ModelLivre" })))));
+}
+function $modelIdAt(_i_0) {
+  return $modelId($$modelAt(_i_0));
+}
+function $parseModel(_raw_0, _fallback_0) {
+  return $modelIf($$String_eq(_raw_0, "lista"), { $: "ModelLista" }, $$modelIf($$String_eq(_raw_0, "apostila"), { $: "ModelApostila" }, $$modelIf($$String_eq(_raw_0, "resumo"), { $: "ModelResumo" }, $$modelIf($$String_eq(_raw_0, "simulado"), { $: "ModelSimulado" }, $$modelIf($$String_eq(_raw_0, "formulario"), { $: "ModelFormulario" }, $$modelIf($$String_eq(_raw_0, "livre"), { $: "ModelLivre" }, _fallback_0))))));
+}
+function $modelOrDefault(_value_0, _fallback_0) {
+  if (_value_0.$ === "None") {
+    return _fallback_0;
+  } else {
+    const _raw_0 = _value_0["value"];
+    return $parseModel(_raw_0, _fallback_0);
+  }
+}
+function $isKnownModel(_raw_0) {
+  return $either($$String_eq(_raw_0, "lista"), $$either($$String_eq(_raw_0, "apostila"), $$either($$String_eq(_raw_0, "resumo"), $$either($$String_eq(_raw_0, "simulado"), $$either($$String_eq(_raw_0, "formulario"), $$String_eq(_raw_0, "livre"))))));
+}
+function $modelLabelKey(_m_0) {
+  if (_m_0.$ === "ModelLista") {
+    return "material.model.lista";
+  } else if (_m_0.$ === "ModelApostila") {
+    return "material.model.apostila";
+  } else if (_m_0.$ === "ModelResumo") {
+    return "material.model.resumo";
+  } else if (_m_0.$ === "ModelSimulado") {
+    return "material.model.simulado";
+  } else if (_m_0.$ === "ModelFormulario") {
+    return "material.model.formulario";
+  } else {
+    return "material.model.livre";
+  }
+}
+function $modelLabel(_m_0) {
+  return $msg_msg($$modelLabelKey(_m_0));
+}
+function $modelBlurb(_m_0) {
+  if (_m_0.$ === "ModelLista") {
+    return $msg_msg("material.blurb.lista");
+  } else if (_m_0.$ === "ModelApostila") {
+    return $msg_msg("material.blurb.apostila");
+  } else if (_m_0.$ === "ModelResumo") {
+    return $msg_msg("material.blurb.resumo");
+  } else if (_m_0.$ === "ModelSimulado") {
+    return $msg_msg("material.blurb.simulado");
+  } else if (_m_0.$ === "ModelFormulario") {
+    return $msg_msg("material.blurb.formulario");
+  } else {
+    return $msg_msg("material.blurb.livre");
+  }
+}
+function $labelOf(_raw_0) {
+  return $modelLabel($$parseModel(_raw_0, $$modelDefault()));
+}
+function $labelKeyOf(_raw_0) {
+  return $modelLabelKey($$parseModel(_raw_0, $$modelDefault()));
+}
+function $blurbOf(_raw_0) {
+  return $modelBlurb($$parseModel(_raw_0, $$modelDefault()));
+}
+function $resolveModel(_requested_0, _last_0) {
+  return $modelOrDefault(_requested_0, $$modelOrDefault(_last_0, $$modelDefault()));
+}
+function $resolveModelId(_requested_0, _last_0) {
+  return $modelId($$resolveModel(_requested_0, _last_0));
+}
+function $sourceOfValue(_value_0) {
+  if (_value_0.$ === "None") {
+    return false;
+  } else {
+    const _raw_0 = _value_0["value"];
+    return $isKnownModel(_raw_0);
+  }
+}
+function $resolveSource(_requested_0, _last_0) {
+  return $strIf($$sourceOfValue(_requested_0), "agent", $$strIf($$sourceOfValue(_last_0), "last", "default"));
+}
+function $optionCount(_m_0) {
+  if (_m_0.$ === "ModelLista") {
+    return 3;
+  } else if (_m_0.$ === "ModelApostila") {
+    return 3;
+  } else if (_m_0.$ === "ModelResumo") {
+    return 2;
+  } else if (_m_0.$ === "ModelSimulado") {
+    return 3;
+  } else if (_m_0.$ === "ModelFormulario") {
+    return 2;
+  } else {
+    return 0;
+  }
+}
+function $optionKeyAt(_m_0, _i_0) {
+  if (_m_0.$ === "ModelLista") {
+    return $strIf($$Nat_is_eq(_i_0, 0), "colunas", $$strIf($$Nat_is_eq(_i_0, 1), "gabarito", $$strIf($$Nat_is_eq(_i_0, 2), "rodape", "")));
+  } else if (_m_0.$ === "ModelApostila") {
+    return $strIf($$Nat_is_eq(_i_0, 0), "equacoes", $$strIf($$Nat_is_eq(_i_0, 1), "recuo", $$strIf($$Nat_is_eq(_i_0, 2), "capitulo", "")));
+  } else if (_m_0.$ === "ModelResumo") {
+    return $strIf($$Nat_is_eq(_i_0, 0), "regra", $$strIf($$Nat_is_eq(_i_0, 1), "revisao", ""));
+  } else if (_m_0.$ === "ModelSimulado") {
+    return $strIf($$Nat_is_eq(_i_0, 0), "valor", $$strIf($$Nat_is_eq(_i_0, 1), "espaco", $$strIf($$Nat_is_eq(_i_0, 2), "gabarito", "")));
+  } else if (_m_0.$ === "ModelFormulario") {
+    return $strIf($$Nat_is_eq(_i_0, 0), "colunas", $$strIf($$Nat_is_eq(_i_0, 1), "umafolha", ""));
+  } else {
+    return "";
+  }
+}
+function $optionKind(_key_0) {
+  return $strIf($$String_eq(_key_0, "colunas"), "columns", $$strIf($$String_eq(_key_0, "espaco"), "space", $$strIf($$either($$String_eq(_key_0, "rodape"), $$String_eq(_key_0, "capitulo")), "text", "flag")));
+}
+function $optionLabelGabarito(_m_0) {
+  if (_m_0.$ === "ModelSimulado") {
+    return $msg_msg("material.option.gabaritoSeparate");
+  } else {
+    return $msg_msg("material.option.gabaritoEnd");
+  }
+}
+function $optionLabel(_m_0, _key_0) {
+  return $strIf($$String_eq(_key_0, "colunas"), $$msg_msg("material.option.colunas"), $$strIf($$String_eq(_key_0, "rodape"), $$msg_msg("material.option.rodape"), $$strIf($$String_eq(_key_0, "equacoes"), $$msg_msg("material.option.equacoes"), $$strIf($$String_eq(_key_0, "recuo"), $$msg_msg("material.option.recuo"), $$strIf($$String_eq(_key_0, "capitulo"), $$msg_msg("material.option.capitulo"), $$strIf($$String_eq(_key_0, "regra"), $$msg_msg("material.option.regra"), $$strIf($$String_eq(_key_0, "revisao"), $$msg_msg("material.option.revisao"), $$strIf($$String_eq(_key_0, "valor"), $$msg_msg("material.option.valor"), $$strIf($$String_eq(_key_0, "espaco"), $$msg_msg("material.option.espaco"), $$strIf($$String_eq(_key_0, "umafolha"), $$msg_msg("material.option.umafolha"), $$optionLabelGabarito(_m_0)))))))))));
+}
+function $flagDefault(_m_0, _key_0) {
+  if (_m_0.$ === "ModelLista") {
+    return $String_eq(_key_0, "gabarito");
+  } else if (_m_0.$ === "ModelApostila") {
+    return $either($$String_eq(_key_0, "equacoes"), $$String_eq(_key_0, "recuo"));
+  } else if (_m_0.$ === "ModelResumo") {
+    return $either($$String_eq(_key_0, "regra"), $$String_eq(_key_0, "revisao"));
+  } else if (_m_0.$ === "ModelSimulado") {
+    return $either($$String_eq(_key_0, "valor"), $$String_eq(_key_0, "gabarito"));
+  } else if (_m_0.$ === "ModelFormulario") {
+    return false;
+  } else {
+    return false;
+  }
+}
+function $flagOr(_value_0, _fallback_0) {
+  if (_value_0.$ === "None") {
+    return _fallback_0;
+  } else {
+    const _flag_0 = _value_0["value"];
+    return _flag_0;
+  }
+}
+function $maxOptionText() {
+  return 80;
+}
+function $spaceDefault() {
+  return "medio";
+}
+function $parseSpace(_raw_0) {
+  return $strIf($$String_eq(_raw_0, "pequeno"), "pequeno", $$strIf($$String_eq(_raw_0, "medio"), "medio", $$strIf($$String_eq(_raw_0, "grande"), "grande", $$spaceDefault())));
+}
+function $spaceChoice(_value_0) {
+  if (_value_0.$ === "None") {
+    return $spaceDefault();
+  } else {
+    const _raw_0 = _value_0["value"];
+    return $parseSpace(_raw_0);
+  }
+}
+function $spaceLabel(_raw_0) {
+  return $strIf($$String_eq(_raw_0, "pequeno"), $$msg_msg("material.space.pequeno"), $$strIf($$String_eq(_raw_0, "grande"), $$msg_msg("material.space.grande"), $$msg_msg("material.space.medio")));
+}
+function $columnsDefault() {
+  return "auto";
+}
+function $columnsAllowed(_m_0, _raw_0) {
+  if (_m_0.$ === "ModelLista") {
+    return $either($$String_eq(_raw_0, "auto"), $$either($$String_eq(_raw_0, "1"), $$either($$String_eq(_raw_0, "2"), $$String_eq(_raw_0, "3"))));
+  } else if (_m_0.$ === "ModelFormulario") {
+    return $either($$String_eq(_raw_0, "auto"), $$either($$String_eq(_raw_0, "2"), $$String_eq(_raw_0, "3")));
+  } else {
+    return false;
+  }
+}
+function $columnsKeep(_m_0, _raw_0) {
+  return $strIf($$columnsAllowed(_m_0, _raw_0), _raw_0, $$columnsDefault());
+}
+function $columnsChoice(_m_0, _value_0) {
+  if (_value_0.$ === "None") {
+    return $columnsDefault();
+  } else {
+    const _raw_0 = _value_0["value"];
+    return $columnsKeep(_m_0, _raw_0);
+  }
+}
+function $columnsMax(_m_0) {
+  if (_m_0.$ === "ModelLista") {
+    return 3;
+  } else if (_m_0.$ === "ModelFormulario") {
+    return 3;
+  } else {
+    return 1;
+  }
+}
+function $columnsMin(_m_0) {
+  if (_m_0.$ === "ModelFormulario") {
+    return 2;
+  } else {
+    return 1;
+  }
+}
+function $colsFit(_n_0, _widest_0, _available_0, _gap_0) {
+  const _x_0 = _n_0 < 1 ? 0 : _n_0 - 1;
+  const _x_1 = nat_chk(_n_0 * _widest_0);
+  const _x_2 = nat_chk(_x_0 * _gap_0);
+  return $Nat_is_le(nat_chk(_x_1 + _x_2), _available_0);
+}
+function $autoPick(_max_0, _min_0, _widest_0, _available_0, _gap_0) {
+  return $natIf($$both($$Nat_is_ge(_max_0, 3), $$colsFit(3, _widest_0, _available_0, _gap_0)), 3, $$natIf($$both($$Nat_is_ge(_max_0, 2), $$colsFit(2, _widest_0, _available_0, _gap_0)), 2, _min_0));
+}
+function $autoColumns(_m_0, _widest_0, _available_0, _gap_0) {
+  return $autoPick($$columnsMax(_m_0), $$columnsMin(_m_0), _widest_0, _available_0, _gap_0);
+}
+function $columnsLabel(_choice_0, _auto_0) {
+  const _x_0 = $$Nat_show(_auto_0);
+  return $strIf($$String_eq(_choice_0, "auto"), "Auto · " + _x_0, _choice_0);
+}
+function $answerHeightMm(_size_0, _long_0) {
+  return $natIf($$String_eq(_size_0, "pequeno"), $$natIf(_long_0, 36, 22), $$natIf($$String_eq(_size_0, "grande"), $$natIf(_long_0, 110, 80), $$natIf(_long_0, 80, 36)));
+}
+function $phrasePedido(_label_0) {
+  return $msg_msg1("material.status.agent", "model", _label_0);
+}
+function $phraseLast(_label_0) {
+  return $msg_msg1("material.status.last", "model", _label_0);
+}
+function $phraseDefault(_label_0) {
+  return $msg_msg1("material.status.default", "model", _label_0);
+}
+function $phraseChanged(_label_0) {
+  return $msg_msg1("material.status.changed", "model", _label_0);
+}
+function $statusPhrase(_source_0, _model_0) {
+  return $strIf($$String_eq(_source_0, "agent"), $$phrasePedido($$labelKeyOf(_model_0)), $$strIf($$String_eq(_source_0, "last"), $$phraseLast($$labelKeyOf(_model_0)), $$strIf($$String_eq(_source_0, "changed"), $$phraseChanged($$labelKeyOf(_model_0)), $$phraseDefault($$labelKeyOf(_model_0)))));
+}
+function $pageOf(_page_0, _total_0) {
+  return $msg_msg2("material.pageOf", "page", $$Nat_show(_page_0), "total", $$Nat_show(_total_0));
+}
+function $fitStart() {
+  return 100;
+}
+function $fitFloor() {
+  return 60;
+}
+function $fitStep() {
+  return 4;
+}
+function $fitNext(_p_0) {
+  const _x_0 = $$fitFloor();
+  const _x_1 = $$fitStep();
+  const _x_2 = $$fitStep();
+  return $natIf($$Nat_is_le(_p_0, nat_chk(_x_0 + _x_1)), $$fitFloor(), _p_0 < _x_2 ? 0 : _p_0 - _x_2);
+}
+function $fitDone(_p_0) {
+  return $Nat_is_le(_p_0, $$fitFloor());
+}
+function $Char_to_u32(_c_0) {
+  const _x_0 = char_code(_c_0);
+  return _x_0;
+}
+function $String_reverse(_s_0) {
+  return $String_reverse_go(_s_0, "");
+}
+function $String_join(_xs_0, _sep_0) {
+  if (_xs_0.$ === "Nil") {
+    return "";
+  } else {
+    const _h_0 = _xs_0["head"];
+    const _t_0 = _xs_0["tail"];
+    return $String_join_go(_t_0, _h_0, _sep_0);
+  }
+}
+function $String_starts_with(_s_0, _p_0) {
+  return $String_starts_with_go(_p_0, _s_0);
+}
+function $Nat_is_eq(_a_0, _b_0) {
+  return $Cmp_is_eq(cmp_new(_a_0, _b_0));
+}
+function $String_eq(_a_0, _b_0) {
+  return $Cmp_is_eq($$String_order(_a_0, _b_0));
+}
+function $Nat_is_le(_a_0, _b_0) {
+  return $Cmp_is_le(cmp_new(_a_0, _b_0));
+}
+function $Nat_is_ge(_a_0, _b_0) {
+  return $Cmp_is_ge(cmp_new(_a_0, _b_0));
+}
+function $Nat_show(_n_0) {
+  const _m_0 = _n_0;
+  return $Nat_show_fin(_m_0, "", $$Nat_show_put(nat_divmod(_m_0, 10)));
+}
+function $String_reverse_go($0, $1) {
+  for (;; ) {
+    {
+      const _s_0 = $0;
+      const _acc_0 = $1;
+      if (_s_0 === "") {
+        return _acc_0;
+      } else {
+        const _h_0 = _s_0.slice(0, char_len(_s_0));
+        const _t_0 = _s_0.slice(char_len(_s_0));
+        $0 = _t_0;
+        $1 = _h_0 + _acc_0;
+        continue;
+      }
+    }
+  }
+}
+function $String_join_go(_xs_0, _h_0, _sep_0) {
+  if (_xs_0.$ === "Nil") {
+    return _h_0;
+  } else {
+    const _h2_0 = _xs_0["head"];
+    const _t_0 = _xs_0["tail"];
+    const _x_0 = $$String_join_go(_t_0, _h2_0, _sep_0);
+    const _x_1 = _sep_0 + _x_0;
+    return _h_0 + _x_1;
+  }
+}
+function $String_starts_with_go($0, $1, $2) {
+  let $pc = 0;
+  for (;; )
+    switch ($pc) {
+      case 0: {
+        const _p_0 = $0;
+        const _s_0 = $1;
+        if (_p_0 === "") {
+          return true;
+        } else {
+          const _y_0 = _p_0.slice(0, char_len(_p_0));
+          const _yt_0 = _p_0.slice(char_len(_p_0));
+          if (_s_0 === "") {
+            return false;
+          } else {
+            const _x_0 = _s_0.slice(0, char_len(_s_0));
+            const _xt_0 = _s_0.slice(char_len(_s_0));
+            $0 = _yt_0;
+            $1 = _xt_0;
+            $2 = $$Char_is_eq(_x_0, _y_0);
+            $pc = 1;
+            continue;
+          }
+        }
+      }
+      case 1: {
+        const _pt_0 = $0;
+        const _t_0 = $1;
+        const _same_0 = $2;
+        if (!_same_0) {
+          return false;
+        } else {
+          $0 = _pt_0;
+          $1 = _t_0;
+          $pc = 0;
+          continue;
+        }
+      }
+    }
+}
+function $Cmp_is_eq(_c_0) {
+  if (_c_0.$ === "EQ") {
+    return true;
+  } else {
+    return false;
+  }
+}
+function $String_order(_a_0, _b_0) {
+  return $String_order_go(_a_0, _b_0, { $: "EQ" });
+}
+function $Cmp_is_le(_c_0) {
+  if (_c_0.$ === "GT") {
+    return false;
+  } else {
+    return true;
+  }
+}
+function $Cmp_is_ge(_c_0) {
+  if (_c_0.$ === "LT") {
+    return false;
+  } else {
+    return true;
+  }
+}
+function $Nat_show_fin($0, $1, $2) {
+  let $pc = 0;
+  for (;; )
+    switch ($pc) {
+      case 0: {
+        const _g_0 = $0;
+        const _acc_0 = $1;
+        const _dq_0 = $2;
+        const _d_0 = _dq_0["fst"];
+        const _t_0 = _dq_0["snd"];
+        if (_t_0 == 0) {
+          return _d_0 + _acc_0;
+        } else {
+          $0 = _g_0;
+          $1 = _t_0;
+          $2 = _d_0 + _acc_0;
+          $pc = 1;
+          continue;
+        }
+      }
+      case 1: {
+        const _f_0 = $0;
+        const _n_0 = $1;
+        const _acc_0 = $2;
+        if (_f_0 == 0) {
+          return _acc_0;
+        } else {
+          const _g_0 = _f_0 - 1;
+          $0 = _g_0;
+          $1 = _acc_0;
+          $2 = $$Nat_show_put(nat_divmod(_n_0, 10));
+          $pc = 0;
+          continue;
+        }
+      }
+    }
+}
+function $Nat_show_put(_qr_0) {
+  const _q_0 = _qr_0["fst"];
+  const _r_0 = _qr_0["snd"];
+  const _x_0 = nat_chk(48 + _r_0);
+  return { $: "Tuple", fst: char_new(_x_0 >>> 0), snd: _q_0 };
+}
+function $Char_is_eq(_a_0, _b_0) {
+  const _x_0 = char_code(_a_0);
+  const _y_0 = char_code(_b_0);
+  return _x_0 === _y_0;
+}
+function $String_order_go($0, $1, $2) {
+  for (;; ) {
+    {
+      const _a_0 = $0;
+      const _b_0 = $1;
+      const _c_0 = $2;
+      if (_a_0 === "") {
+        if (_b_0 !== "") {
+          if (_c_0.$ === "EQ") {
+            return { $: "LT" };
+          } else {
+            return _c_0;
+          }
+        } else {
+          return _c_0;
+        }
+      } else {
+        const _t_1 = _a_0.slice(0, char_len(_a_0));
+        const _x_0 = char_code(_t_1);
+        const _t_2 = _a_0.slice(char_len(_a_0));
+        if (_b_0 === "") {
+          if (_c_0.$ === "EQ") {
+            return { $: "GT" };
+          } else {
+            return _c_0;
+          }
+        } else {
+          const _t_3 = _b_0.slice(0, char_len(_b_0));
+          const _y_0 = char_code(_t_3);
+          const _t2_0 = _b_0.slice(char_len(_b_0));
+          if (_c_0.$ === "EQ") {
+            $0 = _t_2;
+            $1 = _t2_0;
+            $2 = cmp_new(_x_0, _y_0);
+            continue;
+          } else {
+            return _c_0;
+          }
+        }
+      }
+    }
+  }
+}
+var $$msg_esc = $msg_esc;
+var $$msg_mark = $msg_mark;
+var $$msg_sep = $msg_sep;
+var $$Char_to_u32 = $Char_to_u32;
+var $$msg_escapeChar = $msg_escapeChar;
+var $$String_reverse = $String_reverse;
+var $$msg_escape = $msg_escape;
+var $$msg_escapeParts = $msg_escapeParts;
+var $$String_join = $String_join;
+var $$Nat_is_eq = $Nat_is_eq;
+var $$modelIf = $modelIf;
+var $$modelAt = $modelAt;
+var $$String_eq = $String_eq;
+var $$either = $either;
+var $$modelLabelKey = $modelLabelKey;
+var $$modelDefault = $modelDefault;
+var $$parseModel = $parseModel;
+var $$modelOrDefault = $modelOrDefault;
+var $$resolveModel = $resolveModel;
+var $$sourceOfValue = $sourceOfValue;
+var $$strIf = $strIf;
+var $$msg_msg = $msg_msg;
+var $$optionLabelGabarito = $optionLabelGabarito;
+var $$spaceDefault = $spaceDefault;
+var $$columnsAllowed = $columnsAllowed;
+var $$columnsDefault = $columnsDefault;
+var $$Nat_is_ge = $Nat_is_ge;
+var $$colsFit = $colsFit;
+var $$both = $both;
+var $$natIf = $natIf;
+var $$columnsMax = $columnsMax;
+var $$columnsMin = $columnsMin;
+var $$Nat_show = $Nat_show;
+var $$labelKeyOf = $labelKeyOf;
+var $$phrasePedido = $phrasePedido;
+var $$phraseLast = $phraseLast;
+var $$phraseChanged = $phraseChanged;
+var $$phraseDefault = $phraseDefault;
+var $$fitFloor = $fitFloor;
+var $$fitStep = $fitStep;
+var $$Nat_is_le = $Nat_is_le;
+var $$String_order = $String_order;
+var $$Nat_show_put = $Nat_show_put;
+var $$String_join_go = $String_join_go;
+var $$Char_is_eq = $Char_is_eq;
+var materialmodel_default = {
+  "msg:mark": run_lib(() => str_out(run_loop($msg_mark())), 0),
+  "msg:sep": run_lib(() => str_out(run_loop($msg_sep())), 0),
+  "msg:esc": run_lib(() => str_out(run_loop($msg_esc())), 0),
+  "msg:charStr": run_lib((a0) => str_out(run_loop($msg_charStr(str_in(a0)))), 1),
+  "msg:escapeChar.go": run_lib((a0, a1) => str_out(run_loop($msg_escapeChar_go(str_in(a0), a1))), 2),
+  "msg:escapeChar": run_lib((a0) => str_out(run_loop($msg_escapeChar(str_in(a0)))), 1),
+  "msg:escapeGo": run_lib((a0, a1) => str_out(run_loop($msg_escapeGo(str_in(a0), str_in(a1)))), 2),
+  "msg:escape": run_lib((a0) => str_out(run_loop($msg_escape(str_in(a0)))), 1),
+  "msg:escapeParts": run_lib((a0) => run_loop($msg_escapeParts(a0)), 1),
+  "msg:pack": run_lib((a0) => str_out(run_loop($msg_pack(a0))), 1),
+  "msg:msg": run_lib((a0) => str_out(run_loop($msg_msg(str_in(a0)))), 1),
+  "msg:msg1": run_lib((a0, a1, a2) => str_out(run_loop($msg_msg1(str_in(a0), str_in(a1), str_in(a2)))), 3),
+  "msg:msg2": run_lib((a0, a1, a2, a3, a4) => str_out(run_loop($msg_msg2(str_in(a0), str_in(a1), str_in(a2), str_in(a3), str_in(a4)))), 5),
+  "msg:msg3": run_lib((a0, a1, a2, a3, a4, a5, a6) => str_out(run_loop($msg_msg3(str_in(a0), str_in(a1), str_in(a2), str_in(a3), str_in(a4), str_in(a5), str_in(a6)))), 7),
+  "msg:msg4": run_lib((a0, a1, a2, a3, a4, a5, a6, a7, a8) => str_out(run_loop($msg_msg4(str_in(a0), str_in(a1), str_in(a2), str_in(a3), str_in(a4), str_in(a5), str_in(a6), str_in(a7), str_in(a8)))), 9),
+  "msg:isMsg": run_lib((a0) => run_loop($msg_isMsg(str_in(a0))), 1),
+  strIf: run_lib((a0, a1, a2) => str_out(run_loop($strIf(a0, str_in(a1), str_in(a2)))), 3),
+  natIf: run_lib((a0, a1, a2) => run_loop($natIf(a0, nat_in(a1), nat_in(a2))), 3),
+  boolIf: run_lib((a0, a1, a2) => run_loop($boolIf(a0, a1, a2)), 3),
+  modelIf: run_lib((a0, a1, a2) => run_loop($modelIf(a0, a1, a2)), 3),
+  both: run_lib((a0, a1) => run_loop($both(a0, a1)), 2),
+  either: run_lib((a0, a1) => run_loop($either(a0, a1)), 2),
+  modelCount: run_lib(() => run_loop($modelCount()), 0),
+  modelId: run_lib((a0) => str_out(run_loop($modelId(a0))), 1),
+  modelDefault: run_lib(() => run_loop($modelDefault()), 0),
+  modelAt: run_lib((a0) => run_loop($modelAt(nat_in(a0))), 1),
+  modelIdAt: run_lib((a0) => str_out(run_loop($modelIdAt(nat_in(a0)))), 1),
+  parseModel: run_lib((a0, a1) => run_loop($parseModel(str_in(a0), a1)), 2),
+  modelOrDefault: run_lib((a0, a1) => run_loop($modelOrDefault(a0, a1)), 2),
+  isKnownModel: run_lib((a0) => run_loop($isKnownModel(str_in(a0))), 1),
+  modelLabelKey: run_lib((a0) => str_out(run_loop($modelLabelKey(a0))), 1),
+  modelLabel: run_lib((a0) => str_out(run_loop($modelLabel(a0))), 1),
+  modelBlurb: run_lib((a0) => str_out(run_loop($modelBlurb(a0))), 1),
+  labelOf: run_lib((a0) => str_out(run_loop($labelOf(str_in(a0)))), 1),
+  labelKeyOf: run_lib((a0) => str_out(run_loop($labelKeyOf(str_in(a0)))), 1),
+  blurbOf: run_lib((a0) => str_out(run_loop($blurbOf(str_in(a0)))), 1),
+  resolveModel: run_lib((a0, a1) => run_loop($resolveModel(a0, a1)), 2),
+  resolveModelId: run_lib((a0, a1) => str_out(run_loop($resolveModelId(a0, a1))), 2),
+  sourceOfValue: run_lib((a0) => run_loop($sourceOfValue(a0)), 1),
+  resolveSource: run_lib((a0, a1) => str_out(run_loop($resolveSource(a0, a1))), 2),
+  optionCount: run_lib((a0) => run_loop($optionCount(a0)), 1),
+  optionKeyAt: run_lib((a0, a1) => str_out(run_loop($optionKeyAt(a0, nat_in(a1)))), 2),
+  optionKind: run_lib((a0) => str_out(run_loop($optionKind(str_in(a0)))), 1),
+  optionLabelGabarito: run_lib((a0) => str_out(run_loop($optionLabelGabarito(a0))), 1),
+  optionLabel: run_lib((a0, a1) => str_out(run_loop($optionLabel(a0, str_in(a1)))), 2),
+  flagDefault: run_lib((a0, a1) => run_loop($flagDefault(a0, str_in(a1))), 2),
+  flagOr: run_lib((a0, a1) => run_loop($flagOr(a0, a1)), 2),
+  maxOptionText: run_lib(() => run_loop($maxOptionText()), 0),
+  spaceDefault: run_lib(() => str_out(run_loop($spaceDefault())), 0),
+  parseSpace: run_lib((a0) => str_out(run_loop($parseSpace(str_in(a0)))), 1),
+  spaceChoice: run_lib((a0) => str_out(run_loop($spaceChoice(a0))), 1),
+  spaceLabel: run_lib((a0) => str_out(run_loop($spaceLabel(str_in(a0)))), 1),
+  columnsDefault: run_lib(() => str_out(run_loop($columnsDefault())), 0),
+  columnsAllowed: run_lib((a0, a1) => run_loop($columnsAllowed(a0, str_in(a1))), 2),
+  columnsKeep: run_lib((a0, a1) => str_out(run_loop($columnsKeep(a0, str_in(a1)))), 2),
+  columnsChoice: run_lib((a0, a1) => str_out(run_loop($columnsChoice(a0, a1))), 2),
+  columnsMax: run_lib((a0) => run_loop($columnsMax(a0)), 1),
+  columnsMin: run_lib((a0) => run_loop($columnsMin(a0)), 1),
+  colsFit: run_lib((a0, a1, a2, a3) => run_loop($colsFit(nat_in(a0), nat_in(a1), nat_in(a2), nat_in(a3))), 4),
+  autoPick: run_lib((a0, a1, a2, a3, a4) => run_loop($autoPick(nat_in(a0), nat_in(a1), nat_in(a2), nat_in(a3), nat_in(a4))), 5),
+  autoColumns: run_lib((a0, a1, a2, a3) => run_loop($autoColumns(a0, nat_in(a1), nat_in(a2), nat_in(a3))), 4),
+  columnsLabel: run_lib((a0, a1) => str_out(run_loop($columnsLabel(str_in(a0), nat_in(a1)))), 2),
+  answerHeightMm: run_lib((a0, a1) => run_loop($answerHeightMm(str_in(a0), a1)), 2),
+  phrasePedido: run_lib((a0) => str_out(run_loop($phrasePedido(str_in(a0)))), 1),
+  phraseLast: run_lib((a0) => str_out(run_loop($phraseLast(str_in(a0)))), 1),
+  phraseDefault: run_lib((a0) => str_out(run_loop($phraseDefault(str_in(a0)))), 1),
+  phraseChanged: run_lib((a0) => str_out(run_loop($phraseChanged(str_in(a0)))), 1),
+  statusPhrase: run_lib((a0, a1) => str_out(run_loop($statusPhrase(str_in(a0), str_in(a1)))), 2),
+  pageOf: run_lib((a0, a1) => str_out(run_loop($pageOf(nat_in(a0), nat_in(a1)))), 2),
+  fitStart: run_lib(() => run_loop($fitStart()), 0),
+  fitFloor: run_lib(() => run_loop($fitFloor()), 0),
+  fitStep: run_lib(() => run_loop($fitStep()), 0),
+  fitNext: run_lib((a0) => run_loop($fitNext(nat_in(a0))), 1),
+  fitDone: run_lib((a0) => run_loop($fitDone(nat_in(a0))), 1)
+};
+return materialmodel_default;
+})();
+/* Tradução da interface (#41). Um catálogo por idioma (`desk/src/locales/*.json`),
+   uma função `t(chave, args)` e um `text(s)` que traduz as mensagens que os
+   núcleos Bend devolvem (`core/msg.bend`: MARK chave SEP nome SEP valor …;
+   U+E002 escapa as marcas dentro de um argumento, #563). Sem DOM e sem
+   Electron: o renderer e o main injetam os catálogos, e o teste usa o mesmo
+   código. */
+
+const MESSAGE_MARK = '';
+const MESSAGE_SEP = '';
+const MESSAGE_ESC = '';
+const FALLBACK_LANGUAGE = 'pt-BR';
+const LANGUAGES = /** @type {const} */ (['pt-BR', 'en']);
+
+/** @typedef {'pt-BR' | 'en'} Language */
+/** @typedef {Record<string, string>} Catalog */
+/** @typedef {Record<string, string | number>} MessageArgs */
+
+/** @param {unknown} value */
+function isLanguage(value) {
+  return value === 'pt-BR' || value === 'en';
+}
+
+/**
+ * Põe o separador decimal do idioma num número escrito com ponto (a saída do avaliador da
+ * calculadora); texto que não é número fica como veio.
+ * `localizeDecimal('0.5', 'pt-BR')` → `'0,5'`; `localizeDecimal('1e-7', 'pt-BR')` → `'1e-7'`
+ * @param {string} raw @param {Language} language
+ */
+function localizeDecimal(raw, language) {
+  if (!/^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(raw)) return raw;
+  const parts = new Intl.NumberFormat(language).formatToParts(1.1);
+  return raw.replace('.', parts.find((part) => part.type === 'decimal')?.value ?? '.');
+}
+
+/**
+ * Divide o corpo de uma mensagem desfazendo o escape do `core/msg.bend` (#563):
+ * U+E002 antes de U+E000, U+E001 ou U+E002 devolve o caractere literal; U+E001
+ * sozinho separa as partes. Escape solto fica literal para não perder mensagem
+ * antiga.
+ * @param {string} body
+ * @returns {string[]} partes na ordem do fio (chave, nome, valor, …).
+ */
+function splitEscaped(body) {
+  /** @type {string[]} */
+  const parts = [];
+  let part = '';
+  for (let i = 0; i < body.length; i++) {
+    const char = body[i];
+    if (char === MESSAGE_ESC) {
+      const next = body[i + 1];
+      if (next === MESSAGE_MARK || next === MESSAGE_SEP || next === MESSAGE_ESC) {
+        part += next;
+        i++;
+      } else part += char;
+      continue;
+    }
+    if (char === MESSAGE_SEP) {
+      parts.push(part);
+      part = '';
+      continue;
+    }
+    part += char;
+  }
+  parts.push(part);
+  return parts;
+}
+
+/**
+ * Divide uma mensagem dos núcleos em chave e argumentos.
+ * `parseMessage('a.bn3')` → `{key: 'a.b', args: {n: '3'}}`
+ * Limite (#563): mensagem antiga com `U+E002 U+E002` ou `U+E002 U+E000` num
+ * argumento é lida com o escape aplicado (vira U+E002 ou U+E000); não há
+ * produtor real dessas sequências antes do escape.
+ * @param {string} encoded
+ * @returns {{key: string, args: Record<string, string>} | null} `null` se não for mensagem.
+ */
+function parseMessage(encoded) {
+  if (typeof encoded !== 'string' || !encoded.startsWith(MESSAGE_MARK)) return null;
+  const [key, ...pairs] = splitEscaped(encoded.slice(MESSAGE_MARK.length));
+  /** @type {Record<string, string>} */
+  const args = {};
+  for (let i = 0; i + 1 < pairs.length; i += 2) args[pairs[i]] = pairs[i + 1];
+  return {key, args};
+}
+
+/** Põe U+E002 antes de U+E000, U+E001 e U+E002 para a parte não virar estrutura.
+ * @param {string} text @returns {string} */
+function escapePart(text) {
+  return text
+    .replaceAll(MESSAGE_ESC, MESSAGE_ESC + MESSAGE_ESC)
+    .replaceAll(MESSAGE_MARK, MESSAGE_ESC + MESSAGE_MARK)
+    .replaceAll(MESSAGE_SEP, MESSAGE_ESC + MESSAGE_SEP);
+}
+
+/**
+ * Monta uma mensagem que atravessa IPC ou estado como texto e só vira frase em `text()`,
+ * no idioma que a interface tiver na hora de pintar (mesmo formato do `core/msg.bend`).
+ * Um argumento que é outra mensagem entra escapado: `text()` a traduz depois (#563).
+ * `message('tutor.error.stopped', {code: 1})` → `'tutor.error.stoppedcode1'`
+ * @param {string} key @param {MessageArgs} [args]
+ */
+function message(key, args = {}) {
+  if (typeof key !== 'string' || key === '' || [MESSAGE_MARK, MESSAGE_SEP, MESSAGE_ESC].some((mark) => key.includes(mark))) {
+    throw new Error(`i18n: chave de mensagem deveria ser texto não vazio sem marcas, veio ${JSON.stringify(key)}`);
+  }
+  const pairs = Object.entries(args).flatMap(([name, value]) => {
+    if ([MESSAGE_MARK, MESSAGE_SEP, MESSAGE_ESC].some((mark) => name.includes(mark))) {
+      throw new Error(`i18n: nome de argumento de "${key}" deveria ser texto sem marcas, veio ${JSON.stringify(name)}`);
+    }
+    const text = String(value);
+    if (text.includes(MESSAGE_SEP) && parseMessage(text) === null) {
+      throw new Error(`i18n: argumento de "${key}" é texto comum e não pode conter o separador U+E001, veio ${JSON.stringify(args)}`);
+    }
+    /* Sem guarda estrutural aqui (#650, revisão): texto que começa com U+E000
+       — inclusive malformado como mensagem — é literal para o fio: o escape o
+       preserva e o round-trip vale para qualquer string (propriedades-i18n).
+       Recusar por estrutura quebraria essa totalidade, e o fio não distingue
+       aninhada legítima de texto forjado; o sequestro real é o separador em
+       texto comum acima, que corromperia os pares do fio externo. A leitura
+       em text() segue tolerante com o malformado. */
+    return [name, escapePart(text)];
+  });
+  const encoded = [MESSAGE_MARK + key, ...pairs].join(MESSAGE_SEP);
+  /* Teto de construção (#650): cada nível de aninhamento dobra os escapes, então
+     sem teto aqui montar um fio profundo explode em memória antes de o teto de
+     renderização (8 níveis) poder proteger. Os produtores aninham no máximo 2. */
+  if (encoded.length > 8192) {
+    throw new Error(`i18n: mensagem para "${key}" excedeu 8192 caracteres ao montar, veio ${encoded.length}; esperado aninhamento raso de mensagens curtas`);
+  }
+  return encoded;
+}
+
+/**
+ * Fio de mensagem → texto comum: fora as marcas privadas, separador vira
+ * espaço. Fonte única do achatamento para log e prompt (#650): os pontos que
+ * achatavam à mão com regex própria (causeArg, failureDetail, oneLine)
+ * chamam esta função, para um ponto novo não esquecer um caractere.
+ * `flattenMessageText('ab')` → `'a b'`
+ * @param {string} value
+ * @returns {string}
+ */
+function flattenMessageText(value) {
+  return String(value).replaceAll(MESSAGE_MARK, '').replaceAll(MESSAGE_ESC, '').replaceAll(MESSAGE_SEP, ' ');
+}
+
+/** Os nomes `{nome}`, `{nome:number}` e `{nome:key}` de uma frase do catálogo, na ordem em que aparecem.
+ * @param {string} phrase */
+function placeholderNames(phrase) {
+  return [...phrase.matchAll(/\{(\w+)(?::(?:number|key))?\}/g)].map((m) => m[1]);
+}
+
+/**
+ * @param {{catalogs: Partial<Record<Language, Catalog>>, language?: string, onMissing?: (key: string, language: Language) => void}} options
+ *   `onMissing` avisa chave ausente nos dois idiomas (o teste de paridade a torna erro).
+ *   Idioma desconhecido em `language` cai no padrão (o preload pode não ter mandado um).
+ *   O catálogo do idioma atual pode vir de um carregador sob demanda; o do
+ *   fallback só falta antes da primeira troca de idioma (#desempenho).
+ */
+function createI18n({catalogs, language = FALLBACK_LANGUAGE, onMissing = () => {}}) {
+  let current = /** @type {Language} */ (isLanguage(language) ? language : FALLBACK_LANGUAGE);
+
+  /** @param {string} key */
+  function phraseFor(key) {
+    return catalogs[current]?.[key] ?? catalogs[FALLBACK_LANGUAGE]?.[key];
+  }
+
+  /** Plural: `chave.one` quando `count` é 1, `chave.other` nos demais; sem `count`, a chave pura.
+   * @param {string} key @param {MessageArgs} args */
+  function pluralKey(key, args) {
+    if (args.count === undefined) return key;
+    const count = Number(args.count);
+    /* O CLDR põe o zero de pt-BR em "one" ("0 item"); a Mesa diz "0 itens" (#41 fase 3). */
+    const category = count === 0 ? 'other' : new Intl.PluralRules(current).select(count);
+    /* Uma frase sem formas (`count` só entra no texto, como em "Guardadas · {count}") fica na chave pura. */
+    for (const candidate of [`${key}.${category}`, `${key}.other`]) if (phraseFor(candidate) !== undefined) return candidate;
+    return key;
+  }
+
+  /* Teto de aninhamento (#649): mensagem dentro de mensagem traduz até este
+     nível; acima disso a aninhada vira texto comum achatado (sem marcas).
+     Os produtores aninham no máximo 2 níveis; o teto é garantia do host,
+     não consequência do tamanho que o escape gera no fio. */
+  const MAX_MESSAGE_DEPTH = 8;
+
+  /** Mensagem codificada → frase no idioma atual; `null` quando não é mensagem.
+   * @param {string} value @param {number} depth nível de aninhamento (topo = 1) */
+  function translatedMessage(value, depth) {
+    const parsed = parseMessage(value);
+    if (!parsed) return null;
+    if (depth > MAX_MESSAGE_DEPTH) return flattenMessage(value);
+    return render(parsed.key, parsed.args, depth, false);
+  }
+
+  /** Fio → texto comum legível: fora as marcas privadas, separador vira espaço.
+   * @param {string} value */
+  function flattenMessage(value) {
+    return flattenMessageText(value);
+  }
+
+  /** `{nome:key}` traduz o valor do argumento como outra chave do catálogo (nível de esforço,
+   * tipo de aviso…); um valor que não é chave segue como veio.
+   * `{nome}` sem tipo também traduz o valor quando ele é uma mensagem codificada (#558):
+   * o erro do tutor entra em "Não foi possível preparar a sugestão: {reason}" e não pode
+   * chegar à tela com a marca U+E000 e a chave crua.
+   * @param {string} name @param {string | number} value @param {string} kind "", "number" ou "key"
+   * @param {number} depth @param {boolean} strict número inválido lança só no modo estrito */
+  function formatValue(name, value, kind, depth, strict) {
+    const raw = String(value);
+    /* Valor marcado vence o tipo (#650): um `{nome:key}` ou `{n:number}` que
+       recebe outra mensagem a traduz em vez de vazar o fio cru para a tela.
+       Número inválido de verdade segue o contrato: estrito lança, aninhado
+       degrada achatado, nunca com marcas. */
+    const nested = translatedMessage(raw, depth + 1);
+    if (kind === 'key') return nested ?? phraseFor(raw) ?? raw;
+    if (kind === 'number') {
+      const n = Number(value);
+      if (!Number.isFinite(n)) {
+        if (strict) throw new Error(`i18n: argumento "${name}" deveria ser número, veio ${JSON.stringify(value)}`);
+        return nested ?? flattenMessage(raw);
+      }
+      return new Intl.NumberFormat(current).format(n);
+    }
+    return nested ?? raw;
+  }
+
+  /** Traduz uma chave preenchendo os placeholders. `strict` (o t() público)
+   * lança em argumento faltando ou número inválido; fora do modo estrito a
+   * aninhada malformada degrada para a frase com o buraco visível (#649).
+   * @param {string} key @param {MessageArgs} args @param {number} depth @param {boolean} strict */
+  function render(key, args, depth, strict) {
+    const resolved = pluralKey(key, args);
+    const phrase = phraseFor(resolved);
+    if (phrase === undefined) {
+      onMissing(resolved, current);
+      return resolved;
+    }
+    return phrase.replace(/\{(\w+)(?::(number|key))?\}/g, (whole, name, kind = '') => {
+      if (!(name in args)) {
+        if (strict) throw new Error(`i18n: chave "${resolved}" pede o argumento "${name}", recebeu ${JSON.stringify(Object.keys(args))}`);
+        return `{${name}}`;
+      }
+      return formatValue(name, args[name], kind, depth, strict);
+    });
+  }
+
+  /**
+   * Traduz uma chave do catálogo.
+   * `t('settings.title')` → `'Configurações'`; `t('items', {count: 2})` usa `items.other`.
+   * @param {string} key @param {MessageArgs} [args]
+   */
+  function t(key, args = {}) {
+    return render(key, args, 1, true);
+  }
+
+  /** Mensagem dos núcleos → texto no idioma atual; texto comum passa como veio.
+   * @param {string} value */
+  function text(value) {
+    return translatedMessage(value, 1) ?? value;
+  }
+
+  return {
+    t,
+    text,
+    getLanguage: () => current,
+    /** @param {Language} language */
+    setLanguage(language) {
+      if (!isLanguage(language)) throw new Error(`i18n: idioma ${JSON.stringify(language)} desconhecido; esperado "pt-BR" ou "en"`);
+      current = language;
+    },
+  };
+}
+
+/* O pedaço de uma mensagem de erro que diz o que veio (#43 fase 3). Erro
+   bom traz o valor recebido e o formato esperado, mas sem caminho pessoal
+   nem segredo. Por isso o valor vira notação curta e neutra de idioma:
+   `"high"`, `string(120)`, `array(3)`, `{a, b}`. Texto só aparece por
+   inteiro quando é curto e não começa com barra; caminho, token e trecho de sessão
+   viram só o tamanho. Sem DOM e sem Electron: o main faz `require` e o
+   renderer faz `import` da mesma fonte. O "esperado" também vai em notação
+   neutra (`string(1..64)`, `array(0..200)`, `number|null`): a mesma frase
+   serve aos dois catálogos. Segredo (chave, token) não passa
+   por aqui: texto curto sem barra sairia inteiro. */
+
+
+/* Barra no meio passa (`text/plain`); no começo seria caminho (`/Users/…`, `~/…`). */
+const SAFE_TEXT = /^(?![/~])[\p{L}\p{N} _.,:@+#=/-]{0,40}$/u;
+const MAX_KEYS = 6;
+/* Um caminho absoluto (POSIX, `~`, Windows ou UNC) até o último separador;
+   caminho relativo (`desk/package.json`) não começa assim e fica como está. */
+const ABSOLUTE_PATH = /(?<![\w.~-])(?:[A-Za-z]:\\|\\\\|~?\/)(?:[^\s'"`:\\/]+[\\/])+/g;
+
+/**
+ * O valor recebido em notação curta, sem caminho nem conteúdo longo.
+ * @param {unknown} value
+ * @returns {string}
+ * @example describeReceived('high') // '"high"'
+ * @example describeReceived('/Users/ana/x.pdf') // 'string(16)'
+ * @example describeReceived({title: 'a', body: 'b'}) // '{title, body}'
+ */
+function describeReceived(value) {
+  if (value === null || value === undefined) return String(value);
+  if (typeof value === 'string') return SAFE_TEXT.test(value) ? JSON.stringify(value) : `string(${value.length})`;
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value);
+  if (typeof value === 'function') return 'function';
+  if (Array.isArray(value)) return `array(${value.length})`;
+  if (typeof value !== 'object') return typeof value;
+  return describeKeys(value);
+}
+
+/** @param {Record<string, any>} value */
+function describeKeys(value) {
+  const keys = Object.keys(value);
+  const shown = keys.slice(0, MAX_KEYS).map((key) => (SAFE_TEXT.test(key) ? key : '?'));
+  const more = keys.length > MAX_KEYS ? `, +${keys.length - MAX_KEYS}` : '';
+  return `{${shown.join(', ')}${more}}`;
+}
+
+/**
+ * Frase de erro para quem programa: o que estava errado, o que veio e o que se esperava.
+ * @param {string} label o nome do campo ou argumento
+ * @param {unknown} value o valor recebido
+ * @param {string} expected o formato esperado, em notação curta
+ * @returns {string}
+ * @example invalidValue('effort', 'super', 'low|medium|high') // 'effort inválido: recebido "super"; esperado low|medium|high'
+ */
+function invalidValue(label, value, expected) {
+  return `${label} inválido: recebido ${describeReceived(value)}; esperado ${expected}`;
+}
+
+/**
+ * A mensagem de um erro de terceiro (fs, spawn, zlib) sem a parte pessoal do
+ * caminho: `ENOENT: … open '/Users/ana/x.pdf'` vira `… open '…/x.pdf'`.
+ * Mensagem marcada passa inteira: a tela ainda a traduz.
+ * @param {unknown} error
+ * @returns {string}
+ * @example causeText(new Error("EACCES: permission denied, open '/Users/ana/a.pdf'")) // "EACCES: permission denied, open '…/a.pdf'"
+ */
+function causeText(error) {
+  const raw = error instanceof Error ? error.message : String(error ?? '');
+  return raw.replace(ABSOLUTE_PATH, '…/');
+}
+
+/**
+ * A causa como argumento de outra mensagem marcada. Causa já marcada volta
+ * intacta: o `message()` de fora escapa e o `text()` traduz na tela (#648);
+ * achatá-la punha a chave crua na frase. Texto comum é achatado (marca
+ * solta fora, separador vira espaço): o `message()` recusaria o separador
+ * num argumento comum e a marca solta vazaria crua na tela.
+ * @param {unknown} error
+ * @returns {string}
+ * @example message('err.opencode.notFound')
+ */
+function causeArg(error) {
+  const text = causeText(error);
+  if (parseMessage(text)) return text;
+  return flattenMessageText(text);
+}
+
+/**
+ * Mensagem marcada de pedido IPC fora do contrato: canal, campo, o que veio e o esperado.
+ * @param {string} channel o canal `ipcMain.handle`
+ * @param {string} field o campo do payload
+ * @param {unknown} value o valor recebido
+ * @param {string} expected o formato, em notação neutra (`string(1..64)`)
+ * @returns {string} mensagem para `text()` traduzir na tela
+ * @example invalidRequest('notify', 'body', 3, 'string(1..200)')
+ */
+function invalidRequest(channel, field, value, expected) {
+  return message('err.ipc.invalid', {channel, field, received: describeReceived(value), expected});
+}
+
+/**
+ * `desk_error` nativo pode vir com `fatal:false` quando a consulta continua
+ * utilizável (retry/result nativos à frente): o erro fica visível, mas
+ * conexão, busy e fila NÃO mudam — quem encerra o turno é o `agent_settled`.
+ * Ausente/true (transporte, erro fatal) preserva o tratamento de queda.
+ * @param {{fatal?: unknown}|null|undefined} event
+ * @returns {boolean}
+ * @example deskErrorIsFatal({fatal: false}) // false
+ */
+function deskErrorIsFatal(event) {
+  return !event || event.fatal !== false;
+}
+
+/* Fronteira do `Nat` com os artefatos do núcleo Bend (#49).
+
+   Até o bend 2.0.27 um `Nat` entrava e saía dos artefatos como BigInt; do
+   2.0.37 (bendlang/bend@d2aeefc1) em diante é `number`. Cada arquivo tinha o
+   seu `nat = (n) => BigInt(...)`; agora a conversão mora só aqui, e
+   `tests/bend-nat.test.mjs` reprova `BigInt(` e literal `0n` fora desta casca.
+
+   O artefato aceita um `Nat` de entrada até 2^53 (`nat_in`), mas a soma e a
+   multiplicação lançam acima de 2^48-1 (`nat_chk`, "a Nat past the largest
+   immediate"). Por isso o teto da Mesa é 2^48-1: com ele, nenhuma conta do
+   núcleo estoura por causa do que a Mesa mandou. 2^48 ms são uns 8900 anos;
+   contagens, páginas e índices ficam muito longe.
+
+   Sem DOM e sem Electron: o main faz `require` e o renderer faz `import` da
+   mesma fonte, como em `error-detail.mjs`. */
+
+
+/** Maior `Nat` que a Mesa manda ao núcleo: 2^48-1. */
+const NAT_MAX = 2 ** 48 - 1;
+
+const NAT_FORMAT = 'inteiro 0..2^48-1';
+
+/**
+ * Valor que a própria Mesa produziu (tamanho de lista, índice, `Date.now()`)
+ * como `Nat` do núcleo. Recusa o que o BigInt também recusava (fração,
+ * negativo, NaN) e o que passa do teto, com o valor recebido no erro.
+ * @param {number} value
+ * @returns {number}
+ * @example toNat(list.length) // 3
+ * @example toNat(-1) // lança TypeError: Nat inválido: recebido -1; esperado inteiro 0..2^48-1
+ */
+function toNat(value) {
+  if (Number.isSafeInteger(value) && value >= 0 && value <= NAT_MAX) return value;
+  throw new TypeError(invalidValue('Nat', value, NAT_FORMAT));
+}
+
+/**
+ * Valor vindo de fora (JSON em disco, IPC, DOM) levado a um `Nat`: trunca,
+ * troca o que não é número finito por `min` e satura em `min..NAT_MAX`. Nunca
+ * lança: é o `Math.max(0, Math.trunc(Number(x) || 0))` que os hosts repetiam
+ * (o `whole` deles também levava o infinito a 0).
+ * @param {unknown} value
+ * @param {number} [min] piso, como o 1 das páginas
+ * @returns {number}
+ * @example wholeNat('7.9') // 7
+ * @example wholeNat(undefined, 1) // 1
+ */
+function wholeNat(value, min = 0) {
+  const n = Math.trunc(Number(value));
+  if (!Number.isFinite(n)) return min;
+  return Math.min(NAT_MAX, Math.max(min, n));
+}
+
+/**
+ * Medida em px (ou outra grandeza contínua) arredondada para o `Nat` mais
+ * próximo, com as mesmas regras de `wholeNat`. Era o
+ * `BigInt(Math.round(Number(x)))` dos presets e do quadro de atividade.
+ * @param {unknown} value
+ * @returns {number}
+ * @example roundNat(399.6) // 400
+ */
+function roundNat(value) {
+  return wholeNat(Math.round(Number(value)));
+}
+
+/* Modelos de PDF do tutor (Lista, Apostila, Resumo, Simulado, Formulário e o
+   Livre de sempre): a ponte entre o núcleo (`core/materialmodel.bend`, com leis
+   e provas) e o resto da Mesa. Nada aqui decide regra — ordem, padrão, opções
+   válidas, colunas e frases moram no núcleo; este módulo só converte os fatos
+   do host (string, boolean, ausente) no formato do artefato gerado e devolve
+   valores simples (JSON). Importável em Node puro e no renderer. */
+
+
+const NONE = {$: 'None'};
+const some = (value) => ({$: 'Some', value});
+const stringFact = (value) => (typeof value === 'string' ? some(value) : NONE);
+const boolFact = (value) => (typeof value === 'boolean' ? some(value) : NONE);
+
+const DEFAULT_MODEL = core.modelId(core.modelDefault());
+const MODEL_COUNT = Number(core.modelCount());
+const MODEL_IDS = Object.freeze(Array.from({length: MODEL_COUNT}, (_unused, index) => core.modelIdAt(toNat(index))));
+const MAX_OPTION_TEXT = Number(core.maxOptionText());
+const FIT_START = Number(core.fitStart());
+const FIT_FLOOR = Number(core.fitFloor());
+
+const idText = (raw) => (typeof raw === 'string' ? raw.trim().toLowerCase() : '\u0000');
+const modelFact = (raw) => (typeof raw === 'string' ? some(raw.trim().toLowerCase()) : NONE);
+
+const parse = (raw) => core.parseModel(idText(raw), core.modelDefault());
+
+function isKnownModel(raw) {
+  return typeof raw === 'string' && core.isKnownModel(idText(raw)) === true;
+}
+
+/* Id válido do modelo (`livre` quando ausente ou desconhecido). */
+function modelId(raw) {
+  return core.modelId(parse(raw));
+}
+
+function modelLabel(raw) {
+  return core.labelOf(modelId(raw));
+}
+
+function modelBlurb(raw) {
+  return core.blurbOf(modelId(raw));
+}
+
+/* Os seis modelos, na ordem do seletor do diálogo. */
+function modelList() {
+  return MODEL_IDS.map((id) => ({id, label: core.labelOf(id), blurb: core.blurbOf(id)}));
+}
+
+/* Qual modelo vale e por quê: pedido do tutor → último da matéria → livre. */
+/** @param {{requested?: any, last?: any}} [options] */
+function resolveModel({requested, last} = {}) {
+  const asked = modelFact(requested);
+  const kept = modelFact(last);
+  return {
+    id: core.resolveModelId(asked, kept),
+    source: core.resolveSource(asked, kept),
+  };
+}
+
+/* Opções do modelo, com tipo, rótulo e padrão — o que o diálogo desenha. */
+function optionSpecs(raw) {
+  const model = parse(raw);
+  const id = core.modelId(model);
+  const count = Number(core.optionCount(model));
+  const specs = [];
+  for (let index = 0; index < count; index += 1) {
+    const key = core.optionKeyAt(model, toNat(index));
+    const kind = core.optionKind(key);
+    const spec = {key, kind, label: core.optionLabel(model, key)};
+    if (kind === 'flag') spec.default = core.flagDefault(model, key) === true;
+    else if (kind === 'columns') spec.default = core.columnsDefault();
+    else if (kind === 'space') spec.default = core.spaceDefault();
+    else spec.default = '';
+    specs.push(spec);
+  }
+  return {model: id, specs};
+}
+
+const cutText = (value) => {
+  const text = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+  return text.length <= MAX_OPTION_TEXT ? text : text.slice(0, MAX_OPTION_TEXT).trimEnd();
+};
+
+/* Colunas chegam como número (2), string ("2", "auto") — vira a string do núcleo. */
+const columnsFact = (value) => {
+  if (typeof value === 'number' && Number.isInteger(value)) return some(String(value));
+  return stringFact(typeof value === 'string' ? value.trim().toLowerCase() : value);
+};
+
+/* Opções limpas: só as chaves do modelo, cada uma com valor válido ou padrão.
+   Chave desconhecida some; valor inválido volta ao padrão. */
+function normalizeOptions(raw, input) {
+  const {model, specs} = optionSpecs(raw);
+  const source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
+  const parsed = parse(model);
+  const options = {};
+  for (const spec of specs) {
+    const value = Object.prototype.hasOwnProperty.call(source, spec.key) ? source[spec.key] : undefined;
+    if (spec.kind === 'flag') options[spec.key] = core.flagOr(boolFact(value), spec.default);
+    else if (spec.kind === 'columns') options[spec.key] = core.columnsChoice(parsed, columnsFact(value));
+    else if (spec.kind === 'space') options[spec.key] = core.spaceChoice(stringFact(typeof value === 'string' ? value.trim().toLowerCase() : value));
+    else options[spec.key] = cutText(value);
+  }
+  return options;
+}
+
+/* Colunas do Auto: largura (px) do item mais largo, largura útil e vão. */
+function autoColumns(raw, {widestPx, availablePx, gapPx}) {
+  const px = (value) => wholeNat(Math.ceil(Number(value)));
+  return Number(core.autoColumns(parse(raw), px(widestPx), px(availablePx), px(gapPx)));
+}
+
+/* Valores de colunas que o modelo aceita, na ordem do seletor (o núcleo decide). */
+function columnChoices(raw) {
+  const parsed = parse(raw);
+  return ['auto', '1', '2', '3'].filter((value) => core.columnsAllowed(parsed, value) === true);
+}
+
+const SPACE_CHOICES = Object.freeze(['pequeno', 'medio', 'grande']);
+
+const columnsLabel = (choice, auto) => core.columnsLabel(String(choice), wholeNat(auto, 1));
+
+const spaceLabel = (choice) => core.spaceLabel(String(choice));
+
+function answerHeightMm(size, long) {
+  return Number(core.answerHeightMm(String(size), long === true));
+}
+
+const statusPhrase = (source, model) => core.statusPhrase(String(source), modelId(model));
+
+const pageOf = (page, total) => core.pageOf(wholeNat(page, 1), wholeNat(total, 1));
+
+const fitNext = (percent) => Number(core.fitNext(wholeNat(percent)));
+const fitDone = (percent) => core.fitDone(wholeNat(percent)) === true;
+
+const DRAFT_SOURCES = ['agent', 'last', 'default'];
+
+/* Modelo e opções que um rascunho de PDF carrega. Rascunho antigo (sem os
+   campos) é Livre, como sempre foi. A origem `changed` é só da tela. */
+function draftModel(raw) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const model = modelId(source.model);
+  return {
+    model,
+    options: normalizeOptions(model, source.options),
+    modelSource: DRAFT_SOURCES.includes(source.modelSource) ? source.modelSource : 'default',
+  };
+}
+
+/* Memória do último modelo por matéria/sessão Livre (estado de interface, fora
+   do `config.json`): só ids conhecidos e opções válidas; o resto some. */
+function sanitizeMemory(raw, limit = 200) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const kept = [];
+  for (const [key, value] of Object.entries(raw)) {
+    if (key === '__proto__' || key.length === 0 || key.length > 200) continue;
+    if (!value || typeof value !== 'object' || !isKnownModel(value.model)) continue;
+    const model = modelId(value.model);
+    kept.push([key, {model, options: normalizeOptions(model, value.options)}]);
+  }
+  /* Passou do teto: ficam os mais recentes (a ordem é a de gravação). */
+  return Object.fromEntries(kept.slice(-limit));
+}
+
+/* Assinatura estável (modelo + opções) para a revisão da prévia e do PDF. */
+function modelSignature(raw, optionsInput) {
+  const id = modelId(raw);
+  const options = normalizeOptions(id, optionsInput);
+  return `${id}|${Object.keys(options).sort().map((key) => `${key}=${JSON.stringify(options[key])}`).join(',')}`;
+}
+
+return {sanitizeMemory};
+})();
+
 /* Shim de boot (B.1) + leitor real (B.2) + tutor fake (B.3) + Conferir (B.5): cobre o boot
    da casca, o subconjunto desk.* do leitor de PDF (readPDF, openPDF,
    pdfPageLabelsGet/Save, courseLibrary) e, só com SUMMA_NATIVO_TUTOR_FAKE=1,
@@ -23971,7 +27213,7 @@ function estadoSintetico() {
     passivityNotice: true, webSearch: false, composerPins: ['check'], composerAlong: true,
     pdfRotations: {}, materialFolders: {}, conferirApp: null, conferirGlobal: false,
     uiLanguage: '', tutorLanguage: 'follow', modelRecents: {}, modelFavorites: {},
-    modelDefault: {}, modelLast: {}, sidechatDetached: false, sidechatAlwaysOnTop: true,
+    modelDefault: {}, modelLast: {}, sidechatDetached: false, sidechatAlwaysOnTop: false,
     miniAlwaysOnTop: true, inkReading: false, opencodeModel: '', opencodePaidOk: false,
     pdfModels: {}, quadro: null, free: {}, viewLayout: null, layoutPresets: null,
     ggbBase64: '', a11y: null, readingSize: 'normal', readingWidth: 'normal', codeSize: 'normal',
@@ -23997,44 +27239,6 @@ function estadoSintetico() {
 /* O plano semeado da prova B.7 saiu (opencode-catalogo): a fiel nasce com o
    plano vazio e o gatilho mostra só "Plano", sem "· agora: …". Plano salvo
    com tarefas continua vindo do estado. */
-
-/* Sanitização mínima do estado restaurado (achado 13/P2), espelhando o
-   sanitizador fiel (desk-state-sanitize.cjs): `pdfDark` fora de
-   {invert, soft} volta ao padrão do estado sintético; `pdfRotations`
-   só aceita objeto simples, ignora chave vazia e `__proto__`, guarda
-   só giros inteiros de 0–270 nos quartos de volta válidos do núcleo
-   (`rotationNormalize`) e descarta o giro 0. Sem isto, um estado salvo
-   adulterado entrava cru no renderer. */
-const PDF_DARK_VALIDOS = new Set(['invert', 'soft']);
-
-/** @param {unknown} valor @returns {number} */
-function sanitizarRotacaoLeitor(valor) {
-  if (typeof valor !== 'number' || !Number.isInteger(valor) || valor < 0 || valor > 270) return 0;
-  return [0, 90, 180, 270].includes(valor) ? valor : 0;
-}
-
-/** @param {unknown} valor @returns {Record<string, number>} */
-function sanitizarRotacoesPdf(valor) {
-  /** @type {Record<string, number>} */
-  const saidas = {};
-  if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return saidas;
-  for (const [chave, rotacao] of Object.entries(valor)) {
-    if (!chave || chave === '__proto__') continue;
-    const giro = sanitizarRotacaoLeitor(rotacao);
-    if (giro) saidas[chave] = giro;
-  }
-  return saidas;
-}
-
-/** @param {Record<string, any>} estado @returns {void} */
-function sanitizarLeitorRestaurado(estado) {
-  if (!PDF_DARK_VALIDOS.has(estado.pdfDark)) estado.pdfDark = 'invert';
-  estado.pdfRotations = sanitizarRotacoesPdf(estado.pdfRotations);
-  /* O `sanitizeState` fiel (`desk-state-sanitize.cjs:86`) passa o
-     `studyPlan` salvo pelo `sanitizeStudyPlan`: ausente/inválido vira o
-     plano vazio objeto, nunca `null`. */
-  estado.studyPlan = sanitizeStudyPlan(estado.studyPlan);
-}
 
 function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligado: false, binario: '', versaoAntiga: ''}) {
   const curso = {kind: 'course', id: 'curso-b1', name: 'Estudo (B.1)', path: '', color: '#graphite'};
@@ -27830,25 +31034,20 @@ const deskReal = {
     registrarChamada('init', 'real: dados iniciais sintéticos');
     try {
       const lido = await lerConfigCasca();
-      if (lido.estadoJson) {
-        const salvo = JSON.parse(lido.estadoJson);
-        if (salvo && typeof salvo === 'object') {
-          estadoEmMemoria = {...estadoSintetico(), ...salvo};
-          if (!salvo.activeCourseId && typeof salvo.courseId === 'string' && salvo.courseId) {
-            estadoEmMemoria.activeCourseId = salvo.courseId;
-          }
-        }
-        /* O tema da URL (captura claro/escuro) vence o estado salvo. */
-        if (temaParam === 'claro' || temaParam === 'escuro') estadoEmMemoria.theme = temaEstado;
-        /* Achado 13/P2: estado salvo adulterado não entra cru no
-           renderer (`pdfDark`/`pdfRotations` pelos desenhos fiéis). */
-        sanitizarLeitorRestaurado(estadoEmMemoria);
+      /* A carga fiel (`desk-state-sanitize.cjs` + `boot-host.mts:113-120`):
+         o estado salvo (ou o sintético sem arquivo) entra saneado campo a
+         campo antes do renderer. */
+      const salvo = lido.estadoJson ? JSON.parse(lido.estadoJson) : null;
+      const carregado = normalizarEstadoCarregado(salvo ?? estadoSintetico(), {plataforma: plataformaAtual()});
+      if (salvo && typeof salvo === 'object' && !salvo.activeCourseId && typeof salvo.courseId === 'string' && salvo.courseId) {
+        carregado.activeCourseId = salvo.courseId;
       }
-      /* B.11 fatia 13 (ESTADO-CRU + B1): o layout do salvo entra como o
-         `deskLayout` fiel normaliza; o estudo restaurado limpa e
-         autoriza (o `authorizeRestoredStudy` do `initialData` fiel). A
-         sonda `bootPdfSplit` prova a semente de produção (plano §6). */
-      Object.assign(estadoEmMemoria, normalizarLayoutCarregado(estadoEmMemoria));
+      /* O tema da URL (captura claro/escuro) vence o estado salvo. */
+      if (temaParam === 'claro' || temaParam === 'escuro') carregado.theme = temaEstado;
+      estadoEmMemoria = {...estadoSintetico(), ...carregado};
+      /* O estudo restaurado limpa e autoriza (o `authorizeRestoredStudy` do
+         `initialData` fiel). A sonda `bootPdfSplit` prova a semente de
+         produção (plano §6). */
       estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
       /* A Livre precisa de sessão antes de entregar os dados, inclusive
          quando não há matérias e o assistente cobre a Mesa. */
@@ -28147,21 +31346,13 @@ const deskReal = {
     const freeGuardado19 = estadoEmMemoria.free;
     const antesDoSave = estadoEmMemoria;
     const allowed = pdfsAutorizadosLeitor();
-    /* O `save` fiel (`desk-state-host.cjs:34`): corta em 2 painéis, descarta
-       quem tem `path` fora do `allowed` do leitor e sanitiza os campos. */
-    const pdfs = (estado?.pdfs || []).slice(0, 2)
-      .filter((/** @type {any} */ p) => !p?.path || allowed.has(p.path))
-      .map((/** @type {any} */ p) => ({
-        path: p.path,
-        page: p.page,
-        zoom: p.zoom,
-        rotation: sanitizarRotacaoLeitor(p.rotation),
-        scrollX: Number(p.scrollX) || 0,
-        scrollY: Number(p.scrollY) || 0,
-        invert: !!p.invert,
-        minimized: !!p.minimized,
-      }));
-    estadoEmMemoria = {...estadoEmMemoria, ...estado, pdfs};
+    const campos = estado && typeof estado === 'object' ? {...estado} : {};
+    delete campos.quadroPiece;
+    /* O `save-state` fiel (`desk/desk-state-host.cjs:33-52`): cada campo
+       passa pelo saneador do host/`desk-state-sanitize.cjs` com o estado
+       antigo de base; `allowed` é o conjunto do leitor (`pdfGrants`). */
+    const camposSanados = normalizarEstadoAoGravar(antesDoSave, estado, {allowed});
+    estadoEmMemoria = {...estadoEmMemoria, ...campos, ...camposSanados};
     /* O save do renderer não conhece o snapshot do GeoGebra (no host quem
        guarda é o main): um `ggbBase64` vazio não apaga o guardado. */
     if (!estadoEmMemoria.ggbBase64 && ggbGuardado) estadoEmMemoria.ggbBase64 = ggbGuardado;
@@ -28170,17 +31361,20 @@ const deskReal = {
     if (freeGuardado19 && typeof freeGuardado19 === 'object' && Object.keys(freeGuardado19.workspaces || {}).length > 0) {
       estadoEmMemoria.free = freeGuardado19;
     }
-    /* B.11 fatia 13 (ESTADO-CRU + B4): o `saveState` fiel normaliza o
-       layout no núcleo e o host cerca o estudo ao conjunto autorizado
-       antes de persistir. */
-    Object.assign(estadoEmMemoria, normalizarLayoutAoGravar(antesDoSave, estado));
-    /* O `saveState` fiel (`desk-state-host.cjs:42`): `studyPlan` ausente
-       mantém o atual; presente passa pelo `sanitizeStudyPlan` com o mesmo
-       `allowed` do leitor (`pdfGrants` fiel). */
-    estadoEmMemoria.studyPlan = estado?.studyPlan === undefined
-      ? antesDoSave.studyPlan
-      : sanitizeStudyPlan(estado.studyPlan, {allowed});
-    estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estadoEmMemoria.study || {});
+    /* O `cleanStudy(value.study)` + `allowedXopp` fiéis (`desk-state-host.cjs:36-37`). */
+    estadoEmMemoria.study = await conjuntoXopp.cercearNaoAutorizado(estado?.study || {});
+    /* O `quadroPiece` do save-state fiel (`desk-state-host.cjs:44-48`). */
+    const selecaoQuadro = estado?.quadroPiece;
+    const registroLivre = estadoEmMemoria.courseId === ID_LIVRE ? livreSessoes.ativo() : null;
+    if (estadoEmMemoria.courseId === ID_LIVRE && registroLivre?.id
+      && selecaoQuadro?.session === (registroLivre.nativePath || '')
+      && (selecaoQuadro.id === '' || idAtividadeSeguro(selecaoQuadro.id))) {
+      const chaveQuadro = `free:${registroLivre.id}`;
+      estadoEmMemoria.quadro = {
+        ...estadoEmMemoria.quadro,
+        [chaveQuadro]: {tabs: estadoEmMemoria.quadro?.[chaveQuadro]?.tabs || [], open: selecaoQuadro.id},
+      };
+    }
     if (estadoEmMemoria.courseId === ID_LIVRE && livreSessoes.atualizarSessao(snapshotEstadoLivre())) {
       estadoEmMemoria.free = livreSessoes.brutoEstado();
     }
@@ -29309,27 +32503,49 @@ function backupPreguicoso() {
       ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
       idioma: () => idioma,
       recarregarAposRestaurar: async () => {
+        /** @type {string | null} */
+        let cursoSalvo = null;
+        let ggbAusenteLivre = false;
         try {
           const lido = await invoke('casca_config');
           if (lido?.estadoJson) {
             const salvo = JSON.parse(lido.estadoJson);
             if (salvo && typeof salvo === 'object') {
-              estadoEmMemoria = {...estadoSintetico(), ...salvo};
-              estadoEmMemoria.studyPlan = sanitizeStudyPlan(estadoEmMemoria.studyPlan);
-              const cursoSalvo = salvo.courseId || salvo.activeCourseId;
-              if (cursoSalvo) estadoEmMemoria.courseId = estadoEmMemoria.activeCourseId = cursoSalvo;
+              /* O `afterRestore` fiel (`main.cjs:273-279`) roda só
+                 `sanitizeState` no estado restaurado, não a limpeza completa
+                 de `loadBootState` (`boot-host.mts:113-120`); aqui é o
+                 espelho `sanitizarEstadoFiel`, sem `deskLayout`/offsets/
+                 `delete mascot,appIcon` e sem base do `estadoSintetico`
+                 (a fiel não tem equivalente). */
+              estadoEmMemoria = sanitizarEstadoFiel(salvo);
+              cursoSalvo = typeof salvo.courseId === 'string' && salvo.courseId
+                ? salvo.courseId
+                : (typeof salvo.activeCourseId === 'string' ? salvo.activeCourseId : '');
+              ggbAusenteLivre = salvo.ggbBase64 === undefined;
               livreSessoes.restaurar(estadoEmMemoria.free);
-              if (cursoSalvo === ID_LIVRE && salvo.ggbBase64 === undefined) {
-                const ativo = livreSessoes.ativo();
-                const construcao = ativo && salvo.free?.sessions?.[ativo.id]?.ggbBase64;
-                if (typeof construcao === 'string') estadoEmMemoria.ggbBase64 = construcao;
-              }
             }
           }
         } catch {
           /* estado em memória fica como estava */
         }
         await metodosConfig.carregarConfig(true);
+        if (cursoSalvo !== null) {
+          /* `target` do `afterRestore` fiel (`main.cjs:277-278`): a matéria
+             de `state.courseId` ou a primeira da config, senão a Livre. */
+          const configRestaurada = metodosConfig.configGuardadaAtual();
+          const cursos = Array.isArray(configRestaurada?.courses) ? configRestaurada.courses : [];
+          const alvo = cursoSalvo === ID_LIVRE
+            ? ID_LIVRE
+            : (cursos.find((/** @type {any} */ curso) => curso?.id === cursoSalvo)?.id || cursos[0]?.id || ID_LIVRE);
+          estadoEmMemoria = aplicarLayoutDoRestauroFiel(estadoEmMemoria, alvo, ID_LIVRE);
+          estadoEmMemoria.courseId = alvo;
+          estadoEmMemoria.activeCourseId = alvo;
+          if (alvo === ID_LIVRE && ggbAusenteLivre) {
+            const ativo = livreSessoes.ativo();
+            const construcao = ativo && estadoEmMemoria.free?.sessions?.[ativo.id]?.ggbBase64;
+            if (typeof construcao === 'string') estadoEmMemoria.ggbBase64 = construcao;
+          }
+        }
         await reiniciarConcessoesLeitor();
         const dados = entregarBibliotecaDoCurso(await dadosMesaCorrente());
         return restaurarPendentesDaMesa(dados);
@@ -32391,8 +35607,8 @@ function focarAoMontarCompositorLateral(doc, janela, pintar) {
 }
 
 async function soltarLateralPorte() {
-  const limites = (estadoEmMemoria.sidechatDetachedBounds && typeof estadoEmMemoria.sidechatDetachedBounds === 'object')
-    ? estadoEmMemoria.sidechatDetachedBounds : {};
+  const limites = (estadoEmMemoria.sidechatBounds && typeof estadoEmMemoria.sidechatBounds === 'object')
+    ? estadoEmMemoria.sidechatBounds : {};
   await invoke('casca_sidechat_soltar', {
     largura: limites.width ?? null, altura: limites.height ?? null,
     x: limites.x ?? null, y: limites.y ?? null,
@@ -32430,7 +35646,7 @@ if (!ehLateralSoltado) {
     if (!limites || typeof limites !== 'object') return;
     if (gravarLimitesTimer) clearTimeout(gravarLimitesTimer);
     gravarLimitesTimer = setTimeout(() => {
-      estadoEmMemoria = {...estadoEmMemoria, sidechatDetachedBounds: limites};
+      estadoEmMemoria = {...estadoEmMemoria, sidechatBounds: limites};
       void gravarEstadoComAviso('sidechatLimites');
     }, 600);
     gravarLimitesTimer.unref?.();

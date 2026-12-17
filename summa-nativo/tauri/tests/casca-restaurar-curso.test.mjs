@@ -19,7 +19,7 @@ test('restaurar backup devolve a matéria ativa ao renderer sem reabrir o app', 
       if (comando === 'casca_copia_aplicar') {
         assert.equal(args.restaurarConfig, true);
         courses = [atual, restaurada];
-        estado = {courseId: restaurada.id, draft: 'Rascunho no backup'};
+        estado = {courseId: restaurada.id, draft: 'Rascunho no backup', courseStates: {[restaurada.id]: {draft: 'Rascunho no backup'}}};
         return {applied: true};
       }
       return undefined;
