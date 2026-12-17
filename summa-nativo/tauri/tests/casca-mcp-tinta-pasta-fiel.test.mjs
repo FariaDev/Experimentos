@@ -54,9 +54,12 @@ const mcpSempreFalhoPorPasta = new Set();
 const sessoesDaTinta = new Set();
 /** @type {Array<{sessao: string, chave: string, valor: string}>} */
 const instrucoesPublicadas = [];
+/** @type {string[]} */
+const logs = [];
 let falharInstrucoes = false;
 let falharPostSessaoDaTinta = false;
 let postSessaoDaTintaIdInvalido = false;
+let falharPostSessaoPrincipal = false;
 
 /** @param {string} rota */
 function partesDaRota(rota) {
@@ -100,6 +103,10 @@ function tutorHttpFake(metodo, rota, corpoTexto) {
   }
   if (metodo === 'POST' && caminho === '/api/session') {
     const location = corpo?.location || null;
+    if (falharPostSessaoPrincipal && location?.directory !== PASTA_TINTA) {
+      eventos.push(['http:POST session falhou', location?.directory || '']);
+      return {status: 500, payload: {_tag: 'Refused'}};
+    }
     if (location?.directory === PASTA_TINTA && falharPostSessaoDaTinta) {
       eventos.push(['http:POST session falhou', location.directory]);
       return {status: 500, payload: {_tag: 'Refused'}};
@@ -199,6 +206,7 @@ async function invokeFake(comando, args = {}) {
     return undefined;
   }
   if (comando === 'casca_gravar_estado') return undefined;
+  if (comando === 'registrar_log') { logs.push(String(args?.mensagem || '')); return undefined; }
   return undefined;
 }
 
@@ -395,26 +403,29 @@ test('tinta/Ambitus usa a pasta compartilhada e o id ses_ devolvido pelo POST /a
   assert.equal(registrosMcp.some((r) => r.pasta === PASTA_TINTA), false, 'a tinta não registra o MCP mesa (mcpConfig null fiel)');
 });
 
-test('tinta: se o POST /api/session falhar, não envia prompt nem DELETE e /ler-tinta responde 500 como a fiel', async () => {
+test('tinta: se o POST /api/session falhar, não envia prompt nem DELETE, loga a linha fiel e /ler-tinta responde 500 como a fiel', async () => {
   const antes = chamadasTutor.length;
+  const logsAntes = logs.length;
   falharPostSessaoDaTinta = true;
   try {
     const resposta = await pedirTinta('ambitus-falha-post');
     assert.equal(resposta.status, 500, `resposta do /ler-tinta com POST recusado: ${JSON.stringify(resposta)}`);
     assert.equal(resposta.corpoJson?.error, 'A leitura falhou.');
-    const chamadas = chamadasTutor.slice(antes);
-    assert.ok(chamadas.some((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho === '/api/session'), 'tentou criar a sessão');
-    assert.equal(chamadas.some((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho.endsWith('/prompt')), false,
+    assert.ok(chamadasTutor.slice(antes).some((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho === '/api/session'), 'tentou criar a sessão');
+    assert.equal(chamadasTutor.slice(antes).some((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho.endsWith('/prompt')), false,
       'POST falhou: nenhum prompt é enviado (fiel: admitSession lança antes do envio)');
-    assert.equal(chamadas.some((c) => c.metodo === 'DELETE' && partesDaRota(c.rota).caminho.startsWith('/api/session/')), false,
+    assert.equal(chamadasTutor.slice(antes).some((c) => c.metodo === 'DELETE' && partesDaRota(c.rota).caminho.startsWith('/api/session/')), false,
       'POST falhou: sem sessionId não há DELETE (fiel: sessionId vazio)');
+    assert.ok(logs.slice(logsAntes).some((linha) => linha.includes('desk.opencode') && linha.includes('sessão não criada: HTTP 500, id recebido')),
+      `log fiel da sessão não criada: ${JSON.stringify(logs.slice(logsAntes))}`);
   } finally {
     falharPostSessaoDaTinta = false;
   }
 });
 
-test('tinta: POST /api/session 2xx sem ses_ válido (otherSession fiel) responde 500 sem prompt nem DELETE', async () => {
+test('tinta: POST /api/session 2xx sem ses_ válido (otherSession fiel) loga a linha fiel e responde 500 sem prompt nem DELETE', async () => {
   const antes = chamadasTutor.length;
+  const logsAntes = logs.length;
   postSessaoDaTintaIdInvalido = true;
   try {
     const resposta = await pedirTinta('ambitus-post-id-invalido');
@@ -426,6 +437,8 @@ test('tinta: POST /api/session 2xx sem ses_ válido (otherSession fiel) responde
       'id inválido: nenhum prompt é enviado (fiel: admitSession lança otherSession antes do envio)');
     assert.equal(chamadas.some((c) => c.metodo === 'DELETE' && partesDaRota(c.rota).caminho.startsWith('/api/session/')), false,
       'id inválido: sem sessionId adotado não há DELETE');
+    assert.ok(logs.slice(logsAntes).some((linha) => linha.includes('desk.opencode') && linha.includes('sessão não criada: HTTP 200, id recebido') && linha.includes('sem-prefixo-ses')),
+      `log fiel da sessão não criada: ${JSON.stringify(logs.slice(logsAntes))}`);
   } finally {
     postSessaoDaTintaIdInvalido = false;
   }
@@ -506,4 +519,58 @@ test('MCP failed sem canal de instruções: o prefixo do prompt enviado leva a n
   } finally {
     falharInstrucoes = false;
   }
+});
+
+test('POST /api/session recusado na conversa principal loga a linha fiel e rejeita com sessionRefused', async () => {
+  await desk.openSession(`tutor/${lojaTutor().sessions[0].id}`);
+  const antes = lojaTutor().sessions.length;
+  const logsAntes = logs.length;
+  falharPostSessaoPrincipal = true;
+  try {
+    await assert.rejects(desk.newSession(), (/** @type {any} */ erro) => {
+      assert.equal(parseMessage(String(erro?.message || ''))?.key, 'err.opencode.sessionRefused');
+      assert.equal(erro?.notSent, true);
+      return true;
+    });
+  } finally {
+    falharPostSessaoPrincipal = false;
+  }
+  assert.equal(lojaTutor().sessions.length, antes, 'conversa recusada não entra na loja');
+  assert.ok(logs.slice(logsAntes).some((linha) => linha.includes('desk.opencode') && linha.includes('sessão não criada: HTTP 500, id recebido')),
+    `log fiel da sessão não criada: ${JSON.stringify(logs.slice(logsAntes))}`);
+});
+
+test('admitirSessaoDaResposta: retomada exige o mesmo id e loga a linha fiel quando não cria', async () => {
+  const {admitirSessaoDaResposta} = await import('../casca-real/tutor-mcp-shim.mjs');
+  /** @type {Array<[string, unknown]>} */
+  const registrados = [];
+  const registrarChamada = (/** @type {string} */ nome, /** @type {unknown} */ detalhe) => registrados.push([nome, detalhe]);
+  /** @param {() => unknown} acao @returns {{chave: string, notSent: boolean}} */
+  const erroDe = (acao) => {
+    let capturado = null;
+    try { acao(); } catch (erro) { capturado = erro; }
+    assert.ok(capturado instanceof Error, 'deveria lançar o erro codificado');
+    const erro = /** @type {any} */ (capturado);
+    return {chave: parseMessage(String(erro.message || ''))?.key || '', notSent: erro.notSent === true};
+  };
+  assert.equal(admitirSessaoDaResposta({status: 200, payload: {data: {id: 'ses_existente'}}}, {sessaoAtual: 'ses_existente', registrarChamada}), 'ses_existente');
+  assert.equal(registrados.length, 0, 'retomada admitida não loga');
+  assert.deepEqual(erroDe(() => admitirSessaoDaResposta({status: 200, payload: {data: {id: 'ses_outro'}}}, {sessaoAtual: 'ses_existente', registrarChamada})),
+    {chave: 'err.opencode.otherSession', notSent: true});
+  assert.deepEqual(registrados.at(-1), ['opencode', 'sessão não criada: HTTP 200, id recebido "ses_outro"']);
+  assert.deepEqual(erroDe(() => admitirSessaoDaResposta({status: 500, payload: {}}, {sessaoAtual: 'ses_existente', registrarChamada})),
+    {chave: 'err.opencode.sessionRefused', notSent: true});
+  assert.deepEqual(registrados.at(-1), ['opencode', 'sessão não criada: HTTP 500, id recebido ""']);
+});
+
+test('mcpUnavailableNote: textos exatos pt-BR/en dos catálogos e composição só quando indisponível', async () => {
+  const {notaMcpMesaIndisponivel, comporPromptTutor} = await import('../casca-real/tutor-mcp-shim.mjs');
+  const pt = JSON.parse(fs.readFileSync(new URL('../casca-real/src/locales/pt-BR.json', import.meta.url), 'utf8'))['opencode.mcp.unavailableTutor'];
+  const en = JSON.parse(fs.readFileSync(new URL('../casca-real/src/locales/en.json', import.meta.url), 'utf8'))['opencode.mcp.unavailableTutor'];
+  assert.equal(notaMcpMesaIndisponivel('pt-BR'), pt);
+  assert.equal(notaMcpMesaIndisponivel('en'), en);
+  assert.equal(notaMcpMesaIndisponivel('fr'), pt);
+  assert.equal(comporPromptTutor('  Tutor  ', {mcpIndisponivel: false, idioma: 'en'}), 'Tutor');
+  assert.equal(comporPromptTutor('  Tutor  ', {mcpIndisponivel: true, idioma: 'en'}), `Tutor\n\n${en}`);
+  assert.equal(comporPromptTutor('', {mcpIndisponivel: true, idioma: 'pt-BR'}), pt);
 });

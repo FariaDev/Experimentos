@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0KoC8HnUvxd5EY7SlB2q3zz2Ya6yWrnGQWic5IZWDHg=' 'wasm-unsafe-eval' 'sha256-0KoC8HnUvxd5EY7SlB2q3zz2Ya6yWrnGQWic5IZWDHg=' 'sha256-0KoC8HnUvxd5EY7SlB2q3zz2Ya6yWrnGQWic5IZWDHg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-emW3lAF47IWe9uAGhl5VObReAldAhGLjX7w24FL+FnI=' 'wasm-unsafe-eval' 'sha256-emW3lAF47IWe9uAGhl5VObReAldAhGLjX7w24FL+FnI=' 'sha256-emW3lAF47IWe9uAGhl5VObReAldAhGLjX7w24FL+FnI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -3805,22 +3805,41 @@ function idDaSessaoCriada(payload) {
 }
 
 /**
- * Lê a resposta do `POST /api/session` da sessão descartável da tinta como o
- * `admitSession` fiel (`opencode-adapter.cjs:204-211`): HTTP 2xx com id `ses_`
- * devolve o id; senão lança a mensagem codificada (`err.opencode.sessionRefused`
- * fora de 2xx, `err.opencode.otherSession` em 2xx sem id válido), com `notSent`.
- * @param {unknown} criada
+ * O contrato do `admitSession` fiel (`opencode-adapter.cjs:204-211`) para o
+ * `POST /api/session` de qualquer conversa (principal, lateral, legado e
+ * tinta): 2xx com id `ses_` igual ao já aberto (`sessaoAtual`) ou, em
+ * conversa nova, `ses_` válido cunhado pelo servidor; senão loga a linha
+ * fiel na área `opencode` e lança a mensagem codificada
+ * (`err.opencode.sessionRefused` fora de 2xx, `err.opencode.otherSession` em
+ * 2xx sem id válido), com `notSent`.
+ * @param {unknown} criada resposta `{status, payload}` do POST
+ * @param {{sessaoAtual?: string, registrarChamada?: (nome: string, detalhe: unknown) => void}} [opcoes]
  * @returns {string}
- * @example sessaoDescartavelDaTinta({status: 200, payload: {data: {id: 'ses_x'}}}) // 'ses_x'
+ * @example admitirSessaoDaResposta({status: 200, payload: {data: {id: 'ses_x'}}}) // 'ses_x'
  */
-function sessaoDescartavelDaTinta(criada) {
+function admitirSessaoDaResposta(criada, {sessaoAtual = '', registrarChamada = () => {}} = {}) {
   const resposta = /** @type {{status?: unknown, payload?: unknown}} */ (criada && typeof criada === 'object' ? criada : {});
   const status = Number(resposta.status);
   const criadaOk = Number.isFinite(status) && status >= 200 && status < 300;
   const id = idDaSessaoCriada(resposta.payload);
-  if (criadaOk && SESSAO_OPENCODE_RE.test(id)) return id;
+  const atual = String(sessaoAtual || '');
+  if (criadaOk && id && id === atual) return id;
+  if (criadaOk && !atual && SESSAO_OPENCODE_RE.test(id)) return id;
+  registrarChamada('opencode', `sessão não criada: HTTP ${resposta.status}, id recebido ${JSON.stringify(id)}`);
   const chave = criadaOk ? 'err.opencode.otherSession' : 'err.opencode.sessionRefused';
   throw Object.assign(Error(mensagemTutor(chave)), {notSent: true});
+}
+
+/**
+ * Atalho da sessão descartável da tinta (`sessaoAtual` vazia): o servidor
+ * cunha o `ses_`, como `notebook-ink-bridge.cjs` com `sessionId: ''`.
+ * @param {unknown} criada
+ * @param {{registrarChamada?: (nome: string, detalhe: unknown) => void}} [opcoes]
+ * @returns {string}
+ * @example sessaoDescartavelDaTinta({status: 200, payload: {data: {id: 'ses_x'}}}) // 'ses_x'
+ */
+function sessaoDescartavelDaTinta(criada, opcoes = {}) {
+  return admitirSessaoDaResposta(criada, {sessaoAtual: '', ...opcoes});
 }
 
 /** @param {unknown} payload @returns {string} */
@@ -16769,28 +16788,24 @@ function criarLateral(deps) {
       /* Pasta própria do lateral (`prepareSide`, `tutor-engine-host.cjs:251`):
          o id é o UUID do descritor nativo do lateral (`nativeId`, o
          `record.id` da fiel), não o `sc-<uuid>` nem o `ses_`. O MCP `mesa` é
-         registrado nessa mesma pasta antes do admit, como o `openSession` fiel. */
-      const pasta = await pastaDaConversa(deps.invoke, descritor.nativeId);
-      await registrarMcpMesaNaPasta({
-        invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta,
-        registrarReal: deps.registrarReal || (() => {}), registrarChamada: deps.registrarChamada || (() => {}),
+         registrado nessa mesma pasta antes do admit, como o `openSession` fiel;
+         a pasta, o MCP e o contrato do POST são os de `abrirConversaNoServe`
+         (a mesma dona da principal, legado e tinta). */
+      const {idSessao} = await abrirConversaNoServe({
+        invoke: deps.invoke, tutorHttp: deps.tutorHttp, idConversa: descritor.nativeId,
+        sessaoAtual: String(descritor.nativeSessionId || ''),
+        registrarReal: deps.registrarReal || (() => {}),
+        registrarChamada: deps.registrarChamada || (() => {}),
+        /* Adotado (decisão A): o `ses_` é do servidor da 1.5.3 — readmitir
+           como o `admitSession` fiel: achou, reaproveita; não achou, o POST
+           com o mesmo id recria a sessão vazia. */
+        antesDoPost: async () => {
+          if (typeof descritor.legadoRaiz !== 'string' || !descritor.legadoRaiz) return false;
+          const achada = await deps.tutorHttp('GET', `/api/session/${encodeURIComponent(descritor.nativeSessionId)}`).catch(() => null);
+          return Boolean(achada && achada.status >= 200 && achada.status < 300);
+        },
       });
-      /* Adotado (decisão A): o `ses_` é do servidor da 1.5.3 — readmitir
-         como o `admitSession` fiel: achou, reaproveita; não achou, o POST
-         com o mesmo id recria a sessão vazia. */
-      if (typeof descritor.legadoRaiz === 'string' && descritor.legadoRaiz) {
-        const achada = await deps.tutorHttp('GET', `/api/session/${encodeURIComponent(descritor.nativeSessionId)}`).catch(() => null);
-        if (achada && achada.status >= 200 && achada.status < 300) sessoesProntas.add(descritor.nativeSessionId);
-      }
-      if (!sessoesProntas.has(descritor.nativeSessionId)) {
-        const criada = await deps.tutorHttp('POST', '/api/session', {
-          id: descritor.nativeSessionId, title: tituloSessaoServidorTutor(), location: {directory: pasta},
-        });
-        if (criada.status !== 200 && criada.status !== 201) {
-          throw Error(`A sessão lateral foi recusada (HTTP ${criada.status}).`);
-        }
-        sessoesProntas.add(descritor.nativeSessionId);
-      }
+      sessoesProntas.add(idSessao);
     }
     entrada.channelReady = true;
     idCorrente = descritor.id;
@@ -19105,6 +19120,43 @@ async function pastaDaConversa(invoke, descricao) {
 }
 
 /**
+ * Abre ou garante a conversa no `opencode serve`, como o `openSession` fiel
+ * (`opencode-adapter.cjs:171-186`): cria a pasta própria (`pastaDaConversa`),
+ * registra o MCP `mesa` na pasta antes do admit (quando `registrarMcp` é
+ * função) e manda o `POST /api/session` — sem `id` na conversa nova, com o
+ * `id` da sessão já aberta na retomada — validado por
+ * `admitirSessaoDaResposta`, a dona única do contrato de admissão para
+ * principal, lateral, legado e tinta. `antesDoPost` cobre a retomada adotada
+ * que consulta o servidor antes (GET): quando a sessão já existe, não há POST.
+ * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
+ *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>,
+ *   idConversa: string | {id?: string} | null | undefined,
+ *   sessaoAtual?: string, titulo?: string,
+ *   registrarMcp?: ((pasta: string) => Promise<any>) | null,
+ *   antesDoPost?: (() => Promise<boolean>) | null,
+ *   registrarReal?: (n: string, d: unknown) => void,
+ *   registrarChamada?: (n: string, d: unknown) => void}} opcoes
+ * @returns {Promise<{pasta: string, mcp: any, idSessao: string}>}
+ */
+async function abrirConversaNoServe(opcoes) {
+  const {invoke, tutorHttp, idConversa, sessaoAtual = '', titulo = tituloSessaoServidorTutor(),
+    antesDoPost = null, registrarReal = () => {}, registrarChamada = () => {}} = opcoes;
+  const registrarMcp = Object.hasOwn(opcoes, 'registrarMcp')
+    ? opcoes.registrarMcp
+    : (pasta) => registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada});
+  const pasta = await pastaDaConversa(invoke, idConversa);
+  const mcp = typeof registrarMcp === 'function' ? await registrarMcp(pasta) : null;
+  if (typeof antesDoPost === 'function' && await antesDoPost()) {
+    return {pasta, mcp, idSessao: String(sessaoAtual || '')};
+  }
+  const criada = await tutorHttp('POST', '/api/session', {
+    ...(sessaoAtual ? {id: sessaoAtual} : {}), title: titulo, location: {directory: pasta},
+  });
+  const idSessao = admitirSessaoDaResposta(criada, {sessaoAtual, registrarChamada});
+  return {pasta, mcp, idSessao};
+}
+
+/**
  * Métodos `desk.*` do tutor fake (B.3) para espalhar no objeto do shim:
  * cada um só é real com o fake ligado; desligado, devolve o stub nomeado
  * do caminho B.1/B.2. O estado e o transporte moram no shim (dependências
@@ -19250,13 +19302,11 @@ function criarMetodosTutor(deps) {
     const id = globalThis.crypto.randomUUID();
     let nativeSessionId = `ses_local_${loja.counter + 1}`;
     if (deps.tutorReal?.()) {
-      const pasta = await pastaDaConversa(invoke, id);
-      await registrarMcpNaPasta(pasta);
-      const criada = await tutorHttp('POST', '/api/session', {title: tituloSessaoServidorTutor(), location: {directory: pasta}});
-      nativeSessionId = criada.payload?.data?.id ?? criada.payload?.id ?? '';
-      if (criada.status < 200 || criada.status >= 300 || typeof nativeSessionId !== 'string' || !/^ses[A-Za-z0-9_-]{1,80}$/.test(nativeSessionId)) {
-        throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
-      }
+      const {idSessao} = await abrirConversaNoServe({
+        invoke, tutorHttp, idConversa: id, sessaoAtual: '',
+        registrarMcp: registrarMcpNaPasta, registrarReal, registrarChamada,
+      });
+      nativeSessionId = idSessao;
     }
     loja.counter += 1;
     return {id, nativeSessionId, path: `tutor/${id}`, label, preview: '', started: criadaEm.getTime(),
@@ -19275,14 +19325,20 @@ function criarMetodosTutor(deps) {
       loja.current = descricao.id;
       await gravarNovaSessao(loja);
     }
-    const pasta = await pastaDaConversa(invoke, descricao.id);
-    if (!criadaNoServe) {
-      const precisaRegistrar = opcoes?.registrarMcp === true || criadaAgora || !mcpRegistradoPorPasta.has(chaveMcpDaPasta(pasta));
-      if (precisaRegistrar) await registrarMcpNaPasta(pasta);
-      const criada = await tutorHttp('POST', '/api/session', {
-        id: descricao.nativeSessionId, title: tituloSessaoServidorTutor(), location: {directory: pasta},
+    let pasta;
+    if (criadaNoServe) {
+      pasta = await pastaDaConversa(invoke, descricao.id);
+    } else {
+      const aberta = await abrirConversaNoServe({
+        invoke, tutorHttp, idConversa: descricao.id,
+        sessaoAtual: String(descricao.nativeSessionId || ''),
+        registrarMcp: (pasta) => {
+          const precisaRegistrar = opcoes?.registrarMcp === true || criadaAgora || !mcpRegistradoPorPasta.has(chaveMcpDaPasta(pasta));
+          return precisaRegistrar ? registrarMcpNaPasta(pasta) : null;
+        },
+        registrarReal, registrarChamada,
       });
-      if (criada.status !== 200) throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
+      pasta = aberta.pasta;
     }
     deps.trocarSessaoAtual(descritorPublico(descricao));
     return {loja, descricao, pasta};
@@ -19595,10 +19651,10 @@ function criarMetodosTutor(deps) {
       const rodadaId = opcoes && typeof opcoes === 'object' && typeof opcoes.roundExamId === 'string' ? opcoes.roundExamId : '';
       if (rodadaId && typeof deps.abrirRodadaProva === 'function') await deps.abrirRodadaProva(rodadaId);
       if (!deps.tutorReal?.()) {
-        const pasta = await pastaDaConversa(invoke, descricao.id);
-        await registrarMcpNaPasta(pasta);
-        await tutorHttp('POST', '/api/session', {
-          id: descricao.nativeSessionId, title: tituloSessaoServidorTutor(), location: {directory: pasta},
+        await abrirConversaNoServe({
+          invoke, tutorHttp, idConversa: descricao.id,
+          sessaoAtual: String(descricao.nativeSessionId || ''),
+          registrarMcp: registrarMcpNaPasta, registrarReal, registrarChamada,
         });
       }
       if (descricao.digest) {
@@ -19635,10 +19691,10 @@ function criarMetodosTutor(deps) {
       loja.current = descricao.id;
       await gravarLojaSessoes(loja);
       deps.trocarSessaoAtual(descritorPublico(descricao));
-      const pasta = await pastaDaConversa(invoke, descricao.id);
-      await registrarMcpNaPasta(pasta);
-      await tutorHttp('POST', '/api/session', {
-        id: descricao.nativeSessionId, title: tituloSessaoServidorTutor(), location: {directory: pasta},
+      const {pasta} = await abrirConversaNoServe({
+        invoke, tutorHttp, idConversa: descricao.id,
+        sessaoAtual: String(descricao.nativeSessionId || ''),
+        registrarMcp: registrarMcpNaPasta, registrarReal, registrarChamada,
       });
       const modelos = await lerCatalogoTutor().catch(() => []);
       await selecaoCorrenteTutor(modelos).catch(() => null);
@@ -24408,7 +24464,7 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
      fiel lança `err.opencode.sessionRefused`/`otherSession` antes do envio e
      do DELETE (o `/ler-tinta` segue respondendo 500 `A leitura falhou.`). */
   const criada = await tutorHttp('POST', '/api/session', {location: {directory: diretorio}});
-  const idSessaoInk = sessaoDescartavelDaTinta(criada);
+  const idSessaoInk = admitirSessaoDaResposta(criada, {sessaoAtual: '', registrarChamada});
   try {
     await tutorHttp('POST', `/api/session/${encodeURIComponent(idSessaoInk)}/prompt`, {
       id: idDoFioDeMensagem(idNovaSessao()),
@@ -28256,18 +28312,20 @@ async function adotarConversaLegadaOpencode(token, dados) {
 async function garantirSessaoLegadaNoServidor(ses, entrada) {
   try {
     await garantirTutor();
-    const pasta = await pastaDaConversa(invoke, entrada.id);
-    await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada});
-    const achada = await tutorHttp('GET', `/api/session/${encodeURIComponent(ses)}`);
-    if (achada.status >= 200 && achada.status < 300) {
-      registrarReal('retomadaLegada', `${ses} já está no servidor do porte`);
-      return true;
-    }
-    registrarReal('retomadaLegada', `${ses} ausente no servidor (HTTP ${achada.status}); recriando com o mesmo id`);
-    const criada = await tutorHttp('POST', '/api/session', {id: ses, title: tituloSessaoServidorTutor(), location: {directory: pasta}});
-    if (criada.status >= 200 && criada.status < 300) return true;
-    registrarChamada('retomadaLegada', `${ses} não recriado no servidor (HTTP ${criada.status})`);
-    return false;
+    await abrirConversaNoServe({
+      invoke, tutorHttp, idConversa: entrada.id, sessaoAtual: ses,
+      registrarReal, registrarChamada,
+      antesDoPost: async () => {
+        const achada = await tutorHttp('GET', `/api/session/${encodeURIComponent(ses)}`);
+        if (achada.status >= 200 && achada.status < 300) {
+          registrarReal('retomadaLegada', `${ses} já está no servidor do porte`);
+          return true;
+        }
+        registrarReal('retomadaLegada', `${ses} ausente no servidor (HTTP ${achada.status}); recriando com o mesmo id`);
+        return false;
+      },
+    });
+    return true;
   } catch (erro) {
     registrarChamada('retomadaLegada', `${ses} não garantido no servidor: ${erro}`);
     return false;

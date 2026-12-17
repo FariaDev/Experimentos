@@ -1,7 +1,7 @@
 // @ts-check
-import {criarTradutorTutor, idDoFioDeMensagem, tituloSessaoServidorTutor} from './tutor-fake.mjs';
-import {TEXTO_OPENCODE_AUSENTE, pastaDaConversa} from './apoio-shim.mjs';
-import {garantirMcpMesaNaPasta, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
+import {criarTradutorTutor, idDoFioDeMensagem} from './tutor-fake.mjs';
+import {TEXTO_OPENCODE_AUSENTE, abrirConversaNoServe, pastaDaConversa} from './apoio-shim.mjs';
+import {garantirMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
 import {ehUuidTutor, uuidDeterministicoDe} from './loja-tutor.mjs';
 
 /* Chat lateral do porte (B.11 fatia 5): o manager da 1.5.3
@@ -551,28 +551,24 @@ export function criarLateral(deps) {
       /* Pasta própria do lateral (`prepareSide`, `tutor-engine-host.cjs:251`):
          o id é o UUID do descritor nativo do lateral (`nativeId`, o
          `record.id` da fiel), não o `sc-<uuid>` nem o `ses_`. O MCP `mesa` é
-         registrado nessa mesma pasta antes do admit, como o `openSession` fiel. */
-      const pasta = await pastaDaConversa(deps.invoke, descritor.nativeId);
-      await registrarMcpMesaNaPasta({
-        invoke: deps.invoke, tutorHttp: deps.tutorHttp, pasta,
-        registrarReal: deps.registrarReal || (() => {}), registrarChamada: deps.registrarChamada || (() => {}),
+         registrado nessa mesma pasta antes do admit, como o `openSession` fiel;
+         a pasta, o MCP e o contrato do POST são os de `abrirConversaNoServe`
+         (a mesma dona da principal, legado e tinta). */
+      const {idSessao} = await abrirConversaNoServe({
+        invoke: deps.invoke, tutorHttp: deps.tutorHttp, idConversa: descritor.nativeId,
+        sessaoAtual: String(descritor.nativeSessionId || ''),
+        registrarReal: deps.registrarReal || (() => {}),
+        registrarChamada: deps.registrarChamada || (() => {}),
+        /* Adotado (decisão A): o `ses_` é do servidor da 1.5.3 — readmitir
+           como o `admitSession` fiel: achou, reaproveita; não achou, o POST
+           com o mesmo id recria a sessão vazia. */
+        antesDoPost: async () => {
+          if (typeof descritor.legadoRaiz !== 'string' || !descritor.legadoRaiz) return false;
+          const achada = await deps.tutorHttp('GET', `/api/session/${encodeURIComponent(descritor.nativeSessionId)}`).catch(() => null);
+          return Boolean(achada && achada.status >= 200 && achada.status < 300);
+        },
       });
-      /* Adotado (decisão A): o `ses_` é do servidor da 1.5.3 — readmitir
-         como o `admitSession` fiel: achou, reaproveita; não achou, o POST
-         com o mesmo id recria a sessão vazia. */
-      if (typeof descritor.legadoRaiz === 'string' && descritor.legadoRaiz) {
-        const achada = await deps.tutorHttp('GET', `/api/session/${encodeURIComponent(descritor.nativeSessionId)}`).catch(() => null);
-        if (achada && achada.status >= 200 && achada.status < 300) sessoesProntas.add(descritor.nativeSessionId);
-      }
-      if (!sessoesProntas.has(descritor.nativeSessionId)) {
-        const criada = await deps.tutorHttp('POST', '/api/session', {
-          id: descritor.nativeSessionId, title: tituloSessaoServidorTutor(), location: {directory: pasta},
-        });
-        if (criada.status !== 200 && criada.status !== 201) {
-          throw Error(`A sessão lateral foi recusada (HTTP ${criada.status}).`);
-        }
-        sessoesProntas.add(descritor.nativeSessionId);
-      }
+      sessoesProntas.add(idSessao);
     }
     entrada.channelReady = true;
     idCorrente = descritor.id;

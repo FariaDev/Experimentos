@@ -104,6 +104,14 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_retomada_ler') return null;
     if (comando === 'casca_estudo_ler') return null;
     if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-notas-args/runtime/opencode-workspaces/${args.id}`;
+    if (comando === 'casca_tutor_http') {
+      if (args?.metodo === 'POST' && args?.rota === '/api/session') {
+        let pedido = {};
+        try { pedido = args.corpo ? JSON.parse(args.corpo) : {}; } catch { pedido = {}; }
+        return {status: 200, payload: {data: {id: pedido.id || 'ses_notas_1'}}};
+      }
+      return {status: 200, payload: {data: {}}};
+    }
     if (comando === 'casca_chat_pdf_concedidos') return [];
     return undefined;
   },

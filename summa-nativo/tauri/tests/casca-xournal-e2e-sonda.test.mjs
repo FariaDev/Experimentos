@@ -48,8 +48,9 @@ function tutorComCaptura(disponivel) {
     registrarChamada: () => {},
     stubNomeado: () => async () => undefined,
     garantirTutor: async () => {},
-    tutorHttp: async (/** @type {string} */ metodo, /** @type {string} */ rota) => {
+    tutorHttp: async (/** @type {string} */ metodo, /** @type {string} */ rota, /** @type {any} */ corpo) => {
       if (metodo === 'GET' && rota.includes('/message')) return {status: 200, payload: {data: []}};
+      if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: corpo?.id || 'ses_1'}}};
       return {status: 200, payload: {data: {id: 'ses_1'}}};
     },
     lerCatalogoTutor: async () => [],

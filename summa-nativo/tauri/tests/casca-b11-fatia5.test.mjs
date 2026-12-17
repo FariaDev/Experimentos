@@ -164,7 +164,7 @@ function montarLateral(cenario = {}) {
   };
   const tutorHttp = async (metodo, rota, corpo) => {
     http.push({metodo, rota, corpo});
-    if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {}};
+    if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: corpo?.id || 'ses_side_1'}}};
     if (metodo === 'GET' && rota.includes('/message')) return {status: 200, payload: {data: []}};
     if (metodo === 'POST' && rota.endsWith('/prompt')) {
       if (cenario.erroPrompt) throw Error('fake fora do ar');

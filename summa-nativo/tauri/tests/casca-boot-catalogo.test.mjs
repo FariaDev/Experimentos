@@ -36,6 +36,11 @@ async function carregarBootLivre({sufixo, tutorLigado}) {
       if (comando === 'casca_zen_ao_vivo') return pendente();
       if (comando === 'casca_tutor_http') {
         if (args?.metodo === 'GET' && args?.rota === '/api/model') return pendente();
+        if (args?.metodo === 'POST' && args?.rota === '/api/session') {
+          let pedido = {};
+          try { pedido = args.corpo ? JSON.parse(args.corpo) : {}; } catch { pedido = {}; }
+          return {status: 200, payload: {data: {id: pedido.id || 'ses_sumnativo-free'}}};
+        }
         return {status: 200, payload: {data: {id: 'ses_sumnativo-free'}}};
       }
       if (comando === 'casca_estudo_ler') return null;

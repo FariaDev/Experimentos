@@ -161,7 +161,10 @@ test('R10 loja de sessões: newSession com a loja falhando conta no watchdog e n
     registrarChamada: () => {},
     stubNomeado: () => () => undefined,
     garantirTutor: async () => {},
-    tutorHttp: async () => ({}),
+    tutorHttp: async (/** @type {string} */ metodo, /** @type {string} */ rota, /** @type {any} */ corpo) => {
+      if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: corpo?.id || 'ses_local_1'}}};
+      return {};
+    },
     lerCatalogoTutor: async () => [],
     selecaoCorrenteTutor: async () => null,
     definirSelecaoTutor: async () => {},

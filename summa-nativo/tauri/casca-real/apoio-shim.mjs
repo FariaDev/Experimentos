@@ -7,7 +7,7 @@
 import {providerView} from './src/opencode-providers-state.mjs';
 import {converterHistoricoTutor, idDoFioDeMensagem, MSG_COMPACTACAO_FALHOU, rotuloDataHoraTutor, tituloSessaoServidorTutor} from './tutor-fake.mjs';
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
-import {comporPromptTutor, garantirMcpMesaNaPasta, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
+import {admitirSessaoDaResposta, comporPromptTutor, garantirMcpMesaNaPasta, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
 import {lerLojaTutor} from './loja-tutor.mjs';
 
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
@@ -384,6 +384,43 @@ export async function pastaDaConversa(invoke, descricao) {
 }
 
 /**
+ * Abre ou garante a conversa no `opencode serve`, como o `openSession` fiel
+ * (`opencode-adapter.cjs:171-186`): cria a pasta própria (`pastaDaConversa`),
+ * registra o MCP `mesa` na pasta antes do admit (quando `registrarMcp` é
+ * função) e manda o `POST /api/session` — sem `id` na conversa nova, com o
+ * `id` da sessão já aberta na retomada — validado por
+ * `admitirSessaoDaResposta`, a dona única do contrato de admissão para
+ * principal, lateral, legado e tinta. `antesDoPost` cobre a retomada adotada
+ * que consulta o servidor antes (GET): quando a sessão já existe, não há POST.
+ * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
+ *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>,
+ *   idConversa: string | {id?: string} | null | undefined,
+ *   sessaoAtual?: string, titulo?: string,
+ *   registrarMcp?: ((pasta: string) => Promise<any>) | null,
+ *   antesDoPost?: (() => Promise<boolean>) | null,
+ *   registrarReal?: (n: string, d: unknown) => void,
+ *   registrarChamada?: (n: string, d: unknown) => void}} opcoes
+ * @returns {Promise<{pasta: string, mcp: any, idSessao: string}>}
+ */
+export async function abrirConversaNoServe(opcoes) {
+  const {invoke, tutorHttp, idConversa, sessaoAtual = '', titulo = tituloSessaoServidorTutor(),
+    antesDoPost = null, registrarReal = () => {}, registrarChamada = () => {}} = opcoes;
+  const registrarMcp = Object.hasOwn(opcoes, 'registrarMcp')
+    ? opcoes.registrarMcp
+    : (pasta) => registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada});
+  const pasta = await pastaDaConversa(invoke, idConversa);
+  const mcp = typeof registrarMcp === 'function' ? await registrarMcp(pasta) : null;
+  if (typeof antesDoPost === 'function' && await antesDoPost()) {
+    return {pasta, mcp, idSessao: String(sessaoAtual || '')};
+  }
+  const criada = await tutorHttp('POST', '/api/session', {
+    ...(sessaoAtual ? {id: sessaoAtual} : {}), title: titulo, location: {directory: pasta},
+  });
+  const idSessao = admitirSessaoDaResposta(criada, {sessaoAtual, registrarChamada});
+  return {pasta, mcp, idSessao};
+}
+
+/**
  * Métodos `desk.*` do tutor fake (B.3) para espalhar no objeto do shim:
  * cada um só é real com o fake ligado; desligado, devolve o stub nomeado
  * do caminho B.1/B.2. O estado e o transporte moram no shim (dependências
@@ -529,13 +566,11 @@ export function criarMetodosTutor(deps) {
     const id = globalThis.crypto.randomUUID();
     let nativeSessionId = `ses_local_${loja.counter + 1}`;
     if (deps.tutorReal?.()) {
-      const pasta = await pastaDaConversa(invoke, id);
-      await registrarMcpNaPasta(pasta);
-      const criada = await tutorHttp('POST', '/api/session', {title: tituloSessaoServidorTutor(), location: {directory: pasta}});
-      nativeSessionId = criada.payload?.data?.id ?? criada.payload?.id ?? '';
-      if (criada.status < 200 || criada.status >= 300 || typeof nativeSessionId !== 'string' || !/^ses[A-Za-z0-9_-]{1,80}$/.test(nativeSessionId)) {
-        throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
-      }
+      const {idSessao} = await abrirConversaNoServe({
+        invoke, tutorHttp, idConversa: id, sessaoAtual: '',
+        registrarMcp: registrarMcpNaPasta, registrarReal, registrarChamada,
+      });
+      nativeSessionId = idSessao;
     }
     loja.counter += 1;
     return {id, nativeSessionId, path: `tutor/${id}`, label, preview: '', started: criadaEm.getTime(),
@@ -554,14 +589,20 @@ export function criarMetodosTutor(deps) {
       loja.current = descricao.id;
       await gravarNovaSessao(loja);
     }
-    const pasta = await pastaDaConversa(invoke, descricao.id);
-    if (!criadaNoServe) {
-      const precisaRegistrar = opcoes?.registrarMcp === true || criadaAgora || !mcpRegistradoPorPasta.has(chaveMcpDaPasta(pasta));
-      if (precisaRegistrar) await registrarMcpNaPasta(pasta);
-      const criada = await tutorHttp('POST', '/api/session', {
-        id: descricao.nativeSessionId, title: tituloSessaoServidorTutor(), location: {directory: pasta},
+    let pasta;
+    if (criadaNoServe) {
+      pasta = await pastaDaConversa(invoke, descricao.id);
+    } else {
+      const aberta = await abrirConversaNoServe({
+        invoke, tutorHttp, idConversa: descricao.id,
+        sessaoAtual: String(descricao.nativeSessionId || ''),
+        registrarMcp: (pasta) => {
+          const precisaRegistrar = opcoes?.registrarMcp === true || criadaAgora || !mcpRegistradoPorPasta.has(chaveMcpDaPasta(pasta));
+          return precisaRegistrar ? registrarMcpNaPasta(pasta) : null;
+        },
+        registrarReal, registrarChamada,
       });
-      if (criada.status !== 200) throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
+      pasta = aberta.pasta;
     }
     deps.trocarSessaoAtual(descritorPublico(descricao));
     return {loja, descricao, pasta};
@@ -874,10 +915,10 @@ export function criarMetodosTutor(deps) {
       const rodadaId = opcoes && typeof opcoes === 'object' && typeof opcoes.roundExamId === 'string' ? opcoes.roundExamId : '';
       if (rodadaId && typeof deps.abrirRodadaProva === 'function') await deps.abrirRodadaProva(rodadaId);
       if (!deps.tutorReal?.()) {
-        const pasta = await pastaDaConversa(invoke, descricao.id);
-        await registrarMcpNaPasta(pasta);
-        await tutorHttp('POST', '/api/session', {
-          id: descricao.nativeSessionId, title: tituloSessaoServidorTutor(), location: {directory: pasta},
+        await abrirConversaNoServe({
+          invoke, tutorHttp, idConversa: descricao.id,
+          sessaoAtual: String(descricao.nativeSessionId || ''),
+          registrarMcp: registrarMcpNaPasta, registrarReal, registrarChamada,
         });
       }
       if (descricao.digest) {
@@ -914,10 +955,10 @@ export function criarMetodosTutor(deps) {
       loja.current = descricao.id;
       await gravarLojaSessoes(loja);
       deps.trocarSessaoAtual(descritorPublico(descricao));
-      const pasta = await pastaDaConversa(invoke, descricao.id);
-      await registrarMcpNaPasta(pasta);
-      await tutorHttp('POST', '/api/session', {
-        id: descricao.nativeSessionId, title: tituloSessaoServidorTutor(), location: {directory: pasta},
+      const {pasta} = await abrirConversaNoServe({
+        invoke, tutorHttp, idConversa: descricao.id,
+        sessaoAtual: String(descricao.nativeSessionId || ''),
+        registrarMcp: registrarMcpNaPasta, registrarReal, registrarChamada,
       });
       const modelos = await lerCatalogoTutor().catch(() => []);
       await selecaoCorrenteTutor(modelos).catch(() => null);

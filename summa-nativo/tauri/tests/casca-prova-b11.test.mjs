@@ -64,7 +64,11 @@ function criarMundoIntegracao() {
     registrarReal: () => {}, registrarChamada: () => {},
     stubNomeado: () => async () => { throw new Error('stub'); },
     garantirTutor: async () => {},
-    tutorHttp: async (/** @type {string} */ metodo, /** @type {string} */ caminho) => { posts.push(`${metodo} ${caminho}`); return {}; },
+    tutorHttp: async (/** @type {string} */ metodo, /** @type {string} */ caminho, /** @type {any} */ corpo) => {
+      posts.push(`${metodo} ${caminho}`);
+      if (metodo === 'POST' && caminho === '/api/session') return {status: 200, payload: {data: {id: corpo?.id || 'ses_prova_fake'}}};
+      return {status: 200, payload: {}};
+    },
     lerCatalogoTutor: async () => [],
     selecaoCorrenteTutor: async () => null,
     definirSelecaoTutor: async () => {},
