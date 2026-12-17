@@ -622,7 +622,7 @@ mod test_tutor {
         for invalida in [tinta.as_str(), casca.as_str(), "/qualquer/pasta", ""] {
             let erro = opencode_processo::pasta_conversa_de_caminho(&runtime, invalida).unwrap_err();
             assert!(erro.contains("casca_mesa_registro"), "erro nomeia o comando: {erro}");
-            assert!(erro.contains(invalida), "erro traz o recebido: {erro}");
+            assert!(erro.contains(&format!("{invalida:?}")), "erro traz o recebido entre aspas (Debug escapa a barra do Windows): {erro}");
         }
     }
 
