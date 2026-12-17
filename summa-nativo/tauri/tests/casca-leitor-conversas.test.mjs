@@ -16,6 +16,7 @@ import {
   analisarConversaPi, analisarDescritorLateral, analisarDescritorNativo,
   montarAtividadesLegadas,
 } from '../casca-real/leitor-legado.mjs';
+import {parseMessage} from '../casca-real/src/i18n.mjs';
 
 const U_CLAUDE = '11111111-1111-4111-8111-111111111111';
 const U_OPENCODE = '22222222-2222-4222-8222-222222222222';
@@ -286,7 +287,11 @@ test('sidechat histórico: abre o lateral da conversa legada sem o envelope; cor
   assert.equal(carga.messages.length, 2);
   assert.equal(carga.messages[0].content[0].text, 'Me ajude com fração');
   assert.equal(carga.messages[1].content[0].text, 'Claro, vamos por partes.');
-  await assert.rejects(desk.sidechatRead({id: `sc-${SC_CORROMPIDO}`}), /não encontrado|Chat lateral/i);
+  await assert.rejects(desk.sidechatRead({id: `sc-${SC_CORROMPIDO}`}), (/** @type {any} */ erro) => {
+    /* Fiel `sidechat-manager.cjs:146` + `pt-BR.json:1037`: uiMsg('err.sidechat.notFound'). */
+    assert.deepEqual(parseMessage(erro.message), {key: 'err.sidechat.notFound', args: {}});
+    return true;
+  });
 });
 
 test('activities históricas: lista e lê a atividade da conversa legada com o estado salvo', async () => {

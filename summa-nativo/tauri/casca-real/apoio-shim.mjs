@@ -415,6 +415,20 @@ export function criarMetodosTutor(deps) {
      envio/controles. O objeto pode vir do shim-boot para compartilhar o
      contador entre módulos; sem ele, o módulo usa o seu. */
   const estadoEnvios = deps.estadoEnviosTutor || {emCurso: 0};
+  const MAX_TURNOS_NATIVOS = 200;
+  /** @param {any} descricao @param {{user: string, messageId: string, retry?: boolean}} turno
+   *  Espelho do `onTurn` fiel (`native-persistence.cjs:78-86`): o aceite
+   *  acrescenta `{user, messageId}` a `nativeTurns`; o refazer troca a última
+   *  entrada (`retry:true` faz `pop` antes de `push`). */
+  function registrarTurnoMotor(descricao, turno) {
+    const lista = Array.isArray(descricao.nativeTurns) ? descricao.nativeTurns.slice() : [];
+    if (turno.retry === true) lista.pop();
+    lista.push({
+      user: String(turno.user || '').slice(0, 200),
+      messageId: String(turno.messageId || '').slice(0, 200),
+    });
+    descricao.nativeTurns = lista.slice(-MAX_TURNOS_NATIVOS);
+  }
   /** @returns {Promise<Record<string, unknown>>} metadados da conversa (async: cards/descritor) */
   async function metaDaConversa(modelos) {
     if (typeof metaTutor !== 'function') return {};
@@ -803,23 +817,32 @@ export function criarMetodosTutor(deps) {
          resultado de cartão fora — ele não passa por este prompt). */
       deps.lembrarTurnoAluno?.(conversaDoTurno, typeof payload?.text === 'string' ? payload.text : '', turnoRevisavel);
       const messageIdServidor = typeof item.id === 'string' ? item.id : '';
-      ultimoTurno = {
-        serverId, text: texto, files: imagens, modelo: String(corpo.model || ''),
-        ...(messageIdServidor ? {messageId: messageIdServidor} : {}),
-      };
-      /* O contexto só conta como enviado no aceite; a etiqueta da sessão
-         ganha o começo da conversa para a biblioteca (o preview do host). */
-      if (!descricao.preview && textoBase.trim()) {
-        descricao.preview = umaLinha(textoBase).slice(0, 120);
-        descricao.label = descricao.label || 'Conversa';
-        await gravarLojaSessoes(loja);
-      }
       /* O runId interno é o attemptId do renderer (a Mesa casa o turno
          e as estatísticas deduplicam por ele); o id do fio (`corpo.id`)
          é só o que o servidor ordena — medido: com ele no lugar do
          attemptId, runId e a contagem divergiam (xournal-e2e). */
       const idInterno = typeof payload?.attemptId === 'string' && payload.attemptId
         ? payload.attemptId : String(item.id || corpo.id);
+      ultimoTurno = {
+        serverId, text: texto, files: imagens, modelo: String(corpo.model || ''),
+        ...(messageIdServidor ? {messageId: messageIdServidor} : {}),
+      };
+      /* `native-persistence.cjs:70-86` fiel: o aceite grava `nativeTurns`
+         no descritor para o refazer de uma conversa reaberta. */
+      registrarTurnoMotor(descricao, {user: idInterno, messageId: messageIdServidor});
+      /* O contexto só conta como enviado no aceite; a etiqueta da sessão
+         ganha o começo da conversa para a biblioteca (o preview do host). */
+      if (!descricao.preview && textoBase.trim()) {
+        descricao.preview = umaLinha(textoBase).slice(0, 120);
+        descricao.label = descricao.label || 'Conversa';
+      }
+      const gravouTurno = await gravarLojaSessoes(loja);
+      if (!gravouTurno) {
+        emitirParaRenderer({
+          type: 'desk_warn', conversationId: String(descricao.path || ''), runId: idInterno,
+          message: mensagemTutor('opencode.svc.cacheFail'),
+        });
+      }
       tradutorTutor.abrirTurno(idInterno, modelo);
       if (deps.registrarPromptAceito) {
         const capturas = (Array.isArray(payload?.images) ? payload.images : [])
@@ -1105,6 +1128,16 @@ export function criarMetodosTutor(deps) {
     retryLastTurn: () => contandoEnvio(async () => {
       if (!tutorLigado()) return stubNomeado('retryLastTurn')();
       registrarReal('retryLastTurn', 'revert do host: stage no servidor e reenvio da mesma mensagem');
+      /* `service.cjs:30-33,384` fiel: `capabilities(engine).retryLastTurn`
+         só existe no OpenCode; motor legado recusa antes de qualquer escrita. */
+      const lojaMotor = await lerLojaSessoes();
+      const sessaoMotor = lojaMotor.sessions.find((/** @type {any} */ s) => s && s.id === lojaMotor.current);
+      const sessaoAtualMotor = typeof deps.sessaoAtualTutor === 'function'
+        ? await deps.sessaoAtualTutor().catch(() => null) : null;
+      const motorAtual = sessaoMotor?.engine
+        ? String(sessaoMotor.engine)
+        : String(sessaoAtualMotor?.engine || 'opencode');
+      if (motorAtual !== 'opencode') return {refused: true, code: 'RETRY_UNSUPPORTED'};
       await garantirTutor();
       /* `service.cjs:382-394` fiel: ocupado (`_busy()` inclui envio/refazer
          em curso, turno aberto e `_configuring`) recusa antes de qualquer
@@ -1115,26 +1148,53 @@ export function criarMetodosTutor(deps) {
       if (ocupado) return {refused: true, code: 'RETRY_BUSY'};
       if (typeof deps.estaEntregaIncerta === 'function' && await deps.estaEntregaIncerta() === true) return {refused: true, code: 'RETRY_UNCERTAIN'};
       const {loja, descricao} = await sessaoCorrenteCompleta();
-      void loja;
-      let anterior = ultimoTurno && ultimoTurno.serverId === descricao.id ? ultimoTurno : null;
-      /* Sem o turno na memória (app reaberto): a última fala do aluno no
-         histórico é a candidata, como o `latestUser` do host. */
-      if (!anterior) {
-        const mensagens = await historicoConvertido(descricao.id).catch(() => []);
-        const ultima = [...mensagens].reverse().find((/** @type {any} */ m) => m.role === 'user');
-        if (ultima) {
-          const texto = (ultima.content || []).filter((/** @type {any} */ p) => p.type === 'text').map((/** @type {any} */ p) => p.text).join('\n');
-          anterior = {serverId: descricao.id, text: texto, files: [], modelo: ''};
-          (/** @type {any} */ anterior).messageId = ultima.id;
+      /* `service.cjs:351-357,387-389` + `native-persistence.cjs:44-47,70-75`:
+         a memória do bridge vence; reaberta, o último turno é o último item
+         de `nativeTurns` do descritor. Descritor antigo sem o campo (ou sem
+         item) é RETRY_NO_TURN — nunca cai no último usuário do histórico. */
+      const doMemory = ultimoTurno && ultimoTurno.serverId === descricao.id ? ultimoTurno : null;
+      /** @type {{messageId: string, text?: string, files?: any[], modelo?: string} | null} */
+      let anterior = null;
+      let pacoteDeMemoria = false;
+      if (doMemory) {
+        anterior = {
+          messageId: typeof doMemory.messageId === 'string' ? doMemory.messageId : '',
+          text: String(doMemory.text || ''),
+          files: Array.isArray(doMemory.files) ? doMemory.files : [],
+          modelo: String(doMemory.modelo || ''),
+        };
+        pacoteDeMemoria = true;
+      } else if (Array.isArray(descricao.nativeTurns) && descricao.nativeTurns.length) {
+        const ultimo = descricao.nativeTurns[descricao.nativeTurns.length - 1];
+        if (ultimo && typeof ultimo === 'object') {
+          anterior = {messageId: typeof ultimo.messageId === 'string' ? ultimo.messageId : ''};
         }
       }
       if (!anterior) return {refused: true, code: 'RETRY_NO_TURN'};
-      const messageID = (typeof anterior.messageId === 'string' && anterior.messageId)
-        || (await historicoConvertido(descricao.id).catch(() => []))
-          .filter((/** @type {any} */ m) => m.role === 'user').pop()?.id
-        || '';
-      if (!messageID) return {refused: true, code: 'RETRY_NO_ENGINE_ID'};
+      if (!anterior.messageId) return {refused: true, code: 'RETRY_NO_ENGINE_ID'};
+      if (!pacoteDeMemoria) {
+        /* `service.cjs:359,363-373` fiel: o pacote vem da última fala do
+           aluno no histórico (`_lastUserIndex`); sem ela (index<0) é
+           RETRY_NO_TURN antes de olhar o texto. */
+        const mensagens = await historicoConvertido(descricao.id).catch(() => []);
+        let indice = -1;
+        for (let i = mensagens.length - 1; i >= 0; i -= 1) {
+          if (mensagens[i]?.role === 'user') { indice = i; break; }
+        }
+        if (indice < 0) return {refused: true, code: 'RETRY_NO_TURN'};
+        const ultima = /** @type {any} */ (mensagens[indice]);
+        anterior.text = (Array.isArray(ultima.content) ? ultima.content : [])
+          .filter((/** @type {any} */ parte) => parte && parte.type === 'text')
+          .map((/** @type {any} */ parte) => String(parte.text || '')).join('\n');
+        anterior.files = [];
+        if (!anterior.modelo) {
+          const modelos = await lerCatalogoTutor().catch(() => []);
+          const selecao = await selecaoCorrenteTutor(modelos).catch(() => null);
+          if (selecao?.provider) anterior.modelo = `${selecao.provider}/${selecao.id}`;
+        }
+      }
       if (!String(anterior.text || '').trim()) return {refused: true, code: 'RETRY_EMPTY'};
+      const messageID = anterior.messageId;
       /* A máquina de revert do host (`opencode-revert.cjs:24-43`): o stage
          marca a fala; o reenvio com o MESMO pacote comita o revert; falha
          antes do aceite desfaz o revert com DELETE /revert. */
@@ -1146,7 +1206,7 @@ export function criarMetodosTutor(deps) {
       tradutorTutor.aguardarAceite();
       const corpo = {
         id: idDoFioDeMensagem(''),
-        text: anterior.text, resume: true,
+        text: String(anterior.text || ''), resume: true,
         ...(anterior.files?.length ? {files: anterior.files} : {}),
         ...(anterior.modelo ? {model: anterior.modelo} : {}),
       };
@@ -1191,10 +1251,29 @@ export function criarMetodosTutor(deps) {
           {uncertain: true, notSent: false, status: resposta.status},
         );
       }
-      const novoId = String(item.id || corpo.id);
-      ultimoTurno = {...anterior, messageId: novoId};
+      const messageIdAceite = typeof item.id === 'string' ? item.id : '';
+      const novoId = messageIdAceite || String(corpo.id || '');
+      ultimoTurno = {
+        serverId: descricao.id, text: String(anterior.text || ''),
+        files: Array.isArray(anterior.files) ? anterior.files : [],
+        modelo: String(anterior.modelo || ''),
+        ...(messageIdAceite ? {messageId: messageIdAceite} : {}),
+      };
+      /* `native-persistence.cjs:78-86` fiel: o refazer faz `pop` da última
+         entrada e grava a nova (`onTurn({..., retry:true})`). */
+      registrarTurnoMotor(descricao, {user: String(corpo.id || ''), messageId: messageIdAceite, retry: true});
+      const gravouTurno = await gravarLojaSessoes(loja);
+      if (!gravouTurno) {
+        emitirParaRenderer({
+          type: 'desk_warn', conversationId: String(descricao.path || ''), runId: novoId,
+          message: mensagemTutor('opencode.svc.cacheFail'),
+        });
+      }
       tradutorTutor.abrirTurno(novoId, String(anterior.modelo || ''));
-      return {streaming: tradutorTutor.ocupado(), retried: true, messageId: novoId};
+      return {
+        streaming: tradutorTutor.ocupado(), retried: true,
+        ...(messageIdAceite ? {messageId: messageIdAceite} : {}),
+      };
     }),
   };
 }
