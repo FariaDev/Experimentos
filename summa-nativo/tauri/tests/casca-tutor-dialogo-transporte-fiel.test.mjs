@@ -131,9 +131,15 @@ test('respond: sem diálogo pendente no OpenCode recusa com err.dialog.noPending
   assert.equal(cena.estudo.get('tutor-sessoes.json'), lojaAntes, 'respond não grava nada novo em tutor-sessoes.json');
 });
 
-test('prompt: falha de transporte resolve com err.opencode.unreachable marcado, incerta e persiste delivery como a fiel', async () => {
+test('prompt: falha de transporte resolve com err.opencode.unreachable marcado, incerta e não grava tutor-sessoes.json', async () => {
   const {desk} = await carregarApp('prompt');
   await desk.connect('id-transporte');
+  /* Sessão já instruída: isola a marca de incerteza da escrita legítima de
+     `publicarInstrucoes` (`apoio-shim.mjs:755`) para o delta ser só dela. */
+  const lojaInicial = JSON.parse(String(cena.estudo.get('tutor-sessoes.json')));
+  lojaInicial.sessions.find((/** @type {any} */ s) => s.id === lojaInicial.current).instruida = true;
+  cena.estudo.set('tutor-sessoes.json', JSON.stringify(lojaInicial));
+  const lojaAntes = cena.estudo.get('tutor-sessoes.json');
   cena.promptar = () => { throw {code: 'timeout', timeout: true}; };
   const envio = await desk.prompt({text: 'Pergunta incerta.', attemptId: 't-transporte'});
   /* Fiel `tutor-prompt-host.cjs:182` + `opencode-http.cjs:60-69` +
@@ -150,9 +156,13 @@ test('prompt: falha de transporte resolve com err.opencode.unreachable marcado, 
   assert.equal(cena.http.filter((a) => a.metodo === 'POST' && String(a.rota).endsWith('/prompt')).length, 1, 'falha de transporte não reenvia sozinha');
   assert.equal((await desk.health()).isRunning, false, 'tradutor é liberado depois da falha');
   assert.deepEqual((await desk.health()).conversationStatus, {uncertain: true, invalid: false}, 'entrega incerta na conversa');
-  const loja = JSON.parse(String(cena.estudo.get('tutor-sessoes.json')));
-  const atual = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);
-  assert.equal(atual?.delivery?.status, 'uncertain', 'fase uncertain persistida na entrada existente da loja');
+  /* Fiel 1.5.3 persiste `delivery.status='uncertain'` no descritor
+     (`desk/src/agents/native-persistence.cjs:49-50` ->
+     `desk/src/agents/conversation-turn.cjs:166-190`; lido em
+     `desk/opencode-tutor-host.cjs:159` e `desk/tutor-engine-host.cjs:209`),
+     não em `tutor-sessoes.json`. Nesta branch o descritor só chega com a
+     cadeia B (`conversa-loja-fiel`); a regra do Duet veda escrita nova na loja. */
+  assert.equal(cena.estudo.get('tutor-sessoes.json'), lojaAntes, 'falha de transporte incerta não grava tutor-sessoes.json');
   const proximo = await desk.prompt({text: 'Outra.', attemptId: 't-outra'});
   assert.equal(proximo.sent, false);
   assert.equal(proximo.retryable, false);

@@ -187,6 +187,7 @@ test('prompt: resposta HTTP não aceita segue o outcome da fiel e marca conversa
   assert.deepEqual(parseMessage(recusado.error), {key: 'err.opencode.refused', args: {action: 'opencode.action.prompt'}});
   assert.deepEqual((await desk.health()).conversationStatus, {uncertain: false, invalid: false}, 'recusa provada não marca incerteza');
 
+  const lojaAntes = cena.estudo.get('tutor-sessoes.json');
   cena.promptar = () => ({status: 503, payload: null});
   const semAceite = await desk.prompt({text: 'Indisponível.', attemptId: 't-503'});
   assert.equal(semAceite.sent, false);
@@ -195,9 +196,13 @@ test('prompt: resposta HTTP não aceita segue o outcome da fiel e marca conversa
   assert.deepEqual(parseMessage(semAceite.error), {key: 'err.opencode.unconfirmed', args: {action: 'opencode.action.prompt'}});
   assert.deepEqual((await desk.health()).conversationStatus, {uncertain: true, invalid: false}, '503 marca uncertain no health');
   assert.deepEqual((await desk.getConfig()).conversationStatus, {uncertain: true, invalid: false}, '503 marca uncertain no getConfig');
-  const loja = JSON.parse(String(cena.estudo.get('tutor-sessoes.json')));
-  const atual = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);
-  assert.equal(atual?.delivery?.status, 'uncertain', 'fase uncertain persiste no descritor da loja');
+  /* Fiel 1.5.3 grava `delivery.status='uncertain'` no descritor
+     (`desk/src/agents/native-persistence.cjs:49-50` ->
+     `desk/src/agents/conversation-turn.cjs:166-190`; lido em
+     `desk/opencode-tutor-host.cjs:159` e `desk/tutor-engine-host.cjs:209`).
+     A regra do Duet proíbe escrita nova em `tutor-sessoes.json`; nesta branch
+     o descritor só chega com a cadeia B (`conversa-loja-fiel`). */
+  assert.equal(cena.estudo.get('tutor-sessoes.json'), lojaAntes, '503 incerta não grava tutor-sessoes.json');
 
   const antesRecusa = postsRota('/prompt').length;
   const depois = await desk.prompt({text: 'Outra.', attemptId: 't-outra'});

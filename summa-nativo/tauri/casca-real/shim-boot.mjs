@@ -1343,20 +1343,20 @@ async function lerLojaSessoesBrutaTutor() {
   }
 }
 
-/** Marca incerteza na conversa corrente (memória + loja, como o descritor fiel). */
-async function marcarConversaIncertaTutor(alvo = caminhoConversaAtualTutor()) {
+/** Marca incerteza na conversa corrente só em memória
+ *  (`conversasComEntregaIncertaTutor`). A fiel 1.5.3 persiste
+ *  `delivery.status='uncertain'` no descritor
+ *  (`desk/src/agents/native-persistence.cjs:49-50` ->
+ *  `conversations.writeTurnMetadata`, sidecar `.turn` /
+ *  `runtime/conversations/opencode-<uuid>.json`; lido em
+ *  `desk/opencode-tutor-host.cjs:159` e `desk/tutor-engine-host.cjs:209`).
+ *  Nesta branch ainda não há gravação de descritor (chega com a cadeia B,
+ *  `conversa-loja-fiel`): a regra do Duet veda escrita nova em
+ *  `tutor-sessoes.json`. Lacuna: a marca se perde entre reaberturas do app
+ *  até a B entrar. */
+function marcarConversaIncertaTutor(alvo = caminhoConversaAtualTutor()) {
   const caminho = String(alvo || DESCRITOR_TUTOR);
   conversasComEntregaIncertaTutor.add(caminho);
-  try {
-    const bruto = await lerLojaSessoesBrutaTutor();
-    if (!bruto.valida || !bruto.loja || !Array.isArray(bruto.loja.sessions)) return;
-    const loja = bruto.loja;
-    const entrada = loja.sessions.find((/** @type {any} */ item) => item && (item.path === caminho || item.id === loja.current));
-    if (!entrada) return;
-    const anterior = entrada.delivery && typeof entrada.delivery === 'object' ? entrada.delivery : {id: ''};
-    entrada.delivery = {...anterior, id: typeof anterior.id === 'string' ? anterior.id : '', status: 'uncertain'};
-    await invoke('casca_estudo_gravar', {nome: 'tutor-sessoes.json', texto: JSON.stringify(loja)});
-  } catch { /* a incerteza em memória continua valendo mesmo sem disco */ }
 }
 
 /** `conversationStatus` fiel (`tutor-engine-host.cjs:209`): `uncertain` do

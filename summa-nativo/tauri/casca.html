@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-kGyqsi8Y9pkgmtQLtMp9PclFh4xMJ/K8iR+lRU+aF4Y=' 'wasm-unsafe-eval' 'sha256-kGyqsi8Y9pkgmtQLtMp9PclFh4xMJ/K8iR+lRU+aF4Y=' 'sha256-kGyqsi8Y9pkgmtQLtMp9PclFh4xMJ/K8iR+lRU+aF4Y='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-RzAus5z3+1ECjz8cYnQsKSc06xG/RIR/YEx7NUAvPs8=' 'wasm-unsafe-eval' 'sha256-RzAus5z3+1ECjz8cYnQsKSc06xG/RIR/YEx7NUAvPs8=' 'sha256-RzAus5z3+1ECjz8cYnQsKSc06xG/RIR/YEx7NUAvPs8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -25050,20 +25050,20 @@ async function lerLojaSessoesBrutaTutor() {
   }
 }
 
-/** Marca incerteza na conversa corrente (memória + loja, como o descritor fiel). */
-async function marcarConversaIncertaTutor(alvo = caminhoConversaAtualTutor()) {
+/** Marca incerteza na conversa corrente só em memória
+ *  (`conversasComEntregaIncertaTutor`). A fiel 1.5.3 persiste
+ *  `delivery.status='uncertain'` no descritor
+ *  (`desk/src/agents/native-persistence.cjs:49-50` ->
+ *  `conversations.writeTurnMetadata`, sidecar `.turn` /
+ *  `runtime/conversations/opencode-<uuid>.json`; lido em
+ *  `desk/opencode-tutor-host.cjs:159` e `desk/tutor-engine-host.cjs:209`).
+ *  Nesta branch ainda não há gravação de descritor (chega com a cadeia B,
+ *  `conversa-loja-fiel`): a regra do Duet veda escrita nova em
+ *  `tutor-sessoes.json`. Lacuna: a marca se perde entre reaberturas do app
+ *  até a B entrar. */
+function marcarConversaIncertaTutor(alvo = caminhoConversaAtualTutor()) {
   const caminho = String(alvo || DESCRITOR_TUTOR);
   conversasComEntregaIncertaTutor.add(caminho);
-  try {
-    const bruto = await lerLojaSessoesBrutaTutor();
-    if (!bruto.valida || !bruto.loja || !Array.isArray(bruto.loja.sessions)) return;
-    const loja = bruto.loja;
-    const entrada = loja.sessions.find((/** @type {any} */ item) => item && (item.path === caminho || item.id === loja.current));
-    if (!entrada) return;
-    const anterior = entrada.delivery && typeof entrada.delivery === 'object' ? entrada.delivery : {id: ''};
-    entrada.delivery = {...anterior, id: typeof anterior.id === 'string' ? anterior.id : '', status: 'uncertain'};
-    await invoke('casca_estudo_gravar', {nome: 'tutor-sessoes.json', texto: JSON.stringify(loja)});
-  } catch { /* a incerteza em memória continua valendo mesmo sem disco */ }
 }
 
 /** `conversationStatus` fiel (`tutor-engine-host.cjs:209`): `uncertain` do
