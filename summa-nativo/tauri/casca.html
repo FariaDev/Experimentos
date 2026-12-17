@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-kHpHB4LUwhuPyOnsKrRSN1QhJJHQxmIbVuCfG4ACAjY=' 'wasm-unsafe-eval' 'sha256-kHpHB4LUwhuPyOnsKrRSN1QhJJHQxmIbVuCfG4ACAjY=' 'sha256-kHpHB4LUwhuPyOnsKrRSN1QhJJHQxmIbVuCfG4ACAjY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-rHMo2qyTzCozrtLV64A4y8mMAuuZ7zdanL9Fo+gRZug=' 'wasm-unsafe-eval' 'sha256-rHMo2qyTzCozrtLV64A4y8mMAuuZ7zdanL9Fo+gRZug=' 'sha256-rHMo2qyTzCozrtLV64A4y8mMAuuZ7zdanL9Fo+gRZug='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -19376,8 +19376,15 @@ function criarMetodosTutor(deps) {
         resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo);
       } catch (erro) {
         tradutorTutor.recusar();
-        if (/** @type {any} */ (erro)?.uncertain === true && typeof deps.marcarEntregaIncerta === 'function') await deps.marcarEntregaIncerta();
-        throw erro;
+        /* `tutor-prompt-host.cjs:182` fiel: falha de transporte resolve com a
+           marca do catálogo e incerteza, não rejeita. */
+        const motivo = /** @type {any} */ (erro);
+        if (motivo?.uncertain === true && typeof deps.marcarEntregaIncerta === 'function') await deps.marcarEntregaIncerta();
+        return {
+          sent: false, retryable: motivo?.notSent === true,
+          error: motivo?.message || String(erro), uncertain: motivo?.notSent !== true,
+          ...(fatosPassividade ? {passivity: fatosPassividade} : {}),
+        };
       }
       const item = resposta.payload?.data ?? resposta.payload;
       const aceito = resposta.status === 200 && item && (item.type === 'user' || item.role === 'user');
@@ -19706,11 +19713,17 @@ function criarMetodosTutor(deps) {
       const serverId = atual?.id || ultimoTurno?.serverId || '';
       if (!serverId) return undefined;
       const decisao = pedido.cancelled === true ? 'reject' : 'once';
+      const aceitaResposta = (/** @type {any} */ resposta) => Boolean(resposta && resposta.status < 400);
       let resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {decision: decisao}).catch(() => null);
-      if (resposta && resposta.status >= 400) {
+      if (resposta && !aceitaResposta(resposta)) {
         resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {reply: decisao === 'reject' ? 'deny' : 'allow'}).catch(() => null);
       }
-      return {ok: Boolean(resposta && resposta.status < 400)};
+      /* `tutor-session-ipc.cjs:185` fiel: resposta não aceita no motor nativo
+         recusa com a chave do catálogo (`err.dialog.notAccepted`). */
+      if (classificarRespostaHttp(aceitaResposta(resposta), resposta?.status) !== 'aceita') {
+        throw Error(mensagemTutor('err.dialog.notAccepted'));
+      }
+      return {ok: true};
     },
     retryLastTurn: () => contandoEnvio(async () => {
       if (!tutorLigado()) return stubNomeado('retryLastTurn')();
