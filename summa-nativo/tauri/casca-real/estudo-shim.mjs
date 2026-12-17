@@ -11,6 +11,7 @@
    de caminho e a semente sintética. A geração do tutor (rascunho, gabarito)
    passa por `coletarTutor` — o transporte fake da B.3 (DECISÃO B.7 nº 1):
    formato e erros são os do host; o texto é o do fake. */
+import {sanitizeStudyPlan} from './src/study/study-plan.mjs';
 
 /** @type {any} */
 const sha1Hex = (texto) => {
@@ -1941,7 +1942,7 @@ function criarMetodosEstudo(deps) {
   /* `eligible + start` fiel: prova na janela de oferta (até 7 dias) e
      captura de tela disponível abrem a rodada na sessão corrente. */
   async function abrirRodada(examId) {
-    const plano = deps.planoAtual?.() || {exams: []};
+    const plano = sanitizeStudyPlan(deps.planoAtual?.() || {exams: []});
     const prova = (plano.exams || []).find((e) => e.id === examId);
     const dias = prova ? diasAteProva(prova) : null;
     if (!prova || dias === null || dias > 7) throw new Error(MSG.examUnavailable);
