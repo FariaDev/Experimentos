@@ -414,6 +414,8 @@ pub struct ConfigCasca {
     pub system_locale: String,
     pub pdf: Option<String>,
     pub medir: bool,
+    /// `SUMMA_NATIVO_DEBUG=1`: liga o espelho de teste da casca no stderr.
+    pub debug: bool,
     /// O fake é um modo explícito do harness, não um pré-requisito do tutor.
     pub tutor_fake: bool,
     pub tutor_binario: String,
@@ -467,6 +469,7 @@ fn ler_config_casca() -> ConfigCasca {
         system_locale: locale_sistema_do_processo(),
         pdf: pdf_da_casca(),
         medir: std::env::var("SUMMA_NATIVO_MEDIR").as_deref() == Ok("1"),
+        debug: std::env::var("SUMMA_NATIVO_DEBUG").as_deref() == Ok("1"),
         tutor_fake,
         tutor_real: !tutor_fake && !tutor_binario.is_empty() && tutor_versao_antiga.is_none(),
         tutor_binario,
