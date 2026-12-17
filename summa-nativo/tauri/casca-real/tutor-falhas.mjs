@@ -22,6 +22,7 @@ export const MSG_MODELO_ESCOLHA = marcaCatalogo('opencode.controls.savedUnavaila
 export const MSG_PROVEDOR_FALHOU = marcaCatalogo('opencode.event.providerFailed');
 export const MSG_TURNO_FALHOU = marcaCatalogo('opencode.event.turnFailed');
 export const MSG_CONTA_SEM_PROVEDOR = marcaCatalogo('opencode.event.providerAuthNoProvider');
+export const MSG_PERMISSAO_RECUSADA = marcaCatalogo('opencode.permission.refused');
 export const MSG_COMPACTACAO_FALHOU = marcaCatalogo('opencode.compact.failed');
 export const MSG_COMPACTACAO_OCUPADA = marcaCatalogo('opencode.compact.busy');
 export const MSG_COMPACTACAO_RECUSADA = marcaCatalogo('err.opencode.refused', {action: 'opencode.action.compact'});
