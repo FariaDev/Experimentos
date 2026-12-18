@@ -17,6 +17,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
+import {criarMetodosTutor} from '../casca-real/apoio-shim.mjs';
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {createI18n, message, parseMessage} from '../casca-real/src/i18n.mjs';
 
@@ -211,6 +212,63 @@ test('permission auto-recusada: decision reject e reply reject só em HTTP 400, 
   await microtarefas(6);
   assert.equal(postsPermissaoDo('perm_204').length, 1, '204 não reenvia com reply');
   assert.equal(eventos.filter((e) => e.type === 'desk_warn' && e.code === 'OPENCODE_PERMISSION_REFUSED').length, 3);
+});
+
+test('respond do tutor principal: HTTP 500 não manda segunda resposta; HTTP 400 manda exatamente uma {reply: reject}', async () => {
+  /** @type {Array<{rota: string, corpo: any}>} */
+  const posts = [];
+  /** @type {number[]} */
+  let respostas = [500];
+  const pendentes = new Set(['perm_respond']);
+  const metodos = criarMetodosTutor({
+    tutorLigado: () => true,
+    registrarReal: () => {},
+    registrarChamada: () => {},
+    stubNomeado: () => async () => ({}),
+    garantirTutor: async () => {},
+    tutorHttp: async (/** @type {string} */ metodo, /** @type {string} */ rota, /** @type {any} */ corpo) => {
+      if (metodo === 'POST' && rota.includes('/permission/') && rota.endsWith('/reply')) {
+        posts.push({rota, corpo});
+        const status = respostas.shift() ?? 204;
+        return {status, payload: status < 400 ? null : {}};
+      }
+      return {status: 200, payload: {}};
+    },
+    lerCatalogoTutor: async () => [],
+    selecaoCorrenteTutor: async () => null,
+    definirSelecaoTutor: async () => {},
+    niveisTutor: () => [],
+    estadoTutor: () => ({}),
+    usoTutor: async () => null,
+    metaTutor: () => ({}),
+    tradutorTutor: {},
+    emitirParaRenderer: () => {},
+    invoke: async () => null,
+    tutorBinario: () => '',
+    dirCasca: () => '/tmp/casca',
+    sessaoAtualTutor: async () => ({id: 'ses_local_1', nativeSessionId: 'ses_respond'}),
+    trocarSessaoAtual: () => {},
+    capasDeSessao: () => [],
+    dialogosPendentes: pendentes,
+  });
+
+  await assert.rejects(
+    () => metodos.respond({id: 'perm_respond', cancelled: true}),
+    (/** @type {any} */ erro) => {
+      assert.deepEqual(parseMessage(erro.message), {key: 'err.dialog.notAccepted', args: {}});
+      return true;
+    },
+  );
+  assert.equal(posts.length, 1, '500 não manda segunda resposta');
+  assert.deepEqual(posts[0].corpo, {decision: 'reject'});
+  assert.equal(pendentes.has('perm_respond'), true, 'recusa não apaga o pendente');
+
+  respostas = [400, 204];
+  assert.deepEqual(await metodos.respond({id: 'perm_respond', cancelled: true}), {ok: true});
+  assert.equal(posts.length, 3, '400 manda a decision e exatamente uma resposta de reserva');
+  assert.deepEqual(posts[1].corpo, {decision: 'reject'});
+  assert.deepEqual(posts[2].corpo, {reply: 'reject'});
+  assert.equal(pendentes.has('perm_respond'), false, 'aceite apaga o pendente');
 });
 
 test('prompt: falha de garantirTutor antes do POST resolve retryable true com error.message, sem incerteza e sem gravar a loja', async () => {

@@ -322,6 +322,123 @@ test('noDialog: resposta com canal pronto e id sem pedido pendente recusa com a 
   );
 });
 
+const microtarefas = async (/** @type {number} */ voltas = 6) => {
+  for (let i = 0; i < voltas; i += 1) await new Promise((resolver) => setImmediate(resolver));
+};
+
+/** @param {() => boolean} condicao @param {string} descricao */
+async function esperarPor(condicao, descricao) {
+  for (let volta = 0; volta < 500; volta += 1) {
+    if (condicao()) return;
+    await microtarefas(1);
+  }
+  throw Error(`esperava ${descricao}; não aconteceu em 500 voltas de microtarefa.`);
+}
+
+test('sidechatRespond: HTTP 500 não manda segunda resposta; HTTP 400 manda exatamente uma {reply: reject}', async () => {
+  /** @type {{emitir: null | ((pi: any) => void), aberto: boolean}} */
+  const estadoTradutor = {emitir: null, aberto: false};
+  const criarTradutorLateral = (/** @type {any} */ opcoes) => {
+    estadoTradutor.emitir = opcoes.emitir;
+    return {
+      ocupado: () => estadoTradutor.aberto,
+      aguardarAceite: () => { estadoTradutor.aberto = true; },
+      abrirTurno: () => { estadoTradutor.aberto = true; },
+      recusar: () => { estadoTradutor.aberto = false; },
+      receberSse: () => {},
+      fecharSse: () => { estadoTradutor.aberto = false; },
+    };
+  };
+  const respostas = new Map([
+    ['pedido-500', [500]],
+    ['pedido-400', [400, 204]],
+  ]);
+  const ambiente = montarLateral({
+    criarTradutorLateral,
+    sobreHttp: (metodo, rota) => {
+      if (metodo === 'POST' && rota.includes('/permission/') && rota.endsWith('/reply')) {
+        const id = String(rota.match(/\/permission\/([^/]+)\/reply$/)?.[1] || '');
+        const status = respostas.get(id)?.shift() ?? 204;
+        return {status, payload: status < 400 ? null : {}};
+      }
+      return undefined;
+    },
+  });
+  const aberta = await ambiente.lateral.metodos.sidechatOpen({refs: []});
+  assert.deepEqual(await ambiente.lateral.metodos.sidechatWarm({id: aberta.id}), {warmed: true});
+  assert.equal(typeof estadoTradutor.emitir, 'function');
+  const postsDo = (/** @type {string} */ id) => ambiente.http.filter(
+    (c) => c.metodo === 'POST' && String(c.rota).includes(`/permission/${id}/reply`),
+  );
+
+  estadoTradutor.emitir?.({type: 'extension_ui_request', id: 'pedido-500', method: 'confirm', title: 'Permitir?'});
+  await assert.rejects(
+    () => ambiente.lateral.metodos.sidechatRespond({id: aberta.id, response: {id: 'pedido-500', cancelled: true}}),
+    (/** @type {any} */ erro) => {
+      assert.deepEqual(chaveDoErro(erro.message), {key: 'err.dialog.notAccepted', args: {}});
+      return true;
+    },
+  );
+  assert.equal(postsDo('pedido-500').length, 1, '500 não manda segunda resposta');
+  assert.deepEqual(postsDo('pedido-500')[0].corpo, {decision: 'reject'});
+
+  estadoTradutor.emitir?.({type: 'extension_ui_request', id: 'pedido-400', method: 'confirm', title: 'Permitir?'});
+  assert.deepEqual(
+    await ambiente.lateral.metodos.sidechatRespond({id: aberta.id, response: {id: 'pedido-400', cancelled: true}}),
+    {ok: true},
+  );
+  assert.equal(postsDo('pedido-400').length, 2, '400 manda a decision e exatamente uma resposta de reserva');
+  assert.deepEqual(postsDo('pedido-400')[0].corpo, {decision: 'reject'});
+  assert.deepEqual(postsDo('pedido-400')[1].corpo, {reply: 'reject'});
+});
+
+test('recusa automática do lateral: HTTP 500 não manda segunda resposta; HTTP 400 manda exatamente uma {reply: reject}', async () => {
+  const respostas = new Map([
+    ['perm_lat_500', [500]],
+    ['perm_lat_400', [400, 204]],
+  ]);
+  const ambiente = montarLateral({
+    sobreHttp: (metodo, rota) => {
+      if (metodo === 'POST' && rota.includes('/permission/') && rota.endsWith('/reply')) {
+        const id = String(rota.match(/\/permission\/([^/]+)\/reply$/)?.[1] || '');
+        const status = respostas.get(id)?.shift() ?? 204;
+        return {status, payload: status < 400 ? null : {}};
+      }
+      return undefined;
+    },
+  });
+  const aberta = await ambiente.lateral.metodos.sidechatOpen({refs: []});
+  assert.deepEqual(await ambiente.lateral.metodos.sidechatWarm({id: aberta.id}), {warmed: true});
+  const nativo = [...ambiente.arquivos.entries()]
+    .filter(([nome]) => nome.startsWith('conversations/'))
+    .map(([, texto]) => JSON.parse(String(texto)))
+    .find((descritor) => typeof descritor?.nativeSessionId === 'string' && descritor.nativeSessionId);
+  const serverId = String(nativo?.nativeSessionId || 'ses_side_1');
+  const postsDo = (/** @type {string} */ id) => ambiente.http.filter(
+    (c) => c.metodo === 'POST' && String(c.rota).includes(`/permission/${id}/reply`),
+  );
+
+  ambiente.lateral.rotaSseQuadro({
+    type: 'permission.asked',
+    data: {sessionID: serverId, id: 'perm_lat_500', action: 'bash'},
+  });
+  await esperarPor(() => postsDo('perm_lat_500').length === 1, 'POST decision do 500 no lateral');
+  await microtarefas();
+  assert.equal(postsDo('perm_lat_500').length, 1, '500 não manda segunda resposta');
+  assert.deepEqual(postsDo('perm_lat_500')[0].corpo, {decision: 'reject'});
+
+  ambiente.lateral.rotaSseQuadro({
+    type: 'permission.asked',
+    data: {sessionID: serverId, id: 'perm_lat_400', action: 'bash'},
+  });
+  await esperarPor(() => postsDo('perm_lat_400').length === 2, 'POST decision e reply do 400 no lateral');
+  assert.equal(postsDo('perm_lat_400').length, 2, '400 manda a decision e exatamente uma resposta de reserva');
+  assert.deepEqual(postsDo('perm_lat_400')[0].corpo, {decision: 'reject'});
+  assert.deepEqual(postsDo('perm_lat_400')[1].corpo, {reply: 'reject'});
+  await microtarefas();
+  assert.equal(postsDo('perm_lat_400').length, 2, '400 reenvia uma vez só');
+});
+
 test('notAccepted: resposta a diálogo pendente que o servidor recusa mantém o pedido e aceita a nova tentativa', async () => {
   /** @type {{emitir: null | ((pi: any) => void), aberto: boolean}} */
   const estadoTradutor = {emitir: null, aberto: false};
