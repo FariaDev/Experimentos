@@ -53,7 +53,6 @@ function porteComRelogio(texto, agora) {
     coletarTutor: async () => '{}',
     caminhosAutorizados: () => [],
     livrosIds: async () => [],
-    lerIndiceLivroTexto: async () => [],
   });
   return {metodos: criado.metodos, loja};
 }
