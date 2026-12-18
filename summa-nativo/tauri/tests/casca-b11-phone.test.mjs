@@ -141,14 +141,14 @@ test('sonda phonepop: o Rust aceita o modo e o shim clica o botão real do celul
 });
 
 test('captura phonepop: extrairUrlSonda não gruda o JSON do desk.log no token', () => {
-  /* Forma real da linha no desk.log (medida na fatia B.11-D23): a
-     mensagem vai escapada em JSON e a URL é seguida de `","ts":...` sem
-     espaço. Com `\S+` a fase página capturava
-     `.../token","ts":1797118798617}` e morria fora do loopback. */
+  /* Forma real da linha no desk.log: a mensagem vai escapada em JSON e a
+     URL é seguida da aspa de fechamento e de `","ts":"...Z"` sem espaço.
+     Com `\S+` a fase página capturava `.../token","ts":...` e morria fora
+     do loopback. */
   const linha = (/** @type {string} */ url) => JSON.stringify({
     area: 'casca', level: 'info',
     msg: `SUMMA_CASCA REAL desk.sondaPhonePop "popover qr=sim estado=\\"Esperando o celular…" url=${url}"`,
-    ts: 1797118798617,
+    ts: '2026-12-12T23:39:58.617Z',
   });
   assert.equal(
     extrairUrlSonda(linha('http://192.168.18.245:64256/R3rTwZih40nukCOcaDKY6X9T')),
