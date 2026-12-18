@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-RO0hX2FQNDQyFfVxAy43f5naBk6WWEU3SSMHv/2jOEo=' 'wasm-unsafe-eval' 'sha256-RO0hX2FQNDQyFfVxAy43f5naBk6WWEU3SSMHv/2jOEo=' 'sha256-RO0hX2FQNDQyFfVxAy43f5naBk6WWEU3SSMHv/2jOEo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wNRFAMeZW+vIgGYp2SNBRhqDtWdCBcImQFmXrH5yfQY=' 'wasm-unsafe-eval' 'sha256-wNRFAMeZW+vIgGYp2SNBRhqDtWdCBcImQFmXrH5yfQY=' 'sha256-wNRFAMeZW+vIgGYp2SNBRhqDtWdCBcImQFmXrH5yfQY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -12608,7 +12608,7 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   function storeAtividadesVazio() {
-    return {items: [], states: {}, previews: [], generations: {}};
+    return {items: [], states: {}, generations: {}};
   }
 
   function normalizarStoreAtividades(bruto) {
@@ -12640,13 +12640,6 @@ function criarMetodosCartaoAtividades(deps) {
     if (ehObjetoCartao(bruto.states)) {
       for (const [chave, valor] of Object.entries(bruto.states)) {
         if (ehObjetoCartao(valor)) store.states[chave] = valor;
-      }
-    }
-    if (Array.isArray(bruto.previews)) {
-      for (const previa of bruto.previews) {
-        if (ehObjetoCartao(previa) && typeof previa.previaId === 'string' && ehObjetoCartao(previa.spec)) {
-          store.previews.push({previaId: previa.previaId, spec: previa.spec});
-        }
       }
     }
     if (ehObjetoCartao(bruto.generations)) {
@@ -12952,11 +12945,7 @@ function criarMetodosCartaoAtividades(deps) {
     let store = await lerAtividades();
     let brutoSpec = entrada.spec;
     if (brutoSpec === undefined && entrada.previaId !== undefined) {
-      const previa = store.previews.find((p) => p.previaId === entrada.previaId);
-      if (!previa) {
-        throw new Error(`A prévia ${entrada.previaId} não existe mais ou é de outra conversa; envie html/css/js completos ou rode a prévia de novo.`);
-      }
-      brutoSpec = previa.spec;
+      throw new Error(`A prévia ${entrada.previaId} não existe mais ou é de outra conversa; envie html/css/js completos ou rode a prévia de novo.`);
     }
     if (brutoSpec === undefined) {
       throw invalido('previaId/spec', entrada.previaId ?? null, 'prévia desta conversa ou spec completo');
