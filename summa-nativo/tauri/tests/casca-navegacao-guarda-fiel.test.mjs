@@ -400,8 +400,15 @@ test('proposta de revisão durante navegação é recusada como sessão mudada (
     /A sessão mudou; a proposta de revisão não foi gravada\./,
   );
   emNavegacao = false;
-  const resultado = await host.propor({question: 'Quanto é 2+2?', attempt: '', difficulty: ''});
-  assert.equal(resultado.status, 'pending', 'fora da navegação a proposta abre e só espera o prazo');
+  /* O prazo do host é um timer `unref()`: sem um timer ref'd no teste, o
+     processo Node 22 do CI encerra o loop antes dos 30 ms e cancela o teste. */
+  let prazoTeste = 0;
+  const resultado = await Promise.race([
+    host.propor({question: 'Quanto é 2+2?', attempt: '', difficulty: ''}),
+    new Promise((resolver) => { prazoTeste = setTimeout(() => resolver(null), 200); }),
+  ]);
+  clearTimeout(prazoTeste);
+  assert.equal(resultado?.status, 'pending', 'fora da navegação a proposta abre e só espera o prazo');
   host.cancelarTudo('session');
   assert.equal(gravados.length, 0);
 });
