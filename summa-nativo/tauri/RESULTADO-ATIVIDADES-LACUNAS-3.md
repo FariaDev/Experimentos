@@ -28,7 +28,7 @@ edições em `shim-boot.mjs` são imports/tradução de erro em `aoPedidoMesa`,
 
 | item | 1.5.3 arquivo:linha | diferença real? | feito / sem mudança / lacuna |
 |---|---|---|---|
-| fusão com o legado | `desk/activity-store.cjs:427-446` (`list` ordena `createdAt` desc, `read`), `:452-530` (`publish`/revisão), `:533-568` (`stateGet`/`stateSave`, hash estrito), `:257-287,338-347,396-410` (arquivos/erros); `desk/activity-host.cjs:75-85,105-136,167-181` | **sim** (dado/ordem/erro): itens legados vinham na ordem do índice, sem `heights`/`callRef` e com `courseId`/`scopeRef` extras; `stateGet` aceitava hash ausente; `stateSave` e revisão de item legado falhavam `MISSING` | **feito** (`35c7e62b`): lista fundida ordenada desc sem truncar em 200; metadados do índice preservados; `stateGet` exige hash string igual (`STALE`); adoção na loja viva em `activities/<hash(id:legado:…)>/` ao salvar estado/revisar (legado e `activities.json` intactos; conflito id+versão loja vence; legível não some com arquivo ilegível); dedupe de chamada legada; teto 200 conta a visão fundida |
+| fusão com o legado | `desk/activity-store.cjs:427-446` (`list` ordena `createdAt` desc, `read`), `:452-530` (`publish`/revisão), `:533-568` (`stateGet`/`stateSave`, hash estrito), `:257-287,338-347,396-410` (arquivos/erros); `desk/activity-host.cjs:75-85,105-136,167-181` | **sim** (dado/ordem/erro): itens legados vinham na ordem do índice, sem `heights`/`callRef` e com `courseId`/`scopeRef` extras; `stateGet` aceitava hash ausente; `stateSave` e revisão de item legado falhavam `MISSING` | **feito** (`35c7e62b`; corrigido em `atividades-legado-lugar`): loja única na pasta original da 1.5.3, ordenada `createdAt` desc; metadados do índice preservados; `stateGet` exige hash string igual (`STALE`); a loja traduz `legado:<rel>` para `<casca>/<rel>` (identidade `rel:<rel>`) e grava `state.json`/`docs/*.json`/`index.json` na pasta original, sem cópia nem fusão e sem tocar em `activities.json`; detalhes e prova byte a byte em `RESULTADO-ATIVIDADES-LEGADO-LUGAR.md` |
 | `dirCache` | `desk/activity-store.cjs:313,365-390` | **não** observável | **sem mudança**: cache hit revalida `existsSync(cached)` + `indexMatches` (`:370-373`), a ordem canônica→legada→varredura é a mesma do porte (`cartao-atividades-shim.mjs:709-732,605-616`); só muda quantidade de leituras. Prova abaixo |
 | formato de erro dos comandos Rust | `desk/activity-store.cjs:257-263` (`readJson`: JSON inválido → `ActivityStoreError CORRUPT corruptFile`; `fs.readFileSync(...,'utf8')` lossy), `:267-287,338-347,396-410` | **sim** em arquivo ilegível: UTF-8 inválido/tamanho viravam erro cru do comando Rust (sem `code`, texto `casca_atividade_loja_ler_index: …`) em vez de `CORRUPT corruptFile` | **feito** (`ab637a49`): `atividade_loja.rs:85-90` decodifica UTF-8 lossy e não aplica teto de leitura; `JSON.parse` do shim devolve o `ActivityStoreError('CORRUPT')` do catálogo. Validações do Rust (`casca_atividade_loja: recebido …; esperado …`) seguem o formato dos outros módulos e são inalcançáveis pelo JS (pasta 24hex, id/versão validados no shim, escrita por `JSON.stringify`); erro cru de SO em falha de I/O continua texto do SO/Rust, sem contrato de código usado pelo chamador (mesma classe de falha da 1.5.3, mensagem crua do SO varia por plataforma) — ressalva registrada |
 | textos marcados | `desk/activity-bridge.cjs:341` (`tutorText(error.message)`), `desk/language-host.cjs:48`, `desk/tests/activity-bridge.test.mjs:319-340` (#43), `desk/src/i18n.mjs:258-262` (renderer traduz marcada), `desk/src/activity.mjs:266-270`; `boot-host.mts:259` (documento/avisos da peça usam idioma da UI) | **sim** para o tutor quando `tutorLanguage` difere do idioma da UI: o porte pré-localizava pelo idioma da UI e o tutor recebia o erro no idioma errado (ex.: tutor `en` recebia pt-BR) | **feito** (`2d391c2c`): erros de catálogo de atividade/peça guardam chave+argumentos e `traduzirErroAtividade` re-renderiza no idioma do tutor em `aoPedidoMesa` (`shim-boot.mjs:4285`) e `publishError` (`:4021`); argumentos que na 1.5.3 são texto já renderizado (motivos do kit em `pieceBlocked`, `reasons`) seguem no idioma da UI (`boot-host.mts:259`); canais do renderer continuam no idioma da UI. Texto visível é o mesmo; a representação interna crua continua pré-localizada (não observável por usuário/tutor) |
@@ -42,15 +42,18 @@ edições em `shim-boot.mjs` são imports/tradução de erro em `aoPedidoMesa`,
   `read` devolve item do índice + spec do doc (`:437-446`); `stateGet` exige
   `typeof hash === 'string' && hash === item.hash` (`:533-535`); `stateSave`
   grava `state.json` (`:546-568`); `publish` revisa no mesmo índice
-  (`:476-498`). O porte mantém o legado `activities/<24hex>/` somente leitura
-  via `leitor-legado`/`casca_legado_*` e a loja viva em
-  `activities/<hash(id:legado:…)>/`; a fusão em memória passou a refletir a
-  visão única da 1.5.3.
-- Teste novo `tests/casca-atividades-lacunas-3-legado.test.mjs` com loja legada
-  sintética (`montarAtividadesLegadas` + `criarLojaAtividadesFake`): índice
-  corrompido em outra pasta, doc ilegível no mesmo diretório, conflito de id
-  por id+versão com a loja viva, `heights`/`callRef`, ordem, hash, estado e
-  revisão. **Vermelho** (`atividades-lacunas-3-legado-vermelho.log`): `tests 6`,
+  (`:476-498`).
+- **Correção (`atividades-legado-lugar`, prova em `RESULTADO-ATIVIDADES-LEGADO-LUGAR.md`)**:
+  a cópia em `activities/<hash(id:legado:…)>/` descrita em `35c7e62b` foi
+  removida. A loja traduz `legado:<rel>` num ponto só para `<casca>/<rel>`
+  antes de calcular a identidade portátil (`rel:<rel>`); lista, leitura,
+  estado e revisão usam a mesma pasta original da 1.5.3, sem fusão de listas e
+  sem `lerAtividadesLegadas` na fiação do cartão.
+- Teste de `35c7e62b` (histórico; ajustado em `atividades-legado-lugar`):
+  `tests/casca-atividades-lacunas-3-legado.test.mjs` com loja legada
+  sintética (`criarLojaAtividadesFake`): índice corrompido em outra pasta, doc
+  ilegível no mesmo diretório, conflito de id, `heights`/`callRef`, ordem,
+  hash, estado e revisão. **Vermelho** (`atividades-lacunas-3-legado-vermelho.log`): `tests 6`,
   `pass 0`, `fail 6` — `heights`/`callRef` ausentes, ordem
   `['act-novo1','act-legado2','act-legado1','act-conflito1']` em vez de
   `createdAt` desc, `stateGet` sem hash não rejeitou, `stateSave` e revisão
@@ -190,16 +193,17 @@ edições em `shim-boot.mjs` são imports/tradução de erro em `aoPedidoMesa`,
 
 ## Gravações em disco do código novo
 
-- `35c7e62b` (fusão com o legado) — somente quando `activityStateSave` ou
-  revisão (`activityId`) atinge item legado: `casca_atividade_loja_gravar_doc`
-  em `<casca>/activities/<sha24(id:legado:…)>/docs/<id>-v<versao>.json`,
+- `35c7e62b` (corrigido em `atividades-legado-lugar`) — somente quando
+  `activityStateSave` ou revisão (`activityId`) atinge item legado:
+  `casca_atividade_loja_gravar_doc` em
+  `<casca>/activities/<pasta original achada>/docs/<id>-v<versao>.json`,
   `casca_atividade_loja_gravar_state` em
-  `<casca>/activities/<sha24(id:legado:…)>/state.json` (para copiar/atualizar
-  estado) e `casca_atividade_loja_gravar_index` em
-  `<casca>/activities/<sha24(id:legado:…)>/index.json`. A pasta legada
-  (`activities/<24hex>/...` lida por `casca_legado_*`) e `activities.json`
-  recebem **zero** escrita; o teste confere mapa legado byte a byte e nenhum
-  `casca_estudo_gravar` de `activities.json`.
+  `<casca>/activities/<pasta original achada>/state.json` e
+  `casca_atividade_loja_gravar_index` em
+  `<casca>/activities/<pasta original achada>/index.json`. Nenhuma pasta nova
+  é criada; a pasta `id:legado:` antiga (se existir em dado de teste) fica
+  intacta, e `activities.json` recebe **zero** escrita. A prova byte a byte
+  está em `RESULTADO-ATIVIDADES-LEGADO-LUGAR.md`.
 - `ab637a49` (leitura Rust) e `2d391c2c` (tradução de erro): nenhuma gravação
   nova; `2d391c2c` só altera texto de erro e o `casca.html` gerado.
 - Operações já existentes (publicar/salvar estado) continuam gravando
