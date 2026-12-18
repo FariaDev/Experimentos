@@ -1,109 +1,108 @@
 # RESULTADO — adoção de pacote importado fiel à 1.5.3 (`adocao-pacote-fiel`)
+## Correção da revisão do Duet (18/12)
 
-Data: 18/12/2026. Worktree `/Volumes/Hd 1tb/summa-slices/adocao-pacote-fiel`,
-branch `t3/adocao-pacote-fiel`, base `91b65083` (materias-descoberta-cofre).
-Pedido `/Volumes/Hd 1tb/summa-slices/orq5/pedido-adocao-pacote-fiel.md` +
-`comum-regras.md` (CARGO_TARGET_DIR=`/Volumes/Hd 1tb/summa-slices/orq5/target-agentes`,
-relatório curto sem diff). Sem subagentes, sem abrir o app/captura, sem dados
-reais, sem `npm install`, sem `pkill`/`killall`/`kill` por nome; `casca-real/src`
-intocável; `casca.html` só pelo gerador (2x, a 2ª "shim inalterado"). A
-allowlist encolheu 1 entrada órfã (ver §2); nenhuma linha nova.
+Data: 18/12/2026. Worktree `/Volumes/Hd 1tb/summa-slices/adocao-pacote-fiel`, branch
+`t3/adocao-pacote-fiel`, base `91b65083`. Pedido
+`/Volumes/Hd 1tb/summa-slices/orq5/pedido-adocao-pacote-fiel-correcao.md` + `comum-regras.md`
+(relatório curto, sem diff; `CARGO_TARGET_DIR=orq5/target-agentes`;
+`CARGO_HOME=/Volumes/Hd 1tb/summa-slices/cargo-home`). Sem subagentes, sem abrir o app/captura,
+sem dados reais, sem `npm install`, sem `pkill/killall/kill` por nome; `casca-real/src` intocado;
+`casca.html` regenerado 2× pelo gerador oficial (2ª passagem: `gerar-shim-casca: shim inalterado`).
 
-Implementação: `b1f5e6f42833e150145e36f7c0aa2b1a8a9133cc` (commits
-`06e012071b9f9831308bc34ddbfa8855532e79dd` Rust e `b1f5e6f4...` shim/prova/casca;
-o relatório é commit posterior). CI (push na branch): run `50359677951` —
-`success`, headSha `b1f5e6f42833e150145e36f7c0aa2b1a8a9133cc` —
-https://github.com/FariaDev/Experimentos/actions/runs/50359677951 — `checagem
-rápida` (windows/macos/linux) e `instaladores` (macos/windows/linux) verdes.
+Implementação: `533b1154537f75a0f20bf710d6be140bb628bca9` (correção + testes + prova +
+casca.html; o relatório é commit posterior `[skip ci]`). CI do push na branch: run
+`50378878446` — `success`, headSha `533b1154537f75a0f20bf710d6be140bb628bca9` —
+https://github.com/FariaDev/Experimentos/actions/runs/50378878446 — `checagem rápida`
+(windows/macos/linux), `confirmar SHA`, `dois monitores Linux`, `notificacao Linux` e
+`instaladores` (macos/linux/windows) todos verdes.
 
-## 1. Tabela: passo da 1.5.3 | porte hoje (antes) | o que muda
+## 1. Revisão do Duet (18/12)
 
-| Passo da 1.5.3 (arquivo:linha) | Porte antes | O que muda |
-|---|---|---|
-| `adopt-package.cjs:22-31` `readLocal` (lstat, link, JSON ilegível/inválido) | `adotarMaterial` só lia `pdf-notes.json` via `casca_estudo_ler`; review/bookmarks/resume não eram lidos; erros engolidos | `casca_adocao_ler_local` (Rust, `lstat` sem seguir link) + parse/validação no módulo; mensagens `err.pkg.localSymlink`/`localUnreadable`/`localInvalid` com `describeReceived` fiel (`desk/src/locales/pt-BR.json:988-990`) |
-| `:32-36` `put` (temp+rename 0600, backup bytes/`null`) | sem escrita transacional; `casca_estudo_gravar` sem backup | `casca_adocao_gravar_loja`: backup único por loja em memória e `gravar_atomico_privado` (0600) |
-| `:39-51` loop dos 4 stores (`resolveNoteStore`, `{...old,[courseId]:slice}`, xopp) | só `pdf-notes` via `annotationsItems` (concat no array); review/bookmarks/resume não fundiam; xopp não filtrado | `adocao-pacote.mjs` funde os 4 `{...old,[courseId]:slice}`; anotações reancoradas (`package-source.cjs:42-95` + `annotations.cjs:407-422` portados); `casca_adocao_dentro_raizes` apaga `resume.xopp` fora de materialsDir/learningDir |
-| `:43` raízes `materialsDir`/`learningDir` | resultado do import já traz os campos | mesmos campos; `casca_adocao_resolver_caminho`/`eh_absoluto`/`dentro_raizes` espelham `path.resolve`/`isAbsolute`/`insideRoots` |
-| `:53-64` conversas (path check, só claude/opencode, create/update, sessions) | `record.conversations` ignorado | `casca_adocao_conversa_dentro` valida `conversas/` (`err.pkg.sessionOutside`, `:1000`); claude/opencode viram transcrição (`normalizarMensagensLegadas` + `criarConversaNativa`/`aplicarPatchConversa`) e `casca_adocao_criar_conversa` grava `conversations/<engine>-<uuid>.json` (nome derivado do descritor, nunca da webview); `pi` pulada sem ler |
-| `:65` `writeConfiguration()` por último | `adotarCursoImportado` gravava a config PRIMEIRO | `adotarPacote` chama `escreverConfiguracao` (callback de `adotarCursoImportado`) após lojas e conversas |
-| `:67-70` rollback (bytes de antes/remove + apaga criadas) | nenhum | `casca_adocao_desfazer` restaura bytes originais ou remove lojas novas e apaga as conversas criadas (`remover_conversa`); chamado em qualquer falha |
-| `main.cjs:281` id repetido | checagem só dentro de `adotarCursoImportado` (na hora de gravar a config) | `verificarCursoImportado` chamado antes de qualquer leitura/escrita; `adotarCursoImportado` repete a guarda |
-| `main.cjs:282` `next=normalize({...config,courses:[...,course]})` | `adotarCursoImportado` normaliza + `casca_config_gravar` | mantido sem mudar o formato do config atual |
-| `main.cjs:283-284` `mergeCourses`, `courseStates[sessions/session]`, `persist(true)`, `initialData()` | não setava `courseStates`/sessions; retornava `{courses,state}` parcial | grava `courseStates[curso]=sanitizarEstadoCurso({sessions,session})` no `estado.json`, `gravarEstadoDaMesa` (falha só loga, como `persist`) e retorna `dadosMesaCorrente()` + pendentes |
-| Layout dos dados (adaptação pedida) | 1.5.3: `runtime/review.json`, `runtime/pdf-notes.json`, `desk.json` | porte: `estudo/review.json` e `estudo/pdf-notes.json` (`casca_estudo_*`), `bookmarks.json`/`resume.json` na raiz, `conversations/` igual, sessões em `estado.json`; formatos atuais preservados (chave por `courseId`, `resume.pages/xopp`, array em `pdf-notes`) |
-| Sem escrita em `estudo/tutor-sessoes.json`/`activities.json` | não havia | nada grava esses arquivos; prova e teste conferem ausência |
+### 1.1 Ledger/banco não copiados
+Grep em todos os arquivos do diff `91b65083..HEAD` da fatia (13 arquivos) e nos módulos da
+adoção (`casca-real/adocao-pacote.mjs`, `anexos-conversa.mjs`, `config-metodos.mjs`, Rust
+`adocao.rs`, `adocao_testes.rs`, `anexos_conversa.rs`, `config.rs`): 0 ocorrências de
+`opencode-servers.json` e `opencode.db`. O host Rust grava só caminhos fechados:
+`casca_adocao_gravar_loja` em `estudo/review.json`, `estudo/pdf-notes.json`, `bookmarks.json`,
+`resume.json` (`LOJAS`); `casca_adocao_criar_conversa`/`casca_conversa_gravar` em
+`conversations/<claude|opencode>-<uuid>.json`; `casca_conversa_anexo_gravar` em
+`conversations/attachments/<engine>-<uuid>/<sha256>.<ext>`; `casca_config_gravar` em
+`config.json`; `casca_gravar_estado` em `estado.json`. Nenhum copia ledger ou banco.
 
-Citações extras da 1.5.3: `desk/src/study-data/adopt-package.cjs:1-73` inteiro;
-`desk/main.cjs:280-285`; conversas nativas `desk/src/agents/conversations.cjs:230-340`
-(`createNativeConversation`/`updateNativeConversation`).
+### 1.2 Extras crus do config.json (ajuste em Rust)
+`casca_config_gravar` (`src-tauri/src/config.rs:529-642`) lê o `config.json` cru do disco e
+mescla por cima do normalizado recebido (`mesclar_extras_config`), espelho de
+`writeConfigPreservingExtras` (`desk/config-write.cjs:13-33`): extras no topo, em `desk`, em
+`desk.panels[i]` por índice e em `courses[i]` por `id` (mapa de id, última ocorrência vence,
+como o `Map` fiel). Cru ausente/não-objeto grava o normalizado como antes; formato atual
+preservado. O ajuste fica em Rust (no comando que `adotarCursoImportado` chama,
+`config-metodos.mjs:854-864`) e é espelhado no invoke falso dos testes
+(`tests/apoio-adocao-pacote.mjs`). Testes: Rust
+`config::testes::config_gravar_preserva_extras_crus_como_write_config_preserving_extras`; shim
+`tests/casca-adocao-pacote-fiel.test.mjs:400` (topo, `desk`, `desk.panels[0/1]` e `courses[i]`
+por id); prova `extras-crus-config` compara o `config.json` final com a 1.5.3 real.
 
-## 2. Implementação
+### 1.3 Imagens de conversa externalizadas como a 1.5.3
+`casca-real/adocao-pacote.mjs:176-209` segue a sequência fiel de `adoptPackage`
+(`adopt-package.cjs:53-64`) → `createNativeConversation` → `updateNativeConversation`
+(`conversations.cjs:338,366`) → `attachments.storeMessages`/`externalizeMessages`
+(`conversation-attachments.cjs:68-177`): publica o descritor vazio via
+`casca_adocao_criar_conversa`, normaliza (`normalizarMensagensLegadas`), externaliza cada
+`type:'image'` com `data` base64 via `externalizarMensagensDaConversa`/`casca_conversa_anexo_gravar`
+para `conversations/attachments/<claude|opencode>-<uuid>/<sha256>.<ext>` (extensão por mime,
+`bin` se desconhecido) e grava o descritor final via `casca_conversa_gravar`; a mensagem guarda
+`{type:'image', attachment, mimeType, source?, bytes}` sem `data`. Rollback: na 1.5.3 o `catch`
+de `adopt-package.cjs:67-70` remove só os descritores criados (`created`), deixando a pasta de
+anexos órfã em falha; o porte desfaz a conversa criada via `remover_conversa`/`desfazer`,
+apagando descritor + anexos (rollback coerente). A prova confirma os dois comportamentos em
+`conversa-fora-da-pasta` e `falha-ao-gravar-config`. Provas: `sucesso` com mensagem de imagem
+base64 (bytes, sha256, extensão `.png`, caminho
+`conversations/attachments/claude-<uuid>/<sha256>.png` e referência da mensagem iguais à
+1.5.3); `store-ja-com-outras-materias` (anexos iguais). Testes de shim:
+`tests/casca-adocao-pacote-fiel.test.mjs:441,469` (vermelho antes, verde depois).
 
-- `casca-real/adocao-pacote.mjs` (232 linhas): `adotarPacote` (ordem lojas →
-  conversas → config; rollback em `catch`) + `hostAdocaoTauri` (só nome fechado
-  de loja, destino do pacote e JSON do descritor; nenhum caminho de escrita).
-- `casca-real/config-metodos.mjs:839-870`: `verificarCursoImportado` novo;
-  `adotarCursoImportado` chama-o e continua gravando o config normalizado.
-- `casca-real/shim-boot.mjs:6873-6912`: `adotarMaterial` fino (verifica id →
-  `adotarPacote` → `courseStates`/estado → `dadosMesaCorrente`/pendentes).
-- `scripts/gerar-shim-casca.mjs:99,224`: embute o módulo; `casca.html` gerado 2x.
-- `src-tauri/src/adocao.rs` (466 linhas) com 11 comandos `casca_adocao_*`
-  registrados em `lib.rs:2261-2272` (`mod adocao` em `lib.rs:21`): caminhos de
-  escrita resolvidos de `dir_casca()` + lista fechada `LOJAS` e conversa em
-  `conversations/<engine>-<id>.json`; `adocao_testes.rs` (174 linhas) com 5
-  testes (link/layout/backup/rollback/desconto de conversa/path).
-- Guarda-sementes: removida apenas a entrada órfã `casca-real/shim-boot.mjs
-  backupPreguicoso` (a escrita de `pdf-notes.json` saiu de `backupPreguicoso`
-  para o módulo/host); nenhuma entrada nova (57 conferem).
+### 1.4 Allowlist (poda mantida, prova)
+Allowlist da base `91b65083` sobre o código novo: exit 1 — `scripts/guarda-sementes-allowlist.json:
+entrada órfã casca-real/shim-boot.mjs backupPreguicoso (não há semente correspondente fora do
+módulo); remova ou corrija.` Com a poda atual: exit 0 — `guarda-sementes: ok — nenhuma semente
+fora de scripts/semente-estado-travado.mjs nem de scripts/estado-travado/MODULO.txt; 57 entrada(s)
+na allowlist conferem; 148 declarações no módulo travado.` Nenhuma entrada nova.
 
-## 3. Prova contra a 1.5.3 real (`scripts/provar-adocao-pacote-153.mjs`)
+## 2. Provas e gates
 
-`node scripts/provar-adocao-pacote-153.mjs <pasta desk da 1.5.3>` rodou com a
-cópia somente leitura da v1.5.3, o `adoptPackage` real e a fiação real do porte
-(`shareImportCourse` no shim + `adocao-pacote.mjs` + `config-metodos.mjs` sobre
-a bancada Node que espelha os comandos Rust), no mesmo pacote sintético:
-
-```
-ok   sucesso — 4 lojas + 2 conversas + config + courseStates iguais; xopp interno preservado
-ok   store-ja-com-outras-materias — outra matéria preservada nas 4 lojas e conversa existente intacta
-ok   resume-xopp-fora-das-raizes — xopp externo vira "" nos dois lados (antes existia no destino)
-ok   link-simbolico — mensagem igual: Dados locais review.json são um link simbólico; importação não aplicada.
-ok   json-invalido — mensagens iguais (ilegível, objeto inválido) e rollback do já escrito
-ok   conversa-fora-da-pasta — mensagem igual e tudo revertido (0 lojas, 0 conversas sobrando)
-ok   falha-ao-gravar-config — erro igual; bytes de antes preservados nos dois lados
-ok   id-repetido — erro igual antes de qualquer leitura/escrita da adoção
-provar-adocao-pacote-153: 8 caso(s) ok contra a 1.5.3 real (desk)
-```
-
-Teste novo `tests/casca-adocao-pacote-fiel.test.mjs` (7 casos, shim real):
-vermelho no código sem a correção (6 falhas: `initialData` ausente; merge de
-outras matérias `Cannot read properties of undefined (reading 'length')`;
-ordem config/conversa; `Missing expected rejection` em link simbólico, JSON
-inválido e conversa fora; `id repetido` já passava) e verde depois:
-`tests 7 / pass 7 / fail 0` (7/7).
-
-## 4. Gates
-
-- `npm run check`: sintaxe ok 590 arquivos; guarda-sementes 57 entradas ok.
-- `npm test`: 1826 testes, 1823 pass, 0 fail, 3 skipped (inclui os 7 novos).
-- `npm run verify:fidelidade`: ok — 673 arquivos iguais à v1.5.3.
-- `npm run test:tear`: 200/200 passed.
+- Vermelho (código sem a correção, `node --test tests/casca-adocao-pacote-fiel.test.mjs`):
+  `tests 10 / pass 7 / fail 3` — `extra desconhecido no topo preservado` (actual `undefined`,
+  expected `{versao: 7, chaves: ['a','b']}`); `a mensagem guarda a referência do anexo, sem data
+  inline` (actual `{type:'image', data:'UE5HLVNJTlRFVElDTy1BRE9DQU8tSU1BR0VN', ...}`, esperado
+  `attachment: 0cc27a...png, bytes: 27, sem data`); `a adoção externalizou o anexo antes da
+  config` (actual `false`).
+- Verde depois: `tests 10 / pass 10 / fail 0`.
+- `node scripts/provar-adocao-pacote-153.mjs <desk 1.5.3>`:
+  `provar-adocao-pacote-153: 9 caso(s) ok contra a 1.5.3 real (desk)` — sucesso (4 lojas + 2
+  conversas + config + courseStates + anexos iguais), store-ja-com-outras-materias,
+  resume-xopp-fora-das-raizes, link-simbolico, json-invalido, conversa-fora-da-pasta,
+  falha-ao-gravar-config, id-repetido, extras-crus-config.
+- `npm run check`: `sintaxe ok em 590 arquivos`; `guarda-sementes: ok ... 57 entrada(s) na
+  allowlist conferem`.
+- `npm test`: 1829 testes, 1826 pass, 0 fail, 3 skipped.
+- `npm run verify:fidelidade`: ok — 673 arquivos conferem com `desk/src` v1.5.3.
+- `npm run test:tear`: `200/200 passed, 0 failed (2400 steps)`.
 - `git diff --check`: ok.
 - `cargo test --lib --offline` via `../comum/pesado.sh` com
   `CARGO_HOME=/Volumes/Hd 1tb/summa-slices/cargo-home` e
-  `CARGO_TARGET_DIR=/Volumes/Hd 1tb/summa-slices/orq5/target-agentes`:
-  `453 passed; 0 failed; 1 ignored` (os 5 `adocao::testes_adocao` ok). O
-  primeiro build acusou E0308 em `&mut trava()?` (guard) e foi corrigido antes
-  do commit.
+  `CARGO_TARGET_DIR=/Volumes/Hd 1tb/summa-slices/orq5/target-agentes`: `454 passed; 0 failed;
+  1 ignored` (inclui o teste novo de extras do config).
 
-## 5. Lacunas
+Citações 1.5.3: `desk/config-write.cjs:13-33`; `desk/src/study-data/adopt-package.cjs:22-72`;
+`desk/src/agents/conversations.cjs:338,366`; `desk/src/agents/conversation-attachments.cjs:68-177`;
+`desk/main.cjs:280-285`; `desk/src/locales/pt-BR.json:988-990`.
 
-- Imagens de conversa adotadas ficam inline no descritor do porte (o Rust já
-  documenta essa diferença em `pacote.rs`); a 1.5.3 externaliza anexos. A prova
-  usa mensagens de texto.
-- `casca_config_gravar` grava o config normalizado sem o merge de extras crus de
-  `writeConfigPreservingExtras` (comportamento anterior do porte); na prova os
-  JSONs finais normalizados ficaram iguais.
-- O filtro de autorização de `resume.xopp` na leitura do payload continua no
-  `conjuntoXopp` do porte; o `resume.json` gravado preserva o xopp interno como
-  na 1.5.3.
+## 3. Lacunas restantes
+
+- Rollback: o porte limpa os anexos criados em falha; a 1.5.3 deixa anexos órfãos (só remove
+  descritores). Divergência intencional documentada acima.
+- `resume.xopp` fora das raízes continua filtrado pelo `conjuntoXopp` na leitura do payload do
+  porte (no `resume.json` gravado preserva o interno como na 1.5.3).
+- Layout dos stores do porte preservado (`estudo/review.json`, `estudo/pdf-notes.json`,
+  `bookmarks.json`/`resume.json` na raiz, `estado.json`), diferente do `runtime/review.json` da
+  1.5.3.
