@@ -25,6 +25,15 @@ import {normalizarLayoutCarregado, sanitizarEstadoCurso} from './estado-shim.mjs
  * @param {any} sessoes @param {any} deps
  */
 function criarMateriaisLivres(sessoes, deps) {
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
+  const mensagemDeErro = (/** @type {unknown} */ erro) => erro instanceof Error ? erro.message : String(erro);
+
+  /** O `rememberPdfModel` dentro do try/catch do free-host.cjs:74,89. @param {any} escolha */
+  async function lembrarModeloPdfComLog(escolha) {
+    try { await deps.lembrarModeloPdf?.(escolha); }
+    catch (erro) { registrarLogFiel('tutor-pdf', 'info', `PDF salvo; modelo não lembrado: ${mensagemDeErro(erro)}`); }
+  }
+
   /** A assinatura `%PDF-` nos primeiros KB, como o `importPdf` fiel confere. @param {Uint8Array} bytes @returns {boolean} */
   function temAssinaturaPdf(bytes) {
     const janela = bytes.subarray(0, Math.min(1024, bytes.length));
@@ -325,7 +334,7 @@ function criarMateriaisLivres(sessoes, deps) {
         throw erro;
       }
       await deps.aoMaterialLivreGerado?.(entrada);
-      await deps.lembrarModeloPdf?.({model: gerado.modelo, options: gerado.opcoes}).catch(() => {});
+      await lembrarModeloPdfComLog({model: gerado.modelo, options: gerado.opcoes});
       deps.registrarReal('livre.salvarMaterial', `${entrada.name} bytes=${entrada.bytes}`);
       return entrada;
     });
@@ -371,8 +380,9 @@ function criarMateriaisLivres(sessoes, deps) {
         await deps.apagarMaterialCurso({dirCurso: curso.path, caminho: gravado.caminho}).catch(() => false);
         throw erro;
       }
-      await deps.limparRascunhoCurso?.(typeof payload?.draftId === 'string' ? payload.draftId : '').catch(() => {});
-      await deps.lembrarModeloPdf?.({model: gerado.modelo, options: gerado.opcoes}).catch(() => {});
+      await lembrarModeloPdfComLog({model: gerado.modelo, options: gerado.opcoes});
+      try { await deps.limparRascunhoCurso?.(typeof payload?.draftId === 'string' ? payload.draftId : ''); }
+      catch (erro) { registrarLogFiel('tutor-pdf', 'info', `PDF salvo; prévia preservada: ${mensagemDeErro(erro)}`); }
       deps.registrarReal('livre.salvarMaterialCurso', `${gravado.nome} bytes=${gravado.bytes}`);
       return {
         saved: true,

@@ -52,6 +52,7 @@ function retanguloNormalizado(rect) {
  * configuração do Rust, o snapshot persistido no estado e a loja das
  * guardadas (comandos `casca_ggb_*`).
  * @param {{registrarReal: (metodo: string, detalhe?: unknown) => void,
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void,
  *   disparar: (canal: string, dado: unknown) => void,
  *   configGgb: () => ConfigGgb,
  *   snapshotPersistido: () => string,
@@ -65,6 +66,7 @@ function retanguloNormalizado(rect) {
  */
 export function criarMetodosGgbQuadro(deps) {
   const {registrarReal, disparar, configGgb, capturarVista = null, aoLinkDoAplet = () => {}} = deps;
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
   /** @type {HTMLIFrameElement | null} */
   let quadroEl = null;
   /** @type {ReturnType<typeof criarPonteQuadro> | null} */
@@ -129,7 +131,10 @@ export function criarMetodosGgbQuadro(deps) {
       try {
         await deps.gravarGuardadas(chave, itens);
       } catch (erro) {
-        registrarReal('ggbGuardadas', `gravar recusado: ${erro instanceof Error ? erro.message : String(erro)}`);
+        const mensagem = erro instanceof Error ? erro.message : String(erro);
+        registrarReal('ggbGuardadas', `gravar recusado: ${mensagem}`);
+        /* ggb-board.cjs:134 (geogebra-host.cjs:294): falha ao guardar a construção. */
+        registrarLogFiel('ggb', 'info', `construções guardadas sem gravar (${String(chave)}): ${mensagem}`);
       }
     },
   };
@@ -143,6 +148,7 @@ export function criarMetodosGgbQuadro(deps) {
 
   const capturas = criarCapturasGgb({
     registrarReal,
+    registrarLogFiel,
     alvoSnapshot: () => deps.alvoSnapshot(),
     snapshotPersistido: () => deps.snapshotPersistido(),
     epocaAtual: () => restauro.epocaAtual(),
@@ -239,7 +245,10 @@ export function criarMetodosGgbQuadro(deps) {
          host (`appendLog('ggb', …)`), com o teto de 5 por documento. */
       aoRedeRecusada: (url, offline) => {
         if (redeRecusadasNoDocumento++ >= 5) return;
-        registrarReal('ggbRedeRecusada', textoRedeRecusadaGgb(url, offline));
+        const texto = textoRedeRecusadaGgb(url, offline);
+        registrarReal('ggbRedeRecusada', texto);
+        /* geogebra-host.cjs:149,154: recusa de rede no log fiel (ggb/info). */
+        registrarLogFiel('ggb', 'info', texto);
       },
     });
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {

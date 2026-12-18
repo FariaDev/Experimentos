@@ -214,7 +214,7 @@ export function normalizarMateriaConfig(bruto) {
  * diálogo/pick; o resto volta ao guardado (nunca um caminho digitado solto
  * vira executável sem passar pelo seletor).
  * @param {unknown} bruto
- * @param {{guardada?: Record<string, any> | null, entregues?: Map<string, Set<string>> | Set<string>}} [opcoes]
+ * @param {{guardada?: Record<string, any> | null, entregues?: Map<string, Set<string>> | Set<string>, aoIgnorarExecutavel?: (campo: string) => void}} [opcoes]
  * @returns {Record<string, any>}
  */
 export function normalizarConfig(bruto, opcoes = {}) {
@@ -248,7 +248,9 @@ export function normalizarConfig(bruto, opcoes = {}) {
     const entreguesDoCampo = entregues instanceof Map
       ? (entregues.get(campo) || new Set())
       : entregues;
-    config[campo] = pedido === '' || pedido === guardado || entreguesDoCampo.has(pedido) ? pedido : guardado;
+    const aceito = pedido === '' || pedido === guardado || entreguesDoCampo.has(pedido);
+    if (!aceito && typeof opcoes.aoIgnorarExecutavel === 'function') opcoes.aoIgnorarExecutavel(campo);
+    config[campo] = aceito ? pedido : guardado;
   }
   return config;
 }

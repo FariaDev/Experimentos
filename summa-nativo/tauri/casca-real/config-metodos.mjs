@@ -81,6 +81,7 @@ export function criarMetodosConfig(deps) {
   const comNavegacao = typeof deps.comNavegacao === 'function' ? deps.comNavegacao : (/** @type {any} */ fn) => fn();
   const afirmarSemMutacao = typeof deps.afirmarSemMutacao === 'function' ? deps.afirmarSemMutacao : () => {};
   const afirmarSemNavegacao = typeof deps.afirmarSemNavegacao === 'function' ? deps.afirmarSemNavegacao : () => {};
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
 
   /** Captura os caminhos de um arrastar-e-soltar quando a webview os expõe
    *  (`File.path`); sem caminho, regista uma vez o que o evento trouxe. */
@@ -421,10 +422,18 @@ export function criarMetodosConfig(deps) {
         deps.registrarReal('saveConfig', 'legado B.1 (descarta, como antes)');
         return deps.dadosLegados(deps.lerEstado());
       }
-      const normalizada = normalizarConfig(recebida, {guardada: configGuardada, entregues: executaveisEntregues});
+      const normalizada = normalizarConfig(recebida, {
+        guardada: configGuardada,
+        entregues: executaveisEntregues,
+        /* executable-host.cjs:44 (main.cjs:250): o caminho ignorado fica no log. */
+        aoIgnorarExecutavel: (campo) => registrarLogFiel('config', 'info', `${campo} ignorado: o caminho muda só pelo botão Escolher ou Detectar`),
+      });
       try {
         await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
       } catch (erro) {
+        /* boot-ipc-host.mts:145: o código do erro vai ao log, nunca à tela. */
+        const code = String(erro?.code || erro?.name || 'Error');
+        registrarLogFiel('config', 'info', `falha ao salvar configurações: ${code}`);
         deps.registrarChamada('saveConfigFalha', String(erro));
         throw erro;
       }

@@ -2013,6 +2013,7 @@ pub fn run() {
             barra_titulo::casca_barra_menu,
             barra_titulo::casca_janela_controle,
             notificacao::casca_notificar,
+            desklog::casca_desk_log,
             desklog::casca_abrir_log,
             desklog::casca_abrir_caminho,
             pending::casca_pending_ler,

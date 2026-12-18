@@ -44,7 +44,7 @@ import {criarCacheGgb} from './ggb-cache.mjs';
 import {appDoRotuloConferir, assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mjs';
 import {criarMetodosAtalhos, intencaoZoomJanela} from './atalhos-shim.mjs';
 import {criarMetodosConfig} from './config-metodos.mjs';
-import {causaArg} from './erro-detalhe.mjs';
+import {causaArg, causaTexto} from './erro-detalhe.mjs';
 import {idiomaDoLocaleSistema, idiomaSalvoNormalizado, normalizarIdiomaTutor, resolverPlataforma} from './config-shim.mjs';
 import {criarMetodosProvedores} from './provedores-shim.mjs';
 import {criarMetodosLivros} from './livros-shim.mjs';
@@ -143,6 +143,13 @@ function registrarReal(nome, detalhe, limite = 160) {
   if (!chamadas.includes(linha)) chamadas.push(linha);
   console.info(`[casca-b2] ${linha}`);
   void invoke('registrar_log', {mensagem: `SUMMA_CASCA ${linha}`}).catch(() => {});
+}
+
+/** O `appendLog` fiel da 1.5.3 para os eventos que já existem no porte: grava
+ * área, nível e frase no `desk.log` do Rust, sem gate de debug (a 1.5.3 grava
+ * sempre). Nunca lança e nunca derruba quem chama. @param {string} area @param {string} level @param {unknown} mensagem */
+function registrarLogFiel(area, level, mensagem) {
+  void invoke('casca_desk_log', {area, level, mensagem: String(mensagem ?? '')}).catch(() => {});
 }
 
 /** @param {string} caminho @returns {string} */
@@ -298,6 +305,7 @@ function registrarGravacaoOk() {
 const ggbCache = criarCacheGgb({
   invoke,
   log: (linha) => registrarChamada('ggbCache', linha),
+  logFiel: (linha) => registrarLogFiel('ggb', 'info', linha),
 });
 
 /** Id da matéria viva para o cache do GeoGebra; a Livre não entra. */
@@ -379,12 +387,18 @@ function alvoSnapshotGgb() {
 }
 
 async function gravarEstadoDaMesa(persistirGgb = true) {
-  if (persistirGgb) await persistirGgbDaMateriaAtual();
-  const estado = estadoEmMemoria;
-  const livre = estado.free;
-  const copiaAtiva = estado.courseId === ID_LIVRE && livre?.sessions?.[livre.activeId]?.ggbBase64;
-  const salvo = copiaAtiva && copiaAtiva === estado.ggbBase64 ? {...estado, ggbBase64: undefined} : estado;
-  return invoke('casca_gravar_estado', {estadoJson: JSON.stringify(salvo)});
+  try {
+    if (persistirGgb) await persistirGgbDaMateriaAtual();
+    const estado = estadoEmMemoria;
+    const livre = estado.free;
+    const copiaAtiva = estado.courseId === ID_LIVRE && livre?.sessions?.[livre.activeId]?.ggbBase64;
+    const salvo = copiaAtiva && copiaAtiva === estado.ggbBase64 ? {...estado, ggbBase64: undefined} : estado;
+    return await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(salvo)});
+  } catch (erro) {
+    /* course-state-host.cjs:110: falha de escrita do desk.json vai ao log fiel. */
+    registrarLogFiel('desk', 'info', `desk.json não gravado: ${causaTexto(erro)}`);
+    throw erro;
+  }
 }
 
 /** Persiste `estadoEmMemoria` pelo watchdog do R10; nunca lança.
@@ -1591,6 +1605,7 @@ let tratarLinkExternoDoAplet = (url) => {
    que o `save` do renderer não conhece e o `save-state` fiel ignora). */
 const {quadroGuardado: _quadroGuardadoB4, resetRestored: resetarGgbRestored, ...metodosGgbQuadro} = criarMetodosGgbQuadro({
   registrarReal,
+  registrarLogFiel,
   disparar: dispararOuvintes,
   configGgb: () => ({
     offline: configCasca?.ggbPack === true,
@@ -2550,7 +2565,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   sha256Hex: sha256HexBytes,
   novoId: () => crypto.randomUUID(),
   agoraIso: () => new Date().toISOString(),
-  registrarReal, registrarChamada,
+  registrarReal, registrarChamada, registrarLogFiel,
   /* D2 (B.11): a janela escondida do porte gera o PDF (createPDF do
      WKWebView sobre a página de impressão fiel); o curso e a cópia moram
      nos comandos Rust confinados de livre/promocao. */
@@ -2974,7 +2989,10 @@ async function encerrarMutacaoLivre() {
     if (estadoEmMemoria.courseId === ID_LIVRE) await persistirSessaoLivre();
     else await persistirCursoDaMesa();
   } catch (erro) {
-    registrarChamada('free', `persist adiado falhou: ${erro instanceof Error ? erro.message : String(erro)}`);
+    const mensagem = erro instanceof Error ? erro.message : String(erro);
+    registrarChamada('free', `persist adiado falhou: ${mensagem}`);
+    /* desk-guards-host.cjs:31: o persist adiado que falha fica no log fiel. */
+    registrarLogFiel('free', 'info', `persist adiado falhou: ${mensagem}`);
   }
 }
 
@@ -3158,7 +3176,7 @@ async function trocarCursoLivre(idBruto) {
 
 const metodosConfig = criarMetodosConfig({
   abrirNotaCurso: (alvo) => obterEstudoB7().metodos.courseNotesOpenObsidian(alvo),
-  invoke, registrarReal, registrarChamada,
+  invoke, registrarReal, registrarChamada, registrarLogFiel,
   comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
   afirmarSemMutacao: () => livreSessoes.afirmarSemMutacao(),
   afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
@@ -3287,7 +3305,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 }
 
 const metodosProvedoresB6 = criarMetodosProvedores({
-  invoke, registrarReal, registrarChamada,
+  invoke, registrarReal, registrarChamada, registrarLogFiel,
   tutorLigado, tutorHttp,
   /* Listar provedores sobe o servidor, como o `acquireAuth` fiel:
      abrir Configurações não depende de a ponte já estar ligada. */
@@ -6611,7 +6629,15 @@ function backupPreguicoso() {
       /* `main.cjs:287` fiel: durante mutação Livre, navegação ou encerramento
          o tique só pula (nem erro, nem log, nem `auto()`). */
       if (livreSessoes.mutacaoAtiva() || livreSessoes.navegacaoAtiva() || fechamentoEmCurso) return;
-      void backupCasca.auto().catch(() => {});
+      /** @param {unknown} erro */
+      const registrarFalhaBackup = (erro) => {
+        const mensagem = erro instanceof Error ? erro.message : String(erro ?? '');
+        /* main.cjs:288: falha do automático vai ao log fiel, menos as recusas de ocupado. */
+        if (!/Pare a resposta|Aguarde/.test(mensagem)) registrarLogFiel('backup', 'info', mensagem);
+      };
+      void backupCasca.auto().then((resultado) => {
+        if (resultado && resultado.ok === false) registrarFalhaBackup(resultado.error);
+      }).catch(registrarFalhaBackup);
     }, 60000)?.unref?.();
   }
   return backupCasca.metodos;

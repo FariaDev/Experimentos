@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-0Bg2bp9+2A3GtjA7gS98f5GXZ3+/ZAVaSwql+ovfjyU=' 'wasm-unsafe-eval' 'sha256-0Bg2bp9+2A3GtjA7gS98f5GXZ3+/ZAVaSwql+ovfjyU=' 'sha256-0Bg2bp9+2A3GtjA7gS98f5GXZ3+/ZAVaSwql+ovfjyU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5Wi/KJTUFSk65r3jwZaRaGy2fvt6Q/i6/OB+jE9lidk=' 'wasm-unsafe-eval' 'sha256-5Wi/KJTUFSk65r3jwZaRaGy2fvt6Q/i6/OB+jE9lidk=' 'sha256-5Wi/KJTUFSk65r3jwZaRaGy2fvt6Q/i6/OB+jE9lidk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -5150,13 +5150,13 @@ function idCacheGgbValido(id) {
 /**
  * Cria o cache do applet sobre o transporte `invoke` do Rust.
  * @param {{invoke: (comando: string, args?: Record<string, unknown>) => Promise<unknown>,
- *   log?: (linha: string) => void}} deps
+ *   log?: (linha: string) => void, logFiel?: (linha: string) => void}} deps
  * @returns {{persist: (id: string, value: string) => Promise<void>,
  *   read: (id: string) => Promise<string>,
  *   remember: (id: string, value: string) => void,
  *   clear: () => void}}
  */
-function criarCacheGgb({invoke, log = () => {}}) {
+function criarCacheGgb({invoke, log = () => {}, logFiel = () => {}}) {
   /** @type {Map<string, string>} */
   const written = new Map();
   /** @param {string} id @param {string} value @returns {Promise<void>} */
@@ -5180,7 +5180,10 @@ function criarCacheGgb({invoke, log = () => {}}) {
       await invoke('casca_ggb_cache_gravar', {id, valor: value});
       written.set(id, value);
     } catch (error) {
-      log(`cache do applet não gravado: ${error instanceof Error ? error.message : String(error)}`);
+      const linha = `cache do applet não gravado: ${error instanceof Error ? error.message : String(error)}`;
+      log(linha);
+      /* ggb-cache.cjs:26 (geogebra-host.cjs:294): a gravação que falha vai ao log fiel. */
+      logFiel(linha);
     }
   }
   /** @param {string} id @returns {Promise<string>} */
@@ -5213,6 +5216,7 @@ function criarCacheGgb({invoke, log = () => {}}) {
 /**
  * Cria o estado de capturas do quadro sobre os acessores da casca.
  * @param {{registrarReal: (metodo: string, detalhe?: unknown) => void,
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void,
  *   alvoSnapshot: () => {chave: string, salvar: (b64: string) => Promise<boolean> | boolean},
  *   snapshotPersistido: () => string,
  *   epocaAtual: () => number,
@@ -5221,6 +5225,7 @@ function criarCacheGgb({invoke, log = () => {}}) {
  */
 function criarCapturasGgb(deps) {
   const {registrarReal, alvoSnapshot, snapshotPersistido, epocaAtual, quadroPronto, ponteAtual} = deps;
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
   let snapshotsSuspensos = false;
   /** @type {{chave: string, seq: number, dados: string} | null} desenho vivo que a persistência recusou ou o teto cortou */
   let snapshotVivo = null;
@@ -5257,6 +5262,8 @@ function criarCapturasGgb(deps) {
         captura.settled = seq;
         snapshotVivo = {chave: alvo.chave, seq, dados};
         registrarReal('ggbSnapshot', `grande demais (${dados.length} > ${GGB_TETO_SNAPSHOT} caracteres): fica só em memória`);
+        /* geogebra-host.cjs:224: construção acima do teto vira warn fiel. */
+        registrarLogFiel('ggb', 'warn', `construção não salva: ${dados.length} caracteres passam do teto de ${GGB_TETO_SNAPSHOT}`);
         return {saved: false, reason: 'tooBig', size: dados.length};
       }
       let gravou = false;
@@ -5265,6 +5272,8 @@ function criarCapturasGgb(deps) {
         captura.settled = seq;
         snapshotVivo = {chave: alvo.chave, seq, dados};
         registrarReal('ggbSnapshot', `persistência recusada (${dados.length} caracteres): fica só em memória`);
+        /* geogebra-host.cjs:231: destino recusou o snapshot vira warn fiel. */
+        registrarLogFiel('ggb', 'warn', `construção não salva: o destino recusou ${dados.length} caracteres`);
         return {saved: false, reason: 'saveRefused', size: dados.length};
       }
       captura.settled = seq;
@@ -5435,6 +5444,7 @@ function retanguloNormalizado(rect) {
  * configuração do Rust, o snapshot persistido no estado e a loja das
  * guardadas (comandos `casca_ggb_*`).
  * @param {{registrarReal: (metodo: string, detalhe?: unknown) => void,
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void,
  *   disparar: (canal: string, dado: unknown) => void,
  *   configGgb: () => ConfigGgb,
  *   snapshotPersistido: () => string,
@@ -5448,6 +5458,7 @@ function retanguloNormalizado(rect) {
  */
 function criarMetodosGgbQuadro(deps) {
   const {registrarReal, disparar, configGgb, capturarVista = null, aoLinkDoAplet = () => {}} = deps;
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
   /** @type {HTMLIFrameElement | null} */
   let quadroEl = null;
   /** @type {ReturnType<typeof criarPonteQuadro> | null} */
@@ -5512,7 +5523,10 @@ function criarMetodosGgbQuadro(deps) {
       try {
         await deps.gravarGuardadas(chave, itens);
       } catch (erro) {
-        registrarReal('ggbGuardadas', `gravar recusado: ${erro instanceof Error ? erro.message : String(erro)}`);
+        const mensagem = erro instanceof Error ? erro.message : String(erro);
+        registrarReal('ggbGuardadas', `gravar recusado: ${mensagem}`);
+        /* ggb-board.cjs:134 (geogebra-host.cjs:294): falha ao guardar a construção. */
+        registrarLogFiel('ggb', 'info', `construções guardadas sem gravar (${String(chave)}): ${mensagem}`);
       }
     },
   };
@@ -5526,6 +5540,7 @@ function criarMetodosGgbQuadro(deps) {
 
   const capturas = criarCapturasGgb({
     registrarReal,
+    registrarLogFiel,
     alvoSnapshot: () => deps.alvoSnapshot(),
     snapshotPersistido: () => deps.snapshotPersistido(),
     epocaAtual: () => restauro.epocaAtual(),
@@ -5622,7 +5637,10 @@ function criarMetodosGgbQuadro(deps) {
          host (`appendLog('ggb', …)`), com o teto de 5 por documento. */
       aoRedeRecusada: (url, offline) => {
         if (redeRecusadasNoDocumento++ >= 5) return;
-        registrarReal('ggbRedeRecusada', textoRedeRecusadaGgb(url, offline));
+        const texto = textoRedeRecusadaGgb(url, offline);
+        registrarReal('ggbRedeRecusada', texto);
+        /* geogebra-host.cjs:149,154: recusa de rede no log fiel (ggb/info). */
+        registrarLogFiel('ggb', 'info', texto);
       },
     });
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
@@ -6971,7 +6989,7 @@ function normalizarMateriaConfig(bruto) {
  * diálogo/pick; o resto volta ao guardado (nunca um caminho digitado solto
  * vira executável sem passar pelo seletor).
  * @param {unknown} bruto
- * @param {{guardada?: Record<string, any> | null, entregues?: Map<string, Set<string>> | Set<string>}} [opcoes]
+ * @param {{guardada?: Record<string, any> | null, entregues?: Map<string, Set<string>> | Set<string>, aoIgnorarExecutavel?: (campo: string) => void}} [opcoes]
  * @returns {Record<string, any>}
  */
 function normalizarConfig(bruto, opcoes = {}) {
@@ -7005,7 +7023,9 @@ function normalizarConfig(bruto, opcoes = {}) {
     const entreguesDoCampo = entregues instanceof Map
       ? (entregues.get(campo) || new Set())
       : entregues;
-    config[campo] = pedido === '' || pedido === guardado || entreguesDoCampo.has(pedido) ? pedido : guardado;
+    const aceito = pedido === '' || pedido === guardado || entreguesDoCampo.has(pedido);
+    if (!aceito && typeof opcoes.aoIgnorarExecutavel === 'function') opcoes.aoIgnorarExecutavel(campo);
+    config[campo] = aceito ? pedido : guardado;
   }
   return config;
 }
@@ -7346,6 +7366,7 @@ function criarMetodosConfig(deps) {
   const comNavegacao = typeof deps.comNavegacao === 'function' ? deps.comNavegacao : (/** @type {any} */ fn) => fn();
   const afirmarSemMutacao = typeof deps.afirmarSemMutacao === 'function' ? deps.afirmarSemMutacao : () => {};
   const afirmarSemNavegacao = typeof deps.afirmarSemNavegacao === 'function' ? deps.afirmarSemNavegacao : () => {};
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
 
   /** Captura os caminhos de um arrastar-e-soltar quando a webview os expõe
    *  (`File.path`); sem caminho, regista uma vez o que o evento trouxe. */
@@ -7686,10 +7707,18 @@ function criarMetodosConfig(deps) {
         deps.registrarReal('saveConfig', 'legado B.1 (descarta, como antes)');
         return deps.dadosLegados(deps.lerEstado());
       }
-      const normalizada = normalizarConfig(recebida, {guardada: configGuardada, entregues: executaveisEntregues});
+      const normalizada = normalizarConfig(recebida, {
+        guardada: configGuardada,
+        entregues: executaveisEntregues,
+        /* executable-host.cjs:44 (main.cjs:250): o caminho ignorado fica no log. */
+        aoIgnorarExecutavel: (campo) => registrarLogFiel('config', 'info', `${campo} ignorado: o caminho muda só pelo botão Escolher ou Detectar`),
+      });
       try {
         await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
       } catch (erro) {
+        /* boot-ipc-host.mts:145: o código do erro vai ao log, nunca à tela. */
+        const code = String(erro?.code || erro?.name || 'Error');
+        registrarLogFiel('config', 'info', `falha ao salvar configurações: ${code}`);
         deps.registrarChamada('saveConfigFalha', String(erro));
         throw erro;
       }
@@ -8095,6 +8124,7 @@ function criarMetodosProvedores(deps) {
   let binarioDetectadoCache = null;
 
   const {invoke, registrarReal, tutorLigado, tutorHttp} = deps;
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
 
   /** Os textos de confirmação no idioma resolvido da UI (sem a
    *  dependência, o pt-BR dos fakes antigos). */
@@ -8177,7 +8207,10 @@ function criarMetodosProvedores(deps) {
     let mascaraGuardada;
     try {
       mascaraGuardada = String((await invoke('casca_cofre_gravar', {chave})) || teste.masked);
-    } catch {
+    } catch (erro) {
+      /* opencode-host.cjs:203: o motivo da recusa do cofre vai ao log fiel. */
+      const mensagem = erro instanceof Error ? erro.message : String(erro);
+      registrarLogFiel('opencode', 'info', `chave não guardada: ${mensagem}`);
       return {ok: false, outcome: 'vault', message: MENSAGENS_DESFECHO.vault, masked: teste.masked, relinked: false};
     }
     await deps.aplicarEstado({opencodeModel: ''});
@@ -8301,10 +8334,16 @@ function criarMetodosProvedores(deps) {
       /** @type {any} */
       const uso = await invoke('casca_auth_usar').catch(() => null);
       if (!uso || typeof uso !== 'object') {
+        /* opencode-host.cjs:242: leitura/parse do auth.json que falha vai ao log. */
+        registrarLogFiel('opencode', 'info', 'auth.json do OpenCode não lido: ilegível');
         return {ok: false, outcome: 'authFile', message: 'freeModels.authFile.unreadable', relinked: false};
       }
       if (uso.ok !== true) {
-        return {ok: false, outcome: String(uso.outcome || 'authFile'), message: String(uso.message || 'freeModels.authFile.unreadable'), relinked: false};
+        const outcome = String(uso.outcome || 'authFile');
+        if (outcome === 'authFile') {
+          registrarLogFiel('opencode', 'info', `auth.json do OpenCode não lido: ${uso.code || 'ilegível'}`);
+        }
+        return {ok: false, outcome, message: String(uso.message || 'freeModels.authFile.unreadable'), relinked: false};
       }
       await deps.aplicarEstado({opencodeModel: ''});
       const relink = await religarAposLogin();
@@ -16650,6 +16689,15 @@ function criarSessoesLivres(deps) {
  * @param {any} sessoes @param {any} deps
  */
 function criarMateriaisLivres(sessoes, deps) {
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
+  const mensagemDeErro = (/** @type {unknown} */ erro) => erro instanceof Error ? erro.message : String(erro);
+
+  /** O `rememberPdfModel` dentro do try/catch do free-host.cjs:74,89. @param {any} escolha */
+  async function lembrarModeloPdfComLog(escolha) {
+    try { await deps.lembrarModeloPdf?.(escolha); }
+    catch (erro) { registrarLogFiel('tutor-pdf', 'info', `PDF salvo; modelo não lembrado: ${mensagemDeErro(erro)}`); }
+  }
+
   /** A assinatura `%PDF-` nos primeiros KB, como o `importPdf` fiel confere. @param {Uint8Array} bytes @returns {boolean} */
   function temAssinaturaPdf(bytes) {
     const janela = bytes.subarray(0, Math.min(1024, bytes.length));
@@ -16950,7 +16998,7 @@ function criarMateriaisLivres(sessoes, deps) {
         throw erro;
       }
       await deps.aoMaterialLivreGerado?.(entrada);
-      await deps.lembrarModeloPdf?.({model: gerado.modelo, options: gerado.opcoes}).catch(() => {});
+      await lembrarModeloPdfComLog({model: gerado.modelo, options: gerado.opcoes});
       deps.registrarReal('livre.salvarMaterial', `${entrada.name} bytes=${entrada.bytes}`);
       return entrada;
     });
@@ -16996,8 +17044,9 @@ function criarMateriaisLivres(sessoes, deps) {
         await deps.apagarMaterialCurso({dirCurso: curso.path, caminho: gravado.caminho}).catch(() => false);
         throw erro;
       }
-      await deps.limparRascunhoCurso?.(typeof payload?.draftId === 'string' ? payload.draftId : '').catch(() => {});
-      await deps.lembrarModeloPdf?.({model: gerado.modelo, options: gerado.opcoes}).catch(() => {});
+      await lembrarModeloPdfComLog({model: gerado.modelo, options: gerado.opcoes});
+      try { await deps.limparRascunhoCurso?.(typeof payload?.draftId === 'string' ? payload.draftId : ''); }
+      catch (erro) { registrarLogFiel('tutor-pdf', 'info', `PDF salvo; prévia preservada: ${mensagemDeErro(erro)}`); }
       deps.registrarReal('livre.salvarMaterialCurso', `${gravado.nome} bytes=${gravado.bytes}`);
       return {
         saved: true,
@@ -31968,6 +32017,13 @@ function registrarReal(nome, detalhe, limite = 160) {
   void invoke('registrar_log', {mensagem: `SUMMA_CASCA ${linha}`}).catch(() => {});
 }
 
+/** O `appendLog` fiel da 1.5.3 para os eventos que já existem no porte: grava
+ * área, nível e frase no `desk.log` do Rust, sem gate de debug (a 1.5.3 grava
+ * sempre). Nunca lança e nunca derruba quem chama. @param {string} area @param {string} level @param {unknown} mensagem */
+function registrarLogFiel(area, level, mensagem) {
+  void invoke('casca_desk_log', {area, level, mensagem: String(mensagem ?? '')}).catch(() => {});
+}
+
 /** @param {string} caminho @returns {string} */
 function nomeDoPdf(caminho) {
   return caminho.split(/[/\\]/).at(-1) || caminho;
@@ -32121,6 +32177,7 @@ function registrarGravacaoOk() {
 const ggbCache = criarCacheGgb({
   invoke,
   log: (linha) => registrarChamada('ggbCache', linha),
+  logFiel: (linha) => registrarLogFiel('ggb', 'info', linha),
 });
 
 /** Id da matéria viva para o cache do GeoGebra; a Livre não entra. */
@@ -32202,12 +32259,18 @@ function alvoSnapshotGgb() {
 }
 
 async function gravarEstadoDaMesa(persistirGgb = true) {
-  if (persistirGgb) await persistirGgbDaMateriaAtual();
-  const estado = estadoEmMemoria;
-  const livre = estado.free;
-  const copiaAtiva = estado.courseId === ID_LIVRE && livre?.sessions?.[livre.activeId]?.ggbBase64;
-  const salvo = copiaAtiva && copiaAtiva === estado.ggbBase64 ? {...estado, ggbBase64: undefined} : estado;
-  return invoke('casca_gravar_estado', {estadoJson: JSON.stringify(salvo)});
+  try {
+    if (persistirGgb) await persistirGgbDaMateriaAtual();
+    const estado = estadoEmMemoria;
+    const livre = estado.free;
+    const copiaAtiva = estado.courseId === ID_LIVRE && livre?.sessions?.[livre.activeId]?.ggbBase64;
+    const salvo = copiaAtiva && copiaAtiva === estado.ggbBase64 ? {...estado, ggbBase64: undefined} : estado;
+    return await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(salvo)});
+  } catch (erro) {
+    /* course-state-host.cjs:110: falha de escrita do desk.json vai ao log fiel. */
+    registrarLogFiel('desk', 'info', `desk.json não gravado: ${causaTexto(erro)}`);
+    throw erro;
+  }
 }
 
 /** Persiste `estadoEmMemoria` pelo watchdog do R10; nunca lança.
@@ -33414,6 +33477,7 @@ let tratarLinkExternoDoAplet = (url) => {
    que o `save` do renderer não conhece e o `save-state` fiel ignora). */
 const {quadroGuardado: _quadroGuardadoB4, resetRestored: resetarGgbRestored, ...metodosGgbQuadro} = criarMetodosGgbQuadro({
   registrarReal,
+  registrarLogFiel,
   disparar: dispararOuvintes,
   configGgb: () => ({
     offline: configCasca?.ggbPack === true,
@@ -34373,7 +34437,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   sha256Hex: sha256HexBytes,
   novoId: () => crypto.randomUUID(),
   agoraIso: () => new Date().toISOString(),
-  registrarReal, registrarChamada,
+  registrarReal, registrarChamada, registrarLogFiel,
   /* D2 (B.11): a janela escondida do porte gera o PDF (createPDF do
      WKWebView sobre a página de impressão fiel); o curso e a cópia moram
      nos comandos Rust confinados de livre/promocao. */
@@ -34797,7 +34861,10 @@ async function encerrarMutacaoLivre() {
     if (estadoEmMemoria.courseId === ID_LIVRE) await persistirSessaoLivre();
     else await persistirCursoDaMesa();
   } catch (erro) {
-    registrarChamada('free', `persist adiado falhou: ${erro instanceof Error ? erro.message : String(erro)}`);
+    const mensagem = erro instanceof Error ? erro.message : String(erro);
+    registrarChamada('free', `persist adiado falhou: ${mensagem}`);
+    /* desk-guards-host.cjs:31: o persist adiado que falha fica no log fiel. */
+    registrarLogFiel('free', 'info', `persist adiado falhou: ${mensagem}`);
   }
 }
 
@@ -34981,7 +35048,7 @@ async function trocarCursoLivre(idBruto) {
 
 const metodosConfig = criarMetodosConfig({
   abrirNotaCurso: (alvo) => obterEstudoB7().metodos.courseNotesOpenObsidian(alvo),
-  invoke, registrarReal, registrarChamada,
+  invoke, registrarReal, registrarChamada, registrarLogFiel,
   comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
   afirmarSemMutacao: () => livreSessoes.afirmarSemMutacao(),
   afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
@@ -35110,7 +35177,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 }
 
 const metodosProvedoresB6 = criarMetodosProvedores({
-  invoke, registrarReal, registrarChamada,
+  invoke, registrarReal, registrarChamada, registrarLogFiel,
   tutorLigado, tutorHttp,
   /* Listar provedores sobe o servidor, como o `acquireAuth` fiel:
      abrir Configurações não depende de a ponte já estar ligada. */
@@ -38434,7 +38501,15 @@ function backupPreguicoso() {
       /* `main.cjs:287` fiel: durante mutação Livre, navegação ou encerramento
          o tique só pula (nem erro, nem log, nem `auto()`). */
       if (livreSessoes.mutacaoAtiva() || livreSessoes.navegacaoAtiva() || fechamentoEmCurso) return;
-      void backupCasca.auto().catch(() => {});
+      /** @param {unknown} erro */
+      const registrarFalhaBackup = (erro) => {
+        const mensagem = erro instanceof Error ? erro.message : String(erro ?? '');
+        /* main.cjs:288: falha do automático vai ao log fiel, menos as recusas de ocupado. */
+        if (!/Pare a resposta|Aguarde/.test(mensagem)) registrarLogFiel('backup', 'info', mensagem);
+      };
+      void backupCasca.auto().then((resultado) => {
+        if (resultado && resultado.ok === false) registrarFalhaBackup(resultado.error);
+      }).catch(registrarFalhaBackup);
     }, 60000)?.unref?.();
   }
   return backupCasca.metodos;

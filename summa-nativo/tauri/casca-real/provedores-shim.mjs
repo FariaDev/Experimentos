@@ -119,6 +119,7 @@ export function criarMetodosProvedores(deps) {
   let binarioDetectadoCache = null;
 
   const {invoke, registrarReal, tutorLigado, tutorHttp} = deps;
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
 
   /** Os textos de confirmação no idioma resolvido da UI (sem a
    *  dependência, o pt-BR dos fakes antigos). */
@@ -201,7 +202,10 @@ export function criarMetodosProvedores(deps) {
     let mascaraGuardada;
     try {
       mascaraGuardada = String((await invoke('casca_cofre_gravar', {chave})) || teste.masked);
-    } catch {
+    } catch (erro) {
+      /* opencode-host.cjs:203: o motivo da recusa do cofre vai ao log fiel. */
+      const mensagem = erro instanceof Error ? erro.message : String(erro);
+      registrarLogFiel('opencode', 'info', `chave não guardada: ${mensagem}`);
       return {ok: false, outcome: 'vault', message: MENSAGENS_DESFECHO.vault, masked: teste.masked, relinked: false};
     }
     await deps.aplicarEstado({opencodeModel: ''});
@@ -325,10 +329,16 @@ export function criarMetodosProvedores(deps) {
       /** @type {any} */
       const uso = await invoke('casca_auth_usar').catch(() => null);
       if (!uso || typeof uso !== 'object') {
+        /* opencode-host.cjs:242: leitura/parse do auth.json que falha vai ao log. */
+        registrarLogFiel('opencode', 'info', 'auth.json do OpenCode não lido: ilegível');
         return {ok: false, outcome: 'authFile', message: 'freeModels.authFile.unreadable', relinked: false};
       }
       if (uso.ok !== true) {
-        return {ok: false, outcome: String(uso.outcome || 'authFile'), message: String(uso.message || 'freeModels.authFile.unreadable'), relinked: false};
+        const outcome = String(uso.outcome || 'authFile');
+        if (outcome === 'authFile') {
+          registrarLogFiel('opencode', 'info', `auth.json do OpenCode não lido: ${uso.code || 'ilegível'}`);
+        }
+        return {ok: false, outcome, message: String(uso.message || 'freeModels.authFile.unreadable'), relinked: false};
       }
       await deps.aplicarEstado({opencodeModel: ''});
       const relink = await religarAposLogin();

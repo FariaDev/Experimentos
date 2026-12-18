@@ -130,6 +130,14 @@ fn ler_se_existe(caminho: &str) -> String {
     std::fs::read_to_string(caminho).unwrap_or_default()
 }
 
+/// O `appendLog` da 1.5.3 para os eventos que já existem no porte: grava
+/// área, nível e frase no `desk.log` da casca, sem gate de debug (a 1.5.3
+/// grava sempre). Nunca lança.
+#[tauri::command]
+pub fn casca_desk_log(area: String, level: String, mensagem: String) {
+    anexar_entrada(&crate::dir_casca(), &area, &level, &mensagem);
+}
+
 /// O texto legível do log (o `readableLog` fiel): cada linha JSON vira
 /// `ts level area msg`; linha que não é JSON passa como veio.
 pub fn texto_legivel(junta: &str) -> String {
@@ -233,6 +241,25 @@ mod testes_desklog {
         let lido = ler_se_existe(&caminho_log(&dir));
         assert!(lido.contains("\"msg\":\"mensagem de teste\""), "lido: {lido}");
         assert!(texto_legivel(&lido).contains("mensagem de teste"));
+    }
+
+    #[test]
+    fn anexar_entrada_grava_area_e_nivel_fieis() {
+        let dir = dir_do_teste("warn-ggb");
+        anexar_entrada(
+            &dir,
+            "ggb",
+            "warn",
+            "construção não salva: 400001 caracteres passam do teto de 400000",
+        );
+        let lido = ler_se_existe(&caminho_log(&dir));
+        assert!(lido.contains("\"area\":\"ggb\""), "lido: {lido}");
+        assert!(lido.contains("\"level\":\"warn\""), "lido: {lido}");
+        assert!(
+            lido.contains("\"msg\":\"construção não salva: 400001 caracteres passam do teto de 400000\""),
+            "lido: {lido}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Fake nomeado do stderr do `registrar_log` nos testes do gate.
