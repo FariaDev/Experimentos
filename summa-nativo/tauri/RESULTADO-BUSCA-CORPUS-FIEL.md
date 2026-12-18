@@ -1036,3 +1036,60 @@ index 37dd9ab5..dac38f34 100644
    .replace(
      "import {invoke} from '@tauri-apps/api/core';",
 ```
+
+## 6. Correção pedida em 18/12/2026 — bloqueio no ponto 1 (testes antigos dependem do atalho)
+
+Pedido relido em `/Volumes/Hd 1tb/summa-slices/orq5/pedido-busca-corpus-fiel-correcao.md`,
+base da correção `0ad296e3` (`0ad296e35461a918a0e82fa7499911527cea747f`).
+
+Tentativa (sem commitar): tirei de `busca-fontes-shim.mjs` o atalho `refs.has(id)`
+para `sc`/`nt`/`rv` e os `_ref` de `note`/`review`/`sidechat`, fazendo `resolve`
+reler o disco e passar por `gather`, como `search.cjs:387-459`. Criei o teste de
+regressão `tests/casca-busca-resolve-fiel.test.mjs` com 4 casos (nota editada depois
+da busca abre com o texto novo; nota de matéria removida da config → `unauthorized`;
+item do Caderno apagado → `reviewMissing`; lateral apagado → `unauthorized` e lateral
+vivo com `title` do candidato vazio):
+
+```text
+$ node --test tests/casca-busca-resolve-fiel.test.mjs   # base 0ad296e3 (vermelho)
+✖ resolve: nota apagada → noteMissing; nota editada depois da busca → texto novo
+  actual: 'Formulário de cálculo de área' | expected: 'Trecho novo depois da busca'
+✖ resolve: nota de matéria removida da config → unauthorized (actual true | expected false)
+✖ resolve: item do Caderno apagado → reviewMissing (actual true | expected false)
+✖ resolve: lateral apagado → unauthorized; lateral vivo → title do candidato (vazio)
+  actual: 'Pergunta lateral sobre telescópios orbitais' | expected: ''
+ℹ tests 4 | pass 0 | fail 4
+
+$ node --test tests/casca-busca-resolve-fiel.test.mjs   # com a correção (verde)
+ℹ tests 4 | pass 4 | fail 0
+```
+
+Depois da correção, os testes antigos acusaram 3 falhas em
+`tests/casca-livre-promovida-estudo.test.mjs` (22 testes; 19 passam):
+
+```text
+✖ resultado de matéria removida da config falha com err.studyhost.courseUnset sem mudar nada (linha 347)
+  actual: 'O resultado saiu da biblioteca autorizada.' | expected: 'A matéria deste estudo não está configurada.'
+✖ sidechat com descritor ilegível falha com err.studyhost.sideUnreadable sem mudar nada (linha 537)
+  actual: 'O resultado saiu da biblioteca autorizada.' | expected: 'Este chat lateral está ilegível; o arquivo foi preservado.'
+✖ connect em voo não é cancelado quando a validação do resultado falha (linha 561)
+  actual: 'O resultado saiu da biblioteca autorizada.' | expected: 'A matéria deste estudo não está configurada.'
+ℹ tests 22 | pass 19 | fail 3
+```
+
+Os três dependem do atalho: com `resolve` devolvendo a ref em cache, o destino
+chegava à validação da abertura (`abrir-promovida-estudo.mjs`, espelho de
+`study-host.cjs:30-88`) e falhava com `courseUnset`/`sideUnreadable`. Na 1.5.3,
+`resolve` relê: matéria fora da lista em `review.json` → `search.error.unauthorized`
+(`search.cjs:406-420`, `:414`); descritor lateral ilegível não entra em
+`sidechatRecords` (`search-sources.cjs:176-192`), some do `gather` (`:384-399`) e
+`resolve` também devolve `unauthorized` (`search.cjs:421-458`). Logo o comportamento
+fiel pedido no ponto 1 é incompatível com as três asserções antigas.
+
+Pela regra do pedido ("Se um teste antigo depender do atalho, NÃO afrouxe o teste:
+pare nesse ponto e explique no relatório"): **parei aqui**, sem tocar nos testes
+antigos. As alterações de código foram revertidas e os rascunhos removidos do working
+tree; o código permanece em `0ad296e3`, que teve CI verde no run `50271710079`.
+O item 2 (divisão do módulo) não foi entregue porque o pedido o coloca depois da
+correção 1. Aguardo decisão sobre como tratar as três asserções antigas antes de
+retomar a correção 1 e a divisão.
