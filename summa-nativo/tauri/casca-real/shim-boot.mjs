@@ -4847,6 +4847,15 @@ const deskReal = {
       /* O tema da URL (captura claro/escuro) vence o estado salvo. */
       if (temaParam === 'claro' || temaParam === 'escuro') carregado.theme = temaEstado;
       estadoEmMemoria = {...estadoSintetico(), ...carregado};
+      /* O boot fiel aplica o ícone do estado antes da janela e nasce com
+         `backgroundColor` pelo tema (`desk/main.cjs:175-181,196-203`); no
+         porte o mesmo comando do save (dono único da escolha em
+         `aparencia.rs`) aplica a cor e o ícone do estado já saneado. Falha de
+         aparência não impede o boot. */
+      await invoke('casca_aparencia_janela', {
+        theme: estadoEmMemoria.theme,
+        accent: estadoEmMemoria.accent,
+      }).catch(() => undefined);
       /* O estudo restaurado limpa e autoriza (o `authorizeRestoredStudy` do
          `initialData` fiel). A sonda `bootPdfSplit` prova a semente de
          produção (plano §6). */
@@ -5193,10 +5202,16 @@ const deskReal = {
     if (estadoEmMemoria.courseId === ID_LIVRE && registroLivre) {
       await atualizarSessaoLivre();
     }
-    /* O fiel ainda aplica `window.setBackgroundColor(theme...)` e
-       `appIcon().apply(window, accent, theme)` (`desk-state-host.cjs:49-50`);
-       o porte não tem comando Tauri equivalente (tema/acento ficam no
-       renderer e a barra no Rust). */
+    /* O `window.setBackgroundColor(theme==='dark'?'#191919':'#f7f7f7')` e o
+       `appIcon().apply(window, live.state.accent, live.state.theme)` do
+       save-state fiel (`desk/desk-state-host.cjs:49-50`), antes do
+       `persist()` (`:51`): o Rust escolhe a cor pelo tema e o ícone pelo
+       tema/acento/SO como `app-icon-host.cjs` (`aparencia.rs`). Falha de
+       aparência não impede a gravação do estado. */
+    await invoke('casca_aparencia_janela', {
+      theme: estadoEmMemoria.theme,
+      accent: estadoEmMemoria.accent,
+    }).catch(() => undefined);
     /* B.10 + R10: o save espera a escrita de verdade e conta a falha no
        watchdog compartilhado — o mesmo contador das escritas vizinhas
        (patch, loja de sessões, sidechat solto), espelho do
