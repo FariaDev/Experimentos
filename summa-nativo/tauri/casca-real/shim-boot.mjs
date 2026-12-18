@@ -196,10 +196,10 @@ let configCasca = null;
 
 /* Relógio congelado da prova de captura (harness-relogio): só com
    `SUMMA_NATIVO_RELOGIO_PROVA` no ambiente (o Rust responde em
-   `casca_relogio_prova`, validado lá) o `agora` do estudo devolve
-   sempre esse instante; sem a env, `null` e o relógio real manda —
-   em produção a costura é inerte. Só o estudo lê: as sondas seguem
-   no relógio real (os waits delas dependem dele). */
+   `casca_relogio_prova`, validado lá) o `agora` do estudo e o da loja de
+   sessões (conversa nova) devolvem sempre esse instante; sem a env, `null`
+   e o relógio real manda — em produção a costura é inerte. As sondas
+   seguem no relógio real (os waits delas dependem dele). */
 /** @type {number | null} */
 let relogioProvaMs = null;
 
@@ -712,6 +712,7 @@ const sessoes = criarLojaDeSessoes({
   aplicarEstado: (patch) => { estadoEmMemoria = {...estadoEmMemoria, ...patch}; },
   gravarEstado: async (origem = 'sessao') => { await gravarEstadoComAviso(origem); },
   cursoAtual: () => String(cursoAtualB7().id || ''),
+  agora: () => relogioProvaMs ?? Date.now(),
   registrarChamada, registrarReal,
 });
 
