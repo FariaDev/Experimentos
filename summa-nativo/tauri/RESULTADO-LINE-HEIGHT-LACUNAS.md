@@ -17,7 +17,10 @@ intocados; sem trailer. Commits (um por grupo):
 - `66c02af5ec81b9a2901ef823384e006417e67a57` — ajuste de não vazamento: `.mesa-bkp .mesa-bkp-check` não
   emite (herda `line-height:1.5` explícito de `#mesa-backup-panel .mesa-bkp-check`,
   `study-tools.css:51`; diálogo `#mesa-backup-panel`, `backup-panel.mjs:43`).
-- Head de código: `66c02af5ec81b9a2901ef823384e006417e67a57`; este relatório entra no commit seguinte da mesma branch.
+- `6ea2f59a0213ae380e851a641c1c7def4aac51be` — relatório (tabela, lacunas, telas e gates); CI run `50265183112` verde.
+
+Head de código: `66c02af5ec81b9a2901ef823384e006417e67a57`; este relatório
+(com o registro do run verde) fica no commit de documentação seguinte.
 
 ## Grupo 1 — CSS dentro de .mjs
 
@@ -312,9 +315,11 @@ skipped 0
 
 ## CI
 
-Run pendente de preenchimento após o push do commit final de código
-`66c02af5ec81b9a2901ef823384e006417e67a57` (os 3 commits de grupo +
-`66c02af5` já estão na branch; este relatório entra no mesmo push).
+Run `50265183112` — https://github.com/FariaDev/Experimentos/actions/runs/50265183112
+(commit `6ea2f59a0213ae380e851a641c1c7def4aac51be`, que inclui o código de
+`66c02af5ec81b9a2901ef823384e006417e67a57`): **conclusão success**; todos os
+jobs verdes (checks dos 3 SOs, dois monitores, notificação Linux e instaladores
+macOS/Windows/Linux).
 
 ## Telas afetadas (recaptura; não abri o app)
 
