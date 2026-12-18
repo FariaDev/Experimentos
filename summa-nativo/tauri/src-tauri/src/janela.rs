@@ -575,6 +575,84 @@ fn gravar_mini(
     })
 }
 
+fn numero_json_js(valor: f64) -> serde_json::Value {
+    if valor.is_finite() && valor.fract() == 0.0 && valor.abs() < 9_007_199_254_740_992.0 {
+        serde_json::Value::from(valor as i64)
+    } else {
+        serde_json::json!(valor)
+    }
+}
+
+fn area_json_js(area: geometria::AreaUtil) -> serde_json::Value {
+    serde_json::json!({
+        "x": numero_json_js(area.x),
+        "y": numero_json_js(area.y),
+        "width": numero_json_js(area.width),
+        "height": numero_json_js(area.height),
+    })
+}
+
+fn alvo_mini_json(colocada: &geometria::MiniColocada) -> serde_json::Value {
+    match (colocada.x, colocada.y) {
+        (Some(x), Some(y)) => serde_json::json!({
+            "x": numero_json_js(x),
+            "y": numero_json_js(y),
+            "width": numero_json_js(colocada.width),
+            "height": numero_json_js(colocada.height),
+        }),
+        _ => serde_json::json!({
+            "width": numero_json_js(colocada.width),
+            "height": numero_json_js(colocada.height),
+        }),
+    }
+}
+
+/// A entrada fiel do modo mini (`mini-mode-host.cjs:174` → `main.cjs:211`):
+/// área `janela`, nível `info`, frase e o campo `miniPlacement` com o alvo e
+/// a área útil em JSON compacto como o `JSON.stringify` fiel.
+fn entrada_mini_ligado(
+    colocada: &geometria::MiniColocada,
+    work_area: Option<geometria::AreaUtil>,
+) -> (&'static str, &'static str, String, Vec<crate::desklog::CampoLog>) {
+    let work_area_json = match work_area {
+        Some(area) => area_json_js(area),
+        None => serde_json::Value::Null,
+    };
+    let placement = serde_json::json!({
+        "target": alvo_mini_json(colocada),
+        "workArea": work_area_json,
+    })
+    .to_string();
+    (
+        "janela",
+        "info",
+        format!("modo mini ligado ({}×{})", colocada.width, colocada.height),
+        vec![crate::desklog::CampoLog {
+            nome: "miniPlacement".to_string(),
+            valor: serde_json::Value::String(placement),
+        }],
+    )
+}
+
+fn registrar_mini_ligado(
+    dir: &str,
+    colocada: &geometria::MiniColocada,
+    work_area: Option<geometria::AreaUtil>,
+) {
+    let (area_log, level_log, mensagem_log, campos_log) = entrada_mini_ligado(colocada, work_area);
+    crate::desklog::anexar_entrada_com_campos(dir, area_log, level_log, &mensagem_log, &campos_log);
+}
+
+/// A saída fiel do modo mini (`mini-mode-host.cjs:203` → `main.cjs:211`).
+fn entrada_mini_desligado() -> (&'static str, &'static str, &'static str) {
+    ("janela", "info", "modo mini desligado")
+}
+
+pub(crate) fn registrar_mini_desligado(dir: &str) {
+    let (area_log, level_log, mensagem_log) = entrada_mini_desligado();
+    crate::desklog::anexar_entrada(dir, area_log, level_log, mensagem_log);
+}
+
 /// Entra no mini (o `runEnter` fiel): sai de tela cheia/maximizada,
 /// fotografa os bounds normais, baixa o mínimo para 300×360 ANTES do
 /// tamanho novo e encolhe para o `resolver_mini` com o topo persistido.
@@ -649,6 +727,11 @@ fn entrar_no_mini(
             rotulo.to_string(),
             AntesMini { bounds, maximizada, tela_cheia, sempre_topo: topo_antes },
         );
+    /* main.cjs:211 → mini-mode-host.cjs:174: a entrada no mini vai ao log fiel. */
+    let work_area = salvo
+        .and_then(|g| geometria::maior_interseccao(g, &areas))
+        .or_else(|| geometria::area_escolhida(Some(bounds), &areas, primaria));
+    registrar_mini_ligado(&crate::dir_casca(), &colocada, work_area);
     diag!("[casca-mini] modo mini ligado ({}×{})", colocada.width as i32, colocada.height as i32);
     Ok(())
 }
@@ -707,6 +790,8 @@ fn sair_do_mini(
             format!("casca_mini_modo: recebido pedido de desligar na janela {rotulo} em tela cheia; esperado voltar à tela cheia: {e}")
         })?;
     }
+    /* main.cjs:211 → mini-mode-host.cjs:203: a saída do mini vai ao log fiel. */
+    registrar_mini_desligado(dir);
     diag!("[casca-mini] modo mini desligado");
     Ok(())
 }
@@ -1666,6 +1751,45 @@ mod testes_janela {
         std::fs::write(casca.join("config.json"), r#"{"vaultPath":""}"#).unwrap();
         assert_eq!(crate::config::vault_path_do_dir(&casca.to_string_lossy()), None);
         let _ = std::fs::remove_dir_all(&base);
+    }
+    #[test]
+    fn log_fiel_do_modo_mini_tem_area_nivel_frase_e_campo_mini_placement() {
+        let dir = std::env::temp_dir().join(format!(
+            "summa-mini-log-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let dir_txt = dir.to_string_lossy().into_owned();
+        *crate::desklog::TAMANHO_LOG.lock().unwrap() = u64::MAX;
+        let area = geometria::AreaUtil { x: 0.0, y: 31.0, width: 1024.0, height: 674.0 };
+        let colocada = geometria::MiniColocada { x: Some(648.0), y: Some(209.0), width: 360.0, height: 480.0 };
+        registrar_mini_ligado(&dir_txt, &colocada, Some(area));
+        registrar_mini_desligado(&dir_txt);
+        let lido = std::fs::read_to_string(dir.join("desk.log")).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let linhas: Vec<serde_json::Value> =
+            lido.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+        assert_eq!(linhas.len(), 2, "duas linhas fiéis: {lido}");
+        assert_eq!(linhas[0]["area"], "janela");
+        assert_eq!(linhas[0]["level"], "info");
+        assert_eq!(linhas[0]["msg"], "modo mini ligado (360×480)");
+        assert_eq!(
+            linhas[0]["miniPlacement"],
+            "{\"target\":{\"x\":648,\"y\":209,\"width\":360,\"height\":480},\"workArea\":{\"x\":0,\"y\":31,\"width\":1024,\"height\":674}}"
+        );
+        assert_eq!(linhas[1]["area"], "janela");
+        assert_eq!(linhas[1]["level"], "info");
+        assert_eq!(linhas[1]["msg"], "modo mini desligado");
+        assert!(linha_sem_campo(&linhas[1]), "saída não leva miniPlacement: {lido}");
+    }
+
+    fn linha_sem_campo(linha: &serde_json::Value) -> bool {
+        linha.get("miniPlacement").is_none()
     }
 }
 

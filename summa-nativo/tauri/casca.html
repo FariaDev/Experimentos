@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o9ohho0W4jPjDF0taBGJI3Juz0VPYNbaUKOf7aT1Y7M=' 'wasm-unsafe-eval' 'sha256-o9ohho0W4jPjDF0taBGJI3Juz0VPYNbaUKOf7aT1Y7M=' 'sha256-o9ohho0W4jPjDF0taBGJI3Juz0VPYNbaUKOf7aT1Y7M='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-8UYSZRBjCQxXc2Glbug0+8FLtNwwPM1MBPCZmN/YqLA=' 'wasm-unsafe-eval' 'sha256-8UYSZRBjCQxXc2Glbug0+8FLtNwwPM1MBPCZmN/YqLA=' 'sha256-8UYSZRBjCQxXc2Glbug0+8FLtNwwPM1MBPCZmN/YqLA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -5254,6 +5254,8 @@ function criarCapturasGgb(deps) {
   /** @param {number} seq @returns {ResultadoSnapshot} captura velha descartada (`staleCapture` fiel) */
   function capturaVelha(seq) {
     registrarReal('ggbSnapshot', `captura ${seq} descartada: stale`);
+    /* geogebra-host.cjs:191: descarte em debug vai ao log fiel com motivo e seq. */
+    registrarLogFiel('ggb', 'debug', `captura ${seq} descartada: stale`, {reason: 'stale', seq});
     return {saved: false, reason: 'stale'};
   }
 
@@ -5272,7 +5274,11 @@ function criarCapturasGgb(deps) {
       /** @type {any} */
       let resposta = null;
       try { resposta = await ponte.chamar('base64', {epoca: epocaNaEmissao}, 15000); }
-      catch { return {saved: false, reason: 'unavailable'}; }
+      catch (erro) {
+        /* geogebra-host.cjs:241: a captura que lança vira debug fiel com o motivo. */
+        registrarLogFiel('ggb', 'debug', `construção não capturada: ${erro && erro.message || erro}`, {reason: 'unavailable'});
+        return {saved: false, reason: 'unavailable'};
+      }
       if (capturas.get(alvo.chave) !== captura || seq <= captura.settled) return capturaVelha(seq);
       if (resposta && resposta.epoch !== epocaNaEmissao) return capturaVelha(seq);
       const dados = typeof resposta?.data === 'string' && resposta.data ? resposta.data : null;
@@ -7756,6 +7762,8 @@ function criarMetodosConfig(deps) {
         deps.registrarChamada('saveConfigFalha', mensagem);
         throw Object.assign(new Error(mensagem), code !== 'Error' ? {code} : {});
       }
+      /* boot-ipc-host.mts:149: o save bem-sucedido vai ao log fiel. */
+      registrarLogFiel('config', 'info', 'configurações salvas');
       const mudouOpenCode = normalizada.opencodePath !== configGuardada?.opencodePath;
       configGuardada = normalizada;
       await atualizarVaultExiste();
@@ -8148,6 +8156,22 @@ function falhaPorStatusProvedores(status) {
   return status >= 500 ? 'server' : 'unreachable';
 }
 
+/** O `failureOf` do host fiel (`opencode-providers-host.cjs:63-70`). @param {unknown} erro @returns {string} */
+function falhaDeTransporteProvedores(erro) {
+  const fonte = /** @type {{name?: string, code?: string, timeout?: boolean}} */ (erro) || {};
+  if (['port', 'missing', 'server', 'notFound', 'rejected', 'timeout'].includes(String(fonte.code))) return String(fonte.code);
+  if (fonte.name === 'TimeoutError' || fonte.timeout || fonte.code === 'timeout') return 'timeout';
+  if (fonte.code === 'ECONNREFUSED') return 'port';
+  if (fonte.code === 'ENOENT') return 'missing';
+  return 'unreachable';
+}
+
+/** A mensagem de erro em texto comum, como `String(error?.message || error)`. @param {unknown} erro @returns {string} */
+function mensagemDeErroProvedores(erro) {
+  const mensagem = erro && typeof erro === 'object' ? /** @type {{message?: unknown}} */ (erro).message : undefined;
+  return String(mensagem || erro);
+}
+
 /**
  * Cria os métodos `opencode*` da casca sobre as dependências injetadas.
  * @param {DepsProvedores} deps
@@ -8220,10 +8244,14 @@ function criarMetodosProvedores(deps) {
   async function testarChave(digitada = '') {
     const chave = String(digitada || '').trim();
     if (chave && !chaveValidaProvedores(chave)) {
+      /* opencode-host.cjs:193: a forma inválida também passa pelo desfecho do teste. */
+      registrarLogFiel('opencode', 'info', 'teste da chave: shape');
       return {ok: false, outcome: 'shape', message: MENSAGENS_DESFECHO.shape, masked: mascaraProvedores(chave)};
     }
     const teste = /** @type {any} */ (await invoke('casca_cofre_testar', {chave: chave || null}));
     const desfecho = String(teste?.outcome || 'unexpected');
+    /* opencode-host.cjs:193: o desfecho do teste da chave vai ao log fiel. */
+    registrarLogFiel('opencode', 'info', `teste da chave: ${desfecho}`);
     return {
       ok: desfecho === 'ok',
       outcome: desfecho,
@@ -8251,6 +8279,8 @@ function criarMetodosProvedores(deps) {
       return {ok: false, outcome: 'vault', message: MENSAGENS_DESFECHO.vault, masked: teste.masked, relinked: false};
     }
     await deps.aplicarEstado({opencodeModel: ''});
+    /* opencode-host.cjs:207: a chave guardada com sucesso vai ao log fiel. */
+    registrarLogFiel('opencode', 'info', `chave guardada (${origem})`);
     registrarReal('opencodeKeySave', `guardada (${origem}) religa o tutor`);
     const relink = await deps.relinkTutor().catch(() => ({relinked: false}));
     return {ok: true, outcome: 'ok', message: MENSAGENS_DESFECHO.ok, masked: mascaraGuardada, relinked: relink.relinked === true};
@@ -8260,6 +8290,18 @@ function criarMetodosProvedores(deps) {
   async function religarAposLogin() {
     const relink = await deps.relinkTutor().catch(() => ({relinked: false}));
     return {relinked: relink.relinked === true};
+  }
+
+  /** O `relink()` do host de provedores (`opencode-providers-host.cjs:176-181`):
+   *  a falha do `relinkTutor` vira linha fiel e `{relinked:false}`. */
+  async function religarAposLoginProvedor() {
+    try {
+      const relink = await deps.relinkTutor();
+      return {relinked: relink?.relinked === true};
+    } catch (erro) {
+      registrarLogFiel('opencode', 'info', `religação depois do login falhou: ${String(mensagemDeErroProvedores(erro) || erro).slice(0, 160)}`);
+      return {relinked: false};
+    }
   }
 
   return {
@@ -8300,9 +8342,11 @@ function criarMetodosProvedores(deps) {
     opencodeKeySave: async (/** @type {any} */ chave) => {
       const texto = typeof chave === 'string' ? chave.trim() : '';
       if (!texto || !chaveValidaProvedores(texto)) {
+        /* opencode-host.cjs:193: o `accept` fiel chama `test`, que loga o desfecho shape. */
+        registrarLogFiel('opencode', 'info', 'teste da chave: shape');
         return {ok: false, outcome: 'shape', message: MENSAGENS_DESFECHO.shape, masked: mascaraProvedores(texto), relinked: false};
       }
-      return await aceitarChave(texto, 'digitação');
+      return await aceitarChave(texto, 'campo');
     },
     opencodeKeyRemove: async () => {
       registrarReal('opencodeKeyRemove', 'confirmação nativa antes de apagar');
@@ -8328,6 +8372,8 @@ function criarMetodosProvedores(deps) {
       }
       candidata = '';
       await deps.aplicarEstado({opencodeModel: ''});
+      /* opencode-host.cjs:283: a chave removida vai ao log fiel. */
+      registrarLogFiel('opencode', 'info', 'chave removida');
       const relink = await deps.relinkTutor().catch(() => ({relinked: false}));
       registrarReal('opencodeKeyRemove', `apagada=${apagou === true}`);
       return {ok: true, relinked: relink.relinked === true};
@@ -8379,9 +8425,18 @@ function criarMetodosProvedores(deps) {
         const outcome = String(uso.outcome || 'authFile');
         if (outcome === 'authFile') {
           registrarLogFiel('opencode', 'info', `auth.json do OpenCode não lido: ${uso.code || 'ilegível'}`);
+        } else if (outcome === 'vault') {
+          /* O teste da chave passou antes de o cofre recusar a gravação. */
+          registrarLogFiel('opencode', 'info', 'teste da chave: ok');
+        } else if (outcome !== 'noKey') {
+          /* opencode-host.cjs:193: o teste da chave do auth.json vai ao log fiel. */
+          registrarLogFiel('opencode', 'info', `teste da chave: ${outcome}`);
         }
         return {ok: false, outcome, message: String(uso.message || 'freeModels.authFile.unreadable'), relinked: false};
       }
+      /* opencode-host.cjs:193,207: o uso aceito do auth.json testa e guarda a chave. */
+      registrarLogFiel('opencode', 'info', 'teste da chave: ok');
+      registrarLogFiel('opencode', 'info', 'chave guardada (auth.json do OpenCode)');
       await deps.aplicarEstado({opencodeModel: ''});
       const relink = await religarAposLogin();
       return {ok: true, outcome: 'ok', message: MENSAGENS_DESFECHO.ok, masked: String(uso.masked || '••••'), relinked: relink.relinked};
@@ -8415,10 +8470,16 @@ function criarMetodosProvedores(deps) {
         await deps.garantirTutor?.();
         const resposta = await tutorHttp('GET', '/api/integration', undefined, 15000);
         if (resposta.status !== 200) {
-          return {state: falhaPorStatusProvedores(resposta.status) === 'notFound' ? 'old' : falhaPorStatusProvedores(resposta.status), binary: binario, platform};
+          const outcome = falhaPorStatusProvedores(resposta.status);
+          /* opencode-providers-host.cjs:107: a lista não lida vai ao log fiel. */
+          registrarLogFiel('opencode', 'info', `provedores não lidos: ${outcome} ${safeReason(`HTTP ${resposta.status}`)}`);
+          return {state: outcome === 'notFound' ? 'old' : outcome, binary: binario, platform};
         }
         return {state: 'ready', ...providerView(resposta.payload), binary: binario, platform};
-      } catch {
+      } catch (erro) {
+        const outcome = falhaDeTransporteProvedores(erro);
+        /* opencode-providers-host.cjs:107: a falha de transporte da lista vai ao log fiel. */
+        registrarLogFiel('opencode', 'info', `provedores não lidos: ${outcome} ${safeReason(mensagemDeErroProvedores(erro))}`);
         return {state: 'unreachable', binary: binario, platform};
       }
     },
@@ -8436,7 +8497,9 @@ function criarMetodosProvedores(deps) {
           if (resposta.status < 200 || resposta.status >= 300) {
             return {ok: false, outcome: [400, 401, 403].includes(resposta.status) ? 'rejected' : falhaPorStatusProvedores(resposta.status)};
           }
-          return {ok: true, kind: 'complete', ...(await religarAposLogin())};
+          /* opencode-providers-host.cjs:165: login por chave completo vai ao log fiel. */
+          registrarLogFiel('opencode', 'info', `login ${id} por chave: completo`);
+          return {ok: true, kind: 'complete', ...(await religarAposLoginProvedor())};
         }
         const metodo = String(corpo.methodID || '');
         if (!metodo) return {ok: false, outcome: 'invalid'};
@@ -8453,8 +8516,13 @@ function criarMetodosProvedores(deps) {
             navegador = true;
           } catch { navegador = false; }
         }
+        /* opencode-providers-host.cjs:156: tentativa OAuth aberta vai ao log fiel. */
+        registrarLogFiel('opencode', 'info', `login ${id} por ${metodo}: tentativa aberta`);
         return {ok: true, kind: 'oauth', ...tentativa, browser: navegador};
-      } catch {
+      } catch (erro) {
+        const outcome = falhaDeTransporteProvedores(erro);
+        /* opencode-providers-host.cjs:203: a falha do começo do login vai ao log fiel. */
+        registrarLogFiel('opencode', 'info', `login ${id} falhou: ${outcome} ${safeReason(mensagemDeErroProvedores(erro))}`);
         return {ok: false, outcome: 'unreachable'};
       }
     },
@@ -8476,10 +8544,15 @@ function criarMetodosProvedores(deps) {
         if (resposta.status < 200 || resposta.status >= 300) return {status: 'failed', outcome: falhaPorStatusProvedores(resposta.status)};
         const proximo = normalizeAttemptStatus(resposta.payload);
         if (proximo.status !== 'complete') return proximo;
-        const relink = tentativa.relinked ? {relinked: false} : await religarAposLogin();
+        const relink = tentativa.relinked ? {relinked: false} : await religarAposLoginProvedor();
         tentativas.delete(id);
+        /* opencode-providers-host.cjs:223: login OAuth completo vai ao log fiel. */
+        registrarLogFiel('opencode', 'info', `login ${tentativa.integrationID}: completo`);
         return {status: 'complete', ...relink};
-      } catch {
+      } catch (erro) {
+        const outcome = falhaDeTransporteProvedores(erro);
+        /* opencode-providers-host.cjs:228: estado do login não lido vai ao log fiel. */
+        registrarLogFiel('opencode', 'info', `estado do login ${tentativa.integrationID} não lido: ${outcome} ${safeReason(mensagemDeErroProvedores(erro))}`);
         return {status: 'failed', outcome: 'unreachable'};
       }
     },
@@ -8494,7 +8567,9 @@ function criarMetodosProvedores(deps) {
         const resposta = await tutorHttp('POST', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}/complete`, {code: codigo}, 30000);
         if (resposta.status < 200 || resposta.status >= 300) return {ok: false, outcome: falhaPorStatusProvedores(resposta.status)};
         tentativas.delete(id);
-        return {ok: true, status: 'complete', ...(await religarAposLogin())};
+        /* opencode-providers-host.cjs:243: código OAuth concluído vai ao log fiel. */
+        registrarLogFiel('opencode', 'info', `login ${tentativa.integrationID}: código concluído`);
+        return {ok: true, status: 'complete', ...(await religarAposLoginProvedor())};
       } catch {
         return {ok: false, outcome: 'unreachable'};
       }
@@ -8519,7 +8594,12 @@ function criarMetodosProvedores(deps) {
       tentativas.delete(id);
       try {
         await tutorHttp('DELETE', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}`, undefined, 30000);
-      } catch { /* o cancelamento local já valeu */ }
+        /* opencode-providers-host.cjs:275: cancelamento confirmado vai ao log fiel. */
+        registrarLogFiel('opencode', 'info', `login ${tentativa.integrationID}: cancelado`);
+      } catch (erro) {
+        /* opencode-providers-host.cjs:277: cancelamento sem resposta vai ao log fiel. */
+        registrarLogFiel('opencode', 'info', `login ${tentativa.integrationID}: cancelamento sem resposta (${falhaDeTransporteProvedores(erro)})`);
+      }
       return {ok: true};
     },
   };
@@ -17685,7 +17765,11 @@ function criarMateriaisLivres(sessoes, deps) {
    * @returns {Promise<void>}
    */
   async function desfazerPromocao(alvo) {
-    try { await deps.restaurarDiario(alvo.token); } catch { /* o próximo passo decide */ }
+    try { await deps.restaurarDiario(alvo.token); }
+    catch (erro) {
+      /* free-promotion-host.cjs:150: o rollback do diário que falha vai ao log fiel. */
+      registrarLogFiel('free', 'info', `rollback da promoção falhou: ${mensagemDeErro(erro)}`);
+    }
     try { await deps.desfazerPromocaoDisco(alvo.plano); } catch { /* não apaga o que divergiu */ }
     let limpou = false;
     try {
@@ -17784,8 +17868,18 @@ function criarMateriaisLivres(sessoes, deps) {
           promotion: {...plano, status: 'promoted', courseId: cursoId, courseName: nome, receipt: recibo},
         }, concluindo.rev);
         await sessoes.persistir();
-        await deps.marcarDiario(token, 'committed');
-        await deps.concluirDiario(token);
+        try { await deps.marcarDiario(token, 'committed'); }
+        catch (erro) {
+          /* free-promotion-host.cjs:146: diário que não avança depois do commit vai ao log fiel. */
+          registrarLogFiel('free', 'info', `diário da promoção ${token} não avançou: ${mensagemDeErro(erro)}`);
+          throw erro;
+        }
+        try { await deps.concluirDiario(token); }
+        catch (erro) {
+          /* free-promotion-host.cjs:147: diário que não é removido depois do commit vai ao log fiel. */
+          registrarLogFiel('free', 'info', `diário da promoção ${token} não foi removido: ${mensagemDeErro(erro)}`);
+          throw erro;
+        }
         await deps.adotarPromocao({cursoId, cursoNome: nome, courseState, sessaoToken: registro.nativePath || '', configAtualizada});
         deps.registrarReal('livre.promover', `${nome} -> ${plano.folderPath}`);
         return {created: true, course: {id: cursoId, name: nome}, data: await deps.dadosCorrentes()};
@@ -17859,6 +17953,13 @@ function criarMateriaisLivres(sessoes, deps) {
       const sessaoId = typeof executado.sessaoId === 'string' ? executado.sessaoId : '';
       const registro = sessaoId ? sessoes.buscar(sessaoId) : null;
       const plano = executado.plano || (registro && registro.promotion) || null;
+      const sessaoIdDiario = typeof executado.sessaoId === 'string' && executado.sessaoId
+        ? executado.sessaoId : (registro && registro.id ? String(registro.id) : '');
+      /** O rollback do diário no boot: `free-promotion.cjs:243` e o action do `free-boot-recovery.cjs:23`. */
+      const logarDiarioDesfeito = () => {
+        registrarLogFiel('free', 'info', `promoção ${token} desfeita (${sessaoIdDiario})`);
+        registrarLogFiel('free', 'info', JSON.stringify({token, sessionId: sessaoIdDiario, action: 'rolled-back'}));
+      };
       if (fase === 'prepared' || fase === 'applying') {
         await deps.restaurarDiario(token);
         if (plano) await deps.desfazerPromocaoDisco(plano).catch(() => {});
@@ -17867,10 +17968,12 @@ function criarMateriaisLivres(sessoes, deps) {
           await sessoes.persistir();
         }
         await deps.concluirDiario(token);
+        logarDiarioDesfeito();
       } else {
         if (!plano || !executado.courseId) {
           await deps.restaurarDiario(token);
           await deps.concluirDiario(token);
+          logarDiarioDesfeito();
           recuperados += 1;
           continue;
         }
@@ -34356,7 +34459,9 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
    virada publica a disponibilidade de captura como a fiel fazia. */
 const identidadeAmbitusTransporte = {token: '', porta: 0};
 const ponteAmbitus = criarPonteAmbitus({
-  log: (linha) => registrarReal('ambitus', linha),
+  /* main.cjs:231: a ponte Ambitus grava em `ambitus` no log fiel; o
+     diagnóstico `registrarReal` segue só com SUMMA_NATIVO_DEBUG=1. */
+  log: (linha) => { registrarReal('ambitus', linha); registrarLogFiel('ambitus', 'info', linha); },
   identidade: identidadeAmbitusTransporte,
   lerInkReading: () => estadoEmMemoria.inkReading === true,
   gravarInkReading: async (ligado) => { await aplicarPatchEstado({inkReading: ligado}); },
@@ -37783,6 +37888,9 @@ const deskReal = {
         if (recuperados > 0) registrarReal('livre.recuperarPromocoes', `${recuperados} diário(s)`);
       } catch (erroRecuperacao) {
         registrarChamada('livre.recuperarPromocoes', `falha ao recuperar diários: ${erroRecuperacao}`);
+        /* boot-host.mts:102 → free-boot-recovery.cjs:42: falha da varredura vai ao log fiel. */
+        const mensagemRecuperacao = erroRecuperacao instanceof Error ? erroRecuperacao.message : String(erroRecuperacao);
+        registrarLogFiel('free', 'info', `recuperação de promoções falhou: ${mensagemRecuperacao}`);
       }
       await metodosConfig.carregarConfig();
       if (configCasca?.livre === true || estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE || metodosConfig.configSemMaterias()) {
@@ -38361,6 +38469,11 @@ const deskReal = {
       const resposta = await invoke('casca_chat_pdf_autorizar', {
         dirCasca: configCasca?.dir || '', sessao: sessaoB7(), pdfs,
       });
+      /* boot-host.mts:367 → chat-pdf-host.cjs:154: cada PDF pulado no envio vai
+         ao log fiel em `chat-pdf`, com o motivo já redigido pelo Rust. */
+      for (const ignorado of resposta?.ignorados || []) {
+        registrarLogFiel('chat-pdf', 'info', String(ignorado));
+      }
       registrarReal('chatPdfAutorizar', `${resposta?.pdfs?.length || 0} pdf(s), ${resposta?.ignorados?.length || 0} ignorado(s)`);
       return resposta;
     },

@@ -31,6 +31,8 @@ export function criarCapturasGgb(deps) {
   /** @param {number} seq @returns {ResultadoSnapshot} captura velha descartada (`staleCapture` fiel) */
   function capturaVelha(seq) {
     registrarReal('ggbSnapshot', `captura ${seq} descartada: stale`);
+    /* geogebra-host.cjs:191: descarte em debug vai ao log fiel com motivo e seq. */
+    registrarLogFiel('ggb', 'debug', `captura ${seq} descartada: stale`, {reason: 'stale', seq});
     return {saved: false, reason: 'stale'};
   }
 
@@ -49,7 +51,11 @@ export function criarCapturasGgb(deps) {
       /** @type {any} */
       let resposta = null;
       try { resposta = await ponte.chamar('base64', {epoca: epocaNaEmissao}, 15000); }
-      catch { return {saved: false, reason: 'unavailable'}; }
+      catch (erro) {
+        /* geogebra-host.cjs:241: a captura que lança vira debug fiel com o motivo. */
+        registrarLogFiel('ggb', 'debug', `construção não capturada: ${erro && erro.message || erro}`, {reason: 'unavailable'});
+        return {saved: false, reason: 'unavailable'};
+      }
       if (capturas.get(alvo.chave) !== captura || seq <= captura.settled) return capturaVelha(seq);
       if (resposta && resposta.epoch !== epocaNaEmissao) return capturaVelha(seq);
       const dados = typeof resposta?.data === 'string' && resposta.data ? resposta.data : null;

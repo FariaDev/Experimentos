@@ -9,7 +9,7 @@
    (unreachable — subir o OpenCode real é dono da etapa do tutor/servidor,
    ver RESULTADO-B6). A chave mora no cofre do sistema pelo Rust (`cofre.rs`) e
    nunca volta ao renderer: só a máscara do núcleo sai daqui. */
-import {normalizeAttempt, normalizeAttemptStatus, providerView} from './src/opencode-providers-state.mjs';
+import {normalizeAttempt, normalizeAttemptStatus, providerView, safeReason} from './src/opencode-providers-state.mjs';
 
 /**
  * @typedef {{
@@ -106,6 +106,22 @@ function falhaPorStatusProvedores(status) {
   return status >= 500 ? 'server' : 'unreachable';
 }
 
+/** O `failureOf` do host fiel (`opencode-providers-host.cjs:63-70`). @param {unknown} erro @returns {string} */
+function falhaDeTransporteProvedores(erro) {
+  const fonte = /** @type {{name?: string, code?: string, timeout?: boolean}} */ (erro) || {};
+  if (['port', 'missing', 'server', 'notFound', 'rejected', 'timeout'].includes(String(fonte.code))) return String(fonte.code);
+  if (fonte.name === 'TimeoutError' || fonte.timeout || fonte.code === 'timeout') return 'timeout';
+  if (fonte.code === 'ECONNREFUSED') return 'port';
+  if (fonte.code === 'ENOENT') return 'missing';
+  return 'unreachable';
+}
+
+/** A mensagem de erro em texto comum, como `String(error?.message || error)`. @param {unknown} erro @returns {string} */
+function mensagemDeErroProvedores(erro) {
+  const mensagem = erro && typeof erro === 'object' ? /** @type {{message?: unknown}} */ (erro).message : undefined;
+  return String(mensagem || erro);
+}
+
 /**
  * Cria os métodos `opencode*` da casca sobre as dependências injetadas.
  * @param {DepsProvedores} deps
@@ -178,10 +194,14 @@ export function criarMetodosProvedores(deps) {
   async function testarChave(digitada = '') {
     const chave = String(digitada || '').trim();
     if (chave && !chaveValidaProvedores(chave)) {
+      /* opencode-host.cjs:193: a forma inválida também passa pelo desfecho do teste. */
+      registrarLogFiel('opencode', 'info', 'teste da chave: shape');
       return {ok: false, outcome: 'shape', message: MENSAGENS_DESFECHO.shape, masked: mascaraProvedores(chave)};
     }
     const teste = /** @type {any} */ (await invoke('casca_cofre_testar', {chave: chave || null}));
     const desfecho = String(teste?.outcome || 'unexpected');
+    /* opencode-host.cjs:193: o desfecho do teste da chave vai ao log fiel. */
+    registrarLogFiel('opencode', 'info', `teste da chave: ${desfecho}`);
     return {
       ok: desfecho === 'ok',
       outcome: desfecho,
@@ -209,6 +229,8 @@ export function criarMetodosProvedores(deps) {
       return {ok: false, outcome: 'vault', message: MENSAGENS_DESFECHO.vault, masked: teste.masked, relinked: false};
     }
     await deps.aplicarEstado({opencodeModel: ''});
+    /* opencode-host.cjs:207: a chave guardada com sucesso vai ao log fiel. */
+    registrarLogFiel('opencode', 'info', `chave guardada (${origem})`);
     registrarReal('opencodeKeySave', `guardada (${origem}) religa o tutor`);
     const relink = await deps.relinkTutor().catch(() => ({relinked: false}));
     return {ok: true, outcome: 'ok', message: MENSAGENS_DESFECHO.ok, masked: mascaraGuardada, relinked: relink.relinked === true};
@@ -218,6 +240,18 @@ export function criarMetodosProvedores(deps) {
   async function religarAposLogin() {
     const relink = await deps.relinkTutor().catch(() => ({relinked: false}));
     return {relinked: relink.relinked === true};
+  }
+
+  /** O `relink()` do host de provedores (`opencode-providers-host.cjs:176-181`):
+   *  a falha do `relinkTutor` vira linha fiel e `{relinked:false}`. */
+  async function religarAposLoginProvedor() {
+    try {
+      const relink = await deps.relinkTutor();
+      return {relinked: relink?.relinked === true};
+    } catch (erro) {
+      registrarLogFiel('opencode', 'info', `religação depois do login falhou: ${String(mensagemDeErroProvedores(erro) || erro).slice(0, 160)}`);
+      return {relinked: false};
+    }
   }
 
   return {
@@ -258,9 +292,11 @@ export function criarMetodosProvedores(deps) {
     opencodeKeySave: async (/** @type {any} */ chave) => {
       const texto = typeof chave === 'string' ? chave.trim() : '';
       if (!texto || !chaveValidaProvedores(texto)) {
+        /* opencode-host.cjs:193: o `accept` fiel chama `test`, que loga o desfecho shape. */
+        registrarLogFiel('opencode', 'info', 'teste da chave: shape');
         return {ok: false, outcome: 'shape', message: MENSAGENS_DESFECHO.shape, masked: mascaraProvedores(texto), relinked: false};
       }
-      return await aceitarChave(texto, 'digitação');
+      return await aceitarChave(texto, 'campo');
     },
     opencodeKeyRemove: async () => {
       registrarReal('opencodeKeyRemove', 'confirmação nativa antes de apagar');
@@ -286,6 +322,8 @@ export function criarMetodosProvedores(deps) {
       }
       candidata = '';
       await deps.aplicarEstado({opencodeModel: ''});
+      /* opencode-host.cjs:283: a chave removida vai ao log fiel. */
+      registrarLogFiel('opencode', 'info', 'chave removida');
       const relink = await deps.relinkTutor().catch(() => ({relinked: false}));
       registrarReal('opencodeKeyRemove', `apagada=${apagou === true}`);
       return {ok: true, relinked: relink.relinked === true};
@@ -337,9 +375,18 @@ export function criarMetodosProvedores(deps) {
         const outcome = String(uso.outcome || 'authFile');
         if (outcome === 'authFile') {
           registrarLogFiel('opencode', 'info', `auth.json do OpenCode não lido: ${uso.code || 'ilegível'}`);
+        } else if (outcome === 'vault') {
+          /* O teste da chave passou antes de o cofre recusar a gravação. */
+          registrarLogFiel('opencode', 'info', 'teste da chave: ok');
+        } else if (outcome !== 'noKey') {
+          /* opencode-host.cjs:193: o teste da chave do auth.json vai ao log fiel. */
+          registrarLogFiel('opencode', 'info', `teste da chave: ${outcome}`);
         }
         return {ok: false, outcome, message: String(uso.message || 'freeModels.authFile.unreadable'), relinked: false};
       }
+      /* opencode-host.cjs:193,207: o uso aceito do auth.json testa e guarda a chave. */
+      registrarLogFiel('opencode', 'info', 'teste da chave: ok');
+      registrarLogFiel('opencode', 'info', 'chave guardada (auth.json do OpenCode)');
       await deps.aplicarEstado({opencodeModel: ''});
       const relink = await religarAposLogin();
       return {ok: true, outcome: 'ok', message: MENSAGENS_DESFECHO.ok, masked: String(uso.masked || '••••'), relinked: relink.relinked};
@@ -373,10 +420,16 @@ export function criarMetodosProvedores(deps) {
         await deps.garantirTutor?.();
         const resposta = await tutorHttp('GET', '/api/integration', undefined, 15000);
         if (resposta.status !== 200) {
-          return {state: falhaPorStatusProvedores(resposta.status) === 'notFound' ? 'old' : falhaPorStatusProvedores(resposta.status), binary: binario, platform};
+          const outcome = falhaPorStatusProvedores(resposta.status);
+          /* opencode-providers-host.cjs:107: a lista não lida vai ao log fiel. */
+          registrarLogFiel('opencode', 'info', `provedores não lidos: ${outcome} ${safeReason(`HTTP ${resposta.status}`)}`);
+          return {state: outcome === 'notFound' ? 'old' : outcome, binary: binario, platform};
         }
         return {state: 'ready', ...providerView(resposta.payload), binary: binario, platform};
-      } catch {
+      } catch (erro) {
+        const outcome = falhaDeTransporteProvedores(erro);
+        /* opencode-providers-host.cjs:107: a falha de transporte da lista vai ao log fiel. */
+        registrarLogFiel('opencode', 'info', `provedores não lidos: ${outcome} ${safeReason(mensagemDeErroProvedores(erro))}`);
         return {state: 'unreachable', binary: binario, platform};
       }
     },
@@ -394,7 +447,9 @@ export function criarMetodosProvedores(deps) {
           if (resposta.status < 200 || resposta.status >= 300) {
             return {ok: false, outcome: [400, 401, 403].includes(resposta.status) ? 'rejected' : falhaPorStatusProvedores(resposta.status)};
           }
-          return {ok: true, kind: 'complete', ...(await religarAposLogin())};
+          /* opencode-providers-host.cjs:165: login por chave completo vai ao log fiel. */
+          registrarLogFiel('opencode', 'info', `login ${id} por chave: completo`);
+          return {ok: true, kind: 'complete', ...(await religarAposLoginProvedor())};
         }
         const metodo = String(corpo.methodID || '');
         if (!metodo) return {ok: false, outcome: 'invalid'};
@@ -411,8 +466,13 @@ export function criarMetodosProvedores(deps) {
             navegador = true;
           } catch { navegador = false; }
         }
+        /* opencode-providers-host.cjs:156: tentativa OAuth aberta vai ao log fiel. */
+        registrarLogFiel('opencode', 'info', `login ${id} por ${metodo}: tentativa aberta`);
         return {ok: true, kind: 'oauth', ...tentativa, browser: navegador};
-      } catch {
+      } catch (erro) {
+        const outcome = falhaDeTransporteProvedores(erro);
+        /* opencode-providers-host.cjs:203: a falha do começo do login vai ao log fiel. */
+        registrarLogFiel('opencode', 'info', `login ${id} falhou: ${outcome} ${safeReason(mensagemDeErroProvedores(erro))}`);
         return {ok: false, outcome: 'unreachable'};
       }
     },
@@ -434,10 +494,15 @@ export function criarMetodosProvedores(deps) {
         if (resposta.status < 200 || resposta.status >= 300) return {status: 'failed', outcome: falhaPorStatusProvedores(resposta.status)};
         const proximo = normalizeAttemptStatus(resposta.payload);
         if (proximo.status !== 'complete') return proximo;
-        const relink = tentativa.relinked ? {relinked: false} : await religarAposLogin();
+        const relink = tentativa.relinked ? {relinked: false} : await religarAposLoginProvedor();
         tentativas.delete(id);
+        /* opencode-providers-host.cjs:223: login OAuth completo vai ao log fiel. */
+        registrarLogFiel('opencode', 'info', `login ${tentativa.integrationID}: completo`);
         return {status: 'complete', ...relink};
-      } catch {
+      } catch (erro) {
+        const outcome = falhaDeTransporteProvedores(erro);
+        /* opencode-providers-host.cjs:228: estado do login não lido vai ao log fiel. */
+        registrarLogFiel('opencode', 'info', `estado do login ${tentativa.integrationID} não lido: ${outcome} ${safeReason(mensagemDeErroProvedores(erro))}`);
         return {status: 'failed', outcome: 'unreachable'};
       }
     },
@@ -452,7 +517,9 @@ export function criarMetodosProvedores(deps) {
         const resposta = await tutorHttp('POST', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}/complete`, {code: codigo}, 30000);
         if (resposta.status < 200 || resposta.status >= 300) return {ok: false, outcome: falhaPorStatusProvedores(resposta.status)};
         tentativas.delete(id);
-        return {ok: true, status: 'complete', ...(await religarAposLogin())};
+        /* opencode-providers-host.cjs:243: código OAuth concluído vai ao log fiel. */
+        registrarLogFiel('opencode', 'info', `login ${tentativa.integrationID}: código concluído`);
+        return {ok: true, status: 'complete', ...(await religarAposLoginProvedor())};
       } catch {
         return {ok: false, outcome: 'unreachable'};
       }
@@ -477,7 +544,12 @@ export function criarMetodosProvedores(deps) {
       tentativas.delete(id);
       try {
         await tutorHttp('DELETE', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}`, undefined, 30000);
-      } catch { /* o cancelamento local já valeu */ }
+        /* opencode-providers-host.cjs:275: cancelamento confirmado vai ao log fiel. */
+        registrarLogFiel('opencode', 'info', `login ${tentativa.integrationID}: cancelado`);
+      } catch (erro) {
+        /* opencode-providers-host.cjs:277: cancelamento sem resposta vai ao log fiel. */
+        registrarLogFiel('opencode', 'info', `login ${tentativa.integrationID}: cancelamento sem resposta (${falhaDeTransporteProvedores(erro)})`);
+      }
       return {ok: true};
     },
   };

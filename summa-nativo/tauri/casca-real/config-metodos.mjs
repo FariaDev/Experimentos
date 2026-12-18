@@ -446,6 +446,8 @@ export function criarMetodosConfig(deps) {
         deps.registrarChamada('saveConfigFalha', mensagem);
         throw Object.assign(new Error(mensagem), code !== 'Error' ? {code} : {});
       }
+      /* boot-ipc-host.mts:149: o save bem-sucedido vai ao log fiel. */
+      registrarLogFiel('config', 'info', 'configurações salvas');
       const mudouOpenCode = normalizada.opencodePath !== configGuardada?.opencodePath;
       configGuardada = normalizada;
       await atualizarVaultExiste();

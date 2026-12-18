@@ -1696,7 +1696,9 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
    virada publica a disponibilidade de captura como a fiel fazia. */
 const identidadeAmbitusTransporte = {token: '', porta: 0};
 const ponteAmbitus = criarPonteAmbitus({
-  log: (linha) => registrarReal('ambitus', linha),
+  /* main.cjs:231: a ponte Ambitus grava em `ambitus` no log fiel; o
+     diagnóstico `registrarReal` segue só com SUMMA_NATIVO_DEBUG=1. */
+  log: (linha) => { registrarReal('ambitus', linha); registrarLogFiel('ambitus', 'info', linha); },
   identidade: identidadeAmbitusTransporte,
   lerInkReading: () => estadoEmMemoria.inkReading === true,
   gravarInkReading: async (ligado) => { await aplicarPatchEstado({inkReading: ligado}); },
@@ -5123,6 +5125,9 @@ const deskReal = {
         if (recuperados > 0) registrarReal('livre.recuperarPromocoes', `${recuperados} diário(s)`);
       } catch (erroRecuperacao) {
         registrarChamada('livre.recuperarPromocoes', `falha ao recuperar diários: ${erroRecuperacao}`);
+        /* boot-host.mts:102 → free-boot-recovery.cjs:42: falha da varredura vai ao log fiel. */
+        const mensagemRecuperacao = erroRecuperacao instanceof Error ? erroRecuperacao.message : String(erroRecuperacao);
+        registrarLogFiel('free', 'info', `recuperação de promoções falhou: ${mensagemRecuperacao}`);
       }
       await metodosConfig.carregarConfig();
       if (configCasca?.livre === true || estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE || metodosConfig.configSemMaterias()) {
@@ -5701,6 +5706,11 @@ const deskReal = {
       const resposta = await invoke('casca_chat_pdf_autorizar', {
         dirCasca: configCasca?.dir || '', sessao: sessaoB7(), pdfs,
       });
+      /* boot-host.mts:367 → chat-pdf-host.cjs:154: cada PDF pulado no envio vai
+         ao log fiel em `chat-pdf`, com o motivo já redigido pelo Rust. */
+      for (const ignorado of resposta?.ignorados || []) {
+        registrarLogFiel('chat-pdf', 'info', String(ignorado));
+      }
       registrarReal('chatPdfAutorizar', `${resposta?.pdfs?.length || 0} pdf(s), ${resposta?.ignorados?.length || 0} ignorado(s)`);
       return resposta;
     },
