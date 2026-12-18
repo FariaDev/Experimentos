@@ -49,9 +49,12 @@ const sha1Hex = (texto) => {
 
 const NIL = {$: 'Nil'};
 const ehObjetoB7 = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+/* `wholeNat` fiel (`desk/src/bend-nat.mjs:50`): trunca e satura em 0..2^48-1.
+   Zerar a fração fazia o batimento em instante real (com ms) não contar. */
+const NAT_MAX = 2 ** 48 - 1;
 const wholeNat = (v) => {
-  const n = typeof v === 'bigint' ? v : Number(v);
-  return Number.isSafeInteger(n) && n >= 0 ? n : 0;
+  const n = Math.trunc(Number(v));
+  return Number.isFinite(n) ? Math.min(NAT_MAX, Math.max(0, n)) : 0;
 };
 const coreList = (items) => items.reduceRight((tail, head) => ({$: 'Con', head, tail}), NIL);
 const coreArray = (node) => {
@@ -1824,10 +1827,18 @@ function criarMetodosEstudo(deps) {
     const at = agora();
     const dia = diaLocalDe(at);
     const ultimo = store.meta.beats[cid] || 0;
-    const delta = timer.running && ultimo
-      ? Math.min(Math.max(0, Math.floor((at - ultimo) / 1000)), 300) : 0;
-    if (timer.running) store.meta.beats[cid] = at;
+    /* `recordActivity` fiel (`statistics.cjs:364-384`): quem decide os
+       segundos é o núcleo (`activeSeconds`): zero com a janela fora da vista
+       ou ociosa, com a loja congelada ou com mais de 90 s (`maxGap`) desde o
+       último batimento. O primeiro batimento de outra abertura só firma a
+       régua. */
+    const visivel = typeof payload.visible === 'boolean' ? payload.visible : true;
     const bootado = !!store.meta.boot?.id && store.meta.boot.id !== BOOT_ESTUDO.id;
+    const congelada = bootado ? false : store.meta.frozen === true;
+    const delta = !bootado && timer.running && ultimo > 0
+      ? Number(statsCore.activeSeconds(wholeNat(ultimo / 1000), wholeNat(at / 1000), true, congelada, visivel))
+      : 0;
+    if (timer.running) store.meta.beats[cid] = at;
     if (bootado) store.meta.frozen = false;
     if (store.meta.boot?.id !== BOOT_ESTUDO.id) store.meta.boot = {...BOOT_ESTUDO};
     if (delta > 0) {

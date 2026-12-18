@@ -49,6 +49,7 @@ import {idiomaDoLocaleSistema, idiomaSalvoNormalizado, normalizarIdiomaTutor, re
 import {criarMetodosProvedores} from './provedores-shim.mjs';
 import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
+import {criarCicloEstudo} from './estudo-ciclo.mjs';
 import {criarMetodosCartaoAtividades, criarRascunhosPreviaAtividade, montarDocumentoAtividade, normalizarSpecAtividade, sha256HexTexto, traduzirErroAtividade} from './cartao-atividades-shim.mjs';
 import {criarMetodosPeca, erroMensagemPeca, erroPecaIdAusente, idAtividadeSeguro, validarEntradasVerPeca} from './peca-shim.mjs';
 import {criarLeitorPaginasPdf, renderizarPaginaPdf} from './pdfpagina-shim.mjs';
@@ -4857,10 +4858,14 @@ async function descarregarEFechar() {
   /* `before-quit` fiel (`desk/main.cjs:450`): `activityHost.invalidate()`. */
   invalidarEscopoAtividade(false);
   registrarReal('casca-save-flush', `ouvintes=${ouvintesSaveFlush.length}`);
+  /* Fiel `before-quit` (`desk/main.cjs:445-451`): o `freeze` entra antes do
+     fechamento; a gravação dele corre junto com o flush, dentro do mesmo
+     teto de 3 s que já existia. */
+  const ciclo = encerrarCicloEstudo();
   const flush = Promise.allSettled(
     ouvintesSaveFlush.map((fn) => Promise.resolve().then(() => fn())),
   );
-  await Promise.race([flush, new Promise((resolver) => setTimeout(resolver, 3000))]);
+  await Promise.race([Promise.allSettled([flush, ciclo]), new Promise((resolver) => setTimeout(resolver, 3000))]);
   try {
     await invoke('casca_fechar_janela');
   } catch (erro) {
@@ -10098,16 +10103,50 @@ if (typeof setInterval !== 'undefined') {
   varreduraTopo.unref?.();
 }
 
+/* Ciclo do cronômetro de estudo: a decisão (evento → ação) vive em
+   `estudo-ciclo.mjs`; aqui ficam só o emissor para o `estudoB7` e os
+   ouvintes. O fiel (`desk/main.cjs:184,195,290-301,445-451`) escuta
+   hide/minimize/show/restore da janela, suspend/resume do sistema e grava
+   freeze no before-quit; o Rust emite `casca-estudo-ciclo` para os eventos
+   que o WebView não avisa e o `visibilitychange` cobre o restante. */
+const emitirCicloEstudo = (/** @type {any} */ acao) => {
+  try {
+    const metodos = obterEstudoB7().metodos;
+    const chamada = acao.tipo === 'ciclo'
+      ? metodos.studyStatsEvent({kind: acao.kind})
+      : metodos.studyStatsEvent({kind: 'activity', visible: acao.visible});
+    return Promise.resolve(chamada).catch(() => {});
+  } catch {
+    return Promise.resolve();
+  }
+};
+const cicloEstudo = criarCicloEstudo({emitir: emitirCicloEstudo});
+const avisarCicloEstudo = (/** @type {string} */ tipo) => {
+  if (typeof tipo === 'string' && tipo) cicloEstudo.evento(tipo);
+};
+function encerrarCicloEstudo() {
+  return cicloEstudo.encerrar();
+}
+escutarEventoTauri('casca-estudo-ciclo', (/** @type {any} */ carga) => {
+  const tipo = typeof carga === 'string' ? carga : (typeof carga?.kind === 'string' ? carga.kind : '');
+  avisarCicloEstudo(tipo);
+});
+escutarEventoTauri('tauri://suspended', () => { avisarCicloEstudo('suspend'); });
+escutarEventoTauri('tauri://resumed', () => { avisarCicloEstudo('resume'); });
+
 /* Batimento do cronômetro de estudo: na 1.5.3 há um único batimento no
    processo main, ativo conforme a janela principal (`main.cjs:301`;
    `study-heartbeat.mts:32-46`), e a janela lateral filha não instala timer
    (`sidechat-window-host.cjs:139-142,191-211`; `sidechat-detach.mjs:193-198`).
-   Sem ele a sessão nunca ligava sozinha e as Estatísticas ficavam em
-   "Pausado" para sempre. */
+   A decisão de bater (visível/acordada/não minimizada) e o teto de ociosidade
+   de 120 s (`main.cjs:301`) ficam no módulo; aqui só consultamos a ociosidade
+   do sistema no Rust e disparamos o tique. */
 if (!ehLateralSoltado && typeof setInterval !== 'undefined') {
   const batimentoEstudo = setInterval(() => {
-    if (typeof document === 'undefined' || document.visibilityState !== 'visible' || document.hidden) return;
-    void obterEstudoB7().metodos.studyStatsEvent({kind: 'activity', visible: true}).catch(() => {});
+    if (typeof document === 'undefined') return;
+    void Promise.resolve().then(() => invoke('casca_estudo_ocioso')).catch(() => null).then((ociosidadeMs) => {
+      cicloEstudo.tique(typeof ociosidadeMs === 'number' && Number.isFinite(ociosidadeMs) ? ociosidadeMs : undefined);
+    });
   }, 15000);
   batimentoEstudo.unref?.();
   registrarReal('studyHeartbeat', 'batimento de estudo a cada 15 s com a janela visível');
@@ -10118,12 +10157,6 @@ if (!ehLateralSoltado && typeof setInterval !== 'undefined') {
    `recordLifecycle`, que grava `meta.frozen:false`). No renderer, a janela
    visível no boot e a visibilidade da página emitem o mesmo ciclo. */
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-  let cicloEstudo = '';
-  const avisarCicloEstudo = (/** @type {string} */ kind) => {
-    if (kind === cicloEstudo) return;
-    cicloEstudo = kind;
-    void obterEstudoB7().metodos.studyStatsEvent({kind}).catch(() => {});
-  };
   const acompanharCicloEstudo = () => {
     if (document.visibilityState === 'visible' && !document.hidden) avisarCicloEstudo('show');
     document.addEventListener('visibilitychange', () => {

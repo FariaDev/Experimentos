@@ -5659,7 +5659,7 @@ quando o disco estiver livre de capturas. Xournal/chave do OpenCode Go: aguarda 
 - Regra 14:23 (Lucas via Duet): a cadeia principal do tutor (17 fatias) entra em 4 merges ff, um por bloco de
   `orq5/revisao-pilha-tutor.md`, com CI 3 OS + suíte no topo exato e só fatias já aprovadas individualmente (Duet 15:00 item 3).
 
-## MERGES E REGISTROS — 18/12/2026 (orquestradora 5; Duet 17/12 15:25 até 18/12, pos 5922)
+## MERGES E REGISTROS — 18/12/2026 (orquestradora 5; Duet 17/12 15:25 até 18/12, pos 6340)
 
 ### Merges desde 17/12 15:05 (todos ff, CI 3 OS + suíte do Mac OK no topo exato; merge ≠ `[x]`)
 - 17/12: lote 1 `ceca08b3` (CI 50136230812), checagem-rapida `5d3c37ef` (50140591062), lote 2 `73ac50c0`+`cb353a5f` (50127369095),
@@ -5667,7 +5667,10 @@ quando o disco estiver livre de capturas. Xournal/chave do OpenCode Go: aguarda 
   `d4cfd017`, logs-debug, filas de escrita, restauro ordem/ocioso, estilos do PDF, autoteste e relógio de captura `cb53639a`.
 - 18/12: GGB bloco 5 `19c8069f` (50218889349); pdf-altura-fiel `5e0e4a50` (50225305032); GGB bloco 6 `7c79d435` (50229738753);
   relogio-prova-lacunas `444ce43e` (50230567330); atividades-erros-fiel `7d26ee69` (50232221414); `ses_local_N` `8099271b`
-  (50233079877); ses-id-regravar `6a68bdbe` (50233862337); logs-153-lacunas `33678f92` (50237215089).
+  (50233079877); ses-id-regravar `6a68bdbe` (50233862337); logs-153-lacunas `33678f92` (50237215089); atividades-lacunas-2
+  `4daa9a39` (50243848700); logs-153-lacunas-2 e promoção `21111bb2` (50245056145); mcp-fora-da-fila `5c76024b` (50245840054);
+  livre-promovida-e-busca-estudo `2535b1f1` (50248027929); estudo-ciclo-janela-fiel `25285958` (50255666167).
+- Contagem do `PARIDADE.md` depois deles: 40 `[x]`, 19 `[~]`, 0 `[ ]`. Nenhuma caixa mudou: merge não é `[x]`.
 - Exceção de trailer: `8fe69354` tem `Co-Authored-By` e não será reescrito. Os commits seguintes não levam trailer.
 - Ensaio `t3/resync-tutor-cadeia-a` `5ae655cd` e WIP `1719514b`: obsoletos, branches mantidas.
 
@@ -5702,12 +5705,37 @@ quando o disco estiver livre de capturas. Xournal/chave do OpenCode Go: aguarda 
 - Se a gravação do id falha, ele fica em memória, é reusado e regravado no próximo ponto natural, sem timer
   (`opencode-session-record.mts:16-60`). Fechar o app antes disso perde o id, como na 1.5.3.
 - DIFERENÇA ACEITA (Duet, 18/12): a fila de escrita fica presa durante a chamada ao servidor. Outras gravações da conversa que está
-  abrindo podem esperar até ~130 s (ferramentas 70 + GET 30 + POST 30), só com servidor sem resposta. A 1.5.3 não tem fila; no porte é
-  ela que impede dois connects de criarem duas sessões. Todos os prazos são os da 1.5.3 (`opencode-http.cjs:19-20,82-91`).
+  abrindo esperam o servidor, só quando ele não responde. A 1.5.3 não tem fila; no porte é ela que impede dois connects de criarem
+  duas sessões. Todos os prazos são os da 1.5.3 (`opencode-http.cjs:19-20,82-91`).
+  - Desde `5c76024b` o registro de ferramentas sai da fila: o teto cai de ~130 s para ~30 s na conversa principal e ~60 s na antiga
+    (GET 30 + POST 30). Números CALCULADOS pela soma dos prazos, não medidos.
 
-### Log fiel (`33678f92`)
+### Promoção da Livre, conversa promovida e busca de estudo (`21111bb2`, `2535b1f1`)
+- Erro depois do commit da promoção vai ao log e não desfaz mais nada (`free-promotion-host.cjs:140-171`). Antes o porte apagava a
+  pasta da matéria recém-criada.
+- Abrir uma conversa Livre já promovida leva à matéria de destino (`session-library-host.cjs:66-75`); o resultado da busca abre no
+  destino certo (`study-host.cjs:30-84`).
+- Chat lateral e passividade gravam a matéria corrente. Builds antigos do porte gravavam sempre `curso-b1`: esses laterais ficam lá,
+  sem migração. É dado só do porte; a 1.5.3 nunca o escreveu.
+
+### Log fiel (`33678f92`, `21111bb2`)
+- `ts` em ISO, como a 1.5.3, e "Ver o log" com os campos extras.
 - `desk.log` passa a mascarar segredos e a cortar a frase em 4.000 caracteres (`log-entry.mjs:76-81`); antes a frase ia crua.
 - Com o tutor ocupado, o backup automático para antes do snapshot e não conta como backup que falhou (`study-backup-host.cjs:62-65`).
+
+### Ciclo da janela e cronômetro de estudo (`25285958`)
+- Quem decide os segundos é o núcleo da 1.5.3 (`statistics.cjs:364-384`). Antes o porte contava intervalos de até 300 s; a 1.5.3 para
+  em 90 s.
+- Medido em pares, janelas reais, 1.5.3 × porte no Mac: cobrir/descobrir, esconder/mostrar, minimizar/restaurar, mouse ativo, parado
+  mais de 120 s e fechar. Mesmo estado e mesma regra de contagem. A primeira contagem com o mouse ativo deu 15 s na 1.5.3 e 2 s no
+  porte: é o instante em que a sonda pegou o batimento de 15 s, não diferença do app.
+- DIFERENÇA ACEITA (Duet, 18/12): minimizar ou restaurar põe dois ids em `meta.seen` na 1.5.3 (o Electron dispara dois eventos por
+  gesto) e um no porte.
+  - A 1.5.3 só consulta essa lista para descartar repetidos (`statistics.cjs:262,278`); estado e segundos são iguais.
+  - A lista tem teto: guarda os últimos 4.000 ids e cai para 2.000 se o arquivo passar do tamanho máximo (`:49,251-252,268`). Com
+    menos ids, os antigos só duram um pouco mais.
+  - O formato é o mesmo (lista de textos), e a leitura da 1.5.3 (`:227-228`) aceita o arquivo gravado pelo porte. Conferido no código.
+- Dormir/acordar de verdade não foi medido, só simulado.
 
 ### Endurecimentos e diferenças técnicas sem efeito visível
 - `ggb-cache`: recusa fuga do diretório (`../x`, `.. /fora`, `a:b/../../fora`) e NUL. No Windows `a:b` é aceito como ADS.
@@ -5721,14 +5749,19 @@ quando o disco estiver livre de capturas. Xournal/chave do OpenCode Go: aguarda 
 ### `[~]` abertos e donos
 | Lacuna | Dono |
 |---|---|
-| Tirar o registro de ferramentas da fila da conversa (espera máxima de ~130 s para ~60 s) | `mcp-fora-da-fila` |
-| Abrir conversa Livre já promovida (`session-library-host.cjs:66-75`) e resultado da busca de estudo (`study-host.cjs:30-84`) | `livre-promovida-e-busca-estudo` |
-| Diferenças restantes das atividades (`RESULTADO-ATIVIDADES-ERROS-FIEL.md`, seção 3) | `atividades-lacunas-2` |
-| `desk.log`: ~25 chamadas da 1.5.3 que faltam, `ts` numérico em vez de ISO, "Ver o log" sem os campos extras | `logs-1.5.3-lacunas` |
+| A busca de estudo não acha conversas principais, sessões Livre, PDFs nem arquivos da pasta da matéria (`search-sources.cjs`) | `busca-corpus-fiel` |
+| Laterais antigos do porte presos em `curso-b1` (dado só do porte, sem migração) | orquestradora (nós) |
+| Atividades: fusão com o legado, `dirCache`, formato dos comandos Rust, textos marcados, `stateGet` sem clone, `piece-inspect` sem captura da folha | `atividades-lacunas-3` |
+| `desk.log`: linhas da 1.5.3 que ainda faltam | `logs-153-lacunas-3` |
 | Hora real em `course-conversations.mjs:115`, `chat/chat-conferir.mjs:64` e nos horários do chat principal (`chat-events`, `chat-turn`, `worklog/*`, `shim-boot.mjs` `tradutorTutor`) | `relogio-prova-src` |
-| Estudo: minimizar/restaurar, before-quit, suspend/resume (`desk/main.cjs:184,195,292-293,445-451`) | `estudo-ciclo-janela-fiel` |
+| Estudo: dormir/acordar de verdade no Mac (`desk/main.cjs:292-293`), só simulado | `estudo-sono-ocioso` |
+| Estudo no Windows e no Linux: sem evento de suspensão nem limite de 120 s parado (`desk/main.cjs:292-293,301`) | `estudo-sono-ocioso` |
 | CSS inline, `em`/`pt`/`calc` e `#tutor-state` na altura de linha | `line-height-lacunas` |
 | Lookbehinds do macOS 13 (prioridade baixa) | `macos13-pdfjs-polyfill` |
+
+### Disco
+- `target-tauri/debug` apagado sob a trava: 25.026.168 → 25.491.812 KiB livres. Novo build o refez e o livre caiu a
+  22.230.816; apagado de novo: 24.834.364 KiB (~25,4 GB). Piso para trabalho novo: 25 GB.
 
 ### Aposentadas (branches mantidas)
 - `boot-batimento-fiel`; por atraso, refazer do topo quando chegar a vez: `estado-travado-p3-resync` `2b9d472c`, `despejo-float`
