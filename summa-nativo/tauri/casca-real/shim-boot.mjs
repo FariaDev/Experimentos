@@ -3622,6 +3622,18 @@ function obterEstudoB7() {
     cadernoOculto: () => metodosConfig.configGuardadaAtual()?.desk?.notebookTab === false,
     afirmarRepouso: afirmarRepousoTutor,
     dirCasca: () => configCasca?.dir || '',
+    /* Fiação da busca fiel: todas as matérias visíveis + Livre (o `courses` do
+       main, main.cjs:269), biblioteca da matéria, sessões Livre e texto de PDF. */
+    cursosBusca: async () => {
+      const cfg = metodosConfig.configGuardadaAtual();
+      const ocultas = new Set(Array.isArray(cfg?.hiddenCourses) ? cfg.hiddenCourses : []);
+      const lista = (Array.isArray(cfg?.courses) ? cfg.courses : [])
+        .filter((/** @type {any} */ c) => c && c.id && !ocultas.has(c) && !ocultas.has(c.id) && !ocultas.has(c.path))
+        .map((/** @type {any} */ c) => ({id: String(c.id), name: String(c.name || c.id), path: String(c.path || '')}));
+      const ativo = cursoAtualB7();
+      const base = lista.length ? lista : (ativo.id ? [{id: ativo.id, name: ativo.name, path: ativo.pastaCurso || ''}] : []);
+      return [{id: ID_LIVRE, name: 'Livre', path: ''}, ...base.filter((c) => c.id !== ID_LIVRE)];
+    },
     /* Chats laterais da loja fiel (`sidechats/sc-*.json`) para o corpus da
        busca (o `sidechatCandidates` fiel, `search-sources.cjs:239-259`). */
     lerLaterais: async () => {
