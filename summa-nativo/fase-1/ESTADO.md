@@ -8,7 +8,7 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 | Dia | Fechados `[~]`→`[x]` | Reabertos `[x]`→`[~]` | Caixas novas | Lacunas novas sem caixa | Fim do dia: `[x]` / `[~]` / total |
 |---|---|---|---|---|---|
 | 17/12 | 0 | 0 | 0 | 4 | 44 / 15 / 59 |
-| 18/12 (parcial, 15:00) | 4 (leitor de PDF) | 4 (leitor de PDF) | 1 (matérias achadas no cofre) | 12 | 44 / 16 / 60 |
+| 18/12 (parcial, 22:00) | 4 (leitor de PDF) | 4 (leitor de PDF) | 3 (matérias achadas no cofre, mascote dormindo e prévia do Backup) | 12 | 44 / 18 / 62 |
 
 - Conta as caixas do `PARIDADE.md` na `summa-nativo/fase-1`, pelo dia do commit, comparando item a item. O total sai de
   `summa-nativo/comum/contar-paridade.sh`. Merge de fatia não fecha caixa.
@@ -5890,3 +5890,25 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 ### Subagentes (18/12 ~20:40)
 - Vivas 3/4 via Command Code DeepSeek V4.1 Flash max: `adocao-pacote-fiel` correção (push `533b1154`), `cofre-indisponivel` ajuste (push `de47a471`), `desklog-chave-crua` nova fatia (push `534a2277`); CIs em voo.
 - Aguardam a vez: `adocao-pacote-fiel` e `cofre-indisponivel` (após matérias), `desklog-chave-crua`, docs desta entrada.
+
+## MERGES E REGISTROS — 18/12/2026, 4ª parte (orquestradora 5; Duet 18/2x BRT)
+
+### Lote único (ff-only, commits separados; CI 3 OS + suíte do Mac no topo exato)
+| De → para | Fatias | CI (sha exato) | Suíte do Mac |
+|---|---|---|---|
+| `73db4880` → `a747fe52` | lote: `665bfb64` (desklog-chave-crua) + `b4de2062` (cofre-indisponivel) + `5a51f997` (adocao-pacote-fiel); merges separados `bb5f384d`, `f02a676c`, `a747fe52` | desklog 50384205672 (9/9 em `665bfb64`); cofre 50388714265 (9/9 em `b4de2062`); adocao 50388989821 (9/9 em `5a51f997`); lote 50393295675 (9/9 em `a747fe52`) | `suite-desklog-chave-crua.log`, `suite-cofre-indisponivel-b4de2062.log`, `suite-adocao-pacote-fiel-5a51f997.log`, `suite-lote-desklog-cofre-adocao-a747fe52.log` — todos `### SUITE OK`, reais 3283/md5 `fb01309e…` iguais |
+
+- Contagem do `PARIDADE.md`: 44 `[x]`, 18 `[~]`, 0 `[ ]` (62 itens). Nenhuma caixa virada por merge; as duas `[~]` novas são mascote dormindo e prévia/lista de versões do Backup (Duet 18/2x).
+
+### Lote (`a747fe52`, mesa 18/12 22:00)
+- **desklog-chave-crua** (`665bfb64`; base `56aa22b4`, sync `73db4880`): `mensagemLivre` (`\uE000`+chave) em `livre-shim.mjs`; os `ErroLivre` de `err.freews.*` em `livre-promocao-store.mjs`, `livre-metodos.mjs` e `livre-materiais.mjs` viram mensagem-cabo. No cenário da recuperação, o `desk.log` grava `conclusão do diário <token> recusada pelo store: \uE000err.freews.destAppeared`, como a 1.5.3 (`free-workspace-promotion.cjs:167`, `free-promotion.cjs:334`); a tela segue traduzida por `translated()`. Testes 67/67, par 1.5.3 14 cenários/0 diferença semântica, `npm` 1855/0/3, `check` 605, `fidelidade` 673, `tear` 200/200. Duet: `desk.log` é arquivo, não tela; prova de bancada + par 1.5.3 com 0 diferença basta para esse ponto; não fecha `[x]` sozinho.
+- **cofre-indisponivel** (`b4de2062`; sync `73db4880`): leitura boa sem marcador cria `opencode-key.salva` vazio (`marcar_chave_lida` em `chave_para_serve_com` e `testar_chave_guardada_com`), sem linha no `desk.log`; casos ruins não criam. Relatório traz o que a 1.5.3 faz com cofre fora (`has()` = `opencode-key.bin`; sem arquivo → sem chave; com arquivo e cofre fora → `não lida`/`unreadable`). Rust 485/0/1, Node 1847/1844/0/3, check 601, fidelidade 673, tear 200/200. CI 50379163695 teve 1 falha de infra (`hdiutil: Resource busy`); rerun verde.
+- **adocao-pacote-fiel** (`5a51f997`; base `91b65083` + correções + sync `73db4880`): `casca_config_gravar` (Rust) preserva extras crus como `writeConfigPreservingExtras` (topo, `desk`, `desk.panels[i]` por índice, `courses[i]` por id); a adoção externaliza imagens em `conversations/attachments/<engine>-<uuid>/<sha256>.<ext>` com `{attachment,mimeType,source?,bytes}` (reusa `anexos-conversa.mjs`/`casca_conversa_anexo_gravar`); grep 0 de `opencode-servers.json`/`opencode.db`; poda da allowlist de `backupPreguicoso` justificada porque a guarda acusa órfã com a lista da base (57 entradas ok). `gerar-shim-casca.mjs` após união mantém `busca-texto-caminhos|busca-rotulos-fontes|busca-extracao|busca-consulta|busca-resolucao|busca-fontes-shim|livre-promocao-store|livre-recuperacao|adocao-pacote` (nenhuma entrada perdida; ver `diff-adocao-pacote-app-ebc654d7.diff`). Testes 10/10 + prova 9 casos contra a 1.5.3; Rust 454/0/1; Node 1826/1823/0/3.
+- Diffs em `orq5/diff-desklog-chave-crua-app-665bfb64.diff`, `orq5/diff-cofre-indisponivel-app-0e094f09.diff` e `orq5/diff-adocao-pacote-app-ebc654d7.diff`; relatórios nas `RESULTADO-*` respectivas.
+
+### Decisões do Duet 18/2x (Lucas aprovou)
+- `desklog-chave-crua` OK ff-only `665bfb64`; podia ir em lote com cofre e adocao se os dois CIs fechassem 9/9 no sha exato (50388714265 e 50388989821 fecharam) — lote feito em `a747fe52`.
+- Captura: `[~]`→`[x]` segue só com captura dos dois lados e após a varredura de line-height; nenhum `[x]` novo por merge.
+- Levantamento só de leitura das chaves cruas fora de `err.freews.*`: `orq5/levantamento-desklog-chaves-fora-freews.md`. Uma diferença confirmada (`err.opencode.badKey`/`vaultUnavailable`/`notEncrypted` em `chave não guardada:`/`opencode-host.cjs:203` × `provedores-shim.mjs:235-239`); abrir fatia pequena `desklog-chave-opencode`. Os demais sítios avaliados são texto comum/fs/bridge, `err.freews.*` já coberto ou linha inteira traduzida.
+- Próximos: 4 subagentes Command Code DeepSeek V4.1 Flash `max` nos itens `[~]` do PARIDADE que destravam captura (WIP ≤5; conferir piso de disco antes).
+- **CI (nova fatia própria; diff para OK do Duet antes do merge):** CI de cada fatia = build do app + testes nos 3 sistemas, SEM gerar instaladores; instaladores só quando a fatia toca atualizador, empacotamento ou o próprio workflow, e uma vez por dia no topo da fase-1 (agendado); nada de afrouxar testes nem pular etapas além dos instaladores.
