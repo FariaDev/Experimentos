@@ -342,7 +342,7 @@ index c1395757..4d72d7b3 100644
     formato e erros são os do host; o texto é o do fake. */
  import {sanitizeStudyPlan} from './src/study/study-plan.mjs';
 +import {criarAberturaResultadoBusca, textoAberturaEstudo} from './abrir-promovida-estudo.mjs';
- 
+
  /** @type {any} */
  const sha1Hex = (texto) => {
 @@ -167,6 +168,18 @@ function criarMetodosEstudo(deps) {
@@ -367,7 +367,7 @@ index c1395757..4d72d7b3 100644
 @@ -1049,6 +1062,38 @@ function criarMetodosEstudo(deps) {
      return `${inicio > 0 ? '…' : ''}${texto.slice(inicio, alvo).replace(/\s+/g, ' ').trim()}${alvo < texto.length ? '…' : ''}`;
    };
- 
+
 +  /* O envelope de contexto do chat lateral é digest do principal: fica FORA
 +     do índice para o mesmo texto não aparecer duas vezes
 +     (`stripContextEnvelope` fiel, search-sources.cjs:79-84). */
@@ -468,7 +468,7 @@ index c1395757..4d72d7b3 100644
        courses: curso.id ? [{id: curso.id, name: curso.name || ''}] : [],
      };
    }
- 
+
    async function studySearchOpen(id) {
 -    /* O preload da 1.5.3 expõe `studySearchOpen({id, destino?})`: resolve o
 -       destino e devolve os dados da conversa de destino (conversa/caderno).
@@ -525,7 +525,7 @@ index a1b0cf0c..64da0003 100644
 +   e de resultado da busca de estudo (`study-host.cjs:30-88`). */
 +import {criarAberturaPromovida, criarLeitorAlvoLateral, textoAberturaEstudo} from './abrir-promovida-estudo.mjs';
 +import {lerLojaLateral} from './loja-lateral.mjs';
- 
+
  const parametros = new URLSearchParams(location.search);
  /* R5 (idioma virgem): sem idioma salvo, a fiel resolve do locale do sistema
 @@ -3553,6 +3557,42 @@ function obterEstudoB7() {
@@ -650,7 +650,7 @@ index a7b2e606..37dd9ab5 100644
    'cartao-atividades-shim.mjs',
    'peca-shim.mjs',
 @@ -187,7 +188,7 @@ const prefixos = [
- 
+
  const corpo = lerNormalizado(fonte)
    .replace(/^\/\/ @ts-check\n/, '')
 -  .replace(/^import \{[^}]*\} from '\.\/(backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|modelos-rolagem-shim|tutor-fake|tutor-falhas|ggb-cache|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|erro-detalhe|provedores-shim|livros-shim|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-materiais|xopp-shim|estado-shim|sidechat-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|material-previa-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim|line-height-normal-gerado|tutor-mcp-shim|loja-tutor|fila-conversa|loja-conversa|loja-sessoes|turno-principal)\.mjs';\n/gm, '')
@@ -658,4 +658,136 @@ index a7b2e606..37dd9ab5 100644
    .replace(/^import \{[^}]*\} from '\.\/src\/(opencode-providers-state|study\/study-plan|study\/quadro\/quadro-state|materials\/model)\.mjs';\n/gm, '')
    .replace(
      "import {invoke} from '@tauri-apps/api/core';",
+```
+
+## 7. Correção 1 — o curso do chat lateral (e da passividade)
+
+Sha do código: `4eba52ee8ea76eec1e86f73a842c212c058e9fa2` (sobre `4833aca2`). Run do CI
+do código: `50245849514`.
+
+### 7.1 Tabela fiel × porte (Correção 1)
+
+| comportamento | fiel 1.5.3 | porte |
+| --- | --- | --- |
+| matéria corrente do lateral (`current().courseId`) = `live.courseId`, na Livre inclusive | `sidechat-host.cjs:89` | `shim-boot.mjs:1305-1308` (`sessaoPrincipal` → `cursoAtualB7().id`) |
+| conferências de escopo do lateral usam esse `courseId` | `sidechat-manager.cjs:148,223,236,476` | `sidechat-shim.mjs:101-103` (`escopoConfere`, intocado) |
+| descritor novo grava `courseId: ctx.courseId`; conversa nativa nasce com ele | `sidechat-manager.cjs:440,451` | `sidechat-shim.mjs:1383,1397` (via `sessaoPrincipal`, intocado) |
+| `courseName` do snapshot: vazio na Livre; fora dela o nome da matéria (ou o id) | `sidechat-host.cjs:56` | `shim-boot.mjs:1315-1320` (`nomeCurso`) |
+| `current().courseName`: vazio na Livre; nome da matéria | `sidechat-host.cjs:89` | não usado pelo manager do porte (só `ctx.session/courseId/engine/model/effort`): nada a portar |
+| passividade: matéria corrente viva; na Livre não há fato | `passivity-host.cjs:20-21,33-40` | `shim-boot.mjs:1213-1215` (`cursoId` vazio na Livre) |
+| ramo legado do lateral | — | `shim-boot.mjs:1306` (inalterado) |
+
+- **Fonte escolhida: `cursoAtualB7()`** — é a resolução viva de matéria do shim
+  (estado + config; devolve `ID_LIVRE` na Livre ou sem matérias), a mesma que
+  `cursoDoPrompt` (`shim-boot.mjs:5682`), `abrirNotaDoCaderno` (`:3554`) e o estudo
+  (`abrirDestino.cursoAtualId`, `:3591`) já usam. `estadoEmMemoria.courseId` sozinho não
+  cobre a Livre por `configSemMaterias()` nem a config; `sessoes.cursoAtualId()` não
+  conhece a Livre.
+- **Item 3 (`shim-boot.mjs:1213`, passividade): é o MESMO defeito** — a fiel usa
+  `live.courseId` e devolve `null` na Livre (`passivity-host.cjs:20-21`), e
+  `dismissPassivity` compara `payload.courseId` com `live.courseId` (`:33-40`).
+  Corrigido no mesmo ponto: `cursoAtualB7().id`, e vazio na Livre para o
+  `!estado.cursoId` de `passividade-shim.mjs:111` reproduzir o `null` fiel. Teste novo
+  junto (dispensa em matéria real ≠ `curso-b1`).
+- **Item 4 (id da Livre): a fiel grava `courseId: 'mesa-free'`** no descritor lateral
+  da Livre — `FREE_ID = free.freeCourseId() = core.freeCourseId() = "mesa-free"`
+  (`desk/main.cjs:70`, `desk/free-workspaces.cjs:97`,
+  `desk/src/generated/freeworkspaces.core.js:62-64`, `core/freeworkspaces.bend:45-46`,
+  `desk/src/study/free-names.mjs:20`). O literal `'free'` da 1.5.3 é o `scope` de
+  candidato/`destination.scope` da busca, não o `courseId`. O porte usa o mesmo
+  `'mesa-free'` (`casca-real/livre-shim.mjs:19`), então lê esses descritores sem
+  conversão (mesma chave em `escopoConfere`; na Livre `ctx.path` é o `nativePath` da
+  sessão, que o `aoEntrarSessao` já põe em `sessaoAtualVar.path`). Sem lacuna aqui.
+- **Item 5:** nenhuma tolerância para descritores antigos com `curso-b1`, nenhuma
+  migração, `escopoConfere` intocado.
+
+### 7.2 Vermelho/verde (Correção 1)
+
+Em `4833aca2` (só o `shim-boot.mjs` da base; testes novos), 6 testes falham (os 5
+pedidos + o da passividade); depois, 22/22 verdes:
+
+```text
+$ node --test tests/casca-livre-promovida-estudo.test.mjs   # base 4833aca2
+✖ sidechat de outra matéria (real, ≠ curso-b1) troca de matéria, abre a conversa principal e devolve o sidechat (263.901208ms)
+✖ lateral aberto em matéria real grava o courseId dessa matéria no descritor (13.605083ms)
+✖ descritor da 1.5.3 com matéria real e mesma conversa é lido sem erro (11.184333ms)
+✖ descritor de OUTRA matéria continua recusado com err.sidechat.wrongSession (9.39625ms)
+✖ lateral na Livre: courseName vazio e o courseId da Livre no descritor (8.872458ms)
+✖ passividade usa a matéria corrente viva: dispensa vale na matéria real e recusa em outra (8.045291ms)
+ℹ tests 22
+ℹ pass 16
+ℹ fail 6
+✖ failing tests:
+✖ sidechat de outra matéria (real, ≠ curso-b1) troca de matéria, abre a conversa principal e devolve o sidechat (263.901208ms)
+✖ lateral aberto em matéria real grava o courseId dessa matéria no descritor (13.605083ms)
+✖ descritor da 1.5.3 com matéria real e mesma conversa é lido sem erro (11.184333ms)
+✖ descritor de OUTRA matéria continua recusado com err.sidechat.wrongSession (9.39625ms)
+✖ lateral na Livre: courseName vazio e o courseId da Livre no descritor (8.872458ms)
+✖ passividade usa a matéria corrente viva: dispensa vale na matéria real e recusa em outra (8.045291ms)
+```
+
+```text
+$ node --test tests/casca-livre-promovida-estudo.test.mjs   # 4eba52ee
+ℹ tests 22
+ℹ pass 22
+ℹ fail 0
+```
+
+### 7.3 Gates (Correção 1)
+
+`npm run check` (sintaxe 557 arquivos + guarda-sementes ok, 58 entradas) ·
+`npm test` (1648 testes, 1645 pass, 0 fail, 3 skip pré-existentes) ·
+`npm run verify:fidelidade` (673 arquivos ok) · `npm run test:tear` (200/200) ·
+`git diff --check` limpo. Suíte do Mac aguardada livre antes dos gates pesados. Sem
+Rust → sem `cargo test`. `casca.html` regenerado 2x (sha do bloco
+`sha256-bPYGFrGf37B3Sy84MXdtFPyytOgmfx0MonDk7gOtokE=`).
+
+### 7.4 Diff do app da Correção 1 (sem `casca.html` e sem testes)
+
+```diff
+diff --git a/summa-nativo/tauri/casca-real/shim-boot.mjs b/summa-nativo/tauri/casca-real/shim-boot.mjs
+index 64da0003..f2ceeeee 100644
+--- a/summa-nativo/tauri/casca-real/shim-boot.mjs
++++ b/summa-nativo/tauri/casca-real/shim-boot.mjs
+@@ -1210,7 +1210,10 @@ const passividadeLateral = criarPassividade({
+       avisoDesligado: estadoEmMemoria.passivityNotice === false || estadoEmMemoria.desk?.passivityNotice === false,
+       contextoDesligado: configCasca?.desk?.studyContext === false,
+       titulo: estudo.title, xopp: estudo.xopp,
+-      cursoId: 'curso-b1', sessao: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
++      /* Fiel `createPassivityFacts` (`passivity-host.cjs:20-21`): a matéria é a
++         corrente viva (`live.courseId`), e na Livre não há fato nenhum. */
++      cursoId: cursoAtualB7().id === ID_LIVRE ? '' : cursoAtualB7().id,
++      sessao: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
+       dispensacoes: estadoEmMemoria.passivityDismissals,
+     };
+   },
+@@ -1295,17 +1298,26 @@ lateral = criarLateral({
+   invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado,
+   dirCasca: () => String(configCasca?.dir || ''),
+   agora: () => relogioProvaMs ?? Date.now(),
++  /* Fiel `sidechat-host.cjs:89`: o lateral lê a matéria corrente viva
++     (`live.courseId`), na Livre inclusive — `cursoAtualB7().id` é a mesma
++     fonte viva dos vizinhos (cursoDoPrompt, estudo). O ramo legado segue
++     com o escopo congelado do leitor legado. */
+   sessaoPrincipal: () => (escopoLegadoVar
+     ? {id: escopoLegadoVar.token, path: escopoLegadoVar.token, courseId: escopoLegadoVar.courseId}
+     : {id: String(sessaoAtualVar.nativeSessionId || sessaoAtualVar.id),
+-      path: String(sessaoAtualVar.path || DESCRITOR_TUTOR), courseId: 'curso-b1'}),
++      path: String(sessaoAtualVar.path || DESCRITOR_TUTOR), courseId: String(cursoAtualB7().id || '')}),
+   lerLateralLegado: () => (leitorLegado
+     ? leitorLegado.listarLateral()
+     : Promise.resolve({mapping: {}, descriptors: {}})),
+   historicoPrincipal: historicoDoDescritorPrincipal,
+   estudoAtual: estudoDoDom,
+   estudoDesligado: () => configCasca?.desk?.studyContext === false,
+-  nomeCurso: () => String(estadoEmMemoria.courseName || 'Estudo (B.1)'),
++  /* Fiel `sidechatSnapshot` (`sidechat-host.cjs:56`): vazio na Livre; fora
++     dela, o nome da matéria corrente (ou o id, se não houver nome). */
++  nomeCurso: () => {
++    const curso = cursoAtualB7();
++    return curso.id === ID_LIVRE ? '' : String(curso.name || curso.id || '');
++  },
+   /* A fiel valida as refs contra a biblioteca aberta (os PDFs que a mesa
+      tem abertos); no porte essa lista é o `pdfs` do estado que o renderer
+      mantém, mais os livros e o PDF de configuração da prova — e, desde o
 ```
