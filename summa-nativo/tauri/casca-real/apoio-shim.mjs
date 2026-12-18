@@ -617,13 +617,14 @@ export async function publicarInstrucoesTutor({tutorHttp, serverId, texto, regis
  *   sincronizarHistoricoLateral?: () => Promise<void>,
  *   sessoes?: ReturnType<typeof criarLojaDeSessoes>,
  *   lerEstado?: () => Record<string, any>, aplicarEstado?: (patch: Record<string, any>) => void,
- *   gravarEstado?: (origem?: string) => Promise<any>}} deps a fiação do shim
+ *   gravarEstado?: (origem?: string) => Promise<any>, agora?: () => number}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
  */
 export function criarMetodosTutor(deps) {
   const {tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
     lerCatalogoTutor, selecaoCorrenteTutor, definirSelecaoTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
     tradutorTutor, emitirParaRenderer, invoke} = deps;
+  const agora = typeof deps.agora === 'function' ? deps.agora : () => Date.now();
   /* Envios em voo (prompt e refazer): `_sending`/`_retrying` do serviço fiel
      (`service.cjs:280,399-406,435`) contam em `health.isRunning` e bloqueiam
      envio/controles. O objeto pode vir do shim-boot para compartilhar o
@@ -844,7 +845,7 @@ export function criarMetodosTutor(deps) {
       registro = {
         schemaVersion: 1, engine: 'opencode', id: uuidDoCaminhoConversa(caminho),
         nativeSessionId: null, nativeEstablished: false, courseId: curso,
-        started: Date.now(), preview: '',
+        started: agora(), preview: '',
       };
     }
     if (!registro || registro.engine !== 'opencode') {
@@ -1359,7 +1360,7 @@ export function criarMetodosTutor(deps) {
           extra = {
             importedTranscript,
             origin: {session: carregarDe, engine: 'opencode'},
-            handoff: {kind: 'digest', bytes: new TextEncoder().encode(importedTranscript).length, createdAt: Date.now()},
+            handoff: {kind: 'digest', bytes: new TextEncoder().encode(importedTranscript).length, createdAt: agora()},
           };
         }
       }

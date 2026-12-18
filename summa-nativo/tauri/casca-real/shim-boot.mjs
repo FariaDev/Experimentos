@@ -199,10 +199,11 @@ let configCasca = null;
 
 /* Relógio congelado da prova de captura (harness-relogio): só com
    `SUMMA_NATIVO_RELOGIO_PROVA` no ambiente (o Rust responde em
-   `casca_relogio_prova`, validado lá) o `agora` do estudo e o da loja de
-   sessões (conversa nova) devolvem sempre esse instante; sem a env, `null`
-   e o relógio real manda — em produção a costura é inerte. As sondas
-   seguem no relógio real (os waits delas dependem dele). */
+   `casca_relogio_prova`, validado lá) o `agora` do estudo, o da loja de
+   sessões (conversa nova), o do chat lateral, o da Livre, o dos quadros e o
+   do apoio (continuação de conversa) devolvem sempre esse instante; sem a
+   env, `null` e o relógio real manda — em produção a costura é inerte. As
+   sondas seguem no relógio real (os waits delas dependem dele). */
 /** @type {number | null} */
 let relogioProvaMs = null;
 
@@ -1280,6 +1281,7 @@ async function historicoDoDescritorPrincipal() {
 lateral = criarLateral({
   invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado,
   dirCasca: () => String(configCasca?.dir || ''),
+  agora: () => relogioProvaMs ?? Date.now(),
   sessaoPrincipal: () => (escopoLegadoVar
     ? {id: escopoLegadoVar.token, path: escopoLegadoVar.token, courseId: escopoLegadoVar.courseId}
     : {id: String(sessaoAtualVar.nativeSessionId || sessaoAtualVar.id),
@@ -1598,6 +1600,7 @@ const {quadroGuardado: _quadroGuardadoB4, resetRestored: resetarGgbRestored, ...
   }),
   snapshotPersistido: () => String(estadoEmMemoria.ggbBase64 || ''),
   alvoSnapshot: () => alvoSnapshotGgb(),
+  agora: () => relogioProvaMs ?? Date.now(),
   lerGuardadas: (chave) => invoke('casca_ggb_guardados_ler', {chave}),
   gravarGuardadas: (chave, itens) => invoke('casca_ggb_guardados_gravar', {chave, itens}),
   // A vista inteira do applet (o `capturePage` fiel): recorte da
@@ -2492,7 +2495,7 @@ const livreSessoes = criarSessoesLivres({
   textosOcupado: () => (idioma === 'en'
     ? {operacao: 'Wait for the operation in progress to finish.', troca: 'Wait for the session switch to finish.'}
     : {operacao: 'Aguarde a operação em andamento terminar.', troca: 'Aguarde a troca de sessão terminar.'}),
-  agoraIso: () => new Date().toISOString(),
+  agoraIso: () => new Date(relogioProvaMs ?? Date.now()).toISOString(),
   novoId: () => crypto.randomUUID(),
   novoCaminhoNativo: async (/** @type {string} */ engine, /** @type {string} */ sessionId) => {
     if (tutorLigado() && novoCaminhoTutorApoio) {
@@ -2549,7 +2552,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   }),
   sha256Hex: sha256HexBytes,
   novoId: () => crypto.randomUUID(),
-  agoraIso: () => new Date().toISOString(),
+  agoraIso: () => new Date(relogioProvaMs ?? Date.now()).toISOString(),
   registrarReal, registrarChamada,
   /* D2 (B.11): a janela escondida do porte gera o PDF (createPDF do
      WKWebView sobre a página de impressão fiel); o curso e a cópia moram
@@ -2794,7 +2797,7 @@ function obterAbridorQuadro9() {
         estadoEmMemoria = {...estadoEmMemoria, quadro};
       },
     },
-    agora: () => Date.now(),
+    agora: () => relogioProvaMs ?? Date.now(),
   });
   return abridorQuadro9;
 }
@@ -2924,7 +2927,7 @@ async function persistirCursoDaMesa() {
   const sessao = typeof estadoEmMemoria.session === 'string' ? estadoEmMemoria.session : '';
   const sessions = Array.isArray(anterior.sessions) ? anterior.sessions.slice() : [];
   if (sessao && !sessions.some((/** @type {any} */ item) => item?.path === sessao)) {
-    sessions.push({path: sessao, started: Date.now(), preview: ''});
+    sessions.push({path: sessao, started: relogioProvaMs ?? Date.now(), preview: ''});
   }
   const sessionStudies = {...(anterior.sessionStudies && typeof anterior.sessionStudies === 'object' ? anterior.sessionStudies : {})};
   const sessionLayouts = {...(anterior.sessionLayouts && typeof anterior.sessionLayouts === 'object' ? anterior.sessionLayouts : {})};
@@ -4529,7 +4532,7 @@ function obterCartaoB7() {
   const {nucleos, ajudantes} = nucleosB7();
   cartaoB7 = criarMetodosCartaoAtividades({
     invoke, nucleos, ajudantes,
-    agora: () => Date.now(),
+    agora: () => relogioProvaMs ?? Date.now(),
     /* Guardas da loja Livre (o `activityScopeIsCurrent`/`activityMutate`
        fiéis: boot-host.mts:261 e desk-guards-host.cjs:42-44). */
     emNavegacao: () => livreSessoes.navegacaoAtiva(),
@@ -5546,6 +5549,7 @@ const deskReal = {
   /* Tutor real sobre o fake (B.3): métodos em apoio-shim.mjs. */
   ...criarMetodosTutor({
     tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
+    agora: () => relogioProvaMs ?? Date.now(),
     afirmarSemMutacao: () => livreSessoes.afirmarSemMutacao(),
     afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
     geracaoServe: () => geracaoDoServe,
