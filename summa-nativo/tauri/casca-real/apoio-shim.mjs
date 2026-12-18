@@ -707,7 +707,7 @@ export async function publicarInstrucoesTutor({tutorHttp, serverId, texto, regis
  * por parâmetro); aqui ficam só os contratos com o renderer.
  * @param {{tutorLigado: () => boolean, registrarReal: (n: string, d: unknown) => void,
  *   registrarChamada: (n: string, d: unknown) => void, stubNomeado: (n: string) => any,
- *   garantirTutor: () => Promise<void>, tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>,
+ *   garantirTutor: () => Promise<void>, tutorHttp: (m: string, r: string, c?: unknown, timeoutMs?: number) => Promise<any>,
  *   lerCatalogoTutor: () => Promise<Array<Record<string, any>>>,
  *   selecaoCorrenteTutor: (m: Array<Record<string, any>>) => Promise<any>,
  *   definirSelecaoTutor: (selecao: string) => Promise<void>,
@@ -743,6 +743,7 @@ export async function publicarInstrucoesTutor({tutorHttp, serverId, texto, regis
  *   markerizarHistorico?: (mensagens: any[], sessao: string) => Promise<any[]>,
  *   sincronizarHistoricoLateral?: () => Promise<void>,
  *   sessoes?: ReturnType<typeof criarLojaDeSessoes>,
+ *   registrarInvalidadorConnect?: (fn: () => void) => void,
  *   lerEstado?: () => Record<string, any>, aplicarEstado?: (patch: Record<string, any>) => void,
  *   gravarEstado?: (origem?: string) => Promise<any>}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
@@ -757,6 +758,17 @@ export function criarMetodosTutor(deps) {
      contador entre módulos; sem ele, o módulo usa o seu. */
   const estadoEnvios = deps.estadoEnviosTutor || {emCurso: 0};
   const turnoPrincipal = deps.turnoPrincipal || criarTurnoPrincipal({invoke});
+  /* Uma vaga global de connect, como `connecting`/`bridgeSeq` da fiel
+     (`tutor-bridge-host.cjs:27,43-56,106,137`): dois connects sem troca no
+     meio dividem a montagem; a navegação zera a vaga e avança a geração, e o
+     `finally` da carga velha só limpa a vaga se ainda for a dela. */
+  /** @type {Promise<any> | null} */
+  let connectEmVoo = null;
+  let connectSeq = 0;
+  const erroConnectCancelado = () => Error(mensagemTutor('tutor.error.cancelled'));
+  if (typeof deps.registrarInvalidadorConnect === 'function') {
+    deps.registrarInvalidadorConnect(() => { connectSeq += 1; connectEmVoo = null; });
+  }
   /** @returns {Promise<Record<string, unknown>>} metadados da conversa (async: cards/descritor) */
   async function metaDaConversa(modelos) {
     if (typeof metaTutor !== 'function') return {};
@@ -963,10 +975,13 @@ export function criarMetodosTutor(deps) {
 
   /** Garante a sessão corrente (estado -> descritor) no servidor e a devolve. */
   async function sessaoCorrenteCompleta(opcoes = {}) {
+    const aindaAtual = typeof opcoes.aindaAtual === 'function' ? opcoes.aindaAtual : () => true;
+    if (!aindaAtual()) throw erroConnectCancelado();
     const curso = String(deps.cursoDoPrompt?.() || sessoes.cursoAtualId() || '');
     const anteriorCaminho = sessoes.caminhoAtualDoCurso(curso);
     let caminho = anteriorCaminho;
     let registro = caminho ? await sessoes.lerRegistro(caminho, {recuperar: true}) : null;
+    if (!aindaAtual()) throw erroConnectCancelado();
     let criadaAgora = false;
     if (!registro && caminho && ehCaminhoDeConversaNativa(caminho)) {
       /* Estado já apontou para o descritor (boot/rotação de matéria); leitura
@@ -979,31 +994,40 @@ export function criarMetodosTutor(deps) {
     }
     if (!registro || registro.engine !== 'opencode') {
       const nova = await novaDescricao();
+      if (!aindaAtual()) throw erroConnectCancelado();
       caminho = nova.path;
       criadaAgora = true;
       registro = (await sessoes.lerRegistro(caminho))
         || {id: nova.id, nativeSessionId: nova.nativeSessionId, engine: 'opencode', courseId: curso,
           started: nova.started, preview: nova.preview};
+      if (!aindaAtual()) throw erroConnectCancelado();
     }
     const id = String(registro.id || uuidDoCaminhoConversa(caminho));
     const pasta = await pastaDaConversa(invoke, id);
+    if (!aindaAtual()) throw erroConnectCancelado();
     const criadaNoServe = criadaAgora && deps.tutorReal?.();
     if (!criadaNoServe) {
       const precisaRegistrar = opcoes?.registrarMcp === true || criadaAgora || !mcpRegistradoPorPasta.has(chaveMcpDaPasta(pasta));
       const notificarMcp = opcoes?.registrarMcp === true || criadaAgora || !mcpIndisponivelNaPasta(pasta);
       registro = await admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp: precisaRegistrar, conversationId: caminho, notificarMcp});
+      if (!aindaAtual()) throw erroConnectCancelado();
     }
-    if (opcoes?.prepararNative === true) registro = await prepararDescritorSessao(caminho, registro);
+    if (opcoes?.prepararNative === true) {
+      registro = await prepararDescritorSessao(caminho, registro);
+      if (!aindaAtual()) throw erroConnectCancelado();
+    }
     const info = await sessoes.infoDaSessao(caminho);
+    if (!aindaAtual()) throw erroConnectCancelado();
     const descricao = sessaoPublica({...info, ...registro, path: caminho});
     const atualEstado = sessoes.estado();
     const estadoCurso = sessoes.estadoDoCurso(curso);
     const listaAtual = await sessoes.listaDoCurso(curso, {sessaoAtual: caminho});
+    if (!aindaAtual()) throw erroConnectCancelado();
     const listaSalva = estadoCurso.sessions.map((s) => ({path: s.path, started: s.started, preview: s.preview}));
     const precisaGravar = atualEstado.session !== caminho
       || estadoCurso.session !== caminho
       || JSON.stringify(listaSalva) !== JSON.stringify(listaAtual.map((s) => ({path: s.path, started: s.started, preview: s.preview})));
-    const segueCorrente = sessoes.caminhoAtualDoCurso(curso) === anteriorCaminho;
+    const segueCorrente = aindaAtual() && sessoes.caminhoAtualDoCurso(curso) === anteriorCaminho;
     if (precisaGravar && segueCorrente) {
       await sessoes.definirCorrenteDoCurso(curso, caminho, {
         gravar: true, origem: 'connect',
@@ -1038,14 +1062,14 @@ export function criarMetodosTutor(deps) {
   }
 
   /** `get_messages` fiel (service.cjs:294-295): servidor + marcadas; grava quando local vazio ou servidor completo maior/igual. */
-  async function abrirHistoricoDaSessao(descricao, registro) {
+  async function abrirHistoricoDaSessao(descricao, registro, aindaAtual = null) {
     const brutas = await historicoConvertido(String(descricao.nativeSessionId || ''));
     const locais = Array.isArray(registro?.messages) ? registro.messages : [];
     const doServidor = reinserirPaginasMarcadas(brutas, locais);
     const substitui = doServidor.length > 0
       && (!locais.length || (historicoDaSessaoCompleto() && doServidor.length >= locais.length));
     let marcas = Array.isArray(registro?.turnMarks) ? registro.turnMarks : [];
-    if (substitui) {
+    if (substitui && (!aindaAtual || aindaAtual())) {
       try {
         const atualizado = await atualizarConversaNativa(invoke, descricao.id, {
           messages: doServidor,
@@ -1149,11 +1173,21 @@ export function criarMetodosTutor(deps) {
   }
 
   /** A carga completa de connect/openSession da sessão corrente. */
-  async function cargaDaSessao() {
-    const {loja, descricao, registro} = await sessaoCorrenteCompleta({registrarMcp: true, prepararNative: true});
+  async function cargaDaSessao(seq = null) {
+    const aindaAtual = typeof seq === 'number' ? () => seq === connectSeq : null;
+    const exigirAtual = () => { if (aindaAtual && !aindaAtual()) throw erroConnectCancelado(); };
+    exigirAtual();
+    const {loja, descricao, registro} = await sessaoCorrenteCompleta({
+      registrarMcp: true, prepararNative: true,
+      ...(aindaAtual ? {aindaAtual} : {}),
+    });
+    exigirAtual();
     const modelos = await lerCatalogoTutor();
+    exigirAtual();
     await selecaoCorrenteTutor(modelos);
-    const {historico, marcas} = await abrirHistoricoDaSessao(descricao, registro);
+    exigirAtual();
+    const {historico, marcas} = await abrirHistoricoDaSessao(descricao, registro, aindaAtual);
+    exigirAtual();
     const mensagens = injetarMarcasTurno(historico, marcas);
     return {
       state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
@@ -1165,29 +1199,31 @@ export function criarMetodosTutor(deps) {
     };
   }
 
-  /** @type {Map<string, Promise<any>>} */
-  const connectsEmVoo = new Map();
   return {
     /* Connect simultâneo (renderer + sonda/outro painel) compartilha o
        MESMO voo: duas cargas concorrentes liam a loja vazia e criavam duas
        sessões no serve, deixando S.currentSession (renderer) e
        sessaoAtualVar (eventos) com ids diferentes — todos os eventos do
-       turno eram descartados por conversationId. */
+       turno eram descartados por conversationId. Uma vaga só, como
+       `connecting` fiel (`tutor-bridge-host.cjs:43-56`); a navegação zera a
+       vaga e avança a geração (`stopBridge` :106, `parkBridge` :137) para a
+       carga velha não escrever na conversa nova. */
     connect: () => {
       if (!tutorLigado()) {
         registrarChamada('connect', 'tutor desligado');
         return Promise.reject(new Error(TEXTO_OPENCODE_AUSENTE));
       }
-      const cursoAtual = String(deps.cursoDoPrompt?.() || sessoes.cursoAtualId() || '');
-      const alvoConnect = sessoes.caminhoAtualDoCurso(cursoAtual) || '(sem-sessao)';
-      let voo = connectsEmVoo.get(alvoConnect);
-      if (!voo) {
-        voo = (async () => {
+      if (!connectEmVoo) {
+        const seq = connectSeq;
+        const exigirAtual = () => { if (seq !== connectSeq) throw erroConnectCancelado(); };
+        const voo = (async () => {
           registrarReal('connect', 'sessão, modelos e medidor pelo OpenCode local');
           await turnoPrincipal.aguardar();
           await garantirTutor();
+          exigirAtual();
           registrarReal('onEvent', 'ouvintes do turno sobre o SSE do OpenCode');
-          const carga = await cargaDaSessao();
+          const carga = await cargaDaSessao(seq);
+          exigirAtual();
           /* `pi-connect` fiel (`tutor-session-ipc.cjs:62-65`): o `get_messages`
              do lateral é acionado no connect do tutor, com a condição/erro de
              `service.cjs:294-295`; a leitura do lateral não toca o motor
@@ -1195,11 +1231,12 @@ export function criarMetodosTutor(deps) {
           if (typeof deps.sincronizarHistoricoLateral === 'function') {
             await deps.sincronizarHistoricoLateral();
           }
+          exigirAtual();
           return carga;
-        })().finally(() => { if (connectsEmVoo.get(alvoConnect) === voo) connectsEmVoo.delete(alvoConnect); });
-        connectsEmVoo.set(alvoConnect, voo);
+        })().finally(() => { if (connectEmVoo === voo) connectEmVoo = null; });
+        connectEmVoo = voo;
       }
-      return voo;
+      return connectEmVoo;
     },
     connectCancel: async () => {
       if (!tutorLigado()) {
@@ -1337,7 +1374,7 @@ export function criarMetodosTutor(deps) {
       const nomeConversa = nomeDeConversaNativa(descricao.id);
       let resposta;
       try {
-        resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo);
+        resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo, 120000);
       } catch (erro) {
         tradutorTutor.recusar();
         if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
@@ -1855,7 +1892,7 @@ export function criarMetodosTutor(deps) {
       /* A máquina de revert do host (`opencode-revert.cjs:24-43`): o stage
          marca a fala; o reenvio com o MESMO pacote comita o revert; falha
          antes do aceite desfaz o revert com DELETE /revert. */
-      const staged = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/revert/stage`, {messageID});
+      const staged = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/revert/stage`, {messageID}, 120000);
       if (!staged || staged.status < 200 || staged.status >= 300) {
         return {refused: true, code: 'OPENCODE_REVERT_REFUSED'};
       }
@@ -1873,7 +1910,7 @@ export function criarMetodosTutor(deps) {
       const nomeConversa = nomeDeConversaNativa(descricao.id);
       let resposta;
       try {
-        resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo);
+        resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo, 120000);
       } catch (erro) {
         tradutorTutor.recusar();
         if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
