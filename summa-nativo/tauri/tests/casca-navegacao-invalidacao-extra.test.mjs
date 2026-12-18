@@ -25,6 +25,9 @@ const CAMINHO_B = `${DIR}/conversations/${NOME_B}`;
 const CAMINHO_F1 = `${DIR}/conversations/${NOME_F1}`;
 const CAMINHO_F2 = `${DIR}/conversations/${NOME_F2}`;
 const CAMINHO_F_INVALIDO = `${DIR}/conversations/opencode-${'f3000000-0000-4000-8000-000000000003'}.json`;
+const U_LEGADO_LIVRE = 'c4000000-0000-4000-8000-000000000004';
+const NOME_LEGADO_LIVRE = `claude-${U_LEGADO_LIVRE}.json`;
+const TOKEN_LEGADO_LIVRE = `legado:conversations/${NOME_LEGADO_LIVRE}`;
 const SES_A = 'ses_nav_A';
 const SES_B = 'ses_nav_B';
 const SES_F1 = 'ses_nav_F1';
@@ -99,10 +102,12 @@ function estadoLivre() {
 
 /**
  * @param {{sufixo: string, estadoInicial: Record<string, any>, conversas: Record<string, string>,
+ *   legado?: Record<string, string>,
  *   hookHttp?: (chamada: {metodo: string, rota: string, corpo: any}) => Promise<void> | void}} opcoes
  */
-async function subirCasca({sufixo, estadoInicial, conversas, hookHttp = null}) {
+async function subirCasca({sufixo, estadoInicial, conversas, legado = {}, hookHttp = null}) {
   const conversasVirtual = new Map(Object.entries(conversas));
+  const legadoVirtual = new Map(Object.entries(legado));
   const estudo = new Map();
   let estadoJson = JSON.stringify(estadoInicial);
   /** @type {Map<string, {id: string, messages: Array<Record<string, any>>}>} */
@@ -139,6 +144,7 @@ async function subirCasca({sufixo, estadoInicial, conversas, hookHttp = null}) {
       if (!sessao) return {status: 404, payload: {_tag: 'SessionNotFound'}};
       if (metodo === 'GET' && cauda === '') return {status: 200, payload: {data: {id}}};
       if (metodo === 'GET' && cauda === '/message') return {status: 200, payload: {data: sessao.messages}};
+      if (metodo === 'POST' && cauda === '/prompt') return {status: 200, payload: {data: {id: 'msg_nav', type: 'user'}}};
       if (metodo === 'POST' && cauda === '/model') return {status: 204, payload: null};
       if (metodo === 'POST' && cauda === '/interrupt') return {status: 200, payload: {data: {interrupted: false}}};
       if (metodo === 'DELETE' && cauda === '') return {status: 204, payload: null};
@@ -190,8 +196,15 @@ async function subirCasca({sufixo, estadoInicial, conversas, hookHttp = null}) {
         if (hookHttp) await hookHttp(chamada);
         return responderHttp(metodo, rota, corpo);
       }
-      if (comando === 'casca_legado_listar') return [];
-      if (comando === 'casca_legado_ler') return null;
+      if (comando === 'casca_legado_listar') {
+        const pasta = String(args?.pasta || '');
+        return [...legadoVirtual.keys()].filter((rel) => rel.startsWith(`${pasta}/`)).sort();
+      }
+      if (comando === 'casca_legado_ler') return legadoVirtual.get(String(args?.relativo || '')) ?? null;
+      if (comando === 'casca_legado_ler_base64') {
+        const texto = legadoVirtual.get(String(args?.relativo || ''));
+        return texto === undefined ? null : Buffer.from(texto, 'utf8').toString('base64');
+      }
       return undefined;
     },
   };
@@ -336,4 +349,52 @@ test('rotas com prazo próprio da fiel: /api/model 15 s e interrupt 500 ms', asy
   assert.ok(interrupcoes.length >= 1, 'abort manda interrupt na sessão');
   assert.ok(interrupcoes.every((c) => c.timeoutMs === 500),
     `POST /interrupt com 500 ms: ${JSON.stringify(interrupcoes.map((c) => c.timeoutMs))}`);
+});
+
+const LEGADO_LIVRE = JSON.stringify({
+  schemaVersion: 1, engine: 'claude', id: U_LEGADO_LIVRE, nativeSessionId: U_LEGADO_LIVRE,
+  nativeEstablished: true, courseId: ID_LIVRE, started: T(5), preview: 'Pergunta livre antiga',
+  messages: [{role: 'user', content: [{type: 'text', text: 'Dúvida solta'}]}],
+});
+const LEGADO_LIVRE_VIRTUAL = {[`conversations/${NOME_LEGADO_LIVRE}`]: LEGADO_LIVRE};
+
+test('reabrir a conversa Livre ativa depois da legada somente leitura limpa o escopo legado', async () => {
+  const casca = await subirCasca({
+    sufixo: 'livre-legado-ativo',
+    estadoInicial: estadoLivre(),
+    conversas: CONVERSAS_LIVRES,
+    legado: LEGADO_LIVRE_VIRTUAL,
+  });
+  const legada = await comPrazo(casca.desk.openSession(TOKEN_LEGADO_LIVRE), 3000, 'abertura da legada somente leitura');
+  assert.equal(legada.session, TOKEN_LEGADO_LIVRE);
+  assert.deepEqual(textosDe(legada.messages), ['Dúvida solta']);
+  const reaberta = await comPrazo(casca.desk.openSession(CAMINHO_F1), 3000, 'reabertura da conversa Livre ativa');
+  assert.equal(reaberta.session, CAMINHO_F1);
+  const carga = await comPrazo(casca.desk.connect(), 3000, 'connect depois de reabrir a Livre');
+  assert.equal(carga.session, CAMINHO_F1);
+  assert.deepEqual(textosDe(carga.messages), ['fala livre 1']);
+  const envio = await comPrazo(casca.desk.prompt({text: 'pergunta depois de voltar para a Livre'}), 4000, 'prompt na conversa Livre');
+  assert.equal(envio.streaming, true);
+  assert.equal(envio.error, undefined);
+});
+
+test('alvo inexistente com legada somente leitura aberta falha e mantém a legada', async () => {
+  const casca = await subirCasca({
+    sufixo: 'livre-legado-invalido',
+    estadoInicial: estadoLivre(),
+    conversas: CONVERSAS_LIVRES,
+    legado: LEGADO_LIVRE_VIRTUAL,
+  });
+  await comPrazo(casca.desk.openSession(TOKEN_LEGADO_LIVRE), 3000, 'abertura da legada somente leitura');
+  await assert.rejects(
+    () => comPrazo(casca.desk.openSession(CAMINHO_F_INVALIDO), 3000, 'alvo inexistente'),
+    /Conversa não encontrada/,
+  );
+  const carga = await comPrazo(casca.desk.connect(), 3000, 'connect mantém a legada');
+  assert.equal(carga.session, TOKEN_LEGADO_LIVRE);
+  assert.deepEqual(textosDe(carga.messages), ['Dúvida solta']);
+  await assert.rejects(
+    () => comPrazo(casca.desk.prompt({text: 'não deve enviar na legada'}), 3000, 'prompt recusado na legada'),
+    /somente leitura/i,
+  );
 });
