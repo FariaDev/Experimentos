@@ -28,7 +28,7 @@ import {mensagemTutor} from './tutor-fake.mjs';
  * @property {(caminho: string) => Promise<{tamanho: number, mtime_ms: number, eh_arquivo: boolean} | null>} [estatisticaSimples]
  * @property {(resultado: any) => Promise<any>} [recarregarAposRestaurar]
  * @property {(run: () => Promise<any>) => Promise<any>} [withRestore]
- * @property {() => void} [invalidarConnect]
+ * @property {(motivo?: string) => void} [invalidarConnect]
  * @property {(resultado: any) => Promise<any>} [adotarMaterial]
  * @property {(area: string, level: string, mensagem: string) => void} [registrarLogFiel]
  */
@@ -325,7 +325,7 @@ export function criarBackupShim(deps) {
       const {resultado, dados} = await withRestore(async () => {
         /* Fiel `study-backup-host.cjs:42-43`: `stop()` antes de aplicar o
            restauro; todas as guardas (plano, confirmação, ocioso) já passaram. */
-        invalidarConnect();
+        invalidarConnect('restauração de backup');
         const aplicado = await invoke('casca_copia_aplicar', {
           runtime,
           planId: String(planId),

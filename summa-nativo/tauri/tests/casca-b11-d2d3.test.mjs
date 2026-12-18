@@ -489,6 +489,20 @@ test('logs 1.5.3 promoção: rollback que falha ao restaurar o diário grava fre
   ]);
 });
 
+test('logs 1.5.3 promoção: rollback que falha ao desfazer o disco grava free/info (free-promotion-host.cjs:151)', async () => {
+  const cena = montarD2D3({
+    sobrescreverDeps: {
+      commitPromocao: async () => { throw new Error('rename falhou'); },
+      desfazerPromocaoDisco: async () => { throw new Error('disco travou'); },
+    },
+  });
+  await cena.materiais.salvarMaterial({title: 'Aula', markdown: MD_AULA});
+  await assert.rejects(cena.materiais.promover('Física Nova'), /rename falhou/);
+  assert.deepEqual(cena.disco.logs, [
+    {area: 'free', level: 'info', msg: 'rollback da promoção falhou: disco travou'},
+  ]);
+});
+
 test('logs 1.5.3 promoção: promoção bem-sucedida não grava linhas de falha do diário', async () => {
   const cena = montarD2D3();
   await cena.materiais.salvarMaterial({title: 'Aula', markdown: MD_AULA});

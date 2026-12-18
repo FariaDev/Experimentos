@@ -7,7 +7,7 @@
 import {providerView} from './src/opencode-providers-state.mjs';
 import {describeReceived as descreverRecebidoFiel} from './src/error-detail.mjs';
 import {converterHistoricoTutor, historicoVisivelDoPayload, idDoFioDeMensagem, lerHistoricoVisivelTutor, mensagemTutor, rotuloDataHoraTutor, tituloSessaoServidorTutor} from './tutor-fake.mjs';
-import {MSG_COMPACTACAO_INCONFIRMADA, MSG_COMPACTACAO_OCUPADA, MSG_COMPACTACAO_RECUSADA, classificarRespostaHttp} from './tutor-falhas.mjs';
+import {MSG_COMPACTACAO_INCONFIRMADA, MSG_COMPACTACAO_OCUPADA, MSG_COMPACTACAO_RECUSADA, classificarRespostaHttp, textoLogTutorPtBr} from './tutor-falhas.mjs';
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
 import {markTutorPrompt, visibleHistory} from './src/agents/tutor-prompt-text.mjs';
 import {admitirSessaoDaResposta, comporPromptTutor, garantirMcpMesaNaPasta, mensagemFalhaMcp, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
@@ -785,6 +785,7 @@ export function criarMetodosTutor(deps) {
   const {tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
     lerCatalogoTutor, selecaoCorrenteTutor, definirSelecaoTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
     tradutorTutor, emitirParaRenderer, invoke} = deps;
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
   const agora = typeof deps.agora === 'function' ? deps.agora : () => Date.now();
   /* Envios em voo (prompt e refazer): `_sending`/`_retrying` do serviço fiel
      (`service.cjs:280,399-406,435`) contam em `health.isRunning` e bloqueiam
@@ -799,11 +800,16 @@ export function criarMetodosTutor(deps) {
   /** @type {Promise<any> | null} */
   let connectEmVoo = null;
   let connectSeq = 0;
+  /** Motivo da última invalidação (o `reason` do stopBridge fiel). */
+  let ultimoMotivoInvalidacao = '';
   const erroConnectCancelado = () => Error(mensagemTutor('tutor.error.cancelled'));
   /* Zera a vaga global e avança a geração (fiel `stopBridge`/`parkBridge`,
-     `tutor-bridge-host.cjs:106,137`); só é chamada depois das guardas e
+     `tutor-bridge-host.cjs:105-106,137`); só é chamada depois das guardas e
      validações de cada navegação, antes da primeira mudança de estado. */
-  const invalidarConnect = () => {
+  const invalidarConnect = (/** @type {string} */ motivo = 'motivo não informado') => {
+    ultimoMotivoInvalidacao = motivo;
+    /* tutor-bridge-host.cjs:105: toda parada da ponte vai ao log fiel. */
+    try { registrarLogFiel('tutor', 'info', `Ponte do tutor parada: ${motivo}`); } catch { /* o log não pode impedir a parada */ }
     connectSeq += 1;
     connectEmVoo = null;
     if (typeof deps.aoPararPonte === 'function') deps.aoPararPonte();
@@ -1267,24 +1273,42 @@ export function criarMetodosTutor(deps) {
       }
       if (!connectEmVoo) {
         const seq = connectSeq;
+        const cursoInicial = String(deps.cursoDoPrompt?.() || sessoes.cursoAtualId() || '');
+        const sessaoInicial = sessoes.caminhoAtualDoCurso(cursoInicial);
         const exigirAtual = () => { if (seq !== connectSeq) throw erroConnectCancelado(); };
         const voo = (async () => {
-          registrarReal('connect', 'sessão, modelos e medidor pelo OpenCode local');
-          await turnoPrincipal.aguardar();
-          await garantirTutor();
-          exigirAtual();
-          registrarReal('onEvent', 'ouvintes do turno sobre o SSE do OpenCode');
-          const carga = await cargaDaSessao(seq);
-          exigirAtual();
-          /* `pi-connect` fiel (`tutor-session-ipc.cjs:62-65`): o `get_messages`
-             do lateral é acionado no connect do tutor, com a condição/erro de
-             `service.cjs:294-295`; a leitura do lateral não toca o motor
-             (`sidechat-manager.cjs:499-503`). */
-          if (typeof deps.sincronizarHistoricoLateral === 'function') {
-            await deps.sincronizarHistoricoLateral();
+          try {
+            registrarReal('connect', 'sessão, modelos e medidor pelo OpenCode local');
+            await turnoPrincipal.aguardar();
+            await garantirTutor();
+            exigirAtual();
+            registrarReal('onEvent', 'ouvintes do turno sobre o SSE do OpenCode');
+            const carga = await cargaDaSessao(seq);
+            exigirAtual();
+            /* `pi-connect` fiel (`tutor-session-ipc.cjs:62-65`): o `get_messages`
+               do lateral é acionado no connect do tutor, com a condição/erro de
+               `service.cjs:294-295`; a leitura do lateral não toca o motor
+               (`sidechat-manager.cjs:499-503`). */
+            if (typeof deps.sincronizarHistoricoLateral === 'function') {
+              await deps.sincronizarHistoricoLateral();
+            }
+            exigirAtual();
+            return carga;
+          } catch (erro) {
+            /* tutor-session-ipc.cjs:98: toda falha/cancelamento do connect vai
+               ao log fiel em `desk`, com o erro traduzido pelo logText. */
+            const cancelado = seq !== connectSeq;
+            const why = cancelado && ultimoMotivoInvalidacao === 'pessoa cancelou a chamada ao tutor'
+              ? 'pessoa cancelou'
+              : (sessoes.caminhoAtualDoCurso(cursoInicial) !== sessaoInicial ? 'sessão mudou durante a subida' : '');
+            const detalhe = textoLogTutorPtBr(erro && /** @type {any} */ (erro).message || erro);
+            try {
+              registrarLogFiel('desk', 'info', why
+                ? `Chamada ao tutor descartada: ${why} (${detalhe}).`
+                : `Chamada ao tutor falhou: ${detalhe}`);
+            } catch { /* o log não pode falhar o tratador de erro */ }
+            throw erro;
           }
-          exigirAtual();
-          return carga;
         })().finally(() => { if (connectEmVoo === voo) connectEmVoo = null; });
         connectEmVoo = voo;
       }
@@ -1299,7 +1323,10 @@ export function criarMetodosTutor(deps) {
         registrarReal('connectCancel', 'sem subida em voo para cancelar no fake B.3');
         return false;
       }
-      invalidarConnect();
+      /* tutor-session-ipc.cjs:106: cancela a tentativa em voo antes do
+         stopBridge fiel (que grava a linha `tutor`). */
+      try { registrarLogFiel('desk', 'info', 'Chamada ao tutor cancelada pela pessoa.'); } catch { /* o log não pode falhar o tratador de erro */ }
+      invalidarConnect('pessoa cancelou a chamada ao tutor');
       registrarReal('connectCancel', 'Chamada ao tutor cancelada pela pessoa.');
       return true;
     },
@@ -1589,7 +1616,7 @@ export function criarMetodosTutor(deps) {
       }
       /* Fiel `new-session` (`session-library-host.cjs:102-119`): validações
          acima; `persist(); stopBridge(...)` só então, antes de mudar a sessão. */
-      invalidarConnect();
+      invalidarConnect('nova conversa');
       limparEscopoLegado();
       const caminhoAnterior = sessoes.caminhoAtualDoCurso(curso);
       /** @type {Record<string, any>} */
@@ -1665,7 +1692,7 @@ export function criarMetodosTutor(deps) {
       if (!registro) throw Error(`Descritor de sessão inválido: ${nomeDoCaminhoConversa(caminho)}`);
       /* Fiel `open-session` (`session-library-host.cjs:82-90`): valida alvo,
          existência e descritor; `stopBridge` só depois, antes de mudar a sessão. */
-      invalidarConnect();
+      invalidarConnect('abrir conversa da matéria');
       limparEscopoLegado();
       const id = String(registro.id || uuidDoCaminhoConversa(caminho));
       const pasta = await pastaDaConversa(invoke, id);
@@ -2114,10 +2141,10 @@ export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, r
  * @returns {() => Promise<{relinked: boolean, busy?: boolean}>}
  */
 export function criarReligadorPonteTutor(deps) {
-  return async () => {
+  return async (/** @type {string} */ motivo = 'religar o tutor') => {
     if (!deps.ponteSubida()) return {relinked: false};
     if (deps.tutorOcupado()) return {relinked: false, busy: true};
-    if (typeof deps.invalidarConnect === 'function') deps.invalidarConnect();
+    if (typeof deps.invalidarConnect === 'function') deps.invalidarConnect(motivo);
     await deps.gravarEstado();
     await deps.pararPonte();
     return {relinked: true};

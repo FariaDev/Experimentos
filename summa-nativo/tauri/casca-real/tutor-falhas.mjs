@@ -314,3 +314,93 @@ export function mensagemRecusaConta(modelo) {
   const rotulo = ROTULO_PROVEDOR_TUTOR[/** @type {keyof typeof ROTULO_PROVEDOR_TUTOR} */ (provedor)];
   return marcaCatalogo('opencode.event.providerAuth', {provider: rotulo ? marcaCatalogo(rotulo) : provedor});
 }
+
+/* Textos em pt-BR do catálogo fiel (`desk/src/locales/pt-BR.json`) usados
+   pelo `logText` da 1.5.3 nas linhas de log do tutor: `languageHost.logText`
+   traduz a mensagem marcada antes de gravar no desk.log (o log é sempre em
+   português, independente do idioma da UI). */
+const CATALOGO_LOG_PT_BR = {
+  'tutor.error.cancelled': 'Chamada ao tutor cancelada.',
+  'tutor.reason.exit': 'Fechou sozinho antes de responder. Chame de novo; se repetir, veja o log.',
+  'tutor.error.legacyReadOnly': 'Esta sessão antiga abre só para leitura. Abra uma sessão nova para continuar.',
+  'err.opencode.badSession': 'Esta conversa não pôde ser aberta. Comece uma conversa nova.',
+  'err.opencode.notConnected': 'O OpenCode ainda não está conectado.',
+  'err.opencode.wrongCourse': 'Esta sessão não é desta matéria.',
+  'err.opencode.startExit': 'O programa do tutor parou antes de ficar pronto. Tente de novo; se continuar, confira a instalação em Configurações → Pastas e programas.',
+  'err.opencode.unreachable': 'Não deu para falar com o programa do tutor agora. Pode ter chegado; nada será reenviado sozinho.',
+  'err.opencode.recordMissing': 'O registro desta sessão está indisponível. O arquivo foi preservado; comece outra sessão.',
+  'err.opencode.notFound': 'O OpenCode não está instalado.',
+  'err.opencode.sessionRefused': 'Não deu para criar a conversa agora. Tente de novo mais tarde.',
+  'err.opencode.otherSession': 'Esta conversa é de outra sessão. Comece uma conversa nova.',
+  'err.opencode.notEncrypted': 'A chave não foi guardada com segurança. Salve de novo em Configurações → Pastas e programas.',
+  'err.opencode.badKey': 'A chave não pôde ser lida. Cole a chave de novo em Configurações → Pastas e programas.',
+  'err.opencode.keyUnreadable': 'A chave salva do OpenCode não pôde ser lida: o cofre do sistema recusou o acesso ou está indisponível. Remova a chave e salve de novo em Configurações → Pastas e programas.',
+  'err.opencode.modelRefused': 'O OpenCode recusou o modelo {model}. Escolha outro modelo e tente de novo.',
+  'err.sidechat.busy': 'Pare a resposta do chat lateral antes desta operação.',
+  'opencode.svc.busy': 'O OpenCode já está respondendo a outra mensagem.',
+  'opencode.compacted': 'A sessão foi resumida para caber no contexto.',
+  'opencode.permission.refused': 'O OpenCode pediu uma permissão inesperada; a chamada foi recusada.',
+  'opencode.controls.savedUnavailableRetry': 'Modelo indisponível; troquei para o padrão. Envie de novo.',
+  'opencode.controls.savedUnavailablePick': 'Modelo indisponível; escolha outro.',
+  'opencode.mcp.failed': 'As ferramentas da Summa não entraram nesta sessão (PDF, GeoGebra, atividades): {reason:key}. Abra a sessão de novo para tentar.',
+  'opencode.mcp.failed.http': 'As ferramentas da Summa não entraram nesta sessão (PDF, GeoGebra, atividades): o servidor recusou o registro (HTTP {status}). Abra a sessão de novo para tentar.',
+  'opencode.mcp.reason.noAnswer': 'o servidor não respondeu',
+  'opencode.mcp.reason.refused': 'o servidor recusou',
+  'opencode.mcp.reason.timeout': 'o servidor não respondeu a tempo',
+};
+
+/** @param {string} body @returns {string[]} */
+function dividirMensagemEscapada(body) {
+  /** @type {string[]} */
+  const partes = [];
+  let parte = '';
+  for (let i = 0; i < body.length; i += 1) {
+    const char = body[i];
+    if (char === '\uE002') {
+      const next = body[i + 1];
+      if (next === '\uE000' || next === '\uE001' || next === '\uE002') {
+        parte += next;
+        i += 1;
+      } else parte += char;
+      continue;
+    }
+    if (char === '\uE001') {
+      partes.push(parte);
+      parte = '';
+      continue;
+    }
+    parte += char;
+  }
+  partes.push(parte);
+  return partes;
+}
+
+/** @param {string} encoded @returns {string} */
+function traduzirMensagemMarcada(encoded) {
+  const [chave, ...pares] = dividirMensagemEscapada(encoded.slice(1));
+  const frase = CATALOGO_LOG_PT_BR[/** @type {keyof typeof CATALOGO_LOG_PT_BR} */ (chave)];
+  if (frase === undefined) return chave;
+  /** @type {Record<string, string>} */
+  const args = {};
+  for (let i = 0; i + 1 < pares.length; i += 2) args[pares[i]] = pares[i + 1];
+  return frase.replace(/\{(\w+)(?::(number|key))?\}/g, (todo, nome, tipo = '') => {
+    if (!(nome in args)) return todo;
+    const valor = args[nome];
+    if (valor.startsWith('\uE000')) return traduzirMensagemMarcada(valor);
+    if (tipo === 'key') return CATALOGO_LOG_PT_BR[/** @type {keyof typeof CATALOGO_LOG_PT_BR} */ (valor)] ?? valor;
+    return valor;
+  });
+}
+
+/**
+ * O `logText` fiel (`language-host.cjs:75`; i18n em pt-BR): mensagem marcada
+ * vira a frase do catálogo pt-BR; texto comum passa como veio. Usado nas
+ * linhas do desk.log que herdam o texto de erro do tutor.
+ * @param {unknown} raw
+ * @returns {string}
+ */
+export function textoLogTutorPtBr(raw) {
+  const texto = String(raw ?? '');
+  if (!texto.startsWith('\uE000')) return texto;
+  return traduzirMensagemMarcada(texto);
+}

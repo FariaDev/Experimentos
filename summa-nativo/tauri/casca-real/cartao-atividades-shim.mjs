@@ -420,6 +420,11 @@ ${abreScript}${escaparScriptInline(spec.js)}${fechaScript}
 function criarMetodosCartaoAtividades(deps) {
   /* Guarda de navegação/mutação fiéis injetadas pelo shim-boot (a loja
      `livre-metodos`): fakes antigos sem elas seguem como antes. */
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
+  /** `flattenMessageText` fiel (`src/i18n.mjs:143`): tira as marcas privadas
+   *  e troca o separador por espaço, para a linha de log em texto comum. */
+  const achatarTextoMensagem = (/** @type {unknown} */ valor) => String(valor ?? '')
+    .replaceAll('\uE000', '').replaceAll('\uE002', '').replaceAll('\uE001', ' ');
   const emNavegacao = typeof deps.emNavegacao === 'function' ? deps.emNavegacao : () => false;
   const emEncerramento = typeof deps.emEncerramento === 'function' ? deps.emEncerramento : () => false;
   const sessaoMudou = () => emNavegacao() === true || emEncerramento() === true;
@@ -1864,6 +1869,9 @@ function criarMetodosCartaoAtividades(deps) {
     card.sendError = String(erro);
     await substituirCartao(sessao, todos, cards, card);
     const publico = cartaoPublico(card);
+    /* card-session.cjs:174: o envio recusado vai ao log fiel em `card`, com o
+       erro achatado (nunca o fio cru marcado). */
+    registrarLogFiel('card', 'info', `envio do cartão ${id} recusado: ${achatarTextoMensagem(erro)}`);
     emitirCartao({type: 'failed', conversationId: sessao, card: publico, retryable: comprovada, error: erro});
     return {ok: false, card: publico, retryable: comprovada, error: erro};
   }

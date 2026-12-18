@@ -496,7 +496,11 @@ function criarMateriaisLivres(sessoes, deps) {
       /* free-promotion-host.cjs:150: o rollback do diário que falha vai ao log fiel. */
       registrarLogFiel('free', 'info', `rollback da promoção falhou: ${mensagemDeErro(erro)}`);
     }
-    try { await deps.desfazerPromocaoDisco(alvo.plano); } catch { /* não apaga o que divergiu */ }
+    try { await deps.desfazerPromocaoDisco(alvo.plano); }
+    catch (erro) {
+      /* free-promotion-host.cjs:151: o rollback do store que falha vai ao log fiel. */
+      registrarLogFiel('free', 'info', `rollback da promoção falhou: ${mensagemDeErro(erro)}`);
+    }
     let limpou = false;
     try {
       const atual = sessoes.buscar(alvo.sessaoId);
@@ -616,7 +620,12 @@ function criarMateriaisLivres(sessoes, deps) {
         deps.registrarReal('livre.promover', `${nome} -> ${plano.folderPath}`);
         return {created: true, course: {id: cursoId, name: nome}, data: await deps.dadosCorrentes()};
       } catch (erro) {
-        if (!comprometida) await desfazerPromocao({token, plano, sessaoId: registro.id}).catch(() => {});
+        if (!comprometida) {
+          await desfazerPromocao({token, plano, sessaoId: registro.id}).catch((erroRollback) => {
+            /* free-promotion-host.cjs:151: falha inesperada do rollback também vai ao log fiel. */
+            registrarLogFiel('free', 'info', `rollback da promoção falhou: ${mensagemDeErro(erroRollback)}`);
+          });
+        }
         throw erro;
       }
     });
