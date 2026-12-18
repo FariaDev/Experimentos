@@ -30,6 +30,7 @@ const MODULOS_EMBUTIDOS = [
   'backup-shim.mjs',
   'src/opencode-providers-state.mjs',
   'src/study/study-plan.mjs',
+  'src/error-detail.mjs',
   'tutor-falhas.mjs',
   'src/agents/tutor-prompt-text.mjs',
   'tutor-fake.mjs',
@@ -170,14 +171,23 @@ function moduloEmEscopo({relativo, nomes, cores = {}, preludios = []}) {
   return `const {${nomes.join(', ')}} = (() => {\n${blocos.join('\n')}\nreturn {${nomes.join(', ')}};\n})();\n`;
 }
 
+/* `error-detail.mjs` compartilha o nome `describeReceived` com o
+   `backup-regras.mjs` embutido (semânticas diferentes): o módulo fiel vai
+   num escopo isolado e expõe a versão dele como `descreverRecebidoFiel`.
+   @param {string} relativo @returns {string} */
+function corpoEmbutivelIsolado(relativo) {
+  if (relativo !== 'src/error-detail.mjs') return corpoEmbutivel(relativo);
+  return `const {describeReceived: descreverRecebidoFiel} = (() => {\n${corpoEmbutivel(relativo)}\nreturn {describeReceived};\n})();`;
+}
+
 const prefixos = [
-  ...MODULOS_EMBUTIDOS.map((relativo) => corpoEmbutivel(relativo)),
+  ...MODULOS_EMBUTIDOS.map(corpoEmbutivelIsolado),
   ...MODULOS_EM_ESCOPO.map(moduloEmEscopo),
 ];
 
 const corpo = lerNormalizado(fonte)
   .replace(/^\/\/ @ts-check\n/, '')
-  .replace(/^import \{[^}]*\} from '\.\/(backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|modelos-rolagem-shim|tutor-fake|tutor-falhas|ggb-cache|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|erro-detalhe|provedores-shim|livros-shim|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-materiais|xopp-shim|estado-shim|sidechat-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|material-previa-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim|line-height-normal-gerado|tutor-mcp-shim|loja-tutor|loja-conversa|loja-sessoes|turno-principal)\.mjs';\n/gm, '')
+  .replace(/^import \{[^}]*\} from '\.\/(backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|modelos-rolagem-shim|tutor-fake|tutor-falhas|ggb-cache|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|erro-detalhe|provedores-shim|livros-shim|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-materiais|xopp-shim|estado-shim|sidechat-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|material-previa-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim|line-height-normal-gerado|tutor-mcp-shim|loja-tutor|fila-conversa|loja-conversa|loja-sessoes|turno-principal)\.mjs';\n/gm, '')
   .replace(/^import \{[^}]*\} from '\.\/src\/(opencode-providers-state|study\/study-plan|study\/quadro\/quadro-state|materials\/model)\.mjs';\n/gm, '')
   .replace(
     "import {invoke} from '@tauri-apps/api/core';",
