@@ -15,6 +15,7 @@ import {INSTANTE_CONGELADO_MS} from '../scripts/semente-estado-travado.mjs';
 import {ConversasNativasFake} from '../testes-fakes/fake-conversas.mjs';
 import {criarEstadoLojaFiel} from './ajuda-estado-loja.mjs';
 import {tratarComandoLateral} from './ajuda-loja-lateral.mjs';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 import {normalizarSpecAtividade, sha256HexTexto} from '../casca-real/cartao-atividades-shim.mjs';
 
 const RAIZ = '/memoria-relogio-prova-telas';
@@ -59,7 +60,8 @@ async function subirCasca({sufixo, relogioProvaMs = null, estadoInicial = null, 
   if (plantar) plantar(conversas);
   const estadoFake = criarEstadoLojaFielSeguro(estadoInicial);
   const estudo = new Map();
-  if (atividades) estudo.set('activities.json', JSON.stringify(atividades));
+  const lojaAtividades = criarLojaAtividadesFake({runtime: RAIZ});
+  if (atividades) lojaAtividades.semearPlano(atividades);
   const documentos = new Map();
   const ggbGuardados = new Map();
   const chamadas = [];
@@ -159,6 +161,7 @@ async function subirCasca({sufixo, relogioProvaMs = null, estadoInicial = null, 
       ggbGuardados.set(String(args.chave || ''), JSON.parse(JSON.stringify(args.itens || [])));
       return null;
     }
+    if (comando.startsWith('casca_atividade_loja_')) return lojaAtividades.invoke(comando, args);
     if (comando === 'casca_atividade_doc_gravar') {
       documentos.set(`${args.id}-v${args.versao}`, args.html);
       return null;
@@ -173,7 +176,7 @@ async function subirCasca({sufixo, relogioProvaMs = null, estadoInicial = null, 
   globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
   globalThis.__TAURI_INTERNALS__ = {invoke: invokeBase};
   await import(`../casca-real/shim-boot.mjs?relogio-prova-telas-${sufixo}`);
-  return {desk: globalThis.window.desk, estadoFake, conversas, estudo, documentos, ggbGuardados, chamadas, servidor: servidorSessoes};
+  return {desk: globalThis.window.desk, estadoFake, conversas, estudo, lojaAtividades, documentos, ggbGuardados, chamadas, servidor: servidorSessoes};
 }
 
 /** `criarEstadoLojaFiel` com nome legível para o helper acima. */
@@ -321,7 +324,7 @@ function specPecaQuadro() {
 
 function atividadesComPeca() {
   const spec = normalizarSpecAtividade(specPecaQuadro());
-  const hash = sha256HexTexto(JSON.stringify(spec)).slice(0, 32);
+  const hash = `sha256:${sha256HexTexto(JSON.stringify(spec))}`;
   const id = 'act-relogio1';
   return {
     store: {
@@ -346,10 +349,9 @@ async function abrirQuadroComRelogio(relogioProvaMs, sufixo) {
   });
   await amb.desk.init();
   const faixa = await medirReal(() => amb.desk.quadroOpenFromCourse(id, {values: {passo: 9, entradas: {}}, attempt: null}));
-  const loja = JSON.parse(String(amb.estudo.get('activities.json') || '{}'));
-  const copia = loja.items.find((/** @type {any} */ item) => item.toolCallId === `quadro-open:${id}`);
+  const copia = amb.lojaAtividades.todosItens().find((/** @type {any} */ item) => item.toolCallId === `quadro-open:${id}`);
   assert.ok(copia, 'a cópia da peça foi publicada na Livre');
-  const estadoCopia = loja.states[`${copia.id}@${copia.version}@${copia.hash}`];
+  const estadoCopia = amb.lojaAtividades.estadoItens(copia.conversationId)[`${copia.id}@${copia.version}@${copia.hash}`];
   assert.ok(estadoCopia, 'o estado pendente foi gravado na cópia');
   return {copia, estadoCopia, faixa};
 }
