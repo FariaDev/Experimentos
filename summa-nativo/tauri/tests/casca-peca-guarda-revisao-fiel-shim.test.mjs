@@ -10,6 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 
 const PECA_BASE = {
   kit: 'roteiro', titulo: 'Busca linear', arquivo: 'busca.js', linguagem: 'JavaScript',
@@ -34,7 +35,7 @@ const medidorFalso = {
   altura: 400,
   async medir() {
     return {
-      previaId: 'prv-fake-shim', height: this.altura,
+      previaId: 'prv-fakeshim12', height: this.altura,
       errors: this.consoleMessages.filter((m) => m.level === 'error').map((m) => m.text),
       consoleMessages: this.consoleMessages,
     };
@@ -49,6 +50,7 @@ test('shim-boot: prévia em previa:…, identidade MCP pelo SSE e revisão de pe
   let estadoJson = JSON.stringify(estadoCurso());
   let configAtual = {courses: [{id: 'curso-b1', name: 'Básico', path: '/sintetico/b1'}]};
   const estudo = new Map();
+  const lojaAtividades = criarLojaAtividadesFake();
   const documentos = new Map();
   const respostas = new Map();
   /** @type {Map<string, (evento: any) => void>} */
@@ -86,6 +88,7 @@ test('shim-boot: prévia em previa:…, identidade MCP pelo SSE e revisão de pe
       if (comando === 'casca_estudo_ler') return estudo.get(args.nome) ?? null;
       if (comando === 'casca_estudo_gravar') { estudo.set(args.nome, args.texto); return null; }
       if (comando === 'casca_atividade_doc_gravar') { documentos.set(`${args.id}-v${args.versao}`, args.html); return null; }
+      if (comando && comando.startsWith('casca_atividade_loja_')) return lojaAtividades.invoke(comando, args);
       if (comando === 'casca_mesa_responder') { respostas.set(args.id, args.resultado); return null; }
       if (comando === 'casca_tutor_http') return {status: 200, payload: []};
       if (comando === 'casca_lado_prova') return '';
@@ -120,18 +123,19 @@ test('shim-boot: prévia em previa:…, identidade MCP pelo SSE e revisão de pe
     escutar({payload: quadro});
     await new Promise((resolver) => setTimeout(resolver, 5));
   }
-  const loja = () => JSON.parse(String(estudo.get('activities.json') || '{}'));
+  const itensLoja = () => lojaAtividades.todosItens();
+  const estadosLoja = (item) => lojaAtividades.estadoItens(item.conversationId);
 
   medidorFalso.consoleMessages = [];
   const previa = await despachar({id: 'pedido-previa-guarda', kind: 'activity-preview', spec: {...SPEC_COMUM}});
   assert.ok(previa.activity && previa.activity.id, 'prévia limpa publica na chamada');
-  const itemPrevia = loja().items.find((/** @type {any} */ n) => n.id === previa.activity.id);
-  assert.equal(itemPrevia.toolCallId, 'previa:prv-fake-shim', 'o id sintético da prévia vale como toolCallId');
+  const itemPrevia = itensLoja().find((/** @type {any} */ n) => n.id === previa.activity.id);
+  assert.equal(itemPrevia.toolCallId, 'previa:prv-fakeshim12', 'o id sintético da prévia vale como toolCallId');
 
   await sse({type: 'session.tool.called', data: {id: 'call-sse-1', name: 'mesa_criar_peca', input: PECA_BASE}});
   const peca1 = await despachar({id: 'pedido-peca-sse', kind: 'piece-publish', ...PECA_BASE, toolCallId: '', callRef: 'opencode-test'});
   assert.equal(peca1.published, true, `peça publicou: ${JSON.stringify(peca1)}`);
-  const item1 = loja().items.find((/** @type {any} */ n) => n.id === peca1.id);
+  const item1 = itensLoja().find((/** @type {any} */ n) => n.id === peca1.id);
   assert.equal(item1.toolCallId, 'call-sse-1', 'o id do session.tool.called é reivindicado pelo hash dos argumentos');
   assert.equal(item1.pieceCallId, 'call-sse-1');
 
@@ -148,14 +152,16 @@ test('shim-boot: prévia em previa:…, identidade MCP pelo SSE e revisão de pe
   assert.equal(revisada.published, true, `revisão publicou: ${JSON.stringify(revisada)}`);
   assert.equal(revisada.id, item1.id, 'pecaId revisa o mesmo item');
   assert.equal(revisada.version, 2);
-  const itens = loja().items.filter((/** @type {any} */ n) => n.id === item1.id);
+  const itens = itensLoja().filter((/** @type {any} */ n) => n.id === item1.id);
   assert.equal(itens.length, 2, 'a versão anterior fica preservada');
   const item2 = itens.find((/** @type {any} */ n) => n.version === 2);
   assert.equal(item2.pieceCallId, 'call-sse-1', 'pieceCallId é carregado da versão anterior');
-  assert.equal(item2.spec.peca.titulo, 'Busca revisada');
-  assert.deepEqual(loja().states[`${item2.id}@2@${item2.hash}`],
-    {values: {passo: 1, entradas: {alvo: '9'}}, updatedAt: loja().states[`${item1.id}@1@${item1.hash}`].updatedAt},
-    'estado revisado: passo limitado ao total de passos (2), entradas filtradas, sem attempt');
+  assert.equal(lojaAtividades.specDeItem(item2).peca.titulo, 'Busca revisada',
+    'spec revisado em docs/<id>-v2.json (activity-store.cjs:8,499)');
+  const estadosRevisao = estadosLoja(item2);
+  assert.deepEqual(estadosRevisao[`${item2.id}@2@${item2.hash}`],
+    {state: {values: {passo: 1, entradas: {alvo: '9'}}}, updatedAt: estadosRevisao[`${item1.id}@1@${item1.hash}`].updatedAt},
+    'estado revisado em state.json: {state,updatedAt} (activity-store.cjs:495-496,541-542,556)');
   assert.ok(documentos.has(`${item2.id}-v2`), 'documento da revisão foi gravado');
 
   const inexistente = await despachar({

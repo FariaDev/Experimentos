@@ -11,12 +11,15 @@
    - `switchCourse` saindo da Livre: `boot-ipc-host.mts:93` → `persist()`. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 
 const ID_LIVRE = 'mesa-free';
 const RAIZ_S1 = '/sintetico/free/s1/materials';
 const DESENHO_S1 = 'UzFBQQ==';
 const DESENHO_NOVO = 'Tk9WTw==';
-const TABS_ESPERADAS = ['m_antigo1', 'm_antigo2', 'act-recem', 'act-nova', 'act-velha'];
+/* Ordem fiel: `store.list` ordena createdAt decrescente (`activity-store.cjs:430-433`)
+   e `restoreFreeQuadro` inverte (`free-session-host.cjs:99-100`). */
+const TABS_ESPERADAS = ['m_antigo1', 'm_antigo2', 'act-nova', 'act-velha', 'act-recem'];
 
 function materialLivre(/** @type {string} */ id, /** @type {string} */ nome, /** @type {string} */ sha) {
   return {
@@ -104,7 +107,9 @@ function estadoLivreComTresLeitores(/** @type {boolean} */ comSegunda = false) {
  */
 async function subirCasca({sufixo, estadoInicial}) {
   let estadoJson = JSON.stringify(estadoInicial);
-  const estudio = new Map([['activities.json', JSON.stringify(atividadesLivre())]]);
+  const estudio = new Map();
+  const lojaAtividades = criarLojaAtividadesFake();
+  lojaAtividades.semearPlano(atividadesLivre());
   const existentes = new Set([`${RAIZ_S1}/antigo1.pdf`, `${RAIZ_S1}/antigo2.pdf`]);
   globalThis.window = globalThis;
   globalThis.location = new URL('http://tauri.localhost/?lang=pt-BR');
@@ -128,6 +133,7 @@ async function subirCasca({sufixo, estadoInicial}) {
       if (comando === 'casca_retomada_ler') return null;
       if (comando === 'casca_estudo_ler') return estudio.get(args.nome) ?? null;
       if (comando === 'casca_estudo_gravar') { estudio.set(args.nome, args.texto); return null; }
+      if (comando && comando.startsWith('casca_atividade_loja_')) return lojaAtividades.invoke(comando, args);
       if (comando === 'casca_caminho_real') return args.caminho;
       if (comando === 'casca_xopp_canonico') return null;
       if (comando === 'casca_listar_pdfs') return [];
@@ -143,9 +149,7 @@ async function subirCasca({sufixo, estadoInicial}) {
     desk,
     estadoAtual: () => JSON.parse(estadoJson),
     adicionarAtividade() {
-      const store = JSON.parse(estudio.get('activities.json') || '{}');
-      store.items.push(ATIVIDADE_NOVA);
-      estudio.set('activities.json', JSON.stringify(store));
+      lojaAtividades.adicionarItem('free-session:s1', ATIVIDADE_NOVA);
     },
   };
 }

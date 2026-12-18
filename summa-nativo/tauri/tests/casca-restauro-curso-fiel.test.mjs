@@ -17,6 +17,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ConversasNativasFake} from '../testes-fakes/fake-conversas.mjs';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 
 const CURSO = {id: 'curso-restauro', name: 'Matéria sintética restaurada', path: '/sintetico/restaurada'};
 const PLANO_TOPO = {
@@ -32,6 +33,8 @@ const PLANO_TOPO = {
  */
 async function subirCascaDeRestauro({sufixo, estadoDoBackup, cursos = [CURSO], existentes = [], atividades = {}, conversas = new ConversasNativasFake('/sintetico')}) {
   let estadoJson = JSON.stringify({courseId: cursos[0]?.id || 'mesa-free', draft: 'Antes do restauro'});
+  const lojaAtividades = criarLojaAtividadesFake();
+  if (atividades['activities.json']) lojaAtividades.semearPlano(JSON.parse(atividades['activities.json']));
   /** @type {Array<Record<string, any>>} */
   const gravacoes = [];
   const existentesSet = new Set(existentes);
@@ -65,6 +68,7 @@ async function subirCascaDeRestauro({sufixo, estadoDoBackup, cursos = [CURSO], e
         return args.nome && atividades[args.nome] != null ? atividades[args.nome] : null;
       }
       if (comando === 'casca_estudo_gravar') return null;
+      if (comando && comando.startsWith('casca_atividade_loja_')) return lojaAtividades.invoke(comando, args);
       if (comando === 'casca_caminho_real') return args.caminho;
       if (comando === 'casca_xopp_canonico') return null;
       if (comando === 'casca_stat_simples') {

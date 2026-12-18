@@ -18,6 +18,7 @@ import assert from 'node:assert/strict';
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarMetodosCartaoAtividades, sha256HexTexto} from '../casca-real/cartao-atividades-shim.mjs';
 import {criarMetodosPeca} from '../casca-real/peca-shim.mjs';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 
 const NAO_PUBLICADA = 'A sessão mudou; a atividade não foi publicada.';
 const MUDOU_DURANTE = 'A sessão mudou durante a publicação.';
@@ -36,6 +37,7 @@ function specDePeca(peca, extra = {}) {
 
 function criarMundo({idioma = 'pt-BR', deps = {}, aoGravar = null, registro = []} = {}) {
   const estudo = new Map();
+  const lojaAtividades = criarLojaAtividadesFake();
   const documentos = new Map();
   const eventos = [];
   const lingua = {atual: idioma};
@@ -68,6 +70,11 @@ function criarMundo({idioma = 'pt-BR', deps = {}, aoGravar = null, registro = []
       documentos.set(`${args.id}-v${args.versao}`, args.html);
       return null;
     }
+    if (comando && comando.startsWith('casca_atividade_loja_')) {
+      const resposta = lojaAtividades.invoke(comando, args);
+      if (comando === 'casca_atividade_loja_gravar_index' && typeof aoGravar === 'function') await aoGravar(args);
+      return resposta;
+    }
     return null;
   };
   const peca = criarMetodosPeca({idioma: () => lingua.atual});
@@ -86,11 +93,12 @@ function criarMundo({idioma = 'pt-BR', deps = {}, aoGravar = null, registro = []
   });
   cartao.assinarAtividade((carga) => eventos.push(carga));
   return {
-    cartao, estudo, documentos, eventos, registro, lingua, peca, mutex, relogio,
+    cartao, estudo, lojaAtividades, documentos, eventos, registro, lingua, peca, mutex, relogio,
     escopo: () => cartao.capturarEscopoAtividade(),
     navegar: (valor) => { emNav = valor; },
-    itens: () => JSON.parse(String(estudo.get('activities.json') || '{}')).items || [],
-    loja: () => JSON.parse(String(estudo.get('activities.json') || '{}')),
+    itens: () => lojaAtividades.itens('sess-1'),
+    estados: () => lojaAtividades.estadoItens('sess-1'),
+    specDe: (item) => lojaAtividades.specDeItem(item),
   };
 }
 
@@ -169,22 +177,29 @@ test('guard: callerMissing depois do escopo e antes da mutação/gravação, nos
 test('publishPreview sintetiza toolCallId previa:… e revisa o mesmo quadro por previaId/activityId', async () => {
   const mundo = criarMundo();
   const escopo = await mundo.escopo();
-  const primeiro = await mundo.cartao.metodos.activityPublishPreview({
-    scopeRef: escopo.scopeRef, previaId: 'previa-b7-1',
-    spec: {...SPEC_COMUM, previaId: 'previa-b7-1'},
-  });
+  /* A prévia nasce do caminho real da fiel: a medição lembra o rascunho em
+     memória no escopo da conversa (`desk/activity-preview-drafts.cjs:24-45,70-120`;
+     `desk/activity-preview.cjs:268` → `registrarPreviaMedida`). */
+  assert.equal(mundo.cartao.registrarPreviaMedida(escopo, 'prv-guardarev1', SPEC_COMUM), true);
+  const primeiro = await mundo.cartao.metodos.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: 'prv-guardarev1'});
   assert.equal(primeiro.version, 1);
-  assert.equal(primeiro.toolCallId, 'previa:previa-b7-1', 'o rascunho publica no id sintético da prévia (activity-host.cjs:147)');
+  assert.equal(primeiro.toolCallId, 'previa:prv-guardarev1', 'o rascunho publica no id sintético da prévia (activity-host.cjs:147)');
   assert.equal(mundo.itens().length, 1);
 
-  const porPrevia = await mundo.cartao.metodos.activityPublishPreview({
-    scopeRef: escopo.scopeRef, previaId: 'previa-b7-1',
-    spec: {...SPEC_COMUM, html: '<p>v2</p>', previaId: 'previa-b7-1'},
+  const porPrevia = await mundo.cartao.publicarAtividadeDaPonte({
+    scopeRef: escopo.scopeRef,
+    spec: {
+      title: 'Contador v2', objective: SPEC_COMUM.objective, alternativeMarkdown: SPEC_COMUM.alternativeMarkdown,
+      previaId: 'prv-guardarev1',
+    },
+    toolCallId: 'call-revisao-previa',
   });
   assert.equal(porPrevia.id, primeiro.id, 'previaId revisa o mesmo quadro');
   assert.equal(porPrevia.version, 2);
-  assert.equal(porPrevia.toolCallId, 'previa:previa-b7-1');
-  assert.equal(porPrevia.previaId, 'previa-b7-1');
+  assert.equal(porPrevia.toolCallId, 'previa:prv-guardarev1');
+  assert.equal(porPrevia.previaId, 'prv-guardarev1');
+  assert.equal(mundo.specDe(porPrevia).html, SPEC_COMUM.html,
+    'revisão por previaId mantém o conteúdo do rascunho e usa os textos da chamada (desk/activity-host.cjs:57-64,120-129; desk/activity-preview.cjs:315-322)');
 
   const porId = await mundo.cartao.publicarAtividadeDaPonte({
     scopeRef: escopo.scopeRef,
@@ -193,8 +208,8 @@ test('publishPreview sintetiza toolCallId previa:… e revisa o mesmo quadro por
   });
   assert.equal(porId.id, primeiro.id, 'activityId revisa o mesmo quadro');
   assert.equal(porId.version, 3);
-  assert.equal(porId.toolCallId, 'previa:previa-b7-1', 'pelo activityId o slot continua sendo o da prévia');
-  assert.equal(porId.previaId, 'previa-b7-1');
+  assert.equal(porId.toolCallId, 'previa:prv-guardarev1', 'pelo activityId o slot continua sendo o da prévia');
+  assert.equal(porId.previaId, 'prv-guardarev1');
   assert.equal(mundo.itens().filter((n) => n.id === primeiro.id).length, 3, 'uma versão por revisão, nunca um segundo quadro');
   assert.equal(mundo.documentos.has(`${primeiro.id}-v3`), true);
 
@@ -206,11 +221,10 @@ test('publishPreview sintetiza toolCallId previa:… e revisa o mesmo quadro por
 
   const en = criarMundo({idioma: 'en'});
   const escopoEn = await en.escopo();
-  const en1 = await en.cartao.metodos.activityPublishPreview({
-    scopeRef: escopoEn.scopeRef, previaId: 'previa-b7-1',
-    spec: {...SPEC_COMUM, previaId: 'previa-b7-1'},
-  });
-  assert.equal(en1.toolCallId, 'previa:previa-b7-1');
+  /* Mesmo caminho real da prévia em inglês (`desk/activity-preview-drafts.cjs:24-45,70-120`). */
+  assert.equal(en.cartao.registrarPreviaMedida(escopoEn, 'prv-guardarev1', SPEC_COMUM), true);
+  const en1 = await en.cartao.metodos.activityPublishPreview({scopeRef: escopoEn.scopeRef, previaId: 'prv-guardarev1'});
+  assert.equal(en1.toolCallId, 'previa:prv-guardarev1');
 });
 
 test('revisão grava item novo, documento novo e estado revisado (passo limitado e entradas filtradas)', async () => {
@@ -258,22 +272,22 @@ test('revisão grava item novo, documento novo e estado revisado (passo limitado
   assert.equal(itens.length, 2);
   assert.equal(itens[0].version, 1);
   assert.equal(itens[0].hash, primeiro.hash);
-  assert.equal(itens[0].spec.peca.titulo, 'Busca linear', 'a versão anterior fica intacta');
+  assert.equal(mundo.specDe(itens[0]).peca.titulo, 'Busca linear', 'a versão anterior fica intacta em docs/act-v1.json (activity-store.cjs:8,499)');
   const gravado = itens.find((n) => n.version === 2);
   assert.equal(gravado.id, primeiro.id);
   assert.notEqual(gravado.hash, primeiro.hash);
   assert.equal(gravado.toolCallId, 'piece-2');
   assert.equal(gravado.pieceCallId, 'piece-1');
-  assert.equal(gravado.spec.peca.titulo, 'Busca revisada');
-  assert.equal(gravado.spec.peca.entradas.removida, undefined, 'a peça nova não tem a entrada removida');
+  assert.equal(mundo.specDe(gravado).peca.titulo, 'Busca revisada');
+  assert.equal(mundo.specDe(gravado).peca.entradas.removida, undefined, 'a peça nova não tem a entrada removida');
 
-  const loja = mundo.loja();
-  assert.deepEqual(loja.states[`${primeiro.id}@1@${primeiro.hash}`].values,
+  const estados = mundo.estados();
+  assert.deepEqual(estados[`${primeiro.id}@1@${primeiro.hash}`].state.values,
     {passo: 5, entradas: {alvo: '5', removida: 'x'}}, 'o estado da versão anterior fica intacto');
-  assert.deepEqual(loja.states[`${segundo.id}@2@${gravado.hash}`],
-    {values: {passo: 1, entradas: {alvo: '5'}}, updatedAt: 200},
-    'estado revisado: passo limitado ao total-1, entradas filtradas, updatedAt anterior mantido');
-  assert.equal('attempt' in loja.states[`${segundo.id}@2@${gravado.hash}`], false, 'attempt não sobrevive à revisão');
+  assert.deepEqual(estados[`${segundo.id}@2@${gravado.hash}`],
+    {state: {values: {passo: 1, entradas: {alvo: '5'}}}, updatedAt: 200},
+    'estado revisado: passo limitado ao total-1, entradas filtradas, updatedAt anterior mantido (activity-store.cjs:492-496,541-542,556)');
+  assert.equal('attempt' in estados[`${segundo.id}@2@${gravado.hash}`].state, false, 'attempt não sobrevive à revisão');
 
   assert.ok(mundo.documentos.has(`${primeiro.id}-v1`));
   assert.ok(mundo.documentos.has(`${primeiro.id}-v2`), 'documento da versão nova é gravado');
@@ -359,7 +373,7 @@ test('recordPiece libera a mutação entre passes e relê o estado mexido pelo a
   assert.equal(segundo.version, 2);
   assert.deepEqual(entradasVistas, [{alvo: '5'}, {alvo: '6'}],
     'o segundo passe relê o estado e regrava o recordPiece com as entradas novas');
-  assert.deepEqual(mundo.loja().states[`${segundo.id}@2@${mundo.itens().find((n) => n.version === 2).hash}`].values,
+  assert.deepEqual(mundo.estados()[`${segundo.id}@2@${mundo.itens().find((n) => n.version === 2).hash}`].state.values,
     {passo: 1, entradas: {alvo: '6'}});
 });
 
@@ -407,7 +421,7 @@ test('pós-store: escopo mudado durante a gravação recusa sessionChangedPublis
     mundo = criarMundo({
       idioma,
       aoGravar: async (args) => {
-        if (args.nome === 'activities.json' && (JSON.parse(args.texto).items || []).length) mundo.navegar(true);
+        if ((JSON.parse(args.texto).items || []).length) mundo.navegar(true);
       },
     });
     const escopo = await mundo.escopo();
@@ -416,7 +430,7 @@ test('pós-store: escopo mudado durante a gravação recusa sessionChangedPublis
       idioma === 'en' ? 'The session changed while publishing.' : MUDOU_DURANTE,
       `escopo muda na gravação (${idioma})`,
     );
-    assert.equal(mundo.itens().length, 1, 'o store já tinha gravado quando o escopo mudou (activity-host.cjs:130)');
+    assert.equal(mundo.itens().length, 1, 'o store já tinha gravado quando o escopo mudou (activity-host.cjs:130; activity-store.cjs:500-501)');
     assert.ok(mundo.documentos.has(`${mundo.itens()[0].id}-v1`));
     assert.deepEqual(mundo.eventos, [], 'a atividade não é emitida depois da mudança de escopo');
     mundo.navegar(false);
