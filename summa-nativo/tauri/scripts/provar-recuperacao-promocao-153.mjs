@@ -35,6 +35,11 @@ if (!fs.existsSync(caminhoBoot153) || !fs.existsSync(caminhoStore153)) {
 const require153 = createRequire(import.meta.url);
 const {recoverFreePromotions: recoverFreePromotions153} = require153(caminhoBoot153);
 const free153 = require153(caminhoStore153);
+/* A 1.5.3 grava no meio da linha a chave crua da mensagem marcada (o `logText`
+   só traduz texto que COMEÇA na marca). O porte grava a frase em português; o
+   par compara as frases e avisa quando isso acontece. */
+const frases153 = require153(path.resolve(dir153, 'desk', 'src', 'locales', 'pt-BR.json'));
+const traduzirMarcas153 = (linha) => linha.replace(/\uE000([a-zA-Z.]+)/g, (_tudo, chave) => frases153[chave] ?? chave);
 
 const PDF = Buffer.from('%PDF-1.4\nAula sintetica de optica\n%%EOF\n', 'latin1');
 const SHA_PDF = crypto.createHash('sha256').update(PDF).digest('hex');
@@ -214,7 +219,9 @@ function lerJournalPorte(dir) {
   const token = path.basename(dir);
   const ok = valor && typeof valor === 'object' && !Array.isArray(valor)
     && valor.versao === 1 && valor.token === token && FASES_PORTE.has(valor.fase)
-    && Array.isArray(valor.arquivos) && valor.arquivos.length > 0;
+    && Array.isArray(valor.arquivos) && valor.arquivos.length > 0
+    && Boolean(valor.registro?.sessaoId) && Boolean(valor.registro?.courseId)
+    && path.isAbsolute(String(valor.registro?.plano?.folderPath || ''));
   if (!ok) throw new Error(`journal ${caminho} é inválido`);
   return valor;
 }
@@ -297,6 +304,13 @@ function verificarPastaPromovida(pasta, materiais) {
     }
   }
 }
+function conferirPlanoPorte(plano) {
+  const nome = path.basename(plano.stagingPath);
+  const guardado = mesmoPai(path.dirname(plano.stagingPath), plano.parentDir)
+    && nome.startsWith('.mesa-free-staging-') && nome.length > '.mesa-free-staging-'.length;
+  if (!guardado) throw new Error('staging fora da pasta autorizada');
+  if (path.dirname(plano.folderPath) !== plano.parentDir) throw new Error('caminho escapa da pasta autorizada');
+}
 function removerPalcoGuardado(plano) {
   const palco = plano.stagingPath;
   const parentDir = plano.parentDir;
@@ -373,7 +387,12 @@ function criarHarnessPorte(root, records, logs) {
   const sessoes = criarSessoesLivres(depsSessoes);
   sessoes.restaurar({activeId: Object.keys(records)[0] || '', sessions: {}, workspaces: records});
   const deps = {
-    existeCaminho: async (caminho) => Boolean(lstat(caminho)),
+    lerAlvoPromocao: async (caminho) => {
+      const meta = lstat(caminho);
+      return {existe: Boolean(meta), pasta: Boolean(meta?.isDirectory())};
+    },
+    conferirPlanoPromocao: async (plano) => conferirPlanoPorte(plano),
+    devolverPalcoPromocao: async (plano) => fs.renameSync(plano.folderPath, plano.stagingPath),
     lerConfigJson: async () => JSON.parse(fs.readFileSync(configFile, 'utf8')),
     gravarConfigJson: async (config) => { fs.writeFileSync(configFile, JSON.stringify(config, null, 2)); },
     lerDesk: () => JSON.parse(fs.readFileSync(deskFile, 'utf8')),
@@ -410,6 +429,7 @@ function retrato(dir) {
       const rel = prefixo ? `${prefixo}/${entrada.name}` : entrada.name;
       const cheio = path.join(atual, entrada.name);
       if (entrada.isDirectory()) andar(cheio, rel);
+      else if (entrada.isSymbolicLink()) mapa.set(rel, Buffer.from('link'));
       else mapa.set(rel, fs.readFileSync(cheio));
     }
   };
@@ -557,7 +577,7 @@ async function rodarCenario(nome, fabricar) {
     logs: logsPorte.map((l) => l.msg),
   };
 
-  const logs153Norm = obs153.logs.map((l) => l.split(root153).join('<ROOT>'));
+  const logs153Norm = obs153.logs.map((l) => traduzirMarcas153(l).split(root153).join('<ROOT>'));
   const logsPorteNorm = obsPorte.logs.map((l) => l.split(rootPorte).join('<ROOT>'));
   const registros153Norm = normalizarRoot(obs153.registros, root153);
   const registrosPorteNorm = normalizarRoot(obsPorte.registros, rootPorte);
@@ -594,6 +614,7 @@ async function rodarCenario(nome, fabricar) {
   if (erroPorte) diffs.push(`porte lançou: ${String(erroPorte).split(rootPorte).join('<ROOT>')}`);
 
   const avisos = [];
+  if (obs153.logs.some((l) => l.includes('\uE000'))) avisos.push('log: a 1.5.3 grava a chave crua da mensagem; o porte grava a frase');
   if (config153Txt !== configPorteTxt) avisos.push('config: mesmos dados JSON, bytes diferem (formatação de escrita do porte)');
   if (desk153Txt !== deskPorteTxt) avisos.push('desk: mesmos dados JSON, bytes diferem (formatação de escrita do porte)');
 
@@ -756,7 +777,45 @@ const cenarios = [
       configOriginal, deskOriginal, diarios: [],
     };
   }],
+  /* O registro Livre mora no estado.json do porte: depois da queda entre
+     restaurar e desfazer, o Rust deixa o plano em `committing` com a pasta já
+     renomeada (`restaurar_o_estado_mantem_os_registros_livre_atuais`). */
+  ['queda entre restaurar e desfazer', (root) => cenarioCommitting(root, {pastas: true})],
+  ['queda entre restaurar e desfazer, pasta já mexida pelo aluno', (root) => cenarioCommitting(root, {
+    pastas: true, extra: (plan) => fs.writeFileSync(path.join(plan.folderPath, 'anotacao.txt'), 'do aluno'),
+  })],
+  ['destino do aluno apareceu antes do rename', (root) => cenarioCommitting(root, {
+    status: 'prepared', palcos: true, extra: (plan) => {
+      fs.mkdirSync(plan.folderPath, {recursive: true});
+      fs.writeFileSync(path.join(plan.folderPath, 'meu.txt'), 'do aluno');
+    },
+  })],
+  ['diário sem sessão é só preservado', (root) => cenarioCommitting(root, {palcos: true, fase: 'applying', semSessao: true})],
+  ['staging trocado por link', (root) => cenarioCommitting(root, {
+    semDiario: true, extra: (plan) => fs.symlinkSync(path.join(root, 'free'), plan.stagingPath),
+  })],
 ];
+
+/** Uma sessão com plano aberto e o diário correspondente. */
+function cenarioCommitting(root, opcoes) {
+  const token = '9'.repeat(32);
+  const plan = criarPlano(root, token);
+  const status = opcoes.status || 'committing';
+  const record = criarRegistro(root, 's1', status === 'committing'
+    ? {...plan, status, courseId: CURSO_ID, courseName: CURSO_NOME} : plan);
+  const configOriginal = textoConfig(baseConfig());
+  const deskOriginal = textoDesk(baseDesk());
+  const diario = {
+    token, phase: opcoes.fase || 'committing', plan, courseId: CURSO_ID, courseName: CURSO_NOME, configOriginal, deskOriginal,
+    record: opcoes.semSessao ? {...record, id: ''} : record,
+  };
+  return {
+    records: {s1: record}, palcos: opcoes.palcos ? [plan] : [], pastas: opcoes.pastas ? [plan] : [],
+    configOriginal, deskOriginal, diarios: opcoes.semDiario ? [] : [diario],
+    configAtual: opcoes.semSessao ? textoConfig({...baseConfig(), atual: 'do aluno'}) : configOriginal,
+    extrasFs: opcoes.extra ? [() => opcoes.extra(plan)] : [],
+  };
+}
 
 let totalDiferencas = 0;
 let totalAvisos = 0;

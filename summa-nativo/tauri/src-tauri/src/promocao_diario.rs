@@ -48,7 +48,9 @@ fn gravar_atomico(caminho: &Path, bytes: &[u8], comando: &str) -> Result<(), Str
 
 /// Lê e confere o `journal.json` de um token (o `validJournal` fiel em
 /// `free-promotion.cjs:86-97`: versão, token do diretório, fase conhecida e
-/// arquivos presentes; falha de leitura ou parse também é inválido).
+/// arquivos presentes; falha de leitura ou parse também é inválido). Sessão,
+/// matéria e pasta moram em `registro`: sem elas, restaurar os arquivos
+/// mexeria no estado do aluno por um diário que ninguém consegue resolver.
 fn ler_journal(dir: &Path, comando: &str) -> Result<Value, String> {
     let caminho = dir.join("journal.json");
     let token = dir.file_name().and_then(|n| n.to_str()).unwrap_or("");
@@ -68,9 +70,13 @@ fn ler_journal(dir: &Path, comando: &str) -> Result<Value, String> {
         .get("arquivos")
         .and_then(Value::as_array)
         .is_some_and(|a| !a.is_empty());
-    if !valor.is_object() || !versao_ok || !token_ok || !fase_ok || !arquivos_ok {
+    let texto_em = |ponteiro: &str| valor.pointer(ponteiro).and_then(Value::as_str).unwrap_or("");
+    let registro_ok = !texto_em("/registro/sessaoId").is_empty()
+        && !texto_em("/registro/courseId").is_empty()
+        && Path::new(texto_em("/registro/plano/folderPath")).is_absolute();
+    if !valor.is_object() || !versao_ok || !token_ok || !fase_ok || !arquivos_ok || !registro_ok {
         return Err(format!(
-            "{comando}: journal {} é inválido; esperado versão 1, token do diretório, fase conhecida e arquivos.",
+            "{comando}: journal {} é inválido; esperado versão 1, token do diretório, fase conhecida, arquivos e registro com sessão, matéria e pasta absoluta.",
             caminho.display()
         ));
     }
@@ -185,6 +191,27 @@ pub fn casca_livre_diario_marcar(dir_casca: String, token: String, fase: String)
     gravar_journal(&dir, &journal, comando)
 }
 
+/// O backup do estado com os registros Livre de agora. Na 1.5.3 cada registro
+/// fica em `workspace.json`, fora do diário; no porte ele mora no
+/// `estado.json`. Voltar o registro a `prepared` faria uma queda logo depois
+/// desligar a pasta já renomeada da promoção que a criou.
+fn estado_com_registros_atuais(backup: Vec<u8>, atual: &Path) -> Vec<u8> {
+    let ler = |bytes: &[u8]| serde_json::from_slice::<Value>(bytes).ok();
+    let Some(mut estado) = ler(&backup) else { return backup };
+    let registros = std::fs::read(atual)
+        .ok()
+        .and_then(|bytes| ler(&bytes))
+        .and_then(|valor| valor.pointer("/free/workspaces").cloned());
+    let (Some(registros), Some(alvo)) = (registros, estado.pointer_mut("/free/workspaces")) else {
+        return backup;
+    };
+    if *alvo == registros {
+        return backup;
+    }
+    *alvo = registros;
+    serde_json::to_vec(&estado).unwrap_or(backup)
+}
+
 /// Restaura os bytes do backup (ou apaga o que não existia), mantendo o
 /// journal para a recuperação concluir por cima (o `rollbackJournal` fiel).
 #[tauri::command]
@@ -238,6 +265,7 @@ pub fn casca_livre_diario_restaurar(dir_casca: String, token: String) -> Result<
             }
             let bytes = std::fs::read(&backup)
                 .map_err(|_| format!("backup ausente de {rotulo}: não foi possível ler"))?;
+            let bytes = if rotulo == "desk" { estado_com_registros_atuais(bytes, caminho) } else { bytes };
             crate::config::gravar_atomico(caminho, &bytes)
                 .map_err(|e| format!("{comando}: gravar {} falhou: {e}", caminho.display()))?;
         } else if let Ok(meta) = caminho.symlink_metadata() {
@@ -322,6 +350,52 @@ mod testes {
         dir
     }
 
+    fn registro_sintetico() -> Value {
+        let pasta = std::env::temp_dir().join("Fisica");
+        serde_json::json!({"sessaoId": "s1", "courseId": "curso-1", "plano": {"folderPath": pasta}})
+    }
+
+    #[test]
+    fn diario_sem_sessao_materia_ou_pasta_nao_restaura_nada() {
+        for (campo, valor) in [("/sessaoId", ""), ("/courseId", ""), ("/plano/folderPath", "relativa")] {
+            let casca = tempfile::tempdir().unwrap();
+            let dir = casca.path().to_string_lossy().into_owned();
+            let config = casca.path().join("config.json");
+            std::fs::write(&config, b"antigo").unwrap();
+            let token = "0123456789abcdef".to_string();
+            let mut registro = registro_sintetico();
+            *registro.pointer_mut(campo).unwrap() = valor.into();
+            let arquivo = ArquivoDiario { rotulo: "config".into(), caminho: config.to_string_lossy().into_owned() };
+            casca_livre_diario_abrir(dir.clone(), token.clone(), vec![arquivo], registro).unwrap();
+            std::fs::write(&config, b"atual do aluno").unwrap();
+            let lista = casca_livre_diarios_listar(dir.clone()).unwrap();
+            assert_eq!(lista[0]["invalido"], true, "{campo}");
+            assert!(casca_livre_diario_restaurar(dir, token.clone()).is_err(), "{campo}");
+            assert_eq!(std::fs::read(&config).unwrap(), b"atual do aluno", "{campo}");
+            assert!(casca.path().join(PASTA_DIARIO).join(token).join("journal.json").is_file());
+        }
+    }
+
+    #[test]
+    fn restaurar_o_estado_mantem_os_registros_livre_atuais() {
+        let casca = tempfile::tempdir().unwrap();
+        let dir = casca.path().to_string_lossy().into_owned();
+        let estado = casca.path().join("estado.json");
+        let texto = |curso: &str, status: &str| {
+            format!(r#"{{"courseId":"{curso}","free":{{"activeId":"s1","workspaces":{{"s1":{{"promotion":{{"status":"{status}"}}}}}}}},"zoom":1.5}}"#)
+        };
+        std::fs::write(&estado, texto("mesa-free", "prepared")).unwrap();
+        let token = "0123456789abcdef".to_string();
+        let arquivo = ArquivoDiario { rotulo: "desk".into(), caminho: estado.to_string_lossy().into_owned() };
+        casca_livre_diario_abrir(dir.clone(), token.clone(), vec![arquivo], registro_sintetico()).unwrap();
+        std::fs::write(&estado, texto("curso-1", "committing")).unwrap();
+        casca_livre_diario_restaurar(dir.clone(), token.clone()).unwrap();
+        assert_eq!(std::fs::read_to_string(&estado).unwrap(), texto("mesa-free", "committing"));
+        std::fs::write(&estado, b"{ilegivel").unwrap();
+        casca_livre_diario_restaurar(dir, token).unwrap();
+        assert_eq!(std::fs::read_to_string(&estado).unwrap(), texto("mesa-free", "prepared"), "sem estado atual, vale o backup");
+    }
+
     #[test]
     fn diario_abre_marca_restaura_e_conclui() {
         let casca = dir_temporario("ciclo");
@@ -336,7 +410,7 @@ mod testes {
                 ArquivoDiario { rotulo: "config".into(), caminho: config.to_string_lossy().into_owned() },
                 ArquivoDiario { rotulo: "desk".into(), caminho: desk.to_string_lossy().into_owned() },
             ],
-            serde_json::json!({"cursoId": "novo"}),
+            registro_sintetico(),
         )
         .unwrap();
         // A transação mexe nos arquivos; a restauração volta os bytes.
@@ -411,7 +485,7 @@ mod testes {
         std::fs::write(
             dir_diario.join("journal.json"),
             serde_json::json!({
-                "versao": 1, "token": token, "fase": "prepared", "registro": {},
+                "versao": 1, "token": token, "fase": "prepared", "registro": registro_sintetico(),
                 "arquivos": [{"rotulo": "config", "caminho": "/sintetico/config.json", "existed": false, "backup": null}],
             }).to_string(),
         )
@@ -442,7 +516,7 @@ mod testes {
         std::fs::write(
             dir_b.join("journal.json"),
             serde_json::json!({
-                "versao": 1, "token": token_b, "fase": "applying", "registro": {"sessaoId": "s2"},
+                "versao": 1, "token": token_b, "fase": "applying", "registro": registro_sintetico(),
                 "arquivos": [{"rotulo": "desk", "caminho": "/sintetico/estado.json", "existed": false, "backup": null}],
             }).to_string(),
         )

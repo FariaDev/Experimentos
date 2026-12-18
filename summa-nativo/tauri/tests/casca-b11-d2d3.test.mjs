@@ -10,6 +10,7 @@ import {test} from 'node:test';
 
 import {criarSessoesLivres} from '../casca-real/livre-metodos.mjs';
 import {criarMateriaisLivres} from '../casca-real/livre-materiais.mjs';
+import {criarPromocaoStoreLivre} from '../casca-real/livre-promocao-store.mjs';
 
 function relogioFalso() {
   let segundo = 0;
@@ -151,7 +152,16 @@ function discoFalsoD2D3() {
       disco.ordem.push('preparar');
       return plano;
     },
-    existeCaminho: async (caminho) => disco.pastas.has(caminho) || disco.palcos.has(caminho),
+    conferirPlanoPromocao: async () => {},
+    lerAlvoPromocao: async (caminho) => {
+      const existe = disco.pastas.has(caminho) || disco.palcos.has(caminho);
+      return {existe, pasta: existe};
+    },
+    devolverPalcoPromocao: async (plano) => {
+      disco.ordem.push('devolver');
+      disco.palcos.set(plano.stagingPath, disco.pastas.get(plano.folderPath));
+      disco.pastas.delete(plano.folderPath);
+    },
     commitPromocao: async (plano) => {
       disco.commitChamadas += 1;
       if (!disco.palcos.has(plano.stagingPath) && !disco.pastas.has(plano.folderPath)) {
@@ -442,6 +452,8 @@ test('D3: recuperação desfaz diário em applying e conclui diário em committi
     arquivos: [{rotulo: 'config', caminho: '/casca-d2d3/config.json'}, {rotulo: 'desk', caminho: '/casca-d2d3/estado.json'}],
     registro: {
       courseId: 'curso-novo-1', courseName: 'Física Nova', courseState: {},
+      courseEntry: {id: 'curso-novo-1', name: 'Física Nova', path: planoC.folderPath},
+      configFile: '/casca-d2d3/config.json', deskFile: '/casca-d2d3/estado.json', activeCourseId: 'curso-novo-1',
       plano: planoC, sessaoId: 's1', nativePath: 'tutor/ses_local_s1',
     },
   });
@@ -581,13 +593,13 @@ test('logs 1.5.3 boot: recuperação de diário em applying grava free/info desf
   ]);
 });
 
-test('logs 1.5.3 boot: recuperação em committing sem matéria no diário desfaz e grava free/info', async () => {
+test('logs 1.5.3 boot: recuperação em committing sem plano no registro desfaz e grava free/info', async () => {
   const cena = montarD2D3();
   await cena.materiais.salvarMaterial({title: 'Aula', markdown: MD_AULA});
   await cena.deps.abrirDiario({
     token: 'd'.repeat(32),
     arquivos: [{rotulo: 'config', caminho: '/casca-d2d3/config.json'}, {rotulo: 'desk', caminho: '/casca-d2d3/estado.json'}],
-    registro: {plano: {folderPath: '/pai/Física Nova', stagingPath: '/pai/.mesa-free-staging-x', materials: []}, sessaoId: 's1'},
+    registro: {courseId: 'curso-novo-1', plano: {folderPath: '/pai/Física Nova', stagingPath: '/pai/.mesa-free-staging-x', materials: []}, sessaoId: 's1'},
   });
   await cena.deps.marcarDiario('d'.repeat(32), 'committing');
   assert.equal(await cena.materiais.recuperarPromocoes(), 1);
@@ -678,6 +690,8 @@ test('logs 1.5.3 boot: falha na recuperação do diário grava :348, segue e log
     arquivos: [{rotulo: 'config', caminho: '/casca-d2d3/config.json'}, {rotulo: 'desk', caminho: '/casca-d2d3/estado.json'}],
     registro: {
       courseId: 'curso-novo-1', courseName: 'Física Nova', courseState: {},
+      courseEntry: {id: 'curso-novo-1', name: 'Física Nova', path: plano.folderPath},
+      configFile: '/casca-d2d3/config.json', deskFile: '/casca-d2d3/estado.json', activeCourseId: 'curso-novo-1',
       plano, sessaoId: 's1', nativePath: 'tutor/ses_local_s1',
     },
   });
@@ -707,7 +721,7 @@ test('recuperação: diário inválido é logado e preservado, e o próximo vál
   const cena = montarD2D3();
   const plano = await planoNoPalco(cena, token);
   cena.sessoes.gravarRegistro(cena.sessoes.buscar('s1'), {promotion: plano});
-  await cena.deps.abrirDiario({token, arquivos: arquivosDiarios(), registro: {plano, sessaoId: 's1'}});
+  await cena.deps.abrirDiario({token, arquivos: arquivosDiarios(), registro: {courseId: 'curso-novo-1', plano, sessaoId: 's1'}});
   await cena.deps.marcarDiario(token, 'applying');
   const listarBase = cena.deps.listarDiarios;
   cena.deps.listarDiarios = async () => [
@@ -731,9 +745,9 @@ test('recuperação: falha em um diário grava :348 e segue para o próximo, com
   const planoB = await planoNoPalco(cena, tokenB);
   cena.sessoes.gravarRegistro(cena.sessoes.buscar('s1'), {promotion: planoA});
   cena.sessoes.gravarRegistro(cena.sessoes.buscar('s2'), {promotion: planoB});
-  await cena.deps.abrirDiario({token: tokenA, arquivos: arquivosDiarios(), registro: {plano: planoA, sessaoId: 's1'}});
+  await cena.deps.abrirDiario({token: tokenA, arquivos: arquivosDiarios(), registro: {courseId: 'curso-novo-1', plano: planoA, sessaoId: 's1'}});
   await cena.deps.marcarDiario(tokenA, 'applying');
-  await cena.deps.abrirDiario({token: tokenB, arquivos: arquivosDiarios(), registro: {plano: planoB, sessaoId: 's2'}});
+  await cena.deps.abrirDiario({token: tokenB, arquivos: arquivosDiarios(), registro: {courseId: 'curso-novo-1', plano: planoB, sessaoId: 's2'}});
   await cena.deps.marcarDiario(tokenB, 'applying');
   const restaurarBase = cena.deps.restaurarDiario;
   cena.deps.restaurarDiario = async (token) => {
@@ -796,7 +810,7 @@ test('recuperação: rollback do store que falha loga incomplete, mantém o diá
   });
   const plano = await planoNoPalco(cena, token);
   cena.sessoes.gravarRegistro(cena.sessoes.buscar('s1'), {promotion: plano});
-  await cena.deps.abrirDiario({token, arquivos: arquivosDiarios(), registro: {plano, sessaoId: 's1'}});
+  await cena.deps.abrirDiario({token, arquivos: arquivosDiarios(), registro: {courseId: 'curso-novo-1', plano, sessaoId: 's1'}});
   await cena.deps.marcarDiario(token, 'applying');
   cena.disco.config = {...cena.disco.config, courses: [...cena.disco.config.courses, {id: 'curso-novo-1', name: 'Física Nova', path: plano.folderPath}]};
   cena.disco.desk = {...cena.disco.desk, courseId: 'curso-novo-1'};
@@ -900,7 +914,7 @@ test('boot: sessão com diário aberto pendente não é tocada pela varredura de
   const cena = montarD2D3();
   const plano = await planoNoPalco(cena, token);
   cena.sessoes.gravarRegistro(cena.sessoes.buscar('s1'), {promotion: plano});
-  await cena.deps.abrirDiario({token, arquivos: arquivosDiarios(), registro: {plano, sessaoId: 's1'}});
+  await cena.deps.abrirDiario({token, arquivos: arquivosDiarios(), registro: {courseId: 'curso-novo-1', plano, sessaoId: 's1'}});
   await cena.deps.marcarDiario(token, 'applying');
   cena.deps.restaurarDiario = async () => { throw new Error('backup preso'); };
   assert.equal(await cena.materiais.recuperarPromocoes(), 0);
@@ -915,21 +929,121 @@ test('boot: sessão com diário aberto pendente não é tocada pela varredura de
 
 test('boot: erro na recuperação de committing sem diário desfaz o store e loga recuperação <id>: <erro> (free-boot-recovery.cjs:39)', async () => {
   const token = '4'.repeat(32);
-  const cena = montarD2D3();
+  let recusarGravacao = false;
+  const cena = montarD2D3({sobrescreverDepsSessoes: {gravarEstado: async () => {
+    if (!recusarGravacao) return;
+    recusarGravacao = false;
+    throw new Error('registro travado');
+  }}});
   const plano = await planoNoPalco(cena, token);
   const prestes = {...plano, status: 'committing', courseId: 'curso-novo-1', courseName: 'Física Nova'};
   cena.sessoes.gravarRegistro(cena.sessoes.buscar('s1'), {promotion: prestes});
-  const persistirBase = cena.sessoes.persistir;
-  let chamadas = 0;
-  cena.sessoes.persistir = async () => {
-    chamadas += 1;
-    if (chamadas === 1) throw new Error('registro travado');
-    return await persistirBase();
-  };
+  recusarGravacao = true;
   assert.equal(await cena.materiais.recuperarPromocoes(), 0);
   assert.equal(cena.sessoes.buscar('s1').promotion, null, 'o rollback do catch desfaz o plano');
   assert.equal(cena.disco.pastas.has(plano.folderPath), false);
   assert.deepEqual(cena.disco.logs, [
     {area: 'free', level: 'info', msg: 'recuperação s1: registro travado'},
   ]);
+});
+
+/** Diário em `committing` com o registro no estado pedido. @param {any} cena @param {string} token @param {any} patchPlano */
+async function diarioEmCommitting(cena, token, patchPlano) {
+  const plano = await planoNoPalco(cena, token);
+  cena.sessoes.gravarRegistro(cena.sessoes.buscar('s1'), {promotion: {...plano, ...patchPlano}});
+  await cena.deps.abrirDiario({
+    token, arquivos: arquivosDiarios(),
+    registro: {courseId: 'curso-novo-1', courseName: 'Física Nova', courseState: {}, plano, sessaoId: 's1', nativePath: 'tutor/ses_local_s1'},
+  });
+  await cena.deps.marcarDiario(token, 'committing');
+  return plano;
+}
+
+test('recuperação: erro ao ler a pasta não vira ausência nem solta a promoção', async () => {
+  const negado = async () => { throw new Error('permissão negada'); };
+  const cena = montarD2D3({sobrescreverDeps: {lerAlvoPromocao: negado, desfazerPromocaoDisco: negado}});
+  const token = '5'.repeat(32);
+  await diarioEmCommitting(cena, token, {status: 'committing'});
+  assert.equal(await cena.materiais.recuperarPromocoes(), 0);
+  assert.equal(cena.sessoes.buscar('s1').promotion.status, 'committing', 'o vínculo com a pasta continua');
+  assert.equal(cena.disco.diarios.has(token), true);
+  assert.deepEqual(cena.disco.logs.map(({msg}) => msg), [
+    `conclusão do diário ${token} recusada pelo store: permissão negada`,
+    `rollback do diário ${token} incompleto (store): permissão negada`,
+    JSON.stringify({token, sessionId: 's1', action: 'rollback-failed'}),
+  ]);
+});
+
+test('recuperação: estado restaurado que não relê mantém o diário para o próximo boot', async () => {
+  const cena = montarD2D3({sobrescreverDeps: {recarregarEstadoRestaurado: async () => { throw new Error('releitura falhou'); }}});
+  const token = '6'.repeat(32);
+  const plano = await diarioEmCommitting(cena, token, {});
+  await cena.deps.marcarDiario(token, 'applying');
+  assert.equal(await cena.materiais.recuperarPromocoes(), 0);
+  assert.equal(cena.disco.diarios.has(token), true);
+  assert.equal(cena.disco.palcos.has(plano.stagingPath), true);
+  assert.equal(cena.disco.logs[0].msg, `recuperação do diário ${token} falhou: releitura falhou`);
+});
+
+test('recuperação: adoção que falha depois de concluir não vira falha do diário', async () => {
+  const cena = montarD2D3({sobrescreverDeps: {adotarPromocao: async () => { throw new Error('estado preso'); }}});
+  const token = '7'.repeat(32);
+  await diarioEmCommitting(cena, token, {status: 'committing'});
+  assert.equal(await cena.materiais.recuperarPromocoes(), 1);
+  assert.equal(cena.disco.diarios.has(token), false);
+  assert.equal(cena.sessoes.buscar('s1').promotion.status, 'promoted');
+  assert.deepEqual(cena.disco.logs, [], 'a 1.5.3 não tem linha para isso');
+});
+
+test('store: matéria de outra sessão recusa antes de gravar (assertCourseOwnership)', async () => {
+  const cena = montarD2D3({registros: {s1: registroBruto('s1'), s2: registroBruto('s2', {promotion: {
+    status: 'promoted', token: '9'.repeat(32), folderName: 'Outra', folderPath: '/pai/Outra', parentDir: '/pai',
+    stagingPath: '', materials: [], at: '2026-01-01T12:00:00.000Z', courseId: 'curso-novo-1', courseName: 'Outra',
+  }})}});
+  const token = '8'.repeat(32);
+  const plano = await planoNoPalco(cena, token);
+  cena.sessoes.gravarRegistro(cena.sessoes.buscar('s1'), {promotion: plano});
+  const store = criarPromocaoStoreLivre(cena.sessoes, cena.deps);
+  await assert.rejects(store.commitPromocaoStore('s1', {token, courseId: 'curso-novo-1'}), (erro) => erro.code === 'OWNED');
+  assert.equal(cena.sessoes.buscar('s1').promotion.status, 'prepared');
+  assert.equal(cena.disco.commitChamadas, 0);
+});
+
+test('store: recibo que não grava devolve a pasta ao palco e a memória ao disco', async () => {
+  let gravacoes = 0;
+  const cena = montarD2D3({sobrescreverDepsSessoes: {gravarEstado: async () => {
+    gravacoes += 1;
+    if (gravacoes === 2) throw new Error('disco cheio');
+  }}});
+  const token = '8'.repeat(32);
+  const plano = await planoNoPalco(cena, token);
+  cena.sessoes.gravarRegistro(cena.sessoes.buscar('s1'), {promotion: plano});
+  const store = criarPromocaoStoreLivre(cena.sessoes, cena.deps);
+  await assert.rejects(store.commitPromocaoStore('s1', {token, courseId: 'curso-novo-1'}), /disco cheio/);
+  assert.equal(cena.sessoes.buscar('s1').promotion.status, 'committing');
+  assert.equal(cena.disco.palcos.has(plano.stagingPath), true);
+  assert.equal(cena.disco.pastas.has(plano.folderPath), false);
+});
+
+test('D3: pasta que aparece durante a promoção fica intacta e nada é sobrescrito', async () => {
+  const cena = montarD2D3();
+  const marcar = cena.deps.marcarDiario;
+  cena.deps.marcarDiario = async (token, fase) => {
+    if (fase === 'committing') cena.disco.pastas.set('/pai-escolhido/Física-Nova', ['do aluno']);
+    await marcar(token, fase);
+  };
+  await assert.rejects(cena.materiais.promover('Física Nova'), (erro) => erro.code === 'COLLISION');
+  assert.deepEqual(cena.disco.pastas.get('/pai-escolhido/Física-Nova'), ['do aluno']);
+  assert.equal(cena.disco.palcos.size, 0);
+  assert.equal(cena.disco.diarios.size, 0);
+  assert.equal(cena.sessoes.buscar('s1').promotion, null);
+  assert.equal(cena.disco.desk.courseId, 'mesa-free');
+});
+
+test('D3: diário que não abre desfaz o palco e o plano (free-promotion-host.cjs:149-151)', async () => {
+  const cena = montarD2D3({sobrescreverDeps: {abrirDiario: async () => { throw new Error('sem espaço'); }}});
+  await assert.rejects(cena.materiais.promover('Física Nova'), /sem espaço/);
+  assert.equal(cena.disco.palcos.size, 0);
+  assert.equal(cena.sessoes.buscar('s1').promotion, null);
+  assert.deepEqual(cena.disco.logs, []);
 });

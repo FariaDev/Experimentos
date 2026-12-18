@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use crate::promocao_alvos::lstat_ou_ausente;
+
 use crate::livre::{
     caminho_material, dir_materiais_do_curso, nome_material_valido, publicar_pdf,
     sessao_id_valido, MAX_MATERIAL_BYTES,
@@ -128,7 +130,7 @@ fn palco_esperado(pai: &Path, token: &str) -> PathBuf {
 
 /// Confere palco e pasta do plano contra o pai: são filhos diretos com os
 /// nomes do plano (a guarda `assertPromotionTarget` fiel).
-fn conferir_alvos(plano: &PlanoPromocao, comando: &str) -> Result<(PathBuf, PathBuf), String> {
+pub(crate) fn conferir_alvos(plano: &PlanoPromocao, comando: &str) -> Result<(PathBuf, PathBuf), String> {
     let pai = pai_conferido(&plano.parent_dir, comando)?;
     let palco = Path::new(&plano.staging_path);
     let pasta = Path::new(&plano.folder_path);
@@ -315,30 +317,33 @@ fn verificar_pasta_promovida(pasta: &Path, materiais: &[MaterialPlano]) -> Resul
     Ok(())
 }
 
+/// O `isGuardedStaging` fiel: palco filho direto do pai, com o prefixo de staging.
+pub(crate) fn palco_guardado(plano: &PlanoPromocao) -> bool {
+    let palco = Path::new(&plano.staging_path);
+    let nome = palco.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    palco.parent().is_some_and(|pai| mesmo_pai(pai, Path::new(&plano.parent_dir)))
+        && nome.len() > PREFIXO_PALCO.len()
+        && nome.starts_with(PREFIXO_PALCO)
+}
+
 /// O `removeStagingGuarded` fiel (`free-workspace-promotion.cjs:39-53`): só
-/// remove o palco quando ele está na pasta-pai do plano com o prefixo de
-/// staging; arquivo comum ou link quebrado seguem as mesmas regras.
+/// remove palco guardado; link sai sem tocar no destino dele.
 fn remover_palco_guardado(plano: &PlanoPromocao) -> Result<(), String> {
-    if plano.staging_path.is_empty() {
+    if !palco_guardado(plano) {
         return Err("staging fora da pasta autorizada; nada foi apagado".to_string());
     }
     let palco = Path::new(&plano.staging_path);
-    let pai = Path::new(&plano.parent_dir);
-    let nome = palco.file_name().and_then(|n| n.to_str()).unwrap_or("");
-    let pai_ok = palco.parent().is_some_and(|p| mesmo_pai(p, pai));
-    let nome_ok = nome.starts_with(PREFIXO_PALCO) && nome.len() > PREFIXO_PALCO.len();
-    if !pai_ok || !nome_ok {
-        return Err("staging fora da pasta autorizada; nada foi apagado".to_string());
-    }
-    match std::fs::symlink_metadata(palco) {
-        Err(erro) if erro.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(erro) => Err(format!("conferir staging falhou: {erro}")),
-        Ok(meta) if meta.file_type().is_symlink() => std::fs::remove_file(palco)
-            .map_err(|erro| format!("apagar {} falhou: {erro}", palco.display())),
-        Ok(meta) if meta.is_dir() => std::fs::remove_dir_all(palco)
-            .map_err(|erro| format!("apagar {} falhou: {erro}", palco.display())),
-        Ok(_) => Err("staging não é pasta; nada foi apagado".to_string()),
-    }
+    let Some(meta) = lstat_ou_ausente(palco)? else {
+        return Ok(());
+    };
+    let removido = if meta.file_type().is_symlink() {
+        std::fs::remove_file(palco)
+    } else if meta.is_dir() {
+        std::fs::remove_dir_all(palco)
+    } else {
+        return Err("staging não é pasta; nada foi apagado".to_string());
+    };
+    removido.map_err(|erro| format!("apagar {} falhou: {erro}", palco.display()))
 }
 
 /// Prepara a promoção: escolhe a pasta nova livre, monta o palco sob o pai
@@ -436,8 +441,8 @@ pub fn casca_livre_promover_commit(
 ) -> Result<PlanoPromocao, String> {
     let comando = "casca_livre_promover_commit";
     let (palco, pasta) = conferir_alvos(&plano, comando)?;
-    let palco_existe = palco.symlink_metadata().is_ok();
-    let pasta_existe = pasta.symlink_metadata().is_ok();
+    let palco_existe = lstat_ou_ausente(&palco)?.is_some();
+    let pasta_existe = lstat_ou_ausente(&pasta)?.is_some();
     if palco_existe && pasta_existe {
         return Err(
             "staging e pasta de destino existem ao mesmo tempo; resolva antes de confirmar"
@@ -478,7 +483,7 @@ pub fn casca_livre_promover_desfazer(
     if plano.status == "promoted" || plano.status == "committing" {
         if !plano.folder_path.is_empty() {
             let pasta = Path::new(&plano.folder_path);
-            if pasta.symlink_metadata().is_ok() {
+            if lstat_ou_ausente(pasta)?.is_some() {
                 let conferida = conferir_pasta_do_plano(&plano)?;
                 verificar_pasta_promovida(&conferida, &plano.materiais)?;
                 std::fs::remove_dir_all(&conferida).map_err(|erro| {
@@ -766,6 +771,24 @@ mod testes {
         assert!(!Path::new(&plano.staging_path).exists(), "staging preparado sai");
         assert!(pasta.exists(), "rollback de prepared não apaga a pasta de destino");
         assert!(pasta.join("materials").join("Aula.pdf").is_file());
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn desfazer_com_permissao_negada_recusa_em_vez_de_dar_por_ausente() {
+        use std::os::unix::fs::PermissionsExt;
+        let casca = dir_temporario("desfazer-permissao");
+        let pai = casca.join("pai");
+        std::fs::create_dir_all(&pai).unwrap();
+        let mut plano = preparar(&casca, &pai, vec![material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um")]);
+        plano.status = "committing".to_string();
+        std::fs::rename(&plano.staging_path, &plano.folder_path).unwrap();
+        std::fs::set_permissions(&pai, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let desfeito = casca_livre_promover_desfazer(String::new(), String::new(), plano.clone());
+        std::fs::set_permissions(&pai, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(desfeito.unwrap_err().contains("falhou"));
+        assert!(Path::new(&plano.folder_path).join("materials").join("Aula.pdf").is_file());
         std::fs::remove_dir_all(&casca).ok();
     }
 

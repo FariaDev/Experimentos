@@ -2756,27 +2756,27 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   desfazerPromocaoDisco: (/** @type {any} */ plano) => invoke('casca_livre_promover_desfazer', {
     dirCasca: configCasca?.dir || '', sessaoId: livreSessoes.ativo()?.id || '', plano,
   }),
-  /* O `lstatSync(..., {throwIfNoEntry:false})` fiel da recuperação: confere
-     existência de pasta/palco pelo stat confinado do Rust. */
-  existeCaminho: async (/** @type {string} */ caminho) => (await statExecutor12(caminho)) !== null,
+  lerAlvoPromocao: (/** @type {string} */ caminho) => invoke('casca_livre_promover_alvo', {caminho}),
+  conferirPlanoPromocao: (/** @type {any} */ plano) => invoke('casca_livre_promover_conferir', {plano}),
+  devolverPalcoPromocao: (/** @type {any} */ plano) => invoke('casca_livre_promover_devolver', {plano}),
   abrirDiario: (/** @type {any} */ pedido) => invoke('casca_livre_diario_abrir', {
     dirCasca: configCasca?.dir || '', token: pedido.token, arquivos: pedido.arquivos, registro: pedido.registro,
   }),
   marcarDiario: (/** @type {string} */ token, /** @type {string} */ fase) => invoke('casca_livre_diario_marcar', {
     dirCasca: configCasca?.dir || '', token, fase,
   }),
-  restaurarDiario: async (/** @type {string} */ token) => {
-    await invoke('casca_livre_diario_restaurar', {
-      dirCasca: configCasca?.dir || '', token,
-    });
-    /* O diário restaurou config/estado no disco; o boot já tinha lido o
-       estado antes da varredura — relê para a tela nascer com o restaurado. */
-    try {
-      const lido = /** @type {any} */ (await invoke('casca_config'));
-      if (typeof lido?.estadoJson === 'string' && lido.estadoJson) {
-        estadoEmMemoria = JSON.parse(lido.estadoJson);
-      }
-    } catch { /* sem releitura: segue o estado em memória */ }
+  restaurarDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_restaurar', {
+    dirCasca: configCasca?.dir || '', token,
+  }),
+  /* O boot da 1.5.3 lê o `desk.json` depois da varredura; o porte já o leu. A
+     falha sobe: seguir com a memória antiga a gravaria por cima do restaurado. */
+  recarregarEstadoRestaurado: async () => {
+    const lido = /** @type {any} */ (await invoke('casca_config'));
+    hidratarEstadoSalvo(lido.estadoJson);
+    await autorizarEstudoRestaurado();
+  },
+  devolverEstadoVivo: (/** @type {any} */ deskAntes) => {
+    estadoEmMemoria = {...deskAntes, free: estadoEmMemoria.free};
   },
   concluirDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_concluir', {
     dirCasca: configCasca?.dir || '', token,
@@ -5185,6 +5185,27 @@ const componentesAtualizador = criarComponentesAtualizador({
   }),
 });
 
+/** A carga fiel (`desk-state-sanitize.cjs` + `boot-host.mts:113-120`): o estado
+ *  salvo (ou o sintético sem arquivo) entra saneado campo a campo antes do
+ *  renderer. @param {string | null | undefined} estadoJson */
+function hidratarEstadoSalvo(estadoJson) {
+  const salvo = estadoJson ? JSON.parse(estadoJson) : null;
+  const carregado = normalizarEstadoCarregado(salvo ?? estadoSintetico(), {plataforma: plataformaAtual()});
+  if (salvo && typeof salvo === 'object' && !salvo.activeCourseId && typeof salvo.courseId === 'string' && salvo.courseId) {
+    carregado.activeCourseId = salvo.courseId;
+  }
+  /* O tema da URL (captura claro/escuro) vence o estado salvo. */
+  if (temaParam === 'claro' || temaParam === 'escuro') carregado.theme = temaEstado;
+  estadoEmMemoria = {...estadoSintetico(), ...carregado};
+}
+
+/** O estudo restaurado limpa e autoriza (o `authorizeRestoredStudy` do
+ *  `initialData` fiel). A sonda `bootPdfSplit` prova a semente de produção
+ *  (plano §6). */
+async function autorizarEstudoRestaurado() {
+  estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
+}
+
 const deskReal = {
   initialLanguage: idioma,
   tempoEnabled: false,
@@ -5199,17 +5220,7 @@ const deskReal = {
       .catch((erro) => registrarChamada('limpezaCadernos', `limpeza falhou: ${erro}`));
     try {
       const lido = await lerConfigCasca();
-      /* A carga fiel (`desk-state-sanitize.cjs` + `boot-host.mts:113-120`):
-         o estado salvo (ou o sintético sem arquivo) entra saneado campo a
-         campo antes do renderer. */
-      const salvo = lido.estadoJson ? JSON.parse(lido.estadoJson) : null;
-      const carregado = normalizarEstadoCarregado(salvo ?? estadoSintetico(), {plataforma: plataformaAtual()});
-      if (salvo && typeof salvo === 'object' && !salvo.activeCourseId && typeof salvo.courseId === 'string' && salvo.courseId) {
-        carregado.activeCourseId = salvo.courseId;
-      }
-      /* O tema da URL (captura claro/escuro) vence o estado salvo. */
-      if (temaParam === 'claro' || temaParam === 'escuro') carregado.theme = temaEstado;
-      estadoEmMemoria = {...estadoSintetico(), ...carregado};
+      hidratarEstadoSalvo(lido.estadoJson);
       /* O boot fiel aplica o ícone do estado antes da janela e nasce com
          `backgroundColor` pelo tema (`desk/main.cjs:175-181,196-203`); no
          porte o mesmo comando do save (dono único da escolha em
@@ -5219,10 +5230,7 @@ const deskReal = {
         theme: estadoEmMemoria.theme,
         accent: estadoEmMemoria.accent,
       }).catch(() => undefined);
-      /* O estudo restaurado limpa e autoriza (o `authorizeRestoredStudy` do
-         `initialData` fiel). A sonda `bootPdfSplit` prova a semente de
-         produção (plano §6). */
-      estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
+      await autorizarEstudoRestaurado();
       /* A Livre precisa de sessão antes de entregar os dados, inclusive
          quando não há matérias e o assistente cobre a Mesa. */
       livreSessoes.restaurar(estadoEmMemoria.free || {});

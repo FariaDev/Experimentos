@@ -17,7 +17,8 @@ import {
 } from './livre-shim.mjs';
 import {normalizarOcultasConfig} from './config-shim.mjs';
 import {normalizarLayoutCarregado, sanitizarEstadoCurso} from './estado-shim.mjs';
-import {causaTexto} from './erro-detalhe.mjs';
+import {criarPromocaoStoreLivre} from './livre-promocao-store.mjs';
+import {criarRecuperacaoLivre} from './livre-recuperacao.mjs';
 
 /**
  * Os métodos de material sobre a loja de sessões. Deps de I/O:
@@ -29,6 +30,7 @@ import {causaTexto} from './erro-detalhe.mjs';
 function criarMateriaisLivres(sessoes, deps) {
   const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
   const mensagemDeErro = (/** @type {unknown} */ erro) => erro instanceof Error ? erro.message : String(erro);
+  const store = criarPromocaoStoreLivre(sessoes, deps);
 
   /** O `rememberPdfModel` dentro do try/catch do free-host.cjs:74,89. @param {any} escolha */
   async function lembrarModeloPdfComLog(escolha) {
@@ -493,226 +495,6 @@ function criarMateriaisLivres(sessoes, deps) {
   }
 
   /**
-   * O log do rollback fiel (`free-promotion-host.cjs:149-152`): no máximo
-   * UMA linha `rollback da promoção falhou` por tentativa, mesmo que mais de
-   * um passo falhe; os passos seguintes continuam rodando.
-   * @returns {(erro: unknown) => void}
-   */
-  function criarRegistradorFalhaRollback() {
-    let registrada = false;
-    return (erro) => {
-      if (registrada) return;
-      registrada = true;
-      registrarLogFiel('free', 'info', `rollback da promoção falhou: ${mensagemDeErro(erro)}`);
-    };
-  }
-
-  /** O caminho existe no disco (o `lstatSync(..., {throwIfNoEntry:false})` do fiel). */
-  async function existeCaminho(caminho) {
-    if (typeof caminho !== 'string' || !caminho || typeof deps.existeCaminho !== 'function') return false;
-    try { return Boolean(await deps.existeCaminho(caminho)); } catch { return false; }
-  }
-
-  /** Sessão do diário: `freeSessionId` fiel; no diário do porte mora em `registro.sessaoId`. */
-  function sessaoDoDiario(journal, executado) {
-    if (executado && typeof executado.sessaoId === 'string' && executado.sessaoId) return executado.sessaoId;
-    if (journal && journal.registro && typeof journal.registro === 'object') {
-      const id = journal.registro.sessaoId;
-      if (typeof id === 'string' && id) return id;
-    }
-    if (journal && typeof journal.freeSessionId === 'string' && journal.freeSessionId) return journal.freeSessionId;
-    if (journal && typeof journal.sessaoId === 'string' && journal.sessaoId) return journal.sessaoId;
-    return '';
-  }
-
-  /** Campo textual do diário: topo (formato 1.5.3) ou `registro` (formato do porte). */
-  function campoDiario(journal, executado, campo) {
-    if (journal && typeof journal === 'object' && typeof journal[campo] === 'string' && journal[campo]) return journal[campo];
-    if (executado && typeof executado === 'object' && typeof executado[campo] === 'string' && executado[campo]) return executado[campo];
-    return '';
-  }
-
-  /** `caminho da pasta de destino` do diário (topo ou `registro.plano.folderPath`). */
-  function pastaDoDiario(journal, executado, plano) {
-    const direto = campoDiario(journal, executado, 'folderPath');
-    if (direto) return direto;
-    if (executado && executado.plano && typeof executado.plano.folderPath === 'string' && executado.plano.folderPath) return executado.plano.folderPath;
-    if (plano && typeof plano.folderPath === 'string' && plano.folderPath) return plano.folderPath;
-    return '';
-  }
-
-  /** O `mustLoad` do store: sem sessão válida a operação do diário falha como na 1.5.3. */
-  function exigirRegistro(sessaoId) {
-    if (typeof sessaoId !== 'string' || !sessaoId) throw new ErroLivre('BAD_ID', 'id de sessão livre inválido');
-    const registro = sessoes.buscar(sessaoId);
-    if (!registro) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
-    return registro;
-  }
-
-  /**
-   * O `rollbackPromotion` do store fiel (`free-workspace-promotion.cjs:233-250`)
-   * sobre o plano atual do registro: o disco é desfeito com as guardas do Rust
-   * e só então o registro perde a promoção. Sem plano, nada a desfazer.
-   * @param {string} sessaoId @returns {Promise<{rolledBack: boolean, reason?: string}>}
-   */
-  async function desfazerPromocaoStore(sessaoId) {
-    const registro = exigirRegistro(sessaoId);
-    const plano = registro.promotion;
-    if (!plano) return {rolledBack: false, reason: 'nothing-to-undo'};
-    await deps.desfazerPromocaoDisco(plano);
-    const atual = sessoes.buscar(sessaoId) || registro;
-    sessoes.gravarRegistro(atual, {promotion: null}, atual.rev);
-    await sessoes.persistir();
-    return {rolledBack: true};
-  }
-
-  /**
-   * O `commitPromotion` do store fiel (`free-workspace-promotion.cjs:145-215`)
-   * sobre a loja de sessões do porte: transição prepared→committing com
-   * courseId/nome, rename+conferência no Rust e recibo promoted sem staging.
-   * @param {string} sessaoId
-   * @param {{token?: string, courseId?: string, courseName?: string}} dados
-   * @returns {Promise<Record<string, any>>}
-   */
-  async function commitPromocaoStore(sessaoId, dados = {}) {
-    const registro = exigirRegistro(sessaoId);
-    let plano = registro.promotion;
-    if (!plano || (plano.status !== 'prepared' && plano.status !== 'committing')) {
-      throw new ErroLivre('NOT_PREPARED', 'nenhuma promoção preparada para confirmar');
-    }
-    if (dados.token && dados.token !== plano.token) {
-      throw new ErroLivre('BAD_TOKEN', 'promoção preparada é de outra operação');
-    }
-    const cursoId = typeof dados.courseId === 'string' && dados.courseId ? dados.courseId : (typeof plano.courseId === 'string' ? plano.courseId : '');
-    const nomeCurso = typeof dados.courseName === 'string' && dados.courseName.trim()
-      ? dados.courseName.trim()
-      : (typeof plano.courseName === 'string' ? plano.courseName : '');
-    const pastaExiste = plano.folderPath ? await existeCaminho(plano.folderPath) : false;
-    if (plano.status === 'prepared') {
-      if (pastaExiste) {
-        try { await deps.desfazerPromocaoDisco({...plano, status: 'prepared'}); } catch { /* 1.5.3: removeStagingGuarded silencioso */ }
-        const atual = sessoes.buscar(sessaoId) || registro;
-        sessoes.gravarRegistro(atual, {promotion: null}, atual.rev);
-        await sessoes.persistir();
-        throw new ErroLivre('COLLISION', 'a pasta de destino apareceu durante a operação; nada foi sobrescrito');
-      }
-      const palcoExiste = plano.stagingPath ? await existeCaminho(plano.stagingPath) : false;
-      if (!palcoExiste) throw new ErroLivre('NOT_PREPARED', 'staging da promoção sumiu; desfaça e prepare de novo');
-      const aoCommitting = {
-        ...plano,
-        status: 'committing',
-        courseId: cursoId || plano.courseId || '',
-        courseName: nomeCurso || plano.courseName || '',
-        at: deps.agoraIso(),
-      };
-      sessoes.gravarRegistro(registro, {promotion: aoCommitting}, registro.rev);
-      await sessoes.persistir();
-      plano = aoCommitting;
-    } else {
-      const palcoExiste = plano.stagingPath ? await existeCaminho(plano.stagingPath) : false;
-      if (palcoExiste && pastaExiste) {
-        throw new ErroLivre('CONFLICT', 'staging e pasta de destino existem ao mesmo tempo; resolva antes de confirmar');
-      }
-      if (!palcoExiste && !pastaExiste) {
-        sessoes.gravarRegistro(registro, {promotion: null}, registro.rev);
-        await sessoes.persistir();
-        throw new ErroLivre('NOT_PREPARED', 'transação de promoção sem staging nem destino; desfaça e prepare de novo');
-      }
-    }
-    const paraCommit = sessoes.buscar(sessaoId) || registro;
-    const planoCommit = paraCommit.promotion || plano;
-    await deps.commitPromocao(planoCommit);
-    const base = sessoes.buscar(sessaoId) || paraCommit;
-    const anterior = base.promotion || planoCommit;
-    const receipt = {
-      ...anterior,
-      status: 'promoted',
-      stagingPath: '',
-      courseId: cursoId || anterior.courseId || '',
-      courseName: nomeCurso || anterior.courseName || '',
-      at: deps.agoraIso(),
-    };
-    delete receipt.receipt;
-    sessoes.gravarRegistro(base, {promotion: receipt}, base.rev);
-    await sessoes.persistir();
-    return receipt;
-  }
-
-  /**
-   * O `recoverPromotion` do store fiel (`free-workspace-promotion.cjs:259-296`)
-   * para sessão sem diário: staging vira pasta e é conferido; conflito não
-   * apaga nada; sem staging nem pasta cancela limpando a promoção.
-   * @param {Record<string, any>} plano
-   * @returns {Promise<{state: string, promotion?: any, reason?: string}>}
-   */
-  async function recuperarPromocaoSemDiario(plano) {
-    const pastaExiste = plano.folderPath ? await existeCaminho(plano.folderPath) : false;
-    const palcoExiste = plano.stagingPath ? await existeCaminho(plano.stagingPath) : false;
-    if (plano.status === 'promoted') return {state: 'promoted', promotion: plano};
-    if (plano.status === 'prepared') {
-      if (pastaExiste) return {state: 'conflict', promotion: plano, reason: 'destino-existe-sem-journal'};
-      if (palcoExiste) return {state: 'prepared', promotion: plano};
-      return {state: 'cancelled', promotion: plano};
-    }
-    if (palcoExiste && pastaExiste) return {state: 'conflict', promotion: plano, reason: 'staging-e-destino'};
-    if (!palcoExiste && !pastaExiste) return {state: 'cancelled', promotion: plano};
-    try {
-      await deps.commitPromocao(plano);
-    } catch (erro) {
-      return {state: 'conflict', promotion: plano, reason: mensagemDeErro(erro)};
-    }
-    return {state: 'committed', completed: true, promotion: plano};
-  }
-
-  /**
-   * O `rollbackJournal` fiel (`free-promotion.cjs:226-245`): restaura os
-   * arquivos do diário, chama o rollback do store e só então remove o diário
-   * e loga `promoção ... desfeita`. Falha no store retorna `{ok:false}` sem
-   * remover o diário (a linha `incompleto (store)` é gravada aqui).
-   * @param {string} token @param {any} journal @param {any} executado
-   * @returns {Promise<{ok: boolean, error?: string}>}
-   */
-  async function rollbackJournalDiario(token, journal, executado) {
-    const sessaoId = sessaoDoDiario(journal, executado);
-    await deps.restaurarDiario(token);
-    let storeError = null;
-    try {
-      await desfazerPromocaoStore(sessaoId);
-    } catch (erro) {
-      storeError = erro;
-    }
-    if (storeError) {
-      const texto = mensagemDeErro(storeError);
-      registrarLogFiel('free', 'info', `rollback do diário ${token} incompleto (store): ${texto}`);
-      return {ok: false, error: texto};
-    }
-    await deps.concluirDiario(token);
-    registrarLogFiel('free', 'info', `promoção ${token} desfeita (${sessaoId})`);
-    return {ok: true};
-  }
-
-  /**
-   * O rollback da promoção durante o fluxo normal (o `txn.rollback` do host
-   * fiel): restaurar que falha propaga para o log `rollback da promoção
-   * falhou`; erro do store é engolido como no `rollbackJournal` sem `log`
-   * (o diário fica para o boot) e a conclusão que falha também propaga.
-   * @param {{token: string, plano?: any, sessaoId: string, registrarFalhaRollback?: (erro: unknown) => void}} alvo
-   * @returns {Promise<{ok: boolean, error?: string}>}
-   */
-  async function desfazerPromocao(alvo) {
-    await deps.restaurarDiario(alvo.token);
-    let storeError = null;
-    try {
-      await desfazerPromocaoStore(alvo.sessaoId);
-    } catch (erro) {
-      storeError = erro;
-    }
-    if (storeError) return {ok: false, error: mensagemDeErro(storeError)};
-    await deps.concluirDiario(alvo.token);
-    return {ok: true};
-  }
-
-  /**
    * A promoção fiel (free-host.cjs `runFreePromotion`): título, pasta,
    * palco verificado, diário, config/desk, commit com rename, recibo,
    * adoção — com o rollback nomeado em qualquer falha.
@@ -760,47 +542,38 @@ function criarMateriaisLivres(sessoes, deps) {
       plano.at = deps.agoraIso();
       sessoes.gravarRegistro(fresco, {promotion: plano}, fresco.rev);
       await sessoes.persistir();
-      const caminhos = deps.caminhosDiario();
-      const desk0 = await deps.lerDesk();
-      const courseState = await construirEstadoCursoPromocao(registro, materialMap, desk0);
-      const registroDiario = {
-        courseEntry: {id: cursoId, name: nome, path: plano.folderPath},
-        courseId: cursoId, courseName: nome, courseState, plano,
-        sessaoId: registro.id, nativePath: registro.nativePath || '',
-        configFile: caminhos.config, deskFile: caminhos.desk,
-        descriptorFile: caminhos.descritor || '',
-        activeCourseId: cursoId,
-        activeSession: registro.nativePath || '',
-      };
-      /* Ordem fiel do host (`free-promotion-host.cjs:126-128`): desk, config, descritor. */
-      const arquivos = [
-        {rotulo: 'desk', caminho: caminhos.desk},
-        {rotulo: 'config', caminho: caminhos.config},
-      ];
-      if (caminhos.descritor) arquivos.push({rotulo: 'descritor', caminho: caminhos.descritor});
-      await deps.abrirDiario({token, arquivos, registro: registroDiario});
       /* Ponto de virada (free-promotion-host.cjs:140-171): com o recibo gravado
          a matéria existe. Desfazer daqui em diante apagaria a pasta dela. */
       let comprometida = false;
+      let diarioAberto = false;
+      const desk0 = await deps.lerDesk();
       try {
+        const caminhos = deps.caminhosDiario();
+        const courseState = await construirEstadoCursoPromocao(registro, materialMap, desk0);
+        const registroDiario = {
+          courseEntry: {id: cursoId, name: nome, path: plano.folderPath},
+          courseId: cursoId, courseName: nome, courseState, plano,
+          sessaoId: registro.id, nativePath: registro.nativePath || '',
+          configFile: caminhos.config, deskFile: caminhos.desk,
+          descriptorFile: caminhos.descritor || '',
+          activeCourseId: cursoId,
+          activeSession: registro.nativePath || '',
+        };
+        /* Ordem fiel do host (`free-promotion-host.cjs:126-128`): desk, config, descritor. */
+        const arquivos = [
+          {rotulo: 'desk', caminho: caminhos.desk},
+          {rotulo: 'config', caminho: caminhos.config},
+        ];
+        if (caminhos.descritor) arquivos.push({rotulo: 'descritor', caminho: caminhos.descritor});
+        await deps.abrirDiario({token, arquivos, registro: registroDiario});
+        diarioAberto = true;
         await deps.marcarDiario(token, 'applying');
         const configAtualizada = await aplicarConfigEDeskPromocao({
           cursoId, nome, path: plano.folderPath, courseState,
           sessaoToken: registro.nativePath || '',
         });
         await deps.marcarDiario(token, 'committing');
-        const marcando = sessoes.buscar(registro.id) || fresco;
-        const aoCommitting = {
-          ...plano, status: 'committing', courseId: cursoId, courseName: nome, at: deps.agoraIso(),
-        };
-        sessoes.gravarRegistro(marcando, {promotion: aoCommitting}, marcando.rev);
-        await sessoes.persistir();
-        await deps.commitPromocao(aoCommitting);
-        const concluindo = sessoes.buscar(registro.id) || marcando;
-        sessoes.gravarRegistro(concluindo, {
-          promotion: {...aoCommitting, status: 'promoted', stagingPath: '', at: deps.agoraIso()},
-        }, concluindo.rev);
-        await sessoes.persistir();
+        await store.commitPromocaoStore(registro.id, {token, courseId: cursoId, courseName: nome});
         comprometida = true;
         try { await deps.marcarDiario(token, 'committed'); }
         catch (erro) {
@@ -821,9 +594,15 @@ function criarMateriaisLivres(sessoes, deps) {
         return {created: true, course: {id: cursoId, name: nome}, data: await deps.dadosCorrentes()};
       } catch (erro) {
         if (!comprometida) {
-          const registrarFalhaRollback = criarRegistradorFalhaRollback();
-          await desfazerPromocao({token, plano, sessaoId: registro.id, registrarFalhaRollback})
-            .catch(registrarFalhaRollback);
+          /* Sem diário só há o palco a desfazer (free-promotion-host.cjs:149-151). */
+          try {
+            if (diarioAberto) await desfazerPromocao({token, sessaoId: registro.id, deskAntes: desk0});
+            else await store.desfazerPromocaoStore(registro.id);
+          }
+          catch (falha) {
+            /* free-promotion-host.cjs:150: o rollback do diário que falha vai ao log fiel. */
+            registrarLogFiel('free', 'info', `rollback da promoção falhou: ${mensagemDeErro(falha)}`);
+          }
         }
         throw erro;
       }
@@ -875,250 +654,7 @@ function criarMateriaisLivres(sessoes, deps) {
     });
   }
 
-  /**
-   * Garante a matéria na config (o `ensureConfigCourse` fiel,
-   * `free-promotion.cjs:249-260`): só anexa o `courseEntry` quando o id ainda
-   * não está lá; qualquer outro campo do arquivo fica como está.
-   * @param {any} journal @param {any} executado @param {any} plano
-   * @returns {Promise<boolean>}
-   */
-  async function garantirConfigDoDiario(journal, executado, plano) {
-    const caminhos = typeof deps.caminhosDiario === 'function' ? deps.caminhosDiario() : null;
-    const configFile = campoDiario(journal, executado, 'configFile') || (caminhos && caminhos.config) || '';
-    if (!configFile) return false;
-    const cursoId = campoDiario(journal, executado, 'courseId') || (plano && plano.courseId) || '';
-    if (!cursoId) return false;
-    let entry = journal && journal.courseEntry && typeof journal.courseEntry === 'object' && !Array.isArray(journal.courseEntry)
-      ? journal.courseEntry
-      : null;
-    if (!entry && executado && executado.courseEntry && typeof executado.courseEntry === 'object' && !Array.isArray(executado.courseEntry)) {
-      entry = executado.courseEntry;
-    }
-    if (!entry) {
-      const nomeCurso = campoDiario(journal, executado, 'courseName')
-        || (plano && (plano.courseName || plano.folderName)) || 'Matéria';
-      const caminho = pastaDoDiario(journal, executado, plano);
-      entry = {id: cursoId, name: nomeCurso, path: caminho};
-    }
-    const raw = await deps.lerConfigJson();
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
-    const lista = Array.isArray(raw.courses) ? raw.courses : [];
-    if (lista.some((curso) => curso && typeof curso === 'object' && !Array.isArray(curso) && curso.id === cursoId)) return false;
-    await deps.gravarConfigJson({...raw, courses: [...lista, entry]});
-    return true;
-  }
-
-  /**
-   * Garante o estado da matéria no desk (o `ensureDeskState` fiel,
-   * `free-promotion.cjs:273-295`): `courseStates[courseId]` se ausente e a
-   * matéria/sessão promovidas como ativas; só grava se algo mudou.
-   * @param {any} journal @param {any} executado @param {any} plano
-   * @returns {Promise<boolean>}
-   */
-  async function garantirDeskDoDiario(journal, executado, plano) {
-    const caminhos = typeof deps.caminhosDiario === 'function' ? deps.caminhosDiario() : null;
-    const deskFile = campoDiario(journal, executado, 'deskFile') || (caminhos && caminhos.desk) || '';
-    if (!deskFile) return false;
-    const courseState = journal && journal.courseState && typeof journal.courseState === 'object' && !Array.isArray(journal.courseState)
-      ? journal.courseState
-      : (executado && executado.courseState && typeof executado.courseState === 'object' && !Array.isArray(executado.courseState) ? executado.courseState : null);
-    if (!courseState) return false;
-    const cursoId = campoDiario(journal, executado, 'courseId') || (plano && plano.courseId) || '';
-    if (!cursoId) return false;
-    const raw = await deps.lerDesk();
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
-    const estados = raw.courseStates && typeof raw.courseStates === 'object' && !Array.isArray(raw.courseStates) ? raw.courseStates : {};
-    let mudou = false;
-    const atualEstado = estados[cursoId];
-    if (!atualEstado || typeof atualEstado !== 'object' || Array.isArray(atualEstado)) {
-      raw.courseStates = {...estados, [cursoId]: courseState};
-      mudou = true;
-    }
-    const ativoCurso = campoDiario(journal, executado, 'activeCourseId') || cursoId;
-    if (ativoCurso && raw.courseId !== ativoCurso) {
-      raw.courseId = ativoCurso;
-      mudou = true;
-    }
-    if (ativoCurso && Object.prototype.hasOwnProperty.call(raw, 'activeCourseId') && raw.activeCourseId !== ativoCurso) {
-      raw.activeCourseId = ativoCurso;
-      mudou = true;
-    }
-    const ativaSessao = campoDiario(journal, executado, 'activeSession') || campoDiario(journal, executado, 'nativePath');
-    if (ativaSessao && raw.session !== ativaSessao) {
-      raw.session = ativaSessao;
-      mudou = true;
-    }
-    if (ativaSessao && Object.prototype.hasOwnProperty.call(raw, 'activeSession') && raw.activeSession !== ativaSessao) {
-      raw.activeSession = ativaSessao;
-      mudou = true;
-    }
-    if (mudou) await deps.gravarDesk(raw);
-    return mudou;
-  }
-
-  /**
-   * A varredura de boot fiel (`free-promotion.cjs:300-353` + a parte de
-   * diários de `free-boot-recovery.cjs:20-43`): cada diário é tratado isolado
-   * (inválido/erro loga e segue), as ações não `completed` são logadas em
-   * JSON depois da varredura, e então cada workspace sem diário pendente
-   * ganha caminho nativo, staging órfão removido ou promoção sem diário
-   * concluída/desfeita/conflito. Só falha externa sobe ao chamador.
-   * @returns {Promise<number>}
-   */
-  async function recuperarPromocoes() {
-    let recuperados = 0;
-    const configInicial = await deps.lerConfigJson();
-    const bruto = await deps.listarDiarios();
-    const diarios = Array.isArray(bruto) ? bruto : [];
-    /** @type {Array<{token: string, sessionId: string, action: string, courseId?: string, error?: string}>} */
-    const acoes = [];
-    for (const item of diarios) {
-      const token = String(item?.token || '');
-      if (!item || item.invalido === true || !item.journal || typeof item.journal !== 'object' || Array.isArray(item.journal)) {
-        /* free-promotion.cjs:311: diário inválido fica preservado e vai ao log fiel. */
-        registrarLogFiel('free', 'info', `diário ${token} inválido; preservado`);
-        continue;
-      }
-      const journal = item.journal;
-      const executado = journal.registro && typeof journal.registro === 'object' && !Array.isArray(journal.registro)
-        ? journal.registro : {};
-      const sessaoId = sessaoDoDiario(journal, executado);
-      try {
-        const fase = String(journal.fase || 'prepared');
-        if (fase === 'prepared' || fase === 'applying') {
-          const resultado = await rollbackJournalDiario(token, journal, executado);
-          acoes.push({token, sessionId: sessaoId, action: resultado.ok ? 'rolled-back' : 'rollback-failed'});
-          if (resultado.ok) recuperados += 1;
-          continue;
-        }
-        const registro = sessaoId ? sessoes.buscar(sessaoId) : null;
-        if (!registro) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
-        const planoStore = registro.promotion || null;
-        const pastaDiario = pastaDoDiario(journal, executado, planoStore);
-        const pastaExiste = pastaDiario ? await existeCaminho(pastaDiario) : false;
-        let cometido = false;
-        if (planoStore && planoStore.status === 'promoted' && pastaExiste) {
-          /* free-promotion.cjs:321-323: plano já promovido com pasta presente
-             não chama o store de novo. */
-          cometido = true;
-        } else if (planoStore && (planoStore.status === 'prepared' || planoStore.status === 'committing')) {
-          try {
-            await commitPromocaoStore(sessaoId, {
-              token: campoDiario(journal, executado, 'token'),
-              courseId: campoDiario(journal, executado, 'courseId'),
-              courseName: campoDiario(journal, executado, 'courseName'),
-            });
-            cometido = true;
-          } catch (erro) {
-            /* free-promotion.cjs:333-335: recusa do store vai ao log fiel e
-               deixa o diário seguir para o rollback abaixo. */
-            registrarLogFiel('free', 'info', `conclusão do diário ${token} recusada pelo store: ${causaTexto(erro)}`);
-          }
-        }
-        if (!cometido) {
-          const resultado = await rollbackJournalDiario(token, journal, executado);
-          acoes.push({token, sessionId: sessaoId, action: resultado.ok ? 'rolled-back' : 'rollback-failed'});
-          if (resultado.ok) recuperados += 1;
-          continue;
-        }
-        await garantirConfigDoDiario(journal, executado, planoStore);
-        await garantirDeskDoDiario(journal, executado, planoStore);
-        await deps.concluirDiario(token);
-        const courseId = campoDiario(journal, executado, 'courseId') || (planoStore && planoStore.courseId) || '';
-        const cursoNome = campoDiario(journal, executado, 'courseName')
-          || (planoStore && (planoStore.courseName || planoStore.folderName)) || 'Matéria';
-        const courseState = executado.courseState && typeof executado.courseState === 'object' && !Array.isArray(executado.courseState)
-          ? executado.courseState
-          : (journal.courseState && typeof journal.courseState === 'object' && !Array.isArray(journal.courseState) ? journal.courseState : {});
-        const configAtualizada = await deps.lerConfigJson();
-        await deps.adotarPromocao({
-          cursoId: courseId, cursoNome, courseState,
-          sessaoToken: campoDiario(journal, executado, 'nativePath'), configAtualizada,
-        });
-        acoes.push({token, sessionId: sessaoId, action: 'completed', courseId});
-        recuperados += 1;
-      } catch (erro) {
-        /* free-promotion.cjs:347-350: a falha de um diário vai ao log e à
-           lista de ações, e a varredura segue para o próximo diário. */
-        const texto = causaTexto(erro);
-        registrarLogFiel('free', 'info', `recuperação do diário ${token} falhou: ${texto}`);
-        acoes.push({token, sessionId: sessaoId, action: 'failed', error: texto});
-      }
-    }
-    for (const acao of acoes) {
-      if (acao.action !== 'completed') registrarLogFiel('free', 'info', JSON.stringify(acao));
-    }
-    /* free-promotion.cjs:120-127: sessões com diário válido ainda em disco. */
-    let restantes = [];
-    try {
-      const lidos = await deps.listarDiarios();
-      restantes = Array.isArray(lidos) ? lidos : [];
-    } catch { restantes = []; }
-    const pendentes = new Set();
-    for (const item of restantes) {
-      if (!item || item.invalido === true || !item.journal || typeof item.journal !== 'object' || Array.isArray(item.journal)) continue;
-      const executado = item.journal.registro && typeof item.journal.registro === 'object' ? item.journal.registro : {};
-      const id = sessaoDoDiario(item.journal, executado);
-      if (id) pendentes.add(id);
-    }
-    /* free-boot-recovery.cjs:25-40: caminho nativo, staging órfão e promoção
-       committing sem diário; sessão pendente não é tocada nessa varredura. */
-    for (const registroLista of sessoes.listar()) {
-      if (!registroLista.nativePath) {
-        try {
-          const atual = sessoes.buscar(registroLista.id) || registroLista;
-          await sessoes.atribuirCaminhoNativo(atual);
-          await sessoes.persistir();
-        } catch (erro) {
-          registrarLogFiel('free', 'info', `caminho nativo da sessão Livre não gravado: ${mensagemDeErro(erro)}`);
-        }
-      }
-      const registro = sessoes.buscar(registroLista.id) || registroLista;
-      const plano = registro.promotion;
-      if (!plano || plano.status === 'promoted' || pendentes.has(registro.id)) continue;
-      if (plano.status === 'prepared') {
-        try {
-          await desfazerPromocaoStore(registro.id);
-          registrarLogFiel('free', 'info', `staging órfão removido: ${registro.id}`);
-        } catch (erro) {
-          registrarLogFiel('free', 'info', `staging órfão preservado: ${mensagemDeErro(erro)}`);
-        }
-        continue;
-      }
-      if (plano.status === 'committing') {
-        try {
-          const resultado = await recuperarPromocaoSemDiario(plano);
-          if (resultado.state === 'cancelled') {
-            const atual = sessoes.buscar(registro.id) || registro;
-            sessoes.gravarRegistro(atual, {promotion: null}, atual.rev);
-            await sessoes.persistir();
-          } else if (resultado.state === 'committed') {
-            const atual = sessoes.buscar(registro.id) || registro;
-            const receipt = {
-              ...(atual.promotion || plano),
-              status: 'promoted', stagingPath: '', at: deps.agoraIso(),
-            };
-            sessoes.gravarRegistro(atual, {promotion: receipt}, atual.rev);
-            await sessoes.persistir();
-          }
-          const promocaoResultado = resultado.promotion || null;
-          const cursosConfig = configInicial && Array.isArray(configInicial.courses) ? configInicial.courses : [];
-          const conhecido = !!(promocaoResultado && promocaoResultado.courseId
-            && cursosConfig.some((curso) => curso && typeof curso === 'object' && curso.id === promocaoResultado.courseId));
-          if (resultado.state === 'conflict') {
-            registrarLogFiel('free', 'info', `promoção em conflito preservada: ${registro.id}`);
-          } else if (resultado.state !== 'committed' || !conhecido) {
-            await desfazerPromocaoStore(registro.id);
-            registrarLogFiel('free', 'info', `promoção sem diário desfeita: ${registro.id}`);
-          }
-        } catch (erro) {
-          try { await desfazerPromocaoStore(registro.id); } catch { /* 1.5.3: o erro original é logado abaixo */ }
-          registrarLogFiel('free', 'info', `recuperação ${registro.id}: ${mensagemDeErro(erro)}`);
-        }
-      }
-    }
-    return recuperados;
-  }
+  const {desfazerPromocao, recuperarPromocoes} = criarRecuperacaoLivre(sessoes, deps, store);
 
   return {importarPdf, importarPdfSoltado, salvarMaterial, salvarMaterialCurso, promover, adicionarMaterialCurso, recuperarPromocoes, gerarRelatorioPdf};
 }
