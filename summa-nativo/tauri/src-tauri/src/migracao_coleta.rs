@@ -43,7 +43,9 @@ const IGNORAR_RAIZ_RUNTIME: &[&str] = &["electron", "opencode"];
 
 /// Travas conhecidas do app, por caminho exato no runtime. `.lock`
 /// do aluno (ex.: `Cargo.lock` de matéria) é dado dele e copia.
-const TRAVAS_DO_APP: &[&str] = &["update.lock"];
+/// O ledger do OpenCode fica de fora: lista servidores abertos pela
+/// 1.5.3, e o porte só pode encerrar os que ele mesmo abriu.
+const TRAVAS_DO_APP: &[&str] = &["update.lock", crate::opencode_orfaos::ARQUIVO_LEDGER];
 
 /// Relativo do runtime → relativo no porte.
 pub fn mapear_relativo_runtime(rel: &Path) -> PathBuf {

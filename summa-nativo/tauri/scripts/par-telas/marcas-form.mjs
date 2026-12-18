@@ -1,0 +1,52 @@
+// @ts-check
+/* Tela 5b: Livros → leitor → Guardar trecho → popover Marcas no formulário
+   (cita o passo lido em `.livros-marcas-form q` e mostra a nota opcional). */
+import {clicarSeletorFiel} from '../par-estrutural.mjs';
+import {TEXTO_FORM, abrirLeitorFiel, escopoMarcasForm, opcoesLivros} from './livros-apoio.mjs';
+
+export default {
+  id: 'marcas-form',
+  nome: 'Livros → popover Marcas (formulário: .livros-marcas-form q)',
+  estado: 'plano-congelado',
+  opcoesEstado: opcoesLivros,
+  escopo: escopoMarcasForm(),
+  fiel: async ({cdp, aguardar}) => {
+    await abrirLeitorFiel(cdp);
+    await clicarSeletorFiel(cdp, '.livros-guardar');
+    await cdp.esperar('formulário de trecho das Marcas', `(() => {
+      const pop = document.querySelector('.livros-marcas');
+      return !!pop && !pop.hidden && !!pop.querySelector('.livros-marcas-form q');
+    })()`, 15000);
+    await cdp.esperar('nota do trecho focada',
+      `document.activeElement === document.querySelector('.livros-marcas-form textarea')`, 8000);
+    await aguardar(800);
+  },
+  porte: {
+    ops: [
+      'activate', 'click', '0.459', '0.075', 'wait', '1800',
+      'click', '0.300', '0.903', 'wait', '1800',
+      'key', 'tab', 'wait', '250', 'key', 'tab', 'wait', '250',
+      'typekey', ' ', 'wait', '1400',
+    ],
+  },
+  validar(linhas, {lado}) {
+    const lista = Array.isArray(linhas) ? linhas : [];
+    if (!lista.length) {
+      throw new Error(`tela marcas-form (${lado}): recebido despejo sem linhas no escopo .livros-marcas-form; esperado formulário de trecho aberto`);
+    }
+    const q = lista.find((l) => l.tag === 'q' && String(l.texto || '').includes(TEXTO_FORM));
+    if (!q) {
+      throw new Error(`tela marcas-form (${lado}): recebido formulário sem <q> com ${JSON.stringify(TEXTO_FORM)}; esperado o trecho citado no formulário`);
+    }
+    const textarea = lista.find((l) => l.tag === 'textarea');
+    if (!textarea || textarea.attrs?.placeholder !== 'Nota (opcional)') {
+      throw new Error(`tela marcas-form (${lado}): recebido textarea ${JSON.stringify(textarea?.attrs ?? null)}; esperado placeholder "Nota (opcional)"`);
+    }
+    const textos = lista.map((l) => String(l.texto || '')).join('\n');
+    for (const esperado of ['Cancelar', 'Guardar']) {
+      if (!textos.includes(esperado)) {
+        throw new Error(`tela marcas-form (${lado}): recebido ${JSON.stringify(textos.slice(0, 160))}; esperado o botão ${JSON.stringify(esperado)}`);
+      }
+    }
+  },
+};

@@ -3,6 +3,21 @@
 Atualizado em 2026-12-12 02:25 BRT pelo orquestrador. Um contexto novo
 retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
+## Placar diário de PARIDADE (Lucas via Duet, 18/12 13:30; vai em todo MARCO de fim de bloco)
+
+| Dia | Fechados `[~]`→`[x]` | Reabertos `[x]`→`[~]` | Caixas novas | Lacunas novas sem caixa | Fim do dia: `[x]` / `[~]` / total |
+|---|---|---|---|---|---|
+| 17/12 | 0 | 0 | 0 | 4 | 44 / 15 / 59 |
+| 18/12 (parcial, 15:00) | 4 (leitor de PDF) | 4 (leitor de PDF) | 1 (matérias achadas no cofre) | 12 | 44 / 16 / 60 |
+
+- Conta as caixas do `PARIDADE.md` na `summa-nativo/fase-1`, pelo dia do commit, comparando item a item. O total sai de
+  `summa-nativo/comum/contar-paridade.sh`. Merge de fatia não fecha caixa.
+- Lacunas de 17/12: `activities.json` e `tutor-sessoes.json` próprios do porte, entrega incerta só em memória, altura de linha sem regra.
+- Lacunas de 18/12: busca de estudo (fechada em `b425d3f0`), linhas do `desk.log` (fechadas em `a6b1c58e`), promoção da Livre interrompida (fechada em `96b05bd1`),
+  `piece-inspect`, laterais antigos em `curso-b1`, hora real nos horários do chat, dormir/acordar no Mac, suspensão no Windows e no Linux,
+  lookbehinds do macOS 13, adoção de pacote importado, cofre do sistema indisponível, chave crua
+  `err.freews.destAppeared` no `desk.log` (o porte grava a frase; o Duet não aceitou, correção em fatia própria depois das matérias).
+
 ## Onde estamos
 
 - Branch `summa-nativo/fase-1` em worktree
@@ -5676,7 +5691,14 @@ quando o disco estiver livre de capturas. Xournal/chave do OpenCode Go: aguarda 
 
 ### Voltam a `[~]` (4 caixas do leitor de PDF; decisões do Duet de 17–18/12)
 - `PARIDADE.md:168,170,174,213`. Causa comum: a linha "A matriz A e …" mede 375 px no porte e 372 px na 1.5.3 (249 × 251 px com dois
-  leitores). O Duet não aceita 3 px; a decisão é do Lucas. Sem correção de kerning enquanto isso.
+  leitores). O Duet levou ao Lucas, que aceitou em 18/12 às 13:29 ("Aceito os 3 px"). Não corrigir kerning.
+  Recaptura no claro (18/12 14:30, binário de `a6b1c58e`): `aberto`, `rolagem`, `zoom`, `escura`, `girar`, `sumario`, `dois-leitores` e
+  `pdf700` com par válido. Sobram só essa linha (249 × 251 px nos dois leitores, 559 × 562 px no zoom 1,5 e 263 × 265 px no giro) e o
+  resíduo `oklab` do botão, já aceito. As sementes de `rolagem` e `dois-leitores` passaram a usar a posição que os dois apps gravam ao abrir;
+  `pdf700` e `busca` usam o par pós-gesto. Na `busca`, `scrollTop` é gravado 11693,5 na 1.5.3 e 11694 no porte;
+  aceito pelo Duet só nesse campo e nesse estado (|Δ| ≤ 0,5 e o porte igual ao arredondamento). `pdf.mjs`, `pdf-find.mjs` e `state.mjs` são
+  idênticos aos da 1.5.3 e o shim não arredonda. A comparação de tela passou com a mesma linha e o mesmo botão.
+  A aceitação vale só para essa linha, por essa causa; outra diferença nesses itens segue o critério normal.
   - O PDF aproxima "A" e o espaço. O Electron aproxima "A␣" e "␣A" no DOM e nenhum no canvas; o pdf.js escala um pelo outro e dá 372.
     O WebKit aproxima só "A␣" nos dois, escala 1:1 e dá a largura do próprio PDF. O texto é transparente: só a seleção/realce muda.
   - Recaptura com o bloco 4 (`d4cfd017`), oito estados nos dois temas: fora os dois leitores, só essa linha e o botão oklab aceito.
@@ -5842,3 +5864,29 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
   e 2 logs em `/Volumes/Hd 1tb/arquivo-worktrees/t3/`.
 - As 20 últimas saíram em seguida, também sem `--force` (caches nossos apagados antes): HD com 280.727.996 KiB livres. Total: 121
   worktrees, ~80 GiB.
+
+## MERGES E REGISTROS — 18/12/2026, 3ª parte (orquestradora 5; Duet 18/12 ~19:20 BRT)
+
+### Merges (ff-only, CI 3 OS no sha exato + suíte do Mac verde; merge ≠ `[x]`)
+| De → para | Fatias | CI | Suíte do Mac |
+|---|---|---|---|
+| `96b05bd1` → `56aa22b4` | sem-pkill (harness item 4; código `b11b978b`) | 50357412040 (9/9) + fase-1 50371979930 (9/9) | `orq5/suite-sem-pkill-b11b978b.log` |
+| `56aa22b4` → `d305177c` | lote: `c2de58a6` (opencode-orfaos) + `d1470bfc` (roteiros-altura-linha), commits separados (`f39ed045`, `d305177c`) | 50379530007 (9/9) | `orq5/suite-lote-orfaos-roteiros-d305177c.log` |
+| `d305177c` → `4644a278` | matérias descoberta no cofre + notas (`37fc1fb7`) | 50379534707 (9/9) | `orq5/suite-materias-notas-4644a278.log` |
+
+- Contagem do `PARIDADE.md`: 44 `[x]`, 16 `[~]`, 0 `[ ]` (nenhuma caixa mudou: merge não é `[x]`).
+- **sem-pkill**: encerramento só do pid lançado (caminho exato do executável + hora de início, reconferido antes de cada sinal; SIGTERM e espera antes de SIGKILL; nunca nome/pgrep; Preview nunca encerrado); suíte do Mac 17/17 + atualizador 4/4; dados reais 3283 arquivos intactos. O push da fase-1 não rodou CI pelo `[skip ci]` do topo; CI disparado à mão (50371979930, 9/9).
+- **opencode-orfaos + roteiros-altura-linha**: `c2de58a6` faz a migração não copiar `opencode-servers.json` (o porte só encerra servidor que ele abriu); `d1470bfc` traz definições de telas, helpers comuns e testes; CI 9/9 no topo; suíte do Mac verde (reais 3283 md5 igual).
+- **matérias/notas** (`37fc1fb7`): descoberta no cofre/ocultas (`6db17d3a`..`91b65083`), `pasta_curso_do_dir` (`789cfc35`) e notas (`37fc1fb7`), merges `470e9a1f`/`ab670b0e`; `Cargo.toml`/`Cargo.lock` só com a aresta direta `icu_normalizer` (2.4.0 já no lock). Item do cofre segue `[~]` até revisão/captura do Duet.
+- **CI (rede dos runners)**: durante ~19:45–20:10 o CI do lote e o de matérias falharam só por rede dos runners do GitHub (`failed to bundle project: io: Connection refused` ao baixar NSIS 3.13/nsis_tauri_utils; depois `unable to access github.com ... 503/Connection refused` em 3 jobs de checkout), sem relação com o código. Reexecutado/disparado de novo; os runs 50379530007 e 50379534707 são os verdes usados nos merges. O run 50371772492 ficou `queued` sem jobs após `rerun --failed` e não foi usado.
+
+### Decisões do Duet 18/12 (~19:20 BRT; Lucas "Sim, manda")
+- `adocao-pacote-fiel` não entra ainda; correções: (1) confirmar por grep que não copia `opencode-servers.json` nem `opencode.db`; (2) preservar extras crus do config como `writeConfigPreservingExtras` da 1.5.3, com teste; (3) imagens de conversa externalizadas como a 1.5.3 (`conversations/attachments/<engine>-<uuid>/<sha256>.<ext>`), com prova; (4) poda da allowlist só se a guarda acusar órfã na base (confirmado: acusa `backupPreguicoso`; com a poda, 57 entradas ok). Entra após matérias.
+- `cofre-indisponivel` OK com ajuste: leitura do cofre que dá certo sem marcador grava o marcador, com teste; relatório diz o que a 1.5.3 faz com cofre fora; novo CI; entra após matérias.
+- `desklog-chave-crua` (nova fatia pequena): no cenário "destino apareceu antes do rename" da promoção Livre, gravar a chave crua `err.freews.destAppeared` no `desk.log` igual à 1.5.3 (o porte grava a frase).
+- Docs entram depois dos merges (esta entrada).
+- Subagentes: até 4, Command Code, DeepSeek V4.1 Flash `max`; `[x]` só com captura dos dois lados.
+
+### Subagentes (18/12 ~20:40)
+- Vivas 3/4 via Command Code DeepSeek V4.1 Flash max: `adocao-pacote-fiel` correção (push `533b1154`), `cofre-indisponivel` ajuste (push `de47a471`), `desklog-chave-crua` nova fatia (push `534a2277`); CIs em voo.
+- Aguardam a vez: `adocao-pacote-fiel` e `cofre-indisponivel` (após matérias), `desklog-chave-crua`, docs desta entrada.
