@@ -15,7 +15,7 @@ import {existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import zlib from 'node:zlib';
-import {montarEstadoTravado} from './semente-estado-travado.mjs';
+import {hashEstadoAtual, montarEstadoTravado} from './semente-estado-travado.mjs';
 import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 import {criarClienteAmbitusFake, esperarPonteAmbitusFake, pngSinteticoAmbitus} from '../testes-fakes/fake-ambitus-cliente.mjs';
@@ -74,10 +74,11 @@ function xoppSintetico() {
 /** Semeia o diretório do porte (fresco, só antes do boot composer). */
 function semearPorte() {
   rmSync(DIR, {recursive: true, force: true});
+  mkdirSync(DIR, {recursive: true});
+  writeFileSync(path.join(DIR, XOPP_NOME), xoppSintetico());
   estadoMontado = montarEstadoTravado('plano-congelado', {
     ...opcoesEstadoTravado(DIR, tema), lado: 'porte', raiz: DIR, tema,
   });
-  writeFileSync(path.join(DIR, XOPP_NOME), xoppSintetico());
   conferirSementeSintetica(DIR, MARCADOR);
   console.log(`semente do porte: ${DIR} (estado travado hash=${estadoMontado.hash})`);
 }
@@ -242,7 +243,8 @@ async function bootEstado(estado, trecho, gesto) {
       await gesto(filho.pid);
       await fotografar(filho.pid, path.join(SAIDA, `porte-${tema}-${estado}.png`));
       gravarEstadoLado({
-        estado: 'plano-congelado', lado: 'porte', raiz: DIR, hashDeclarado: estadoMontado.hash,
+        estado: 'plano-congelado', lado: 'porte', raiz: DIR,
+        hashDeclarado: hashEstadoAtual({nome: 'plano-congelado', lado: 'porte', raiz: DIR}),
         caminhoPar: path.join(SAIDA, `estado-${tema}-${estado}.json`),
       });
       const fim = await esperarEstruturaFim(finsAntes + 1);

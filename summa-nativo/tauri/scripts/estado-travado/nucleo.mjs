@@ -8,6 +8,11 @@ import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSy
 import path from 'node:path';
 import reviewschedule from '../../casca-real/src/generated/reviewschedule.core.js';
 import studystats from '../../casca-real/src/generated/studystats.core.js';
+import {
+  projetarArquivosPdf, projetarArquivosXopp, projetarCardsFiel, projetarCardsPorte,
+  projetarChatLibraryFiel, projetarChatLibraryPorte, projetarEstudoFiel, projetarEstudoPorte,
+  projetarExamRoundsFiel, projetarExamRoundsPorte, projetarPdfsFiel, projetarPdfsPorte, projetarPending,
+} from './projecao.mjs';
 export const NOMES_ESTADO_TRAVADO = Object.freeze(['mesa-limpa', 'plano-congelado', 'plano-congelado-vazio', 'revisao-b7a', 'plano-com-prova-b11f6']);
 export const INSTANTE_CONGELADO_MS = Date.parse('2026-12-14T15:00:00.000Z');
 export const CURSO_ID = 'curso-b1';
@@ -116,7 +121,10 @@ function canonizar(valor) {
  * Campos que o FIEL grava no boot (lista explícita e versionada; Duet 17/12 04:25). Saem só da comparação
  * declarado × disco; entre os lados, depois do boot, o porte tem de gravar o mesmo valor que o fiel
  * (`metadadoDoPar` compara). `studyStats.meta.frozen`: `recordActivity` do boot fiel grava `false`
- * (`desk/src/study-data/statistics.cjs:359`).
+ * (`desk/src/study-data/statistics.cjs:359`). Auditoria da projeção ampla (17/12): `study`/`pdfs`,
+ * reescritos pelo save do boot fiel (`desk/src/state.mjs:622` → `desk-state-host.cjs:42`), são
+ * normalizados para o mesmo valor do seed (título aparado, painel sem path ignorado, `minimized`
+ * default) e seguem no hash; `pending`/`exam-rounds` não são gravados no boot. Nada sai por omissão.
  */
 export const CAMPOS_DE_BOOT = Object.freeze(['studyStats.meta.frozen']);
 
@@ -214,9 +222,13 @@ function projetarFiel(raiz) {
   const plano = desk.studyPlan ?? desk.courseStates?.[cursoId]?.studyPlan ?? desk.courseStates?.[cursoId]?.state?.studyPlan ?? null;
   const pastaCurso = config.courses?.[0]?.path ? String(config.courses[0].path) : '';
   return {versao: 1, cursoId, studyPlan: normalizarPlano(plano),
+    study: projetarEstudoFiel(desk, cursoId), pdfs: projetarPdfsFiel(desk, cursoId),
     review: lerJson(path.join(raiz, 'review.json')), reviewSchedule: lerJson(path.join(raiz, 'review-schedule.json')),
     pdfNotes: lerJson(path.join(raiz, 'pdf-notes.json')), studyStats: normalizarStats(lerJson(path.join(raiz, 'study-stats.json'))),
-    cards: lerJson(path.join(raiz, 'cards.json')), tutorSessoes: sessoesDoFiel(raiz, desk),
+    cards: projetarCardsFiel(raiz), tutorSessoes: sessoesDoFiel(raiz, desk),
+    examRounds: projetarExamRoundsFiel(raiz), pending: projetarPending(raiz),
+    chatLibrary: projetarChatLibraryFiel(raiz),
+    arquivosXopp: projetarArquivosXopp(raiz), arquivosPdf: projetarArquivosPdf(raiz),
     notas: lerNotas(pastaCurso), livrosDigest: digestPasta(path.join(raiz, 'livros'))};
 }
 function projetarPorte(raiz) {
@@ -226,9 +238,13 @@ function projetarPorte(raiz) {
   const estudo = path.join(raiz, 'estudo');
   const pastaCurso = config.courses?.[0]?.path ? String(config.courses[0].path) : '';
   return {versao: 1, cursoId, studyPlan: normalizarPlano(estado.studyPlan),
+    study: projetarEstudoPorte(estado), pdfs: projetarPdfsPorte(estado),
     review: lerJson(path.join(estudo, 'review.json')), reviewSchedule: lerJson(path.join(estudo, 'review-schedule.json')),
     pdfNotes: lerJson(path.join(estudo, 'pdf-notes.json')), studyStats: normalizarStats(lerJson(path.join(estudo, 'study-stats.json'))),
-    cards: lerJson(path.join(estudo, 'cards.json')), tutorSessoes: sessoesDoPorte(raiz),
+    cards: projetarCardsPorte(raiz), tutorSessoes: sessoesDoPorte(raiz),
+    examRounds: projetarExamRoundsPorte(raiz), pending: projetarPending(raiz),
+    chatLibrary: projetarChatLibraryPorte(raiz),
+    arquivosXopp: projetarArquivosXopp(raiz), arquivosPdf: projetarArquivosPdf(raiz),
     notas: lerNotas(pastaCurso), livrosDigest: digestPasta(path.join(raiz, 'livros'))};
 }
 function projetarEstado(lado, raiz) {
@@ -363,6 +379,14 @@ export function montarEstadoTravado(nome, opcoes = {}) {
   const projecao = projetarEstado(opcoes.lado, raiz);
   return {nome, lado: opcoes.lado, raiz, hash: hashEstadoDados(separarCamposDeBoot(projecao).semBoot), arquivos: arquivosSob(raiz), estado: projecao};
 }
+/** Hash da projeção lida do disco agora (sem boot), para estados pós-gesto determinísticos. */
+export function hashEstadoAtual({nome, lado, raiz}) {
+  exigirOpcao(NOMES_ESTADO_TRAVADO.includes(nome), `hashEstadoAtual: nome=${JSON.stringify(nome)}; esperado um de ${NOMES_ESTADO_TRAVADO.join(', ')}`);
+  exigirOpcao(lado === 'fiel' || lado === 'porte', `hashEstadoAtual: lado=${JSON.stringify(lado)}; esperado 'fiel' ou 'porte'`);
+  exigirOpcao(typeof raiz === 'string' && raiz !== '', `hashEstadoAtual: raiz=${JSON.stringify(raiz)}; esperado caminho não vazio`);
+  return hashEstadoDados(separarCamposDeBoot(projetarEstado(lado, raiz)).semBoot);
+}
+
 /** Lê o disco depois do boot e confere o hash contra o declarado. @param {{nome: string, lado: string, raiz: string, hashDeclarado: string}} opcoes */
 export function conferirEstadoTravado({nome, lado, raiz, hashDeclarado}) {
   exigirOpcao(NOMES_ESTADO_TRAVADO.includes(nome), `conferirEstadoTravado: nome=${JSON.stringify(nome)}; esperado um de ${NOMES_ESTADO_TRAVADO.join(', ')}`);

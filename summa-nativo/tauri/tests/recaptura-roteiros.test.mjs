@@ -128,6 +128,7 @@ test('módulo: kindCurso/extrasCurso ficam no curso da fiel e rotuloSessao no tu
     });
     const porte = montarEstadoTravado('mesa-limpa', {
       lado: 'porte', raiz: path.join(base, 'porte'), instanteMs: INSTANTE_CONGELADO_MS,
+      extrasEstado: {study: {title: 'Lista de teste — limites', xopp: ''}},
       rotuloSessao: 'Sessão de 15/12, 14:32',
     });
     assert.equal(fiel.hash, porte.hash);
