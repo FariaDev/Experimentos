@@ -43,14 +43,14 @@ import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
 import {criarCacheGgb} from './ggb-cache.mjs';
 import {appDoRotuloConferir, assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mjs';
 import {criarMetodosAtalhos, intencaoZoomJanela} from './atalhos-shim.mjs';
-import {criarMetodosConfig} from './config-metodos.mjs';
-import {causaArg} from './erro-detalhe.mjs';
+import {criarMetodosConfig, mensagemDoErroInvoke} from './config-metodos.mjs';
+import {causaArg, causaTexto} from './erro-detalhe.mjs';
 import {idiomaDoLocaleSistema, idiomaSalvoNormalizado, normalizarIdiomaTutor, resolverPlataforma} from './config-shim.mjs';
 import {criarMetodosProvedores} from './provedores-shim.mjs';
 import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
 import {criarMetodosCartaoAtividades, criarRascunhosPreviaAtividade, montarDocumentoAtividade, normalizarSpecAtividade, sha256HexTexto} from './cartao-atividades-shim.mjs';
-import {criarMetodosPeca, idAtividadeSeguro, mensagemErroPeca} from './peca-shim.mjs';
+import {criarMetodosPeca, erroPecaIdAusente, idAtividadeSeguro, mensagemErroPeca, validarEntradasVerPeca} from './peca-shim.mjs';
 import {criarLeitorPaginasPdf, renderizarPaginaPdf} from './pdfpagina-shim.mjs';
 import {lerPaginaCaderno, descomprimirGzipCaderno} from './caderno-shim.mjs';
 import {criarMedidorDePrevia} from './previsao-shim.mjs';
@@ -147,6 +147,20 @@ function registrarReal(nome, detalhe, limite = 160) {
   if (!chamadas.includes(linha)) chamadas.push(linha);
   console.info(`[casca-b2] ${linha}`);
   void invoke('registrar_log', {mensagem: `SUMMA_CASCA ${linha}`}).catch(() => {});
+}
+
+/** O `appendLog` fiel da 1.5.3 para os eventos que já existem no porte: grava
+ * área, nível, frase e campos opcionais no `desk.log` do Rust, sem gate de
+ * debug (a 1.5.3 grava sempre). Nunca lança e nunca derruba quem chama.
+ * @param {string} area @param {string} level @param {unknown} mensagem @param {Record<string, unknown>} [campos] */
+function registrarLogFiel(area, level, mensagem, campos) {
+  const lista = campos && typeof campos === 'object'
+    ? Object.entries(campos).map(([nome, valor]) => ({nome, valor}))
+    : [];
+  void invoke('casca_desk_log', {
+    area, level, mensagem: String(mensagem ?? ''),
+    ...(lista.length ? {campos: lista} : {}),
+  }).catch(() => {});
 }
 
 /** @param {string} caminho @returns {string} */
@@ -303,6 +317,7 @@ function registrarGravacaoOk() {
 const ggbCache = criarCacheGgb({
   invoke,
   log: (linha) => registrarChamada('ggbCache', linha),
+  logFiel: (linha) => registrarLogFiel('ggb', 'info', linha),
 });
 
 /** Id da matéria viva para o cache do GeoGebra; a Livre não entra. */
@@ -384,12 +399,18 @@ function alvoSnapshotGgb() {
 }
 
 async function gravarEstadoDaMesa(persistirGgb = true) {
-  if (persistirGgb) await persistirGgbDaMateriaAtual();
-  const estado = estadoEmMemoria;
-  const livre = estado.free;
-  const copiaAtiva = estado.courseId === ID_LIVRE && livre?.sessions?.[livre.activeId]?.ggbBase64;
-  const salvo = copiaAtiva && copiaAtiva === estado.ggbBase64 ? {...estado, ggbBase64: undefined} : estado;
-  return invoke('casca_gravar_estado', {estadoJson: JSON.stringify(salvo)});
+  try {
+    if (persistirGgb) await persistirGgbDaMateriaAtual();
+    const estado = estadoEmMemoria;
+    const livre = estado.free;
+    const copiaAtiva = estado.courseId === ID_LIVRE && livre?.sessions?.[livre.activeId]?.ggbBase64;
+    const salvo = copiaAtiva && copiaAtiva === estado.ggbBase64 ? {...estado, ggbBase64: undefined} : estado;
+    return await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(salvo)});
+  } catch (erro) {
+    /* course-state-host.cjs:110: falha de escrita do desk.json vai ao log fiel. */
+    registrarLogFiel('desk', 'info', `desk.json não gravado: ${causaTexto(erro)}`);
+    throw erro;
+  }
 }
 
 /** Persiste `estadoEmMemoria` pelo watchdog do R10; nunca lança.
@@ -769,6 +790,17 @@ let sessaoAtualVar = {
 
 /** Geração do escopo de revisão (B14): avança a cada troca de sessão. */
 let geracaoRevisao = 0;
+/** Geração do escopo de atividade (`live.activityGeneration` fiel,
+    `desk/main.cjs:104`; avança no `stopBridge`, `tutor-bridge-host.cjs:110`). */
+let geracaoAtividade = 1;
+
+/** O `activityHost.invalidate()` fiel (`desk/activity-host.cjs:53,215`):
+    limpa escopo/scopeRef; os pontos de parada da ponte ainda avançam a geração
+    (`desk/main.cjs:450` só invalida; `tutor-bridge-host.cjs:109-110,141`). */
+function invalidarEscopoAtividade(avancarGeracao = true) {
+  if (cartaoB7) cartaoB7.invalidarEscopoAtividade?.();
+  if (avancarGeracao) geracaoAtividade += 1;
+}
 
 /* Loja em memória das falas do aluno (B16): o prompt principal guarda cada
    turno aceito (apoio-shim) e o host de revisão lê daqui, sem rede — o
@@ -1618,6 +1650,7 @@ let tratarLinkExternoDoAplet = (url) => {
    que o `save` do renderer não conhece e o `save-state` fiel ignora). */
 const {quadroGuardado: _quadroGuardadoB4, resetRestored: resetarGgbRestored, ...metodosGgbQuadro} = criarMetodosGgbQuadro({
   registrarReal,
+  registrarLogFiel,
   disparar: dispararOuvintes,
   configGgb: () => ({
     offline: configCasca?.ggbPack === true,
@@ -1690,7 +1723,9 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
    virada publica a disponibilidade de captura como a fiel fazia. */
 const identidadeAmbitusTransporte = {token: '', porta: 0};
 const ponteAmbitus = criarPonteAmbitus({
-  log: (linha) => registrarReal('ambitus', linha),
+  /* main.cjs:231: a ponte Ambitus grava em `ambitus` no log fiel; o
+     diagnóstico `registrarReal` segue só com SUMMA_NATIVO_DEBUG=1. */
+  log: (linha) => { registrarReal('ambitus', linha); registrarLogFiel('ambitus', 'info', linha); },
   identidade: identidadeAmbitusTransporte,
   lerInkReading: () => estadoEmMemoria.inkReading === true,
   gravarInkReading: async (ligado) => { await aplicarPatchEstado({inkReading: ligado}); },
@@ -2578,7 +2613,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   sha256Hex: sha256HexBytes,
   novoId: () => crypto.randomUUID(),
   agoraIso: () => new Date(relogioProvaMs ?? Date.now()).toISOString(),
-  registrarReal, registrarChamada,
+  registrarReal, registrarChamada, registrarLogFiel,
   /* D2 (B.11): a janela escondida do porte gera o PDF (createPDF do
      WKWebView sobre a página de impressão fiel); o curso e a cópia moram
      nos comandos Rust confinados de livre/promocao. */
@@ -2623,7 +2658,13 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     return /** @type {any} */ (lida?.config ?? null);
   },
   gravarConfigJson: async (/** @type {any} */ config) => {
-    await invoke('casca_config_gravar', {configJson: JSON.stringify(config)});
+    try {
+      await invoke('casca_config_gravar', {configJson: JSON.stringify(config)});
+    } catch (erro) {
+      const mensagem = mensagemDoErroInvoke(erro);
+      const code = erro && typeof erro === 'object' && typeof erro.code === 'string' && erro.code ? erro.code : '';
+      throw Object.assign(new Error(mensagem), code ? {code} : {});
+    }
   },
   lerDesk: () => JSON.parse(JSON.stringify(estadoEmMemoria)),
   /* O `systemLocale` fiel (main.cjs:329): LEARNING_DESK_LOCALE ou o
@@ -3006,7 +3047,10 @@ async function encerrarMutacaoLivre() {
     if (estadoEmMemoria.courseId === ID_LIVRE) await persistirSessaoLivre();
     else await persistirCursoDaMesa();
   } catch (erro) {
-    registrarChamada('free', `persist adiado falhou: ${erro instanceof Error ? erro.message : String(erro)}`);
+    const mensagem = erro instanceof Error ? erro.message : String(erro);
+    registrarChamada('free', `persist adiado falhou: ${mensagem}`);
+    /* desk-guards-host.cjs:31: o persist adiado que falha fica no log fiel. */
+    registrarLogFiel('free', 'info', `persist adiado falhou: ${mensagem}`);
   }
 }
 
@@ -3196,7 +3240,7 @@ async function trocarCursoLivre(idBruto) {
 
 const metodosConfig = criarMetodosConfig({
   abrirNotaCurso: (alvo) => obterEstudoB7().metodos.courseNotesOpenObsidian(alvo),
-  invoke, registrarReal, registrarChamada,
+  invoke, registrarReal, registrarChamada, registrarLogFiel,
   comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
   afirmarSemMutacao: () => livreSessoes.afirmarSemMutacao(),
   afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
@@ -3326,7 +3370,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 }
 
 const metodosProvedoresB6 = criarMetodosProvedores({
-  invoke, registrarReal, registrarChamada,
+  invoke, registrarReal, registrarChamada, registrarLogFiel,
   tutorLigado, tutorHttp,
   /* Listar provedores sobe o servidor, como o `acquireAuth` fiel:
      abrir Configurações não depende de a ponte já estar ligada. */
@@ -4028,29 +4072,27 @@ async function executarPedidoMesa(pedido) {
     };
   }
   if (pedido.kind === 'piece-inspect') {
-    /* `ver_peca` fiel: por id publicado (a peça da loja) ou inline; o roteiro
-       roda duas vezes e devolve passos/avisos/quadros do kit. Sem captura:
-       o executor não tem janela oculta para a folha (limite no RESULTADO). */
+    /* `viewPiece` fiel (`desk/activity-host.cjs:198-214`): `pickPieceViewPayload`
+       valida o pedido; por id lê a peça publicada na loja da conversa
+       (`store.list`/`store.read`) e peça ausente/incompleta é `MISSING` com
+       `invalidValue`; entradas desconhecidas recusam com `BAD_INPUT` contra as
+       declaradas pela peça antes de rodar o roteiro. Sem captura: o executor
+       não tem janela oculta para a folha (limite no RESULTADO). */
     const peca = obterPeca12();
     const montado = peca.montarPayloadVerPeca(plano);
     let definicao = montado.spec?.peca;
     if (!definicao) {
-      /* `ver_peca` por id lê a última versão publicada da loja. */
-      const {items} = await cartao.metodos.activityList();
-      const versoes = (items || []).filter((item) => item.id === montado.pecaId);
-      const ultima = versoes.reduce((maior, item) => (Number(item.version) > Number(maior?.version || 0) ? item : maior), null);
-      if (!ultima) {
-        throw new Error(`Atividade: pecaId recebeu ${JSON.stringify(montado.pecaId)}; esperado id de peça publicada.`);
-      }
       const escopoLeitura = await cartao.capturarEscopoAtividade();
-      const lido = await cartao.metodos.activityRead({id: ultima.id, version: ultima.version, scopeRef: escopoLeitura.scopeRef});
+      const itens = await cartao.lojaAtividades.listar(escopoLeitura.conversationId);
+      const achado = itens.find((/** @type {any} */ item) => item.id === montado.pecaId);
+      if (!achado) throw erroPecaIdAusente(montado.pecaId);
+      const lido = await cartao.lojaAtividades.ler(escopoLeitura.conversationId, achado.id, achado.version);
       definicao = lido?.spec?.peca;
-      if (!definicao) {
-        throw new Error(`Atividade: pecaId recebeu ${JSON.stringify(montado.pecaId)}; esperado id de peça publicada.`);
-      }
+      if (!definicao) throw erroPecaIdAusente(montado.pecaId);
     }
+    validarEntradasVerPeca({peca: definicao}, montado.entradas);
     const inspecao = await inspecionarPecaExecutor12(definicao, montado.entradas);
-    return {viewed: true, ...inspecao};
+    return {viewed: true, ...inspecao, ...(montado.pecaId ? {pecaId: montado.pecaId} : {})};
   }
   if (pedido.kind === 'figure-inspect') {
     /* B.11 fatia 11 (#8): a figura sai pelo markup do chat fiel — a cerca
@@ -4636,6 +4678,7 @@ function obterCartaoB7() {
        fiéis: boot-host.mts:261 e desk-guards-host.cjs:42-44). */
     emNavegacao: () => livreSessoes.navegacaoAtiva(),
     emEncerramento: () => fechamentoEmCurso,
+    geracaoAtividade: () => geracaoAtividade,
     mutacaoAtiva: () => livreSessoes.mutacaoAtiva(),
     esperarMutacao: () => livreSessoes.esperarMutacao(),
     comMutacao: (/** @type {string} */ rotulo, /** @type {any} */ fn) => livreSessoes.comMutacao(rotulo, fn),
@@ -4811,6 +4854,8 @@ async function verificarAtualizacaoCasca() {
 async function descarregarEFechar() {
   if (fechamentoEmCurso) return;
   fechamentoEmCurso = true;
+  /* `before-quit` fiel (`desk/main.cjs:450`): `activityHost.invalidate()`. */
+  invalidarEscopoAtividade(false);
   registrarReal('casca-save-flush', `ouvintes=${ouvintesSaveFlush.length}`);
   const flush = Promise.allSettled(
     ouvintesSaveFlush.map((fn) => Promise.resolve().then(() => fn())),
@@ -5144,6 +5189,9 @@ const deskReal = {
         if (recuperados > 0) registrarReal('livre.recuperarPromocoes', `${recuperados} diário(s)`);
       } catch (erroRecuperacao) {
         registrarChamada('livre.recuperarPromocoes', `falha ao recuperar diários: ${erroRecuperacao}`);
+        /* boot-host.mts:102 → free-boot-recovery.cjs:42: falha da varredura vai ao log fiel. */
+        const mensagemRecuperacao = erroRecuperacao instanceof Error ? erroRecuperacao.message : String(erroRecuperacao);
+        registrarLogFiel('free', 'info', `recuperação de promoções falhou: ${mensagemRecuperacao}`);
       }
       await metodosConfig.carregarConfig();
       if (configCasca?.livre === true || estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE || metodosConfig.configSemMaterias()) {
@@ -5647,7 +5695,7 @@ const deskReal = {
   ...metodosMidia,
   /* Tutor real sobre o fake (B.3): métodos em apoio-shim.mjs. */
   ...criarMetodosTutor({
-    tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
+    tutorLigado, registrarReal, registrarChamada, registrarLogFiel, stubNomeado, garantirTutor, tutorHttp,
     agora: () => relogioProvaMs ?? Date.now(),
     afirmarSemMutacao: () => livreSessoes.afirmarSemMutacao(),
     afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
@@ -5655,6 +5703,9 @@ const deskReal = {
     tutorReal: () => configCasca?.tutorReal === true,
     registrarInvalidadorConnect: (/** @type {() => void} */ fn) => { invalidarConnectTutor = fn; },
     limparEscopoLegado: () => { escopoLegadoVar = null; },
+    /* `stopBridge` fiel derruba connect e escopo de atividade juntos
+       (`tutor-bridge-host.cjs:104-110`): um ponto só, sem duas listas. */
+    aoPararPonte: () => invalidarEscopoAtividade(true),
     modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
     ponteTutorSubida: () => ponteTutorSubida,
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
@@ -5722,6 +5773,11 @@ const deskReal = {
       const resposta = await invoke('casca_chat_pdf_autorizar', {
         dirCasca: configCasca?.dir || '', sessao: sessaoB7(), pdfs,
       });
+      /* boot-host.mts:367 → chat-pdf-host.cjs:154: cada PDF pulado no envio vai
+         ao log fiel em `chat-pdf`, com o motivo já redigido pelo Rust. */
+      for (const ignorado of resposta?.ignorados || []) {
+        registrarLogFiel('chat-pdf', 'info', String(ignorado));
+      }
       registrarReal('chatPdfAutorizar', `${resposta?.pdfs?.length || 0} pdf(s), ${resposta?.ignorados?.length || 0} ignorado(s)`);
       return resposta;
     },
@@ -6210,7 +6266,7 @@ async function garantirSessaoLegadaNoServidor(caminho, ses, registro) {
   try {
     await garantirTutor();
     const atualizado = await admitirSessaoNoServidor(
-      {invoke, tutorHttp, sessoes, registrarChamada, registrarReal},
+      {invoke, tutorHttp, sessoes, registrarChamada, registrarReal, registrarLogFiel},
       caminho, registro, '',
       {
         registrarMcp: async (pasta) => {
@@ -6237,6 +6293,9 @@ async function garantirSessaoLegadaNoServidor(caminho, ses, registro) {
     );
     return String(atualizado?.nativeSessionId || ses || '');
   } catch (erro) {
+    /* Conversa removida durante o MCP: a admissão foi cancelada antes do
+       POST/gravação; não cai na carga de retomada sobre o descritor sumido. */
+    if (/** @type {any} */ (erro)?.cancelled === true) throw erro;
     registrarChamada('retomadaLegada', `${ses || 'sem ses_'} não garantido no servidor: ${erro}`);
     return '';
   }
@@ -6714,6 +6773,7 @@ function backupPreguicoso() {
       cursos: cursosBackup,
       ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
       idioma: () => idioma,
+      registrarLogFiel,
       recarregarAposRestaurar: async () => {
         await turnoPrincipal.aguardar();
         turnoPrincipal.reiniciarServico?.();
@@ -6805,7 +6865,13 @@ function backupPreguicoso() {
       /* `main.cjs:287` fiel: durante mutação Livre, navegação ou encerramento
          o tique só pula (nem erro, nem log, nem `auto()`). */
       if (livreSessoes.mutacaoAtiva() || livreSessoes.navegacaoAtiva() || fechamentoEmCurso) return;
-      void backupCasca.auto().catch(() => {});
+      /* `main.cjs:288` fiel: o catch pega o que é lançado fora do snapshot
+         (a guarda de ocupado), com a frase crua e o filtro. A falha do
+         snapshot já é logada dentro do próprio automático. */
+      void backupCasca.auto().catch((erro) => {
+        const mensagem = erro instanceof Error ? erro.message : String(erro ?? '');
+        if (!/Pare a resposta|Aguarde/.test(mensagem)) registrarLogFiel('backup', 'info', mensagem);
+      });
     }, 60000)?.unref?.();
   }
   return backupCasca.metodos;

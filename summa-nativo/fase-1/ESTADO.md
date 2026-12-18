@@ -5659,14 +5659,15 @@ quando o disco estiver livre de capturas. Xournal/chave do OpenCode Go: aguarda 
 - Regra 14:23 (Lucas via Duet): a cadeia principal do tutor (17 fatias) entra em 4 merges ff, um por bloco de
   `orq5/revisao-pilha-tutor.md`, com CI 3 OS + suíte no topo exato e só fatias já aprovadas individualmente (Duet 15:00 item 3).
 
-## MERGES E REGISTROS — 18/12/2026 (orquestradora 5; Duet 17/12 15:25 até 18/12, pos 5672)
+## MERGES E REGISTROS — 18/12/2026 (orquestradora 5; Duet 17/12 15:25 até 18/12, pos 5922)
 
 ### Merges desde 17/12 15:05 (todos ff, CI 3 OS + suíte do Mac OK no topo exato; merge ≠ `[x]`)
 - 17/12: lote 1 `ceca08b3` (CI 50136230812), checagem-rapida `5d3c37ef` (50140591062), lote 2 `73ac50c0`+`cb353a5f` (50127369095),
   tutor blocos 2 `0f7b99ba` (50132119123) e 3 `5261ec53` (50132118117), grupos 4 e 5, GGB blocos 1 `0af18ce6` (50146834195) a 4
   `d4cfd017`, logs-debug, filas de escrita, restauro ordem/ocioso, estilos do PDF, autoteste e relógio de captura `cb53639a`.
 - 18/12: GGB bloco 5 `19c8069f` (50218889349); pdf-altura-fiel `5e0e4a50` (50225305032); GGB bloco 6 `7c79d435` (50229738753);
-  relogio-prova-lacunas `444ce43e` (50230567330).
+  relogio-prova-lacunas `444ce43e` (50230567330); atividades-erros-fiel `7d26ee69` (50232221414); `ses_local_N` `8099271b`
+  (50233079877); ses-id-regravar `6a68bdbe` (50233862337); logs-153-lacunas `33678f92` (50237215089).
 - Exceção de trailer: `8fe69354` tem `Co-Authored-By` e não será reescrito. Os commits seguintes não levam trailer.
 - Ensaio `t3/resync-tutor-cadeia-a` `5ae655cd` e WIP `1719514b`: obsoletos, branches mantidas.
 
@@ -5695,6 +5696,19 @@ quando o disco estiver livre de capturas. Xournal/chave do OpenCode Go: aguarda 
 - `estudo/activities.json` de builds antigos do porte não é migrado nem apagado: essas atividades deixam de aparecer (aceito).
 - Arquivos só do porte que já guardam `ses_local_N` ficam como estão (aceito).
 
+### Sessão do tutor e id do servidor (`8099271b`, `6a68bdbe`)
+- O servidor cunha o `ses_` e ele é gravado uma vez no descritor; o porte não inventa mais `ses_local_N`. Um connect por vez no app
+  inteiro, como `tutor-bridge-host.cjs:27,43-56`; navegar cancela a carga velha.
+- Se a gravação do id falha, ele fica em memória, é reusado e regravado no próximo ponto natural, sem timer
+  (`opencode-session-record.mts:16-60`). Fechar o app antes disso perde o id, como na 1.5.3.
+- DIFERENÇA ACEITA (Duet, 18/12): a fila de escrita fica presa durante a chamada ao servidor. Outras gravações da conversa que está
+  abrindo podem esperar até ~130 s (ferramentas 70 + GET 30 + POST 30), só com servidor sem resposta. A 1.5.3 não tem fila; no porte é
+  ela que impede dois connects de criarem duas sessões. Todos os prazos são os da 1.5.3 (`opencode-http.cjs:19-20,82-91`).
+
+### Log fiel (`33678f92`)
+- `desk.log` passa a mascarar segredos e a cortar a frase em 4.000 caracteres (`log-entry.mjs:76-81`); antes a frase ia crua.
+- Com o tutor ocupado, o backup automático para antes do snapshot e não conta como backup que falhou (`study-backup-host.cjs:62-65`).
+
 ### Endurecimentos e diferenças técnicas sem efeito visível
 - `ggb-cache`: recusa fuga do diretório (`../x`, `.. /fora`, `a:b/../../fora`) e NUL. No Windows `a:b` é aceito como ADS.
 - Logs do porte só com `SUMMA_NATIVO_DEBUG=1`; erro de `pintarPagina` segue silencioso na tela.
@@ -5707,10 +5721,10 @@ quando o disco estiver livre de capturas. Xournal/chave do OpenCode Go: aguarda 
 ### `[~]` abertos e donos
 | Lacuna | Dono |
 |---|---|
-| `ses_local_N` repetido ao abrir duas conversas antigas juntas; nenhum `[x]` de tutor/chat lateral antes | `ses-local-servidor` |
-| Regravar o id do servidor quando a gravação falha (`opencode-session-record.mts:16-60`) | `ses-id-regravar` |
-| Textos de erro e `scopeRef` das atividades | `atividades-erros-fiel` |
-| Linhas de `desk.log` que a 1.5.3 grava e o porte não | `logs-1.5.3-lacunas` |
+| Tirar o registro de ferramentas da fila da conversa (espera máxima de ~130 s para ~60 s) | `mcp-fora-da-fila` |
+| Abrir conversa Livre já promovida (`session-library-host.cjs:66-75`) e resultado da busca de estudo (`study-host.cjs:30-84`) | `livre-promovida-e-busca-estudo` |
+| Diferenças restantes das atividades (`RESULTADO-ATIVIDADES-ERROS-FIEL.md`, seção 3) | `atividades-lacunas-2` |
+| `desk.log`: ~25 chamadas da 1.5.3 que faltam, `ts` numérico em vez de ISO, "Ver o log" sem os campos extras | `logs-1.5.3-lacunas` |
 | Hora real em `course-conversations.mjs:115`, `chat/chat-conferir.mjs:64` e nos horários do chat principal (`chat-events`, `chat-turn`, `worklog/*`, `shim-boot.mjs` `tradutorTutor`) | `relogio-prova-src` |
 | Estudo: minimizar/restaurar, before-quit, suspend/resume (`desk/main.cjs:184,195,292-293,445-451`) | `estudo-ciclo-janela-fiel` |
 | CSS inline, `em`/`pt`/`calc` e `#tutor-state` na altura de linha | `line-height-lacunas` |

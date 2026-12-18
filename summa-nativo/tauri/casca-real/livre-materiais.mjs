@@ -25,6 +25,15 @@ import {normalizarLayoutCarregado, sanitizarEstadoCurso} from './estado-shim.mjs
  * @param {any} sessoes @param {any} deps
  */
 function criarMateriaisLivres(sessoes, deps) {
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
+  const mensagemDeErro = (/** @type {unknown} */ erro) => erro instanceof Error ? erro.message : String(erro);
+
+  /** O `rememberPdfModel` dentro do try/catch do free-host.cjs:74,89. @param {any} escolha */
+  async function lembrarModeloPdfComLog(escolha) {
+    try { await deps.lembrarModeloPdf?.(escolha); }
+    catch (erro) { registrarLogFiel('tutor-pdf', 'info', `PDF salvo; modelo não lembrado: ${mensagemDeErro(erro)}`); }
+  }
+
   /** A assinatura `%PDF-` nos primeiros KB, como o `importPdf` fiel confere. @param {Uint8Array} bytes @returns {boolean} */
   function temAssinaturaPdf(bytes) {
     const janela = bytes.subarray(0, Math.min(1024, bytes.length));
@@ -325,7 +334,7 @@ function criarMateriaisLivres(sessoes, deps) {
         throw erro;
       }
       await deps.aoMaterialLivreGerado?.(entrada);
-      await deps.lembrarModeloPdf?.({model: gerado.modelo, options: gerado.opcoes}).catch(() => {});
+      await lembrarModeloPdfComLog({model: gerado.modelo, options: gerado.opcoes});
       deps.registrarReal('livre.salvarMaterial', `${entrada.name} bytes=${entrada.bytes}`);
       return entrada;
     });
@@ -371,8 +380,9 @@ function criarMateriaisLivres(sessoes, deps) {
         await deps.apagarMaterialCurso({dirCurso: curso.path, caminho: gravado.caminho}).catch(() => false);
         throw erro;
       }
-      await deps.limparRascunhoCurso?.(typeof payload?.draftId === 'string' ? payload.draftId : '').catch(() => {});
-      await deps.lembrarModeloPdf?.({model: gerado.modelo, options: gerado.opcoes}).catch(() => {});
+      await lembrarModeloPdfComLog({model: gerado.modelo, options: gerado.opcoes});
+      try { await deps.limparRascunhoCurso?.(typeof payload?.draftId === 'string' ? payload.draftId : ''); }
+      catch (erro) { registrarLogFiel('tutor-pdf', 'info', `PDF salvo; prévia preservada: ${mensagemDeErro(erro)}`); }
       deps.registrarReal('livre.salvarMaterialCurso', `${gravado.nome} bytes=${gravado.bytes}`);
       return {
         saved: true,
@@ -481,7 +491,11 @@ function criarMateriaisLivres(sessoes, deps) {
    * @returns {Promise<void>}
    */
   async function desfazerPromocao(alvo) {
-    try { await deps.restaurarDiario(alvo.token); } catch { /* o próximo passo decide */ }
+    try { await deps.restaurarDiario(alvo.token); }
+    catch (erro) {
+      /* free-promotion-host.cjs:150: o rollback do diário que falha vai ao log fiel. */
+      registrarLogFiel('free', 'info', `rollback da promoção falhou: ${mensagemDeErro(erro)}`);
+    }
     try { await deps.desfazerPromocaoDisco(alvo.plano); } catch { /* não apaga o que divergiu */ }
     let limpou = false;
     try {
@@ -563,6 +577,9 @@ function criarMateriaisLivres(sessoes, deps) {
       ];
       if (caminhos.descritor) arquivos.push({rotulo: 'descritor', caminho: caminhos.descritor});
       await deps.abrirDiario({token, arquivos, registro: registroDiario});
+      /* Ponto de virada (free-promotion-host.cjs:140-171): com o recibo gravado
+         a matéria existe. Desfazer daqui em diante apagaria a pasta dela. */
+      let comprometida = false;
       try {
         await deps.marcarDiario(token, 'applying');
         const configAtualizada = await aplicarConfigEDeskPromocao({
@@ -580,13 +597,26 @@ function criarMateriaisLivres(sessoes, deps) {
           promotion: {...plano, status: 'promoted', courseId: cursoId, courseName: nome, receipt: recibo},
         }, concluindo.rev);
         await sessoes.persistir();
-        await deps.marcarDiario(token, 'committed');
-        await deps.concluirDiario(token);
-        await deps.adotarPromocao({cursoId, cursoNome: nome, courseState, sessaoToken: registro.nativePath || '', configAtualizada});
+        comprometida = true;
+        try { await deps.marcarDiario(token, 'committed'); }
+        catch (erro) {
+          /* free-promotion-host.cjs:146: diário que não avança depois do commit vai ao log fiel. */
+          registrarLogFiel('free', 'info', `diário da promoção ${token} não avançou: ${mensagemDeErro(erro)}`);
+        }
+        try { await deps.concluirDiario(token); }
+        catch (erro) {
+          /* free-promotion-host.cjs:147: diário que não é removido depois do commit vai ao log fiel. */
+          registrarLogFiel('free', 'info', `diário da promoção ${token} não foi removido: ${mensagemDeErro(erro)}`);
+        }
+        try { await deps.adotarPromocao({cursoId, cursoNome: nome, courseState, sessaoToken: registro.nativePath || '', configAtualizada}); }
+        catch (erro) {
+          /* free-promotion-host.cjs:169-171: o boot lê o estado já gravado antes do commit. */
+          registrarLogFiel('free', 'info', `promoção concluída; adoção parcial: ${mensagemDeErro(erro)}`);
+        }
         deps.registrarReal('livre.promover', `${nome} -> ${plano.folderPath}`);
         return {created: true, course: {id: cursoId, name: nome}, data: await deps.dadosCorrentes()};
       } catch (erro) {
-        await desfazerPromocao({token, plano, sessaoId: registro.id}).catch(() => {});
+        if (!comprometida) await desfazerPromocao({token, plano, sessaoId: registro.id}).catch(() => {});
         throw erro;
       }
     });
@@ -655,6 +685,13 @@ function criarMateriaisLivres(sessoes, deps) {
       const sessaoId = typeof executado.sessaoId === 'string' ? executado.sessaoId : '';
       const registro = sessaoId ? sessoes.buscar(sessaoId) : null;
       const plano = executado.plano || (registro && registro.promotion) || null;
+      const sessaoIdDiario = typeof executado.sessaoId === 'string' && executado.sessaoId
+        ? executado.sessaoId : (registro && registro.id ? String(registro.id) : '');
+      /** O rollback do diário no boot: `free-promotion.cjs:243` e o action do `free-boot-recovery.cjs:23`. */
+      const logarDiarioDesfeito = () => {
+        registrarLogFiel('free', 'info', `promoção ${token} desfeita (${sessaoIdDiario})`);
+        registrarLogFiel('free', 'info', JSON.stringify({token, sessionId: sessaoIdDiario, action: 'rolled-back'}));
+      };
       if (fase === 'prepared' || fase === 'applying') {
         await deps.restaurarDiario(token);
         if (plano) await deps.desfazerPromocaoDisco(plano).catch(() => {});
@@ -663,10 +700,12 @@ function criarMateriaisLivres(sessoes, deps) {
           await sessoes.persistir();
         }
         await deps.concluirDiario(token);
+        logarDiarioDesfeito();
       } else {
         if (!plano || !executado.courseId) {
           await deps.restaurarDiario(token);
           await deps.concluirDiario(token);
+          logarDiarioDesfeito();
           recuperados += 1;
           continue;
         }

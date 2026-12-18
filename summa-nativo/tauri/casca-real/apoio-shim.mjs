@@ -486,14 +486,14 @@ export async function abrirConversaNoServe(opcoes) {
  * ausente) mantém a pendência sem log, como o callback `null` fiel.
  * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   sessoes: ReturnType<typeof criarLojaDeSessoes>,
- *   registrarChamada?: (n: string, d: unknown) => void}} deps
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void}} deps
  * @param {string} caminho @param {string} nome @param {string} idConversa
  * @param {string} idSessao @param {Record<string, any> | null} fallback
  * @returns {Promise<Record<string, any> | null>}
  */
 async function gravarSessaoPendenteNaVez(deps, caminho, nome, idConversa, idSessao, fallback) {
   const {invoke, sessoes} = deps;
-  const registrarChamada = deps.registrarChamada || (() => {});
+  const registrarLogFiel = deps.registrarLogFiel || (() => {});
   const pendente = sessaoPendenteDaConversa(nome);
   if (!pendente || pendente.id !== idSessao) return fallback || null;
   const atual = await sessoes.lerRegistro(caminho).catch(() => null);
@@ -514,7 +514,7 @@ async function gravarSessaoPendenteNaVez(deps, caminho, nome, idConversa, idSess
     return retorno(atual);
   } catch (erro) {
     if (marcarFalhaDaSessaoPendenteDaConversa(nome, idSessao)) {
-      registrarChamada('opencode', `id da sessão não gravado no descritor: ${erro?.message || erro}`);
+      registrarLogFiel('opencode', 'info', `id da sessão não gravado no descritor: ${erro?.message || erro}`);
     }
     return retorno(atual);
   }
@@ -526,7 +526,7 @@ async function gravarSessaoPendenteNaVez(deps, caminho, nome, idConversa, idSess
  * novo, sem timer. Sem pendência não toca no descritor.
  * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   sessoes: ReturnType<typeof criarLojaDeSessoes>,
- *   registrarChamada?: (n: string, d: unknown) => void}} deps
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void}} deps
  * @param {string} caminho
  * @returns {Promise<Record<string, any> | null>}
  */
@@ -564,39 +564,69 @@ async function tentarGravarSessaoPendenteDaConversa(deps, caminho) {
  *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>,
  *   sessoes: ReturnType<typeof criarLojaDeSessoes>,
  *   registrarChamada?: (n: string, d: unknown) => void,
- *   registrarReal?: (n: string, d: unknown) => void}} deps
+ *   registrarReal?: (n: string, d: unknown) => void,
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void}} deps
  * @param {string} caminho caminho absoluto do descritor da conversa
  * @param {Record<string, any>} registro descritor lido
  * @param {string} pasta pasta da conversa ('' recalcula pelo id do registro)
  * @param {{registrarMcp?: ((pasta: string) => Promise<any>) | null,
- *   antesDoPost?: ((sessaoAtual: string) => Promise<boolean>) | null}} [opcoes]
+ *   antesDoPost?: ((sessaoAtual: string) => Promise<boolean>) | null,
+ *   descritorSintetico?: boolean}} [opcoes]
  * @returns {Promise<Record<string, any>>}
  */
-export async function admitirSessaoNoServidor(deps, caminho, registro, pasta, {registrarMcp = null, antesDoPost = null} = {}) {
+export async function admitirSessaoNoServidor(deps, caminho, registro, pasta, {registrarMcp = null, antesDoPost = null, descritorSintetico = false} = {}) {
   const {invoke, tutorHttp, sessoes} = deps;
   const registrarChamada = deps.registrarChamada || (() => {});
   const registrarReal = deps.registrarReal || (() => {});
   if (registro?.engine && registro.engine !== 'opencode') return registro;
   const nome = nomeDeConversaNativa(caminho);
+  const idDaPasta = String(registro?.id || uuidDoCaminhoConversa(caminho));
+  const pastaDaVez = typeof pasta === 'string' && pasta ? pasta : await pastaDaConversa(invoke, idDaPasta);
+  /* O MCP é da pasta e tem prazo próprio (PUT + espera do handshake); fica
+     fora da fila da conversa para não segurar as outras gravações dela. A
+     ordem fiel é mantida: o MCP termina ANTES do GET/POST da sessão
+     (`opencode-adapter.cjs:175-183`). */
+  if (typeof registrarMcp === 'function') await registrarMcp(pastaDaVez);
   return await naFilaDaConversa(nome, async () => {
-    const fresco = (await sessoes.lerRegistro(caminho).catch(() => null)) || registro;
-    const id = String(fresco?.id || uuidDoCaminhoConversa(caminho));
-    const gravado = typeof fresco?.nativeSessionId === 'string' && fresco.nativeSessionId
-      ? fresco.nativeSessionId : '';
+    const fresco = await sessoes.lerRegistro(caminho).catch(() => null);
+    if (!fresco) {
+      /* Descritor fora do disco: se era uma conversa existente que sumiu
+         enquanto o MCP esperava, não admite nem grava em caminho removido.
+         Esboço sintético de estado órfão segue o retrato recebido, como
+         antes; descritor existente mas ilegível também cai no retrato. */
+      const existe = typeof sessoes.existeNoDisco === 'function'
+        ? await sessoes.existeNoDisco(caminho).catch(() => false)
+        : false;
+      if (!existe && !descritorSintetico) {
+        esquecerSessaoPendenteDaConversa(nome);
+        /* Sem conversa para admitir: falha como connect cancelado, antes do
+           GET/POST e sem deixar o chamador gravar estado/descritor. */
+        throw Object.assign(Error(mensagemTutor('tutor.error.cancelled')), {cancelled: true, notSent: true});
+      }
+    }
+    const descritor = fresco || registro;
+    const id = String(descritor?.id || uuidDoCaminhoConversa(caminho));
+    if (idDaPasta && id !== idDaPasta) {
+      /* O caminho agora guarda outra conversa: o id de uma sessão admitida
+         na pasta original não pode ser gravado neste descritor. */
+      return descritor;
+    }
+    const gravado = typeof descritor?.nativeSessionId === 'string' && descritor.nativeSessionId
+      ? descritor.nativeSessionId : '';
     /* Já gravado: a pendência antiga não vale mais e nunca é sobrescrita. */
     if (gravado) esquecerSessaoPendenteDaConversa(nome);
     const pendente = gravado ? null : sessaoPendenteDaConversa(nome);
     const sessaoAtual = gravado || pendente?.id || '';
     const {idSessao} = await abrirConversaNoServe({
-      invoke, tutorHttp, idConversa: id, sessaoAtual, pasta,
-      registrarMcp: typeof registrarMcp === 'function' ? registrarMcp : null,
+      invoke, tutorHttp, idConversa: id, sessaoAtual, pasta: pastaDaVez,
+      registrarMcp: null,
       ...(typeof antesDoPost === 'function' ? {antesDoPost} : {}),
       registrarReal, registrarChamada,
     });
-    if (gravado) return fresco;
+    if (gravado) return descritor;
     guardarSessaoPendenteDaConversa(nome, idSessao);
     return (await gravarSessaoPendenteNaVez(
-      {invoke, sessoes, registrarChamada}, caminho, nome, id, idSessao, fresco)) || {...fresco, id, nativeSessionId: idSessao};
+      {invoke, sessoes, registrarLogFiel: deps.registrarLogFiel}, caminho, nome, id, idSessao, descritor)) || {...descritor, id, nativeSessionId: idSessao};
   });
 }
 
@@ -707,6 +737,7 @@ export async function publicarInstrucoesTutor({tutorHttp, serverId, texto, regis
  * por parâmetro); aqui ficam só os contratos com o renderer.
  * @param {{tutorLigado: () => boolean, registrarReal: (n: string, d: unknown) => void,
  *   registrarChamada: (n: string, d: unknown) => void, stubNomeado: (n: string) => any,
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void,
  *   garantirTutor: () => Promise<void>, tutorHttp: (m: string, r: string, c?: unknown, timeoutMs?: number) => Promise<any>,
  *   lerCatalogoTutor: () => Promise<Array<Record<string, any>>>,
  *   selecaoCorrenteTutor: (m: Array<Record<string, any>>) => Promise<any>,
@@ -745,6 +776,7 @@ export async function publicarInstrucoesTutor({tutorHttp, serverId, texto, regis
  *   sessoes?: ReturnType<typeof criarLojaDeSessoes>,
  *   registrarInvalidadorConnect?: (fn: () => void) => void,
  *   limparEscopoLegado?: () => void,
+ *   aoPararPonte?: () => void,
  *   lerEstado?: () => Record<string, any>, aplicarEstado?: (patch: Record<string, any>) => void,
  *   gravarEstado?: (origem?: string) => Promise<any>, agora?: () => number}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
@@ -771,7 +803,11 @@ export function criarMetodosTutor(deps) {
   /* Zera a vaga global e avança a geração (fiel `stopBridge`/`parkBridge`,
      `tutor-bridge-host.cjs:106,137`); só é chamada depois das guardas e
      validações de cada navegação, antes da primeira mudança de estado. */
-  const invalidarConnect = () => { connectSeq += 1; connectEmVoo = null; };
+  const invalidarConnect = () => {
+    connectSeq += 1;
+    connectEmVoo = null;
+    if (typeof deps.aoPararPonte === 'function') deps.aoPararPonte();
+  };
   const limparEscopoLegado = () => {
     if (typeof deps.limparEscopoLegado === 'function') deps.limparEscopoLegado();
   };
@@ -896,7 +932,7 @@ export function criarMetodosTutor(deps) {
   async function tentarGravarSessaoPendenteDoAceite(descricao) {
     const caminho = String(descricao?.path || '');
     if (!caminho) return null;
-    return await tentarGravarSessaoPendenteDaConversa({invoke, sessoes, registrarChamada}, caminho);
+    return await tentarGravarSessaoPendenteDaConversa({invoke, sessoes, registrarLogFiel: deps.registrarLogFiel}, caminho);
   }
 
   /** Grava a fase de entrega no sidecar sem derrubar o envio (falha só loga). */
@@ -963,7 +999,7 @@ export function criarMetodosTutor(deps) {
     const gravado = await naFilaDaConversa(nomeConversa, async () => {
       guardarSessaoPendenteDaConversa(nomeConversa, nativeSessionId);
       return await gravarSessaoPendenteNaVez(
-        {invoke, sessoes, registrarChamada}, sessao.path, nomeConversa, id, nativeSessionId, null);
+        {invoke, sessoes, registrarLogFiel: deps.registrarLogFiel}, sessao.path, nomeConversa, id, nativeSessionId, null);
     });
     const nativeFinal = typeof gravado?.nativeSessionId === 'string' && gravado.nativeSessionId
       ? gravado.nativeSessionId : nativeSessionId;
@@ -974,11 +1010,14 @@ export function criarMetodosTutor(deps) {
    *  `admitSession` fiel (ver `admitirSessaoNoServidor` no topo deste módulo):
    *  descritor sem `ses_` deixa o servidor cunhar e o `onSessionId` grava no
    *  descritor uma vez. */
-  async function admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp, conversationId = '', notificarMcp = true}) {
+  async function admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp, conversationId = '', notificarMcp = true, descritorSintetico = false}) {
     return await admitirSessaoNoServidor(
-      {invoke, tutorHttp, sessoes, registrarChamada, registrarReal},
+      {invoke, tutorHttp, sessoes, registrarChamada, registrarReal, registrarLogFiel: deps.registrarLogFiel},
       caminho, registro, pasta,
-      {registrarMcp: registrarMcp ? (pastaDaVez) => registrarMcpNaPasta(pastaDaVez, notificarMcp, conversationId || caminho) : null},
+      {
+        registrarMcp: registrarMcp ? (pastaDaVez) => registrarMcpNaPasta(pastaDaVez, notificarMcp, conversationId || caminho) : null,
+        ...(descritorSintetico ? {descritorSintetico: true} : {}),
+      },
     );
   }
 
@@ -992,6 +1031,7 @@ export function criarMetodosTutor(deps) {
     let registro = caminho ? await sessoes.lerRegistro(caminho, {recuperar: true}) : null;
     if (!aindaAtual()) throw erroConnectCancelado();
     let criadaAgora = false;
+    let descritorSintetico = false;
     if (!registro && caminho && ehCaminhoDeConversaNativa(caminho)) {
       /* Estado já apontou para o descritor (boot/rotação de matéria); leitura
          sem handler (harness mínimo) não inventa outra conversa. */
@@ -1000,13 +1040,16 @@ export function criarMetodosTutor(deps) {
         nativeSessionId: null, nativeEstablished: false, courseId: curso,
         started: agora(), preview: '',
       };
+      descritorSintetico = true;
     }
     if (!registro || registro.engine !== 'opencode') {
       const nova = await novaDescricao();
       if (!aindaAtual()) throw erroConnectCancelado();
       caminho = nova.path;
       criadaAgora = true;
-      registro = (await sessoes.lerRegistro(caminho))
+      const lido = await sessoes.lerRegistro(caminho);
+      if (!lido) descritorSintetico = true;
+      registro = lido
         || {id: nova.id, nativeSessionId: nova.nativeSessionId, engine: 'opencode', courseId: curso,
           started: nova.started, preview: nova.preview};
       if (!aindaAtual()) throw erroConnectCancelado();
@@ -1018,7 +1061,7 @@ export function criarMetodosTutor(deps) {
     if (!criadaNoServe) {
       const precisaRegistrar = opcoes?.registrarMcp === true || criadaAgora || !mcpRegistradoPorPasta.has(chaveMcpDaPasta(pasta));
       const notificarMcp = opcoes?.registrarMcp === true || criadaAgora || !mcpIndisponivelNaPasta(pasta);
-      registro = await admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp: precisaRegistrar, conversationId: caminho, notificarMcp});
+      registro = await admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp: precisaRegistrar, conversationId: caminho, notificarMcp, descritorSintetico});
       if (!aindaAtual()) throw erroConnectCancelado();
     }
     if (opcoes?.prepararNative === true) {

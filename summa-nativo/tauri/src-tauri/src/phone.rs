@@ -166,6 +166,7 @@ impl InternoPhone {
 pub struct PhoneEstado {
     interno: Mutex<InternoPhone>,
     emitir: Arc<dyn Fn(&str, Value) + Send + Sync>,
+    logar: Arc<dyn Fn(&str, &str, &str) + Send + Sync>,
     idle_ms: u64,
     token_fixo: Option<String>,
     candidatos_fixos: Option<Vec<rede::CandidatoPhone>>,
@@ -178,7 +179,17 @@ impl PhoneEstado {
                 let _ = app.emit(canal, carga);
             }
         });
-        Self::montar(emitir, IDLE_MS, None, None)
+        let logar: Arc<dyn Fn(&str, &str, &str) + Send + Sync> = Arc::new(|area, level, mensagem| {
+            crate::desklog::anexar_entrada(&crate::dir_casca(), area, level, mensagem);
+        });
+        Self::montar(emitir, IDLE_MS, None, None).com_logar(logar)
+    }
+
+    /// Injeção do log fiel (o `appendLog` da 1.5.3); nos testes entra um
+    /// capturador em memória, em produção o `desk.log` do Rust.
+    fn com_logar(mut self, logar: Arc<dyn Fn(&str, &str, &str) + Send + Sync>) -> Self {
+        self.logar = logar;
+        self
     }
 
     fn montar(
@@ -206,6 +217,7 @@ impl PhoneEstado {
                 rodando: false,
             }),
             emitir,
+            logar: Arc::new(|_, _, _| {}),
             idle_ms,
             token_fixo,
             candidatos_fixos,
@@ -715,6 +727,7 @@ fn atender_upload(estado: &PhoneEstado, stream: &mut TcpStream, pedido: PedidoHt
             Ok(limpo) => Some(limpo),
             Err(erro) => {
                 diag!("[phone] foto recusada (imagem malformada): {erro}");
+                (estado.logar)("phone", "info", &format!("foto recusada: {erro}"));
                 None
             }
         },
@@ -852,6 +865,40 @@ mod test_integracao_http {
             }]),
         );
         (Arc::new(estado), eventos)
+    }
+
+    /// Estado com o log fiel capturado (área, nível, frase) num vetor nomeado.
+    fn estado_de_teste_com_logs(
+        idle_ms: u64,
+        token_fixo: Option<&str>,
+    ) -> (Arc<PhoneEstado>, Arc<Mutex<Vec<(String, String, String)>>>) {
+        let eventos: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
+        let captura = eventos.clone();
+        let emitir: Arc<dyn Fn(&str, Value) + Send + Sync> =
+            Arc::new(move |_canal, carga| captura.lock().unwrap().push(carga));
+        let logs: Arc<Mutex<Vec<(String, String, String)>>> =
+            Arc::new(Mutex::new(Vec::new()));
+        let captura_logs = logs.clone();
+        let logar: Arc<dyn Fn(&str, &str, &str) + Send + Sync> = Arc::new(
+            move |area, level, mensagem| {
+                captura_logs.lock().unwrap().push((
+                    area.to_string(),
+                    level.to_string(),
+                    mensagem.to_string(),
+                ));
+            },
+        );
+        let estado = PhoneEstado::montar(
+            emitir,
+            idle_ms,
+            token_fixo.map(|t| t.to_string()),
+            Some(vec![rede::CandidatoPhone {
+                name: "test".to_string(),
+                address: "127.0.0.1".to_string(),
+            }]),
+        )
+        .com_logar(logar);
+        (Arc::new(estado), logs)
     }
 
     fn porta_do_status(status: &Value) -> u16 {
@@ -1045,6 +1092,35 @@ mod test_integracao_http {
             json!({ "ok": true, "count": 1 })
         );
         assert_eq!(estado.status()["count"], 1);
+    }
+
+    #[test]
+    fn upload_recusa_foto_malformada_loga_phone_info_fiel() {
+        let (estado, logs) = estado_de_teste_com_logs(600_000, Some(TOKEN_TESTE));
+        let ligado = estado.start("", Some("pt-BR"), Some("dark"), Some("graphite"));
+        let porta = porta_do_status(&ligado);
+        let caminho = format!("/{TOKEN_TESTE}/photo");
+        // Assinatura JPEG (ff d8 ff), mas o segmento APP0 declara 16 bytes e o
+        // arquivo termina antes: o cleaner recusa com a mensagem fiel.
+        let ruim = vec![0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0, 0, 0, 0, 0, 0];
+        let (status, _, corpo) = post_foto(porta, &caminho, &ruim, None);
+        assert_eq!(status, 415);
+        assert_eq!(
+            serde_json::from_slice::<Value>(&corpo).unwrap(),
+            json!({ "ok": false, "reason": "type" })
+        );
+        assert_eq!(
+            *logs.lock().unwrap(),
+            vec![(
+                "phone".to_string(),
+                "info".to_string(),
+                "foto recusada: JPEG malformado: segmento 0xe0 com 16 bytes passa do fim."
+                    .to_string(),
+            )]
+        );
+        let (status, _, _) = post_foto(porta, &caminho, &jpeg_sintetico(), Some("ok-01"));
+        assert_eq!(status, 201);
+        assert_eq!(logs.lock().unwrap().len(), 1, "foto válida não grava linha de recusa");
     }
 
     #[test]

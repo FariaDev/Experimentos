@@ -52,6 +52,8 @@ async function subirCasca({sufixo, conversas = {}, estadoInicial = null}) {
     gravacoes: [],
     /** @type {string[]} */
     logs: [],
+    /** @type {Array<{area: string, level: string, mensagem: string}>} */
+    logFiel: [],
     /** @type {Map<string, {id: string, messages: Array<Record<string, any>>}>} */
     sessoes: new Map(),
     contador: 0,
@@ -164,6 +166,7 @@ async function subirCasca({sufixo, conversas = {}, estadoInicial = null}) {
     if (comando === 'casca_legado_listar') return [];
     if (comando === 'casca_legado_ler' || comando === 'casca_legado_ler_base64') return null;
     if (comando === 'casca_relogio_prova') return null;
+    if (comando === 'casca_desk_log') { cena.logFiel.push({area: args.area, level: args.level, mensagem: args.mensagem}); return null; }
     if (comando === 'registrar_log') { cena.logs.push(String(args?.mensagem ?? '')); return null; }
     return undefined;
   }
@@ -180,9 +183,12 @@ async function subirCasca({sufixo, conversas = {}, estadoInicial = null}) {
   return {desk, cena, conversasVirtual, invoke};
 }
 
-/** @param {{logs: string[]}} cena @returns {string[]} */
+/** Só o `desk.log` fiel, na área/nível da 1.5.3 (`opencode-session-record.mts:59`):
+ * um diagnóstico `STUB desk.opencode` não conta como a linha.
+ * @param {{logFiel: Array<{area: string, level: string, mensagem: string}>}} cena @returns {string[]} */
 function linhasDaFalha(cena) {
-  return cena.logs.filter((linha) => linha.includes('id da sessão não gravado no descritor:'));
+  return cena.logFiel.filter((l) => l.area === 'opencode' && l.level === 'info').map((l) => l.mensagem)
+    .filter((linha) => linha.startsWith('id da sessão não gravado no descritor:'));
 }
 
 /** @param {Map<string, string>} conversas @param {string} uuid @returns {Record<string, any>} */

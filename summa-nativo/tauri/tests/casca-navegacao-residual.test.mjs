@@ -21,6 +21,7 @@ const TROCA = 'Aguarde a troca de sessão terminar.';
 const OPERACAO = 'Aguarde a operação em andamento terminar.';
 const SESSAO_MUDOU = 'A sessão mudou.';
 const NAO_PUBLICADA = 'A sessão mudou; a atividade não foi publicada.';
+const REABRIR = 'A sessão mudou; reabra a atividade.';
 const LIVRO_SUMIU = 'O livro deste cartão não está mais no Livros. Nada foi gravado.';
 const SPEC = {title: 'Contador', objective: 'Contar', alternativeMarkdown: 'some', html: '<p>1</p>', js: ''};
 const SPEC_PECA = {
@@ -503,4 +504,27 @@ test('causeArg achata a causa como error-detail.mjs fiel (caminho pessoal e marc
   assert.equal(causaArg(new Error(marcada)), marcada, 'causa já marcada volta intacta');
   assert.equal(causaArg(new Error('falha a\uE001b')), 'falha a b', 'separador vira espaço');
   assert.equal(causaArg(new Error('falha\uE002x')), 'falhax', 'escape solto sai');
+});
+test('escopo: voltar à mesma sessão Livre e saveConfig não revivem scopeRef (activity-host.cjs:40-53,215; boot-ipc-host.mts:153; tutor-bridge-host.cjs:109-110)', async () => {
+  const casca = await subirCasca({sufixo: 'escopo-volta', estadoInicial: estadoLivre(true)});
+  const init = await comPrazo(casca.desk.init(), 1500, 'init');
+  const config = init?.config || {courses: [{id: 'curso-b1', name: 'Básico', path: '/sintetico/b1'}]};
+  const s1 = await comPrazo(casca.desk.activityScope(), 1000, 'scope s1');
+  await comPrazo(casca.desk.openSession('free-session:s2'), 1500, 'open s2');
+  const s2 = await comPrazo(casca.desk.activityScope(), 1000, 'scope s2');
+  assert.notEqual(s2.scopeRef, s1.scopeRef, 'trocar de sessão Livre gera scopeRef novo');
+  await comPrazo(casca.desk.openSession('free-session:s1'), 1500, 'open s1 de volta');
+  const s1Volta = await comPrazo(casca.desk.activityScope(), 1000, 'scope s1 volta');
+  assert.notEqual(s1Volta.scopeRef, s1.scopeRef, 'voltar à mesma conversa Livre não revive o scopeRef antigo (activity-host.cjs:40-46,53)');
+  await rejeitaCom(
+    casca.desk.activityPublishPreview({scopeRef: s1.scopeRef, previaId: 'prv-naoexiste12'}),
+    REABRIR, 'scopeRef anterior à volta é recusado (activity-host.cjs:49-52)',
+  );
+  await comPrazo(casca.desk.saveConfig(config), 1500, 'saveConfig');
+  const depoisConfig = await comPrazo(casca.desk.activityScope(), 1000, 'scope depois config');
+  assert.notEqual(depoisConfig.scopeRef, s1Volta.scopeRef, 'saveConfig invalida o escopo (stopBridge fiel)');
+  await rejeitaCom(
+    casca.desk.activityPublishPreview({scopeRef: s1Volta.scopeRef, previaId: 'prv-naoexiste12'}),
+    REABRIR, 'scopeRef anterior ao saveConfig é recusado',
+  );
 });

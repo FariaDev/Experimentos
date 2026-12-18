@@ -571,8 +571,12 @@ fn casca_fechar_janela(app: tauri::AppHandle) -> Result<(), String> {
     if let Some(estado_mini) = app.try_state::<std::sync::Arc<janela::EstadoMini>>() {
         if let Some(janela_mini) = app.get_webview_window("principal") {
             if estado_mini.ligado(janela_mini.label()) {
-                let _ = estado_mini.lembrar_bounds(&janela_mini, &dir_casca());
-                estado_mini.encerrar(janela_mini.label());
+                let dir = dir_casca();
+                let _ = estado_mini.lembrar_bounds(&janela_mini, &dir);
+                if estado_mini.encerrar(janela_mini.label()).is_some() {
+                    /* mini-mode-host.cjs:203: fechar no mini também desliga e loga. */
+                    janela::registrar_mini_desligado(&dir);
+                }
             }
         }
     }
@@ -2021,6 +2025,7 @@ pub fn run() {
             barra_titulo::casca_barra_menu,
             barra_titulo::casca_janela_controle,
             notificacao::casca_notificar,
+            desklog::casca_desk_log,
             desklog::casca_abrir_log,
             desklog::casca_abrir_caminho,
             pending::casca_pending_ler,

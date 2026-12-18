@@ -67,13 +67,13 @@ function idCacheGgbValido(id) {
 /**
  * Cria o cache do applet sobre o transporte `invoke` do Rust.
  * @param {{invoke: (comando: string, args?: Record<string, unknown>) => Promise<unknown>,
- *   log?: (linha: string) => void}} deps
+ *   log?: (linha: string) => void, logFiel?: (linha: string) => void}} deps
  * @returns {{persist: (id: string, value: string) => Promise<void>,
  *   read: (id: string) => Promise<string>,
  *   remember: (id: string, value: string) => void,
  *   clear: () => void}}
  */
-export function criarCacheGgb({invoke, log = () => {}}) {
+export function criarCacheGgb({invoke, log = () => {}, logFiel = () => {}}) {
   /** @type {Map<string, string>} */
   const written = new Map();
   /** @param {string} id @param {string} value @returns {Promise<void>} */
@@ -97,7 +97,10 @@ export function criarCacheGgb({invoke, log = () => {}}) {
       await invoke('casca_ggb_cache_gravar', {id, valor: value});
       written.set(id, value);
     } catch (error) {
-      log(`cache do applet não gravado: ${error instanceof Error ? error.message : String(error)}`);
+      const linha = `cache do applet não gravado: ${error instanceof Error ? error.message : String(error)}`;
+      log(linha);
+      /* ggb-cache.cjs:26 (geogebra-host.cjs:294): a gravação que falha vai ao log fiel. */
+      logFiel(linha);
     }
   }
   /** @param {string} id @returns {Promise<string>} */
