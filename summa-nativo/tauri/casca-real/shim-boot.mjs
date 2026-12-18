@@ -807,13 +807,8 @@ const lojaTurnosAluno = criarLojaTurnosAluno();
 function trocarSessaoAtual(descritor) {
   if (descritor && typeof descritor.id === 'string' && descritor.id) {
     const sessaoAnterior = sessaoAtualVar.id;
-    if (sessaoAnterior !== descritor.id) {
-      /* Troca de conversa (`session-library-host.cjs:73-116`): `stopBridge`
-         fiel invalida o escopo de atividade e avança a geração. */
-      invalidarEscopoAtividade(true);
-      dialogosPendentesTutor.clear();
-    }
     sessaoAtualVar = {...sessaoAtualVar, ...descritor};
+    if (sessaoAnterior !== sessaoAtualVar.id) dialogosPendentesTutor.clear();
     geracaoRevisao += 1;
   }
 }
@@ -1053,10 +1048,6 @@ const relinkTutorPonteBase = criarReligadorPonteTutor({
   invalidarConnect: () => invalidarConnectTutor?.(),
   gravarEstado: async () => { await gravarEstadoComAviso('relinkTutor'); },
   pararPonte: async () => {
-    /* `stopBridge` fiel (`tutor-bridge-host.cjs:109-110`) / relink
-       (`tutor-relink.cjs:22`): invalidar o escopo deve acontecer ainda que o
-       comando de parada falhe. */
-    invalidarEscopoAtividade(true);
     await invoke('casca_tutor_parar');
     baseDoServe = '';
     ponteTutorSubida = false;
@@ -2760,9 +2751,6 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     turnoPrincipal.reiniciarServico?.();
     metodosConfig.adotarConfigPromovida(alvo.configAtualizada);
     cursoAntesDoLivre = null;
-    /* `free-promotion-host.cjs:166` fiel: `stopBridge('promoção da aba Livre
-       para matéria')` antes de `applyCourse`. */
-    invalidarEscopoAtividade(true);
     const idPromovido = String(alvo.cursoId || '');
     const salvo = sanitizarEstadoCurso(alvo.courseState || {});
     const ggbPromovido = (await ggbCache.read(idPromovido)) || salvo.ggbBase64 || '';
@@ -3074,12 +3062,9 @@ async function payloadLivreComMateriaisDisponiveis(payload) {
  * @param {any} registro
  */
 async function aplicarHidratacaoLivre(registro) {
-  const escopoAnterior = `${estadoEmMemoria.courseId || ''}\u0000${estadoEmMemoria.session || ''}\u0000${estadoEmMemoria.free?.activeId || ''}`;
   await turnoPrincipal.aguardar();
   turnoPrincipal.reiniciarServico?.();
   const patch = livreSessoes.hidratar(registro, estadoEmMemoria.theme);
-  const escopoNovo = `${ID_LIVRE}\u0000${registro?.nativePath || ''}\u0000${registro?.id || livreSessoes.ativo()?.id || ''}`;
-  if (escopoAnterior !== escopoNovo) invalidarEscopoAtividade(true);
   estadoEmMemoria = {...estadoEmMemoria, ...patch, free: livreSessoes.brutoEstado(), session: registro?.nativePath || estadoEmMemoria.session || '', courseId: ID_LIVRE, activeCourseId: ID_LIVRE};
   estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
   const materiais = await materiaisLivresDisponiveis(registro.materials);
@@ -3206,9 +3191,6 @@ async function trocarCursoLivre(idBruto) {
       await persistirCursoDaMesa();
       registrarCursoAntesDoLivre();
     }
-    /* `switch-course` fiel (`boot-ipc-host.mts:93`): `parkBridge`/`stopBridge`
-       invalida o escopo de atividade antes de aplicar a matéria nova. */
-    invalidarEscopoAtividade(true);
     const registro = await livreSessoes.garantirAtivo();
     invalidarConnectTutor?.();
     escopoLegadoVar = null;
@@ -3231,7 +3213,6 @@ async function trocarCursoLivre(idBruto) {
      applyCourse o persist() guarda a matéria nova e o desk. */
   if (estadoEmMemoria.courseId === ID_LIVRE) await persistirSessaoLivre();
   else await persistirCursoDaMesa();
-  invalidarEscopoAtividade(true);
   await aplicarCursoDeMateriaFiel(id);
   await persistirCursoDaMesa();
   await reiniciarConcessoesLeitor();
@@ -3270,9 +3251,6 @@ const metodosConfig = criarMetodosConfig({
     void sincronizarMenuNativo();
     void reaplicarGlobalConferir();
     turnoPrincipal.reiniciarServico?.();
-    /* `save-config` fiel (`boot-ipc-host.mts:153`): `stopBridge('configuração
-       salva')` invalida o escopo de atividade mesmo sem trocar de matéria. */
-    invalidarEscopoAtividade(true);
     if (!mudouOpenCode || configCasca?.tutorFake) return;
     const lido = await invoke('casca_config').catch(() => null);
     if (!lido || !configCasca) return;
@@ -5668,6 +5646,9 @@ const deskReal = {
     tutorReal: () => configCasca?.tutorReal === true,
     registrarInvalidadorConnect: (/** @type {() => void} */ fn) => { invalidarConnectTutor = fn; },
     limparEscopoLegado: () => { escopoLegadoVar = null; },
+    /* `stopBridge` fiel derruba connect e escopo de atividade juntos
+       (`tutor-bridge-host.cjs:104-110`): um ponto só, sem duas listas. */
+    aoPararPonte: () => invalidarEscopoAtividade(true),
     modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
     ponteTutorSubida: () => ponteTutorSubida,
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
@@ -6313,9 +6294,6 @@ async function abrirLegado(token, courseIdHint = '') {
       retomavel: true, nativeSessionId: sesLegado, sessao: sessaoAdotada,
     };
   }
-  /* `open-session` fiel (`session-library-host.cjs:73-116`): abrir conversa
-     (inclusive legada) para/derruba a ponte e invalida o escopo. */
-  invalidarEscopoAtividade(true);
   if (retomavel && tutorLigado() && connectNormalTutor && aindaNaAdotada()) {
     try {
       const carga = await connectNormalTutor();

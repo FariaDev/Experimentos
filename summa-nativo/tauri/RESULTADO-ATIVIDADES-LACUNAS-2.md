@@ -113,3 +113,10 @@ Livre + `saveConfig`).
   oculta); devolve passos/avisos/quadros/entradas e agora `pecaId` por id.
 - Itens do §3 fora do pedido (fusão com legado, `dirCache`, formato dos comandos Rust,
   textos marcados, `allowSender`, `stateGet` sem clone) ficaram intactos de propósito.
+
+## Resync sobre `bca9d4a7` (orquestradora 5, 18/12)
+- A seção A listava pontos de `invalidate()` um a um. Com `ses_local_N` mesclado, o porte já zera o connect em cada
+  `stopBridge`; agora o mesmo ponto derruba o escopo de atividade (`aoPararPonte`, `apoio-shim.mjs`), como
+  `tutor-bridge-host.cjs:104-110`. As chamadas avulsas saíram; resta só a do `before-quit` (`main.cjs:450`).
+- Isso cobre dois pontos que faltavam: cancelar a chamada ao tutor (`tutor-session-ipc.cjs:101-109`) e restaurar backup
+  (`main.cjs:271`). Teste: `casca-atividades-lacunas-2-shim.test.mjs`, vermelho só com o merge.

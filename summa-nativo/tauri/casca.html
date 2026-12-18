@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-jx2cQP6NelIjDXAKmdgj49sngWogOEfZJeCt2BzUcdw=' 'wasm-unsafe-eval' 'sha256-jx2cQP6NelIjDXAKmdgj49sngWogOEfZJeCt2BzUcdw=' 'sha256-jx2cQP6NelIjDXAKmdgj49sngWogOEfZJeCt2BzUcdw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-eiU8HgBB4UOr0CTR5iJ5GJSokGmO6KSicJB51tecbM0=' 'wasm-unsafe-eval' 'sha256-eiU8HgBB4UOr0CTR5iJ5GJSokGmO6KSicJB51tecbM0=' 'sha256-eiU8HgBB4UOr0CTR5iJ5GJSokGmO6KSicJB51tecbM0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -24900,6 +24900,7 @@ async function publicarInstrucoesTutor({tutorHttp, serverId, texto, registrarRea
  *   sessoes?: ReturnType<typeof criarLojaDeSessoes>,
  *   registrarInvalidadorConnect?: (fn: () => void) => void,
  *   limparEscopoLegado?: () => void,
+ *   aoPararPonte?: () => void,
  *   lerEstado?: () => Record<string, any>, aplicarEstado?: (patch: Record<string, any>) => void,
  *   gravarEstado?: (origem?: string) => Promise<any>, agora?: () => number}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
@@ -24926,7 +24927,11 @@ function criarMetodosTutor(deps) {
   /* Zera a vaga global e avança a geração (fiel `stopBridge`/`parkBridge`,
      `tutor-bridge-host.cjs:106,137`); só é chamada depois das guardas e
      validações de cada navegação, antes da primeira mudança de estado. */
-  const invalidarConnect = () => { connectSeq += 1; connectEmVoo = null; };
+  const invalidarConnect = () => {
+    connectSeq += 1;
+    connectEmVoo = null;
+    if (typeof deps.aoPararPonte === 'function') deps.aoPararPonte();
+  };
   const limparEscopoLegado = () => {
     if (typeof deps.limparEscopoLegado === 'function') deps.limparEscopoLegado();
   };
@@ -33601,13 +33606,8 @@ const lojaTurnosAluno = criarLojaTurnosAluno();
 function trocarSessaoAtual(descritor) {
   if (descritor && typeof descritor.id === 'string' && descritor.id) {
     const sessaoAnterior = sessaoAtualVar.id;
-    if (sessaoAnterior !== descritor.id) {
-      /* Troca de conversa (`session-library-host.cjs:73-116`): `stopBridge`
-         fiel invalida o escopo de atividade e avança a geração. */
-      invalidarEscopoAtividade(true);
-      dialogosPendentesTutor.clear();
-    }
     sessaoAtualVar = {...sessaoAtualVar, ...descritor};
+    if (sessaoAnterior !== sessaoAtualVar.id) dialogosPendentesTutor.clear();
     geracaoRevisao += 1;
   }
 }
@@ -33847,10 +33847,6 @@ const relinkTutorPonteBase = criarReligadorPonteTutor({
   invalidarConnect: () => invalidarConnectTutor?.(),
   gravarEstado: async () => { await gravarEstadoComAviso('relinkTutor'); },
   pararPonte: async () => {
-    /* `stopBridge` fiel (`tutor-bridge-host.cjs:109-110`) / relink
-       (`tutor-relink.cjs:22`): invalidar o escopo deve acontecer ainda que o
-       comando de parada falhe. */
-    invalidarEscopoAtividade(true);
     await invoke('casca_tutor_parar');
     baseDoServe = '';
     ponteTutorSubida = false;
@@ -35554,9 +35550,6 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     turnoPrincipal.reiniciarServico?.();
     metodosConfig.adotarConfigPromovida(alvo.configAtualizada);
     cursoAntesDoLivre = null;
-    /* `free-promotion-host.cjs:166` fiel: `stopBridge('promoção da aba Livre
-       para matéria')` antes de `applyCourse`. */
-    invalidarEscopoAtividade(true);
     const idPromovido = String(alvo.cursoId || '');
     const salvo = sanitizarEstadoCurso(alvo.courseState || {});
     const ggbPromovido = (await ggbCache.read(idPromovido)) || salvo.ggbBase64 || '';
@@ -35868,12 +35861,9 @@ async function payloadLivreComMateriaisDisponiveis(payload) {
  * @param {any} registro
  */
 async function aplicarHidratacaoLivre(registro) {
-  const escopoAnterior = `${estadoEmMemoria.courseId || ''}\u0000${estadoEmMemoria.session || ''}\u0000${estadoEmMemoria.free?.activeId || ''}`;
   await turnoPrincipal.aguardar();
   turnoPrincipal.reiniciarServico?.();
   const patch = livreSessoes.hidratar(registro, estadoEmMemoria.theme);
-  const escopoNovo = `${ID_LIVRE}\u0000${registro?.nativePath || ''}\u0000${registro?.id || livreSessoes.ativo()?.id || ''}`;
-  if (escopoAnterior !== escopoNovo) invalidarEscopoAtividade(true);
   estadoEmMemoria = {...estadoEmMemoria, ...patch, free: livreSessoes.brutoEstado(), session: registro?.nativePath || estadoEmMemoria.session || '', courseId: ID_LIVRE, activeCourseId: ID_LIVRE};
   estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
   const materiais = await materiaisLivresDisponiveis(registro.materials);
@@ -36000,9 +35990,6 @@ async function trocarCursoLivre(idBruto) {
       await persistirCursoDaMesa();
       registrarCursoAntesDoLivre();
     }
-    /* `switch-course` fiel (`boot-ipc-host.mts:93`): `parkBridge`/`stopBridge`
-       invalida o escopo de atividade antes de aplicar a matéria nova. */
-    invalidarEscopoAtividade(true);
     const registro = await livreSessoes.garantirAtivo();
     invalidarConnectTutor?.();
     escopoLegadoVar = null;
@@ -36025,7 +36012,6 @@ async function trocarCursoLivre(idBruto) {
      applyCourse o persist() guarda a matéria nova e o desk. */
   if (estadoEmMemoria.courseId === ID_LIVRE) await persistirSessaoLivre();
   else await persistirCursoDaMesa();
-  invalidarEscopoAtividade(true);
   await aplicarCursoDeMateriaFiel(id);
   await persistirCursoDaMesa();
   await reiniciarConcessoesLeitor();
@@ -36064,9 +36050,6 @@ const metodosConfig = criarMetodosConfig({
     void sincronizarMenuNativo();
     void reaplicarGlobalConferir();
     turnoPrincipal.reiniciarServico?.();
-    /* `save-config` fiel (`boot-ipc-host.mts:153`): `stopBridge('configuração
-       salva')` invalida o escopo de atividade mesmo sem trocar de matéria. */
-    invalidarEscopoAtividade(true);
     if (!mudouOpenCode || configCasca?.tutorFake) return;
     const lido = await invoke('casca_config').catch(() => null);
     if (!lido || !configCasca) return;
@@ -38462,6 +38445,9 @@ const deskReal = {
     tutorReal: () => configCasca?.tutorReal === true,
     registrarInvalidadorConnect: (/** @type {() => void} */ fn) => { invalidarConnectTutor = fn; },
     limparEscopoLegado: () => { escopoLegadoVar = null; },
+    /* `stopBridge` fiel derruba connect e escopo de atividade juntos
+       (`tutor-bridge-host.cjs:104-110`): um ponto só, sem duas listas. */
+    aoPararPonte: () => invalidarEscopoAtividade(true),
     modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
     ponteTutorSubida: () => ponteTutorSubida,
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
@@ -39107,9 +39093,6 @@ async function abrirLegado(token, courseIdHint = '') {
       retomavel: true, nativeSessionId: sesLegado, sessao: sessaoAdotada,
     };
   }
-  /* `open-session` fiel (`session-library-host.cjs:73-116`): abrir conversa
-     (inclusive legada) para/derruba a ponte e invalida o escopo. */
-  invalidarEscopoAtividade(true);
   if (retomavel && tutorLigado() && connectNormalTutor && aindaNaAdotada()) {
     try {
       const carga = await connectNormalTutor();

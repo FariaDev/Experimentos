@@ -54,6 +54,8 @@ test('shim-boot: saveConfig invalida o escopo e piece-inspect recusa MISSING/BAD
   const estudo = new Map();
   const lojaAtividades = criarLojaAtividadesFake({runtime: '/sintetico'});
   const documentos = [];
+  /** @type {Promise<void> | null} segura o servidor do tutor para manter um connect em voo */
+  let servidorPreso = null;
   const respostas = new Map();
   /** @type {Map<string, (evento: any) => void>} */
   const ouvintesTauri = new Map();
@@ -86,7 +88,7 @@ test('shim-boot: saveConfig invalida o escopo e piece-inspect recusa MISSING/BAD
       if (comando === 'casca_atividade_doc_gravar') { documentos.push(`${args.id}-v${args.versao}`); return null; }
       if (comando && comando.startsWith('casca_atividade_loja_')) return lojaAtividades.invoke(comando, args);
       if (comando === 'casca_mesa_responder') { respostas.set(args.id, args.resultado); return null; }
-      if (comando === 'casca_tutor_http') return {status: 200, payload: []};
+      if (comando === 'casca_tutor_http') { if (servidorPreso) await servidorPreso; return {status: 200, payload: []}; }
       if (comando === 'casca_lado_prova') return '';
       if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
       if (comando === 'casca_retomada_ler') return null;
@@ -125,6 +127,19 @@ test('shim-boot: saveConfig invalida o escopo e piece-inspect recusa MISSING/BAD
     (/** @type {any} */ erro) => erro instanceof Error && erro.message === 'A sessão mudou; reabra a atividade.',
     'scopeRef anterior ao saveConfig não volta a valer (activity-host.cjs:49-52,141)',
   );
+
+  /* Um `stopBridge` só (`tutor-bridge-host.cjs:104-110`): cancelar a chamada ao
+     tutor (`tutor-session-ipc.cjs:101-109`) também derruba o escopo. */
+  let soltarServidor = () => {};
+  servidorPreso = new Promise((resolver) => { soltarServidor = () => resolver(undefined); });
+  const antesDoCancelamento = await desk.activityScope();
+  const connectCancelado = desk.connect().catch(() => null);
+  assert.equal(await desk.connectCancel(), true, 'havia um connect em voo para cancelar');
+  const depoisDoCancelamento = await desk.activityScope();
+  assert.notEqual(depoisDoCancelamento.scopeRef, antesDoCancelamento.scopeRef, 'connectCancel passa pelo stopBridge e invalida o escopo');
+  servidorPreso = null;
+  soltarServidor();
+  await connectCancelado;
 
   /* piece-inspect: publica uma peça e inspeciona por id, inline e com erros fiéis. */
   const publicado = await despachar({id: 'pedido-peca-ok', kind: 'piece-publish', ...PECA_OK, toolCallId: 'tc-ok'});
