@@ -1,5 +1,11 @@
 # RESULTADO — busca de estudos fiel ao corpus da 1.5.3 (busca-corpus-fiel)
 
+**CI final (correção 4 — seção 9):** branch `t3/busca-corpus-fiel-fila`, run
+`50320688753` — `success` — https://github.com/FariaDev/Experimentos/actions/runs/50320688753 ;
+código final `98f7c6e94e03b4b667e132fab28b120b29aa99dc`. O run anterior `50319504480`
+falhou só no Windows num teste novo (caminho absoluto `C:\...` recusado pelo
+`caminhoNativoLivre`), corrigido em `98f7c6e9` sem tocar no app.
+
 Data: 18/12/2026. Worktree `/Volumes/Hd 1tb/summa-slices/restauro-layout-fiel`,
 branch `t3/busca-corpus-fiel` (base `2535b1f1`). Pedido em
 `/Volumes/Hd 1tb/summa-slices/orq5/pedido-busca-corpus-fiel.md` + `comum-regras.md`.
@@ -2692,3 +2698,564 @@ final do app (base `2535b1f1` até `d4c5d3fd`, sem `casca.html`, testes e este r
 está na seção 5. As lacunas da seção 4 continuam (Pi JSONL fora de `conversations/`,
 índice em memória, biblioteca externa `_state.md`, teto 5000 de `casca_legado_listar`
 e fallback JSONL de lateral confinado a `sidechats/`).
+
+## 9. Correção 4 (18/12/2026): conversa do `desk.json`, matérias visíveis e comparação
+
+Pedido relido em `/Volumes/Hd 1tb/summa-slices/orq5/pedido-busca-corpus-fiel-correcao-4.md`
+e `comum-regras.md`. Sem subagentes, sem app/captura, sem dados reais, sem `npm install`;
+`casca-real/src`, allowlist, `MODULO.txt`, guarda, updater, CSP, workflow, PARIDADE e
+ESTADO não tocados; nenhuma gravação nova em `tutor-sessoes.json`/`activities.json`;
+`casca.html` só pelo gerador (2×, a 2ª diz "shim inalterado").
+
+**Passo 0 (merge).** `git merge --no-ff fd4c7371b22f067f429fdcd7172c7a6fb56feb2e` gerou
+`d7f30bc6b981060e2c70304c82adcc03239ab6d8`. Além do `casca.html` (gerado e refeito),
+houve conflito em `casca-real/shim-boot.mjs` e `scripts/gerar-shim-casca.mjs`, só de
+"manter os dois lados": imports (`criarCicloEstudo`, `traduzirErroAtividade`,
+`erroMensagemPeca` do lado `fd4c7371`; `textoDaPaginaPdf` e módulos `busca-*` do lado
+HEAD), lista `MODULOS_EMBUTIDOS` e regex de imports do gerador (união com
+`estudo-ciclo`); nenhuma lógica nova no conflito. `casca.html` foi regenerado pelo
+gerador oficial. Antes do trabalho, `npm run check` e `npm test` passaram no merge.
+
+Commits da entrega (sem trailer):
+- `4f98470c1b396f3c7e99e032f43591d11058e54f` — app + `casca.html` (correção 4);
+- `f145063388820047ca873105d70524002fc85345` — testes/regressão, retirada dos stubs e
+  `scripts/comparar-busca-153.mjs`;
+- `98f7c6e94e03b4b667e132fab28b120b29aa99dc` — ajuste só do teste novo de `pi-*.jsonl`
+  para Windows (código final; CI final run `50320688753`, `success`, jobs dos 3 SOs +
+  instaladores verdes; run anterior `50319504480` falhou só no npm test Windows nesse
+  teste, sem defeito do app).
+
+### 9.1 Problema 1 — sessões Pi do estado salvo (duplicata herdada de propósito)
+
+A 1.5.3 faz `persist()` antes de buscar (`desk/src/study-data/services.cjs:73`:
+`search:payload=>{persist();return search.search(runtime(),{...payload,...options()});}`),
+`persist()` grava o estado vivo em `desk.json` (`desk/course-state-host.cjs:82-96`,
+`:145-147` `deskPayload` com `session`/`courseId`/`courseStates`) e a busca relê o
+arquivo (`search-sources.cjs:115-118` `readState`/`readJson(desk.json)`).
+
+Portado em `casca-real/busca-rotulos-fontes.mjs`:
+- `lerEstadoDesk` (`:180-204`) tira um retrato JSON do estado recebido por
+  `estadoDesk` (sem mutar nem gravar): mesmo efeito de ler o `desk.json` recém-gravado.
+- `candidatosPi` (`:206-266`) copia `search-sources.cjs:121-172`: percorre
+  `state.courseStates` em ordem de inserção — `courseState.sessions[*]` com
+  `{courseId, title: session.preview, when: session.started}` e depois
+  `courseState.session` (`:149-156`), `state.session` com dono
+  `state.courseId`/`scope:'free'` se `mesa-free` (`:157-160`), `nativePath` das
+  Livres (`:161-163`), varredura de `pi-*.jsonl` (`:164-170`) e corte
+  `MAX_STATE_SESSIONS = 2000` (`:171`; `search-text.cjs:22`; port
+  `busca-rotulos-fontes.mjs:39,265`); `when` cai em `Math.round(mtimeMs)` (`:146`).
+- Mescla do mesmo arquivo por caminho absoluto (`search-sources.cjs:132-137`): primeiro
+  candidato manda; `courseId` só entra se o existente estiver vazio; `scope` só sobe
+  para `'free'`; `stats` do `casca_stat_simples` testa arquivo regular (`:125-131`).
+- Ordem dos candidatos (`search-sources.cjs:384-398`): Pi antes de `claudeCandidates`
+  (`gather` `busca-rotulos-fontes.mjs:462-479`); `labelFor` aplica
+  `search-sources.cjs:390-397` (`free` usa `mesa-free`; `chatFields`
+  `search-sources.cjs:346-350` em `busca-rotulos-fontes.mjs:96-100`).
+- `extractPi`/`parsePiLine` (`search-extract.cjs:18-44`): `extrairPi`
+  (`busca-extracao.mjs:139-184`), `parsePiLine` fiel já existente (`:42-69`, sem
+  `stripContextEnvelope` como na 1.5.3), `case 'pi'` no switch (`:372-373`);
+  texto lido por `cerca_legado_ler` confinado (`lerLegado` + caminho relativo,
+  `busca-extracao.mjs:139-146`); `raw === null` lança e vira `skipped.errors` como
+  `extractPi` (`search-extract.cjs:28`).
+- Troca de cache por `kind`: `busca-consulta.mjs:305` já compara
+  `cached.kind === candidate.kind` (`search.cjs:264-265`); com Pi e Claude no mesmo
+  arquivo, o índice reextrai os dois e `index.added` conta 2 para 1 chave (regressão em
+  `tests/casca-busca-conversa.test.mjs:79-114`).
+- `resolve` (`search.cjs:441-452`; port `busca-resolucao.mjs:175-187`) agora encontra o
+  candidato Pi primeiro: devolve `kind:'conversation'`, `engine:'pi'`, `scope` `'runtime'`
+  ou `'free'`, `courseId`, `sessionPath`, `messageIndex` e `title`/`chatId` do candidato.
+- Comentário no código (`busca-rotulos-fontes.mjs:202-205`): a linha duplicada de
+  título/tópico (`kind:'pi'` antes de `claude`) é defeito herdado de propósito da
+  1.5.3 (`search-sources.cjs:118-170,214-245`).
+
+**Qual estado do porte equivale a `persist(); ler desk.json`.** Uso o estado **em
+memória já normalizado**, `estadoEmMemoria`, exposto por `estadoDesk: () => estadoEmMemoria`
+(`shim-boot.mjs:3642`) e passado por `estudo-shim.mjs:1063-1065`. No porte,
+`estadoEmMemoria` é carregado por `normalizarEstadoCarregado`
+(`shim-boot.mjs:5213-5219`, espelho de `sanitizeState` fiel `desk/desk-state-sanitize.cjs:90-152`)
+e é exatamente o objeto que `gravarEstadoDaMesa` serializa em `estado.json`
+(`shim-boot.mjs:402-412`; só omite `ggbBase64` duplicado e o Rust mescla
+bounds/mini, campos que a busca não lê). O `estado.json` do disco poderia estar
+defasado em relação às mutações da sessão e, principalmente, não podemos gravar por
+causa da busca; o retrato JSON do estado em memória normalizado dá o mesmo resultado de
+`persist()` seguido de leitura, sem nenhuma gravação (o teste novo confere que, entre o
+início de `studySearch` e o fim de `studySearchResolve`, o fake não recebe nenhum
+comando `*gravar*`/`*quarentenar*` — `tests/casca-busca-conversa.test.mjs:113`).
+
+### 9.2 Problema 2 — `cursosBusca` com `hiddenCourses` `{id, path}` e pasta ausente
+
+`shim-boot.mjs:3630-3642` (`cursosBusca`) deixou de montar `Set` de `hiddenCourses`
+como textos (que não casava objetos e não removia pasta ausente) e passou a usar a
+mesma lista visível do resto do app: `metodosConfig.cursosVisiveisDaConfig(cfg)` —
+`config-metodos.mjs:169-172`, exportada em `:775`, que aplica
+`cursosVisiveisConfig` (`config-shim.mjs:538`; núcleo `courses.bend`/`config.bend`,
+config explícito vence oculta e oculta casa id/caminho com a dobra de plataforma) e
+filtra `pastaMateriaExisteConfig` (`config-metodos.mjs:156-160`) com os caminhos
+existentes que o Rust já entrega em `casca_config_ler`
+(`config.rs:375-403` `caminhos_cursos_existentes`; o fake
+`tests/ajuda-busca-corpus-fiel.mjs:205-208` passa o mesmo campo). A lista sai como na
+1.5.3 (`main.cjs:269`: `courses:()=>[{id:FREE_ID,name:'Livre'},...courses]`): Livre
+primeiro, depois as visíveis existentes; `cursosParaBusca`
+(`busca-rotulos-fontes.mjs:107-134`) quando o host injeta `cursos` usa a lista
+autoritativa sem inventar matéria corrente (o fallback de harness de unidade só
+continua sem a injeção). No cenário (d) o script compara contra o
+`courses.cjs#mergeCourses` real extraído da 1.5.3 (descoberta do cofre + ocultas +
+config), e a matéria de pasta ausente some de `courses`, do catálogo e dos resultados.
+
+### 9.3 Prova versionada (`scripts/comparar-busca-153.mjs`)
+
+Levei `orq5/comparar-busca.mjs` para `scripts/comparar-busca-153.mjs`. Uso:
+`node scripts/comparar-busca-153.mjs <pasta-extraida-da-1.5.3>` (extração com
+`git -C ~/Developer/summa archive v1.5.3 desk | tar -x -C <temp>`; temp apagado no fim).
+Sai **2** se a 1.5.3 faltar, **1** se houver qualquer diferença (não há diferença
+silenciosa: cada divergência sai no log e no código de saída) e **0** se tudo bater.
+Compara `hits`, `skipped`, `truncated`, `partial`, `index` inteiro (`reused`, `added`,
+`removed`, `total`, `incomplete`), `sources`/`courses` e `resolve`, removendo só `ms`.
+Cenários: (a) sem `desk.json` (no porte, estado sem `session`/`courseStates` e saída do
+descritor que o boot criaria; o `free` fica no estado como o `workspace.json` fica no
+disco da 1.5.3); (b) com `desk.json`; (c) com `desk.json` e duas sessões Livre — uma
+com conversa nativa OpenCode em `conversations/` e outra com o `pi-*.jsonl` sintético
+(ambas com `nativePath` real, mais o lateral já da fixture); (d) com matéria oculta
+descoberta no cofre (`_state.md` + `hiddenCourses` objeto) e matéria de pasta ausente.
+As consultas `ornitorrinco` (só nota Markdown) e `axolote` (só livro) dão 0 nos dois
+lados em todos os cenários. Por cenário: 17 escopos × 28 consultas × 2 limites = 952
+buscas × 2 rodadas (inicial e disco mudado) = 1904 comparações, 62–64 `resolve`s.
+
+**Vermelho (código da base `d7f30bc6`, sem a correção; script final):**
+
+```text
+cenário (a): comparações=1904 comHits=350 resolves=62 ids=25 resultadosDiferentes=0 indexDiferente=0 resolveDiferente=0 catalogoDiferente=0 outros=0 diferenças=0
+cenário (b): comparações=1904 comHits=350 resolves=62 ids=25 resultadosDiferentes=62 indexDiferente=1502 resolveDiferente=7 catalogoDiferente=0 outros=0 diferenças=1571
+cenário (c): comparações=1904 comHits=352 resolves=64 ids=26 resultadosDiferentes=78 indexDiferente=1486 resolveDiferente=9 catalogoDiferente=0 outros=0 diferenças=1573
+cenário (d): comparações=1904 comHits=350 resolves=62 ids=25 resultadosDiferentes=1904 indexDiferente=0 resolveDiferente=7 catalogoDiferente=1 outros=0 diferenças=1912
+comparação 1.5.3: 5056 diferença(s)
+```
+
+O (b) dá exatamente os **62 buscas e 7 resoluções diferentes** do pedido (mais as
+1502 diferenças só de `index` que a comparação nova também acusa: o `pi` entra em
+`added`/`reused`); amostra do log:
+
+```text
+DIFERE [b] inicial {"query":"limites"}
+   index {"reused":0,"added":15,"removed":0,"total":13,"incomplete":false} ≠ {"reused":0,"added":13,"removed":0,"total":13,"incomplete":false}
+DIFERE [b] inicial {"query":"cálculo"}
+   ordem 153 ... cv:d396bd570d4a88dbd79b:t cv:d396bd570d4a88dbd79b:t ...
+   ordem port ... cv:d396bd570d4a88dbd79b:t ...
+   só 153  {"id":"cv:d396bd570d4a88dbd79b:t",...,"kind":"pi","title":"Integração por partes",...}
+```
+
+**Verde (código final `98f7c6e9`):**
+
+```text
+[a] ornitorrinco: 1.5.3=0 porte=0
+[a] axolote: 1.5.3=0 porte=0
+cenário (a): comparações=1904 comHits=350 resolves=62 ids=25 resultadosDiferentes=0 indexDiferente=0 resolveDiferente=0 catalogoDiferente=0 outros=0 diferenças=0
+[b] ornitorrinco: 1.5.3=0 porte=0
+[b] axolote: 1.5.3=0 porte=0
+cenário (b): comparações=1904 comHits=350 resolves=62 ids=25 resultadosDiferentes=0 indexDiferente=0 resolveDiferente=0 catalogoDiferente=0 outros=0 diferenças=0
+[c] ornitorrinco: 1.5.3=0 porte=0
+[c] axolote: 1.5.3=0 porte=0
+cenário (c): comparações=1904 comHits=352 resolves=64 ids=26 resultadosDiferentes=0 indexDiferente=0 resolveDiferente=0 catalogoDiferente=0 outros=0 diferenças=0
+[d] ornitorrinco: 1.5.3=0 porte=0
+[d] axolote: 1.5.3=0 porte=0
+cenário (d): comparações=1904 comHits=350 resolves=62 ids=25 resultadosDiferentes=0 indexDiferente=0 resolveDiferente=0 catalogoDiferente=0 outros=0 diferenças=0
+comparação 1.5.3: 0 diferenças
+```
+
+**Regressões novas** (`tests/casca-busca-conversa.test.mjs:79-145` linha duplicada,
+limite/`truncated` com a duplicata, contagem de `index` pela troca de `kind`, `resolve`
+`engine:'pi'`/`scope:'runtime'` e `pi-*.jsonl` sintético; `tests/casca-busca-material.test.mjs:63-80`
+matéria oculta/folder ausente). Vermelho na base (`d7f30bc6`, só os testes novos):
+
+```text
+✖ conversa: estado salvo duplica título/tópico com kind pi, ocupa vaga no limite e resolve engine pi
+  AssertionError [ERR_ASSERTION]: a conversa do estado e o descritor aparecem os dois (título/tópico em dobro)
+  1 !== 2
+✖ conversa: pi JSONL sintético no corpus entra como pi pelo parsePiLine e resolve engine pi
+  AssertionError [ERR_ASSERTION]: extrai as falas do pi-*.jsonl sintético
+    actual: undefined
+✖ material: matéria oculta e pasta ausente ficam fora da busca como no host 1.5.3
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  +   'ausente'
+    actual: [ 'mesa-free', 'calculo', 'fisica', 'ausente' ],
+    expected: [ 'mesa-free', 'calculo', 'fisica' ]
+ℹ tests 3 | pass 0 | fail 3
+```
+
+Verde (testes novos e os 14 dos arquivos de busca): `tests 3 pass 3 fail 0` nos três
+novos; `node --test tests/casca-busca-*.test.mjs` → `tests 14 pass 14 fail 0`; no
+`npm test` completo, `tests 1824 | pass 1821 | fail 0 | skipped 3`.
+
+Stubs `lerIndiceLivroTexto` (sem uso) retirados de `casca-b11-fatia3`,
+`casca-boot-sem-regravar`, `casca-estudo`, `casca-sem-semente-porte`, `casca-prova-b11`,
+`relogio-estatisticas` e também de `estudo-ciclo-janela` (stub que veio do merge
+`fd4c7371`, mesmo caso).
+
+### 9.4 Gates finais (`summa-nativo/tauri`, código `98f7c6e9`)
+
+```text
+$ npm run check
+check: sintaxe ok em 596 arquivos.
+guarda-sementes: ok — nenhuma semente fora de scripts/semente-estado-travado.mjs nem de scripts/estado-travado/MODULO.txt; 58 entrada(s) na allowlist conferem; 148 declarações no módulo travado.
+
+$ npm test
+ℹ tests 1824
+ℹ suites 9
+ℹ pass 1821
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 3
+ℹ todo 0
+
+$ npm run verify:fidelidade
+verify:fidelidade: ok — 673 arquivos conferem com desk/src v1.5.3 (nenhum byte divergiu).
+
+$ npm run test:tear
+PASS test lateral-entrega (tests/tear-lateral.tear.ts) — 200/200 passed, 0 failed (2400 steps)
+
+$ git diff --check
+(ok)
+
+$ node scripts/gerar-shim-casca.mjs   # 1ª / 2ª
+gerar-shim-casca: CSP sha256-oJuNZYK0u98zEUch9JNX3vn/sar9AquMULnkQdSkubU= -> sha256-QQqFVEPYBkdCSkp2R77vUuvCPu//KpHhNGLB1sl9HU4= (3 ocorrências)
+gerar-shim-casca: shim inalterado (sha256-QQqFVEPYBkdCSkp2R77vUuvCPu//KpHhNGLB1sl9HU4=)
+```
+
+Sem mudança em Rust, `cargo test --lib --offline` não foi rodado (regra comum). O
+run `50320688753` no CI é `success` nos checks macOS/Linux/Windows, dois monitores,
+dbus e os três instaladores. (Um run anterior `50319504480` falhou só no teste novo do
+`pi-*.jsonl` no Windows; o teste passou a ler o arquivo sem depender de `nativePath`
+absoluto `C:\` e foi corrigido em `98f7c6e9`.)
+
+### 9.5 Lacunas e observações desta correção
+
+1. **`pi-*.jsonl` na raiz do runtime (layout 1.5.3)**: não há comando nos limites
+   atuais que liste a raiz do runtime ou leia `pi-*.jsonl` fora de
+   `conversations/`/`sidechats/`/`activities/` (`casca_legado_listar` só aceita essas
+   três pastas — `legado.rs:16,83-88`; `casca_legado_ler` só aceita essas pastas ou
+   `estado.json` — `legado.rs:32-48`). Não afrouxei guarda nem criei comando. No
+   porte, o layout migrado tem os `pi-*.jsonl` em `conversations/` (como o
+   `leitor-host.mjs:30-43`), e `candidatosPi` varre os `conversations/pi-*.jsonl` via
+   `casca_legado_listar` (`busca-rotulos-fontes.mjs:256-264`). Um `pi-*.jsonl`
+   referenciado no estado/Livre que fique fora dessas pastas (ex.: `<runtime>/free/<id>/pi-*.jsonl`
+   ou `tutor/...`) é estatável por `casca_stat_simples` mas `casca_legado_ler` o recusa:
+   vira `skipped.errors` em vez de indexar (1.5.3 leria). No cenário (c) o `pi-*.jsonl`
+   sintético fica em `conversations/` (legível pelos comandos atuais) e é ligado à
+   Livre por `nativePath`, então as duas pontas leem o mesmo arquivo.
+2. **Observação de boot do porte**: `sincronizarSessaoDoBoot`
+   (`shim-boot.mjs:6228-6244`) reescreve `courseStates.sessions` a partir de
+   `listaDoCurso`, que só reconhece descritores nativos de matéria; uma sessão
+   `pi-*.jsonl` que exista apenas em `courseStates` do estado legado sai do estado em
+   memória no boot (o arquivo em `conversations/` continua achado pela varredura como
+   `pi` de runtime, sem `courseId`/`title`/`when` de estado). Não mexi nesse boot (fora
+   do pedido); a comparação usa o estado normalizado do porte.
+3. **Estado usado**: `estadoEmMemoria` normalizado (não o `estado.json` antigo do
+   disco); explicado na seção 9.1. Nenhuma gravação nova pela busca/resolve.
+4. **Lacunas anteriores**: continuam as das seções 2/4 (índice em memória, biblioteca
+   externa `_state.md`, teto 5000 de `casca_legado_listar`, fallback JSONL de lateral
+   confinado a `sidechats/`, `nc:`/`md:` fora da busca).
+
+### 9.6 Diff do app (sem `casca.html`; base `d7f30bc6` até `98f7c6e9`, só `casca-real/`)
+
+```diff
+diff --git a/summa-nativo/tauri/casca-real/busca-extracao.mjs b/summa-nativo/tauri/casca-real/busca-extracao.mjs
+index d17aeb09..3f7745bd 100644
+--- a/summa-nativo/tauri/casca-real/busca-extracao.mjs
++++ b/summa-nativo/tauri/casca-real/busca-extracao.mjs
+@@ -136,6 +136,45 @@ export function criarBuscaExtracao({caminhos, deps, normalizarNotas, chatFields}
+     throw Error('pdf');
+   }
+
++  async function lerTextoPi(file) {
++    if (typeof deps.lerArquivoPi === 'function') return deps.lerArquivoPi(file);
++    const rel = caminhoRelativo(dirCasca(), file).split(/[\\/]/).join('/');
++    if (!rel || rel.startsWith('..') || rel.startsWith('/') || /^[A-Za-z]:/.test(rel)) return null;
++    return await lerLegado(rel);
++  }
++
++  /* `extractPi` fiel (`search-extract.cjs:26-44`): sem tirar o envelope de
++     contexto (o lateral é que tira), com os mesmos tetos de linhas/falas. */
++  async function extrairPi(candidate) {
++    const raw = await lerTextoPi(candidate.file);
++    if (raw === null) throw new Error('Não foi possível ler o arquivo da conversa.');
++    const docs = [];
++    let partial = false;
++    const lines = raw.split('\n');
++    if (lines.length > 20000) partial = true;
++    for (let index = 0; index < lines.length && index < 20000; index++) {
++      const message = parsePiLine(lines[index]);
++      if (!message) continue;
++      if (docs.length >= MAX_DOCS) {
++        partial = true;
++        break;
++      }
++      if (message.text.length > MAX_DOC_CHARS) partial = true;
++      docs.push({
++        i: docs.length,
++        role: message.role,
++        text: clip(message.text),
++        when: message.when || candidate.when || 0,
++      });
++    }
++    return {
++      title: candidate.chat?.title || candidate.title || firstUserTitle(docs),
++      docs,
++      partial,
++      ...chatFields(candidate.chat),
++    };
++  }
++
+   async function extrairClaude(candidate) {
+     const {docs, partial} = docsFromMessages(candidate.messages || [], candidate.when || 0);
+     return {
+@@ -330,6 +369,8 @@ export function criarBuscaExtracao({caminhos, deps, normalizarNotas, chatFields}
+
+   async function extractCandidate(candidate) {
+     switch (candidate.kind) {
++      case 'pi':
++        return extrairPi(candidate);
+       case 'claude':
+         return extrairClaude(candidate);
+       case 'sidechat':
+diff --git a/summa-nativo/tauri/casca-real/busca-rotulos-fontes.mjs b/summa-nativo/tauri/casca-real/busca-rotulos-fontes.mjs
+index 450a0419..e5486704 100644
+--- a/summa-nativo/tauri/casca-real/busca-rotulos-fontes.mjs
++++ b/summa-nativo/tauri/casca-real/busca-rotulos-fontes.mjs
+@@ -33,8 +33,10 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
+   const FREE = 'mesa-free';
+   const PDF_RE = /\.pdf$/i;
+   const NATIVE_RE = /^(?:claude|opencode)-[0-9a-f-]{36}\.json$/;
++  const PI_SESSION_RE = /^pi-\d+\.jsonl$/;
+   const CHAT_ID_RE = /^chat-[a-f0-9]{32}$/;
+   const FREE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
++  const MAX_STATE_SESSIONS = 2000;
+
+   async function lerDescritorConversa(nome) {
+     const texto = await lerConversaTexto(nome);
+@@ -99,9 +101,13 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
+     favorite: chat?.favorite === true,
+   });
+
++  /* Matérias da busca: quando o host injeta `cursos` (o `courses` do main,
++     `main.cjs:269`), a lista já é a autoritativa (visíveis + Livre); sem a
++     injeção (harness de unidade), mantém Livre + matéria corrente. */
+   async function cursosParaBusca() {
++    const temCursos = typeof opcoes.cursos === 'function';
+     let raw = [];
+-    if (typeof opcoes.cursos === 'function') {
++    if (temCursos) {
+       try {
+         raw = await opcoes.cursos();
+       } catch {
+@@ -109,11 +115,13 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
+       }
+     }
+     if (!Array.isArray(raw)) raw = [];
+-    if (!raw.some((c) => c?.id === FREE)) raw = [{id: FREE, name: 'Livre', path: ''}, ...raw];
+-    if (!raw.some((c) => c?.id && c.id !== FREE)) {
+-      const atual = opcoes.cursoAtual?.() || {};
+-      if (atual.id && atual.id !== FREE) {
+-        raw.push({id: atual.id, name: atual.name || atual.id, path: atual.pastaCurso || ''});
++    if (!temCursos) {
++      if (!raw.some((c) => c?.id === FREE)) raw = [{id: FREE, name: 'Livre', path: ''}, ...raw];
++      if (!raw.some((c) => c?.id && c.id !== FREE)) {
++        const atual = opcoes.cursoAtual?.() || {};
++        if (atual.id && atual.id !== FREE) {
++          raw.push({id: atual.id, name: atual.name || atual.id, path: atual.pastaCurso || ''});
++        }
+       }
+     }
+     const out = [];
+@@ -169,6 +177,94 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
+     }
+   }
+
++  async function lerEstadoDesk() {
++    const fn = typeof opcoes.estadoDesk === 'function'
++      ? opcoes.estadoDesk
++      : (typeof deps.estadoDesk === 'function'
++        ? deps.estadoDesk
++        : (typeof deps.lerEstado === 'function' ? deps.lerEstado : null));
++    if (typeof fn !== 'function') return {};
++    let bruto;
++    try {
++      bruto = fn();
++    } catch {
++      return {};
++    }
++    if (!plain(bruto)) return {};
++    try {
++      const copia = JSON.parse(JSON.stringify(bruto));
++      return plain(copia) ? copia : {};
++    } catch {
++      return {};
++    }
++  }
++
++  /* Sessões Pi conhecidas: estados por matéria + sessão corrente + Livre +
++     `pi-*.jsonl` — fiel a `search-sources.cjs:119-172`. O defeito da linha
++     duplicada (`kind: 'pi'` antes de `claudeCandidates`) é herdado de propósito
++     da 1.5.3 (`search-sources.cjs:118-170,214-245`). */
++  async function candidatosPi(state, livres) {
++    const out = new Map();
++    const push = async (file, meta = {}) => {
++      if (typeof file !== 'string' || !file) return;
++      const abs = caminhoAbsoluto(file);
++      const stats = await estatisticaArquivo(abs);
++      if (!stats || !stats.isFile) return;
++      if (out.has(abs)) {
++        const existing = out.get(abs);
++        if (!existing.courseId && meta.courseId) existing.courseId = meta.courseId;
++        if (meta.scope === 'free') existing.scope = 'free';
++        return;
++      }
++      out.set(abs, {
++        file: abs,
++        kind: 'pi',
++        source: 'conversa',
++        scope: meta.scope || 'runtime',
++        courseId: text(meta.courseId, 200),
++        title: text(meta.title, MAX_TITLE),
++        when: whole(meta.when) || Math.round(stats.mtimeMs) || 0,
++        stats,
++      });
++    };
++    const courseStates = plain(state.courseStates) ? state.courseStates : {};
++    for (const [courseId, courseState] of Object.entries(courseStates)) {
++      if (!plain(courseState)) continue;
++      for (const session of Array.isArray(courseState.sessions) ? courseState.sessions : []) {
++        if (!plain(session)) continue;
++        await push(session.path, {courseId, title: session.preview, when: session.started});
++      }
++      await push(courseState.session, {courseId});
++    }
++    if (state.session) {
++      const owner = text(state.courseId, 200);
++      await push(state.session, {courseId: owner, scope: owner === FREE ? 'free' : 'runtime'});
++    }
++    for (const freeSession of livres) {
++      if (freeSession.nativePath) {
++        await push(freeSession.nativePath, {
++          scope: 'free',
++          courseId: FREE,
++          title: freeSession.title,
++          when: Date.parse(freeSession.updatedAt) || 0,
++        });
++      }
++    }
++    /* No porte os `pi-*.jsonl` legados moram em `conversations/` (a raiz do
++       runtime não tem comando de listagem/leitura sem afrouxar guarda). */
++    try {
++      const lista = await invoke('casca_legado_listar', {pasta: 'conversations'});
++      for (const rel of Array.isArray(lista) ? lista : []) {
++        if (typeof rel !== 'string') continue;
++        const partes = rel.split('/');
++        if (partes.length !== 2 || partes[0] !== 'conversations') continue;
++        if (!PI_SESSION_RE.test(partes[1])) continue;
++        await push(juntarCaminho(dirCasca(), 'conversations', partes[1]));
++      }
++    } catch { /* sem conversas legadas: nada a varrer */ }
++    return [...out.values()].slice(0, MAX_STATE_SESSIONS);
++  }
++
+   async function candidatosConversas(candidates, labels, laterais, nativosLateral) {
+     let rels = [];
+     try {
+@@ -279,8 +375,8 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
+     }
+   }
+
+-  async function candidatosLivres(candidates, labels) {
+-    const livres = (await lerRegistrosLivres())
++  async function candidatosLivres(candidates, labels, registros = null) {
++    const livres = (registros || await lerRegistrosLivres())
+       .filter((r) => plain(r) && FREE_ID_RE.test(String(r.id || '')));
+     for (const record of livres) {
+       const m = Array.isArray(record.materials) ? record.materials : [];
+@@ -363,6 +459,8 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
+   }
+
+   async function gather(courses) {
++    const state = await lerEstadoDesk();
++    const livres = await lerRegistrosLivres();
+     const labels = await carregarRotulos();
+     const laterais = await registrosLaterais();
+     const nativosLateral = new Set();
+@@ -373,10 +471,14 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
+         : typeof lat?.claude === 'string' ? lat.claude : '';
+       if (nat) nativosLateral.add(caminhoAbsoluto(nat));
+     }
++    for (const one of await candidatosPi(state, livres)) {
++      one.chat = labelFor(labels, one.file, one.scope === 'free' ? FREE : one.courseId);
++      candidates.push(one);
++    }
+     await candidatosConversas(candidates, labels, laterais, nativosLateral);
+     await candidatosLaterais(candidates, laterais);
+     await candidatosArquivos(candidates);
+-    await candidatosLivres(candidates, labels);
++    await candidatosLivres(candidates, labels, livres);
+     await candidatosMaterias(candidates, courses);
+     return {candidates};
+   }
+diff --git a/summa-nativo/tauri/casca-real/config-metodos.mjs b/summa-nativo/tauri/casca-real/config-metodos.mjs
+index 37e778a8..61b145b2 100644
+--- a/summa-nativo/tauri/casca-real/config-metodos.mjs
++++ b/summa-nativo/tauri/casca-real/config-metodos.mjs
+@@ -166,7 +166,7 @@ export function criarMetodosConfig(deps) {
+    * @param {string} plataforma
+    * @returns {any[]}
+    */
+-  function cursosVisiveisDaConfig(config, plataforma) {
++  function cursosVisiveisDaConfig(config, plataforma = plataformaConfig()) {
+     return cursosVisiveisConfig(config || {}, plataforma)
+       .filter((curso) => pastaMateriaExisteConfig(curso.path));
+   }
+@@ -772,5 +772,5 @@ export function criarMetodosConfig(deps) {
+      `live.config` fiel que o menu nativo lê (`desk-menu.cjs:78`). */
+   const configGuardadaAtual = () => configGuardada;
+   const adotarConfigPromovida = (/** @type {any} */ config) => { configGuardada = normalizarConfig(config, {}); };
+-  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias, cursoAtivoConfig, bibliotecaCursoConfig, pastaMateriaAtiva, adotarConfigPromovida};
++  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias, cursoAtivoConfig, cursosVisiveisDaConfig, bibliotecaCursoConfig, pastaMateriaAtiva, adotarConfigPromovida};
+ }
+diff --git a/summa-nativo/tauri/casca-real/estudo-shim.mjs b/summa-nativo/tauri/casca-real/estudo-shim.mjs
+index 7ba4c60b..fdd79b0c 100644
+--- a/summa-nativo/tauri/casca-real/estudo-shim.mjs
++++ b/summa-nativo/tauri/casca-real/estudo-shim.mjs
+@@ -1060,6 +1060,9 @@ function criarMetodosEstudo(deps) {
+     cursoAtual: () => deps.cursoAtual?.() || {},
+     normalizarNotas: normalizarListaNotas,
+     cursos: deps.cursosBusca,
++    estadoDesk: typeof deps.estadoDesk === 'function'
++      ? deps.estadoDesk
++      : (typeof deps.lerEstado === 'function' ? deps.lerEstado : null),
+   });
+   const studySearch = (payload = {}) => buscaFontes.search(payload);
+   const studySearchCatalog = () => buscaFontes.catalog();
+diff --git a/summa-nativo/tauri/casca-real/shim-boot.mjs b/summa-nativo/tauri/casca-real/shim-boot.mjs
+index 5db33e8a..a1c70f6f 100644
+--- a/summa-nativo/tauri/casca-real/shim-boot.mjs
++++ b/summa-nativo/tauri/casca-real/shim-boot.mjs
+@@ -3629,14 +3629,17 @@ function obterEstudoB7() {
+        main, main.cjs:269), biblioteca da matéria, sessões Livre e texto de PDF. */
+     cursosBusca: async () => {
+       const cfg = metodosConfig.configGuardadaAtual();
+-      const ocultas = new Set(Array.isArray(cfg?.hiddenCourses) ? cfg.hiddenCourses : []);
+-      const lista = (Array.isArray(cfg?.courses) ? cfg.courses : [])
+-        .filter((/** @type {any} */ c) => c && c.id && !ocultas.has(c) && !ocultas.has(c.id) && !ocultas.has(c.path))
+-        .map((/** @type {any} */ c) => ({id: String(c.id), name: String(c.name || c.id), path: String(c.path || '')}));
++      const visiveis = cfg && typeof metodosConfig.cursosVisiveisDaConfig === 'function'
++        ? metodosConfig.cursosVisiveisDaConfig(cfg)
++        : null;
++      const lista = Array.isArray(visiveis)
++        ? visiveis.map((/** @type {any} */ c) => ({id: String(c.id), name: String(c.name || c.id), path: String(c.path || '')}))
++        : [];
+       const ativo = cursoAtualB7();
+-      const base = lista.length ? lista : (ativo.id ? [{id: ativo.id, name: ativo.name, path: ativo.pastaCurso || ''}] : []);
++      const base = cfg ? lista : (ativo.id ? [{id: ativo.id, name: ativo.name, path: ativo.pastaCurso || ''}] : []);
+       return [{id: ID_LIVRE, name: 'Livre', path: ''}, ...base.filter((c) => c.id !== ID_LIVRE)];
+     },
++    estadoDesk: () => estadoEmMemoria,
+     lerBibliotecaCurso: (/** @type {string} */ pasta) => metodosConfig.bibliotecaCursoConfig(pasta),
+     lerRegistrosLivres: () => livreSessoes.listar(),
+     lerTextoPdf: (/** @type {string} */ caminho, /** @type {any} */ candidato) => lerTextoPdfBusca(caminho, candidato),
+```
