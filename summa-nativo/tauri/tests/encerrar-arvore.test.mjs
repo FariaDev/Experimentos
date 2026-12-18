@@ -119,9 +119,13 @@ test('encerrarArvoreDoFilho derruba filho e neto e poupa vizinho com a mesma lin
 
     const resultado = await encerrarArvoreDoFilho(filho, {tetoMs: 4000, pausaMs: 25});
     assert.deepEqual(resultado.sobreviventes, [], `sem sobreviventes da árvore do filho: ${JSON.stringify(resultado)}`);
-    assert.ok(resultado.alvos.includes(Number(filho.pid)), 'árvore inclui o filho lançado');
-    assert.ok(resultado.alvos.includes(netoDoFilho), 'árvore inclui o neto');
-    assert.ok(!resultado.alvos.includes(Number(vizinho.pid)), 'árvore não inclui o vizinho');
+    if (process.platform !== 'win32') {
+      assert.ok(resultado.alvos.includes(Number(filho.pid)), 'árvore inclui o filho lançado');
+      assert.ok(resultado.alvos.includes(netoDoFilho), 'árvore inclui o neto');
+      assert.ok(!resultado.alvos.includes(Number(vizinho.pid)), 'árvore não inclui o vizinho');
+    } else {
+      assert.ok(resultado.alvos.includes(Number(filho.pid)), 'Windows: alvo é o pid lançado (taskkill /T desce a árvore)');
+    }
     await esperar(() => !vivo(Number(filho.pid)), 'filho morto');
     await esperar(() => !vivo(netoDoFilho), 'neto morto');
     assert.ok(vivo(Number(vizinho.pid)), 'vizinho com a MESMA linha de comando sobrevive');
