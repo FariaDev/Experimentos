@@ -1060,6 +1060,9 @@ function criarMetodosEstudo(deps) {
     cursoAtual: () => deps.cursoAtual?.() || {},
     normalizarNotas: normalizarListaNotas,
     cursos: deps.cursosBusca,
+    estadoDesk: typeof deps.estadoDesk === 'function'
+      ? deps.estadoDesk
+      : (typeof deps.lerEstado === 'function' ? deps.lerEstado : null),
   });
   const studySearch = (payload = {}) => buscaFontes.search(payload);
   const studySearchCatalog = () => buscaFontes.catalog();

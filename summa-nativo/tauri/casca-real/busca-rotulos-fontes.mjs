@@ -33,8 +33,10 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
   const FREE = 'mesa-free';
   const PDF_RE = /\.pdf$/i;
   const NATIVE_RE = /^(?:claude|opencode)-[0-9a-f-]{36}\.json$/;
+  const PI_SESSION_RE = /^pi-\d+\.jsonl$/;
   const CHAT_ID_RE = /^chat-[a-f0-9]{32}$/;
   const FREE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+  const MAX_STATE_SESSIONS = 2000;
 
   async function lerDescritorConversa(nome) {
     const texto = await lerConversaTexto(nome);
@@ -99,9 +101,13 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
     favorite: chat?.favorite === true,
   });
 
+  /* Matérias da busca: quando o host injeta `cursos` (o `courses` do main,
+     `main.cjs:269`), a lista já é a autoritativa (visíveis + Livre); sem a
+     injeção (harness de unidade), mantém Livre + matéria corrente. */
   async function cursosParaBusca() {
+    const temCursos = typeof opcoes.cursos === 'function';
     let raw = [];
-    if (typeof opcoes.cursos === 'function') {
+    if (temCursos) {
       try {
         raw = await opcoes.cursos();
       } catch {
@@ -109,11 +115,13 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
       }
     }
     if (!Array.isArray(raw)) raw = [];
-    if (!raw.some((c) => c?.id === FREE)) raw = [{id: FREE, name: 'Livre', path: ''}, ...raw];
-    if (!raw.some((c) => c?.id && c.id !== FREE)) {
-      const atual = opcoes.cursoAtual?.() || {};
-      if (atual.id && atual.id !== FREE) {
-        raw.push({id: atual.id, name: atual.name || atual.id, path: atual.pastaCurso || ''});
+    if (!temCursos) {
+      if (!raw.some((c) => c?.id === FREE)) raw = [{id: FREE, name: 'Livre', path: ''}, ...raw];
+      if (!raw.some((c) => c?.id && c.id !== FREE)) {
+        const atual = opcoes.cursoAtual?.() || {};
+        if (atual.id && atual.id !== FREE) {
+          raw.push({id: atual.id, name: atual.name || atual.id, path: atual.pastaCurso || ''});
+        }
       }
     }
     const out = [];
@@ -167,6 +175,94 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
     } catch {
       return [];
     }
+  }
+
+  async function lerEstadoDesk() {
+    const fn = typeof opcoes.estadoDesk === 'function'
+      ? opcoes.estadoDesk
+      : (typeof deps.estadoDesk === 'function'
+        ? deps.estadoDesk
+        : (typeof deps.lerEstado === 'function' ? deps.lerEstado : null));
+    if (typeof fn !== 'function') return {};
+    let bruto;
+    try {
+      bruto = fn();
+    } catch {
+      return {};
+    }
+    if (!plain(bruto)) return {};
+    try {
+      const copia = JSON.parse(JSON.stringify(bruto));
+      return plain(copia) ? copia : {};
+    } catch {
+      return {};
+    }
+  }
+
+  /* Sessões Pi conhecidas: estados por matéria + sessão corrente + Livre +
+     `pi-*.jsonl` — fiel a `search-sources.cjs:119-172`. O defeito da linha
+     duplicada (`kind: 'pi'` antes de `claudeCandidates`) é herdado de propósito
+     da 1.5.3 (`search-sources.cjs:118-170,214-245`). */
+  async function candidatosPi(state, livres) {
+    const out = new Map();
+    const push = async (file, meta = {}) => {
+      if (typeof file !== 'string' || !file) return;
+      const abs = caminhoAbsoluto(file);
+      const stats = await estatisticaArquivo(abs);
+      if (!stats || !stats.isFile) return;
+      if (out.has(abs)) {
+        const existing = out.get(abs);
+        if (!existing.courseId && meta.courseId) existing.courseId = meta.courseId;
+        if (meta.scope === 'free') existing.scope = 'free';
+        return;
+      }
+      out.set(abs, {
+        file: abs,
+        kind: 'pi',
+        source: 'conversa',
+        scope: meta.scope || 'runtime',
+        courseId: text(meta.courseId, 200),
+        title: text(meta.title, MAX_TITLE),
+        when: whole(meta.when) || Math.round(stats.mtimeMs) || 0,
+        stats,
+      });
+    };
+    const courseStates = plain(state.courseStates) ? state.courseStates : {};
+    for (const [courseId, courseState] of Object.entries(courseStates)) {
+      if (!plain(courseState)) continue;
+      for (const session of Array.isArray(courseState.sessions) ? courseState.sessions : []) {
+        if (!plain(session)) continue;
+        await push(session.path, {courseId, title: session.preview, when: session.started});
+      }
+      await push(courseState.session, {courseId});
+    }
+    if (state.session) {
+      const owner = text(state.courseId, 200);
+      await push(state.session, {courseId: owner, scope: owner === FREE ? 'free' : 'runtime'});
+    }
+    for (const freeSession of livres) {
+      if (freeSession.nativePath) {
+        await push(freeSession.nativePath, {
+          scope: 'free',
+          courseId: FREE,
+          title: freeSession.title,
+          when: Date.parse(freeSession.updatedAt) || 0,
+        });
+      }
+    }
+    /* No porte os `pi-*.jsonl` legados moram em `conversations/` (a raiz do
+       runtime não tem comando de listagem/leitura sem afrouxar guarda). */
+    try {
+      const lista = await invoke('casca_legado_listar', {pasta: 'conversations'});
+      for (const rel of Array.isArray(lista) ? lista : []) {
+        if (typeof rel !== 'string') continue;
+        const partes = rel.split('/');
+        if (partes.length !== 2 || partes[0] !== 'conversations') continue;
+        if (!PI_SESSION_RE.test(partes[1])) continue;
+        await push(juntarCaminho(dirCasca(), 'conversations', partes[1]));
+      }
+    } catch { /* sem conversas legadas: nada a varrer */ }
+    return [...out.values()].slice(0, MAX_STATE_SESSIONS);
   }
 
   async function candidatosConversas(candidates, labels, laterais, nativosLateral) {
@@ -279,8 +375,8 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
     }
   }
 
-  async function candidatosLivres(candidates, labels) {
-    const livres = (await lerRegistrosLivres())
+  async function candidatosLivres(candidates, labels, registros = null) {
+    const livres = (registros || await lerRegistrosLivres())
       .filter((r) => plain(r) && FREE_ID_RE.test(String(r.id || '')));
     for (const record of livres) {
       const m = Array.isArray(record.materials) ? record.materials : [];
@@ -363,6 +459,8 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
   }
 
   async function gather(courses) {
+    const state = await lerEstadoDesk();
+    const livres = await lerRegistrosLivres();
     const labels = await carregarRotulos();
     const laterais = await registrosLaterais();
     const nativosLateral = new Set();
@@ -373,10 +471,14 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
         : typeof lat?.claude === 'string' ? lat.claude : '';
       if (nat) nativosLateral.add(caminhoAbsoluto(nat));
     }
+    for (const one of await candidatosPi(state, livres)) {
+      one.chat = labelFor(labels, one.file, one.scope === 'free' ? FREE : one.courseId);
+      candidates.push(one);
+    }
     await candidatosConversas(candidates, labels, laterais, nativosLateral);
     await candidatosLaterais(candidates, laterais);
     await candidatosArquivos(candidates);
-    await candidatosLivres(candidates, labels);
+    await candidatosLivres(candidates, labels, livres);
     await candidatosMaterias(candidates, courses);
     return {candidates};
   }

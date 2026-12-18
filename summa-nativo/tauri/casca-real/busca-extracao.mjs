@@ -136,6 +136,45 @@ export function criarBuscaExtracao({caminhos, deps, normalizarNotas, chatFields}
     throw Error('pdf');
   }
 
+  async function lerTextoPi(file) {
+    if (typeof deps.lerArquivoPi === 'function') return deps.lerArquivoPi(file);
+    const rel = caminhoRelativo(dirCasca(), file).split(/[\\/]/).join('/');
+    if (!rel || rel.startsWith('..') || rel.startsWith('/') || /^[A-Za-z]:/.test(rel)) return null;
+    return await lerLegado(rel);
+  }
+
+  /* `extractPi` fiel (`search-extract.cjs:26-44`): sem tirar o envelope de
+     contexto (o lateral é que tira), com os mesmos tetos de linhas/falas. */
+  async function extrairPi(candidate) {
+    const raw = await lerTextoPi(candidate.file);
+    if (raw === null) throw new Error('Não foi possível ler o arquivo da conversa.');
+    const docs = [];
+    let partial = false;
+    const lines = raw.split('\n');
+    if (lines.length > 20000) partial = true;
+    for (let index = 0; index < lines.length && index < 20000; index++) {
+      const message = parsePiLine(lines[index]);
+      if (!message) continue;
+      if (docs.length >= MAX_DOCS) {
+        partial = true;
+        break;
+      }
+      if (message.text.length > MAX_DOC_CHARS) partial = true;
+      docs.push({
+        i: docs.length,
+        role: message.role,
+        text: clip(message.text),
+        when: message.when || candidate.when || 0,
+      });
+    }
+    return {
+      title: candidate.chat?.title || candidate.title || firstUserTitle(docs),
+      docs,
+      partial,
+      ...chatFields(candidate.chat),
+    };
+  }
+
   async function extrairClaude(candidate) {
     const {docs, partial} = docsFromMessages(candidate.messages || [], candidate.when || 0);
     return {
@@ -330,6 +369,8 @@ export function criarBuscaExtracao({caminhos, deps, normalizarNotas, chatFields}
 
   async function extractCandidate(candidate) {
     switch (candidate.kind) {
+      case 'pi':
+        return extrairPi(candidate);
       case 'claude':
         return extrairClaude(candidate);
       case 'sidechat':
