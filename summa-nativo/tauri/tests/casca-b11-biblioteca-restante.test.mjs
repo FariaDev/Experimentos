@@ -114,6 +114,10 @@ test('BIB-P1-3 (fábrica): importarPdfSoltado importa sem diálogo; caminho inv�
 const comandosBib = [];
 /** @type {Map<string, string>} */
 const estudoBib = new Map();
+/** @type {Map<string, string>} */
+const conversasBib = new Map();
+let estadoBibTexto = null;
+let caminhoLivreBib = '';
 /** @type {Map<string, number>} */
 const materiaisGravadosBib = new Map();
 const PDF_SINTETICO_BIB_B64 = Buffer.from('%PDF-1.4 conteúdo sintético do teste BIB').toString('base64');
@@ -130,15 +134,34 @@ globalThis.__TAURI_INTERNALS__ = {
     comandosBib.push([comando, args]);
     if (comando === 'casca_config') {
       return {
-        dir: '/tmp/casca-teste-bib', estadoJson: null, pdf: null, medir: false,
+        dir: '/tmp/casca-teste-bib', estadoJson: estadoBibTexto, pdf: null, medir: false,
         tutorFake: true, tutorBinario: '', capturarDisponivel: true,
       };
     }
+    if (comando === 'casca_gravar_estado') { estadoBibTexto = String(args?.estadoJson || '{}'); return undefined; }
+    if (comando === 'casca_conversa_ler') return conversasBib.get(String(args?.nome || '')) ?? null;
+    if (comando === 'casca_conversa_gravar') {
+      conversasBib.set(String(args?.nome || ''), String(args?.texto || ''));
+      return `/tmp/casca-teste-bib/conversations/${String(args?.nome || '')}`;
+    }
+    if (comando === 'casca_conversa_turno_ler') return null;
+    if (comando === 'casca_conversa_turno_remover') return false;
     if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
     if (comando === 'casca_retomada_ler') return null;
     if (comando === 'casca_estudo_ler') return estudoBib.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { estudoBib.set(args.nome, args.texto); return null; }
-    if (comando === 'casca_tutor_http') return {status: 200, payload: {data: {}}};
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-bib/runtime/opencode-workspaces/${args.id}`;
+    if (comando === 'casca_tutor_http') {
+      if (args?.metodo === 'POST' && args?.rota === '/api/session') {
+        let pedido = {};
+        try { pedido = args.corpo ? JSON.parse(args.corpo) : {}; } catch { pedido = {}; }
+        return {status: 200, payload: {data: {id: pedido.id || 'ses_bib_1'}}};
+      }
+      if (args?.metodo === 'GET' && args?.rota === '/api/model') {
+        return {status: 200, payload: {data: [{id: 'modelo', providerID: 'opencode', name: 'Modelo'}]}};
+      }
+      return {status: 200, payload: {data: {id: 'ses_bib'}}};
+    }
     if (comando === 'casca_pdf_soltado_validar') return {name: nomeBaseBib(args.caminho), path: args.caminho};
     if (comando === 'ler_pdf') return PDF_SINTETICO_BIB_B64;
     if (comando === 'casca_chat_pdf_concedidos') return [];
@@ -166,30 +189,32 @@ const desk = globalThis.window.desk;
 test('BIB-P2-9/P1-7: na matéria, motor invisível recusa nomeando o valor e a lista é só da matéria', async () => {
   const dados = await desk.init();
   assert.equal(dados?.courseId, 'curso-b1');
+  const caminhoCriado = dados.session;
   await assert.rejects(desk.newSession({engine: 'pi'}), /new-session: recebido engine "pi"; esperado "opencode" ou null\./);
   const criada = await desk.newSession({engine: 'opencode'});
   assert.ok(criada?.session, 'motor visível segue criando conversa');
   const lista = await desk.conversations();
   const caminhos = lista.map((/** @type {any} */ item) => item.path);
-  assert.ok(caminhos.includes('tutor/ses_local_1'), `a sessão de partida está na lista: ${caminhos}`);
+  assert.ok(caminhoCriado && caminhos.includes(caminhoCriado), `a sessão de partida está na lista: ${caminhos}`);
   assert.ok(caminhos.includes(criada.session), 'a conversa nova da matéria está na lista');
 });
 
-test('BIB-P1-7/P2-11: na Livre, a lista é o índice livre com a prévia da loja do tutor', async () => {
+test('BIB-P1-7/P2-11: na Livre, a lista é o índice livre com a prévia do descritor da conversa', async () => {
   await desk.switchCourse('mesa-free');
   const listaLivre = await desk.conversations();
   assert.equal(listaLivre.length, 1, `só a conversa livre aloca aqui: ${JSON.stringify(listaLivre)}`);
   assert.equal(listaLivre[0].title, 'Sessão livre');
-  /* A primeira fala da conversa livre mora no descritor da loja do
-     tutor (o `previewFile` fiel lê o arquivo da sessão): semeia direto
-     na loja fake e relista. */
-  const loja = JSON.parse(estudoBib.get('tutor-sessoes.json') || '{}');
-  for (const descricao of loja.sessions || []) {
-    if (descricao.path === listaLivre[0].path) descricao.preview = 'Como somo frações?';
-  }
-  estudoBib.set('tutor-sessoes.json', JSON.stringify(loja));
+  caminhoLivreBib = String(listaLivre[0].path || '');
+  /* A primeira fala da conversa livre mora no descritor nativo (o
+     `previewFile` fiel lê o arquivo da sessão): atualiza o descritor fake
+     e relista. */
+  const nomeDesc = caminhoLivreBib.split('/').pop() || '';
+  const descritor = JSON.parse(conversasBib.get(nomeDesc) || '{}');
+  assert.ok(descritor.id, `descritor da conversa livre existe: ${nomeDesc}`);
+  descritor.preview = 'Como somo frações?';
+  conversasBib.set(nomeDesc, JSON.stringify(descritor));
   const comPrevia = await desk.conversations();
-  assert.equal(comPrevia[0].preview, 'Como somo frações?', 'a prévia não é mais a string vazia fixa');
+  assert.equal(comPrevia[0].preview, 'Como somo frações?', 'a prévia vem do descritor, não de string vazia fixa');
   assert.equal(comPrevia[0].id, comPrevia[0].path, 'id no formato do conversationList fiel');
 });
 
@@ -215,12 +240,15 @@ test('BIB-P1-3: soltar PDF na mesa Livre importa, foca no painel pedido e devolv
 
 test('BIB-P2-8/P1-7: conversa livre não abre na matéria (e a lista da matéria a exclui); a da matéria abre', async () => {
   await desk.switchCourse('curso-b1');
-  const listaLivre = JSON.parse(estudoBib.get('tutor-sessoes.json') || '{}');
-  const caminhoLivre = (listaLivre.sessions || []).find((/** @type {any} */ s) => s.preview === 'Como somo frações?')?.path;
-  assert.ok(caminhoLivre, 'a conversa livre alocada está na loja do tutor');
+  const caminhoLivre = caminhoLivreBib;
+  assert.ok(caminhoLivre, 'a conversa livre alocada tem caminho de descritor');
   await assert.rejects(desk.openSession(caminhoLivre), /Conversa não encontrada\./);
-  const aberta = await desk.openSession('tutor/ses_local_1');
-  assert.equal(aberta?.session, 'tutor/ses_local_1', 'a sessão da matéria abre normalmente');
+  const estado = JSON.parse(String(estadoBibTexto || '{}'));
+  const caminhoMateria = estado?.courseStates?.['curso-b1']?.session
+    || estado?.courseStates?.['curso-b1']?.sessions?.find((/** @type {any} */ s) => s.path !== caminhoLivre)?.path;
+  assert.ok(caminhoMateria, 'sessão da matéria presente no estado');
+  const aberta = await desk.openSession(caminhoMateria);
+  assert.equal(aberta?.session, caminhoMateria, 'a sessão da matéria abre normalmente');
   const listaMateria = await desk.conversations();
   assert.ok(!listaMateria.some((/** @type {any} */ item) => item.path === caminhoLivre),
     'a conversa alocada pela Livre não vaza para o seletor da matéria');

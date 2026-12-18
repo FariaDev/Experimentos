@@ -1,0 +1,27 @@
+{
+  "modelo": "opencode-go/subq-savant-1.4-free",
+  "provider": "opencode-go",
+  "id": "subq-savant-1.4-free",
+  "name": "SubQ Savant 1.4 Free",
+  "cost": {
+    "input": 0,
+    "output": 0,
+    "cache": {
+      "read": 0,
+      "write": 0
+    }
+  },
+  "custoZero": true,
+  "via": "GET /api/model (opencode serve isolado na cópia)",
+  "catalogo": {
+    "modelos": 90,
+    "provedores": {
+      "opencode-go": 30,
+      "opencode": 11,
+      "openai": 22,
+      "meta": 6,
+      "xai": 7,
+      "claude-agent": 14
+    }
+  }
+}

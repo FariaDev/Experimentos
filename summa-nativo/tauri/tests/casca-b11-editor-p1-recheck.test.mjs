@@ -89,6 +89,7 @@ function estudoComLoja({semente, inicial}) {
     cursoAtual: () => ({id: 'curso-b1', name: 'Estudo (B.1)', pastaCurso: ''}),
     sessaoAtual: () => ({conversationId: 'sessao-teste'}),
     pdfPartida: () => CONFIG_PDF,
+    caminhosAutorizados: () => [CONFIG_PDF],
     sementeDeProva: () => semente,
   });
   return {metodos: estudo.metodos, mundo, quarentenas: () => quarentenas};
@@ -108,10 +109,17 @@ test('P1-recheck-5: configurado por alias não duplica na biblioteca varrida (de
   assert.ok(bytes instanceof Uint8Array, 'o irmão canônico lê pelo portão do achado 2');
 });
 
-test('P1-recheck-6: semente sob a costura quarentena a loja corrompida antes de gravar', async () => {
+test('P1-recheck-6: costura de prova não semeia nem quarentena na leitura; salvar quarentena a loja corrompida', async () => {
   const {metodos, mundo, quarentenas} = estudoComLoja({semente: true, inicial: '{isso não é json'});
   const lido = await metodos.studyNotesRead({});
-  assert.equal(lido.items.length, 1, 'a semente volta sob a costura');
+  assert.deepEqual(lido.items, [], 'perfil virgem não semeia nota mesmo com a costura ligada');
+  assert.equal(quarentenas(), 0, 'a quarentena fiel sai no persistir, não na leitura');
+  assert.equal(mundo.get('pdf-notes.json'), '{isso não é json', 'o arquivo fica intacto até o persistir');
+  const salvo = await metodos.studyNotesSave({
+    mode: 'add',
+    item: {kind: 'note', quote: 'q', note: 'nota do aluno', ref: {name: 'prova.pdf', rel: '', path: CONFIG_PDF, page: 1}},
+  });
+  assert.ok(salvo.items.some((/** @type {any} */ item) => item.note === 'nota do aluno'));
   assert.equal(quarentenas(), 1, 'antes: a semente sobrescrevia o corrompido sem quarentena');
   const backups = [...mundo.keys()].filter((k) => /^pdf-notes\.corrupt-.+\.json$/.test(k));
   assert.equal(backups.length, 1);

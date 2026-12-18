@@ -1,0 +1,2 @@
+gerar-shim-casca: CSP sha256-QNcVa14+La8V14F0u7lZhLN6I7nLxkjHsIHC7H4fe0Q= -> sha256-yOkT5J+AXwsg1HWIdtzRBZrYRGkoe225BEEfy4EAMxo= (3 ocorrências)
+exit=0

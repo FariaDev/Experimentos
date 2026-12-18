@@ -142,6 +142,24 @@ pub fn escala_fisica_do_alvo(escales: &[f64], indice: Option<usize>, escala_da_j
     1.0
 }
 
+/// Posição a aplicar na janela colocada. No macOS as coordenadas globais
+/// já são pontos e o tao converte um físico pela escala da JANELA (que nasce
+/// na primária): com a TV a 1× e a primária a 2×, -1800 virava -900 (prova
+/// física de 2 monitores, 17/12/2026). Lá vai lógica; nos outros SOs, o
+/// físico pela escala do monitor alvo.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum PosicaoJanela {
+    Logica(f64, f64),
+    Fisica(i32, i32),
+}
+
+pub fn posicao_para_aplicar(plataforma: &str, x: f64, y: f64, escala_do_alvo: f64) -> PosicaoJanela {
+    if plataforma == "macos" {
+        return PosicaoJanela::Logica(x, y);
+    }
+    PosicaoJanela::Fisica((x * escala_do_alvo) as i32, (y * escala_do_alvo) as i32)
+}
+
 /// Os bounds que o save grava, decididos dos sinais da janela: em
 /// estado transitório (maximizada/minimizada/tela cheia) valem os
 /// normais do espelho — nunca o frame transitório; com o mini ligado
@@ -290,12 +308,15 @@ pub fn ler_guardados(dir: &str) -> Option<Limites> {
     }
 }
 
-/// Grava os limites (escrita simples; o custo é um JSON pequeno por evento
-/// de mover/redimensionar, filtrado na borda por mudança de valor).
-pub fn gravar_guardados(dir: &str, limites: Limites) {
-    if let Ok(texto) = serde_json::to_string(&LimitesGuardados::de(limites)) {
-        let _ = std::fs::write(format!("{dir}/janela-limites.json"), texto);
-    }
+/// Grava os limites pelo caminho atômico único do projeto (o custo é um
+/// JSON pequeno por evento de mover/redimensionar, filtrado na borda por
+/// mudança de valor).
+pub fn gravar_guardados(dir: &str, limites: Limites) -> Result<(), String> {
+    let texto = serde_json::to_string(&LimitesGuardados::de(limites)).map_err(|e| {
+        format!("gravar_guardados: recebido limites {limites:?}; esperado JSON serializável: {e}")
+    })?;
+    let caminho = std::path::Path::new(dir).join("janela-limites.json");
+    crate::config::gravar_atomico(&caminho, texto.as_bytes())
 }
 
 /// Lugar da janela solta do chat lateral (B.11 fatia 13): espelho puro do
@@ -574,6 +595,24 @@ pub fn mesclar_mini_no_estado(
 }
 
 #[cfg(test)]
+mod testes_posicao_aplicada {
+    use super::*;
+
+    #[test]
+    fn macos_aplica_logica_sem_escalar_mesmo_com_alvo_a_1x() {
+        // TV a 1× à esquerda da primária a 2× (prova de 17/12): o ponto semeado vai igual.
+        assert_eq!(posicao_para_aplicar("macos", -1800.0, -265.0, 1.0), PosicaoJanela::Logica(-1800.0, -265.0));
+        assert_eq!(posicao_para_aplicar("macos", -1800.0, -265.0, 2.0), PosicaoJanela::Logica(-1800.0, -265.0));
+    }
+
+    #[test]
+    fn windows_e_linux_aplicam_fisica_pela_escala_do_alvo() {
+        assert_eq!(posicao_para_aplicar("windows", 100.0, 50.0, 1.5), PosicaoJanela::Fisica(150, 75));
+        assert_eq!(posicao_para_aplicar("linux", -1800.0, -265.0, 1.0), PosicaoJanela::Fisica(-1800, -265));
+    }
+}
+
+#[cfg(test)]
 mod testes_geometria {
     use super::*;
 
@@ -709,9 +748,27 @@ mod testes_geometria {
         let dir = std::env::temp_dir().join("summa-geometria-teste");
         let _ = std::fs::create_dir_all(&dir);
         let dir = dir.to_string_lossy().into_owned();
-        gravar_guardados(&dir, lim(10.0, 20.0, 1280.0, 800.0));
+        gravar_guardados(&dir, lim(10.0, 20.0, 1280.0, 800.0)).unwrap();
         assert_eq!(ler_guardados(&dir), Some(lim(10.0, 20.0, 1280.0, 800.0)));
         assert_eq!(ler_guardados("/inexistente-summa"), None);
+    }
+
+    #[test]
+    fn falha_ao_gravar_limites_preserva_destino_e_limpa_temporario() {
+        let pasta = tempfile::tempdir().unwrap();
+        let dir = pasta.path().to_str().unwrap();
+        let destino = pasta.path().join("janela-limites.json");
+        std::fs::create_dir_all(&destino).unwrap();
+        let erro = gravar_guardados(dir, lim(10.0, 20.0, 1280.0, 800.0)).unwrap_err();
+        assert!(destino.is_dir(), "destino preservado");
+        assert!(erro.contains("recebido") && erro.contains("esperado"), "{erro}");
+        let sobras: Vec<String> = std::fs::read_dir(pasta.path())
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|nome| nome.contains(".tmp"))
+            .collect();
+        assert!(sobras.is_empty(), "temporários sobrando: {sobras:?}");
     }
 
     fn area_como(x: f64) -> AreaUtil {

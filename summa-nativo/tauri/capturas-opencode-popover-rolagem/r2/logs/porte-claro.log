@@ -1,0 +1,17 @@
+modelo grátis da prova de custo zero: opencode-go/subq-savant-1.4-free (SubQ Savant 1.4 Free)
+modelos rodada 1: clique real no chip (0.9132, 0.9143)
+modelos: popover aberto=true
+modelos: popover reaberto no chip assentado=true
+sinal pronto gravado (tentativa 1/4)
+foto: capturas-opencode-popover-rolagem/r2/porte-claro-modelos-topo.png
+rolagem claro/topo: st=0 sh=4732 ch=348 max=4384 linhas=92 vis=6 foco=section#chat fv=0
+foto: capturas-opencode-popover-rolagem/r2/porte-claro-modelos-y1200.png
+rolagem claro/y1200: st=1200 sh=4780 ch=348 max=4432 linhas=92 vis=7 foco=section#chat fv=0
+foto: capturas-opencode-popover-rolagem/r2/porte-claro-modelos-y2400.png
+rolagem claro/y2400: st=2400 sh=5148 ch=348 max=4800 linhas=92 vis=7 foco=section#chat fv=0
+foto: capturas-opencode-popover-rolagem/r2/porte-claro-modelos-y3600.png
+rolagem claro/y3600: st=3600 sh=5324 ch=347 max=4977 linhas=92 vis=7 foco=section#chat fv=0
+foto: capturas-opencode-popover-rolagem/r2/porte-claro-modelos-fim.png
+rolagem claro/fim: st=5041 sh=5388 ch=347 max=5041 linhas=92 vis=6 foco=section#chat fv=0
+fechado: app=0 e nenhum serve da base vivo
+[provar-tauri-opencode-popover-rolagem] fim sem erro

@@ -8,8 +8,8 @@
    `mesa-activity://` (um site por revisão, como na 1.5.3).
  *
  * Limite nomeado (DECISÃO B.7 nº 3): a medição de prévia (`publishPreview` com
- * quadro real, console, altura) é do motor do agente, fora do recorte; aqui a
- * prévia semeada é publicada direto na loja isolada e a prévia desconhecida
+ * quadro real, console, altura) é do motor do agente, fora do recorte; aqui o
+ * spec completo é publicado direto na loja isolada e a prévia desconhecida
  * devolve o mesmo erro do host. Os cartões nascem da ponte do tutor no chat
  * (DECISÃO B.7 nº 6); responder/descartar/concluir/guardar são reais. */
 
@@ -196,15 +196,6 @@ ${abreScript}${escaparScriptInline(spec.js)}${fechaScript}
 </html>`;
 }
 
-const SPEC_CONTADOR_B7 = {
-  title: 'Contador sintético B.7',
-  objective: 'Contar cliques e guardar o total no estado da atividade.',
-  alternativeMarkdown: 'Botão "Contar" que soma 1 a cada clique. O total aparece no texto "Total: N" e fica guardado no estado da atividade.',
-  html: '<p><button id="contar" type="button">Contar</button></p><p>Total: <strong id="total">0</strong></p>',
-  css: 'button { font: inherit; padding: 6px 14px; }',
-  js: '(function(){var total=0;function pintar(){var el=document.getElementById("total");if(el)el.textContent=String(total);try{window.mesa.state({value:total});}catch(e){}}var botao=document.getElementById("contar");if(botao)botao.addEventListener("click",function(){total++;pintar();});pintar();try{window.mesa.ready();}catch(e){}})();',
-};
-
 /**
  * @param {{invoke: (comando: string, args?: Record<string, any>) => Promise<any>,
  *   nucleos?: any, ajudantes?: any, agora?: () => number,
@@ -282,7 +273,7 @@ function criarMetodosCartaoAtividades(deps) {
   /* ---- atividades: escopo, índice e estado ---- */
 
   function storeAtividadesVazio() {
-    return {items: [], states: {}, previews: [], generations: {}};
+    return {items: [], states: {}, generations: {}};
   }
 
   function normalizarStoreAtividades(bruto) {
@@ -312,13 +303,6 @@ function criarMetodosCartaoAtividades(deps) {
     if (ehObjetoCartao(bruto.states)) {
       for (const [chave, valor] of Object.entries(bruto.states)) {
         if (ehObjetoCartao(valor)) store.states[chave] = valor;
-      }
-    }
-    if (Array.isArray(bruto.previews)) {
-      for (const previa of bruto.previews) {
-        if (ehObjetoCartao(previa) && typeof previa.previaId === 'string' && ehObjetoCartao(previa.spec)) {
-          store.previews.push({previaId: previa.previaId, spec: previa.spec});
-        }
       }
     }
     if (ehObjetoCartao(bruto.generations)) {
@@ -383,13 +367,6 @@ function criarMetodosCartaoAtividades(deps) {
     await gravarStoreCartao('activities.json', store);
   }
 
-  async function semearPrevia(store) {
-    if (store.previews.some((p) => p.previaId === 'previa-b7-1')) return store;
-    store.previews.push({previaId: 'previa-b7-1', spec: normalizarSpecAtividade(SPEC_CONTADOR_B7)});
-    await gravarAtividades(store);
-    return store;
-  }
-
   function conversaAtual() {
     /* B.11 fatia 5: o chat lateral força a sessão dele aqui (o escopo dos
        cartões dele), sem tocar a conversa principal. */
@@ -432,7 +409,7 @@ function criarMetodosCartaoAtividades(deps) {
     /* `list` fiel (`activity-host.cjs:174`): o `current()` recusa com
        `err.session.changed` quando a navegação está em voo. */
     if (sessaoMudou()) throw new Error('A sessão mudou.');
-    const store = await semearPrevia(await lerAtividades());
+    const store = await lerAtividades();
     const items = store.items
       .filter((item) => item.conversationId === escopo.conversationId)
       .map(itemLeve);
@@ -537,14 +514,10 @@ function criarMetodosCartaoAtividades(deps) {
    * @param {Record<string, any>} entrada {scopeRef, previaId?, spec?, toolCallId?}
    */
   async function publicarAtividade(entrada = {}) {
-    let store = await semearPrevia(await lerAtividades());
+    let store = await lerAtividades();
     let brutoSpec = entrada.spec;
     if (brutoSpec === undefined && entrada.previaId !== undefined) {
-      const previa = store.previews.find((p) => p.previaId === entrada.previaId);
-      if (!previa) {
-        throw new Error(`A prévia ${entrada.previaId} não existe mais ou é de outra conversa; envie html/css/js completos ou rode a prévia de novo.`);
-      }
-      brutoSpec = previa.spec;
+      throw new Error(`A prévia ${entrada.previaId} não existe mais ou é de outra conversa; envie html/css/js completos ou rode a prévia de novo.`);
     }
     if (brutoSpec === undefined) {
       throw invalido('previaId/spec', entrada.previaId ?? null, 'prévia desta conversa ou spec completo');

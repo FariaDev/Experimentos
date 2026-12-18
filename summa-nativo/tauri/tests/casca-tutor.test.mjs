@@ -49,7 +49,7 @@ test('tradutor: execução falhada vira desk_error não fatal + agent_settled is
   tradutor.abrirTurno('msg_u2');
   tradutor.receberSse('session.text.delta', {assistantMessageID: 'msg_a2', delta: 'Começou…'});
   tradutor.receberSse('session.execution.failed', {sessionID: 'ses_1', error: {message: 'boom'}});
-  assert.deepEqual(eventos.map((e) => e.type), ['agent_start', 'message_start', 'message_update', 'desk_error', 'message_end', 'agent_settled']);
+  assert.deepEqual(eventos.map((e) => e.type), ['agent_start', 'message_start', 'message_update', 'message_end', 'desk_error', 'agent_settled']);
   assert.equal(eventos.find((e) => e.type === 'desk_error').fatal, false);
   assert.equal(eventos.at(-1).isError, true);
 });
@@ -189,7 +189,13 @@ test('turno de verdade contra o fake servindo: prompt aceito, deltas KaTeX e set
 
 const comandosTutor = [];
 const estudo = new Map();
-let recusarPrompt = false;
+/** @type {number} 0 = aceita; status HTTP = recusa a resposta do prompt */
+let recusarPrompt = 0;
+/** @type {Map<string, (carga: any) => void>} */
+const eventosSseTutor = new Map();
+/** @type {Map<string, string>} descritores nativos vivos */
+const conversasTutor = new Map();
+let estadoTutorTexto = null;
 /* Primeiras respostas de GET /api/model vazias (serve aquecendo). */
 let catalogoVazioRestante = 0;
 const MODELOS_HTTP = {data: [
@@ -199,13 +205,22 @@ const MODELOS_HTTP = {data: [
 globalThis.window = globalThis;
 globalThis.__summaB7 = {ajudantes, nucleos};
 globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
+globalThis.__TAURI__ = {event: {listen: async (/** @type {string} */ canal, /** @type {(carga: any) => void} */ fn) => { eventosSseTutor.set(canal, fn); }}};
 globalThis.__TAURI_INTERNALS__ = {
   invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
     comandosTutor.push([comando, args]);
     if (comando === 'casca_config') {
-      return {dir: '/tmp/casca-teste-b3', estadoJson: null, pdf: null, medir: false, tutorFake: true, tutorBinario: '/fake/opencode'};
+      return {dir: '/tmp/casca-teste-b3', estadoJson: estadoTutorTexto, pdf: null, medir: false, tutorFake: true, tutorBinario: '/fake/opencode'};
     }
+    if (comando === 'casca_gravar_estado') { estadoTutorTexto = String(args?.estadoJson || '{}'); return undefined; }
+    if (comando === 'casca_conversa_ler') return conversasTutor.get(String(args?.nome || '')) ?? null;
+    if (comando === 'casca_conversa_gravar') {
+      conversasTutor.set(String(args?.nome || ''), String(args?.texto || ''));
+      return `/tmp/casca-teste-b3/conversations/${String(args?.nome || '')}`;
+    }
+    if (comando === 'casca_conversa_turno_remover') return false;
     if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-b3/runtime/opencode-workspaces/${args.id}`;
     if (comando === 'casca_estudo_ler') return estudo.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') {
       estudo.set(args.nome, args.texto);
@@ -213,7 +228,11 @@ globalThis.__TAURI_INTERNALS__ = {
     }
     if (comando === 'casca_tutor_http') {
       const {metodo, rota} = args;
-      if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: 'ses_sumnativo-b3'}}};
+      if (metodo === 'POST' && rota === '/api/session') {
+        let pedido = {};
+        try { pedido = args.corpo ? JSON.parse(args.corpo) : {}; } catch { pedido = {}; }
+        return {status: 200, payload: {data: {id: pedido.id || 'ses_sumnativo-b3'}}};
+      }
       if (metodo === 'GET' && rota === '/api/model') {
         if (catalogoVazioRestante > 0) { catalogoVazioRestante -= 1; return {status: 200, payload: {data: []}}; }
         return {status: 200, payload: MODELOS_HTTP};
@@ -229,7 +248,7 @@ globalThis.__TAURI_INTERNALS__ = {
       if (metodo === 'GET' && rota === '/api/command') return {status: 200, payload: {data: [{name: 'init', description: 'guia'}]}};
       if (metodo === 'GET' && rota.includes('/message?')) return {status: 200, payload: {data: []}};
       if (metodo === 'POST' && rota.endsWith('/prompt')) {
-        if (recusarPrompt) return {status: 503, payload: null};
+        if (recusarPrompt) return {status: recusarPrompt, payload: null};
         return {status: 200, payload: {data: {type: 'user', id: args.corpo ? JSON.parse(args.corpo).id : 'msg_x'}}};
       }
       if (metodo === 'POST' && rota.endsWith('/model')) return {status: 204, payload: null};
@@ -242,11 +261,18 @@ globalThis.__TAURI_INTERNALS__ = {
 await import('../casca-real/shim-boot.mjs');
 const desk = globalThis.window.desk;
 
+/** @param {Record<string, unknown>} [dados] */
+function emitirSseTutorSettled(dados = {}) {
+  eventosSseTutor.get('casca-tutor-sse')?.({payload: {type: 'session.execution.succeeded', data: dados}});
+}
+
 test('init com tutor ligado anuncia o binário do fake e a sessão local', async () => {
   const dados = await desk.init();
   assert.equal(dados.detectedOpenCode, '/fake/opencode');
-  assert.equal(dados.session, 'summa-nativo-b3');
-  assert.equal(dados.capabilities.modelSelection, true);
+  assert.match(String(dados.session), /\/conversations\/opencode-[0-9a-f-]{36}\.json$/,
+    'a sessão local é o caminho absoluto do descritor, como a fiel');
+  assert.equal(dados.capabilities.modelSelection, false);
+  assert.equal(dados.capabilities.effort, false);
   assert.equal(dados.visibleEngines[0], 'opencode');
   /* O rótulo inicial é a data/hora do host fiel ("DD/MM, HH:MM"), que o
      renderer mostra como "Sessão de <data, hora>" — sem "(fake B.3)" e sem
@@ -276,8 +302,13 @@ test('connect devolve estado, modelos, níveis e sessão nos formatos do host re
   assert.ok(resultado.sessions.every((/** @type {{label?: string}} */ s) => !String(s.label || '').includes('fake')));
   assert.ok(resultado.sessions.every((/** @type {Record<string, unknown>} */ s) => !Object.hasOwn(s, 'title')));
   assert.deepEqual(resultado.levels, []); // B.8: sem seleção, sem níveis (chip desligado)
-  assert.equal(resultado.session, 'tutor/ses_local_1'); // B.8: path da sessão, como o host real
-  assert.equal(resultado.sessions[0].path, 'tutor/ses_local_1');
+  const caminhoSessao = String(resultado.session);
+  const idSessao = /opencode-([0-9a-f-]{36})\.json$/.exec(caminhoSessao)?.[1] || '';
+  const sessao = JSON.parse(conversasTutor.get(`opencode-${idSessao}.json`) || '{}');
+  assert.match(String(idSessao), /^[0-9a-f-]{36}$/);
+  assert.equal(sessao.nativeSessionId, 'ses_sumnativo-b3', 'o ses_ do servidor fica gravado no descritor (admitSession)');
+  assert.equal(caminhoSessao, `/tmp/casca-teste-b3/conversations/opencode-${idSessao}.json`);
+  assert.equal(resultado.sessions[0].path, caminhoSessao);
   assert.deepEqual(resultado.messages, []);
   assert.equal(resultado.capabilities.contextUsage, true);
   assert.equal(resultado.capabilities.retryLastTurn, true); // B.8 nº 8
@@ -298,48 +329,76 @@ test('prompt aceito abre o turno no ouvinte onEvent e devolve streaming', async 
   assert.deepEqual(retorno, {streaming: true});
   assert.equal(vistos[0]?.type, 'agent_start');
   assert.equal(vistos[0]?.runId, 'tentativa-1');
-  assert.equal(vistos[0]?.conversationId, 'tutor/ses_local_1'); // B.8: id dinâmico da sessão corrente
+  const estado = JSON.parse(estadoTutorTexto || '{}');
+  assert.equal(vistos[0]?.conversationId, estado.session, 'id dinâmico da sessão corrente (caminho do descritor)');
   const http = comandosTutor.find(([c, a]) => c === 'casca_tutor_http' && a.rota.endsWith('/prompt'));
   assert.ok(JSON.parse(http[1].corpo).text.includes('Explique.')); // B.8: texto vai dentro do prompt montado
   assert.ok(JSON.parse(http[1].corpo).text.includes('/tmp/x.pdf')); // B.8: refs do PDF entram de verdade no prompt
+  emitirSseTutorSettled();
 });
 
 test('estatísticas da matéria contam só o prompt aceito e não guardam seu texto', async () => {
-  const filtro = {period: 'all', courseId: 'curso-b1'};
-  const antes = (await desk.studyStatsSummary(filtro)).totals.prompts;
-  const prompt = {
-    text: 'Pergunta sintética privada.', attemptId: 'pergunta-stats', model: 'opencode/deepseek-v4.1-flash-free',
-    images: [{capturedAt: 1, exercise: '  Lista 2 · Q3  '}],
-  };
-
-  recusarPrompt = true;
+  /* O modelo das estatísticas vem do descritor da conversa na 1.5.3
+     (`tutor-prompt-host.cjs:125`), não do corpo do prompt, que não leva
+     `model` (`opencode-adapter.cjs:396`). */
+  const estadoStats = JSON.parse(String(estadoTutorTexto || '{}'));
+  const nomeStats = String(estadoStats.session || '').split('/').at(-1);
+  const descStats = JSON.parse(conversasTutor.get(nomeStats) || '{}');
+  assert.ok(descStats.id, 'sessão corrente no descritor para o modelo');
+  const descAntes = conversasTutor.get(nomeStats);
+  descStats.model = 'opencode/deepseek-v4.1-flash-free';
+  conversasTutor.set(nomeStats, JSON.stringify(descStats));
   try {
-    assert.equal((await desk.prompt(prompt)).sent, false);
-    assert.equal((await desk.studyStatsSummary(filtro)).totals.prompts, antes);
+    const filtro = {period: 'all', courseId: 'curso-b1'};
+    const antes = (await desk.studyStatsSummary(filtro)).totals.prompts;
+    const prompt = {
+      text: 'Pergunta sintética privada.', attemptId: 'pergunta-stats',
+      images: [{capturedAt: 1, exercise: '  Lista 2 · Q3  '}],
+    };
+
+    recusarPrompt = 409;
+    try {
+      assert.equal((await desk.prompt(prompt)).sent, false);
+      assert.equal((await desk.studyStatsSummary(filtro)).totals.prompts, antes);
+    } finally {
+      recusarPrompt = 0;
+    }
+
+    assert.equal((await desk.prompt(prompt)).streaming, true);
+    assert.equal((await desk.studyStatsSummary(filtro)).totals.prompts, antes + 1);
+    const persistido = estudo.get('study-stats.json');
+    const registro = JSON.parse(persistido).prompts.at(-1);
+    assert.equal(registro.courseId, filtro.courseId);
+    assert.equal(registro.engine, 'opencode');
+    assert.equal(registro.model, 'opencode/deepseek-v4.1-flash-free');
+    assert.equal(registro.attempt, 1);
+    assert.equal(registro.exercise, 'Lista 2 · Q3');
+    assert.ok(!persistido.includes(prompt.text));
+    /* O host gera `id: crypto.randomUUID()` novo a cada aceite
+       (`tutor-prompt-host.cjs:125`); `attemptId` só serve ao Parar
+       (`service.cjs:427-440`). O dedupe é por `id`
+       (`statistics.cjs:277-279,407-408`), então o mesmo attemptId reenviado
+       ganha outro id e volta a contar. */
+    assert.match(registro.id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    assert.notEqual(registro.id, prompt.attemptId);
+
+    emitirSseTutorSettled();
+    assert.equal((await desk.prompt(prompt)).streaming, true);
+    assert.equal((await desk.studyStatsSummary(filtro)).totals.prompts, antes + 2);
+    const segundo = JSON.parse(estudo.get('study-stats.json')).prompts.at(-1);
+    assert.notEqual(segundo.id, registro.id);
+    emitirSseTutorSettled();
   } finally {
-    recusarPrompt = false;
+    conversasTutor.set(nomeStats, descAntes);
+    await desk.settings({model: null}).catch(() => null);
   }
-
-  assert.equal((await desk.prompt(prompt)).streaming, true);
-  assert.equal((await desk.studyStatsSummary(filtro)).totals.prompts, antes + 1);
-  const persistido = estudo.get('study-stats.json');
-  const registro = JSON.parse(persistido).prompts.at(-1);
-  assert.equal(registro.courseId, filtro.courseId);
-  assert.equal(registro.engine, 'opencode');
-  assert.equal(registro.model, prompt.model);
-  assert.equal(registro.attempt, 1);
-  assert.equal(registro.exercise, 'Lista 2 · Q3');
-  assert.ok(!persistido.includes(prompt.text));
-
-  assert.equal((await desk.prompt(prompt)).streaming, true);
-  assert.equal((await desk.studyStatsSummary(filtro)).totals.prompts, antes + 1);
 });
 
 test('status e provedores têm formato completo (nunca undefined para o renderer)', async () => {
   const status = await desk.opencodeStatus();
   assert.equal(status.saved, false);
   assert.equal(typeof status.authFile.display, 'string');
-  assert.equal(status.model, ''); // B.8: config sem modelo salvo (B.3 nº 17)
+  assert.equal(status.model, 'deepseek-v4.1-flash-free'); // seleção corrente do descritor (teste de estatísticas anterior)
   const provedores = await desk.opencodeProviders();
   assert.equal(provedores.state, 'ready');
   assert.deepEqual(provedores.providers.map((p) => p.id), ['openai', 'xai']);
@@ -360,25 +419,33 @@ test('settings troca o modelo no servidor e relê catálogo e níveis', async ()
 
 test('tutor real sem o fake sobe para listar provedores, envia id e modelo nativos e permite abortar', async () => {
   const invokeFake = globalThis.__TAURI_INTERNALS__.invoke;
-  let lojaReal = null;
+  const dirReal = '/tmp/casca-teste-tutor-real';
+  /** @type {Map<string, string>} */
+  const conversasReal = new Map();
+  let estadoRealTexto = null;
   const criacoes = [];
   const primeiraSessao = 'ses_abc0123456PrimeiraSessao';
   globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => {
     if (comando === 'casca_config') {
-      return {dir: '/tmp/casca-teste-tutor-real', estadoJson: null, medir: false,
+      return {dir: dirReal, estadoJson: estadoRealTexto, medir: false,
         tutorFake: false, tutorReal: true, tutorBinario: '/real/opencode'};
     }
+    if (comando === 'casca_gravar_estado') { estadoRealTexto = String(args?.estadoJson || '{}'); return undefined; }
+    if (comando === 'casca_conversa_ler') return conversasReal.get(String(args?.nome || '')) ?? null;
+    if (comando === 'casca_conversa_gravar') {
+      conversasReal.set(String(args?.nome || ''), String(args?.texto || ''));
+      return `${dirReal}/conversations/${String(args?.nome || '')}`;
+    }
+    if (comando === 'casca_conversa_turno_remover') return false;
     if (comando === 'casca_tutor_http' && args.rota === '/api/model') {
       return {status: 200, payload: {data: [{id: 'modelo-local', providerID: 'openai', name: 'Local'}]}};
     }
-    if (comando === 'casca_estudo_ler' && args.nome === 'tutor-sessoes.json') return lojaReal;
-    if (comando === 'casca_estudo_gravar' && args.nome === 'tutor-sessoes.json') { lojaReal = args.texto; return null; }
     if (comando === 'casca_tutor_http' && args.rota === '/api/session' && args.metodo === 'POST') {
       const pedido = JSON.parse(args.corpo);
       if (!pedido.id) criacoes.push(pedido);
-      return {status: pedido.id === 'ses_sumnativo-b3' ? 400 : 200,
-        payload: {data: {id: pedido.id || (criacoes.length === 1 ? primeiraSessao : 'ses_abc0123456SegundaSessao')}}};
+      return {status: 200, payload: {data: {id: pedido.id || (criacoes.length === 1 ? primeiraSessao : 'ses_abc0123456SegundaSessao')}}};
     }
+    if (comando === 'casca_tutor_pasta_conversa') return `${dirReal}/runtime/opencode-workspaces/${args.id}`;
     return invokeFake(comando, args);
   };
   const inicio = comandosTutor.length;
@@ -393,39 +460,68 @@ test('tutor real sem o fake sobe para listar provedores, envia id e modelo nativ
     assert.ok(chamadas.findIndex(([c]) => c === 'casca_tutor_subir') <
       chamadas.findIndex(([, a]) => a?.rota === '/api/integration'));
     await real.settings({model: 'openai/modelo-local'});
-    assert.equal(JSON.parse(lojaReal).current, primeiraSessao);
+    const estadoSalvo = JSON.parse(String(estadoRealTexto || '{}'));
+    const caminhoSalvo = String(estadoSalvo.session || '');
+    const idSalvo = /opencode-([0-9a-f-]{36})\.json$/.exec(caminhoSalvo)?.[1] || '';
+    const registroSalvo = JSON.parse(conversasReal.get(`opencode-${idSalvo}.json`) || '{}');
+    assert.equal(registroSalvo.nativeSessionId, primeiraSessao, 'o ses_ do servidor fica em nativeSessionId no descritor');
+    assert.match(idSalvo, /^[0-9a-f-]{36}$/, 'id do descritor é UUID');
+    assert.equal(registroSalvo.model, 'openai/modelo-local', 'a seleção mora no descritor (onSelection fiel)');
+    const trocaModelo = comandosTutor.slice(inicio).filter(([c, a]) => c === 'casca_tutor_http'
+      && a.metodo === 'POST' && a.rota === `/api/session/${primeiraSessao}/model`).at(-1);
+    assert.ok(trocaModelo, 'modelo aplicado por POST /api/session/<ses>/model (opencode-adapter-controls.mts:178-181)');
+    assert.equal(JSON.parse(trocaModelo[1].corpo).model.id, 'modelo-local');
     const comecoPrompt = comandosTutor.length;
-    assert.equal((await real.prompt({attemptId: 'tentativa-ui', text: 'Teste sintético', model: 'modelo-local'})).streaming, true);
+    assert.equal((await real.prompt({attemptId: 'tentativa-ui', text: 'Teste sintético'})).streaming, true);
     const prompt = comandosTutor.slice(comecoPrompt).find(([c, a]) => c === 'casca_tutor_http' && a.rota.endsWith('/prompt'));
     const corpo = JSON.parse(prompt[1].corpo);
     assert.equal(prompt[1].rota, `/api/session/${primeiraSessao}/prompt`);
     assert.match(corpo.id, /^msg_[a-f0-9]{12}[A-Za-z0-9]{14}$/);
-    assert.equal(corpo.model, 'openai/modelo-local');
+    /* A 1.5.3 monta o corpo do prompt sem `model` (opencode-adapter.cjs:396):
+       o modelo foi por POST /model (acima) e vai na criação (abaixo). */
+    assert.equal(Object.hasOwn(corpo, 'model'), false, 'corpo do /prompt sem model (opencode-adapter.cjs:396)');
     await real.abort('tentativa-ui');
     assert.ok(comandosTutor.slice(comecoPrompt).some(([, a]) => a?.metodo === 'POST' && a.rota.endsWith('/interrupt')));
     const nova = await real.newSession();
-    assert.equal(nova.session, 'tutor/ses_abc0123456SegundaSessao');
+    const estadoDepois = JSON.parse(String(estadoRealTexto || '{}'));
+    const caminhoSegunda = String(estadoDepois.session || '');
+    const idSegunda = /opencode-([0-9a-f-]{36})\.json$/.exec(caminhoSegunda)?.[1] || '';
+    const registroSegunda = JSON.parse(conversasReal.get(`opencode-${idSegunda}.json`) || '{}');
+    assert.equal(registroSegunda.nativeSessionId, 'ses_abc0123456SegundaSessao', 'segunda sessão com o ses_ do servidor em nativeSessionId');
+    assert.equal(nova.session, caminhoSegunda);
     assert.equal(criacoes.length, 2);
     assert.ok(criacoes.every((pedido) => pedido.title === 'Summa'), 'título da sessão no servidor = opencode.session.title da fiel ("Summa")');
+    /* A criação da sessão leva o modelo escolhido como ref `{providerID, id}`
+       na 1.5.3 (opencode-adapter.cjs:204-205); a primeira nasceu antes da escolha. */
+    assert.equal(Object.hasOwn(criacoes[0], 'model'), false);
+    assert.deepEqual(criacoes[1].model, {providerID: 'openai', id: 'modelo-local'});
   } finally {
     globalThis.__TAURI_INTERNALS__.invoke = invokeFake;
   }
 });
 
-test('tutor real não envia turno nem troca de conversa antes de gravar a sessão nova', async () => {
+test('tutor real não troca a conversa antes de gravar o descritor da sessão nova', async () => {
   const anterior = globalThis.__TAURI_INTERNALS__.invoke;
-  let gravacaoFalha = true;
-  let loja = '';
+  const dirFalha = '/tmp/casca-teste-tutor-falha';
+  let gravacaoFalha = false;
+  let estadoFalhaTexto = null;
+  /** @type {Map<string, string>} */
+  const conversasFalha = new Map();
   let criacoes = 0;
   const prompts = [];
   globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => {
-    if (comando === 'casca_config') return {dir: '/casca', estadoJson: null, pdf: null, medir: false,
+    if (comando === 'casca_config') return {dir: dirFalha, estadoJson: estadoFalhaTexto, pdf: null, medir: false,
       tutorFake: false, tutorReal: true, tutorBinario: '/real/opencode'};
-    if (comando === 'casca_estudo_ler' && args.nome === 'tutor-sessoes.json') return loja;
-    if (comando === 'casca_estudo_gravar' && args.nome === 'tutor-sessoes.json') {
+    if (comando === 'casca_gravar_estado') { estadoFalhaTexto = String(args?.estadoJson || '{}'); return undefined; }
+    if (comando === 'casca_conversa_ler') return conversasFalha.get(String(args?.nome || '')) ?? null;
+    if (comando === 'casca_conversa_gravar') {
       if (gravacaoFalha) throw Error('disco cheio de mentira');
-      loja = args.texto;
-      return null;
+      conversasFalha.set(String(args?.nome || ''), String(args?.texto || ''));
+      return `${dirFalha}/conversations/${String(args?.nome || '')}`;
+    }
+    if (comando === 'casca_conversa_turno_remover') return false;
+    if (comando === 'casca_tutor_http' && args.metodo === 'GET' && args.rota === '/api/model') {
+      return {status: 200, payload: {data: [{id: 'modelo-local', providerID: 'openai', name: 'Local'}]}};
     }
     if (comando === 'casca_tutor_http' && args.metodo === 'POST') {
       if (args.rota === '/api/session') {
@@ -433,21 +529,30 @@ test('tutor real não envia turno nem troca de conversa antes de gravar a sessã
       }
       if (args.rota.endsWith('/prompt')) prompts.push(args.rota);
     }
+    if (comando === 'casca_tutor_pasta_conversa') return `${dirFalha}/runtime/opencode-workspaces/${args.id}`;
     return anterior(comando, args);
   };
   try {
     await import('../casca-real/shim-boot.mjs?real-falha-indice');
     const real = globalThis.window.desk;
     await real.init();
-    const erro = /Não foi possível salvar a nova conversa/;
-    await assert.rejects(real.prompt({text: 'não enviar'}), erro);
-    await assert.rejects(real.newSession(), erro);
+    const estadoInicial = JSON.parse(String(estadoFalhaTexto || '{}'));
+    const caminhoInicial = String(estadoInicial.session || '');
+    assert.match(caminhoInicial, /\/conversations\/opencode-[0-9a-f-]{36}\.json$/, 'boot cria o descritor da sessão inicial');
+    gravacaoFalha = true;
+    await assert.rejects(real.newSession(), /disco cheio de mentira/);
+    const estadoDepoisFalha = JSON.parse(String(estadoFalhaTexto || '{}'));
+    assert.equal(estadoDepoisFalha.session, caminhoInicial, 'falha ao gravar o descritor não troca a conversa corrente');
     assert.deepEqual(prompts, []);
-    assert.equal(loja, '');
     gravacaoFalha = false;
+    const nova = await real.newSession();
+    const estadoSalvo = JSON.parse(String(estadoFalhaTexto || '{}'));
+    assert.equal(estadoSalvo.session, nova.session);
+    const idNova = /opencode-([0-9a-f-]{36})\.json$/.exec(String(nova.session))?.[1] || '';
+    const registroNovo = JSON.parse(conversasFalha.get(`opencode-${idNova}.json`) || '{}');
+    assert.equal(registroNovo.nativeSessionId, 'ses_servidor1', 'o ses_ do servidor fica em nativeSessionId do descritor novo');
     assert.equal((await real.prompt({text: 'agora enviar'})).streaming, true);
-    assert.equal(JSON.parse(loja).current, 'ses_servidor3');
-    assert.deepEqual(prompts, ['/api/session/ses_servidor3/prompt']);
+    assert.deepEqual(prompts, ['/api/session/ses_servidor1/prompt']);
   } finally {
     globalThis.__TAURI_INTERNALS__.invoke = anterior;
   }
@@ -463,7 +568,7 @@ test('login com ponte ociosa registra o MCP Mesa de novo no próximo turno', asy
   globalThis.__TAURI_INTERNALS__.invoke = async (comando, args) => {
     if (comando === 'casca_tutor_subir') return `http://127.0.0.1:${porta}`;
     if (comando === 'casca_tutor_parar') { porta++; return; }
-    if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
+    if (comando === 'casca_mesa_registro') return {cwd: args.pasta, command: ['mesa'], environment: {}};
     if (comando === 'casca_tutor_http') {
       if (args.rota.startsWith('/api/experimental/mcp/mesa')) registros.push(porta);
       if (args.rota.startsWith('/api/mcp?')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};
@@ -638,13 +743,23 @@ test('provedores: com o serve respondendo, a lista e a curada da fiel mesmo sem 
    boot, o serve responde `data` vazio por alguns segundos;
    resolver contra o vazio fazia `state.model` nascer nulo. */
 test('connect com o catálogo ainda aquecendo espera a lista antes de resolver a seleção salva (chip com o nome do modelo)', async () => {
-  estudo.set('tutor-sessoes.json', JSON.stringify({
-    counter: 0, current: '', sessions: [], selecao: 'opencode/gpt-5.5', resumos: {},
+  const U_CHIP = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const caminhoChip = `/tmp/casca-teste-b3/conversations/opencode-${U_CHIP}.json`;
+  const startedChip = Date.now();
+  estadoTutorTexto = JSON.stringify({
+    courseId: 'curso-b1', activeCourseId: 'curso-b1', session: caminhoChip,
+    courseStates: {'curso-b1': {session: caminhoChip, sessions: [{path: caminhoChip, started: startedChip, preview: ''}]}},
+  });
+  conversasTutor.set(`opencode-${U_CHIP}.json`, JSON.stringify({
+    schemaVersion: 1, engine: 'opencode', id: U_CHIP, nativeSessionId: 'ses_chip',
+    nativeEstablished: true, courseId: 'curso-b1', started: startedChip, preview: '',
+    model: 'opencode/gpt-5.5', messages: [],
   }));
   catalogoVazioRestante = 2;
   try {
     await import('../casca-real/shim-boot.mjs?chip-aquecendo=1');
     const deskFresco = globalThis.window.desk;
+    await deskFresco.init();
     const antes = comandosTutor.filter(([c, a]) => c === 'casca_tutor_http' && a.rota === '/api/model').length;
     const resultado = await deskFresco.connect('identidade-chip-aquecendo');
     const depois = comandosTutor.filter(([c, a]) => c === 'casca_tutor_http' && a.rota === '/api/model').length;

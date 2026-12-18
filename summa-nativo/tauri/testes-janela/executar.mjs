@@ -5,12 +5,14 @@
    no macOS (TENTATIVA-DRIVER.md). `npm run test:janela`; sai 0 só se todos passarem. */
 
 import {spawn, execFile} from 'node:child_process';
-import {existsSync, mkdirSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from '../scripts/isolamento-captura.mjs';
+import {INSTANTE_CONGELADO_MS} from '../scripts/semente-estado-travado.mjs';
+import {compararLojasBoot, semearLojasBoot} from './lojas-boot.mjs';
 
 const DIR_TESTES = dirname(fileURLToPath(import.meta.url));
 const DIR_TAURI = resolve(DIR_TESTES, '..');
@@ -22,6 +24,7 @@ const PDF = process.env.SUMMA_TESTE_PDF ?? '/tmp/summa-nativo-1000.pdf';
 const JANELA_SWIFT = join(DIR_TAURI, 'scripts', 'janela.swift');
 const ATIVAR_SWIFT = join(DIR_TAURI, 'scripts', 'ativar-app.swift');
 const PIXEL_SWIFT = join(DIR_TESTES, 'pixel.swift');
+const GESTOS_SWIFT = join(DIR_TAURI, 'scripts', 'gestos.swift');
 
 /* Regiões (frações da imagem) para o pixel.swift: a barra logo abaixo da
    titlebar vale para o tema (254 claro × 32 escuro); as demais são as fatias. */
@@ -33,6 +36,21 @@ const REGIOES = {
   /* B.11 fatia 19: centro da mesa da casca; calibrada na rodada verde. */
   livre: 'livre:0.35,0.20,0.30,0.55',
 };
+
+/* Frações da janela (medidas em 1200x700/1191x763) para os gestos reais dos
+   seis fluxos do verify:flow. */
+const FRACOES_CASCA = {
+  setupNext: [0.877, 0.924],
+  setupPick: [0.667, 0.435],
+  settingsAvisos: [0.10, 0.425],
+  composer: [0.84, 0.78],
+};
+
+/** Envia uma mensagem pelo gesto real no campo do tutor. @param {SessaoApp} s @param {string} texto */
+async function enviarPrompt(s, texto) {
+  await s.gesto('activate', 'click', String(FRACOES_CASCA.composer[0]), String(FRACOES_CASCA.composer[1]), 'wait', '500',
+    'typekey', texto, 'wait', '300', 'key', 'return');
+}
 
 /** Semeia o runtime isolado de um caso casca (config.json + estado.json do tema).
     Bounds forçados em 1191×763 lógicos (2382×1526 retina) — padrão dos dois
@@ -57,6 +75,48 @@ function semearCascaJanela(dir, temaEnv) {
     bounds: {x: 69, y: 49, width: 1191, height: 763},
   })}\n`);
   conferirSementeSintetica(dir, 'Cálculo ILucas');
+}
+
+/** Semeia um runtime de tutor na casca com a seleção salva no `modelDefault`
+    do estado (o `desk.json` da fiel): é dele que a conversa nova tira o
+    modelo (`openCodeDefault`, `tutor-engine-host.cjs:136-139`).
+    @param {string} dir @param {string} [selecao] @param {string} [temaEnv] */
+function semearCascaTutor(dir, selecao = '', temaEnv = 'claro') {
+  semearCascaJanela(dir, temaEnv);
+  if (selecao) {
+    const arquivoEstado = join(dir, 'estado.json');
+    const estado = JSON.parse(readFileSync(arquivoEstado, 'utf8'));
+    const corte = selecao.indexOf('/');
+    estado.modelDefault = {provider: selecao.slice(0, corte), id: selecao.slice(corte + 1)};
+    writeFileSync(arquivoEstado, `${JSON.stringify(estado)}\n`);
+  }
+}
+
+/** O descritor da única conversa nativa do runtime, onde mora o modelo dela.
+    @param {string} dir @returns {Record<string, any>} */
+function lerDescritorUnico(dir) {
+  const pasta = join(dir, 'conversations');
+  const nomes = readdirSync(pasta).filter((nome) => /^opencode-[0-9a-f-]{36}\.json$/.test(nome));
+  afirmar(nomes.length === 1, nomes, 'um descritor opencode-<uuid>.json');
+  return JSON.parse(readFileSync(join(pasta, nomes[0]), 'utf8'));
+}
+
+/** Primeira abertura: estado sem config.json, cofre do Obsidian no HOME
+    isolado e pasta de PDFs sintética escolhida pela costura do diálogo.
+    @param {string} dir */
+function prepararPrimeiraAberturaCasca(dir) {
+  rmSync(dir, {recursive: true, force: true});
+  mkdirSync(dir, {recursive: true});
+  writeFileSync(join(dir, 'estado.json'), `${JSON.stringify({
+    theme: 'light', uiLanguage: 'pt-BR',
+    bounds: {x: 40, y: 50, width: 1200, height: 700},
+  })}\n`);
+  const obsidian = join(iso.homeIso, 'Documents', 'Obsidian Vault');
+  mkdirSync(join(obsidian, 'Courses', 'Cálculo'), {recursive: true});
+  writeFileSync(join(obsidian, 'Courses', 'Cálculo', '_state.md'), '---\ncourse: Cálculo\n---\n');
+  const pdfs = join(dir, 'pdfs');
+  mkdirSync(pdfs, {recursive: true});
+  writeFileSync(join(pdfs, 'Lista 1.pdf'), '%PDF-1.4\n%%EOF\n');
 }
 
 class FalhaCaso extends Error {}
@@ -110,8 +170,8 @@ function rodarComando(cmd, args, timeoutMs) {
  * kill), stdout de eventos do contrato, stderr com o espelho de estado.
  */
 class SessaoApp {
-  /** @param {Record<string, string>} envExtra @param {string[]} [args] */
-  constructor(envExtra, args = ['--pdf', PDF]) {
+  /** @param {Record<string, string>} envExtra @param {string[]} [args] @param {(dir: string) => void} [preparar] */
+  constructor(envExtra, args = ['--pdf', PDF], preparar) {
     this.inicioMs = Date.now();
     this.eventos = [];
     /* B.11 fatia 19: linhas SUMMA_CASCA do stderr — sem espelho na fatia,
@@ -120,15 +180,36 @@ class SessaoApp {
     /** @type {{estado?: string, pagina?: string, contador?: string, tema?: string, chatFormulas?: number, chatTrechoFinal?: boolean, ggbPronto?: boolean|null}|null} */
     this.retrato = null;
     this.nRetratos = 0;
+    /** @type {Record<string, any>} */
+    this.espelhoUi = {};
+    /** @type {Record<string, any>} */
+    this.espelhoTurno = {};
+    /** @type {Record<string, any>} */
+    this.espelhoMensagens = {};
     this.bufferStdout = '';
     this.bufferStderr = '';
     this.morto = false;
+    this.cascaDir = '';
+    this.lojasBootAntes = null;
 
     if (envExtra.SUMMA_NATIVO_CASCA_DIR) {
-      semearCascaJanela(envExtra.SUMMA_NATIVO_CASCA_DIR, envExtra.SUMMA_NATIVO_TEMA ?? '');
+      /* boot-sem-regravar: a pasta isolada nasce do estado travado
+         (montarEstadoTravado, semente só no módulo compartilhado) e os
+         bytes das lojas ficam guardados para o caso conferir depois;
+         caso com `preparar` próprio usa o dele; nos demais, a semente
+         própria da janela. */
+      this.cascaDir = envExtra.SUMMA_NATIVO_CASCA_DIR;
+      if (typeof preparar === 'function') {
+        preparar(envExtra.SUMMA_NATIVO_CASCA_DIR);
+      } else if (envExtra.SUMMA_NATIVO_SEMENTE_BOOT === 'plano-congelado') {
+        this.lojasBootAntes = semearLojasBoot(envExtra.SUMMA_NATIVO_CASCA_DIR);
+      } else {
+        semearCascaJanela(envExtra.SUMMA_NATIVO_CASCA_DIR, envExtra.SUMMA_NATIVO_TEMA ?? '');
+      }
     }
     /* R16: casca real é o default; fatia pede opt-out `=0` e pasta tmp.
-       União com a guarda: ambienteIsolado por baixo. */
+       União com a guarda: ambienteIsolado por baixo. O marcador da
+       semeadura não chega ao app (só decide qual semente sobe aqui). */
     const env = ambienteIsolado(iso, {
       SUMMA_NATIVO_MEDIR: '1',
       SUMMA_NATIVO_DEBUG: '1',
@@ -141,6 +222,7 @@ class SessaoApp {
       LANG: 'pt_BR.UTF-8',
       LC_ALL: 'pt_BR.UTF-8',
       ...envExtra,
+      SUMMA_NATIVO_SEMENTE_BOOT: undefined,
     });
     this.filho = lancarAppIsolado(iso, BIN, ['-AppleLanguages', '(pt-BR)', ...args], {env, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
     this.pid = this.filho.pid;
@@ -166,6 +248,13 @@ class SessaoApp {
         const linha = this.bufferStderr.slice(0, i);
         this.bufferStderr = this.bufferStderr.slice(i + 1);
         if (linha.includes('SUMMA_CASCA ')) this.casacaLinhas.push(linha.trim());
+        const espelho = /SUMMA_CASCA REAL desk\.espelho(Ui|Turno|Mensagens) (\{.*\})/.exec(linha);
+        if (espelho) {
+          try {
+            const destino = espelho[1] === 'Ui' ? this.espelhoUi : espelho[1] === 'Turno' ? this.espelhoTurno : this.espelhoMensagens;
+            Object.assign(destino, JSON.parse(espelho[2]));
+          } catch { /* espelho truncado no meio: o próximo publicar vem */ }
+        }
         const marca = 'SUMMA_TESTE_ESTADO ';
         const pos = linha.indexOf(marca);
         if (pos < 0) continue;
@@ -262,6 +351,11 @@ class SessaoApp {
       await dormir(500);
     }
   }
+  /** Gesto real na janela (gestos.swift): cliques/teclas por fração da janela. @param {...string} ops */
+  async gesto(...ops) {
+    await rodarComando('swift', [GESTOS_SWIFT, String(this.pid), ...ops], 30000);
+  }
+
   async matar() {
     if (!this.pid) return;
     /** @param {'SIGTERM'|'SIGKILL'} sinal */
@@ -420,6 +514,47 @@ const CASOS = [
     },
   },
   {
+    /* Boot não regrava as lojas (Duet 17/12 05:21 item 2): com o estado
+       travado plano-congelado na pasta isolada e o relógio congelado, o
+       boot + o primeiro batimento não mexem em review-schedule.json e
+       deixam study-stats.json igual salvo CAMPOS_DE_BOOT e os voláteis de
+       processo (testes-janela/lojas-boot.mjs); o espelho de DOM do Caderno
+       (SUMMA_NATIVO_DEBUG=1 + relógio de prova) publica os 4 itens / 2
+       para hoje — a regressão do Caderno vazio. A conferência de dados
+       reais da suíte não vê isto: o app isolado nunca toca a pasta real. */
+    nome: 'boot-sem-regravar',
+    env: {
+      SUMMA_NATIVO_CASCA: '1',
+      SUMMA_NATIVO_CASCA_DIR: join(SAIDA, 'boot-sem-regravar-run'),
+      SUMMA_NATIVO_TEMA: 'claro', SUMMA_NATIVO_TUTOR_FAKE: '1',
+      SUMMA_NATIVO_SEMENTE_BOOT: 'plano-congelado',
+      SUMMA_NATIVO_RELOGIO_PROVA: String(INSTANTE_CONGELADO_MS),
+    },
+    args: [],
+    correr: async (s) => {
+      const espelho = await s.aguardar(
+        (x) => x.casacaLinhas.find((l) => l.includes('REAL desk.caderno.boot')) ?? null,
+        60000,
+        'linha SUMMA_CASCA REAL desk.caderno.boot no stderr (espelho de DOM do Caderno com SUMMA_NATIVO_DEBUG=1)',
+      );
+      const total = Number(/total=(\d+)/.exec(espelho)?.[1] ?? -1);
+      const hoje = Number(/hoje=(\d+)/.exec(espelho)?.[1] ?? -1);
+      const selo = Number(/selo=(\d+)/.exec(espelho)?.[1] ?? -1);
+      afirmar(total === 4, espelho, 'Caderno com 4 itens (regressão do Caderno vazio: 0)');
+      afirmar(hoje === 2, espelho, 'Caderno com 2 itens para hoje');
+      afirmar(selo === 2, espelho, 'selo da aba Caderno com 2');
+      const vistos = await s.aguardar(() => {
+        try {
+          const store = JSON.parse(readFileSync(join(s.cascaDir, 'estudo', 'study-stats.json'), 'utf8'));
+          return Array.isArray(store.meta?.seen) && store.meta.seen.length >= 2 ? store.meta.seen.length : null;
+        } catch { return null; }
+      }, 45000, 'primeiro batimento gravado no study-stats.json (meta.seen com o id do show e o do batimento)');
+      afirmar(s.lojasBootAntes !== null, s.lojasBootAntes, 'bytes das lojas guardados antes do boot pela semeadura do caso');
+      const {detalhe} = compararLojasBoot(s.lojasBootAntes, s.cascaDir);
+      return `${detalhe}; caderno total=4 hoje=2 selo=2 seen=${vistos}`;
+    },
+  },
+  {
     nome: 'tema-escuro',
     env: {SUMMA_NATIVO_TEMA: 'escuro'},
     correr: async (s) => {
@@ -429,7 +564,159 @@ const CASOS = [
       const px = await s.pixels(foto, ['barra']);
       const b = px.get('barra');
       afirmar(b !== undefined && b.media < 110, b, 'barra do app escura (media < 110; --superficie escuro ≈ 34)');
+
       return `tema=${r?.tema} barra media=${b.media}`;
+    },
+  },
+  {
+    /* verify:flow primeira-abertura: wizard com nome, pasta escolhida,
+       cofre do Obsidian como opção e pasta das notas em ~/Documents/Summa. */
+    nome: 'primeira-abertura',
+    env: {
+      SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_VIRGEM: '1',
+      SUMMA_NATIVO_CASCA_DIR: join(SAIDA, 'primeira-abertura-run'),
+      SUMMA_NATIVO_CASCA_ESCOLHA: join(SAIDA, 'primeira-abertura-run', 'pdfs'),
+      SUMMA_NATIVO_TEMA: 'claro',
+    },
+    args: [],
+    preparar: prepararPrimeiraAberturaCasca,
+    correr: async (s) => {
+      await s.aguardar((x) => x.espelhoUi.firstRun === true, 30000, 'primeira abertura (body[data-first-run])');
+      for (let i = 0; i < 12; i++) {
+        if (s.espelhoUi.step === 'name') break;
+        await s.gesto('click', String(FRACOES_CASCA.setupNext[0]), String(FRACOES_CASCA.setupNext[1]), 'wait', '700');
+        await dormir(250);
+      }
+      await s.aguardar((x) => x.espelhoUi.step === 'name', 10000, 'passo do nome');
+      await s.gesto('typekey', 'Calculo I', 'wait', '500', 'key', 'return', 'wait', '700');
+      await s.aguardar((x) => x.espelhoUi.step === 'folder', 10000, 'passo dos PDFs');
+      await s.gesto('click', String(FRACOES_CASCA.setupPick[0]), String(FRACOES_CASCA.setupPick[1]), 'wait', '900');
+      await s.aguardar((x) => x.espelhoUi.folder === true && x.espelhoUi.nextDis === false, 10000, 'pasta escolhida com Próximo habilitado');
+      for (let i = 0; i < 4; i++) {
+        if (s.espelhoUi.step === 'ready') break;
+        await s.gesto('click', String(FRACOES_CASCA.setupNext[0]), String(FRACOES_CASCA.setupNext[1]), 'wait', '700');
+        await dormir(250);
+      }
+      const ui = await s.aguardar((x) => x.espelhoUi.step === 'ready' ? x.espelhoUi : null, 10000, 'passo Pronto (setup-card[data-step=ready])');
+      const esperado = join(iso.homeIso, 'Documents', 'Summa');
+      afirmar(ui.dataPath === esperado, ui.dataPath, `pasta das notas ${esperado}`);
+      afirmar(ui.obs === true, ui.obs, 'opção do cofre do Obsidian presente');
+      return `passo=${ui.step} pasta=${ui.dataPath} obsidian=${ui.obs}`;
+    },
+  },
+  {
+    /* verify:flow configuracoes: ⌘, abre as Configurações e a seção Avisos. */
+    nome: 'configuracoes',
+    env: {
+      SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: join(SAIDA, 'configuracoes-run'),
+      SUMMA_NATIVO_TEMA: 'claro', SUMMA_NATIVO_TUTOR_FAKE: '1',
+    },
+    args: [],
+    preparar: (dir) => semearCascaTutor(dir, '', 'claro'),
+    correr: async (s) => {
+      await s.aguardar((x) => x.espelhoUi.tutorOn === true, 30000, 'tutor online (statusOnline)');
+      await s.gesto('activate', 'cmd', '43', 'wait', '1200');
+      await s.aguardar((x) => x.espelhoUi.setOpen === true, 10000, 'diálogo de Configurações aberto');
+      await s.gesto('click', String(FRACOES_CASCA.settingsAvisos[0]), String(FRACOES_CASCA.settingsAvisos[1]), 'wait', '800');
+      const ui = await s.aguardar((x) => x.espelhoUi.setSec === 'avisos' ? x.espelhoUi : null, 10000, 'seção Avisos visível');
+      return `config aberto secao=${ui.setSec}`;
+    },
+  },
+  {
+    /* verify:flow modelo-recusado (#577): turno recusado pelo modelo da
+       conta; a marca entra no diário com a frase do padrão aplicado. */
+    nome: 'modelo-recusado',
+    env: {
+      SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: join(SAIDA, 'modelo-recusado-run'),
+      SUMMA_NATIVO_TEMA: 'claro', SUMMA_NATIVO_TUTOR_FAKE: '1', FAKE_OPENCODE_FAIL: 'model-not-found',
+    },
+    args: [],
+    preparar: (dir) => semearCascaTutor(dir, 'openai/gpt-6.2-astra', 'claro'),
+    correr: async (s) => {
+      await s.aguardar((x) => x.espelhoUi.tutorOn === true, 30000, 'tutor online');
+      await enviarPrompt(s, 'Responda apenas ok.');
+      const turno = await s.aguardar((x) => /Turno interrompido/.test(x.espelhoTurno.title || '')
+        && String(x.espelhoTurno.text || '').includes('Modelo indisponível; troquei para o padrão. Envie de novo.') ? x.espelhoTurno : null,
+      60000, 'turno recusado com a frase do modelo indisponível');
+      await s.aguardar((x) => x.espelhoTurno.stopHidden === true, 10000, '#stop oculto');
+      const dir = join(SAIDA, 'modelo-recusado-run');
+      const {model} = lerDescritorUnico(dir);
+      afirmar(model === 'opencode/deepseek-v4.1-flash-free', model, 'seleção trocada para o padrão do servidor');
+      return `titulo=${JSON.stringify(turno.title)} selecao=${model}`;
+    },
+  },
+  {
+    /* verify:flow conta-recusada (#577): xAI invalid_grant pede reconexão
+       do Grok na frase do catálogo. */
+    nome: 'conta-recusada',
+    env: {
+      SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: join(SAIDA, 'conta-recusada-run'),
+      SUMMA_NATIVO_TEMA: 'claro', SUMMA_NATIVO_TUTOR_FAKE: '1', FAKE_OPENCODE_FAIL: 'auth-invalid-grant',
+    },
+    args: [],
+    preparar: (dir) => semearCascaTutor(dir, 'xai/grok-4.7', 'claro'),
+    correr: async (s) => {
+      await s.aguardar((x) => x.espelhoUi.tutorOn === true, 30000, 'tutor online');
+      await enviarPrompt(s, 'Responda apenas ok.');
+      const turno = await s.aguardar((x) => /Turno interrompido/.test(x.espelhoTurno.title || '')
+        && String(x.espelhoTurno.text || '').includes('Reconecte o Grok em Configurações → Pastas e programas e envie de novo.') ? x.espelhoTurno : null,
+      60000, 'turno recusado com a frase de reconexão do Grok');
+      await s.aguardar((x) => x.espelhoTurno.stopHidden === true, 10000, '#stop oculto');
+      return `titulo=${JSON.stringify(turno.title)}`;
+    },
+  },
+  {
+    /* verify:flow erro-generico (#577): falha do provedor sem classe
+       conhecida mostra a frase curta, sem o texto cru na conversa. */
+    nome: 'erro-generico',
+    env: {
+      SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: join(SAIDA, 'erro-generico-run'),
+      SUMMA_NATIVO_TEMA: 'claro', SUMMA_NATIVO_TUTOR_FAKE: '1',
+    },
+    args: [],
+    preparar: (dir) => semearCascaTutor(dir, '', 'claro'),
+    correr: async (s) => {
+      await s.aguardar((x) => x.espelhoUi.tutorOn === true, 30000, 'tutor online');
+      await enviarPrompt(s, 'falha do provedor');
+      const turno = await s.aguardar((x) => /Turno interrompido/.test(x.espelhoTurno.title || '')
+        && String(x.espelhoTurno.text || '').includes('O OpenCode não respondeu neste turno.') ? x.espelhoTurno : null,
+      60000, 'turno com a frase de falha do provedor');
+      await s.aguardar((x) => x.espelhoTurno.stopHidden === true, 10000, '#stop oculto');
+      const mensagens = await s.aguardar((x) => String(x.espelhoMensagens.text || '').includes('O OpenCode não respondeu neste turno.')
+        ? x.espelhoMensagens : null, 10000, 'frase na conversa');
+      afirmar(!String(mensagens.text || '').includes('Erro de teste do provedor.'), mensagens.text, 'sem texto cru do provedor na conversa');
+      return `titulo=${JSON.stringify(turno.title)}`;
+    },
+  },
+  {
+    /* verify:flow compactacao-falha (#599): a compactação automática falhou
+       e deixa uma linha no diário com a saída, sem toast repetindo a frase e
+       sem o texto cru do provedor no histórico. */
+    nome: 'compactacao-falha',
+    env: {
+      SUMMA_NATIVO_CASCA: '1', SUMMA_NATIVO_CASCA_DIR: join(SAIDA, 'compactacao-falha-run'),
+      SUMMA_NATIVO_TEMA: 'claro', SUMMA_NATIVO_TUTOR_FAKE: '1',
+      FAKE_OPENCODE_AUTO_COMPACT: 'failed', FAKE_OPENCODE_AUTO_COMPACT_AFTER: '1',
+      FAKE_OPENCODE_AUTO_COMPACT_MESSAGE: 'insufficient credits zzz',
+      FAKE_OPENCODE_REPLY: 'Resposta de verificação de fluxo.',
+    },
+    args: [],
+    preparar: (dir) => semearCascaTutor(dir, '', 'claro'),
+    correr: async (s) => {
+      await s.aguardar((x) => x.espelhoUi.tutorOn === true, 30000, 'tutor online');
+      await enviarPrompt(s, 'ola');
+      await s.aguardar((x) => String(x.espelhoMensagens.text || '').includes('Resposta de verificação de fluxo.'),
+        60000, 'resposta do turno bom');
+      const turno = await s.aguardar((x) => String(x.espelhoTurno.text || '').includes('O OpenCode não conseguiu compactar o contexto. Abra uma sessão nova para continuar.')
+        ? x.espelhoTurno : null, 60000, 'linha da compactação que falhou no diário');
+      await s.aguardar((x) => x.espelhoTurno.stopHidden === true, 10000, '#stop oculto');
+      const mensagens = s.espelhoMensagens;
+      const frase = 'O OpenCode não conseguiu compactar o contexto. Abra uma sessão nova para continuar.';
+      afirmar(!(Array.isArray(mensagens.toasts) ? mensagens.toasts : []).some((texto) => String(texto).includes(frase)),
+        mensagens.toasts, 'frase da compactação fora do toast');
+      afirmar(!String(mensagens.text || '').includes('insufficient credits zzz'), mensagens.text, 'sem texto cru do provedor no histórico');
+      afirmar(!String(turno.text || '').includes('insufficient credits zzz'), turno.text, 'sem texto cru no diário');
+      return `titulo=${JSON.stringify(turno.title)} works=${turno.works}`;
     },
   },
 ];
@@ -479,7 +766,7 @@ async function principal() {
       console.log(`✗ ${caso.nome} (${((Date.now() - inicio) / 1000).toFixed(1)} s): ${msg}`);
       continue;
     }
-    const sessao = new SessaoApp(caso.env, caso.args);
+    const sessao = new SessaoApp(caso.env, caso.args, caso.preparar);
     pidAnterior = sessao.pid;
     let detalhe = '';
     try {

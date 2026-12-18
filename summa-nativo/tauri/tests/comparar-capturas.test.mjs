@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {describe, it} from 'node:test';
@@ -17,14 +17,31 @@ const DIR_TAURI = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURES = join(DIR_TAURI, 'fixtures-capturas');
 const SCRIPT = join(DIR_TAURI, 'scripts', 'comparar-capturas.mjs');
 const GERADOR = join(DIR_TAURI, 'scripts', 'gerar-fixtures-capturas.mjs');
+const METADADO_FIXTURE = join(FIXTURES, 'estado-fixture-ci.json');
+const HASH_BOM = 'a'.repeat(64);
 
 /**
- * Roda o comparador pelo caminho público (processo Node filho).
- * @param {string[]} args @returns {{status: number|null, stdout: string, stderr: string}}
+ * Roda o comparador pelo caminho público (processo Node filho), com um
+ * metadado de par válido por padrão; `comEstado: false` testa a recusa.
+ * @param {string[]} args @param {{comEstado?: boolean}} [opcoes]
+ * @returns {{status: number|null, stdout: string, stderr: string}}
  */
-function rodarComparador(args) {
-  const filho = spawnSync(process.execPath, [SCRIPT, ...args], {encoding: 'utf8'});
-  return {status: filho.status, stdout: filho.stdout ?? '', stderr: filho.stderr ?? ''};
+function rodarComparador(args, {comEstado = true} = {}) {
+  if (!comEstado || args.includes('--estado')) {
+    const filho = spawnSync(process.execPath, [SCRIPT, ...args], {encoding: 'utf8'});
+    return {status: filho.status, stdout: filho.stdout ?? '', stderr: filho.stderr ?? ''};
+  }
+  const base = mkdtempSync(join(tmpdir(), 'summa-estado-capturas-'));
+  try {
+    const estado = join(base, 'estado.json');
+    writeFileSync(estado, JSON.stringify({
+      estado: 'plano-congelado', hashDeclarado: HASH_BOM, hashFiel: HASH_BOM, hashPorte: HASH_BOM, valido: true,
+    }));
+    const filho = spawnSync(process.execPath, [SCRIPT, ...args, '--estado', estado], {encoding: 'utf8'});
+    return {status: filho.status, stdout: filho.stdout ?? '', stderr: filho.stderr ?? ''};
+  } finally {
+    rmSync(base, {recursive: true, force: true});
+  }
 }
 
 /** @param {string} caminho @returns {InstanceType<typeof PNG>} */
@@ -139,6 +156,136 @@ describe('comparar-capturas: fixtures determinísticas', () => {
     ]);
     assert.equal(r.status, 1);
     assert.match(r.stderr, /ERRO_USO/);
+  });
+
+  it('metadado do estado travado válido: relatório imprime estado e hash', () => {
+    const r = rodarComparador([
+      join(FIXTURES, 'iguais-a.png'), join(FIXTURES, 'iguais-b.png'),
+    ]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^estado: plano-congelado$/m);
+    assert.ok(r.stdout.includes(`hashEstado: ${HASH_BOM}`), 'relatório imprime o hash do estado');
+    assert.ok(r.stdout.includes(`hashFiel: ${HASH_BOM}`));
+    assert.ok(r.stdout.includes(`hashPorte: ${HASH_BOM}`));
+  });
+
+  it('sem metadado do estado travado recusa e FALHA sem gerar saída', () => {
+    const base = mkdtempSync(join(tmpdir(), 'summa-sem-estado-'));
+    try {
+      const heatmap = join(base, 'heatmap.png');
+      const r = rodarComparador([
+        join(FIXTURES, 'iguais-a.png'), join(FIXTURES, 'iguais-b.png'), '--heatmap', heatmap,
+      ], {comEstado: false});
+      assert.equal(r.status, 1);
+      assert.match(r.stderr, /ERRO_ESTADO_TRAVADO/);
+      assert.equal(r.stdout, '');
+      assert.equal(existsSync(heatmap), false);
+    } finally {
+      rmSync(base, {recursive: true, force: true});
+    }
+  });
+
+  it('par com hash diferente FALHA nomeando os dois hashes e sem gerar RESULTADO', () => {
+    const base = mkdtempSync(join(tmpdir(), 'summa-estado-ruim-'));
+    try {
+      const estado = join(base, 'estado.json');
+      const heatmap = join(base, 'heatmap.png');
+      const hashRuim = 'b'.repeat(64);
+      writeFileSync(estado, JSON.stringify({
+        estado: 'plano-congelado', hashDeclarado: HASH_BOM, hashFiel: HASH_BOM, hashPorte: hashRuim, valido: false,
+      }));
+      const r = rodarComparador([
+        join(FIXTURES, 'iguais-a.png'), join(FIXTURES, 'iguais-b.png'), '--heatmap', heatmap, '--estado', estado,
+      ], {comEstado: false});
+      assert.equal(r.status, 1);
+      assert.match(r.stderr, /ERRO_ESTADO_TRAVADO/);
+      assert.ok(r.stderr.includes(HASH_BOM), 'stderr nomeia o hash declarado');
+      assert.ok(r.stderr.includes(hashRuim), 'stderr nomeia o hash divergente');
+      assert.equal(r.stdout, '');
+      assert.equal(existsSync(heatmap), false);
+    } finally {
+      rmSync(base, {recursive: true, force: true});
+    }
+  });
+
+  it('fixture CI: metadado marcado origem fixture-ci sustenta a comparação das fixtures', () => {
+    const r = rodarComparador([
+      join(FIXTURES, 'iguais-a.png'), join(FIXTURES, 'iguais-b.png'), '--estado', METADADO_FIXTURE, '--json',
+    ], {comEstado: false});
+    assert.equal(r.status, 0, r.stderr);
+    const saida = JSON.parse(r.stdout);
+    assert.equal(saida.origem, 'fixture-ci');
+    assert.equal(saida.estado, 'mesa-limpa');
+    assert.equal(saida.diferentes, 0);
+  });
+
+  it('fixture CI: metadado fixture-ci recusado para imagens fora de fixtures-capturas (inclusive link para elas)', () => {
+    const base = mkdtempSync(join(tmpdir(), 'summa-fixture-fora-'));
+    try {
+      const a = join(base, 'captura-a.png');
+      const b = join(base, 'captura-b.png');
+      copyFileSync(join(FIXTURES, 'iguais-a.png'), a);
+      copyFileSync(join(FIXTURES, 'iguais-b.png'), b);
+      const r = rodarComparador([a, b, '--estado', METADADO_FIXTURE], {comEstado: false});
+      assert.equal(r.status, 1, r.stdout);
+      assert.match(r.stderr, /ERRO_ESTADO_TRAVADO: origem="fixture-ci"/);
+      const misto = rodarComparador([join(FIXTURES, 'iguais-a.png'), b, '--estado', METADADO_FIXTURE], {comEstado: false});
+      assert.equal(misto.status, 1, misto.stdout);
+      assert.match(misto.stderr, /par fixture-ci não compara capturas reais/);
+    } finally {
+      rmSync(base, {recursive: true, force: true});
+    }
+  });
+
+  it('fixture CI: remover o metadado continua falhando com ERRO_ESTADO_TRAVADO', () => {
+    const base = mkdtempSync(join(tmpdir(), 'summa-fixture-sem-estado-'));
+    try {
+      const estado = join(base, 'estado-fixture-ci.json');
+      copyFileSync(METADADO_FIXTURE, estado);
+      const heatmap = join(base, 'heatmap.png');
+      const com = rodarComparador([
+        join(FIXTURES, 'iguais-a.png'), join(FIXTURES, 'iguais-b.png'), '--heatmap', heatmap, '--estado', estado,
+      ], {comEstado: false});
+      assert.equal(com.status, 0, com.stderr);
+      assert.equal(existsSync(heatmap), true);
+      rmSync(estado);
+      const heatmapSem = join(base, 'heatmap-sem.png');
+      const sem = rodarComparador([
+        join(FIXTURES, 'iguais-a.png'), join(FIXTURES, 'iguais-b.png'), '--heatmap', heatmapSem, '--estado', estado,
+      ], {comEstado: false});
+      assert.equal(sem.status, 1);
+      assert.match(sem.stderr, /ERRO_ESTADO_TRAVADO/);
+      assert.equal(sem.stdout, '');
+      assert.equal(existsSync(heatmapSem), false);
+      const semArg = rodarComparador([
+        join(FIXTURES, 'iguais-a.png'), join(FIXTURES, 'iguais-b.png'),
+      ], {comEstado: false});
+      assert.equal(semArg.status, 1);
+      assert.match(semArg.stderr, /ERRO_ESTADO_TRAVADO/);
+    } finally {
+      rmSync(base, {recursive: true, force: true});
+    }
+  });
+
+  it('fixture CI: hash divergente no metadado marcado fixture continua falhando', () => {
+    const base = mkdtempSync(join(tmpdir(), 'summa-fixture-hash-ruim-'));
+    try {
+      const estado = join(base, 'estado-fixture-ci.json');
+      const meta = JSON.parse(readFileSync(METADADO_FIXTURE, 'utf8'));
+      meta.hashPorte = 'b'.repeat(64);
+      meta.valido = false;
+      writeFileSync(estado, JSON.stringify(meta));
+      const r = rodarComparador([
+        join(FIXTURES, 'iguais-a.png'), join(FIXTURES, 'iguais-b.png'), '--estado', estado,
+      ], {comEstado: false});
+      assert.equal(r.status, 1);
+      assert.match(r.stderr, /ERRO_ESTADO_TRAVADO/);
+      assert.ok(r.stderr.includes(meta.hashDeclarado), 'stderr nomeia o hash declarado');
+      assert.ok(r.stderr.includes(meta.hashPorte), 'stderr nomeia o hash divergente');
+      assert.equal(r.stdout, '');
+    } finally {
+      rmSync(base, {recursive: true, force: true});
+    }
   });
 
   it('gerador: regenera em pasta temporária os mesmos pixels das fixtures do repo', () => {

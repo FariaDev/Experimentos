@@ -4,7 +4,7 @@
    tamanho (2382×1526), com a pasta inicial igual (`Summa`, agora pela
    regra do produto espelhada da fiel: `<vaultPath>/Summa` do config
    isolado) e a barra da mesa limpa igual à fiel — a semente de revisão e
-   o plano limpo de scripts/semente-mesa-limpa.mjs ocupam as lojas que o
+   o plano limpo de scripts/semente-estado-travado.mjs ocupam as lojas que o
    shim semearia no boot (chip `Plano · agora: …` e selo `Caderno 1` das
    fotos anteriores). A sonda `exportpend` (shim-boot) clica o item real
    Exportar do menu ⋯ e registra a barra da mesa antes do clique; o
@@ -20,14 +20,14 @@
    Saída: capturas-prova-b11exportwhere/tauri-{claro,escuro}-export-dialogo.png
    (+ -toast.png). Uso: node scripts/provar-tauri-exportwhere.mjs [claro|escuro|ambos] */
 import {execFile, spawn} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
 import {lancarAppIsolado, 
   ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
-import {escreverSementeMesaLimpa} from './semente-mesa-limpa.mjs';
+import {presetExportwherePorte} from './semente-estado-travado.mjs';
 
 const execFileP = promisify(execFile);
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -41,7 +41,6 @@ if (!TEMAS.length) {
   process.exit(2);
 }
 const BUNDLE_APP = process.env.SUMMA_EXPORTWHERE_BUNDLE_APP || '/tmp/export-where-prova/bundle-meu.app';
-const CURSO_ID = 'curso-b1';
 const NOME_CURSO = 'Estudo (B.1)';
 const FAKE = path.join(RAIZ, 'testes-fakes/fake-opencode.mjs');
 /* A sessão sintética às 05:57 de hoje: o cabeçalho lê o mesmo rótulo que
@@ -51,13 +50,6 @@ const inicioSessao = (() => {
   d.setHours(5, 57, 0, 0);
   return d.getTime();
 })();
-/** @param {number} ms @returns {string} `dd/MM, HH:mm` local */
-function rotuloDe(ms) {
-  const d = new Date(ms);
-  const dois = (/** @type {number} */ n) => String(n).padStart(2, '0');
-  return `${dois(d.getDate())}/${dois(d.getMonth() + 1)}, ${dois(d.getHours())}:${dois(d.getMinutes())}`;
-}
-const ROTULO = rotuloDe(inicioSessao);
 
 /** @param {number} ms @returns {Promise<void>} */
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -109,44 +101,6 @@ async function fotoArea(pid, janela, destino) {
  */
 async function gestosPid(pid, ...args) {
   await execFileP('/usr/bin/swift', [GESTOS, String(pid), ...args], {timeout: 30000});
-}
-
-/**
- * Semeia a casca isolada do porte: config com o cofre sintético (a pasta
- * que o Rust agora sugere, como a fiel), estado com o plano limpo,
- * revisão futura nas lojas `estudo/` e a sessão tutor alinhada à fiel.
- * @param {{base: string, runtimeDir: string}} iso
- * @returns {{runtime: string, vault: string, pastaCurso: string}}
- */
-function semear(iso) {
-  const runtime = iso.runtimeDir;
-  const vault = path.join(iso.base, 'vault-sintetico');
-  const pastaCurso = path.join(iso.base, 'curso-sintetico');
-  mkdirSync(path.join(vault, 'Summa'), {recursive: true});
-  mkdirSync(path.join(pastaCurso, 'material'), {recursive: true});
-  mkdirSync(path.join(runtime, 'estudo'), {recursive: true});
-  writeFileSync(path.join(runtime, 'config.json'), JSON.stringify({
-    vaultPath: vault, runtimePath: runtime, opencodePath: FAKE, uiLanguage: 'pt-BR',
-    courses: [{id: CURSO_ID, name: NOME_CURSO, path: pastaCurso}],
-  }, null, 1));
-  const mesaLimpa = escreverSementeMesaLimpa(path.join(runtime, 'estudo'));
-  writeFileSync(path.join(runtime, 'estado.json'), JSON.stringify({
-    theme: 'light', uiLanguage: 'pt-BR', chatWidth: 390,
-    bounds: {x: 20, y: 40, width: 1191, height: 763},
-    studyPlan: mesaLimpa.plano,
-    /* Instalação já vista: sem a janela de novidades da versão sobre a
-       mesa, como a semente fiel do par. */
-    releaseNotesSeen: '1.5.3',
-  }));
-  writeFileSync(path.join(runtime, 'estudo/tutor-sessoes.json'), JSON.stringify({
-    counter: 2, current: 'ses_local_1',
-    sessions: [{
-      id: 'ses_local_1', path: 'tutor/ses_local_1',
-      started: inicioSessao, label: ROTULO, preview: '', engine: 'opencode', origin: 'mesa', model: '',
-    }],
-  }));
-  console.log(`[semente] mesa limpa: plano só marcado; revisão due=${mesaLimpa.due} (hoje=${mesaLimpa.hoje})`);
-  return {runtime, vault, pastaCurso};
 }
 
 /**
@@ -278,7 +232,8 @@ async function principal() {
     throw new Error(`bundle do porte ausente: ${binOrigem} esperado; recebido: sem o binário — build via scripts/build-macos-assinado.sh (pesado.sh) antes da captura`);
   }
   const iso = criarBaseIsolada('provar-tauri-exportwhere');
-  const paths = semear(iso);
+  const paths = presetExportwherePorte({...iso, opencodePath: FAKE, inicioSessao});
+  console.log(`[semente] mesa limpa: plano só marcado; revisão due=${paths.mesaLimpa.due} (hoje=${paths.mesaLimpa.hoje})`);
   /* Guarda de semente antes do spawn: o config isolado é o sintético. */
   conferirSementeSintetica(paths.runtime, NOME_CURSO);
   const app = path.join(iso.base, 'bundle-meu.app');

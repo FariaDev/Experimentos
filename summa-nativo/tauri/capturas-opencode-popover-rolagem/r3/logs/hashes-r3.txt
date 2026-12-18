@@ -1,0 +1,3 @@
+0f3e88bc74c7b5b1ea98866dc66dd7a0104bf26c354a3546eccd1dc8b6f7e924  casca.html
+3c3b5fe259ead4bb4220b67ca8b03b5419aad7954e4591edb3119f14f9bb4909  casca-real/shim-boot.mjs
+fe5a2049585025a7f06f3d0303aa36d7be7523fe69eeff5893fd0f9e6d0d88bf  casca-real/modelos-rolagem-shim.mjs

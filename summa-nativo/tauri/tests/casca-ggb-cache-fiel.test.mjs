@@ -7,6 +7,7 @@
    `clear()` só limpa a memória (`desk/main.cjs:278`). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {CacheGgbRustFake} from '../testes-fakes/fake-ggb-cache.mjs';
 
 const CURSO_A = {id: 'materia-a', name: 'Matéria A', path: '/sintetico/a'};
 const CURSO_B = {id: 'materia-b', name: 'Matéria B', path: '/sintetico/b'};
@@ -258,45 +259,64 @@ test('cache ggb: remember deduplica, clear limpa só a memória e apagar segue a
   assert.equal(arquivos.get('materia-c'), 'T0xE', 'valor vazio sem written.has(id) não apaga, como a fiel');
 });
 
-test('cache ggb: id inseguro é recusado com o recebido e o esperado, sem tocar no disco', async () => {
+test('cache ggb: aceita ids reais da 1.5.3 como "Cálculo I" e "."/".." no nome', async () => {
   const {criarCacheGgb} = await import('../casca-real/ggb-cache.mjs');
-  /** @type {Array<[string, any]>} */
-  const chamadas = [];
+  const fake = new CacheGgbRustFake();
   /** @type {string[]} */
   const logs = [];
-  const cache = criarCacheGgb({
-    invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => { chamadas.push([comando, args]); return ''; },
-    log: (/** @type {string} */ linha) => logs.push(linha),
-  });
-  for (const id of ['../fora', 'materia/a', 'a..b', '']) {
+  const cache = criarCacheGgb({invoke: fake.invoke.bind(fake), log: (linha) => logs.push(linha)});
+
+  for (const id of ['Cálculo I', 'Calculus I', '.', '..', 'a..b']) {
+    await cache.persist(id, 'QUJD');
+    assert.equal(await cache.read(id), 'QUJD', `${JSON.stringify(id)} grava e lê como a 1.5.3`);
+  }
+  assert.deepEqual(logs, [], 'ids aceitos pela 1.5.3 não geram log de recusa');
+  assert.equal(fake.arquivos.get('Cálculo I.b64'), 'QUJD', 'o arquivo fica em <casca>/ggb/Cálculo I.b64');
+  assert.equal(fake.arquivos.get('...b64'), 'QUJD', 'id ".." vira "...b64", sem escapar da pasta');
+});
+
+test('cache ggb: id com "/" falha ao gravar e lê vazio como a 1.5.3', async () => {
+  const {criarCacheGgb} = await import('../casca-real/ggb-cache.mjs');
+  const fake = new CacheGgbRustFake();
+  /** @type {string[]} */
+  const logs = [];
+  const cache = criarCacheGgb({invoke: fake.invoke.bind(fake), log: (linha) => logs.push(linha)});
+
+  await cache.persist('materia/a', 'QUJD');
+  assert.equal(await cache.read('materia/a'), '', 'ler id com / devolve vazio como o readFileSync em ENOENT da 1.5.3');
+  assert.ok(logs.some((linha) => linha.startsWith('cache do applet não gravado:') && linha.includes('materia/a.b64')),
+    'a gravação falha e loga o caminho, como o writeFileSync da 1.5.3');
+  assert.equal(fake.arquivos.has('materia/a.b64'), false, 'nada persistido no subcaminho');
+});
+
+test('cache ggb: id inseguro é recusado com o recebido e o esperado, sem tocar no disco', async () => {
+  const {criarCacheGgb} = await import('../casca-real/ggb-cache.mjs');
+  const fake = new CacheGgbRustFake();
+  /** @type {string[]} */
+  const logs = [];
+  const cache = criarCacheGgb({invoke: fake.invoke.bind(fake), log: (linha) => logs.push(linha)});
+  for (const id of ['../fora', 'a/../../fora', 'a\u0000b', '']) {
     await cache.persist(id, 'QUJD');
     assert.equal(await cache.read(id), '', `id inseguro ${JSON.stringify(id)} não lê nada`);
   }
-  assert.equal(chamadas.length, 0, 'nenhum comando Rust é chamado com id fora do formato');
-  assert.ok(logs.some((linha) => linha.includes('../fora') && linha.includes('esperado id')
-    && linha.includes('sem ".."')), 'o log do id recusado nomeia o recebido e o esperado');
+  assert.equal(fake.chamadas.length, 0, 'nenhum comando Rust é chamado com id fora do formato');
+  assert.ok(logs.some((linha) => linha.includes('"../fora"') && linha.includes('esperado id')
+    && linha.includes('sem NUL') && linha.includes('sem ".." que saia de <casca>/ggb')),
+  'o log do id recusado nomeia o recebido e o formato esperado');
+  assert.ok(logs.some((linha) => linha.includes('"a\\u0000b"')), 'NUL também é recusado com o recebido');
 });
 
 test('cache ggb: falha da gravação loga nomeada e não marca o valor como escrito', async () => {
   const {criarCacheGgb} = await import('../casca-real/ggb-cache.mjs');
+  const fake = new CacheGgbRustFake();
   /** @type {string[]} */
   const logs = [];
-  let falhar = true;
-  const gravados = [];
-  const cache = criarCacheGgb({
-    invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
-      if (comando === 'casca_ggb_cache_gravar') {
-        if (falhar) throw new Error('disco cheio (fake)');
-        gravados.push(args.valor);
-        return null;
-      }
-      return '';
-    },
-    log: (/** @type {string} */ linha) => logs.push(linha),
-  });
+  const cache = criarCacheGgb({invoke: fake.invoke.bind(fake), log: (linha) => logs.push(linha)});
+  fake.falhaGravar = 'disco cheio (fake)';
   await cache.persist('materia-a', 'QUJD');
   assert.ok(logs.some((linha) => linha.includes('cache do applet não gravado: disco cheio (fake)')));
-  falhar = false;
+  fake.falhaGravar = null;
   await cache.persist('materia-a', 'QUJD');
-  assert.deepEqual(gravados, ['QUJD'], 'depois da falha o mesmo valor tenta gravar de novo');
+  assert.equal(fake.arquivos.get('materia-a.b64'), 'QUJD', 'depois da falha o mesmo valor tenta gravar de novo');
+  assert.equal(fake.contarGravacoes(), 2);
 });

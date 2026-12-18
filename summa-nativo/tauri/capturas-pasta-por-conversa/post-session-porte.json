@@ -1,0 +1,22 @@
+{
+  "lado": "porte",
+  "data": "2026-12-16",
+  "metodo": "shim boot com invoke fakeado tutorReal=true (mesmo caminho de apoio-shim.mjs novaDescricao -> casca_tutor_pasta_conversa -> POST /api/session); sem rede",
+  "dirCasca": "/var/folders/fm/lz1skly97bd4xw55p7hr9ytr0000gn/T/casca-poste-K2Y6ep",
+  "session": "tutor/ses_postmedido1",
+  "registroId": "f7cd0fdd-fb39-4e4a-8271-73c77982ae44",
+  "pastaExiste": true,
+  "pastaVazia": true,
+  "criacoes": [
+    {
+      "title": "Summa",
+      "location": {
+        "directory": "<DIR>/runtime/opencode-workspaces/f7cd0fdd-fb39-4e4a-8271-73c77982ae44"
+      }
+    }
+  ],
+  "chaves": [
+    "location",
+    "title"
+  ]
+}

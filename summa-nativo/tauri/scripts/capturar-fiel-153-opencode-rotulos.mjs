@@ -20,6 +20,7 @@ import {
   exigirMateriaSintetica, encerrarOpencodeServeDaBaseSincrono, exigirSemServeSobrevivente,
   registrarRaizDaProva,
 } from './isolamento-captura.mjs';
+import {presetOpencodeRotulosFiel} from './estado-travado/presets-opencode.mjs';
 
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const REF_DESK = process.env.SUMMA153_REF_DESK || '/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153';
@@ -40,30 +41,10 @@ const RUNTIME = path.join(iso.base, 'runtime153');
 const LOG_FAKE = path.join(iso.base, 'fake-opencode.jsonl');
 registrarRaizDaProva(iso, RUNTIME);
 
-function semearRuntime() {
-  const pastaCurso = path.join(RUNTIME, 'Estudo (B.1)');
-  mkdirSync(pastaCurso, {recursive: true});
-  const cursoId = 'curso-rotulos-fiel';
-  const config = {
-    vaultPath: RUNTIME, opencodePath: FAKE_OPENCODE,
-    courses: [{id: cursoId, name: CURSO, path: pastaCurso, folder: pastaCurso, workspaceId: cursoId,
-      live: {structure: [{id: 'leitura-1', label: 'Enunciado', type: 'pdf'}]}}],
-    desk: {panels: {[cursoId]: [{label: 'Formulário & apoio', toggle: 'Formulário'}]}},
-  };
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
-  const conversations = createRequire(path.join(REF_DESK, 'package.json'))('./src/agents/conversations.cjs');
-  const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: cursoId, engine: 'opencode'});
-  const desk = {
-    courseId: cursoId, session: sessao,
-    courseStates: {[cursoId]: {session: sessao, sessions: [{path: sessao}]}},
-    theme: 'light', uiLanguage: 'pt-BR', state: {releaseNotesSeen: '1.5.3'}, pdfs: [],
-  };
-  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
-  writeFileSync(path.join(RUNTIME, 'estado.json'),
-    `${JSON.stringify({theme: 'light', uiLanguage: 'pt-BR', releaseNotesSeen: '1.5.3'}, null, 2)}\n`);
-  return sessao;
-}
-const sessaoSemeada = semearRuntime();
+const sessaoSemeada = presetOpencodeRotulosFiel({
+  runtime: RUNTIME, opencodePath: FAKE_OPENCODE,
+  criarSessao: (opcoes) => createRequire(path.join(REF_DESK, 'package.json'))('./src/agents/conversations.cjs').createNativeConversation(opcoes),
+});
 
 const ambiente = ambienteIsolado(iso, {
   DESK_TEST: '1',

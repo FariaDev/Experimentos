@@ -15,6 +15,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -35,6 +37,7 @@ const BUNDLE = process.env.SUMMA_B11F4_BUNDLE || path.join(
 );
 const BIN = path.join(process.env.SUMMA_B11F4_APP || APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');
 const VIRGEM = process.env.SUMMA_B11F4_VIRGEM || path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-b7-prova/virgem');
+const FIXTURE_DIR = process.env.B7_FIXTURE_DIR || VIRGEM;
 const PDF_SINTETICO = path.join(BASE, 'leitura-teste.pdf');
 
 /** @param {number} ms @returns {Promise<void>} */
@@ -77,6 +80,19 @@ function gestos(pid, ...operacoes) {
   });
 }
 
+function opcoesEstadoTravado(raiz, temaAtual) {
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  return {
+    instanteMs,
+    cursoId: 'curso-b1', nomeCurso: 'Estudo (B.1)', pastaCurso: 'Estudo (B.1)',
+    bounds: {x: 40, y: 50, width: 1100, height: 700},
+    fixture: {livros: path.join(FIXTURE_DIR, 'livros'), notas: FIXTURE_DIR},
+  };
+}
+if (process.argv.includes('--seco')) {
+  executarModoSeco({roteiro: 'provar-tauri-b11f4', estado: 'mesa-limpa', lado: 'porte', tema, montarOpcoes: opcoesEstadoTravado});
+  process.exit(0);
+}
 if (!existsSync(BUNDLE)) throw new Error(`bundle ausente: ${BUNDLE} (tauri build --bundles app antes)`);
 // SUMMA_B11F4_APP: cópia já preparada (ex.: a do banner, com identidade
 // TCC nova) em vez da cópia fresca do bundle.
@@ -93,10 +109,14 @@ mkdirSync(BASE, {recursive: true});
 writeFileSync(PDF_SINTETICO, gerarPdfSintetico());
 
 const runtime = path.join(BASE, `casca-${tema}`);
+const CAMINHO_ESTADO = path.join(RAIZ, 'capturas', `estado-fullscreen-${tema}.json`);
 const iso = criarBaseIsolada('provar-tauri-b11f4');
+let estadoMontado = null;
 rmSync(runtime, {recursive: true, force: true});
-if (existsSync(VIRGEM)) cpSync(VIRGEM, runtime, {recursive: true});
-else mkdirSync(runtime, {recursive: true});
+estadoMontado = montarEstadoTravado('mesa-limpa', {
+  ...opcoesEstadoTravado(runtime, tema), lado: 'porte', raiz: runtime, tema,
+});
+console.log(`estado travado fullscreen: hash=${estadoMontado.hash}`);
 
 const homeIso = path.join(BASE, `home-${tema}`);
 const ambiente = ambienteIsolado(iso, {
@@ -192,6 +212,7 @@ try {
     if (/,1100,700$/.test(geoFs)) throw new Error(`fullscreen não engatou em 3 tentativas (geometria seguiu 1100x700): ${geoFs}`);
     await fotografarTela(path.join(SAIDA, `casca-b11f4-tela-fullscreen-${tema}.png`));
     await fotografarJanela(filho.pid, path.join(SAIDA, `casca-b11f4-fullscreen-${tema}.png`));
+    gravarEstadoLado({estado: 'mesa-limpa', lado: 'porte', raiz: runtime, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
   }
 } finally {
   await derrubar();

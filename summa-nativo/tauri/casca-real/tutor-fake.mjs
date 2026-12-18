@@ -17,15 +17,22 @@
    `message.part.*` de versões antigas — tipo fora daqui é ignorado e
    contado para o shim logar nomeado. */
 
+import {
+  MSG_COMPACTACAO_FALHOU, MSG_COMPACTACAO_OCUPADA, MSG_COMPACTACAO_PERDIDA, MSG_COMPACTADA, MSG_MODELO_INDISPONIVEL,
+  MSG_PERMISSAO_RECUSADA,
+  cargaDeErroDoTurno, detalheDoErro, ehRecusaDeConta, ehRecusaDeModelo, mensagemRecusaConta,
+  redigirDetalheDoErro,
+} from './tutor-falhas.mjs';
+import {visibleHistory} from './src/agents/tutor-prompt-text.mjs';
+
 /** Descritor local da conversa B.3 (o papel do arquivo da conversa). */
 export const DESCRITOR_TUTOR = 'summa-nativo-b3';
 /** Id da sessão no servidor falso (fixo: o fake é idempotente pelo id). */
 export const SESSAO_TUTOR = 'ses_sumnativo-b3';
 
-/** A frase fixa quando a compactação falha (catálogo `opencode.compact.failed`). */
-export const MSG_COMPACTACAO_FALHOU = 'O OpenCode não conseguiu compactar o contexto. Abra uma sessão nova para continuar.';
-/** O aviso da permissão recusada (catálogo `opencode.permission.refused`). */
-export const MSG_PERMISSAO_RECUSADA = 'O OpenCode pediu uma permissão inesperada; a chamada foi recusada.';
+/* `COMPACT_TIMEOUT_MS` fiel (`opencode-compaction.cjs:20`): o timer do waiter
+   começa no `begin()`, antes do POST (`:50-61,132-135`). */
+const TEMPO_LIMITE_COMPACTACAO = 240000;
 
 /* Id do fio da mensagem (`wireMessageId` da fiel, `opencode-ids.mts`):
    o `opencode serve` real recusa prompt cujo id não começa com `msg`
@@ -64,16 +71,19 @@ export function idDoFioDeMensagem(id) {
 }
 
 /**
- * Capacidades do OpenCode com catálogo lido (`agentcaps.core`:
- * `opencodeControlCaps(true, esforço)`) — na B.8 o `retryLastTurn` entra
- * com a máquina de revert do host (`opencode-revert.cjs`).
+ * Capacidades do OpenCode (`agentcaps.core`: `opencodeControlCaps(catalogReady,
+ * esforço)`; sem catálogo/controles vira `opencodeCaps()`, com `modelSelection`
+ * e `effort` falsos). `retryLastTurn` entra com a máquina de revert do host
+ * (`opencode-revert.cjs`).
  * @param {boolean} esforco se o modelo escolhido tem variantes de esforço
+ * @param {boolean} [modelSelection] se o controlsSnapshot tem modelos (`models.length > 0`)
  * @returns {Record<string, boolean>} capacidades para `connect`/`getConfig`
  */
-export function capacidadesTutor(esforco) {
+export function capacidadesTutor(esforco, modelSelection = true) {
+  const comControles = modelSelection === true;
   return {
     images: true, permissions: true, steer: true, compact: true,
-    autoCompaction: false, modelSelection: true, effort: esforco === true,
+    autoCompaction: false, modelSelection: comControles, effort: comControles && esforco === true,
     reviewDraft: true, commands: true, geogebra: true, quiz: true,
     contextUsage: true, retryLastTurn: true,
   };
@@ -476,13 +486,18 @@ export function imagemMarcadaParaInjetar(nome, argumentos, imagens) {
  * o aviso vai à janela e o POST de recusa sai pelo `aoRecusarPermissao`.
  * @param {{emitir: (evento: Record<string, unknown>) => void, conversationId: string,
  *   agora?: () => number, aoIgnorar?: (tipo: string) => void,
- *   aoRecusarPermissao?: (id: string, dados: Record<string, unknown>) => void}} deps a saída de eventos
- * @returns {{aguardarAceite: () => void, abrirTurno: (runId: string) => void,
+ *   aoRecusarPermissao?: (id: string, dados: Record<string, unknown>) => void,
+ *   aoRecusarModelo?: (info: {turnKey: string, model: string}) => void,
+ *   aoAbrirTurno?: (runId: string, modelo: string) => void,
+ *   aoRegistrarLog?: (linha: string) => void}} deps a saída de eventos
+ * @returns {{aguardarAceite: () => void, abrirTurno: (runId: string, modelo?: string) => void,
  *   recusar: () => void, receberSse: (tipo: string, dados: Record<string, unknown>) => void,
  *   fecharSse: () => void, ocupado: () => boolean, compactando: () => boolean,
- *   aguardarCompactacao: () => Promise<string>, permissoesPendentes: () => string[]}}
+ *   compactacaoEmEspera: () => boolean,
+ *   aguardarCompactacao: () => Promise<string>, abandonarCompactacao: () => string,
+ *   permissoesPendentes: () => string[]}}
  */
-export function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), aoIgnorar = () => {}, aoRecusarPermissao = () => {}}) {
+export function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), aoIgnorar = () => {}, aoRecusarPermissao = () => {}, aoRecusarModelo = () => {}, aoAbrirTurno = () => {}, aoRegistrarLog = () => {}}) {
   /** @type {Map<string, {text: string, thinking: string, startedAt: number, tools: Array<Record<string, unknown>>}>} */
   const partes = new Map();
   /** @type {Set<string>} */
@@ -501,11 +516,12 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
      o texto do catálogo (`opencode.permission.refused`), não com o erro
      genérico de sessão — o texto visível fiel. */
   let permissaoRecusadaNoTurno = false;
+  let falhaDoPasso = null;
+  let modeloDoTurno = '';
   /** @type {Array<[string, Record<string, unknown>]>} */
   const fila = [];
-  /** @type {{reason: string, texto: string, resolver: (texto: string) => void, rejeitar: (erro: Error) => void} | null} */
+  /** @type {{reason: string, texto: string, resolver: (texto: string) => void, rejeitar: (erro: Error) => void, temporizador: ReturnType<typeof setTimeout> | null} | null} */
   let esperaCompactacao = null;
-  let compactandoAtivo = false;
   let bloqueado = false;
   let aberto = false;
   let runId = '';
@@ -568,6 +584,7 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
     cancelarPermissoesPendentes();
     aberto = false;
     permissaoRecusadaNoTurno = false;
+    falhaDoPasso = null;
     emitirPi({type: 'agent_settled', cancelled: fim.cancelled === true, isError: fim.isError === true, uncertain: fim.uncertain === true});
   }
 
@@ -635,35 +652,81 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
     emitirPi({type: 'desk_warn', code: 'OPENCODE_PERMISSION_REFUSED', message: MSG_PERMISSAO_RECUSADA});
   }
 
-  /** @param {Record<string, unknown>} dados o miolo de `compaction.started` */
-  function compactacaoComecou(dados) {
-    compactandoAtivo = true;
-    if (String(dados.reason || '') === 'manual' && !esperaCompactacao) {
-      /* Espera armada pelo `desk.compact` antes do POST; sem ela, o resumo
-         só entra pelo histórico (o caminho da compactação automática). */
-      return;
-    }
+  /** @param {{temporizador: ReturnType<typeof setTimeout> | null}} espera */
+  function limparTemporizadorCompactacao(espera) {
+    if (espera.temporizador) clearTimeout(espera.temporizador);
+    espera.temporizador = null;
   }
 
   /** @param {Record<string, unknown>} dados o miolo de `compaction.ended` */
   function compactacaoTerminou(dados) {
-    compactandoAtivo = false;
     const texto = typeof dados.text === 'string' && dados.text ? dados.text : (esperaCompactacao?.texto || '');
     if (esperaCompactacao) {
       const espera = esperaCompactacao;
       esperaCompactacao = null;
+      limparTemporizadorCompactacao(espera);
       espera.resolver(texto || espera.texto);
+      return;
     }
+    emitirPi({type: 'desk_warn', code: 'OPENCODE_COMPACTED', message: MSG_COMPACTADA});
   }
 
   /** @param {Record<string, unknown>} dados o miolo de `compaction.failed` */
-  function compactacaoFalhou() {
-    compactandoAtivo = false;
+  function compactacaoFalhou(dados) {
+    const bruto = dados.error;
+    const detalhe = typeof bruto === 'string' ? bruto : JSON.stringify(bruto ?? '');
+    aoRegistrarLog(`compactação falhou: ${redigirDetalheDoErro(detalhe)}`);
     if (esperaCompactacao) {
       const espera = esperaCompactacao;
       esperaCompactacao = null;
-      espera.rejeitar(new Error(MSG_COMPACTACAO_FALHOU));
+      limparTemporizadorCompactacao(espera);
+      espera.rejeitar(Object.assign(new Error(MSG_COMPACTACAO_FALHOU), {notSent: false}));
+      return;
     }
+    emitirPi({type: 'desk_error', code: 'OPENCODE_COMPACT_FAILED', message: MSG_COMPACTACAO_FALHOU, fatal: false});
+  }
+
+  /**
+   * Falha do provedor no turno (o `fromReader` de `opencode-adapter.cjs` com
+   * `providerFailureMessage`/`turnErrorPayload` de `opencode-failure.mts`): a
+   * recusa de modelo troca a escolha e marca o turno; a conta recusada marca
+   * com o provedor do turno; o resto vira `desk_error` não fatal com a frase
+   * da classe. O detalhe cru do provedor vai só ao desk.log, redigido.
+   * @param {unknown} falha @param {'OPENCODE_TURN_FAILED' | 'OPENCODE_SESSION_ERROR'} codigo
+   */
+  function falhaDoTurno(falha, codigo) {
+    const recusa = ehRecusaDeModelo(falha);
+    /* O `execution()` fiel (`opencode-events.cjs:220-226`) fecha as partes
+       antes de emitir o erro/execução falha; a recusa de modelo pelo
+       `session.error` passa pelo mesmo caminho (:293-302). */
+    if (recusa || codigo === 'OPENCODE_TURN_FAILED') fecharPartes();
+    if (recusa) {
+      aoRegistrarLog(`erro do provedor: ${redigirDetalheDoErro(JSON.stringify(falha))}`);
+      emitirPi({type: 'turn_mark', turnKey: runId, message: MSG_MODELO_INDISPONIVEL, at: agora()});
+      aoRecusarModelo({turnKey: runId, model: modeloDoTurno});
+      return liquidar({isError: true});
+    }
+    if (ehRecusaDeConta(falha)) {
+      const detalhe = detalheDoErro(falha);
+      if (detalhe) aoRegistrarLog(`erro do provedor: ${redigirDetalheDoErro(detalhe)}`);
+      emitirPi({type: 'turn_mark', turnKey: runId, message: mensagemRecusaConta(modeloDoTurno), at: agora()});
+      return liquidar({isError: true});
+    }
+    const carga = cargaDeErroDoTurno(falha);
+    if (carga.detalhe) aoRegistrarLog(`erro do provedor: ${redigirDetalheDoErro(carga.detalhe)}`);
+    if (aberto) {
+      emitirPi({
+        type: 'desk_error',
+        code: codigo,
+        message: permissaoRecusadaNoTurno ? MSG_PERMISSAO_RECUSADA : carga.mensagem,
+        /* `opencode-events.cjs:224` põe `fatal:false` no execution.failed;
+           `:301` (session.error) emite `turnErrorPayload` sem `fatal`, e o
+           `rendererEvent` (`agent-service-events.mts:25`) só o inclui se
+           booleano. */
+        ...(codigo === 'OPENCODE_TURN_FAILED' ? {fatal: false} : {}),
+      });
+    }
+    return liquidar({isError: true});
   }
 
   /** @param {Record<string, unknown>} dados o miolo do quadro SSE */
@@ -745,25 +808,25 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
     if (tipo === 'session.tool.success' || tipo === 'session.tool.completed') return ferramentaTerminada(dados, false);
     if (tipo === 'session.tool.failed') return ferramentaTerminada(dados, true);
     if (tipo === 'permission.asked' || tipo === 'permission.updated' || tipo === 'permission.v2.asked') return permissaoPedida(dados);
-    if (tipo === 'session.compaction.started') return compactacaoComecou(dados);
+    if (tipo === 'session.compaction.started') return;
     if (tipo === 'session.compaction.delta') {
-      if (esperaCompactacao && typeof dados.text === 'string') esperaCompactacao.texto = dados.text;
+      if (esperaCompactacao && typeof dados.text === 'string') esperaCompactacao.texto += dados.text;
       return;
     }
     if (tipo === 'session.compaction.ended') return compactacaoTerminou(dados);
-    if (tipo === 'session.compaction.failed') return compactacaoFalhou();
+    if (tipo === 'session.compaction.failed') return compactacaoFalhou(dados);
     if (tipo === 'session.execution.succeeded') return liquidar({});
     if (tipo === 'session.execution.interrupted') return liquidar({cancelled: true});
-    if (tipo === 'session.step.failed') return;
-    if (tipo === 'session.execution.failed' || tipo === 'session.error') {
-      if (aberto) {
-        emitirPi({
-          type: 'desk_error',
-          message: permissaoRecusadaNoTurno ? MSG_PERMISSAO_RECUSADA : 'O tutor não conseguiu concluir a resposta.',
-          fatal: false,
-        });
-      }
-      return liquidar({isError: true});
+    if (tipo === 'session.step.failed') { falhaDoPasso = dados.error ?? null; return; }
+    if (tipo === 'session.execution.failed') {
+      const falha = dados.error ?? falhaDoPasso;
+      falhaDoPasso = null;
+      return falhaDoTurno(falha, 'OPENCODE_TURN_FAILED');
+    }
+    if (tipo === 'session.error') {
+      /* O `sessionError` fiel: a recusa de modelo pelo `session.error` segue o
+         mesmo caminho do `execution.failed`; o resto vira o erro classificado. */
+      return falhaDoTurno(dados.error ?? {}, 'OPENCODE_SESSION_ERROR');
     }
     if (tipo === 'session.idle') return liquidar({});
     if (tipo === 'message.updated') {
@@ -778,12 +841,16 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
 
   return {
     aguardarAceite() { bloqueado = true; },
-    /** @param {string} novoRunId o id da fala do aluno no servidor (o runId) */
-    abrirTurno(novoRunId) {
+    /** @param {string} novoRunId o id da fala do aluno no servidor (o runId)
+     *  @param {string} [modelo] `provider/id` do turno (a recusa de conta cita o provedor) */
+    abrirTurno(novoRunId, modelo = '') {
       runId = String(novoRunId || '');
+      modeloDoTurno = String(modelo || '');
+      aoAbrirTurno(runId, modeloDoTurno);
       aberto = true;
       bloqueado = false;
       permissaoRecusadaNoTurno = false;
+      falhaDoPasso = null;
       emitirPi({type: 'agent_start'});
       while (fila.length) {
         const [tipo, dados] = /** @type {[string, Record<string, unknown>]} */ (fila.shift());
@@ -806,18 +873,43 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
       if (esperaCompactacao) {
         const espera = esperaCompactacao;
         esperaCompactacao = null;
-        espera.rejeitar(new Error(MSG_COMPACTACAO_FALHOU));
+        limparTemporizadorCompactacao(espera);
+        espera.rejeitar(Object.assign(new Error(MSG_COMPACTACAO_PERDIDA), {uncertain: true, notSent: false}));
       }
       liquidar({uncertain: true});
     },
     ocupado() { return aberto; },
-    compactando() { return compactandoAtivo || esperaCompactacao !== null; },
-    /** Arma a espera do resumo da compactação manual (o `tracker.begin()`). */
+    /** `snapshot().compacting` fiel (`opencode-adapter.cjs:457`): só espera manual. */
+    compactando() { return esperaCompactacao !== null; },
+    /** Há espera manual armada (`compactions.current` fiel)? */
+    compactacaoEmEspera() { return esperaCompactacao !== null; },
+    /** Arma a espera do resumo da compactação manual (o `tracker.begin()`):
+     *  o timer de 240000 ms começa aqui, antes do POST, como a fiel. */
     aguardarCompactacao() {
-      if (esperaCompactacao) return Promise.reject(new Error(MSG_COMPACTACAO_FALHOU));
+      if (esperaCompactacao) return Promise.reject(Object.assign(new Error(MSG_COMPACTACAO_OCUPADA), {notSent: true}));
       return new Promise((resolver, rejeitar) => {
-        esperaCompactacao = {reason: 'manual', texto: '', resolver, rejeitar};
+        /** @type {{reason: string, texto: string, resolver: (texto: string) => void, rejeitar: (erro: Error) => void, temporizador: ReturnType<typeof setTimeout> | null}} */
+        const espera = {reason: 'manual', texto: '', resolver, rejeitar, temporizador: null};
+        espera.temporizador = setTimeout(() => {
+          if (esperaCompactacao !== espera) return;
+          esperaCompactacao = null;
+          espera.temporizador = null;
+          resolver(espera.texto);
+        }, TEMPO_LIMITE_COMPACTACAO);
+        espera.temporizador?.unref?.();
+        esperaCompactacao = espera;
       });
+    },
+    /** `abandon` fiel: recusa HTTP, falha do POST ou timeout do pedido soltam
+     *  a espera sem resolver pedido; devolve o resumo parcial acumulado.
+     *  @returns {string} */
+    abandonarCompactacao() {
+      if (!esperaCompactacao) return '';
+      const espera = esperaCompactacao;
+      esperaCompactacao = null;
+      limparTemporizadorCompactacao(espera);
+      espera.resolver(espera.texto);
+      return espera.texto;
     },
     permissoesPendentes() { return [...permissoes.keys()]; },
   };
@@ -859,6 +951,36 @@ export function textosDoAssistente(carga) {
   return achados;
 }
 
+/** Carimbo de parede em ms (`positiveStamp` fiel, `opencode-history.cjs:58-62`): 0 não é instante. */
+function carimboPositivo(valor) {
+  const carimbo = Number(valor);
+  return Number.isFinite(carimbo) && carimbo > 0 ? carimbo : 0;
+}
+
+/** Carimbo da mensagem (`createdStamp` fiel, `opencode-history.cjs:64-68`): `time.created`, senão `timestamp`. */
+function carimboDaCriacao(item) {
+  const time = ehObjeto(item.time) ? item.time : {};
+  return carimboPositivo(time.created) || carimboPositivo(item.timestamp);
+}
+
+/**
+ * A sessão na ordem cronológica da fiel (`chronological`, `opencode-history.cjs:91-109`,
+ * chamada por `normalizeHistory` em `:120`): ordena por carimbo; empate mantém a ordem
+ * do servidor; item sem carimbo fica colado no anterior (antes do primeiro, carimbo 0).
+ * @param {unknown[]} lista
+ * @returns {unknown[]}
+ */
+function ordenarCronologicamente(lista) {
+  let anterior = 0;
+  const comCarimbo = lista.map((item, indice) => {
+    const carimbo = ehObjeto(item) ? carimboDaCriacao(item) : 0;
+    if (carimbo) anterior = carimbo;
+    return {item, indice, carimbo: anterior};
+  });
+  comCarimbo.sort((esquerda, direita) => esquerda.carimbo - direita.carimbo || esquerda.indice - direita.indice);
+  return comCarimbo.map((entrada) => entrada.item);
+}
+
 /**
  * O histórico do servidor nas mensagens do renderer (`historyTurns` do host
  * real, no formato que o fake grava): cada mensagem vira uma bolha; a peça
@@ -875,13 +997,13 @@ export function converterHistoricoTutor(payload) {
     : ehObjeto(payload) && Array.isArray(payload.data) ? payload.data : [];
   /** @type {Array<Record<string, unknown>>} */
   const saida = [];
-  for (const bruto of lista) {
+  for (const bruto of ordenarCronologicamente(lista)) {
     if (!ehObjeto(bruto) || typeof bruto.id !== 'string' || !bruto.id) continue;
-    const criado = ehObjeto(bruto.time) && typeof bruto.time.created === 'number' ? bruto.time.created : 0;
+    const criado = carimboDaCriacao(bruto);
     if (bruto.type === 'user') {
       const texto = typeof bruto.text === 'string' ? bruto.text : '';
       if (!texto) continue;
-      saida.push({role: 'user', id: bruto.id, uuid: bruto.id, content: [{type: 'text', text: texto}], timestamp: criado});
+      saida.push({role: 'user', id: bruto.id, uuid: bruto.id, content: [{type: 'text', text: texto}], ...(criado > 0 ? {timestamp: criado} : {})});
       continue;
     }
     if (bruto.type === 'compaction') {
@@ -926,11 +1048,11 @@ export function converterHistoricoTutor(payload) {
     if (!conteudo.length) continue;
     const campos = camposModelo(bruto.model);
     const indexes = conteudo.map((parte, at) => parte.type === 'text' ? 0 : at);
-    saida.push({role: 'assistant', id: bruto.id, uuid: bruto.id, content: conteudo, contentIndexes: indexes, timestamp: criado, ...(campos || {})});
+    saida.push({role: 'assistant', id: bruto.id, uuid: bruto.id, content: conteudo, contentIndexes: indexes, ...(criado > 0 ? {timestamp: criado} : {}), ...(campos || {})});
     for (const {chamada, imagens} of marcadasDoTurno) {
       const idMarcada = `${bruto.id}#marcadas-${chamada}`;
       saida.push({
-        role: 'assistant', id: idMarcada, uuid: idMarcada, toolCallId: chamada, timestamp: criado,
+        role: 'assistant', id: idMarcada, uuid: idMarcada, toolCallId: chamada, ...(criado > 0 ? {timestamp: criado} : {}),
         content: imagens.map((imagem) => ({
           type: 'image', data: imagem.data, mimeType: imagem.mimeType,
           source: fonteDaMarca(imagem.page, imagem.file, chamada),
@@ -939,4 +1061,75 @@ export function converterHistoricoTutor(payload) {
     }
   }
   return saida;
+}
+
+/**
+ * Histórico do servidor na projeção visível da fiel: `visibleHistory` depois
+ * da conversão (`opencode-adapter.cjs:429-431`, `service.cjs:294-295`;
+ * `tutor-prompt-text.mjs:102-129` tira marcador, prefixo antigo e bolha que
+ * era só prompt).
+ * @param {unknown} payload `GET /api/session/<id>/message` (`{data}` ou lista)
+ * @param {string} [prompt]
+ * @returns {Array<Record<string, unknown>>}
+ */
+export function historicoVisivelDoPayload(payload, prompt = '') {
+  return visibleHistory(converterHistoricoTutor(payload), prompt);
+}
+
+/* Teto de páginas do `allMessages` fiel (`opencode-history.cjs:143,158`):
+   evita laço se o servidor repetir o cursor. */
+const HISTORY_MAX_PAGES = 200;
+
+/**
+ * A lista de mensagens da resposta (`{data}` ou lista crua), como o
+ * `messageList` fiel (`opencode-history.cjs:17-22`).
+ * @param {unknown} payload
+ * @returns {unknown[]}
+ */
+function listaDeMensagensDoHistorico(payload) {
+  if (Array.isArray(payload)) return payload;
+  return ehObjeto(payload) && Array.isArray(payload.data) ? payload.data : [];
+}
+
+/**
+ * O `cursor.next` da resposta, ou `''` quando acabou, como o `nextCursor`
+ * fiel (`opencode-history.cjs:30-34`).
+ * @param {unknown} payload
+ * @returns {string}
+ */
+function proximoCursorDoHistorico(payload) {
+  const cursor = ehObjeto(payload) ? payload.cursor : null;
+  const proximo = ehObjeto(cursor) ? cursor.next : null;
+  return typeof proximo === 'string' ? proximo : '';
+}
+
+/**
+ * Lê o histórico do servidor pela rota da fiel (`opencode-adapter.cjs:429-431`)
+ * já com `visibleHistory`; percorre todas as páginas pelo `cursor.next`, como
+ * o `allMessages` fiel (`opencode-history.cjs:143,154-167`): primeira página
+ * com `order=asc`, seguintes com `cursor`, parando em resposta não-ok, cursor
+ * vazio ou no teto de 200 páginas. Falha de rede vira lista vazia, como o
+ * `adapter.history().catch(() => [])` do serviço (`service.cjs:294-295`).
+ * @param {(metodo: string, rota: string, corpo?: unknown) => Promise<any>} tutorHttp
+ * @param {string} serverId
+ * @param {string} [prompt]
+ * @returns {Promise<Array<Record<string, unknown>>>}
+ */
+export async function lerHistoricoVisivelTutor(tutorHttp, serverId, prompt = '') {
+  /** @type {unknown[]} */
+  const itens = [];
+  let consulta = 'order=asc';
+  try {
+    for (let pagina = 0; pagina < HISTORY_MAX_PAGES; pagina += 1) {
+      const resposta = await tutorHttp('GET', `/api/session/${encodeURIComponent(serverId)}/message?${consulta}`);
+      if (!resposta || resposta.status !== 200) break;
+      itens.push(...listaDeMensagensDoHistorico(resposta.payload));
+      const proximo = proximoCursorDoHistorico(resposta.payload);
+      if (!proximo) break;
+      consulta = `cursor=${encodeURIComponent(proximo)}`;
+    }
+  } catch {
+    return [];
+  }
+  return historicoVisivelDoPayload(itens, prompt);
 }

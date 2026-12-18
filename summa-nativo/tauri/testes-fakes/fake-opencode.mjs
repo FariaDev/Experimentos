@@ -269,7 +269,7 @@ export function fakeReply(text) {
  *   promptStatus?: number, revertStatus?: number, dropAfterAccept?: boolean, ask?: boolean, permission?: {action: string, resources?: string[], metadata?: object},
  *   permissionEvent?: 'asked'|'v2', permissionReply?: 'decision'|'reply',
  *   tool?: {name: string, input: object, output: string}, mcpCall?: {name: string, input: object},
-  *   tokens?: object, failTurn?: 'free-tier'|'free-limit'|'network'|'model-not-found'|'model-not-found-session-error'|'auth-invalid-grant'|'desk-error', turnDelayMs?: number, stream?: {deltas?: number, delayMs?: number}, log?: (entry: object) => void,
+  *   tokens?: object, failTurn?: 'free-tier'|'free-limit'|'network'|'unreachable'|'model-not-found'|'model-not-found-session-error'|'auth-invalid-grant'|'desk-error', turnDelayMs?: number, stream?: {deltas?: number, delayMs?: number}, log?: (entry: object) => void,
  *   queueLog?: (entry: object) => void, refusalLog?: (entry: object) => void,
  *   emptyCatalogReads?: number, partialCatalogReads?: number, catalogHiddenModels?: string[], announceModel?: boolean,
  *   emptyIntegrationReads?: number,
@@ -722,6 +722,7 @@ export async function createFakeOpencodeServe(options = {}) {
     if (state.failTurn === 'free-tier') { later(session, state.turnDelay, () => failFreeTier(session, assistantID)); return; }
     if (state.failTurn === 'free-limit') { later(session, state.turnDelay, () => failFreeLimit(session, text, assistantID)); return; }
     if (state.failTurn === 'network') { later(session, state.turnDelay, () => failNetwork(session, assistantID)); return; }
+    if (state.failTurn === 'unreachable') { later(session, state.turnDelay, () => failProviderTurn(session, assistantID, PROVIDER_TRANSPORT_ECONNREFUSED)); return; }
     if (state.failTurn === 'model-not-found') { later(session, state.turnDelay, () => failProviderTurn(session, assistantID, MODEL_NOT_FOUND_400)); return; }
     if (state.failTurn === 'model-not-found-session-error') { later(session, state.turnDelay, () => failModelSessionError(session, assistantID)); return; }
     if (state.failTurn === 'auth-invalid-grant') { later(session, state.turnDelay, () => failProviderTurn(session, assistantID, INVALID_GRANT_400)); return; }
@@ -1103,7 +1104,14 @@ export async function createFakeOpencodeServe(options = {}) {
       return;
     }
     if (req.method === 'GET' && bare === '/api/command') return json(res, 200, {location: {directory: process.cwd()}, data: commands});
-    if (req.method === 'GET' && url.startsWith('/api/mcp')) { const pending = state.mcpPendingFile && fs.existsSync(state.mcpPendingFile); return json(res, 200, {data: [...new Set([...mcp.keys()].map((key) => key.split('\0')[1]))].map((name) => ({name, status: {status: pending ? 'pending' : state.mcpStatus}}))}); }
+    if (req.method === 'GET' && bare === '/api/mcp') {
+      const pending = state.mcpPendingFile && fs.existsSync(state.mcpPendingFile);
+      const directory = new URLSearchParams(url.split('?')[1] || '').get('location[directory]') || '';
+      const names = directory
+        ? (mcp.has(mcpKey(directory, 'mesa')) ? ['mesa'] : [])
+        : [...new Set([...mcp.keys()].map((key) => key.split('\0')[1]))];
+      return json(res, 200, {data: names.map((name) => ({name, status: {status: pending ? 'pending' : state.mcpStatus}}))});
+    }
     const mcpPut = /^\/api\/experimental\/mcp\/([^/?]+)/.exec(url);
     if (req.method === 'DELETE' && mcpPut) {
       const directory = new URLSearchParams(url.split('?')[1] || '').get('location[directory]') || '';
@@ -1272,7 +1280,7 @@ async function runAsBinary(argv) {
       const request = JSON.parse(text);
       return JSON.stringify(roundReplies[request.key ? 'grade' : request.questions ? 'key' : 'questions']);
     }} : replyText ? {reply: (text) => process.env.FAKE_OPENCODE_REPLY_ECHO === '1' ? `${replyText}${text.slice(-40)}` : replyText} : {}),
-    ask: process.env.FAKE_OPENCODE_ASK === '1', mcpCall: process.env.FAKE_OPENCODE_MCP_CALL ? JSON.parse(process.env.FAKE_OPENCODE_MCP_CALL) : null, mcpCalls: process.env.FAKE_OPENCODE_MCP_CALLS ? JSON.parse(process.env.FAKE_OPENCODE_MCP_CALLS) : null, failTurn: ['free-tier', 'free-limit', 'network', 'model-not-found', 'model-not-found-session-error', 'auth-invalid-grant'].includes(process.env.FAKE_OPENCODE_FAIL) ? process.env.FAKE_OPENCODE_FAIL : undefined, promptStatus: Number(process.env.FAKE_OPENCODE_PROMPT_STATUS || 200),
+    ask: process.env.FAKE_OPENCODE_ASK === '1', mcpCall: process.env.FAKE_OPENCODE_MCP_CALL ? JSON.parse(process.env.FAKE_OPENCODE_MCP_CALL) : null, mcpCalls: process.env.FAKE_OPENCODE_MCP_CALLS ? JSON.parse(process.env.FAKE_OPENCODE_MCP_CALLS) : null, failTurn: ['free-tier', 'free-limit', 'network', 'unreachable', 'model-not-found', 'model-not-found-session-error', 'auth-invalid-grant'].includes(process.env.FAKE_OPENCODE_FAIL) ? process.env.FAKE_OPENCODE_FAIL : undefined, promptStatus: Number(process.env.FAKE_OPENCODE_PROMPT_STATUS || 200),
     revertStatus: Number(process.env.FAKE_OPENCODE_REVERT_STATUS || 200),
     turnDelayMs: Number(process.env.FAKE_OPENCODE_QUEUE_HOLD_MS || 0) || undefined,
     chaos: String(process.env.FAKE_OPENCODE_CHAOS || '').split(',').map((item) => item.trim()).filter(Boolean),

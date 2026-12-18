@@ -19,12 +19,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
+import {ConversasNativasFake} from '../testes-fakes/fake-conversas.mjs';
 import {normalizarSpecAtividade, sha256HexTexto} from '../casca-real/cartao-atividades-shim.mjs';
 
 const ID_LIVRE = 'mesa-free';
 const RAIZ_S1 = '/sintetico/free/s1/materials';
 const PDF_BASE64 = Buffer.from('%PDF-1.4\n%%EOF\n').toString('base64');
 const TABS_ESPERADAS = ['m_antigo1', 'm_antigo2', 'act-recem', 'act-nova', 'act-velha'];
+const UUID_CONVERSA_CURSO = '11111111-2222-4333-8444-555555555555';
+const CONVERSA_CURSO = `/sintetico/conversations/opencode-${UUID_CONVERSA_CURSO}.json`;
 
 function materialLivre(/** @type {string} */ id, /** @type {string} */ nome, /** @type {string} */ sha) {
   return {
@@ -95,9 +98,9 @@ function estadoLivreBase() {
 
 /**
  * Sobe o shim real com invoke fake; estudo e estado em memória mutáveis.
- * @param {{sufixo: string, estadoInicial: Record<string, any>, atividades?: Record<string, any>, existentes?: string[], cursos?: any[], extras?: Record<string, (args: any) => any>}} opcoes
+ * @param {{sufixo: string, estadoInicial: Record<string, any>, atividades?: Record<string, any>, existentes?: string[], cursos?: any[], extras?: Record<string, (args: any) => any>, conversas?: ConversasNativasFake}} opcoes
  */
-async function subirCasca({sufixo, estadoInicial, atividades = atividadesLivres(), existentes = [`${RAIZ_S1}/antigo1.pdf`, `${RAIZ_S1}/antigo2.pdf`], cursos = [{id: 'curso-b1', name: 'Básico', path: '/sintetico/b1'}], extras = {}}) {
+async function subirCasca({sufixo, estadoInicial, atividades = atividadesLivres(), existentes = [`${RAIZ_S1}/antigo1.pdf`, `${RAIZ_S1}/antigo2.pdf`], cursos = [{id: 'curso-b1', name: 'Básico', path: '/sintetico/b1'}], extras = {}, conversas = new ConversasNativasFake('/sintetico')}) {
   let estadoJson = JSON.stringify(estadoInicial);
   let configAtual = {courses: cursos};
   const estudio = new Map([['activities.json', JSON.stringify(atividades)]]);
@@ -114,6 +117,7 @@ async function subirCasca({sufixo, estadoInicial, atividades = atividadesLivres(
   globalThis.__TAURI_INTERNALS__ = {
     invoke: async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
       comandos.push([comando, args]);
+      if (conversas.atende(comando)) return conversas.invoke(comando, args);
       if (Object.prototype.hasOwnProperty.call(extras, comando)) return extras[comando](args);
       if (comando === 'casca_config') {
         return {dir: '/sintetico', platform: 'darwin', estadoJson, medir: false, pdf: null, livre: false,
@@ -300,7 +304,7 @@ function atividadesQuadroOpen() {
   const base = {version: 1, generation: 1, scopeRef: 'esc', createdAt: 1};
   return {
     items: [
-      {...base, id: 'act-fonte1', hash: HASH_PECA, conversationId: 'conversa-curso-r9', courseId: 'curso-b1',
+      {...base, id: 'act-fonte1', hash: HASH_PECA, conversationId: CONVERSA_CURSO, courseId: 'curso-b1',
         toolCallId: 'chamada-fonte', pieceCallId: 'chamada-fonte', spec: SPEC_PECA},
       {...base, id: 'act-velha', hash: 'hvelha', conversationId: 'free-session:s1', courseId: ID_LIVRE,
         toolCallId: 'call-velha', pieceCallId: 'call-velha', createdAt: 1},
@@ -316,9 +320,12 @@ function atividadesQuadroOpen() {
 }
 
 test('Livre: quadro-open-from-course persiste a matéria ao sair e refaz quadro/layout da Livre ao abrir', async () => {
+  const conversas = new ConversasNativasFake('/sintetico');
+  const sessaoCurso = conversas.plantar({id: UUID_CONVERSA_CURSO, courseId: 'curso-b1', started: 1});
+  assert.equal(sessaoCurso, CONVERSA_CURSO);
   const estadoInicial = {
     courseId: 'curso-b1', activeCourseId: 'curso-b1',
-    session: 'conversa-curso-r9', draft: 'rascunho do curso',
+    session: sessaoCurso, draft: 'rascunho do curso',
     study: {title: 'Estudo do curso', xopp: ''}, pdfs: [], pdfRotations: {},
     referenceVisible: true, chatWidth: 390, calcHeight: 220, pdfSplit: 0.5, ggbBase64: '',
     courseStates: {},
@@ -327,7 +334,7 @@ test('Livre: quadro-open-from-course persiste a matéria ao sair e refaz quadro/
       sessions: {
         s1: {
           nativePath: 'free-session:s1', engine: 'opencode',
-          linked: [{courseId: 'curso-b1', session: 'conversa-curso-r9'}],
+          linked: [{courseId: 'curso-b1', session: sessaoCurso}],
         },
       },
       workspaces: {
@@ -338,7 +345,7 @@ test('Livre: quadro-open-from-course persiste a matéria ao sair e refaz quadro/
   };
   const casca = await subirCasca({
     sufixo: 'quadro', estadoInicial, atividades: atividadesQuadroOpen(),
-    existentes: [`${RAIZ_S1}/antigo.pdf`],
+    existentes: [`${RAIZ_S1}/antigo.pdf`], conversas,
   });
   await casca.desk.init();
   const dados = await casca.desk.quadroOpenFromCourse('act-fonte1');
@@ -351,7 +358,7 @@ test('Livre: quadro-open-from-course persiste a matéria ao sair e refaz quadro/
   }, 'o persist depois de selectCopy (quadro-open-host.cjs:175) refaz o quadro com restoreFreeQuadro');
   const layout = salvo.free.sessions.s1;
   assert.equal(layout.quadroOpen, 'act-copia');
-  assert.deepEqual(layout.linked, [{courseId: 'curso-b1', session: 'conversa-curso-r9'}]);
+  assert.deepEqual(layout.linked, [{courseId: 'curso-b1', session: sessaoCurso}]);
   assert.equal(layout.nativePath, 'free-session:s1');
   assert.equal(layout.engine, 'opencode');
   assert.equal(layout.referenceVisible, true);
@@ -363,7 +370,7 @@ test('Livre: quadro-open-from-course persiste a matéria ao sair e refaz quadro/
   assert.ok(curso, 'o persist antes de sair da matéria (quadro-open-host.cjs:169) grava o estado dela');
   assert.equal(curso.draft, 'rascunho do curso');
   assert.deepEqual(curso.study, {title: 'Estudo do curso', xopp: ''});
-  assert.equal(curso.session, 'conversa-curso-r9');
+  assert.equal(curso.session, sessaoCurso);
 });
 
 test('Livre: persist adiado roda no fim da mutação e falha de gravação não derruba a operação', async () => {

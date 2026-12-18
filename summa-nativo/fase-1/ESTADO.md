@@ -5532,3 +5532,129 @@ Sobre entregue (aguardando OK) / OpenCode real (rodando) → A notificacoes (rod
   falha se os hashes não forem o do estado travado declarado; check na CI contra função de semente fora do módulo de estado travado (lista
   explícita); `[x]` novo cita o hash do estado.
 - Contagem mecânica por checkboxes (qualquer indentação) após esta mudança: **44 `[x]`, 15 `[~]`, 0 `[ ]`** (antes 48/11).
+
+### MERGE prova-oklab (Duet 23:25 BRT: aceito depois; não reverter) — 16/12 ~23:20
+- `41a9d71f` ff-only. CI `49936083287` verde x3. A suíte Mac deu janela 9/10 (`casca-livre` >30 s) com saída no Hd sob contenção; o mesmo
+  binário com `SUMMA_TESTE_SAIDA` no SSD deu 10/10 (`casca-livre` 6,4 s, load 4). A fatia não mexe no app. **Regra (Duet 23:25): merge que
+  sai da letra precisa do OK do Duet ANTES, não depois.**
+
+### Decisões do Duet 23:25 (registradas)
+- Suíte Mac no SSD aprovada: `.app` e `SUMMA_TESTE_SAIDA` numa pasta temporária do SSD apagada no fim (trap, também em falha), sem mudar
+  critério/tolerância; e a suíte passa a sair ≠0 se qualquer passo falhar (hoje sai 0 com ✗). Fatia pequena com teste de rc≠0.
+  Causa das falhas de janela em catalogo r1, prova-oklab e popover-r4: `desk.log`/saída no Hd disputado (~1 s por linha).
+- popover-r4 `b6df0efb`: OK final (condição ZEN_PROVA cumprida: 0× no release). 97 ESTILO de `display` com 0 CAIXA aceitos como
+  serialização do motor (como o checkbox do Plano); CAIXA/pintura diferente nesses pares no futuro = correção. Merge ≠ `[x]`.
+- `enriquecerB7` volta (lê o Caderno persistido; não é semente) — correção da orquestradora aceita.
+- Ordem das sementes: sem-semente-revisao → sem-semente-porte → trava do harness → recaptura parte 1. `semearPrevia` (sem guarda;
+  grava `previa-b7-1` no `activities.json` do usuário real) é prioridade alta.
+- Xournal com catálogo real parou em `Invalid credential` do `opencode-go` na cópia isolada; é do Lucas (Duet perguntou). Não trocar de
+  modelo nem copiar outro arquivo de credencial até ele responder.
+
+### `[x]` sob revisão de semente (Duet 23:25) — NÃO contam no total até a lista da sem-semente-porte
+O porte ainda tem `semearPrevia` (sem guarda), `semearNotas`, `semearStats` e `garantirLivroSemeado` (sob `tutorFake`/`medir`, ligados nas
+provas). Itens `[x]` cuja evidência pode ter passado por elas: **Estatísticas de estudo** (`semearStats`), **Atividades e peças / cards**
+(`semearPrevia`), **Leitor real da casca (B.2)** (`semearNotas`/`garantirLivroSemeado`). Quando a lista vier: os que dependem voltam a
+`[~]`; os limpos voltam a contar citando o hash do estado.
+- Contagem: **41 `[x]` contados + 3 `[x]` sob revisão de semente, 15 `[~]`, 0 `[ ]`** (mecânica por checkbox: 44/15).
+
+## PASSAGEM — 17/12/2026 06:25 BRT (orquestradora 5; Duet 03:25, 04:25, 05:21)
+
+### Mesclados nesta rodada (ff-only, CI 3 SO no sha exato + suíte Mac; merge ≠ `[x]`)
+- popover-r4 `99c9c92f`; sem-semente-revisao `bd40613b` (CI 49962542320); sem-semente-porte `9f00a094` (CI 49973675240).
+- plano-pdfs-autorizados `2eb2c9dc` (CI 49994216554; suíte `orq5/suite-plano-pdfs-autorizados.log`).
+- estado-travado `4560cd2b` (CI 50012342001; suíte `orq5/suite-estado-travado-4560cd2b.log`): `CAMPOS_DE_BOOT = ['studyStats.meta.frozen']`
+  (fora do declarado × disco, comparado fiel × porte em `metadadoDoPar`), preset `plano-congelado` com `page: 0`. A 1ª CI (`5db95de1`, run
+  50009766198) caiu no Windows porque o teste usava `find`; corrigido para busca em node.
+- janela-fluxos `573b4532` (CI 50017134688; suíte `orq5/suite-janela-fluxos-573b4532.log`, test:janela 16/16): os 6 fluxos do verify:flow.
+
+### Consequência registrada (Duet 05:21)
+- **Pares capturados na fase-1 são recusados até a boot-sem-regravar entrar**: o porte regrava `review-schedule.json`/`study-stats.json` no
+  boot (refState/errorKind/version/prompts) e não grava `meta.frozen` como a fiel. Comportamento certo do estado travado.
+- Prova real (`orq5/par-checkbox-real-8148692b.log`, estado-travado + boot-sem-regravar): 3 hashes `1b5ce580…` iguais, valido=true; o
+  comparador gerou 205 falhas, quase todas do Caderno vazio no porte (achado abaixo).
+
+### Achados
+- **Caderno vazio no porte** (revisao-vazia-porte `698ea1b9`): a boot-sem-regravar emitia o ciclo `show` síncrono antes do renderer
+  publicar `__summaB7`; `obterEstudoB7()` cacheava núcleos vazios e o erro era engolido. Correção (adiar para `DOMContentLoaded`) entrou na
+  própria boot-sem-regravar (`49971fd9`) com teste que falha antes. O mesmo `maxItems` aparece no log de outros testes npm.
+- **Barra de título escura no tema claro do porte** (`barra_titulo.rs:72,77-79,155-201`; fiel `title-bar-host.cjs:21-22,33-34` devolve `{}`
+  no darwin): diferença de paridade não aceita (Duet 05:21). Correção em `t3/barra-titulo-fiel` `d7396ded`; falta o par nos dois temas.
+- **Por que a suíte não pegou a regravação**: a conferência de dados reais só faz md5 da pasta real do Lucas, que o app isolado não toca.
+  O caso `boot-sem-regravar` do test:janela sobre `montarEstadoTravado` está em `t3/suite-boot-bytes` (a proposta antiga com semente inline
+  foi recusada).
+- **Contenção do HD**: a fiel 1.5.3 lida do HD externo caía antes de anunciar o CDP; a referência fica copiada no SSD em
+  `~/Library/Caches/summa-nativo/ref153` (marca `.copia-completa`), via `SUMMA153_REF_DESK`. Capturas usam `--bundles app` (sem dmg).
+- **node_modules por symlink** (Duet 03:25, `orq3/regras-comuns.md`): worktree nova liga `node_modules` ao da fase-1; nunca npm install.
+
+### `[~]` com dono (sem mudança de contagem)
+- Loja da conversa principal: unidades 1, 3, 4 feitas (`t3/loja-principal-fiel`, `t3/turnos-conversa-fiel`, `t3/turno-sidecar-fiel`); faltam a
+  unidade 2 (índice `tutor-sessoes.json` → estado) e a 5; entrega da principal no `.turn` em `t3/turno-entrega-principal`.
+- mcp-tinta/descritor: nenhum vira `[x]` antes da `descritor-lateral-fiel` mesclar (Duet 03:25); lacuna 5 do mcp-tinta segue com ele.
+- `free.workspaces`: `[~]`, dono a cadeia de estado (restauro-sessao-fiel).
+- Layout pós-restauro: `[~]`, dono restauro-layout-fiel.
+- Guarda de sementes: lacunas heurísticas e o pulo da comparação com a fase-1 em checkout raso da CI ficam como lacuna registrada.
+- test:janela: posições calibradas nesta máquina são risco; `t3/janela-gestos-rects` troca por rects dos elementos. Falha por posição conta
+  como falha (regra de 2 seguidas).
+- GeoGebra: `t3/ggb-cache-fiel` → `ggb-snapshot-origem` → `ggb-captura-epoca` → `ggb-restauro-serial` → `ggb-quadro-dividir` →
+  `ggb-quadro-livre` (cadeia sobre restauro-sessao-fiel).
+- Tutor: `t3/tutor-falhas-classes` → `tutor-falhas-catalogo` → `tutor-compactacao-catalogo` → `tutor-compactacao-erros` (sobre janela-fluxos).
+- Recaptura sem semente dos itens que voltaram a `[~]` em 16/12 20:37: roteiros em `t3/recaptura-roteiros` (sobre sementes-relogio); a
+  orquestradora roda um por vez depois da cadeia de sementes.
+
+### Fila de merge (Duet 05:21)
+boot-sem-regravar (OK do Duet antes; par do Plano em curso) → cadeia de sementes (guarda-sementes-ci → sementes-modulo → divida-sementes-e →
+sementes-relogio → recaptura-roteiros) → pasta-por-conversa e o resto da cadeia mcp-tinta → GeoGebra → tutor. Uma suíte Mac sempre rodando
+quando o disco estiver livre de capturas. Xournal/chave do OpenCode Go: aguarda o Lucas.
+
+## DISCO — 17/12/2026 07:55 BRT (orquestradora 5; Duet 07:22 item 5)
+
+- `df -k /`: **24027172 KiB livres**; guarda do build (`scripts/build-macos-assinado.sh`) exige
+  >= 24414063 KiB (25 GB). Suíte do Mac em `t3/suite-boot-bytes` `ac753e92` falhou só por isso
+  (`orq5/suite-suite-boot-bytes-ac753e92.log`: `erro: disco com 24041068 KiB livres`, `bundle=1 copia=1 janela=nao-rodou`).
+- Limpezas permitidas já feitas: `~/Library/Caches/summa-nativo/target-tauri` inteiro (debug e release, pela trava), `iso-*` com mais de
+  60 min, `target-check-win`, diretórios temporários de testes nossos em `$TMPDIR` com mais de 60 min. O que resta em `/` e é nosso é
+  pequeno (`ref153` 569 MB é a referência fiel em uso; provas `*-prova` ~300 MB).
+- Sem suíte do Mac até haver >= 25 GB: fila de merge parada (suite-boot-bytes, cadeia de sementes depois de fixtures-windows).
+  Subagentes seguem (piso 15 GB). Pedido ao Duet: tmutil com o Lucas.
+- `t3/limpeza-temp` `edea04be` evita o vazamento de `iso-*`/`$TMPDIR` (aguarda OK do Duet por tocar isolamento).
+
+## DISCO E MERGE — 17/12/2026 (orquestradora 5; Duet 08:28 e 09:19)
+
+- tmutil (Lucas, ~08:28, `thinlocalsnapshots / 20000000000 4`): `df -k /` antes **24043720 KiB**, depois **45460136 KiB**; agora ~48436000 KiB.
+  Fila de merge retomada (>= 25 GB).
+- Tela antes da suíte (só leitura): `caffeinate` pid 31105, `PreventUserIdleDisplaySleep 1`, `UserIsActive 0`; travamento de tela não
+  determinável sem mexer em energia (Lucas: só reduz o brilho).
+- MERGE `t3/fixtures-windows` `ef8fe2f8` (ff-only): CI 50050800228 verde nos 3 OS nesse sha; suíte do Mac OK
+  (`orq5/suite-fixtures-windows-ef8fe2f8.log`, 18 casos de janela, `### SUITE OK`, FIM df 48422528). Merge ≠ `[x]`.
+- Donos dos `[~]` (Duet 08:22/09:19): passividade2/B7a → `estado-pos-gesto` (recaptura dos dois temas); lacunas do tutor-ocupado-recusa
+  (`err.model.uncertain`, retryLastTurn, classificação HTTP do side chat) → `tutor-compactacao-final`; Xournal → `xournal-captura-fiel`
+  (preparar-fiel-cdp no ref153 real, rebuild, par Plano nos dois temas).
+- Prova Xournal com catálogo real: parada. `auth.json` com stat inalterado (2316 bytes, mtime 12/09/2026 13:13:37); reportado ao Duet.
+- Próximo na fila: cadeia de sementes (divida-sementes-e → sementes-relogio → recaptura-roteiros → fixtures-ci-estado → projecao-ampla →
+  projecao-legado → estado-pos-gesto), uma por merge; depois boot-batimento-caso (aguarda OK do Duet).
+
+## MERGES E REGISTROS — 17/12/2026 15:05 BRT (orquestradora 5; Duet 12:22–15:00)
+
+- MERGE Lote A (ff `a03c3d41`, CI 50093258460, suíte OK): plano-residuos `352e2797`, estado-windows-atomico `62fdcab8`+`cd48c818`,
+  pre-linha-sessao `e76e5bb1`. MERGE dois-monitores-mac-fiel `690d0ac3` (topo `0037fc23`, CI 50100390005, suíte OK).
+- MERGE Lote X (ff `9761c24c`, CI 50114588879 verde nos 3 OS, suíte do Mac OK no sha, md5 dos reais inalterado):
+  xournal-disponivel-fiel `8dc2a33a`, xournal-captura-fiel `b6e08dc6` + correções Windows `ca86a25e` (bit de execução no teste)
+  e `6d5a7d70` (helper não é reescrito a cada montagem; `scripts/preparar-fiel-cdp.mjs:119`). Merge ≠ `[x]`.
+- `[x]` B9#2 no macOS com escalas mistas (Duet 12:22): prova física em `tauri/RESULTADO-DOIS-MONITORES-MAC.md` e
+  `tauri/provas-dois-monitores/antes|depois` (porte antes nascia em -900,-132; depois -1800,-265 igual à 1.5.3).
+- Aposentadas (branches mantidas, nada apagado):
+  - `t3/tutor-opencode-real` `b9d9ad13` e `t3/tutor-study-stats` `7599e0f3` — ver `orq5/revisao-pilha-tutor.md` (Duet 14:20).
+  - `t3/pdf-boot-course-library` `646f8c77` — árvore idêntica a `e14c5025` (PR #25), já ancestral (Duet 15:00).
+  - `t3/estado-travado-p2` `381f5248` — aposenta quando `t3/estado-travado-p3-resync` entrar (Duet 15:00).
+- `[~]` com dono:
+  - `activities.json` (loja própria do porte onde a 1.5.3 não tem) → `atividades-loja-fiel` (correção da semente em curso, Duet 15:00 item 4).
+  - `estudo/tutor-sessoes.json` → `conversa-loja-fiel` (cadeia B).
+  - Entrega incerta só em memória (não persiste entre aberturas) → cadeia B (`conversa-descritor`); nenhum item do tutor que dependa
+    dela vira `[x]` antes (Duet 14:22).
+  - Lacunas da `line-height-normal-fiel` (CSS inline em `.mjs`, `em`/`pt`/`calc`, herança via JS, `#tutor-state`) → dono
+    `line-height-lacunas` (Duet 15:00 item 7). Depois do merge dela: recaptura de todos os pares no claro + diff estrutural; `[x]`
+    que ganhar CAIXA/ALINHAMENTO volta a `[~]`; nenhum `[x]` novo antes dessa varredura.
+- Diferenças técnicas sem efeito visual (Duet 13:24): `allowSender` e o `console.warn` do side chat.
+- Diferença de motor aceita: serialização de `color-mix`/oklab no estilo resolvido (WebKit × Chromium), mesma cor.
+- Regra 14:23 (Lucas via Duet): a cadeia principal do tutor (17 fatias) entra em 4 merges ff, um por bloco de
+  `orq5/revisao-pilha-tutor.md`, com CI 3 OS + suíte no topo exato e só fatias já aprovadas individualmente (Duet 15:00 item 3).

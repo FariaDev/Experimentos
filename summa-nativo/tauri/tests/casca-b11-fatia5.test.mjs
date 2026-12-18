@@ -13,6 +13,7 @@ import {
   criarLateral, escopoConfere, podeEnviarLateral, contextoMudou,
   statusRecuperadoLateral, textoVisivelLateral, refsLimpasLateral, CONTEXT_START, CONTEXT_END_MARKER,
 } from '../casca-real/sidechat-shim.mjs';
+import {parseMessage} from '../casca-real/src/i18n.mjs';
 import {
   criarPassividade, diaCivilLocal, limparDispensacoes, limitePassividade, registrarDispensacao,
 } from '../casca-real/passividade-shim.mjs';
@@ -159,11 +160,24 @@ function montarLateral(cenario = {}) {
       arquivos.set(String(args.nome), String(args.texto));
       return null;
     }
+    if (comando === 'casca_conversa_ler') return arquivos.get(`conversations/${args.nome}`) ?? null;
+    if (comando === 'casca_conversa_gravar') {
+      arquivos.set(`conversations/${args.nome}`, String(args.texto));
+      return `/tmp/casca/conversations/${args.nome}`;
+    }
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca/runtime/opencode-workspaces/${args.id}`;
     return null;
   };
   const tutorHttp = async (metodo, rota, corpo) => {
     http.push({metodo, rota, corpo});
-    if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {}};
+    if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: corpo?.id || 'ses_side_1'}}};
+    if (metodo === 'GET' && rota === '/api/model') {
+      return {status: 200, payload: {data: [
+        {id: 'fake-1', providerID: 'opencode', name: 'Fake 1', capabilities: {input: ['text']}, variants: [], cost: [{input: 0, output: 0}], limit: {context: 200000}},
+        {id: 'free-modelo', providerID: 'opencode', name: 'Free', capabilities: {input: ['text']}, variants: [], cost: [{input: 0, output: 0}], limit: {context: 200000}},
+      ]}};
+    }
+    if (metodo === 'POST' && rota.endsWith('/model')) return {status: 204, payload: null};
     if (metodo === 'GET' && rota.includes('/message')) return {status: 200, payload: {data: []}};
     if (metodo === 'POST' && rota.endsWith('/prompt')) {
       if (cenario.erroPrompt) throw Error('fake fora do ar');
@@ -251,6 +265,16 @@ test('fatias 5: abrir copia o contexto uma vez e o turno não toca a principal',
   assert.equal(liquidados[0].engine, 'opencode');
 });
 
+test('fatias 5: MCP falho no lateral emite desk_warn OPENCODE_MCP_FAILED uma vez, como o adaptador fiel', async () => {
+  const ambiente = montarLateral();
+  const aberta = await ambiente.lateral.metodos.sidechatOpen({});
+  await ambiente.lateral.metodos.sidechatPrompt({id: aberta.id, text: 'oi com mcp falho'});
+  const avisos = ambiente.eventosLateral.filter((c) => c.event?.type === 'desk_warn' && c.event?.code === 'OPENCODE_MCP_FAILED');
+  assert.equal(avisos.length, 1, 'abrir o canal com MCP falho avisa uma vez; envio com MCP já indisponível não repete');
+  assert.equal(avisos[0].id, aberta.id);
+  assert.equal(parseMessage(String(avisos[0].event.message || ''))?.key, 'opencode.mcp.failed');
+});
+
 test('fatias 5: o segundo envio não repete o contexto; renovar repete uma vez', async () => {
   const ambiente = montarLateral();
   const aberta = await ambiente.lateral.metodos.sidechatOpen({refs: []});
@@ -272,7 +296,14 @@ test('fatias 5: escopo errado, ocupado, recusado e incerto nomeiam o destino', a
   const ambiente = montarLateral();
   const aberta = await ambiente.lateral.metodos.sidechatOpen({refs: []});
   ambiente.trocarPrincipal('tutor/ses_local_2');
-  await assert.rejects(() => ambiente.lateral.metodos.sidechatRead({id: aberta.id}), /não pertence à sessão atual/);
+  await assert.rejects(
+    () => ambiente.lateral.metodos.sidechatRead({id: aberta.id}),
+    (/** @type {any} */ erro) => {
+      /* Fiel `sidechat-manager.cjs:149` + `pt-BR.json:1047`: uiMsg('err.sidechat.wrongSession'). */
+      assert.deepEqual(parseMessage(erro.message), {key: 'err.sidechat.wrongSession', args: {}});
+      return true;
+    },
+  );
   ambiente.trocarPrincipal('tutor/ses_local_1');
 
   /* turno ocupado: o segundo envio recusa sem fila */
@@ -280,7 +311,8 @@ test('fatias 5: escopo errado, ocupado, recusado e incerto nomeiam o destino', a
   const ocupado = await ambiente.lateral.metodos.sidechatPrompt({id: aberta.id, text: 'segundo'});
   assert.equal(ocupado.sent, false);
   assert.equal(ocupado.retryable, true);
-  assert.match(ocupado.error, /turno atual/);
+  /* Fiel `sidechat-manager.cjs:585` + `pt-BR.json:1046`: uiMsg('err.sidechat.waitTurn'). */
+  assert.deepEqual(parseMessage(ocupado.error), {key: 'err.sidechat.waitTurn', args: {}});
   ambiente.turnoCompleto('ses_side_1', 'resposta');
 
   /* referência fora da biblioteca recusa a abertura */
@@ -296,7 +328,8 @@ test('fatias 5: HTTP 400 tira a bolha; exceção vira incerto que trava o próxi
   const envioRec = await recusado.lateral.metodos.sidechatPrompt({id: abertaRec.id, text: 'vai falhar'});
   assert.equal(envioRec.sent, false);
   assert.equal(envioRec.retryable, true);
-  assert.match(envioRec.error, /HTTP 400/);
+  assert.equal(envioRec.uncertain, false);
+  assert.deepEqual(parseMessage(envioRec.error), {key: 'err.opencode.refused', args: {action: 'opencode.action.prompt'}});
   const lidaRec = await recusado.lateral.metodos.sidechatRead({id: abertaRec.id});
   assert.equal(lidaRec.messages.length, 0, 'a bolha recusada sai da coluna');
   assert.equal(lidaRec.delivery.status, 'refused');
@@ -309,10 +342,11 @@ test('fatias 5: HTTP 400 tira a bolha; exceção vira incerto que trava o próxi
   assert.equal(lidaInc.uncertain, true);
   const proximo = await incerto.lateral.metodos.sidechatPrompt({id: abertaInc.id, text: 'de novo'});
   assert.equal(proximo.appended, false);
-  assert.match(proximo.error, /incerta/);
+  /* Fiel `sidechat-manager.cjs:559` + `pt-BR.json:1045`: uiMsg('err.sidechat.uncertain'). */
+  assert.deepEqual(parseMessage(proximo.error), {key: 'err.sidechat.uncertain', args: {}});
 });
 
-test('fatias 5: rascunho tem teto, modelo do lateral vale no envio, abortar só interrompe o lateral', async () => {
+test('fatias 5: rascunho tem teto, modelo do lateral vai por /model, abortar só interrompe o lateral', async () => {
   const ambiente = montarLateral();
   const aberta = await ambiente.lateral.metodos.sidechatOpen({refs: []});
   await ambiente.lateral.metodos.sidechatSave({id: aberta.id, draft: 'x'.repeat(150000)});
@@ -322,9 +356,15 @@ test('fatias 5: rascunho tem teto, modelo do lateral vale no envio, abortar só 
     id: aberta.id, model: {provider: 'opencode', id: 'free-modelo'},
   });
   assert.equal(comModelo.model, 'opencode/free-modelo');
+  /* A troca do lateral vai por POST /api/session/<ses>/model na 1.5.3
+     (opencode-adapter-controls.mts:178-181), não no corpo do prompt. */
+  const trocaModelo = ambiente.http.filter((c) => c.metodo === 'POST' && c.rota === '/api/session/ses_side_1/model').at(-1);
+  assert.ok(trocaModelo, 'modelo do lateral aplicado por POST /model (opencode-adapter-controls.mts:178-181)');
+  assert.deepEqual(trocaModelo.corpo, {model: {providerID: 'opencode', id: 'free-modelo'}});
   await ambiente.lateral.metodos.sidechatPrompt({id: aberta.id, text: 'com modelo'});
   const corpo = ambiente.http.filter((c) => c.rota.endsWith('/prompt')).at(-1)?.corpo;
-  assert.equal(corpo.model, 'opencode/free-modelo');
+  /* O corpo do /prompt não leva `model` (opencode-adapter.cjs:396). */
+  assert.equal(Object.hasOwn(corpo, 'model'), false, 'prompt do lateral sem model no corpo (opencode-adapter.cjs:396)');
 
   const aborto = await ambiente.lateral.metodos.sidechatAbort({id: aberta.id});
   assert.equal(aborto.aborted, true);
