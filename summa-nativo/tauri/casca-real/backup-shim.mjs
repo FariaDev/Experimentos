@@ -308,6 +308,9 @@ export function criarBackupShim(deps) {
         cancel: t('common.cancel'),
       });
       if (!confirmado) return {cancelled: true, applied: false};
+      /* Um turno pode abrir com o diálogo na tela: a fiel confere o ocioso
+         depois da confirmação (`study-backup-host.cjs:42` → `guarded`, `:14`). */
+      assertOidioso();
       const materiais = ['keep', 'remap', 'auto'].includes(opcoes?.materials)
         ? opcoes.materials
         : (opcoes?.remapMaterials === true ? 'remap' : 'auto');

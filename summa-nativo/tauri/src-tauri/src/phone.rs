@@ -135,7 +135,7 @@ impl InternoPhone {
                     "size": m.size, "version": m.version, "mask": m.mask, "rows": m.rows,
                 })),
                 Err(erro) => {
-                    eprintln!("[phone] QR code do endereço não foi gerado: {erro}");
+                    diag!("[phone] QR code do endereço não foi gerado: {erro}");
                     None
                 }
             }
@@ -276,7 +276,7 @@ impl PhoneEstado {
         let listener = match TcpListener::bind((alvo.address.as_str(), 0)) {
             Ok(listener) => listener,
             Err(erro) => {
-                eprintln!(
+                diag!(
                     "[phone] não deu para escutar em {} (porta livre): {erro}",
                     alvo.address
                 );
@@ -393,14 +393,14 @@ impl PhoneEstado {
         let look = match pagina::phone_look_css(&tema, &acento) {
             Ok(css) => css,
             Err(erro) => {
-                eprintln!("[phone] look da página do celular falhou ({erro}); servida sem o look");
+                diag!("[phone] look da página do celular falhou ({erro}); servida sem o look");
                 String::new()
             }
         };
         let cast = match pagina::phone_cast_css() {
             Ok(css) => css,
             Err(erro) => {
-                eprintln!("[phone] layout da página do celular falhou ({erro}); servida sem o cast");
+                diag!("[phone] layout da página do celular falhou ({erro}); servida sem o cast");
                 String::new()
             }
         };
@@ -714,7 +714,7 @@ fn atender_upload(estado: &PhoneEstado, stream: &mut TcpStream, pedido: PedidoHt
         Some(tipo) if !transbordou => match imagem::clean_foto(&guardado, tipo) {
             Ok(limpo) => Some(limpo),
             Err(erro) => {
-                eprintln!("[phone] foto recusada (imagem malformada): {erro}");
+                diag!("[phone] foto recusada (imagem malformada): {erro}");
                 None
             }
         },
