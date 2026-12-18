@@ -376,8 +376,8 @@ test('chat-events/chat-turn: todos os horários do chat principal seguem o reló
   entre(real.logFinal?.endedAt, {antes, depois}, 'chat-turn.mjs:385 finishLog(Date.now())');
   assert.ok(real.segsAntesSettle.some((s) => s.endedAt > 0 && s.endedAt >= antes && s.endedAt <= depois),
     `chat-turn.mjs:348 closeSegment(Date.now()) sem prova precisa cair na faixa real; recebido ${JSON.stringify(real.segsAntesSettle)}`);
-  assert.notEqual(real.textoFaixa.includes(real.faixaDuracao) && real.textoFaixa.trim().endsWith(real.faixaDuracao), true,
-    `chat-turn.mjs:335 paintLive usou a hora real (${JSON.stringify(real.textoFaixa)})`);
+  assert.ok(!real.textoFaixa.trim().endsWith(`· ${real.faixaDuracao}`),
+    `chat-turn.mjs:335 paintLive sem prova precisa usar a hora real (${JSON.stringify(real.textoFaixa)})`);
 
   const ctx = await ativarRelogioDeProva(INSTANTE_CONGELADO_MS, 'chat-eventos');
   try {
@@ -393,7 +393,7 @@ test('chat-events/chat-turn: todos os horários do chat principal seguem o reló
     assert.equal(congelado.logFinal?.endedAt, INSTANTE_CONGELADO_MS, 'chat-turn.mjs:385 finishLog(Date.now())');
     assert.ok(congelado.segsAntesSettle.some((s) => s.endedAt === INSTANTE_CONGELADO_MS),
       `chat-turn.mjs:348 closeSegment(Date.now()) no instante congelado; recebido ${JSON.stringify(congelado.segsAntesSettle)}`);
-    assert.ok(congelado.textoFaixa.trim().endsWith(congelado.faixaDuracao),
+    assert.ok(congelado.textoFaixa.trim().endsWith(`· ${congelado.faixaDuracao}`),
       `chat-turn.mjs:335 paintLive com log antigo deve mostrar duração congelada (${JSON.stringify(congelado.textoFaixa)})`);
   } finally {
     ctx.restaurar();
