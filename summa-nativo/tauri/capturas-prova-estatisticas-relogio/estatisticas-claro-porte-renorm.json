@@ -24,7 +24,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -50,7 +54,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -76,7 +84,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -102,14 +114,20 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)",
       "tag": "div",
       "texto": "",
-      "attrs": {},
+      "attrs": {
+        "id": "course-menu"
+      },
       "rect": [
         12,
         8,
@@ -128,7 +146,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -156,19 +178,25 @@
         "display": "inline-flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
       "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1)>span:nth-of-type(1)",
       "tag": "span",
       "texto": "Estudo (B.1)",
-      "attrs": {},
+      "attrs": {
+        "id": "course-menu-label"
+      },
       "rect": [
         21,
         14,
         68,
-        15
+        16
       ],
       "estilo": {
         "color": "rgb(14, 14, 14)",
@@ -182,7 +210,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -208,7 +240,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -234,7 +270,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -242,6 +282,7 @@
       "tag": "div",
       "texto": "",
       "attrs": {
+        "id": "course-tabs",
         "role": "tablist",
         "aria-label": "Matérias"
       },
@@ -263,7 +304,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -291,7 +336,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -299,6 +348,7 @@
       "tag": "button",
       "texto": "+",
       "attrs": {
+        "id": "new-tab",
         "aria-label": "Nova matéria (abre as Configurações)",
         "title": "Nova matéria (abre as Configurações)"
       },
@@ -320,7 +370,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -346,7 +400,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -354,9 +412,10 @@
       "tag": "button",
       "texto": "Caderno",
       "attrs": {
+        "id": "review-tab",
         "role": "tab",
-        "aria-label": "Abrir o Caderno de revisão — 1 item",
-        "title": "Abrir o Caderno de revisão — 1 item"
+        "aria-label": "Abrir o Caderno de revisão — 2 itens",
+        "title": "Abrir o Caderno de revisão — 2 itens"
       },
       "rect": [
         228,
@@ -376,14 +435,20 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(4)>span:nth-of-type(1)",
       "tag": "span",
-      "texto": "1",
-      "attrs": {},
+      "texto": "2",
+      "attrs": {
+        "id": "review-count"
+      },
       "rect": [
         298,
         14,
@@ -402,7 +467,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -431,7 +500,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -457,7 +530,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -483,7 +560,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -509,7 +590,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -519,9 +604,9 @@
       "attrs": {},
       "rect": [
         363,
-        12,
+        11,
         63,
-        18
+        19
       ],
       "estilo": {
         "color": "rgb(82, 82, 82)",
@@ -535,7 +620,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -543,6 +632,7 @@
       "tag": "button",
       "texto": "",
       "attrs": {
+        "id": "livros-tab",
         "role": "tab"
       },
       "rect": [
@@ -563,7 +653,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -589,7 +683,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -615,7 +713,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -625,9 +727,9 @@
       "attrs": {},
       "rect": [
         474,
-        12,
+        11,
         37,
-        18
+        19
       ],
       "estilo": {
         "color": "rgb(82, 82, 82)",
@@ -641,14 +743,20 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(3)",
       "tag": "div",
       "texto": "",
-      "attrs": {},
+      "attrs": {
+        "id": "study-plan-menu"
+      },
       "rect": [
         527,
         0,
@@ -667,7 +775,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -693,7 +805,11 @@
         "display": "grid",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -719,7 +835,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -745,7 +865,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -771,7 +895,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -797,7 +925,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -807,9 +939,9 @@
       "attrs": {},
       "rect": [
         561,
-        13,
+        12,
         36,
-        18
+        19
       ],
       "estilo": {
         "color": "rgb(82, 82, 82)",
@@ -823,7 +955,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -833,9 +969,9 @@
       "attrs": {},
       "rect": [
         596,
-        13,
+        12,
         201,
-        18
+        19
       ],
       "estilo": {
         "color": "rgb(100, 100, 100)",
@@ -849,7 +985,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -875,14 +1015,20 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>header:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)",
       "tag": "div",
       "texto": "",
-      "attrs": {},
+      "attrs": {
+        "id": "study-menu"
+      },
       "rect": [
         820,
         8,
@@ -901,7 +1047,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -927,7 +1077,11 @@
         "display": "inline-flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -935,6 +1089,7 @@
       "tag": "button",
       "texto": "",
       "attrs": {
+        "id": "palette-field",
         "aria-label": "Buscar ações",
         "title": "Buscar uma ação pelo nome"
       },
@@ -956,7 +1111,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -982,7 +1141,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -1008,7 +1171,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -1034,7 +1201,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -1046,7 +1217,7 @@
         919,
         14,
         87,
-        15
+        16
       ],
       "estilo": {
         "color": "rgb(82, 82, 82)",
@@ -1060,19 +1231,25 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>header:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(2)>kbd:nth-of-type(1)",
       "tag": "kbd",
       "texto": "⌘K",
-      "attrs": {},
+      "attrs": {
+        "id": "palette-field-kbd"
+      },
       "rect": [
         1015,
         12,
         31,
-        19
+        20
       ],
       "estilo": {
         "color": "rgb(100, 100, 100)",
@@ -1086,14 +1263,20 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
       "caminho": "body>header:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)",
       "tag": "div",
       "texto": "",
-      "attrs": {},
+      "attrs": {
+        "id": "settings-menu"
+      },
       "rect": [
         1060,
         8,
@@ -1112,7 +1295,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -1120,6 +1307,7 @@
       "tag": "button",
       "texto": "",
       "attrs": {
+        "id": "settings-trigger",
         "aria-label": "Configurações",
         "title": "Configurações"
       },
@@ -1141,7 +1329,11 @@
         "display": "inline-flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -1167,7 +1359,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -1193,7 +1389,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -1219,7 +1419,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -1245,7 +1449,11 @@
         "display": "grid",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -1253,6 +1461,7 @@
       "tag": "section",
       "texto": "",
       "attrs": {
+        "id": "references",
         "aria-label": "Referências de estudo"
       },
       "rect": [
@@ -1273,14 +1482,20 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(3)",
       "tag": "div",
       "texto": "",
-      "attrs": {},
+      "attrs": {
+        "id": "review-bar"
+      },
       "rect": [
         0,
         44,
@@ -1299,7 +1514,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -1325,7 +1544,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -1351,7 +1574,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -1377,13 +1604,17 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(3)>div:nth-of-type(1)>span:nth-of-type(2)",
       "tag": "span",
-      "texto": "1 para hoje · 4 no Caderno",
+      "texto": "2 para hoje · 4 no Caderno",
       "attrs": {},
       "rect": [
         12,
@@ -1403,7 +1634,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -1429,7 +1664,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -1455,19 +1694,23 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
       "caminho": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(3)>div:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1)>span:nth-of-type(1)",
       "tag": "span",
-      "texto": "1",
+      "texto": "2",
       "attrs": {},
       "rect": [
         550,
-        57,
+        56,
         17,
-        15
+        16
       ],
       "estilo": {
         "color": "rgb(82, 82, 82)",
@@ -1481,7 +1724,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -1507,7 +1754,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -1517,9 +1768,9 @@
       "attrs": {},
       "rect": [
         628,
-        57,
+        56,
         17,
-        15
+        16
       ],
       "estilo": {
         "color": "rgb(82, 82, 82)",
@@ -1533,7 +1784,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -1562,14 +1817,20 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
       "caminho": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)",
       "tag": "div",
       "texto": "",
-      "attrs": {},
+      "attrs": {
+        "id": "review-view"
+      },
       "rect": [
         0,
         84,
@@ -1588,7 +1849,11 @@
         "display": "grid",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -1596,6 +1861,7 @@
       "tag": "section",
       "texto": "",
       "attrs": {
+        "id": "review-today",
         "aria-label": "Revisar hoje"
       },
       "rect": [
@@ -1616,7 +1882,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -1642,7 +1912,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -1654,7 +1928,7 @@
         32,
         109,
         52,
-        15
+        16
       ],
       "estilo": {
         "color": "rgb(82, 82, 82)",
@@ -1668,13 +1942,17 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>section:nth-of-type(1)>div:nth-of-type(1)>span:nth-of-type(2)",
       "tag": "span",
-      "texto": "1 de 1",
+      "texto": "1 de 2",
       "attrs": {},
       "rect": [
         96,
@@ -1694,7 +1972,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -1702,7 +1984,7 @@
       "tag": "progress",
       "texto": "",
       "attrs": {
-        "aria-label": "1 de 1"
+        "aria-label": "1 de 2"
       },
       "rect": [
         145,
@@ -1722,7 +2004,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -1748,7 +2034,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -1774,7 +2064,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -1800,7 +2094,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -1829,7 +2127,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -1858,7 +2160,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -1887,7 +2193,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -1916,7 +2226,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -1944,7 +2258,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -1970,7 +2288,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -1996,7 +2318,11 @@
         "display": "grid",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2024,7 +2350,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -2034,7 +2364,7 @@
       "attrs": {},
       "rect": [
         49,
-        372,
+        371,
         29,
         17
       ],
@@ -2050,7 +2380,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2060,9 +2394,9 @@
       "attrs": {},
       "rect": [
         49,
-        391,
+        390,
         74,
-        15
+        16
       ],
       "estilo": {
         "color": "rgb(100, 100, 100)",
@@ -2076,7 +2410,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2104,7 +2442,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -2114,7 +2456,7 @@
       "attrs": {},
       "rect": [
         255,
-        372,
+        371,
         35,
         17
       ],
@@ -2130,7 +2472,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2140,9 +2486,9 @@
       "attrs": {},
       "rect": [
         255,
-        391,
+        390,
         74,
-        15
+        16
       ],
       "estilo": {
         "color": "rgb(100, 100, 100)",
@@ -2156,7 +2502,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2184,7 +2534,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -2194,7 +2548,7 @@
       "attrs": {},
       "rect": [
         49,
-        436,
+        435,
         27,
         17
       ],
@@ -2210,7 +2564,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2220,9 +2578,9 @@
       "attrs": {},
       "rect": [
         49,
-        455,
+        454,
         82,
-        15
+        16
       ],
       "estilo": {
         "color": "rgb(100, 100, 100)",
@@ -2236,7 +2594,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2264,7 +2626,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -2274,7 +2640,7 @@
       "attrs": {},
       "rect": [
         255,
-        436,
+        435,
         28,
         17
       ],
@@ -2290,7 +2656,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2300,9 +2670,9 @@
       "attrs": {},
       "rect": [
         255,
-        455,
+        454,
         82,
-        15
+        16
       ],
       "estilo": {
         "color": "rgb(100, 100, 100)",
@@ -2316,7 +2686,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2324,6 +2698,7 @@
       "tag": "aside",
       "texto": "",
       "attrs": {
+        "id": "review-list",
         "aria-label": "Todos os itens"
       },
       "rect": [
@@ -2344,7 +2719,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2370,7 +2749,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2396,7 +2779,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2422,7 +2809,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2434,7 +2825,7 @@
         469,
         124,
         240,
-        268
+        252
       ],
       "estilo": {
         "color": "rgb(22, 22, 22)",
@@ -2448,7 +2839,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2460,7 +2855,7 @@
         469,
         132,
         240,
-        67
+        102
       ],
       "estilo": {
         "color": "rgb(22, 22, 22)",
@@ -2474,7 +2869,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2500,7 +2899,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2526,7 +2929,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2552,19 +2959,53 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
-      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)",
-      "tag": "div",
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>button:nth-of-type(2)",
+      "tag": "button",
       "texto": "",
       "attrs": {},
       "rect": [
         469,
         199,
         240,
-        185
+        35
+      ],
+      "estilo": {
+        "color": "rgb(22, 22, 22)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(22, 22, 22)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "400",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "auto",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>button:nth-of-type(2)>span:nth-of-type(1)",
+      "tag": "span",
+      "texto": "Qual é a derivada de x^2?",
+      "attrs": {},
+      "rect": [
+        481,
+        207,
+        216,
+        17
       ],
       "estilo": {
         "color": "rgb(22, 22, 22)",
@@ -2578,7 +3019,41 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
+      }
+    },
+    {
+      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)",
+      "tag": "div",
+      "texto": "",
+      "attrs": {},
+      "rect": [
+        469,
+        234,
+        240,
+        134
+      ],
+      "estilo": {
+        "color": "rgb(22, 22, 22)",
+        "background-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "rgb(22, 22, 22)",
+        "border-top-width": "0px",
+        "border-top-style": "none",
+        "font-family": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
+        "font-size": "13px",
+        "font-weight": "400",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2588,7 +3063,7 @@
       "attrs": {},
       "rect": [
         469,
-        199,
+        234,
         240,
         32
       ],
@@ -2604,7 +3079,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2614,7 +3093,7 @@
       "attrs": {},
       "rect": [
         469,
-        231,
+        266,
         240,
         51
       ],
@@ -2630,17 +3109,21 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>button:nth-of-type(1)>span:nth-of-type(1)",
       "tag": "span",
-      "texto": "Qual é a derivada de x^2?",
+      "texto": "Quando uma matriz é diagonalizável?",
       "attrs": {},
       "rect": [
         481,
-        239,
+        274,
         216,
         17
       ],
@@ -2656,7 +3139,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2666,7 +3153,7 @@
       "attrs": {},
       "rect": [
         481,
-        258,
+        293,
         216,
         16
       ],
@@ -2682,7 +3169,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2692,7 +3183,7 @@
       "attrs": {},
       "rect": [
         481,
-        258,
+        293,
         167,
         16
       ],
@@ -2708,7 +3199,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2718,7 +3213,7 @@
       "attrs": {},
       "rect": [
         654,
-        258,
+        293,
         43,
         16
       ],
@@ -2734,7 +3229,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2744,7 +3243,7 @@
       "attrs": {},
       "rect": [
         469,
-        282,
+        317,
         240,
         51
       ],
@@ -2760,17 +3259,21 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>button:nth-of-type(2)>span:nth-of-type(1)",
       "tag": "span",
-      "texto": "Quando uma matriz é diagonalizável?",
+      "texto": "O que é uma série convergente?",
       "attrs": {},
       "rect": [
         481,
-        290,
+        325,
         216,
         17
       ],
@@ -2786,7 +3289,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2796,7 +3303,7 @@
       "attrs": {},
       "rect": [
         481,
-        309,
+        344,
         216,
         16
       ],
@@ -2812,7 +3319,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -2822,7 +3333,7 @@
       "attrs": {},
       "rect": [
         481,
-        309,
+        344,
         158,
         16
       ],
@@ -2838,17 +3349,21 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>button:nth-of-type(2)>span:nth-of-type(2)>span:nth-of-type(2)",
       "tag": "span",
-      "texto": "em 2 dias",
+      "texto": "em 3 dias",
       "attrs": {},
       "rect": [
         645,
-        309,
+        344,
         52,
         16
       ],
@@ -2864,137 +3379,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
-      }
-    },
-    {
-      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>button:nth-of-type(3)",
-      "tag": "button",
-      "texto": "",
-      "attrs": {},
-      "rect": [
-        469,
-        333,
-        240,
-        51
-      ],
-      "estilo": {
-        "color": "rgb(22, 22, 22)",
-        "background-color": "rgba(0, 0, 0, 0)",
-        "border-top-color": "rgb(22, 22, 22)",
-        "border-top-width": "0px",
-        "border-top-style": "none",
-        "font-family": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
-        "font-size": "13px",
-        "font-weight": "400",
-        "display": "flex",
-        "visibility": "visible",
-        "opacity": "1",
-        "appearance": "auto"
-      }
-    },
-    {
-      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>button:nth-of-type(3)>span:nth-of-type(1)",
-      "tag": "span",
-      "texto": "O que é uma série convergente?",
-      "attrs": {},
-      "rect": [
-        481,
-        341,
-        216,
-        17
-      ],
-      "estilo": {
-        "color": "rgb(22, 22, 22)",
-        "background-color": "rgba(0, 0, 0, 0)",
-        "border-top-color": "rgb(22, 22, 22)",
-        "border-top-width": "0px",
-        "border-top-style": "none",
-        "font-family": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
-        "font-size": "13px",
-        "font-weight": "400",
-        "display": "block",
-        "visibility": "visible",
-        "opacity": "1",
-        "appearance": "none"
-      }
-    },
-    {
-      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>button:nth-of-type(3)>span:nth-of-type(2)",
-      "tag": "span",
-      "texto": "",
-      "attrs": {},
-      "rect": [
-        481,
-        360,
-        216,
-        16
-      ],
-      "estilo": {
-        "color": "rgb(100, 100, 100)",
-        "background-color": "rgba(0, 0, 0, 0)",
-        "border-top-color": "rgb(100, 100, 100)",
-        "border-top-width": "0px",
-        "border-top-style": "none",
-        "font-family": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
-        "font-size": "12px",
-        "font-weight": "400",
-        "display": "flex",
-        "visibility": "visible",
-        "opacity": "1",
-        "appearance": "none"
-      }
-    },
-    {
-      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>button:nth-of-type(3)>span:nth-of-type(2)>span:nth-of-type(1)",
-      "tag": "span",
-      "texto": "",
-      "attrs": {},
-      "rect": [
-        481,
-        360,
-        158,
-        16
-      ],
-      "estilo": {
-        "color": "rgb(100, 100, 100)",
-        "background-color": "rgba(0, 0, 0, 0)",
-        "border-top-color": "rgb(100, 100, 100)",
-        "border-top-width": "0px",
-        "border-top-style": "none",
-        "font-family": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
-        "font-size": "12px",
-        "font-weight": "400",
-        "display": "block",
-        "visibility": "visible",
-        "opacity": "1",
-        "appearance": "none"
-      }
-    },
-    {
-      "caminho": "body>main:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(4)>aside:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(2)>button:nth-of-type(3)>span:nth-of-type(2)>span:nth-of-type(2)",
-      "tag": "span",
-      "texto": "em 4 dias",
-      "attrs": {},
-      "rect": [
-        645,
-        360,
-        52,
-        16
-      ],
-      "estilo": {
-        "color": "rgb(100, 100, 100)",
-        "background-color": "rgba(0, 0, 0, 0)",
-        "border-top-color": "rgb(100, 100, 100)",
-        "border-top-width": "0px",
-        "border-top-style": "none",
-        "font-family": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
-        "font-size": "12px",
-        "font-weight": "400",
-        "display": "block",
-        "visibility": "visible",
-        "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3002,6 +3391,7 @@
       "tag": "div",
       "texto": "",
       "attrs": {
+        "id": "divider",
         "role": "separator",
         "aria-label": "Redimensionar o tutor",
         "title": "Arraste para redimensionar o tutor"
@@ -3024,14 +3414,20 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>main:nth-of-type(1)>aside:nth-of-type(1)",
       "tag": "aside",
       "texto": "",
-      "attrs": {},
+      "attrs": {
+        "id": "sidebar"
+      },
       "rect": [
         710,
         44,
@@ -3050,14 +3446,20 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)",
       "tag": "section",
       "texto": "",
-      "attrs": {},
+      "attrs": {
+        "id": "chat"
+      },
       "rect": [
         710,
         44,
@@ -3076,7 +3478,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3102,7 +3508,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3128,7 +3538,11 @@
         "display": "grid",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3136,7 +3550,8 @@
       "tag": "button",
       "texto": "",
       "attrs": {
-        "aria-label": "Sessão: Conversa 1. Abrir a lista de sessões da matéria",
+        "id": "session-title",
+        "aria-label": "Sessão: Sessão de 14/12, 12:00. Abrir a lista de sessões da matéria",
         "title": "Sessões da matéria"
       },
       "rect": [
@@ -3157,19 +3572,23 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
       "caminho": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>button:nth-of-type(1)>span:nth-of-type(1)",
       "tag": "span",
-      "texto": "Conversa 1",
+      "texto": "Sessão de 14/12, 12:00",
       "attrs": {},
       "rect": [
         728,
         55,
-        72,
-        18
+        154,
+        19
       ],
       "estilo": {
         "color": "rgb(22, 22, 22)",
@@ -3183,7 +3602,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3192,7 +3615,7 @@
       "texto": "",
       "attrs": {},
       "rect": [
-        804,
+        886,
         56,
         16,
         16
@@ -3209,7 +3632,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3218,7 +3645,7 @@
       "texto": "",
       "attrs": {},
       "rect": [
-        808,
+        890,
         62,
         8,
         4
@@ -3235,7 +3662,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3261,7 +3692,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3269,6 +3704,7 @@
       "tag": "button",
       "texto": "",
       "attrs": {
+        "id": "sidechat-toggle",
         "aria-label": "Chat lateral",
         "title": "Abrir o chat lateral"
       },
@@ -3290,7 +3726,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -3316,7 +3756,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3342,7 +3786,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3350,6 +3798,7 @@
       "tag": "button",
       "texto": "",
       "attrs": {
+        "id": "new-session",
         "aria-label": "Nova sessão",
         "title": "Nova sessão"
       },
@@ -3371,7 +3820,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -3397,7 +3850,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3405,6 +3862,7 @@
       "tag": "button",
       "texto": "",
       "attrs": {
+        "id": "chat-more",
         "aria-label": "Mais opções do tutor",
         "title": "Mais opções"
       },
@@ -3426,7 +3884,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -3452,7 +3914,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3478,7 +3944,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3504,7 +3974,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3530,14 +4004,20 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(3)",
       "tag": "div",
       "texto": "",
-      "attrs": {},
+      "attrs": {
+        "id": "messages"
+      },
       "rect": [
         710,
         84,
@@ -3556,14 +4036,20 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(4)",
       "tag": "div",
       "texto": "",
-      "attrs": {},
+      "attrs": {
+        "id": "tutor-state"
+      },
       "rect": [
         710,
         104,
@@ -3582,7 +4068,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3592,9 +4082,9 @@
       "attrs": {},
       "rect": [
         866,
-        258,
+        257,
         78,
-        15
+        16
       ],
       "estilo": {
         "color": "rgb(82, 82, 82)",
@@ -3608,7 +4098,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3616,6 +4110,7 @@
       "tag": "div",
       "texto": "",
       "attrs": {
+        "id": "activity",
         "role": "status"
       },
       "rect": [
@@ -3636,14 +4131,20 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)",
       "tag": "div",
       "texto": "",
-      "attrs": {},
+      "attrs": {
+        "id": "composer"
+      },
       "rect": [
         710,
         444,
@@ -3662,7 +4163,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3670,6 +4175,7 @@
       "tag": "div",
       "texto": "",
       "attrs": {
+        "id": "composer-grip",
         "role": "separator",
         "aria-label": "Altura da caixa de mensagem"
       },
@@ -3691,14 +4197,20 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(4)",
       "tag": "div",
       "texto": "",
-      "attrs": {},
+      "attrs": {
+        "id": "composer-box"
+      },
       "rect": [
         722,
         466,
@@ -3717,7 +4229,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -3725,6 +4241,7 @@
       "tag": "summa-composer",
       "texto": "",
       "attrs": {
+        "id": "composer-field",
         "aria-label": "Mensagem para o tutor",
         "placeholder": "Pergunte…"
       },
@@ -3747,7 +4264,11 @@
         "visibility": "visible",
         "opacity": "1",
         "appearance": "none",
-        "::placeholder-color": "rgb(169, 169, 169)"
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px",
+        "::placeholder-color": "rgb(22, 22, 22)"
       }
     },
     {
@@ -3773,7 +4294,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3799,7 +4324,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3807,6 +4336,7 @@
       "tag": "div",
       "texto": "",
       "attrs": {
+        "id": "prompt",
         "role": "textbox",
         "aria-label": "Mensagem para o tutor"
       },
@@ -3828,7 +4358,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3854,7 +4388,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3880,7 +4418,11 @@
         "display": "inline-block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3906,7 +4448,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3914,6 +4460,7 @@
       "tag": "button",
       "texto": "",
       "attrs": {
+        "id": "attach",
         "aria-label": "Anexar",
         "title": "Anexar (⌘V)"
       },
@@ -3935,7 +4482,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -3961,7 +4512,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3987,7 +4542,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -3995,8 +4554,9 @@
       "tag": "button",
       "texto": "",
       "attrs": {
+        "id": "check",
         "aria-label": "Conferir Xournal++",
-        "title": "Conferir Xournal++ indisponível neste computador"
+        "title": "Anexar a captura do Xournal++ à mensagem (⌘⇧C)"
       },
       "rect": [
         767,
@@ -4005,7 +4565,7 @@
         32
       ],
       "estilo": {
-        "color": "rgb(100, 100, 100)",
+        "color": "rgb(82, 82, 82)",
         "background-color": "rgba(0, 0, 0, 0)",
         "border-top-color": "rgba(0, 0, 0, 0)",
         "border-top-width": "1px",
@@ -4016,7 +4576,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -4031,9 +4595,9 @@
         14
       ],
       "estilo": {
-        "color": "rgb(100, 100, 100)",
+        "color": "rgb(82, 82, 82)",
         "background-color": "rgba(0, 0, 0, 0)",
-        "border-top-color": "rgb(100, 100, 100)",
+        "border-top-color": "rgb(82, 82, 82)",
         "border-top-width": "0px",
         "border-top-style": "none",
         "font-family": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
@@ -4042,7 +4606,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4057,9 +4625,9 @@
         2
       ],
       "estilo": {
-        "color": "rgb(100, 100, 100)",
+        "color": "rgb(82, 82, 82)",
         "background-color": "rgba(0, 0, 0, 0)",
-        "border-top-color": "rgb(100, 100, 100)",
+        "border-top-color": "rgb(82, 82, 82)",
         "border-top-width": "0px",
         "border-top-style": "none",
         "font-family": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
@@ -4068,7 +4636,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4083,9 +4655,9 @@
         2
       ],
       "estilo": {
-        "color": "rgb(100, 100, 100)",
+        "color": "rgb(82, 82, 82)",
         "background-color": "rgba(0, 0, 0, 0)",
-        "border-top-color": "rgb(100, 100, 100)",
+        "border-top-color": "rgb(82, 82, 82)",
         "border-top-width": "0px",
         "border-top-style": "none",
         "font-family": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
@@ -4094,7 +4666,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4109,9 +4685,9 @@
         2
       ],
       "estilo": {
-        "color": "rgb(100, 100, 100)",
+        "color": "rgb(82, 82, 82)",
         "background-color": "rgba(0, 0, 0, 0)",
-        "border-top-color": "rgb(100, 100, 100)",
+        "border-top-color": "rgb(82, 82, 82)",
         "border-top-width": "0px",
         "border-top-style": "none",
         "font-family": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
@@ -4120,7 +4696,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4135,9 +4715,9 @@
         2
       ],
       "estilo": {
-        "color": "rgb(100, 100, 100)",
+        "color": "rgb(82, 82, 82)",
         "background-color": "rgba(0, 0, 0, 0)",
-        "border-top-color": "rgb(100, 100, 100)",
+        "border-top-color": "rgb(82, 82, 82)",
         "border-top-width": "0px",
         "border-top-style": "none",
         "font-family": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
@@ -4146,7 +4726,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4161,9 +4745,9 @@
         4
       ],
       "estilo": {
-        "color": "rgb(100, 100, 100)",
+        "color": "rgb(82, 82, 82)",
         "background-color": "rgba(0, 0, 0, 0)",
-        "border-top-color": "rgb(100, 100, 100)",
+        "border-top-color": "rgb(82, 82, 82)",
         "border-top-width": "0px",
         "border-top-style": "none",
         "font-family": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
@@ -4172,7 +4756,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4182,14 +4770,14 @@
       "attrs": {},
       "rect": [
         792,
-        564,
+        563,
         43,
-        15
+        16
       ],
       "estilo": {
-        "color": "rgb(100, 100, 100)",
+        "color": "rgb(82, 82, 82)",
         "background-color": "rgba(0, 0, 0, 0)",
-        "border-top-color": "rgb(100, 100, 100)",
+        "border-top-color": "rgb(82, 82, 82)",
         "border-top-width": "0px",
         "border-top-style": "none",
         "font-family": "IBM Plex Sans, system-ui, -apple-system, sans-serif",
@@ -4198,7 +4786,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4206,6 +4798,7 @@
       "tag": "button",
       "texto": "",
       "attrs": {
+        "id": "include-refs",
         "aria-label": "Referências",
         "title": "Incluir PDFs na mensagem"
       },
@@ -4227,7 +4820,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -4253,7 +4850,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4279,7 +4880,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4287,6 +4892,7 @@
       "tag": "button",
       "texto": "",
       "attrs": {
+        "id": "send",
         "aria-label": "Enviar mensagem"
       },
       "rect": [
@@ -4307,7 +4913,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -4333,7 +4943,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4359,14 +4973,20 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(5)",
       "tag": "div",
       "texto": "",
-      "attrs": {},
+      "attrs": {
+        "id": "composer-foot"
+      },
       "rect": [
         722,
         596,
@@ -4385,7 +5005,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4393,6 +5017,7 @@
       "tag": "button",
       "texto": "",
       "attrs": {
+        "id": "model-indicator",
         "aria-label": "Tutor ligado: automático. Trocar modelo e esforço."
       },
       "rect": [
@@ -4413,7 +5038,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -4421,6 +5050,7 @@
       "tag": "span",
       "texto": "",
       "attrs": {
+        "id": "status-dot",
         "role": "img",
         "aria-label": "Tutor ligado"
       },
@@ -4442,7 +5072,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "999px",
+        "border-top-right-radius": "999px",
+        "border-bottom-left-radius": "999px",
+        "border-bottom-right-radius": "999px"
       }
     },
     {
@@ -4468,7 +5102,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4494,7 +5132,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4504,9 +5146,9 @@
       "attrs": {},
       "rect": [
         1069,
-        601,
+        600,
         12,
-        15
+        16
       ],
       "estilo": {
         "color": "rgb(82, 82, 82)",
@@ -4520,7 +5162,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4546,7 +5192,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4572,7 +5222,11 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4580,6 +5234,7 @@
       "tag": "span",
       "texto": "",
       "attrs": {
+        "id": "offline-live",
         "role": "status"
       },
       "rect": [
@@ -4600,14 +5255,20 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(2)",
       "tag": "section",
       "texto": "",
-      "attrs": {},
+      "attrs": {
+        "id": "calculator"
+      },
       "rect": [
         710,
         628,
@@ -4626,7 +5287,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4634,6 +5299,7 @@
       "tag": "div",
       "texto": "",
       "attrs": {
+        "id": "calc-bar",
         "role": "group",
         "aria-label": "Calculadora"
       },
@@ -4655,7 +5321,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4681,7 +5351,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4707,7 +5381,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4733,14 +5411,20 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(2)>div:nth-of-type(1)>form:nth-of-type(1)",
       "tag": "form",
       "texto": "",
-      "attrs": {},
+      "attrs": {
+        "id": "calc-form"
+      },
       "rect": [
         746,
         634,
@@ -4759,7 +5443,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4767,6 +5455,7 @@
       "tag": "input",
       "texto": "",
       "attrs": {
+        "id": "expression",
         "aria-label": "Expressão matemática",
         "placeholder": "sqrt(16) + sin(pi/2)",
         "value": ""
@@ -4790,6 +5479,10 @@
         "visibility": "visible",
         "opacity": "1",
         "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px",
         "::placeholder-color": "rgb(100, 100, 100)"
       }
     },
@@ -4818,7 +5511,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -4830,7 +5527,7 @@
         1035,
         641,
         23,
-        14
+        15
       ],
       "estilo": {
         "color": "rgb(100, 100, 100)",
@@ -4844,7 +5541,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4852,6 +5553,7 @@
       "tag": "button",
       "texto": "",
       "attrs": {
+        "id": "calc-toggle",
         "aria-label": "Expandir calculadora",
         "title": "Expandir calculadora"
       },
@@ -4873,7 +5575,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -4899,7 +5605,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -4925,19 +5635,25 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>dialog:nth-of-type(16)",
       "tag": "dialog",
       "texto": "",
-      "attrs": {},
+      "attrs": {
+        "id": "study-stats-dialog"
+      },
       "rect": [
         210,
         31,
         680,
-        606
+        607
       ],
       "estilo": {
         "color": "rgb(22, 22, 22)",
@@ -4951,19 +5667,25 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "8px",
+        "border-top-right-radius": "8px",
+        "border-bottom-left-radius": "8px",
+        "border-bottom-right-radius": "8px"
       }
     },
     {
       "caminho": "body>dialog:nth-of-type(16)>form:nth-of-type(1)",
       "tag": "form",
       "texto": "",
-      "attrs": {},
+      "attrs": {
+        "id": "study-stats-form"
+      },
       "rect": [
         211,
         32,
         678,
-        604
+        605
       ],
       "estilo": {
         "color": "rgb(22, 22, 22)",
@@ -4977,7 +5699,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5003,14 +5729,20 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>dialog:nth-of-type(16)>form:nth-of-type(1)>div:nth-of-type(1)>h2:nth-of-type(1)",
       "tag": "h2",
       "texto": "Estatísticas de estudo",
-      "attrs": {},
+      "attrs": {
+        "id": "study-stats-title"
+      },
       "rect": [
         235,
         48,
@@ -5029,7 +5761,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5058,7 +5794,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -5070,7 +5810,7 @@
         211,
         84,
         678,
-        500
+        501
       ],
       "estilo": {
         "color": "rgb(22, 22, 22)",
@@ -5084,7 +5824,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5110,7 +5854,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5118,6 +5866,7 @@
       "tag": "div",
       "texto": "",
       "attrs": {
+        "id": "study-stats-period",
         "role": "radiogroup",
         "aria-label": "Período do resumo"
       },
@@ -5139,7 +5888,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -5167,7 +5920,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -5195,7 +5952,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -5223,7 +5984,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -5251,7 +6016,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -5259,6 +6028,7 @@
       "tag": "select",
       "texto": "",
       "attrs": {
+        "id": "study-stats-course",
         "aria-label": "Filtrar por matéria"
       },
       "rect": [
@@ -5279,7 +6049,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -5305,14 +6079,20 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>dialog:nth-of-type(16)>form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>h3:nth-of-type(1)",
       "tag": "h3",
       "texto": "3 h 30 min de estudo em 12 blocos",
-      "attrs": {},
+      "attrs": {
+        "id": "study-stats-headline"
+      },
       "rect": [
         235,
         140,
@@ -5331,14 +6111,20 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>dialog:nth-of-type(16)>form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(3)>p:nth-of-type(1)",
       "tag": "p",
       "texto": "4 perguntas ao tutor · melhor dia: sexta, 60 min",
-      "attrs": {},
+      "attrs": {
+        "id": "study-stats-support"
+      },
       "rect": [
         235,
         170,
@@ -5357,7 +6143,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5383,7 +6173,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5409,7 +6203,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "2px",
+        "border-top-right-radius": "2px",
+        "border-bottom-left-radius": "2px",
+        "border-bottom-right-radius": "2px"
       }
     },
     {
@@ -5417,6 +6215,7 @@
       "tag": "p",
       "texto": "Contando agora · 2 min neste bloco",
       "attrs": {
+        "id": "study-stats-session-text",
         "role": "status"
       },
       "rect": [
@@ -5437,14 +6236,20 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>dialog:nth-of-type(16)>form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(4)>button:nth-of-type(1)",
       "tag": "button",
       "texto": "Pausar",
-      "attrs": {},
+      "attrs": {
+        "id": "study-stats-timer-action"
+      },
       "rect": [
         625,
         207,
@@ -5463,7 +6268,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -5489,7 +6298,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -5497,6 +6310,7 @@
       "tag": "div",
       "texto": "",
       "attrs": {
+        "id": "study-stats-chart",
         "role": "img",
         "aria-label": "Tempo de estudo por dia, em minutos: 7 dias, total de 210 minutos, pico de 60 minutos."
       },
@@ -5518,7 +6332,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5544,7 +6362,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5572,7 +6394,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5598,7 +6424,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5624,7 +6454,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5634,7 +6468,7 @@
       "attrs": {},
       "rect": [
         362,
-        272,
+        271,
         12,
         14
       ],
@@ -5650,7 +6484,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5678,7 +6516,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5704,7 +6546,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5730,7 +6576,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5740,7 +6590,7 @@
       "attrs": {},
       "rect": [
         453,
-        334,
+        333,
         12,
         14
       ],
@@ -5756,7 +6606,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5784,7 +6638,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5810,7 +6668,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5836,7 +6698,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5862,7 +6728,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5874,7 +6744,7 @@
       },
       "rect": [
         526,
-        277,
+        276,
         48,
         112
       ],
@@ -5890,7 +6760,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5916,7 +6790,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5942,7 +6820,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5968,7 +6850,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -5996,7 +6882,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6022,7 +6912,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6048,7 +6942,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6058,7 +6956,7 @@
       "attrs": {},
       "rect": [
         726,
-        260,
+        259,
         12,
         14
       ],
@@ -6074,7 +6972,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6102,7 +7004,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6128,7 +7034,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6154,7 +7064,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6164,7 +7078,7 @@
       "attrs": {},
       "rect": [
         817,
-        297,
+        296,
         12,
         14
       ],
@@ -6180,7 +7094,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6208,7 +7126,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6234,7 +7156,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6242,13 +7168,14 @@
       "tag": "table",
       "texto": "",
       "attrs": {
+        "id": "study-stats-courses",
         "aria-label": "Estudo por matéria"
       },
       "rect": [
         235,
         428,
         630,
-        55
+        56
       ],
       "estilo": {
         "color": "rgb(22, 22, 22)",
@@ -6262,7 +7189,11 @@
         "display": "table",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6288,7 +7219,11 @@
         "display": "table-header-group",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6314,7 +7249,11 @@
         "display": "table-row",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6340,7 +7279,11 @@
         "display": "table-cell",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6366,7 +7309,11 @@
         "display": "table-cell",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6392,7 +7339,11 @@
         "display": "table-cell",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6418,7 +7369,11 @@
         "display": "table-cell",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6446,7 +7401,11 @@
         "display": "table-cell",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6472,7 +7431,11 @@
         "display": "table-row-group",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6498,7 +7461,11 @@
         "display": "table-row",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6524,7 +7491,11 @@
         "display": "table-cell",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6550,7 +7521,11 @@
         "display": "table-cell",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6576,7 +7551,11 @@
         "display": "table-cell",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6602,7 +7581,11 @@
         "display": "table-cell",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6628,17 +7611,23 @@
         "display": "table-cell",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>dialog:nth-of-type(16)>form:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1)",
       "tag": "section",
       "texto": "",
-      "attrs": {},
+      "attrs": {
+        "id": "study-stats-review"
+      },
       "rect": [
         235,
-        503,
+        504,
         630,
         17
       ],
@@ -6654,17 +7643,23 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>dialog:nth-of-type(16)>form:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1)>p:nth-of-type(1)",
       "tag": "p",
       "texto": "Nenhuma revisão no Caderno neste período.",
-      "attrs": {},
+      "attrs": {
+        "id": "study-stats-review-count"
+      },
       "rect": [
         235,
-        503,
+        504,
         630,
         17
       ],
@@ -6680,14 +7675,20 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>dialog:nth-of-type(16)>form:nth-of-type(1)>div:nth-of-type(2)>details:nth-of-type(1)",
       "tag": "details",
       "texto": "",
-      "attrs": {},
+      "attrs": {
+        "id": "study-stats-usage"
+      },
       "rect": [
         235,
         540,
@@ -6706,7 +7707,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6732,7 +7737,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     },
     {
@@ -6758,7 +7767,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6784,7 +7797,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6810,7 +7827,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6820,7 +7841,7 @@
       "attrs": {},
       "rect": [
         855,
-        550,
+        551,
         7,
         4
       ],
@@ -6836,14 +7857,20 @@
         "display": "inline",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>dialog:nth-of-type(16)>form:nth-of-type(1)>div:nth-of-type(2)>details:nth-of-type(1)>p:nth-of-type(1)",
       "tag": "p",
       "texto": "O programa do tutor não informou o uso neste período.",
-      "attrs": {},
+      "attrs": {
+        "id": "study-stats-usage-text"
+      },
       "rect": [
         235,
         572,
@@ -6862,7 +7889,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6888,14 +7919,20 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
       "caminho": "body>dialog:nth-of-type(16)>form:nth-of-type(1)>div:nth-of-type(3)>p:nth-of-type(1)",
       "tag": "p",
       "texto": "Só neste computador; pausa e ociosidade ficam de fora.",
-      "attrs": {},
+      "attrs": {
+        "id": "study-stats-privacy"
+      },
       "rect": [
         235,
         603,
@@ -6914,7 +7951,11 @@
         "display": "block",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "none"
+        "appearance": "none",
+        "border-top-left-radius": "0px",
+        "border-top-right-radius": "0px",
+        "border-bottom-left-radius": "0px",
+        "border-bottom-right-radius": "0px"
       }
     },
     {
@@ -6940,7 +7981,11 @@
         "display": "flex",
         "visibility": "visible",
         "opacity": "1",
-        "appearance": "auto"
+        "appearance": "auto",
+        "border-top-left-radius": "4px",
+        "border-top-right-radius": "4px",
+        "border-bottom-left-radius": "4px",
+        "border-bottom-right-radius": "4px"
       }
     }
   ]

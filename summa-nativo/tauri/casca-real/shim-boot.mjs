@@ -53,7 +53,7 @@ import {criarMetodosEstudo} from './estudo-shim.mjs';
 import {criarCicloEstudo} from './estudo-ciclo.mjs';
 import {criarMetodosCartaoAtividades, criarRascunhosPreviaAtividade, montarDocumentoAtividade, normalizarSpecAtividade, sha256HexTexto, traduzirErroAtividade} from './cartao-atividades-shim.mjs';
 import {criarMetodosPeca, erroMensagemPeca, erroPecaIdAusente, idAtividadeSeguro, validarEntradasVerPeca} from './peca-shim.mjs';
-import {criarLeitorPaginasPdf, renderizarPaginaPdf} from './pdfpagina-shim.mjs';
+import {criarLeitorPaginasPdf, renderizarPaginaPdf, textoDaPaginaPdf} from './pdfpagina-shim.mjs';
 import {lerPaginaCaderno, descomprimirGzipCaderno} from './caderno-shim.mjs';
 import {criarMedidorDePrevia} from './previsao-shim.mjs';
 import {criarHostPreviaMaterial} from './material-previa-shim.mjs';
@@ -107,7 +107,7 @@ import {instalarMenuAlt} from './menu-alt-shim.mjs';
 /* Abertura fiel de conversa Livre promovida (`session-library-host.cjs:62-81`)
    e de resultado da busca de estudo (`study-host.cjs:30-88`). */
 import {criarAberturaPromovida, criarLeitorAlvoLateral, textoAberturaEstudo} from './abrir-promovida-estudo.mjs';
-import {lerLojaLateral} from './loja-lateral.mjs';
+import {lerDescritoresLateraisBusca} from './loja-lateral.mjs';
 
 const parametros = new URLSearchParams(location.search);
 /* R5 (idioma virgem): sem idioma salvo, a fiel resolve do locale do sistema
@@ -2759,6 +2759,9 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   desfazerPromocaoDisco: (/** @type {any} */ plano) => invoke('casca_livre_promover_desfazer', {
     dirCasca: configCasca?.dir || '', sessaoId: livreSessoes.ativo()?.id || '', plano,
   }),
+  lerAlvoPromocao: (/** @type {string} */ caminho) => invoke('casca_livre_promover_alvo', {caminho}),
+  conferirPlanoPromocao: (/** @type {any} */ plano) => invoke('casca_livre_promover_conferir', {plano}),
+  devolverPalcoPromocao: (/** @type {any} */ plano) => invoke('casca_livre_promover_devolver', {plano}),
   abrirDiario: (/** @type {any} */ pedido) => invoke('casca_livre_diario_abrir', {
     dirCasca: configCasca?.dir || '', token: pedido.token, arquivos: pedido.arquivos, registro: pedido.registro,
   }),
@@ -2768,6 +2771,16 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   restaurarDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_restaurar', {
     dirCasca: configCasca?.dir || '', token,
   }),
+  /* O boot da 1.5.3 lê o `desk.json` depois da varredura; o porte já o leu. A
+     falha sobe: seguir com a memória antiga a gravaria por cima do restaurado. */
+  recarregarEstadoRestaurado: async () => {
+    const lido = /** @type {any} */ (await invoke('casca_config'));
+    hidratarEstadoSalvo(lido.estadoJson);
+    await autorizarEstudoRestaurado();
+  },
+  devolverEstadoVivo: (/** @type {any} */ deskAntes) => {
+    estadoEmMemoria = {...deskAntes, free: estadoEmMemoria.free};
+  },
   concluirDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_concluir', {
     dirCasca: configCasca?.dir || '', token,
   }),
@@ -3604,30 +3617,7 @@ function obterEstudoB7() {
       ...concessoesLeitor.autorizados(),
     ],
     livrosIds: idsDosLivrosB7,
-    lerIndiceLivroTexto: async () => {
-      const ids = await idsDosLivrosB7();
-      const blocos = [];
-      for (const id of ids) {
-        const bruto = await obterLivrosB7().lerIndiceBruto(id);
-        const secoes = Array.isArray(bruto.secoes) ? bruto.secoes : [];
-        for (const bloco of bruto.blocos || []) {
-          if (!bloco.texto) continue;
-          const secao = [...secoes].reverse().find((s) => s.pagina <= bloco.pagina);
-          blocos.push({
-            titulo: secao?.titulo || bruto.titulo || 'Livro sintético B.7',
-            texto: bloco.texto, pagina: bloco.pagina,
-            ref: {livroId: id, pagina: bloco.pagina, passo: bloco.passo, name: bruto.titulo || ''},
-          });
-        }
-      }
-      return blocos;
-    },
     dadosIniciais: dadosMesaCorrente,
-    abrirNotaDoCaderno: (/** @type {any} */ {courseId, rel}) => {
-      setTimeout(() => {
-        if (cursoAtualB7().id === courseId) window.dispatchEvent(new CustomEvent('desk-open-notebook-note', {detail: rel}));
-      }, 0);
-    },
     abrirPdf: async () => { registrarReal('examRound.abrirPdf', 'pdf de partida sintético'); },
     /* B8#10: captura a janela da Summa (página do simulado aberta nela);
        permissão negada ou janela ausente vira o erro nomeado do host. */
@@ -3649,15 +3639,25 @@ function obterEstudoB7() {
        (`abrirCursoDentroDeNavegacao`/`abrirSessaoDentroDeNavegacao`, sem
        reentrar na guarda `comNavegacao`). */
     idiomaUi: idiomaUiNavegacao,
-    cadernoOculto: () => metodosConfig.configGuardadaAtual()?.desk?.notebookTab === false,
     afirmarRepouso: afirmarRepousoTutor,
     dirCasca: () => configCasca?.dir || '',
+    /* Fiação da busca fiel: todas as matérias visíveis + Livre (o `courses` do
+       main, main.cjs:269), biblioteca da matéria, sessões Livre e texto de PDF. */
+    cursosBusca: async () => {
+      const cfg = metodosConfig.configGuardadaAtual();
+      /* O `live.courses` mesclado: a matéria só descoberta no cofre também é buscada. */
+      const lista = metodosConfig.cursosAtuais().map((curso) => ({...curso, name: curso.name || curso.id}));
+      const ativo = cursoAtualB7();
+      const base = cfg ? lista : (ativo.id ? [{id: ativo.id, name: ativo.name, path: ativo.pastaCurso || ''}] : []);
+      return [{id: ID_LIVRE, name: 'Livre', path: ''}, ...base.filter((c) => c.id !== ID_LIVRE)];
+    },
+    estadoDesk: () => estadoEmMemoria,
+    lerBibliotecaCurso: (/** @type {string} */ pasta) => metodosConfig.bibliotecaCursoConfig(pasta),
+    lerRegistrosLivres: () => livreSessoes.listar(),
+    lerTextoPdf: (/** @type {string} */ caminho, /** @type {any} */ candidato) => lerTextoPdfBusca(caminho, candidato),
     /* Chats laterais da loja fiel (`sidechats/sc-*.json`) para o corpus da
        busca (o `sidechatCandidates` fiel, `search-sources.cjs:239-259`). */
-    lerLaterais: async () => {
-      const loja = await lerLojaLateral(invoke, {dirCasca: configCasca?.dir || ''});
-      return Object.values(loja.descriptors);
-    },
+    lerLaterais: () => lerDescritoresLateraisBusca(invoke),
     abrirDestino: {
       idLivre: ID_LIVRE,
       idioma: idiomaUiNavegacao,
@@ -4487,6 +4487,35 @@ function urlsPdfjsExecutor() {
   };
 }
 
+/** Texto por página da busca de estudos: reusa o pdf.js e o texto da página do
+ * leitor (`textoDaPaginaPdf`), com o mesmo formato do `defaultPdfText` fiel
+ * (páginas `{page,text}`, texto colapsado e título dos metadados). */
+async function lerTextoPdfBusca(caminho) {
+  const pdfjs = await carregarPdfjsExecutor();
+  const bytes = bytesB64Executor(await invoke('ler_pdf', {caminho}));
+  const loading = pdfjs.getDocument({data: bytes, isEvalSupported: false, useSystemFonts: false, verbosity: 0, fontExtraProperties: true, ...urlsPdfjsExecutor()});
+  try {
+    const doc = await loading.promise;
+    try {
+      const meta = await doc.getMetadata().catch(() => null);
+      const title = String(meta?.info?.Title || '').trim().slice(0, 160);
+      const pages = [];
+      const total = Math.min(doc.numPages, 400);
+      for (let number = 1; number <= total; number++) {
+        const page = await doc.getPage(number);
+        const content = await page.getTextContent();
+        const body = textoDaPaginaPdf(content.items).replace(/\s+/g, ' ').trim();
+        if (body) pages.push({page: number, text: body});
+        try { page.cleanup(); } catch { /* página descartável */ }
+      }
+      return {pages, title};
+    } finally { try { await doc.destroy?.(); } catch { /* já destruído */ } }
+  } catch (erro) {
+    try { await loading.destroy?.(); } catch { /* já destruído */ }
+    throw erro;
+  }
+}
+
 /**
  * Páginas do PDF para o `attachChatPDF` (R4): o equivalente porte do
  * `pdfPageReader.count` fiel (pdf.js abrindo o arquivo já validado em
@@ -5176,6 +5205,27 @@ const componentesAtualizador = criarComponentesAtualizador({
   }),
 });
 
+/** A carga fiel (`desk-state-sanitize.cjs` + `boot-host.mts:113-120`): o estado
+ *  salvo (ou o sintético sem arquivo) entra saneado campo a campo antes do
+ *  renderer. @param {string | null | undefined} estadoJson */
+function hidratarEstadoSalvo(estadoJson) {
+  const salvo = estadoJson ? JSON.parse(estadoJson) : null;
+  const carregado = normalizarEstadoCarregado(salvo ?? estadoSintetico(), {plataforma: plataformaAtual()});
+  if (salvo && typeof salvo === 'object' && !salvo.activeCourseId && typeof salvo.courseId === 'string' && salvo.courseId) {
+    carregado.activeCourseId = salvo.courseId;
+  }
+  /* O tema da URL (captura claro/escuro) vence o estado salvo. */
+  if (temaParam === 'claro' || temaParam === 'escuro') carregado.theme = temaEstado;
+  estadoEmMemoria = {...estadoSintetico(), ...carregado};
+}
+
+/** O estudo restaurado limpa e autoriza (o `authorizeRestoredStudy` do
+ *  `initialData` fiel). A sonda `bootPdfSplit` prova a semente de produção
+ *  (plano §6). */
+async function autorizarEstudoRestaurado() {
+  estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
+}
+
 const deskReal = {
   initialLanguage: idioma,
   tempoEnabled: false,
@@ -5190,17 +5240,7 @@ const deskReal = {
       .catch((erro) => registrarChamada('limpezaCadernos', `limpeza falhou: ${erro}`));
     try {
       const lido = await lerConfigCasca();
-      /* A carga fiel (`desk-state-sanitize.cjs` + `boot-host.mts:113-120`):
-         o estado salvo (ou o sintético sem arquivo) entra saneado campo a
-         campo antes do renderer. */
-      const salvo = lido.estadoJson ? JSON.parse(lido.estadoJson) : null;
-      const carregado = normalizarEstadoCarregado(salvo ?? estadoSintetico(), {plataforma: plataformaAtual()});
-      if (salvo && typeof salvo === 'object' && !salvo.activeCourseId && typeof salvo.courseId === 'string' && salvo.courseId) {
-        carregado.activeCourseId = salvo.courseId;
-      }
-      /* O tema da URL (captura claro/escuro) vence o estado salvo. */
-      if (temaParam === 'claro' || temaParam === 'escuro') carregado.theme = temaEstado;
-      estadoEmMemoria = {...estadoSintetico(), ...carregado};
+      hidratarEstadoSalvo(lido.estadoJson);
       /* O boot fiel aplica o ícone do estado antes da janela e nasce com
          `backgroundColor` pelo tema (`desk/main.cjs:175-181,196-203`); no
          porte o mesmo comando do save (dono único da escolha em
@@ -5210,10 +5250,7 @@ const deskReal = {
         theme: estadoEmMemoria.theme,
         accent: estadoEmMemoria.accent,
       }).catch(() => undefined);
-      /* O estudo restaurado limpa e autoriza (o `authorizeRestoredStudy` do
-         `initialData` fiel). A sonda `bootPdfSplit` prova a semente de
-         produção (plano §6). */
-      estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
+      await autorizarEstudoRestaurado();
       /* A Livre precisa de sessão antes de entregar os dados, inclusive
          quando não há matérias e o assistente cobre a Mesa. */
       livreSessoes.restaurar(estadoEmMemoria.free || {});

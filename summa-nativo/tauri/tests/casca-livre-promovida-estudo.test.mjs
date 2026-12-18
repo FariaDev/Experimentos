@@ -199,6 +199,14 @@ async function subirCasca({sufixo, estadoInicial, config, estudio = new Map(), c
       if (comando === 'casca_config_ler') return {existe: true, config: JSON.parse(JSON.stringify(configAtual)), vault_existe: false};
       if (comando === 'casca_config_gravar') { configAtual = JSON.parse(args.configJson); return {ok: true}; }
       if (comando === 'casca_conversa_ler') return conversas.get(String(args.nome || '')) ?? null;
+      if (comando === 'casca_legado_listar') {
+        if (String(args.pasta || '') !== 'conversations') return [];
+        return [...conversas.keys()].filter((nome) => /^(?:claude|opencode)-[0-9a-f-]{36}\.json$/.test(nome)).map((nome) => `conversations/${nome}`);
+      }
+      if (comando === 'casca_legado_ler') {
+        const rel = String(args.relativo || '');
+        return rel.startsWith('conversations/') ? (conversas.get(rel.slice('conversations/'.length)) ?? null) : null;
+      }
       if (comando === 'casca_conversa_gravar') {
         conversas.set(String(args.nome || ''), String(args.texto || ''));
         return `/sintetico/conversations/${String(args.nome || '')}`;
@@ -451,7 +459,7 @@ test('resultado de outra matéria troca de matéria antes de abrir', async () =>
   assert.ok(!aberto.destination.unavailable, 'PDF da biblioteca da matéria A está autorizado');
 });
 
-test('resultado de matéria removida da config falha com err.studyhost.courseUnset sem mudar nada', async () => {
+test('resultado de matéria removida da config falha com unauthorized sem mudar nada', async () => {
   const estudio = new Map([['review.json', JSON.stringify({[CURSO_A]: [ITEM_A], [CURSO_B]: [ITEM_B]})]]);
   const casca = await subirCasca({
     sufixo: 'curso-unset', estadoInicial: estadoDeCurso({courseId: CURSO_A, session: SESSAO_A, courseStates: {
@@ -468,7 +476,9 @@ test('resultado de matéria removida da config falha com err.studyhost.courseUns
   await comPrazo(casca.desk.saveConfig(configSemA), 1500, 'remover a matéria A da config');
   const antes = JSON.stringify(casca.estadoAtual());
   const gravacoesAntes = casca.comandos.filter(([c]) => c === 'casca_gravar_estado').length;
-  await rejeitaCom(casca.desk.studySearchOpen({id: hit.id}), 'A matéria deste estudo não está configurada.', 'cursoUnset');
+  /* 1.5.3: `search.cjs:406-420` (`resolve` de `rv:` confere a matéria na config)
+     devolve `search.error.unauthorized`; `study-host.cjs:31` lança antes de validar. */
+  await rejeitaCom(casca.desk.studySearchOpen({id: hit.id}), 'O resultado saiu da biblioteca autorizada.', 'unauthorized');
   assert.equal(JSON.stringify(casca.estadoAtual()), antes, 'estado intacto');
   assert.equal(casca.comandos.filter(([c]) => c === 'casca_gravar_estado').length, gravacoesAntes, 'nenhuma gravação');
 });
@@ -641,7 +651,7 @@ test('sidechat com conversa principal não autorizada falha com err.studyhost.se
   assert.equal(JSON.stringify(casca.estadoAtual()), antes, 'não trocou de matéria');
 });
 
-test('sidechat com descritor ilegível falha com err.studyhost.sideUnreadable sem mudar nada', async () => {
+test('sidechat com descritor ilegível falha com unauthorized sem mudar nada', async () => {
   const conversas = new Map([
     [`opencode-${UUID_A}.json`, conversaNativa(UUID_A, CURSO_A)],
     [`opencode-${UUID_SC}.json`, conversaNativa(UUID_SC, CURSO_B, [
@@ -661,8 +671,69 @@ test('sidechat com descritor ilegível falha com err.studyhost.sideUnreadable se
   assert.ok(hit);
   casca.cena.lateralQuebrado = true;
   const antes = JSON.stringify(casca.estadoAtual());
-  await rejeitaCom(casca.desk.studySearchOpen({id: hit.id}), 'Este chat lateral está ilegível; o arquivo foi preservado.', 'sideUnreadable');
+  /* 1.5.3: descritor que não abre fica fora de `sidechatRecords`
+     (`search-sources.cjs:184-189`) e `resolve` devolve `search.error.unauthorized`
+     (`search.cjs:421-458`); `study-host.cjs:31` lança antes de validar. */
+  await rejeitaCom(casca.desk.studySearchOpen({id: hit.id}), 'O resultado saiu da biblioteca autorizada.', 'unauthorized');
   assert.equal(JSON.stringify(casca.estadoAtual()), antes, 'não trocou de matéria');
+});
+
+test('conversa de matéria removida depois da busca falha com err.studyhost.courseUnset sem mudar nada', async () => {
+  /* 1.5.3: `resolve` acha a conversa pelo descritor mesmo fora da config
+     (`search.cjs:421-453`); `study-host.cjs:62` recusa com `courseUnset`. */
+  const conversas = new Map([
+    [`opencode-${UUID_A}.json`, conversaNativa(UUID_A, CURSO_A, [
+      {role: 'user', content: [{type: 'text', text: 'Fala sobre transformada de Laplace na matéria A'}]},
+    ])],
+  ]);
+  const casca = await subirCasca({
+    sufixo: 'cv-curso-unset', estadoInicial: estadoDeCurso({courseId: CURSO_A, session: SESSAO_A, courseStates: {
+      [CURSO_A]: estadoCursoComSessao(CURSO_A, SESSAO_A), [CURSO_B]: estadoCursoComSessao(CURSO_B, SESSAO_B),
+    }}),
+    config: CONFIG_DUAS, conversas,
+  });
+  const dados = await casca.desk.init();
+  const busca = await casca.desk.studySearch({query: 'transformada de Laplace'});
+  const hit = busca.hits.find((/** @type {any} */ h) => h.source === 'conversa' && h.id.startsWith('cv:'));
+  assert.ok(hit, 'achou a conversa da matéria A');
+  assert.equal(hit.courseId, CURSO_A);
+  await comPrazo(casca.desk.switchCourse(CURSO_B), 1500, 'troca para a matéria B');
+  const configSemA = {...dados.config, courses: dados.config.courses.filter((/** @type {any} */ c) => c.id !== CURSO_A)};
+  await comPrazo(casca.desk.saveConfig(configSemA), 1500, 'remover a matéria A da config');
+  const antes = JSON.stringify(casca.estadoAtual());
+  const gravacoesAntes = casca.comandos.filter(([c]) => c === 'casca_gravar_estado').length;
+  await rejeitaCom(casca.desk.studySearchOpen({id: hit.id}), 'A matéria deste estudo não está configurada.', 'courseUnset da conversa');
+  assert.equal(JSON.stringify(casca.estadoAtual()), antes, 'estado intacto');
+  assert.equal(casca.comandos.filter(([c]) => c === 'casca_gravar_estado').length, gravacoesAntes, 'nenhuma gravação');
+});
+
+test('descritor lateral sem mainSession depois da busca falha com err.studyhost.sideUnreadable sem mudar nada', async () => {
+  /* 1.5.3: `sidechatRecords` aceita o descritor por schemaVersion/engine
+     (`search-sources.cjs:184-189`), então `resolve` o acha; `study-host.cjs:8-18`
+     relê o arquivo e recusa sem `mainSession`. */
+  const conversas = new Map([
+    [`opencode-${UUID_A}.json`, conversaNativa(UUID_A, CURSO_A)],
+    [`opencode-${UUID_SC}.json`, conversaNativa(UUID_SC, CURSO_B, [
+      {role: 'assistant', content: [{type: 'text', text: 'Fala sobre bússolas magnéticas'}]},
+    ])],
+  ]);
+  const laterais = new Map([[SIDECHAT_ARQUIVO, descritorLateral({courseId: CURSO_B, mainSession: SESSAO_B, claude: SIDECHAT_NATIVO})]]);
+  const casca = await subirCasca({
+    sufixo: 'side-sem-main', estadoInicial: estadoDeCurso({courseId: CURSO_A, session: SESSAO_A, courseStates: {
+      [CURSO_A]: estadoCursoComSessao(CURSO_A, SESSAO_A), [CURSO_B]: estadoCursoComSessao(CURSO_B, SESSAO_B),
+    }}),
+    config: CONFIG_DUAS, conversas, laterais,
+  });
+  await casca.desk.init();
+  const busca = await casca.desk.studySearch({query: 'bússolas magnéticas'});
+  const hit = busca.hits.find((/** @type {any} */ h) => h.source === 'lateral');
+  assert.ok(hit);
+  const semMain = JSON.parse(laterais.get(SIDECHAT_ARQUIVO) || '{}');
+  delete semMain.mainSession;
+  laterais.set(SIDECHAT_ARQUIVO, JSON.stringify(semMain));
+  const antes = JSON.stringify(casca.estadoAtual());
+  await rejeitaCom(casca.desk.studySearchOpen({id: hit.id}), 'Este chat lateral está ilegível; o arquivo foi preservado.', 'sideUnreadable');
+  assert.equal(JSON.stringify(casca.estadoAtual()), antes, 'estado intacto');
 });
 
 test('connect em voo não é cancelado quando a validação do resultado falha', async () => {
@@ -683,7 +754,9 @@ test('connect em voo não é cancelado quando a validação do resultado falha',
   const trava = casca.bloquear('casca_tutor_subir');
   const voo = casca.desk.connect('id-voo-falha');
   await comPrazo(trava.chegada(), 1000, 'connect em voo');
-  await rejeitaCom(casca.desk.studySearchOpen({id: hit.id}), 'A matéria deste estudo não está configurada.', 'cursoUnset com connect em voo');
+  /* 1.5.3: `search.cjs:406-420` devolve `search.error.unauthorized`;
+     `study-host.cjs:31` lança antes de validar e o connect em voo segue. */
+  await rejeitaCom(casca.desk.studySearchOpen({id: hit.id}), 'O resultado saiu da biblioteca autorizada.', 'unauthorized com connect em voo');
   trava.liberar();
   const carga = await comPrazo(voo, 2000, 'connect segue depois da validação falha');
   assert.ok(carga && typeof carga.session === 'string', 'o connect em voo não foi cancelado pela validação que falhou');

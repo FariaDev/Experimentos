@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lGlDCEjLLzSxDiHDJQDiub4sP/kABrm/gBn1dRqNUHE=' 'wasm-unsafe-eval' 'sha256-lGlDCEjLLzSxDiHDJQDiub4sP/kABrm/gBn1dRqNUHE=' 'sha256-lGlDCEjLLzSxDiHDJQDiub4sP/kABrm/gBn1dRqNUHE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-tw1rpTKebMQsmtJOqHWgckTxVYdY7GKk9ZNy/34ZeNk=' 'wasm-unsafe-eval' 'sha256-tw1rpTKebMQsmtJOqHWgckTxVYdY7GKk9ZNy/34ZeNk=' 'sha256-tw1rpTKebMQsmtJOqHWgckTxVYdY7GKk9ZNy/34ZeNk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -12357,7 +12357,7 @@ function criarAberturaResultadoBusca(deps) {
       freeRecord = deps.buscarRegistroLivre(destination.scope.slice(5)) || null;
       if (!freeRecord) throw new Error(t('err.studyhost.freeGone'));
     }
-    if (destination.scope === idLivre && destination.path && ['pdf', 'material'].includes(destination.kind)) {
+    if ((destination.scope === idLivre || destination.scope === 'free') && destination.path && ['pdf', 'material'].includes(destination.kind)) {
       freeRecord = deps.registrosLivres().find((/** @type {any} */ record) => (record.materials || []).some((/** @type {any} */ material) => material.path === destination.path)) || null;
       if (!freeRecord) throw new Error(t('err.studyhost.freePdfGone'));
     }
@@ -12379,7 +12379,7 @@ function criarAberturaResultadoBusca(deps) {
       freeRecord = deps.registroLivrePorToken(sideRecord.mainSession) || null;
     }
     if (freeRecord) targetId = idLivre;
-    if (destination.scope === idLivre) targetId = idLivre;
+    if (destination.scope === idLivre || destination.scope === 'free') targetId = idLivre;
     const cursos = await deps.cursos();
     if (targetId && targetId !== idLivre && !cursos.some((/** @type {any} */ curso) => curso?.id === targetId)) {
       throw new Error(t('err.studyhost.courseUnset'));
@@ -12429,6 +12429,1807 @@ function criarAberturaResultadoBusca(deps) {
     }
     const data = await deps.dadosIniciais();
     return {destination, data, ...(sideRecord ? {sidechat: await deps.lerLateral({id: sideRecord.id})} : {})};
+  };
+}
+
+/* Busca de estudos — texto, caminhos e hashes fiéis à 1.5.3
+   (`search-text.cjs:12-126`). Tudo fica dentro da fábrica para não colidir
+   com outros módulos embutidos no mesmo bloco clássico da casca. */
+
+/**
+ * Cria os auxiliares de dobra/casamento/trecho, caminhos nativos e leitura.
+ * @param {{invoke: (comando: string, args?: Record<string, unknown>) => Promise<any>,
+ *   nucleos: Record<string, any>,
+ *   deps?: Record<string, any>,
+ *   sha1Hex: (texto: string) => string}} opts
+ * @returns {Record<string, any>}
+ */
+function criarBuscaTextoCaminhos(opts) {
+  const {invoke, nucleos, sha1Hex} = opts;
+  const deps = opts.deps || {};
+  const core = nucleos?.studysearch || {};
+  const MAX_DOCS = 400;
+  const MAX_DOC_CHARS = 4000;
+  const MAX_PDF_PAGES = 400;
+  const MAX_TITLE = 160;
+  const MAX_INDEX_BYTES = 24 * 1024 * 1024;
+  const MAX_FILE_BYTES = 8 * 1024 * 1024;
+  const MARK = /[\u0300-\u036f]/g;
+
+  const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  const text = (v, max = 4096) => (typeof v === 'string' ? v.slice(0, max) : '');
+  const whole = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.trunc(n) : 0;
+  };
+  const clip = (v) => String(v ?? '').slice(0, MAX_DOC_CHARS);
+
+  const rawDir = () => String(typeof deps.dirCasca === 'function' ? deps.dirCasca() : '');
+  const sep = () => {
+    const r = rawDir();
+    return r.includes('\\') && !r.includes('/') ? '\\' : '/';
+  };
+
+  /** Resolve `.`/`..` preservando o separador nativo da pasta da casca. */
+  function resolverCaminho(raw) {
+    const cru = String(raw || '').replace(/\\/g, '/');
+    let drive = '';
+    let resto = cru;
+    if (/^[A-Za-z]:/.test(cru)) {
+      drive = cru.slice(0, 2);
+      resto = cru.slice(2);
+      if (!resto.startsWith('/')) resto = '/' + resto;
+    }
+    const abs = !!drive || cru.startsWith('/');
+    const partes = [];
+    for (const seg of resto.split('/')) {
+      if (!seg || seg === '.') continue;
+      if (seg === '..') {
+        if (partes.length && partes[partes.length - 1] !== '..') partes.pop();
+        else if (!abs) partes.push('..');
+        continue;
+      }
+      partes.push(seg);
+    }
+    const s = sep();
+    return drive ? drive + s + partes.join(s) : (abs ? s : '') + partes.join(s);
+  }
+
+  const dirCasca = () => resolverCaminho(rawDir());
+
+  function caminhoAbsoluto(file) {
+    const cru = String(file || '');
+    if (cru.startsWith('/') || /^[A-Za-z]:[\\/]/.test(cru)) return resolverCaminho(cru);
+    return resolverCaminho(`${rawDir().replace(/[\\/]+$/, '')}/${cru}`);
+  }
+
+  const juntarCaminho = (...partes) => resolverCaminho(partes.map((p) => String(p || '')).join('/'));
+  const nomeBase = (file) => String(file || '').replace(/\\/g, '/').split('/').pop() || '';
+
+  function caminhoRelativo(base, file) {
+    const s = sep();
+    const div = (v) => resolverCaminho(v).split(/[\\/]/).filter(Boolean);
+    const b = div(base);
+    const f = div(file);
+    let i = 0;
+    while (i < b.length && i < f.length && b[i] === f[i]) i++;
+    return [...b.slice(i).map(() => '..'), ...f.slice(i)].join(s);
+  }
+
+  const chaveArquivo = (file) => sha1Hex(resolverCaminho(file)).slice(0, 20);
+  const chaveMaterial = (courseId, name) => sha1Hex(`${courseId}\u0000${name}`).slice(0, 20);
+  const chaveRevisao = (courseId, question, file, page) =>
+    sha1Hex(`${courseId}\u0000${question}\u0000${file}\u0000${page}`).slice(0, 20);
+
+  async function sha256Hex(value) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(value)));
+    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  /** Dobra por code point com mapa UTF-16 para recortar no texto original. */
+  function foldText(source) {
+    const input = String(source ?? '');
+    const map = [];
+    let folded = '';
+    let index = 0;
+    for (const ch of input) {
+      const piece = ch.normalize('NFD').replace(MARK, '').toLowerCase().normalize('NFD').replace(MARK, '');
+      for (let i = 0; i < piece.length; i++) {
+        folded += piece[i];
+        map.push(index);
+      }
+      index += ch.length;
+    }
+    return {folded, map};
+  }
+
+  const fold = (source) => foldText(source).folded;
+  const isHigh = (c) => c >= 0xd800 && c <= 0xdbff;
+  const isLow = (c) => c >= 0xdc00 && c <= 0xdfff;
+
+  function snippetOf(source, start, end) {
+    const input = String(source ?? '');
+    const len = input.length;
+    const matchLen = Math.max(0, end - start);
+    const budget = Math.max(0, Number(core.maxSnippetChars?.() ?? 160) - matchLen);
+    const before = Math.min(48, Math.floor(budget / 2));
+    const after = Math.max(0, budget - before);
+    let from = Math.max(0, start - before);
+    let to = Math.min(len, end + after);
+    if (from > 0 && from < len && isLow(input.charCodeAt(from)) && isHigh(input.charCodeAt(from - 1))) from -= 1;
+    if (to > 0 && to < len && isHigh(input.charCodeAt(to - 1)) && isLow(input.charCodeAt(to))) to += 1;
+    const body = input.slice(from, to).replace(/\s+/g, ' ').trim() || input.slice(start, end);
+    if (core.clipText) return core.clipText(from > 0, to < len, body);
+    return `${from > 0 ? '…' : ''}${body}${to < len ? '…' : ''}`;
+  }
+
+  function findMatches(source, needle, limit) {
+    const input = String(source ?? '');
+    if (!input || !needle) return [];
+    const {folded, map} = foldText(input);
+    const out = [];
+    let at = 0;
+    while ((at = folded.indexOf(needle, at)) !== -1) {
+      const start = map[at];
+      if (start == null) break;
+      let end = at + needle.length < map.length ? map[at + needle.length] : input.length;
+      if (end <= start) end = start + ((input.codePointAt(start) || 0) > 0xffff ? 2 : 1);
+      if (end > input.length) end = input.length;
+      out.push({
+        index: start,
+        snippet: snippetOf(input, start, end),
+        startHit: at === 0,
+        wordHit: at === 0 || !/[a-z0-9]/.test(folded[at - 1] || ''),
+      });
+      if (out.length >= limit) break;
+      at += Math.max(1, needle.length);
+    }
+    return out;
+  }
+
+  function clampLimit(value) {
+    const n = Math.floor(Number(value));
+    const invalid = !Number.isFinite(n) || n < 1;
+    const over = n > Number(core.maxLimit?.() ?? 50);
+    const capped = Number.isFinite(n) ? Math.max(0, n) : 0;
+    if (core.clampLimit) return Number(core.clampLimit(invalid, over, capped));
+    return invalid ? 30 : over ? 50 : n;
+  }
+
+  async function estatisticaArquivo(file) {
+    try {
+      const st = typeof deps.estatistica === 'function'
+        ? await deps.estatistica(file)
+        : await invoke('casca_stat_simples', {caminho: file});
+      if (!st) return null;
+      return {
+        mtimeMs: whole(st.mtimeMs ?? st.mtime_ms),
+        size: whole(st.size ?? st.tamanho),
+        isFile: st.isFile !== false && st.ehArquivo !== false,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async function lerEstudo(nome) {
+    try {
+      const t = await invoke('casca_estudo_ler', {nome});
+      return typeof t === 'string' ? t : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function lerLegado(rel) {
+    try {
+      const t = await invoke('casca_legado_ler', {relativo: rel});
+      return typeof t === 'string' ? t : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function lerConversa(nome) {
+    try {
+      const t = await invoke('casca_conversa_ler', {nome});
+      return typeof t === 'string' ? t : null;
+    } catch {
+      return null;
+    }
+  }
+
+  return {
+    MAX_DOCS,
+    MAX_DOC_CHARS,
+    MAX_PDF_PAGES,
+    MAX_TITLE,
+    MAX_INDEX_BYTES,
+    MAX_FILE_BYTES,
+    plain,
+    text,
+    whole,
+    clip,
+    dirCasca,
+    resolverCaminho,
+    caminhoAbsoluto,
+    juntarCaminho,
+    nomeBase,
+    caminhoRelativo,
+    chaveArquivo,
+    chaveMaterial,
+    chaveRevisao,
+    sha1Hex,
+    sha256Hex,
+    foldText,
+    fold,
+    snippetOf,
+    findMatches,
+    clampLimit,
+    estatisticaArquivo,
+    lerEstudo,
+    lerLegado,
+    lerConversa,
+  };
+}
+
+/* Busca de estudos — rótulos da biblioteca de conversas e candidatos por fonte
+   (`search-sources.cjs:121-469`). */
+
+/**
+ * Monta os rótulos (`chat-library.json`) e coleta os candidatos da 1.5.3.
+ * @param {{caminhos: Record<string, any>,
+ *   deps: Record<string, any>,
+ *   invoke: (comando: string, args?: Record<string, unknown>) => Promise<any>,
+ *   opcoes: Record<string, any>}} entrada
+ * @returns {{carregarRotulos: Function, labelFor: Function, chatFields: Function,
+ *   cursosParaBusca: Function, gather: Function}}
+ */
+function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
+  const {
+    MAX_TITLE,
+    plain,
+    text,
+    whole,
+    dirCasca,
+    caminhoAbsoluto,
+    juntarCaminho,
+    nomeBase,
+    caminhoRelativo,
+    resolverCaminho,
+    sha1Hex,
+    sha256Hex,
+    estatisticaArquivo,
+    lerEstudo,
+    lerConversa: lerConversaTexto,
+  } = caminhos;
+  const FREE = 'mesa-free';
+  const PDF_RE = /\.pdf$/i;
+  const NATIVE_RE = /^(?:claude|opencode)-[0-9a-f-]{36}\.json$/;
+  const PI_SESSION_RE = /^pi-\d+\.jsonl$/;
+  const CHAT_ID_RE = /^chat-[a-f0-9]{32}$/;
+  const FREE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+  const MAX_STATE_SESSIONS = 2000;
+
+  async function lerDescritorConversa(nome) {
+    const texto = await lerConversaTexto(nome);
+    return typeof texto === 'string' ? analisarConversaNativa(texto, nome) : null;
+  }
+
+  async function carregarRotulos() {
+    const byKey = new Map();
+    const byRel = new Map();
+    const texto = await lerEstudo('chat-library.json');
+    if (texto === null || new TextEncoder().encode(texto).length > 2 * 1024 * 1024) {
+      return {byKey, byRel};
+    }
+    let raw;
+    try {
+      raw = JSON.parse(texto);
+    } catch {
+      return {byKey, byRel};
+    }
+    if (!plain(raw) || raw.version !== 1 || !plain(raw.items)) return {byKey, byRel};
+    const entries = Object.entries(raw.items);
+    if (entries.length > 10000) return {byKey, byRel};
+    for (const [key, value] of entries) {
+      let parts;
+      try {
+        parts = JSON.parse(key);
+      } catch {
+        continue;
+      }
+      const partsOk = Array.isArray(parts) && parts.length === 2 && typeof parts[0] === 'string' && typeof parts[1] === 'string';
+      if (!partsOk) continue;
+      const title = text(value?.title, MAX_TITLE);
+      const topic = text(value?.topic, 80);
+      const favorite = value?.favorite === true;
+      if (!title && !topic && !favorite) continue;
+      const id = `chat-${(await sha256Hex(key)).slice(0, 32)}`;
+      const label = {id, rel: parts[1], title, topic, favorite};
+      byKey.set(`${parts[0]}\u0000${parts[1]}`, label);
+      if (parts[1].startsWith('/') || /^[A-Za-z]:[\\/]/.test(parts[1])) {
+        byKey.set(`${parts[0]}\u0000${resolverCaminho(parts[1])}`, label);
+      }
+      byRel.set(parts[1], byRel.has(parts[1]) ? null : label);
+    }
+    return {byKey, byRel};
+  }
+
+  function labelFor(store, file, courseId) {
+    if (!store || !file) return null;
+    const rel = caminhoRelativo(dirCasca(), file);
+    if (!rel || rel.startsWith('..') || rel.startsWith('/') || /^[A-Za-z]:/.test(rel)) return null;
+    const prefixo = `${courseId || ''}\u0000`;
+    return store.byKey.get(prefixo + rel)
+      || store.byKey.get(prefixo + resolverCaminho(file))
+      || store.byKey.get(prefixo + file)
+      || store.byRel.get(rel)
+      || null;
+  }
+
+  const chatFields = (chat) => ({
+    chatId: chat && CHAT_ID_RE.test(String(chat.id || '')) ? chat.id : '',
+    topic: chat ? text(chat.topic, 80) : '',
+    favorite: chat?.favorite === true,
+  });
+
+  /* Matérias da busca: quando o host injeta `cursos` (o `courses` do main,
+     `main.cjs:269`), a lista já é a autoritativa (visíveis + Livre); sem a
+     injeção (harness de unidade), mantém Livre + matéria corrente. */
+  async function cursosParaBusca() {
+    const temCursos = typeof opcoes.cursos === 'function';
+    let raw = [];
+    if (temCursos) {
+      try {
+        raw = await opcoes.cursos();
+      } catch {
+        raw = [];
+      }
+    }
+    if (!Array.isArray(raw)) raw = [];
+    if (!temCursos) {
+      if (!raw.some((c) => c?.id === FREE)) raw = [{id: FREE, name: 'Livre', path: ''}, ...raw];
+      if (!raw.some((c) => c?.id && c.id !== FREE)) {
+        const atual = opcoes.cursoAtual?.() || {};
+        if (atual.id && atual.id !== FREE) {
+          raw.push({id: atual.id, name: atual.name || atual.id, path: atual.pastaCurso || ''});
+        }
+      }
+    }
+    const out = [];
+    const seen = new Set();
+    for (const one of raw) {
+      if (!plain(one)) continue;
+      const id = text(one.id, 200);
+      const name = text(one.name, 200) || id;
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      let dir = text(one.path, 4096);
+      if (!dir && id !== FREE) dir = juntarCaminho(dirCasca(), 'learning/Courses', id);
+      out.push({id, name, path: dir});
+    }
+    return out;
+  }
+
+  async function lerBiblioteca(curso) {
+    if (!curso.path) return [];
+    const fn = typeof deps.lerBibliotecaCurso === 'function'
+      ? deps.lerBibliotecaCurso
+      : deps.abrirDestino?.bibliotecaDoCurso;
+    if (typeof fn !== 'function') return [];
+    try {
+      const r = await fn(curso.path);
+      if (Array.isArray(r?.library)) return r.library;
+      return Array.isArray(r) ? r : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async function lerRegistrosLivres() {
+    const fn = typeof deps.lerRegistrosLivres === 'function'
+      ? deps.lerRegistrosLivres
+      : deps.abrirDestino?.registrosLivres;
+    if (typeof fn !== 'function') return [];
+    try {
+      const r = await fn();
+      return Array.isArray(r) ? r : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async function registrosLaterais() {
+    if (typeof deps.lerLaterais !== 'function') return [];
+    try {
+      const r = await deps.lerLaterais();
+      return Array.isArray(r) ? r : Object.values(r || {});
+    } catch {
+      return [];
+    }
+  }
+
+  async function lerEstadoDesk() {
+    const fn = typeof opcoes.estadoDesk === 'function'
+      ? opcoes.estadoDesk
+      : (typeof deps.estadoDesk === 'function'
+        ? deps.estadoDesk
+        : (typeof deps.lerEstado === 'function' ? deps.lerEstado : null));
+    if (typeof fn !== 'function') return {};
+    let bruto;
+    try {
+      bruto = fn();
+    } catch {
+      return {};
+    }
+    if (!plain(bruto)) return {};
+    try {
+      const copia = JSON.parse(JSON.stringify(bruto));
+      return plain(copia) ? copia : {};
+    } catch {
+      return {};
+    }
+  }
+
+  /* Sessões Pi conhecidas: estados por matéria + sessão corrente + Livre +
+     `pi-*.jsonl` — fiel a `search-sources.cjs:119-172`. O defeito da linha
+     duplicada (`kind: 'pi'` antes de `claudeCandidates`) é herdado de propósito
+     da 1.5.3 (`search-sources.cjs:118-170,214-245`). */
+  async function candidatosPi(state, livres) {
+    const out = new Map();
+    const push = async (file, meta = {}) => {
+      if (typeof file !== 'string' || !file) return;
+      const abs = caminhoAbsoluto(file);
+      const stats = await estatisticaArquivo(abs);
+      if (!stats || !stats.isFile) return;
+      if (out.has(abs)) {
+        const existing = out.get(abs);
+        if (!existing.courseId && meta.courseId) existing.courseId = meta.courseId;
+        if (meta.scope === 'free') existing.scope = 'free';
+        return;
+      }
+      out.set(abs, {
+        file: abs,
+        kind: 'pi',
+        source: 'conversa',
+        scope: meta.scope || 'runtime',
+        courseId: text(meta.courseId, 200),
+        title: text(meta.title, MAX_TITLE),
+        when: whole(meta.when) || Math.round(stats.mtimeMs) || 0,
+        stats,
+      });
+    };
+    const courseStates = plain(state.courseStates) ? state.courseStates : {};
+    for (const [courseId, courseState] of Object.entries(courseStates)) {
+      if (!plain(courseState)) continue;
+      for (const session of Array.isArray(courseState.sessions) ? courseState.sessions : []) {
+        if (!plain(session)) continue;
+        await push(session.path, {courseId, title: session.preview, when: session.started});
+      }
+      await push(courseState.session, {courseId});
+    }
+    if (state.session) {
+      const owner = text(state.courseId, 200);
+      await push(state.session, {courseId: owner, scope: owner === FREE ? 'free' : 'runtime'});
+    }
+    for (const freeSession of livres) {
+      if (freeSession.nativePath) {
+        await push(freeSession.nativePath, {
+          scope: 'free',
+          courseId: FREE,
+          title: freeSession.title,
+          when: Date.parse(freeSession.updatedAt) || 0,
+        });
+      }
+    }
+    /* No porte os `pi-*.jsonl` legados moram em `conversations/` (a raiz do
+       runtime não tem comando de listagem/leitura sem afrouxar guarda). */
+    try {
+      const lista = await invoke('casca_legado_listar', {pasta: 'conversations'});
+      for (const rel of Array.isArray(lista) ? lista : []) {
+        if (typeof rel !== 'string') continue;
+        const partes = rel.split('/');
+        if (partes.length !== 2 || partes[0] !== 'conversations') continue;
+        if (!PI_SESSION_RE.test(partes[1])) continue;
+        await push(juntarCaminho(dirCasca(), 'conversations', partes[1]));
+      }
+    } catch { /* sem conversas legadas: nada a varrer */ }
+    return [...out.values()].slice(0, MAX_STATE_SESSIONS);
+  }
+
+  async function candidatosConversas(candidates, labels, laterais, nativosLateral) {
+    let rels = [];
+    try {
+      const lista = await invoke('casca_legado_listar', {pasta: 'conversations'});
+      rels = Array.isArray(lista) ? lista : [];
+    } catch {
+      rels = [];
+    }
+    for (const rel of rels) {
+      if (typeof rel !== 'string' || rel.split('/').length !== 2) continue;
+      const base = rel.split('/').pop() || '';
+      if (!NATIVE_RE.test(base)) continue;
+      const file = juntarCaminho(dirCasca(), 'conversations', base);
+      if (nativosLateral.has(file)) continue;
+      const stats = await estatisticaArquivo(file);
+      if (!stats || !stats.isFile) continue;
+      const record = await lerDescritorConversa(base);
+      if (!record) continue;
+      const courseId = text(record.courseId, 200);
+      const one = {
+        file,
+        kind: 'claude',
+        source: 'conversa',
+        libraryCourseId: courseId,
+        scope: courseId === FREE || !courseId ? 'runtime' : 'course',
+        courseId,
+        engine: base.startsWith('claude-') ? 'claude' : 'opencode',
+        title: text(record.preview, MAX_TITLE),
+        when: whole(record.started),
+        messages: Array.isArray(record.messages) ? record.messages : [],
+        stats,
+      };
+      one.chat = labelFor(labels, file, courseId);
+      candidates.push(one);
+    }
+  }
+
+  async function candidatosLaterais(candidates, laterais) {
+    for (const lat of laterais) {
+      if (!plain(lat) || typeof lat.id !== 'string' || !lat.id) continue;
+      const fileName = typeof lat.fileName === 'string' && lat.fileName ? lat.fileName : `${lat.id}.json`;
+      const file = juntarCaminho(dirCasca(), 'sidechats', fileName);
+      const stats = await estatisticaArquivo(file);
+      const courseId = text(lat.courseId, 200);
+      const engine = ['pi', 'claude', 'opencode'].includes(lat.engine) ? lat.engine : 'pi';
+      const natPath = typeof lat.nativePath === 'string' && lat.nativePath
+        ? lat.nativePath
+        : typeof lat.claude === 'string' ? lat.claude : '';
+      let messages = [];
+      if (engine === 'pi') {
+        messages = Array.isArray(lat.messages) ? lat.messages : [];
+      } else if (natPath) {
+        const nativo = await lerDescritorConversa(nomeBase(natPath));
+        messages = Array.isArray(nativo?.messages) ? nativo.messages : [];
+      }
+      const piFile = typeof lat.session === 'string' && lat.session
+        ? lat.session
+        : juntarCaminho(dirCasca(), 'sidechats', `${lat.id}.jsonl`);
+      const fallbackFile = messages.length || engine !== 'pi' ? '' : piFile;
+      const sourceFile = engine !== 'pi' ? natPath : '';
+      const sigStat = sourceFile || fallbackFile
+        ? await estatisticaArquivo(caminhoAbsoluto(sourceFile || fallbackFile))
+        : null;
+      candidates.push({
+        file,
+        kind: 'sidechat',
+        source: 'lateral',
+        scope: courseId === FREE || !courseId ? 'runtime' : 'course',
+        courseId,
+        title: '',
+        when: whole(lat.updatedAt) || whole(lat.createdAt),
+        messages: messages.length ? messages : null,
+        fallbackFile,
+        sourceSig: sigStat ? `${Math.round(sigStat.mtimeMs)}:${sigStat.size}:` : '',
+        engine,
+        stats: stats || {mtimeMs: 0, size: 1, isFile: true},
+      });
+    }
+  }
+
+  async function candidatosArquivos(candidates) {
+    const arquivos = [
+      ['review.json', 'review', 'caderno', 'review.json'],
+      ['pdf-notes.json', 'notes', 'nota', 'pdf-notes.json'],
+    ];
+    for (const [nome, kind, source, arquivo] of arquivos) {
+      const texto = await lerEstudo(nome);
+      if (texto === null) continue;
+      let store = null;
+      try {
+        store = JSON.parse(texto);
+        if (!plain(store)) store = null;
+      } catch {
+        store = null;
+      }
+      candidates.push({
+        file: juntarCaminho(dirCasca(), arquivo),
+        kind,
+        source,
+        scope: 'runtime',
+        courseId: '',
+        title: '',
+        when: 0,
+        virtual: true,
+        store,
+        sigExtra: sha1Hex(texto),
+      });
+    }
+  }
+
+  async function candidatosLivres(candidates, labels, registros = null) {
+    const livres = (registros || await lerRegistrosLivres())
+      .filter((r) => plain(r) && FREE_ID_RE.test(String(r.id || '')));
+    for (const record of livres) {
+      const m = Array.isArray(record.materials) ? record.materials : [];
+      const materials = m
+        .map((mat) => ({name: text(mat?.name, 200), path: text(mat?.path, 4096)}))
+        .filter((mat) => mat.name && mat.path);
+      const sigMaterial = m.map((mat) => text(mat?.name, 200));
+      candidates.push({
+        file: juntarCaminho(dirCasca(), 'free', record.id, 'workspace.json'),
+        kind: 'free',
+        source: 'livre',
+        scope: 'free',
+        courseId: FREE,
+        chat: record.nativePath ? labelFor(labels, caminhoAbsoluto(record.nativePath), FREE) : null,
+        title: text(record.title, MAX_TITLE),
+        when: Date.parse(record.updatedAt) || 0,
+        sessionId: record.id,
+        materials,
+        record: {...record, materials: m},
+        virtual: true,
+        sigExtra: sha1Hex(JSON.stringify([record.title, record.draft, sigMaterial])),
+      });
+      for (const mat of m) {
+        const file = text(mat?.path, 4096);
+        if (!file || !PDF_RE.test(file)) continue;
+        const stats = await estatisticaArquivo(file);
+        if (!stats || !stats.isFile) continue;
+        candidates.push({
+          file: resolverCaminho(file),
+          kind: 'pdf',
+          source: 'pdf',
+          scope: 'free',
+          courseId: FREE,
+          courseName: '',
+          title: text(mat?.name, MAX_TITLE),
+          when: 0,
+          materialName: text(mat?.name, 200),
+          sessionId: record.id,
+          stats,
+        });
+      }
+    }
+  }
+
+  async function candidatosMaterias(candidates, courses) {
+    for (const course of courses) {
+      const pdfs = (await lerBiblioteca(course)).filter((p) => plain(p) && p.name && p.path);
+      const names = pdfs
+        .map((pdf) => ({
+          name: text(pdf.name, 200),
+          path: text(pdf.path, 4096),
+          relativePath: caminhoRelativo(course.path, pdf.path).split(/[\\/]/).join('/'),
+        }))
+        .filter((p) => p.name && p.path);
+      candidates.push({
+        file: `course:${course.id}`,
+        kind: 'material',
+        source: 'materia',
+        scope: 'course',
+        courseId: course.id,
+        courseName: course.name,
+        title: course.name,
+        when: 0,
+        names,
+      });
+      for (const pdf of pdfs) {
+        candidates.push({
+          file: resolverCaminho(String(pdf.path)),
+          kind: 'pdf',
+          source: 'pdf',
+          scope: 'course',
+          courseId: course.id,
+          courseName: course.name,
+          title: text(pdf.name, MAX_TITLE),
+          when: 0,
+          materialName: text(pdf.name, 200),
+        });
+      }
+    }
+  }
+
+  async function gather(courses) {
+    const state = await lerEstadoDesk();
+    const livres = await lerRegistrosLivres();
+    const labels = await carregarRotulos();
+    const laterais = await registrosLaterais();
+    const nativosLateral = new Set();
+    const candidates = [];
+    for (const lat of laterais) {
+      const nat = typeof lat?.nativePath === 'string'
+        ? lat.nativePath
+        : typeof lat?.claude === 'string' ? lat.claude : '';
+      if (nat) nativosLateral.add(caminhoAbsoluto(nat));
+    }
+    for (const one of await candidatosPi(state, livres)) {
+      one.chat = labelFor(labels, one.file, one.scope === 'free' ? FREE : one.courseId);
+      candidates.push(one);
+    }
+    await candidatosConversas(candidates, labels, laterais, nativosLateral);
+    await candidatosLaterais(candidates, laterais);
+    await candidatosArquivos(candidates);
+    await candidatosLivres(candidates, labels, livres);
+    await candidatosMaterias(candidates, courses);
+    return {candidates};
+  }
+
+  return {carregarRotulos, labelFor, chatFields, cursosParaBusca, gather};
+}
+
+/* Busca de estudos — extração de documentos por fonte fiel à 1.5.3
+   (`search-extract.cjs:12-233`): falas, Caderno, anotações, Livre, materiais
+   e PDFs. */
+
+/**
+ * Cria o extrator de candidatos da busca de estudos.
+ * @param {{caminhos: Record<string, any>,
+ *   deps: Record<string, any>,
+ *   normalizarNotas?: (itens: unknown[]) => any[],
+ *   chatFields: (chat: Record<string, any> | null) => Record<string, any>}} entrada
+ * @returns {{extractCandidate: Function}}
+ */
+function criarBuscaExtracao({caminhos, deps, normalizarNotas, chatFields}) {
+  const {
+    MAX_DOCS,
+    MAX_DOC_CHARS,
+    MAX_PDF_PAGES,
+    MAX_TITLE,
+    plain,
+    text,
+    whole,
+    clip,
+    dirCasca,
+    nomeBase,
+    caminhoRelativo,
+    chaveMaterial,
+    chaveRevisao,
+    lerLegado,
+  } = caminhos;
+  const CONTEXT_END = '\n[Fim do contexto do chat lateral]\n\n';
+
+  function firstUserTitle(docs) {
+    for (const doc of docs) {
+      if (doc.role === 'user' && doc.text.trim()) {
+        return doc.text.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE);
+      }
+    }
+    return '';
+  }
+
+  function parsePiLine(line) {
+    if (typeof line !== 'string' || !line.trim() || line.indexOf('"message"') === -1) return null;
+    let entry;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      return null;
+    }
+    if (!plain(entry)) return null;
+    const message = plain(entry.message) ? entry.message : entry;
+    if (!plain(message)) return null;
+    if (entry.type !== undefined && entry.type !== 'message' && !plain(entry.message)) return null;
+    const role = message.role === 'user' ? 'user' : message.role === 'assistant' ? 'assistant' : '';
+    if (!role) return null;
+    let body = '';
+    if (typeof message.content === 'string') {
+      body = message.content;
+    } else if (Array.isArray(message.content)) {
+      for (const part of message.content) {
+        if (plain(part) && part.type === 'text' && typeof part.text === 'string') {
+          body += (body ? '\n' : '') + part.text;
+        }
+      }
+    }
+    if (!body.trim()) return null;
+    const when = whole(message.timestamp) || Date.parse(entry.timestamp) || 0;
+    return {role, text: body, when: Number.isFinite(when) ? when : 0};
+  }
+
+  function stripContextEnvelope(body) {
+    if (!body.startsWith('[Contexto do chat lateral]')) return body;
+    const at = body.indexOf(CONTEXT_END);
+    return at === -1 ? body : body.slice(at + CONTEXT_END.length);
+  }
+
+  function docsFromMessages(messages, when = 0) {
+    const list = Array.isArray(messages) ? messages : [];
+    const docs = [];
+    let partial = list.length > MAX_DOCS;
+    for (let index = 0; index < list.length && index < MAX_DOCS; index++) {
+      const message = list[index];
+      if (!plain(message)) continue;
+      const role = message.role === 'user' ? 'user' : message.role === 'assistant' ? 'assistant' : '';
+      if (!role) continue;
+      let body = '';
+      if (typeof message.content === 'string') {
+        body = message.content;
+      } else if (Array.isArray(message.content)) {
+        for (const part of message.content) {
+          if (plain(part) && part.type === 'text' && typeof part.text === 'string') {
+            body += (body ? '\n' : '') + part.text;
+          }
+        }
+      }
+      if (!body.trim()) continue;
+      if (role === 'user') body = stripContextEnvelope(body);
+      if (body.length > MAX_DOC_CHARS) partial = true;
+      docs.push({
+        i: docs.length,
+        role,
+        text: body.slice(0, MAX_DOC_CHARS),
+        when: whole(message.timestamp) || when,
+      });
+    }
+    return {docs, partial};
+  }
+
+  function extractPiText(raw, candidate) {
+    if (raw === null) return {docs: [], partial: false};
+    const docs = [];
+    const lines = raw.split('\n');
+    let partial = lines.length > 20000;
+    for (let index = 0; index < lines.length && index < 20000; index++) {
+      const message = parsePiLine(lines[index]);
+      if (!message) continue;
+      if (docs.length >= MAX_DOCS) {
+        partial = true;
+        break;
+      }
+      if (message.text.length > MAX_DOC_CHARS) partial = true;
+      const body = message.role === 'user' ? stripContextEnvelope(message.text) : message.text;
+      docs.push({
+        i: docs.length,
+        role: message.role,
+        text: clip(body),
+        when: message.when || candidate.when || 0,
+      });
+    }
+    return {docs, partial};
+  }
+
+  async function lerTextoPdf(file, candidate) {
+    if (typeof deps.lerTextoPdf === 'function') return deps.lerTextoPdf(file, candidate);
+    if (typeof deps.pdfText === 'function') return deps.pdfText(file, candidate);
+    throw Error('pdf');
+  }
+
+  async function lerTextoPi(file) {
+    if (typeof deps.lerArquivoPi === 'function') return deps.lerArquivoPi(file);
+    const rel = caminhoRelativo(dirCasca(), file).split(/[\\/]/).join('/');
+    if (!rel || rel.startsWith('..') || rel.startsWith('/') || /^[A-Za-z]:/.test(rel)) return null;
+    return await lerLegado(rel);
+  }
+
+  /* `extractPi` fiel (`search-extract.cjs:26-44`): sem tirar o envelope de
+     contexto (o lateral é que tira), com os mesmos tetos de linhas/falas. */
+  async function extrairPi(candidate) {
+    const raw = await lerTextoPi(candidate.file);
+    if (raw === null) throw new Error('Não foi possível ler o arquivo da conversa.');
+    const docs = [];
+    let partial = false;
+    const lines = raw.split('\n');
+    if (lines.length > 20000) partial = true;
+    for (let index = 0; index < lines.length && index < 20000; index++) {
+      const message = parsePiLine(lines[index]);
+      if (!message) continue;
+      if (docs.length >= MAX_DOCS) {
+        partial = true;
+        break;
+      }
+      if (message.text.length > MAX_DOC_CHARS) partial = true;
+      docs.push({
+        i: docs.length,
+        role: message.role,
+        text: clip(message.text),
+        when: message.when || candidate.when || 0,
+      });
+    }
+    return {
+      title: candidate.chat?.title || candidate.title || firstUserTitle(docs),
+      docs,
+      partial,
+      ...chatFields(candidate.chat),
+    };
+  }
+
+  async function extrairClaude(candidate) {
+    const {docs, partial} = docsFromMessages(candidate.messages || [], candidate.when || 0);
+    return {
+      title: candidate.chat?.title || candidate.title || firstUserTitle(docs),
+      docs,
+      partial,
+      ...chatFields(candidate.chat),
+    };
+  }
+
+  async function extrairSidechat(candidate) {
+    if (candidate.messages) {
+      const {docs, partial} = docsFromMessages(candidate.messages, candidate.when);
+      return {title: candidate.title || firstUserTitle(docs), docs, partial};
+    }
+    const rel = candidate.fallbackFile
+      ? caminhoRelativo(dirCasca(), candidate.fallbackFile).split(/[\\/]/).join('/')
+      : '';
+    const raw = rel ? await lerLegado(rel) : null;
+    const r = extractPiText(raw, candidate);
+    return {title: candidate.title || firstUserTitle(r.docs), docs: r.docs, partial: r.partial};
+  }
+
+  async function extrairReview(candidate) {
+    const docs = [];
+    let partial = false;
+    for (const [courseId, items] of Object.entries(candidate.store || {})) {
+      if (!Array.isArray(items)) continue;
+      for (const item of items) {
+        if (!plain(item)) continue;
+        const question = text(item.question, 400);
+        const attempt = text(item.attempt, 400);
+        const difficulty = text(item.difficulty, 240);
+        const ref = plain(item.ref) ? item.ref : {};
+        const page = Math.max(1, whole(ref.page));
+        const file = text(ref.path, 4096);
+        const name = text(ref.name, 200);
+        const body = [question, attempt, difficulty].filter((part) => part.trim()).join('\n') || name;
+        if (!body.trim()) continue;
+        if (docs.length >= MAX_DOCS) {
+          partial = true;
+          break;
+        }
+        docs.push({
+          i: docs.length,
+          role: '',
+          text: clip(body),
+          title: clip(question || name),
+          page,
+          when: 0,
+          courseId,
+          reviewId: chaveRevisao(courseId, question, file, page),
+          materialName: name,
+        });
+      }
+      if (partial) break;
+    }
+    return {title: candidate.title || '', docs, partial};
+  }
+
+  async function extrairNotes(candidate) {
+    const docs = [];
+    let partial = false;
+    for (const [scope, items] of Object.entries(candidate.store || {})) {
+      const lista = normalizarNotas ? normalizarNotas(items) : Array.isArray(items) ? items : [];
+      for (const one of lista) {
+        if (!plain(one) || !one.id) continue;
+        const ref = plain(one.ref) ? one.ref : {};
+        const body = [ref.name, one.quote, one.note]
+          .filter((part) => String(part || '').trim())
+          .join('\n');
+        if (!body.trim()) continue;
+        if (docs.length >= MAX_DOCS) {
+          partial = true;
+          break;
+        }
+        docs.push({
+          i: docs.length,
+          role: '',
+          text: clip(body),
+          title: clip(one.note || one.quote || ref.name),
+          page: whole(ref.page),
+          when: whole(one.updatedAt),
+          courseId: scope,
+          noteId: one.id,
+          materialName: text(ref.name, 200),
+          materialPath: text(ref.path, 4096),
+        });
+      }
+      if (partial) break;
+    }
+    return {title: candidate.title || '', docs, partial};
+  }
+
+  async function extrairFree(candidate) {
+    const record = candidate.record || {};
+    const docs = [];
+    const title = text(record.title, MAX_TITLE);
+    const draftRaw = typeof record.draft === 'string' ? record.draft : '';
+    const draft = text(draftRaw, 20000);
+    let partial = draftRaw.length > 20000;
+    if (title || draft) {
+      docs.push({
+        i: 0,
+        role: '',
+        text: clip([title, draft].filter(Boolean).join('\n')),
+        title: clip(title),
+        when: candidate.when,
+      });
+    }
+    for (const material of Array.isArray(record.materials) ? record.materials : []) {
+      const name = text(material?.name, 200);
+      if (!name) continue;
+      if (docs.length >= MAX_DOCS) {
+        partial = true;
+        break;
+      }
+      docs.push({
+        i: docs.length,
+        role: '',
+        text: clip(name),
+        title: clip(name),
+        when: candidate.when,
+        materialName: name,
+      });
+    }
+    return {
+      title: candidate.chat?.title || candidate.title || text(record?.title, MAX_TITLE),
+      docs,
+      partial,
+      ...chatFields(candidate.chat),
+    };
+  }
+
+  async function extrairMaterial(candidate) {
+    const docs = [];
+    let partial = false;
+    if (candidate.title) {
+      docs.push({
+        i: 0,
+        role: '',
+        text: clip(candidate.title),
+        title: clip(candidate.title),
+        when: 0,
+        materialName: candidate.title,
+        materialId: chaveMaterial(candidate.courseId, candidate.title),
+      });
+    }
+    for (const pdf of candidate.names || []) {
+      if (docs.length >= MAX_DOCS) {
+        partial = true;
+        break;
+      }
+      docs.push({
+        i: docs.length,
+        role: '',
+        text: clip(pdf.name),
+        title: clip(pdf.name),
+        when: 0,
+        materialName: pdf.name,
+        materialPath: pdf.path,
+        materialId: chaveMaterial(candidate.courseId, pdf.relativePath),
+      });
+    }
+    return {title: candidate.title, docs, partial};
+  }
+
+  async function extrairPdf(candidate) {
+    const result = await lerTextoPdf(candidate.file, candidate);
+    const pages = Array.isArray(result) ? result : Array.isArray(result?.pages) ? result.pages : [];
+    const docs = [];
+    let partial = pages.length > MAX_PDF_PAGES;
+    for (const page of pages.slice(0, MAX_PDF_PAGES)) {
+      const number = Math.max(1, whole(page?.page));
+      if (typeof page?.text === 'string' && page.text.length > MAX_DOC_CHARS) partial = true;
+      const body = clip(page?.text);
+      if (!body.trim()) continue;
+      docs.push({
+        i: docs.length,
+        role: '',
+        page: number,
+        text: body,
+        when: 0,
+        materialName: candidate.materialName || nomeBase(candidate.file),
+      });
+    }
+    const baseName = nomeBase(candidate.file);
+    const pdfTitle = typeof result?.title === 'string' ? text(result.title, MAX_TITLE) : '';
+    const aliases = [...new Set([baseName, pdfTitle].filter((v) => v && v !== candidate.title))];
+    return {title: candidate.title || pdfTitle || baseName, aliases, docs, partial};
+  }
+
+  async function extractCandidate(candidate) {
+    switch (candidate.kind) {
+      case 'pi':
+        return extrairPi(candidate);
+      case 'claude':
+        return extrairClaude(candidate);
+      case 'sidechat':
+        return extrairSidechat(candidate);
+      case 'review':
+        return extrairReview(candidate);
+      case 'notes':
+        return extrairNotes(candidate);
+      case 'free':
+        return extrairFree(candidate);
+      case 'material':
+        return extrairMaterial(candidate);
+      case 'pdf':
+        return extrairPdf(candidate);
+      default:
+        return {title: candidate.title || '', docs: []};
+    }
+  }
+
+  return {extractCandidate};
+}
+
+/* Busca de estudos — consulta, índice incremental em memória, varredura e
+   ordenação fiéis à 1.5.3 (`search.cjs:46-411`). A resolução de destino mora
+   em `busca-resolucao.mjs`. */
+
+/**
+ * Cria o motor de busca (índice em memória, hits e catálogo).
+ * @param {{caminhos: Record<string, any>,
+ *   rotulosFontes: Record<string, any>,
+ *   extracao: Record<string, any>,
+ *   nucleos: Record<string, any>,
+ *   agora: () => number}} entrada
+ * @returns {{search: Function, catalog: Function}}
+ */
+function criarBuscaConsulta({caminhos, rotulosFontes, extracao, nucleos, agora}) {
+  const {
+    MAX_DOCS,
+    MAX_INDEX_BYTES,
+    MAX_FILE_BYTES,
+    text,
+    whole,
+    nomeBase,
+    chaveArquivo,
+    sha1Hex,
+    fold,
+    snippetOf,
+    findMatches,
+    clampLimit,
+    estatisticaArquivo,
+  } = caminhos;
+  const {gather, cursosParaBusca} = rotulosFontes;
+  const {extractCandidate} = extracao;
+  const core = nucleos?.studysearch || {};
+  const KNOWN = ['conversa', 'lateral', 'nota', 'caderno', 'livre', 'materia', 'pdf'];
+  const TAGS = {
+    conversa: {$: 'HsConv'},
+    lateral: {$: 'HsSide'},
+    nota: {$: 'HsNote'},
+    caderno: {$: 'HsReview'},
+    livre: {$: 'HsFree'},
+    materia: {$: 'HsMaterial'},
+    pdf: {$: 'HsPdf'},
+  };
+  const SOURCE_ORDER = new Map(KNOWN.map((key, index) => [key, index]));
+  const RANK_NAMES = {
+    RankTitle: 'titulo',
+    RankStart: 'inicio',
+    RankWord: 'palavra',
+    RankAny: 'qualquer',
+  };
+  const rankName = (tag) => RANK_NAMES[tag?.$] || 'qualquer';
+  let indice = {version: 3, files: {}};
+
+  const sourceLabel = (source) => {
+    if (core.sourceLabel) return core.sourceLabel(TAGS[source] || TAGS.conversa);
+    return source;
+  };
+
+  function sourceAllowed(candidate, {selectedCourses, sources, hasPdf, hasAnyCourses}) {
+    if (!sources.has(candidate.source)) return false;
+    const tag = TAGS[candidate.source];
+    const fallback = (ok, courseOk, pdfOk) => {
+      if (tag?.$ === 'HsPdf') return ok && courseOk && pdfOk;
+      if (tag?.$ === 'HsMaterial') return courseOk;
+      return ok;
+    };
+    const allowed = core.allowed
+      ? (ok, courseOk, pdfOk) => core.allowed(tag, ok, courseOk, pdfOk)
+      : fallback;
+    if (candidate.source === 'pdf') {
+      const courseOk = candidate.scope === 'free'
+        ? hasPdf
+        : hasAnyCourses && selectedCourses.has(candidate.courseId);
+      return allowed(true, courseOk, hasPdf);
+    }
+    if (candidate.source === 'materia') {
+      return allowed(true, selectedCourses.has(candidate.courseId), false);
+    }
+    return allowed(true, true, false);
+  }
+
+  function selectedCoursesOf(raw, courses) {
+    const all = [...new Set([...courses.map((c) => c.id), 'mesa-free'])];
+    if (!Array.isArray(raw)) return new Set(all);
+    const validos = raw.map((id) => text(id, 200)).filter((id) => all.includes(id));
+    return new Set(validos);
+  }
+
+  function selectedSourcesOf(raw) {
+    if (!Array.isArray(raw)) return new Set(KNOWN);
+    const validas = raw.map((key) => text(key, 40)).filter((key) => KNOWN.includes(key));
+    return new Set(validas);
+  }
+
+  function docCourseAllowed(courseId, {selectedCourses, explicit, authorizedCourses}, strict = false) {
+    const raw = text(courseId, 200);
+    const scope = raw.startsWith('free:') ? 'mesa-free' : raw;
+    if (!scope) return !explicit;
+    if (strict && scope !== 'mesa-free') {
+      if (!authorizedCourses || !authorizedCourses.has(scope)) return false;
+    }
+    return !explicit || selectedCourses.has(scope);
+  }
+
+  function hitId(record, doc) {
+    const slot = whole(doc?.i) < 0 ? 't' : String(Math.max(0, whole(doc?.i)));
+    switch (record.kind) {
+      case 'pi':
+      case 'claude':
+        return `cv:${record.key}:${slot}`;
+      case 'sidechat':
+        return `sc:${record.key}:${slot}`;
+      case 'pdf':
+        return `pd:${record.key}:${Math.max(1, whole(doc.page))}`;
+      case 'review':
+        return `rv:${doc.reviewId}`;
+      case 'free':
+        return `fr:${record.sessionId}:${slot}`;
+      case 'material':
+        return `mt:${doc.materialId}`;
+      case 'notes':
+        return `nt:${doc.noteId}`;
+      default:
+        return `xx:${record.key}:${Math.max(0, whole(doc.i))}`;
+    }
+  }
+
+  function matchOf(record, doc, match) {
+    return {
+      id: hitId(record, doc),
+      source: record.source,
+      sourceLabel: sourceLabel(record.source),
+      kind: record.kind,
+      title: text(record.title || doc.title || '', 160),
+      topic: text(record.topic || '', 80),
+      favorite: record.favorite === true,
+      chatId: /^chat-[a-f0-9]{32}$/.test(String(record.chatId || '')) ? record.chatId : '',
+      openable: record.kind !== 'material' || !!doc.materialPath,
+      courseId: doc.courseId ?? record.courseId ?? '',
+      courseName: record.courseName || '',
+      role: doc.role || '',
+      page: Math.max(0, whole(doc.page)),
+      fileName: record.materialName
+        || (record.file && !record.file.startsWith('course:') ? nomeBase(record.file) : ''),
+      path: record.kind === 'pdf' ? record.file : '',
+      when: whole(doc.when) || whole(record.when) || 0,
+      snippet: match.snippet,
+      rank: match.rank,
+      count: match.count || 1,
+      _weight: Number(core.rankWeight ? core.rankWeight(match.rank) : 0),
+      _order: SOURCE_ORDER.get(record.source) ?? 99,
+    };
+  }
+
+  function scanRecord(record, needle, {limit, selection}) {
+    const out = [];
+    const perFile = Number(core.maxPerFile?.() ?? 3);
+    const strict = record.source === 'nota' || record.source === 'caderno';
+    const allowedScope = (courseId) => docCourseAllowed(courseId, selection, strict);
+    const aliases = Array.isArray(record.aliases) ? record.aliases : [];
+    const titleFields = [...new Set([record.title, ...aliases].filter(Boolean))];
+    const achadoTitulo = titleFields
+      .map((field) => ({field, at: fold(field).indexOf(needle)}))
+      .find((hit) => hit.at >= 0);
+    const titleHit = allowedScope(record.courseId) ? achadoTitulo || null : null;
+    const topicHit = allowedScope(record.courseId)
+      && !!record.topic
+      && fold(record.topic).includes(needle);
+    if (record.kind !== 'material' && (titleHit || topicHit)) {
+      const field = titleHit ? titleHit.field : record.topic;
+      const at = titleHit ? titleHit.at : fold(field).indexOf(needle);
+      const best = core.best ? core.best(true, false, false) : {$: 'RankTitle'};
+      out.push(matchOf(
+        record,
+        {i: -1, role: '', text: field, title: record.title || field, when: record.when},
+        {snippet: snippetOf(field, at, at + needle.length), rank: best, count: 1},
+      ));
+    }
+    for (const doc of record.docs || []) {
+      if (out.length >= perFile) break;
+      if (!allowedScope(doc.courseId ?? record.courseId)) continue;
+      const room = perFile - out.length;
+      const titleMatch = fold(doc.title || '').includes(needle);
+      const matches = findMatches(doc.text || '', needle, Math.max(1, room + 1));
+      if (!matches.length) {
+        if (titleMatch) {
+          const at = fold(doc.title).indexOf(needle);
+          const best = core.best ? core.best(true, false, false) : {$: 'RankTitle'};
+          out.push(matchOf(record, doc, {
+            snippet: snippetOf(doc.title, at, at + needle.length),
+            rank: best,
+            count: 1,
+          }));
+        }
+        continue;
+      }
+      const count = matches.length;
+      for (const match of matches) {
+        if (out.length >= perFile) break;
+        const rank = core.best
+          ? core.best(titleMatch, match.startHit, match.wordHit)
+          : {$: 'RankAny'};
+        out.push(matchOf(record, doc, {
+          snippet: match.snippet,
+          rank,
+          count,
+          index: match.index,
+        }));
+      }
+    }
+    return out.slice(0, limit);
+  }
+
+  function compareHits(a, b) {
+    return (b._weight - a._weight)
+      || (b.count - a.count)
+      || ((b.when || 0) - (a.when || 0))
+      || (a._order - b._order)
+      || String(a.id).localeCompare(String(b.id));
+  }
+
+  function publicHit(hit) {
+    const {_weight, _order, rank, ...rest} = hit;
+    return {...rest, rank: rankName(rank)};
+  }
+
+  async function search(options = {}) {
+    const clock = agora;
+    const startedAt = clock();
+    const maxQuery = Number(core.maxQueryChars?.() ?? 80);
+    const query = text(options.query, maxQuery).trim();
+    const courses = await cursosParaBusca();
+    const selectedCourses = selectedCoursesOf(options.scope?.courses, courses);
+    const sources = selectedSourcesOf(options.scope?.sources);
+    const limit = clampLimit(options.limit);
+    const result = {
+      query,
+      limit,
+      sources: [...sources],
+      courses: courses.map((c) => ({id: c.id, name: c.name})),
+      hits: [],
+      truncated: false,
+      skipped: {large: 0, errors: 0, files: 0},
+      index: {reused: 0, added: 0, removed: 0, total: 0, incomplete: false},
+      ms: 0,
+    };
+    if (query.length < Number(core.minQueryChars?.() ?? 2)) {
+      result.short = true;
+      result.ms = clock() - startedAt;
+      return result;
+    }
+    const needle = fold(query);
+    const {candidates} = await gather(courses);
+    if (options.fresh) indice = {version: 3, files: {}};
+    const records = [];
+    const presentKeys = new Set(candidates.map((c) =>
+      c.kind === 'material' ? `material:${c.courseId}` : chaveArquivo(c.file)));
+    let dirty = false;
+    let stoppedByBudget = false;
+    let inspected = 0;
+    const deadline = startedAt + Number(core.timeBudgetMs?.() ?? 2500);
+    const maxHitsN = Number(core.maxHits?.() ?? 200);
+    const maxFilesN = Number(core.maxFiles?.() ?? 400);
+    for (const candidate of candidates) {
+      if (options.scope?.freeSessionId
+        && candidate.scope === 'free'
+        && candidate.sessionId !== text(options.scope.freeSessionId, 200)) continue;
+      if (inspected >= maxFilesN) {
+        result.truncated = true;
+        break;
+      }
+      inspected++;
+      const stats = candidate.kind === 'material' || candidate.virtual
+        ? null
+        : candidate.stats !== undefined
+          ? candidate.stats
+          : await estatisticaArquivo(candidate.file);
+      if (candidate.kind !== 'material' && !candidate.virtual && !stats) continue;
+      if (stats && stats.size > MAX_FILE_BYTES) {
+        result.skipped.large++;
+        result.truncated = true;
+        continue;
+      }
+      const key = candidate.kind === 'material'
+        ? `material:${candidate.courseId}`
+        : chaveArquivo(candidate.file);
+      const labelSig = candidate.chat
+        ? sha1Hex([
+          candidate.chat.id,
+          candidate.chat.title,
+          candidate.chat.topic,
+          candidate.chat.favorite,
+        ].join('\u0000')).slice(0, 12)
+        : '';
+      let sig;
+      if (candidate.kind === 'material') {
+        const names = (candidate.names || []).map((pdf) => [pdf.path, pdf.relativePath]);
+        sig = sha1Hex(JSON.stringify([candidate.title, names])).slice(0, 16);
+      } else if (candidate.virtual) {
+        sig = `v:${candidate.sigExtra || ''}${labelSig}`;
+      } else {
+        sig = `${Math.round(stats.mtimeMs)}:${stats.size}:${candidate.sourceSig || ''}${labelSig}`;
+      }
+      const cached = indice.files[key];
+      if (cached && cached.sig === sig && cached.kind === candidate.kind) {
+        cached.at = clock();
+        cached.courseId = candidate.courseId ?? cached.courseId;
+        cached.courseName = candidate.courseName || cached.courseName;
+        cached.title = cached.docs?.length ? cached.title : candidate.title;
+        if (candidate.chat) {
+          cached.chatId = candidate.chat.id;
+          cached.topic = candidate.chat.topic;
+          cached.favorite = candidate.chat.favorite === true;
+        }
+        cached.partial = cached.partial === true;
+        records.push(cached);
+        result.index.reused++;
+        continue;
+      }
+      if (clock() > deadline) {
+        result.truncated = true;
+        stoppedByBudget = true;
+        break;
+      }
+      try {
+        const extracted = await extractCandidate(candidate);
+        const record = {
+          key,
+          sig,
+          kind: candidate.kind,
+          source: candidate.source,
+          scope: candidate.scope,
+          file: candidate.kind === 'material' ? '' : candidate.file,
+          courseId: candidate.courseId || '',
+          courseName: candidate.courseName || '',
+          title: text(extracted.title, 160),
+          aliases: Array.isArray(extracted.aliases)
+            ? extracted.aliases.map((v) => text(v, 160)).filter(Boolean).slice(0, 4)
+            : [],
+          topic: text(extracted.topic, 80),
+          favorite: extracted.favorite === true,
+          chatId: /^chat-[a-f0-9]{32}$/.test(String(extracted.chatId || ''))
+            ? extracted.chatId
+            : '',
+          partial: !!extracted.partial,
+          when: whole(candidate.when),
+          sessionId: candidate.sessionId || '',
+          materialName: candidate.materialName || '',
+          virtual: candidate.virtual === true,
+          at: clock(),
+          docs: extracted.docs.slice(0, MAX_DOCS),
+        };
+        indice.files[key] = record;
+        records.push(record);
+        dirty = true;
+        result.index.added++;
+      } catch {
+        result.skipped.errors++;
+      }
+    }
+    const hits = [];
+    const selection = {
+      selectedCourses,
+      explicit: Array.isArray(options.scope?.courses),
+      authorizedCourses: new Set(courses.map((c) => c.id)),
+    };
+    let partialRecords = 0;
+    for (const record of records) {
+      const permitido = sourceAllowed(record, {
+        selectedCourses,
+        sources,
+        hasPdf: sources.has('pdf'),
+        hasAnyCourses: courses.length > 0,
+      });
+      if (!permitido) continue;
+      if (record.partial) partialRecords++;
+      for (const hit of scanRecord(record, needle, {limit: maxHitsN, selection})) {
+        hits.push(hit);
+        if (hits.length >= maxHitsN) break;
+      }
+      if (hits.length >= maxHitsN) {
+        result.truncated = true;
+        break;
+      }
+    }
+    if (partialRecords) result.truncated = true;
+    result.partial = partialRecords;
+    const seenKeys = new Set(records.map((r) => r.key));
+    for (const key of Object.keys(indice.files)) {
+      if (seenKeys.has(key)) continue;
+      const record = indice.files[key];
+      if (record.virtual) {
+        if (presentKeys.has(key)) continue;
+      } else {
+        if (!record.file || (await estatisticaArquivo(record.file))) continue;
+      }
+      delete indice.files[key];
+      result.index.removed++;
+      dirty = true;
+    }
+    if (dirty && JSON.stringify(indice).length > MAX_INDEX_BYTES) {
+      const keys = Object.keys(indice.files).sort((a, b) =>
+        (indice.files[a]?.at || 0) - (indice.files[b]?.at || 0));
+      for (const key of keys) {
+        if (JSON.stringify(indice).length <= MAX_INDEX_BYTES) break;
+        delete indice.files[key];
+      }
+    }
+    result.index.total = Object.keys(indice.files).length;
+    result.index.incomplete = stoppedByBudget;
+    hits.sort(compareHits);
+    if (hits.length > limit) {
+      result.truncated = true;
+      hits.length = limit;
+    }
+    result.hits = hits.map(publicHit);
+    result.ms = clock() - startedAt;
+    return result;
+  }
+
+  async function catalog() {
+    const courses = await cursosParaBusca();
+    return {
+      sources: KNOWN.map((key) => ({key, label: sourceLabel(key)})),
+      courses: courses.map((c) => ({id: c.id, name: c.name})),
+    };
+  }
+  return {search, catalog};
+}
+
+/* Busca de estudos — resolução de destino fiel à 1.5.3 (`search.cjs:387-459`):
+   relê Caderno e anotações do disco e redescobre conversas, materiais, PDFs e
+   laterais pelo corpus vivo. */
+
+/**
+ * Cria o resolvedor de IDs da busca de estudos.
+ * @param {{caminhos: Record<string, any>,
+ *   rotulosFontes: Record<string, any>,
+ *   erros: Record<string, string>,
+ *   normalizarNotas?: (itens: unknown[]) => any[]}} entrada
+ * @returns {{resolve: Function}}
+ */
+function criarBuscaResolucao({
+  caminhos,
+  rotulosFontes,
+  erros,
+  normalizarNotas,
+}) {
+  const {
+    plain,
+    text,
+    whole,
+    nomeBase,
+    chaveArquivo,
+    chaveMaterial,
+    chaveRevisao,
+    lerEstudo,
+  } = caminhos;
+  const {gather, cursosParaBusca} = rotulosFontes;
+  const FREE = 'mesa-free';
+
+  function parseId(id) {
+    const parts = text(id, 400).split(':');
+    if (parts.length < 2 || !parts[1]) return null;
+    return {
+      prefix: parts[0],
+      key: parts[1],
+      index: whole(parts[2]),
+      page: whole(parts[2]),
+    };
+  }
+
+  function courseScopeAuthorized(scope, courses) {
+    const id = text(scope, 200);
+    if (!id || id.startsWith('free:') || id === 'mesa-free') return true;
+    return new Set(courses.map((c) => c.id)).has(id);
+  }
+
+  async function resolverNota(parsed, courses) {
+    const texto = await lerEstudo('pdf-notes.json');
+    let store = {};
+    try {
+      const v = JSON.parse(texto || '{}');
+      if (plain(v)) store = v;
+    } catch {
+      store = {};
+    }
+    for (const [scope, items] of Object.entries(store)) {
+      const lista = normalizarNotas ? normalizarNotas(items) : Array.isArray(items) ? items : [];
+      for (const one of lista) {
+        if (!plain(one) || one.id !== parsed.key) continue;
+        if (!courseScopeAuthorized(scope, courses)) {
+          return {ok: false, error: erros.searchUnauthorized || 'O resultado saiu da biblioteca autorizada.'};
+        }
+        const ref = plain(one.ref) ? one.ref : {};
+        return {
+          ok: true,
+          kind: 'note',
+          id: one.id,
+          scope,
+          page: whole(ref.page),
+          name: text(ref.name, 4096),
+          path: text(ref.path, 4096),
+          quote: text(one.quote, 4096),
+          note: text(one.note, 4096),
+          noteKind: one.kind === 'duvida' ? 'duvida' : 'nota',
+        };
+      }
+    }
+    return {ok: false, error: erros.searchNoteMissing || 'Anotação não encontrada.'};
+  }
+
+  async function resolverReview(parsed, courses) {
+    const texto = await lerEstudo('review.json');
+    let store = null;
+    try {
+      store = JSON.parse(texto || 'null');
+      if (!plain(store)) store = null;
+    } catch {
+      store = null;
+    }
+    for (const [courseId, items] of Object.entries(store || {})) {
+      for (const item of Array.isArray(items) ? items : []) {
+        const question = text(item?.question, 400);
+        const ref = plain(item?.ref) ? item.ref : {};
+        const page = Math.max(1, whole(ref.page));
+        const file = text(ref.path, 4096);
+        if (chaveRevisao(courseId, question, file, page) !== parsed.key) continue;
+        if (!courseScopeAuthorized(courseId, courses)) {
+          return {ok: false, error: erros.searchUnauthorized || 'O resultado saiu da biblioteca autorizada.'};
+        }
+        return {
+          ok: true,
+          kind: 'review',
+          courseId,
+          page,
+          name: text(ref.name, 200),
+          path: file,
+          question,
+        };
+      }
+    }
+    return {ok: false, error: erros.searchReviewMissing || 'Item do Caderno não encontrado.'};
+  }
+
+  async function resolve(id) {
+    const parsed = parseId(id);
+    const unknown = erros.searchUnknown || 'Resultado não reconhecido.';
+    const unauthorized = erros.searchUnauthorized || 'O resultado saiu da biblioteca autorizada.';
+    if (!parsed) return {ok: false, error: unknown};
+    const courses = await cursosParaBusca();
+    if (parsed.prefix === 'nt') return resolverNota(parsed, courses);
+    if (parsed.prefix === 'rv') return resolverReview(parsed, courses);
+    const {candidates} = await gather(courses);
+    for (const candidate of candidates) {
+      if (parsed.prefix === 'fr' && candidate.kind === 'free' && candidate.sessionId === parsed.key) {
+        return {
+          ok: true,
+          kind: 'free',
+          sessionId: candidate.sessionId,
+          title: candidate.title,
+          chatId: candidate.chat?.id || '',
+        };
+      }
+      if (candidate.kind === 'material') {
+        if (chaveMaterial(candidate.courseId, candidate.title) === parsed.key) {
+          return {
+            ok: true,
+            kind: 'material',
+            courseId: candidate.courseId,
+            courseName: candidate.courseName,
+            name: candidate.title,
+            path: '',
+          };
+        }
+        const names = candidate.names || [];
+        const pdf = names.find((one) => chaveMaterial(candidate.courseId, one.relativePath) === parsed.key);
+        const legacy = names.filter((one) => chaveMaterial(candidate.courseId, one.name) === parsed.key);
+        const target = pdf || (legacy.length === 1 ? legacy[0] : null);
+        if (target) {
+          return {
+            ok: true,
+            kind: 'material',
+            courseId: candidate.courseId,
+            courseName: candidate.courseName,
+            name: target.name,
+            path: target.path,
+          };
+        }
+        continue;
+      }
+      if (chaveArquivo(candidate.file) !== parsed.key) continue;
+      if (parsed.prefix === 'pd' && candidate.kind === 'pdf') {
+        return {
+          ok: true,
+          kind: 'pdf',
+          path: candidate.file,
+          name: candidate.materialName || nomeBase(candidate.file),
+          page: Math.max(1, parsed.page),
+          courseId: candidate.courseId,
+          scope: candidate.scope,
+        };
+      }
+      if (parsed.prefix === 'cv' && (candidate.kind === 'pi' || candidate.kind === 'claude')) {
+        return {
+          ok: true,
+          kind: 'conversation',
+          engine: candidate.kind === 'pi' ? 'pi' : 'claude',
+          sessionPath: candidate.file,
+          courseId: candidate.courseId,
+          scope: candidate.scope,
+          messageIndex: Math.max(0, parsed.index),
+          title: candidate.title,
+          chatId: candidate.chat?.id || '',
+        };
+      }
+      if (parsed.prefix === 'sc' && candidate.kind === 'sidechat') {
+        return {
+          ok: true,
+          kind: 'sidechat',
+          sessionPath: candidate.file,
+          courseId: candidate.courseId,
+          messageIndex: Math.max(0, parsed.index),
+          title: candidate.title,
+        };
+      }
+    }
+    return {ok: false, error: unauthorized};
+  }
+
+  return {resolve};
+}
+
+/* Busca de estudos da casca: composição fiel de `search.cjs`/`search-sources.cjs`/
+   `search-extract.cjs` da 1.5.3 sobre o I/O do porte (invoke injetado). Cobre
+   conversas nativas de todas as matérias, chats laterais, Caderno, anotações,
+   sessões Livre, materiais e PDFs, com índice em memória (o estudo-search/index.json
+   da 1.5.3 não tem comando confinado no Rust). */
+
+/**
+ * Cria o motor de busca de estudos da casca.
+ * @param {{invoke: (comando: string, args?: Record<string, unknown>) => Promise<any>,
+ *   nucleos: Record<string, any>,
+ *   agora: () => number,
+ *   sha1Hex: (texto: string) => string,
+ *   deps?: Record<string, any>,
+ *   erros?: Record<string, string>,
+ *   cursoAtual?: () => Record<string, any>,
+ *   normalizarNotas?: (itens: unknown[]) => any[],
+ *   cursos?: () => Promise<any[]>}} opts
+ * @returns {{search: Function, catalog: Function, resolve: Function,
+ *   gather: Function, cursosParaBusca: Function}}
+ */
+function criarBuscaFontes(opts) {
+  const {invoke, nucleos, agora, sha1Hex} = opts;
+  const deps = opts.deps || {};
+  const erros = opts.erros || {};
+  const caminhos = criarBuscaTextoCaminhos({invoke, nucleos, sha1Hex, deps});
+  const rotulosFontes = criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes: opts});
+  const extracao = criarBuscaExtracao({
+    caminhos,
+    deps,
+    normalizarNotas: opts.normalizarNotas,
+    chatFields: rotulosFontes.chatFields,
+  });
+  const consulta = criarBuscaConsulta({caminhos, rotulosFontes, extracao, nucleos, agora});
+  const resolucao = criarBuscaResolucao({
+    caminhos,
+    rotulosFontes,
+    erros,
+    normalizarNotas: opts.normalizarNotas,
+  });
+  return {
+    search: consulta.search,
+    catalog: consulta.catalog,
+    resolve: resolucao.resolve,
+    gather: rotulosFontes.gather,
+    cursosParaBusca: rotulosFontes.cursosParaBusca,
   };
 }
 
@@ -12737,10 +14538,7 @@ const MSG = {
   searchUnknown: 'Resultado não reconhecido.',
   searchUnauthorized: 'O resultado saiu da biblioteca autorizada.',
   searchNoteMissing: 'Anotação não encontrada.',
-  searchNotebookHidden: {
-    en: 'The Notebook tab is hidden. Show it in Settings to open this note.',
-    'pt-BR': 'A aba Caderno está oculta. Mostre-a nos Ajustes para abrir esta nota.',
-  },
+  searchReviewMissing: 'Item do Caderno não encontrado.',
   examUnavailable: 'Esta rodada não está disponível.',
   examCaptureUnavailable: 'A rodada precisa de uma captura. Conecte o Ambitus.',
   examCaptureMissing: 'Capture o simulado preenchido com Conferir antes de entregar.',
@@ -13651,194 +15449,20 @@ function criarMetodosEstudo(deps) {
     return {ok: true, items: await lerItensReview((deps.cursoAtual?.() || {}).id)};
   }
 
-  /* ---- busca: corpus isolado semeado (DECISÃO B.7 nº 5) ---- */
+  /* ---- busca: fonte fiel 1.5.3 sobre o I/O do porte (busca-fontes-shim.mjs) ---- */
 
-  const FONTES_BUSCA = ['conversa', 'lateral', 'livre', 'material', 'pdf', 'caderno', 'nota'];
-  const foldBusca = (s) => String(s || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
-  const snippetDe = (texto, at, fim) => {
-    const inicio = Math.max(0, at - 60);
-    const alvo = Math.min(texto.length, fim + 60);
-    return `${inicio > 0 ? '…' : ''}${texto.slice(inicio, alvo).replace(/\s+/g, ' ').trim()}${alvo < texto.length ? '…' : ''}`;
-  };
-
-  /* O envelope de contexto do chat lateral é digest do principal: fica FORA
-     do índice para o mesmo texto não aparecer duas vezes
-     (`stripContextEnvelope` fiel, search-sources.cjs:79-84). */
-  const FIM_CONTEXTO_LATERAL = '\n[Fim do contexto do chat lateral]\n\n';
-  const semEnvelopeLateral = (corpo) => {
-    if (!corpo.startsWith('[Contexto do chat lateral]')) return corpo;
-    const at = corpo.indexOf(FIM_CONTEXTO_LATERAL);
-    return at === -1 ? corpo : corpo.slice(at + FIM_CONTEXTO_LATERAL.length);
-  };
-
-  /* `docsFromMessages` fiel (search-sources.cjs:48-72): só fala user/assistant
-     com parte de texto; o envelope do lateral sai da fala do usuário. */
-  function docsDeMensagens(mensagens) {
-    const docs = [];
-    for (const mensagem of Array.isArray(mensagens) ? mensagens : []) {
-      if (!ehObjetoB7(mensagem)) continue;
-      const role = mensagem.role === 'user' ? 'user' : mensagem.role === 'assistant' ? 'assistant' : '';
-      if (!role) continue;
-      let corpo = '';
-      if (typeof mensagem.content === 'string') corpo = mensagem.content;
-      else if (Array.isArray(mensagem.content)) {
-        for (const parte of mensagem.content) {
-          if (ehObjetoB7(parte) && parte.type === 'text' && typeof parte.text === 'string') corpo += (corpo ? '\n' : '') + parte.text;
-        }
-      }
-      if (!corpo.trim()) continue;
-      if (role === 'user') corpo = semEnvelopeLateral(corpo);
-      docs.push({i: docs.length, role, text: corpo.slice(0, 4000), when: Number(mensagem.timestamp) || 0});
-    }
-    return docs;
-  }
-
-  async function corpusBusca() {
-    const curso = deps.cursoAtual?.() || {};
-    const docs = [];
-    /* Livro sintético: blocos de texto do índice isolado. */
-    if (deps.lerIndiceLivroTexto) {
-      for (const bloco of await deps.lerIndiceLivroTexto()) {
-        docs.push({
-          prefixo: 'md', source: 'material', kind: 'material', courseId: curso.id || '', courseName: curso.name || '',
-          title: bloco.titulo, text: bloco.texto, page: bloco.pagina, when: 0, fileName: bloco.titulo,
-          openable: true, ref: bloco.ref,
-        });
-      }
-    }
-    const courseId = cursoNotasId();
-    const notas = await courseNotesList(courseId).catch(() => []);
-    for (const nota of notas || []) {
-      const lida = await courseNotesRead({courseId, rel: nota.rel}).catch(() => null);
-      if (lida?.content) {
-        docs.push({
-          prefixo: 'nc', source: 'nota', kind: 'note', courseId, courseName: curso.name || '',
-          title: lida.title, text: lida.content, page: 0, when: Math.floor(lida.mtime || 0), fileName: `${lida.title}.md`,
-          openable: true, ref: {courseId, rel: lida.rel},
-        });
-      }
-    }
-    /* Anotações do leitor. */
-    const key = await escopoAtual();
-    const {store} = await lerNotasStore();
-    for (const item of notasDoEscopo(store, key).items) {
-      docs.push({
-        prefixo: 'nt', source: 'nota', kind: 'note', courseId: curso.id || '', courseName: curso.name || '',
-        title: item.quote || item.note, text: `${item.quote}\n${item.note}`, page: item.ref.page,
-        when: item.updatedAt || item.createdAt || 0, fileName: item.ref.name, openable: true,
-        ref: {name: item.ref.name, page: item.ref.page, path: item.ref.path, quote: item.quote, note: item.note, noteKind: item.kind, id: item.id, scope: key},
-      });
-    }
-    /* Chats laterais (`sidechatCandidates` fiel, search-sources.cjs:239-259):
-       o texto vem do descritor nativo da conversa do lateral — `messages` do
-       descritor lateral é eco parcial e não serve de fonte (#136). */
-    if (typeof deps.lerLaterais === 'function') {
-      const dirCasca = typeof deps.dirCasca === 'function' ? String(deps.dirCasca() || '').replace(/\/+$/, '') : '';
-      const prefixoLateral = dirCasca ? dirCasca + '/' : '';
-      for (const lateral of await deps.lerLaterais()) {
-        if (!lateral || typeof lateral.id !== 'string' || !lateral.id) continue;
-        let mensagens = [];
-        if (typeof lateral.nativePath === 'string' && lateral.nativePath) {
-          const nome = lateral.nativePath.replace(/\\/g, '/').split('/').pop() || '';
-          try {
-            const texto = nome ? await invoke('casca_conversa_ler', {nome}) : null;
-            const nativo = typeof texto === 'string' ? JSON.parse(texto) : null;
-            mensagens = Array.isArray(nativo?.messages) ? nativo.messages : [];
-          } catch { mensagens = []; }
-        } else if (lateral.engine === 'pi') {
-          mensagens = Array.isArray(lateral.messages) ? lateral.messages : [];
-        }
-        for (const doc of docsDeMensagens(mensagens)) {
-          docs.push({
-            prefixo: 'sc', source: 'lateral', kind: 'sidechat', courseId: lateral.courseId || '', courseName: '',
-            title: '', text: doc.text, page: 0, when: doc.when, fileName: '', openable: true, role: doc.role,
-            ref: {
-              sidechat: true, id: lateral.id, messageIndex: doc.i, title: '',
-              sessionPath: prefixoLateral + 'sidechats/' + lateral.id + '.json',
-              courseId: lateral.courseId || '',
-            },
-          });
-        }
-      }
-    }
-    /* Itens do Caderno de revisão. */
-    for (const item of await lerItensReview(curso.id)) {
-      docs.push({
-        prefixo: 'rv', source: 'caderno', kind: 'review', courseId: curso.id || '', courseName: curso.name || '',
-        title: item.question, text: `${item.question}\n${item.attempt}\n${item.difficulty}`, page: item.ref.page,
-        when: 0, fileName: item.ref.name, openable: true,
-        ref: {name: item.ref.name, page: item.ref.page, path: item.ref.path, question: item.question, courseId: curso.id},
-      });
-    }
-    return docs;
-  }
-
-  const refsBusca = new Map();
-
-  async function studySearch(payload = {}) {
-    const inicio = agora();
-    const query = typeof payload.query === 'string' ? payload.query.trim().slice(0, Number(searchCore.maxQueryChars())) : '';
-    const curso = deps.cursoAtual?.() || {};
-    const fontesPedidas = Array.isArray(payload.scope?.sources) ? payload.scope.sources : FONTES_BUSCA;
-    const fontes = FONTES_BUSCA.filter((f) => fontesPedidas.includes(f));
-    const limite = Math.min(Math.max(1, Number(payload.limit) || 40), 100);
-    const resultado = {
-      query, limit: limite, sources: fontes,
-      courses: curso.id ? [{id: curso.id, name: curso.name || ''}] : [],
-      hits: [], truncated: false,
-      skipped: {large: 0, errors: 0, files: 0},
-      index: {reused: 0, added: 0, removed: 0, total: 0, incomplete: false},
-      ms: 0,
-    };
-    if (query.length < Number(searchCore.minQueryChars())) {
-      resultado.short = true;
-      resultado.ms = agora() - inicio;
-      return resultado;
-    }
-    const needle = foldBusca(query);
-    const docs = (await corpusBusca()).filter((doc) => fontes.includes(doc.source));
-    const hits = [];
-    for (const doc of docs) {
-      const alvoTitulo = foldBusca(doc.title);
-      const alvoTexto = foldBusca(doc.text);
-      const atTitulo = alvoTitulo.indexOf(needle);
-      const atTexto = alvoTexto.indexOf(needle);
-      if (atTitulo < 0 && atTexto < 0) continue;
-      const at = atTexto >= 0 ? atTexto : atTitulo;
-      const count = atTexto >= 0 ? alvoTexto.split(needle).length - 1 : 1;
-      const wordHit = atTexto > 0 && /\s/.test(String(doc.text[atTexto - 1] || ' '));
-      const rank = searchCore.best(atTitulo >= 0, atTexto === 0, wordHit);
-      hits.push({
-        id: `${doc.prefixo}:${sha1Hex(`${doc.ref?.id || doc.title}\u0000${doc.page}\u0000${doc.text.slice(0, 120)}`).slice(0, 32)}`,
-        source: doc.source, sourceLabel: doc.source === 'nota' ? 'Anotação' : doc.source === 'caderno' ? 'Caderno de revisão' : doc.source === 'lateral' ? 'Chat lateral' : 'Material',
-        kind: doc.kind, title: doc.title, topic: '', favorite: false, chatId: '',
-        openable: doc.openable, courseId: doc.courseId, courseName: doc.courseName,
-        role: doc.role || '', page: doc.page || 0, fileName: doc.fileName || '', path: '',
-        when: doc.when || 0, snippet: snippetDe(atTexto >= 0 ? doc.text : doc.title, at, at + query.length),
-        rank: {RankTitle: 'titulo', RankStart: 'inicio', RankWord: 'palavra', RankAny: 'qualquer'}[rank?.$] || 'qualquer', count,
-        _peso: Number(searchCore.rankWeight(rank)),
-      });
-      doc._refBusca = doc.ref;
-      hits[hits.length - 1]._ref = doc.ref;
-    }
-    hits.sort((a, b) => (b._peso - a._peso) || (b.count - a.count) || (b.when - a.when) || a.id.localeCompare(b.id));
-    const cortados = hits.slice(0, limite);
-    resultado.truncated = hits.length > limite;
-    resultado.hits = cortados.map(({_peso, _ref, ...resto}) => resto);
-    for (const hit of cortados) refsBusca.set(hit.id, hit._ref);
-    resultado.ms = agora() - inicio;
-    resultado.index.total = docs.length;
-    resultado.index.added = docs.length;
-    return resultado;
-  }
-
-  async function studySearchCatalog() {
-    const curso = deps.cursoAtual?.() || {};
-    return {
-      sources: FONTES_BUSCA.map((key) => ({key, label: key === 'nota' ? 'Anotação' : key === 'caderno' ? 'Caderno de revisão' : key === 'material' ? 'Material' : key === 'pdf' ? 'PDF' : key === 'lateral' ? 'Chat lateral' : key})),
-      courses: curso.id ? [{id: curso.id, name: curso.name || ''}] : [],
-    };
-  }
+  const buscaFontes = criarBuscaFontes({
+    invoke, nucleos, agora, sha1Hex, deps, erros: MSG,
+    cursoAtual: () => deps.cursoAtual?.() || {},
+    normalizarNotas: normalizarListaNotas,
+    cursos: deps.cursosBusca,
+    estadoDesk: typeof deps.estadoDesk === 'function'
+      ? deps.estadoDesk
+      : (typeof deps.lerEstado === 'function' ? deps.lerEstado : null),
+  });
+  const studySearch = (payload = {}) => buscaFontes.search(payload);
+  const studySearchCatalog = () => buscaFontes.catalog();
+  const studySearchResolve = (payload = {}) => buscaFontes.resolve(typeof payload?.id === 'string' ? payload.id : '');
 
   async function studySearchOpen(id) {
     /* Fiel `study-search-open` (`study-host.cjs:30-88`): `withHostNav` envolve
@@ -13850,60 +15474,14 @@ function criarMetodosEstudo(deps) {
       const resolvido = await studySearchResolve({id: destino?.id || String(id?.id || '')});
       if (resolvido.ok === false) throw new Error(resolvido.error);
       if (abrirResultadoBusca) {
-        if (resolvido.kind === 'curso' && typeof deps.cadernoOculto === 'function' && deps.cadernoOculto()) {
-          throw new Error(MSG.searchNotebookHidden[idiomaUi() === 'en' ? 'en' : 'pt-BR']);
-        }
         if (typeof deps.afirmarRepouso === 'function') await deps.afirmarRepouso(textoAberturaEstudo(idiomaUi(), 'err.idle.openStudy'));
-        const aberto = await abrirResultadoBusca(resolvido);
-        if (resolvido.kind === 'curso') deps.abrirNotaDoCaderno?.(resolvido);
-        return aberto;
+        return await abrirResultadoBusca(resolvido);
       }
       /* Harness de unidade sem a fiação do host: devolve os dados da matéria
-         corrente e abre a nota do Caderno, como o porte fazia. */
+         corrente, como o porte fazia. */
       const dados = await deps.dadosIniciais?.(resolvido);
-      if (resolvido.kind === 'curso') {
-        if (dados?.config?.desk?.notebookTab === false) {
-          const idioma = dados.language?.ui === 'en' ? 'en' : 'pt-BR';
-          throw new Error(MSG.searchNotebookHidden[idioma]);
-        }
-        deps.abrirNotaDoCaderno?.(resolvido);
-      }
       return {destination: resolvido, data: dados};
     });
-  }
-
-  async function studySearchResolve(payload = {}) {
-    const id = typeof payload.id === 'string' ? payload.id : '';
-    if (refsBusca.has(id)) {
-      const ref = refsBusca.get(id);
-      if (ref.sidechat === true) {
-        return {ok: true, kind: 'sidechat', sessionPath: ref.sessionPath, courseId: ref.courseId, messageIndex: ref.messageIndex, title: ref.title || ''};
-      }
-      if (ref.rel) {
-        const lida = await courseNotesRead(ref).catch(() => null);
-        if (!lida) return {ok: false, error: MSG.searchNoteMissing};
-        return {ok: true, kind: 'curso', courseId: ref.courseId, rel: lida.rel, title: lida.title, page: 0, name: lida.title};
-      }
-      if (ref.id && ref.quote !== undefined && ref.question === undefined) {
-        return {ok: true, kind: 'note', id: ref.id, scope: ref.scope, page: ref.page, name: ref.name, path: ref.path, quote: ref.quote, note: ref.note, noteKind: ref.noteKind};
-      }
-      if (ref.question !== undefined) {
-        return {ok: true, kind: 'review', courseId: ref.courseId, page: ref.page, name: ref.name, path: ref.path, question: ref.question};
-      }
-      return {ok: true, kind: 'livro', livroId: ref.livroId, pagina: ref.pagina, passo: ref.passo, name: ref.name || ''};
-    }
-    const [prefixo, chave] = id.split(':', 2);
-    if (!prefixo || !chave) return {ok: false, error: MSG.searchUnknown};
-    /* Rebusca no corpus vivo: o id sobrevive à tela envelhecida. */
-    const docs = await corpusBusca();
-    for (const doc of docs) {
-      const candidato = `${doc.prefixo}:${sha1Hex(`${doc.ref?.id || doc.title}\u0000${doc.page}\u0000${doc.text.slice(0, 120)}`).slice(0, 32)}`;
-      if (candidato === id) {
-        refsBusca.set(id, doc.ref);
-        return studySearchResolve({id});
-      }
-    }
-    return {ok: false, error: MSG.searchUnknown};
   }
 
   /* ---- estatísticas: porta de statistics.cjs (núcleo studystats) ---- */
@@ -14795,9 +16373,7 @@ function criarMetodosEstudo(deps) {
     recusaRodada,
     lerItensReview,
     sincronizarAgenda,
-    corpusBusca,
     studySearch,
-    _refsBusca: refsBusca,
   };
 }
 
@@ -19383,6 +20959,36 @@ function criarSessoesLivres(deps) {
   }
 
   /**
+   * O reparo de boot do `free-boot-recovery.cjs:26`: uma sessão sem
+   * `nativePath` ganha o caminho nativo alocado (o `setNativePath` fiel),
+   * inclusive promovida — não passa pela recusa do `ensureFreeNativePath`.
+   * @param {Record<string, any>} registro @returns {Promise<Record<string, any>>}
+   */
+  async function atribuirCaminhoNativo(registro) {
+    const nativo = await deps.novoCaminhoNativo('opencode', registro.id);
+    return gravarRegistro(registro, {nativePath: nativo});
+  }
+
+  /**
+   * Troca o plano da promoção e grava na hora, como o `writeRecord` do store
+   * fiel. Se o disco recusa, a memória volta ao registro anterior: o próximo
+   * salvamento não pode publicar um plano que esta gravação não confirmou.
+   * @param {string} id @param {Record<string, any> | null} promotion
+   * @returns {Promise<Record<string, any>>}
+   */
+  async function gravarPromocao(id, promotion) {
+    const anterior = buscar(id);
+    if (!anterior) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
+    const proximo = gravarRegistro(anterior, {promotion});
+    try { await persistir(); }
+    catch (erro) {
+      if (registros.get(proximo.id) === proximo) registros.set(anterior.id, anterior);
+      throw erro;
+    }
+    return proximo;
+  }
+
+  /**
    * O `createFreeRecord` fiel (free-session-host.cjs:74): registro novo
    * com o título padrão, caminho alocado e layout vazio; vira a ativa.
    * @param {any} [enginePedido] @returns {Promise<Record<string, any>>}
@@ -19653,11 +21259,394 @@ function criarSessoesLivres(deps) {
     capturarEscopo, escopoAtual, assertEscopo, assertAberto, mutacaoAtiva, navegacaoAtiva,
     afirmarSemMutacao, afirmarSemNavegacao, esperarMutacao, comMutacao, comNavegacao, garantirCaminho, criarRegistro, garantirAtivo,
     registrarPorToken, hidratar, definirGgbDaSessao, atualizarSessao, persistirSessao, indice, payloadAtivo,
-    ligadasDe, vincularSessao, registroAtivoOuErro, renomear,
+    atribuirCaminhoNativo, gravarPromocao, ligadasDe, vincularSessao, registroAtivoOuErro, renomear,
   };
 }
 
 {criarSessoesLivres};
+
+/* O store da promoção Livre (`free-workspace-promotion.cjs` da 1.5.3) sobre a
+   loja de sessões do porte: confirmar, desfazer e recuperar o plano gravado no
+   registro. O disco (palco, pasta, rename) fica nos comandos Rust de
+   `promocao.rs`, recebidos em deps. */
+
+/** @typedef {{existe: boolean, pasta: boolean}} AlvoPromocao `pasta` só é verdadeiro para pasta comum, sem link */
+
+/**
+ * Deps de I/O: `lerAlvoPromocao` (lança quando a leitura falha: só "não
+ * existe" vira ausência), `conferirPlanoPromocao`, `commitPromocao`,
+ * `devolverPalcoPromocao`, `desfazerPromocaoDisco` e `agoraIso`.
+ * @param {any} sessoes @param {any} deps
+ */
+function criarPromocaoStoreLivre(sessoes, deps) {
+  const textoDoErro = (/** @type {unknown} */ erro) => erro instanceof Error ? erro.message : String(erro);
+
+  /** O `mustLoad` do store. @param {unknown} sessaoId @returns {Record<string, any>} */
+  function exigirRegistro(sessaoId) {
+    if (typeof sessaoId !== 'string' || !sessaoId) throw new ErroLivre('BAD_ID', 'id de sessão livre inválido');
+    const registro = sessoes.buscar(sessaoId);
+    if (!registro) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
+    return registro;
+  }
+
+  /** @param {unknown} caminho @returns {Promise<AlvoPromocao>} */
+  async function lerAlvo(caminho) {
+    if (typeof caminho !== 'string' || !caminho) return {existe: false, pasta: false};
+    return await deps.lerAlvoPromocao(caminho);
+  }
+
+  /** @param {Record<string, any>} plano @returns {Promise<{palco: AlvoPromocao, pasta: AlvoPromocao}>} */
+  async function lerAlvosDoPlano(plano) {
+    return {palco: await lerAlvo(plano.stagingPath), pasta: await lerAlvo(plano.folderPath)};
+  }
+
+  /** O `assertCourseOwnership` fiel. @param {string} sessaoId @param {string} cursoId */
+  function conferirDonoDaMateria(sessaoId, cursoId) {
+    if (!cursoId) return;
+    if (cursoId === ID_LIVRE) throw new ErroLivre('BAD_ID', 'mesa-free não pode ser matéria de destino da promoção');
+    const dono = sessoes.listar().find((/** @type {any} */ registro) => registro.promotion?.status === 'promoted'
+      && registro.promotion.courseId === cursoId);
+    if (dono && dono.id !== sessaoId) throw new ErroLivre('OWNED', 'outra sessão já reivindica esta matéria');
+  }
+
+  /**
+   * `prepared` → `committing`. Destino que apareceu no meio não é nosso: só o
+   * palco sai (`free-workspace-promotion.cjs:158-174`).
+   * @param {string} sessaoId @param {Record<string, any>} plano
+   * @param {{cursoId: string, nomeCurso: string}} materia
+   */
+  async function abrirCommit(sessaoId, plano, materia) {
+    const {palco, pasta} = await lerAlvosDoPlano(plano);
+    if (pasta.existe) {
+      try { await deps.desfazerPromocaoDisco(plano); } catch { /* 1.5.3: mantém o staging se não puder apagar */ }
+      await sessoes.gravarPromocao(sessaoId, null);
+      throw new ErroLivre('COLLISION', 'a pasta de destino apareceu durante a operação; nada foi sobrescrito');
+    }
+    if (!palco.pasta) throw new ErroLivre('NOT_PREPARED', 'staging da promoção sumiu; desfaça e prepare de novo');
+    const registro = await sessoes.gravarPromocao(sessaoId, {
+      ...plano, status: 'committing', courseId: materia.cursoId, courseName: materia.nomeCurso, at: deps.agoraIso(),
+    });
+    return registro.promotion;
+  }
+
+  /** Retoma um `committing` interrompido. @param {string} sessaoId @param {Record<string, any>} plano */
+  async function retomarCommit(sessaoId, plano) {
+    const {palco, pasta} = await lerAlvosDoPlano(plano);
+    if (palco.existe && pasta.existe) {
+      throw new ErroLivre('CONFLICT', 'staging e pasta de destino existem ao mesmo tempo; resolva antes de confirmar');
+    }
+    if (palco.existe || pasta.existe) return plano;
+    await sessoes.gravarPromocao(sessaoId, null);
+    throw new ErroLivre('NOT_PREPARED', 'transação de promoção sem staging nem destino; desfaça e prepare de novo');
+  }
+
+  /**
+   * Grava o recibo `promoted`. Se o recibo não grava, a pasta volta a ser
+   * palco (`free-workspace-promotion.cjs:198-206`).
+   * @param {string} sessaoId @param {Record<string, any>} plano
+   */
+  async function gravarRecibo(sessaoId, plano) {
+    const recibo = {...plano, status: 'promoted', stagingPath: '', at: deps.agoraIso()};
+    delete recibo.receipt;
+    try {
+      await sessoes.gravarPromocao(sessaoId, recibo);
+    } catch (erro) {
+      try { await deps.devolverPalcoPromocao(plano); }
+      catch (volta) {
+        throw new ErroLivre('ROLLBACK', `falha ao gravar o recibo e ao devolver a pasta: ${textoDoErro(volta)}`);
+      }
+      throw erro;
+    }
+    return recibo;
+  }
+
+  /**
+   * O `commitPromotion` fiel (`free-workspace-promotion.cjs:145-215`).
+   * @param {string} sessaoId
+   * @param {{token?: string, courseId?: string, courseName?: string}} [dados]
+   * @returns {Promise<Record<string, any>>} o recibo gravado
+   */
+  async function commitPromocaoStore(sessaoId, {token = '', courseId = '', courseName = ''} = {}) {
+    const plano = exigirRegistro(sessaoId).promotion;
+    if (!plano || (plano.status !== 'prepared' && plano.status !== 'committing')) {
+      throw new ErroLivre('NOT_PREPARED', 'nenhuma promoção preparada para confirmar');
+    }
+    if (token && token !== plano.token) throw new ErroLivre('BAD_TOKEN', 'promoção preparada é de outra operação');
+    conferirDonoDaMateria(sessaoId, courseId);
+    await deps.conferirPlanoPromocao(plano);
+    const materia = {cursoId: courseId || plano.courseId || '', nomeCurso: courseName.trim() || plano.courseName || ''};
+    const aberto = plano.status === 'prepared'
+      ? await abrirCommit(sessaoId, plano, materia)
+      : await retomarCommit(sessaoId, plano);
+    await deps.commitPromocao(aberto);
+    return await gravarRecibo(sessaoId, aberto);
+  }
+
+  /**
+   * O `rollbackPromotion` fiel (`free-workspace-promotion.cjs:233-250`): as
+   * guardas do Rust decidem o que sai do disco e só então o plano é limpo.
+   * @param {string} sessaoId @returns {Promise<{rolledBack: boolean, reason?: string}>}
+   */
+  async function desfazerPromocaoStore(sessaoId) {
+    const plano = exigirRegistro(sessaoId).promotion;
+    if (!plano) return {rolledBack: false, reason: 'nothing-to-undo'};
+    await deps.desfazerPromocaoDisco(plano);
+    await sessoes.gravarPromocao(sessaoId, null);
+    return {rolledBack: true};
+  }
+
+  /**
+   * O ramo `committing` do `recoverPromotion` fiel
+   * (`free-workspace-promotion.cjs:259-296`), o único que a varredura do boot
+   * chama: conclui a pasta conferida, e incoerência vira `conflict` sem apagar.
+   * @param {string} sessaoId
+   * @returns {Promise<{state: 'conflict' | 'cancelled' | 'committed', promotion: Record<string, any>}>}
+   */
+  async function recuperarCommitSemDiario(sessaoId) {
+    const plano = exigirRegistro(sessaoId).promotion;
+    const {palco, pasta} = await lerAlvosDoPlano(plano);
+    if (palco.existe && (pasta.existe || !palco.pasta)) return {state: 'conflict', promotion: plano};
+    if (!palco.existe && !pasta.existe) {
+      await sessoes.gravarPromocao(sessaoId, null);
+      return {state: 'cancelled', promotion: plano};
+    }
+    try { await deps.commitPromocao(plano); }
+    catch { return {state: 'conflict', promotion: plano}; }
+    const registro = await sessoes.gravarPromocao(sessaoId, {
+      ...plano, status: 'promoted', stagingPath: '', at: deps.agoraIso(),
+    });
+    return {state: 'committed', promotion: registro.promotion};
+  }
+
+  return {exigirRegistro, lerAlvo, commitPromocaoStore, desfazerPromocaoStore, recuperarCommitSemDiario};
+}
+
+{criarPromocaoStoreLivre};
+
+/* O diário da promoção Livre → matéria: desfazer e recuperar no boot
+   (`free-promotion.cjs` e `free-boot-recovery.cjs` da 1.5.3). O diário do
+   porte guarda os campos da 1.5.3 em `journal.registro`; o Rust só entrega
+   diário válido (`promocao_diario.rs`), e marca os outros como `invalido`. */
+
+/**
+ * @typedef {{courseId: string, courseName?: string, sessaoId: string, nativePath?: string,
+ *   configFile?: string, deskFile?: string, activeCourseId?: string, activeSession?: string,
+ *   courseEntry?: Record<string, any>, courseState?: Record<string, any>, plano: Record<string, any>}} RegistroDiario
+ * @typedef {{token: string, sessionId: string, action: string, courseId?: string, error?: string}} AcaoRecuperacao
+ */
+
+/** @param {unknown} valor @returns {valor is Record<string, any>} */
+const ehMapaDoDiario = (valor) => !!valor && typeof valor === 'object' && !Array.isArray(valor);
+
+/**
+ * @param {any} sessoes @param {any} deps
+ * @param {ReturnType<typeof import('./livre-promocao-store.mjs').criarPromocaoStoreLivre>} store
+ */
+function criarRecuperacaoLivre(sessoes, deps, store) {
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
+  const logarLivre = (/** @type {string} */ linha) => registrarLogFiel('free', 'info', linha);
+  const textoDoErro = (/** @type {unknown} */ erro) => erro instanceof Error ? erro.message : String(erro);
+
+  /**
+   * A parte do `rollbackJournal` (`free-promotion.cjs:226-245`) depois dos
+   * arquivos restaurados: recusa do store mantém o diário.
+   * @param {string} token @param {string} sessaoId @returns {Promise<{ok: boolean, error?: string}>}
+   */
+  async function desfazerStoreEConcluir(token, sessaoId) {
+    try { await store.desfazerPromocaoStore(sessaoId); }
+    catch (erro) { return {ok: false, error: textoDoErro(erro)}; }
+    await deps.concluirDiario(token);
+    return {ok: true};
+  }
+
+  /**
+   * O `txn.rollback` do fluxo normal. Na 1.5.3 o estado em memória nunca viu a
+   * matéria nova; aqui ela já entrou nele e sai antes de restaurar os arquivos.
+   * A falha do store não é registrada (a fiel não passa `log`).
+   * @param {{token: string, sessaoId: string, deskAntes: Record<string, any>}} alvo
+   */
+  async function desfazerPromocao({token, sessaoId, deskAntes}) {
+    deps.devolverEstadoVivo?.(deskAntes);
+    await deps.restaurarDiario(token);
+    return await desfazerStoreEConcluir(token, sessaoId);
+  }
+
+  /** @param {string} token @param {RegistroDiario} registro @returns {Promise<AcaoRecuperacao>} */
+  async function desfazerNoBoot(token, registro) {
+    await deps.restaurarDiario(token);
+    await deps.recarregarEstadoRestaurado?.();
+    const resultado = await desfazerStoreEConcluir(token, registro.sessaoId);
+    logarLivre(resultado.ok
+      ? `promoção ${token} desfeita (${registro.sessaoId})`
+      : `rollback do diário ${token} incompleto (store): ${resultado.error}`);
+    return {token, sessionId: registro.sessaoId, action: resultado.ok ? 'rolled-back' : 'rollback-failed'};
+  }
+
+  /** O `ensureConfigCourse` fiel (`free-promotion.cjs:249-260`). @param {RegistroDiario} registro */
+  async function garantirMateriaNaConfig(registro) {
+    if (!registro.configFile || !ehMapaDoDiario(registro.courseEntry)) return;
+    const config = await deps.lerConfigJson();
+    if (!ehMapaDoDiario(config)) return;
+    const cursos = Array.isArray(config.courses) ? config.courses : [];
+    if (cursos.some((/** @type {any} */ curso) => ehMapaDoDiario(curso) && curso.id === registro.courseId)) return;
+    await deps.gravarConfigJson({...config, courses: [...cursos, registro.courseEntry]});
+  }
+
+  /** O `ensureDeskState` fiel (`free-promotion.cjs:273-295`). @param {RegistroDiario} registro */
+  async function garantirMateriaNoEstado(registro) {
+    if (!registro.deskFile || !ehMapaDoDiario(registro.courseState)) return;
+    const desk = await deps.lerDesk();
+    if (!ehMapaDoDiario(desk)) return;
+    const estados = ehMapaDoDiario(desk.courseStates) ? desk.courseStates : {};
+    /** @type {Record<string, any>} */
+    const falta = {};
+    if (!ehMapaDoDiario(estados[registro.courseId])) falta.courseStates = {...estados, [registro.courseId]: registro.courseState};
+    if (registro.activeCourseId && desk.courseId !== registro.activeCourseId) falta.courseId = registro.activeCourseId;
+    if (registro.activeSession && desk.session !== registro.activeSession) falta.session = registro.activeSession;
+    /* `activeCourseId`/`activeSession` só existem no estado do porte. */
+    if (registro.activeCourseId && 'activeCourseId' in desk && desk.activeCourseId !== registro.activeCourseId) {
+      falta.activeCourseId = registro.activeCourseId;
+    }
+    if (registro.activeSession && 'activeSession' in desk && desk.activeSession !== registro.activeSession) {
+      falta.activeSession = registro.activeSession;
+    }
+    if (Object.keys(falta).length) await deps.gravarDesk({...desk, ...falta});
+  }
+
+  /**
+   * Conclui no store; recusa vai ao log e devolve `false`
+   * (`free-promotion.cjs:319-336`).
+   * @param {string} token @param {RegistroDiario} registro @returns {Promise<boolean>}
+   */
+  async function concluirNoStore(token, registro) {
+    const plano = store.exigirRegistro(registro.sessaoId).promotion;
+    if (!plano) return false;
+    if (plano.status === 'promoted') return (await store.lerAlvo(registro.plano.folderPath)).existe;
+    try {
+      await store.commitPromocaoStore(registro.sessaoId, {
+        token, courseId: registro.courseId, courseName: registro.courseName,
+      });
+      return true;
+    } catch (erro) {
+      logarLivre(`conclusão do diário ${token} recusada pelo store: ${causaTexto(erro)}`);
+      return false;
+    }
+  }
+
+  /**
+   * A 1.5.3 lê o estado já concluído depois da varredura; o porte já o leu e
+   * precisa adotá-lo. Falha aqui não desfaz nada e não existe no log da fiel.
+   * @param {RegistroDiario} registro
+   */
+  async function adotarConcluida(registro) {
+    try {
+      await deps.adotarPromocao({
+        cursoId: registro.courseId, cursoNome: registro.courseName || registro.plano.folderName,
+        courseState: registro.courseState || {}, sessaoToken: registro.nativePath || '',
+        configAtualizada: await deps.lerConfigJson(),
+      });
+    } catch (erro) {
+      deps.registrarChamada?.('livre.recuperarPromocoes', `promoção concluída; adoção no boot falhou: ${textoDoErro(erro)}`);
+    }
+  }
+
+  /** @param {string} token @param {string} fase @param {RegistroDiario} registro @returns {Promise<AcaoRecuperacao>} */
+  async function recuperarDiario(token, fase, registro) {
+    const interrompida = fase === 'prepared' || fase === 'applying';
+    if (interrompida || !(await concluirNoStore(token, registro))) return await desfazerNoBoot(token, registro);
+    await garantirMateriaNaConfig(registro);
+    await garantirMateriaNoEstado(registro);
+    await deps.concluirDiario(token);
+    await adotarConcluida(registro);
+    return {token, sessionId: registro.sessaoId, action: 'completed', courseId: registro.courseId};
+  }
+
+  /** O `recover` fiel (`free-promotion.cjs:300-353`). @returns {Promise<AcaoRecuperacao[]>} */
+  async function recuperarDiarios() {
+    /** @type {AcaoRecuperacao[]} */
+    const acoes = [];
+    for (const {token, invalido, journal} of await deps.listarDiarios()) {
+      if (invalido) {
+        logarLivre(`diário ${token} inválido; preservado`);
+        continue;
+      }
+      try {
+        acoes.push(await recuperarDiario(token, journal.fase, journal.registro));
+      } catch (erro) {
+        const error = causaTexto(erro);
+        logarLivre(`recuperação do diário ${token} falhou: ${error}`);
+        acoes.push({token, sessionId: journal.registro.sessaoId, action: 'failed', error});
+      }
+    }
+    return acoes;
+  }
+
+  /** @param {Record<string, any>} registro */
+  async function garantirCaminhoNativo(registro) {
+    if (registro.nativePath) return;
+    try {
+      await sessoes.atribuirCaminhoNativo(registro);
+      await sessoes.persistir();
+    } catch (erro) {
+      logarLivre(`caminho nativo da sessão Livre não gravado: ${textoDoErro(erro)}`);
+    }
+  }
+
+  /** @param {string} id */
+  async function removerStagingOrfao(id) {
+    try {
+      await store.desfazerPromocaoStore(id);
+      logarLivre(`staging órfão removido: ${id}`);
+    } catch (erro) {
+      logarLivre(`staging órfão preservado: ${textoDoErro(erro)}`);
+    }
+  }
+
+  /** @param {string} id @param {Set<string>} idsConhecidos matérias da config lida antes da varredura */
+  async function recuperarSemDiario(id, idsConhecidos) {
+    try {
+      const {state, promotion} = await store.recuperarCommitSemDiario(id);
+      if (state === 'conflict') {
+        logarLivre(`promoção em conflito preservada: ${id}`);
+        return;
+      }
+      if (state === 'committed' && idsConhecidos.has(promotion.courseId)) return;
+      await store.desfazerPromocaoStore(id);
+      logarLivre(`promoção sem diário desfeita: ${id}`);
+    } catch (erro) {
+      try { await store.desfazerPromocaoStore(id); } catch { /* 1.5.3: o erro original é registrado logo abaixo */ }
+      logarLivre(`recuperação ${id}: ${textoDoErro(erro)}`);
+    }
+  }
+
+  /**
+   * O `recoverFreePromotions` fiel (`free-boot-recovery.cjs:20-43`). Sessão com
+   * diário ainda aberto não é tocada: o diário decide no próximo boot.
+   * @returns {Promise<number>} diários resolvidos (concluídos ou desfeitos)
+   */
+  async function recuperarPromocoes() {
+    const config = await deps.lerConfigJson();
+    const cursos = Array.isArray(config?.courses) ? config.courses : [];
+    const idsConhecidos = new Set(cursos.map((/** @type {any} */ curso) => curso?.id));
+    const acoes = await recuperarDiarios();
+    for (const acao of acoes) if (acao.action !== 'completed') logarLivre(JSON.stringify(acao));
+    const abertos = await deps.listarDiarios();
+    const pendentes = new Set(abertos.filter((/** @type {any} */ item) => !item.invalido)
+      .map((/** @type {any} */ item) => item.journal.registro.sessaoId));
+    for (const {id} of sessoes.listar()) {
+      await garantirCaminhoNativo(sessoes.buscar(id));
+      const status = sessoes.buscar(id).promotion?.status;
+      if (pendentes.has(id)) continue;
+      if (status === 'prepared') await removerStagingOrfao(id);
+      if (status === 'committing') await recuperarSemDiario(id, idsConhecidos);
+    }
+    return acoes.filter(({action}) => action === 'completed' || action === 'rolled-back').length;
+  }
+
+  return {desfazerPromocao, recuperarPromocoes};
+}
+
+{criarRecuperacaoLivre};
 
 /* Materiais da aba Livre (B.11 fatia 19; D2/D3 na B.11): importar PDF com
    a cópia gerenciada e o rollback do `importPdf` fiel
@@ -19681,6 +21670,7 @@ function criarSessoesLivres(deps) {
 function criarMateriaisLivres(sessoes, deps) {
   const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
   const mensagemDeErro = (/** @type {unknown} */ erro) => erro instanceof Error ? erro.message : String(erro);
+  const store = criarPromocaoStoreLivre(sessoes, deps);
 
   /** O `rememberPdfModel` dentro do try/catch do free-host.cjs:74,89. @param {any} escolha */
   async function lembrarModeloPdfComLog(escolha) {
@@ -20060,7 +22050,14 @@ function criarMateriaisLivres(sessoes, deps) {
     const config = (await deps.lerConfigJson()) || {};
     const atuais = (Array.isArray(config.courses) ? config.courses : [])
       .filter((/** @type {any} */ curso) => curso && curso.id !== alvo.cursoId && curso.id !== ID_LIVRE);
-    const configAtualizada = {...config, courses: [...atuais, {id: alvo.cursoId, name: alvo.nome, path: alvo.path}]};
+    /* A 1.5.3 grava a config já normalizada (`free-promotion-host.cjs:138`);
+       aqui ela vem crua do disco, e a lista antiga do porte (textos) voltaria
+       a ser gravada fora do formato `{id, path}`. */
+    const configAtualizada = {
+      ...config,
+      courses: [...atuais, {id: alvo.cursoId, name: alvo.nome, path: alvo.path}],
+      hiddenCourses: normalizarOcultasConfig(config.hiddenCourses),
+    };
     await deps.gravarConfigJson(configAtualizada);
     const desk = await deps.lerDesk();
     const saved = sanitizarEstadoCurso(alvo.courseState || {});
@@ -20138,56 +22135,6 @@ function criarMateriaisLivres(sessoes, deps) {
   }
 
   /**
-   * O log do rollback fiel (`free-promotion-host.cjs:149-152`): no máximo
-   * UMA linha `rollback da promoção falhou` por tentativa, mesmo que mais de
-   * um passo falhe; os passos seguintes continuam rodando.
-   * @returns {(erro: unknown) => void}
-   */
-  function criarRegistradorFalhaRollback() {
-    let registrada = false;
-    return (erro) => {
-      if (registrada) return;
-      registrada = true;
-      registrarLogFiel('free', 'info', `rollback da promoção falhou: ${mensagemDeErro(erro)}`);
-    };
-  }
-
-  /**
-   * O rollback fiel da promoção: restaura os backups do diário, desfaz a
-   * pasta/palco conferidos, limpa o plano do registro e só então conclui
-   * o diário; falha em qualquer passo fica para a recuperação no boot.
-   * @param {{token: string, plano: any, sessaoId: string, registrarFalhaRollback?: (erro: unknown) => void}} alvo
-   * @returns {Promise<void>}
-   */
-  async function desfazerPromocao(alvo) {
-    const registrarFalhaRollback = typeof alvo.registrarFalhaRollback === 'function'
-      ? alvo.registrarFalhaRollback
-      : criarRegistradorFalhaRollback();
-    try { await deps.restaurarDiario(alvo.token); }
-    catch (erro) {
-      /* free-promotion-host.cjs:150: o rollback do diário que falha vai ao log fiel. */
-      registrarFalhaRollback(erro);
-    }
-    try { await deps.desfazerPromocaoDisco(alvo.plano); }
-    catch (erro) {
-      /* free-promotion-host.cjs:151: o rollback do store que falha vai ao log fiel. */
-      registrarFalhaRollback(erro);
-    }
-    let limpou = false;
-    try {
-      const atual = sessoes.buscar(alvo.sessaoId);
-      if (atual) {
-        sessoes.gravarRegistro(atual, {promotion: null}, atual.rev);
-        await sessoes.persistir();
-      }
-      limpou = true;
-    } catch { /* journal fica para a recuperação */ }
-    if (limpou) {
-      try { await deps.concluirDiario(alvo.token); } catch { /* idem */ }
-    }
-  }
-
-  /**
    * A promoção fiel (free-host.cjs `runFreePromotion`): título, pasta,
    * palco verificado, diário, config/desk, commit com rename, recibo,
    * adoção — com o rollback nomeado em qualquer falha.
@@ -20235,44 +22182,38 @@ function criarMateriaisLivres(sessoes, deps) {
       plano.at = deps.agoraIso();
       sessoes.gravarRegistro(fresco, {promotion: plano}, fresco.rev);
       await sessoes.persistir();
-      const caminhos = deps.caminhosDiario();
-      const desk0 = await deps.lerDesk();
-      const courseState = await construirEstadoCursoPromocao(registro, materialMap, desk0);
-      const registroDiario = {
-        courseEntry: {id: cursoId, name: nome, path: plano.folderPath},
-        courseId: cursoId, courseName: nome, courseState, plano,
-        sessaoId: registro.id, nativePath: registro.nativePath || '',
-        configFile: caminhos.config, deskFile: caminhos.desk,
-        descriptorFile: caminhos.descritor || '',
-        activeCourseId: desk0.activeCourseId || desk0.courseId || ID_LIVRE,
-        activeSession: desk0.activeSession || '',
-      };
-      const arquivos = [
-        {rotulo: 'config', caminho: caminhos.config},
-        {rotulo: 'desk', caminho: caminhos.desk},
-      ];
-      if (caminhos.descritor) arquivos.push({rotulo: 'descritor', caminho: caminhos.descritor});
-      await deps.abrirDiario({token, arquivos, registro: registroDiario});
       /* Ponto de virada (free-promotion-host.cjs:140-171): com o recibo gravado
          a matéria existe. Desfazer daqui em diante apagaria a pasta dela. */
       let comprometida = false;
+      let diarioAberto = false;
+      const desk0 = await deps.lerDesk();
       try {
+        const caminhos = deps.caminhosDiario();
+        const courseState = await construirEstadoCursoPromocao(registro, materialMap, desk0);
+        const registroDiario = {
+          courseEntry: {id: cursoId, name: nome, path: plano.folderPath},
+          courseId: cursoId, courseName: nome, courseState, plano,
+          sessaoId: registro.id, nativePath: registro.nativePath || '',
+          configFile: caminhos.config, deskFile: caminhos.desk,
+          descriptorFile: caminhos.descritor || '',
+          activeCourseId: cursoId,
+          activeSession: registro.nativePath || '',
+        };
+        /* Ordem fiel do host (`free-promotion-host.cjs:126-128`): desk, config, descritor. */
+        const arquivos = [
+          {rotulo: 'desk', caminho: caminhos.desk},
+          {rotulo: 'config', caminho: caminhos.config},
+        ];
+        if (caminhos.descritor) arquivos.push({rotulo: 'descritor', caminho: caminhos.descritor});
+        await deps.abrirDiario({token, arquivos, registro: registroDiario});
+        diarioAberto = true;
         await deps.marcarDiario(token, 'applying');
         const configAtualizada = await aplicarConfigEDeskPromocao({
           cursoId, nome, path: plano.folderPath, courseState,
           sessaoToken: registro.nativePath || '',
         });
         await deps.marcarDiario(token, 'committing');
-        const marcando = sessoes.buscar(registro.id) || fresco;
-        sessoes.gravarRegistro(marcando, {promotion: {...plano, status: 'committing'}}, marcando.rev);
-        await sessoes.persistir();
-        await deps.commitPromocao(plano);
-        const recibo = {courseId: cursoId, courseName: nome, createdAt: deps.agoraIso()};
-        const concluindo = sessoes.buscar(registro.id) || marcando;
-        sessoes.gravarRegistro(concluindo, {
-          promotion: {...plano, status: 'promoted', courseId: cursoId, courseName: nome, receipt: recibo},
-        }, concluindo.rev);
-        await sessoes.persistir();
+        await store.commitPromocaoStore(registro.id, {token, courseId: cursoId, courseName: nome});
         comprometida = true;
         try { await deps.marcarDiario(token, 'committed'); }
         catch (erro) {
@@ -20293,9 +22234,15 @@ function criarMateriaisLivres(sessoes, deps) {
         return {created: true, course: {id: cursoId, name: nome}, data: await deps.dadosCorrentes()};
       } catch (erro) {
         if (!comprometida) {
-          const registrarFalhaRollback = criarRegistradorFalhaRollback();
-          await desfazerPromocao({token, plano, sessaoId: registro.id, registrarFalhaRollback})
-            .catch(registrarFalhaRollback);
+          /* Sem diário só há o palco a desfazer (free-promotion-host.cjs:149-151). */
+          try {
+            if (diarioAberto) await desfazerPromocao({token, sessaoId: registro.id, deskAntes: desk0});
+            else await store.desfazerPromocaoStore(registro.id);
+          }
+          catch (falha) {
+            /* free-promotion-host.cjs:150: o rollback do diário que falha vai ao log fiel. */
+            registrarLogFiel('free', 'info', `rollback da promoção falhou: ${mensagemDeErro(falha)}`);
+          }
         }
         throw erro;
       }
@@ -20347,75 +22294,7 @@ function criarMateriaisLivres(sessoes, deps) {
     });
   }
 
-  /**
-   * A recuperação pós-crash dos diários abertos (o `recover` fiel):
-   * `prepared`/`applying` restauram os arquivos e desfazem a pasta;
-   * `committing`/`committed` concluem config, desk e pasta e adotam.
-   * @returns {Promise<number>}
-   */
-  async function recuperarPromocoes() {
-    const bruto = await deps.listarDiarios();
-    const diarios = Array.isArray(bruto) ? bruto : [];
-    let recuperados = 0;
-    for (const item of diarios) {
-      const token = String(item.token || '');
-      const journal = item.journal || {};
-      const fase = String(journal.fase || 'prepared');
-      const executado = journal.registro || {};
-      const sessaoId = typeof executado.sessaoId === 'string' ? executado.sessaoId : '';
-      const registro = sessaoId ? sessoes.buscar(sessaoId) : null;
-      const plano = executado.plano || (registro && registro.promotion) || null;
-      const sessaoIdDiario = typeof executado.sessaoId === 'string' && executado.sessaoId
-        ? executado.sessaoId : (registro && registro.id ? String(registro.id) : '');
-      /** O rollback do diário no boot: `free-promotion.cjs:243` e o action do `free-boot-recovery.cjs:23`. */
-      const logarDiarioDesfeito = () => {
-        registrarLogFiel('free', 'info', `promoção ${token} desfeita (${sessaoIdDiario})`);
-        registrarLogFiel('free', 'info', JSON.stringify({token, sessionId: sessaoIdDiario, action: 'rolled-back'}));
-      };
-      if (fase === 'prepared' || fase === 'applying') {
-        await deps.restaurarDiario(token);
-        if (plano) await deps.desfazerPromocaoDisco(plano).catch(() => {});
-        if (registro) {
-          sessoes.gravarRegistro(registro, {promotion: null}, registro.rev);
-          await sessoes.persistir();
-        }
-        await deps.concluirDiario(token);
-        logarDiarioDesfeito();
-      } else {
-        if (!plano || !executado.courseId) {
-          await deps.restaurarDiario(token);
-          await deps.concluirDiario(token);
-          logarDiarioDesfeito();
-          recuperados += 1;
-          continue;
-        }
-        const configAtualizada = await aplicarConfigEDeskPromocao({
-          cursoId: executado.courseId, nome: executado.courseName || plano.folderName || 'Matéria',
-          path: plano.folderPath, courseState: executado.courseState || {},
-          sessaoToken: executado.nativePath || '',
-        });
-        await deps.commitPromocao(plano);
-        if (registro) {
-          sessoes.gravarRegistro(registro, {
-            promotion: {
-              ...plano, status: 'promoted',
-              courseId: executado.courseId, courseName: executado.courseName || plano.folderName,
-              receipt: {courseId: executado.courseId, courseName: executado.courseName || plano.folderName, createdAt: deps.agoraIso()},
-            },
-          }, registro.rev);
-          await sessoes.persistir();
-        }
-        await deps.marcarDiario(token, 'committed').catch(() => {});
-        await deps.concluirDiario(token);
-        await deps.adotarPromocao({
-          cursoId: executado.courseId, cursoNome: executado.courseName || plano.folderName,
-          courseState: executado.courseState || {}, sessaoToken: executado.nativePath || '', configAtualizada,
-        });
-      }
-      recuperados += 1;
-    }
-    return recuperados;
-  }
+  const {desfazerPromocao, recuperarPromocoes} = criarRecuperacaoLivre(sessoes, deps, store);
 
   return {importarPdf, importarPdfSoltado, salvarMaterial, salvarMaterialCurso, promover, adicionarMaterialCurso, recuperarPromocoes, gerarRelatorioPdf};
 }
@@ -23212,6 +25091,39 @@ async function lerLojaLateral(invoke, {dirCasca = ''} = {}) {
     descriptors[id] = descritor;
   }
   return {mapping, descriptors, temIndice};
+}
+
+/**
+ * Descritores laterais da busca como `sidechatRecords` fiel
+ * (`search-sources.cjs:176-192`): lê `sidechats/sc-*.json` e aceita o registro
+ * só por `schemaVersion: 1` e `engine` conhecido. Não exige `mainSession` nem
+ * o restante do descritor; quem valida o alvo ao abrir é o `readSidechatTarget`
+ * (`study-host.cjs:8-18`).
+ * @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
+ * @returns {Promise<Array<Record<string, any>>>}
+ */
+async function lerDescritoresLateraisBusca(invoke) {
+  /** @type {string[]} */
+  let nomes = [];
+  try {
+    const lista = await invoke('casca_lateral_listar');
+    if (Array.isArray(lista)) nomes = lista.filter((nome) => typeof nome === 'string');
+  } catch { nomes = []; }
+  /** @type {Array<Record<string, any>>} */
+  const out = [];
+  for (const nome of nomes) {
+    if (!LOJA_LATERAL_NOME_DESCRITOR_RE.test(nome)) continue;
+    let texto = null;
+    try { texto = await invoke('casca_lateral_ler', {nome}); } catch { texto = null; }
+    if (typeof texto !== 'string' || new TextEncoder().encode(texto).length > LOJA_LATERAL_MAX_BYTES) continue;
+    let record;
+    try { record = JSON.parse(texto); } catch { continue; }
+    if (!record || typeof record !== 'object' || Array.isArray(record)) continue;
+    if (record.schemaVersion !== 1 || !['pi', 'claude', 'opencode'].includes(record.engine)) continue;
+    const id = typeof record.id === 'string' && record.id ? record.id : nome.slice(0, -'.json'.length);
+    out.push({...record, id, fileName: nome});
+  }
+  return out;
 }
 
 /**
@@ -38327,6 +40239,9 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   desfazerPromocaoDisco: (/** @type {any} */ plano) => invoke('casca_livre_promover_desfazer', {
     dirCasca: configCasca?.dir || '', sessaoId: livreSessoes.ativo()?.id || '', plano,
   }),
+  lerAlvoPromocao: (/** @type {string} */ caminho) => invoke('casca_livre_promover_alvo', {caminho}),
+  conferirPlanoPromocao: (/** @type {any} */ plano) => invoke('casca_livre_promover_conferir', {plano}),
+  devolverPalcoPromocao: (/** @type {any} */ plano) => invoke('casca_livre_promover_devolver', {plano}),
   abrirDiario: (/** @type {any} */ pedido) => invoke('casca_livre_diario_abrir', {
     dirCasca: configCasca?.dir || '', token: pedido.token, arquivos: pedido.arquivos, registro: pedido.registro,
   }),
@@ -38336,6 +40251,16 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   restaurarDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_restaurar', {
     dirCasca: configCasca?.dir || '', token,
   }),
+  /* O boot da 1.5.3 lê o `desk.json` depois da varredura; o porte já o leu. A
+     falha sobe: seguir com a memória antiga a gravaria por cima do restaurado. */
+  recarregarEstadoRestaurado: async () => {
+    const lido = /** @type {any} */ (await invoke('casca_config'));
+    hidratarEstadoSalvo(lido.estadoJson);
+    await autorizarEstudoRestaurado();
+  },
+  devolverEstadoVivo: (/** @type {any} */ deskAntes) => {
+    estadoEmMemoria = {...deskAntes, free: estadoEmMemoria.free};
+  },
   concluirDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_concluir', {
     dirCasca: configCasca?.dir || '', token,
   }),
@@ -39172,30 +41097,7 @@ function obterEstudoB7() {
       ...concessoesLeitor.autorizados(),
     ],
     livrosIds: idsDosLivrosB7,
-    lerIndiceLivroTexto: async () => {
-      const ids = await idsDosLivrosB7();
-      const blocos = [];
-      for (const id of ids) {
-        const bruto = await obterLivrosB7().lerIndiceBruto(id);
-        const secoes = Array.isArray(bruto.secoes) ? bruto.secoes : [];
-        for (const bloco of bruto.blocos || []) {
-          if (!bloco.texto) continue;
-          const secao = [...secoes].reverse().find((s) => s.pagina <= bloco.pagina);
-          blocos.push({
-            titulo: secao?.titulo || bruto.titulo || 'Livro sintético B.7',
-            texto: bloco.texto, pagina: bloco.pagina,
-            ref: {livroId: id, pagina: bloco.pagina, passo: bloco.passo, name: bruto.titulo || ''},
-          });
-        }
-      }
-      return blocos;
-    },
     dadosIniciais: dadosMesaCorrente,
-    abrirNotaDoCaderno: (/** @type {any} */ {courseId, rel}) => {
-      setTimeout(() => {
-        if (cursoAtualB7().id === courseId) window.dispatchEvent(new CustomEvent('desk-open-notebook-note', {detail: rel}));
-      }, 0);
-    },
     abrirPdf: async () => { registrarReal('examRound.abrirPdf', 'pdf de partida sintético'); },
     /* B8#10: captura a janela da Summa (página do simulado aberta nela);
        permissão negada ou janela ausente vira o erro nomeado do host. */
@@ -39217,15 +41119,25 @@ function obterEstudoB7() {
        (`abrirCursoDentroDeNavegacao`/`abrirSessaoDentroDeNavegacao`, sem
        reentrar na guarda `comNavegacao`). */
     idiomaUi: idiomaUiNavegacao,
-    cadernoOculto: () => metodosConfig.configGuardadaAtual()?.desk?.notebookTab === false,
     afirmarRepouso: afirmarRepousoTutor,
     dirCasca: () => configCasca?.dir || '',
+    /* Fiação da busca fiel: todas as matérias visíveis + Livre (o `courses` do
+       main, main.cjs:269), biblioteca da matéria, sessões Livre e texto de PDF. */
+    cursosBusca: async () => {
+      const cfg = metodosConfig.configGuardadaAtual();
+      /* O `live.courses` mesclado: a matéria só descoberta no cofre também é buscada. */
+      const lista = metodosConfig.cursosAtuais().map((curso) => ({...curso, name: curso.name || curso.id}));
+      const ativo = cursoAtualB7();
+      const base = cfg ? lista : (ativo.id ? [{id: ativo.id, name: ativo.name, path: ativo.pastaCurso || ''}] : []);
+      return [{id: ID_LIVRE, name: 'Livre', path: ''}, ...base.filter((c) => c.id !== ID_LIVRE)];
+    },
+    estadoDesk: () => estadoEmMemoria,
+    lerBibliotecaCurso: (/** @type {string} */ pasta) => metodosConfig.bibliotecaCursoConfig(pasta),
+    lerRegistrosLivres: () => livreSessoes.listar(),
+    lerTextoPdf: (/** @type {string} */ caminho, /** @type {any} */ candidato) => lerTextoPdfBusca(caminho, candidato),
     /* Chats laterais da loja fiel (`sidechats/sc-*.json`) para o corpus da
        busca (o `sidechatCandidates` fiel, `search-sources.cjs:239-259`). */
-    lerLaterais: async () => {
-      const loja = await lerLojaLateral(invoke, {dirCasca: configCasca?.dir || ''});
-      return Object.values(loja.descriptors);
-    },
+    lerLaterais: () => lerDescritoresLateraisBusca(invoke),
     abrirDestino: {
       idLivre: ID_LIVRE,
       idioma: idiomaUiNavegacao,
@@ -40055,6 +41967,35 @@ function urlsPdfjsExecutor() {
   };
 }
 
+/** Texto por página da busca de estudos: reusa o pdf.js e o texto da página do
+ * leitor (`textoDaPaginaPdf`), com o mesmo formato do `defaultPdfText` fiel
+ * (páginas `{page,text}`, texto colapsado e título dos metadados). */
+async function lerTextoPdfBusca(caminho) {
+  const pdfjs = await carregarPdfjsExecutor();
+  const bytes = bytesB64Executor(await invoke('ler_pdf', {caminho}));
+  const loading = pdfjs.getDocument({data: bytes, isEvalSupported: false, useSystemFonts: false, verbosity: 0, fontExtraProperties: true, ...urlsPdfjsExecutor()});
+  try {
+    const doc = await loading.promise;
+    try {
+      const meta = await doc.getMetadata().catch(() => null);
+      const title = String(meta?.info?.Title || '').trim().slice(0, 160);
+      const pages = [];
+      const total = Math.min(doc.numPages, 400);
+      for (let number = 1; number <= total; number++) {
+        const page = await doc.getPage(number);
+        const content = await page.getTextContent();
+        const body = textoDaPaginaPdf(content.items).replace(/\s+/g, ' ').trim();
+        if (body) pages.push({page: number, text: body});
+        try { page.cleanup(); } catch { /* página descartável */ }
+      }
+      return {pages, title};
+    } finally { try { await doc.destroy?.(); } catch { /* já destruído */ } }
+  } catch (erro) {
+    try { await loading.destroy?.(); } catch { /* já destruído */ }
+    throw erro;
+  }
+}
+
 /**
  * Páginas do PDF para o `attachChatPDF` (R4): o equivalente porte do
  * `pdfPageReader.count` fiel (pdf.js abrindo o arquivo já validado em
@@ -40744,6 +42685,27 @@ const componentesAtualizador = criarComponentesAtualizador({
   }),
 });
 
+/** A carga fiel (`desk-state-sanitize.cjs` + `boot-host.mts:113-120`): o estado
+ *  salvo (ou o sintético sem arquivo) entra saneado campo a campo antes do
+ *  renderer. @param {string | null | undefined} estadoJson */
+function hidratarEstadoSalvo(estadoJson) {
+  const salvo = estadoJson ? JSON.parse(estadoJson) : null;
+  const carregado = normalizarEstadoCarregado(salvo ?? estadoSintetico(), {plataforma: plataformaAtual()});
+  if (salvo && typeof salvo === 'object' && !salvo.activeCourseId && typeof salvo.courseId === 'string' && salvo.courseId) {
+    carregado.activeCourseId = salvo.courseId;
+  }
+  /* O tema da URL (captura claro/escuro) vence o estado salvo. */
+  if (temaParam === 'claro' || temaParam === 'escuro') carregado.theme = temaEstado;
+  estadoEmMemoria = {...estadoSintetico(), ...carregado};
+}
+
+/** O estudo restaurado limpa e autoriza (o `authorizeRestoredStudy` do
+ *  `initialData` fiel). A sonda `bootPdfSplit` prova a semente de produção
+ *  (plano §6). */
+async function autorizarEstudoRestaurado() {
+  estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
+}
+
 const deskReal = {
   initialLanguage: idioma,
   tempoEnabled: false,
@@ -40758,17 +42720,7 @@ const deskReal = {
       .catch((erro) => registrarChamada('limpezaCadernos', `limpeza falhou: ${erro}`));
     try {
       const lido = await lerConfigCasca();
-      /* A carga fiel (`desk-state-sanitize.cjs` + `boot-host.mts:113-120`):
-         o estado salvo (ou o sintético sem arquivo) entra saneado campo a
-         campo antes do renderer. */
-      const salvo = lido.estadoJson ? JSON.parse(lido.estadoJson) : null;
-      const carregado = normalizarEstadoCarregado(salvo ?? estadoSintetico(), {plataforma: plataformaAtual()});
-      if (salvo && typeof salvo === 'object' && !salvo.activeCourseId && typeof salvo.courseId === 'string' && salvo.courseId) {
-        carregado.activeCourseId = salvo.courseId;
-      }
-      /* O tema da URL (captura claro/escuro) vence o estado salvo. */
-      if (temaParam === 'claro' || temaParam === 'escuro') carregado.theme = temaEstado;
-      estadoEmMemoria = {...estadoSintetico(), ...carregado};
+      hidratarEstadoSalvo(lido.estadoJson);
       /* O boot fiel aplica o ícone do estado antes da janela e nasce com
          `backgroundColor` pelo tema (`desk/main.cjs:175-181,196-203`); no
          porte o mesmo comando do save (dono único da escolha em
@@ -40778,10 +42730,7 @@ const deskReal = {
         theme: estadoEmMemoria.theme,
         accent: estadoEmMemoria.accent,
       }).catch(() => undefined);
-      /* O estudo restaurado limpa e autoriza (o `authorizeRestoredStudy` do
-         `initialData` fiel). A sonda `bootPdfSplit` prova a semente de
-         produção (plano §6). */
-      estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
+      await autorizarEstudoRestaurado();
       /* A Livre precisa de sessão antes de entregar os dados, inclusive
          quando não há matérias e o assistente cobre a Mesa. */
       livreSessoes.restaurar(estadoEmMemoria.free || {});

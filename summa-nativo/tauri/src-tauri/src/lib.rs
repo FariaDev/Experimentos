@@ -64,6 +64,7 @@ mod notificacao;
 mod notificacao_linux;
 mod processo;
 mod promocao;
+mod promocao_alvos;
 mod promocao_diario;
 mod pending;
 mod phone;
@@ -71,7 +72,12 @@ mod retomada;
 mod sobre;
 mod tutor;
 mod opencode_config;
+mod opencode_dono_hora;
+mod opencode_orfaos;
 mod opencode_processo;
+mod opencode_processo_so;
+#[cfg(unix)]
+mod opencode_sinais;
 mod vista;
 
 use serde::Serialize;
@@ -1841,6 +1847,7 @@ fn reiniciar_atualizacao(
 }
 
 pub fn run() {
+    opencode_orfaos::marcar_inicio();
     // Espelho terminal do `npm run geogebra:offline` fiel
     // (GGB-04-consentimento, DECISÃO nº 1): com `--geogebra-offline`,
     // a oferta de consentimento roda antes da janela e o processo sai
@@ -1872,7 +1879,7 @@ pub fn run() {
     let mut contexto = tauri::generate_context!();
     isolamento_webview::preparar_janela_principal(&mut contexto);
     aparencia::configurar_fundo_inicial(&mut contexto);
-    construtor
+    let aplicacao = construtor
         // Antes do plugin de diálogo: o init script dele trocaria o
         // `confirm` síncrono da página por uma Promise (dialogo_pagina.rs).
         .plugin(dialogo_pagina::init())
@@ -2027,6 +2034,8 @@ pub fn run() {
             // própria, antes de qualquer uso dela; falha mostra
             // diálogo e encerra sem criar o destino.
             migrar_pasta_propria_uma_vez(app.handle());
+            // `sweepAtBoot` fiel (`desk/main.cjs:160`, `opencode-serve-owner.cjs:402-412`).
+            let _ = opencode_orfaos::recolher_na_partida(&dir_casca());
             use tauri::Manager as _;
             // B.11 phone (DECISÃO D23): o host de celular publica os
             // eventos `phone-event` na janela principal (o `send` da fiel).
@@ -2176,6 +2185,9 @@ pub fn run() {
             promocao::casca_livre_promover_preparar,
             promocao::casca_livre_promover_commit,
             promocao::casca_livre_promover_desfazer,
+            promocao_alvos::casca_livre_promover_alvo,
+            promocao_alvos::casca_livre_promover_conferir,
+            promocao_alvos::casca_livre_promover_devolver,
             promocao::casca_livre_material_copiar,
             promocao_diario::casca_livre_diario_abrir,
             promocao_diario::casca_livre_diario_marcar,
@@ -2280,8 +2292,23 @@ pub fn run() {
             sobre::casca_xournal_ultima_json
         ])
         .build(contexto)
-        .expect("erro ao construir o app Tauri")
-        .run(|app_handle, evento| {
+        .expect("erro ao construir o app Tauri");
+    #[cfg(unix)]
+    {
+        let handle = aplicacao.handle().clone();
+        let _ = opencode_sinais::instalar(move || {
+            use tauri::Manager;
+            let parada = handle.clone();
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = parada.state::<tutor::EstadoTutor>().parar();
+                let _ = tx.send(());
+            });
+            let _ = rx.recv_timeout(opencode_sinais::PRAZO_SAIDA);
+            handle.exit(0);
+        });
+    }
+    aplicacao.run(|app_handle, evento| {
             if matches!(evento, tauri::RunEvent::Exit) {
                 use tauri::Manager;
                 let _ = app_handle.state::<tutor::EstadoTutor>().parar();

@@ -195,6 +195,11 @@ async function subirCasca({sufixo, vault, estadoInicial, configInicial, pastaPai
         };
         return promo.plano;
       }
+      if (comando === 'casca_livre_promover_alvo') {
+        const palco = args.caminho === promo.plano?.stagingPath;
+        return {existe: palco, pasta: palco};
+      }
+      if (comando === 'casca_livre_promover_conferir') return null;
       if (comando === 'casca_livre_promover_commit') {
         const plano = promo.plano || args.plano;
         if (plano?.folderPath) fs.mkdirSync(plano.folderPath, {recursive: true});
@@ -291,6 +296,11 @@ test('shim real: boot descobre, ativa a matéria do cofre, backup enxerga e Salv
     assert.equal(ativaBackup.name, inicial.course, 'backupActiveCourse usa o live.courses mesclado (nome)');
     assert.equal(ativaBackup.path, path.join(cofre.vault, 'Courses', inicial.courseId),
       'backupActiveCourse usa o live.courses mesclado (pasta da matéria descoberta)');
+
+    /* Busca: o catálogo percorre o `live.courses` mesclado (`main.cjs:269`). */
+    const catalogo = await casca.desk.studySearchCatalog();
+    const idsCatalogo = catalogo.courses.map((/** @type {any} */ c) => c.id);
+    for (const id of ['Calculus I', 'Physics I']) assert.ok(idsCatalogo.includes(id), `${id} na busca; veio ${idsCatalogo}`);
 
     /* Troca de matéria: a matéria descoberta é destino válido e ativa. */
     const trocado = await casca.desk.switchCourse('Physics I');

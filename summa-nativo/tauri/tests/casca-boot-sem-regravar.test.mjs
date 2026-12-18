@@ -110,7 +110,6 @@ function ladoPorte(textos) {
     coletarTutor: async () => '{}',
     caminhosAutorizados: () => [],
     livrosIds: async () => [],
-    lerIndiceLivroTexto: async () => [],
   });
   return {
     async boot() { await estudo.metodos.studyReviewToday(); },

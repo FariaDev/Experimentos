@@ -12,12 +12,8 @@
    despejos JSON, renorm do porte e `<tema>-estrutural.txt` do
    `estrutural-comparar.mjs` escopado no diálogo). Sai 1 se os textos
    de tempo divergirem (par inválido) mesmo com o relatório gravado. */
-import {execFile} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
-import {createServer} from 'node:net';
 import path from 'node:path';
-import {promisify} from 'node:util';
-import {fileURLToPath} from 'node:url';
 
 import {ClienteCdp, derrubarArvore} from './captura-cdp.mjs';
 import {expandirDespejo, extrairFonteDespejo, extrairTextosDeTempo, filtrarEscopo} from './estrutural.mjs';
@@ -26,57 +22,26 @@ import {
   criarBaseIsolada, exigirMateriaSintetica, lancarAppIsolado,
 } from './isolamento-captura.mjs';
 import {CURSO_ID_CONGELADO, INSTANTE_CONGELADO_MS, diaCongelado, montarEstadoTravado, conferirEstadoTravado} from './semente-estado-travado.mjs';
+import {
+  FAKE_OPENCODE_PADRAO, MARCADOR_PADRAO, RAIZ_SCRIPTS, RAIZ_TAURI, REF_DESK_PADRAO,
+  aguardar, binarioFiel, binarioPorte, clicarTextoFiel, congelarMainFiel, contarFinsEstrutura,
+  esperarEstruturaFim, execFileP, gestos, janelaPng, portaLivre, retanguloJanela,
+} from './par-estrutural.mjs';
 
-const execFileP = promisify(execFile);
 const temaBruto = process.argv[2];
 if (temaBruto !== 'claro' && temaBruto !== 'escuro') {
   throw new Error(`uso: capturar-par-estatisticas-relogio.mjs <claro|escuro>; recebido ${JSON.stringify(temaBruto)}`);
 }
 const tema = temaBruto;
-const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
-const RAIZ_TAURI = path.join(RAIZ_SCRIPTS, '..');
 const SAIDA = path.join(RAIZ_TAURI, 'capturas-prova-estatisticas-relogio');
-const REF_DESK = process.env.SUMMA153_REF_DESK
-  || '/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153';
-const BIN_FIEL = path.join(REF_DESK, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
-const FAKE_OPENCODE = process.env.SUMMA_NATIVO_FAKE_OPENCODE
-  || path.join(RAIZ_SCRIPTS, '..', 'testes-fakes', 'fake-opencode.mjs');
-const MARCADOR = 'Estudo (B.1)';
+const REF_DESK = REF_DESK_PADRAO;
+const BIN_FIEL = binarioFiel();
+const FAKE_OPENCODE = FAKE_OPENCODE_PADRAO;
+const MARCADOR = MARCADOR_PADRAO;
 const CAMINHO_FIEL = path.join(SAIDA, `estatisticas-${tema}-fiel.json`);
 const CAMINHO_PORTE = path.join(SAIDA, `estatisticas-${tema}-porte.json`);
 const CAMINHO_RENORM = path.join(SAIDA, `estatisticas-${tema}-porte-renorm.json`);
 const CAMINHO_RELATORIO = path.join(SAIDA, `estatisticas-${tema}-estrutural.txt`);
-
-/** Binário do porte: env do harness ou a cópia de prova no cache. */
-function binarioPorte() {
-  const candidatos = [
-    process.env.SUMMA_PORTE_BIN,
-    path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/casca-relogio-prova/Summa.app/Contents/MacOS/summa-nativo-tauri'),
-    path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app/Contents/MacOS/summa-nativo-tauri'),
-  ].filter(Boolean);
-  const achado = candidatos.find((c) => existsSync(c));
-  if (!achado) {
-    throw new Error(`binário do porte não achado (recebido: ausente; esperado um de: ${candidatos.join(', ')} — build pela trava e copie o .app para o cache de prova)`);
-  }
-  return achado;
-}
-
-/** Porta livre para o inspector do main da fiel. */
-function portaLivre() {
-  return new Promise((resolve, reject) => {
-    const servidor = createServer();
-    servidor.once('error', reject);
-    servidor.listen(0, '127.0.0.1', () => {
-      const porta = servidor.address().port;
-      servidor.close(() => resolve(porta));
-    });
-  });
-}
-
-/** Espera `ms` de relógio real do harness (nunca o congelado). */
-function aguardar(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 /** Pós-conferência: a loja gravada pelo app não pode ter somado tempo vivo. */
 function conferirStatsIntocado(caminhoStats, rotulo) {
@@ -89,36 +54,12 @@ function conferirStatsIntocado(caminhoStats, rotulo) {
   console.log(`pós-conferência ${rotulo}: timer.seconds=120, hoje=${segHoje} (sem tempo vivo somado)`);
 }
 
-/** Fotografa a janela do pid (mesmo caminho dos pares existentes). */
-async function janelaPng(pid, destino) {
-  const saida = await execFileP('swift', [path.join(RAIZ_SCRIPTS, 'janela.swift'), String(pid)]);
-  const wid = String(saida.stdout).trim().split(/\s+/)[0];
-  if (!wid) throw new Error(`janela.swift não achou janela do pid ${pid} (recebido: saída vazia)`);
-  await execFileP('screencapture', ['-x', '-o', '-l', wid, destino]);
-  console.log(`captura salva: ${destino} (estatísticas ${tema})`);
-}
-
-/** Gestos HID reais do porte (frações da janela, como nas provas B.7). */
-async function gestos(pid, ...operacoes) {
-  await execFileP('swift', [path.join(RAIZ_SCRIPTS, 'gestos.swift'), String(pid), ...operacoes]);
-}
-
 /** Ponto do viewport sobre o título do diálogo (sem `title`): o elemento
  *  sob o ponteiro perde o `title` no despejo e ganha o tooltip nativo do
  *  motor (texto e caixa divergentes entre Chromium e WebKit), então os
  *  dois lados estacionam o ponteiro aqui antes da foto e do despejo —
  *  o par da altura-linha despejou com ponteiros diferentes (barra × ×). */
 const PONTO_SEM_TITULO = {x: 300, y: 58};
-
-/** Retângulo da maior janela do pid ("<wid> <x>,<y>,<largura>,<altura>"). */
-async function retanguloJanela(pid) {
-  const saida = await execFileP('swift', [path.join(RAIZ_SCRIPTS, 'janela.swift'), String(pid)]);
-  const achado = /(-?\d+),(-?\d+),(\d+),(\d+)/.exec(String(saida.stdout));
-  if (!achado) {
-    throw new Error(`janela.swift não deu o retângulo do pid ${pid} (recebido: ${JSON.stringify(String(saida.stdout).trim())}; esperado: "<wid> <x>,<y>,<largura>,<altura>")`);
-  }
-  return {x: Number(achado[1]), y: Number(achado[2]), largura: Number(achado[3]), altura: Number(achado[4])};
-}
 
 /** Estaciona o ponteiro real no ponto sem título e espera o tooltip fechar. */
 async function moverPonteiroSemTitulo(pid) {
@@ -127,62 +68,6 @@ async function moverPonteiroSemTitulo(pid) {
   const telaY = ret.y + PONTO_SEM_TITULO.y;
   await gestos(pid, 'moveabs', String(telaX), String(telaY), 'wait', '1600');
   console.log(`ponteiro estacionado em (${telaX},${telaY}) de tela, sobre o título do diálogo`);
-}
-
-/** Congela o `Date.now` do processo principal da fiel via inspector. */
-async function congelarMainFiel(portaInspector) {
-  const baseHttp = `http://127.0.0.1:${portaInspector}`;
-  let wsUrl = '';
-  const limite = Date.now() + 45000;
-  for (;;) {
-    const lista = await fetch(`${baseHttp}/json/list`).then((r) => r.json()).catch(() => []);
-    const alvo = lista.find((t) => t.type === 'node' && t.webSocketDebuggerUrl);
-    if (alvo) { wsUrl = alvo.webSocketDebuggerUrl; break; }
-    if (Date.now() > limite) {
-      throw new Error(`inspector da fiel não respondeu em ${baseHttp}/json/list (recebido: sem alvo node; esperado: inspector vivo para congelar o main)`);
-    }
-    await aguardar(300);
-  }
-  const cliente = new ClienteCdp(wsUrl);
-  cliente.ws.addEventListener('error', () => {});
-  await cliente.conectar();
-  /* O inspector pausa o main ao conectar, mas a corrida com o boot
-     da fiel faz enable/resume/evaluate variarem de estado (rodando
-     ou pausado): cada passo tolera a recusa do outro estado e o
-     patch é tentado de novo depois de retomar. */
-  const tolerar = async (rotulo, fn) => {
-    try { return await fn(); } catch (erro) {
-      console.log(`inspector: ${rotulo} recusado (${erro.message}); seguindo`);
-      return null;
-    }
-  };
-  await tolerar('enable', () => cliente.enviar('Debugger.enable'));
-  let valor = await tolerar('patch', () => cliente.avaliar(`Date.now = () => ${INSTANTE_CONGELADO_MS}; Date.now()`));
-  if (valor !== INSTANTE_CONGELADO_MS) {
-    await tolerar('resume', () => cliente.enviar('Debugger.resume'));
-    valor = await cliente.avaliar(`Date.now = () => ${INSTANTE_CONGELADO_MS}; Date.now()`);
-  }
-  if (valor !== INSTANTE_CONGELADO_MS) {
-    throw new Error(`congelamento do main da fiel falhou (recebido: Date.now()=${valor}; esperado: ${INSTANTE_CONGELADO_MS})`);
-  }
-  await tolerar('resume final', () => cliente.enviar('Debugger.resume'));
-  cliente.ws.close();
-  console.log(`main da fiel congelado em ${INSTANTE_CONGELADO_MS} via inspector :${portaInspector}`);
-}
-
-/** Clica no elemento visível cujo texto casa (fluxo da fiel via CDP). */
-async function clicarTextoFiel(cdp, texto) {
-  const clicou = await cdp.avaliar(`(() => {
-    const visivel = (el) => !!(el.offsetWidth || el.offsetHeight);
-    const alvos = [...document.querySelectorAll('button, [role="tab"], a')]
-      .filter((el) => visivel(el) && (el.textContent || '').trim().includes(${JSON.stringify(texto)}));
-    const alvo = alvos.find((el) => (el.textContent || '').trim() === ${JSON.stringify(texto)}) || alvos[0];
-    if (!alvo) return false;
-    alvo.click();
-    return true;
-  })()`);
-  console.log(`fiel: clique "${texto}": ${clicou}`);
-  return clicou;
 }
 
 /** Lado fiel: lança isolado, congela main+renderer, abre Estatísticas, despeja e fotografa. */
@@ -297,7 +182,7 @@ async function capturarFiel() {
         texto: (document.body?.innerText || '').slice(0, 800),
         dialogs: [...document.querySelectorAll('dialog')].map((d) => ({open: d.open, texto: (d.textContent || '').slice(0, 120)})),
       })`).catch((e) => `avaliar falhou: ${e.message}`);
-      await janelaPng(filho.pid, path.join(SAIDA, `estatisticas-${tema}-fiel-diagnostico.png`)).catch(() => null);
+      await janelaPng(filho.pid, path.join(SAIDA, `estatisticas-${tema}-fiel-diagnostico.png`), `estatísticas ${tema}`).catch(() => null);
       throw new Error(`${erro.message}; diagnóstico: ${JSON.stringify(diag)}`);
     }
     await aguardar(1600);
@@ -339,7 +224,7 @@ async function capturarFiel() {
     mkdirSync(SAIDA, {recursive: true});
     writeFileSync(CAMINHO_FIEL, `${JSON.stringify(despejo, null, 2)}\n`);
     console.log(`estrutura fiel salva: ${CAMINHO_FIEL} (${despejo?.linhas?.length} linhas, locale ${despejo?.locale})`);
-    await janelaPng(filho.pid, path.join(SAIDA, `estatisticas-${tema}-fiel.png`));
+    await janelaPng(filho.pid, path.join(SAIDA, `estatisticas-${tema}-fiel.png`), `estatísticas ${tema}`);
     conferencia = conferirEstadoTravado({
       nome: 'plano-congelado', lado: 'fiel', raiz: runtime, hashDeclarado: estadoMontado.hash,
     });
@@ -347,24 +232,7 @@ async function capturarFiel() {
     await derrubarArvore(filho).catch(() => null);
   }
   conferirStatsIntocado(path.join(runtime, 'study-stats.json'), 'FIEL');
-  return {iso, runtime, hashDeclarado: estadoMontado.hash, conferencia};
-}
-
-/** Conta os fins da sonda estrutura no desk.log da casca. */
-function contarFinsEstrutura(casca) {
-  try {
-    return (readFileSync(path.join(casca, 'desk.log'), 'utf8').match(/desk\.estrutura \\"fim\\"/g) || []).length;
-  } catch { return 0; }
-}
-
-/** Espera o fim novo da sonda estrutura (o despejo sai com o DOM quieto). */
-async function esperarEstruturaFim(casca, minimo) {
-  const limite = Date.now() + 120000;
-  while (Date.now() < limite) {
-    if (contarFinsEstrutura(casca) >= minimo) return true;
-    await aguardar(500);
-  }
-  return false;
+  return {runtime, hashDeclarado: estadoMontado.hash, conferencia};
 }
 
 /** Lado porte: lança isolado com o relógio congelado, gestos até o diálogo, foto e despejo. */
@@ -396,8 +264,7 @@ async function capturarPorte() {
   try {
     const limiteJanela = Date.now() + 45000;
     for (;;) {
-      const geo = await execFileP('swift', [path.join(RAIZ_SCRIPTS, 'janela.swift'), String(filho.pid)])
-        .then((r) => String(r.stdout).trim()).catch(() => '');
+      const geo = await retanguloJanela(filho.pid).then((r) => String(r.wid)).catch(() => '');
       if (geo) break;
       if (Date.now() > limiteJanela) throw new Error('janela do porte não apareceu em 45 s');
       await aguardar(500);
@@ -411,7 +278,6 @@ async function capturarPorte() {
       ops.push('activate', 'click', '0.459', '0.075', 'wait', '900', 'click', '0.243', '0.075', 'wait', '900');
     }
     ops.push('activate', 'click', '0.560', '0.075', 'wait', '1500');
-    await gestos(filho.pid, ...ops);
     /* Clique no título principal do diálogo após o Enter (300,153 do
        viewport = fração 0,273×0,218 da janela 1100×700, sobre o h3
        "3 h 30 min de estudo…", sem title e bem dentro do diálogo —
@@ -423,10 +289,14 @@ async function capturarPorte() {
        o clique limpa o foco antes dos 2,5 s de quietude da sonda.
        Substitui o moveabs fixo (800,500), que nem movia o foco nem
        vencia a sonda. */
-    await gestos(filho.pid, 'cmd', '40', 'wait', '1500', 'typekey', 'Estat', 'wait', '1200',
+    ops.push('cmd', '40', 'wait', '1500', 'typekey', 'Estat', 'wait', '1200',
       'key', 'return', 'wait', '1500', 'click', '0.273', '0.218', 'wait', '3000');
+    /* Um lançamento só: subir o `gestos` de novo entre o Plano e a
+       paleta passava dos 2,5 s de quietude e a sonda despejava antes
+       de o diálogo abrir (visto em a6b1c58e, 18/12). */
+    await gestos(filho.pid, ...ops);
     mkdirSync(SAIDA, {recursive: true});
-    await janelaPng(filho.pid, path.join(SAIDA, `estatisticas-${tema}-porte.png`));
+    await janelaPng(filho.pid, path.join(SAIDA, `estatisticas-${tema}-porte.png`), `estatísticas ${tema}`);
     conferencia = conferirEstadoTravado({
       nome: 'plano-congelado', lado: 'porte', raiz: casca, hashDeclarado: estadoMontado.hash,
     });
@@ -441,7 +311,7 @@ async function capturarPorte() {
   const origem = existsSync(kept) ? kept : path.join(casca, 'desk.log');
   await execFileP('node', [path.join(RAIZ_SCRIPTS, 'estrutural-do-log.mjs'), origem, CAMINHO_PORTE]);
   conferirStatsIntocado(path.join(casca, 'estudo', 'study-stats.json'), 'PORTE');
-  return {iso, casca, hashDeclarado: estadoMontado.hash, conferencia};
+  return {casca, hashDeclarado: estadoMontado.hash, conferencia};
 }
 
 /** O caminho do diálogo de Estatísticas num despejo (subárvore com o resumo). */
@@ -514,6 +384,13 @@ const despejoFiel = expandirDespejo(JSON.parse(readFileSync(CAMINHO_FIEL, 'utf8'
 const despejoPorte = expandirDespejo(JSON.parse(readFileSync(CAMINHO_PORTE, 'utf8')));
 escreverRenormPorte(despejoFiel, despejoPorte);
 const caminhoEstado = path.join(SAIDA, `estatisticas-${tema}-estado.json`);
+/* Par recusado sem dizer o campo não se investiga: guarda a projeção dos dois lados. */
+for (const [nomeLado, ladoPar] of /** @type {const} */ ([['fiel', ladoFiel], ['porte', ladoPorte]])) {
+  if (ladoPar.conferencia?.ok) continue;
+  const caminhoProjecao = path.join(SAIDA, `estatisticas-${tema}-projecao-${nomeLado}.json`);
+  writeFileSync(caminhoProjecao, `${JSON.stringify(ladoPar.conferencia?.projecao ?? null, null, 2)}\n`);
+  console.log(`estado do ${nomeLado} não confere: ${(ladoPar.conferencia?.divergencias ?? ['sem conferência']).join('; ')}; projeção em ${caminhoProjecao}`);
+}
 const metadadoEstado = {
   estado: 'plano-congelado',
   hashDeclarado: ladoFiel.hashDeclarado,

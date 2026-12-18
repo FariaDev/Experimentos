@@ -528,13 +528,14 @@ fn desk_normalizado(bruto: Option<&Value>) -> Value {
     };
     let mut desk = json!({
         "title": aparado_ou(fato_texto(obj.get("title")), "Summa"),
-        "panels": paineis,
     });
     if let Some(desk_obj) = desk.as_object_mut() {
         for campo in CAMPOS_FLAG_DESK {
             let flag = fato_bool(obj.get(campo)).unwrap_or(true);
             desk_obj.insert(campo.to_string(), json!(flag));
         }
+        // Por último, como o `fromDesk` fiel (`desk/config.cjs`): o arquivo sai com os mesmos bytes.
+        desk_obj.insert("panels".to_string(), Value::Array(paineis));
     }
     desk
 }
@@ -1714,6 +1715,10 @@ pub fn casca_copia_recuperar(runtime: String) -> Result<Value, String> {
     }
     Ok(json!(recuperados))
 }
+
+#[cfg(test)]
+#[path = "restauracao_153_testes.rs"]
+mod testes_backup_153;
 
 #[cfg(test)]
 mod testes_revisor_restauracao {
