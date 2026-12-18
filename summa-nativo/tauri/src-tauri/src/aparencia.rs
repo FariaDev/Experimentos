@@ -265,7 +265,7 @@ fn aplicar_icone_inicial(
     janela.set_icon(icone).map_err(|erro| {
         format!("startupWindowIcon: ícone inicial {escolha:?} recusado em {plataforma}: {erro}")
     })?;
-    eprintln!("[casca-aparencia] startupWindowIcon={escolha:?} plataforma={plataforma}");
+    diag!("[casca-aparencia] startupWindowIcon={escolha:?} plataforma={plataforma}");
     Ok(())
 }
 
@@ -378,10 +378,10 @@ fn guardar_aparencia_atual(theme: &str, accent: &str) {
 fn aplicar_aparencia(janela: &tauri::WebviewWindow, theme: &str, accent: &str) -> Result<(), String> {
     let (r, g, b) = cor_de_fundo(theme);
     if let Err(erro) = aplicar_cor_de_fundo(janela, theme) {
-        eprintln!("{erro}");
+        diag!("{erro}");
     }
     aplicar_icone(janela, theme, accent)?;
-    eprintln!(
+    diag!(
         "[casca-aparencia] fundo=#{} tema={theme:?} acento={accent:?}",
         hex_cor((r, g, b))
     );
@@ -403,7 +403,7 @@ pub fn configurar_fundo_inicial(contexto: &mut tauri::Context<tauri::Wry>) {
             janela.background_color = Some(cor);
         }
     }
-    eprintln!(
+    diag!(
         "[casca-aparencia] boot fundo inicial=#{} tema={theme:?}",
         hex_cor((r, g, b))
     );
@@ -420,14 +420,14 @@ pub fn aplicar_no_boot(app: &tauri::AppHandle) {
     let (theme, accent) = tema_e_acento_do_boot(estado.as_deref(), tema_forcado.as_deref());
     guardar_aparencia_atual(&theme, &accent);
     let Some(janela) = app.get_webview_window("principal") else {
-        eprintln!("[casca-aparencia] boot sem janela principal; tema={theme:?} acento={accent:?}");
+        diag!("[casca-aparencia] boot sem janela principal; tema={theme:?} acento={accent:?}");
         return;
     };
     if let Err(erro) = aplicar_icone_inicial(&janela, std::env::consts::OS, true) {
-        eprintln!("[casca-aparencia] boot: {erro}");
+        diag!("[casca-aparencia] boot: {erro}");
     }
     if let Err(erro) = aplicar_aparencia(&janela, &theme, &accent) {
-        eprintln!("[casca-aparencia] boot: {erro}");
+        diag!("[casca-aparencia] boot: {erro}");
     }
 }
 
@@ -440,10 +440,10 @@ pub fn reaplicar_icone_no_tema_do_sistema(app: &tauri::AppHandle) {
     let par = APARENCIA_ATUAL.lock().ok().and_then(|guardado| guardado.clone());
     let Some((theme, accent)) = par else { return };
     match aplicar_icone(&janela, &theme, &accent) {
-        Ok(()) => eprintln!(
+        Ok(()) => diag!(
             "[casca-aparencia] nativeTheme updated: ícone reaplicado tema={theme:?} acento={accent:?}"
         ),
-        Err(erro) => eprintln!("[casca-aparencia] nativeTheme updated: {erro}"),
+        Err(erro) => diag!("[casca-aparencia] nativeTheme updated: {erro}"),
     }
 }
 
@@ -459,7 +459,7 @@ pub fn casca_aparencia_janela(
 ) -> Result<(), String> {
     guardar_aparencia_atual(&theme, &accent);
     let Some(janela) = app.get_webview_window("principal") else {
-        eprintln!("[casca-aparencia] sem janela principal; tema={theme:?} acento={accent:?}");
+        diag!("[casca-aparencia] sem janela principal; tema={theme:?} acento={accent:?}");
         return Ok(());
     };
     aplicar_aparencia(&janela, &theme, &accent)

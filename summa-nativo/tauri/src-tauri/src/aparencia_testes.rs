@@ -227,3 +227,16 @@ fn os_oito_pngs_embutidos_decodificam_nas_dimensoes_das_variantes() {
         assert_eq!(janela.rgba.len(), 256 * 256 * 4);
     }
 }
+
+#[test]
+fn diagnostico_de_aparencia_so_sai_pelo_diag_gate_de_debug() {
+    /* A 1.5.3 não tem log nesses pontos (ver RESULTADO-LOGS-DEBUG.md §2):
+       todo diagnóstico de `aparencia.rs` passa pelo `diag!` de `lib.rs`, que
+       só imprime com `SUMMA_NATIVO_DEBUG=1`. Sem a troca (eprintln! direto)
+       este teste fica vermelho. */
+    let fonte = include_str!("aparencia.rs");
+    assert!(!fonte.contains("eprintln!"), "aparencia.rs não pode chamar eprintln! direto; use diag!");
+    let diagnosticos = fonte.matches("diag!(").count();
+    assert_eq!(diagnosticos, 10, "todos os diagnósticos de aparencia.rs passam por diag! ({diagnosticos})");
+    assert!(include_str!("lib.rs").contains("macro_rules! diag"), "diag! é o gate único em lib.rs");
+}
