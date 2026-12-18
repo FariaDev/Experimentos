@@ -109,3 +109,59 @@ test('saída versionada e casca.html atualizadas — padrão "shim inalterado"',
   assert.ok(!CSS_LINE_HEIGHT_NORMAL.includes('.katex{'), 'KaTeX fora do CSS gerado');
   assert.ok(!CSS_LINE_HEIGHT_NORMAL.includes('.about-name{'), 'regra com font shorthand /1.2 fica fora');
 });
+
+test('grupo 1: CSS embutido em .mjs gera regras (Estatísticas, Busca, Notas, Backup e chip inline)', () => {
+  const css = CSS_LINE_HEIGHT_NORMAL;
+  for (const regra of [
+    '.study-stats-head h2{line-height:19.5px}',
+    '.study-stats-support{line-height:16px}',
+    '.study-stats-timer p{line-height:16px}',
+    '.study-stats-courses th{line-height:14.5px}',
+    '.study-stats-courses td:first-child{line-height:16px}',
+    '.study-stats-courses td{line-height:16.5px}',
+    '.study-stats-usage summary{line-height:16px}',
+    '.study-stats-usage p{line-height:16px}',
+    '.study-stats-review-legend{line-height:16px}',
+    '.study-stats-attempts h3{line-height:14.5px}',
+    '.study-stats-attempts ol{line-height:16px}',
+    '.study-search-result .study-search-meta{line-height:16px}',
+    '.study-search-dialog .study-search-filter-label{line-height:16px}',
+    '.study-search-reset{line-height:16px}',
+    '.study-note-card .study-note-meta{line-height:16px}',
+    '.study-note-actions button{line-height:16px}',
+    '.study-notes-target{line-height:16px}',
+    '.study-notes-dialog .study-notes-ref{line-height:16px}',
+    '.study-notes-dialog #study-note-quote{line-height:16.5px}',
+    '.study-notes-dialog .study-notes-bar label{line-height:16px}',
+    '.mesa-bkp .mesa-bkp-head h2{line-height:19.5px}',
+    '.mesa-bkp .mesa-bkp-field{line-height:16px}',
+    '.mesa-bkp .mesa-bkp-status strong{line-height:16px}',
+    '.mesa-bkp .mesa-bkp-status span{line-height:14.5px}',
+    '.mesa-bkp .mesa-bkp-preview code{line-height:14.5px}',
+    '#cfg-layout-preview-toggle{line-height:14.5px}',
+  ]) {
+    assert.ok(css.includes(regra), `regra do CSS dentro de .mjs ausente: esperado ${regra}`);
+  }
+  const esperado = calcularModuloLineHeightNormalDaArvore();
+  for (const arquivo of [
+    'casca-real/src/study/study-stats.mjs', 'casca-real/src/study/study-search.mjs',
+    'casca-real/src/pdf/pdf-notes.mjs', 'casca-real/src/backup-panel-style.mjs',
+    'casca-real/src/settings/layout-settings.mjs', 'casca-real/src/study/study-stats-attempts.mjs',
+    'casca-real/src/study/study-stats-review.mjs',
+  ]) {
+    assert.ok((esperado.porArquivo[arquivo] || 0) > 0, `folha embutida sem regra gerada: ${arquivo}`);
+  }
+});
+
+test('grupo 1: não vaza para elemento com line-height explícito ou herdado', () => {
+  const css = CSS_LINE_HEIGHT_NORMAL;
+  assert.ok(css.includes('.study-stats-head h2{line-height:19.5px}'), 'controle: regras das folhas .mjs carregadas');
+  for (const proibido of [
+    '.study-stats-headline{', '.study-stats-close{', '.study-stats-value{', '.study-stats-foot p{',
+    '.study-search-filter-summary p{', '.study-search-result .study-search-snippet{',
+    '.study-note-card .study-note-quote{', '.study-note-body{',
+    '.mesa-bkp p{', '.mesa-bkp .mesa-bkp-import p{', '.mesa-bkp .mesa-bkp-transcript-text{',
+  ]) {
+    assert.ok(!css.includes(proibido), `regra nova mudaria elemento com line-height explícito/efetivo: ${proibido}`);
+  }
+});

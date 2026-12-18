@@ -17,6 +17,7 @@ import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 
 import {compararEstruturas, extrairFonteDespejo, filtrarEscopo, normalizarColecao} from '../scripts/estrutural.mjs';
+import {CSS_LINE_HEIGHT_NORMAL} from '../casca-real/line-height-normal-gerado.mjs';
 import {modoDeProvaAceito} from './apoio-modos-prova.mjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -325,13 +326,16 @@ test('alça de redimensionar: dois traços curtos recuados do canto, como na fie
   assert.match(shim, /aplicarEstiloAlcaTextarea\(\);/, 'o boot aplica o override da alça');
 });
 
-test('backup: geometria escopada à seção (line-height 16px medida; coluna 303px da fiel)', () => {
+test('backup: geometria escopada à seção (coluna 303px da fiel) e line-height coberto pelo gerador', () => {
   const shim = ler('casca-real/shim-boot.mjs');
-  assert.match(shim, /\.mesa-bkp-sec\[data-bkp-sec="backup"\] \.mesa-bkp-field>span\{line-height:16px\}/, 'rótulo de 12px com a linha de 16px medida na fiel (porte pintava 15px)');
-  assert.match(shim, /\.mesa-bkp-sec\[data-bkp-sec="backup"\] \.mesa-bkp-status strong\{line-height:16px\}/, 'strong de 12px do status com os mesmos 16px medidos');
   assert.match(shim, /\.mesa-bkp-sec\[data-bkp-sec="backup"\]\{max-width:303px\}/, 'teto da coluna = largura 303px medida na fiel (porte media 315px; flex-basis no input não bastou)');
   assert.match(shim, /aplicarEstiloBackupGeometria\(\);/, 'o boot aplica o override de geometria do Backup');
-  assert.doesNotMatch(shim, /(?<!data-bkp-sec="backup"\]) \.mesa-bkp-field>span\{line-height/, 'sem regra genérica no rótulo: o escopo é a seção de Backup');
+  assert.doesNotMatch(shim, /\.mesa-bkp-field>span\{line-height/, 'line-height manual do rótulo removido do shim');
+  assert.doesNotMatch(shim, /\.mesa-bkp-status strong\{line-height/, 'line-height manual do strong do status removido do shim');
+  assert.ok(CSS_LINE_HEIGHT_NORMAL.includes('.mesa-bkp .mesa-bkp-field{line-height:16px}'),
+    'gerador cobre o rótulo de 12px com a linha de 16px medida na fiel (backup-panel-style.mjs)');
+  assert.ok(CSS_LINE_HEIGHT_NORMAL.includes('.mesa-bkp .mesa-bkp-status strong{line-height:16px}'),
+    'gerador cobre o strong de 12px do status com os mesmos 16px medidos');
 });
 
 test('b6 config: locale pt-BR travado na semente e no spawn', () => {

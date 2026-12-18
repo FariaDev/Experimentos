@@ -11,6 +11,51 @@ const DIR_MEDICAO = path.join(RAIZ, 'capturas-line-height-normal');
 const DESTINO = path.join(RAIZ, 'casca-real', 'line-height-normal-gerado.mjs');
 const FAMILIAS = ['sans', 'mono', 'serif'];
 const TAGS_HTML = ['label', 'button', 'input', 'select', 'textarea', 'summary', 'table', 'dialog', 'form', 'img', 'svg', 'header', 'footer', 'nav', 'main', 'aside', 'section', 'article', 'span', 'div', 'p', 'ul', 'ol', 'li', 'pre', 'code'];
+const REGEX_CSS_MJS = /\b(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*`([\s\S]*?)`;/g;
+const REGEX_STYLE_TEXT_MJS = /\bstyle\.textContent\s*=\s*`([\s\S]*?)`;/g;
+const REGEX_INLINE_STYLE_MJS = /([A-Za-z_$][\w$]*)\.setAttribute\(\s*['"]style['"]\s*,\s*(['"`])([\s\S]*?)\2\s*\)/g;
+/** @param {string} texto @returns {string} */
+function escaparRegex(texto) {
+  return texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+/** Extrai o CSS embutido em um arquivo `.mjs` de `casca-real/src` (constantes `CSS`/`*_CSS`, `style.textContent = \`...\`` e estilos inline com seletor id/classe no próprio elemento). @param {string} fonte @returns {string} */
+export function extrairCssDeMjs(fonte) {
+  /** @type {Array<{indice: number, css: string}>} */
+  const achados = [];
+  for (const m of fonte.matchAll(REGEX_CSS_MJS)) {
+    const nome = m[1];
+    if (!/(?:^|_)CSS(?:_|$)/.test(nome) && !/^CSS_/.test(nome)) continue;
+    achados.push({indice: m.index ?? 0, css: m[2]});
+  }
+  for (const m of fonte.matchAll(REGEX_STYLE_TEXT_MJS)) {
+    achados.push({indice: m.index ?? 0, css: m[1]});
+  }
+  for (const m of fonte.matchAll(REGEX_INLINE_STYLE_MJS)) {
+    const declaracoes = m[3];
+    if (!/(?:^|;)\s*(?:font-size|font)\s*:/i.test(declaracoes)) continue;
+    const nomeVar = m[1];
+    const antes = fonte.slice(0, m.index ?? 0);
+    const criacao = [...antes.matchAll(new RegExp(`\\b(?:const|let|var)\\s+${escaparRegex(nomeVar)}\\s*=\\s*(?:make|el|element)\\([^;]*?\\{([^}]*)\\}`, 'g'))].pop();
+    if (!criacao) continue;
+    const attrs = criacao[1];
+    const id = /\bid\s*:\s*['"]([^'"]+)['"]/.exec(attrs)?.[1];
+    const classe = /\bclass(?:Name)?\s*:\s*['"]([^'"]+)['"]/.exec(attrs)?.[1]?.split(/\s+/).filter(Boolean)[0];
+    const seletor = id ? `#${id}` : classe ? `.${classe}` : '';
+    if (seletor) achados.push({indice: m.index ?? 0, css: `${seletor}{${declaracoes}}`});
+  }
+  achados.sort((a, b) => a.indice - b.indice);
+  return achados.map((a) => a.css).join('\n');
+}
+/** Classes de contêiner montadas pelo JS do módulo (diálogo `study-dialog` etc.), para herança de `line-height` explícito de ancestral em DOM montado em JS. @param {string} fonte @returns {Set<string>} */
+export function extrairClassesDeMjs(fonte) {
+  const classes = new Set();
+  for (const m of fonte.matchAll(/(?:element|el|make|node)\(\s*['"](dialog|form)['"]\s*,\s*\{[^}]*\bclass(?:Name)?\s*:\s*['"]([^'"]+)['"]/g)) {
+    for (const nome of m[2].split(/\s+/)) {
+      if (/^[A-Za-z_][\w-]*$/.test(nome)) classes.add(`.${nome}`);
+    }
+  }
+  return classes;
+}
 /** @typedef {{prop: string, valor: string}} Declaracao */
 /** @typedef {{arquivo: string, contexto: string[], seletor: string, declaracoes: Declaracao[]}} RegraCss */
 /** @typedef {{familia: string, peso: number, italica: boolean, tamanhoPx: number, caixaAltura: number}} CelulaMedida */
@@ -249,8 +294,8 @@ function compostoCombina(lh, cand, tagSozinhaPodeCasar) {
   }
   return true;
 }
-/** O seletor candidato herda/casa line-height explícito de outro seletor? @param {string} candSel @param {string} lhSel @returns {boolean} */
-function seletorConflita(candSel, lhSel) {
+/** O seletor candidato herda/casa line-height explícito de outro seletor? @param {string} candSel @param {string} lhSel @param {boolean} [permitirTagDesconhecida] @returns {boolean} */
+function seletorConflita(candSel, lhSel, permitirTagDesconhecida = true) {
   const compostosCand = dividirCompostos(candSel).map(tokensDoComposto);
   const compostosLh = dividirCompostos(lhSel).map(tokensDoComposto);
   if (!compostosCand.length || !compostosLh.length) return false;
@@ -258,7 +303,7 @@ function seletorConflita(candSel, lhSel) {
     let casa = true;
     for (let k = 0; k < compostosLh.length; k++) {
       const ultimo = k === compostosLh.length - 1;
-      if (!compostoCombina(compostosLh[k], compostosCand[inicio + k], ultimo && compostosLh.length > 1)) {
+      if (!compostoCombina(compostosLh[k], compostosCand[inicio + k], permitirTagDesconhecida && ultimo && compostosLh.length > 1)) {
         casa = false;
         break;
       }
@@ -266,6 +311,21 @@ function seletorConflita(candSel, lhSel) {
     if (casa) return true;
   }
   return false;
+}
+/** Herança de `line-height` explícito por ancestral de classe montada em JS: o seletor candidato não repete a classe do ancestral (ex.: `.study-search-filter-summary p` dentro de `dialog.study-dialog`), então a prova de que o módulo monta o ancestral vem das classes do próprio `.mjs`. @param {string} candSel @param {string} lhSel @param {Set<string>} classesAncora @returns {boolean} */
+function conflitaComAncora(candSel, lhSel, classesAncora) {
+  if (!classesAncora.size) return false;
+  const cc = dividirCompostos(candSel).map(tokensDoComposto);
+  const cl = dividirCompostos(lhSel).map(tokensDoComposto);
+  if (cl.length < 2 || !cc.length) return false;
+  const lastCand = cc[cc.length - 1];
+  const lastLh = cl[cl.length - 1];
+  if (![...lastCand].some((t) => t.startsWith('tag:'))) return false;
+  if (!compostoCombina(lastLh, lastCand, true)) return false;
+  for (let k = 0; k < cl.length - 1; k++) {
+    if (![...cl[k]].some((t) => t.startsWith('.') && classesAncora.has(t))) return false;
+  }
+  return true;
 }
 /** @param {RegraCss} regra @returns {boolean} */
 function temLineHeightExplicito(regra) {
@@ -276,7 +336,7 @@ function resolverTamanhoLiteral(declaracoes, tokens) {
   const literais = declaracoes.filter((d) => d.prop === 'font-size');
   if (literais.length) {
     const valor = literais[literais.length - 1].valor.replace(/\s*!important\s*$/i, '').trim();
-    const token = /^var\((--fs-[a-z0-9-]+)\)$/i.exec(valor);
+    const token = /^var\(\s*(--fs-[a-z0-9-]+)(?:\s*,[^)]+)?\s*\)$/i.exec(valor);
     if (token) {
       if (tokens[token[1]] === undefined) return 'token-desconhecido';
       return {px: tokens[token[1]], valor};
@@ -288,11 +348,12 @@ function resolverTamanhoLiteral(declaracoes, tokens) {
   const atalhos = declaracoes.filter((d) => d.prop === 'font');
   if (!atalhos.length) return null;
   const valor = atalhos[atalhos.length - 1].valor.trim();
-  if (/^inherit$/i.test(valor) || valor.includes('/')) return null;
-  for (const pedaco of valor.split(/\s+/)) {
-    if (/^var\(--fs-[a-z0-9-]+\)$/i.test(pedaco)) {
-      const token = /^var\((--fs-[a-z0-9-]+)\)$/i.exec(pedaco);
-      if (!token) continue;
+  if (valor.includes('/')) return null;
+  const pedacos = valor.split(/\s+/);
+  if (pedacos.some((p) => /^(?:inherit|initial|unset|revert|revert-layer)$/i.test(p))) return null;
+  for (const pedaco of pedacos) {
+    const token = /^var\(\s*(--fs-[a-z0-9-]+)(?:\s*,[^)]+)?\s*\)$/i.exec(pedaco);
+    if (token) {
       if (tokens[token[1]] === undefined) return 'token-desconhecido';
       return {px: tokens[token[1]], valor: pedaco};
     }
@@ -304,7 +365,7 @@ function resolverTamanhoLiteral(declaracoes, tokens) {
 /** @param {Declaracao[]} declaracoes @returns {string} */
 function familiaDaRegra(declaracoes) {
   const texto = declaracoes.filter((d) => d.prop === 'font-family' || d.prop === 'font').map((d) => d.valor).join(' ');
-  if (/--font-mono|IBM Plex Mono|monospace/i.test(texto)) return 'mono';
+  if (/font-mono|IBM Plex Mono|monospace/i.test(texto)) return 'mono';
   if (/--serif|STIX Two Text|Georgia|Times New Roman/i.test(texto)) return 'serif';
   return 'sans';
 }
@@ -363,10 +424,15 @@ function refinaSeletor(t, s) {
   }
   return true;
 }
-/** Gera as regras de line-height e o CSS compacto a partir das folhas fiéis, tokens e tabela. @param {Array<{arquivo: string, css: string}>} arquivos @param {Record<string, number>} tokens @param {TabelaMedida} tabela @returns {SaidaGerador} */
+/** Gera as regras de line-height e o CSS compacto a partir das folhas fiéis, tokens e tabela. @param {Array<{arquivo: string, css: string, classesAncora?: Set<string>}>} arquivos @param {Record<string, number>} tokens @param {TabelaMedida} tabela @returns {SaidaGerador} */
 export function gerarLineHeightNormal(arquivos, tokens, tabela) {
   const regras = [];
-  for (const arquivo of arquivos) regras.push(...lerRegrasCss(arquivo.css, arquivo.arquivo));
+  /** @type {Map<string, Set<string>>} */
+  const classesPorArquivo = new Map();
+  for (const arquivo of arquivos) {
+    regras.push(...lerRegrasCss(arquivo.css, arquivo.arquivo));
+    if (arquivo.classesAncora?.size) classesPorArquivo.set(arquivo.arquivo, arquivo.classesAncora);
+  }
   const conflitos = [];
   for (const regra of regras) {
     if (!temLineHeightExplicito(regra)) continue;
@@ -386,8 +452,10 @@ export function gerarLineHeightNormal(arquivos, tokens, tabela) {
     }
     const tamanho = tamanhoBruto && typeof tamanhoBruto === 'object' ? {px: tamanhoBruto.px} : null;
     const familia = familiaDaRegra(regra.declaracoes);
+    const classesAncora = classesPorArquivo.get(regra.arquivo) || new Set();
+    const permitirTagDesconhecida = !regra.arquivo.endsWith('.mjs');
     for (const sel of dividirSeletores(regra.seletor)) {
-      const conflita = conflitos.some((c) => seletorConflita(sel, c.seletor));
+      const conflita = conflitos.some((c) => seletorConflita(sel, c.seletor, permitirTagDesconhecida) || conflitaComAncora(sel, c.seletor, classesAncora));
       const item = {
         regra, seletor: sel, ordem: ordem += 1, spec: especificidade(sel), tamanho,
         protegido: protegido || conflita, emite: false, familia, tamanhoPx: tamanho?.px ?? 0, valorPx: 0,
@@ -453,22 +521,30 @@ export function montarModuloLineHeightNormal(css) {
     + `export const CSS_LINE_HEIGHT_NORMAL = ${JSON.stringify(css)};\n`;
 }
 /** @param {string} dir @returns {string[]} */
-function listarCss(dir) {
+function listarFontes(dir) {
   const saida = [];
   for (const entrada of fs.readdirSync(dir, {withFileTypes: true}).sort((a, b) => a.name.localeCompare(b.name))) {
     const abs = path.join(dir, entrada.name);
-    if (entrada.isDirectory()) saida.push(...listarCss(abs));
-    else if (entrada.name.endsWith('.css')) saida.push(abs);
+    if (entrada.isDirectory()) saida.push(...listarFontes(abs));
+    else if (entrada.name.endsWith('.css') || entrada.name.endsWith('.mjs')) saida.push(abs);
   }
   return saida;
 }
 /** Casca pura da árvore: lê a árvore fiel e a tabela e devolve o módulo esperado, sem gravar. @returns {{caminho: string, modulo: string, css: string, regras: RegraGerada[], porArquivo: Record<string, number>}} */
 export function calcularModuloLineHeightNormalDaArvore() {
   const tokens = lerTokensFieis(fs.readFileSync(ARQ_ESTILO, 'utf8'));
-  const arquivos = listarCss(DIR_CSS).map((abs) => ({
-    arquivo: path.relative(RAIZ, abs).split(path.sep).join('/'),
-    css: fs.readFileSync(abs, 'utf8'),
-  }));
+  const arquivos = [];
+  for (const abs of listarFontes(DIR_CSS)) {
+    const arquivo = path.relative(RAIZ, abs).split(path.sep).join('/');
+    if (abs.endsWith('.css')) {
+      arquivos.push({arquivo, css: fs.readFileSync(abs, 'utf8')});
+    } else {
+      const fonte = fs.readFileSync(abs, 'utf8');
+      const css = extrairCssDeMjs(fonte);
+      if (!css.trim()) continue;
+      arquivos.push({arquivo, css, classesAncora: extrairClassesDeMjs(fonte)});
+    }
+  }
   const fiel = JSON.parse(fs.readFileSync(path.join(DIR_MEDICAO, 'fiel.json'), 'utf8'));
   const webkit = JSON.parse(fs.readFileSync(path.join(DIR_MEDICAO, 'porte-webkit.json'), 'utf8'));
   const tabela = montarTabelaMedida(fiel, webkit);
