@@ -21,11 +21,14 @@ import assert from 'node:assert/strict';
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {ConversasNativasFake} from '../testes-fakes/fake-conversas.mjs';
 import {normalizarSpecAtividade, sha256HexTexto} from '../casca-real/cartao-atividades-shim.mjs';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 
 const ID_LIVRE = 'mesa-free';
 const RAIZ_S1 = '/sintetico/free/s1/materials';
 const PDF_BASE64 = Buffer.from('%PDF-1.4\n%%EOF\n').toString('base64');
-const TABS_ESPERADAS = ['m_antigo1', 'm_antigo2', 'act-recem', 'act-nova', 'act-velha'];
+/* Ordem fiel: `store.list` ordena createdAt decrescente (`activity-store.cjs:430-433`)
+   e `restoreFreeQuadro` inverte (`free-session-host.cjs:99-100`). */
+const TABS_ESPERADAS = ['m_antigo1', 'm_antigo2', 'act-nova', 'act-velha', 'act-recem'];
 const UUID_CONVERSA_CURSO = '11111111-2222-4333-8444-555555555555';
 const CONVERSA_CURSO = `/sintetico/conversations/opencode-${UUID_CONVERSA_CURSO}.json`;
 
@@ -103,7 +106,9 @@ function estadoLivreBase() {
 async function subirCasca({sufixo, estadoInicial, atividades = atividadesLivres(), existentes = [`${RAIZ_S1}/antigo1.pdf`, `${RAIZ_S1}/antigo2.pdf`], cursos = [{id: 'curso-b1', name: 'Básico', path: '/sintetico/b1'}], extras = {}, conversas = new ConversasNativasFake('/sintetico')}) {
   let estadoJson = JSON.stringify(estadoInicial);
   let configAtual = {courses: cursos};
-  const estudio = new Map([['activities.json', JSON.stringify(atividades)]]);
+  const estudio = new Map();
+  const lojaAtividades = criarLojaAtividadesFake({runtime: '/sintetico'});
+  lojaAtividades.semearPlano(atividades);
   const cache = new Map();
   /** @type {Array<[string, any]>} */
   const comandos = [];
@@ -146,6 +151,7 @@ async function subirCasca({sufixo, estadoInicial, atividades = atividadesLivres(
       if (comando === 'casca_estudo_ler') return estudio.get(args.nome) ?? null;
       if (comando === 'casca_estudo_gravar') { estudio.set(args.nome, args.texto); return null; }
       if (comando === 'casca_estudo_quarentenar') return null;
+      if (comando && comando.startsWith('casca_atividade_loja_')) return lojaAtividades.invoke(comando, args);
       if (comando === 'casca_caminho_real') return args.caminho;
       if (comando === 'casca_xopp_canonico') return null;
       if (comando === 'casca_listar_pdfs') return [];
@@ -171,9 +177,7 @@ async function subirCasca({sufixo, estadoInicial, atividades = atividadesLivres(
     falharGravacaoEm: (/** @type {(numero: number) => boolean} */ fn) => { falharGravacao = fn; },
     definirRespostaPdf: (/** @type {any} */ resposta) => { respostaPdf = resposta; },
     adicionarAtividade() {
-      const store = JSON.parse(estudio.get('activities.json') || '{}');
-      store.items.push(ATIVIDADE_NOVA);
-      estudio.set('activities.json', JSON.stringify(store));
+      lojaAtividades.adicionarItem('free-session:s1', ATIVIDADE_NOVA);
     },
   };
 }
@@ -298,7 +302,7 @@ const SPEC_PECA = normalizarSpecAtividade({
     roteiro: 'passo 1: comparar o meio.',
   },
 });
-const HASH_PECA = sha256HexTexto(JSON.stringify(SPEC_PECA)).slice(0, 32);
+const HASH_PECA = 'sha256:' + sha256HexTexto(JSON.stringify(SPEC_PECA));
 
 function atividadesQuadroOpen() {
   const base = {version: 1, generation: 1, scopeRef: 'esc', createdAt: 1};
@@ -354,8 +358,8 @@ test('Livre: quadro-open-from-course persiste a matéria ao sair e refaz quadro/
   assert.equal(dados.workspace.quadroOpen, 'act-copia');
   const salvo = casca.estadoAtual();
   assert.deepEqual(salvo.quadro['free:s1'], {
-    tabs: ['m_antigo', 'act-copia', 'act-velha'], open: 'act-copia',
-  }, 'o persist depois de selectCopy (quadro-open-host.cjs:175) refaz o quadro com restoreFreeQuadro');
+    tabs: ['m_antigo', 'act-velha', 'act-copia'], open: 'act-copia',
+  }, 'o persist depois de selectCopy (quadro-open-host.cjs:175) refaz o quadro com restoreFreeQuadro; ordem fiel de list+reverse (activity-store.cjs:430-433; free-session-host.cjs:99-100)');
   const layout = salvo.free.sessions.s1;
   assert.equal(layout.quadroOpen, 'act-copia');
   assert.deepEqual(layout.linked, [{courseId: 'curso-b1', session: sessaoCurso}]);

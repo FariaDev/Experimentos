@@ -8,6 +8,15 @@ import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSy
 import path from 'node:path';
 import reviewschedule from '../../casca-real/src/generated/reviewschedule.core.js';
 import studystats from '../../casca-real/src/generated/studystats.core.js';
+import {
+  projetarActivitiesFiel, projetarActivitiesPorte, projetarArquivosPdf, projetarArquivosXopp,
+  projetarCardsFiel, projetarCardsPorte, projetarChatLibraryFiel, projetarChatLibraryPorte,
+  projetarConversasFiel, projetarConversasPorte, projetarEstudoFiel, projetarEstudoPorte,
+  projetarExamRoundsFiel, projetarExamRoundsPorte, projetarFreeFiel, projetarFreePorte,
+  projetarGgbFiel, projetarGgbPorte, projetarMesaBackup, projetarPdfsFiel, projetarPdfsPorte,
+  projetarPending, projetarSidechatsFiel, projetarSidechatsPorte,
+} from '../estado-travado-projecao.mjs';
+export {CAMPOS_VOLATEIS_POR_PROCESSO} from '../estado-travado-projecao.mjs';
 export const NOMES_ESTADO_TRAVADO = Object.freeze(['mesa-limpa', 'plano-congelado', 'plano-congelado-vazio', 'revisao-b7a', 'plano-com-prova-b11f6']);
 export const INSTANTE_CONGELADO_MS = Date.parse('2026-12-14T15:00:00.000Z');
 export const CURSO_ID = 'curso-b1';
@@ -112,13 +121,32 @@ function canonizar(valor) {
   const chaves = Object.keys(valor).filter((chave) => valor[chave] !== undefined).sort();
   return `{${chaves.map((chave) => `${JSON.stringify(chave)}:${canonizar(valor[chave])}`).join(',')}}`;
 }
-/**
- * Campos que o FIEL grava no boot (lista explícita e versionada; Duet 17/12 04:25). Saem só da comparação
- * declarado × disco; entre os lados, depois do boot, o porte tem de gravar o mesmo valor que o fiel
- * (`metadadoDoPar` compara). `studyStats.meta.frozen`: `recordActivity` do boot fiel grava `false`
- * (`desk/src/study-data/statistics.cjs:359`).
- */
-export const CAMPOS_DE_BOOT = Object.freeze(['studyStats.meta.frozen']);
+/** Campos que o FIEL grava no boot (lista explícita e versionada; Duet 17/12 04:25). Saem só da comparação
+ *  declarado × disco; entre os lados, depois do boot, o porte tem de gravar o mesmo valor que o fiel
+ *  (`metadadoDoPar` compara). `studyStats.meta.frozen`: `recordActivity` do boot fiel grava `false`
+ *  (`desk/src/study-data/statistics.cjs:359`). Projeção legado (17/12): `conversations[].delivery`,
+ *  `[].messages`, `[].nativeEstablished` e `[].nativeTurns` são reescritos no boot quando há turno em
+ *  voo/.turn (`desk/course-state-host.cjs:236` → `tutor-engine-host.cjs:199-202` →
+ *  `src/agents/conversations.cjs:457-475`; `.turn` em `conversation-turn.cjs:30/86`); `free.workspaces[].nativePath/rev/updatedAt`
+ *  são gravados no boot por `desk/src/boot-host.mts:102` → `free-boot-recovery.cjs:16/26-27` →
+ *  `free-workspace-store.cjs:112-114`. `activities`, `sidechats`, `mesa-backup` e `ggb` não são
+ *  gravados no boot. Nada sai por omissão. */
+export const CAMPOS_DE_BOOT = Object.freeze(['studyStats.meta.frozen', 'conversations[].delivery',
+  'conversations[].messages', 'conversations[].nativeEstablished', 'conversations[].nativeTurns',
+  'free.workspaces[].nativePath', 'free.workspaces[].rev', 'free.workspaces[].updatedAt']);
+
+function coletarCampo(no, partes, pos, valores) {
+  if (!no || typeof no !== 'object') return;
+  const parte = partes[pos], ehLista = parte.endsWith('[]'), chave = ehLista ? parte.slice(0, -2) : parte;
+  if (ehLista) {
+    if (Array.isArray(no[chave])) for (const item of no[chave]) {
+      if (item && typeof item === 'object') pos === partes.length - 1 ? valores.push(item) : coletarCampo(item, partes, pos + 1, valores);
+    }
+    return;
+  }
+  if (pos === partes.length - 1) { valores.push(no[chave] === undefined ? null : no[chave]); delete no[chave]; return; }
+  if (no[chave] && typeof no[chave] === 'object') coletarCampo(no[chave], partes, pos + 1, valores);
+}
 
 /** Separa os campos de boot da projeção: `{semBoot, valoresDeBoot}` (cópia; a projeção recebida não muda). */
 export function separarCamposDeBoot(projecao) {
@@ -126,12 +154,9 @@ export function separarCamposDeBoot(projecao) {
   /** @type {Record<string, unknown>} */
   const valoresDeBoot = {};
   for (const campo of CAMPOS_DE_BOOT) {
-    const partes = campo.split('.');
-    let no = semBoot;
-    for (const parte of partes.slice(0, -1)) no = no && typeof no === 'object' ? no[parte] : undefined;
-    const folha = partes[partes.length - 1];
-    valoresDeBoot[campo] = no && typeof no === 'object' && folha in no ? no[folha] : null;
-    if (no && typeof no === 'object') delete no[folha];
+    const valores = [];
+    coletarCampo(semBoot, campo.split('.'), 0, valores);
+    valoresDeBoot[campo] = campo.includes('[]') ? valores : (valores.length ? valores[0] : null);
   }
   return {semBoot, valoresDeBoot};
 }
@@ -193,20 +218,6 @@ function lerNotas(pastaCurso) {
   return arquivosSob(dir).filter((rel) => rel.endsWith('.md')).map((rel) => ({
     caminho: rel, sha256: sha256Texto(readFileSync(path.join(dir, ...rel.split('/')), 'utf8'))}));
 }
-function normalizarSessoes(sessoes) {
-  if (!Array.isArray(sessoes) || sessoes.length === 0) return null;
-  return sessoes.map((s) => ({engine: String(s?.engine ?? ''), started: Number(s?.started ?? 0), preview: String(s?.preview ?? '')}));
-}
-function sessoesDoFiel(raiz, desk) {
-  const caminhoSessao = typeof desk?.session === 'string' ? desk.session : '';
-  if (!caminhoSessao) return null;
-  const descriptor = lerJson(caminhoSessao);
-  return descriptor && typeof descriptor === 'object' ? normalizarSessoes([descriptor]) : null;
-}
-function sessoesDoPorte(raiz) {
-  const loja = lerJson(path.join(raiz, 'estudo', 'tutor-sessoes.json'));
-  return loja && typeof loja === 'object' ? normalizarSessoes(loja.sessions) : null;
-}
 function projetarFiel(raiz) {
   const desk = lerJson(path.join(raiz, 'desk.json')) || {};
   const config = lerJson(path.join(raiz, 'config.json')) || {};
@@ -214,9 +225,15 @@ function projetarFiel(raiz) {
   const plano = desk.studyPlan ?? desk.courseStates?.[cursoId]?.studyPlan ?? desk.courseStates?.[cursoId]?.state?.studyPlan ?? null;
   const pastaCurso = config.courses?.[0]?.path ? String(config.courses[0].path) : '';
   return {versao: 1, cursoId, studyPlan: normalizarPlano(plano),
+    study: projetarEstudoFiel(desk, cursoId), pdfs: projetarPdfsFiel(desk, cursoId),
     review: lerJson(path.join(raiz, 'review.json')), reviewSchedule: lerJson(path.join(raiz, 'review-schedule.json')),
     pdfNotes: lerJson(path.join(raiz, 'pdf-notes.json')), studyStats: normalizarStats(lerJson(path.join(raiz, 'study-stats.json'))),
-    cards: lerJson(path.join(raiz, 'cards.json')), tutorSessoes: sessoesDoFiel(raiz, desk),
+    cards: projetarCardsFiel(raiz), conversations: projetarConversasFiel(raiz),
+    examRounds: projetarExamRoundsFiel(raiz), pending: projetarPending(raiz),
+    chatLibrary: projetarChatLibraryFiel(raiz),
+    arquivosXopp: projetarArquivosXopp(raiz), arquivosPdf: projetarArquivosPdf(raiz),
+    free: projetarFreeFiel(raiz, desk), activities: projetarActivitiesFiel(raiz),
+    sidechats: projetarSidechatsFiel(raiz), mesaBackup: projetarMesaBackup(raiz), ggb: projetarGgbFiel(raiz),
     notas: lerNotas(pastaCurso), livrosDigest: digestPasta(path.join(raiz, 'livros'))};
 }
 function projetarPorte(raiz) {
@@ -226,9 +243,15 @@ function projetarPorte(raiz) {
   const estudo = path.join(raiz, 'estudo');
   const pastaCurso = config.courses?.[0]?.path ? String(config.courses[0].path) : '';
   return {versao: 1, cursoId, studyPlan: normalizarPlano(estado.studyPlan),
+    study: projetarEstudoPorte(estado), pdfs: projetarPdfsPorte(estado),
     review: lerJson(path.join(estudo, 'review.json')), reviewSchedule: lerJson(path.join(estudo, 'review-schedule.json')),
     pdfNotes: lerJson(path.join(estudo, 'pdf-notes.json')), studyStats: normalizarStats(lerJson(path.join(estudo, 'study-stats.json'))),
-    cards: lerJson(path.join(estudo, 'cards.json')), tutorSessoes: sessoesDoPorte(raiz),
+    cards: projetarCardsPorte(raiz), conversations: projetarConversasPorte(raiz),
+    examRounds: projetarExamRoundsPorte(raiz), pending: projetarPending(raiz),
+    chatLibrary: projetarChatLibraryPorte(raiz),
+    arquivosXopp: projetarArquivosXopp(raiz), arquivosPdf: projetarArquivosPdf(raiz),
+    free: projetarFreePorte(estado), activities: projetarActivitiesPorte(raiz),
+    sidechats: projetarSidechatsPorte(raiz), mesaBackup: projetarMesaBackup(raiz), ggb: projetarGgbPorte(raiz),
     notas: lerNotas(pastaCurso), livrosDigest: digestPasta(path.join(raiz, 'livros'))};
 }
 function projetarEstado(lado, raiz) {
@@ -329,9 +352,15 @@ function montarLadoPorte(raiz, ctx) {
   const estudo = path.join(raiz, 'estudo');
   escreverLojas(estudo, ctx);
   if (ctx.tutorSessoes) {
+    /* A loja antiga fica preservada (o app não a lê mais para dados); a loja
+       atual é `conversations/opencode-<uuid>.json`, como na fiel. */
     gravarJson(path.join(estudo, 'tutor-sessoes.json'), {counter: 1, current: 'ses_local_1', selecao: null, resumos: {},
       sessions: [{id: 'ses_local_1', path: 'tutor/ses_local_1', label: ctx.rotuloSessao ?? rotuloDe(ctx.instanteMs), preview: '',
         started: ctx.instanteMs, engine: 'opencode', origin: 'mesa', model: '', instruida: false}]});
+    gravarJson(path.join(raiz, 'conversations', `opencode-${UUID_SESSAO_SINTETICA}.json`), {
+      schemaVersion: 1, engine: 'opencode', id: UUID_SESSAO_SINTETICA, nativeSessionId: null,
+      nativeEstablished: false, courseId: ctx.cursoId, started: ctx.instanteMs, preview: '',
+    });
   }
   const pastaCurso = escreverConfigPorte(raiz, ctx);
   gravarJson(path.join(raiz, 'estado.json'), {theme: ctx.tema === 'escuro' ? 'dark' : 'light', chatWidth: 390, pdfSplit: 0.5,
@@ -363,6 +392,14 @@ export function montarEstadoTravado(nome, opcoes = {}) {
   const projecao = projetarEstado(opcoes.lado, raiz);
   return {nome, lado: opcoes.lado, raiz, hash: hashEstadoDados(separarCamposDeBoot(projecao).semBoot), arquivos: arquivosSob(raiz), estado: projecao};
 }
+/** Hash da projeção lida do disco agora (sem boot), para estados pós-gesto determinísticos. */
+export function hashEstadoAtual({nome, lado, raiz}) {
+  exigirOpcao(NOMES_ESTADO_TRAVADO.includes(nome), `hashEstadoAtual: nome=${JSON.stringify(nome)}; esperado um de ${NOMES_ESTADO_TRAVADO.join(', ')}`);
+  exigirOpcao(lado === 'fiel' || lado === 'porte', `hashEstadoAtual: lado=${JSON.stringify(lado)}; esperado 'fiel' ou 'porte'`);
+  exigirOpcao(typeof raiz === 'string' && raiz !== '', `hashEstadoAtual: raiz=${JSON.stringify(raiz)}; esperado caminho não vazio`);
+  return hashEstadoDados(separarCamposDeBoot(projetarEstado(lado, raiz)).semBoot);
+}
+
 /** Lê o disco depois do boot e confere o hash contra o declarado. @param {{nome: string, lado: string, raiz: string, hashDeclarado: string}} opcoes */
 export function conferirEstadoTravado({nome, lado, raiz, hashDeclarado}) {
   exigirOpcao(NOMES_ESTADO_TRAVADO.includes(nome), `conferirEstadoTravado: nome=${JSON.stringify(nome)}; esperado um de ${NOMES_ESTADO_TRAVADO.join(', ')}`);

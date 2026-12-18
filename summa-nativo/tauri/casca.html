@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wjwHS9PXG3ujYYTTi4u4aOR4Ana7ejfyQ1z5sOrgy/A=' 'wasm-unsafe-eval' 'sha256-wjwHS9PXG3ujYYTTi4u4aOR4Ana7ejfyQ1z5sOrgy/A=' 'sha256-wjwHS9PXG3ujYYTTi4u4aOR4Ana7ejfyQ1z5sOrgy/A='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-U+ng7F6PezNFYV8rUdRZhqE4kD2w9LcHRnfh7qLrNFc=' 'wasm-unsafe-eval' 'sha256-U+ng7F6PezNFYV8rUdRZhqE4kD2w9LcHRnfh7qLrNFc=' 'sha256-U+ng7F6PezNFYV8rUdRZhqE4kD2w9LcHRnfh7qLrNFc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -12471,8 +12471,9 @@ function criarMetodosEstudo(deps) {
    `mesa-activity://` (um site por revisão, como na 1.5.3).
  *
  * Limite nomeado (DECISÃO B.7 nº 3): a medição de prévia (`publishPreview` com
- * quadro real, console, altura) é do motor do agente, fora do recorte; aqui o
- * spec completo é publicado direto na loja isolada e a prévia desconhecida
+ * quadro real, console, altura) é do motor do agente, fora do recorte; o
+ * rascunho medido é guardado no mapa em memória (`activity-preview-drafts.cjs`,
+ * via `registrarPreviaMedida`), publicado pela prévia e a prévia desconhecida
  * devolve o mesmo erro do host. Os cartões nascem da ponte do tutor no chat
  * (DECISÃO B.7 nº 6); responder/descartar/concluir/guardar são reais. */
 
@@ -12545,21 +12546,142 @@ const MAX_TENTATIVA_ESTADO = 4096;
 const MAX_ENVELOPE_ESTADO = 21504;
 const MAX_CARTOES = 200;
 
-function textoSpec(valor, campo, max, {allowEmpty = false} = {}) {
+/* Rascunhos de prévia em memória (porta de `desk/activity-preview-drafts.cjs`):
+   TTL de 30 min (`:22`), teto de 32 (`:23`), id `prv-` + 12 hex (`:24,103-105`),
+   escopo pela conversa (`:85-95`) e conteúdo separado dos textos (`:25,30,
+   39-53`). O rascunho é somente leitura: `resolve`/`draftSpec` devolvem cópia. */
+const PATTERN_PREVIA_ATIVIDADE = /^prv-[a-z0-9]{8,24}$/;
+const RASCUNHO_PREVIA_TTL_MS = 30 * 60 * 1000;
+const RASCUNHO_PREVIA_MAX = 32;
+/* Lista literal do `contentOf` fiel (`desk/activity-preview-drafts.cjs:25`):
+   `peca` fica fora do rascunho. Na 1.5.3 a peça chega ao kit pelo spec direto
+   normalizado no `previewSpec` (`desk/activity-preview.cjs:67-81`) e consumido
+   pelo documento (`desk/activity-document.cjs:66-97`); a publicação de peça vai
+   pelo spec direto da rota `/peca` (`desk/activity-piece.cjs:16-26`;
+   `desk/activity-bridge.cjs:320`), não pelo rascunho da prévia. */
+const RASCUNHO_PREVIA_CAMPOS_CONTEUDO = ['html', 'css', 'js', 'katex', 'kind', 'charts'];
+const RASCUNHO_PREVIA_CAMPOS_TEXTO = ['title', 'objective', 'alternativeMarkdown'];
+const invalidoRascunho = (campo, valor, esperado) => new Error(
+  `${campo} inválido: recebido ${descreverRecebido(valor)}; esperado ${esperado}`,
+);
+
+/**
+ * @param {{ttlMs?: number, max?: number, now?: () => number}} [opcoes]
+ * @returns {{remember: (scope: {conversationId?: string} | undefined, spec: object) => string,
+ *   registrar: (scope: {conversationId?: string} | undefined, previaId: string, spec: object) => string,
+ *   resolve: (scope: {conversationId?: string} | undefined, previewId: string) => Record<string, any> | null,
+ *   draftSpec: (scope: {conversationId?: string} | undefined, previewId: string) => Record<string, any> | null,
+ *   clear: () => void, size: () => number}}
+ */
+function criarRascunhosPreviaAtividade({
+  ttlMs = RASCUNHO_PREVIA_TTL_MS, max = RASCUNHO_PREVIA_MAX, now = Date.now,
+} = {}) {
+  if (!Number.isFinite(ttlMs) || ttlMs <= 0) throw invalidoRascunho('ttlMs', ttlMs, 'número positivo');
+  if (!Number.isInteger(max) || max < 1) throw invalidoRascunho('max', max, 'inteiro positivo');
+  /** @type {Map<string, {conversationId: string, content: Record<string, any>, texts: Record<string, any>, at: number}>} */
+  const rascunhos = new Map();
+  const conversationOf = (scope) => (
+    scope && typeof scope.conversationId === 'string' && scope.conversationId.trim() ? scope.conversationId : ''
+  );
+  const prune = () => {
+    const at = now();
+    for (const [id, rascunho] of rascunhos) {
+      if (at - rascunho.at > ttlMs) rascunhos.delete(id);
+    }
+    while (rascunhos.size > max) rascunhos.delete(rascunhos.keys().next().value);
+  };
+  const entryOf = (scope, previewId) => {
+    if (typeof previewId !== 'string' || !PATTERN_PREVIA_ATIVIDADE.test(previewId)) return null;
+    const rascunho = rascunhos.get(previewId);
+    if (!rascunho) return null;
+    if (now() - rascunho.at > ttlMs) {
+      rascunhos.delete(previewId);
+      return null;
+    }
+    if (rascunho.conversationId !== conversationOf(scope)) return null;
+    return rascunho;
+  };
+  const conteudoDe = (spec) => {
+    const conteudo = {};
+    for (const campo of RASCUNHO_PREVIA_CAMPOS_CONTEUDO) {
+      if (spec && spec[campo] !== undefined) conteudo[campo] = spec[campo];
+    }
+    return conteudo;
+  };
+  const textosDe = (spec) => {
+    const textos = {};
+    for (const campo of RASCUNHO_PREVIA_CAMPOS_TEXTO) {
+      if (spec && spec[campo] !== undefined) textos[campo] = spec[campo];
+    }
+    return textos;
+  };
+  const novoId = () => {
+    const bytes = new Uint8Array(6);
+    if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
+    else for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+    return `prv-${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
+  };
+  const guardar = (conversationId, previewId, spec) => {
+    rascunhos.set(previewId, {
+      conversationId,
+      content: conteudoDe(spec),
+      texts: textosDe(spec),
+      at: now(),
+    });
+  };
+  return {
+    remember(scope, spec) {
+      const conversationId = conversationOf(scope);
+      if (!conversationId) throw invalidoRascunho('scope.conversationId', scope?.conversationId, 'string não vazia');
+      prune();
+      let id;
+      do {
+        id = novoId();
+      } while (rascunhos.has(id));
+      guardar(conversationId, id, spec);
+      prune();
+      return id;
+    },
+    registrar(scope, previewId, spec) {
+      const conversationId = conversationOf(scope);
+      if (!conversationId) throw invalidoRascunho('scope.conversationId', scope?.conversationId, 'string não vazia');
+      if (typeof previewId !== 'string' || !PATTERN_PREVIA_ATIVIDADE.test(previewId)) {
+        throw invalidoRascunho('previaId', previewId, 'prv-[a-z0-9]{8,24}');
+      }
+      prune();
+      guardar(conversationId, previewId, spec);
+      prune();
+      return previewId;
+    },
+    resolve(scope, previewId) {
+      const rascunho = entryOf(scope, previewId);
+      return rascunho ? {...rascunho.content} : null;
+    },
+    draftSpec(scope, previewId) {
+      const rascunho = entryOf(scope, previewId);
+      return rascunho ? {...rascunho.content, ...rascunho.texts} : null;
+    },
+    clear() { rascunhos.clear(); },
+    size() { return rascunhos.size; },
+  };
+}
+
+function textoSpec(valor, campo, max, {allowEmpty = false, trim = true} = {}) {
   if (typeof valor !== 'string' || (!allowEmpty && valor.trim() === '') || valor.length > max) {
     throw invalido(campo, typeof valor === 'string' ? `${valor.length} caracteres` : valor, `texto de 1 a ${max} caracteres`);
   }
-  return allowEmpty ? valor : valor.trim();
+  return allowEmpty || !trim ? valor : valor.trim();
 }
 
 /** Porta de `normalizeSpec` (activity-store.cjs), com o campo `peca` do
     quadro (`normalizarPeca` de peca-shim.mjs, B.11 fatia 12 nº 7). */
 function normalizarSpecAtividade(bruto) {
-  if (!ehObjetoCartao(bruto)) throw invalido('spec', bruto, 'objeto');
+  if (!ehObjetoCartao(bruto)) throw invalido('spec', bruto, 'object');
   const spec = {
     title: textoSpec(bruto.title, 'title', MAX_TITULO_SPEC),
     objective: textoSpec(bruto.objective, 'objective', MAX_OBJETIVO_SPEC),
-    alternativeMarkdown: textoSpec(bruto.alternativeMarkdown, 'alternativeMarkdown', MAX_ALTERNATIVA_SPEC),
+    /* `normalizeSpec` 1.5.3: só title e objective levam `.trim()`; o texto alternativo vai cru. */
+    alternativeMarkdown: textoSpec(bruto.alternativeMarkdown, 'alternativeMarkdown', MAX_ALTERNATIVA_SPEC, {trim: false}),
     html: textoSpec(bruto.html === undefined ? '' : bruto.html, 'html', MAX_HTML_SPEC, {allowEmpty: true}),
     css: textoSpec(bruto.css === undefined ? '' : bruto.css, 'css', MAX_CSS_SPEC, {allowEmpty: true}),
     js: textoSpec(bruto.js === undefined ? '' : bruto.js, 'js', MAX_JS_SPEC, {allowEmpty: true}),
@@ -12692,6 +12814,17 @@ function criarMetodosCartaoAtividades(deps) {
       documentInvalid: 'O documento da atividade {id} (versão {version}) não pôde ser aberto.',
       reviewMissing: 'atividade de revisão não encontrada nesta sessão.',
       limitReview: 'a sessão já tem {max} itens; não é possível publicar a revisão.',
+      limitActivities: 'a sessão já tem {max} atividades; não é possível publicar mais nesta sessão.',
+      missing: 'atividade ou versão não encontrada.',
+      stale: 'versão da atividade mudou; reabra antes de salvar.',
+      corruptFile: 'Arquivo de atividade ilegível: {name}.',
+      corruptIndex: 'O índice de atividades não confere com esta sessão.',
+      corruptState: 'O estado das atividades está ilegível.',
+      docMissing: 'O documento da atividade {id} (versão {version}) não foi encontrado.',
+      docMismatch: 'O documento da atividade {id} (versão {version}) não confere com o índice.',
+      previewConflict: 'Mande previaId sozinho ou html/css/js completos, não os dois: a prévia já carrega o conteúdo. Nada foi publicado.',
+      previewIdInvalid: 'Prévia: previaId recebeu {received}; esperado um id de prévia desta conversa (prv-…).',
+      previewMissing: 'A prévia {received} não existe mais ou é de outra conversa; envie html/css/js completos ou rode a prévia de novo.',
       field: 'Atividade: {field} recebeu {received}; esperado {expected}.',
       badRevision: 'Atividade de revisão inválida: recebido {received}; esperado o id de uma atividade desta sessão.',
     },
@@ -12704,6 +12837,17 @@ function criarMetodosCartaoAtividades(deps) {
       documentInvalid: 'The document for activity {id} (version {version}) could not be opened.',
       reviewMissing: 'review activity not found in this session.',
       limitReview: 'the session already has {max} items; the review cannot be published.',
+      limitActivities: 'the session already has {max} activities; no more can be published in this session.',
+      missing: 'activity or version not found.',
+      stale: 'the activity version changed; reopen it before saving.',
+      corruptFile: 'Unreadable activity file: {name}.',
+      corruptIndex: 'The activity index does not match this session.',
+      corruptState: 'The activity state is unreadable.',
+      docMissing: 'The document for activity {id} (version {version}) was not found.',
+      docMismatch: 'The document for activity {id} (version {version}) does not match the index.',
+      previewConflict: 'Send previaId alone or the full html/css/js, not both: the preview already carries the content. Nothing was published.',
+      previewIdInvalid: 'Preview: previaId received {received}; expected a preview id from this conversation (prv-…).',
+      previewMissing: 'Preview {received} no longer exists or belongs to another conversation; send the full html/css/js or run the preview again.',
       field: 'Activity: {field} received {received}; expected {expected}.',
       badRevision: 'Invalid revision activity: received {received}; expected the id of an activity in this session.',
     },
@@ -12789,101 +12933,449 @@ function criarMetodosCartaoAtividades(deps) {
     return pares.sort((a, b) => a[0] - b[0]);
   }
 
-  function storeAtividadesVazio() {
-    return {items: [], states: {}, generations: {}};
+  /* ---- loja fiel 1.5.3 (`desk/activity-store.cjs`): diretório por conversa ----
+     Layout em `<casca>/activities/<sha256(portableId)[0:24]>/`:
+       index.json                {schema, conversationId, portableId, items:[…]}
+       docs/<id>-v<versao>.json  {schema, hash, spec}
+       state.json                {schema, items:{"<id>@<v>@<hash>":{state,updatedAt}}}
+     O Rust (`casca_atividade_loja_*`) faz só o I/O confinado e a escrita
+     atômica; aqui mora a decisão (identidade portátil, revisão, estado). */
+  const MAX_SCAN_DIRS_ATIVIDADE = 500;
+  const MAX_CONVERSAO_ATIVIDADE = 512;
+  /* Rascunhos fiéis (`desk/activity-preview-drafts.cjs:24-45,70-120`): TTL,
+     teto 32 e escopo por conversa; nascem só da medição real
+     (`activity-preview.cjs:268` → `registrarPreviaMedida`). `deps.rascunhosPrevia`
+     permite compartilhar o mesmo mapa com o medidor de prévia do boot; sem
+     ele, a fábrica cria o seu. */
+  const rascunhosPrevia = deps.rascunhosPrevia || criarRascunhosPreviaAtividade({now: agora});
+  function temConteudoAtividade(bruto) {
+    if (!ehObjetoCartao(bruto)) return false;
+    return ['html', 'css', 'js'].some((campo) => (typeof bruto[campo] === 'string' ? bruto[campo] : '').trim() !== '');
+  }
+  function registrarPreviaMedida(escopo, previaId, spec) {
+    if (typeof previaId !== 'string' || !PATTERN_PREVIA_ATIVIDADE.test(previaId)) return false;
+    try {
+      rascunhosPrevia.registrar(escopo, previaId, normalizarSpecAtividade(spec));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  const hashCanonicoAtividade = (specLimpo) => `sha256:${sha256HexTexto(JSON.stringify(specLimpo))}`;
+  const chaveEstadoAtividade = (item) => `${item.id}@${item.version}@${item.hash}`;
+  const diretorioCascaAtividade = () => {
+    const valor = typeof deps.diretorioCasca === 'function' ? deps.diretorioCasca() : deps.diretorioCasca;
+    return typeof valor === 'string' ? valor : '';
+  };
+
+  function erroLojaAtividade(codigo, mensagem, detalhes) {
+    const erro = new Error(mensagem);
+    erro.name = 'ActivityStoreError';
+    // @ts-ignore campo de erro do store fiel
+    erro.code = codigo;
+    // @ts-ignore campo de erro do store fiel
+    erro.details = detalhes || null;
+    return erro;
+  }
+  function erroCampoAtividade(campo, valor, esperado) {
+    return erroLojaAtividade('BAD_INPUT', textoAtividade('field', {
+      field: campo, received: descreverRecebido(valor), expected: esperado,
+    }));
+  }
+  function validarPreviaIdAtividade(valor) {
+    if (valor === undefined || valor === null || valor === '') return '';
+    if (typeof valor !== 'string' || !PATTERN_PREVIA_ATIVIDADE.test(valor)) {
+      throw new Error(textoAtividade('previewIdInvalid', {received: descreverRecebido(valor)}));
+    }
+    return valor;
   }
 
-  function normalizarStoreAtividades(bruto) {
-    const store = storeAtividadesVazio();
-    if (!ehObjetoCartao(bruto)) return store;
-    if (Array.isArray(bruto.items)) {
-      for (const item of bruto.items) {
-        if (!ehObjetoCartao(item) || typeof item.id !== 'string' || !item.id) continue;
-        const alturas = normalizarAlturas(item.heights);
-        store.items.push({
-          id: item.id,
-          version: Number.isInteger(item.version) && item.version >= 1 ? item.version : 1,
-          hash: typeof item.hash === 'string' ? item.hash : '',
-          conversationId: typeof item.conversationId === 'string' ? item.conversationId : '',
-          generation: Number.isInteger(item.generation) ? item.generation : 1,
-          courseId: typeof item.courseId === 'string' ? item.courseId : '',
-          toolCallId: typeof item.toolCallId === 'string' ? item.toolCallId : '',
-          /* R9: a peça do quadro — o renderer fiel só reconhece peça com
-             `pieceCallId` (quadro-pieces/state), como no store fiel. */
-          ...(typeof item.pieceCallId === 'string' && item.pieceCallId ? {pieceCallId: item.pieceCallId} : {}),
-          ...(alturas ? {heights: alturas} : {}),
-          scopeRef: typeof item.scopeRef === 'string' ? item.scopeRef : '',
-          createdAt: Number.isFinite(item.createdAt) ? item.createdAt : 0,
-          spec: ehObjetoCartao(item.spec) ? item.spec : null,
-        });
-        if (store.items.length >= MAX_ITENS_ATIVIDADE) break;
+  /* Identidade portátil da conversa (`activity-store.cjs:169-184,458`):
+     caminho dentro do runtime vira `rel:…`; relativo/opaco vira `id:…`;
+     absoluto fora do runtime vira `abs:…`. */
+  function resolverCaminhoAtividade(texto) {
+    const bruto = String(texto || '');
+    const temRaiz = bruto.startsWith('/') || /^[A-Za-z]:[\\/]/.test(bruto) || bruto.startsWith('\\\\');
+    const prefixo = bruto.startsWith('\\\\') ? '\\\\' : /^[A-Za-z]:/.test(bruto) ? bruto.slice(0, 2) : (bruto.startsWith('/') ? '/' : '');
+    const corpo = bruto.slice(prefixo.length);
+    const partes = [];
+    for (const parte of corpo.split(/[\\/]+/)) {
+      if (!parte || parte === '.') continue;
+      if (parte === '..') { partes.pop(); continue; }
+      partes.push(parte);
+    }
+    const separador = bruto.includes('\\') && !bruto.includes('/') ? '\\' : '/';
+    const resolvido = `${prefixo}${partes.join(separador)}`.replace(/[\\/]+$/, '');
+    return resolvido || (temRaiz ? prefixo || '/' : '');
+  }
+  function identidadePortatilAtividade(conversationId) {
+    if (typeof conversationId !== 'string' || conversationId.trim() === '' || conversationId.length > MAX_CONVERSAO_ATIVIDADE) {
+      throw erroCampoAtividade('conversationId', conversationId, `string(1..${MAX_CONVERSAO_ATIVIDADE})`);
+    }
+    const texto = String(conversationId);
+    if (!(texto.startsWith('/') || /^[A-Za-z]:[\\/]/.test(texto) || texto.startsWith('\\\\'))) {
+      return {kind: 'id', value: texto, key: `id:${texto}`};
+    }
+    const resolvido = resolverCaminhoAtividade(texto);
+    const runtime = diretorioCascaAtividade();
+    if (runtime) {
+      const raiz = resolverCaminhoAtividade(runtime);
+      const separador = raiz.includes('\\') && !raiz.includes('/') ? '\\' : '/';
+      if (resolvido === raiz || resolvido.startsWith(`${raiz}${separador}`)) {
+        const relativo = resolvido.slice(raiz.length).replace(/^[\\/]+/, '').replace(/\\/g, '/');
+        return {kind: 'rel', value: relativo, key: `rel:${relativo}`};
       }
     }
-    if (ehObjetoCartao(bruto.states)) {
-      for (const [chave, valor] of Object.entries(bruto.states)) {
-        if (ehObjetoCartao(valor)) store.states[chave] = valor;
+    return {kind: 'abs', value: resolvido, key: `abs:${resolvido}`};
+  }
+  const chaveSessaoAtividade = (chaveIdentidade) => sha256HexTexto(chaveIdentidade).slice(0, 24);
+  const chaveLegadaAtividade = (conversationId) => sha256HexTexto(String(conversationId)).slice(0, 24);
+  const matchesIndiceAtividade = (data, conversationId, identidade) => {
+    if (!ehObjetoCartao(data) || Array.isArray(data.items) === false) return false;
+    if (typeof data.portableId === 'string') return data.portableId === identidade.key;
+    if (data.conversationId === undefined || data.conversationId === null) return false;
+    const armazenado = String(data.conversationId);
+    if (armazenado === String(conversationId)) return true;
+    if (identidade.kind === 'rel') {
+      const normalizado = armazenado.replace(/\\/g, '/');
+      return normalizado.endsWith(`/${identidade.value}`) || normalizado === identidade.value;
+    }
+    return armazenado === identidade.value;
+  };
+
+  const travasLojaAtividade = new Map();
+  async function comTravaLojaAtividade(chave, operacao) {
+    const anterior = travasLojaAtividade.get(chave) || Promise.resolve();
+    let soltar = () => {};
+    const portao = new Promise((resolver) => { soltar = resolver; });
+    const corrente = anterior.then(() => portao);
+    travasLojaAtividade.set(chave, corrente);
+    await anterior.catch(() => {});
+    try { return await operacao(); } finally {
+      soltar();
+      if (travasLojaAtividade.get(chave) === corrente) travasLojaAtividade.delete(chave);
+    }
+  }
+  async function invocarLojaAtividade(comando, args) {
+    const resposta = await deps.invoke(comando, args);
+    return typeof resposta === 'string' ? resposta : null;
+  }
+  function lerJsonAtividade(texto, nome) {
+    try { return JSON.parse(texto); } catch (erro) {
+      throw erroLojaAtividade('CORRUPT', textoAtividade('corruptFile', {name: nome}), {file: nome, cause: String(erro?.message || erro)});
+    }
+  }
+  async function lerIndexAtividade(pasta) {
+    return invocarLojaAtividade('casca_atividade_loja_ler_index', {pasta});
+  }
+  async function lerStateAtividade(pasta) {
+    return invocarLojaAtividade('casca_atividade_loja_ler_state', {pasta});
+  }
+  async function lerDocAtividade(pasta, id, versao) {
+    return invocarLojaAtividade('casca_atividade_loja_ler_doc', {pasta, id, versao});
+  }
+  async function gravarIndexAtividade(pasta, conversationId, identidade, items) {
+    await deps.invoke('casca_atividade_loja_gravar_index', {
+      pasta, texto: JSON.stringify({schema: 1, conversationId, portableId: identidade.key, items}),
+    });
+  }
+  async function gravarStateAtividade(pasta, data) {
+    await deps.invoke('casca_atividade_loja_gravar_state', {pasta, texto: JSON.stringify(data)});
+  }
+  async function gravarDocAtividade(pasta, item, doc) {
+    await deps.invoke('casca_atividade_loja_gravar_doc', {
+      pasta, id: item.id, versao: Number(item.version), texto: JSON.stringify(doc),
+    });
+  }
+  async function indexConfereAtividade(pasta, conversationId, identidade) {
+    const texto = await lerIndexAtividade(pasta);
+    if (texto == null) return false;
+    try { return matchesIndiceAtividade(JSON.parse(texto), conversationId, identidade); } catch { return false; }
+  }
+  async function localizarPastaAtividade(conversationId) {
+    const identidade = identidadePortatilAtividade(conversationId);
+    const canonica = chaveSessaoAtividade(identidade.key);
+    if (await indexConfereAtividade(canonica, conversationId, identidade)) return {pasta: canonica, identidade};
+    const legada = chaveLegadaAtividade(conversationId);
+    if (legada !== canonica && await indexConfereAtividade(legada, conversationId, identidade)) {
+      return {pasta: legada, identidade};
+    }
+    /* A lista é array: `invocarLojaAtividade` só devolve string e a converteria em null. */
+    const pastas = await deps.invoke('casca_atividade_loja_listar_pastas', {});
+    if (Array.isArray(pastas)) {
+      let vistas = 0;
+      for (const pasta of pastas) {
+        if (vistas >= MAX_SCAN_DIRS_ATIVIDADE) break;
+        if (typeof pasta !== 'string' || pasta === canonica || pasta === legada) continue;
+        vistas += 1;
+        if (await indexConfereAtividade(pasta, conversationId, identidade)) return {pasta, identidade};
       }
     }
-    if (ehObjetoCartao(bruto.generations)) {
-      for (const [conv, gen] of Object.entries(bruto.generations)) {
-        if (Number.isInteger(gen) && gen >= 1) store.generations[conv] = gen;
-      }
+    return {pasta: canonica, identidade};
+  }
+  async function carregarIndiceAtividade(pasta, conversationId, identidade) {
+    const texto = await lerIndexAtividade(pasta);
+    if (texto == null) return {schema: 1, conversationId, portableId: identidade.key, items: []};
+    const data = lerJsonAtividade(texto, 'index.json');
+    if (!matchesIndiceAtividade(data, conversationId, identidade)) {
+      throw erroLojaAtividade('CORRUPT', textoAtividade('corruptIndex'), {file: 'index.json'});
     }
-    return store;
+    if (typeof data.portableId !== 'string') data.portableId = identidade.key;
+    return data;
+  }
+  async function carregarStateAtividade(pasta) {
+    const texto = await lerStateAtividade(pasta);
+    if (texto == null) return {schema: 1, items: {}};
+    const data = lerJsonAtividade(texto, 'state.json');
+    if (!ehObjetoCartao(data) || !ehObjetoCartao(data.items)) {
+      throw erroLojaAtividade('CORRUPT', textoAtividade('corruptState'), {file: 'state.json'});
+    }
+    return data;
+  }
+  function validarIdVersaoAtividade(id, version) {
+    if (!idAtividadeSeguro(id)) throw erroCampoAtividade('id', id, 'act-[a-z0-9-]{3,64}');
+    const normalizada = Number(version);
+    if (!Number.isInteger(normalizada) || normalizada < 1 || normalizada > 1000000) {
+      throw erroCampoAtividade('version', version, 'integer(1..1000000)');
+    }
+    return normalizada;
+  }
+  async function itemComIndiceAtividade(conversationId, id, version) {
+    const normalizada = validarIdVersaoAtividade(id, version);
+    const {pasta, identidade} = await localizarPastaAtividade(conversationId);
+    const data = await carregarIndiceAtividade(pasta, conversationId, identidade);
+    const item = data.items.find((entry) => entry && entry.id === id && Number(entry.version) === normalizada) || null;
+    if (!item) throw erroLojaAtividade('MISSING', textoAtividade('missing'));
+    return {pasta, identidade, data, item: {...item}};
+  }
+  async function lerAtividadeDaLoja(conversationId, id, version) {
+    const {pasta, item} = await itemComIndiceAtividade(conversationId, id, version);
+    const nome = `${item.id}-v${item.version}.json`;
+    const texto = await lerDocAtividade(pasta, item.id, Number(item.version));
+    if (texto == null) {
+      throw erroLojaAtividade('CORRUPT', textoAtividade('docMissing', {id: item.id, version: item.version}), {
+        file: `docs/${nome}`, id: item.id, version: item.version,
+      });
+    }
+    const doc = lerJsonAtividade(texto, nome);
+    if (!ehObjetoCartao(doc) || doc.hash !== item.hash) {
+      throw erroLojaAtividade('CORRUPT', textoAtividade('docMismatch', {id: item.id, version: item.version}), {file: `docs/${nome}`});
+    }
+    if (!ehObjetoCartao(doc.spec)) {
+      throw erroLojaAtividade('BAD_SPEC', textoAtividade('field', {
+        field: 'spec', received: descreverRecebido(doc.spec), expected: 'object',
+      }));
+    }
+    return {item, spec: normalizarSpecAtividade(doc.spec)};
+  }
+  function estadoDeItemArquivo(arquivo, item) {
+    const entrada = arquivo.items[chaveEstadoAtividade(item)];
+    if (!ehObjetoCartao(entrada)) return {state: null, updatedAt: 0};
+    return {
+      state: ehObjetoCartao(entrada.state) ? structuredClone(entrada.state) : null,
+      updatedAt: Number.isFinite(entrada.updatedAt) ? entrada.updatedAt : 0,
+    };
+  }
+  function idAleatorioAtividade() {
+    const bytes = new Uint8Array(5);
+    if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
+    else for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+    return `act-${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`;
   }
 
-  /* Atividades históricas da 1.5.3 (`activities/` legado), fundidas em
-     memória na leitura: a loja própria manda (mesmo id+versão fica a do
-     porte) e o estado próprio manda por chave. A fusão não grava nada;
-     uma gravação posterior da loja copia as legadas para `activities.json`
-     (import idempotente pela mesma deduplicação), sem tocar nos arquivos
-     legados. Spec legado fora do contrato do porte é pulada, não inventada. */
+  /* `publish` fiel (`activity-store.cjs:452-530`): dedupe por
+     (toolCallId|callRef)+hash, revisão imutável (versão nova + docs própria),
+     estado revisado em state.json, tetos 200 e travas por identidade. */
+  async function publicarNaLojaAtividade(opcoes = {}) {
+    const {
+      conversationId, generation = 0, toolCallId = '', callRef = '', spec: specBruta,
+      activityId = '', heights, createdAt = agora(), recordPiece, commitPiece = (write) => write(),
+    } = opcoes;
+    const clean = normalizarSpecAtividade(specBruta);
+    const measured = normalizarAlturas(heights);
+    const hash = hashCanonicoAtividade(clean);
+    const bytes = bytesUtf8(JSON.stringify(clean));
+    const cleanToolCall = typeof toolCallId === 'string' ? toolCallId.slice(0, 160) : '';
+    const cleanCallRef = typeof callRef === 'string' ? callRef.slice(0, 64) : '';
+    const identity = identidadePortatilAtividade(conversationId);
+    let total = 400;
+    let recorded;
+    const write = () => comTravaLojaAtividade(identity.key, async () => {
+      const {pasta} = await localizarPastaAtividade(conversationId);
+      const data = await carregarIndiceAtividade(pasta, conversationId, identity);
+      const gen = Number.isFinite(Number(generation)) ? Number(generation) : 0;
+      const sameCall = data.items.find((item) => (
+        (cleanToolCall && item.toolCallId === cleanToolCall && item.hash === hash)
+        || (cleanCallRef && item.callRef === cleanCallRef && item.hash === hash)
+      ));
+      if (sameCall) return {...sameCall, reused: true};
+      const revision = activityId ? data.items.filter((entry) => entry.id === activityId) : [];
+      if (activityId && !idAtividadeSeguro(activityId)) throw erroCampoAtividade('activityId', activityId, 'act-[a-z0-9-]{3,64}');
+      if (activityId && !revision.length) throw erroLojaAtividade('MISSING', textoAtividade('reviewMissing'));
+      if (revision.length) {
+        if (data.items.length >= MAX_ITENS_ATIVIDADE) {
+          throw erroLojaAtividade('LIMIT', textoAtividade('limitReview', {max: MAX_ITENS_ATIVIDADE}));
+        }
+        const version = Math.max(...revision.map((entry) => Number(entry.version) || 0)) + 1;
+        const item = {
+          id: activityId, version, hash, conversationId, generation: gen,
+          toolCallId: cleanToolCall, callRef: cleanCallRef, kind: 'activity',
+          title: clean.title, objective: clean.objective, createdAt: Number(createdAt) || Date.now(),
+          bytes, katex: clean.katex === true,
+          ...(clean.kind ? {view: clean.kind} : {}), ...(measured ? {heights: measured} : {}),
+        };
+        if (clean.peca) {
+          const anterior = revision.find((entry) => Number(entry.version) === version - 1) || null;
+          let antigo = null;
+          if (anterior) {
+            const lido = await lerAtividadeDaLoja(conversationId, activityId, Number(anterior.version));
+            antigo = lido.spec?.peca || null;
+          }
+          if (!antigo) throw erroCampoAtividade('pecaId', activityId, 'id de peça');
+          if (recordPiece || anterior.pieceCallId) {
+            Object.assign(item, {pieceCallId: anterior.pieceCallId || anterior.toolCallId});
+          }
+          const atual = await carregarStateAtividade(pasta);
+          const previa = atual.items[chaveEstadoAtividade(anterior)];
+          if (previa?.state?.values) {
+            const carregado = revisarEstadoPeca(previa.state, antigo, clean.peca, total);
+            const entradas = carregado.values.entradas;
+            if (recordPiece && JSON.stringify(entradas) !== recorded) return {recordInputs: entradas};
+            atual.items[chaveEstadoAtividade(item)] = {
+              state: validarEstadoAtividade(carregado),
+              updatedAt: previa.updatedAt,
+            };
+            await gravarStateAtividade(pasta, atual);
+          }
+        }
+        await gravarDocAtividade(pasta, item, {schema: 1, hash, spec: clean});
+        data.items.push(item);
+        await gravarIndexAtividade(pasta, conversationId, identity, data.items);
+        return {...item, reused: false, revision: true};
+      }
+      if (data.items.length >= MAX_ITENS_ATIVIDADE) {
+        throw erroLojaAtividade('LIMIT', textoAtividade('limitActivities', {max: MAX_ITENS_ATIVIDADE}));
+      }
+      let id;
+      do {
+        id = idAleatorioAtividade();
+      } while (data.items.some((entry) => entry.id === id));
+      const item = {
+        id, version: 1, hash, conversationId, generation: gen,
+        toolCallId: cleanToolCall, callRef: cleanCallRef, kind: 'activity',
+        title: clean.title, objective: clean.objective, createdAt: Number(createdAt) || Date.now(),
+        bytes, katex: clean.katex === true,
+        ...(clean.kind ? {view: clean.kind} : {}), ...(measured ? {heights: measured} : {}),
+        ...(clean.peca && recordPiece ? {pieceCallId: cleanToolCall} : {}),
+      };
+      await gravarDocAtividade(pasta, item, {schema: 1, hash, spec: clean});
+      data.items.push(item);
+      await gravarIndexAtividade(pasta, conversationId, identity, data.items);
+      return {...item, reused: false, revision: false};
+    });
+    if (!recordPiece) return write();
+    while (true) {
+      const result = await commitPiece(write);
+      if (!result.recordInputs) return result;
+      total = await recordPiece(result.recordInputs);
+      recorded = JSON.stringify(result.recordInputs);
+    }
+  }
+
+  /* Atividades históricas da 1.5.3 (`activities/` legado lido pelo leitor
+     legado para tokens `legado:…`): fusão só em memória; a loja fiel acima é
+     a dona do disco. Spec legado fora do contrato é pulado, não inventado. */
   /** @type {{items: Record<string, any>[], states: Record<string, any>} | null} */
   let legadasEmCache = null;
-
-  async function lerAtividades() {
-    const store = normalizarStoreAtividades(await lerStoreCartao('activities.json', null));
-    if (typeof deps.lerAtividadesLegadas !== 'function') return store;
-    if (!legadasEmCache) {
-      try {
-        const lidas = await deps.lerAtividadesLegadas();
-        legadasEmCache = {
-          items: Array.isArray(lidas?.items) ? lidas.items : [],
-          states: ehObjetoCartao(lidas?.states) ? lidas.states : {},
-        };
-      } catch {
-        legadasEmCache = {items: [], states: {}};
-      }
+  async function carregarLegadoAtividades() {
+    if (legadasEmCache) return legadasEmCache;
+    if (typeof deps.lerAtividadesLegadas !== 'function') {
+      legadasEmCache = {items: [], states: {}};
+      return legadasEmCache;
     }
-    for (const item of legadasEmCache.items) {
+    try {
+      const lidas = await deps.lerAtividadesLegadas();
+      legadasEmCache = {
+        items: Array.isArray(lidas?.items) ? lidas.items : [],
+        states: ehObjetoCartao(lidas?.states) ? lidas.states : {},
+      };
+    } catch {
+      legadasEmCache = {items: [], states: {}};
+    }
+    return legadasEmCache;
+  }
+  async function itensLegadosDaConversa(conversationId) {
+    const cache = await carregarLegadoAtividades();
+    const saida = [];
+    for (const item of cache.items) {
       if (!ehObjetoCartao(item) || typeof item.id !== 'string' || !item.id) continue;
-      if (store.items.some((proprio) => proprio.id === item.id && proprio.version === item.version)) continue;
+      if (item.conversationId !== conversationId) continue;
       /** @type {any} */
       let spec;
       try { spec = normalizarSpecAtividade(item.spec); } catch { continue; }
-      store.items.push({
+      saida.push({
         id: item.id,
         version: Number.isInteger(item.version) && item.version >= 1 ? item.version : 1,
         hash: typeof item.hash === 'string' ? item.hash : '',
-        conversationId: typeof item.conversationId === 'string' ? item.conversationId : '',
+        conversationId: item.conversationId,
         generation: Number.isInteger(item.generation) ? item.generation : 1,
         courseId: typeof item.courseId === 'string' ? item.courseId : '',
         toolCallId: typeof item.toolCallId === 'string' ? item.toolCallId : '',
         ...(typeof item.pieceCallId === 'string' && item.pieceCallId ? {pieceCallId: item.pieceCallId} : {}),
-        scopeRef: '',
-        createdAt: Number.isFinite(item.createdAt) ? item.createdAt : 0,
-        spec,
+        scopeRef: '', createdAt: Number.isFinite(item.createdAt) ? item.createdAt : 0,
+        title: spec.title, objective: spec.objective, kind: 'activity',
+        bytes: bytesUtf8(JSON.stringify(spec)), katex: spec.katex === true,
+        ...(spec.kind ? {view: spec.kind} : {}), spec,
       });
-      if (store.items.length >= MAX_ITENS_ATIVIDADE) break;
     }
-    for (const [chave, entrada] of Object.entries(legadasEmCache.states)) {
-      if (!(chave in store.states)) store.states[chave] = entrada;
-    }
-    return store;
+    return saida;
   }
-
-  async function gravarAtividades(store) {
-    await gravarStoreCartao('activities.json', store);
+  function estadoLegadoDeItem(item) {
+    const entrada = legadasEmCache?.states?.[chaveEstadoAtividade(item)];
+    if (!entrada) return {state: null, updatedAt: 0};
+    if (ehObjetoCartao(entrada.state)) {
+      return {state: structuredClone(entrada.state), updatedAt: Number.isFinite(entrada.updatedAt) ? entrada.updatedAt : 0};
+    }
+    /** @type {Record<string, any>} */
+    const state = {};
+    if (entrada.values !== undefined) state.values = entrada.values;
+    if (entrada.attempt !== undefined) state.attempt = entrada.attempt;
+    return {state, updatedAt: Number.isFinite(entrada.updatedAt) ? entrada.updatedAt : 0};
+  }
+  async function listarItensDaLoja(conversationId) {
+    const {pasta, identidade} = await localizarPastaAtividade(conversationId);
+    const data = await carregarIndiceAtividade(pasta, conversationId, identidade);
+    return data.items.slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)).map((item) => ({...item}));
+  }
+  async function itensDaConversaAtividade(conversationId) {
+    const proprios = await listarItensDaLoja(conversationId);
+    const legados = await itensLegadosDaConversa(conversationId);
+    const itens = [...proprios];
+    for (const item of legados) {
+      if (itens.length >= MAX_ITENS_ATIVIDADE) break;
+      if (itens.some((proprio) => proprio.id === item.id && proprio.version === item.version)) continue;
+      itens.push(item);
+    }
+    return itens;
+  }
+  async function lerAtividadeComLegado(conversationId, id, version) {
+    try {
+      return await lerAtividadeDaLoja(conversationId, id, version);
+    } catch (erro) {
+      if (!(erro && erro.code === 'MISSING')) throw erro;
+      const normalizada = validarIdVersaoAtividade(id, version);
+      const legado = (await itensLegadosDaConversa(conversationId))
+        .find((item) => item.id === id && item.version === normalizada) || null;
+      if (legado) return {item: legado, spec: legado.spec};
+      throw erro;
+    }
+  }
+  async function lerAtividadeParaQuadro(conversationId, id, version) {
+    const {item, spec} = await lerAtividadeComLegado(conversationId, id, version);
+    if (!spec) {
+      throw erroLojaAtividade('CORRUPT', textoAtividade('docMissing', {id: item.id, version: item.version}));
+    }
+    return {item, spec: structuredClone(spec)};
   }
 
   function conversaAtual() {
@@ -12896,9 +13388,8 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   async function escopoAtividade() {
-    const store = await lerAtividades();
     const conversationId = conversaAtual();
-    const generation = store.generations[conversationId] || 1;
+    const generation = 1;
     const curso = deps.cursoAtual?.() || {};
     const courseId = curso.id || '';
     const freeSessionId = String(freeSessionIdAtual() || '');
@@ -12931,11 +13422,10 @@ function criarMetodosCartaoAtividades(deps) {
 
   function itemLeve(item) {
     const {spec, ...resto} = item;
-    void spec;
     return {
       ...resto,
-      title: item.spec?.title || 'Atividade interativa',
-      objective: item.spec?.objective || '',
+      title: item.title || spec?.title || 'Atividade interativa',
+      objective: item.objective || spec?.objective || '',
     };
   }
 
@@ -12944,29 +13434,8 @@ function criarMetodosCartaoAtividades(deps) {
     /* `list` fiel (`activity-host.cjs:174`): o `current()` recusa com
        `err.session.changed` quando a navegação está em voo. */
     if (sessaoMudou()) throw new Error('A sessão mudou.');
-    const store = await lerAtividades();
-    const items = store.items
-      .filter((item) => item.conversationId === escopo.conversationId)
-      .map(itemLeve);
-    return {items};
-  }
-
-  function exigirItem(store, consulta) {
-    const id = consulta.id;
-    const version = Number(consulta.version);
-    if (typeof id !== 'string' || !id || !Number.isInteger(version) || version < 1) {
-      throw invalido('id/version', {id, version: consulta.version}, 'atividade publicada (id, versão inteira ≥ 1)');
-    }
-    const item = store.items.find((n) => n.id === id && n.version === version) || null;
-    if (!item) throw new Error('atividade ou versão não encontrada.');
-    const escopo = consulta._escopo;
-    if (escopo && consulta.scopeRef !== escopo.scopeRef && item.conversationId !== escopo.conversationId) {
-      throw new Error('A sessão mudou; reabra a atividade.');
-    }
-    if (consulta.hash !== undefined && consulta.hash !== item.hash) {
-      throw new Error('versão da atividade mudou; reabra antes de salvar.');
-    }
-    return item;
+    const itens = await itensDaConversaAtividade(escopo.conversationId);
+    return {items: itens.map((item) => ({...itemLeve(item), scopeRef: escopo.scopeRef}))};
   }
 
   async function activityRead(consulta = {}) {
@@ -12974,49 +13443,72 @@ function criarMetodosCartaoAtividades(deps) {
        o escopo antes de qualquer leitura. */
     if (sessaoMudou()) throw new Error('A sessão mudou; reabra a atividade.');
     const escopo = await escopoAtividade();
-    const store = await lerAtividades();
-    const item = exigirItem(store, {...consulta, _escopo: escopo});
-    if (!item.spec) throw new Error(`O documento da atividade ${item.id} (versão ${item.version}) não foi encontrado.`);
-    return {item: itemLeve(item), spec: structuredClone(item.spec)};
+    const resultado = await lerAtividadeComLegado(escopo.conversationId, consulta.id, consulta.version);
+    const lembrar = typeof deps.lembrarDocumento === 'function' ? deps.lembrarDocumento : lembrarDocumentoAtividade;
+    if (!resultado.spec || !lembrar(resultado.item, resultado.spec)) {
+      throw new Error(textoAtividade('documentInvalid', {id: resultado.item.id, version: resultado.item.version}));
+    }
+    return {
+      item: {...itemLeve(resultado.item), scopeRef: escopo.scopeRef},
+      spec: structuredClone(resultado.spec),
+    };
   }
 
-  const chaveEstado = (item) => `${item.id}@${item.version}@${item.hash}`;
-
-  /* Validação do estado (tetos fiéis) compartilhada pelo save do renderer
-     e pela cópia de estado do R9 — mesmas mensagens de antes. */
+  /* Validação do estado (tetos fiéis, `activity-store.cjs:208-236`):
+     o envelope é o JSON inteiro do estado; devolve cópia JSON preservando as chaves. */
   function validarEstadoAtividade(estadoBruto) {
     const estado = ehObjetoCartao(estadoBruto) ? estadoBruto : null;
     if (!estado) throw invalido('state', estadoBruto, 'objeto {values, attempt}');
-    const valores = estado.values === undefined ? {} : estado.values;
-    const tentativa = estado.attempt === undefined ? null : estado.attempt;
-    const bytesValores = bytesUtf8(JSON.stringify(valores));
-    const bytesTentativa = tentativa === null ? 0 : bytesUtf8(JSON.stringify(tentativa));
-    if (bytesValores > MAX_VALORES_ESTADO) {
-      throw new Error(`values do estado tem ${bytesValores} bytes e passa do teto de ${MAX_VALORES_ESTADO}.`);
+    let texto;
+    try { texto = JSON.stringify(estado); } catch { throw invalido('state', estadoBruto, 'objeto JSON'); }
+    if (typeof texto !== 'string') throw invalido('state', estadoBruto, 'objeto JSON');
+    const bytesEnvelope = bytesUtf8(texto);
+    if (bytesEnvelope > MAX_ENVELOPE_ESTADO) {
+      throw new Error(`O estado da atividade tem ${bytesEnvelope} bytes e passa do teto de ${MAX_ENVELOPE_ESTADO}.`);
     }
-    if (bytesTentativa > MAX_TENTATIVA_ESTADO) {
-      throw new Error(`attempt do estado tem ${bytesTentativa} bytes e passa do teto de ${MAX_TENTATIVA_ESTADO}.`);
+    if (estado.values !== undefined && estado.values !== null) {
+      let valores;
+      try { valores = JSON.stringify(estado.values); } catch { valores = undefined; }
+      if (typeof valores !== 'string' || bytesUtf8(valores) > MAX_VALORES_ESTADO) {
+        throw new Error(`values do estado tem ${typeof valores === 'string' ? bytesUtf8(valores) : '?'} bytes e passa do teto de ${MAX_VALORES_ESTADO}.`);
+      }
     }
-    if (bytesValores + bytesTentativa > MAX_ENVELOPE_ESTADO) {
-      throw new Error(`O estado da atividade tem ${bytesValores + bytesTentativa} bytes e passa do teto de ${MAX_ENVELOPE_ESTADO}.`);
+    if (estado.attempt !== undefined && estado.attempt !== null) {
+      let tentativa;
+      try { tentativa = JSON.stringify(estado.attempt); } catch { tentativa = undefined; }
+      if (typeof tentativa !== 'string' || bytesUtf8(tentativa) > MAX_TENTATIVA_ESTADO) {
+        throw new Error(`attempt do estado tem ${typeof tentativa === 'string' ? bytesUtf8(tentativa) : '?'} bytes e passa do teto de ${MAX_TENTATIVA_ESTADO}.`);
+      }
     }
-    return {values: valores, attempt: tentativa};
-  }
-
-  /* O `updatedAt` é interno da loja (o R9 compara carimbos como o host
-     fiel); o renderer só vê {values, attempt}, como antes. */
-  function estadoSemCarimbo(entrada) {
-    if (!entrada) return null;
-    const {updatedAt: _carimbo, ...estado} = entrada;
-    return estado;
+    return JSON.parse(texto);
   }
 
   async function activityStateGet(consulta = {}) {
     if (sessaoMudou()) throw new Error('A sessão mudou; reabra a atividade.');
     const escopo = await escopoAtividade();
-    const store = await lerAtividades();
-    const item = exigirItem(store, {...consulta, _escopo: escopo});
-    return {state: estadoSemCarimbo(store.states[chaveEstado(item)])};
+    try {
+      const {pasta, item} = await itemComIndiceAtividade(escopo.conversationId, consulta.id, consulta.version);
+      if (typeof consulta.hash !== 'string' || consulta.hash !== item.hash) {
+        throw erroLojaAtividade('STALE', textoAtividade('stale'));
+      }
+      const estado = estadoDeItemArquivo(await carregarStateAtividade(pasta), item);
+      /* `store.stateGet` fiel devolve `{item, state, updatedAt}`
+         (`desk/activity-store.cjs:533-542`; `desk/activity-host.cjs:175`); o
+         renderer lê `result.state` (`desk/src/activity.mjs:281-284`). */
+      return {item: {...item}, state: estado.state, updatedAt: estado.updatedAt};
+    } catch (erro) {
+      if (!(erro && erro.code === 'MISSING')) throw erro;
+      const normalizada = validarIdVersaoAtividade(consulta.id, consulta.version);
+      await carregarLegadoAtividades();
+      const legado = (await itensLegadosDaConversa(escopo.conversationId))
+        .find((item) => item.id === consulta.id && item.version === normalizada) || null;
+      if (!legado) throw erro;
+      if (consulta.hash !== undefined && consulta.hash !== legado.hash) {
+        throw erroLojaAtividade('STALE', textoAtividade('stale'));
+      }
+      const estado = estadoLegadoDeItem(legado);
+      return {item: itemLeve({...legado}), state: estado.state, updatedAt: estado.updatedAt};
+    }
   }
 
   async function activityStateSave(consulta = {}) {
@@ -13027,12 +13519,23 @@ function criarMetodosCartaoAtividades(deps) {
          meio recusa com `err.activity.sessionChangedNotSaved`. */
       if (sessaoMudou()) throw new Error('A sessão mudou; o estado não foi salvo.');
       const escopo = await escopoAtividade();
-      const store = await lerAtividades();
-      const item = exigirItem(store, {...consulta, _escopo: escopo});
-      const {values, attempt} = validarEstadoAtividade(consulta.state);
-      store.states[chaveEstado(item)] = {values, attempt, updatedAt: agora()};
-      await gravarAtividades(store);
-      return {ok: true};
+      const limpo = validarEstadoAtividade(consulta.state);
+      const identidade = identidadePortatilAtividade(escopo.conversationId);
+      return comTravaLojaAtividade(identidade.key, async () => {
+        const {pasta, item} = await itemComIndiceAtividade(escopo.conversationId, consulta.id, consulta.version);
+        if (typeof consulta.hash !== 'string' || consulta.hash !== item.hash) {
+          throw erroLojaAtividade('STALE', textoAtividade('stale'));
+        }
+        const arquivo = await carregarStateAtividade(pasta);
+        const carimbo = agora();
+        arquivo.items[chaveEstadoAtividade(item)] = {state: limpo, updatedAt: carimbo};
+        await gravarStateAtividade(pasta, arquivo);
+        /* `store.stateSave` fiel devolve `{saved: true, updatedAt: stamp}`
+           (`desk/activity-store.cjs:546-568,566`); o host repassa
+           (`desk/activity-host.cjs:176-181`) e o renderer só espera resolver ou
+           rejeitar (`desk/src/activity-frame.mjs:107-113`). */
+        return {saved: true, updatedAt: carimbo};
+      });
     });
   }
 
@@ -13104,9 +13607,19 @@ function criarMetodosCartaoAtividades(deps) {
     } catch {
       return null;
     }
-    const hash = sha256HexTexto(JSON.stringify(normalizada)).slice(0, 32);
+    const hash = hashCanonicoAtividade(normalizada);
     if (item.hash && item.hash !== hash) return null;
     return {id: item.id, version, hash};
+  }
+
+  /** Documento HTML servido por `mesa-activity://` (fora da loja JSON): fiel
+      `buildActivityDocument`, gravado pelo Rust `casca_atividade_doc_gravar`. */
+  async function gravarDocumentoHtmlAtividade(item, spec) {
+    const tema = deps.temaAtual?.() || 'system';
+    const documento = montarDocumentoAtividade(spec, {id: item.id, version: item.version, hash: item.hash, theme: tema}, ajudantes.documentThemeCss(tema, 'graphite'), {
+      corpoPeca: deps.montarCorpoPeca, cssPeca: deps.cssRoteiroPeca, idioma: deps.idiomaAtividade?.(),
+    });
+    await deps.invoke('casca_atividade_doc_gravar', {id: item.id, versao: item.version, html: documento});
   }
 
   /**
@@ -13121,23 +13634,40 @@ function criarMetodosCartaoAtividades(deps) {
    * passo/entradas (`activity-store.cjs:489-497`) e revalida o escopo; depois
    * do store vêm `sessionChangedPublishing` (`:130`) e o remember/documento
    * (`:131`).
-   * @param {Record<string, any>} entrada {scopeRef, previaId?, spec?, toolCallId?}
+   * @param {Record<string, any>} entrada {scopeRef, previaId?, spec?, toolCallId?, callRef?}
    */
-  async function publicarAtividade(entrada = {}) {
-    let store = await lerAtividades();
+  async function publicarAtividade(entrada = {}, opcoes = {}) {
     let brutoSpec = entrada.spec;
-    if (brutoSpec === undefined && entrada.previaId !== undefined) {
-      throw new Error(`A prévia ${entrada.previaId} não existe mais ou é de outra conversa; envie html/css/js completos ou rode a prévia de novo.`);
+    const previaEmbutida = ehObjetoCartao(brutoSpec)
+      && brutoSpec.previaId !== undefined && brutoSpec.previaId !== null && brutoSpec.previaId !== '';
+    const previaBruta = previaEmbutida
+      ? brutoSpec.previaId
+      : (entrada.previaId !== undefined && entrada.previaId !== null && entrada.previaId !== '' ? entrada.previaId : '');
+    const previaId = validarPreviaIdAtividade(previaBruta);
+    /* `assertActivityArgsFit` fiel (`desk/activity-bridge.cjs:140-153`):
+       previaId e html/css/js são alternativas, não complementos. Só a ponte
+       recusa o conflito; o host do renderer/publicação de prévia resolve o
+       rascunho e usa o conteúdo guardado (`activity-preview.cjs:315-322`). */
+    if (opcoes.daPonte && previaId && temConteudoAtividade(brutoSpec)) {
+      throw erroLojaAtividade('BAD_INPUT', textoAtividade('previewConflict'));
     }
-    if (brutoSpec === undefined) {
+    const escopoRascunho = {conversationId: conversaAtual()};
+    if (brutoSpec === undefined && previaId) {
+      const rascunho = rascunhosPrevia.draftSpec(escopoRascunho, previaId);
+      if (!rascunho) {
+        throw new Error(textoAtividade('previewMissing', {received: descreverRecebido(entrada.previaId)}));
+      }
+      brutoSpec = rascunho;
+    } else if (brutoSpec === undefined) {
       throw invalido('previaId/spec', entrada.previaId ?? null, 'prévia desta conversa ou spec completo');
+    } else if (previaId) {
+      const conteudo = rascunhosPrevia.resolve(escopoRascunho, previaId);
+      if (!conteudo) {
+        throw new Error(textoAtividade('previewMissing', {received: descreverRecebido(previaBruta)}));
+      }
+      brutoSpec = {...brutoSpec, ...conteudo};
     }
     const spec = normalizarSpecAtividade(brutoSpec);
-    const hash = sha256HexTexto(JSON.stringify(spec)).slice(0, 32);
-    const toolCallId = typeof entrada.toolCallId === 'string' ? entrada.toolCallId : '';
-    const previaId = typeof brutoSpec?.previaId === 'string' && brutoSpec.previaId
-      ? brutoSpec.previaId
-      : (typeof entrada.previaId === 'string' ? entrada.previaId : '');
     const activityIdBruto = brutoSpec?.activityId;
     let activityId = '';
     if (activityIdBruto !== undefined && activityIdBruto !== null && activityIdBruto !== '') {
@@ -13161,7 +13691,6 @@ function criarMetodosCartaoAtividades(deps) {
       await deps.checkPiece(spec);
     }
     const medido = await escopoVigentePara(entrada.scopeRef) ? await inspecionarPublicacao(spec) : {};
-    const alturas = normalizarAlturas(medido.heights);
     const recordPiece = spec.peca && typeof deps.checkPiece === 'function'
       ? async (/** @type {Record<string, string>} */ entradas) => {
         const total = await Promise.resolve().then(() => deps.checkPiece(spec, entradas)).catch(() => 1);
@@ -13172,138 +13701,89 @@ function criarMetodosCartaoAtividades(deps) {
       }
       : undefined;
     const lembrar = typeof deps.lembrarDocumento === 'function' ? deps.lembrarDocumento : lembrarDocumentoAtividade;
-    let total = 400;
-    let recorded;
-
-    const escrever = async (/** @type {any} */ escopo) => {
-      store = await lerAtividades();
-      const itensConversa = store.items.filter((n) => n.conversationId === escopo.conversationId);
-      const alvo = alvoDaRevisao(itensConversa, {activityId, previaId});
-      const chamada = alvo.toolCallId || toolCallId;
-      const repetido = chamada
-        ? itensConversa.find((n) => n.toolCallId === chamada && n.hash === hash)
-        : null;
-      if (repetido) return {item: repetido, alvo, escopo, repetido: true};
-
-      let id;
-      let versao;
-      let pieceCallId = '';
-      let estadoCarregado = null;
-      if (alvo.activityId) {
-        const revisoes = itensConversa.filter((n) => n.id === alvo.activityId);
-        if (!revisoes.length) throw new Error(textoAtividade('reviewMissing'));
-        if (itensConversa.length >= MAX_ITENS_ATIVIDADE) {
-          throw new Error(textoAtividade('limitReview', {max: MAX_ITENS_ATIVIDADE}));
-        }
-        id = alvo.activityId;
-        versao = Math.max(...revisoes.map((n) => Number(n.version) || 0)) + 1;
-        if (spec.peca) {
-          const anterior = revisoes.find((n) => n.version === versao - 1);
-          const pecaAnterior = anterior?.spec?.peca;
-          if (!pecaAnterior) {
-            throw new Error(textoAtividade('field', {field: 'pecaId', received: descreverRecebido(id), expected: 'id de peça'}));
-          }
-          if (recordPiece || anterior.pieceCallId) {
-            pieceCallId = anterior.pieceCallId || anterior.toolCallId || '';
-          }
-          const estadoAnterior = store.states[chaveEstado(anterior)];
-          if (estadoAnterior?.values) {
-            const carregado = revisarEstadoPeca(estadoAnterior, pecaAnterior, spec.peca, total);
-            const entradas = carregado.values.entradas;
-            if (recordPiece && JSON.stringify(entradas) !== recorded) return {recordInputs: entradas};
-            estadoCarregado = {
-              values: carregado.values,
-              updatedAt: Number.isFinite(estadoAnterior.updatedAt) ? estadoAnterior.updatedAt : 0,
-            };
-          }
-        }
-      } else {
-        if (itensConversa.length >= MAX_ITENS_ATIVIDADE) {
-          throw new Error(`a sessão já tem ${MAX_ITENS_ATIVIDADE} atividades; não é possível publicar mais nesta sessão.`);
-        }
-        id = `act-${sha256HexTexto(`${escopo.conversationId}\u0000${toolCallId || entrada.previaId || ''}\u0000${hash}`).slice(0, 16)}`;
-        versao = Math.max(0, ...store.items.filter((n) => n.id === id).map((n) => n.version)) + 1;
-        if (spec.peca && chamada) pieceCallId = chamada;
-      }
-      const tema = deps.temaAtual?.() || 'system';
-      const documento = montarDocumentoAtividade(spec, {id, version: versao, hash, theme: tema}, ajudantes.documentThemeCss(tema, 'graphite'), {
-        corpoPeca: deps.montarCorpoPeca, cssPeca: deps.cssRoteiroPeca, idioma: deps.idiomaAtividade?.(),
-      });
-      await deps.invoke('casca_atividade_doc_gravar', {id, versao, html: documento});
-      const item = {
-        id, version: versao, hash,
-        conversationId: escopo.conversationId, generation: escopo.generation, courseId: escopo.courseId,
-        toolCallId: chamada, scopeRef: escopo.scopeRef, createdAt: agora(), spec,
-        ...(alturas ? {heights: alturas} : {}),
-        ...(pieceCallId ? {pieceCallId} : {}),
-      };
-      if (estadoCarregado) store.states[chaveEstado(item)] = estadoCarregado;
-      store.items.push(item);
-      await gravarAtividades(store);
-      return {item, alvo, escopo, repetido: false, revision: Boolean(alvo.activityId)};
-    };
 
     const publicarResolvida = async () => {
       const escopoInicial = await guarda();
-      let resultado;
-      if (!recordPiece) {
-        resultado = await escrever(escopoInicial);
-      } else {
-        while (true) {
-          const carga = await mutacaoDeAtividade('activity-publish', async () => {
-            const escopo = await guarda();
-            return escrever(escopo);
-          });
-          if (!carga.recordInputs) {
-            resultado = carga;
-            break;
-          }
-          total = await recordPiece(carga.recordInputs);
-          recorded = JSON.stringify(carga.recordInputs);
-        }
-      }
+      const alvo = alvoDaRevisao(await itensDaConversaAtividade(escopoInicial.conversationId), {activityId, previaId});
+      const toolCallId = typeof entrada.toolCallId === 'string' ? entrada.toolCallId : '';
+      const callRef = typeof entrada.callRef === 'string' ? entrada.callRef : '';
+      const item = await publicarNaLojaAtividade({
+        conversationId: escopoInicial.conversationId,
+        generation: escopoInicial.generation,
+        spec,
+        activityId: alvo.activityId || '',
+        heights: medido.heights,
+        toolCallId: alvo.toolCallId || toolCallId,
+        callRef,
+        recordPiece,
+        commitPiece: (write) => mutacaoDeAtividade('activity-publish', async () => {
+          await guarda();
+          return write();
+        }),
+      });
+      if (!item.reused) await gravarDocumentoHtmlAtividade(item, spec);
       if (!await escopoVigentePara(entrada.scopeRef)) {
         throw new Error(textoAtividade('sessionChangedPublishing'));
       }
-      const {item, alvo, escopo} = /** @type {any} */ (resultado);
       if (!lembrar(item, spec)) {
         throw new Error(textoAtividade('documentInvalid', {id: item.id, version: item.version}));
       }
-      const leve = itemLeve(item);
       const atividade = {
-        ...leve,
+        ...itemLeve(item),
+        scopeRef: escopoInicial.scopeRef,
         ...(alvo.previaId ? {previaId: alvo.previaId} : {}),
         ...(medido.failed ? {measureFailed: true} : {}),
       };
-      emitirAtividade({status: 'published', activity: atividade, scope: escopo});
+      emitirAtividade({
+        status: 'published', courseId: escopoInicial.courseId,
+        conversationId: escopoInicial.conversationId, scope: {...escopoInicial}, activity: atividade,
+      });
       return atividade;
     };
     return spec.peca ? publicarResolvida() : mutacaoDeAtividade('activity-publish', publicarResolvida);
   }
 
   /**
-   * Publica um spec (prévia medida no host Electron; aqui, a prévia semeada ou
-   * o spec completo) na loja isolada: grava o documento no protocolo e indexa.
-   * Canal do renderer: o `publishPreview` fiel (`activity-host.cjs:141-148`)
-   * chama `requireScope` antes de resolver o rascunho — navegação em voo
-   * recusa com o texto de reabrir a atividade — e publica com o id sintético
-   * `previa:${previaId}` (`:147`), que também é o `toolCallId` da revisão.
-   * @param {Record<string, any>} entrada {scopeRef, previaId?, spec?, toolCallId?}
+   * Canal do renderer: publica o rascunho da prévia na loja isolada (grava o
+   * documento no protocolo e indexa). O `preload` fiel exige `previaId`
+   * (`desk/preload.cjs:51-56`: só `{previaId, scopeRef}`, sem `spec`), e o
+   * `publishPreview` do host (`desk/activity-host.cjs:141-148`) chama
+   * `requireScope` antes de resolver o rascunho por `draftFor`, publica com o
+   * id sintético `previa:${previaId}` (`:147`) e recusa rascunho ausente com
+   * `err.activity.previewMissing`. Não há caminho de `spec` direto aqui:
+   * atividade comum publica pela ponte (`publicarAtividadeDaPonte`) e peça
+   * pelo spec direto da rota `/peca` (`desk/activity-piece.cjs:16-26`;
+   * `desk/activity-bridge.cjs:216,320`).
+   * @param {Record<string, any>} entrada {scopeRef, previaId}
    */
   async function activityPublishPreview(entrada = {}) {
     if (sessaoMudou()) throw new Error('A sessão mudou; reabra a atividade.');
-    /* `requireScope` fiel (`activity-host.cjs:49-52,141`): confere o
-       `scopeRef` antes de resolver o rascunho. */
+    /* `requireScope` fiel (`desk/activity-host.cjs:49-52,141`): confere o
+       `scopeRef` antes de validar/resolver o rascunho. */
     const escopo = await escopoAtividade();
     if (entrada.scopeRef !== escopo.scopeRef) {
       throw new Error('A sessão mudou; reabra a atividade.');
     }
-    const previaId = typeof entrada.previaId === 'string'
-      ? entrada.previaId
-      : (typeof entrada.spec?.previaId === 'string' ? entrada.spec.previaId : '');
-    const temChamada = typeof entrada.toolCallId === 'string' && entrada.toolCallId.trim() !== '';
-    const chamada = temChamada ? entrada.toolCallId : (previaId ? `previa:${previaId}` : entrada.toolCallId);
-    return publicarAtividade({...entrada, ...(previaId ? {previaId} : {}), toolCallId: chamada});
+    const previaBruta = entrada.previaId !== undefined && entrada.previaId !== null && entrada.previaId !== ''
+      ? entrada.previaId : '';
+    const previaId = validarPreviaIdAtividade(previaBruta);
+    const rascunho = previaId ? rascunhosPrevia.draftSpec(escopo, previaId) : null;
+    if (!rascunho) {
+      throw new Error(textoAtividade('previewMissing', {received: descreverRecebido(previaBruta)}));
+    }
+    return publicarAtividade({...entrada, spec: rascunho, previaId, toolCallId: `previa:${previaId}`});
+  }
+
+  /** `publishPreviewResult` fiel (`desk/activity-host.cjs:152-166`): publica
+      o rascunho da prévia limpa no id sintético `previa:…`; rascunho ausente
+      (vencido/outra conversa) devolve `null` sem publicar. */
+  async function publicarResultadoPreviaAtividade(entrada = {}) {
+    const previaId = validarPreviaIdAtividade(entrada.previaId);
+    if (!previaId) return null;
+    const escopo = await escopoAtividade();
+    const rascunho = rascunhosPrevia.draftSpec(escopo, previaId);
+    if (!rascunho) return null;
+    return publicarAtividade({...entrada, spec: rascunho, previaId, toolCallId: `previa:${previaId}`});
   }
 
   /* ---- Loja interna por conversa (R9) ----
@@ -13313,31 +13793,25 @@ function criarMetodosCartaoAtividades(deps) {
      do renderer não alcança: a fonte mora na matéria, a cópia na Livre. */
 
   async function listarAtividadesDaConversa(conversationId) {
-    const store = await lerAtividades();
-    return store.items.filter((n) => n.conversationId === conversationId).map((n) => ({...n}));
+    return (await itensDaConversaAtividade(conversationId)).map((item) => itemLeve({...item}));
   }
 
   async function estadoDeItem(item) {
-    const store = await lerAtividades();
-    const entrada = store.states[chaveEstado(item)] ?? null;
-    return {
-      state: estadoSemCarimbo(entrada),
-      updatedAt: entrada && Number.isFinite(entrada.updatedAt) ? entrada.updatedAt : 0,
-    };
+    const conversationId = typeof item?.conversationId === 'string' ? item.conversationId : '';
+    const {pasta} = await localizarPastaAtividade(conversationId);
+    return estadoDeItemArquivo(await carregarStateAtividade(pasta), item);
   }
 
   async function gravarEstadoItem(item, estadoBruto, updatedAt) {
-    const {values, attempt} = validarEstadoAtividade(estadoBruto);
-    const store = await lerAtividades();
-    const atual = store.items.find((n) => n.id === item.id && n.version === item.version
-      && n.conversationId === item.conversationId) || null;
-    if (!atual) throw new Error('atividade ou versão não encontrada.');
-    if (atual.hash !== item.hash) {
-      throw new Error('versão da atividade mudou; reabra antes de salvar.');
-    }
-    const carimbo = Number.isFinite(updatedAt) ? updatedAt : agora();
-    store.states[chaveEstado(atual)] = {values, attempt, updatedAt: carimbo};
-    await gravarAtividades(store);
+    const limpo = validarEstadoAtividade(estadoBruto);
+    const conversationId = typeof item?.conversationId === 'string' ? item.conversationId : '';
+    const {pasta, item: atual} = await itemComIndiceAtividade(conversationId, item.id, item.version);
+    if (atual.hash !== item.hash) throw erroLojaAtividade('STALE', textoAtividade('stale'));
+    const arquivo = await carregarStateAtividade(pasta);
+    arquivo.items[chaveEstadoAtividade(atual)] = {
+      state: limpo, updatedAt: Number.isFinite(updatedAt) ? updatedAt : agora(),
+    };
+    await gravarStateAtividade(pasta, arquivo);
     return {ok: true};
   }
 
@@ -13345,84 +13819,28 @@ function criarMetodosCartaoAtividades(deps) {
    * Publica a cópia ligada na conversa destino (`publishCopy` fiel,
    * `desk/quadro-open-host.cjs:134-139`): mesma chamada+hash devolve o item;
    * com `activityId`, revisa a cópia na mesma conversa reusando o fluxo de
-   * revisão do store (`activity-store.cjs:474-529`): `recordPiece` regrava o
+   * revisão do store (`activity-store.cjs:452-530`): `recordPiece` regrava o
    * passo/entradas com o total da peça, `pieceCallId` é carregado, o estado
    * revisado vai para a versão nova e `heights` entra no item. Sem emitir
    * `onActivity`, como o `store.publish` direto.
    */
-  async function publicarCopiaAtividade({conversationId, courseId, toolCallId, activityId, spec: brutoSpec, heights}) {
+  async function publicarCopiaAtividade({conversationId, toolCallId, activityId, spec: brutoSpec, heights}) {
     const spec = normalizarSpecAtividade(brutoSpec);
-    const hash = sha256HexTexto(JSON.stringify(spec)).slice(0, 32);
-    const alturas = normalizarAlturas(heights);
     const recordPiece = spec.peca && typeof deps.checkPiece === 'function'
       ? (/** @type {Record<string, string>} */ entradas) => Promise.resolve().then(() => deps.checkPiece(spec, entradas)).catch(() => 1)
       : undefined;
-    let total = 400;
-    let recorded;
-    const escrever = async () => {
-      const store = await lerAtividades();
-      const itensConversa = store.items.filter((n) => n.conversationId === conversationId);
-      const repetido = toolCallId
-        ? store.items.find((n) => n.conversationId === conversationId && n.toolCallId === toolCallId && n.hash === hash)
-        : null;
-      if (repetido) return {item: {...repetido}};
-      if (itensConversa.length >= MAX_ITENS_ATIVIDADE) {
-        throw new Error(`a sessão já tem ${MAX_ITENS_ATIVIDADE} atividades; não é possível publicar mais nesta sessão.`);
-      }
-      const generation = store.generations[conversationId] || 1;
-      const scopeRef = sha256HexTexto(`${conversationId}\u0000${generation}`).slice(0, 40);
-      let id; let versao; let pieceCallId = ''; let estadoCarregado = null;
-      if (activityId) {
-        const revisoes = itensConversa.filter((n) => n.id === activityId);
-        if (!revisoes.length) throw new Error(textoAtividade('reviewMissing'));
-        id = activityId;
-        versao = Math.max(...revisoes.map((n) => Number(n.version) || 0)) + 1;
-        const anterior = revisoes.find((n) => n.version === versao - 1) || revisoes[revisoes.length - 1];
-        if (spec.peca) {
-          const pecaAnterior = anterior?.spec?.peca;
-          if (!pecaAnterior) {
-            throw new Error(textoAtividade('field', {field: 'pecaId', received: descreverRecebido(id), expected: 'id de peça'}));
-          }
-          if (recordPiece || anterior.pieceCallId) pieceCallId = anterior.pieceCallId || anterior.toolCallId || '';
-          const estadoAnterior = store.states[chaveEstado(anterior)];
-          if (estadoAnterior?.values) {
-            const carregado = revisarEstadoPeca(estadoAnterior, pecaAnterior, spec.peca, total);
-            const entradas = carregado.values.entradas;
-            if (recordPiece && JSON.stringify(entradas) !== recorded) return {recordInputs: entradas};
-            estadoCarregado = {
-              values: carregado.values,
-              updatedAt: Number.isFinite(estadoAnterior.updatedAt) ? estadoAnterior.updatedAt : 0,
-            };
-          }
-        }
-      } else {
-        id = `act-${sha256HexTexto(`${conversationId}\u0000${toolCallId || ''}\u0000${hash}`).slice(0, 16)}`;
-        versao = Math.max(0, ...store.items.filter((n) => n.id === id).map((n) => n.version)) + 1;
-        pieceCallId = spec.peca && toolCallId ? toolCallId : '';
-      }
-      const tema = deps.temaAtual?.() || 'system';
-      const documento = montarDocumentoAtividade(spec, {id, version: versao, hash, theme: tema}, ajudantes.documentThemeCss(tema, 'graphite'), {
-        corpoPeca: deps.montarCorpoPeca, cssPeca: deps.cssRoteiroPeca, idioma: deps.idiomaAtividade?.(),
-      });
-      await deps.invoke('casca_atividade_doc_gravar', {id, versao, html: documento});
-      const item = {
-        id, version: versao, hash, conversationId, generation, courseId: courseId || '',
-        toolCallId: toolCallId || '', scopeRef, createdAt: agora(), spec,
-        ...(alturas ? {heights: alturas} : {}),
-        ...(pieceCallId ? {pieceCallId} : {}),
-      };
-      if (estadoCarregado) store.states[chaveEstado(item)] = estadoCarregado;
-      store.items.push(item);
-      await gravarAtividades(store);
-      return {item: {...item}};
-    };
-    if (!recordPiece) return (await escrever()).item;
-    while (true) {
-      const resultado = await escrever();
-      if (!resultado.recordInputs) return /** @type {any} */ (resultado).item;
-      total = await recordPiece(resultado.recordInputs);
-      recorded = JSON.stringify(resultado.recordInputs);
-    }
+    const item = await publicarNaLojaAtividade({
+      conversationId,
+      generation: 1,
+      toolCallId: typeof toolCallId === 'string' ? toolCallId : '',
+      callRef: '',
+      spec,
+      activityId: activityId === undefined ? '' : activityId,
+      heights,
+      recordPiece,
+    });
+    if (!item.reused) await gravarDocumentoHtmlAtividade(item, spec);
+    return item;
   }
 
   async function activityColumn(largura) {
@@ -13776,6 +14194,7 @@ function criarMetodosCartaoAtividades(deps) {
        quadro-open consome; não é método do renderer. */
     lojaAtividades: {
       listar: listarAtividadesDaConversa,
+      ler: lerAtividadeParaQuadro,
       estadoDe: estadoDeItem,
       gravarEstado: gravarEstadoItem,
       publicarCopia: publicarCopiaAtividade,
@@ -13785,8 +14204,11 @@ function criarMetodosCartaoAtividades(deps) {
        tutor captura antes de medir e o `guard()` do publish revalida. */
     capturarEscopoAtividade: escopoAtividade,
     /* O `publish` da ponte (`activityBridge.publish` fiel): sem o
-       `requireScope` do canal do renderer. */
-    publicarAtividadeDaPonte: publicarAtividade,
+       `requireScope` do canal do renderer; a entrada passa pelo
+       `assertActivityArgsFit` fiel (`previewConflict`). */
+    publicarAtividadeDaPonte: (entrada = {}) => publicarAtividade(entrada, {daPonte: true}),
+    publicarResultadoPreviaAtividade,
+    registrarPreviaMedida,
     registrar(registrarReal, registrarEvento) {
       for (const nome of Object.keys(metodos)) registrarReal(nome, 'B.7');
       registrarEvento('onActivity', (ouvinte) => {
@@ -13813,7 +14235,7 @@ function criarMetodosCartaoAtividades(deps) {
   };
 }
 
-{criarMetodosCartaoAtividades, normalizarSpecAtividade, montarDocumentoAtividade, sha256HexTexto};
+{criarMetodosCartaoAtividades, criarRascunhosPreviaAtividade, normalizarSpecAtividade, montarDocumentoAtividade, sha256HexTexto};
 
 
 /* Runtime de peças do tutor (B.11 fatia 12, DECISÃO nº 7): porta de
@@ -16037,6 +16459,7 @@ function ligarConversaQuadro(ligadas, fonte) {
  * @typedef {{
  *   listar: (conversationId: string) => Promise<any[]>,
  *   estadoDe: (item: any) => Promise<{state: any, updatedAt: number}>,
+ *   ler: (conversationId: string, id: string, version: number) => Promise<{item: any, spec: any}>,
  *   publicarCopia: (entrada: {conversationId: string, courseId: string, toolCallId: string, activityId: string, spec: any, heights?: number[][]}) => Promise<any>,
  *   gravarEstado: (item: any, estado: any, updatedAt: number) => Promise<any>,
  * }} LojaQuadroAbrir
@@ -16081,11 +16504,9 @@ function criarAbridorQuadro(deps) {
     if (!item) {
       throw new ErroQuadroAbrir('MISSING', `A peça ${pieceId} não está nesta sessão.`);
     }
-    if (!item.spec) {
-      throw new Error(`O documento da atividade ${item.id} (versão ${item.version}) não foi encontrado.`);
-    }
-    const {state, updatedAt} = await deps.loja.estadoDe(item);
-    return {courseId: curso.courseId, session: curso.session, item, spec: item.spec, state, updatedAt};
+    const lido = await deps.loja.ler(curso.session, item.id, item.version);
+    const {state, updatedAt} = await deps.loja.estadoDe(lido.item);
+    return {courseId: curso.courseId, session: curso.session, item: lido.item, spec: lido.spec, state, updatedAt};
   }
 
   /** A sessão livre ligada que já sincronizou a peça (`findCopySession` fiel). */
@@ -21946,8 +22367,8 @@ const esperarAssentar = (ms) => new Promise((resolve) => setTimeout(resolve, ms)
  * @returns {{medir: (spec: any, tema?: string, largura?: number) => Promise<{previaId: string, height: number, errors: string[], consoleMessages: {level: string, text: string}[]}>,
  *   medirDocumento: (documentoHtml: string, opcoes?: {largura?: number, sobreposicoes?: (svg: any) => string[]}) => Promise<{height: number, rootHeight: number, plots: number, svgs: number, plotWarnings: string[], overlaps: string[], errors: string[]}>,
  *   montarDocumento: (spec: any, tema?: string) => string,
- *   montarDocumentoEstatico: (spec: any, tema?: string) => string,
- *   specDaPrevia: (previaId: string) => any}} o medidor já montado
+ *   montarDocumentoEstatico: (spec: any, tema?: string) => string}} o medidor já montado
+ *   (os rascunhos de prévia vivem no cartão: `activity-preview-drafts.cjs`).
  */
 function criarMedidorDePrevia({montarDocumento, montarDocumentoEstatico, gravarDocumento, registrarReal, prazoMs = 6000}) {
   /**
@@ -21967,8 +22388,6 @@ function criarMedidorDePrevia({montarDocumento, montarDocumentoEstatico, gravarD
     return `mesa-activity://${idDoc}--v${versao}/index.html`;
   }
 
-  /** @type {Map<string, any>} spec medido por previaId (a publicação relê daqui) */
-  const previas = new Map();
   let contador = 0;
 
   /**
@@ -21984,8 +22403,8 @@ function criarMedidorDePrevia({montarDocumento, montarDocumentoEstatico, gravarD
    */
   async function medir(spec, tema, largura) {
     contador += 1;
-    const previaId = `prv-${Date.now().toString(36)}-${contador}`;
-    previas.set(previaId, spec);
+    const sufixo = `${Date.now().toString(36)}${(contador % 46656).toString(36).padStart(3, '0')}`.slice(-16);
+    const previaId = `prv-${sufixo.padStart(8, '0')}`;
     if (typeof document === 'undefined' || typeof window === 'undefined') {
       return {previaId, height: 0, errors: ['medição de prévia indisponível sem janela (ambiente de teste)'], consoleMessages: []};
     }
@@ -22238,8 +22657,6 @@ function criarMedidorDePrevia({montarDocumento, montarDocumentoEstatico, gravarD
     montarDocumento: (spec, tema) => montarDocumento(spec, tema),
     /** A variante estática para impressão sob srcdoc (sem script de inserção). @param {any} spec @param {string} [tema] @returns {string} */
     montarDocumentoEstatico: (spec, tema) => (montarDocumentoEstatico || montarDocumento)(spec, tema),
-    /** @param {string} previaId @returns {any} o spec medido (ou null) */
-    specDaPrevia: (previaId) => previas.get(previaId) || null,
   };
 }
 
@@ -35505,12 +35922,28 @@ function obterLivrosB7() {
 /** O medidor de prévia (B.8), criado na primeira chamada MCP de atividade. */
 let medidorPrevia = null;
 
+/** Rascunhos de prévia compartilhados entre o medidor e o cartão
+    (`desk/activity-preview-drafts.cjs`: TTL 30 min, teto 32, escopo da conversa). */
+let rascunhosPreviaB7 = null;
+function obterRascunhosPreviaB7() {
+  if (!rascunhosPreviaB7) rascunhosPreviaB7 = criarRascunhosPreviaAtividade();
+  return rascunhosPreviaB7;
+}
+
 function obterMedidorPrevia() {
   /* Costura de teste (B.11 fatia 11): o teste Node injeta um medidor falso
      com este nome antes de importar o shim — em produção nunca existe. */
   if (/** @type {any} */ (globalThis).__summaMedidorPrevia) return /** @type {any} */ (globalThis).__summaMedidorPrevia;
   if (medidorPrevia) return medidorPrevia;
   const {ajudantes} = nucleosB7();
+  /* `previewSpec` fiel (`desk/activity-preview.cjs:67-81`) preserva `peca` no
+     spec normalizado para a janela oculta montar o kit (`activity-document.cjs:
+     66-97`); as opções abaixo levam o spec.peca ao documento da medição. */
+  const opcoesPecaDocumento = () => ({
+    corpoPeca: (peca) => obterPeca12().montarCorpoPeca(peca),
+    cssPeca: () => obterPeca12().cssRoteiro(),
+    idioma: idiomaPeca12(),
+  });
   medidorPrevia = criarMedidorDePrevia({
     /* B.11 fatia 11: o tema do pedido (`dark`/`light`) monta medição e
        impressão com os mesmos bytes; sem tema, o `system` de antes. */
@@ -35518,6 +35951,7 @@ function obterMedidorPrevia() {
       normalizarSpecAtividade(spec),
       {id: 'previa-medicao', version: 1, hash: 'medicao', theme: tema || 'system'},
       ajudantes.documentThemeCss(tema || 'system', 'graphite'),
+      opcoesPecaDocumento(),
     ),
     /* Variante estática para a impressão da prévia (iframe srcdoc da
        impressora, onde script inline não roda no WebKit). */
@@ -35525,7 +35959,7 @@ function obterMedidorPrevia() {
       normalizarSpecAtividade(spec),
       {id: 'previa-impressao', version: 1, hash: 'impressao', theme: tema || 'system'},
       ajudantes.documentThemeCss(tema || 'system', 'graphite'),
-      {estatico: true},
+      {estatico: true, ...opcoesPecaDocumento()},
     ),
     /* Prévia viva pelo protocolo mesa-activity: (o srcdoc herda o CSP da
        casca e o filho não executa script nenhum no WebKit — medido). */
@@ -35738,12 +36172,7 @@ async function executarPedidoMesa(pedido) {
   }
   const cartao = obterCartaoB7();
   const {id: _idPedido, kind: _kindPedido, cardKind: _cardKindPedido, ...plano} = pedido;
-  const specPlano = () => {
-    const medidor = obterMedidorPrevia();
-    const idPrevia = typeof pedido.previaId === 'string' && pedido.previaId ? pedido.previaId : null;
-    const daPrevia = idPrevia ? medidor.specDaPrevia(idPrevia) : null;
-    return daPrevia || pedido.spec || plano;
-  };
+  const specPlano = () => pedido.spec || plano;
   if (pedido.kind === 'card') {
     if (pedido.cardKind === 'note') {
       const nota = await cartao.mostrarCartaoNota({titulo: pedido.titulo || pedido.args?.titulo, conteudo: pedido.conteudo || pedido.args?.conteudo});
@@ -35775,7 +36204,8 @@ async function executarPedidoMesa(pedido) {
       ? Math.min(1600, Math.max(240, larguraNumero)) : 360;
     const temaTexto = temaPrevia === 'dark' ? 'escuro' : 'claro';
     const medidor = obterMedidorPrevia();
-    const medido = await medidor.medir(specPlano(), temaPrevia, larguraPrevia);
+    const specMedido = specPlano();
+    const medido = await medidor.medir(specMedido, temaPrevia, larguraPrevia);
     /* B7: o console completo do runtime (o `consoleOf` fiel); o fallback
        mantém a costura dos falsos antigos, que só devolviam `errors`. */
     const mensagens = Array.isArray(medido.consoleMessages)
@@ -35784,40 +36214,51 @@ async function executarPedidoMesa(pedido) {
         level: 'error', text: typeof erro === 'string' ? erro : String(erro?.message || erro),
       }));
     const alturaPrevia = Math.min(4000, Math.max(48, Number(medido.height) || 48));
-    const impresso = await obterImpressora().imprimir(medidor.montarDocumentoEstatico(specPlano(), temaPrevia), {
+    const impresso = await obterImpressora().imprimir(medidor.montarDocumentoEstatico(specMedido, temaPrevia), {
       largura: larguraPrevia, altura: alturaPrevia, tema: temaTexto,
     });
+    const previaId = typeof medido.previaId === 'string' && medido.previaId ? medido.previaId : '';
+    /* `activity-preview.cjs:268`: a prévia guarda o rascunho no escopo da
+       conversa (TTL 30 min, teto 32; `activity-preview-drafts.cjs:22-23,103-105`). */
+    const escopoPrevia = previaId ? await cartao.capturarEscopoAtividade() : null;
+    if (previaId && escopoPrevia) cartao.registrarPreviaMedida(escopoPrevia, previaId, specMedido);
     const resultado = {
-      previewed: true, previaId: medido.previaId, width: larguraPrevia,
+      previewed: true, previaId, width: larguraPrevia,
       theme: temaTexto, capturedHeight: alturaPrevia,
       contentHeight: Number(medido.height) || 0, consoleMessages: mensagens,
       /* C3: o screenshot carrega o tamanho, como o do host fiel. */
       screenshot: {data: impresso.data, mimeType: impresso.mimeType, width: impresso.width, height: impresso.height},
     };
-    if (!mensagens.some((/** @type {any} */ m) => m.level === 'error') && !(medido.errors || []).length) {
-      const previaId = typeof medido.previaId === 'string' && medido.previaId ? medido.previaId : '';
-      if (previaId) {
-        try {
-          /* `publishPreviewResult` fiel (`activity-host.cjs:152-166`): publica o
-             rascunho no id sintético `previa:<previaId>` (`:161`). */
-          const escopo = await cartao.capturarEscopoAtividade();
-          const specPrevia = specPlano();
-          const publicado = await cartao.publicarAtividadeDaPonte({
-            scopeRef: escopo.scopeRef,
-            spec: {...specPrevia, previaId},
-            toolCallId: `previa:${previaId}`,
-          });
-          resultado.activity = {id: publicado.id, version: publicado.version};
-        } catch (erro) {
-          resultado.publishError = erro instanceof Error ? erro.message : String(erro);
+    if (previaId && escopoPrevia && !mensagens.some((/** @type {any} */ m) => m.level === 'error') && !(medido.errors || []).length) {
+      try {
+        /* `publishPreviewResult` fiel (`activity-host.cjs:152-166`): publica o
+           rascunho no id sintético `previa:<previaId>` (`:161`); sem rascunho
+           (vencido/outra conversa) devolve o resultado sem publicar. */
+        const publicado = await cartao.publicarResultadoPreviaAtividade({
+          scopeRef: escopoPrevia.scopeRef, previaId,
+        });
+        /* `publishPreviewResult` fiel (`desk/activity-host.cjs:160-162`):
+           `{id, version, title, ...(view?), ...(revision?)}`. */
+        if (publicado) {
+          resultado.activity = {
+            id: publicado.id, version: publicado.version, title: publicado.title,
+            ...(publicado.view ? {view: publicado.view} : {}),
+            ...(publicado.revision ? {revision: true} : {}),
+          };
         }
+      } catch (erro) {
+        resultado.publishError = erro instanceof Error ? erro.message : String(erro);
       }
     }
     return resultado;
   }
   if (pedido.kind === 'activity-publish') {
-    const spec = specPlano();
-    if (!spec || (!spec.html && !spec.js && !pedido.previaId)) throw new Error('A atividade precisa de html ou js: os dois vieram vazios.');
+    const previaIdPedido = typeof plano.previaId === 'string' && plano.previaId ? plano.previaId : '';
+    /* Com previaId a ponte manda só textos + previaId (`activity-bridge.cjs:
+       144-173`): o conteúdo vem do rascunho; html/css/js junto com previaId
+       segue para o conflito fiel (`:146-150`). */
+    const spec = previaIdPedido ? (pedido.spec || plano) : specPlano();
+    if (!spec || (!spec.html && !spec.js && !previaIdPedido)) throw new Error('A atividade precisa de html ou js: os dois vieram vazios.');
     const escopo = await cartao.capturarEscopoAtividade();
     const toolCallIdPedido = typeof plano.toolCallId === 'string' && plano.toolCallId
       ? plano.toolCallId
@@ -35826,7 +36267,7 @@ async function executarPedidoMesa(pedido) {
     const specPublicacao = {
       ...spec,
       ...(typeof plano.activityId === 'string' && plano.activityId ? {activityId: plano.activityId} : {}),
-      ...(typeof plano.previaId === 'string' && plano.previaId ? {previaId: plano.previaId} : {}),
+      ...(previaIdPedido ? {previaId: previaIdPedido} : {}),
     };
     const publicado = await cartao.publicarAtividadeDaPonte({
       scopeRef: escopo.scopeRef, spec: specPublicacao, toolCallId,
@@ -36460,7 +36901,9 @@ function obterCartaoB7() {
   const {nucleos, ajudantes} = nucleosB7();
   cartaoB7 = criarMetodosCartaoAtividades({
     invoke, nucleos, ajudantes,
+    rascunhosPrevia: obterRascunhosPreviaB7(),
     agora: () => Date.now(),
+    diretorioCasca: () => String(configCasca?.dir || ''),
     /* Guardas da loja Livre (o `activityScopeIsCurrent`/`activityMutate`
        fiéis: boot-host.mts:261 e desk-guards-host.cjs:42-44). */
     emNavegacao: () => livreSessoes.navegacaoAtiva(),
