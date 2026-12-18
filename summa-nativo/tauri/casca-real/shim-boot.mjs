@@ -3635,6 +3635,7 @@ function obterEstudoB7() {
       return [{id: ID_LIVRE, name: 'Livre', path: ''}, ...base.filter((c) => c.id !== ID_LIVRE)];
     },
     lerRegistrosLivres: () => livreSessoes.listar(),
+    lerBibliotecaCurso: (/** @type {string} */ pasta) => metodosConfig.bibliotecaCursoConfig(pasta),
     /* Chats laterais da loja fiel (`sidechats/sc-*.json`) para o corpus da
        busca (o `sidechatCandidates` fiel, `search-sources.cjs:239-259`). */
     lerLaterais: async () => {

@@ -177,6 +177,15 @@ export function criarBuscaFontes(opts) {
         }
         return {title: candidate.chat?.title || candidate.title || text(record?.title, MAX_TITLE), docs, partial, ...chatFields(candidate.chat)};
       }
+      case 'material': {
+        const docs = []; let partial = false;
+        if (candidate.title) docs.push({i: 0, role: '', text: clip(candidate.title), title: clip(candidate.title), when: 0, materialName: candidate.title, materialId: materialKey(candidate.courseId, candidate.title)});
+        for (const pdf of candidate.names || []) {
+          if (docs.length >= MAX_DOCS) { partial = true; break; }
+          docs.push({i: docs.length, role: '', text: clip(pdf.name), title: clip(pdf.name), when: 0, materialName: pdf.name, materialPath: pdf.path, materialId: materialKey(candidate.courseId, pdf.relativePath)});
+        }
+        return {title: candidate.title, docs, partial};
+      }
       case 'book': {
         const id = sha1Hex(`${candidate.bookRef?.livroId || ''}\u0000${candidate.bookPage}\u0000${candidate.bookText.slice(0, 120)}`).slice(0, 32), title = candidate.title || basename(candidate.bookRef?.name || '');
         return {title, docs: [{i: 0, role: '', text: clip(candidate.bookText), title: clip(title), page: candidate.bookPage, when: 0, materialName: title, materialPath: 'livro', bookId: id, bookRef: candidate.bookRef}]};
@@ -204,6 +213,10 @@ export function criarBuscaFontes(opts) {
   async function lerRegistrosLivres() {
     const fn = typeof deps.lerRegistrosLivres === 'function' ? deps.lerRegistrosLivres : deps.abrirDestino?.registrosLivres; if (typeof fn !== 'function') return [];
     try { const r = await fn(); return Array.isArray(r) ? r : []; } catch { return []; }
+  }
+  async function lerBiblioteca(curso) {
+    if (!curso.path) return []; const fn = typeof deps.lerBibliotecaCurso === 'function' ? deps.lerBibliotecaCurso : deps.abrirDestino?.bibliotecaDoCurso; if (typeof fn !== 'function') return [];
+    try { const r = await fn(curso.path); return Array.isArray(r?.library) ? r.library : Array.isArray(r) ? r : []; } catch { return []; }
   }
   async function registrosLaterais() { if (typeof deps.lerLaterais !== 'function') return []; try { const r = await deps.lerLaterais(); return Array.isArray(r) ? r : Object.values(r || {}); } catch { return []; } }
   async function gather(courses) {
@@ -243,6 +256,11 @@ export function criarBuscaFontes(opts) {
     for (const record of livres) {
       const m = Array.isArray(record.materials) ? record.materials : [];
       candidates.push({file: joinPath(dirCasca(), 'free', record.id, 'workspace.json'), kind: 'free', source: 'livre', scope: 'free', courseId: FREE, chat: record.nativePath ? labelFor(labels, absPath(record.nativePath), FREE) : null, title: text(record.title, MAX_TITLE), when: Date.parse(record.updatedAt) || 0, sessionId: record.id, materials: m.map((mat) => ({name: text(mat?.name, 200), path: text(mat?.path, 4096)})).filter((mat) => mat.name && mat.path), record: {...record, materials: m}, virtual: true, sigExtra: sha1Hex(JSON.stringify([record.title, record.draft, m.map((mat) => text(mat?.name, 200))]))});
+    }
+    /* 6. matérias: nome da matéria, materiais da biblioteca do curso e PDFs */
+    for (const course of courses) {
+      const pdfs = (await lerBiblioteca(course)).filter((p) => plain(p) && p.name && p.path);
+      candidates.push({file: `course:${course.id}`, kind: 'material', source: 'materia', scope: 'course', courseId: course.id, courseName: course.name, title: course.name, when: 0, names: pdfs.map((pdf) => ({name: text(pdf.name, 200), path: text(pdf.path, 4096), relativePath: relPath(course.path, pdf.path)})).filter((p) => p.name && p.path)});
     }
     /* 7. fontes próprias do porte (a 1.5.3 não busca): livro semeado e notas do curso */
     if (typeof deps.lerIndiceLivroTexto === 'function') {
