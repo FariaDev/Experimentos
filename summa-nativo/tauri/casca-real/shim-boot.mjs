@@ -49,6 +49,7 @@ import {idiomaDoLocaleSistema, idiomaSalvoNormalizado, normalizarIdiomaTutor, re
 import {criarMetodosProvedores} from './provedores-shim.mjs';
 import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
+import {criarCicloEstudo} from './estudo-ciclo.mjs';
 import {criarMetodosCartaoAtividades, criarRascunhosPreviaAtividade, montarDocumentoAtividade, normalizarSpecAtividade, sha256HexTexto} from './cartao-atividades-shim.mjs';
 import {criarMetodosPeca, erroPecaIdAusente, idAtividadeSeguro, mensagemErroPeca, validarEntradasVerPeca} from './peca-shim.mjs';
 import {criarLeitorPaginasPdf, renderizarPaginaPdf} from './pdfpagina-shim.mjs';
@@ -102,6 +103,10 @@ import {criarComponentesAtualizador} from './atualizador-componentes-shim.mjs';
 /* B.11 N36: o Alt que alterna a barra do menu fora do macOS (o shim só
    escuta o keydown; quem decide/aplica é o Rust, casca_menu_alternar). */
 import {instalarMenuAlt} from './menu-alt-shim.mjs';
+/* Abertura fiel de conversa Livre promovida (`session-library-host.cjs:62-81`)
+   e de resultado da busca de estudo (`study-host.cjs:30-88`). */
+import {criarAberturaPromovida, criarLeitorAlvoLateral, textoAberturaEstudo} from './abrir-promovida-estudo.mjs';
+import {lerLojaLateral} from './loja-lateral.mjs';
 
 const parametros = new URLSearchParams(location.search);
 /* R5 (idioma virgem): sem idioma salvo, a fiel resolve do locale do sistema
@@ -1249,7 +1254,10 @@ const passividadeLateral = criarPassividade({
       avisoDesligado: estadoEmMemoria.passivityNotice === false || estadoEmMemoria.desk?.passivityNotice === false,
       contextoDesligado: configCasca?.desk?.studyContext === false,
       titulo: estudo.title, xopp: estudo.xopp,
-      cursoId: 'curso-b1', sessao: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
+      /* Fiel `createPassivityFacts` (`passivity-host.cjs:20-21`): a matéria é a
+         corrente viva (`live.courseId`), e na Livre não há fato nenhum. */
+      cursoId: cursoAtualB7().id === ID_LIVRE ? '' : cursoAtualB7().id,
+      sessao: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
       dispensacoes: estadoEmMemoria.passivityDismissals,
     };
   },
@@ -1334,17 +1342,26 @@ lateral = criarLateral({
   invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado,
   dirCasca: () => String(configCasca?.dir || ''),
   agora: () => relogioProvaMs ?? Date.now(),
+  /* Fiel `sidechat-host.cjs:89`: o lateral lê a matéria corrente viva
+     (`live.courseId`), na Livre inclusive — `cursoAtualB7().id` é a mesma
+     fonte viva dos vizinhos (cursoDoPrompt, estudo). O ramo legado segue
+     com o escopo congelado do leitor legado. */
   sessaoPrincipal: () => (escopoLegadoVar
     ? {id: escopoLegadoVar.token, path: escopoLegadoVar.token, courseId: escopoLegadoVar.courseId}
     : {id: String(sessaoAtualVar.nativeSessionId || sessaoAtualVar.id),
-      path: String(sessaoAtualVar.path || DESCRITOR_TUTOR), courseId: 'curso-b1'}),
+      path: String(sessaoAtualVar.path || DESCRITOR_TUTOR), courseId: String(cursoAtualB7().id || '')}),
   lerLateralLegado: () => (leitorLegado
     ? leitorLegado.listarLateral()
     : Promise.resolve({mapping: {}, descriptors: {}})),
   historicoPrincipal: historicoDoDescritorPrincipal,
   estudoAtual: estudoDoDom,
   estudoDesligado: () => configCasca?.desk?.studyContext === false,
-  nomeCurso: () => String(estadoEmMemoria.courseName || 'Estudo (B.1)'),
+  /* Fiel `sidechatSnapshot` (`sidechat-host.cjs:56`): vazio na Livre; fora
+     dela, o nome da matéria corrente (ou o id, se não houver nome). */
+  nomeCurso: () => {
+    const curso = cursoAtualB7();
+    return curso.id === ID_LIVRE ? '' : String(curso.name || curso.id || '');
+  },
   /* A fiel valida as refs contra a biblioteca aberta (os PDFs que a mesa
      tem abertos); no porte essa lista é o `pdfs` do estado que o renderer
      mantém, mais os livros e o PDF de configuração da prova — e, desde o
@@ -3608,6 +3625,42 @@ function obterEstudoB7() {
       }
       return dataUrl;
     },
+    /* Livre-promovida-estudo: o handler `study-search-open` fiel
+       (`study-host.cjs:30-88`) sobre a fiação do host. As funções trocam de
+       matéria/abrem sessão pelas versões internas da navegação
+       (`abrirCursoDentroDeNavegacao`/`abrirSessaoDentroDeNavegacao`, sem
+       reentrar na guarda `comNavegacao`). */
+    idiomaUi: idiomaUiNavegacao,
+    cadernoOculto: () => metodosConfig.configGuardadaAtual()?.desk?.notebookTab === false,
+    afirmarRepouso: afirmarRepousoTutor,
+    dirCasca: () => configCasca?.dir || '',
+    /* Chats laterais da loja fiel (`sidechats/sc-*.json`) para o corpus da
+       busca (o `sidechatCandidates` fiel, `search-sources.cjs:239-259`). */
+    lerLaterais: async () => {
+      const loja = await lerLojaLateral(invoke, {dirCasca: configCasca?.dir || ''});
+      return Object.values(loja.descriptors);
+    },
+    abrirDestino: {
+      idLivre: ID_LIVRE,
+      idioma: idiomaUiNavegacao,
+      cursos: cursosConhecidosNavegacao,
+      cursoAtualId: () => String(cursoAtualB7().id || ''),
+      estadoCursoSalvo: (/** @type {string} */ id) => estadoEmMemoria.courseStates?.[id],
+      pdfsAtuais: () => estadoEmMemoria.pdfs,
+      bibliotecaDoCurso: (/** @type {string} */ pasta) => metodosConfig.bibliotecaCursoConfig(pasta),
+      arquivoExiste: async (/** @type {string} */ caminho) => (await statExecutor12(caminho)) !== null,
+      registroLivrePorToken: (/** @type {unknown} */ token) => livreSessoes.registrarPorToken(token),
+      buscarRegistroLivre: (/** @type {unknown} */ id) => livreSessoes.buscar(id),
+      registrosLivres: () => livreSessoes.listar(),
+      conversasAutorizadas: () => autorizadasBiblioteca(),
+      sessoesDoCurso: (/** @type {string} */ id) => sessoes.listaDoCurso(id),
+      trocarCurso: (/** @type {string} */ id) => (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(id),
+      abrirSessao: (/** @type {string} */ arquivo) => (abrirSessaoDentroDeNavegacao || deskReal.openSession)(arquivo),
+      /* O `readSidechatTarget` fiel (`study-host.cjs:8-18`). */
+      lerAlvoLateral: criarLeitorAlvoLateral((/** @type {string} */ nome) => invoke('casca_lateral_ler', {nome}), idiomaUiNavegacao),
+      /* O `sidechatManager.read` fiel (`study-host.cjs:87`). */
+      lerLateral: (/** @type {any} */ carga) => lateral.metodos.sidechatRead(carga),
+    },
   });
   estudoB7.registrar(registrarReal, registrarChamada, stubNomeado);
   return estudoB7;
@@ -4817,10 +4870,14 @@ async function descarregarEFechar() {
   /* `before-quit` fiel (`desk/main.cjs:450`): `activityHost.invalidate()`. */
   invalidarEscopoAtividade(false);
   registrarReal('casca-save-flush', `ouvintes=${ouvintesSaveFlush.length}`);
+  /* Fiel `before-quit` (`desk/main.cjs:445-451`): o `freeze` entra antes do
+     fechamento; a gravação dele corre junto com o flush, dentro do mesmo
+     teto de 3 s que já existia. */
+  const ciclo = encerrarCicloEstudo();
   const flush = Promise.allSettled(
     ouvintesSaveFlush.map((fn) => Promise.resolve().then(() => fn())),
   );
-  await Promise.race([flush, new Promise((resolver) => setTimeout(resolver, 3000))]);
+  await Promise.race([Promise.allSettled([flush, ciclo]), new Promise((resolver) => setTimeout(resolver, 3000))]);
   try {
     await invoke('casca_fechar_janela');
   } catch (erro) {
@@ -5952,6 +6009,40 @@ for (const nomeSessao of ['newSession', 'openSession']) {
    embrulhos acima. O `newSession` do apoio fica guardado para alocar o
    caminho nativo das conversas livres na loja do tutor fake. */
 novoCaminhoTutorApoio = deskReal.newSession;
+
+/** Idioma da UI para os textos do catálogo fiel. @returns {string} */
+function idiomaUiNavegacao() {
+  return String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
+}
+
+/* O `assertIdle` fiel (`tutor-bridge-host.cjs:95-99`): turno aberto no tutor
+   principal recusa a navegação com o texto do catálogo. A vaga do connect e
+   o escopo legado só são zerados depois, no ponto em que a fiel chama
+   `stopBridge`. */
+async function afirmarRepousoTutor(/** @type {string} */ texto) {
+  const ocupado = estadoEnviosTutor.emCurso > 0
+    || tradutorTutor.ocupado()
+    || (typeof tradutorTutor.compactando === 'function' && tradutorTutor.compactando() === true);
+  if (ocupado) throw Error(texto);
+}
+
+/* O `live.courses` fiel para a checagem de matéria configurada: as matérias
+   da config mais a sintética que o `switch-course` do porte aceita. */
+async function cursosConhecidosNavegacao() {
+  const dados = await metodosConfig.construirDadosIniciais().catch(() => null);
+  const cursos = (Array.isArray(dados?.courses) ? dados.courses : []).filter((/** @type {any} */ curso) => curso?.id && curso.kind !== 'free');
+  if (!cursos.some((/** @type {any} */ curso) => curso.id === 'curso-b1')) cursos.push({id: 'curso-b1', name: 'Estudo (B.1)', path: ''});
+  return cursos.map((/** @type {any} */ curso) => ({id: String(curso.id), name: String(curso.name || curso.id), path: String(curso.path || '')}));
+}
+
+/* Fiel `session-library-host.cjs:69-75`: abrir conversa Livre promovida leva à
+   matéria de destino (validações antes de qualquer troca). */
+const abrirPromovidaLivre = criarAberturaPromovida({
+  cursos: cursosConhecidosNavegacao,
+  afirmarRepouso: afirmarRepousoTutor,
+  trocarCurso: (/** @type {string} */ id) => trocarCursoLivre(id),
+  idioma: idiomaUiNavegacao,
+});
 {
   const newSessionAntes19 = deskReal.newSession;
   const openSessionAntes19 = deskReal.openSession;
@@ -5988,15 +6079,21 @@ novoCaminhoTutorApoio = deskReal.newSession;
     const registroToken = livreSessoes.registrarPorToken(arquivo);
     if (!registroToken) throw new Error('Conversa não encontrada.');
     if (registroToken.promotion?.status === 'promoted') {
-      throw new Error('Esta sessão livre virou uma matéria que não está neste porte.');
+      /* Fiel `session-library-host.cjs:67-75`: conversa promovida não continua
+         em dois escopos — abrir leva à matéria de destino; a matéria ausente é
+         `err.session.promotedMissing` antes de qualquer troca. */
+      return abrirPromovidaLivre(registroToken);
     }
     const atual19 = livreSessoes.ativo();
     /* Com escopo legado aberto sobre a Livre, o atalho não pode devolver a
        carga sem limpar o escopo: a legada ocupa o histórico vivo, como na
-       fiel (`session-library-host.cjs:77`), e reabrir a Livre segue o caminho
+       fiel (`session-library-host.cjs:76`), e reabrir a Livre segue o caminho
        completo (persist, stopBridge, hydrateFreeRecord). */
     if (!escopoLegadoVar && atual19 && registroToken.id === atual19.id && registroToken.nativePath) return dadosMesaCorrente();
-    /* Fiel `open-session` Livre (`session-library-host.cjs:64-80`): registro
+    /* Fiel `session-library-host.cjs:77`: `assertIdle(err.idle.switchSession)`
+       depois do atalho e antes de trocar a sessão Livre. */
+    await afirmarRepousoTutor(textoAberturaEstudo(idiomaUiNavegacao(), 'err.idle.switchSession'));
+    /* Fiel `open-session` Livre (`session-library-host.cjs:78-80`): registro
        existe e não está promovido (validações acima); zera a vaga antes de
        trocar a sessão Livre. */
     invalidarConnectTutor?.('abrir conversa da aba Livre');
@@ -10018,16 +10115,50 @@ if (typeof setInterval !== 'undefined') {
   varreduraTopo.unref?.();
 }
 
+/* Ciclo do cronômetro de estudo: a decisão (evento → ação) vive em
+   `estudo-ciclo.mjs`; aqui ficam só o emissor para o `estudoB7` e os
+   ouvintes. O fiel (`desk/main.cjs:184,195,290-301,445-451`) escuta
+   hide/minimize/show/restore da janela, suspend/resume do sistema e grava
+   freeze no before-quit; o Rust emite `casca-estudo-ciclo` para os eventos
+   que o WebView não avisa e o `visibilitychange` cobre o restante. */
+const emitirCicloEstudo = (/** @type {any} */ acao) => {
+  try {
+    const metodos = obterEstudoB7().metodos;
+    const chamada = acao.tipo === 'ciclo'
+      ? metodos.studyStatsEvent({kind: acao.kind})
+      : metodos.studyStatsEvent({kind: 'activity', visible: acao.visible});
+    return Promise.resolve(chamada).catch(() => {});
+  } catch {
+    return Promise.resolve();
+  }
+};
+const cicloEstudo = criarCicloEstudo({emitir: emitirCicloEstudo});
+const avisarCicloEstudo = (/** @type {string} */ tipo) => {
+  if (typeof tipo === 'string' && tipo) cicloEstudo.evento(tipo);
+};
+function encerrarCicloEstudo() {
+  return cicloEstudo.encerrar();
+}
+escutarEventoTauri('casca-estudo-ciclo', (/** @type {any} */ carga) => {
+  const tipo = typeof carga === 'string' ? carga : (typeof carga?.kind === 'string' ? carga.kind : '');
+  avisarCicloEstudo(tipo);
+});
+escutarEventoTauri('tauri://suspended', () => { avisarCicloEstudo('suspend'); });
+escutarEventoTauri('tauri://resumed', () => { avisarCicloEstudo('resume'); });
+
 /* Batimento do cronômetro de estudo: na 1.5.3 há um único batimento no
    processo main, ativo conforme a janela principal (`main.cjs:301`;
    `study-heartbeat.mts:32-46`), e a janela lateral filha não instala timer
    (`sidechat-window-host.cjs:139-142,191-211`; `sidechat-detach.mjs:193-198`).
-   Sem ele a sessão nunca ligava sozinha e as Estatísticas ficavam em
-   "Pausado" para sempre. */
+   A decisão de bater (visível/acordada/não minimizada) e o teto de ociosidade
+   de 120 s (`main.cjs:301`) ficam no módulo; aqui só consultamos a ociosidade
+   do sistema no Rust e disparamos o tique. */
 if (!ehLateralSoltado && typeof setInterval !== 'undefined') {
   const batimentoEstudo = setInterval(() => {
-    if (typeof document === 'undefined' || document.visibilityState !== 'visible' || document.hidden) return;
-    void obterEstudoB7().metodos.studyStatsEvent({kind: 'activity', visible: true}).catch(() => {});
+    if (typeof document === 'undefined') return;
+    void Promise.resolve().then(() => invoke('casca_estudo_ocioso')).catch(() => null).then((ociosidadeMs) => {
+      cicloEstudo.tique(typeof ociosidadeMs === 'number' && Number.isFinite(ociosidadeMs) ? ociosidadeMs : undefined);
+    });
   }, 15000);
   batimentoEstudo.unref?.();
   registrarReal('studyHeartbeat', 'batimento de estudo a cada 15 s com a janela visível');
@@ -10038,12 +10169,6 @@ if (!ehLateralSoltado && typeof setInterval !== 'undefined') {
    `recordLifecycle`, que grava `meta.frozen:false`). No renderer, a janela
    visível no boot e a visibilidade da página emitem o mesmo ciclo. */
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-  let cicloEstudo = '';
-  const avisarCicloEstudo = (/** @type {string} */ kind) => {
-    if (kind === cicloEstudo) return;
-    cicloEstudo = kind;
-    void obterEstudoB7().metodos.studyStatsEvent({kind}).catch(() => {});
-  };
   const acompanharCicloEstudo = () => {
     if (document.visibilityState === 'visible' && !document.hidden) avisarCicloEstudo('show');
     document.addEventListener('visibilitychange', () => {

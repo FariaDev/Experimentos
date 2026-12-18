@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-OOfR2+ldqpSriGO0kjN5UAZi3vqdvU//RQyzunZObVI=' 'wasm-unsafe-eval' 'sha256-OOfR2+ldqpSriGO0kjN5UAZi3vqdvU//RQyzunZObVI=' 'sha256-OOfR2+ldqpSriGO0kjN5UAZi3vqdvU//RQyzunZObVI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+wUb+kYvFSsTXf04aMA4WvSk7DQSYHqOofY3hkqcP+E=' 'wasm-unsafe-eval' 'sha256-+wUb+kYvFSsTXf04aMA4WvSk7DQSYHqOofY3hkqcP+E=' 'sha256-+wUb+kYvFSsTXf04aMA4WvSk7DQSYHqOofY3hkqcP+E='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -10542,6 +10542,364 @@ function criarMetodosLivros(deps) {
 
 {criarMetodosLivros, idDoArxiv};
 
+/* Navegação que abre conversa Livre já promovida e resultado da busca de
+   estudo, fiéis a `desk/session-library-host.cjs:62-81` (openSessionWithinNav
+   no escopo Livre) e `desk/study-host.cjs:30-88` (study-search-open). Toda
+   validação vem antes de trocar matéria ou sessão; a vaga do connect
+   (`invalidarConnectTutor`) e o `escopoLegadoVar` são zerados no ponto em que
+   a fiel chama `stopBridge` — depois das validações, nunca antes. */
+
+/** Textos do catálogo fiel (`desk/src/locales/pt-BR.json` e `en.json`). */
+const TEXTOS = {
+  'pt-BR': {
+    'err.session.promotedMissing': 'Esta sessão já foi promovida para uma matéria que não está configurada.',
+    'err.idle.switchSession': 'Pare a resposta antes de trocar de sessão.',
+    'err.idle.openStudy': 'Pare a resposta antes de abrir outro estudo.',
+    'err.studyhost.courseUnset': 'A matéria deste estudo não está configurada.',
+    'err.studyhost.freeGone': 'Esta sessão Livre não está mais disponível.',
+    'err.studyhost.freePdfGone': 'O PDF saiu da biblioteca do Livre.',
+    'err.studyhost.pdfUnauthorized': 'O PDF saiu da biblioteca autorizada.',
+    'err.studyhost.sessionGone': 'A sessão não está disponível nesta matéria.',
+    'err.studyhost.sideUnreadable': 'Este chat lateral está ilegível; o arquivo foi preservado.',
+  },
+  en: {
+    'err.session.promotedMissing': 'This session was already promoted to a course that is not set up.',
+    'err.idle.switchSession': 'Stop the reply before switching session.',
+    'err.idle.openStudy': 'Stop the reply before opening another Study.',
+    'err.studyhost.courseUnset': 'This study’s course is not configured.',
+    'err.studyhost.freeGone': 'This Explore session is no longer available.',
+    'err.studyhost.freePdfGone': 'The PDF left the Explore library.',
+    'err.studyhost.pdfUnauthorized': 'The PDF left the authorized library.',
+    'err.studyhost.sessionGone': 'The session is not available in this course.',
+    'err.studyhost.sideUnreadable': 'This side chat is unreadable; the file was preserved.',
+  },
+};
+
+/**
+ * Texto do catálogo de abertura no idioma da UI.
+ * @param {unknown} idioma `'en'` ou `'pt-BR'`
+ * @param {string} chave
+ * @returns {string}
+ */
+function textoAberturaEstudo(idioma, chave) {
+  const tabela = idioma === 'en' ? TEXTOS.en : TEXTOS['pt-BR'];
+  return tabela[chave] || TEXTOS['pt-BR'][chave] || chave;
+}
+
+/**
+ * O `readSidechatTarget` fiel (`study-host.cjs:8-18`): lê o descritor do chat
+ * lateral pelo nome e devolve `{id, courseId, mainSession}`; qualquer falha
+ * ou campo ausente vira `err.studyhost.sideUnreadable`.
+ * @param {(nome: string) => Promise<unknown>} lerTexto leitura do descritor pelo nome (`sc-<uuid>.json`)
+ * @param {() => string} idioma
+ * @returns {(sessionPath: unknown) => Promise<{id: string, courseId: string, mainSession: string}>}
+ */
+function criarLeitorAlvoLateral(lerTexto, idioma) {
+  return async function lerAlvoLateral(sessionPath) {
+    try {
+      const nome = String(sessionPath || '').replace(/\\/g, '/').split('/').pop() || '';
+      const texto = nome ? await lerTexto(nome) : null;
+      if (typeof texto !== 'string' || !texto) throw new Error('sem descritor');
+      const record = JSON.parse(texto);
+      if (record && typeof record === 'object'
+        && 'id' in record && typeof record.id === 'string' && record.id
+        && 'courseId' in record && typeof record.courseId === 'string'
+        && 'mainSession' in record && typeof record.mainSession === 'string' && record.mainSession) {
+        return {id: record.id, courseId: record.courseId, mainSession: record.mainSession};
+      }
+    } catch { /* o descritor pode ter mudado desde a busca */ }
+    throw new Error(textoAberturaEstudo(typeof idioma === 'function' ? idioma() : 'pt-BR', 'err.studyhost.sideUnreadable'));
+  };
+}
+
+/**
+ * Abre uma conversa Livre promovida: acha a matéria de destino (ausente é
+ * `err.session.promotedMissing`), confere o repouso do tutor
+ * (`err.idle.switchSession`) e só então troca de matéria pelo caminho do
+ * `switch-course` (persist, zera a vaga do connect e o escopo legado,
+ * applyCourse, persist, initialData). Fiel `session-library-host.cjs:69-75`.
+ * @param {{cursos: () => Promise<Array<{id: string}>>, afirmarRepouso: (texto: string) => Promise<void>,
+ *   trocarCurso: (id: string) => Promise<any>, idioma?: () => string}} deps
+ * @returns {(registro: Record<string, any>) => Promise<any>}
+ */
+function criarAberturaPromovida(deps) {
+  const idioma = () => (typeof deps.idioma === 'function' ? deps.idioma() : 'pt-BR');
+  return async function abrirPromovida(registro) {
+    const cursoId = String(registro?.promotion?.courseId || '');
+    const promovida = (await deps.cursos()).find((curso) => curso?.id === cursoId);
+    if (!promovida) throw new Error(textoAberturaEstudo(idioma(), 'err.session.promotedMissing'));
+    await deps.afirmarRepouso(textoAberturaEstudo(idioma(), 'err.idle.switchSession'));
+    return deps.trocarCurso(promovida.id);
+  };
+}
+
+/**
+ * O handler `study-search-open` fiel (`study-host.cjs:30-88`): resolve o
+ * destino (o chamador já resolveu), valida TUDO antes de mexer na matéria,
+ * troca de matéria pelo caminho do `switch-course` (persist, zera a vaga do
+ * connect e o escopo legado, applyCourse), abre a conversa (Livre ou da
+ * matéria) e devolve `{destination, data, sidechat?}`.
+ * @param {Record<string, any>} deps fiação do shim (ver `obterEstudoB7` no shim-boot)
+ * @returns {(destination: Record<string, any>) => Promise<{destination: Record<string, any>, data: any, sidechat?: any}>}
+ */
+function criarAberturaResultadoBusca(deps) {
+  const idioma = () => (typeof deps.idioma === 'function' ? deps.idioma() : 'pt-BR');
+  const t = (/** @type {string} */ chave) => textoAberturaEstudo(idioma(), chave);
+  return async function abrirResultado(destination) {
+    const idLivre = deps.idLivre;
+    let targetId = typeof destination.courseId === 'string' ? destination.courseId : '';
+    /** @type {Record<string, any> | null} */
+    let freeRecord = null;
+    /** @type {{id: string, courseId: string, mainSession: string} | null} */
+    let sideRecord = null;
+    if (destination.kind === 'free') {
+      freeRecord = deps.buscarRegistroLivre(destination.sessionId) || null;
+      if (!freeRecord) throw new Error(t('err.studyhost.freeGone'));
+    }
+    if (typeof destination.scope === 'string' && destination.scope.startsWith('free:')) {
+      freeRecord = deps.buscarRegistroLivre(destination.scope.slice(5)) || null;
+      if (!freeRecord) throw new Error(t('err.studyhost.freeGone'));
+    }
+    if (destination.scope === idLivre && destination.path && ['pdf', 'material'].includes(destination.kind)) {
+      freeRecord = deps.registrosLivres().find((/** @type {any} */ record) => (record.materials || []).some((/** @type {any} */ material) => material.path === destination.path)) || null;
+      if (!freeRecord) throw new Error(t('err.studyhost.freePdfGone'));
+    }
+    if (destination.kind === 'conversation') {
+      freeRecord = deps.registroLivrePorToken(destination.sessionPath) || null;
+      const known = (await deps.conversasAutorizadas()).find((/** @type {any} */ row) => row.session === destination.sessionPath);
+      if (known) targetId = known.courseId;
+    }
+    if (destination.kind === 'note' && !targetId && !freeRecord) targetId = typeof destination.scope === 'string' ? destination.scope : '';
+    /* Escopo Livre do porte: as anotações da aba Livre moram na chave
+       `mesa-free` (o `free:<sessão>` fiel não existe aqui); a sessão dona do
+       PDF é a que tem o material na biblioteca. */
+    if (destination.kind === 'note' && destination.scope === idLivre && destination.path && !freeRecord) {
+      freeRecord = deps.registrosLivres().find((/** @type {any} */ record) => (record.materials || []).some((/** @type {any} */ material) => material.path === destination.path)) || null;
+    }
+    if (destination.kind === 'sidechat') {
+      sideRecord = await deps.lerAlvoLateral(destination.sessionPath);
+      targetId = sideRecord.courseId;
+      freeRecord = deps.registroLivrePorToken(sideRecord.mainSession) || null;
+    }
+    if (freeRecord) targetId = idLivre;
+    if (destination.scope === idLivre) targetId = idLivre;
+    const cursos = await deps.cursos();
+    if (targetId && targetId !== idLivre && !cursos.some((/** @type {any} */ curso) => curso?.id === targetId)) {
+      throw new Error(t('err.studyhost.courseUnset'));
+    }
+    /* Todas as validações acontecem antes de mudar a matéria do host. Uma
+       referência que sumiu não deve deixar renderer e host em matérias
+       distintas (`study-host.cjs:63-64`). */
+    const targetCourse = cursos.find((/** @type {any} */ curso) => curso?.id === targetId);
+    const cursoAtualId = deps.cursoAtualId();
+    const targetSaved = targetId === cursoAtualId ? {pdfs: deps.pdfsAtuais()} : deps.estadoCursoSalvo(targetId);
+    /** @type {Set<string>} */
+    const targetPaths = new Set();
+    if (targetId === idLivre) {
+      for (const item of freeRecord?.materials || []) if (item?.path) targetPaths.add(item.path);
+    } else {
+      const biblioteca = targetCourse?.path ? await deps.bibliotecaDoCurso(targetCourse.path) : null;
+      for (const item of biblioteca?.library || []) if (item?.path) targetPaths.add(item.path);
+      for (const item of Array.isArray(targetSaved?.pdfs) ? targetSaved.pdfs : []) {
+        if (item?.path && await deps.arquivoExiste(item.path)) targetPaths.add(item.path);
+      }
+    }
+    if (['pdf', 'material'].includes(destination.kind)
+      && (!destination.path || !targetPaths.has(destination.path) || !(await deps.arquivoExiste(destination.path)))) {
+      throw new Error(t('err.studyhost.pdfUnauthorized'));
+    }
+    if (destination.kind === 'note' || destination.kind === 'review') {
+      if (destination.path && (!targetPaths.has(destination.path) || !(await deps.arquivoExiste(destination.path)))) destination.unavailable = true;
+    }
+    if (!freeRecord && (destination.kind === 'conversation' || sideRecord)) {
+      const file = sideRecord?.mainSession || destination.sessionPath;
+      const autorizadas = await deps.conversasAutorizadas();
+      if (!autorizadas.some((/** @type {any} */ row) => row.courseId === targetId && row.session === file)) {
+        throw new Error(t('err.studyhost.sessionGone'));
+      }
+    }
+    /* Só agora a matéria muda: `persist(); stopBridge(...); applyCourse(targetId)`
+       (`study-host.cjs:79`), que no porte é o caminho do `switch-course`. */
+    if (targetId && targetId !== cursoAtualId) await deps.trocarCurso(targetId);
+    if (freeRecord) {
+      const token = freeRecord.nativePath || `free-session:${freeRecord.id}`;
+      await deps.abrirSessao(token);
+    } else if (destination.kind === 'conversation' || sideRecord) {
+      const file = sideRecord?.mainSession || destination.sessionPath;
+      const sessoes = await deps.sessoesDoCurso(targetId);
+      if (!sessoes.some((/** @type {any} */ sessao) => sessao?.path === file)) throw new Error(t('err.studyhost.sessionGone'));
+      await deps.abrirSessao(file);
+    }
+    const data = await deps.dadosIniciais();
+    return {destination, data, ...(sideRecord ? {sidechat: await deps.lerLateral({id: sideRecord.id})} : {})};
+  };
+}
+
+/* Decisão do ciclo da janela e do sistema para o cronômetro de estudo.
+   Espelha o host da 1.5.3: `win.on('hide'|'minimize')` e `win.on('show'|
+   'restore')` -> `studyServices.lifecycle('hide'|'show')`
+   (`desk/main.cjs:184,195`); `powerMonitor` `suspend`/`resume` ->
+   `lifecycle('suspend'|'resume')` e `systemAwake` (`desk/main.cjs:290-294`);
+   `before-quit` -> `lifecycle('freeze')` (`desk/main.cjs:445-451`); batimento
+   de 15 s só com a janela à vista/descansada e `visible` falso com ociosidade
+   >= 120 s (`desk/main.cjs:301`; `desk/src/study-heartbeat.mts:32-46`;
+   `desk/src/study-data/services.cjs:157-158`).
+
+   A decisão é pura (`decidirCicloEstudo`): recebe o estado e um evento e
+   devolve o estado novo e as ações (`{tipo:'ciclo', kind}` ou
+   `{tipo:'atividade', visible}`). `criarCicloEstudo` só liga o emissor e o
+   relógio injetados; evento repetido (ou o mesmo gesto chegando pelo Rust e
+   pelo `visibilitychange`) não gera uma segunda ação. */
+
+/** Teto de ociosidade do batimento: `getSystemIdleTime() < 120` (`main.cjs:301`). */
+const TETO_OCIOSIDADE_MS = 120000;
+
+/** Estado inicial: janela ainda não mostrada; sistema acordado; sem encerrar. */
+function estadoInicialCicloEstudo() {
+  return {
+    janelaVisivel: false,
+    minimizada: false,
+    sistemaAcordado: true,
+    encerrando: false,
+  };
+}
+
+/**
+ * Evento -> ação, sem efeito colateral.
+ * Eventos: `show`, `restore`, `hide`, `minimize`, `suspend`, `resume`,
+ * `freeze` e `tique` (`ociosidadeMs`).
+ * @param {ReturnType<typeof estadoInicialCicloEstudo>} estado
+ * @param {{tipo?: string, ociosidadeMs?: number}} evento
+ * @returns {{estado: ReturnType<typeof estadoInicialCicloEstudo>, acoes: Array<{tipo: string, kind?: string, visible?: boolean}>}}
+ */
+function decidirCicloEstudo(estado, evento = {}) {
+  const atual = {...estadoInicialCicloEstudo(), ...estado};
+  /** @type {Array<{tipo: string, kind?: string, visible?: boolean}>} */
+  const acoes = [];
+  const tipo = typeof evento?.tipo === 'string' ? evento.tipo : '';
+  /* `freeze` do before-quit é terminal (`main.cjs:445-451`): a 1.5.3 para o
+     batimento com `quitting` e não volta a gravar ciclo depois. */
+  if (atual.encerrando) return {estado: atual, acoes};
+  switch (tipo) {
+    case 'show':
+      /* `win.on('show')` (`main.cjs:195`): só mostra o que não está minimizado. */
+      if (!atual.minimizada && !atual.janelaVisivel) {
+        atual.janelaVisivel = true;
+        acoes.push({tipo: 'ciclo', kind: 'show'});
+      }
+      break;
+    case 'restore':
+      /* `win.on('restore')` (`main.cjs:195`): desminimiza mesmo se o WebView
+         ainda reporta a página escondida. */
+      atual.minimizada = false;
+      if (!atual.janelaVisivel) {
+        atual.janelaVisivel = true;
+        acoes.push({tipo: 'ciclo', kind: 'show'});
+      }
+      break;
+    case 'hide':
+      /* `win.on('hide')` (`main.cjs:184`). */
+      if (atual.janelaVisivel) {
+        atual.janelaVisivel = false;
+        acoes.push({tipo: 'ciclo', kind: 'hide'});
+      }
+      break;
+    case 'minimize':
+      /* `win.on('minimize')` (`main.cjs:184`). */
+      atual.minimizada = true;
+      if (atual.janelaVisivel) {
+        atual.janelaVisivel = false;
+        acoes.push({tipo: 'ciclo', kind: 'hide'});
+      }
+      break;
+    case 'suspend':
+      /* `powerMonitor.on('suspend')` (`main.cjs:292`). */
+      if (atual.sistemaAcordado) {
+        atual.sistemaAcordado = false;
+        acoes.push({tipo: 'ciclo', kind: 'suspend'});
+      }
+      break;
+    case 'resume':
+      /* `powerMonitor.on('resume')` (`main.cjs:293`). */
+      if (!atual.sistemaAcordado) {
+        atual.sistemaAcordado = true;
+        acoes.push({tipo: 'ciclo', kind: 'resume'});
+      }
+      break;
+    case 'freeze':
+      atual.encerrando = true;
+      acoes.push({tipo: 'ciclo', kind: 'freeze'});
+      break;
+    case 'tique': {
+      /* `createStudyHeartbeat.active` (`main.cjs:301`): escondida/minimizada
+         ou dormindo, `beat` nem é chamado. Com a janela à vista e acordada,
+         `beat` recebe `visible = ociosidade < 120 s` (`main.cjs:301`). */
+      const ativa = atual.sistemaAcordado && atual.janelaVisivel && !atual.minimizada;
+      if (!ativa) break;
+      const ociosidade = evento.ociosidadeMs;
+      const visivel = typeof ociosidade === 'number' && Number.isFinite(ociosidade)
+        ? ociosidade < TETO_OCIOSIDADE_MS
+        : true;
+      acoes.push({tipo: 'atividade', visible: visivel});
+      break;
+    }
+    default:
+      break;
+  }
+  return {estado: atual, acoes};
+}
+
+/**
+ * Controlador com emissor e relógio injetados.
+ * @param {{emitir?: (acao: any, contexto: {agora: number, evento: any}) => any, agora?: () => number}} opcoes
+ */
+function criarCicloEstudo({emitir = () => {}, agora = () => Date.now()} = {}) {
+  let estado = estadoInicialCicloEstudo();
+  /** @type {Promise<void> | null} */
+  let promessaFreeze = null;
+
+  const despachar = (evento) => {
+    const decisao = decidirCicloEstudo(estado, evento);
+    estado = decisao.estado;
+    const saidas = [];
+    for (const acao of decisao.acoes) {
+      let saida;
+      try {
+        saida = emitir(acao, {agora: agora(), evento});
+      } catch {
+        saida = undefined;
+      }
+      saidas.push(saida);
+      if (acao.tipo === 'ciclo' && acao.kind === 'freeze') {
+        promessaFreeze = Promise.resolve(saida).catch(() => {});
+      }
+    }
+    return saidas;
+  };
+
+  return {
+    evento(eventoOuTipo, dados = {}) {
+      const evento = typeof eventoOuTipo === 'string'
+        ? {...dados, tipo: eventoOuTipo}
+        : {...(eventoOuTipo || {})};
+      return despachar(evento);
+    },
+    tique(ociosidadeMs) {
+      return despachar({tipo: 'tique', ociosidadeMs});
+    },
+    /* Chamado também pelo `casca-save-flush` (before-quit): idempotente e
+       devolve a promessa da gravação do freeze para o fechamento esperar
+       dentro do teto que já existe. */
+    encerrar() {
+      despachar({tipo: 'freeze'});
+      return promessaFreeze || Promise.resolve();
+    },
+    estado() {
+      return {...estado};
+    },
+  };
+}
+
 /* Estudo da casca (Etapa B.7): anotações do leitor (a tinta), Caderno de
    revisão + agenda, busca, estatísticas, rodada sem dicas e notas do curso —
    hosts reais sobre dados isolados, fiéis aos arquivos da 1.5.3
@@ -10590,9 +10948,12 @@ const sha1Hex = (texto) => {
 
 const NIL = {$: 'Nil'};
 const ehObjetoB7 = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+/* `wholeNat` fiel (`desk/src/bend-nat.mjs:50`): trunca e satura em 0..2^48-1.
+   Zerar a fração fazia o batimento em instante real (com ms) não contar. */
+const NAT_MAX = 2 ** 48 - 1;
 const wholeNat = (v) => {
-  const n = typeof v === 'bigint' ? v : Number(v);
-  return Number.isSafeInteger(n) && n >= 0 ? n : 0;
+  const n = Math.trunc(Number(v));
+  return Number.isFinite(n) ? Math.min(NAT_MAX, Math.max(0, n)) : 0;
 };
 const coreList = (items) => items.reduceRight((tail, head) => ({$: 'Con', head, tail}), NIL);
 const coreArray = (node) => {
@@ -10709,6 +11070,18 @@ function criarMetodosEstudo(deps) {
   const searchCore = nucleos.studysearch;
   const noHintsCore = nucleos.rodadasemdicas;
   const undoStore = criarUndoStore(nucleos.undoview);
+  /* Idioma da UI para os textos de catálogo da abertura. */
+  const idiomaUi = () => (typeof deps.idiomaUi === 'function' ? deps.idiomaUi() : 'pt-BR');
+  /* O handler `study-search-open` fiel (`study-host.cjs:30-88`) sobre a
+     fiação do host (`deps.abrirDestino`, montada no shim-boot); sem a fiação
+     (harness de unidade do estudo) vale o caminho mínimo de só devolver os
+     dados da matéria corrente. */
+  const abrirResultadoBusca = deps.abrirDestino && typeof deps.abrirDestino === 'object'
+    ? criarAberturaResultadoBusca({
+      ...deps.abrirDestino,
+      dadosIniciais: async () => (typeof deps.dadosIniciais === 'function' ? await deps.dadosIniciais() : null),
+    })
+    : null;
   /* Escopo capturado na leitura (achado 10/P2): espelha o `noteScope`
      do study-host fiel — salvar/desfazer fora do (curso, sessão) lidos
      recusa em vez de gravar na matéria nova em silêncio. Antes da
@@ -11591,6 +11964,38 @@ function criarMetodosEstudo(deps) {
     return `${inicio > 0 ? '…' : ''}${texto.slice(inicio, alvo).replace(/\s+/g, ' ').trim()}${alvo < texto.length ? '…' : ''}`;
   };
 
+  /* O envelope de contexto do chat lateral é digest do principal: fica FORA
+     do índice para o mesmo texto não aparecer duas vezes
+     (`stripContextEnvelope` fiel, search-sources.cjs:79-84). */
+  const FIM_CONTEXTO_LATERAL = '\n[Fim do contexto do chat lateral]\n\n';
+  const semEnvelopeLateral = (corpo) => {
+    if (!corpo.startsWith('[Contexto do chat lateral]')) return corpo;
+    const at = corpo.indexOf(FIM_CONTEXTO_LATERAL);
+    return at === -1 ? corpo : corpo.slice(at + FIM_CONTEXTO_LATERAL.length);
+  };
+
+  /* `docsFromMessages` fiel (search-sources.cjs:48-72): só fala user/assistant
+     com parte de texto; o envelope do lateral sai da fala do usuário. */
+  function docsDeMensagens(mensagens) {
+    const docs = [];
+    for (const mensagem of Array.isArray(mensagens) ? mensagens : []) {
+      if (!ehObjetoB7(mensagem)) continue;
+      const role = mensagem.role === 'user' ? 'user' : mensagem.role === 'assistant' ? 'assistant' : '';
+      if (!role) continue;
+      let corpo = '';
+      if (typeof mensagem.content === 'string') corpo = mensagem.content;
+      else if (Array.isArray(mensagem.content)) {
+        for (const parte of mensagem.content) {
+          if (ehObjetoB7(parte) && parte.type === 'text' && typeof parte.text === 'string') corpo += (corpo ? '\n' : '') + parte.text;
+        }
+      }
+      if (!corpo.trim()) continue;
+      if (role === 'user') corpo = semEnvelopeLateral(corpo);
+      docs.push({i: docs.length, role, text: corpo.slice(0, 4000), when: Number(mensagem.timestamp) || 0});
+    }
+    return docs;
+  }
+
   async function corpusBusca() {
     const curso = deps.cursoAtual?.() || {};
     const docs = [];
@@ -11624,8 +12029,40 @@ function criarMetodosEstudo(deps) {
         prefixo: 'nt', source: 'nota', kind: 'note', courseId: curso.id || '', courseName: curso.name || '',
         title: item.quote || item.note, text: `${item.quote}\n${item.note}`, page: item.ref.page,
         when: item.updatedAt || item.createdAt || 0, fileName: item.ref.name, openable: true,
-        ref: {name: item.ref.name, page: item.ref.page, path: item.ref.path, quote: item.quote, note: item.note, noteKind: item.kind, id: item.id},
+        ref: {name: item.ref.name, page: item.ref.page, path: item.ref.path, quote: item.quote, note: item.note, noteKind: item.kind, id: item.id, scope: key},
       });
+    }
+    /* Chats laterais (`sidechatCandidates` fiel, search-sources.cjs:239-259):
+       o texto vem do descritor nativo da conversa do lateral — `messages` do
+       descritor lateral é eco parcial e não serve de fonte (#136). */
+    if (typeof deps.lerLaterais === 'function') {
+      const dirCasca = typeof deps.dirCasca === 'function' ? String(deps.dirCasca() || '').replace(/\/+$/, '') : '';
+      const prefixoLateral = dirCasca ? dirCasca + '/' : '';
+      for (const lateral of await deps.lerLaterais()) {
+        if (!lateral || typeof lateral.id !== 'string' || !lateral.id) continue;
+        let mensagens = [];
+        if (typeof lateral.nativePath === 'string' && lateral.nativePath) {
+          const nome = lateral.nativePath.replace(/\\/g, '/').split('/').pop() || '';
+          try {
+            const texto = nome ? await invoke('casca_conversa_ler', {nome}) : null;
+            const nativo = typeof texto === 'string' ? JSON.parse(texto) : null;
+            mensagens = Array.isArray(nativo?.messages) ? nativo.messages : [];
+          } catch { mensagens = []; }
+        } else if (lateral.engine === 'pi') {
+          mensagens = Array.isArray(lateral.messages) ? lateral.messages : [];
+        }
+        for (const doc of docsDeMensagens(mensagens)) {
+          docs.push({
+            prefixo: 'sc', source: 'lateral', kind: 'sidechat', courseId: lateral.courseId || '', courseName: '',
+            title: '', text: doc.text, page: 0, when: doc.when, fileName: '', openable: true, role: doc.role,
+            ref: {
+              sidechat: true, id: lateral.id, messageIndex: doc.i, title: '',
+              sessionPath: prefixoLateral + 'sidechats/' + lateral.id + '.json',
+              courseId: lateral.courseId || '',
+            },
+          });
+        }
+      }
     }
     /* Itens do Caderno de revisão. */
     for (const item of await lerItensReview(curso.id)) {
@@ -11676,10 +12113,10 @@ function criarMetodosEstudo(deps) {
       const rank = searchCore.best(atTitulo >= 0, atTexto === 0, wordHit);
       hits.push({
         id: `${doc.prefixo}:${sha1Hex(`${doc.ref?.id || doc.title}\u0000${doc.page}\u0000${doc.text.slice(0, 120)}`).slice(0, 32)}`,
-        source: doc.source, sourceLabel: doc.source === 'nota' ? 'Anotação' : doc.source === 'caderno' ? 'Caderno de revisão' : 'Material',
+        source: doc.source, sourceLabel: doc.source === 'nota' ? 'Anotação' : doc.source === 'caderno' ? 'Caderno de revisão' : doc.source === 'lateral' ? 'Chat lateral' : 'Material',
         kind: doc.kind, title: doc.title, topic: '', favorite: false, chatId: '',
         openable: doc.openable, courseId: doc.courseId, courseName: doc.courseName,
-        role: '', page: doc.page || 0, fileName: doc.fileName || '', path: '',
+        role: doc.role || '', page: doc.page || 0, fileName: doc.fileName || '', path: '',
         when: doc.when || 0, snippet: snippetDe(atTexto >= 0 ? doc.text : doc.title, at, at + query.length),
         rank: {RankTitle: 'titulo', RankStart: 'inicio', RankWord: 'palavra', RankAny: 'qualquer'}[rank?.$] || 'qualquer', count,
         _peso: Number(searchCore.rankWeight(rank)),
@@ -11701,19 +12138,31 @@ function criarMetodosEstudo(deps) {
   async function studySearchCatalog() {
     const curso = deps.cursoAtual?.() || {};
     return {
-      sources: FONTES_BUSCA.map((key) => ({key, label: key === 'nota' ? 'Anotação' : key === 'caderno' ? 'Caderno de revisão' : key === 'material' ? 'Material' : key === 'pdf' ? 'PDF' : key})),
+      sources: FONTES_BUSCA.map((key) => ({key, label: key === 'nota' ? 'Anotação' : key === 'caderno' ? 'Caderno de revisão' : key === 'material' ? 'Material' : key === 'pdf' ? 'PDF' : key === 'lateral' ? 'Chat lateral' : key})),
       courses: curso.id ? [{id: curso.id, name: curso.name || ''}] : [],
     };
   }
 
   async function studySearchOpen(id) {
-    /* O preload da 1.5.3 expõe `studySearchOpen({id, destino?})`: resolve o
-       destino e devolve os dados da conversa de destino (conversa/caderno).
-       O `withHostNav` fiel (`study-host.cjs:30`) envolve o handler inteiro. */
+    /* Fiel `study-search-open` (`study-host.cjs:30-88`): `withHostNav` envolve
+       o handler inteiro; resolve, confere o repouso do tutor e valida o
+       destino inteiro antes de trocar matéria/sessão. O preload aceita
+       `{id, destino?}` (o `destino` é o formato antigo do renderer). */
     return comNavegacao(async () => {
       const destino = id?.destino || id;
       const resolvido = await studySearchResolve({id: destino?.id || String(id?.id || '')});
       if (resolvido.ok === false) throw new Error(resolvido.error);
+      if (abrirResultadoBusca) {
+        if (resolvido.kind === 'curso' && typeof deps.cadernoOculto === 'function' && deps.cadernoOculto()) {
+          throw new Error(MSG.searchNotebookHidden[idiomaUi() === 'en' ? 'en' : 'pt-BR']);
+        }
+        if (typeof deps.afirmarRepouso === 'function') await deps.afirmarRepouso(textoAberturaEstudo(idiomaUi(), 'err.idle.openStudy'));
+        const aberto = await abrirResultadoBusca(resolvido);
+        if (resolvido.kind === 'curso') deps.abrirNotaDoCaderno?.(resolvido);
+        return aberto;
+      }
+      /* Harness de unidade sem a fiação do host: devolve os dados da matéria
+         corrente e abre a nota do Caderno, como o porte fazia. */
       const dados = await deps.dadosIniciais?.(resolvido);
       if (resolvido.kind === 'curso') {
         if (dados?.config?.desk?.notebookTab === false) {
@@ -11730,13 +12179,16 @@ function criarMetodosEstudo(deps) {
     const id = typeof payload.id === 'string' ? payload.id : '';
     if (refsBusca.has(id)) {
       const ref = refsBusca.get(id);
+      if (ref.sidechat === true) {
+        return {ok: true, kind: 'sidechat', sessionPath: ref.sessionPath, courseId: ref.courseId, messageIndex: ref.messageIndex, title: ref.title || ''};
+      }
       if (ref.rel) {
         const lida = await courseNotesRead(ref).catch(() => null);
         if (!lida) return {ok: false, error: MSG.searchNoteMissing};
         return {ok: true, kind: 'curso', courseId: ref.courseId, rel: lida.rel, title: lida.title, page: 0, name: lida.title};
       }
       if (ref.id && ref.quote !== undefined && ref.question === undefined) {
-        return {ok: true, kind: 'note', id: ref.id, page: ref.page, name: ref.name, path: ref.path, quote: ref.quote, note: ref.note, noteKind: ref.noteKind};
+        return {ok: true, kind: 'note', id: ref.id, scope: ref.scope, page: ref.page, name: ref.name, path: ref.path, quote: ref.quote, note: ref.note, noteKind: ref.noteKind};
       }
       if (ref.question !== undefined) {
         return {ok: true, kind: 'review', courseId: ref.courseId, page: ref.page, name: ref.name, path: ref.path, question: ref.question};
@@ -12274,10 +12726,18 @@ function criarMetodosEstudo(deps) {
     const at = agora();
     const dia = diaLocalDe(at);
     const ultimo = store.meta.beats[cid] || 0;
-    const delta = timer.running && ultimo
-      ? Math.min(Math.max(0, Math.floor((at - ultimo) / 1000)), 300) : 0;
-    if (timer.running) store.meta.beats[cid] = at;
+    /* `recordActivity` fiel (`statistics.cjs:364-384`): quem decide os
+       segundos é o núcleo (`activeSeconds`): zero com a janela fora da vista
+       ou ociosa, com a loja congelada ou com mais de 90 s (`maxGap`) desde o
+       último batimento. O primeiro batimento de outra abertura só firma a
+       régua. */
+    const visivel = typeof payload.visible === 'boolean' ? payload.visible : true;
     const bootado = !!store.meta.boot?.id && store.meta.boot.id !== BOOT_ESTUDO.id;
+    const congelada = bootado ? false : store.meta.frozen === true;
+    const delta = !bootado && timer.running && ultimo > 0
+      ? Number(statsCore.activeSeconds(wholeNat(ultimo / 1000), wholeNat(at / 1000), true, congelada, visivel))
+      : 0;
+    if (timer.running) store.meta.beats[cid] = at;
     if (bootado) store.meta.frozen = false;
     if (store.meta.boot?.id !== BOOT_ESTUDO.id) store.meta.boot = {...BOOT_ESTUDO};
     if (delta > 0) {
@@ -33180,6 +33640,8 @@ const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, arg
    sobre.rs) — antes, o stub mudo `async () => ({})` deixou o painel vazio. */
 /* B.11 N36: o Alt que alterna a barra do menu fora do macOS (o shim só
    escuta o keydown; quem decide/aplica é o Rust, casca_menu_alternar). */
+/* Abertura fiel de conversa Livre promovida (`session-library-host.cjs:62-81`)
+   e de resultado da busca de estudo (`study-host.cjs:30-88`). */
 
 const parametros = new URLSearchParams(location.search);
 /* R5 (idioma virgem): sem idioma salvo, a fiel resolve do locale do sistema
@@ -34327,7 +34789,10 @@ const passividadeLateral = criarPassividade({
       avisoDesligado: estadoEmMemoria.passivityNotice === false || estadoEmMemoria.desk?.passivityNotice === false,
       contextoDesligado: configCasca?.desk?.studyContext === false,
       titulo: estudo.title, xopp: estudo.xopp,
-      cursoId: 'curso-b1', sessao: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
+      /* Fiel `createPassivityFacts` (`passivity-host.cjs:20-21`): a matéria é a
+         corrente viva (`live.courseId`), e na Livre não há fato nenhum. */
+      cursoId: cursoAtualB7().id === ID_LIVRE ? '' : cursoAtualB7().id,
+      sessao: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
       dispensacoes: estadoEmMemoria.passivityDismissals,
     };
   },
@@ -34412,17 +34877,26 @@ lateral = criarLateral({
   invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado,
   dirCasca: () => String(configCasca?.dir || ''),
   agora: () => relogioProvaMs ?? Date.now(),
+  /* Fiel `sidechat-host.cjs:89`: o lateral lê a matéria corrente viva
+     (`live.courseId`), na Livre inclusive — `cursoAtualB7().id` é a mesma
+     fonte viva dos vizinhos (cursoDoPrompt, estudo). O ramo legado segue
+     com o escopo congelado do leitor legado. */
   sessaoPrincipal: () => (escopoLegadoVar
     ? {id: escopoLegadoVar.token, path: escopoLegadoVar.token, courseId: escopoLegadoVar.courseId}
     : {id: String(sessaoAtualVar.nativeSessionId || sessaoAtualVar.id),
-      path: String(sessaoAtualVar.path || DESCRITOR_TUTOR), courseId: 'curso-b1'}),
+      path: String(sessaoAtualVar.path || DESCRITOR_TUTOR), courseId: String(cursoAtualB7().id || '')}),
   lerLateralLegado: () => (leitorLegado
     ? leitorLegado.listarLateral()
     : Promise.resolve({mapping: {}, descriptors: {}})),
   historicoPrincipal: historicoDoDescritorPrincipal,
   estudoAtual: estudoDoDom,
   estudoDesligado: () => configCasca?.desk?.studyContext === false,
-  nomeCurso: () => String(estadoEmMemoria.courseName || 'Estudo (B.1)'),
+  /* Fiel `sidechatSnapshot` (`sidechat-host.cjs:56`): vazio na Livre; fora
+     dela, o nome da matéria corrente (ou o id, se não houver nome). */
+  nomeCurso: () => {
+    const curso = cursoAtualB7();
+    return curso.id === ID_LIVRE ? '' : String(curso.name || curso.id || '');
+  },
   /* A fiel valida as refs contra a biblioteca aberta (os PDFs que a mesa
      tem abertos); no porte essa lista é o `pdfs` do estado que o renderer
      mantém, mais os livros e o PDF de configuração da prova — e, desde o
@@ -36686,6 +37160,42 @@ function obterEstudoB7() {
       }
       return dataUrl;
     },
+    /* Livre-promovida-estudo: o handler `study-search-open` fiel
+       (`study-host.cjs:30-88`) sobre a fiação do host. As funções trocam de
+       matéria/abrem sessão pelas versões internas da navegação
+       (`abrirCursoDentroDeNavegacao`/`abrirSessaoDentroDeNavegacao`, sem
+       reentrar na guarda `comNavegacao`). */
+    idiomaUi: idiomaUiNavegacao,
+    cadernoOculto: () => metodosConfig.configGuardadaAtual()?.desk?.notebookTab === false,
+    afirmarRepouso: afirmarRepousoTutor,
+    dirCasca: () => configCasca?.dir || '',
+    /* Chats laterais da loja fiel (`sidechats/sc-*.json`) para o corpus da
+       busca (o `sidechatCandidates` fiel, `search-sources.cjs:239-259`). */
+    lerLaterais: async () => {
+      const loja = await lerLojaLateral(invoke, {dirCasca: configCasca?.dir || ''});
+      return Object.values(loja.descriptors);
+    },
+    abrirDestino: {
+      idLivre: ID_LIVRE,
+      idioma: idiomaUiNavegacao,
+      cursos: cursosConhecidosNavegacao,
+      cursoAtualId: () => String(cursoAtualB7().id || ''),
+      estadoCursoSalvo: (/** @type {string} */ id) => estadoEmMemoria.courseStates?.[id],
+      pdfsAtuais: () => estadoEmMemoria.pdfs,
+      bibliotecaDoCurso: (/** @type {string} */ pasta) => metodosConfig.bibliotecaCursoConfig(pasta),
+      arquivoExiste: async (/** @type {string} */ caminho) => (await statExecutor12(caminho)) !== null,
+      registroLivrePorToken: (/** @type {unknown} */ token) => livreSessoes.registrarPorToken(token),
+      buscarRegistroLivre: (/** @type {unknown} */ id) => livreSessoes.buscar(id),
+      registrosLivres: () => livreSessoes.listar(),
+      conversasAutorizadas: () => autorizadasBiblioteca(),
+      sessoesDoCurso: (/** @type {string} */ id) => sessoes.listaDoCurso(id),
+      trocarCurso: (/** @type {string} */ id) => (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(id),
+      abrirSessao: (/** @type {string} */ arquivo) => (abrirSessaoDentroDeNavegacao || deskReal.openSession)(arquivo),
+      /* O `readSidechatTarget` fiel (`study-host.cjs:8-18`). */
+      lerAlvoLateral: criarLeitorAlvoLateral((/** @type {string} */ nome) => invoke('casca_lateral_ler', {nome}), idiomaUiNavegacao),
+      /* O `sidechatManager.read` fiel (`study-host.cjs:87`). */
+      lerLateral: (/** @type {any} */ carga) => lateral.metodos.sidechatRead(carga),
+    },
   });
   estudoB7.registrar(registrarReal, registrarChamada, stubNomeado);
   return estudoB7;
@@ -37895,10 +38405,14 @@ async function descarregarEFechar() {
   /* `before-quit` fiel (`desk/main.cjs:450`): `activityHost.invalidate()`. */
   invalidarEscopoAtividade(false);
   registrarReal('casca-save-flush', `ouvintes=${ouvintesSaveFlush.length}`);
+  /* Fiel `before-quit` (`desk/main.cjs:445-451`): o `freeze` entra antes do
+     fechamento; a gravação dele corre junto com o flush, dentro do mesmo
+     teto de 3 s que já existia. */
+  const ciclo = encerrarCicloEstudo();
   const flush = Promise.allSettled(
     ouvintesSaveFlush.map((fn) => Promise.resolve().then(() => fn())),
   );
-  await Promise.race([flush, new Promise((resolver) => setTimeout(resolver, 3000))]);
+  await Promise.race([Promise.allSettled([flush, ciclo]), new Promise((resolver) => setTimeout(resolver, 3000))]);
   try {
     await invoke('casca_fechar_janela');
   } catch (erro) {
@@ -39030,6 +39544,40 @@ for (const nomeSessao of ['newSession', 'openSession']) {
    embrulhos acima. O `newSession` do apoio fica guardado para alocar o
    caminho nativo das conversas livres na loja do tutor fake. */
 novoCaminhoTutorApoio = deskReal.newSession;
+
+/** Idioma da UI para os textos do catálogo fiel. @returns {string} */
+function idiomaUiNavegacao() {
+  return String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
+}
+
+/* O `assertIdle` fiel (`tutor-bridge-host.cjs:95-99`): turno aberto no tutor
+   principal recusa a navegação com o texto do catálogo. A vaga do connect e
+   o escopo legado só são zerados depois, no ponto em que a fiel chama
+   `stopBridge`. */
+async function afirmarRepousoTutor(/** @type {string} */ texto) {
+  const ocupado = estadoEnviosTutor.emCurso > 0
+    || tradutorTutor.ocupado()
+    || (typeof tradutorTutor.compactando === 'function' && tradutorTutor.compactando() === true);
+  if (ocupado) throw Error(texto);
+}
+
+/* O `live.courses` fiel para a checagem de matéria configurada: as matérias
+   da config mais a sintética que o `switch-course` do porte aceita. */
+async function cursosConhecidosNavegacao() {
+  const dados = await metodosConfig.construirDadosIniciais().catch(() => null);
+  const cursos = (Array.isArray(dados?.courses) ? dados.courses : []).filter((/** @type {any} */ curso) => curso?.id && curso.kind !== 'free');
+  if (!cursos.some((/** @type {any} */ curso) => curso.id === 'curso-b1')) cursos.push({id: 'curso-b1', name: 'Estudo (B.1)', path: ''});
+  return cursos.map((/** @type {any} */ curso) => ({id: String(curso.id), name: String(curso.name || curso.id), path: String(curso.path || '')}));
+}
+
+/* Fiel `session-library-host.cjs:69-75`: abrir conversa Livre promovida leva à
+   matéria de destino (validações antes de qualquer troca). */
+const abrirPromovidaLivre = criarAberturaPromovida({
+  cursos: cursosConhecidosNavegacao,
+  afirmarRepouso: afirmarRepousoTutor,
+  trocarCurso: (/** @type {string} */ id) => trocarCursoLivre(id),
+  idioma: idiomaUiNavegacao,
+});
 {
   const newSessionAntes19 = deskReal.newSession;
   const openSessionAntes19 = deskReal.openSession;
@@ -39066,15 +39614,21 @@ novoCaminhoTutorApoio = deskReal.newSession;
     const registroToken = livreSessoes.registrarPorToken(arquivo);
     if (!registroToken) throw new Error('Conversa não encontrada.');
     if (registroToken.promotion?.status === 'promoted') {
-      throw new Error('Esta sessão livre virou uma matéria que não está neste porte.');
+      /* Fiel `session-library-host.cjs:67-75`: conversa promovida não continua
+         em dois escopos — abrir leva à matéria de destino; a matéria ausente é
+         `err.session.promotedMissing` antes de qualquer troca. */
+      return abrirPromovidaLivre(registroToken);
     }
     const atual19 = livreSessoes.ativo();
     /* Com escopo legado aberto sobre a Livre, o atalho não pode devolver a
        carga sem limpar o escopo: a legada ocupa o histórico vivo, como na
-       fiel (`session-library-host.cjs:77`), e reabrir a Livre segue o caminho
+       fiel (`session-library-host.cjs:76`), e reabrir a Livre segue o caminho
        completo (persist, stopBridge, hydrateFreeRecord). */
     if (!escopoLegadoVar && atual19 && registroToken.id === atual19.id && registroToken.nativePath) return dadosMesaCorrente();
-    /* Fiel `open-session` Livre (`session-library-host.cjs:64-80`): registro
+    /* Fiel `session-library-host.cjs:77`: `assertIdle(err.idle.switchSession)`
+       depois do atalho e antes de trocar a sessão Livre. */
+    await afirmarRepousoTutor(textoAberturaEstudo(idiomaUiNavegacao(), 'err.idle.switchSession'));
+    /* Fiel `open-session` Livre (`session-library-host.cjs:78-80`): registro
        existe e não está promovido (validações acima); zera a vaga antes de
        trocar a sessão Livre. */
     invalidarConnectTutor?.('abrir conversa da aba Livre');
@@ -43096,16 +43650,50 @@ if (typeof setInterval !== 'undefined') {
   varreduraTopo.unref?.();
 }
 
+/* Ciclo do cronômetro de estudo: a decisão (evento → ação) vive em
+   `estudo-ciclo.mjs`; aqui ficam só o emissor para o `estudoB7` e os
+   ouvintes. O fiel (`desk/main.cjs:184,195,290-301,445-451`) escuta
+   hide/minimize/show/restore da janela, suspend/resume do sistema e grava
+   freeze no before-quit; o Rust emite `casca-estudo-ciclo` para os eventos
+   que o WebView não avisa e o `visibilitychange` cobre o restante. */
+const emitirCicloEstudo = (/** @type {any} */ acao) => {
+  try {
+    const metodos = obterEstudoB7().metodos;
+    const chamada = acao.tipo === 'ciclo'
+      ? metodos.studyStatsEvent({kind: acao.kind})
+      : metodos.studyStatsEvent({kind: 'activity', visible: acao.visible});
+    return Promise.resolve(chamada).catch(() => {});
+  } catch {
+    return Promise.resolve();
+  }
+};
+const cicloEstudo = criarCicloEstudo({emitir: emitirCicloEstudo});
+const avisarCicloEstudo = (/** @type {string} */ tipo) => {
+  if (typeof tipo === 'string' && tipo) cicloEstudo.evento(tipo);
+};
+function encerrarCicloEstudo() {
+  return cicloEstudo.encerrar();
+}
+escutarEventoTauri('casca-estudo-ciclo', (/** @type {any} */ carga) => {
+  const tipo = typeof carga === 'string' ? carga : (typeof carga?.kind === 'string' ? carga.kind : '');
+  avisarCicloEstudo(tipo);
+});
+escutarEventoTauri('tauri://suspended', () => { avisarCicloEstudo('suspend'); });
+escutarEventoTauri('tauri://resumed', () => { avisarCicloEstudo('resume'); });
+
 /* Batimento do cronômetro de estudo: na 1.5.3 há um único batimento no
    processo main, ativo conforme a janela principal (`main.cjs:301`;
    `study-heartbeat.mts:32-46`), e a janela lateral filha não instala timer
    (`sidechat-window-host.cjs:139-142,191-211`; `sidechat-detach.mjs:193-198`).
-   Sem ele a sessão nunca ligava sozinha e as Estatísticas ficavam em
-   "Pausado" para sempre. */
+   A decisão de bater (visível/acordada/não minimizada) e o teto de ociosidade
+   de 120 s (`main.cjs:301`) ficam no módulo; aqui só consultamos a ociosidade
+   do sistema no Rust e disparamos o tique. */
 if (!ehLateralSoltado && typeof setInterval !== 'undefined') {
   const batimentoEstudo = setInterval(() => {
-    if (typeof document === 'undefined' || document.visibilityState !== 'visible' || document.hidden) return;
-    void obterEstudoB7().metodos.studyStatsEvent({kind: 'activity', visible: true}).catch(() => {});
+    if (typeof document === 'undefined') return;
+    void Promise.resolve().then(() => invoke('casca_estudo_ocioso')).catch(() => null).then((ociosidadeMs) => {
+      cicloEstudo.tique(typeof ociosidadeMs === 'number' && Number.isFinite(ociosidadeMs) ? ociosidadeMs : undefined);
+    });
   }, 15000);
   batimentoEstudo.unref?.();
   registrarReal('studyHeartbeat', 'batimento de estudo a cada 15 s com a janela visível');
@@ -43116,12 +43704,6 @@ if (!ehLateralSoltado && typeof setInterval !== 'undefined') {
    `recordLifecycle`, que grava `meta.frozen:false`). No renderer, a janela
    visível no boot e a visibilidade da página emitem o mesmo ciclo. */
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-  let cicloEstudo = '';
-  const avisarCicloEstudo = (/** @type {string} */ kind) => {
-    if (kind === cicloEstudo) return;
-    cicloEstudo = kind;
-    void obterEstudoB7().metodos.studyStatsEvent({kind}).catch(() => {});
-  };
   const acompanharCicloEstudo = () => {
     if (document.visibilityState === 'visible' && !document.hidden) avisarCicloEstudo('show');
     document.addEventListener('visibilitychange', () => {
