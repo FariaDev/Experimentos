@@ -302,6 +302,17 @@ fn tem_marcador_chave(dir: &str) -> bool {
     caminho_marcador(dir).exists()
 }
 
+/// Completa o marcador numa leitura boa de chave guardada antes do marcador
+/// existir (ou com ele apagado à mão): a chave está salva, então o arquivo
+/// vazio nasce agora (`opencode-key-store.cjs:86,177-178`, `stillSaved =
+/// has()`). Não manda linha ao `desk.log`; falha só sai no diagnóstico de
+/// `SUMMA_NATIVO_DEBUG=1` (`marcar_chave_salva`).
+fn marcar_chave_lida(dir: &str) {
+    if !tem_marcador_chave(dir) {
+        marcar_chave_salva(dir);
+    }
+}
+
 /// Grava a chave e só então cria o marcador (`opencode-key-store.cjs:105-113`):
 /// falha ao marcar não desfaz a chave salva; falha ao gravar não marca.
 fn guardar_chave_com(
@@ -374,7 +385,10 @@ fn chave_para_serve_com(
         return Ok(None);
     }
     match ler(dir) {
-        Ok(Some(chave)) if !chave.is_empty() => Ok(Some(chave)),
+        Ok(Some(chave)) if !chave.is_empty() => {
+            marcar_chave_lida(dir);
+            Ok(Some(chave))
+        }
         Ok(_) | Err(_) => {
             crate::desklog::anexar_entrada(
                 dir,
@@ -525,7 +539,10 @@ fn testar_chave_guardada_com(
         return Ok(None);
     }
     match ler(dir) {
-        Ok(Some(chave)) if !chave.is_empty() => Ok(Some(chave)),
+        Ok(Some(chave)) if !chave.is_empty() => {
+            marcar_chave_lida(dir);
+            Ok(Some(chave))
+        }
         Ok(_) | Err(_) => {
             crate::desklog::anexar_entrada(
                 dir,
@@ -1164,6 +1181,131 @@ mod testes_cofre {
         assert_eq!(shape.masked, "••••");
     }
 
+    #[test]
+    fn leitura_boa_sem_marcador_cria_marcador_vazio_sem_linha() {
+        let chave = "sk-sintetica-0123456789abcdef";
+        for no_serve in [true, false] {
+            let pasta = tempfile::tempdir().unwrap();
+            let dir = pasta.path().to_string_lossy().into_owned();
+            completar_desk_log_do_teste();
+            assert!(!tem_marcador_chave(&dir), "começa sem marcador");
+            let lida = if no_serve {
+                chave_para_serve_com(&dir, |_| Ok(status_falso(true, true)), |_| Ok(Some(chave.to_string())))
+            } else {
+                testar_chave_guardada_com(&dir, |_| Ok(status_falso(true, true)), |_| Ok(Some(chave.to_string())))
+            };
+            assert_eq!(lida.unwrap().as_deref(), Some(chave));
+            assert!(tem_marcador_chave(&dir), "leitura boa sem marcador cria o marcador (serve={no_serve})");
+            assert_eq!(
+                std::fs::metadata(caminho_marcador(&dir)).unwrap().len(),
+                0,
+                "marcador com 0 byte (serve={no_serve})"
+            );
+            assert!(
+                std::fs::read(caminho_marcador(&dir)).unwrap().is_empty(),
+                "marcador vazio, sem chave/máscara/tamanho (serve={no_serve})"
+            );
+            assert!(
+                linhas_do_desk_log(pasta.path()).is_empty(),
+                "leitura boa não gera linha no desk.log (serve={no_serve})"
+            );
+        }
+    }
+
+    #[test]
+    fn leitura_ruim_ou_status_sem_chave_nao_cria_marcador() {
+        let chave = "sk-sintetica-0123456789abcdef";
+        for no_serve in [true, false] {
+            for vazio in [None, Some(String::new())] {
+                let pasta = tempfile::tempdir().unwrap();
+                let dir = pasta.path().to_string_lossy().into_owned();
+                completar_desk_log_do_teste();
+                let resultado = if no_serve {
+                    chave_para_serve_com(&dir, |_| Ok(status_falso(true, true)), |_| Ok(vazio.clone()))
+                } else {
+                    testar_chave_guardada_com(&dir, |_| Ok(status_falso(true, true)), |_| Ok(vazio.clone()))
+                };
+                assert_eq!(resultado.unwrap_err(), ERRO_CHAVE_NAO_LIDA);
+                assert!(!tem_marcador_chave(&dir), "item vazio não cria marcador (serve={no_serve})");
+            }
+            let pasta = tempfile::tempdir().unwrap();
+            let dir = pasta.path().to_string_lossy().into_owned();
+            completar_desk_log_do_teste();
+            let resultado = if no_serve {
+                chave_para_serve_com(&dir, |_| Ok(status_falso(true, true)), |_| Err("leitura recusada".into()))
+            } else {
+                testar_chave_guardada_com(&dir, |_| Ok(status_falso(true, true)), |_| Err("leitura recusada".into()))
+            };
+            assert_eq!(resultado.unwrap_err(), ERRO_CHAVE_NAO_LIDA);
+            assert!(!tem_marcador_chave(&dir), "erro de leitura não cria marcador (serve={no_serve})");
+
+            let pasta = tempfile::tempdir().unwrap();
+            let dir = pasta.path().to_string_lossy().into_owned();
+            completar_desk_log_do_teste();
+            let resultado = if no_serve {
+                chave_para_serve_com(&dir, |_| Err("cofre indisponível".into()), |_| Ok(Some(chave.to_string())))
+            } else {
+                testar_chave_guardada_com(&dir, |_| Err("cofre indisponível".into()), |_| Ok(Some(chave.to_string())))
+            };
+            assert_eq!(resultado.unwrap(), None);
+            assert!(!tem_marcador_chave(&dir), "status Err não cria marcador (serve={no_serve})");
+
+            let pasta = tempfile::tempdir().unwrap();
+            let dir = pasta.path().to_string_lossy().into_owned();
+            completar_desk_log_do_teste();
+            let resultado = if no_serve {
+                chave_para_serve_com(&dir, |_| Ok(status_falso(false, false)), |_| Ok(Some(chave.to_string())))
+            } else {
+                testar_chave_guardada_com(&dir, |_| Ok(status_falso(false, false)), |_| Ok(Some(chave.to_string())))
+            };
+            assert_eq!(resultado.unwrap(), None);
+            assert!(!tem_marcador_chave(&dir), "saved:false não cria marcador (serve={no_serve})");
+        }
+    }
+
+    #[test]
+    fn marcador_criado_na_leitura_boa_ativa_cofre_indisponivel() {
+        let chave = "sk-sintetica-0123456789abcdef";
+        for no_serve in [true, false] {
+            let pasta = tempfile::tempdir().unwrap();
+            let dir = pasta.path().to_string_lossy().into_owned();
+            completar_desk_log_do_teste();
+            assert!(!tem_marcador_chave(&dir));
+            let lida = if no_serve {
+                chave_para_serve_com(&dir, |_| Ok(status_falso(true, true)), |_| Ok(Some(chave.to_string())))
+            } else {
+                testar_chave_guardada_com(&dir, |_| Ok(status_falso(true, true)), |_| Ok(Some(chave.to_string())))
+            };
+            assert_eq!(lida.unwrap().as_deref(), Some(chave));
+            assert!(tem_marcador_chave(&dir), "leitura boa criou o marcador");
+            assert!(linhas_do_desk_log(pasta.path()).is_empty(), "leitura boa não gera linha");
+            let mut consultou = false;
+            let depois = if no_serve {
+                chave_para_serve_com(&dir, |_| Err("cofre indisponível".into()), |_| {
+                    consultou = true;
+                    Ok(None)
+                })
+            } else {
+                testar_chave_guardada_com(&dir, |_| Err("cofre indisponível".into()), |_| {
+                    consultou = true;
+                    Ok(None)
+                })
+            };
+            assert_eq!(depois.as_ref().unwrap_err(), ERRO_CHAVE_NAO_LIDA, "serve={no_serve}");
+            assert!(!consultou, "cofre indisponível não lê (serve={no_serve})");
+            if !no_serve {
+                let teste = chave_guardada_para_teste(depois).unwrap_err();
+                assert_eq!(teste.outcome, "unreadable");
+                assert_eq!(teste.masked, "••••");
+            }
+            let linhas = linhas_do_desk_log(pasta.path());
+            assert_eq!(linhas.len(), 1, "{linhas:?}");
+            assert_eq!(linhas[0]["area"], "opencode");
+            assert_eq!(linhas[0]["level"], "info");
+            assert_eq!(linhas[0]["msg"], "chave guardada não lida: cofre indisponível");
+        }
+    }
+
     /// A chave nunca vai ao `desk.log`, ao erro devolvido nem ao marcador:
     /// nem lida com sucesso, nem item vazio, nem quando a recusa/
     /// indisponibilidade traz a chave dentro do texto do erro.
@@ -1209,6 +1351,19 @@ mod testes_cofre {
                 assert!(!erro.contains(trecho), "erro devolvido contém {trecho:?}: {erro}");
             }
         }
+        let pasta2 = tempfile::tempdir().unwrap();
+        let dir2 = pasta2.path().to_string_lossy().into_owned();
+        completar_desk_log_do_teste();
+        assert!(!tem_marcador_chave(&dir2), "começa sem marcador");
+        chave_para_serve_com(&dir2, |_| Ok(status_falso(true, true)), boa).unwrap();
+        testar_chave_guardada_com(&dir2, |_| Ok(status_falso(true, true)), boa).unwrap();
+        assert!(tem_marcador_chave(&dir2), "leitura boa criou o marcador");
+        let bytes_marcador2 = std::fs::read(caminho_marcador(&dir2)).unwrap();
+        assert!(bytes_marcador2.is_empty(), "marcador da leitura vazia, sem chave/máscara/tamanho");
+        assert!(
+            linhas_do_desk_log(pasta2.path()).is_empty(),
+            "leitura boa sem marcador não gera linha no desk.log"
+        );
     }
 
     #[test]
