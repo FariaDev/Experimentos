@@ -7,12 +7,18 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
-import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 
+import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
+import {criarMetodosCartaoAtividades} from '../casca-real/cartao-atividades-shim.mjs';
+import {criarCacheGgb} from '../casca-real/ggb-cache.mjs';
+import {criarConversaNativa, gravarConversaNativa} from '../casca-real/loja-conversa.mjs';
+import {gravarDescritorLateral, gravarIndiceLateral} from '../casca-real/loja-lateral.mjs';
+import {escreverMetadadosTurno, limparLadoTurno} from '../casca-real/turno-sidecar.mjs';
 import {
   CAMPOS_DE_BOOT, CAMPOS_VOLATEIS_POR_PROCESSO, INSTANTE_CONGELADO_MS,
   conferirEstadoTravado, hashEstadoAtual, metadadoDoPar, montarEstadoTravado,
@@ -22,10 +28,119 @@ const RAIZ_TAURI = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const COMPARADOR = path.join(RAIZ_TAURI, 'scripts', 'estrutural-comparar.mjs');
 const NOME = 'mesa-limpa';
 const INSTANTE = INSTANTE_CONGELADO_MS;
+const UUID_SEED = '00000000-0000-4000-8000-000000000001';
 
 function comBase(usar) {
   const base = mkdtempSync(path.join(tmpdir(), 'projecao-legado-'));
   try { return usar(base); } finally { rmSync(base, {recursive: true, force: true}); }
+}
+async function comBaseAsync(usar) {
+  const base = mkdtempSync(path.join(tmpdir(), 'projecao-legado-'));
+  try { return await usar(base); } finally { rmSync(base, {recursive: true, force: true}); }
+}
+
+/** Fake de I/O dos comandos Rust da loja de conversas (`conversations/<nome>`). */
+function invokeConversaDisco(raiz) {
+  const dir = path.join(raiz, 'conversations');
+  return async (comando, args = {}) => {
+    if (comando === 'casca_conversa_ler') {
+      const arquivo = path.join(dir, String(args.nome));
+      return existsSync(arquivo) ? readFileSync(arquivo, 'utf8') : null;
+    }
+    if (comando === 'casca_conversa_gravar') {
+      const arquivo = path.join(dir, String(args.nome));
+      mkdirSync(path.dirname(arquivo), {recursive: true});
+      writeFileSync(arquivo, String(args.texto));
+      return arquivo;
+    }
+    if (comando === 'casca_conversa_turno_remover') {
+      const arquivo = path.join(dir, `${String(args.nome)}.turn`);
+      if (existsSync(arquivo)) unlinkSync(arquivo);
+      return null;
+    }
+    return null;
+  };
+}
+
+/** Fake de I/O dos comandos Rust da loja lateral (`sidechats/<nome>`). */
+function invokeLateralDisco(raiz) {
+  const dir = path.join(raiz, 'sidechats');
+  return async (comando, args = {}) => {
+    if (comando === 'casca_lateral_gravar') {
+      mkdirSync(dir, {recursive: true});
+      writeFileSync(path.join(dir, String(args.nome)), String(args.texto));
+      return null;
+    }
+    if (comando === 'casca_lateral_ler') {
+      const arquivo = path.join(dir, String(args.nome));
+      return existsSync(arquivo) ? readFileSync(arquivo, 'utf8') : null;
+    }
+    if (comando === 'casca_lateral_listar') return existsSync(dir) ? readdirSync(dir) : [];
+    return null;
+  };
+}
+
+/** Fake de I/O dos comandos Rust da loja de atividades (`activities/<pasta>/{index,state,docs}`). */
+function invokeAtividadesDisco(raiz) {
+  const base = path.join(raiz, 'activities');
+  const pastaDir = (pasta) => path.join(base, String(pasta));
+  const ler = (arquivo) => (existsSync(arquivo) ? readFileSync(arquivo, 'utf8') : null);
+  const gravar = (arquivo, texto) => {
+    mkdirSync(path.dirname(arquivo), {recursive: true});
+    writeFileSync(arquivo, String(texto));
+    return null;
+  };
+  return async (comando, args = {}) => {
+    if (comando === 'casca_atividade_loja_ler_index') return ler(path.join(pastaDir(args.pasta), 'index.json'));
+    if (comando === 'casca_atividade_loja_gravar_index') return gravar(path.join(pastaDir(args.pasta), 'index.json'), args.texto);
+    if (comando === 'casca_atividade_loja_ler_state') return ler(path.join(pastaDir(args.pasta), 'state.json'));
+    if (comando === 'casca_atividade_loja_gravar_state') return gravar(path.join(pastaDir(args.pasta), 'state.json'), args.texto);
+    if (comando === 'casca_atividade_loja_ler_doc') return ler(path.join(pastaDir(args.pasta), 'docs', `${args.id}-v${args.versao}.json`));
+    if (comando === 'casca_atividade_loja_gravar_doc') return gravar(path.join(pastaDir(args.pasta), 'docs', `${args.id}-v${args.versao}.json`), args.texto);
+    if (comando === 'casca_atividade_loja_listar_pastas') {
+      if (!existsSync(base)) return [];
+      return readdirSync(base, {withFileTypes: true})
+        .filter((entrada) => entrada.isDirectory() && /^[0-9a-f]{24}$/.test(entrada.name))
+        .map((entrada) => entrada.name).sort();
+    }
+    if (comando === 'casca_atividade_doc_gravar') return null;
+    return null;
+  };
+}
+
+/** Loja real de cartões/atividades do porte sobre o fake de I/O em disco. */
+function criarPorteAtividades(raiz, conversa = 'sess-1') {
+  const invoke = invokeAtividadesDisco(raiz);
+  const cartao = criarMetodosCartaoAtividades({
+    invoke, nucleos, ajudantes,
+    sessaoAtual: () => ({sessionId: conversa, conversationId: conversa}),
+    cursoAtual: () => ({id: 'curso-b1'}),
+    temaAtual: () => 'light',
+    idiomaAtividade: () => 'pt-BR',
+    montarCorpoPeca: () => '',
+    cssRoteiroPeca: () => '',
+    agora: () => 1000,
+  });
+  return {cartao, invoke};
+}
+
+/** Fake de I/O dos comandos Rust do cache GGB (`ggb/<id>.b64`). */
+function invokeGgbDisco(raiz) {
+  const dir = path.join(raiz, 'ggb');
+  return async (comando, args = {}) => {
+    const arquivo = path.join(dir, `${String(args.id)}.b64`);
+    if (comando === 'casca_ggb_cache_ler') return existsSync(arquivo) ? readFileSync(arquivo, 'utf8').trim() : '';
+    if (comando === 'casca_ggb_cache_gravar') {
+      mkdirSync(dir, {recursive: true});
+      writeFileSync(arquivo, String(args.valor));
+      return null;
+    }
+    if (comando === 'casca_ggb_cache_apagar') {
+      if (existsSync(arquivo)) unlinkSync(arquivo);
+      return null;
+    }
+    return null;
+  };
 }
 function escrever(caminho, conteudo) {
   mkdirSync(path.dirname(caminho), {recursive: true});
@@ -135,48 +250,73 @@ test('free: workspace/materiais/sessão convergem; dado alterado num lado muda h
   });
 });
 
-test('activities: activities/ (fiel) x estudo/activities.json (porte) convergem; mudar spec/estado muda hash e reprova par', () => {
-  comBase((base) => {
+test('activities: activities/<hash>/ (fiel × porte) convergem; mudar spec/estado muda hash e reprova par', async () => {
+  await comBaseAsync(async (base) => {
     const {fiel, porte} = parBase(base);
-    const spec = {title: 'Busca linear', objective: 'Achar a raiz', html: '<p>oi</p>', css: '', js: 'return 1;'};
-    const hash = 'a'.repeat(32);
-    const chave = `act-busca-1@1@${hash}`;
-    const itemFiel = {id: 'act-busca-1', version: 1, hash, conversationId: '/fiel/conversations/opencode-x.json',
-      generation: 1, toolCallId: 'call-1', createdAt: 111, title: spec.title, objective: spec.objective, bytes: 10, katex: false};
-    escrever(path.join(fiel, 'activities', 'dir1', 'index.json'), JSON.stringify({schema: 1, conversationId: itemFiel.conversationId,
-      portableId: 'rel:conversations/opencode-x.json', items: [itemFiel]}));
-    escrever(path.join(fiel, 'activities', 'dir1', 'docs', 'act-busca-1-v1.json'), JSON.stringify({schema: 1, hash, spec}));
-    escrever(path.join(fiel, 'activities', 'dir1', 'state.json'), JSON.stringify({schema: 1, items: {[chave]: {state: {values: {passo: 2}, attempt: null}, updatedAt: 111}}}));
-    salvarJson(path.join(porte, 'estudo', 'activities.json'), {items: [{id: 'act-busca-1', version: 1, hash,
-      conversationId: 'tutor/ses_local_1', generation: 1, courseId: 'curso-b1', toolCallId: 'call-1', scopeRef: 'ref-porte',
-      createdAt: 222, spec}], states: {[chave]: {values: {passo: 2}, attempt: null, updatedAt: 222}}, generations: {'tutor/ses_local_1': 1}});
+    const spec = {title: 'Busca linear', objective: 'Achar a raiz', alternativeMarkdown: 'Busca.', html: '<p>oi</p>', css: '', js: 'return 1;'};
+    const {cartao} = criarPorteAtividades(porte, 'sess-1');
+    const escopo = await cartao.capturarEscopoAtividade();
+    const publicado = await cartao.publicarAtividadeDaPonte({scopeRef: escopo.scopeRef, spec, toolCallId: 'call-1', callRef: 'ref-1'});
+    await cartao.metodos.activityStateSave({id: publicado.id, version: publicado.version, hash: publicado.hash,
+      scopeRef: escopo.scopeRef, state: {values: {passo: 2}, attempt: null}});
+    const pastaPorte = readdirSync(path.join(porte, 'activities')).find((nome) => existsSync(path.join(porte, 'activities', nome, 'index.json')));
+    assert.ok(pastaPorte, 'loja atual do porte grava activities/<hash>/index.json');
+    const origem = path.join(porte, 'activities', pastaPorte);
+    const destino = path.join(fiel, 'activities', 'dir1');
+    mkdirSync(path.dirname(destino), {recursive: true});
+    cpSync(origem, destino, {recursive: true});
+    const indexFiel = lerJson(path.join(destino, 'index.json'));
+    indexFiel.conversationId = '/fiel/conversations/opencode-x.json';
+    indexFiel.portableId = 'rel:conversations/opencode-x.json';
+    salvarJson(path.join(destino, 'index.json'), indexFiel);
     const declarado = hashDe('fiel', fiel);
     assert.equal(hashDe('porte', porte), declarado);
     assert.equal(conferir(fiel, porte, declarado).meta.valido, true);
     // ordem de chaves não muda
-    salvarJson(path.join(porte, 'estudo', 'activities.json'), inverterChaves(lerJson(path.join(porte, 'estudo', 'activities.json'))));
+    salvarJson(path.join(origem, 'index.json'), inverterChaves(lerJson(path.join(origem, 'index.json'))));
     assert.equal(hashDe('porte', porte), declarado);
     // voláteis listados não mudam
-    const loja = lerJson(path.join(porte, 'estudo', 'activities.json'));
+    const loja = lerJson(path.join(origem, 'index.json'));
     loja.items[0].createdAt = 999; loja.items[0].conversationId = 'outra'; loja.items[0].scopeRef = 'outro'; loja.items[0].courseId = 'outro';
-    loja.states[chave].updatedAt = 999;
-    salvarJson(path.join(porte, 'estudo', 'activities.json'), loja);
-    const indexFiel = lerJson(path.join(fiel, 'activities', 'dir1', 'index.json'));
-    indexFiel.conversationId = '/outro'; indexFiel.portableId = 'rel:outro';
-    salvarJson(path.join(fiel, 'activities', 'dir1', 'index.json'), indexFiel);
-    assert.equal(hashDe('fiel', fiel), declarado);
+    salvarJson(path.join(origem, 'index.json'), loja);
+    const chave = `${publicado.id}@${publicado.version}@${publicado.hash}`;
+    const estadoLoja = lerJson(path.join(origem, 'state.json'));
+    estadoLoja.items[chave].updatedAt = 999;
+    salvarJson(path.join(origem, 'state.json'), estadoLoja);
     assert.equal(hashDe('porte', porte), declarado);
-    // estado alterado só no porte muda hash e reprova par
-    loja.states[chave].values.passo = 3;
-    salvarJson(path.join(porte, 'estudo', 'activities.json'), loja);
+    // estado alterado no arquivo atual do porte (função real da loja) muda hash e reprova par
+    await cartao.metodos.activityStateSave({id: publicado.id, version: publicado.version, hash: publicado.hash,
+      scopeRef: escopo.scopeRef, state: {values: {passo: 3}, attempt: null}});
     const mudado = conferir(fiel, porte, declarado);
     assert.notEqual(mudado.ladoPorte.conferencia.hash, declarado);
     parReprovado(base, mudado.meta, declarado, mudado.ladoPorte.conferencia.hash);
   });
 });
 
-test('sidechats: sidechats/ + index.json (fiel) x estudo/sidechats.json (porte) convergem; mensagem alterada muda hash', () => {
-  comBase((base) => {
+test('activities: alterar o arquivo atual do porte (activities/<hash>/state.json) muda o hash e reprova o par', async () => {
+  await comBaseAsync(async (base) => {
+    const {fiel, porte} = parBase(base);
+    const {cartao} = criarPorteAtividades(porte, 'sess-atual');
+    const escopo = await cartao.capturarEscopoAtividade();
+    const spec = {title: 'Contador', objective: 'Contar', alternativeMarkdown: 'Contar.', html: '<p>1</p>', css: '', js: ''};
+    const item = await cartao.publicarAtividadeDaPonte({scopeRef: escopo.scopeRef, spec, toolCallId: 'call-atual'});
+    await cartao.metodos.activityStateSave({id: item.id, version: item.version, hash: item.hash,
+      scopeRef: escopo.scopeRef, state: {values: {passo: 1}, attempt: null}});
+    const pasta = readdirSync(path.join(porte, 'activities'))[0];
+    mkdirSync(path.join(fiel, 'activities'), {recursive: true});
+    cpSync(path.join(porte, 'activities', pasta), path.join(fiel, 'activities', 'dir-espelho'), {recursive: true});
+    const declarado = hashDe('fiel', fiel);
+    assert.equal(hashDe('porte', porte), declarado);
+    await cartao.metodos.activityStateSave({id: item.id, version: item.version, hash: item.hash,
+      scopeRef: escopo.scopeRef, state: {values: {passo: 2}, attempt: null}});
+    const mudado = conferir(fiel, porte, declarado);
+    assert.notEqual(mudado.ladoPorte.conferencia.hash, declarado);
+    parReprovado(base, mudado.meta, declarado, mudado.ladoPorte.conferencia.hash);
+  });
+});
+
+test('sidechats: sidechats/ + index.json (fiel × porte) convergem; mensagem alterada no arquivo atual muda hash', async () => {
+  await comBaseAsync(async (base) => {
     const {fiel, porte} = parBase(base);
     const id = 'sc-11111111-2222-4333-8444-555555555555';
     const pdfFiel = path.join(fiel, 'livro-sintetico.pdf'), pdfPorte = path.join(porte, 'livro-sintetico.pdf');
@@ -187,9 +327,12 @@ test('sidechats: sidechats/ + index.json (fiel) x estudo/sidechats.json (porte) 
       context: {mainSession: '/fiel/main.json', refs: [{path: pdf, page: 2}], study: {title: 'Lista', xopp: ''}, at: 40, digest: 'dig', key: 'ctx'}});
     salvarJson(path.join(fiel, 'sidechats', `${id}.json`), {...baseDescriptor(pdfFiel), claude: '/fiel/conversations/opencode-y.json', session: null});
     salvarJson(path.join(fiel, 'sidechats', 'index.json'), {version: 1, mapping: {'/fiel/main.json': id}});
-    const lateralPorte = baseDescriptor(pdfPorte);
-    salvarJson(path.join(porte, 'estudo', 'sidechats.json'), {mapping: {'tutor/ses_local_1': id}, counter: 1, descriptors: {
-      [id]: {...lateralPorte, context: {...lateralPorte.context, mainSession: 'tutor/ses_local_1'}, nativePath: 'tutor/ses_local_2'}}});
+    const invokePorte = invokeLateralDisco(porte);
+    const lateralPorte = {...baseDescriptor(pdfPorte),
+      context: {...baseDescriptor(pdfPorte).context, mainSession: 'tutor/ses_local_1'}, nativePath: 'tutor/ses_local_2'};
+    await gravarDescritorLateral(invokePorte, lateralPorte);
+    await gravarIndiceLateral(invokePorte, {'tutor/ses_local_1': id});
+    assert.equal(existsSync(path.join(porte, 'estudo', 'sidechats.json')), false, 'porte não grava mais a loja antiga');
     const declarado = hashDe('fiel', fiel);
     assert.equal(hashDe('porte', porte), declarado);
     assert.equal(conferir(fiel, porte, declarado).meta.valido, true);
@@ -204,30 +347,53 @@ test('sidechats: sidechats/ + index.json (fiel) x estudo/sidechats.json (porte) 
     salvarJson(path.join(fiel, 'sidechats', `${id}.json`), dFiel);
     salvarJson(path.join(fiel, 'sidechats', 'index.json'), {version: 1, mapping: {'/outro': id}});
     assert.equal(hashDe('fiel', fiel), declarado);
-    // mensagem alterada só no porte muda hash e reprova par
-    const loja = lerJson(path.join(porte, 'estudo', 'sidechats.json'));
-    loja.descriptors[id].messages[0].content[0].text = 'Outra fala';
-    salvarJson(path.join(porte, 'estudo', 'sidechats.json'), loja);
+    // mensagem alterada no arquivo atual do porte (função real da loja) muda hash e reprova par
+    await gravarDescritorLateral(invokePorte, {...lateralPorte,
+      messages: [{role: 'user', content: [{type: 'text', text: 'Outra fala'}]}]});
     const mudado = conferir(fiel, porte, declarado);
     assert.notEqual(mudado.ladoPorte.conferencia.hash, declarado);
     parReprovado(base, mudado.meta, declarado, mudado.ladoPorte.conferencia.hash);
   });
 });
 
-test('conversations/.turn: descritor + .turn (fiel) x tutor-sessoes (porte) convergem; .turn alterado e boot em CAMPOS_DE_BOOT', () => {
-  comBase((base) => {
+test('sidechats: alterar o arquivo atual do porte (sidechats/sc-*.json) muda o hash e reprova o par', async () => {
+  await comBaseAsync(async (base) => {
     const {fiel, porte} = parBase(base);
-    const [descritor] = correspondencias(path.join(fiel, 'conversations'), 'opencode-' + '00000000-0000-4000-8000-000000000001.json');
+    const id = 'sc-11111111-2222-4333-8444-555555555555';
+    const descritor = (texto) => ({schemaVersion: 1, id, engine: 'opencode', courseId: 'curso-b1', createdAt: 10, updatedAt: 20,
+      draft: 'rascunho lateral', messages: [{role: 'user', content: [{type: 'text', text: texto}]}],
+      delivery: {id: 'd1', status: 'accepted', at: 30}, contextDeliveredKey: 'k',
+      context: {mainSession: 'tutor/ses_local_1', refs: [], study: {title: 'Lista', xopp: ''}, at: 40, digest: 'dig', key: 'ctx'},
+      nativePath: '/fiel/conversations/opencode-y.json', session: null});
+    salvarJson(path.join(fiel, 'sidechats', `${id}.json`), descritor('Oi'));
+    salvarJson(path.join(fiel, 'sidechats', 'index.json'), {version: 1, mapping: {'/fiel/main.json': id}});
+    const invokePorte = invokeLateralDisco(porte);
+    await gravarDescritorLateral(invokePorte, descritor('Oi'));
+    await gravarIndiceLateral(invokePorte, {'tutor/ses_local_1': id});
+    const declarado = hashDe('fiel', fiel);
+    assert.equal(hashDe('porte', porte), declarado);
+    await gravarDescritorLateral(invokePorte, descritor('Outra fala'));
+    const mudado = conferir(fiel, porte, declarado);
+    assert.notEqual(mudado.ladoPorte.conferencia.hash, declarado);
+    parReprovado(base, mudado.meta, declarado, mudado.ladoPorte.conferencia.hash);
+  });
+});
+
+test('conversations/.turn: descritor + .turn na loja atual (fiel × porte) convergem; .turn alterado e boot em CAMPOS_DE_BOOT', async () => {
+  await comBaseAsync(async (base) => {
+    const {fiel, porte} = parBase(base);
+    const nomeDescritor = `opencode-${UUID_SEED}.json`;
+    const [descritor] = correspondencias(path.join(fiel, 'conversations'), nomeDescritor);
     assert.ok(descritor, 'descritor da semente ausente');
+    const invokePorte = invokeConversaDisco(porte);
+    const descritorPorte = path.join(porte, 'conversations', nomeDescritor);
+    await gravarConversaNativa(invokePorte, lerJson(descritor));
     const pendente = {role: 'user', content: [{type: 'text', text: 'pergunta pendente'}]};
     const turno = {delivery: {id: 'd1', status: 'accepted'}, nativeEstablished: true,
       nativeTurns: [{user: 'u1', messageId: 'msg_1'}], pendingMessages: [pendente]};
     salvarJson(`${descritor}.turn`, turno);
-    const lojaFiel = path.join(porte, 'estudo', 'tutor-sessoes.json');
-    const loja = lerJson(lojaFiel);
-    Object.assign(loja.sessions[0], {delivery: {id: 'd9', status: 'accepted'}, nativeEstablished: true,
-      nativeTurns: [{user: 'u1', messageId: 'msg_9'}], turn: {pendingMessages: [pendente]}});
-    salvarJson(lojaFiel, loja);
+    await escreverMetadadosTurno(invokePorte, nomeDescritor, {delivery: {id: 'd9', status: 'accepted'},
+      nativeEstablished: true, nativeTurns: [{user: 'u1', messageId: 'msg_9'}], pendingMessages: [pendente]});
     const declarado = hashDe('fiel', fiel);
     assert.equal(hashDe('porte', porte), declarado);
     assert.equal(conferir(fiel, porte, declarado).meta.valido, true);
@@ -236,14 +402,17 @@ test('conversations/.turn: descritor + .turn (fiel) x tutor-sessoes (porte) conv
     assert.equal(hashDe('fiel', fiel), declarado);
     // voláteis listados não mudam o hash
     const d = lerJson(descritor);
-    d.id = '99999999-9999-4999-8999-999999999999'; d.nativeSessionId = 'ses_mudou'; d.started = 123;
+    Object.assign(d, {nativeSessionId: 'ses_mudou', started: 123, label: 'Outro rótulo', instruida: true, serverId: 'ses_x', legadoRaiz: 'legado:x'});
     salvarJson(descritor, d);
     const t = lerJson(`${descritor}.turn`);
     t.delivery.id = 'd-troca'; t.nativeTurns[0].messageId = 'msg-troca';
     salvarJson(`${descritor}.turn`, t);
-    const lojaVol = lerJson(lojaFiel);
-    Object.assign(lojaVol.sessions[0], {id: 'ses_outro', path: 'tutor/outro', label: 'Outro rótulo', instruida: true, serverId: 'ses_x', legadoRaiz: 'legado:x'});
-    salvarJson(lojaFiel, lojaVol);
+    const dpVol = lerJson(descritorPorte);
+    Object.assign(dpVol, {nativeSessionId: 'ses_outro', started: 456, label: 'Outro rótulo', instruida: true, serverId: 'ses_x', legadoRaiz: 'legado:x'});
+    await gravarConversaNativa(invokePorte, dpVol);
+    const tpVol = lerJson(`${descritorPorte}.turn`);
+    tpVol.delivery.id = 'd-troca'; tpVol.nativeTurns[0].messageId = 'msg-troca';
+    salvarJson(`${descritorPorte}.turn`, tpVol);
     assert.equal(hashDe('fiel', fiel), declarado);
     assert.equal(hashDe('porte', porte), declarado);
     // .turn alterado só num lado: campo de boot messages diverge e reprova o par (hash não muda por ser CAMPOS_DE_BOOT)
@@ -269,18 +438,17 @@ test('conversations/.turn: descritor + .turn (fiel) x tutor-sessoes (porte) conv
     Object.assign(fd, {messages: [pendente], nativeEstablished: true, nativeTurns: [{user: 'u1', messageId: 'msg_1'}], delivery: {id: 'd1', status: 'uncertain'}});
     salvarJson(descritor, fd);
     unlinkSync(`${descritor}.turn`);
-    const lb = lerJson(lojaFiel);
-    delete lb.sessions[0].turn;
-    Object.assign(lb.sessions[0], {mensagensLegadas: [pendente], nativeEstablished: true, nativeTurns: [{user: 'u1', messageId: 'msg_1'}],
-      delivery: {id: 'd9', status: 'uncertain'}});
-    salvarJson(lojaFiel, lb);
+    const dpBoot = lerJson(descritorPorte);
+    Object.assign(dpBoot, {messages: [pendente], nativeEstablished: true, nativeTurns: [{user: 'u1', messageId: 'msg_1'}], delivery: {id: 'd9', status: 'uncertain'}});
+    await gravarConversaNativa(invokePorte, dpBoot);
+    await limparLadoTurno(invokePorte, nomeDescritor);
     assert.equal(hashDe('fiel', fiel), declarado);
     assert.equal(hashDe('porte', porte), declarado);
     assert.equal(conferir(fiel, porte, declarado).meta.valido, true);
     // delivery divergente depois do boot: hash não muda, par inválido nomeando o campo de boot
-    const lbOutro = lerJson(lojaFiel);
-    lbOutro.sessions[0].delivery = {id: 'd9', status: 'accepted'};
-    salvarJson(lojaFiel, lbOutro);
+    const dpOutro = lerJson(descritorPorte);
+    dpOutro.delivery = {id: 'd9', status: 'accepted'};
+    await gravarConversaNativa(invokePorte, dpOutro);
     const boot = conferir(fiel, porte, declarado);
     assert.equal(boot.ladoPorte.conferencia.hash, declarado);
     assert.equal(boot.meta.valido, false);
@@ -289,20 +457,37 @@ test('conversations/.turn: descritor + .turn (fiel) x tutor-sessoes (porte) conv
   });
 });
 
-test('mesa-backup e ggb/<id>.b64: formatos dos dois layouts convergem; chave/valor alterado muda hash e reprova par', () => {
-  comBase((base) => {
+test('conversations: alterar o arquivo atual do porte (conversations/opencode-<uuid>.json) muda o hash e reprova o par', async () => {
+  await comBaseAsync(async (base) => {
+    const {fiel, porte} = parBase(base);
+    const descritor = (preview) => criarConversaNativa({id: UUID_SEED, engine: 'opencode', courseId: 'curso-b1', started: INSTANTE, preview});
+    const nome = `opencode-${UUID_SEED}.json`;
+    salvarJson(path.join(fiel, 'conversations', nome), descritor('Conversa do porte'));
+    const invokePorte = invokeConversaDisco(porte);
+    await gravarConversaNativa(invokePorte, descritor('Conversa do porte'));
+    const declarado = hashDe('fiel', fiel);
+    assert.equal(hashDe('porte', porte), declarado);
+    await gravarConversaNativa(invokePorte, descritor('Outro título'));
+    const mudado = conferir(fiel, porte, declarado);
+    assert.notEqual(mudado.ladoPorte.conferencia.hash, declarado);
+    parReprovado(base, mudado.meta, declarado, mudado.ladoPorte.conferencia.hash);
+  });
+});
+
+test('mesa-backup e ggb/<id>.b64: formatos dos dois layouts convergem; chave/valor alterado muda hash e reprova par', async () => {
+  await comBaseAsync(async (base) => {
     const {fiel, porte} = parBase(base);
     salvarJson(path.join(fiel, 'mesa-backup.json'), {destination: '/backup/sintetico', auto: true, keep: 4, binaries: 'exclude'});
     salvarJson(path.join(porte, 'mesa-backup.json'), {binaries: 'exclude', keep: 4, auto: true, destination: '/backup/sintetico'});
     escrever(path.join(fiel, 'ggb', 'curso-b1.b64'), 'QUJDREVGRw==\n');
-    const estado = lerJson(path.join(porte, 'estado.json'));
-    estado.courseId = 'curso-b1'; estado.ggbBase64 = 'QUJDREVGRw==';
-    salvarJson(path.join(porte, 'estado.json'), estado);
+    const cachePorte = criarCacheGgb({invoke: invokeGgbDisco(porte)});
+    await cachePorte.persist('curso-b1', 'QUJDREVGRw==');
     const declarado = hashDe('fiel', fiel);
     assert.equal(hashDe('porte', porte), declarado);
     assert.equal(conferir(fiel, porte, declarado).meta.valido, true);
     // ordem de chaves não muda
     salvarJson(path.join(fiel, 'mesa-backup.json'), inverterChaves(lerJson(path.join(fiel, 'mesa-backup.json'))));
+    salvarJson(path.join(porte, 'mesa-backup.json'), inverterChaves(lerJson(path.join(porte, 'mesa-backup.json'))));
     salvarJson(path.join(porte, 'estado.json'), inverterChaves(lerJson(path.join(porte, 'estado.json'))));
     assert.equal(hashDe('fiel', fiel), declarado);
     assert.equal(hashDe('porte', porte), declarado);
@@ -311,11 +496,9 @@ test('mesa-backup e ggb/<id>.b64: formatos dos dois layouts convergem; chave/val
     const bkp = conferir(fiel, porte, declarado);
     assert.notEqual(bkp.ladoPorte.conferencia.hash, declarado);
     parReprovado(base, bkp.meta, declarado, bkp.ladoPorte.conferencia.hash);
-    // restaura backup e altera bytes do ggb só no porte
+    // restaura backup e altera bytes do ggb só no porte (arquivo atual ggb/<id>.b64)
     salvarJson(path.join(porte, 'mesa-backup.json'), {binaries: 'exclude', keep: 4, auto: true, destination: '/backup/sintetico'});
-    const est2 = lerJson(path.join(porte, 'estado.json'));
-    est2.ggbBase64 = 'QUJDRA==';
-    salvarJson(path.join(porte, 'estado.json'), est2);
+    await cachePorte.persist('curso-b1', 'QUJDRA==');
     const ggb = conferir(fiel, porte, declarado);
     assert.notEqual(ggb.ladoPorte.conferencia.hash, declarado);
     parReprovado(base, ggb.meta, declarado, ggb.ladoPorte.conferencia.hash);

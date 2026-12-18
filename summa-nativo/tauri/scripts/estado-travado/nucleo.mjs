@@ -251,7 +251,7 @@ function projetarPorte(raiz) {
     chatLibrary: projetarChatLibraryPorte(raiz),
     arquivosXopp: projetarArquivosXopp(raiz), arquivosPdf: projetarArquivosPdf(raiz),
     free: projetarFreePorte(estado), activities: projetarActivitiesPorte(raiz),
-    sidechats: projetarSidechatsPorte(raiz), mesaBackup: projetarMesaBackup(raiz), ggb: projetarGgbPorte(estado, cursoId),
+    sidechats: projetarSidechatsPorte(raiz), mesaBackup: projetarMesaBackup(raiz), ggb: projetarGgbPorte(raiz),
     notas: lerNotas(pastaCurso), livrosDigest: digestPasta(path.join(raiz, 'livros'))};
 }
 function projetarEstado(lado, raiz) {
@@ -352,9 +352,15 @@ function montarLadoPorte(raiz, ctx) {
   const estudo = path.join(raiz, 'estudo');
   escreverLojas(estudo, ctx);
   if (ctx.tutorSessoes) {
+    /* A loja antiga fica preservada (o app não a lê mais para dados); a loja
+       atual é `conversations/opencode-<uuid>.json`, como na fiel. */
     gravarJson(path.join(estudo, 'tutor-sessoes.json'), {counter: 1, current: 'ses_local_1', selecao: null, resumos: {},
       sessions: [{id: 'ses_local_1', path: 'tutor/ses_local_1', label: ctx.rotuloSessao ?? rotuloDe(ctx.instanteMs), preview: '',
         started: ctx.instanteMs, engine: 'opencode', origin: 'mesa', model: '', instruida: false}]});
+    gravarJson(path.join(raiz, 'conversations', `opencode-${UUID_SESSAO_SINTETICA}.json`), {
+      schemaVersion: 1, engine: 'opencode', id: UUID_SESSAO_SINTETICA, nativeSessionId: null,
+      nativeEstablished: false, courseId: ctx.cursoId, started: ctx.instanteMs, preview: '',
+    });
   }
   const pastaCurso = escreverConfigPorte(raiz, ctx);
   gravarJson(path.join(raiz, 'estado.json'), {theme: ctx.tema === 'escuro' ? 'dark' : 'light', chatWidth: 390, pdfSplit: 0.5,

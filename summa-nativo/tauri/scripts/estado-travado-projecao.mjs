@@ -308,9 +308,9 @@ export function projetarGgbFiel(raiz) {
   }
   return achados.length ? achados : null;
 }
-export function projetarGgbPorte(estado, cursoId) {
-  const b64 = texto(estado?.ggbBase64).trim(); if (!b64 || estado?.courseId === 'mesa-free') return null;
-  return [{id: texto(cursoId), b64}];
+/** Porte: mesmo cache da fiel em `ggb/<id>.b64` (ggb-cache.mjs:4/97; ggb_cache.rs:14). */
+export function projetarGgbPorte(raiz) {
+  return projetarGgbFiel(raiz);
 }
 /** `mesa-backup.json` na raiz dos dois layouts (backup-config.cjs:12; copia.rs:861-884). */
 export function projetarMesaBackup(raiz) { const bruto = lerJson(path.join(raiz, 'mesa-backup.json')); return bruto === null || bruto === undefined ? null : bruto; }
@@ -351,18 +351,9 @@ export function projetarConversasFiel(raiz) {
   }
   return conversas.length ? ordenarConversas(conversas) : null;
 }
-/** Porte: `estudo/tutor-sessoes.json` sessions (apoio-shim.mjs:421-439; shim-boot.mjs:5059-5082). */
+/** Porte: mesma loja da fiel em `conversations/<engine>-<uuid>.json` + `.turn` (loja-conversa.mjs:451; turno-sidecar.mjs:169). */
 export function projetarConversasPorte(raiz) {
-  const sessoes = lista(lerJson(path.join(raiz, 'estudo', 'tutor-sessoes.json'))?.sessions);
-  if (!sessoes.length) return null;
-  return ordenarConversas(sessoes.map((sessao) => {
-    const s = obj(sessao), turno = s.turn && typeof s.turn === 'object' ? s.turn : null;
-    return normalizarConversa({engine: s.engine, preview: s.preview, model: s.model, effort: s.effort, nativeEstablished: s.nativeEstablished,
-      messages: Array.isArray(s.mensagensLegadas) && s.mensagensLegadas.length ? s.mensagensLegadas : s.messages,
-      importedTranscript: s.importedTranscript, importedPrefixLength: s.importedPrefixLength,
-      origin: s.origin === undefined ? 'mesa' : s.origin, handoff: s.handoff, delivery: s.delivery,
-      nativeTurns: s.nativeTurns, turnMarks: s.turnMarks}, turno);
-  }));
+  return projetarConversasFiel(raiz);
 }
 function normalizarLateral(bruto, idChave) {
   const d = obj(bruto), c = d.context && typeof d.context === 'object' ? obj(d.context) : null;
@@ -390,13 +381,9 @@ export function projetarSidechatsFiel(raiz) {
   }
   return montarLateral(descritores, indiceLateral(lerJson(path.join(dir, 'index.json'))));
 }
-/** Porte: `estudo/sidechats.json` {mapping, descriptors} (sidechat-shim.mjs:25/255-282). */
+/** Porte: mesma loja da fiel em `sidechats/sc-<uuid>.json` + `sidechats/index.json` (loja-lateral.mjs:136,152; lateral.rs:14). */
 export function projetarSidechatsPorte(raiz) {
-  const bruto = lerJson(path.join(raiz, 'estudo', 'sidechats.json'));
-  if (!bruto || bruto.__ilegivel === true || typeof bruto !== 'object') return null;
-  const descritores = Object.entries(obj(bruto.descriptors)).filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v))
-    .map(([id, valor]) => normalizarLateral(valor, id));
-  return montarLateral(descritores, indiceLateral(bruto));
+  return projetarSidechatsFiel(raiz);
 }
 function normalizarAtividade(item, spec) {
   const o = obj(item), saida = {id: texto(o.id), version: numero(o.version, 1), hash: texto(o.hash),
@@ -432,11 +419,9 @@ export function projetarActivitiesFiel(raiz) {
   }
   return montarAtividades(items, states);
 }
-/** Porte: `estudo/activities.json` {items:[...com spec], states} (cartao-atividades-shim.mjs:259-292/249-251). */
+/** Porte: mesma loja da fiel em `activities/<sha256(identidade)[0:24]>/{index.json,docs,state.json}` (cartao-atividades-shim.mjs:618-626; atividade_loja.rs:1-5). */
 export function projetarActivitiesPorte(raiz) {
-  const bruto = lerJson(path.join(raiz, 'estudo', 'activities.json'));
-  if (!bruto || bruto.__ilegivel === true || typeof bruto !== 'object') return null;
-  return montarAtividades(lista(bruto.items).map((item) => normalizarAtividade(item, obj(item).spec ?? null)), obj(bruto.states));
+  return projetarActivitiesFiel(raiz);
 }
 function normalizarWorkspaceLivre(bruto, idChave) {
   const w = obj(bruto), p = w.promotion && typeof w.promotion === 'object' && !Array.isArray(w.promotion) ? obj(w.promotion) : null;
