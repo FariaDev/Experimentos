@@ -10,6 +10,8 @@
    A escrita do arquivo mora no comando Rust `casca_conversa_anexo_gravar`;
    a leitura usa o `casca_legado_ler_base64` já existente. */
 
+import {naFilaDaConversa} from './fila-conversa.mjs';
+
 const ANEXO_EXTENSAO_POR_MIME = Object.freeze({
   'image/png': 'png',
   'image/jpeg': 'jpg',
@@ -213,5 +215,7 @@ export async function removerConversaNativa(invoke, idOuNome) {
   if (typeof nome !== 'string' || !CONVERSA_NOME_RE.test(nome)) {
     throw Error(`conversa nativa: recebido ${JSON.stringify(idOuNome)}; esperado UUID ou (opencode|claude)-<uuid>.json.`);
   }
-  return await invoke('casca_conversa_remover', {nome});
+  /* Na mesma fila da conversa: uma gravação atrasada lê o descritor ausente
+     e desiste, ou termina antes de a remoção apagar o que ela gravou. */
+  return await naFilaDaConversa(nome, () => invoke('casca_conversa_remover', {nome}));
 }

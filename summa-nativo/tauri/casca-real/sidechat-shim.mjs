@@ -5,7 +5,8 @@ import {
 } from './tutor-fake.mjs';
 import {classificarRespostaHttp} from './tutor-falhas.mjs';
 import {TEXTO_OPENCODE_AUSENTE, abrirConversaNoServe, pastaDaConversa, publicarInstrucoesTutor, registrarMarcaDeTurno} from './apoio-shim.mjs';
-import {LOJA_CONVERSA_MAX_TURNOS, lerConversaNativa, recuperarConversaNativa} from './loja-conversa.mjs';
+import {LOJA_CONVERSA_MAX_TURNOS, atualizarConversaNaVez, lerConversaNativa, recuperarConversaNativa} from './loja-conversa.mjs';
+import {naFilaDaConversa} from './fila-conversa.mjs';
 import {criarTurnoPrincipal} from './turno-principal.mjs';
 import {externalizarMensagensDaConversa, resolverMensagensDaConversa} from './anexos-conversa.mjs';
 import {injetarMarcasTurno, normalizarMarcasTurno, podarMarcasTurno} from './marcas-turno.mjs';
@@ -464,19 +465,34 @@ export function criarLateral(deps) {
     const nativeId = ehUuidConversa(descritor.nativeId)
       ? descritor.nativeId
       : (ehUuidConversa(descritor.registroId) ? descritor.registroId : uuidDeterministicoDe(String(descritor.id || 'lateral')));
-    const nativo = nativoDeLateralAntigo(descritor, nativeId, agora());
     const nome = nomeDescritorNativo(nativeId, 'opencode');
-    if (Array.isArray(nativo.messages)) {
-      nativo.importedPrefixLength = 0;
-      nativo.messages = await externalizarMensagensDaConversa(deps.invoke, nome, nativo.messages);
-    }
+    /** @type {Record<string, any>} */
+    let nativo = {};
     let caminho = '';
-    try {
-      const gravado = await deps.invoke('casca_conversa_gravar', {nome, texto: JSON.stringify(nativo)});
-      if (typeof gravado === 'string') caminho = gravado;
-    } catch (erro) {
-      deps.registrarChamada('sidechatMigrar', `${nome}: ${erro}`);
-    }
+    /** @type {{nativo: Record<string, any>, caminho: string}} */
+    const resultado = await naFilaDaConversa(nome, async () => {
+      /** @type {Record<string, any> | null} */
+      let existente = null;
+      try {
+        const textoAtual = await deps.invoke('casca_conversa_ler', {nome});
+        existente = normalizarNativoLido(analisarDescritorNativo(textoAtual, nome));
+      } catch { existente = null; }
+      const daVez = existente || nativoDeLateralAntigo(descritor, nativeId, agora());
+      if (!existente && Array.isArray(daVez.messages)) {
+        daVez.importedPrefixLength = 0;
+        daVez.messages = await externalizarMensagensDaConversa(deps.invoke, nome, daVez.messages);
+      }
+      let caminhoDaVez = '';
+      try {
+        const gravado = await deps.invoke('casca_conversa_gravar', {nome, texto: JSON.stringify(daVez)});
+        if (typeof gravado === 'string') caminhoDaVez = gravado;
+      } catch (erro) {
+        deps.registrarChamada('sidechatMigrar', `${nome}: ${erro}`);
+      }
+      return {nativo: daVez, caminho: caminhoDaVez};
+    });
+    nativo = resultado.nativo;
+    caminho = resultado.caminho;
     if (!caminho) {
       nativos.set(descritor.id, nativo);
       return {descritor, falhou: true};
@@ -528,8 +544,10 @@ export function criarLateral(deps) {
     return nativoDeCache(descritor);
   }
 
-  /** @param {any} descritor @param {Record<string, any>} nativo */
-  async function gravarNativo(descritor, nativo) {
+  /** @param {any} descritor @param {Record<string, any>} nativo
+   *  @param {{model?: string, nativeSessionId?: string}} mudancas campos alterados
+   *  (o `updateNativeConversation` fiel grava só o patch, lendo o descritor atual na vez) */
+  async function gravarNativo(descritor, nativo, mudancas) {
     nativos.set(descritor.id, nativo);
     if (!descritor.nativePath) {
       descritor.nativeId = nativo.id;
@@ -539,8 +557,9 @@ export function criarLateral(deps) {
     }
     const nome = nomeDeCaminhoNativo(descritor.nativePath);
     try {
-      const caminho = await deps.invoke('casca_conversa_gravar', {nome, texto: JSON.stringify(nativo)});
-      if (typeof caminho === 'string' && caminho) descritor.nativePath = caminho;
+      const atualizado = await naFilaDaConversa(nome, () => atualizarConversaNaVez(deps.invoke, nome, mudancas || {}));
+      if (!atualizado) return false;
+      nativos.set(descritor.id, atualizado);
       return true;
     } catch (erro) {
       deps.registrarChamada('sidechatNativoGravar', `${nome}: ${erro}`);
@@ -588,38 +607,44 @@ export function criarLateral(deps) {
       ? descritorLegado.retomadaLegada.nativeId
       : uuidDeterministicoDe(String(descritorLegado.id || 'lateral'));
     const nome = nomeDescritorNativo(nativeId, 'opencode');
-    let nativo = null;
-    let caminho = '';
-    try {
-      const textoExistente = await deps.invoke('casca_conversa_ler', {nome});
-      nativo = normalizarNativoLido(analisarDescritorNativo(textoExistente, nome));
-    } catch { nativo = null; }
-    if (nativo) {
-      const caminhoLegado = typeof descritorLegado.nativePath === 'string' ? descritorLegado.nativePath : '';
-      caminho = nomeDeCaminhoNativo(caminhoLegado) === nome
-        ? caminhoLegado
-        : String(await deps.invoke('casca_conversa_gravar', {nome, texto: JSON.stringify(nativo)}));
-    } else {
-      const mensagens = Array.isArray(descritorLegado.messages) ? descritorLegado.messages.slice() : [];
-      const modeloNativo = descritorLegado.retomadaLegada?.model;
-      nativo = criarDescritorNativo({
-        id: nativeId, courseId: descritorLegado.courseId,
-        started: Number.isFinite(descritorLegado.createdAt) ? descritorLegado.createdAt : agora(),
-        preview: previaDeMensagens(mensagens),
-        model: typeof modeloNativo === 'string' && modeloNativo ? modeloNativo : null,
-      });
-      const sessionId = ses && /^ses/.test(ses) ? ses : null;
-      nativo.nativeSessionId = sessionId;
-      nativo.nativeEstablished = descritorLegado.retomadaLegada?.nativeEstablished !== undefined
-        ? descritorLegado.retomadaLegada.nativeEstablished === true
-        : Boolean(sessionId);
-      if (mensagens.length) {
-        nativo.importedPrefixLength = 0;
-        nativo.messages = await externalizarMensagensDaConversa(deps.invoke, nome, mensagens);
+    /** @type {{nativo: Record<string, any>, caminho: string}} */
+    const resultado = await naFilaDaConversa(nome, async () => {
+      /** @type {Record<string, any> | null} */
+      let nativo = null;
+      let caminho = '';
+      try {
+        const textoExistente = await deps.invoke('casca_conversa_ler', {nome});
+        nativo = normalizarNativoLido(analisarDescritorNativo(textoExistente, nome));
+      } catch { nativo = null; }
+      if (nativo) {
+        const caminhoLegado = typeof descritorLegado.nativePath === 'string' ? descritorLegado.nativePath : '';
+        caminho = nomeDeCaminhoNativo(caminhoLegado) === nome
+          ? caminhoLegado
+          : String(await deps.invoke('casca_conversa_gravar', {nome, texto: JSON.stringify(nativo)}));
+      } else {
+        const mensagens = Array.isArray(descritorLegado.messages) ? descritorLegado.messages.slice() : [];
+        const modeloNativo = descritorLegado.retomadaLegada?.model;
+        nativo = criarDescritorNativo({
+          id: nativeId, courseId: descritorLegado.courseId,
+          started: Number.isFinite(descritorLegado.createdAt) ? descritorLegado.createdAt : agora(),
+          preview: previaDeMensagens(mensagens),
+          model: typeof modeloNativo === 'string' && modeloNativo ? modeloNativo : null,
+        });
+        const sessionId = ses && /^ses/.test(ses) ? ses : null;
+        nativo.nativeSessionId = sessionId;
+        nativo.nativeEstablished = descritorLegado.retomadaLegada?.nativeEstablished !== undefined
+          ? descritorLegado.retomadaLegada.nativeEstablished === true
+          : Boolean(sessionId);
+        if (mensagens.length) {
+          nativo.importedPrefixLength = 0;
+          nativo.messages = await externalizarMensagensDaConversa(deps.invoke, nome, mensagens);
+        }
+        caminho = String(await deps.invoke('casca_conversa_gravar', {nome, texto: JSON.stringify(nativo)}));
+        if (!caminho) throw Error(mensagemTutor('err.sidechat.createFail'));
       }
-      caminho = String(await deps.invoke('casca_conversa_gravar', {nome, texto: JSON.stringify(nativo)}));
-      if (!caminho) throw Error(mensagemTutor('err.sidechat.createFail'));
-    }
+      return {nativo, caminho};
+    });
+    const {nativo, caminho} = resultado;
     /** @type {any} */
     const adotado = montarDescritorLateralFiel({
       ...descritorLegado,
@@ -928,7 +953,7 @@ export function criarLateral(deps) {
       });
       if (idSessao && idSessao !== nativo.nativeSessionId) {
         nativo.nativeSessionId = idSessao;
-        await gravarNativo(descritor, nativo);
+        await gravarNativo(descritor, nativo, {nativeSessionId: idSessao});
       }
       serverId = String(nativo.nativeSessionId || idSessao || '');
       sessoesProntas.add(serverId);
@@ -1360,7 +1385,8 @@ export function criarLateral(deps) {
       const nomeNativo = nomeDescritorNativo(nativeId, 'opencode');
       let caminhoNativo = '';
       try {
-        const gravado = await deps.invoke('casca_conversa_gravar', {nome: nomeNativo, texto: JSON.stringify(nativo)});
+        const gravado = await naFilaDaConversa(nomeNativo,
+          () => deps.invoke('casca_conversa_gravar', {nome: nomeNativo, texto: JSON.stringify(nativo)}));
         if (typeof gravado === 'string') caminhoNativo = gravado;
       } catch (erro) {
         deps.registrarChamada('sidechatNativoCriar', `${nomeNativo}: ${erro}`);
@@ -1510,7 +1536,7 @@ export function criarLateral(deps) {
         }
         if (nativo) {
           nativo.model = compilada.model;
-          await gravarNativo(descritor, nativo);
+          await gravarNativo(descritor, nativo, {model: compilada.model});
         } else {
           descritor.model = compilada.model;
         }

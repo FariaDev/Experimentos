@@ -470,7 +470,7 @@ export async function atualizarConversaNativa(invoke, idOuNome, patch) {
  * @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
  * @param {string} nome @param {Record<string, unknown>} patch
  * @returns {Promise<Record<string, any> | null>} */
-async function atualizarConversaNaVez(invoke, nome, patch) {
+export async function atualizarConversaNaVez(invoke, nome, patch) {
   let texto;
   try { texto = await invoke('casca_conversa_ler', {nome}); } catch { return null; }
   if (texto === null || texto === undefined) return null;
