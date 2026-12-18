@@ -104,8 +104,9 @@ Livre + `saveConfig`).
 - `verify:fidelidade`: exit 0; `673 arquivos conferem com desk/src v1.5.3`.
 - `test:tear`: exit 0; `200/200 passed, 0 failed (2400 steps)`.
 - `git diff --check`: exit 0. Rust não alterado; `cargo test` não rodado.
-- CI: run `50235843522` (`https://github.com/FariaDev/Experimentos/actions/runs/50235843522`),
-  commit `31f568d4`; resultado no fechamento deste turno.
+- CI: run `50237291367` (`https://github.com/FariaDev/Experimentos/actions/runs/50237291367`),
+  commit `a3bf51b44ff15df07cc200ade969e1469186e1dc`: `conclusion: success`
+  (todos os jobs verdes; o run anterior `50235843522` foi substituído pelo concurrency).
 ## Lacunas
 - Sem app/WebKit/captura por regra; prova é o shim real em Node e os testes.
 - `piece-inspect` mantém a limitação existente de não capturar a folha (sem janela
