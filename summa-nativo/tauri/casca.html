@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5x+8w/zgjw5dj4W7G5nYGs60/c9OvdKGarErhQLiILk=' 'wasm-unsafe-eval' 'sha256-5x+8w/zgjw5dj4W7G5nYGs60/c9OvdKGarErhQLiILk=' 'sha256-5x+8w/zgjw5dj4W7G5nYGs60/c9OvdKGarErhQLiILk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+S6+EETKlttSBAMQd5252zV0Str4Z0aarVeAN1J2Oe8=' 'wasm-unsafe-eval' 'sha256-+S6+EETKlttSBAMQd5252zV0Str4Z0aarVeAN1J2Oe8=' 'sha256-+S6+EETKlttSBAMQd5252zV0Str4Z0aarVeAN1J2Oe8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -856,6 +856,1203 @@
 <script>
 /* Shim da casca embutido (gerado de casca-real/shim-boot.mjs por scripts/gerar-shim-casca.mjs): clássico para garantir window.desk ANTES do módulo do renderer; Tauri via internals. */
 (() => {
+const configCore = (() => {
+// GERADO de core/config.bend por `bun core/build.mjs` — não editar à mão.
+// core/config.bend
+function cmp_new(a, b) {
+  return { $: a < b ? "LT" : a === b ? "EQ" : "GT" };
+}
+function char_len(s, at = 0) {
+  return s[at] === "\uDC00" ? 4 : s.codePointAt(at) > 65535 ? 2 : 1;
+}
+function char_code(s) {
+  return s.length < 4 ? s.codePointAt(0) : (s.charCodeAt(1) << 22 | s.charCodeAt(2) << 11 | s.charCodeAt(3)) >>> 0;
+}
+function str_out(s) {
+  return s.replace(/\uDC00[^]{3}/gu, "�");
+}
+function str_in(s) {
+  return s.replace(/\p{Cs}/gu, "�");
+}
+function run_loop(r) {
+  while (r !== null && typeof r === "object" && r.$ === "$JMP") {
+    r = r.f(r.x);
+  }
+  return r;
+}
+function run_lib(f, n) {
+  return (...a) => a.length < n ? run_lib((...b) => f(...a, ...b), n - a.length) : run_loop(f(...a));
+}
+var $0eff = Object.create(null);
+var io_file_append = new Set;
+function $orElse(_v_0, _fallback_0) {
+  if (_v_0.$ === "None") {
+    return _fallback_0;
+  } else {
+    const _s_0 = _v_0["value"];
+    return _s_0;
+  }
+}
+function $ifEmpty(_s_0, _fallback_0, _empty_0) {
+  if (_empty_0) {
+    return _fallback_0;
+  } else {
+    return _s_0;
+  }
+}
+function $trimmedOr(_v_0, _fallback_0) {
+  const _s_0 = $$String_trim($$orElse(_v_0, _fallback_0));
+  return $ifEmpty(_s_0, _fallback_0, $$String_is_empty(_s_0));
+}
+function $asStringList_put(_s_0, _rest_0, _empty_0) {
+  if (_empty_0) {
+    return _rest_0;
+  } else {
+    return { $: "Con", head: _s_0, tail: _rest_0 };
+  }
+}
+function $asStringList(_items_0) {
+  if (_items_0.$ === "Nil") {
+    return { $: "Nil" };
+  } else {
+    const _h_0 = _items_0["head"];
+    const _t_0 = _items_0["tail"];
+    const _s_0 = $$String_trim(_h_0);
+    return $asStringList_put(_s_0, $$asStringList(_t_0), $$String_is_empty(_s_0));
+  }
+}
+function $preferOr(_clean_0, _slot_0, _empty_0) {
+  if (_empty_0) {
+    return _slot_0;
+  } else {
+    return _clean_0;
+  }
+}
+function $preferOf(_items_0, _slot_0) {
+  const _clean_0 = $$asStringList(_items_0);
+  return $preferOr(_clean_0, _slot_0, $$List_is_empty(_clean_0));
+}
+function $flagOf(_v_0) {
+  if (_v_0.$ === "None") {
+    return true;
+  } else {
+    const _b_0 = _v_0["value"];
+    return _b_0;
+  }
+}
+function $normalizePanel(_f_0, _slot_0) {
+  const _label_0 = _f_0["label"];
+  const _prefer_0 = _f_0["prefer"];
+  const _toggle_0 = _f_0["toggle"];
+  const _slotLabel_0 = _slot_0["label"];
+  const _slotPrefer_0 = _slot_0["prefer"];
+  const _slotToggle_0 = _slot_0["toggle"];
+  return { $: "Panel", label: $$trimmedOr(_label_0, _slotLabel_0), prefer: $$preferOf(_prefer_0, _slotPrefer_0), toggle: $$String_trim($$orElse(_toggle_0, _slotToggle_0)) };
+}
+function $defaultPanel0() {
+  return { $: "Panel", label: "Enunciado", prefer: { $: "Con", head: "Limites", tail: { $: "Nil" } }, toggle: "" };
+}
+function $defaultPanel1() {
+  return { $: "Panel", label: "Formulário & apoio", prefer: { $: "Con", head: "Formul", tail: { $: "Nil" } }, toggle: "Formulário" };
+}
+function $normalizePanel0(_f_0) {
+  return $normalizePanel(_f_0, $$defaultPanel0());
+}
+function $normalizePanel1(_f_0) {
+  return $normalizePanel(_f_0, $$defaultPanel1());
+}
+function $defaultPanels() {
+  return { $: "Con", head: $$defaultPanel0(), tail: { $: "Con", head: $$defaultPanel1(), tail: { $: "Nil" } } };
+}
+function $normalizePanels(_panels_0) {
+  if (_panels_0.$ === "Nil") {
+    return $defaultPanels();
+  } else {
+    const _p0_0 = _panels_0["head"];
+    const _t_0 = _panels_0["tail"];
+    if (_t_0.$ === "Nil") {
+      return { $: "Con", head: $$normalizePanel0(_p0_0), tail: { $: "Nil" } };
+    } else {
+      const _p1_0 = _t_0["head"];
+      return { $: "Con", head: $$normalizePanel0(_p0_0), tail: { $: "Con", head: $$normalizePanel1(_p1_0), tail: { $: "Nil" } } };
+    }
+  }
+}
+function $defaultDesk() {
+  return { $: "Desk", title: "Summa", calculator: true, xournal: true, conferir: true, refsToggle: true, endDay: true, studyContext: true, notebookTab: true, geogebraTab: true, booksTab: true, freeTab: true, planTab: true, panels: $$defaultPanels() };
+}
+function $normalizeDesk(_desk_0) {
+  if (_desk_0.$ === "None") {
+    return $defaultDesk();
+  } else {
+    const _t_0 = _desk_0["value"];
+    const _title_0 = _t_0["title"];
+    const _calculator_0 = _t_0["calculator"];
+    const _xournal_0 = _t_0["xournal"];
+    const _conferir_0 = _t_0["conferir"];
+    const _refsToggle_0 = _t_0["refsToggle"];
+    const _endDay_0 = _t_0["endDay"];
+    const _studyContext_0 = _t_0["studyContext"];
+    const _notebookTab_0 = _t_0["notebookTab"];
+    const _geogebraTab_0 = _t_0["geogebraTab"];
+    const _booksTab_0 = _t_0["booksTab"];
+    const _freeTab_0 = _t_0["freeTab"];
+    const _planTab_0 = _t_0["planTab"];
+    const _panels_0 = _t_0["panels"];
+    return { $: "Desk", title: $$trimmedOr(_title_0, "Summa"), calculator: $$flagOf(_calculator_0), xournal: $$flagOf(_xournal_0), conferir: $$flagOf(_conferir_0), refsToggle: $$flagOf(_refsToggle_0), endDay: $$flagOf(_endDay_0), studyContext: $$flagOf(_studyContext_0), notebookTab: $$flagOf(_notebookTab_0), geogebraTab: $$flagOf(_geogebraTab_0), booksTab: $$flagOf(_booksTab_0), freeTab: $$flagOf(_freeTab_0), planTab: $$flagOf(_planTab_0), panels: $$normalizePanels(_panels_0) };
+  }
+}
+function $courseId(_f_0) {
+  const _id_0 = _f_0["id"];
+  const _base_0 = _f_0["base"];
+  return $String_trim($$orElse(_id_0, $$orElse(_base_0, "")));
+}
+function $courseName(_f_0) {
+  const _id_0 = _f_0["id"];
+  const _name_0 = _f_0["name"];
+  return $String_trim($$orElse(_name_0, $$orElse(_id_0, "")));
+}
+function $coursePath(_f_0) {
+  const _path_0 = _f_0["path"];
+  return $String_trim($$orElse(_path_0, ""));
+}
+function $courseOf(_f_0) {
+  return { $: "Course", id: $$courseId(_f_0), name: $$courseName(_f_0), path: $$coursePath(_f_0) };
+}
+function $courseOk(_c_0) {
+  const _id_0 = _c_0["id"];
+  const _path_0 = _c_0["path"];
+  return $Bool_and($$Bool_not($$String_is_empty(_id_0)), $$Bool_not($$String_is_empty(_path_0)));
+}
+function $keepCourse(_c_0, _rest_0, _ok_0) {
+  if (_ok_0) {
+    return { $: "Con", head: _c_0, tail: _rest_0 };
+  } else {
+    return _rest_0;
+  }
+}
+function $sameCourseIdentity(_h_0, _c_0) {
+  const _hid_0 = _h_0["id"];
+  const _hpath_0 = _h_0["path"];
+  const _id_0 = _c_0["id"];
+  const _path_0 = _c_0["path"];
+  const _x_0 = $$String_eq(_hid_0, _id_0);
+  const _x_1 = $$String_eq(_hpath_0, _path_0);
+  return _x_0 || _x_1;
+}
+function $hasCourseIdentity(_xs_0, _c_0) {
+  if (_xs_0.$ === "Nil") {
+    return false;
+  } else {
+    const _h_0 = _xs_0["head"];
+    const _t_0 = _xs_0["tail"];
+    const _x_0 = $$sameCourseIdentity(_h_0, _c_0);
+    const _x_1 = $$hasCourseIdentity(_t_0, _c_0);
+    return _x_0 || _x_1;
+  }
+}
+function $normalizeCourses_go($0, $1) {
+  for (;; ) {
+    {
+      const _xs_0 = $0;
+      const _acc_0 = $1;
+      if (_xs_0.$ === "Nil") {
+        return $List_reverse(_acc_0);
+      } else {
+        const _h_0 = _xs_0["head"];
+        const _t_0 = _xs_0["tail"];
+        const _c_0 = $$courseOf(_h_0);
+        $0 = _t_0;
+        $1 = $$keepCourse(_c_0, _acc_0, $$Bool_and($$courseOk(_c_0), $$Bool_not($$hasCourseIdentity(_acc_0, _c_0))));
+        continue;
+      }
+    }
+  }
+}
+function $normalizeCourses(_xs_0) {
+  return $normalizeCourses_go(_xs_0, { $: "Nil" });
+}
+function $hiddenOf(_f_0) {
+  const _id_0 = _f_0["id"];
+  const _path_0 = _f_0["path"];
+  return { $: "HiddenCourse", id: $$String_trim($$orElse(_id_0, "")), path: $$String_trim($$orElse(_path_0, "")) };
+}
+function $hiddenOk(_h_0) {
+  const _id_0 = _h_0["id"];
+  const _path_0 = _h_0["path"];
+  const _x_0 = $$Bool_not($$String_is_empty(_id_0));
+  const _x_1 = $$Bool_not($$String_is_empty(_path_0));
+  return _x_0 || _x_1;
+}
+function $keepHidden(_c_0, _rest_0, _ok_0) {
+  if (_ok_0) {
+    return { $: "Con", head: _c_0, tail: _rest_0 };
+  } else {
+    return _rest_0;
+  }
+}
+function $normalizeHidden(_xs_0) {
+  if (_xs_0.$ === "Nil") {
+    return { $: "Nil" };
+  } else {
+    const _h_0 = _xs_0["head"];
+    const _t_0 = _xs_0["tail"];
+    const _c_0 = $$hiddenOf(_h_0);
+    return $keepHidden(_c_0, $$normalizeHidden(_t_0), $$hiddenOk(_c_0));
+  }
+}
+function $needsSetup(_vaultUsable_0, _courses_0) {
+  return $Bool_and($$Bool_not(_vaultUsable_0), $$List_is_empty(_courses_0));
+}
+function $normalize(_facts_0) {
+  const _vaultPath_0 = _facts_0["vaultPath"];
+  const _runtimePath_0 = _facts_0["runtimePath"];
+  const _piPath_0 = _facts_0["piPath"];
+  const _claudePath_0 = _facts_0["claudePath"];
+  const _xournalPath_0 = _facts_0["xournalPath"];
+  const _opencodePath_0 = _facts_0["opencodePath"];
+  const _courses_0 = _facts_0["courses"];
+  const _hiddenCourses_0 = _facts_0["hiddenCourses"];
+  const _desk_0 = _facts_0["desk"];
+  return { $: "Config", vaultPath: $$orElse(_vaultPath_0, ""), runtimePath: $$orElse(_runtimePath_0, ""), piPath: $$orElse(_piPath_0, ""), claudePath: $$orElse(_claudePath_0, ""), xournalPath: $$orElse(_xournalPath_0, ""), opencodePath: $$orElse(_opencodePath_0, ""), courses: $$normalizeCourses(_courses_0), hiddenCourses: $$normalizeHidden(_hiddenCourses_0), desk: $$normalizeDesk(_desk_0) };
+}
+function $String_trim(_s_0) {
+  return $String_trim_end($$String_trim_start(_s_0));
+}
+function $String_is_empty(_s_0) {
+  if (_s_0 === "") {
+    return true;
+  } else {
+    return false;
+  }
+}
+function $List_is_empty(_xs_0) {
+  if (_xs_0.$ === "Nil") {
+    return true;
+  } else {
+    return false;
+  }
+}
+function $Bool_and(_a_0, _b_0) {
+  if (!_a_0) {
+    return false;
+  } else {
+    return _b_0;
+  }
+}
+function $Bool_not(_b_0) {
+  if (!_b_0) {
+    return true;
+  } else {
+    return false;
+  }
+}
+function $String_eq(_a_0, _b_0) {
+  return $Cmp_is_eq($$String_order(_a_0, _b_0));
+}
+function $List_reverse(_xs_0) {
+  return $List_reverse_go(_xs_0, { $: "Nil" });
+}
+function $String_trim_end(_s_0) {
+  return $String_reverse($$String_trim_start($$String_reverse(_s_0)));
+}
+function $String_trim_start($0, $1, $2) {
+  let $pc = 0;
+  for (;; )
+    switch ($pc) {
+      case 0: {
+        const _s_0 = $0;
+        if (_s_0 === "") {
+          return "";
+        } else {
+          const _h_0 = _s_0.slice(0, char_len(_s_0));
+          const _t_0 = _s_0.slice(char_len(_s_0));
+          $0 = _t_0;
+          $1 = _h_0;
+          $2 = $$Char_is_space(_h_0);
+          $pc = 1;
+          continue;
+        }
+      }
+      case 1: {
+        const _t_0 = $0;
+        const _h_0 = $1;
+        const _space_0 = $2;
+        if (!_space_0) {
+          return _h_0 + _t_0;
+        } else {
+          $0 = _t_0;
+          $pc = 0;
+          continue;
+        }
+      }
+    }
+}
+function $Cmp_is_eq(_c_0) {
+  if (_c_0.$ === "EQ") {
+    return true;
+  } else {
+    return false;
+  }
+}
+function $String_order(_a_0, _b_0) {
+  return $String_order_go(_a_0, _b_0, { $: "EQ" });
+}
+function $List_reverse_go($0, $1) {
+  for (;; ) {
+    {
+      const _xs_0 = $0;
+      const _acc_0 = $1;
+      if (_xs_0.$ === "Nil") {
+        return _acc_0;
+      } else {
+        const _h_0 = _xs_0["head"];
+        const _t_0 = _xs_0["tail"];
+        $0 = _t_0;
+        $1 = { $: "Con", head: _h_0, tail: _acc_0 };
+        continue;
+      }
+    }
+  }
+}
+function $String_reverse(_s_0) {
+  return $String_reverse_go(_s_0, "");
+}
+function $Char_is_space(_c_0) {
+  const _x_0 = char_code(_c_0);
+  const _x_1 = _x_0 === 32;
+  const _x_2 = $$Bool_and(_x_0 >= 9, _x_0 <= 13);
+  return _x_1 || _x_2;
+}
+function $String_order_go($0, $1, $2) {
+  for (;; ) {
+    {
+      const _a_0 = $0;
+      const _b_0 = $1;
+      const _c_0 = $2;
+      if (_a_0 === "") {
+        if (_b_0 !== "") {
+          if (_c_0.$ === "EQ") {
+            return { $: "LT" };
+          } else {
+            return _c_0;
+          }
+        } else {
+          return _c_0;
+        }
+      } else {
+        const _t_1 = _a_0.slice(0, char_len(_a_0));
+        const _x_0 = char_code(_t_1);
+        const _t_2 = _a_0.slice(char_len(_a_0));
+        if (_b_0 === "") {
+          if (_c_0.$ === "EQ") {
+            return { $: "GT" };
+          } else {
+            return _c_0;
+          }
+        } else {
+          const _t_3 = _b_0.slice(0, char_len(_b_0));
+          const _y_0 = char_code(_t_3);
+          const _t2_0 = _b_0.slice(char_len(_b_0));
+          if (_c_0.$ === "EQ") {
+            $0 = _t_2;
+            $1 = _t2_0;
+            $2 = cmp_new(_x_0, _y_0);
+            continue;
+          } else {
+            return _c_0;
+          }
+        }
+      }
+    }
+  }
+}
+function $String_reverse_go($0, $1) {
+  for (;; ) {
+    {
+      const _s_0 = $0;
+      const _acc_0 = $1;
+      if (_s_0 === "") {
+        return _acc_0;
+      } else {
+        const _h_0 = _s_0.slice(0, char_len(_s_0));
+        const _t_0 = _s_0.slice(char_len(_s_0));
+        $0 = _t_0;
+        $1 = _h_0 + _acc_0;
+        continue;
+      }
+    }
+  }
+}
+var $$orElse = $orElse;
+var $$String_trim = $String_trim;
+var $$String_is_empty = $String_is_empty;
+var $$asStringList = $asStringList;
+var $$List_is_empty = $List_is_empty;
+var $$trimmedOr = $trimmedOr;
+var $$preferOf = $preferOf;
+var $$defaultPanel0 = $defaultPanel0;
+var $$defaultPanel1 = $defaultPanel1;
+var $$normalizePanel0 = $normalizePanel0;
+var $$normalizePanel1 = $normalizePanel1;
+var $$defaultPanels = $defaultPanels;
+var $$flagOf = $flagOf;
+var $$normalizePanels = $normalizePanels;
+var $$courseId = $courseId;
+var $$courseName = $courseName;
+var $$coursePath = $coursePath;
+var $$Bool_not = $Bool_not;
+var $$String_eq = $String_eq;
+var $$sameCourseIdentity = $sameCourseIdentity;
+var $$hasCourseIdentity = $hasCourseIdentity;
+var $$courseOf = $courseOf;
+var $$courseOk = $courseOk;
+var $$Bool_and = $Bool_and;
+var $$keepCourse = $keepCourse;
+var $$hiddenOf = $hiddenOf;
+var $$normalizeHidden = $normalizeHidden;
+var $$hiddenOk = $hiddenOk;
+var $$normalizeCourses = $normalizeCourses;
+var $$normalizeDesk = $normalizeDesk;
+var $$String_trim_start = $String_trim_start;
+var $$String_order = $String_order;
+var $$String_reverse = $String_reverse;
+var $$Char_is_space = $Char_is_space;
+var config_default = {
+  orElse: run_lib((a0, a1) => str_out(run_loop($orElse(a0, str_in(a1)))), 2),
+  ifEmpty: run_lib((a0, a1, a2) => str_out(run_loop($ifEmpty(str_in(a0), str_in(a1), a2))), 3),
+  trimmedOr: run_lib((a0, a1) => str_out(run_loop($trimmedOr(a0, str_in(a1)))), 2),
+  "asStringList.put": run_lib((a0, a1, a2) => run_loop($asStringList_put(str_in(a0), a1, a2)), 3),
+  asStringList: run_lib((a0) => run_loop($asStringList(a0)), 1),
+  preferOr: run_lib((a0, a1, a2) => run_loop($preferOr(a0, a1, a2)), 3),
+  preferOf: run_lib((a0, a1) => run_loop($preferOf(a0, a1)), 2),
+  flagOf: run_lib((a0) => run_loop($flagOf(a0)), 1),
+  normalizePanel: run_lib((a0, a1) => run_loop($normalizePanel(a0, a1)), 2),
+  defaultPanel0: run_lib(() => run_loop($defaultPanel0()), 0),
+  defaultPanel1: run_lib(() => run_loop($defaultPanel1()), 0),
+  normalizePanel0: run_lib((a0) => run_loop($normalizePanel0(a0)), 1),
+  normalizePanel1: run_lib((a0) => run_loop($normalizePanel1(a0)), 1),
+  defaultPanels: run_lib(() => run_loop($defaultPanels()), 0),
+  normalizePanels: run_lib((a0) => run_loop($normalizePanels(a0)), 1),
+  defaultDesk: run_lib(() => run_loop($defaultDesk()), 0),
+  normalizeDesk: run_lib((a0) => run_loop($normalizeDesk(a0)), 1),
+  courseId: run_lib((a0) => str_out(run_loop($courseId(a0))), 1),
+  courseName: run_lib((a0) => str_out(run_loop($courseName(a0))), 1),
+  coursePath: run_lib((a0) => str_out(run_loop($coursePath(a0))), 1),
+  courseOf: run_lib((a0) => run_loop($courseOf(a0)), 1),
+  courseOk: run_lib((a0) => run_loop($courseOk(a0)), 1),
+  keepCourse: run_lib((a0, a1, a2) => run_loop($keepCourse(a0, a1, a2)), 3),
+  sameCourseIdentity: run_lib((a0, a1) => run_loop($sameCourseIdentity(a0, a1)), 2),
+  hasCourseIdentity: run_lib((a0, a1) => run_loop($hasCourseIdentity(a0, a1)), 2),
+  "normalizeCourses.go": run_lib((a0, a1) => run_loop($normalizeCourses_go(a0, a1)), 2),
+  normalizeCourses: run_lib((a0) => run_loop($normalizeCourses(a0)), 1),
+  hiddenOf: run_lib((a0) => run_loop($hiddenOf(a0)), 1),
+  hiddenOk: run_lib((a0) => run_loop($hiddenOk(a0)), 1),
+  keepHidden: run_lib((a0, a1, a2) => run_loop($keepHidden(a0, a1, a2)), 3),
+  normalizeHidden: run_lib((a0) => run_loop($normalizeHidden(a0)), 1),
+  needsSetup: run_lib((a0, a1) => run_loop($needsSetup(a0, a1)), 2),
+  normalize: run_lib((a0) => run_loop($normalize(a0)), 1)
+};
+return config_default;
+})();
+const coursesCore = (() => {
+// GERADO de core/courses.bend por `bun core/build.mjs` — não editar à mão.
+// core/courses.bend
+function cmp_new(a, b) {
+  return { $: a < b ? "LT" : a === b ? "EQ" : "GT" };
+}
+function nat_chk(n) {
+  if (n > 281474976710655) {
+    throw "bend: a Nat past the largest immediate 2^48-1";
+  }
+  return n;
+}
+function nat_in(n) {
+  if (!Number.isInteger(n) || n < 0 || n > 2 ** 53) {
+    throw "bend: expected a Nat host number: an integer from 0 to 2^53";
+  }
+  return n;
+}
+function char_len(s, at = 0) {
+  return s[at] === "\uDC00" ? 4 : s.codePointAt(at) > 65535 ? 2 : 1;
+}
+function char_code(s) {
+  return s.length < 4 ? s.codePointAt(0) : (s.charCodeAt(1) << 22 | s.charCodeAt(2) << 11 | s.charCodeAt(3)) >>> 0;
+}
+function str_out(s) {
+  return s.replace(/\uDC00[^]{3}/gu, "�");
+}
+function str_in(s) {
+  return s.replace(/\p{Cs}/gu, "�");
+}
+function run_loop(r) {
+  while (r !== null && typeof r === "object" && r.$ === "$JMP") {
+    r = r.f(r.x);
+  }
+  return r;
+}
+function run_lib(f, n) {
+  return (...a) => a.length < n ? run_lib((...b) => f(...a, ...b), n - a.length) : run_loop(f(...a));
+}
+var $0eff = Object.create(null);
+var io_file_append = new Set;
+function $idOf(_c_0) {
+  const _id_0 = _c_0["id"];
+  return _id_0;
+}
+function $nameOf(_c_0) {
+  const _name_0 = _c_0["name"];
+  return _name_0;
+}
+function $pathOf(_c_0) {
+  const _path_0 = _c_0["path"];
+  return _path_0;
+}
+function $pdfName(_p_0) {
+  const _name_0 = _p_0["name"];
+  return _name_0;
+}
+function $ids(_xs_0) {
+  if (_xs_0.$ === "Nil") {
+    return { $: "Nil" };
+  } else {
+    const _h_0 = _xs_0["head"];
+    const _t_0 = _xs_0["tail"];
+    return { $: "Con", head: $$idOf(_h_0), tail: $$ids(_t_0) };
+  }
+}
+function $names(_xs_0) {
+  if (_xs_0.$ === "Nil") {
+    return { $: "Nil" };
+  } else {
+    const _h_0 = _xs_0["head"];
+    const _t_0 = _xs_0["tail"];
+    return { $: "Con", head: $$pdfName(_h_0), tail: $$names(_t_0) };
+  }
+}
+function $hiddenMatch(_h_0, _c_0) {
+  const _hid_0 = _h_0["id"];
+  const _hpath_0 = _h_0["path"];
+  const _cid_0 = _c_0["id"];
+  const _cpath_0 = _c_0["path"];
+  const _x_0 = $$Bool_and($$Bool_not($$String_is_empty(_hid_0)), $$String_eq(_hid_0, _cid_0));
+  const _x_1 = $$Bool_and($$Bool_not($$String_is_empty(_hpath_0)), $$String_eq(_hpath_0, _cpath_0));
+  return _x_0 || _x_1;
+}
+function $hasCourseHidden(_xs_0, _c_0) {
+  if (_xs_0.$ === "Nil") {
+    return false;
+  } else {
+    const _h_0 = _xs_0["head"];
+    const _t_0 = _xs_0["tail"];
+    const _x_0 = $$hiddenMatch(_h_0, _c_0);
+    const _x_1 = $$hasCourseHidden(_t_0, _c_0);
+    return _x_0 || _x_1;
+  }
+}
+function $hasHidden(_h_0, _xs_0) {
+  if (_xs_0.$ === "Nil") {
+    return false;
+  } else {
+    const _c_0 = _xs_0["head"];
+    const _t_0 = _xs_0["tail"];
+    const _x_0 = $$hiddenMatch(_h_0, _c_0);
+    const _x_1 = $$hasHidden(_h_0, _t_0);
+    return _x_0 || _x_1;
+  }
+}
+function $sameCourse(_a_0, _b_0) {
+  const _aid_0 = _a_0["id"];
+  const _apath_0 = _a_0["path"];
+  const _bid_0 = _b_0["id"];
+  const _bpath_0 = _b_0["path"];
+  const _x_0 = $$Bool_and($$Bool_not($$String_is_empty(_aid_0)), $$String_eq(_aid_0, _bid_0));
+  const _x_1 = $$Bool_and($$Bool_not($$String_is_empty(_apath_0)), $$String_eq(_apath_0, _bpath_0));
+  return _x_0 || _x_1;
+}
+function $hasCourse(_xs_0, _c_0) {
+  if (_xs_0.$ === "Nil") {
+    return false;
+  } else {
+    const _h_0 = _xs_0["head"];
+    const _t_0 = _xs_0["tail"];
+    const _x_0 = $$sameCourse(_h_0, _c_0);
+    const _x_1 = $$hasCourse(_t_0, _c_0);
+    return _x_0 || _x_1;
+  }
+}
+function $keepDiscovered(_acc_0, _c_0, _visible_0) {
+  if (_visible_0) {
+    return $List_append(_acc_0, { $: "Con", head: _c_0, tail: { $: "Nil" } });
+  } else {
+    return _acc_0;
+  }
+}
+function $withoutHidden_go($0, $1, $2) {
+  for (;; ) {
+    {
+      const _xs_0 = $0;
+      const _hidden_0 = $1;
+      const _acc_0 = $2;
+      if (_xs_0.$ === "Nil") {
+        return _acc_0;
+      } else {
+        const _h_0 = _xs_0["head"];
+        const _t_0 = _xs_0["tail"];
+        $0 = _t_0;
+        $1 = _hidden_0;
+        $2 = $$keepDiscovered(_acc_0, _h_0, $$Bool_not($$hasCourseHidden(_hidden_0, _h_0)));
+        continue;
+      }
+    }
+  }
+}
+function $withoutHidden(_xs_0, _hidden_0) {
+  return $withoutHidden_go(_xs_0, _hidden_0, { $: "Nil" });
+}
+function $hideCourse(_hidden_0, _c_0, _removed_0, _already_0) {
+  if (!_removed_0) {
+    return _hidden_0;
+  } else {
+    if (_already_0) {
+      return _hidden_0;
+    } else {
+      return $List_append(_hidden_0, { $: "Con", head: { $: "HiddenCourse", id: $$idOf(_c_0), path: $$pathOf(_c_0) }, tail: { $: "Nil" } });
+    }
+  }
+}
+function $hideRemoved_go($0, $1, $2) {
+  for (;; ) {
+    {
+      const _previous_0 = $0;
+      const _next_0 = $1;
+      const _hidden_0 = $2;
+      if (_previous_0.$ === "Nil") {
+        return _hidden_0;
+      } else {
+        const _h_0 = _previous_0["head"];
+        const _t_0 = _previous_0["tail"];
+        $0 = _t_0;
+        $1 = _next_0;
+        $2 = $$hideCourse(_hidden_0, _h_0, $$Bool_not($$hasCourse(_next_0, _h_0)), $$hasCourseHidden(_hidden_0, _h_0));
+        continue;
+      }
+    }
+  }
+}
+function $keepHidden(_acc_0, _h_0, _readded_0) {
+  if (_readded_0) {
+    return _acc_0;
+  } else {
+    return $List_append(_acc_0, { $: "Con", head: _h_0, tail: { $: "Nil" } });
+  }
+}
+function $dropReAdded_go($0, $1, $2) {
+  for (;; ) {
+    {
+      const _xs_0 = $0;
+      const _next_0 = $1;
+      const _acc_0 = $2;
+      if (_xs_0.$ === "Nil") {
+        return _acc_0;
+      } else {
+        const _h_0 = _xs_0["head"];
+        const _t_0 = _xs_0["tail"];
+        $0 = _t_0;
+        $1 = _next_0;
+        $2 = $$keepHidden(_acc_0, _h_0, $$hasHidden(_h_0, _next_0));
+        continue;
+      }
+    }
+  }
+}
+function $dropReAdded(_hidden_0, _next_0) {
+  return $dropReAdded_go(_hidden_0, _next_0, { $: "Nil" });
+}
+function $hiddenAfterSave(_previous_0, _next_0, _hidden_0) {
+  return $dropReAdded($$hideRemoved_go(_previous_0, _next_0, _hidden_0), _next_0);
+}
+function $hasId(_xs_0, _id_0) {
+  if (_xs_0.$ === "Nil") {
+    return false;
+  } else {
+    const _t_0 = _xs_0["head"];
+    const _cid_0 = _t_0["id"];
+    const _t_1 = _xs_0["tail"];
+    const _x_0 = $$String_eq(_cid_0, _id_0);
+    const _x_1 = $$hasId(_t_1, _id_0);
+    return _x_0 || _x_1;
+  }
+}
+function $pickName_prev_if(_prevName_0, _id_0, _empty_0) {
+  if (!_empty_0) {
+    return _prevName_0;
+  } else {
+    return _id_0;
+  }
+}
+function $pickName_prev(_prevName_0, _id_0) {
+  return $pickName_prev_if(_prevName_0, _id_0, $$String_is_empty(_prevName_0));
+}
+function $pickName_cfg(_cfgName_0, _prevName_0, _id_0, _empty_0) {
+  if (!_empty_0) {
+    return _cfgName_0;
+  } else {
+    return $pickName_prev(_prevName_0, _id_0);
+  }
+}
+function $pickName(_cfgName_0, _prevName_0, _id_0) {
+  return $pickName_cfg(_cfgName_0, _prevName_0, _id_0, $$String_is_empty(_cfgName_0));
+}
+function $overlay(_prev_0, _cfg_0) {
+  const _prevName_0 = _prev_0["name"];
+  const _id_0 = _cfg_0["id"];
+  const _cfgName_0 = _cfg_0["name"];
+  const _cfgPath_0 = _cfg_0["path"];
+  return { $: "Course", id: _id_0, name: $$pickName(_cfgName_0, _prevName_0, _id_0), path: _cfgPath_0 };
+}
+function $asNew(_cfg_0) {
+  const _id_0 = _cfg_0["id"];
+  const _name_0 = _cfg_0["name"];
+  const _path_0 = _cfg_0["path"];
+  return { $: "Course", id: _id_0, name: $$pickName(_name_0, "", _id_0), path: _path_0 };
+}
+function $rewrite(_h_0, _cfg_0, _same_0) {
+  if (_same_0) {
+    return $overlay(_h_0, _cfg_0);
+  } else {
+    return _h_0;
+  }
+}
+function $rewriteHead(_h_0, _cfg_0) {
+  const _hid_0 = _h_0["id"];
+  const _hname_0 = _h_0["name"];
+  const _hpath_0 = _h_0["path"];
+  const _cid_0 = _cfg_0["id"];
+  const _cname_0 = _cfg_0["name"];
+  const _cpath_0 = _cfg_0["path"];
+  return $rewrite({ $: "Course", id: _hid_0, name: _hname_0, path: _hpath_0 }, { $: "Course", id: _cid_0, name: _cname_0, path: _cpath_0 }, $$String_eq(_hid_0, _cid_0));
+}
+function $updateById(_xs_0, _cfg_0) {
+  if (_xs_0.$ === "Nil") {
+    return { $: "Nil" };
+  } else {
+    const _h_0 = _xs_0["head"];
+    const _t_0 = _xs_0["tail"];
+    return { $: "Con", head: $$rewriteHead(_h_0, _cfg_0), tail: $$updateById(_t_0, _cfg_0) };
+  }
+}
+function $mergeOne_has(_acc_0, _cfg_0, _found_0) {
+  if (_found_0) {
+    return $updateById(_acc_0, _cfg_0);
+  } else {
+    return $List_append(_acc_0, { $: "Con", head: $$asNew(_cfg_0), tail: { $: "Nil" } });
+  }
+}
+function $mergeOne(_acc_0, _cfg_0) {
+  const _id_0 = _cfg_0["id"];
+  const _name_0 = _cfg_0["name"];
+  const _path_0 = _cfg_0["path"];
+  const _c_0 = { $: "Course", id: _id_0, name: _name_0, path: _path_0 };
+  return $mergeOne_has(_acc_0, _c_0, $$hasId(_acc_0, _id_0));
+}
+function $merge_go($0, $1) {
+  for (;; ) {
+    {
+      const _cfg_0 = $0;
+      const _acc_0 = $1;
+      if (_cfg_0.$ === "Nil") {
+        return _acc_0;
+      } else {
+        const _h_0 = _cfg_0["head"];
+        const _t_0 = _cfg_0["tail"];
+        $0 = _t_0;
+        $1 = $$mergeOne(_acc_0, _h_0);
+        continue;
+      }
+    }
+  }
+}
+function $mergeCourses(_discovered_0, _config_0, _hidden_0) {
+  return $merge_go(_config_0, $$withoutHidden(_discovered_0, _hidden_0));
+}
+function $uniqueIds_and(_found_0, _rest_0) {
+  if (_found_0) {
+    return false;
+  } else {
+    return _rest_0;
+  }
+}
+function $uniqueIds(_xs_0) {
+  if (_xs_0.$ === "Nil") {
+    return true;
+  } else {
+    const _t_0 = _xs_0["head"];
+    const _id_0 = _t_0["id"];
+    const _t_1 = _xs_0["tail"];
+    return $uniqueIds_and($$hasId(_t_1, _id_0), $$uniqueIds(_t_1));
+  }
+}
+function $hasCanonical(_xs_0, _key_0) {
+  if (_xs_0.$ === "Nil") {
+    return false;
+  } else {
+    const _t_0 = _xs_0["head"];
+    const _c_0 = _t_0["canonical"];
+    const _t_1 = _xs_0["tail"];
+    const _x_0 = $$String_eq(_c_0, _key_0);
+    const _x_1 = $$hasCanonical(_t_1, _key_0);
+    return _x_0 || _x_1;
+  }
+}
+function $keepPdf(_acc_0, _pdf_0, _seen_0) {
+  if (_seen_0) {
+    return _acc_0;
+  } else {
+    return $List_append(_acc_0, { $: "Con", head: _pdf_0, tail: { $: "Nil" } });
+  }
+}
+function $dedupe_go($0, $1) {
+  for (;; ) {
+    {
+      const _xs_0 = $0;
+      const _acc_0 = $1;
+      if (_xs_0.$ === "Nil") {
+        return _acc_0;
+      } else {
+        const _t_0 = _xs_0["head"];
+        const _n_0 = _t_0["name"];
+        const _p_0 = _t_0["path"];
+        const _c_0 = _t_0["canonical"];
+        const _t_1 = _xs_0["tail"];
+        const _pdf_0 = { $: "Pdf", name: _n_0, path: _p_0, canonical: _c_0 };
+        $0 = _t_1;
+        $1 = $$keepPdf(_acc_0, _pdf_0, $$hasCanonical(_acc_0, _c_0));
+        continue;
+      }
+    }
+  }
+}
+function $dedupe(_xs_0) {
+  return $dedupe_go(_xs_0, { $: "Nil" });
+}
+function $pdfLe(_a_0, _b_0) {
+  const _na_0 = _a_0["name"];
+  const _nb_0 = _b_0["name"];
+  return $String_is_le(_na_0, _nb_0);
+}
+function $insertPdf_finish(_st_0) {
+  const _acc_0 = _st_0["acc"];
+  const _rest_0 = _st_0["rest"];
+  const _x_0 = _st_0["x"];
+  return $List_append($$List_reverse(_acc_0), { $: "Con", head: _x_0, tail: _rest_0 });
+}
+function $insertPdf_step(_acc_0, _x_0, _y_0, _ys_0, _le_0) {
+  if (_le_0) {
+    return { $: "PdfIns", acc: _acc_0, rest: { $: "Con", head: _y_0, tail: _ys_0 }, x: _x_0, done: true };
+  } else {
+    return { $: "PdfIns", acc: { $: "Con", head: _y_0, tail: _acc_0 }, rest: _ys_0, x: _x_0, done: false };
+  }
+}
+function $insertPdf_go($0, $1) {
+  for (;; ) {
+    {
+      const _fuel_0 = $0;
+      const _st_0 = $1;
+      if (_fuel_0 == 0) {
+        return $insertPdf_finish(_st_0);
+      } else {
+        const _f_0 = _fuel_0 - 1;
+        const _acc_0 = _st_0["acc"];
+        const _t_0 = _st_0["rest"];
+        if (_t_0.$ === "Nil") {
+          const _x_0 = _st_0["x"];
+          return $insertPdf_finish({ $: "PdfIns", acc: _acc_0, rest: { $: "Nil" }, x: _x_0, done: true });
+        } else {
+          const _y_0 = _t_0["head"];
+          const _ys_0 = _t_0["tail"];
+          const _x_1 = _st_0["x"];
+          const _t_1 = _st_0["done"];
+          if (_t_1) {
+            return $insertPdf_finish({ $: "PdfIns", acc: _acc_0, rest: { $: "Con", head: _y_0, tail: _ys_0 }, x: _x_1, done: true });
+          } else {
+            $0 = _f_0;
+            $1 = $$insertPdf_step(_acc_0, _x_1, _y_0, _ys_0, $$pdfLe(_x_1, _y_0));
+            continue;
+          }
+        }
+      }
+    }
+  }
+}
+function $insertPdf(_x_0, _xs_0) {
+  const _n_0 = $$List_length(_xs_0);
+  return $insertPdf_go(_n_0, { $: "PdfIns", acc: { $: "Nil" }, rest: _xs_0, x: _x_0, done: false });
+}
+function $sortPdfs_go($0, $1, $2) {
+  for (;; ) {
+    {
+      const _fuel_0 = $0;
+      const _xs_0 = $1;
+      const _acc_0 = $2;
+      if (_fuel_0 == 0) {
+        return _acc_0;
+      } else {
+        const _f_0 = _fuel_0 - 1;
+        if (_xs_0.$ === "Nil") {
+          return _acc_0;
+        } else {
+          const _h_0 = _xs_0["head"];
+          const _t_0 = _xs_0["tail"];
+          $0 = _f_0;
+          $1 = _t_0;
+          $2 = $$insertPdf(_h_0, _acc_0);
+          continue;
+        }
+      }
+    }
+  }
+}
+function $sortPdfs(_xs_0) {
+  const _n_0 = $$List_length(_xs_0);
+  return $sortPdfs_go(_n_0, _xs_0, { $: "Nil" });
+}
+function $courseLibrary(_xs_0) {
+  const _ds_0 = $$dedupe(_xs_0);
+  return $sortPdfs(_ds_0);
+}
+function $uniqueCanonicals_and(_found_0, _rest_0) {
+  if (_found_0) {
+    return false;
+  } else {
+    return _rest_0;
+  }
+}
+function $uniqueCanonicals(_xs_0) {
+  if (_xs_0.$ === "Nil") {
+    return true;
+  } else {
+    const _t_0 = _xs_0["head"];
+    const _c_0 = _t_0["canonical"];
+    const _t_1 = _xs_0["tail"];
+    return $uniqueCanonicals_and($$hasCanonical(_t_1, _c_0), $$uniqueCanonicals(_t_1));
+  }
+}
+function $Bool_and(_a_0, _b_0) {
+  if (!_a_0) {
+    return false;
+  } else {
+    return _b_0;
+  }
+}
+function $Bool_not(_b_0) {
+  if (!_b_0) {
+    return true;
+  } else {
+    return false;
+  }
+}
+function $String_is_empty(_s_0) {
+  if (_s_0 === "") {
+    return true;
+  } else {
+    return false;
+  }
+}
+function $String_eq(_a_0, _b_0) {
+  return $Cmp_is_eq($$String_order(_a_0, _b_0));
+}
+function $List_append(_xs_0, _ys_0) {
+  if (_xs_0.$ === "Nil") {
+    return _ys_0;
+  } else {
+    const _h_0 = _xs_0["head"];
+    const _t_0 = _xs_0["tail"];
+    return { $: "Con", head: _h_0, tail: $$List_append(_t_0, _ys_0) };
+  }
+}
+function $String_is_le(_a_0, _b_0) {
+  return $Cmp_is_le($$String_order(_a_0, _b_0));
+}
+function $List_reverse(_xs_0) {
+  return $List_reverse_go(_xs_0, { $: "Nil" });
+}
+function $List_length(_xs_0) {
+  if (_xs_0.$ === "Nil") {
+    return 0;
+  } else {
+    const _t_0 = _xs_0["tail"];
+    return nat_chk($$List_length(_t_0) + 1);
+  }
+}
+function $Cmp_is_eq(_c_0) {
+  if (_c_0.$ === "EQ") {
+    return true;
+  } else {
+    return false;
+  }
+}
+function $String_order(_a_0, _b_0) {
+  return $String_order_go(_a_0, _b_0, { $: "EQ" });
+}
+function $Cmp_is_le(_c_0) {
+  if (_c_0.$ === "GT") {
+    return false;
+  } else {
+    return true;
+  }
+}
+function $List_reverse_go($0, $1) {
+  for (;; ) {
+    {
+      const _xs_0 = $0;
+      const _acc_0 = $1;
+      if (_xs_0.$ === "Nil") {
+        return _acc_0;
+      } else {
+        const _h_0 = _xs_0["head"];
+        const _t_0 = _xs_0["tail"];
+        $0 = _t_0;
+        $1 = { $: "Con", head: _h_0, tail: _acc_0 };
+        continue;
+      }
+    }
+  }
+}
+function $String_order_go($0, $1, $2) {
+  for (;; ) {
+    {
+      const _a_0 = $0;
+      const _b_0 = $1;
+      const _c_0 = $2;
+      if (_a_0 === "") {
+        if (_b_0 !== "") {
+          if (_c_0.$ === "EQ") {
+            return { $: "LT" };
+          } else {
+            return _c_0;
+          }
+        } else {
+          return _c_0;
+        }
+      } else {
+        const _t_1 = _a_0.slice(0, char_len(_a_0));
+        const _x_0 = char_code(_t_1);
+        const _t_2 = _a_0.slice(char_len(_a_0));
+        if (_b_0 === "") {
+          if (_c_0.$ === "EQ") {
+            return { $: "GT" };
+          } else {
+            return _c_0;
+          }
+        } else {
+          const _t_3 = _b_0.slice(0, char_len(_b_0));
+          const _y_0 = char_code(_t_3);
+          const _t2_0 = _b_0.slice(char_len(_b_0));
+          if (_c_0.$ === "EQ") {
+            $0 = _t_2;
+            $1 = _t2_0;
+            $2 = cmp_new(_x_0, _y_0);
+            continue;
+          } else {
+            return _c_0;
+          }
+        }
+      }
+    }
+  }
+}
+var $$idOf = $idOf;
+var $$ids = $ids;
+var $$pdfName = $pdfName;
+var $$names = $names;
+var $$String_is_empty = $String_is_empty;
+var $$Bool_not = $Bool_not;
+var $$String_eq = $String_eq;
+var $$Bool_and = $Bool_and;
+var $$hiddenMatch = $hiddenMatch;
+var $$hasCourseHidden = $hasCourseHidden;
+var $$hasHidden = $hasHidden;
+var $$sameCourse = $sameCourse;
+var $$hasCourse = $hasCourse;
+var $$keepDiscovered = $keepDiscovered;
+var $$pathOf = $pathOf;
+var $$hideCourse = $hideCourse;
+var $$keepHidden = $keepHidden;
+var $$hideRemoved_go = $hideRemoved_go;
+var $$hasId = $hasId;
+var $$pickName = $pickName;
+var $$rewriteHead = $rewriteHead;
+var $$updateById = $updateById;
+var $$asNew = $asNew;
+var $$mergeOne = $mergeOne;
+var $$withoutHidden = $withoutHidden;
+var $$uniqueIds = $uniqueIds;
+var $$hasCanonical = $hasCanonical;
+var $$keepPdf = $keepPdf;
+var $$List_reverse = $List_reverse;
+var $$pdfLe = $pdfLe;
+var $$insertPdf_step = $insertPdf_step;
+var $$List_length = $List_length;
+var $$insertPdf = $insertPdf;
+var $$dedupe = $dedupe;
+var $$uniqueCanonicals = $uniqueCanonicals;
+var $$String_order = $String_order;
+var $$List_append = $List_append;
+var courses_default = {
+  idOf: run_lib((a0) => str_out(run_loop($idOf(a0))), 1),
+  nameOf: run_lib((a0) => str_out(run_loop($nameOf(a0))), 1),
+  pathOf: run_lib((a0) => str_out(run_loop($pathOf(a0))), 1),
+  pdfName: run_lib((a0) => str_out(run_loop($pdfName(a0))), 1),
+  ids: run_lib((a0) => run_loop($ids(a0)), 1),
+  names: run_lib((a0) => run_loop($names(a0)), 1),
+  hiddenMatch: run_lib((a0, a1) => run_loop($hiddenMatch(a0, a1)), 2),
+  hasCourseHidden: run_lib((a0, a1) => run_loop($hasCourseHidden(a0, a1)), 2),
+  hasHidden: run_lib((a0, a1) => run_loop($hasHidden(a0, a1)), 2),
+  sameCourse: run_lib((a0, a1) => run_loop($sameCourse(a0, a1)), 2),
+  hasCourse: run_lib((a0, a1) => run_loop($hasCourse(a0, a1)), 2),
+  keepDiscovered: run_lib((a0, a1, a2) => run_loop($keepDiscovered(a0, a1, a2)), 3),
+  "withoutHidden.go": run_lib((a0, a1, a2) => run_loop($withoutHidden_go(a0, a1, a2)), 3),
+  withoutHidden: run_lib((a0, a1) => run_loop($withoutHidden(a0, a1)), 2),
+  hideCourse: run_lib((a0, a1, a2, a3) => run_loop($hideCourse(a0, a1, a2, a3)), 4),
+  "hideRemoved.go": run_lib((a0, a1, a2) => run_loop($hideRemoved_go(a0, a1, a2)), 3),
+  keepHidden: run_lib((a0, a1, a2) => run_loop($keepHidden(a0, a1, a2)), 3),
+  "dropReAdded.go": run_lib((a0, a1, a2) => run_loop($dropReAdded_go(a0, a1, a2)), 3),
+  dropReAdded: run_lib((a0, a1) => run_loop($dropReAdded(a0, a1)), 2),
+  hiddenAfterSave: run_lib((a0, a1, a2) => run_loop($hiddenAfterSave(a0, a1, a2)), 3),
+  hasId: run_lib((a0, a1) => run_loop($hasId(a0, str_in(a1))), 2),
+  "pickName.prev.if": run_lib((a0, a1, a2) => str_out(run_loop($pickName_prev_if(str_in(a0), str_in(a1), a2))), 3),
+  "pickName.prev": run_lib((a0, a1) => str_out(run_loop($pickName_prev(str_in(a0), str_in(a1)))), 2),
+  "pickName.cfg": run_lib((a0, a1, a2, a3) => str_out(run_loop($pickName_cfg(str_in(a0), str_in(a1), str_in(a2), a3))), 4),
+  pickName: run_lib((a0, a1, a2) => str_out(run_loop($pickName(str_in(a0), str_in(a1), str_in(a2)))), 3),
+  overlay: run_lib((a0, a1) => run_loop($overlay(a0, a1)), 2),
+  asNew: run_lib((a0) => run_loop($asNew(a0)), 1),
+  rewrite: run_lib((a0, a1, a2) => run_loop($rewrite(a0, a1, a2)), 3),
+  rewriteHead: run_lib((a0, a1) => run_loop($rewriteHead(a0, a1)), 2),
+  updateById: run_lib((a0, a1) => run_loop($updateById(a0, a1)), 2),
+  "mergeOne.has": run_lib((a0, a1, a2) => run_loop($mergeOne_has(a0, a1, a2)), 3),
+  mergeOne: run_lib((a0, a1) => run_loop($mergeOne(a0, a1)), 2),
+  "merge.go": run_lib((a0, a1) => run_loop($merge_go(a0, a1)), 2),
+  mergeCourses: run_lib((a0, a1, a2) => run_loop($mergeCourses(a0, a1, a2)), 3),
+  "uniqueIds.and": run_lib((a0, a1) => run_loop($uniqueIds_and(a0, a1)), 2),
+  uniqueIds: run_lib((a0) => run_loop($uniqueIds(a0)), 1),
+  hasCanonical: run_lib((a0, a1) => run_loop($hasCanonical(a0, str_in(a1))), 2),
+  keepPdf: run_lib((a0, a1, a2) => run_loop($keepPdf(a0, a1, a2)), 3),
+  "dedupe.go": run_lib((a0, a1) => run_loop($dedupe_go(a0, a1)), 2),
+  dedupe: run_lib((a0) => run_loop($dedupe(a0)), 1),
+  pdfLe: run_lib((a0, a1) => run_loop($pdfLe(a0, a1)), 2),
+  "insertPdf.finish": run_lib((a0) => run_loop($insertPdf_finish(a0)), 1),
+  "insertPdf.step": run_lib((a0, a1, a2, a3, a4) => run_loop($insertPdf_step(a0, a1, a2, a3, a4)), 5),
+  "insertPdf.go": run_lib((a0, a1) => run_loop($insertPdf_go(nat_in(a0), a1)), 2),
+  insertPdf: run_lib((a0, a1) => run_loop($insertPdf(a0, a1)), 2),
+  "sortPdfs.go": run_lib((a0, a1, a2) => run_loop($sortPdfs_go(nat_in(a0), a1, a2)), 3),
+  sortPdfs: run_lib((a0) => run_loop($sortPdfs(a0)), 1),
+  courseLibrary: run_lib((a0) => run_loop($courseLibrary(a0)), 1),
+  "uniqueCanonicals.and": run_lib((a0, a1) => run_loop($uniqueCanonicals_and(a0, a1)), 2),
+  uniqueCanonicals: run_lib((a0) => run_loop($uniqueCanonicals(a0)), 1)
+};
+return courses_default;
+})();
 /* B.11 R3: textos fiéis do backup/share nos dois idiomas do locale fiel
    (chaves err.backup/err.git/err.pkg/err.zip e afins). Puro; quem traduz é
    o porte via tradutorBackup. */
@@ -6881,6 +8078,10 @@ function criarMetodosAtalhos(deps) {
    a config real do usuário nunca é tocada. Sem config gravada e sem a
    costura virgem, o comportamento das provas B.1–B.5 (curso sintético)
    segue intacto pelo caminho legado injetado. */
+/* Núcleos gerados da cópia fiel (`casca-real/src/generated`, intocáveis):
+   `normalizeHidden` (`desk/config.cjs:192-214` → `core/config.bend`) e
+   `hiddenAfterSave`/`mergeCourses` (`desk/courses.cjs:147-173,185-190` →
+   `core/courses.bend`) usam o MESMO artefato da 1.5.3, sem regra à mão. */
 
 /**
  * @typedef {{
@@ -7079,6 +8280,258 @@ function normalizarMateriaConfig(bruto) {
   return cor ? {...materia, color: cor} : materia;
 }
 
+/* ---------- ocultas (#516/#665-1/#706-2), espelho de desk/courses.cjs ---------- */
+
+/** @param {unknown} valor @returns {string} plataforma do host, sem `process` no webview */
+function plataformaPadraoConfig() {
+  return typeof process !== 'undefined' && process && typeof process.platform === 'string' ? process.platform : 'darwin';
+}
+
+/** @param {string} plataforma @returns {boolean} darwin/win32 dobram; linux casa exato */
+function dobraIdentidadeConfig(plataforma) {
+  return plataforma === 'darwin' || plataforma === 'win32';
+}
+
+/** @param {string} texto @returns {string} `path.posix.normalize` puro (sem node:path na webview) */
+function normalizarCaminhoPosixConfig(texto) {
+  if (!texto) return '.';
+  const absoluto = texto.startsWith('/');
+  const saida = [];
+  for (const parte of texto.split('/')) {
+    if (!parte || parte === '.') continue;
+    if (parte === '..') {
+      if (saida.length && saida[saida.length - 1] !== '..') saida.pop();
+      else if (!absoluto) saida.push('..');
+    } else saida.push(parte);
+  }
+  const junto = saida.join('/');
+  return absoluto ? `/${junto}` : (junto || '.');
+}
+
+/** @param {string} texto @returns {string} `path.win32.normalize` puro */
+function normalizarCaminhoWin32Config(texto) {
+  const entrada = texto.replace(/\//g, '\\');
+  let prefixo = '';
+  let resto = entrada;
+  if (entrada.startsWith('\\\\')) {
+    const partes = entrada.slice(2).split('\\');
+    const servidor = partes.shift() || '';
+    const recurso = partes.shift() || '';
+    prefixo = `\\\\${servidor}${recurso ? `\\${recurso}` : '\\'}`;
+    resto = partes.join('\\');
+  } else if (/^[A-Za-z]:/.test(entrada)) {
+    prefixo = entrada.slice(0, 2);
+    resto = entrada.slice(2);
+    if (resto.startsWith('\\')) { prefixo += '\\'; resto = resto.slice(1); }
+  } else if (entrada.startsWith('\\')) {
+    prefixo = '\\';
+    resto = entrada.slice(1);
+  }
+  const absoluto = prefixo.endsWith('\\') || prefixo.startsWith('\\\\');
+  const saida = [];
+  for (const parte of resto.split('\\')) {
+    if (!parte || parte === '.') continue;
+    if (parte === '..') {
+      if (saida.length && saida[saida.length - 1] !== '..') saida.pop();
+      else if (!absoluto) saida.push('..');
+    } else saida.push(parte);
+  }
+  const junto = prefixo + saida.join('\\');
+  if (!junto) return '.';
+  return /^[A-Za-z]:$/.test(junto) ? `${junto}.` : junto;
+}
+
+/** @param {unknown} valor @param {string} [plataforma] @returns {string} o `hiddenPath` fiel */
+function caminhoOcultoConfig(valor, plataforma = plataformaPadraoConfig()) {
+  const texto = String(valor ?? '');
+  const semBarra = texto.replace(/[\\/]+$/, '') || texto;
+  if (!semBarra) return '';
+  const normalizado = plataforma === 'win32'
+    ? normalizarCaminhoWin32Config(semBarra)
+    : normalizarCaminhoPosixConfig(semBarra);
+  return dobraIdentidadeConfig(plataforma) ? normalizado.normalize('NFC') : normalizado;
+}
+
+/** @param {unknown} valor @param {string} [plataforma] @returns {string} `path.basename` do host */
+function basenameCaminhoConfig(valor, plataforma = plataformaPadraoConfig()) {
+  const texto = String(valor ?? '');
+  const limpo = texto.replace(plataforma === 'win32' ? /[\\/]+$/ : /\/+$/g, '');
+  if (!limpo) return '';
+  const partes = limpo.split(plataforma === 'win32' ? /[\\/]/ : /\//);
+  return partes[partes.length - 1] || '';
+}
+
+/** @param {unknown} valor @param {string} plataforma @returns {string} o `identityOf` fiel */
+function identidadeTextoConfig(valor, plataforma) {
+  const texto = String(valor ?? '');
+  return dobraIdentidadeConfig(plataforma) ? texto.normalize('NFC').toLowerCase() : texto;
+}
+
+/** @param {any} entrada @param {string} plataforma @returns {{id: string, path: string}} */
+function entradaIdentidadeConfig(entrada, plataforma) {
+  return {
+    id: identidadeTextoConfig(entrada?.id, plataforma),
+    path: identidadeTextoConfig(caminhoOcultoConfig(entrada?.path, plataforma), plataforma),
+  };
+}
+
+/** @param {{id?: string, path?: string}} a @param {{id?: string, path?: string}} b @returns {boolean} */
+function mesmaIdentidadeConfig(a, b) {
+  return !!((a.id && b.id && a.id === b.id) || (a.path && b.path && a.path === b.path));
+}
+
+/** @param {unknown} valor @returns {{$:'None'}|{$:'Some', value: string}} `stringFact` fiel */
+function fatoTextoConfig(valor) {
+  return valor ? {$: 'Some', value: String(valor)} : {$: 'None'};
+}
+
+/** @param {any[]} itens @returns {any} lista `Con`/`Nil` do núcleo */
+function listaParaNucleoConfig(itens) {
+  let no = {$: 'Nil'};
+  for (let i = itens.length - 1; i >= 0; i -= 1) no = {$: 'Con', head: itens[i], tail: no};
+  return no;
+}
+
+/** @param {any} no @returns {any[]} */
+function listaDoNucleoConfig(no) {
+  const saida = [];
+  for (let atual = no; atual && atual.$ === 'Con'; atual = atual.tail) saida.push(atual.head);
+  return saida;
+}
+
+/** @param {any[]} cursos @returns {any} */
+function paraNucleoCursosConfig(cursos) {
+  return listaParaNucleoConfig(cursos.map((c) => ({
+    id: String(c?.id ?? ''), name: String(c?.name ?? ''), path: String(c?.path ?? ''),
+  })));
+}
+
+/** @param {any} no @returns {Array<{id: string, name: string, path: string}>} */
+function deNucleoCursosConfig(no) {
+  return listaDoNucleoConfig(no).map((c) => ({id: String(c.id), name: String(c.name), path: String(c.path)}));
+}
+
+/** @param {any[]} ocultas @returns {any} */
+function paraNucleoOcultasConfig(ocultas) {
+  return listaParaNucleoConfig(ocultas.map((h) => ({id: String(h?.id ?? ''), path: String(h?.path ?? '')})));
+}
+
+/** @param {any} no @returns {Array<{id: string, path: string}>} */
+function deNucleoOcultasConfig(no) {
+  return listaDoNucleoConfig(no).map((h) => ({id: String(h.id), path: String(h.path)}));
+}
+
+/**
+ * `hiddenCourses` normalizado como a 1.5.3 (`desk/config.cjs:192-214` +
+ * `core/config.bend` via `config.core.js`): campos aparados, id/path
+ * opcionais (os dois vazios descartam o item), lista ausente vazia. Texto
+ * legado do porte vira `{id: texto, path: ''}`; a saída é sempre `{id, path}`.
+ * @param {unknown} bruto
+ * @returns {Array<{id: string, path: string}>}
+ */
+function normalizarOcultasConfig(bruto) {
+  const lista = Array.isArray(bruto) ? bruto : [];
+  const fatos = lista.map((item) => {
+    if (typeof item === 'string') {
+      return {$: 'HiddenCourseFacts', id: fatoTextoConfig(item), path: {$: 'None'}};
+    }
+    const registro = item && typeof item === 'object' ? /** @type {Record<string, unknown>} */ (item) : {};
+    return {$: 'HiddenCourseFacts', id: fatoTextoConfig(registro.id), path: fatoTextoConfig(registro.path)};
+  });
+  return deNucleoOcultasConfig(configCore.normalizeHidden(listaParaNucleoConfig(fatos)));
+}
+
+/**
+ * O `hiddenCoursesAfterSave` fiel (`desk/courses.cjs:185-190`): quem saiu do
+ * config visível entra; quem voltou (mesmo id ou caminho normalizado) sai.
+ * @param {{courses?: any[], hiddenCourses?: any[]}} previous
+ * @param {Array<{id?: string, name?: string, path?: string}>} nextCourses
+ * @param {string} [platform]
+ * @returns {Array<{id: string, path: string}>}
+ */
+function hiddenCoursesAfterSave(previous, nextCourses, platform = plataformaPadraoConfig()) {
+  const previousCourses = (previous?.courses || []).map((c) => ({...c, path: caminhoOcultoConfig(c?.path, platform)}));
+  const previousHidden = (previous?.hiddenCourses || []).map((h) => ({
+    id: String(h?.id ?? ''), path: caminhoOcultoConfig(h?.path, platform),
+  }));
+  const next = (nextCourses || []).map((c) => ({...c, path: caminhoOcultoConfig(c?.path, platform)}));
+  return deNucleoOcultasConfig(coursesCore.hiddenAfterSave(
+    paraNucleoCursosConfig(previousCourses),
+    paraNucleoCursosConfig(next),
+    paraNucleoOcultasConfig(previousHidden),
+  ));
+}
+
+/** @param {any} entrada @param {string} plataforma @returns {string} o `savedCourseId` fiel */
+function idMateriaSalvaConfig(entrada, plataforma) {
+  const id = String(entrada?.id ?? '').trim();
+  if (id) return id;
+  const pasta = String(entrada?.path ?? '').replace(/[\\/]+$/g, '');
+  return pasta ? basenameCaminhoConfig(pasta, plataforma) : '';
+}
+
+/** @param {any} a @param {any} b @param {string} plataforma @returns {boolean} */
+function mesmaMateriaSalvaConfig(a, b, plataforma) {
+  return mesmaIdentidadeConfig(
+    entradaIdentidadeConfig({...a, id: idMateriaSalvaConfig(a, plataforma)}, plataforma),
+    entradaIdentidadeConfig({...b, id: idMateriaSalvaConfig(b, plataforma)}, plataforma),
+  );
+}
+
+/**
+ * O `coursesPreservedAfterSave` fiel (`desk/courses.cjs:210-219`): linhas do
+ * formulário mais as matérias salvas que ele nunca viu (pasta ausente na
+ * abertura), sem duplicar e sem perder as removidas de propósito.
+ * @param {any[]} savedCourses
+ * @param {any[]} visibleCourses
+ * @param {any[]} nextCourses
+ * @param {string} [platform]
+ * @returns {any[]}
+ */
+function coursesPreservedAfterSave(savedCourses, visibleCourses, nextCourses, platform = plataformaPadraoConfig()) {
+  const courses = [...(nextCourses || [])];
+  for (const entry of savedCourses || []) {
+    if (!entry || typeof entry !== 'object') continue;
+    if ((visibleCourses || []).some((course) => mesmaMateriaSalvaConfig(entry, course, platform))) continue;
+    if (courses.some((course) => mesmaMateriaSalvaConfig(entry, course, platform))) continue;
+    courses.push({...entry});
+  }
+  return courses;
+}
+
+/**
+ * O `withHiddenCourses` fiel (`desk/courses.cjs:237-245`): devolve o config
+ * do Salvar com a lista de ocultas recalculada e matérias de pasta ausente
+ * preservadas; loga só quando `hiddenCourses` muda ou há preservada.
+ * @param {any[]} previousCourses matérias visíveis antes do Salvar
+ * @param {any[]} previousHidden `config.hiddenCourses` antes do Salvar
+ * @param {Record<string, any>} incoming config normalizada do formulário
+ * @param {(area: string, line: string) => void} [log]
+ * @param {any[]} [previousSavedCourses] `config.courses` salvo antes do Salvar
+ * @param {string} [platform]
+ * @returns {Record<string, any>}
+ */
+function withHiddenCourses(
+  previousCourses,
+  previousHidden,
+  incoming,
+  log = () => {},
+  previousSavedCourses = previousCourses,
+  platform = plataformaPadraoConfig(),
+) {
+  const nextCourses = incoming?.courses || [];
+  const courses = coursesPreservedAfterSave(previousSavedCourses, previousCourses, nextCourses, platform);
+  const hidden = hiddenCoursesAfterSave({courses: previousCourses, hiddenCourses: previousHidden}, courses, platform);
+  if (JSON.stringify(hidden) !== JSON.stringify(previousHidden || [])) {
+    log('config', `matérias ocultas: ${hidden.map((item) => item.id || basenameCaminhoConfig(item.path, platform)).join(', ') || 'nenhuma'}`);
+  }
+  const preserved = courses.slice(nextCourses.length);
+  if (preserved.length) {
+    log('config', `matérias com pasta ausente preservadas no config: ${preserved.map((item) => idMateriaSalvaConfig(item, platform) || caminhoOcultoConfig(item.path, platform)).join(', ')}`);
+  }
+  return {...incoming, courses, hiddenCourses: hidden};
+}
+
 /**
  * O `config.json` inteiro normalizado, com a regra `keepSaved` dos
  * executáveis fiéis: vazio, o guardado, ou o que a sessão entregou num
@@ -7098,9 +8551,7 @@ function normalizarConfig(bruto, opcoes = {}) {
     .map(normalizarMateriaConfig)
     .filter(Boolean)
     .filter((curso, indice, lista) => lista.findIndex((outro) => outro.id === curso.id) === indice);
-  const ocultas = (Array.isArray(fonte.hiddenCourses) ? fonte.hiddenCourses : [])
-    .filter((id) => typeof id === 'string' && id)
-    .slice(0, 500);
+  const ocultas = normalizarOcultasConfig(fonte.hiddenCourses);
   /** @type {Record<string, any>} */
   const config = {
     vaultPath: typeof fonte.vaultPath === 'string' ? fonte.vaultPath.trim().slice(0, 4096) : '',
@@ -7140,15 +8591,61 @@ function sementeConfig(runtimePath) {
 }
 
 /**
- * As matérias visíveis (as não ocultadas), já com o `kind` do payload.
+ * As matérias visíveis (o `mergeCourses` fiel sem a descoberta do cofre, que
+ * o porte não tem): o config explícito vence a oculta; as ocultas casam por
+ * id OU caminho (normalizado sem barra final), dobrando caixa/forma em
+ * darwin/win32 e exatas no Linux. `descobertos` é só uma lista já
+ * descoberta injetada para provar a regra de ocultas do núcleo.
  * @param {Record<string, any>} config
+ * @param {string} [platform]
+ * @param {Array<{id: string, name?: string, path: string}>} [descobertos]
  * @returns {any[]}
  */
-function cursosVisiveisConfig(config) {
-  const ocultas = new Set(Array.isArray(config.hiddenCourses) ? config.hiddenCourses : []);
-  return (Array.isArray(config.courses) ? config.courses : [])
-    .filter((curso) => curso && !ocultas.has(curso.id))
-    .map((curso) => ({kind: 'course', id: curso.id, name: curso.name || curso.id, path: curso.path || '', color: curso.color || '#graphite'}));
+function cursosVisiveisConfig(config, platform = plataformaPadraoConfig(), descobertos = []) {
+  const fichas = Array.isArray(config?.courses) ? config.courses : [];
+  /** @type {Array<{id: string, name: string, path: string}>} */
+  const cfg = [];
+  for (const curso of fichas) {
+    if (!curso?.path) continue;
+    cfg.push({
+      id: curso.id || basenameCaminhoConfig(curso.path, platform),
+      name: curso.name || '',
+      path: curso.path,
+    });
+  }
+  const hidden = (Array.isArray(config?.hiddenCourses) ? config.hiddenCourses : [])
+    .map((h) => ({id: String(h?.id ?? ''), path: caminhoOcultoConfig(h?.path, platform)}));
+  const filtered = (Array.isArray(descobertos) ? descobertos : [])
+    .map((curso) => ({
+      id: String(curso?.id || basenameCaminhoConfig(curso?.path, platform)),
+      name: String(curso?.name || ''),
+      path: caminhoOcultoConfig(curso?.path, platform),
+    }));
+  const foldedHidden = hidden.map((entry) => entradaIdentidadeConfig(entry, platform));
+  const exactHidden = (/** @type {{id: string, path: string}} */ entry) =>
+    hidden.some((h) => (h.id && h.id === entry.id) || (h.path && h.path === entry.path));
+  const exactCfg = (/** @type {{id: string, path: string}} */ entry) =>
+    cfg.some((c) => (c.id && c.id === entry.id) || (c.path && c.path === entry.path));
+  const visible = filtered.filter((course) => {
+    const folded = entradaIdentidadeConfig(course, platform);
+    const byCfg = cfg.find((entry) => mesmaIdentidadeConfig(entradaIdentidadeConfig(entry, platform), folded));
+    if (byCfg && !exactCfg(course)) {
+      if (!byCfg.name) byCfg.name = course.name;
+      return false;
+    }
+    if (!byCfg && !exactHidden(course) && foldedHidden.some((entry) => mesmaIdentidadeConfig(entry, folded))) return false;
+    return true;
+  });
+  const mesclados = deNucleoCursosConfig(coursesCore.mergeCourses(
+    paraNucleoCursosConfig(visible),
+    paraNucleoCursosConfig(cfg),
+    paraNucleoOcultasConfig(hidden),
+  ));
+  const cores = new Map(fichas.filter((c) => c?.id).map((c) => [c.id, c.color]));
+  return mesclados.map((curso) => ({
+    kind: 'course', id: curso.id, name: curso.name || curso.id, path: curso.path || '',
+    color: cores.get(curso.id) || '#graphite',
+  }));
 }
 
 /**
@@ -7456,6 +8953,12 @@ function criarMetodosConfig(deps) {
   let modo = null;
   /** @type {Record<string, any> | null} */
   let configGuardada = null;
+  /**
+   * Caminhos de pastas de matéria existentes no último `casca_config_ler`;
+   * `null` = comando antigo sem o campo (desconhecido: tudo existe).
+   * @type {Set<string> | null}
+   */
+  let caminhosCursosExistentesConfig = null;
   let vaultExiste = false;
   /** @type {Set<string>} */
   const pastasEntregues = new Set();
@@ -7508,6 +9011,44 @@ function criarMetodosConfig(deps) {
 
   const configSemMaterias = () => configGuardada?.courses.length === 0;
 
+  /** A plataforma da identidade das matérias (mesma de `construirDadosIniciais`). */
+  const plataformaConfig = () => {
+    const informada = typeof deps.plataforma === 'function' ? deps.plataforma() : '';
+    return informada || 'darwin';
+  };
+
+  /**
+   * O `fs.existsSync(c.path)` do `mergeCourses` fiel (`desk/courses.cjs:153`)
+   * chega pelo Rust no `casca_config_ler` (`caminhos_cursos_existentes`). Fakes
+   * antigos sem o campo deixam `caminhosCursosExistentesConfig` nulo e não
+   * escondem matéria.
+   * @param {any} lida
+   */
+  function guardarExistenciaCursosConfig(lida) {
+    caminhosCursosExistentesConfig = Array.isArray(lida?.caminhos_cursos_existentes)
+      ? new Set(lida.caminhos_cursos_existentes.filter((/** @type {unknown} */ item) => typeof item === 'string'))
+      : null;
+  }
+
+  /** @param {string} caminho @returns {boolean} */
+  function pastaMateriaExisteConfig(caminho) {
+    if (!caminho) return false;
+    if (caminhosCursosExistentesConfig === null) return true;
+    return caminhosCursosExistentesConfig.has(caminho);
+  }
+
+  /**
+   * As matérias visíveis da config (o `live.courses` fiel sem a descoberta do
+   * cofre): config explícito que vence oculta e cuja pasta existe.
+   * @param {Record<string, any> | null} config
+   * @param {string} plataforma
+   * @returns {any[]}
+   */
+  function cursosVisiveisDaConfig(config, plataforma) {
+    return cursosVisiveisConfig(config || {}, plataforma)
+      .filter((curso) => pastaMateriaExisteConfig(curso.path));
+  }
+
   function cursoAtivoConfig(estado = deps.lerEstado()) {
     const id = estado.activeCourseId;
     if (!configGuardada || id === ID_LIVRE_METODOS) return null;
@@ -7558,6 +9099,7 @@ function criarMetodosConfig(deps) {
     deps.registrarReal('configModo', 'config');
     modo = 'config';
     vaultExiste = lida.vault_existe === true;
+    guardarExistenciaCursosConfig(lida);
     const casca = await deps.lerConfigCasca().catch(() => null);
     const virgem = casca?.virgem === true && !lida.existe;
     if (virgem || !lida.config || typeof lida.config !== 'object') {
@@ -7569,11 +9111,12 @@ function criarMetodosConfig(deps) {
     return modo;
   }
 
-  /** Re-lê só o fato `vaultExiste` após gravar (sem renormalizar o guardado). */
+  /** Re-lê só os fatos de disco (`vaultExiste` e pastas das matérias) após gravar. */
   async function atualizarVaultExiste() {
     try {
       const lida = /** @type {any} */ (await deps.invoke('casca_config_ler'));
       if (lida && typeof lida === 'object' && 'vault_existe' in lida) vaultExiste = lida.vault_existe === true;
+      if (lida && typeof lida === 'object') guardarExistenciaCursosConfig(lida);
     } catch { /* o fato fica o anterior */ }
   }
 
@@ -7648,7 +9191,8 @@ function criarMetodosConfig(deps) {
     }
     if (modo === 'legado') return deps.comMetaTutor(await hidratarResume(await deps.dadosLegados(estadoBase)));
     const cfg = /** @type {Record<string, any>} */ (configGuardada);
-    const visiveis = cursosVisiveisConfig(cfg);
+    const plataforma = plataformaConfig();
+    const visiveis = cursosVisiveisDaConfig(cfg, plataforma);
     const estado = {...estadoBase};
     const ativoSalvo = typeof estado.activeCourseId === 'string' ? estado.activeCourseId : '';
     const ehLivre = ativoSalvo === ID_LIVRE_METODOS || configSemMaterias();
@@ -7663,12 +9207,11 @@ function criarMetodosConfig(deps) {
     }
     const fatos = deps.fatosTutor();
     const language = idiomaResolvido(estado);
-    const plataforma = typeof deps.plataforma === 'function' ? deps.plataforma() : 'darwin';
     const dados = {
       needsSetup: precisaDeSetupConfig(cfg, vaultExiste),
       courseId: ehLivre ? ID_LIVRE_METODOS : (cursoAtivo?.id || ''),
       course: ehLivre ? (language.ui === 'en' ? 'Free' : 'Livre') : (cursoAtivo?.name || ''),
-      courses: cfg.courses.map((/** @type {any} */ curso) => ({
+      courses: visiveis.map((/** @type {any} */ curso) => ({
         kind: 'course', id: curso.id, name: curso.name, path: curso.path, color: curso.color || '#graphite',
       })),
       visibleCourses: visiveis,
@@ -7816,8 +9359,24 @@ function criarMetodosConfig(deps) {
         /* executable-host.cjs:44 (main.cjs:250): o caminho ignorado fica no log. */
         aoIgnorarExecutavel: (campo) => registrarLogFiel('config', 'info', `${campo} ignorado: o caminho muda só pelo botão Escolher ou Detectar`),
       });
+      /* boot-ipc-host.mts:129: `withHiddenCourses(live.courses, hidden, next, appendLog, live.config.courses)`
+         recalcula as ocultas e preserva matéria de pasta ausente antes do normalize final. */
+      const plataforma = plataformaConfig();
+      const visiveisAnteriores = cursosVisiveisDaConfig(configGuardada, plataforma);
+      const comOcultas = withHiddenCourses(
+        visiveisAnteriores,
+        configGuardada?.hiddenCourses || [],
+        normalizada,
+        (area, linha) => registrarLogFiel(area, 'info', linha),
+        configGuardada?.courses || [],
+        plataforma,
+      );
+      const salva = normalizarConfig(comOcultas, {
+        guardada: configGuardada,
+        entregues: executaveisEntregues,
+      });
       try {
-        await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
+        await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(salva)});
       } catch (erro) {
         /* boot-ipc-host.mts:145: o código do erro vai ao log, nunca à tela; a
            mensagem da tela continua a mesma (o Rust manda {message, code}). */
@@ -7829,15 +9388,16 @@ function criarMetodosConfig(deps) {
       }
       /* boot-ipc-host.mts:149: o save bem-sucedido vai ao log fiel. */
       registrarLogFiel('config', 'info', 'configurações salvas');
-      const mudouOpenCode = normalizada.opencodePath !== configGuardada?.opencodePath;
-      configGuardada = normalizada;
+      const anterior = configGuardada;
+      const mudouOpenCode = salva.opencodePath !== anterior?.opencodePath;
+      configGuardada = salva;
       await atualizarVaultExiste();
       /* Fiel `save-config` (`boot-ipc-host.mts:151-153`): depois de gravar a
          config com sucesso, `stopBridge('configuração salva')` antes de aplicar. */
       if (typeof deps.invalidarConnect === 'function') deps.invalidarConnect('configuração salva');
       deps.registrarReal('saveConfig', 'config.json isolado gravado');
       // B.9: o menu nativo guarda a flag do Conferir e o nome do app.
-      if (typeof deps.aoSalvarConfig === 'function') await deps.aoSalvarConfig(normalizada, mudouOpenCode);
+      if (typeof deps.aoSalvarConfig === 'function') await deps.aoSalvarConfig(salva, mudouOpenCode);
       return construirDadosIniciais();
     }),
     switchCourse: async (/** @type {any} */ id) => {
@@ -9431,7 +10991,7 @@ const TEXTOS_ROTEIRO_EN = {"rodar":"Play","pausar":"Pause","anterior":"Previous 
 /* GERADO por scripts/gerar-line-height-normal.mjs — não editar à mão.
    CSS de line-height normal medido (fiel × WebKit) para as folhas fiéis de
    casca-real/src; o shim aplica em #shim-line-height-normal. */
-const CSS_LINE_HEIGHT_NORMAL = ".activity-status{line-height:16px}.activity-action{line-height:16px}#expression{line-height:16px}.calc-unit{line-height:14.5px}.calc-angle{line-height:16px}.calc-seg button{line-height:14.5px}.pdf-seg button{line-height:14.5px}.calc-hist-head h3{line-height:14.5px}#calc-clear{line-height:14.5px}.calc-hist-empty{line-height:14.5px}#calc-history{line-height:14.5px}#calc-history button{line-height:14.5px}.calc-tips{line-height:14.5px}.goes-along{line-height:14.5px}.goes-along button{line-height:14.5px}.mention-chip{line-height:16px}.piece-ask-chip{line-height:16px}.piece-ask-payload{line-height:16px}.composer-actions button{line-height:16px}.attach-pop button{line-height:16px}.phone-pop{line-height:16px}.phone-address{line-height:14.5px}.phone-address code{line-height:14.5px}.phone-network{line-height:14.5px}.phone-network select{line-height:14.5px}#check-note .check-note-pick{line-height:14.5px}.free-limit-note .free-limit-action{line-height:14.5px}#settings-form .cfg-conferir-label{line-height:16px}#settings-form .cfg-conferir-app{line-height:16px}#settings-form .cfg-conferir-back{line-height:16px}#settings-form .check-row-app{line-height:16px}#settings-form .check-row-title{line-height:14.5px}#settings-form .cfg-conferir-foot button{line-height:14.5px}.queue-label{line-height:14.5px}.queue-item{line-height:16px}.queue-edit{line-height:16px}.queue-actions button{line-height:14.5px}#composer-foot>#context-line{line-height:16px}#composer-foot>.model-indicator{line-height:16px}.slash-head{line-height:14.5px}.slash-arg{line-height:14.5px}.slash-desc{line-height:16px}.slash-foot{line-height:14.5px}.conv-head strong{line-height:16px}#conversations-pop>.conv-head strong{line-height:16px}.conv-search{line-height:18.5px}.conv-meta{line-height:14.5px}.conv-preview{line-height:16px}.conv-empty{line-height:16px}.conv-foot .fine{line-height:14.5px}.conv-library{line-height:16px}#context-dock #pick-xopp{line-height:18.5px}#context-dock #ctx-meter{line-height:16px}#context-dock #context-summarize{line-height:18.5px}#link-dialog .link-confirm-host{line-height:18.5px}#image-dialog .image-copy-status:not(:empty){line-height:16px}#end-day-dialog label{line-height:16px}.help-head h2{line-height:19.5px}.help-head .icon-btn{line-height:19.5px}.dialog-close{line-height:19.5px}.help-version{line-height:14.5px}.settings-body label{line-height:16px}.settings-body input[type=\"text\"]{line-height:16px}.cfg-course-head{line-height:16px}#keys-dialog .keys-sub{line-height:16px}#keys-dialog .keys-group h3{line-height:16px}#keys-dialog .keys-label{line-height:16px}#keys-dialog .keys-kbd{line-height:14.5px}#keys-dialog .keys-rec{line-height:16px}#keys-dialog .keys-reset{line-height:14.5px}#keys-dialog .keys-note{line-height:14.5px}#keys-dialog .keys-status{line-height:16px}#image-dialog .image-crop-hint{line-height:16px}.header-actions > button{line-height:16px}.nav-trigger{line-height:16px}#course-tabs button{line-height:18.5px}#palette-field kbd{line-height:14.5px}#ggb-bar strong{line-height:16px}#ggb-bar button{line-height:14.5px}#ggb-bar small{line-height:14.5px}#study-pop .menu-kbd{line-height:14.5px}.nav-pop button{line-height:16px}.model-pop-lead{line-height:16px}#study-context input{line-height:16px}#study-context button{line-height:14.5px}.guide-nav-item{line-height:18.5px}.guide-nav-item::before{line-height:16px}.guide-topic code{line-height:16px}.guide-hit-section{line-height:14.5px}.guide-empty p{line-height:18.5px}.about-lead{line-height:16px}.about-update .update-text{line-height:16px}#update-panel{line-height:16px}#update-panel-actions button{line-height:16px}.about-installer-switch button{line-height:16px}.update-notes{line-height:14.5px}.about-notice .update-text{line-height:16px}.about-notice .notice-btn{line-height:16px}.about-section-head h3{line-height:16px}.component-head{line-height:16px}.component-link{line-height:16px}.component-update{line-height:16px}.component-ahead{line-height:14.5px}.component-wait{line-height:14.5px}.run-line{line-height:16px}.run-command{line-height:14.5px}.about-credits h3{line-height:16px}.about-repo{line-height:14.5px}.about-by{line-height:16px}.livros-zoom-valor{line-height:16px}.livros-numero{line-height:16px}.livros-contagem{line-height:16px}.livros-marcas-grupo{line-height:16px}.livros-marcas-nota{line-height:16px}.livros-marcas-erro{line-height:16px}.livros-blocos-selecao{line-height:16px}.livros-blocos-erro{line-height:16px}.livros-toc-marca{line-height:16px}.livros-tutor-local{line-height:16px}.livros-tutor-motor{line-height:16px}.livros-tutor-divisor{line-height:16px}.livros-tutor-escolha>.model-indicator{line-height:16px}.livros-tutor-chip{line-height:16px}.livros-tutor-erro{line-height:16px}.livros-tutor-aviso{line-height:16px}.livros-resolver{line-height:16px}.livros-quiz{line-height:18.5px}.livros-quiz-head span{line-height:16px}.livros-quiz-foot span{line-height:16px}.livros-card h2{line-height:18.5px}.livros-meta{line-height:16px}.livros-card-rodape{line-height:16px}.livros-achados{line-height:14.5px}.livros-montagem p{line-height:16px}.livros-secoes{line-height:16px}.livros-arxiv{line-height:16px}.mascote .tr-z1{line-height:33.5px}.mascote .tr-z2{line-height:23.5px}.material-empty{line-height:16px}.material-group-head{line-height:16px}.material-group-count{line-height:14.5px}.material-row-folder{line-height:14.5px}#mini-head .mini-course{line-height:16px}.model-empty{line-height:16px}.model-group-title{line-height:14.5px}.model-section-title{line-height:14.5px}.effort-field{line-height:14.5px}.model-default-field{line-height:14.5px}.chat-pop .effort-strip .effort-option{line-height:14.5px}.notebook-count{line-height:16px}.notebook-notes-group{line-height:16px}.notebook-note-date{line-height:16px}.notebook-note-path{line-height:16px}.notebook-note-edit-hint{line-height:16px}#quote-btn{line-height:14.5px}.op-title{line-height:16px}.op-providers .fine{line-height:16px}.op-providers .op-login-text{line-height:16px}.op-sub{line-height:14.5px}.op-status{line-height:14.5px}.op-provider>[data-action]{line-height:16px}.op-provider>.set-link{line-height:16px}.op-instructions{line-height:16px}.op-url code{line-height:14.5px}.op-code input{line-height:16px}.op-key input{line-height:16px}.op-key label{line-height:16px}.op-key-actions button{line-height:16px}.op-code button{line-height:16px}.op-login-body>button{line-height:16px}.op-command code{line-height:14.5px}.op-state-text{line-height:16px}.op-others summary{line-height:16px}.op-select{line-height:16px}.pdf-panel .pdf-printed{line-height:14.5px}.pdf-panel .pdf-printed input{line-height:14.5px}.pdf-panel .pdf-printed button{line-height:14.5px}.pdf-panel .pdf-drop-hint{line-height:19.5px}.nav-section h4{line-height:14.5px}.nav-empty{line-height:16px}.nav-bookmark{line-height:16px}.nav-page{line-height:14.5px}.nav-outline{line-height:16px}.pdf-restore-label{line-height:16px}.pdf-panel>.pdf-title .pdf-select{line-height:18.5px}@container reader-bar (max-width:330px){.pdf-panel>.pdf-title :is(strong,.pdf-select,.page-number){line-height:16px}}.pdf-select{line-height:18.5px}.page-number{line-height:16px}.zoom-label{line-height:14.5px}.more-item{line-height:16px}.more-item.invert::after{line-height:14.5px}.more-zoom{line-height:16px}.more-zoom-fit{line-height:14.5px}.pdf-page::before{line-height:14.5px}.pdf-find input{line-height:16px}.pdf-find button{line-height:16px}.find-count{line-height:14.5px}#chat-restore{line-height:14.5px}.release-badge{line-height:14.5px}.release-signup{line-height:16px}.release-login-body p{line-height:16px}.release-command code{line-height:16px}.release-login-foot{line-height:16px}.review-kicker{line-height:16px}.review-meta{line-height:16px}.review-note-label{line-height:16px}.review-reference-warning{line-height:16px}.review-ref{line-height:16px}.review-ref-label{line-height:16px}.review-ref-page{line-height:16px}.review-ref-page input{line-height:16px}.review-grade-when{line-height:16px}.review-group-title{line-height:16px}.review-row-meta{line-height:16px}#review-draft-status{line-height:14.5px}#settings-dialog .settings-search input{line-height:18.5px}.settings-empty{line-height:18.5px}.set-head h3{line-height:23.5px}.set-link{line-height:16px}.set-group-label{line-height:16px}#settings-form .set-row{line-height:18.5px}.set-text > span:first-child{line-height:18.5px}#settings-form .set-row input[type=\"text\"]{line-height:18.5px}#settings-form .set-row input[type=\"password\"]{line-height:18.5px}#settings-form .set-row input[type=\"search\"]{line-height:18.5px}#settings-form .set-select select{line-height:18.5px}#settings-dialog .settings-search input{line-height:18.5px}#settings-form .set-row.set-check{line-height:18.5px}.fine{line-height:16px}#accent-mode > .set-group-label{line-height:18.5px}.cfg-course-head{line-height:16px}#settings-dialog #cfg-layout .layout-presets-open{line-height:16px}#cfg-layout .set-sec>legend{line-height:16px}#settings-form #cfg-layout .cfg-layout-panel>label{line-height:16px}#settings-form #cfg-layout .cfg-layout-prefer-title{line-height:16px}#settings-form .set-sec[data-sec] .cfg-conferir-label{line-height:18.5px}.settings-hint{line-height:16px}.cfg-tabs-preview{line-height:18.5px}#free-bar>strong{line-height:16px}.free-field{line-height:14.5px}#free-bar input[type=\"text\"]{line-height:18.5px}#free-bar button{line-height:14.5px}#free-bar .free-more-pop button{line-height:16px}#tutor-material-status{line-height:16px}#quadro-tabs button{line-height:16px}#free-empty h2{line-height:19.5px}.pdf-model-caption{line-height:16px}#free-pdf-content{line-height:16px}.pdf-options>legend{line-height:16px}.pdf-view-head{line-height:16px}.pdf-status{line-height:16px}.free-promote-preview{line-height:16px}#study-plan-menu .study-plan-trigger{line-height:18.5px}.study-plan-head{line-height:18.5px}#study-plan-task-limit{line-height:16px}.study-plan-count{line-height:14.5px}#study-plan-pop .study-plan-actions>button{line-height:14.5px}#study-plan-pop .study-plan-add{line-height:16px}.study-plan-notes .study-plan-label{line-height:14.5px}.study-plan-exams h3{line-height:14.5px}.study-plan-exam{line-height:16px}.study-plan-exam-form label{line-height:14.5px}.study-plan-exam-form p{line-height:14.5px}.study-dialog h2{line-height:19.5px}.chat-library-resume strong{line-height:18.5px}.chat-library-topic{line-height:14.5px}.chat-library-row-actions button{line-height:16px}.palette-input{line-height:18.5px}.palette-section{line-height:14.5px}.palette-item kbd{line-height:14.5px}.palette-when{line-height:14.5px}.palette-hint{line-height:14.5px}.sidechat-head-title{line-height:18.5px}#sidechat-context-pop .dialog-actions button{line-height:14.5px}:is(.sidechat-empty,.chat-empty){line-height:16px}.sidechat-warn{line-height:14.5px}#sidechat-activity{line-height:14.5px}.sidechat-request-title{line-height:16px}.sidechat-request-text{line-height:16px}.sidechat-request-error{line-height:16px}.sidechat-option{line-height:14.5px}.sidechat-request-action{line-height:14.5px}.sidechat-request-submit{line-height:14.5px}.sidechat-request-input{line-height:16px}.chat-head .session-title{line-height:18.5px}#new-session-pop .conv-head strong{line-height:16px}.chat-pop button{line-height:18.5px}.chat-pop button[role=\"menuitemcheckbox\"]::after{line-height:14.5px}.chat-pop button .menu-kbd{line-height:14.5px}#ctx-meter{line-height:14.5px}.code-lang{line-height:14.5px}.img-wrap .img-copy{line-height:14.5px}.history-media-note{line-height:16px}.history-media-retry{line-height:16px}.step-output-retry{line-height:16px}.step-output-load{line-height:16px}.step-output-note{line-height:16px}.quiz-details{line-height:14.5px}.quiz-question-block .cq-header{line-height:16px}.quiz-pending{line-height:16px}.quiz-sent{line-height:16px}.quiz-dismissed{line-height:16px}.quiz-note{line-height:16px}.quiz-explain{line-height:16px}.note-heading{line-height:16px}.work-head{line-height:16px}.work-meta{line-height:14.5px}.work-step[data-row=tool] .step-label{line-height:16px}.work-step[data-row=tool] .step-preview{line-height:16px}.work-step[data-row=tool] .step-duration{line-height:14.5px}.step-label{line-height:16px}.step-preview{line-height:16px}.step-link{line-height:16px}.step-domain{line-height:14.5px}#activity{line-height:16px}.chat-find input{line-height:16px}.chat-find button{line-height:16px}.chat-find-count{line-height:14.5px}.work-error-actions{line-height:16px}#undo-notice .undo-notice-text{line-height:16px}#undo-notice .undo-notice-error{line-height:14.5px}#undo-notice .undo-notice-undo{line-height:14.5px}#undo-notice .undo-notice-timer{line-height:14.5px}";
+const CSS_LINE_HEIGHT_NORMAL = ".activity-status{line-height:16px}.activity-action{line-height:16px}.mesa-bkp .mesa-bkp-head h2{line-height:19.5px}.mesa-bkp .mesa-bkp-field{line-height:16px}.mesa-bkp .mesa-bkp-num{line-height:16px}.mesa-bkp .mesa-bkp-status strong{line-height:16px}.mesa-bkp .mesa-bkp-status span{line-height:14.5px}.mesa-bkp ul.mesa-bkp-list li .mesa-bkp-meta b{line-height:16px}.mesa-bkp ul.mesa-bkp-list li .mesa-bkp-meta span{line-height:14.5px}.mesa-bkp .mesa-bkp-preview code{line-height:14.5px}.mesa-bkp .mesa-bkp-mats{line-height:16px}.mesa-bkp .mesa-bkp-more{line-height:16px}.mesa-bkp .mesa-bkp-transcript b{line-height:14.5px}.mesa-bkp .mesa-bkp-transcript .mesa-bkp-warn{line-height:14.5px}.mesa-bkp .mesa-bkp-actions .mesa-bkp-live{line-height:16px}#expression{line-height:16px}.calc-unit{line-height:14.5px}.calc-angle{line-height:16px}.calc-seg button{line-height:14.5px}.pdf-seg button{line-height:14.5px}.calc-hist-head h3{line-height:14.5px}#calc-clear{line-height:14.5px}.calc-hist-empty{line-height:14.5px}#calc-history{line-height:14.5px}#calc-history button{line-height:14.5px}.calc-tips{line-height:14.5px}.goes-along{line-height:14.5px}.goes-along button{line-height:14.5px}.mention-chip{line-height:16px}.piece-ask-chip{line-height:16px}.piece-ask-payload{line-height:16px}.composer-actions button{line-height:16px}.attach-pop button{line-height:16px}.phone-pop{line-height:16px}.phone-address{line-height:14.5px}.phone-address code{line-height:14.5px}.phone-network{line-height:14.5px}.phone-network select{line-height:14.5px}#check-note .check-note-pick{line-height:14.5px}.free-limit-note .free-limit-action{line-height:14.5px}#settings-form .cfg-conferir-label{line-height:16px}#settings-form .cfg-conferir-app{line-height:16px}#settings-form .cfg-conferir-back{line-height:16px}#settings-form .check-row-app{line-height:16px}#settings-form .check-row-title{line-height:14.5px}#settings-form .cfg-conferir-foot button{line-height:14.5px}.queue-label{line-height:14.5px}.queue-item{line-height:16px}.queue-edit{line-height:16px}.queue-actions button{line-height:14.5px}#composer-foot>#context-line{line-height:16px}#composer-foot>.model-indicator{line-height:16px}.slash-head{line-height:14.5px}.slash-arg{line-height:14.5px}.slash-desc{line-height:16px}.slash-foot{line-height:14.5px}.conv-head strong{line-height:16px}#conversations-pop>.conv-head strong{line-height:16px}.conv-search{line-height:18.5px}.conv-meta{line-height:14.5px}.conv-preview{line-height:16px}.conv-empty{line-height:16px}.conv-foot .fine{line-height:14.5px}.conv-library{line-height:16px}#context-dock #pick-xopp{line-height:18.5px}#context-dock #ctx-meter{line-height:16px}#context-dock #context-summarize{line-height:18.5px}#link-dialog .link-confirm-host{line-height:18.5px}#image-dialog .image-copy-status:not(:empty){line-height:16px}#end-day-dialog label{line-height:16px}.help-head h2{line-height:19.5px}.help-head .icon-btn{line-height:19.5px}.dialog-close{line-height:19.5px}.help-version{line-height:14.5px}.settings-body label{line-height:16px}.settings-body input[type=\"text\"]{line-height:16px}.cfg-course-head{line-height:16px}#keys-dialog .keys-sub{line-height:16px}#keys-dialog .keys-group h3{line-height:16px}#keys-dialog .keys-label{line-height:16px}#keys-dialog .keys-kbd{line-height:14.5px}#keys-dialog .keys-rec{line-height:16px}#keys-dialog .keys-reset{line-height:14.5px}#keys-dialog .keys-note{line-height:14.5px}#keys-dialog .keys-status{line-height:16px}#image-dialog .image-crop-hint{line-height:16px}.header-actions > button{line-height:16px}.nav-trigger{line-height:16px}#course-tabs button{line-height:18.5px}#palette-field kbd{line-height:14.5px}#ggb-bar strong{line-height:16px}#ggb-bar button{line-height:14.5px}#ggb-bar small{line-height:14.5px}#study-pop .menu-kbd{line-height:14.5px}.nav-pop button{line-height:16px}.model-pop-lead{line-height:16px}#study-context input{line-height:16px}#study-context button{line-height:14.5px}.guide-nav-item{line-height:18.5px}.guide-nav-item::before{line-height:16px}.guide-topic code{line-height:16px}.guide-hit-section{line-height:14.5px}.guide-empty p{line-height:18.5px}.about-lead{line-height:16px}.about-update .update-text{line-height:16px}#update-panel{line-height:16px}#update-panel-actions button{line-height:16px}.about-installer-switch button{line-height:16px}.update-notes{line-height:14.5px}.about-notice .update-text{line-height:16px}.about-notice .notice-btn{line-height:16px}.about-section-head h3{line-height:16px}.component-head{line-height:16px}.component-link{line-height:16px}.component-update{line-height:16px}.component-ahead{line-height:14.5px}.component-wait{line-height:14.5px}.run-line{line-height:16px}.run-command{line-height:14.5px}.about-credits h3{line-height:16px}.about-repo{line-height:14.5px}.about-by{line-height:16px}.livros-zoom-valor{line-height:16px}.livros-numero{line-height:16px}.livros-contagem{line-height:16px}.livros-marcas-grupo{line-height:16px}.livros-marcas-nota{line-height:16px}.livros-marcas-erro{line-height:16px}.livros-blocos-selecao{line-height:16px}.livros-blocos-erro{line-height:16px}.livros-toc-marca{line-height:16px}.livros-tutor-local{line-height:16px}.livros-tutor-motor{line-height:16px}.livros-tutor-divisor{line-height:16px}.livros-tutor-escolha>.model-indicator{line-height:16px}.livros-tutor-chip{line-height:16px}.livros-tutor-erro{line-height:16px}.livros-tutor-aviso{line-height:16px}.livros-resolver{line-height:16px}.livros-quiz{line-height:18.5px}.livros-quiz-head span{line-height:16px}.livros-quiz-foot span{line-height:16px}.livros-card h2{line-height:18.5px}.livros-meta{line-height:16px}.livros-card-rodape{line-height:16px}.livros-achados{line-height:14.5px}.livros-montagem p{line-height:16px}.livros-secoes{line-height:16px}.livros-arxiv{line-height:16px}.mascote .tr-z1{line-height:32.5px}.mascote .tr-z2{line-height:22.5px}.material-empty{line-height:16px}.material-group-head{line-height:16px}.material-group-count{line-height:14.5px}.material-row-folder{line-height:14.5px}#mini-head .mini-course{line-height:16px}.model-empty{line-height:16px}.model-group-title{line-height:14.5px}.model-section-title{line-height:14.5px}.effort-field{line-height:14.5px}.model-default-field{line-height:14.5px}.chat-pop .effort-strip .effort-option{line-height:14.5px}.notebook-count{line-height:16px}.notebook-notes-group{line-height:16px}.notebook-note-date{line-height:16px}.notebook-note-path{line-height:16px}.notebook-note-edit-hint{line-height:16px}#quote-btn{line-height:14.5px}.op-title{line-height:16px}.op-providers .fine{line-height:16px}.op-providers .op-login-text{line-height:16px}.op-sub{line-height:14.5px}.op-status{line-height:14.5px}.op-provider>[data-action]{line-height:16px}.op-provider>.set-link{line-height:16px}.op-instructions{line-height:16px}.op-url code{line-height:14.5px}.op-code input{line-height:16px}.op-key input{line-height:16px}.op-key label{line-height:16px}.op-key-actions button{line-height:16px}.op-code button{line-height:16px}.op-login-body>button{line-height:16px}.op-command code{line-height:14.5px}.op-state-text{line-height:16px}.op-others summary{line-height:16px}.op-select{line-height:16px}.study-note-card .study-note-meta{line-height:16px}.study-note-actions button{line-height:16px}.study-notes-target{line-height:16px}.study-notes-dialog .study-notes-bar label{line-height:16px}.study-notes-dialog .study-notes-ref{line-height:16px}.study-notes-dialog #study-note-quote{line-height:16.5px}.pdf-panel .pdf-printed{line-height:14.5px}.pdf-panel .pdf-printed input{line-height:14.5px}.pdf-panel .pdf-printed button{line-height:14.5px}.pdf-panel .pdf-drop-hint{line-height:19.5px}.nav-section h4{line-height:14.5px}.nav-empty{line-height:16px}.nav-bookmark{line-height:16px}.nav-page{line-height:14.5px}.nav-outline{line-height:16px}.pdf-restore-label{line-height:16px}.pdf-panel>.pdf-title .pdf-select{line-height:18.5px}@container reader-bar (max-width:330px){.pdf-panel>.pdf-title :is(strong,.pdf-select,.page-number){line-height:16px}}.pdf-select{line-height:18.5px}.page-number{line-height:16px}.zoom-label{line-height:14.5px}.more-item{line-height:16px}.more-item.invert::after{line-height:14.5px}.more-zoom{line-height:16px}.more-zoom-fit{line-height:14.5px}.pdf-page::before{line-height:14.5px}.pdf-find input{line-height:16px}.pdf-find button{line-height:16px}.find-count{line-height:14.5px}#chat-restore{line-height:14.5px}.release-badge{line-height:14.5px}.release-signup{line-height:16px}.release-login-body p{line-height:16px}.release-command code{line-height:16px}.release-login-foot{line-height:16px}.review-kicker{line-height:16px}.review-meta{line-height:16px}.review-note-label{line-height:16px}.review-reference-warning{line-height:16px}.review-ref{line-height:16px}.review-ref-label{line-height:16px}.review-ref-page{line-height:16px}.review-ref-page input{line-height:16px}.review-grade-when{line-height:16px}.review-group-title{line-height:16px}.review-row-meta{line-height:16px}#review-draft-status{line-height:14.5px}#cfg-layout-preview-toggle{line-height:14.5px}#settings-dialog .settings-search input{line-height:18.5px}.settings-empty{line-height:18.5px}.set-head h3{line-height:23.5px}.set-link{line-height:16px}.set-group-label{line-height:16px}#settings-form .set-row{line-height:18.5px}.set-text > span:first-child{line-height:18.5px}#settings-form .set-row input[type=\"text\"]{line-height:18.5px}#settings-form .set-row input[type=\"password\"]{line-height:18.5px}#settings-form .set-row input[type=\"search\"]{line-height:18.5px}#settings-form .set-select select{line-height:18.5px}#settings-dialog .settings-search input{line-height:18.5px}#settings-form .set-row.set-check{line-height:18.5px}.fine{line-height:16px}#accent-mode > .set-group-label{line-height:18.5px}.cfg-course-head{line-height:16px}#settings-dialog #cfg-layout .layout-presets-open{line-height:16px}#cfg-layout .set-sec>legend{line-height:16px}#settings-form #cfg-layout .cfg-layout-panel>label{line-height:16px}#settings-form #cfg-layout .cfg-layout-prefer-title{line-height:16px}#settings-form .set-sec[data-sec] .cfg-conferir-label{line-height:18.5px}.settings-hint{line-height:16px}.cfg-tabs-preview{line-height:18.5px}#free-bar>strong{line-height:16px}.free-field{line-height:14.5px}#free-bar input[type=\"text\"]{line-height:18.5px}#free-bar button{line-height:14.5px}#free-bar .free-more-pop button{line-height:16px}#tutor-material-status{line-height:16px}#quadro-tabs button{line-height:16px}#free-empty h2{line-height:19.5px}.pdf-model-caption{line-height:16px}#free-pdf-content{line-height:16px}.pdf-options>legend{line-height:16px}.pdf-view-head{line-height:16px}.pdf-status{line-height:16px}.free-promote-preview{line-height:16px}#study-plan-menu .study-plan-trigger{line-height:18.5px}.study-plan-head{line-height:18.5px}#study-plan-task-limit{line-height:16px}.study-plan-count{line-height:14.5px}#study-plan-pop .study-plan-actions>button{line-height:14.5px}#study-plan-pop .study-plan-add{line-height:16px}.study-plan-notes .study-plan-label{line-height:14.5px}.study-plan-exams h3{line-height:14.5px}.study-plan-exam{line-height:16px}.study-plan-exam-form label{line-height:14.5px}.study-plan-exam-form p{line-height:14.5px}.study-search-result .study-search-meta{line-height:16px}.study-search-dialog .study-search-filter-label{line-height:16px}.study-search-reset{line-height:16px}.study-stats-attempts h3{line-height:14.5px}.study-stats-attempts ol{line-height:16px}.study-stats-review-legend{line-height:16px}.study-stats-head h2{line-height:19.5px}.study-stats-field{line-height:14.5px}.study-stats-field input{line-height:16px}.study-stats-segment button{line-height:16px}.study-stats-support{line-height:16px}.study-stats-timer p{line-height:16px}.study-stats-empty{line-height:16px}.study-stats-courses{line-height:16px}.study-stats-courses th{line-height:14.5px}.study-stats-courses td{line-height:16.5px}.study-stats-courses th:first-child{line-height:16px}.study-stats-courses td:first-child{line-height:16px}.study-stats-usage summary{line-height:16px}.study-stats-usage p{line-height:16px}.study-stats-warn{line-height:16px}.study-dialog h2{line-height:19.5px}.chat-library-resume strong{line-height:18.5px}.chat-library-topic{line-height:14.5px}.chat-library-row-actions button{line-height:16px}.palette-input{line-height:18.5px}.palette-section{line-height:14.5px}.palette-item kbd{line-height:14.5px}.palette-when{line-height:14.5px}.palette-hint{line-height:14.5px}.sidechat-head-title{line-height:18.5px}#sidechat-context-pop .dialog-actions button{line-height:14.5px}:is(.sidechat-empty,.chat-empty){line-height:16px}.sidechat-warn{line-height:14.5px}#sidechat-activity{line-height:14.5px}.sidechat-request-title{line-height:16px}.sidechat-request-text{line-height:16px}.sidechat-request-error{line-height:16px}.sidechat-option{line-height:14.5px}.sidechat-request-action{line-height:14.5px}.sidechat-request-submit{line-height:14.5px}.sidechat-request-input{line-height:16px}.chat-head .session-title{line-height:18.5px}#new-session-pop .conv-head strong{line-height:16px}.chat-pop button{line-height:18.5px}.chat-pop button[role=\"menuitemcheckbox\"]::after{line-height:14.5px}.chat-pop button .menu-kbd{line-height:14.5px}#ctx-meter{line-height:14.5px}.code-lang{line-height:14.5px}.img-wrap .img-copy{line-height:14.5px}.history-media-note{line-height:16px}.history-media-retry{line-height:16px}.step-output-retry{line-height:16px}.step-output-load{line-height:16px}.step-output-note{line-height:16px}.quiz-details{line-height:14.5px}.quiz-question-block .cq-header{line-height:16px}.quiz-pending{line-height:16px}.quiz-sent{line-height:16px}.quiz-dismissed{line-height:16px}.quiz-note{line-height:16px}.quiz-explain{line-height:16px}.note-heading{line-height:16px}.work-head{line-height:16px}.work-meta{line-height:14.5px}.work-step[data-row=tool] .step-label{line-height:16px}.work-step[data-row=tool] .step-preview{line-height:16px}.work-step[data-row=tool] .step-duration{line-height:14.5px}.step-label{line-height:16px}.step-preview{line-height:16px}.step-link{line-height:16px}.step-domain{line-height:14.5px}#activity{line-height:16px}.chat-find input{line-height:16px}.chat-find button{line-height:16px}.chat-find-count{line-height:14.5px}.work-error-actions{line-height:16px}#undo-notice .undo-notice-text{line-height:16px}#undo-notice .undo-notice-error{line-height:14.5px}#undo-notice .undo-notice-undo{line-height:14.5px}#undo-notice .undo-notice-timer{line-height:14.5px}#tutor-state .chat-empty{line-height:16px}.livros-marcas-ir q{line-height:16.5px}.livros-marcas-form q{line-height:16.5px}";
 
 /* Livros da casca (Etapa B.7): estante, leitor, correções do índice, marcas,
    exercício do livro, quiz da seção, prova do capítulo e tutor do livro —
@@ -18338,7 +19898,14 @@ function criarMateriaisLivres(sessoes, deps) {
     const config = (await deps.lerConfigJson()) || {};
     const atuais = (Array.isArray(config.courses) ? config.courses : [])
       .filter((/** @type {any} */ curso) => curso && curso.id !== alvo.cursoId && curso.id !== ID_LIVRE);
-    const configAtualizada = {...config, courses: [...atuais, {id: alvo.cursoId, name: alvo.nome, path: alvo.path}]};
+    /* A 1.5.3 grava a config já normalizada (`free-promotion-host.cjs:138`);
+       aqui ela vem crua do disco, e a lista antiga do porte (textos) voltaria
+       a ser gravada fora do formato `{id, path}`. */
+    const configAtualizada = {
+      ...config,
+      courses: [...atuais, {id: alvo.cursoId, name: alvo.nome, path: alvo.path}],
+      hiddenCourses: normalizarOcultasConfig(config.hiddenCourses),
+    };
     await deps.gravarConfigJson(configAtualizada);
     const desk = await deps.lerDesk();
     const saved = sanitizarEstadoCurso(alvo.courseState || {});
@@ -35687,11 +37254,12 @@ function aplicarEstiloBackupGeometria() {
   if (document.getElementById('shim-backup-geometria')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-backup-geometria';
-  estilo.textContent = '.mesa-bkp-sec[data-bkp-sec="backup"] .mesa-bkp-field>span{line-height:16px}'
-    + '.mesa-bkp-sec[data-bkp-sec="backup"] .mesa-bkp-status strong{line-height:16px}'
-    + '.mesa-bkp-sec[data-bkp-sec="backup"]{max-width:303px}';
+  /* Os line-height de 16px do rótulo e do `strong` do status agora saem do
+     gerador (backup-panel-style.mjs: `.mesa-bkp .mesa-bkp-field` e
+     `.mesa-bkp .mesa-bkp-status strong`); aqui fica só a largura medida. */
+  estilo.textContent = '.mesa-bkp-sec[data-bkp-sec="backup"]{max-width:303px}';
   document.head.appendChild(estilo);
-  registrarReal('backupGeometria', 'override de geometria do Backup aplicado (line-height 16px; coluna 303px da fiel)');
+  registrarReal('backupGeometria', 'override de geometria do Backup aplicado (coluna 303px da fiel)');
 }
 
 /** Alça de redimensionar do textarea (revisão de campo, 14/12;
@@ -35874,9 +37442,11 @@ function aplicarEstiloEstatisticasLineHeight() {
   if (document.getElementById('shim-estatisticas-line-height')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-estatisticas-line-height';
-  estilo.textContent = '.study-stats-head h2{line-height:20px}.study-stats-support{line-height:16px}.study-stats-timer p{line-height:16px}.study-stats-courses th:first-child{line-height:16px}.study-stats-usage summary{line-height:16px}.study-stats-usage p{line-height:16px}.study-stats-dialog .study-stats-dot{border-radius:2px}';
+  /* Os line-height das Estatísticas saem do gerador (study-stats.mjs e
+     study-stats-review/attempts.mjs); aqui fica só o raio medido do marcador. */
+  estilo.textContent = '.study-stats-dialog .study-stats-dot{border-radius:2px}';
   document.head.appendChild(estilo);
-  registrarReal('estatisticasLineHeight', 'override das Estatísticas aplicado (line-height 20px/16px, raio do marcador 2px)');
+  registrarReal('estatisticasLineHeight', 'override das Estatísticas aplicado (raio do marcador 2px)');
 }
 
 /** Paleta ⌘K (recaptura isolada, 15/12): sem `line-height`
@@ -35972,7 +37542,7 @@ function aplicarEstiloConfigLineHeight() {
   if (document.getElementById('shim-config-line-height')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-config-line-height';
-  estilo.textContent = '#settings-sec-abas .set-head h3,#settings-sec-mesa .set-head h3,#settings-sec-avisos .set-head h3,#settings-sec-pastas .set-head h3,#settings-sec-leitores .set-head h3{line-height:24px}#settings-sec-abas .set-text>span:first-child,#settings-sec-mesa .set-text>span:first-child,#settings-sec-avisos .set-text>span:first-child,#settings-sec-pastas .set-text>span:first-child{line-height:18.5px}#settings-sec-pastas .cfg-conferir-label{line-height:18.5px}#settings-sec-pastas .set-text{line-height:18.5px}#settings-sec-abas .set-group-label,#settings-sec-mesa .set-group-label,#settings-sec-avisos .set-group-label,#settings-sec-pastas .set-group-label{line-height:16px}#settings-sec-avisos #accent-mode>.set-group-label{line-height:18.5px}#settings-sec-mesa .fine:not(.set-desc),#settings-sec-pastas .fine:not(.set-desc){line-height:16px}#settings-sec-pastas .op-others summary{line-height:16px}#settings-sec-pastas .op-name{line-height:17px}#settings-sec-pastas .op-sub,#settings-sec-pastas .op-status,#settings-sec-pastas .provider-mono{line-height:14.6px}#cfg-layout .set-sec>legend{line-height:16px;width:fit-content}#cfg-layout .cfg-layout-panel>label,#cfg-layout .cfg-layout-prefer-title{line-height:16px}#cfg-layout .fine{line-height:16px}#cfg-layout .cfg-layout-preview-toggle{line-height:14.6px}#settings-dialog .settings-hint{line-height:16px}';
+  estilo.textContent = '#settings-sec-abas .set-head h3,#settings-sec-mesa .set-head h3,#settings-sec-avisos .set-head h3,#settings-sec-pastas .set-head h3,#settings-sec-leitores .set-head h3{line-height:24px}#settings-sec-abas .set-text>span:first-child,#settings-sec-mesa .set-text>span:first-child,#settings-sec-avisos .set-text>span:first-child,#settings-sec-pastas .set-text>span:first-child{line-height:18.5px}#settings-sec-pastas .cfg-conferir-label{line-height:18.5px}#settings-sec-pastas .set-text{line-height:18.5px}#settings-sec-abas .set-group-label,#settings-sec-mesa .set-group-label,#settings-sec-avisos .set-group-label,#settings-sec-pastas .set-group-label{line-height:16px}#settings-sec-avisos #accent-mode>.set-group-label{line-height:18.5px}#settings-sec-mesa .fine:not(.set-desc),#settings-sec-pastas .fine:not(.set-desc){line-height:16px}#settings-sec-pastas .op-others summary{line-height:16px}#settings-sec-pastas .op-name{line-height:17px}#settings-sec-pastas .op-sub,#settings-sec-pastas .op-status,#settings-sec-pastas .provider-mono{line-height:14.6px}#cfg-layout .set-sec>legend{line-height:16px;width:fit-content}#cfg-layout .cfg-layout-panel>label,#cfg-layout .cfg-layout-prefer-title{line-height:16px}#cfg-layout .fine{line-height:16px}#settings-dialog .settings-hint{line-height:16px}';
   document.head.appendChild(estilo);
   registrarReal('configLineHeight', 'override de line-height das Configurações aplicado (24px/18.5px/16px, legend fit-content)');
 }

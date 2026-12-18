@@ -321,6 +321,14 @@ test('D3: promover cria a pasta, a config, o desk e o recibo, e adota a matéria
   assert.ok(disco.ordem.indexOf('diario:applying') < disco.ordem.indexOf('commit'), disco.ordem.join(','));
 });
 
+test('D3: promover grava as matérias ocultas só no formato {id, path} da 1.5.3', async () => {
+  const {materiais, disco} = montarD2D3();
+  disco.config.hiddenCourses = ['Fisica Legada', {id: 'Logica', path: '/v/Logica'}];
+  await materiais.salvarMaterial({title: 'Aula', markdown: MD_AULA});
+  await materiais.promover('Física Nova');
+  assert.deepEqual(disco.config.hiddenCourses, [{id: 'Fisica Legada', path: ''}, {id: 'Logica', path: '/v/Logica'}]);
+});
+
 test('D3: falha no commit desfaz config, desk, pasta e registro (rollback fiel)', async () => {
   const {materiais, sessoes, disco} = montarD2D3({
     sobrescreverDeps: {
