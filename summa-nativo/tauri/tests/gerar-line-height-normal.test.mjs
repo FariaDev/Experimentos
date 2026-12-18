@@ -165,3 +165,38 @@ test('grupo 1: não vaza para elemento com line-height explícito ou herdado', (
     assert.ok(!css.includes(proibido), `regra nova mudaria elemento com line-height explícito/efetivo: ${proibido}`);
   }
 });
+
+test('grupo 2: resolve tamanhos relativos determináveis e lista o resto com motivo', () => {
+  const css = gerar(
+    '.escopo{--tam:12px}.escopo .x{font-size:var(--tam)}'
+    + '.soma{font-size:calc(10px + 2px)}'
+    + '.pto{font-size:9pt}'
+    + '.em{font-size:1.2em}'
+    + '.clamp{font-size:clamp(13px,3.1cqw,16px)}'
+    + '.leitura{font-size:var(--reading-size)}',
+  );
+  assert.equal(css, '.escopo .x{line-height:16px}.soma{line-height:16px}.pto{line-height:16px}');
+  const arvore = calcularModuloLineHeightNormalDaArvore();
+  assert.ok(Array.isArray(arvore.lacunas) && arvore.lacunas.length > 0, 'lacunas dos tamanhos relativos listadas');
+  const acha = (seletor) => arvore.lacunas.find((l) => l.seletor === seletor);
+  const calc = acha('.guide-next-name');
+  assert.ok(calc, 'declaração calc de .guide-next-name listada');
+  assert.equal(calc.resolvidoPx, 20, 'calc(var(--fs-2xl) + var(--space-0)) = 20px');
+  assert.match(calc.motivo, /line-height explícito/i);
+  const clamp = acha('.reader-sheet');
+  assert.ok(clamp, 'clamp de .reader-sheet listado');
+  assert.match(clamp.motivo, /cqw|contêiner|clamp/i);
+  const qr = acha('.qr-read');
+  assert.ok(qr, 'var(--qr-text-small) listado');
+  assert.equal(qr.resolvidoPx, 11, '--qr-text-small definido uma vez no .qr = 11px');
+  assert.match(qr.motivo, /HOST_CSS|1\.5/);
+});
+
+test('grupo 2: não vaza para line-height explícito e mantém a poda por especificidade', () => {
+  const css = gerar(
+    '.pai{line-height:1.5}.pai .filho{font-size:var(--fs-sm)}'
+    + '.base{font-size:12px}.base.alt{font-size:calc(13px + 0px)}'
+    + '.travado{font-size:calc(10px + 2px);line-height:1.2}',
+  );
+  assert.equal(css, '');
+});

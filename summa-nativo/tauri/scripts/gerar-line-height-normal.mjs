@@ -11,6 +11,20 @@ const DIR_MEDICAO = path.join(RAIZ, 'capturas-line-height-normal');
 const DESTINO = path.join(RAIZ, 'casca-real', 'line-height-normal-gerado.mjs');
 const FAMILIAS = ['sans', 'mono', 'serif'];
 const TAGS_HTML = ['label', 'button', 'input', 'select', 'textarea', 'summary', 'table', 'dialog', 'form', 'img', 'svg', 'header', 'footer', 'nav', 'main', 'aside', 'section', 'article', 'span', 'div', 'p', 'ul', 'ol', 'li', 'pre', 'code'];
+const ARQUIVOS_LINE_HEIGHT_IFRAME = new Set(['casca-real/src/quadro/kit-roteiro/roteiro.css']);
+const MOTIVOS_VARIAVEL = {
+  '--reading-size': 'varia com :root[data-reading-size] (14/15/16/17px; style.css:156,190-192)',
+  '--reading-h1-size': 'calc(var(--reading-size) + 2px) sobre variável que muda por data-reading-size',
+  '--reading-h2-size': 'calc(var(--reading-size) + 1px) sobre variável que muda por data-reading-size',
+  '--reading-code-size': 'varia com data-reading-size/data-code-size (style.css:166,197-198)',
+  '--reading-math-size': '1.09em/1.21em/1.33em e KaTeX com line-height:1.2 explícito',
+  '--reading-table-size': 'calc(var(--reading-size) - 3px) sobre variável que muda por data-reading-size',
+  '--livros-zoom': 'definida inline por leitor.mjs (zoom variável)',
+  '--fit': 'definida inline por template-page.mjs (escala variável)',
+  '--text-scale-factor': 'calculada por --total-scale-factor/--min-font-size da camada do PDF.js em runtime',
+  '--font-height': 'definida inline pela camada de texto do PDF.js em runtime',
+  '--fs-speech': 'definida só em body[data-first-run] #setup (style.css:186; first-run.css excluída pelo line-height global)',
+};
 const REGEX_CSS_MJS = /\b(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*`([\s\S]*?)`;/g;
 const REGEX_STYLE_TEXT_MJS = /\bstyle\.textContent\s*=\s*`([\s\S]*?)`;/g;
 const REGEX_INLINE_STYLE_MJS = /([A-Za-z_$][\w$]*)\.setAttribute\(\s*['"]style['"]\s*,\s*(['"`])([\s\S]*?)\2\s*\)/g;
@@ -62,7 +76,9 @@ export function extrairClassesDeMjs(fonte) {
 /** @typedef {{fiel: number, webkit: number}} ParMedido */
 /** @typedef {{porFamilia: Record<string, Record<string, ParMedido>>, tamanhos: number[]}} TabelaMedida */
 /** @typedef {{arquivo: string, seletor: string, contexto: string[], familia: string, tamanhoPx: number, valorPx: number}} RegraGerada */
-/** @typedef {{css: string, regras: RegraGerada[], porArquivo: Record<string, number>}} SaidaGerador */
+/** @typedef {{arquivo: string, seletor: string, prop: string, valor: string, resolvidoPx?: number, motivo: string}} LacunaGerador */
+/** @typedef {{css: string, regras: RegraGerada[], porArquivo: Record<string, number>, lacunas: LacunaGerador[]}} SaidaGerador */
+/** @typedef {{status: 'ok', px: number, relativo: boolean, motivo?: string} | {status: 'indeterminado', motivo: string} | {status: 'token-desconhecido', valor: string}} ResolucaoTamanho */
 /** Remove comentários CSS (troca por vazio; seletores/valores não têm `/*`). @param {string} css @returns {string} */
 export function removerComentariosCss(css) {
   return css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -165,7 +181,7 @@ export function lerRegrasCss(css, arquivo) {
   analisar(css, []);
   return regras;
 }
-/** Tokens `--fs-*` do `:root` de style.css (a escala do app). @param {string} cssStyle @returns {Record<string, number>} */
+/** Tokens numéricos em px do `:root` de style.css (a escala `--fs-*` e os `--space-*`/medidas usados em `calc()`). @param {string} cssStyle @returns {Record<string, number>} */
 export function lerTokensFieis(cssStyle) {
   const limpo = removerComentariosCss(cssStyle).replace(/\r\n/g, '\n');
   const bloco = /:root\s*\{([^}]*)\}/.exec(limpo);
@@ -174,11 +190,11 @@ export function lerTokensFieis(cssStyle) {
   }
   const tokens = {};
   for (const decl of lerDeclaracoes(bloco[1])) {
-    const achado = /^(--fs-[a-z0-9-]+)$/.exec(decl.prop);
-    const px = /^([0-9]*\.?[0-9]+)px$/.exec(decl.valor);
+    const achado = /^(--[a-z0-9-]+)$/.exec(decl.prop);
+    const px = /^(-?[0-9]*\.?[0-9]+)px$/.exec(decl.valor);
     if (achado && px) tokens[achado[1]] = Number(px[1]);
   }
-  if (!Object.keys(tokens).length) {
+  if (!Object.keys(tokens).some((k) => k.startsWith('--fs-'))) {
     throw new Error(`lerTokensFieis: recebido ${JSON.stringify(bloco[1].slice(0, 80))}; esperado tokens --fs-* em px no :root`);
   }
   return tokens;
@@ -331,36 +347,256 @@ function conflitaComAncora(candSel, lhSel, classesAncora) {
 function temLineHeightExplicito(regra) {
   return regra.declaracoes.some((d) => d.prop === 'line-height' || (d.prop === 'font' && d.valor.includes('/')));
 }
-/** @param {Declaracao[]} declaracoes @param {Record<string, number>} tokens @returns {{px: number, valor: string} | null | 'token-desconhecido'} */
-function resolverTamanhoLiteral(declaracoes, tokens) {
-  const literais = declaracoes.filter((d) => d.prop === 'font-size');
-  if (literais.length) {
-    const valor = literais[literais.length - 1].valor.replace(/\s*!important\s*$/i, '').trim();
-    const token = /^var\(\s*(--fs-[a-z0-9-]+)(?:\s*,[^)]+)?\s*\)$/i.exec(valor);
-    if (token) {
-      if (tokens[token[1]] === undefined) return 'token-desconhecido';
-      return {px: tokens[token[1]], valor};
+/** @param {number} n @returns {number} */
+function arredondarPx(n) {
+  return Math.round(n * 1e6) / 1e6;
+}
+/** @param {string} texto @returns {{nome: string, fallback: string | null} | null} */
+function lerChamadaVar(texto) {
+  const t = texto.trim();
+  if (!/^var\(/i.test(t) || !t.endsWith(')')) return null;
+  let profundidade = 0;
+  let aspas = '';
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (aspas) {
+      if (c === '\\') { i += 1; continue; }
+      if (c === aspas) aspas = '';
+      continue;
     }
-    const px = /^([0-9]*\.?[0-9]+)px$/i.exec(valor);
-    if (px) return {px: Number(px[1]), valor};
-    return null;
+    if (c === '"' || c === "'") { aspas = c; continue; }
+    if (c === '(') profundidade += 1;
+    else if (c === ')') {
+      profundidade -= 1;
+      if (profundidade === 0 && i !== t.length - 1) return null;
+    }
   }
-  const atalhos = declaracoes.filter((d) => d.prop === 'font');
-  if (!atalhos.length) return null;
-  const valor = atalhos[atalhos.length - 1].valor.trim();
-  if (valor.includes('/')) return null;
-  const pedacos = valor.split(/\s+/);
-  if (pedacos.some((p) => /^(?:inherit|initial|unset|revert|revert-layer)$/i.test(p))) return null;
-  for (const pedaco of pedacos) {
-    const token = /^var\(\s*(--fs-[a-z0-9-]+)(?:\s*,[^)]+)?\s*\)$/i.exec(pedaco);
-    if (token) {
-      if (tokens[token[1]] === undefined) return 'token-desconhecido';
-      return {px: tokens[token[1]], valor: pedaco};
+  if (profundidade !== 0) return null;
+  const partes = dividirTopo(t.slice(4, -1), ',').map((p) => p.trim());
+  if (!partes.length || !/^--[a-z0-9-]+$/i.test(partes[0])) return null;
+  return {nome: partes[0], fallback: partes.length > 1 ? partes.slice(1).join(',').trim() : null};
+}
+/** @param {string} texto @param {string} funcao @returns {string | null} */
+function interiorDeFuncao(texto, funcao) {
+  const t = texto.trim();
+  if (!new RegExp(`^${funcao}\\(`, 'i').test(t) || !t.endsWith(')')) return null;
+  let profundidade = 0;
+  let aspas = '';
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (aspas) {
+      if (c === '\\') { i += 1; continue; }
+      if (c === aspas) aspas = '';
+      continue;
     }
-    if (/^[0-9]*\.?[0-9]+px$/i.test(pedaco)) return {px: Number.parseFloat(pedaco), valor: pedaco};
-    if (/^var\(/i.test(pedaco) || /^[0-9]*\.?[0-9]+(?:em|pt|rem|%|vw|vh)$/i.test(pedaco) || /^(?:calc|clamp|min|max)\(/i.test(pedaco)) return null;
+    if (c === '"' || c === "'") { aspas = c; continue; }
+    if (c === '(') profundidade += 1;
+    else if (c === ')') {
+      profundidade -= 1;
+      if (profundidade === 0 && i !== t.length - 1) return null;
+    }
+  }
+  return profundidade === 0 ? t.slice(t.indexOf('(') + 1, -1).trim() : null;
+}
+/** @param {string} nome @param {string | null} fallback @param {Record<string, number>} tokens @param {Map<string, Set<string>>} defs @param {Set<string>} vistos @returns {ResolucaoTamanho} */
+function resolverVariavel(nome, fallback, tokens, defs, vistos) {
+  if (tokens[nome] !== undefined) return {status: 'ok', px: tokens[nome], relativo: !nome.startsWith('--fs-')};
+  if (vistos.has(nome)) return {status: 'indeterminado', motivo: `ciclo em var(${nome})`};
+  if (defs.has(nome)) {
+    const valores = [...defs.get(nome)].sort();
+    if (valores.length > 1) {
+      return {status: 'indeterminado', motivo: `variável ${nome} tem ${valores.length} valores/contextos (${valores.slice(0, 4).join(', ')})`};
+    }
+    const resolvido = avaliarExpressaoCss(valores[0], tokens, defs, new Set([...vistos, nome]));
+    if (resolvido.status === 'ok') return {status: 'ok', px: resolvido.px, relativo: resolvido.relativo || !nome.startsWith('--fs-')};
+    if (resolvido.status === 'indeterminado') return {status: 'indeterminado', motivo: `variável ${nome}: ${resolvido.motivo}`};
+    return resolvido;
+  }
+  if (MOTIVOS_VARIAVEL[/** @type {keyof typeof MOTIVOS_VARIAVEL} */ (nome)]) {
+    return {status: 'indeterminado', motivo: MOTIVOS_VARIAVEL[/** @type {keyof typeof MOTIVOS_VARIAVEL} */ (nome)]};
+  }
+  if (nome.startsWith('--fs-')) return {status: 'token-desconhecido', valor: `var(${nome})`};
+  return {status: 'indeterminado', motivo: fallback !== null
+    ? `variável ${nome} sem definição única nas folhas (o fallback ${fallback} não prova o contexto de runtime)`
+    : `variável ${nome} sem definição única nas folhas`};
+}
+/** @param {string} texto @param {Record<string, number>} tokens @param {Map<string, Set<string>>} defs @param {Set<string>} vistos @returns {ResolucaoTamanho} */
+function avaliarCalc(texto, tokens, defs, vistos) {
+  let expressao = '';
+  for (let i = 0; i < texto.length;) {
+    if (/^var\(/i.test(texto.slice(i, i + 4))) {
+      let profundidade = 0;
+      let j = i;
+      for (; j < texto.length; j++) {
+        if (texto[j] === '(') profundidade += 1;
+        else if (texto[j] === ')') {
+          profundidade -= 1;
+          if (profundidade === 0) break;
+        }
+      }
+      if (j >= texto.length) return {status: 'indeterminado', motivo: 'var() sem fechamento em calc()'};
+      const chamada = lerChamadaVar(texto.slice(i, j + 1));
+      if (!chamada) return {status: 'indeterminado', motivo: 'var() inválido em calc()'};
+      const resolvida = resolverVariavel(chamada.nome, chamada.fallback, tokens, defs, vistos);
+      if (resolvida.status !== 'ok') return resolvida;
+      expressao += `(${resolvida.px})`;
+      i = j + 1;
+    } else {
+      expressao += texto[i];
+      i += 1;
+    }
+  }
+  let pos = 0;
+  const pular = () => { while (pos < expressao.length && /\s/.test(expressao[pos])) pos += 1; };
+  /** @param {string} motivo @returns {never} */
+  const indeterminar = (motivo) => { throw new Error(`IND:${motivo}`); };
+  /** @returns {number} */
+  const fator = () => {
+    pular();
+    if (expressao[pos] === '+') { pos += 1; return fator(); }
+    if (expressao[pos] === '-') { pos += 1; return -fator(); }
+    if (expressao[pos] === '(') {
+      pos += 1; const valor = expr(); pular();
+      if (expressao[pos] !== ')') indeterminar('parêntese sem fechamento em calc()');
+      pos += 1; return valor;
+    }
+    const numero = /^[0-9]*\.?[0-9]+/.exec(expressao.slice(pos));
+    if (!numero) indeterminar(`expressão calc() não numérica: ${expressao.slice(pos, pos + 20)}`);
+    pos += numero[0].length;
+    const unidade = /^[a-zA-Z%]+/.exec(expressao.slice(pos))?.[0]?.toLowerCase() || '';
+    pos += unidade.length;
+    const valor = Number(numero[0]);
+    if (!unidade || unidade === 'px') return valor;
+    if (unidade === 'pt') return valor * 96 / 72;
+    if (['em', 'rem', 'ch', 'ex'].includes(unidade)) indeterminar(`${unidade} depende do font-size/contexto (contexto não único)`);
+    if (['%', 'vw', 'vh', 'cqw', 'cqh'].includes(unidade)) indeterminar(`${unidade} depende do contêiner/viewport (contexto não único)`);
+    indeterminar(`unidade ${unidade} não determinável em calc()`);
+  };
+  /** @returns {number} */
+  const termo = () => {
+    let valor = fator();
+    for (;;) {
+      pular();
+      const op = expressao[pos];
+      if (op !== '*' && op !== '/') return valor;
+      pos += 1;
+      const outro = fator();
+      if (op === '/' && outro === 0) indeterminar('divisão por zero em calc()');
+      valor = op === '*' ? valor * outro : valor / outro;
+    }
+  };
+  /** @returns {number} */
+  const expr = () => {
+    let valor = termo();
+    for (;;) {
+      pular();
+      const op = expressao[pos];
+      if (op !== '+' && op !== '-') return valor;
+      pos += 1;
+      const outro = termo();
+      valor = op === '+' ? valor + outro : valor - outro;
+    }
+  };
+  try {
+    const valor = expr();
+    pular();
+    if (pos !== expressao.length) indeterminar(`sobra em calc(): ${expressao.slice(pos)}`);
+    return {status: 'ok', px: arredondarPx(valor), relativo: true};
+  } catch (erro) {
+    const mensagem = erro instanceof Error ? erro.message : String(erro);
+    if (mensagem.startsWith('IND:')) return {status: 'indeterminado', motivo: mensagem.slice(4)};
+    throw erro;
+  }
+}
+/** @param {string} texto @param {Record<string, number>} tokens @param {Map<string, Set<string>>} defs @param {Set<string>} [vistos] @returns {ResolucaoTamanho} */
+function avaliarExpressaoCss(texto, tokens, defs, vistos = new Set()) {
+  const valor = String(texto).replace(/\s*!important\s*$/i, '').trim();
+  if (!valor) return {status: 'indeterminado', motivo: 'valor de tamanho vazio'};
+  const chamadaVar = lerChamadaVar(valor);
+  if (chamadaVar) return resolverVariavel(chamadaVar.nome, chamadaVar.fallback, tokens, defs, vistos);
+  for (const funcao of ['calc', 'clamp', 'min', 'max']) {
+    const interior = interiorDeFuncao(valor, funcao);
+    if (interior === null) continue;
+    if (funcao === 'calc') return avaliarCalc(interior, tokens, defs, vistos);
+    const partes = dividirTopo(interior, ',').map((p) => p.trim());
+    if (!partes.length || partes.some((p) => !p)) return {status: 'indeterminado', motivo: `${funcao}() sem argumentos completos`};
+    const valores = [];
+    for (const parte of partes) {
+      const item = avaliarExpressaoCss(parte, tokens, defs, vistos);
+      if (item.status !== 'ok') return item;
+      valores.push(item.px);
+    }
+    const resultado = funcao === 'clamp'
+      ? Math.max(valores[0], Math.min(valores[1], valores[2]))
+      : funcao === 'min' ? Math.min(...valores) : Math.max(...valores);
+    return {status: 'ok', px: arredondarPx(resultado), relativo: true};
+  }
+  const px = /^(-?[0-9]*\.?[0-9]+)px$/i.exec(valor);
+  if (px) return {status: 'ok', px: Number(px[1]), relativo: false};
+  const pt = /^([0-9]*\.?[0-9]+)pt$/i.exec(valor);
+  if (pt) return {status: 'ok', px: arredondarPx(Number(pt[1]) * 96 / 72), relativo: true};
+  const em = /^([0-9]*\.?[0-9]+)(em|rem)$/i.exec(valor);
+  if (em) return {status: 'indeterminado', motivo: `${em[1]}${em[2]} depende do font-size do pai/raiz (contexto não único)`};
+  if (/\b(?:cqw|cqh)\b/i.test(valor)) return {status: 'indeterminado', motivo: `clamp()/unidade cqw|cqh depende da largura do contêiner (contexto não único)`};
+  if (/\b(?:vw|vh)\b/i.test(valor)) return {status: 'indeterminado', motivo: 'unidade vw/vh depende do viewport (contexto não único)'};
+  if (/^(?:inherit|initial|unset|revert|revert-layer)$/i.test(valor)) {
+    return {status: 'indeterminado', motivo: 'herda/valor global de fonte (contexto não único)'};
+  }
+  if (/cqw|cqh/i.test(valor)) return {status: 'indeterminado', motivo: `clamp()/unidade cqw|cqh depende da largura do contêiner (contexto não único): ${valor}`};
+  if (/vw|vh/i.test(valor)) return {status: 'indeterminado', motivo: `unidade vw/vh depende do viewport (contexto não único): ${valor}`};
+  if (valor === '0') return {status: 'ok', px: 0, relativo: true, motivo: 'font-size:0 (fora da tabela medida)'};
+  return {status: 'indeterminado', motivo: `valor de tamanho não determinável sem adivinhar: ${valor}`};
+}
+/** @param {string} valor @returns {{prop: 'font-size' | 'font', valor: string} | null} */
+function declaracaoDeTamanho(declaracoes) {
+  const literais = declaracoes.filter((d) => d.prop === 'font-size');
+  if (literais.length) return {prop: 'font-size', valor: literais[literais.length - 1].valor.replace(/\s*!important\s*$/i, '').trim()};
+  const atalhos = declaracoes.filter((d) => d.prop === 'font');
+  if (atalhos.length) return {prop: 'font', valor: atalhos[atalhos.length - 1].valor.replace(/\s*!important\s*$/i, '').trim()};
+  return null;
+}
+/** @param {string} valor @returns {string | null} */
+function tokenDeTamanhoEmFont(valor) {
+  const antes = dividirTopo(valor.replace(/\s*!important\s*$/i, '').trim(), '/')[0];
+  for (const pedaco of dividirTopo(antes, ' ').map((p) => p.trim()).filter(Boolean)) {
+    if (/^(?:var\(|calc\(|clamp\(|min\(|max\(|[0-9]*\.?[0-9]+(?:px|pt|em|rem|%|vw|vh|cqw|cqh|ch|ex)$)/i.test(pedaco)) return pedaco;
   }
   return null;
+}
+/** @param {{prop: 'font-size' | 'font', valor: string}} decl @returns {boolean} */
+function declaracaoRelativa(decl) {
+  if (decl.prop === 'font-size') {
+    if (/^var\(\s*--fs-[a-z0-9-]+(?:\s*,[^)]+)?\s*\)$/i.test(decl.valor)) return false;
+    return !/^-?[0-9]*\.?[0-9]+px$/i.test(decl.valor);
+  }
+  if (/^(?:inherit|initial|unset|revert|revert-layer)$/i.test(decl.valor)) return true;
+  const pedacos = dividirTopo(decl.valor, ' ').map((p) => p.trim()).filter(Boolean);
+  if (pedacos.some((p) => /^(?:inherit|initial|unset|revert|revert-layer)$/i.test(p))) return true;
+  const tamanho = tokenDeTamanhoEmFont(decl.valor);
+  if (!tamanho) return true;
+  if (/^-?[0-9]*\.?[0-9]+px$/i.test(tamanho)) return false;
+  if (/^var\(\s*--fs-[a-z0-9-]+(?:\s*,[^)]+)?\s*\)$/i.test(tamanho)) return false;
+  return true;
+}
+/** @param {Declaracao[]} declaracoes @param {Record<string, number>} tokens @param {Map<string, Set<string>>} defs @returns {ResolucaoTamanho} */
+function resolverTamanhoDeclaracao(declaracoes, tokens, defs) {
+  const decl = declaracaoDeTamanho(declaracoes);
+  if (!decl) return {status: 'indeterminado', motivo: 'sem declaração de tamanho'};
+  if (decl.prop === 'font-size') return avaliarExpressaoCss(decl.valor, tokens, defs);
+  const valor = decl.valor;
+  if (/^(?:inherit|initial|unset|revert|revert-layer)$/i.test(valor)) {
+    return {status: 'indeterminado', motivo: 'herda a fonte do elemento pai (contexto não único)'};
+  }
+  const pedacos = dividirTopo(valor, ' ').map((p) => p.trim()).filter(Boolean);
+  if (pedacos.some((p) => /^(?:inherit|initial|unset|revert|revert-layer)$/i.test(p))) {
+    return {status: 'indeterminado', motivo: 'font shorthand inválido (CSS-wide keyword misturado com tamanho/família)'};
+  }
+  if (valor.includes('/')) {
+    return {status: 'indeterminado', motivo: 'font shorthand com line-height explícito (/)'};
+  }
+  const tamanho = tokenDeTamanhoEmFont(valor);
+  if (!tamanho) return {status: 'indeterminado', motivo: 'font shorthand sem tamanho determinável'};
+  return avaliarExpressaoCss(tamanho, tokens, defs);
 }
 /** @param {Declaracao[]} declaracoes @returns {string} */
 function familiaDaRegra(declaracoes) {
@@ -439,33 +675,55 @@ export function gerarLineHeightNormal(arquivos, tokens, tabela) {
     for (const sel of dividirSeletores(regra.seletor)) conflitos.push({arquivo: regra.arquivo, seletor: sel});
   }
   const arquivosGlobais = arquivosComLineHeightGlobal(regras);
-  /** @type {Array<{regra: RegraCss, seletor: string, ordem: number, spec: [number, number, number], tamanho: {px: number} | null, protegido: boolean, emite: boolean, familia: string, tamanhoPx: number, valorPx: number}>} */
+  /** @type {Map<string, Set<string>>} */
+  const defs = new Map();
+  for (const regra of regras) {
+    for (const d of regra.declaracoes) {
+      if (!/^--[a-z0-9-]+$/i.test(d.prop)) continue;
+      const valor = d.valor.replace(/\s*!important\s*$/i, '').trim();
+      if (!defs.has(d.prop)) defs.set(d.prop, new Set());
+      defs.get(d.prop)?.add(valor);
+    }
+  }
+  /** @type {Array<{item: {regra: RegraCss, seletor: string, ordem: number, spec: [number, number, number], tamanho: {px: number, relativo: boolean} | null, protegido: boolean, emite: boolean, familia: string, tamanhoPx: number, valorPx: number}, regra: RegraCss, decl: {prop: 'font-size' | 'font', valor: string}, resolucao: ResolucaoTamanho, protegido: boolean, conflita: boolean, conflito: {arquivo: string, seletor: string} | null, katex: boolean, iframe: boolean}>} */
+  const relativas = [];
+  /** @type {Array<{regra: RegraCss, seletor: string, ordem: number, spec: [number, number, number], tamanho: {px: number, relativo: boolean} | null, protegido: boolean, emite: boolean, familia: string, tamanhoPx: number, valorPx: number}>} */
   const itens = [];
   let ordem = 0;
   for (const regra of regras) {
     if (!regra.declaracoes.some((d) => d.prop === 'font-size' || d.prop === 'font')) continue;
+    const decl = /** @type {{prop: 'font-size' | 'font', valor: string}} */ (declaracaoDeTamanho(regra.declaracoes));
+    const relativa = declaracaoRelativa(decl);
     const protegido = temLineHeightExplicito(regra);
-    const tamanhoBruto = protegido ? null : resolverTamanhoLiteral(regra.declaracoes, tokens);
-    if (tamanhoBruto === 'token-desconhecido') {
-      const valor = regra.declaracoes.find((d) => d.prop === 'font-size')?.valor ?? '';
-      throw new Error(`gerar-line-height-normal: ${regra.arquivo} ${regra.seletor}: token desconhecido em ${JSON.stringify(valor)}; esperados: ${Object.keys(tokens).sort().join(', ')}`);
+    const resolucao = (relativa || !protegido) ? resolverTamanhoDeclaracao(regra.declaracoes, tokens, defs) : null;
+    if (resolucao?.status === 'token-desconhecido' && !protegido) {
+      const valor = decl.valor;
+      const esperados = Object.keys(tokens).filter((k) => k.startsWith('--fs-')).sort().join(', ');
+      throw new Error(`gerar-line-height-normal: ${regra.arquivo} ${regra.seletor}: token desconhecido em ${JSON.stringify(valor)}; esperados: ${esperados}`);
     }
-    const tamanho = tamanhoBruto && typeof tamanhoBruto === 'object' ? {px: tamanhoBruto.px} : null;
+    const tamanho = !protegido && resolucao?.status === 'ok' ? {px: resolucao.px, relativo: resolucao.relativo} : null;
     const familia = familiaDaRegra(regra.declaracoes);
     const classesAncora = classesPorArquivo.get(regra.arquivo) || new Set();
     const permitirTagDesconhecida = !regra.arquivo.endsWith('.mjs');
     for (const sel of dividirSeletores(regra.seletor)) {
-      const conflita = conflitos.some((c) => seletorConflita(sel, c.seletor, permitirTagDesconhecida) || conflitaComAncora(sel, c.seletor, classesAncora));
+      const conflito = conflitos.find((c) => seletorConflita(sel, c.seletor, permitirTagDesconhecida) || conflitaComAncora(sel, c.seletor, classesAncora)) || null;
+      const conflita = Boolean(conflito);
       const item = {
         regra, seletor: sel, ordem: ordem += 1, spec: especificidade(sel), tamanho,
         protegido: protegido || conflita, emite: false, familia, tamanhoPx: tamanho?.px ?? 0, valorPx: 0,
       };
       itens.push(item);
-      if (protegido || conflita || arquivosGlobais.has(regra.arquivo) || /\.katex(?:\b|-)/i.test(sel)) continue;
+      const katex = /\.katex(?:\b|-)/i.test(sel);
+      const iframe = ARQUIVOS_LINE_HEIGHT_IFRAME.has(regra.arquivo);
+      if (relativa && resolucao) {
+        relativas.push({item, regra, decl, resolucao, protegido, conflita, conflito, katex, iframe});
+      }
+      if (protegido || conflita || arquivosGlobais.has(regra.arquivo) || katex || iframe) continue;
       if (!tamanho) continue;
       const medidas = tabela.porFamilia[familia];
       const medida = medidas?.[String(tamanho.px)];
       if (!medida) {
+        if (tamanho.relativo) continue;
         throw new Error(`gerar-line-height-normal: ${regra.arquivo} ${regra.seletor}: font-size fora da tabela medida: recebido ${tamanho.px}px (${familia}); esperados: ${tabela.tamanhos.join(', ')} px`);
       }
       if (medida.fiel === medida.webkit) continue;
@@ -506,11 +764,50 @@ export function gerarLineHeightNormal(arquivos, tokens, tabela) {
     });
     porArquivo[s.regra.arquivo] = (porArquivo[s.regra.arquivo] || 0) + 1;
   }
+  /** @type {LacunaGerador[]} */
+  const lacunas = [];
+  for (const rel of relativas) {
+    if (rel.item.emite) continue;
+    const motivos = [];
+    if (rel.resolucao.status === 'ok') {
+      /* valor resolvido; motivo vem do contexto ou da tabela */
+    } else if (rel.resolucao.status === 'indeterminado') {
+      motivos.push(rel.resolucao.motivo);
+    } else {
+      motivos.push(`token desconhecido em ${JSON.stringify(rel.decl.valor)}`);
+    }
+    if (rel.protegido) motivos.push('line-height explícito no bloco (font/line-height)');
+    if (rel.conflita && rel.conflito && !(rel.protegido && rel.conflito.seletor === rel.item.seletor)) {
+      motivos.push(`line-height explícito herdado/casado de ${rel.conflito.seletor}`);
+    }
+    if (arquivosGlobais.has(rel.regra.arquivo)) motivos.push('arquivo declara line-height em body/html/:root (todos herdam)');
+    if (rel.katex) motivos.push('KaTeX com line-height explícito (1.2)');
+    if (rel.iframe) motivos.push('folha do iframe de atividades: HOST_CSS html{font:13px/1.5} dá line-height explícito (não é normal)');
+    if (rel.resolucao.status === 'ok' && !rel.protegido && !rel.conflita && !arquivosGlobais.has(rel.regra.arquivo) && !rel.katex && !rel.iframe) {
+      const medidas = tabela.porFamilia[rel.item.familia];
+      const medida = medidas?.[String(rel.resolucao.px)];
+      if (!medida) {
+        motivos.push(`tamanho resolvido ${rel.resolucao.px}px (${rel.item.familia}) fora da tabela medida (medir no app)`);
+      } else if (medida.fiel === medida.webkit) {
+        motivos.push(`normal empata nos dois motores (${medida.fiel}px×${medida.webkit}px)`);
+      } else {
+        motivos.push('regra podada por vazamento de cascata (regra mais específica não emite)');
+      }
+    }
+    if (!motivos.length) motivos.push('não emite (fora da tabela/empata)');
+    /** @type {LacunaGerador} */
+    const lacuna = {
+      arquivo: rel.regra.arquivo, seletor: rel.item.seletor, prop: rel.decl.prop, valor: rel.decl.valor,
+      motivo: motivos.join('; '),
+    };
+    if (rel.resolucao.status === 'ok') lacuna.resolvidoPx = rel.resolucao.px;
+    lacunas.push(lacuna);
+  }
   const css = saida.map((r) => {
     const corpo = `${r.seletor}{line-height:${r.valorPx}px}`;
     return r.contexto.length ? r.contexto.reduceRight((acc, ctx) => `${ctx}{${acc}}`, corpo) : corpo;
   }).join('');
-  return {css, regras: saida, porArquivo};
+  return {css, regras: saida, porArquivo, lacunas};
 }
 /** Fonte do módulo versionado com o CSS gerado. @param {string} css @returns {string} */
 export function montarModuloLineHeightNormal(css) {
