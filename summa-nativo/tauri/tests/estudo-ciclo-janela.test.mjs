@@ -307,3 +307,45 @@ test('encerrar grava freeze uma vez e preserva o tempo contado', async () => {
   assert.equal(depois.meta.seen.length, vistosAntes + 1, 'freeze grava um único UUID novo em seen');
   assert.equal(caso.acoes.filter((acao) => acao.tipo === 'ciclo' && acao.kind === 'freeze').length, 1);
 });
+
+/** Sessão rodando com a régua firmada no instante atual. @param {ReturnType<typeof criarCasoEstudo>} caso */
+async function ligarSessao(caso) {
+  await caso.passo(() => caso.ciclo.evento('show'));
+  await caso.passo(() => caso.ciclo.tique(0));
+  assert.equal(caso.estado().meta.timer.running, true);
+}
+
+test('intervalo acima de 90 s entre batimentos não vira estudo (maxGap, studystats.bend:50; statistics.cjs:377)', async () => {
+  const caso = criarCasoEstudo();
+  await ligarSessao(caso);
+  /* Sono sem evento de suspend (Windows/Linux): só o intervalo denuncia. */
+  caso.relogio.avancar(91000);
+  await caso.passo(() => caso.ciclo.tique(0));
+  assert.equal(caso.estado().meta.timer.seconds, 0);
+  caso.relogio.avancar(90000);
+  await caso.passo(() => caso.ciclo.tique(0));
+  assert.equal(caso.estado().meta.timer.seconds, 90, 'no teto exato o intervalo conta inteiro, a partir da régua nova');
+});
+
+test('batimento com a loja congelada não soma tempo (activeFrozen, studystats.bend; statistics.cjs:366,377)', async () => {
+  const caso = criarCasoEstudo();
+  await ligarSessao(caso);
+  await caso.passo(() => caso.estudo.metodos.studyStatsEvent({kind: 'suspend'}));
+  caso.relogio.avancar(15000);
+  await caso.passo(() => caso.estudo.metodos.studyStatsEvent({kind: 'activity', visible: true}));
+  assert.equal(caso.estado().meta.timer.seconds, 0);
+});
+
+test('primeiro batimento de outra abertura só firma a régua (restarted, statistics.cjs:364,376)', async () => {
+  const caso = criarCasoEstudo();
+  await ligarSessao(caso);
+  const loja = caso.estado();
+  loja.meta.boot = {id: 'abertura-anterior', at: caso.relogio.agora()};
+  caso.loja.set('study-stats.json', JSON.stringify(loja));
+  caso.relogio.avancar(15000);
+  await caso.passo(() => caso.estudo.metodos.studyStatsEvent({kind: 'activity', visible: true}));
+  assert.equal(caso.estado().meta.timer.seconds, 0);
+  caso.relogio.avancar(15000);
+  await caso.passo(() => caso.estudo.metodos.studyStatsEvent({kind: 'activity', visible: true}));
+  assert.equal(caso.estado().meta.timer.seconds, 15);
+});

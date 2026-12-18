@@ -130,6 +130,9 @@ test('sem congelar, o tempo vivo diverge (o teste pega a recaptura inválida)', 
   const texto = textoStoreStatsCongelado();
   let relogio = INSTANTE_CONGELADO_MS;
   const {metodos, loja} = porteComRelogio(texto, () => relogio);
+  /* A loja da semente está congelada; o boot real manda `show`, que a
+     descongela (`statistics.cjs:483-499`). Sem ele a fiel não conta nada. */
+  await metodos.studyStatsEvent({kind: 'show'});
   /* Batimentos avançando o relógio como o fluxo real sem congelar:
      cada um soma o intervalo ao timer e ao balde de hoje. */
   for (let i = 0; i < 4; i++) {

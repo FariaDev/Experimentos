@@ -1824,14 +1824,18 @@ function criarMetodosEstudo(deps) {
     const at = agora();
     const dia = diaLocalDe(at);
     const ultimo = store.meta.beats[cid] || 0;
-    /* `visible=false` (ociosidade >= 120 s ou janela fora da vista no
-       batimento; fiel `recordActivity` `statistics.cjs:345-396`) não soma
-       tempo, mas move a régua como no batimento da fiel. */
+    /* `recordActivity` fiel (`statistics.cjs:364-384`): quem decide os
+       segundos é o núcleo (`activeSeconds`): zero com a janela fora da vista
+       ou ociosa, com a loja congelada ou com mais de 90 s (`maxGap`) desde o
+       último batimento. O primeiro batimento de outra abertura só firma a
+       régua. */
     const visivel = typeof payload.visible === 'boolean' ? payload.visible : true;
-    const delta = timer.running && ultimo && visivel
-      ? Math.min(Math.max(0, Math.floor((at - ultimo) / 1000)), 300) : 0;
-    if (timer.running) store.meta.beats[cid] = at;
     const bootado = !!store.meta.boot?.id && store.meta.boot.id !== BOOT_ESTUDO.id;
+    const congelada = bootado ? false : store.meta.frozen === true;
+    const delta = !bootado && timer.running && ultimo > 0
+      ? Number(statsCore.activeSeconds(wholeNat(ultimo / 1000), wholeNat(at / 1000), true, congelada, visivel))
+      : 0;
+    if (timer.running) store.meta.beats[cid] = at;
     if (bootado) store.meta.frozen = false;
     if (store.meta.boot?.id !== BOOT_ESTUDO.id) store.meta.boot = {...BOOT_ESTUDO};
     if (delta > 0) {
