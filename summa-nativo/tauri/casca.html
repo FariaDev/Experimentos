@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-M9lrTW88V3caFvgKFN6dne65PFMUaazYZz19WAG4oa0=' 'wasm-unsafe-eval' 'sha256-M9lrTW88V3caFvgKFN6dne65PFMUaazYZz19WAG4oa0=' 'sha256-M9lrTW88V3caFvgKFN6dne65PFMUaazYZz19WAG4oa0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-JgHErRo3l8CaOkeVBdI3nZ4cs/pA5EUepyqVFhZplEU=' 'wasm-unsafe-eval' 'sha256-JgHErRo3l8CaOkeVBdI3nZ4cs/pA5EUepyqVFhZplEU=' 'sha256-JgHErRo3l8CaOkeVBdI3nZ4cs/pA5EUepyqVFhZplEU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -20797,6 +20797,36 @@ function criarSessoesLivres(deps) {
   }
 
   /**
+   * O reparo de boot do `free-boot-recovery.cjs:26`: uma sessão sem
+   * `nativePath` ganha o caminho nativo alocado (o `setNativePath` fiel),
+   * inclusive promovida — não passa pela recusa do `ensureFreeNativePath`.
+   * @param {Record<string, any>} registro @returns {Promise<Record<string, any>>}
+   */
+  async function atribuirCaminhoNativo(registro) {
+    const nativo = await deps.novoCaminhoNativo('opencode', registro.id);
+    return gravarRegistro(registro, {nativePath: nativo});
+  }
+
+  /**
+   * Troca o plano da promoção e grava na hora, como o `writeRecord` do store
+   * fiel. Se o disco recusa, a memória volta ao registro anterior: o próximo
+   * salvamento não pode publicar um plano que esta gravação não confirmou.
+   * @param {string} id @param {Record<string, any> | null} promotion
+   * @returns {Promise<Record<string, any>>}
+   */
+  async function gravarPromocao(id, promotion) {
+    const anterior = buscar(id);
+    if (!anterior) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
+    const proximo = gravarRegistro(anterior, {promotion});
+    try { await persistir(); }
+    catch (erro) {
+      if (registros.get(proximo.id) === proximo) registros.set(anterior.id, anterior);
+      throw erro;
+    }
+    return proximo;
+  }
+
+  /**
    * O `createFreeRecord` fiel (free-session-host.cjs:74): registro novo
    * com o título padrão, caminho alocado e layout vazio; vira a ativa.
    * @param {any} [enginePedido] @returns {Promise<Record<string, any>>}
@@ -21067,11 +21097,394 @@ function criarSessoesLivres(deps) {
     capturarEscopo, escopoAtual, assertEscopo, assertAberto, mutacaoAtiva, navegacaoAtiva,
     afirmarSemMutacao, afirmarSemNavegacao, esperarMutacao, comMutacao, comNavegacao, garantirCaminho, criarRegistro, garantirAtivo,
     registrarPorToken, hidratar, definirGgbDaSessao, atualizarSessao, persistirSessao, indice, payloadAtivo,
-    ligadasDe, vincularSessao, registroAtivoOuErro, renomear,
+    atribuirCaminhoNativo, gravarPromocao, ligadasDe, vincularSessao, registroAtivoOuErro, renomear,
   };
 }
 
 {criarSessoesLivres};
+
+/* O store da promoção Livre (`free-workspace-promotion.cjs` da 1.5.3) sobre a
+   loja de sessões do porte: confirmar, desfazer e recuperar o plano gravado no
+   registro. O disco (palco, pasta, rename) fica nos comandos Rust de
+   `promocao.rs`, recebidos em deps. */
+
+/** @typedef {{existe: boolean, pasta: boolean}} AlvoPromocao `pasta` só é verdadeiro para pasta comum, sem link */
+
+/**
+ * Deps de I/O: `lerAlvoPromocao` (lança quando a leitura falha: só "não
+ * existe" vira ausência), `conferirPlanoPromocao`, `commitPromocao`,
+ * `devolverPalcoPromocao`, `desfazerPromocaoDisco` e `agoraIso`.
+ * @param {any} sessoes @param {any} deps
+ */
+function criarPromocaoStoreLivre(sessoes, deps) {
+  const textoDoErro = (/** @type {unknown} */ erro) => erro instanceof Error ? erro.message : String(erro);
+
+  /** O `mustLoad` do store. @param {unknown} sessaoId @returns {Record<string, any>} */
+  function exigirRegistro(sessaoId) {
+    if (typeof sessaoId !== 'string' || !sessaoId) throw new ErroLivre('BAD_ID', 'id de sessão livre inválido');
+    const registro = sessoes.buscar(sessaoId);
+    if (!registro) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
+    return registro;
+  }
+
+  /** @param {unknown} caminho @returns {Promise<AlvoPromocao>} */
+  async function lerAlvo(caminho) {
+    if (typeof caminho !== 'string' || !caminho) return {existe: false, pasta: false};
+    return await deps.lerAlvoPromocao(caminho);
+  }
+
+  /** @param {Record<string, any>} plano @returns {Promise<{palco: AlvoPromocao, pasta: AlvoPromocao}>} */
+  async function lerAlvosDoPlano(plano) {
+    return {palco: await lerAlvo(plano.stagingPath), pasta: await lerAlvo(plano.folderPath)};
+  }
+
+  /** O `assertCourseOwnership` fiel. @param {string} sessaoId @param {string} cursoId */
+  function conferirDonoDaMateria(sessaoId, cursoId) {
+    if (!cursoId) return;
+    if (cursoId === ID_LIVRE) throw new ErroLivre('BAD_ID', 'mesa-free não pode ser matéria de destino da promoção');
+    const dono = sessoes.listar().find((/** @type {any} */ registro) => registro.promotion?.status === 'promoted'
+      && registro.promotion.courseId === cursoId);
+    if (dono && dono.id !== sessaoId) throw new ErroLivre('OWNED', 'outra sessão já reivindica esta matéria');
+  }
+
+  /**
+   * `prepared` → `committing`. Destino que apareceu no meio não é nosso: só o
+   * palco sai (`free-workspace-promotion.cjs:158-174`).
+   * @param {string} sessaoId @param {Record<string, any>} plano
+   * @param {{cursoId: string, nomeCurso: string}} materia
+   */
+  async function abrirCommit(sessaoId, plano, materia) {
+    const {palco, pasta} = await lerAlvosDoPlano(plano);
+    if (pasta.existe) {
+      try { await deps.desfazerPromocaoDisco(plano); } catch { /* 1.5.3: mantém o staging se não puder apagar */ }
+      await sessoes.gravarPromocao(sessaoId, null);
+      throw new ErroLivre('COLLISION', 'a pasta de destino apareceu durante a operação; nada foi sobrescrito');
+    }
+    if (!palco.pasta) throw new ErroLivre('NOT_PREPARED', 'staging da promoção sumiu; desfaça e prepare de novo');
+    const registro = await sessoes.gravarPromocao(sessaoId, {
+      ...plano, status: 'committing', courseId: materia.cursoId, courseName: materia.nomeCurso, at: deps.agoraIso(),
+    });
+    return registro.promotion;
+  }
+
+  /** Retoma um `committing` interrompido. @param {string} sessaoId @param {Record<string, any>} plano */
+  async function retomarCommit(sessaoId, plano) {
+    const {palco, pasta} = await lerAlvosDoPlano(plano);
+    if (palco.existe && pasta.existe) {
+      throw new ErroLivre('CONFLICT', 'staging e pasta de destino existem ao mesmo tempo; resolva antes de confirmar');
+    }
+    if (palco.existe || pasta.existe) return plano;
+    await sessoes.gravarPromocao(sessaoId, null);
+    throw new ErroLivre('NOT_PREPARED', 'transação de promoção sem staging nem destino; desfaça e prepare de novo');
+  }
+
+  /**
+   * Grava o recibo `promoted`. Se o recibo não grava, a pasta volta a ser
+   * palco (`free-workspace-promotion.cjs:198-206`).
+   * @param {string} sessaoId @param {Record<string, any>} plano
+   */
+  async function gravarRecibo(sessaoId, plano) {
+    const recibo = {...plano, status: 'promoted', stagingPath: '', at: deps.agoraIso()};
+    delete recibo.receipt;
+    try {
+      await sessoes.gravarPromocao(sessaoId, recibo);
+    } catch (erro) {
+      try { await deps.devolverPalcoPromocao(plano); }
+      catch (volta) {
+        throw new ErroLivre('ROLLBACK', `falha ao gravar o recibo e ao devolver a pasta: ${textoDoErro(volta)}`);
+      }
+      throw erro;
+    }
+    return recibo;
+  }
+
+  /**
+   * O `commitPromotion` fiel (`free-workspace-promotion.cjs:145-215`).
+   * @param {string} sessaoId
+   * @param {{token?: string, courseId?: string, courseName?: string}} [dados]
+   * @returns {Promise<Record<string, any>>} o recibo gravado
+   */
+  async function commitPromocaoStore(sessaoId, {token = '', courseId = '', courseName = ''} = {}) {
+    const plano = exigirRegistro(sessaoId).promotion;
+    if (!plano || (plano.status !== 'prepared' && plano.status !== 'committing')) {
+      throw new ErroLivre('NOT_PREPARED', 'nenhuma promoção preparada para confirmar');
+    }
+    if (token && token !== plano.token) throw new ErroLivre('BAD_TOKEN', 'promoção preparada é de outra operação');
+    conferirDonoDaMateria(sessaoId, courseId);
+    await deps.conferirPlanoPromocao(plano);
+    const materia = {cursoId: courseId || plano.courseId || '', nomeCurso: courseName.trim() || plano.courseName || ''};
+    const aberto = plano.status === 'prepared'
+      ? await abrirCommit(sessaoId, plano, materia)
+      : await retomarCommit(sessaoId, plano);
+    await deps.commitPromocao(aberto);
+    return await gravarRecibo(sessaoId, aberto);
+  }
+
+  /**
+   * O `rollbackPromotion` fiel (`free-workspace-promotion.cjs:233-250`): as
+   * guardas do Rust decidem o que sai do disco e só então o plano é limpo.
+   * @param {string} sessaoId @returns {Promise<{rolledBack: boolean, reason?: string}>}
+   */
+  async function desfazerPromocaoStore(sessaoId) {
+    const plano = exigirRegistro(sessaoId).promotion;
+    if (!plano) return {rolledBack: false, reason: 'nothing-to-undo'};
+    await deps.desfazerPromocaoDisco(plano);
+    await sessoes.gravarPromocao(sessaoId, null);
+    return {rolledBack: true};
+  }
+
+  /**
+   * O ramo `committing` do `recoverPromotion` fiel
+   * (`free-workspace-promotion.cjs:259-296`), o único que a varredura do boot
+   * chama: conclui a pasta conferida, e incoerência vira `conflict` sem apagar.
+   * @param {string} sessaoId
+   * @returns {Promise<{state: 'conflict' | 'cancelled' | 'committed', promotion: Record<string, any>}>}
+   */
+  async function recuperarCommitSemDiario(sessaoId) {
+    const plano = exigirRegistro(sessaoId).promotion;
+    const {palco, pasta} = await lerAlvosDoPlano(plano);
+    if (palco.existe && (pasta.existe || !palco.pasta)) return {state: 'conflict', promotion: plano};
+    if (!palco.existe && !pasta.existe) {
+      await sessoes.gravarPromocao(sessaoId, null);
+      return {state: 'cancelled', promotion: plano};
+    }
+    try { await deps.commitPromocao(plano); }
+    catch { return {state: 'conflict', promotion: plano}; }
+    const registro = await sessoes.gravarPromocao(sessaoId, {
+      ...plano, status: 'promoted', stagingPath: '', at: deps.agoraIso(),
+    });
+    return {state: 'committed', promotion: registro.promotion};
+  }
+
+  return {exigirRegistro, lerAlvo, commitPromocaoStore, desfazerPromocaoStore, recuperarCommitSemDiario};
+}
+
+{criarPromocaoStoreLivre};
+
+/* O diário da promoção Livre → matéria: desfazer e recuperar no boot
+   (`free-promotion.cjs` e `free-boot-recovery.cjs` da 1.5.3). O diário do
+   porte guarda os campos da 1.5.3 em `journal.registro`; o Rust só entrega
+   diário válido (`promocao_diario.rs`), e marca os outros como `invalido`. */
+
+/**
+ * @typedef {{courseId: string, courseName?: string, sessaoId: string, nativePath?: string,
+ *   configFile?: string, deskFile?: string, activeCourseId?: string, activeSession?: string,
+ *   courseEntry?: Record<string, any>, courseState?: Record<string, any>, plano: Record<string, any>}} RegistroDiario
+ * @typedef {{token: string, sessionId: string, action: string, courseId?: string, error?: string}} AcaoRecuperacao
+ */
+
+/** @param {unknown} valor @returns {valor is Record<string, any>} */
+const ehMapaDoDiario = (valor) => !!valor && typeof valor === 'object' && !Array.isArray(valor);
+
+/**
+ * @param {any} sessoes @param {any} deps
+ * @param {ReturnType<typeof import('./livre-promocao-store.mjs').criarPromocaoStoreLivre>} store
+ */
+function criarRecuperacaoLivre(sessoes, deps, store) {
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
+  const logarLivre = (/** @type {string} */ linha) => registrarLogFiel('free', 'info', linha);
+  const textoDoErro = (/** @type {unknown} */ erro) => erro instanceof Error ? erro.message : String(erro);
+
+  /**
+   * A parte do `rollbackJournal` (`free-promotion.cjs:226-245`) depois dos
+   * arquivos restaurados: recusa do store mantém o diário.
+   * @param {string} token @param {string} sessaoId @returns {Promise<{ok: boolean, error?: string}>}
+   */
+  async function desfazerStoreEConcluir(token, sessaoId) {
+    try { await store.desfazerPromocaoStore(sessaoId); }
+    catch (erro) { return {ok: false, error: textoDoErro(erro)}; }
+    await deps.concluirDiario(token);
+    return {ok: true};
+  }
+
+  /**
+   * O `txn.rollback` do fluxo normal. Na 1.5.3 o estado em memória nunca viu a
+   * matéria nova; aqui ela já entrou nele e sai antes de restaurar os arquivos.
+   * A falha do store não é registrada (a fiel não passa `log`).
+   * @param {{token: string, sessaoId: string, deskAntes: Record<string, any>}} alvo
+   */
+  async function desfazerPromocao({token, sessaoId, deskAntes}) {
+    deps.devolverEstadoVivo?.(deskAntes);
+    await deps.restaurarDiario(token);
+    return await desfazerStoreEConcluir(token, sessaoId);
+  }
+
+  /** @param {string} token @param {RegistroDiario} registro @returns {Promise<AcaoRecuperacao>} */
+  async function desfazerNoBoot(token, registro) {
+    await deps.restaurarDiario(token);
+    await deps.recarregarEstadoRestaurado?.();
+    const resultado = await desfazerStoreEConcluir(token, registro.sessaoId);
+    logarLivre(resultado.ok
+      ? `promoção ${token} desfeita (${registro.sessaoId})`
+      : `rollback do diário ${token} incompleto (store): ${resultado.error}`);
+    return {token, sessionId: registro.sessaoId, action: resultado.ok ? 'rolled-back' : 'rollback-failed'};
+  }
+
+  /** O `ensureConfigCourse` fiel (`free-promotion.cjs:249-260`). @param {RegistroDiario} registro */
+  async function garantirMateriaNaConfig(registro) {
+    if (!registro.configFile || !ehMapaDoDiario(registro.courseEntry)) return;
+    const config = await deps.lerConfigJson();
+    if (!ehMapaDoDiario(config)) return;
+    const cursos = Array.isArray(config.courses) ? config.courses : [];
+    if (cursos.some((/** @type {any} */ curso) => ehMapaDoDiario(curso) && curso.id === registro.courseId)) return;
+    await deps.gravarConfigJson({...config, courses: [...cursos, registro.courseEntry]});
+  }
+
+  /** O `ensureDeskState` fiel (`free-promotion.cjs:273-295`). @param {RegistroDiario} registro */
+  async function garantirMateriaNoEstado(registro) {
+    if (!registro.deskFile || !ehMapaDoDiario(registro.courseState)) return;
+    const desk = await deps.lerDesk();
+    if (!ehMapaDoDiario(desk)) return;
+    const estados = ehMapaDoDiario(desk.courseStates) ? desk.courseStates : {};
+    /** @type {Record<string, any>} */
+    const falta = {};
+    if (!ehMapaDoDiario(estados[registro.courseId])) falta.courseStates = {...estados, [registro.courseId]: registro.courseState};
+    if (registro.activeCourseId && desk.courseId !== registro.activeCourseId) falta.courseId = registro.activeCourseId;
+    if (registro.activeSession && desk.session !== registro.activeSession) falta.session = registro.activeSession;
+    /* `activeCourseId`/`activeSession` só existem no estado do porte. */
+    if (registro.activeCourseId && 'activeCourseId' in desk && desk.activeCourseId !== registro.activeCourseId) {
+      falta.activeCourseId = registro.activeCourseId;
+    }
+    if (registro.activeSession && 'activeSession' in desk && desk.activeSession !== registro.activeSession) {
+      falta.activeSession = registro.activeSession;
+    }
+    if (Object.keys(falta).length) await deps.gravarDesk({...desk, ...falta});
+  }
+
+  /**
+   * Conclui no store; recusa vai ao log e devolve `false`
+   * (`free-promotion.cjs:319-336`).
+   * @param {string} token @param {RegistroDiario} registro @returns {Promise<boolean>}
+   */
+  async function concluirNoStore(token, registro) {
+    const plano = store.exigirRegistro(registro.sessaoId).promotion;
+    if (!plano) return false;
+    if (plano.status === 'promoted') return (await store.lerAlvo(registro.plano.folderPath)).existe;
+    try {
+      await store.commitPromocaoStore(registro.sessaoId, {
+        token, courseId: registro.courseId, courseName: registro.courseName,
+      });
+      return true;
+    } catch (erro) {
+      logarLivre(`conclusão do diário ${token} recusada pelo store: ${causaTexto(erro)}`);
+      return false;
+    }
+  }
+
+  /**
+   * A 1.5.3 lê o estado já concluído depois da varredura; o porte já o leu e
+   * precisa adotá-lo. Falha aqui não desfaz nada e não existe no log da fiel.
+   * @param {RegistroDiario} registro
+   */
+  async function adotarConcluida(registro) {
+    try {
+      await deps.adotarPromocao({
+        cursoId: registro.courseId, cursoNome: registro.courseName || registro.plano.folderName,
+        courseState: registro.courseState || {}, sessaoToken: registro.nativePath || '',
+        configAtualizada: await deps.lerConfigJson(),
+      });
+    } catch (erro) {
+      deps.registrarChamada?.('livre.recuperarPromocoes', `promoção concluída; adoção no boot falhou: ${textoDoErro(erro)}`);
+    }
+  }
+
+  /** @param {string} token @param {string} fase @param {RegistroDiario} registro @returns {Promise<AcaoRecuperacao>} */
+  async function recuperarDiario(token, fase, registro) {
+    const interrompida = fase === 'prepared' || fase === 'applying';
+    if (interrompida || !(await concluirNoStore(token, registro))) return await desfazerNoBoot(token, registro);
+    await garantirMateriaNaConfig(registro);
+    await garantirMateriaNoEstado(registro);
+    await deps.concluirDiario(token);
+    await adotarConcluida(registro);
+    return {token, sessionId: registro.sessaoId, action: 'completed', courseId: registro.courseId};
+  }
+
+  /** O `recover` fiel (`free-promotion.cjs:300-353`). @returns {Promise<AcaoRecuperacao[]>} */
+  async function recuperarDiarios() {
+    /** @type {AcaoRecuperacao[]} */
+    const acoes = [];
+    for (const {token, invalido, journal} of await deps.listarDiarios()) {
+      if (invalido) {
+        logarLivre(`diário ${token} inválido; preservado`);
+        continue;
+      }
+      try {
+        acoes.push(await recuperarDiario(token, journal.fase, journal.registro));
+      } catch (erro) {
+        const error = causaTexto(erro);
+        logarLivre(`recuperação do diário ${token} falhou: ${error}`);
+        acoes.push({token, sessionId: journal.registro.sessaoId, action: 'failed', error});
+      }
+    }
+    return acoes;
+  }
+
+  /** @param {Record<string, any>} registro */
+  async function garantirCaminhoNativo(registro) {
+    if (registro.nativePath) return;
+    try {
+      await sessoes.atribuirCaminhoNativo(registro);
+      await sessoes.persistir();
+    } catch (erro) {
+      logarLivre(`caminho nativo da sessão Livre não gravado: ${textoDoErro(erro)}`);
+    }
+  }
+
+  /** @param {string} id */
+  async function removerStagingOrfao(id) {
+    try {
+      await store.desfazerPromocaoStore(id);
+      logarLivre(`staging órfão removido: ${id}`);
+    } catch (erro) {
+      logarLivre(`staging órfão preservado: ${textoDoErro(erro)}`);
+    }
+  }
+
+  /** @param {string} id @param {Set<string>} idsConhecidos matérias da config lida antes da varredura */
+  async function recuperarSemDiario(id, idsConhecidos) {
+    try {
+      const {state, promotion} = await store.recuperarCommitSemDiario(id);
+      if (state === 'conflict') {
+        logarLivre(`promoção em conflito preservada: ${id}`);
+        return;
+      }
+      if (state === 'committed' && idsConhecidos.has(promotion.courseId)) return;
+      await store.desfazerPromocaoStore(id);
+      logarLivre(`promoção sem diário desfeita: ${id}`);
+    } catch (erro) {
+      try { await store.desfazerPromocaoStore(id); } catch { /* 1.5.3: o erro original é registrado logo abaixo */ }
+      logarLivre(`recuperação ${id}: ${textoDoErro(erro)}`);
+    }
+  }
+
+  /**
+   * O `recoverFreePromotions` fiel (`free-boot-recovery.cjs:20-43`). Sessão com
+   * diário ainda aberto não é tocada: o diário decide no próximo boot.
+   * @returns {Promise<number>} diários resolvidos (concluídos ou desfeitos)
+   */
+  async function recuperarPromocoes() {
+    const config = await deps.lerConfigJson();
+    const cursos = Array.isArray(config?.courses) ? config.courses : [];
+    const idsConhecidos = new Set(cursos.map((/** @type {any} */ curso) => curso?.id));
+    const acoes = await recuperarDiarios();
+    for (const acao of acoes) if (acao.action !== 'completed') logarLivre(JSON.stringify(acao));
+    const abertos = await deps.listarDiarios();
+    const pendentes = new Set(abertos.filter((/** @type {any} */ item) => !item.invalido)
+      .map((/** @type {any} */ item) => item.journal.registro.sessaoId));
+    for (const {id} of sessoes.listar()) {
+      await garantirCaminhoNativo(sessoes.buscar(id));
+      const status = sessoes.buscar(id).promotion?.status;
+      if (pendentes.has(id)) continue;
+      if (status === 'prepared') await removerStagingOrfao(id);
+      if (status === 'committing') await recuperarSemDiario(id, idsConhecidos);
+    }
+    return acoes.filter(({action}) => action === 'completed' || action === 'rolled-back').length;
+  }
+
+  return {desfazerPromocao, recuperarPromocoes};
+}
+
+{criarRecuperacaoLivre};
 
 /* Materiais da aba Livre (B.11 fatia 19; D2/D3 na B.11): importar PDF com
    a cópia gerenciada e o rollback do `importPdf` fiel
@@ -21095,6 +21508,7 @@ function criarSessoesLivres(deps) {
 function criarMateriaisLivres(sessoes, deps) {
   const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
   const mensagemDeErro = (/** @type {unknown} */ erro) => erro instanceof Error ? erro.message : String(erro);
+  const store = criarPromocaoStoreLivre(sessoes, deps);
 
   /** O `rememberPdfModel` dentro do try/catch do free-host.cjs:74,89. @param {any} escolha */
   async function lembrarModeloPdfComLog(escolha) {
@@ -21559,56 +21973,6 @@ function criarMateriaisLivres(sessoes, deps) {
   }
 
   /**
-   * O log do rollback fiel (`free-promotion-host.cjs:149-152`): no máximo
-   * UMA linha `rollback da promoção falhou` por tentativa, mesmo que mais de
-   * um passo falhe; os passos seguintes continuam rodando.
-   * @returns {(erro: unknown) => void}
-   */
-  function criarRegistradorFalhaRollback() {
-    let registrada = false;
-    return (erro) => {
-      if (registrada) return;
-      registrada = true;
-      registrarLogFiel('free', 'info', `rollback da promoção falhou: ${mensagemDeErro(erro)}`);
-    };
-  }
-
-  /**
-   * O rollback fiel da promoção: restaura os backups do diário, desfaz a
-   * pasta/palco conferidos, limpa o plano do registro e só então conclui
-   * o diário; falha em qualquer passo fica para a recuperação no boot.
-   * @param {{token: string, plano: any, sessaoId: string, registrarFalhaRollback?: (erro: unknown) => void}} alvo
-   * @returns {Promise<void>}
-   */
-  async function desfazerPromocao(alvo) {
-    const registrarFalhaRollback = typeof alvo.registrarFalhaRollback === 'function'
-      ? alvo.registrarFalhaRollback
-      : criarRegistradorFalhaRollback();
-    try { await deps.restaurarDiario(alvo.token); }
-    catch (erro) {
-      /* free-promotion-host.cjs:150: o rollback do diário que falha vai ao log fiel. */
-      registrarFalhaRollback(erro);
-    }
-    try { await deps.desfazerPromocaoDisco(alvo.plano); }
-    catch (erro) {
-      /* free-promotion-host.cjs:151: o rollback do store que falha vai ao log fiel. */
-      registrarFalhaRollback(erro);
-    }
-    let limpou = false;
-    try {
-      const atual = sessoes.buscar(alvo.sessaoId);
-      if (atual) {
-        sessoes.gravarRegistro(atual, {promotion: null}, atual.rev);
-        await sessoes.persistir();
-      }
-      limpou = true;
-    } catch { /* journal fica para a recuperação */ }
-    if (limpou) {
-      try { await deps.concluirDiario(alvo.token); } catch { /* idem */ }
-    }
-  }
-
-  /**
    * A promoção fiel (free-host.cjs `runFreePromotion`): título, pasta,
    * palco verificado, diário, config/desk, commit com rename, recibo,
    * adoção — com o rollback nomeado em qualquer falha.
@@ -21656,44 +22020,38 @@ function criarMateriaisLivres(sessoes, deps) {
       plano.at = deps.agoraIso();
       sessoes.gravarRegistro(fresco, {promotion: plano}, fresco.rev);
       await sessoes.persistir();
-      const caminhos = deps.caminhosDiario();
-      const desk0 = await deps.lerDesk();
-      const courseState = await construirEstadoCursoPromocao(registro, materialMap, desk0);
-      const registroDiario = {
-        courseEntry: {id: cursoId, name: nome, path: plano.folderPath},
-        courseId: cursoId, courseName: nome, courseState, plano,
-        sessaoId: registro.id, nativePath: registro.nativePath || '',
-        configFile: caminhos.config, deskFile: caminhos.desk,
-        descriptorFile: caminhos.descritor || '',
-        activeCourseId: desk0.activeCourseId || desk0.courseId || ID_LIVRE,
-        activeSession: desk0.activeSession || '',
-      };
-      const arquivos = [
-        {rotulo: 'config', caminho: caminhos.config},
-        {rotulo: 'desk', caminho: caminhos.desk},
-      ];
-      if (caminhos.descritor) arquivos.push({rotulo: 'descritor', caminho: caminhos.descritor});
-      await deps.abrirDiario({token, arquivos, registro: registroDiario});
       /* Ponto de virada (free-promotion-host.cjs:140-171): com o recibo gravado
          a matéria existe. Desfazer daqui em diante apagaria a pasta dela. */
       let comprometida = false;
+      let diarioAberto = false;
+      const desk0 = await deps.lerDesk();
       try {
+        const caminhos = deps.caminhosDiario();
+        const courseState = await construirEstadoCursoPromocao(registro, materialMap, desk0);
+        const registroDiario = {
+          courseEntry: {id: cursoId, name: nome, path: plano.folderPath},
+          courseId: cursoId, courseName: nome, courseState, plano,
+          sessaoId: registro.id, nativePath: registro.nativePath || '',
+          configFile: caminhos.config, deskFile: caminhos.desk,
+          descriptorFile: caminhos.descritor || '',
+          activeCourseId: cursoId,
+          activeSession: registro.nativePath || '',
+        };
+        /* Ordem fiel do host (`free-promotion-host.cjs:126-128`): desk, config, descritor. */
+        const arquivos = [
+          {rotulo: 'desk', caminho: caminhos.desk},
+          {rotulo: 'config', caminho: caminhos.config},
+        ];
+        if (caminhos.descritor) arquivos.push({rotulo: 'descritor', caminho: caminhos.descritor});
+        await deps.abrirDiario({token, arquivos, registro: registroDiario});
+        diarioAberto = true;
         await deps.marcarDiario(token, 'applying');
         const configAtualizada = await aplicarConfigEDeskPromocao({
           cursoId, nome, path: plano.folderPath, courseState,
           sessaoToken: registro.nativePath || '',
         });
         await deps.marcarDiario(token, 'committing');
-        const marcando = sessoes.buscar(registro.id) || fresco;
-        sessoes.gravarRegistro(marcando, {promotion: {...plano, status: 'committing'}}, marcando.rev);
-        await sessoes.persistir();
-        await deps.commitPromocao(plano);
-        const recibo = {courseId: cursoId, courseName: nome, createdAt: deps.agoraIso()};
-        const concluindo = sessoes.buscar(registro.id) || marcando;
-        sessoes.gravarRegistro(concluindo, {
-          promotion: {...plano, status: 'promoted', courseId: cursoId, courseName: nome, receipt: recibo},
-        }, concluindo.rev);
-        await sessoes.persistir();
+        await store.commitPromocaoStore(registro.id, {token, courseId: cursoId, courseName: nome});
         comprometida = true;
         try { await deps.marcarDiario(token, 'committed'); }
         catch (erro) {
@@ -21714,9 +22072,15 @@ function criarMateriaisLivres(sessoes, deps) {
         return {created: true, course: {id: cursoId, name: nome}, data: await deps.dadosCorrentes()};
       } catch (erro) {
         if (!comprometida) {
-          const registrarFalhaRollback = criarRegistradorFalhaRollback();
-          await desfazerPromocao({token, plano, sessaoId: registro.id, registrarFalhaRollback})
-            .catch(registrarFalhaRollback);
+          /* Sem diário só há o palco a desfazer (free-promotion-host.cjs:149-151). */
+          try {
+            if (diarioAberto) await desfazerPromocao({token, sessaoId: registro.id, deskAntes: desk0});
+            else await store.desfazerPromocaoStore(registro.id);
+          }
+          catch (falha) {
+            /* free-promotion-host.cjs:150: o rollback do diário que falha vai ao log fiel. */
+            registrarLogFiel('free', 'info', `rollback da promoção falhou: ${mensagemDeErro(falha)}`);
+          }
         }
         throw erro;
       }
@@ -21768,93 +22132,7 @@ function criarMateriaisLivres(sessoes, deps) {
     });
   }
 
-  /**
-   * A recuperação pós-crash dos diários abertos (o `recover` fiel):
-   * `prepared`/`applying` restauram os arquivos e desfazem a pasta;
-   * `committing`/`committed` concluem config, desk e pasta e adotam.
-   * @returns {Promise<number>}
-   */
-  async function recuperarPromocoes() {
-    const bruto = await deps.listarDiarios();
-    const diarios = Array.isArray(bruto) ? bruto : [];
-    let recuperados = 0;
-    for (const item of diarios) {
-      const token = String(item.token || '');
-      /** Erro cuja recusa de conclusão já foi gravada em `free-promotion.cjs:334`. */
-      /** @type {unknown} */
-      let erroConclusaoRegistrada = null;
-      try {
-        const journal = item.journal || {};
-        const fase = String(journal.fase || 'prepared');
-        const executado = journal.registro || {};
-        const sessaoId = typeof executado.sessaoId === 'string' ? executado.sessaoId : '';
-        const registro = sessaoId ? sessoes.buscar(sessaoId) : null;
-        const plano = executado.plano || (registro && registro.promotion) || null;
-        const sessaoIdDiario = typeof executado.sessaoId === 'string' && executado.sessaoId
-          ? executado.sessaoId : (registro && registro.id ? String(registro.id) : '');
-        /** O rollback do diário no boot: `free-promotion.cjs:243` e o action do `free-boot-recovery.cjs:23`. */
-        const logarDiarioDesfeito = () => {
-          registrarLogFiel('free', 'info', `promoção ${token} desfeita (${sessaoIdDiario})`);
-          registrarLogFiel('free', 'info', JSON.stringify({token, sessionId: sessaoIdDiario, action: 'rolled-back'}));
-        };
-        if (fase === 'prepared' || fase === 'applying') {
-          await deps.restaurarDiario(token);
-          if (plano) await deps.desfazerPromocaoDisco(plano).catch(() => {});
-          if (registro) {
-            sessoes.gravarRegistro(registro, {promotion: null}, registro.rev);
-            await sessoes.persistir();
-          }
-          await deps.concluirDiario(token);
-          logarDiarioDesfeito();
-        } else {
-          if (!plano || !executado.courseId) {
-            await deps.restaurarDiario(token);
-            await deps.concluirDiario(token);
-            logarDiarioDesfeito();
-            recuperados += 1;
-            continue;
-          }
-          const configAtualizada = await aplicarConfigEDeskPromocao({
-            cursoId: executado.courseId, nome: executado.courseName || plano.folderName || 'Matéria',
-            path: plano.folderPath, courseState: executado.courseState || {},
-            sessaoToken: executado.nativePath || '',
-          });
-          try {
-            await deps.commitPromocao(plano);
-          } catch (erro) {
-            /* free-promotion.cjs:334: a conclusão do diário recusada pelo store vai ao log fiel. */
-            registrarLogFiel('free', 'info', `conclusão do diário ${token} recusada pelo store: ${causaTexto(erro)}`);
-            erroConclusaoRegistrada = erro;
-            throw erro;
-          }
-          if (registro) {
-            sessoes.gravarRegistro(registro, {
-              promotion: {
-                ...plano, status: 'promoted',
-                courseId: executado.courseId, courseName: executado.courseName || plano.folderName,
-                receipt: {courseId: executado.courseId, courseName: executado.courseName || plano.folderName, createdAt: deps.agoraIso()},
-              },
-            }, registro.rev);
-            await sessoes.persistir();
-          }
-          await deps.marcarDiario(token, 'committed').catch(() => {});
-          await deps.concluirDiario(token);
-          await deps.adotarPromocao({
-            cursoId: executado.courseId, cursoNome: executado.courseName || plano.folderName,
-            courseState: executado.courseState || {}, sessaoToken: executado.nativePath || '', configAtualizada,
-          });
-        }
-        recuperados += 1;
-      } catch (erro) {
-        if (erro !== erroConclusaoRegistrada) {
-          /* free-promotion.cjs:348: a falha da recuperação do diário vai ao log fiel. */
-          registrarLogFiel('free', 'info', `recuperação do diário ${token} falhou: ${causaTexto(erro)}`);
-        }
-        throw erro;
-      }
-    }
-    return recuperados;
-  }
+  const {desfazerPromocao, recuperarPromocoes} = criarRecuperacaoLivre(sessoes, deps, store);
 
   return {importarPdf, importarPdfSoltado, salvarMaterial, salvarMaterialCurso, promover, adicionarMaterialCurso, recuperarPromocoes, gerarRelatorioPdf};
 }
@@ -39544,6 +39822,9 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   desfazerPromocaoDisco: (/** @type {any} */ plano) => invoke('casca_livre_promover_desfazer', {
     dirCasca: configCasca?.dir || '', sessaoId: livreSessoes.ativo()?.id || '', plano,
   }),
+  lerAlvoPromocao: (/** @type {string} */ caminho) => invoke('casca_livre_promover_alvo', {caminho}),
+  conferirPlanoPromocao: (/** @type {any} */ plano) => invoke('casca_livre_promover_conferir', {plano}),
+  devolverPalcoPromocao: (/** @type {any} */ plano) => invoke('casca_livre_promover_devolver', {plano}),
   abrirDiario: (/** @type {any} */ pedido) => invoke('casca_livre_diario_abrir', {
     dirCasca: configCasca?.dir || '', token: pedido.token, arquivos: pedido.arquivos, registro: pedido.registro,
   }),
@@ -39553,6 +39834,16 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   restaurarDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_restaurar', {
     dirCasca: configCasca?.dir || '', token,
   }),
+  /* O boot da 1.5.3 lê o `desk.json` depois da varredura; o porte já o leu. A
+     falha sobe: seguir com a memória antiga a gravaria por cima do restaurado. */
+  recarregarEstadoRestaurado: async () => {
+    const lido = /** @type {any} */ (await invoke('casca_config'));
+    hidratarEstadoSalvo(lido.estadoJson);
+    await autorizarEstudoRestaurado();
+  },
+  devolverEstadoVivo: (/** @type {any} */ deskAntes) => {
+    estadoEmMemoria = {...deskAntes, free: estadoEmMemoria.free};
+  },
   concluirDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_concluir', {
     dirCasca: configCasca?.dir || '', token,
   }),
@@ -41980,6 +42271,27 @@ const componentesAtualizador = criarComponentesAtualizador({
   }),
 });
 
+/** A carga fiel (`desk-state-sanitize.cjs` + `boot-host.mts:113-120`): o estado
+ *  salvo (ou o sintético sem arquivo) entra saneado campo a campo antes do
+ *  renderer. @param {string | null | undefined} estadoJson */
+function hidratarEstadoSalvo(estadoJson) {
+  const salvo = estadoJson ? JSON.parse(estadoJson) : null;
+  const carregado = normalizarEstadoCarregado(salvo ?? estadoSintetico(), {plataforma: plataformaAtual()});
+  if (salvo && typeof salvo === 'object' && !salvo.activeCourseId && typeof salvo.courseId === 'string' && salvo.courseId) {
+    carregado.activeCourseId = salvo.courseId;
+  }
+  /* O tema da URL (captura claro/escuro) vence o estado salvo. */
+  if (temaParam === 'claro' || temaParam === 'escuro') carregado.theme = temaEstado;
+  estadoEmMemoria = {...estadoSintetico(), ...carregado};
+}
+
+/** O estudo restaurado limpa e autoriza (o `authorizeRestoredStudy` do
+ *  `initialData` fiel). A sonda `bootPdfSplit` prova a semente de produção
+ *  (plano §6). */
+async function autorizarEstudoRestaurado() {
+  estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
+}
+
 const deskReal = {
   initialLanguage: idioma,
   tempoEnabled: false,
@@ -41994,17 +42306,7 @@ const deskReal = {
       .catch((erro) => registrarChamada('limpezaCadernos', `limpeza falhou: ${erro}`));
     try {
       const lido = await lerConfigCasca();
-      /* A carga fiel (`desk-state-sanitize.cjs` + `boot-host.mts:113-120`):
-         o estado salvo (ou o sintético sem arquivo) entra saneado campo a
-         campo antes do renderer. */
-      const salvo = lido.estadoJson ? JSON.parse(lido.estadoJson) : null;
-      const carregado = normalizarEstadoCarregado(salvo ?? estadoSintetico(), {plataforma: plataformaAtual()});
-      if (salvo && typeof salvo === 'object' && !salvo.activeCourseId && typeof salvo.courseId === 'string' && salvo.courseId) {
-        carregado.activeCourseId = salvo.courseId;
-      }
-      /* O tema da URL (captura claro/escuro) vence o estado salvo. */
-      if (temaParam === 'claro' || temaParam === 'escuro') carregado.theme = temaEstado;
-      estadoEmMemoria = {...estadoSintetico(), ...carregado};
+      hidratarEstadoSalvo(lido.estadoJson);
       /* O boot fiel aplica o ícone do estado antes da janela e nasce com
          `backgroundColor` pelo tema (`desk/main.cjs:175-181,196-203`); no
          porte o mesmo comando do save (dono único da escolha em
@@ -42014,10 +42316,7 @@ const deskReal = {
         theme: estadoEmMemoria.theme,
         accent: estadoEmMemoria.accent,
       }).catch(() => undefined);
-      /* O estudo restaurado limpa e autoriza (o `authorizeRestoredStudy` do
-         `initialData` fiel). A sonda `bootPdfSplit` prova a semente de
-         produção (plano §6). */
-      estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
+      await autorizarEstudoRestaurado();
       /* A Livre precisa de sessão antes de entregar os dados, inclusive
          quando não há matérias e o assistente cobre a Mesa. */
       livreSessoes.restaurar(estadoEmMemoria.free || {});

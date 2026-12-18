@@ -260,6 +260,36 @@ function criarSessoesLivres(deps) {
   }
 
   /**
+   * O reparo de boot do `free-boot-recovery.cjs:26`: uma sessão sem
+   * `nativePath` ganha o caminho nativo alocado (o `setNativePath` fiel),
+   * inclusive promovida — não passa pela recusa do `ensureFreeNativePath`.
+   * @param {Record<string, any>} registro @returns {Promise<Record<string, any>>}
+   */
+  async function atribuirCaminhoNativo(registro) {
+    const nativo = await deps.novoCaminhoNativo('opencode', registro.id);
+    return gravarRegistro(registro, {nativePath: nativo});
+  }
+
+  /**
+   * Troca o plano da promoção e grava na hora, como o `writeRecord` do store
+   * fiel. Se o disco recusa, a memória volta ao registro anterior: o próximo
+   * salvamento não pode publicar um plano que esta gravação não confirmou.
+   * @param {string} id @param {Record<string, any> | null} promotion
+   * @returns {Promise<Record<string, any>>}
+   */
+  async function gravarPromocao(id, promotion) {
+    const anterior = buscar(id);
+    if (!anterior) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
+    const proximo = gravarRegistro(anterior, {promotion});
+    try { await persistir(); }
+    catch (erro) {
+      if (registros.get(proximo.id) === proximo) registros.set(anterior.id, anterior);
+      throw erro;
+    }
+    return proximo;
+  }
+
+  /**
    * O `createFreeRecord` fiel (free-session-host.cjs:74): registro novo
    * com o título padrão, caminho alocado e layout vazio; vira a ativa.
    * @param {any} [enginePedido] @returns {Promise<Record<string, any>>}
@@ -530,7 +560,7 @@ function criarSessoesLivres(deps) {
     capturarEscopo, escopoAtual, assertEscopo, assertAberto, mutacaoAtiva, navegacaoAtiva,
     afirmarSemMutacao, afirmarSemNavegacao, esperarMutacao, comMutacao, comNavegacao, garantirCaminho, criarRegistro, garantirAtivo,
     registrarPorToken, hidratar, definirGgbDaSessao, atualizarSessao, persistirSessao, indice, payloadAtivo,
-    ligadasDe, vincularSessao, registroAtivoOuErro, renomear,
+    atribuirCaminhoNativo, gravarPromocao, ligadasDe, vincularSessao, registroAtivoOuErro, renomear,
   };
 }
 
