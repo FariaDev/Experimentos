@@ -158,6 +158,7 @@ function discoFalsoD2D3() {
       return plano;
     },
     desfazerPromocaoDisco: async (plano) => {
+      disco.ordem.push('desfazer');
       disco.pastas.delete(plano.folderPath);
       disco.palcos.delete(plano.stagingPath);
     },
@@ -427,6 +428,27 @@ test('D3: recuperação desfaz diário em applying e conclui diário em committi
 });
 
 
+/** Depois do commit nada volta atrás (`free-promotion-host.cjs:140-147`): o
+ * rollback apagaria a pasta da matéria recém-criada.
+ * @param {any} cena @param {any} feito */
+function conferirPromocaoDePe(cena, feito) {
+  assert.equal(feito.created, true);
+  assert.equal(cena.sessoes.ativo().promotion.status, 'promoted', 'o recibo continua gravado');
+  assert.equal(cena.disco.ordem.includes('diario:restaurar'), false, 'não restaura os backups depois do commit');
+  assert.equal(cena.disco.ordem.includes('desfazer'), false, 'não apaga a pasta da matéria');
+}
+
+test('promoção: adoção que falha depois do commit não desfaz a matéria e grava free/info (free-promotion-host.cjs:169-171)', async () => {
+  const cena = montarD2D3();
+  await cena.materiais.salvarMaterial({title: 'Aula', markdown: MD_AULA});
+  cena.deps.adotarPromocao = async () => { throw new Error('estado preso'); };
+  const feito = await cena.materiais.promover('Física Nova');
+  conferirPromocaoDePe(cena, feito);
+  assert.deepEqual(cena.disco.logs, [
+    {area: 'free', level: 'info', msg: 'promoção concluída; adoção parcial: estado preso'},
+  ]);
+});
+
 test('logs 1.5.3 promoção: diário que não avança depois do commit grava free/info (free-promotion-host.cjs:146)', async () => {
   const cena = montarD2D3();
   await cena.materiais.salvarMaterial({title: 'Aula', markdown: MD_AULA});
@@ -435,7 +457,8 @@ test('logs 1.5.3 promoção: diário que não avança depois do commit grava fre
     cena.disco.diario.fase = fase;
     cena.disco.ordem.push(`diario:${fase}`);
   };
-  await assert.rejects(cena.materiais.promover('Física Nova'), /diário travado/);
+  const feito = await cena.materiais.promover('Física Nova');
+  conferirPromocaoDePe(cena, feito);
   assert.deepEqual(cena.disco.logs, [
     {area: 'free', level: 'info', msg: `diário da promoção ${'a'.repeat(32)} não avançou: diário travado`},
   ]);
@@ -445,7 +468,8 @@ test('logs 1.5.3 promoção: diário que não é removido depois do commit grava
   const cena = montarD2D3();
   await cena.materiais.salvarMaterial({title: 'Aula', markdown: MD_AULA});
   cena.deps.concluirDiario = async () => { throw new Error('arquivo preso'); };
-  await assert.rejects(cena.materiais.promover('Física Nova'), /arquivo preso/);
+  const feito = await cena.materiais.promover('Física Nova');
+  conferirPromocaoDePe(cena, feito);
   assert.deepEqual(cena.disco.logs, [
     {area: 'free', level: 'info', msg: `diário da promoção ${'a'.repeat(32)} não foi removido: arquivo preso`},
   ]);

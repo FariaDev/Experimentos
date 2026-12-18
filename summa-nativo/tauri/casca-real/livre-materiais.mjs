@@ -577,6 +577,9 @@ function criarMateriaisLivres(sessoes, deps) {
       ];
       if (caminhos.descritor) arquivos.push({rotulo: 'descritor', caminho: caminhos.descritor});
       await deps.abrirDiario({token, arquivos, registro: registroDiario});
+      /* Ponto de virada (free-promotion-host.cjs:140-171): com o recibo gravado
+         a matéria existe. Desfazer daqui em diante apagaria a pasta dela. */
+      let comprometida = false;
       try {
         await deps.marcarDiario(token, 'applying');
         const configAtualizada = await aplicarConfigEDeskPromocao({
@@ -594,23 +597,26 @@ function criarMateriaisLivres(sessoes, deps) {
           promotion: {...plano, status: 'promoted', courseId: cursoId, courseName: nome, receipt: recibo},
         }, concluindo.rev);
         await sessoes.persistir();
+        comprometida = true;
         try { await deps.marcarDiario(token, 'committed'); }
         catch (erro) {
           /* free-promotion-host.cjs:146: diário que não avança depois do commit vai ao log fiel. */
           registrarLogFiel('free', 'info', `diário da promoção ${token} não avançou: ${mensagemDeErro(erro)}`);
-          throw erro;
         }
         try { await deps.concluirDiario(token); }
         catch (erro) {
           /* free-promotion-host.cjs:147: diário que não é removido depois do commit vai ao log fiel. */
           registrarLogFiel('free', 'info', `diário da promoção ${token} não foi removido: ${mensagemDeErro(erro)}`);
-          throw erro;
         }
-        await deps.adotarPromocao({cursoId, cursoNome: nome, courseState, sessaoToken: registro.nativePath || '', configAtualizada});
+        try { await deps.adotarPromocao({cursoId, cursoNome: nome, courseState, sessaoToken: registro.nativePath || '', configAtualizada}); }
+        catch (erro) {
+          /* free-promotion-host.cjs:169-171: o boot lê o estado já gravado antes do commit. */
+          registrarLogFiel('free', 'info', `promoção concluída; adoção parcial: ${mensagemDeErro(erro)}`);
+        }
         deps.registrarReal('livre.promover', `${nome} -> ${plano.folderPath}`);
         return {created: true, course: {id: cursoId, name: nome}, data: await deps.dadosCorrentes()};
       } catch (erro) {
-        await desfazerPromocao({token, plano, sessaoId: registro.id}).catch(() => {});
+        if (!comprometida) await desfazerPromocao({token, plano, sessaoId: registro.id}).catch(() => {});
         throw erro;
       }
     });
