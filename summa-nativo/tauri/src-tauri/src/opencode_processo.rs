@@ -108,7 +108,28 @@ fn buscar_na_plataforma() -> Option<PathBuf> {
     None
 }
 
-pub(crate) struct FilhoServe(Child);
+struct LedgerVivo {
+    runtime: PathBuf,
+    entrada: crate::opencode_orfaos::Entrada,
+}
+
+impl LedgerVivo {
+    fn chave(&self) -> crate::opencode_orfaos::Chave {
+        crate::opencode_orfaos::Chave { pid: self.entrada.pid, start_time: self.entrada.start_time.clone() }
+    }
+}
+
+#[derive(PartialEq, Eq)]
+enum Identidade {
+    Nossa,
+    NaoNossa,
+    SemProva,
+}
+
+pub(crate) struct FilhoServe {
+    filho: Child,
+    ledger: Option<LedgerVivo>,
+}
 
 impl FilhoServe {
     fn subir(comando: &mut Command) -> std::io::Result<Self> {
@@ -117,36 +138,55 @@ impl FilhoServe {
             use std::os::unix::process::CommandExt;
             comando.process_group(0);
         }
-        crate::processo::sem_console(comando).spawn().map(Self)
+        crate::processo::sem_console(comando).spawn().map(|filho| Self { filho, ledger: None })
+    }
+
+    fn esta_vivo(&mut self) -> bool {
+        matches!(self.filho.try_wait(), Ok(None))
+    }
+
+    fn limpar_ledger(&self) {
+        if let Some(ledger) = &self.ledger {
+            crate::opencode_orfaos::limpar_se_bate(&ledger.runtime, &ledger.chave());
+        }
     }
 
     pub(crate) fn vivo(&mut self) -> bool {
-        matches!(self.0.try_wait(), Ok(None))
+        let vivo = self.esta_vivo();
+        if !vivo {
+            self.limpar_ledger();
+        }
+        vivo
     }
-}
 
-#[cfg(unix)]
-fn sinal_grupo(pid: u32, sinal: i32) {
-    extern "C" {
-        fn kill(pid: i32, sig: i32) -> i32;
+    #[cfg(test)]
+    pub(crate) fn pid(&self) -> u32 {
+        self.filho.id()
     }
-    if let Ok(pid) = i32::try_from(pid) {
-        if pid > 1 {
-            // O grupo foi criado no spawn e o filho ainda não foi recolhido.
-            unsafe { kill(-pid, sinal) };
+
+    fn identidade(&mut self) -> Identidade {
+        if !self.esta_vivo() {
+            return Identidade::NaoNossa;
+        }
+        let Some(ledger) = &self.ledger else { return Identidade::Nossa };
+        if ledger.entrada.start_time.is_empty() {
+            return Identidade::Nossa;
+        }
+        match crate::opencode_orfaos::ler_info_processo(ledger.entrada.pid) {
+            None => Identidade::SemProva,
+            Some(info) if crate::opencode_orfaos::esta_anotado_serve(&ledger.entrada, &info) => Identidade::Nossa,
+            Some(_) => Identidade::NaoNossa,
         }
     }
-}
 
-#[cfg(windows)]
-fn encerrar_arvore(pid: u32) {
-    let mut comando = Command::new("taskkill.exe");
-    comando.args(["/PID", &pid.to_string(), "/T", "/F"])
-        .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    if let Ok(mut processo) = crate::processo::sem_console(&mut comando).spawn() {
-        if !esperar_saida(&mut processo, Duration::from_secs(1)) {
-            let _ = processo.kill();
-            let _ = processo.wait();
+    fn sinalizar(&mut self, sinal: crate::opencode_orfaos::Sinal, prova: Identidade) {
+        let pid = self.filho.id();
+        match prova {
+            Identidade::Nossa => {
+                let _ = crate::opencode_orfaos::matar_grupo(&crate::opencode_orfaos::AlvoSinal { pid, pgid: pid, sinal });
+            }
+            Identidade::SemProva => crate::opencode_orfaos::sinalizar_direto(pid, sinal),
+            Identidade::NaoNossa => {}
         }
     }
 }
@@ -164,28 +204,40 @@ fn esperar_saida(filho: &mut Child, prazo: Duration) -> bool {
     }
 }
 
+/// `stop()` de `opencode-process.cjs:371-406`: marca `stopping`, SIGTERM, carência
+/// de 2000 ms, confere identidade e escala para SIGKILL; o ledger só some com a
+/// saída confirmada (ou com pid reciclado).
 impl Drop for FilhoServe {
     fn drop(&mut self) {
-        if !self.vivo() {
+        use crate::opencode_orfaos::{Sinal, CARENCIA_MS};
+        if !self.esta_vivo() {
+            self.limpar_ledger();
             return;
         }
-        #[cfg(unix)]
-        {
-            sinal_grupo(self.0.id(), 15);
-            if esperar_saida(&mut self.0, Duration::from_secs(2)) {
-                return;
-            }
-            sinal_grupo(self.0.id(), 9);
+        if let Some(ledger) = &self.ledger {
+            let _ = crate::opencode_orfaos::marcar_parando(&ledger.runtime, &ledger.chave());
         }
-        #[cfg(windows)]
-        encerrar_arvore(self.0.id());
-        let _ = self.0.kill();
-        esperar_saida(&mut self.0, Duration::from_millis(500));
+        let prova = self.identidade();
+        self.sinalizar(Sinal::Term, prova);
+        if esperar_saida(&mut self.filho, Duration::from_millis(CARENCIA_MS)) {
+            self.limpar_ledger();
+            return;
+        }
+        let prova = self.identidade();
+        if prova == Identidade::NaoNossa {
+            self.limpar_ledger();
+            return;
+        }
+        self.sinalizar(Sinal::Kill, prova);
+        let saiu = esperar_saida(&mut self.filho, Duration::from_millis(500));
+        if saiu || self.identidade() == Identidade::NaoNossa {
+            self.limpar_ledger();
+        }
     }
 }
 
 fn drenar_stdout(filho: &mut FilhoServe) -> mpsc::Receiver<String> {
-    let stdout = filho.0.stdout.take().expect("stdout piped");
+    let stdout = filho.filho.stdout.take().expect("stdout piped");
     let (tx, rx) = mpsc::sync_channel(16);
     std::thread::spawn(move || {
         for linha in BufReader::new(stdout).split(b'\n').map_while(Result::ok) {
@@ -279,8 +331,11 @@ pub(crate) fn pasta_conversa_de_caminho(runtime: &Path, pasta: &str) -> Result<P
 
 pub(crate) fn iniciar(dir: &Path, fake: Option<&str>) -> Result<(FilhoServe, String, String), String> {
     let senha = senha_nova()?;
+    let runtime = raiz_runtime(dir, &arquivo_config(dir));
+    let binario: String;
     let mut comando = match fake {
         Some(script) => {
+            binario = script.to_string();
             let mut comando = Command::new("node");
             comando.arg(script);
             comando
@@ -290,8 +345,8 @@ pub(crate) fn iniciar(dir: &Path, fake: Option<&str>) -> Result<(FilhoServe, Str
             if let Some(versao) = versao_antiga(&caminho) {
                 return Err(format!("OpenCode {versao} não é compatível. Atualize para a 2: opencode upgrade --major"));
             }
+            binario = caminho.to_string_lossy().into_owned();
             let mut comando = Command::new(caminho);
-            let runtime = raiz_runtime(dir, &arquivo_config(dir));
             let workspace = runtime.join("opencode-workspaces");
             std::fs::create_dir_all(&workspace).map_err(|e| format!("Não foi possível preparar o workspace do OpenCode: {e}"))?;
             comando.current_dir(workspace);
@@ -303,6 +358,14 @@ pub(crate) fn iniciar(dir: &Path, fake: Option<&str>) -> Result<(FilhoServe, Str
         .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
     let mut filho = FilhoServe::subir(&mut comando)
         .map_err(|e| format!("Não foi possível iniciar o OpenCode: {e}"))?;
+    let pid = filho.filho.id();
+    let entrada = crate::opencode_orfaos::entrada_do_filho(
+        pid, &binario, &|p| crate::opencode_orfaos::ler_info_processo(p), &crate::opencode_orfaos::relogio_do_boot(),
+    );
+    if let Err(erro) = crate::opencode_orfaos::gravar_entrada(&runtime, &entrada) {
+        crate::desklog::anexar_entrada(&dir.to_string_lossy(), "opencode", "info", &format!("ledger não gravado: {erro}"));
+    }
+    filho.ledger = Some(LedgerVivo { runtime, entrada });
     let linhas = drenar_stdout(&mut filho);
     let limite = Instant::now() + Duration::from_secs(30);
     let base = loop {
