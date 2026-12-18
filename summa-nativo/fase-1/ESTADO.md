@@ -8,7 +8,7 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 | Dia | Fechados `[~]`→`[x]` | Reabertos `[x]`→`[~]` | Caixas novas | Lacunas novas sem caixa | Fim do dia: `[x]` / `[~]` / total |
 |---|---|---|---|---|---|
 | 17/12 | 0 | 0 | 0 | 4 | 44 / 15 / 59 |
-| 18/12 (parcial, 22:00) | 4 (leitor de PDF) | 4 (leitor de PDF) | 3 (matérias achadas no cofre, mascote dormindo e prévia do Backup) | 12 | 44 / 18 / 62 |
+| 18/12 (parcial, 22:20) | 4 (leitor de PDF) | 4 (leitor de PDF) | 2 (matérias achadas no cofre e prévia do Backup) | 12 | 44 / 17 / 61 |
 
 - Conta as caixas do `PARIDADE.md` na `summa-nativo/fase-1`, pelo dia do commit, comparando item a item. O total sai de
   `summa-nativo/comum/contar-paridade.sh`. Merge de fatia não fecha caixa.
@@ -5898,7 +5898,7 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 |---|---|---|---|
 | `73db4880` → `a747fe52` | lote: `665bfb64` (desklog-chave-crua) + `b4de2062` (cofre-indisponivel) + `5a51f997` (adocao-pacote-fiel); merges separados `bb5f384d`, `f02a676c`, `a747fe52` | desklog 50384205672 (9/9 em `665bfb64`); cofre 50388714265 (9/9 em `b4de2062`); adocao 50388989821 (9/9 em `5a51f997`); lote 50393295675 (9/9 em `a747fe52`) | `suite-desklog-chave-crua.log`, `suite-cofre-indisponivel-b4de2062.log`, `suite-adocao-pacote-fiel-5a51f997.log`, `suite-lote-desklog-cofre-adocao-a747fe52.log` — todos `### SUITE OK`, reais 3283/md5 `fb01309e…` iguais |
 
-- Contagem do `PARIDADE.md`: 44 `[x]`, 18 `[~]`, 0 `[ ]` (62 itens). Nenhuma caixa virada por merge; as duas `[~]` novas são mascote dormindo e prévia/lista de versões do Backup (Duet 18/2x).
+- Contagem do `PARIDADE.md`: 44 `[x]`, 17 `[~]`, 0 `[ ]` (61 itens). Nenhuma caixa virada por merge; a `[~]` nova remanescente é prévia/lista de versões do Backup (Duet 18/2x); mascote dormindo saiu do escopo (fora: inalcançável na 1.5.3).
 
 ### Lote (`a747fe52`, mesa 18/12 22:00)
 - **desklog-chave-crua** (`665bfb64`; base `56aa22b4`, sync `73db4880`): `mensagemLivre` (`\uE000`+chave) em `livre-shim.mjs`; os `ErroLivre` de `err.freews.*` em `livre-promocao-store.mjs`, `livre-metodos.mjs` e `livre-materiais.mjs` viram mensagem-cabo. No cenário da recuperação, o `desk.log` grava `conclusão do diário <token> recusada pelo store: \uE000err.freews.destAppeared`, como a 1.5.3 (`free-workspace-promotion.cjs:167`, `free-promotion.cjs:334`); a tela segue traduzida por `translated()`. Testes 67/67, par 1.5.3 14 cenários/0 diferença semântica, `npm` 1855/0/3, `check` 605, `fidelidade` 673, `tear` 200/200. Duet: `desk.log` é arquivo, não tela; prova de bancada + par 1.5.3 com 0 diferença basta para esse ponto; não fecha `[x]` sozinho.
@@ -5912,3 +5912,9 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - Levantamento só de leitura das chaves cruas fora de `err.freews.*`: `orq5/levantamento-desklog-chaves-fora-freews.md`. Uma diferença confirmada (`err.opencode.badKey`/`vaultUnavailable`/`notEncrypted` em `chave não guardada:`/`opencode-host.cjs:203` × `provedores-shim.mjs:235-239`); abrir fatia pequena `desklog-chave-opencode`. Os demais sítios avaliados são texto comum/fs/bridge, `err.freews.*` já coberto ou linha inteira traduzida.
 - Próximos: 4 subagentes Command Code DeepSeek V4.1 Flash `max` nos itens `[~]` do PARIDADE que destravam captura (WIP ≤5; conferir piso de disco antes).
 - **CI (nova fatia própria; diff para OK do Duet antes do merge):** CI de cada fatia = build do app + testes nos 3 sistemas, SEM gerar instaladores; instaladores só quando a fatia toca atualizador, empacotamento ou o próprio workflow, e uma vez por dia no topo da fase-1 (agendado); nada de afrouxar testes nem pular etapas além dos instaladores.
+
+### Duet 18/12 (2ª mensagem) — escopo 1:1, prova do mascote e candidatos a corte
+- **(A) Código morto:** item, tela ou estado que nenhum caminho real da v1.5.3 alcança (prova por `git grep` com `file:line` de quem chama, ou ausência de chamador) sai do porte; marcar no `PARIDADE.md` como "fora: inalcançável na 1.5.3" com a prova; não precisa de captura; listar cada um no MARCO para o Duet conferir; na dúvida, não corta.
+- **(B) Funções antigas que ainda aparecem na 1.5.3:** só levantamento read-only, nada cortado; escrever `orq5/candidatos-corte.md` com até 15 itens (nome em português simples, onde aparece para o usuário, custo de portar — itens `[~]`/fatias que destrava — e por que pode ser antiga); o Lucas escolhe; até lá tudo segue no 1:1. Avisar no MARCO quando estiver pronto.
+- **Mascote dormindo (prova):** `sleepy` só existe em `desk/src/mascote/mascote-humor.mjs:14,45` e testes (`mascote.test.mjs:61-62`), sem chamador de produção; `mascoteView` é o único caminho a `data-humor` (`mascote.mjs:66-67`), `createMascote` inicializa `state={mood:humor,wave:false,float:true}` (`:122`), e o único `createMascote` da 1.5.3 é `guide.mjs:180` (`humor:'pensando'`, ∇ fixo do Guia vazio, `guide.mjs:148-150,180-181`); `mascoteMarkup` só é chamado por `phone-cast.cjs:44-47` (`PHONE_CAST` `:28-32`: ∫ normal, Σ pensando, ∇ aflita); o CSS de `sono` (`trio.css:50-58,74-75`) nunca é ativado. Mascote visível hoje na 1.5.3: só o ∇ do Guia vazio e os estáticos da página do celular. Avatar `mascote-dormindo-estado` cancelado; item no PARIDADE como **fora: inalcançável na 1.5.3**; nenhuma captura.
+- As outras 3 fatias em andamento não param (prévia-backup-estado, piece-inspect-captura, relogio-prova-src).
