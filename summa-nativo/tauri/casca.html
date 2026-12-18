@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+HJed2o5d0iC1opcWLY7vu48lfanh6VBtg4TZTIFyQ4=' 'wasm-unsafe-eval' 'sha256-+HJed2o5d0iC1opcWLY7vu48lfanh6VBtg4TZTIFyQ4=' 'sha256-+HJed2o5d0iC1opcWLY7vu48lfanh6VBtg4TZTIFyQ4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-oXfLexeu/Bz9t4/U28zBlaFaQR55npZX5p2bNWut/lc=' 'wasm-unsafe-eval' 'sha256-oXfLexeu/Bz9t4/U28zBlaFaQR55npZX5p2bNWut/lc=' 'sha256-oXfLexeu/Bz9t4/U28zBlaFaQR55npZX5p2bNWut/lc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -10797,7 +10797,7 @@ function criarBuscaFontes(opts) {
             const question = text(item.question, 400), attempt = text(item.attempt, 400), difficulty = text(item.difficulty, 240), ref = plain(item.ref) ? item.ref : {}, page = Math.max(1, whole(ref.page)), file = text(ref.path, 4096), name = text(ref.name, 200);
             const body = [question, attempt, difficulty].filter((part) => part.trim()).join('\n') || name; if (!body.trim()) continue;
             if (docs.length >= MAX_DOCS) { partial = true; break; }
-            docs.push({i: docs.length, role: '', text: clip(body), title: clip(question || name), page, when: 0, courseId, reviewId: reviewKey(courseId, question, file, page), materialName: name, reviewRef: {kind: 'review', courseId, page, name, path: file, question}});
+            docs.push({i: docs.length, role: '', text: clip(body), title: clip(question || name), page, when: 0, courseId, reviewId: reviewKey(courseId, question, file, page), materialName: name});
           }
           if (partial) break;
         }
@@ -10811,7 +10811,7 @@ function criarBuscaFontes(opts) {
             if (!plain(one) || !one.id) continue;
             const ref = plain(one.ref) ? one.ref : {}, body = [ref.name, one.quote, one.note].filter((part) => String(part || '').trim()).join('\n'); if (!body.trim()) continue;
             if (docs.length >= MAX_DOCS) { partial = true; break; }
-            docs.push({i: docs.length, role: '', text: clip(body), title: clip(one.note || one.quote || ref.name), page: whole(ref.page), when: whole(one.updatedAt), courseId: scope, noteId: one.id, materialName: text(ref.name, 200), materialPath: text(ref.path, 4096), noteRef: {kind: 'note', id: one.id, scope, page: whole(ref.page), name: text(ref.name, 4096), path: text(ref.path, 4096), quote: text(one.quote, 4096), note: text(one.note, 4096), noteKind: one.kind === 'duvida' ? 'duvida' : 'nota'}});
+            docs.push({i: docs.length, role: '', text: clip(body), title: clip(one.note || one.quote || ref.name), page: whole(ref.page), when: whole(one.updatedAt), courseId: scope, noteId: one.id, materialName: text(ref.name, 200), materialPath: text(ref.path, 4096)});
           }
           if (partial) break;
         }
@@ -10897,7 +10897,8 @@ function criarBuscaFontes(opts) {
     /* 2. chats laterais */
     for (const lat of laterais) {
       if (!plain(lat) || typeof lat.id !== 'string' || !lat.id) continue;
-      const file = joinPath(dirCasca(), 'sidechats', `${lat.id}.json`), stats = await statOf(file), courseId = text(lat.courseId, 200), engine = ['pi', 'claude', 'opencode'].includes(lat.engine) ? lat.engine : 'pi';
+      const fileName = typeof lat.fileName === 'string' && lat.fileName ? lat.fileName : `${lat.id}.json`;
+      const file = joinPath(dirCasca(), 'sidechats', fileName), stats = await statOf(file), courseId = text(lat.courseId, 200), engine = ['pi', 'claude', 'opencode'].includes(lat.engine) ? lat.engine : 'pi';
       const natPath = typeof lat.nativePath === 'string' && lat.nativePath ? lat.nativePath : typeof lat.claude === 'string' ? lat.claude : ''; let messages = [];
       if (engine === 'pi') messages = Array.isArray(lat.messages) ? lat.messages : [];
       else if (natPath) { const nativo = await lerConversa(basename(natPath)); messages = Array.isArray(nativo?.messages) ? nativo.messages : []; }
@@ -10969,7 +10970,7 @@ function criarBuscaFontes(opts) {
     return {
       id: hitId(record, doc), source: record.source, sourceLabel: sourceLabel(record.source), kind: record.kind, title: text(record.title || doc.title || '', MAX_TITLE), topic: text(record.topic || '', 80), favorite: record.favorite === true, chatId: CHAT_ID_RE.test(String(record.chatId || '')) ? record.chatId : '', openable: record.kind !== 'material' || !!doc.materialPath, courseId: doc.courseId ?? record.courseId ?? '', courseName: record.courseName || '', role: doc.role || '', page: Math.max(0, whole(doc.page)),
       fileName: record.materialName || (record.file && !record.file.startsWith('course:') ? basename(record.file) : ''), path: record.kind === 'pdf' ? record.file : '', when: whole(doc.when) || whole(record.when) || 0, snippet: match.snippet, rank: match.rank, count: match.count || 1,
-      _weight: Number(core.rankWeight ? core.rankWeight(match.rank) : 0), _order: SOURCE_ORDER.get(record.source) ?? 99, ...(doc.bookRef || doc.courseRef || doc.reviewRef || doc.noteRef || record.kind === 'sidechat' ? {_ref: doc.bookRef ? {kind: 'livro', ...doc.bookRef} : doc.courseRef || doc.reviewRef || doc.noteRef || {kind: 'sidechat', sessionPath: record.file, courseId: record.courseId, messageIndex: Math.max(0, whole(doc.i)), title: record.title}} : {}),
+      _weight: Number(core.rankWeight ? core.rankWeight(match.rank) : 0), _order: SOURCE_ORDER.get(record.source) ?? 99, ...(doc.bookRef || doc.courseRef ? {_ref: doc.bookRef ? {kind: 'livro', ...doc.bookRef} : doc.courseRef} : {}),
     };
   }
   function scanRecord(record, needle, {limit, selection}) {
@@ -11060,7 +11061,6 @@ function criarBuscaFontes(opts) {
     const parsed = parseId(id), unknown = erros.searchUnknown || 'Resultado não reconhecido.', unauthorized = erros.searchUnauthorized || 'O resultado saiu da biblioteca autorizada.';
     if (!parsed) return {ok: false, error: unknown};
     const courses = await cursosParaBusca();
-    if ((parsed.prefix === 'sc' || parsed.prefix === 'nt' || parsed.prefix === 'rv') && refs.has(id)) return {ok: true, ...refs.get(id)};
     if (parsed.prefix === 'nc') {
       const ref = refs.get(id); if (ref?.kind === 'curso') return {ok: true, ...ref}; const curso = opts.cursoAtual?.() || {};
       if (curso.id && typeof opts.courseNotesList === 'function' && typeof opts.courseNotesRead === 'function') {
@@ -21484,6 +21484,39 @@ async function lerLojaLateral(invoke, {dirCasca = ''} = {}) {
     descriptors[id] = descritor;
   }
   return {mapping, descriptors, temIndice};
+}
+
+/**
+ * Descritores laterais da busca como `sidechatRecords` fiel
+ * (`search-sources.cjs:176-192`): lê `sidechats/sc-*.json` e aceita o registro
+ * só por `schemaVersion: 1` e `engine` conhecido. Não exige `mainSession` nem
+ * o restante do descritor; quem valida o alvo ao abrir é o `readSidechatTarget`
+ * (`study-host.cjs:8-18`).
+ * @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
+ * @returns {Promise<Array<Record<string, any>>>}
+ */
+async function lerDescritoresLateraisBusca(invoke) {
+  /** @type {string[]} */
+  let nomes = [];
+  try {
+    const lista = await invoke('casca_lateral_listar');
+    if (Array.isArray(lista)) nomes = lista.filter((nome) => typeof nome === 'string');
+  } catch { nomes = []; }
+  /** @type {Array<Record<string, any>>} */
+  const out = [];
+  for (const nome of nomes) {
+    if (!LOJA_LATERAL_NOME_DESCRITOR_RE.test(nome)) continue;
+    let texto = null;
+    try { texto = await invoke('casca_lateral_ler', {nome}); } catch { texto = null; }
+    if (typeof texto !== 'string' || new TextEncoder().encode(texto).length > LOJA_LATERAL_MAX_BYTES) continue;
+    let record;
+    try { record = JSON.parse(texto); } catch { continue; }
+    if (!record || typeof record !== 'object' || Array.isArray(record)) continue;
+    if (record.schemaVersion !== 1 || !['pi', 'claude', 'opencode'].includes(record.engine)) continue;
+    const id = typeof record.id === 'string' && record.id ? record.id : nome.slice(0, -'.json'.length);
+    out.push({...record, id, fileName: nome});
+  }
+  return out;
 }
 
 /**
@@ -37125,10 +37158,7 @@ function obterEstudoB7() {
     lerTextoPdf: (/** @type {string} */ caminho, /** @type {any} */ candidato) => lerTextoPdfBusca(caminho, candidato),
     /* Chats laterais da loja fiel (`sidechats/sc-*.json`) para o corpus da
        busca (o `sidechatCandidates` fiel, `search-sources.cjs:239-259`). */
-    lerLaterais: async () => {
-      const loja = await lerLojaLateral(invoke, {dirCasca: configCasca?.dir || ''});
-      return Object.values(loja.descriptors);
-    },
+    lerLaterais: () => lerDescritoresLateraisBusca(invoke),
     abrirDestino: {
       idLivre: ID_LIVRE,
       idioma: idiomaUiNavegacao,

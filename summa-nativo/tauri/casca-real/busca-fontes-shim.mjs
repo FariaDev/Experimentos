@@ -152,7 +152,7 @@ export function criarBuscaFontes(opts) {
             const question = text(item.question, 400), attempt = text(item.attempt, 400), difficulty = text(item.difficulty, 240), ref = plain(item.ref) ? item.ref : {}, page = Math.max(1, whole(ref.page)), file = text(ref.path, 4096), name = text(ref.name, 200);
             const body = [question, attempt, difficulty].filter((part) => part.trim()).join('\n') || name; if (!body.trim()) continue;
             if (docs.length >= MAX_DOCS) { partial = true; break; }
-            docs.push({i: docs.length, role: '', text: clip(body), title: clip(question || name), page, when: 0, courseId, reviewId: reviewKey(courseId, question, file, page), materialName: name, reviewRef: {kind: 'review', courseId, page, name, path: file, question}});
+            docs.push({i: docs.length, role: '', text: clip(body), title: clip(question || name), page, when: 0, courseId, reviewId: reviewKey(courseId, question, file, page), materialName: name});
           }
           if (partial) break;
         }
@@ -166,7 +166,7 @@ export function criarBuscaFontes(opts) {
             if (!plain(one) || !one.id) continue;
             const ref = plain(one.ref) ? one.ref : {}, body = [ref.name, one.quote, one.note].filter((part) => String(part || '').trim()).join('\n'); if (!body.trim()) continue;
             if (docs.length >= MAX_DOCS) { partial = true; break; }
-            docs.push({i: docs.length, role: '', text: clip(body), title: clip(one.note || one.quote || ref.name), page: whole(ref.page), when: whole(one.updatedAt), courseId: scope, noteId: one.id, materialName: text(ref.name, 200), materialPath: text(ref.path, 4096), noteRef: {kind: 'note', id: one.id, scope, page: whole(ref.page), name: text(ref.name, 4096), path: text(ref.path, 4096), quote: text(one.quote, 4096), note: text(one.note, 4096), noteKind: one.kind === 'duvida' ? 'duvida' : 'nota'}});
+            docs.push({i: docs.length, role: '', text: clip(body), title: clip(one.note || one.quote || ref.name), page: whole(ref.page), when: whole(one.updatedAt), courseId: scope, noteId: one.id, materialName: text(ref.name, 200), materialPath: text(ref.path, 4096)});
           }
           if (partial) break;
         }
@@ -252,7 +252,8 @@ export function criarBuscaFontes(opts) {
     /* 2. chats laterais */
     for (const lat of laterais) {
       if (!plain(lat) || typeof lat.id !== 'string' || !lat.id) continue;
-      const file = joinPath(dirCasca(), 'sidechats', `${lat.id}.json`), stats = await statOf(file), courseId = text(lat.courseId, 200), engine = ['pi', 'claude', 'opencode'].includes(lat.engine) ? lat.engine : 'pi';
+      const fileName = typeof lat.fileName === 'string' && lat.fileName ? lat.fileName : `${lat.id}.json`;
+      const file = joinPath(dirCasca(), 'sidechats', fileName), stats = await statOf(file), courseId = text(lat.courseId, 200), engine = ['pi', 'claude', 'opencode'].includes(lat.engine) ? lat.engine : 'pi';
       const natPath = typeof lat.nativePath === 'string' && lat.nativePath ? lat.nativePath : typeof lat.claude === 'string' ? lat.claude : ''; let messages = [];
       if (engine === 'pi') messages = Array.isArray(lat.messages) ? lat.messages : [];
       else if (natPath) { const nativo = await lerConversa(basename(natPath)); messages = Array.isArray(nativo?.messages) ? nativo.messages : []; }
@@ -324,7 +325,7 @@ export function criarBuscaFontes(opts) {
     return {
       id: hitId(record, doc), source: record.source, sourceLabel: sourceLabel(record.source), kind: record.kind, title: text(record.title || doc.title || '', MAX_TITLE), topic: text(record.topic || '', 80), favorite: record.favorite === true, chatId: CHAT_ID_RE.test(String(record.chatId || '')) ? record.chatId : '', openable: record.kind !== 'material' || !!doc.materialPath, courseId: doc.courseId ?? record.courseId ?? '', courseName: record.courseName || '', role: doc.role || '', page: Math.max(0, whole(doc.page)),
       fileName: record.materialName || (record.file && !record.file.startsWith('course:') ? basename(record.file) : ''), path: record.kind === 'pdf' ? record.file : '', when: whole(doc.when) || whole(record.when) || 0, snippet: match.snippet, rank: match.rank, count: match.count || 1,
-      _weight: Number(core.rankWeight ? core.rankWeight(match.rank) : 0), _order: SOURCE_ORDER.get(record.source) ?? 99, ...(doc.bookRef || doc.courseRef || doc.reviewRef || doc.noteRef || record.kind === 'sidechat' ? {_ref: doc.bookRef ? {kind: 'livro', ...doc.bookRef} : doc.courseRef || doc.reviewRef || doc.noteRef || {kind: 'sidechat', sessionPath: record.file, courseId: record.courseId, messageIndex: Math.max(0, whole(doc.i)), title: record.title}} : {}),
+      _weight: Number(core.rankWeight ? core.rankWeight(match.rank) : 0), _order: SOURCE_ORDER.get(record.source) ?? 99, ...(doc.bookRef || doc.courseRef ? {_ref: doc.bookRef ? {kind: 'livro', ...doc.bookRef} : doc.courseRef} : {}),
     };
   }
   function scanRecord(record, needle, {limit, selection}) {
@@ -415,7 +416,6 @@ export function criarBuscaFontes(opts) {
     const parsed = parseId(id), unknown = erros.searchUnknown || 'Resultado não reconhecido.', unauthorized = erros.searchUnauthorized || 'O resultado saiu da biblioteca autorizada.';
     if (!parsed) return {ok: false, error: unknown};
     const courses = await cursosParaBusca();
-    if ((parsed.prefix === 'sc' || parsed.prefix === 'nt' || parsed.prefix === 'rv') && refs.has(id)) return {ok: true, ...refs.get(id)};
     if (parsed.prefix === 'nc') {
       const ref = refs.get(id); if (ref?.kind === 'curso') return {ok: true, ...ref}; const curso = opts.cursoAtual?.() || {};
       if (curso.id && typeof opts.courseNotesList === 'function' && typeof opts.courseNotesRead === 'function') {
