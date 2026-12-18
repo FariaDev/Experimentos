@@ -153,10 +153,84 @@ const REGRAS_PROIBIDAS = [
 ];
 
 /**
- * @param {string} texto @param {string} arquivo @returns {string[]}
+ * Arquivos onde `pgrep -f`/`pgrep -x` é SÓ LEITURA (nunca alimenta kill),
+ * um motivo por linha. Arquivo novo com `pgrep -f`/`pgrep -x` fora desta
+ * lista reprova; `pgrep -P <pid lançado>` continua permitido.
+ * @type {Map<string, string>}
  */
-function varreduraDeProibidos(texto, arquivo) {
-  const limpo = semComentarios(texto, arquivo);
+const PGREP_SOMENTE_LEITURA = new Map([
+  ['summa-nativo/tauri/scripts/capturar-153-b6.mjs', 'pgrep -x Finder só escolhe o pid focado na foto (G4_FOCO=inativo); não alimenta encerramento'],
+  ['summa-nativo/tauri/scripts/provar-tauri-g4.mjs', 'pgrep -x Finder só escolhe o pid focado na foto (G4_FOCO=inativo); não alimenta encerramento'],
+  ['summa-nativo/tauri/scripts/capturar-153-openimage.mjs', 'pgrep -x Preview só lê pid/janelas do Preview para fotografar; nunca encerra o Preview (só ⌘W quando o roteiro o abriu)'],
+  ['summa-nativo/tauri/scripts/provar-tauri-openimage.mjs', 'pgrep -x Preview só lê pid/janelas do Preview para fotografar; nunca encerra o Preview (só ⌘W quando o roteiro o abriu)'],
+]);
+const REGRA_PGREP_CHAMADA = /(['"`])(?:[^'"`\n]*\/)?pgrep(?:\.exe)?\1\s*,\s*(?:\{[^}\n]*\}\s*,\s*)?\[([^\]\n]*)\]/g;
+const REGRA_PGREP_OPCOES = /(['"`])(-[A-Za-z-]+)\1/g;
+const REGRA_PGREP_SHELL = /\bpgrep(?:\.exe)?(?=\s)((?:\s+--?[A-Za-z][A-Za-z-]*)*)/g;
+const REGRA_KILL_NO_ARQUIVO = /\bprocess\.kill\s*\(|\.kill\s*\(/;
+
+/** @param {string} opcao @returns {boolean} */
+function opcaoPgrepPorNome(opcao) {
+  if (opcao.startsWith('--')) return opcao === '--full' || opcao === '--exact';
+  return /^-[A-Za-z]*[fx][A-Za-z]*$/.test(opcao);
+}
+
+/** @param {string} limpo @returns {Array<{linha: number, trecho: string}>} */
+function usosDePgrepPorNome(limpo) {
+  /** @type {Array<{indice: number, linha: number, trecho: string}>} */
+  const usos = [];
+  REGRA_PGREP_CHAMADA.lastIndex = 0;
+  let achado;
+  while ((achado = REGRA_PGREP_CHAMADA.exec(limpo))) {
+    const conteudo = achado[2] ?? '';
+    REGRA_PGREP_OPCOES.lastIndex = 0;
+    let opcao;
+    while ((opcao = REGRA_PGREP_OPCOES.exec(conteudo))) {
+      if (opcaoPgrepPorNome(opcao[2] ?? '')) {
+        usos.push({
+          indice: achado.index,
+          linha: linhaDe(limpo, achado.index),
+          trecho: achado[0].replace(/\s+/g, ' ').slice(0, 100),
+        });
+        break;
+      }
+    }
+  }
+  REGRA_PGREP_SHELL.lastIndex = 0;
+  while ((achado = REGRA_PGREP_SHELL.exec(limpo))) {
+    const opcoes = (achado[1] ?? '').trim().split(/\s+/).filter(Boolean);
+    if (opcoes.some(opcaoPgrepPorNome)) {
+      usos.push({
+        indice: achado.index,
+        linha: linhaDe(limpo, achado.index),
+        trecho: achado[0].replace(/\s+/g, ' ').slice(0, 100),
+      });
+    }
+  }
+  return usos.sort((a, b) => a.indice - b.indice)
+    .map(({linha, trecho}) => ({linha, trecho}));
+}
+
+/**
+ * @param {string} arquivo @param {string} limpo
+ * @param {Map<string, string>} [permitidos] @returns {string[]}
+ */
+function problemasDePgrepPorNome(arquivo, limpo, permitidos = PGREP_SOMENTE_LEITURA) {
+  const usos = usosDePgrepPorNome(limpo);
+  if (usos.length === 0) return [];
+  if (!permitidos.has(arquivo)) {
+    return usos.map((uso) => `${arquivo}:${uso.linha}: pgrep -f/-x fora da lista de leitura (${uso.trecho})`);
+  }
+  if (REGRA_KILL_NO_ARQUIVO.test(limpo)) {
+    return usos.map((uso) => `${arquivo}:${uso.linha}: pgrep -f/-x com kill no mesmo arquivo (${uso.trecho})`);
+  }
+  return [];
+}
+
+/**
+ * @param {string} texto @param {string} arquivo @param {string} [limpo] @returns {string[]}
+ */
+function varreduraDeProibidos(texto, arquivo, limpo = semComentarios(texto, arquivo)) {
   /** @type {string[]} */
   const achados = [];
   for (const regra of REGRAS_PROIBIDAS) {
@@ -179,17 +253,29 @@ function listarArquivosDeCodigo() {
     .filter((rel) => !PASTAS_FORA_DO_ESCOPO.some((prefixo) => rel.startsWith(prefixo)));
 }
 
-test('nenhum código nosso em summa-nativo/ chama pkill, killall ou taskkill /IM', () => {
+test('nenhum código nosso em summa-nativo/ chama pkill, killall, taskkill /IM ou pgrep -f/-x com kill', () => {
   const arquivos = listarArquivosDeCodigo();
   assert.ok(arquivos.length > 100, `esperado varrer o código de summa-nativo/; vieram ${arquivos.length} arquivos`);
   /** @type {string[]} */
   const problemas = [];
+  /** @type {Set<string>} */
+  const comPgrepPorNome = new Set();
   for (const rel of arquivos) {
     const texto = readFileSync(path.join(RAIZ_REPO, rel), 'utf8');
-    problemas.push(...varreduraDeProibidos(texto, rel));
+    const limpo = semComentarios(texto, rel);
+    problemas.push(...varreduraDeProibidos(texto, rel, limpo));
+    if (usosDePgrepPorNome(limpo).length > 0) {
+      comPgrepPorNome.add(rel);
+      problemas.push(...problemasDePgrepPorNome(rel, limpo));
+    }
+  }
+  for (const rel of PGREP_SOMENTE_LEITURA.keys()) {
+    if (!comPgrepPorNome.has(rel)) {
+      problemas.push(`${rel}: entrada da lista de pgrep somente leitura sem uso (podre)`);
+    }
   }
   assert.deepEqual(problemas, [],
-    `chamadas proibidas (use scripts/encerrar-arvore.mjs só com o pid lançado e descendentes):\n${problemas.join('\n')}`);
+    `chamadas proibidas (use scripts/encerrar-arvore.mjs só com o pid lançado/descendentes, ou caminho exato da cópia):\n${problemas.join('\n')}`);
 });
 
 test('a varredura pega as chamadas em código e deixa passar comentário que proíbe', () => {
@@ -221,6 +307,32 @@ test('a varredura pega as chamadas em código e deixa passar comentário que pro
   ];
   for (const [texto, arquivo] of permitidos) {
     assert.deepEqual(varreduraDeProibidos(texto, arquivo), [],
+      `não deve acusar: ${texto}`);
+  }
+});
+
+test('regra pgrep -f/-x: acusa fora da lista e com kill; pgrep -P e comentário passam', () => {
+  const permitidos = new Map([['summa-nativo/x/permitido.mjs', 'motivo de teste']]);
+  /** @type {Array<[string, string]>} */
+  const proibidos = [
+    ["spawnSync('pgrep', ['-f', 'Summa']); process.kill(1, 'SIGKILL');\n", 'summa-nativo/fora.mjs'],
+    ["await execFileP('/usr/bin/pgrep', ['-x', 'Preview']);\n", 'summa-nativo/fora.mjs'],
+    ['pgrep -f Summa | xargs kill\n', 'fora.sh'],
+    ['pgrep -x Preview\n', 'fora.sh'],
+    ["execFileSync('pgrep', ['-x', 'Finder']);\nprocess.kill(pid, 'SIGTERM');\n", 'summa-nativo/x/permitido.mjs'],
+  ];
+  for (const [texto, arquivo] of proibidos) {
+    assert.ok(problemasDePgrepPorNome(arquivo, semComentarios(texto, arquivo), permitidos).length > 0,
+      `deve acusar: ${texto}`);
+  }
+  /** @type {Array<[string, string]>} */
+  const aceitos = [
+    ["spawnSync('pgrep', ['-P', String(filho.pid)]);\nprocess.kill(pid, 'SIGKILL');\n", 'summa-nativo/outro.mjs'],
+    ["execFileSync('pgrep', ['-x', 'Finder']);\nativar(pid);\n", 'summa-nativo/x/permitido.mjs'],
+    ['// pgrep -f proibido por nome\nconst x = 1;\n', 'summa-nativo/outro.mjs'],
+  ];
+  for (const [texto, arquivo] of aceitos) {
+    assert.deepEqual(problemasDePgrepPorNome(arquivo, semComentarios(texto, arquivo), permitidos), [],
       `não deve acusar: ${texto}`);
   }
 });
