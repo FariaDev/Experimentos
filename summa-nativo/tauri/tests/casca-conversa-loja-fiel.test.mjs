@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
+import {INSTANTE_CONGELADO_MS} from '../scripts/semente-estado-travado.mjs';
 
 const RAIZ_TESTE = fs.mkdtempSync(path.join(os.tmpdir(), 'casca-conversa-loja-fiel-'));
 const T = (s) => 1700000000000 + s * 1000;
@@ -25,7 +26,7 @@ const MODELOS_HTTP = {data: [
 test.after(() => fs.rmSync(RAIZ_TESTE, {recursive: true, force: true}));
 
 /** Um ambiente de disco isolado com fake de invoke para uma instância do shim. */
-function ambiente(rotulo, {estadoInicial, descritores = {}}) {
+function ambiente(rotulo, {estadoInicial, descritores = {}, relogioProvaMs = null}) {
   const dir = path.join(RAIZ_TESTE, rotulo);
   const conversas = path.join(dir, 'conversations');
   fs.mkdirSync(conversas, {recursive: true});
@@ -140,6 +141,7 @@ function ambiente(rotulo, {estadoInicial, descritores = {}}) {
     if (comando === 'casca_legado_ler' || comando === 'casca_legado_ler_base64') return null;
     if (comando === 'casca_listar_pdfs' || comando === 'casca_curso_pdfs_listar') return [];
     if (comando === 'casca_bookmarks_ler') return {};
+    if (comando === 'casca_relogio_prova') return relogioProvaMs;
     return undefined;
   }
 
@@ -328,4 +330,58 @@ test('troca de matéria escolhe a corrente de cada matéria pelo estado', async 
   assert.equal(deVoltaB.session, caminhoB);
   const cargaB = await desk.openSession(caminhoB);
   assert.equal(cargaB.session, caminhoB);
+});
+
+test('conversa nova com SUMMA_NATIVO_RELOGIO_PROVA usa o instante congelado (boot e newSession)', async () => {
+  const amb = ambiente('relogio-congelado', {
+    estadoInicial: {courseId: 'curso-a', activeCourseId: 'curso-a', session: 'tutor/inexistente'},
+    relogioProvaMs: INSTANTE_CONGELADO_MS,
+  });
+  const {desk} = await amb.carregar('relogio-congelado');
+  const dados = await desk.init();
+  const idBoot = /opencode-([0-9a-f-]{36})\.json$/.exec(String(dados.session))?.[1] || '';
+  assert.ok(idBoot, `sessão nova do boot em conversations/opencode-<uuid>.json: ${dados.session}`);
+  assert.equal(amb.descritor(idBoot).started, INSTANTE_CONGELADO_MS,
+    'descritor da primeira conversa criada no boot nasce com o instante congelado');
+  assert.equal(amb.estado().courseStates['curso-a'].sessions[0].started, INSTANTE_CONGELADO_MS,
+    'lista do curso guarda o started congelado da conversa nova');
+  const ordem = amb.chamadas.map((c) => c.comando);
+  assert.ok(ordem.indexOf('casca_relogio_prova') >= 0
+    && ordem.indexOf('casca_relogio_prova') < ordem.indexOf('casca_conversa_gravar'),
+  'relogioProvaMs já foi lido antes de o boot gravar a primeira conversa');
+  await desk.connect();
+  const nova = await desk.newSession();
+  const idNova = /opencode-([0-9a-f-]{36})\.json$/.exec(String(nova.session))?.[1] || '';
+  assert.ok(idNova, `conversa nova em conversations/opencode-<uuid>.json: ${nova.session}`);
+  assert.equal(amb.descritor(idNova).started, INSTANTE_CONGELADO_MS, 'descritor da conversa nova com started congelado');
+  assert.equal(amb.estado().courseStates['curso-a'].sessions[0].started, INSTANTE_CONGELADO_MS,
+    'newSession também grava started congelado na lista do curso');
+});
+
+test('conversa nova sem relógio de prova usa a hora real entre o antes e o depois da criação', async () => {
+  const amb = ambiente('relogio-real', {
+    estadoInicial: {courseId: 'curso-a', activeCourseId: 'curso-a', session: 'tutor/inexistente'},
+  });
+  const {desk} = await amb.carregar('relogio-real');
+  const antesBoot = Date.now();
+  const dados = await desk.init();
+  const depoisBoot = Date.now();
+  const idBoot = /opencode-([0-9a-f-]{36})\.json$/.exec(String(dados.session))?.[1] || '';
+  assert.ok(idBoot, `sessão nova do boot em conversations/opencode-<uuid>.json: ${dados.session}`);
+  const startedBoot = amb.descritor(idBoot).started;
+  assert.ok(startedBoot >= antesBoot && startedBoot <= depoisBoot,
+    `descritor do boot com started=${startedBoot}; esperado entre Date.now() antes=${antesBoot} e depois=${depoisBoot}`);
+  assert.equal(amb.estado().courseStates['curso-a'].sessions[0].started, startedBoot,
+    'lista do curso guarda o started real da conversa nova');
+  await desk.connect();
+  const antesNova = Date.now();
+  const nova = await desk.newSession();
+  const depoisNova = Date.now();
+  const idNova = /opencode-([0-9a-f-]{36})\.json$/.exec(String(nova.session))?.[1] || '';
+  assert.ok(idNova, `conversa nova em conversations/opencode-<uuid>.json: ${nova.session}`);
+  const startedNova = amb.descritor(idNova).started;
+  assert.ok(startedNova >= antesNova && startedNova <= depoisNova,
+    `descritor de newSession com started=${startedNova}; esperado entre Date.now() antes=${antesNova} e depois=${depoisNova}`);
+  assert.equal(amb.estado().courseStates['curso-a'].sessions[0].started, startedNova,
+    'newSession sem relógio de prova grava started real');
 });

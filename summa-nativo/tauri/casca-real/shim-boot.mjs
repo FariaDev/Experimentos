@@ -13,7 +13,8 @@ import {invoke} from '@tauri-apps/api/core';
 import {CSS_LINE_HEIGHT_NORMAL} from './line-height-normal-gerado.mjs';
 import {TEXTO_OPENCODE_AUSENTE, abrirConversaNoServe, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, pastaDaConversa, proximoPassoRolagem, registrarMarcaDeTurno} from './apoio-shim.mjs';
 import {criarTurnoPrincipal} from './turno-principal.mjs';
-import {gravarConversaNativa, lerConversaNativa} from './loja-conversa.mjs';
+import {atualizarConversaNaVez, gravarConversaNativa, lerConversaNativa} from './loja-conversa.mjs';
+import {naFilaDaConversa} from './fila-conversa.mjs';
 import {admitirSessaoDaResposta, mensagemFalhaMcp, registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
 import {caminhoDoDescritorConversa, criarLojaDeSessoes, ehCaminhoDeConversaNativa, nomeDoCaminhoConversa, rotuloDaSessao, sessaoPublica, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
 import {uuidDeterministicoDe} from './loja-tutor.mjs';
@@ -197,10 +198,10 @@ let configCasca = null;
 
 /* Relógio congelado da prova de captura (harness-relogio): só com
    `SUMMA_NATIVO_RELOGIO_PROVA` no ambiente (o Rust responde em
-   `casca_relogio_prova`, validado lá) o `agora` do estudo devolve
-   sempre esse instante; sem a env, `null` e o relógio real manda —
-   em produção a costura é inerte. Só o estudo lê: as sondas seguem
-   no relógio real (os waits delas dependem dele). */
+   `casca_relogio_prova`, validado lá) o `agora` do estudo e o da loja de
+   sessões (conversa nova) devolvem sempre esse instante; sem a env, `null`
+   e o relógio real manda — em produção a costura é inerte. As sondas
+   seguem no relógio real (os waits delas dependem dele). */
 /** @type {number | null} */
 let relogioProvaMs = null;
 
@@ -713,6 +714,7 @@ const sessoes = criarLojaDeSessoes({
   aplicarEstado: (patch) => { estadoEmMemoria = {...estadoEmMemoria, ...patch}; },
   gravarEstado: async (origem = 'sessao') => { await gravarEstadoComAviso(origem); },
   cursoAtual: () => String(cursoAtualB7().id || ''),
+  agora: () => relogioProvaMs ?? Date.now(),
   registrarChamada, registrarReal,
 });
 
@@ -736,6 +738,8 @@ const estadoEnviosTutor = {emCurso: 0};
 let configuracoesTutorEmCurso = 0;
 /** @type {Set<string>} conversas com entrega incerta (ponte/`live.bridge.uncertain` fiel) */
 const conversasComEntregaIncertaTutor = new Set();
+/** @type {Set<string>} diálogos pendentes do tutor principal (`pendingDialogs` fiel de `tutor-bridge-host.cjs:23,70,80-86,121,152`) */
+const dialogosPendentesTutor = new Set();
 
 /** @returns {string} caminho da conversa corrente (chave da loja/descritor) */
 function caminhoConversaAtualTutor() {
@@ -768,7 +772,9 @@ const lojaTurnosAluno = criarLojaTurnosAluno();
 /** @param {any} descritor o descritor público vindo da loja de sessões */
 function trocarSessaoAtual(descritor) {
   if (descritor && typeof descritor.id === 'string' && descritor.id) {
+    const sessaoAnterior = sessaoAtualVar.id;
     sessaoAtualVar = {...sessaoAtualVar, ...descritor};
+    if (sessaoAnterior !== sessaoAtualVar.id) dialogosPendentesTutor.clear();
     geracaoRevisao += 1;
   }
 }
@@ -841,6 +847,24 @@ const turnoPrincipal = criarTurnoPrincipal({invoke});
 
 /** @param {Record<string, unknown>} evento o evento Pi já traduzido */
 function emitirParaOuvintes(evento) {
+  /* `tutor-bridge-host.cjs:70,80-86` fiel: `agent_request_cancelled` tira o
+     pedido e `extension_ui_request` de select/confirm/input/editor/question
+     entra em `pendingDialogs` (teto 32, despeja o mais antigo). O OpenCode
+     auto-recusa permissão no adaptador (`opencode-adapter.cjs:292,301-310`)
+     e nunca emite `extension_ui_request`: o conjunto fica vazio. */
+  if (evento.type === 'agent_request_cancelled') dialogosPendentesTutor.delete(/** @type {string} */ (evento.id));
+  if (evento.type === 'extension_ui_request'
+    && ['select', 'confirm', 'input', 'editor', 'question'].includes(/** @type {string} */ (evento.method))
+    && typeof evento.id === 'string') {
+    dialogosPendentesTutor.add(evento.id);
+    if (dialogosPendentesTutor.size > 32) {
+      const despejado = dialogosPendentesTutor.values().next().value;
+      dialogosPendentesTutor.delete(/** @type {string} */ (despejado));
+      /* A fiel ainda chama `b.respond({id:despejado,cancelled:true})` dentro de
+         try/catch (`tutor-bridge-host.cjs:82-85`); no OpenCode o adaptador não
+         tem `respond`, então não há efeito observável além de tirar do conjunto. */
+    }
+  }
   const marcaTurno = registrarMarcaDeTurno(invoke, sessaoAtualVar.id, evento);
   if (marcaTurno) void marcaTurno.catch((erro) => registrarChamada('turnoMarca', `${sessaoAtualVar.id}: ${erro}`));
   const turnoGravado = turnoPrincipal.aoEvento(evento);
@@ -922,15 +946,16 @@ const tradutorTutor = criarTradutorTutor({
     tiposSseIgnorados.add(tipo);
     registrarChamada('sseIgnorado', `quadro ${tipo} fora do subconjunto B.3`);
   },
-  /* A recusa automática da permissão (1.5.3): `decision: 'reject'` e, no 400,
-     o `reply` de reserva — o `refusePermission` do adaptador real. */
+  /* A recusa automática da permissão (1.5.3): `decision: 'reject'` e, só no
+     400, o `reply: 'reject'` de reserva — o `refusePermission` do adaptador
+     real (`opencode-adapter.cjs:301-310`, em especial :308). */
   aoRecusarPermissao: (id, dados) => {
     void (async () => {
       const serverId = typeof dados?.sessionID === 'string' && dados.sessionID
         ? dados.sessionID : await idServidorSessaoAtual();
       const resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {decision: 'reject'});
-      if (resposta && resposta.status >= 400) {
-        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {reply: 'deny'});
+      if (resposta?.status === 400) {
+        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {reply: 'reject'});
       }
     })().catch(() => {});
   },
@@ -989,6 +1014,7 @@ const relinkTutorPonteBase = criarReligadorPonteTutor({
     baseDoServe = '';
     ponteTutorSubida = false;
     tradutorTutor.fecharSse();
+    dialogosPendentesTutor.clear();
   },
 });
 const relinkTutorPonte = async () => {
@@ -5371,6 +5397,7 @@ const deskReal = {
     lerCatalogoTutor, selecaoCorrenteTutor, definirSelecaoTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
     tradutorTutor, emitirParaRenderer: emitirParaOuvintes, invoke, turnoPrincipal, sessoes,
     estadoEnviosTutor,
+    dialogosPendentes: dialogosPendentesTutor,
     configurandoTutor: () => configuracoesTutorEmCurso > 0,
     estaEntregaIncerta: entregaIncertaNaConversaAtualTutor,
     marcarEntregaIncerta: marcarConversaIncertaTutor,
@@ -5800,46 +5827,49 @@ async function adotarConversaLegadaOpencode(token, dados) {
     || uuidDoCaminhoConversa(rel)
     || uuidDeterministicoDe(token);
   const caminho = caminhoDoDescritorConversa(String(configCasca?.dir || ''), uuid, 'opencode');
-  let registro = await sessoes.lerRegistro(caminho);
-  if (!registro) {
-    let texto = null;
-    try { texto = await invoke('casca_legado_ler', {relativo: `conversations/${base}`}); } catch { texto = null; }
-    if (typeof texto !== 'string' || !texto) throw Error(`Descritor legado ilegível: ${token}`);
-    let descritor = null;
-    try { descritor = JSON.parse(texto); } catch { throw Error(`Descritor legado inválido: ${token}`); }
-    try { await gravarConversaNativa(invoke, descritor); }
-    catch (erro) { registrarChamada('retomadaLegada', `cópia do descritor legado falhou: ${erro}`); throw erro; }
-    registro = await sessoes.lerRegistro(caminho);
-  }
-  if (!registro) throw Error(`Descritor legado ilegível: ${token}`);
-  let nativeSessionId = typeof registro.nativeSessionId === 'string' && registro.nativeSessionId
-    ? registro.nativeSessionId : '';
-  if (!nativeSessionId) {
-    nativeSessionId = `ses_local_${await sessoes.proximoNumeroLocal()}`;
-    const atualizado = await sessoes.atualizarDescritor(caminho, {nativeSessionId});
-    registro = atualizado || {...registro, nativeSessionId};
-  }
-  /* Fiel `prepareNative` (`tutor-engine-host.cjs:232-235`): o transcript
-     importado é carimbado uma vez ao retomar opencode NÃO estabelecido com
-     mensagens, no próprio descritor. */
-  if (!registro.importedTranscript && !registro.nativeEstablished) {
-    const baseMensagens = Array.isArray(dados.mensagensBase) && dados.mensagensBase.length
-      ? dados.mensagensBase : (Array.isArray(registro.messages) ? registro.messages : []);
-    if (baseMensagens.length) {
-      const transcricaoLegada = typeof dados.importedTranscript === 'string' && dados.importedTranscript
-        ? dados.importedTranscript : transcricaoImportada(baseMensagens);
-      const patch = {
-        importedTranscript: transcricaoLegada,
-        importedPrefixLength: Number.isInteger(dados.importedPrefixLength) && dados.importedPrefixLength > 0
-          ? dados.importedPrefixLength : baseMensagens.length,
-      };
-      try {
-        const atualizado = await sessoes.atualizarDescritor(caminho, patch);
-        registro = atualizado || {...registro, ...patch};
-      } catch (erro) { registrarChamada('retomadaLegada', `transcript importado falhou: ${erro}`); }
+  const nome = nomeDoCaminhoConversa(caminho);
+  return await naFilaDaConversa(nome, async () => {
+    let registro = await sessoes.lerRegistro(caminho);
+    if (!registro) {
+      let texto = null;
+      try { texto = await invoke('casca_legado_ler', {relativo: `conversations/${base}`}); } catch { texto = null; }
+      if (typeof texto !== 'string' || !texto) throw Error(`Descritor legado ilegível: ${token}`);
+      let descritor = null;
+      try { descritor = JSON.parse(texto); } catch { throw Error(`Descritor legado inválido: ${token}`); }
+      try { await gravarConversaNativa(invoke, descritor); }
+      catch (erro) { registrarChamada('retomadaLegada', `cópia do descritor legado falhou: ${erro}`); throw erro; }
+      registro = await sessoes.lerRegistro(caminho);
     }
-  }
-  return {caminho, registro, nativeSessionId};
+    if (!registro) throw Error(`Descritor legado ilegível: ${token}`);
+    let nativeSessionId = typeof registro.nativeSessionId === 'string' && registro.nativeSessionId
+      ? registro.nativeSessionId : '';
+    if (!nativeSessionId) {
+      nativeSessionId = `ses_local_${await sessoes.proximoNumeroLocal()}`;
+      const atualizado = await atualizarConversaNaVez(invoke, nome, {nativeSessionId});
+      registro = atualizado || {...registro, nativeSessionId};
+    }
+    /* Fiel `prepareNative` (`tutor-engine-host.cjs:232-235`): o transcript
+       importado é carimbado uma vez ao retomar opencode NÃO estabelecido com
+       mensagens, no próprio descritor. */
+    if (!registro.importedTranscript && !registro.nativeEstablished) {
+      const baseMensagens = Array.isArray(dados.mensagensBase) && dados.mensagensBase.length
+        ? dados.mensagensBase : (Array.isArray(registro.messages) ? registro.messages : []);
+      if (baseMensagens.length) {
+        const transcricaoLegada = typeof dados.importedTranscript === 'string' && dados.importedTranscript
+          ? dados.importedTranscript : transcricaoImportada(baseMensagens);
+        const patch = {
+          importedTranscript: transcricaoLegada,
+          importedPrefixLength: Number.isInteger(dados.importedPrefixLength) && dados.importedPrefixLength > 0
+            ? dados.importedPrefixLength : baseMensagens.length,
+        };
+        try {
+          const atualizado = await atualizarConversaNaVez(invoke, nome, patch);
+          registro = atualizado || {...registro, ...patch};
+        } catch (erro) { registrarChamada('retomadaLegada', `transcript importado falhou: ${erro}`); }
+      }
+    }
+    return {caminho, registro, nativeSessionId};
+  });
 }
 
 /**
@@ -9685,17 +9715,20 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   }
 }
 
-/* Espelho de DOM do Caderno (harness de par com relógio congelado e
-   SUMMA_NATIVO_DEBUG=1): abre a aba pelo botão real e publica em linha
-   SUMMA_CASCA o que o aluno vê — total de itens, os de hoje e o selo da
-   aba — para pegar a regressão do Caderno vazio sem driver
-   (TENTATIVA-DRIVER.md). Sem debug ou sem o relógio de prova não toca em
-   nada (produção e os demais casos do test:janela seguem iguais). */
+/* Espelho de DOM do Caderno (autoteste explícito, só com
+   SUMMA_NATIVO_AUTOTESTE_CADERNO=1 lido pelo Rust em
+   `config_inicial.autotesteCaderno`): exige também
+   SUMMA_NATIVO_DEBUG=1 e relógio de prova congelado; abre a aba pelo botão
+   real e publica em linha SUMMA_CASCA o que o aluno vê — total de itens, os
+   de hoje e o selo da aba — para pegar a regressão do Caderno vazio sem
+   driver (TENTATIVA-DRIVER.md). Sem o sinal, ou sem debug, ou sem o
+   relógio de prova, não clica nem registra (produção e os demais casos do
+   test:janela seguem iguais). */
 void (async () => {
   try {
     if (typeof document === 'undefined') return;
     const config = await invoke('config_inicial').catch(() => null);
-    if (config?.debug !== true) return;
+    if (config?.debug !== true || config?.autotesteCaderno !== true) return;
     const congelado = await invoke('casca_relogio_prova').catch(() => null);
     if (typeof congelado !== 'number' || congelado <= 0) return;
     if (!await esperarSonda(() => document.querySelector('#review-tab'), 60000)) return;
