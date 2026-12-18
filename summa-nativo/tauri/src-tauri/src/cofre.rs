@@ -269,42 +269,61 @@ fn cofre_apagar(_dir: &str) -> Result<bool, String> {
     Err("cofre indisponível nesta plataforma".into())
 }
 
-fn status_do_cofre(dir: &str) -> CofreStatus {
+/// Consulta de existência para `chave_para_serve`/`testar_chave`: `Err` é o
+/// cofre indisponível (a existência não pôde ser consultada), distinto de
+/// `Ok(saved:false)` (sem registro). O comando da tela continua tratando o
+/// erro como `saved:false` em `status_de_existe` (achado A3).
+fn status_do_cofre(dir: &str) -> Result<CofreStatus, String> {
     #[cfg(target_os = "linux")]
-    return match chaveiro::estado_do_item(&servico(dir)) {
-        Ok(Some(readable)) => CofreStatus { readable, ..status_de_existe(Ok(true)) },
-        Ok(None) => status_de_existe(Ok(false)),
-        Err(erro) => status_de_existe(Err(erro)),
+    return match chaveiro::estado_do_item(&servico(dir))? {
+        Some(readable) => Ok(CofreStatus { readable, ..status_de_existe(Ok(true)) }),
+        None => Ok(status_de_existe(Ok(false))),
     };
     #[cfg(any(target_os = "macos", target_os = "windows"))]
-    return status_de_existe(chaveiro::existe(&servico(dir)));
+    return chaveiro::existe(&servico(dir)).map(|existe| status_de_existe(Ok(existe)));
     #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
-    status_de_existe(Err("cofre indisponível nesta plataforma".into()))
+    Err("cofre indisponível nesta plataforma".into())
 }
 
+/// A mensagem do fiel `message('err.opencode.keyUnreadable')`
+/// (`opencode-host.cjs:187,296`; `desk/src/i18n.mjs`).
+const ERRO_CHAVE_NAO_LIDA: &str = "\u{E000}err.opencode.keyUnreadable";
+
 /// Resolve a chave guardada para o `serve` sobre as operações de cofre
-/// recebidas. O `keyEnv` fiel (`opencode-host.cjs:295`) grava
-/// `opencode/info` quando a chave salva existe e o cofre recusa a leitura;
-/// sem item salvo o cofre nem é lido.
+/// recebidas. O `keyEnv` fiel (`opencode-host.cjs:292-299`) grava
+/// `opencode/info` quando há chave salva ilegível (`:295`) ou o cofre está
+/// indisponível (`:295`), e lança `err.opencode.keyUnreadable` (`:296`);
+/// sem item salvo o cofre nem é lido (`opencode-key-store.cjs:160-163`).
 fn chave_para_serve_com(
     dir: &str,
-    status: impl FnOnce(&str) -> CofreStatus,
+    status: impl FnOnce(&str) -> Result<CofreStatus, String>,
     ler: impl FnOnce(&str) -> Result<Option<String>, String>,
 ) -> Result<Option<String>, String> {
-    if !status(dir).saved {
+    let estado = match status(dir) {
+        Ok(estado) => estado,
+        Err(_) => {
+            crate::desklog::anexar_entrada(
+                dir,
+                "opencode",
+                "info",
+                "chave guardada não lida: cofre indisponível",
+            );
+            return Err(ERRO_CHAVE_NAO_LIDA.to_string());
+        }
+    };
+    if !estado.saved {
         return Ok(None);
     }
     match ler(dir) {
-        Ok(Some(chave)) => Ok(Some(chave)),
-        Ok(None) => Err("Não foi possível ler a chave OpenCode salva no cofre.".to_string()),
-        Err(_) => {
+        Ok(Some(chave)) if !chave.is_empty() => Ok(Some(chave)),
+        Ok(_) | Err(_) => {
             crate::desklog::anexar_entrada(
                 dir,
                 "opencode",
                 "info",
                 "chave guardada ilegível: o cofre recusou a leitura",
             );
-            Err("Não foi possível ler a chave OpenCode salva no cofre.".to_string())
+            Err(ERRO_CHAVE_NAO_LIDA.to_string())
         }
     }
 }
@@ -336,7 +355,7 @@ fn status_de_existe(resultado: Result<bool, String>) -> CofreStatus {
 #[tauri::command]
 pub async fn casca_cofre_status(estado: tauri::State<'_, crate::EstadoConfig>) -> Result<CofreStatus, String> {
     let dir = dir_da_casca(&estado);
-    no_cofre(move || Ok(status_do_cofre(&dir))).await
+    no_cofre(move || Ok(status_do_cofre(&dir).unwrap_or_else(|erro| status_de_existe(Err(erro))))).await
 }
 
 async fn no_cofre<T: Send + 'static>(
@@ -419,27 +438,53 @@ pub async fn casca_cofre_testar(
 }
 
 /// A chave guardada para o teste sem chave digitada
-/// (`opencode-host.cjs:186`): quando há item salvo mas o cofre recusa a
-/// leitura, grava `opencode/info` antes de propagar o erro.
+/// (`opencode-host.cjs:179-190`): sem registro o cofre nem é lido (`:184`,
+/// `opencode-key-store.cjs:160-163`); item vazio, cofre que recusa a leitura
+/// ou cofre indisponível grava `opencode/info` (`:186`) e vira `Err` (o
+/// chamador devolve `outcome:'unreadable'`, `:187`, sem o `teste da chave`
+/// de `:193`).
 fn testar_chave_guardada_com(
     dir: &str,
-    status: impl FnOnce(&str) -> CofreStatus,
+    status: impl FnOnce(&str) -> Result<CofreStatus, String>,
     ler: impl FnOnce(&str) -> Result<Option<String>, String>,
 ) -> Result<Option<String>, String> {
-    let estado = status(dir);
-    match ler(dir) {
-        Ok(chave) => Ok(chave),
-        Err(erro) => {
-            if estado.saved {
-                crate::desklog::anexar_entrada(
-                    dir,
-                    "opencode",
-                    "info",
-                    "chave guardada ilegível: o cofre recusou a leitura",
-                );
-            }
-            Err(erro)
+    let estado = match status(dir) {
+        Ok(estado) => estado,
+        Err(_) => {
+            crate::desklog::anexar_entrada(
+                dir,
+                "opencode",
+                "info",
+                "chave guardada não lida: cofre indisponível",
+            );
+            return Err(ERRO_CHAVE_NAO_LIDA.to_string());
         }
+    };
+    if !estado.saved {
+        return Ok(None);
+    }
+    match ler(dir) {
+        Ok(Some(chave)) if !chave.is_empty() => Ok(Some(chave)),
+        Ok(_) | Err(_) => {
+            crate::desklog::anexar_entrada(
+                dir,
+                "opencode",
+                "info",
+                "chave guardada ilegível: o cofre recusou a leitura",
+            );
+            Err(ERRO_CHAVE_NAO_LIDA.to_string())
+        }
+    }
+}
+
+/// O desfecho do teste sem chave digitada (`opencode-host.cjs:184-189`):
+/// leitura boa vira a chave; sem registro vira `shape`; ilegível vira
+/// `unreadable` (`:187`, antes do `teste da chave` de `:193`).
+fn chave_guardada_para_teste(resultado: Result<Option<String>, String>) -> Result<String, CofreTeste> {
+    match resultado {
+        Ok(Some(chave)) => Ok(chave),
+        Ok(None) => Err(CofreTeste { outcome: "shape".into(), masked: mascara("") }),
+        Err(_) => Err(CofreTeste { outcome: "unreadable".into(), masked: "••••".into() }),
     }
 }
 
@@ -447,10 +492,13 @@ async fn testar_chave(dir: String, chave: Option<String>) -> Result<CofreTeste, 
     let digitada = chave.map(|c| c.trim().to_string()).filter(|c| !c.is_empty());
     let resolvida = match digitada {
         Some(c) => c,
-        None => match no_cofre(move || testar_chave_guardada_com(&dir, status_do_cofre, cofre_ler)).await? {
-            Some(c) => c,
-            None => return Ok(CofreTeste { outcome: "shape".into(), masked: mascara("") }),
-        },
+        None => {
+            let guardada = no_cofre(move || testar_chave_guardada_com(&dir, status_do_cofre, cofre_ler)).await;
+            match chave_guardada_para_teste(guardada) {
+                Ok(c) => c,
+                Err(teste) => return Ok(teste),
+            }
+        }
     };
     let mascara_resolvida = mascara(&resolvida);
     if !chave_valida(&resolvida) {
@@ -777,20 +825,20 @@ mod testes_cofre {
         let chave = "sk-teste-a3-0123456789abcd";
         let nova_chave = "sk-teste-a3-0123456789wxyz";
         assert_eq!(cofre_ler(&dir).expect("item ausente"), None);
-        assert!(!status_do_cofre(&dir).saved);
+        assert!(!status_do_cofre(&dir).expect("status do cofre real").saved);
         assert!(!cofre_apagar(&dir).expect("apagar item ausente"));
 
         let resultado = std::panic::catch_unwind(|| {
             cofre_gravar(&dir, chave).expect("gravar chave sintética");
             assert!(cofre_ler(&dir).expect("ler item").as_deref() == Some(chave));
             assert_eq!(cofre_ler(&outro).expect("item de outro runtime"), None);
-            let salvo = status_do_cofre(&dir);
+            let salvo = status_do_cofre(&dir).expect("status do cofre real");
             assert!(salvo.saved && salvo.readable && salvo.masked == "••••");
             cofre_gravar(&dir, nova_chave).expect("substituir item");
             assert!(cofre_ler(&dir).expect("ler item substituído").as_deref() == Some(nova_chave));
             assert!(cofre_apagar(&dir).expect("apagar item"));
             assert_eq!(cofre_ler(&dir).expect("confirmar remoção"), None);
-            assert!(!status_do_cofre(&dir).saved);
+            assert!(!status_do_cofre(&dir).expect("status do cofre real").saved);
             println!("cofre_real: ausência, gravação, leitura, isolamento, substituição e remoção comprovados");
         });
         if let Err(falha) = resultado {
@@ -851,10 +899,10 @@ mod testes_cofre {
         completar_desk_log_do_teste();
         let resultado = chave_para_serve_com(
             &dir,
-            |_| status_falso(true, true),
+            |_| Ok(status_falso(true, true)),
             |_| Err("leitura recusada pelo fake".to_string()),
         );
-        assert!(resultado.is_err(), "o serve não sobe com a chave salva ilegível");
+        assert_eq!(resultado.unwrap_err(), ERRO_CHAVE_NAO_LIDA);
         let linhas = linhas_do_desk_log(pasta.path());
         assert_eq!(linhas.len(), 1, "{linhas:?}");
         assert_eq!(linhas[0]["area"], "opencode");
@@ -870,7 +918,7 @@ mod testes_cofre {
         let mut consultou = false;
         let sem_chave = chave_para_serve_com(
             &dir,
-            |_| status_falso(false, false),
+            |_| Ok(status_falso(false, false)),
             |_| {
                 consultou = true;
                 Ok(None)
@@ -880,11 +928,54 @@ mod testes_cofre {
         assert!(!consultou, "sem chave salva o cofre nem é lido");
         let lida = chave_para_serve_com(
             &dir,
-            |_| status_falso(true, true),
+            |_| Ok(status_falso(true, true)),
             |_| Ok(Some("sk-sintetica-0123456789abcdef".to_string())),
         );
         assert_eq!(lida.unwrap().as_deref(), Some("sk-sintetica-0123456789abcdef"));
         assert!(linhas_do_desk_log(pasta.path()).is_empty(), "leitura boa não gera linha");
+    }
+
+    #[test]
+    fn chave_para_serve_grava_ilegivel_quando_item_vazio() {
+        for vazio in [None, Some(String::new())] {
+            let pasta = tempfile::tempdir().unwrap();
+            let dir = pasta.path().to_string_lossy().into_owned();
+            completar_desk_log_do_teste();
+            let resultado = chave_para_serve_com(
+                &dir,
+                |_| Ok(status_falso(true, true)),
+                |_| Ok(vazio),
+            );
+            assert_eq!(resultado.unwrap_err(), ERRO_CHAVE_NAO_LIDA);
+            let linhas = linhas_do_desk_log(pasta.path());
+            assert_eq!(linhas.len(), 1, "{linhas:?}");
+            assert_eq!(linhas[0]["area"], "opencode");
+            assert_eq!(linhas[0]["level"], "info");
+            assert_eq!(linhas[0]["msg"], "chave guardada ilegível: o cofre recusou a leitura");
+        }
+    }
+
+    #[test]
+    fn chave_para_serve_grava_nao_lida_quando_cofre_indisponivel() {
+        let pasta = tempfile::tempdir().unwrap();
+        let dir = pasta.path().to_string_lossy().into_owned();
+        completar_desk_log_do_teste();
+        let mut consultou = false;
+        let resultado = chave_para_serve_com(
+            &dir,
+            |_| Err("cofre indisponível no fake".to_string()),
+            |_| {
+                consultou = true;
+                Ok(None)
+            },
+        );
+        assert_eq!(resultado.unwrap_err(), ERRO_CHAVE_NAO_LIDA);
+        assert!(!consultou, "cofre indisponível não chega a ler");
+        let linhas = linhas_do_desk_log(pasta.path());
+        assert_eq!(linhas.len(), 1, "{linhas:?}");
+        assert_eq!(linhas[0]["area"], "opencode");
+        assert_eq!(linhas[0]["level"], "info");
+        assert_eq!(linhas[0]["msg"], "chave guardada não lida: cofre indisponível");
     }
 
     #[test]
@@ -894,10 +985,10 @@ mod testes_cofre {
         completar_desk_log_do_teste();
         let resultado = testar_chave_guardada_com(
             &dir,
-            |_| status_falso(true, false),
+            |_| Ok(status_falso(true, false)),
             |_| Err("leitura recusada pelo fake".to_string()),
         );
-        assert_eq!(resultado.unwrap_err(), "leitura recusada pelo fake");
+        assert_eq!(resultado.unwrap_err(), ERRO_CHAVE_NAO_LIDA);
         let linhas = linhas_do_desk_log(pasta.path());
         assert_eq!(linhas.len(), 1, "{linhas:?}");
         assert_eq!(linhas[0]["area"], "opencode");
@@ -905,26 +996,98 @@ mod testes_cofre {
         assert_eq!(linhas[0]["msg"], "chave guardada ilegível: o cofre recusou a leitura");
     }
 
-    /// A chave nunca vai ao `desk.log`: nem lida com sucesso, nem quando o
-    /// cofre recusa com um erro que a traz dentro do texto.
+    #[test]
+    fn teste_de_chave_guardada_grava_ilegivel_quando_item_vazio() {
+        for vazio in [None, Some(String::new())] {
+            let pasta = tempfile::tempdir().unwrap();
+            let dir = pasta.path().to_string_lossy().into_owned();
+            completar_desk_log_do_teste();
+            let resultado = testar_chave_guardada_com(
+                &dir,
+                |_| Ok(status_falso(true, false)),
+                |_| Ok(vazio),
+            );
+            assert_eq!(resultado.unwrap_err(), ERRO_CHAVE_NAO_LIDA);
+            let linhas = linhas_do_desk_log(pasta.path());
+            assert_eq!(linhas.len(), 1, "{linhas:?}");
+            assert_eq!(linhas[0]["area"], "opencode");
+            assert_eq!(linhas[0]["level"], "info");
+            assert_eq!(linhas[0]["msg"], "chave guardada ilegível: o cofre recusou a leitura");
+        }
+    }
+
+    #[test]
+    fn teste_de_chave_guardada_grava_nao_lida_quando_cofre_indisponivel() {
+        let pasta = tempfile::tempdir().unwrap();
+        let dir = pasta.path().to_string_lossy().into_owned();
+        completar_desk_log_do_teste();
+        let mut consultou = false;
+        let resultado = testar_chave_guardada_com(
+            &dir,
+            |_| Err("cofre indisponível no fake".to_string()),
+            |_| {
+                consultou = true;
+                Ok(None)
+            },
+        );
+        assert_eq!(resultado.unwrap_err(), ERRO_CHAVE_NAO_LIDA);
+        assert!(!consultou, "cofre indisponível não chega a ler");
+        let linhas = linhas_do_desk_log(pasta.path());
+        assert_eq!(linhas.len(), 1, "{linhas:?}");
+        assert_eq!(linhas[0]["area"], "opencode");
+        assert_eq!(linhas[0]["level"], "info");
+        assert_eq!(linhas[0]["msg"], "chave guardada não lida: cofre indisponível");
+    }
+
+    #[test]
+    fn teste_sem_chave_digitada_manda_ilegivel_para_unreadable_e_vazio_para_shape() {
+        assert_eq!(ERRO_CHAVE_NAO_LIDA, "\u{E000}err.opencode.keyUnreadable");
+        let chave = chave_guardada_para_teste(Ok(Some("sk-sintetica-0123456789abcdef".to_string())))
+            .unwrap();
+        assert_eq!(chave, "sk-sintetica-0123456789abcdef");
+        let ilegivel = chave_guardada_para_teste(Err(ERRO_CHAVE_NAO_LIDA.to_string())).unwrap_err();
+        assert_eq!(ilegivel.outcome, "unreadable");
+        assert_eq!(ilegivel.masked, "••••");
+        let shape = chave_guardada_para_teste(Ok(None)).unwrap_err();
+        assert_eq!(shape.outcome, "shape");
+        assert_eq!(shape.masked, "••••");
+    }
+
+    /// A chave nunca vai ao `desk.log` nem ao erro devolvido: nem lida com
+    /// sucesso, nem item vazio, nem quando a recusa/indisponibilidade traz a
+    /// chave dentro do texto do erro.
     #[test]
     fn desk_log_nunca_traz_a_chave_guardada() {
         let pasta = tempfile::tempdir().unwrap();
         let dir = pasta.path().to_string_lossy().into_owned();
         completar_desk_log_do_teste();
         let chave = "sk-sintetica-0123456789abcdef";
+        let mut erros: Vec<String> = Vec::new();
         let boa = |_: &str| Ok(Some(chave.to_string()));
-        let recusa = |_: &str| Err(format!("leitura recusada do item {chave}"));
-        let _ = chave_para_serve_com(&dir, |_| status_falso(true, true), boa);
-        let _ = testar_chave_guardada_com(&dir, |_| status_falso(true, true), boa);
+        let _ = chave_para_serve_com(&dir, |_| Ok(status_falso(true, true)), boa);
+        let _ = testar_chave_guardada_com(&dir, |_| Ok(status_falso(true, true)), boa);
         assert!(linhas_do_desk_log(pasta.path()).is_empty(), "leitura boa não gera linha");
-        let _ = chave_para_serve_com(&dir, |_| status_falso(true, true), recusa);
-        let _ = testar_chave_guardada_com(&dir, |_| status_falso(true, false), recusa);
+        erros.push(chave_para_serve_com(&dir, |_| Ok(status_falso(true, true)), |_| Err(format!("leitura recusada do item {chave}"))).unwrap_err());
+        erros.push(testar_chave_guardada_com(&dir, |_| Ok(status_falso(true, false)), |_| Err(format!("leitura recusada do item {chave}"))).unwrap_err());
+        for vazio in [None, Some(String::new())] {
+            erros.push(chave_para_serve_com(&dir, |_| Ok(status_falso(true, true)), |_| Ok(vazio.clone())).unwrap_err());
+            erros.push(testar_chave_guardada_com(&dir, |_| Ok(status_falso(true, false)), |_| Ok(vazio)).unwrap_err());
+        }
+        erros.push(chave_para_serve_com(&dir, |_| Err(format!("cofre indisponível: {chave}")), |_| Ok(None)).unwrap_err());
+        erros.push(testar_chave_guardada_com(&dir, |_| Err(format!("cofre indisponível: {chave}")), |_| Ok(None)).unwrap_err());
         let bruto = std::fs::read_to_string(pasta.path().join("desk.log")).unwrap();
         println!("desk.log gravado:\n{bruto}");
-        assert_eq!(linhas_do_desk_log(pasta.path()).len(), 2, "uma linha por recusa");
+        let linhas = linhas_do_desk_log(pasta.path());
+        assert_eq!(linhas.len(), 8, "uma linha por recusa, item vazio e indisponível");
+        for linha in &linhas {
+            assert_eq!(linha["area"], "opencode");
+            assert_eq!(linha["level"], "info");
+        }
         for trecho in [chave, "sintetica", "0123456789", "sk-"] {
             assert!(!bruto.contains(trecho), "desk.log contém {trecho:?}: {bruto}");
+            for erro in &erros {
+                assert!(!erro.contains(trecho), "erro devolvido contém {trecho:?}: {erro}");
+            }
         }
     }
 
@@ -933,21 +1096,20 @@ mod testes_cofre {
         let pasta = tempfile::tempdir().unwrap();
         let dir = pasta.path().to_string_lossy().into_owned();
         completar_desk_log_do_teste();
+        let mut consultou = false;
         let sem_item = testar_chave_guardada_com(
             &dir,
-            |_| status_falso(false, false),
-            |_| Err("cofre indisponível no fake".to_string()),
+            |_| Ok(status_falso(false, false)),
+            |_| {
+                consultou = true;
+                Ok(None)
+            },
         );
-        assert_eq!(sem_item.unwrap_err(), "cofre indisponível no fake");
-        let vazio = testar_chave_guardada_com(
-            &dir,
-            |_| status_falso(true, false),
-            |_| Ok(None),
-        );
-        assert_eq!(vazio.unwrap(), None);
+        assert_eq!(sem_item.unwrap(), None);
+        assert!(!consultou, "sem registro o cofre nem é lido");
         let lida = testar_chave_guardada_com(
             &dir,
-            |_| status_falso(true, true),
+            |_| Ok(status_falso(true, true)),
             |_| Ok(Some("sk-sintetica-0123456789abcdef".to_string())),
         );
         assert_eq!(lida.unwrap().as_deref(), Some("sk-sintetica-0123456789abcdef"));

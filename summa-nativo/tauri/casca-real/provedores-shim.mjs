@@ -200,6 +200,16 @@ export function criarMetodosProvedores(deps) {
     }
     const teste = /** @type {any} */ (await invoke('casca_cofre_testar', {chave: chave || null}));
     const desfecho = String(teste?.outcome || 'unexpected');
+    if (desfecho === 'unreadable') {
+      /* opencode-host.cjs:186-187: chave guardada ilegível devolve `unreadable`
+         (a linha ilegível/não lida sai no Rust) antes do `teste da chave` de :193. */
+      return {
+        ok: false,
+        outcome: 'unreadable',
+        message: MENSAGENS_DESFECHO.unreadable,
+        masked: String(teste?.masked || '••••'),
+      };
+    }
     /* opencode-host.cjs:193: o desfecho do teste da chave vai ao log fiel. */
     registrarLogFiel('opencode', 'info', `teste da chave: ${desfecho}`);
     return {
