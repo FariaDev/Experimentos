@@ -1,19 +1,18 @@
 // @ts-check
 /* Busca de estudos — consulta, índice incremental em memória, varredura e
    ordenação fiéis à 1.5.3 (`search.cjs:46-411`). A resolução de destino mora
-   em `busca-resolucao.mjs`; as fontes extras do porte entram pela lista. */
+   em `busca-resolucao.mjs`. */
 
 /**
  * Cria o motor de busca (índice em memória, hits e catálogo).
  * @param {{caminhos: Record<string, any>,
  *   rotulosFontes: Record<string, any>,
  *   extracao: Record<string, any>,
- *   fontesExtras: Array<Record<string, any>>,
  *   nucleos: Record<string, any>,
  *   agora: () => number}} entrada
- * @returns {{search: Function, catalog: Function, refs: Map<string, any>}}
+ * @returns {{search: Function, catalog: Function}}
  */
-export function criarBuscaConsulta({caminhos, rotulosFontes, extracao, fontesExtras, nucleos, agora}) {
+export function criarBuscaConsulta({caminhos, rotulosFontes, extracao, nucleos, agora}) {
   const {
     MAX_DOCS,
     MAX_INDEX_BYTES,
@@ -50,7 +49,6 @@ export function criarBuscaConsulta({caminhos, rotulosFontes, extracao, fontesExt
     RankAny: 'qualquer',
   };
   const rankName = (tag) => RANK_NAMES[tag?.$] || 'qualquer';
-  const refs = new Map();
   let indice = {version: 3, files: {}};
 
   const sourceLabel = (source) => {
@@ -105,10 +103,6 @@ export function criarBuscaConsulta({caminhos, rotulosFontes, extracao, fontesExt
   }
 
   function hitId(record, doc) {
-    for (const extra of fontesExtras) {
-      const id = extra.idDoHit?.(record, doc);
-      if (id) return id;
-    }
     const slot = whole(doc?.i) < 0 ? 't' : String(Math.max(0, whole(doc?.i)));
     switch (record.kind) {
       case 'pi':
@@ -131,16 +125,7 @@ export function criarBuscaConsulta({caminhos, rotulosFontes, extracao, fontesExt
     }
   }
 
-  function refDoDoc(doc) {
-    for (const extra of fontesExtras) {
-      const ref = extra.refDoDoc?.(doc);
-      if (ref) return ref;
-    }
-    return null;
-  }
-
   function matchOf(record, doc, match) {
-    const ref = refDoDoc(doc);
     return {
       id: hitId(record, doc),
       source: record.source,
@@ -164,7 +149,6 @@ export function criarBuscaConsulta({caminhos, rotulosFontes, extracao, fontesExt
       count: match.count || 1,
       _weight: Number(core.rankWeight ? core.rankWeight(match.rank) : 0),
       _order: SOURCE_ORDER.get(record.source) ?? 99,
-      ...(ref ? {_ref: ref} : {}),
     };
   }
 
@@ -236,7 +220,7 @@ export function criarBuscaConsulta({caminhos, rotulosFontes, extracao, fontesExt
   }
 
   function publicHit(hit) {
-    const {_weight, _order, rank, _ref, ...rest} = hit;
+    const {_weight, _order, rank, ...rest} = hit;
     return {...rest, rank: rankName(rank)};
   }
 
@@ -429,9 +413,6 @@ export function criarBuscaConsulta({caminhos, rotulosFontes, extracao, fontesExt
       result.truncated = true;
       hits.length = limit;
     }
-    for (const hit of hits) {
-      if (hit._ref) refs.set(hit.id, hit._ref);
-    }
     result.hits = hits.map(publicHit);
     result.ms = clock() - startedAt;
     return result;
@@ -444,5 +425,5 @@ export function criarBuscaConsulta({caminhos, rotulosFontes, extracao, fontesExt
       courses: courses.map((c) => ({id: c.id, name: c.name})),
     };
   }
-  return {search, catalog, refs};
+  return {search, catalog};
 }

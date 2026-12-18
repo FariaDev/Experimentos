@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-K0vTslfdqKlS2SYKjnJD/BtQ9zM211KW9keQ4QGpnTk=' 'wasm-unsafe-eval' 'sha256-K0vTslfdqKlS2SYKjnJD/BtQ9zM211KW9keQ4QGpnTk=' 'sha256-K0vTslfdqKlS2SYKjnJD/BtQ9zM211KW9keQ4QGpnTk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-IaoDU+r3EnH8VUUZdacow3wcB/O/zZC97MFAmd81doQ=' 'wasm-unsafe-eval' 'sha256-IaoDU+r3EnH8VUUZdacow3wcB/O/zZC97MFAmd81doQ=' 'sha256-IaoDU+r3EnH8VUUZdacow3wcB/O/zZC97MFAmd81doQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -10887,20 +10887,18 @@ function criarBuscaTextoCaminhos(opts) {
 }
 
 /* Busca de estudos — rótulos da biblioteca de conversas e candidatos por fonte
-   (`search-sources.cjs:121-469`). As fontes próprias do porte entram pela lista
-   `fontesExtras`, sem este módulo conhecer os tipos delas. */
+   (`search-sources.cjs:121-469`). */
 
 /**
  * Monta os rótulos (`chat-library.json`) e coleta os candidatos da 1.5.3.
  * @param {{caminhos: Record<string, any>,
  *   deps: Record<string, any>,
  *   invoke: (comando: string, args?: Record<string, unknown>) => Promise<any>,
- *   opcoes: Record<string, any>,
- *   fontesExtras: Array<Record<string, any>>}} entrada
+ *   opcoes: Record<string, any>}} entrada
  * @returns {{carregarRotulos: Function, labelFor: Function, chatFields: Function,
  *   cursosParaBusca: Function, gather: Function}}
  */
-function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes, fontesExtras}) {
+function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
   const {
     MAX_TITLE,
     plain,
@@ -11255,7 +11253,6 @@ function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes, fontesExtras})
     const laterais = await registrosLaterais();
     const nativosLateral = new Set();
     const candidates = [];
-    const curso = opcoes.cursoAtual?.() || {};
     for (const lat of laterais) {
       const nat = typeof lat?.nativePath === 'string'
         ? lat.nativePath
@@ -11267,9 +11264,6 @@ function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes, fontesExtras})
     await candidatosArquivos(candidates);
     await candidatosLivres(candidates, labels);
     await candidatosMaterias(candidates, courses);
-    for (const extra of fontesExtras) {
-      await extra.adicionarCandidatos?.({candidates, curso});
-    }
     return {candidates};
   }
 
@@ -11278,18 +11272,17 @@ function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes, fontesExtras})
 
 /* Busca de estudos — extração de documentos por fonte fiel à 1.5.3
    (`search-extract.cjs:12-233`): falas, Caderno, anotações, Livre, materiais
-   e PDFs. Fontes extras do porte entram pela lista `fontesExtras`. */
+   e PDFs. */
 
 /**
  * Cria o extrator de candidatos da busca de estudos.
  * @param {{caminhos: Record<string, any>,
  *   deps: Record<string, any>,
  *   normalizarNotas?: (itens: unknown[]) => any[],
- *   fontesExtras: Array<Record<string, any>>,
  *   chatFields: (chat: Record<string, any> | null) => Record<string, any>}} entrada
  * @returns {{extractCandidate: Function}}
  */
-function criarBuscaExtracao({caminhos, deps, normalizarNotas, fontesExtras, chatFields}) {
+function criarBuscaExtracao({caminhos, deps, normalizarNotas, chatFields}) {
   const {
     MAX_DOCS,
     MAX_DOC_CHARS,
@@ -11607,10 +11600,6 @@ function criarBuscaExtracao({caminhos, deps, normalizarNotas, fontesExtras, chat
   }
 
   async function extractCandidate(candidate) {
-    for (const extra of fontesExtras) {
-      const extraido = await extra.extrair?.(candidate);
-      if (extraido) return extraido;
-    }
     switch (candidate.kind) {
       case 'claude':
         return extrairClaude(candidate);
@@ -11634,226 +11623,20 @@ function criarBuscaExtracao({caminhos, deps, normalizarNotas, fontesExtras, chat
   return {extractCandidate};
 }
 
-/* Busca de estudos — fontes próprias do porte que a 1.5.3 não tem: o livro
-   semeado dos Livros (`md:`, `kind:'book'`) e as notas Markdown do curso
-   (`nc:`, `kind:'course-note'`). Ficam isoladas neste módulo e entram na busca
-   pela lista `fontesExtras`, para poderem ser retiradas sem tocar no resto. */
-
-/**
- * Cria o plugue das fontes próprias do porte (candidatos, extração, id,
- * referência de destino e resolução).
- * @param {{caminhos: Record<string, any>,
- *   deps: Record<string, any>,
- *   opcoes: Record<string, any>,
- *   erros: Record<string, string>}} entrada
- * @returns {{nome: string, adicionarCandidatos: Function, extrair: Function,
- *   idDoHit: Function, refDoDoc: Function, resolver: Function}}
- */
-function criarFontesDoPorte({caminhos, deps, opcoes, erros}) {
-  const {
-    MAX_TITLE,
-    plain,
-    text,
-    whole,
-    clip,
-    dirCasca,
-    juntarCaminho,
-    nomeBase,
-    sha1Hex,
-  } = caminhos;
-  const FREE = 'mesa-free';
-
-  async function adicionarCandidatos({candidates, curso}) {
-    if (typeof deps.lerIndiceLivroTexto === 'function') {
-      try {
-        const blocos = await deps.lerIndiceLivroTexto() || [];
-        for (const bloco of blocos) {
-          if (!bloco?.texto) continue;
-          const titulo = text(bloco.titulo, MAX_TITLE);
-          candidates.push({
-            file: `livro:${bloco.ref?.livroId || ''}:${bloco.pagina}:${bloco.passo || 0}`,
-            kind: 'book',
-            source: 'materia',
-            scope: 'course',
-            courseId: curso.id || '',
-            courseName: curso.name || '',
-            title: titulo,
-            when: 0,
-            bookText: String(bloco.texto),
-            bookPage: whole(bloco.pagina),
-            bookRef: bloco.ref || {},
-            materialName: titulo,
-            virtual: true,
-            sigExtra: sha1Hex(JSON.stringify([bloco.titulo, bloco.pagina, bloco.texto])),
-          });
-        }
-      } catch {
-        /* índice de livro ausente não derruba a busca */
-      }
-    }
-    const temNotas = typeof opcoes.courseNotesList === 'function' && typeof opcoes.courseNotesRead === 'function';
-    if (!curso.id || curso.id === FREE || !temNotas) return;
-    try {
-      const notas = await opcoes.courseNotesList(curso.id) || [];
-      for (const nota of notas) {
-        if (!plain(nota) || !nota.rel) continue;
-        let lida = null;
-        try {
-          lida = await opcoes.courseNotesRead({courseId: curso.id, rel: nota.rel});
-        } catch {
-          lida = null;
-        }
-        if (!lida || typeof lida.content !== 'string') continue;
-        const titulo = text(lida.title || nota.title, MAX_TITLE);
-        candidates.push({
-          file: juntarCaminho(dirCasca(), 'notas', curso.id, nota.rel),
-          kind: 'course-note',
-          source: 'nota',
-          scope: 'runtime',
-          courseId: curso.id,
-          courseName: curso.name || '',
-          title: titulo,
-          when: whole(lida.mtime),
-          virtual: true,
-          note: {
-            rel: lida.rel || nota.rel,
-            title: lida.title || nota.title,
-            content: lida.content,
-            mtime: lida.mtime,
-            page: 0,
-          },
-          sigExtra: sha1Hex(JSON.stringify([lida.title, lida.content, lida.mtime])),
-        });
-      }
-    } catch {
-      /* notas do curso ausentes não derrubam a busca */
-    }
-  }
-
-  async function extrair(candidate) {
-    if (candidate.kind === 'book') {
-      const ref = candidate.bookRef || {};
-      const origem = `${ref.livroId || ''}\u0000${candidate.bookPage}\u0000${candidate.bookText.slice(0, 120)}`;
-      const id = sha1Hex(origem).slice(0, 32);
-      const title = candidate.title || nomeBase(ref.name || '');
-      return {
-        title,
-        docs: [{
-          i: 0,
-          role: '',
-          text: clip(candidate.bookText),
-          title: clip(title),
-          page: candidate.bookPage,
-          when: 0,
-          materialName: title,
-          materialPath: 'livro',
-          bookId: id,
-          bookRef: candidate.bookRef,
-        }],
-      };
-    }
-    if (candidate.kind === 'course-note') {
-      const note = candidate.note || {};
-      const title = text(note.title, MAX_TITLE) || nomeBase(note.rel || '');
-      const body = String(note.content || '');
-      const origem = `${title}\u0000${Math.max(1, whole(note.page))}\u0000${body.slice(0, 120)}`;
-      const id = sha1Hex(origem).slice(0, 32);
-      return {
-        title,
-        docs: [{
-          i: 0,
-          role: '',
-          text: clip(body),
-          title: clip(title),
-          when: whole(note.mtime),
-          courseId: candidate.courseId,
-          materialName: `${title}.md`,
-          courseNoteId: `nc:${id}`,
-          courseRef: {
-            kind: 'curso',
-            courseId: candidate.courseId,
-            rel: note.rel,
-            title,
-          },
-        }],
-      };
-    }
-    return null;
-  }
-
-  function idDoHit(record, doc) {
-    if ((record.kind === 'book' || record.kind === 'material') && doc.bookId) return `md:${doc.bookId}`;
-    if (record.kind === 'course-note') return doc.courseNoteId || '';
-    return '';
-  }
-
-  function refDoDoc(doc) {
-    if (doc.bookRef) return {kind: 'livro', ...doc.bookRef};
-    if (doc.courseRef) return doc.courseRef;
-    return null;
-  }
-
-  async function resolver(id, parsed, {refs}) {
-    const unknown = erros.searchUnknown || 'Resultado não reconhecido.';
-    if (parsed.prefix === 'nc') {
-      const ref = refs.get(id);
-      if (ref?.kind === 'curso') return {ok: true, ...ref};
-      const curso = opcoes.cursoAtual?.() || {};
-      const temNotas = typeof opcoes.courseNotesList === 'function'
-        && typeof opcoes.courseNotesRead === 'function';
-      if (curso.id && temNotas) {
-        try {
-          const notas = await opcoes.courseNotesList(curso.id) || [];
-          for (const nota of notas) {
-            if (!nota?.rel) continue;
-            const lida = await opcoes.courseNotesRead({courseId: curso.id, rel: nota.rel}).catch(() => null);
-            if (!lida) continue;
-            const title = text(lida.title || nota.title, MAX_TITLE);
-            const origem = `${title}\u0000${Math.max(1, whole(lida.page))}\u0000${String(lida.content || '').slice(0, 120)}`;
-            const idAtual = `nc:${sha1Hex(origem).slice(0, 32)}`;
-            if (idAtual === id) {
-              return {
-                ok: true,
-                kind: 'curso',
-                courseId: curso.id,
-                rel: lida.rel || nota.rel,
-                title,
-                page: 0,
-                name: title,
-              };
-            }
-          }
-        } catch {
-          /* nota ausente */
-        }
-      }
-      return {ok: false, error: unknown};
-    }
-    if (parsed.prefix === 'md') {
-      const ref = refs.get(id);
-      return ref?.kind === 'livro' ? {ok: true, ...ref} : {ok: false, error: unknown};
-    }
-    return null;
-  }
-
-  return {nome: 'porte', adicionarCandidatos, extrair, idDoHit, refDoDoc, resolver};
-}
-
 /* Busca de estudos — consulta, índice incremental em memória, varredura e
    ordenação fiéis à 1.5.3 (`search.cjs:46-411`). A resolução de destino mora
-   em `busca-resolucao.mjs`; as fontes extras do porte entram pela lista. */
+   em `busca-resolucao.mjs`. */
 
 /**
  * Cria o motor de busca (índice em memória, hits e catálogo).
  * @param {{caminhos: Record<string, any>,
  *   rotulosFontes: Record<string, any>,
  *   extracao: Record<string, any>,
- *   fontesExtras: Array<Record<string, any>>,
  *   nucleos: Record<string, any>,
  *   agora: () => number}} entrada
- * @returns {{search: Function, catalog: Function, refs: Map<string, any>}}
+ * @returns {{search: Function, catalog: Function}}
  */
-function criarBuscaConsulta({caminhos, rotulosFontes, extracao, fontesExtras, nucleos, agora}) {
+function criarBuscaConsulta({caminhos, rotulosFontes, extracao, nucleos, agora}) {
   const {
     MAX_DOCS,
     MAX_INDEX_BYTES,
@@ -11890,7 +11673,6 @@ function criarBuscaConsulta({caminhos, rotulosFontes, extracao, fontesExtras, nu
     RankAny: 'qualquer',
   };
   const rankName = (tag) => RANK_NAMES[tag?.$] || 'qualquer';
-  const refs = new Map();
   let indice = {version: 3, files: {}};
 
   const sourceLabel = (source) => {
@@ -11945,10 +11727,6 @@ function criarBuscaConsulta({caminhos, rotulosFontes, extracao, fontesExtras, nu
   }
 
   function hitId(record, doc) {
-    for (const extra of fontesExtras) {
-      const id = extra.idDoHit?.(record, doc);
-      if (id) return id;
-    }
     const slot = whole(doc?.i) < 0 ? 't' : String(Math.max(0, whole(doc?.i)));
     switch (record.kind) {
       case 'pi':
@@ -11971,16 +11749,7 @@ function criarBuscaConsulta({caminhos, rotulosFontes, extracao, fontesExtras, nu
     }
   }
 
-  function refDoDoc(doc) {
-    for (const extra of fontesExtras) {
-      const ref = extra.refDoDoc?.(doc);
-      if (ref) return ref;
-    }
-    return null;
-  }
-
   function matchOf(record, doc, match) {
-    const ref = refDoDoc(doc);
     return {
       id: hitId(record, doc),
       source: record.source,
@@ -12004,7 +11773,6 @@ function criarBuscaConsulta({caminhos, rotulosFontes, extracao, fontesExtras, nu
       count: match.count || 1,
       _weight: Number(core.rankWeight ? core.rankWeight(match.rank) : 0),
       _order: SOURCE_ORDER.get(record.source) ?? 99,
-      ...(ref ? {_ref: ref} : {}),
     };
   }
 
@@ -12076,7 +11844,7 @@ function criarBuscaConsulta({caminhos, rotulosFontes, extracao, fontesExtras, nu
   }
 
   function publicHit(hit) {
-    const {_weight, _order, rank, _ref, ...rest} = hit;
+    const {_weight, _order, rank, ...rest} = hit;
     return {...rest, rank: rankName(rank)};
   }
 
@@ -12269,9 +12037,6 @@ function criarBuscaConsulta({caminhos, rotulosFontes, extracao, fontesExtras, nu
       result.truncated = true;
       hits.length = limit;
     }
-    for (const hit of hits) {
-      if (hit._ref) refs.set(hit.id, hit._ref);
-    }
     result.hits = hits.map(publicHit);
     result.ms = clock() - startedAt;
     return result;
@@ -12284,30 +12049,26 @@ function criarBuscaConsulta({caminhos, rotulosFontes, extracao, fontesExtras, nu
       courses: courses.map((c) => ({id: c.id, name: c.name})),
     };
   }
-  return {search, catalog, refs};
+  return {search, catalog};
 }
 
 /* Busca de estudos — resolução de destino fiel à 1.5.3 (`search.cjs:387-459`):
-   relê Caderno e anotações do disco, chama as fontes extras do porte e
-   redescobre conversas, materiais, PDFs e laterais pelo corpus vivo. */
+   relê Caderno e anotações do disco e redescobre conversas, materiais, PDFs e
+   laterais pelo corpus vivo. */
 
 /**
  * Cria o resolvedor de IDs da busca de estudos.
  * @param {{caminhos: Record<string, any>,
  *   rotulosFontes: Record<string, any>,
- *   fontesExtras: Array<Record<string, any>>,
  *   erros: Record<string, string>,
- *   normalizarNotas?: (itens: unknown[]) => any[],
- *   refs: Map<string, any>}} entrada
+ *   normalizarNotas?: (itens: unknown[]) => any[]}} entrada
  * @returns {{resolve: Function}}
  */
 function criarBuscaResolucao({
   caminhos,
   rotulosFontes,
-  fontesExtras,
   erros,
   normalizarNotas,
-  refs,
 }) {
   const {
     plain,
@@ -12412,10 +12173,6 @@ function criarBuscaResolucao({
     const unauthorized = erros.searchUnauthorized || 'O resultado saiu da biblioteca autorizada.';
     if (!parsed) return {ok: false, error: unknown};
     const courses = await cursosParaBusca();
-    for (const extra of fontesExtras) {
-      const resolvido = await extra.resolver?.(id, parsed, {courses, refs});
-      if (resolvido) return resolvido;
-    }
     if (parsed.prefix === 'nt') return resolverNota(parsed, courses);
     if (parsed.prefix === 'rv') return resolverReview(parsed, courses);
     const {candidates} = await gather(courses);
@@ -12502,9 +12259,7 @@ function criarBuscaResolucao({
    `search-extract.cjs` da 1.5.3 sobre o I/O do porte (invoke injetado). Cobre
    conversas nativas de todas as matérias, chats laterais, Caderno, anotações,
    sessões Livre, materiais e PDFs, com índice em memória (o estudo-search/index.json
-   da 1.5.3 não tem comando confinado no Rust). As fontes próprias do porte que a
-   1.5.3 não busca (`nc:` notas Markdown e `md:` livro) entram só por
-   `fontesExtras` (`busca-fontes-porte.mjs`). */
+   da 1.5.3 não tem comando confinado no Rust). */
 
 /**
  * Cria o motor de busca de estudos da casca.
@@ -12516,40 +12271,33 @@ function criarBuscaResolucao({
  *   erros?: Record<string, string>,
  *   cursoAtual?: () => Record<string, any>,
  *   normalizarNotas?: (itens: unknown[]) => any[],
- *   courseNotesList?: (courseId: string) => Promise<any[]>,
- *   courseNotesRead?: (pedido: {courseId: string, rel: string}) => Promise<any>,
  *   cursos?: () => Promise<any[]>}} opts
  * @returns {{search: Function, catalog: Function, resolve: Function,
- *   refs: Map<string, any>, gather: Function, cursosParaBusca: Function}}
+ *   gather: Function, cursosParaBusca: Function}}
  */
 function criarBuscaFontes(opts) {
   const {invoke, nucleos, agora, sha1Hex} = opts;
   const deps = opts.deps || {};
   const erros = opts.erros || {};
   const caminhos = criarBuscaTextoCaminhos({invoke, nucleos, sha1Hex, deps});
-  const fontesExtras = [criarFontesDoPorte({caminhos, deps, opcoes: opts, erros})];
-  const rotulosFontes = criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes: opts, fontesExtras});
+  const rotulosFontes = criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes: opts});
   const extracao = criarBuscaExtracao({
     caminhos,
     deps,
     normalizarNotas: opts.normalizarNotas,
-    fontesExtras,
     chatFields: rotulosFontes.chatFields,
   });
-  const consulta = criarBuscaConsulta({caminhos, rotulosFontes, extracao, fontesExtras, nucleos, agora});
+  const consulta = criarBuscaConsulta({caminhos, rotulosFontes, extracao, nucleos, agora});
   const resolucao = criarBuscaResolucao({
     caminhos,
     rotulosFontes,
-    fontesExtras,
     erros,
     normalizarNotas: opts.normalizarNotas,
-    refs: consulta.refs,
   });
   return {
     search: consulta.search,
     catalog: consulta.catalog,
     resolve: resolucao.resolve,
-    refs: consulta.refs,
     gather: rotulosFontes.gather,
     cursosParaBusca: rotulosFontes.cursosParaBusca,
   };
@@ -12693,10 +12441,6 @@ const MSG = {
   searchUnauthorized: 'O resultado saiu da biblioteca autorizada.',
   searchNoteMissing: 'Anotação não encontrada.',
   searchReviewMissing: 'Item do Caderno não encontrado.',
-  searchNotebookHidden: {
-    en: 'The Notebook tab is hidden. Show it in Settings to open this note.',
-    'pt-BR': 'A aba Caderno está oculta. Mostre-a nos Ajustes para abrir esta nota.',
-  },
   examUnavailable: 'Esta rodada não está disponível.',
   examCaptureUnavailable: 'A rodada precisa de uma captura. Conecte o Ambitus.',
   examCaptureMissing: 'Capture o simulado preenchido com Conferir antes de entregar.',
@@ -13613,22 +13357,11 @@ function criarMetodosEstudo(deps) {
     invoke, nucleos, agora, sha1Hex, deps, erros: MSG,
     cursoAtual: () => deps.cursoAtual?.() || {},
     normalizarNotas: normalizarListaNotas,
-    courseNotesList,
-    courseNotesRead,
     cursos: deps.cursosBusca,
   });
-  const refsBusca = buscaFontes.refs;
   const studySearch = (payload = {}) => buscaFontes.search(payload);
   const studySearchCatalog = () => buscaFontes.catalog();
   const studySearchResolve = (payload = {}) => buscaFontes.resolve(typeof payload?.id === 'string' ? payload.id : '');
-  async function corpusBusca() {
-    const {candidates} = await buscaFontes.gather(await buscaFontes.cursosParaBusca());
-    return candidates.map((candidato) => ({
-      source: candidato.source, kind: candidato.kind, courseId: candidato.courseId || '',
-      courseName: candidato.courseName || '', title: candidato.title || '', text: candidato.record?.draft || candidato.note?.content || candidato.bookText || '',
-      page: candidato.bookPage || 0, when: candidato.when || 0, openable: true, ref: candidato.bookRef || null,
-    }));
-  }
 
   async function studySearchOpen(id) {
     /* Fiel `study-search-open` (`study-host.cjs:30-88`): `withHostNav` envolve
@@ -13640,24 +13373,12 @@ function criarMetodosEstudo(deps) {
       const resolvido = await studySearchResolve({id: destino?.id || String(id?.id || '')});
       if (resolvido.ok === false) throw new Error(resolvido.error);
       if (abrirResultadoBusca) {
-        if (resolvido.kind === 'curso' && typeof deps.cadernoOculto === 'function' && deps.cadernoOculto()) {
-          throw new Error(MSG.searchNotebookHidden[idiomaUi() === 'en' ? 'en' : 'pt-BR']);
-        }
         if (typeof deps.afirmarRepouso === 'function') await deps.afirmarRepouso(textoAberturaEstudo(idiomaUi(), 'err.idle.openStudy'));
-        const aberto = await abrirResultadoBusca(resolvido);
-        if (resolvido.kind === 'curso') deps.abrirNotaDoCaderno?.(resolvido);
-        return aberto;
+        return await abrirResultadoBusca(resolvido);
       }
       /* Harness de unidade sem a fiação do host: devolve os dados da matéria
-         corrente e abre a nota do Caderno, como o porte fazia. */
+         corrente, como o porte fazia. */
       const dados = await deps.dadosIniciais?.(resolvido);
-      if (resolvido.kind === 'curso') {
-        if (dados?.config?.desk?.notebookTab === false) {
-          const idioma = dados.language?.ui === 'en' ? 'en' : 'pt-BR';
-          throw new Error(MSG.searchNotebookHidden[idioma]);
-        }
-        deps.abrirNotaDoCaderno?.(resolvido);
-      }
       return {destination: resolvido, data: dados};
     });
   }
@@ -14543,9 +14264,7 @@ function criarMetodosEstudo(deps) {
     recusaRodada,
     lerItensReview,
     sincronizarAgenda,
-    corpusBusca,
     studySearch,
-    _refsBusca: refsBusca,
   };
 }
 
@@ -38544,30 +38263,7 @@ function obterEstudoB7() {
       ...concessoesLeitor.autorizados(),
     ],
     livrosIds: idsDosLivrosB7,
-    lerIndiceLivroTexto: async () => {
-      const ids = await idsDosLivrosB7();
-      const blocos = [];
-      for (const id of ids) {
-        const bruto = await obterLivrosB7().lerIndiceBruto(id);
-        const secoes = Array.isArray(bruto.secoes) ? bruto.secoes : [];
-        for (const bloco of bruto.blocos || []) {
-          if (!bloco.texto) continue;
-          const secao = [...secoes].reverse().find((s) => s.pagina <= bloco.pagina);
-          blocos.push({
-            titulo: secao?.titulo || bruto.titulo || 'Livro sintético B.7',
-            texto: bloco.texto, pagina: bloco.pagina,
-            ref: {livroId: id, pagina: bloco.pagina, passo: bloco.passo, name: bruto.titulo || ''},
-          });
-        }
-      }
-      return blocos;
-    },
     dadosIniciais: dadosMesaCorrente,
-    abrirNotaDoCaderno: (/** @type {any} */ {courseId, rel}) => {
-      setTimeout(() => {
-        if (cursoAtualB7().id === courseId) window.dispatchEvent(new CustomEvent('desk-open-notebook-note', {detail: rel}));
-      }, 0);
-    },
     abrirPdf: async () => { registrarReal('examRound.abrirPdf', 'pdf de partida sintético'); },
     /* B8#10: captura a janela da Summa (página do simulado aberta nela);
        permissão negada ou janela ausente vira o erro nomeado do host. */
@@ -38589,7 +38285,6 @@ function obterEstudoB7() {
        (`abrirCursoDentroDeNavegacao`/`abrirSessaoDentroDeNavegacao`, sem
        reentrar na guarda `comNavegacao`). */
     idiomaUi: idiomaUiNavegacao,
-    cadernoOculto: () => metodosConfig.configGuardadaAtual()?.desk?.notebookTab === false,
     afirmarRepouso: afirmarRepousoTutor,
     dirCasca: () => configCasca?.dir || '',
     /* Fiação da busca fiel: todas as matérias visíveis + Livre (o `courses` do

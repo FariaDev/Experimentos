@@ -1,7 +1,6 @@
 // @ts-check
 /* Busca de estudos — rótulos da biblioteca de conversas e candidatos por fonte
-   (`search-sources.cjs:121-469`). As fontes próprias do porte entram pela lista
-   `fontesExtras`, sem este módulo conhecer os tipos delas. */
+   (`search-sources.cjs:121-469`). */
 import {analisarConversaNativa} from './loja-conversa.mjs';
 
 /**
@@ -9,12 +8,11 @@ import {analisarConversaNativa} from './loja-conversa.mjs';
  * @param {{caminhos: Record<string, any>,
  *   deps: Record<string, any>,
  *   invoke: (comando: string, args?: Record<string, unknown>) => Promise<any>,
- *   opcoes: Record<string, any>,
- *   fontesExtras: Array<Record<string, any>>}} entrada
+ *   opcoes: Record<string, any>}} entrada
  * @returns {{carregarRotulos: Function, labelFor: Function, chatFields: Function,
  *   cursosParaBusca: Function, gather: Function}}
  */
-export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes, fontesExtras}) {
+export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
   const {
     MAX_TITLE,
     plain,
@@ -369,7 +367,6 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes, fontesE
     const laterais = await registrosLaterais();
     const nativosLateral = new Set();
     const candidates = [];
-    const curso = opcoes.cursoAtual?.() || {};
     for (const lat of laterais) {
       const nat = typeof lat?.nativePath === 'string'
         ? lat.nativePath
@@ -381,9 +378,6 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes, fontesE
     await candidatosArquivos(candidates);
     await candidatosLivres(candidates, labels);
     await candidatosMaterias(candidates, courses);
-    for (const extra of fontesExtras) {
-      await extra.adicionarCandidatos?.({candidates, curso});
-    }
     return {candidates};
   }
 

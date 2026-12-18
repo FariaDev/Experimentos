@@ -3574,30 +3574,7 @@ function obterEstudoB7() {
       ...concessoesLeitor.autorizados(),
     ],
     livrosIds: idsDosLivrosB7,
-    lerIndiceLivroTexto: async () => {
-      const ids = await idsDosLivrosB7();
-      const blocos = [];
-      for (const id of ids) {
-        const bruto = await obterLivrosB7().lerIndiceBruto(id);
-        const secoes = Array.isArray(bruto.secoes) ? bruto.secoes : [];
-        for (const bloco of bruto.blocos || []) {
-          if (!bloco.texto) continue;
-          const secao = [...secoes].reverse().find((s) => s.pagina <= bloco.pagina);
-          blocos.push({
-            titulo: secao?.titulo || bruto.titulo || 'Livro sintético B.7',
-            texto: bloco.texto, pagina: bloco.pagina,
-            ref: {livroId: id, pagina: bloco.pagina, passo: bloco.passo, name: bruto.titulo || ''},
-          });
-        }
-      }
-      return blocos;
-    },
     dadosIniciais: dadosMesaCorrente,
-    abrirNotaDoCaderno: (/** @type {any} */ {courseId, rel}) => {
-      setTimeout(() => {
-        if (cursoAtualB7().id === courseId) window.dispatchEvent(new CustomEvent('desk-open-notebook-note', {detail: rel}));
-      }, 0);
-    },
     abrirPdf: async () => { registrarReal('examRound.abrirPdf', 'pdf de partida sintético'); },
     /* B8#10: captura a janela da Summa (página do simulado aberta nela);
        permissão negada ou janela ausente vira o erro nomeado do host. */
@@ -3619,7 +3596,6 @@ function obterEstudoB7() {
        (`abrirCursoDentroDeNavegacao`/`abrirSessaoDentroDeNavegacao`, sem
        reentrar na guarda `comNavegacao`). */
     idiomaUi: idiomaUiNavegacao,
-    cadernoOculto: () => metodosConfig.configGuardadaAtual()?.desk?.notebookTab === false,
     afirmarRepouso: afirmarRepousoTutor,
     dirCasca: () => configCasca?.dir || '',
     /* Fiação da busca fiel: todas as matérias visíveis + Livre (o `courses` do

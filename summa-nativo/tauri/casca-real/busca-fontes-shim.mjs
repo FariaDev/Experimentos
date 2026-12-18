@@ -3,15 +3,12 @@
    `search-extract.cjs` da 1.5.3 sobre o I/O do porte (invoke injetado). Cobre
    conversas nativas de todas as matérias, chats laterais, Caderno, anotações,
    sessões Livre, materiais e PDFs, com índice em memória (o estudo-search/index.json
-   da 1.5.3 não tem comando confinado no Rust). As fontes próprias do porte que a
-   1.5.3 não busca (`nc:` notas Markdown e `md:` livro) entram só por
-   `fontesExtras` (`busca-fontes-porte.mjs`). */
+   da 1.5.3 não tem comando confinado no Rust). */
 import {criarBuscaTextoCaminhos} from './busca-texto-caminhos.mjs';
 import {criarBuscaRotulosFontes} from './busca-rotulos-fontes.mjs';
 import {criarBuscaExtracao} from './busca-extracao.mjs';
 import {criarBuscaConsulta} from './busca-consulta.mjs';
 import {criarBuscaResolucao} from './busca-resolucao.mjs';
-import {criarFontesDoPorte} from './busca-fontes-porte.mjs';
 
 /**
  * Cria o motor de busca de estudos da casca.
@@ -23,40 +20,33 @@ import {criarFontesDoPorte} from './busca-fontes-porte.mjs';
  *   erros?: Record<string, string>,
  *   cursoAtual?: () => Record<string, any>,
  *   normalizarNotas?: (itens: unknown[]) => any[],
- *   courseNotesList?: (courseId: string) => Promise<any[]>,
- *   courseNotesRead?: (pedido: {courseId: string, rel: string}) => Promise<any>,
  *   cursos?: () => Promise<any[]>}} opts
  * @returns {{search: Function, catalog: Function, resolve: Function,
- *   refs: Map<string, any>, gather: Function, cursosParaBusca: Function}}
+ *   gather: Function, cursosParaBusca: Function}}
  */
 export function criarBuscaFontes(opts) {
   const {invoke, nucleos, agora, sha1Hex} = opts;
   const deps = opts.deps || {};
   const erros = opts.erros || {};
   const caminhos = criarBuscaTextoCaminhos({invoke, nucleos, sha1Hex, deps});
-  const fontesExtras = [criarFontesDoPorte({caminhos, deps, opcoes: opts, erros})];
-  const rotulosFontes = criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes: opts, fontesExtras});
+  const rotulosFontes = criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes: opts});
   const extracao = criarBuscaExtracao({
     caminhos,
     deps,
     normalizarNotas: opts.normalizarNotas,
-    fontesExtras,
     chatFields: rotulosFontes.chatFields,
   });
-  const consulta = criarBuscaConsulta({caminhos, rotulosFontes, extracao, fontesExtras, nucleos, agora});
+  const consulta = criarBuscaConsulta({caminhos, rotulosFontes, extracao, nucleos, agora});
   const resolucao = criarBuscaResolucao({
     caminhos,
     rotulosFontes,
-    fontesExtras,
     erros,
     normalizarNotas: opts.normalizarNotas,
-    refs: consulta.refs,
   });
   return {
     search: consulta.search,
     catalog: consulta.catalog,
     resolve: resolucao.resolve,
-    refs: consulta.refs,
     gather: rotulosFontes.gather,
     cursosParaBusca: rotulosFontes.cursosParaBusca,
   };

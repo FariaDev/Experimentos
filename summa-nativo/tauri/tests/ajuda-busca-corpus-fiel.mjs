@@ -131,6 +131,10 @@ export function montarFixtureBusca() {
   };
   escreverJson(path.join(freeDir, 'workspace.json'), workspace);
   const freeState = {...workspace, nativePath: `free-session:${freeId}`};
+  /** Notas Markdown do curso e índices de Livros sintéticos para a conferência
+      da busca: a 1.5.3 não indexa nenhum dos dois (`search-sources.cjs:384-469`). */
+  const notasCurso = new Map();
+  const livros = new Map();
 
   const config = {vaultPath: root, courses: courses.map((c) => ({id: c.id, name: c.name, path: c.path})), hiddenCourses: [], desk: {}};
   const estadoInicial = {
@@ -150,7 +154,7 @@ export function montarFixtureBusca() {
   fs.mkdirSync(path.join(pdfjsAssets, 'pdfjs-worker'), {recursive: true});
   fs.copyFileSync(path.join(RAIZ_TAURI, 'node_modules', 'pdfjs-dist', 'legacy', 'build', 'pdf.mjs'), path.join(pdfjsAssets, 'pdfjs-dist', 'build', 'pdf.mjs'));
   fs.copyFileSync(path.join(RAIZ_TAURI, 'node_modules', 'pdfjs-dist', 'legacy', 'build', 'pdf.worker.mjs'), path.join(pdfjsAssets, 'pdfjs-worker', 'pdf.worker.mjs'));
-  return {root, runtime, courses, calcPdf, calcLista, calcRuim, fisicaPdf, conversas, laterais, sessaoA, sessaoB, freeId, freePdf, materialLivre, workspace, freeState, config, estadoInicial, pdfjsAssets, limpar: () => fs.rmSync(root, {recursive: true, force: true})};
+  return {root, runtime, courses, calcPdf, calcLista, calcRuim, fisicaPdf, conversas, laterais, sessaoA, sessaoB, freeId, freePdf, materialLivre, workspace, freeState, notasCurso, livros, config, estadoInicial, pdfjsAssets, limpar: () => fs.rmSync(root, {recursive: true, force: true})};
 }
 
 function listarRecursivo(base, filtro, prefixo = '') {
@@ -226,8 +230,26 @@ export async function subirCascaBusca(fx, sufixo, {tutorFake = false} = {}) {
       return listarRecursivo(dir, (nome) => /\.pdf$/i.test(nome)).map(({rel, completo}) => ({name: path.basename(completo), path: completo, folder: rel.split('/').slice(0, -1).join('/')})).sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
     }
     if (comando === 'casca_curso_pdfs_listar') return [];
-    if (comando === 'casca_curso_notas_listar') return [];
-    if (comando === 'casca_livros_listar') return [];
+    if (comando === 'casca_curso_notas_listar') {
+      const courseId = String(args.courseId || '');
+      return [...fx.notasCurso.entries()]
+        .filter(([, nota]) => !nota.courseId || nota.courseId === courseId)
+        .map(([rel, nota]) => ({rel, title: nota.title || rel.split('/').pop()?.replace(/\.md$/i, '') || rel, mtime: nota.mtime ?? 1}));
+    }
+    if (comando === 'casca_curso_notas_ler') {
+      const rel = String(args.rel || '');
+      const nota = fx.notasCurso.get(rel);
+      if (!nota) throw new Error(`NOTA_CAMINHO ${rel}`);
+      return {
+        title: nota.title || rel.split('/').pop()?.replace(/\.md$/i, '') || rel, rel,
+        path: `/isolado/${rel}`, displayPath: rel, content: nota.content,
+        mtime: nota.mtime ?? 1, revision: nota.revision ?? 1,
+      };
+    }
+    if (comando === 'casca_livros_listar') {
+      return [...new Set([...fx.livros.keys()].map((key) => key.slice(0, key.indexOf('/'))).filter((id) => /^[a-f0-9]{64}$/.test(id)))];
+    }
+    if (comando === 'casca_livro_ler') return fx.livros.get(`${String(args.id || '')}/${String(args.nome || '')}`) ?? null;
     if (comando === 'casca_livro_referencia_existe') return false;
     if (comando === 'casca_stat_simples') {
       try { const st = fs.statSync(String(args.caminho || '')); return {tamanho: st.size, mtimeMs: st.mtimeMs, ehArquivo: st.isFile()}; } catch { return null; }

@@ -1,18 +1,17 @@
 // @ts-check
 /* Busca de estudos — extração de documentos por fonte fiel à 1.5.3
    (`search-extract.cjs:12-233`): falas, Caderno, anotações, Livre, materiais
-   e PDFs. Fontes extras do porte entram pela lista `fontesExtras`. */
+   e PDFs. */
 
 /**
  * Cria o extrator de candidatos da busca de estudos.
  * @param {{caminhos: Record<string, any>,
  *   deps: Record<string, any>,
  *   normalizarNotas?: (itens: unknown[]) => any[],
- *   fontesExtras: Array<Record<string, any>>,
  *   chatFields: (chat: Record<string, any> | null) => Record<string, any>}} entrada
  * @returns {{extractCandidate: Function}}
  */
-export function criarBuscaExtracao({caminhos, deps, normalizarNotas, fontesExtras, chatFields}) {
+export function criarBuscaExtracao({caminhos, deps, normalizarNotas, chatFields}) {
   const {
     MAX_DOCS,
     MAX_DOC_CHARS,
@@ -330,10 +329,6 @@ export function criarBuscaExtracao({caminhos, deps, normalizarNotas, fontesExtra
   }
 
   async function extractCandidate(candidate) {
-    for (const extra of fontesExtras) {
-      const extraido = await extra.extrair?.(candidate);
-      if (extraido) return extraido;
-    }
     switch (candidate.kind) {
       case 'claude':
         return extrairClaude(candidate);

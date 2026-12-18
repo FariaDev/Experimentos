@@ -1,25 +1,21 @@
 // @ts-check
 /* Busca de estudos — resolução de destino fiel à 1.5.3 (`search.cjs:387-459`):
-   relê Caderno e anotações do disco, chama as fontes extras do porte e
-   redescobre conversas, materiais, PDFs e laterais pelo corpus vivo. */
+   relê Caderno e anotações do disco e redescobre conversas, materiais, PDFs e
+   laterais pelo corpus vivo. */
 
 /**
  * Cria o resolvedor de IDs da busca de estudos.
  * @param {{caminhos: Record<string, any>,
  *   rotulosFontes: Record<string, any>,
- *   fontesExtras: Array<Record<string, any>>,
  *   erros: Record<string, string>,
- *   normalizarNotas?: (itens: unknown[]) => any[],
- *   refs: Map<string, any>}} entrada
+ *   normalizarNotas?: (itens: unknown[]) => any[]}} entrada
  * @returns {{resolve: Function}}
  */
 export function criarBuscaResolucao({
   caminhos,
   rotulosFontes,
-  fontesExtras,
   erros,
   normalizarNotas,
-  refs,
 }) {
   const {
     plain,
@@ -124,10 +120,6 @@ export function criarBuscaResolucao({
     const unauthorized = erros.searchUnauthorized || 'O resultado saiu da biblioteca autorizada.';
     if (!parsed) return {ok: false, error: unknown};
     const courses = await cursosParaBusca();
-    for (const extra of fontesExtras) {
-      const resolvido = await extra.resolver?.(id, parsed, {courses, refs});
-      if (resolvido) return resolvido;
-    }
     if (parsed.prefix === 'nt') return resolverNota(parsed, courses);
     if (parsed.prefix === 'rv') return resolverReview(parsed, courses);
     const {candidates} = await gather(courses);

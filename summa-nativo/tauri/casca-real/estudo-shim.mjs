@@ -140,10 +140,6 @@ const MSG = {
   searchUnauthorized: 'O resultado saiu da biblioteca autorizada.',
   searchNoteMissing: 'Anotação não encontrada.',
   searchReviewMissing: 'Item do Caderno não encontrado.',
-  searchNotebookHidden: {
-    en: 'The Notebook tab is hidden. Show it in Settings to open this note.',
-    'pt-BR': 'A aba Caderno está oculta. Mostre-a nos Ajustes para abrir esta nota.',
-  },
   examUnavailable: 'Esta rodada não está disponível.',
   examCaptureUnavailable: 'A rodada precisa de uma captura. Conecte o Ambitus.',
   examCaptureMissing: 'Capture o simulado preenchido com Conferir antes de entregar.',
@@ -1060,22 +1056,11 @@ function criarMetodosEstudo(deps) {
     invoke, nucleos, agora, sha1Hex, deps, erros: MSG,
     cursoAtual: () => deps.cursoAtual?.() || {},
     normalizarNotas: normalizarListaNotas,
-    courseNotesList,
-    courseNotesRead,
     cursos: deps.cursosBusca,
   });
-  const refsBusca = buscaFontes.refs;
   const studySearch = (payload = {}) => buscaFontes.search(payload);
   const studySearchCatalog = () => buscaFontes.catalog();
   const studySearchResolve = (payload = {}) => buscaFontes.resolve(typeof payload?.id === 'string' ? payload.id : '');
-  async function corpusBusca() {
-    const {candidates} = await buscaFontes.gather(await buscaFontes.cursosParaBusca());
-    return candidates.map((candidato) => ({
-      source: candidato.source, kind: candidato.kind, courseId: candidato.courseId || '',
-      courseName: candidato.courseName || '', title: candidato.title || '', text: candidato.record?.draft || candidato.note?.content || candidato.bookText || '',
-      page: candidato.bookPage || 0, when: candidato.when || 0, openable: true, ref: candidato.bookRef || null,
-    }));
-  }
 
   async function studySearchOpen(id) {
     /* Fiel `study-search-open` (`study-host.cjs:30-88`): `withHostNav` envolve
@@ -1087,24 +1072,12 @@ function criarMetodosEstudo(deps) {
       const resolvido = await studySearchResolve({id: destino?.id || String(id?.id || '')});
       if (resolvido.ok === false) throw new Error(resolvido.error);
       if (abrirResultadoBusca) {
-        if (resolvido.kind === 'curso' && typeof deps.cadernoOculto === 'function' && deps.cadernoOculto()) {
-          throw new Error(MSG.searchNotebookHidden[idiomaUi() === 'en' ? 'en' : 'pt-BR']);
-        }
         if (typeof deps.afirmarRepouso === 'function') await deps.afirmarRepouso(textoAberturaEstudo(idiomaUi(), 'err.idle.openStudy'));
-        const aberto = await abrirResultadoBusca(resolvido);
-        if (resolvido.kind === 'curso') deps.abrirNotaDoCaderno?.(resolvido);
-        return aberto;
+        return await abrirResultadoBusca(resolvido);
       }
       /* Harness de unidade sem a fiação do host: devolve os dados da matéria
-         corrente e abre a nota do Caderno, como o porte fazia. */
+         corrente, como o porte fazia. */
       const dados = await deps.dadosIniciais?.(resolvido);
-      if (resolvido.kind === 'curso') {
-        if (dados?.config?.desk?.notebookTab === false) {
-          const idioma = dados.language?.ui === 'en' ? 'en' : 'pt-BR';
-          throw new Error(MSG.searchNotebookHidden[idioma]);
-        }
-        deps.abrirNotaDoCaderno?.(resolvido);
-      }
       return {destination: resolvido, data: dados};
     });
   }
@@ -1990,9 +1963,7 @@ function criarMetodosEstudo(deps) {
     recusaRodada,
     lerItensReview,
     sincronizarAgenda,
-    corpusBusca,
     studySearch,
-    _refsBusca: refsBusca,
   };
 }
 
