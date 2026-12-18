@@ -20,6 +20,11 @@ const U_A = 'a0000000-0000-4000-8000-000000000001';
 const NOME_A = `opencode-${U_A}.json`;
 const CAMINHO_A = `${DIR}/conversations/${NOME_A}`;
 const SES_A = 'ses_logs_tutor';
+const CURSO_B = 'curso-logs-tutor-b';
+const U_B = 'b0000000-0000-4000-8000-000000000002';
+const NOME_B = `opencode-${U_B}.json`;
+const CAMINHO_B = `${DIR}/conversations/${NOME_B}`;
+const SES_B = 'ses_logs_tutor_b';
 const T = 1700000000000;
 
 /** @returns {{promessa: Promise<void>, resolver: () => void}} */
@@ -43,16 +48,62 @@ function descritorConversa() {
   };
 }
 
+function configDuasMaterias() {
+  return {
+    vaultPath: '', runtimePath: '', piPath: '', claudePath: '', xournalPath: '', opencodePath: '',
+    courses: [
+      {id: CURSO, name: 'Curso Logs', path: '/tmp/curso-logs'},
+      {id: CURSO_B, name: 'Curso Logs B', path: '/tmp/curso-logs-b'},
+    ],
+    hiddenCourses: [], desk: {panels: {}},
+  };
+}
+
+function estadoDuasMaterias() {
+  return {
+    courseId: CURSO, activeCourseId: CURSO, session: CAMINHO_A,
+    courseStates: {
+      [CURSO]: {session: CAMINHO_A, sessions: [{path: CAMINHO_A, started: T, preview: 'fala da A'}]},
+      [CURSO_B]: {session: CAMINHO_B, sessions: [{path: CAMINHO_B, started: T + 1000, preview: 'fala da B'}]},
+    },
+  };
+}
+
+function conversasDuasMaterias() {
+  return new Map([
+    [NOME_A, JSON.stringify(descritorConversa())],
+    [NOME_B, JSON.stringify({
+      ...descritorConversa(), id: U_B, nativeSessionId: SES_B, courseId: CURSO_B,
+      started: T + 1000, preview: 'fala da B',
+      messages: [{role: 'user', content: [{type: 'text', text: 'fala da B'}]}],
+    })],
+  ]);
+}
+
 /**
- * @param {{sufixo: string, falharSubida?: string, hookHttp?: (chamada: {metodo: string, rota: string, corpo: any}) => Promise<void> | void}} opcoes
+ * @param {{sufixo: string, falharSubida?: string,
+ *   hookHttp?: (chamada: {metodo: string, rota: string, corpo: any}) => Promise<any> | any,
+ *   hookInvoke?: (comando: string, args: any) => Promise<any> | any,
+ *   config?: any, estadoInicial?: any, conversas?: Map<string, string>,
+ *   tutorFake?: boolean, tutorReal?: boolean, tutorBinario?: string}} opcoes
  */
-async function subirCasca({sufixo, falharSubida = '', hookHttp = null}) {
-  const conversas = new Map([[NOME_A, JSON.stringify(descritorConversa())]]);
-  const estadoInicial = {
+async function subirCasca({
+  sufixo, falharSubida = '', hookHttp = null, hookInvoke = null,
+  config = null, estadoInicial = null, conversas = null,
+  tutorFake = true, tutorReal = false, tutorBinario = '/fake/opencode',
+}) {
+  const mapaConversas = conversas || new Map([[NOME_A, JSON.stringify(descritorConversa())]]);
+  const estadoBase = estadoInicial || {
     courseId: CURSO, activeCourseId: CURSO, session: CAMINHO_A,
     courseStates: {[CURSO]: {session: CAMINHO_A, sessions: [{path: CAMINHO_A, started: T, preview: 'fala da A'}]}},
   };
-  let estadoJson = JSON.stringify(estadoInicial);
+  let estadoJson = JSON.stringify(estadoBase);
+  let configAtual = JSON.parse(JSON.stringify(config || {
+    vaultPath: '', runtimePath: '', piPath: '', claudePath: '', xournalPath: '', opencodePath: '',
+    courses: [{id: CURSO, name: 'Curso Logs', path: '/tmp/curso-logs'}],
+    hiddenCourses: [], desk: {panels: {}},
+  }));
+  const cenario = {tutorBinario, escolhaExecutavel: ''};
   /** @type {Map<string, string>} */
   const estudo = new Map();
   /** @type {Array<{area: string, level: string, msg: string}>} */
@@ -99,6 +150,9 @@ async function subirCasca({sufixo, falharSubida = '', hookHttp = null}) {
       if (metodo === 'GET' && cauda === '') return {status: 200, payload: {data: {id}}};
       if (metodo === 'GET' && cauda === '/message') return {status: 200, payload: {data: sessao.messages}};
       if (metodo === 'POST' && cauda === '/model') return {status: 204, payload: null};
+      if (metodo === 'POST' && cauda === '/prompt') {
+        return {status: 200, payload: {data: {type: 'user', id: corpo?.id || 'msg_logs'}}};
+      }
       return {status: 200, payload: {data: {}}};
     }
     return {status: 404, payload: null};
@@ -118,9 +172,13 @@ async function subirCasca({sufixo, falharSubida = '', hookHttp = null}) {
   };
   globalThis.__TAURI_INTERNALS__ = {
     invoke: async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
+      if (hookInvoke) {
+        const respostaHook = await hookInvoke(comando, args);
+        if (respostaHook !== undefined) return respostaHook;
+      }
       if (comando === 'casca_config') {
-        return {dir: DIR, estadoJson, pdf: null, medir: false, tutorFake: true, tutorReal: false,
-          tutorBinario: '/fake/opencode', tutorVersaoAntiga: '', capturarDisponivel: true, platform: 'darwin'};
+        return {dir: DIR, estadoJson, pdf: null, medir: false, tutorFake, tutorReal,
+          tutorBinario: cenario.tutorBinario, tutorVersaoAntiga: '', capturarDisponivel: true, platform: 'darwin'};
       }
       if (comando === 'casca_desk_log') {
         logs.push({area: String(args.area || ''), level: String(args.level || ''), msg: String(args.mensagem || '')});
@@ -128,9 +186,9 @@ async function subirCasca({sufixo, falharSubida = '', hookHttp = null}) {
       }
       if (comando === 'registrar_log') return null;
       if (comando === 'casca_gravar_estado') { estadoJson = String(args?.estadoJson || '{}'); return null; }
-      if (comando === 'casca_conversa_ler') return conversas.get(String(args?.nome || '')) ?? null;
+      if (comando === 'casca_conversa_ler') return mapaConversas.get(String(args?.nome || '')) ?? null;
       if (comando === 'casca_conversa_gravar') {
-        conversas.set(String(args?.nome || ''), String(args?.texto || ''));
+        mapaConversas.set(String(args?.nome || ''), String(args?.texto || ''));
         return `${DIR}/conversations/${String(args?.nome || '')}`;
       }
       if (comando === 'casca_conversa_turno_ler') return null;
@@ -138,12 +196,13 @@ async function subirCasca({sufixo, falharSubida = '', hookHttp = null}) {
       if (comando === 'casca_estudo_ler') return estudo.get(String(args?.nome || '')) ?? null;
       if (comando === 'casca_estudo_gravar') { estudo.set(String(args?.nome || ''), String(args?.texto || '')); return null; }
       if (comando === 'casca_config_ler') {
-        return {existe: true, vault_existe: false, config: {
-          vaultPath: '', runtimePath: '', piPath: '', claudePath: '', xournalPath: '', opencodePath: '',
-          courses: [{id: CURSO, name: 'Curso Logs', path: '/tmp/curso-logs'}],
-          hiddenCourses: [], desk: {panels: {}},
-        }};
+        return {existe: true, vault_existe: false, config: JSON.parse(JSON.stringify(configAtual))};
       }
+      if (comando === 'casca_config_gravar') {
+        try { configAtual = JSON.parse(String(args?.configJson || '{}')); } catch { /* mantém */ }
+        return {ok: true};
+      }
+      if (comando === 'casca_escolher') return {caminho: cenario.escolhaExecutavel, nativo: false};
       if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
       if (comando === 'casca_retomada_ler') return null;
       if (comando === 'casca_tutor_subir') {
@@ -154,11 +213,17 @@ async function subirCasca({sufixo, falharSubida = '', hookHttp = null}) {
       if (comando === 'casca_tutor_pasta_conversa') return `${DIR}/runtime/opencode-workspaces/${String(args?.id || '')}`;
       if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
       if (comando === 'casca_tutor_perfil') return [];
+      if (comando === 'casca_lateral_listar') return [];
+      if (comando === 'casca_lateral_ler') return null;
+      if (comando === 'casca_lateral_gravar') return null;
       if (comando === 'casca_tutor_http') {
         let corpo = null;
         try { corpo = typeof args?.corpo === 'string' && args.corpo ? JSON.parse(args.corpo) : args?.corpo ?? null; } catch { corpo = null; }
         const chamada = {metodo: String(args?.metodo || ''), rota: String(args?.rota || ''), corpo};
-        if (hookHttp) await hookHttp(chamada);
+        if (hookHttp) {
+          const respostaHook = await hookHttp(chamada);
+          if (respostaHook !== undefined) return respostaHook;
+        }
         return responderHttp(chamada.metodo, chamada.rota, chamada.corpo);
       }
       if (comando === 'casca_legado_listar') return [];
@@ -175,8 +240,9 @@ async function subirCasca({sufixo, falharSubida = '', hookHttp = null}) {
   const desk = globalThis.window.desk;
   await desk.init();
   return {
-    desk, logs, ouvintes,
+    desk, logs, ouvintes, cenario,
     limparLogs: () => { logs.length = 0; },
+    estadoAtual: () => JSON.parse(estadoJson),
     emitirSse: (/** @type {string} */ tipo, /** @type {Record<string, unknown>} */ dados) => {
       ouvintes.get('casca-tutor-sse')?.({payload: {type: tipo, data: dados}});
     },
@@ -263,4 +329,205 @@ test('logs 1.5.3 tutor: compactação que falha grava opencode/info pelo funil l
   assert.deepEqual(casca.logs.filter((linha) => linha.area === 'opencode'), [
     {area: 'opencode', level: 'info', msg: 'compactação falhou: falhou zzz'},
   ]);
+});
+
+test('logs 1.5.3 tutor: troca de matéria sem ponte grava Ponte do tutor parada (boot-ipc-host.mts:93; tutor-bridge-host.cjs:105)', async () => {
+  const casca = await subirCasca({
+    sufixo: 'troca-sem-ponte', config: configDuasMaterias(),
+    estadoInicial: estadoDuasMaterias(), conversas: conversasDuasMaterias(),
+  });
+  casca.limparLogs();
+  await casca.desk.switchCourse(CURSO_B);
+  await microtarefas();
+  assert.deepEqual(casca.logs.filter((linha) => linha.area === 'tutor'), [
+    {area: 'tutor', level: 'info', msg: `Ponte do tutor parada: troca de matéria para ${CURSO_B}`},
+  ]);
+});
+
+test('logs 1.5.3 tutor: troca de matéria com ponte OpenCode ociosa grava Ponte do tutor estacionada (boot-ipc-host.mts:93; tutor-bridge-host.cjs:131-137)', async () => {
+  const casca = await subirCasca({
+    sufixo: 'troca-ociosa', config: configDuasMaterias(),
+    estadoInicial: estadoDuasMaterias(), conversas: conversasDuasMaterias(),
+  });
+  await casca.desk.connect();
+  casca.limparLogs();
+  await casca.desk.switchCourse(CURSO_B);
+  await microtarefas();
+  assert.deepEqual(casca.logs.filter((linha) => linha.area === 'tutor'), [
+    {area: 'tutor', level: 'info', msg: `Ponte do tutor estacionada: troca de matéria para ${CURSO_B}`},
+  ]);
+});
+
+test('logs 1.5.3 tutor: troca de matéria com connect em voo grava Ponte do tutor parada (boot-ipc-host.mts:93; tutor-bridge-host.cjs:131-137)', async () => {
+  const chegouModelo = diferida();
+  const liberarModelo = diferida();
+  let bloqueou = false;
+  const casca = await subirCasca({
+    sufixo: 'troca-subida', config: configDuasMaterias(),
+    estadoInicial: estadoDuasMaterias(), conversas: conversasDuasMaterias(),
+    hookHttp: async (chamada) => {
+      if (!bloqueou && chamada.metodo === 'GET' && chamada.rota === '/api/model') {
+        bloqueou = true;
+        chegouModelo.resolver();
+        await liberarModelo.promessa;
+      }
+    },
+  });
+  const connect = casca.desk.connect().catch((erro) => erro);
+  await chegouModelo.promessa;
+  casca.limparLogs();
+  await casca.desk.switchCourse(CURSO_B);
+  await microtarefas();
+  assert.deepEqual(casca.logs.filter((linha) => linha.area === 'tutor'), [
+    {area: 'tutor', level: 'info', msg: `Ponte do tutor parada: troca de matéria para ${CURSO_B}`},
+  ]);
+  liberarModelo.resolver();
+  await connect;
+  await microtarefas();
+});
+
+test('logs 1.5.3 tutor: salvar configuração com binário novo não grava relink das ferramentas (boot-ipc-host.mts:153; main.cjs:434)', async () => {
+  const casca = await subirCasca({sufixo: 'salvar-config', tutorFake: false, tutorReal: true});
+  await casca.desk.connect();
+  casca.cenario.escolhaExecutavel = '/novo/opencode';
+  const escolhido = await casca.desk.pickExecutable('opencode');
+  assert.equal(escolhido, '/novo/opencode');
+  const dados = await casca.desk.getConfig();
+  casca.cenario.tutorBinario = '/novo/opencode';
+  casca.limparLogs();
+  await casca.desk.saveConfig({...dados.config, opencodePath: escolhido});
+  await microtarefas();
+  assert.deepEqual(casca.logs.filter((linha) => linha.area === 'tutor'), [
+    {area: 'tutor', level: 'info', msg: 'Ponte do tutor parada: configuração salva'},
+  ]);
+});
+
+test('logs 1.5.3 tutor: cancelar e logo trocar de matéria mantém o motivo da tentativa (tutor-session-ipc.cjs:94-98,106-107)', async () => {
+  const chegouModelo = diferida();
+  const liberarModelo = diferida();
+  let bloqueou = false;
+  const casca = await subirCasca({
+    sufixo: 'cancelar-troca', config: configDuasMaterias(),
+    estadoInicial: estadoDuasMaterias(), conversas: conversasDuasMaterias(),
+    hookHttp: async (chamada) => {
+      if (!bloqueou && chamada.metodo === 'GET' && chamada.rota === '/api/model') {
+        bloqueou = true;
+        chegouModelo.resolver();
+        await liberarModelo.promessa;
+      }
+    },
+  });
+  const connect = casca.desk.connect().catch((erro) => erro);
+  await chegouModelo.promessa;
+  casca.limparLogs();
+  assert.equal(await casca.desk.connectCancel(), true);
+  await casca.desk.switchCourse(CURSO_B);
+  liberarModelo.resolver();
+  const erro = await connect;
+  await microtarefas();
+  assert.deepEqual(parseMessage(String(erro?.message || '')), {key: 'tutor.error.cancelled', args: {}});
+  assert.deepEqual(casca.logs.filter((linha) => linha.area === 'desk'), [
+    {area: 'desk', level: 'info', msg: 'Chamada ao tutor cancelada pela pessoa.'},
+    {area: 'desk', level: 'info', msg: 'Chamada ao tutor descartada: pessoa cancelou (Chamada ao tutor cancelada.).'},
+  ]);
+});
+
+test('logs 1.5.3 tutor: connect com ponte já obtida e trocada na mesma sessão grava ponte trocada; sem ponte ainda cai em falhou (tutor-session-ipc.cjs:90-98)', async () => {
+  const chegouModelo = diferida();
+  const liberarModelo = diferida();
+  let bloqueou = false;
+  const casca = await subirCasca({
+    sufixo: 'ponte-trocada',
+    hookHttp: async (chamada) => {
+      if (!bloqueou && chamada.metodo === 'GET' && chamada.rota === '/api/model') {
+        bloqueou = true;
+        chegouModelo.resolver();
+        await liberarModelo.promessa;
+      }
+    },
+  });
+  const connect = casca.desk.connect().catch((erro) => erro);
+  await chegouModelo.promessa;
+  casca.limparLogs();
+  const relink = await casca.desk.languageRelink();
+  assert.deepEqual(relink, {relinked: true});
+  liberarModelo.resolver();
+  await connect;
+  await microtarefas();
+  assert.deepEqual(casca.logs.filter((linha) => linha.area === 'desk'), [
+    {area: 'desk', level: 'info', msg: 'Chamada ao tutor descartada: ponte trocada durante a subida (Chamada ao tutor cancelada.).'},
+  ]);
+
+  const chegouSubida = diferida();
+  const liberarSubida = diferida();
+  let bloqueouSubida = false;
+  const semPonte = await subirCasca({
+    sufixo: 'ponte-ausente',
+    hookInvoke: async (comando) => {
+      if (comando === 'casca_tutor_subir' && !bloqueouSubida) {
+        bloqueouSubida = true;
+        chegouSubida.resolver();
+        await liberarSubida.promessa;
+        return 'http://127.0.0.1:54321';
+      }
+      return undefined;
+    },
+  });
+  const dados = await semPonte.desk.getConfig();
+  const connectSemPonte = semPonte.desk.connect().catch((erro) => erro);
+  await chegouSubida.promessa;
+  semPonte.limparLogs();
+  await semPonte.desk.saveConfig({...dados.config});
+  liberarSubida.resolver();
+  await connectSemPonte;
+  await microtarefas();
+  assert.deepEqual(semPonte.logs.filter((linha) => linha.area === 'desk'), [
+    {area: 'desk', level: 'info', msg: 'Chamada ao tutor falhou: Chamada ao tutor cancelada.'},
+  ]);
+});
+
+test('logs 1.5.3 lateral: histórico do principal ilegível pela fiação real grava sidechat/info (sidechat-host.cjs:49)', async () => {
+  let falharGravacaoPrincipal = false;
+  const casca = await subirCasca({
+    sufixo: 'lateral-historico',
+    hookInvoke: async (comando, args) => {
+      if (falharGravacaoPrincipal && comando === 'casca_conversa_gravar' && args?.nome === NOME_A) {
+        throw new Error('disco principal travou');
+      }
+      return undefined;
+    },
+  });
+  await casca.desk.connect();
+  const prompt = await casca.desk.prompt({text: 'Pergunta com flush', attemptId: 't-lateral-historico'});
+  assert.equal(prompt?.streaming !== undefined || prompt?.sent !== false, true);
+  falharGravacaoPrincipal = true;
+  casca.limparLogs();
+  const aberto = await casca.desk.sidechatOpen({fresh: true, refs: []});
+  assert.ok(aberto?.id, 'o lateral abre mesmo sem o histórico do principal');
+  await microtarefas();
+  assert.deepEqual(casca.logs.filter((linha) => linha.area === 'sidechat'), [
+    {area: 'sidechat', level: 'info', msg: 'histórico do principal ilegível: disco principal travou'},
+  ]);
+});
+
+test('logs 1.5.3 lateral: desk_warn do lateral pela fiação real não grava rpc (só a ponte principal grava; tutor-bridge-host.cjs:79)', async () => {
+  const eventos = [];
+  let avisou = false;
+  const casca = await subirCasca({
+    sufixo: 'lateral-desk-warn',
+    hookHttp: async (chamada) => {
+      if (chamada.metodo === 'PUT' && chamada.rota.startsWith('/api/experimental/mcp/')) {
+        avisou = true;
+        return {status: 500, payload: null};
+      }
+      return undefined;
+    },
+  });
+  casca.desk.onSidechatEvent((carga) => eventos.push(carga));
+  const aberto = await casca.desk.sidechatOpen({fresh: true, refs: []});
+  await casca.desk.sidechatWarm({id: aberto.id});
+  await microtarefas();
+  assert.equal(avisou, true, 'o MCP do lateral falhou no teste');
+  assert.ok(eventos.some((carga) => carga?.event?.type === 'desk_warn' && carga.event.code === 'OPENCODE_MCP_FAILED'));
+  assert.deepEqual(casca.logs.filter((linha) => linha.area === 'rpc'), []);
 });

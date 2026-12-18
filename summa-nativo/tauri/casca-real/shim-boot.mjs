@@ -1061,7 +1061,7 @@ async function garantirTutor() {
 const relinkTutorPonteBase = criarReligadorPonteTutor({
   ponteSubida: () => ponteTutorSubida,
   tutorOcupado: () => tradutorTutor.ocupado() || tradutorTutor.compactando(),
-  invalidarConnect: (/** @type {string} */ motivo) => invalidarConnectTutor?.(motivo),
+  invalidarConnect: (/** @type {string} */ motivo, /** @type {{silencioso?: boolean}} */ opcoes) => invalidarConnectTutor?.(motivo, opcoes),
   gravarEstado: async () => { await gravarEstadoComAviso('relinkTutor'); },
   pararPonte: async () => {
     await invoke('casca_tutor_parar');
@@ -1071,8 +1071,8 @@ const relinkTutorPonteBase = criarReligadorPonteTutor({
     dialogosPendentesTutor.clear();
   },
 });
-const relinkTutorPonte = async (/** @type {string} */ motivo = 'religar o tutor') => {
-  const resultado = await relinkTutorPonteBase(motivo);
+const relinkTutorPonte = async (/** @type {string} */ motivo = 'religar o tutor', /** @type {{silencioso?: boolean}} */ opcoes = {}) => {
+  const resultado = await relinkTutorPonteBase(motivo, opcoes);
   if (resultado?.relinked) turnoPrincipal.reiniciarServico?.();
   return resultado;
 };
@@ -1292,7 +1292,7 @@ let connectNormalTutor = null;
 /** Invalida a vaga global de connect e avança a geração (fiel `stopBridge`/
  *  `parkBridge`, `tutor-bridge-host.cjs:106,137`): preenchido por
  *  `criarMetodosTutor`; as trocas de conversa/matéria chamam antes de abrir. */
-/** @type {(() => void) | null} */
+/** @type {((motivo?: string, opcoes?: {estacionar?: boolean, silencioso?: boolean}) => void) | null} */
 let invalidarConnectTutor = null;
 
 /** Fatos comuns do prompt do tutor (principal e lateral): idioma do tutor,
@@ -1329,17 +1329,18 @@ function idiomaTutorAtual() {
 async function historicoDoDescritorPrincipal() {
   if (escopoLegadoVar && !escopoLegadoVar.retomavel) {
     if (!leitorLegado) return [];
-    const dados = await leitorLegado.abrirConversa(escopoLegadoVar.token).catch(() => null);
+    const dados = await leitorLegado.abrirConversa(escopoLegadoVar.token);
     return Array.isArray(dados?.messages) ? dados.messages : [];
   }
-  try { await turnoPrincipal.flush(); }
-  catch (erro) { registrarChamada('turnoPrincipal', `flush antes do histórico do lateral: ${erro}`); }
+  /* Falha aqui é capturada em `mainHistoryLines` fiel (`sidechat-host.cjs:49`),
+     que grava `histórico do principal ilegível: ...` e segue sem histórico. */
+  await turnoPrincipal.flush();
   const registro = await lerConversaNativa(invoke, String(sessaoAtualVar.id || ''));
   return registro && Array.isArray(registro.messages) ? registro.messages : [];
 }
 
 lateral = criarLateral({
-  invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado,
+  invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado, registrarLogFiel,
   dirCasca: () => String(configCasca?.dir || ''),
   agora: () => relogioProvaMs ?? Date.now(),
   /* Fiel `sidechat-host.cjs:89`: o lateral lê a matéria corrente viva
@@ -2863,7 +2864,7 @@ function obterAbridorQuadro9() {
       comMutacao: (/** @type {string} */ rotulo, /** @type {any} */ fn) => livreSessoes.comMutacao(rotulo, fn),
       comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
     },
-    invalidarConnect: (/** @type {string} */ motivo) => { invalidarConnectTutor?.(motivo || 'abrir quadro da matéria na aba Livre'); escopoLegadoVar = null; },
+    invalidarConnect: (/** @type {string} */ motivo, /** @type {{estacionar?: boolean, silencioso?: boolean}} */ opcoes) => { invalidarConnectTutor?.(motivo || 'abrir quadro da matéria na aba Livre', opcoes); escopoLegadoVar = null; },
     cursoCorrente: () => ({
       courseId: String(estadoEmMemoria.courseId || estadoEmMemoria.activeCourseId || 'curso-b1'),
       session: sessaoB7(),
@@ -3211,8 +3212,11 @@ async function aplicarCursoDeMateriaFiel(id) {
  * mesa nova.
  * @param {any} idBruto
  */
-async function trocarCursoLivre(idBruto) {
+async function trocarCursoLivre(idBruto, opcoes = {}) {
   const id = typeof idBruto === 'string' ? idBruto : '';
+  const motivoExplicito = typeof opcoes?.motivo === 'string' && opcoes.motivo ? opcoes.motivo : '';
+  const motivoTroca = motivoExplicito || `troca de matéria para ${id}`;
+  const estacionar = motivoExplicito === '';
   await turnoPrincipal.aguardar();
   turnoPrincipal.reiniciarServico?.();
   const estaLivre = estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE;
@@ -3222,7 +3226,7 @@ async function trocarCursoLivre(idBruto) {
       registrarCursoAntesDoLivre();
     }
     const registro = await livreSessoes.garantirAtivo();
-    invalidarConnectTutor?.('troca de matéria para ' + id);
+    invalidarConnectTutor?.(motivoTroca, {estacionar});
     escopoLegadoVar = null;
     await aplicarHidratacaoLivre(registro);
     await gravarEstadoImediato19();
@@ -3235,8 +3239,10 @@ async function trocarCursoLivre(idBruto) {
   idsConhecidos.add('curso-b1');
   if (!id || !idsConhecidos.has(id)) throw new Error('Matéria não encontrada.');
   /* Fiel `switch-course` (`boot-ipc-host.mts:87-94`): validação do destino
-     acima; `persist(); parkBridge/stopBridge` só depois, antes de applyCourse. */
-  invalidarConnectTutor?.('troca de matéria para ' + id);
+     acima; `persist(); parkBridge/stopBridge` só depois, antes de applyCourse.
+     O motivo explícito cobre os chamadores fiéis que fazem `stopBridge` com
+     outro texto antes de trocar (biblioteca :99, promovida :73, estudo :79). */
+  invalidarConnectTutor?.(motivoTroca, {estacionar});
   escopoLegadoVar = null;
   /* `switch-course` fiel (`boot-ipc-host.mts:87-94`): persist() antes de
      applyCourse(id) guarda a matéria que sai em courseStates; depois de
@@ -3256,7 +3262,7 @@ const metodosConfig = criarMetodosConfig({
   comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
   afirmarSemMutacao: () => livreSessoes.afirmarSemMutacao(),
   afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
-  invalidarConnect: (/** @type {string} */ motivo) => invalidarConnectTutor?.(motivo || 'configuração salva'),
+  invalidarConnect: (/** @type {string} */ motivo, /** @type {{estacionar?: boolean, silencioso?: boolean}} */ opcoes) => invalidarConnectTutor?.(motivo || 'configuração salva', opcoes),
   dirCasca: () => configCasca?.dir || '',
   lerConfigCasca: () => lerConfigCasca(),
   lerEstado: () => estadoEmMemoria,
@@ -3286,7 +3292,11 @@ const metodosConfig = criarMetodosConfig({
     if (!lido || !configCasca) return;
     const mudouBinario = lido.tutorBinario !== configCasca.tutorBinario;
     Object.assign(configCasca, lido);
-    if (mudouBinario) await relinkTutorPonte('relink das ferramentas do tutor');
+    /* Fiel `main.cjs:434`: `toolHost.relink` não tem chamador real na 1.5.3
+       (só fixtures/testes); salvar a config já loga `configuração salva`
+       (`boot-ipc-host.mts:153`). O religamento do porte mantém o efeito, sem
+       linha própria no desk.log. */
+    if (mudouBinario) await relinkTutorPonte('relink das ferramentas do tutor', {silencioso: true});
   },
   // B.11 (B9#3): o overlay aceito pinta os botões da barra própria.
   aplicarOverlayBarra: (/** @type {any} */ overlay) => aplicarOverlayCaption(overlay),
@@ -3654,7 +3664,7 @@ function obterEstudoB7() {
       registrosLivres: () => livreSessoes.listar(),
       conversasAutorizadas: () => autorizadasBiblioteca(),
       sessoesDoCurso: (/** @type {string} */ id) => sessoes.listaDoCurso(id),
-      trocarCurso: (/** @type {string} */ id) => (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(id),
+      trocarCurso: (/** @type {string} */ id) => (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(id, {motivo: 'abrir resultado de estudo'}),
       abrirSessao: (/** @type {string} */ arquivo) => (abrirSessaoDentroDeNavegacao || deskReal.openSession)(arquivo),
       /* O `readSidechatTarget` fiel (`study-host.cjs:8-18`). */
       lerAlvoLateral: criarLeitorAlvoLateral((/** @type {string} */ nome) => invoke('casca_lateral_ler', {nome}), idiomaUiNavegacao),
@@ -5084,10 +5094,13 @@ const biblioteca = criarBiblioteca({
   },
   comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
   abrirEntrada: async (alvo) => {
+    const corrente = cursoAtualB7().id;
     if (typeof alvo.session === 'string' && alvo.session.startsWith(PREFIXO_LEGADO)) {
+      if (alvo.courseId && alvo.courseId !== corrente) {
+        await (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(alvo.courseId, {motivo: 'abrir conversa de outra matéria'});
+      }
       return abrirLegado(alvo.session, alvo.courseId);
     }
-    const corrente = cursoAtualB7().id;
     const cfg = metodosConfig.configGuardadaAtual();
     let destino = alvo.courseId;
     if (destino === 'curso-b1' && cfg && !cfg.courses.some((curso) => curso.id === destino)) {
@@ -5096,7 +5109,10 @@ const biblioteca = criarBiblioteca({
         ? metodosConfig.cursoAtivoConfig({activeCourseId: cursoAntesDoLivre?.courseId})?.id || destino
         : corrente;
     }
-    if (destino !== corrente) await (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(destino);
+    /* Fiel `library-chat-open` (`session-library-host.cjs:99`): a troca de
+       matéria da biblioteca para antes de `openSessionWithinNav`, que depois
+       grava a abertura da sessão (:87) ou da aba Livre (:79). */
+    if (destino !== corrente) await (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(destino, {motivo: 'abrir conversa de outra matéria'});
     return await (abrirSessaoDentroDeNavegacao || deskReal.openSession)(alvo.session);
   },
   idioma: () => idioma,
@@ -5568,7 +5584,7 @@ const deskReal = {
      aqui — os reais vêm de `config-metodos.mjs` pelo spread
      `...metodosConfig.metodos` abaixo (os antigos literais falsos foram
      apagados; venciam só pela ordem do espalhamento). */
-  switchCourse: async (/** @type {any} */ id) => trocarCursoLivre(id),
+  switchCourse: async (/** @type {any} */ id, /** @type {any} */ opcoes) => trocarCursoLivre(id, opcoes),
   testMode: async () => false,
   logError: async (/** @type {any} */ linha) => {
     void invoke('registrar_log', {mensagem: `SUMMA_CASCA_ERRO ${String(linha).slice(0, 4000)}`}).catch(() => {});
@@ -5718,7 +5734,7 @@ const deskReal = {
     afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
     geracaoServe: () => geracaoDoServe,
     tutorReal: () => configCasca?.tutorReal === true,
-    registrarInvalidadorConnect: (/** @type {() => void} */ fn) => { invalidarConnectTutor = fn; },
+    registrarInvalidadorConnect: (/** @type {(motivo?: string, opcoes?: {estacionar?: boolean, silencioso?: boolean}) => void} */ fn) => { invalidarConnectTutor = fn; },
     limparEscopoLegado: () => { escopoLegadoVar = null; },
     /* `stopBridge` fiel derruba connect e escopo de atividade juntos
        (`tutor-bridge-host.cjs:104-110`): um ponto só, sem duas listas. */
@@ -6040,7 +6056,7 @@ async function cursosConhecidosNavegacao() {
 const abrirPromovidaLivre = criarAberturaPromovida({
   cursos: cursosConhecidosNavegacao,
   afirmarRepouso: afirmarRepousoTutor,
-  trocarCurso: (/** @type {string} */ id) => trocarCursoLivre(id),
+  trocarCurso: (/** @type {string} */ id) => trocarCursoLivre(id, {motivo: 'abrir conversa promovida'}),
   idioma: idiomaUiNavegacao,
 });
 {
@@ -6481,7 +6497,7 @@ async function abrirLegado(token, courseIdHint = '') {
   const newSessionAntesLegado = deskReal.newSession;
   deskReal.newSession = async (/** @type {any} */ opcoes) => newSessionAntesLegado(opcoes);
   const switchCourseAntesLegado = deskReal.switchCourse;
-  deskReal.switchCourse = async (/** @type {any} */ destino) => switchCourseAntesLegado(destino);
+  deskReal.switchCourse = async (/** @type {any} */ destino, /** @type {any} */ opcoes) => switchCourseAntesLegado(destino, opcoes);
   const connectAntesLegado = deskReal.connect;
   connectNormalTutor = connectAntesLegado;
   deskReal.connect = async () => {
@@ -6538,7 +6554,7 @@ abrirSessaoDentroDeNavegacao = deskReal.openSession;
   const switchCourseBaseNavegacao = deskReal.switchCourse;
   deskReal.newSession = (/** @type {any} */ opcoes) => livreSessoes.comNavegacao(() => newSessionBaseNavegacao(opcoes));
   deskReal.openSession = (/** @type {any} */ arquivo) => livreSessoes.comNavegacao(() => openSessionBaseNavegacao(arquivo));
-  deskReal.switchCourse = (/** @type {any} */ id) => livreSessoes.comNavegacao(() => switchCourseBaseNavegacao(id));
+  deskReal.switchCourse = (/** @type {any} */ id, /** @type {any} */ opcoes) => livreSessoes.comNavegacao(() => switchCourseBaseNavegacao(id, opcoes));
 }
 
 /* B.11 fatia 11 (#9): os canais do diálogo no `desk` do renderer fiel
@@ -6785,7 +6801,7 @@ function backupPreguicoso() {
       /* O `withRestore: ggb.withoutSnapshots` fiel (`main.cjs:271` →
          `study-backup-host.cjs:42`): o restauro de backup suspende os snapshots. */
       withRestore: (run) => metodosGgbQuadro.withoutSnapshots(run),
-      invalidarConnect: (/** @type {string} */ motivo) => { invalidarConnectTutor?.(motivo || 'restauração de backup'); escopoLegadoVar = null; },
+      invalidarConnect: (/** @type {string} */ motivo, /** @type {{estacionar?: boolean, silencioso?: boolean}} */ opcoes) => { invalidarConnectTutor?.(motivo || 'restauração de backup', opcoes); escopoLegadoVar = null; },
       cursoAtivoId: cursoAtivoIdBackup,
       cursos: cursosBackup,
       ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),

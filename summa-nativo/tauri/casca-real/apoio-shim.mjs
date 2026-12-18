@@ -774,7 +774,7 @@ export async function publicarInstrucoesTutor({tutorHttp, serverId, texto, regis
  *   markerizarHistorico?: (mensagens: any[], sessao: string) => Promise<any[]>,
  *   sincronizarHistoricoLateral?: () => Promise<void>,
  *   sessoes?: ReturnType<typeof criarLojaDeSessoes>,
- *   registrarInvalidadorConnect?: (fn: () => void) => void,
+ *   registrarInvalidadorConnect?: (fn: (motivo?: string, opcoes?: {estacionar?: boolean, silencioso?: boolean}) => void) => void,
  *   limparEscopoLegado?: () => void,
  *   aoPararPonte?: () => void,
  *   lerEstado?: () => Record<string, any>, aplicarEstado?: (patch: Record<string, any>) => void,
@@ -800,18 +800,37 @@ export function criarMetodosTutor(deps) {
   /** @type {Promise<any> | null} */
   let connectEmVoo = null;
   let connectSeq = 0;
-  /** Motivo da última invalidação (o `reason` do stopBridge fiel). */
-  let ultimoMotivoInvalidacao = '';
+  /** Tentativa do voo corrente (`attempt.cancelled` fiel de
+   *  `tutor-session-ipc.cjs:48`): a marca de cancelamento mora no voo, não
+   *  num motivo global que a navegação seguinte sobrescreveria. */
+  /** @type {{cancelada: boolean, ponteObtida: boolean} | null} */
+  let tentativaEmVoo = null;
   const erroConnectCancelado = () => Error(mensagemTutor('tutor.error.cancelled'));
+  /* Condição de `parkBridge` fiel (`tutor-bridge-host.cjs:131-137`) com o
+     estado que o porte tem: ponte OpenCode subida, sem connect em voo, sem
+     turno/envio/compactação em curso. Só decide a LINHA do log; a parada do
+     porte (vaga/geração/escopo de atividade) continua igual. */
+  const ponteEstacionavel = () => {
+    const subida = typeof deps.ponteTutorSubida === 'function' ? deps.ponteTutorSubida() === true : false;
+    if (!subida) return false;
+    if (connectEmVoo !== null) return false;
+    if (estadoEnvios.emCurso > 0) return false;
+    if (tradutorTutor.ocupado()) return false;
+    if (typeof tradutorTutor.compactando === 'function' && tradutorTutor.compactando() === true) return false;
+    return true;
+  };
   /* Zera a vaga global e avança a geração (fiel `stopBridge`/`parkBridge`,
      `tutor-bridge-host.cjs:105-106,137`); só é chamada depois das guardas e
      validações de cada navegação, antes da primeira mudança de estado. */
-  const invalidarConnect = (/** @type {string} */ motivo = 'motivo não informado') => {
-    ultimoMotivoInvalidacao = motivo;
-    /* tutor-bridge-host.cjs:105: toda parada da ponte vai ao log fiel. */
-    try { registrarLogFiel('tutor', 'info', `Ponte do tutor parada: ${motivo}`); } catch { /* o log não pode impedir a parada */ }
+  const invalidarConnect = (/** @type {string} */ motivo = 'motivo não informado', /** @type {{estacionar?: boolean, silencioso?: boolean}} */ opcoes = {}) => {
+    if (opcoes.silencioso !== true) {
+      const estacionada = opcoes.estacionar === true && ponteEstacionavel();
+      /* tutor-bridge-host.cjs:105,136: toda parada/estacionamento da ponte vai ao log fiel. */
+      try { registrarLogFiel('tutor', 'info', `Ponte do tutor ${estacionada ? 'estacionada' : 'parada'}: ${motivo}`); } catch { /* o log não pode impedir a parada */ }
+    }
     connectSeq += 1;
     connectEmVoo = null;
+    tentativaEmVoo = null;
     if (typeof deps.aoPararPonte === 'function') deps.aoPararPonte();
   };
   const limparEscopoLegado = () => {
@@ -1276,12 +1295,19 @@ export function criarMetodosTutor(deps) {
         const cursoInicial = String(deps.cursoDoPrompt?.() || sessoes.cursoAtualId() || '');
         const sessaoInicial = sessoes.caminhoAtualDoCurso(cursoInicial);
         const exigirAtual = () => { if (seq !== connectSeq) throw erroConnectCancelado(); };
+        /** @type {{cancelada: boolean, ponteObtida: boolean}} */
+        const tentativa = {cancelada: false, ponteObtida: false};
+        tentativaEmVoo = tentativa;
         const voo = (async () => {
           try {
             registrarReal('connect', 'sessão, modelos e medidor pelo OpenCode local');
             await turnoPrincipal.aguardar();
             await garantirTutor();
             exigirAtual();
+            /* `b = await connect()` fiel (`tutor-session-ipc.cjs:56`): só
+               depois de a ponte subir e a tentativa continuar atual é que
+               `b` existe para distinguir "ponte trocada" de falha sem ponte. */
+            tentativa.ponteObtida = true;
             registrarReal('onEvent', 'ouvintes do turno sobre o SSE do OpenCode');
             const carga = await cargaDaSessao(seq);
             exigirAtual();
@@ -1295,12 +1321,14 @@ export function criarMetodosTutor(deps) {
             exigirAtual();
             return carga;
           } catch (erro) {
-            /* tutor-session-ipc.cjs:98: toda falha/cancelamento do connect vai
-               ao log fiel em `desk`, com o erro traduzido pelo logText. */
-            const cancelado = seq !== connectSeq;
-            const why = cancelado && ultimoMotivoInvalidacao === 'pessoa cancelou a chamada ao tutor'
-              ? 'pessoa cancelou'
-              : (sessoes.caminhoAtualDoCurso(cursoInicial) !== sessaoInicial ? 'sessão mudou durante a subida' : '');
+            /* tutor-session-ipc.cjs:94-98: toda falha/cancelamento do connect
+               vai ao log fiel em `desk`, com a precedência e o motivo da
+               tentativa (pessoa cancelou > sessão mudou > ponte trocada >
+               falhou), e o erro traduzido pelo logText. */
+            const sessaoMudou = sessoes.caminhoAtualDoCurso(cursoInicial) !== sessaoInicial;
+            const why = tentativa.cancelada ? 'pessoa cancelou'
+              : sessaoMudou ? 'sessão mudou durante a subida'
+              : (tentativa.ponteObtida && seq !== connectSeq ? 'ponte trocada durante a subida' : '');
             const detalhe = textoLogTutorPtBr(erro && /** @type {any} */ (erro).message || erro);
             try {
               registrarLogFiel('desk', 'info', why
@@ -1309,7 +1337,12 @@ export function criarMetodosTutor(deps) {
             } catch { /* o log não pode falhar o tratador de erro */ }
             throw erro;
           }
-        })().finally(() => { if (connectEmVoo === voo) connectEmVoo = null; });
+        })().finally(() => {
+          if (connectEmVoo === voo) {
+            connectEmVoo = null;
+            if (tentativaEmVoo === tentativa) tentativaEmVoo = null;
+          }
+        });
         connectEmVoo = voo;
       }
       return connectEmVoo;
@@ -1323,8 +1356,9 @@ export function criarMetodosTutor(deps) {
         registrarReal('connectCancel', 'sem subida em voo para cancelar no fake B.3');
         return false;
       }
-      /* tutor-session-ipc.cjs:106: cancela a tentativa em voo antes do
+      /* tutor-session-ipc.cjs:105-107: marca a tentativa em voo antes do
          stopBridge fiel (que grava a linha `tutor`). */
+      if (tentativaEmVoo) tentativaEmVoo.cancelada = true;
       try { registrarLogFiel('desk', 'info', 'Chamada ao tutor cancelada pela pessoa.'); } catch { /* o log não pode falhar o tratador de erro */ }
       invalidarConnect('pessoa cancelou a chamada ao tutor');
       registrarReal('connectCancel', 'Chamada ao tutor cancelada pela pessoa.');
@@ -2141,10 +2175,10 @@ export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, r
  * @returns {() => Promise<{relinked: boolean, busy?: boolean}>}
  */
 export function criarReligadorPonteTutor(deps) {
-  return async (/** @type {string} */ motivo = 'religar o tutor') => {
+  return async (/** @type {string} */ motivo = 'religar o tutor', /** @type {{silencioso?: boolean}} */ opcoes = {}) => {
     if (!deps.ponteSubida()) return {relinked: false};
     if (deps.tutorOcupado()) return {relinked: false, busy: true};
-    if (typeof deps.invalidarConnect === 'function') deps.invalidarConnect(motivo);
+    if (typeof deps.invalidarConnect === 'function') deps.invalidarConnect(motivo, opcoes);
     await deps.gravarEstado();
     await deps.pararPonte();
     return {relinked: true};

@@ -5,6 +5,8 @@
    O texto cru do provedor nunca entra na frase da conversa: ele vai só para
    o desk.log, redigido como no `redactErrorDetail` fiel. */
 
+import {CATALOGO_LOG_PT_BR} from './catalogo-log-ptbr-gerado.mjs';
+
 /** Mensagem marcada do catálogo (`message(key, args)` de `src/i18n.mjs:103`):
  *  o renderer resolve o idioma e reconhece chaves como o limite do grátis. */
 function marcaCatalogo(/** @type {string} */ chave, /** @type {Record<string, string | number>} */ args = {}) {
@@ -318,36 +320,9 @@ export function mensagemRecusaConta(modelo) {
 /* Textos em pt-BR do catálogo fiel (`desk/src/locales/pt-BR.json`) usados
    pelo `logText` da 1.5.3 nas linhas de log do tutor: `languageHost.logText`
    traduz a mensagem marcada antes de gravar no desk.log (o log é sempre em
-   português, independente do idioma da UI). */
-const CATALOGO_LOG_PT_BR = {
-  'tutor.error.cancelled': 'Chamada ao tutor cancelada.',
-  'tutor.reason.exit': 'Fechou sozinho antes de responder. Chame de novo; se repetir, veja o log.',
-  'tutor.error.legacyReadOnly': 'Esta sessão antiga abre só para leitura. Abra uma sessão nova para continuar.',
-  'err.opencode.badSession': 'Esta conversa não pôde ser aberta. Comece uma conversa nova.',
-  'err.opencode.notConnected': 'O OpenCode ainda não está conectado.',
-  'err.opencode.wrongCourse': 'Esta sessão não é desta matéria.',
-  'err.opencode.startExit': 'O programa do tutor parou antes de ficar pronto. Tente de novo; se continuar, confira a instalação em Configurações → Pastas e programas.',
-  'err.opencode.unreachable': 'Não deu para falar com o programa do tutor agora. Pode ter chegado; nada será reenviado sozinho.',
-  'err.opencode.recordMissing': 'O registro desta sessão está indisponível. O arquivo foi preservado; comece outra sessão.',
-  'err.opencode.notFound': 'O OpenCode não está instalado.',
-  'err.opencode.sessionRefused': 'Não deu para criar a conversa agora. Tente de novo mais tarde.',
-  'err.opencode.otherSession': 'Esta conversa é de outra sessão. Comece uma conversa nova.',
-  'err.opencode.notEncrypted': 'A chave não foi guardada com segurança. Salve de novo em Configurações → Pastas e programas.',
-  'err.opencode.badKey': 'A chave não pôde ser lida. Cole a chave de novo em Configurações → Pastas e programas.',
-  'err.opencode.keyUnreadable': 'A chave salva do OpenCode não pôde ser lida: o cofre do sistema recusou o acesso ou está indisponível. Remova a chave e salve de novo em Configurações → Pastas e programas.',
-  'err.opencode.modelRefused': 'O OpenCode recusou o modelo {model}. Escolha outro modelo e tente de novo.',
-  'err.sidechat.busy': 'Pare a resposta do chat lateral antes desta operação.',
-  'opencode.svc.busy': 'O OpenCode já está respondendo a outra mensagem.',
-  'opencode.compacted': 'A sessão foi resumida para caber no contexto.',
-  'opencode.permission.refused': 'O OpenCode pediu uma permissão inesperada; a chamada foi recusada.',
-  'opencode.controls.savedUnavailableRetry': 'Modelo indisponível; troquei para o padrão. Envie de novo.',
-  'opencode.controls.savedUnavailablePick': 'Modelo indisponível; escolha outro.',
-  'opencode.mcp.failed': 'As ferramentas da Summa não entraram nesta sessão (PDF, GeoGebra, atividades): {reason:key}. Abra a sessão de novo para tentar.',
-  'opencode.mcp.failed.http': 'As ferramentas da Summa não entraram nesta sessão (PDF, GeoGebra, atividades): o servidor recusou o registro (HTTP {status}). Abra a sessão de novo para tentar.',
-  'opencode.mcp.reason.noAnswer': 'o servidor não respondeu',
-  'opencode.mcp.reason.refused': 'o servidor recusou',
-  'opencode.mcp.reason.timeout': 'o servidor não respondeu a tempo',
-};
+   português, independente do idioma da UI). O mapa vem da fonte única pelo
+   `catalogo-log-ptbr-gerado.mjs` (gerado por `scripts/gerar-shim-casca.mjs`),
+   não de uma lista à mão: qualquer chave do catálogo traduz. */
 
 /** @param {string} body @returns {string[]} */
 function dividirMensagemEscapada(body) {
