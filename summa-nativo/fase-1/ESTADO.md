@@ -8,14 +8,15 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 | Dia | Fechados `[~]`→`[x]` | Reabertos `[x]`→`[~]` | Caixas novas | Lacunas novas sem caixa | Fim do dia: `[x]` / `[~]` / total |
 |---|---|---|---|---|---|
 | 17/12 | 0 | 0 | 0 | 4 | 44 / 15 / 59 |
-| 18/12 (parcial, 14:30) | 3 (leitor de PDF) | 4 (leitor de PDF) | 1 (matérias achadas no cofre) | 11 | 43 / 17 / 60 |
+| 18/12 (parcial, 15:00) | 4 (leitor de PDF) | 4 (leitor de PDF) | 1 (matérias achadas no cofre) | 12 | 44 / 16 / 60 |
 
 - Conta as caixas do `PARIDADE.md` na `summa-nativo/fase-1`, pelo dia do commit, comparando item a item. O total sai de
   `summa-nativo/comum/contar-paridade.sh`. Merge de fatia não fecha caixa.
 - Lacunas de 17/12: `activities.json` e `tutor-sessoes.json` próprios do porte, entrega incerta só em memória, altura de linha sem regra.
-- Lacunas de 18/12: busca de estudo (fechada em `b425d3f0`), linhas do `desk.log` (fechadas em `a6b1c58e`), promoção da Livre interrompida,
+- Lacunas de 18/12: busca de estudo (fechada em `b425d3f0`), linhas do `desk.log` (fechadas em `a6b1c58e`), promoção da Livre interrompida (fechada em `96b05bd1`),
   `piece-inspect`, laterais antigos em `curso-b1`, hora real nos horários do chat, dormir/acordar no Mac, suspensão no Windows e no Linux,
-  lookbehinds do macOS 13, adoção de pacote importado, cofre do sistema indisponível.
+  lookbehinds do macOS 13, adoção de pacote importado, cofre do sistema indisponível, chave crua
+  `err.freews.destAppeared` no `desk.log` (o porte grava a frase; o Duet não aceitou, correção em fatia própria depois das matérias).
 
 ## Onde estamos
 
@@ -5694,7 +5695,9 @@ quando o disco estiver livre de capturas. Xournal/chave do OpenCode Go: aguarda 
   Recaptura no claro (18/12 14:30, binário de `a6b1c58e`): `aberto`, `rolagem`, `zoom`, `escura`, `girar`, `sumario`, `dois-leitores` e
   `pdf700` com par válido. Sobram só essa linha (249 × 251 px nos dois leitores, 559 × 562 px no zoom 1,5 e 263 × 265 px no giro) e o
   resíduo `oklab` do botão, já aceito. As sementes de `rolagem` e `dois-leitores` passaram a usar a posição que os dois apps gravam ao abrir;
-  `pdf700` e `busca` usam o par pós-gesto. `busca` segue inválida: `scrollTop` gravado 11693,5 na 1.5.3 e 11694 no porte.
+  `pdf700` e `busca` usam o par pós-gesto. Na `busca`, `scrollTop` é gravado 11693,5 na 1.5.3 e 11694 no porte;
+  aceito pelo Duet só nesse campo e nesse estado (|Δ| ≤ 0,5 e o porte igual ao arredondamento). `pdf.mjs`, `pdf-find.mjs` e `state.mjs` são
+  idênticos aos da 1.5.3 e o shim não arredonda. A comparação de tela passou com a mesma linha e o mesmo botão.
   A aceitação vale só para essa linha, por essa causa; outra diferença nesses itens segue o critério normal.
   - O PDF aproxima "A" e o espaço. O Electron aproxima "A␣" e "␣A" no DOM e nenhum no canvas; o pdf.js escala um pelo outro e dá 372.
     O WebKit aproxima só "A␣" nos dois, escala 1:1 e dá a largura do próprio PDF. O texto é transparente: só a seleção/realce muda.

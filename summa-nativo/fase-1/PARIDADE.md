@@ -169,12 +169,13 @@ resto 58).
   (`pdf-page-rendered`), rolagem/virtualização idênticas.
   **Diferença aceita pelo Lucas (18/12 13:29):** na linha "A matriz A e …" o destaque da seleção fica até 3 px mais largo (375 × 372 px); o texto
   visível é igual. **Fechado em 18/12:** recaptura no claro depois da altura de linha, com o estado gravado igual nos dois lados e só as diferenças aceitas (estados `aberto` e `rolagem`). Ver ESTADO, 18/12.
-- [~] Salto para a impressa 700 → física 710 e busca `quaterniao` no
+- [x] Salto para a impressa 700 → física 710 e busca `quaterniao` no
   leitor real, nos dois temas, lado a lado com a 1.5.3
   (`par-pdf700-*`, `par-busca-*`). Teto de varredura de 400 pp. herdado
   sem mudança = paridade (busca "1/2" nos dois lados; DECISÃO B.2 nº 9).
   **Diferença aceita pelo Lucas (18/12 13:29):** na linha "A matriz A e …" o destaque da seleção fica até 3 px mais largo (375 × 372 px); o texto
-  visível é igual. `pdf700` recapturado no claro em 18/12, válido e só com as diferenças aceitas. Segue `[~]` pela `busca`: a 1.5.3 grava a rolagem em 11693,5 e o porte em 11694; decisão com o Duet. Ver ESTADO, 18/12.
+  visível é igual. **Fechado em 18/12:** `pdf700` e `busca` recapturados no claro, só com as diferenças aceitas. **Diferença aceita pelo Duet (18/12 14:2x):**
+  a `busca` grava a rolagem em 11693,5 na 1.5.3 e 11694 no porte (o WebKit só tem `scrollTop` inteiro; o JS é o mesmo). Ver ESTADO, 18/12.
 - [x] Zoom por Ctrl+roda e por atalhos (⌘=/⌃−) 100%→120%→100%,
   página escura (ida e volta), girar 90° e salto pelo
   sumário/outline (p.1→p.12), exercitados de verdade nos dois lados
