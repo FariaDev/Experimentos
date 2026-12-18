@@ -394,7 +394,7 @@ jobs:
           override=$(printf '{"bundle":{"macOS":{"signingIdentity":"%s"}}}' "$identidade")
           unset APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID
           export APPLE_SIGNING_IDENTITY="$identidade"
-          ./node_modules/.bin/tauri build --config "$override" --bundles app
+          npx tauri build --config "$override" --bundles app
 
       - name: Build do app sem instaladores (Windows/Linux)
         if: runner.os != 'macOS'
@@ -402,7 +402,7 @@ jobs:
         shell: bash
         run: |
           [ -n "$WINDOWS_CERTIFICATE_THUMBPRINT" ] || unset WINDOWS_CERTIFICATE_THUMBPRINT
-          ./node_modules/.bin/tauri build --no-bundle
+          npx tauri build --no-bundle
 
       # cargo test COMPLETO (guarda d): --locked no perfil release do
       # build, nos três sistemas, depois do build: `generate_context!`
