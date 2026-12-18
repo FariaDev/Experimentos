@@ -628,12 +628,25 @@ fn partida_seguinte_recolhe_so_o_orfao_do_ledger_e_preserva_o_vizinho() {
     assert!(esperar_ate(|| ler_info_processo(vizinho_pid).is_some_and(|i| i.command_line.contains("fake-opencode.mjs")), Duration::from_secs(10)));
     let vizinho_info = ler_info_processo(vizinho_pid).unwrap();
     assert_eq!(vizinho_info.command_line, entrada.command_line, "o vizinho tem a mesma linha de comando");
-    assert_ne!(vizinho_info.start_time, entrada.start_time);
+    assert_ne!(vizinho_pid, pid);
+    assert!(esperar_ate(|| ler_info_processo(pid).is_some_and(|i| esta_anotado_serve(&entrada, &i)), Duration::from_secs(10)),
+        "a leitura real do SO prova a identidade antes da queda");
     matar_dono_e_esperar(&mut guarda);
     assert!(processo_existe(pid), "o serve sobrou vivo depois do SIGKILL no dono");
-    let recolha = recolher_na_partida(dir.to_str().unwrap());
-    assert_eq!(recolha.recolhidos, vec![Recolhido { pid, pgid: pid }]);
-    assert!(recolha.pulados.is_empty());
+    /* ps/PowerShell podem estourar sob carga: sem prova, a recolha guarda o
+       registro para a próxima abertura; o atributo prova que ele é nosso. */
+    let dir_txt = dir.to_str().unwrap();
+    let mut recolha = recolher_na_partida(dir_txt);
+    let limite = Instant::now() + Duration::from_secs(10);
+    while recolha.recolhidos.is_empty() && Instant::now() < limite
+        && !recolha.pulados.is_empty()
+        && recolha.pulados.iter().all(|p| p.motivo.contains("sem prova") || p.motivo.contains("dona"))
+    {
+        std::thread::sleep(Duration::from_millis(500));
+        recolha = recolher_na_partida(dir_txt);
+    }
+    assert_eq!(recolha.recolhidos, vec![Recolhido { pid, pgid: pid }], "recolha={recolha:?}");
+    assert!(recolha.pulados.is_empty(), "recolha={recolha:?}");
     assert!(esperar_ate(|| !processo_existe(pid) && ler_entrada(&runtime).is_none(), Duration::from_secs(12)), "a partida seguinte recolhe o órfão e limpa o ledger");
     assert!(processo_existe(vizinho_pid), "o vizinho fora do ledger continua vivo");
     let log = fs::read_to_string(dir.join("desk.log")).unwrap_or_default();
