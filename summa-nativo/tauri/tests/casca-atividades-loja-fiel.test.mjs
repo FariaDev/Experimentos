@@ -200,6 +200,28 @@ test('revisão grava docs v2 separado, preserva v1 e leva o estado revisado ao s
   }, 'estado da versão anterior intacto');
 });
 
+test('alternativeMarkdown não leva trim: ler o spec cru com quebra de linha e publicar preservam texto e hash (normalizeSpec 1.5.3)', async () => {
+  const mundo = criarMundo();
+  const escopo = await mundo.escopo();
+  const rawSpec = {
+    title: 'Contador cru', objective: 'Conferir quebra de linha',
+    alternativeMarkdown: 'Linha 1\nLinha 2\n', html: '<p>1</p>', css: '', js: '', katex: false,
+  };
+  const hashCru = 'sha256:' + sha256HexTexto(JSON.stringify(rawSpec));
+  assert.equal(hashCru, 'sha256:' + sha256HexTexto(JSON.stringify({...rawSpec})), 'hash calculado sobre o texto cru');
+  mundo.loja.semear('sess-1', {
+    items: [{id: 'act-cru1', version: 1, hash: hashCru, title: rawSpec.title, objective: rawSpec.objective,
+      conversationId: 'sess-1', generation: 1, kind: 'activity', toolCallId: 'call-cru', createdAt: 1, spec: rawSpec}],
+  });
+  const lida = await mundo.cartao.metodos.activityRead({id: 'act-cru1', version: 1, scopeRef: escopo.scopeRef});
+  assert.deepEqual(lida.spec, rawSpec, 'activityRead abre o spec da 1.5.3 com o alternativeMarkdown intacto');
+  assert.equal(lida.item.hash, hashCru);
+  const publicada = await mundo.cartao.publicarAtividadeDaPonte({scopeRef: escopo.scopeRef, spec: rawSpec, toolCallId: 'call-cru-novo'});
+  assert.equal(publicada.hash, hashCru, 'publicar grava o hash sobre o texto cru (sem trim)');
+  assert.deepEqual(mundo.loja.doc('sess-1', publicada.id, 1).spec, rawSpec, 'docs guarda o alternativeMarkdown cru');
+  assert.equal(normalizarSpecAtividade(rawSpec).alternativeMarkdown, rawSpec.alternativeMarkdown);
+});
+
 test('activityRead: doc ausente vira docMissing do store, doc sem spec vira fieldError e hash do spec errado vira documentInvalid (pt/en)', async () => {
   for (const idioma of ['pt-BR', 'en']) {
     const mundo = criarMundo({idioma});
@@ -456,6 +478,44 @@ test('prévias no porte seguem TTL 30 min, teto 32, escopo e conflito da ponte (
     () => trocado.cartao.metodos.activityPublishPreview({scopeRef: escopoOutro.scopeRef, previaId: 'prv-escopo01'}),
     /não existe mais ou é de outra conversa/,
     'rascunho é da conversa que pediu a prévia (desk/activity-preview-drafts.cjs:8,91; desk/activity-host.cjs:144-145)',
+  );
+});
+
+test('localizarPastaAtividade: varredura acha índice sem portableId em pasta que não é canônica nem legada (locateDir 1.5.3)', async () => {
+  const conversaAntiga = '/outro-runtime/conversations/opencode-11111111-2222-4333-8444-555555555555.json';
+  const mundo = criarMundo({conversa: conversaAntiga, deps: {diretorioCasca: '/runtime-novo'}});
+  const escopo = await mundo.escopo();
+  const pasta = 'c'.repeat(24);
+  const item = {id: 'act-varre1', version: 1, hash: HASH_SPEC, conversationId: conversaAntiga,
+    generation: 1, toolCallId: 'call-varre', kind: 'activity', title: SPEC.title, objective: SPEC.objective, createdAt: 1};
+  mundo.loja.arquivos.set(`activities/${pasta}/index.json`, JSON.stringify({schema: 1, conversationId: conversaAntiga, items: [item]}));
+  mundo.loja.arquivos.set(`activities/${pasta}/docs/act-varre1-v1.json`, JSON.stringify({schema: 1, hash: HASH_SPEC, spec: SPEC}));
+  const lista = await mundo.cartao.metodos.activityList();
+  assert.equal(lista.items.length, 1, 'activityList acha o índice relocado sem portableId');
+  assert.equal(lista.items[0].id, 'act-varre1');
+  const lida = await mundo.cartao.metodos.activityRead({id: 'act-varre1', version: 1, scopeRef: escopo.scopeRef});
+  assert.equal(lida.spec.title, SPEC.title, 'activityRead lê o doc da pasta encontrada na varredura');
+});
+
+test('normalizeState: teto 21504 mede o JSON inteiro do estado, não values+attempt (activity-store.cjs:208-236)', async () => {
+  const mundo = criarMundo();
+  const escopo = await mundo.escopo();
+  const item = await mundo.cartao.publicarAtividadeDaPonte({scopeRef: escopo.scopeRef, spec: SPEC, toolCallId: 'call-estado-envelope'});
+  const values = 'v'.repeat(16000);
+  const attempt = 'a'.repeat(4000);
+  const state = {values, attempt, extra: 'x'.repeat(2000)};
+  const bytesValores = Buffer.byteLength(JSON.stringify(values), 'utf8');
+  const bytesTentativa = Buffer.byteLength(JSON.stringify(attempt), 'utf8');
+  const envelope = Buffer.byteLength(JSON.stringify(state), 'utf8');
+  assert.ok(bytesValores <= 16384 && bytesTentativa <= 4096 && bytesValores + bytesTentativa <= 21504,
+    'values e attempt cabem nos tetos parciais e na soma antiga');
+  assert.ok(envelope > 21504, `envelope ${envelope} passa do teto de 21504`);
+  await assert.rejects(
+    () => mundo.cartao.metodos.activityStateSave({
+      id: item.id, version: item.version, hash: item.hash, scopeRef: escopo.scopeRef, state,
+    }),
+    (erro) => erro instanceof Error && erro.message === `O estado da atividade tem ${envelope} bytes e passa do teto de 21504.`,
+    'o teto do envelope é medido em bytes UTF-8 do JSON inteiro (activity-store.cjs:218-222)',
   );
 });
 

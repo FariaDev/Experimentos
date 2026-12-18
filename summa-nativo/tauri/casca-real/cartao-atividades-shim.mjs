@@ -207,11 +207,11 @@ function criarRascunhosPreviaAtividade({
   };
 }
 
-function textoSpec(valor, campo, max, {allowEmpty = false} = {}) {
+function textoSpec(valor, campo, max, {allowEmpty = false, trim = true} = {}) {
   if (typeof valor !== 'string' || (!allowEmpty && valor.trim() === '') || valor.length > max) {
     throw invalido(campo, typeof valor === 'string' ? `${valor.length} caracteres` : valor, `texto de 1 a ${max} caracteres`);
   }
-  return allowEmpty ? valor : valor.trim();
+  return allowEmpty || !trim ? valor : valor.trim();
 }
 
 /** Porta de `normalizeSpec` (activity-store.cjs), com o campo `peca` do
@@ -221,7 +221,8 @@ function normalizarSpecAtividade(bruto) {
   const spec = {
     title: textoSpec(bruto.title, 'title', MAX_TITULO_SPEC),
     objective: textoSpec(bruto.objective, 'objective', MAX_OBJETIVO_SPEC),
-    alternativeMarkdown: textoSpec(bruto.alternativeMarkdown, 'alternativeMarkdown', MAX_ALTERNATIVA_SPEC),
+    /* `normalizeSpec` 1.5.3: só title e objective levam `.trim()`; o texto alternativo vai cru. */
+    alternativeMarkdown: textoSpec(bruto.alternativeMarkdown, 'alternativeMarkdown', MAX_ALTERNATIVA_SPEC, {trim: false}),
     html: textoSpec(bruto.html === undefined ? '' : bruto.html, 'html', MAX_HTML_SPEC, {allowEmpty: true}),
     css: textoSpec(bruto.css === undefined ? '' : bruto.css, 'css', MAX_CSS_SPEC, {allowEmpty: true}),
     js: textoSpec(bruto.js === undefined ? '' : bruto.js, 'js', MAX_JS_SPEC, {allowEmpty: true}),
@@ -640,7 +641,8 @@ function criarMetodosCartaoAtividades(deps) {
     if (legada !== canonica && await indexConfereAtividade(legada, conversationId, identidade)) {
       return {pasta: legada, identidade};
     }
-    const pastas = await invocarLojaAtividade('casca_atividade_loja_listar_pastas', {});
+    /* A lista é array: `invocarLojaAtividade` só devolve string e a converteria em null. */
+    const pastas = await deps.invoke('casca_atividade_loja_listar_pastas', {});
     if (Array.isArray(pastas)) {
       let vistas = 0;
       for (const pasta of pastas) {
@@ -994,26 +996,31 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   /* Validação do estado (tetos fiéis, `activity-store.cjs:208-236`):
-     devolve cópia JSON do envelope preservando as chaves recebidas. */
+     o envelope é o JSON inteiro do estado; devolve cópia JSON preservando as chaves. */
   function validarEstadoAtividade(estadoBruto) {
     const estado = ehObjetoCartao(estadoBruto) ? estadoBruto : null;
     if (!estado) throw invalido('state', estadoBruto, 'objeto {values, attempt}');
-    const valores = estado.values === undefined ? {} : estado.values;
-    const tentativa = estado.attempt === undefined ? null : estado.attempt;
-    const bytesValores = bytesUtf8(JSON.stringify(valores));
-    const bytesTentativa = tentativa === null ? 0 : bytesUtf8(JSON.stringify(tentativa));
-    if (bytesValores > MAX_VALORES_ESTADO) {
-      throw new Error(`values do estado tem ${bytesValores} bytes e passa do teto de ${MAX_VALORES_ESTADO}.`);
-    }
-    if (bytesTentativa > MAX_TENTATIVA_ESTADO) {
-      throw new Error(`attempt do estado tem ${bytesTentativa} bytes e passa do teto de ${MAX_TENTATIVA_ESTADO}.`);
-    }
-    if (bytesValores + bytesTentativa > MAX_ENVELOPE_ESTADO) {
-      throw new Error(`O estado da atividade tem ${bytesValores + bytesTentativa} bytes e passa do teto de ${MAX_ENVELOPE_ESTADO}.`);
-    }
     let texto;
     try { texto = JSON.stringify(estado); } catch { throw invalido('state', estadoBruto, 'objeto JSON'); }
     if (typeof texto !== 'string') throw invalido('state', estadoBruto, 'objeto JSON');
+    const bytesEnvelope = bytesUtf8(texto);
+    if (bytesEnvelope > MAX_ENVELOPE_ESTADO) {
+      throw new Error(`O estado da atividade tem ${bytesEnvelope} bytes e passa do teto de ${MAX_ENVELOPE_ESTADO}.`);
+    }
+    if (estado.values !== undefined && estado.values !== null) {
+      let valores;
+      try { valores = JSON.stringify(estado.values); } catch { valores = undefined; }
+      if (typeof valores !== 'string' || bytesUtf8(valores) > MAX_VALORES_ESTADO) {
+        throw new Error(`values do estado tem ${typeof valores === 'string' ? bytesUtf8(valores) : '?'} bytes e passa do teto de ${MAX_VALORES_ESTADO}.`);
+      }
+    }
+    if (estado.attempt !== undefined && estado.attempt !== null) {
+      let tentativa;
+      try { tentativa = JSON.stringify(estado.attempt); } catch { tentativa = undefined; }
+      if (typeof tentativa !== 'string' || bytesUtf8(tentativa) > MAX_TENTATIVA_ESTADO) {
+        throw new Error(`attempt do estado tem ${typeof tentativa === 'string' ? bytesUtf8(tentativa) : '?'} bytes e passa do teto de ${MAX_TENTATIVA_ESTADO}.`);
+      }
+    }
     return JSON.parse(texto);
   }
 

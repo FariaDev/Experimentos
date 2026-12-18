@@ -3889,7 +3889,15 @@ async function executarPedidoMesa(pedido) {
         const publicado = await cartao.publicarResultadoPreviaAtividade({
           scopeRef: escopoPrevia.scopeRef, previaId,
         });
-        if (publicado) resultado.activity = {id: publicado.id, version: publicado.version};
+        /* `publishPreviewResult` fiel (`desk/activity-host.cjs:160-162`):
+           `{id, version, title, ...(view?), ...(revision?)}`. */
+        if (publicado) {
+          resultado.activity = {
+            id: publicado.id, version: publicado.version, title: publicado.title,
+            ...(publicado.view ? {view: publicado.view} : {}),
+            ...(publicado.revision ? {revision: true} : {}),
+          };
+        }
       } catch (erro) {
         resultado.publishError = erro instanceof Error ? erro.message : String(erro);
       }

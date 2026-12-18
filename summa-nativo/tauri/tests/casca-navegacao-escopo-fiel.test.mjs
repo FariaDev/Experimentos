@@ -418,3 +418,24 @@ test('review-save confere o livro antes das guardas como a fiel (study-records-h
     await comPrazo(navegando2, 1500, 'fim da navegação 2');
   }
 });
+
+test('activity-preview devolve activity como publishPreviewResult fiel: id, version, title, view? e revision?', async () => {
+  const casca = await subirCasca({sufixo: 'previa-resultado', estadoInicial: estadoCurso(), comPrevia: true});
+  await casca.desk.init();
+  await casca.desk.settings({}).catch(() => {});
+  const primeira = await casca.despachar({id: 'previa-resultado-1', kind: 'activity-preview', spec: SPEC});
+  assert.equal(primeira.previewed, true);
+  assert.deepEqual(Object.keys(primeira.activity).sort(), ['id', 'title', 'version'],
+    'publishPreviewResult fiel: {id, version, title} sem view/revision quando ausentes (activity-host.cjs:152-166)');
+  assert.equal(primeira.activity.title, SPEC.title);
+  assert.equal(primeira.activity.version, 1);
+  const segunda = await casca.despachar({
+    id: 'previa-resultado-2', kind: 'activity-preview', spec: {...SPEC, title: 'Gráfico', kind: 'visualizacao'},
+  });
+  assert.equal(segunda.previewed, true);
+  assert.equal(segunda.activity.id, primeira.activity.id);
+  assert.equal(segunda.activity.version, 2);
+  assert.equal(segunda.activity.title, 'Gráfico');
+  assert.equal(segunda.activity.view, 'visualizacao');
+  assert.equal(segunda.activity.revision, true);
+});
