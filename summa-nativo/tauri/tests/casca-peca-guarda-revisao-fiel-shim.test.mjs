@@ -50,7 +50,7 @@ test('shim-boot: prévia em previa:…, identidade MCP pelo SSE e revisão de pe
   let estadoJson = JSON.stringify(estadoCurso());
   let configAtual = {courses: [{id: 'curso-b1', name: 'Básico', path: '/sintetico/b1'}]};
   const estudo = new Map();
-  const lojaAtividades = criarLojaAtividadesFake();
+  const lojaAtividades = criarLojaAtividadesFake({runtime: '/sintetico'});
   const documentos = new Map();
   const respostas = new Map();
   /** @type {Map<string, (evento: any) => void>} */

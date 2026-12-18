@@ -10,6 +10,7 @@ import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarMetodosCartaoAtividades} from '../casca-real/cartao-atividades-shim.mjs';
 import {criarMetodosEstudo} from '../casca-real/estudo-shim.mjs';
 import {criarMetodosLivros} from '../casca-real/livros-shim.mjs';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 
 const AGORA = Date.parse('2026-12-16T12:00:00-03:00');
 const b64 = (texto) => Buffer.from(texto, 'utf8').toString('base64');
@@ -19,7 +20,9 @@ function criarMundoPorte() {
   const estudo = new Map();
   const livros = new Map();
   const documentos = new Map();
+  const loja = criarLojaAtividadesFake();
   const invoke = async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
+    if (comando && comando.startsWith('casca_atividade_loja_')) return loja.invoke(comando, args);
     switch (comando) {
       case 'casca_estudo_ler': return estudo.get(args.nome) ?? null;
       case 'casca_estudo_gravar': estudo.set(args.nome, args.texto); return null;
@@ -32,7 +35,7 @@ function criarMundoPorte() {
       default: throw new Error(`invoke fake sem dono: ${comando} ${JSON.stringify(args)}`);
     }
   };
-  return {estudo, livros, documentos, invoke};
+  return {estudo, livros, documentos, loja, invoke};
 }
 
 function depsEstudo(mundo, agora = () => AGORA) {
@@ -86,18 +89,20 @@ function depsCartao(mundo) {
 }
 
 test('perfil virgem com costura de prova não injeta prévia, nota, estatística nem livro sintéticos', async (t) => {
-  await t.test('atividade: lista vazia sem gravar activities.json e prévia sintética não existe', async () => {
+  await t.test('atividade: lista vazia sem gravar activities.json nem a loja e prévia sintética não existe', async () => {
     const mundo = criarMundoPorte();
     const cartao = criarMetodosCartaoAtividades(depsCartao(mundo));
     assert.deepEqual(await cartao.metodos.activityList(), {items: []});
     assert.equal(mundo.estudo.has('activities.json'), false, 'a leitura da lista não grava prévia sintética');
+    assert.equal(mundo.loja.arquivos.size, 0, 'a leitura da lista não cria a loja de diretório');
     const escopo = await cartao.metodos.activityScope();
     await assert.rejects(
-      cartao.metodos.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: 'previa-b7-1'}),
+      cartao.metodos.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: 'prv-naoexiste12'}),
       /não existe mais/,
-      'a prévia sintética previa-b7-1 não existe no perfil virgem',
+      'a prévia sintética não existe no perfil virgem (desk/activity-preview-drafts.cjs:22-30,89-91)',
     );
-    assert.equal(mundo.estudo.has('activities.json'), false, 'publicar prévia desconhecida não grava a loja');
+    assert.equal(mundo.estudo.has('activities.json'), false, 'publicar prévia desconhecida não grava activities.json');
+    assert.equal(mundo.loja.arquivos.size, 0, 'publicar prévia desconhecida não grava a loja');
   });
 
   await t.test('notas: leitura virgem vazia sem gravar pdf-notes.json', async () => {
@@ -133,16 +138,21 @@ test('dado salvo pelo usuário continua sendo lido nos quatro casos', async (t) 
       title: 'Resumo do aluno', objective: 'Conferir a atividade salva',
       alternativeMarkdown: 'Resumo em texto.', html: '<p>conteúdo do aluno</p>', css: '', js: '', katex: false,
     };
+    /* Prévia medida real (desk/activity-preview-drafts.cjs:22-30,70-120): o
+       rascunho vive só na memória da conversa; a publicação vai para a loja
+       fiel em diretório (desk/activity-store.cjs:6-10,452-529). */
+    assert.equal(cartao.registrarPreviaMedida(escopo, 'prv-aluno123', spec), true);
     const publicado = await cartao.metodos.activityPublishPreview({
-      scopeRef: escopo.scopeRef, spec, toolCallId: 'chamada-do-aluno',
+      scopeRef: escopo.scopeRef, previaId: 'prv-aluno123',
     });
     const reaberto = criarMetodosCartaoAtividades(depsCartao(mundo));
     const lista = await reaberto.metodos.activityList();
     assert.equal(lista.items.length, 1);
     assert.equal(lista.items[0].id, publicado.id);
-    const lida = await reaberto.metodos.activityRead({id: publicado.id, version: publicado.version});
+    const lida = await reaberto.metodos.activityRead({id: publicado.id, version: publicado.version, scopeRef: escopo.scopeRef});
     assert.equal(lida.spec.title, 'Resumo do aluno');
     assert.equal(mundo.documentos.get(`${publicado.id}-v1`).includes('conteúdo do aluno'), true);
+    assert.equal(mundo.estudo.has('activities.json'), false, 'a loja da atividade fica em diretório, não em activities.json');
   });
 
   await t.test('nota salva pelo aluno continua na leitura', async () => {

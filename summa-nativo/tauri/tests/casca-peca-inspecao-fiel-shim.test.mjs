@@ -51,7 +51,7 @@ test('shim-boot: piece-publish valida e inspeciona sob o escopo, antes de gravar
   let estadoJson = JSON.stringify(estadoCurso());
   let configAtual = {courses: [{id: 'curso-b1', name: 'Básico', path: '/sintetico/b1'}]};
   const estudo = new Map();
-  const lojaAtividades = criarLojaAtividadesFake();
+  const lojaAtividades = criarLojaAtividadesFake({runtime: '/sintetico'});
   const documentos = [];
   const respostas = new Map();
   /** @type {Map<string, (evento: any) => void>} */

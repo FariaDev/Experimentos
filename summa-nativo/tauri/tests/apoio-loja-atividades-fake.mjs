@@ -3,28 +3,41 @@
    (`activities/<hash>/{index.json,state.json,docs/<id>-v<versao>.json}`),
    usado pelos testes comportamentais do porte. Também ajuda a semear a loja
    a partir de fixtures antigas no formato plano (`items`/`states`). */
+import path from 'node:path';
 import {sha256HexTexto} from '../casca-real/cartao-atividades-shim.mjs';
 
 const PREFIXO = 'activities/';
 
-/** @param {string} conversationId @returns {string} a pasta 24-hex de `id:<conversa>` */
-export function pastaDaConversa(conversationId) {
-  return sha256HexTexto(`id:${conversationId}`).slice(0, 24);
+/** Identidade portátil (`activity-store.cjs:169-184`): absoluto dentro do runtime vira `rel:…`. */
+function chavePortatil(conversationId, runtime = '') {
+  const texto = String(conversationId);
+  if (!runtime || !(texto.startsWith('/') || /^[A-Za-z]:[\\/]/.test(texto))) return `id:${texto}`;
+  const raiz = path.resolve(runtime);
+  const resolvido = path.resolve(texto);
+  if (resolvido === raiz || resolvido.startsWith(raiz + path.sep)) {
+    return `rel:${path.relative(raiz, resolvido).split(path.sep).join('/')}`;
+  }
+  return `abs:${resolvido}`;
 }
 
-/** @param {string} conversationId @param {string} id @param {number} versao @returns {string} */
-export function caminhoIndice(conversationId) {
-  return `${PREFIXO}${pastaDaConversa(conversationId)}/index.json`;
+/** @param {string} conversationId @param {string} [runtime] @returns {string} a pasta 24-hex da identidade portátil */
+export function pastaDaConversa(conversationId, runtime = '') {
+  return sha256HexTexto(chavePortatil(conversationId, runtime)).slice(0, 24);
 }
 
-/** @param {string} conversationId @returns {string} */
-export function caminhoEstado(conversationId) {
-  return `${PREFIXO}${pastaDaConversa(conversationId)}/state.json`;
+/** @param {string} conversationId @param {string} [runtime] @returns {string} */
+export function caminhoIndice(conversationId, runtime = '') {
+  return `${PREFIXO}${pastaDaConversa(conversationId, runtime)}/index.json`;
 }
 
-/** @param {string} conversationId @param {string} id @param {number} versao @returns {string} */
-export function caminhoDoc(conversationId, id, versao) {
-  return `${PREFIXO}${pastaDaConversa(conversationId)}/docs/${id}-v${versao}.json`;
+/** @param {string} conversationId @param {string} [runtime] @returns {string} */
+export function caminhoEstado(conversationId, runtime = '') {
+  return `${PREFIXO}${pastaDaConversa(conversationId, runtime)}/state.json`;
+}
+
+/** @param {string} conversationId @param {string} id @param {number} versao @param {string} [runtime] @returns {string} */
+export function caminhoDoc(conversationId, id, versao, runtime = '') {
+  return `${PREFIXO}${pastaDaConversa(conversationId, runtime)}/docs/${id}-v${versao}.json`;
 }
 
 /** @param {any} item @returns {boolean} */
@@ -32,7 +45,7 @@ function ehObjeto(item) {
   return !!item && typeof item === 'object' && !Array.isArray(item);
 }
 
-export function criarLojaAtividadesFake() {
+export function criarLojaAtividadesFake({runtime = ''} = {}) {
   /** @type {Map<string, string>} */
   const arquivos = new Map();
 
@@ -61,7 +74,7 @@ export function criarLojaAtividadesFake() {
    * @param {{items?: any[], states?: Record<string, any>, docs?: boolean}} [dados]
    */
   function semear(conversationId, {items = [], states = {}, docs = true} = {}) {
-    const pasta = pastaDaConversa(conversationId);
+    const pasta = pastaDaConversa(conversationId, runtime);
     const itensIndice = [];
     for (const bruto of items) {
       if (!ehObjeto(bruto)) continue;
@@ -75,7 +88,7 @@ export function criarLojaAtividadesFake() {
       }
     }
     arquivos.set(`${PREFIXO}${pasta}/index.json`, JSON.stringify({
-      schema: 1, conversationId, portableId: `id:${conversationId}`, items: itensIndice,
+      schema: 1, conversationId, portableId: chavePortatil(conversationId, runtime), items: itensIndice,
     }));
     if (Object.keys(states).length) {
       /** @type {Record<string, any>} */
@@ -121,9 +134,9 @@ export function criarLojaAtividadesFake() {
 
   /** Semeia só o índice (para conversas sem peça/doc). @param {string} conversationId @param {any[]} items */
   function semearIndice(conversationId, items) {
-    const pasta = pastaDaConversa(conversationId);
+    const pasta = pastaDaConversa(conversationId, runtime);
     arquivos.set(`${PREFIXO}${pasta}/index.json`, JSON.stringify({
-      schema: 1, conversationId, portableId: `id:${conversationId}`,
+      schema: 1, conversationId, portableId: chavePortatil(conversationId, runtime),
       items: items.filter(ehObjeto).map((item) => itemDeIndice(item, conversationId)),
     }));
   }
@@ -131,16 +144,16 @@ export function criarLojaAtividadesFake() {
   /** @param {string} conversationId @param {any} item */
   function adicionarItem(conversationId, item) {
     const atual = indice(conversationId);
-    const pasta = pastaDaConversa(conversationId);
+    const pasta = pastaDaConversa(conversationId, runtime);
     const items = [...(atual?.items || []), itemDeIndice(item, conversationId)];
     arquivos.set(`${PREFIXO}${pasta}/index.json`, JSON.stringify({
-      schema: 1, conversationId, portableId: `id:${conversationId}`, items,
+      schema: 1, conversationId, portableId: chavePortatil(conversationId, runtime), items,
     }));
   }
 
   /** @param {string} conversationId @returns {any | null} */
   function indice(conversationId) {
-    const texto = arquivos.get(caminhoIndice(conversationId));
+    const texto = arquivos.get(caminhoIndice(conversationId, runtime));
     if (texto == null) return null;
     try { return JSON.parse(texto); } catch { return null; }
   }
@@ -165,14 +178,14 @@ export function criarLojaAtividadesFake() {
 
   /** @param {string} conversationId @returns {Record<string, any>} */
   function estadoItens(conversationId) {
-    const texto = arquivos.get(caminhoEstado(conversationId));
+    const texto = arquivos.get(caminhoEstado(conversationId, runtime));
     if (texto == null) return {};
     try { return JSON.parse(texto)?.items || {}; } catch { return {}; }
   }
 
   /** @param {string} conversationId @param {string} id @param {number} versao @returns {any | null} */
   function doc(conversationId, id, versao) {
-    const texto = arquivos.get(caminhoDoc(conversationId, id, versao));
+    const texto = arquivos.get(caminhoDoc(conversationId, id, versao, runtime));
     if (texto == null) return null;
     try { return JSON.parse(texto); } catch { return null; }
   }
@@ -186,7 +199,7 @@ export function criarLojaAtividadesFake() {
 
   /** @param {string} conversationId @param {string} chave @param {any} entrada */
   function definirEstado(conversationId, chave, entrada) {
-    const pasta = pastaDaConversa(conversationId);
+    const pasta = pastaDaConversa(conversationId, runtime);
     const caminho = `${PREFIXO}${pasta}/state.json`;
     let atual = {schema: 1, items: {}};
     const texto = arquivos.get(caminho);

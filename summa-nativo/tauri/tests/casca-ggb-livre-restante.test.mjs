@@ -107,7 +107,7 @@ async function subirCasca({sufixo, estadoInicial, atividades = atividadesLivres(
   let estadoJson = JSON.stringify(estadoInicial);
   let configAtual = {courses: cursos};
   const estudio = new Map();
-  const lojaAtividades = criarLojaAtividadesFake();
+  const lojaAtividades = criarLojaAtividadesFake({runtime: '/sintetico'});
   lojaAtividades.semearPlano(atividades);
   const cache = new Map();
   /** @type {Array<[string, any]>} */
