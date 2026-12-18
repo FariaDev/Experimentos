@@ -117,6 +117,7 @@ const TEXTOS_ATIVIDADE = {
     sessionChangedPublishing: 'A sessão mudou durante a publicação.',
     sessionChangedNotSaved: 'A sessão mudou; o estado não foi salvo.',
     sessionChangedReopen: 'A sessão mudou; reabra a atividade.',
+    sessionChanged: 'A sessão mudou.',
     documentInvalid: 'O documento da atividade {id} (versão {version}) não pôde ser aberto.',
     reviewMissing: 'atividade de revisão não encontrada nesta sessão.',
     limitReview: 'a sessão já tem {max} itens; não é possível publicar a revisão.',
@@ -146,6 +147,7 @@ const TEXTOS_ATIVIDADE = {
     sessionChangedPublishing: 'The session changed while publishing.',
     sessionChangedNotSaved: 'The session changed; the state was not saved.',
     sessionChangedReopen: 'The session changed; reopen the activity.',
+    sessionChanged: 'The session changed.',
     documentInvalid: 'The document for activity {id} (version {version}) could not be opened.',
     reviewMissing: 'review activity not found in this session.',
     limitReview: 'the session already has {max} items; the review cannot be published.',
@@ -470,7 +472,15 @@ function criarMetodosCartaoAtividades(deps) {
     : `id-${Date.now().toString(16)}-${Math.floor(Math.random() * 1e9).toString(16)}`);
   const ouvinteAtividade = new Set();
   const ouvinteCartao = new Set();
-  let larguraColuna = 0;
+  let larguraColuna = 360;
+  /* Escopo de atividade do host (`desk/activity-host.cjs:36-53`): `scopeRef`
+     novo a cada escopo estabelecido e limpo por `invalidate()`; o overlay de
+     estado (`desk/activity-store.cjs:314-317,538-539,557-564`) espelha o
+     último `stateSave` em memória com teto de 512 chaves. */
+  let escopoEstabelecido = null;
+  let scopeRefEstabelecido = '';
+  const estadoOverlay = new Map();
+  const MAX_OVERLAY_ESTADO = 512;
 
   async function lerStoreCartao(nome, padrao) {
     const texto = await deps.invoke('casca_estudo_ler', {nome});
@@ -703,9 +713,12 @@ function criarMetodosCartaoAtividades(deps) {
     return normalizada;
   }
   async function itemComIndiceAtividade(conversationId, id, version) {
-    const normalizada = validarIdVersaoAtividade(id, version);
+    /* `store.read`/`stateGet`/`stateSave` fiéis (`desk/activity-store.cjs:437-440,
+       533-537,550-553`): localizam e carregam o índice antes de `requireItem`
+       validar id/versão; índice corrompido vence id/versão inválidos. */
     const {pasta, identidade} = await localizarPastaAtividade(conversationId);
     const data = await carregarIndiceAtividade(pasta, conversationId, identidade);
+    const normalizada = validarIdVersaoAtividade(id, version);
     const item = data.items.find((entry) => entry && entry.id === id && Number(entry.version) === normalizada) || null;
     if (!item) throw erroLojaAtividade('MISSING', textoAtividade('missing'));
     return {pasta, identidade, data, item: {...item}};
@@ -949,51 +962,100 @@ function criarMetodosCartaoAtividades(deps) {
     return typeof sessao.sessionId === 'string' && sessao.sessionId ? sessao.sessionId : 'conversa-b7';
   }
 
-  async function escopoAtividade() {
+  function geracaoAtividadeAtual() {
+    if (typeof deps.geracaoAtividade === 'function') {
+      const valor = Number(deps.geracaoAtividade());
+      return Number.isFinite(valor) ? valor : 1;
+    }
+    return 1;
+  }
+
+  /** Captura crua do escopo, como `captureActivityScope` (`boot-host.mts:260`). */
+  function escopoBrutoAtual() {
     const conversationId = conversaAtual();
-    const generation = 1;
+    const generation = geracaoAtividadeAtual();
     const curso = deps.cursoAtual?.() || {};
     const courseId = curso.id || '';
     const freeSessionId = String(freeSessionIdAtual() || '');
-    /* O `activityScopeIsCurrent` fiel (`boot-host.mts:261`): fora da Livre
-       `freeSessionId` é resto da última visita e não entra na identidade. */
-    const identidade = courseId === 'mesa-free'
-      ? `${conversationId}\u0000${generation}\u0000${freeSessionId}`
-      : `${conversationId}\u0000${generation}`;
-    const scopeRef = sha256HexTexto(identidade).slice(0, 40);
-    return {conversationId, generation, courseId, freeSessionId, scopeRef};
+    return {conversationId, generation, courseId, freeSessionId};
   }
 
-  /* O `scopeIsCurrent` do host fiel (`activity-host.cjs:42,50,107,111`):
-     sessão sem navegação/encerramento e mesmo `scopeRef` capturado. Reusado
-     pela guarda e pelos passos `checkPiece`/`inspect`. */
-  async function escopoVigentePara(scopeRef) {
-    if (sessaoMudou()) return null;
-    const escopo = await escopoAtividade();
-    return scopeRef === escopo.scopeRef ? escopo : null;
+  /** `activityScopeIsCurrent` fiel (`boot-host.mts:261`): curso, conversa,
+      `freeSessionId` só na Livre, geração e sem navegação/encerramento. */
+  function escopoContinuaVigente(escopo) {
+    if (!escopo || sessaoMudou()) return false;
+    const atual = escopoBrutoAtual();
+    if (escopo.courseId !== atual.courseId || escopo.conversationId !== atual.conversationId) return false;
+    if (Number(escopo.generation) !== Number(atual.generation)) return false;
+    if (atual.courseId === 'mesa-free' && escopo.freeSessionId !== atual.freeSessionId) return false;
+    return true;
   }
 
-  /* O `requireScope` fiel (`desk/activity-host.cjs:49-52`): `scopeRef` tem
-     de ser string e igual ao escopo atual, e a sessão não pode estar mudando.
-     Recusa com `err.activity.sessionChangedReopen` nos dois idiomas. */
+  /** `current()` fiel (`desk/activity-host.cjs:40-47`): escopo novo gera um
+      `scopeRef` novo; navegação/encerramento recusa com `err.session.changed`. */
+  function escopoCorrenteAtividade() {
+    const proximo = escopoBrutoAtual();
+    if (!escopoEstabelecido || !escopoContinuaVigente(escopoEstabelecido)) {
+      escopoEstabelecido = proximo;
+      scopeRefEstabelecido = uuid();
+    }
+    if (!escopoContinuaVigente(escopoEstabelecido)) {
+      throw new Error(textoAtividade('sessionChanged'));
+    }
+    return {...escopoEstabelecido, scopeRef: scopeRefEstabelecido};
+  }
+
+  /** Captura do escopo para a ponte/medição: devolve o `scopeRef` do escopo
+      vigente (o mesmo `current()`/`invalidate()` do host fiel); não lança em
+      navegação — o `guard()` do publish/requireScope é quem revalida. */
+  async function escopoAtividade() {
+    const proximo = escopoBrutoAtual();
+    const mesmo = escopoEstabelecido
+      && escopoEstabelecido.courseId === proximo.courseId
+      && escopoEstabelecido.conversationId === proximo.conversationId
+      && Number(escopoEstabelecido.generation) === Number(proximo.generation)
+      && (proximo.courseId === 'mesa-free'
+        ? escopoEstabelecido.freeSessionId === proximo.freeSessionId
+        : true);
+    if (!mesmo) {
+      escopoEstabelecido = proximo;
+      scopeRefEstabelecido = uuid();
+    }
+    return {...escopoEstabelecido, scopeRef: scopeRefEstabelecido};
+  }
+
+  /** `scopeIsCurrent` do host fiel (`activity-host.cjs:42,50,107,111`),
+      indexado pelo `scopeRef` capturado: só vale o escopo estabelecido e ainda
+      vigente; um `scopeRef` antigo nunca revalida depois de `invalidate()` ou
+      de troca de matéria/conversa/geração. */
+  function escopoVigentePara(scopeRef) {
+    if (!escopoEstabelecido || !scopeRefEstabelecido || scopeRef !== scopeRefEstabelecido) return null;
+    if (!escopoContinuaVigente(escopoEstabelecido)) return null;
+    return {...escopoEstabelecido, scopeRef: scopeRefEstabelecido};
+  }
+
+  /** `requireScope` fiel (`desk/activity-host.cjs:49-52`): `scopeRef` tem de
+      ser string e igual ao escopo estabelecido, e a sessão não pode estar
+      mudando. Recusa com `err.activity.sessionChangedReopen` nos dois idiomas. */
   async function requireScopeAtividade(consulta) {
     if (!consulta || typeof consulta.scopeRef !== 'string') {
       throw new Error(textoAtividade('sessionChangedReopen'));
     }
-    const escopo = await escopoAtividade();
-    if (sessaoMudou() || consulta.scopeRef !== escopo.scopeRef) {
+    if (!escopoEstabelecido || consulta.scopeRef !== scopeRefEstabelecido || !escopoContinuaVigente(escopoEstabelecido)) {
       throw new Error(textoAtividade('sessionChangedReopen'));
     }
-    return escopo;
+    return {...escopoEstabelecido, scopeRef: scopeRefEstabelecido};
   }
 
   async function activityScope() {
-    /* `activeScope` fiel (`activity-host.cjs:47-48` via `current()`): com a
-       navegação em voo o `activityScopeIsCurrent` é falso e o canal recusa
-       com `err.session.changed`. */
-    const escopo = await escopoAtividade();
-    if (sessaoMudou()) throw new Error('A sessão mudou.');
-    return escopo;
+    /* `activeScope` fiel (`activity-host.cjs:47-48,168` via `current()`). */
+    return escopoCorrenteAtividade();
+  }
+
+  function invalidarEscopoAtividade() {
+    /* `invalidate()` fiel (`desk/activity-host.cjs:53,215`). */
+    escopoEstabelecido = null;
+    scopeRefEstabelecido = '';
   }
 
   function itemLeve(item) {
@@ -1006,10 +1068,9 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   async function activityList() {
-    const escopo = await escopoAtividade();
-    /* `list` fiel (`activity-host.cjs:174`): o `current()` recusa com
-       `err.session.changed` quando a navegação está em voo. */
-    if (sessaoMudou()) throw new Error('A sessão mudou.');
+    /* `list` fiel (`activity-host.cjs:174` via `current()`): estabelece/renova
+       o escopo e recusa com `err.session.changed` durante navegação/encerramento. */
+    const escopo = escopoCorrenteAtividade();
     const itens = await itensDaConversaAtividade(escopo.conversationId);
     return {items: itens.map((item) => ({...itemLeve(item), scopeRef: escopo.scopeRef}))};
   }
@@ -1083,6 +1144,10 @@ function criarMetodosCartaoAtividades(deps) {
       if (typeof consulta.hash !== 'string' || consulta.hash !== item.hash) {
         throw erroLojaAtividade('STALE', textoAtividade('stale'));
       }
+      /* Overlay de leitura-depois-escrita (`desk/activity-store.cjs:314-317,
+         538-539`): o último save em voo/recém-gravado vale sobre o disco. */
+      const sobreposto = estadoOverlay.get(`${pasta}|${chaveEstadoAtividade(item)}`);
+      if (sobreposto) return {item: {...item}, state: sobreposto.state, updatedAt: sobreposto.updatedAt};
       const estado = estadoDeItemArquivo(await carregarStateAtividade(pasta), item);
       /* `store.stateGet` fiel devolve `{item, state, updatedAt}`
          (`desk/activity-store.cjs:533-542`; `desk/activity-host.cjs:175`); o
@@ -1122,7 +1187,16 @@ function criarMetodosCartaoAtividades(deps) {
         const arquivo = await carregarStateAtividade(pasta);
         const carimbo = agora();
         arquivo.items[chaveEstadoAtividade(item)] = {state: limpo, updatedAt: carimbo};
-        await gravarStateAtividade(pasta, arquivo);
+        const chaveOverlay = `${pasta}|${chaveEstadoAtividade(item)}`;
+        estadoOverlay.set(chaveOverlay, {state: limpo, updatedAt: carimbo});
+        while (estadoOverlay.size > MAX_OVERLAY_ESTADO) estadoOverlay.delete(estadoOverlay.keys().next().value);
+        try {
+          await gravarStateAtividade(pasta, arquivo);
+        } catch (erro) {
+          /* Falha de escrita tira a entrada do overlay (`activity-store.cjs:562-564`). */
+          estadoOverlay.delete(chaveOverlay);
+          throw erro;
+        }
         /* `store.stateSave` fiel devolve `{saved: true, updatedAt: stamp}`
            (`desk/activity-store.cjs:546-568,566`); o host repassa
            (`desk/activity-host.cjs:176-181`) e o renderer só espera resolver ou
@@ -1244,6 +1318,8 @@ function criarMetodosCartaoAtividades(deps) {
     if (opcoes.daPonte && previaId && temConteudoAtividade(brutoSpec)) {
       throw erroLojaAtividade('BAD_INPUT', textoAtividade('previewConflict'));
     }
+    /* 1. Prévia (`desk/activity-host.cjs:57-64,106`): resolve o rascunho antes
+       de medir, guardar ou normalizar; ausente/vencido vira previewMissing. */
     const escopoRascunho = {conversationId: conversaAtual()};
     if (brutoSpec === undefined && previaId) {
       const rascunho = rascunhosPrevia.draftSpec(escopoRascunho, previaId);
@@ -1260,15 +1336,10 @@ function criarMetodosCartaoAtividades(deps) {
       }
       brutoSpec = {...brutoSpec, ...conteudo};
     }
-    const spec = normalizarSpecAtividade(brutoSpec, idiomaAtividade());
-    const activityIdBruto = brutoSpec?.activityId;
-    let activityId = '';
-    if (activityIdBruto !== undefined && activityIdBruto !== null && activityIdBruto !== '') {
-      if (typeof activityIdBruto !== 'string' || !idAtividadeSeguro(activityIdBruto)) {
-        throw new Error(textoAtividade('badRevision', {received: descreverRecebido(activityIdBruto)}));
-      }
-      activityId = activityIdBruto;
-    }
+    const specResolvido = brutoSpec;
+    /* Fiel: `resolved?.peca` decide o ramo de peça antes da normalização
+       (`desk/activity-host.cjs:107,136`). */
+    const temPeca = !!(specResolvido && typeof specResolvido === 'object' && specResolvido.peca);
     const guarda = async () => {
       const escopo = await escopoVigentePara(entrada.scopeRef);
       if (!escopo) throw new Error(textoNaoPublicada());
@@ -1277,16 +1348,19 @@ function criarMetodosCartaoAtividades(deps) {
       }
       return escopo;
     };
-    if (spec.peca && await escopoVigentePara(entrada.scopeRef)) {
+    /* 2. Medição (`activity-host.cjs:107-111`): `checkPiece` da peça e
+       `inspect` do quadro rodam sob o escopo, antes da guarda e da mutação,
+       com o spec ainda cru (a normalização é o último passo, no store). */
+    if (temPeca && await escopoVigentePara(entrada.scopeRef)) {
       if (typeof deps.checkPiece !== 'function') {
         throw new Error(textoAtividade('pieceRecording', {received: descreverRecebido(deps.checkPiece ?? null)}));
       }
-      await deps.checkPiece(spec);
+      await deps.checkPiece(specResolvido);
     }
-    const medido = await escopoVigentePara(entrada.scopeRef) ? await inspecionarPublicacao(spec) : {};
-    const recordPiece = spec.peca && typeof deps.checkPiece === 'function'
+    const medido = await escopoVigentePara(entrada.scopeRef) ? await inspecionarPublicacao(specResolvido) : {};
+    const recordPiece = temPeca && typeof deps.checkPiece === 'function'
       ? async (/** @type {Record<string, string>} */ entradas) => {
-        const total = await Promise.resolve().then(() => deps.checkPiece(spec, entradas)).catch(() => 1);
+        const total = await Promise.resolve().then(() => deps.checkPiece(specResolvido, entradas)).catch(() => 1);
         if (!await escopoVigentePara(entrada.scopeRef)) {
           throw new Error(textoAtividade('sessionChangedPublishing'));
         }
@@ -1296,13 +1370,38 @@ function criarMetodosCartaoAtividades(deps) {
     const lembrar = typeof deps.lembrarDocumento === 'function' ? deps.lembrarDocumento : lembrarDocumentoAtividade;
 
     const publicarResolvida = async () => {
-      const escopoInicial = await guarda();
-      const alvo = alvoDaRevisao(await itensDaConversaAtividade(escopoInicial.conversationId), {activityId, previaId});
+      /* 3. Guarda (`activity-host.cjs:112-115`): escopo e identidade da chamada. */
+      await guarda();
+      /* 4. Escopo (`activity-host.cjs:119` `current()`): estabelece o escopo
+         do host antes do evento, com o `scopeRef` vigente. */
+      const escopoAtual = escopoCorrenteAtividade();
+      /* 5. Alvo de revisão (`activity-host.cjs:121-123`): activityId/previaId
+         do spec resolvido e a lista da conversa, antes de normalizar. */
+      const activityIdBruto = specResolvido && typeof specResolvido === 'object'
+        ? /** @type {any} */ (specResolvido).activityId : undefined;
+      let activityId = '';
+      if (activityIdBruto !== undefined && activityIdBruto !== null && activityIdBruto !== '') {
+        if (typeof activityIdBruto !== 'string' || !idAtividadeSeguro(activityIdBruto)) {
+          throw new Error(textoAtividade('badRevision', {received: descreverRecebido(activityIdBruto)}));
+        }
+        activityId = activityIdBruto;
+      }
+      const previaIdResolvida = previaId
+        || (specResolvido && typeof specResolvido === 'object'
+          && typeof /** @type {any} */ (specResolvido).previaId === 'string'
+          ? /** @type {any} */ (specResolvido).previaId : '');
+      const alvo = alvoDaRevisao(await itensDaConversaAtividade(escopoAtual.conversationId), {
+        activityId, previaId: previaIdResolvida,
+      });
+      /* 6. Normalização (`desk/activity-host.cjs:124` → `activity-store.cjs:453`):
+         só agora o spec passa por `normalizarSpecAtividade` (trim, tetos,
+         ordem dos campos). */
+      const spec = normalizarSpecAtividade(specResolvido, idiomaAtividade());
       const toolCallId = typeof entrada.toolCallId === 'string' ? entrada.toolCallId : '';
       const callRef = typeof entrada.callRef === 'string' ? entrada.callRef : '';
       const item = await publicarNaLojaAtividade({
-        conversationId: escopoInicial.conversationId,
-        generation: escopoInicial.generation,
+        conversationId: escopoAtual.conversationId,
+        generation: escopoAtual.generation,
         spec,
         activityId: alvo.activityId || '',
         heights: medido.heights,
@@ -1315,7 +1414,7 @@ function criarMetodosCartaoAtividades(deps) {
         }),
       });
       if (!item.reused) await gravarDocumentoHtmlAtividade(item, spec);
-      if (!await escopoVigentePara(entrada.scopeRef)) {
+      if (!await escopoVigentePara(escopoAtual.scopeRef)) {
         throw new Error(textoAtividade('sessionChangedPublishing'));
       }
       if (!lembrar(item, spec)) {
@@ -1323,17 +1422,18 @@ function criarMetodosCartaoAtividades(deps) {
       }
       const atividade = {
         ...itemLeve(item),
-        scopeRef: escopoInicial.scopeRef,
+        scopeRef: escopoAtual.scopeRef,
         ...(alvo.previaId ? {previaId: alvo.previaId} : {}),
         ...(medido.failed ? {measureFailed: true} : {}),
       };
       emitirAtividade({
-        status: 'published', courseId: escopoInicial.courseId,
-        conversationId: escopoInicial.conversationId, scope: {...escopoInicial}, activity: atividade,
+        status: 'published', courseId: escopoAtual.courseId,
+        conversationId: escopoAtual.conversationId, scope: {...escopoAtual},
+        activity: atividade,
       });
       return atividade;
     };
-    return spec.peca ? publicarResolvida() : mutacaoDeAtividade('activity-publish', publicarResolvida);
+    return temPeca ? publicarResolvida() : mutacaoDeAtividade('activity-publish', publicarResolvida);
   }
 
   /**
@@ -1353,12 +1453,14 @@ function criarMetodosCartaoAtividades(deps) {
     /* `requireScope` fiel (`desk/activity-host.cjs:49-52,141`): confere o
        `scopeRef` antes de validar/resolver o rascunho. */
     const escopo = await requireScopeAtividade(entrada);
-    const previaBruta = entrada.previaId !== undefined && entrada.previaId !== null && entrada.previaId !== ''
-      ? entrada.previaId : '';
-    const previaId = validarPreviaIdAtividade(previaBruta);
+    /* `publishPreview` fiel (`desk/activity-host.cjs:141-148`): só exige que
+       `previaId` seja string (senão `''`); id ausente/malformado/vencido cai
+       em `err.activity.previewMissing` com `describeReceived`, nunca em
+       `previewIdInvalid` (esse é só da ponte, `activity-bridge.cjs:102-107`). */
+    const previaId = entrada && typeof entrada.previaId === 'string' ? entrada.previaId : '';
     const rascunho = previaId ? rascunhosPrevia.draftSpec(escopo, previaId) : null;
     if (!rascunho) {
-      throw new Error(textoAtividade('previewMissing', {received: descreverRecebido(previaBruta)}));
+      throw new Error(textoAtividade('previewMissing', {received: descreverRecebido(previaId)}));
     }
     return publicarAtividade({...entrada, spec: rascunho, previaId, toolCallId: `previa:${previaId}`});
   }
@@ -1367,9 +1469,9 @@ function criarMetodosCartaoAtividades(deps) {
       o rascunho da prévia limpa no id sintético `previa:…`; rascunho ausente
       (vencido/outra conversa) devolve `null` sem publicar. */
   async function publicarResultadoPreviaAtividade(entrada = {}) {
-    const previaId = validarPreviaIdAtividade(entrada.previaId);
+    const previaId = entrada && typeof entrada.previaId === 'string' ? entrada.previaId : '';
     if (!previaId) return null;
-    const escopo = await escopoAtividade();
+    const escopo = escopoBrutoAtual();
     const rascunho = rascunhosPrevia.draftSpec(escopo, previaId);
     if (!rascunho) return null;
     return publicarAtividade({...entrada, spec: rascunho, previaId, toolCallId: `previa:${previaId}`});
@@ -1388,6 +1490,8 @@ function criarMetodosCartaoAtividades(deps) {
   async function estadoDeItem(item) {
     const conversationId = typeof item?.conversationId === 'string' ? item.conversationId : '';
     const {pasta} = await localizarPastaAtividade(conversationId);
+    const sobreposto = estadoOverlay.get(`${pasta}|${chaveEstadoAtividade(item)}`);
+    if (sobreposto) return {state: sobreposto.state, updatedAt: sobreposto.updatedAt};
     return estadoDeItemArquivo(await carregarStateAtividade(pasta), item);
   }
 
@@ -1397,10 +1501,19 @@ function criarMetodosCartaoAtividades(deps) {
     const {pasta, item: atual} = await itemComIndiceAtividade(conversationId, item.id, item.version);
     if (atual.hash !== item.hash) throw erroLojaAtividade('STALE', textoAtividade('stale'));
     const arquivo = await carregarStateAtividade(pasta);
+    const carimbo = Number.isFinite(updatedAt) ? updatedAt : agora();
     arquivo.items[chaveEstadoAtividade(atual)] = {
-      state: limpo, updatedAt: Number.isFinite(updatedAt) ? updatedAt : agora(),
+      state: limpo, updatedAt: carimbo,
     };
-    await gravarStateAtividade(pasta, arquivo);
+    const chaveOverlay = `${pasta}|${chaveEstadoAtividade(atual)}`;
+    estadoOverlay.set(chaveOverlay, {state: limpo, updatedAt: carimbo});
+    while (estadoOverlay.size > MAX_OVERLAY_ESTADO) estadoOverlay.delete(estadoOverlay.keys().next().value);
+    try {
+      await gravarStateAtividade(pasta, arquivo);
+    } catch (erro) {
+      estadoOverlay.delete(chaveOverlay);
+      throw erro;
+    }
     return {ok: true};
   }
 
@@ -1432,10 +1545,14 @@ function criarMetodosCartaoAtividades(deps) {
     return item;
   }
 
-  async function activityColumn(largura) {
-    const n = Number(largura);
-    larguraColuna = Number.isFinite(n) && n > 0 ? n : 0;
-    return undefined;
+  async function activityColumn(entrada) {
+    /* `setColumn` fiel (`desk/activity-host.cjs:183-187`): arredonda, mantém
+       a largura anterior (default 360) fora de 200..2000 e devolve `{width}`.
+       O renderer do porte chama com número; o host fiel recebe `{width}`. */
+    const bruto = entrada && typeof entrada === 'object' ? entrada.width : entrada;
+    const width = Math.round(Number(bruto));
+    if (Number.isFinite(width) && width >= 200 && width <= 2000) larguraColuna = width;
+    return {width: larguraColuna};
   }
 
   /* ---- cartões: loja por sessão (porta de card-store/card-session) ---- */
@@ -1792,6 +1909,7 @@ function criarMetodosCartaoAtividades(deps) {
        checagem de vigência do canal `activity-scope` — porque a ponte do
        tutor captura antes de medir e o `guard()` do publish revalida. */
     capturarEscopoAtividade: escopoAtividade,
+    invalidarEscopoAtividade,
     /* O `publish` da ponte (`activityBridge.publish` fiel): sem o
        `requireScope` do canal do renderer; a entrada passa pelo
        `assertActivityArgsFit` fiel (`previewConflict`). */

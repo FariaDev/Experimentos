@@ -50,7 +50,7 @@ import {criarMetodosProvedores} from './provedores-shim.mjs';
 import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
 import {criarMetodosCartaoAtividades, criarRascunhosPreviaAtividade, montarDocumentoAtividade, normalizarSpecAtividade, sha256HexTexto} from './cartao-atividades-shim.mjs';
-import {criarMetodosPeca, idAtividadeSeguro, mensagemErroPeca} from './peca-shim.mjs';
+import {criarMetodosPeca, erroPecaIdAusente, idAtividadeSeguro, mensagemErroPeca, validarEntradasVerPeca} from './peca-shim.mjs';
 import {criarLeitorPaginasPdf, renderizarPaginaPdf} from './pdfpagina-shim.mjs';
 import {lerPaginaCaderno, descomprimirGzipCaderno} from './caderno-shim.mjs';
 import {criarMedidorDePrevia} from './previsao-shim.mjs';
@@ -786,6 +786,17 @@ let sessaoAtualVar = {
 
 /** Geração do escopo de revisão (B14): avança a cada troca de sessão. */
 let geracaoRevisao = 0;
+/** Geração do escopo de atividade (`live.activityGeneration` fiel,
+    `desk/main.cjs:104`; avança no `stopBridge`, `tutor-bridge-host.cjs:110`). */
+let geracaoAtividade = 1;
+
+/** O `activityHost.invalidate()` fiel (`desk/activity-host.cjs:53,215`):
+    limpa escopo/scopeRef; os pontos de parada da ponte ainda avançam a geração
+    (`desk/main.cjs:450` só invalida; `tutor-bridge-host.cjs:109-110,141`). */
+function invalidarEscopoAtividade(avancarGeracao = true) {
+  if (cartaoB7) cartaoB7.invalidarEscopoAtividade?.();
+  if (avancarGeracao) geracaoAtividade += 1;
+}
 
 /* Loja em memória das falas do aluno (B16): o prompt principal guarda cada
    turno aceito (apoio-shim) e o host de revisão lê daqui, sem rede — o
@@ -1696,7 +1707,9 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
    virada publica a disponibilidade de captura como a fiel fazia. */
 const identidadeAmbitusTransporte = {token: '', porta: 0};
 const ponteAmbitus = criarPonteAmbitus({
-  log: (linha) => registrarReal('ambitus', linha),
+  /* main.cjs:231: a ponte Ambitus grava em `ambitus` no log fiel; o
+     diagnóstico `registrarReal` segue só com SUMMA_NATIVO_DEBUG=1. */
+  log: (linha) => { registrarReal('ambitus', linha); registrarLogFiel('ambitus', 'info', linha); },
   identidade: identidadeAmbitusTransporte,
   lerInkReading: () => estadoEmMemoria.inkReading === true,
   gravarInkReading: async (ligado) => { await aplicarPatchEstado({inkReading: ligado}); },
@@ -4007,29 +4020,27 @@ async function executarPedidoMesa(pedido) {
     };
   }
   if (pedido.kind === 'piece-inspect') {
-    /* `ver_peca` fiel: por id publicado (a peça da loja) ou inline; o roteiro
-       roda duas vezes e devolve passos/avisos/quadros do kit. Sem captura:
-       o executor não tem janela oculta para a folha (limite no RESULTADO). */
+    /* `viewPiece` fiel (`desk/activity-host.cjs:198-214`): `pickPieceViewPayload`
+       valida o pedido; por id lê a peça publicada na loja da conversa
+       (`store.list`/`store.read`) e peça ausente/incompleta é `MISSING` com
+       `invalidValue`; entradas desconhecidas recusam com `BAD_INPUT` contra as
+       declaradas pela peça antes de rodar o roteiro. Sem captura: o executor
+       não tem janela oculta para a folha (limite no RESULTADO). */
     const peca = obterPeca12();
     const montado = peca.montarPayloadVerPeca(plano);
     let definicao = montado.spec?.peca;
     if (!definicao) {
-      /* `ver_peca` por id lê a última versão publicada da loja. */
-      const {items} = await cartao.metodos.activityList();
-      const versoes = (items || []).filter((item) => item.id === montado.pecaId);
-      const ultima = versoes.reduce((maior, item) => (Number(item.version) > Number(maior?.version || 0) ? item : maior), null);
-      if (!ultima) {
-        throw new Error(`Atividade: pecaId recebeu ${JSON.stringify(montado.pecaId)}; esperado id de peça publicada.`);
-      }
       const escopoLeitura = await cartao.capturarEscopoAtividade();
-      const lido = await cartao.metodos.activityRead({id: ultima.id, version: ultima.version, scopeRef: escopoLeitura.scopeRef});
+      const itens = await cartao.lojaAtividades.listar(escopoLeitura.conversationId);
+      const achado = itens.find((/** @type {any} */ item) => item.id === montado.pecaId);
+      if (!achado) throw erroPecaIdAusente(montado.pecaId);
+      const lido = await cartao.lojaAtividades.ler(escopoLeitura.conversationId, achado.id, achado.version);
       definicao = lido?.spec?.peca;
-      if (!definicao) {
-        throw new Error(`Atividade: pecaId recebeu ${JSON.stringify(montado.pecaId)}; esperado id de peça publicada.`);
-      }
+      if (!definicao) throw erroPecaIdAusente(montado.pecaId);
     }
+    validarEntradasVerPeca({peca: definicao}, montado.entradas);
     const inspecao = await inspecionarPecaExecutor12(definicao, montado.entradas);
-    return {viewed: true, ...inspecao};
+    return {viewed: true, ...inspecao, ...(montado.pecaId ? {pecaId: montado.pecaId} : {})};
   }
   if (pedido.kind === 'figure-inspect') {
     /* B.11 fatia 11 (#8): a figura sai pelo markup do chat fiel — a cerca
@@ -4615,6 +4626,7 @@ function obterCartaoB7() {
        fiéis: boot-host.mts:261 e desk-guards-host.cjs:42-44). */
     emNavegacao: () => livreSessoes.navegacaoAtiva(),
     emEncerramento: () => fechamentoEmCurso,
+    geracaoAtividade: () => geracaoAtividade,
     mutacaoAtiva: () => livreSessoes.mutacaoAtiva(),
     esperarMutacao: () => livreSessoes.esperarMutacao(),
     comMutacao: (/** @type {string} */ rotulo, /** @type {any} */ fn) => livreSessoes.comMutacao(rotulo, fn),
@@ -4790,6 +4802,8 @@ async function verificarAtualizacaoCasca() {
 async function descarregarEFechar() {
   if (fechamentoEmCurso) return;
   fechamentoEmCurso = true;
+  /* `before-quit` fiel (`desk/main.cjs:450`): `activityHost.invalidate()`. */
+  invalidarEscopoAtividade(false);
   registrarReal('casca-save-flush', `ouvintes=${ouvintesSaveFlush.length}`);
   const flush = Promise.allSettled(
     ouvintesSaveFlush.map((fn) => Promise.resolve().then(() => fn())),
@@ -5123,6 +5137,9 @@ const deskReal = {
         if (recuperados > 0) registrarReal('livre.recuperarPromocoes', `${recuperados} diário(s)`);
       } catch (erroRecuperacao) {
         registrarChamada('livre.recuperarPromocoes', `falha ao recuperar diários: ${erroRecuperacao}`);
+        /* boot-host.mts:102 → free-boot-recovery.cjs:42: falha da varredura vai ao log fiel. */
+        const mensagemRecuperacao = erroRecuperacao instanceof Error ? erroRecuperacao.message : String(erroRecuperacao);
+        registrarLogFiel('free', 'info', `recuperação de promoções falhou: ${mensagemRecuperacao}`);
       }
       await metodosConfig.carregarConfig();
       if (configCasca?.livre === true || estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE || metodosConfig.configSemMaterias()) {
@@ -5634,6 +5651,9 @@ const deskReal = {
     tutorReal: () => configCasca?.tutorReal === true,
     registrarInvalidadorConnect: (/** @type {() => void} */ fn) => { invalidarConnectTutor = fn; },
     limparEscopoLegado: () => { escopoLegadoVar = null; },
+    /* `stopBridge` fiel derruba connect e escopo de atividade juntos
+       (`tutor-bridge-host.cjs:104-110`): um ponto só, sem duas listas. */
+    aoPararPonte: () => invalidarEscopoAtividade(true),
     modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
     ponteTutorSubida: () => ponteTutorSubida,
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
@@ -5701,6 +5721,11 @@ const deskReal = {
       const resposta = await invoke('casca_chat_pdf_autorizar', {
         dirCasca: configCasca?.dir || '', sessao: sessaoB7(), pdfs,
       });
+      /* boot-host.mts:367 → chat-pdf-host.cjs:154: cada PDF pulado no envio vai
+         ao log fiel em `chat-pdf`, com o motivo já redigido pelo Rust. */
+      for (const ignorado of resposta?.ignorados || []) {
+        registrarLogFiel('chat-pdf', 'info', String(ignorado));
+      }
       registrarReal('chatPdfAutorizar', `${resposta?.pdfs?.length || 0} pdf(s), ${resposta?.ignorados?.length || 0} ignorado(s)`);
       return resposta;
     },

@@ -11,7 +11,7 @@ const MAX_LOG_MSG: usize = 4000;
 const MAX_FIELD_TEXT: usize = 400;
 const MAX_FIELDS: usize = 12;
 
-static TAMANHO_LOG: Mutex<u64> = Mutex::new(u64::MAX);
+pub(crate) static TAMANHO_LOG: Mutex<u64> = Mutex::new(u64::MAX);
 
 /// `SUMMA_NATIVO_DEBUG=1`: a mesma flag que liga `config.debug` e
 /// `window.__SUMMA_DEBUG__` no renderer (`src/main.js:41`). Fonte única do
@@ -209,9 +209,10 @@ fn limpar_campos(campos: &[CampoLog]) -> Vec<(String, serde_json::Value)> {
 }
 
 /// Grava uma linha JSON no `desk.log` com área/nível/campos dados; nunca lança
-/// (como o gravador fiel). O instante é epoch em milissegundos, próximo do
-/// `ts` do formato fiel. Os campos opcionais entram depois de `msg`, na ordem
-/// recebida, com as regras de `logEntryLine` (`log-entry.mjs`).
+/// (como o gravador fiel). O instante é ISO UTC com milissegundos, como o
+/// `now.toISOString()` de `logEntryLine` (`log-entry.mjs:76-81`). Os campos
+/// opcionais entram depois de `msg`, na ordem recebida, com as regras de
+/// `logEntryLine` (`log-entry.mjs`).
 pub fn anexar_entrada_com_campos(
     dir: &str,
     area: &str,
@@ -233,7 +234,10 @@ pub fn anexar_entrada_com_campos(
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0);
     let mut mapa = serde_json::Map::new();
-    mapa.insert("ts".to_string(), serde_json::Value::from(agora_ms));
+    mapa.insert(
+        "ts".to_string(),
+        serde_json::Value::from(crate::copia::texto_iso(agora_ms)),
+    );
     mapa.insert("level".to_string(), serde_json::Value::from(level));
     mapa.insert("area".to_string(), serde_json::Value::from(area));
     mapa.insert("msg".to_string(), serde_json::Value::from(mensagem));
@@ -262,7 +266,7 @@ pub fn anexar_entrada_com_campos(
 }
 
 /// Grava uma linha JSON no `desk.log` com área/nível dados; nunca lança
-/// (como o gravador fiel). O instante é epoch em milissegundos, próximo do
+/// (como o gravador fiel). O instante é ISO UTC com milissegundos, como o
 /// `ts` do formato fiel.
 pub fn anexar_entrada(dir: &str, area: &str, level: &str, mensagem: &str) {
     anexar_entrada_com_campos(dir, area, level, mensagem, &[]);
@@ -354,27 +358,185 @@ pub fn casca_desk_log(
     );
 }
 
-/// O texto legível do log (o `readableLog` fiel): cada linha JSON vira
-/// `ts level area msg`; linha que não é JSON passa como veio.
-pub fn texto_legivel(junta: &str) -> String {
-    let mut linhas: Vec<String> = Vec::new();
-    for linha in junta.lines() {
-        if linha.trim().is_empty() {
-            continue;
+fn numero_js(n: &serde_json::Number) -> String {
+    if let Some(i) = n.as_i64() {
+        return i.to_string();
+    }
+    if let Some(u) = n.as_u64() {
+        return u.to_string();
+    }
+    if let Some(f) = n.as_f64() {
+        if f.is_finite() && f.fract() == 0.0 && f.abs() < 1e21 {
+            return format!("{f:.0}");
         }
-        match serde_json::from_str::<serde_json::Value>(linha) {
-            Ok(valor) => {
-                let ts = valor.get("ts").and_then(|v| v.as_u64()).unwrap_or(0);
-                let level = valor.get("level").and_then(|v| v.as_str()).unwrap_or("info");
-                let area = valor.get("area").and_then(|v| v.as_str()).unwrap_or("");
-                let msg = valor.get("msg").and_then(|v| v.as_str()).unwrap_or("");
-                linhas.push(format!("{ts} {level} {area} {msg}").trim().to_string());
+        return n.to_string();
+    }
+    n.to_string()
+}
+
+/// O `String(valor)` do JS para os tipos que chegam de uma linha JSON.
+fn js_string(valor: Option<&serde_json::Value>) -> String {
+    match valor {
+        None => "undefined".to_string(),
+        Some(serde_json::Value::Null) => "null".to_string(),
+        Some(serde_json::Value::Bool(b)) => b.to_string(),
+        Some(serde_json::Value::Number(n)) => numero_js(n),
+        Some(serde_json::Value::String(s)) => s.clone(),
+        Some(serde_json::Value::Array(itens)) => itens
+            .iter()
+            .map(|item| {
+                if item.is_null() {
+                    String::new()
+                } else {
+                    js_string(Some(item))
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(","),
+        Some(serde_json::Value::Object(_)) => "[object Object]".to_string(),
+    }
+}
+
+fn js_string_ou(valor: Option<&serde_json::Value>, padrao: &str) -> String {
+    match valor {
+        None => padrao.to_string(),
+        Some(v) => js_string(Some(v)),
+    }
+}
+
+/// O `JSON.stringify` compacto do JS para os campos extras.
+fn json_js(valor: &serde_json::Value) -> String {
+    match valor {
+        serde_json::Value::Null => "null".to_string(),
+        serde_json::Value::Bool(b) => b.to_string(),
+        serde_json::Value::Number(n) => numero_js(n),
+        serde_json::Value::String(s) => serde_json::to_string(s).unwrap_or_else(|_| format!("\"{s}\"")),
+        serde_json::Value::Array(itens) => format!(
+            "[{}]",
+            itens.iter().map(json_js).collect::<Vec<_>>().join(",")
+        ),
+        serde_json::Value::Object(mapa) => format!(
+            "{{{}}}",
+            mapa.iter()
+                .map(|(k, v)| format!("{}:{}", serde_json::to_string(k).unwrap_or_default(), json_js(v)))
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
+    }
+}
+
+fn ts_legivel(valor: Option<&serde_json::Value>) -> String {
+    match valor {
+        None | Some(serde_json::Value::Null) => String::new(),
+        Some(serde_json::Value::Bool(false)) => String::new(),
+        Some(serde_json::Value::String(s)) if s.is_empty() => String::new(),
+        Some(serde_json::Value::Number(n)) => {
+            let millis = n
+                .as_u64()
+                .or_else(|| n.as_f64().filter(|f| f.is_finite() && *f >= 0.0).map(|f| f.round() as u64));
+            match millis {
+                Some(ms) => crate::copia::texto_iso(ms),
+                None => numero_js(n),
             }
-            Err(_) => linhas.push(linha.to_string()),
+        }
+        Some(outro) => js_string(Some(outro)),
+    }
+}
+
+fn quando_legivel(ts: &str) -> String {
+    if ts.is_empty() {
+        return "—".to_string();
+    }
+    let mut s = ts.replacen('T', " ", 1);
+    if let Some(sem_z) = s.strip_suffix('Z') {
+        if let Some(pos) = sem_z.rfind('.') {
+            let fracao = &sem_z[pos + 1..];
+            if !fracao.is_empty() && fracao.chars().all(|c| c.is_ascii_digit()) {
+                s = format!("{}Z", &sem_z[..pos]);
+            }
         }
     }
+    s
+}
+
+fn campos_extras<'a>(
+    pares: impl Iterator<Item = (&'a String, &'a serde_json::Value)>,
+) -> Vec<(String, String)> {
+    let mut extras = Vec::new();
+    for (nome, valor) in pares {
+        if matches!(nome.as_str(), "ts" | "level" | "area" | "msg") {
+            continue;
+        }
+        let texto = match valor {
+            serde_json::Value::String(s) => s.clone(),
+            outro => json_js(outro),
+        };
+        extras.push((nome.clone(), texto));
+    }
+    extras
+}
+
+fn linha_legivel(raw: &str) -> String {
+    let (ts, level, area, msg, extras) = match serde_json::from_str::<serde_json::Value>(raw) {
+        Ok(serde_json::Value::Object(mapa)) => {
+            if mapa.contains_key("msg") {
+                let ts = ts_legivel(mapa.get("ts"));
+                let level = js_string(mapa.get("level"));
+                let area = js_string(mapa.get("area"));
+                let msg = js_string(mapa.get("msg"));
+                let extras = campos_extras(mapa.iter());
+                (ts, level, area, msg, extras)
+            } else {
+                let ts = js_string_ou(mapa.get("t"), "");
+                let area = js_string_ou(mapa.get("src"), "-");
+                let msg = js_string_ou(mapa.get("line"), "");
+                let extras = campos_extras(
+                    mapa.iter()
+                        .filter(|(nome, _)| !matches!(nome.as_str(), "t" | "src" | "line")),
+                );
+                (ts, "info".to_string(), area, msg, extras)
+            }
+        }
+        _ => (
+            String::new(),
+            "info".to_string(),
+            "-".to_string(),
+            raw.to_string(),
+            Vec::new(),
+        ),
+    };
+    let quando = quando_legivel(&ts);
+    let cauda = if extras.is_empty() {
+        String::new()
+    } else {
+        format!(
+            " ({})",
+            extras
+                .iter()
+                .map(|(nome, valor)| format!("{nome}={valor}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    };
+    format!("{quando} {} [{area}] {msg}{cauda}", level.to_uppercase())
+}
+
+/// O texto legível do log (o `readableLog` fiel de `log-entry.mjs`): cada
+/// linha vira `data NÍVEL [área] frase (campos)`; aceita o formato antigo
+/// `{t, src, line}`, texto solto e o `ts` numérico que o porte já gravou
+/// (convertido para data ISO). Texto vazio devolve `""`; quem grava o
+/// arquivo troca por `(log vazio)\n` como `writeReadableLog` (`desk-log.cjs:69`).
+pub fn texto_legivel(junta: &str) -> String {
+    let mut linhas: Vec<String> = Vec::new();
+    for linha in junta.split('\n') {
+        let raw = linha.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
+        if raw.is_empty() {
+            continue;
+        }
+        linhas.push(linha_legivel(raw));
+    }
     if linhas.is_empty() {
-        "(log vazio)\n".to_string()
+        String::new()
     } else {
         format!("{}\n", linhas.join("\n"))
     }
@@ -385,6 +547,15 @@ pub fn texto_legivel(junta: &str) -> String {
 pub struct ResultadoLog {
     pub ok: bool,
     pub caminho: String,
+}
+
+fn conteudo_legivel(junta: &str) -> String {
+    let texto = texto_legivel(junta);
+    if texto.is_empty() {
+        "(log vazio)\n".to_string()
+    } else {
+        texto
+    }
 }
 
 /// O `open-log` fiel: junta `desk.log.1` + `desk.log` na versão legível ao
@@ -398,7 +569,7 @@ pub fn casca_abrir_log(dir_casca: String) -> Result<ResultadoLog, String> {
         ler_se_existe(&caminho_log(&dir_casca))
     );
     let legivel = format!("{dir_casca}/desk-legivel.log");
-    std::fs::write(&legivel, texto_legivel(&junta))
+    std::fs::write(&legivel, conteudo_legivel(&junta))
         .map_err(|e| format!("casca_abrir_log: recebido log em {dir_casca:?}; esperado escrita em {legivel:?}: {e}"))?;
     if std::env::var("SUMMA_NATIVO_CASCA_LOG_SEM_ABRIR").as_deref() == Ok("1") {
         diag!("[casca-log] legivel gravado sem abrir caminho={legivel}");
@@ -439,12 +610,66 @@ mod testes_desklog {
     use super::*;
 
     #[test]
-    fn json_vira_linha_legivel_e_torto_passa() {
-        let junta = "{\"ts\":7,\"level\":\"warn\",\"area\":\"casca\",\"msg\":\"oi\"}\nlinha solta\n";
-        let texto = texto_legivel(junta);
-        assert!(texto.contains("7 warn casca oi"), "texto: {texto}");
-        assert!(texto.contains("linha solta"));
-        assert_eq!(texto_legivel(""), "(log vazio)\n");
+    fn texto_legivel_segue_parse_e_readable_do_log_entry() {
+        let junta = concat!(
+            "{\"ts\":\"2026-10-19T14:03:22.120Z\",\"level\":\"error\",\"area\":\"pi\",\"msg\":\"caiu\",\"code\":7,\"file\":\"a.pdf\"}\n",
+            "{\"t\":\"2026-01-01T00:00:00.000Z\",\"src\":\"update\",\"line\":\"ok\"}\n",
+            "linha antiga sem JSON\n",
+            "{\"ts\":\"2026-01-01T00:00:00.000Z\",\"level\":\"warn\",\"area\":\"x\",\"msg\":\"m\",\"ok\":false,\"nulo\":null,\"texto\":\"oi\"}\n",
+            "   \n"
+        );
+        assert_eq!(
+            texto_legivel(junta),
+            "2026-10-19 14:03:22Z ERROR [pi] caiu (code=7, file=a.pdf)\n\
+             2026-01-01 00:00:00Z INFO [update] ok\n\
+             — INFO [-] linha antiga sem JSON\n\
+             2026-01-01 00:00:00Z WARN [x] m (ok=false, nulo=null, texto=oi)\n"
+        );
+    }
+
+    #[test]
+    fn texto_legivel_aceita_ts_numerico_ja_gravado_como_data() {
+        let junta = "{\"ts\":7,\"level\":\"warn\",\"area\":\"casca\",\"msg\":\"oi\"}\n\
+                     {\"ts\":1797118798617,\"level\":\"info\",\"area\":\"x\",\"msg\":\"antigo\"}\n";
+        assert_eq!(
+            texto_legivel(junta),
+            "1970-01-01 00:00:00Z WARN [casca] oi\n\
+             2026-12-12 23:39:58Z INFO [x] antigo\n"
+        );
+    }
+
+    #[test]
+    fn log_vazio_igual_a_153_e_arquivo_legivel_usa_log_vazio() {
+        assert_eq!(texto_legivel(""), "");
+        assert_eq!(texto_legivel("\n  \n"), "");
+        assert_eq!(conteudo_legivel(""), "(log vazio)\n");
+        assert_eq!(conteudo_legivel("linha solta\n"), "— INFO [-] linha solta\n");
+    }
+
+    #[test]
+    fn anexar_grava_ts_iso_utc_com_milissegundos() {
+        let dir = dir_do_teste("ts-iso");
+        anexar_entrada(&dir, "casca", "info", "hora iso");
+        let lido = ler_se_existe(&caminho_log(&dir));
+        let _ = std::fs::remove_dir_all(&dir);
+        let linha: serde_json::Value =
+            serde_json::from_str(lido.lines().next().expect("linha JSON")).expect("JSON válido");
+        let ts = linha["ts"].as_str().expect("ts é string ISO, não número");
+        let bytes = ts.as_bytes();
+        assert_eq!(bytes.len(), 24, "ts ISO: {ts}");
+        assert_eq!(&ts[4..5], "-");
+        assert_eq!(&ts[7..8], "-");
+        assert_eq!(&ts[10..11], "T");
+        assert_eq!(&ts[13..14], ":");
+        assert_eq!(&ts[16..17], ":");
+        assert_eq!(&ts[19..20], ".");
+        assert_eq!(&ts[23..24], "Z");
+        for (i, b) in bytes.iter().enumerate() {
+            if matches!(i, 4 | 7 | 10 | 13 | 16 | 19 | 23) {
+                continue;
+            }
+            assert!(b.is_ascii_digit(), "dígito em {i} de {ts}");
+        }
     }
 
     #[test]

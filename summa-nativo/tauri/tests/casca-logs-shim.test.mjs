@@ -212,3 +212,104 @@ test('logs 1.5.3 shim: falha do backup automático grava backup/info com a mensa
     intervalos.restaurar();
   }
 });
+
+test('logs 1.5.3 boot: falha na recuperação de promoções grava free/info (free-boot-recovery.cjs:42)', async () => {
+  const casca = await subirCasca({
+    sufixo: 'recuperacao-falha',
+    estadoInicial: estadoCurso(),
+    extras: {
+      casca_livre_diarios_listar: () => { throw new Error('leitura falhou'); },
+    },
+  });
+  await casca.desk.init();
+  assert.deepEqual(casca.logs.filter((linha) => linha.area === 'free'), [
+    {area: 'free', level: 'info', msg: 'recuperação de promoções falhou: leitura falhou'},
+  ]);
+});
+
+test('logs 1.5.3 shim: boot sem diários abertos não grava linha free de recuperação', async () => {
+  const casca = await subirCasca({
+    sufixo: 'recuperacao-ok',
+    estadoInicial: estadoCurso(),
+    extras: {casca_livre_diarios_listar: () => []},
+  });
+  await casca.desk.init();
+  assert.deepEqual(casca.logs.filter((linha) => linha.area === 'free'), []);
+});
+
+test('logs 1.5.3 ambitus: a ponte grava ambitus/info no desk.log (main.cjs:231)', async () => {
+  /** @type {Map<string, (evento: any) => void>} */
+  const ouvintes = new Map();
+  const anterior = globalThis.__TAURI__;
+  globalThis.__TAURI__ = {
+    event: {
+      listen: async (/** @type {string} */ canal, /** @type {(evento: any) => void} */ fn) => {
+        ouvintes.set(canal, fn);
+        return () => {};
+      },
+    },
+  };
+  try {
+    const casca = await subirCasca({
+      sufixo: 'ambitus-log',
+      estadoInicial: estadoCurso(),
+      extras: {
+        casca_ambitus_identidade: () => ({token: 'token-sintetico', port: 43210}),
+        casca_ambitus_responder: () => undefined,
+      },
+    });
+    await pausa(20);
+    const ouvinte = ouvintes.get('casca-ambitus-request');
+    assert.ok(ouvinte, 'o ouvinte do transporte Ambitus foi registrado');
+    ouvinte({payload: {id: 'pedido-1', metodo: 'GET', caminho: '/pedido-pagina', host: '127.0.0.1:1', token: 'errado'}});
+    await pausa(20);
+    assert.ok(
+      casca.logs.some((linha) => linha.area === 'ambitus' && linha.level === 'info' && linha.msg === 'ambitus: recusado (Host ou token)'),
+      `log fiel da ponte Ambitus: ${JSON.stringify(casca.logs)}`,
+    );
+  } finally {
+    if (anterior === undefined) delete globalThis.__TAURI__;
+    else globalThis.__TAURI__ = anterior;
+  }
+});
+
+test('logs 1.5.3 chat-pdf: PDF pulado no envio grava chat-pdf/info com o motivo (boot-host.mts:367)', async () => {
+  const estadoInicial = estadoCurso();
+  const config = {dir: '/sintetico', platform: 'darwin', estadoJson: JSON.stringify(estadoInicial), medir: false, pdf: null,
+    livre: false, tutorFake: true, tutorReal: false, tutorBinario: 'opencode-fake', capturarDisponivel: false, systemLocale: 'pt-BR'};
+  const conversas = new Map();
+  const casca = await subirCasca({
+    sufixo: 'chatpdf-log',
+    estadoInicial,
+    extras: {
+      casca_config: () => config,
+      casca_tutor_subir: () => 'http://127.0.0.1:9',
+      casca_tutor_pasta_conversa: (args) => `/sintetico/runtime/opencode-workspaces/${args.id}`,
+      casca_mesa_registro: () => ({cwd: '/sintetico', command: ['mesa'], environment: {}}),
+      casca_conversa_ler: (args) => conversas.get(String(args.nome || '')) ?? null,
+      casca_conversa_gravar: (args) => {
+        conversas.set(String(args.nome || ''), String(args.texto || ''));
+        return `/sintetico/conversations/${String(args.nome || '')}`;
+      },
+      casca_tutor_http: (args) => {
+        const rota = String(args.rota || '');
+        if (args.metodo === 'GET' && rota === '/api/model') return {status: 200, payload: {data: [{id: 'm1', providerID: 'opencode', name: 'M1', capabilities: {input: ['text']}, variants: [], cost: [{input: 1, output: 1}]}]}};
+        if (args.metodo === 'GET' && rota.includes('/mcp')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};
+        if (args.metodo === 'GET' && rota.includes('/message')) return {status: 200, payload: {data: []}};
+        if (args.metodo === 'POST' && rota.endsWith('/prompt')) return {status: 200, payload: {data: {id: 'msg_1', type: 'user'}}};
+        if (args.metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: 'ses_1'}}};
+        return {status: 200, payload: {data: []}};
+      },
+      casca_chat_pdf_autorizar: () => ({
+        pdfs: [],
+        ignorados: ['Não foi possível ler Sumido.pdf (ENOENT).'],
+      }),
+    },
+  });
+  await casca.desk.init();
+  const resposta = await casca.desk.prompt({text: 'leia', pdfs: [{name: 'Sumido.pdf', path: '/tmp/Sumido.pdf', pages: 2}]});
+  assert.ok(resposta && typeof resposta === 'object');
+  assert.deepEqual(casca.logs.filter((linha) => linha.area === 'chat-pdf'), [
+    {area: 'chat-pdf', level: 'info', msg: 'Não foi possível ler Sumido.pdf (ENOENT).'},
+  ]);
+});

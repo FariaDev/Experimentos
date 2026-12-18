@@ -19,7 +19,7 @@ import {palco} from './src/quadro/kit-roteiro/palco.mjs';
 import {pergunta} from './src/quadro/kit-roteiro/pergunta.mjs';
 import {transporte} from './src/quadro/kit-roteiro/transporte.mjs';
 import {QUADRO_CORE_TEXTO, CSS_ROTEIRO, TEXTOS_ROTEIRO_PT, TEXTOS_ROTEIRO_EN} from './peca-lib-gerada.mjs';
-import {sha256HexTexto} from './cartao-atividades-shim.mjs';
+import {sha256HexTexto, normalizarSpecAtividade} from './cartao-atividades-shim.mjs';
 import {descreverRecebido} from './figura-shim.mjs';
 
 const MAX_TITULO_PECA = 160;
@@ -140,32 +140,42 @@ export function normalizarPeca(bruto, idioma = 'pt-BR') {
 /** Id seguro de atividade (`isSafeId` fiel). */
 export const idAtividadeSeguro = (v) => typeof v === 'string' && /^act-[a-z0-9][a-z0-9-]{2,63}$/.test(v);
 
-/** Spec canônica mínima do pick fiel para o paramsHash (`canonicalSpec`). */
-function specCanonicoPeca(titulo, alternativa, peca) {
-  return JSON.stringify({
-    title: titulo, objective: titulo, alternativeMarkdown: alternativa,
-    html: '', css: '', js: '', katex: false, peca,
-  });
+/** Erro `MISSING` do `viewPiece` por `pecaId` (`desk/activity-host.cjs:204,206`). */
+export function erroPecaIdAusente(pecaId) {
+  return erroAtividadePeca('MISSING', valorInvalidoPeca('pecaId', pecaId, 'peça do Quadro nesta conversa'));
+}
+
+/** Recusa entradas não declaradas pela peça (`viewPiece`, `desk/activity-host.cjs:209-211`). */
+export function validarEntradasVerPeca(spec, entradas) {
+  const declaradas = spec?.peca?.entradas && typeof spec.peca.entradas === 'object' ? spec.peca.entradas : {};
+  const desconhecidas = Object.keys(entradas || {}).filter((chave) => !Object.hasOwn(declaradas, chave));
+  if (desconhecidas.length) {
+    throw erroAtividadePeca('BAD_INPUT', valorInvalidoPeca(
+      'entradas', desconhecidas[0], Object.keys(declaradas).join(' | ') || 'sem entradas',
+    ));
+  }
 }
 
 /**
- * Porta de `pickPiecePayload` (activity-piece.cjs).
+ * Porta de `pickPiecePayload` (`activity-piece.cjs:16-26`): o spec sai de
+ * `normalizeSpec` (`normalizarSpecAtividade`): title/objective com trim,
+ * ordem title→objective→alternativeMarkdown→peca e teto total de 64 KiB.
  * @param {any} bruto @returns {{spec: any, toolCallId: string, callRef: string, paramsHash: string, activityId: string}}
  */
 export function montarPayloadPeca(bruto, idioma = 'pt-BR') {
-  const activityId = typeof bruto?.pecaId === 'string' ? bruto.pecaId : (bruto?.pecaId ?? '');
+  const activityId = bruto?.pecaId ?? '';
   if (activityId !== '' && !idAtividadeSeguro(activityId)) {
     throw erroAtividadePeca('BAD_INPUT', valorInvalidoPeca('pecaId', activityId, 'act-[a-z0-9-]{3,64}'));
   }
-  const peca = normalizarPeca(bruto, idioma);
-  const spec = {
-    title: peca.titulo, objective: peca.titulo,
-    alternativeMarkdown: textoPeca(bruto?.alternativeMarkdown, 'alternativeMarkdown', 8000, {idioma}),
-    html: '', css: '', js: '', katex: false, peca,
-  };
+  const spec = normalizarSpecAtividade({
+    title: bruto?.titulo,
+    objective: bruto?.titulo,
+    alternativeMarkdown: bruto?.alternativeMarkdown,
+    peca: bruto,
+  }, idioma);
   const toolCallId = typeof bruto?.toolCallId === 'string' ? bruto.toolCallId.slice(0, 160) : '';
   const callRef = typeof bruto?.callRef === 'string' ? bruto.callRef.slice(0, 80) : '';
-  const paramsHash = 'sha256:' + sha256HexTexto(`peca\n${specCanonicoPeca(spec.title, spec.alternativeMarkdown, peca)}\n${activityId}`);
+  const paramsHash = 'sha256:' + sha256HexTexto(`peca\n${JSON.stringify(spec)}\n${activityId}`);
   return {spec, toolCallId, callRef, paramsHash, activityId: String(activityId)};
 }
 
@@ -198,11 +208,17 @@ export function montarPayloadVerPeca(bruto, idioma = 'pt-BR') {
     }
   }
   if (inlineSource) {
-    const peca = normalizarPeca(inlineSource, idioma);
-    const alternativa = textoPeca(inlineSource.alternativeMarkdown || inlineSource.titulo || 'Peça', 'alternativeMarkdown', 8000, {idioma});
+    /* `pickPieceViewPayload` fiel (`activity-piece.cjs:53-55`): o spec inline
+       passa por `normalizeSpec` (ordem dos campos, trim de title/objective e
+       teto total de 64 KiB). */
+    const spec = normalizarSpecAtividade({
+      title: inlineSource.titulo,
+      objective: inlineSource.titulo,
+      alternativeMarkdown: inlineSource.alternativeMarkdown || inlineSource.titulo || 'Peça',
+      peca: inlineSource,
+    }, idioma);
     return {
-      pecaId: '', entradas,
-      spec: {title: peca.titulo, objective: peca.titulo, alternativeMarkdown: alternativa, html: '', css: '', js: '', katex: false, peca},
+      pecaId: '', entradas, spec,
       theme: bruto.tema ?? bruto.theme, width: bruto.largura ?? bruto.width,
     };
   }
