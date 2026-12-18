@@ -4710,9 +4710,6 @@ function obterCartaoB7() {
     sessaoAtual: () => (escopoLegadoVar
       ? {sessionId: escopoLegadoVar.token, conversationId: escopoLegadoVar.token}
       : {sessionId: sessaoB7(), conversationId: sessaoB7()}),
-    lerAtividadesLegadas: () => (leitorLegado
-      ? leitorLegado.listarAtividades()
-      : Promise.resolve({items: [], states: {}})),
     cursoAtual: () => {
       const curso = cursoAtualB7();
       return {id: curso.id, name: curso.name, pastaCurso: curso.pastaCurso};
