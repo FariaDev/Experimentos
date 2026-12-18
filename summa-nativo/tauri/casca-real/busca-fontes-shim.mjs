@@ -15,20 +15,24 @@ export function criarBuscaFontes(opts) {
   const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v), text = (v, max = 4096) => (typeof v === 'string' ? v.slice(0, max) : '');
   const whole = (v) => { const n = Number(v); return Number.isFinite(n) ? Math.trunc(n) : 0; }, clip = (v) => String(v ?? '').slice(0, MAX_DOC_CHARS);
   /* caminhos e hashes: mesmas chaves opacas da 1.5.3 (keyOf/materialKey/reviewKey) */
-  const dirCasca = () => String(typeof deps.dirCasca === 'function' ? deps.dirCasca() : '').replace(/\\/g, '/').replace(/\/+$/, '');
+  const rawDir = () => String(typeof deps.dirCasca === 'function' ? deps.dirCasca() : '');
+  const sep = () => { const r = rawDir(); return r.includes('\\') && !r.includes('/') ? '\\' : '/'; };
   function resolver(raw) {
-    const cru = String(raw || '').replace(/\\/g, '/'), drive = /^[A-Za-z]:/.test(cru) ? cru.slice(0, 2) : '', abs = !drive && cru.startsWith('/'), partes = [];
-    for (const seg of (drive ? cru.slice(2) : cru).split('/')) {
+    const cru = String(raw || '').replace(/\\/g, '/'); let drive = '', resto = cru;
+    if (/^[A-Za-z]:/.test(cru)) { drive = cru.slice(0, 2); resto = cru.slice(2); if (!resto.startsWith('/')) resto = '/' + resto; }
+    const abs = !!drive || cru.startsWith('/'), partes = [];
+    for (const seg of resto.split('/')) {
       if (!seg || seg === '.') continue;
-      if (seg === '..') { if (partes.length && partes[partes.length - 1] !== '..') partes.pop(); else if (!abs && !drive) partes.push('..'); continue; }
+      if (seg === '..') { if (partes.length && partes[partes.length - 1] !== '..') partes.pop(); else if (!abs) partes.push('..'); continue; }
       partes.push(seg);
     }
-    return (drive || '') + (abs ? '/' : '') + partes.join('/');
+    const s = sep(); return drive ? drive + s + partes.join(s) : (abs ? s : '') + partes.join(s);
   }
-  const absPath = (file) => { const cru = String(file || '').replace(/\\/g, '/'); return cru.startsWith('/') || /^[A-Za-z]:/.test(cru) ? resolver(cru) : resolver(`${dirCasca()}/${cru}`); };
-  const joinPath = (...partes) => resolver(partes.map((p) => String(p || '').replace(/\\/g, '/')).join('/'));
+  const dirCasca = () => resolver(rawDir());
+  const absPath = (file) => { const cru = String(file || ''); return cru.startsWith('/') || /^[A-Za-z]:[\\/]/.test(cru) ? resolver(cru) : resolver(`${rawDir().replace(/[\\/]+$/, '')}/${cru}`); };
+  const joinPath = (...partes) => resolver(partes.map((p) => String(p || '')).join('/'));
   const basename = (file) => String(file || '').replace(/\\/g, '/').split('/').pop() || '';
-  function relPath(base, file) { const b = resolver(base).split('/').filter(Boolean), f = resolver(file).split('/').filter(Boolean); let i = 0; while (i < b.length && i < f.length && b[i] === f[i]) i++; return [...b.slice(i).map(() => '..'), ...f.slice(i)].join('/'); }
+  function relPath(base, file) { const s = sep(), div = (v) => resolver(v).split(/[\\/]/).filter(Boolean), b = div(base), f = div(file); let i = 0; while (i < b.length && i < f.length && b[i] === f[i]) i++; return [...b.slice(i).map(() => '..'), ...f.slice(i)].join(s); }
   const keyOf = (file) => sha1Hex(resolver(file)).slice(0, 20);
   const materialKey = (courseId, name) => sha1Hex(`${courseId}\u0000${name}`).slice(0, 20);
   const reviewKey = (courseId, question, file, page) => sha1Hex(`${courseId}\u0000${question}\u0000${file}\u0000${page}`).slice(0, 20);
@@ -85,13 +89,13 @@ export function criarBuscaFontes(opts) {
       if (!Array.isArray(parts) || parts.length !== 2 || typeof parts[0] !== 'string' || typeof parts[1] !== 'string') continue;
       const title = text(value?.title, MAX_TITLE), topic = text(value?.topic, 80), favorite = value?.favorite === true; if (!title && !topic && !favorite) continue;
       const label = {id: `chat-${(await sha256Hex(key)).slice(0, 32)}`, rel: parts[1], title, topic, favorite};
-      byKey.set(`${parts[0]}\u0000${parts[1]}`, label); byRel.set(parts[1], byRel.has(parts[1]) ? null : label);
+      byKey.set(`${parts[0]}\u0000${parts[1]}`, label); if (parts[1].startsWith('/') || /^[A-Za-z]:[\\/]/.test(parts[1])) byKey.set(`${parts[0]}\u0000${resolver(parts[1])}`, label); byRel.set(parts[1], byRel.has(parts[1]) ? null : label);
     }
     return {byKey, byRel};
   }
   function labelFor(store, file, courseId) {
-    if (!store || !file) return null; const rel = relPath(dirCasca(), file); if (!rel || rel.startsWith('..') || rel.startsWith('/')) return null;
-    return store.byKey.get(`${courseId || ''}\u0000${rel}`) || store.byRel.get(rel) || null;
+    if (!store || !file) return null; const rel = relPath(dirCasca(), file); if (!rel || rel.startsWith('..') || rel.startsWith('/') || /^[A-Za-z]:/.test(rel)) return null;
+    return store.byKey.get(`${courseId || ''}\u0000${rel}`) || store.byKey.get(`${courseId || ''}\u0000${resolver(file)}`) || store.byKey.get(`${courseId || ''}\u0000${file}`) || store.byRel.get(rel) || null;
   }
   const chatFields = (chat) => ({chatId: chat && CHAT_ID_RE.test(String(chat.id || '')) ? chat.id : '', topic: chat ? text(chat.topic, 80) : '', favorite: chat?.favorite === true});
   /* extração por fonte (search-extract.cjs) */
@@ -136,7 +140,7 @@ export function criarBuscaFontes(opts) {
       }
       case 'sidechat': {
         if (candidate.messages) { const {docs, partial} = docsFromMessages(candidate.messages, candidate.when); return {title: candidate.title || firstUserTitle(docs), docs, partial}; }
-        const raw = candidate.fallbackFile ? await lerLegado(relPath(dirCasca(), candidate.fallbackFile)) : null, r = extractPiText(raw, candidate);
+        const raw = candidate.fallbackFile ? await lerLegado(relPath(dirCasca(), candidate.fallbackFile).split(/[\\/]/).join('/')) : null, r = extractPiText(raw, candidate);
         return {title: candidate.title || firstUserTitle(r.docs), docs: r.docs, partial: r.partial};
       }
       case 'review': {
@@ -272,7 +276,7 @@ export function criarBuscaFontes(opts) {
     /* 6. matérias: nome da matéria, materiais da biblioteca do curso e PDFs */
     for (const course of courses) {
       const pdfs = (await lerBiblioteca(course)).filter((p) => plain(p) && p.name && p.path);
-      candidates.push({file: `course:${course.id}`, kind: 'material', source: 'materia', scope: 'course', courseId: course.id, courseName: course.name, title: course.name, when: 0, names: pdfs.map((pdf) => ({name: text(pdf.name, 200), path: text(pdf.path, 4096), relativePath: relPath(course.path, pdf.path)})).filter((p) => p.name && p.path)});
+      candidates.push({file: `course:${course.id}`, kind: 'material', source: 'materia', scope: 'course', courseId: course.id, courseName: course.name, title: course.name, when: 0, names: pdfs.map((pdf) => ({name: text(pdf.name, 200), path: text(pdf.path, 4096), relativePath: relPath(course.path, pdf.path).split(/[\\/]/).join('/')})).filter((p) => p.name && p.path)});
       for (const pdf of pdfs) candidates.push({file: resolver(String(pdf.path)), kind: 'pdf', source: 'pdf', scope: 'course', courseId: course.id, courseName: course.name, title: text(pdf.name, MAX_TITLE), when: 0, materialName: text(pdf.name, 200)});
     }
     /* 7. fontes próprias do porte (a 1.5.3 não busca): livro semeado e notas do curso */

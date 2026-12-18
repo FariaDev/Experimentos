@@ -104,8 +104,8 @@ export function montarFixtureBusca() {
   fs.writeFileSync(path.join(runtime, 'sidechats', `${SIDECHAT_ID}.json`), JSON.stringify(lateral));
 
   escreverJson(path.join(runtime, 'chat-library.json'), {version: 1, items: {
-    [JSON.stringify(['calculo', `conversations/${convA}`])]: {title: 'Integração por partes', topic: 'Cálculo integral', favorite: true},
-    [JSON.stringify(['fisica', `conversations/${convB}`])]: {title: 'Leis de Newton', topic: 'Dinâmica', favorite: false},
+    [JSON.stringify(['calculo', path.join('conversations', convA)])]: {title: 'Integração por partes', topic: 'Cálculo integral', favorite: true},
+    [JSON.stringify(['fisica', path.join('conversations', convB)])]: {title: 'Leis de Newton', topic: 'Dinâmica', favorite: false},
   }});
   escreverJson(path.join(runtime, 'review.json'), {
     calculo: [{question: 'Questão de limite no infinito', attempt: 'dividi por x', difficulty: 'travei na fatoração', ref: {name: 'Limites e derivadas.pdf', page: 2, path: calcPdf}}],
@@ -145,7 +145,12 @@ export function montarFixtureBusca() {
     },
     pdfs: [], pdfRotations: {}, study: {title: '', xopp: ''}, referenceVisible: true, chatWidth: 390, calcHeight: 220, pdfSplit: 0.5, ggbBase64: '', quadro: {},
   };
-  return {root, runtime, courses, calcPdf, calcLista, calcRuim, fisicaPdf, conversas, laterais, sessaoA, sessaoB, freeId, freePdf, materialLivre, workspace, freeState, config, estadoInicial, limpar: () => fs.rmSync(root, {recursive: true, force: true})};
+  const pdfjsAssets = path.join(root, 'pdfjs-test-assets');
+  fs.mkdirSync(path.join(pdfjsAssets, 'pdfjs-dist', 'build'), {recursive: true});
+  fs.mkdirSync(path.join(pdfjsAssets, 'pdfjs-worker'), {recursive: true});
+  fs.copyFileSync(path.join(RAIZ_TAURI, 'node_modules', 'pdfjs-dist', 'build', 'pdf.mjs'), path.join(pdfjsAssets, 'pdfjs-dist', 'build', 'pdf.mjs'));
+  fs.copyFileSync(path.join(RAIZ_TAURI, 'node_modules', 'pdfjs-dist', 'build', 'pdf.worker.mjs'), path.join(pdfjsAssets, 'pdfjs-worker', 'pdf.worker.mjs'));
+  return {root, runtime, courses, calcPdf, calcLista, calcRuim, fisicaPdf, conversas, laterais, sessaoA, sessaoB, freeId, freePdf, materialLivre, workspace, freeState, config, estadoInicial, pdfjsAssets, limpar: () => fs.rmSync(root, {recursive: true, force: true})};
 }
 
 function listarRecursivo(base, filtro, prefixo = '') {
@@ -171,7 +176,7 @@ export async function subirCascaBusca(fx, sufixo, {tutorFake = false} = {}) {
   globalThis.location = /** @type {any} */ (new URL('http://tauri.localhost/?lang=pt-BR'));
   globalThis.__TAURI__ = {event: {listen: async (/** @type {string} */ canal, /** @type {(carga: any) => void} */ fn) => { eventos.set(canal, fn); }}};
   const doc = {
-    baseURI: pathToFileURL(path.join(RAIZ_TAURI, 'public') + '/').href,
+    baseURI: pathToFileURL(fx.pdfjsAssets + path.sep).href,
     title: '', head: null, body: null,
     querySelector: () => null, querySelectorAll: () => [], getElementById: () => null,
     createElement: () => ({style: {}}), addEventListener: () => {},
