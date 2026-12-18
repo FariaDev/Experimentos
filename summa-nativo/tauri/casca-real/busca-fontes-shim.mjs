@@ -167,6 +167,16 @@ export function criarBuscaFontes(opts) {
         }
         return {title: candidate.title || '', docs, partial};
       }
+      case 'free': {
+        const record = candidate.record || {}, docs = [], title = text(record.title, MAX_TITLE), draftRaw = typeof record.draft === 'string' ? record.draft : '', draft = text(draftRaw, 20000); let partial = draftRaw.length > 20000;
+        if (title || draft) docs.push({i: 0, role: '', text: clip([title, draft].filter(Boolean).join('\n')), title: clip(title), when: candidate.when});
+        for (const material of Array.isArray(record.materials) ? record.materials : []) {
+          const name = text(material?.name, 200); if (!name) continue;
+          if (docs.length >= MAX_DOCS) { partial = true; break; }
+          docs.push({i: docs.length, role: '', text: clip(name), title: clip(name), when: candidate.when, materialName: name});
+        }
+        return {title: candidate.chat?.title || candidate.title || text(record?.title, MAX_TITLE), docs, partial, ...chatFields(candidate.chat)};
+      }
       case 'book': {
         const id = sha1Hex(`${candidate.bookRef?.livroId || ''}\u0000${candidate.bookPage}\u0000${candidate.bookText.slice(0, 120)}`).slice(0, 32), title = candidate.title || basename(candidate.bookRef?.name || '');
         return {title, docs: [{i: 0, role: '', text: clip(candidate.bookText), title: clip(title), page: candidate.bookPage, when: 0, materialName: title, materialPath: 'livro', bookId: id, bookRef: candidate.bookRef}]};
@@ -190,6 +200,10 @@ export function criarBuscaFontes(opts) {
       seen.add(id); let dir = text(one.path, 4096); if (!dir && id !== FREE) dir = joinPath(dirCasca(), 'learning/Courses', id); out.push({id, name, path: dir});
     }
     return out;
+  }
+  async function lerRegistrosLivres() {
+    const fn = typeof deps.lerRegistrosLivres === 'function' ? deps.lerRegistrosLivres : deps.abrirDestino?.registrosLivres; if (typeof fn !== 'function') return [];
+    try { const r = await fn(); return Array.isArray(r) ? r : []; } catch { return []; }
   }
   async function registrosLaterais() { if (typeof deps.lerLaterais !== 'function') return []; try { const r = await deps.lerLaterais(); return Array.isArray(r) ? r : Object.values(r || {}); } catch { return []; } }
   async function gather(courses) {
@@ -223,6 +237,12 @@ export function criarBuscaFontes(opts) {
       const texto = await lerEstudo(nome); if (texto === null) continue;
       let store = null; try { store = JSON.parse(texto); if (!plain(store)) store = null; } catch { store = null; }
       candidates.push({file: joinPath(dirCasca(), arquivo), kind, source, scope: 'runtime', courseId: '', title: '', when: 0, virtual: true, store, sigExtra: sha1Hex(texto)});
+    }
+    /* 5. sessões Livre (registro, título e materiais) e PDFs da Livre */
+    const livres = (await lerRegistrosLivres()).filter((r) => plain(r) && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(String(r.id || '')));
+    for (const record of livres) {
+      const m = Array.isArray(record.materials) ? record.materials : [];
+      candidates.push({file: joinPath(dirCasca(), 'free', record.id, 'workspace.json'), kind: 'free', source: 'livre', scope: 'free', courseId: FREE, chat: record.nativePath ? labelFor(labels, absPath(record.nativePath), FREE) : null, title: text(record.title, MAX_TITLE), when: Date.parse(record.updatedAt) || 0, sessionId: record.id, materials: m.map((mat) => ({name: text(mat?.name, 200), path: text(mat?.path, 4096)})).filter((mat) => mat.name && mat.path), record: {...record, materials: m}, virtual: true, sigExtra: sha1Hex(JSON.stringify([record.title, record.draft, m.map((mat) => text(mat?.name, 200))]))});
     }
     /* 7. fontes próprias do porte (a 1.5.3 não busca): livro semeado e notas do curso */
     if (typeof deps.lerIndiceLivroTexto === 'function') {
