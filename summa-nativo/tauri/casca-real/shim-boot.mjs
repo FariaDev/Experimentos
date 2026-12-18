@@ -13,7 +13,8 @@ import {invoke} from '@tauri-apps/api/core';
 import {CSS_LINE_HEIGHT_NORMAL} from './line-height-normal-gerado.mjs';
 import {TEXTO_OPENCODE_AUSENTE, abrirConversaNoServe, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, pastaDaConversa, proximoPassoRolagem, registrarMarcaDeTurno} from './apoio-shim.mjs';
 import {criarTurnoPrincipal} from './turno-principal.mjs';
-import {gravarConversaNativa, lerConversaNativa} from './loja-conversa.mjs';
+import {atualizarConversaNaVez, gravarConversaNativa, lerConversaNativa} from './loja-conversa.mjs';
+import {naFilaDaConversa} from './fila-conversa.mjs';
 import {admitirSessaoDaResposta, mensagemFalhaMcp, registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
 import {caminhoDoDescritorConversa, criarLojaDeSessoes, ehCaminhoDeConversaNativa, nomeDoCaminhoConversa, rotuloDaSessao, sessaoPublica, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
 import {uuidDeterministicoDe} from './loja-tutor.mjs';
@@ -5817,46 +5818,49 @@ async function adotarConversaLegadaOpencode(token, dados) {
     || uuidDoCaminhoConversa(rel)
     || uuidDeterministicoDe(token);
   const caminho = caminhoDoDescritorConversa(String(configCasca?.dir || ''), uuid, 'opencode');
-  let registro = await sessoes.lerRegistro(caminho);
-  if (!registro) {
-    let texto = null;
-    try { texto = await invoke('casca_legado_ler', {relativo: `conversations/${base}`}); } catch { texto = null; }
-    if (typeof texto !== 'string' || !texto) throw Error(`Descritor legado ilegível: ${token}`);
-    let descritor = null;
-    try { descritor = JSON.parse(texto); } catch { throw Error(`Descritor legado inválido: ${token}`); }
-    try { await gravarConversaNativa(invoke, descritor); }
-    catch (erro) { registrarChamada('retomadaLegada', `cópia do descritor legado falhou: ${erro}`); throw erro; }
-    registro = await sessoes.lerRegistro(caminho);
-  }
-  if (!registro) throw Error(`Descritor legado ilegível: ${token}`);
-  let nativeSessionId = typeof registro.nativeSessionId === 'string' && registro.nativeSessionId
-    ? registro.nativeSessionId : '';
-  if (!nativeSessionId) {
-    nativeSessionId = `ses_local_${await sessoes.proximoNumeroLocal()}`;
-    const atualizado = await sessoes.atualizarDescritor(caminho, {nativeSessionId});
-    registro = atualizado || {...registro, nativeSessionId};
-  }
-  /* Fiel `prepareNative` (`tutor-engine-host.cjs:232-235`): o transcript
-     importado é carimbado uma vez ao retomar opencode NÃO estabelecido com
-     mensagens, no próprio descritor. */
-  if (!registro.importedTranscript && !registro.nativeEstablished) {
-    const baseMensagens = Array.isArray(dados.mensagensBase) && dados.mensagensBase.length
-      ? dados.mensagensBase : (Array.isArray(registro.messages) ? registro.messages : []);
-    if (baseMensagens.length) {
-      const transcricaoLegada = typeof dados.importedTranscript === 'string' && dados.importedTranscript
-        ? dados.importedTranscript : transcricaoImportada(baseMensagens);
-      const patch = {
-        importedTranscript: transcricaoLegada,
-        importedPrefixLength: Number.isInteger(dados.importedPrefixLength) && dados.importedPrefixLength > 0
-          ? dados.importedPrefixLength : baseMensagens.length,
-      };
-      try {
-        const atualizado = await sessoes.atualizarDescritor(caminho, patch);
-        registro = atualizado || {...registro, ...patch};
-      } catch (erro) { registrarChamada('retomadaLegada', `transcript importado falhou: ${erro}`); }
+  const nome = nomeDoCaminhoConversa(caminho);
+  return await naFilaDaConversa(nome, async () => {
+    let registro = await sessoes.lerRegistro(caminho);
+    if (!registro) {
+      let texto = null;
+      try { texto = await invoke('casca_legado_ler', {relativo: `conversations/${base}`}); } catch { texto = null; }
+      if (typeof texto !== 'string' || !texto) throw Error(`Descritor legado ilegível: ${token}`);
+      let descritor = null;
+      try { descritor = JSON.parse(texto); } catch { throw Error(`Descritor legado inválido: ${token}`); }
+      try { await gravarConversaNativa(invoke, descritor); }
+      catch (erro) { registrarChamada('retomadaLegada', `cópia do descritor legado falhou: ${erro}`); throw erro; }
+      registro = await sessoes.lerRegistro(caminho);
     }
-  }
-  return {caminho, registro, nativeSessionId};
+    if (!registro) throw Error(`Descritor legado ilegível: ${token}`);
+    let nativeSessionId = typeof registro.nativeSessionId === 'string' && registro.nativeSessionId
+      ? registro.nativeSessionId : '';
+    if (!nativeSessionId) {
+      nativeSessionId = `ses_local_${await sessoes.proximoNumeroLocal()}`;
+      const atualizado = await atualizarConversaNaVez(invoke, nome, {nativeSessionId});
+      registro = atualizado || {...registro, nativeSessionId};
+    }
+    /* Fiel `prepareNative` (`tutor-engine-host.cjs:232-235`): o transcript
+       importado é carimbado uma vez ao retomar opencode NÃO estabelecido com
+       mensagens, no próprio descritor. */
+    if (!registro.importedTranscript && !registro.nativeEstablished) {
+      const baseMensagens = Array.isArray(dados.mensagensBase) && dados.mensagensBase.length
+        ? dados.mensagensBase : (Array.isArray(registro.messages) ? registro.messages : []);
+      if (baseMensagens.length) {
+        const transcricaoLegada = typeof dados.importedTranscript === 'string' && dados.importedTranscript
+          ? dados.importedTranscript : transcricaoImportada(baseMensagens);
+        const patch = {
+          importedTranscript: transcricaoLegada,
+          importedPrefixLength: Number.isInteger(dados.importedPrefixLength) && dados.importedPrefixLength > 0
+            ? dados.importedPrefixLength : baseMensagens.length,
+        };
+        try {
+          const atualizado = await atualizarConversaNaVez(invoke, nome, patch);
+          registro = atualizado || {...registro, ...patch};
+        } catch (erro) { registrarChamada('retomadaLegada', `transcript importado falhou: ${erro}`); }
+      }
+    }
+    return {caminho, registro, nativeSessionId};
+  });
 }
 
 /**

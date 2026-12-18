@@ -289,12 +289,13 @@ export function criarBackupShim(deps) {
 
   /** @param {any} planId @param {any} opcoes */
   async function aplicarRestauracao(planId, opcoes) {
-    assertOidioso();
-    const plano = planosEmCache.get(String(planId));
-    if (!plano) throw new Error(t('err.backup.planMissing', {id: String(planId)}));
+    /* Sem conferir o ocioso antes: a fiel mostra o diálogo mesmo com turno
+       aberto e só recusa depois do "sim" (`study-backup-host.cjs:33-42`). */
     if (confirmandoRestauracao) return {cancelled: true, applied: false};
     confirmandoRestauracao = true;
     try {
+      const plano = planosEmCache.get(String(planId));
+      if (!plano) throw new Error(t('err.backup.planMissing', {id: String(planId)}));
       const detalheBase = t('backup.restoreNative.detail', {
         date: String(plano.snapshotCreated || '').slice(0, 10),
         snapshot: String(plano.snapshotId || ''),

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-hL2mmyFzAGX5izliseDaM/bkbly5JLj6KCdoPvgnVvM=' 'wasm-unsafe-eval' 'sha256-hL2mmyFzAGX5izliseDaM/bkbly5JLj6KCdoPvgnVvM=' 'sha256-hL2mmyFzAGX5izliseDaM/bkbly5JLj6KCdoPvgnVvM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-hoYVeg5y4DXTFMdYlSV18n6vJze5+fnwsC2z38ZJt4U=' 'wasm-unsafe-eval' 'sha256-hoYVeg5y4DXTFMdYlSV18n6vJze5+fnwsC2z38ZJt4U=' 'sha256-hoYVeg5y4DXTFMdYlSV18n6vJze5+fnwsC2z38ZJt4U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -1982,12 +1982,13 @@ function criarBackupShim(deps) {
 
   /** @param {any} planId @param {any} opcoes */
   async function aplicarRestauracao(planId, opcoes) {
-    assertOidioso();
-    const plano = planosEmCache.get(String(planId));
-    if (!plano) throw new Error(t('err.backup.planMissing', {id: String(planId)}));
+    /* Sem conferir o ocioso antes: a fiel mostra o diálogo mesmo com turno
+       aberto e só recusa depois do "sim" (`study-backup-host.cjs:33-42`). */
     if (confirmandoRestauracao) return {cancelled: true, applied: false};
     confirmandoRestauracao = true;
     try {
+      const plano = planosEmCache.get(String(planId));
+      if (!plano) throw new Error(t('err.backup.planMissing', {id: String(planId)}));
       const detalheBase = t('backup.restoreNative.detail', {
         date: String(plano.snapshotCreated || '').slice(0, 10),
         snapshot: String(plano.snapshotId || ''),
@@ -17772,6 +17773,7 @@ function injetarMarcasTurno(/** @type {unknown} */ mensagens, /** @type {unknown
    A escrita do arquivo mora no comando Rust `casca_conversa_anexo_gravar`;
    a leitura usa o `casca_legado_ler_base64` já existente. */
 
+
 const ANEXO_EXTENSAO_POR_MIME = Object.freeze({
   'image/png': 'png',
   'image/jpeg': 'jpg',
@@ -17975,7 +17977,9 @@ async function removerConversaNativa(invoke, idOuNome) {
   if (typeof nome !== 'string' || !CONVERSA_NOME_RE.test(nome)) {
     throw Error(`conversa nativa: recebido ${JSON.stringify(idOuNome)}; esperado UUID ou (opencode|claude)-<uuid>.json.`);
   }
-  return await invoke('casca_conversa_remover', {nome});
+  /* Na mesma fila da conversa: uma gravação atrasada lê o descritor ausente
+     e desiste, ou termina antes de a remoção apagar o que ela gravou. */
+  return await naFilaDaConversa(nome, () => invoke('casca_conversa_remover', {nome}));
 }
 
 /* Uma atualização por vez em cada conversa (descritor + `.turn`): ler, mudar e
@@ -20086,19 +20090,34 @@ function criarLateral(deps) {
     const nativeId = ehUuidConversa(descritor.nativeId)
       ? descritor.nativeId
       : (ehUuidConversa(descritor.registroId) ? descritor.registroId : uuidDeterministicoDe(String(descritor.id || 'lateral')));
-    const nativo = nativoDeLateralAntigo(descritor, nativeId, agora());
     const nome = nomeDescritorNativo(nativeId, 'opencode');
-    if (Array.isArray(nativo.messages)) {
-      nativo.importedPrefixLength = 0;
-      nativo.messages = await externalizarMensagensDaConversa(deps.invoke, nome, nativo.messages);
-    }
+    /** @type {Record<string, any>} */
+    let nativo = {};
     let caminho = '';
-    try {
-      const gravado = await deps.invoke('casca_conversa_gravar', {nome, texto: JSON.stringify(nativo)});
-      if (typeof gravado === 'string') caminho = gravado;
-    } catch (erro) {
-      deps.registrarChamada('sidechatMigrar', `${nome}: ${erro}`);
-    }
+    /** @type {{nativo: Record<string, any>, caminho: string}} */
+    const resultado = await naFilaDaConversa(nome, async () => {
+      /** @type {Record<string, any> | null} */
+      let existente = null;
+      try {
+        const textoAtual = await deps.invoke('casca_conversa_ler', {nome});
+        existente = normalizarNativoLido(analisarDescritorNativo(textoAtual, nome));
+      } catch { existente = null; }
+      const daVez = existente || nativoDeLateralAntigo(descritor, nativeId, agora());
+      if (!existente && Array.isArray(daVez.messages)) {
+        daVez.importedPrefixLength = 0;
+        daVez.messages = await externalizarMensagensDaConversa(deps.invoke, nome, daVez.messages);
+      }
+      let caminhoDaVez = '';
+      try {
+        const gravado = await deps.invoke('casca_conversa_gravar', {nome, texto: JSON.stringify(daVez)});
+        if (typeof gravado === 'string') caminhoDaVez = gravado;
+      } catch (erro) {
+        deps.registrarChamada('sidechatMigrar', `${nome}: ${erro}`);
+      }
+      return {nativo: daVez, caminho: caminhoDaVez};
+    });
+    nativo = resultado.nativo;
+    caminho = resultado.caminho;
     if (!caminho) {
       nativos.set(descritor.id, nativo);
       return {descritor, falhou: true};
@@ -20150,8 +20169,10 @@ function criarLateral(deps) {
     return nativoDeCache(descritor);
   }
 
-  /** @param {any} descritor @param {Record<string, any>} nativo */
-  async function gravarNativo(descritor, nativo) {
+  /** @param {any} descritor @param {Record<string, any>} nativo
+   *  @param {{model?: string, nativeSessionId?: string}} mudancas campos alterados
+   *  (o `updateNativeConversation` fiel grava só o patch, lendo o descritor atual na vez) */
+  async function gravarNativo(descritor, nativo, mudancas) {
     nativos.set(descritor.id, nativo);
     if (!descritor.nativePath) {
       descritor.nativeId = nativo.id;
@@ -20161,8 +20182,9 @@ function criarLateral(deps) {
     }
     const nome = nomeDeCaminhoNativo(descritor.nativePath);
     try {
-      const caminho = await deps.invoke('casca_conversa_gravar', {nome, texto: JSON.stringify(nativo)});
-      if (typeof caminho === 'string' && caminho) descritor.nativePath = caminho;
+      const atualizado = await naFilaDaConversa(nome, () => atualizarConversaNaVez(deps.invoke, nome, mudancas || {}));
+      if (!atualizado) return false;
+      nativos.set(descritor.id, atualizado);
       return true;
     } catch (erro) {
       deps.registrarChamada('sidechatNativoGravar', `${nome}: ${erro}`);
@@ -20210,38 +20232,44 @@ function criarLateral(deps) {
       ? descritorLegado.retomadaLegada.nativeId
       : uuidDeterministicoDe(String(descritorLegado.id || 'lateral'));
     const nome = nomeDescritorNativo(nativeId, 'opencode');
-    let nativo = null;
-    let caminho = '';
-    try {
-      const textoExistente = await deps.invoke('casca_conversa_ler', {nome});
-      nativo = normalizarNativoLido(analisarDescritorNativo(textoExistente, nome));
-    } catch { nativo = null; }
-    if (nativo) {
-      const caminhoLegado = typeof descritorLegado.nativePath === 'string' ? descritorLegado.nativePath : '';
-      caminho = nomeDeCaminhoNativo(caminhoLegado) === nome
-        ? caminhoLegado
-        : String(await deps.invoke('casca_conversa_gravar', {nome, texto: JSON.stringify(nativo)}));
-    } else {
-      const mensagens = Array.isArray(descritorLegado.messages) ? descritorLegado.messages.slice() : [];
-      const modeloNativo = descritorLegado.retomadaLegada?.model;
-      nativo = criarDescritorNativo({
-        id: nativeId, courseId: descritorLegado.courseId,
-        started: Number.isFinite(descritorLegado.createdAt) ? descritorLegado.createdAt : agora(),
-        preview: previaDeMensagens(mensagens),
-        model: typeof modeloNativo === 'string' && modeloNativo ? modeloNativo : null,
-      });
-      const sessionId = ses && /^ses/.test(ses) ? ses : null;
-      nativo.nativeSessionId = sessionId;
-      nativo.nativeEstablished = descritorLegado.retomadaLegada?.nativeEstablished !== undefined
-        ? descritorLegado.retomadaLegada.nativeEstablished === true
-        : Boolean(sessionId);
-      if (mensagens.length) {
-        nativo.importedPrefixLength = 0;
-        nativo.messages = await externalizarMensagensDaConversa(deps.invoke, nome, mensagens);
+    /** @type {{nativo: Record<string, any>, caminho: string}} */
+    const resultado = await naFilaDaConversa(nome, async () => {
+      /** @type {Record<string, any> | null} */
+      let nativo = null;
+      let caminho = '';
+      try {
+        const textoExistente = await deps.invoke('casca_conversa_ler', {nome});
+        nativo = normalizarNativoLido(analisarDescritorNativo(textoExistente, nome));
+      } catch { nativo = null; }
+      if (nativo) {
+        const caminhoLegado = typeof descritorLegado.nativePath === 'string' ? descritorLegado.nativePath : '';
+        caminho = nomeDeCaminhoNativo(caminhoLegado) === nome
+          ? caminhoLegado
+          : String(await deps.invoke('casca_conversa_gravar', {nome, texto: JSON.stringify(nativo)}));
+      } else {
+        const mensagens = Array.isArray(descritorLegado.messages) ? descritorLegado.messages.slice() : [];
+        const modeloNativo = descritorLegado.retomadaLegada?.model;
+        nativo = criarDescritorNativo({
+          id: nativeId, courseId: descritorLegado.courseId,
+          started: Number.isFinite(descritorLegado.createdAt) ? descritorLegado.createdAt : agora(),
+          preview: previaDeMensagens(mensagens),
+          model: typeof modeloNativo === 'string' && modeloNativo ? modeloNativo : null,
+        });
+        const sessionId = ses && /^ses/.test(ses) ? ses : null;
+        nativo.nativeSessionId = sessionId;
+        nativo.nativeEstablished = descritorLegado.retomadaLegada?.nativeEstablished !== undefined
+          ? descritorLegado.retomadaLegada.nativeEstablished === true
+          : Boolean(sessionId);
+        if (mensagens.length) {
+          nativo.importedPrefixLength = 0;
+          nativo.messages = await externalizarMensagensDaConversa(deps.invoke, nome, mensagens);
+        }
+        caminho = String(await deps.invoke('casca_conversa_gravar', {nome, texto: JSON.stringify(nativo)}));
+        if (!caminho) throw Error(mensagemTutor('err.sidechat.createFail'));
       }
-      caminho = String(await deps.invoke('casca_conversa_gravar', {nome, texto: JSON.stringify(nativo)}));
-      if (!caminho) throw Error(mensagemTutor('err.sidechat.createFail'));
-    }
+      return {nativo, caminho};
+    });
+    const {nativo, caminho} = resultado;
     /** @type {any} */
     const adotado = montarDescritorLateralFiel({
       ...descritorLegado,
@@ -20550,7 +20578,7 @@ function criarLateral(deps) {
       });
       if (idSessao && idSessao !== nativo.nativeSessionId) {
         nativo.nativeSessionId = idSessao;
-        await gravarNativo(descritor, nativo);
+        await gravarNativo(descritor, nativo, {nativeSessionId: idSessao});
       }
       serverId = String(nativo.nativeSessionId || idSessao || '');
       sessoesProntas.add(serverId);
@@ -20982,7 +21010,8 @@ function criarLateral(deps) {
       const nomeNativo = nomeDescritorNativo(nativeId, 'opencode');
       let caminhoNativo = '';
       try {
-        const gravado = await deps.invoke('casca_conversa_gravar', {nome: nomeNativo, texto: JSON.stringify(nativo)});
+        const gravado = await naFilaDaConversa(nomeNativo,
+          () => deps.invoke('casca_conversa_gravar', {nome: nomeNativo, texto: JSON.stringify(nativo)}));
         if (typeof gravado === 'string') caminhoNativo = gravado;
       } catch (erro) {
         deps.registrarChamada('sidechatNativoCriar', `${nomeNativo}: ${erro}`);
@@ -21132,7 +21161,7 @@ function criarLateral(deps) {
         }
         if (nativo) {
           nativo.model = compilada.model;
-          await gravarNativo(descritor, nativo);
+          await gravarNativo(descritor, nativo, {model: compilada.model});
         } else {
           descritor.model = compilada.model;
         }
@@ -36869,46 +36898,49 @@ async function adotarConversaLegadaOpencode(token, dados) {
     || uuidDoCaminhoConversa(rel)
     || uuidDeterministicoDe(token);
   const caminho = caminhoDoDescritorConversa(String(configCasca?.dir || ''), uuid, 'opencode');
-  let registro = await sessoes.lerRegistro(caminho);
-  if (!registro) {
-    let texto = null;
-    try { texto = await invoke('casca_legado_ler', {relativo: `conversations/${base}`}); } catch { texto = null; }
-    if (typeof texto !== 'string' || !texto) throw Error(`Descritor legado ilegível: ${token}`);
-    let descritor = null;
-    try { descritor = JSON.parse(texto); } catch { throw Error(`Descritor legado inválido: ${token}`); }
-    try { await gravarConversaNativa(invoke, descritor); }
-    catch (erro) { registrarChamada('retomadaLegada', `cópia do descritor legado falhou: ${erro}`); throw erro; }
-    registro = await sessoes.lerRegistro(caminho);
-  }
-  if (!registro) throw Error(`Descritor legado ilegível: ${token}`);
-  let nativeSessionId = typeof registro.nativeSessionId === 'string' && registro.nativeSessionId
-    ? registro.nativeSessionId : '';
-  if (!nativeSessionId) {
-    nativeSessionId = `ses_local_${await sessoes.proximoNumeroLocal()}`;
-    const atualizado = await sessoes.atualizarDescritor(caminho, {nativeSessionId});
-    registro = atualizado || {...registro, nativeSessionId};
-  }
-  /* Fiel `prepareNative` (`tutor-engine-host.cjs:232-235`): o transcript
-     importado é carimbado uma vez ao retomar opencode NÃO estabelecido com
-     mensagens, no próprio descritor. */
-  if (!registro.importedTranscript && !registro.nativeEstablished) {
-    const baseMensagens = Array.isArray(dados.mensagensBase) && dados.mensagensBase.length
-      ? dados.mensagensBase : (Array.isArray(registro.messages) ? registro.messages : []);
-    if (baseMensagens.length) {
-      const transcricaoLegada = typeof dados.importedTranscript === 'string' && dados.importedTranscript
-        ? dados.importedTranscript : transcricaoImportada(baseMensagens);
-      const patch = {
-        importedTranscript: transcricaoLegada,
-        importedPrefixLength: Number.isInteger(dados.importedPrefixLength) && dados.importedPrefixLength > 0
-          ? dados.importedPrefixLength : baseMensagens.length,
-      };
-      try {
-        const atualizado = await sessoes.atualizarDescritor(caminho, patch);
-        registro = atualizado || {...registro, ...patch};
-      } catch (erro) { registrarChamada('retomadaLegada', `transcript importado falhou: ${erro}`); }
+  const nome = nomeDoCaminhoConversa(caminho);
+  return await naFilaDaConversa(nome, async () => {
+    let registro = await sessoes.lerRegistro(caminho);
+    if (!registro) {
+      let texto = null;
+      try { texto = await invoke('casca_legado_ler', {relativo: `conversations/${base}`}); } catch { texto = null; }
+      if (typeof texto !== 'string' || !texto) throw Error(`Descritor legado ilegível: ${token}`);
+      let descritor = null;
+      try { descritor = JSON.parse(texto); } catch { throw Error(`Descritor legado inválido: ${token}`); }
+      try { await gravarConversaNativa(invoke, descritor); }
+      catch (erro) { registrarChamada('retomadaLegada', `cópia do descritor legado falhou: ${erro}`); throw erro; }
+      registro = await sessoes.lerRegistro(caminho);
     }
-  }
-  return {caminho, registro, nativeSessionId};
+    if (!registro) throw Error(`Descritor legado ilegível: ${token}`);
+    let nativeSessionId = typeof registro.nativeSessionId === 'string' && registro.nativeSessionId
+      ? registro.nativeSessionId : '';
+    if (!nativeSessionId) {
+      nativeSessionId = `ses_local_${await sessoes.proximoNumeroLocal()}`;
+      const atualizado = await atualizarConversaNaVez(invoke, nome, {nativeSessionId});
+      registro = atualizado || {...registro, nativeSessionId};
+    }
+    /* Fiel `prepareNative` (`tutor-engine-host.cjs:232-235`): o transcript
+       importado é carimbado uma vez ao retomar opencode NÃO estabelecido com
+       mensagens, no próprio descritor. */
+    if (!registro.importedTranscript && !registro.nativeEstablished) {
+      const baseMensagens = Array.isArray(dados.mensagensBase) && dados.mensagensBase.length
+        ? dados.mensagensBase : (Array.isArray(registro.messages) ? registro.messages : []);
+      if (baseMensagens.length) {
+        const transcricaoLegada = typeof dados.importedTranscript === 'string' && dados.importedTranscript
+          ? dados.importedTranscript : transcricaoImportada(baseMensagens);
+        const patch = {
+          importedTranscript: transcricaoLegada,
+          importedPrefixLength: Number.isInteger(dados.importedPrefixLength) && dados.importedPrefixLength > 0
+            ? dados.importedPrefixLength : baseMensagens.length,
+        };
+        try {
+          const atualizado = await atualizarConversaNaVez(invoke, nome, patch);
+          registro = atualizado || {...registro, ...patch};
+        } catch (erro) { registrarChamada('retomadaLegada', `transcript importado falhou: ${erro}`); }
+      }
+    }
+    return {caminho, registro, nativeSessionId};
+  });
 }
 
 /**
