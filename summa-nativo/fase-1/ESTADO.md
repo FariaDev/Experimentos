@@ -8,7 +8,7 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 | Dia | Fechados `[~]`→`[x]` | Reabertos `[x]`→`[~]` | Caixas novas | Lacunas novas sem caixa | Fim do dia: `[x]` / `[~]` / total |
 |---|---|---|---|---|---|
 | 17/12 | 0 | 0 | 0 | 4 | 44 / 15 / 59 |
-| 18/12 (parcial, 13:40) | 0 | 4 (leitor de PDF) | 1 (matérias achadas no cofre) | 11 | 40 / 20 / 60 |
+| 18/12 (parcial, 14:30) | 3 (leitor de PDF) | 4 (leitor de PDF) | 1 (matérias achadas no cofre) | 11 | 43 / 17 / 60 |
 
 - Conta as caixas do `PARIDADE.md` na `summa-nativo/fase-1`, pelo dia do commit, comparando item a item. O total sai de
   `summa-nativo/comum/contar-paridade.sh`. Merge de fatia não fecha caixa.
@@ -5691,6 +5691,10 @@ quando o disco estiver livre de capturas. Xournal/chave do OpenCode Go: aguarda 
 ### Voltam a `[~]` (4 caixas do leitor de PDF; decisões do Duet de 17–18/12)
 - `PARIDADE.md:168,170,174,213`. Causa comum: a linha "A matriz A e …" mede 375 px no porte e 372 px na 1.5.3 (249 × 251 px com dois
   leitores). O Duet levou ao Lucas, que aceitou em 18/12 às 13:29 ("Aceito os 3 px"). Não corrigir kerning.
+  Recaptura no claro (18/12 14:30, binário de `a6b1c58e`): `aberto`, `rolagem`, `zoom`, `escura`, `girar`, `sumario`, `dois-leitores` e
+  `pdf700` com par válido. Sobram só essa linha (249 × 251 px nos dois leitores, 559 × 562 px no zoom 1,5 e 263 × 265 px no giro) e o
+  resíduo `oklab` do botão, já aceito. As sementes de `rolagem` e `dois-leitores` passaram a usar a posição que os dois apps gravam ao abrir;
+  `pdf700` e `busca` usam o par pós-gesto. `busca` segue inválida: `scrollTop` gravado 11693,5 na 1.5.3 e 11694 no porte.
   A aceitação vale só para essa linha, por essa causa; outra diferença nesses itens segue o critério normal.
   - O PDF aproxima "A" e o espaço. O Electron aproxima "A␣" e "␣A" no DOM e nenhum no canvas; o pdf.js escala um pelo outro e dá 372.
     O WebKit aproxima só "A␣" nos dois, escala 1:1 e dá a largura do próprio PDF. O texto é transparente: só a seleção/realce muda.
