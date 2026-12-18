@@ -112,6 +112,19 @@ test('fixture real 1.5.3: abrir no porte e salvar sem mudar devolve a mesma list
   assert.deepEqual(logs, [{area: 'config', level: 'info', msg: 'configurações salvas'}]);
 });
 
+test('backup da 1.5.3 restaurado: abrir no porte e salvar mantém as ocultas do backup', async () => {
+  /* `configRestaurada` é o arquivo que a própria 1.5.3 deixa; o teste Rust
+     `restauracao_153_testes.rs` prova que o porte grava os mesmos bytes. */
+  const backup = JSON.parse(fs.readFileSync(new URL('./fixtures/materias-ocultas/backup-153.json', import.meta.url), 'utf8'));
+  const restaurada = JSON.parse(backup.configRestaurada);
+  assert.equal(restaurada.hiddenCourses.length, 2, 'fixture com duas ocultas');
+  const {fabrica, discoAtual} = montarFabrica({configInicial: restaurada});
+  const info = await fabrica.metodos.getConfig();
+  assert.deepEqual(info.config.hiddenCourses, restaurada.hiddenCourses);
+  await fabrica.metodos.saveConfig(formularioConfig(info, info.visibleCourses));
+  assert.deepEqual(discoAtual()?.hiddenCourses, restaurada.hiddenCourses);
+});
+
 test('1.5.3 #516: salvar retirando matéria entra nas ocultas, devolver sai e log só quando muda', () => {
   const base = normalizarConfig({courses: [A, B]});
   const logs = [];

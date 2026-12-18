@@ -433,6 +433,10 @@ function montarQuadroFake() {
     createElement: () => iframeFake,
     body: {appendChild: () => {}},
     documentElement: {appendChild: () => {}},
+    /* Trabalho atrasado dos casos anteriores ainda consulta o DOM enquanto este falso está no ar
+       (`document.querySelector is not a function`, CI 50321483414, macOS). */
+    querySelector: () => null,
+    querySelectorAll: () => [],
   });
   globalThis.addEventListener = /** @type {any} */ ((/** @type {string} */ tipo, /** @type {(evento: any) => void} */ fn) => {
     if (tipo === 'message') ouvinteMensagem = fn;
