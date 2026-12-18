@@ -262,7 +262,7 @@ const CODIGO_IMAGEM_SVG: &str = "IMAGEM_SVG";
 /// a do log em `desklog.rs`): nenhum app é lançado.
 fn abrir_com_aplicativo_padrao(caminho: &Path) -> Result<(), String> {
     if std::env::var("SUMMA_NATIVO_CASCA_MIDIA_SEM_ABRIR").as_deref() == Ok("1") {
-        eprintln!("[casca-midia] imagem aberta (costura sem abrir) caminho={}", caminho.display());
+        diag!("[casca-midia] imagem aberta (costura sem abrir) caminho={}", caminho.display());
         return Ok(());
     }
     crate::abrir_so::abrir_caminho(caminho).map_err(|erro| {

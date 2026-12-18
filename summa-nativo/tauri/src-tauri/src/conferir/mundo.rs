@@ -467,7 +467,7 @@ pub fn capturar_recorte_proprio(
     let largura_imagem_px = unsafe { CGImageGetWidth(imagem as CFTypeRef) };
     let topo = (altura_imagem_px / escala - altura_viewport_logica).max(0.0);
     y += topo;
-    eprintln!("[ggb-vista] imagem={largura_imagem_px}x{altura_imagem_px:.0}px viewport={altura_viewport_logica:.1} topo={topo:.1}");
+    diag!("[ggb-vista] imagem={largura_imagem_px}x{altura_imagem_px:.0}px viewport={altura_viewport_logica:.1} topo={topo:.1}");
     let multiplicador = escala;
     let quadro = objc2_core_foundation::CGRect {
         origin: objc2_core_foundation::CGPoint { x: x * multiplicador, y: y * multiplicador },

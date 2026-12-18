@@ -216,6 +216,15 @@ export function criarMetodosConfig(deps) {
     return {ui, tutor: normalizarIdiomaTutor(estado.tutorLanguage), chosen: salvo !== ''};
   }
 
+  /** O `lastPdfModel` fiel (`course-state-host.cjs:203-204,254`): o último
+   *  modelo de PDF salvo por matéria/sessão Livre. */
+  function modeloPdfSalvo(estado) {
+    const idCurso = estado.courseId || estado.activeCourseId || '';
+    const chave = idCurso === ID_LIVRE_METODOS ? `free:${estado.free?.activeId || ''}` : `course:${idCurso}`;
+    const salvo = estado.pdfModels && typeof estado.pdfModels === 'object' ? estado.pdfModels[chave] : null;
+    return salvo && typeof salvo === 'object' ? salvo : null;
+  }
+
   /** Título do seletor de executável no idioma resolvido da UI (o
    *  `t('settings.pickExecutable.*')` fiel, executable-host.cjs:50). */
   const tituloDoExecutavel = (/** @type {'xournal' | 'opencode'} */ tipo) =>
@@ -286,7 +295,7 @@ export function criarMetodosConfig(deps) {
       detectedOpenCode: fatos.versaoAntiga ? '' : (fatos.ligado ? fatos.binario : (cfg.opencodePath || '')),
       detectedOpenCodeOldVersion: fatos.versaoAntiga || '', visibleEngines: ['opencode'],
       session: '', sessions: [], caps: null, capabilities: null, conversationStatus: null,
-      pdfDraft: null, pdfModel: null, messages: [], cards: [], pending: null, resume: null, review: [],
+      pdfDraft: null, pdfModel: modeloPdfSalvo(estado), messages: [], cards: [], pending: null, resume: null, review: [],
       /* Tela inteira do tutor: sem tutor ligado o Conferir nasce
          indisponível na fiel, mesmo com a captura do SO disponível. */
       captureAvailable: fatos.ligado && (deps.capturarAtiva() || deps.ambitusLigado?.() === true),

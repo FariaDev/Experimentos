@@ -27,6 +27,7 @@ import {mensagemTutor} from './tutor-fake.mjs';
  * @property {() => string} [idioma]
  * @property {(caminho: string) => Promise<{tamanho: number, mtime_ms: number, eh_arquivo: boolean} | null>} [estatisticaSimples]
  * @property {(resultado: any) => Promise<any>} [recarregarAposRestaurar]
+ * @property {(run: () => Promise<any>) => Promise<any>} [withRestore]
  * @property {(resultado: any) => Promise<any>} [adotarMaterial]
  */
 
@@ -54,6 +55,7 @@ export function criarBackupShim(deps) {
     return info ? {tamanho: info.tamanho, mtime_ms: info.mtimeMs, eh_arquivo: info.ehArquivo} : null;
   });
   const recarregarAposRestaurar = deps.recarregarAposRestaurar || (async () => null);
+  const withRestore = deps.withRestore || ((run) => run());
   const adotarMaterial = deps.adotarMaterial || (async (resultado) => resultado);
 
   /** @param {string} chave @param {Record<string, unknown>} [args] @returns {string} */
@@ -306,19 +308,27 @@ export function criarBackupShim(deps) {
         cancel: t('common.cancel'),
       });
       if (!confirmado) return {cancelled: true, applied: false};
+      /* Um turno pode abrir com o diálogo na tela: a fiel confere o ocioso
+         depois da confirmação (`study-backup-host.cjs:42` → `guarded`, `:14`). */
+      assertOidioso();
       const materiais = ['keep', 'remap', 'auto'].includes(opcoes?.materials)
         ? opcoes.materials
         : (opcoes?.remapMaterials === true ? 'remap' : 'auto');
       const restaurarConfig = opcoes?.restoreConfig === true;
-      const resultado = await invoke('casca_copia_aplicar', {
-        runtime,
-        planId: String(planId),
-        materials: materiais,
-        recentMs: 1500,
-        restaurarConfig,
+      /* O `withRestore` fiel (`study-backup-host.cjs:42`): aplica e recarrega
+         com os snapshots do GeoGebra suspensos (`ggb.withoutSnapshots`). */
+      const {resultado, dados} = await withRestore(async () => {
+        const aplicado = await invoke('casca_copia_aplicar', {
+          runtime,
+          planId: String(planId),
+          materials: materiais,
+          recentMs: 1500,
+          restaurarConfig,
+        });
+        const recarregado = await recarregarAposRestaurar({...aplicado, restoreConfig: restaurarConfig});
+        return {resultado: aplicado, dados: recarregado};
       });
       const decorado = await decorarPlano(plano);
-      const dados = await recarregarAposRestaurar({...resultado, restoreConfig: restaurarConfig});
       planosEmCache.delete(String(planId));
       return {
         ...resultado,

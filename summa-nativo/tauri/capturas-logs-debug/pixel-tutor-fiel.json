@@ -1,0 +1,13 @@
+{
+  "comparacao": "SUMMA_NATIVO_DEBUG=1 (ligado) x SUMMA_NATIVO_DEBUG=0 (desligado)",
+  "lado": "fiel",
+  "estado": "tutor",
+  "arquivoOn": "capturas-logs-debug/on-tutor-claro-fiel.png",
+  "arquivoOff": "capturas-logs-debug/off-tutor-claro-fiel.png",
+  "largura": 2380,
+  "altura": 1526,
+  "totalPixels": 3631880,
+  "pixelsDiferentes": 0,
+  "percentual": 0,
+  "bbox": null
+}

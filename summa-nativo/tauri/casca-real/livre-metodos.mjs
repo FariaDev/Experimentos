@@ -27,6 +27,7 @@ function criarSessoesLivres(deps) {
   let layouts = {};
   let ativoId = '';
   let rotuloMutacao = '';
+  let navEmCurso = false;
   /** @type {Array<() => void>} */
   let esperasMutacao = [];
 
@@ -166,8 +167,14 @@ function criarSessoesLivres(deps) {
    * @returns {Promise<void>}
    */
   function esperarMutacao() {
-    if (!rotuloMutacao) return Promise.resolve();
+    if (!rotuloMutacao && !navEmCurso) return Promise.resolve();
     return new Promise((resolver) => esperasMutacao.push(resolver));
+  }
+
+  function acordarEsperasMutacao() {
+    const esperas = esperasMutacao;
+    esperasMutacao = [];
+    for (const acordar of esperas) acordar();
   }
 
   /**
@@ -177,15 +184,33 @@ function criarSessoesLivres(deps) {
    * @returns {Promise<T>}
    */
   async function comMutacao(rotulo, operacao) {
-    if (rotuloMutacao) throw new ErroLivre('BUSY', 'Aguarde a operação em andamento terminar.');
+    if (rotuloMutacao || navEmCurso) throw new ErroLivre('BUSY', 'Aguarde a operação em andamento terminar.');
     rotuloMutacao = rotulo;
     try {
       return await operacao();
     } finally {
       rotuloMutacao = '';
-      const esperas = esperasMutacao;
-      esperasMutacao = [];
-      for (const acordar of esperas) acordar();
+      try {
+        if (typeof deps.aoEncerrarMutacao === 'function') await deps.aoEncerrarMutacao();
+      } finally {
+        acordarEsperasMutacao();
+      }
+    }
+  }
+
+  /**
+   * O `withHostNav` fiel (desk-guards-host.cjs:46-52): navegação que não é
+   * mutação Livre; recusa mutação/navegação concorrente e não adia persist.
+   * @template T @param {() => Promise<T>} operacao @returns {Promise<T>}
+   */
+  async function comNavegacao(operacao) {
+    if (rotuloMutacao || navEmCurso) throw new ErroLivre('BUSY', 'Aguarde a operação em andamento terminar.');
+    navEmCurso = true;
+    try {
+      return await operacao();
+    } finally {
+      navEmCurso = false;
+      acordarEsperasMutacao();
     }
   }
 
@@ -417,13 +442,14 @@ function criarSessoesLivres(deps) {
    * Liga a conversa da matéria à sessão livre (`selectCopy` fiel): a fonte
    * entra no `linked` do layout uma vez e o layout persiste no `free`.
    * @param {string} sessionId @param {{courseId: string, session: string}} fonte
+   * @param {boolean} [persistirAgora] false deixa a gravação para o persist seguinte
    */
-  async function vincularSessao(sessionId, fonte) {
+  async function vincularSessao(sessionId, fonte, persistirAgora = true) {
     const registro = buscar(sessionId);
     if (!registro) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
     const anterior = layouts[sessionId] && typeof layouts[sessionId] === 'object' ? layouts[sessionId] : {};
     layouts = {...layouts, [sessionId]: {...anterior, linked: ligarConversaQuadro(anterior.linked, fonte)}};
-    await persistir();
+    if (persistirAgora) await persistir();
     return ligadasDe(sessionId);
   }
 
@@ -468,6 +494,7 @@ function criarSessoesLivres(deps) {
       assertAberto(registro);
       const renomeado = gravarRegistro(registro, {title: titulo});
       await persistir();
+      if (typeof deps.aoRenomearSessao === 'function') await deps.aoRenomearSessao(renomeado);
       deps.registrarReal('livre.renomear', `${renomeado.id} rev=${renomeado.rev}`);
       return renomeado;
     });
@@ -476,7 +503,7 @@ function criarSessoesLivres(deps) {
   return {
     restaurar, brutoEstado, persistir, listar, buscar, ativo, gravarRegistro,
     capturarEscopo, escopoAtual, assertEscopo, assertAberto, mutacaoAtiva,
-    esperarMutacao, comMutacao, garantirCaminho, criarRegistro, garantirAtivo,
+    esperarMutacao, comMutacao, comNavegacao, garantirCaminho, criarRegistro, garantirAtivo,
     registrarPorToken, hidratar, definirGgbDaSessao, atualizarSessao, persistirSessao, indice, payloadAtivo,
     ligadasDe, vincularSessao, registroAtivoOuErro, renomear,
   };
