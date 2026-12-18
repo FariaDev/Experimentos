@@ -44,6 +44,16 @@ class ErroLivre extends Error {
 }
 
 /**
+ * Mensagem-cabo de uma chave `err.freews.*`, como o `message()` da 1.5.3
+ * (`desk/src/i18n.mjs:103-132`): U+E000 + chave, traduzida na tela por `text()`.
+ * Numa linha de log com prefixo a chave fica crua, como na 1.5.3.
+ * @param {string} chave @returns {string}
+ */
+function mensagemLivre(chave) {
+  return `\uE000${chave}`;
+}
+
+/**
  * O núcleo Bend publicado pelo renderer, ou o espelho literal antes dele
  * (o shim clássico roda antes dos módulos; o padrão é o de passividade).
  * @returns {any}
@@ -373,4 +383,4 @@ function ordenarRegistrosLivres(registros) {
     String(b.updatedAt).localeCompare(String(a.updatedAt)) || String(a.id).localeCompare(String(b.id)));
 }
 
-export {ErroLivre, ID_LIVRE, MAX_BYTES_MATERIAL_LIVRE, MAX_TENTATIVAS_NOME_LIVRE, PREFIXO_TOKEN_LIVRE, RE_SHA256_LIVRE, VERSAO_REGISTRO_LIVRE, ajustarTituloLivre, caminhoNativoLivre, inteiroLivre, nomeCandidatoLivre, normalizarRegistroLivre, ordenarRegistrosLivres, payloadWorkspaceLivre, recortarRascunhoLivre, slugPastaLivre, stemSeguroLivre, tetoMateriaisLivre, tetoNomeLivre, tetoRascunhoLivre, tetoSlugLivre, tetoTituloLivre, tituloPadraoLivre};
+export {ErroLivre, ID_LIVRE, MAX_BYTES_MATERIAL_LIVRE, MAX_TENTATIVAS_NOME_LIVRE, PREFIXO_TOKEN_LIVRE, RE_SHA256_LIVRE, VERSAO_REGISTRO_LIVRE, ajustarTituloLivre, caminhoNativoLivre, inteiroLivre, mensagemLivre, nomeCandidatoLivre, normalizarRegistroLivre, ordenarRegistrosLivres, payloadWorkspaceLivre, recortarRascunhoLivre, slugPastaLivre, stemSeguroLivre, tetoMateriaisLivre, tetoNomeLivre, tetoRascunhoLivre, tetoSlugLivre, tetoTituloLivre, tituloPadraoLivre};

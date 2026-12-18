@@ -35,11 +35,9 @@ if (!fs.existsSync(caminhoBoot153) || !fs.existsSync(caminhoStore153)) {
 const require153 = createRequire(import.meta.url);
 const {recoverFreePromotions: recoverFreePromotions153} = require153(caminhoBoot153);
 const free153 = require153(caminhoStore153);
-/* A 1.5.3 grava no meio da linha a chave crua da mensagem marcada (o `logText`
-   só traduz texto que COMEÇA na marca). O porte grava a frase em português; o
-   par compara as frases e avisa quando isso acontece. */
-const frases153 = require153(path.resolve(dir153, 'desk', 'src', 'locales', 'pt-BR.json'));
-const traduzirMarcas153 = (linha) => linha.replace(/\uE000([a-zA-Z.]+)/g, (_tudo, chave) => frases153[chave] ?? chave);
+/* O par compara as linhas de log cruas: a 1.5.3 grava a chave crua da mensagem
+   marcada no meio da linha (o `logText` só traduz texto que COMEÇA na marca) e
+   o porte grava o mesmo formato, com a marca U+E000. */
 
 const PDF = Buffer.from('%PDF-1.4\nAula sintetica de optica\n%%EOF\n', 'latin1');
 const SHA_PDF = crypto.createHash('sha256').update(PDF).digest('hex');
@@ -577,7 +575,7 @@ async function rodarCenario(nome, fabricar) {
     logs: logsPorte.map((l) => l.msg),
   };
 
-  const logs153Norm = obs153.logs.map((l) => traduzirMarcas153(l).split(root153).join('<ROOT>'));
+  const logs153Norm = obs153.logs.map((l) => l.split(root153).join('<ROOT>'));
   const logsPorteNorm = obsPorte.logs.map((l) => l.split(rootPorte).join('<ROOT>'));
   const registros153Norm = normalizarRoot(obs153.registros, root153);
   const registrosPorteNorm = normalizarRoot(obsPorte.registros, rootPorte);
@@ -614,7 +612,6 @@ async function rodarCenario(nome, fabricar) {
   if (erroPorte) diffs.push(`porte lançou: ${String(erroPorte).split(rootPorte).join('<ROOT>')}`);
 
   const avisos = [];
-  if (obs153.logs.some((l) => l.includes('\uE000'))) avisos.push('log: a 1.5.3 grava a chave crua da mensagem; o porte grava a frase');
   if (config153Txt !== configPorteTxt) avisos.push('config: mesmos dados JSON, bytes diferem (formatação de escrita do porte)');
   if (desk153Txt !== deskPorteTxt) avisos.push('desk: mesmos dados JSON, bytes diferem (formatação de escrita do porte)');
 
