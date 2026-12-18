@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Q9teu4U0GH2UI1smYm2PG0Fg4FaPNZQKc018obavF5s=' 'wasm-unsafe-eval' 'sha256-Q9teu4U0GH2UI1smYm2PG0Fg4FaPNZQKc018obavF5s=' 'sha256-Q9teu4U0GH2UI1smYm2PG0Fg4FaPNZQKc018obavF5s='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-iTnG+4BxYG0tBa3NssAmcSCNbml81vpKAhwyjRzZKwg=' 'wasm-unsafe-eval' 'sha256-iTnG+4BxYG0tBa3NssAmcSCNbml81vpKAhwyjRzZKwg=' 'sha256-iTnG+4BxYG0tBa3NssAmcSCNbml81vpKAhwyjRzZKwg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -3279,9 +3279,9 @@ function mensagemRecusaConta(modelo) {
 /* Textos em pt-BR do catálogo fiel (`desk/src/locales/pt-BR.json`) usados
    pelo `logText` da 1.5.3 nas linhas de log do tutor: `languageHost.logText`
    traduz a mensagem marcada antes de gravar no desk.log (o log é sempre em
-   português, independente do idioma da UI). O mapa vem da fonte única pelo
-   `catalogo-log-ptbr-gerado.mjs` (gerado por `scripts/gerar-shim-casca.mjs`),
-   não de uma lista à mão: qualquer chave do catálogo traduz. */
+   português, independente do idioma da UI). O mapa é a fonte única
+   `src/locales/pt-BR.json`, embutida por `scripts/gerar-shim-casca.mjs`: não
+   é lista à mão, então qualquer chave do catálogo traduz. */
 
 /** @param {string} body @returns {string[]} */
 function dividirMensagemEscapada(body) {
@@ -34918,9 +34918,11 @@ async function historicoDoDescritorPrincipal() {
     const dados = await leitorLegado.abrirConversa(escopoLegadoVar.token);
     return Array.isArray(dados?.messages) ? dados.messages : [];
   }
-  /* Falha aqui é capturada em `mainHistoryLines` fiel (`sidechat-host.cjs:49`),
-     que grava `histórico do principal ilegível: ...` e segue sem histórico. */
-  await turnoPrincipal.flush();
+  /* O flush é só do porte: se falhar, o histórico já gravado ainda vale. A
+     falha de leitura abaixo sobe para `linhasDoPrincipal`, que grava
+     `histórico do principal ilegível: ...` (`sidechat-host.cjs:49`). */
+  try { await turnoPrincipal.flush(); }
+  catch (erro) { registrarChamada('turnoPrincipal', `flush antes do histórico do lateral: ${erro}`); }
   const registro = await lerConversaNativa(invoke, String(sessaoAtualVar.id || ''));
   return registro && Array.isArray(registro.messages) ? registro.messages : [];
 }
@@ -38680,13 +38682,10 @@ const biblioteca = criarBiblioteca({
   },
   comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
   abrirEntrada: async (alvo) => {
-    const corrente = cursoAtualB7().id;
     if (typeof alvo.session === 'string' && alvo.session.startsWith(PREFIXO_LEGADO)) {
-      if (alvo.courseId && alvo.courseId !== corrente) {
-        await (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(alvo.courseId, {motivo: 'abrir conversa de outra matéria'});
-      }
-      return abrirLegado(alvo.session, alvo.courseId);
+      return abrirLegado(alvo.session, alvo.courseId, 'abrir conversa de outra matéria');
     }
+    const corrente = cursoAtualB7().id;
     const cfg = metodosConfig.configGuardadaAtual();
     let destino = alvo.courseId;
     if (destino === 'curso-b1' && cfg && !cfg.courses.some((curso) => curso.id === destino)) {
@@ -39967,13 +39966,15 @@ function montarCargaLegada(token, dados, sessions, sessaoOverride) {
   };
 }
 
-/** @param {string} token @param {string} [courseIdHint] @returns {Promise<Record<string, any>>} */
-async function abrirLegado(token, courseIdHint = '') {
+/** @param {string} token @param {string} [courseIdHint]
+ *  @param {string} [motivoTroca] o motivo do log se a matéria mudar (`session-library-host.cjs:99`)
+ *  @returns {Promise<Record<string, any>>} */
+async function abrirLegado(token, courseIdHint = '', motivoTroca = '') {
   if (!leitorLegado) throw new Error(`Conversa legada indisponível: ${token}`);
   const dados = await leitorLegado.abrirConversa(token);
   const destino = dados.courseId || courseIdHint;
   if (destino && destino !== cursoAtualB7().id) {
-    try { await (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(destino); } catch (erro) {
+    try { await (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(destino, {motivo: motivoTroca}); } catch (erro) {
       registrarChamada('abrirLegado', `troca para ${destino} falhou: ${erro}`);
     }
   }

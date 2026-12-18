@@ -1332,9 +1332,11 @@ async function historicoDoDescritorPrincipal() {
     const dados = await leitorLegado.abrirConversa(escopoLegadoVar.token);
     return Array.isArray(dados?.messages) ? dados.messages : [];
   }
-  /* Falha aqui é capturada em `mainHistoryLines` fiel (`sidechat-host.cjs:49`),
-     que grava `histórico do principal ilegível: ...` e segue sem histórico. */
-  await turnoPrincipal.flush();
+  /* O flush é só do porte: se falhar, o histórico já gravado ainda vale. A
+     falha de leitura abaixo sobe para `linhasDoPrincipal`, que grava
+     `histórico do principal ilegível: ...` (`sidechat-host.cjs:49`). */
+  try { await turnoPrincipal.flush(); }
+  catch (erro) { registrarChamada('turnoPrincipal', `flush antes do histórico do lateral: ${erro}`); }
   const registro = await lerConversaNativa(invoke, String(sessaoAtualVar.id || ''));
   return registro && Array.isArray(registro.messages) ? registro.messages : [];
 }
@@ -5094,13 +5096,10 @@ const biblioteca = criarBiblioteca({
   },
   comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
   abrirEntrada: async (alvo) => {
-    const corrente = cursoAtualB7().id;
     if (typeof alvo.session === 'string' && alvo.session.startsWith(PREFIXO_LEGADO)) {
-      if (alvo.courseId && alvo.courseId !== corrente) {
-        await (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(alvo.courseId, {motivo: 'abrir conversa de outra matéria'});
-      }
-      return abrirLegado(alvo.session, alvo.courseId);
+      return abrirLegado(alvo.session, alvo.courseId, 'abrir conversa de outra matéria');
     }
+    const corrente = cursoAtualB7().id;
     const cfg = metodosConfig.configGuardadaAtual();
     let destino = alvo.courseId;
     if (destino === 'curso-b1' && cfg && !cfg.courses.some((curso) => curso.id === destino)) {
@@ -6381,13 +6380,15 @@ function montarCargaLegada(token, dados, sessions, sessaoOverride) {
   };
 }
 
-/** @param {string} token @param {string} [courseIdHint] @returns {Promise<Record<string, any>>} */
-async function abrirLegado(token, courseIdHint = '') {
+/** @param {string} token @param {string} [courseIdHint]
+ *  @param {string} [motivoTroca] o motivo do log se a matéria mudar (`session-library-host.cjs:99`)
+ *  @returns {Promise<Record<string, any>>} */
+async function abrirLegado(token, courseIdHint = '', motivoTroca = '') {
   if (!leitorLegado) throw new Error(`Conversa legada indisponível: ${token}`);
   const dados = await leitorLegado.abrirConversa(token);
   const destino = dados.courseId || courseIdHint;
   if (destino && destino !== cursoAtualB7().id) {
-    try { await (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(destino); } catch (erro) {
+    try { await (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(destino, {motivo: motivoTroca}); } catch (erro) {
       registrarChamada('abrirLegado', `troca para ${destino} falhou: ${erro}`);
     }
   }

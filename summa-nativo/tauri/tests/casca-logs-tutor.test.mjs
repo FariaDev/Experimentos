@@ -384,6 +384,11 @@ test('logs 1.5.3 tutor: troca de matéria com connect em voo grava Ponte do tuto
   liberarModelo.resolver();
   await connect;
   await microtarefas();
+  /* A troca muda a conversa corrente (`live.session!==sessionAtStart`, :95):
+     é "sessão mudou", não "ponte trocada". */
+  assert.deepEqual(casca.logs.filter((linha) => linha.area === 'desk'), [
+    {area: 'desk', level: 'info', msg: 'Chamada ao tutor descartada: sessão mudou durante a subida (Chamada ao tutor cancelada.).'},
+  ]);
 });
 
 test('logs 1.5.3 tutor: salvar configuração com binário novo não grava relink das ferramentas (boot-ipc-host.mts:153; main.cjs:434)', async () => {
@@ -486,28 +491,29 @@ test('logs 1.5.3 tutor: connect com ponte já obtida e trocada na mesma sessão 
   ]);
 });
 
-test('logs 1.5.3 lateral: histórico do principal ilegível pela fiação real grava sidechat/info (sidechat-host.cjs:49)', async () => {
+test('lateral: flush do turno que falha não perde o histórico já gravado nem grava linha (service.cjs:265-276; sidechat-host.cjs:31-49)', async () => {
   let falharGravacaoPrincipal = false;
+  /** @type {string[]} */
+  const laterais = [];
   const casca = await subirCasca({
-    sufixo: 'lateral-historico',
+    sufixo: 'lateral-flush',
     hookInvoke: async (comando, args) => {
       if (falharGravacaoPrincipal && comando === 'casca_conversa_gravar' && args?.nome === NOME_A) {
         throw new Error('disco principal travou');
       }
+      if (comando === 'casca_lateral_gravar') laterais.push(String(args?.texto || ''));
       return undefined;
     },
   });
   await casca.desk.connect();
-  const prompt = await casca.desk.prompt({text: 'Pergunta com flush', attemptId: 't-lateral-historico'});
-  assert.equal(prompt?.streaming !== undefined || prompt?.sent !== false, true);
+  await casca.desk.prompt({text: 'Pergunta com flush', attemptId: 't-lateral-flush'});
   falharGravacaoPrincipal = true;
   casca.limparLogs();
   const aberto = await casca.desk.sidechatOpen({fresh: true, refs: []});
-  assert.ok(aberto?.id, 'o lateral abre mesmo sem o histórico do principal');
+  assert.ok(aberto?.id, 'o lateral abre');
   await microtarefas();
-  assert.deepEqual(casca.logs.filter((linha) => linha.area === 'sidechat'), [
-    {area: 'sidechat', level: 'info', msg: 'histórico do principal ilegível: disco principal travou'},
-  ]);
+  assert.ok(laterais.some((texto) => texto.includes('fala da A')), 'o contexto do lateral leva o histórico já gravado');
+  assert.deepEqual(casca.logs.filter((linha) => linha.area === 'sidechat'), [], 'a 1.5.3 engole a falha do flush');
 });
 
 test('logs 1.5.3 lateral: desk_warn do lateral pela fiação real não grava rpc (só a ponte principal grava; tutor-bridge-host.cjs:79)', async () => {
@@ -530,4 +536,36 @@ test('logs 1.5.3 lateral: desk_warn do lateral pela fiação real não grava rpc
   assert.equal(avisou, true, 'o MCP do lateral falhou no teste');
   assert.ok(eventos.some((carga) => carga?.event?.type === 'desk_warn' && carga.event.code === 'OPENCODE_MCP_FAILED'));
   assert.deepEqual(casca.logs.filter((linha) => linha.area === 'rpc'), []);
+});
+
+test('logs 1.5.3 motivos: biblioteca abre conversa antiga de outra matéria numa troca só (session-library-host.cjs:99,87)', async () => {
+  const idAntigo = 'c0000000-0000-4000-8000-000000000003';
+  const relativo = `conversations/claude-${idAntigo}.json`;
+  const antigo = JSON.stringify({
+    schemaVersion: 1, engine: 'claude', id: idAntigo, nativeSessionId: idAntigo, nativeEstablished: true,
+    courseId: CURSO_B, started: T + 2000, preview: 'fala antiga da B',
+    messages: [{role: 'user', content: [{type: 'text', text: 'fala antiga da B'}]}],
+  });
+  const casca = await subirCasca({
+    sufixo: 'biblioteca-antiga', config: configDuasMaterias(),
+    estadoInicial: estadoDuasMaterias(), conversas: conversasDuasMaterias(),
+    hookInvoke: async (comando, args) => {
+      if (comando === 'casca_legado_listar' && args?.pasta === 'conversations') {
+        return [relativo];
+      }
+      if (comando === 'casca_legado_ler' && args?.relativo === relativo) return antigo;
+      return undefined;
+    },
+  });
+  const linhas = await casca.desk.libraryChats();
+  const alvo = linhas.find((/** @type {any} */ linha) => linha.engine === 'claude' && linha.courseId === CURSO_B);
+  assert.ok(alvo, `conversa antiga na biblioteca: ${JSON.stringify(linhas)}`);
+  casca.limparLogs();
+  await casca.desk.libraryChatOpen(alvo.id);
+  await microtarefas();
+  assert.equal(casca.estadoAtual().courseId, CURSO_B);
+  assert.deepEqual(casca.logs.filter((linha) => linha.area === 'tutor'), [
+    {area: 'tutor', level: 'info', msg: 'Ponte do tutor parada: abrir conversa de outra matéria'},
+    {area: 'tutor', level: 'info', msg: 'Ponte do tutor parada: abrir conversa da matéria'},
+  ]);
 });

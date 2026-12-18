@@ -320,9 +320,9 @@ export function mensagemRecusaConta(modelo) {
 /* Textos em pt-BR do catálogo fiel (`desk/src/locales/pt-BR.json`) usados
    pelo `logText` da 1.5.3 nas linhas de log do tutor: `languageHost.logText`
    traduz a mensagem marcada antes de gravar no desk.log (o log é sempre em
-   português, independente do idioma da UI). O mapa vem da fonte única pelo
-   `catalogo-log-ptbr-gerado.mjs` (gerado por `scripts/gerar-shim-casca.mjs`),
-   não de uma lista à mão: qualquer chave do catálogo traduz. */
+   português, independente do idioma da UI). O mapa é a fonte única
+   `src/locales/pt-BR.json`, embutida por `scripts/gerar-shim-casca.mjs`: não
+   é lista à mão, então qualquer chave do catálogo traduz. */
 
 /** @param {string} body @returns {string[]} */
 function dividirMensagemEscapada(body) {
