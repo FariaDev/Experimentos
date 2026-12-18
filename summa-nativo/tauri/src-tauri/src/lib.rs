@@ -2124,6 +2124,7 @@ pub fn run() {
             conferir::casca_conferir_global_definir,
             config::casca_config_ler,
             config::casca_config_gravar,
+            config::casca_cursos_descobrir,
             config::casca_bookmarks_ler,
             config::casca_bookmarks_gravar,
             config::casca_listar_pdfs,
