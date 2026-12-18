@@ -2756,15 +2756,28 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   desfazerPromocaoDisco: (/** @type {any} */ plano) => invoke('casca_livre_promover_desfazer', {
     dirCasca: configCasca?.dir || '', sessaoId: livreSessoes.ativo()?.id || '', plano,
   }),
+  /* O `lstatSync(..., {throwIfNoEntry:false})` fiel da recuperação: confere
+     existência de pasta/palco pelo stat confinado do Rust. */
+  existeCaminho: async (/** @type {string} */ caminho) => (await statExecutor12(caminho)) !== null,
   abrirDiario: (/** @type {any} */ pedido) => invoke('casca_livre_diario_abrir', {
     dirCasca: configCasca?.dir || '', token: pedido.token, arquivos: pedido.arquivos, registro: pedido.registro,
   }),
   marcarDiario: (/** @type {string} */ token, /** @type {string} */ fase) => invoke('casca_livre_diario_marcar', {
     dirCasca: configCasca?.dir || '', token, fase,
   }),
-  restaurarDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_restaurar', {
-    dirCasca: configCasca?.dir || '', token,
-  }),
+  restaurarDiario: async (/** @type {string} */ token) => {
+    await invoke('casca_livre_diario_restaurar', {
+      dirCasca: configCasca?.dir || '', token,
+    });
+    /* O diário restaurou config/estado no disco; o boot já tinha lido o
+       estado antes da varredura — relê para a tela nascer com o restaurado. */
+    try {
+      const lido = /** @type {any} */ (await invoke('casca_config'));
+      if (typeof lido?.estadoJson === 'string' && lido.estadoJson) {
+        estadoEmMemoria = JSON.parse(lido.estadoJson);
+      }
+    } catch { /* sem releitura: segue o estado em memória */ }
+  },
   concluirDiario: (/** @type {string} */ token) => invoke('casca_livre_diario_concluir', {
     dirCasca: configCasca?.dir || '', token,
   }),

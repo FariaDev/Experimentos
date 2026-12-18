@@ -260,6 +260,17 @@ function criarSessoesLivres(deps) {
   }
 
   /**
+   * O reparo de boot do `free-boot-recovery.cjs:26`: uma sessão sem
+   * `nativePath` ganha o caminho nativo alocado (o `setNativePath` fiel),
+   * inclusive promovida — não passa pela recusa do `ensureFreeNativePath`.
+   * @param {Record<string, any>} registro @returns {Promise<Record<string, any>>}
+   */
+  async function atribuirCaminhoNativo(registro) {
+    const nativo = await deps.novoCaminhoNativo('opencode', registro.id);
+    return gravarRegistro(registro, {nativePath: nativo});
+  }
+
+  /**
    * O `createFreeRecord` fiel (free-session-host.cjs:74): registro novo
    * com o título padrão, caminho alocado e layout vazio; vira a ativa.
    * @param {any} [enginePedido] @returns {Promise<Record<string, any>>}
@@ -530,7 +541,7 @@ function criarSessoesLivres(deps) {
     capturarEscopo, escopoAtual, assertEscopo, assertAberto, mutacaoAtiva, navegacaoAtiva,
     afirmarSemMutacao, afirmarSemNavegacao, esperarMutacao, comMutacao, comNavegacao, garantirCaminho, criarRegistro, garantirAtivo,
     registrarPorToken, hidratar, definirGgbDaSessao, atualizarSessao, persistirSessao, indice, payloadAtivo,
-    ligadasDe, vincularSessao, registroAtivoOuErro, renomear,
+    atribuirCaminhoNativo, ligadasDe, vincularSessao, registroAtivoOuErro, renomear,
   };
 }
 

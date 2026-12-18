@@ -46,20 +46,31 @@ fn gravar_atomico(caminho: &Path, bytes: &[u8], comando: &str) -> Result<(), Str
         .map_err(|e| format!("{comando}: {e}"))
 }
 
-/// Lê e confere o `journal.json` de um token.
+/// Lê e confere o `journal.json` de um token (o `validJournal` fiel em
+/// `free-promotion.cjs:86-97`: versão, token do diretório, fase conhecida e
+/// arquivos presentes; falha de leitura ou parse também é inválido).
 fn ler_journal(dir: &Path, comando: &str) -> Result<Value, String> {
     let caminho = dir.join("journal.json");
+    let token = dir.file_name().and_then(|n| n.to_str()).unwrap_or("");
     let texto = crate::config::ler_texto_com_retry(&caminho).map_err(|e| {
         format!("{comando}: journal {} não lê: {e}", caminho.display())
     })?;
     let valor: Value = serde_json::from_str(&texto).map_err(|e| {
         format!("{comando}: journal {} é inválido ({e}).", caminho.display())
     })?;
-    if !valor.is_object()
-        || !valor.get("arquivos").and_then(Value::as_array).is_some_and(|a| !a.is_empty())
-    {
+    let versao_ok = valor.get("versao").and_then(Value::as_u64) == Some(1);
+    let token_ok = valor.get("token").and_then(Value::as_str) == Some(token);
+    let fase_ok = valor
+        .get("fase")
+        .and_then(Value::as_str)
+        .is_some_and(|fase| FASES.contains(&fase));
+    let arquivos_ok = valor
+        .get("arquivos")
+        .and_then(Value::as_array)
+        .is_some_and(|a| !a.is_empty());
+    if !valor.is_object() || !versao_ok || !token_ok || !fase_ok || !arquivos_ok {
         return Err(format!(
-            "{comando}: journal {} sem a lista de arquivos; esperado o formato do diário.",
+            "{comando}: journal {} é inválido; esperado versão 1, token do diretório, fase conhecida e arquivos.",
             caminho.display()
         ));
     }
@@ -198,22 +209,44 @@ pub fn casca_livre_diario_restaurar(dir_casca: String, token: String) -> Result<
         let pai = caminho.parent().ok_or_else(|| {
             format!("{comando}: caminho {caminho_txt:?} sem pasta pai.")
         })?;
-        if !pai.is_dir() {
-            return Err(format!(
-                "{comando}: pasta pai de {rotulo} ({}) não é uma pasta existente.",
-                pai.display()
-            ));
-        }
+        std::fs::create_dir_all(pai).map_err(|e| {
+            format!("{comando}: criar pasta pai de {rotulo} ({}) falhou: {e}", pai.display())
+        })?;
         if arquivo.get("existed").and_then(Value::as_bool) == Some(true) {
             let backup_rel = arquivo
                 .get("backup")
                 .and_then(Value::as_str)
                 .unwrap_or_default();
-            let bytes = std::fs::read(dir.join(backup_rel)).map_err(|e| {
-                format!("{comando}: backup de {rotulo} não lê: {e}")
-            })?;
-            gravar_atomico(caminho, &bytes, comando)?;
-        } else if caminho.symlink_metadata().is_ok_and(|m| m.is_file()) {
+            let backup = dir.join(backup_rel);
+            let meta_backup = std::fs::symlink_metadata(&backup).ok();
+            if !meta_backup.as_ref().is_some_and(|m| m.is_file()) {
+                let nome_arquivo = caminho
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                let nome_backup = if backup_rel.is_empty() {
+                    "—".to_string()
+                } else {
+                    Path::new(backup_rel)
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_else(|| "—".to_string())
+                };
+                return Err(format!(
+                    "backup ausente de {nome_arquivo}: esperado arquivo em {nome_backup}"
+                ));
+            }
+            let bytes = std::fs::read(&backup)
+                .map_err(|_| format!("backup ausente de {rotulo}: não foi possível ler"))?;
+            crate::config::gravar_atomico(caminho, &bytes)
+                .map_err(|e| format!("{comando}: gravar {} falhou: {e}", caminho.display()))?;
+        } else if let Ok(meta) = caminho.symlink_metadata() {
+            if meta.is_dir() {
+                return Err(format!(
+                    "apagar {} (criado na transação) falhou: é uma pasta",
+                    caminho.display()
+                ));
+            }
             std::fs::remove_file(caminho).map_err(|e| {
                 format!("{comando}: apagar {} (criado na transação) falhou: {e}", caminho.display())
             })?;
@@ -262,15 +295,10 @@ pub fn casca_livre_diarios_listar(dir_casca: String) -> Result<Value, String> {
         let dir = raiz.join(&token);
         match ler_journal(&dir, comando) {
             Ok(journal) => diarios.push(serde_json::json!({"token": token, "journal": journal})),
-            Err(erro) => {
-                /* free-promotion.cjs:311: diário inválido fica preservado e vai ao log fiel. */
-                crate::desklog::anexar_entrada(
-                    &dir_casca,
-                    "free",
-                    "info",
-                    &format!("diário {token} inválido; preservado"),
-                );
-                return Err(erro);
+            Err(_erro) => {
+                /* free-promotion.cjs:302-312: diário inválido é preservado e o
+                   próximo token segue; o JS loga a linha :311 no lugar e ordem. */
+                diarios.push(serde_json::json!({"token": token, "invalido": true}));
             }
         }
     }
@@ -353,29 +381,26 @@ mod testes {
     }
 
     #[test]
-    fn diario_invalido_preservado_grava_linha_fiel_e_recusa_lista() {
+    fn diario_invalido_fica_preservado_e_e_listado_como_invalido() {
         let casca = dir_temporario("invalido-log");
-        if let Ok(mut tamanho) = crate::desklog::TAMANHO_LOG.lock() {
-            *tamanho = u64::MAX;
-        }
         let token = "0123456789abcdef0123456789abcdef";
         let dir_diario = casca.join(PASTA_DIARIO).join(token);
         std::fs::create_dir_all(&dir_diario).unwrap();
         let journal = dir_diario.join("journal.json");
         std::fs::write(&journal, "{quebrado").unwrap();
-        let erro = casca_livre_diarios_listar(casca.to_string_lossy().into_owned()).unwrap_err();
-        assert!(erro.contains("inválido"), "{erro}");
-        let log = std::fs::read_to_string(casca.join("desk.log")).expect("desk.log do diário inválido");
-        let linha: Value = serde_json::from_str(log.lines().next().expect("linha do log")).unwrap();
-        assert_eq!(linha["area"], "free");
-        assert_eq!(linha["level"], "info");
-        assert_eq!(linha["msg"], format!("diário {token} inválido; preservado"));
+        let lista = casca_livre_diarios_listar(casca.to_string_lossy().into_owned()).unwrap();
+        let itens = lista.as_array().unwrap();
+        assert_eq!(itens.len(), 1);
+        assert_eq!(itens[0]["token"], token);
+        assert_eq!(itens[0]["invalido"], true);
+        assert!(itens[0].get("journal").is_none());
         assert!(journal.is_file(), "o diário inválido fica preservado");
+        assert!(!casca.join("desk.log").exists(), "a linha de inválido é do JS da recuperação");
         std::fs::remove_dir_all(&casca).ok();
     }
 
     #[test]
-    fn listar_diario_valido_nao_grava_linha_de_invalido() {
+    fn listar_diario_valido_nao_marca_invalido_e_nao_loga() {
         let casca = dir_temporario("valido-sem-log");
         if let Ok(mut tamanho) = crate::desklog::TAMANHO_LOG.lock() {
             *tamanho = u64::MAX;
@@ -385,12 +410,54 @@ mod testes {
         std::fs::create_dir_all(&dir_diario).unwrap();
         std::fs::write(
             dir_diario.join("journal.json"),
-            serde_json::json!({"arquivos": [{"rotulo": "config", "caminho": "/sintetico/config.json"}]}).to_string(),
+            serde_json::json!({
+                "versao": 1, "token": token, "fase": "prepared", "registro": {},
+                "arquivos": [{"rotulo": "config", "caminho": "/sintetico/config.json", "existed": false, "backup": null}],
+            }).to_string(),
         )
         .unwrap();
         let lista = casca_livre_diarios_listar(casca.to_string_lossy().into_owned()).unwrap();
-        assert_eq!(lista.as_array().unwrap().len(), 1);
-        assert!(!casca.join("desk.log").exists(), "diário válido não grava a linha de inválido");
+        let itens = lista.as_array().unwrap();
+        assert_eq!(itens.len(), 1);
+        assert_eq!(itens[0]["token"], token);
+        assert!(itens[0]["invalido"].is_null());
+        assert_eq!(itens[0]["journal"]["fase"], "prepared");
+        assert!(!casca.join("desk.log").exists(), "diário válido não grava linha");
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[test]
+    fn listar_devolve_tokens_em_ordem_com_invalidos_marcados() {
+        let casca = dir_temporario("ordem-mistos");
+        let token_a = "11111111111111111111111111111111";
+        let token_b = "22222222222222222222222222222222";
+        let token_c = "33333333333333333333333333333333";
+        let dir_a = casca.join(PASTA_DIARIO).join(token_a);
+        let dir_b = casca.join(PASTA_DIARIO).join(token_b);
+        let dir_c = casca.join(PASTA_DIARIO).join(token_c);
+        for dir in [&dir_a, &dir_b, &dir_c] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::write(dir_a.join("journal.json"), "{quebrado").unwrap();
+        std::fs::write(
+            dir_b.join("journal.json"),
+            serde_json::json!({
+                "versao": 1, "token": token_b, "fase": "applying", "registro": {"sessaoId": "s2"},
+                "arquivos": [{"rotulo": "desk", "caminho": "/sintetico/estado.json", "existed": false, "backup": null}],
+            }).to_string(),
+        )
+        .unwrap();
+        std::fs::write(dir_c.join("journal.json"), serde_json::json!({"versao": 1, "token": token_c}).to_string()).unwrap();
+        let lista = casca_livre_diarios_listar(casca.to_string_lossy().into_owned()).unwrap();
+        let itens = lista.as_array().unwrap();
+        assert_eq!(itens.len(), 3);
+        assert_eq!(itens[0]["token"], token_a);
+        assert_eq!(itens[0]["invalido"], true);
+        assert_eq!(itens[1]["token"], token_b);
+        assert_eq!(itens[1]["journal"]["fase"], "applying");
+        assert_eq!(itens[2]["token"], token_c);
+        assert_eq!(itens[2]["invalido"], true);
+        assert!(dir_a.join("journal.json").is_file() && dir_c.join("journal.json").is_file());
         std::fs::remove_dir_all(&casca).ok();
     }
 
