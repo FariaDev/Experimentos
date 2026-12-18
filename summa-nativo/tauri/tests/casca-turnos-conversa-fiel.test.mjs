@@ -368,7 +368,10 @@ test('shim principal: marca de evento de recusa grava turnMarks no descritor da 
   const {marcaDeTurnoDoEvento, registrarMarcaDeTurno} = await import('../casca-real/apoio-shim.mjs');
   assert.equal(typeof registrarMarcaDeTurno, 'function');
   assert.deepEqual(marcaDeTurnoDoEvento({type: 'turn_mark', turnKey: 'msg_1', message: ' Modelo indisponível. ', at: 55}), {turnKey: 'msg_1', text: 'Modelo indisponível.', state: 'pending', at: 55});
-  assert.deepEqual(marcaDeTurnoDoEvento({type: 'desk_warn', code: 'OPENCODE_MODEL_UNAVAILABLE', turnId: 't1', message: 'Troquei.', applied: true}), {turnKey: 't1', text: 'Troquei.', state: 'fallback', at: marcaDeTurnoDoEvento({type: 'desk_warn', code: 'OPENCODE_MODEL_UNAVAILABLE', turnId: 't1', message: 'Troquei.', applied: true})?.at});
+  const fallback = marcaDeTurnoDoEvento({type: 'desk_warn', code: 'OPENCODE_MODEL_UNAVAILABLE', turnId: 't1', message: 'Troquei.', applied: true});
+  assert.ok(fallback, 'desk_warn com modelo indisponível gera marca');
+  assert.ok(Number.isInteger(fallback.at), 'sem at no evento, a marca usa o relógio');
+  assert.deepEqual(fallback, {turnKey: 't1', text: 'Troquei.', state: 'fallback', at: fallback.at});
   assert.equal(marcaDeTurnoDoEvento({type: 'desk_warn', code: 'OPENCODE_MODEL_UNAVAILABLE', turnId: 't1', message: 'Troquei.', applied: false})?.state, 'pick');
   assert.equal(marcaDeTurnoDoEvento({type: 'desk_warn', code: 'OUTRO', message: 'x', turnId: 't1'}), null);
   const loja = lojaTutor();
