@@ -50,8 +50,8 @@ import {criarMetodosProvedores} from './provedores-shim.mjs';
 import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
 import {criarCicloEstudo} from './estudo-ciclo.mjs';
-import {criarMetodosCartaoAtividades, criarRascunhosPreviaAtividade, montarDocumentoAtividade, normalizarSpecAtividade, sha256HexTexto} from './cartao-atividades-shim.mjs';
-import {criarMetodosPeca, erroPecaIdAusente, idAtividadeSeguro, mensagemErroPeca, validarEntradasVerPeca} from './peca-shim.mjs';
+import {criarMetodosCartaoAtividades, criarRascunhosPreviaAtividade, montarDocumentoAtividade, normalizarSpecAtividade, sha256HexTexto, traduzirErroAtividade} from './cartao-atividades-shim.mjs';
+import {criarMetodosPeca, erroMensagemPeca, erroPecaIdAusente, idAtividadeSeguro, validarEntradasVerPeca} from './peca-shim.mjs';
 import {criarLeitorPaginasPdf, renderizarPaginaPdf} from './pdfpagina-shim.mjs';
 import {lerPaginaCaderno, descomprimirGzipCaderno} from './caderno-shim.mjs';
 import {criarMedidorDePrevia} from './previsao-shim.mjs';
@@ -4042,7 +4042,7 @@ async function executarPedidoMesa(pedido) {
           };
         }
       } catch (erro) {
-        resultado.publishError = erro instanceof Error ? erro.message : String(erro);
+        resultado.publishError = traduzirErroAtividade(erro, idiomaTutorAtual());
       }
     }
     return resultado;
@@ -4306,7 +4306,7 @@ async function aoPedidoMesa(pedido) {
   try {
     resultado = await executarPedidoMesa(pedido);
   } catch (erro) {
-    resultado = {error: erro instanceof Error ? erro.message : String(erro)};
+    resultado = {error: traduzirErroAtividade(erro, idiomaTutorAtual())};
   }
   registrarReal('mesaPedido', `${pedido.kind} -> ${resultado?.error ? `erro: ${String(resultado.error).slice(0, 120)}` : 'ok'}`);
   await invoke('casca_mesa_responder', {id: pedido.id, resultado}).catch(() => {});
@@ -4638,7 +4638,7 @@ async function inspecionarPecaExecutor12(definicao, entradas) {
     (document.body || document.documentElement).appendChild(quadro);
   }).finally(() => quadro.remove());
   if (resultado?.erro) {
-    throw new Error(mensagemErroPeca(idiomaPeca12(), 'pieceRecording', {received: resultado.erro}));
+    throw erroMensagemPeca(idiomaPeca12(), 'pieceRecording', {received: resultado.erro});
   }
   const avisos = resultado?.avisos || [];
   return {
@@ -4652,7 +4652,7 @@ async function verificarPecaExecutor12(definicao, entradas = {}) {
   const resultado = await inspecionarPecaExecutor12(definicao, entradas);
   if (resultado.bloqueante) {
     const motivos = resultado.avisos.filter((aviso) => aviso.bloqueante).map((aviso) => aviso.texto).join('; ');
-    throw new Error(mensagemErroPeca(idiomaPeca12(), 'pieceBlocked', {reasons: motivos}));
+    throw erroMensagemPeca(idiomaPeca12(), 'pieceBlocked', {reasons: motivos});
   }
   return resultado.passos;
 }
