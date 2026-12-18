@@ -1,20 +1,17 @@
 // @ts-check
-/* Lacunas 3 — fusão com o legado (1.5.3 `desk/activity-store.cjs:427-446,533-568`;
-   `desk/activity-host.cjs:75-85,105-136,167-181`): a loja em disco é uma só
-   para a 1.5.3; o porte lê o legado `activities/<24hex>/...` via
-   `lerAtividadesLegadas` e a loja viva em `activities/<hash(id:legado:…)>/`.
-   A fusão tem de devolver a mesma ordem/forma do `store.list`/`read`/
-   `stateGet`/`stateSave`/`publish` fiéis (createdAt desc, metadados do
-   índice, hash estrito no estado, gravação do estado/revisão sem tocar no
-   legado nem em `activities.json`), sem perder itens legíveis quando há
-   conflito de id ou arquivo ilegível. */
+/* Lacunas 3 — loja única no lugar (1.5.3 `desk/activity-store.cjs:169-184,
+   291-306,338-347,363-394,471-503,546-567`): a conversa antiga chega como
+   token `legado:<rel>` e a loja o traduz para `<casca>/<rel>` antes de
+   calcular a identidade portátil (`rel:<rel>`). A lista, a leitura, o estado
+   e a revisão usam a mesma pasta original `activities/<hash(rel:…)>/` — sem
+   cópia, sem fusão de listas e sem `activities.json`. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarMetodosCartaoAtividades, normalizarSpecAtividade, sha256HexTexto} from '../casca-real/cartao-atividades-shim.mjs';
 import {montarAtividadesLegadas} from '../casca-real/leitor-legado.mjs';
-import {criarLojaAtividadesFake, caminhoDoc, caminhoIndice, caminhoEstado, pastaDaConversa} from './apoio-loja-atividades-fake.mjs';
+import {criarLojaAtividadesFake, pastaDaConversa} from './apoio-loja-atividades-fake.mjs';
 
 const SPEC_A = {
   title: 'Contador legado', objective: 'Revisar o contador', alternativeMarkdown: 'some',
@@ -34,13 +31,14 @@ const SPEC_CONFLITO_LOJA = {
 };
 
 const hashDe = (spec) => 'sha256:' + sha256HexTexto(JSON.stringify(normalizarSpecAtividade(spec)));
+const DIR_CA = '/tmp/casca-atividades-legado-lugar';
 const REL_CONVERSA = 'conversations/claude-11111111-1111-4111-8111-111111111111.json';
 const CONVERSA = `legado:${REL_CONVERSA}`;
-const CONVERSA_ABS = `/pasta-antiga-da-1.5.3/${REL_CONVERSA}`;
-const PASTA_LEGADA = 'b'.repeat(24);
+const CONVERSA_ABS = `${DIR_CA}/${REL_CONVERSA}`;
+const PASTA_LEGADA = pastaDaConversa(CONVERSA_ABS, DIR_CA);
 const PASTA_CORROMPIDA = 'c'.repeat(24);
 
-/** Loja legada sintética no layout da 1.5.3 (arquivos relativos -> texto). */
+/** Loja sintética no layout da 1.5.3 na pasta original da conversa. */
 function legadoSintetico() {
   const specA = normalizarSpecAtividade(SPEC_A);
   const specB = normalizarSpecAtividade(SPEC_B);
@@ -88,17 +86,24 @@ function legadoSintetico() {
   return {mapa, hashes: {a: hashA, b: hashB, conflito: hashConflito}};
 }
 
-function criarMundoLegado({idioma = 'pt-BR', loja = criarLojaAtividadesFake(), legado = legadoSintetico()} = {}) {
+/** Fake em disco com a loja legada já semeada na pasta original. */
+function lojaLegada(legado = legadoSintetico()) {
+  const loja = criarLojaAtividadesFake({runtime: DIR_CA});
+  for (const [rel, texto] of legado.mapa) loja.arquivos.set(rel, texto);
+  return loja;
+}
+
+function pastasDeAtividade(loja) {
+  return [...new Set([...loja.arquivos.keys()]
+    .filter((chave) => chave.startsWith('activities/'))
+    .map((chave) => chave.split('/')[1]))].sort();
+}
+
+function criarMundoLegado({idioma = 'pt-BR', loja = lojaLegada(), legado = legadoSintetico()} = {}) {
   const estudo = new Map();
   const documentos = new Map();
   const escritos = [];
   const invoke = async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
-    if (comando === 'casca_estudo_ler') return estudo.get(args.nome) ?? null;
-    if (comando === 'casca_estudo_gravar') {
-      escritos.push({comando, nome: args.nome});
-      estudo.set(args.nome, args.texto);
-      return null;
-    }
     if (comando === 'casca_atividade_doc_gravar') {
       documentos.set(`${args.id}-v${args.versao}`, args.html);
       return null;
@@ -115,13 +120,13 @@ function criarMundoLegado({idioma = 'pt-BR', loja = criarLojaAtividadesFake(), l
     cursoAtual: () => ({id: 'curso-b1'}),
     temaAtual: () => 'light',
     idiomaAtividade: () => idioma,
+    diretorioCasca: () => DIR_CA,
     montarCorpoPeca: (/** @type {any} */ definicao) => `<div id="mesa-activity-root">${definicao.titulo}</div>`,
     cssRoteiroPeca: () => '',
     agora: () => 1000,
-    lerAtividadesLegadas: async () => montarAtividadesLegadas(legado.mapa),
   });
   return {
-    cartao, loja, legado, estudo, documentos, escritos, invoke,
+    cartao, loja, estudo, documentos, escritos, invoke, legado,
     escopo: () => cartao.capturarEscopoAtividade(),
     reiniciar: () => criarMundoLegado({idioma, loja, legado}),
   };
@@ -142,45 +147,36 @@ test('legado: montarAtividadesLegadas pula arquivo ilegível sem perder os itens
   assert.equal(itemA.callRef, 'ref-legado1', 'callRef do índice preservado');
 });
 
-test('legado: lista fundida ordena por createdAt desc e preserva os metadados do item 1.5.3', async () => {
-  const legado = legadoSintetico();
-  const hashLoja = hashDe({...SPEC_CONFLITO_LOJA, title: 'Loja nova'});
-  const loja = criarLojaAtividadesFake();
-  loja.semear(CONVERSA, {
-    items: [{
-      id: 'act-novo1', version: 1, hash: hashLoja, conversationId: CONVERSA, generation: 1,
-      toolCallId: 'call-novo', callRef: 'ref-novo', kind: 'activity', title: 'Loja nova',
-      objective: 'Criada no porte', createdAt: 300, bytes: 44, katex: false,
-    }],
-    docs: true,
-  });
-  /* `semear` só escreve doc quando o item traz spec inline; a loja viva do
-     porte guarda o spec em docs/nome. */
-  loja.arquivos.set(caminhoDoc(CONVERSA, 'act-novo1', 1), JSON.stringify({
-    schema: 1, hash: hashLoja, spec: normalizarSpecAtividade({...SPEC_CONFLITO_LOJA, title: 'Loja nova'}),
-  }));
-  const mundo = criarMundoLegado({loja, legado});
+test('legado: lista usa a loja única da pasta original, ordena createdAt desc e preserva metadados da 1.5.3', async () => {
+  const mundo = criarMundoLegado();
   const lista = await mundo.cartao.metodos.activityList();
   assert.deepEqual(lista.items.map((/** @type {any} */ item) => item.id),
-    ['act-novo1', 'act-legado1', 'act-conflito1', 'act-legado2'],
-    'store.list 1.5.3 ordena por createdAt desc mesmo fundindo loja viva + legado (activity-store.cjs:427-433)');
+    ['act-legado1', 'act-conflito1', 'act-legado2', 'act-quebrado1'],
+    'store.list 1.5.3 ordena por createdAt desc direto do índice da pasta original (activity-store.cjs:427-433)');
   const itemA = lista.items.find((/** @type {any} */ item) => item.id === 'act-legado1');
   assert.deepEqual(itemA.heights, [[320, 400], [720, 380]], 'heights preservados na lista (activity-frame.mjs:355)');
   assert.equal(itemA.callRef, 'ref-legado1', 'callRef preservado como no índice da 1.5.3');
-  assert.equal(itemA.conversationId, CONVERSA, 'conversa é o token legado do porte');
+  assert.equal(itemA.conversationId, CONVERSA_ABS, 'item da loja da 1.5.3 guarda o caminho da sessão');
   assert.equal('spec' in itemA, false, 'item de lista não carrega spec (activity-store.cjs:427-433)');
   assert.equal('courseId' in itemA, false, 'item da 1.5.3 não tem courseId');
   assert.equal(itemA.scopeRef, lista.items[0].scopeRef, 'scopeRef é do host em todos os itens');
 
   const escopo = await mundo.escopo();
   const lida = await mundo.cartao.metodos.activityRead({id: 'act-legado1', version: 1, scopeRef: escopo.scopeRef});
-  assert.equal(lida.item.conversationId, CONVERSA);
+  assert.equal(lida.item.conversationId, CONVERSA_ABS);
   assert.equal(lida.item.callRef, 'ref-legado1');
   assert.deepEqual(lida.item.heights, [[320, 400], [720, 380]]);
   assert.deepEqual(lida.spec, normalizarSpecAtividade(SPEC_A));
 
+  await assert.rejects(
+    mundo.cartao.metodos.activityRead({id: 'act-quebrado1', version: 1, scopeRef: escopo.scopeRef}),
+    (/** @type {any} */ erro) => erro instanceof Error && erro.code === 'CORRUPT'
+      && erro.message.includes('act-quebrado1-v1.json'),
+    'listar não lê docs (o item do índice aparece); ler o doc ilegível vira CORRUPT corruptFile (activity-store.cjs:257-263,437-446)',
+  );
+
   const estado = await mundo.cartao.metodos.activityStateGet({
-    id: 'act-legado1', version: 1, hash: legado.hashes.a, scopeRef: escopo.scopeRef,
+    id: 'act-legado1', version: 1, hash: legadoSintetico().hashes.a, scopeRef: escopo.scopeRef,
   });
   assert.deepEqual(estado.state, {values: {passo: 2}, attempt: null});
   assert.equal(estado.updatedAt, 222);
@@ -206,10 +202,11 @@ test('legado: stateGet exige hash string igual ao item (STALE) como o store fiel
   );
 });
 
-test('legado: stateSave grava na loja viva, preserva o legado byte a byte e não grava activities.json', async () => {
+test('legado: stateSave grava state.json na pasta original, preserva os demais arquivos e não cria pasta nova', async () => {
   const legado = legadoSintetico();
-  const antes = new Map(legado.mapa);
-  const loja = criarLojaAtividadesFake();
+  const loja = lojaLegada(legado);
+  const antes = new Map(loja.arquivos);
+  const pastasAntes = pastasDeAtividade(loja);
   const mundo = criarMundoLegado({loja, legado});
   const escopo = await mundo.escopo();
   const salvo = await mundo.cartao.metodos.activityStateSave({
@@ -218,17 +215,22 @@ test('legado: stateSave grava na loja viva, preserva o legado byte a byte e não
   });
   assert.deepEqual(salvo, {saved: true, updatedAt: 1000},
     'stateSave da 1.5.3 grava state.json e devolve {saved:true, updatedAt} (activity-store.cjs:546-568)');
-  assert.deepEqual(mundo.legado.mapa, antes, 'pasta legada intacta (inclusive arquivos ilegíveis)');
-  assert.equal(mundo.escritos.some((escrito) => escrito.nome === 'activities.json'), false,
-    'nenhuma gravação em activities.json');
+  assert.deepEqual(pastasDeAtividade(loja), pastasAntes, 'nenhuma pasta nova em activities/');
+  assert.deepEqual([...loja.arquivos.keys()].sort(), [...antes.keys()].sort(),
+    'stateSave só regrava o state.json existente da pasta original');
+  for (const [rel, texto] of antes) {
+    if (rel === `activities/${PASTA_LEGADA}/state.json`) continue;
+    assert.equal(loja.arquivos.get(rel), texto, `${rel} preservado byte a byte`);
+  }
   assert.equal(mundo.estudo.has('activities.json'), false);
-  const pastaViva = pastaDaConversa(CONVERSA);
-  assert.ok(loja.arquivos.has(`activities/${pastaViva}/index.json`), 'item legado é adotado na loja viva do porte');
-  assert.ok(loja.arquivos.has(`activities/${pastaViva}/docs/act-legado1-v1.json`));
-  const arquivoEstado = JSON.parse(String(loja.arquivos.get(caminhoEstado(CONVERSA))));
+  assert.equal(mundo.escritos.some((/** @type {any} */ escrito) => escrito.pasta !== PASTA_LEGADA), false,
+    'toda gravação vai para a pasta original');
+  const arquivoEstado = JSON.parse(String(loja.arquivos.get(`activities/${PASTA_LEGADA}/state.json`)));
   assert.deepEqual(arquivoEstado.items[`act-legado1@1@${legado.hashes.a}`], {
     state: {values: {passo: 9, entradas: {alvo: '40'}}, attempt: null}, updatedAt: 1000,
   });
+  assert.deepEqual(arquivoEstado.items[`act-legado2@1@${legado.hashes.b}`],
+    {state: {values: {passo: 7}, attempt: null}, updatedAt: 111}, 'estado dos outros itens preservado');
 
   const lido = await mundo.cartao.metodos.activityStateGet({
     id: 'act-legado1', version: 1, hash: legado.hashes.a, scopeRef: escopo.scopeRef,
@@ -238,63 +240,91 @@ test('legado: stateSave grava na loja viva, preserva o legado byte a byte e não
 
   const reaberto = mundo.reiniciar();
   const lista = await reaberto.cartao.metodos.activityList();
-  assert.deepEqual(lista.items.map((/** @type {any} */ item) => item.id), ['act-legado1', 'act-conflito1', 'act-legado2'],
-    'item adotado não duplica o legado (loja viva vence por id+versão)');
+  assert.deepEqual(lista.items.map((/** @type {any} */ item) => item.id),
+    ['act-legado1', 'act-conflito1', 'act-legado2', 'act-quebrado1'],
+    'reabrir a loja lê o mesmo índice da pasta original');
   const escopoReaberto = await reaberto.escopo();
   const estadoReaberto = await reaberto.cartao.metodos.activityStateGet({
     id: 'act-legado1', version: 1, hash: legado.hashes.a, scopeRef: escopoReaberto.scopeRef,
   });
   assert.deepEqual(estadoReaberto.state, {values: {passo: 9, entradas: {alvo: '40'}}, attempt: null},
-    'estado adotado persiste no disco da loja viva');
+    'estado persiste no state.json da pasta original (activity-store.cjs:546-567)');
 });
 
-test('legado: conflito de id e arquivo ilegível não perdem dados nem sobrescrevem o legado', async () => {
-  const legado = legadoSintetico();
-  const antes = new Map(legado.mapa);
+test('legado: pasta canônica da sessão vence a chave antiga sem fundir listas e não toca na outra pasta', async () => {
   const hashLojaConflito = hashDe(SPEC_CONFLITO_LOJA);
-  const loja = criarLojaAtividadesFake();
-  loja.semear(CONVERSA, {
-    items: [{
-      id: 'act-conflito1', version: 1, hash: hashLojaConflito, conversationId: CONVERSA,
-      generation: 1, toolCallId: 'call-conflito-loja', callRef: 'ref-conflito-loja', kind: 'activity',
-      title: SPEC_CONFLITO_LOJA.title, objective: SPEC_CONFLITO_LOJA.objective,
-      createdAt: 150, bytes: 99, katex: false, spec: SPEC_CONFLITO_LOJA,
-    }],
-    docs: true,
-  });
-  const mundo = criarMundoLegado({loja, legado});
+  const hashLegadoConflito = hashDe(SPEC_CONFLITO_LEGADO);
+  const PASTA_CHAVE_ANTIGA = sha256HexTexto(CONVERSA_ABS).slice(0, 24);
+  assert.notEqual(PASTA_CHAVE_ANTIGA, PASTA_LEGADA);
+  const itemLoja = {
+    id: 'act-conflito1', version: 1, hash: hashLojaConflito, conversationId: CONVERSA_ABS,
+    generation: 1, toolCallId: 'call-conflito-loja', callRef: 'ref-conflito-loja', kind: 'activity',
+    title: SPEC_CONFLITO_LOJA.title, objective: SPEC_CONFLITO_LOJA.objective,
+    createdAt: 150, bytes: 99, katex: false,
+  };
+  const itemLegado = {
+    id: 'act-conflito1', version: 1, hash: hashLegadoConflito, conversationId: CONVERSA_ABS,
+    generation: 1, toolCallId: 'call-conflito', kind: 'activity',
+    title: SPEC_CONFLITO_LEGADO.title, objective: SPEC_CONFLITO_LEGADO.objective,
+    createdAt: 150, bytes: 88, katex: false,
+  };
+  const itemQuebrado = {
+    id: 'act-quebrado1', version: 1, hash: 'sha256:' + 'e'.repeat(64), conversationId: CONVERSA_ABS,
+    generation: 1, toolCallId: 'call-quebrado', kind: 'activity',
+    title: 'Sem doc', objective: 'Arquivo ilegível', createdAt: 50, bytes: 10, katex: false,
+  };
+  const loja = criarLojaAtividadesFake({runtime: DIR_CA});
+  loja.arquivos.set(`activities/${PASTA_LEGADA}/index.json`, JSON.stringify({
+    schema: 1, conversationId: CONVERSA_ABS, portableId: `rel:${REL_CONVERSA}`, items: [itemLoja],
+  }));
+  loja.arquivos.set(`activities/${PASTA_LEGADA}/docs/act-conflito1-v1.json`,
+    JSON.stringify({schema: 1, hash: hashLojaConflito, spec: normalizarSpecAtividade(SPEC_CONFLITO_LOJA)}));
+  loja.arquivos.set(`activities/${PASTA_CHAVE_ANTIGA}/index.json`, JSON.stringify({
+    schema: 1, conversationId: CONVERSA_ABS, items: [itemLegado, itemQuebrado],
+  }));
+  loja.arquivos.set(`activities/${PASTA_CHAVE_ANTIGA}/docs/act-conflito1-v1.json`,
+    JSON.stringify({schema: 1, hash: hashLegadoConflito, spec: normalizarSpecAtividade(SPEC_CONFLITO_LEGADO)}));
+  loja.arquivos.set(`activities/${PASTA_CHAVE_ANTIGA}/docs/act-quebrado1-v1.json`, '{isto não é json');
+  const antigaAntes = new Map([...loja.arquivos].filter(([rel]) => rel.includes(`/${PASTA_CHAVE_ANTIGA}/`)));
+
+  const mundo = criarMundoLegado({loja});
   const escopo = await mundo.escopo();
   const lista = await mundo.cartao.metodos.activityList();
-  assert.deepEqual(lista.items.map((/** @type {any} */ item) => item.id), ['act-legado1', 'act-conflito1', 'act-legado2'],
-    'conflito por id+versão fica uma vez (loja viva vence), os outros itens legíveis permanecem');
-  const conflito = lista.items.find((/** @type {any} */ item) => item.id === 'act-conflito1');
-  assert.equal(conflito.hash, hashLojaConflito, 'item da loja viva prevalece no conflito de id+versão');
+  assert.deepEqual(lista.items.map((/** @type {any} */ item) => item.id), ['act-conflito1'],
+    'locateDir acha a canônica primeiro; a pasta da chave antiga não é fundida (activity-store.cjs:374-385)');
+  const conflito = lista.items[0];
+  assert.equal(conflito.hash, hashLojaConflito, 'o item servido é o da canônica');
   assert.equal(conflito.title, SPEC_CONFLITO_LOJA.title);
   assert.equal(lista.items.some((/** @type {any} */ item) => item.id === 'act-quebrado1'), false,
-    'doc ilegível continua fora da lista (o arquivo fica preservado no legado)');
+    'índice de outra pasta não entra na lista');
 
   const lida = await mundo.cartao.metodos.activityRead({id: 'act-conflito1', version: 1, scopeRef: escopo.scopeRef});
-  assert.equal(lida.spec.title, SPEC_CONFLITO_LOJA.title, 'leitura do conflito não troca a versão da loja viva');
-  const legadoAntes = String(legado.mapa.get(`activities/${PASTA_LEGADA}/docs/act-conflito1-v1.json`));
+  assert.equal(lida.spec.title, SPEC_CONFLITO_LOJA.title, 'leitura vem da canônica');
   await assert.rejects(
     mundo.cartao.metodos.activityStateSave({
-      id: 'act-conflito1', version: 1, hash: legado.hashes.conflito, scopeRef: escopo.scopeRef,
+      id: 'act-conflito1', version: 1, hash: hashLegadoConflito, scopeRef: escopo.scopeRef,
       state: {values: {passo: 1}, attempt: null},
     }),
     (/** @type {any} */ erro) => erro instanceof Error && erro.code === 'STALE',
-    'gravar estado com hash legado no item em conflito é STALE (activity-store.cjs:556-558)',
+    'hash do item da outra pasta é STALE (activity-store.cjs:556-558)',
   );
-  assert.equal(String(legado.mapa.get(`activities/${PASTA_LEGADA}/docs/act-conflito1-v1.json`)), legadoAntes,
-    'documento legado em conflito preservado');
-  assert.deepEqual(legado.mapa, antes, 'nenhum arquivo legado (incluindo os ilegíveis) foi alterado');
-  assert.ok(legado.mapa.get(`activities/${PASTA_CORROMPIDA}/index.json`) === '{índice ilegível');
-  assert.ok(legado.mapa.get(`activities/${PASTA_LEGADA}/docs/act-quebrado1-v1.json`) === '{isto não é json');
+  const salvo = await mundo.cartao.metodos.activityStateSave({
+    id: 'act-conflito1', version: 1, hash: hashLojaConflito, scopeRef: escopo.scopeRef,
+    state: {values: {passo: 3}, attempt: null},
+  });
+  assert.deepEqual(salvo, {saved: true, updatedAt: 1000});
+  assert.ok(loja.arquivos.has(`activities/${PASTA_LEGADA}/state.json`));
+  assert.equal(loja.arquivos.has(`activities/${PASTA_CHAVE_ANTIGA}/state.json`), false);
+  for (const [rel, texto] of antigaAntes) {
+    assert.equal(loja.arquivos.get(rel), texto, `pasta da chave antiga intacta: ${rel}`);
+  }
 });
 
-test('legado: revisão por activityId adota as versões legadas na loja viva e publica a nova versão', async () => {
+test('legado: revisão por activityId publica a nova versão na pasta original sem criar pasta nova', async () => {
   const legado = legadoSintetico();
-  const antes = new Map(legado.mapa);
-  const loja = criarLojaAtividadesFake();
+  const loja = lojaLegada(legado);
+  const antes = new Map(loja.arquivos);
+  const pastasAntes = pastasDeAtividade(loja);
   const mundo = criarMundoLegado({loja, legado});
   const escopo = await mundo.escopo();
   const revisada = await mundo.cartao.publicarAtividadeDaPonte({
@@ -305,17 +335,30 @@ test('legado: revisão por activityId adota as versões legadas na loja viva e p
   assert.equal(revisada.id, 'act-legado1');
   assert.equal(revisada.version, 2, 'revisão da 1.5.3 cria v2 no mesmo id (activity-store.cjs:476-498)');
   assert.equal(revisada.title, 'Contador revisado');
-  assert.deepEqual(mundo.legado.mapa, antes, 'revisão não altera a pasta legada');
-  const docV2 = loja.doc(CONVERSA, 'act-legado1', 2);
+  assert.equal(revisada.conversationId, CONVERSA_ABS);
+  assert.deepEqual(pastasDeAtividade(loja), pastasAntes, 'revisão não cria nenhuma pasta nova em activities/');
+  assert.equal(loja.arquivos.has(`activities/${PASTA_LEGADA}/docs/act-legado1-v2.json`), true,
+    'doc v2 vai para docs/ da pasta original');
+  const docV2 = loja.doc(CONVERSA_ABS, 'act-legado1', 2, DIR_CA);
   assert.equal(docV2.spec.title, 'Contador revisado');
+  for (const [rel, texto] of antes) {
+    if (rel === `activities/${PASTA_LEGADA}/index.json`) continue;
+    assert.equal(loja.arquivos.get(rel), texto, `${rel} preservado byte a byte na revisão`);
+  }
+  const index = JSON.parse(String(loja.arquivos.get(`activities/${PASTA_LEGADA}/index.json`)));
+  assert.equal(index.conversationId, CONVERSA_ABS);
+  assert.equal(index.portableId, `rel:${REL_CONVERSA}`);
+  assert.deepEqual(index.items.map((/** @type {any} */ item) => `${item.id}@v${item.version}`),
+    ['act-legado2@v1', 'act-legado1@v1', 'act-conflito1@v1', 'act-quebrado1@v1', 'act-legado1@v2']);
+
   const lista = await mundo.cartao.metodos.activityList();
   assert.deepEqual(lista.items.map((/** @type {any} */ item) => `${item.id}@v${item.version}`),
-    ['act-legado1@v2', 'act-legado1@v1', 'act-conflito1@v1', 'act-legado2@v1'],
-    'lista fundida mantém v2 e v1 uma vez cada, ordenada por createdAt desc');
+    ['act-legado1@v2', 'act-legado1@v1', 'act-conflito1@v1', 'act-legado2@v1', 'act-quebrado1@v1'],
+    'store.list da loja única ordena v2 e v1 por createdAt desc (activity-store.cjs:427-433)');
 
   const estadoV1 = await mundo.cartao.metodos.activityStateGet({
     id: 'act-legado1', version: 1, hash: legado.hashes.a, scopeRef: escopo.scopeRef,
   });
   assert.deepEqual(estadoV1.state, {values: {passo: 2}, attempt: null},
-    'estado legado da v1 preservado na adoção (activity-store.cjs:541-542)');
+    'estado da v1 preservado na pasta original (activity-store.cjs:541-542)');
 });
