@@ -239,6 +239,20 @@ globalThis.__TAURI_INTERNALS__ = {
       const texto = legadoVirtual.get(args.relativo);
       return texto === undefined ? null : Buffer.from(texto, 'utf8').toString('base64');
     }
+    if (comando === 'casca_atividade_loja_ler_index') {
+      return legadoVirtual.get(`activities/${args.pasta}/index.json`) ?? null;
+    }
+    if (comando === 'casca_atividade_loja_ler_state') {
+      return legadoVirtual.get(`activities/${args.pasta}/state.json`) ?? null;
+    }
+    if (comando === 'casca_atividade_loja_ler_doc') {
+      return legadoVirtual.get(`activities/${args.pasta}/docs/${args.id}-v${args.versao}.json`) ?? null;
+    }
+    if (comando === 'casca_atividade_loja_listar_pastas') {
+      return [...new Set([...legadoVirtual.keys()]
+        .filter((rel) => rel.startsWith('activities/'))
+        .map((rel) => rel.split('/')[1]))].sort();
+    }
     return undefined;
   },
 };

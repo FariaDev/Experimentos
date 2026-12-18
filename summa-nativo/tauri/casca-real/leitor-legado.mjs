@@ -312,19 +312,36 @@ function montarAtividadesLegadas(arquivos, tokenPorUuid = new Map()) {
         hash: typeof itemBruto.hash === 'string' ? itemBruto.hash : '',
         conversationId,
         generation: Number.isInteger(itemBruto.generation) && itemBruto.generation >= 1 ? itemBruto.generation : 1,
-        courseId: '',
         toolCallId: typeof itemBruto.toolCallId === 'string' ? itemBruto.toolCallId : '',
+        ...(typeof itemBruto.callRef === 'string' ? {callRef: itemBruto.callRef} : {}),
         ...(typeof itemBruto.pieceCallId === 'string' && itemBruto.pieceCallId ? {pieceCallId: itemBruto.pieceCallId} : {}),
-        scopeRef: '',
         createdAt: Number.isFinite(itemBruto.createdAt) ? itemBruto.createdAt : 0,
+        ...(typeof itemBruto.title === 'string' ? {title: itemBruto.title} : {}),
+        ...(typeof itemBruto.objective === 'string' ? {objective: itemBruto.objective} : {}),
+        ...(typeof itemBruto.kind === 'string' ? {kind: itemBruto.kind} : {}),
+        ...(Number.isFinite(itemBruto.bytes) ? {bytes: itemBruto.bytes} : {}),
+        ...(typeof itemBruto.katex === 'boolean' ? {katex: itemBruto.katex} : {}),
+        ...(typeof itemBruto.view === 'string' ? {view: itemBruto.view} : {}),
+        ...(Array.isArray(itemBruto.heights) ? {heights: itemBruto.heights} : {}),
         spec: doc.spec,
       });
       const chave = `${itemBruto.id}@${versao}@${itemBruto.hash}`;
       const entradaEstado = estadosDoDir[chave];
       if (ehObjetoLegado(entradaEstado) && ehObjetoLegado(entradaEstado.state)) {
         states[chave] = {
+          state: entradaEstado.state,
           values: ehObjetoLegado(entradaEstado.state.values) ? entradaEstado.state.values : {},
           attempt: entradaEstado.state.attempt ?? null,
+          updatedAt: Number.isFinite(entradaEstado.updatedAt) ? entradaEstado.updatedAt : 0,
+        };
+      } else if (ehObjetoLegado(entradaEstado) && (entradaEstado.values !== undefined || entradaEstado.attempt !== undefined)) {
+        const state = {};
+        if (entradaEstado.values !== undefined) state.values = entradaEstado.values;
+        if (entradaEstado.attempt !== undefined) state.attempt = entradaEstado.attempt;
+        states[chave] = {
+          state,
+          values: ehObjetoLegado(state.values) ? state.values : {},
+          attempt: state.attempt ?? null,
           updatedAt: Number.isFinite(entradaEstado.updatedAt) ? entradaEstado.updatedAt : 0,
         };
       }

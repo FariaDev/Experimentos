@@ -321,6 +321,14 @@ test('D3: promover cria a pasta, a config, o desk e o recibo, e adota a matéria
   assert.ok(disco.ordem.indexOf('diario:applying') < disco.ordem.indexOf('commit'), disco.ordem.join(','));
 });
 
+test('D3: promover grava as matérias ocultas só no formato {id, path} da 1.5.3', async () => {
+  const {materiais, disco} = montarD2D3();
+  disco.config.hiddenCourses = ['Fisica Legada', {id: 'Logica', path: '/v/Logica'}];
+  await materiais.salvarMaterial({title: 'Aula', markdown: MD_AULA});
+  await materiais.promover('Física Nova');
+  assert.deepEqual(disco.config.hiddenCourses, [{id: 'Fisica Legada', path: ''}, {id: 'Logica', path: '/v/Logica'}]);
+});
+
 test('D3: falha no commit desfaz config, desk, pasta e registro (rollback fiel)', async () => {
   const {materiais, sessoes, disco} = montarD2D3({
     sobrescreverDeps: {
@@ -489,6 +497,40 @@ test('logs 1.5.3 promoção: rollback que falha ao restaurar o diário grava fre
   ]);
 });
 
+test('logs 1.5.3 promoção: rollback que falha ao desfazer o disco grava free/info (free-promotion-host.cjs:151)', async () => {
+  const cena = montarD2D3({
+    sobrescreverDeps: {
+      commitPromocao: async () => { throw new Error('rename falhou'); },
+      desfazerPromocaoDisco: async () => { throw new Error('disco travou'); },
+    },
+  });
+  await cena.materiais.salvarMaterial({title: 'Aula', markdown: MD_AULA});
+  await assert.rejects(cena.materiais.promover('Física Nova'), /rename falhou/);
+  assert.deepEqual(cena.disco.logs, [
+    {area: 'free', level: 'info', msg: 'rollback da promoção falhou: disco travou'},
+  ]);
+});
+
+test('logs 1.5.3 promoção: diário e disco falhando no mesmo rollback gravam só a primeira falha e os passos continuam (free-promotion-host.cjs:149-152)', async () => {
+  let desfezDisco = 0;
+  let concluiuDiario = 0;
+  const cena = montarD2D3({
+    sobrescreverDeps: {
+      commitPromocao: async () => { throw new Error('rename falhou'); },
+      restaurarDiario: async () => { throw new Error('backup sumiu'); },
+      desfazerPromocaoDisco: async () => { desfezDisco += 1; throw new Error('disco travou'); },
+      concluirDiario: async () => { concluiuDiario += 1; },
+    },
+  });
+  await cena.materiais.salvarMaterial({title: 'Aula', markdown: MD_AULA});
+  await assert.rejects(cena.materiais.promover('Física Nova'), /rename falhou/);
+  assert.equal(desfezDisco, 1, 'o passo do disco continua rodando mesmo com a falha do diário');
+  assert.equal(concluiuDiario, 1, 'a limpeza/conclusão do diário segue depois das falhas');
+  assert.deepEqual(cena.disco.logs, [
+    {area: 'free', level: 'info', msg: 'rollback da promoção falhou: backup sumiu'},
+  ]);
+});
+
 test('logs 1.5.3 promoção: promoção bem-sucedida não grava linhas de falha do diário', async () => {
   const cena = montarD2D3();
   await cena.materiais.salvarMaterial({title: 'Aula', markdown: MD_AULA});
@@ -552,4 +594,58 @@ test('logs 1.5.3 boot: recuperação em committing concluída com sucesso não g
   await cena.deps.marcarDiario('e'.repeat(32), 'committing');
   assert.equal(await cena.materiais.recuperarPromocoes(), 1);
   assert.deepEqual(cena.disco.logs, []);
+});
+
+test('logs 1.5.3 boot: conclusão de diário recusada pelo store grava free/info (free-promotion.cjs:334)', async () => {
+  const token = 'f'.repeat(32);
+  const cena = montarD2D3({
+    sobrescreverDeps: {
+      commitPromocao: async () => { throw new Error('store recusou'); },
+    },
+  });
+  await cena.materiais.salvarMaterial({title: 'Aula', markdown: MD_AULA});
+  const plano = await cena.deps.prepararPromocao({
+    parentDir: '/pai-escolhido', nomePastaBase: 'Física Nova', token,
+    materiais: cena.sessoes.ativo().materials.map((m) => ({name: m.name, path: m.path, bytes: m.bytes, sha256: m.sha256})),
+  });
+  await cena.deps.abrirDiario({
+    token,
+    arquivos: [{rotulo: 'config', caminho: '/casca-d2d3/config.json'}, {rotulo: 'desk', caminho: '/casca-d2d3/estado.json'}],
+    registro: {
+      courseId: 'curso-novo-1', courseName: 'Física Nova', courseState: {},
+      plano, sessaoId: 's1', nativePath: 'tutor/ses_local_s1',
+    },
+  });
+  await cena.deps.marcarDiario(token, 'committing');
+  await assert.rejects(cena.materiais.recuperarPromocoes(), /store recusou/);
+  assert.deepEqual(cena.disco.logs, [
+    {area: 'free', level: 'info', msg: `conclusão do diário ${token} recusada pelo store: store recusou`},
+  ]);
+});
+
+test('logs 1.5.3 boot: falha na recuperação do diário grava free/info (free-promotion.cjs:348)', async () => {
+  const token = '1'.repeat(32);
+  const cena = montarD2D3({
+    sobrescreverDeps: {
+      lerDesk: () => { throw new Error('desk travado'); },
+    },
+  });
+  await cena.materiais.salvarMaterial({title: 'Aula', markdown: MD_AULA});
+  const plano = await cena.deps.prepararPromocao({
+    parentDir: '/pai-escolhido', nomePastaBase: 'Física Nova', token,
+    materiais: cena.sessoes.ativo().materials.map((m) => ({name: m.name, path: m.path, bytes: m.bytes, sha256: m.sha256})),
+  });
+  await cena.deps.abrirDiario({
+    token,
+    arquivos: [{rotulo: 'config', caminho: '/casca-d2d3/config.json'}, {rotulo: 'desk', caminho: '/casca-d2d3/estado.json'}],
+    registro: {
+      courseId: 'curso-novo-1', courseName: 'Física Nova', courseState: {},
+      plano, sessaoId: 's1', nativePath: 'tutor/ses_local_s1',
+    },
+  });
+  await cena.deps.marcarDiario(token, 'committing');
+  await assert.rejects(cena.materiais.recuperarPromocoes(), /desk travado/);
+  assert.deepEqual(cena.disco.logs, [
+    {area: 'free', level: 'info', msg: `recuperação do diário ${token} falhou: desk travado`},
+  ]);
 });

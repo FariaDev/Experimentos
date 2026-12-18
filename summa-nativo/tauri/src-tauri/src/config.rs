@@ -365,6 +365,27 @@ pub struct ConfigLida {
     pub config: Option<Value>,
     pub existe: bool,
     pub vault_existe: bool,
+    /// Caminhos de `courses` cuja pasta existe hoje: o `fs.existsSync(c.path)`
+    /// do `mergeCourses` fiel (`desk/courses.cjs:153`) sem fs síncrono na
+    /// webview; a webview lê este campo para não mostrar pasta ausente nem
+    /// apagá-la do config ao Salvar.
+    pub caminhos_cursos_existentes: Vec<String>,
+}
+
+fn caminhos_cursos_existentes(config: Option<&Value>) -> Vec<String> {
+    config
+        .and_then(|c| c.get("courses"))
+        .and_then(Value::as_array)
+        .map(|lista| {
+            lista
+                .iter()
+                .filter_map(|curso| curso.get("path").and_then(Value::as_str))
+                .map(str::trim)
+                .filter(|p| !p.is_empty() && Path::new(p).exists())
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 #[tauri::command]
@@ -377,7 +398,8 @@ pub fn casca_config_ler(estado: tauri::State<'_, crate::EstadoConfig>) -> Config
         .and_then(|v| v.as_str())
         .map(|p| !p.trim().is_empty() && Path::new(p).is_dir())
         .unwrap_or(false);
-    ConfigLida { existe: config.is_some(), config, vault_existe }
+    let caminhos_cursos_existentes = caminhos_cursos_existentes(config.as_ref());
+    ConfigLida { existe: config.is_some(), config, vault_existe, caminhos_cursos_existentes }
 }
 
 /// Recusa de `runtimePath` diferente da pasta da casca, como a fiel
@@ -747,6 +769,25 @@ mod testes {
         ));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn config_lida_lista_so_caminhos_de_curso_existentes() {
+        let dir = dir_temporario("cursos-existentes");
+        let presente = dir.join("presente");
+        std::fs::create_dir_all(&presente).unwrap();
+        let ausente = dir.join("ausente");
+        let config = serde_json::json!({
+            "courses": [
+                {"id": "a", "name": "A", "path": presente.to_string_lossy()},
+                {"id": "b", "name": "B", "path": ausente.to_string_lossy()},
+                {"id": "c", "name": "C", "path": ""}
+            ]
+        });
+        let existentes = caminhos_cursos_existentes(Some(&config));
+        assert_eq!(existentes, vec![presente.to_string_lossy().into_owned()]);
+        assert!(caminhos_cursos_existentes(None).is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

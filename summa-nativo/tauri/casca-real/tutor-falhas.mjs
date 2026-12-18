@@ -5,6 +5,8 @@
    O texto cru do provedor nunca entra na frase da conversa: ele vai só para
    o desk.log, redigido como no `redactErrorDetail` fiel. */
 
+import CATALOGO_LOG_PT_BR from './src/locales/pt-BR.json' with {type: 'json'};
+
 /** Mensagem marcada do catálogo (`message(key, args)` de `src/i18n.mjs:103`):
  *  o renderer resolve o idioma e reconhece chaves como o limite do grátis. */
 function marcaCatalogo(/** @type {string} */ chave, /** @type {Record<string, string | number>} */ args = {}) {
@@ -313,4 +315,67 @@ export function mensagemRecusaConta(modelo) {
   if (!provedor) return MSG_CONTA_SEM_PROVEDOR;
   const rotulo = ROTULO_PROVEDOR_TUTOR[/** @type {keyof typeof ROTULO_PROVEDOR_TUTOR} */ (provedor)];
   return marcaCatalogo('opencode.event.providerAuth', {provider: rotulo ? marcaCatalogo(rotulo) : provedor});
+}
+
+/* Textos em pt-BR do catálogo fiel (`desk/src/locales/pt-BR.json`) usados
+   pelo `logText` da 1.5.3 nas linhas de log do tutor: `languageHost.logText`
+   traduz a mensagem marcada antes de gravar no desk.log (o log é sempre em
+   português, independente do idioma da UI). O mapa é a fonte única
+   `src/locales/pt-BR.json`, embutida por `scripts/gerar-shim-casca.mjs`: não
+   é lista à mão, então qualquer chave do catálogo traduz. */
+
+/** @param {string} body @returns {string[]} */
+function dividirMensagemEscapada(body) {
+  /** @type {string[]} */
+  const partes = [];
+  let parte = '';
+  for (let i = 0; i < body.length; i += 1) {
+    const char = body[i];
+    if (char === '\uE002') {
+      const next = body[i + 1];
+      if (next === '\uE000' || next === '\uE001' || next === '\uE002') {
+        parte += next;
+        i += 1;
+      } else parte += char;
+      continue;
+    }
+    if (char === '\uE001') {
+      partes.push(parte);
+      parte = '';
+      continue;
+    }
+    parte += char;
+  }
+  partes.push(parte);
+  return partes;
+}
+
+/** @param {string} encoded @returns {string} */
+function traduzirMensagemMarcada(encoded) {
+  const [chave, ...pares] = dividirMensagemEscapada(encoded.slice(1));
+  const frase = CATALOGO_LOG_PT_BR[/** @type {keyof typeof CATALOGO_LOG_PT_BR} */ (chave)];
+  if (frase === undefined) return chave;
+  /** @type {Record<string, string>} */
+  const args = {};
+  for (let i = 0; i + 1 < pares.length; i += 2) args[pares[i]] = pares[i + 1];
+  return frase.replace(/\{(\w+)(?::(number|key))?\}/g, (todo, nome, tipo = '') => {
+    if (!(nome in args)) return todo;
+    const valor = args[nome];
+    if (valor.startsWith('\uE000')) return traduzirMensagemMarcada(valor);
+    if (tipo === 'key') return CATALOGO_LOG_PT_BR[/** @type {keyof typeof CATALOGO_LOG_PT_BR} */ (valor)] ?? valor;
+    return valor;
+  });
+}
+
+/**
+ * O `logText` fiel (`language-host.cjs:75`; i18n em pt-BR): mensagem marcada
+ * vira a frase do catálogo pt-BR; texto comum passa como veio. Usado nas
+ * linhas do desk.log que herdam o texto de erro do tutor.
+ * @param {unknown} raw
+ * @returns {string}
+ */
+export function textoLogTutorPtBr(raw) {
+  const texto = String(raw ?? '');
+  if (!texto.startsWith('\uE000')) return texto;
+  return traduzirMensagemMarcada(texto);
 }

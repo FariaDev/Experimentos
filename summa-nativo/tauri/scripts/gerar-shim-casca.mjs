@@ -117,11 +117,33 @@ function lerNormalizado(caminho) {
   return fs.readFileSync(caminho, 'utf8').replace(/\r\n/g, '\n');
 }
 
+/** O catálogo pt-BR lido uma vez da fonte única (`src/locales/pt-BR.json`). */
+let catalogoLogPtBrCache = '';
+function catalogoLogPtBr() {
+  if (!catalogoLogPtBrCache) {
+    const origem = path.join(RAIZ, 'casca-real', 'src', 'locales', 'pt-BR.json');
+    const catalogo = JSON.parse(lerNormalizado(origem));
+    /* `/^import /m` no fim do gerador proíbe imports no bloco clássico; o
+       mapa vira uma constante literal no ponto do import JSON do módulo. */
+    catalogoLogPtBrCache = `const CATALOGO_LOG_PT_BR = ${JSON.stringify(catalogo)};\n`;
+  }
+  return catalogoLogPtBrCache;
+}
+
 /** @param {string} relativo caminho sob casca-real/ @returns {string} o corpo embutível */
 function corpoEmbutivel(relativo) {
-  return lerNormalizado(path.join(RAIZ, 'casca-real', relativo))
+  let corpo = lerNormalizado(path.join(RAIZ, 'casca-real', relativo));
+  if (relativo === 'tutor-falhas.mjs') {
+    const importJson = /^import CATALOGO_LOG_PT_BR from '\.\/src\/locales\/pt-BR\.json' with \{type: 'json'\};\n/m;
+    if (!importJson.test(corpo)) {
+      throw new Error("gerar-shim-casca: import JSON do catálogo não encontrado em tutor-falhas.mjs; esperado `import CATALOGO_LOG_PT_BR from './src/locales/pt-BR.json' with {type: 'json'};`.");
+    }
+    corpo = corpo.replace(importJson, () => catalogoLogPtBr());
+  }
+  return corpo
     .replace(/^\/\/ @ts-check\n/, '')
     .replace(/^import \{[^}]*\} from '[^']+';\n/gm, '')
+    .replace(/^import [A-Za-z_$][\w$]* from '\.\/src\/generated\/[^']+';\n/gm, '')
     .replace(/^export /gm, '');
 }
 
@@ -182,7 +204,16 @@ function corpoEmbutivelIsolado(relativo) {
   return `const {describeReceived: descreverRecebidoFiel} = (() => {\n${corpoEmbutivel(relativo)}\nreturn {describeReceived};\n})();`;
 }
 
+/* Núcleos gerados usados pelos módulos embutidos (hoje `config-shim.mjs`):
+   o import ESM é removido no corpo embutido; o artefato vira uma IIFE no
+   mesmo escopo do shim, como `MODULOS_EM_ESCOPO` faz para os outros. */
+const CORES_EMBUTIDOS = {
+  configCore: 'src/generated/config.core.js',
+  coursesCore: 'src/generated/courses.core.js',
+};
+
 const prefixos = [
+  ...Object.entries(CORES_EMBUTIDOS).map(([nome, relativo]) => `const ${nome} = (() => {\n${corpoCoreEmbutivel(relativo)}\n})();`),
   ...MODULOS_EMBUTIDOS.map(corpoEmbutivelIsolado),
   ...MODULOS_EM_ESCOPO.map(moduloEmEscopo),
 ];

@@ -21,7 +21,7 @@ import {uuidDeterministicoDe} from './loja-tutor.mjs';
 import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
 import {aplicarCorrecoesModelosRolagem, medirTextoLinhasModelos} from './modelos-rolagem-shim.mjs';
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, lerHistoricoVisivelTutor, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, tituloSessaoServidorTutor, usoDeContexto} from './tutor-fake.mjs';
-import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO, criarRecuperacaoModelo, erroDeTransporteTutor} from './tutor-falhas.mjs';
+import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO, criarRecuperacaoModelo, erroDeTransporteTutor, textoLogTutorPtBr} from './tutor-falhas.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
 import {criarPassividade} from './passividade-shim.mjs';
 /* B.11 fatia 19: sessões e materiais da aba Livre (espelho dos hosts
@@ -50,8 +50,8 @@ import {criarMetodosProvedores} from './provedores-shim.mjs';
 import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
 import {criarCicloEstudo} from './estudo-ciclo.mjs';
-import {criarMetodosCartaoAtividades, criarRascunhosPreviaAtividade, montarDocumentoAtividade, normalizarSpecAtividade, sha256HexTexto} from './cartao-atividades-shim.mjs';
-import {criarMetodosPeca, erroPecaIdAusente, idAtividadeSeguro, mensagemErroPeca, validarEntradasVerPeca} from './peca-shim.mjs';
+import {criarMetodosCartaoAtividades, criarRascunhosPreviaAtividade, montarDocumentoAtividade, normalizarSpecAtividade, sha256HexTexto, traduzirErroAtividade} from './cartao-atividades-shim.mjs';
+import {criarMetodosPeca, erroMensagemPeca, erroPecaIdAusente, idAtividadeSeguro, validarEntradasVerPeca} from './peca-shim.mjs';
 import {criarLeitorPaginasPdf, renderizarPaginaPdf} from './pdfpagina-shim.mjs';
 import {lerPaginaCaderno, descomprimirGzipCaderno} from './caderno-shim.mjs';
 import {criarMedidorDePrevia} from './previsao-shim.mjs';
@@ -886,11 +886,16 @@ const turnoPrincipal = criarTurnoPrincipal({invoke});
 
 /** @param {Record<string, unknown>} evento o evento Pi já traduzido */
 function emitirParaOuvintes(evento) {
-  /* `tutor-bridge-host.cjs:70,80-86` fiel: `agent_request_cancelled` tira o
+  /* `tutor-bridge-host.cjs:70,79,80-86` fiel: `desk_warn` vai ao desk.log em
+     `rpc` nível `warn` com a mensagem já traduzida pelo logText (pt-BR);
+     `agent_request_cancelled` tira o
      pedido e `extension_ui_request` de select/confirm/input/editor/question
      entra em `pendingDialogs` (teto 32, despeja o mais antigo). O OpenCode
      auto-recusa permissão no adaptador (`opencode-adapter.cjs:292,301-310`)
      e nunca emite `extension_ui_request`: o conjunto fica vazio. */
+  if (evento.type === 'desk_warn') {
+    try { registrarLogFiel('rpc', 'warn', textoLogTutorPtBr(evento.message)); } catch { /* o log não pode falhar o tratador de eventos */ }
+  }
   if (evento.type === 'agent_request_cancelled') dialogosPendentesTutor.delete(/** @type {string} */ (evento.id));
   if (evento.type === 'extension_ui_request'
     && ['select', 'confirm', 'input', 'editor', 'question'].includes(/** @type {string} */ (evento.method))
@@ -975,7 +980,10 @@ const recuperacaoModeloTutor = criarRecuperacaoModelo({
       selection: atual ? {model: `${atual.provider}/${atual.id}`, effort: atual.effort || null} : null,
     });
   },
-  logar: (linha) => registrarReal('opencode', linha, 440),
+  /* opencode-tutor-host.cjs:107: o funil `log(area,line)` da fiel grava
+     `opencode/info` no desk.log; o diagnóstico `registrarReal` segue só com
+     SUMMA_NATIVO_DEBUG=1. */
+  logar: (linha) => { registrarReal('opencode', linha, 440); registrarLogFiel('opencode', 'info', linha); },
 });
 
 const tradutorTutor = criarTradutorTutor({
@@ -1005,7 +1013,10 @@ const tradutorTutor = criarTradutorTutor({
      do `recoverModelChoice` fiel. */
   aoRecusarModelo: (info) => { void recuperacaoModeloTutor.recuperar(info); },
   aoAbrirTurno: (turno) => { recuperacaoModeloTutor.abrirTurno(turno); },
-  aoRegistrarLog: (linha) => { registrarReal('opencode', linha, 440); },
+  /* opencode-tutor-host.cjs:107: o funil `log(area,line)` da fiel grava
+     `opencode/info` no desk.log; o diagnóstico `registrarReal` segue só com
+     SUMMA_NATIVO_DEBUG=1. */
+  aoRegistrarLog: (linha) => { registrarReal('opencode', linha, 440); registrarLogFiel('opencode', 'info', linha); },
 });
 
 /* B.11 fatia 5: o lateral e a passividade são montados depois do transporte
@@ -1050,7 +1061,7 @@ async function garantirTutor() {
 const relinkTutorPonteBase = criarReligadorPonteTutor({
   ponteSubida: () => ponteTutorSubida,
   tutorOcupado: () => tradutorTutor.ocupado() || tradutorTutor.compactando(),
-  invalidarConnect: () => invalidarConnectTutor?.(),
+  invalidarConnect: (/** @type {string} */ motivo, /** @type {{silencioso?: boolean}} */ opcoes) => invalidarConnectTutor?.(motivo, opcoes),
   gravarEstado: async () => { await gravarEstadoComAviso('relinkTutor'); },
   pararPonte: async () => {
     await invoke('casca_tutor_parar');
@@ -1060,8 +1071,8 @@ const relinkTutorPonteBase = criarReligadorPonteTutor({
     dialogosPendentesTutor.clear();
   },
 });
-const relinkTutorPonte = async () => {
-  const resultado = await relinkTutorPonteBase();
+const relinkTutorPonte = async (/** @type {string} */ motivo = 'religar o tutor', /** @type {{silencioso?: boolean}} */ opcoes = {}) => {
+  const resultado = await relinkTutorPonteBase(motivo, opcoes);
   if (resultado?.relinked) turnoPrincipal.reiniciarServico?.();
   return resultado;
 };
@@ -1281,7 +1292,7 @@ let connectNormalTutor = null;
 /** Invalida a vaga global de connect e avança a geração (fiel `stopBridge`/
  *  `parkBridge`, `tutor-bridge-host.cjs:106,137`): preenchido por
  *  `criarMetodosTutor`; as trocas de conversa/matéria chamam antes de abrir. */
-/** @type {(() => void) | null} */
+/** @type {((motivo?: string, opcoes?: {estacionar?: boolean, silencioso?: boolean}) => void) | null} */
 let invalidarConnectTutor = null;
 
 /** Fatos comuns do prompt do tutor (principal e lateral): idioma do tutor,
@@ -1318,9 +1329,12 @@ function idiomaTutorAtual() {
 async function historicoDoDescritorPrincipal() {
   if (escopoLegadoVar && !escopoLegadoVar.retomavel) {
     if (!leitorLegado) return [];
-    const dados = await leitorLegado.abrirConversa(escopoLegadoVar.token).catch(() => null);
+    const dados = await leitorLegado.abrirConversa(escopoLegadoVar.token);
     return Array.isArray(dados?.messages) ? dados.messages : [];
   }
+  /* O flush é só do porte: se falhar, o histórico já gravado ainda vale. A
+     falha de leitura abaixo sobe para `linhasDoPrincipal`, que grava
+     `histórico do principal ilegível: ...` (`sidechat-host.cjs:49`). */
   try { await turnoPrincipal.flush(); }
   catch (erro) { registrarChamada('turnoPrincipal', `flush antes do histórico do lateral: ${erro}`); }
   const registro = await lerConversaNativa(invoke, String(sessaoAtualVar.id || ''));
@@ -1328,7 +1342,7 @@ async function historicoDoDescritorPrincipal() {
 }
 
 lateral = criarLateral({
-  invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado,
+  invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado, registrarLogFiel,
   dirCasca: () => String(configCasca?.dir || ''),
   agora: () => relogioProvaMs ?? Date.now(),
   /* Fiel `sidechat-host.cjs:89`: o lateral lê a matéria corrente viva
@@ -2061,11 +2075,12 @@ function aplicarEstiloBackupGeometria() {
   if (document.getElementById('shim-backup-geometria')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-backup-geometria';
-  estilo.textContent = '.mesa-bkp-sec[data-bkp-sec="backup"] .mesa-bkp-field>span{line-height:16px}'
-    + '.mesa-bkp-sec[data-bkp-sec="backup"] .mesa-bkp-status strong{line-height:16px}'
-    + '.mesa-bkp-sec[data-bkp-sec="backup"]{max-width:303px}';
+  /* Os line-height de 16px do rótulo e do `strong` do status agora saem do
+     gerador (backup-panel-style.mjs: `.mesa-bkp .mesa-bkp-field` e
+     `.mesa-bkp .mesa-bkp-status strong`); aqui fica só a largura medida. */
+  estilo.textContent = '.mesa-bkp-sec[data-bkp-sec="backup"]{max-width:303px}';
   document.head.appendChild(estilo);
-  registrarReal('backupGeometria', 'override de geometria do Backup aplicado (line-height 16px; coluna 303px da fiel)');
+  registrarReal('backupGeometria', 'override de geometria do Backup aplicado (coluna 303px da fiel)');
 }
 
 /** Alça de redimensionar do textarea (revisão de campo, 14/12;
@@ -2248,9 +2263,11 @@ function aplicarEstiloEstatisticasLineHeight() {
   if (document.getElementById('shim-estatisticas-line-height')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-estatisticas-line-height';
-  estilo.textContent = '.study-stats-head h2{line-height:20px}.study-stats-support{line-height:16px}.study-stats-timer p{line-height:16px}.study-stats-courses th:first-child{line-height:16px}.study-stats-usage summary{line-height:16px}.study-stats-usage p{line-height:16px}.study-stats-dialog .study-stats-dot{border-radius:2px}';
+  /* Os line-height das Estatísticas saem do gerador (study-stats.mjs e
+     study-stats-review/attempts.mjs); aqui fica só o raio medido do marcador. */
+  estilo.textContent = '.study-stats-dialog .study-stats-dot{border-radius:2px}';
   document.head.appendChild(estilo);
-  registrarReal('estatisticasLineHeight', 'override das Estatísticas aplicado (line-height 20px/16px, raio do marcador 2px)');
+  registrarReal('estatisticasLineHeight', 'override das Estatísticas aplicado (raio do marcador 2px)');
 }
 
 /** Paleta ⌘K (recaptura isolada, 15/12): sem `line-height`
@@ -2346,7 +2363,7 @@ function aplicarEstiloConfigLineHeight() {
   if (document.getElementById('shim-config-line-height')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-config-line-height';
-  estilo.textContent = '#settings-sec-abas .set-head h3,#settings-sec-mesa .set-head h3,#settings-sec-avisos .set-head h3,#settings-sec-pastas .set-head h3,#settings-sec-leitores .set-head h3{line-height:24px}#settings-sec-abas .set-text>span:first-child,#settings-sec-mesa .set-text>span:first-child,#settings-sec-avisos .set-text>span:first-child,#settings-sec-pastas .set-text>span:first-child{line-height:18.5px}#settings-sec-pastas .cfg-conferir-label{line-height:18.5px}#settings-sec-pastas .set-text{line-height:18.5px}#settings-sec-abas .set-group-label,#settings-sec-mesa .set-group-label,#settings-sec-avisos .set-group-label,#settings-sec-pastas .set-group-label{line-height:16px}#settings-sec-avisos #accent-mode>.set-group-label{line-height:18.5px}#settings-sec-mesa .fine:not(.set-desc),#settings-sec-pastas .fine:not(.set-desc){line-height:16px}#settings-sec-pastas .op-others summary{line-height:16px}#settings-sec-pastas .op-name{line-height:17px}#settings-sec-pastas .op-sub,#settings-sec-pastas .op-status,#settings-sec-pastas .provider-mono{line-height:14.6px}#cfg-layout .set-sec>legend{line-height:16px;width:fit-content}#cfg-layout .cfg-layout-panel>label,#cfg-layout .cfg-layout-prefer-title{line-height:16px}#cfg-layout .fine{line-height:16px}#cfg-layout .cfg-layout-preview-toggle{line-height:14.6px}#settings-dialog .settings-hint{line-height:16px}';
+  estilo.textContent = '#settings-sec-abas .set-head h3,#settings-sec-mesa .set-head h3,#settings-sec-avisos .set-head h3,#settings-sec-pastas .set-head h3,#settings-sec-leitores .set-head h3{line-height:24px}#settings-sec-abas .set-text>span:first-child,#settings-sec-mesa .set-text>span:first-child,#settings-sec-avisos .set-text>span:first-child,#settings-sec-pastas .set-text>span:first-child{line-height:18.5px}#settings-sec-pastas .cfg-conferir-label{line-height:18.5px}#settings-sec-pastas .set-text{line-height:18.5px}#settings-sec-abas .set-group-label,#settings-sec-mesa .set-group-label,#settings-sec-avisos .set-group-label,#settings-sec-pastas .set-group-label{line-height:16px}#settings-sec-avisos #accent-mode>.set-group-label{line-height:18.5px}#settings-sec-mesa .fine:not(.set-desc),#settings-sec-pastas .fine:not(.set-desc){line-height:16px}#settings-sec-pastas .op-others summary{line-height:16px}#settings-sec-pastas .op-name{line-height:17px}#settings-sec-pastas .op-sub,#settings-sec-pastas .op-status,#settings-sec-pastas .provider-mono{line-height:14.6px}#cfg-layout .set-sec>legend{line-height:16px;width:fit-content}#cfg-layout .cfg-layout-panel>label,#cfg-layout .cfg-layout-prefer-title{line-height:16px}#cfg-layout .fine{line-height:16px}#settings-dialog .settings-hint{line-height:16px}';
   document.head.appendChild(estilo);
   registrarReal('configLineHeight', 'override de line-height das Configurações aplicado (24px/18.5px/16px, legend fit-content)');
 }
@@ -2764,7 +2781,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
        `courseStates[novo]`, `applyCourse` (layout/estudo/ggb do courseState
        novo), `ggbCache.persist` e `persist()` — adiado pelo freeMutate.
        `stopBridge('promoção da aba Livre para matéria')` (`:166`) primeiro. */
-    invalidarConnectTutor?.();
+    invalidarConnectTutor?.('promoção da aba Livre para matéria');
     escopoLegadoVar = null;
     await turnoPrincipal.aguardar();
     turnoPrincipal.reiniciarServico?.();
@@ -2852,7 +2869,7 @@ function obterAbridorQuadro9() {
       comMutacao: (/** @type {string} */ rotulo, /** @type {any} */ fn) => livreSessoes.comMutacao(rotulo, fn),
       comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
     },
-    invalidarConnect: () => { invalidarConnectTutor?.(); escopoLegadoVar = null; },
+    invalidarConnect: (/** @type {string} */ motivo, /** @type {{estacionar?: boolean, silencioso?: boolean}} */ opcoes) => { invalidarConnectTutor?.(motivo || 'abrir quadro da matéria na aba Livre', opcoes); escopoLegadoVar = null; },
     cursoCorrente: () => ({
       courseId: String(estadoEmMemoria.courseId || estadoEmMemoria.activeCourseId || 'curso-b1'),
       session: sessaoB7(),
@@ -3200,8 +3217,11 @@ async function aplicarCursoDeMateriaFiel(id) {
  * mesa nova.
  * @param {any} idBruto
  */
-async function trocarCursoLivre(idBruto) {
+async function trocarCursoLivre(idBruto, opcoes = {}) {
   const id = typeof idBruto === 'string' ? idBruto : '';
+  const motivoExplicito = typeof opcoes?.motivo === 'string' && opcoes.motivo ? opcoes.motivo : '';
+  const motivoTroca = motivoExplicito || `troca de matéria para ${id}`;
+  const estacionar = motivoExplicito === '';
   await turnoPrincipal.aguardar();
   turnoPrincipal.reiniciarServico?.();
   const estaLivre = estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE;
@@ -3211,7 +3231,7 @@ async function trocarCursoLivre(idBruto) {
       registrarCursoAntesDoLivre();
     }
     const registro = await livreSessoes.garantirAtivo();
-    invalidarConnectTutor?.();
+    invalidarConnectTutor?.(motivoTroca, {estacionar});
     escopoLegadoVar = null;
     await aplicarHidratacaoLivre(registro);
     await gravarEstadoImediato19();
@@ -3224,8 +3244,10 @@ async function trocarCursoLivre(idBruto) {
   idsConhecidos.add('curso-b1');
   if (!id || !idsConhecidos.has(id)) throw new Error('Matéria não encontrada.');
   /* Fiel `switch-course` (`boot-ipc-host.mts:87-94`): validação do destino
-     acima; `persist(); parkBridge/stopBridge` só depois, antes de applyCourse. */
-  invalidarConnectTutor?.();
+     acima; `persist(); parkBridge/stopBridge` só depois, antes de applyCourse.
+     O motivo explícito cobre os chamadores fiéis que fazem `stopBridge` com
+     outro texto antes de trocar (biblioteca :99, promovida :73, estudo :79). */
+  invalidarConnectTutor?.(motivoTroca, {estacionar});
   escopoLegadoVar = null;
   /* `switch-course` fiel (`boot-ipc-host.mts:87-94`): persist() antes de
      applyCourse(id) guarda a matéria que sai em courseStates; depois de
@@ -3245,7 +3267,7 @@ const metodosConfig = criarMetodosConfig({
   comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
   afirmarSemMutacao: () => livreSessoes.afirmarSemMutacao(),
   afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
-  invalidarConnect: () => invalidarConnectTutor?.(),
+  invalidarConnect: (/** @type {string} */ motivo, /** @type {{estacionar?: boolean, silencioso?: boolean}} */ opcoes) => invalidarConnectTutor?.(motivo || 'configuração salva', opcoes),
   dirCasca: () => configCasca?.dir || '',
   lerConfigCasca: () => lerConfigCasca(),
   lerEstado: () => estadoEmMemoria,
@@ -3259,7 +3281,7 @@ const metodosConfig = criarMetodosConfig({
   tutorLigado,
   /* O religamento real (P1-3): ponte subida e ociosa cai de verdade
      pelo Rust; ocupada devolve busy sem derrubar o turno. */
-  relinkTutor: relinkTutorPonte,
+  relinkTutor: () => relinkTutorPonte('idioma do tutor trocado'),
   dadosLegados: dadosLegadosB1,
   comMetaTutor: comMetaTutorB6,
   fatosTutor: () => fatosDoTutor(),
@@ -3275,7 +3297,11 @@ const metodosConfig = criarMetodosConfig({
     if (!lido || !configCasca) return;
     const mudouBinario = lido.tutorBinario !== configCasca.tutorBinario;
     Object.assign(configCasca, lido);
-    if (mudouBinario) await relinkTutorPonte();
+    /* Fiel `main.cjs:434`: `toolHost.relink` não tem chamador real na 1.5.3
+       (só fixtures/testes); salvar a config já loga `configuração salva`
+       (`boot-ipc-host.mts:153`). O religamento do porte mantém o efeito, sem
+       linha própria no desk.log. */
+    if (mudouBinario) await relinkTutorPonte('relink das ferramentas do tutor', {silencioso: true});
   },
   // B.11 (B9#3): o overlay aceito pinta os botões da barra própria.
   aplicarOverlayBarra: (/** @type {any} */ overlay) => aplicarOverlayCaption(overlay),
@@ -3383,7 +3409,7 @@ const metodosProvedoresB6 = criarMetodosProvedores({
   aplicarEstado: aplicarPatchEstado,
   /* O mesmo religamento real do idioma (tutor-relink.cjs fiel): a
      troca de chave/modelo derruba a ponte ociosa e avisa se ocupada. */
-  relinkTutor: relinkTutorPonte,
+  relinkTutor: () => relinkTutorPonte('religar o tutor'),
   idioma: () => idiomaResolvidoDaCasca(),
   confirmar: confirmarNativoB6,
   binarioConfigurado: () => {
@@ -3643,7 +3669,7 @@ function obterEstudoB7() {
       registrosLivres: () => livreSessoes.listar(),
       conversasAutorizadas: () => autorizadasBiblioteca(),
       sessoesDoCurso: (/** @type {string} */ id) => sessoes.listaDoCurso(id),
-      trocarCurso: (/** @type {string} */ id) => (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(id),
+      trocarCurso: (/** @type {string} */ id) => (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(id, {motivo: 'abrir resultado de estudo'}),
       abrirSessao: (/** @type {string} */ arquivo) => (abrirSessaoDentroDeNavegacao || deskReal.openSession)(arquivo),
       /* O `readSidechatTarget` fiel (`study-host.cjs:8-18`). */
       lerAlvoLateral: criarLeitorAlvoLateral((/** @type {string} */ nome) => invoke('casca_lateral_ler', {nome}), idiomaUiNavegacao),
@@ -4019,7 +4045,7 @@ async function executarPedidoMesa(pedido) {
           };
         }
       } catch (erro) {
-        resultado.publishError = erro instanceof Error ? erro.message : String(erro);
+        resultado.publishError = traduzirErroAtividade(erro, idiomaTutorAtual());
       }
     }
     return resultado;
@@ -4283,7 +4309,7 @@ async function aoPedidoMesa(pedido) {
   try {
     resultado = await executarPedidoMesa(pedido);
   } catch (erro) {
-    resultado = {error: erro instanceof Error ? erro.message : String(erro)};
+    resultado = {error: traduzirErroAtividade(erro, idiomaTutorAtual())};
   }
   registrarReal('mesaPedido', `${pedido.kind} -> ${resultado?.error ? `erro: ${String(resultado.error).slice(0, 120)}` : 'ok'}`);
   await invoke('casca_mesa_responder', {id: pedido.id, resultado}).catch(() => {});
@@ -4615,7 +4641,7 @@ async function inspecionarPecaExecutor12(definicao, entradas) {
     (document.body || document.documentElement).appendChild(quadro);
   }).finally(() => quadro.remove());
   if (resultado?.erro) {
-    throw new Error(mensagemErroPeca(idiomaPeca12(), 'pieceRecording', {received: resultado.erro}));
+    throw erroMensagemPeca(idiomaPeca12(), 'pieceRecording', {received: resultado.erro});
   }
   const avisos = resultado?.avisos || [];
   return {
@@ -4629,7 +4655,7 @@ async function verificarPecaExecutor12(definicao, entradas = {}) {
   const resultado = await inspecionarPecaExecutor12(definicao, entradas);
   if (resultado.bloqueante) {
     const motivos = resultado.avisos.filter((aviso) => aviso.bloqueante).map((aviso) => aviso.texto).join('; ');
-    throw new Error(mensagemErroPeca(idiomaPeca12(), 'pieceBlocked', {reasons: motivos}));
+    throw erroMensagemPeca(idiomaPeca12(), 'pieceBlocked', {reasons: motivos});
   }
   return resultado.passos;
 }
@@ -4672,6 +4698,7 @@ function obterCartaoB7() {
   const {nucleos, ajudantes} = nucleosB7();
   cartaoB7 = criarMetodosCartaoAtividades({
     invoke, nucleos, ajudantes,
+    registrarLogFiel,
     rascunhosPrevia: obterRascunhosPreviaB7(),
     agora: () => relogioProvaMs ?? Date.now(),
     diretorioCasca: () => String(configCasca?.dir || ''),
@@ -4686,9 +4713,6 @@ function obterCartaoB7() {
     sessaoAtual: () => (escopoLegadoVar
       ? {sessionId: escopoLegadoVar.token, conversationId: escopoLegadoVar.token}
       : {sessionId: sessaoB7(), conversationId: sessaoB7()}),
-    lerAtividadesLegadas: () => (leitorLegado
-      ? leitorLegado.listarAtividades()
-      : Promise.resolve({items: [], states: {}})),
     cursoAtual: () => {
       const curso = cursoAtualB7();
       return {id: curso.id, name: curso.name, pastaCurso: curso.pastaCurso};
@@ -5073,7 +5097,7 @@ const biblioteca = criarBiblioteca({
   comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
   abrirEntrada: async (alvo) => {
     if (typeof alvo.session === 'string' && alvo.session.startsWith(PREFIXO_LEGADO)) {
-      return abrirLegado(alvo.session, alvo.courseId);
+      return abrirLegado(alvo.session, alvo.courseId, 'abrir conversa de outra matéria');
     }
     const corrente = cursoAtualB7().id;
     const cfg = metodosConfig.configGuardadaAtual();
@@ -5084,7 +5108,10 @@ const biblioteca = criarBiblioteca({
         ? metodosConfig.cursoAtivoConfig({activeCourseId: cursoAntesDoLivre?.courseId})?.id || destino
         : corrente;
     }
-    if (destino !== corrente) await (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(destino);
+    /* Fiel `library-chat-open` (`session-library-host.cjs:99`): a troca de
+       matéria da biblioteca para antes de `openSessionWithinNav`, que depois
+       grava a abertura da sessão (:87) ou da aba Livre (:79). */
+    if (destino !== corrente) await (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(destino, {motivo: 'abrir conversa de outra matéria'});
     return await (abrirSessaoDentroDeNavegacao || deskReal.openSession)(alvo.session);
   },
   idioma: () => idioma,
@@ -5556,7 +5583,7 @@ const deskReal = {
      aqui — os reais vêm de `config-metodos.mjs` pelo spread
      `...metodosConfig.metodos` abaixo (os antigos literais falsos foram
      apagados; venciam só pela ordem do espalhamento). */
-  switchCourse: async (/** @type {any} */ id) => trocarCursoLivre(id),
+  switchCourse: async (/** @type {any} */ id, /** @type {any} */ opcoes) => trocarCursoLivre(id, opcoes),
   testMode: async () => false,
   logError: async (/** @type {any} */ linha) => {
     void invoke('registrar_log', {mensagem: `SUMMA_CASCA_ERRO ${String(linha).slice(0, 4000)}`}).catch(() => {});
@@ -5706,7 +5733,7 @@ const deskReal = {
     afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
     geracaoServe: () => geracaoDoServe,
     tutorReal: () => configCasca?.tutorReal === true,
-    registrarInvalidadorConnect: (/** @type {() => void} */ fn) => { invalidarConnectTutor = fn; },
+    registrarInvalidadorConnect: (/** @type {(motivo?: string, opcoes?: {estacionar?: boolean, silencioso?: boolean}) => void} */ fn) => { invalidarConnectTutor = fn; },
     limparEscopoLegado: () => { escopoLegadoVar = null; },
     /* `stopBridge` fiel derruba connect e escopo de atividade juntos
        (`tutor-bridge-host.cjs:104-110`): um ponto só, sem duas listas. */
@@ -6028,7 +6055,7 @@ async function cursosConhecidosNavegacao() {
 const abrirPromovidaLivre = criarAberturaPromovida({
   cursos: cursosConhecidosNavegacao,
   afirmarRepouso: afirmarRepousoTutor,
-  trocarCurso: (/** @type {string} */ id) => trocarCursoLivre(id),
+  trocarCurso: (/** @type {string} */ id) => trocarCursoLivre(id, {motivo: 'abrir conversa promovida'}),
   idioma: idiomaUiNavegacao,
 });
 {
@@ -6042,7 +6069,7 @@ const abrirPromovidaLivre = criarAberturaPromovida({
     }
     /* Fiel `new-session` Livre (`session-library-host.cjs:102-114`): depois
        da validação do motor; zera a vaga antes de criar/hidratar. */
-    invalidarConnectTutor?.();
+    invalidarConnectTutor?.('nova conversa Livre');
     escopoLegadoVar = null;
     lateral.suspender();
     hostRevisao?.cancelarTudo('session');
@@ -6084,7 +6111,7 @@ const abrirPromovidaLivre = criarAberturaPromovida({
     /* Fiel `open-session` Livre (`session-library-host.cjs:78-80`): registro
        existe e não está promovido (validações acima); zera a vaga antes de
        trocar a sessão Livre. */
-    invalidarConnectTutor?.();
+    invalidarConnectTutor?.('abrir conversa da aba Livre');
     escopoLegadoVar = null;
     lateral.suspender();
     hostRevisao?.cancelarTudo('session');
@@ -6353,13 +6380,15 @@ function montarCargaLegada(token, dados, sessions, sessaoOverride) {
   };
 }
 
-/** @param {string} token @param {string} [courseIdHint] @returns {Promise<Record<string, any>>} */
-async function abrirLegado(token, courseIdHint = '') {
+/** @param {string} token @param {string} [courseIdHint]
+ *  @param {string} [motivoTroca] o motivo do log se a matéria mudar (`session-library-host.cjs:99`)
+ *  @returns {Promise<Record<string, any>>} */
+async function abrirLegado(token, courseIdHint = '', motivoTroca = '') {
   if (!leitorLegado) throw new Error(`Conversa legada indisponível: ${token}`);
   const dados = await leitorLegado.abrirConversa(token);
   const destino = dados.courseId || courseIdHint;
   if (destino && destino !== cursoAtualB7().id) {
-    try { await (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(destino); } catch (erro) {
+    try { await (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(destino, {motivo: motivoTroca}); } catch (erro) {
       registrarChamada('abrirLegado', `troca para ${destino} falhou: ${erro}`);
     }
   }
@@ -6378,7 +6407,7 @@ async function abrirLegado(token, courseIdHint = '') {
     cursoAdotado = curso;
     /* Descritor legado validado e adotado; `stopBridge` só agora, antes de
        mudar a sessão corrente (fiel `session-library-host.cjs:87,99`). */
-    invalidarConnectTutor?.();
+    invalidarConnectTutor?.('abrir conversa da matéria');
     escopoLegadoVar = null;
     await sessoes.definirCorrenteDoCurso(curso, sessaoAdotada, {gravar: true, origem: 'abrirLegado'});
     const publico = await sessoes.publicoDeCaminho(sessaoAdotada);
@@ -6396,7 +6425,7 @@ async function abrirLegado(token, courseIdHint = '') {
     && sessaoAtualVar.path === sessaoAdotada
     && sessoes.caminhoAtualDoCurso(cursoAdotado || String(destino || cursoAtualB7().id || '')) === sessaoAdotada;
   if (!retomavel) {
-    invalidarConnectTutor?.();
+    invalidarConnectTutor?.('abrir conversa da matéria');
     escopoLegadoVar = {token, courseId: destino || cursoAtualB7().id, engine: dados.engine};
   } else if (aindaNaAdotada()) {
     escopoLegadoVar = {
@@ -6469,7 +6498,7 @@ async function abrirLegado(token, courseIdHint = '') {
   const newSessionAntesLegado = deskReal.newSession;
   deskReal.newSession = async (/** @type {any} */ opcoes) => newSessionAntesLegado(opcoes);
   const switchCourseAntesLegado = deskReal.switchCourse;
-  deskReal.switchCourse = async (/** @type {any} */ destino) => switchCourseAntesLegado(destino);
+  deskReal.switchCourse = async (/** @type {any} */ destino, /** @type {any} */ opcoes) => switchCourseAntesLegado(destino, opcoes);
   const connectAntesLegado = deskReal.connect;
   connectNormalTutor = connectAntesLegado;
   deskReal.connect = async () => {
@@ -6526,7 +6555,7 @@ abrirSessaoDentroDeNavegacao = deskReal.openSession;
   const switchCourseBaseNavegacao = deskReal.switchCourse;
   deskReal.newSession = (/** @type {any} */ opcoes) => livreSessoes.comNavegacao(() => newSessionBaseNavegacao(opcoes));
   deskReal.openSession = (/** @type {any} */ arquivo) => livreSessoes.comNavegacao(() => openSessionBaseNavegacao(arquivo));
-  deskReal.switchCourse = (/** @type {any} */ id) => livreSessoes.comNavegacao(() => switchCourseBaseNavegacao(id));
+  deskReal.switchCourse = (/** @type {any} */ id, /** @type {any} */ opcoes) => livreSessoes.comNavegacao(() => switchCourseBaseNavegacao(id, opcoes));
 }
 
 /* B.11 fatia 11 (#9): os canais do diálogo no `desk` do renderer fiel
@@ -6773,7 +6802,7 @@ function backupPreguicoso() {
       /* O `withRestore: ggb.withoutSnapshots` fiel (`main.cjs:271` →
          `study-backup-host.cjs:42`): o restauro de backup suspende os snapshots. */
       withRestore: (run) => metodosGgbQuadro.withoutSnapshots(run),
-      invalidarConnect: () => { invalidarConnectTutor?.(); escopoLegadoVar = null; },
+      invalidarConnect: (/** @type {string} */ motivo, /** @type {{estacionar?: boolean, silencioso?: boolean}} */ opcoes) => { invalidarConnectTutor?.(motivo || 'restauração de backup', opcoes); escopoLegadoVar = null; },
       cursoAtivoId: cursoAtivoIdBackup,
       cursos: cursosBackup,
       ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
