@@ -12,7 +12,7 @@
    escolhido. A loja de sessões vem de `livre-metodos.mjs`; I/O em deps. */
 import {
   ErroLivre, ID_LIVRE, MAX_BYTES_MATERIAL_LIVRE, MAX_TENTATIVAS_NOME_LIVRE, RE_SHA256_LIVRE,
-  nomeCandidatoLivre, slugPastaLivre, stemSeguroLivre, tetoMateriaisLivre, tetoRascunhoLivre,
+  mensagemLivre, nomeCandidatoLivre, slugPastaLivre, stemSeguroLivre, tetoMateriaisLivre, tetoRascunhoLivre,
   tetoTituloLivre,
 } from './livre-shim.mjs';
 import {normalizarOcultasConfig} from './config-shim.mjs';
@@ -80,11 +80,11 @@ function criarMateriaisLivres(sessoes, deps) {
     const atual = sessoes.buscar(registro.id) || registro;
     if (atual.materials.length >= tetoMateriaisLivre()) {
       await deps.apagarMaterial(entrada.path).catch(() => false);
-      throw new ErroLivre('TOO_MANY', 'limite de materiais da sessão atingido');
+      throw new ErroLivre('TOO_MANY', mensagemLivre('err.freews.tooMany'));
     }
     if (atual.materials.some((/** @type {any} */ material) => material.path === entrada.path)) {
       await deps.apagarMaterial(entrada.path).catch(() => false);
-      throw new ErroLivre('EXISTS', 'material já registrado');
+      throw new ErroLivre('EXISTS', mensagemLivre('err.freews.exists'));
     }
     sessoes.assertEscopo(escopo);
     try {
@@ -109,7 +109,7 @@ function criarMateriaisLivres(sessoes, deps) {
       const registro = sessoes.registroAtivoOuErro();
       sessoes.assertAberto(registro);
       if (registro.materials.length >= tetoMateriaisLivre()) {
-        throw new ErroLivre('TOO_MANY', 'limite de materiais da sessão atingido');
+        throw new ErroLivre('TOO_MANY', mensagemLivre('err.freews.tooMany'));
       }
       const escopo = sessoes.capturarEscopo(registro.id);
       const escolhido = await deps.escolherPdf();
@@ -133,7 +133,7 @@ function criarMateriaisLivres(sessoes, deps) {
         throw new ErroLivre('BAD_SOURCE', `caminho do PDF solto inválido: recebido ${JSON.stringify(caminho)}; esperado string não vazia.`);
       }
       if (registro.materials.length >= tetoMateriaisLivre()) {
-        throw new ErroLivre('TOO_MANY', 'limite de materiais da sessão atingido');
+        throw new ErroLivre('TOO_MANY', mensagemLivre('err.freews.tooMany'));
       }
       const escopo = sessoes.capturarEscopo(registro.id);
       return importarComEscopo(registro, escopo, caminho);
@@ -151,14 +151,14 @@ function criarMateriaisLivres(sessoes, deps) {
     try {
       bytes = await deps.lerBytesPdf(escolhido);
     } catch {
-      throw new ErroLivre('BAD_SOURCE', 'PDF não pôde ser lido');
+      throw new ErroLivre('BAD_SOURCE', mensagemLivre('err.freews.pdfUnreadable'));
     }
     if (!bytes || bytes.length === 0) throw new ErroLivre('BAD_PDF', 'PDF vazio');
     if (bytes.length > MAX_BYTES_MATERIAL_LIVRE) throw new ErroLivre('TOO_BIG', 'PDF acima do teto');
-    if (!temAssinaturaPdf(bytes)) throw new ErroLivre('BAD_PDF', 'arquivo não parece um PDF');
+    if (!temAssinaturaPdf(bytes)) throw new ErroLivre('BAD_PDF', mensagemLivre('err.freews.notPdf'));
     const digest = await deps.sha256Hex(bytes);
     sessoes.assertEscopo(escopo);
-    if (!RE_SHA256_LIVRE.test(digest)) throw new ErroLivre('VERIFY', 'cópia do PDF não confere com o original');
+    if (!RE_SHA256_LIVRE.test(digest)) throw new ErroLivre('VERIFY', mensagemLivre('err.freews.copyMismatch'));
     const baseNome = String(escolhido).split(/[/\\]/).at(-1) || '';
     const stem = stemSeguroLivre(baseNome.replace(/\.pdf$/i, ''));
     const gravado = await gravarComNomeCandidato(registro.id, stem, bytes);
@@ -189,7 +189,7 @@ function criarMateriaisLivres(sessoes, deps) {
    */
   function validarPedidoMaterial(payload) {
     const markdown = typeof payload?.markdown === 'string' ? payload.markdown : '';
-    if (markdown.trim() === '') throw new ErroLivre('EMPTY', 'escreva o conteúdo do PDF antes de salvar');
+    if (markdown.trim() === '') throw new ErroLivre('EMPTY', mensagemLivre('err.freews.writeFirst'));
     if (markdown.length > tetoRascunhoLivre()) {
       throw new ErroLivre('TOO_BIG', `conteúdo do PDF acima do teto: recebido ${markdown.length}; o teto é ${tetoRascunhoLivre()}.`);
     }
@@ -304,7 +304,7 @@ function criarMateriaisLivres(sessoes, deps) {
       const registro = sessoes.registroAtivoOuErro();
       sessoes.assertAberto(registro);
       if (registro.materials.length >= tetoMateriaisLivre()) {
-        throw new ErroLivre('TOO_MANY', 'limite de materiais da sessão atingido');
+        throw new ErroLivre('TOO_MANY', mensagemLivre('err.freews.tooMany'));
       }
       const {markdown} = validarPedidoMaterial(payload);
       const titulo = tituloDoPdf(payload?.title, registro.title);

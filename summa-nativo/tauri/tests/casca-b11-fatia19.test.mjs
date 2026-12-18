@@ -392,7 +392,7 @@ test('f19: importarPdf recusa não-PDF e PDF vazio sem tocar o disco', async () 
     lerBytesPdf: async () => new TextEncoder().encode('isto não é um pdf'),
     gravarMaterial: async () => { gravou = true; throw new Error('não devia'); },
   });
-  await assert.rejects(naoPdf.materiais.importarPdf(), (erro) => erro.code === 'BAD_PDF' && erro.message.includes('não parece um PDF'));
+  await assert.rejects(naoPdf.materiais.importarPdf(), (erro) => erro.code === 'BAD_PDF' && erro.message === '\uE000err.freews.notPdf');
   assert.equal(gravou, false);
   const vazio = montarLivreF19({lerBytesPdf: async () => new Uint8Array(0)});
   await assert.rejects(vazio.materiais.importarPdf(), (erro) => erro.code === 'BAD_PDF');
@@ -463,7 +463,7 @@ test('f19: salvar material valida como o fiel (EMPTY/TOO_BIG antes de gerar)', a
   const {materiais, sessoes} = montarLivreF19();
   await assert.rejects(
     materiais.salvarMaterial({title: 'Aula', markdown: '   '}),
-    (erro) => erro.code === 'EMPTY' && erro.message.includes('escreva o conteúdo'),
+    (erro) => erro.code === 'EMPTY' && erro.message === '\uE000err.freews.writeFirst',
   );
   await assert.rejects(
     materiais.salvarMaterial({title: 'Aula', markdown: 'x'.repeat(262145)}),

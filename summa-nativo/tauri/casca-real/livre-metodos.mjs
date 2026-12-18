@@ -6,7 +6,7 @@
    materiais e promoções em `livre-materiais.mjs`. */
 import {
   ErroLivre, ID_LIVRE, PREFIXO_TOKEN_LIVRE, VERSAO_REGISTRO_LIVRE,
-  ajustarTituloLivre, caminhoNativoLivre, inteiroLivre, normalizarRegistroLivre,
+  ajustarTituloLivre, caminhoNativoLivre, inteiroLivre, mensagemLivre, normalizarRegistroLivre,
   ordenarRegistrosLivres, payloadWorkspaceLivre, recortarRascunhoLivre,
   tetoTituloLivre, tituloPadraoLivre,
 } from './livre-shim.mjs';
@@ -98,7 +98,7 @@ function criarSessoesLivres(deps) {
    */
   function gravarRegistro(registro, patch, expectRev) {
     if (expectRev !== undefined && expectRev !== null && registro.rev !== inteiroLivre(expectRev)) {
-      throw new ErroLivre('STALE', 'a sessão mudou desde a captura; nada foi gravado');
+      throw new ErroLivre('STALE', mensagemLivre('err.freews.staleNothing'));
     }
     /** @type {Record<string, any>} */
     const proximo = {...registro, ...patch, updatedAt: deps.agoraIso(), rev: inteiroLivre(registro.rev) + 1};
@@ -119,8 +119,8 @@ function criarSessoesLivres(deps) {
   function assertAberto(registro) {
     const plano = registro.promotion;
     if (!plano) return;
-    if (plano.status === 'promoted') throw new ErroLivre('ALREADY_PROMOTED', 'sessão já promovida');
-    if (plano.status === 'committing') throw new ErroLivre('PENDING', 'promoção em andamento; conclua ou desfaça antes');
+    if (plano.status === 'promoted') throw new ErroLivre('ALREADY_PROMOTED', mensagemLivre('err.freews.alreadyPromoted'));
+    if (plano.status === 'committing') throw new ErroLivre('PENDING', mensagemLivre('err.freews.pending'));
   }
 
   /**
@@ -130,7 +130,7 @@ function criarSessoesLivres(deps) {
    */
   function capturarEscopo(sessionId) {
     const registro = buscar(sessionId);
-    if (!registro) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
+    if (!registro) throw new ErroLivre('NOT_FOUND', mensagemLivre('err.freews.notFound'));
     return Object.freeze({
       kind: 'free',
       sessionId: registro.id,
@@ -153,7 +153,7 @@ function criarSessoesLivres(deps) {
 
   /** O `assertScope` fiel (store.cjs:167). @param {unknown} escopo */
   function assertEscopo(escopo) {
-    if (!escopoAtual(escopo)) throw new ErroLivre('STALE', 'a sessão mudou desde a captura; operação cancelada');
+    if (!escopoAtual(escopo)) throw new ErroLivre('STALE', mensagemLivre('err.freews.staleCancelled'));
   }
 
   /** Textos fiéis de `err.busy.operation`/`err.busy.switch` no idioma corrente. */
@@ -253,7 +253,7 @@ function criarSessoesLivres(deps) {
   async function garantirCaminho(registro) {
     if (registro.nativePath) return registro;
     if (registro.promotion && registro.promotion.status === 'promoted') {
-      throw new ErroLivre('ALREADY_PROMOTED', 'sessão já promovida');
+      throw new ErroLivre('ALREADY_PROMOTED', mensagemLivre('err.freews.alreadyPromoted'));
     }
     const nativo = await deps.novoCaminhoNativo(deps.enginePadrao(), registro.id);
     return gravarRegistro(registro, {nativePath: nativo});
@@ -279,7 +279,7 @@ function criarSessoesLivres(deps) {
    */
   async function gravarPromocao(id, promotion) {
     const anterior = buscar(id);
-    if (!anterior) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
+    if (!anterior) throw new ErroLivre('NOT_FOUND', mensagemLivre('err.freews.notFound'));
     const proximo = gravarRegistro(anterior, {promotion});
     try { await persistir(); }
     catch (erro) {
@@ -501,7 +501,7 @@ function criarSessoesLivres(deps) {
    */
   async function vincularSessao(sessionId, fonte, persistirAgora = true) {
     const registro = buscar(sessionId);
-    if (!registro) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
+    if (!registro) throw new ErroLivre('NOT_FOUND', mensagemLivre('err.freews.notFound'));
     const anterior = layouts[sessionId] && typeof layouts[sessionId] === 'object' ? layouts[sessionId] : {};
     layouts = {...layouts, [sessionId]: {...anterior, linked: ligarConversaQuadro(anterior.linked, fonte)}};
     if (persistirAgora) await persistir();

@@ -11,6 +11,7 @@ import {test} from 'node:test';
 import {criarSessoesLivres} from '../casca-real/livre-metodos.mjs';
 import {criarMateriaisLivres} from '../casca-real/livre-materiais.mjs';
 import {criarPromocaoStoreLivre} from '../casca-real/livre-promocao-store.mjs';
+import {createI18n} from '../casca-real/src/i18n.mjs';
 
 function relogioFalso() {
   let segundo = 0;
@@ -670,6 +671,40 @@ test('logs 1.5.3 boot: conclusão recusada pelo store loga :334, desfaz o diári
   ]);
 });
 
+test('logs 1.5.3 boot: destino do aluno antes do rename grava a chave crua err.freews.destAppeared (free-workspace-promotion.cjs:167; free-promotion.cjs:334)', async () => {
+  const token = '9'.repeat(32);
+  const cena = montarD2D3();
+  const plano = await planoNoPalco(cena, token);
+  cena.sessoes.gravarRegistro(cena.sessoes.buscar('s1'), {promotion: plano});
+  await cena.sessoes.persistir();
+  cena.disco.pastas.set(plano.folderPath, ['do aluno']);
+  await cena.deps.abrirDiario({
+    token, arquivos: arquivosDiarios(),
+    registro: {
+      courseId: 'curso-novo-1', courseName: 'Física Nova', courseState: {},
+      plano, sessaoId: 's1', nativePath: 'tutor/ses_local_s1',
+    },
+  });
+  await cena.deps.marcarDiario(token, 'committing');
+  assert.equal(await cena.materiais.recuperarPromocoes(), 1);
+  assert.deepEqual(cena.disco.logs, [
+    {area: 'free', level: 'info', msg: `conclusão do diário ${token} recusada pelo store: \uE000err.freews.destAppeared`},
+    {area: 'free', level: 'info', msg: `promoção ${token} desfeita (s1)`},
+    {area: 'free', level: 'info', msg: JSON.stringify({token, sessionId: 's1', action: 'rolled-back'})},
+  ]);
+  assert.deepEqual(cena.disco.pastas.get(plano.folderPath), ['do aluno'], 'a pasta do aluno fica intacta');
+  assert.equal(cena.sessoes.buscar('s1').promotion, null);
+  const catalogs = {
+    'pt-BR': JSON.parse(readFileSync(new URL('../casca-real/src/locales/pt-BR.json', import.meta.url), 'utf8')),
+    en: JSON.parse(readFileSync(new URL('../casca-real/src/locales/en.json', import.meta.url), 'utf8')),
+  };
+  const tela = createI18n({catalogs, language: 'pt-BR'});
+  const mensagem = '\uE000err.freews.destAppeared';
+  assert.equal(tela.text(mensagem), 'a pasta de destino apareceu durante a operação; nada foi sobrescrito');
+  tela.setLanguage('en');
+  assert.equal(tela.text(mensagem), 'the destination folder appeared during the operation; nothing was overwritten');
+});
+
 test('logs 1.5.3 boot: falha na recuperação do diário grava :348, segue e loga a ação failed (free-promotion.cjs:347-350)', async () => {
   const token = '1'.repeat(32);
   const cena = montarD2D3({
@@ -1032,7 +1067,13 @@ test('D3: pasta que aparece durante a promoção fica intacta e nada é sobrescr
     if (fase === 'committing') cena.disco.pastas.set('/pai-escolhido/Física-Nova', ['do aluno']);
     await marcar(token, fase);
   };
-  await assert.rejects(cena.materiais.promover('Física Nova'), (erro) => erro.code === 'COLLISION');
+  /** @type {any} */
+  let erro = null;
+  await assert.rejects(cena.materiais.promover('Física Nova'), (capturado) => {
+    erro = capturado;
+    return capturado.code === 'COLLISION';
+  });
+  assert.equal(erro.message, '\uE000err.freews.destAppeared', 'mensagem-cabo fiel (free-workspace-promotion.cjs:167)');
   assert.deepEqual(cena.disco.pastas.get('/pai-escolhido/Física-Nova'), ['do aluno']);
   assert.equal(cena.disco.palcos.size, 0);
   assert.equal(cena.disco.diarios.size, 0);

@@ -3,7 +3,7 @@
    loja de sessões do porte: confirmar, desfazer e recuperar o plano gravado no
    registro. O disco (palco, pasta, rename) fica nos comandos Rust de
    `promocao.rs`, recebidos em deps. */
-import {ErroLivre, ID_LIVRE} from './livre-shim.mjs';
+import {ErroLivre, ID_LIVRE, mensagemLivre} from './livre-shim.mjs';
 
 /** @typedef {{existe: boolean, pasta: boolean}} AlvoPromocao `pasta` só é verdadeiro para pasta comum, sem link */
 
@@ -20,7 +20,7 @@ function criarPromocaoStoreLivre(sessoes, deps) {
   function exigirRegistro(sessaoId) {
     if (typeof sessaoId !== 'string' || !sessaoId) throw new ErroLivre('BAD_ID', 'id de sessão livre inválido');
     const registro = sessoes.buscar(sessaoId);
-    if (!registro) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
+    if (!registro) throw new ErroLivre('NOT_FOUND', mensagemLivre('err.freews.notFound'));
     return registro;
   }
 
@@ -41,7 +41,7 @@ function criarPromocaoStoreLivre(sessoes, deps) {
     if (cursoId === ID_LIVRE) throw new ErroLivre('BAD_ID', 'mesa-free não pode ser matéria de destino da promoção');
     const dono = sessoes.listar().find((/** @type {any} */ registro) => registro.promotion?.status === 'promoted'
       && registro.promotion.courseId === cursoId);
-    if (dono && dono.id !== sessaoId) throw new ErroLivre('OWNED', 'outra sessão já reivindica esta matéria');
+    if (dono && dono.id !== sessaoId) throw new ErroLivre('OWNED', mensagemLivre('err.freews.owned'));
   }
 
   /**
@@ -55,9 +55,9 @@ function criarPromocaoStoreLivre(sessoes, deps) {
     if (pasta.existe) {
       try { await deps.desfazerPromocaoDisco(plano); } catch { /* 1.5.3: mantém o staging se não puder apagar */ }
       await sessoes.gravarPromocao(sessaoId, null);
-      throw new ErroLivre('COLLISION', 'a pasta de destino apareceu durante a operação; nada foi sobrescrito');
+      throw new ErroLivre('COLLISION', mensagemLivre('err.freews.destAppeared'));
     }
-    if (!palco.pasta) throw new ErroLivre('NOT_PREPARED', 'staging da promoção sumiu; desfaça e prepare de novo');
+    if (!palco.pasta) throw new ErroLivre('NOT_PREPARED', mensagemLivre('err.freews.stagingGone'));
     const registro = await sessoes.gravarPromocao(sessaoId, {
       ...plano, status: 'committing', courseId: materia.cursoId, courseName: materia.nomeCurso, at: deps.agoraIso(),
     });
@@ -72,7 +72,7 @@ function criarPromocaoStoreLivre(sessoes, deps) {
     }
     if (palco.existe || pasta.existe) return plano;
     await sessoes.gravarPromocao(sessaoId, null);
-    throw new ErroLivre('NOT_PREPARED', 'transação de promoção sem staging nem destino; desfaça e prepare de novo');
+    throw new ErroLivre('NOT_PREPARED', mensagemLivre('err.freews.noStagingNoDest'));
   }
 
   /**
@@ -104,7 +104,7 @@ function criarPromocaoStoreLivre(sessoes, deps) {
   async function commitPromocaoStore(sessaoId, {token = '', courseId = '', courseName = ''} = {}) {
     const plano = exigirRegistro(sessaoId).promotion;
     if (!plano || (plano.status !== 'prepared' && plano.status !== 'committing')) {
-      throw new ErroLivre('NOT_PREPARED', 'nenhuma promoção preparada para confirmar');
+      throw new ErroLivre('NOT_PREPARED', mensagemLivre('err.freews.notPrepared'));
     }
     if (token && token !== plano.token) throw new ErroLivre('BAD_TOKEN', 'promoção preparada é de outra operação');
     conferirDonoDaMateria(sessaoId, courseId);
