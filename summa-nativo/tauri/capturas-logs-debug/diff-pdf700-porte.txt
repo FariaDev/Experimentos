@@ -1,0 +1,5 @@
+comparação: SUMMA_NATIVO_DEBUG=1 (ligado) × SUMMA_NATIVO_DEBUG=0 (desligado) — lado porte
+ligado: capturas-logs-debug/on-pdf700-claro-porte.json (1284 linhas)
+desligado: capturas-logs-debug/off-pdf700-claro-porte.json (1284 linhas)
+falhas: 0
+avisos: 0

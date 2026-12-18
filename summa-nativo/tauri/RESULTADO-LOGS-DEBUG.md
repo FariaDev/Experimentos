@@ -187,3 +187,71 @@ Caminhos que chegam ao `desk.log` no porte:
   jobs concluídos com sucesso. Observado com `gh run watch 50153584128 --exit-status`.
 - Diff de app code: `/Volumes/Hd 1tb/summa-slices/orq5/diff-logs-debug.diff`
   (21 arquivos, 319 inserções / 112 remoções; sem o `RESULTADO`).
+
+## Prova de captura com e sem debug
+
+Data: 17/12/2026. Worktree `/Volumes/Hd 1tb/summa-slices/pre-linha-sessao`,
+branch `t3/logs-debug-fiel`, topo `08c1775f`. Build do `.app` pela trava
+`comum/pesado.sh` (`tauri build --config '{"bundle":{"macOS":{"signingIdentity":"Learning Canvas Code Signing"}}}' --bundles app`),
+cópia própria em `~/Library/Caches/summa-nativo/logs-debug-prova/Summa.app`
+(md5 do binário `b35f5ef9b72a18315b6fe9edfafba9ff`). Isolamento em todo
+lançamento por `scripts/isolamento-captura.mjs`; PDF sintético e semente
+`Estudo (B.1)`; `casca-real/src` intocado; nenhum `npm install`.
+
+Antes/depois: retrato dos dados reais (manifesto `caminho|tamanho|mtime`
+de `Application Support/Mesa de Estudos`, `Application Support/Summa` e
+`runtimePath` real) = `3283 arquivos`, md5
+`fb01309e3adbaa7cf196527edd9c8046` → `fb01309e3adbaa7cf196527edd9c8046`
+(idêntico). `pmset -g assertions | grep UserIsActive` e `uptime` lidos antes
+da prova; o porte foi lançado com `SUMMA_NATIVO_DEBUG:'1'` e
+`SUMMA_NATIVO_DEBUG:'0'` no `extra` de `ambienteIsolado`.
+
+### Capturas e resultado ligado × desligado
+
+Pasta: [`capturas-logs-debug/`](capturas-logs-debug/) (PNG + despejo JSON
+dos dois lados em cada estado, relatórios `diff-*.txt` e `pixel-*.json`).
+Par PDF: `pdf700` (impressa 700 → física 710, claro, 1100×700 lógica,
+2200×1400 px). Par do tutor: mesa do tutor com um turno da resposta
+travada de `capturas-tutor-mesa-correcao/resposta-markdown.md` (claro,
+1190×763 lógica, 2380×1526 px), sem hover/cursor piscando.
+
+| Par | Lado | Linhas on / off | Diff estrutural on×off | Pixels diferentes on×off | PNG on×off |
+|---|---|---:|---:|---:|---|
+| PDF `pdf700` claro | fiel 1.5.3 | 1284 / 1284 | **0 falhas** (`diff-pdf700-fiel.txt`) | **0** / 3 080 000 (`pixel-pdf700-fiel.json`) | md5 idêntico `75b614f199db2b41cc6dc93a99555044` |
+| PDF `pdf700` claro | porte Tauri | 1284 / 1284 | **0 falhas** (`diff-pdf700-porte.txt`) | **0** / 3 080 000 (`pixel-pdf700-porte.json`) | md5 idêntico `e8592738904bf888ca015a46ad9f9dd3` |
+| tutor mesa claro | fiel 1.5.3 | 316 / 316 | **0 falhas** (`diff-tutor-fiel.txt`) | **0** / 3 631 880 (`pixel-tutor-fiel.json`) | md5 idêntico `178c667670cc09713101ddbe46ed874b` |
+| tutor mesa claro | porte Tauri | 318 / 318 | **0 falhas** (`diff-tutor-porte.txt`) | **0** / 3 631 880 (`pixel-tutor-porte.json`) | md5 idêntico `be3674c18b37c32c46e5b106f4ad7c8d` |
+
+- **Diff estrutural:** `scripts/estrutural-comparar.mjs` (tolerância de
+  caixa 1 px; mesmo texto/quebras/estilos) entre `on-*` e `off-*` do mesmo
+  lado: 0 falhas e 0 avisos nos quatro confrontos. (O comparador foi
+  alimentado com metadado técnico `prova-debug` porque aqui se comparam
+  dois estados do mesmo lado, não um par fiel×porte.)
+- **Pintura:** comparação pixel a pixel exata dos PNGs (mesmas dimensões):
+  **0 pixels diferentes** nos quatro confrontos; os arquivos são
+  byte-idênticos (md5 iguais acima).
+- **Logs:** com `SUMMA_NATIVO_DEBUG=1` o porte gravou `SUMMA_CASCA` no
+  stderr/desk.log (157 linhas no PDF, 46 no tutor); com
+  `SUMMA_NATIVO_DEBUG=0` gravou **0 linhas** `SUMMA_CASCA` nos dois casos,
+  sem mudar a tela.
+- No primeiro recorte do tutor no porte houve 158 pixels de diferença no
+  cursor piscando do composer (caret de 4×46 px em x1642–1645,
+  y1140–1187); o recorte foi refeito com o foco do composer tirado (clique
+  em área neutra + ponteiro fora) e deu 0 pixel, como os demais.
+
+### Decisão
+
+**0 diferença estrutural e mesma pintura** com debug ligado e desligado
+nos dois pares → o padrão `SUMMA_NATIVO_DEBUG=1` em `ambienteIsolado`
+(`scripts/isolamento-captura.mjs:265`) fica como está; nenhum código do
+app foi alterado e os roteiros de captura/prova que leem stderr/desk.log
+seguem usando o padrão do módulo. Nada a reverter.
+
+### Gates (topo + esta prova)
+
+- `npm run check`: ok (`sintaxe ok em 468 arquivos`; `guarda-sementes` ok,
+  62 allowlist, 148 declarações no módulo travado).
+- `npm test`: ok (`tests 1313`, `pass 1310`, `fail 0`, `skipped 3`,
+  `duration_ms 44964`).
+- `npm run verify:fidelidade`: ok — 673 arquivos conferem com `desk/src`
+  v1.5.3.
