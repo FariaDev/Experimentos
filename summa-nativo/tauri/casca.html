@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-qUmlmJPb0zpy+867oveC1IWE0l3F/qf9/O2u4mZ/t3U=' 'wasm-unsafe-eval' 'sha256-qUmlmJPb0zpy+867oveC1IWE0l3F/qf9/O2u4mZ/t3U=' 'sha256-qUmlmJPb0zpy+867oveC1IWE0l3F/qf9/O2u4mZ/t3U='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wvQ/TyfCTakj67VflByrN9dCmeUD2O3Lmb3TJsey4JQ=' 'wasm-unsafe-eval' 'sha256-wvQ/TyfCTakj67VflByrN9dCmeUD2O3Lmb3TJsey4JQ=' 'sha256-wvQ/TyfCTakj67VflByrN9dCmeUD2O3Lmb3TJsey4JQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -1720,6 +1720,7 @@ function montarMetodosBackup(ctx) {
  * @property {() => string} [idioma]
  * @property {(caminho: string) => Promise<{tamanho: number, mtime_ms: number, eh_arquivo: boolean} | null>} [estatisticaSimples]
  * @property {(resultado: any) => Promise<any>} [recarregarAposRestaurar]
+ * @property {(run: () => Promise<any>) => Promise<any>} [withRestore]
  * @property {(resultado: any) => Promise<any>} [adotarMaterial]
  */
 
@@ -1747,6 +1748,7 @@ function criarBackupShim(deps) {
     return info ? {tamanho: info.tamanho, mtime_ms: info.mtimeMs, eh_arquivo: info.ehArquivo} : null;
   });
   const recarregarAposRestaurar = deps.recarregarAposRestaurar || (async () => null);
+  const withRestore = deps.withRestore || ((run) => run());
   const adotarMaterial = deps.adotarMaterial || (async (resultado) => resultado);
 
   /** @param {string} chave @param {Record<string, unknown>} [args] @returns {string} */
@@ -2006,15 +2008,20 @@ function criarBackupShim(deps) {
         ? opcoes.materials
         : (opcoes?.remapMaterials === true ? 'remap' : 'auto');
       const restaurarConfig = opcoes?.restoreConfig === true;
-      const resultado = await invoke('casca_copia_aplicar', {
-        runtime,
-        planId: String(planId),
-        materials: materiais,
-        recentMs: 1500,
-        restaurarConfig,
+      /* O `withRestore` fiel (`study-backup-host.cjs:42`): aplica e recarrega
+         com os snapshots do GeoGebra suspensos (`ggb.withoutSnapshots`). */
+      const {resultado, dados} = await withRestore(async () => {
+        const aplicado = await invoke('casca_copia_aplicar', {
+          runtime,
+          planId: String(planId),
+          materials: materiais,
+          recentMs: 1500,
+          restaurarConfig,
+        });
+        const recarregado = await recarregarAposRestaurar({...aplicado, restoreConfig: restaurarConfig});
+        return {resultado: aplicado, dados: recarregado};
       });
       const decorado = await decorarPlano(plano);
-      const dados = await recarregarAposRestaurar({...resultado, restoreConfig: restaurarConfig});
       planosEmCache.delete(String(planId));
       return {
         ...resultado,
@@ -2816,6 +2823,121 @@ function loadStudyPlan(value) {
   current = sanitizeStudyPlan(value);
 }
 
+const {describeReceived: descreverRecebidoFiel} = (() => {
+/* O pedaço de uma mensagem de erro que diz o que veio (#43 fase 3). Erro
+   bom traz o valor recebido e o formato esperado, mas sem caminho pessoal
+   nem segredo. Por isso o valor vira notação curta e neutra de idioma:
+   `"high"`, `string(120)`, `array(3)`, `{a, b}`. Texto só aparece por
+   inteiro quando é curto e não começa com barra; caminho, token e trecho de sessão
+   viram só o tamanho. Sem DOM e sem Electron: o main faz `require` e o
+   renderer faz `import` da mesma fonte. O "esperado" também vai em notação
+   neutra (`string(1..64)`, `array(0..200)`, `number|null`): a mesma frase
+   serve aos dois catálogos. Segredo (chave, token) não passa
+   por aqui: texto curto sem barra sairia inteiro. */
+
+
+/* Barra no meio passa (`text/plain`); no começo seria caminho (`/Users/…`, `~/…`). */
+const SAFE_TEXT = /^(?![/~])[\p{L}\p{N} _.,:@+#=/-]{0,40}$/u;
+const MAX_KEYS = 6;
+/* Um caminho absoluto (POSIX, `~`, Windows ou UNC) até o último separador;
+   caminho relativo (`desk/package.json`) não começa assim e fica como está. */
+const ABSOLUTE_PATH = /(?<![\w.~-])(?:[A-Za-z]:\\|\\\\|~?\/)(?:[^\s'"`:\\/]+[\\/])+/g;
+
+/**
+ * O valor recebido em notação curta, sem caminho nem conteúdo longo.
+ * @param {unknown} value
+ * @returns {string}
+ * @example describeReceived('high') // '"high"'
+ * @example describeReceived('/Users/ana/x.pdf') // 'string(16)'
+ * @example describeReceived({title: 'a', body: 'b'}) // '{title, body}'
+ */
+function describeReceived(value) {
+  if (value === null || value === undefined) return String(value);
+  if (typeof value === 'string') return SAFE_TEXT.test(value) ? JSON.stringify(value) : `string(${value.length})`;
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value);
+  if (typeof value === 'function') return 'function';
+  if (Array.isArray(value)) return `array(${value.length})`;
+  if (typeof value !== 'object') return typeof value;
+  return describeKeys(value);
+}
+
+/** @param {Record<string, any>} value */
+function describeKeys(value) {
+  const keys = Object.keys(value);
+  const shown = keys.slice(0, MAX_KEYS).map((key) => (SAFE_TEXT.test(key) ? key : '?'));
+  const more = keys.length > MAX_KEYS ? `, +${keys.length - MAX_KEYS}` : '';
+  return `{${shown.join(', ')}${more}}`;
+}
+
+/**
+ * Frase de erro para quem programa: o que estava errado, o que veio e o que se esperava.
+ * @param {string} label o nome do campo ou argumento
+ * @param {unknown} value o valor recebido
+ * @param {string} expected o formato esperado, em notação curta
+ * @returns {string}
+ * @example invalidValue('effort', 'super', 'low|medium|high') // 'effort inválido: recebido "super"; esperado low|medium|high'
+ */
+function invalidValue(label, value, expected) {
+  return `${label} inválido: recebido ${describeReceived(value)}; esperado ${expected}`;
+}
+
+/**
+ * A mensagem de um erro de terceiro (fs, spawn, zlib) sem a parte pessoal do
+ * caminho: `ENOENT: … open '/Users/ana/x.pdf'` vira `… open '…/x.pdf'`.
+ * Mensagem marcada passa inteira: a tela ainda a traduz.
+ * @param {unknown} error
+ * @returns {string}
+ * @example causeText(new Error("EACCES: permission denied, open '/Users/ana/a.pdf'")) // "EACCES: permission denied, open '…/a.pdf'"
+ */
+function causeText(error) {
+  const raw = error instanceof Error ? error.message : String(error ?? '');
+  return raw.replace(ABSOLUTE_PATH, '…/');
+}
+
+/**
+ * A causa como argumento de outra mensagem marcada. Causa já marcada volta
+ * intacta: o `message()` de fora escapa e o `text()` traduz na tela (#648);
+ * achatá-la punha a chave crua na frase. Texto comum é achatado (marca
+ * solta fora, separador vira espaço): o `message()` recusaria o separador
+ * num argumento comum e a marca solta vazaria crua na tela.
+ * @param {unknown} error
+ * @returns {string}
+ * @example message('err.opencode.notFound')
+ */
+function causeArg(error) {
+  const text = causeText(error);
+  if (parseMessage(text)) return text;
+  return flattenMessageText(text);
+}
+
+/**
+ * Mensagem marcada de pedido IPC fora do contrato: canal, campo, o que veio e o esperado.
+ * @param {string} channel o canal `ipcMain.handle`
+ * @param {string} field o campo do payload
+ * @param {unknown} value o valor recebido
+ * @param {string} expected o formato, em notação neutra (`string(1..64)`)
+ * @returns {string} mensagem para `text()` traduzir na tela
+ * @example invalidRequest('notify', 'body', 3, 'string(1..200)')
+ */
+function invalidRequest(channel, field, value, expected) {
+  return message('err.ipc.invalid', {channel, field, received: describeReceived(value), expected});
+}
+
+/**
+ * `desk_error` nativo pode vir com `fatal:false` quando a consulta continua
+ * utilizável (retry/result nativos à frente): o erro fica visível, mas
+ * conexão, busy e fila NÃO mudam — quem encerra o turno é o `agent_settled`.
+ * Ausente/true (transporte, erro fatal) preserva o tratamento de queda.
+ * @param {{fatal?: unknown}|null|undefined} event
+ * @returns {boolean}
+ * @example deskErrorIsFatal({fatal: false}) // false
+ */
+function deskErrorIsFatal(event) {
+  return !event || event.fatal !== false;
+}
+
+return {describeReceived};
+})();
 /* Classificação das falhas do turno OpenCode no shim (#577): espelho do
    núcleo fiel `desk/src/agents/opencode-failure.mts` +
    `opencode-provider-auth.mts`, com as frases curtas que a janela mostra.
@@ -5078,6 +5200,192 @@ function criarCacheGgb({invoke, log = () => {}}) {
   };
 }
 
+/* Capturas e snapshot vivo do GeoGebra da casca (porte de
+   `desk/geogebra-host.cjs:62-63,196-259`): o mapa `captures` por chave com
+   `seq`/`settled`, o snapshot em memória (`snapshotVivo`) que guarda o
+   desenho recusado ou acima do teto, a leitura da época da emissão e a
+   suspensão de `withoutSnapshots`. Sem DOM aqui: o iframe, a ponte e a
+   época entram por parâmetro. */
+
+/** @typedef {{saved: boolean, reason?: string, size?: number}} ResultadoSnapshot */
+
+/**
+ * Cria o estado de capturas do quadro sobre os acessores da casca.
+ * @param {{registrarReal: (metodo: string, detalhe?: unknown) => void,
+ *   alvoSnapshot: () => {chave: string, salvar: (b64: string) => Promise<boolean> | boolean},
+ *   snapshotPersistido: () => string,
+ *   epocaAtual: () => number,
+ *   quadroPronto: () => boolean,
+ *   ponteAtual: () => ReturnType<typeof import('./ggb-shim.mjs')['criarPonteQuadro']> | null}} deps
+ */
+function criarCapturasGgb(deps) {
+  const {registrarReal, alvoSnapshot, snapshotPersistido, epocaAtual, quadroPronto, ponteAtual} = deps;
+  let snapshotsSuspensos = false;
+  /** @type {{chave: string, seq: number, dados: string} | null} desenho vivo que a persistência recusou ou o teto cortou */
+  let snapshotVivo = null;
+  /** @type {Map<string, {started: number, settled: number, pending: number}>} capturas por chave (o `captures` fiel, `geogebra-host.cjs:62-63`) */
+  const capturas = new Map();
+
+  /** @param {number} seq @returns {ResultadoSnapshot} captura velha descartada (`staleCapture` fiel) */
+  function capturaVelha(seq) {
+    registrarReal('ggbSnapshot', `captura ${seq} descartada: stale`);
+    return {saved: false, reason: 'stale'};
+  }
+
+  /** A captura do host fiel (`geogebra-host.cjs:196-245`): alvo e época da emissão, `seq` no mapa por chave; só assenta a mais nova que leu a época da emissão.
+   * @returns {Promise<ResultadoSnapshot>} */
+  async function capturarSnapshot() {
+    if (snapshotsSuspensos || !quadroPronto() || !ponteAtual()) return {saved: false, reason: 'unavailable'};
+    const alvo = alvoSnapshot();
+    const epocaNaEmissao = epocaAtual();
+    const captura = capturas.get(alvo.chave) || {started: 0, settled: 0, pending: 0};
+    capturas.set(alvo.chave, captura);
+    const seq = ++captura.started;
+    captura.pending += 1;
+    const ponte = ponteAtual();
+    try {
+      /** @type {any} */
+      let resposta = null;
+      try { resposta = await ponte.chamar('base64', {epoca: epocaNaEmissao}, 15000); }
+      catch { return {saved: false, reason: 'unavailable'}; }
+      if (capturas.get(alvo.chave) !== captura || seq <= captura.settled) return capturaVelha(seq);
+      if (resposta && resposta.epoch !== epocaNaEmissao) return capturaVelha(seq);
+      const dados = typeof resposta?.data === 'string' && resposta.data ? resposta.data : null;
+      if (!dados) return {saved: false, reason: 'unavailable'};
+      if (dados.length > GGB_TETO_SNAPSHOT) {
+        captura.settled = seq;
+        snapshotVivo = {chave: alvo.chave, seq, dados};
+        registrarReal('ggbSnapshot', `grande demais (${dados.length} > ${GGB_TETO_SNAPSHOT} caracteres): fica só em memória`);
+        return {saved: false, reason: 'tooBig', size: dados.length};
+      }
+      let gravou = false;
+      try { gravou = await alvo.salvar(dados); } catch { gravou = false; }
+      if (!gravou) {
+        captura.settled = seq;
+        snapshotVivo = {chave: alvo.chave, seq, dados};
+        registrarReal('ggbSnapshot', `persistência recusada (${dados.length} caracteres): fica só em memória`);
+        return {saved: false, reason: 'saveRefused', size: dados.length};
+      }
+      captura.settled = seq;
+      if (snapshotVivo && snapshotVivo.chave === alvo.chave && snapshotVivo.seq < seq) snapshotVivo = null;
+      registrarReal('ggbSnapshot', `salvo (${dados.length} caracteres)`);
+      return {saved: true, size: dados.length};
+    } finally { if (--captura.pending === 0 && capturas.get(alvo.chave) === captura) capturas.delete(alvo.chave); }
+  }
+
+  /** O desenho a restaurar: o vivo guardado em memória para a mesma chave vale mais que o persistido (`snapshotToRestore` fiel, `geogebra-host.cjs:78-81`), inclusive o `tooBig` que só vive em memória (#689). */
+  function snapshotParaRestaurar() {
+    if (snapshotVivo && snapshotVivo.chave === alvoSnapshot().chave) return snapshotVivo.dados;
+    return snapshotPersistido();
+  }
+
+  /** O `withoutSnapshots` fiel (`geogebra-host.cjs:253-259`): o restauro de backup roda com snapshots suspensos e capturas antigas não gravam depois. */
+  async function withoutSnapshots(restaurar) {
+    snapshotsSuspensos = true;
+    capturas.clear();
+    snapshotVivo = null;
+    try { return await restaurar(); }
+    finally { snapshotsSuspensos = false; }
+  }
+
+  /** Guarda a construção viva avisada pela página ao quase sair (`geogebra-host.cjs`). @param {string} b64 */
+  function guardarAoQuaseSaindo(b64) {
+    if (snapshotValido(b64)) snapshotVivo = {chave: alvoSnapshot().chave, seq: 0, dados: b64};
+  }
+
+  /** O `liveSnapshot=null` do `resetRestored`/`withoutSnapshots` fiel. */
+  function limparSnapshotVivo() {
+    snapshotVivo = null;
+  }
+
+  return {capturarSnapshot, snapshotParaRestaurar, withoutSnapshots, guardarAoQuaseSaindo, limparSnapshotVivo};
+}
+
+/* Restauro da construção do GeoGebra por época (porte de
+   `desk/geogebra-host.cjs:70,82-111,493-496`): um restauro em voo por
+   época numa fila (`restaurando`), a releitura do snapshot na hora de
+   aplicar e o re-carimbo da época corrente na página quando a matéria ou a
+   sessão Livre muda no meio. Sem DOM aqui: o iframe, a ponte e o snapshot
+   entram por parâmetro. */
+/**
+ * Cria a máquina de época do restauro do quadro.
+ * @param {{registrarReal: (metodo: string, detalhe?: unknown) => void,
+ *   snapshotParaRestaurar: () => string,
+ *   quadroPronto: () => boolean,
+ *   ponteAtual: () => ReturnType<typeof import('./ggb-shim.mjs')['criarPonteQuadro']> | null}} deps
+ */
+function criarRestauroPorEpoca(deps) {
+  const {registrarReal, snapshotParaRestaurar, quadroPronto, ponteAtual} = deps;
+  /* Época do restauro (`restoreEpoch`/`restoreInFlightEpoch`/`restoring`,
+     `geogebra-host.cjs:70,84,92-109`): sobe no documento novo (`:134`) e em
+     `resetRestored` (`:493`); o carimbo vive na página (`window.__ggbEpoch`) e
+     a captura o lê (`:206`) para descartar leitura de outra época (`:218`). O
+     restauro entra numa fila (`restaurando`): a época trocada no meio
+     re-carimba a página e restauro de época morta não marca a nova. */
+  let epoca = 0;
+  let restaurandoEmVooNaEpoca = -1;
+  let restaurando = Promise.resolve(false);
+  let restaurado = false;
+
+  /** @returns {number} a época corrente do restauro/captura */
+  function epocaAtual() {
+    return epoca;
+  }
+
+  /** O `restoreGgbConstruction` fiel (`geogebra-host.cjs:82-111`): um restauro por época, em fila; o snapshot é lido de novo na aplicação e a época re-carimbada se mudou. */
+  function restaurarConstrucao() {
+    if (!quadroPronto() || !ponteAtual()) return restaurando;
+    if (restaurado || restaurandoEmVooNaEpoca === epoca) return restaurando;
+    const alvo = snapshotParaRestaurar();
+    if (!alvo) { restaurado = true; return restaurando; }
+    const epocaDoRestauro = epoca;
+    restaurandoEmVooNaEpoca = epocaDoRestauro;
+    restaurando = restaurando.catch(() => false).then(async () => {
+      const ponte = ponteAtual();
+      if (epocaDoRestauro !== epoca || !ponte) return false;
+      /* O snapshot é lido na hora de aplicar: a matéria pode ter mudado na fila (`geogebra-host.cjs:96-98`). */
+      const b64 = snapshotParaRestaurar();
+      if (!b64) return true;
+      try {
+        await ponte.chamar('restaurar', {b64, epoca: epocaDoRestauro}, 15000);
+        registrarReal('ggbRestoreSnapshot', `desenho restaurado (${b64.length} caracteres)`);
+        return true;
+      } catch (erro) {
+        registrarReal('ggbRestoreSnapshot', `falha ao restaurar: ${erro instanceof Error ? erro.message : String(erro)}`);
+        return false;
+      }
+    }).then((ok) => {
+      if (epocaDoRestauro !== epoca) {
+        /* O restauro velho não pode deixar a página com a época morta (`geogebra-host.cjs:101-105`). */
+        const ponte = ponteAtual();
+        if (ponte) void ponte.chamar('epoca', {epoca}, 15000).catch(() => {});
+        return false;
+      }
+      restaurandoEmVooNaEpoca = -1;
+      if (ok) restaurado = true;
+      return ok;
+    });
+    return restaurando;
+  }
+
+  /** O documento do applet (re)carregou: época nova e restauro pendente de novo (`geogebra-host.cjs:131-141`). */
+  function reiniciarNoDocumento() {
+    epoca += 1;
+    restaurado = false;
+  }
+
+  /** O `resetRestored` fiel (`geogebra-host.cjs:493-496`): zera o restaurado, soma a época e re-carimba a página. @returns {number} a época nova */
+  function reiniciarEpoca() {
+    restaurado = false;
+    epoca += 1;
+    const ponte = ponteAtual();
+    if (ponte) void ponte.chamar('epoca', {epoca}, 15000).catch(() => {});
+    return epoca;
+  }
+
+  return {epocaAtual, restaurarConstrucao, reiniciarNoDocumento, reiniciarEpoca};
+}
+
 /* GeoGebra da casca (Etapa B.4): o iframe do applet sobre o DOM e os
    métodos `desk.ggb*` que o `ggb.mjs` copiado espera — o lugar da
    WebContentsView do Electron (geogebra-host.cjs) no porte. A página é a
@@ -5143,16 +5451,9 @@ function criarMetodosGgbQuadro(deps) {
   let quadroEl = null;
   /** @type {ReturnType<typeof criarPonteQuadro> | null} */
   let ponte = null;
-  /* Época do restauro (`restoreEpoch`, `geogebra-host.cjs:70`): sobe no documento novo (`:134`) e em `resetRestored` (`:493`); o carimbo vive na página (`window.__ggbEpoch`) e a captura o lê (`:206`) para descartar leitura de outra época (`:218`). */
-  let epoca = 0;
   let pronto = false;
   let ativo = false;
-  let restauradoNaEpoca = false;
   let comandoDeProvaFeito = false;
-  /** @type {{chave: string, seq: number, dados: string} | null} desenho vivo que a persistência recusou ou o teto cortou */
-  let snapshotVivo = null;
-  /** @type {Map<string, {started: number, settled: number, pending: number}>} capturas por chave (o `captures` fiel, `geogebra-host.cjs:62-63`) */
-  const capturas = new Map();
   /** @type {number[] | null} */
   let ultimoRetangulo = null;
   /** @type {ReturnType<typeof setTimeout> | null} */
@@ -5222,78 +5523,36 @@ function criarMetodosGgbQuadro(deps) {
     aoMudar: (estado) => disparar('onGgbBoard', estado),
   });
 
-  /** @param {number} seq @returns {ResultadoSnapshot} captura velha descartada (`staleCapture` fiel) */
-  function capturaVelha(seq) {
-    registrarReal('ggbSnapshot', `captura ${seq} descartada: stale`);
-    return {saved: false, reason: 'stale'};
-  }
+  const capturas = criarCapturasGgb({
+    registrarReal,
+    alvoSnapshot: () => deps.alvoSnapshot(),
+    snapshotPersistido: () => deps.snapshotPersistido(),
+    epocaAtual: () => restauro.epocaAtual(),
+    quadroPronto: () => !!quadroEl && pronto,
+    ponteAtual: () => ponte,
+  });
+  const restauro = criarRestauroPorEpoca({
+    registrarReal,
+    snapshotParaRestaurar: () => capturas.snapshotParaRestaurar(),
+    quadroPronto: () => !!quadroEl && pronto,
+    ponteAtual: () => ponte,
+  });
 
-  /** A captura do host fiel (`geogebra-host.cjs:196-245`): alvo e época da emissão, `seq` no mapa por chave; só assenta a mais nova que leu a época da emissão.
-   * @returns {Promise<ResultadoSnapshot>} */
-  async function capturarSnapshot() {
-    if (!quadroEl || !pronto || !ponte) return {saved: false, reason: 'unavailable'};
-    const alvo = deps.alvoSnapshot();
-    const epocaNaEmissao = epoca;
-    const captura = capturas.get(alvo.chave) || {started: 0, settled: 0, pending: 0};
-    capturas.set(alvo.chave, captura);
-    const seq = ++captura.started;
-    captura.pending += 1;
+  /** O comando de prova da casca (config `ggbComando`), depois do restauro do documento. */
+  async function executarComandoDeProva() {
+    const comando = configGgb().comando;
+    if (!comando || comandoDeProvaFeito || !ponte) return;
+    comandoDeProvaFeito = true;
     try {
-      /** @type {any} */
-      let resposta = null;
-      try { resposta = await ponte.chamar('base64', {epoca: epocaNaEmissao}, 15000); }
-      catch { return {saved: false, reason: 'unavailable'}; }
-      if (capturas.get(alvo.chave) !== captura || seq <= captura.settled) return capturaVelha(seq);
-      if (resposta && resposta.epoch !== epocaNaEmissao) return capturaVelha(seq);
-      const dados = typeof resposta?.data === 'string' && resposta.data ? resposta.data : null;
-      if (!dados) return {saved: false, reason: 'unavailable'};
-      if (dados.length > GGB_TETO_SNAPSHOT) {
-        captura.settled = seq;
-        snapshotVivo = {chave: alvo.chave, seq, dados};
-        registrarReal('ggbSnapshot', `grande demais (${dados.length} > ${GGB_TETO_SNAPSHOT} caracteres): fica só em memória`);
-        return {saved: false, reason: 'tooBig', size: dados.length};
+      let algumOk = false;
+      for (const passo of comando.split(';').map((p) => p.trim()).filter(Boolean)) {
+        const resposta = await ponte.chamar('comando', {comando: passo}, 10000).catch((erro) => ({ok: false, erro: erro.message}));
+        algumOk = algumOk || resposta?.ok === true;
+        registrarReal('ggbComandoProva', `comando ${JSON.stringify(passo)} -> ok=${resposta?.ok === true}`);
       }
-      let gravou = false;
-      try { gravou = await alvo.salvar(dados); } catch { gravou = false; }
-      if (!gravou) {
-        captura.settled = seq;
-        snapshotVivo = {chave: alvo.chave, seq, dados};
-        registrarReal('ggbSnapshot', `persistência recusada (${dados.length} caracteres): fica só em memória`);
-        return {saved: false, reason: 'saveRefused', size: dados.length};
-      }
-      captura.settled = seq;
-      if (snapshotVivo && snapshotVivo.chave === alvo.chave && snapshotVivo.seq < seq) snapshotVivo = null;
-      registrarReal('ggbSnapshot', `salvo (${dados.length} caracteres)`);
-      return {saved: true, size: dados.length};
-    } finally { if (--captura.pending === 0 && capturas.get(alvo.chave) === captura) capturas.delete(alvo.chave); }
-  }
-
-  /** Depois do pronto: restaura o desenho (vivo primeiro, persistido depois) e roda o comando de prova, se houver. */
-  async function aposPronto() {
-    try {
-      if (!restauradoNaEpoca) {
-        restauradoNaEpoca = true;
-        const vivo = snapshotVivo && snapshotVivo.chave === deps.alvoSnapshot().chave && snapshotValido(snapshotVivo.dados)
-          ? snapshotVivo.dados : '';
-        const alvo = vivo || deps.snapshotPersistido();
-        if (alvo && snapshotValido(alvo) && ponte) {
-          await ponte.chamar('restaurar', {b64: alvo, epoca}, 15000);
-          registrarReal('ggbRestoreSnapshot', `desenho restaurado (${alvo.length} caracteres)`);
-        }
-      }
-      const comando = configGgb().comando;
-      if (comando && !comandoDeProvaFeito && ponte) {
-        comandoDeProvaFeito = true;
-        let algumOk = false;
-        for (const passo of comando.split(';').map((p) => p.trim()).filter(Boolean)) {
-          const resposta = await ponte.chamar('comando', {comando: passo}, 10000).catch((erro) => ({ok: false, erro: erro.message}));
-          algumOk = algumOk || resposta?.ok === true;
-          registrarReal('ggbComandoProva', `comando ${JSON.stringify(passo)} -> ok=${resposta?.ok === true}`);
-        }
-        const resumo = await resumoDoAplet().catch(() => null);
-        registrarReal('ggbComandoProva', `objetos=${resumo?.count ?? '?'} após os comandos`);
-        if (algumOk) await capturarSnapshot();
-      }
+      const resumo = await resumoDoAplet().catch(() => null);
+      registrarReal('ggbComandoProva', `objetos=${resumo?.count ?? '?'} após os comandos`);
+      if (algumOk) await capturas.capturarSnapshot();
     } catch (erro) {
       registrarReal('ggbRestoreSnapshot', `falha ao restaurar: ${erro instanceof Error ? erro.message : String(erro)}`);
     }
@@ -5305,26 +5564,26 @@ function criarMetodosGgbQuadro(deps) {
     pronto = true;
     if (prazoCarga) { clearTimeout(prazoCarga); prazoCarga = null; }
     if (sondaPronto) { clearInterval(sondaPronto); sondaPronto = null; }
-    registrarReal('ggbPronto', `applet pronto (época ${epoca}, modo ${configGgb().offline ? 'offline mesa-ggb://' : 'web'})`);
+    registrarReal('ggbPronto', `applet pronto (época ${restauro.epocaAtual()}, modo ${configGgb().offline ? 'offline mesa-ggb://' : 'web'})`);
     disparar('onGgbReady', {ok: true});
+    const restauroEmCurso = restauro.restaurarConstrucao();
     for (const resolver of esperasDePronto) resolver();
     esperasDePronto = [];
-    void aposPronto();
+    void restauroEmCurso.then(() => executarComandoDeProva());
   }
 
   /** O documento (re)carregou: época nova, comandos pendentes caem, o prazo de carga recomeça. */
   function aoCarregarDocumento() {
-    epoca += 1;
+    restauro.reiniciarNoDocumento();
     redeRecusadasNoDocumento = 0;
     pronto = false;
-    restauradoNaEpoca = false;
     comandoDeProvaFeito = false;
     ponte?.rejeitarTodas(new Error('o documento do applet recarregou'));
     if (ativo) disparar('onGgbLoading', undefined);
     if (prazoCarga) clearTimeout(prazoCarga);
     prazoCarga = setTimeout(() => {
       if (!pronto) {
-        registrarReal('ggbPronto', `sem pronto em ${GGB_PRAZO_CARGA_MS} ms (época ${epoca})`);
+        registrarReal('ggbPronto', `sem pronto em ${GGB_PRAZO_CARGA_MS} ms (época ${restauro.epocaAtual()})`);
         disparar('onGgbReady', {ok: false});
       }
     }, GGB_PRAZO_CARGA_MS);
@@ -5356,9 +5615,7 @@ function criarMetodosGgbQuadro(deps) {
         destino.postMessage(mensagem, origemAlvo);
       },
       aoPronto,
-      aoQuaseSaindo: (b64) => {
-        if (snapshotValido(b64)) snapshotVivo = {chave: deps.alvoSnapshot().chave, seq: 0, dados: b64};
-      },
+      aoQuaseSaindo: (b64) => capturas.guardarAoQuaseSaindo(b64),
       aoLinkDoAplet,
       /* GGB-05: a recusa já aconteceu na página; o log é o texto fiel do
          host (`appendLog('ggb', …)`), com o teto de 5 por documento. */
@@ -5389,6 +5646,7 @@ function criarMetodosGgbQuadro(deps) {
       const timer = setTimeout(() => reject(new Error(notaDoQuadro(configGgb().offline ? 'ggb.err.appletTimeoutOffline' : 'ggb.err.appletTimeout'))), GGB_PRAZO_CARGA_MS);
       esperasDePronto.push(() => { clearTimeout(timer); resolve(undefined); });
     });
+    await restauro.restaurarConstrucao();
   }
 
   /**
@@ -5425,17 +5683,20 @@ function criarMetodosGgbQuadro(deps) {
       }
       const elemento = garantirQuadro();
       if (!elemento) return;
-      if (pronto && !restauradoNaEpoca) await aposPronto();
+      if (pronto) await restauro.restaurarConstrucao();
       const mudouTamanho = !!rect && !!ultimoRetangulo
         && (rect[2] !== ultimoRetangulo[2] || rect[3] !== ultimoRetangulo[3]);
-      if (mudouTamanho && pronto) await capturarSnapshot().catch(() => ({saved: false, reason: 'unavailable'}));
+      if (mudouTamanho && pronto) await capturas.capturarSnapshot().catch(() => ({saved: false, reason: 'unavailable'}));
       if (rect) aplicarRetangulo(rect);
       ultimoRetangulo = rect ? [...rect] : ultimoRetangulo;
       elemento.style.visibility = coberto ? 'hidden' : 'visible';
     },
 
     /** O snapshot ao sair da aba (`ggbSnapshot` do host). @returns {Promise<ResultadoSnapshot>} */
-    ggbSnapshot: async () => capturarSnapshot(),
+    ggbSnapshot: async () => capturas.capturarSnapshot(),
+
+    /** O portão do restauro de backup (`withoutSnapshots` fiel, `geogebra-host.cjs:253-259`). */
+    withoutSnapshots: capturas.withoutSnapshots,
 
     /** Estado do quadro guardado (o botão "Voltar" do renderer). */
     ggbBoard: async () => {
@@ -5492,7 +5753,7 @@ function criarMetodosGgbQuadro(deps) {
       await esperarPronto();
       const resultado = await quadroGuardado.voltar();
       registrarReal('ggbRestore', `restaurado=${resultado.restored} guardadas=${resultado.kept}`);
-      await capturarSnapshot().catch(() => ({saved: false, reason: 'unavailable'}));
+      await capturas.capturarSnapshot().catch(() => ({saved: false, reason: 'unavailable'}));
       return resultado;
     },
 
@@ -5563,10 +5824,9 @@ function criarMetodosGgbQuadro(deps) {
      * quadro guardado caem junto (`liveSnapshot=null`, `board.reset()`).
      */
     resetRestored() {
-      restauradoNaEpoca = false; snapshotVivo = null;
+      capturas.limparSnapshotVivo();
       quadroGuardado.resetar();
-      epoca += 1;
-      if (ponte) void ponte.chamar('epoca', {epoca}, 15000).catch(() => {});
+      const epoca = restauro.reiniciarEpoca();
       registrarReal('ggbResetRestored', `época ${epoca}`);
     },
   };
@@ -7220,6 +7480,15 @@ function criarMetodosConfig(deps) {
     return {ui, tutor: normalizarIdiomaTutor(estado.tutorLanguage), chosen: salvo !== ''};
   }
 
+  /** O `lastPdfModel` fiel (`course-state-host.cjs:203-204,254`): o último
+   *  modelo de PDF salvo por matéria/sessão Livre. */
+  function modeloPdfSalvo(estado) {
+    const idCurso = estado.courseId || estado.activeCourseId || '';
+    const chave = idCurso === ID_LIVRE_METODOS ? `free:${estado.free?.activeId || ''}` : `course:${idCurso}`;
+    const salvo = estado.pdfModels && typeof estado.pdfModels === 'object' ? estado.pdfModels[chave] : null;
+    return salvo && typeof salvo === 'object' ? salvo : null;
+  }
+
   /** Título do seletor de executável no idioma resolvido da UI (o
    *  `t('settings.pickExecutable.*')` fiel, executable-host.cjs:50). */
   const tituloDoExecutavel = (/** @type {'xournal' | 'opencode'} */ tipo) =>
@@ -7290,7 +7559,7 @@ function criarMetodosConfig(deps) {
       detectedOpenCode: fatos.versaoAntiga ? '' : (fatos.ligado ? fatos.binario : (cfg.opencodePath || '')),
       detectedOpenCodeOldVersion: fatos.versaoAntiga || '', visibleEngines: ['opencode'],
       session: '', sessions: [], caps: null, capabilities: null, conversationStatus: null,
-      pdfDraft: null, pdfModel: null, messages: [], cards: [], pending: null, resume: null, review: [],
+      pdfDraft: null, pdfModel: modeloPdfSalvo(estado), messages: [], cards: [], pending: null, resume: null, review: [],
       /* Tela inteira do tutor: sem tutor ligado o Conferir nasce
          indisponível na fiel, mesmo com a captura do SO disponível. */
       captureAvailable: fatos.ligado && (deps.capturarAtiva() || deps.ambitusLigado?.() === true),
@@ -15242,6 +15511,7 @@ function ligarConversaQuadro(ligadas, fonte) {
  *   hidratarSessao: (registro: any) => Promise<any>,
  *   esperarMutacao: () => Promise<void>,
  *   comMutacao: <T>(rotulo: string, fn: () => Promise<T>) => Promise<T>,
+ *   comNavegacao?: <T>(fn: () => Promise<T>) => Promise<T>,
  * }} SessoesQuadroAbrir
  * @typedef {{
  *   loja: LojaQuadroAbrir, livre: SessoesQuadroAbrir,
@@ -15336,7 +15606,7 @@ function criarAbridorQuadro(deps) {
     const pieceId = idPecaQuadroAbrir(idBruto);
     const pendente = estadoPendenteQuadro(estadoBruto);
     await deps.livre.esperarMutacao();
-    return deps.livre.comMutacao('quadro-open', async () => {
+    const abrir = async () => {
       const lida = await lerPecaDaMateria(pieceId);
       const fonte = pendente ? {...lida, state: pendente, updatedAt: deps.agora()} : lida;
       const encontrada = await acharCopia(fonte);
@@ -15349,7 +15619,9 @@ function criarAbridorQuadro(deps) {
       await selecionarCopia(fonte, copia, destino.id);
       await deps.persistir();
       return deps.dadosIniciais();
-    });
+    };
+    if (typeof deps.livre.comNavegacao === 'function') return deps.livre.comNavegacao(abrir);
+    return deps.livre.comMutacao('quadro-open', abrir);
   }
 
   return {quadroOpenFromCourse};
@@ -15375,6 +15647,7 @@ function criarSessoesLivres(deps) {
   let layouts = {};
   let ativoId = '';
   let rotuloMutacao = '';
+  let navEmCurso = false;
   /** @type {Array<() => void>} */
   let esperasMutacao = [];
 
@@ -15514,8 +15787,14 @@ function criarSessoesLivres(deps) {
    * @returns {Promise<void>}
    */
   function esperarMutacao() {
-    if (!rotuloMutacao) return Promise.resolve();
+    if (!rotuloMutacao && !navEmCurso) return Promise.resolve();
     return new Promise((resolver) => esperasMutacao.push(resolver));
+  }
+
+  function acordarEsperasMutacao() {
+    const esperas = esperasMutacao;
+    esperasMutacao = [];
+    for (const acordar of esperas) acordar();
   }
 
   /**
@@ -15525,15 +15804,33 @@ function criarSessoesLivres(deps) {
    * @returns {Promise<T>}
    */
   async function comMutacao(rotulo, operacao) {
-    if (rotuloMutacao) throw new ErroLivre('BUSY', 'Aguarde a operação em andamento terminar.');
+    if (rotuloMutacao || navEmCurso) throw new ErroLivre('BUSY', 'Aguarde a operação em andamento terminar.');
     rotuloMutacao = rotulo;
     try {
       return await operacao();
     } finally {
       rotuloMutacao = '';
-      const esperas = esperasMutacao;
-      esperasMutacao = [];
-      for (const acordar of esperas) acordar();
+      try {
+        if (typeof deps.aoEncerrarMutacao === 'function') await deps.aoEncerrarMutacao();
+      } finally {
+        acordarEsperasMutacao();
+      }
+    }
+  }
+
+  /**
+   * O `withHostNav` fiel (desk-guards-host.cjs:46-52): navegação que não é
+   * mutação Livre; recusa mutação/navegação concorrente e não adia persist.
+   * @template T @param {() => Promise<T>} operacao @returns {Promise<T>}
+   */
+  async function comNavegacao(operacao) {
+    if (rotuloMutacao || navEmCurso) throw new ErroLivre('BUSY', 'Aguarde a operação em andamento terminar.');
+    navEmCurso = true;
+    try {
+      return await operacao();
+    } finally {
+      navEmCurso = false;
+      acordarEsperasMutacao();
     }
   }
 
@@ -15765,13 +16062,14 @@ function criarSessoesLivres(deps) {
    * Liga a conversa da matéria à sessão livre (`selectCopy` fiel): a fonte
    * entra no `linked` do layout uma vez e o layout persiste no `free`.
    * @param {string} sessionId @param {{courseId: string, session: string}} fonte
+   * @param {boolean} [persistirAgora] false deixa a gravação para o persist seguinte
    */
-  async function vincularSessao(sessionId, fonte) {
+  async function vincularSessao(sessionId, fonte, persistirAgora = true) {
     const registro = buscar(sessionId);
     if (!registro) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
     const anterior = layouts[sessionId] && typeof layouts[sessionId] === 'object' ? layouts[sessionId] : {};
     layouts = {...layouts, [sessionId]: {...anterior, linked: ligarConversaQuadro(anterior.linked, fonte)}};
-    await persistir();
+    if (persistirAgora) await persistir();
     return ligadasDe(sessionId);
   }
 
@@ -15816,6 +16114,7 @@ function criarSessoesLivres(deps) {
       assertAberto(registro);
       const renomeado = gravarRegistro(registro, {title: titulo});
       await persistir();
+      if (typeof deps.aoRenomearSessao === 'function') await deps.aoRenomearSessao(renomeado);
       deps.registrarReal('livre.renomear', `${renomeado.id} rev=${renomeado.rev}`);
       return renomeado;
     });
@@ -15824,7 +16123,7 @@ function criarSessoesLivres(deps) {
   return {
     restaurar, brutoEstado, persistir, listar, buscar, ativo, gravarRegistro,
     capturarEscopo, escopoAtual, assertEscopo, assertAberto, mutacaoAtiva,
-    esperarMutacao, comMutacao, garantirCaminho, criarRegistro, garantirAtivo,
+    esperarMutacao, comMutacao, comNavegacao, garantirCaminho, criarRegistro, garantirAtivo,
     registrarPorToken, hidratar, definirGgbDaSessao, atualizarSessao, persistirSessao, indice, payloadAtivo,
     ligadasDe, vincularSessao, registroAtivoOuErro, renomear,
   };
@@ -16102,7 +16401,7 @@ function criarMateriaisLivres(sessoes, deps) {
    * @param {any} payload @returns {Promise<Record<string, any>>}
    */
   async function salvarMaterial(payload) {
-    return sessoes.comMutacao('save-pdf', async () => {
+    const material = await sessoes.comMutacao('save-pdf', async () => {
       const registro = sessoes.registroAtivoOuErro();
       sessoes.assertAberto(registro);
       if (registro.materials.length >= tetoMateriaisLivre()) {
@@ -16139,11 +16438,14 @@ function criarMateriaisLivres(sessoes, deps) {
         await deps.apagarMaterial(gravado.path).catch(() => false);
         throw erro;
       }
-      deps.aoMaterialLivreGerado?.(entrada);
+      await deps.aoMaterialLivreGerado?.(entrada);
       await deps.lembrarModeloPdf?.({model: gerado.modelo, options: gerado.opcoes}).catch(() => {});
       deps.registrarReal('livre.salvarMaterial', `${entrada.name} bytes=${entrada.bytes}`);
-      return {saved: true, material: entrada, data: await deps.dadosCorrentes()};
+      return entrada;
     });
+    /* O `free-save-material` fiel devolve o `initialData` depois do
+       `freeMutate` (`free-host.cjs:77-80`), quando o persist adiado já rodou. */
+    return {saved: true, material, data: await deps.dadosCorrentes()};
   }
 
   /**
@@ -16211,14 +16513,78 @@ function criarMateriaisLivres(sessoes, deps) {
     const configAtualizada = {...config, courses: [...atuais, {id: alvo.cursoId, name: alvo.nome, path: alvo.path}]};
     await deps.gravarConfigJson(configAtualizada);
     const desk = await deps.lerDesk();
+    const saved = sanitizarEstadoCurso(alvo.courseState || {});
+    const layout = normalizarLayoutCarregado({...saved, theme: desk.theme});
     await deps.gravarDesk({
       ...desk,
+      session: saved.session || '',
       courseId: alvo.cursoId,
       activeCourseId: alvo.cursoId,
       activeSession: alvo.sessaoToken || desk.activeSession || '',
-      courseStates: {...(desk.courseStates || {}), [alvo.cursoId]: alvo.courseState || {}},
+      draft: layout.draft,
+      study: saved.study,
+      pdfs: saved.pdfs || [],
+      pdfRotations: saved.pdfRotations || {},
+      referenceVisible: layout.referenceVisible,
+      chatWidth: layout.chatWidth,
+      calcHeight: layout.calcHeight,
+      pdfSplit: layout.pdfSplit,
+      theme: layout.theme,
+      courseStates: {...(desk.courseStates || {}), [alvo.cursoId]: saved},
     });
     return configAtualizada;
+  }
+
+  /**
+   * O `courseState` da promoção fiel (`free-promotion-host.cjs:87-119`):
+   * layout da sessão Livre + estado vivo, com os caminhos dos materiais
+   * mapeados para a pasta nova. Sem a costura nova (testes de unidade),
+   * mantém o `courseStates` do desk.
+   * @param {Record<string, any>} registro
+   * @param {Map<string, string>} materialMap
+   * @param {any} desk0
+   * @returns {Promise<Record<string, any>>}
+   */
+  async function construirEstadoCursoPromocao(registro, materialMap, desk0) {
+    if (typeof deps.lerEstadoLivrePromocao !== 'function') {
+      return (desk0.courseStates && (desk0.courseStates[desk0.courseId] || desk0.courseStates[desk0.activeCourseId])) || {};
+    }
+    const origem = deps.lerEstadoLivrePromocao() || {};
+    const saved = sanitizarEstadoCurso(origem.entrada || {});
+    const vivo = origem.estadoVivo && typeof origem.estadoVivo === 'object' ? origem.estadoVivo : {};
+    const pdfs = [];
+    const seen = new Set();
+    for (const item of saved.pdfs || []) {
+      const target = item?.path ? materialMap.get(item.path) : '';
+      if (!target || seen.has(target)) continue;
+      seen.add(target);
+      pdfs.push({...item, path: target});
+    }
+    const pdfRotations = {};
+    for (const [from, rotation] of Object.entries(saved.pdfRotations || {})) {
+      const target = materialMap.get(from);
+      if (target) pdfRotations[target] = rotation;
+    }
+    const nativePath = registro.nativePath || vivo.session || '';
+    const started = Date.parse(registro.createdAt) || Date.now();
+    const preview = typeof deps.previaSessaoPromocao === 'function'
+      ? String((await deps.previaSessaoPromocao(nativePath)) || '') : '';
+    const study = typeof deps.limparEstudoPromocao === 'function'
+      ? await deps.limparEstudoPromocao(vivo.study)
+      : (vivo.study && typeof vivo.study === 'object' ? vivo.study : {});
+    return {
+      pdfs, pdfRotations,
+      session: nativePath,
+      sessions: [{path: nativePath, started, preview}],
+      sessionStudies: {[nativePath]: study},
+      draft: typeof vivo.draft === 'string' ? vivo.draft : '',
+      study,
+      referenceVisible: vivo.referenceVisible,
+      chatWidth: vivo.chatWidth,
+      calcHeight: vivo.calcHeight,
+      pdfSplit: vivo.pdfSplit,
+      ggbBase64: typeof vivo.ggbBase64 === 'string' ? vivo.ggbBase64 : '',
+    };
   }
 
   /**
@@ -16282,6 +16648,11 @@ function criarMateriaisLivres(sessoes, deps) {
           name: material.name, path: material.path, bytes: material.bytes, sha256: material.sha256,
         })),
       });
+      const materialMap = new Map();
+      registro.materials.forEach((/** @type {any} */ material, /** @type {number} */ index) => {
+        const staged = plano.materials[index];
+        if (staged) materialMap.set(material.path, `${plano.folderPath}/materials/${staged.name}`);
+      });
       /** @type {Record<string, any>} */
       const fresco = sessoes.buscar(registro.id) || tituloAtual;
       /* O `at` do palco Rust nasce vazio; o carimbo ISO é do relógio do shim. */
@@ -16290,7 +16661,7 @@ function criarMateriaisLivres(sessoes, deps) {
       await sessoes.persistir();
       const caminhos = deps.caminhosDiario();
       const desk0 = await deps.lerDesk();
-      const courseState = (desk0.courseStates && (desk0.courseStates[desk0.courseId] || desk0.courseStates[desk0.activeCourseId])) || {};
+      const courseState = await construirEstadoCursoPromocao(registro, materialMap, desk0);
       const registroDiario = {
         courseEntry: {id: cursoId, name: nome, path: plano.folderPath},
         courseId: cursoId, courseName: nome, courseState, plano,
@@ -20000,8 +20371,8 @@ function criarLateral(deps) {
       if (!serverId) return;
       void deps.tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(idDialogo)}/reply`, {decision: 'reject'})
         .then(async (resposta) => {
-          if (resposta && resposta.status >= 400) {
-            await deps.tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(idDialogo)}/reply`, {reply: 'deny'});
+          if (resposta?.status === 400) {
+            await deps.tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(idDialogo)}/reply`, {reply: 'reject'});
           }
         })
         .catch(() => {});
@@ -20854,10 +21225,12 @@ function criarLateral(deps) {
       let retorno = await deps.tutorHttp('POST',
         `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(resposta.id)}/reply`,
         {decision: decisao}).catch(() => null);
-      if (retorno && retorno.status >= 400) {
+      /* Reenvio com `{reply}` só em HTTP 400, como `refusePermission` fiel
+         (`opencode-adapter.cjs:306-308`, `{reply:'reject'}` no cancelamento). */
+      if (retorno?.status === 400) {
         retorno = await deps.tutorHttp('POST',
           `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(resposta.id)}/reply`,
-          {reply: decisao === 'reject' ? 'deny' : 'allow'}).catch(() => null);
+          {reply: decisao === 'reject' ? 'reject' : 'allow'}).catch(() => null);
       }
       if (!retorno || retorno.status >= 400) throw Error(mensagemTutor('err.dialog.notAccepted'));
       entrada.pending.delete(resposta.id);
@@ -22880,6 +23253,7 @@ async function publicarInstrucoesTutor({tutorHttp, serverId, texto, registrarRea
  *   usoTutor: () => Promise<any>, metaTutor: (m: Array<Record<string, any>>) => Record<string, unknown> | Promise<Record<string, unknown>>,
  *   tradutorTutor: any, emitirParaRenderer: (evento: Record<string, unknown>) => void,
  *   estadoEnviosTutor?: {emCurso: number}, configurandoTutor?: () => boolean,
+ *   dialogosPendentes?: Set<string>,
  *   estaEntregaIncerta?: () => boolean | Promise<boolean>, marcarEntregaIncerta?: () => void | Promise<void>,
  *   geracaoServe?: () => number,
  *   tutorReal?: () => boolean,
@@ -23388,11 +23762,23 @@ function criarMetodosTutor(deps) {
       if (recusaRodada) throw new Error(recusaRodada);
       /* `deliverPrompt` fiel: `deliveryEpoch` cresce antes do POST, não no aceite. */
       if (!steering && typeof deps.iniciarEntrega === 'function') deps.iniciarEntrega();
-      await garantirTutor();
       /* Os fatos de passividade vão em todo resultado (aceito ou recusado),
-         como o `attach` do `promptWithPassivity` fiel; sem fatos, sem campo. */
+         como o `attach` do `promptWithPassivity` fiel; sem fatos, sem campo.
+         Como no `pi-prompt` fiel (`tutor-prompt-host.cjs:120,125,129`), são
+         lidos antes do connect: a falha antes do POST também os leva. */
       const fatosPassividade = typeof deps.fatosPassividade === 'function'
         ? await deps.fatosPassividade(payload?.passivityRedo === true) : null;
+      try {
+        await garantirTutor();
+      } catch (erro) {
+        /* `tutor-prompt-host.cjs:176-177` fiel: falha do connect antes do POST
+           devolve retryable true com a mensagem do erro, sem incerteza. */
+        return {
+          sent: false, retryable: true,
+          error: /** @type {any} */ (erro)?.message || String(erro),
+          ...(fatosPassividade ? {passivity: fatosPassividade} : {}),
+        };
+      }
       await turnoPrincipal.aguardar();
       const {loja, descricao, pasta, registro} = await sessaoCorrenteCompleta();
       const serverId = String(descricao.nativeSessionId || '');
@@ -23464,9 +23850,17 @@ function criarMetodosTutor(deps) {
         resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo);
       } catch (erro) {
         tradutorTutor.recusar();
+        if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
         await registrarEntregaDoTurno(descricao, nomeConversa, usuarioUuid, 'uncertain');
-        if (/** @type {any} */ (erro)?.uncertain === true && typeof deps.marcarEntregaIncerta === 'function') await deps.marcarEntregaIncerta();
-        throw erro;
+        /* `tutor-prompt-host.cjs:182` fiel: falha de transporte resolve com a
+           marca do catálogo e incerteza, não rejeita. */
+        const motivo = /** @type {any} */ (erro);
+        if (motivo?.uncertain === true && typeof deps.marcarEntregaIncerta === 'function') await deps.marcarEntregaIncerta();
+        return {
+          sent: false, retryable: motivo?.notSent === true,
+          error: motivo?.message || String(erro), uncertain: motivo?.notSent !== true,
+          ...(fatosPassividade ? {passivity: fatosPassividade} : {}),
+        };
       }
       const item = resposta.payload?.data ?? resposta.payload;
       const aceito = resposta.status === 200 && item && (item.type === 'user' || item.role === 'user');
@@ -23840,23 +24234,41 @@ function criarMetodosTutor(deps) {
     },
     respond: async (/** @type {any} */ pedido) => {
       if (!tutorLigado()) return stubNomeado('respond')(pedido);
+      const id = typeof pedido?.id === 'string' ? pedido.id : '';
+      const pendentes = deps.dialogosPendentes instanceof Set ? deps.dialogosPendentes : new Set();
+      /* `tutor-session-ipc.cjs:177-179` fiel: sem id ou fora de
+         `pendingDialogs`, recusa com `err.dialog.noPending` e o recebido em
+         notação curta (`src/error-detail.mjs:30-50`). O OpenCode auto-recusa
+         permissão (`opencode-adapter.cjs:292,301-310`) e nunca emite
+         `extension_ui_request` (`tutor-bridge-host.cjs:80-81`): o conjunto
+         fica vazio. */
+      if (!id || !pendentes.has(id)) {
+        throw Error(mensagemTutor('err.dialog.noPending', {received: descreverRecebidoFiel(pedido?.id)}));
+      }
       /* O canal de resposta é real (`POST .../permission/:id/reply`): o
          `confirmed` aprova uma vez, o cancelamento recusa — o mesmo corpo
          que a recusa automática da permissão usa. Diálogo de permissão não
          abre na 1.5.3 (DECISÃO B.8 nº 2); este caminho serve aos diálogos
          `select/confirm/input/editor` que o renderer mostre. */
       registrarReal('respond', `resposta ${pedido?.id || '?'} ao servidor`);
-      const id = typeof pedido?.id === 'string' ? pedido.id : '';
-      if (!id) return undefined;
       const atual = await deps.sessaoAtualTutor().catch(() => null);
       const serverId = atual?.nativeSessionId || ultimoTurno?.serverId || '';
       if (!serverId) return undefined;
       const decisao = pedido.cancelled === true ? 'reject' : 'once';
+      const aceitaResposta = (/** @type {any} */ resposta) => Boolean(resposta && resposta.status < 400);
       let resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {decision: decisao}).catch(() => null);
-      if (resposta && resposta.status >= 400) {
-        resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {reply: decisao === 'reject' ? 'deny' : 'allow'}).catch(() => null);
+      /* Reenvio com `{reply}` só em HTTP 400, como `refusePermission` fiel
+         (`opencode-adapter.cjs:306-308`: `{reply:'reject'}`). */
+      if (resposta?.status === 400) {
+        resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {reply: decisao === 'reject' ? 'reject' : 'allow'}).catch(() => null);
       }
-      return {ok: Boolean(resposta && resposta.status < 400)};
+      /* `tutor-session-ipc.cjs:185-186` fiel: resposta recusada no motor nativo
+         mantém o id pendente; o aceite apaga. */
+      if (classificarRespostaHttp(aceitaResposta(resposta), resposta?.status) !== 'aceita') {
+        throw Error(mensagemTutor('err.dialog.notAccepted'));
+      }
+      pendentes.delete(id);
+      return {ok: true};
     },
     retryLastTurn: () => contandoEnvio(async () => {
       if (!tutorLigado()) return stubNomeado('retryLastTurn')();
@@ -29306,7 +29718,7 @@ function addPassivityDismissal(value, today, redo) {
 return {cleanDismissals};
 })();
 
-const {sanitizeMemory} = (() => {
+const {isKnownModel, modelId, normalizeOptions, sanitizeMemory} = (() => {
 const core = (() => {
 // GERADO de core/materialmodel.bend por `bun core/build.mjs` — não editar à mão.
 // core/materialmodel.bend
@@ -30717,7 +31129,7 @@ function modelSignature(raw, optionsInput) {
   return `${id}|${Object.keys(options).sort().map((key) => `${key}=${JSON.stringify(options[key])}`).join(',')}`;
 }
 
-return {sanitizeMemory};
+return {isKnownModel, modelId, normalizeOptions, sanitizeMemory};
 })();
 
 /* Shim de boot (B.1) + leitor real (B.2) + tutor fake (B.3) + Conferir (B.5): cobre o boot
@@ -31002,16 +31414,18 @@ function alvoSnapshotGgb() {
         const anterior = estadoEmMemoria.ggbBase64;
         const livreAnterior = naLivre
           ? String(estadoEmMemoria.free?.sessions?.[sessaoLivre]?.ggbBase64 || '') : '';
-        if (naLivre && !livreSessoes.definirGgbDaSessao(sessaoLivre, b64)) return false;
         estadoEmMemoria = {...estadoEmMemoria, ggbBase64: b64};
-        if (naLivre) {
-          /* O `persist()` da fiel na Livre chama `persistFreeSession()`
-             (`free-session-host.cjs:135-156`), que espelha o `ggbBase64` no
-             layout da sessão ativa além do estado de topo. */
-          estadoEmMemoria = {...estadoEmMemoria, free: livreSessoes.brutoEstado()};
-        }
         try {
-          await gravarEstadoDaMesa();
+          if (naLivre && livreSessoes.ativo()) {
+            /* O `persist()` da fiel na Livre chama `persistFreeSession()`
+               (`course-state-host.cjs:84-87`, `free-session-host.cjs:135-156`):
+               regrava o registro (rascunho/caminho) e o layout da sessão ativa
+               no desk, omitindo o `ggbBase64` de topo igual ao do layout
+               (`deskPayload`, `course-state-host.cjs:145-146`). */
+            await persistirSessaoLivre();
+          } else {
+            await gravarEstadoDaMesa();
+          }
           return true;
         } catch {
           estadoEmMemoria = {...estadoEmMemoria, ggbBase64: anterior};
@@ -31315,7 +31729,7 @@ async function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligad
     /* `allCourses` fiel: a Livre encabeça sempre (ver config-metodos). */
     course: curso.name, courseId: curso.id, courses: [{kind: 'free', id: ID_LIVRE, name: nomeAbaLivre, path: ''}, curso],
     workspace: {kind: 'course', id: curso.id},
-    pdfDraft: null, pdfModel: null,
+    pdfDraft: null, pdfModel: ultimoModeloPdf(estado),
     session: tutor ? DESCRITOR_TUTOR : '',
     sessions: tutor ? [sessaoDoTutor()] : [],
     engine: 'opencode',
@@ -31401,6 +31815,8 @@ const estadoEnviosTutor = {emCurso: 0};
 let configuracoesTutorEmCurso = 0;
 /** @type {Set<string>} conversas com entrega incerta (ponte/`live.bridge.uncertain` fiel) */
 const conversasComEntregaIncertaTutor = new Set();
+/** @type {Set<string>} diálogos pendentes do tutor principal (`pendingDialogs` fiel de `tutor-bridge-host.cjs:23,70,80-86,121,152`) */
+const dialogosPendentesTutor = new Set();
 
 /** @returns {string} caminho da conversa corrente (chave da loja/descritor) */
 function caminhoConversaAtualTutor() {
@@ -31433,7 +31849,9 @@ const lojaTurnosAluno = criarLojaTurnosAluno();
 /** @param {any} descritor o descritor público vindo da loja de sessões */
 function trocarSessaoAtual(descritor) {
   if (descritor && typeof descritor.id === 'string' && descritor.id) {
+    const sessaoAnterior = sessaoAtualVar.id;
     sessaoAtualVar = {...sessaoAtualVar, ...descritor};
+    if (sessaoAnterior !== sessaoAtualVar.id) dialogosPendentesTutor.clear();
     geracaoRevisao += 1;
   }
 }
@@ -31506,6 +31924,24 @@ const turnoPrincipal = criarTurnoPrincipal({invoke});
 
 /** @param {Record<string, unknown>} evento o evento Pi já traduzido */
 function emitirParaOuvintes(evento) {
+  /* `tutor-bridge-host.cjs:70,80-86` fiel: `agent_request_cancelled` tira o
+     pedido e `extension_ui_request` de select/confirm/input/editor/question
+     entra em `pendingDialogs` (teto 32, despeja o mais antigo). O OpenCode
+     auto-recusa permissão no adaptador (`opencode-adapter.cjs:292,301-310`)
+     e nunca emite `extension_ui_request`: o conjunto fica vazio. */
+  if (evento.type === 'agent_request_cancelled') dialogosPendentesTutor.delete(/** @type {string} */ (evento.id));
+  if (evento.type === 'extension_ui_request'
+    && ['select', 'confirm', 'input', 'editor', 'question'].includes(/** @type {string} */ (evento.method))
+    && typeof evento.id === 'string') {
+    dialogosPendentesTutor.add(evento.id);
+    if (dialogosPendentesTutor.size > 32) {
+      const despejado = dialogosPendentesTutor.values().next().value;
+      dialogosPendentesTutor.delete(/** @type {string} */ (despejado));
+      /* A fiel ainda chama `b.respond({id:despejado,cancelled:true})` dentro de
+         try/catch (`tutor-bridge-host.cjs:82-85`); no OpenCode o adaptador não
+         tem `respond`, então não há efeito observável além de tirar do conjunto. */
+    }
+  }
   const marcaTurno = registrarMarcaDeTurno(invoke, sessaoAtualVar.id, evento);
   if (marcaTurno) void marcaTurno.catch((erro) => registrarChamada('turnoMarca', `${sessaoAtualVar.id}: ${erro}`));
   const turnoGravado = turnoPrincipal.aoEvento(evento);
@@ -31587,15 +32023,16 @@ const tradutorTutor = criarTradutorTutor({
     tiposSseIgnorados.add(tipo);
     registrarChamada('sseIgnorado', `quadro ${tipo} fora do subconjunto B.3`);
   },
-  /* A recusa automática da permissão (1.5.3): `decision: 'reject'` e, no 400,
-     o `reply` de reserva — o `refusePermission` do adaptador real. */
+  /* A recusa automática da permissão (1.5.3): `decision: 'reject'` e, só no
+     400, o `reply: 'reject'` de reserva — o `refusePermission` do adaptador
+     real (`opencode-adapter.cjs:301-310`, em especial :308). */
   aoRecusarPermissao: (id, dados) => {
     void (async () => {
       const serverId = typeof dados?.sessionID === 'string' && dados.sessionID
         ? dados.sessionID : await idServidorSessaoAtual();
       const resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {decision: 'reject'});
-      if (resposta && resposta.status >= 400) {
-        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {reply: 'deny'});
+      if (resposta?.status === 400) {
+        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {reply: 'reject'});
       }
     })().catch(() => {});
   },
@@ -31654,6 +32091,7 @@ const relinkTutorPonteBase = criarReligadorPonteTutor({
     baseDoServe = '';
     ponteTutorSubida = false;
     tradutorTutor.fecharSse();
+    dialogosPendentesTutor.clear();
   },
 });
 const relinkTutorPonte = async () => {
@@ -33109,11 +33547,17 @@ async function gravarEstadoImediato19() {
   }
 }
 
+/* O `live.deferredPersist` fiel (`desk-guards-host.cjs:31`): persist pedido
+   durante uma mutação Livre só roda quando ela termina. */
+let persistirAdiadoLivre = false;
+
 const livreSessoes = criarSessoesLivres({
   gravarEstado: async (/** @type {any} */ bruto) => {
     estadoEmMemoria = {...estadoEmMemoria, free: bruto};
     await gravarEstadoDaMesa();
   },
+  aoEncerrarMutacao: () => encerrarMutacaoLivre(),
+  aoRenomearSessao: () => persistirMesa(),
   agoraIso: () => new Date().toISOString(),
   novoId: () => crypto.randomUUID(),
   novoCaminhoNativo: async (/** @type {string} */ engine, /** @type {string} */ sessionId) => {
@@ -33242,17 +33686,41 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     }
   },
   lembrarModeloPdf: async (/** @type {any} */ escolha) => {
-    estadoEmMemoria = {...estadoEmMemoria, pdfModel: {model: escolha.model ?? null, options: escolha.options ?? null}};
-    await gravarEstadoImediato19();
+    /* O `rememberPdfModel` fiel (`course-state-host.cjs:203-213`): valida o
+       modelo, normaliza as opções, grava `pdfModels[<chave>]` e chama o
+       `persist()` da mesa (adiado se estiver dentro de mutação Livre). */
+    const modelo = escolha && typeof escolha === 'object' ? escolha.model : undefined;
+    const opcoes = escolha && typeof escolha === 'object' ? escolha.options : undefined;
+    if (!isKnownModel(modelo)) return;
+    const id = modelId(modelo);
+    const chave = chaveModeloPdf();
+    const proximo = {...(estadoEmMemoria.pdfModels && typeof estadoEmMemoria.pdfModels === 'object' ? estadoEmMemoria.pdfModels : {})};
+    delete proximo[chave];
+    proximo[chave] = {model: id, options: normalizeOptions(id, opcoes)};
+    estadoEmMemoria = {...estadoEmMemoria, pdfModels: sanitizeMemory(proximo)};
+    await persistirMesa();
   },
-  aoMaterialLivreGerado: (/** @type {any} */ entrada) => {
-    const abertos = Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [];
-    estadoEmMemoria = {
-      ...estadoEmMemoria,
-      pdfs: [{path: entrada.path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false}, ...abertos.slice(1)],
-    };
+  aoMaterialLivreGerado: async (/** @type {any} */ entrada) => {
+    /* O `focusFreeMaterial(saved.material); persist();` fiel
+       (`free-host.cjs:75-76` → `free-session-host.cjs:184-192,135-156`):
+       foca o primeiro leitor (no máximo dois), limpa o open lembrado e refaz
+       o quadro com materiais disponíveis e atividades. */
+    await focarEPersistirMaterialLivre(entrada);
   },
   dadosCorrentes: () => dadosMesaCorrente(),
+  lerEstadoLivrePromocao: () => {
+    const registro = livreSessoes.ativo();
+    const entrada = registro && estadoEmMemoria.free?.sessions && typeof estadoEmMemoria.free.sessions === 'object'
+      ? estadoEmMemoria.free.sessions[registro.id] || {} : {};
+    return {entrada, estadoVivo: estadoEmMemoria};
+  },
+  limparEstudoPromocao: (/** @type {unknown} */ estudo) => conjuntoXopp.limparEstudo(estudo),
+  previaSessaoPromocao: (/** @type {string} */ nativePath) => {
+    const registro = livreSessoes.ativo();
+    if (registro && sessaoAtualVar.path === nativePath && typeof sessaoAtualVar.preview === 'string') return sessaoAtualVar.preview;
+    const layout = registro && estadoEmMemoria.free?.sessions?.[registro.id];
+    return layout && typeof layout.preview === 'string' ? layout.preview : '';
+  },
   atualizarTitulo: async (/** @type {string} */ nome) => { await livreSessoes.renomear(nome); },
   escolherPastaPromocao: async () => {
     const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'pasta', titulo: 'Onde criar a nova matéria?'}));
@@ -33291,21 +33759,28 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     return {config: `${dir}/config.json`, desk: `${dir}/estado.json`, descritor: ''};
   },
   adotarPromocao: async (/** @type {any} */ alvo) => {
+    /* A adoção pós-commit fiel (`free-promotion-host.cjs:155-168`):
+       `courseStates[novo]`, `applyCourse` (layout/estudo/ggb do courseState
+       novo), `ggbCache.persist` e `persist()` — adiado pelo freeMutate. */
     await turnoPrincipal.aguardar();
     turnoPrincipal.reiniciarServico?.();
     metodosConfig.adotarConfigPromovida(alvo.configAtualizada);
     cursoAntesDoLivre = null;
     const idPromovido = String(alvo.cursoId || '');
-    const ggbPromovido = (await ggbCache.read(idPromovido)) || sanitizarEstadoCurso(alvo.courseState).ggbBase64 || '';
+    const salvo = sanitizarEstadoCurso(alvo.courseState || {});
+    const ggbPromovido = (await ggbCache.read(idPromovido)) || salvo.ggbBase64 || '';
+    const courseStates = {...(estadoEmMemoria.courseStates || {}), [idPromovido]: salvo};
+    const base = aplicarCursoDoRestauroFiel({...estadoEmMemoria, courseStates}, idPromovido, salvo.session, ggbPromovido);
     estadoEmMemoria = {
-      ...estadoEmMemoria,
-      courseId: alvo.cursoId, activeCourseId: alvo.cursoId, ggbBase64: ggbPromovido,
+      ...base,
+      courseId: idPromovido, activeCourseId: idPromovido, ggbBase64: ggbPromovido,
       activeSession: alvo.sessaoToken || estadoEmMemoria.activeSession || '',
       activeFreePdf: null,
-      courseStates: {...(estadoEmMemoria.courseStates || {}), [alvo.cursoId]: alvo.cursoState || {}},
+      courseStates,
     };
+    await ggbCache.persist(idPromovido, salvo.ggbBase64);
     resetarGgbRestored();
-    await gravarEstadoImediato19();
+    await persistirMesa();
   },
 });
 
@@ -33352,7 +33827,7 @@ function obterAbridorQuadro9() {
     livre: {
       listar: () => livreSessoes.listar(),
       ligadasDe: (/** @type {string} */ id) => livreSessoes.ligadasDe(id),
-      vincularSessao: (/** @type {string} */ id, /** @type {any} */ fonte) => livreSessoes.vincularSessao(id, fonte),
+      vincularSessao: (/** @type {string} */ id, /** @type {any} */ fonte) => livreSessoes.vincularSessao(id, fonte, false),
       criarSessao: async () => {
         if (estadoEmMemoria.courseId !== ID_LIVRE) {
           await persistirGgbDaMateriaAtual();
@@ -33371,12 +33846,13 @@ function obterAbridorQuadro9() {
       },
       esperarMutacao: () => livreSessoes.esperarMutacao(),
       comMutacao: (/** @type {string} */ rotulo, /** @type {any} */ fn) => livreSessoes.comMutacao(rotulo, fn),
+      comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
     },
     cursoCorrente: () => ({
       courseId: String(estadoEmMemoria.courseId || estadoEmMemoria.activeCourseId || 'curso-b1'),
       session: sessaoB7(),
     }),
-    persistir: () => gravarEstadoImediato19(),
+    persistir: () => persistirMesa(),
     dadosIniciais: () => dadosMesaCorrente(),
     quadro: {
       ler: () => {
@@ -33385,7 +33861,6 @@ function obterAbridorQuadro9() {
       },
       gravar: async (/** @type {any} */ quadro) => {
         estadoEmMemoria = {...estadoEmMemoria, quadro};
-        await gravarEstadoImediato19();
       },
     },
     agora: () => Date.now(),
@@ -33403,6 +33878,181 @@ async function materiaisLivresDisponiveis(materiais) {
     }
   }
   return disponiveis;
+}
+
+/** As peças com `pieceCallId` da conversa em ordem reversa, sem repetir id
+ * (o trecho de `restoreFreeQuadro`, `free-session-host.cjs:95-103`). */
+async function pecasLivresDaConversa(nativePath) {
+  if (!nativePath) return [];
+  try {
+    const atividades = await obterCartaoB7().lojaAtividades.listar(nativePath);
+    return [...new Set((Array.isArray(atividades) ? atividades : []).slice().reverse()
+      .filter((item) => item?.pieceCallId).map((item) => item.id))].map((id) => ({id}));
+  } catch {
+    return [];
+  }
+}
+
+/** O `restoreFreeQuadro` fiel (`free-session-host.cjs:95-103`): materiais
+ * disponíveis + peças da conversa + `restoreQuadro` com a aba lembrada e o
+ * leitor só quando não há peça lembrada. */
+async function montarQuadroLivre(registro, leitorPath, materiais = null) {
+  const disponiveis = materiais ?? await materiaisLivresDisponiveis(registro.materials);
+  const pecas = await pecasLivresDaConversa(registro.nativePath);
+  const chave = `free:${registro.id}`;
+  const quadroAtual = estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object' && !Array.isArray(estadoEmMemoria.quadro)
+    ? estadoEmMemoria.quadro : {};
+  const lembrado = typeof quadroAtual[chave]?.open === 'string' ? quadroAtual[chave].open : '';
+  return restoreQuadro([...disponiveis, ...pecas], lembrado, lembrado.startsWith('act-') ? undefined : leitorPath);
+}
+
+/** O `focusFreeMaterial` fiel (`free-session-host.cjs:184-192`): os dois
+ * primeiros leitores (`current.slice(0,2)`), o material no índice pedido e,
+ * no índice 0, limpa a peça lembrada de `quadro[free:<id>].open`. */
+function focarMaterialLivre(material, indice = 0) {
+  if (!material || typeof material.path !== 'string' || !material.path) return;
+  const atuais = Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [null, null];
+  const leitores = atuais.slice(0, 2);
+  leitores[indice] = {path: material.path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false};
+  estadoEmMemoria = {...estadoEmMemoria, pdfs: leitores};
+  if (indice !== 0) return;
+  const registro = livreSessoes.ativo();
+  const quadro = estadoEmMemoria.quadro;
+  const chave = registro ? `free:${registro.id}` : '';
+  const entrada = chave && quadro && typeof quadro === 'object' && !Array.isArray(quadro) ? quadro[chave] : null;
+  if (!entrada || typeof entrada !== 'object') return;
+  estadoEmMemoria = {...estadoEmMemoria, quadro: {...quadro, [chave]: {...entrada, open: ''}}};
+}
+
+/** Refaz `quadro[free:<id>]` com `restoreFreeQuadro` (`free-session-host.cjs:95-103,152-153`):
+ * materiais disponíveis + peças da conversa + `restoreQuadro` com o leitor
+ * do primeiro painel. */
+async function refazerQuadroLivre(registro) {
+  const quadro = await montarQuadroLivre(registro, estadoEmMemoria.pdfs?.[0]?.path);
+  const atual = estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object' && !Array.isArray(estadoEmMemoria.quadro)
+    ? estadoEmMemoria.quadro : {};
+  estadoEmMemoria = {...estadoEmMemoria, quadro: {...atual, [`free:${registro.id}`]: quadro}};
+}
+
+/** O `persistFreeSession` fiel (`free-session-host.cjs:135-156`): refaz o
+ * quadro da sessão ativa, regrava o registro no store e o layout no desk. */
+async function atualizarSessaoLivre() {
+  const registro = livreSessoes.ativo();
+  if (!registro) return null;
+  await refazerQuadroLivre(registro);
+  const atualizado = livreSessoes.atualizarSessao(snapshotEstadoLivre());
+  if (atualizado) estadoEmMemoria = {...estadoEmMemoria, free: livreSessoes.brutoEstado()};
+  return atualizado;
+}
+
+/** `persist()` fiel na Livre (`course-state-host.cjs:84-87`): atualiza a
+ * sessão ativa pelo `persistFreeSession` e grava o estado. */
+async function persistirSessaoLivre() {
+  const atualizado = await atualizarSessaoLivre();
+  if (!atualizado) return null;
+  await livreSessoes.persistir();
+  return atualizado;
+}
+
+/** A chave do `pdfModelKey` fiel (`course-state-host.cjs:203`). */
+function chaveModeloPdf(estado = estadoEmMemoria) {
+  const idCurso = estado.courseId || estado.activeCourseId || '';
+  if (idCurso === ID_LIVRE) return `free:${livreSessoes.ativo()?.id || estado.free?.activeId || ''}`;
+  return `course:${idCurso}`;
+}
+
+/** O `lastPdfModel` fiel (`course-state-host.cjs:204`). */
+function ultimoModeloPdf(estado = estadoEmMemoria) {
+  const salvo = estado.pdfModels && typeof estado.pdfModels === 'object' ? estado.pdfModels[chaveModeloPdf(estado)] : null;
+  return salvo && typeof salvo === 'object' ? salvo : null;
+}
+
+/** O `chatState.capture` fiel (`src/study-data/chat-state.cjs`) sobre o estado vivo. */
+function capturarLayoutSessaoCurso(estado, estudoLimpo) {
+  const layout = normalizarLayoutCarregado(estado);
+  return {
+    draft: layout.draft,
+    pdfs: Array.isArray(estado.pdfs) ? estado.pdfs.map((/** @type {any} */ item) => item && typeof item === 'object' && !Array.isArray(item) ? {...item} : item) : [],
+    pdfRotations: estado.pdfRotations && typeof estado.pdfRotations === 'object' && !Array.isArray(estado.pdfRotations) ? {...estado.pdfRotations} : {},
+    study: estudoLimpo && typeof estudoLimpo === 'object' ? {...estudoLimpo} : {},
+    referenceVisible: layout.referenceVisible,
+    chatWidth: layout.chatWidth,
+    calcHeight: layout.calcHeight,
+    pdfSplit: layout.pdfSplit,
+  };
+}
+
+/** O ramo de matéria do `persist()` fiel (`course-state-host.cjs:88-95`):
+ * atualiza `courseStates[<curso>]`, grava o cache do GeoGebra e o desk. */
+async function persistirCursoDaMesa() {
+  const id = estadoEmMemoria.courseId;
+  if (!id || id === ID_LIVRE) return;
+  const anterior = estadoEmMemoria.courseStates?.[id] && typeof estadoEmMemoria.courseStates[id] === 'object'
+    && !Array.isArray(estadoEmMemoria.courseStates[id]) ? estadoEmMemoria.courseStates[id] : {};
+  const estudoLimpo = await conjuntoXopp.limparEstudo(estadoEmMemoria.study || {});
+  const sessao = typeof estadoEmMemoria.session === 'string' ? estadoEmMemoria.session : '';
+  const sessions = Array.isArray(anterior.sessions) ? anterior.sessions.slice() : [];
+  if (sessao && !sessions.some((/** @type {any} */ item) => item?.path === sessao)) {
+    sessions.push({path: sessao, started: Date.now(), preview: ''});
+  }
+  const sessionStudies = {...(anterior.sessionStudies && typeof anterior.sessionStudies === 'object' ? anterior.sessionStudies : {})};
+  const sessionLayouts = {...(anterior.sessionLayouts && typeof anterior.sessionLayouts === 'object' ? anterior.sessionLayouts : {})};
+  if (sessao) {
+    sessionStudies[sessao] = estudoLimpo;
+    sessionLayouts[sessao] = capturarLayoutSessaoCurso(estadoEmMemoria, estudoLimpo);
+  }
+  const entrada = {
+    pdfs: estadoEmMemoria.pdfs,
+    materialFolders: estadoEmMemoria.materialFolders || {},
+    referenceVisible: estadoEmMemoria.referenceVisible,
+    chatWidth: estadoEmMemoria.chatWidth,
+    calcHeight: estadoEmMemoria.calcHeight,
+    pdfSplit: estadoEmMemoria.pdfSplit,
+    draft: estadoEmMemoria.draft,
+    study: estudoLimpo,
+    pdfRotations: estadoEmMemoria.pdfRotations || {},
+    studyPlan: estadoEmMemoria.studyPlan,
+    passivityDismissals: anterior.passivityDismissals,
+    sessionStudies,
+    sessionLayouts,
+    session: sessao,
+    sessions,
+  };
+  estadoEmMemoria = {...estadoEmMemoria, courseStates: {...(estadoEmMemoria.courseStates || {}), [id]: entrada}};
+  await gravarEstadoComAviso('persist', true);
+}
+
+/** O `persist()` fiel (`course-state-host.cjs:82-96`): na Livre pelo
+ * `persistFreeSession`; na matéria pelo ramo de curso; dentro de mutação
+ * Livre só marca o adiado (`desk-guards-host.cjs:30-31`). */
+async function persistirMesa(force = false) {
+  if (!force && livreSessoes.mutacaoAtiva()) {
+    persistirAdiadoLivre = true;
+    return null;
+  }
+  if (estadoEmMemoria.courseId === ID_LIVRE) return persistirSessaoLivre();
+  return persistirCursoDaMesa();
+}
+
+/** O `endFreeMutation` fiel (`desk-guards-host.cjs:29-33`): roda o persist
+ * adiado no fim da mutação; falha só loga e não derruba a operação. */
+async function encerrarMutacaoLivre() {
+  if (!persistirAdiadoLivre) return;
+  persistirAdiadoLivre = false;
+  try {
+    if (estadoEmMemoria.courseId === ID_LIVRE) await persistirSessaoLivre();
+    else await persistirCursoDaMesa();
+  } catch (erro) {
+    registrarChamada('free', `persist adiado falhou: ${erro instanceof Error ? erro.message : String(erro)}`);
+  }
+}
+
+/** O `focusFreeMaterial(...); persist();` fiel dos hosts da Livre
+ * (`free-host.cjs:46-47,75-76`; `pdf-host.cjs:59`): foca o material e persiste
+ * a sessão pelo caminho do `persistFreeSession`. */
+async function focarEPersistirMaterialLivre(material, indice = 0) {
+  focarMaterialLivre(material, indice);
+  await persistirMesa();
 }
 
 /** O `freeWorkspacePayload` fiel (`free-session-host.cjs:174-180`): o payload
@@ -33429,21 +34079,10 @@ async function aplicarHidratacaoLivre(registro) {
   estadoEmMemoria = {...estadoEmMemoria, ...patch, free: livreSessoes.brutoEstado(), session: registro?.nativePath || estadoEmMemoria.session || '', courseId: ID_LIVRE, activeCourseId: ID_LIVRE};
   estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
   const materiais = await materiaisLivresDisponiveis(registro.materials);
-  let atividades = [];
-  if (registro.nativePath) {
-    try {
-      atividades = await obterCartaoB7().lojaAtividades.listar(registro.nativePath);
-    } catch {
-      atividades = [];
-    }
-  }
-  const pecas = [...new Set((Array.isArray(atividades) ? atividades : []).slice().reverse()
-    .filter((item) => item?.pieceCallId).map((item) => item.id))].map((id) => ({id}));
   const chave = `free:${registro.id}`;
   const entradaQuadro = estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object' ? estadoEmMemoria.quadro[chave] : undefined;
-  const lembrado = typeof entradaQuadro?.open === 'string' ? entradaQuadro.open : '';
   const leitor = entradaQuadro ? undefined : estadoEmMemoria.pdfs?.[0]?.path;
-  const quadro = restoreQuadro([...materiais, ...pecas], lembrado, lembrado.startsWith('act-') ? undefined : leitor);
+  const quadro = await montarQuadroLivre(registro, leitor, materiais);
   const pdfs = Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs.slice() : [];
   const selecionado = materiais.find((material) => material.id === quadro.open);
   if (selecionado && selecionado.path !== pdfs[0]?.path) pdfs[0] = {path: selecionado.path, page: 1, zoom: 1};
@@ -33585,7 +34224,7 @@ async function trocarCursoLivre(idBruto) {
     registrarReal('switchCourse', id);
     return entregarBibliotecaDoCurso(await dadosMesaCorrente());
   }
-  await livreSessoes.persistirSessao(snapshotEstadoLivre());
+  await persistirSessaoLivre();
   const salvo = cursoAntesDoLivre;
   if (salvo && salvo.courseId === id) {
     /** @type {Record<string, any>} */
@@ -35630,6 +36269,9 @@ const deskReal = {
        antigo de base; `allowed` é o conjunto do leitor (`pdfGrants`). */
     const camposSanados = normalizarEstadoAoGravar(antesDoSave, estado, {allowed});
     estadoEmMemoria = {...estadoEmMemoria, ...campos, ...camposSanados};
+    /* O `save-state` fiel não copia `pdfModels` do renderer: o mapa lembrado
+       pelo host fica no `{...live.state,...}` (`desk-state-host.cjs:41`). */
+    if (antesDoSave.pdfModels && typeof antesDoSave.pdfModels === 'object') estadoEmMemoria.pdfModels = antesDoSave.pdfModels;
     /* O save do renderer não conhece o snapshot do GeoGebra (no host quem
        guarda é o main): um `ggbBase64` vazio não apaga o guardado. */
     if (!estadoEmMemoria.ggbBase64 && ggbGuardado) estadoEmMemoria.ggbBase64 = ggbGuardado;
@@ -35652,8 +36294,8 @@ const deskReal = {
         [chaveQuadro]: {tabs: estadoEmMemoria.quadro?.[chaveQuadro]?.tabs || [], open: selecaoQuadro.id},
       };
     }
-    if (estadoEmMemoria.courseId === ID_LIVRE && livreSessoes.atualizarSessao(snapshotEstadoLivre())) {
-      estadoEmMemoria.free = livreSessoes.brutoEstado();
+    if (estadoEmMemoria.courseId === ID_LIVRE && registroLivre) {
+      await atualizarSessaoLivre();
     }
     /* B.10 + R10: o save espera a escrita de verdade e conta a falha no
        watchdog compartilhado — o mesmo contador das escritas vizinhas
@@ -35734,17 +36376,7 @@ const deskReal = {
        concede como avulso no ato (P0 do editor). */
     if (estadoEmMemoria.courseId === ID_LIVRE) {
       const importado = await livreMateriais.importarPdfSoltado(caminhoValidado);
-      const paineis = Array.isArray(estadoEmMemoria.pdfs) ? [...estadoEmMemoria.pdfs] : [];
-      paineis[indicePainel] = {path: importado.path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false};
-      estadoEmMemoria.pdfs = paineis;
-      if (indicePainel === 0) {
-        const registroAtivo = livreSessoes.ativo();
-        if (registroAtivo) {
-          const quadroAtual = estadoEmMemoria.quadro && typeof estadoEmMemoria.quadro === 'object' ? estadoEmMemoria.quadro : {};
-          estadoEmMemoria.quadro = {...quadroAtual, [`free:${registroAtivo.id}`]: {...(quadroAtual[`free:${registroAtivo.id}`] || {}), open: ''}};
-        }
-      }
-      await livreSessoes.persistirSessao(snapshotEstadoLivre());
+      await focarEPersistirMaterialLivre(importado.material ?? importado, indicePainel);
       await reiniciarConcessoesLeitor();
       registrarReal('openDroppedPDF', `livre ${importado.path}`);
       return {name: importado.name, path: importado.path, data: await dadosMesaCorrente()};
@@ -35832,6 +36464,7 @@ const deskReal = {
     lerCatalogoTutor, selecaoCorrenteTutor, definirSelecaoTutor, niveisTutor, estadoTutor, usoTutor, metaTutor,
     tradutorTutor, emitirParaRenderer: emitirParaOuvintes, invoke, turnoPrincipal, sessoes,
     estadoEnviosTutor,
+    dialogosPendentes: dialogosPendentesTutor,
     configurandoTutor: () => configuracoesTutorEmCurso > 0,
     estaEntregaIncerta: entregaIncertaNaConversaAtualTutor,
     marcarEntregaIncerta: marcarConversaIncertaTutor,
@@ -36027,12 +36660,7 @@ const deskReal = {
   freeOpenPdf: async () => {
     const resultado = await livreMateriais.importarPdf();
     if (resultado?.cancelled) return {cancelled: true};
-    const abertos = Array.isArray(estadoEmMemoria.pdfs) ? estadoEmMemoria.pdfs : [];
-    estadoEmMemoria.pdfs = [
-      {path: resultado.path, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, minimized: false},
-      ...abertos.slice(1),
-    ];
-    await livreSessoes.persistirSessao(snapshotEstadoLivre());
+    await focarEPersistirMaterialLivre(resultado.material ?? resultado);
     await reiniciarConcessoesLeitor();
     return restaurarPendentesDaMesa(await dadosMesaCorrente());
   },
@@ -36117,12 +36745,12 @@ novoCaminhoTutorApoio = deskReal.newSession;
     lateral.suspender();
     hostRevisao?.cancelarTudo('session');
     geracaoRevisao += 1;
-    await livreSessoes.persistirSessao(snapshotEstadoLivre());
+    await persistirSessaoLivre();
     const registro = await livreSessoes.criarRegistro(pedido.engine ?? undefined);
     await aplicarHidratacaoLivre(registro);
     estadoEmMemoria.draft = '';
     estadoEmMemoria.study = {title: '', xopp: ''};
-    await gravarEstadoImediato19();
+    await persistirSessaoLivre();
     registrarReal('newSession', `livre ${registro.id}`);
     return dadosMesaCorrente();
   };
@@ -36145,10 +36773,10 @@ novoCaminhoTutorApoio = deskReal.newSession;
     lateral.suspender();
     hostRevisao?.cancelarTudo('session');
     geracaoRevisao += 1;
-    await livreSessoes.persistirSessao(snapshotEstadoLivre());
+    await persistirSessaoLivre();
     const pronto19 = registroToken.nativePath ? registroToken : await livreSessoes.garantirCaminho(registroToken);
     await aplicarHidratacaoLivre(pronto19);
-    await gravarEstadoImediato19();
+    await persistirSessaoLivre();
     registrarReal('openSession', `livre ${pronto19.id}`);
     return dadosMesaCorrente();
   };
@@ -36773,6 +37401,9 @@ function backupPreguicoso() {
         return typeof resposta?.caminho === 'string' ? resposta.caminho : null;
       },
       confirmarRestauracao: ({title, detail, confirm, cancel}) => invoke('casca_confirmar', {titulo: title, mensagem: detail, confirmar: confirm, cancelar: cancel}),
+      /* O `withRestore: ggb.withoutSnapshots` fiel (`main.cjs:271` →
+         `study-backup-host.cjs:42`): o restauro de backup suspende os snapshots. */
+      withRestore: (run) => metodosGgbQuadro.withoutSnapshots(run),
       cursoAtivoId: cursoAtivoIdBackup,
       cursos: cursosBackup,
       ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),

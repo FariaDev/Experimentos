@@ -747,8 +747,8 @@ export function criarLateral(deps) {
       if (!serverId) return;
       void deps.tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(idDialogo)}/reply`, {decision: 'reject'})
         .then(async (resposta) => {
-          if (resposta && resposta.status >= 400) {
-            await deps.tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(idDialogo)}/reply`, {reply: 'deny'});
+          if (resposta?.status === 400) {
+            await deps.tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(idDialogo)}/reply`, {reply: 'reject'});
           }
         })
         .catch(() => {});
@@ -1601,10 +1601,12 @@ export function criarLateral(deps) {
       let retorno = await deps.tutorHttp('POST',
         `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(resposta.id)}/reply`,
         {decision: decisao}).catch(() => null);
-      if (retorno && retorno.status >= 400) {
+      /* Reenvio com `{reply}` só em HTTP 400, como `refusePermission` fiel
+         (`opencode-adapter.cjs:306-308`, `{reply:'reject'}` no cancelamento). */
+      if (retorno?.status === 400) {
         retorno = await deps.tutorHttp('POST',
           `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(resposta.id)}/reply`,
-          {reply: decisao === 'reject' ? 'deny' : 'allow'}).catch(() => null);
+          {reply: decisao === 'reject' ? 'reject' : 'allow'}).catch(() => null);
       }
       if (!retorno || retorno.status >= 400) throw Error(mensagemTutor('err.dialog.notAccepted'));
       entrada.pending.delete(resposta.id);

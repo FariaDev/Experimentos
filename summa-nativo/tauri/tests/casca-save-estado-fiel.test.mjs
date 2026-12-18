@@ -24,6 +24,8 @@ async function carregarCasca({sufixo, estado = null, config = {}}) {
   const comandos = [];
   /** @type {any} */
   let estadoPersistido = null;
+  /** @type {Map<string, string>} */
+  const estudio = new Map();
   globalThis.__summaB7 = {nucleos, ajudantes};
   globalThis.window = globalThis;
   globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
@@ -40,8 +42,8 @@ async function carregarCasca({sufixo, estado = null, config = {}}) {
       }
       if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
       if (comando === 'casca_retomada_ler') return null;
-      if (comando === 'casca_estudo_ler') return null;
-      if (comando === 'casca_estudo_gravar') return null;
+      if (comando === 'casca_estudo_ler') return estudio.get(args.nome) ?? null;
+      if (comando === 'casca_estudo_gravar') { estudio.set(args.nome, args.texto); return null; }
       if (comando === 'casca_estudo_quarentenar') return null;
       if (comando === 'casca_curso_notas_listar') return [];
       if (comando === 'casca_curso_pdfs_listar') return [];
@@ -57,7 +59,7 @@ async function carregarCasca({sufixo, estado = null, config = {}}) {
   await import(`../casca-real/shim-boot.mjs?save-fiel-${sufixo}`);
   const desk = globalThis.window.desk;
   const inicial = await desk.init();
-  return {desk, inicial, comandos, estadoPersistido: () => estadoPersistido};
+  return {desk, inicial, comandos, estudio, estadoPersistido: () => estadoPersistido};
 }
 
 test('pdfs: filtra contra allowed (slice 2 antes do filtro) e normaliza cada campo como a fiel', async () => {
@@ -311,15 +313,23 @@ test('releaseNotesSeen: texto corta em 24; não-texto/ausente mantém o corrente
 });
 
 test('quadroPiece: na Livre, sessão corrente e id seguro atualizam quadro[free:<id>] e o quadroOpen', async () => {
-  const {desk, inicial, estadoPersistido} = await carregarCasca({
+  const {desk, inicial, estudio, estadoPersistido} = await carregarCasca({
     sufixo: 'quadro', estado: null, config: {livre: true, pdf: null},
   });
   const sessaoId = inicial.workspace.sessionId;
   const sessaoAtual = inicial.session;
   assert.ok(sessaoId && sessaoAtual);
+  estudio.set('activities.json', JSON.stringify({
+    items: [{
+      version: 1, generation: 1, courseId: 'mesa-free', toolCallId: 'call-peca', scopeRef: 'esc', createdAt: 1,
+      id: 'act-peca1', hash: 'h1', conversationId: sessaoAtual, pieceCallId: 'call-peca',
+    }],
+    states: {}, previews: [], generations: {},
+  }));
   await desk.save({quadroPiece: {session: sessaoAtual, id: 'act-peca1'}});
   const salvo = estadoPersistido();
-  assert.deepEqual(salvo.quadro[`free:${sessaoId}`], {tabs: [], open: 'act-peca1'});
+  assert.deepEqual(salvo.quadro[`free:${sessaoId}`], {tabs: ['act-peca1'], open: 'act-peca1'},
+    'persistFreeSession refaz o quadro com a peça da conversa (free-session-host.cjs:95-103,152-153)');
   assert.equal(salvo.quadroPiece, undefined, 'quadroPiece não vira campo do estado');
   assert.equal(salvo.free.sessions[sessaoId].quadroOpen, 'act-peca1');
   await desk.save({quadroPiece: {session: sessaoAtual, id: 'nao-e-id'}});

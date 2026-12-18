@@ -138,7 +138,7 @@ function discoFalsoD2D3() {
         status: 'prepared', token, folderName: nomePasta,
         folderPath: `${parentDir}/${nomePasta}`, parentDir,
         stagingPath: `${parentDir}/.mesa-free-staging-${token}`,
-        materiais: clonar(materiais), at: '2026-01-01T12:00:00.000Z', courseId: '', courseName: '',
+        materials: clonar(materiais), at: '2026-01-01T12:00:00.000Z', courseId: '', courseName: '',
       };
       disco.palcos.set(plano.stagingPath, clonar(materiais));
       disco.ordem.push('preparar');
@@ -148,7 +148,7 @@ function discoFalsoD2D3() {
       if (!disco.palcos.has(plano.stagingPath) && !disco.pastas.has(plano.folderPath)) {
         throw new Error('palco e pasta ausentes');
       }
-      disco.pastas.set(plano.folderPath, clonar(plano.materiais));
+      disco.pastas.set(plano.folderPath, clonar(plano.materials));
       disco.palcos.delete(plano.stagingPath);
       disco.ordem.push('commit');
       return plano;
