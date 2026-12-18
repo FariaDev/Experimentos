@@ -173,7 +173,7 @@ test('lookbehind-porte: fonte alterada falha dizendo o recebido e o esperado', (
   };
   for (const troca of TROCAS) {
     const caminho = arquivos[troca.sufixo];
-    const original = fs.readFileSync(caminho, 'utf8');
+    const original = fs.readFileSync(caminho, 'utf8').replace(/\r\n/g, '\n');
     for (const parte of troca.partes) {
       const quebrado = parte.de.slice(0, 8) + '/*alterado*/' + parte.de.slice(8);
       const alterado = original.replace(parte.de, () => quebrado);

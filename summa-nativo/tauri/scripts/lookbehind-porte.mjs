@@ -510,7 +510,9 @@ function trechoRecebido(codigo, de) {
 export function aplicarTrocasLookbehind(codigo, arquivo) {
   const trocas = TROCAS.filter((troca) => arquivoCasa(arquivo, troca.sufixo));
   if (!trocas.length) return codigo;
-  let saida = codigo;
+  /* Checkout no Windows vem CRLF; a lista espera LF (mesma normalização do
+     gerador do shim). O JS gerado com LF é equivalente. */
+  let saida = codigo.replace(/\r\n/g, '\n');
   for (const troca of trocas) {
     for (const parte of troca.partes) {
       const ocorrencias = saida.split(parte.de).length - 1;
