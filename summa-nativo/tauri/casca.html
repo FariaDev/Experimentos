@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ORSuODsQPq32EOk8u8qt4noiGd5j2hUATOrPUgxcWdw=' 'wasm-unsafe-eval' 'sha256-ORSuODsQPq32EOk8u8qt4noiGd5j2hUATOrPUgxcWdw=' 'sha256-ORSuODsQPq32EOk8u8qt4noiGd5j2hUATOrPUgxcWdw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-zK5v3+78z7pHlm9V0g7hAg6yzT7/e/hjKWA1YHl/B0c=' 'wasm-unsafe-eval' 'sha256-zK5v3+78z7pHlm9V0g7hAg6yzT7/e/hjKWA1YHl/B0c=' 'sha256-zK5v3+78z7pHlm9V0g7hAg6yzT7/e/hjKWA1YHl/B0c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -40703,17 +40703,20 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   }
 }
 
-/* Espelho de DOM do Caderno (harness de par com relógio congelado e
-   SUMMA_NATIVO_DEBUG=1): abre a aba pelo botão real e publica em linha
-   SUMMA_CASCA o que o aluno vê — total de itens, os de hoje e o selo da
-   aba — para pegar a regressão do Caderno vazio sem driver
-   (TENTATIVA-DRIVER.md). Sem debug ou sem o relógio de prova não toca em
-   nada (produção e os demais casos do test:janela seguem iguais). */
+/* Espelho de DOM do Caderno (autoteste explícito, só com
+   SUMMA_NATIVO_AUTOTESTE_CADERNO=1 lido pelo Rust em
+   `config_inicial.autotesteCaderno`): exige também
+   SUMMA_NATIVO_DEBUG=1 e relógio de prova congelado; abre a aba pelo botão
+   real e publica em linha SUMMA_CASCA o que o aluno vê — total de itens, os
+   de hoje e o selo da aba — para pegar a regressão do Caderno vazio sem
+   driver (TENTATIVA-DRIVER.md). Sem o sinal, ou sem debug, ou sem o
+   relógio de prova, não clica nem registra (produção e os demais casos do
+   test:janela seguem iguais). */
 void (async () => {
   try {
     if (typeof document === 'undefined') return;
     const config = await invoke('config_inicial').catch(() => null);
-    if (config?.debug !== true) return;
+    if (config?.debug !== true || config?.autotesteCaderno !== true) return;
     const congelado = await invoke('casca_relogio_prova').catch(() => null);
     if (typeof congelado !== 'number' || congelado <= 0) return;
     if (!await esperarSonda(() => document.querySelector('#review-tab'), 60000)) return;

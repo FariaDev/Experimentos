@@ -9651,17 +9651,20 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   }
 }
 
-/* Espelho de DOM do Caderno (harness de par com relógio congelado e
-   SUMMA_NATIVO_DEBUG=1): abre a aba pelo botão real e publica em linha
-   SUMMA_CASCA o que o aluno vê — total de itens, os de hoje e o selo da
-   aba — para pegar a regressão do Caderno vazio sem driver
-   (TENTATIVA-DRIVER.md). Sem debug ou sem o relógio de prova não toca em
-   nada (produção e os demais casos do test:janela seguem iguais). */
+/* Espelho de DOM do Caderno (autoteste explícito, só com
+   SUMMA_NATIVO_AUTOTESTE_CADERNO=1 lido pelo Rust em
+   `config_inicial.autotesteCaderno`): exige também
+   SUMMA_NATIVO_DEBUG=1 e relógio de prova congelado; abre a aba pelo botão
+   real e publica em linha SUMMA_CASCA o que o aluno vê — total de itens, os
+   de hoje e o selo da aba — para pegar a regressão do Caderno vazio sem
+   driver (TENTATIVA-DRIVER.md). Sem o sinal, ou sem debug, ou sem o
+   relógio de prova, não clica nem registra (produção e os demais casos do
+   test:janela seguem iguais). */
 void (async () => {
   try {
     if (typeof document === 'undefined') return;
     const config = await invoke('config_inicial').catch(() => null);
-    if (config?.debug !== true) return;
+    if (config?.debug !== true || config?.autotesteCaderno !== true) return;
     const congelado = await invoke('casca_relogio_prova').catch(() => null);
     if (typeof congelado !== 'number' || congelado <= 0) return;
     if (!await esperarSonda(() => document.querySelector('#review-tab'), 60000)) return;
