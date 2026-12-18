@@ -148,8 +148,8 @@ export function montarFixtureBusca() {
   const pdfjsAssets = path.join(root, 'pdfjs-test-assets');
   fs.mkdirSync(path.join(pdfjsAssets, 'pdfjs-dist', 'build'), {recursive: true});
   fs.mkdirSync(path.join(pdfjsAssets, 'pdfjs-worker'), {recursive: true});
-  fs.copyFileSync(path.join(RAIZ_TAURI, 'node_modules', 'pdfjs-dist', 'build', 'pdf.mjs'), path.join(pdfjsAssets, 'pdfjs-dist', 'build', 'pdf.mjs'));
-  fs.copyFileSync(path.join(RAIZ_TAURI, 'node_modules', 'pdfjs-dist', 'build', 'pdf.worker.mjs'), path.join(pdfjsAssets, 'pdfjs-worker', 'pdf.worker.mjs'));
+  fs.copyFileSync(path.join(RAIZ_TAURI, 'node_modules', 'pdfjs-dist', 'legacy', 'build', 'pdf.mjs'), path.join(pdfjsAssets, 'pdfjs-dist', 'build', 'pdf.mjs'));
+  fs.copyFileSync(path.join(RAIZ_TAURI, 'node_modules', 'pdfjs-dist', 'legacy', 'build', 'pdf.worker.mjs'), path.join(pdfjsAssets, 'pdfjs-worker', 'pdf.worker.mjs'));
   return {root, runtime, courses, calcPdf, calcLista, calcRuim, fisicaPdf, conversas, laterais, sessaoA, sessaoB, freeId, freePdf, materialLivre, workspace, freeState, config, estadoInicial, pdfjsAssets, limpar: () => fs.rmSync(root, {recursive: true, force: true})};
 }
 
