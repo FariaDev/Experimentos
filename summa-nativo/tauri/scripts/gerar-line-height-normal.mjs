@@ -1,6 +1,5 @@
 // @ts-check
-/* Gerador do `line-height: normal` fiel no porte (fatia line-height-normal-fiel,
-   17/12): lê `casca-real/src/** \/*.css` (cópia fiel 1.5.3), os tokens `--fs-*` de `casca-real/style.css` e a tabela medida (`capturas-line-height-normal/ fiel.json` × `porte-webkit.json`) e emite `line-height: <px da tabela>` por regra com `font-size` literal/`--fs-*` cuja cascata fiel é `normal`, só onde fiel ≠ WebKit. Heurística e lacunas: seção "Gerador 17/12" do RESULTADO-LINE-HEIGHT-NORMAL-FIEL.md; fora: `line-height`/`font` com `/` no bloco, herança/cascata de line-height explícito (prefixo, família `x`/`x-filho`, `body`/`:root` do arquivo), KaTeX, tamanhos relativos (`em`, `pt`, `calc`, `clamp`, `var(--reading-*)`, `var(--qr-*)`) e folhas inline em `.mjs`; tamanho fora da tabela é ERRO com recebido e esperados. Puro nas funções exportadas; a CLI grava o módulo versionado `casca-real/line-height-normal-gerado.mjs`. Uso: `node scripts/gerar-line-height-normal.mjs`. */
+/* Gerador do `line-height: normal` fiel no porte (fatias line-height-normal-fiel e line-height-lacunas, 17–18/12): lê `casca-real/src/** \/*.css` e o CSS embutido em `.mjs` de `casca-real/src` (constantes `CSS`/`*_CSS`, `style.textContent` e estilos inline com id/classe), os tokens px de `casca-real/style.css` e a tabela medida (`capturas-line-height-normal/fiel.json` × `porte-webkit.json`), e emite `line-height: <px da tabela>` por regra com `font-size` determinável cuja cascata fiel é `normal`, só onde fiel ≠ WebKit. Resolve px, `--fs-*` (inclusive com fallback), `pt`, `calc/min/max/clamp` de constantes e `var(...)` com definição única; `em`, `clamp` com cqw/vw, variáveis de múltiplos contextos dinâmicos e shorthands herdados ficam na lista `lacunas` com motivo. Regras dirigidas para DOM montado em JS/`#tutor-state` só entram com prova de `normal` na 1.5.3. Fora: `line-height`/`font` com `/` no bloco, herança/cascata de line-height explícito (prefixo, família `x`/`x-filho`, ancestral de módulo `.mjs`, `body`/`:root` do arquivo), KaTeX e a folha do iframe de atividades; tamanho literal/`--fs-*` fora da tabela é ERRO com recebido e esperados. Puro nas funções exportadas; a CLI grava o módulo versionado `casca-real/line-height-normal-gerado.mjs`. Uso: `node scripts/gerar-line-height-normal.mjs`. */
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -30,7 +29,7 @@ const REGRAS_DIRIGIDAS_PROVADAS = [
     contexto: [],
     familia: 'serif',
     tamanhoPx: 13,
-    prova: 'marcas-view.mjs:64-66 monta <q> em button.livros-marcas-ir; leitor.css:60 só declara font-family:var(--serif) sem font-size/line-height; :root style.css:174-179 tem font-size:var(--fs-md)=13px; nenhum ancestral declara line-height',
+    prova: 'marcas-view.mjs:70 monta <q> em button.livros-marcas-ir; leitor.css:60 só declara font-family:var(--serif) sem font-size/line-height; :root style.css:175-179 tem font-size:var(--fs-md)=13px; nenhum ancestral declara line-height',
   },
   {
     seletor: '.livros-marcas-form q',
@@ -38,9 +37,14 @@ const REGRAS_DIRIGIDAS_PROVADAS = [
     contexto: [],
     familia: 'serif',
     tamanhoPx: 13,
-    prova: 'marcas-view.mjs:106 monta <q> em form.livros-marcas-form; leitor.css:60 só declara font-family:var(--serif) sem font-size/line-height; :root style.css:174-179 tem font-size:var(--fs-md)=13px; nenhum ancestral declara line-height',
+    prova: 'marcas-view.mjs:110 monta <q> em form.livros-marcas-form; leitor.css:60 só declara font-family:var(--serif) sem font-size/line-height; :root style.css:175-179 tem font-size:var(--fs-md)=13px; nenhum ancestral declara line-height',
   },
 ];
+/* Elementos de DOM montado por JS que já herdam/casam line-height explícito de
+   outro seletor fora do alcance do prefixo estático: não emitir regra nova. */
+const SELETORES_NAO_EMITIR_PROVADOS = new Map([
+  ['.mesa-bkp .mesa-bkp-check', 'herda line-height:1.5 de #mesa-backup-panel .mesa-bkp-check (study-tools.css:51; diálogo #mesa-backup-panel em backup-panel.mjs:43)'],
+]);
 /* Família provada por herança de regra separada no DOM de JS (o <g class="tr-z">
    recebe serif em trio.css:27 e os <text class="tr-z1/tr-z2"> filhos a herdam,
    com o tamanho de trio.css:28-29). */
@@ -745,9 +749,10 @@ export function gerarLineHeightNormal(arquivos, tokens, tabela) {
       const familia = FAMILIA_PROVADA_POR_SELETOR.get(sel) || familiaBase;
       const conflito = conflitos.find((c) => seletorConflita(sel, c.seletor, permitirTagDesconhecida) || conflitaComAncora(sel, c.seletor, classesAncora)) || null;
       const conflita = Boolean(conflito);
+      const bloqueioProvado = SELETORES_NAO_EMITIR_PROVADOS.get(sel) || null;
       const item = {
         regra, seletor: sel, ordem: ordem += 1, spec: especificidade(sel), tamanho,
-        protegido: protegido || conflita, emite: false, familia, tamanhoPx: tamanho?.px ?? 0, valorPx: 0,
+        protegido: protegido || conflita || Boolean(bloqueioProvado), emite: false, familia, tamanhoPx: tamanho?.px ?? 0, valorPx: 0,
       };
       itens.push(item);
       const katex = /\.katex(?:\b|-)/i.test(sel);
@@ -755,7 +760,7 @@ export function gerarLineHeightNormal(arquivos, tokens, tabela) {
       if (relativa && resolucao) {
         relativas.push({item, regra, decl, resolucao, protegido, conflita, conflito, katex, iframe});
       }
-      if (protegido || conflita || arquivosGlobais.has(regra.arquivo) || katex || iframe) continue;
+      if (protegido || conflita || bloqueioProvado || arquivosGlobais.has(regra.arquivo) || katex || iframe) continue;
       if (!tamanho) continue;
       const medidas = tabela.porFamilia[familia];
       const medida = medidas?.[String(tamanho.px)];
