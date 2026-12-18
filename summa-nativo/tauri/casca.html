@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ZAbefvc4P8mFuxNKDF8T54Asg5Uo+9LFvuwQn+kaiKk=' 'wasm-unsafe-eval' 'sha256-ZAbefvc4P8mFuxNKDF8T54Asg5Uo+9LFvuwQn+kaiKk=' 'sha256-ZAbefvc4P8mFuxNKDF8T54Asg5Uo+9LFvuwQn+kaiKk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+AUdtm9My7AcN08uvVye/HEu/hVgtEf9L0cT4Pv3i34=' 'wasm-unsafe-eval' 'sha256-+AUdtm9My7AcN08uvVye/HEu/hVgtEf9L0cT4Pv3i34=' 'sha256-+AUdtm9My7AcN08uvVye/HEu/hVgtEf9L0cT4Pv3i34='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -18595,12 +18595,30 @@ function montarLibRoteiro() {
   };
   /* Análise headless do executor (fatia 12): o CSP da casca bloqueia a
      avaliação de string da janela principal — como a janela oculta da
-     fiel, a gravação dupla roda no documento sandboxado da atividade. */
-  window.__summaAnalisarRoteiro = (def, entradas) => {
+     fiel, a gravação dupla roda no documento sandboxado da atividade.
+     Com pintar (captura da folha, activity-preview.cjs:182,204-211),
+     pinta a folha com inspecionar.pintarFolha no próprio documento
+     (transporte.mjs:213) e mede a altura pelo measure() do runtime
+     (activity-page-script.mjs): body + margens e scrollHeight maior. */
+  window.__summaAnalisarRoteiro = (def, entradas, pintar) => {
     const elementos = estruturas(def.textos);
     const stage = palco();
     const gravar = gravador(elementos, stage.medidas, def.textos);
-    return inspecionar(gravar, stage.medirArvore, def.textos, elementos.mensagem).analisar(def, entradas);
+    const inspetor = inspecionar(gravar, stage.medirArvore, def.textos, elementos.mensagem);
+    const resultado = inspetor.analisar(def, entradas);
+    if (pintar !== true) return resultado;
+    const raiz = document.getElementById('mesa-activity-root');
+    inspetor.pintarFolha(raiz, def, resultado, stage);
+    const doc = document.documentElement;
+    const body = document.body;
+    let altura = 0;
+    if (body) {
+      const style = window.getComputedStyle(body);
+      altura = body.getBoundingClientRect().height + (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
+    }
+    if (doc && doc.scrollHeight > doc.clientHeight) altura = Math.max(altura, doc.scrollHeight);
+    altura = Math.ceil(altura);
+    return {resultado, folhaHtml: raiz.innerHTML, folhaAltura: altura > 0 ? altura : 0};
   };
 })();`;
   return libRoteiroCache;
@@ -18650,9 +18668,9 @@ function montarCorpoPeca(peca, idioma) {
  * postMessage. Espelho da janela oculta de `activity-preview.cjs` para
  * quando o CSP da casca bloqueia o `new Function` local.
  */
-function montarCorpoAnalisePeca(peca, entradasBrutas, idioma) {
+function montarCorpoAnalisePeca(peca, entradasBrutas, idioma, opcoes = {}) {
   const abre = '<scr' + 'ipt>'; const fecha = '</scr' + 'ipt>';
-  const {lib, corredor} = partesAnalisePeca(peca, entradasBrutas, idioma);
+  const {lib, corredor} = partesAnalisePeca(peca, entradasBrutas, idioma, opcoes);
   return `${abre}${escaparScriptPeca(lib)}${fecha}\n${abre}${escaparScriptPeca(corredor)}${fecha}`;
 }
 
@@ -18662,23 +18680,31 @@ function montarCorpoAnalisePeca(peca, entradasBrutas, idioma) {
  * executor passa este código como `spec.js`, que o documento roda em
  * bloco de script próprio.
  * @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma
+ * @param {{folha?: boolean}} [opcoes]
  */
-function montarCodigoAnalisePeca(peca, entradasBrutas, idioma) {
-  const {lib, corredor} = partesAnalisePeca(peca, entradasBrutas, idioma);
+function montarCodigoAnalisePeca(peca, entradasBrutas, idioma, opcoes = {}) {
+  const {lib, corredor} = partesAnalisePeca(peca, entradasBrutas, idioma, opcoes);
   return `${escaparScriptPeca(lib)}\n${escaparScriptPeca(corredor)}`;
 }
 
-/** @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma */
-function partesAnalisePeca(peca, entradasBrutas, idioma) {
+/** @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma @param {{folha?: boolean}} [opcoes] */
+function partesAnalisePeca(peca, entradasBrutas, idioma, opcoes = {}) {
   const textos = textosRoteiroShim(idioma);
   const valores = Object.fromEntries(Object.entries(peca.entradas || {}).map(([nome, entrada]) => [nome, entrada.valor]));
   for (const [nome, valor] of Object.entries(entradasBrutas || {})) valores[nome] = valor;
-  const definicao = {titulo: peca.titulo, codigo: peca.codigo, textos};
+  const folha = opcoes.folha === true;
+  const definicao = {
+    kit: peca.kit, titulo: peca.titulo, arquivo: peca.arquivo, linguagem: peca.linguagem,
+    codigo: peca.codigo, entradas: peca.entradas, textos,
+  };
   const corredor = `try {
-  var resultado = window.__summaAnalisarRoteiro({...${JSON.stringify(definicao)}, roteiro: (
+  var bruto = window.__summaAnalisarRoteiro({...${JSON.stringify(definicao)}, roteiro: (
 ${peca.roteiro}
-)}, ${JSON.stringify(valores)});
-  window.parent.postMessage({v: 1, type: 'peca-run-result', payload: {passos: resultado.passos, avisos: resultado.avisos, quadros: resultado.quadros, entradas: ${JSON.stringify(valores)}}}, '*');
+)}, ${JSON.stringify(valores)}, ${folha ? 'true' : 'false'});
+  var resultado = bruto && bruto.resultado ? bruto.resultado : bruto;
+  var payload = {passos: resultado.passos, avisos: resultado.avisos, quadros: resultado.quadros, entradas: ${JSON.stringify(valores)}};
+  ${folha ? "if (bruto && typeof bruto.folhaHtml === 'string') payload.folhaHtml = bruto.folhaHtml;" : ''}
+  window.parent.postMessage({v: 1, type: 'peca-run-result', payload: payload}, '*');
 } catch (erroAnalise) {
   window.parent.postMessage({v: 1, type: 'peca-run-result', payload: {erro: String((erroAnalise && erroAnalise.message) || erroAnalise)}}, '*');
 }`;
@@ -18692,11 +18718,43 @@ function funcaoRoteiro(texto) {
 }
 
 /**
- * Executa o roteiro duas vezes no kit puro e devolve o resultado de
- * `inspectPiece` sem a captura (passos, avisos, quadros, entradas).
- * @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma
+ * `cleanWidth` fiel (`desk/activity-preview.cjs:47-51`; padrão 800 em `:179`;
+ * MIN_WIDTH/MAX_WIDTH 240/1600 em `:31-32`).
+ * @param {unknown} valor @param {number} [padrao]
  */
-function inspecionarRoteiro(peca, entradasBrutas, idioma) {
+function larguraVerPeca(valor, padrao = 800) {
+  const numero = Math.round(Number(valor));
+  if (!Number.isFinite(numero) || numero <= 0) return padrao;
+  return Math.min(1600, Math.max(240, numero));
+}
+
+/**
+ * `cleanTheme` fiel (`desk/activity-preview.cjs:53-55`; padrão claro em `:178`).
+ * @param {unknown} valor
+ */
+function temaVerPeca(valor) {
+  return valor === 'escuro' || valor === 'dark' ? 'dark' : 'light';
+}
+
+/**
+ * Altura da folha capturada (`desk/activity-preview.cjs:203`): mínimo 120,
+ * máximo `MAX_CAPTURE` 4000, padrão 360 quando o conteúdo mediu 0.
+ * @param {unknown} contentHeight
+ */
+function alturaCapturaPeca(contentHeight) {
+  return Math.min(4000, Math.max(120, /** @type {any} */ (contentHeight) || 360));
+}
+
+/**
+ * Executa o roteiro duas vezes no kit puro e devolve o resultado de
+ * `inspectPiece` sem a captura (passos, avisos, quadros, entradas). Com
+ * `opcoes.folha` e um documento, pinta a folha num nó solto (como o
+ * `pintarFolha` do documento sandboxado da 1.5.3, `transporte.mjs:213`) e
+ * devolve também `folhaHtml`.
+ * @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma
+ * @param {{folha?: boolean, documento?: any}} [opcoes]
+ */
+function inspecionarRoteiro(peca, entradasBrutas, idioma, opcoes = {}) {
   const textos = textosRoteiroShim(idioma);
   const valores = Object.fromEntries(Object.entries(peca.entradas || {}).map(([nome, entrada]) => [nome, entrada.valor]));
   for (const [nome, valor] of Object.entries(entradasBrutas || {})) valores[nome] = valor;
@@ -18705,8 +18763,9 @@ function inspecionarRoteiro(peca, entradasBrutas, idioma) {
   const gravar = gravador(elemento, estagio.medidas, textos);
   const inspetor = inspecionar(gravar, estagio.medirArvore, textos, elemento.mensagem);
   let resultado;
+  let definicao;
   try {
-    const definicao = {titulo: peca.titulo, codigo: peca.codigo, roteiro: funcaoRoteiro(peca.roteiro)};
+    definicao = {...peca, roteiro: funcaoRoteiro(peca.roteiro)};
     resultado = inspetor.analisar(definicao, valores);
   } catch (erro) {
     const recebido = erro instanceof Error ? erro.message : String(erro);
@@ -18717,10 +18776,22 @@ function inspecionarRoteiro(peca, entradasBrutas, idioma) {
     throw erroMensagemPeca(idioma, 'pieceRecording', {received: descreverRecebido(passos)});
   }
   const avisos = resultado.avisos;
-  return {
+  /** @type {Record<string, unknown>} */
+  const saida = {
     passos, avisos, quadros: resultado.quadros, entradas: valores,
     bloqueante: avisos.some((aviso) => aviso?.bloqueante === true),
   };
+  if (opcoes.folha === true && opcoes.documento && typeof opcoes.documento.createElement === 'function') {
+    try {
+      const raiz = opcoes.documento.createElement('div');
+      inspetor.pintarFolha(raiz, definicao, resultado, estagio);
+      saida.folhaHtml = raiz.innerHTML;
+    } catch (erro) {
+      const recebido = erro instanceof Error ? erro.message : String(erro);
+      throw erroMensagemPeca(idioma, 'pieceRecording', {received: recebido});
+    }
+  }
+  return saida;
 }
 
 /**
@@ -18747,10 +18818,10 @@ function criarMetodosPeca(deps = {}) {
     montarLibRoteiro,
     cssRoteiro: () => CSS_ROTEIRO,
     montarCorpoPeca: (peca) => montarCorpoPeca(normalizarPeca(peca, idioma()), idioma()),
-    montarCorpoAnalisePeca: (peca, entradas = {}) => montarCorpoAnalisePeca(normalizarPeca(peca, idioma()), entradas, idioma()),
-    montarCodigoAnalisePeca: (peca, entradas = {}) => montarCodigoAnalisePeca(normalizarPeca(peca, idioma()), entradas, idioma()),
+    montarCorpoAnalisePeca: (peca, entradas = {}, opcoes = {}) => montarCorpoAnalisePeca(normalizarPeca(peca, idioma()), entradas, idioma(), opcoes),
+    montarCodigoAnalisePeca: (peca, entradas = {}, opcoes = {}) => montarCodigoAnalisePeca(normalizarPeca(peca, idioma()), entradas, idioma(), opcoes),
     idiomaPeca: idioma,
-    inspecionarRoteiro: (bruta, entradas = {}) => inspecionarRoteiro(normalizarPeca(bruta, idioma()), entradas, idioma()),
+    inspecionarRoteiro: (bruta, entradas = {}, opcoes = {}) => inspecionarRoteiro(normalizarPeca(bruta, idioma()), entradas, idioma(), opcoes),
     verificarRoteiro: (bruta, entradas = {}) => verificarRoteiro(normalizarPeca(bruta, idioma()), entradas, idioma()),
   };
 }
@@ -27529,7 +27600,8 @@ async function capturarPngNativo(documento, svgTexto, largura, altura, capturar,
 
 /**
  * @param {{documentRef?: Document | null, registrarReal?: (nome: string, detalhe: unknown) => void, prazoMs?: number, capturar?: ((svgTexto: string, largura: number, altura: number) => Promise<string>) | null, dormir?: (ms: number) => Promise<void>}} [deps]
- * @returns {{imprimir: (documentoHtml: string, alvo: {largura: number, altura: number, tema?: string, figura?: boolean}) => Promise<{data: string, mimeType: string, width: number, height: number}>}}
+ * @returns {{imprimir: (documentoHtml: string, alvo: {largura: number, altura: number, tema?: string, figura?: boolean}) => Promise<{data: string, mimeType: string, width: number, height: number}>,
+ *   medirFolha: (documentoHtml: string, largura: number) => Promise<number>}}
  */
 function criarImpressora(deps = {}) {
   const documentoRef = deps.documentoRef === undefined
@@ -27541,19 +27613,13 @@ function criarImpressora(deps = {}) {
 
   /**
    * Monta o documento num iframe próprio (fora do medidor), espera a
-   * pintura assentar e rasteriza `largura` × `altura` em PNG.
-   * @param {string} documentoHtml
-   * @param {{largura: number, altura: number, tema?: string, figura?: boolean}} alvo
+   * pintura assentar e devolve o iframe e o documento filho.
+   * @param {string} documentoHtml @param {number} largura @param {number} altura @param {string} titulo
    */
-  async function imprimir(documentoHtml, alvo) {
-    if (!documentoRef || typeof documentoRef.createElement !== 'function') {
-      throw new Error('impressão indisponível sem janela (ambiente de teste).');
-    }
-    const largura = Math.max(1, Math.round(Number(alvo.largura) || 560));
-    const altura = Math.max(1, Math.round(Number(alvo.altura) || 48));
+  async function montarQuadroOculto(documentoHtml, largura, altura, titulo) {
     const quadro = documentoRef.createElement('iframe');
     quadro.style.cssText = `position:fixed;left:-10000px;top:0;width:${largura}px;height:${altura}px;visibility:hidden;border:0`;
-    quadro.title = alvo.figura ? 'Figura do tutor' : 'Prévia de atividade';
+    quadro.title = titulo;
     /* Sem `sandbox`: com origem opaca o pai não lê `contentDocument` e a
        impressão nunca fica pronta (medido na sonda). O documento já nasce
        com o lockdown da atividade; é o mesmo regime do medidor. */
@@ -27581,6 +27647,27 @@ function criarImpressora(deps = {}) {
       }
       await new Promise((resolve) => { viewFilho?.requestAnimationFrame?.(() => viewFilho.requestAnimationFrame(() => resolve(undefined))); });
       await esperarMs(80);
+      return {quadro, filho, viewFilho};
+    } catch (erro) {
+      quadro.remove();
+      throw erro;
+    }
+  }
+
+  /**
+   * Monta o documento num iframe próprio (fora do medidor), espera a
+   * pintura assentar e rasteriza `largura` × `altura` em PNG.
+   * @param {string} documentoHtml
+   * @param {{largura: number, altura: number, tema?: string, figura?: boolean}} alvo
+   */
+  async function imprimir(documentoHtml, alvo) {
+    if (!documentoRef || typeof documentoRef.createElement !== 'function') {
+      throw new Error('impressão indisponível sem janela (ambiente de teste).');
+    }
+    const largura = Math.max(1, Math.round(Number(alvo.largura) || 560));
+    const altura = Math.max(1, Math.round(Number(alvo.altura) || 48));
+    const {quadro, filho} = await montarQuadroOculto(documentoHtml, largura, altura, alvo.figura ? 'Figura do tutor' : 'Prévia de atividade');
+    try {
       const svgTexto = await serializarParaImagem(filho, {largura, altura}, registrarReal, documentoRef.defaultView || undefined);
       const data = await capturarPngNativo(documentoRef, svgTexto, largura, altura, capturar, alvo.figura === true, dormirRetry);
       registrarReal('mesaImpressao', `${alvo.figura ? 'figura' : 'previa'} ${largura}x${altura} tema=${alvo.tema || ''}`);
@@ -27590,7 +27677,51 @@ function criarImpressora(deps = {}) {
     }
   }
 
-  return {imprimir};
+  /**
+   * Altura de conteúdo da folha estática na largura pedida, como o
+   * `settle`/`measure` da janela oculta fiel (`desk/activity-preview.cjs:130-149,
+   * 182-186,203`; runtime `activity-page-script.mjs` measure): documento em
+   * iframe oculto de `largura × 900` (altura inicial da janela fiel :106),
+   * body + margens e `scrollHeight` do root quando maior, esperando parar de
+   * mudar por 300 ms (teto 3.000 ms).
+   * @param {string} documentoHtml @param {number} largura @returns {Promise<number>}
+   */
+  async function medirFolha(documentoHtml, largura) {
+    if (!documentoRef || typeof documentoRef.createElement !== 'function') {
+      throw new Error('impressão indisponível sem janela (ambiente de teste).');
+    }
+    const larguraLimpa = Math.max(1, Math.round(Number(largura) || 800));
+    const {quadro, filho, viewFilho} = await montarQuadroOculto(documentoHtml, larguraLimpa, 900, 'Folha da peça');
+    try {
+      const inicio = Date.now();
+      let ultima = -1;
+      let mudou = Date.now();
+      while (Date.now() - inicio < 3000) {
+        const body = filho.body;
+        const root = filho.documentElement;
+        let altura = 0;
+        if (body && viewFilho && typeof viewFilho.getComputedStyle === 'function') {
+          const style = viewFilho.getComputedStyle(body);
+          altura = body.getBoundingClientRect().height + (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
+        }
+        if (root && root.scrollHeight > root.clientHeight) altura = Math.max(altura, root.scrollHeight);
+        altura = Math.ceil(altura);
+        const lida = altura > 0 ? altura : 0;
+        if (lida !== ultima) {
+          ultima = lida;
+          mudou = Date.now();
+        } else if (Date.now() - mudou >= 300) {
+          break;
+        }
+        await esperarMs(40);
+      }
+      return Math.max(0, Math.round(ultima < 0 ? 0 : ultima));
+    } finally {
+      quadro.remove();
+    }
+  }
+
+  return {imprimir, medirFolha};
 }
 
 /* Figura do tutor no executor (B.11 fatias 8/11, DECISÃOs nº 6 e nº 8):
@@ -41606,8 +41737,10 @@ async function executarPedidoMesa(pedido) {
        valida o pedido; por id lê a peça publicada na loja da conversa
        (`store.list`/`store.read`) e peça ausente/incompleta é `MISSING` com
        `invalidValue`; entradas desconhecidas recusam com `BAD_INPUT` contra as
-       declaradas pela peça antes de rodar o roteiro. Sem captura: o executor
-       não tem janela oculta para a folha (limite no RESULTADO). */
+       declaradas pela peça antes de rodar o roteiro. A inspeção roda com
+       `capture:true` (`inspectPiece`, `desk/activity-preview.cjs:174-223`) e
+       devolve `screenshot` (PNG base64 + width/height) além de
+       passos/avisos/quadros/entradas/bloqueante. */
     const peca = obterPeca12();
     const montado = peca.montarPayloadVerPeca(plano);
     let definicao = montado.spec?.peca;
@@ -41621,7 +41754,9 @@ async function executarPedidoMesa(pedido) {
       if (!definicao) throw erroPecaIdAusente(montado.pecaId);
     }
     validarEntradasVerPeca({peca: definicao}, montado.entradas);
-    const inspecao = await inspecionarPecaExecutor12(definicao, montado.entradas);
+    const inspecao = await inspecionarPecaExecutor12(definicao, montado.entradas, {
+      capture: true, theme: montado.theme, width: montado.width,
+    });
     return {viewed: true, ...inspecao, ...(montado.pecaId ? {pecaId: montado.pecaId} : {})};
   }
   if (pedido.kind === 'figure-inspect') {
@@ -42119,72 +42254,127 @@ async function xournalPathExecutor12() {
 }
 
 /**
- * Inspeção de peça no executor (fatia 12): o CSP da casca bloqueia o
- * `new Function` local (e o script inline de um `srcdoc`), então — como
- * a janela oculta sandboxada da fiel — a gravação dupla roda num
- * documento de análise servido pelo protocolo `mesa-activity://`
- * (lib inline, roteiro como código literal) e volta por postMessage.
- * O documento temporário é gravado pelo comando do card
+ * Inspeção de peça no executor (fatia 12; captura da folha como a 1.5.3):
+ * o CSP da casca bloqueia o `new Function` local (e o script inline de um
+ * `srcdoc`), então — como a janela oculta sandboxada da fiel — a gravação
+ * dupla roda num documento de análise servido pelo protocolo
+ * `mesa-activity://` (lib inline, roteiro como código literal) e volta por
+ * postMessage. O documento temporário é gravado pelo comando do card
  * (`casca_atividade_doc_gravar`) fora da loja de atividades: não
  * aparece em nenhuma lista. Fora da janela (teste Node) o caminho
  * síncrono puro responde. O CSS de tema é opcional aqui: o documento
  * é invisível e `__summaB7` pode ainda não ter sido publicado pelo
  * ESM do renderer na corrida de boot da sonda.
+ *
+ * Com `capture` (padrão no `inspectPiece` fiel,
+ * `desk/activity-preview.cjs:177,203-211`), a folha é pintada
+ * (`inspecionar.pintarFolha`, `inspecionar.mjs:79-133`) no documento da
+ * análise com `folha: true`, o conteúdo é medido na largura limpa
+ * (`cleanWidth`, `:47-51,179`) e impresso pela impressora oculta do porte
+ * (`casca_mesa_imprimir`), devolvendo `screenshot: {mimeType:'image/png',
+ * data, width, height}` na altura capturada
+ * (`Math.min(MAX_CAPTURE, Math.max(120, contentHeight || 360))`, `:203`).
+ * `checkPiece` passa `capture:false` (`:229-236`) e não captura.
  * @param {any} definicao peça normalizada @param {Record<string, string>} entradas
- * @returns {Promise<any>} passos/avisos/quadros/entradas/bloqueante
+ * @param {{capture?: boolean, theme?: any, width?: any}} [opcoes]
+ * @returns {Promise<any>} passos/avisos/quadros/entradas/bloqueante/screenshot
  */
-async function inspecionarPecaExecutor12(definicao, entradas) {
+async function inspecionarPecaExecutor12(definicao, entradas, opcoes = {}) {
   const peca = obterPeca12();
+  const capturar = opcoes.capture !== false;
+  const tema = temaVerPeca(opcoes.theme);
+  const largura = larguraVerPeca(opcoes.width, 800);
+  const entradasLimpa = entradas && typeof entradas === 'object' ? entradas : {};
+  const comDocumento = typeof document !== 'undefined';
+  /** @type {any} */
+  let inspecao = null;
   try {
-    return peca.inspecionarRoteiro(definicao, entradas);
+    inspecao = peca.inspecionarRoteiro(definicao, entradasLimpa, {
+      folha: capturar && comDocumento,
+      documento: comDocumento ? document : null,
+    });
   } catch (erroInspecao) {
     const mensagem = erroInspecao instanceof Error ? erroInspecao.message : String(erroInspecao);
     if (!/unsafe-eval|Content Security|Refused to evaluate/.test(mensagem)) throw erroInspecao;
   }
-  const codigoAnalise = peca.montarCodigoAnalisePeca(definicao, entradas);
-  const idAnalise = `act-analise12-${Date.now().toString(36)}${Math.floor(Math.random() * 46656).toString(36)}`;
-  /* Sem `normalizarSpecAtividade`: o teto de `js` da spec do modelo
-     (32 KiB) barraria a lib do kit, que é interna e confiável. */
-  const documento = montarDocumentoAtividade(
-    {title: 'análise de peça', html: '', css: '', js: codigoAnalise},
-    {id: idAnalise, version: 1, hash: 'analise'},
-    nucleosB7().ajudantes.documentThemeCss?.('system', 'graphite') || '',
-  );
-  await invoke('casca_atividade_doc_gravar', {id: idAnalise, versao: 1, html: documento});
-  const quadro = document.createElement('iframe');
-  quadro.style.cssText = 'position:fixed;left:-10000px;top:0;width:760px;height:900px;visibility:hidden;border:0';
-  quadro.title = 'Análise de peça';
-  const resultado = await new Promise((resolve, reject) => {
-    const prazo = setTimeout(() => {
-      window.removeEventListener('message', aoReceber);
-      reject(new Error('A análise da peça não voltou em 10000 ms.'));
-    }, 10000);
-    /** @param {MessageEvent} evento */
-    const aoReceber = (evento) => {
-      if (evento.source !== quadro.contentWindow) return;
-      const dados = evento.data;
-      if (!dados || dados.v !== 1 || dados.type !== 'peca-run-result') return;
-      clearTimeout(prazo);
-      window.removeEventListener('message', aoReceber);
-      resolve(dados.payload);
+  if (!inspecao) {
+    const codigoAnalise = peca.montarCodigoAnalisePeca(definicao, entradasLimpa, {folha: capturar});
+    const idAnalise = `act-analise12-${Date.now().toString(36)}${Math.floor(Math.random() * 46656).toString(36)}`;
+    /* Sem `normalizarSpecAtividade`: o teto de `js` da spec do modelo
+       (32 KiB) barraria a lib do kit, que é interna e confiável. */
+    const documento = montarDocumentoAtividade(
+      {title: 'análise de peça', html: '', css: capturar ? peca.cssRoteiro() : '', js: codigoAnalise},
+      {id: idAnalise, version: 1, hash: 'analise', theme: tema},
+      nucleosB7().ajudantes.documentThemeCss?.(tema, 'graphite') || '',
+    );
+    await invoke('casca_atividade_doc_gravar', {id: idAnalise, versao: 1, html: documento});
+    const quadro = document.createElement('iframe');
+    quadro.style.cssText = `position:fixed;left:-10000px;top:0;width:${capturar ? largura : 760}px;height:900px;visibility:hidden;border:0`;
+    quadro.title = 'Análise de peça';
+    const resultado = await new Promise((resolve, reject) => {
+      const prazo = setTimeout(() => {
+        window.removeEventListener('message', aoReceber);
+        reject(new Error('A análise da peça não voltou em 10000 ms.'));
+      }, 10000);
+      /** @param {MessageEvent} evento */
+      const aoReceber = (evento) => {
+        if (evento.source !== quadro.contentWindow) return;
+        const dados = evento.data;
+        if (!dados || dados.v !== 1 || dados.type !== 'peca-run-result') return;
+        clearTimeout(prazo);
+        window.removeEventListener('message', aoReceber);
+        resolve(dados.payload);
+      };
+      window.addEventListener('message', aoReceber);
+      quadro.src = `mesa-activity://${idAnalise}--v1/index.html`;
+      (document.body || document.documentElement).appendChild(quadro);
+    }).finally(() => quadro.remove());
+    if (resultado?.erro) {
+      throw erroMensagemPeca(idiomaPeca12(), 'pieceRecording', {received: resultado.erro});
+    }
+    const avisos = resultado?.avisos || [];
+    inspecao = {
+      passos: resultado?.passos, avisos, quadros: resultado?.quadros, entradas: resultado?.entradas || {},
+      bloqueante: avisos.some((aviso) => aviso?.bloqueante === true),
+      ...(typeof resultado?.folhaHtml === 'string' ? {folhaHtml: resultado.folhaHtml} : {}),
     };
-    window.addEventListener('message', aoReceber);
-    quadro.src = `mesa-activity://${idAnalise}--v1/index.html`;
-    (document.body || document.documentElement).appendChild(quadro);
-  }).finally(() => quadro.remove());
-  if (resultado?.erro) {
-    throw erroMensagemPeca(idiomaPeca12(), 'pieceRecording', {received: resultado.erro});
   }
-  const avisos = resultado?.avisos || [];
-  return {
-    passos: resultado?.passos, avisos, quadros: resultado?.quadros, entradas: resultado?.entradas || {},
-    bloqueante: avisos.some((aviso) => aviso?.bloqueante === true),
+  /** @type {any} */
+  const saida = {
+    passos: inspecao.passos,
+    avisos: inspecao.avisos,
+    quadros: inspecao.quadros,
+    entradas: inspecao.entradas,
+    bloqueante: inspecao.bloqueante,
   };
+  if (capturar) {
+    const folhaHtml = typeof inspecao.folhaHtml === 'string' ? inspecao.folhaHtml : '';
+    const documentoFolha = montarDocumentoAtividade(
+      {title: definicao?.titulo || 'folha de peça', html: folhaHtml, css: peca.cssRoteiro(), js: ''},
+      {id: 'previa-folha', version: 1, hash: 'folha', theme: tema},
+      nucleosB7().ajudantes.documentThemeCss?.(tema, 'graphite') || '',
+      {estatico: true, idioma: idiomaPeca12()},
+    );
+    const impressora = obterImpressora();
+    if (typeof impressora.medirFolha !== 'function') {
+      throw new Error('impressão: medição da folha indisponível (falta medirFolha na impressora).');
+    }
+    const contentHeight = await impressora.medirFolha(documentoFolha, largura);
+    const capturada = alturaCapturaPeca(contentHeight);
+    const impresso = await impressora.imprimir(documentoFolha, {largura, altura: capturada, tema});
+    saida.screenshot = {
+      mimeType: 'image/png',
+      data: impresso.data,
+      width: Number(impresso.width) || largura,
+      height: Number(impresso.height) || capturada,
+    };
+  }
+  return saida;
 }
 
-/** `checkPiece` no executor: inspeciona com as entradas da revisão e recusa com os bloqueantes juntos. @param {any} definicao @param {Record<string, string>} [entradas] */
+/** `checkPiece` no executor: inspeciona com as entradas da revisão e recusa com os bloqueantes juntos; `capture:false` (`activity-preview.cjs:233-234`) não traz screenshot. @param {any} definicao @param {Record<string, string>} [entradas] */
 async function verificarPecaExecutor12(definicao, entradas = {}) {
-  const resultado = await inspecionarPecaExecutor12(definicao, entradas);
+  const resultado = await inspecionarPecaExecutor12(definicao, entradas, {capture: false});
   if (resultado.bloqueante) {
     const motivos = resultado.avisos.filter((aviso) => aviso.bloqueante).map((aviso) => aviso.texto).join('; ');
     throw erroMensagemPeca(idiomaPeca12(), 'pieceBlocked', {reasons: motivos});
@@ -46242,6 +46432,59 @@ async function sondarProvaLateral(modo) {
       registrarReal('sondaF12', 'documento da peça em tela cheia');
     } catch (erroPeca) {
       registrarReal('sondaF12', `erro: ${erroPeca instanceof Error ? erroPeca.message : String(erroPeca)}`);
+    }
+    return;
+  }
+  if (modo === 'pecainspect') {
+    registrarReal('sondaPI', 'inicio da sonda do piece-inspect');
+    /* Captura da folha no `piece-inspect` (`desk/activity-preview.cjs:174-223`,
+       `desk/activity-host.cjs:198-214`): roda o mesmo pedido do executor
+       (`piece-inspect`, o roteiro do `viewPiece` da ponte) com uma peça
+       sintética e mostra o PNG devolvido em `screenshot` na janela, em
+       tamanho natural — a orquestradora fotografa a janela e compara com
+       o `inspectPiece` da 1.5.3 no mesmo tema. Sem dados reais. */
+    try {
+      await esperarSonda(() => typeof globalThis.__summaB7?.ajudantes?.documentThemeCss === 'function', 30000);
+      const planoPeca = {
+        kit: 'roteiro', titulo: 'Busca linear', arquivo: 'busca.js', linguagem: 'JavaScript',
+        codigo: ['function busca(v, alvo) {', '  for (var i = 0; i < v.length; i++) {', '    if (v[i] === alvo) return i;', '  }', '  return -1;', '}'],
+        entradas: {alvo: {valor: '5', rotulo: 'alvo'}},
+        roteiro: 'function (k, e) { var v = k.vetor("v", [3, 1, 4, 1, 5]); k.linha(1, "comeca no indice 0"); v.marcar(0, "atual"); k.linha(3, "achou o 5 no indice 4"); v.marcar(4, "achado"); }',
+        alternativeMarkdown: 'Busca linear passo a passo',
+      };
+      const temaAtual = document.documentElement?.dataset?.theme || estadoEmMemoria.theme || 'light';
+      const temaPedido = temaAtual === 'dark' || temaAtual === 'escuro' ? 'escuro' : 'claro';
+      const resposta = await executarPedidoMesa({
+        id: 'sonda-pecainspect', kind: 'piece-inspect', peca: planoPeca,
+        entradas: {alvo: '5'}, tema: temaPedido, largura: 800,
+      });
+      const shot = resposta?.screenshot;
+      if (resposta?.viewed !== true || !shot?.data) {
+        registrarReal('sondaPI', `sem captura: ${JSON.stringify(resposta).slice(0, 300)}`);
+        return;
+      }
+      let assinatura = '';
+      try {
+        const cru = atob(String(shot.data).slice(0, 12));
+        assinatura = Array.from(cru, (c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join(' ');
+      } catch { /* base64 inválido vira assinatura vazia */ }
+      const pngOk = assinatura.startsWith('89 50 4e 47 0d 0a 1a 0a');
+      registrarReal('sondaPI', `captura ok ${shot.width}x${shot.height} tema=${temaPedido} bytes=${String(shot.data).length} png=${pngOk ? 'ok' : `invalido(${assinatura})`} passos=${resposta.passos} quadros=${resposta.quadros?.length || 0}`);
+      const capa = document.createElement('div');
+      capa.id = 'sonda-peca-inspect';
+      capa.style.cssText = 'position:fixed;inset:0;z-index:2147483647;margin:0;padding:0;background:#808080;overflow:auto';
+      const imagem = document.createElement('img');
+      imagem.id = 'sonda-peca-inspect-png';
+      imagem.alt = 'folha da peça (piece-inspect)';
+      imagem.style.cssText = 'display:block;margin:0;width:auto;height:auto';
+      imagem.src = `data:image/png;base64,${shot.data}`;
+      capa.append(imagem);
+      (document.body || document.documentElement).append(capa);
+      try { await imagem.decode?.(); } catch { /* imagem ainda decodifica */ }
+      await new Promise((resolver) => setTimeout(resolver, 600));
+      registrarReal('sondaPI', 'folha na tela');
+    } catch (erroPecaInspect) {
+      registrarReal('sondaPI', `erro: ${erroPecaInspect instanceof Error ? erroPecaInspect.message : String(erroPecaInspect)}`);
     }
     return;
   }

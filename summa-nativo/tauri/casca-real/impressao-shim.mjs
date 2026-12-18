@@ -266,7 +266,8 @@ async function capturarPngNativo(documento, svgTexto, largura, altura, capturar,
 
 /**
  * @param {{documentRef?: Document | null, registrarReal?: (nome: string, detalhe: unknown) => void, prazoMs?: number, capturar?: ((svgTexto: string, largura: number, altura: number) => Promise<string>) | null, dormir?: (ms: number) => Promise<void>}} [deps]
- * @returns {{imprimir: (documentoHtml: string, alvo: {largura: number, altura: number, tema?: string, figura?: boolean}) => Promise<{data: string, mimeType: string, width: number, height: number}>}}
+ * @returns {{imprimir: (documentoHtml: string, alvo: {largura: number, altura: number, tema?: string, figura?: boolean}) => Promise<{data: string, mimeType: string, width: number, height: number}>,
+ *   medirFolha: (documentoHtml: string, largura: number) => Promise<number>}}
  */
 export function criarImpressora(deps = {}) {
   const documentoRef = deps.documentoRef === undefined
@@ -278,19 +279,13 @@ export function criarImpressora(deps = {}) {
 
   /**
    * Monta o documento num iframe próprio (fora do medidor), espera a
-   * pintura assentar e rasteriza `largura` × `altura` em PNG.
-   * @param {string} documentoHtml
-   * @param {{largura: number, altura: number, tema?: string, figura?: boolean}} alvo
+   * pintura assentar e devolve o iframe e o documento filho.
+   * @param {string} documentoHtml @param {number} largura @param {number} altura @param {string} titulo
    */
-  async function imprimir(documentoHtml, alvo) {
-    if (!documentoRef || typeof documentoRef.createElement !== 'function') {
-      throw new Error('impressão indisponível sem janela (ambiente de teste).');
-    }
-    const largura = Math.max(1, Math.round(Number(alvo.largura) || 560));
-    const altura = Math.max(1, Math.round(Number(alvo.altura) || 48));
+  async function montarQuadroOculto(documentoHtml, largura, altura, titulo) {
     const quadro = documentoRef.createElement('iframe');
     quadro.style.cssText = `position:fixed;left:-10000px;top:0;width:${largura}px;height:${altura}px;visibility:hidden;border:0`;
-    quadro.title = alvo.figura ? 'Figura do tutor' : 'Prévia de atividade';
+    quadro.title = titulo;
     /* Sem `sandbox`: com origem opaca o pai não lê `contentDocument` e a
        impressão nunca fica pronta (medido na sonda). O documento já nasce
        com o lockdown da atividade; é o mesmo regime do medidor. */
@@ -318,6 +313,27 @@ export function criarImpressora(deps = {}) {
       }
       await new Promise((resolve) => { viewFilho?.requestAnimationFrame?.(() => viewFilho.requestAnimationFrame(() => resolve(undefined))); });
       await esperarMs(80);
+      return {quadro, filho, viewFilho};
+    } catch (erro) {
+      quadro.remove();
+      throw erro;
+    }
+  }
+
+  /**
+   * Monta o documento num iframe próprio (fora do medidor), espera a
+   * pintura assentar e rasteriza `largura` × `altura` em PNG.
+   * @param {string} documentoHtml
+   * @param {{largura: number, altura: number, tema?: string, figura?: boolean}} alvo
+   */
+  async function imprimir(documentoHtml, alvo) {
+    if (!documentoRef || typeof documentoRef.createElement !== 'function') {
+      throw new Error('impressão indisponível sem janela (ambiente de teste).');
+    }
+    const largura = Math.max(1, Math.round(Number(alvo.largura) || 560));
+    const altura = Math.max(1, Math.round(Number(alvo.altura) || 48));
+    const {quadro, filho} = await montarQuadroOculto(documentoHtml, largura, altura, alvo.figura ? 'Figura do tutor' : 'Prévia de atividade');
+    try {
       const svgTexto = await serializarParaImagem(filho, {largura, altura}, registrarReal, documentoRef.defaultView || undefined);
       const data = await capturarPngNativo(documentoRef, svgTexto, largura, altura, capturar, alvo.figura === true, dormirRetry);
       registrarReal('mesaImpressao', `${alvo.figura ? 'figura' : 'previa'} ${largura}x${altura} tema=${alvo.tema || ''}`);
@@ -327,5 +343,49 @@ export function criarImpressora(deps = {}) {
     }
   }
 
-  return {imprimir};
+  /**
+   * Altura de conteúdo da folha estática na largura pedida, como o
+   * `settle`/`measure` da janela oculta fiel (`desk/activity-preview.cjs:130-149,
+   * 182-186,203`; runtime `activity-page-script.mjs` measure): documento em
+   * iframe oculto de `largura × 900` (altura inicial da janela fiel :106),
+   * body + margens e `scrollHeight` do root quando maior, esperando parar de
+   * mudar por 300 ms (teto 3.000 ms).
+   * @param {string} documentoHtml @param {number} largura @returns {Promise<number>}
+   */
+  async function medirFolha(documentoHtml, largura) {
+    if (!documentoRef || typeof documentoRef.createElement !== 'function') {
+      throw new Error('impressão indisponível sem janela (ambiente de teste).');
+    }
+    const larguraLimpa = Math.max(1, Math.round(Number(largura) || 800));
+    const {quadro, filho, viewFilho} = await montarQuadroOculto(documentoHtml, larguraLimpa, 900, 'Folha da peça');
+    try {
+      const inicio = Date.now();
+      let ultima = -1;
+      let mudou = Date.now();
+      while (Date.now() - inicio < 3000) {
+        const body = filho.body;
+        const root = filho.documentElement;
+        let altura = 0;
+        if (body && viewFilho && typeof viewFilho.getComputedStyle === 'function') {
+          const style = viewFilho.getComputedStyle(body);
+          altura = body.getBoundingClientRect().height + (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
+        }
+        if (root && root.scrollHeight > root.clientHeight) altura = Math.max(altura, root.scrollHeight);
+        altura = Math.ceil(altura);
+        const lida = altura > 0 ? altura : 0;
+        if (lida !== ultima) {
+          ultima = lida;
+          mudou = Date.now();
+        } else if (Date.now() - mudou >= 300) {
+          break;
+        }
+        await esperarMs(40);
+      }
+      return Math.max(0, Math.round(ultima < 0 ? 0 : ultima));
+    } finally {
+      quadro.remove();
+    }
+  }
+
+  return {imprimir, medirFolha};
 }
