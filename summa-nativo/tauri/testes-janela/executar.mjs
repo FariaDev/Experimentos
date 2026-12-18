@@ -5,7 +5,7 @@
    no macOS (TENTATIVA-DRIVER.md). `npm run test:janela`; sai 0 só se todos passarem. */
 
 import {spawn, execFile} from 'node:child_process';
-import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -77,16 +77,28 @@ function semearCascaJanela(dir, temaEnv) {
   conferirSementeSintetica(dir, 'Cálculo ILucas');
 }
 
-/** Semeia um runtime de tutor na casca com a seleção salva (equivalente ao
-    `desk.json` com modelo da fiel): a loja `tutor-sessoes.json` do estudo.
+/** Semeia um runtime de tutor na casca com a seleção salva no `modelDefault`
+    do estado (o `desk.json` da fiel): é dele que a conversa nova tira o
+    modelo (`openCodeDefault`, `tutor-engine-host.cjs:136-139`).
     @param {string} dir @param {string} [selecao] @param {string} [temaEnv] */
 function semearCascaTutor(dir, selecao = '', temaEnv = 'claro') {
   semearCascaJanela(dir, temaEnv);
   if (selecao) {
-    writeFileSync(join(dir, 'estudo', 'tutor-sessoes.json'), `${JSON.stringify({
-      counter: 0, current: '', sessions: [], resumos: {}, selecao,
-    })}\n`);
+    const arquivoEstado = join(dir, 'estado.json');
+    const estado = JSON.parse(readFileSync(arquivoEstado, 'utf8'));
+    const corte = selecao.indexOf('/');
+    estado.modelDefault = {provider: selecao.slice(0, corte), id: selecao.slice(corte + 1)};
+    writeFileSync(arquivoEstado, `${JSON.stringify(estado)}\n`);
   }
+}
+
+/** O descritor da única conversa nativa do runtime, onde mora o modelo dela.
+    @param {string} dir @returns {Record<string, any>} */
+function lerDescritorUnico(dir) {
+  const pasta = join(dir, 'conversations');
+  const nomes = readdirSync(pasta).filter((nome) => /^opencode-[0-9a-f-]{36}\.json$/.test(nome));
+  afirmar(nomes.length === 1, nomes, 'um descritor opencode-<uuid>.json');
+  return JSON.parse(readFileSync(join(pasta, nomes[0]), 'utf8'));
 }
 
 /** Primeira abertura: estado sem config.json, cofre do Obsidian no HOME
@@ -628,9 +640,9 @@ const CASOS = [
       60000, 'turno recusado com a frase do modelo indisponível');
       await s.aguardar((x) => x.espelhoTurno.stopHidden === true, 10000, '#stop oculto');
       const dir = join(SAIDA, 'modelo-recusado-run');
-      const loja = JSON.parse(readFileSync(join(dir, 'estudo', 'tutor-sessoes.json'), 'utf8'));
-      afirmar(loja.selecao === 'opencode/deepseek-v4.1-flash-free', loja.selecao, 'seleção trocada para o padrão do servidor');
-      return `titulo=${JSON.stringify(turno.title)} selecao=${loja.selecao}`;
+      const {model} = lerDescritorUnico(dir);
+      afirmar(model === 'opencode/deepseek-v4.1-flash-free', model, 'seleção trocada para o padrão do servidor');
+      return `titulo=${JSON.stringify(turno.title)} selecao=${model}`;
     },
   },
   {

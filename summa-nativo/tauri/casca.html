@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Mb0N5NNB1/1ygzx7Sj32NhGQi5oSq/pRElts6EgTcQw=' 'wasm-unsafe-eval' 'sha256-Mb0N5NNB1/1ygzx7Sj32NhGQi5oSq/pRElts6EgTcQw=' 'sha256-Mb0N5NNB1/1ygzx7Sj32NhGQi5oSq/pRElts6EgTcQw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-tWfbrWdmQeCvjXp9AgzYASNKcJ/tfNetnugP59WcWaM=' 'wasm-unsafe-eval' 'sha256-tWfbrWdmQeCvjXp9AgzYASNKcJ/tfNetnugP59WcWaM=' 'sha256-tWfbrWdmQeCvjXp9AgzYASNKcJ/tfNetnugP59WcWaM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -17604,6 +17604,30 @@ async function removerConversaNativa(invoke, idOuNome) {
   return await invoke('casca_conversa_remover', {nome});
 }
 
+/* Uma atualização por vez em cada conversa (descritor + `.turn`): ler, mudar e
+   gravar é síncrono na fiel (`src/agents/conversations.cjs:281`); aqui o I/O é
+   assíncrono e, sem fila, a última gravação apagava a anterior. */
+
+/** @type {Map<string, Promise<unknown>>} nome do descritor → última tarefa */
+const filasPorConversa = new Map();
+
+/**
+ * Roda a tarefa depois das anteriores da mesma conversa, mesmo se falharam.
+ * A tarefa não pode pedir a fila da própria conversa: esperaria por si mesma.
+ * @template T
+ * @param {string} nome nome do descritor (`opencode-<uuid>.json`)
+ * @param {() => Promise<T>} tarefa
+ * @returns {Promise<T>}
+ */
+function naFilaDaConversa(nome, tarefa) {
+  const anterior = filasPorConversa.get(nome) || Promise.resolve();
+  const vez = anterior.then(tarefa, tarefa);
+  filasPorConversa.set(nome, vez);
+  const soltar = () => { if (filasPorConversa.get(nome) === vez) filasPorConversa.delete(nome); };
+  vez.then(soltar, soltar);
+  return vez;
+}
+
 /* Sidecar `<descritor>.turn` da fiel 1.5.3 (`conversation-turn.cjs`): metadados do turno em
    arquivo próprio (3 MiB, pendingMessages só do aluno), fora do descritor; lê/grava por
    `casca_conversa_ler`/`gravar` com `<descritor>.turn` e remove por comando próprio. */
@@ -17774,7 +17798,12 @@ async function gravarLado(/** @type {(comando: string, args?: Record<string, unk
 }
 
 /** `writeTurnMetadata` no sidecar. @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke @param {string} nome @param {unknown} patch @returns {Promise<Record<string, any>>} */
-async function escreverMetadadosTurno(invoke, nome, patch) {
+function escreverMetadadosTurno(invoke, nome, patch) {
+  return naFilaDaConversa(nome, () => escreverMetadadosTurnoNaVez(invoke, nome, patch));
+}
+
+/** `writeTurnMetadata` para quem já está na fila da conversa. @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke @param {string} nome @param {unknown} patch @returns {Promise<Record<string, any>>} */
+async function escreverMetadadosTurnoNaVez(invoke, nome, patch) {
   return await gravarLado(invoke, nome, aplicarPatchTurno((await lerLadoTurno(invoke, nome)) || {}, patch));
 }
 
@@ -17784,7 +17813,12 @@ async function limparLadoTurno(invoke, nome) {
 }
 
 /** `appendPendingMessage`: só com descritor existente, anexa a fala aceita ao `pendingMessages` do sidecar. @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke @param {string} nome @param {Record<string, any>} mensagem @returns {Promise<Record<string, any> | null>} */
-async function anexarMensagemPendenteTurno(invoke, nome, mensagem) {
+function anexarMensagemPendenteTurno(invoke, nome, mensagem) {
+  return naFilaDaConversa(nome, () => anexarMensagemPendenteNaVez(invoke, nome, mensagem));
+}
+
+/** @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke @param {string} nome @param {Record<string, any>} mensagem @returns {Promise<Record<string, any> | null>} */
+async function anexarMensagemPendenteNaVez(invoke, nome, mensagem) {
   let texto;
   try { texto = await invoke('casca_conversa_ler', {nome}); } catch { return null; }
   if (texto === null || texto === undefined) return null;
@@ -18247,6 +18281,14 @@ async function atualizarConversaNativa(invoke, idOuNome, patch) {
   if (!lcObjeto(patch)) throw Error(`patch da conversa nativa: recebido ${JSON.stringify(patch)}; esperado objeto.`);
   let nome;
   try { nome = nomeDeConversaNativa(idOuNome); } catch { return null; }
+  return await naFilaDaConversa(nome, () => atualizarConversaNaVez(invoke, nome, patch));
+}
+
+/** `updateNativeConversation` para quem já está na fila da conversa.
+ * @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
+ * @param {string} nome @param {Record<string, unknown>} patch
+ * @returns {Promise<Record<string, any> | null>} */
+async function atualizarConversaNaVez(invoke, nome, patch) {
   let texto;
   try { texto = await invoke('casca_conversa_ler', {nome}); } catch { return null; }
   if (texto === null || texto === undefined) return null;
@@ -18259,19 +18301,29 @@ async function atualizarConversaNativa(invoke, idOuNome, patch) {
   await gravarConversaNativa(invoke, next);
   const pendentes = Object.hasOwn(patch, 'messages') ? null : mensagensPendentesDoLado(lado);
   await limparLadoTurno(invoke, nome);
-  if (pendentes) await escreverMetadadosTurno(invoke, nome, {pendingMessages: pendentes});
+  if (pendentes) await escreverMetadadosTurnoNaVez(invoke, nome, {pendingMessages: pendentes});
   return next;
 }
 
 async function acrescentarMarcaTurno(invoke, idOuNome, marca) {
-  const atual = await lerConversaNativa(invoke, idOuNome);
-  if (!atual) return null;
-  return await atualizarConversaNativa(invoke, idOuNome, {turnMarks: atualizarMarcaTurno(atual.turnMarks, marca)});
+  let nome;
+  try { nome = nomeDeConversaNativa(idOuNome); } catch { return null; }
+  return await naFilaDaConversa(nome, async () => {
+    const atual = await lerConversaNativa(invoke, nome);
+    if (!atual) return null;
+    return await atualizarConversaNaVez(invoke, nome, {turnMarks: atualizarMarcaTurno(atual.turnMarks, marca)});
+  });
 }
 
 async function recuperarConversaNativa(invoke, idOuNome) {
   let nome;
   try { nome = nomeDeConversaNativa(idOuNome); } catch { return null; }
+  return await naFilaDaConversa(nome, () => recuperarConversaNaVez(invoke, nome));
+}
+
+/** @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
+ * @param {string} nome @returns {Promise<Record<string, any> | null>} */
+async function recuperarConversaNaVez(invoke, nome) {
   let texto;
   try { texto = await invoke('casca_conversa_ler', {nome}); } catch { return null; }
   if (texto === null || texto === undefined) return null;
@@ -18286,12 +18338,12 @@ async function recuperarConversaNativa(invoke, idOuNome) {
   const gravadas = pendencias === null ? mensagensPendentesDoLado(lado) : null;
   const terminal = gravadas ? entregaTerminalGravada(bruto) : null;
   if (incerta || pendencias || gravadas) {
-    return await atualizarConversaNativa(invoke, nome, {
+    return await atualizarConversaNaVez(invoke, nome, {
       ...((incerta && !terminal) ? {delivery: {id: atual.delivery.id, status: 'uncertain'}} : (terminal ? {delivery: terminal} : {})),
       ...((pendencias || (gravadas && bruto.messages)) ? {messages: pendencias || bruto.messages} : {}),
     });
   }
-  if (lado !== null) return await atualizarConversaNativa(invoke, nome, {});
+  if (lado !== null) return await atualizarConversaNaVez(invoke, nome, {});
   return atual;
 }
 
