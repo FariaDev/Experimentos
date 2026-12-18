@@ -70,6 +70,7 @@ mod retomada;
 mod sobre;
 mod tutor;
 mod opencode_config;
+mod opencode_orfaos;
 mod opencode_processo;
 mod vista;
 
@@ -1840,6 +1841,7 @@ fn reiniciar_atualizacao(
 }
 
 pub fn run() {
+    opencode_orfaos::marcar_inicio();
     // Espelho terminal do `npm run geogebra:offline` fiel
     // (GGB-04-consentimento, DECISÃO nº 1): com `--geogebra-offline`,
     // a oferta de consentimento roda antes da janela e o processo sai
@@ -2026,6 +2028,8 @@ pub fn run() {
             // própria, antes de qualquer uso dela; falha mostra
             // diálogo e encerra sem criar o destino.
             migrar_pasta_propria_uma_vez(app.handle());
+            // `sweepAtBoot` fiel (`desk/main.cjs:160`, `opencode-serve-owner.cjs:402-412`).
+            let _ = opencode_orfaos::recolher_na_partida(&dir_casca());
             use tauri::Manager as _;
             // B.11 phone (DECISÃO D23): o host de celular publica os
             // eventos `phone-event` na janela principal (o `send` da fiel).
