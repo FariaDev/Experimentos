@@ -74,3 +74,78 @@ test('conversa: abrir resultado de outra matéria troca de matéria pelo caminho
   assert.equal(aberto.data.courseId, 'fisica');
   assert.equal(casca.estadoAtual().courseId, 'fisica');
 });
+
+
+test('conversa: estado salvo duplica título/tópico com kind pi, ocupa vaga no limite e resolve engine pi', async (t) => {
+  const fx = montarFixtureBusca();
+  t.after(() => fx.limpar());
+  const casca = await subirCascaBusca(fx, 'conversa-pi-estado');
+  await casca.desk.init();
+  const antesDaBusca = casca.comandos.length;
+
+  const busca = await casca.desk.studySearch({query: 'Integração por partes', scope: {sources: ['conversa']}, limit: 20});
+  assert.equal(busca.hits.length, 2, 'a conversa do estado e o descritor aparecem os dois (título/tópico em dobro)');
+  assert.deepEqual(busca.hits.map((/** @type {any} */ h) => h.kind), ['pi', 'claude']);
+  assert.equal(busca.hits[0].id, busca.hits[1].id, 'os dois candidatos são o mesmo arquivo');
+  assert.equal(busca.hits[0].source, 'conversa');
+  assert.equal(busca.hits[0].title, 'Integração por partes');
+  assert.equal(busca.hits[0].topic, 'Cálculo integral');
+  assert.equal(busca.hits[0].favorite, true);
+  assert.match(busca.hits[0].chatId, /^chat-[a-f0-9]{32}$/);
+  assert.equal(busca.truncated, false);
+
+  const limite = await casca.desk.studySearch({query: 'Integração por partes', scope: {sources: ['conversa']}, limit: 1});
+  assert.equal(limite.hits.length, 1);
+  assert.equal(limite.hits[0].kind, 'pi', 'a duplicata ocupa a vaga do limite (pi antes de claude)');
+  assert.equal(limite.truncated, true, 'duplicata no limite trunca');
+  assert.deepEqual(limite.index, {reused: 11, added: 4, removed: 0, total: 13, incomplete: false}, 'índice: troca de cache por kind reextrai pi/claude');
+
+  const resolvido = await casca.desk.studySearchResolve({id: busca.hits[0].id});
+  assert.equal(resolvido.ok, true);
+  assert.equal(resolvido.kind, 'conversation');
+  assert.equal(resolvido.engine, 'pi');
+  assert.equal(resolvido.scope, 'runtime');
+  assert.equal(resolvido.courseId, 'calculo');
+  assert.equal(resolvido.title, 'Conversa sobre integrais');
+  assert.equal(resolvido.sessionPath, fx.sessaoA);
+  assert.equal(resolvido.chatId, busca.hits[0].chatId);
+  const durante = casca.comandos.slice(antesDaBusca);
+  assert.equal(durante.some((/** @type {string} */ c) => /gravar|quarentenar/.test(c)), false, 'busca e resolve não gravam nada');
+});
+
+test('conversa: pi JSONL sintético como conversa nativa da Livre resolve engine pi com scope free', async (t) => {
+  const fx = montarFixtureBusca();
+  t.after(() => fx.limpar());
+  const piFile = path.join(fx.runtime, 'conversations', 'pi-1700000099999.jsonl');
+  fs.writeFileSync(piFile, [
+    JSON.stringify({type: 'session', id: 's1'}),
+    JSON.stringify({type: 'message', message: {role: 'user', content: [{type: 'text', text: 'Pergunta sobre orbitais sintéticos'}], timestamp: 1700000010000}}),
+    JSON.stringify({type: 'message', message: {role: 'assistant', content: [{type: 'text', text: 'Resposta sobre orbitais sintéticos'}], timestamp: 1700000011000}}),
+  ].join('\n') + '\n');
+  const wsFile = path.join(fx.runtime, 'free', 'sess-livre', 'workspace.json');
+  const ws = JSON.parse(fs.readFileSync(wsFile, 'utf8'));
+  ws.nativePath = piFile;
+  fs.writeFileSync(wsFile, JSON.stringify(ws));
+  fx.estadoInicial.free.workspaces['sess-livre'].nativePath = piFile;
+
+  const casca = await subirCascaBusca(fx, 'conversa-pi-jsonl');
+  await casca.desk.init();
+
+  const jsonl = await casca.desk.studySearch({query: 'orbitais sintéticos', scope: {sources: ['conversa']}, limit: 20});
+  const fala = jsonl.hits.find((/** @type {any} */ h) => h.id.endsWith(':0'));
+  assert.ok(fala, 'extrai as falas do pi-*.jsonl sintético');
+  assert.equal(fala.kind, 'pi');
+  assert.equal(fala.role, 'user');
+  assert.equal(fala.title, 'Sessão Livre de Cálculo');
+  assert.equal(fala.fileName, 'pi-1700000099999.jsonl');
+  assert.equal(fala.courseId, 'mesa-free');
+  assert.equal(fala.when, 1700000010000);
+  assert.equal(fala.snippet, 'Pergunta sobre orbitais sintéticos');
+  const respJsonl = await casca.desk.studySearchResolve({id: fala.id});
+  assert.equal(respJsonl.ok, true);
+  assert.equal(respJsonl.engine, 'pi');
+  assert.equal(respJsonl.scope, 'free');
+  assert.equal(respJsonl.courseId, 'mesa-free');
+  assert.equal(respJsonl.sessionPath, piFile);
+  assert.equal(respJsonl.title, 'Sessão Livre de Cálculo');
+});

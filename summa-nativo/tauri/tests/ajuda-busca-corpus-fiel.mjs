@@ -171,10 +171,19 @@ function listarRecursivo(base, filtro, prefixo = '') {
   return out;
 }
 
-export async function subirCascaBusca(fx, sufixo, {tutorFake = false} = {}) {
-  let estadoJson = JSON.stringify(fx.estadoInicial);
+export async function subirCascaBusca(fx, sufixo, {tutorFake = false, semDesk = false} = {}) {
+  const estadoInicial = JSON.parse(JSON.stringify(fx.estadoInicial));
+  /* Sem `desk.json` na 1.5.3 (cenário a): o porte guarda o `free` no próprio
+     estado, então o equivalente é o estado sem `session`/`courseStates` (o
+     `workspace.json` sintético continua no disco para as duas pontas). */
+  if (semDesk) {
+    delete estadoInicial.session;
+    delete estadoInicial.courseStates;
+  }
+  let estadoJson = JSON.stringify(estadoInicial);
   let configAtual = JSON.parse(JSON.stringify(fx.config));
   const eventos = new Map();
+  const chamadas = [];
   globalThis.__summaB7 = {nucleos, ajudantes};
   globalThis.window = globalThis;
   globalThis.location = /** @type {any} */ (new URL('http://tauri.localhost/?lang=pt-BR'));
@@ -187,10 +196,17 @@ export async function subirCascaBusca(fx, sufixo, {tutorFake = false} = {}) {
   };
   globalThis.document = /** @type {any} */ (doc);
   const invoke = async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
+    chamadas.push(comando);
     if (comando === 'casca_config') {
       return {dir: fx.runtime, platform: 'darwin', estadoJson, medir: false, pdf: null, livre: false, tutorFake, tutorReal: false, tutorBinario: '', capturarDisponivel: false, systemLocale: 'pt-BR'};
     }
-    if (comando === 'casca_config_ler') return {existe: true, config: JSON.parse(JSON.stringify(configAtual)), vault_existe: true};
+    if (comando === 'casca_config_ler') {
+      const cursos = Array.isArray(configAtual?.courses) ? configAtual.courses : [];
+      const caminhos_cursos_existentes = cursos
+        .map((/** @type {any} */ c) => (typeof c?.path === 'string' ? c.path.trim() : ''))
+        .filter((/** @type {string} */ p) => p && fs.existsSync(p));
+      return {existe: true, config: JSON.parse(JSON.stringify(configAtual)), vault_existe: true, caminhos_cursos_existentes};
+    }
     if (comando === 'casca_config_gravar') { configAtual = JSON.parse(args.configJson); return {ok: true}; }
     if (comando === 'casca_gravar_estado') { estadoJson = args.estadoJson; return null; }
     if (comando === 'casca_estudo_ler') {
@@ -212,10 +228,20 @@ export async function subirCascaBusca(fx, sufixo, {tutorFake = false} = {}) {
     }
     if (comando === 'casca_legado_listar') {
       const pasta = String(args.pasta || '');
+      if (!['conversations', 'sidechats', 'activities'].includes(pasta)) {
+        throw new Error(`casca_legado: recebido pasta ${JSON.stringify(pasta)}; esperado uma de [conversations, sidechats, activities].`);
+      }
       const base = path.join(fx.runtime, pasta);
       return listarRecursivo(base, () => true).map((item) => `${pasta}/${item.rel}`).sort();
     }
-    if (comando === 'casca_legado_ler') { try { return fs.readFileSync(path.join(fx.runtime, String(args.relativo || '')), 'utf8'); } catch { return null; } }
+    if (comando === 'casca_legado_ler') {
+      const rel = String(args.relativo || '');
+      const partes = rel.split('/');
+      const valido = rel === 'estado.json'
+        || (['conversations', 'sidechats', 'activities'].includes(partes[0]) && partes.every((p) => p && p !== '.' && p !== '..' && !p.includes(':')));
+      if (!valido) throw new Error(`casca_legado: recebido relativo ${JSON.stringify(rel)}; esperado pasta legada ou estado.json.`);
+      try { return fs.readFileSync(path.join(fx.runtime, rel), 'utf8'); } catch { return null; }
+    }
     if (comando === 'casca_lateral_listar') {
       const dir = path.join(fx.runtime, 'sidechats');
       return fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => fs.statSync(path.join(dir, n)).isFile()).sort() : [];
@@ -289,9 +315,13 @@ export async function subirCascaBusca(fx, sufixo, {tutorFake = false} = {}) {
   globalThis.__TAURI_INTERNALS__ = {invoke};
   await import(`../casca-real/shim-boot.mjs?busca-corpus-${sufixo}`);
   const desk = /** @type {any} */ (globalThis.window).desk;
-  return {desk, estadoAtual: () => JSON.parse(estadoJson), comandos: []};
+  return {desk, estadoAtual: () => (estadoJson === null ? null : JSON.parse(estadoJson)), comandos: chamadas};
 }
 
 export function pdfFake(file) {
   return tinyPdf([['texto de ' + path.basename(file)]]);
+}
+
+export function corromperNotasPdfBusca(fx) {
+  fs.writeFileSync(path.join(fx.runtime, 'pdf-notes.json'), '{quebrado');
 }

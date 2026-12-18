@@ -3,6 +3,8 @@
  * search-extract.cjs:134-146) com a fiação real do shim. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {montarFixtureBusca, subirCascaBusca} from './ajuda-busca-corpus-fiel.mjs';
 
 test('material: nomes da biblioteca de todas as matérias com o próprio nome e filtro de fonte/matéria', async (t) => {
@@ -55,4 +57,25 @@ test('material: nomes da biblioteca de todas as matérias com o próprio nome e 
   assert.equal(aberto.destination.kind, 'material');
   assert.equal(aberto.destination.path, fx.calcLista);
   assert.equal(aberto.data.courseId, 'calculo');
+});
+
+
+test('material: matéria oculta e pasta ausente ficam fora da busca como no host 1.5.3', async (t) => {
+  const fx = montarFixtureBusca();
+  t.after(() => fx.limpar());
+  const ocultaDir = path.join(fx.root, 'Courses', 'oculta');
+  fs.mkdirSync(ocultaDir, {recursive: true});
+  fs.writeFileSync(path.join(ocultaDir, '_state.md'), '');
+  fx.config.hiddenCourses = [{id: 'oculta', path: ocultaDir}];
+  fx.config.courses.push({id: 'ausente', name: 'Matéria Ausente', path: path.join(fx.root, 'Cursos', 'Ausente')});
+  const casca = await subirCascaBusca(fx, 'material-oculta');
+  await casca.desk.init();
+
+  const catalogo = await casca.desk.studySearchCatalog();
+  assert.deepEqual(catalogo.courses.map((/** @type {any} */ c) => c.id), ['mesa-free', 'calculo', 'fisica']);
+  const busca = await casca.desk.studySearch({query: 'Cálculo I', scope: {sources: ['materia']}, limit: 20});
+  assert.deepEqual(busca.courses.map((/** @type {any} */ c) => c.id), ['mesa-free', 'calculo', 'fisica']);
+  assert.equal(busca.hits.some((/** @type {any} */ h) => h.courseId === 'ausente' || h.courseId === 'oculta'), false);
+  const fisica = await casca.desk.studySearch({query: 'Cinemática', scope: {sources: ['materia']}, limit: 20});
+  assert.deepEqual(fisica.courses.map((/** @type {any} */ c) => c.id), ['mesa-free', 'calculo', 'fisica'], 'oculta não esconde matéria explícita');
 });

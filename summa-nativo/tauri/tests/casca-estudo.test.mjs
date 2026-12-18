@@ -114,12 +114,6 @@ function depsEstudo(mundo) {
     },
     caminhosAutorizados: () => ['/iso/livro.pdf', 'livro:livro-teste'],
     livrosIds: async () => ['livro-teste'],
-    lerIndiceLivroTexto: async () => [{
-      titulo: 'Capítulo 1 — Funções',
-      texto: 'funções contínuas e limites no livro sintético',
-      pagina: 1,
-      ref: {livroId: 'livro-teste', pagina: 1, passo: 1, name: 'Livro sintético'},
-    }],
     dadosIniciais: () => null,
     abrirPdf: async () => null,
     capturarTela: async () => { throw new Error('exam.round.captureUnavailable'); },
