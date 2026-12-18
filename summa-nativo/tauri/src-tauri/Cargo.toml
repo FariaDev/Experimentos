@@ -45,6 +45,9 @@ ico = "0.6"
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
+# Normalização NFC da identidade das matérias ocultas (`desk/courses.cjs:21-23`,
+# `identityOf`/`hiddenPath`): a regra da 1.5.3 normaliza NFC em darwin/win32.
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 tauri-plugin-updater = { version = "2", optional = true }
 tauri-plugin-dialog = "2.9.0"
 # Atalho global do Conferir no Windows (P0-1): RegisterHotKey do sistema,

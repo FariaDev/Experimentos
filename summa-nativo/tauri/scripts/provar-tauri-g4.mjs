@@ -15,6 +15,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {montarEspelhoPorteG4} from './semente-estado-travado.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
+import {encerrarArvoreDoFilho} from './encerrar-arvore.mjs';
 
 const cenario = process.argv[2] || 'config';
 const tema = process.argv[3] === 'escuro' ? 'escuro' : 'claro';
@@ -138,12 +139,6 @@ async function subir(extras) {
   return {filho, dir: DIR};
 }
 
-/** @param {import('node:child_process').ChildProcess} filho @returns {Promise<void>} */
-async function derrubar(filho) {
-  try { filho.kill('SIGKILL'); } catch { /* já saiu */ }
-  await esperar(400);
-}
-
 /** Espera o fim da sonda estrutura no desk.log (análogo ao config do b6). */
 async function esperarSondaEstrutura() {
   if (process.env.SUMMA_NATIVO_LADO_PROVA !== 'estrutura') return;
@@ -228,5 +223,5 @@ try {
     throw new Error(`cenário G4 desconhecido: ${cenario} (esperado config|paleta|backup|novidades|sobre)`);
   }
   console.log(`DIR_PORTE=${DIR}`);
-} finally { await derrubar(filho); }
+} finally { await encerrarArvoreDoFilho(filho); }
 

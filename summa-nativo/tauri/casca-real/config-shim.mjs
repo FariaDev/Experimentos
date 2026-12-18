@@ -17,6 +17,15 @@
 import configCore from './src/generated/config.core.js';
 import coursesCore from './src/generated/courses.core.js';
 
+/** Rótulos padrão das matérias descobertas no cofre (`desk/courses.cjs:5`,
+ *  cópia exata; nomes da config vencem por id em `descobrirCursosConfig`). */
+export const DEFAULT_LABELS = Object.freeze({
+  'Calculus I': 'Cálculo I',
+  'Discrete Math': 'Matemática Discreta',
+  'Physics I': 'Física I',
+  'Algorithms II': 'Algoritmos II',
+});
+
 /**
  * @typedef {{
  *   invoke: (comando: string, args?: Record<string, unknown>) => Promise<unknown>,
@@ -286,6 +295,16 @@ function caminhoOcultoConfig(valor, plataforma = plataformaPadraoConfig()) {
   return dobraIdentidadeConfig(plataforma) ? normalizado.normalize('NFC') : normalizado;
 }
 
+/** O `path.join` do host para os caminhos exibidos das matérias descobertas
+ *  (`discoverCourses`: `path.join(vault, 'Courses', name)`), sem node:path na
+ *  webview: posix no darwin/linux e win32 no Windows. @param {string[]} partes
+ *  @param {string} [plataforma] @returns {string} */
+function juntarCaminhoConfig(partes, plataforma = plataformaPadraoConfig()) {
+  return plataforma === 'win32'
+    ? normalizarCaminhoWin32Config(partes.join('\\'))
+    : normalizarCaminhoPosixConfig(partes.join('/'));
+}
+
 /** @param {unknown} valor @param {string} [plataforma] @returns {string} `path.basename` do host */
 function basenameCaminhoConfig(valor, plataforma = plataformaPadraoConfig()) {
   const texto = String(valor ?? '');
@@ -525,22 +544,66 @@ export function sementeConfig(runtimePath) {
 }
 
 /**
- * As matérias visíveis (o `mergeCourses` fiel sem a descoberta do cofre, que
- * o porte não tem): o config explícito vence a oculta; as ocultas casam por
- * id OU caminho (normalizado sem barra final), dobrando caixa/forma em
- * darwin/win32 e exatas no Linux. `descobertos` é só uma lista já
- * descoberta injetada para provar a regra de ocultas do núcleo.
+ * As matérias descobertas no cofre a partir do que o comando Rust de leitura
+ * `casca_cursos_descobrir` devolveu (`{cursos: string[], erro?: string}`),
+ * espelho de `discoverCourses` (`desk/courses.cjs:25-52`): a pasta de
+ * `Courses` só entra se o Rust já conferiu diretório (symlink seguido) e
+ * `_state.md`; aqui entram os rótulos (`DEFAULT_LABELS` + `id`/`name` da
+ * config), o caminho `path.join(vaultPath, 'Courses', nome)` e a linha fiel do
+ * erro de leitura de `Courses` na área `courses`.
+ * @param {Record<string, any>} config config normalizada
+ * @param {{cursos?: string[], erro?: string} | null | undefined} descoberta resposta do comando Rust
+ * @param {(area: string, line: string) => void} [log] diário do host
+ * @param {string} [platform] plataforma do `path.join`
+ * @returns {Array<{id: string, name: string, path: string}>}
+ */
+export function descobrirCursosConfig(
+  config,
+  descoberta,
+  log = () => {},
+  platform = plataformaPadraoConfig(),
+) {
+  if (!descoberta || typeof descoberta !== 'object') return [];
+  const vault = typeof config?.vaultPath === 'string' ? config.vaultPath.trim() : '';
+  if (!vault) return [];
+  const erro = typeof descoberta.erro === 'string' ? descoberta.erro : '';
+  if (erro) log('courses', `pasta Courses do cofre ilegível (${erro}): nenhuma matéria descoberta`);
+  const pastas = Array.isArray(descoberta.cursos)
+    ? descoberta.cursos.filter((nome) => typeof nome === 'string' && nome)
+    : [];
+  /** @type {Record<string, string>} */
+  const labels = {};
+  for (const c of Array.isArray(config?.courses) ? config.courses : []) {
+    if (c?.id && c.name) labels[c.id] = c.name;
+  }
+  const nomes = {...DEFAULT_LABELS, ...labels};
+  return pastas.map((name) => ({
+    id: name,
+    name: nomes[name] || name,
+    path: juntarCaminhoConfig([vault, 'Courses', name], platform),
+  }));
+}
+
+/**
+ * As matérias visíveis (o `mergeCourses` fiel): config explícito que vence
+ * oculta; ocultas casam por id OU caminho (normalizado sem barra final),
+ * dobrando caixa/forma em darwin/win32 e exatas no Linux. `descobertos` é a
+ * lista já descoberta por `descobrirCursosConfig`. `existe` reproduz o
+ * prefiltro `fs.existsSync(c.path)` de `desk/courses.cjs:153` (aplicado ao
+ * config explícito ANTES do núcleo, como na 1.5.3; sem ele, tudo existe).
  * @param {Record<string, any>} config
  * @param {string} [platform]
  * @param {Array<{id: string, name?: string, path: string}>} [descobertos]
+ * @param {(path: string) => boolean} [existe]
  * @returns {any[]}
  */
-export function cursosVisiveisConfig(config, platform = plataformaPadraoConfig(), descobertos = []) {
+export function cursosVisiveisConfig(config, platform = plataformaPadraoConfig(), descobertos = [], existe = null) {
   const fichas = Array.isArray(config?.courses) ? config.courses : [];
   /** @type {Array<{id: string, name: string, path: string}>} */
   const cfg = [];
   for (const curso of fichas) {
     if (!curso?.path) continue;
+    if (typeof existe === 'function' && !existe(curso.path)) continue;
     cfg.push({
       id: curso.id || basenameCaminhoConfig(curso.path, platform),
       name: curso.name || '',
@@ -585,12 +648,18 @@ export function cursosVisiveisConfig(config, platform = plataformaPadraoConfig()
 /**
  * O `needsSetup` fiel (`$needsSetup`: NOT usable AND courses empty): sem
  * pasta de dados utilizável E sem nenhuma matéria, a primeira abertura tem vez.
+ * A lista de matérias é o `live.courses` mesclado (config + descobertas),
+ * como `needsSetup(live.config, live.courses)` em `boot-ipc-host.mts:107`;
+ * sem o terceiro argumento cai em `config.courses` (compatibilidade dos
+ * chamadores antigos).
  * @param {Record<string, any>} config
  * @param {boolean} vaultExiste
+ * @param {any[] | null} [cursos]
  * @returns {boolean}
  */
-export function precisaDeSetupConfig(config, vaultExiste) {
-  return vaultExiste !== true && (Array.isArray(config.courses) ? config.courses : []).length === 0;
+export function precisaDeSetupConfig(config, vaultExiste, cursos = null) {
+  const lista = Array.isArray(cursos) ? cursos : (Array.isArray(config.courses) ? config.courses : []);
+  return vaultExiste !== true && lista.length === 0;
 }
 
 /**

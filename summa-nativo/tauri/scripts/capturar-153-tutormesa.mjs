@@ -19,6 +19,7 @@ import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {encerrarArvoreDoFilho} from './encerrar-arvore.mjs';
 import {extrairFonteDespejo, extrairFonteMedicaoPreMono} from './estrutural.mjs';
 
 const execFileP = promisify(execFile);
@@ -204,8 +205,7 @@ filho.stdout.on('data', despejoStdio);
 const fatos = [];
 
 async function derrubar() {
-  try { filho.kill('SIGKILL'); } catch { /* já saiu */ }
-  await execFileP('pkill', ['-P', String(filho.pid)]).catch(() => null);
+  await encerrarArvoreDoFilho(filho);
 }
 
 /** @param {ClienteCdp} cdp @param {string} rotulo */

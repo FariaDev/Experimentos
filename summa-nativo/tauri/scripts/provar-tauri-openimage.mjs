@@ -25,6 +25,7 @@ import {lancarAppIsolado,
   ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
 import {presetOpenimagePorte} from './semente-estado-travado.mjs';
+import {encerrarArvoreDoFilho} from './encerrar-arvore.mjs';
 
 const execFileP = promisify(execFile);
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -142,20 +143,18 @@ async function fotoJanelaPreview(pidPreviewPid, idJanela, destino) {
 }
 
 /**
- * Fecha a janela do Preview que o roteiro abriu: se o Preview não
- * rodava antes, mata o processo que a chamada lançou; se já rodava,
- * ⌘W na janela da frente (a recém-aberta) e não toca no resto.
+ * Fecha a JANELA que o roteiro abriu (⌘W), nunca o processo do Preview.
+ * Se o Preview já rodava antes do roteiro, não fecha janela do usuário.
  * @param {number} pid @param {number|null} pidAntes
  */
 async function fecharPreviewAberto(pid, pidAntes) {
+  if (pidAntes !== null) {
+    console.log(`[preview] Preview já rodava antes (pid=${pidAntes}); janela nova deixada aberta (Preview não é encerrado)`);
+    return;
+  }
   try {
-    if (pidAntes === null) {
-      process.kill(pid, 'SIGTERM');
-      console.log(`[preview] encerrado o Preview lançado pela chamada (pid=${pid})`);
-    } else {
-      await execFileP('/usr/bin/swift', [GESTOS, String(pid), 'cmd', '13'], {timeout: 30000}).catch(() => null);
-      console.log('[preview] ⌘W na janela aberta (Preview já rodava; o resto ficou)');
-    }
+    await execFileP('/usr/bin/swift', [GESTOS, String(pid), 'cmd', '13'], {timeout: 30000}).catch(() => null);
+    console.log(`[preview] ⌘W na janela do Preview que o roteiro abriu (pid=${pid}); Preview deixado aberto`);
   } catch { /* Preview já fechou sozinho */ }
   await dormir(600);
 }
@@ -199,33 +198,6 @@ function gerarPng(caminhoPng) {
     throw new Error(`gerador do PNG falhou: status=${gerado.status} stderr=${JSON.stringify(gerado.stderr)}`);
   }
   console.log(`[semente] PNG sintético: ${caminhoPng} (${gerado.stdout.trim()})`);
-}
-
-/**
- * Derruba o binário do porte pela árvore de processos (o filho sai junto).
- * @param {import('node:child_process').ChildProcessWithoutNullStreams | null} filho
- */
-async function derrubarFilho(filho) {
-  if (!filho?.pid) return;
-  try {
-    const {stdout} = await execFileP('/bin/ps', ['-o', 'pid=,ppid=', '-ax'], {timeout: 15000});
-    const filhos = new Map();
-    for (const linha of stdout.split('\n')) {
-      const m = linha.trim().match(/^(\d+)\s+(\d+)$/);
-      if (m) filhos.set(Number(m[2]), Number(m[1]));
-    }
-    const alvos = [filho.pid];
-    let achou = true;
-    while (achou) {
-      achou = false;
-      for (const [ppid, pid] of filhos) {
-        if (alvos.includes(ppid) && !alvos.includes(pid)) { alvos.push(pid); achou = true; }
-      }
-    }
-    for (const pid of alvos) { try { process.kill(pid, 'SIGKILL'); } catch { /* já morto */ } }
-  } catch { /* ps falhou: mata o filho direto abaixo */ }
-  try { filho.kill('SIGKILL'); } catch { /* já morto */ }
-  await dormir(800);
 }
 
 /**
@@ -305,10 +277,10 @@ async function fotografarTema(bin, tema, iso, paths, previewPidAntes) {
     const pid = filho.pid;
     if (!pid) throw new Error('processo do porte sem pid para a foto do app');
     await fotoJanelaApp(pid, saidaApp);
-    await fecharPreviewAberto(preview.pid, previewPidAntes);
+    await fecharPreviewAberto(preview.pid, pidAntesPreview);
     return {preview: saidaPreview, app: saidaApp};
   } finally {
-    await derrubarFilho(/** @type {import('node:child_process').ChildProcessWithoutNullStreams} */ (filho));
+    await encerrarArvoreDoFilho(filho);
   }
 }
 

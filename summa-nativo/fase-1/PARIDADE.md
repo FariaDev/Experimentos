@@ -165,15 +165,18 @@ resto 58).
 - [x] Fatia fase 0/A.1: PDF sintético 1000 pp., numeração impressa,
   salto impressa 700 → física 710, busca com contador Bend, orçamento
   de memória 20 Mpx (leitor próprio da fatia, não o da casca real).
-- [~] Leitor real da casca (B.2): abrir material, primeira página
+- [x] Leitor real da casca (B.2): abrir material, primeira página
   (`pdf-page-rendered`), rolagem/virtualização idênticas.
-  **Volta a `[~]` (Duet, 17–18/12):** a linha "A matriz A e …" mede até 3 px diferente da 1.5.3; decisão do Lucas. Ver ESTADO, 18/12.
-- [~] Salto para a impressa 700 → física 710 e busca `quaterniao` no
+  **Diferença aceita pelo Lucas (18/12 13:29):** na linha "A matriz A e …" o destaque da seleção fica até 3 px mais largo (375 × 372 px); o texto
+  visível é igual. **Fechado em 18/12:** recaptura no claro depois da altura de linha, com o estado gravado igual nos dois lados e só as diferenças aceitas (estados `aberto` e `rolagem`). Ver ESTADO, 18/12.
+- [x] Salto para a impressa 700 → física 710 e busca `quaterniao` no
   leitor real, nos dois temas, lado a lado com a 1.5.3
   (`par-pdf700-*`, `par-busca-*`). Teto de varredura de 400 pp. herdado
   sem mudança = paridade (busca "1/2" nos dois lados; DECISÃO B.2 nº 9).
-  **Volta a `[~]` (Duet, 17–18/12):** a linha "A matriz A e …" mede até 3 px diferente da 1.5.3; decisão do Lucas. Ver ESTADO, 18/12.
-- [~] Zoom por Ctrl+roda e por atalhos (⌘=/⌃−) 100%→120%→100%,
+  **Diferença aceita pelo Lucas (18/12 13:29):** na linha "A matriz A e …" o destaque da seleção fica até 3 px mais largo (375 × 372 px); o texto
+  visível é igual. **Fechado em 18/12:** `pdf700` e `busca` recapturados no claro, só com as diferenças aceitas. **Diferença aceita pelo Duet (18/12 14:2x):**
+  a `busca` grava a rolagem em 11693,5 na 1.5.3 e 11694 no porte (o WebKit só tem `scrollTop` inteiro; o JS é o mesmo). Ver ESTADO, 18/12.
+- [x] Zoom por Ctrl+roda e por atalhos (⌘=/⌃−) 100%→120%→100%,
   página escura (ida e volta), girar 90° e salto pelo
   sumário/outline (p.1→p.12), exercitados de verdade nos dois lados
   (1.5.3 isolada × porte Tauri) nos dois temas com capturas
@@ -185,7 +188,8 @@ resto 58).
   janela lógica de 1100×700 (2200×1400 px, `@2x`), semente sintética
   idêntica dos dois lados (o porte concede o PDF pela semente, como a
   fiel). Detalhe em `tauri/RESULTADO-B11-F1-LEITOR-TAMANHO.md`.
-  **Volta a `[~]` (Duet, 17–18/12):** a linha "A matriz A e …" mede até 3 px diferente da 1.5.3; decisão do Lucas. Ver ESTADO, 18/12.
+  **Diferença aceita pelo Lucas (18/12 13:29):** na linha "A matriz A e …" o destaque da seleção fica até 3 px mais largo (375 × 372 px); o texto
+  visível é igual. **Fechado em 18/12:** recaptura no claro depois da altura de linha, com o estado gravado igual nos dois lados e só as diferenças aceitas (estados `zoom`, `escura`, `girar` e `sumario`). Ver ESTADO, 18/12.
 - [~] Seleção de texto e tinta: comportamento provado dos dois lados
   **Volta a `[~]` (Duet 16/12 20:37 BRT): evidência com semente B.7, recapturar sem semente** — dono plano-lacunas parte 1 (`tauri/RESULTADO-PLANO-SEMENTE.md`, `a65a61aa`, classe B).
   (1.5.3 isolada × porte Tauri) nos dois temas — arrastar seleciona,
@@ -213,8 +217,9 @@ resto 58).
 - [x] Drop de PDF na janela (B.9): evento de arrastar do Tauri entrega
   o caminho nativo e abre no leitor (provado do Finder ao painel,
   foto e log); fecha a DECISÃO B.2 nº 3.
-- [~] Dois painéis de leitura simultâneos como na 1.5.3 (B.2).
-  **Volta a `[~]` (Duet, 17–18/12):** a linha "A matriz A e …" mede até 3 px diferente da 1.5.3; decisão do Lucas. Ver ESTADO, 18/12.
+- [x] Dois painéis de leitura simultâneos como na 1.5.3 (B.2).
+  **Diferença aceita pelo Lucas (18/12 13:29):** na linha "A matriz A e …" o destaque da seleção fica até 3 px mais largo (375 × 372 px); o texto
+  visível é igual. **Fechado em 18/12:** recaptura no claro depois da altura de linha, com o estado gravado igual nos dois lados e só as diferenças aceitas (estado `dois-leitores`). Ver ESTADO, 18/12.
 
 ## Chat do tutor e OpenCode (parte chat)
 
@@ -1071,6 +1076,7 @@ resto 58).
   `mergeCourses`, `desk/courses.cjs`): a 1.5.3 lista a pasta nova sem
   cadastro; o porte só lista as do `config.json`. Dono e fatia:
   `materias-descoberta-cofre` (Duet, 18/12 10:24).
+  **Fatia mesclada em 18/12 (`4644a278`):** `37fc1fb7` em cima do lote `orfaos`+`roteiros`; segue `[~]` até revisão/captura do Duet.
 - [~] Acessibilidade: foco, leitores, contraste (o que a 1.5.3 tem) —
   a seção da tela é funcional sobre preferências reais (B.6);
   exercitada na B.9 (⌘K/menu por teclado provados) e na B.10 (Tab

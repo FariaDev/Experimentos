@@ -100,6 +100,8 @@ fn semear(base: &Path, runtime_fora: bool) -> (PathBuf, PathBuf, PathBuf) {
     gravar(&runtime, "opencode/9.9/bin/opencode", b"binario baixado nao copiar\n");
     // Trava conhecida do app (runtime/update.lock) não copia; .lock do aluno copia.
     gravar(&runtime, "update.lock", b"trava do app\n");
+    // O ledger aponta servidores que a 1.5.3 abriu: copiado, a recolha da partida do porte poderia encerrá-los.
+    gravar(&runtime, "opencode-servers.json", br#"{"pid":4242,"pgid":4242,"startTime":"x","ownerPid":4241}"#);
     gravar(&runtime, "learning/Courses/calc-sintetico/Cargo.lock", b"# lock do aluno\n");
     // JSON do aluno com formatação própria e número grande: bytes intactos.
     gravar(&runtime, "learning/Courses/calc-sintetico/dados-aluno.json",
@@ -146,6 +148,8 @@ fn duas_formas_copiam_e_leitores_reais_leem_da_copia() {
         assert!(!destino.join("electron").exists(), "perfil Chromium (raiz e runtime) nao copia");
         assert!(!destino.join("opencode").exists(), "opencode baixado nao copia");
         assert!(!destino.join("update.lock").exists(), "trava do app nao copia");
+        assert!(!destino.join(crate::opencode_orfaos::ARQUIVO_LEDGER).exists(), "ledger de servidores da 1.5.3 nao copia");
+        assert!(runtime.join(crate::opencode_orfaos::ARQUIVO_LEDGER).is_file(), "ledger da 1.5.3 fica na origem");
         assert!(destino.join("learning/Courses/calc-sintetico/Cargo.lock").is_file(), ".lock do aluno copia");
         // Links recriados sem seguir: externo igual, interno reescrito.
         #[cfg(unix)]

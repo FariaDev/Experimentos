@@ -1,0 +1,46 @@
+// @ts-check
+/* Tela 5a: Livros → leitor → popover Marcas na lista (páginas e trechos com
+   nota; cobre `.livros-marcas-ir q`). Fixture sintética versionada em
+   fixtures-capturas/altura-linha/livros (cópia pela opção fixture do módulo). */
+import {clicarSeletorFiel} from '../par-estrutural.mjs';
+import {TEXTO_LISTA, abrirLeitorFiel, escopoMarcasLista, opcoesLivros} from './livros-apoio.mjs';
+
+export default {
+  id: 'marcas',
+  nome: 'Livros → popover Marcas (lista: .livros-marcas-ir q)',
+  estado: 'plano-congelado',
+  opcoesEstado: opcoesLivros,
+  escopo: escopoMarcasLista(),
+  fiel: async ({cdp, aguardar}) => {
+    await abrirLeitorFiel(cdp);
+    await clicarSeletorFiel(cdp, '.livros-marcas-btn');
+    await cdp.esperar('popover Marcas com a lista', `(() => {
+      const pop = document.querySelector('.livros-marcas');
+      return !!pop && !pop.hidden && !!pop.querySelector('.livros-marcas-ir q');
+    })()`, 15000);
+    await aguardar(800);
+  },
+  porte: {
+    ops: [
+      'activate', 'click', '0.459', '0.075', 'wait', '1800',
+      'click', '0.300', '0.903', 'wait', '1800',
+      'click', '0.6273', '0.1386', 'wait', '1200',
+    ],
+  },
+  validar(linhas, {lado}) {
+    const lista = Array.isArray(linhas) ? linhas : [];
+    if (!lista.length) {
+      throw new Error(`tela marcas (${lado}): recebido despejo sem linhas no escopo .livros-marcas; esperado popover de marcas aberto`);
+    }
+    const q = lista.find((l) => l.tag === 'q' && String(l.texto || '').includes(TEXTO_LISTA));
+    if (!q) {
+      throw new Error(`tela marcas (${lado}): recebido popover sem <q> com ${JSON.stringify(TEXTO_LISTA)}; esperado o trecho guardado na lista`);
+    }
+    const textos = lista.map((l) => String(l.texto || '')).join('\n');
+    for (const esperado of ['Páginas', 'Trechos', 'Rever antes da prova', 'p. 1']) {
+      if (!textos.includes(esperado)) {
+        throw new Error(`tela marcas (${lado}): recebido ${JSON.stringify(textos.slice(0, 160))}; esperado o texto ${JSON.stringify(esperado)} na lista de marcas`);
+      }
+    }
+  },
+};
