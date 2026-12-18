@@ -1205,6 +1205,52 @@ mod testes {
         std::fs::remove_dir_all(&casca).unwrap();
     }
 
+    /// Acento em NFC no disco e NFD na config: darwin/win32 casam, Linux não
+    /// (valores do `mergeCourses` real da 1.5.3, `desk/courses.cjs:21-25,147-173`).
+    #[test]
+    fn pasta_curso_do_dir_compara_acento_da_oculta_como_a_153() {
+        let casca = dir_temporario("pasta-desc-acento");
+        let vault = casca.join("vault");
+        let (nfc, nfd) = ("C\u{e1}lculo", "Ca\u{301}lculo");
+        let curso = vault.join("Courses").join(nfc);
+        std::fs::create_dir_all(&curso).unwrap();
+        std::fs::write(curso.join("_state.md"), "x").unwrap();
+        let caminho_nfd = vault.join("Courses").join(nfd);
+        let dobra = cfg!(any(target_os = "macos", target_os = "windows"));
+        for oculta in [
+            serde_json::json!({"id": nfd, "path": ""}),
+            serde_json::json!({"id": "outra", "path": caminho_nfd.to_string_lossy()}),
+            serde_json::json!({"id": "CA\u{301}LCULO", "path": ""}),
+        ] {
+            escrever_config(&casca, &serde_json::json!({
+                "vaultPath": vault.to_string_lossy(), "courses": [], "hiddenCourses": [oculta.clone()]
+            }));
+            assert_eq!(pasta_curso_do_dir(casca.to_str().unwrap(), nfc).is_none(), dobra, "oculta {oculta}");
+        }
+        escrever_config(&casca, &serde_json::json!({"vaultPath": vault.to_string_lossy(), "courses": []}));
+        assert!(pasta_curso_do_dir(casca.to_str().unwrap(), nfc).is_some());
+        assert_eq!(pasta_curso_do_dir(casca.to_str().unwrap(), nfd), None, "o id pedido casa exato, como `entry.id===courseId`");
+        std::fs::remove_dir_all(&casca).unwrap();
+    }
+
+    #[test]
+    fn pasta_curso_do_dir_recusa_nome_parecido_e_pasta_fora_do_cofre_gravado() {
+        let casca = dir_temporario("pasta-desc-fora");
+        let vault = casca.join("vault");
+        for pasta in [vault.join("Courses").join("Materia"), casca.join("outro").join("Courses").join("Fora"), vault.join("NaRaiz")] {
+            std::fs::create_dir_all(&pasta).unwrap();
+            std::fs::write(pasta.join("_state.md"), "x").unwrap();
+        }
+        std::fs::create_dir_all(vault.join("Courses").join("SemEstado")).unwrap();
+        escrever_config(&casca, &serde_json::json!({"vaultPath": vault.to_string_lossy(), "courses": []}));
+        let fora = casca.join("outro").join("Courses").join("Fora");
+        for id in ["materia", "Materi", "Materia2", "Materia ", " Materia", "Mat\u{e9}ria", "Fora", "NaRaiz", "SemEstado", fora.to_str().unwrap()] {
+            assert_eq!(pasta_curso_do_dir(casca.to_str().unwrap(), id), None, "id {id:?}");
+        }
+        assert!(pasta_curso_do_dir(casca.to_str().unwrap(), "Materia").is_some());
+        std::fs::remove_dir_all(&casca).unwrap();
+    }
+
     #[test]
     fn pasta_curso_do_dir_recusa_id_travessia_inexistente_e_vault_vazio() {
         let casca = dir_temporario("pasta-desc-recusa");

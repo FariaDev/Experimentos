@@ -1662,6 +1662,30 @@ mod testes {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A matéria só descoberta no cofre aceita notas (`desk/main.cjs:436`);
+    /// atalho para fora continua recusado (`course-notes.cjs:59`, `rejectLink`).
+    #[test]
+    fn nota_de_materia_descoberta_aceita_a_pasta_e_recusa_atalho() {
+        let casca = tempfile::tempdir().unwrap();
+        let courses = casca.path().join("vault").join("Courses");
+        let materia = courses.join("Materia");
+        std::fs::create_dir_all(&materia).unwrap();
+        std::fs::write(materia.join("_state.md"), "x").unwrap();
+        let config = serde_json::json!({"vaultPath": casca.path().join("vault"), "courses": []});
+        std::fs::write(casca.path().join("config.json"), config.to_string()).unwrap();
+        let runtime = casca.path().to_str().unwrap();
+        assert_eq!(pasta_raiz_nota(runtime, "Materia", None).unwrap(), materia);
+        assert!(pasta_raiz_nota(runtime, "../Courses/Materia", None).is_err());
+        #[cfg(unix)]
+        {
+            let fora = casca.path().join("fora");
+            std::fs::create_dir_all(&fora).unwrap();
+            std::fs::write(fora.join("_state.md"), "x").unwrap();
+            std::os::unix::fs::symlink(&fora, courses.join("Atalho")).unwrap();
+            assert!(pasta_raiz_nota(runtime, "Atalho", None).is_err());
+        }
+    }
+
     #[cfg(unix)]
     #[test]
     fn gravar_nota_mantem_a_nota_privada_como_na_153() {
