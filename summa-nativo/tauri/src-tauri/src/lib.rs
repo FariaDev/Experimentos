@@ -70,8 +70,12 @@ mod retomada;
 mod sobre;
 mod tutor;
 mod opencode_config;
+mod opencode_dono_hora;
 mod opencode_orfaos;
 mod opencode_processo;
+mod opencode_processo_so;
+#[cfg(unix)]
+mod opencode_sinais;
 mod vista;
 
 use serde::Serialize;
@@ -1873,7 +1877,7 @@ pub fn run() {
     let mut contexto = tauri::generate_context!();
     isolamento_webview::preparar_janela_principal(&mut contexto);
     aparencia::configurar_fundo_inicial(&mut contexto);
-    construtor
+    let aplicacao = construtor
         // Antes do plugin de diálogo: o init script dele trocaria o
         // `confirm` síncrono da página por uma Promise (dialogo_pagina.rs).
         .plugin(dialogo_pagina::init())
@@ -2270,8 +2274,23 @@ pub fn run() {
             sobre::casca_xournal_ultima_json
         ])
         .build(contexto)
-        .expect("erro ao construir o app Tauri")
-        .run(|app_handle, evento| {
+        .expect("erro ao construir o app Tauri");
+    #[cfg(unix)]
+    {
+        let handle = aplicacao.handle().clone();
+        let _ = opencode_sinais::instalar(move || {
+            use tauri::Manager;
+            let parada = handle.clone();
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = parada.state::<tutor::EstadoTutor>().parar();
+                let _ = tx.send(());
+            });
+            let _ = rx.recv_timeout(opencode_sinais::PRAZO_SAIDA);
+            handle.exit(0);
+        });
+    }
+    aplicacao.run(|app_handle, evento| {
             if matches!(evento, tauri::RunEvent::Exit) {
                 use tauri::Manager;
                 let _ = app_handle.state::<tutor::EstadoTutor>().parar();
