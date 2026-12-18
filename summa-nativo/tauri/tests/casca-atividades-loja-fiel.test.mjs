@@ -332,10 +332,13 @@ test('previaId valida prv-[a-z0-9]{8,24} com o texto do catálogo fiel (pt/en) e
       (erro) => erro instanceof Error && erro.message === esperado,
       `previaId no publish (activity-bridge.cjs:29,102-107) [${idioma}]`,
     );
+    const previaAusente = idioma === 'en'
+      ? 'Preview "previa-ruim" no longer exists or belongs to another conversation; send the full html/css/js or run the preview again.'
+      : 'A prévia "previa-ruim" não existe mais ou é de outra conversa; envie html/css/js completos ou rode a prévia de novo.';
     await assert.rejects(
       () => mundo.cartao.metodos.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: invalido}),
-      (erro) => erro instanceof Error && erro.message === esperado,
-      `previaId no publishPreview (preload.cjs:52-56; activity-preview-drafts.cjs:24,33-34) [${idioma}]`,
+      (erro) => erro instanceof Error && erro.message === previaAusente,
+      `previaId malformado no publishPreview vira previewMissing (desk/activity-host.cjs:141-148; locales:653) [${idioma}]`,
     );
     assert.equal(mundo.loja.itens('sess-1').length, 0, 'inválido não grava nada');
     const textos = {title: SPEC.title, objective: SPEC.objective, alternativeMarkdown: SPEC.alternativeMarkdown};

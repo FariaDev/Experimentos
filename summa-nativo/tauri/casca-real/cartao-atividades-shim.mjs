@@ -1298,6 +1298,8 @@ function criarMetodosCartaoAtividades(deps) {
     if (opcoes.daPonte && previaId && temConteudoAtividade(brutoSpec)) {
       throw erroLojaAtividade('BAD_INPUT', textoAtividade('previewConflict'));
     }
+    /* 1. Prévia (`desk/activity-host.cjs:57-64,106`): resolve o rascunho antes
+       de medir, guardar ou normalizar; ausente/vencido vira previewMissing. */
     const escopoRascunho = {conversationId: conversaAtual()};
     if (brutoSpec === undefined && previaId) {
       const rascunho = rascunhosPrevia.draftSpec(escopoRascunho, previaId);
@@ -1314,15 +1316,10 @@ function criarMetodosCartaoAtividades(deps) {
       }
       brutoSpec = {...brutoSpec, ...conteudo};
     }
-    const spec = normalizarSpecAtividade(brutoSpec, idiomaAtividade());
-    const activityIdBruto = brutoSpec?.activityId;
-    let activityId = '';
-    if (activityIdBruto !== undefined && activityIdBruto !== null && activityIdBruto !== '') {
-      if (typeof activityIdBruto !== 'string' || !idAtividadeSeguro(activityIdBruto)) {
-        throw new Error(textoAtividade('badRevision', {received: descreverRecebido(activityIdBruto)}));
-      }
-      activityId = activityIdBruto;
-    }
+    const specResolvido = brutoSpec;
+    /* Fiel: `resolved?.peca` decide o ramo de peça antes da normalização
+       (`desk/activity-host.cjs:107,136`). */
+    const temPeca = !!(specResolvido && typeof specResolvido === 'object' && specResolvido.peca);
     const guarda = async () => {
       const escopo = await escopoVigentePara(entrada.scopeRef);
       if (!escopo) throw new Error(textoNaoPublicada());
@@ -1331,16 +1328,19 @@ function criarMetodosCartaoAtividades(deps) {
       }
       return escopo;
     };
-    if (spec.peca && await escopoVigentePara(entrada.scopeRef)) {
+    /* 2. Medição (`activity-host.cjs:107-111`): `checkPiece` da peça e
+       `inspect` do quadro rodam sob o escopo, antes da guarda e da mutação,
+       com o spec ainda cru (a normalização é o último passo, no store). */
+    if (temPeca && await escopoVigentePara(entrada.scopeRef)) {
       if (typeof deps.checkPiece !== 'function') {
         throw new Error(textoAtividade('pieceRecording', {received: descreverRecebido(deps.checkPiece ?? null)}));
       }
-      await deps.checkPiece(spec);
+      await deps.checkPiece(specResolvido);
     }
-    const medido = await escopoVigentePara(entrada.scopeRef) ? await inspecionarPublicacao(spec) : {};
-    const recordPiece = spec.peca && typeof deps.checkPiece === 'function'
+    const medido = await escopoVigentePara(entrada.scopeRef) ? await inspecionarPublicacao(specResolvido) : {};
+    const recordPiece = temPeca && typeof deps.checkPiece === 'function'
       ? async (/** @type {Record<string, string>} */ entradas) => {
-        const total = await Promise.resolve().then(() => deps.checkPiece(spec, entradas)).catch(() => 1);
+        const total = await Promise.resolve().then(() => deps.checkPiece(specResolvido, entradas)).catch(() => 1);
         if (!await escopoVigentePara(entrada.scopeRef)) {
           throw new Error(textoAtividade('sessionChangedPublishing'));
         }
@@ -1350,13 +1350,38 @@ function criarMetodosCartaoAtividades(deps) {
     const lembrar = typeof deps.lembrarDocumento === 'function' ? deps.lembrarDocumento : lembrarDocumentoAtividade;
 
     const publicarResolvida = async () => {
-      const escopoInicial = await guarda();
-      const alvo = alvoDaRevisao(await itensDaConversaAtividade(escopoInicial.conversationId), {activityId, previaId});
+      /* 3. Guarda (`activity-host.cjs:112-115`): escopo e identidade da chamada. */
+      await guarda();
+      /* 4. Escopo (`activity-host.cjs:119` `current()`): estabelece o escopo
+         do host antes do evento, com o `scopeRef` vigente. */
+      const escopoAtual = escopoCorrenteAtividade();
+      /* 5. Alvo de revisão (`activity-host.cjs:121-123`): activityId/previaId
+         do spec resolvido e a lista da conversa, antes de normalizar. */
+      const activityIdBruto = specResolvido && typeof specResolvido === 'object'
+        ? /** @type {any} */ (specResolvido).activityId : undefined;
+      let activityId = '';
+      if (activityIdBruto !== undefined && activityIdBruto !== null && activityIdBruto !== '') {
+        if (typeof activityIdBruto !== 'string' || !idAtividadeSeguro(activityIdBruto)) {
+          throw new Error(textoAtividade('badRevision', {received: descreverRecebido(activityIdBruto)}));
+        }
+        activityId = activityIdBruto;
+      }
+      const previaIdResolvida = previaId
+        || (specResolvido && typeof specResolvido === 'object'
+          && typeof /** @type {any} */ (specResolvido).previaId === 'string'
+          ? /** @type {any} */ (specResolvido).previaId : '');
+      const alvo = alvoDaRevisao(await itensDaConversaAtividade(escopoAtual.conversationId), {
+        activityId, previaId: previaIdResolvida,
+      });
+      /* 6. Normalização (`desk/activity-host.cjs:124` → `activity-store.cjs:453`):
+         só agora o spec passa por `normalizarSpecAtividade` (trim, tetos,
+         ordem dos campos). */
+      const spec = normalizarSpecAtividade(specResolvido, idiomaAtividade());
       const toolCallId = typeof entrada.toolCallId === 'string' ? entrada.toolCallId : '';
       const callRef = typeof entrada.callRef === 'string' ? entrada.callRef : '';
       const item = await publicarNaLojaAtividade({
-        conversationId: escopoInicial.conversationId,
-        generation: escopoInicial.generation,
+        conversationId: escopoAtual.conversationId,
+        generation: escopoAtual.generation,
         spec,
         activityId: alvo.activityId || '',
         heights: medido.heights,
@@ -1369,7 +1394,7 @@ function criarMetodosCartaoAtividades(deps) {
         }),
       });
       if (!item.reused) await gravarDocumentoHtmlAtividade(item, spec);
-      if (!await escopoVigentePara(entrada.scopeRef)) {
+      if (!await escopoVigentePara(escopoAtual.scopeRef)) {
         throw new Error(textoAtividade('sessionChangedPublishing'));
       }
       if (!lembrar(item, spec)) {
@@ -1377,17 +1402,18 @@ function criarMetodosCartaoAtividades(deps) {
       }
       const atividade = {
         ...itemLeve(item),
-        scopeRef: escopoInicial.scopeRef,
+        scopeRef: escopoAtual.scopeRef,
         ...(alvo.previaId ? {previaId: alvo.previaId} : {}),
         ...(medido.failed ? {measureFailed: true} : {}),
       };
       emitirAtividade({
-        status: 'published', courseId: escopoInicial.courseId,
-        conversationId: escopoInicial.conversationId, scope: {...escopoInicial}, activity: atividade,
+        status: 'published', courseId: escopoAtual.courseId,
+        conversationId: escopoAtual.conversationId, scope: {...escopoAtual},
+        activity: atividade,
       });
       return atividade;
     };
-    return spec.peca ? publicarResolvida() : mutacaoDeAtividade('activity-publish', publicarResolvida);
+    return temPeca ? publicarResolvida() : mutacaoDeAtividade('activity-publish', publicarResolvida);
   }
 
   /**
@@ -1407,12 +1433,14 @@ function criarMetodosCartaoAtividades(deps) {
     /* `requireScope` fiel (`desk/activity-host.cjs:49-52,141`): confere o
        `scopeRef` antes de validar/resolver o rascunho. */
     const escopo = await requireScopeAtividade(entrada);
-    const previaBruta = entrada.previaId !== undefined && entrada.previaId !== null && entrada.previaId !== ''
-      ? entrada.previaId : '';
-    const previaId = validarPreviaIdAtividade(previaBruta);
+    /* `publishPreview` fiel (`desk/activity-host.cjs:141-148`): só exige que
+       `previaId` seja string (senão `''`); id ausente/malformado/vencido cai
+       em `err.activity.previewMissing` com `describeReceived`, nunca em
+       `previewIdInvalid` (esse é só da ponte, `activity-bridge.cjs:102-107`). */
+    const previaId = entrada && typeof entrada.previaId === 'string' ? entrada.previaId : '';
     const rascunho = previaId ? rascunhosPrevia.draftSpec(escopo, previaId) : null;
     if (!rascunho) {
-      throw new Error(textoAtividade('previewMissing', {received: descreverRecebido(previaBruta)}));
+      throw new Error(textoAtividade('previewMissing', {received: descreverRecebido(previaId)}));
     }
     return publicarAtividade({...entrada, spec: rascunho, previaId, toolCallId: `previa:${previaId}`});
   }
@@ -1421,9 +1449,9 @@ function criarMetodosCartaoAtividades(deps) {
       o rascunho da prévia limpa no id sintético `previa:…`; rascunho ausente
       (vencido/outra conversa) devolve `null` sem publicar. */
   async function publicarResultadoPreviaAtividade(entrada = {}) {
-    const previaId = validarPreviaIdAtividade(entrada.previaId);
+    const previaId = entrada && typeof entrada.previaId === 'string' ? entrada.previaId : '';
     if (!previaId) return null;
-    const escopo = await escopoAtividade();
+    const escopo = escopoBrutoAtual();
     const rascunho = rascunhosPrevia.draftSpec(escopo, previaId);
     if (!rascunho) return null;
     return publicarAtividade({...entrada, spec: rascunho, previaId, toolCallId: `previa:${previaId}`});
