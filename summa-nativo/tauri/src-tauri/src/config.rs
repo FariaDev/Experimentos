@@ -521,24 +521,124 @@ impl ErroConfigGravar {
     }
 }
 
-/// Grava o `config.json` isolado (atômico) e devolve o objeto gravado;
-/// a normalização dos campos é do shim, como o `normalize` do host fiel
-/// espelhava o núcleo Bend.
+/// `writeConfigPreservingExtras` fiel (`desk/config-write.cjs:13-33`): lê o
+/// `config.json` cru do disco e mescla por cima do normalizado recebido
+/// (`raw` topo, `raw.desk`, `raw.desk.panels[i]` por índice e `courses[i]`
+/// extras por `id`), gravando os extras que o schema não modela. Sem cru
+/// legível/objeto, grava o normalizado como antes.
+fn mesclar_extras_config(raw: Option<&Value>, normalizado: Value) -> Value {
+    let Some(raw) = raw.filter(|valor| valor.is_object()) else {
+        return normalizado;
+    };
+    let Some(norm_obj) = normalizado.as_object() else {
+        return normalizado;
+    };
+    let mut merged = raw.clone();
+    if let Some(dest) = merged.as_object_mut() {
+        for (chave, valor) in norm_obj {
+            dest.insert(chave.clone(), valor.clone());
+        }
+    }
+    if let Some(raw_desk) = raw.get("desk").filter(|valor| valor.is_object()) {
+        let mut desk = raw_desk.clone();
+        if let Some(norm_desk) = norm_obj.get("desk").and_then(Value::as_object) {
+            if let Some(dest) = desk.as_object_mut() {
+                for (chave, valor) in norm_desk {
+                    dest.insert(chave.clone(), valor.clone());
+                }
+            }
+        }
+        if let Some(raw_panels) = raw_desk.get("panels").and_then(Value::as_array) {
+            if let Some(norm_panels) = norm_obj
+                .get("desk")
+                .and_then(|d| d.get("panels"))
+                .and_then(Value::as_array)
+            {
+                let paineis: Vec<Value> = norm_panels
+                    .iter()
+                    .enumerate()
+                    .map(|(indice, painel)| {
+                        let mut mistura = raw_panels
+                            .get(indice)
+                            .filter(|valor| valor.is_object())
+                            .cloned()
+                            .unwrap_or_else(|| Value::Object(serde_json::Map::new()));
+                        if let (Some(dest), Some(origem)) =
+                            (mistura.as_object_mut(), painel.as_object())
+                        {
+                            for (chave, valor) in origem {
+                                dest.insert(chave.clone(), valor.clone());
+                            }
+                        }
+                        mistura
+                    })
+                    .collect();
+                if let Some(dest) = desk.as_object_mut() {
+                    dest.insert("panels".to_string(), Value::Array(paineis));
+                }
+            }
+        }
+        if let Some(dest) = merged.as_object_mut() {
+            dest.insert("desk".to_string(), desk);
+        }
+    }
+    if let Some(raw_courses) = raw.get("courses").and_then(Value::as_array) {
+        let mut extras: std::collections::HashMap<String, Value> = std::collections::HashMap::new();
+        for item in raw_courses {
+            if item.is_object() {
+                if let Some(id) = item.get("id").and_then(Value::as_str) {
+                    extras.insert(id.to_string(), item.clone());
+                }
+            }
+        }
+        if let Some(norm_courses) = norm_obj.get("courses").and_then(Value::as_array) {
+            let cursos: Vec<Value> = norm_courses
+                .iter()
+                .map(|curso| {
+                    let id = curso.get("id").and_then(Value::as_str).unwrap_or("");
+                    let mut base = extras
+                        .get(id)
+                        .and_then(Value::as_object)
+                        .cloned()
+                        .unwrap_or_else(serde_json::Map::new);
+                    if let Some(origem) = curso.as_object() {
+                        for (chave, valor) in origem {
+                            base.insert(chave.clone(), valor.clone());
+                        }
+                    }
+                    Value::Object(base)
+                })
+                .collect();
+            if let Some(dest) = merged.as_object_mut() {
+                dest.insert("courses".to_string(), Value::Array(cursos));
+            }
+        }
+    }
+    merged
+}
+
+/// Grava o `config.json` isolado (atômico) preservando os extras crus de
+/// `writeConfigPreservingExtras` e devolve o objeto gravado; a normalização
+/// dos campos é do shim, como o `normalize` do host fiel espelhava o núcleo
+/// Bend.
 #[tauri::command]
 pub fn casca_config_gravar(
     estado: tauri::State<'_, crate::EstadoConfig>,
     config_json: String,
 ) -> Result<Value, ErroConfigGravar> {
-    let valor = validar_json_objeto(&config_json, "casca_config_gravar")
+    let normalizado = validar_json_objeto(&config_json, "casca_config_gravar")
         .map_err(|message| ErroConfigGravar::novo(message, String::new()))?;
     let dir_recusa = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
     if let Some(erro) = erro_runtime_diferente(
-        &valor, &dir_recusa, crate::idioma_resolvido_do_processo().starts_with("en")) {
+        &normalizado, &dir_recusa, crate::idioma_resolvido_do_processo().starts_with("en")) {
         return Err(ErroConfigGravar::novo(erro, String::new()));
     }
     let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
+    let caminho = caminho_config(&dir);
+    let raw = ler_json_objeto(&caminho);
+    let valor = mesclar_extras_config(raw.as_ref(), normalizado);
     let texto = serde_json::to_string_pretty(&valor).unwrap_or_default();
-    gravar_atomico_detalhado(&caminho_config(&dir), texto.as_bytes(), false)
+    gravar_atomico_detalhado(&caminho, texto.as_bytes(), false)
         .map_err(|erro| ErroConfigGravar::novo(erro.mensagem, erro.codigo))?;
     Ok(valor)
 }
@@ -1271,5 +1371,76 @@ mod testes {
         assert_eq!(std::fs::read(&alvo).unwrap(), novo);
         assert!(sobras_temporarias(&dir).is_empty(), "sem temporário sobrando");
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn config_gravar_preserva_extras_crus_como_write_config_preserving_extras() {
+        let raw = serde_json::json!({
+            "vaultPath": "/cofre/antigo",
+            "futuroTop": {"versao": 2, "chaves": ["a"]},
+            "courses": [
+                {"id": "materia-existente", "name": "Existente", "path": "/p/m1", "extraCurso": {"porId": true}},
+                {"id": "materia-existente", "name": "Repetida", "path": "/p/m2", "extraCurso": {"ultimo": true}},
+                {"id": "sem-extra", "name": "Simples", "path": "/p/m3"},
+                {"name": "Sem id", "path": "/p/m4", "extraCurso": "fora"}
+            ],
+            "hiddenCourses": [],
+            "desk": {
+                "title": "Antigo",
+                "extraDesk": "mantido",
+                "panels": [
+                    {"label": "Antigo A", "prefer": ["velho.pdf"], "toggle": "t", "extraPainel": {"indice": 0}},
+                    {"label": "Antigo B", "extraPainel": 1},
+                    {"label": "Antigo C", "extraPainel": 2}
+                ]
+            }
+        });
+        let normalizado = serde_json::json!({
+            "vaultPath": "/cofre/novo",
+            "runtimePath": "",
+            "piPath": "",
+            "claudePath": "",
+            "xournalPath": "",
+            "opencodePath": "",
+            "courses": [
+                {"id": "materia-existente", "name": "Atualizada", "path": "/p/m1"},
+                {"id": "sem-extra", "name": "Simples", "path": "/p/m3"},
+                {"id": "materia-nova", "name": "Importada", "path": "/p/m5"}
+            ],
+            "hiddenCourses": [],
+            "desk": {
+                "title": "Novo",
+                "calculator": true,
+                "panels": [
+                    {"label": "Novo A", "prefer": ["novo.pdf"], "toggle": "u"},
+                    {"label": "Novo B", "prefer": [], "toggle": "v"}
+                ]
+            }
+        });
+        let merged = mesclar_extras_config(Some(&raw), normalizado.clone());
+        assert_eq!(merged["futuroTop"], serde_json::json!({"versao": 2, "chaves": ["a"]}), "extra top-level preservado");
+        assert_eq!(merged["vaultPath"], "/cofre/novo", "campo normalizado sobrescreve o cru");
+        assert_eq!(merged["desk"]["title"], "Novo");
+        assert_eq!(merged["desk"]["calculator"], true);
+        assert_eq!(merged["desk"]["extraDesk"], "mantido", "extra de desk preservado");
+        assert_eq!(merged["desk"]["panels"][0]["label"], "Novo A");
+        assert_eq!(merged["desk"]["panels"][0]["extraPainel"], serde_json::json!({"indice": 0}), "extra de desk.panels[0] preservado");
+        assert_eq!(merged["desk"]["panels"][1]["label"], "Novo B");
+        assert_eq!(merged["desk"]["panels"][1]["extraPainel"], 1, "extra de desk.panels[1] preservado");
+        assert!(merged["desk"]["panels"][2].get("extraPainel").is_none(), "paineis normalizados são dois, como o schema");
+        let curso_existente = &merged["courses"][0];
+        assert_eq!(curso_existente["name"], "Atualizada");
+        assert_eq!(
+            curso_existente["extraCurso"],
+            serde_json::json!({"ultimo": true}),
+            "extra de courses[i] preservado por id (última ocorrência, como o Map fiel)"
+        );
+        assert_eq!(merged["courses"][1]["name"], "Simples");
+        assert!(merged["courses"][1].get("extraCurso").is_none());
+        assert_eq!(merged["courses"][2], serde_json::json!({"id": "materia-nova", "name": "Importada", "path": "/p/m5"}));
+        assert_eq!(merged["courses"].as_array().unwrap().len(), 3, "curso sem id no cru não inventa matéria");
+        assert_eq!(mesclar_extras_config(None, normalizado.clone()), normalizado, "sem cru: normalizado intacto");
+        let lista = serde_json::json!([{"x": 1}]);
+        assert_eq!(mesclar_extras_config(Some(&lista), normalizado.clone()), normalizado, "cru que não é objeto: normalizado intacto");
     }
 }

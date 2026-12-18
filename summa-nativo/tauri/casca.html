@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-hV/KglBSltjZP13w6VkhuaAU2ckoxjmodTIdnJAXMNs=' 'wasm-unsafe-eval' 'sha256-hV/KglBSltjZP13w6VkhuaAU2ckoxjmodTIdnJAXMNs=' 'sha256-hV/KglBSltjZP13w6VkhuaAU2ckoxjmodTIdnJAXMNs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-lGlDCEjLLzSxDiHDJQDiub4sP/kABrm/gBn1dRqNUHE=' 'wasm-unsafe-eval' 'sha256-lGlDCEjLLzSxDiHDJQDiub4sP/kABrm/gBn1dRqNUHE=' 'sha256-lGlDCEjLLzSxDiHDJQDiub4sP/kABrm/gBn1dRqNUHE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -30211,11 +30211,32 @@ async function adotarPacote({resultado, cursoId, host, idioma = 'pt-BR', escreve
       if (entrada?.engine !== 'claude' && entrada?.engine !== 'opencode') continue;
       const registro = JSON.parse(await host.lerConversaPacote(destino, arquivo));
       const base = criarConversaNativa({engine: entrada.engine, courseId: curso});
+      const nomeConversa = `${base.engine}-${base.id}.json`;
+      /* `createNativeConversation` publica o descritor vazio primeiro, como a
+         1.5.3; o host registra a conversa criada e o rollback apaga descritor
+         e pasta de anexos dela se qualquer passo seguinte falhar. */
+      const criada = await host.criarConversa(JSON.stringify(base));
+      const normalizadas = normalizarMensagensLegadas(registro?.messages || []);
+      /* `updateNativeConversation` → `attachments.storeMessages`
+         (`conversations.cjs:366`, `conversation-attachments.cjs:68-177`):
+         cada parte `type:'image'` com `data` base64 vira arquivo por conteúdo
+         em `conversations/attachments/<engine>-<uuid>/<sha256>.<ext>` e a
+         mensagem guarda `{type:'image', attachment, mimeType, source?, bytes}`. */
+      const mensagens = await externalizarMensagensDaConversa(
+        async (comando, args = {}) => {
+          if (comando !== 'casca_conversa_anexo_gravar') {
+            throw Error(`adocao-pacote: comando de anexo inesperado: ${comando}`);
+          }
+          return host.gravarAnexo(String(args.nome ?? ''), String(args.anexo ?? ''), String(args.base64 ?? ''));
+        },
+        nomeConversa,
+        normalizadas,
+      );
       const descritor = aplicarPatchConversa(base, {
-        messages: normalizarMensagensLegadas(registro?.messages || []),
+        messages: mensagens,
         preview: String(registro?.preview || 'Sessão importada').slice(0, 160),
       });
-      const criada = await host.criarConversa(JSON.stringify(descritor));
+      await host.gravarConversa(nomeConversa, JSON.stringify(descritor));
       sessoes.push({
         path: criada?.caminho,
         started: Date.now(),
@@ -30251,6 +30272,10 @@ function hostAdocaoTauri(invoke) {
     lerConversaPacote: (/** @type {string} */ destino, /** @type {string} */ arquivo) =>
       invoke('casca_adocao_ler_conversa_pacote', {destino, arquivo}),
     criarConversa: (/** @type {string} */ texto) => invoke('casca_adocao_criar_conversa', {texto}),
+    gravarAnexo: (/** @type {string} */ nome, /** @type {string} */ anexo, /** @type {string} */ base64) =>
+      invoke('casca_conversa_anexo_gravar', {nome, anexo, base64}),
+    gravarConversa: (/** @type {string} */ nome, /** @type {string} */ texto) =>
+      invoke('casca_conversa_gravar', {nome, texto}),
     confirmar: async () => { await invoke('casca_adocao_confirmar', {}); },
     desfazer: async () => { await invoke('casca_adocao_desfazer', {}); },
     resolverCaminho: (/** @type {string} */ base, /** @type {string} */ caminho) =>

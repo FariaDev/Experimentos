@@ -13,6 +13,7 @@
 
 import {mensagemBackup} from './backup-textos.mjs';
 import {describeReceived as descreverRecebidoFiel} from './src/error-detail.mjs';
+import {externalizarMensagensDaConversa} from './anexos-conversa.mjs';
 import {aplicarPatchConversa, criarConversaNativa} from './loja-conversa.mjs';
 import {normalizarMensagensLegadas} from './leitor-mensagens.mjs';
 
@@ -175,11 +176,32 @@ export async function adotarPacote({resultado, cursoId, host, idioma = 'pt-BR', 
       if (entrada?.engine !== 'claude' && entrada?.engine !== 'opencode') continue;
       const registro = JSON.parse(await host.lerConversaPacote(destino, arquivo));
       const base = criarConversaNativa({engine: entrada.engine, courseId: curso});
+      const nomeConversa = `${base.engine}-${base.id}.json`;
+      /* `createNativeConversation` publica o descritor vazio primeiro, como a
+         1.5.3; o host registra a conversa criada e o rollback apaga descritor
+         e pasta de anexos dela se qualquer passo seguinte falhar. */
+      const criada = await host.criarConversa(JSON.stringify(base));
+      const normalizadas = normalizarMensagensLegadas(registro?.messages || []);
+      /* `updateNativeConversation` → `attachments.storeMessages`
+         (`conversations.cjs:366`, `conversation-attachments.cjs:68-177`):
+         cada parte `type:'image'` com `data` base64 vira arquivo por conteúdo
+         em `conversations/attachments/<engine>-<uuid>/<sha256>.<ext>` e a
+         mensagem guarda `{type:'image', attachment, mimeType, source?, bytes}`. */
+      const mensagens = await externalizarMensagensDaConversa(
+        async (comando, args = {}) => {
+          if (comando !== 'casca_conversa_anexo_gravar') {
+            throw Error(`adocao-pacote: comando de anexo inesperado: ${comando}`);
+          }
+          return host.gravarAnexo(String(args.nome ?? ''), String(args.anexo ?? ''), String(args.base64 ?? ''));
+        },
+        nomeConversa,
+        normalizadas,
+      );
       const descritor = aplicarPatchConversa(base, {
-        messages: normalizarMensagensLegadas(registro?.messages || []),
+        messages: mensagens,
         preview: String(registro?.preview || 'Sessão importada').slice(0, 160),
       });
-      const criada = await host.criarConversa(JSON.stringify(descritor));
+      await host.gravarConversa(nomeConversa, JSON.stringify(descritor));
       sessoes.push({
         path: criada?.caminho,
         started: Date.now(),
@@ -215,6 +237,10 @@ export function hostAdocaoTauri(invoke) {
     lerConversaPacote: (/** @type {string} */ destino, /** @type {string} */ arquivo) =>
       invoke('casca_adocao_ler_conversa_pacote', {destino, arquivo}),
     criarConversa: (/** @type {string} */ texto) => invoke('casca_adocao_criar_conversa', {texto}),
+    gravarAnexo: (/** @type {string} */ nome, /** @type {string} */ anexo, /** @type {string} */ base64) =>
+      invoke('casca_conversa_anexo_gravar', {nome, anexo, base64}),
+    gravarConversa: (/** @type {string} */ nome, /** @type {string} */ texto) =>
+      invoke('casca_conversa_gravar', {nome, texto}),
     confirmar: async () => { await invoke('casca_adocao_confirmar', {}); },
     desfazer: async () => { await invoke('casca_adocao_desfazer', {}); },
     resolverCaminho: (/** @type {string} */ base, /** @type {string} */ caminho) =>

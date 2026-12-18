@@ -11,8 +11,35 @@ import {nucleos, ajudantes} from '../casca-real/nucleos-casca.mjs';
 
 export const LOJAS_ADOCAO = ['review.json', 'bookmarks.json', 'resume.json', 'pdf-notes.json'];
 export const MAX_LOJA_ADOCAO_BYTES = 8 * 1024 * 1024;
+export const MAX_ANEXO_ADOCAO_BYTES = 8 * 1024 * 1024;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const CONVERSA_NOME_RE = /^(claude|opencode)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/;
+const ANEXO_ADOCAO_RE = /^[0-9a-f]{64}\.[a-z0-9]{1,8}$/;
+
+/** `writeConfigPreservingExtras` fiel (`desk/config-write.cjs:13-33`), espelho do Rust `mesclar_extras_config`. */
+export function mesclarExtrasConfigAdocao(raw, normalizado) {
+  const plano = (/** @type {unknown} */ v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  if (!plano(raw)) return normalizado;
+  const cru = /** @type {Record<string, any>} */ (raw);
+  const norm = /** @type {Record<string, any>} */ (normalizado);
+  const merged = {...cru, ...norm};
+  if (plano(cru.desk)) {
+    merged.desk = {...cru.desk, ...norm.desk};
+    if (Array.isArray(cru.desk.panels)) {
+      merged.desk.panels = norm.desk.panels.map((/** @type {any} */ painel, /** @type {number} */ indice) => ({
+        ...((plano(cru.desk.panels[indice]) && cru.desk.panels[indice]) || {}),
+        ...painel,
+      }));
+    }
+  }
+  if (Array.isArray(cru.courses)) {
+    /** @type {Map<string, Record<string, any>>} */
+    const extras = new Map();
+    for (const item of cru.courses) if (plano(item) && typeof item.id === 'string') extras.set(item.id, item);
+    merged.courses = norm.courses.map((/** @type {any} */ curso) => ({...(extras.get(curso.id) || {}), ...curso}));
+  }
+  return merged;
+}
 
 /** Caminho do store local no layout atual do porte. @param {string} dirCasca @param {string} nome */
 export function caminhoLojaLocalAdocao(dirCasca, nome) {
@@ -249,9 +276,14 @@ export function criarFakeInvokeAdocaoNode({dirCasca, extras = {}, estado = criar
       case 'casca_config_gravar': {
         if (controle.falharConfigGravar) throw Error('falha sintética ao gravar a configuração');
         const valor = JSON.parse(args.configJson);
+        const textoAntigo = lerTexto('config.json');
+        /** @type {any} */
+        let raw = null;
+        try { raw = textoAntigo === null ? null : JSON.parse(textoAntigo); } catch { raw = null; }
+        const merged = mesclarExtrasConfigAdocao(raw, valor);
         controle.gravacoesConfig += 1;
-        fs.writeFileSync(path.join(dirCasca, 'config.json'), JSON.stringify(valor, null, 2));
-        return valor;
+        fs.writeFileSync(path.join(dirCasca, 'config.json'), JSON.stringify(merged, null, 2));
+        return merged;
       }
       case 'casca_cursos_descobrir': return {cursos: [], erro: ''};
       case 'casca_gravar_estado': {
@@ -318,6 +350,31 @@ export function criarFakeInvokeAdocaoNode({dirCasca, extras = {}, estado = criar
           if (/** @type {any} */ (erro)?.code === 'ENOENT') return null;
           throw erro;
         }
+      }
+      case 'casca_conversa_anexo_gravar': {
+        const nome = String(args.nome || '');
+        const anexo = String(args.anexo || '');
+        const casa = CONVERSA_NOME_RE.exec(nome);
+        if (!casa) {
+          throw Error(`casca_conversa_anexo_gravar: recebido nome ${JSON.stringify(nome)}; esperado (opencode|claude)-<uuid>.json.`);
+        }
+        if (!ANEXO_ADOCAO_RE.test(anexo)) {
+          throw Error(`casca_conversa_anexo_gravar: recebido anexo ${JSON.stringify(anexo)}; esperado <sha256 64 hex>.<ext 1..8 [a-z0-9]>.`);
+        }
+        const bytes = Buffer.from(String(args.base64 ?? ''), 'base64');
+        if (!bytes.length || bytes.length > MAX_ANEXO_ADOCAO_BYTES) {
+          throw Error(`casca_conversa_anexo_gravar: recebido ${bytes.length} bytes em ${JSON.stringify(anexo)}; esperado 1..=${MAX_ANEXO_ADOCAO_BYTES} bytes.`);
+        }
+        const hash = crypto.createHash('sha256').update(bytes).digest('hex');
+        if (anexo.split('.')[0] !== hash) {
+          throw Error(`casca_conversa_anexo_gravar: recebido anexo ${JSON.stringify(anexo)}; esperado ${hash}.<ext> (nome endereçado por conteúdo).`);
+        }
+        const id = nome.slice(0, -'.json'.length);
+        const pasta = path.join(dirCasca, 'conversations', 'attachments', id);
+        fs.mkdirSync(pasta, {recursive: true});
+        const alvo = path.join(pasta, anexo);
+        if (!fs.existsSync(alvo)) fs.writeFileSync(alvo, bytes);
+        return alvo;
       }
       case 'casca_conversa_gravar': {
         const nome = String(args.nome || '');

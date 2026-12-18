@@ -26,6 +26,10 @@ const CLAUDE_ID = '11111111-1111-4111-8111-111111111111';
 const OPENCODE_ID = '22222222-2222-4222-8222-222222222222';
 const EXISTENTE_ID = '44444444-4444-4444-8444-444444444444';
 const UUID_JSON = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const IMAGEM_BYTES = Buffer.from('PNG-SINTETICO-ADOCAO-153', 'utf8');
+const IMAGEM_BASE64 = IMAGEM_BYTES.toString('base64');
+const IMAGEM_SHA = crypto.createHash('sha256').update(IMAGEM_BYTES).digest('hex');
+const IMAGEM_ANEXO = `${IMAGEM_SHA}.png`;
 
 const desk153 = path.resolve(process.argv[2] || '');
 if (!process.argv[2]) {
@@ -88,7 +92,13 @@ escrever(path.join(runtimeFonte, 'conversations'), `claude-${CLAUDE_ID}.json`, {
   schemaVersion: 1, engine: 'claude', id: CLAUDE_ID,
   nativeSessionId: '33333333-3333-4333-8333-333333333333', nativeEstablished: true,
   courseId: ORIGEM, started: RELOGIO, preview: 'Conversa Claude sintética',
-  messages: [{role: 'user', content: [{type: 'text', text: 'oi'}]}, {role: 'assistant', content: [{type: 'text', text: 'olá'}]}],
+  messages: [
+    {role: 'user', content: [
+      {type: 'text', text: 'oi'},
+      {type: 'image', data: IMAGEM_BASE64, mimeType: 'image/png', source: 'recorte sintetico'},
+    ]},
+    {role: 'assistant', content: [{type: 'text', text: 'olá'}]},
+  ],
 });
 escrever(path.join(runtimeFonte, 'conversations'), `opencode-${OPENCODE_ID}.json`, {
   schemaVersion: 1, engine: 'opencode', id: OPENCODE_ID,
@@ -134,7 +144,7 @@ function prepararLados(/** @type {string} */ base, /** @type {{lojas?: Record<st
     escrever(rt153, path.join('conversations', nome), JSON.stringify(descritor));
     escrever(rtPort, path.join('conversations', nome), JSON.stringify(descritor));
   }
-  const config = configInicialNormalizada(opcoes.config || {});
+  const config = opcoes.configBruto || configInicialNormalizada(opcoes.config || {});
   escrever(rt153, 'config.json', JSON.stringify(config, null, 2) + '\n');
   escrever(rtPort, 'config.json', JSON.stringify(config, null, 2) + '\n');
   escrever(rtPort, 'estado.json', JSON.stringify({courseId: '', activeCourseId: '', session: '', courseStates: {}, pdfs: []}));
@@ -158,6 +168,32 @@ function retrato(/** @type {string} */ raiz) {
     }
   };
   andar(raiz);
+  return mapa;
+}
+
+function semAnexos(/** @type {Record<string, string>} */ mapa) {
+  return Object.fromEntries(Object.entries(mapa).filter(([rel]) => !rel.startsWith('conversations/attachments/')));
+}
+
+function anexosDe(/** @type {Record<string, string>} */ mapa) {
+  return Object.fromEntries(Object.entries(mapa).filter(([rel]) => rel.startsWith('conversations/attachments/')));
+}
+
+/** Mapa normalizado dos anexos externalizados: `<engine>-<uuid>/<sha256>.<ext>` → tamanho:sha256. */
+function retratoAnexos(/** @type {string} */ raiz) {
+  /** @type {Record<string, string>} */
+  const mapa = {};
+  const pasta = path.join(raiz, 'conversations', 'attachments');
+  if (!fs.existsSync(pasta)) return mapa;
+  const normalizarId = (/** @type {string} */ nome) => nome.replace(new RegExp(`^(claude|opencode)-${UUID_JSON}$`), '$1-<uuid>');
+  for (const entrada of fs.readdirSync(pasta, {withFileTypes: true}).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (!entrada.isDirectory() || entrada.isSymbolicLink()) continue;
+    const dir = path.join(pasta, entrada.name);
+    for (const arquivo of fs.readdirSync(dir).sort()) {
+      const bytes = fs.readFileSync(path.join(dir, arquivo));
+      mapa[`${normalizarId(entrada.name)}/${arquivo}`] = `${bytes.length}:${crypto.createHash('sha256').update(bytes).digest('hex')}`;
+    }
+  }
   return mapa;
 }
 
@@ -313,7 +349,14 @@ await caso('sucesso', async (base) => {
   const entradaClaude = resultado.record.conversations.find((/** @type {any} */ e) => e.engine === 'claude');
   const arquivoClaude = path.join(resultado.destination, entradaClaude.file);
   const registro = json(arquivoClaude);
-  registro.messages = [{role: 'user', content: 'oi cru'}, {role: 'assistant', content: [{type: 'text', text: 'resposta'}]}];
+  registro.messages = [
+    {role: 'user', content: 'oi cru'},
+    {role: 'user', content: [
+      {type: 'text', text: 'ver imagem'},
+      {type: 'image', data: IMAGEM_BASE64, mimeType: 'image/png', source: 'recorte sintetico'},
+    ]},
+    {role: 'assistant', content: [{type: 'text', text: 'resposta'}]},
+  ];
   fs.writeFileSync(arquivoClaude, JSON.stringify(registro, null, 2) + '\n');
   const {rt153, rtPort} = prepararLados(base, {});
   const r153 = rodar153({rt153, resultado});
@@ -324,6 +367,25 @@ await caso('sucesso', async (base) => {
   compararLojas(rt153, rtPort);
   assert.deepEqual(descritoresNormalizados(rtPort), descritoresNormalizados(rt153), 'descritores de conversa diferentes');
   assert.equal(descritoresNormalizados(rt153).length, 2, 'claude e opencode adotados');
+  const anexos153 = retratoAnexos(rt153);
+  const anexosPort = retratoAnexos(rtPort);
+  assert.deepEqual(anexosPort, anexos153, 'anexos externalizados diferentes (arquivos/paths)');
+  assert.ok(Object.prototype.hasOwnProperty.call(anexos153, `claude-<uuid>/${IMAGEM_ANEXO}`), 'anexo por sha256 + .png no claude adotado');
+  const claudePort = descritoresNormalizados(rtPort).find((/** @type {any} */ d) => d.engine === 'claude');
+  const claude153 = descritoresNormalizados(rt153).find((/** @type {any} */ d) => d.engine === 'claude');
+  const parteImagemPort = claudePort.descritor.messages.flatMap((/** @type {any} */ m) => m.content).find((/** @type {any} */ p) => p.type === 'image');
+  const parteImagem153 = claude153.descritor.messages.flatMap((/** @type {any} */ m) => m.content).find((/** @type {any} */ p) => p.type === 'image');
+  assert.deepEqual(parteImagemPort, {
+    type: 'image', attachment: IMAGEM_ANEXO, mimeType: 'image/png', source: 'recorte sintetico', bytes: IMAGEM_BYTES.length,
+  }, 'a mensagem guarda a referência do anexo, sem data inline');
+  assert.deepEqual(parteImagemPort, parteImagem153, 'referência de anexo igual à 1.5.3');
+  const arquivoClaudePort = fs.readdirSync(path.join(rtPort, 'conversations')).find((nome) => /^claude-.*\.json$/.test(nome));
+  const idClaudePort = String(arquivoClaudePort).slice(0, -'.json'.length);
+  assert.equal(
+    fs.readFileSync(path.join(rtPort, 'conversations', 'attachments', idClaudePort, IMAGEM_ANEXO)).equals(IMAGEM_BYTES),
+    true,
+    'arquivo no caminho conversations/attachments/claude-<uuid>/<sha256>.png com os bytes da imagem',
+  );
   assert.deepEqual(rPort.config, r153.config, 'config.json diferente');
   assert.ok(r153.config.courses.some((/** @type {any} */ c) => c.id === CURSO && c.name === 'Importada' && c.path === resultado.materialsDir));
   assert.deepEqual(normalizarEstadoCurso(rPort.estadoCurso, rtPort), normalizarEstadoCurso(r153.estadoCurso, rt153), 'courseStates[novo] diferente');
@@ -350,6 +412,7 @@ await caso('store-ja-com-outras-materias', async (base) => {
   }
   assert.equal(descritoresNormalizados(rt153).length, 3, 'existente preservada + claude + opencode novas');
   assert.deepEqual(descritoresNormalizados(rtPort), descritoresNormalizados(rt153));
+  assert.deepEqual(retratoAnexos(rtPort), retratoAnexos(rt153), 'anexos do claude adotado iguais');
   return 'outra matéria preservada nas 4 lojas e conversa existente intacta';
 });
 
@@ -459,9 +522,15 @@ await caso('conversa-fora-da-pasta', async (base) => {
   assert.equal(rPort.ok, false, 'porte devia recusar conversa fora');
   assert.equal(r153.texto, 'Sessão importada fora da pasta do pacote: recebido "../fora.json"; esperado um arquivo dentro de conversations/.');
   assert.equal(rPort.texto, r153.texto);
-  assert.deepEqual(retrato(rt153), antes153, '1.5.3 não desfez lojas/conversas criadas antes da entrada inválida');
-  assert.deepEqual(retrato(rtPort), antesPort, 'porte não desfez lojas/conversas criadas antes da entrada inválida');
-  return `mensagem igual e tudo revertido (0 lojas, 0 conversas sobrando)`;
+  const depois153 = retrato(rt153);
+  assert.deepEqual(semAnexos(depois153), antes153, '1.5.3 desfez lojas e descritores criados antes da entrada inválida');
+  const anexosCriados153 = anexosDe(depois153);
+  assert.ok(
+    Object.keys(anexosCriados153).some((rel) => new RegExp(`^conversations/attachments/claude-${UUID_JSON}/${IMAGEM_ANEXO.replace('.', '\\.')}$`).test(rel)),
+    '1.5.3 só apaga os descritores no rollback: os anexos criados ficam órfãos',
+  );
+  assert.deepEqual(retrato(rtPort), antesPort, 'porte desfaz tudo, inclusive os anexos criados (rollback coerente)');
+  return `mensagem igual e tudo revertido no porte (0 lojas, 0 conversas, 0 anexos); 1.5.3 deixa anexo órfão`;
 });
 
 await caso('falha-ao-gravar-config', async (base) => {
@@ -476,10 +545,15 @@ await caso('falha-ao-gravar-config', async (base) => {
   assert.equal(rPort.ok, false, 'porte devia falhar na config');
   assert.equal(r153.texto, ERRO_CONFIG);
   assert.equal(rPort.texto, ERRO_CONFIG);
-  assert.deepEqual(retrato(rt153), antes153, '1.5.3 não devolveu tudo aos bytes de antes');
-  assert.deepEqual(retrato(rtPort), antesPort, 'porte não devolveu tudo aos bytes de antes');
+  const depois153 = retrato(rt153);
+  assert.deepEqual(semAnexos(depois153), antes153, '1.5.3 devolveu lojas, descritores e config aos bytes de antes');
+  assert.ok(
+    Object.keys(anexosDe(depois153)).some((rel) => new RegExp(`^conversations/attachments/claude-${UUID_JSON}/${IMAGEM_ANEXO.replace('.', '\\.')}$`).test(rel)),
+    '1.5.3 deixa os anexos criados antes da falha da config (só remove os descritores)',
+  );
+  assert.deepEqual(retrato(rtPort), antesPort, 'porte devolveu tudo aos bytes de antes, inclusive os anexos');
   assert.ok(montado.fake.controle.chamadas.includes('casca_adocao_desfazer'), 'porte devia chamar o rollback do host');
-  return 'erro igual; bytes de antes preservados nos dois lados (lojas, conversa criada apagada, config, estado)';
+  return 'erro igual; bytes de antes preservados nos dois lados (lojas, conversa criada apagada, config, estado); 1.5.3 deixa anexo órfão, porte limpa';
 });
 
 await caso('id-repetido', async (base) => {
@@ -500,6 +574,41 @@ await caso('id-repetido', async (base) => {
   assert.deepEqual(retrato(rtPort), antesPort);
   assert.equal(montado.fake.controle.chamadas.some((/** @type {string} */ c) => c.startsWith('casca_adocao_')), false, 'nenhuma escrita de adoção antes do id repetido');
   return 'erro igual antes de qualquer leitura/escrita da adoção';
+});
+
+await caso('extras-crus-config', async (base) => {
+  const resultado = importarPacote(base);
+  const existente = path.join(base, 'materia-existente');
+  fs.mkdirSync(existente, {recursive: true});
+  const baseConfig = configInicialNormalizada({});
+  const configBruto = {
+    ...baseConfig,
+    futuroTop: {versao: 7, chaves: ['a', 'b']},
+    courses: [{id: 'materia-existente', name: 'Existente', path: existente, futureCourseExtra: {porId: true}}],
+    desk: {
+      ...baseConfig.desk,
+      futureDeskExtra: 'mantido no desk',
+      panels: [
+        {...baseConfig.desk.panels[0], futurePanelExtra: {indice: 0}},
+        {...baseConfig.desk.panels[1], futurePanelExtra: 1},
+      ],
+    },
+  };
+  const {rt153, rtPort} = prepararLados(base, {configBruto});
+  const r153 = rodar153({rt153, resultado});
+  const montado = await montarPort({base, rtPort, resultado, sufixo: 'prova-extras'});
+  const rPort = await executarPort(montado, {rtPort});
+  assert.equal(r153.ok, true, `1.5.3 falhou: ${r153.texto}`);
+  assert.equal(rPort.ok, true, `porte falhou: ${rPort.texto}`);
+  assert.deepEqual(rPort.config, r153.config, 'config.json com extras crus diferente da 1.5.3');
+  assert.deepEqual(rPort.config.futuroTop, configBruto.futuroTop, 'extra top-level preservado');
+  assert.equal(rPort.config.desk.futureDeskExtra, 'mantido no desk', 'extra de desk preservado');
+  assert.deepEqual(rPort.config.desk.panels[0].futurePanelExtra, {indice: 0}, 'extra de desk.panels[0] preservado');
+  assert.equal(rPort.config.desk.panels[1].futurePanelExtra, 1, 'extra de desk.panels[1] preservado');
+  const existentePort = rPort.config.courses.find((/** @type {any} */ curso) => curso.id === 'materia-existente');
+  assert.deepEqual(existentePort.futureCourseExtra, {porId: true}, 'extra de courses[i] preservado por id');
+  assert.ok(rPort.config.courses.some((/** @type {any} */ curso) => curso.id === CURSO), 'matéria nova continua entrando');
+  return 'topo, desk, desk.panels[i] e courses[i] por id preservados nos dois lados';
 });
 
 /* ---------- resumo e limpeza ---------- */

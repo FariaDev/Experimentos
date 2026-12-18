@@ -6,6 +6,7 @@
    temporária. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -47,7 +48,7 @@ function retrato(dir) {
 }
 
 /** Pacote sintético já importado no destino (formato do resultado do Rust/1.5.3). */
-function montarPacote({base, cursoId = 'materia-nova-1', nomePasta = 'Importada'}) {
+function montarPacote({base, cursoId = 'materia-nova-1', nomePasta = 'Importada', imagem = null}) {
   const destino = path.join(base, 'importados', nomePasta);
   const materialsDir = path.join(destino, 'materiais');
   const learningDir = path.join(destino, 'estudo');
@@ -72,11 +73,18 @@ function montarPacote({base, cursoId = 'materia-nova-1', nomePasta = 'Importada'
     createdAt: RELOGIO, updatedAt: RELOGIO,
   }]);
   const arquivoConversa = 'conversas/claude/claude-' + CONVERSA_CLAUDE_ID + '.json';
+  const conteudoUsuario = [{type: 'text', text: 'oi'}];
+  if (imagem) {
+    conteudoUsuario.push({
+      type: 'image', data: imagem.data, mimeType: imagem.mimeType,
+      ...(imagem.source ? {source: imagem.source} : {}),
+    });
+  }
   escrever(destino, arquivoConversa, {
     schemaVersion: 1, engine: 'claude', id: CONVERSA_CLAUDE_ID,
     nativeSessionId: '33333333-3333-4333-8333-333333333333', nativeEstablished: false,
     courseId: cursoId, started: RELOGIO, preview: 'Conversa importada',
-    messages: [{role: 'user', content: [{type: 'text', text: 'oi'}]}],
+    messages: [{role: 'user', content: conteudoUsuario}],
   });
   const resultado = {
     imported: true, destination: destino, courseId: cursoId, materialsDir, learningDir, storeDir, conversationsDir,
@@ -384,6 +392,95 @@ test('shim real: id repetido em live.courses recusa err.course.importExists ante
     assert.deepEqual(retrato(amb.dirCasca), antes);
     assert.equal(fake.controle.chamadas.some((/** @type {string} */ c) => c.startsWith('casca_adocao_')), false);
     assert.equal(fake.controle.gravacoesConfig, 0);
+  } finally {
+    amb.limpar();
+  }
+});
+
+test('shim real: adoção preserva extras crus do config.json como writeConfigPreservingExtras', async () => {
+  const amb = baseTemporaria('config-extras');
+  const pacote = montarPacote({base: amb.base});
+  try {
+    const existente = path.join(amb.base, 'materia-existente');
+    fs.mkdirSync(existente, {recursive: true});
+    const configBruto = {
+      ...CONFIG_BASE,
+      futuroTop: {versao: 7, chaves: ['a', 'b']},
+      courses: [{id: 'materia-existente', name: 'Existente', path: existente, futureCourseExtra: {porId: true}}],
+      desk: {
+        ...CONFIG_BASE.desk,
+        futureDeskExtra: 'mantido no desk',
+        panels: [
+          {label: 'Painel A', prefer: ['aula.pdf'], toggle: 'notas', futurePanelExtra: {indice: 0}},
+          {label: 'Painel B', prefer: [], toggle: 'livro', futurePanelExtra: 1},
+        ],
+      },
+    };
+    const {desk} = await subir({sufixo: 'config-extras', dirCasca: amb.dirCasca, pacote, configInicial: configBruto, estadoInicial: ESTADO_BASE});
+    await desk.shareImportCourse({file: pacote.arquivo, directory: pacote.pasta});
+    const config = JSON.parse(fs.readFileSync(path.join(amb.dirCasca, 'config.json'), 'utf8'));
+    assert.deepEqual(config.futuroTop, {versao: 7, chaves: ['a', 'b']}, 'extra desconhecido no topo preservado');
+    assert.equal(config.desk.futureDeskExtra, 'mantido no desk', 'extra desconhecido em desk preservado');
+    assert.deepEqual(config.desk.panels[0].futurePanelExtra, {indice: 0}, 'extra desconhecido em desk.panels[0] preservado');
+    assert.equal(config.desk.panels[1].futurePanelExtra, 1, 'extra desconhecido em desk.panels[1] preservado');
+    assert.equal(config.desk.panels[0].label, 'Painel A');
+    assert.equal(config.desk.panels[1].label, 'Painel B');
+    const existenteSalva = config.courses.find((/** @type {any} */ curso) => curso.id === 'materia-existente');
+    assert.deepEqual(existenteSalva?.futureCourseExtra, {porId: true}, 'extra desconhecido de courses[i] preservado por id');
+    assert.equal(existenteSalva?.name, 'Existente');
+    const nova = config.courses.find((/** @type {any} */ curso) => curso.id === 'materia-nova-1');
+    assert.deepEqual(nova, {id: 'materia-nova-1', name: 'Importada', path: pacote.materialsDir});
+    assert.equal(Object.hasOwn(nova, 'futureCourseExtra'), false);
+    const conhecidasTopo = new Set(['vaultPath', 'runtimePath', 'piPath', 'claudePath', 'xournalPath', 'opencodePath', 'courses', 'hiddenCourses', 'desk', 'futuroTop']);
+    assert.deepEqual(Object.keys(config).filter((chave) => !conhecidasTopo.has(chave)), [], 'nenhuma chave top-level além do normalizado e do extra');
+  } finally {
+    amb.limpar();
+  }
+});
+
+test('shim real: adoção externaliza imagem base64 em anexo por conteúdo como a 1.5.3', async () => {
+  const amb = baseTemporaria('imagem-anexo');
+  const bytes = Buffer.from('PNG-SINTETICO-ADOCAO-IMAGEM', 'utf8');
+  const hash = crypto.createHash('sha256').update(bytes).digest('hex');
+  const anexo = `${hash}.png`;
+  const imagem = {data: bytes.toString('base64'), mimeType: 'image/png', source: 'recorte sintetico'};
+  const pacote = montarPacote({base: amb.base, imagem});
+  try {
+    const {desk} = await subir({sufixo: 'imagem-anexo', dirCasca: amb.dirCasca, pacote, configInicial: CONFIG_BASE, estadoInicial: ESTADO_BASE});
+    await desk.shareImportCourse({file: pacote.arquivo, directory: pacote.pasta});
+    const conversas = fs.readdirSync(path.join(amb.dirCasca, 'conversations')).filter((nome) => /^claude-.*\.json$/.test(nome));
+    assert.equal(conversas.length, 1);
+    const nomeDescritor = conversas[0];
+    const idConversa = nomeDescritor.slice(0, -'.json'.length);
+    const descritor = JSON.parse(fs.readFileSync(path.join(amb.dirCasca, 'conversations', nomeDescritor), 'utf8'));
+    const parte = descritor.messages[0].content.find((/** @type {any} */ item) => item.type === 'image');
+    assert.deepEqual(parte, {
+      type: 'image', attachment: anexo, mimeType: 'image/png', source: 'recorte sintetico', bytes: bytes.length,
+    }, 'a mensagem guarda a referência do anexo, sem data inline');
+    assert.equal(Object.hasOwn(parte, 'data'), false);
+    assert.equal(fs.readFileSync(path.join(amb.dirCasca, 'conversations', nomeDescritor), 'utf8').includes(imagem.data), false, 'os bytes base64 não ficam no descritor');
+    const arquivoAnexo = path.join(amb.dirCasca, 'conversations', 'attachments', idConversa, anexo);
+    assert.equal(fs.readFileSync(arquivoAnexo).equals(bytes), true, 'arquivo em conversations/attachments/<conversa>/<sha256>.png');
+  } finally {
+    amb.limpar();
+  }
+});
+
+test('shim real: falha ao gravar a config com imagem desfaz também o anexo criado pela adoção', async () => {
+  const amb = baseTemporaria('imagem-rollback');
+  const bytes = Buffer.from('PNG-SINTETICO-ROLLBACK', 'utf8');
+  const imagem = {data: bytes.toString('base64'), mimeType: 'image/png'};
+  const pacote = montarPacote({base: amb.base, imagem});
+  try {
+    const {desk, fake} = await subir({sufixo: 'imagem-rollback', dirCasca: amb.dirCasca, pacote, configInicial: CONFIG_BASE, estadoInicial: ESTADO_BASE});
+    const antes = retrato(amb.dirCasca);
+    fake.controle.falharConfigGravar = true;
+    await assert.rejects(
+      () => desk.shareImportCourse({file: pacote.arquivo, directory: pacote.pasta}),
+      (erro) => /** @type {any} */ (erro)?.message === 'falha sintética ao gravar a configuração',
+    );
+    assert.ok(fake.controle.chamadas.includes('casca_conversa_anexo_gravar'), 'a adoção externalizou o anexo antes da config');
+    assert.deepEqual(retrato(amb.dirCasca), antes, 'rollback remove descritor e pasta de anexos da conversa criada');
   } finally {
     amb.limpar();
   }
