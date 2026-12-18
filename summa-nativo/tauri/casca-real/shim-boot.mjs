@@ -2652,18 +2652,20 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     nomeOrigem: pedido.nomeOrigem, dirCurso: pedido.dirCurso,
   }),
   resolverCursoSalvar: async () => {
+    await metodosConfig.carregarConfig().catch(() => null);
     const id = String(estadoEmMemoria.activeCourseId || estadoEmMemoria.courseId || '');
     if (!id || id === ID_LIVRE) return null;
-    const lida = /** @type {any} */ (await invoke('casca_config_ler').catch(() => null));
-    const config = /** @type {any} */ (lida?.config ?? null);
-    const curso = (Array.isArray(config?.courses) ? config.courses : []).find((/** @type {any} */ item) => item && item.id === id);
+    /* `free-host.cjs:84`: `courses().find(c=>c.id===courseId())` sobre o
+       `live.courses` mesclado (inclui a matéria descoberta no cofre). */
+    const curso = metodosConfig.cursosAtuais().find((/** @type {any} */ item) => item && item.id === id);
     if (curso) return {id: String(curso.id), nome: String(curso.name || ''), name: String(curso.name || ''), path: String(curso.path || '')};
     return {id, nome: 'Curso B.1', name: 'Curso B.1', path: ''};
   },
   listarCursos: async () => {
-    const lida = /** @type {any} */ (await invoke('casca_config_ler').catch(() => null));
-    const config = /** @type {any} */ (lida?.config ?? null);
-    return (Array.isArray(config?.courses) ? config.courses : [])
+    await metodosConfig.carregarConfig().catch(() => null);
+    /* `free-host.cjs:98`: `courses().find(c=>c.id===payload?.courseId)` sobre
+       o `live.courses` mesclado (a descoberta do cofre aparece aqui). */
+    return metodosConfig.cursosAtuais()
       .filter((/** @type {any} */ curso) => curso && curso.id !== ID_LIVRE)
       .map((/** @type {any} */ curso) => ({
         id: String(curso.id), nome: String(curso.name || ''), name: String(curso.name || ''), path: String(curso.path || ''),
@@ -2785,7 +2787,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     escopoLegadoVar = null;
     await turnoPrincipal.aguardar();
     turnoPrincipal.reiniciarServico?.();
-    metodosConfig.adotarConfigPromovida(alvo.configAtualizada);
+    await metodosConfig.adotarConfigPromovida(alvo.configAtualizada);
     cursoAntesDoLivre = null;
     const idPromovido = String(alvo.cursoId || '');
     const salvo = sanitizarEstadoCurso(alvo.courseState || {});
@@ -4997,16 +4999,18 @@ async function autorizadasBiblioteca() {
   };
   const cursoCorrente = String(cursoAtualB7().id || estadoEmMemoria.courseId || 'curso-b1');
   const nomeAbaLivre = idioma === 'en' ? 'Free' : 'Livre';
-  const cfgBiblioteca = metodosConfig.configGuardadaAtual();
+  /* `session-library-host.cjs:55`: percorre o `live.courses` mesclado — a
+     matéria descoberta no cofre entra na biblioteca com o nome dela. */
+  const cursosBiblioteca = metodosConfig.cursosAtuais();
   /** @type {Map<string, string>} */
   const nomesCursos = new Map();
-  for (const curso of Array.isArray(cfgBiblioteca?.courses) ? cfgBiblioteca.courses : []) {
+  for (const curso of cursosBiblioteca) {
     if (curso?.id) nomesCursos.set(String(curso.id), String(curso.name || curso.id));
   }
   const nomeSintetico = typeof estadoEmMemoria.courseName === 'string' && estadoEmMemoria.courseName
     ? estadoEmMemoria.courseName : 'Estudo (B.1)';
   const idsCursos = new Set([...nomesCursos.keys(), cursoCorrente]);
-  if (!cfgBiblioteca || !Array.isArray(cfgBiblioteca.courses) || !cfgBiblioteca.courses.length) idsCursos.add('curso-b1');
+  if (!cursosBiblioteca.length) idsCursos.add('curso-b1');
   const caminhoAtual = sessoes.caminhoAtualDoCurso(cursoCorrente);
   for (const cursoId of idsCursos) {
     if (cursoId === ID_LIVRE) continue;
@@ -5100,9 +5104,8 @@ const biblioteca = criarBiblioteca({
       return abrirLegado(alvo.session, alvo.courseId, 'abrir conversa de outra matéria');
     }
     const corrente = cursoAtualB7().id;
-    const cfg = metodosConfig.configGuardadaAtual();
     let destino = alvo.courseId;
-    if (destino === 'curso-b1' && cfg && !cfg.courses.some((curso) => curso.id === destino)) {
+    if (destino === 'curso-b1' && !metodosConfig.cursosAtuais().some((/** @type {any} */ curso) => curso.id === destino)) {
       // A loja legada de conversas não guarda a matéria de cada sessão.
       destino = corrente === ID_LIVRE
         ? metodosConfig.cursoAtivoConfig({activeCourseId: cursoAntesDoLivre?.courseId})?.id || destino
@@ -6775,14 +6778,15 @@ function cursoAtivoIdBackup() {
 }
 
 /** A lista de cursos do Backup/Compartilhar no boot (`boot-host.mts:124` +
- *  `main.cjs:88,270`): a config guardada manda; cursos adotados na sessão
- *  entram no fim, sem duplicar id. */
+ *  `main.cjs:88,270`): o `live.courses` fiel (config explícito existente +
+ *  cofre descoberto − ocultas); cursos adotados na sessão entram no fim, sem
+ *  duplicar id. Em `main.cjs:269` o backup recebe `courses:()=>courses` —
+ *  a mesma lista viva mesclada. */
 function cursosBackup() {
-  const config = metodosConfig.configGuardadaAtual();
-  const daConfig = config && Array.isArray(config.courses) ? config.courses : [];
+  const atuais = metodosConfig.cursosAtuais();
   const extras = (Array.isArray(estadoEmMemoria.courses) ? estadoEmMemoria.courses : [])
-    .filter((/** @type {any} */ curso) => !daConfig.some((/** @type {any} */ item) => item?.id === curso?.id));
-  return [...daConfig, ...extras];
+    .filter((/** @type {any} */ curso) => !atuais.some((/** @type {any} */ item) => item?.id === curso?.id));
+  return [...atuais, ...extras];
 }
 
 function backupPreguicoso() {
@@ -6837,9 +6841,9 @@ function backupPreguicoso() {
         await metodosConfig.carregarConfig(true);
         if (cursoSalvo !== null) {
           /* `target` do `afterRestore` fiel (`main.cjs:277-278`): a matéria
-             de `state.courseId` ou a primeira da config, senão a Livre. */
-          const configRestaurada = metodosConfig.configGuardadaAtual();
-          const cursos = Array.isArray(configRestaurada?.courses) ? configRestaurada.courses : [];
+             de `state.courseId` ou a primeira do `live.courses` recém-mesclado
+             por `mergeCourses(config, appendLog)`, senão a Livre. */
+          const cursos = metodosConfig.cursosAtuais();
           const alvo = cursoSalvo === ID_LIVRE
             ? ID_LIVRE
             : (cursos.find((/** @type {any} */ curso) => curso?.id === cursoSalvo)?.id || cursos[0]?.id || ID_LIVRE);
@@ -6868,6 +6872,14 @@ function backupPreguicoso() {
       },
       adotarMaterial: async (resultado) => {
         const curso = resultado.course;
+        /* `main.cjs:280-284` (adopt): a matéria importada entra no config
+           gravado e `courses = mergeCourses(config, appendLog)` a soma ao
+           `live.courses` (config + cofre descoberto − ocultas). O extra em
+           `estadoEmMemoria.courses` segue para o fallback de testes antigos
+           sem config carregada. */
+        if (curso?.id) {
+          await metodosConfig.adotarCursoImportado({id: curso.id, name: curso.name, path: curso.path}).catch(() => null);
+        }
         const lista = Array.isArray(estadoEmMemoria.courses) ? estadoEmMemoria.courses : [];
         if (curso?.id && !lista.some((item) => item?.id === curso.id)) {
           estadoEmMemoria = {...estadoEmMemoria, courses: [...lista, {id: curso.id, name: curso.name, path: curso.path}]};
