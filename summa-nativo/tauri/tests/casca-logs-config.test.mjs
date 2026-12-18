@@ -87,10 +87,12 @@ test('logs 1.5.3 config: erro estruturado do Rust leva o código à linha e mant
   ]);
 });
 
-test('logs 1.5.3 config: salvar com sucesso não grava a linha de falha', async () => {
+test('logs 1.5.3 config: salvar com sucesso grava config/info configurações salvas (boot-ipc-host.mts:149)', async () => {
   const fabrica = montarConfig();
   await fabrica.metodos.saveConfig({vaultPath: '/v', courses: []});
-  assert.deepEqual(fabrica.logs, []);
+  assert.deepEqual(fabrica.logs, [
+    {area: 'config', level: 'info', msg: 'configurações salvas'},
+  ]);
 });
 
 test('logs 1.5.3 config: executável fora do seletor é ignorado e loga config/info', async () => {
@@ -99,13 +101,16 @@ test('logs 1.5.3 config: executável fora do seletor é ignorado e loga config/i
   assert.equal(fabrica.disco.config.opencodePath, '', 'o caminho digitado não entra no config');
   assert.deepEqual(fabrica.logs, [
     {area: 'config', level: 'info', msg: 'opencodePath ignorado: o caminho muda só pelo botão Escolher ou Detectar'},
+    {area: 'config', level: 'info', msg: 'configurações salvas'},
   ]);
 });
 
 test('logs 1.5.3 config: caminho vazio não gera aviso de executável ignorado', async () => {
   const fabrica = montarConfig();
   await fabrica.metodos.saveConfig({vaultPath: '/v', courses: [], opencodePath: '', xournalPath: '', claudePath: ''});
-  assert.deepEqual(fabrica.logs, []);
+  assert.deepEqual(fabrica.logs, [
+    {area: 'config', level: 'info', msg: 'configurações salvas'},
+  ]);
 });
 
 test('logs 1.5.3 config: erro estruturado do Rust não vira [object Object] no diagnóstico da calculadora', async () => {

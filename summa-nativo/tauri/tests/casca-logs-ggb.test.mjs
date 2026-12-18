@@ -223,3 +223,52 @@ test('logs 1.5.3 ggb: construções guardadas com sucesso não gravam a linha de
     cena.restaurar();
   }
 });
+
+
+/** @param {{ponte?: any}} [opcoes] */
+function capturasComPonte(ponte) {
+  /** @type {Array<{area: string, level: string, msg: string, campos?: Record<string, unknown>}>} */
+  const logs = [];
+  const capturas = criarCapturasGgb({
+    registrarReal: () => {},
+    registrarLogFiel: (/** @type {string} */ area, /** @type {string} */ level, /** @type {string} */ msg, /** @type {Record<string, unknown> | undefined} */ campos) => {
+      logs.push(campos === undefined ? {area, level, msg} : {area, level, msg, campos});
+    },
+    alvoSnapshot: () => ({chave: 'curso-b1', salvar: async () => true}),
+    snapshotPersistido: () => '',
+    epocaAtual: () => 1,
+    quadroPronto: () => true,
+    ponteAtual: () => ponte,
+  });
+  return {capturas, logs};
+}
+
+test('logs 1.5.3 ggb: captura descartada por stale grava ggb/debug com reason e seq', async () => {
+  const {capturas, logs} = capturasComPonte({chamar: async () => ({data: 'QUJD', epoch: 2})});
+  assert.deepEqual(await capturas.capturarSnapshot(), {saved: false, reason: 'stale'});
+  assert.deepEqual(logs, [
+    {
+      area: 'ggb', level: 'debug',
+      msg: 'captura 1 descartada: stale',
+      campos: {reason: 'stale', seq: 1},
+    },
+  ]);
+});
+
+test('logs 1.5.3 ggb: captura que lança grava ggb/debug com reason unavailable', async () => {
+  const {capturas, logs} = capturasComPonte({chamar: async () => { throw new Error('ifrâme sumiu'); }});
+  assert.deepEqual(await capturas.capturarSnapshot(), {saved: false, reason: 'unavailable'});
+  assert.deepEqual(logs, [
+    {
+      area: 'ggb', level: 'debug',
+      msg: 'construção não capturada: ifrâme sumiu',
+      campos: {reason: 'unavailable'},
+    },
+  ]);
+});
+
+test('logs 1.5.3 ggb: captura indisponível sem exceção não grava linha fiel', async () => {
+  const {capturas, logs} = capturasComPonte({chamar: async () => ({data: '', epoch: 1})});
+  assert.deepEqual(await capturas.capturarSnapshot(), {saved: false, reason: 'unavailable'});
+  assert.deepEqual(logs, []);
+});

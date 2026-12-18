@@ -51,7 +51,7 @@ import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
 import {criarCicloEstudo} from './estudo-ciclo.mjs';
 import {criarMetodosCartaoAtividades, criarRascunhosPreviaAtividade, montarDocumentoAtividade, normalizarSpecAtividade, sha256HexTexto} from './cartao-atividades-shim.mjs';
-import {criarMetodosPeca, idAtividadeSeguro, mensagemErroPeca} from './peca-shim.mjs';
+import {criarMetodosPeca, erroPecaIdAusente, idAtividadeSeguro, mensagemErroPeca, validarEntradasVerPeca} from './peca-shim.mjs';
 import {criarLeitorPaginasPdf, renderizarPaginaPdf} from './pdfpagina-shim.mjs';
 import {lerPaginaCaderno, descomprimirGzipCaderno} from './caderno-shim.mjs';
 import {criarMedidorDePrevia} from './previsao-shim.mjs';
@@ -103,6 +103,10 @@ import {criarComponentesAtualizador} from './atualizador-componentes-shim.mjs';
 /* B.11 N36: o Alt que alterna a barra do menu fora do macOS (o shim só
    escuta o keydown; quem decide/aplica é o Rust, casca_menu_alternar). */
 import {instalarMenuAlt} from './menu-alt-shim.mjs';
+/* Abertura fiel de conversa Livre promovida (`session-library-host.cjs:62-81`)
+   e de resultado da busca de estudo (`study-host.cjs:30-88`). */
+import {criarAberturaPromovida, criarLeitorAlvoLateral, textoAberturaEstudo} from './abrir-promovida-estudo.mjs';
+import {lerLojaLateral} from './loja-lateral.mjs';
 
 const parametros = new URLSearchParams(location.search);
 /* R5 (idioma virgem): sem idioma salvo, a fiel resolve do locale do sistema
@@ -787,6 +791,17 @@ let sessaoAtualVar = {
 
 /** Geração do escopo de revisão (B14): avança a cada troca de sessão. */
 let geracaoRevisao = 0;
+/** Geração do escopo de atividade (`live.activityGeneration` fiel,
+    `desk/main.cjs:104`; avança no `stopBridge`, `tutor-bridge-host.cjs:110`). */
+let geracaoAtividade = 1;
+
+/** O `activityHost.invalidate()` fiel (`desk/activity-host.cjs:53,215`):
+    limpa escopo/scopeRef; os pontos de parada da ponte ainda avançam a geração
+    (`desk/main.cjs:450` só invalida; `tutor-bridge-host.cjs:109-110,141`). */
+function invalidarEscopoAtividade(avancarGeracao = true) {
+  if (cartaoB7) cartaoB7.invalidarEscopoAtividade?.();
+  if (avancarGeracao) geracaoAtividade += 1;
+}
 
 /* Loja em memória das falas do aluno (B16): o prompt principal guarda cada
    turno aceito (apoio-shim) e o host de revisão lê daqui, sem rede — o
@@ -1228,7 +1243,10 @@ const passividadeLateral = criarPassividade({
       avisoDesligado: estadoEmMemoria.passivityNotice === false || estadoEmMemoria.desk?.passivityNotice === false,
       contextoDesligado: configCasca?.desk?.studyContext === false,
       titulo: estudo.title, xopp: estudo.xopp,
-      cursoId: 'curso-b1', sessao: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
+      /* Fiel `createPassivityFacts` (`passivity-host.cjs:20-21`): a matéria é a
+         corrente viva (`live.courseId`), e na Livre não há fato nenhum. */
+      cursoId: cursoAtualB7().id === ID_LIVRE ? '' : cursoAtualB7().id,
+      sessao: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
       dispensacoes: estadoEmMemoria.passivityDismissals,
     };
   },
@@ -1313,17 +1331,26 @@ lateral = criarLateral({
   invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado,
   dirCasca: () => String(configCasca?.dir || ''),
   agora: () => relogioProvaMs ?? Date.now(),
+  /* Fiel `sidechat-host.cjs:89`: o lateral lê a matéria corrente viva
+     (`live.courseId`), na Livre inclusive — `cursoAtualB7().id` é a mesma
+     fonte viva dos vizinhos (cursoDoPrompt, estudo). O ramo legado segue
+     com o escopo congelado do leitor legado. */
   sessaoPrincipal: () => (escopoLegadoVar
     ? {id: escopoLegadoVar.token, path: escopoLegadoVar.token, courseId: escopoLegadoVar.courseId}
     : {id: String(sessaoAtualVar.nativeSessionId || sessaoAtualVar.id),
-      path: String(sessaoAtualVar.path || DESCRITOR_TUTOR), courseId: 'curso-b1'}),
+      path: String(sessaoAtualVar.path || DESCRITOR_TUTOR), courseId: String(cursoAtualB7().id || '')}),
   lerLateralLegado: () => (leitorLegado
     ? leitorLegado.listarLateral()
     : Promise.resolve({mapping: {}, descriptors: {}})),
   historicoPrincipal: historicoDoDescritorPrincipal,
   estudoAtual: estudoDoDom,
   estudoDesligado: () => configCasca?.desk?.studyContext === false,
-  nomeCurso: () => String(estadoEmMemoria.courseName || 'Estudo (B.1)'),
+  /* Fiel `sidechatSnapshot` (`sidechat-host.cjs:56`): vazio na Livre; fora
+     dela, o nome da matéria corrente (ou o id, se não houver nome). */
+  nomeCurso: () => {
+    const curso = cursoAtualB7();
+    return curso.id === ID_LIVRE ? '' : String(curso.name || curso.id || '');
+  },
   /* A fiel valida as refs contra a biblioteca aberta (os PDFs que a mesa
      tem abertos); no porte essa lista é o `pdfs` do estado que o renderer
      mantém, mais os livros e o PDF de configuração da prova — e, desde o
@@ -1697,7 +1724,9 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
    virada publica a disponibilidade de captura como a fiel fazia. */
 const identidadeAmbitusTransporte = {token: '', porta: 0};
 const ponteAmbitus = criarPonteAmbitus({
-  log: (linha) => registrarReal('ambitus', linha),
+  /* main.cjs:231: a ponte Ambitus grava em `ambitus` no log fiel; o
+     diagnóstico `registrarReal` segue só com SUMMA_NATIVO_DEBUG=1. */
+  log: (linha) => { registrarReal('ambitus', linha); registrarLogFiel('ambitus', 'info', linha); },
   identidade: identidadeAmbitusTransporte,
   lerInkReading: () => estadoEmMemoria.inkReading === true,
   gravarInkReading: async (ligado) => { await aplicarPatchEstado({inkReading: ligado}); },
@@ -3585,6 +3614,42 @@ function obterEstudoB7() {
       }
       return dataUrl;
     },
+    /* Livre-promovida-estudo: o handler `study-search-open` fiel
+       (`study-host.cjs:30-88`) sobre a fiação do host. As funções trocam de
+       matéria/abrem sessão pelas versões internas da navegação
+       (`abrirCursoDentroDeNavegacao`/`abrirSessaoDentroDeNavegacao`, sem
+       reentrar na guarda `comNavegacao`). */
+    idiomaUi: idiomaUiNavegacao,
+    cadernoOculto: () => metodosConfig.configGuardadaAtual()?.desk?.notebookTab === false,
+    afirmarRepouso: afirmarRepousoTutor,
+    dirCasca: () => configCasca?.dir || '',
+    /* Chats laterais da loja fiel (`sidechats/sc-*.json`) para o corpus da
+       busca (o `sidechatCandidates` fiel, `search-sources.cjs:239-259`). */
+    lerLaterais: async () => {
+      const loja = await lerLojaLateral(invoke, {dirCasca: configCasca?.dir || ''});
+      return Object.values(loja.descriptors);
+    },
+    abrirDestino: {
+      idLivre: ID_LIVRE,
+      idioma: idiomaUiNavegacao,
+      cursos: cursosConhecidosNavegacao,
+      cursoAtualId: () => String(cursoAtualB7().id || ''),
+      estadoCursoSalvo: (/** @type {string} */ id) => estadoEmMemoria.courseStates?.[id],
+      pdfsAtuais: () => estadoEmMemoria.pdfs,
+      bibliotecaDoCurso: (/** @type {string} */ pasta) => metodosConfig.bibliotecaCursoConfig(pasta),
+      arquivoExiste: async (/** @type {string} */ caminho) => (await statExecutor12(caminho)) !== null,
+      registroLivrePorToken: (/** @type {unknown} */ token) => livreSessoes.registrarPorToken(token),
+      buscarRegistroLivre: (/** @type {unknown} */ id) => livreSessoes.buscar(id),
+      registrosLivres: () => livreSessoes.listar(),
+      conversasAutorizadas: () => autorizadasBiblioteca(),
+      sessoesDoCurso: (/** @type {string} */ id) => sessoes.listaDoCurso(id),
+      trocarCurso: (/** @type {string} */ id) => (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(id),
+      abrirSessao: (/** @type {string} */ arquivo) => (abrirSessaoDentroDeNavegacao || deskReal.openSession)(arquivo),
+      /* O `readSidechatTarget` fiel (`study-host.cjs:8-18`). */
+      lerAlvoLateral: criarLeitorAlvoLateral((/** @type {string} */ nome) => invoke('casca_lateral_ler', {nome}), idiomaUiNavegacao),
+      /* O `sidechatManager.read` fiel (`study-host.cjs:87`). */
+      lerLateral: (/** @type {any} */ carga) => lateral.metodos.sidechatRead(carga),
+    },
   });
   estudoB7.registrar(registrarReal, registrarChamada, stubNomeado);
   return estudoB7;
@@ -4008,29 +4073,27 @@ async function executarPedidoMesa(pedido) {
     };
   }
   if (pedido.kind === 'piece-inspect') {
-    /* `ver_peca` fiel: por id publicado (a peça da loja) ou inline; o roteiro
-       roda duas vezes e devolve passos/avisos/quadros do kit. Sem captura:
-       o executor não tem janela oculta para a folha (limite no RESULTADO). */
+    /* `viewPiece` fiel (`desk/activity-host.cjs:198-214`): `pickPieceViewPayload`
+       valida o pedido; por id lê a peça publicada na loja da conversa
+       (`store.list`/`store.read`) e peça ausente/incompleta é `MISSING` com
+       `invalidValue`; entradas desconhecidas recusam com `BAD_INPUT` contra as
+       declaradas pela peça antes de rodar o roteiro. Sem captura: o executor
+       não tem janela oculta para a folha (limite no RESULTADO). */
     const peca = obterPeca12();
     const montado = peca.montarPayloadVerPeca(plano);
     let definicao = montado.spec?.peca;
     if (!definicao) {
-      /* `ver_peca` por id lê a última versão publicada da loja. */
-      const {items} = await cartao.metodos.activityList();
-      const versoes = (items || []).filter((item) => item.id === montado.pecaId);
-      const ultima = versoes.reduce((maior, item) => (Number(item.version) > Number(maior?.version || 0) ? item : maior), null);
-      if (!ultima) {
-        throw new Error(`Atividade: pecaId recebeu ${JSON.stringify(montado.pecaId)}; esperado id de peça publicada.`);
-      }
       const escopoLeitura = await cartao.capturarEscopoAtividade();
-      const lido = await cartao.metodos.activityRead({id: ultima.id, version: ultima.version, scopeRef: escopoLeitura.scopeRef});
+      const itens = await cartao.lojaAtividades.listar(escopoLeitura.conversationId);
+      const achado = itens.find((/** @type {any} */ item) => item.id === montado.pecaId);
+      if (!achado) throw erroPecaIdAusente(montado.pecaId);
+      const lido = await cartao.lojaAtividades.ler(escopoLeitura.conversationId, achado.id, achado.version);
       definicao = lido?.spec?.peca;
-      if (!definicao) {
-        throw new Error(`Atividade: pecaId recebeu ${JSON.stringify(montado.pecaId)}; esperado id de peça publicada.`);
-      }
+      if (!definicao) throw erroPecaIdAusente(montado.pecaId);
     }
+    validarEntradasVerPeca({peca: definicao}, montado.entradas);
     const inspecao = await inspecionarPecaExecutor12(definicao, montado.entradas);
-    return {viewed: true, ...inspecao};
+    return {viewed: true, ...inspecao, ...(montado.pecaId ? {pecaId: montado.pecaId} : {})};
   }
   if (pedido.kind === 'figure-inspect') {
     /* B.11 fatia 11 (#8): a figura sai pelo markup do chat fiel — a cerca
@@ -4616,6 +4679,7 @@ function obterCartaoB7() {
        fiéis: boot-host.mts:261 e desk-guards-host.cjs:42-44). */
     emNavegacao: () => livreSessoes.navegacaoAtiva(),
     emEncerramento: () => fechamentoEmCurso,
+    geracaoAtividade: () => geracaoAtividade,
     mutacaoAtiva: () => livreSessoes.mutacaoAtiva(),
     esperarMutacao: () => livreSessoes.esperarMutacao(),
     comMutacao: (/** @type {string} */ rotulo, /** @type {any} */ fn) => livreSessoes.comMutacao(rotulo, fn),
@@ -4791,6 +4855,8 @@ async function verificarAtualizacaoCasca() {
 async function descarregarEFechar() {
   if (fechamentoEmCurso) return;
   fechamentoEmCurso = true;
+  /* `before-quit` fiel (`desk/main.cjs:450`): `activityHost.invalidate()`. */
+  invalidarEscopoAtividade(false);
   registrarReal('casca-save-flush', `ouvintes=${ouvintesSaveFlush.length}`);
   /* Fiel `before-quit` (`desk/main.cjs:445-451`): o `freeze` entra antes do
      fechamento; a gravação dele corre junto com o flush, dentro do mesmo
@@ -5128,6 +5194,9 @@ const deskReal = {
         if (recuperados > 0) registrarReal('livre.recuperarPromocoes', `${recuperados} diário(s)`);
       } catch (erroRecuperacao) {
         registrarChamada('livre.recuperarPromocoes', `falha ao recuperar diários: ${erroRecuperacao}`);
+        /* boot-host.mts:102 → free-boot-recovery.cjs:42: falha da varredura vai ao log fiel. */
+        const mensagemRecuperacao = erroRecuperacao instanceof Error ? erroRecuperacao.message : String(erroRecuperacao);
+        registrarLogFiel('free', 'info', `recuperação de promoções falhou: ${mensagemRecuperacao}`);
       }
       await metodosConfig.carregarConfig();
       if (configCasca?.livre === true || estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE || metodosConfig.configSemMaterias()) {
@@ -5639,6 +5708,9 @@ const deskReal = {
     tutorReal: () => configCasca?.tutorReal === true,
     registrarInvalidadorConnect: (/** @type {() => void} */ fn) => { invalidarConnectTutor = fn; },
     limparEscopoLegado: () => { escopoLegadoVar = null; },
+    /* `stopBridge` fiel derruba connect e escopo de atividade juntos
+       (`tutor-bridge-host.cjs:104-110`): um ponto só, sem duas listas. */
+    aoPararPonte: () => invalidarEscopoAtividade(true),
     modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
     ponteTutorSubida: () => ponteTutorSubida,
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
@@ -5706,6 +5778,11 @@ const deskReal = {
       const resposta = await invoke('casca_chat_pdf_autorizar', {
         dirCasca: configCasca?.dir || '', sessao: sessaoB7(), pdfs,
       });
+      /* boot-host.mts:367 → chat-pdf-host.cjs:154: cada PDF pulado no envio vai
+         ao log fiel em `chat-pdf`, com o motivo já redigido pelo Rust. */
+      for (const ignorado of resposta?.ignorados || []) {
+        registrarLogFiel('chat-pdf', 'info', String(ignorado));
+      }
       registrarReal('chatPdfAutorizar', `${resposta?.pdfs?.length || 0} pdf(s), ${resposta?.ignorados?.length || 0} ignorado(s)`);
       return resposta;
     },
@@ -5920,6 +5997,40 @@ for (const nomeSessao of ['newSession', 'openSession']) {
    embrulhos acima. O `newSession` do apoio fica guardado para alocar o
    caminho nativo das conversas livres na loja do tutor fake. */
 novoCaminhoTutorApoio = deskReal.newSession;
+
+/** Idioma da UI para os textos do catálogo fiel. @returns {string} */
+function idiomaUiNavegacao() {
+  return String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
+}
+
+/* O `assertIdle` fiel (`tutor-bridge-host.cjs:95-99`): turno aberto no tutor
+   principal recusa a navegação com o texto do catálogo. A vaga do connect e
+   o escopo legado só são zerados depois, no ponto em que a fiel chama
+   `stopBridge`. */
+async function afirmarRepousoTutor(/** @type {string} */ texto) {
+  const ocupado = estadoEnviosTutor.emCurso > 0
+    || tradutorTutor.ocupado()
+    || (typeof tradutorTutor.compactando === 'function' && tradutorTutor.compactando() === true);
+  if (ocupado) throw Error(texto);
+}
+
+/* O `live.courses` fiel para a checagem de matéria configurada: as matérias
+   da config mais a sintética que o `switch-course` do porte aceita. */
+async function cursosConhecidosNavegacao() {
+  const dados = await metodosConfig.construirDadosIniciais().catch(() => null);
+  const cursos = (Array.isArray(dados?.courses) ? dados.courses : []).filter((/** @type {any} */ curso) => curso?.id && curso.kind !== 'free');
+  if (!cursos.some((/** @type {any} */ curso) => curso.id === 'curso-b1')) cursos.push({id: 'curso-b1', name: 'Estudo (B.1)', path: ''});
+  return cursos.map((/** @type {any} */ curso) => ({id: String(curso.id), name: String(curso.name || curso.id), path: String(curso.path || '')}));
+}
+
+/* Fiel `session-library-host.cjs:69-75`: abrir conversa Livre promovida leva à
+   matéria de destino (validações antes de qualquer troca). */
+const abrirPromovidaLivre = criarAberturaPromovida({
+  cursos: cursosConhecidosNavegacao,
+  afirmarRepouso: afirmarRepousoTutor,
+  trocarCurso: (/** @type {string} */ id) => trocarCursoLivre(id),
+  idioma: idiomaUiNavegacao,
+});
 {
   const newSessionAntes19 = deskReal.newSession;
   const openSessionAntes19 = deskReal.openSession;
@@ -5956,15 +6067,21 @@ novoCaminhoTutorApoio = deskReal.newSession;
     const registroToken = livreSessoes.registrarPorToken(arquivo);
     if (!registroToken) throw new Error('Conversa não encontrada.');
     if (registroToken.promotion?.status === 'promoted') {
-      throw new Error('Esta sessão livre virou uma matéria que não está neste porte.');
+      /* Fiel `session-library-host.cjs:67-75`: conversa promovida não continua
+         em dois escopos — abrir leva à matéria de destino; a matéria ausente é
+         `err.session.promotedMissing` antes de qualquer troca. */
+      return abrirPromovidaLivre(registroToken);
     }
     const atual19 = livreSessoes.ativo();
     /* Com escopo legado aberto sobre a Livre, o atalho não pode devolver a
        carga sem limpar o escopo: a legada ocupa o histórico vivo, como na
-       fiel (`session-library-host.cjs:77`), e reabrir a Livre segue o caminho
+       fiel (`session-library-host.cjs:76`), e reabrir a Livre segue o caminho
        completo (persist, stopBridge, hydrateFreeRecord). */
     if (!escopoLegadoVar && atual19 && registroToken.id === atual19.id && registroToken.nativePath) return dadosMesaCorrente();
-    /* Fiel `open-session` Livre (`session-library-host.cjs:64-80`): registro
+    /* Fiel `session-library-host.cjs:77`: `assertIdle(err.idle.switchSession)`
+       depois do atalho e antes de trocar a sessão Livre. */
+    await afirmarRepousoTutor(textoAberturaEstudo(idiomaUiNavegacao(), 'err.idle.switchSession'));
+    /* Fiel `open-session` Livre (`session-library-host.cjs:78-80`): registro
        existe e não está promovido (validações acima); zera a vaga antes de
        trocar a sessão Livre. */
     invalidarConnectTutor?.();
@@ -6181,6 +6298,9 @@ async function garantirSessaoLegadaNoServidor(caminho, ses, registro) {
     );
     return String(atualizado?.nativeSessionId || ses || '');
   } catch (erro) {
+    /* Conversa removida durante o MCP: a admissão foi cancelada antes do
+       POST/gravação; não cai na carga de retomada sobre o descritor sumido. */
+    if (/** @type {any} */ (erro)?.cancelled === true) throw erro;
     registrarChamada('retomadaLegada', `${ses || 'sem ses_'} não garantido no servidor: ${erro}`);
     return '';
   }
