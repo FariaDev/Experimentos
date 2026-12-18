@@ -163,6 +163,13 @@ o ciclo de registro/limpeza/stop; `lib.rs` só ganhou `mod`, a medição da ânc
   Windows o achado real de CI não era timeout: era `OpenProcess` sozinho considerar vivo handle
   de processo terminado; a correção `d0fd9aa5` aplica o health check do libuv e o run final
   passou nos 3 SOs.
+- **Ressalva de execução (processo):** durante a depuração do primeiro vermelho, uma vez, no
+  shell, rodei `pkill -f "fake-opencode.mjs serve --hostname 127.0.0.1 --port 0"` para o fake que
+  um teste manual meu tinha deixado. O padrão não casa o `opencode serve` real do usuário (o real
+  não tem `fake-opencode.mjs` na linha), mas poderia casar fake de teste de outro worktree; não
+  usei `pkill` em código nem em teste, e a regra de ouro dos testes é matar somente pid/processo
+  criado pelo próprio teste e conferido por identidade/linha de comando (guarda `GuardaOrfao`).
+  Fica registrado como falha de execução pontual minha, não repetida.
 - O `cargo test --lib --offline` local rodou com
   `CARGO_TARGET_DIR=/Volumes/Hd 1tb/summa-slices/orq5/target-agentes` via `comum/pesado.sh`, como
   pedido (o disco interno não foi usado); a suíte completa de CI (`--locked --release` nos 3 SOs)
