@@ -260,8 +260,19 @@ pub fn casca_livre_diarios_listar(dir_casca: String) -> Result<Value, String> {
     let mut diarios = Vec::new();
     for token in tokens {
         let dir = raiz.join(&token);
-        let journal = ler_journal(&dir, comando)?;
-        diarios.push(serde_json::json!({"token": token, "journal": journal}));
+        match ler_journal(&dir, comando) {
+            Ok(journal) => diarios.push(serde_json::json!({"token": token, "journal": journal})),
+            Err(erro) => {
+                /* free-promotion.cjs:311: diário inválido fica preservado e vai ao log fiel. */
+                crate::desklog::anexar_entrada(
+                    &dir_casca,
+                    "free",
+                    "info",
+                    &format!("diário {token} inválido; preservado"),
+                );
+                return Err(erro);
+            }
+        }
     }
     Ok(Value::Array(diarios))
 }
@@ -338,6 +349,48 @@ mod testes {
         )
         .unwrap_err();
         assert!(erro.contains("fase"), "{erro}");
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[test]
+    fn diario_invalido_preservado_grava_linha_fiel_e_recusa_lista() {
+        let casca = dir_temporario("invalido-log");
+        if let Ok(mut tamanho) = crate::desklog::TAMANHO_LOG.lock() {
+            *tamanho = u64::MAX;
+        }
+        let token = "0123456789abcdef0123456789abcdef";
+        let dir_diario = casca.join(PASTA_DIARIO).join(token);
+        std::fs::create_dir_all(&dir_diario).unwrap();
+        let journal = dir_diario.join("journal.json");
+        std::fs::write(&journal, "{quebrado").unwrap();
+        let erro = casca_livre_diarios_listar(casca.to_string_lossy().into_owned()).unwrap_err();
+        assert!(erro.contains("inválido"), "{erro}");
+        let log = std::fs::read_to_string(casca.join("desk.log")).expect("desk.log do diário inválido");
+        let linha: Value = serde_json::from_str(log.lines().next().expect("linha do log")).unwrap();
+        assert_eq!(linha["area"], "free");
+        assert_eq!(linha["level"], "info");
+        assert_eq!(linha["msg"], format!("diário {token} inválido; preservado"));
+        assert!(journal.is_file(), "o diário inválido fica preservado");
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[test]
+    fn listar_diario_valido_nao_grava_linha_de_invalido() {
+        let casca = dir_temporario("valido-sem-log");
+        if let Ok(mut tamanho) = crate::desklog::TAMANHO_LOG.lock() {
+            *tamanho = u64::MAX;
+        }
+        let token = "abcdef0123456789abcdef0123456789";
+        let dir_diario = casca.join(PASTA_DIARIO).join(token);
+        std::fs::create_dir_all(&dir_diario).unwrap();
+        std::fs::write(
+            dir_diario.join("journal.json"),
+            serde_json::json!({"arquivos": [{"rotulo": "config", "caminho": "/sintetico/config.json"}]}).to_string(),
+        )
+        .unwrap();
+        let lista = casca_livre_diarios_listar(casca.to_string_lossy().into_owned()).unwrap();
+        assert_eq!(lista.as_array().unwrap().len(), 1);
+        assert!(!casca.join("desk.log").exists(), "diário válido não grava a linha de inválido");
         std::fs::remove_dir_all(&casca).ok();
     }
 

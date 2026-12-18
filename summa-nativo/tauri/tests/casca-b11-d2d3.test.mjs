@@ -587,3 +587,57 @@ test('logs 1.5.3 boot: recuperação em committing concluída com sucesso não g
   assert.equal(await cena.materiais.recuperarPromocoes(), 1);
   assert.deepEqual(cena.disco.logs, []);
 });
+
+test('logs 1.5.3 boot: conclusão de diário recusada pelo store grava free/info (free-promotion.cjs:334)', async () => {
+  const token = 'f'.repeat(32);
+  const cena = montarD2D3({
+    sobrescreverDeps: {
+      commitPromocao: async () => { throw new Error('store recusou'); },
+    },
+  });
+  await cena.materiais.salvarMaterial({title: 'Aula', markdown: MD_AULA});
+  const plano = await cena.deps.prepararPromocao({
+    parentDir: '/pai-escolhido', nomePastaBase: 'Física Nova', token,
+    materiais: cena.sessoes.ativo().materials.map((m) => ({name: m.name, path: m.path, bytes: m.bytes, sha256: m.sha256})),
+  });
+  await cena.deps.abrirDiario({
+    token,
+    arquivos: [{rotulo: 'config', caminho: '/casca-d2d3/config.json'}, {rotulo: 'desk', caminho: '/casca-d2d3/estado.json'}],
+    registro: {
+      courseId: 'curso-novo-1', courseName: 'Física Nova', courseState: {},
+      plano, sessaoId: 's1', nativePath: 'tutor/ses_local_s1',
+    },
+  });
+  await cena.deps.marcarDiario(token, 'committing');
+  await assert.rejects(cena.materiais.recuperarPromocoes(), /store recusou/);
+  assert.deepEqual(cena.disco.logs, [
+    {area: 'free', level: 'info', msg: `conclusão do diário ${token} recusada pelo store: store recusou`},
+  ]);
+});
+
+test('logs 1.5.3 boot: falha na recuperação do diário grava free/info (free-promotion.cjs:348)', async () => {
+  const token = '1'.repeat(32);
+  const cena = montarD2D3({
+    sobrescreverDeps: {
+      lerDesk: () => { throw new Error('desk travado'); },
+    },
+  });
+  await cena.materiais.salvarMaterial({title: 'Aula', markdown: MD_AULA});
+  const plano = await cena.deps.prepararPromocao({
+    parentDir: '/pai-escolhido', nomePastaBase: 'Física Nova', token,
+    materiais: cena.sessoes.ativo().materials.map((m) => ({name: m.name, path: m.path, bytes: m.bytes, sha256: m.sha256})),
+  });
+  await cena.deps.abrirDiario({
+    token,
+    arquivos: [{rotulo: 'config', caminho: '/casca-d2d3/config.json'}, {rotulo: 'desk', caminho: '/casca-d2d3/estado.json'}],
+    registro: {
+      courseId: 'curso-novo-1', courseName: 'Física Nova', courseState: {},
+      plano, sessaoId: 's1', nativePath: 'tutor/ses_local_s1',
+    },
+  });
+  await cena.deps.marcarDiario(token, 'committing');
+  await assert.rejects(cena.materiais.recuperarPromocoes(), /desk travado/);
+  assert.deepEqual(cena.disco.logs, [
+    {area: 'free', level: 'info', msg: `recuperação do diário ${token} falhou: desk travado`},
+  ]);
+});
