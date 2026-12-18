@@ -16,11 +16,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
+import {parseMessage} from '../casca-real/src/i18n.mjs';
 import {criarAberturaResultadoBusca, criarLeitorAlvoLateral} from '../casca-real/abrir-promovida-estudo.mjs';
 
 const ID_LIVRE = 'mesa-free';
 const CURSO_A = 'curso-a';
 const CURSO_B = 'curso-b1';
+const CURSO_C = 'curso-c';
 const T = 1700000000000;
 const MODELOS = [
   {id: 'deepseek-v4.1-flash-free', providerID: 'opencode', name: 'DeepSeek', capabilities: {input: ['text']}, variants: [{id: 'low'}, {id: 'high'}], cost: [{input: 0, output: 0}], limit: {context: 200000}},
@@ -215,6 +217,7 @@ async function subirCasca({sufixo, estadoInicial, config, estudio = new Map(), c
       if (comando === 'casca_atividade_doc_gravar') return null;
       if (comando === 'casca_lateral_listar') return [...laterais.keys()].sort();
       if (comando === 'casca_lateral_ler') return descritorLateralDe(String(args.nome || ''));
+      if (comando === 'casca_lateral_gravar') { laterais.set(String(args.nome || ''), String(args.texto || '')); return null; }
       if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
       if (comando === 'casca_tutor_sse_abrir') return null;
       if (comando === 'casca_tutor_parar') return null;
@@ -380,21 +383,23 @@ test('review com PDF fora da biblioteca marca destination.unavailable sem erro e
   assert.equal(aberto.data.courseId, CURSO_B);
 });
 
-test('sidechat de outra matéria troca de matéria, abre a conversa principal e devolve o sidechat', async () => {
+test('sidechat de outra matéria (real, ≠ curso-b1) troca de matéria, abre a conversa principal e devolve o sidechat', async () => {
+  const SESSAO_C = `/sintetico/conversations/opencode-55555555-5555-4555-8555-555555555555.json`;
   const conversas = new Map([
     [`opencode-${UUID_A}.json`, conversaNativa(UUID_A, CURSO_A)],
-    [`opencode-${UUID_B}.json`, conversaNativa(UUID_B, CURSO_B)],
-    [`opencode-${UUID_SC}.json`, conversaNativa(UUID_SC, CURSO_B, [
+    [`opencode-55555555-5555-4555-8555-555555555555.json`, conversaNativa('55555555-5555-4555-8555-555555555555', CURSO_C)],
+    [`opencode-${UUID_SC}.json`, conversaNativa(UUID_SC, CURSO_A, [
       {role: 'user', content: [{type: 'text', text: '[Contexto do chat lateral]\nresumo do principal\n[Fim do contexto do chat lateral]\n\nPergunta sobre telescópios orbitais'}]},
       {role: 'assistant', content: [{type: 'text', text: 'Resposta sobre telescópios orbitais'}]},
     ])],
   ]);
-  const laterais = new Map([[SIDECHAT_ARQUIVO, descritorLateral({courseId: CURSO_B, mainSession: SESSAO_B, claude: SIDECHAT_NATIVO})]]);
+  const laterais = new Map([[SIDECHAT_ARQUIVO, descritorLateral({courseId: CURSO_A, mainSession: SESSAO_A, claude: SIDECHAT_NATIVO})]]);
   const casca = await subirCasca({
-    sufixo: 'sidechat', estadoInicial: estadoDeCurso({courseId: CURSO_A, session: SESSAO_A, courseStates: {
-      [CURSO_A]: estadoCursoComSessao(CURSO_A, SESSAO_A), [CURSO_B]: estadoCursoComSessao(CURSO_B, SESSAO_B),
+    sufixo: 'sidechat', estadoInicial: estadoDeCurso({courseId: CURSO_C, session: SESSAO_C, courseStates: {
+      [CURSO_A]: estadoCursoComSessao(CURSO_A, SESSAO_A), [CURSO_C]: estadoCursoComSessao(CURSO_C, SESSAO_C),
     }}),
-    config: CONFIG_DUAS, conversas, laterais, tutorFake: true,
+    config: {courses: [{id: CURSO_A, name: 'Matéria A', path: '/sintetico/a'}, {id: CURSO_C, name: 'Matéria C', path: '/sintetico/c'}]},
+    conversas, laterais, tutorFake: true,
   });
   await casca.desk.init();
   const busca = await casca.desk.studySearch({query: 'telescópios orbitais'});
@@ -403,10 +408,106 @@ test('sidechat de outra matéria troca de matéria, abre a conversa principal e 
   assert.ok(!busca.hits.some((/** @type {any} */ h) => /resumo do principal/.test(h.snippet)), 'o envelope de contexto não entra no índice');
   const aberto = await comPrazo(casca.desk.studySearchOpen({id: hit.id}), 3000, 'abrir sidechat');
   assert.equal(aberto.destination.kind, 'sidechat');
-  assert.equal(aberto.data.courseId, CURSO_B, 'foi para a matéria do chat lateral');
-  assert.equal(aberto.data.session, SESSAO_B, 'abriu a conversa principal do chat lateral');
+  assert.equal(aberto.data.courseId, CURSO_A, 'foi para a matéria do chat lateral');
+  assert.equal(aberto.data.session, SESSAO_A, 'abriu a conversa principal do chat lateral');
   assert.equal(aberto.sidechat?.id, SIDECHAT_ID, 'devolveu o sidechat lido');
   assert.equal(aberto.sidechat?.engine, 'opencode');
+});
+
+/* ---- Correção 1: o curso do chat lateral é a matéria corrente viva ---- */
+
+test('lateral aberto em matéria real grava o courseId dessa matéria no descritor', async () => {
+  const conversas = new Map([[`opencode-${UUID_A}.json`, conversaNativa(UUID_A, CURSO_A)]]);
+  const laterais = new Map();
+  const casca = await subirCasca({
+    sufixo: 'lateral-grava', estadoInicial: estadoDeCurso({courseId: CURSO_A, session: SESSAO_A, courseStates: {
+      [CURSO_A]: estadoCursoComSessao(CURSO_A, SESSAO_A),
+    }}),
+    config: CONFIG_DUAS, conversas, laterais, tutorFake: true,
+  });
+  await casca.desk.init();
+  const aberto = await comPrazo(casca.desk.sidechatOpen({refs: []}), 2500, 'sidechatOpen em matéria real');
+  assert.ok(aberto?.id, 'abriu o lateral');
+  const descritor = JSON.parse(String(laterais.get(`${aberto.id}.json`) || '{}'));
+  assert.equal(descritor.courseId, CURSO_A, 'descritor lateral grava a matéria real, não curso-b1');
+  const nativo = JSON.parse(conversas.get(`opencode-${UUID_B}.json`) || 'null')
+    || JSON.parse([...conversas.entries()].find(([nome]) => nome !== `opencode-${UUID_A}.json`)?.[1] || '{}');
+  assert.equal(nativo.courseId, CURSO_A, 'a conversa nativa do lateral nasce com a matéria real');
+  assert.match(String(descritor.context?.digest || ''), /Matéria A/, 'o bloco de estudo do lateral cita o nome da matéria corrente');
+});
+
+test('descritor da 1.5.3 com matéria real e mesma conversa é lido sem erro', async () => {
+  const conversas = new Map([
+    [`opencode-${UUID_A}.json`, conversaNativa(UUID_A, CURSO_A)],
+    [`opencode-${UUID_SC}.json`, conversaNativa(UUID_SC, CURSO_A, [
+      {role: 'assistant', content: [{type: 'text', text: 'Fala do lateral na matéria real'}]},
+    ])],
+  ]);
+  const laterais = new Map([[SIDECHAT_ARQUIVO, descritorLateral({courseId: CURSO_A, mainSession: SESSAO_A, claude: SIDECHAT_NATIVO})]]);
+  const casca = await subirCasca({
+    sufixo: 'lateral-le-153', estadoInicial: estadoDeCurso({courseId: CURSO_A, session: SESSAO_A, courseStates: {
+      [CURSO_A]: estadoCursoComSessao(CURSO_A, SESSAO_A),
+    }}),
+    config: CONFIG_DUAS, conversas, laterais, tutorFake: true,
+  });
+  await casca.desk.init();
+  const lido = await comPrazo(casca.desk.sidechatRead({id: SIDECHAT_ID}), 2500, 'sidechatRead da 1.5.3');
+  assert.equal(lido?.id, SIDECHAT_ID, 'lateral da 1.5.3 na matéria real é lido');
+  assert.equal(lido?.engine, 'opencode');
+});
+
+test('descritor de OUTRA matéria continua recusado com err.sidechat.wrongSession', async () => {
+  const conversas = new Map([
+    [`opencode-${UUID_A}.json`, conversaNativa(UUID_A, CURSO_A)],
+    [`opencode-${UUID_SC}.json`, conversaNativa(UUID_SC, CURSO_B, [
+      {role: 'assistant', content: [{type: 'text', text: 'Fala do lateral de outra matéria'}]},
+    ])],
+  ]);
+  const laterais = new Map([[SIDECHAT_ARQUIVO, descritorLateral({courseId: CURSO_B, mainSession: SESSAO_A, claude: SIDECHAT_NATIVO})]]);
+  const casca = await subirCasca({
+    sufixo: 'lateral-outra-materia', estadoInicial: estadoDeCurso({courseId: CURSO_A, session: SESSAO_A, courseStates: {
+      [CURSO_A]: estadoCursoComSessao(CURSO_A, SESSAO_A),
+    }}),
+    config: CONFIG_DUAS, conversas, laterais, tutorFake: true,
+  });
+  await casca.desk.init();
+  let erro = null;
+  try {
+    await comPrazo(casca.desk.sidechatRead({id: SIDECHAT_ID}), 2500, 'sidechatRead de outra matéria');
+  } catch (capturado) {
+    erro = capturado;
+  }
+  assert.ok(erro, 'descritor de outra matéria recusa');
+  assert.deepEqual(parseMessage(/** @type {Error} */ (erro).message), {key: 'err.sidechat.wrongSession', args: {}});
+});
+
+test('lateral na Livre: courseName vazio e o courseId da Livre no descritor', async () => {
+  const laterais = new Map();
+  const casca = await subirCasca({
+    sufixo: 'lateral-livre', estadoInicial: estadoLivreComPromovida(CURSO_B), laterais, tutorFake: true,
+  });
+  await casca.desk.init();
+  const aberto = await comPrazo(casca.desk.sidechatOpen({refs: []}), 2500, 'sidechatOpen na Livre');
+  assert.ok(aberto?.id, 'abriu o lateral na Livre');
+  const descritor = JSON.parse(String(laterais.get(`${aberto.id}.json`) || '{}'));
+  assert.equal(descritor.courseId, ID_LIVRE, 'na Livre o descritor grava o id da Livre (mesa-free)');
+  const digest = String(descritor.context?.digest || '');
+  assert.ok(!digest.includes('- matéria:'), 'na Livre o bloco de estudo não cita matéria (courseName vazio)');
+  assert.ok(!digest.includes('Estudo (B.1)'), 'na Livre o nome sintético não vaza para o lateral');
+});
+
+test('passividade usa a matéria corrente viva: dispensa vale na matéria real e recusa em outra', async () => {
+  const casca = await subirCasca({
+    sufixo: 'passividade', estadoInicial: estadoDeCurso({courseId: CURSO_A, session: SESSAO_A, courseStates: {
+      [CURSO_A]: estadoCursoComSessao(CURSO_A, SESSAO_A),
+    }}),
+    config: CONFIG_DUAS,
+  });
+  await casca.desk.init();
+  const errada = await casca.desk.passivityDismiss({courseId: CURSO_B, session: SESSAO_A, redo: false});
+  assert.equal(errada.ok, false, 'matéria errada recusa');
+  const certa = await casca.desk.passivityDismiss({courseId: CURSO_A, session: SESSAO_A, redo: false});
+  assert.equal(certa.ok, true, 'a matéria real corrente é aceita (passivity-host.cjs:33-40, live.courseId)');
 });
 
 test('sidechat com conversa principal não autorizada falha com err.studyhost.sessionGone sem mudar nada', async () => {

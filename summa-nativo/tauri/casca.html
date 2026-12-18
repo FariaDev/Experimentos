@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+FYlmEM4KWDIFBblGvsQfBdT6MCnsVa9co5FdkRScu0=' 'wasm-unsafe-eval' 'sha256-+FYlmEM4KWDIFBblGvsQfBdT6MCnsVa9co5FdkRScu0=' 'sha256-+FYlmEM4KWDIFBblGvsQfBdT6MCnsVa9co5FdkRScu0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-bPYGFrGf37B3Sy84MXdtFPyytOgmfx0MonDk7gOtokE=' 'wasm-unsafe-eval' 'sha256-bPYGFrGf37B3Sy84MXdtFPyytOgmfx0MonDk7gOtokE=' 'sha256-bPYGFrGf37B3Sy84MXdtFPyytOgmfx0MonDk7gOtokE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -34075,7 +34075,10 @@ const passividadeLateral = criarPassividade({
       avisoDesligado: estadoEmMemoria.passivityNotice === false || estadoEmMemoria.desk?.passivityNotice === false,
       contextoDesligado: configCasca?.desk?.studyContext === false,
       titulo: estudo.title, xopp: estudo.xopp,
-      cursoId: 'curso-b1', sessao: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
+      /* Fiel `createPassivityFacts` (`passivity-host.cjs:20-21`): a matéria é a
+         corrente viva (`live.courseId`), e na Livre não há fato nenhum. */
+      cursoId: cursoAtualB7().id === ID_LIVRE ? '' : cursoAtualB7().id,
+      sessao: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
       dispensacoes: estadoEmMemoria.passivityDismissals,
     };
   },
@@ -34160,17 +34163,26 @@ lateral = criarLateral({
   invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado,
   dirCasca: () => String(configCasca?.dir || ''),
   agora: () => relogioProvaMs ?? Date.now(),
+  /* Fiel `sidechat-host.cjs:89`: o lateral lê a matéria corrente viva
+     (`live.courseId`), na Livre inclusive — `cursoAtualB7().id` é a mesma
+     fonte viva dos vizinhos (cursoDoPrompt, estudo). O ramo legado segue
+     com o escopo congelado do leitor legado. */
   sessaoPrincipal: () => (escopoLegadoVar
     ? {id: escopoLegadoVar.token, path: escopoLegadoVar.token, courseId: escopoLegadoVar.courseId}
     : {id: String(sessaoAtualVar.nativeSessionId || sessaoAtualVar.id),
-      path: String(sessaoAtualVar.path || DESCRITOR_TUTOR), courseId: 'curso-b1'}),
+      path: String(sessaoAtualVar.path || DESCRITOR_TUTOR), courseId: String(cursoAtualB7().id || '')}),
   lerLateralLegado: () => (leitorLegado
     ? leitorLegado.listarLateral()
     : Promise.resolve({mapping: {}, descriptors: {}})),
   historicoPrincipal: historicoDoDescritorPrincipal,
   estudoAtual: estudoDoDom,
   estudoDesligado: () => configCasca?.desk?.studyContext === false,
-  nomeCurso: () => String(estadoEmMemoria.courseName || 'Estudo (B.1)'),
+  /* Fiel `sidechatSnapshot` (`sidechat-host.cjs:56`): vazio na Livre; fora
+     dela, o nome da matéria corrente (ou o id, se não houver nome). */
+  nomeCurso: () => {
+    const curso = cursoAtualB7();
+    return curso.id === ID_LIVRE ? '' : String(curso.name || curso.id || '');
+  },
   /* A fiel valida as refs contra a biblioteca aberta (os PDFs que a mesa
      tem abertos); no porte essa lista é o `pdfs` do estado que o renderer
      mantém, mais os livros e o PDF de configuração da prova — e, desde o

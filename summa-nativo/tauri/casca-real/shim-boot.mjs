@@ -1210,7 +1210,10 @@ const passividadeLateral = criarPassividade({
       avisoDesligado: estadoEmMemoria.passivityNotice === false || estadoEmMemoria.desk?.passivityNotice === false,
       contextoDesligado: configCasca?.desk?.studyContext === false,
       titulo: estudo.title, xopp: estudo.xopp,
-      cursoId: 'curso-b1', sessao: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
+      /* Fiel `createPassivityFacts` (`passivity-host.cjs:20-21`): a matéria é a
+         corrente viva (`live.courseId`), e na Livre não há fato nenhum. */
+      cursoId: cursoAtualB7().id === ID_LIVRE ? '' : cursoAtualB7().id,
+      sessao: String(sessaoAtualVar.path || DESCRITOR_TUTOR),
       dispensacoes: estadoEmMemoria.passivityDismissals,
     };
   },
@@ -1295,17 +1298,26 @@ lateral = criarLateral({
   invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado,
   dirCasca: () => String(configCasca?.dir || ''),
   agora: () => relogioProvaMs ?? Date.now(),
+  /* Fiel `sidechat-host.cjs:89`: o lateral lê a matéria corrente viva
+     (`live.courseId`), na Livre inclusive — `cursoAtualB7().id` é a mesma
+     fonte viva dos vizinhos (cursoDoPrompt, estudo). O ramo legado segue
+     com o escopo congelado do leitor legado. */
   sessaoPrincipal: () => (escopoLegadoVar
     ? {id: escopoLegadoVar.token, path: escopoLegadoVar.token, courseId: escopoLegadoVar.courseId}
     : {id: String(sessaoAtualVar.nativeSessionId || sessaoAtualVar.id),
-      path: String(sessaoAtualVar.path || DESCRITOR_TUTOR), courseId: 'curso-b1'}),
+      path: String(sessaoAtualVar.path || DESCRITOR_TUTOR), courseId: String(cursoAtualB7().id || '')}),
   lerLateralLegado: () => (leitorLegado
     ? leitorLegado.listarLateral()
     : Promise.resolve({mapping: {}, descriptors: {}})),
   historicoPrincipal: historicoDoDescritorPrincipal,
   estudoAtual: estudoDoDom,
   estudoDesligado: () => configCasca?.desk?.studyContext === false,
-  nomeCurso: () => String(estadoEmMemoria.courseName || 'Estudo (B.1)'),
+  /* Fiel `sidechatSnapshot` (`sidechat-host.cjs:56`): vazio na Livre; fora
+     dela, o nome da matéria corrente (ou o id, se não houver nome). */
+  nomeCurso: () => {
+    const curso = cursoAtualB7();
+    return curso.id === ID_LIVRE ? '' : String(curso.name || curso.id || '');
+  },
   /* A fiel valida as refs contra a biblioteca aberta (os PDFs que a mesa
      tem abertos); no porte essa lista é o `pdfs` do estado que o renderer
      mantém, mais os livros e o PDF de configuração da prova — e, desde o
