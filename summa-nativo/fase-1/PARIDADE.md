@@ -981,7 +981,7 @@ resto 58).
 
   **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
 
-- **fora: inalcançável na 1.5.3 — Mascote dormindo (`g.tr-z`, `.tr-z1`, `.tr-z2`)** (Duet 18/12, regra (A) do 1:1): prova por `git grep` em `desk/` da v1.5.3: `sleepy` só aparece em `desk/src/mascote/mascote-humor.mjs:14,45` e testes (`desk/tests/mascote.test.mjs:61-62`), sem chamador de produção que o defina; `mascoteView` (`mascote.mjs:66-67`) é o único caminho a `data-humor`, e `createMascote` inicializa `state={mood:humor,wave:false,float:true}` (`mascote.mjs:122`); o único `createMascote` da 1.5.3 é `desk/src/guide.mjs:180` com `humor:'pensando'` (∇ fixo da busca vazia do Guia, `guide.mjs:148-150,180-181`; `desk/tests/guide-ui.mjs:183-184`); `mascoteMarkup` só tem o chamador `desk/phone-cast.cjs:44-47` (`PHONE_CAST` em `:28-32`: ∫ normal, Σ pensando, ∇ aflita; nunca sono). O CSS de `sono` (`trio.css:50-58,74-75`) é inalcançável. Não precisa de captura; fatia `mascote-dormindo-estado` cancelada.
+- **fora: inalcançável na 1.5.3 — Mascote dormindo (`g.tr-z`, `.tr-z1`, `.tr-z2`)** (Duet 18/12, regra (A) do 1:1): prova por `git grep` em `desk/` da v1.5.3: `sleepy` só aparece em `desk/src/mascote/mascote-humor.mjs:14,45` e testes (`desk/tests/mascote.test.mjs:61-62`), sem chamador de produção que o defina; `mascoteView` (`mascote.mjs:66-67`) é o único caminho a `data-humor`, e `createMascote` inicializa `state={mood:humor,wave:false,float:true}` (`mascote.mjs:122`); o único `createMascote` da 1.5.3 é `desk/src/guide.mjs:180` com `humor:'pensando'` (∇ fixo da busca vazia do Guia, `guide.mjs:148-150,180-181`; `desk/tests/guide-ui.mjs:183-184`); `mascoteMarkup` só tem o chamador `desk/phone-cast.cjs:44-47` (`PHONE_CAST` em `:28-32`: ∫ normal, Σ pensando, ∇ aflita; nunca sono). O CSS de `sono` (`trio.css:50-58,74-75`) é inalcançável. **O ∇ `pensando` do guia vazio é alcançável e CONTINUA no porte e no PARIDADE** (não sai): `summa-nativo/tauri/casca-real/src/guide.mjs:176-182` (`mountEmptyMascote` chama `createMascote({personagem:'nabla', humor:'pensando', ...})`, `:148-150` a busca vazia chama `mountEmptyMascote()`) é byte-idêntico à fiel 1.5.3 (`verify:fidelidade` 673) e o Guia por ⌘/ está coberto no item `[x]` de atalhos (linha 1065). Não precisa de captura; fatia `mascote-dormindo-estado` cancelada.
 - [~] Prévia e lista de versões do Backup (`.mesa-bkp-preview`, abas Restaurar/Compartilhar): a tela `backup` cobre só a aba Backup (cabeçalho, campos, status); faltam `mesa-backup.json`/destino/snapshot do destino e o pacote escolhido por seletor nativo em `scripts/estado-travado/*`. Lacuna de cobertura aberta em 18/12 (Duet); dono: fatia `previa-backup-estado` via `estado-travado`.
 
 ## Configuração, i18n, temas e atalhos (parte config)
@@ -1009,7 +1009,7 @@ resto 58).
   tratam `NotFound` como vazio legítimo e recusam o save em outro erro).
   Evidência `RESULTADO-ESTADO-WINDOWS-LEITURA.md`, CI `49660400846` verde 3
   SOs, Mac verde.
-- [~] `notify`: entrega real pelo UNUserNotificationCenter só fora
+- **teste final do Lucas — `notify` (banner e clique fora de foco, inclusive Windows instalado)** (Duet 18/12; passo 18 do Roteiro do Lucas em `DEVIN.md` §8): entrega real pelo UNUserNotificationCenter só fora
   de foco (B.9) e clique-para-focar compilado (B.10, DECISÃO D5);
   no macOS, prova de campo fechada no bundle instalado do CI
   (`dev.fariaexperiments.summa-nativo-tauri`, run `49195346450`,
@@ -1080,7 +1080,7 @@ resto 58).
   cadastro; o porte só lista as do `config.json`. Dono e fatia:
   `materias-descoberta-cofre` (Duet, 18/12 10:24).
   **Fatia mesclada em 18/12 (`4644a278`):** `37fc1fb7` em cima do lote `orfaos`+`roteiros`; segue `[~]` até revisão/captura do Duet.
-- [~] Acessibilidade: foco, leitores, contraste (o que a 1.5.3 tem) —
+- **teste final do Lucas — Acessibilidade: foco, leitores de tela (VoiceOver/NVDA), contraste** (Duet 18/12; passo 19 do Roteiro do Lucas em `DEVIN.md` §8): o que a 1.5.3 tem —
   a seção da tela é funcional sobre preferências reais (B.6);
   exercitada na B.9 (⌘K/menu por teclado provados) e na B.10 (Tab
   real moveu o foco visível ao campo Buscar — RESULTADO-B10-FINAL
@@ -1130,11 +1130,11 @@ resto 58).
   endpoint nem chave de teste provado por busca no binário
   (RESULTADO-B10-FINAL §1).
 - [x] Instalador macOS assinado e verificado (A.3; sem notarização).
-- [~] Substituir o atualizador próprio assinado da Summa pelo fluxo do
+- **teste final do Lucas — Atualizador Tauri em produção (endpoint HTTPS, chave e release)** (Duet 18/12; passo 20 do Roteiro do Lucas em `DEVIN.md` §8): substituir o atualizador próprio assinado da Summa pelo fluxo do
   Tauri em produção: pronto para ligar na B.10; o ligar de verdade
   depende do endpoint HTTPS, da chave de produção e da release do
   Lucas — dono: **Lucas** (revisão do Duet 08:25 UTC).
-- [~] `components` do Sobre (linhas de versão): produtor portado do
+- **teste final do Lucas — `components` do Sobre (linhas de versão e par visual do diálogo)** (Duet 18/12; passo 21 do Roteiro do Lucas em `DEVIN.md` §8): produtor portado do
   `components.cjs` fiel (`atualizador-componentes-shim.mjs` + comandos
   `casca_*` em `sobre.rs`, DECISÃO D29 e recheck R1–R3; `sobre-componentes`
   `f12c71b`, CI `49636863977` verde nos 3 SOs, `RESULTADO-SOBRE-COMPONENTES.md`),
