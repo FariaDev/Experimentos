@@ -102,6 +102,10 @@ import {criarComponentesAtualizador} from './atualizador-componentes-shim.mjs';
 /* B.11 N36: o Alt que alterna a barra do menu fora do macOS (o shim só
    escuta o keydown; quem decide/aplica é o Rust, casca_menu_alternar). */
 import {instalarMenuAlt} from './menu-alt-shim.mjs';
+/* Abertura fiel de conversa Livre promovida (`session-library-host.cjs:62-81`)
+   e de resultado da busca de estudo (`study-host.cjs:30-88`). */
+import {criarAberturaPromovida, criarLeitorAlvoLateral, textoAberturaEstudo} from './abrir-promovida-estudo.mjs';
+import {lerLojaLateral} from './loja-lateral.mjs';
 
 const parametros = new URLSearchParams(location.search);
 /* R5 (idioma virgem): sem idioma salvo, a fiel resolve do locale do sistema
@@ -3553,6 +3557,42 @@ function obterEstudoB7() {
       }
       return dataUrl;
     },
+    /* Livre-promovida-estudo: o handler `study-search-open` fiel
+       (`study-host.cjs:30-88`) sobre a fiação do host. As funções trocam de
+       matéria/abrem sessão pelas versões internas da navegação
+       (`abrirCursoDentroDeNavegacao`/`abrirSessaoDentroDeNavegacao`, sem
+       reentrar na guarda `comNavegacao`). */
+    idiomaUi: idiomaUiNavegacao,
+    cadernoOculto: () => metodosConfig.configGuardadaAtual()?.desk?.notebookTab === false,
+    afirmarRepouso: afirmarRepousoTutor,
+    dirCasca: () => configCasca?.dir || '',
+    /* Chats laterais da loja fiel (`sidechats/sc-*.json`) para o corpus da
+       busca (o `sidechatCandidates` fiel, `search-sources.cjs:239-259`). */
+    lerLaterais: async () => {
+      const loja = await lerLojaLateral(invoke, {dirCasca: configCasca?.dir || ''});
+      return Object.values(loja.descriptors);
+    },
+    abrirDestino: {
+      idLivre: ID_LIVRE,
+      idioma: idiomaUiNavegacao,
+      cursos: cursosConhecidosNavegacao,
+      cursoAtualId: () => String(cursoAtualB7().id || ''),
+      estadoCursoSalvo: (/** @type {string} */ id) => estadoEmMemoria.courseStates?.[id],
+      pdfsAtuais: () => estadoEmMemoria.pdfs,
+      bibliotecaDoCurso: (/** @type {string} */ pasta) => metodosConfig.bibliotecaCursoConfig(pasta),
+      arquivoExiste: async (/** @type {string} */ caminho) => (await statExecutor12(caminho)) !== null,
+      registroLivrePorToken: (/** @type {unknown} */ token) => livreSessoes.registrarPorToken(token),
+      buscarRegistroLivre: (/** @type {unknown} */ id) => livreSessoes.buscar(id),
+      registrosLivres: () => livreSessoes.listar(),
+      conversasAutorizadas: () => autorizadasBiblioteca(),
+      sessoesDoCurso: (/** @type {string} */ id) => sessoes.listaDoCurso(id),
+      trocarCurso: (/** @type {string} */ id) => (abrirCursoDentroDeNavegacao || deskReal.switchCourse)(id),
+      abrirSessao: (/** @type {string} */ arquivo) => (abrirSessaoDentroDeNavegacao || deskReal.openSession)(arquivo),
+      /* O `readSidechatTarget` fiel (`study-host.cjs:8-18`). */
+      lerAlvoLateral: criarLeitorAlvoLateral((/** @type {string} */ nome) => invoke('casca_lateral_ler', {nome}), idiomaUiNavegacao),
+      /* O `sidechatManager.read` fiel (`study-host.cjs:87`). */
+      lerLateral: (/** @type {any} */ carga) => lateral.metodos.sidechatRead(carga),
+    },
   });
   estudoB7.registrar(registrarReal, registrarChamada, stubNomeado);
   return estudoB7;
@@ -5884,6 +5924,40 @@ for (const nomeSessao of ['newSession', 'openSession']) {
    embrulhos acima. O `newSession` do apoio fica guardado para alocar o
    caminho nativo das conversas livres na loja do tutor fake. */
 novoCaminhoTutorApoio = deskReal.newSession;
+
+/** Idioma da UI para os textos do catálogo fiel. @returns {string} */
+function idiomaUiNavegacao() {
+  return String(estadoEmMemoria.uiLanguage || estadoEmMemoria.language || idioma) === 'en' ? 'en' : 'pt-BR';
+}
+
+/* O `assertIdle` fiel (`tutor-bridge-host.cjs:95-99`): turno aberto no tutor
+   principal recusa a navegação com o texto do catálogo. A vaga do connect e
+   o escopo legado só são zerados depois, no ponto em que a fiel chama
+   `stopBridge`. */
+async function afirmarRepousoTutor(/** @type {string} */ texto) {
+  const ocupado = estadoEnviosTutor.emCurso > 0
+    || tradutorTutor.ocupado()
+    || (typeof tradutorTutor.compactando === 'function' && tradutorTutor.compactando() === true);
+  if (ocupado) throw Error(texto);
+}
+
+/* O `live.courses` fiel para a checagem de matéria configurada: as matérias
+   da config mais a sintética que o `switch-course` do porte aceita. */
+async function cursosConhecidosNavegacao() {
+  const dados = await metodosConfig.construirDadosIniciais().catch(() => null);
+  const cursos = (Array.isArray(dados?.courses) ? dados.courses : []).filter((/** @type {any} */ curso) => curso?.id && curso.kind !== 'free');
+  if (!cursos.some((/** @type {any} */ curso) => curso.id === 'curso-b1')) cursos.push({id: 'curso-b1', name: 'Estudo (B.1)', path: ''});
+  return cursos.map((/** @type {any} */ curso) => ({id: String(curso.id), name: String(curso.name || curso.id), path: String(curso.path || '')}));
+}
+
+/* Fiel `session-library-host.cjs:69-75`: abrir conversa Livre promovida leva à
+   matéria de destino (validações antes de qualquer troca). */
+const abrirPromovidaLivre = criarAberturaPromovida({
+  cursos: cursosConhecidosNavegacao,
+  afirmarRepouso: afirmarRepousoTutor,
+  trocarCurso: (/** @type {string} */ id) => trocarCursoLivre(id),
+  idioma: idiomaUiNavegacao,
+});
 {
   const newSessionAntes19 = deskReal.newSession;
   const openSessionAntes19 = deskReal.openSession;
@@ -5920,15 +5994,21 @@ novoCaminhoTutorApoio = deskReal.newSession;
     const registroToken = livreSessoes.registrarPorToken(arquivo);
     if (!registroToken) throw new Error('Conversa não encontrada.');
     if (registroToken.promotion?.status === 'promoted') {
-      throw new Error('Esta sessão livre virou uma matéria que não está neste porte.');
+      /* Fiel `session-library-host.cjs:67-75`: conversa promovida não continua
+         em dois escopos — abrir leva à matéria de destino; a matéria ausente é
+         `err.session.promotedMissing` antes de qualquer troca. */
+      return abrirPromovidaLivre(registroToken);
     }
     const atual19 = livreSessoes.ativo();
     /* Com escopo legado aberto sobre a Livre, o atalho não pode devolver a
        carga sem limpar o escopo: a legada ocupa o histórico vivo, como na
-       fiel (`session-library-host.cjs:77`), e reabrir a Livre segue o caminho
+       fiel (`session-library-host.cjs:76`), e reabrir a Livre segue o caminho
        completo (persist, stopBridge, hydrateFreeRecord). */
     if (!escopoLegadoVar && atual19 && registroToken.id === atual19.id && registroToken.nativePath) return dadosMesaCorrente();
-    /* Fiel `open-session` Livre (`session-library-host.cjs:64-80`): registro
+    /* Fiel `session-library-host.cjs:77`: `assertIdle(err.idle.switchSession)`
+       depois do atalho e antes de trocar a sessão Livre. */
+    await afirmarRepousoTutor(textoAberturaEstudo(idiomaUiNavegacao(), 'err.idle.switchSession'));
+    /* Fiel `open-session` Livre (`session-library-host.cjs:78-80`): registro
        existe e não está promovido (validações acima); zera a vaga antes de
        trocar a sessão Livre. */
     invalidarConnectTutor?.();

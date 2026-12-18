@@ -12,6 +12,7 @@
    passa por `coletarTutor` — o transporte fake da B.3 (DECISÃO B.7 nº 1):
    formato e erros são os do host; o texto é o do fake. */
 import {sanitizeStudyPlan} from './src/study/study-plan.mjs';
+import {criarAberturaResultadoBusca, textoAberturaEstudo} from './abrir-promovida-estudo.mjs';
 
 /** @type {any} */
 const sha1Hex = (texto) => {
@@ -167,6 +168,18 @@ function criarMetodosEstudo(deps) {
   const searchCore = nucleos.studysearch;
   const noHintsCore = nucleos.rodadasemdicas;
   const undoStore = criarUndoStore(nucleos.undoview);
+  /* Idioma da UI para os textos de catálogo da abertura. */
+  const idiomaUi = () => (typeof deps.idiomaUi === 'function' ? deps.idiomaUi() : 'pt-BR');
+  /* O handler `study-search-open` fiel (`study-host.cjs:30-88`) sobre a
+     fiação do host (`deps.abrirDestino`, montada no shim-boot); sem a fiação
+     (harness de unidade do estudo) vale o caminho mínimo de só devolver os
+     dados da matéria corrente. */
+  const abrirResultadoBusca = deps.abrirDestino && typeof deps.abrirDestino === 'object'
+    ? criarAberturaResultadoBusca({
+      ...deps.abrirDestino,
+      dadosIniciais: async () => (typeof deps.dadosIniciais === 'function' ? await deps.dadosIniciais() : null),
+    })
+    : null;
   /* Escopo capturado na leitura (achado 10/P2): espelha o `noteScope`
      do study-host fiel — salvar/desfazer fora do (curso, sessão) lidos
      recusa em vez de gravar na matéria nova em silêncio. Antes da
@@ -1049,6 +1062,38 @@ function criarMetodosEstudo(deps) {
     return `${inicio > 0 ? '…' : ''}${texto.slice(inicio, alvo).replace(/\s+/g, ' ').trim()}${alvo < texto.length ? '…' : ''}`;
   };
 
+  /* O envelope de contexto do chat lateral é digest do principal: fica FORA
+     do índice para o mesmo texto não aparecer duas vezes
+     (`stripContextEnvelope` fiel, search-sources.cjs:79-84). */
+  const FIM_CONTEXTO_LATERAL = '\n[Fim do contexto do chat lateral]\n\n';
+  const semEnvelopeLateral = (corpo) => {
+    if (!corpo.startsWith('[Contexto do chat lateral]')) return corpo;
+    const at = corpo.indexOf(FIM_CONTEXTO_LATERAL);
+    return at === -1 ? corpo : corpo.slice(at + FIM_CONTEXTO_LATERAL.length);
+  };
+
+  /* `docsFromMessages` fiel (search-sources.cjs:48-72): só fala user/assistant
+     com parte de texto; o envelope do lateral sai da fala do usuário. */
+  function docsDeMensagens(mensagens) {
+    const docs = [];
+    for (const mensagem of Array.isArray(mensagens) ? mensagens : []) {
+      if (!ehObjetoB7(mensagem)) continue;
+      const role = mensagem.role === 'user' ? 'user' : mensagem.role === 'assistant' ? 'assistant' : '';
+      if (!role) continue;
+      let corpo = '';
+      if (typeof mensagem.content === 'string') corpo = mensagem.content;
+      else if (Array.isArray(mensagem.content)) {
+        for (const parte of mensagem.content) {
+          if (ehObjetoB7(parte) && parte.type === 'text' && typeof parte.text === 'string') corpo += (corpo ? '\n' : '') + parte.text;
+        }
+      }
+      if (!corpo.trim()) continue;
+      if (role === 'user') corpo = semEnvelopeLateral(corpo);
+      docs.push({i: docs.length, role, text: corpo.slice(0, 4000), when: Number(mensagem.timestamp) || 0});
+    }
+    return docs;
+  }
+
   async function corpusBusca() {
     const curso = deps.cursoAtual?.() || {};
     const docs = [];
@@ -1082,8 +1127,40 @@ function criarMetodosEstudo(deps) {
         prefixo: 'nt', source: 'nota', kind: 'note', courseId: curso.id || '', courseName: curso.name || '',
         title: item.quote || item.note, text: `${item.quote}\n${item.note}`, page: item.ref.page,
         when: item.updatedAt || item.createdAt || 0, fileName: item.ref.name, openable: true,
-        ref: {name: item.ref.name, page: item.ref.page, path: item.ref.path, quote: item.quote, note: item.note, noteKind: item.kind, id: item.id},
+        ref: {name: item.ref.name, page: item.ref.page, path: item.ref.path, quote: item.quote, note: item.note, noteKind: item.kind, id: item.id, scope: key},
       });
+    }
+    /* Chats laterais (`sidechatCandidates` fiel, search-sources.cjs:239-259):
+       o texto vem do descritor nativo da conversa do lateral — `messages` do
+       descritor lateral é eco parcial e não serve de fonte (#136). */
+    if (typeof deps.lerLaterais === 'function') {
+      const dirCasca = typeof deps.dirCasca === 'function' ? String(deps.dirCasca() || '').replace(/\/+$/, '') : '';
+      const prefixoLateral = dirCasca ? dirCasca + '/' : '';
+      for (const lateral of await deps.lerLaterais()) {
+        if (!lateral || typeof lateral.id !== 'string' || !lateral.id) continue;
+        let mensagens = [];
+        if (typeof lateral.nativePath === 'string' && lateral.nativePath) {
+          const nome = lateral.nativePath.replace(/\\/g, '/').split('/').pop() || '';
+          try {
+            const texto = nome ? await invoke('casca_conversa_ler', {nome}) : null;
+            const nativo = typeof texto === 'string' ? JSON.parse(texto) : null;
+            mensagens = Array.isArray(nativo?.messages) ? nativo.messages : [];
+          } catch { mensagens = []; }
+        } else if (lateral.engine === 'pi') {
+          mensagens = Array.isArray(lateral.messages) ? lateral.messages : [];
+        }
+        for (const doc of docsDeMensagens(mensagens)) {
+          docs.push({
+            prefixo: 'sc', source: 'lateral', kind: 'sidechat', courseId: lateral.courseId || '', courseName: '',
+            title: '', text: doc.text, page: 0, when: doc.when, fileName: '', openable: true, role: doc.role,
+            ref: {
+              sidechat: true, id: lateral.id, messageIndex: doc.i, title: '',
+              sessionPath: prefixoLateral + 'sidechats/' + lateral.id + '.json',
+              courseId: lateral.courseId || '',
+            },
+          });
+        }
+      }
     }
     /* Itens do Caderno de revisão. */
     for (const item of await lerItensReview(curso.id)) {
@@ -1134,10 +1211,10 @@ function criarMetodosEstudo(deps) {
       const rank = searchCore.best(atTitulo >= 0, atTexto === 0, wordHit);
       hits.push({
         id: `${doc.prefixo}:${sha1Hex(`${doc.ref?.id || doc.title}\u0000${doc.page}\u0000${doc.text.slice(0, 120)}`).slice(0, 32)}`,
-        source: doc.source, sourceLabel: doc.source === 'nota' ? 'Anotação' : doc.source === 'caderno' ? 'Caderno de revisão' : 'Material',
+        source: doc.source, sourceLabel: doc.source === 'nota' ? 'Anotação' : doc.source === 'caderno' ? 'Caderno de revisão' : doc.source === 'lateral' ? 'Chat lateral' : 'Material',
         kind: doc.kind, title: doc.title, topic: '', favorite: false, chatId: '',
         openable: doc.openable, courseId: doc.courseId, courseName: doc.courseName,
-        role: '', page: doc.page || 0, fileName: doc.fileName || '', path: '',
+        role: doc.role || '', page: doc.page || 0, fileName: doc.fileName || '', path: '',
         when: doc.when || 0, snippet: snippetDe(atTexto >= 0 ? doc.text : doc.title, at, at + query.length),
         rank: {RankTitle: 'titulo', RankStart: 'inicio', RankWord: 'palavra', RankAny: 'qualquer'}[rank?.$] || 'qualquer', count,
         _peso: Number(searchCore.rankWeight(rank)),
@@ -1159,19 +1236,31 @@ function criarMetodosEstudo(deps) {
   async function studySearchCatalog() {
     const curso = deps.cursoAtual?.() || {};
     return {
-      sources: FONTES_BUSCA.map((key) => ({key, label: key === 'nota' ? 'Anotação' : key === 'caderno' ? 'Caderno de revisão' : key === 'material' ? 'Material' : key === 'pdf' ? 'PDF' : key})),
+      sources: FONTES_BUSCA.map((key) => ({key, label: key === 'nota' ? 'Anotação' : key === 'caderno' ? 'Caderno de revisão' : key === 'material' ? 'Material' : key === 'pdf' ? 'PDF' : key === 'lateral' ? 'Chat lateral' : key})),
       courses: curso.id ? [{id: curso.id, name: curso.name || ''}] : [],
     };
   }
 
   async function studySearchOpen(id) {
-    /* O preload da 1.5.3 expõe `studySearchOpen({id, destino?})`: resolve o
-       destino e devolve os dados da conversa de destino (conversa/caderno).
-       O `withHostNav` fiel (`study-host.cjs:30`) envolve o handler inteiro. */
+    /* Fiel `study-search-open` (`study-host.cjs:30-88`): `withHostNav` envolve
+       o handler inteiro; resolve, confere o repouso do tutor e valida o
+       destino inteiro antes de trocar matéria/sessão. O preload aceita
+       `{id, destino?}` (o `destino` é o formato antigo do renderer). */
     return comNavegacao(async () => {
       const destino = id?.destino || id;
       const resolvido = await studySearchResolve({id: destino?.id || String(id?.id || '')});
       if (resolvido.ok === false) throw new Error(resolvido.error);
+      if (abrirResultadoBusca) {
+        if (resolvido.kind === 'curso' && typeof deps.cadernoOculto === 'function' && deps.cadernoOculto()) {
+          throw new Error(MSG.searchNotebookHidden[idiomaUi() === 'en' ? 'en' : 'pt-BR']);
+        }
+        if (typeof deps.afirmarRepouso === 'function') await deps.afirmarRepouso(textoAberturaEstudo(idiomaUi(), 'err.idle.openStudy'));
+        const aberto = await abrirResultadoBusca(resolvido);
+        if (resolvido.kind === 'curso') deps.abrirNotaDoCaderno?.(resolvido);
+        return aberto;
+      }
+      /* Harness de unidade sem a fiação do host: devolve os dados da matéria
+         corrente e abre a nota do Caderno, como o porte fazia. */
       const dados = await deps.dadosIniciais?.(resolvido);
       if (resolvido.kind === 'curso') {
         if (dados?.config?.desk?.notebookTab === false) {
@@ -1188,13 +1277,16 @@ function criarMetodosEstudo(deps) {
     const id = typeof payload.id === 'string' ? payload.id : '';
     if (refsBusca.has(id)) {
       const ref = refsBusca.get(id);
+      if (ref.sidechat === true) {
+        return {ok: true, kind: 'sidechat', sessionPath: ref.sessionPath, courseId: ref.courseId, messageIndex: ref.messageIndex, title: ref.title || ''};
+      }
       if (ref.rel) {
         const lida = await courseNotesRead(ref).catch(() => null);
         if (!lida) return {ok: false, error: MSG.searchNoteMissing};
         return {ok: true, kind: 'curso', courseId: ref.courseId, rel: lida.rel, title: lida.title, page: 0, name: lida.title};
       }
       if (ref.id && ref.quote !== undefined && ref.question === undefined) {
-        return {ok: true, kind: 'note', id: ref.id, page: ref.page, name: ref.name, path: ref.path, quote: ref.quote, note: ref.note, noteKind: ref.noteKind};
+        return {ok: true, kind: 'note', id: ref.id, scope: ref.scope, page: ref.page, name: ref.name, path: ref.path, quote: ref.quote, note: ref.note, noteKind: ref.noteKind};
       }
       if (ref.question !== undefined) {
         return {ok: true, kind: 'review', courseId: ref.courseId, page: ref.page, name: ref.name, path: ref.path, question: ref.question};
