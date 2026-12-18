@@ -19,6 +19,7 @@ import {admitirSessaoDaResposta, mensagemFalhaMcp, registrarMcpMesaNaPasta, sess
 import {caminhoDoDescritorConversa, criarLojaDeSessoes, ehCaminhoDeConversaNativa, nomeDoCaminhoConversa, rotuloDaSessao, sessaoPublica, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
 import {uuidDeterministicoDe} from './loja-tutor.mjs';
 import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
+import {adotarPacote, hostAdocaoTauri} from './adocao-pacote.mjs';
 import {aplicarCorrecoesModelosRolagem, medirTextoLinhasModelos} from './modelos-rolagem-shim.mjs';
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, lerHistoricoVisivelTutor, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, tituloSessaoServidorTutor, usoDeContexto} from './tutor-fake.mjs';
 import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO, criarRecuperacaoModelo, erroDeTransporteTutor, textoLogTutorPtBr} from './tutor-falhas.mjs';
@@ -6871,34 +6872,42 @@ function backupPreguicoso() {
         return restaurarPendentesDaMesa(dados);
       },
       adotarMaterial: async (resultado) => {
-        const curso = resultado.course;
-        /* `main.cjs:280-284` (adopt) com `adoptPackage`: falha ao gravar o
-           config aborta a adoção com o erro visível antes de mudar
-           `estadoEmMemoria`, notas ou estado gravado; id repetido em
-           `live.courses` sobe `err.course.importExists` (`main.cjs:281`). */
-        if (curso?.id) {
-          await metodosConfig.adotarCursoImportado({id: curso.id, name: curso.name, path: curso.path});
+        const curso = resultado?.course || {};
+        const cursoId = String(resultado?.courseId || curso.id || '');
+        /* `main.cjs:281-284` (adopt): id repetido em `live.courses` é recusado
+           com `err.course.importExists` antes de qualquer leitura/escrita;
+           `adoptPackage` funde as lojas e adota as conversas, e a gravação da
+           config é o ÚLTIMO passo (falha reverte lojas e apaga as conversas);
+           depois `courseStates[curso] = sanitizeCourseState({sessions, session})`,
+           `persist(true)` e `initialData()`. */
+        if (cursoId) {
+          await metodosConfig.verificarCursoImportado({id: cursoId, name: curso.name, path: curso.path});
         }
+        const adotado = await adotarPacote({
+          resultado,
+          cursoId,
+          host: hostAdocaoTauri(invoke),
+          idioma: idiomaResolvidoDaCasca(),
+          escreverConfiguracao: async () => {
+            if (cursoId) await metodosConfig.adotarCursoImportado({id: cursoId, name: curso.name, path: curso.path});
+          },
+        });
+        const sessoes = Array.isArray(adotado?.sessions) ? adotado.sessions : [];
+        const estadoCurso = sanitizarEstadoCurso({sessions: sessoes, session: sessoes[0]?.path || ''});
         const lista = Array.isArray(estadoEmMemoria.courses) ? estadoEmMemoria.courses : [];
-        if (curso?.id && !lista.some((item) => item?.id === curso.id)) {
-          estadoEmMemoria = {...estadoEmMemoria, courses: [...lista, {id: curso.id, name: curso.name, path: curso.path}]};
-        }
-        /* Anotações importadas entram no pdf-notes da casca (chaveado por
-           matéria), como o merge do `adopt` fiel. */
-        const itens = Array.isArray(resultado.annotationsItems) ? resultado.annotationsItems : [];
-        if (itens.length > 0 && curso?.id) {
-          try {
-            const brutoNotas = await invoke('casca_estudo_ler', {nome: 'pdf-notes.json'}).catch(() => null);
-            const notas = brutoNotas ? JSON.parse(brutoNotas) : {};
-            const mapa = notas && typeof notas === 'object' && !Array.isArray(notas) ? notas : {};
-            mapa[curso.id] = [...(Array.isArray(mapa[curso.id]) ? mapa[curso.id] : []), ...itens];
-            await invoke('casca_estudo_gravar', {nome: 'pdf-notes.json', texto: JSON.stringify(mapa)});
-          } catch {
-            /* anotações ficam só na pasta importada */
-          }
-        }
+        estadoEmMemoria = {
+          ...estadoEmMemoria,
+          courses: cursoId && !lista.some((item) => item?.id === cursoId)
+            ? [...lista, {id: cursoId, name: curso.name, path: curso.path}]
+            : lista,
+          courseStates: {
+            ...(estadoEmMemoria.courseStates && typeof estadoEmMemoria.courseStates === 'object' ? estadoEmMemoria.courseStates : {}),
+            ...(cursoId ? {[cursoId]: estadoCurso} : {}),
+          },
+        };
         await gravarEstadoDaMesa().catch(() => {});
-        return {courses: estadoEmMemoria.courses, state: estadoEmMemoria};
+        const dados = entregarBibliotecaDoCurso(await dadosMesaCorrente());
+        return restaurarPendentesDaMesa(dados);
       },
     });
     void backupCasca.recuperar().then((restauracoes) => {
