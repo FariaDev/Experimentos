@@ -218,21 +218,27 @@ test('conversationStatus: invalid acompanha o descritor da loja e volta ao norma
 
 test('conversationStatus: incerteza não grava tutor-sessoes.json (fiel persiste no descritor conversations/) e recusa reenvio na mesma abertura', async () => {
   const {desk} = await carregarApp('status-uncertain-sem-escrita');
+  const legado = JSON.stringify({counter: 1, current: 'ses_legado', sessions: [{id: 'ses_legado', instruida: true}]});
+  cena.estudo.set('tutor-sessoes.json', legado);
   await desk.connect('id-incerta-sem-escrita');
-  const estudoAntes = JSON.stringify([...cena.estudo.entries()]);
   const gravacoesEstudoAntes = cena.gravacoes.filter((nome) => nome === 'tutor-sessoes.json').length;
-  cena.promptar = () => { throw {code: 'timeout', timeout: true}; };
-  await assert.rejects(
-    () => desk.prompt({text: 'Pergunta incerta.', attemptId: 't-incerta-sem-escrita'}),
-    (/** @type {any} */ erro) => erro.uncertain === true && erro.notSent === false,
-  );
-  assert.equal(JSON.stringify([...cena.estudo.entries()]), estudoAntes, 'não grava nada em estudo/ ao marcar entrega incerta');
+  cena.promptar = () => ({status: 503, payload: null});
+  const incerta = await desk.prompt({text: 'Pergunta incerta.', attemptId: 't-incerta-sem-escrita'});
+  assert.equal(incerta.sent, false);
+  assert.equal(incerta.retryable, false);
+  assert.equal(incerta.uncertain, true);
+  /* Fiel 1.5.3: `native-persistence.cjs:49-50` grava o `delivery` do turno
+     via `conversation-turn.cjs:166-190` no descritor
+     `conversations/opencode-<uuid>.json` (sidecar `.turn`), lido de volta em
+     `opencode-tutor-host.cjs:159` e `tutor-engine-host.cjs:209`. A regra do
+     Duet proíbe escrita nova em `tutor-sessoes.json`. */
+  assert.equal(cena.estudo.get('tutor-sessoes.json'), legado, 'não grava tutor-sessoes.json ao marcar entrega incerta');
   assert.equal(
     cena.gravacoes.filter((nome) => nome === 'tutor-sessoes.json').length,
     gravacoesEstudoAntes,
     'nenhum casca_estudo_gravar de tutor-sessoes.json na entrega incerta',
   );
-  assert.deepEqual((await desk.health()).conversationStatus, {uncertain: true, invalid: false}, 'marca em memória/descritor vale nesta abertura');
+  assert.deepEqual((await desk.health()).conversationStatus, {uncertain: true, invalid: false}, 'marca no descritor/sidecar vale nesta abertura');
   const recusa = await desk.prompt({text: 'Outra.', attemptId: 't-outra-sem-escrita'});
   assert.equal(recusa.sent, false);
   assert.equal(recusa.retryable, false, 'marca recusa reenvio como a fiel');
@@ -243,10 +249,13 @@ test('conversationStatus: incerteza de transporte marca uncertain, reabre incert
   const {desk} = await carregarApp('status-uncertain');
   const sessao = (await desk.connect('id-incerta')).session;
   cena.promptar = () => { throw {code: 'timeout', timeout: true}; };
-  await assert.rejects(
-    () => desk.prompt({text: 'Pergunta incerta.', attemptId: 't-incerta'}),
-    (/** @type {any} */ erro) => erro.uncertain === true && erro.notSent === false,
-  );
+  const incerta = await desk.prompt({text: 'Pergunta incerta.', attemptId: 't-incerta'});
+  /* Fiel `tutor-prompt-host.cjs:182` + `opencode-http.cjs:60-69`: falha de
+     transporte resolve com a marca do catálogo e incerteza, não rejeita. */
+  assert.equal(incerta.sent, false);
+  assert.equal(incerta.retryable, false);
+  assert.equal(incerta.uncertain, true);
+  assert.deepEqual(parseMessage(incerta.error), {key: 'err.opencode.unreachable', args: {}});
   assert.deepEqual((await desk.health()).conversationStatus, {uncertain: true, invalid: false}, 'health: uncertain da entrega');
   assert.deepEqual((await desk.getConfig()).conversationStatus, {uncertain: true, invalid: false}, 'getConfig: uncertain');
   const recarga = await desk.connect('id-incerta-2');

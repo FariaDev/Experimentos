@@ -241,7 +241,11 @@ export function ambienteIsolado(iso, extra = {}, opcoes = {}) {
   /** @type {Record<string, string>} */
   const ambiente = {};
   for (const [chave, valor] of Object.entries(ambienteBase)) {
-    if (valor !== undefined && chave !== 'ELECTRON_RUN_AS_NODE') ambiente[chave] = valor;
+    /* O sinal do autoteste do Caderno é explícito de um caso só
+       (boot-sem-regravar) e nunca é herdado do ambiente do processo: só
+       entra por `extra` quando o harness o define de propósito. */
+    if (valor !== undefined && chave !== 'ELECTRON_RUN_AS_NODE'
+      && chave !== 'SUMMA_NATIVO_AUTOTESTE_CADERNO') ambiente[chave] = valor;
   }
   for (const [chave, valor] of Object.entries(extra)) {
     if (valor !== undefined) ambiente[chave] = valor;

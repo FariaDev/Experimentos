@@ -106,6 +106,11 @@ pub struct ConfigInicial {
     /// app sem capabilities não concede — ver updater-teste/).
     pub versao_app: String,
     pub debug: bool,
+    /// Autoteste explícito do Caderno (`SUMMA_NATIVO_AUTOTESTE_CADERNO=1`):
+    /// o shim só clica `#review-tab` e publica `desk.caderno.boot` com este
+    /// sinal, `debug` e o relógio de prova congelado. Ausente ou valor
+    /// diferente de `1` mantém produção e os demais casos sem o autoteste.
+    pub autoteste_caderno: bool,
     /// R16 (transferência): a casca real (`casca.html`) é o default do
     /// binário; só `SUMMA_NATIVO_CASCA=0` explícito abre a página-calço
     /// da fase 0.
@@ -319,6 +324,7 @@ fn ler_config_inicial() -> ConfigInicial {
         atualizador_build: ATUALIZADOR_BUILD.to_string(),
         versao_app: String::new(),
         debug: desklog::debug_ligado(),
+        autoteste_caderno: autoteste_caderno_de(std::env::var("SUMMA_NATIVO_AUTOTESTE_CADERNO").ok()),
         casca_real: casca_real_ligada(),
         casca_dir: dir_casca_sem_criar(),
         idioma_salvo: idioma_salvo_do_estado(),
@@ -1118,6 +1124,13 @@ fn casca_real_ligada() -> bool {
 /// da casca, em env própria.
 fn virgem_de(valor: Option<String>) -> bool {
     valor.as_deref().map(str::trim) != Some("0")
+}
+
+/// Autoteste do Caderno (`SUMMA_NATIVO_AUTOTESTE_CADERNO=1`): sinal
+/// explícito, só o `1` exato liga; ausente, vazio ou qualquer outro valor
+/// desliga. Pura para provar a leitura sem mutar o ambiente do processo.
+fn autoteste_caderno_de(valor: Option<String>) -> bool {
+    valor.as_deref() == Some("1")
 }
 
 /// A área útil de um monitor em unidades lógicas (o `workArea` fiel).
@@ -2309,8 +2322,8 @@ mod test_arxiv {
 #[cfg(test)]
 mod test_costuras_inertes {
     use super::{
-        bases_arxiv_de, casca_real_ligada_de, dir_casca_de, dir_legado_de, pdf_dos_argumentos_de,
-        resolver_pdf_casca, virgem_de,
+        autoteste_caderno_de, bases_arxiv_de, casca_real_ligada_de, dir_casca_de, dir_legado_de,
+        pdf_dos_argumentos_de, resolver_pdf_casca, virgem_de,
     };
     use crate::janela::{lado_prova_de, MODOS_PROVA};
 
@@ -2418,6 +2431,19 @@ mod test_costuras_inertes {
         assert!(virgem_de(Some(String::new())));
         assert!(virgem_de(Some("1".to_string())));
         assert!(!virgem_de(Some("0".to_string())));
+    }
+
+    /// Autoteste do Caderno: só o `1` exato liga o sinal explícito;
+    /// ausente, vazio ou qualquer outro valor mantém o comportamento normal.
+    #[test]
+    fn autoteste_caderno_so_liga_com_o_um_exato() {
+        assert!(autoteste_caderno_de(Some("1".to_string())));
+        assert!(!autoteste_caderno_de(None));
+        assert!(!autoteste_caderno_de(Some(String::new())));
+        assert!(!autoteste_caderno_de(Some("0".to_string())));
+        assert!(!autoteste_caderno_de(Some("true".to_string())));
+        assert!(!autoteste_caderno_de(Some(" 1 ".to_string())));
+        assert!(!autoteste_caderno_de(Some("11".to_string())));
     }
 
     /// R16 + pasta própria: sem `SUMMA_NATIVO_CASCA_DIR`, a pasta do

@@ -519,9 +519,11 @@ const CASOS = [
        boot + o primeiro batimento não mexem em review-schedule.json e
        deixam study-stats.json igual salvo CAMPOS_DE_BOOT e os voláteis de
        processo (testes-janela/lojas-boot.mjs); o espelho de DOM do Caderno
-       (SUMMA_NATIVO_DEBUG=1 + relógio de prova) publica os 4 itens / 2
-       para hoje — a regressão do Caderno vazio. A conferência de dados
-       reais da suíte não vê isto: o app isolado nunca toca a pasta real. */
+       (SUMMA_NATIVO_AUTOTESTE_CADERNO=1 + SUMMA_NATIVO_DEBUG=1 + relógio de
+       prova) publica os 4 itens / 2 para hoje — a regressão do Caderno
+       vazio. Só este caso define o sinal explícito; os outros casos e o
+       isolamento não o herdam. A conferência de dados reais da suíte não
+       vê isto: o app isolado nunca toca a pasta real. */
     nome: 'boot-sem-regravar',
     env: {
       SUMMA_NATIVO_CASCA: '1',
@@ -529,13 +531,14 @@ const CASOS = [
       SUMMA_NATIVO_TEMA: 'claro', SUMMA_NATIVO_TUTOR_FAKE: '1',
       SUMMA_NATIVO_SEMENTE_BOOT: 'plano-congelado',
       SUMMA_NATIVO_RELOGIO_PROVA: String(INSTANTE_CONGELADO_MS),
+      SUMMA_NATIVO_AUTOTESTE_CADERNO: '1',
     },
     args: [],
     correr: async (s) => {
       const espelho = await s.aguardar(
         (x) => x.casacaLinhas.find((l) => l.includes('REAL desk.caderno.boot')) ?? null,
         60000,
-        'linha SUMMA_CASCA REAL desk.caderno.boot no stderr (espelho de DOM do Caderno com SUMMA_NATIVO_DEBUG=1)',
+        'linha SUMMA_CASCA REAL desk.caderno.boot no stderr (espelho de DOM do Caderno com SUMMA_NATIVO_AUTOTESTE_CADERNO=1, SUMMA_NATIVO_DEBUG=1 e relógio de prova)',
       );
       const total = Number(/total=(\d+)/.exec(espelho)?.[1] ?? -1);
       const hoje = Number(/hoje=(\d+)/.exec(espelho)?.[1] ?? -1);

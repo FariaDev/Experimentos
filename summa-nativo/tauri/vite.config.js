@@ -7,6 +7,7 @@
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {defineConfig} from 'vite';
+import {pluginFolhasViteIgnore} from './scripts/referencias-dist.mjs';
 
 const TAURI_DIR = path.dirname(fileURLToPath(import.meta.url));
 const JSON_ATTRIBUTE = /,\s*\{\s*with:\s*\{\s*type:\s*'json'\s*\}\s*\}/g;
@@ -66,5 +67,5 @@ export default defineConfig({
       },
     },
   },
-  plugins: [semAtributoJson(), cascaNodeModules()],
+  plugins: [semAtributoJson(), cascaNodeModules(), pluginFolhasViteIgnore(TAURI_DIR)],
 });
