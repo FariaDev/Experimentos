@@ -11,7 +11,7 @@
    de partida vem de SUMMA_NATIVO_CASCA_PDF ou --pdf na config do Rust. */
 import {invoke} from '@tauri-apps/api/core';
 import {CSS_LINE_HEIGHT_NORMAL} from './line-height-normal-gerado.mjs';
-import {TEXTO_OPENCODE_AUSENTE, abrirConversaNoServe, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, pastaDaConversa, proximoPassoRolagem, registrarMarcaDeTurno} from './apoio-shim.mjs';
+import {TEXTO_OPENCODE_AUSENTE, admitirSessaoNoServidor, criarMetodosTutor, criarPonteDeMedicao, criarReligadorPonteTutor, criarTransporteTutor, instalarReescritaPdfjs, palpiteModoBarra, pastaDaConversa, proximoPassoRolagem, registrarMarcaDeTurno} from './apoio-shim.mjs';
 import {criarTurnoPrincipal} from './turno-principal.mjs';
 import {atualizarConversaNaVez, gravarConversaNativa, lerConversaNativa} from './loja-conversa.mjs';
 import {naFilaDaConversa} from './fila-conversa.mjs';
@@ -790,7 +790,7 @@ async function idServidorSessaoAtual() {
     sessaoAtualVar = {...sessaoAtualVar, nativeSessionId: registro.nativeSessionId};
     return String(registro.nativeSessionId);
   }
-  return String(sessaoAtualVar.id || '');
+  return '';
 }
 
 /** @returns {Promise<any>} o descritor público da sessão corrente */
@@ -908,6 +908,7 @@ const recuperacaoModeloTutor = criarRecuperacaoModelo({
        `opencode-adapter-controls.mts:178-181`; rota do `ses_` em
        `opencode-tutor-host.cjs:146-152`). */
     const serverId = await idServidorSessaoAtual();
+    if (!serverId) return false;
     const troca = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/model`, {model: ref}).catch(() => null);
     return !!troca && troca.status >= 200 && troca.status < 300;
   },
@@ -953,6 +954,7 @@ const tradutorTutor = criarTradutorTutor({
     void (async () => {
       const serverId = typeof dados?.sessionID === 'string' && dados.sessionID
         ? dados.sessionID : await idServidorSessaoAtual();
+      if (!serverId) return;
       const resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {decision: 'reject'});
       if (resposta?.status === 400) {
         await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {reply: 'reject'});
@@ -5106,7 +5108,7 @@ const deskReal = {
       await deskReal.connect();
     }
     const serverId = await idServidorSessaoAtual();
-    if (configCasca?.tutorReal !== true || sessaoAtualVar.path === DESCRITOR_TUTOR || registroAtual?.nativeSessionId) {
+    if (serverId && (configCasca?.tutorReal !== true || sessaoAtualVar.path === DESCRITOR_TUTOR || registroAtual?.nativeSessionId)) {
       await tutorHttp('POST', '/api/session', {id: serverId}).catch(() => null);
     }
     /* `openCodeSettings` fiel: abrir/atualizar o seletor (mudança vazia) pede
@@ -5814,9 +5816,12 @@ async function sincronizarSessaoDoBoot() {
 /**
  * Adota o descritor legado opencode na loja viva (`conversations/`), sem
  * tocar no arquivo legado: se o descritor ainda não existe na pasta viva,
- * copia o conteúdo validado para `conversations/opencode-<uuid>.json`; o
- * `ses_` legado fica no descritor e, sem ele (`null`), cunha `ses_local_N`
- * como o `admitSession` fiel. Idempotente.
+ * copia o conteúdo validado para `conversations/opencode-<uuid>.json`. O
+ * `ses_` legado fica no descritor; sem ele (`null`), fica `null` como na
+ * fiel (`conversations.cjs:246`) — o servidor cunha o `ses_` no POST sem
+ * `id` (`opencode-adapter.cjs:204-210`) e o id é gravado uma vez em
+ * `garantirSessaoLegadaNoServidor` (`opencode-session-record.mts:16-58`).
+ * Idempotente.
  * @param {string} token @param {Record<string, any>} dados o `abrirConversa` do leitor
  * @returns {Promise<{caminho: string, registro: Record<string, any>, nativeSessionId: string}>}
  */
@@ -5841,13 +5846,8 @@ async function adotarConversaLegadaOpencode(token, dados) {
       registro = await sessoes.lerRegistro(caminho);
     }
     if (!registro) throw Error(`Descritor legado ilegível: ${token}`);
-    let nativeSessionId = typeof registro.nativeSessionId === 'string' && registro.nativeSessionId
+    const nativeSessionId = typeof registro.nativeSessionId === 'string' && registro.nativeSessionId
       ? registro.nativeSessionId : '';
-    if (!nativeSessionId) {
-      nativeSessionId = `ses_local_${await sessoes.proximoNumeroLocal()}`;
-      const atualizado = await atualizarConversaNaVez(invoke, nome, {nativeSessionId});
-      registro = atualizado || {...registro, nativeSessionId};
-    }
     /* Fiel `prepareNative` (`tutor-engine-host.cjs:232-235`): o transcript
        importado é carimbado uma vez ao retomar opencode NÃO estabelecido com
        mensagens, no próprio descritor. */
@@ -5875,40 +5875,48 @@ async function adotarConversaLegadaOpencode(token, dados) {
 /**
  * Garante o `ses_` no servidor do porte, como o `admitSession` fiel: achou →
  * reaproveita; não achou → `POST /api/session` com o mesmo id (o servidor
- * novo recria a sessão vazia com esse id). A pasta da conversa é criada
- * antes, como o `prepareNative` fiel (`tutor-engine-host.cjs:230`).
- * @param {string} ses @param {any} entrada registro adotado @returns {Promise<boolean>}
+ * novo recria a sessão vazia com esse id); sem id no descritor → `POST` sem
+ * `id` e grava o id cunhado pelo servidor uma vez, na fila da conversa
+ * certa (`admitirSessaoNoServidor`). A pasta da conversa é criada antes, como
+ * o `prepareNative` fiel (`tutor-engine-host.cjs:230`).
+ * @param {string} caminho caminho absoluto do descritor adotado
+ * @param {string} ses `ses_` já gravado no descritor ('' quando `null`)
+ * @param {Record<string, any>} registro registro adotado
+ * @returns {Promise<string>} o `ses_` garantido, ou '' em falha
  */
-async function garantirSessaoLegadaNoServidor(ses, entrada) {
+async function garantirSessaoLegadaNoServidor(caminho, ses, registro) {
   try {
     await garantirTutor();
-    await abrirConversaNoServe({
-      invoke, tutorHttp, idConversa: entrada.id, sessaoAtual: ses,
-      registrarMcp: async (pasta) => {
-        const desfecho = await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada});
-        if (desfecho?.connected !== true) {
-          emitirParaOuvintes({
-            type: 'desk_warn', conversationId: String(entrada.path || ''),
-            message: mensagemFalhaMcp(desfecho?.status), code: 'OPENCODE_MCP_FAILED',
-          });
-        }
-        return desfecho;
+    const atualizado = await admitirSessaoNoServidor(
+      {invoke, tutorHttp, sessoes, registrarChamada, registrarReal},
+      caminho, registro, '',
+      {
+        registrarMcp: async (pasta) => {
+          const desfecho = await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada});
+          if (desfecho?.connected !== true) {
+            emitirParaOuvintes({
+              type: 'desk_warn', conversationId: String(caminho || ''),
+              message: mensagemFalhaMcp(desfecho?.status), code: 'OPENCODE_MCP_FAILED',
+            });
+          }
+          return desfecho;
+        },
+        antesDoPost: async (/** @type {string} */ sesAtual) => {
+          if (!sesAtual) return false;
+          const achada = await tutorHttp('GET', `/api/session/${encodeURIComponent(sesAtual)}`);
+          if (achada.status >= 200 && achada.status < 300) {
+            registrarReal('retomadaLegada', `${sesAtual} já está no servidor do porte`);
+            return true;
+          }
+          registrarReal('retomadaLegada', `${sesAtual} ausente no servidor (HTTP ${achada.status}); recriando com o mesmo id`);
+          return false;
+        },
       },
-      registrarReal, registrarChamada,
-      antesDoPost: async () => {
-        const achada = await tutorHttp('GET', `/api/session/${encodeURIComponent(ses)}`);
-        if (achada.status >= 200 && achada.status < 300) {
-          registrarReal('retomadaLegada', `${ses} já está no servidor do porte`);
-          return true;
-        }
-        registrarReal('retomadaLegada', `${ses} ausente no servidor (HTTP ${achada.status}); recriando com o mesmo id`);
-        return false;
-      },
-    });
-    return true;
+    );
+    return String(atualizado?.nativeSessionId || ses || '');
   } catch (erro) {
-    registrarChamada('retomadaLegada', `${ses} não garantido no servidor: ${erro}`);
-    return false;
+    registrarChamada('retomadaLegada', `${ses || 'sem ses_'} não garantido no servidor: ${erro}`);
+    return '';
   }
 }
 
@@ -5918,13 +5926,15 @@ async function garantirSessaoLegadaNoServidor(ses, entrada) {
  * @param {Record<string, any>} carga a carga do `connect` normal
  * @param {string} token token legado (retrato de reserva, relido do disco)
  * @param {string} ses o `ses_` adotado
+ * @param {string} [caminhoAlvo] descritor da conversa adotada (se vazio, usa a corrente)
  * @returns {Promise<Record<string, any>[]>} as mensagens da tela
  */
-async function mesclarCargaRetomada(carga, token, ses) {
+async function mesclarCargaRetomada(carga, token, ses, caminhoAlvo = '') {
   const doServidor = Array.isArray(carga?.messages) ? carga.messages : [];
   const curso = String(cursoAtualB7().id || '');
-  const caminho = sessaoAtualVar.path !== DESCRITOR_TUTOR
-    ? String(sessaoAtualVar.path || '') : sessoes.caminhoAtualDoCurso(curso);
+  const caminho = caminhoAlvo
+    || (sessaoAtualVar.path !== DESCRITOR_TUTOR
+      ? String(sessaoAtualVar.path || '') : sessoes.caminhoAtualDoCurso(curso));
   const registro = caminho ? await sessoes.lerRegistro(caminho) : null;
   let retrato = Array.isArray(registro?.messages) && registro.messages.length ? registro.messages : null;
   if (leitorLegado) {
@@ -5968,29 +5978,49 @@ async function abrirLegado(token, courseIdHint = '') {
     }
   }
   lateral.suspender();
+  escopoLegadoVar = null;
   const retomavel = ehRetomavelLegada(dados);
   /* O `ses_` vivo mora no descritor da conversa adotada; a sessão é o
      caminho absoluto de `conversations/opencode-<uuid>.json`, como a fiel. */
   let sesLegado = '';
   let sessaoAdotada = '';
+  let cursoAdotado = '';
   if (retomavel) {
     const adotada = await adotarConversaLegadaOpencode(token, dados);
     sesLegado = String(adotada.nativeSessionId || adotada.registro?.nativeSessionId || '');
     sessaoAdotada = adotada.caminho;
     const curso = String(adotada.registro?.courseId || destino || cursoAtualB7().id || '');
+    cursoAdotado = curso;
     await sessoes.definirCorrenteDoCurso(curso, sessaoAdotada, {gravar: true, origem: 'abrirLegado'});
     const publico = await sessoes.publicoDeCaminho(sessaoAdotada);
-    trocarSessaoAtual(publico);
-    if (tutorLigado()) await garantirSessaoLegadaNoServidor(sesLegado, {id: uuidDoCaminhoConversa(sessaoAdotada)});
+    if (sessoes.caminhoAtualDoCurso(curso) === sessaoAdotada) trocarSessaoAtual(publico);
+    if (tutorLigado()) {
+      const idNoServidor = await garantirSessaoLegadaNoServidor(sessaoAdotada, sesLegado, adotada.registro);
+      if (idNoServidor) sesLegado = idNoServidor;
+      if (sesLegado && sessaoAtualVar.path === sessaoAdotada
+        && sessoes.caminhoAtualDoCurso(curso) === sessaoAdotada) {
+        sessaoAtualVar = {...sessaoAtualVar, nativeSessionId: sesLegado};
+      }
+    }
   }
-  escopoLegadoVar = {
-    token, courseId: destino || cursoAtualB7().id, engine: dados.engine,
-    ...(retomavel ? {retomavel: true, nativeSessionId: sesLegado, sessao: sessaoAdotada} : {}),
-  };
-  if (retomavel && tutorLigado() && connectNormalTutor) {
+  const aindaNaAdotada = () => retomavel && sessaoAdotada !== ''
+    && sessaoAtualVar.path === sessaoAdotada
+    && sessoes.caminhoAtualDoCurso(cursoAdotado || String(destino || cursoAtualB7().id || '')) === sessaoAdotada;
+  if (!retomavel) {
+    escopoLegadoVar = {token, courseId: destino || cursoAtualB7().id, engine: dados.engine};
+  } else if (aindaNaAdotada()) {
+    escopoLegadoVar = {
+      token, courseId: destino || cursoAtualB7().id, engine: dados.engine,
+      retomavel: true, nativeSessionId: sesLegado, sessao: sessaoAdotada,
+    };
+  }
+  if (retomavel && tutorLigado() && connectNormalTutor && aindaNaAdotada()) {
     try {
       const carga = await connectNormalTutor();
-      carga.messages = await mesclarCargaRetomada(carga, token, sesLegado);
+      carga.messages = await mesclarCargaRetomada(carga, token, sesLegado, sessaoAdotada);
+      if (escopoLegadoVar?.sessao === sessaoAdotada && !escopoLegadoVar.nativeSessionId) {
+        escopoLegadoVar.nativeSessionId = await idServidorSessaoAtual().catch(() => '');
+      }
       registrarReal('abrirLegado', `${token} retomada no tutor (${sesLegado}, ${carga.messages.length} mensagens)`);
       return carga;
     } catch (erro) {
@@ -6062,7 +6092,11 @@ async function abrirLegado(token, courseIdHint = '') {
   deskReal.connect = async () => {
     if (escopoLegadoVar?.retomavel && tutorLigado()) {
       const carga = await connectAntesLegado();
-      carga.messages = await mesclarCargaRetomada(carga, escopoLegadoVar.token, String(escopoLegadoVar.nativeSessionId || ''));
+      carga.messages = await mesclarCargaRetomada(carga, escopoLegadoVar.token,
+        String(escopoLegadoVar.nativeSessionId || ''), String(escopoLegadoVar.sessao || ''));
+      if (!escopoLegadoVar.nativeSessionId) {
+        escopoLegadoVar.nativeSessionId = await idServidorSessaoAtual().catch(() => '');
+      }
       return carga;
     }
     if (escopoLegadoVar && leitorLegado) {

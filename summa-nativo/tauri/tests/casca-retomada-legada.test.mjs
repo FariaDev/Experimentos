@@ -348,7 +348,7 @@ test('opencode não estabelecida sem ses_ retoma com id cunhado na loja própria
   const carga = await desk.openSession(token);
   const adotada = JSON.parse(conversasVirtual.get(`opencode-${U_NAO_ESTABELECIDA}.json`) || '{}');
   assert.equal(adotada.id, U_NAO_ESTABELECIDA, 'id = record.id UUID do descritor legado');
-  assert.match(String(adotada.nativeSessionId), /^ses_local_\d+$/, 'ses cunhado no padrão das sessões próprias fica em nativeSessionId');
+  assert.match(String(adotada.nativeSessionId), /^ses_fake_\d+$/, 'o id cunhado pelo servidor no POST sem id fica em nativeSessionId');
   assert.equal(carga.session, CAMINHO_NAO_ESTABELECIDA);
   assert.deepEqual(carga.messages.map((/** @type {any} */ m) => m.content[0].text), ['pergunta sem resposta']);
   assert.ok(servidorSessoes.has(adotada.nativeSessionId), 'sessão cunhada garantida no servidor (POST {id})');

@@ -11,8 +11,9 @@ import {MSG_COMPACTACAO_INCONFIRMADA, MSG_COMPACTACAO_OCUPADA, MSG_COMPACTACAO_R
 import {montarInstrucoesTutor} from './instrucoes-tutor.mjs';
 import {markTutorPrompt, visibleHistory} from './src/agents/tutor-prompt-text.mjs';
 import {admitirSessaoDaResposta, comporPromptTutor, garantirMcpMesaNaPasta, mensagemFalhaMcp, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
-import {LOJA_CONVERSA_MAX_TURNOS, acrescentarMarcaTurno, atualizarConversaNativa, criarConversaNativa, existeConversaNativa, gravarConversaNativa, lerConversaNativa, nomeDeConversaNativa, recuperarConversaNativa} from './loja-conversa.mjs';
+import {LOJA_CONVERSA_MAX_TURNOS, acrescentarMarcaTurno, atualizarConversaNaVez, atualizarConversaNativa, criarConversaNativa, existeConversaNativa, gravarConversaNativa, lerConversaNativa, nomeDeConversaNativa, recuperarConversaNativa} from './loja-conversa.mjs';
 import {caminhoDoDescritorConversa, criarLojaDeSessoes, ehCaminhoDeConversaNativa, nomeDoCaminhoConversa, sessaoPublica, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
+import {naFilaDaConversa} from './fila-conversa.mjs';
 import {transcricaoImportada} from './backup-regras.mjs';
 import {injetarMarcasTurno} from './marcas-turno.mjs';
 import {previaDaConversaNativa, resolverMensagensDaConversa} from './anexos-conversa.mjs';
@@ -447,9 +448,9 @@ export async function lerHistoricoPaginadoTutor(tutorHttp, serverId) {
  * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>,
  *   idConversa: string | {id?: string} | null | undefined,
- *   sessaoAtual?: string, titulo?: string,
+ *   sessaoAtual?: string, titulo?: string, pasta?: string,
  *   registrarMcp?: ((pasta: string) => Promise<any>) | null,
- *   antesDoPost?: (() => Promise<boolean>) | null,
+ *   antesDoPost?: ((sessaoAtual: string) => Promise<boolean>) | null,
  *   registrarReal?: (n: string, d: unknown) => void,
  *   registrarChamada?: (n: string, d: unknown) => void}} opcoes
  * @returns {Promise<{pasta: string, mcp: any, idSessao: string}>}
@@ -460,17 +461,67 @@ export async function abrirConversaNoServe(opcoes) {
   const registrarMcp = Object.hasOwn(opcoes, 'registrarMcp')
     ? opcoes.registrarMcp
     : (pasta) => registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada});
-  const pasta = await pastaDaConversa(invoke, idConversa);
+  const pasta = typeof opcoes.pasta === 'string' && opcoes.pasta
+    ? opcoes.pasta : await pastaDaConversa(invoke, idConversa);
   const mcp = typeof registrarMcp === 'function' ? await registrarMcp(pasta) : null;
-  if (typeof antesDoPost === 'function' && await antesDoPost()) {
-    return {pasta, mcp, idSessao: String(sessaoAtual || '')};
+  const idAtual = String(sessaoAtual || '');
+  if (typeof antesDoPost === 'function' && await antesDoPost(idAtual)) {
+    return {pasta, mcp, idSessao: idAtual};
   }
   const criada = await tutorHttp('POST', '/api/session', {
-    ...(sessaoAtual ? {id: sessaoAtual} : {}), title: titulo, location: {directory: pasta},
+    ...(idAtual ? {id: idAtual} : {}), title: titulo, location: {directory: pasta},
     ...(opcoes.model ? {model: opcoes.model} : {}),
   });
-  const idSessao = admitirSessaoDaResposta(criada, {sessaoAtual, registrarChamada});
+  const idSessao = admitirSessaoDaResposta(criada, {sessaoAtual: idAtual, registrarChamada});
   return {pasta, mcp, idSessao};
+}
+
+/**
+ * Garante o `ses_` da conversa no servidor e grava no descritor uma vez, como
+ * o `admitSession`/`onSessionId` fiéis (`opencode-adapter.cjs:191-211`,
+ * `opencode-session-record.mts:16-58`): com `ses_` já gravado manda o `POST`
+ * com o mesmo `id`; sem ele manda sem `id`, valida a resposta com
+ * `admitirSessaoDaResposta` (recusa marcada `err.opencode.sessionRefused` /
+ * `otherSession`) e grava o id cunhado pelo servidor no descritor da conversa
+ * certa, dentro da fila dela (`atualizarConversaNaVez`).
+ * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
+ *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>,
+ *   sessoes: ReturnType<typeof criarLojaDeSessoes>,
+ *   registrarChamada?: (n: string, d: unknown) => void,
+ *   registrarReal?: (n: string, d: unknown) => void}} deps
+ * @param {string} caminho caminho absoluto do descritor da conversa
+ * @param {Record<string, any>} registro descritor lido
+ * @param {string} pasta pasta da conversa ('' recalcula pelo id do registro)
+ * @param {{registrarMcp?: ((pasta: string) => Promise<any>) | null,
+ *   antesDoPost?: ((sessaoAtual: string) => Promise<boolean>) | null}} [opcoes]
+ * @returns {Promise<Record<string, any>>}
+ */
+export async function admitirSessaoNoServidor(deps, caminho, registro, pasta, {registrarMcp = null, antesDoPost = null} = {}) {
+  const {invoke, tutorHttp, sessoes} = deps;
+  const registrarChamada = deps.registrarChamada || (() => {});
+  const registrarReal = deps.registrarReal || (() => {});
+  if (registro?.engine && registro.engine !== 'opencode') return registro;
+  const nome = nomeDeConversaNativa(caminho);
+  return await naFilaDaConversa(nome, async () => {
+    const fresco = (await sessoes.lerRegistro(caminho).catch(() => null)) || registro;
+    const id = String(fresco?.id || uuidDoCaminhoConversa(caminho));
+    const sessaoAtual = typeof fresco?.nativeSessionId === 'string' && fresco.nativeSessionId
+      ? fresco.nativeSessionId : '';
+    const {idSessao} = await abrirConversaNoServe({
+      invoke, tutorHttp, idConversa: id, sessaoAtual, pasta,
+      registrarMcp: typeof registrarMcp === 'function' ? registrarMcp : null,
+      ...(typeof antesDoPost === 'function' ? {antesDoPost} : {}),
+      registrarReal, registrarChamada,
+    });
+    if (sessaoAtual) return fresco;
+    try {
+      const atualizado = await atualizarConversaNaVez(invoke, nome, {nativeSessionId: idSessao});
+      return atualizado || {...fresco, id, nativeSessionId: idSessao};
+    } catch (erro) {
+      registrarChamada('conversaGravar', `descritor da conversa ${String(id || '?')}: ${erro}`);
+      return {...fresco, id, nativeSessionId: idSessao};
+    }
+  });
 }
 
 const LIMITE_PADRAO_INSTRUCOES_BYTES = 7000;
@@ -803,32 +854,15 @@ export function criarMetodosTutor(deps) {
   }
 
   /** Garante o `ses_` da conversa no servidor com o mesmo contrato do
-   *  `admitSession` fiel: descritor sem `ses_` deixa o servidor cunhar e o
-   *  `onSessionId` grava no descritor uma vez. */
-  async function admitirSessaoNoServidor(caminho, registro, pasta, {registrarMcp, conversationId = '', notificarMcp = true}) {
-    const id = String(registro?.id || uuidDoCaminhoConversa(caminho));
-    if (registrarMcp) await registrarMcpNaPasta(pasta, notificarMcp, conversationId || caminho);
-    if (typeof registro?.nativeSessionId === 'string' && registro.nativeSessionId) {
-      const criada = await tutorHttp('POST', '/api/session', {
-        id: registro.nativeSessionId, title: tituloSessaoServidorTutor(), location: {directory: pasta},
-      });
-      if (criada.status !== 200) throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
-      return registro;
-    }
-    const criada = await tutorHttp('POST', '/api/session', {
-      title: tituloSessaoServidorTutor(), location: {directory: pasta},
-    });
-    const idNovo = criada.payload?.data?.id ?? criada.payload?.id ?? '';
-    if (criada.status < 200 || criada.status >= 300 || typeof idNovo !== 'string' || !/^ses[A-Za-z0-9_-]{1,80}$/.test(idNovo)) {
-      throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
-    }
-    try {
-      const atualizado = await sessoes.atualizarDescritor(caminho, {nativeSessionId: idNovo});
-      return atualizado || {...registro, id, nativeSessionId: idNovo};
-    } catch (erro) {
-      registrarErroDescritor(id, erro);
-      return {...registro, id, nativeSessionId: idNovo};
-    }
+   *  `admitSession` fiel (ver `admitirSessaoNoServidor` no topo deste módulo):
+   *  descritor sem `ses_` deixa o servidor cunhar e o `onSessionId` grava no
+   *  descritor uma vez. */
+  async function admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp, conversationId = '', notificarMcp = true}) {
+    return await admitirSessaoNoServidor(
+      {invoke, tutorHttp, sessoes, registrarChamada, registrarReal},
+      caminho, registro, pasta,
+      {registrarMcp: registrarMcp ? (pastaDaVez) => registrarMcpNaPasta(pastaDaVez, notificarMcp, conversationId || caminho) : null},
+    );
   }
 
   /** Garante a sessão corrente (estado -> descritor) no servidor e a devolve. */
@@ -861,7 +895,7 @@ export function criarMetodosTutor(deps) {
     if (!criadaNoServe) {
       const precisaRegistrar = opcoes?.registrarMcp === true || criadaAgora || !mcpRegistradoPorPasta.has(chaveMcpDaPasta(pasta));
       const notificarMcp = opcoes?.registrarMcp === true || criadaAgora || !mcpIndisponivelNaPasta(pasta);
-      registro = await admitirSessaoNoServidor(caminho, registro, pasta, {registrarMcp: precisaRegistrar, conversationId: caminho, notificarMcp});
+      registro = await admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp: precisaRegistrar, conversationId: caminho, notificarMcp});
     }
     if (opcoes?.prepararNative === true) registro = await prepararDescritorSessao(caminho, registro);
     const info = await sessoes.infoDaSessao(caminho);
@@ -873,13 +907,14 @@ export function criarMetodosTutor(deps) {
     const precisaGravar = atualEstado.session !== caminho
       || estadoCurso.session !== caminho
       || JSON.stringify(listaSalva) !== JSON.stringify(listaAtual.map((s) => ({path: s.path, started: s.started, preview: s.preview})));
-    if (precisaGravar) {
+    const segueCorrente = sessoes.caminhoAtualDoCurso(curso) === anteriorCaminho;
+    if (precisaGravar && segueCorrente) {
       await sessoes.definirCorrenteDoCurso(curso, caminho, {
         gravar: true, origem: 'connect',
         lembrarAnterior: Boolean(anteriorCaminho && anteriorCaminho !== caminho && await sessoes.existeNoDisco(anteriorCaminho)),
       });
     }
-    deps.trocarSessaoAtual(descritorPublico(descricao));
+    if (segueCorrente) deps.trocarSessaoAtual(descritorPublico(descricao));
     const lista = await sessoes.listaDoCurso(curso);
     return {loja: {sessions: lista}, descricao, pasta, registro};
   }
@@ -891,6 +926,7 @@ export function criarMetodosTutor(deps) {
    *  Resposta não-ok vira o parcial de `allMessages`; exceção vira `[]`, como
    *  o `adapter.history().catch(() => [])` de `get_messages` (`service.cjs:294-295`). */
   async function historicoConvertido(serverId) {
+    if (!serverId) return [];
     try {
       const convertido = converterHistoricoTutor({data: await lerHistoricoPaginadoTutor(tutorHttp, serverId)});
       return visibleHistory(convertido, promptPorSessao.get(chaveNotaDaSessao(serverId)) || '');
@@ -1033,8 +1069,8 @@ export function criarMetodosTutor(deps) {
     };
   }
 
-  /** @type {Promise<any> | null} */
-  let connectEmVoo = null;
+  /** @type {Map<string, Promise<any>>} */
+  const connectsEmVoo = new Map();
   return {
     /* Connect simultâneo (renderer + sonda/outro painel) compartilha o
        MESMO voo: duas cargas concorrentes liam a loja vazia e criavam duas
@@ -1046,8 +1082,11 @@ export function criarMetodosTutor(deps) {
         registrarChamada('connect', 'tutor desligado');
         return Promise.reject(new Error(TEXTO_OPENCODE_AUSENTE));
       }
-      if (!connectEmVoo) {
-        connectEmVoo = (async () => {
+      const cursoAtual = String(deps.cursoDoPrompt?.() || sessoes.cursoAtualId() || '');
+      const alvoConnect = sessoes.caminhoAtualDoCurso(cursoAtual) || '(sem-sessao)';
+      let voo = connectsEmVoo.get(alvoConnect);
+      if (!voo) {
+        voo = (async () => {
           registrarReal('connect', 'sessão, modelos e medidor pelo OpenCode local');
           await turnoPrincipal.aguardar();
           await garantirTutor();
@@ -1061,9 +1100,10 @@ export function criarMetodosTutor(deps) {
             await deps.sincronizarHistoricoLateral();
           }
           return carga;
-        })().finally(() => { connectEmVoo = null; });
+        })().finally(() => { if (connectsEmVoo.get(alvoConnect) === voo) connectsEmVoo.delete(alvoConnect); });
+        connectsEmVoo.set(alvoConnect, voo);
       }
-      return connectEmVoo;
+      return voo;
     },
     connectCancel: async () => {
       if (!tutorLigado()) {
@@ -1120,7 +1160,21 @@ export function criarMetodosTutor(deps) {
         };
       }
       await turnoPrincipal.aguardar();
-      const {loja, descricao, pasta, registro} = await sessaoCorrenteCompleta();
+      /** @type {{loja: any, descricao: any, pasta: string, registro: any}} */
+      let sessaoDaVez;
+      try {
+        sessaoDaVez = await sessaoCorrenteCompleta();
+      } catch (erro) {
+        /* `tutor-prompt-host.cjs:176-177` fiel: falha ao conectar/admitir a
+           sessão antes do POST devolve retryable true com a mensagem do erro,
+           sem incerteza (ex.: `POST /api/session` recusado = sessionRefused). */
+        return {
+          sent: false, retryable: true,
+          error: /** @type {any} */ (erro)?.message || String(erro),
+          ...(fatosPassividade ? {passivity: fatosPassividade} : {}),
+        };
+      }
+      const {loja, descricao, pasta, registro} = sessaoDaVez;
       const serverId = String(descricao.nativeSessionId || '');
       /* B16: a conversa e o revisável do turno são capturados na entrega,
          como `studentSession`/`studentCourse` do `tutor-prompt-host.cjs:124`
@@ -1415,7 +1469,7 @@ export function criarMetodosTutor(deps) {
       const id = String(registro.id || uuidDoCaminhoConversa(caminho));
       const pasta = await pastaDaConversa(invoke, id);
       await registrarMcpNaPasta(pasta, true, caminho);
-      registro = await admitirSessaoNoServidor(caminho, registro, pasta, {registrarMcp: false});
+      registro = await admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp: false});
       await sessoes.definirCorrenteDoCurso(curso, caminho, {gravar: true, origem: 'openSession'});
       const descricao = sessaoPublica({...encontrada, ...registro, path: caminho});
       deps.trocarSessaoAtual(descritorPublico(descricao));
