@@ -167,12 +167,14 @@ resto 58).
   de memória 20 Mpx (leitor próprio da fatia, não o da casca real).
 - [~] Leitor real da casca (B.2): abrir material, primeira página
   (`pdf-page-rendered`), rolagem/virtualização idênticas.
-  **Volta a `[~]` (Duet, 17–18/12):** a linha "A matriz A e …" mede até 3 px diferente da 1.5.3; decisão do Lucas. Ver ESTADO, 18/12.
+  **Diferença aceita pelo Lucas (18/12 13:29):** na linha "A matriz A e …" o destaque da seleção fica até 3 px mais largo (375 × 372 px); o texto
+  visível é igual. Segue `[~]` só até a recaptura no claro posterior à mudança de altura de linha. Ver ESTADO, 18/12.
 - [~] Salto para a impressa 700 → física 710 e busca `quaterniao` no
   leitor real, nos dois temas, lado a lado com a 1.5.3
   (`par-pdf700-*`, `par-busca-*`). Teto de varredura de 400 pp. herdado
   sem mudança = paridade (busca "1/2" nos dois lados; DECISÃO B.2 nº 9).
-  **Volta a `[~]` (Duet, 17–18/12):** a linha "A matriz A e …" mede até 3 px diferente da 1.5.3; decisão do Lucas. Ver ESTADO, 18/12.
+  **Diferença aceita pelo Lucas (18/12 13:29):** na linha "A matriz A e …" o destaque da seleção fica até 3 px mais largo (375 × 372 px); o texto
+  visível é igual. Segue `[~]` só até a recaptura no claro posterior à mudança de altura de linha. Ver ESTADO, 18/12.
 - [~] Zoom por Ctrl+roda e por atalhos (⌘=/⌃−) 100%→120%→100%,
   página escura (ida e volta), girar 90° e salto pelo
   sumário/outline (p.1→p.12), exercitados de verdade nos dois lados
@@ -185,7 +187,8 @@ resto 58).
   janela lógica de 1100×700 (2200×1400 px, `@2x`), semente sintética
   idêntica dos dois lados (o porte concede o PDF pela semente, como a
   fiel). Detalhe em `tauri/RESULTADO-B11-F1-LEITOR-TAMANHO.md`.
-  **Volta a `[~]` (Duet, 17–18/12):** a linha "A matriz A e …" mede até 3 px diferente da 1.5.3; decisão do Lucas. Ver ESTADO, 18/12.
+  **Diferença aceita pelo Lucas (18/12 13:29):** na linha "A matriz A e …" o destaque da seleção fica até 3 px mais largo (375 × 372 px); o texto
+  visível é igual. Segue `[~]` só até a recaptura no claro posterior à mudança de altura de linha. Ver ESTADO, 18/12.
 - [~] Seleção de texto e tinta: comportamento provado dos dois lados
   **Volta a `[~]` (Duet 16/12 20:37 BRT): evidência com semente B.7, recapturar sem semente** — dono plano-lacunas parte 1 (`tauri/RESULTADO-PLANO-SEMENTE.md`, `a65a61aa`, classe B).
   (1.5.3 isolada × porte Tauri) nos dois temas — arrastar seleciona,
@@ -214,7 +217,8 @@ resto 58).
   o caminho nativo e abre no leitor (provado do Finder ao painel,
   foto e log); fecha a DECISÃO B.2 nº 3.
 - [~] Dois painéis de leitura simultâneos como na 1.5.3 (B.2).
-  **Volta a `[~]` (Duet, 17–18/12):** a linha "A matriz A e …" mede até 3 px diferente da 1.5.3; decisão do Lucas. Ver ESTADO, 18/12.
+  **Diferença aceita pelo Lucas (18/12 13:29):** na linha "A matriz A e …" o destaque da seleção fica até 3 px mais largo (375 × 372 px); o texto
+  visível é igual. Segue `[~]` só até a recaptura no claro posterior à mudança de altura de linha. Ver ESTADO, 18/12.
 
 ## Chat do tutor e OpenCode (parte chat)
 

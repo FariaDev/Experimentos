@@ -3,6 +3,20 @@
 Atualizado em 2026-12-12 02:25 BRT pelo orquestrador. Um contexto novo
 retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
+## Placar diário de PARIDADE (Lucas via Duet, 18/12 13:30; vai em todo MARCO de fim de bloco)
+
+| Dia | Fechados `[~]`→`[x]` | Reabertos `[x]`→`[~]` | Caixas novas | Lacunas novas sem caixa | Fim do dia: `[x]` / `[~]` / total |
+|---|---|---|---|---|---|
+| 17/12 | 0 | 0 | 0 | 4 | 44 / 15 / 59 |
+| 18/12 (parcial, 13:40) | 0 | 4 (leitor de PDF) | 1 (matérias achadas no cofre) | 11 | 40 / 20 / 60 |
+
+- Conta as caixas do `PARIDADE.md` na `summa-nativo/fase-1`, pelo dia do commit, comparando item a item. O total sai de
+  `summa-nativo/comum/contar-paridade.sh`. Merge de fatia não fecha caixa.
+- Lacunas de 17/12: `activities.json` e `tutor-sessoes.json` próprios do porte, entrega incerta só em memória, altura de linha sem regra.
+- Lacunas de 18/12: busca de estudo (fechada em `b425d3f0`), linhas do `desk.log` (fechadas em `a6b1c58e`), promoção da Livre interrompida,
+  `piece-inspect`, laterais antigos em `curso-b1`, hora real nos horários do chat, dormir/acordar no Mac, suspensão no Windows e no Linux,
+  lookbehinds do macOS 13, adoção de pacote importado, cofre do sistema indisponível.
+
 ## Onde estamos
 
 - Branch `summa-nativo/fase-1` em worktree
@@ -5676,7 +5690,8 @@ quando o disco estiver livre de capturas. Xournal/chave do OpenCode Go: aguarda 
 
 ### Voltam a `[~]` (4 caixas do leitor de PDF; decisões do Duet de 17–18/12)
 - `PARIDADE.md:168,170,174,213`. Causa comum: a linha "A matriz A e …" mede 375 px no porte e 372 px na 1.5.3 (249 × 251 px com dois
-  leitores). O Duet não aceita 3 px; a decisão é do Lucas. Sem correção de kerning enquanto isso.
+  leitores). O Duet levou ao Lucas, que aceitou em 18/12 às 13:29 ("Aceito os 3 px"). Não corrigir kerning.
+  A aceitação vale só para essa linha, por essa causa; outra diferença nesses itens segue o critério normal.
   - O PDF aproxima "A" e o espaço. O Electron aproxima "A␣" e "␣A" no DOM e nenhum no canvas; o pdf.js escala um pelo outro e dá 372.
     O WebKit aproxima só "A␣" nos dois, escala 1:1 e dá a largura do próprio PDF. O texto é transparente: só a seleção/realce muda.
   - Recaptura com o bloco 4 (`d4cfd017`), oito estados nos dois temas: fora os dois leitores, só essa linha e o botão oklab aceito.
