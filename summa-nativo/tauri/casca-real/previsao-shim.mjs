@@ -32,8 +32,8 @@ const esperarAssentar = (ms) => new Promise((resolve) => setTimeout(resolve, ms)
  * @returns {{medir: (spec: any, tema?: string, largura?: number) => Promise<{previaId: string, height: number, errors: string[], consoleMessages: {level: string, text: string}[]}>,
  *   medirDocumento: (documentoHtml: string, opcoes?: {largura?: number, sobreposicoes?: (svg: any) => string[]}) => Promise<{height: number, rootHeight: number, plots: number, svgs: number, plotWarnings: string[], overlaps: string[], errors: string[]}>,
  *   montarDocumento: (spec: any, tema?: string) => string,
- *   montarDocumentoEstatico: (spec: any, tema?: string) => string,
- *   specDaPrevia: (previaId: string) => any}} o medidor já montado
+ *   montarDocumentoEstatico: (spec: any, tema?: string) => string}} o medidor já montado
+ *   (os rascunhos de prévia vivem no cartão: `activity-preview-drafts.cjs`).
  */
 export function criarMedidorDePrevia({montarDocumento, montarDocumentoEstatico, gravarDocumento, registrarReal, prazoMs = 6000}) {
   /**
@@ -53,8 +53,6 @@ export function criarMedidorDePrevia({montarDocumento, montarDocumentoEstatico, 
     return `mesa-activity://${idDoc}--v${versao}/index.html`;
   }
 
-  /** @type {Map<string, any>} spec medido por previaId (a publicação relê daqui) */
-  const previas = new Map();
   let contador = 0;
 
   /**
@@ -70,8 +68,8 @@ export function criarMedidorDePrevia({montarDocumento, montarDocumentoEstatico, 
    */
   async function medir(spec, tema, largura) {
     contador += 1;
-    const previaId = `prv-${Date.now().toString(36)}-${contador}`;
-    previas.set(previaId, spec);
+    const sufixo = `${Date.now().toString(36)}${(contador % 46656).toString(36).padStart(3, '0')}`.slice(-16);
+    const previaId = `prv-${sufixo.padStart(8, '0')}`;
     if (typeof document === 'undefined' || typeof window === 'undefined') {
       return {previaId, height: 0, errors: ['medição de prévia indisponível sem janela (ambiente de teste)'], consoleMessages: []};
     }
@@ -324,7 +322,5 @@ export function criarMedidorDePrevia({montarDocumento, montarDocumentoEstatico, 
     montarDocumento: (spec, tema) => montarDocumento(spec, tema),
     /** A variante estática para impressão sob srcdoc (sem script de inserção). @param {any} spec @param {string} [tema] @returns {string} */
     montarDocumentoEstatico: (spec, tema) => (montarDocumentoEstatico || montarDocumento)(spec, tema),
-    /** @param {string} previaId @returns {any} o spec medido (ou null) */
-    specDaPrevia: (previaId) => previas.get(previaId) || null,
   };
 }

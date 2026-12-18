@@ -54,9 +54,10 @@ function opcoesEstadoTravado(raiz, temaAtual) {
     nomeCurso: 'Curso B11 R5', pastaCurso: 'curso-b1', vaultPath: '', opencodePath: FAKE,
     semUiLanguage: true, bounds: {x: 69, y: 49, width: 1191, height: 763},
     extrasDesk: {chatWidth: 390, pdfSplit: 0.5, passivityNotice: true},
-    extrasEstado: {chatWidth: 390, pdfSplit: 0.5, passivityNotice: true, pdfs: [{
+    extrasCurso: {pdfs: [{
       path: pdfAula, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, cursoId: 'curso-b1',
     }]},
+    extrasEstado: {chatWidth: 390, pdfSplit: 0.5, passivityNotice: true},
   };
 }
 if (process.argv.includes('--seco')) {
@@ -88,11 +89,11 @@ function semearRuntime() {
   rmSync(RUNTIME, {recursive: true, force: true});
   rmSync(HOME_PROVA, {recursive: true, force: true});
   mkdirSync(HOME_PROVA, {recursive: true});
+  mkdirSync(path.dirname(PDF_AULA), {recursive: true});
+  writeFileSync(PDF_AULA, gerarPdfComOutline());
   estadoMontado = montarEstadoTravado('mesa-limpa', {
     ...opcoesEstadoTravado(RUNTIME, TEMA), lado: 'fiel', raiz: RUNTIME, tema: TEMA,
   });
-  mkdirSync(path.dirname(PDF_AULA), {recursive: true});
-  writeFileSync(PDF_AULA, gerarPdfComOutline());
   console.log(`estado travado R5menu: hash=${estadoMontado.hash}`);
 }
 

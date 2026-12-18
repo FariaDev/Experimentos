@@ -163,7 +163,11 @@ export function compararLojasBoot(antes, dir) {
   }
   const antesStats = JSON.parse(/** @type {string} */ (antes['study-stats.json']));
   const depoisStats = JSON.parse(/** @type {string} */ (depois['study-stats.json']));
-  for (const campo of CAMPOS_DE_BOOT) {
+  /* Só os campos de boot de `study-stats.json` entram nesta comparação: os
+     demais de `CAMPOS_DE_BOOT` (conversations/free) vivem em outros arquivos
+     e são cobertos pela projeção do estado travado. */
+  const camposDeBootStats = CAMPOS_DE_BOOT.filter((campo) => campo.startsWith('studyStats.'));
+  for (const campo of camposDeBootStats) {
     const caminho = caminhoLocalDoCampoDeBoot(campo);
     if (!(caminho in VALORES_DE_BOOT_ESPERADOS)) {
       throw new ErroLojasBoot(`CAMPOS_DE_BOOT: campo ${JSON.stringify(campo)} sem valor esperado em lojas-boot.mjs; esperado entrada em VALORES_DE_BOOT_ESPERADOS`);

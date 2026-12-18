@@ -25,7 +25,7 @@ function validarEstadoTravado(caminhoEstado) {
     console.error(`ERRO_ESTADO_TRAVADO: ${validado.mensagem}`);
     process.exit(1);
   }
-  return {estado: validado.estado, hashDeclarado: validado.hashDeclarado, hashFiel: validado.hashFiel, hashPorte: validado.hashPorte};
+  return {...validado};
 }
 
 const caminhoEstado = caminhoEstadoArg || process.env.ESTADO_PAR_METADADOS || '';
@@ -43,8 +43,19 @@ const resultado = compararEstruturas(
   filtrarEscopo(normalizarColecao(fiel, bases), escopo),
   filtrarEscopo(normalizarColecao(porte, bases), escopo),
 );
+const linhasPosGesto = metadado.tipo === 'pos-gesto' ? [
+  'tipo: pos-gesto',
+  `roteiro: ${metadado.roteiro.id} (hash ${metadado.roteiro.hash})`,
+  `hashSementeFiel: ${metadado.sementeDeclarada.fiel}`,
+  `hashSementePorte: ${metadado.sementeDeclarada.porte}`,
+  `hashAntesFiel: ${metadado.antes.fiel}`,
+  `hashAntesPorte: ${metadado.antes.porte}`,
+  `hashDepoisFiel: ${metadado.depois.fiel}`,
+  `hashDepoisPorte: ${metadado.depois.porte}`,
+] : [];
 const texto = [
   `estado: ${metadado.estado}`,
+  ...linhasPosGesto,
   `hashEstado: ${metadado.hashDeclarado}`,
   `hashFiel: ${metadado.hashFiel}`,
   `hashPorte: ${metadado.hashPorte}`,

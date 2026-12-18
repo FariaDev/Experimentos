@@ -218,7 +218,9 @@ function parDepoisDoBoot(base, frozenFiel, frozenPorte) {
 }
 
 test('campo de boot (Duet 17/12 04:25): meta.frozen gravado igual nos dois lados não muda o hash declarado', () => {
-  assert.deepEqual([...CAMPOS_DE_BOOT], ['studyStats.meta.frozen']);
+  assert.deepEqual([...CAMPOS_DE_BOOT], ['studyStats.meta.frozen', 'conversations[].delivery',
+    'conversations[].messages', 'conversations[].nativeEstablished', 'conversations[].nativeTurns',
+    'free.workspaces[].nativePath', 'free.workspaces[].rev', 'free.workspaces[].updatedAt']);
   comBase((base) => {
     const {fiel, meta} = parDepoisDoBoot(base, false, false);
     assert.equal(meta.hashFiel, fiel.hash);

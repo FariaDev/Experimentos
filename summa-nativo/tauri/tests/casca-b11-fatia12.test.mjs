@@ -11,6 +11,7 @@ import zlib from 'node:zlib';
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarMetodosPeca, normalizarPeca} from '../casca-real/peca-shim.mjs';
 import {criarMetodosCartaoAtividades, montarDocumentoAtividade, sha256HexTexto} from '../casca-real/cartao-atividades-shim.mjs';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 import {
   criarLeitorPaginasPdf, textoDaPaginaPdf, cortarTextoPaginaPdf, faixaPaginasPdf,
   tipoPaginaPdf, normalizarVisaoPaginaPdf, contagemGlifosMatematicos, desenharMarcasPdf,
@@ -116,12 +117,15 @@ test('fatia12 nº 7: o documento da peça carrega o kit (lib inline + marcação
 
 function criarMundoCartao() {
   const arquivos = new Map();
+  const loja = criarLojaAtividadesFake();
   const invoke = async (comando, args = {}) => {
     switch (comando) {
       case 'casca_estudo_ler': return arquivos.get(args.nome) ?? null;
       case 'casca_estudo_gravar': arquivos.set(args.nome, args.texto); return null;
       case 'casca_atividade_doc_gravar': arquivos.set(`doc:${args.id}@${args.versao}`, args.html); return null;
-      default: throw new Error(`comando inesperado no fake: ${comando}`);
+      default:
+        if (comando && comando.startsWith('casca_atividade_loja_')) return loja.invoke(comando, args);
+        throw new Error(`comando inesperado no fake: ${comando}`);
     }
   };
   const cartao = criarMetodosCartaoAtividades({
@@ -136,7 +140,7 @@ function criarMundoCartao() {
        `desk/activity-preview.cjs:229-236`): a peça é validada no publish. */
     checkPiece: (spec) => peca.verificarRoteiro(spec.peca, {}),
   });
-  return {cartao, arquivos};
+  return {cartao, arquivos, loja};
 }
 
 test('fatia12 nº 7: integração criar → inspecionar pela loja (a peça sai e volta a mesma)', async () => {
@@ -145,8 +149,10 @@ test('fatia12 nº 7: integração criar → inspecionar pela loja (a peça sai e
   assert.equal(peca.verificarRoteiro(payload.spec.peca, {}), 2);
   const escopo = await cartao.metodos.activityScope();
   /* `guard()` fiel (`desk/activity-host.cjs:114`): publicar exige toolCallId
-     não vazio; o payload de `criar_peca` sempre traz a identidade da chamada. */
-  const publicado = await cartao.activityPublishPreview({
+     não vazio; o payload de `criar_peca` sempre traz a identidade da chamada.
+     A 1.5.3 publica peça pelo spec direto da rota `/peca` (`desk/activity-bridge.cjs:216,320`;
+     `desk/activity-piece.cjs:16-26`; `desk/activity-host.cjs:105-137`), não por `publishPreview`. */
+  const publicado = await cartao.publicarAtividadeDaPonte({
     scopeRef: escopo.scopeRef, spec: payload.spec, toolCallId: payload.toolCallId || 'tc-fatia12',
   });
   assert.ok(/^act-[a-z0-9][a-z0-9-]{2,63}$/.test(publicado.id));
