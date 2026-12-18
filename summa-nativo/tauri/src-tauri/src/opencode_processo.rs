@@ -218,11 +218,6 @@ impl Drop for FilhoServe {
             let _ = crate::opencode_orfaos::marcar_parando(&ledger.runtime, &ledger.chave());
         }
         let prova = self.identidade();
-        if prova == Identidade::NaoNossa {
-            let _ = esperar_saida(&mut self.filho, Duration::from_millis(CARENCIA_MS));
-            self.limpar_ledger();
-            return;
-        }
         self.sinalizar(Sinal::Term, prova);
         if esperar_saida(&mut self.filho, Duration::from_millis(CARENCIA_MS)) {
             self.limpar_ledger();

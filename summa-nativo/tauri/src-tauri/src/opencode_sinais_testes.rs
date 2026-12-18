@@ -284,3 +284,35 @@ fn segundo_sinal_durante_encerramento_nao_trava() {
         inicio.elapsed()
     );
 }
+
+/// No logout o sistema manda SIGHUP e logo SIGTERM: o segundo não pode cortar a
+/// parada e deixar o servidor vivo (cada handler do Electron só restaura o próprio sinal).
+#[test]
+fn sinal_diferente_durante_encerramento_nao_corta_a_parada() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().to_path_buf();
+    let fake = dir.join("orfao-ignora-sigterm.cjs");
+    fs::write(
+        &fake,
+        "process.on('SIGTERM',()=>{});process.on('SIGINT',()=>{});process.stdout.write('server listening on http://127.0.0.1:43212\\n');setInterval(()=>{},1<<30);\n",
+    )
+    .unwrap();
+    let (ajudante, pid) = subir_ajudante_sinal(&dir, &fake);
+    let mut guarda = GuardaSinal {
+        dir: dir.clone(),
+        pid,
+        marcador: "orfao-ignora-sigterm.cjs".to_string(),
+        ajudante: Some(ajudante),
+        vizinho: None,
+    };
+    let pid_ajudante = i32::try_from(guarda.ajudante.as_ref().unwrap().id()).unwrap();
+    assert_eq!(unsafe { kill(pid_ajudante, SIGHUP) }, 0);
+    std::thread::sleep(Duration::from_millis(20));
+    assert_eq!(unsafe { kill(pid_ajudante, SIGTERM) }, 0);
+    let status = esperar_status(guarda.ajudante.as_mut().unwrap(), Duration::from_secs(10))
+        .expect("o app sai depois da parada");
+    guarda.ajudante = None;
+    assert_eq!(status.code(), Some(0), "saída pelo caminho normal: {status:?}");
+    assert!(!processo_existe(pid), "o servidor não pode ficar vivo");
+    assert!(ler_entrada(&dir.join("runtime")).is_none(), "ledger limpo");
+}

@@ -3,7 +3,8 @@
 //! async-signal-safe só marca o átomo e escreve o número do sinal no pipe;
 //! uma thread normal lê o pipe e executa a parada do servidor antes de pedir a
 //! saída ao Tauri (`AppHandle::exit`), passando pelo `RunEvent::Exit` de
-//! sempre. O primeiro sinal restaura o default; um segundo sinal não trava.
+//! sempre. Cada sinal restaura só o próprio default: repetir o mesmo derruba na
+//! hora; um diferente (SIGHUP e depois SIGTERM, no logout) não corta a parada.
 
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
@@ -21,21 +22,12 @@ extern "C" {
     fn read(fd: i32, buf: *mut c_void, count: usize) -> isize;
     fn write(fd: i32, buf: *const c_void, count: usize) -> isize;
     fn close(fd: i32) -> i32;
-    fn _exit(status: i32) -> !;
 }
 
 static PIPE_ESCRITA: AtomicI32 = AtomicI32::new(-1);
-static ENCERRANDO: AtomicBool = AtomicBool::new(false);
 static INSTALADO: AtomicBool = AtomicBool::new(false);
 
 extern "C" fn ao_receber_sinal(sinal: i32) {
-    if ENCERRANDO.swap(true, Ordering::SeqCst) {
-        /* Segundo sinal: default e saída imediata, sem esperar o worker. */
-        unsafe {
-            signal(sinal, SIG_DFL);
-            _exit(128 + sinal);
-        }
-    }
     /* Um tiro de graça, como o GracefulShutdownHandler do Electron. */
     unsafe {
         signal(sinal, SIG_DFL);
