@@ -59,6 +59,7 @@ fn codigo_erro_io(erro: &std::io::Error) -> String {
             32 | 33 => "EBUSY",
             39 | 112 => "ENOSPC",
             80 | 183 => "EEXIST",
+            267 => "ENOTDIR",
             _ => "",
         };
         #[cfg(not(any(unix, windows)))]
@@ -400,6 +401,77 @@ pub fn casca_config_ler(estado: tauri::State<'_, crate::EstadoConfig>) -> Config
         .unwrap_or(false);
     let caminhos_cursos_existentes = caminhos_cursos_existentes(config.as_ref());
     ConfigLida { existe: config.is_some(), config, vault_existe, caminhos_cursos_existentes }
+}
+
+/// O que `casca_cursos_descobrir` devolve: os nomes das pastas de
+/// `<vaultPath>/Courses` que são diretório (symlink seguido; link quebrado
+/// fica fora) e têm `_state.md`, na ordem do `readdirSync`; e o código do
+/// erro no formato do Node (`ENOTDIR`, `EACCES`, ...) quando `Courses`
+/// existe mas não dá para listar — é o código da linha fiel
+/// `pasta Courses do cofre ilegível (<código>): nenhuma matéria descoberta`.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct CursosDescoberta {
+    pub cursos: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub erro: Option<String>,
+}
+
+fn vault_path_do_config(config: Option<&Value>) -> Option<String> {
+    config?
+        .get("vaultPath")?
+        .as_str()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(str::to_string)
+}
+
+fn descobrir_cursos_no_vault(vault: Option<&str>) -> CursosDescoberta {
+    let Some(vault) = vault.map(str::trim).filter(|v| !v.is_empty()) else {
+        return CursosDescoberta { cursos: Vec::new(), erro: None };
+    };
+    let root = Path::new(vault).join("Courses");
+    if !root.exists() {
+        return CursosDescoberta { cursos: Vec::new(), erro: None };
+    }
+    let entradas = match std::fs::read_dir(&root) {
+        Ok(entradas) => entradas,
+        Err(erro) => {
+            let codigo = codigo_erro_io(&erro);
+            return CursosDescoberta {
+                cursos: Vec::new(),
+                erro: Some(if codigo.is_empty() { "erro".to_string() } else { codigo }),
+            };
+        }
+    };
+    let mut cursos = Vec::new();
+    for entrada in entradas.flatten() {
+        let pasta = entrada.path();
+        let nome = entrada.file_name().to_string_lossy().into_owned();
+        /* `metadata` segue symlink (o `statSync` fiel); link quebrado ou sem
+           permissão cai no `unwrap_or(false)` e fica fora. `_state.md` também
+           segue link, como `existsSync`. */
+        let eh_diretorio = std::fs::metadata(&pasta).map(|meta| meta.is_dir()).unwrap_or(false);
+        if eh_diretorio && pasta.join("_state.md").exists() {
+            cursos.push(nome);
+        }
+    }
+    CursosDescoberta { cursos, erro: None }
+}
+
+fn descobrir_cursos_config(config: Option<&Value>) -> CursosDescoberta {
+    let vault = vault_path_do_config(config);
+    descobrir_cursos_no_vault(vault.as_deref())
+}
+
+/// Leitura pura: lê o `config.json` isolado da casca (o `vaultPath` gravado;
+/// nenhum caminho vem da webview) e devolve as matérias de
+/// `<vault>/Courses` com `_state.md` na ordem do `readdirSync`. Nada é
+/// escrito — nem no config, nem no cofre.
+#[tauri::command]
+pub fn casca_cursos_descobrir(estado: tauri::State<'_, crate::EstadoConfig>) -> CursosDescoberta {
+    let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
+    let config = ler_json_objeto(&caminho_config(&dir));
+    descobrir_cursos_config(config.as_ref())
 }
 
 /// Recusa de `runtimePath` diferente da pasta da casca, como a fiel
@@ -769,6 +841,91 @@ mod testes {
         ));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn cursos_descoberta_espelha_discover_courses() {
+        let dir = dir_temporario("cursos-cofre");
+        let vault = dir.join("vault");
+        let courses = vault.join("Courses");
+        std::fs::create_dir_all(courses.join("Calculus I")).unwrap();
+        std::fs::write(courses.join("Calculus I").join("_state.md"), "---\ncourse: Calculus I\n---\n").unwrap();
+        std::fs::create_dir_all(courses.join("Sem Estado")).unwrap();
+        std::fs::write(courses.join("arquivo.txt"), "não é pasta").unwrap();
+        let mut esperados = vec!["Calculus I".to_string()];
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::symlink;
+            let fora = dir.join("fora").join("Linkada");
+            std::fs::create_dir_all(&fora).unwrap();
+            std::fs::write(fora.join("_state.md"), "---\ncourse: Linkada\n---\n").unwrap();
+            symlink(&fora, courses.join("Linkada")).unwrap();
+            symlink(dir.join("nao-existe"), courses.join("Quebrado")).unwrap();
+            let fora_sem_estado = dir.join("fora").join("SemEstadoLinkado");
+            std::fs::create_dir_all(&fora_sem_estado).unwrap();
+            symlink(&fora_sem_estado, courses.join("LinkSemEstado")).unwrap();
+            esperados.push("Linkada".to_string());
+        }
+        let config = serde_json::json!({ "vaultPath": vault.to_string_lossy() });
+        let lida = descobrir_cursos_config(Some(&config));
+        assert_eq!(lida.erro, None);
+        let mut achados = lida.cursos.clone();
+        achados.sort();
+        let mut ordenados = esperados.clone();
+        ordenados.sort();
+        assert_eq!(achados, ordenados, "só pasta-diretório com _state.md (symlink válido segue; quebrado e sem estado ficam fora)");
+        /* A ordem é a do read_dir (o readdirSync do Node), sem ordenação: */
+        let da_varredura: Vec<String> = std::fs::read_dir(&courses)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|nome| esperados.iter().any(|alvo| alvo == nome))
+            .collect();
+        assert_eq!(lida.cursos, da_varredura, "ordem do readdir preservada");
+        assert_eq!(
+            descobrir_cursos_no_vault(None),
+            CursosDescoberta { cursos: Vec::new(), erro: None }
+        );
+        assert_eq!(
+            descobrir_cursos_config(Some(&serde_json::json!({ "vaultPath": "" }))),
+            CursosDescoberta { cursos: Vec::new(), erro: None }
+        );
+        assert_eq!(
+            descobrir_cursos_no_vault(Some(dir.join("sem-cofre").to_string_lossy().as_ref())),
+            CursosDescoberta { cursos: Vec::new(), erro: None },
+            "Courses ausente devolve vazio sem erro"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn cursos_descoberta_courses_arquivo_devolve_enotdir() {
+        let dir = dir_temporario("cursos-arquivo");
+        let vault = dir.join("vault");
+        std::fs::create_dir_all(&vault).unwrap();
+        std::fs::write(vault.join("Courses"), "sou um arquivo").unwrap();
+        let lida = descobrir_cursos_no_vault(Some(vault.to_string_lossy().as_ref()));
+        assert!(lida.cursos.is_empty());
+        assert_eq!(lida.erro.as_deref(), Some("ENOTDIR"));
+        assert_eq!(std::fs::read_to_string(vault.join("Courses")).unwrap(), "sou um arquivo");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn cursos_descoberta_sem_permissao_devolve_eacces() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = dir_temporario("cursos-permissao");
+        let vault = dir.join("vault");
+        let courses = vault.join("Courses");
+        std::fs::create_dir_all(courses.join("Calculus I")).unwrap();
+        std::fs::write(courses.join("Calculus I").join("_state.md"), "x").unwrap();
+        std::fs::set_permissions(&courses, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let lida = descobrir_cursos_no_vault(Some(vault.to_string_lossy().as_ref()));
+        std::fs::set_permissions(&courses, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(lida.cursos.is_empty());
+        assert_eq!(lida.erro.as_deref(), Some("EACCES"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
