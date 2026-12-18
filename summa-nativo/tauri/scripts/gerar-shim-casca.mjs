@@ -122,6 +122,7 @@ function corpoEmbutivel(relativo) {
   return lerNormalizado(path.join(RAIZ, 'casca-real', relativo))
     .replace(/^\/\/ @ts-check\n/, '')
     .replace(/^import \{[^}]*\} from '[^']+';\n/gm, '')
+    .replace(/^import [A-Za-z_$][\w$]* from '\.\/src\/generated\/[^']+';\n/gm, '')
     .replace(/^export /gm, '');
 }
 
@@ -182,7 +183,16 @@ function corpoEmbutivelIsolado(relativo) {
   return `const {describeReceived: descreverRecebidoFiel} = (() => {\n${corpoEmbutivel(relativo)}\nreturn {describeReceived};\n})();`;
 }
 
+/* Núcleos gerados usados pelos módulos embutidos (hoje `config-shim.mjs`):
+   o import ESM é removido no corpo embutido; o artefato vira uma IIFE no
+   mesmo escopo do shim, como `MODULOS_EM_ESCOPO` faz para os outros. */
+const CORES_EMBUTIDOS = {
+  configCore: 'src/generated/config.core.js',
+  coursesCore: 'src/generated/courses.core.js',
+};
+
 const prefixos = [
+  ...Object.entries(CORES_EMBUTIDOS).map(([nome, relativo]) => `const ${nome} = (() => {\n${corpoCoreEmbutivel(relativo)}\n})();`),
   ...MODULOS_EMBUTIDOS.map(corpoEmbutivelIsolado),
   ...MODULOS_EM_ESCOPO.map(moduloEmEscopo),
 ];
