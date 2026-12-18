@@ -331,6 +331,80 @@ function escreverLojas(dir, ctx) {
   if (ctx.pdfNotes) writeFileSync(path.join(dir, 'pdf-notes.json'), ctx.pdfNotes);
   if (ctx.stats) writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsCongelado(ctx.instanteMs));
 }
+/** Cena de backup sintética dos roteiros de Restaurar/Prévia: dois snapshots
+ *  válidos (o mais novo manual, o anterior automático), ledger no destino e
+ *  `mesa-backup.json` apontando para ele. Nenhum caminho real nem credencial;
+ *  o destino fica fora do runtime (quem chama decide a pasta). */
+export const BACKUP_PREVIA_SNAPSHOTS = Object.freeze([
+  Object.freeze({
+    id: 'snap-20261214T145900000Z-a1b2c3',
+    created: '2026-12-14T14:59:00.000Z',
+    reason: 'manual',
+    label: '',
+    entries: Object.freeze([
+      Object.freeze({path: 'config.json', kind: 'live', texto: '{"sintese":"config restaurada"}\n'}),
+      Object.freeze({path: 'mesa-backup.json', kind: 'live', texto: '{"sintese":"backup restaurado"}\n'}),
+      Object.freeze({path: 'backup-sintetico/nota.txt', kind: 'live', texto: 'nota sintetica restaurada\n'}),
+    ]),
+  }),
+  Object.freeze({
+    id: 'snap-20261213T120000000Z-b4c5d6',
+    created: '2026-12-13T12:00:00.000Z',
+    reason: 'auto',
+    label: '',
+    entries: Object.freeze([
+      Object.freeze({path: 'config.json', kind: 'live', texto: '{"sintese":"config antiga"}\n'}),
+      Object.freeze({path: 'backup-sintetico/nota-antiga.txt', kind: 'live', texto: 'nota sintetica antiga\n'}),
+    ]),
+  }),
+]);
+/** Entradas do snapshot ordenadas por caminho (como o snapshot fiel): bytes,
+ *  sha256 e total, para o manifesto e a conferência dos roteiros. */
+export function resumoSnapshotBackupPrevia(snapshot) {
+  const entradas = [...snapshot.entries].map((item) => {
+    const bytes = Buffer.from(item.texto, 'utf8');
+    return {path: item.path, kind: item.kind, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), texto: item.texto};
+  }).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  const total = entradas.reduce((soma, entrada) => soma + entrada.bytes, 0);
+  return {id: snapshot.id, created: snapshot.created, reason: snapshot.reason, label: snapshot.label || '', entries: entradas, count: entradas.length, bytes: total};
+}
+function escreverSementeBackupPrevia(raiz, destino) {
+  const raizAbs = path.resolve(raiz);
+  const destinoAbs = path.resolve(destino);
+  exigirOpcao(destinoAbs !== raizAbs && !destinoAbs.startsWith(raizAbs + path.sep),
+    `escreverSementeBackupPrevia: destinoBackup=${JSON.stringify(destino)}; esperado pasta fora do runtime ${JSON.stringify(raiz)}`);
+  rmSync(destinoAbs, {recursive: true, force: true});
+  mkdirSync(path.join(destinoAbs, 'snapshots'), {recursive: true});
+  const resumos = BACKUP_PREVIA_SNAPSHOTS.map(resumoSnapshotBackupPrevia);
+  for (const resumo of resumos) {
+    const dir = path.join(destinoAbs, 'snapshots', resumo.id);
+    mkdirSync(path.join(dir, 'data'), {recursive: true});
+    for (const entrada of resumo.entries) {
+      const arquivo = path.join(dir, 'data', ...entrada.path.split('/'));
+      mkdirSync(path.dirname(arquivo), {recursive: true});
+      writeFileSync(arquivo, entrada.texto);
+    }
+    const manifesto = {
+      format: 1, id: resumo.id, created: resumo.created, reason: resumo.reason, label: resumo.label,
+      deskVersion: '1.5.3', host: {platform: 'sintetico', node: 'sintetico'},
+      runtime: {path: '/sintetico/runtime'}, materials: [],
+      policy: {binaries: 'include', excluded: 0, excludedBytes: 0, externalAllowlist: 0},
+      counts: {entries: resumo.count, bytes: resumo.bytes, excluded: 0, skipped: 0},
+      entries: resumo.entries.map(({path: rel, kind, bytes, sha256}) => ({path: rel, kind, bytes, sha256})),
+    };
+    writeFileSync(path.join(dir, 'manifest.json'), `${JSON.stringify(manifesto, null, 2)}\n`);
+    writeFileSync(path.join(dir, 'excluded.json'), `${JSON.stringify({excluded: [], warnings: []}, null, 2)}\n`);
+  }
+  const recente = resumos[0];
+  const ledger = {
+    lastBackupAt: recente.created, lastSnapshotId: recente.id, lastError: '',
+    lastResult: {snapshotId: recente.id, created: recente.created, entries: recente.count, bytes: recente.bytes, excluded: 0, skippedBinary: 0, warnings: [], ms: 12},
+    auto: {attemptedAt: '', snapshotId: '', error: ''}, gitError: '', gitAt: '',
+  };
+  writeFileSync(path.join(destinoAbs, 'ledger.json'), `${JSON.stringify(ledger, null, 2)}\n`);
+  writeFileSync(path.join(raizAbs, 'mesa-backup.json'), `${JSON.stringify({destination: destinoAbs}, null, 2)}\n`);
+  return {destino: destinoAbs, snapshots: resumos};
+}
 /* O estudo vazio que os dois apps gravam no primeiro salvamento (`cleanStudy`, `desk-state-sanitize.cjs:83,95`). */
 const ESTUDO_VAZIO = Object.freeze({title: '', xopp: ''});
 function montarLadoFiel(raiz, ctx) {
@@ -398,6 +472,12 @@ export function montarEstadoTravado(nome, opcoes = {}) {
   copiarFixtureLivros(raiz, opcoes.fixture);
   const pastaCurso = opcoes.lado === 'fiel' ? montarLadoFiel(raiz, ctx) : montarLadoPorte(raiz, ctx);
   copiarFixtureNotas(pastaCurso, opcoes.fixture, ctx.cursoId);
+  if (opcoes.backupPrevia === true) {
+    const destino = typeof opcoes.destinoBackup === 'string' && opcoes.destinoBackup !== ''
+      ? opcoes.destinoBackup
+      : path.join(path.dirname(raiz), 'backup-destino');
+    escreverSementeBackupPrevia(raiz, destino);
+  }
   const projecao = projetarEstado(opcoes.lado, raiz);
   return {nome, lado: opcoes.lado, raiz, hash: hashEstadoDados(separarCamposDeBoot(projecao).semBoot), arquivos: arquivosSob(raiz), estado: projecao};
 }
