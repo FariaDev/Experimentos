@@ -31,7 +31,6 @@ const MODULOS_EMBUTIDOS = [
   'src/opencode-providers-state.mjs',
   'src/study/study-plan.mjs',
   'src/error-detail.mjs',
-  'catalogo-log-ptbr-gerado.mjs',
   'tutor-falhas.mjs',
   'src/agents/tutor-prompt-text.mjs',
   'tutor-fake.mjs',
@@ -118,9 +117,30 @@ function lerNormalizado(caminho) {
   return fs.readFileSync(caminho, 'utf8').replace(/\r\n/g, '\n');
 }
 
+/** O catálogo pt-BR lido uma vez da fonte única (`src/locales/pt-BR.json`). */
+let catalogoLogPtBrCache = '';
+function catalogoLogPtBr() {
+  if (!catalogoLogPtBrCache) {
+    const origem = path.join(RAIZ, 'casca-real', 'src', 'locales', 'pt-BR.json');
+    const catalogo = JSON.parse(lerNormalizado(origem));
+    /* `/^import /m` no fim do gerador proíbe imports no bloco clássico; o
+       mapa vira uma constante literal no ponto do import JSON do módulo. */
+    catalogoLogPtBrCache = `const CATALOGO_LOG_PT_BR = ${JSON.stringify(catalogo)};\n`;
+  }
+  return catalogoLogPtBrCache;
+}
+
 /** @param {string} relativo caminho sob casca-real/ @returns {string} o corpo embutível */
 function corpoEmbutivel(relativo) {
-  return lerNormalizado(path.join(RAIZ, 'casca-real', relativo))
+  let corpo = lerNormalizado(path.join(RAIZ, 'casca-real', relativo));
+  if (relativo === 'tutor-falhas.mjs') {
+    const importJson = /^import CATALOGO_LOG_PT_BR from '\.\/src\/locales\/pt-BR\.json' with \{type: 'json'\};\n/m;
+    if (!importJson.test(corpo)) {
+      throw new Error("gerar-shim-casca: import JSON do catálogo não encontrado em tutor-falhas.mjs; esperado `import CATALOGO_LOG_PT_BR from './src/locales/pt-BR.json' with {type: 'json'};`.");
+    }
+    corpo = corpo.replace(importJson, () => catalogoLogPtBr());
+  }
+  return corpo
     .replace(/^\/\/ @ts-check\n/, '')
     .replace(/^import \{[^}]*\} from '[^']+';\n/gm, '')
     .replace(/^export /gm, '');
@@ -182,34 +202,6 @@ function corpoEmbutivelIsolado(relativo) {
   if (relativo !== 'src/error-detail.mjs') return corpoEmbutivel(relativo);
   return `const {describeReceived: descreverRecebidoFiel} = (() => {\n${corpoEmbutivel(relativo)}\nreturn {describeReceived};\n})();`;
 }
-
-/**
- * Gera o mapa do catálogo pt-BR usado pelo `logText` do tutor
- * (`language-host.cjs:75`) a partir da fonte única
- * `casca-real/src/locales/pt-BR.json`. O módulo embutido não consegue importar
- * JSON, então o `gerar-shim-casca.mjs` materializa o mapa antes de concatenar
- * os módulos; `tutor-falhas.mjs` importa `CATALOGO_LOG_PT_BR` daqui.
- */
-function gerarCatalogoLogPtBr() {
-  const origem = path.join(RAIZ, 'casca-real', 'src', 'locales', 'pt-BR.json');
-  const destinoCatalogo = path.join(RAIZ, 'casca-real', 'catalogo-log-ptbr-gerado.mjs');
-  const catalogo = JSON.parse(fs.readFileSync(origem, 'utf8'));
-  const linhas = Object.entries(catalogo)
-    .map(([chave, frase]) => `  ${JSON.stringify(chave)}: ${JSON.stringify(frase)},`)
-    .join('\n');
-  const conteudo = [
-    '// @ts-check',
-    '/* Gerado por scripts/gerar-shim-casca.mjs a partir de casca-real/src/locales/pt-BR.json',
-    '   (fonte única do logText fiel, language-host.cjs:75). Não edite à mão. */',
-    '/** @type {Record<string, string>} */',
-    'export const CATALOGO_LOG_PT_BR = {',
-    linhas,
-    '};',
-    '',
-  ].join('\n');
-  fs.writeFileSync(destinoCatalogo, conteudo);
-}
-gerarCatalogoLogPtBr();
 
 const prefixos = [
   ...MODULOS_EMBUTIDOS.map(corpoEmbutivelIsolado),

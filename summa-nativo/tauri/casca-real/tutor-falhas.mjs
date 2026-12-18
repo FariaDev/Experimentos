@@ -5,7 +5,7 @@
    O texto cru do provedor nunca entra na frase da conversa: ele vai só para
    o desk.log, redigido como no `redactErrorDetail` fiel. */
 
-import {CATALOGO_LOG_PT_BR} from './catalogo-log-ptbr-gerado.mjs';
+import CATALOGO_LOG_PT_BR from './src/locales/pt-BR.json' with {type: 'json'};
 
 /** Mensagem marcada do catálogo (`message(key, args)` de `src/i18n.mjs:103`):
  *  o renderer resolve o idioma e reconhece chaves como o limite do grátis. */
