@@ -18,6 +18,7 @@ macro_rules! diag {
 }
 
 mod abrir_so;
+mod adocao;
 mod ambitus;
 mod aparencia;
 mod barra_titulo;
@@ -2270,6 +2271,18 @@ pub fn run() {
             pacote::casca_pacote_exportar,
             pacote::casca_pacote_preparar,
             pacote::casca_pacote_importar,
+            adocao::casca_adocao_iniciar,
+            adocao::casca_adocao_ler_local,
+            adocao::casca_adocao_gravar_loja,
+            adocao::casca_adocao_confirmar,
+            adocao::casca_adocao_desfazer,
+            adocao::casca_adocao_ler_loja_pacote,
+            adocao::casca_adocao_conversa_dentro,
+            adocao::casca_adocao_ler_conversa_pacote,
+            adocao::casca_adocao_criar_conversa,
+            adocao::casca_adocao_resolver_caminho,
+            adocao::casca_adocao_eh_absoluto,
+            adocao::casca_adocao_dentro_raizes,
             ambitus::casca_ambitus_responder,
             ambitus::casca_ambitus_identidade,
             ambitus::casca_ambitus_pronto,

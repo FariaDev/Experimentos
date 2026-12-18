@@ -836,18 +836,24 @@ export function criarMetodosConfig(deps) {
     await atualizarVaultExiste();
     atualizarCursosVivos(configGuardada, plataformaConfig(), () => {});
   };
-  /* Adoção de pacote importado (`main.cjs:280-284`): id repetido no
-     `live.courses` é recusado com `err.course.importExists` (`main.cjs:281`)
-     antes de qualquer gravação; depois de gravar com sucesso, entra no config
-     e `cursos = mergeCourses(config, appendLog)`. Falha ao gravar sobe e não
-     troca `configGuardada` nem `cursosVivos`. */
-  const adotarCursoImportado = async (/** @type {any} */ curso) => {
+  /* `main.cjs:281`: id repetido no `live.courses` é recusado com
+     `err.course.importExists` antes de qualquer leitura/escrita da adoção;
+     `adotarCursoImportado` repete a verificação por último, na gravação. */
+  const verificarCursoImportado = async (/** @type {any} */ curso) => {
     if (!configGuardada) await carregarConfig();
-    if (!configGuardada || modo !== 'config') return null;
+    if (!configGuardada || modo !== 'config') return;
     if (curso?.id && cursosVivos.some((/** @type {any} */ item) => item?.id === curso.id)) {
       const idioma = deps.idiomaAtual() === 'en' ? 'en' : 'pt-BR';
       throw new Error(mensagemBackup(idioma, 'err.course.importExists'));
     }
+  };
+  /* Adoção de pacote importado (`main.cjs:280-284`): id repetido sobe
+     `err.course.importExists` antes de qualquer gravação; depois de gravar com
+     sucesso, entra no config e `cursos = mergeCourses(config, appendLog)`.
+     Falha ao gravar sobe e não troca `configGuardada` nem `cursosVivos`. */
+  const adotarCursoImportado = async (/** @type {any} */ curso) => {
+    await verificarCursoImportado(curso);
+    if (!configGuardada || modo !== 'config') return null;
     const base = configGuardada;
     const next = normalizarConfig({...base, courses: [...(Array.isArray(base.courses) ? base.courses : []), curso]}, {guardada: base});
     await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(next)});
@@ -859,6 +865,6 @@ export function criarMetodosConfig(deps) {
   return {
     metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias,
     cursoAtivoConfig, cursosAtuais, bibliotecaCursoConfig, pastaMateriaAtiva,
-    adotarConfigPromovida, adotarCursoImportado,
+    adotarConfigPromovida, adotarCursoImportado, verificarCursoImportado,
   };
 }
