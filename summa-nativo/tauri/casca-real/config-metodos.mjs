@@ -166,7 +166,7 @@ export function criarMetodosConfig(deps) {
    * @param {string} plataforma
    * @returns {any[]}
    */
-  function cursosVisiveisDaConfig(config, plataforma) {
+  function cursosVisiveisDaConfig(config, plataforma = plataformaConfig()) {
     return cursosVisiveisConfig(config || {}, plataforma)
       .filter((curso) => pastaMateriaExisteConfig(curso.path));
   }
@@ -772,5 +772,5 @@ export function criarMetodosConfig(deps) {
      `live.config` fiel que o menu nativo lê (`desk-menu.cjs:78`). */
   const configGuardadaAtual = () => configGuardada;
   const adotarConfigPromovida = (/** @type {any} */ config) => { configGuardada = normalizarConfig(config, {}); };
-  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias, cursoAtivoConfig, bibliotecaCursoConfig, pastaMateriaAtiva, adotarConfigPromovida};
+  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias, cursoAtivoConfig, cursosVisiveisDaConfig, bibliotecaCursoConfig, pastaMateriaAtiva, adotarConfigPromovida};
 }

@@ -248,6 +248,11 @@ test('Livre: promoção monta o courseState da Livre, aplica o layout e persiste
         materials: args.materiais.map((/** @type {any} */ m) => ({name: m.name, bytes: m.bytes, sha256: m.sha256})),
         courseId: '', courseName: '',
       }),
+      casca_livre_promover_alvo: ({caminho}) => {
+        const palco = caminho.includes('/.mesa-free-staging-');
+        return {existe: palco, pasta: palco};
+      },
+      casca_livre_promover_conferir: () => null,
       casca_livre_promover_commit: () => null,
       casca_livre_promover_desfazer: () => null,
       casca_livre_diario_abrir: () => null,

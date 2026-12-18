@@ -89,7 +89,6 @@ function depsEstudo(mundo) {
     coletarTutor: async () => '{}',
     caminhosAutorizados: () => ['/iso/livro.pdf'],
     livrosIds: async () => [],
-    lerIndiceLivroTexto: async () => [],
     dadosIniciais: () => null,
     abrirPdf: async () => null,
     capturarTela: async () => { throw new Error('sem captura'); },

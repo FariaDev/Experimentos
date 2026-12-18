@@ -108,6 +108,39 @@ export async function lerLojaLateral(invoke, {dirCasca = ''} = {}) {
 }
 
 /**
+ * Descritores laterais da busca como `sidechatRecords` fiel
+ * (`search-sources.cjs:176-192`): lê `sidechats/sc-*.json` e aceita o registro
+ * só por `schemaVersion: 1` e `engine` conhecido. Não exige `mainSession` nem
+ * o restante do descritor; quem valida o alvo ao abrir é o `readSidechatTarget`
+ * (`study-host.cjs:8-18`).
+ * @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
+ * @returns {Promise<Array<Record<string, any>>>}
+ */
+export async function lerDescritoresLateraisBusca(invoke) {
+  /** @type {string[]} */
+  let nomes = [];
+  try {
+    const lista = await invoke('casca_lateral_listar');
+    if (Array.isArray(lista)) nomes = lista.filter((nome) => typeof nome === 'string');
+  } catch { nomes = []; }
+  /** @type {Array<Record<string, any>>} */
+  const out = [];
+  for (const nome of nomes) {
+    if (!LOJA_LATERAL_NOME_DESCRITOR_RE.test(nome)) continue;
+    let texto = null;
+    try { texto = await invoke('casca_lateral_ler', {nome}); } catch { texto = null; }
+    if (typeof texto !== 'string' || new TextEncoder().encode(texto).length > LOJA_LATERAL_MAX_BYTES) continue;
+    let record;
+    try { record = JSON.parse(texto); } catch { continue; }
+    if (!record || typeof record !== 'object' || Array.isArray(record)) continue;
+    if (record.schemaVersion !== 1 || !['pi', 'claude', 'opencode'].includes(record.engine)) continue;
+    const id = typeof record.id === 'string' && record.id ? record.id : nome.slice(0, -'.json'.length);
+    out.push({...record, id, fileName: nome});
+  }
+  return out;
+}
+
+/**
  * Existe `sidechats/sc-<uuid>.json` na loja viva? No disco real migrado o
  * lateral legado da 1.5.3 mora nesse mesmo caminho: a adoção lê sem regravar
  * (como a fiel, que não reescreve ao abrir) até haver mudança real.

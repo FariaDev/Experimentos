@@ -63,6 +63,7 @@ mod notificacao;
 mod notificacao_linux;
 mod processo;
 mod promocao;
+mod promocao_alvos;
 mod promocao_diario;
 mod pending;
 mod phone;
@@ -2182,6 +2183,9 @@ pub fn run() {
             promocao::casca_livre_promover_preparar,
             promocao::casca_livre_promover_commit,
             promocao::casca_livre_promover_desfazer,
+            promocao_alvos::casca_livre_promover_alvo,
+            promocao_alvos::casca_livre_promover_conferir,
+            promocao_alvos::casca_livre_promover_devolver,
             promocao::casca_livre_material_copiar,
             promocao_diario::casca_livre_diario_abrir,
             promocao_diario::casca_livre_diario_marcar,
