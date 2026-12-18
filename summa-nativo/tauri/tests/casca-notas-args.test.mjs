@@ -97,6 +97,10 @@ globalThis.__TAURI_INTERNALS__ = {
         parentDir: args.parentDir, stagingPath: '/tmp/casca-notas-args/palco',
       };
     }
+    if (comando === 'casca_livre_promover_alvo') {
+      const palco = args.caminho === '/tmp/casca-notas-args/palco';
+      return {existe: palco, pasta: palco};
+    }
     if (comando.startsWith('casca_curso_') && ASSINATURAS.has(comando)) return notaRust(comando, args);
     if (comando === 'casca_livros_listar') return ['a'.repeat(64)];
     if (comando === 'casca_livro_ler' && args.nome === 'indice.json') return btoa(JSON.stringify({blocos: []}));
