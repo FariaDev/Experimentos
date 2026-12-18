@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o9ohho0W4jPjDF0taBGJI3Juz0VPYNbaUKOf7aT1Y7M=' 'wasm-unsafe-eval' 'sha256-o9ohho0W4jPjDF0taBGJI3Juz0VPYNbaUKOf7aT1Y7M=' 'sha256-o9ohho0W4jPjDF0taBGJI3Juz0VPYNbaUKOf7aT1Y7M='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-pt5WpHTo4jKHXPGP/plRmEr1YSuWWk3MBOU4lKlnLic=' 'wasm-unsafe-eval' 'sha256-pt5WpHTo4jKHXPGP/plRmEr1YSuWWk3MBOU4lKlnLic=' 'sha256-pt5WpHTo4jKHXPGP/plRmEr1YSuWWk3MBOU4lKlnLic='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -24589,34 +24589,63 @@ async function tentarGravarSessaoPendenteDaConversa(deps, caminho) {
  * @param {Record<string, any>} registro descritor lido
  * @param {string} pasta pasta da conversa ('' recalcula pelo id do registro)
  * @param {{registrarMcp?: ((pasta: string) => Promise<any>) | null,
- *   antesDoPost?: ((sessaoAtual: string) => Promise<boolean>) | null}} [opcoes]
+ *   antesDoPost?: ((sessaoAtual: string) => Promise<boolean>) | null,
+ *   descritorSintetico?: boolean}} [opcoes]
  * @returns {Promise<Record<string, any>>}
  */
-async function admitirSessaoNoServidor(deps, caminho, registro, pasta, {registrarMcp = null, antesDoPost = null} = {}) {
+async function admitirSessaoNoServidor(deps, caminho, registro, pasta, {registrarMcp = null, antesDoPost = null, descritorSintetico = false} = {}) {
   const {invoke, tutorHttp, sessoes} = deps;
   const registrarChamada = deps.registrarChamada || (() => {});
   const registrarReal = deps.registrarReal || (() => {});
   if (registro?.engine && registro.engine !== 'opencode') return registro;
   const nome = nomeDeConversaNativa(caminho);
+  const idDaPasta = String(registro?.id || uuidDoCaminhoConversa(caminho));
+  const pastaDaVez = typeof pasta === 'string' && pasta ? pasta : await pastaDaConversa(invoke, idDaPasta);
+  /* O MCP é da pasta e tem prazo próprio (PUT + espera do handshake); fica
+     fora da fila da conversa para não segurar as outras gravações dela. A
+     ordem fiel é mantida: o MCP termina ANTES do GET/POST da sessão
+     (`opencode-adapter.cjs:175-183`). */
+  if (typeof registrarMcp === 'function') await registrarMcp(pastaDaVez);
   return await naFilaDaConversa(nome, async () => {
-    const fresco = (await sessoes.lerRegistro(caminho).catch(() => null)) || registro;
-    const id = String(fresco?.id || uuidDoCaminhoConversa(caminho));
-    const gravado = typeof fresco?.nativeSessionId === 'string' && fresco.nativeSessionId
-      ? fresco.nativeSessionId : '';
+    const fresco = await sessoes.lerRegistro(caminho).catch(() => null);
+    if (!fresco) {
+      /* Descritor fora do disco: se era uma conversa existente que sumiu
+         enquanto o MCP esperava, não admite nem grava em caminho removido.
+         Esboço sintético de estado órfão segue o retrato recebido, como
+         antes; descritor existente mas ilegível também cai no retrato. */
+      const existe = typeof sessoes.existeNoDisco === 'function'
+        ? await sessoes.existeNoDisco(caminho).catch(() => false)
+        : false;
+      if (!existe && !descritorSintetico) {
+        esquecerSessaoPendenteDaConversa(nome);
+        /* Sem conversa para admitir: falha como connect cancelado, antes do
+           GET/POST e sem deixar o chamador gravar estado/descritor. */
+        throw Object.assign(Error(mensagemTutor('tutor.error.cancelled')), {cancelled: true, notSent: true});
+      }
+    }
+    const descritor = fresco || registro;
+    const id = String(descritor?.id || uuidDoCaminhoConversa(caminho));
+    if (idDaPasta && id !== idDaPasta) {
+      /* O caminho agora guarda outra conversa: o id de uma sessão admitida
+         na pasta original não pode ser gravado neste descritor. */
+      return descritor;
+    }
+    const gravado = typeof descritor?.nativeSessionId === 'string' && descritor.nativeSessionId
+      ? descritor.nativeSessionId : '';
     /* Já gravado: a pendência antiga não vale mais e nunca é sobrescrita. */
     if (gravado) esquecerSessaoPendenteDaConversa(nome);
     const pendente = gravado ? null : sessaoPendenteDaConversa(nome);
     const sessaoAtual = gravado || pendente?.id || '';
     const {idSessao} = await abrirConversaNoServe({
-      invoke, tutorHttp, idConversa: id, sessaoAtual, pasta,
-      registrarMcp: typeof registrarMcp === 'function' ? registrarMcp : null,
+      invoke, tutorHttp, idConversa: id, sessaoAtual, pasta: pastaDaVez,
+      registrarMcp: null,
       ...(typeof antesDoPost === 'function' ? {antesDoPost} : {}),
       registrarReal, registrarChamada,
     });
-    if (gravado) return fresco;
+    if (gravado) return descritor;
     guardarSessaoPendenteDaConversa(nome, idSessao);
     return (await gravarSessaoPendenteNaVez(
-      {invoke, sessoes, registrarLogFiel: deps.registrarLogFiel}, caminho, nome, id, idSessao, fresco)) || {...fresco, id, nativeSessionId: idSessao};
+      {invoke, sessoes, registrarLogFiel: deps.registrarLogFiel}, caminho, nome, id, idSessao, descritor)) || {...descritor, id, nativeSessionId: idSessao};
   });
 }
 
@@ -24995,11 +25024,14 @@ function criarMetodosTutor(deps) {
    *  `admitSession` fiel (ver `admitirSessaoNoServidor` no topo deste módulo):
    *  descritor sem `ses_` deixa o servidor cunhar e o `onSessionId` grava no
    *  descritor uma vez. */
-  async function admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp, conversationId = '', notificarMcp = true}) {
+  async function admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp, conversationId = '', notificarMcp = true, descritorSintetico = false}) {
     return await admitirSessaoNoServidor(
       {invoke, tutorHttp, sessoes, registrarChamada, registrarReal, registrarLogFiel: deps.registrarLogFiel},
       caminho, registro, pasta,
-      {registrarMcp: registrarMcp ? (pastaDaVez) => registrarMcpNaPasta(pastaDaVez, notificarMcp, conversationId || caminho) : null},
+      {
+        registrarMcp: registrarMcp ? (pastaDaVez) => registrarMcpNaPasta(pastaDaVez, notificarMcp, conversationId || caminho) : null,
+        ...(descritorSintetico ? {descritorSintetico: true} : {}),
+      },
     );
   }
 
@@ -25013,6 +25045,7 @@ function criarMetodosTutor(deps) {
     let registro = caminho ? await sessoes.lerRegistro(caminho, {recuperar: true}) : null;
     if (!aindaAtual()) throw erroConnectCancelado();
     let criadaAgora = false;
+    let descritorSintetico = false;
     if (!registro && caminho && ehCaminhoDeConversaNativa(caminho)) {
       /* Estado já apontou para o descritor (boot/rotação de matéria); leitura
          sem handler (harness mínimo) não inventa outra conversa. */
@@ -25021,13 +25054,16 @@ function criarMetodosTutor(deps) {
         nativeSessionId: null, nativeEstablished: false, courseId: curso,
         started: agora(), preview: '',
       };
+      descritorSintetico = true;
     }
     if (!registro || registro.engine !== 'opencode') {
       const nova = await novaDescricao();
       if (!aindaAtual()) throw erroConnectCancelado();
       caminho = nova.path;
       criadaAgora = true;
-      registro = (await sessoes.lerRegistro(caminho))
+      const lido = await sessoes.lerRegistro(caminho);
+      if (!lido) descritorSintetico = true;
+      registro = lido
         || {id: nova.id, nativeSessionId: nova.nativeSessionId, engine: 'opencode', courseId: curso,
           started: nova.started, preview: nova.preview};
       if (!aindaAtual()) throw erroConnectCancelado();
@@ -25039,7 +25075,7 @@ function criarMetodosTutor(deps) {
     if (!criadaNoServe) {
       const precisaRegistrar = opcoes?.registrarMcp === true || criadaAgora || !mcpRegistradoPorPasta.has(chaveMcpDaPasta(pasta));
       const notificarMcp = opcoes?.registrarMcp === true || criadaAgora || !mcpIndisponivelNaPasta(pasta);
-      registro = await admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp: precisaRegistrar, conversationId: caminho, notificarMcp});
+      registro = await admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp: precisaRegistrar, conversationId: caminho, notificarMcp, descritorSintetico});
       if (!aindaAtual()) throw erroConnectCancelado();
     }
     if (opcoes?.prepararNative === true) {
@@ -38836,6 +38872,9 @@ async function garantirSessaoLegadaNoServidor(caminho, ses, registro) {
     );
     return String(atualizado?.nativeSessionId || ses || '');
   } catch (erro) {
+    /* Conversa removida durante o MCP: a admissão foi cancelada antes do
+       POST/gravação; não cai na carga de retomada sobre o descritor sumido. */
+    if (/** @type {any} */ (erro)?.cancelled === true) throw erro;
     registrarChamada('retomadaLegada', `${ses || 'sem ses_'} não garantido no servidor: ${erro}`);
     return '';
   }

@@ -6176,6 +6176,9 @@ async function garantirSessaoLegadaNoServidor(caminho, ses, registro) {
     );
     return String(atualizado?.nativeSessionId || ses || '');
   } catch (erro) {
+    /* Conversa removida durante o MCP: a admissão foi cancelada antes do
+       POST/gravação; não cai na carga de retomada sobre o descritor sumido. */
+    if (/** @type {any} */ (erro)?.cancelled === true) throw erro;
     registrarChamada('retomadaLegada', `${ses || 'sem ses_'} não garantido no servidor: ${erro}`);
     return '';
   }
