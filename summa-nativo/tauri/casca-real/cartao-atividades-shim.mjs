@@ -776,21 +776,42 @@ function criarMetodosCartaoAtividades(deps) {
     let total = 400;
     let recorded;
     const write = () => comTravaLojaAtividade(identity.key, async () => {
-      const {pasta} = await localizarPastaAtividade(conversationId);
-      const data = await carregarIndiceAtividade(pasta, conversationId, identity);
+      const {pasta, identidade} = await localizarPastaAtividade(conversationId);
+      /** @type {Record<string, any>} */
+      let data = await carregarIndiceAtividade(pasta, conversationId, identidade);
       const gen = Number.isFinite(Number(generation)) ? Number(generation) : 0;
       const sameCall = data.items.find((item) => (
         (cleanToolCall && item.toolCallId === cleanToolCall && item.hash === hash)
         || (cleanCallRef && item.callRef === cleanCallRef && item.hash === hash)
       ));
       if (sameCall) return {...sameCall, reused: true};
-      const revision = activityId ? data.items.filter((entry) => entry.id === activityId) : [];
+      const legados = await itensLegadosDaConversa(conversationId);
+      const mesmoChamadoLegado = legados.find((item) => (
+        (cleanToolCall && item.toolCallId === cleanToolCall && item.hash === hash)
+        || (cleanCallRef && item.callRef === cleanCallRef && item.hash === hash)
+      ));
+      if (mesmoChamadoLegado) return {...itemDeLojaDeLegado(mesmoChamadoLegado), reused: true};
       if (activityId && !idAtividadeSeguro(activityId)) throw erroCampoAtividade('activityId', activityId, 'act-[a-z0-9-]{3,64}');
-      if (activityId && !revision.length) throw erroLojaAtividade('MISSING', textoAtividade('reviewMissing'));
-      if (revision.length) {
-        if (data.items.length >= MAX_ITENS_ATIVIDADE) {
+      const itensMesclados = [...data.items];
+      for (const legado of legados) {
+        if (!itensMesclados.some((entry) => entry && entry.id === legado.id && Number(entry.version) === Number(legado.version))) {
+          itensMesclados.push(legado);
+        }
+      }
+      const totalMesclado = itensMesclados.length;
+      if (activityId) {
+        const existeRevisao = itensMesclados.some((entry) => entry && entry.id === activityId);
+        if (!existeRevisao) throw erroLojaAtividade('MISSING', textoAtividade('reviewMissing'));
+        if (totalMesclado >= MAX_ITENS_ATIVIDADE) {
           throw erroLojaAtividade('LIMIT', textoAtividade('limitReview', {max: MAX_ITENS_ATIVIDADE}));
         }
+        const adotado = await adotarItensLegadosNaLoja(
+          conversationId, {id: activityId, todos: true, legados}, {pasta, identidade, data},
+        );
+        if (adotado?.data) data = adotado.data;
+      }
+      const revision = activityId ? data.items.filter((entry) => entry.id === activityId) : [];
+      if (revision.length) {
         const version = Math.max(...revision.map((entry) => Number(entry.version) || 0)) + 1;
         const item = {
           id: activityId, version, hash, conversationId, generation: gen,
@@ -828,7 +849,7 @@ function criarMetodosCartaoAtividades(deps) {
         await gravarIndexAtividade(pasta, conversationId, identity, data.items);
         return {...item, reused: false, revision: true};
       }
-      if (data.items.length >= MAX_ITENS_ATIVIDADE) {
+      if (totalMesclado >= MAX_ITENS_ATIVIDADE) {
         throw erroLojaAtividade('LIMIT', textoAtividade('limitActivities', {max: MAX_ITENS_ATIVIDADE}));
       }
       let id;
@@ -888,19 +909,25 @@ function criarMetodosCartaoAtividades(deps) {
       /** @type {any} */
       let spec;
       try { spec = normalizarSpecAtividade(item.spec, idiomaAtividade()); } catch { continue; }
+      const version = Number.isInteger(item.version) && item.version >= 1 ? item.version : 1;
       saida.push({
         id: item.id,
-        version: Number.isInteger(item.version) && item.version >= 1 ? item.version : 1,
+        version,
         hash: typeof item.hash === 'string' ? item.hash : '',
         conversationId: item.conversationId,
         generation: Number.isInteger(item.generation) ? item.generation : 1,
-        courseId: typeof item.courseId === 'string' ? item.courseId : '',
         toolCallId: typeof item.toolCallId === 'string' ? item.toolCallId : '',
+        ...(typeof item.callRef === 'string' ? {callRef: item.callRef} : {}),
         ...(typeof item.pieceCallId === 'string' && item.pieceCallId ? {pieceCallId: item.pieceCallId} : {}),
-        scopeRef: '', createdAt: Number.isFinite(item.createdAt) ? item.createdAt : 0,
-        title: spec.title, objective: spec.objective, kind: 'activity',
-        bytes: bytesUtf8(JSON.stringify(spec)), katex: spec.katex === true,
-        ...(spec.kind ? {view: spec.kind} : {}), spec,
+        ...(typeof item.kind === 'string' ? {kind: item.kind} : {}),
+        createdAt: Number.isFinite(item.createdAt) ? item.createdAt : 0,
+        title: typeof item.title === 'string' ? item.title : spec.title,
+        objective: typeof item.objective === 'string' ? item.objective : spec.objective,
+        ...(Number.isFinite(item.bytes) ? {bytes: item.bytes} : {bytes: bytesUtf8(JSON.stringify(spec))}),
+        ...(typeof item.katex === 'boolean' ? {katex: item.katex} : {katex: spec.katex === true}),
+        ...(typeof item.view === 'string' ? {view: item.view} : (spec.kind ? {view: spec.kind} : {})),
+        ...(Array.isArray(item.heights) ? {heights: item.heights} : {}),
+        spec,
       });
     }
     return saida;
@@ -917,21 +944,78 @@ function criarMetodosCartaoAtividades(deps) {
     if (entrada.attempt !== undefined) state.attempt = entrada.attempt;
     return {state, updatedAt: Number.isFinite(entrada.updatedAt) ? entrada.updatedAt : 0};
   }
+  function itemDeLojaDeLegado(item) {
+    const {spec: _spec, ...resto} = item;
+    return resto;
+  }
   async function listarItensDaLoja(conversationId) {
     const {pasta, identidade} = await localizarPastaAtividade(conversationId);
     const data = await carregarIndiceAtividade(pasta, conversationId, identidade);
     return data.items.slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)).map((item) => ({...item}));
   }
+  /* Fusão fiel (`activity-store.cjs:427-446`): lista da loja viva (já
+     ordenada por createdAt desc) + itens legados sem duplicar id+versão,
+     reordenada como o `store.list` (createdAt desc), sem truncar a lista
+     (o teto de 200 é só da publicação, `:476-481,503-505`). */
   async function itensDaConversaAtividade(conversationId) {
     const proprios = await listarItensDaLoja(conversationId);
     const legados = await itensLegadosDaConversa(conversationId);
     const itens = [...proprios];
     for (const item of legados) {
-      if (itens.length >= MAX_ITENS_ATIVIDADE) break;
       if (itens.some((proprio) => proprio.id === item.id && proprio.version === item.version)) continue;
       itens.push(item);
     }
-    return itens;
+    return itens.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+  }
+  /* Adota itens legados na loja viva ao gravar estado/revisar: a pasta
+     legada (`casca_legado_*`) fica somente leitura e byte a byte; os novos
+     arquivos (`docs/<id>-v<versao>.json`, `state.json`, `index.json`) vão
+     para a pasta da loja viva (`activities/<hash(id:legado:…)>/`), nunca
+     para `activities.json` (`activity-store.cjs:267-287,452-568`). Em
+     conflito de id+versão a loja viva vence e o arquivo legado é preservado. */
+  async function adotarItensLegadosNaLoja(conversationId, filtro = {}, lojaAtual = null) {
+    const id = typeof filtro.id === 'string' ? filtro.id : '';
+    if (!idAtividadeSeguro(id)) return null;
+    const versaoPedida = filtro.versao === undefined ? null : Number(filtro.versao);
+    if (!filtro.todos && (!Number.isInteger(versaoPedida) || versaoPedida < 1 || versaoPedida > 1000000)) return null;
+    const legados = Array.isArray(filtro.legados) ? filtro.legados : await itensLegadosDaConversa(conversationId);
+    const candidatos = legados.filter((item) => (
+      item.id === id && (filtro.todos || Number(item.version) === versaoPedida)
+    ));
+    if (!candidatos.length) return null;
+    const {pasta, identidade} = lojaAtual || await localizarPastaAtividade(conversationId);
+    const data = lojaAtual?.data || await carregarIndiceAtividade(pasta, conversationId, identidade);
+    if (filtro.hash !== undefined && !data.items.some((entry) => entry && entry.id === id && Number(entry.version) === versaoPedida)) {
+      const alvo = candidatos.find((item) => Number(item.version) === versaoPedida);
+      if (alvo && (typeof filtro.hash !== 'string' || filtro.hash !== alvo.hash)) {
+        throw erroLojaAtividade('STALE', textoAtividade('stale'));
+      }
+    }
+    const estados = candidatos.map((item) => ({item, estado: estadoLegadoDeItem(item)}));
+    const precisaEstado = estados.some(({estado}) => estado.state !== null && ehObjetoCartao(estado.state));
+    const estadoArquivo = precisaEstado ? await carregarStateAtividade(pasta) : null;
+    /** @type {Record<string, any>[]} */
+    const novos = [];
+    let mudouEstado = false;
+    for (const {item, estado} of estados) {
+      const existe = data.items.some((entry) => entry && entry.id === item.id && Number(entry.version) === Number(item.version));
+      if (existe) continue;
+      const lojaItem = itemDeLojaDeLegado(item);
+      await gravarDocAtividade(pasta, lojaItem, {schema: 1, hash: lojaItem.hash, spec: item.spec});
+      if (estadoArquivo && estado.state !== null && ehObjetoCartao(estado.state)) {
+        const chave = chaveEstadoAtividade(lojaItem);
+        if (!ehObjetoCartao(estadoArquivo.items[chave])) {
+          estadoArquivo.items[chave] = {state: estado.state, updatedAt: estado.updatedAt};
+          mudouEstado = true;
+        }
+      }
+      novos.push(lojaItem);
+    }
+    if (!novos.length) return {pasta, identidade, data};
+    if (mudouEstado && estadoArquivo) await gravarStateAtividade(pasta, estadoArquivo);
+    const itens = [...data.items, ...novos];
+    await gravarIndexAtividade(pasta, conversationId, identidade, itens);
+    return {pasta, identidade, data: {...data, items: itens}};
   }
   async function lerAtividadeComLegado(conversationId, id, version) {
     try {
@@ -941,7 +1025,10 @@ function criarMetodosCartaoAtividades(deps) {
       const normalizada = validarIdVersaoAtividade(id, version);
       const legado = (await itensLegadosDaConversa(conversationId))
         .find((item) => item.id === id && item.version === normalizada) || null;
-      if (legado) return {item: legado, spec: legado.spec};
+      if (legado) {
+        const {spec: _spec, ...item} = legado;
+        return {item, spec: legado.spec};
+      }
       throw erro;
     }
   }
@@ -1160,7 +1247,7 @@ function criarMetodosCartaoAtividades(deps) {
       const legado = (await itensLegadosDaConversa(escopo.conversationId))
         .find((item) => item.id === consulta.id && item.version === normalizada) || null;
       if (!legado) throw erro;
-      if (consulta.hash !== undefined && consulta.hash !== legado.hash) {
+      if (typeof consulta.hash !== 'string' || consulta.hash !== legado.hash) {
         throw erroLojaAtividade('STALE', textoAtividade('stale'));
       }
       const estado = estadoLegadoDeItem(legado);
@@ -1180,6 +1267,9 @@ function criarMetodosCartaoAtividades(deps) {
       const limpo = validarEstadoAtividade(consulta.state, idiomaAtividade());
       const identidade = identidadePortatilAtividade(escopo.conversationId);
       return comTravaLojaAtividade(identidade.key, async () => {
+        await adotarItensLegadosNaLoja(escopo.conversationId, {
+          id: consulta.id, versao: consulta.version, hash: consulta.hash,
+        });
         const {pasta, item} = await itemComIndiceAtividade(escopo.conversationId, consulta.id, consulta.version);
         if (typeof consulta.hash !== 'string' || consulta.hash !== item.hash) {
           throw erroLojaAtividade('STALE', textoAtividade('stale'));
