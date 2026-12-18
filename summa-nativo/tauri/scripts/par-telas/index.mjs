@@ -1,0 +1,23 @@
+// @ts-check
+/* Registro das definições de tela do roteiro `capturar-par-tela.mjs`. Cada
+   definição declara estado travado, semente/opções existentes do módulo,
+   escopo no despejo, fluxo fiel (CDP) e porte (um único lançamento de gestos). */
+import backup from './backup.mjs';
+import busca from './busca.mjs';
+import leitores from './leitores.mjs';
+import marcas from './marcas.mjs';
+import marcasForm from './marcas-form.mjs';
+import notas from './notas.mjs';
+import tutorState from './tutor-state.mjs';
+
+export const TELAS = Object.freeze({
+  backup,
+  busca,
+  leitores,
+  marcas,
+  'marcas-form': marcasForm,
+  notas,
+  'tutor-state': tutorState,
+});
+
+export const NOMES_TELAS = Object.freeze(Object.keys(TELAS));
