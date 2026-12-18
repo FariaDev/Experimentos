@@ -4636,13 +4636,13 @@ async function xournalPathExecutor12() {
  * ESM do renderer na corrida de boot da sonda.
  *
  * Com `capture` (padrão no `inspectPiece` fiel,
- * `desk/activity-preview.cjs:177,203-211`), a folha é pintada
+ * `desk/activity-preview.cjs:177,201-209`), a folha é pintada
  * (`inspecionar.pintarFolha`, `inspecionar.mjs:79-133`) no documento da
  * análise com `folha: true`, o conteúdo é medido na largura limpa
- * (`cleanWidth`, `:47-51,179`) e impresso pela impressora oculta do porte
+ * (`cleanWidth`, `:55-59,180`) e impresso pela impressora oculta do porte
  * (`casca_mesa_imprimir`), devolvendo `screenshot: {mimeType:'image/png',
  * data, width, height}` na altura capturada
- * (`Math.min(MAX_CAPTURE, Math.max(120, contentHeight || 360))`, `:203`).
+ * (`Math.min(MAX_CAPTURE, Math.max(120, contentHeight || 360))`, `:201`).
  * `checkPiece` passa `capture:false` (`:229-236`) e não captura.
  * @param {any} definicao peça normalizada @param {Record<string, string>} entradas
  * @param {{capture?: boolean, theme?: any, width?: any}} [opcoes]

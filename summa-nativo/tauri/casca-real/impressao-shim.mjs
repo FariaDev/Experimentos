@@ -345,11 +345,11 @@ export function criarImpressora(deps = {}) {
 
   /**
    * Altura de conteúdo da folha estática na largura pedida, como o
-   * `settle`/`measure` da janela oculta fiel (`desk/activity-preview.cjs:130-149,
-   * 182-186,203`; runtime `activity-page-script.mjs` measure): documento em
-   * iframe oculto de `largura × 900` (altura inicial da janela fiel :106),
-   * body + margens e `scrollHeight` do root quando maior, esperando parar de
-   * mudar por 300 ms (teto 3.000 ms).
+   * `settle`/`measure` da janela oculta fiel (`desk/activity-preview.cjs:135-156,
+   * 182-184,201`; runtime `desk/activity-page-script.cjs:204-215` measure):
+   * documento em iframe oculto de `largura × 900` (altura inicial da janela
+   * fiel :106), body + margens e `scrollHeight` do root quando maior,
+   * esperando parar de mudar por 300 ms (teto 3.000 ms).
    * @param {string} documentoHtml @param {number} largura @returns {Promise<number>}
    */
   async function medirFolha(documentoHtml, largura) {

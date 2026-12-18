@@ -1,10 +1,11 @@
 // @ts-check
 /* Captura da folha no `piece-inspect` do porte como a 1.5.3
-   (`desk/activity-preview.cjs:170-223`; `desk/activity-host.cjs:198-214`):
-   - regras puras de `inspectPiece`: `cleanWidth` (240..1600, padrão 800),
-     `cleanTheme` ('escuro'/'dark' → dark, resto claro) e a altura capturada
-     `Math.min(MAX_CAPTURE, Math.max(120, contentHeight || 360))` (`:47-55,178-203`);
-   - `capture:false` do `checkPiece` (`:229-236`) não chama a impressora nem
+   (`desk/activity-preview.cjs:174-223`; `desk/activity-host.cjs:198-214`):
+   - regras puras de `inspectPiece`: `cleanWidth` (55-59; MIN/MAX 240/1600 em
+     32-33; padrão 800 em 180), `cleanTheme` ('escuro'/'dark' → dark, resto
+     claro; 61-63, padrão em 178) e a altura capturada
+     `Math.min(MAX_CAPTURE, Math.max(120, contentHeight || 360))` (201);
+   - `capture:false` do `checkPiece` (229-236) não chama a impressora nem
      devolve `screenshot`;
    - `viewPiece` (`:198-214`) devolve `screenshot: {mimeType:'image/png', data,
      width, height}` no tamanho largura × altura capturada, mais todo o resto
@@ -43,7 +44,7 @@ const PECA_BLOQUEANTE = {
 };
 
 test('regras da 1.5.3: cleanWidth 240..1600/padrão 800, cleanTheme e altura 120..4000/padrão 360', () => {
-  /* desk/activity-preview.cjs:47-51 (cleanWidth), :179 (padrão 800), :31-32 */
+  /* desk/activity-preview.cjs:55-59 (cleanWidth), :180 (padrão 800), :32-33 */
   assert.equal(larguraVerPeca(undefined), 800);
   assert.equal(larguraVerPeca(null), 800);
   assert.equal(larguraVerPeca(0), 800);
@@ -60,7 +61,7 @@ test('regras da 1.5.3: cleanWidth 240..1600/padrão 800, cleanTheme e altura 120
   assert.equal(larguraVerPeca(10000), 1600);
   assert.equal(larguraVerPeca(0, 360), 360, 'cleanWidth usa o fallback recebido');
 
-  /* desk/activity-preview.cjs:53-55 (cleanTheme), :178 (padrão claro) */
+  /* desk/activity-preview.cjs:61-63 (cleanTheme), :178 (padrão claro) */
   assert.equal(temaVerPeca('escuro'), 'dark');
   assert.equal(temaVerPeca('dark'), 'dark');
   assert.equal(temaVerPeca('claro'), 'light');
@@ -68,7 +69,7 @@ test('regras da 1.5.3: cleanWidth 240..1600/padrão 800, cleanTheme e altura 120
   assert.equal(temaVerPeca(undefined), 'light');
   assert.equal(temaVerPeca('system'), 'light');
 
-  /* desk/activity-preview.cjs:203: Math.min(MAX_CAPTURE 4000, Math.max(120, contentHeight || 360)) */
+  /* desk/activity-preview.cjs:201: Math.min(MAX_CAPTURE 4000, Math.max(120, contentHeight || 360)) */
   assert.equal(alturaCapturaPeca(undefined), 360);
   assert.equal(alturaCapturaPeca(0), 360);
   assert.equal(alturaCapturaPeca(Number.NaN), 360);
@@ -283,15 +284,15 @@ test('shim-boot: piece-inspect devolve screenshot (largura/altura/tema como a 1.
     mimeType: 'image/png',
     data: Buffer.from('PNGFOLHA-500x222-dark', 'utf8').toString('base64'),
     width: 500, height: 222,
-  }, 'screenshot: mimeType/data/width/height como activity-preview.cjs:207-211');
+  }, 'screenshot: mimeType/data/width/height como activity-preview.cjs:205-209');
   assert.equal(impressoraFalsa.medicao.length, 1);
-  assert.equal(impressoraFalsa.medicao[0].largura, 500, 'mede a folha na largura do pedido (cleanWidth :179)');
+  assert.equal(impressoraFalsa.medicao[0].largura, 500, 'mede a folha na largura do pedido (cleanWidth :180)');
   const documentoFolha = impressoraFalsa.medicao[0].documentoHtml;
   assert.ok(documentoFolha.includes('data-theme="dark"'), 'documento da folha no tema limpo (:178)');
   assert.ok(documentoFolha.includes('mesa-activity-root'), 'documento estático da folha com a raiz do quadro');
   assert.ok(documentoFolha.includes('.qr-sheet-grid'), 'CSS do kit de roteiro no documento impresso');
   assert.deepEqual(impressoraFalsa.impressao[0].alvo, {largura: 500, altura: 222, tema: 'dark'},
-    'imprime na largura e altura capturada (clamp :203)');
+    'imprime na largura e altura capturada (clamp :201)');
 
   /* viewPiece por pecaId preserva pecaId e captura de novo. */
   impressoraFalsa.reiniciar(100);
@@ -301,8 +302,8 @@ test('shim-boot: piece-inspect devolve screenshot (largura/altura/tema como a 1.
   assert.equal(porId.viewed, true, `inspect por id: ${JSON.stringify(porId)}`);
   assert.equal(porId.pecaId, publicado.id);
   assert.equal(porId.passos, 2);
-  assert.equal(porId.screenshot.width, 800, 'sem largura no pedido, padrão 800 (:179)');
-  assert.equal(porId.screenshot.height, 120, 'altura mínima 120 (:203)');
+  assert.equal(porId.screenshot.width, 800, 'sem largura no pedido, padrão 800 (:180)');
+  assert.equal(porId.screenshot.height, 120, 'altura mínima 120 (:201)');
   assert.equal(impressoraFalsa.impressao[0].alvo.tema, 'light', 'sem tema no pedido, claro (:178)');
   assert.ok(impressoraFalsa.medicao[0].documentoHtml.includes('data-theme="light"'));
 
@@ -311,15 +312,15 @@ test('shim-boot: piece-inspect devolve screenshot (largura/altura/tema como a 1.
   const grande = await despachar({
     id: 'pedido-pi-limites', kind: 'piece-inspect', peca: PECA_OK, largura: 100, tema: 'claro',
   });
-  assert.equal(grande.screenshot.width, 240, 'largura mínima 240 (:31)');
-  assert.equal(grande.screenshot.height, 4000, 'altura máxima MAX_CAPTURE 4000 (:33,:203)');
+  assert.equal(grande.screenshot.width, 240, 'largura mínima 240 (:32)');
+  assert.equal(grande.screenshot.height, 4000, 'altura máxima MAX_CAPTURE 4000 (:34,:201)');
 
   impressoraFalsa.reiniciar(0);
   const vazia = await despachar({
     id: 'pedido-pi-padrao', kind: 'piece-inspect', peca: PECA_OK, largura: 99999,
   });
-  assert.equal(vazia.screenshot.width, 1600, 'largura máxima 1600 (:32)');
-  assert.equal(vazia.screenshot.height, 360, 'altura padrão 360 quando contentHeight é 0 (:203)');
+  assert.equal(vazia.screenshot.width, 1600, 'largura máxima 1600 (:33)');
+  assert.equal(vazia.screenshot.height, 360, 'altura padrão 360 quando contentHeight é 0 (:201)');
 
   /* Bloqueante no ver_peca não lança (só checkPiece recusa): devolve aviso + screenshot. */
   impressoraFalsa.reiniciar(180);

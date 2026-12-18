@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-+AUdtm9My7AcN08uvVye/HEu/hVgtEf9L0cT4Pv3i34=' 'wasm-unsafe-eval' 'sha256-+AUdtm9My7AcN08uvVye/HEu/hVgtEf9L0cT4Pv3i34=' 'sha256-+AUdtm9My7AcN08uvVye/HEu/hVgtEf9L0cT4Pv3i34='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-xGZHj+W1zixD/z2vZ7/j4QOGV1+iPgWwgfAI4gp+q8E=' 'wasm-unsafe-eval' 'sha256-xGZHj+W1zixD/z2vZ7/j4QOGV1+iPgWwgfAI4gp+q8E=' 'sha256-xGZHj+W1zixD/z2vZ7/j4QOGV1+iPgWwgfAI4gp+q8E='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -18596,7 +18596,7 @@ function montarLibRoteiro() {
   /* Análise headless do executor (fatia 12): o CSP da casca bloqueia a
      avaliação de string da janela principal — como a janela oculta da
      fiel, a gravação dupla roda no documento sandboxado da atividade.
-     Com pintar (captura da folha, activity-preview.cjs:182,204-211),
+     Com pintar (captura da folha, activity-preview.cjs:182,201-209),
      pinta a folha com inspecionar.pintarFolha no próprio documento
      (transporte.mjs:213) e mede a altura pelo measure() do runtime
      (activity-page-script.mjs): body + margens e scrollHeight maior. */
@@ -18718,8 +18718,8 @@ function funcaoRoteiro(texto) {
 }
 
 /**
- * `cleanWidth` fiel (`desk/activity-preview.cjs:47-51`; padrão 800 em `:179`;
- * MIN_WIDTH/MAX_WIDTH 240/1600 em `:31-32`).
+ * `cleanWidth` fiel (`desk/activity-preview.cjs:55-59`; padrão 800 em `:180`;
+ * MIN_WIDTH/MAX_WIDTH 240/1600 em `:32-33`).
  * @param {unknown} valor @param {number} [padrao]
  */
 function larguraVerPeca(valor, padrao = 800) {
@@ -18729,7 +18729,7 @@ function larguraVerPeca(valor, padrao = 800) {
 }
 
 /**
- * `cleanTheme` fiel (`desk/activity-preview.cjs:53-55`; padrão claro em `:178`).
+ * `cleanTheme` fiel (`desk/activity-preview.cjs:61-63`; padrão claro em `:178`).
  * @param {unknown} valor
  */
 function temaVerPeca(valor) {
@@ -18737,7 +18737,7 @@ function temaVerPeca(valor) {
 }
 
 /**
- * Altura da folha capturada (`desk/activity-preview.cjs:203`): mínimo 120,
+ * Altura da folha capturada (`desk/activity-preview.cjs:201`): mínimo 120,
  * máximo `MAX_CAPTURE` 4000, padrão 360 quando o conteúdo mediu 0.
  * @param {unknown} contentHeight
  */
@@ -27679,11 +27679,11 @@ function criarImpressora(deps = {}) {
 
   /**
    * Altura de conteúdo da folha estática na largura pedida, como o
-   * `settle`/`measure` da janela oculta fiel (`desk/activity-preview.cjs:130-149,
-   * 182-186,203`; runtime `activity-page-script.mjs` measure): documento em
-   * iframe oculto de `largura × 900` (altura inicial da janela fiel :106),
-   * body + margens e `scrollHeight` do root quando maior, esperando parar de
-   * mudar por 300 ms (teto 3.000 ms).
+   * `settle`/`measure` da janela oculta fiel (`desk/activity-preview.cjs:135-156,
+   * 182-184,201`; runtime `desk/activity-page-script.cjs:204-215` measure):
+   * documento em iframe oculto de `largura × 900` (altura inicial da janela
+   * fiel :106), body + margens e `scrollHeight` do root quando maior,
+   * esperando parar de mudar por 300 ms (teto 3.000 ms).
    * @param {string} documentoHtml @param {number} largura @returns {Promise<number>}
    */
   async function medirFolha(documentoHtml, largura) {
@@ -42267,13 +42267,13 @@ async function xournalPathExecutor12() {
  * ESM do renderer na corrida de boot da sonda.
  *
  * Com `capture` (padrão no `inspectPiece` fiel,
- * `desk/activity-preview.cjs:177,203-211`), a folha é pintada
+ * `desk/activity-preview.cjs:177,201-209`), a folha é pintada
  * (`inspecionar.pintarFolha`, `inspecionar.mjs:79-133`) no documento da
  * análise com `folha: true`, o conteúdo é medido na largura limpa
- * (`cleanWidth`, `:47-51,179`) e impresso pela impressora oculta do porte
+ * (`cleanWidth`, `:55-59,180`) e impresso pela impressora oculta do porte
  * (`casca_mesa_imprimir`), devolvendo `screenshot: {mimeType:'image/png',
  * data, width, height}` na altura capturada
- * (`Math.min(MAX_CAPTURE, Math.max(120, contentHeight || 360))`, `:203`).
+ * (`Math.min(MAX_CAPTURE, Math.max(120, contentHeight || 360))`, `:201`).
  * `checkPiece` passa `capture:false` (`:229-236`) e não captura.
  * @param {any} definicao peça normalizada @param {Record<string, string>} entradas
  * @param {{capture?: boolean, theme?: any, width?: any}} [opcoes]

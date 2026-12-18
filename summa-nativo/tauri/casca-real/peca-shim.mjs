@@ -284,7 +284,7 @@ export function montarLibRoteiro() {
   /* Análise headless do executor (fatia 12): o CSP da casca bloqueia a
      avaliação de string da janela principal — como a janela oculta da
      fiel, a gravação dupla roda no documento sandboxado da atividade.
-     Com pintar (captura da folha, activity-preview.cjs:182,204-211),
+     Com pintar (captura da folha, activity-preview.cjs:182,201-209),
      pinta a folha com inspecionar.pintarFolha no próprio documento
      (transporte.mjs:213) e mede a altura pelo measure() do runtime
      (activity-page-script.mjs): body + margens e scrollHeight maior. */
@@ -406,8 +406,8 @@ function funcaoRoteiro(texto) {
 }
 
 /**
- * `cleanWidth` fiel (`desk/activity-preview.cjs:47-51`; padrão 800 em `:179`;
- * MIN_WIDTH/MAX_WIDTH 240/1600 em `:31-32`).
+ * `cleanWidth` fiel (`desk/activity-preview.cjs:55-59`; padrão 800 em `:180`;
+ * MIN_WIDTH/MAX_WIDTH 240/1600 em `:32-33`).
  * @param {unknown} valor @param {number} [padrao]
  */
 export function larguraVerPeca(valor, padrao = 800) {
@@ -417,7 +417,7 @@ export function larguraVerPeca(valor, padrao = 800) {
 }
 
 /**
- * `cleanTheme` fiel (`desk/activity-preview.cjs:53-55`; padrão claro em `:178`).
+ * `cleanTheme` fiel (`desk/activity-preview.cjs:61-63`; padrão claro em `:178`).
  * @param {unknown} valor
  */
 export function temaVerPeca(valor) {
@@ -425,7 +425,7 @@ export function temaVerPeca(valor) {
 }
 
 /**
- * Altura da folha capturada (`desk/activity-preview.cjs:203`): mínimo 120,
+ * Altura da folha capturada (`desk/activity-preview.cjs:201`): mínimo 120,
  * máximo `MAX_CAPTURE` 4000, padrão 360 quando o conteúdo mediu 0.
  * @param {unknown} contentHeight
  */
