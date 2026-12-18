@@ -117,7 +117,7 @@ export function criarAberturaResultadoBusca(deps) {
       freeRecord = deps.buscarRegistroLivre(destination.scope.slice(5)) || null;
       if (!freeRecord) throw new Error(t('err.studyhost.freeGone'));
     }
-    if (destination.scope === idLivre && destination.path && ['pdf', 'material'].includes(destination.kind)) {
+    if ((destination.scope === idLivre || destination.scope === 'free') && destination.path && ['pdf', 'material'].includes(destination.kind)) {
       freeRecord = deps.registrosLivres().find((/** @type {any} */ record) => (record.materials || []).some((/** @type {any} */ material) => material.path === destination.path)) || null;
       if (!freeRecord) throw new Error(t('err.studyhost.freePdfGone'));
     }
@@ -139,7 +139,7 @@ export function criarAberturaResultadoBusca(deps) {
       freeRecord = deps.registroLivrePorToken(sideRecord.mainSession) || null;
     }
     if (freeRecord) targetId = idLivre;
-    if (destination.scope === idLivre) targetId = idLivre;
+    if (destination.scope === idLivre || destination.scope === 'free') targetId = idLivre;
     const cursos = await deps.cursos();
     if (targetId && targetId !== idLivre && !cursos.some((/** @type {any} */ curso) => curso?.id === targetId)) {
       throw new Error(t('err.studyhost.courseUnset'));

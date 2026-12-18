@@ -50,7 +50,6 @@ function depsEstudo(mundo, agora = () => AGORA) {
     coletarTutor: async () => '{}',
     caminhosAutorizados: () => ['/iso/prova.pdf'],
     livrosIds: async () => [],
-    lerIndiceLivroTexto: async () => [],
   };
 }
 

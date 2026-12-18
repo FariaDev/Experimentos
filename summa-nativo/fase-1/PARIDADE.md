@@ -1067,6 +1067,10 @@ resto 58).
   (`capturas/par-setup1100-{claro,escuro}.png`,
   `RESULTADO-B11-PAR1100-SETUP.md`) — `[x]` mantido com os dois
   pares (1200 da F4 + 1100 desta fatia).
+- [~] Matérias achadas no cofre pelo `_state.md` (`discoverCourses` e
+  `mergeCourses`, `desk/courses.cjs`): a 1.5.3 lista a pasta nova sem
+  cadastro; o porte só lista as do `config.json`. Dono e fatia:
+  `materias-descoberta-cofre` (Duet, 18/12 10:24).
 - [~] Acessibilidade: foco, leitores, contraste (o que a 1.5.3 tem) —
   a seção da tela é funcional sobre preferências reais (B.6);
   exercitada na B.9 (⌘K/menu por teclado provados) e na B.10 (Tab

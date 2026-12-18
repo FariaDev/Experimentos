@@ -56,7 +56,6 @@ function criarMundoIntegracao() {
     dadosIniciais: () => null,
     caminhosAutorizados: () => [],
     livrosIds: async () => [],
-    lerIndiceLivroTexto: async () => [],
   });
   const posts = [];
   const tutor = criarMetodosTutor({
