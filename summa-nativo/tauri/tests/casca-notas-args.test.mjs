@@ -97,6 +97,10 @@ globalThis.__TAURI_INTERNALS__ = {
         parentDir: args.parentDir, stagingPath: '/tmp/casca-notas-args/palco',
       };
     }
+    if (comando === 'casca_livre_promover_alvo') {
+      const palco = args.caminho === '/tmp/casca-notas-args/palco';
+      return {existe: palco, pasta: palco};
+    }
     if (comando.startsWith('casca_curso_') && ASSINATURAS.has(comando)) return notaRust(comando, args);
     if (comando === 'casca_livros_listar') return ['a'.repeat(64)];
     if (comando === 'casca_livro_ler' && args.nome === 'indice.json') return btoa(JSON.stringify({blocos: []}));
@@ -192,23 +196,16 @@ test('preferências de passividade e busca na web recebem o booleano do renderer
   assert.equal(estadoGravado().webSearch, false);
 });
 
-test('Abrir resultado Markdown retorna dados da matéria e abre a nota no Caderno', async () => {
+test('busca não retorna nota Markdown do curso (nc: ausente como na 1.5.3)', async () => {
   const rel = 'Notas/Topologia.md';
   notas.set(rel, {conteudo: 'Uma esfera topológica sintética.', rev: 1});
-  const eventos = [];
-  const despacho = globalThis.dispatchEvent;
-  globalThis.dispatchEvent = (evento) => { eventos.push(evento); return true; };
   try {
+    /* 1.5.3: `search-sources.cjs:384-469` (`gather`) e `search-text.cjs:37`
+       (`KNOWN_SOURCES`) não incluem notas Markdown do curso. */
     const {hits} = await desk.studySearch({query: 'esfera topológica'});
-    const hit = hits.find((/** @type {any} */ item) => item.id.startsWith('nc:'));
-    assert.ok(hit);
-    const {destination, data} = await desk.studySearchOpen({id: hit.id});
-    assert.equal(data.courseId, COURSE_ID);
-    assert.equal(destination.rel, rel);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    assert.equal(eventos.find((evento) => evento.type === 'desk-open-notebook-note')?.detail, rel);
+    assert.equal(hits.filter((/** @type {any} */ item) => item.id.startsWith('nc:') || item.id.startsWith('md:')).length, 0, 'nota Markdown fora da busca');
+    assert.equal(hits.length, 0, 'consulta só da nota não devolve resultados');
   } finally {
-    globalThis.dispatchEvent = despacho;
     notas.delete(rel);
   }
 });
@@ -225,29 +222,19 @@ test('depois de promover Livre, escopo das notas é a matéria nova, não a mat�
   assert.deepEqual(ultimo('casca_curso_notas_listar'), {courseId: id});
 });
 
-test('Abrir resultado Markdown recusa enquanto a aba Caderno estiver oculta', async () => {
+test('busca não devolve nota Markdown do curso mesmo com a aba Caderno oculta', async () => {
   const salvo = configNoDisco;
-  const {ui} = await desk.languageGet();
   const rel = 'Notas/Topologia.md';
-  const eventos = [];
-  const despacho = globalThis.dispatchEvent;
-  globalThis.dispatchEvent = (evento) => { eventos.push(evento); return true; };
   notas.set(rel, {conteudo: 'Uma esfera topológica sintética.', rev: 1});
   try {
-    await desk.languageSet({ui: 'pt-BR'});
     await desk.saveConfig({...salvo, desk: {...salvo.desk, notebookTab: false}});
+    /* 1.5.3: `search-sources.cjs:384-469` não indexa nota Markdown do curso
+       (`nc:`); a busca não a devolve nem com a aba Caderno oculta. */
     const {hits} = await desk.studySearch({query: 'esfera topológica'});
-    const hit = hits.find((/** @type {any} */ item) => item.id.startsWith('nc:'));
-    assert.ok(hit);
-    await assert.rejects(desk.studySearchOpen({id: hit.id}), /aba Caderno está oculta/);
-    await desk.languageSet({ui: 'en'});
-    await assert.rejects(desk.studySearchOpen({id: hit.id}), /The Notebook tab is hidden/);
+    assert.equal(hits.filter((/** @type {any} */ item) => item.id.startsWith('nc:') || item.id.startsWith('md:')).length, 0, 'nota Markdown fora da busca');
+    assert.equal(hits.length, 0, 'consulta só da nota não devolve resultados');
   } finally {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    globalThis.dispatchEvent = despacho;
     notas.delete(rel);
     await desk.saveConfig(salvo);
-    await desk.languageSet({ui});
   }
-  assert.ok(eventos.every((evento) => evento.type !== 'desk-open-notebook-note'));
 });

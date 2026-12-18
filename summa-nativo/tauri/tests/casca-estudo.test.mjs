@@ -114,12 +114,6 @@ function depsEstudo(mundo) {
     },
     caminhosAutorizados: () => ['/iso/livro.pdf', 'livro:livro-teste'],
     livrosIds: async () => ['livro-teste'],
-    lerIndiceLivroTexto: async () => [{
-      titulo: 'Capítulo 1 — Funções',
-      texto: 'funções contínuas e limites no livro sintético',
-      pagina: 1,
-      ref: {livroId: 'livro-teste', pagina: 1, passo: 1, name: 'Livro sintético'},
-    }],
     dadosIniciais: () => null,
     abrirPdf: async () => null,
     capturarTela: async () => { throw new Error('exam.round.captureUnavailable'); },
@@ -1042,14 +1036,16 @@ test('estatísticas: batimento liga o cronômetro do curso; pausa do usuário se
 
 /* ---- Busca ---- */
 
-test('busca: acha o texto do livro e resolve o destino', async () => {
+test('busca não indexa o texto do livro semeado (md: ausente como na 1.5.3)', async () => {
   const mundo = criarMundo();
   const estudo = criarMetodosEstudo(depsEstudo(mundo));
   await estudo.metodos.studyReviewToday();
+  /* 1.5.3: `search-sources.cjs:384-469` (`gather`) só junta conversas, lateral,
+     Caderno, anotações, Livre, materiais e PDFs; `KNOWN_SOURCES`
+     (`search-text.cjs:37`) não inclui o livro semeado. */
   const resultado = await estudo.metodos.studySearch({query: 'funções contínuas', limit: 10});
-  assert.ok(resultado.hits.length >= 1, JSON.stringify(resultado.hits));
-  const resolvido = await estudo.metodos.studySearchResolve({id: resultado.hits[0].id});
-  assert.equal(resolvido.ok, true);
+  assert.equal(resultado.hits.filter((/** @type {any} */ h) => h.id.startsWith('md:') || h.id.startsWith('nc:')).length, 0, 'livro fora da busca');
+  assert.equal(resultado.hits.length, 0, 'consulta só do livro não devolve resultados');
 });
 
 /* ---- Notas do curso ---- */

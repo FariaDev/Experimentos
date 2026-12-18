@@ -79,7 +79,6 @@ function criarCasoEstudo() {
     coletarTutor: async () => '{}',
     caminhosAutorizados: () => [],
     livrosIds: async () => [],
-    lerIndiceLivroTexto: async () => [],
   });
   /** @type {Array<{tipo: string, kind?: string, visible?: boolean, quando?: number}>} */
   const acoes = [];
