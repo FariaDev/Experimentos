@@ -15,6 +15,7 @@ import {
   nomeCandidatoLivre, slugPastaLivre, stemSeguroLivre, tetoMateriaisLivre, tetoRascunhoLivre,
   tetoTituloLivre,
 } from './livre-shim.mjs';
+import {normalizarOcultasConfig} from './config-shim.mjs';
 import {normalizarLayoutCarregado, sanitizarEstadoCurso} from './estado-shim.mjs';
 
 /**
@@ -406,7 +407,14 @@ function criarMateriaisLivres(sessoes, deps) {
     const config = (await deps.lerConfigJson()) || {};
     const atuais = (Array.isArray(config.courses) ? config.courses : [])
       .filter((/** @type {any} */ curso) => curso && curso.id !== alvo.cursoId && curso.id !== ID_LIVRE);
-    const configAtualizada = {...config, courses: [...atuais, {id: alvo.cursoId, name: alvo.nome, path: alvo.path}]};
+    /* A 1.5.3 grava a config já normalizada (`free-promotion-host.cjs:138`);
+       aqui ela vem crua do disco, e a lista antiga do porte (textos) voltaria
+       a ser gravada fora do formato `{id, path}`. */
+    const configAtualizada = {
+      ...config,
+      courses: [...atuais, {id: alvo.cursoId, name: alvo.nome, path: alvo.path}],
+      hiddenCourses: normalizarOcultasConfig(config.hiddenCourses),
+    };
     await deps.gravarConfigJson(configAtualizada);
     const desk = await deps.lerDesk();
     const saved = sanitizarEstadoCurso(alvo.courseState || {});
