@@ -71,12 +71,15 @@ test('needsSetup fiel: sem cofre utilizavel E sem materia nenhuma', () => {
   }, false), false);
 });
 
-test('cursos visiveis respeitam a lista oculta', () => {
+test('cursos visiveis: config explicito vence a oculta; oculta casa descoberta por id ou caminho', () => {
   const config = {
     courses: [{id: 'a', name: 'A', path: '/a'}, {id: 'b', name: 'B', path: '/b'}],
     hiddenCourses: ['b'],
   };
-  assert.deepEqual(cursosVisiveisConfig(config).map((c) => c.id), ['a']);
+  assert.deepEqual(cursosVisiveisConfig(config).map((c) => c.id), ['a', 'b']);
+  assert.deepEqual(cursosVisiveisConfig({
+    courses: [], hiddenCourses: [{id: 'b', path: '/b'}],
+  }, 'darwin', [{id: 'b', name: 'B', path: '/b'}]).map((c) => c.id), []);
 });
 
 test('favoritos: add deduplica por nome+caminho, remove por item, teto 200', () => {

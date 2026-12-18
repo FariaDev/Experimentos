@@ -619,8 +619,20 @@ fn ocultos_normalizados(bruto: Option<&Value>) -> Vec<Value> {
     };
     let mut mantidos = Vec::new();
     for item in lista {
-        let obj = item.as_object();
-        let buscar = |chave: &str| obj.and_then(|o| o.get(chave));
+        /* Config antiga do porte gravava textos (`hiddenCourses: ["Matéria"]`):
+           lê como `{id: texto, path: ""}` para não perder a lista; a gravação
+           sai sempre no formato da 1.5.3 (`{id, path}`). */
+        if let Value::String(texto) = item {
+            let id = texto.trim().to_string();
+            if !id.is_empty() {
+                mantidos.push(json!({"id": id, "path": ""}));
+            }
+            continue;
+        }
+        let Some(obj) = item.as_object() else {
+            continue;
+        };
+        let buscar = |chave: &str| obj.get(chave);
         let id = fato_texto(buscar("id")).unwrap_or_default().trim().to_string();
         let path = fato_texto(buscar("path")).unwrap_or_default().trim().to_string();
         if id.is_empty() && path.is_empty() {
@@ -1981,6 +1993,36 @@ mod testes_revisor_restauracao {
         assert_eq!(caminho("c3"), caminho3, "grupo não stale (origem existe) NÃO remapeia no auto: {final_config}");
         assert_eq!(saida["materialsRemapped"].as_array().unwrap().len(), 1, "só o decidido entra em materialsRemapped");
         let _ = fs::remove_dir_all(&runtime);
+    }
+
+    #[test]
+    fn materias_ocultas_153_e_legado_texto_normalizam_para_objetos() {
+        // A 1.5.3 grava `hiddenCourses: [{id, path}]` (`desk/config.cjs:116-121,208-211`);
+        // config antiga do porte com textos vira `{id: texto, path: ""}` sem perder a lista.
+        let normalizada = normalizar_config_fiel(&json!({
+            "hiddenCourses": [
+                {"id": "  A  ", "path": "  /v/A  "},
+                {"id": "", "path": ""},
+                "  Legada  ",
+                "",
+                {"path": "  /v/B  "},
+                7
+            ]
+        }));
+        assert_eq!(
+            normalizada["hiddenCourses"],
+            json!([
+                {"id": "A", "path": "/v/A"},
+                {"id": "Legada", "path": ""},
+                {"id": "", "path": "/v/B"}
+            ])
+        );
+        // A fusão da restauração (`fundir_config_restaurada`) usa a mesma normalização.
+        let fundida = fundir_config_restaurada(
+            &json!({"hiddenCourses": ["Legada"], "extraDoUsuario": true}),
+            &json!({"hiddenCourses": [{"id": "B", "path": "/v/B"}]}),
+        );
+        assert_eq!(fundida["hiddenCourses"], json!([{"id": "B", "path": "/v/B"}]));
     }
 
     #[test]

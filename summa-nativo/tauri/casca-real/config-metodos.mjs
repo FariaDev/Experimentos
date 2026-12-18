@@ -9,7 +9,7 @@
 import {
   cursosVisiveisConfig, idiomaSalvoNormalizado, modificarFavoritosConfig, modificarLojaPresetsConfig,
   normalizarConfig, normalizarFavoritoConfig, normalizarIdiomaTutor, precisaDeSetupConfig,
-  resolverIdiomaUi, sanitizarLojaPresetsConfig, sementeConfig,
+  resolverIdiomaUi, sanitizarLojaPresetsConfig, sementeConfig, withHiddenCourses,
 } from './config-shim.mjs';
 import {normalizarLayoutCarregado} from './estado-shim.mjs';
 
@@ -75,6 +75,12 @@ export function criarMetodosConfig(deps) {
   let modo = null;
   /** @type {Record<string, any> | null} */
   let configGuardada = null;
+  /**
+   * Caminhos de pastas de matéria existentes no último `casca_config_ler`;
+   * `null` = comando antigo sem o campo (desconhecido: tudo existe).
+   * @type {Set<string> | null}
+   */
+  let caminhosCursosExistentesConfig = null;
   let vaultExiste = false;
   /** @type {Set<string>} */
   const pastasEntregues = new Set();
@@ -127,6 +133,44 @@ export function criarMetodosConfig(deps) {
 
   const configSemMaterias = () => configGuardada?.courses.length === 0;
 
+  /** A plataforma da identidade das matérias (mesma de `construirDadosIniciais`). */
+  const plataformaConfig = () => {
+    const informada = typeof deps.plataforma === 'function' ? deps.plataforma() : '';
+    return informada || 'darwin';
+  };
+
+  /**
+   * O `fs.existsSync(c.path)` do `mergeCourses` fiel (`desk/courses.cjs:153`)
+   * chega pelo Rust no `casca_config_ler` (`caminhos_cursos_existentes`). Fakes
+   * antigos sem o campo deixam `caminhosCursosExistentesConfig` nulo e não
+   * escondem matéria.
+   * @param {any} lida
+   */
+  function guardarExistenciaCursosConfig(lida) {
+    caminhosCursosExistentesConfig = Array.isArray(lida?.caminhos_cursos_existentes)
+      ? new Set(lida.caminhos_cursos_existentes.filter((/** @type {unknown} */ item) => typeof item === 'string'))
+      : null;
+  }
+
+  /** @param {string} caminho @returns {boolean} */
+  function pastaMateriaExisteConfig(caminho) {
+    if (!caminho) return false;
+    if (caminhosCursosExistentesConfig === null) return true;
+    return caminhosCursosExistentesConfig.has(caminho);
+  }
+
+  /**
+   * As matérias visíveis da config (o `live.courses` fiel sem a descoberta do
+   * cofre): config explícito que vence oculta e cuja pasta existe.
+   * @param {Record<string, any> | null} config
+   * @param {string} plataforma
+   * @returns {any[]}
+   */
+  function cursosVisiveisDaConfig(config, plataforma) {
+    return cursosVisiveisConfig(config || {}, plataforma)
+      .filter((curso) => pastaMateriaExisteConfig(curso.path));
+  }
+
   function cursoAtivoConfig(estado = deps.lerEstado()) {
     const id = estado.activeCourseId;
     if (!configGuardada || id === ID_LIVRE_METODOS) return null;
@@ -177,6 +221,7 @@ export function criarMetodosConfig(deps) {
     deps.registrarReal('configModo', 'config');
     modo = 'config';
     vaultExiste = lida.vault_existe === true;
+    guardarExistenciaCursosConfig(lida);
     const casca = await deps.lerConfigCasca().catch(() => null);
     const virgem = casca?.virgem === true && !lida.existe;
     if (virgem || !lida.config || typeof lida.config !== 'object') {
@@ -188,11 +233,12 @@ export function criarMetodosConfig(deps) {
     return modo;
   }
 
-  /** Re-lê só o fato `vaultExiste` após gravar (sem renormalizar o guardado). */
+  /** Re-lê só os fatos de disco (`vaultExiste` e pastas das matérias) após gravar. */
   async function atualizarVaultExiste() {
     try {
       const lida = /** @type {any} */ (await deps.invoke('casca_config_ler'));
       if (lida && typeof lida === 'object' && 'vault_existe' in lida) vaultExiste = lida.vault_existe === true;
+      if (lida && typeof lida === 'object') guardarExistenciaCursosConfig(lida);
     } catch { /* o fato fica o anterior */ }
   }
 
@@ -267,7 +313,8 @@ export function criarMetodosConfig(deps) {
     }
     if (modo === 'legado') return deps.comMetaTutor(await hidratarResume(await deps.dadosLegados(estadoBase)));
     const cfg = /** @type {Record<string, any>} */ (configGuardada);
-    const visiveis = cursosVisiveisConfig(cfg);
+    const plataforma = plataformaConfig();
+    const visiveis = cursosVisiveisDaConfig(cfg, plataforma);
     const estado = {...estadoBase};
     const ativoSalvo = typeof estado.activeCourseId === 'string' ? estado.activeCourseId : '';
     const ehLivre = ativoSalvo === ID_LIVRE_METODOS || configSemMaterias();
@@ -282,12 +329,11 @@ export function criarMetodosConfig(deps) {
     }
     const fatos = deps.fatosTutor();
     const language = idiomaResolvido(estado);
-    const plataforma = typeof deps.plataforma === 'function' ? deps.plataforma() : 'darwin';
     const dados = {
       needsSetup: precisaDeSetupConfig(cfg, vaultExiste),
       courseId: ehLivre ? ID_LIVRE_METODOS : (cursoAtivo?.id || ''),
       course: ehLivre ? (language.ui === 'en' ? 'Free' : 'Livre') : (cursoAtivo?.name || ''),
-      courses: cfg.courses.map((/** @type {any} */ curso) => ({
+      courses: visiveis.map((/** @type {any} */ curso) => ({
         kind: 'course', id: curso.id, name: curso.name, path: curso.path, color: curso.color || '#graphite',
       })),
       visibleCourses: visiveis,
@@ -435,8 +481,24 @@ export function criarMetodosConfig(deps) {
         /* executable-host.cjs:44 (main.cjs:250): o caminho ignorado fica no log. */
         aoIgnorarExecutavel: (campo) => registrarLogFiel('config', 'info', `${campo} ignorado: o caminho muda só pelo botão Escolher ou Detectar`),
       });
+      /* boot-ipc-host.mts:129: `withHiddenCourses(live.courses, hidden, next, appendLog, live.config.courses)`
+         recalcula as ocultas e preserva matéria de pasta ausente antes do normalize final. */
+      const plataforma = plataformaConfig();
+      const visiveisAnteriores = cursosVisiveisDaConfig(configGuardada, plataforma);
+      const comOcultas = withHiddenCourses(
+        visiveisAnteriores,
+        configGuardada?.hiddenCourses || [],
+        normalizada,
+        (area, linha) => registrarLogFiel(area, 'info', linha),
+        configGuardada?.courses || [],
+        plataforma,
+      );
+      const salva = normalizarConfig(comOcultas, {
+        guardada: configGuardada,
+        entregues: executaveisEntregues,
+      });
       try {
-        await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
+        await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(salva)});
       } catch (erro) {
         /* boot-ipc-host.mts:145: o código do erro vai ao log, nunca à tela; a
            mensagem da tela continua a mesma (o Rust manda {message, code}). */
@@ -448,15 +510,16 @@ export function criarMetodosConfig(deps) {
       }
       /* boot-ipc-host.mts:149: o save bem-sucedido vai ao log fiel. */
       registrarLogFiel('config', 'info', 'configurações salvas');
-      const mudouOpenCode = normalizada.opencodePath !== configGuardada?.opencodePath;
-      configGuardada = normalizada;
+      const anterior = configGuardada;
+      const mudouOpenCode = salva.opencodePath !== anterior?.opencodePath;
+      configGuardada = salva;
       await atualizarVaultExiste();
       /* Fiel `save-config` (`boot-ipc-host.mts:151-153`): depois de gravar a
          config com sucesso, `stopBridge('configuração salva')` antes de aplicar. */
       if (typeof deps.invalidarConnect === 'function') deps.invalidarConnect('configuração salva');
       deps.registrarReal('saveConfig', 'config.json isolado gravado');
       // B.9: o menu nativo guarda a flag do Conferir e o nome do app.
-      if (typeof deps.aoSalvarConfig === 'function') await deps.aoSalvarConfig(normalizada, mudouOpenCode);
+      if (typeof deps.aoSalvarConfig === 'function') await deps.aoSalvarConfig(salva, mudouOpenCode);
       return construirDadosIniciais();
     }),
     switchCourse: async (/** @type {any} */ id) => {
