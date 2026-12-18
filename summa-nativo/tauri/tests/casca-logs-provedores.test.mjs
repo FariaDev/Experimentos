@@ -109,8 +109,17 @@ test('logs 1.5.3 opencode: teste da chave registra o desfecho e a forma inválid
 test('logs 1.5.3 opencode: chave guardada ilegível devolve unreadable sem logar teste da chave (opencode-host.cjs:186-187)', async () => {
   const cena = montarProvedores({cofreTestar: {outcome: 'unreadable', masked: '••••'}});
   const resultado = await cena.metodos.opencodeKeyTest();
-  assert.deepEqual(resultado, {ok: false, outcome: 'unreadable', message: 'err.opencode.keyUnreadable', masked: '••••'});
+  assert.deepEqual(resultado, {ok: false, outcome: 'unreadable', message: 'err.opencode.keyUnreadable'});
   assert.deepEqual(cena.logs, [], 'a linha ilegível/não lida sai no Rust; 1.5.3 retorna antes do teste da chave (:193)');
+});
+
+test('logs 1.5.3 opencode: cofre indisponível sem marcador vira shape com teste da chave: shape (opencode-host.cjs:191-194)', async () => {
+  const cena = montarProvedores({cofreTestar: {outcome: 'shape', masked: '••••'}});
+  const resultado = await cena.metodos.opencodeKeyTest();
+  assert.deepEqual(resultado, {ok: false, outcome: 'shape', message: 'freeModels.test.shape', masked: '••••'});
+  assert.deepEqual(cena.logs, [
+    {area: 'opencode', level: 'info', msg: 'teste da chave: shape'},
+  ]);
 });
 
 test('logs 1.5.3 opencode: chave removida grava opencode/info e recusa/cancelamento não', async () => {

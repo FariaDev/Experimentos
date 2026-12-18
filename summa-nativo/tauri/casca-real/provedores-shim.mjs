@@ -189,7 +189,7 @@ export function criarMetodosProvedores(deps) {
   /**
    * Testa no Rust uma chave digitada ou guardada.
    * @param {string} [digitada]
-   * @returns {Promise<{ok: boolean, outcome: string, message: string, masked: string}>}
+   * @returns {Promise<{ok: boolean, outcome: string, message: string, masked?: string}>}
    */
   async function testarChave(digitada = '') {
     const chave = String(digitada || '').trim();
@@ -202,12 +202,12 @@ export function criarMetodosProvedores(deps) {
     const desfecho = String(teste?.outcome || 'unexpected');
     if (desfecho === 'unreadable') {
       /* opencode-host.cjs:186-187: chave guardada ilegível devolve `unreadable`
-         (a linha ilegível/não lida sai no Rust) antes do `teste da chave` de :193. */
+         (a linha ilegível/não lida sai no Rust) antes do `teste da chave` de :193.
+         A 1.5.3 devolve só ok, outcome e message, sem masked. */
       return {
         ok: false,
         outcome: 'unreadable',
         message: MENSAGENS_DESFECHO.unreadable,
-        masked: String(teste?.masked || '••••'),
       };
     }
     /* opencode-host.cjs:193: o desfecho do teste da chave vai ao log fiel. */
