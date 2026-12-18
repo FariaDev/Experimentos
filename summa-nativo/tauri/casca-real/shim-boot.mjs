@@ -51,7 +51,7 @@ import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
 import {criarMetodosCartaoAtividades, criarRascunhosPreviaAtividade, montarDocumentoAtividade, normalizarSpecAtividade, sha256HexTexto} from './cartao-atividades-shim.mjs';
 import {criarMetodosPeca, erroPecaIdAusente, idAtividadeSeguro, mensagemErroPeca, validarEntradasVerPeca} from './peca-shim.mjs';
-import {criarLeitorPaginasPdf, renderizarPaginaPdf} from './pdfpagina-shim.mjs';
+import {criarLeitorPaginasPdf, renderizarPaginaPdf, textoDaPaginaPdf} from './pdfpagina-shim.mjs';
 import {lerPaginaCaderno, descomprimirGzipCaderno} from './caderno-shim.mjs';
 import {criarMedidorDePrevia} from './previsao-shim.mjs';
 import {criarHostPreviaMaterial} from './material-previa-shim.mjs';
@@ -3634,8 +3634,9 @@ function obterEstudoB7() {
       const base = lista.length ? lista : (ativo.id ? [{id: ativo.id, name: ativo.name, path: ativo.pastaCurso || ''}] : []);
       return [{id: ID_LIVRE, name: 'Livre', path: ''}, ...base.filter((c) => c.id !== ID_LIVRE)];
     },
-    lerRegistrosLivres: () => livreSessoes.listar(),
     lerBibliotecaCurso: (/** @type {string} */ pasta) => metodosConfig.bibliotecaCursoConfig(pasta),
+    lerRegistrosLivres: () => livreSessoes.listar(),
+    lerTextoPdf: (/** @type {string} */ caminho, /** @type {any} */ candidato) => lerTextoPdfBusca(caminho, candidato),
     /* Chats laterais da loja fiel (`sidechats/sc-*.json`) para o corpus da
        busca (o `sidechatCandidates` fiel, `search-sources.cjs:239-259`). */
     lerLaterais: async () => {
@@ -4469,6 +4470,35 @@ function urlsPdfjsExecutor() {
     cMapUrl: new URL('pdfjs-dist/cmaps/', base).href,
     wasmUrl: new URL('pdfjs-dist/wasm/', base).href,
   };
+}
+
+/** Texto por página da busca de estudos: reusa o pdf.js e o texto da página do
+ * leitor (`textoDaPaginaPdf`), com o mesmo formato do `defaultPdfText` fiel
+ * (páginas `{page,text}`, texto colapsado e título dos metadados). */
+async function lerTextoPdfBusca(caminho) {
+  const pdfjs = await carregarPdfjsExecutor();
+  const bytes = bytesB64Executor(await invoke('ler_pdf', {caminho}));
+  const loading = pdfjs.getDocument({data: bytes, isEvalSupported: false, useSystemFonts: false, verbosity: 0, fontExtraProperties: true, ...urlsPdfjsExecutor()});
+  try {
+    const doc = await loading.promise;
+    try {
+      const meta = await doc.getMetadata().catch(() => null);
+      const title = String(meta?.info?.Title || '').trim().slice(0, 160);
+      const pages = [];
+      const total = Math.min(doc.numPages, 400);
+      for (let number = 1; number <= total; number++) {
+        const page = await doc.getPage(number);
+        const content = await page.getTextContent();
+        const body = textoDaPaginaPdf(content.items).replace(/\s+/g, ' ').trim();
+        if (body) pages.push({page: number, text: body});
+        try { page.cleanup(); } catch { /* página descartável */ }
+      }
+      return {pages, title};
+    } finally { try { await doc.destroy?.(); } catch { /* já destruído */ } }
+  } catch (erro) {
+    try { await loading.destroy?.(); } catch { /* já destruído */ }
+    throw erro;
+  }
 }
 
 /**

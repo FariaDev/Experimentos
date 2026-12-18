@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-6PW6yG35zVFduPsz4VUlIjZqWgOREo/GbQNqavedluE=' 'wasm-unsafe-eval' 'sha256-6PW6yG35zVFduPsz4VUlIjZqWgOREo/GbQNqavedluE=' 'sha256-6PW6yG35zVFduPsz4VUlIjZqWgOREo/GbQNqavedluE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-zPv2wM37pFt/D47fHSFMHjwS5E2XZSEXGIxh2P3cJks=' 'wasm-unsafe-eval' 'sha256-zPv2wM37pFt/D47fHSFMHjwS5E2XZSEXGIxh2P3cJks=' 'sha256-zPv2wM37pFt/D47fHSFMHjwS5E2XZSEXGIxh2P3cJks='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -10570,7 +10570,7 @@ function criarAberturaResultadoBusca(deps) {
       freeRecord = deps.buscarRegistroLivre(destination.scope.slice(5)) || null;
       if (!freeRecord) throw new Error(t('err.studyhost.freeGone'));
     }
-    if (destination.scope === idLivre && destination.path && ['pdf', 'material'].includes(destination.kind)) {
+    if ((destination.scope === idLivre || destination.scope === 'free') && destination.path && ['pdf', 'material'].includes(destination.kind)) {
       freeRecord = deps.registrosLivres().find((/** @type {any} */ record) => (record.materials || []).some((/** @type {any} */ material) => material.path === destination.path)) || null;
       if (!freeRecord) throw new Error(t('err.studyhost.freePdfGone'));
     }
@@ -10592,7 +10592,7 @@ function criarAberturaResultadoBusca(deps) {
       freeRecord = deps.registroLivrePorToken(sideRecord.mainSession) || null;
     }
     if (freeRecord) targetId = idLivre;
-    if (destination.scope === idLivre) targetId = idLivre;
+    if (destination.scope === idLivre || destination.scope === 'free') targetId = idLivre;
     const cursos = await deps.cursos();
     if (targetId && targetId !== idLivre && !cursos.some((/** @type {any} */ curso) => curso?.id === targetId)) {
       throw new Error(t('err.studyhost.courseUnset'));
@@ -10717,6 +10717,7 @@ function criarBuscaFontes(opts) {
   async function lerEstudo(nome) { try { const t = await invoke('casca_estudo_ler', {nome}); return typeof t === 'string' ? t : null; } catch { return null; } }
   async function lerLegado(rel) { try { const t = await invoke('casca_legado_ler', {relativo: rel}); return typeof t === 'string' ? t : null; } catch { return null; } }
   async function lerConversa(nome) { try { const t = await invoke('casca_conversa_ler', {nome}); return typeof t === 'string' ? analisarConversaNativa(t, nome) : null; } catch { return null; } }
+  async function lerTextoPdf(file, candidate) { if (typeof deps.lerTextoPdf === 'function') return deps.lerTextoPdf(file, candidate); if (typeof deps.pdfText === 'function') return deps.pdfText(file, candidate); throw Error('pdf'); }
   /* rótulos de chat-library.json (search-sources.cjs:286-350) */
   async function carregarRotulos() {
     const byKey = new Map(), byRel = new Map(), texto = await lerEstudo('chat-library.json');
@@ -10831,6 +10832,16 @@ function criarBuscaFontes(opts) {
         }
         return {title: candidate.title, docs, partial};
       }
+      case 'pdf': {
+        const result = await lerTextoPdf(candidate.file, candidate), pages = Array.isArray(result) ? result : Array.isArray(result?.pages) ? result.pages : [], docs = []; let partial = pages.length > MAX_PDF_PAGES;
+        for (const page of pages.slice(0, MAX_PDF_PAGES)) {
+          const number = Math.max(1, whole(page?.page)); if (typeof page?.text === 'string' && page.text.length > MAX_DOC_CHARS) partial = true;
+          const body = clip(page?.text); if (!body.trim()) continue;
+          docs.push({i: docs.length, role: '', page: number, text: body, when: 0, materialName: candidate.materialName || basename(candidate.file)});
+        }
+        const baseName = basename(candidate.file), pdfTitle = typeof result?.title === 'string' ? text(result.title, MAX_TITLE) : '';
+        return {title: candidate.title || pdfTitle || baseName, aliases: [...new Set([baseName, pdfTitle].filter((v) => v && v !== candidate.title))], docs, partial};
+      }
       case 'book': {
         const id = sha1Hex(`${candidate.bookRef?.livroId || ''}\u0000${candidate.bookPage}\u0000${candidate.bookText.slice(0, 120)}`).slice(0, 32), title = candidate.title || basename(candidate.bookRef?.name || '');
         return {title, docs: [{i: 0, role: '', text: clip(candidate.bookText), title: clip(title), page: candidate.bookPage, when: 0, materialName: title, materialPath: 'livro', bookId: id, bookRef: candidate.bookRef}]};
@@ -10855,13 +10866,13 @@ function criarBuscaFontes(opts) {
     }
     return out;
   }
-  async function lerRegistrosLivres() {
-    const fn = typeof deps.lerRegistrosLivres === 'function' ? deps.lerRegistrosLivres : deps.abrirDestino?.registrosLivres; if (typeof fn !== 'function') return [];
-    try { const r = await fn(); return Array.isArray(r) ? r : []; } catch { return []; }
-  }
   async function lerBiblioteca(curso) {
     if (!curso.path) return []; const fn = typeof deps.lerBibliotecaCurso === 'function' ? deps.lerBibliotecaCurso : deps.abrirDestino?.bibliotecaDoCurso; if (typeof fn !== 'function') return [];
     try { const r = await fn(curso.path); return Array.isArray(r?.library) ? r.library : Array.isArray(r) ? r : []; } catch { return []; }
+  }
+  async function lerRegistrosLivres() {
+    const fn = typeof deps.lerRegistrosLivres === 'function' ? deps.lerRegistrosLivres : deps.abrirDestino?.registrosLivres; if (typeof fn !== 'function') return [];
+    try { const r = await fn(); return Array.isArray(r) ? r : []; } catch { return []; }
   }
   async function registrosLaterais() { if (typeof deps.lerLaterais !== 'function') return []; try { const r = await deps.lerLaterais(); return Array.isArray(r) ? r : Object.values(r || {}); } catch { return []; } }
   async function gather(courses) {
@@ -10901,11 +10912,13 @@ function criarBuscaFontes(opts) {
     for (const record of livres) {
       const m = Array.isArray(record.materials) ? record.materials : [];
       candidates.push({file: joinPath(dirCasca(), 'free', record.id, 'workspace.json'), kind: 'free', source: 'livre', scope: 'free', courseId: FREE, chat: record.nativePath ? labelFor(labels, absPath(record.nativePath), FREE) : null, title: text(record.title, MAX_TITLE), when: Date.parse(record.updatedAt) || 0, sessionId: record.id, materials: m.map((mat) => ({name: text(mat?.name, 200), path: text(mat?.path, 4096)})).filter((mat) => mat.name && mat.path), record: {...record, materials: m}, virtual: true, sigExtra: sha1Hex(JSON.stringify([record.title, record.draft, m.map((mat) => text(mat?.name, 200))]))});
+      for (const mat of m) { const file = text(mat?.path, 4096); if (!file || !PDF_RE.test(file)) continue; const stats = await statOf(file); if (!stats || !stats.isFile) continue; candidates.push({file: resolver(file), kind: 'pdf', source: 'pdf', scope: 'free', courseId: FREE, courseName: '', title: text(mat?.name, MAX_TITLE), when: 0, materialName: text(mat?.name, 200), sessionId: record.id, stats}); }
     }
     /* 6. matérias: nome da matéria, materiais da biblioteca do curso e PDFs */
     for (const course of courses) {
       const pdfs = (await lerBiblioteca(course)).filter((p) => plain(p) && p.name && p.path);
       candidates.push({file: `course:${course.id}`, kind: 'material', source: 'materia', scope: 'course', courseId: course.id, courseName: course.name, title: course.name, when: 0, names: pdfs.map((pdf) => ({name: text(pdf.name, 200), path: text(pdf.path, 4096), relativePath: relPath(course.path, pdf.path)})).filter((p) => p.name && p.path)});
+      for (const pdf of pdfs) candidates.push({file: resolver(String(pdf.path)), kind: 'pdf', source: 'pdf', scope: 'course', courseId: course.id, courseName: course.name, title: text(pdf.name, MAX_TITLE), when: 0, materialName: text(pdf.name, 200)});
     }
     /* 7. fontes próprias do porte (a 1.5.3 não busca): livro semeado e notas do curso */
     if (typeof deps.lerIndiceLivroTexto === 'function') {
@@ -37103,8 +37116,9 @@ function obterEstudoB7() {
       const base = lista.length ? lista : (ativo.id ? [{id: ativo.id, name: ativo.name, path: ativo.pastaCurso || ''}] : []);
       return [{id: ID_LIVRE, name: 'Livre', path: ''}, ...base.filter((c) => c.id !== ID_LIVRE)];
     },
-    lerRegistrosLivres: () => livreSessoes.listar(),
     lerBibliotecaCurso: (/** @type {string} */ pasta) => metodosConfig.bibliotecaCursoConfig(pasta),
+    lerRegistrosLivres: () => livreSessoes.listar(),
+    lerTextoPdf: (/** @type {string} */ caminho, /** @type {any} */ candidato) => lerTextoPdfBusca(caminho, candidato),
     /* Chats laterais da loja fiel (`sidechats/sc-*.json`) para o corpus da
        busca (o `sidechatCandidates` fiel, `search-sources.cjs:239-259`). */
     lerLaterais: async () => {
@@ -37938,6 +37952,35 @@ function urlsPdfjsExecutor() {
     cMapUrl: new URL('pdfjs-dist/cmaps/', base).href,
     wasmUrl: new URL('pdfjs-dist/wasm/', base).href,
   };
+}
+
+/** Texto por página da busca de estudos: reusa o pdf.js e o texto da página do
+ * leitor (`textoDaPaginaPdf`), com o mesmo formato do `defaultPdfText` fiel
+ * (páginas `{page,text}`, texto colapsado e título dos metadados). */
+async function lerTextoPdfBusca(caminho) {
+  const pdfjs = await carregarPdfjsExecutor();
+  const bytes = bytesB64Executor(await invoke('ler_pdf', {caminho}));
+  const loading = pdfjs.getDocument({data: bytes, isEvalSupported: false, useSystemFonts: false, verbosity: 0, fontExtraProperties: true, ...urlsPdfjsExecutor()});
+  try {
+    const doc = await loading.promise;
+    try {
+      const meta = await doc.getMetadata().catch(() => null);
+      const title = String(meta?.info?.Title || '').trim().slice(0, 160);
+      const pages = [];
+      const total = Math.min(doc.numPages, 400);
+      for (let number = 1; number <= total; number++) {
+        const page = await doc.getPage(number);
+        const content = await page.getTextContent();
+        const body = textoDaPaginaPdf(content.items).replace(/\s+/g, ' ').trim();
+        if (body) pages.push({page: number, text: body});
+        try { page.cleanup(); } catch { /* página descartável */ }
+      }
+      return {pages, title};
+    } finally { try { await doc.destroy?.(); } catch { /* já destruído */ } }
+  } catch (erro) {
+    try { await loading.destroy?.(); } catch { /* já destruído */ }
+    throw erro;
+  }
 }
 
 /**
