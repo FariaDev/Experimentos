@@ -3,22 +3,18 @@
 #
 # O CI por fatia (`summa-nativo-tauri-builds.yml`) constrói o app e roda os
 # testes nos 3 SOs SEM gerar instaladores. Este workflow só roda:
-#   - em push de fatia t3/* que toque atualizador, empacotamento ou os workflows;
-#   - manualmente (workflow_dispatch);
-#   - no agendamento diário (schedule), com checkout explícito de
-#     summa-nativo/fase-1 — o GitHub só dispara `schedule` a partir do branch
-#     padrão; enquanto o arquivo não estiver no branch padrão, o `schedule`
-#     fica inerte (DECISÃO PARA O DUET sobre como habilitar o diário na fase-1).
+#   - em push de fatia t3/* ou no topo de summa-nativo/fase-1 que toque
+#     atualizador, empacotamento ou os workflows (os mesmos paths);
+#   - manualmente (workflow_dispatch).
 
 name: summa-nativo-tauri-instaladores
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "0 9 * * *"
   push:
     branches:
       - "t3/**"
+      - "summa-nativo/fase-1"
     paths:
       - ".github/workflows/summa-nativo-tauri-builds.yml"
       - ".github/workflows/summa-nativo-tauri-instaladores.yml"
@@ -49,7 +45,7 @@ permissions:
   contents: read
 
 # Mesmo ritmo do CI principal: runs superados de branch t3/* são cancelados;
-# runs de fase-1/schedule/manual caem em grupo próprio por run_id.
+# runs de fase-1/manual caem em grupo próprio por run_id.
 concurrency:
   group: ${{ startsWith(github.ref, 'refs/heads/t3/') && format('{0}-{1}', github.workflow, github.ref) || format('{0}-{1}-run-{2}', github.workflow, github.ref, github.run_id) }}
   cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/t3/') }}
@@ -82,9 +78,6 @@ jobs:
       WINDOWS_CERTIFICATE_THUMBPRINT: ${{ secrets.WINDOWS_CERTIFICATE_THUMBPRINT }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          # No agendamento (arquivo no branch padrão), o trabalho é o topo da fase-1.
-          ref: ${{ github.event_name == 'schedule' && 'summa-nativo/fase-1' || github.ref }}
 
       - name: Dependencias Linux (WebKitGTK/GTK)
         if: runner.os == 'Linux'
