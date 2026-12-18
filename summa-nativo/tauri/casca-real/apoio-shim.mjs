@@ -13,7 +13,7 @@ import {markTutorPrompt, visibleHistory} from './src/agents/tutor-prompt-text.mj
 import {admitirSessaoDaResposta, comporPromptTutor, garantirMcpMesaNaPasta, mensagemFalhaMcp, registrarMcpMesaNaPasta} from './tutor-mcp-shim.mjs';
 import {LOJA_CONVERSA_MAX_TURNOS, acrescentarMarcaTurno, atualizarConversaNaVez, atualizarConversaNativa, criarConversaNativa, existeConversaNativa, gravarConversaNativa, lerConversaNativa, nomeDeConversaNativa, recuperarConversaNativa} from './loja-conversa.mjs';
 import {caminhoDoDescritorConversa, criarLojaDeSessoes, ehCaminhoDeConversaNativa, nomeDoCaminhoConversa, sessaoPublica, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
-import {naFilaDaConversa} from './fila-conversa.mjs';
+import {esquecerSessaoPendenteDaConversa, guardarSessaoPendenteDaConversa, marcarFalhaDaSessaoPendenteDaConversa, naFilaDaConversa, sessaoPendenteDaConversa} from './fila-conversa.mjs';
 import {transcricaoImportada} from './backup-regras.mjs';
 import {injetarMarcasTurno} from './marcas-turno.mjs';
 import {previaDaConversaNativa, resolverMensagensDaConversa} from './anexos-conversa.mjs';
@@ -477,13 +477,80 @@ export async function abrirConversaNoServe(opcoes) {
 }
 
 /**
+ * Tenta gravar no descritor o `ses_` pendente da conversa, já dentro da fila
+ * dela (`atualizarConversaNaVez`): como `recordSessionId`
+ * (`opencode-session-record.mts:42-60`), nunca sobrescreve um `ses_` já
+ * gravado, esquece a pendência quando grava (ou quando o descritor já tem
+ * `ses_`) e loga a falha uma vez por período pendente com a linha fiel, na
+ * área `opencode`. Retorno `null` de `atualizarConversaNaVez` (descritor
+ * ausente) mantém a pendência sem log, como o callback `null` fiel.
+ * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
+ *   sessoes: ReturnType<typeof criarLojaDeSessoes>,
+ *   registrarChamada?: (n: string, d: unknown) => void}} deps
+ * @param {string} caminho @param {string} nome @param {string} idConversa
+ * @param {string} idSessao @param {Record<string, any> | null} fallback
+ * @returns {Promise<Record<string, any> | null>}
+ */
+async function gravarSessaoPendenteNaVez(deps, caminho, nome, idConversa, idSessao, fallback) {
+  const {invoke, sessoes} = deps;
+  const registrarChamada = deps.registrarChamada || (() => {});
+  const pendente = sessaoPendenteDaConversa(nome);
+  if (!pendente || pendente.id !== idSessao) return fallback || null;
+  const atual = await sessoes.lerRegistro(caminho).catch(() => null);
+  const retorno = (/** @type {Record<string, any> | null} */ base) => ({...(base || {}), id: idConversa, nativeSessionId: idSessao});
+  if (!atual) return fallback ? retorno(fallback) : null;
+  const gravado = typeof atual.nativeSessionId === 'string' && atual.nativeSessionId ? atual.nativeSessionId : '';
+  if (gravado) {
+    /* O descritor já tem `ses_`: jamais gravar o pendente por cima. */
+    esquecerSessaoPendenteDaConversa(nome);
+    return atual;
+  }
+  try {
+    const atualizado = await atualizarConversaNaVez(invoke, nome, {nativeSessionId: idSessao});
+    if (atualizado) {
+      esquecerSessaoPendenteDaConversa(nome);
+      return atualizado;
+    }
+    return retorno(atual);
+  } catch (erro) {
+    if (marcarFalhaDaSessaoPendenteDaConversa(nome, idSessao)) {
+      registrarChamada('opencode', `id da sessão não gravado no descritor: ${erro?.message || erro}`);
+    }
+    return retorno(atual);
+  }
+}
+
+/**
+ * Ponto natural seguinte do aceite da entrega (`opencode-adapter.cjs:318`):
+ * se a conversa tem `ses_` pendente, enfileira na conversa e tenta gravar de
+ * novo, sem timer. Sem pendência não toca no descritor.
+ * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
+ *   sessoes: ReturnType<typeof criarLojaDeSessoes>,
+ *   registrarChamada?: (n: string, d: unknown) => void}} deps
+ * @param {string} caminho
+ * @returns {Promise<Record<string, any> | null>}
+ */
+async function tentarGravarSessaoPendenteDaConversa(deps, caminho) {
+  const nome = nomeDeConversaNativa(caminho);
+  if (!sessaoPendenteDaConversa(nome)) return null;
+  return await naFilaDaConversa(nome, async () => {
+    const pendente = sessaoPendenteDaConversa(nome);
+    if (!pendente) return null;
+    return await gravarSessaoPendenteNaVez(deps, caminho, nome, uuidDoCaminhoConversa(caminho), pendente.id, null);
+  });
+}
+
+/**
  * Garante o `ses_` da conversa no servidor e grava no descritor uma vez, como
  * o `admitSession`/`onSessionId` fiéis (`opencode-adapter.cjs:191-211`,
- * `opencode-session-record.mts:16-58`): com `ses_` já gravado manda o `POST`
- * com o mesmo `id`; sem ele manda sem `id`, valida a resposta com
+ * `opencode-session-record.mts:16-60`): com `ses_` já gravado manda o `POST`
+ * com o mesmo `id`; sem ele usa o `ses_` pendente em memória, se houver
+ * (`opencode-adapter.cjs:151,204-210`: repetir o id devolve a mesma sessão,
+ * sem cunhar outra vazia), ou manda sem `id`; valida a resposta com
  * `admitirSessaoDaResposta` (recusa marcada `err.opencode.sessionRefused` /
- * `otherSession`) e grava o id cunhado pelo servidor no descritor da conversa
- * certa, dentro da fila dela (`atualizarConversaNaVez`).
+ * `otherSession`) e grava o id no descritor da conversa certa, dentro da
+ * fila dela (`atualizarConversaNaVez`). Falha de gravação mantém o id
+ * pendente e loga uma vez por período pendente.
  * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>,
  *   sessoes: ReturnType<typeof criarLojaDeSessoes>,
@@ -505,22 +572,22 @@ export async function admitirSessaoNoServidor(deps, caminho, registro, pasta, {r
   return await naFilaDaConversa(nome, async () => {
     const fresco = (await sessoes.lerRegistro(caminho).catch(() => null)) || registro;
     const id = String(fresco?.id || uuidDoCaminhoConversa(caminho));
-    const sessaoAtual = typeof fresco?.nativeSessionId === 'string' && fresco.nativeSessionId
+    const gravado = typeof fresco?.nativeSessionId === 'string' && fresco.nativeSessionId
       ? fresco.nativeSessionId : '';
+    /* Já gravado: a pendência antiga não vale mais e nunca é sobrescrita. */
+    if (gravado) esquecerSessaoPendenteDaConversa(nome);
+    const pendente = gravado ? null : sessaoPendenteDaConversa(nome);
+    const sessaoAtual = gravado || pendente?.id || '';
     const {idSessao} = await abrirConversaNoServe({
       invoke, tutorHttp, idConversa: id, sessaoAtual, pasta,
       registrarMcp: typeof registrarMcp === 'function' ? registrarMcp : null,
       ...(typeof antesDoPost === 'function' ? {antesDoPost} : {}),
       registrarReal, registrarChamada,
     });
-    if (sessaoAtual) return fresco;
-    try {
-      const atualizado = await atualizarConversaNaVez(invoke, nome, {nativeSessionId: idSessao});
-      return atualizado || {...fresco, id, nativeSessionId: idSessao};
-    } catch (erro) {
-      registrarChamada('conversaGravar', `descritor da conversa ${String(id || '?')}: ${erro}`);
-      return {...fresco, id, nativeSessionId: idSessao};
-    }
+    if (gravado) return fresco;
+    guardarSessaoPendenteDaConversa(nome, idSessao);
+    return (await gravarSessaoPendenteNaVez(
+      {invoke, sessoes, registrarChamada}, caminho, nome, id, idSessao, fresco)) || {...fresco, id, nativeSessionId: idSessao};
   });
 }
 
@@ -794,10 +861,21 @@ export function criarMetodosTutor(deps) {
     registrarChamada('conversaGravar', `descritor da conversa ${String(id || '?')}: ${erro}`);
   }
 
+  /** Ponto natural do aceite/fase da entrega (`opencode-adapter.cjs:318`):
+   *  tenta de novo gravar o `ses_` pendente no descritor da conversa. */
+  async function tentarGravarSessaoPendenteDoAceite(descricao) {
+    const caminho = String(descricao?.path || '');
+    if (!caminho) return null;
+    return await tentarGravarSessaoPendenteDaConversa({invoke, sessoes, registrarChamada}, caminho);
+  }
+
   /** Grava a fase de entrega no sidecar sem derrubar o envio (falha só loga). */
   async function registrarEntregaDoTurno(descricao, nomeConversa, id, status) {
     try { await turnoPrincipal.registrarEntrega({nomeConversa, id, status}); }
     catch (erro) { registrarErroDescritor(descricao.id, erro); }
+    /* `delivery` fiel (`opencode-adapter.cjs:315-319`): depois de gravar a
+       fase, tenta de novo o `ses_` pendente no descritor. */
+    await tentarGravarSessaoPendenteDoAceite(descricao);
   }
 
   /** Grava o `onMessages` fiel só nos metadados que o descritor ainda não
@@ -848,9 +926,18 @@ export function criarMetodosTutor(deps) {
       });
       nativeSessionId = idSessao;
     }
-    try { await sessoes.atualizarDescritor(sessao.path, {nativeSessionId}); }
-    catch (erro) { registrarErroDescritor(id, erro); }
-    return sessaoPublica({...sessao, id, nativeSessionId});
+    /* A falha da gravação deixa o `ses_` pendente em memória e loga uma vez
+       como `adoptSession`/`recordSessionId` (`opencode-session-record.mts:16-60`);
+       a próxima admissão reusa o mesmo id em vez de cunhar outra sessão vazia. */
+    const nomeConversa = nomeDeConversaNativa(sessao.path);
+    const gravado = await naFilaDaConversa(nomeConversa, async () => {
+      guardarSessaoPendenteDaConversa(nomeConversa, nativeSessionId);
+      return await gravarSessaoPendenteNaVez(
+        {invoke, sessoes, registrarChamada}, sessao.path, nomeConversa, id, nativeSessionId, null);
+    });
+    const nativeFinal = typeof gravado?.nativeSessionId === 'string' && gravado.nativeSessionId
+      ? gravado.nativeSessionId : nativeSessionId;
+    return sessaoPublica({...sessao, id, nativeSessionId: nativeFinal});
   }
 
   /** Garante o `ses_` da conversa no servidor com o mesmo contrato do
@@ -1316,6 +1403,9 @@ export function criarMetodosTutor(deps) {
       });
       tradutorTutor.abrirTurno(idInterno, modelo);
       try { await persistencia; } catch (erro) { registrarErroDescritor(descricao.id, erro); }
+      /* Aceite comprovado: `delivery('accepted')` fiel grava o `ses_` pendente
+         no descritor (`opencode-adapter.cjs:318`). */
+      await tentarGravarSessaoPendenteDoAceite(descricao);
       if (deps.registrarPromptAceito) {
         const capturas = (Array.isArray(payload?.images) ? payload.images : [])
           .filter((/** @type {any} */ imagem) => imagem && typeof imagem === 'object' && Number(imagem.capturedAt) > 0);
@@ -1832,6 +1922,9 @@ export function criarMetodosTutor(deps) {
       });
       tradutorTutor.abrirTurno(novoId, String(anterior.modelo || ''));
       try { await persistencia; } catch (erro) { registrarErroDescritor(descricao.id, erro); }
+      /* Aceite do reenvio: mesmo ponto natural de `delivery` fiel
+         (`opencode-adapter.cjs:318`). */
+      await tentarGravarSessaoPendenteDoAceite(descricao);
       return {streaming: tradutorTutor.ocupado(), retried: true, ...(messageId ? {messageId} : {})};
     }),
   };
