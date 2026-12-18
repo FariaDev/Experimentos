@@ -12,6 +12,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {gerarLibRoteiro} from './gerar-lib-roteiro.mjs';
 import {gerarLineHeightNormalDaArvore} from './gerar-line-height-normal.mjs';
+import {aplicarTrocasLookbehind} from './lookbehind-porte.mjs';
 
 /* Textos vendorizados do kit de roteiro (núcleo, folha, rótulos). */
 gerarLibRoteiro();
@@ -98,10 +99,13 @@ const MODULOS_EMBUTIDOS = [
  * Lê um texto normalizando os finais de linha para LF: checkout no
  * Windows vem CRLF e as remoções abaixo procuram `\n` — sem isto o
  * `import` sobra no bloco embutido (falha medida no CI, job windows).
+ * Módulos com lookbehind (error-detail embutido como prelúdio) passam pela
+ * mesma lista de trocas do transform do Vite (scripts/lookbehind-porte.mjs).
  * @param {string} caminho @returns {string}
  */
 function lerNormalizado(caminho) {
-  return fs.readFileSync(caminho, 'utf8').replace(/\r\n/g, '\n');
+  const texto = fs.readFileSync(caminho, 'utf8').replace(/\r\n/g, '\n');
+  return aplicarTrocasLookbehind(texto, caminho);
 }
 
 /** @param {string} relativo caminho sob casca-real/ @returns {string} o corpo embutível */

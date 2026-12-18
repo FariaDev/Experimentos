@@ -1,9 +1,9 @@
 // @ts-check
 /* Teste do verificador de sintaxe do dist (scripts/verificar-sintaxe-dist.mjs)
    com dists falsos: prova que cada recurso pós-Safari 16.0 do catálogo é
-   detectado num chunk de `assets/`, que JS até Safari 16.0 passa, e que o
-   pdf.js e o shim embutido em casca.html ficam fora do escopo, enquanto
-   script inline normal de HTML entra. Roda no `npm test` sem build; a
+   detectado num chunk de `assets/`, que JS até Safari 16.0 passa, que o
+   pdf.js fica fora do escopo e que o shim embutido em casca.html e os demais
+   scripts inline de HTML entram na análise. Roda no `npm test` sem build; a
    varredura do dist real é o passo próprio `npm run test:sintaxe-dist`. */
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
@@ -71,7 +71,7 @@ test('sintaxe-dist: dist falso só com sintaxe até Safari 16.0 sai 0', () => {
   }
 });
 
-test('sintaxe-dist: pdf.js (public/ e chunk empacotado) e shim de casca.html ficam fora do escopo', () => {
+test('sintaxe-dist: pdf.js fica fora do escopo e shim de casca.html com sintaxe válida passa', () => {
   const moderno = 'class Pdf {\n  static {\n    globalThis.pdf = 1;\n  }\n}\nconst r = /(?<=a)b/;\n';
   const r = rodarFake({
     'assets/app.js': AMOSTRA_LIMPA,
@@ -84,11 +84,69 @@ test('sintaxe-dist: pdf.js (public/ e chunk empacotado) e shim de casca.html fic
       '<script>',
       '/* Shim da casca embutido (gerado de casca-real/shim-boot.mjs): clássico. */',
       '(() => {',
+      '  class Shim { campo = 1; }',
+      '})();',
+      '</script>',
+      '</body></html>',
+    ].join('\n'),
+  });
+  try {
+    assert.equal(r.status, 0, r.saida);
+    assert.match(r.saida, /test:sintaxe-dist: ok/);
+  } finally {
+    r.remover();
+  }
+});
+
+test('sintaxe-dist: shim de casca.html também é conferido contra bloco estático de classe', () => {
+  const r = rodarFake({
+    'casca.html': [
+      '<html><body>',
+      '<script>',
+      '/* Shim da casca embutido (gerado de casca-real/shim-boot.mjs): clássico. */',
+      '(() => {',
       '  class Shim { static { globalThis.shim = 1; } }',
       '})();',
       '</script>',
       '</body></html>',
     ].join('\n'),
+  });
+  try {
+    assert.equal(r.status, 1, r.saida);
+    assert.match(r.saida, /casca\.html \(script inline\):5:/, r.saida);
+    assert.match(r.saida, /\[bloco-estatico-classe\]/, r.saida);
+  } finally {
+    r.remover();
+  }
+});
+
+test('sintaxe-dist: lookbehind plantado no shim de casca.html é pego', () => {
+  for (const plantado of ['const r = /(?<=a)b/;', 'const r = new RegExp("(?<!a)b");']) {
+    const r = rodarFake({
+      'casca.html': [
+        '<html><body>',
+        '<script>',
+        '/* Shim da casca embutido (gerado de casca-real/shim-boot.mjs): clássico. */',
+        '(() => {',
+        `  ${plantado}`,
+        '})();',
+        '</script>',
+        '</body></html>',
+      ].join('\n'),
+    });
+    try {
+      assert.equal(r.status, 1, `lookbehind no shim não foi pego (${plantado}):\n${r.saida}`);
+      assert.match(r.saida, /casca\.html \(script inline\):5:/, r.saida);
+      assert.match(r.saida, /\[regex-lookbehind\]/, r.saida);
+    } finally {
+      r.remover();
+    }
+  }
+});
+
+test('sintaxe-dist: lookbehind em new RegExp com parte dinâmica não é falso positivo', () => {
+  const r = rodarFake({
+    'assets/app.js': 'export const suporta = (() => {\n  try {\n    return !!new RegExp("(?<=1)(?<!1)" + navigator.userAgent);\n  } catch {\n    return false;\n  }\n})();\n',
   });
   try {
     assert.equal(r.status, 0, r.saida);

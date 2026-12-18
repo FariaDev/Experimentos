@@ -7,6 +7,7 @@
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {defineConfig, transformWithOxc} from 'vite';
+import {aplicarTrocasLookbehind, arquivoTemTrocaLookbehind} from './scripts/lookbehind-porte.mjs';
 
 const TAURI_DIR = path.dirname(fileURLToPath(import.meta.url));
 const JSON_ATTRIBUTE = /,\s*\{\s*with:\s*\{\s*type:\s*'json'\s*\}\s*\}/g;
@@ -39,6 +40,23 @@ function cascaNodeModules() {
          WebKit antigo; o legacy é o mesmo renderizador com os polyfills. */
       const legado = relativo.replace('node_modules/pdfjs-dist/build/pdf.mjs', 'node_modules/pdfjs-dist/legacy/build/pdf.mjs');
       return path.join(TAURI_DIR, legado);
+    },
+  };
+}
+
+/* Lookbehind em RegExp só existe no Safari 16.4; o piso do macOS 13 é o
+   WebKit do Safari 16.0. As fontes fiéis (casca-real/src) e as cópias do
+   porte ficam intocadas: a lista única de trocas de scripts/lookbehind-porte.mjs
+   reescreve os módulos no transform (o gerador do shim usa a mesma lista). */
+/** @returns {import('vite').Plugin} */
+function lookbehindWebKit16() {
+  return {
+    name: 'summa-nativo-lookbehind-webkit16',
+    enforce: 'pre',
+    transform(code, id) {
+      const arquivo = id.split('?')[0];
+      if (!arquivoTemTrocaLookbehind(arquivo)) return null;
+      return {code: aplicarTrocasLookbehind(code, arquivo), map: null};
     },
   };
 }
@@ -91,5 +109,5 @@ export default defineConfig({
       },
     },
   },
-  plugins: [pdfjsWebKit16(), semAtributoJson(), cascaNodeModules()],
+  plugins: [lookbehindWebKit16(), pdfjsWebKit16(), semAtributoJson(), cascaNodeModules()],
 });

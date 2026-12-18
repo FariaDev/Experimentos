@@ -13,6 +13,7 @@ export const AMOSTRAS_POR_RECURSO = {
     'const positivo = /(?<=a)b/;\n',
     'const negativo = new RegExp("(?<!a)b");\n',
     'const montado = String.raw`(?<=a)b`;\n',
+    'const concatenado = new RegExp("(?<=a)" + "b");\n',
   ],
   'regex-grupo-nomeado-duplicado': [
     'const duplicado = /(?<nome>a)|(?<nome>b)/;\n',

@@ -2,9 +2,9 @@
 /* Sintaxe do dist do app contra o piso do WebKit do macOS 13 (Safari 16.0).
    Analisa todo JS do `dist` fora do pdf.js — os chunks copiados de
    public/pdfjs-dist e public/pdfjs-worker, e o chunk que o Vite empacota de
-   node_modules/pdfjs-dist (marcado por `WorkerMessageHandler`) — e os scripts
-   inline dos HTML, menos o shim clássico embutido em casca.html (gerado de
-   casca-real/shim-boot.mjs por scripts/gerar-shim-casca.mjs).
+   node_modules/pdfjs-dist (marcado por `WorkerMessageHandler`) — e todos os
+   scripts inline dos HTML, inclusive o shim clássico embutido em casca.html
+   (gerado de casca-real/shim-boot.mjs por scripts/gerar-shim-casca.mjs).
 
    O parser é o Oxc que já vem em node_modules (rolldown/parseAst, dependência
    do vite): não há install extra. A lista de recursos abaixo cobre toda a
@@ -157,21 +157,33 @@ export function recursosNoRegex(padrao, flags) {
 }
 
 /**
- * Textos estáticos de uma expressão usada como padrão/flags de RegExp:
- * literais string, template literals e concatenações `+`.
+ * Texto estático de uma expressão usada como padrão/flags de RegExp:
+ * literal string, template literal sem expressões, ou concatenação `+` em que
+ * TODOS os lados são estáticos. Expressão com parte dinâmica devolve null: o
+ * texto montado em runtime não é analisável (ex.: a detecção de suporte a
+ * lookbehind do `marked`, `new RegExp("(?<=1)(?<!1)" + l)` dentro de try).
  * @param {any} no
- * @returns {string[]}
+ * @returns {string | null}
  */
-function textosEstaticos(no) {
-  if (!no || typeof no !== 'object') return [];
-  if (no.type === 'Literal' && typeof no.value === 'string') return [no.value];
+function textoEstatico(no) {
+  if (!no || typeof no !== 'object') return null;
+  if (no.type === 'Literal' && typeof no.value === 'string') return no.value;
   if (no.type === 'TemplateLiteral') {
-    return (no.quasis ?? []).map((q) => (q.value?.cooked ?? q.value?.raw ?? '')).filter(Boolean);
+    if ((no.expressions ?? []).length > 0) return null;
+    return (no.quasis ?? []).map((q) => (q.value?.cooked ?? q.value?.raw ?? '')).join('');
   }
   if (no.type === 'BinaryExpression' && no.operator === '+') {
-    return [...textosEstaticos(no.left), ...textosEstaticos(no.right)];
+    const esquerda = textoEstatico(no.left);
+    const direita = textoEstatico(no.right);
+    if (esquerda !== null && direita !== null) return esquerda + direita;
   }
-  return [];
+  return null;
+}
+
+/** @param {any} no @returns {string[]} */
+function textosEstaticos(no) {
+  const texto = textoEstatico(no);
+  return texto === null ? [] : [texto];
 }
 
 /** @param {any} node @returns {boolean} */
@@ -319,14 +331,13 @@ const TIPOS_SCRIPT_JS = new Set(['', 'module', 'text/javascript', 'application/j
 /**
  * Analisa um diretório dist inteiro.
  * @param {string} raizDist
- * @returns {{falhas: Array<{arquivo: string, linha: number, coluna: number, id: string, nome: string, safari: string, fonte: string}>, errosParse: Array<{arquivo: string, mensagem: string}>, arquivosAnalisados: number, arquivosPdfjsIgnorados: number, scriptsShimIgnorados: number}}
+ * @returns {{falhas: Array<{arquivo: string, linha: number, coluna: number, id: string, nome: string, safari: string, fonte: string}>, errosParse: Array<{arquivo: string, mensagem: string}>, arquivosAnalisados: number, arquivosPdfjsIgnorados: number}}
  */
 export function analisarDist(raizDist) {
   const falhas = [];
   const errosParse = [];
   let arquivosAnalisados = 0;
   let arquivosPdfjsIgnorados = 0;
-  let scriptsShimIgnorados = 0;
   for (const abs of listarArquivos(raizDist)) {
     const rel = path.relative(raizDist, abs).split(path.sep).join('/');
     const conteudo = fs.readFileSync(abs, 'utf8');
@@ -350,10 +361,6 @@ export function analisarDist(raizDist) {
       const tipo = attrs.match(/\btype\s*=\s*["']?([^"'\s>]+)/i)?.[1]?.toLowerCase() ?? '';
       if (!TIPOS_SCRIPT_JS.has(tipo)) continue;
       const codigo = m[2];
-      if (codigo.includes('Shim da casca embutido')) {
-        scriptsShimIgnorados += 1;
-        continue;
-      }
       if (!codigo.trim()) continue;
       arquivosAnalisados += 1;
       const inicioConteudo = m.index + m[0].indexOf('>') + 1;
@@ -362,7 +369,7 @@ export function analisarDist(raizDist) {
       errosParse.push(...r.errosParse);
     }
   }
-  return {falhas, errosParse, arquivosAnalisados, arquivosPdfjsIgnorados, scriptsShimIgnorados};
+  return {falhas, errosParse, arquivosAnalisados, arquivosPdfjsIgnorados};
 }
 
 /** @returns {void} */
@@ -378,10 +385,10 @@ function principal() {
   }
   for (const e of r.errosParse) console.error(`${e.arquivo}: erro de parse — ${e.mensagem}`);
   if (r.falhas.length || r.errosParse.length) {
-    console.error(`test:sintaxe-dist: ${r.falhas.length} ocorrência(s) de sintaxe posterior ao Safari 16.0 e ${r.errosParse.length} erro(s) de parse em ${r.arquivosAnalisados} script(s); ${r.arquivosPdfjsIgnorados} arquivo(s) de pdf.js e ${r.scriptsShimIgnorados} shim(s) de casca.html ignorados.`);
+    console.error(`test:sintaxe-dist: ${r.falhas.length} ocorrência(s) de sintaxe posterior ao Safari 16.0 e ${r.errosParse.length} erro(s) de parse em ${r.arquivosAnalisados} script(s); ${r.arquivosPdfjsIgnorados} arquivo(s) de pdf.js ignorados.`);
     process.exit(1);
   }
-  console.log(`test:sintaxe-dist: ok — ${r.arquivosAnalisados} script(s) do app fora do pdf.js (${r.arquivosPdfjsIgnorados} de pdf.js e ${r.scriptsShimIgnorados} shim de casca.html ignorados) só com sintaxe até Safari 16.0.`);
+  console.log(`test:sintaxe-dist: ok — ${r.arquivosAnalisados} script(s) do app fora do pdf.js, inclusive o shim de casca.html (${r.arquivosPdfjsIgnorados} arquivo(s) de pdf.js ignorados), só com sintaxe até Safari 16.0.`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
