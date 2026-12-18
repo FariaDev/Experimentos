@@ -152,14 +152,23 @@ test('duas aberturas ao mesmo tempo da mesma conversa antiga não se sobrescreve
   };
   const abertaA = desk.openSession(token);
   await leituraIniciada;
-  const abertaB = desk.openSession(token);
+  /* A 1.5.3 só admite uma navegação por vez (`withHostNav`,
+     desk-guards-host.cjs:46-52): a segunda abertura concorrente recebe
+     `err.busy.switch` em vez de entrar na adoção. A fila da conversa continua
+     provada pela gravação concorrente e pela reabertura idempotente. */
+  await assert.rejects(desk.openSession(token), (erro) => {
+    assert.equal(erro.code, 'BUSY');
+    assert.match(String(erro.message), /Aguarde a troca de sessão terminar/);
+    return true;
+  });
   await variasVoltas(150);
   const escrita = atualizarConversaNativa(invocar, nome, {preview: 'prévia da gravação concorrente'});
   await variasVoltas(150);
   liberar();
-  const [cargaA, cargaB] = await Promise.all([abertaA, abertaB]);
+  const cargaA = await abertaA;
   await escrita;
   interceptar = null;
+  const cargaB = await desk.openSession(token);
   assert.equal(cargaA.session, caminho);
   assert.equal(cargaB.session, caminho);
   const nativo = JSON.parse(conversasVirtual.get(nome) || '{}');
