@@ -8,7 +8,7 @@
    sobre um I/O em memória que demora uma volta do laço, como o IPC. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {atualizarConversaNativa} from '../casca-real/loja-conversa.mjs';
+import {atualizarConversaNativa, removerConversaNativa} from '../casca-real/loja-conversa.mjs';
 
 const volta = () => new Promise((resolver) => { setImmediate(resolver); });
 const variasVoltas = async (n = 1) => { for (let i = 0; i < n; i += 1) await volta(); };
@@ -21,6 +21,7 @@ const CAMINHO_BASE = `${DIR}/conversations/opencode-${U_BASE}.json`;
 const U1 = '10000000-0000-4000-8000-000000000001';
 const U2 = '10000000-0000-4000-8000-000000000002';
 const U3 = '10000000-0000-4000-8000-000000000003';
+const U4 = '10000000-0000-4000-8000-000000000004';
 
 /** @param {{id: string, preview: string, text: string, nativeSessionId?: string | null, nativeEstablished?: boolean, started?: number}} o */
 function descritorLegado({id, preview, text, nativeSessionId = null, nativeEstablished = false, started = T(2)}) {
@@ -63,6 +64,15 @@ function executar(comando, args) {
     const nome = String(args.nome || '');
     conversasVirtual.set(nome, String(args.texto || ''));
     return `${DIR}/conversations/${nome}`;
+  }
+  if (comando === 'casca_conversa_remover') {
+    const nome = String(args.nome || '');
+    if (!/^(opencode|claude)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.json$/.test(nome)) {
+      throw Error(`casca_conversa_remover: recebido nome ${JSON.stringify(nome)}`);
+    }
+    const descriptor = conversasVirtual.delete(nome);
+    conversasVirtual.delete(`${nome}.turn`);
+    return {descriptor, attachments: false};
   }
   if (comando === 'casca_conversa_turno_ler') return null;
   if (comando === 'casca_conversa_turno_remover') {
@@ -211,4 +221,38 @@ test('abertura de conversa antiga não trava ao cunhar ses_local e carimbar tran
   assert.equal(nativo.importedTranscript, 'user: pergunta três');
   assert.equal(nativo.importedPrefixLength, 1);
   assert.deepEqual(nativo.messages, [{role: 'user', content: [{type: 'text', text: 'pergunta três'}]}]);
+});
+
+test('apagar a conversa durante a adoção principal legada não a recria', async () => {
+  const nome = `opencode-${U4}.json`;
+  legadoVirtual.set(`conversations/${nome}`, JSON.stringify(descritorLegado({
+    id: U4, preview: 'Conversa antiga 4', text: 'fala antiga 4',
+    nativeSessionId: 'ses_legado_4', nativeEstablished: false,
+  })));
+  /** @type {() => void} */
+  let sinalizar = () => {};
+  /** @type {() => void} */
+  let liberar = () => {};
+  const leituraIniciada = new Promise((resolver) => { sinalizar = resolver; });
+  const leituraLiberada = new Promise((resolver) => { liberar = resolver; });
+  let primeiras = 0;
+  interceptar = async (comando, args, prosseguir) => {
+    if (comando === 'casca_conversa_ler' && args.nome === nome && primeiras === 0) {
+      primeiras += 1;
+      const valor = prosseguir();
+      sinalizar();
+      await leituraLiberada;
+      return valor;
+    }
+    return prosseguir();
+  };
+  const aberta = desk.openSession(`legado:conversations/${nome}`);
+  await leituraIniciada;
+  const remocao = removerConversaNativa(invocar, nome);
+  await variasVoltas(150);
+  liberar();
+  await Promise.all([aberta, remocao]);
+  interceptar = null;
+  assert.equal(conversasVirtual.has(nome), false, 'a conversa apagada durante a adoção não é recriada');
+  assert.equal(conversasVirtual.has(`${nome}.turn`), false, 'o sidecar .turn não fica órfão');
 });
