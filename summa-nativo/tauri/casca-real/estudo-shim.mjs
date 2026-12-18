@@ -49,9 +49,12 @@ const sha1Hex = (texto) => {
 
 const NIL = {$: 'Nil'};
 const ehObjetoB7 = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+/* `wholeNat` fiel (`desk/src/bend-nat.mjs:50`): trunca e satura em 0..2^48-1.
+   Zerar a fração fazia o batimento em instante real (com ms) não contar. */
+const NAT_MAX = 2 ** 48 - 1;
 const wholeNat = (v) => {
-  const n = typeof v === 'bigint' ? v : Number(v);
-  return Number.isSafeInteger(n) && n >= 0 ? n : 0;
+  const n = Math.trunc(Number(v));
+  return Number.isFinite(n) ? Math.min(NAT_MAX, Math.max(0, n)) : 0;
 };
 const coreList = (items) => items.reduceRight((tail, head) => ({$: 'Con', head, tail}), NIL);
 const coreArray = (node) => {

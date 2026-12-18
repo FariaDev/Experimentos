@@ -349,3 +349,12 @@ test('primeiro batimento de outra abertura só firma a régua (restarted, statis
   await caso.passo(() => caso.estudo.metodos.studyStatsEvent({kind: 'activity', visible: true}));
   assert.equal(caso.estado().meta.timer.seconds, 15);
 });
+
+test('batimento em instante com milissegundos quebrados conta como na fiel (wholeNat trunca, bend-nat.mjs:50)', async () => {
+  const caso = criarCasoEstudo();
+  caso.relogio.definir(INSTANTE + 452);
+  await ligarSessao(caso);
+  caso.relogio.definir(INSTANTE + 15451);
+  await caso.passo(() => caso.ciclo.tique(0));
+  assert.equal(caso.estado().meta.timer.seconds, 15);
+});
