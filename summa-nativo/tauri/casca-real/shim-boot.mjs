@@ -1044,19 +1044,20 @@ function idMensagemDoServe(id) {
 
 /**
  * Um pedido ao servidor local pelo transporte do Rust.
- * @param {string} metodo @param {string} rota @param {unknown} [corpo]
+ * @param {string} metodo @param {string} rota @param {unknown} [corpo] @param {number} [timeoutMs]
  * @returns {Promise<{status: number, payload: any}>}
  */
-async function tutorHttp(metodo, rota, corpo) {
+async function tutorHttp(metodo, rota, corpo, timeoutMs) {
   if (configCasca?.tutorReal === true && metodo === 'POST'
     && /^\/api\/session\/[^/]+\/(prompt|compact)$/.test(rota) && corpo && typeof corpo === 'object') {
     const dados = /** @type {Record<string, unknown>} */ (corpo);
     corpo = {...dados, id: idMensagemDoServe(dados.id)};
   }
+  /** @type {Record<string, unknown>} */
+  const args = {metodo, rota, corpo: corpo === undefined ? null : JSON.stringify(corpo)};
+  if (Number.isFinite(timeoutMs) && Number(timeoutMs) > 0) args.timeoutMs = Math.trunc(Number(timeoutMs));
   try {
-    return await invoke('casca_tutor_http', {
-      metodo, rota, corpo: corpo === undefined ? null : JSON.stringify(corpo),
-    });
+    return await invoke('casca_tutor_http', args);
   } catch (erro) {
     throw erroDeTransporteTutor(erro);
   }
@@ -1235,6 +1236,11 @@ let escopoLegadoVar = null;
 /* O `connect` do tutor antes do embrulho legado (retomada): preenchido no
    bloco do fim do boot; `abrirLegado` só roda depois dele. */
 let connectNormalTutor = null;
+/** Invalida a vaga global de connect e avança a geração (fiel `stopBridge`/
+ *  `parkBridge`, `tutor-bridge-host.cjs:106,137`): preenchido por
+ *  `criarMetodosTutor`; as trocas de conversa/matéria chamam antes de abrir. */
+/** @type {(() => void) | null} */
+let invalidarConnectTutor = null;
 
 /** Fatos comuns do prompt do tutor (principal e lateral): idioma do tutor,
  *  Conferir, busca e matéria; o perfil é resolvido no Rust por
@@ -1639,7 +1645,7 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
       files: [{type: 'file', mime: 'image/png', uri: `data:image/png;base64,${pngBase64}`}],
       ...(opcoes.selection?.model ? {model: opcoes.selection.model} : {}),
       ...(opcoes.selection?.effort ? {variant: opcoes.selection.effort} : {}),
-    });
+    }, 120000);
     const limiteSondagem = Date.now() + 85000;
     while (!opcoes.signal.aborted && Date.now() < limiteSondagem) {
       const mensagens = await tutorHttp('GET', `/api/session/${encodeURIComponent(idSessaoInk)}/message?limit=10&order=desc`);
@@ -5552,6 +5558,7 @@ const deskReal = {
     afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
     geracaoServe: () => geracaoDoServe,
     tutorReal: () => configCasca?.tutorReal === true,
+    registrarInvalidadorConnect: (/** @type {() => void} */ fn) => { invalidarConnectTutor = fn; },
     modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
     ponteTutorSubida: () => ponteTutorSubida,
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
@@ -6136,6 +6143,7 @@ function montarCargaLegada(token, dados, sessions, sessaoOverride) {
 /** @param {string} token @param {string} [courseIdHint] @returns {Promise<Record<string, any>>} */
 async function abrirLegado(token, courseIdHint = '') {
   if (!leitorLegado) throw new Error(`Conversa legada indisponível: ${token}`);
+  invalidarConnectTutor?.();
   const dados = await leitorLegado.abrirConversa(token);
   const destino = dados.courseId || courseIdHint;
   if (destino && destino !== cursoAtualB7().id) {
@@ -6239,37 +6247,46 @@ async function abrirLegado(token, courseIdHint = '') {
 {
   const openSessionAntesLegado = deskReal.openSession;
   deskReal.openSession = async (/** @type {any} */ arquivo) => {
+    invalidarConnectTutor?.();
     if (typeof arquivo === 'string' && arquivo.startsWith(PREFIXO_LEGADO)) return abrirLegado(arquivo);
     escopoLegadoVar = null;
     return openSessionAntesLegado(arquivo);
   };
   const newSessionAntesLegado = deskReal.newSession;
   deskReal.newSession = async (/** @type {any} */ opcoes) => {
+    invalidarConnectTutor?.();
     escopoLegadoVar = null;
     return newSessionAntesLegado(opcoes);
   };
   const switchCourseAntesLegado = deskReal.switchCourse;
   deskReal.switchCourse = async (/** @type {any} */ destino) => {
+    invalidarConnectTutor?.();
     escopoLegadoVar = null;
     return switchCourseAntesLegado(destino);
   };
   const connectAntesLegado = deskReal.connect;
   connectNormalTutor = connectAntesLegado;
   deskReal.connect = async () => {
-    if (escopoLegadoVar?.retomavel && tutorLigado()) {
+    const escopo = escopoLegadoVar;
+    if (escopo?.retomavel && tutorLigado()) {
       const carga = await connectAntesLegado();
-      carga.messages = await mesclarCargaRetomada(carga, escopoLegadoVar.token,
-        String(escopoLegadoVar.nativeSessionId || ''), String(escopoLegadoVar.sessao || ''));
-      if (!escopoLegadoVar.nativeSessionId) {
-        escopoLegadoVar.nativeSessionId = await idServidorSessaoAtual().catch(() => '');
+      if (escopoLegadoVar !== escopo) throw Error(mensagemTutor('tutor.error.cancelled'));
+      carga.messages = await mesclarCargaRetomada(carga, escopo.token,
+        String(escopo.nativeSessionId || ''), String(escopo.sessao || ''));
+      if (escopoLegadoVar === escopo && !escopo.nativeSessionId) {
+        const idAtual = await idServidorSessaoAtual().catch(() => '');
+        if (escopoLegadoVar === escopo && !escopo.nativeSessionId) escopo.nativeSessionId = idAtual;
       }
+      if (escopoLegadoVar !== escopo) throw Error(mensagemTutor('tutor.error.cancelled'));
       return carga;
     }
-    if (escopoLegadoVar && leitorLegado) {
-      const dados = await leitorLegado.abrirConversa(escopoLegadoVar.token);
+    if (escopo && leitorLegado) {
+      const dados = await leitorLegado.abrirConversa(escopo.token);
+      if (escopoLegadoVar !== escopo) throw Error(mensagemTutor('tutor.error.cancelled'));
       const sessions = await deskReal.conversations().catch(() => []);
-      return montarCargaLegada(escopoLegadoVar.token, dados, Array.isArray(sessions) ? sessions : [],
-        escopoLegadoVar.retomavel ? String(escopoLegadoVar.sessao || '') : undefined);
+      if (escopoLegadoVar !== escopo) throw Error(mensagemTutor('tutor.error.cancelled'));
+      return montarCargaLegada(escopo.token, dados, Array.isArray(sessions) ? sessions : [],
+        escopo.retomavel ? String(escopo.sessao || '') : undefined);
     }
     /* Connect como o `pi-connect` fiel (`keepFree: kind === 'opencode'`):
        os grátis do Zen ficam no catálogo anotado, e o connect reusa o cache

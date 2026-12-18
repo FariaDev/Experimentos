@@ -175,7 +175,7 @@ function dispararCargaLateral(carga) {
  * (`sidechats/sc-<uuid>.json` + `sidechats/index.json`) e os
  * cartões reusam a fábrica B.7 com a sessão forçada no escopo do lateral.
  * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
- *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>,
+ *   tutorHttp: (m: string, r: string, c?: unknown, timeoutMs?: number) => Promise<any>,
  *   garantirTutor: () => Promise<void>, tutorLigado: () => boolean,
  *   registrarReal: (n: string, d?: unknown) => void, registrarChamada: (n: string, d?: unknown) => void,
  *   stubNomeado: (n: string) => any,
@@ -1239,7 +1239,7 @@ export function criarLateral(deps) {
     deps.registrarReal('sidechatPrompt', `${mensagem.slice(0, 60)} [imagens=${imagens.length} contexto=${incluirContexto ? 1 : 0} prefixo=${prefixo ? 1 : 0}]`);
     let resposta;
     try {
-      resposta = await deps.tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo);
+      resposta = await deps.tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo, 120000);
     } catch (erro) {
       tradutorLateral.recusar();
       if (!aindaVivo()) return interrompido(true);
