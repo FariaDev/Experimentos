@@ -3,6 +3,7 @@
    arquivo próprio (3 MiB, pendingMessages só do aluno), fora do descritor; lê/grava por
    `casca_conversa_ler`/`gravar` com `<descritor>.turn` e remove por comando próprio. */
 import {normalizarMensagensLegadas} from './leitor-mensagens.mjs';
+import {naFilaDaConversa} from './fila-conversa.mjs';
 
 export const TURNO_LADO_SUFIXO = '.turn';
 export const TURNO_LADO_MAX_BYTES = 3 * 1024 * 1024;
@@ -170,7 +171,12 @@ async function gravarLado(/** @type {(comando: string, args?: Record<string, unk
 }
 
 /** `writeTurnMetadata` no sidecar. @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke @param {string} nome @param {unknown} patch @returns {Promise<Record<string, any>>} */
-export async function escreverMetadadosTurno(invoke, nome, patch) {
+export function escreverMetadadosTurno(invoke, nome, patch) {
+  return naFilaDaConversa(nome, () => escreverMetadadosTurnoNaVez(invoke, nome, patch));
+}
+
+/** `writeTurnMetadata` para quem já está na fila da conversa. @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke @param {string} nome @param {unknown} patch @returns {Promise<Record<string, any>>} */
+export async function escreverMetadadosTurnoNaVez(invoke, nome, patch) {
   return await gravarLado(invoke, nome, aplicarPatchTurno((await lerLadoTurno(invoke, nome)) || {}, patch));
 }
 
@@ -180,7 +186,12 @@ export async function limparLadoTurno(invoke, nome) {
 }
 
 /** `appendPendingMessage`: só com descritor existente, anexa a fala aceita ao `pendingMessages` do sidecar. @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke @param {string} nome @param {Record<string, any>} mensagem @returns {Promise<Record<string, any> | null>} */
-export async function anexarMensagemPendenteTurno(invoke, nome, mensagem) {
+export function anexarMensagemPendenteTurno(invoke, nome, mensagem) {
+  return naFilaDaConversa(nome, () => anexarMensagemPendenteNaVez(invoke, nome, mensagem));
+}
+
+/** @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke @param {string} nome @param {Record<string, any>} mensagem @returns {Promise<Record<string, any> | null>} */
+async function anexarMensagemPendenteNaVez(invoke, nome, mensagem) {
   let texto;
   try { texto = await invoke('casca_conversa_ler', {nome}); } catch { return null; }
   if (texto === null || texto === undefined) return null;
