@@ -12,7 +12,7 @@ import {fileURLToPath} from 'node:url';
 
 import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
 import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
-import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
+import {conferirAntesDoGesto, executarModoSeco, gravarEstadoLado, gravarEstadoPosGestoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -97,6 +97,9 @@ rmSync(runtime, {recursive: true, force: true});
 const estadoMontado = montarEstadoTravado('revisao-b7a', {
   ...opcoesEstadoTravado(runtime, tema), lado: 'porte', raiz: runtime, tema,
 });
+const conferenciaAntes = conferirAntesDoGesto({
+  estado: 'revisao-b7a', lado: 'porte', raiz: runtime, hashSemente: estadoMontado.hash,
+});
 console.log(`estado travado B7a: hash=${estadoMontado.hash}`);
 
 const homeIso = path.join(BASE, `home-${tema}`);
@@ -170,7 +173,14 @@ try {
     await tocar('click', ...FRAC_CONFIRMAR, 'wait', '3000');
     await fotografar(filho.pid, path.join(SAIDA, `casca-b11f3-estante-depois-${tema}.png`));
   }
-  gravarEstadoLado({estado: 'revisao-b7a', lado: 'porte', raiz: runtime, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
+  if (cenario === 'importar') {
+    gravarEstadoPosGestoLado({
+      estado: 'revisao-b7a', lado: 'porte', raiz: runtime, hashSemente: estadoMontado.hash,
+      roteiro: 'B7#2/importar', antes: conferenciaAntes, caminhoPar: CAMINHO_ESTADO, conferirLivros: true,
+    });
+  } else {
+    gravarEstadoLado({estado: 'revisao-b7a', lado: 'porte', raiz: runtime, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
+  }
 } finally {
   await derrubar();
 }

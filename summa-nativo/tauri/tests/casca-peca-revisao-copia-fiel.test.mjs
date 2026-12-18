@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarMetodosCartaoAtividades} from '../casca-real/cartao-atividades-shim.mjs';
 import {criarMetodosPeca} from '../casca-real/peca-shim.mjs';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 
 const PECA_OK = {
   kit: 'roteiro', titulo: 'Busca linear', arquivo: 'busca.js', linguagem: 'JavaScript',
@@ -24,6 +25,7 @@ const specDePeca = (peca) => ({
 
 test('publicarCopiaAtividade revisa a peça com recordPiece, estado revisado, pieceCallId e alturas', async () => {
   const estudo = new Map();
+  const lojaAtividades = criarLojaAtividadesFake();
   const documentos = new Map();
   const entradasVistas = [];
   const peca = criarMetodosPeca({idioma: () => 'pt-BR'});
@@ -33,6 +35,7 @@ test('publicarCopiaAtividade revisa a peça com recordPiece, estado revisado, pi
       if (comando === 'casca_estudo_ler') return estudo.get(args.nome) ?? null;
       if (comando === 'casca_estudo_gravar') { estudo.set(args.nome, args.texto); return null; }
       if (comando === 'casca_atividade_doc_gravar') { documentos.set(`${args.id}-v${args.versao}`, args.html); return null; }
+      if (comando && comando.startsWith('casca_atividade_loja_')) return lojaAtividades.invoke(comando, args);
       return null;
     },
     nucleos, ajudantes,
@@ -48,7 +51,6 @@ test('publicarCopiaAtividade revisa a peça com recordPiece, estado revisado, pi
       return peca.verificarRoteiro(spec.peca, entradas || {});
     },
   });
-  const loja = () => JSON.parse(String(estudo.get('activities.json') || '{}'));
   const escopo = await cartao.capturarEscopoAtividade();
   await cartao.publicarAtividadeDaPonte({scopeRef: escopo.scopeRef, spec: specDePeca(PECA_OK), toolCallId: 'piece-1'});
   const copia = await cartao.lojaAtividades.publicarCopia({
@@ -59,14 +61,9 @@ test('publicarCopiaAtividade revisa a peça com recordPiece, estado revisado, pi
   assert.equal(copia.pieceCallId, 'quadro-open:piece-1');
   assert.deepEqual(copia.heights, [[360, 400]]);
 
-  const atual = loja();
-  estudo.set('activities.json', JSON.stringify({
-    ...atual,
-    states: {
-      ...atual.states,
-      [`${copia.id}@1@${copia.hash}`]: {values: {passo: 4, entradas: {alvo: '5', removida: 'x'}}, attempt: null, updatedAt: 1234},
-    },
-  }));
+  lojaAtividades.definirEstado('free:1', `${copia.id}@1@${copia.hash}`, {
+    state: {values: {passo: 4, entradas: {alvo: '5', removida: 'x'}}, attempt: null}, updatedAt: 1234,
+  });
   entradasVistas.length = 0;
   hoje = 2000;
   const revisada = await cartao.lojaAtividades.publicarCopia({
@@ -79,10 +76,13 @@ test('publicarCopiaAtividade revisa a peça com recordPiece, estado revisado, pi
   assert.equal(revisada.pieceCallId, 'quadro-open:piece-1', 'a cópia revisada mantém pieceCallId (activity-store.cjs:488)');
   assert.deepEqual(revisada.heights, [[360, 300]]);
   assert.deepEqual(entradasVistas, [{alvo: '5'}], 'o recordPiece da cópia recebe as entradas filtradas');
-  const depois = loja();
-  assert.deepEqual(depois.states[`${copia.id}@2@${revisada.hash}`],
-    {values: {passo: 1, entradas: {alvo: '5'}}, updatedAt: 1234});
+  const depois = lojaAtividades.estadoItens('free:1');
+  assert.deepEqual(depois[`${copia.id}@2@${revisada.hash}`],
+    {state: {values: {passo: 1, entradas: {alvo: '5'}}}, updatedAt: 1234},
+    'state.json fiel com {state,updatedAt} por id@versao@hash (activity-store.cjs:495-496,541-542,556)');
   assert.ok(documentos.has(`${copia.id}-v2`));
-  assert.deepEqual(depois.states[`${copia.id}@1@${copia.hash}`].values,
+  assert.deepEqual(depois[`${copia.id}@1@${copia.hash}`].state.values,
     {passo: 4, entradas: {alvo: '5', removida: 'x'}}, 'o estado da cópia anterior fica intacto');
+  assert.deepEqual(lojaAtividades.doc('free:1', copia.id, 1).spec, specDePeca(PECA_OK),
+    'docs/<id>-v1.json guarda o spec normalizado da v1 (activity-store.cjs:8-9,499)');
 });

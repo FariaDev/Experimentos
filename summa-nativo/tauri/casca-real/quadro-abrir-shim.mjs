@@ -140,6 +140,7 @@ export function ligarConversaQuadro(ligadas, fonte) {
  * @typedef {{
  *   listar: (conversationId: string) => Promise<any[]>,
  *   estadoDe: (item: any) => Promise<{state: any, updatedAt: number}>,
+ *   ler: (conversationId: string, id: string, version: number) => Promise<{item: any, spec: any}>,
  *   publicarCopia: (entrada: {conversationId: string, courseId: string, toolCallId: string, activityId: string, spec: any, heights?: number[][]}) => Promise<any>,
  *   gravarEstado: (item: any, estado: any, updatedAt: number) => Promise<any>,
  * }} LojaQuadroAbrir
@@ -185,11 +186,9 @@ export function criarAbridorQuadro(deps) {
     if (!item) {
       throw new ErroQuadroAbrir('MISSING', `A peça ${pieceId} não está nesta sessão.`);
     }
-    if (!item.spec) {
-      throw new Error(`O documento da atividade ${item.id} (versão ${item.version}) não foi encontrado.`);
-    }
-    const {state, updatedAt} = await deps.loja.estadoDe(item);
-    return {courseId: curso.courseId, session: curso.session, item, spec: item.spec, state, updatedAt};
+    const lido = await deps.loja.ler(curso.session, item.id, item.version);
+    const {state, updatedAt} = await deps.loja.estadoDe(lido.item);
+    return {courseId: curso.courseId, session: curso.session, item: lido.item, spec: lido.spec, state, updatedAt};
   }
 
   /** A sessão livre ligada que já sincronizou a peça (`findCopySession` fiel). */

@@ -5658,3 +5658,99 @@ quando o disco estiver livre de capturas. Xournal/chave do OpenCode Go: aguarda 
 - Diferença de motor aceita: serialização de `color-mix`/oklab no estilo resolvido (WebKit × Chromium), mesma cor.
 - Regra 14:23 (Lucas via Duet): a cadeia principal do tutor (17 fatias) entra em 4 merges ff, um por bloco de
   `orq5/revisao-pilha-tutor.md`, com CI 3 OS + suíte no topo exato e só fatias já aprovadas individualmente (Duet 15:00 item 3).
+
+## MERGES E REGISTROS — 18/12/2026 (orquestradora 5; Duet 17/12 15:25 até 18/12, pos 5672)
+
+### Merges desde 17/12 15:05 (todos ff, CI 3 OS + suíte do Mac OK no topo exato; merge ≠ `[x]`)
+- 17/12: lote 1 `ceca08b3` (CI 50136230812), checagem-rapida `5d3c37ef` (50140591062), lote 2 `73ac50c0`+`cb353a5f` (50127369095),
+  tutor blocos 2 `0f7b99ba` (50132119123) e 3 `5261ec53` (50132118117), grupos 4 e 5, GGB blocos 1 `0af18ce6` (50146834195) a 4
+  `d4cfd017`, logs-debug, filas de escrita, restauro ordem/ocioso, estilos do PDF, autoteste e relógio de captura `cb53639a`.
+- 18/12: GGB bloco 5 `19c8069f` (50218889349); pdf-altura-fiel `5e0e4a50` (50225305032); GGB bloco 6 `7c79d435` (50229738753);
+  relogio-prova-lacunas `444ce43e` (50230567330).
+- Exceção de trailer: `8fe69354` tem `Co-Authored-By` e não será reescrito. Os commits seguintes não levam trailer.
+- Ensaio `t3/resync-tutor-cadeia-a` `5ae655cd` e WIP `1719514b`: obsoletos, branches mantidas.
+
+### Voltam a `[~]` (4 caixas do leitor de PDF; decisões do Duet de 17–18/12)
+- `PARIDADE.md:168,170,174,213`. Causa comum: a linha "A matriz A e …" mede 375 px no porte e 372 px na 1.5.3 (249 × 251 px com dois
+  leitores). O Duet não aceita 3 px; a decisão é do Lucas. Sem correção de kerning enquanto isso.
+  - O PDF aproxima "A" e o espaço. O Electron aproxima "A␣" e "␣A" no DOM e nenhum no canvas; o pdf.js escala um pelo outro e dá 372.
+    O WebKit aproxima só "A␣" nos dois, escala 1:1 e dá a largura do próprio PDF. O texto é transparente: só a seleção/realce muda.
+  - Recaptura com o bloco 4 (`d4cfd017`), oito estados nos dois temas: fora os dois leitores, só essa linha e o botão oklab aceito.
+- Botão `oklab(0.309184 …/ 0.11)` × `oklab(0.309186 0 0 / 0.11)`: ACEITO, só este botão (resíduo de arredondamento, 0 em sRGB 8 bits).
+
+### Item 213, deriva dos dois leitores: corrigida em `5e0e4a50`, caixa `[~]` pela linha acima
+- O WebKit arredonda a altura de cada página para baixo em 1/64 px; o Chromium em tela 2× usa 1/128 px. Em 452 px de largura faltava
+  1/128 px por página, 7,8 px em 1.000. Em 675 px as contas coincidem. Depende da largura, não de haver dois leitores.
+- Depois: 812 → 11 diferenças nos dois temas. Cada página sobe menos de 1/64 px; `casca-real/src` intacto.
+- O canvas nunca fica mais alto: `ceil(altura × 2)` igual em 6,6 milhões de alturas testadas. Sem emenda nova entre páginas.
+- Residual: PDFs que alternam tamanhos de página, até ~0,6 px (simulação, sem captura).
+- `[~]` telas fora de 2×, dono `pdf-altura-1x`: a correção só age em WebKit com DPR 2. Em 1× os dois motores deveriam usar o mesmo passo
+  de 1/64 px, mas isso não foi medido.
+
+### GGB bloco 6 (atividades em `activities/`, como a 1.5.3)
+- Allowlist 59 → 58; os dois ajudantes movidos (`scripts/estado-travado-{projecao,pos-gesto}.mjs`) são varridos pela guarda normal.
+- Sete campos do boot comparados só app × app na prova de estado.
+- Quatro correções: texto alternativo sem corte de espaços (o hash dependia disso); busca da pasta da atividade; `title`/`view`/
+  `revision` no resultado; limite do estado sobre o JSON inteiro.
+- `estudo/activities.json` de builds antigos do porte não é migrado nem apagado: essas atividades deixam de aparecer (aceito).
+- Arquivos só do porte que já guardam `ses_local_N` ficam como estão (aceito).
+
+### Endurecimentos e diferenças técnicas sem efeito visível
+- `ggb-cache`: recusa fuga do diretório (`../x`, `.. /fora`, `a:b/../../fora`) e NUL. No Windows `a:b` é aceito como ADS.
+- Logs do porte só com `SUMMA_NATIVO_DEBUG=1`; erro de `pintarPagina` segue silencioso na tela.
+- `limites-lateral-fiel` lê o nome antigo `sidechatDetachedBounds` e nunca o grava.
+- Recusar com "ocupado" em vez de esperar é paridade (`desk/desk-guards-host.cjs:46-52`); atividades esperam (`:42-44`).
+- pdf.js legacy: +34 ms no benchmark (141,1 × 107,4 ms, mediana n=7); a fase 2 mede.
+- Mínimo do macOS segue 13.0 (antes o porte declarava 11.0); 13.3 não aprovado.
+- As sete folhas do PDF: a 1.5.3 também as carrega (`desk/index.html:18-24`); o porte não carregava por defeito do empacotamento.
+
+### `[~]` abertos e donos
+| Lacuna | Dono |
+|---|---|
+| `ses_local_N` repetido ao abrir duas conversas antigas juntas; nenhum `[x]` de tutor/chat lateral antes | `ses-local-servidor` |
+| Regravar o id do servidor quando a gravação falha (`opencode-session-record.mts:16-60`) | `ses-id-regravar` |
+| Textos de erro e `scopeRef` das atividades | `atividades-erros-fiel` |
+| Linhas de `desk.log` que a 1.5.3 grava e o porte não | `logs-1.5.3-lacunas` |
+| Hora real em `course-conversations.mjs:115`, `chat/chat-conferir.mjs:64` e nos horários do chat principal (`chat-events`, `chat-turn`, `worklog/*`, `shim-boot.mjs` `tradutorTutor`) | `relogio-prova-src` |
+| Estudo: minimizar/restaurar, before-quit, suspend/resume (`desk/main.cjs:184,195,292-293,445-451`) | `estudo-ciclo-janela-fiel` |
+| CSS inline, `em`/`pt`/`calc` e `#tutor-state` na altura de linha | `line-height-lacunas` |
+| Lookbehinds do macOS 13 (prioridade baixa) | `macos13-pdfjs-polyfill` |
+
+### Aposentadas (branches mantidas)
+- `boot-batimento-fiel`; por atraso, refazer do topo quando chegar a vez: `estado-travado-p3-resync` `2b9d472c`, `despejo-float`
+  `4c8d0d86`, `alinhamento-estrutural` `76374b3e`, `sobre-par` `b0e872a5`, `xournal-plano-recaptura` `a183c694`.
+- Levantamento dos lotes 1–3 (conteúdo já na fase-1, conferido na base `0037fc23`):
+
+| Branch | Topo | Já na fase-1 por |
+|---|---|---|
+| prova-captura-windows | e530bf1b | árvore = `e7f49f32` (PR #1, merge `a1fa7550`) |
+| rust-a4-material-linux | 9107ad5a | árvore = `fb84c9c9` (PR #2, merge `a1fa7550`) |
+| rust-a3-keyring | aa16fa9c | PR #3 `af326bd8` (merge `8cb4fda8`) |
+| barra-janela-win-linux | ad852edd | PR #4 `199f909a` (merge `8f0d8404`) |
+| notify-win-linux | 5114d55e | PR #5 `58addefe` (merge `818b25bb`) |
+| instalacao-real | 22c9916a | PR #6 `e27d0491` (merge `3cab1384`) |
+| geometria-monitor-virtual | dedb9001 | árvore = `f80ee87c` (PR #7, merge `96d517c7`) |
+| notify-macos-bundle | 953691e5 | patch-id `39d72d70` = `bfbe5e88` (PR #8, merge `8bf0c25c`) |
+| leitores-de-tela-foco-macos | d3debd4f | PR #9 `9ea1e687` (merge `a7584dde`; variante mais nova `310e32b9`) |
+| leitores-de-tela-windows | 8eca891a | PR #9 `9ea1e687` |
+| leitores-de-tela-macos | c496cb90 | PR #9 `9ea1e687` (só docs/capturas) |
+| leitores-de-tela | 454eb831 | squash `9ea1e687` (PR #9) |
+| revisao-devin-paridade | 04c2e7f4 | `b5dbcc0a` (PR #11) |
+| fix-nota-markdown-args | 294c0008 | squash `c0911395` (PR #12) |
+| varredura-funcional-relatorio | f2c16ace | `dc06cbbf` (PR #13) |
+| mesa-node-windows | a9404d71 | `4c3253c2` (PR #15) |
+| ambitus-random-windows | 6aefb45a | `2e72409f` (PR #16) |
+| anotacao-remover-confirmar | 2db2a014 | squash `d79b0232` (PR #17) |
+| fix-barra-menu-refcell-linux | 66e88f12 | `16af8383` (PR #18) |
+| notas-pasta-materia | 4e4b7ada | squash `e9d4314a` (PR #19) |
+| bug1-restaurar-curso-ativo | 2c97b9f6 | squash `76f27789` (PR #20) |
+| fix-platform-getconfig | bd782609 | squash `81881199` (PR #21) |
+| cofre-auth-home-windows | b84a5277 | `541f7f9e` (PR #22; `git cherry` = `-`) |
+| notify-foco-windows | b10deb45 | squash `013fda08` (PR #23) |
+| notify-foco-windows-prova-vermelha | 5588ea41 | prova vermelha do PR #23 `013fda08` |
+| bug-7-red | 5a112303 | teste idêntico vindo do PR #24 `03155780` |
+| bug-7-native-openers | b4baeaa5 | árvore = PR #24 `03155780` |
+| gate-proof-seeds | ebd7dc1c | árvore = PR #26 `d6bd3a1a` (sementes removidas depois em `ebb9d4b5`/`b7b893fa`) |
+| item-a-migracao-userdata | 7b1b41fe | squash `ef9d7932` (PR #29); reescrito depois em `491d4e5f` |
+
+Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` foi retirada na própria branch (`b9a06818`); 3 commits entraram no PR #10 `e8399f62`; a fase-1 resolveu por `pdf-escala` + `pdf-linux-titulos` (`467d4c6`/`11ca099c`), PDF Linux `[x]` em `PARIDADE.md:164`.

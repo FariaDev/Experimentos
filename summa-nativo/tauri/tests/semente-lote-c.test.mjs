@@ -260,6 +260,16 @@ test('b11follow fimpar/histpar: a projeção de dados dos dois lados dá o mesmo
       presetB11followPorte({
         base: basePorte, runtime: path.join(basePorte, 'casca'), tema: 'claro', opencodePath: FAKE, modo, instanteMs: T1, pngBase64: PNG_B64,
       });
+      /* O preset legado do porte preserva byte a byte a árvore antiga (só
+         estudo/tutor-sessoes.json); a projeção lê a loja atual conversations/,
+         então aqui o teste grava o descritor equivalente ao da fiel para
+         comparar o mesmo dado lógico nos dois lados. */
+      const dirConversasFiel = path.join(baseFiel, 'runtime', 'conversations');
+      const dirConversasPorte = path.join(basePorte, 'casca', 'conversations');
+      mkdirSync(dirConversasPorte, {recursive: true});
+      for (const nome of readdirSync(dirConversasFiel)) {
+        writeFileSync(path.join(dirConversasPorte, nome), readFileSync(path.join(dirConversasFiel, nome)));
+      }
       const hf = conferirEstadoTravado({nome: 'mesa-limpa', lado: 'fiel', raiz: path.join(baseFiel, 'runtime'), hashDeclarado: 'x'}).hash;
       const hp = conferirEstadoTravado({nome: 'mesa-limpa', lado: 'porte', raiz: path.join(basePorte, 'casca'), hashDeclarado: 'x'}).hash;
       assert.equal(hf, hp, `b11follow ${modo}: hash da projeção fiel x porte`);

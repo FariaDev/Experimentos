@@ -12,6 +12,7 @@
      `:188`): com 3+ abertos, o terceiro some. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 
 const ID_LIVRE = 'mesa-free';
 const RAIZ_S1 = '/sintetico/free/s1/materials';
@@ -87,7 +88,9 @@ function estadoLivreComTresLeitores() {
  */
 async function subirCasca({sufixo, estadoInicial, pdfEscolhido = null}) {
   let estadoJson = JSON.stringify(estadoInicial);
-  const estudio = new Map([['activities.json', JSON.stringify(atividadesLivre())]]);
+  const estudio = new Map();
+  const lojaAtividades = criarLojaAtividadesFake();
+  lojaAtividades.semearPlano(atividadesLivre());
   const existentes = new Set([
     `${RAIZ_S1}/antigo1.pdf`, `${RAIZ_S1}/antigo2.pdf`, `${RAIZ_S1}/Aula.pdf`,
     `${RAIZ_S1}/Importado.pdf`, `${RAIZ_S1}/Solto.pdf`,
@@ -129,6 +132,7 @@ async function subirCasca({sufixo, estadoInicial, pdfEscolhido = null}) {
       if (comando === 'casca_retomada_ler') return null;
       if (comando === 'casca_estudo_ler') return estudio.get(args.nome) ?? null;
       if (comando === 'casca_estudo_gravar') { estudio.set(args.nome, args.texto); return null; }
+      if (comando && comando.startsWith('casca_atividade_loja_')) return lojaAtividades.invoke(comando, args);
       if (comando === 'casca_caminho_real') return args.caminho;
       if (comando === 'casca_xopp_canonico') return null;
       if (comando === 'casca_listar_pdfs') return [];

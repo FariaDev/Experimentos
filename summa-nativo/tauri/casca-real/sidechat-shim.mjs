@@ -736,6 +736,7 @@ export function criarLateral(deps) {
      a conversa do evento = o id do lateral corrente (o manager embrulha). */
   const criarTradutor = typeof deps.criarTradutorLateral === 'function' ? deps.criarTradutorLateral : criarTradutorTutor;
   const tradutorLateral = criarTradutor({
+    agora,
     emitir: (pi) => {
       const entrada = entradas.get(idCorrente);
       if (entrada) rotaEvento(entrada, pi);

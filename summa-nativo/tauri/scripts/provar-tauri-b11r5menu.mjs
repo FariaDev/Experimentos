@@ -80,11 +80,11 @@ function semearRuntime() {
   rmSync(HOME_PROVA, {recursive: true, force: true});
   mkdirSync(HOME_PROVA, {recursive: true});
   const pdfAula = path.join(RUNTIME, 'curso-b1/material/livro-outline.pdf');
+  mkdirSync(path.dirname(pdfAula), {recursive: true});
+  writeFileSync(pdfAula, gerarPdfComOutline());
   estadoMontado = montarEstadoTravado('mesa-limpa', {
     ...opcoesEstadoTravado(RUNTIME, TEMA), lado: 'porte', raiz: RUNTIME, tema: TEMA,
   });
-  mkdirSync(path.dirname(pdfAula), {recursive: true});
-  writeFileSync(pdfAula, gerarPdfComOutline());
   console.log(`estado travado R5menu: hash=${estadoMontado.hash}`);
 }
 

@@ -79,7 +79,7 @@ const MedidorFalsoParaExecutor = {
   async medir(_spec, _tema, largura) {
     this.ultimaLargura = typeof largura === 'number' ? largura : null;
     return {
-      previaId: 'prv-fake-executor', height: 321,
+      previaId: 'prv-fakeexec12', height: 321,
       errors: this.consoleMessages.filter((m) => m.level === 'error').map((m) => m.text),
       consoleMessages: this.consoleMessages,
     };
