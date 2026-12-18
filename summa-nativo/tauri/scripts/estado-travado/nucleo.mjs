@@ -331,6 +331,8 @@ function escreverLojas(dir, ctx) {
   if (ctx.pdfNotes) writeFileSync(path.join(dir, 'pdf-notes.json'), ctx.pdfNotes);
   if (ctx.stats) writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsCongelado(ctx.instanteMs));
 }
+/* O estudo vazio que os dois apps gravam no primeiro salvamento (`cleanStudy`, `desk-state-sanitize.cjs:83,95`). */
+const ESTUDO_VAZIO = Object.freeze({title: '', xopp: ''});
 function montarLadoFiel(raiz, ctx) {
   mkdirSync(path.join(raiz, 'config'), {recursive: true});
   mkdirSync(path.join(raiz, 'home'), {recursive: true});
@@ -339,7 +341,8 @@ function montarLadoFiel(raiz, ctx) {
   const pastaCurso = escreverConfigFiel(raiz, ctx);
   const sessao = criarSessaoFiel(raiz, ctx);
   const desk = {courseId: ctx.cursoId, session: sessao, studyPlan: ctx.plano,
-    courseStates: {[ctx.cursoId]: {session: sessao, sessions: [{path: sessao}], studyPlan: ctx.plano, state: {studyPlan: ctx.plano}, ...ctx.extrasCurso}},
+    courseStates: {[ctx.cursoId]: {session: sessao, sessions: [{path: sessao}], studyPlan: ctx.plano, state: {studyPlan: ctx.plano},
+      study: ctx.extrasDesk.study ?? ESTUDO_VAZIO, ...ctx.extrasCurso}},
     theme: ctx.tema === 'escuro' ? 'dark' : 'light', ...(ctx.semUiLanguage ? {} : {uiLanguage: ctx.uiLanguage}), bounds: ctx.bounds,
     releaseNotesSeen: ctx.releaseNotesSeen, pdfs: [], ...ctx.extrasDesk};
   gravarJson(path.join(raiz, 'desk.json'), desk);
@@ -351,20 +354,26 @@ function montarLadoPorte(raiz, ctx) {
   mkdirSync(path.join(raiz, 'dados'), {recursive: true});
   const estudo = path.join(raiz, 'estudo');
   escreverLojas(estudo, ctx);
+  /* Sem `session` no estado o app cria uma conversa vazia na abertura, como a 1.5.3 sem `session` no
+     desk.json; a semente do fiel já a declarava e a do porte não (par de Estatísticas, 18/12). */
+  let sessaoDoEstado = {};
   if (ctx.tutorSessoes) {
     /* A loja antiga fica preservada (o app não a lê mais para dados); a loja
        atual é `conversations/opencode-<uuid>.json`, como na fiel. */
     gravarJson(path.join(estudo, 'tutor-sessoes.json'), {counter: 1, current: 'ses_local_1', selecao: null, resumos: {},
       sessions: [{id: 'ses_local_1', path: 'tutor/ses_local_1', label: ctx.rotuloSessao ?? rotuloDe(ctx.instanteMs), preview: '',
         started: ctx.instanteMs, engine: 'opencode', origin: 'mesa', model: '', instruida: false}]});
-    gravarJson(path.join(raiz, 'conversations', `opencode-${UUID_SESSAO_SINTETICA}.json`), {
+    const sessao = path.join(raiz, 'conversations', `opencode-${UUID_SESSAO_SINTETICA}.json`);
+    sessaoDoEstado = {courseId: ctx.cursoId, session: sessao, courseStates: {[ctx.cursoId]: {session: sessao, sessions: [{path: sessao}]}}};
+    gravarJson(sessao, {
       schemaVersion: 1, engine: 'opencode', id: UUID_SESSAO_SINTETICA, nativeSessionId: null,
       nativeEstablished: false, courseId: ctx.cursoId, started: ctx.instanteMs, preview: '',
     });
   }
   const pastaCurso = escreverConfigPorte(raiz, ctx);
   gravarJson(path.join(raiz, 'estado.json'), {theme: ctx.tema === 'escuro' ? 'dark' : 'light', chatWidth: 390, pdfSplit: 0.5,
-    releaseNotesSeen: ctx.releaseNotesSeen, ...(ctx.semUiLanguage ? {} : {uiLanguage: ctx.uiLanguage}), studyPlan: ctx.plano, ...ctx.extrasEstado});
+    releaseNotesSeen: ctx.releaseNotesSeen, ...(ctx.semUiLanguage ? {} : {uiLanguage: ctx.uiLanguage}), studyPlan: ctx.plano,
+    study: ESTUDO_VAZIO, ...sessaoDoEstado, ...ctx.extrasEstado});
   gravarJson(path.join(raiz, 'janela-limites.json'), ctx.bounds);
   return pastaCurso;
 }

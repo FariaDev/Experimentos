@@ -411,7 +411,6 @@ async function capturarPorte() {
       ops.push('activate', 'click', '0.459', '0.075', 'wait', '900', 'click', '0.243', '0.075', 'wait', '900');
     }
     ops.push('activate', 'click', '0.560', '0.075', 'wait', '1500');
-    await gestos(filho.pid, ...ops);
     /* Clique no título principal do diálogo após o Enter (300,153 do
        viewport = fração 0,273×0,218 da janela 1100×700, sobre o h3
        "3 h 30 min de estudo…", sem title e bem dentro do diálogo —
@@ -423,8 +422,12 @@ async function capturarPorte() {
        o clique limpa o foco antes dos 2,5 s de quietude da sonda.
        Substitui o moveabs fixo (800,500), que nem movia o foco nem
        vencia a sonda. */
-    await gestos(filho.pid, 'cmd', '40', 'wait', '1500', 'typekey', 'Estat', 'wait', '1200',
+    ops.push('cmd', '40', 'wait', '1500', 'typekey', 'Estat', 'wait', '1200',
       'key', 'return', 'wait', '1500', 'click', '0.273', '0.218', 'wait', '3000');
+    /* Um lançamento só: subir o `gestos` de novo entre o Plano e a
+       paleta passava dos 2,5 s de quietude e a sonda despejava antes
+       de o diálogo abrir (visto em a6b1c58e, 18/12). */
+    await gestos(filho.pid, ...ops);
     mkdirSync(SAIDA, {recursive: true});
     await janelaPng(filho.pid, path.join(SAIDA, `estatisticas-${tema}-porte.png`));
     conferencia = conferirEstadoTravado({
@@ -514,6 +517,13 @@ const despejoFiel = expandirDespejo(JSON.parse(readFileSync(CAMINHO_FIEL, 'utf8'
 const despejoPorte = expandirDespejo(JSON.parse(readFileSync(CAMINHO_PORTE, 'utf8')));
 escreverRenormPorte(despejoFiel, despejoPorte);
 const caminhoEstado = path.join(SAIDA, `estatisticas-${tema}-estado.json`);
+/* Par recusado sem dizer o campo não se investiga: guarda a projeção dos dois lados. */
+for (const [nomeLado, ladoPar] of /** @type {const} */ ([['fiel', ladoFiel], ['porte', ladoPorte]])) {
+  if (ladoPar.conferencia?.ok) continue;
+  const caminhoProjecao = path.join(SAIDA, `estatisticas-${tema}-projecao-${nomeLado}.json`);
+  writeFileSync(caminhoProjecao, `${JSON.stringify(ladoPar.conferencia?.projecao ?? null, null, 2)}\n`);
+  console.log(`estado do ${nomeLado} não confere: ${(ladoPar.conferencia?.divergencias ?? ['sem conferência']).join('; ')}; projeção em ${caminhoProjecao}`);
+}
 const metadadoEstado = {
   estado: 'plano-congelado',
   hashDeclarado: ladoFiel.hashDeclarado,

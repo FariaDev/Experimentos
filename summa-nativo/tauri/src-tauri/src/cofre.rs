@@ -905,6 +905,29 @@ mod testes_cofre {
         assert_eq!(linhas[0]["msg"], "chave guardada ilegível: o cofre recusou a leitura");
     }
 
+    /// A chave nunca vai ao `desk.log`: nem lida com sucesso, nem quando o
+    /// cofre recusa com um erro que a traz dentro do texto.
+    #[test]
+    fn desk_log_nunca_traz_a_chave_guardada() {
+        let pasta = tempfile::tempdir().unwrap();
+        let dir = pasta.path().to_string_lossy().into_owned();
+        completar_desk_log_do_teste();
+        let chave = "sk-sintetica-0123456789abcdef";
+        let boa = |_: &str| Ok(Some(chave.to_string()));
+        let recusa = |_: &str| Err(format!("leitura recusada do item {chave}"));
+        let _ = chave_para_serve_com(&dir, |_| status_falso(true, true), boa);
+        let _ = testar_chave_guardada_com(&dir, |_| status_falso(true, true), boa);
+        assert!(linhas_do_desk_log(pasta.path()).is_empty(), "leitura boa não gera linha");
+        let _ = chave_para_serve_com(&dir, |_| status_falso(true, true), recusa);
+        let _ = testar_chave_guardada_com(&dir, |_| status_falso(true, false), recusa);
+        let bruto = std::fs::read_to_string(pasta.path().join("desk.log")).unwrap();
+        println!("desk.log gravado:\n{bruto}");
+        assert_eq!(linhas_do_desk_log(pasta.path()).len(), 2, "uma linha por recusa");
+        for trecho in [chave, "sintetica", "0123456789", "sk-"] {
+            assert!(!bruto.contains(trecho), "desk.log contém {trecho:?}: {bruto}");
+        }
+    }
+
     #[test]
     fn teste_de_chave_guardada_nao_grava_sem_item_ou_quando_le() {
         let pasta = tempfile::tempdir().unwrap();
