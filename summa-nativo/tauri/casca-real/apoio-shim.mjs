@@ -668,6 +668,7 @@ export async function publicarInstrucoesTutor({tutorHttp, serverId, texto, regis
  *   sincronizarHistoricoLateral?: () => Promise<void>,
  *   sessoes?: ReturnType<typeof criarLojaDeSessoes>,
  *   registrarInvalidadorConnect?: (fn: () => void) => void,
+ *   limparEscopoLegado?: () => void,
  *   lerEstado?: () => Record<string, any>, aplicarEstado?: (patch: Record<string, any>) => void,
  *   gravarEstado?: (origem?: string) => Promise<any>}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
@@ -690,8 +691,15 @@ export function criarMetodosTutor(deps) {
   let connectEmVoo = null;
   let connectSeq = 0;
   const erroConnectCancelado = () => Error(mensagemTutor('tutor.error.cancelled'));
+  /* Zera a vaga global e avança a geração (fiel `stopBridge`/`parkBridge`,
+     `tutor-bridge-host.cjs:106,137`); só é chamada depois das guardas e
+     validações de cada navegação, antes da primeira mudança de estado. */
+  const invalidarConnect = () => { connectSeq += 1; connectEmVoo = null; };
+  const limparEscopoLegado = () => {
+    if (typeof deps.limparEscopoLegado === 'function') deps.limparEscopoLegado();
+  };
   if (typeof deps.registrarInvalidadorConnect === 'function') {
-    deps.registrarInvalidadorConnect(() => { connectSeq += 1; connectEmVoo = null; });
+    deps.registrarInvalidadorConnect(invalidarConnect);
   }
   /** @returns {Promise<Record<string, unknown>>} metadados da conversa (async: cards/descritor) */
   async function metaDaConversa(modelos) {
@@ -1147,7 +1155,12 @@ export function criarMetodosTutor(deps) {
         registrarChamada('connectCancel', 'tutor desligado; sem tentativa em voo');
         return false;
       }
-      registrarReal('connectCancel', 'sem subida em voo para cancelar no fake B.3');
+      if (!connectEmVoo) {
+        registrarReal('connectCancel', 'sem subida em voo para cancelar no fake B.3');
+        return false;
+      }
+      invalidarConnect();
+      registrarReal('connectCancel', 'Chamada ao tutor cancelada pela pessoa.');
       return true;
     },
     prompt: async (/** @type {any} */ payload) => {
@@ -1366,7 +1379,7 @@ export function criarMetodosTutor(deps) {
       if (steering) {
         /* `steerNow` do adaptador: o envio com `delivery:'steer'` já entrou
            como mensagem do turno; o interrupt com resume é o "enviar agora". */
-        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt?resume=true`, {}).catch(() => null);
+        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt?resume=true`, {}, 500).catch(() => null);
       }
       return {streaming: true, ...(fatosPassividade ? {passivity: fatosPassividade} : {})};
       });
@@ -1431,6 +1444,10 @@ export function criarMetodosTutor(deps) {
         const livre = await sessoes.novaSessao({cursoId: curso, engine: 'opencode'});
         return {session: livre.path};
       }
+      /* Fiel `new-session` (`session-library-host.cjs:102-119`): validações
+         acima; `persist(); stopBridge(...)` só então, antes de mudar a sessão. */
+      invalidarConnect();
+      limparEscopoLegado();
       const caminhoAnterior = sessoes.caminhoAtualDoCurso(curso);
       /** @type {Record<string, any>} */
       let extra = {};
@@ -1503,6 +1520,10 @@ export function criarMetodosTutor(deps) {
       if (!(await sessoes.existeNoDisco(caminho))) throw Error('Arquivo da sessão não existe mais.');
       let registro = await sessoes.lerRegistro(caminho, {recuperar: true});
       if (!registro) throw Error(`Descritor de sessão inválido: ${nomeDoCaminhoConversa(caminho)}`);
+      /* Fiel `open-session` (`session-library-host.cjs:82-90`): valida alvo,
+         existência e descritor; `stopBridge` só depois, antes de mudar a sessão. */
+      invalidarConnect();
+      limparEscopoLegado();
       const id = String(registro.id || uuidDoCaminhoConversa(caminho));
       const pasta = await pastaDaConversa(invoke, id);
       await registrarMcpNaPasta(pasta, true, caminho);
@@ -1589,7 +1610,7 @@ export function criarMetodosTutor(deps) {
       const binario = deps.tutorBinario();
       const platform = typeof deps.plataforma === 'function' ? deps.plataforma() : 'darwin';
       try {
-        const resposta = await tutorHttp('GET', '/api/integration');
+        const resposta = await tutorHttp('GET', '/api/integration', undefined, 15000);
         if (resposta.status !== 200) throw Error(`HTTP ${resposta.status}`);
         return {state: 'ready', ...providerView(resposta.payload), binary: binario, platform};
       } catch {
@@ -1608,7 +1629,7 @@ export function criarMetodosTutor(deps) {
       const atual = await deps.sessaoAtualTutor().catch(() => null);
       const serverId = atual?.nativeSessionId || ultimoTurno?.serverId || '';
       if (serverId) {
-        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt`, {}).catch(() => null);
+        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt`, {}, 500).catch(() => null);
       }
       return undefined;
     },
@@ -1950,6 +1971,7 @@ export function criarReligadorPonteTutor(deps) {
   return async () => {
     if (!deps.ponteSubida()) return {relinked: false};
     if (deps.tutorOcupado()) return {relinked: false, busy: true};
+    if (typeof deps.invalidarConnect === 'function') deps.invalidarConnect();
     await deps.gravarEstado();
     await deps.pararPonte();
     return {relinked: true};

@@ -890,7 +890,7 @@ const recuperacaoModeloTutor = criarRecuperacaoModelo({
     ? {model: `${selecaoTutor.provider}/${selecaoTutor.id}`, effort: selecaoTutor.effort || null, name: selecaoTutor.name}
     : null),
   buscarPadrao: async () => {
-    const resposta = await tutorHttp('GET', '/api/model/default').catch(() => null);
+    const resposta = await tutorHttp('GET', '/api/model/default', undefined, 15000).catch(() => null);
     const dado = resposta?.status === 200 && resposta.payload?.data && typeof resposta.payload.data === 'object'
       ? resposta.payload.data : null;
     const providerID = dado && typeof dado.providerID === 'string' ? dado.providerID : '';
@@ -1012,6 +1012,7 @@ async function garantirTutor() {
 const relinkTutorPonteBase = criarReligadorPonteTutor({
   ponteSubida: () => ponteTutorSubida,
   tutorOcupado: () => tradutorTutor.ocupado() || tradutorTutor.compactando(),
+  invalidarConnect: () => invalidarConnectTutor?.(),
   gravarEstado: async () => { await gravarEstadoComAviso('relinkTutor'); },
   pararPonte: async () => {
     await invoke('casca_tutor_parar');
@@ -1332,7 +1333,7 @@ lateral = criarLateral({
 async function buscarCatalogoTutor() {
   if (configCasca?.tutorReal === true) await garantirTutor();
   try {
-    const resposta = await tutorHttp('GET', '/api/model');
+    const resposta = await tutorHttp('GET', '/api/model', undefined, 15000);
     if (resposta?.status !== 200) return [];
     const modelos = catalogoDoServe(resposta.payload);
     if (modelos.length) {
@@ -1659,7 +1660,7 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
     }
     return {text: null, reason: 'timeout'};
   } finally {
-    await tutorHttp('DELETE', `/api/session/${encodeURIComponent(idSessaoInk)}?location[directory]=${encodeURIComponent(diretorio)}`).catch(() => null);
+    await tutorHttp('DELETE', `/api/session/${encodeURIComponent(idSessaoInk)}?location[directory]=${encodeURIComponent(diretorio)}`, undefined, 5000).catch(() => null);
   }
 }
 
@@ -2700,7 +2701,10 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   adotarPromocao: async (/** @type {any} */ alvo) => {
     /* A adoção pós-commit fiel (`free-promotion-host.cjs:155-168`):
        `courseStates[novo]`, `applyCourse` (layout/estudo/ggb do courseState
-       novo), `ggbCache.persist` e `persist()` — adiado pelo freeMutate. */
+       novo), `ggbCache.persist` e `persist()` — adiado pelo freeMutate.
+       `stopBridge('promoção da aba Livre para matéria')` (`:166`) primeiro. */
+    invalidarConnectTutor?.();
+    escopoLegadoVar = null;
     await turnoPrincipal.aguardar();
     turnoPrincipal.reiniciarServico?.();
     metodosConfig.adotarConfigPromovida(alvo.configAtualizada);
@@ -2787,6 +2791,7 @@ function obterAbridorQuadro9() {
       comMutacao: (/** @type {string} */ rotulo, /** @type {any} */ fn) => livreSessoes.comMutacao(rotulo, fn),
       comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
     },
+    invalidarConnect: () => { invalidarConnectTutor?.(); escopoLegadoVar = null; },
     cursoCorrente: () => ({
       courseId: String(estadoEmMemoria.courseId || estadoEmMemoria.activeCourseId || 'curso-b1'),
       session: sessaoB7(),
@@ -3142,6 +3147,8 @@ async function trocarCursoLivre(idBruto) {
       registrarCursoAntesDoLivre();
     }
     const registro = await livreSessoes.garantirAtivo();
+    invalidarConnectTutor?.();
+    escopoLegadoVar = null;
     await aplicarHidratacaoLivre(registro);
     await gravarEstadoImediato19();
     await reiniciarConcessoesLeitor();
@@ -3152,6 +3159,10 @@ async function trocarCursoLivre(idBruto) {
   const idsConhecidos = new Set(((dadosPre?.courses || [])).map((/** @type {any} */ curso) => curso?.id));
   idsConhecidos.add('curso-b1');
   if (!id || !idsConhecidos.has(id)) throw new Error('Matéria não encontrada.');
+  /* Fiel `switch-course` (`boot-ipc-host.mts:87-94`): validação do destino
+     acima; `persist(); parkBridge/stopBridge` só depois, antes de applyCourse. */
+  invalidarConnectTutor?.();
+  escopoLegadoVar = null;
   /* `switch-course` fiel (`boot-ipc-host.mts:87-94`): persist() antes de
      applyCourse(id) guarda a matéria que sai em courseStates; depois de
      applyCourse o persist() guarda a matéria nova e o desk. */
@@ -3170,6 +3181,7 @@ const metodosConfig = criarMetodosConfig({
   comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
   afirmarSemMutacao: () => livreSessoes.afirmarSemMutacao(),
   afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
+  invalidarConnect: () => invalidarConnectTutor?.(),
   dirCasca: () => configCasca?.dir || '',
   lerConfigCasca: () => lerConfigCasca(),
   lerEstado: () => estadoEmMemoria,
@@ -5559,6 +5571,7 @@ const deskReal = {
     geracaoServe: () => geracaoDoServe,
     tutorReal: () => configCasca?.tutorReal === true,
     registrarInvalidadorConnect: (/** @type {() => void} */ fn) => { invalidarConnectTutor = fn; },
+    limparEscopoLegado: () => { escopoLegadoVar = null; },
     modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
     ponteTutorSubida: () => ponteTutorSubida,
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
@@ -5849,6 +5862,10 @@ novoCaminhoTutorApoio = deskReal.newSession;
     if (pedido.engine != null && pedido.engine !== 'opencode') {
       throw new Error(`new-session: recebido engine ${JSON.stringify(pedido.engine)}; esperado "opencode" ou null.`);
     }
+    /* Fiel `new-session` Livre (`session-library-host.cjs:102-114`): depois
+       da validação do motor; zera a vaga antes de criar/hidratar. */
+    invalidarConnectTutor?.();
+    escopoLegadoVar = null;
     lateral.suspender();
     hostRevisao?.cancelarTudo('session');
     geracaoRevisao += 1;
@@ -5876,6 +5893,11 @@ novoCaminhoTutorApoio = deskReal.newSession;
     }
     const atual19 = livreSessoes.ativo();
     if (atual19 && registroToken.id === atual19.id && registroToken.nativePath) return dadosMesaCorrente();
+    /* Fiel `open-session` Livre (`session-library-host.cjs:64-80`): registro
+       existe e não está promovido (validações acima); zera a vaga antes de
+       trocar a sessão Livre. */
+    invalidarConnectTutor?.();
+    escopoLegadoVar = null;
     lateral.suspender();
     hostRevisao?.cancelarTudo('session');
     geracaoRevisao += 1;
@@ -6143,7 +6165,6 @@ function montarCargaLegada(token, dados, sessions, sessaoOverride) {
 /** @param {string} token @param {string} [courseIdHint] @returns {Promise<Record<string, any>>} */
 async function abrirLegado(token, courseIdHint = '') {
   if (!leitorLegado) throw new Error(`Conversa legada indisponível: ${token}`);
-  invalidarConnectTutor?.();
   const dados = await leitorLegado.abrirConversa(token);
   const destino = dados.courseId || courseIdHint;
   if (destino && destino !== cursoAtualB7().id) {
@@ -6152,7 +6173,6 @@ async function abrirLegado(token, courseIdHint = '') {
     }
   }
   lateral.suspender();
-  escopoLegadoVar = null;
   const retomavel = ehRetomavelLegada(dados);
   /* O `ses_` vivo mora no descritor da conversa adotada; a sessão é o
      caminho absoluto de `conversations/opencode-<uuid>.json`, como a fiel. */
@@ -6165,6 +6185,10 @@ async function abrirLegado(token, courseIdHint = '') {
     sessaoAdotada = adotada.caminho;
     const curso = String(adotada.registro?.courseId || destino || cursoAtualB7().id || '');
     cursoAdotado = curso;
+    /* Descritor legado validado e adotado; `stopBridge` só agora, antes de
+       mudar a sessão corrente (fiel `session-library-host.cjs:87,99`). */
+    invalidarConnectTutor?.();
+    escopoLegadoVar = null;
     await sessoes.definirCorrenteDoCurso(curso, sessaoAdotada, {gravar: true, origem: 'abrirLegado'});
     const publico = await sessoes.publicoDeCaminho(sessaoAdotada);
     if (sessoes.caminhoAtualDoCurso(curso) === sessaoAdotada) trocarSessaoAtual(publico);
@@ -6181,6 +6205,7 @@ async function abrirLegado(token, courseIdHint = '') {
     && sessaoAtualVar.path === sessaoAdotada
     && sessoes.caminhoAtualDoCurso(cursoAdotado || String(destino || cursoAtualB7().id || '')) === sessaoAdotada;
   if (!retomavel) {
+    invalidarConnectTutor?.();
     escopoLegadoVar = {token, courseId: destino || cursoAtualB7().id, engine: dados.engine};
   } else if (aindaNaAdotada()) {
     escopoLegadoVar = {
@@ -6247,23 +6272,13 @@ async function abrirLegado(token, courseIdHint = '') {
 {
   const openSessionAntesLegado = deskReal.openSession;
   deskReal.openSession = async (/** @type {any} */ arquivo) => {
-    invalidarConnectTutor?.();
     if (typeof arquivo === 'string' && arquivo.startsWith(PREFIXO_LEGADO)) return abrirLegado(arquivo);
-    escopoLegadoVar = null;
     return openSessionAntesLegado(arquivo);
   };
   const newSessionAntesLegado = deskReal.newSession;
-  deskReal.newSession = async (/** @type {any} */ opcoes) => {
-    invalidarConnectTutor?.();
-    escopoLegadoVar = null;
-    return newSessionAntesLegado(opcoes);
-  };
+  deskReal.newSession = async (/** @type {any} */ opcoes) => newSessionAntesLegado(opcoes);
   const switchCourseAntesLegado = deskReal.switchCourse;
-  deskReal.switchCourse = async (/** @type {any} */ destino) => {
-    invalidarConnectTutor?.();
-    escopoLegadoVar = null;
-    return switchCourseAntesLegado(destino);
-  };
+  deskReal.switchCourse = async (/** @type {any} */ destino) => switchCourseAntesLegado(destino);
   const connectAntesLegado = deskReal.connect;
   connectNormalTutor = connectAntesLegado;
   deskReal.connect = async () => {
@@ -6567,6 +6582,7 @@ function backupPreguicoso() {
       /* O `withRestore: ggb.withoutSnapshots` fiel (`main.cjs:271` →
          `study-backup-host.cjs:42`): o restauro de backup suspende os snapshots. */
       withRestore: (run) => metodosGgbQuadro.withoutSnapshots(run),
+      invalidarConnect: () => { invalidarConnectTutor?.(); escopoLegadoVar = null; },
       cursoAtivoId: cursoAtivoIdBackup,
       cursos: cursosBackup,
       ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),

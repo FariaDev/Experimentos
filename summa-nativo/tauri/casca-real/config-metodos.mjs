@@ -16,7 +16,8 @@ import {normalizarLayoutCarregado} from './estado-shim.mjs';
 /**
  * @typedef {import('./config-shim.mjs').DepsConfig & {
  *   abrirNotaCurso?: (pedido: {courseId: string, rel: string}) => Promise<unknown>,
- *   aoAplicarCurso?: (id: string) => Promise<void> | void
+ *   aoAplicarCurso?: (id: string) => Promise<void> | void,
+ *   invalidarConnect?: () => void
  * }} DepsMetodosConfig
  */
 const ID_LIVRE_METODOS = 'mesa-free';
@@ -431,6 +432,9 @@ export function criarMetodosConfig(deps) {
       const mudouOpenCode = normalizada.opencodePath !== configGuardada?.opencodePath;
       configGuardada = normalizada;
       await atualizarVaultExiste();
+      /* Fiel `save-config` (`boot-ipc-host.mts:151-153`): depois de gravar a
+         config com sucesso, `stopBridge('configuração salva')` antes de aplicar. */
+      if (typeof deps.invalidarConnect === 'function') deps.invalidarConnect();
       deps.registrarReal('saveConfig', 'config.json isolado gravado');
       // B.9: o menu nativo guarda a flag do Conferir e o nome do app.
       if (typeof deps.aoSalvarConfig === 'function') await deps.aoSalvarConfig(normalizada, mudouOpenCode);

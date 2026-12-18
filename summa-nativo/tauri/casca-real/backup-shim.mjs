@@ -28,6 +28,7 @@ import {mensagemTutor} from './tutor-fake.mjs';
  * @property {(caminho: string) => Promise<{tamanho: number, mtime_ms: number, eh_arquivo: boolean} | null>} [estatisticaSimples]
  * @property {(resultado: any) => Promise<any>} [recarregarAposRestaurar]
  * @property {(run: () => Promise<any>) => Promise<any>} [withRestore]
+ * @property {() => void} [invalidarConnect]
  * @property {(resultado: any) => Promise<any>} [adotarMaterial]
  */
 
@@ -56,6 +57,7 @@ export function criarBackupShim(deps) {
   });
   const recarregarAposRestaurar = deps.recarregarAposRestaurar || (async () => null);
   const withRestore = deps.withRestore || ((run) => run());
+  const invalidarConnect = typeof deps.invalidarConnect === 'function' ? deps.invalidarConnect : () => {};
   const adotarMaterial = deps.adotarMaterial || (async (resultado) => resultado);
 
   /** @param {string} chave @param {Record<string, unknown>} [args] @returns {string} */
@@ -319,6 +321,9 @@ export function criarBackupShim(deps) {
       /* O `withRestore` fiel (`study-backup-host.cjs:42`): aplica e recarrega
          com os snapshots do GeoGebra suspensos (`ggb.withoutSnapshots`). */
       const {resultado, dados} = await withRestore(async () => {
+        /* Fiel `study-backup-host.cjs:42-43`: `stop()` antes de aplicar o
+           restauro; todas as guardas (plano, confirmação, ocioso) já passaram. */
+        invalidarConnect();
         const aplicado = await invoke('casca_copia_aplicar', {
           runtime,
           planId: String(planId),
