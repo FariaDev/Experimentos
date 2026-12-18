@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 
 const ROTATE_BYTES: u64 = 262_144;
+const NIVEIS_LOG: [&str; 4] = ["debug", "info", "warn", "error"];
+const MAX_LOG_MSG: usize = 4000;
 const MAX_FIELD_TEXT: usize = 400;
 const MAX_FIELDS: usize = 12;
 
@@ -217,10 +219,15 @@ pub fn anexar_entrada_com_campos(
     mensagem: &str,
     campos: &[CampoLog],
 ) {
-    let mensagem = mensagem.trim_end();
+    /* `logEntryLine` fiel (`log-entry.mjs:76-81`): a frase também é cortada e
+       mascarada, não só os campos; erro de chave pode trazer a chave. */
+    let cortada: String = mensagem.trim_end().chars().take(MAX_LOG_MSG).collect();
+    let mensagem = redigir_segredos(&cortada);
     if mensagem.is_empty() {
         return;
     }
+    let level = if NIVEIS_LOG.contains(&level) { level } else { "info" };
+    let area = if area.is_empty() { "-" } else { area };
     let agora_ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
@@ -513,6 +520,23 @@ mod testes_desklog {
         assert!(lido.contains("\"segredo\":\"[oculto]\""), "segredo redigido: {lido}");
         assert!(!lido.contains("\"c12\""), "só os 12 primeiros campos entram: {lido}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn mensagem_segue_o_log_entry_mascara_segredo_corta_e_normaliza() {
+        let dir = dir_do_teste("msg-regras");
+        anexar_entrada(&dir, "opencode", "info", "chave não guardada: sk-abcdefghijklmnop123456 recusada");
+        anexar_entrada(&dir, "opencode", "info", "falhou com OPENCODE_API_KEY=abcd1234 e Bearer abcdefgh12345");
+        anexar_entrada(&dir, "", "fatal", &"x".repeat(4100));
+        let lido = ler_se_existe(&caminho_log(&dir));
+        let _ = std::fs::remove_dir_all(&dir);
+        let linhas: Vec<serde_json::Value> =
+            lido.lines().map(|l| serde_json::from_str(l).expect("linha JSON do desk.log")).collect();
+        assert_eq!(linhas[0]["msg"], "chave não guardada: [oculto] recusada");
+        assert_eq!(linhas[1]["msg"], "falhou com OPENCODE_API_KEY=[oculto] e [oculto]");
+        assert_eq!(linhas[2]["msg"].as_str().map(str::len), Some(4000), "teto de MAX_LOG_MSG");
+        assert_eq!(linhas[2]["level"], "info", "nível desconhecido vira info");
+        assert_eq!(linhas[2]["area"], "-", "área vazia vira -");
     }
 
     /// Fake nomeado do stderr do `registrar_log` nos testes do gate.
