@@ -269,3 +269,213 @@ export function projetarChatLibraryFiel(raiz) {
 export function projetarChatLibraryPorte(raiz) {
   return itensChatLibrary(lerJson(path.join(raiz, 'estudo', 'chat-library.json')));
 }
+
+/** Campos voláteis por processo (ids/tempos/paths de layout) fora da forma canônica. */
+export const CAMPOS_VOLATEIS_POR_PROCESSO = Object.freeze({
+  /* fiel free-workspace-record.cjs:151-177; porte livre-metodos.mjs:32-38/52-73.
+     `nativePath`/`rev`/`updatedAt` do workspace ficam em CAMPOS_DE_BOOT (boot fiel free-boot-recovery.cjs:26-27). */
+  free: Object.freeze(['workspaces[].createdAt', 'workspaces[].materials[].id', 'workspaces[].materials[].addedAt',
+    'workspaces[].materials[].path', 'workspaces[].promotion.token', 'workspaces[].promotion.at',
+    'workspaces[].promotion.folderPath', 'workspaces[].promotion.parentDir', 'workspaces[].promotion.stagingPath',
+    'workspaces[].layout.nativePath']),
+  /* fiel activity-store.cjs:6-11/477-510; porte cartao-atividades-shim.mjs:259-292. */
+  activities: Object.freeze(['items[].createdAt', 'items[].conversationId', 'items[].scopeRef', 'items[].courseId',
+    'states.*.updatedAt', 'índice: conversationId/portableId/nome do diretório']),
+  /* fiel sidechat-store.cjs:81-114/197; porte sidechat-shim.mjs:25/255-282. */
+  sidechats: Object.freeze(['descriptors[].createdAt', 'descriptors[].updatedAt', 'descriptors[].delivery.id',
+    'descriptors[].delivery.at', 'descriptors[].context.at', 'descriptors[].mainSession',
+    'descriptors[].context.mainSession', 'descriptors[].nativePath/claude', 'descriptors[].session',
+    'index/mapping: chaves de sessão principal']),
+  /* fiel src/agents/conversations.cjs:66-96/230-247 + conversation-turn.cjs:30/86;
+     porte shim-boot.mjs:5059-5082 / apoio-shim.mjs:490-509. */
+  conversations: Object.freeze(['descriptors[].id (uuid do arquivo)', 'descriptors[].nativeSessionId',
+    'descriptors[].started', 'descriptors[].delivery.id', 'descriptors[].nativeTurns[].messageId',
+    'descriptors[].turnMarks[].at', 'descriptors[].handoff.createdAt', 'descriptors[].origin.session (caminho)',
+    'porte: session id/path/label/instruida/serverId/legadoRaiz']),
+  ggb: Object.freeze([]),
+  mesaBackup: Object.freeze([]),
+});
+const texto = (v) => (typeof v === 'string' ? v : ''), obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+const lista = (v) => (Array.isArray(v) ? v : []), numero = (v, p = 0) => (v !== undefined && v !== null && Number.isFinite(Number(v)) ? Number(v) : p);
+/** `ggb/<id>.b64` (fiel ggb-cache.cjs:7-35; porte estado.json `ggbBase64`). */
+export function projetarGgbFiel(raiz) {
+  const dir = path.join(raiz, 'ggb');
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) return null;
+  const achados = [];
+  for (const e of readdirSync(dir, {withFileTypes: true}).filter((x) => x.isFile() && x.name.endsWith('.b64')).sort((a, b) => a.name.localeCompare(b.name))) {
+    const b64 = readFileSync(path.join(dir, e.name), 'utf8').trim();
+    if (b64) achados.push({id: e.name.slice(0, -4), b64});
+  }
+  return achados.length ? achados : null;
+}
+export function projetarGgbPorte(estado, cursoId) {
+  const b64 = texto(estado?.ggbBase64).trim(); if (!b64 || estado?.courseId === 'mesa-free') return null;
+  return [{id: texto(cursoId), b64}];
+}
+/** `mesa-backup.json` na raiz dos dois layouts (backup-config.cjs:12; copia.rs:861-884). */
+export function projetarMesaBackup(raiz) { const bruto = lerJson(path.join(raiz, 'mesa-backup.json')); return bruto === null || bruto === undefined ? null : bruto; }
+function normalizarOrigem(origem) {
+  if (origem == null) return 'mesa';
+  if (typeof origem === 'string') return origem;
+  const o = obj(origem);
+  return {engine: texto(o.engine), session: path.basename(texto(o.session))};
+}
+function normalizarConversa(bruto, turno) {
+  const r = obj(bruto), t = obj(turno);
+  const entregaBruta = t.delivery !== undefined ? t.delivery : r.delivery;
+  const marks = lista(r.turnMarks).map((m) => ({turnKey: texto(obj(m).turnKey), state: texto(obj(m).state), text: texto(obj(m).text)}));
+  const mensagens = [...lista(r.messages), ...lista(t.pendingMessages)], turns = Array.isArray(t.nativeTurns) ? t.nativeTurns : r.nativeTurns;
+  return {
+    engine: texto(r.engine), preview: texto(r.preview), model: texto(r.model), effort: texto(r.effort),
+    nativeEstablished: typeof t.nativeEstablished === 'boolean' ? t.nativeEstablished : r.nativeEstablished === true,
+    messages: mensagens.length ? mensagens : null, importedTranscript: texto(r.importedTranscript),
+    importedPrefixLength: Number.isInteger(r.importedPrefixLength) ? r.importedPrefixLength : 0, origin: normalizarOrigem(r.origin),
+    handoff: r.handoff && typeof r.handoff === 'object' ? {kind: texto(r.handoff.kind), bytes: numero(r.handoff.bytes)} : null,
+    delivery: entregaBruta && typeof entregaBruta === 'object' ? {status: texto(entregaBruta.status)} : null,
+    nativeTurns: Array.isArray(turns) && turns.length ? turns.map((item) => ({user: texto(obj(item).user)})) : null, turnMarks: marks.length ? marks : null,
+  };
+}
+const chaveConversa = (c) => textoEstavel({...c, delivery: null, messages: null, nativeEstablished: false, nativeTurns: null});
+const ordenarConversas = (conversas) => conversas.sort((a, b) => chaveConversa(a).localeCompare(chaveConversa(b)));
+/** Fiel: `conversations/<engine>-<uuid>.json` + `.turn` (conversation-turn.cjs:30/86). */
+export function projetarConversasFiel(raiz) {
+  const dir = path.join(raiz, 'conversations');
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) return null;
+  const re = /^(claude|opencode)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.json$/;
+  const conversas = [];
+  for (const e of readdirSync(dir, {withFileTypes: true}).filter((x) => x.isFile() && re.test(x.name)).sort((a, b) => a.name.localeCompare(b.name))) {
+    const bruto = lerJson(path.join(dir, e.name));
+    if (!bruto || bruto.__ilegivel === true || typeof bruto !== 'object') continue;
+    const turno = lerJson(path.join(dir, `${e.name}.turn`));
+    conversas.push(normalizarConversa(bruto, turno && turno.__ilegivel !== true ? turno : null));
+  }
+  return conversas.length ? ordenarConversas(conversas) : null;
+}
+/** Porte: `estudo/tutor-sessoes.json` sessions (apoio-shim.mjs:421-439; shim-boot.mjs:5059-5082). */
+export function projetarConversasPorte(raiz) {
+  const sessoes = lista(lerJson(path.join(raiz, 'estudo', 'tutor-sessoes.json'))?.sessions);
+  if (!sessoes.length) return null;
+  return ordenarConversas(sessoes.map((sessao) => {
+    const s = obj(sessao), turno = s.turn && typeof s.turn === 'object' ? s.turn : null;
+    return normalizarConversa({engine: s.engine, preview: s.preview, model: s.model, effort: s.effort, nativeEstablished: s.nativeEstablished,
+      messages: Array.isArray(s.mensagensLegadas) && s.mensagensLegadas.length ? s.mensagensLegadas : s.messages,
+      importedTranscript: s.importedTranscript, importedPrefixLength: s.importedPrefixLength,
+      origin: s.origin === undefined ? 'mesa' : s.origin, handoff: s.handoff, delivery: s.delivery,
+      nativeTurns: s.nativeTurns, turnMarks: s.turnMarks}, turno);
+  }));
+}
+function normalizarLateral(bruto, idChave) {
+  const d = obj(bruto), c = d.context && typeof d.context === 'object' ? obj(d.context) : null;
+  return {
+    id: texto(d.id || idChave), engine: texto(d.engine), courseId: texto(d.courseId), draft: texto(d.draft),
+    messages: lista(d.messages), delivery: d.delivery && typeof d.delivery === 'object' ? {status: texto(d.delivery.status)} : null,
+    context: c ? {refs: lista(c.refs).map((ref) => ({page: numero(obj(ref).page, 1), arquivo: referenciaBinaria(texto(obj(ref).path))})),
+      study: normalizarEstudo(c.study), digest: texto(c.digest), key: texto(c.key)} : null,
+    contextDeliveredKey: texto(d.contextDeliveredKey),
+  };
+}
+function indiceLateral(bruto) {
+  const ids = [...new Set(Object.values(obj(obj(bruto).mapping)).filter((v) => typeof v === 'string' && v))].sort();
+  return ids.length ? ids : null;
+}
+const montarLateral = (descritores, indice) => (descritores.length || indice ? {descritores: ordenarRegistros(descritores), indice} : null);
+/** Fiel: `sidechats/index.json` + `sidechats/sc-*.json` (sidechat-store.cjs:81-114,197). */
+export function projetarSidechatsFiel(raiz) {
+  const dir = path.join(raiz, 'sidechats');
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) return null;
+  const descritores = [];
+  for (const e of readdirSync(dir, {withFileTypes: true}).filter((x) => x.isFile() && /^sc-.+\.json$/.test(x.name)).sort((a, b) => a.name.localeCompare(b.name))) {
+    const bruto = lerJson(path.join(dir, e.name));
+    if (bruto && bruto.__ilegivel !== true && typeof bruto === 'object') descritores.push(normalizarLateral(bruto, e.name.slice(0, -5)));
+  }
+  return montarLateral(descritores, indiceLateral(lerJson(path.join(dir, 'index.json'))));
+}
+/** Porte: `estudo/sidechats.json` {mapping, descriptors} (sidechat-shim.mjs:25/255-282). */
+export function projetarSidechatsPorte(raiz) {
+  const bruto = lerJson(path.join(raiz, 'estudo', 'sidechats.json'));
+  if (!bruto || bruto.__ilegivel === true || typeof bruto !== 'object') return null;
+  const descritores = Object.entries(obj(bruto.descriptors)).filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v))
+    .map(([id, valor]) => normalizarLateral(valor, id));
+  return montarLateral(descritores, indiceLateral(bruto));
+}
+function normalizarAtividade(item, spec) {
+  const o = obj(item), saida = {id: texto(o.id), version: numero(o.version, 1), hash: texto(o.hash),
+    generation: Number.isInteger(o.generation) ? o.generation : 1, toolCallId: texto(o.toolCallId), spec: spec ?? null};
+  if (typeof o.pieceCallId === 'string' && o.pieceCallId) saida.pieceCallId = o.pieceCallId;
+  return saida;
+}
+function montarAtividades(items, states) {
+  if (!items.length) return null;
+  const estados = {};
+  for (const [chave, valor] of Object.entries(states)) {
+    const o = obj(valor), cru = o.state && typeof o.state === 'object' ? obj(o.state) : o;
+    estados[chave] = {values: cru.values ?? {}, attempt: cru.attempt ?? null};
+  }
+  return {items: ordenarRegistros(items), states: estados};
+}
+/** Fiel: `activities/<sha>/index.json`, `docs/<id>-v<v>.json`, `state.json` (activity-store.cjs:6-11). */
+export function projetarActivitiesFiel(raiz) {
+  const dir = path.join(raiz, 'activities');
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) return null;
+  const items = [], states = {};
+  for (const sub of readdirSync(dir, {withFileTypes: true}).filter((e) => e.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
+    const pasta = path.join(dir, sub.name);
+    const indice = obj(lerJson(path.join(pasta, 'index.json'))), mapa = obj(obj(lerJson(path.join(pasta, 'state.json'))).items);
+    for (const itemBruto of lista(indice.items)) {
+      const item = obj(itemBruto), versao = numero(item.version, 1);
+      const doc = lerJson(path.join(pasta, 'docs', `${texto(item.id)}-v${versao}.json`));
+      const spec = doc && doc.__ilegivel !== true && doc.hash === item.hash ? doc.spec : null;
+      items.push(normalizarAtividade(item, spec));
+      const chave = `${texto(item.id)}@${versao}@${texto(item.hash)}`;
+      if (Object.hasOwn(mapa, chave)) states[chave] = mapa[chave];
+    }
+  }
+  return montarAtividades(items, states);
+}
+/** Porte: `estudo/activities.json` {items:[...com spec], states} (cartao-atividades-shim.mjs:259-292/249-251). */
+export function projetarActivitiesPorte(raiz) {
+  const bruto = lerJson(path.join(raiz, 'estudo', 'activities.json'));
+  if (!bruto || bruto.__ilegivel === true || typeof bruto !== 'object') return null;
+  return montarAtividades(lista(bruto.items).map((item) => normalizarAtividade(item, obj(item).spec ?? null)), obj(bruto.states));
+}
+function normalizarWorkspaceLivre(bruto, idChave) {
+  const w = obj(bruto), p = w.promotion && typeof w.promotion === 'object' && !Array.isArray(w.promotion) ? obj(w.promotion) : null;
+  return {id: texto(w.id || idChave), title: texto(w.title), draft: texto(w.draft),
+    materials: ordenarRegistros(lista(w.materials).map((m) => { const o = obj(m); return {name: texto(o.name), kind: texto(o.kind),
+      bytes: numero(o.bytes), sha256: texto(o.sha256), arquivo: referenciaBinaria(texto(o.path))}; })),
+    pdfDraft: w.pdfDraft ?? null,
+    promotion: p ? {status: texto(p.status), folderName: texto(p.folderName), courseId: texto(p.courseId), courseName: texto(p.courseName),
+      materials: lista(p.materials).map((m) => { const o = obj(m); return {name: texto(o.name), bytes: numero(o.bytes), sha256: texto(o.sha256)}; })} : null,
+    nativePath: texto(w.nativePath), rev: numero(w.rev), updatedAt: texto(w.updatedAt)};
+}
+function normalizarLayoutLivre(entrada) {
+  const e = obj(entrada), rotations = {};
+  for (const [caminho, valor] of Object.entries(obj(e.pdfRotations))) rotations[path.basename(caminho)] = valor;
+  return {engine: texto(e.engine) || 'opencode', draft: texto(e.draft), study: normalizarEstudo(e.study === undefined ? {} : e.study),
+    pdfs: normalizarPdfs(e.pdfs), pdfRotations: rotations, referenceVisible: e.referenceVisible !== false,
+    chatWidth: numero(e.chatWidth, 390), calcHeight: numero(e.calcHeight, 220), pdfSplit: numero(e.pdfSplit, 0.5),
+    ggbBase64: texto(e.ggbBase64)};
+}
+function montarFree(workspacesBrutos, sessoesBrutas, activeId) {
+  const workspaces = obj(workspacesBrutos), sessoes = obj(sessoesBrutas);
+  const ids = [...new Set([...Object.keys(workspaces), ...Object.keys(sessoes)])].sort();
+  if (!ids.length) return null;
+  return {activeId: texto(activeId), workspaces: ids.map((id) => ({...normalizarWorkspaceLivre(workspaces[id], id), layout: normalizarLayoutLivre(sessoes[id])}))};
+}
+/** Fiel: `free/<id>/workspace.json` + `desk.json` `free` (free-workspace-record.cjs:16-18/100-105/198). */
+export function projetarFreeFiel(raiz, desk) {
+  const dir = path.join(raiz, 'free'), workspaces = {};
+  if (existsSync(dir) && statSync(dir).isDirectory()) {
+    for (const e of readdirSync(dir, {withFileTypes: true}).filter((x) => x.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
+      const bruto = lerJson(path.join(dir, e.name, 'workspace.json'));
+      if (bruto && bruto.__ilegivel !== true && typeof bruto === 'object') workspaces[e.name] = bruto;
+    }
+  }
+  const free = obj(desk?.free);
+  return montarFree(workspaces, free.sessions, free.activeId);
+}
+/** Porte: `estado.json` `free` {activeId, sessions, workspaces} (livre-metodos.mjs:32-38). */
+export function projetarFreePorte(estado) {
+  const free = obj(estado?.free);
+  return montarFree(free.workspaces, free.sessions, free.activeId);
+}

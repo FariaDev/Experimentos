@@ -5,7 +5,7 @@
    chamadores existentes. */
 export {
   NOMES_ESTADO_TRAVADO, INSTANTE_CONGELADO_MS, CURSO_ID, CURSO_ID_CONGELADO, UUID_SESSAO_SINTETICA,
-  TEXTO_PDF_NOTES_VAZIO, CAMPOS_DE_BOOT, separarCamposDeBoot, diaLocalDe, diaCongelado, sementeRevisao,
+  TEXTO_PDF_NOTES_VAZIO, CAMPOS_DE_BOOT, CAMPOS_VOLATEIS_POR_PROCESSO, separarCamposDeBoot, diaLocalDe, diaCongelado, sementeRevisao,
   sementeRevisaoFutura, escreverSementeRevisao, planoLimpo,
   escreverSementeMesaLimpa, planoCongelado, montarStoreStatsCongelado,
   textoStoreStatsCongelado, hashEstadoDados, montarEstadoTravado,
