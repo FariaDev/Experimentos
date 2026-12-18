@@ -117,6 +117,7 @@ const TEXTOS_ATIVIDADE = {
     sessionChangedPublishing: 'A sessão mudou durante a publicação.',
     sessionChangedNotSaved: 'A sessão mudou; o estado não foi salvo.',
     sessionChangedReopen: 'A sessão mudou; reabra a atividade.',
+    sessionChanged: 'A sessão mudou.',
     documentInvalid: 'O documento da atividade {id} (versão {version}) não pôde ser aberto.',
     reviewMissing: 'atividade de revisão não encontrada nesta sessão.',
     limitReview: 'a sessão já tem {max} itens; não é possível publicar a revisão.',
@@ -146,6 +147,7 @@ const TEXTOS_ATIVIDADE = {
     sessionChangedPublishing: 'The session changed while publishing.',
     sessionChangedNotSaved: 'The session changed; the state was not saved.',
     sessionChangedReopen: 'The session changed; reopen the activity.',
+    sessionChanged: 'The session changed.',
     documentInvalid: 'The document for activity {id} (version {version}) could not be opened.',
     reviewMissing: 'review activity not found in this session.',
     limitReview: 'the session already has {max} items; the review cannot be published.',
@@ -471,6 +473,10 @@ function criarMetodosCartaoAtividades(deps) {
   const ouvinteAtividade = new Set();
   const ouvinteCartao = new Set();
   let larguraColuna = 0;
+  /* Escopo de atividade do host (`desk/activity-host.cjs:36-53`): `scopeRef`
+     novo a cada escopo estabelecido e limpo por `invalidate()`. */
+  let escopoEstabelecido = null;
+  let scopeRefEstabelecido = '';
 
   async function lerStoreCartao(nome, padrao) {
     const texto = await deps.invoke('casca_estudo_ler', {nome});
@@ -949,51 +955,100 @@ function criarMetodosCartaoAtividades(deps) {
     return typeof sessao.sessionId === 'string' && sessao.sessionId ? sessao.sessionId : 'conversa-b7';
   }
 
-  async function escopoAtividade() {
+  function geracaoAtividadeAtual() {
+    if (typeof deps.geracaoAtividade === 'function') {
+      const valor = Number(deps.geracaoAtividade());
+      return Number.isFinite(valor) ? valor : 1;
+    }
+    return 1;
+  }
+
+  /** Captura crua do escopo, como `captureActivityScope` (`boot-host.mts:260`). */
+  function escopoBrutoAtual() {
     const conversationId = conversaAtual();
-    const generation = 1;
+    const generation = geracaoAtividadeAtual();
     const curso = deps.cursoAtual?.() || {};
     const courseId = curso.id || '';
     const freeSessionId = String(freeSessionIdAtual() || '');
-    /* O `activityScopeIsCurrent` fiel (`boot-host.mts:261`): fora da Livre
-       `freeSessionId` é resto da última visita e não entra na identidade. */
-    const identidade = courseId === 'mesa-free'
-      ? `${conversationId}\u0000${generation}\u0000${freeSessionId}`
-      : `${conversationId}\u0000${generation}`;
-    const scopeRef = sha256HexTexto(identidade).slice(0, 40);
-    return {conversationId, generation, courseId, freeSessionId, scopeRef};
+    return {conversationId, generation, courseId, freeSessionId};
   }
 
-  /* O `scopeIsCurrent` do host fiel (`activity-host.cjs:42,50,107,111`):
-     sessão sem navegação/encerramento e mesmo `scopeRef` capturado. Reusado
-     pela guarda e pelos passos `checkPiece`/`inspect`. */
-  async function escopoVigentePara(scopeRef) {
-    if (sessaoMudou()) return null;
-    const escopo = await escopoAtividade();
-    return scopeRef === escopo.scopeRef ? escopo : null;
+  /** `activityScopeIsCurrent` fiel (`boot-host.mts:261`): curso, conversa,
+      `freeSessionId` só na Livre, geração e sem navegação/encerramento. */
+  function escopoContinuaVigente(escopo) {
+    if (!escopo || sessaoMudou()) return false;
+    const atual = escopoBrutoAtual();
+    if (escopo.courseId !== atual.courseId || escopo.conversationId !== atual.conversationId) return false;
+    if (Number(escopo.generation) !== Number(atual.generation)) return false;
+    if (atual.courseId === 'mesa-free' && escopo.freeSessionId !== atual.freeSessionId) return false;
+    return true;
   }
 
-  /* O `requireScope` fiel (`desk/activity-host.cjs:49-52`): `scopeRef` tem
-     de ser string e igual ao escopo atual, e a sessão não pode estar mudando.
-     Recusa com `err.activity.sessionChangedReopen` nos dois idiomas. */
+  /** `current()` fiel (`desk/activity-host.cjs:40-47`): escopo novo gera um
+      `scopeRef` novo; navegação/encerramento recusa com `err.session.changed`. */
+  function escopoCorrenteAtividade() {
+    const proximo = escopoBrutoAtual();
+    if (!escopoEstabelecido || !escopoContinuaVigente(escopoEstabelecido)) {
+      escopoEstabelecido = proximo;
+      scopeRefEstabelecido = uuid();
+    }
+    if (!escopoContinuaVigente(escopoEstabelecido)) {
+      throw new Error(textoAtividade('sessionChanged'));
+    }
+    return {...escopoEstabelecido, scopeRef: scopeRefEstabelecido};
+  }
+
+  /** Captura do escopo para a ponte/medição: devolve o `scopeRef` do escopo
+      vigente (o mesmo `current()`/`invalidate()` do host fiel); não lança em
+      navegação — o `guard()` do publish/requireScope é quem revalida. */
+  async function escopoAtividade() {
+    const proximo = escopoBrutoAtual();
+    const mesmo = escopoEstabelecido
+      && escopoEstabelecido.courseId === proximo.courseId
+      && escopoEstabelecido.conversationId === proximo.conversationId
+      && Number(escopoEstabelecido.generation) === Number(proximo.generation)
+      && (proximo.courseId === 'mesa-free'
+        ? escopoEstabelecido.freeSessionId === proximo.freeSessionId
+        : true);
+    if (!mesmo) {
+      escopoEstabelecido = proximo;
+      scopeRefEstabelecido = uuid();
+    }
+    return {...escopoEstabelecido, scopeRef: scopeRefEstabelecido};
+  }
+
+  /** `scopeIsCurrent` do host fiel (`activity-host.cjs:42,50,107,111`),
+      indexado pelo `scopeRef` capturado: só vale o escopo estabelecido e ainda
+      vigente; um `scopeRef` antigo nunca revalida depois de `invalidate()` ou
+      de troca de matéria/conversa/geração. */
+  function escopoVigentePara(scopeRef) {
+    if (!escopoEstabelecido || !scopeRefEstabelecido || scopeRef !== scopeRefEstabelecido) return null;
+    if (!escopoContinuaVigente(escopoEstabelecido)) return null;
+    return {...escopoEstabelecido, scopeRef: scopeRefEstabelecido};
+  }
+
+  /** `requireScope` fiel (`desk/activity-host.cjs:49-52`): `scopeRef` tem de
+      ser string e igual ao escopo estabelecido, e a sessão não pode estar
+      mudando. Recusa com `err.activity.sessionChangedReopen` nos dois idiomas. */
   async function requireScopeAtividade(consulta) {
     if (!consulta || typeof consulta.scopeRef !== 'string') {
       throw new Error(textoAtividade('sessionChangedReopen'));
     }
-    const escopo = await escopoAtividade();
-    if (sessaoMudou() || consulta.scopeRef !== escopo.scopeRef) {
+    if (!escopoEstabelecido || consulta.scopeRef !== scopeRefEstabelecido || !escopoContinuaVigente(escopoEstabelecido)) {
       throw new Error(textoAtividade('sessionChangedReopen'));
     }
-    return escopo;
+    return {...escopoEstabelecido, scopeRef: scopeRefEstabelecido};
   }
 
   async function activityScope() {
-    /* `activeScope` fiel (`activity-host.cjs:47-48` via `current()`): com a
-       navegação em voo o `activityScopeIsCurrent` é falso e o canal recusa
-       com `err.session.changed`. */
-    const escopo = await escopoAtividade();
-    if (sessaoMudou()) throw new Error('A sessão mudou.');
-    return escopo;
+    /* `activeScope` fiel (`activity-host.cjs:47-48,168` via `current()`). */
+    return escopoCorrenteAtividade();
+  }
+
+  function invalidarEscopoAtividade() {
+    /* `invalidate()` fiel (`desk/activity-host.cjs:53,215`). */
+    escopoEstabelecido = null;
+    scopeRefEstabelecido = '';
   }
 
   function itemLeve(item) {
@@ -1006,10 +1061,9 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   async function activityList() {
-    const escopo = await escopoAtividade();
-    /* `list` fiel (`activity-host.cjs:174`): o `current()` recusa com
-       `err.session.changed` quando a navegação está em voo. */
-    if (sessaoMudou()) throw new Error('A sessão mudou.');
+    /* `list` fiel (`activity-host.cjs:174` via `current()`): estabelece/renova
+       o escopo e recusa com `err.session.changed` durante navegação/encerramento. */
+    const escopo = escopoCorrenteAtividade();
     const itens = await itensDaConversaAtividade(escopo.conversationId);
     return {items: itens.map((item) => ({...itemLeve(item), scopeRef: escopo.scopeRef}))};
   }
@@ -1792,6 +1846,7 @@ function criarMetodosCartaoAtividades(deps) {
        checagem de vigência do canal `activity-scope` — porque a ponte do
        tutor captura antes de medir e o `guard()` do publish revalida. */
     capturarEscopoAtividade: escopoAtividade,
+    invalidarEscopoAtividade,
     /* O `publish` da ponte (`activityBridge.publish` fiel): sem o
        `requireScope` do canal do renderer; a entrada passa pelo
        `assertActivityArgsFit` fiel (`previewConflict`). */

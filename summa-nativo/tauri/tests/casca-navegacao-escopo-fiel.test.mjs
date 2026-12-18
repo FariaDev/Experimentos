@@ -239,13 +239,26 @@ test('atividade durante navegação: escopo fiel (activityScopeIsCurrent, boot-h
     trava.liberar();
     await comPrazo(navegando, 1500, 'fim da navegação');
   }
-  const publicado = await comPrazo(
+  /* Depois da navegação, o save-config fiel chama stopBridge (invalidate no
+     activityHost e geração nova; `desk/src/boot-ipc-host.mts:153`,
+     `desk/tutor-bridge-host.cjs:109-110`), e o próprio current() já renova o
+     scopeRef quando recusa durante a navegação (`desk/activity-host.cjs:40-46`):
+     o scopeRef antigo não volta a valer; um escopo novo publica. */
+  await rejeitaCom(
     casca.desk.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: previa.previaId}),
+    REABRIR, 'scopeRef anterior não volta a valer depois da navegação/config',
+  );
+  const escopoDepois = await comPrazo(casca.desk.activityScope(), 1000, 'activityScope depois');
+  assert.notEqual(escopoDepois.scopeRef, escopo.scopeRef,
+    'scopeRef novo a cada escopo/invalidate (desk/activity-host.cjs:40-46,53; boot-ipc-host.mts:153; tutor-bridge-host.cjs:109-110)');
+  const publicado = await comPrazo(
+    casca.desk.activityPublishPreview({scopeRef: escopoDepois.scopeRef, previaId: previa.previaId}),
     1000, 'publicação depois da navegação',
   );
   assert.ok(publicado && typeof publicado.id === 'string' && publicado.id, 'fora da navegação publica');
   const lista = await comPrazo(casca.desk.activityList(), 1000, 'activityList depois');
   assert.equal(lista.items.length, 1);
+  assert.equal(lista.items[0].scopeRef, escopoDepois.scopeRef);
 });
 
 test('atividade da ponte: espera a mutação Livre e recusa a navegação com err.busy.operation (activityMutate, desk-guards-host.cjs:42-44)', async () => {
