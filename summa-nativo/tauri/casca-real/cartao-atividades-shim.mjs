@@ -106,6 +106,85 @@ const invalidoRascunho = (campo, valor, esperado) => new Error(
   `${campo} inválido: recebido ${descreverRecebido(valor)}; esperado ${esperado}`,
 );
 
+/* Textos dos catálogos fiéis (`desk/src/locales/{pt-BR,en}.json:638-667`):
+   `err.activity.*` usados pelo cartão, pela loja e pelos canais do host. */
+const TEXTOS_ATIVIDADE = {
+  'pt-BR': {
+    naoPublicada: 'A sessão mudou; a atividade não foi publicada.',
+    pieceRecording: 'A peça retornou {received}; esperadas duas gravações idênticas de 1 a 400 passos.',
+    publishConsoleErrors: 'O quadro tem {count} erro(s) no console e não foi publicado: {first} Corrija o html/js e rode a prévia de novo.',
+    callerMissing: 'A chamada do tutor veio sem identidade: recebido {received}; esperado toolCallId não vazio.',
+    sessionChangedPublishing: 'A sessão mudou durante a publicação.',
+    sessionChangedNotSaved: 'A sessão mudou; o estado não foi salvo.',
+    sessionChangedReopen: 'A sessão mudou; reabra a atividade.',
+    documentInvalid: 'O documento da atividade {id} (versão {version}) não pôde ser aberto.',
+    reviewMissing: 'atividade de revisão não encontrada nesta sessão.',
+    limitReview: 'a sessão já tem {max} itens; não é possível publicar a revisão.',
+    limitActivities: 'a sessão já tem {max} atividades; não é possível publicar mais nesta sessão.',
+    missing: 'atividade ou versão não encontrada.',
+    stale: 'versão da atividade mudou; reabra antes de salvar.',
+    corruptFile: 'Arquivo de atividade ilegível: {name}.',
+    corruptIndex: 'O índice de atividades não confere com esta sessão.',
+    corruptState: 'O estado das atividades está ilegível.',
+    docMissing: 'O documento da atividade {id} (versão {version}) não foi encontrado.',
+    docMismatch: 'O documento da atividade {id} (versão {version}) não confere com o índice.',
+    previewConflict: 'Mande previaId sozinho ou html/css/js completos, não os dois: a prévia já carrega o conteúdo. Nada foi publicado.',
+    previewIdInvalid: 'Prévia: previaId recebeu {received}; esperado um id de prévia desta conversa (prv-…).',
+    previewMissing: 'A prévia {received} não existe mais ou é de outra conversa; envie html/css/js completos ou rode a prévia de novo.',
+    field: 'Atividade: {field} recebeu {received}; esperado {expected}.',
+    specEmpty: 'A atividade precisa de html ou js: os dois vieram vazios.',
+    specTooBig: 'A atividade tem {bytes} bytes e passa do teto de {max}.',
+    stateTooBig: 'O estado da atividade tem {bytes} bytes e passa do teto de {max}.',
+    partTooBig: '{field} do estado tem {bytes} bytes e passa do teto de {max}.',
+    badRevision: 'Atividade de revisão inválida: recebido {received}; esperado o id de uma atividade desta sessão.',
+  },
+  en: {
+    naoPublicada: 'The session changed; the activity was not published.',
+    pieceRecording: 'The piece returned {received}; expected two identical recordings with 1 to 400 steps.',
+    publishConsoleErrors: 'The board has {count} console error(s) and was not published: {first} Fix the html/js and run the preview again.',
+    callerMissing: 'The tutor call has no identity: received {received}; expected a non-empty toolCallId.',
+    sessionChangedPublishing: 'The session changed while publishing.',
+    sessionChangedNotSaved: 'The session changed; the state was not saved.',
+    sessionChangedReopen: 'The session changed; reopen the activity.',
+    documentInvalid: 'The document for activity {id} (version {version}) could not be opened.',
+    reviewMissing: 'review activity not found in this session.',
+    limitReview: 'the session already has {max} items; the review cannot be published.',
+    limitActivities: 'the session already has {max} activities; no more can be published in this session.',
+    missing: 'activity or version not found.',
+    stale: 'the activity version changed; reopen it before saving.',
+    corruptFile: 'Unreadable activity file: {name}.',
+    corruptIndex: 'The activity index does not match this session.',
+    corruptState: 'The activity state is unreadable.',
+    docMissing: 'The document for activity {id} (version {version}) was not found.',
+    docMismatch: 'The document for activity {id} (version {version}) does not match the index.',
+    previewConflict: 'Send previaId alone or the full html/css/js, not both: the preview already carries the content. Nothing was published.',
+    previewIdInvalid: 'Preview: previaId received {received}; expected a preview id from this conversation (prv-…).',
+    previewMissing: 'Preview {received} no longer exists or belongs to another conversation; send the full html/css/js or run the preview again.',
+    field: 'Activity: {field} received {received}; expected {expected}.',
+    specEmpty: 'The activity needs html or js: both came empty.',
+    specTooBig: 'The activity has {bytes} bytes, over the cap of {max}.',
+    stateTooBig: 'The activity state has {bytes} bytes, over the cap of {max}.',
+    partTooBig: 'State {field} has {bytes} bytes, over the cap of {max}.',
+    badRevision: 'Invalid revision activity: received {received}; expected the id of an activity in this session.',
+  },
+};
+const textoAtividadeEm = (idioma, chave, variaveis = {}) => {
+  const tabela = TEXTOS_ATIVIDADE[idioma === 'en' ? 'en' : 'pt-BR'];
+  return tabela[chave].replace(/\{(\w+)\}/g, (_marca, nome) => String(variaveis[nome] ?? `{${nome}}`));
+};
+
+/* `ActivityStoreError` fiel (`desk/activity-store.cjs:59-66`): name, code,
+   details (null quando ausente). */
+function erroLojaAtividade(codigo, mensagem, detalhes) {
+  const erro = new Error(mensagem);
+  erro.name = 'ActivityStoreError';
+  // @ts-ignore campo de erro do store fiel
+  erro.code = codigo;
+  // @ts-ignore campo de erro do store fiel
+  erro.details = detalhes || null;
+  return erro;
+}
+
 /**
  * @param {{ttlMs?: number, max?: number, now?: () => number}} [opcoes]
  * @returns {{remember: (scope: {conversationId?: string} | undefined, spec: object) => string,
@@ -207,38 +286,45 @@ function criarRascunhosPreviaAtividade({
   };
 }
 
-function textoSpec(valor, campo, max, {allowEmpty = false, trim = true} = {}) {
-  if (typeof valor !== 'string' || (!allowEmpty && valor.trim() === '') || valor.length > max) {
-    throw invalido(campo, typeof valor === 'string' ? `${valor.length} caracteres` : valor, `texto de 1 a ${max} caracteres`);
+function textoSpec(valor, campo, max, {allowEmpty = false, trim = true, idioma = 'pt-BR'} = {}) {
+  const esperado = `string(${allowEmpty ? 0 : 1}..${max})`;
+  if (typeof valor !== 'string' || valor.length > max || (!allowEmpty && valor.trim() === '')) {
+    throw erroLojaAtividade('BAD_SPEC', textoAtividadeEm(idioma, 'field', {
+      field: campo, received: descreverRecebido(valor), expected: esperado,
+    }));
   }
   return allowEmpty || !trim ? valor : valor.trim();
 }
 
-/** Porta de `normalizeSpec` (activity-store.cjs), com o campo `peca` do
-    quadro (`normalizarPeca` de peca-shim.mjs, B.11 fatia 12 nº 7). */
-function normalizarSpecAtividade(bruto) {
-  if (!ehObjetoCartao(bruto)) throw invalido('spec', bruto, 'object');
+/** Porta de `normalizeSpec` (`desk/activity-store.cjs:116-140`), com o campo
+    `peca` do quadro (`normalizarPeca` de peca-shim.mjs, B.11 fatia 12 nº 7). */
+function normalizarSpecAtividade(bruto, idioma = 'pt-BR') {
+  if (!ehObjetoCartao(bruto)) {
+    throw erroLojaAtividade('BAD_SPEC', textoAtividadeEm(idioma, 'field', {
+      field: 'spec', received: descreverRecebido(bruto), expected: 'object',
+    }));
+  }
   const spec = {
-    title: textoSpec(bruto.title, 'title', MAX_TITULO_SPEC),
-    objective: textoSpec(bruto.objective, 'objective', MAX_OBJETIVO_SPEC),
+    title: textoSpec(bruto.title, 'title', MAX_TITULO_SPEC, {idioma}),
+    objective: textoSpec(bruto.objective, 'objective', MAX_OBJETIVO_SPEC, {idioma}),
     /* `normalizeSpec` 1.5.3: só title e objective levam `.trim()`; o texto alternativo vai cru. */
-    alternativeMarkdown: textoSpec(bruto.alternativeMarkdown, 'alternativeMarkdown', MAX_ALTERNATIVA_SPEC, {trim: false}),
-    html: textoSpec(bruto.html === undefined ? '' : bruto.html, 'html', MAX_HTML_SPEC, {allowEmpty: true}),
-    css: textoSpec(bruto.css === undefined ? '' : bruto.css, 'css', MAX_CSS_SPEC, {allowEmpty: true}),
-    js: textoSpec(bruto.js === undefined ? '' : bruto.js, 'js', MAX_JS_SPEC, {allowEmpty: true}),
+    alternativeMarkdown: textoSpec(bruto.alternativeMarkdown, 'alternativeMarkdown', MAX_ALTERNATIVA_SPEC, {trim: false, idioma}),
+    html: textoSpec(bruto.html === undefined ? '' : bruto.html, 'html', MAX_HTML_SPEC, {allowEmpty: true, idioma}),
+    css: textoSpec(bruto.css === undefined ? '' : bruto.css, 'css', MAX_CSS_SPEC, {allowEmpty: true, idioma}),
+    js: textoSpec(bruto.js === undefined ? '' : bruto.js, 'js', MAX_JS_SPEC, {allowEmpty: true, idioma}),
     katex: bruto.katex === true,
-    ...(bruto.peca === undefined ? {} : {peca: normalizarPeca(bruto.peca)}),
+    ...(bruto.peca === undefined ? {} : {peca: normalizarPeca(bruto.peca, idioma)}),
     ...(bruto.kind === 'visualizacao' ? {kind: 'visualizacao'} : {}),
     ...(bruto.charts === true ? {charts: true} : {}),
   };
   if (!spec.peca && spec.html.trim() === '' && spec.js.trim() === '') {
-    throw new Error('A atividade precisa de html ou js: os dois vieram vazios.');
+    throw erroLojaAtividade('BAD_SPEC', textoAtividadeEm(idioma, 'specEmpty'));
   }
   const bytes = bytesUtf8(spec.title) + bytesUtf8(spec.objective) + bytesUtf8(spec.alternativeMarkdown)
     + bytesUtf8(spec.html) + bytesUtf8(spec.css) + bytesUtf8(spec.js)
     + (spec.peca ? bytesUtf8(JSON.stringify(spec.peca)) : 0);
   if (bytes > MAX_SPEC_BYTES) {
-    throw new Error(`A atividade tem ${bytes} bytes e passa do teto de ${MAX_SPEC_BYTES}.`);
+    throw erroLojaAtividade('TOO_BIG', textoAtividadeEm(idioma, 'specTooBig', {bytes, max: MAX_SPEC_BYTES}));
   }
   return spec;
 }
@@ -339,64 +425,8 @@ function criarMetodosCartaoAtividades(deps) {
   const mutacaoAtivaPorta = typeof deps.mutacaoAtiva === 'function' ? deps.mutacaoAtiva : () => false;
   const esperarMutacaoPorta = typeof deps.esperarMutacao === 'function' ? deps.esperarMutacao : null;
   const comMutacaoPorta = typeof deps.comMutacao === 'function' ? deps.comMutacao : null;
-  /* Textos dos catálogos fiéis (`desk/src/locales/{pt-BR,en}.json`):
-     `err.activity.sessionChangedNotPublished`, `err.activity.pieceRecording`,
-     `err.activity.publishConsoleErrors`, `err.activity.callerMissing`,
-     `err.activity.sessionChangedPublishing`, `err.activity.documentInvalid`,
-     `err.activity.reviewMissing`, `err.activity.limitReview`,
-     `err.activity.field` e `err.bridge.badRevision`. */
-  const TEXTOS_ATIVIDADE = {
-    'pt-BR': {
-      naoPublicada: 'A sessão mudou; a atividade não foi publicada.',
-      pieceRecording: 'A peça retornou {received}; esperadas duas gravações idênticas de 1 a 400 passos.',
-      publishConsoleErrors: 'O quadro tem {count} erro(s) no console e não foi publicado: {first} Corrija o html/js e rode a prévia de novo.',
-      callerMissing: 'A chamada do tutor veio sem identidade: recebido {received}; esperado toolCallId não vazio.',
-      sessionChangedPublishing: 'A sessão mudou durante a publicação.',
-      documentInvalid: 'O documento da atividade {id} (versão {version}) não pôde ser aberto.',
-      reviewMissing: 'atividade de revisão não encontrada nesta sessão.',
-      limitReview: 'a sessão já tem {max} itens; não é possível publicar a revisão.',
-      limitActivities: 'a sessão já tem {max} atividades; não é possível publicar mais nesta sessão.',
-      missing: 'atividade ou versão não encontrada.',
-      stale: 'versão da atividade mudou; reabra antes de salvar.',
-      corruptFile: 'Arquivo de atividade ilegível: {name}.',
-      corruptIndex: 'O índice de atividades não confere com esta sessão.',
-      corruptState: 'O estado das atividades está ilegível.',
-      docMissing: 'O documento da atividade {id} (versão {version}) não foi encontrado.',
-      docMismatch: 'O documento da atividade {id} (versão {version}) não confere com o índice.',
-      previewConflict: 'Mande previaId sozinho ou html/css/js completos, não os dois: a prévia já carrega o conteúdo. Nada foi publicado.',
-      previewIdInvalid: 'Prévia: previaId recebeu {received}; esperado um id de prévia desta conversa (prv-…).',
-      previewMissing: 'A prévia {received} não existe mais ou é de outra conversa; envie html/css/js completos ou rode a prévia de novo.',
-      field: 'Atividade: {field} recebeu {received}; esperado {expected}.',
-      badRevision: 'Atividade de revisão inválida: recebido {received}; esperado o id de uma atividade desta sessão.',
-    },
-    en: {
-      naoPublicada: 'The session changed; the activity was not published.',
-      pieceRecording: 'The piece returned {received}; expected two identical recordings with 1 to 400 steps.',
-      publishConsoleErrors: 'The board has {count} console error(s) and was not published: {first} Fix the html/js and run the preview again.',
-      callerMissing: 'The tutor call has no identity: received {received}; expected a non-empty toolCallId.',
-      sessionChangedPublishing: 'The session changed while publishing.',
-      documentInvalid: 'The document for activity {id} (version {version}) could not be opened.',
-      reviewMissing: 'review activity not found in this session.',
-      limitReview: 'the session already has {max} items; the review cannot be published.',
-      limitActivities: 'the session already has {max} activities; no more can be published in this session.',
-      missing: 'activity or version not found.',
-      stale: 'the activity version changed; reopen it before saving.',
-      corruptFile: 'Unreadable activity file: {name}.',
-      corruptIndex: 'The activity index does not match this session.',
-      corruptState: 'The activity state is unreadable.',
-      docMissing: 'The document for activity {id} (version {version}) was not found.',
-      docMismatch: 'The document for activity {id} (version {version}) does not match the index.',
-      previewConflict: 'Send previaId alone or the full html/css/js, not both: the preview already carries the content. Nothing was published.',
-      previewIdInvalid: 'Preview: previaId received {received}; expected a preview id from this conversation (prv-…).',
-      previewMissing: 'Preview {received} no longer exists or belongs to another conversation; send the full html/css/js or run the preview again.',
-      field: 'Activity: {field} received {received}; expected {expected}.',
-      badRevision: 'Invalid revision activity: received {received}; expected the id of an activity in this session.',
-    },
-  };
-  const textoAtividade = (chave, variaveis = {}) => {
-    const tabela = TEXTOS_ATIVIDADE[deps.idiomaAtividade?.() === 'en' ? 'en' : 'pt-BR'];
-    return tabela[chave].replace(/\{(\w+)\}/g, (_marca, nome) => String(variaveis[nome] ?? `{${nome}}`));
-  };
+  const idiomaAtividade = () => (deps.idiomaAtividade?.() === 'en' ? 'en' : 'pt-BR');
+  const textoAtividade = (chave, variaveis = {}) => textoAtividadeEm(idiomaAtividade(), chave, variaveis);
   const textoNaoPublicada = () => textoAtividade('naoPublicada');
   /**
    * O `activityMutate` fiel (`desk-guards-host.cjs:42-44`): `while(freeMutation)`
@@ -496,7 +526,7 @@ function criarMetodosCartaoAtividades(deps) {
   function registrarPreviaMedida(escopo, previaId, spec) {
     if (typeof previaId !== 'string' || !PATTERN_PREVIA_ATIVIDADE.test(previaId)) return false;
     try {
-      rascunhosPrevia.registrar(escopo, previaId, normalizarSpecAtividade(spec));
+      rascunhosPrevia.registrar(escopo, previaId, normalizarSpecAtividade(spec, idiomaAtividade()));
       return true;
     } catch {
       return false;
@@ -509,15 +539,6 @@ function criarMetodosCartaoAtividades(deps) {
     return typeof valor === 'string' ? valor : '';
   };
 
-  function erroLojaAtividade(codigo, mensagem, detalhes) {
-    const erro = new Error(mensagem);
-    erro.name = 'ActivityStoreError';
-    // @ts-ignore campo de erro do store fiel
-    erro.code = codigo;
-    // @ts-ignore campo de erro do store fiel
-    erro.details = detalhes || null;
-    return erro;
-  }
   function erroCampoAtividade(campo, valor, esperado) {
     return erroLojaAtividade('BAD_INPUT', textoAtividade('field', {
       field: campo, received: descreverRecebido(valor), expected: esperado,
@@ -707,7 +728,7 @@ function criarMetodosCartaoAtividades(deps) {
         field: 'spec', received: descreverRecebido(doc.spec), expected: 'object',
       }));
     }
-    return {item, spec: normalizarSpecAtividade(doc.spec)};
+    return {item, spec: normalizarSpecAtividade(doc.spec, idiomaAtividade())};
   }
   function estadoDeItemArquivo(arquivo, item) {
     const entrada = arquivo.items[chaveEstadoAtividade(item)];
@@ -732,7 +753,7 @@ function criarMetodosCartaoAtividades(deps) {
       conversationId, generation = 0, toolCallId = '', callRef = '', spec: specBruta,
       activityId = '', heights, createdAt = agora(), recordPiece, commitPiece = (write) => write(),
     } = opcoes;
-    const clean = normalizarSpecAtividade(specBruta);
+    const clean = normalizarSpecAtividade(specBruta, idiomaAtividade());
     const measured = normalizarAlturas(heights);
     const hash = hashCanonicoAtividade(clean);
     const bytes = bytesUtf8(JSON.stringify(clean));
@@ -783,7 +804,7 @@ function criarMetodosCartaoAtividades(deps) {
             const entradas = carregado.values.entradas;
             if (recordPiece && JSON.stringify(entradas) !== recorded) return {recordInputs: entradas};
             atual.items[chaveEstadoAtividade(item)] = {
-              state: validarEstadoAtividade(carregado),
+              state: validarEstadoAtividade(carregado, idiomaAtividade()),
               updatedAt: previa.updatedAt,
             };
             await gravarStateAtividade(pasta, atual);
@@ -853,7 +874,7 @@ function criarMetodosCartaoAtividades(deps) {
       if (item.conversationId !== conversationId) continue;
       /** @type {any} */
       let spec;
-      try { spec = normalizarSpecAtividade(item.spec); } catch { continue; }
+      try { spec = normalizarSpecAtividade(item.spec, idiomaAtividade()); } catch { continue; }
       saida.push({
         id: item.id,
         version: Number.isInteger(item.version) && item.version >= 1 ? item.version : 1,
@@ -952,6 +973,20 @@ function criarMetodosCartaoAtividades(deps) {
     return scopeRef === escopo.scopeRef ? escopo : null;
   }
 
+  /* O `requireScope` fiel (`desk/activity-host.cjs:49-52`): `scopeRef` tem
+     de ser string e igual ao escopo atual, e a sessão não pode estar mudando.
+     Recusa com `err.activity.sessionChangedReopen` nos dois idiomas. */
+  async function requireScopeAtividade(consulta) {
+    if (!consulta || typeof consulta.scopeRef !== 'string') {
+      throw new Error(textoAtividade('sessionChangedReopen'));
+    }
+    const escopo = await escopoAtividade();
+    if (sessaoMudou() || consulta.scopeRef !== escopo.scopeRef) {
+      throw new Error(textoAtividade('sessionChangedReopen'));
+    }
+    return escopo;
+  }
+
   async function activityScope() {
     /* `activeScope` fiel (`activity-host.cjs:47-48` via `current()`): com a
        navegação em voo o `activityScopeIsCurrent` é falso e o canal recusa
@@ -980,10 +1015,9 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   async function activityRead(consulta = {}) {
-    /* `requireScope` fiel (`activity-host.cjs:50`): navegação em voo invalida
-       o escopo antes de qualquer leitura. */
-    if (sessaoMudou()) throw new Error('A sessão mudou; reabra a atividade.');
-    const escopo = await escopoAtividade();
+    /* `requireScope` fiel (`activity-host.cjs:49-52,170`): confere o
+       `scopeRef` recebido antes de qualquer leitura. */
+    const escopo = await requireScopeAtividade(consulta);
     const resultado = await lerAtividadeComLegado(escopo.conversationId, consulta.id, consulta.version);
     const lembrar = typeof deps.lembrarDocumento === 'function' ? deps.lembrarDocumento : lembrarDocumentoAtividade;
     if (!resultado.spec || !lembrar(resultado.item, resultado.spec)) {
@@ -997,36 +1031,53 @@ function criarMetodosCartaoAtividades(deps) {
 
   /* Validação do estado (tetos fiéis, `activity-store.cjs:208-236`):
      o envelope é o JSON inteiro do estado; devolve cópia JSON preservando as chaves. */
-  function validarEstadoAtividade(estadoBruto) {
+  function validarEstadoAtividade(estadoBruto, idioma = 'pt-BR') {
     const estado = ehObjetoCartao(estadoBruto) ? estadoBruto : null;
-    if (!estado) throw invalido('state', estadoBruto, 'objeto {values, attempt}');
+    if (!estado) {
+      throw erroLojaAtividade('BAD_INPUT', textoAtividadeEm(idioma, 'field', {
+        field: 'state', received: descreverRecebido(estadoBruto), expected: 'object',
+      }));
+    }
     let texto;
-    try { texto = JSON.stringify(estado); } catch { throw invalido('state', estadoBruto, 'objeto JSON'); }
-    if (typeof texto !== 'string') throw invalido('state', estadoBruto, 'objeto JSON');
+    try { texto = JSON.stringify(estado); } catch {
+      throw erroLojaAtividade('BAD_INPUT', textoAtividadeEm(idioma, 'field', {
+        field: 'state', received: descreverRecebido(estadoBruto), expected: 'JSON object',
+      }));
+    }
+    if (typeof texto !== 'string') {
+      throw erroLojaAtividade('BAD_INPUT', textoAtividadeEm(idioma, 'field', {
+        field: 'state', received: descreverRecebido(estadoBruto), expected: 'JSON object',
+      }));
+    }
     const bytesEnvelope = bytesUtf8(texto);
     if (bytesEnvelope > MAX_ENVELOPE_ESTADO) {
-      throw new Error(`O estado da atividade tem ${bytesEnvelope} bytes e passa do teto de ${MAX_ENVELOPE_ESTADO}.`);
+      throw erroLojaAtividade('TOO_BIG', textoAtividadeEm(idioma, 'stateTooBig', {
+        bytes: bytesEnvelope, max: MAX_ENVELOPE_ESTADO,
+      }));
     }
     if (estado.values !== undefined && estado.values !== null) {
       let valores;
       try { valores = JSON.stringify(estado.values); } catch { valores = undefined; }
       if (typeof valores !== 'string' || bytesUtf8(valores) > MAX_VALORES_ESTADO) {
-        throw new Error(`values do estado tem ${typeof valores === 'string' ? bytesUtf8(valores) : '?'} bytes e passa do teto de ${MAX_VALORES_ESTADO}.`);
+        throw erroLojaAtividade('TOO_BIG', textoAtividadeEm(idioma, 'partTooBig', {
+          field: 'values', bytes: typeof valores === 'string' ? bytesUtf8(valores) : '?', max: MAX_VALORES_ESTADO,
+        }));
       }
     }
     if (estado.attempt !== undefined && estado.attempt !== null) {
       let tentativa;
       try { tentativa = JSON.stringify(estado.attempt); } catch { tentativa = undefined; }
       if (typeof tentativa !== 'string' || bytesUtf8(tentativa) > MAX_TENTATIVA_ESTADO) {
-        throw new Error(`attempt do estado tem ${typeof tentativa === 'string' ? bytesUtf8(tentativa) : '?'} bytes e passa do teto de ${MAX_TENTATIVA_ESTADO}.`);
+        throw erroLojaAtividade('TOO_BIG', textoAtividadeEm(idioma, 'partTooBig', {
+          field: 'attempt', bytes: typeof tentativa === 'string' ? bytesUtf8(tentativa) : '?', max: MAX_TENTATIVA_ESTADO,
+        }));
       }
     }
     return JSON.parse(texto);
   }
 
   async function activityStateGet(consulta = {}) {
-    if (sessaoMudou()) throw new Error('A sessão mudou; reabra a atividade.');
-    const escopo = await escopoAtividade();
+    const escopo = await requireScopeAtividade(consulta);
     try {
       const {pasta, item} = await itemComIndiceAtividade(escopo.conversationId, consulta.id, consulta.version);
       if (typeof consulta.hash !== 'string' || consulta.hash !== item.hash) {
@@ -1053,14 +1104,15 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   async function activityStateSave(consulta = {}) {
-    if (sessaoMudou()) throw new Error('A sessão mudou; reabra a atividade.');
+    await requireScopeAtividade(consulta);
     return mutacaoDeAtividade('activity-state', async () => {
-      /* `stateSave` fiel (`activity-host.cjs:168-173`): o escopo é revalidado
-         dentro da exclusão, depois da espera — a navegação que começou no
-         meio recusa com `err.activity.sessionChangedNotSaved`. */
-      if (sessaoMudou()) throw new Error('A sessão mudou; o estado não foi salvo.');
-      const escopo = await escopoAtividade();
-      const limpo = validarEstadoAtividade(consulta.state);
+      /* `stateSave` fiel (`activity-host.cjs:176-181`): `requireScope` roda
+         antes da mutação; dentro da exclusão, depois da espera, o escopo
+         capturado é revalidado e a sessão que mudou recusa com
+         `err.activity.sessionChangedNotSaved`. */
+      const escopo = await escopoVigentePara(consulta.scopeRef);
+      if (!escopo) throw new Error(textoAtividade('sessionChangedNotSaved'));
+      const limpo = validarEstadoAtividade(consulta.state, idiomaAtividade());
       const identidade = identidadePortatilAtividade(escopo.conversationId);
       return comTravaLojaAtividade(identidade.key, async () => {
         const {pasta, item} = await itemComIndiceAtividade(escopo.conversationId, consulta.id, consulta.version);
@@ -1144,7 +1196,7 @@ function criarMetodosCartaoAtividades(deps) {
     if (!Number.isInteger(version) || version < 1) return null;
     let normalizada;
     try {
-      normalizada = normalizarSpecAtividade(spec);
+      normalizada = normalizarSpecAtividade(spec, idiomaAtividade());
     } catch {
       return null;
     }
@@ -1208,7 +1260,7 @@ function criarMetodosCartaoAtividades(deps) {
       }
       brutoSpec = {...brutoSpec, ...conteudo};
     }
-    const spec = normalizarSpecAtividade(brutoSpec);
+    const spec = normalizarSpecAtividade(brutoSpec, idiomaAtividade());
     const activityIdBruto = brutoSpec?.activityId;
     let activityId = '';
     if (activityIdBruto !== undefined && activityIdBruto !== null && activityIdBruto !== '') {
@@ -1298,13 +1350,9 @@ function criarMetodosCartaoAtividades(deps) {
    * @param {Record<string, any>} entrada {scopeRef, previaId}
    */
   async function activityPublishPreview(entrada = {}) {
-    if (sessaoMudou()) throw new Error('A sessão mudou; reabra a atividade.');
     /* `requireScope` fiel (`desk/activity-host.cjs:49-52,141`): confere o
        `scopeRef` antes de validar/resolver o rascunho. */
-    const escopo = await escopoAtividade();
-    if (entrada.scopeRef !== escopo.scopeRef) {
-      throw new Error('A sessão mudou; reabra a atividade.');
-    }
+    const escopo = await requireScopeAtividade(entrada);
     const previaBruta = entrada.previaId !== undefined && entrada.previaId !== null && entrada.previaId !== ''
       ? entrada.previaId : '';
     const previaId = validarPreviaIdAtividade(previaBruta);
@@ -1344,7 +1392,7 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   async function gravarEstadoItem(item, estadoBruto, updatedAt) {
-    const limpo = validarEstadoAtividade(estadoBruto);
+    const limpo = validarEstadoAtividade(estadoBruto, idiomaAtividade());
     const conversationId = typeof item?.conversationId === 'string' ? item.conversationId : '';
     const {pasta, item: atual} = await itemComIndiceAtividade(conversationId, item.id, item.version);
     if (atual.hash !== item.hash) throw erroLojaAtividade('STALE', textoAtividade('stale'));
@@ -1366,7 +1414,7 @@ function criarMetodosCartaoAtividades(deps) {
    * `onActivity`, como o `store.publish` direto.
    */
   async function publicarCopiaAtividade({conversationId, toolCallId, activityId, spec: brutoSpec, heights}) {
-    const spec = normalizarSpecAtividade(brutoSpec);
+    const spec = normalizarSpecAtividade(brutoSpec, idiomaAtividade());
     const recordPiece = spec.peca && typeof deps.checkPiece === 'function'
       ? (/** @type {Record<string, string>} */ entradas) => Promise.resolve().then(() => deps.checkPiece(spec, entradas)).catch(() => 1)
       : undefined;

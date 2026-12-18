@@ -25,37 +25,57 @@ import {descreverRecebido} from './figura-shim.mjs';
 const MAX_TITULO_PECA = 160;
 const MAX_ROTEIRO_PECA = 32768;
 
-/* Textos dos catálogos fiéis (`desk/src/locales/{pt-BR,en}.json`):
-   `err.activity.pieceRecording` e `err.activity.pieceBlocked`. */
+/* Textos dos catálogos fiéis (`desk/src/locales/{pt-BR,en}.json:646,655-656`):
+   `err.activity.field`, `err.activity.pieceRecording` e `err.activity.pieceBlocked`. */
 const TEXTOS_ERRO_PECA = {
   'pt-BR': {
+    field: 'Atividade: {field} recebeu {received}; esperado {expected}.',
     pieceRecording: 'A peça retornou {received}; esperadas duas gravações idênticas de 1 a 400 passos.',
     pieceBlocked: 'A peça não foi publicada por aviso bloqueante: {reasons}',
   },
   en: {
+    field: 'Activity: {field} received {received}; expected {expected}.',
     pieceRecording: 'The piece returned {received}; expected two identical recordings with 1 to 400 steps.',
     pieceBlocked: 'The piece was not published due to a blocking warning: {reasons}',
   },
 };
 
-/** @param {string} idioma @param {'pieceRecording'|'pieceBlocked'} chave @param {Record<string, unknown>} [variaveis] @returns {string} */
+/** @param {string} idioma @param {'field'|'pieceRecording'|'pieceBlocked'} chave @param {Record<string, unknown>} [variaveis] @returns {string} */
 export function mensagemErroPeca(idioma, chave, variaveis = {}) {
   const tabela = TEXTOS_ERRO_PECA[idioma === 'en' ? 'en' : 'pt-BR'];
   return tabela[chave].replace(/\{(\w+)\}/g, (_marca, nome) => String(variaveis[nome] ?? `{${nome}}`));
 }
 
+/** `ActivityStoreError` fiel (`desk/activity-store.cjs:59-66`). */
+function erroAtividadePeca(codigo, mensagem) {
+  const erro = new Error(mensagem);
+  erro.name = 'ActivityStoreError';
+  // @ts-ignore campo de erro do store fiel
+  erro.code = codigo;
+  // @ts-ignore campo de erro do store fiel
+  erro.details = null;
+  return erro;
+}
+
 /** Mensagem fiel de campo inválido (`err.activity.field`). */
-function erroCampoPeca(campo, valor, esperado) {
-  return new Error(`Atividade: ${campo} recebeu ${descreverRecebido(valor)}; esperado ${esperado}.`);
+function erroCampoPeca(campo, valor, esperado, codigo = 'BAD_SPEC', idioma = 'pt-BR') {
+  return erroAtividadePeca(codigo, mensagemErroPeca(idioma, 'field', {
+    field: campo, received: descreverRecebido(valor), expected: esperado,
+  }));
+}
+
+/** `invalidValue` fiel (`desk/src/error-detail.mjs:64-66`): texto pt-BR, sem ponto final. */
+function valorInvalidoPeca(campo, valor, esperado) {
+  return `${campo} inválido: recebido ${descreverRecebido(valor)}; esperado ${esperado}`;
 }
 
 const ehObjetoPeca = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && [Object.prototype, null].includes(Object.getPrototypeOf(v));
 
 /** Texto obrigatório com o teto e o formato do host (`requireString`). */
-function textoPeca(valor, campo, max, {allowEmpty = false} = {}) {
+function textoPeca(valor, campo, max, {allowEmpty = false, idioma = 'pt-BR'} = {}) {
   const esperado = `string(${allowEmpty ? 0 : 1}..${max})`;
   if (typeof valor !== 'string' || valor.length > max || (!allowEmpty && valor.trim() === '')) {
-    throw erroCampoPeca(campo, valor, esperado);
+    throw erroCampoPeca(campo, valor, esperado, 'BAD_SPEC', idioma);
   }
   return valor;
 }
@@ -88,32 +108,32 @@ export function revisarEstadoPeca(estado, pecaAnterior, pecaNova, total) {
   return {values: {passo: passoRevisado, entradas}};
 }
 
-/** Porta 1:1 de `normalizePeca` (activity-store.cjs). */
-export function normalizarPeca(bruto) {
-  if (!ehObjetoPeca(bruto)) throw erroCampoPeca('peca', bruto, 'object');
-  if (bruto.kit !== 'roteiro') throw erroCampoPeca('peca.kit', bruto.kit, `'roteiro'`);
+/** Porta 1:1 de `normalizePeca` (activity-store.cjs:88-114). */
+export function normalizarPeca(bruto, idioma = 'pt-BR') {
+  if (!ehObjetoPeca(bruto)) throw erroCampoPeca('peca', bruto, 'object', 'BAD_SPEC', idioma);
+  if (bruto.kit !== 'roteiro') throw erroCampoPeca('peca.kit', bruto.kit, `'roteiro'`, 'BAD_SPEC', idioma);
   if (!Array.isArray(bruto.codigo) || bruto.codigo.length < 1 || bruto.codigo.length > 400) {
-    throw erroCampoPeca('peca.codigo', bruto.codigo, 'string[1..400]');
+    throw erroCampoPeca('peca.codigo', bruto.codigo, 'string[1..400]', 'BAD_SPEC', idioma);
   }
   if (!ehObjetoPeca(bruto.entradas) || Object.keys(bruto.entradas).length > 16) {
-    throw erroCampoPeca('peca.entradas', bruto.entradas, '{[name]: {valor: string, rotulo: string}} (0..16)');
+    throw erroCampoPeca('peca.entradas', bruto.entradas, '{[name]: {valor: string, rotulo: string}} (0..16)', 'BAD_SPEC', idioma);
   }
   const entradas = Object.fromEntries(Object.entries(bruto.entradas).map(([nome, entrada]) => {
-    if (!nome.trim() || nome.length > 80) throw erroCampoPeca('peca.entradas', nome, 'key(1..80)');
-    if (!ehObjetoPeca(entrada)) throw erroCampoPeca(`peca.entradas.${nome}`, entrada, '{valor: string, rotulo: string}');
+    if (!nome.trim() || nome.length > 80) throw erroCampoPeca('peca.entradas', nome, 'key(1..80)', 'BAD_SPEC', idioma);
+    if (!ehObjetoPeca(entrada)) throw erroCampoPeca(`peca.entradas.${nome}`, entrada, '{valor: string, rotulo: string}', 'BAD_SPEC', idioma);
     return [nome, {
-      valor: textoPeca(entrada.valor, `peca.entradas.${nome}.valor`, 512, {allowEmpty: true}),
-      rotulo: textoPeca(entrada.rotulo, `peca.entradas.${nome}.rotulo`, 80),
+      valor: textoPeca(entrada.valor, `peca.entradas.${nome}.valor`, 512, {allowEmpty: true, idioma}),
+      rotulo: textoPeca(entrada.rotulo, `peca.entradas.${nome}.rotulo`, 80, {idioma}),
     }];
   }));
   return {
     kit: 'roteiro',
-    titulo: textoPeca(bruto.titulo, 'peca.titulo', MAX_TITULO_PECA),
-    arquivo: textoPeca(bruto.arquivo, 'peca.arquivo', MAX_TITULO_PECA),
-    linguagem: textoPeca(bruto.linguagem, 'peca.linguagem', 80),
-    codigo: Array.from(bruto.codigo, (linha, indice) => textoPeca(linha, `peca.codigo[${indice}]`, 512, {allowEmpty: true})),
+    titulo: textoPeca(bruto.titulo, 'peca.titulo', MAX_TITULO_PECA, {idioma}),
+    arquivo: textoPeca(bruto.arquivo, 'peca.arquivo', MAX_TITULO_PECA, {idioma}),
+    linguagem: textoPeca(bruto.linguagem, 'peca.linguagem', 80, {idioma}),
+    codigo: Array.from(bruto.codigo, (linha, indice) => textoPeca(linha, `peca.codigo[${indice}]`, 512, {allowEmpty: true, idioma})),
     entradas,
-    roteiro: textoPeca(bruto.roteiro, 'peca.roteiro', MAX_ROTEIRO_PECA),
+    roteiro: textoPeca(bruto.roteiro, 'peca.roteiro', MAX_ROTEIRO_PECA, {idioma}),
   };
 }
 
@@ -132,15 +152,15 @@ function specCanonicoPeca(titulo, alternativa, peca) {
  * Porta de `pickPiecePayload` (activity-piece.cjs).
  * @param {any} bruto @returns {{spec: any, toolCallId: string, callRef: string, paramsHash: string, activityId: string}}
  */
-export function montarPayloadPeca(bruto) {
+export function montarPayloadPeca(bruto, idioma = 'pt-BR') {
   const activityId = typeof bruto?.pecaId === 'string' ? bruto.pecaId : (bruto?.pecaId ?? '');
   if (activityId !== '' && !idAtividadeSeguro(activityId)) {
-    throw erroCampoPeca('pecaId', activityId, 'act-[a-z0-9-]{3,64}');
+    throw erroAtividadePeca('BAD_INPUT', valorInvalidoPeca('pecaId', activityId, 'act-[a-z0-9-]{3,64}'));
   }
-  const peca = normalizarPeca(bruto);
+  const peca = normalizarPeca(bruto, idioma);
   const spec = {
     title: peca.titulo, objective: peca.titulo,
-    alternativeMarkdown: textoPeca(bruto?.alternativeMarkdown, 'alternativeMarkdown', 8000),
+    alternativeMarkdown: textoPeca(bruto?.alternativeMarkdown, 'alternativeMarkdown', 8000, {idioma}),
     html: '', css: '', js: '', katex: false, peca,
   };
   const toolCallId = typeof bruto?.toolCallId === 'string' ? bruto.toolCallId.slice(0, 160) : '';
@@ -154,9 +174,9 @@ export function montarPayloadPeca(bruto) {
  * das entradas embutidas da definição inline.
  * @param {any} bruto
  */
-export function montarPayloadVerPeca(bruto) {
-  if (!ehObjetoPeca(bruto) && !(bruto && typeof bruto === 'object')) {
-    throw erroCampoPeca('ver_peca', bruto, 'objeto com pecaId ou peca');
+export function montarPayloadVerPeca(bruto, idioma = 'pt-BR') {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) {
+    throw erroAtividadePeca('BAD_INPUT', valorInvalidoPeca('ver_peca', bruto, 'objeto com pecaId ou peca'));
   }
   const inlineSource = bruto.peca && typeof bruto.peca === 'object' && !Array.isArray(bruto.peca)
     ? bruto.peca
@@ -168,18 +188,18 @@ export function montarPayloadVerPeca(bruto) {
     && Object.values(entradasBrutas).some((v) => v && typeof v === 'object');
   if (entradasBrutas !== undefined && !embutidasComoDefinicao) {
     if (!entradasBrutas || typeof entradasBrutas !== 'object' || Array.isArray(entradasBrutas)) {
-      throw erroCampoPeca('entradas', entradasBrutas, 'objeto de strings');
+      throw erroAtividadePeca('BAD_INPUT', valorInvalidoPeca('entradas', entradasBrutas, 'objeto de strings'));
     }
     for (const [chave, valor] of Object.entries(entradasBrutas)) {
       if (typeof valor !== 'string' || valor.length > 512) {
-        throw erroCampoPeca(`entradas.${chave}`, valor, 'string de até 512 caracteres');
+        throw erroAtividadePeca('BAD_INPUT', valorInvalidoPeca(`entradas.${chave}`, valor, 'string de até 512 caracteres'));
       }
       entradas[chave] = valor;
     }
   }
   if (inlineSource) {
-    const peca = normalizarPeca(inlineSource);
-    const alternativa = textoPeca(inlineSource.alternativeMarkdown || inlineSource.titulo || 'Peça', 'alternativeMarkdown', 8000);
+    const peca = normalizarPeca(inlineSource, idioma);
+    const alternativa = textoPeca(inlineSource.alternativeMarkdown || inlineSource.titulo || 'Peça', 'alternativeMarkdown', 8000, {idioma});
     return {
       pecaId: '', entradas,
       spec: {title: peca.titulo, objective: peca.titulo, alternativeMarkdown: alternativa, html: '', css: '', js: '', katex: false, peca},
@@ -188,7 +208,7 @@ export function montarPayloadVerPeca(bruto) {
   }
   const pecaId = typeof bruto.pecaId === 'string' ? bruto.pecaId.trim() : '';
   if (!idAtividadeSeguro(pecaId)) {
-    throw erroCampoPeca('pecaId', bruto.pecaId, 'act-[a-z0-9-]{3,64}');
+    throw erroAtividadePeca('BAD_INPUT', valorInvalidoPeca('pecaId', bruto.pecaId, 'act-[a-z0-9-]{3,64}'));
   }
   return {pecaId, spec: null, entradas, theme: bruto.tema ?? bruto.theme, width: bruto.largura ?? bruto.width};
 }
@@ -383,18 +403,18 @@ export function verificarRoteiro(peca, entradas, idioma) {
 export function criarMetodosPeca(deps = {}) {
   const idioma = () => (deps.idioma?.() === 'en' ? 'en' : 'pt-BR');
   return {
-    normalizarPeca,
-    montarPayloadPeca,
-    montarPayloadVerPeca,
+    normalizarPeca: (bruto) => normalizarPeca(bruto, idioma()),
+    montarPayloadPeca: (bruto) => montarPayloadPeca(bruto, idioma()),
+    montarPayloadVerPeca: (bruto) => montarPayloadVerPeca(bruto, idioma()),
     textosRoteiro: () => textosRoteiroShim(idioma()),
     montarLibRoteiro,
     cssRoteiro: () => CSS_ROTEIRO,
-    montarCorpoPeca: (peca) => montarCorpoPeca(normalizarPeca(peca), idioma()),
-    montarCorpoAnalisePeca: (peca, entradas = {}) => montarCorpoAnalisePeca(normalizarPeca(peca), entradas, idioma()),
-    montarCodigoAnalisePeca: (peca, entradas = {}) => montarCodigoAnalisePeca(normalizarPeca(peca), entradas, idioma()),
+    montarCorpoPeca: (peca) => montarCorpoPeca(normalizarPeca(peca, idioma()), idioma()),
+    montarCorpoAnalisePeca: (peca, entradas = {}) => montarCorpoAnalisePeca(normalizarPeca(peca, idioma()), entradas, idioma()),
+    montarCodigoAnalisePeca: (peca, entradas = {}) => montarCodigoAnalisePeca(normalizarPeca(peca, idioma()), entradas, idioma()),
     idiomaPeca: idioma,
-    inspecionarRoteiro: (bruta, entradas = {}) => inspecionarRoteiro(normalizarPeca(bruta), entradas, idioma()),
-    verificarRoteiro: (bruta, entradas = {}) => verificarRoteiro(normalizarPeca(bruta), entradas, idioma()),
+    inspecionarRoteiro: (bruta, entradas = {}) => inspecionarRoteiro(normalizarPeca(bruta, idioma()), entradas, idioma()),
+    verificarRoteiro: (bruta, entradas = {}) => verificarRoteiro(normalizarPeca(bruta, idioma()), entradas, idioma()),
   };
 }
 

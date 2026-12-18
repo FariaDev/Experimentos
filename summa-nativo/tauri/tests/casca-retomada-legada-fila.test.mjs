@@ -172,7 +172,7 @@ test('duas aberturas ao mesmo tempo da mesma conversa antiga não se sobrescreve
   assert.equal(cargaA.session, caminho);
   assert.equal(cargaB.session, caminho);
   const nativo = JSON.parse(conversasVirtual.get(nome) || '{}');
-  assert.match(String(nativo.nativeSessionId), /^ses_local_\d+$/, 'o ses_local cunhado fica no descritor');
+  assert.equal(nativo.nativeSessionId, null, 'sem ses_ no legado e tutor desligado, o descritor fica com nativeSessionId null');
   assert.equal(nativo.preview, 'prévia da gravação concorrente', 'a gravação concorrente não se perde na cópia atrasada');
   assert.deepEqual(nativo.messages, [{role: 'user', content: [{type: 'text', text: 'fala antiga 1'}]}]);
 });
@@ -226,7 +226,8 @@ test('abertura de conversa antiga não trava ao cunhar ses_local e carimbar tran
   clearTimeout(relogio);
   assert.equal(carga.session, caminho);
   const nativo = JSON.parse(conversasVirtual.get(nome) || '{}');
-  assert.match(String(nativo.nativeSessionId), /^ses_local_\d+$/);
+  assert.equal(nativo.nativeSessionId, null,
+    'sem ses_ no legado e tutor desligado, a adoção não inventa ses_local_N');
   assert.equal(nativo.importedTranscript, 'user: pergunta três');
   assert.equal(nativo.importedPrefixLength, 1);
   assert.deepEqual(nativo.messages, [{role: 'user', content: [{type: 'text', text: 'pergunta três'}]}]);

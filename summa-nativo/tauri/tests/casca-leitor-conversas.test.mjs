@@ -334,9 +334,10 @@ test('activities históricas: lista e lê a atividade da conversa legada com o e
   const item = items.find((i) => i.id === 'act-fracao1');
   assert.ok(item, `atividade legada listada: ${JSON.stringify(items.map((i) => i.id))}`);
   assert.equal(item.title, 'Contador de frações');
-  const lida = await desk.activityRead({id: 'act-fracao1', version: 1});
+  const escopo = await desk.activityScope();
+  const lida = await desk.activityRead({id: 'act-fracao1', version: 1, scopeRef: escopo.scopeRef});
   assert.equal(lida.spec.html, '<p>1/2</p>');
-  const estado = await desk.activityStateGet({id: 'act-fracao1', version: 1, hash: HASH_ATIVIDADE});
+  const estado = await desk.activityStateGet({id: 'act-fracao1', version: 1, hash: HASH_ATIVIDADE, scopeRef: escopo.scopeRef});
   assert.equal(estado.state.values.n, 3);
 });
 

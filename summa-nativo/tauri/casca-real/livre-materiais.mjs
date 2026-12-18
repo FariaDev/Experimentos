@@ -462,7 +462,7 @@ function criarMateriaisLivres(sessoes, deps) {
       if (target) pdfRotations[target] = rotation;
     }
     const nativePath = registro.nativePath || vivo.session || '';
-    const started = Date.parse(registro.createdAt) || Date.now();
+    const started = Date.parse(registro.createdAt) || Date.parse(deps.agoraIso()) || Date.now();
     const preview = typeof deps.previaSessaoPromocao === 'function'
       ? String((await deps.previaSessaoPromocao(nativePath)) || '') : '';
     const study = typeof deps.limparEstudoPromocao === 'function'

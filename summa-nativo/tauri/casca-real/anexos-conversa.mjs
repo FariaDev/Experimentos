@@ -10,7 +10,7 @@
    A escrita do arquivo mora no comando Rust `casca_conversa_anexo_gravar`;
    a leitura usa o `casca_legado_ler_base64` já existente. */
 
-import {naFilaDaConversa} from './fila-conversa.mjs';
+import {esquecerSessaoPendenteDaConversa, naFilaDaConversa} from './fila-conversa.mjs';
 
 const ANEXO_EXTENSAO_POR_MIME = Object.freeze({
   'image/png': 'png',
@@ -216,6 +216,11 @@ export async function removerConversaNativa(invoke, idOuNome) {
     throw Error(`conversa nativa: recebido ${JSON.stringify(idOuNome)}; esperado UUID ou (opencode|claude)-<uuid>.json.`);
   }
   /* Na mesma fila da conversa: uma gravação atrasada lê o descritor ausente
-     e desiste, ou termina antes de a remoção apagar o que ela gravou. */
-  return await naFilaDaConversa(nome, () => invoke('casca_conversa_remover', {nome}));
+     e desiste, ou termina antes de a remoção apagar o que ela gravou. A
+     conversa removida esquece o `ses_` pendente em memória. */
+  return await naFilaDaConversa(nome, async () => {
+    const resultado = await invoke('casca_conversa_remover', {nome});
+    esquecerSessaoPendenteDaConversa(nome);
+    return resultado;
+  });
 }

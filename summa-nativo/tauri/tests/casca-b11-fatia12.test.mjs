@@ -84,7 +84,10 @@ test('fatia12 nº 7: picks fiéis de publicar e ver (id, hash, inline e entradas
   assert.equal(payload.spec.title, 'Busca linear');
   assert.equal(payload.spec.katex, false);
   assert.ok(payload.paramsHash.startsWith('sha256:'));
-  assert.throws(() => peca.montarPayloadPeca({...PECA_OK, pecaId: 'xyz'}), /pecaId recebeu "xyz"/);
+  assert.throws(() => peca.montarPayloadPeca({...PECA_OK, pecaId: 'xyz'}),
+    (/** @type {any} */ erro) => erro.name === 'ActivityStoreError' && erro.code === 'BAD_INPUT'
+      && erro.message === 'pecaId inválido: recebido "xyz"; esperado act-[a-z0-9-]{3,64}',
+    'pickPiecePayload: BAD_INPUT com invalidValue fiel (activity-piece.cjs:16-20; error-detail.mjs:64-66)');
   const porId = peca.montarPayloadVerPeca({pecaId: 'act-abc123'});
   assert.equal(porId.pecaId, 'act-abc123');
   assert.equal(porId.spec, null);
@@ -158,7 +161,7 @@ test('fatia12 nº 7: integração criar → inspecionar pela loja (a peça sai e
   assert.ok(/^act-[a-z0-9][a-z0-9-]{2,63}$/.test(publicado.id));
   const documento = arquivos.get(`doc:${publicado.id}@${publicado.version}`);
   assert.ok(documento.includes('qr-stage'), 'o documento gravado é o do roteiro');
-  const lido = await cartao.metodos.activityRead({id: publicado.id, version: publicado.version});
+  const lido = await cartao.metodos.activityRead({id: publicado.id, version: publicado.version, scopeRef: escopo.scopeRef});
   assert.equal(lido.spec.peca.titulo, 'Busca linear');
   const vista = peca.inspecionarRoteiro(lido.spec.peca, {});
   assert.equal(vista.passos, 2);
