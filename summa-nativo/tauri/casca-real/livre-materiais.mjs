@@ -484,19 +484,41 @@ function criarMateriaisLivres(sessoes, deps) {
   }
 
   /**
+   * O log do rollback fiel (`free-promotion-host.cjs:149-152`): no máximo
+   * UMA linha `rollback da promoção falhou` por tentativa, mesmo que mais de
+   * um passo falhe; os passos seguintes continuam rodando.
+   * @returns {(erro: unknown) => void}
+   */
+  function criarRegistradorFalhaRollback() {
+    let registrada = false;
+    return (erro) => {
+      if (registrada) return;
+      registrada = true;
+      registrarLogFiel('free', 'info', `rollback da promoção falhou: ${mensagemDeErro(erro)}`);
+    };
+  }
+
+  /**
    * O rollback fiel da promoção: restaura os backups do diário, desfaz a
    * pasta/palco conferidos, limpa o plano do registro e só então conclui
    * o diário; falha em qualquer passo fica para a recuperação no boot.
-   * @param {{token: string, plano: any, sessaoId: string}} alvo
+   * @param {{token: string, plano: any, sessaoId: string, registrarFalhaRollback?: (erro: unknown) => void}} alvo
    * @returns {Promise<void>}
    */
   async function desfazerPromocao(alvo) {
+    const registrarFalhaRollback = typeof alvo.registrarFalhaRollback === 'function'
+      ? alvo.registrarFalhaRollback
+      : criarRegistradorFalhaRollback();
     try { await deps.restaurarDiario(alvo.token); }
     catch (erro) {
       /* free-promotion-host.cjs:150: o rollback do diário que falha vai ao log fiel. */
-      registrarLogFiel('free', 'info', `rollback da promoção falhou: ${mensagemDeErro(erro)}`);
+      registrarFalhaRollback(erro);
     }
-    try { await deps.desfazerPromocaoDisco(alvo.plano); } catch { /* não apaga o que divergiu */ }
+    try { await deps.desfazerPromocaoDisco(alvo.plano); }
+    catch (erro) {
+      /* free-promotion-host.cjs:151: o rollback do store que falha vai ao log fiel. */
+      registrarFalhaRollback(erro);
+    }
     let limpou = false;
     try {
       const atual = sessoes.buscar(alvo.sessaoId);
@@ -616,7 +638,11 @@ function criarMateriaisLivres(sessoes, deps) {
         deps.registrarReal('livre.promover', `${nome} -> ${plano.folderPath}`);
         return {created: true, course: {id: cursoId, name: nome}, data: await deps.dadosCorrentes()};
       } catch (erro) {
-        if (!comprometida) await desfazerPromocao({token, plano, sessaoId: registro.id}).catch(() => {});
+        if (!comprometida) {
+          const registrarFalhaRollback = criarRegistradorFalhaRollback();
+          await desfazerPromocao({token, plano, sessaoId: registro.id, registrarFalhaRollback})
+            .catch(registrarFalhaRollback);
+        }
         throw erro;
       }
     });

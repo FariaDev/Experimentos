@@ -112,6 +112,7 @@ const TEXTOS_ATIVIDADE = {
   'pt-BR': {
     naoPublicada: 'A sessão mudou; a atividade não foi publicada.',
     pieceRecording: 'A peça retornou {received}; esperadas duas gravações idênticas de 1 a 400 passos.',
+    pieceBlocked: 'A peça não foi publicada por aviso bloqueante: {reasons}',
     publishConsoleErrors: 'O quadro tem {count} erro(s) no console e não foi publicado: {first} Corrija o html/js e rode a prévia de novo.',
     callerMissing: 'A chamada do tutor veio sem identidade: recebido {received}; esperado toolCallId não vazio.',
     sessionChangedPublishing: 'A sessão mudou durante a publicação.',
@@ -142,6 +143,7 @@ const TEXTOS_ATIVIDADE = {
   en: {
     naoPublicada: 'The session changed; the activity was not published.',
     pieceRecording: 'The piece returned {received}; expected two identical recordings with 1 to 400 steps.',
+    pieceBlocked: 'The piece was not published due to a blocking warning: {reasons}',
     publishConsoleErrors: 'The board has {count} console error(s) and was not published: {first} Fix the html/js and run the preview again.',
     callerMissing: 'The tutor call has no identity: received {received}; expected a non-empty toolCallId.',
     sessionChangedPublishing: 'The session changed while publishing.',
@@ -185,6 +187,43 @@ function erroLojaAtividade(codigo, mensagem, detalhes) {
   // @ts-ignore campo de erro do store fiel
   erro.details = detalhes || null;
   return erro;
+}
+
+/* A 1.5.3 lança mensagens marcadas (`message`/`uiMsg`) e quem exibe traduz
+   pelo seu catálogo: o renderer pelo idioma da UI (`desk/src/i18n.mjs:258`) e
+   a ponte do tutor por `tutorText` no idioma do tutor
+   (`desk/activity-bridge.cjs:341`; `desk/language-host.cjs:48`). O porte
+   pré-localiza pelo idioma recebido; guardamos a chave e os argumentos no
+   próprio erro para o boundary do tutor re-renderizar no idioma dele
+   (`traduzirErroAtividade`), sem mudar o texto dos canais já localizados. */
+function marcarErroCatalogo(erro, chave, variaveis = {}) {
+  // @ts-ignore campos de tradução do erro de catálogo fiel
+  erro.chaveAtividade = chave;
+  // @ts-ignore campos de tradução do erro de catálogo fiel
+  erro.argumentosAtividade = variaveis;
+  return erro;
+}
+function erroCatalogoEm(codigo, idioma, chave, variaveis = {}, detalhes) {
+  return marcarErroCatalogo(
+    erroLojaAtividade(codigo, textoAtividadeEm(idioma, chave, variaveis), detalhes),
+    chave,
+    variaveis,
+  );
+}
+function erroMensagemCatalogoEm(idioma, chave, variaveis = {}) {
+  return marcarErroCatalogo(new Error(textoAtividadeEm(idioma, chave, variaveis)), chave, variaveis);
+}
+/* Boundary do tutor (`aoPedidoMesa`): re-renderiza um erro de catálogo
+   atividade/peça no idioma do tutor (pt-BR ou en); erros fora do catálogo
+   (invalidValue/fs/Rust, já em texto plano na 1.5.3) passam intactos, como
+   o `tutorText` fiel. */
+function traduzirErroAtividade(erro, idioma) {
+  const alvo = idioma === 'en' ? 'en' : 'pt-BR';
+  const chave = erro && typeof erro === 'object' ? /** @type {any} */ (erro).chaveAtividade : '';
+  if (typeof chave === 'string' && chave && TEXTOS_ATIVIDADE[alvo] && Object.hasOwn(TEXTOS_ATIVIDADE[alvo], chave)) {
+    return textoAtividadeEm(alvo, chave, /** @type {any} */ (erro).argumentosAtividade || {});
+  }
+  return erro instanceof Error ? erro.message : String(erro ?? '');
 }
 
 /**
@@ -291,9 +330,9 @@ function criarRascunhosPreviaAtividade({
 function textoSpec(valor, campo, max, {allowEmpty = false, trim = true, idioma = 'pt-BR'} = {}) {
   const esperado = `string(${allowEmpty ? 0 : 1}..${max})`;
   if (typeof valor !== 'string' || valor.length > max || (!allowEmpty && valor.trim() === '')) {
-    throw erroLojaAtividade('BAD_SPEC', textoAtividadeEm(idioma, 'field', {
+    throw erroCatalogoEm('BAD_SPEC', idioma, 'field', {
       field: campo, received: descreverRecebido(valor), expected: esperado,
-    }));
+    });
   }
   return allowEmpty || !trim ? valor : valor.trim();
 }
@@ -302,9 +341,9 @@ function textoSpec(valor, campo, max, {allowEmpty = false, trim = true, idioma =
     `peca` do quadro (`normalizarPeca` de peca-shim.mjs, B.11 fatia 12 nº 7). */
 function normalizarSpecAtividade(bruto, idioma = 'pt-BR') {
   if (!ehObjetoCartao(bruto)) {
-    throw erroLojaAtividade('BAD_SPEC', textoAtividadeEm(idioma, 'field', {
+    throw erroCatalogoEm('BAD_SPEC', idioma, 'field', {
       field: 'spec', received: descreverRecebido(bruto), expected: 'object',
-    }));
+    });
   }
   const spec = {
     title: textoSpec(bruto.title, 'title', MAX_TITULO_SPEC, {idioma}),
@@ -320,13 +359,13 @@ function normalizarSpecAtividade(bruto, idioma = 'pt-BR') {
     ...(bruto.charts === true ? {charts: true} : {}),
   };
   if (!spec.peca && spec.html.trim() === '' && spec.js.trim() === '') {
-    throw erroLojaAtividade('BAD_SPEC', textoAtividadeEm(idioma, 'specEmpty'));
+    throw erroCatalogoEm('BAD_SPEC', idioma, 'specEmpty');
   }
   const bytes = bytesUtf8(spec.title) + bytesUtf8(spec.objective) + bytesUtf8(spec.alternativeMarkdown)
     + bytesUtf8(spec.html) + bytesUtf8(spec.css) + bytesUtf8(spec.js)
     + (spec.peca ? bytesUtf8(JSON.stringify(spec.peca)) : 0);
   if (bytes > MAX_SPEC_BYTES) {
-    throw erroLojaAtividade('TOO_BIG', textoAtividadeEm(idioma, 'specTooBig', {bytes, max: MAX_SPEC_BYTES}));
+    throw erroCatalogoEm('TOO_BIG', idioma, 'specTooBig', {bytes, max: MAX_SPEC_BYTES});
   }
   return spec;
 }
@@ -414,12 +453,16 @@ ${abreScript}${escaparScriptInline(spec.js)}${fechaScript}
  *   cursoAtual?: () => ({id?: string} | undefined),
  *   enviarTextoTutor?: (texto: string) => Promise<any>,
  *   gravarNotaCurso?: (titulo: string, conteudo: string) => Promise<{title: string, rel: string, path: string}>,
- *   temaAtual?: () => string,
- *   lerAtividadesLegadas?: () => Promise<{items: Record<string, any>[], states: Record<string, any>}>}} deps
+ *   temaAtual?: () => string}} deps
  */
 function criarMetodosCartaoAtividades(deps) {
   /* Guarda de navegação/mutação fiéis injetadas pelo shim-boot (a loja
      `livre-metodos`): fakes antigos sem elas seguem como antes. */
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
+  /** `flattenMessageText` fiel (`src/i18n.mjs:143`): tira as marcas privadas
+   *  e troca o separador por espaço, para a linha de log em texto comum. */
+  const achatarTextoMensagem = (/** @type {unknown} */ valor) => String(valor ?? '')
+    .replaceAll('\uE000', '').replaceAll('\uE002', '').replaceAll('\uE001', ' ');
   const emNavegacao = typeof deps.emNavegacao === 'function' ? deps.emNavegacao : () => false;
   const emEncerramento = typeof deps.emEncerramento === 'function' ? deps.emEncerramento : () => false;
   const sessaoMudou = () => emNavegacao() === true || emEncerramento() === true;
@@ -429,7 +472,10 @@ function criarMetodosCartaoAtividades(deps) {
   const comMutacaoPorta = typeof deps.comMutacao === 'function' ? deps.comMutacao : null;
   const idiomaAtividade = () => (deps.idiomaAtividade?.() === 'en' ? 'en' : 'pt-BR');
   const textoAtividade = (chave, variaveis = {}) => textoAtividadeEm(idiomaAtividade(), chave, variaveis);
-  const textoNaoPublicada = () => textoAtividade('naoPublicada');
+  const erroCatalogo = (codigo, chave, variaveis = {}, detalhes) => (
+    erroCatalogoEm(codigo, idiomaAtividade(), chave, variaveis, detalhes)
+  );
+  const erroTexto = (chave, variaveis = {}) => erroMensagemCatalogoEm(idiomaAtividade(), chave, variaveis);
   /**
    * O `activityMutate` fiel (`desk-guards-host.cjs:42-44`): `while(freeMutation)`
    * espera TODA gravação Livre em curso terminar (mesmo com navegação em voo
@@ -523,6 +569,7 @@ function criarMetodosCartaoAtividades(deps) {
      atômica; aqui mora a decisão (identidade portátil, revisão, estado). */
   const MAX_SCAN_DIRS_ATIVIDADE = 500;
   const MAX_CONVERSAO_ATIVIDADE = 512;
+  const PREFIXO_TOKEN_LEGADO = 'legado:';
   /* Rascunhos fiéis (`desk/activity-preview-drafts.cjs:24-45,70-120`): TTL,
      teto 32 e escopo por conversa; nascem só da medição real
      (`activity-preview.cjs:268` → `registrarPreviaMedida`). `deps.rascunhosPrevia`
@@ -550,14 +597,14 @@ function criarMetodosCartaoAtividades(deps) {
   };
 
   function erroCampoAtividade(campo, valor, esperado) {
-    return erroLojaAtividade('BAD_INPUT', textoAtividade('field', {
+    return erroCatalogo('BAD_INPUT', 'field', {
       field: campo, received: descreverRecebido(valor), expected: esperado,
-    }));
+    });
   }
   function validarPreviaIdAtividade(valor) {
     if (valor === undefined || valor === null || valor === '') return '';
     if (typeof valor !== 'string' || !PATTERN_PREVIA_ATIVIDADE.test(valor)) {
-      throw new Error(textoAtividade('previewIdInvalid', {received: descreverRecebido(valor)}));
+      throw erroTexto('previewIdInvalid', {received: descreverRecebido(valor)});
     }
     return valor;
   }
@@ -600,6 +647,36 @@ function criarMetodosCartaoAtividades(deps) {
     }
     return {kind: 'abs', value: resolvido, key: `abs:${resolvido}`};
   }
+  /**
+   * Único ponto que traduz o token legado da conversa para o caminho da
+   * sessão que a loja da 1.5.3 usa (`desk/activity-host.cjs`, escopo
+   * capturado): `legado:<rel>` → `<casca>/<rel>`. Os demais identificadores
+   * (ids opacos, caminhos absolutos) passam intactos. O escopo, o `scopeRef`,
+   * a geração e a UI seguem com o token.
+   * @param {unknown} conversationId
+   * @returns {unknown} caminho absoluto para conversa legada, ou o valor recebido
+   */
+  function conversaDaLojaAtividade(conversationId) {
+    if (typeof conversationId !== 'string' || !conversationId.startsWith(PREFIXO_TOKEN_LEGADO)) {
+      return conversationId;
+    }
+    const rel = conversationId.slice(PREFIXO_TOKEN_LEGADO.length).replace(/\\/g, '/').replace(/^\/+/, '');
+    const casca = diretorioCascaAtividade();
+    if (!casca || !rel) return conversationId;
+    const separador = casca.includes('\\') && !casca.includes('/') ? '\\' : '/';
+    const base = casca.replace(/[\\/]+$/, '');
+    return resolverCaminhoAtividade(`${base}${separador}${rel.split('/').join(separador)}`);
+  }
+  /**
+   * Traduz a conversa e calcula a identidade portátil uma vez, antes de
+   * localizar a pasta (`activity-store.cjs:169-184,363-394`).
+   * @param {unknown} conversationId token do escopo ou caminho/id da conversa
+   * @returns {{conversationId: any, identidade: {kind: string, value: string, key: string}}}
+   */
+  function contextoLojaAtividade(conversationId) {
+    const conversa = conversaDaLojaAtividade(conversationId);
+    return {conversationId: conversa, identidade: identidadePortatilAtividade(conversa)};
+  }
   const chaveSessaoAtividade = (chaveIdentidade) => sha256HexTexto(chaveIdentidade).slice(0, 24);
   const chaveLegadaAtividade = (conversationId) => sha256HexTexto(String(conversationId)).slice(0, 24);
   const matchesIndiceAtividade = (data, conversationId, identidade) => {
@@ -634,7 +711,7 @@ function criarMetodosCartaoAtividades(deps) {
   }
   function lerJsonAtividade(texto, nome) {
     try { return JSON.parse(texto); } catch (erro) {
-      throw erroLojaAtividade('CORRUPT', textoAtividade('corruptFile', {name: nome}), {file: nome, cause: String(erro?.message || erro)});
+      throw erroCatalogo('CORRUPT', 'corruptFile', {name: nome}, {file: nome, cause: String(erro?.message || erro)});
     }
   }
   async function lerIndexAtividade(pasta) {
@@ -664,13 +741,16 @@ function criarMetodosCartaoAtividades(deps) {
     if (texto == null) return false;
     try { return matchesIndiceAtividade(JSON.parse(texto), conversationId, identidade); } catch { return false; }
   }
-  async function localizarPastaAtividade(conversationId) {
-    const identidade = identidadePortatilAtividade(conversationId);
+  async function localizarPastaAtividade(conversationId, contexto = null) {
+    const conversa = contexto ? contexto.conversationId : conversaDaLojaAtividade(conversationId);
+    const identidade = contexto ? contexto.identidade : identidadePortatilAtividade(conversa);
     const canonica = chaveSessaoAtividade(identidade.key);
-    if (await indexConfereAtividade(canonica, conversationId, identidade)) return {pasta: canonica, identidade};
-    const legada = chaveLegadaAtividade(conversationId);
-    if (legada !== canonica && await indexConfereAtividade(legada, conversationId, identidade)) {
-      return {pasta: legada, identidade};
+    if (await indexConfereAtividade(canonica, conversa, identidade)) {
+      return {pasta: canonica, identidade, conversationId: conversa};
+    }
+    const legada = chaveLegadaAtividade(conversa);
+    if (legada !== canonica && await indexConfereAtividade(legada, conversa, identidade)) {
+      return {pasta: legada, identidade, conversationId: conversa};
     }
     /* A lista é array: `invocarLojaAtividade` só devolve string e a converteria em null. */
     const pastas = await deps.invoke('casca_atividade_loja_listar_pastas', {});
@@ -680,17 +760,19 @@ function criarMetodosCartaoAtividades(deps) {
         if (vistas >= MAX_SCAN_DIRS_ATIVIDADE) break;
         if (typeof pasta !== 'string' || pasta === canonica || pasta === legada) continue;
         vistas += 1;
-        if (await indexConfereAtividade(pasta, conversationId, identidade)) return {pasta, identidade};
+        if (await indexConfereAtividade(pasta, conversa, identidade)) {
+          return {pasta, identidade, conversationId: conversa};
+        }
       }
     }
-    return {pasta: canonica, identidade};
+    return {pasta: canonica, identidade, conversationId: conversa};
   }
   async function carregarIndiceAtividade(pasta, conversationId, identidade) {
     const texto = await lerIndexAtividade(pasta);
     if (texto == null) return {schema: 1, conversationId, portableId: identidade.key, items: []};
     const data = lerJsonAtividade(texto, 'index.json');
     if (!matchesIndiceAtividade(data, conversationId, identidade)) {
-      throw erroLojaAtividade('CORRUPT', textoAtividade('corruptIndex'), {file: 'index.json'});
+      throw erroCatalogo('CORRUPT', 'corruptIndex', {}, {file: 'index.json'});
     }
     if (typeof data.portableId !== 'string') data.portableId = identidade.key;
     return data;
@@ -700,7 +782,7 @@ function criarMetodosCartaoAtividades(deps) {
     if (texto == null) return {schema: 1, items: {}};
     const data = lerJsonAtividade(texto, 'state.json');
     if (!ehObjetoCartao(data) || !ehObjetoCartao(data.items)) {
-      throw erroLojaAtividade('CORRUPT', textoAtividade('corruptState'), {file: 'state.json'});
+      throw erroCatalogo('CORRUPT', 'corruptState', {}, {file: 'state.json'});
     }
     return data;
   }
@@ -716,11 +798,12 @@ function criarMetodosCartaoAtividades(deps) {
     /* `store.read`/`stateGet`/`stateSave` fiéis (`desk/activity-store.cjs:437-440,
        533-537,550-553`): localizam e carregam o índice antes de `requireItem`
        validar id/versão; índice corrompido vence id/versão inválidos. */
-    const {pasta, identidade} = await localizarPastaAtividade(conversationId);
-    const data = await carregarIndiceAtividade(pasta, conversationId, identidade);
+    const contexto = contextoLojaAtividade(conversationId);
+    const {pasta, identidade} = await localizarPastaAtividade(contexto.conversationId, contexto);
+    const data = await carregarIndiceAtividade(pasta, contexto.conversationId, identidade);
     const normalizada = validarIdVersaoAtividade(id, version);
     const item = data.items.find((entry) => entry && entry.id === id && Number(entry.version) === normalizada) || null;
-    if (!item) throw erroLojaAtividade('MISSING', textoAtividade('missing'));
+    if (!item) throw erroCatalogo('MISSING', 'missing');
     return {pasta, identidade, data, item: {...item}};
   }
   async function lerAtividadeDaLoja(conversationId, id, version) {
@@ -728,18 +811,18 @@ function criarMetodosCartaoAtividades(deps) {
     const nome = `${item.id}-v${item.version}.json`;
     const texto = await lerDocAtividade(pasta, item.id, Number(item.version));
     if (texto == null) {
-      throw erroLojaAtividade('CORRUPT', textoAtividade('docMissing', {id: item.id, version: item.version}), {
+      throw erroCatalogo('CORRUPT', 'docMissing', {id: item.id, version: item.version}, {
         file: `docs/${nome}`, id: item.id, version: item.version,
       });
     }
     const doc = lerJsonAtividade(texto, nome);
     if (!ehObjetoCartao(doc) || doc.hash !== item.hash) {
-      throw erroLojaAtividade('CORRUPT', textoAtividade('docMismatch', {id: item.id, version: item.version}), {file: `docs/${nome}`});
+      throw erroCatalogo('CORRUPT', 'docMismatch', {id: item.id, version: item.version}, {file: `docs/${nome}`});
     }
     if (!ehObjetoCartao(doc.spec)) {
-      throw erroLojaAtividade('BAD_SPEC', textoAtividade('field', {
+      throw erroCatalogo('BAD_SPEC', 'field', {
         field: 'spec', received: descreverRecebido(doc.spec), expected: 'object',
-      }));
+      });
     }
     return {item, spec: normalizarSpecAtividade(doc.spec, idiomaAtividade())};
   }
@@ -772,28 +855,30 @@ function criarMetodosCartaoAtividades(deps) {
     const bytes = bytesUtf8(JSON.stringify(clean));
     const cleanToolCall = typeof toolCallId === 'string' ? toolCallId.slice(0, 160) : '';
     const cleanCallRef = typeof callRef === 'string' ? callRef.slice(0, 64) : '';
-    const identity = identidadePortatilAtividade(conversationId);
+    const contexto = contextoLojaAtividade(conversationId);
+    const conversa = contexto.conversationId;
+    const identity = contexto.identidade;
     let total = 400;
     let recorded;
     const write = () => comTravaLojaAtividade(identity.key, async () => {
-      const {pasta} = await localizarPastaAtividade(conversationId);
-      const data = await carregarIndiceAtividade(pasta, conversationId, identity);
+      const {pasta, identidade} = await localizarPastaAtividade(conversa, contexto);
+      const data = await carregarIndiceAtividade(pasta, conversa, identidade);
       const gen = Number.isFinite(Number(generation)) ? Number(generation) : 0;
       const sameCall = data.items.find((item) => (
         (cleanToolCall && item.toolCallId === cleanToolCall && item.hash === hash)
         || (cleanCallRef && item.callRef === cleanCallRef && item.hash === hash)
       ));
       if (sameCall) return {...sameCall, reused: true};
-      const revision = activityId ? data.items.filter((entry) => entry.id === activityId) : [];
       if (activityId && !idAtividadeSeguro(activityId)) throw erroCampoAtividade('activityId', activityId, 'act-[a-z0-9-]{3,64}');
-      if (activityId && !revision.length) throw erroLojaAtividade('MISSING', textoAtividade('reviewMissing'));
+      const revision = activityId ? data.items.filter((entry) => entry.id === activityId) : [];
+      if (activityId && !revision.length) throw erroCatalogo('MISSING', 'reviewMissing');
       if (revision.length) {
         if (data.items.length >= MAX_ITENS_ATIVIDADE) {
-          throw erroLojaAtividade('LIMIT', textoAtividade('limitReview', {max: MAX_ITENS_ATIVIDADE}));
+          throw erroCatalogo('LIMIT', 'limitReview', {max: MAX_ITENS_ATIVIDADE});
         }
         const version = Math.max(...revision.map((entry) => Number(entry.version) || 0)) + 1;
         const item = {
-          id: activityId, version, hash, conversationId, generation: gen,
+          id: activityId, version, hash, conversationId: conversa, generation: gen,
           toolCallId: cleanToolCall, callRef: cleanCallRef, kind: 'activity',
           title: clean.title, objective: clean.objective, createdAt: Number(createdAt) || Date.now(),
           bytes, katex: clean.katex === true,
@@ -803,7 +888,7 @@ function criarMetodosCartaoAtividades(deps) {
           const anterior = revision.find((entry) => Number(entry.version) === version - 1) || null;
           let antigo = null;
           if (anterior) {
-            const lido = await lerAtividadeDaLoja(conversationId, activityId, Number(anterior.version));
+            const lido = await lerAtividadeDaLoja(conversa, activityId, Number(anterior.version));
             antigo = lido.spec?.peca || null;
           }
           if (!antigo) throw erroCampoAtividade('pecaId', activityId, 'id de peça');
@@ -825,18 +910,18 @@ function criarMetodosCartaoAtividades(deps) {
         }
         await gravarDocAtividade(pasta, item, {schema: 1, hash, spec: clean});
         data.items.push(item);
-        await gravarIndexAtividade(pasta, conversationId, identity, data.items);
+        await gravarIndexAtividade(pasta, conversa, identity, data.items);
         return {...item, reused: false, revision: true};
       }
       if (data.items.length >= MAX_ITENS_ATIVIDADE) {
-        throw erroLojaAtividade('LIMIT', textoAtividade('limitActivities', {max: MAX_ITENS_ATIVIDADE}));
+        throw erroCatalogo('LIMIT', 'limitActivities', {max: MAX_ITENS_ATIVIDADE});
       }
       let id;
       do {
         id = idAleatorioAtividade();
       } while (data.items.some((entry) => entry.id === id));
       const item = {
-        id, version: 1, hash, conversationId, generation: gen,
+        id, version: 1, hash, conversationId: conversa, generation: gen,
         toolCallId: cleanToolCall, callRef: cleanCallRef, kind: 'activity',
         title: clean.title, objective: clean.objective, createdAt: Number(createdAt) || Date.now(),
         bytes, katex: clean.katex === true,
@@ -845,7 +930,7 @@ function criarMetodosCartaoAtividades(deps) {
       };
       await gravarDocAtividade(pasta, item, {schema: 1, hash, spec: clean});
       data.items.push(item);
-      await gravarIndexAtividade(pasta, conversationId, identity, data.items);
+      await gravarIndexAtividade(pasta, conversa, identity, data.items);
       return {...item, reused: false, revision: false};
     });
     if (!recordPiece) return write();
@@ -857,99 +942,14 @@ function criarMetodosCartaoAtividades(deps) {
     }
   }
 
-  /* Atividades históricas da 1.5.3 (`activities/` legado lido pelo leitor
-     legado para tokens `legado:…`): fusão só em memória; a loja fiel acima é
-     a dona do disco. Spec legado fora do contrato é pulado, não inventado. */
-  /** @type {{items: Record<string, any>[], states: Record<string, any>} | null} */
-  let legadasEmCache = null;
-  async function carregarLegadoAtividades() {
-    if (legadasEmCache) return legadasEmCache;
-    if (typeof deps.lerAtividadesLegadas !== 'function') {
-      legadasEmCache = {items: [], states: {}};
-      return legadasEmCache;
-    }
-    try {
-      const lidas = await deps.lerAtividadesLegadas();
-      legadasEmCache = {
-        items: Array.isArray(lidas?.items) ? lidas.items : [],
-        states: ehObjetoCartao(lidas?.states) ? lidas.states : {},
-      };
-    } catch {
-      legadasEmCache = {items: [], states: {}};
-    }
-    return legadasEmCache;
-  }
-  async function itensLegadosDaConversa(conversationId) {
-    const cache = await carregarLegadoAtividades();
-    const saida = [];
-    for (const item of cache.items) {
-      if (!ehObjetoCartao(item) || typeof item.id !== 'string' || !item.id) continue;
-      if (item.conversationId !== conversationId) continue;
-      /** @type {any} */
-      let spec;
-      try { spec = normalizarSpecAtividade(item.spec, idiomaAtividade()); } catch { continue; }
-      saida.push({
-        id: item.id,
-        version: Number.isInteger(item.version) && item.version >= 1 ? item.version : 1,
-        hash: typeof item.hash === 'string' ? item.hash : '',
-        conversationId: item.conversationId,
-        generation: Number.isInteger(item.generation) ? item.generation : 1,
-        courseId: typeof item.courseId === 'string' ? item.courseId : '',
-        toolCallId: typeof item.toolCallId === 'string' ? item.toolCallId : '',
-        ...(typeof item.pieceCallId === 'string' && item.pieceCallId ? {pieceCallId: item.pieceCallId} : {}),
-        scopeRef: '', createdAt: Number.isFinite(item.createdAt) ? item.createdAt : 0,
-        title: spec.title, objective: spec.objective, kind: 'activity',
-        bytes: bytesUtf8(JSON.stringify(spec)), katex: spec.katex === true,
-        ...(spec.kind ? {view: spec.kind} : {}), spec,
-      });
-    }
-    return saida;
-  }
-  function estadoLegadoDeItem(item) {
-    const entrada = legadasEmCache?.states?.[chaveEstadoAtividade(item)];
-    if (!entrada) return {state: null, updatedAt: 0};
-    if (ehObjetoCartao(entrada.state)) {
-      return {state: structuredClone(entrada.state), updatedAt: Number.isFinite(entrada.updatedAt) ? entrada.updatedAt : 0};
-    }
-    /** @type {Record<string, any>} */
-    const state = {};
-    if (entrada.values !== undefined) state.values = entrada.values;
-    if (entrada.attempt !== undefined) state.attempt = entrada.attempt;
-    return {state, updatedAt: Number.isFinite(entrada.updatedAt) ? entrada.updatedAt : 0};
-  }
   async function listarItensDaLoja(conversationId) {
-    const {pasta, identidade} = await localizarPastaAtividade(conversationId);
-    const data = await carregarIndiceAtividade(pasta, conversationId, identidade);
+    const contexto = contextoLojaAtividade(conversationId);
+    const {pasta, identidade} = await localizarPastaAtividade(contexto.conversationId, contexto);
+    const data = await carregarIndiceAtividade(pasta, contexto.conversationId, identidade);
     return data.items.slice().sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)).map((item) => ({...item}));
   }
-  async function itensDaConversaAtividade(conversationId) {
-    const proprios = await listarItensDaLoja(conversationId);
-    const legados = await itensLegadosDaConversa(conversationId);
-    const itens = [...proprios];
-    for (const item of legados) {
-      if (itens.length >= MAX_ITENS_ATIVIDADE) break;
-      if (itens.some((proprio) => proprio.id === item.id && proprio.version === item.version)) continue;
-      itens.push(item);
-    }
-    return itens;
-  }
-  async function lerAtividadeComLegado(conversationId, id, version) {
-    try {
-      return await lerAtividadeDaLoja(conversationId, id, version);
-    } catch (erro) {
-      if (!(erro && erro.code === 'MISSING')) throw erro;
-      const normalizada = validarIdVersaoAtividade(id, version);
-      const legado = (await itensLegadosDaConversa(conversationId))
-        .find((item) => item.id === id && item.version === normalizada) || null;
-      if (legado) return {item: legado, spec: legado.spec};
-      throw erro;
-    }
-  }
   async function lerAtividadeParaQuadro(conversationId, id, version) {
-    const {item, spec} = await lerAtividadeComLegado(conversationId, id, version);
-    if (!spec) {
-      throw erroLojaAtividade('CORRUPT', textoAtividade('docMissing', {id: item.id, version: item.version}));
-    }
+    const {item, spec} = await lerAtividadeDaLoja(conversationId, id, version);
     return {item, spec: structuredClone(spec)};
   }
 
@@ -1000,7 +1000,7 @@ function criarMetodosCartaoAtividades(deps) {
       scopeRefEstabelecido = uuid();
     }
     if (!escopoContinuaVigente(escopoEstabelecido)) {
-      throw new Error(textoAtividade('sessionChanged'));
+      throw erroTexto('sessionChanged');
     }
     return {...escopoEstabelecido, scopeRef: scopeRefEstabelecido};
   }
@@ -1039,10 +1039,10 @@ function criarMetodosCartaoAtividades(deps) {
       mudando. Recusa com `err.activity.sessionChangedReopen` nos dois idiomas. */
   async function requireScopeAtividade(consulta) {
     if (!consulta || typeof consulta.scopeRef !== 'string') {
-      throw new Error(textoAtividade('sessionChangedReopen'));
+      throw erroTexto('sessionChangedReopen');
     }
     if (!escopoEstabelecido || consulta.scopeRef !== scopeRefEstabelecido || !escopoContinuaVigente(escopoEstabelecido)) {
-      throw new Error(textoAtividade('sessionChangedReopen'));
+      throw erroTexto('sessionChangedReopen');
     }
     return {...escopoEstabelecido, scopeRef: scopeRefEstabelecido};
   }
@@ -1071,7 +1071,7 @@ function criarMetodosCartaoAtividades(deps) {
     /* `list` fiel (`activity-host.cjs:174` via `current()`): estabelece/renova
        o escopo e recusa com `err.session.changed` durante navegação/encerramento. */
     const escopo = escopoCorrenteAtividade();
-    const itens = await itensDaConversaAtividade(escopo.conversationId);
+    const itens = await listarItensDaLoja(escopo.conversationId);
     return {items: itens.map((item) => ({...itemLeve(item), scopeRef: escopo.scopeRef}))};
   }
 
@@ -1079,10 +1079,10 @@ function criarMetodosCartaoAtividades(deps) {
     /* `requireScope` fiel (`activity-host.cjs:49-52,170`): confere o
        `scopeRef` recebido antes de qualquer leitura. */
     const escopo = await requireScopeAtividade(consulta);
-    const resultado = await lerAtividadeComLegado(escopo.conversationId, consulta.id, consulta.version);
+    const resultado = await lerAtividadeDaLoja(escopo.conversationId, consulta.id, consulta.version);
     const lembrar = typeof deps.lembrarDocumento === 'function' ? deps.lembrarDocumento : lembrarDocumentoAtividade;
     if (!resultado.spec || !lembrar(resultado.item, resultado.spec)) {
-      throw new Error(textoAtividade('documentInvalid', {id: resultado.item.id, version: resultado.item.version}));
+      throw erroTexto('documentInvalid', {id: resultado.item.id, version: resultado.item.version});
     }
     return {
       item: {...itemLeve(resultado.item), scopeRef: escopo.scopeRef},
@@ -1095,43 +1095,43 @@ function criarMetodosCartaoAtividades(deps) {
   function validarEstadoAtividade(estadoBruto, idioma = 'pt-BR') {
     const estado = ehObjetoCartao(estadoBruto) ? estadoBruto : null;
     if (!estado) {
-      throw erroLojaAtividade('BAD_INPUT', textoAtividadeEm(idioma, 'field', {
+      throw erroCatalogoEm('BAD_INPUT', idioma, 'field', {
         field: 'state', received: descreverRecebido(estadoBruto), expected: 'object',
-      }));
+      });
     }
     let texto;
     try { texto = JSON.stringify(estado); } catch {
-      throw erroLojaAtividade('BAD_INPUT', textoAtividadeEm(idioma, 'field', {
+      throw erroCatalogoEm('BAD_INPUT', idioma, 'field', {
         field: 'state', received: descreverRecebido(estadoBruto), expected: 'JSON object',
-      }));
+      });
     }
     if (typeof texto !== 'string') {
-      throw erroLojaAtividade('BAD_INPUT', textoAtividadeEm(idioma, 'field', {
+      throw erroCatalogoEm('BAD_INPUT', idioma, 'field', {
         field: 'state', received: descreverRecebido(estadoBruto), expected: 'JSON object',
-      }));
+      });
     }
     const bytesEnvelope = bytesUtf8(texto);
     if (bytesEnvelope > MAX_ENVELOPE_ESTADO) {
-      throw erroLojaAtividade('TOO_BIG', textoAtividadeEm(idioma, 'stateTooBig', {
+      throw erroCatalogoEm('TOO_BIG', idioma, 'stateTooBig', {
         bytes: bytesEnvelope, max: MAX_ENVELOPE_ESTADO,
-      }));
+      });
     }
     if (estado.values !== undefined && estado.values !== null) {
       let valores;
       try { valores = JSON.stringify(estado.values); } catch { valores = undefined; }
       if (typeof valores !== 'string' || bytesUtf8(valores) > MAX_VALORES_ESTADO) {
-        throw erroLojaAtividade('TOO_BIG', textoAtividadeEm(idioma, 'partTooBig', {
+        throw erroCatalogoEm('TOO_BIG', idioma, 'partTooBig', {
           field: 'values', bytes: typeof valores === 'string' ? bytesUtf8(valores) : '?', max: MAX_VALORES_ESTADO,
-        }));
+        });
       }
     }
     if (estado.attempt !== undefined && estado.attempt !== null) {
       let tentativa;
       try { tentativa = JSON.stringify(estado.attempt); } catch { tentativa = undefined; }
       if (typeof tentativa !== 'string' || bytesUtf8(tentativa) > MAX_TENTATIVA_ESTADO) {
-        throw erroLojaAtividade('TOO_BIG', textoAtividadeEm(idioma, 'partTooBig', {
+        throw erroCatalogoEm('TOO_BIG', idioma, 'partTooBig', {
           field: 'attempt', bytes: typeof tentativa === 'string' ? bytesUtf8(tentativa) : '?', max: MAX_TENTATIVA_ESTADO,
-        }));
+        });
       }
     }
     return JSON.parse(texto);
@@ -1139,33 +1139,19 @@ function criarMetodosCartaoAtividades(deps) {
 
   async function activityStateGet(consulta = {}) {
     const escopo = await requireScopeAtividade(consulta);
-    try {
-      const {pasta, item} = await itemComIndiceAtividade(escopo.conversationId, consulta.id, consulta.version);
-      if (typeof consulta.hash !== 'string' || consulta.hash !== item.hash) {
-        throw erroLojaAtividade('STALE', textoAtividade('stale'));
-      }
-      /* Overlay de leitura-depois-escrita (`desk/activity-store.cjs:314-317,
-         538-539`): o último save em voo/recém-gravado vale sobre o disco. */
-      const sobreposto = estadoOverlay.get(`${pasta}|${chaveEstadoAtividade(item)}`);
-      if (sobreposto) return {item: {...item}, state: sobreposto.state, updatedAt: sobreposto.updatedAt};
-      const estado = estadoDeItemArquivo(await carregarStateAtividade(pasta), item);
-      /* `store.stateGet` fiel devolve `{item, state, updatedAt}`
-         (`desk/activity-store.cjs:533-542`; `desk/activity-host.cjs:175`); o
-         renderer lê `result.state` (`desk/src/activity.mjs:281-284`). */
-      return {item: {...item}, state: estado.state, updatedAt: estado.updatedAt};
-    } catch (erro) {
-      if (!(erro && erro.code === 'MISSING')) throw erro;
-      const normalizada = validarIdVersaoAtividade(consulta.id, consulta.version);
-      await carregarLegadoAtividades();
-      const legado = (await itensLegadosDaConversa(escopo.conversationId))
-        .find((item) => item.id === consulta.id && item.version === normalizada) || null;
-      if (!legado) throw erro;
-      if (consulta.hash !== undefined && consulta.hash !== legado.hash) {
-        throw erroLojaAtividade('STALE', textoAtividade('stale'));
-      }
-      const estado = estadoLegadoDeItem(legado);
-      return {item: itemLeve({...legado}), state: estado.state, updatedAt: estado.updatedAt};
+    const {pasta, item} = await itemComIndiceAtividade(escopo.conversationId, consulta.id, consulta.version);
+    if (typeof consulta.hash !== 'string' || consulta.hash !== item.hash) {
+      throw erroCatalogo('STALE', 'stale');
     }
+    /* Overlay de leitura-depois-escrita (`desk/activity-store.cjs:314-317,
+       538-539`): o último save em voo/recém-gravado vale sobre o disco. */
+    const sobreposto = estadoOverlay.get(`${pasta}|${chaveEstadoAtividade(item)}`);
+    if (sobreposto) return {item: {...item}, state: sobreposto.state, updatedAt: sobreposto.updatedAt};
+    const estado = estadoDeItemArquivo(await carregarStateAtividade(pasta), item);
+    /* `store.stateGet` fiel devolve `{item, state, updatedAt}`
+       (`desk/activity-store.cjs:533-542`; `desk/activity-host.cjs:175`); o
+       renderer lê `result.state` (`desk/src/activity.mjs:281-284`). */
+    return {item: {...item}, state: estado.state, updatedAt: estado.updatedAt};
   }
 
   async function activityStateSave(consulta = {}) {
@@ -1176,13 +1162,13 @@ function criarMetodosCartaoAtividades(deps) {
          capturado é revalidado e a sessão que mudou recusa com
          `err.activity.sessionChangedNotSaved`. */
       const escopo = await escopoVigentePara(consulta.scopeRef);
-      if (!escopo) throw new Error(textoAtividade('sessionChangedNotSaved'));
+      if (!escopo) throw erroTexto('sessionChangedNotSaved');
       const limpo = validarEstadoAtividade(consulta.state, idiomaAtividade());
-      const identidade = identidadePortatilAtividade(escopo.conversationId);
-      return comTravaLojaAtividade(identidade.key, async () => {
+      const contexto = contextoLojaAtividade(escopo.conversationId);
+      return comTravaLojaAtividade(contexto.identidade.key, async () => {
         const {pasta, item} = await itemComIndiceAtividade(escopo.conversationId, consulta.id, consulta.version);
         if (typeof consulta.hash !== 'string' || consulta.hash !== item.hash) {
-          throw erroLojaAtividade('STALE', textoAtividade('stale'));
+          throw erroCatalogo('STALE', 'stale');
         }
         const arquivo = await carregarStateAtividade(pasta);
         const carimbo = agora();
@@ -1223,16 +1209,17 @@ function criarMetodosCartaoAtividades(deps) {
       const erros = (Array.isArray(resultado.consoleMessages) ? resultado.consoleMessages : [])
         .filter((/** @type {any} */ entrada) => entrada && entrada.level === 'error');
       if (erros.length) {
-        const erro = new Error(textoAtividade('publishConsoleErrors', {
+        const erro = erroTexto('publishConsoleErrors', {
           count: erros.length,
           first: String(erros[0].text || '').slice(0, 300),
-        }));
+        });
         /** @type {any} */ (erro).chaveCatalogo = 'err.activity.publishConsoleErrors';
         throw erro;
       }
       return {heights: Array.isArray(resultado.heights) ? resultado.heights : undefined, failed: !Array.isArray(resultado.heights)};
     } catch (erro) {
       if (erro && (/** @type {any} */ (erro).chaveCatalogo === 'err.activity.publishConsoleErrors'
+        || /** @type {any} */ (erro).chaveAtividade === 'publishConsoleErrors'
         || String(/** @type {any} */ (erro).message || '').includes('err.activity.publishConsoleErrors'))) throw erro;
       return {failed: true};
     }
@@ -1316,7 +1303,7 @@ function criarMetodosCartaoAtividades(deps) {
        recusa o conflito; o host do renderer/publicação de prévia resolve o
        rascunho e usa o conteúdo guardado (`activity-preview.cjs:315-322`). */
     if (opcoes.daPonte && previaId && temConteudoAtividade(brutoSpec)) {
-      throw erroLojaAtividade('BAD_INPUT', textoAtividade('previewConflict'));
+      throw erroCatalogo('BAD_INPUT', 'previewConflict');
     }
     /* 1. Prévia (`desk/activity-host.cjs:57-64,106`): resolve o rascunho antes
        de medir, guardar ou normalizar; ausente/vencido vira previewMissing. */
@@ -1324,7 +1311,7 @@ function criarMetodosCartaoAtividades(deps) {
     if (brutoSpec === undefined && previaId) {
       const rascunho = rascunhosPrevia.draftSpec(escopoRascunho, previaId);
       if (!rascunho) {
-        throw new Error(textoAtividade('previewMissing', {received: descreverRecebido(entrada.previaId)}));
+        throw erroTexto('previewMissing', {received: descreverRecebido(entrada.previaId)});
       }
       brutoSpec = rascunho;
     } else if (brutoSpec === undefined) {
@@ -1332,7 +1319,7 @@ function criarMetodosCartaoAtividades(deps) {
     } else if (previaId) {
       const conteudo = rascunhosPrevia.resolve(escopoRascunho, previaId);
       if (!conteudo) {
-        throw new Error(textoAtividade('previewMissing', {received: descreverRecebido(previaBruta)}));
+        throw erroTexto('previewMissing', {received: descreverRecebido(previaBruta)});
       }
       brutoSpec = {...brutoSpec, ...conteudo};
     }
@@ -1342,9 +1329,9 @@ function criarMetodosCartaoAtividades(deps) {
     const temPeca = !!(specResolvido && typeof specResolvido === 'object' && specResolvido.peca);
     const guarda = async () => {
       const escopo = await escopoVigentePara(entrada.scopeRef);
-      if (!escopo) throw new Error(textoNaoPublicada());
+      if (!escopo) throw erroTexto('naoPublicada');
       if (typeof entrada.toolCallId !== 'string' || !entrada.toolCallId.trim()) {
-        throw new Error(textoAtividade('callerMissing', {received: descreverRecebido(entrada.toolCallId)}));
+        throw erroTexto('callerMissing', {received: descreverRecebido(entrada.toolCallId)});
       }
       return escopo;
     };
@@ -1353,7 +1340,7 @@ function criarMetodosCartaoAtividades(deps) {
        com o spec ainda cru (a normalização é o último passo, no store). */
     if (temPeca && await escopoVigentePara(entrada.scopeRef)) {
       if (typeof deps.checkPiece !== 'function') {
-        throw new Error(textoAtividade('pieceRecording', {received: descreverRecebido(deps.checkPiece ?? null)}));
+        throw erroTexto('pieceRecording', {received: descreverRecebido(deps.checkPiece ?? null)});
       }
       await deps.checkPiece(specResolvido);
     }
@@ -1362,7 +1349,7 @@ function criarMetodosCartaoAtividades(deps) {
       ? async (/** @type {Record<string, string>} */ entradas) => {
         const total = await Promise.resolve().then(() => deps.checkPiece(specResolvido, entradas)).catch(() => 1);
         if (!await escopoVigentePara(entrada.scopeRef)) {
-          throw new Error(textoAtividade('sessionChangedPublishing'));
+          throw erroTexto('sessionChangedPublishing');
         }
         return total;
       }
@@ -1382,7 +1369,7 @@ function criarMetodosCartaoAtividades(deps) {
       let activityId = '';
       if (activityIdBruto !== undefined && activityIdBruto !== null && activityIdBruto !== '') {
         if (typeof activityIdBruto !== 'string' || !idAtividadeSeguro(activityIdBruto)) {
-          throw new Error(textoAtividade('badRevision', {received: descreverRecebido(activityIdBruto)}));
+          throw erroTexto('badRevision', {received: descreverRecebido(activityIdBruto)});
         }
         activityId = activityIdBruto;
       }
@@ -1390,7 +1377,7 @@ function criarMetodosCartaoAtividades(deps) {
         || (specResolvido && typeof specResolvido === 'object'
           && typeof /** @type {any} */ (specResolvido).previaId === 'string'
           ? /** @type {any} */ (specResolvido).previaId : '');
-      const alvo = alvoDaRevisao(await itensDaConversaAtividade(escopoAtual.conversationId), {
+      const alvo = alvoDaRevisao(await listarItensDaLoja(escopoAtual.conversationId), {
         activityId, previaId: previaIdResolvida,
       });
       /* 6. Normalização (`desk/activity-host.cjs:124` → `activity-store.cjs:453`):
@@ -1415,10 +1402,10 @@ function criarMetodosCartaoAtividades(deps) {
       });
       if (!item.reused) await gravarDocumentoHtmlAtividade(item, spec);
       if (!await escopoVigentePara(escopoAtual.scopeRef)) {
-        throw new Error(textoAtividade('sessionChangedPublishing'));
+        throw erroTexto('sessionChangedPublishing');
       }
       if (!lembrar(item, spec)) {
-        throw new Error(textoAtividade('documentInvalid', {id: item.id, version: item.version}));
+        throw erroTexto('documentInvalid', {id: item.id, version: item.version});
       }
       const atividade = {
         ...itemLeve(item),
@@ -1460,7 +1447,7 @@ function criarMetodosCartaoAtividades(deps) {
     const previaId = entrada && typeof entrada.previaId === 'string' ? entrada.previaId : '';
     const rascunho = previaId ? rascunhosPrevia.draftSpec(escopo, previaId) : null;
     if (!rascunho) {
-      throw new Error(textoAtividade('previewMissing', {received: descreverRecebido(previaId)}));
+      throw erroTexto('previewMissing', {received: descreverRecebido(previaId)});
     }
     return publicarAtividade({...entrada, spec: rascunho, previaId, toolCallId: `previa:${previaId}`});
   }
@@ -1484,7 +1471,7 @@ function criarMetodosCartaoAtividades(deps) {
      do renderer não alcança: a fonte mora na matéria, a cópia na Livre. */
 
   async function listarAtividadesDaConversa(conversationId) {
-    return (await itensDaConversaAtividade(conversationId)).map((item) => itemLeve({...item}));
+    return (await listarItensDaLoja(conversationId)).map((item) => itemLeve({...item}));
   }
 
   async function estadoDeItem(item) {
@@ -1499,7 +1486,7 @@ function criarMetodosCartaoAtividades(deps) {
     const limpo = validarEstadoAtividade(estadoBruto, idiomaAtividade());
     const conversationId = typeof item?.conversationId === 'string' ? item.conversationId : '';
     const {pasta, item: atual} = await itemComIndiceAtividade(conversationId, item.id, item.version);
-    if (atual.hash !== item.hash) throw erroLojaAtividade('STALE', textoAtividade('stale'));
+    if (atual.hash !== item.hash) throw erroCatalogo('STALE', 'stale');
     const arquivo = await carregarStateAtividade(pasta);
     const carimbo = Number.isFinite(updatedAt) ? updatedAt : agora();
     arquivo.items[chaveEstadoAtividade(atual)] = {
@@ -1864,6 +1851,9 @@ function criarMetodosCartaoAtividades(deps) {
     card.sendError = String(erro);
     await substituirCartao(sessao, todos, cards, card);
     const publico = cartaoPublico(card);
+    /* card-session.cjs:174: o envio recusado vai ao log fiel em `card`, com o
+       erro achatado (nunca o fio cru marcado). */
+    registrarLogFiel('card', 'info', `envio do cartão ${id} recusado: ${achatarTextoMensagem(erro)}`);
     emitirCartao({type: 'failed', conversationId: sessao, card: publico, retryable: comprovada, error: erro});
     return {ok: false, card: publico, retryable: comprovada, error: erro};
   }
@@ -1942,5 +1932,5 @@ function criarMetodosCartaoAtividades(deps) {
   };
 }
 
-export {criarMetodosCartaoAtividades, criarRascunhosPreviaAtividade, normalizarSpecAtividade, montarDocumentoAtividade, sha256HexTexto};
+export {criarMetodosCartaoAtividades, criarRascunhosPreviaAtividade, normalizarSpecAtividade, montarDocumentoAtividade, sha256HexTexto, marcarErroCatalogo, traduzirErroAtividade};
 

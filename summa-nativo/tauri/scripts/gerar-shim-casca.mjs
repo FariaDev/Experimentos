@@ -67,6 +67,7 @@ const MODULOS_EMBUTIDOS = [
   'busca-consulta.mjs',
   'busca-resolucao.mjs',
   'busca-fontes-shim.mjs',
+  'estudo-ciclo.mjs',
   'estudo-shim.mjs',
   'cartao-atividades-shim.mjs',
   'peca-shim.mjs',
@@ -122,11 +123,33 @@ function lerNormalizado(caminho) {
   return fs.readFileSync(caminho, 'utf8').replace(/\r\n/g, '\n');
 }
 
+/** O catálogo pt-BR lido uma vez da fonte única (`src/locales/pt-BR.json`). */
+let catalogoLogPtBrCache = '';
+function catalogoLogPtBr() {
+  if (!catalogoLogPtBrCache) {
+    const origem = path.join(RAIZ, 'casca-real', 'src', 'locales', 'pt-BR.json');
+    const catalogo = JSON.parse(lerNormalizado(origem));
+    /* `/^import /m` no fim do gerador proíbe imports no bloco clássico; o
+       mapa vira uma constante literal no ponto do import JSON do módulo. */
+    catalogoLogPtBrCache = `const CATALOGO_LOG_PT_BR = ${JSON.stringify(catalogo)};\n`;
+  }
+  return catalogoLogPtBrCache;
+}
+
 /** @param {string} relativo caminho sob casca-real/ @returns {string} o corpo embutível */
 function corpoEmbutivel(relativo) {
-  return lerNormalizado(path.join(RAIZ, 'casca-real', relativo))
+  let corpo = lerNormalizado(path.join(RAIZ, 'casca-real', relativo));
+  if (relativo === 'tutor-falhas.mjs') {
+    const importJson = /^import CATALOGO_LOG_PT_BR from '\.\/src\/locales\/pt-BR\.json' with \{type: 'json'\};\n/m;
+    if (!importJson.test(corpo)) {
+      throw new Error("gerar-shim-casca: import JSON do catálogo não encontrado em tutor-falhas.mjs; esperado `import CATALOGO_LOG_PT_BR from './src/locales/pt-BR.json' with {type: 'json'};`.");
+    }
+    corpo = corpo.replace(importJson, () => catalogoLogPtBr());
+  }
+  return corpo
     .replace(/^\/\/ @ts-check\n/, '')
     .replace(/^import \{[^}]*\} from '[^']+';\n/gm, '')
+    .replace(/^import [A-Za-z_$][\w$]* from '\.\/src\/generated\/[^']+';\n/gm, '')
     .replace(/^export /gm, '');
 }
 
@@ -187,14 +210,23 @@ function corpoEmbutivelIsolado(relativo) {
   return `const {describeReceived: descreverRecebidoFiel} = (() => {\n${corpoEmbutivel(relativo)}\nreturn {describeReceived};\n})();`;
 }
 
+/* Núcleos gerados usados pelos módulos embutidos (hoje `config-shim.mjs`):
+   o import ESM é removido no corpo embutido; o artefato vira uma IIFE no
+   mesmo escopo do shim, como `MODULOS_EM_ESCOPO` faz para os outros. */
+const CORES_EMBUTIDOS = {
+  configCore: 'src/generated/config.core.js',
+  coursesCore: 'src/generated/courses.core.js',
+};
+
 const prefixos = [
+  ...Object.entries(CORES_EMBUTIDOS).map(([nome, relativo]) => `const ${nome} = (() => {\n${corpoCoreEmbutivel(relativo)}\n})();`),
   ...MODULOS_EMBUTIDOS.map(corpoEmbutivelIsolado),
   ...MODULOS_EM_ESCOPO.map(moduloEmEscopo),
 ];
 
 const corpo = lerNormalizado(fonte)
   .replace(/^\/\/ @ts-check\n/, '')
-  .replace(/^import \{[^}]*\} from '\.\/(backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|modelos-rolagem-shim|tutor-fake|tutor-falhas|ggb-cache|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|erro-detalhe|provedores-shim|livros-shim|abrir-promovida-estudo|busca-texto-caminhos|busca-rotulos-fontes|busca-extracao|busca-consulta|busca-resolucao|busca-fontes-shim|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-materiais|xopp-shim|estado-shim|sidechat-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|material-previa-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim|line-height-normal-gerado|tutor-mcp-shim|loja-tutor|fila-conversa|loja-conversa|loja-sessoes|loja-lateral|turno-principal)\.mjs';\n/gm, '')
+  .replace(/^import \{[^}]*\} from '\.\/(backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|modelos-rolagem-shim|tutor-fake|tutor-falhas|ggb-cache|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|erro-detalhe|provedores-shim|livros-shim|abrir-promovida-estudo|busca-texto-caminhos|busca-rotulos-fontes|busca-extracao|busca-consulta|busca-resolucao|busca-fontes-shim|estudo-ciclo|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-materiais|xopp-shim|estado-shim|sidechat-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|material-previa-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim|line-height-normal-gerado|tutor-mcp-shim|loja-tutor|fila-conversa|loja-conversa|loja-sessoes|loja-lateral|turno-principal)\.mjs';\n/gm, '')
   .replace(/^import \{[^}]*\} from '\.\/src\/(opencode-providers-state|study\/study-plan|study\/quadro\/quadro-state|materials\/model)\.mjs';\n/gm, '')
   .replace(
     "import {invoke} from '@tauri-apps/api/core';",

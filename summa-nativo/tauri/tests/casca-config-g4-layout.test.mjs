@@ -20,6 +20,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
+import {CSS_LINE_HEIGHT_NORMAL} from '../casca-real/line-height-normal-gerado.mjs';
+
 const shim = readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
 const casca = readFileSync(new URL('../casca.html', import.meta.url), 'utf8');
 const cssSettings = readFileSync(new URL('../casca-real/src/settings/settings.css', import.meta.url), 'utf8');
@@ -38,7 +40,6 @@ const REGRA_CONFIG_G4 =
   '#cfg-layout .set-sec>legend{line-height:16px;width:fit-content}' +
   '#cfg-layout .cfg-layout-panel>label,#cfg-layout .cfg-layout-prefer-title{line-height:16px}' +
   '#cfg-layout .fine{line-height:16px}' +
-  '#cfg-layout .cfg-layout-preview-toggle{line-height:14.6px}' +
   '#settings-dialog .settings-hint{line-height:16px}';
 
 test('shim não grava mesa.density no boot (produto igual à fiel: default Padrão vem do density.mjs)', () => {
@@ -55,6 +56,9 @@ test('override de layout das Configurações existe no shim com escopo exato e �
   assert.ok(shim.includes(REGRA_CONFIG_G4), 'regras por seção com os valores medidos presentes');
   assert.ok(shim.includes('function aplicarEstiloConfigLineHeight()'), 'função do override definida');
   assert.ok(shim.includes('aplicarEstiloConfigLineHeight();'), 'override chamado no boot');
+  assert.ok(!shim.includes('#cfg-layout .cfg-layout-preview-toggle{line-height:14.6px}'), 'override manual do chip de prévia removido do shim');
+  assert.ok(CSS_LINE_HEIGHT_NORMAL.includes('#cfg-layout-preview-toggle{line-height:14.5px}'),
+    'gerador cobre o chip de prévia (font-size inline em layout-settings.mjs) com o valor da tabela');
 });
 
 test('casca.html regenerado carrega o override e não tem seed de densidade', () => {

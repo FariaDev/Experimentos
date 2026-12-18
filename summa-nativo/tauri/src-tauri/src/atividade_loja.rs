@@ -10,7 +10,11 @@ use serde_json::Value;
 
 use crate::config::{gravar_atomico, ler_bytes_com_retry};
 
-/// Teto de um arquivo da loja (o estado da 1.5.3 soma no máximo ~4,3 MiB).
+/// Teto de escrita de um arquivo da loja (o estado da 1.5.3 soma no máximo ~4,3 MiB).
+/// A leitura não tem teto e decodifica UTF-8 de forma tolerante, como o
+/// `fs.readFileSync(file, 'utf8')` da 1.5.3: bytes inválidos viram U+FFFD e o
+/// `JSON.parse` do shim devolve o `ActivityStoreError('CORRUPT')` do catálogo
+/// (`err.activity.corruptFile`), nunca um erro cru deste comando.
 pub const MAX_ARQUIVO_ATIVIDADE_BYTES: usize = 8 * 1024 * 1024;
 /// Teto da versão (o mesmo `normalizeVersion` de `activity-store.cjs:200-206`).
 pub const MAX_VERSAO_ATIVIDADE: u64 = 1_000_000;
@@ -80,17 +84,7 @@ fn caminho_doc(dir: &Path, pasta: &str, id: &str, versao: u64) -> Result<PathBuf
 
 fn ler_texto(caminho: &Path, comando: &str, etiqueta: &str) -> Result<Option<String>, String> {
     match ler_bytes_com_retry(caminho) {
-        Ok(bytes) => {
-            if bytes.len() > MAX_ARQUIVO_ATIVIDADE_BYTES {
-                return Err(format!(
-                    "{comando}: recebido {} bytes em {etiqueta}; esperado no máximo {MAX_ARQUIVO_ATIVIDADE_BYTES}.",
-                    bytes.len()
-                ));
-            }
-            String::from_utf8(bytes).map(Some).map_err(|_| {
-                format!("{comando}: {etiqueta} não é UTF-8; esperado JSON em texto.")
-            })
-        }
+        Ok(bytes) => Ok(Some(String::from_utf8_lossy(&bytes).into_owned())),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(format!("{comando}: leitura de {etiqueta} falhou: {e}")),
     }
@@ -303,6 +297,29 @@ mod testes {
             .join("act-abc123-v2.json")
             .is_file());
         assert_eq!(listar_pastas_atividade(&dir).unwrap(), vec![pasta]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn le_utf8_invalido_como_node_e_sem_teto_de_leitura() {
+        let dir = dir_teste("utf8");
+        let pasta = pasta_ok();
+        let arquivo = dir.join("activities").join(&pasta).join("index.json");
+        std::fs::create_dir_all(arquivo.parent().unwrap()).unwrap();
+        /* `fs.readFileSync(file, 'utf8')` da 1.5.3 decodifica com U+FFFD e o
+           JSON.parse do shim vira ActivityStoreError CORRUPT corruptFile; não
+           pode virar erro cru do comando Rust. */
+        std::fs::write(&arquivo, [b'{', 0xff, b'}']).unwrap();
+        assert_eq!(
+            ler_index_atividade(&dir, &pasta).unwrap().as_deref(),
+            Some("{\u{FFFD}}")
+        );
+        let grande = "a".repeat(MAX_ARQUIVO_ATIVIDADE_BYTES + 16);
+        std::fs::write(&arquivo, &grande).unwrap();
+        assert_eq!(
+            ler_index_atividade(&dir, &pasta).unwrap().as_deref(),
+            Some(grande.as_str())
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
