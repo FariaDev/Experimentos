@@ -12,9 +12,9 @@
      `opencodeControlCaps` com catálogo/níveis do snapshot
      (`tutor-engine-host.cjs:209`, `service.cjs:25-34`,
      `opencode-controls.cjs:155-159`);
-   - restaurar backup com turno aberto é recusado antes de confirmar ou
-     aplicar, como o `idle` do `registerBackupHost` (`main.cjs`,
-     `study-backup-host.cjs:14`). */
+   - restaurar backup com turno aberto mostra o diálogo e é recusado depois
+     do "sim", sem aplicar, como o `idle` do `registerBackupHost`
+     (`main.cjs:270`, `study-backup-host.cjs:14,33-42`). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -257,7 +257,7 @@ function recusaDeOperacaoAberta(erro) {
   return ['pt-BR', 'en'].map((idioma) => mensagemBackup(idioma, 'err.idle.operation')).includes(erro?.message);
 }
 
-test('restaurar backup com turno do tutor aberto é recusado sem confirmar nem aplicar; o fim do turno libera', async () => {
+test('restaurar backup com turno do tutor aberto mostra o diálogo, recusa depois do sim e não aplica; o fim do turno libera', async () => {
   const {desk} = await carregarApp('restaurar');
   await desk.connect('id-restaurar');
   const previa = await desk.backupRestorePreview('snap-sintetico');
@@ -265,11 +265,15 @@ test('restaurar backup com turno do tutor aberto é recusado sem confirmar nem a
 
   await assert.rejects(() => desk.backupRestorePreview('snap-sintetico'), recusaDeOperacaoAberta, 'turno aberto recusa a prévia');
   await assert.rejects(() => desk.backupRestoreApply(previa.planId), recusaDeOperacaoAberta, 'turno aberto recusa a aplicação');
-  assert.deepEqual(cena.copia, ['casca_copia_preparar'], 'a recusa vem antes de confirmar e de tocar no disco');
+  assert.deepEqual(cena.copia, ['casca_copia_preparar', 'casca_confirmar'], 'o diálogo aparece e o disco não é tocado');
+
+  cena.confirmar = () => false;
+  assert.deepEqual(await desk.backupRestoreApply(previa.planId), {cancelled: true, applied: false}, 'o "não" cancela sem recusa, mesmo com turno aberto');
+  cena.confirmar = () => true;
 
   emitirSse('session.execution.succeeded', {sessionID: 'ses_recusa'});
   assert.equal((await desk.backupRestoreApply(previa.planId)).applied, true, 'o mesmo plano vale depois do turno');
-  assert.deepEqual(cena.copia, ['casca_copia_preparar', 'casca_confirmar', 'casca_copia_aplicar']);
+  assert.deepEqual(cena.copia, ['casca_copia_preparar', 'casca_confirmar', 'casca_confirmar', 'casca_confirmar', 'casca_copia_aplicar']);
   assert.deepEqual(await desk.prompt({text: 'Depois do restauro.', attemptId: 't-pos'}), {streaming: true},
     'o restauro não deixa turno preso');
 });
