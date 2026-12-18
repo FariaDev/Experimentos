@@ -120,6 +120,7 @@ async function subirCasca({sufixo, estadoInicial, estudio = new Map(), livros = 
       if (comando === 'casca_curso_pdfs_listar') return [];
       if (comando === 'casca_curso_notas_listar') return [];
       if (comando === 'casca_livros_listar') return [...livros];
+      if (comando === 'casca_livro_referencia_existe') return livros.includes(args.id);
       if (comando === 'casca_stat_simples') return {tamanho: 10, mtimeMs: 0, ehArquivo: true};
       if (comando === 'casca_ggb_cache_ler') return '';
       if (comando === 'casca_ggb_cache_gravar') return null;

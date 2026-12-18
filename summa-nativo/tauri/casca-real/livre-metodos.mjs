@@ -186,12 +186,13 @@ function criarSessoesLivres(deps) {
   }
 
   /**
-   * Espera a mutação corrente terminar — o `activityMutate` fiel espera;
-   * troca/nova/abrir por aqui nunca atropelam uma importação em curso.
+   * Espera a mutação Livre corrente terminar (o `freeMutationIdle` fiel de
+   * `desk-guards-host.cjs:26,43`): só a mutação acorda a espera; o fim de
+   * uma navegação não a libera.
    * @returns {Promise<void>}
    */
   function esperarMutacao() {
-    if (!rotuloMutacao && !navEmCurso) return Promise.resolve();
+    if (!rotuloMutacao) return Promise.resolve();
     return new Promise((resolver) => esperasMutacao.push(resolver));
   }
 
@@ -235,7 +236,6 @@ function criarSessoesLivres(deps) {
       return await operacao();
     } finally {
       navEmCurso = false;
-      acordarEsperasMutacao();
     }
   }
 

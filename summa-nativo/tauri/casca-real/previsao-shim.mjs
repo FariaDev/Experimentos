@@ -16,6 +16,9 @@ const QUIET_MS = 300;
 const SETTLE_MAX_MS = 3000;
 const MAX_CONSOLE = 200;
 const MAX_TEXTO_CONSOLE = 2000;
+/* Larguras do núcleo (`measureWidths` fiel, `desk/src/activity-view.mjs:43`
+   → `activityview.core.js:221-223`), usadas pela publicação (`measure`). */
+const LARGURAS_QUADRO = [320, 375, 430, 520, 640, 728, 860, 1000, 1144];
 
 /** @param {number} ms @returns {Promise<void>} */
 const esperarAssentar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -230,8 +233,92 @@ export function criarMedidorDePrevia({montarDocumento, montarDocumentoEstatico, 
     }
   }
 
+  /**
+   * Mede o spec nas larguras do núcleo (`measureWidths` fiel) num só iframe,
+   * como o `measure` de `desk/activity-preview.cjs:283-306`: devolve os pares
+   * largura→altura e o console da medição (erro de console recusa a publicação
+   * no host; falha da medição em si vai como `heights: undefined`).
+   * @param {any} spec
+   * @returns {Promise<{heights?: number[][], consoleMessages: {level: string, text: string}[]}>}
+   */
+  async function medirAlturas(spec) {
+    /** @type {{level: string, text: string}[]} */
+    const consoleMessages = [];
+    if (typeof document === 'undefined' || typeof window === 'undefined') {
+      return {heights: undefined, consoleMessages};
+    }
+    const quadro = document.createElement('iframe');
+    quadro.style.cssText = `position:fixed;left:-10000px;top:0;width:${LARGURAS_QUADRO[0]}px;height:900px;visibility:hidden;border:0`;
+    quadro.title = 'Medição da atividade';
+    let altura = 0;
+    let pronto = false;
+    let tamanhos = 0;
+    /** @param {MessageEvent} evento */
+    const aoReceber = (evento) => {
+      if (evento.source !== quadro.contentWindow) return;
+      const dados = evento.data;
+      if (!dados || typeof dados !== 'object') return;
+      if (dados.v === 1 && dados.type === 'ready' && dados.payload && typeof dados.payload.height === 'number') {
+        altura = dados.payload.height;
+        pronto = true;
+      } else if (dados.jsonrpc === '2.0' && dados.method === 'notifications/message' && dados.params) {
+        const nivel = NIVEIS_CONSOLE[String(dados.params.logger || '')]
+          || (dados.params.level === 'error' ? 'error' : dados.params.level === 'warning' ? 'warning' : 'info');
+        if (consoleMessages.length < MAX_CONSOLE) {
+          consoleMessages.push({level: nivel, text: String(dados.params.data || '').slice(0, MAX_TEXTO_CONSOLE)});
+        }
+      } else if (dados.jsonrpc === '2.0' && dados.method === 'ui/notifications/size-changed' && typeof dados.params?.height === 'number') {
+        altura = dados.params.height;
+        tamanhos += 1;
+      }
+    };
+    window.addEventListener('message', aoReceber);
+    /** @type {number[][]} */
+    let pares = [];
+    try {
+      (document.body || document.documentElement).appendChild(quadro);
+      const documento = montarDocumento(spec, 'light');
+      contador += 1;
+      quadro.src = await urlDoProtocolo(`act-med-alt-${contador}`, 1, documento);
+      const inicio = Date.now();
+      while (!pronto && Date.now() - inicio < prazoMs) {
+        await esperarAssentar(100);
+      }
+      if (pronto) {
+        for (const largura of LARGURAS_QUADRO) {
+          quadro.style.width = `${largura}px`;
+          let ultimoConhecido = tamanhos;
+          let ultimaMudanca = Date.now();
+          const inicioSettle = Date.now();
+          while (Date.now() - inicioSettle < SETTLE_MAX_MS) {
+            await esperarAssentar(40);
+            if (tamanhos !== ultimoConhecido) {
+              ultimoConhecido = tamanhos;
+              ultimaMudanca = Date.now();
+            } else if (Date.now() - ultimaMudanca >= QUIET_MS) {
+              break;
+            }
+          }
+          if (!(Number(altura) > 0)) {
+            pares = [];
+            break;
+          }
+          pares.push([largura, Math.round(Number(altura))]);
+        }
+        if (pares.length !== LARGURAS_QUADRO.length) pares = [];
+      }
+    } catch {
+      pares = [];
+    } finally {
+      window.removeEventListener('message', aoReceber);
+      quadro.remove();
+    }
+    return {heights: pares.length ? pares : undefined, consoleMessages};
+  }
+
   return {
     medir,
+    medirAlturas,
     medirDocumento,
     /** O documento que `medir` montaria (a impressão relê os mesmos bytes). @param {any} spec @param {string} [tema] @returns {string} */
     montarDocumento: (spec, tema) => montarDocumento(spec, tema),

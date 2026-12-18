@@ -132,6 +132,9 @@ function criarMundoCartao() {
     montarCorpoPeca: (p) => peca.montarCorpoPeca(p),
     cssRoteiroPeca: () => peca.cssRoteiro(),
     idiomaAtividade: () => 'pt-BR',
+    /* `checkPiece` do host fiel (`desk/activity-host.cjs:107-110`,
+       `desk/activity-preview.cjs:229-236`): a peça é validada no publish. */
+    checkPiece: (spec) => peca.verificarRoteiro(spec.peca, {}),
   });
   return {cartao, arquivos};
 }
@@ -141,8 +144,10 @@ test('fatia12 nº 7: integração criar → inspecionar pela loja (a peça sai e
   const payload = peca.montarPayloadPeca({...PECA_OK, alternativeMarkdown: 'Busca passo a passo'});
   assert.equal(peca.verificarRoteiro(payload.spec.peca, {}), 2);
   const escopo = await cartao.metodos.activityScope();
+  /* `guard()` fiel (`desk/activity-host.cjs:114`): publicar exige toolCallId
+     não vazio; o payload de `criar_peca` sempre traz a identidade da chamada. */
   const publicado = await cartao.activityPublishPreview({
-    scopeRef: escopo.scopeRef, spec: payload.spec, toolCallId: payload.toolCallId,
+    scopeRef: escopo.scopeRef, spec: payload.spec, toolCallId: payload.toolCallId || 'tc-fatia12',
   });
   assert.ok(/^act-[a-z0-9][a-z0-9-]{2,63}$/.test(publicado.id));
   const documento = arquivos.get(`doc:${publicado.id}@${publicado.version}`);
