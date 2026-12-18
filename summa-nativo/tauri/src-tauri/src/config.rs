@@ -27,11 +27,6 @@ const MAX_VARREDURA: usize = 20_000;
 static TEMPORARIO_CONTADOR: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
 
-/// Grava `bytes` em `caminho` por temporário vizinho único + rename
-/// (atômico no mesmo volume), como o `atomicWrite` da 1.5.3
-/// (`json-file.cjs:38`): cria a pasta pai, descarrega o temporário
-/// (escrita + fsync) e renomeia; quem lê o destino nunca vê o arquivo
-/// pela metade. Falha no meio limpa o temporário e preserva o destino.
 /// Erro interno da escrita atômica: a mensagem de sempre e o código do SO no
 /// formato do `error.code` do Node (ENOSPC/EACCES/...), para o log fiel.
 #[derive(Debug)]
@@ -82,6 +77,11 @@ fn codigo_erro_io(erro: &std::io::Error) -> String {
     .to_string()
 }
 
+/// Grava `bytes` em `caminho` por temporário vizinho único + rename
+/// (atômico no mesmo volume), como o `atomicWrite` da 1.5.3
+/// (`json-file.cjs:38`): cria a pasta pai, descarrega o temporário
+/// (escrita + fsync) e renomeia; quem lê o destino nunca vê o arquivo
+/// pela metade. Falha no meio limpa o temporário e preserva o destino.
 pub fn gravar_atomico(caminho: &Path, bytes: &[u8]) -> Result<(), String> {
     gravar_atomico_detalhado(caminho, bytes, false).map_err(|erro| erro.mensagem)
 }

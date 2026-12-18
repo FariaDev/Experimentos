@@ -107,3 +107,18 @@ test('logs 1.5.3 config: caminho vazio não gera aviso de executável ignorado',
   await fabrica.metodos.saveConfig({vaultPath: '/v', courses: [], opencodePath: '', xournalPath: '', claudePath: ''});
   assert.deepEqual(fabrica.logs, []);
 });
+
+test('logs 1.5.3 config: erro estruturado do Rust não vira [object Object] no diagnóstico da calculadora', async () => {
+  const {deps, metodos, disco} = montarConfig();
+  disco.config = {desk: {calculator: false}};
+  /** @type {Array<[string, unknown]>} */
+  const chamadas = [];
+  const invokeBase = deps.invoke;
+  deps.invoke = async (comando, args) => {
+    if (comando === 'casca_config_gravar') throw {message: 'disco cheio', code: 'ENOSPC'};
+    return invokeBase(comando, args);
+  };
+  /** @type {any} */ (deps).registrarChamada = (/** @type {string} */ nome, /** @type {unknown} */ detalhe) => { chamadas.push([nome, detalhe]); };
+  await metodos.setCalculatorVisible(true);
+  assert.deepEqual(chamadas.filter(([nome]) => nome === 'setCalculatorVisibleFalha'), [['setCalculatorVisibleFalha', 'disco cheio']]);
+});

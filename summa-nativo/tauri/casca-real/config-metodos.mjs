@@ -59,6 +59,12 @@ export function escolherPdfPreferidoMetodos(biblioteca, painel, usados) {
   return primeiro?.path || null;
 }
 
+/** Frase de um erro do `invoke`: o Tauri rejeita com texto ou com o
+ * `{message, code}` de `casca_config_gravar`. @param {any} erro @returns {string} */
+export function mensagemDoErroInvoke(erro) {
+  return typeof erro?.message === 'string' ? erro.message : String(erro);
+}
+
 /**
  * Cria os métodos de config e o construtor dos dados iniciais sobre as
  * dependências injetadas (o estado e o idioma moram no shim-boot).
@@ -434,11 +440,7 @@ export function criarMetodosConfig(deps) {
       } catch (erro) {
         /* boot-ipc-host.mts:145: o código do erro vai ao log, nunca à tela; a
            mensagem da tela continua a mesma (o Rust manda {message, code}). */
-        const mensagem = typeof erro === 'string'
-          ? erro
-          : erro && typeof erro === 'object' && typeof erro.message === 'string'
-            ? erro.message
-            : String(erro);
+        const mensagem = mensagemDoErroInvoke(erro);
         const code = String(erro?.code || erro?.name || 'Error');
         registrarLogFiel('config', 'info', `falha ao salvar configurações: ${code}`);
         deps.registrarChamada('saveConfigFalha', mensagem);
@@ -627,7 +629,7 @@ export function criarMetodosConfig(deps) {
       try {
         await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
       } catch (erro) {
-        deps.registrarChamada('setCalculatorVisibleFalha', String(erro));
+        deps.registrarChamada('setCalculatorVisibleFalha', mensagemDoErroInvoke(erro));
         return;
       }
       configGuardada = normalizada;

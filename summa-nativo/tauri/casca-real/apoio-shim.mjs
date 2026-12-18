@@ -486,14 +486,14 @@ export async function abrirConversaNoServe(opcoes) {
  * ausente) mantém a pendência sem log, como o callback `null` fiel.
  * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   sessoes: ReturnType<typeof criarLojaDeSessoes>,
- *   registrarChamada?: (n: string, d: unknown) => void}} deps
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void}} deps
  * @param {string} caminho @param {string} nome @param {string} idConversa
  * @param {string} idSessao @param {Record<string, any> | null} fallback
  * @returns {Promise<Record<string, any> | null>}
  */
 async function gravarSessaoPendenteNaVez(deps, caminho, nome, idConversa, idSessao, fallback) {
   const {invoke, sessoes} = deps;
-  const registrarChamada = deps.registrarChamada || (() => {});
+  const registrarLogFiel = deps.registrarLogFiel || (() => {});
   const pendente = sessaoPendenteDaConversa(nome);
   if (!pendente || pendente.id !== idSessao) return fallback || null;
   const atual = await sessoes.lerRegistro(caminho).catch(() => null);
@@ -514,7 +514,7 @@ async function gravarSessaoPendenteNaVez(deps, caminho, nome, idConversa, idSess
     return retorno(atual);
   } catch (erro) {
     if (marcarFalhaDaSessaoPendenteDaConversa(nome, idSessao)) {
-      registrarChamada('opencode', `id da sessão não gravado no descritor: ${erro?.message || erro}`);
+      registrarLogFiel('opencode', 'info', `id da sessão não gravado no descritor: ${erro?.message || erro}`);
     }
     return retorno(atual);
   }
@@ -526,7 +526,7 @@ async function gravarSessaoPendenteNaVez(deps, caminho, nome, idConversa, idSess
  * novo, sem timer. Sem pendência não toca no descritor.
  * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   sessoes: ReturnType<typeof criarLojaDeSessoes>,
- *   registrarChamada?: (n: string, d: unknown) => void}} deps
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void}} deps
  * @param {string} caminho
  * @returns {Promise<Record<string, any> | null>}
  */
@@ -564,7 +564,8 @@ async function tentarGravarSessaoPendenteDaConversa(deps, caminho) {
  *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>,
  *   sessoes: ReturnType<typeof criarLojaDeSessoes>,
  *   registrarChamada?: (n: string, d: unknown) => void,
- *   registrarReal?: (n: string, d: unknown) => void}} deps
+ *   registrarReal?: (n: string, d: unknown) => void,
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void}} deps
  * @param {string} caminho caminho absoluto do descritor da conversa
  * @param {Record<string, any>} registro descritor lido
  * @param {string} pasta pasta da conversa ('' recalcula pelo id do registro)
@@ -596,7 +597,7 @@ export async function admitirSessaoNoServidor(deps, caminho, registro, pasta, {r
     if (gravado) return fresco;
     guardarSessaoPendenteDaConversa(nome, idSessao);
     return (await gravarSessaoPendenteNaVez(
-      {invoke, sessoes, registrarChamada}, caminho, nome, id, idSessao, fresco)) || {...fresco, id, nativeSessionId: idSessao};
+      {invoke, sessoes, registrarLogFiel: deps.registrarLogFiel}, caminho, nome, id, idSessao, fresco)) || {...fresco, id, nativeSessionId: idSessao};
   });
 }
 
@@ -707,6 +708,7 @@ export async function publicarInstrucoesTutor({tutorHttp, serverId, texto, regis
  * por parâmetro); aqui ficam só os contratos com o renderer.
  * @param {{tutorLigado: () => boolean, registrarReal: (n: string, d: unknown) => void,
  *   registrarChamada: (n: string, d: unknown) => void, stubNomeado: (n: string) => any,
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void,
  *   garantirTutor: () => Promise<void>, tutorHttp: (m: string, r: string, c?: unknown, timeoutMs?: number) => Promise<any>,
  *   lerCatalogoTutor: () => Promise<Array<Record<string, any>>>,
  *   selecaoCorrenteTutor: (m: Array<Record<string, any>>) => Promise<any>,
@@ -896,7 +898,7 @@ export function criarMetodosTutor(deps) {
   async function tentarGravarSessaoPendenteDoAceite(descricao) {
     const caminho = String(descricao?.path || '');
     if (!caminho) return null;
-    return await tentarGravarSessaoPendenteDaConversa({invoke, sessoes, registrarChamada}, caminho);
+    return await tentarGravarSessaoPendenteDaConversa({invoke, sessoes, registrarLogFiel: deps.registrarLogFiel}, caminho);
   }
 
   /** Grava a fase de entrega no sidecar sem derrubar o envio (falha só loga). */
@@ -963,7 +965,7 @@ export function criarMetodosTutor(deps) {
     const gravado = await naFilaDaConversa(nomeConversa, async () => {
       guardarSessaoPendenteDaConversa(nomeConversa, nativeSessionId);
       return await gravarSessaoPendenteNaVez(
-        {invoke, sessoes, registrarChamada}, sessao.path, nomeConversa, id, nativeSessionId, null);
+        {invoke, sessoes, registrarLogFiel: deps.registrarLogFiel}, sessao.path, nomeConversa, id, nativeSessionId, null);
     });
     const nativeFinal = typeof gravado?.nativeSessionId === 'string' && gravado.nativeSessionId
       ? gravado.nativeSessionId : nativeSessionId;
@@ -976,7 +978,7 @@ export function criarMetodosTutor(deps) {
    *  descritor uma vez. */
   async function admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp, conversationId = '', notificarMcp = true}) {
     return await admitirSessaoNoServidor(
-      {invoke, tutorHttp, sessoes, registrarChamada, registrarReal},
+      {invoke, tutorHttp, sessoes, registrarChamada, registrarReal, registrarLogFiel: deps.registrarLogFiel},
       caminho, registro, pasta,
       {registrarMcp: registrarMcp ? (pastaDaVez) => registrarMcpNaPasta(pastaDaVez, notificarMcp, conversationId || caminho) : null},
     );

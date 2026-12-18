@@ -43,7 +43,7 @@ import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
 import {criarCacheGgb} from './ggb-cache.mjs';
 import {appDoRotuloConferir, assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mjs';
 import {criarMetodosAtalhos, intencaoZoomJanela} from './atalhos-shim.mjs';
-import {criarMetodosConfig} from './config-metodos.mjs';
+import {criarMetodosConfig, mensagemDoErroInvoke} from './config-metodos.mjs';
 import {causaArg, causaTexto} from './erro-detalhe.mjs';
 import {idiomaDoLocaleSistema, idiomaSalvoNormalizado, normalizarIdiomaTutor, resolverPlataforma} from './config-shim.mjs';
 import {criarMetodosProvedores} from './provedores-shim.mjs';
@@ -2632,11 +2632,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     try {
       await invoke('casca_config_gravar', {configJson: JSON.stringify(config)});
     } catch (erro) {
-      const mensagem = typeof erro === 'string'
-        ? erro
-        : erro && typeof erro === 'object' && typeof erro.message === 'string'
-          ? erro.message
-          : String(erro);
+      const mensagem = mensagemDoErroInvoke(erro);
       const code = erro && typeof erro === 'object' && typeof erro.code === 'string' && erro.code ? erro.code : '';
       throw Object.assign(new Error(mensagem), code ? {code} : {});
     }
@@ -5630,7 +5626,7 @@ const deskReal = {
   ...metodosMidia,
   /* Tutor real sobre o fake (B.3): métodos em apoio-shim.mjs. */
   ...criarMetodosTutor({
-    tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
+    tutorLigado, registrarReal, registrarChamada, registrarLogFiel, stubNomeado, garantirTutor, tutorHttp,
     agora: () => relogioProvaMs ?? Date.now(),
     afirmarSemMutacao: () => livreSessoes.afirmarSemMutacao(),
     afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
@@ -6153,7 +6149,7 @@ async function garantirSessaoLegadaNoServidor(caminho, ses, registro) {
   try {
     await garantirTutor();
     const atualizado = await admitirSessaoNoServidor(
-      {invoke, tutorHttp, sessoes, registrarChamada, registrarReal},
+      {invoke, tutorHttp, sessoes, registrarChamada, registrarReal, registrarLogFiel},
       caminho, registro, '',
       {
         registrarMcp: async (pasta) => {

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-zQK5NuOHNQBvf1iqamz34jr1PrqODR5WyF2MtvH6l5Q=' 'wasm-unsafe-eval' 'sha256-zQK5NuOHNQBvf1iqamz34jr1PrqODR5WyF2MtvH6l5Q=' 'sha256-zQK5NuOHNQBvf1iqamz34jr1PrqODR5WyF2MtvH6l5Q='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o9ohho0W4jPjDF0taBGJI3Juz0VPYNbaUKOf7aT1Y7M=' 'wasm-unsafe-eval' 'sha256-o9ohho0W4jPjDF0taBGJI3Juz0VPYNbaUKOf7aT1Y7M=' 'sha256-o9ohho0W4jPjDF0taBGJI3Juz0VPYNbaUKOf7aT1Y7M='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -7369,6 +7369,12 @@ function escolherPdfPreferidoMetodos(biblioteca, painel, usados) {
   return primeiro?.path || null;
 }
 
+/** Frase de um erro do `invoke`: o Tauri rejeita com texto ou com o
+ * `{message, code}` de `casca_config_gravar`. @param {any} erro @returns {string} */
+function mensagemDoErroInvoke(erro) {
+  return typeof erro?.message === 'string' ? erro.message : String(erro);
+}
+
 /**
  * Cria os métodos de config e o construtor dos dados iniciais sobre as
  * dependências injetadas (o estado e o idioma moram no shim-boot).
@@ -7744,11 +7750,7 @@ function criarMetodosConfig(deps) {
       } catch (erro) {
         /* boot-ipc-host.mts:145: o código do erro vai ao log, nunca à tela; a
            mensagem da tela continua a mesma (o Rust manda {message, code}). */
-        const mensagem = typeof erro === 'string'
-          ? erro
-          : erro && typeof erro === 'object' && typeof erro.message === 'string'
-            ? erro.message
-            : String(erro);
+        const mensagem = mensagemDoErroInvoke(erro);
         const code = String(erro?.code || erro?.name || 'Error');
         registrarLogFiel('config', 'info', `falha ao salvar configurações: ${code}`);
         deps.registrarChamada('saveConfigFalha', mensagem);
@@ -7937,7 +7939,7 @@ function criarMetodosConfig(deps) {
       try {
         await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
       } catch (erro) {
-        deps.registrarChamada('setCalculatorVisibleFalha', String(erro));
+        deps.registrarChamada('setCalculatorVisibleFalha', mensagemDoErroInvoke(erro));
         return;
       }
       configGuardada = normalizada;
@@ -24503,14 +24505,14 @@ async function abrirConversaNoServe(opcoes) {
  * ausente) mantém a pendência sem log, como o callback `null` fiel.
  * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   sessoes: ReturnType<typeof criarLojaDeSessoes>,
- *   registrarChamada?: (n: string, d: unknown) => void}} deps
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void}} deps
  * @param {string} caminho @param {string} nome @param {string} idConversa
  * @param {string} idSessao @param {Record<string, any> | null} fallback
  * @returns {Promise<Record<string, any> | null>}
  */
 async function gravarSessaoPendenteNaVez(deps, caminho, nome, idConversa, idSessao, fallback) {
   const {invoke, sessoes} = deps;
-  const registrarChamada = deps.registrarChamada || (() => {});
+  const registrarLogFiel = deps.registrarLogFiel || (() => {});
   const pendente = sessaoPendenteDaConversa(nome);
   if (!pendente || pendente.id !== idSessao) return fallback || null;
   const atual = await sessoes.lerRegistro(caminho).catch(() => null);
@@ -24531,7 +24533,7 @@ async function gravarSessaoPendenteNaVez(deps, caminho, nome, idConversa, idSess
     return retorno(atual);
   } catch (erro) {
     if (marcarFalhaDaSessaoPendenteDaConversa(nome, idSessao)) {
-      registrarChamada('opencode', `id da sessão não gravado no descritor: ${erro?.message || erro}`);
+      registrarLogFiel('opencode', 'info', `id da sessão não gravado no descritor: ${erro?.message || erro}`);
     }
     return retorno(atual);
   }
@@ -24543,7 +24545,7 @@ async function gravarSessaoPendenteNaVez(deps, caminho, nome, idConversa, idSess
  * novo, sem timer. Sem pendência não toca no descritor.
  * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   sessoes: ReturnType<typeof criarLojaDeSessoes>,
- *   registrarChamada?: (n: string, d: unknown) => void}} deps
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void}} deps
  * @param {string} caminho
  * @returns {Promise<Record<string, any> | null>}
  */
@@ -24581,7 +24583,8 @@ async function tentarGravarSessaoPendenteDaConversa(deps, caminho) {
  *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>,
  *   sessoes: ReturnType<typeof criarLojaDeSessoes>,
  *   registrarChamada?: (n: string, d: unknown) => void,
- *   registrarReal?: (n: string, d: unknown) => void}} deps
+ *   registrarReal?: (n: string, d: unknown) => void,
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void}} deps
  * @param {string} caminho caminho absoluto do descritor da conversa
  * @param {Record<string, any>} registro descritor lido
  * @param {string} pasta pasta da conversa ('' recalcula pelo id do registro)
@@ -24613,7 +24616,7 @@ async function admitirSessaoNoServidor(deps, caminho, registro, pasta, {registra
     if (gravado) return fresco;
     guardarSessaoPendenteDaConversa(nome, idSessao);
     return (await gravarSessaoPendenteNaVez(
-      {invoke, sessoes, registrarChamada}, caminho, nome, id, idSessao, fresco)) || {...fresco, id, nativeSessionId: idSessao};
+      {invoke, sessoes, registrarLogFiel: deps.registrarLogFiel}, caminho, nome, id, idSessao, fresco)) || {...fresco, id, nativeSessionId: idSessao};
   });
 }
 
@@ -24724,6 +24727,7 @@ async function publicarInstrucoesTutor({tutorHttp, serverId, texto, registrarRea
  * por parâmetro); aqui ficam só os contratos com o renderer.
  * @param {{tutorLigado: () => boolean, registrarReal: (n: string, d: unknown) => void,
  *   registrarChamada: (n: string, d: unknown) => void, stubNomeado: (n: string) => any,
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void,
  *   garantirTutor: () => Promise<void>, tutorHttp: (m: string, r: string, c?: unknown, timeoutMs?: number) => Promise<any>,
  *   lerCatalogoTutor: () => Promise<Array<Record<string, any>>>,
  *   selecaoCorrenteTutor: (m: Array<Record<string, any>>) => Promise<any>,
@@ -24913,7 +24917,7 @@ function criarMetodosTutor(deps) {
   async function tentarGravarSessaoPendenteDoAceite(descricao) {
     const caminho = String(descricao?.path || '');
     if (!caminho) return null;
-    return await tentarGravarSessaoPendenteDaConversa({invoke, sessoes, registrarChamada}, caminho);
+    return await tentarGravarSessaoPendenteDaConversa({invoke, sessoes, registrarLogFiel: deps.registrarLogFiel}, caminho);
   }
 
   /** Grava a fase de entrega no sidecar sem derrubar o envio (falha só loga). */
@@ -24980,7 +24984,7 @@ function criarMetodosTutor(deps) {
     const gravado = await naFilaDaConversa(nomeConversa, async () => {
       guardarSessaoPendenteDaConversa(nomeConversa, nativeSessionId);
       return await gravarSessaoPendenteNaVez(
-        {invoke, sessoes, registrarChamada}, sessao.path, nomeConversa, id, nativeSessionId, null);
+        {invoke, sessoes, registrarLogFiel: deps.registrarLogFiel}, sessao.path, nomeConversa, id, nativeSessionId, null);
     });
     const nativeFinal = typeof gravado?.nativeSessionId === 'string' && gravado.nativeSessionId
       ? gravado.nativeSessionId : nativeSessionId;
@@ -24993,7 +24997,7 @@ function criarMetodosTutor(deps) {
    *  descritor uma vez. */
   async function admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp, conversationId = '', notificarMcp = true}) {
     return await admitirSessaoNoServidor(
-      {invoke, tutorHttp, sessoes, registrarChamada, registrarReal},
+      {invoke, tutorHttp, sessoes, registrarChamada, registrarReal, registrarLogFiel: deps.registrarLogFiel},
       caminho, registro, pasta,
       {registrarMcp: registrarMcp ? (pastaDaVez) => registrarMcpNaPasta(pastaDaVez, notificarMcp, conversationId || caminho) : null},
     );
@@ -35288,11 +35292,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     try {
       await invoke('casca_config_gravar', {configJson: JSON.stringify(config)});
     } catch (erro) {
-      const mensagem = typeof erro === 'string'
-        ? erro
-        : erro && typeof erro === 'object' && typeof erro.message === 'string'
-          ? erro.message
-          : String(erro);
+      const mensagem = mensagemDoErroInvoke(erro);
       const code = erro && typeof erro === 'object' && typeof erro.code === 'string' && erro.code ? erro.code : '';
       throw Object.assign(new Error(mensagem), code ? {code} : {});
     }
@@ -38286,7 +38286,7 @@ const deskReal = {
   ...metodosMidia,
   /* Tutor real sobre o fake (B.3): métodos em apoio-shim.mjs. */
   ...criarMetodosTutor({
-    tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
+    tutorLigado, registrarReal, registrarChamada, registrarLogFiel, stubNomeado, garantirTutor, tutorHttp,
     agora: () => relogioProvaMs ?? Date.now(),
     afirmarSemMutacao: () => livreSessoes.afirmarSemMutacao(),
     afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
@@ -38809,7 +38809,7 @@ async function garantirSessaoLegadaNoServidor(caminho, ses, registro) {
   try {
     await garantirTutor();
     const atualizado = await admitirSessaoNoServidor(
-      {invoke, tutorHttp, sessoes, registrarChamada, registrarReal},
+      {invoke, tutorHttp, sessoes, registrarChamada, registrarReal, registrarLogFiel},
       caminho, registro, '',
       {
         registrarMcp: async (pasta) => {
