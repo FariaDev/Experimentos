@@ -16,6 +16,7 @@ import {fileURLToPath} from 'node:url';
 import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
 import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {encerrarArvoreDoFilho} from './encerrar-arvore.mjs';
 import {extrairFonteDespejo} from './estrutural.mjs';
 
 const execFileP = promisify(execFile);
@@ -160,8 +161,7 @@ filho.stderr.on('data', despejo);
 filho.stdout.on('data', despejo);
 
 async function derrubar() {
-  try { filho.kill('SIGKILL'); } catch { /* já saiu */ }
-  await execFileP('pkill', ['-f', 'casca-b11f5-prova/ref153']).catch(() => null);
+  await encerrarArvoreDoFilho(filho);
 }
 
 /* Despejo estrutural opt-in da varredura G3 (análogo ao b6): mesma

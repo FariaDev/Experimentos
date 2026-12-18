@@ -19,6 +19,7 @@ import {fileURLToPath} from 'node:url';
 import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
 import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {encerrarArvoreDoFilho} from './encerrar-arvore.mjs';
 
 const execFileP = promisify(execFile);
 const cenario = process.argv[2];
@@ -205,8 +206,7 @@ filho.stderr.on('data', despejo);
 filho.stdout.on('data', despejo);
 
 async function derrubar() {
-  try { filho.kill('SIGKILL'); } catch { /* já saiu */ }
-  await execFileP('pkill', ['-f', 'casca-b11f8-prova/ref153']).catch(() => null);
+  await encerrarArvoreDoFilho(filho);
 }
 
 try {
