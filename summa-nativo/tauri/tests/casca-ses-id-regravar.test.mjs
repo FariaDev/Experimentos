@@ -9,6 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
+import {criarMetodosTutor} from '../casca-real/apoio-shim.mjs';
 import {removerConversaNativa} from '../casca-real/loja-conversa.mjs';
 
 const CURSO = 'curso-ses-id';
@@ -438,4 +439,93 @@ test('(f) conversa removida esquece a pendência do ses_', async () => {
     'o segundo POST sem id prova que a pendência foi esquecida');
   assert.equal(cena.postsSessao.some((p) => p.idPedido === pendente), false,
     'o id pendente da conversa removida nunca é reusado');
+});
+
+test('(g) envio aceito com caminho não nativo resolve normalmente, sem erro na tela', async () => {
+  const U = '91111111-1111-4111-8111-111111111111';
+  const nativo = `conversations/opencode-${U}.json`;
+  const tokenNaoNativo = 'token-nao-nativo-da-conversa';
+  let acessos = 0;
+  const sessaoNova = {
+    id: U, nativeSessionId: 'ses_servidor_g', label: 'Nova', preview: '', started: T(1),
+    engine: 'opencode', model: '',
+    get path() {
+      acessos += 1;
+      return acessos <= 3 ? nativo : tokenNaoNativo;
+    },
+  };
+  const registro = {
+    schemaVersion: 1, engine: 'opencode', id: U, nativeSessionId: 'ses_servidor_g',
+    nativeEstablished: true, courseId: CURSO, started: T(1), preview: '', messages: [],
+  };
+  const invocar = async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
+    if (comando === 'casca_conversa_ler') {
+      return String(args?.nome || '') === `opencode-${U}.json` ? JSON.stringify(registro) : null;
+    }
+    if (comando === 'casca_conversa_gravar') return `/tmp/${String(args?.nome || '')}`;
+    if (comando === 'casca_tutor_pasta_conversa') return `/tmp/pasta-${String(args?.id || '')}`;
+    if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
+    if (comando === 'casca_tutor_perfil') return [];
+    if (comando === 'casca_conversa_turno_ler') return null;
+    if (comando === 'casca_conversa_turno_remover') return false;
+    return undefined;
+  };
+  const tutorHttp = async (/** @type {string} */ metodo, /** @type {string} */ rota) => {
+    if (metodo === 'GET' && rota.startsWith('/api/mcp')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};
+    if (metodo === 'PUT' && rota.startsWith('/api/experimental/mcp')) return {status: 200, payload: {data: {}}};
+    if (metodo === 'GET' && rota.includes('/instructions/entries')) return {status: 200, payload: {data: []}};
+    if (metodo === 'PUT' && rota.includes('/instructions/entries')) return {status: 204, payload: null};
+    if (metodo === 'DELETE' && rota.includes('/instructions/entries')) return {status: 204, payload: null};
+    if (metodo === 'POST' && rota === '/api/session') return {status: 200, payload: {data: {id: 'ses_servidor_g'}}};
+    if (metodo === 'POST' && rota.endsWith('/prompt')) return {status: 200, payload: {data: {type: 'user', id: 'msg_g', sessionID: 'ses_servidor_g'}}};
+    return {status: 404, payload: null};
+  };
+  const sessoes = {
+    cursoAtualId: () => CURSO,
+    caminhoAtualDoCurso: () => '',
+    lerRegistro: async () => registro,
+    novaSessao: async () => sessaoNova,
+    proximoNumeroLocal: async () => 1,
+    infoDaSessao: async () => registro,
+    estado: () => ({courseId: CURSO, activeCourseId: CURSO, session: tokenNaoNativo}),
+    estadoDoCurso: () => ({session: tokenNaoNativo, sessions: []}),
+    listaDoCurso: async () => [],
+    definirCorrenteDoCurso: async () => {},
+    atualizarDescritor: async (/** @type {string} */ _caminho, /** @type {Record<string, unknown>} */ patch) => ({...registro, ...patch}),
+  };
+  const metodos = criarMetodosTutor({
+    tutorLigado: () => true,
+    registrarReal: () => {},
+    registrarChamada: () => {},
+    stubNomeado: () => () => undefined,
+    garantirTutor: async () => {},
+    tutorHttp,
+    lerCatalogoTutor: async () => [],
+    selecaoCorrenteTutor: async () => null,
+    definirSelecaoTutor: async () => {},
+    niveisTutor: () => [],
+    estadoTutor: () => ({}),
+    usoTutor: async () => null,
+    metaTutor: async () => ({}),
+    tradutorTutor: {
+      ocupado: () => false,
+      aguardarAceite: () => {},
+      abrirTurno: () => {},
+      recusar: () => {},
+    },
+    emitirParaRenderer: () => {},
+    invoke: invocar,
+    tutorReal: () => true,
+    cursoDoPrompt: () => CURSO,
+    trocarSessaoAtual: () => {},
+    turnoPrincipal: {
+      aguardar: async () => {},
+      aceitar: async () => {},
+      registrarEntrega: async () => {},
+    },
+    sessoes,
+  });
+  const envio = await metodos.prompt({text: 'pergunta aceita', attemptId: 'run-g'});
+  assert.deepEqual(envio, {streaming: true});
+  assert.equal(acessos >= 4, true, `o caminho não nativo chegou ao aceite: ${acessos}`);
 });

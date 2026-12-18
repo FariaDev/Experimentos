@@ -531,7 +531,16 @@ async function gravarSessaoPendenteNaVez(deps, caminho, nome, idConversa, idSess
  * @returns {Promise<Record<string, any> | null>}
  */
 async function tentarGravarSessaoPendenteDaConversa(deps, caminho) {
-  const nome = nomeDeConversaNativa(caminho);
+  let nome;
+  try {
+    nome = nomeDeConversaNativa(caminho);
+  } catch {
+    /* Caminho fora da loja nativa (ex.: token legado ou descritor ainda sem
+       nome gerenciado): não há pendência sob essa chave e este ponto nunca
+       pode derrubar um envio já aceito. Os erros de gravação abaixo seguem
+       tratados onde acontecem. */
+    return null;
+  }
   if (!sessaoPendenteDaConversa(nome)) return null;
   return await naFilaDaConversa(nome, async () => {
     const pendente = sessaoPendenteDaConversa(nome);
