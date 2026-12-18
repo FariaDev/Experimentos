@@ -5864,3 +5864,29 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
   e 2 logs em `/Volumes/Hd 1tb/arquivo-worktrees/t3/`.
 - As 20 últimas saíram em seguida, também sem `--force` (caches nossos apagados antes): HD com 280.727.996 KiB livres. Total: 121
   worktrees, ~80 GiB.
+
+## MERGES E REGISTROS — 18/12/2026, 3ª parte (orquestradora 5; Duet 18/12 ~19:20 BRT)
+
+### Merges (ff-only, CI 3 OS no sha exato + suíte do Mac verde; merge ≠ `[x]`)
+| De → para | Fatias | CI | Suíte do Mac |
+|---|---|---|---|
+| `96b05bd1` → `56aa22b4` | sem-pkill (harness item 4; código `b11b978b`) | 50357412040 (9/9) + fase-1 50371979930 (9/9) | `orq5/suite-sem-pkill-b11b978b.log` |
+| `56aa22b4` → `d305177c` | lote: `c2de58a6` (opencode-orfaos) + `d1470bfc` (roteiros-altura-linha), commits separados (`f39ed045`, `d305177c`) | 50379530007 (9/9) | `orq5/suite-lote-orfaos-roteiros-d305177c.log` |
+| `d305177c` → `4644a278` | matérias descoberta no cofre + notas (`37fc1fb7`) | 50379534707 (9/9) | `orq5/suite-materias-notas-4644a278.log` |
+
+- Contagem do `PARIDADE.md`: 44 `[x]`, 16 `[~]`, 0 `[ ]` (nenhuma caixa mudou: merge não é `[x]`).
+- **sem-pkill**: encerramento só do pid lançado (caminho exato do executável + hora de início, reconferido antes de cada sinal; SIGTERM e espera antes de SIGKILL; nunca nome/pgrep; Preview nunca encerrado); suíte do Mac 17/17 + atualizador 4/4; dados reais 3283 arquivos intactos. O push da fase-1 não rodou CI pelo `[skip ci]` do topo; CI disparado à mão (50371979930, 9/9).
+- **opencode-orfaos + roteiros-altura-linha**: `c2de58a6` faz a migração não copiar `opencode-servers.json` (o porte só encerra servidor que ele abriu); `d1470bfc` traz definições de telas, helpers comuns e testes; CI 9/9 no topo; suíte do Mac verde (reais 3283 md5 igual).
+- **matérias/notas** (`37fc1fb7`): descoberta no cofre/ocultas (`6db17d3a`..`91b65083`), `pasta_curso_do_dir` (`789cfc35`) e notas (`37fc1fb7`), merges `470e9a1f`/`ab670b0e`; `Cargo.toml`/`Cargo.lock` só com a aresta direta `icu_normalizer` (2.4.0 já no lock). Item do cofre segue `[~]` até revisão/captura do Duet.
+- **CI (rede dos runners)**: durante ~19:45–20:10 o CI do lote e o de matérias falharam só por rede dos runners do GitHub (`failed to bundle project: io: Connection refused` ao baixar NSIS 3.13/nsis_tauri_utils; depois `unable to access github.com ... 503/Connection refused` em 3 jobs de checkout), sem relação com o código. Reexecutado/disparado de novo; os runs 50379530007 e 50379534707 são os verdes usados nos merges. O run 50371772492 ficou `queued` sem jobs após `rerun --failed` e não foi usado.
+
+### Decisões do Duet 18/12 (~19:20 BRT; Lucas "Sim, manda")
+- `adocao-pacote-fiel` não entra ainda; correções: (1) confirmar por grep que não copia `opencode-servers.json` nem `opencode.db`; (2) preservar extras crus do config como `writeConfigPreservingExtras` da 1.5.3, com teste; (3) imagens de conversa externalizadas como a 1.5.3 (`conversations/attachments/<engine>-<uuid>/<sha256>.<ext>`), com prova; (4) poda da allowlist só se a guarda acusar órfã na base (confirmado: acusa `backupPreguicoso`; com a poda, 57 entradas ok). Entra após matérias.
+- `cofre-indisponivel` OK com ajuste: leitura do cofre que dá certo sem marcador grava o marcador, com teste; relatório diz o que a 1.5.3 faz com cofre fora; novo CI; entra após matérias.
+- `desklog-chave-crua` (nova fatia pequena): no cenário "destino apareceu antes do rename" da promoção Livre, gravar a chave crua `err.freews.destAppeared` no `desk.log` igual à 1.5.3 (o porte grava a frase).
+- Docs entram depois dos merges (esta entrada).
+- Subagentes: até 4, Command Code, DeepSeek V4.1 Flash `max`; `[x]` só com captura dos dois lados.
+
+### Subagentes (18/12 ~20:40)
+- Vivas 3/4 via Command Code DeepSeek V4.1 Flash max: `adocao-pacote-fiel` correção (push `533b1154`), `cofre-indisponivel` ajuste (push `de47a471`), `desklog-chave-crua` nova fatia (push `534a2277`); CIs em voo.
+- Aguardam a vez: `adocao-pacote-fiel` e `cofre-indisponivel` (após matérias), `desklog-chave-crua`, docs desta entrada.

@@ -1076,6 +1076,7 @@ resto 58).
   `mergeCourses`, `desk/courses.cjs`): a 1.5.3 lista a pasta nova sem
   cadastro; o porte só lista as do `config.json`. Dono e fatia:
   `materias-descoberta-cofre` (Duet, 18/12 10:24).
+  **Fatia mesclada em 18/12 (`4644a278`):** `37fc1fb7` em cima do lote `orfaos`+`roteiros`; segue `[~]` até revisão/captura do Duet.
 - [~] Acessibilidade: foco, leitores, contraste (o que a 1.5.3 tem) —
   a seção da tela é funcional sobre preferências reais (B.6);
   exercitada na B.9 (⌘K/menu por teclado provados) e na B.10 (Tab
