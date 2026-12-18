@@ -75,7 +75,7 @@ test('prova do CI compara com o mesmo AUMID fiel e o workflow roda o passo no Wi
   assert.equal(aumidDaProva, AUMID_FIEL,
     `AUMID_FIEL da prova recebido: ${JSON.stringify(aumidDaProva)}; esperado ${AUMID_FIEL}`);
   const workflow = fs.readFileSync(
-    path.join(RAIZ_REPO, '.github/workflows/summa-nativo-tauri-builds.yml'), 'utf8');
+    path.join(RAIZ_REPO, '.github/workflows/summa-nativo-tauri-instaladores.yml'), 'utf8');
   assert.ok(workflow.includes('Prova instalador Windows (atalho/AUMID + notificação)'),
     'o workflow tem de ter o passo permanente de prova do instalador');
   assert.ok(workflow.includes('scripts/prova-instalador-windows.mjs'),
