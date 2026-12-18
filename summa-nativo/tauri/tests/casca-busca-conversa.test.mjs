@@ -113,7 +113,7 @@ test('conversa: estado salvo duplica título/tópico com kind pi, ocupa vaga no 
   assert.equal(durante.some((/** @type {string} */ c) => /gravar|quarentenar/.test(c)), false, 'busca e resolve não gravam nada');
 });
 
-test('conversa: pi JSONL sintético como conversa nativa da Livre resolve engine pi com scope free', async (t) => {
+test('conversa: pi JSONL sintético no corpus entra como pi pelo parsePiLine e resolve engine pi', async (t) => {
   const fx = montarFixtureBusca();
   t.after(() => fx.limpar());
   const piFile = path.join(fx.runtime, 'conversations', 'pi-1700000099999.jsonl');
@@ -122,11 +122,6 @@ test('conversa: pi JSONL sintético como conversa nativa da Livre resolve engine
     JSON.stringify({type: 'message', message: {role: 'user', content: [{type: 'text', text: 'Pergunta sobre orbitais sintéticos'}], timestamp: 1700000010000}}),
     JSON.stringify({type: 'message', message: {role: 'assistant', content: [{type: 'text', text: 'Resposta sobre orbitais sintéticos'}], timestamp: 1700000011000}}),
   ].join('\n') + '\n');
-  const wsFile = path.join(fx.runtime, 'free', 'sess-livre', 'workspace.json');
-  const ws = JSON.parse(fs.readFileSync(wsFile, 'utf8'));
-  ws.nativePath = piFile;
-  fs.writeFileSync(wsFile, JSON.stringify(ws));
-  fx.estadoInicial.free.workspaces['sess-livre'].nativePath = piFile;
 
   const casca = await subirCascaBusca(fx, 'conversa-pi-jsonl');
   await casca.desk.init();
@@ -136,16 +131,16 @@ test('conversa: pi JSONL sintético como conversa nativa da Livre resolve engine
   assert.ok(fala, 'extrai as falas do pi-*.jsonl sintético');
   assert.equal(fala.kind, 'pi');
   assert.equal(fala.role, 'user');
-  assert.equal(fala.title, 'Sessão Livre de Cálculo');
+  assert.equal(fala.title, 'Pergunta sobre orbitais sintéticos');
   assert.equal(fala.fileName, 'pi-1700000099999.jsonl');
-  assert.equal(fala.courseId, 'mesa-free');
   assert.equal(fala.when, 1700000010000);
   assert.equal(fala.snippet, 'Pergunta sobre orbitais sintéticos');
+  assert.ok(jsonl.hits.some((/** @type {any} */ h) => h.id.endsWith(':1') && h.role === 'assistant' && h.when === 1700000011000));
   const respJsonl = await casca.desk.studySearchResolve({id: fala.id});
   assert.equal(respJsonl.ok, true);
   assert.equal(respJsonl.engine, 'pi');
-  assert.equal(respJsonl.scope, 'free');
-  assert.equal(respJsonl.courseId, 'mesa-free');
+  assert.equal(respJsonl.scope, 'runtime');
+  assert.equal(respJsonl.courseId, '');
   assert.equal(respJsonl.sessionPath, piFile);
-  assert.equal(respJsonl.title, 'Sessão Livre de Cálculo');
+  assert.equal(respJsonl.title, '');
 });
