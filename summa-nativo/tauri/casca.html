@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-JgHErRo3l8CaOkeVBdI3nZ4cs/pA5EUepyqVFhZplEU=' 'wasm-unsafe-eval' 'sha256-JgHErRo3l8CaOkeVBdI3nZ4cs/pA5EUepyqVFhZplEU=' 'sha256-JgHErRo3l8CaOkeVBdI3nZ4cs/pA5EUepyqVFhZplEU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-a5jl9eu46s8VW9Fxtl2YObokPX9rKyG9sINr1HVgzDI=' 'wasm-unsafe-eval' 'sha256-a5jl9eu46s8VW9Fxtl2YObokPX9rKyG9sINr1HVgzDI=' 'sha256-a5jl9eu46s8VW9Fxtl2YObokPX9rKyG9sINr1HVgzDI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -19942,6 +19942,16 @@ class ErroLivre extends Error {
 }
 
 /**
+ * Mensagem-cabo de uma chave `err.freews.*`, como o `message()` da 1.5.3
+ * (`desk/src/i18n.mjs:103-132`): U+E000 + chave, traduzida na tela por `text()`.
+ * Numa linha de log com prefixo a chave fica crua, como na 1.5.3.
+ * @param {string} chave @returns {string}
+ */
+function mensagemLivre(chave) {
+  return `\uE000${chave}`;
+}
+
+/**
  * O núcleo Bend publicado pelo renderer, ou o espelho literal antes dele
  * (o shim clássico roda antes dos módulos; o padrão é o de passividade).
  * @returns {any}
@@ -20271,7 +20281,7 @@ function ordenarRegistrosLivres(registros) {
     String(b.updatedAt).localeCompare(String(a.updatedAt)) || String(a.id).localeCompare(String(b.id)));
 }
 
-{ErroLivre, ID_LIVRE, MAX_BYTES_MATERIAL_LIVRE, MAX_TENTATIVAS_NOME_LIVRE, PREFIXO_TOKEN_LIVRE, RE_SHA256_LIVRE, VERSAO_REGISTRO_LIVRE, ajustarTituloLivre, caminhoNativoLivre, inteiroLivre, nomeCandidatoLivre, normalizarRegistroLivre, ordenarRegistrosLivres, payloadWorkspaceLivre, recortarRascunhoLivre, slugPastaLivre, stemSeguroLivre, tetoMateriaisLivre, tetoNomeLivre, tetoRascunhoLivre, tetoSlugLivre, tetoTituloLivre, tituloPadraoLivre};
+{ErroLivre, ID_LIVRE, MAX_BYTES_MATERIAL_LIVRE, MAX_TENTATIVAS_NOME_LIVRE, PREFIXO_TOKEN_LIVRE, RE_SHA256_LIVRE, VERSAO_REGISTRO_LIVRE, ajustarTituloLivre, caminhoNativoLivre, inteiroLivre, mensagemLivre, nomeCandidatoLivre, normalizarRegistroLivre, ordenarRegistrosLivres, payloadWorkspaceLivre, recortarRascunhoLivre, slugPastaLivre, stemSeguroLivre, tetoMateriaisLivre, tetoNomeLivre, tetoRascunhoLivre, tetoSlugLivre, tetoTituloLivre, tituloPadraoLivre};
 
 /* R9 (revisão geral B.11): "Abrir no quadro" a partir da peça da matéria —
    espelho de `desk/quadro-open-host.cjs` (Summa 1.5.3) com o corte do
@@ -20635,7 +20645,7 @@ function criarSessoesLivres(deps) {
    */
   function gravarRegistro(registro, patch, expectRev) {
     if (expectRev !== undefined && expectRev !== null && registro.rev !== inteiroLivre(expectRev)) {
-      throw new ErroLivre('STALE', 'a sessão mudou desde a captura; nada foi gravado');
+      throw new ErroLivre('STALE', mensagemLivre('err.freews.staleNothing'));
     }
     /** @type {Record<string, any>} */
     const proximo = {...registro, ...patch, updatedAt: deps.agoraIso(), rev: inteiroLivre(registro.rev) + 1};
@@ -20656,8 +20666,8 @@ function criarSessoesLivres(deps) {
   function assertAberto(registro) {
     const plano = registro.promotion;
     if (!plano) return;
-    if (plano.status === 'promoted') throw new ErroLivre('ALREADY_PROMOTED', 'sessão já promovida');
-    if (plano.status === 'committing') throw new ErroLivre('PENDING', 'promoção em andamento; conclua ou desfaça antes');
+    if (plano.status === 'promoted') throw new ErroLivre('ALREADY_PROMOTED', mensagemLivre('err.freews.alreadyPromoted'));
+    if (plano.status === 'committing') throw new ErroLivre('PENDING', mensagemLivre('err.freews.pending'));
   }
 
   /**
@@ -20667,7 +20677,7 @@ function criarSessoesLivres(deps) {
    */
   function capturarEscopo(sessionId) {
     const registro = buscar(sessionId);
-    if (!registro) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
+    if (!registro) throw new ErroLivre('NOT_FOUND', mensagemLivre('err.freews.notFound'));
     return Object.freeze({
       kind: 'free',
       sessionId: registro.id,
@@ -20690,7 +20700,7 @@ function criarSessoesLivres(deps) {
 
   /** O `assertScope` fiel (store.cjs:167). @param {unknown} escopo */
   function assertEscopo(escopo) {
-    if (!escopoAtual(escopo)) throw new ErroLivre('STALE', 'a sessão mudou desde a captura; operação cancelada');
+    if (!escopoAtual(escopo)) throw new ErroLivre('STALE', mensagemLivre('err.freews.staleCancelled'));
   }
 
   /** Textos fiéis de `err.busy.operation`/`err.busy.switch` no idioma corrente. */
@@ -20790,7 +20800,7 @@ function criarSessoesLivres(deps) {
   async function garantirCaminho(registro) {
     if (registro.nativePath) return registro;
     if (registro.promotion && registro.promotion.status === 'promoted') {
-      throw new ErroLivre('ALREADY_PROMOTED', 'sessão já promovida');
+      throw new ErroLivre('ALREADY_PROMOTED', mensagemLivre('err.freews.alreadyPromoted'));
     }
     const nativo = await deps.novoCaminhoNativo(deps.enginePadrao(), registro.id);
     return gravarRegistro(registro, {nativePath: nativo});
@@ -20816,7 +20826,7 @@ function criarSessoesLivres(deps) {
    */
   async function gravarPromocao(id, promotion) {
     const anterior = buscar(id);
-    if (!anterior) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
+    if (!anterior) throw new ErroLivre('NOT_FOUND', mensagemLivre('err.freews.notFound'));
     const proximo = gravarRegistro(anterior, {promotion});
     try { await persistir(); }
     catch (erro) {
@@ -21038,7 +21048,7 @@ function criarSessoesLivres(deps) {
    */
   async function vincularSessao(sessionId, fonte, persistirAgora = true) {
     const registro = buscar(sessionId);
-    if (!registro) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
+    if (!registro) throw new ErroLivre('NOT_FOUND', mensagemLivre('err.freews.notFound'));
     const anterior = layouts[sessionId] && typeof layouts[sessionId] === 'object' ? layouts[sessionId] : {};
     layouts = {...layouts, [sessionId]: {...anterior, linked: ligarConversaQuadro(anterior.linked, fonte)}};
     if (persistirAgora) await persistir();
@@ -21123,7 +21133,7 @@ function criarPromocaoStoreLivre(sessoes, deps) {
   function exigirRegistro(sessaoId) {
     if (typeof sessaoId !== 'string' || !sessaoId) throw new ErroLivre('BAD_ID', 'id de sessão livre inválido');
     const registro = sessoes.buscar(sessaoId);
-    if (!registro) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
+    if (!registro) throw new ErroLivre('NOT_FOUND', mensagemLivre('err.freews.notFound'));
     return registro;
   }
 
@@ -21144,7 +21154,7 @@ function criarPromocaoStoreLivre(sessoes, deps) {
     if (cursoId === ID_LIVRE) throw new ErroLivre('BAD_ID', 'mesa-free não pode ser matéria de destino da promoção');
     const dono = sessoes.listar().find((/** @type {any} */ registro) => registro.promotion?.status === 'promoted'
       && registro.promotion.courseId === cursoId);
-    if (dono && dono.id !== sessaoId) throw new ErroLivre('OWNED', 'outra sessão já reivindica esta matéria');
+    if (dono && dono.id !== sessaoId) throw new ErroLivre('OWNED', mensagemLivre('err.freews.owned'));
   }
 
   /**
@@ -21158,9 +21168,9 @@ function criarPromocaoStoreLivre(sessoes, deps) {
     if (pasta.existe) {
       try { await deps.desfazerPromocaoDisco(plano); } catch { /* 1.5.3: mantém o staging se não puder apagar */ }
       await sessoes.gravarPromocao(sessaoId, null);
-      throw new ErroLivre('COLLISION', 'a pasta de destino apareceu durante a operação; nada foi sobrescrito');
+      throw new ErroLivre('COLLISION', mensagemLivre('err.freews.destAppeared'));
     }
-    if (!palco.pasta) throw new ErroLivre('NOT_PREPARED', 'staging da promoção sumiu; desfaça e prepare de novo');
+    if (!palco.pasta) throw new ErroLivre('NOT_PREPARED', mensagemLivre('err.freews.stagingGone'));
     const registro = await sessoes.gravarPromocao(sessaoId, {
       ...plano, status: 'committing', courseId: materia.cursoId, courseName: materia.nomeCurso, at: deps.agoraIso(),
     });
@@ -21175,7 +21185,7 @@ function criarPromocaoStoreLivre(sessoes, deps) {
     }
     if (palco.existe || pasta.existe) return plano;
     await sessoes.gravarPromocao(sessaoId, null);
-    throw new ErroLivre('NOT_PREPARED', 'transação de promoção sem staging nem destino; desfaça e prepare de novo');
+    throw new ErroLivre('NOT_PREPARED', mensagemLivre('err.freews.noStagingNoDest'));
   }
 
   /**
@@ -21207,7 +21217,7 @@ function criarPromocaoStoreLivre(sessoes, deps) {
   async function commitPromocaoStore(sessaoId, {token = '', courseId = '', courseName = ''} = {}) {
     const plano = exigirRegistro(sessaoId).promotion;
     if (!plano || (plano.status !== 'prepared' && plano.status !== 'committing')) {
-      throw new ErroLivre('NOT_PREPARED', 'nenhuma promoção preparada para confirmar');
+      throw new ErroLivre('NOT_PREPARED', mensagemLivre('err.freews.notPrepared'));
     }
     if (token && token !== plano.token) throw new ErroLivre('BAD_TOKEN', 'promoção preparada é de outra operação');
     conferirDonoDaMateria(sessaoId, courseId);
@@ -21558,11 +21568,11 @@ function criarMateriaisLivres(sessoes, deps) {
     const atual = sessoes.buscar(registro.id) || registro;
     if (atual.materials.length >= tetoMateriaisLivre()) {
       await deps.apagarMaterial(entrada.path).catch(() => false);
-      throw new ErroLivre('TOO_MANY', 'limite de materiais da sessão atingido');
+      throw new ErroLivre('TOO_MANY', mensagemLivre('err.freews.tooMany'));
     }
     if (atual.materials.some((/** @type {any} */ material) => material.path === entrada.path)) {
       await deps.apagarMaterial(entrada.path).catch(() => false);
-      throw new ErroLivre('EXISTS', 'material já registrado');
+      throw new ErroLivre('EXISTS', mensagemLivre('err.freews.exists'));
     }
     sessoes.assertEscopo(escopo);
     try {
@@ -21587,7 +21597,7 @@ function criarMateriaisLivres(sessoes, deps) {
       const registro = sessoes.registroAtivoOuErro();
       sessoes.assertAberto(registro);
       if (registro.materials.length >= tetoMateriaisLivre()) {
-        throw new ErroLivre('TOO_MANY', 'limite de materiais da sessão atingido');
+        throw new ErroLivre('TOO_MANY', mensagemLivre('err.freews.tooMany'));
       }
       const escopo = sessoes.capturarEscopo(registro.id);
       const escolhido = await deps.escolherPdf();
@@ -21611,7 +21621,7 @@ function criarMateriaisLivres(sessoes, deps) {
         throw new ErroLivre('BAD_SOURCE', `caminho do PDF solto inválido: recebido ${JSON.stringify(caminho)}; esperado string não vazia.`);
       }
       if (registro.materials.length >= tetoMateriaisLivre()) {
-        throw new ErroLivre('TOO_MANY', 'limite de materiais da sessão atingido');
+        throw new ErroLivre('TOO_MANY', mensagemLivre('err.freews.tooMany'));
       }
       const escopo = sessoes.capturarEscopo(registro.id);
       return importarComEscopo(registro, escopo, caminho);
@@ -21629,14 +21639,14 @@ function criarMateriaisLivres(sessoes, deps) {
     try {
       bytes = await deps.lerBytesPdf(escolhido);
     } catch {
-      throw new ErroLivre('BAD_SOURCE', 'PDF não pôde ser lido');
+      throw new ErroLivre('BAD_SOURCE', mensagemLivre('err.freews.pdfUnreadable'));
     }
     if (!bytes || bytes.length === 0) throw new ErroLivre('BAD_PDF', 'PDF vazio');
     if (bytes.length > MAX_BYTES_MATERIAL_LIVRE) throw new ErroLivre('TOO_BIG', 'PDF acima do teto');
-    if (!temAssinaturaPdf(bytes)) throw new ErroLivre('BAD_PDF', 'arquivo não parece um PDF');
+    if (!temAssinaturaPdf(bytes)) throw new ErroLivre('BAD_PDF', mensagemLivre('err.freews.notPdf'));
     const digest = await deps.sha256Hex(bytes);
     sessoes.assertEscopo(escopo);
-    if (!RE_SHA256_LIVRE.test(digest)) throw new ErroLivre('VERIFY', 'cópia do PDF não confere com o original');
+    if (!RE_SHA256_LIVRE.test(digest)) throw new ErroLivre('VERIFY', mensagemLivre('err.freews.copyMismatch'));
     const baseNome = String(escolhido).split(/[/\\]/).at(-1) || '';
     const stem = stemSeguroLivre(baseNome.replace(/\.pdf$/i, ''));
     const gravado = await gravarComNomeCandidato(registro.id, stem, bytes);
@@ -21667,7 +21677,7 @@ function criarMateriaisLivres(sessoes, deps) {
    */
   function validarPedidoMaterial(payload) {
     const markdown = typeof payload?.markdown === 'string' ? payload.markdown : '';
-    if (markdown.trim() === '') throw new ErroLivre('EMPTY', 'escreva o conteúdo do PDF antes de salvar');
+    if (markdown.trim() === '') throw new ErroLivre('EMPTY', mensagemLivre('err.freews.writeFirst'));
     if (markdown.length > tetoRascunhoLivre()) {
       throw new ErroLivre('TOO_BIG', `conteúdo do PDF acima do teto: recebido ${markdown.length}; o teto é ${tetoRascunhoLivre()}.`);
     }
@@ -21782,7 +21792,7 @@ function criarMateriaisLivres(sessoes, deps) {
       const registro = sessoes.registroAtivoOuErro();
       sessoes.assertAberto(registro);
       if (registro.materials.length >= tetoMateriaisLivre()) {
-        throw new ErroLivre('TOO_MANY', 'limite de materiais da sessão atingido');
+        throw new ErroLivre('TOO_MANY', mensagemLivre('err.freews.tooMany'));
       }
       const {markdown} = validarPedidoMaterial(payload);
       const titulo = tituloDoPdf(payload?.title, registro.title);
