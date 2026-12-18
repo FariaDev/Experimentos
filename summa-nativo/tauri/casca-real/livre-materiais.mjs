@@ -15,7 +15,9 @@ import {
   nomeCandidatoLivre, slugPastaLivre, stemSeguroLivre, tetoMateriaisLivre, tetoRascunhoLivre,
   tetoTituloLivre,
 } from './livre-shim.mjs';
+import {normalizarOcultasConfig} from './config-shim.mjs';
 import {normalizarLayoutCarregado, sanitizarEstadoCurso} from './estado-shim.mjs';
+import {causaTexto} from './erro-detalhe.mjs';
 
 /**
  * Os métodos de material sobre a loja de sessões. Deps de I/O:
@@ -406,7 +408,14 @@ function criarMateriaisLivres(sessoes, deps) {
     const config = (await deps.lerConfigJson()) || {};
     const atuais = (Array.isArray(config.courses) ? config.courses : [])
       .filter((/** @type {any} */ curso) => curso && curso.id !== alvo.cursoId && curso.id !== ID_LIVRE);
-    const configAtualizada = {...config, courses: [...atuais, {id: alvo.cursoId, name: alvo.nome, path: alvo.path}]};
+    /* A 1.5.3 grava a config já normalizada (`free-promotion-host.cjs:138`);
+       aqui ela vem crua do disco, e a lista antiga do porte (textos) voltaria
+       a ser gravada fora do formato `{id, path}`. */
+    const configAtualizada = {
+      ...config,
+      courses: [...atuais, {id: alvo.cursoId, name: alvo.nome, path: alvo.path}],
+      hiddenCourses: normalizarOcultasConfig(config.hiddenCourses),
+    };
     await deps.gravarConfigJson(configAtualizada);
     const desk = await deps.lerDesk();
     const saved = sanitizarEstadoCurso(alvo.courseState || {});
@@ -705,60 +714,78 @@ function criarMateriaisLivres(sessoes, deps) {
     let recuperados = 0;
     for (const item of diarios) {
       const token = String(item.token || '');
-      const journal = item.journal || {};
-      const fase = String(journal.fase || 'prepared');
-      const executado = journal.registro || {};
-      const sessaoId = typeof executado.sessaoId === 'string' ? executado.sessaoId : '';
-      const registro = sessaoId ? sessoes.buscar(sessaoId) : null;
-      const plano = executado.plano || (registro && registro.promotion) || null;
-      const sessaoIdDiario = typeof executado.sessaoId === 'string' && executado.sessaoId
-        ? executado.sessaoId : (registro && registro.id ? String(registro.id) : '');
-      /** O rollback do diário no boot: `free-promotion.cjs:243` e o action do `free-boot-recovery.cjs:23`. */
-      const logarDiarioDesfeito = () => {
-        registrarLogFiel('free', 'info', `promoção ${token} desfeita (${sessaoIdDiario})`);
-        registrarLogFiel('free', 'info', JSON.stringify({token, sessionId: sessaoIdDiario, action: 'rolled-back'}));
-      };
-      if (fase === 'prepared' || fase === 'applying') {
-        await deps.restaurarDiario(token);
-        if (plano) await deps.desfazerPromocaoDisco(plano).catch(() => {});
-        if (registro) {
-          sessoes.gravarRegistro(registro, {promotion: null}, registro.rev);
-          await sessoes.persistir();
-        }
-        await deps.concluirDiario(token);
-        logarDiarioDesfeito();
-      } else {
-        if (!plano || !executado.courseId) {
+      /** Erro cuja recusa de conclusão já foi gravada em `free-promotion.cjs:334`. */
+      /** @type {unknown} */
+      let erroConclusaoRegistrada = null;
+      try {
+        const journal = item.journal || {};
+        const fase = String(journal.fase || 'prepared');
+        const executado = journal.registro || {};
+        const sessaoId = typeof executado.sessaoId === 'string' ? executado.sessaoId : '';
+        const registro = sessaoId ? sessoes.buscar(sessaoId) : null;
+        const plano = executado.plano || (registro && registro.promotion) || null;
+        const sessaoIdDiario = typeof executado.sessaoId === 'string' && executado.sessaoId
+          ? executado.sessaoId : (registro && registro.id ? String(registro.id) : '');
+        /** O rollback do diário no boot: `free-promotion.cjs:243` e o action do `free-boot-recovery.cjs:23`. */
+        const logarDiarioDesfeito = () => {
+          registrarLogFiel('free', 'info', `promoção ${token} desfeita (${sessaoIdDiario})`);
+          registrarLogFiel('free', 'info', JSON.stringify({token, sessionId: sessaoIdDiario, action: 'rolled-back'}));
+        };
+        if (fase === 'prepared' || fase === 'applying') {
           await deps.restaurarDiario(token);
+          if (plano) await deps.desfazerPromocaoDisco(plano).catch(() => {});
+          if (registro) {
+            sessoes.gravarRegistro(registro, {promotion: null}, registro.rev);
+            await sessoes.persistir();
+          }
           await deps.concluirDiario(token);
           logarDiarioDesfeito();
-          recuperados += 1;
-          continue;
+        } else {
+          if (!plano || !executado.courseId) {
+            await deps.restaurarDiario(token);
+            await deps.concluirDiario(token);
+            logarDiarioDesfeito();
+            recuperados += 1;
+            continue;
+          }
+          const configAtualizada = await aplicarConfigEDeskPromocao({
+            cursoId: executado.courseId, nome: executado.courseName || plano.folderName || 'Matéria',
+            path: plano.folderPath, courseState: executado.courseState || {},
+            sessaoToken: executado.nativePath || '',
+          });
+          try {
+            await deps.commitPromocao(plano);
+          } catch (erro) {
+            /* free-promotion.cjs:334: a conclusão do diário recusada pelo store vai ao log fiel. */
+            registrarLogFiel('free', 'info', `conclusão do diário ${token} recusada pelo store: ${causaTexto(erro)}`);
+            erroConclusaoRegistrada = erro;
+            throw erro;
+          }
+          if (registro) {
+            sessoes.gravarRegistro(registro, {
+              promotion: {
+                ...plano, status: 'promoted',
+                courseId: executado.courseId, courseName: executado.courseName || plano.folderName,
+                receipt: {courseId: executado.courseId, courseName: executado.courseName || plano.folderName, createdAt: deps.agoraIso()},
+              },
+            }, registro.rev);
+            await sessoes.persistir();
+          }
+          await deps.marcarDiario(token, 'committed').catch(() => {});
+          await deps.concluirDiario(token);
+          await deps.adotarPromocao({
+            cursoId: executado.courseId, cursoNome: executado.courseName || plano.folderName,
+            courseState: executado.courseState || {}, sessaoToken: executado.nativePath || '', configAtualizada,
+          });
         }
-        const configAtualizada = await aplicarConfigEDeskPromocao({
-          cursoId: executado.courseId, nome: executado.courseName || plano.folderName || 'Matéria',
-          path: plano.folderPath, courseState: executado.courseState || {},
-          sessaoToken: executado.nativePath || '',
-        });
-        await deps.commitPromocao(plano);
-        if (registro) {
-          sessoes.gravarRegistro(registro, {
-            promotion: {
-              ...plano, status: 'promoted',
-              courseId: executado.courseId, courseName: executado.courseName || plano.folderName,
-              receipt: {courseId: executado.courseId, courseName: executado.courseName || plano.folderName, createdAt: deps.agoraIso()},
-            },
-          }, registro.rev);
-          await sessoes.persistir();
+        recuperados += 1;
+      } catch (erro) {
+        if (erro !== erroConclusaoRegistrada) {
+          /* free-promotion.cjs:348: a falha da recuperação do diário vai ao log fiel. */
+          registrarLogFiel('free', 'info', `recuperação do diário ${token} falhou: ${causaTexto(erro)}`);
         }
-        await deps.marcarDiario(token, 'committed').catch(() => {});
-        await deps.concluirDiario(token);
-        await deps.adotarPromocao({
-          cursoId: executado.courseId, cursoNome: executado.courseName || plano.folderName,
-          courseState: executado.courseState || {}, sessaoToken: executado.nativePath || '', configAtualizada,
-        });
+        throw erro;
       }
-      recuperados += 1;
     }
     return recuperados;
   }

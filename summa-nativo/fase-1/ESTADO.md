@@ -5751,17 +5751,25 @@ quando o disco estiver livre de capturas. Xournal/chave do OpenCode Go: aguarda 
 |---|---|
 | A busca de estudo não acha conversas principais, sessões Livre, PDFs nem arquivos da pasta da matéria (`search-sources.cjs`) | `busca-corpus-fiel` |
 | Laterais antigos do porte presos em `curso-b1` (dado só do porte, sem migração) | orquestradora (nós) |
-| Atividades: fusão com o legado, `dirCache`, formato dos comandos Rust, textos marcados, `stateGet` sem clone, `piece-inspect` sem captura da folha | `atividades-lacunas-3` |
-| `desk.log`: linhas da 1.5.3 que ainda faltam | `logs-153-lacunas-3` |
+| Atividades: `piece-inspect` sem captura da folha (`desk/activity-host.cjs:198-214`); o resto fechou em `c305cf17` | `piece-inspect-captura` (a abrir) |
+| Matérias achadas no cofre pelo `_state.md` (`discoverCourses`/`mergeCourses`, `desk/courses.cjs`) | `materias-descoberta-cofre` |
+| `desk.log`: linhas da 1.5.3 que ainda faltam depois de `c305cf17` | `logs-153-lacunas-4` |
+| Promoções da Livre interrompidas: um diário ruim para a recuperação de todos no boot; a 1.5.3 segue para o próximo (`desk/free-promotion.cjs:300-351`, `free-boot-recovery.cjs`) | `recuperacao-promocao-fiel` |
 | Hora real em `course-conversations.mjs:115`, `chat/chat-conferir.mjs:64` e nos horários do chat principal (`chat-events`, `chat-turn`, `worklog/*`, `shim-boot.mjs` `tradutorTutor`) | `relogio-prova-src` |
 | Estudo: dormir/acordar de verdade no Mac (`desk/main.cjs:292-293`), só simulado | `estudo-sono-ocioso` |
 | Estudo no Windows e no Linux: sem evento de suspensão nem limite de 120 s parado (`desk/main.cjs:292-293,301`) | `estudo-sono-ocioso` |
-| CSS inline, `em`/`pt`/`calc` e `#tutor-state` na altura de linha | `line-height-lacunas` |
+| Altura de linha: casos que o gerador lista sem regra (`RESULTADO-LINE-HEIGHT-LACUNAS.md`); recaptura no claro das telas tocadas | orquestradora (varredura) |
 | Lookbehinds do macOS 13 (prioridade baixa) | `macos13-pdfjs-polyfill` |
 
 ### Disco
 - `target-tauri/debug` apagado sob a trava: 25.026.168 → 25.491.812 KiB livres. Novo build o refez e o livre caiu a
   22.230.816; apagado de novo: 24.834.364 KiB (~25,4 GB). Piso para trabalho novo: 25 GB.
+- 18/12, 07:02–08:32: a suíte dos logs (`73d3b1ae`) parou na guarda de 25 GB do bundle, com 24.140.620 KiB livres. Apagar 14 restos nossos
+  regeneráveis (12 cópias de app e 2 caixas de teste, ~400 MB) só subiu o livre em ~19 MB; caiu até 23.638.696 KiB.
+- 18/12, ~08:35: Lucas afinou os snapshots locais do Time Machine (`tmutil thinlocalsnapshots`): **23.638.696 → 42.149.244 KiB** livres.
+  Conferido de novo depois do aviso do Duet das 08:41: 42.038.488 KiB. A guarda não foi afrouxada.
+- Suíte do Mac OK em `60cf65d7` (atividades + logs + line-height empilhados; CI 50273297564 9/9): `orq5/suite-line-height-60cf65d7.log`,
+  dados reais iguais. É prova antecipada: o topo muda com `atividades-legado-lugar` e a suíte final se repete no sha exato.
 
 ### Aposentadas (branches mantidas)
 - `boot-batimento-fiel`; por atraso, refazer do topo quando chegar a vez: `estado-travado-p3-resync` `2b9d472c`, `despejo-float`
@@ -5801,3 +5809,36 @@ quando o disco estiver livre de capturas. Xournal/chave do OpenCode Go: aguarda 
 | item-a-migracao-userdata | 7b1b41fe | squash `ef9d7932` (PR #29); reescrito depois em `491d4e5f` |
 
 Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` foi retirada na própria branch (`b9a06818`); 3 commits entraram no PR #10 `e8399f62`; a fase-1 resolveu por `pdf-escala` + `pdf-linux-titulos` (`467d4c6`/`11ca099c`), PDF Linux `[x]` em `PARIDADE.md:164`.
+
+## MERGES E REGISTROS — 18/12/2026, 2ª parte (orquestradora 5; Duet 10:24 BRT, "Sim, manda" do Lucas)
+
+### Merges (ff, CI 3 OS + suíte do Mac OK no sha exato; merge ≠ `[x]`)
+| De → para | Fatias | CI | Suíte do Mac |
+|---|---|---|---|
+| `15f0f13f` → `c305cf17` | atividades-lacunas-3, logs-153-lacunas-3, atividades-legado-lugar | 50292992199 (9/9) | `orq5/suite-atividades-legado-c305cf17.log` |
+| `c305cf17` → `dc278c2d` | line-height-lacunas | 50299634417 (9/9) | `orq5/suite-line-height-dc278c2d.log` |
+| `dc278c2d` → `8dc6cda4` | matérias ocultas | 50316241359 (9/9) | `orq5/suite-materias-ocultas-8dc6cda4.log` |
+
+- Contagem do `PARIDADE.md`: 40 `[x]`, 20 `[~]`, 0 `[ ]`. O `[~]` novo é a descoberta de matérias no cofre.
+
+### Atividades antigas (`c305cf17`)
+- Ficam na pasta original, como na 1.5.3. Prova com a loja real da 1.5.3 e dados sintéticos: 4 de 4 arquivos com os mesmos bytes,
+  nenhuma pasta nova, e ler não grava nada (`orq5/prova-atividade-legado-153-c305cf17.log`).
+
+### Matérias ocultas
+- O porte gravava textos em `hiddenCourses`; passa a gravar só `{id, path}`, como a 1.5.3 (`desk/config.cjs:116-121,208-211`).
+  Textos de config antiga do porte são lidos e viram `{id, path: ""}`.
+- Promover a Livre regravava a config crua e podia manter os textos: corrigido (`free-promotion-host.cjs:138`).
+- A restauração punha `desk.panels` antes das opções; na 1.5.3 ele é a última chave. Era só ordem, sem efeito na leitura: corrigido.
+- Prova: backup gerado pela 1.5.3 (`scripts/gerar-backup-153.mjs`, dados sintéticos) restaurado no porte dá a mesma config, byte a byte.
+
+### Defeito herdado mantido (Duet, 18/12)
+- Com `desk.json`, a busca da 1.5.3 indexa a conversa duas vezes (a segunda como `pi`) e mostra a linha repetida. O porte copia.
+  Fatia `busca-corpus-fiel`, critério de 0 diferenças nos dois cenários.
+
+### Limpeza das worktrees antigas
+- Pedido do Lucas. 101 removidas sem `--force`: HD de 1 TB de 196.861.620 para 265.023.580 KiB livres (~65 GiB). Branches mantidas.
+- Trabalho só local guardado antes: commits `6d766471` (`fix-barra-titulo`) e `182f11fe` (`perfil-prova`), sem envio ao GitHub; 30 capturas
+  e 2 logs em `/Volumes/Hd 1tb/arquivo-worktrees/t3/`.
+- As 20 últimas saíram em seguida, também sem `--force` (caches nossos apagados antes): HD com 280.727.996 KiB livres. Total: 121
+  worktrees, ~80 GiB.
