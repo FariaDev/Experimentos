@@ -479,7 +479,7 @@ pub async fn casca_ggb_pack_instalar() -> Result<String, String> {
     if crate::ggb::pack_instalado(&dir) {
         return Ok("already".to_string());
     }
-    let registrar = |linha: &str| eprintln!("[ggb-pack] {linha}");
+    let registrar = |linha: &str| diag!("[ggb-pack] {linha}");
     instalar_pack_producao(&dir, &registrar)
         .await
         .map(|_| "installed".to_string())

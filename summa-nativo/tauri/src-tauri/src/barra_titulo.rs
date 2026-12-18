@@ -154,7 +154,7 @@ fn janela_principal(app: &tauri::AppHandle) -> Option<tauri::WebviewWindow> {
 #[cfg(target_os = "macos")]
 fn aplicar_barra_escura_mac(app: &tauri::AppHandle) {
     let Some(janela) = janela_principal(app) else {
-        eprintln!("[casca-barra] mac sem janela principal; faixa escura nao aplicada");
+        diag!("[casca-barra] mac sem janela principal; faixa escura nao aplicada");
         return;
     };
     /* Síncrono no `setup` (main thread), ANTES do `colocar_janela`:
@@ -166,9 +166,9 @@ fn aplicar_barra_escura_mac(app: &tauri::AppHandle) {
     let (vermelho, verde, azul) = COR_BARRA_MACOS_ESCURA;
     let fundo = tauri::window::Color(vermelho, verde, azul, 255);
     if let Err(erro) = janela.set_background_color(Some(fundo)) {
-        eprintln!("[casca-barra] mac fundo da janela recusado: {erro}");
+        diag!("[casca-barra] mac fundo da janela recusado: {erro}");
     }
-    eprintln!("[casca-barra] mac faixa escura 45,45,45 DarkAqua na janela principal");
+    diag!("[casca-barra] mac faixa escura 45,45,45 DarkAqua na janela principal");
 }
 
 /// Fora do macOS não há faixa do sistema para travar (o overlay
@@ -184,7 +184,7 @@ fn aplicar_barra_escura_mac(_app: &tauri::AppHandle) {}
 fn fixar_aparencia_escura(janela: &tauri::WebviewWindow) {
     use objc2_app_kit::NSAppearanceCustomization;
     let Ok(ponteiro) = janela.ns_window() else {
-        eprintln!("[casca-barra] mac sem NSWindow para a aparencia escura");
+        diag!("[casca-barra] mac sem NSWindow para a aparencia escura");
         return;
     };
     let ns_window: &objc2_app_kit::NSWindow =
@@ -195,7 +195,7 @@ fn fixar_aparencia_escura(janela: &tauri::WebviewWindow) {
     ns_window.setTitlebarAppearsTransparent(true);
     let nome = unsafe { objc2_app_kit::NSAppearanceNameDarkAqua };
     let Some(aparencia) = objc2_app_kit::NSAppearance::appearanceNamed(nome) else {
-        eprintln!("[casca-barra] mac NSAppearanceNameDarkAqua indisponivel");
+        diag!("[casca-barra] mac NSAppearanceNameDarkAqua indisponivel");
         return;
     };
     ns_window.setAppearance(Some(&aparencia));
@@ -211,15 +211,15 @@ pub fn aplicar_decoracoes(app: &tauri::AppHandle) {
         return;
     }
     if !usa_overlay_agora() {
-        eprintln!("[casca-barra] modo=system (barra do SO mantida)");
+        diag!("[casca-barra] modo=system (barra do SO mantida)");
         return;
     }
     match janela_principal(app) {
         Some(janela) => match janela.set_decorations(false) {
-            Ok(()) => eprintln!("[casca-barra] modo=overlay decoracoes=off"),
-            Err(erro) => eprintln!("[casca-barra] decoracoes=off recusado: {erro}"),
+            Ok(()) => diag!("[casca-barra] modo=overlay decoracoes=off"),
+            Err(erro) => diag!("[casca-barra] decoracoes=off recusado: {erro}"),
         },
-        None => eprintln!("[casca-barra] modo=overlay sem janela principal"),
+        None => diag!("[casca-barra] modo=overlay sem janela principal"),
     }
 }
 
@@ -244,7 +244,7 @@ pub fn casca_barra_overlay(
         return Ok(ValorBarra { ok: false });
     }
     let overlay = overlay_de(&color, &symbol_color, height)?;
-    eprintln!(
+    diag!(
         "[casca-barra] overlay cor={} simbolos={} altura={}",
         overlay.color, overlay.symbol_color, overlay.height
     );
@@ -298,7 +298,7 @@ pub fn menu_popup_aberto() -> bool {
 #[tauri::command]
 pub fn casca_barra_menu(app: tauri::AppHandle, x: f64, y: f64) -> Result<ValorBarra, String> {
     let Some(guarda) = GuardaMenuPopup::tentar_entrar() else {
-        eprintln!("[casca-barra] menu já aberto; abertura reentrante ignorada");
+        diag!("[casca-barra] menu já aberto; abertura reentrante ignorada");
         return Ok(ValorBarra { ok: false });
     };
     let Some(janela) = janela_principal(&app) else {
@@ -317,7 +317,7 @@ pub fn casca_barra_menu(app: tauri::AppHandle, x: f64, y: f64) -> Result<ValorBa
     drop(guarda);
     crate::menu::aplicar_atualizacao_pendente(&app);
     resultado?;
-    eprintln!("[casca-barra] menu aberto em x={} y={}", x.round(), y.round());
+    diag!("[casca-barra] menu aberto em x={} y={}", x.round(), y.round());
     Ok(ValorBarra { ok: true })
 }
 

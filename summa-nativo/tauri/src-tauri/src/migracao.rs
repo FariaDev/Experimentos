@@ -353,7 +353,12 @@ fn tentar_copiar(
 }
 
 /// Registra itens ignorados e JSON sem interpretação no `desk.log` da cópia.
+/// Diagnóstico do porte (a 1.5.3 não grava estas linhas): só com
+/// `SUMMA_NATIVO_DEBUG=1`, o mesmo gate de `desklog`.
 fn registrar_no_log(destino: &Path, resultado: &ResultadoMigracaoPastaPropria) {
+    if !crate::desklog::debug_ligado() {
+        return;
+    }
     let mut linhas = String::new();
     for item in &resultado.ignorados {
         linhas.push_str(&format!("[migracao] não copiado da Summa 1.5.3: {item}\n"));

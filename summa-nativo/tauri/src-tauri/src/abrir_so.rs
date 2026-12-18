@@ -61,8 +61,8 @@ fn executar(mut comando: std::process::Command) -> Result<(), String> {
         .map_err(|e| format!("{programa} falhou ao lançar: {e}"))?;
     std::thread::spawn(move || match filho.wait() {
         Ok(status) if status.success() => {}
-        Ok(status) => eprintln!("{programa} saiu com {status}"),
-        Err(e) => eprintln!("{programa}: espera pelo processo falhou: {e}"),
+        Ok(status) => diag!("{programa} saiu com {status}"),
+        Err(e) => diag!("{programa}: espera pelo processo falhou: {e}"),
     });
     Ok(())
 }

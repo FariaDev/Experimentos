@@ -237,7 +237,7 @@ fn iniciar_com_emissores(
         };
     }
     if let Err(erro) = escrever_arquivo_ponte(&arquivo, porta, &token) {
-        eprintln!("[casca-ambitus] ponte no ar na porta {porta} sem arquivo de descoberta: {erro}");
+        diag!("[casca-ambitus] ponte no ar na porta {porta} sem arquivo de descoberta: {erro}");
     }
     std::thread::spawn(move || {
         for fluxo in ouvinte.incoming() {

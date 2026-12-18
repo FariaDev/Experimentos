@@ -83,6 +83,17 @@ test('ambienteIsolado força HOME/TMPDIR, tira RUN_AS_NODE e dá CASCA_DIR padr�
   assert.equal(win.USERPROFILE, '/tmp/base/home');
 });
 
+test('ambienteIsolado liga SUMMA_NATIVO_DEBUG=1 por padrão para o harness ler stderr/desk.log', () => {
+  const iso = {
+    base: '/tmp/base', userDataDir: '/tmp/base/user-data',
+    homeIso: '/tmp/base/home', tmpDir: '/tmp/base/tmp', runtimeDir: '/tmp/base/runtime',
+  };
+  const padrao = ambienteIsolado(iso, {}, {ambienteBase: {PATH: '/usr/bin', SUMMA_NATIVO_DEBUG: '0'}});
+  assert.equal(padrao.SUMMA_NATIVO_DEBUG, '1', 'o harness liga o debug mesmo se o ambiente do processo vier com 0');
+  const silencio = ambienteIsolado(iso, {SUMMA_NATIVO_DEBUG: '0'}, {ambienteBase: {PATH: '/usr/bin'}});
+  assert.equal(silencio.SUMMA_NATIVO_DEBUG, '0', 'quem pede silêncio explícito no extra mantém 0');
+});
+
 test('ambienteIsolado marca SEM_REDE=1 em toda execução isolada (lista Zen não sai para a rede)', () => {
   const iso = {
     base: '/tmp/base', userDataDir: '/tmp/base/user-data',

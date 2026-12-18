@@ -1,0 +1,5 @@
+comparação: SUMMA_NATIVO_DEBUG=1 (ligado) × SUMMA_NATIVO_DEBUG=0 (desligado) — lado fiel
+ligado: capturas-logs-debug/on-tutor-claro-fiel.json (316 linhas)
+desligado: capturas-logs-debug/off-tutor-claro-fiel.json (316 linhas)
+falhas: 0
+avisos: 0

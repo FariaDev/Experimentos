@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-AR3DUwOPTu/6b7/1K2CRhZYVwzuKiHAnZ5Pmzjzhvmo=' 'wasm-unsafe-eval' 'sha256-AR3DUwOPTu/6b7/1K2CRhZYVwzuKiHAnZ5Pmzjzhvmo=' 'sha256-AR3DUwOPTu/6b7/1K2CRhZYVwzuKiHAnZ5Pmzjzhvmo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-tHkWda61B+/4Cpr2a3eVCuhl6wjm8IHT4orwTw5lkLM=' 'wasm-unsafe-eval' 'sha256-tHkWda61B+/4Cpr2a3eVCuhl6wjm8IHT4orwTw5lkLM=' 'sha256-tHkWda61B+/4Cpr2a3eVCuhl6wjm8IHT4orwTw5lkLM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -12830,6 +12830,12 @@ function criarMetodosCartaoAtividades(deps) {
    */
   async function activityPublishPreview(entrada = {}) {
     if (sessaoMudou()) throw new Error('A sessão mudou; reabra a atividade.');
+    /* `requireScope` fiel (`activity-host.cjs:49-52,141`): confere o
+       `scopeRef` antes de resolver o rascunho. */
+    const escopo = await escopoAtividade();
+    if (entrada.scopeRef !== escopo.scopeRef) {
+      throw new Error('A sessão mudou; reabra a atividade.');
+    }
     return publicarAtividade(entrada);
   }
 
@@ -34270,7 +34276,6 @@ async function aplicarCursoDeMateriaFiel(id) {
  */
 async function trocarCursoLivre(idBruto) {
   const id = typeof idBruto === 'string' ? idBruto : '';
-  await livreSessoes.esperarMutacao();
   await turnoPrincipal.aguardar();
   turnoPrincipal.reiniciarServico?.();
   const estaLivre = estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE;
@@ -36386,7 +36391,7 @@ const deskReal = {
   switchCourse: async (/** @type {any} */ id) => trocarCursoLivre(id),
   testMode: async () => false,
   logError: async (/** @type {any} */ linha) => {
-    void invoke('registrar_log', {mensagem: `SUMMA_CASCA_ERRO ${String(linha).slice(0, 300)}`}).catch(() => {});
+    void invoke('registrar_log', {mensagem: `SUMMA_CASCA_ERRO ${String(linha).slice(0, 4000)}`}).catch(() => {});
   },
   /* Bandeja/fila persistentes (B.9) e PDF solto (B.9): o Rust guarda em
      pending.json e valida o solto como o pdf-drop-host fiel. */

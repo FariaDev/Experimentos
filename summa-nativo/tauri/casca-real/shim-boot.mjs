@@ -3097,7 +3097,6 @@ async function aplicarCursoDeMateriaFiel(id) {
  */
 async function trocarCursoLivre(idBruto) {
   const id = typeof idBruto === 'string' ? idBruto : '';
-  await livreSessoes.esperarMutacao();
   await turnoPrincipal.aguardar();
   turnoPrincipal.reiniciarServico?.();
   const estaLivre = estadoEmMemoria.courseId === ID_LIVRE || estadoEmMemoria.activeCourseId === ID_LIVRE;
@@ -5213,7 +5212,7 @@ const deskReal = {
   switchCourse: async (/** @type {any} */ id) => trocarCursoLivre(id),
   testMode: async () => false,
   logError: async (/** @type {any} */ linha) => {
-    void invoke('registrar_log', {mensagem: `SUMMA_CASCA_ERRO ${String(linha).slice(0, 300)}`}).catch(() => {});
+    void invoke('registrar_log', {mensagem: `SUMMA_CASCA_ERRO ${String(linha).slice(0, 4000)}`}).catch(() => {});
   },
   /* Bandeja/fila persistentes (B.9) e PDF solto (B.9): o Rust guarda em
      pending.json e valida o solto como o pdf-drop-host fiel. */
