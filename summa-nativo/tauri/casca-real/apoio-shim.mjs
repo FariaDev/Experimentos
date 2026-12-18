@@ -1752,10 +1752,11 @@ export function criarMetodosTutor(deps) {
  *   tradutorTutor: any, registrarChamada: (n: string, d: unknown) => void,
  *   registrarReal?: (n: string, d: unknown) => void,
  *   aoPedidoMesa?: (pedido: any) => void,
+ *   aoQuadroSse?: ((quadro: any) => void) | null,
  *   escutaEvento?: (canal: string, tratar: (carga: any) => void) => boolean}} deps a fiação
  * @returns {{garantirTutor: () => Promise<string>}} o transporte já montado
  */
-export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registrarReal = () => {}, aoPedidoMesa = () => {}, escutaEvento, rotaSse, aoSseFim}) {
+export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, registrarReal = () => {}, aoPedidoMesa = () => {}, aoQuadroSse = null, escutaEvento, rotaSse, aoSseFim}) {
   let escutando = false;
 
   /** Escuta os canais de evento uma única vez. */
@@ -1772,6 +1773,9 @@ export function criarTransporteTutor({invoke, tradutorTutor, registrarChamada, r
     };
     escutar('casca-tutor-sse', (quadro) => {
       if (quadro && typeof quadro.type === 'string') {
+        if (typeof aoQuadroSse === 'function') {
+          try { aoQuadroSse(quadro); } catch { /* observação do quadro não derruba o turno */ }
+        }
         /* B.11 fatia 5: quadro da sessão do chat lateral vai ao tradutor dele,
            nunca ao principal (a conversa principal não vê o turno lateral). */
         if (typeof rotaSse === 'function' && rotaSse(quadro)) return;

@@ -140,7 +140,7 @@ export function ligarConversaQuadro(ligadas, fonte) {
  * @typedef {{
  *   listar: (conversationId: string) => Promise<any[]>,
  *   estadoDe: (item: any) => Promise<{state: any, updatedAt: number}>,
- *   publicarCopia: (entrada: {conversationId: string, courseId: string, toolCallId: string, activityId: string, spec: any}) => Promise<any>,
+ *   publicarCopia: (entrada: {conversationId: string, courseId: string, toolCallId: string, activityId: string, spec: any, heights?: number[][]}) => Promise<any>,
  *   gravarEstado: (item: any, estado: any, updatedAt: number) => Promise<any>,
  * }} LojaQuadroAbrir
  * @typedef {{
@@ -217,6 +217,7 @@ export function criarAbridorQuadro(deps) {
       toolCallId: encontrada ? `${callId}@v${encontrada.copia.version + 1}` : callId,
       activityId: encontrada ? encontrada.copia.id : '',
       spec: fonte.spec,
+      heights: fonte.item.heights,
     });
   }
 

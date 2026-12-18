@@ -69,6 +69,9 @@ function criarMundoQuadroR9() {
     temaAtual: () => 'light',
     montarCorpoPeca: montarCorpoPecaFalso, cssRoteiroPeca: cssRoteiroPecaFalso,
     idiomaAtividade: () => 'pt-BR',
+    /* `checkPiece` do host fiel (`desk/activity-host.cjs:107-110`): o roteiro
+       fake deste mundo não é JS executável; valida como a peça do kit. */
+    checkPiece: async () => 1,
     enviarTextoTutor: async () => ({sent: true, streaming: false}),
     gravarNotaCurso: async () => null,
   });

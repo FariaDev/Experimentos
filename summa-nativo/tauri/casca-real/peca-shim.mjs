@@ -20,25 +20,33 @@ import {pergunta} from './src/quadro/kit-roteiro/pergunta.mjs';
 import {transporte} from './src/quadro/kit-roteiro/transporte.mjs';
 import {QUADRO_CORE_TEXTO, CSS_ROTEIRO, TEXTOS_ROTEIRO_PT, TEXTOS_ROTEIRO_EN} from './peca-lib-gerada.mjs';
 import {sha256HexTexto} from './cartao-atividades-shim.mjs';
+import {descreverRecebido} from './figura-shim.mjs';
 
 const MAX_TITULO_PECA = 160;
 const MAX_ROTEIRO_PECA = 32768;
 
-/** `describeReceived` fiel (`src/error-detail.mjs`), recorte de strings longas. */
-function valorRecebido(valor) {
-  if (valor === null || valor === undefined) return String(valor);
-  if (typeof valor === 'string') return /^[\x20-\x7E]*$/.test(valor) ? JSON.stringify(valor) : `string(${valor.length})`;
-  if (['number', 'boolean', 'bigint'].includes(typeof valor)) return String(valor);
-  if (typeof valor === 'function') return 'function';
-  if (Array.isArray(valor)) return `array(${valor.length})`;
-  if (typeof valor !== 'object') return typeof valor;
-  const chaves = Object.keys(valor);
-  return chaves.length ? `{${chaves.join(', ')}}` : '{}';
+/* Textos dos catálogos fiéis (`desk/src/locales/{pt-BR,en}.json`):
+   `err.activity.pieceRecording` e `err.activity.pieceBlocked`. */
+const TEXTOS_ERRO_PECA = {
+  'pt-BR': {
+    pieceRecording: 'A peça retornou {received}; esperadas duas gravações idênticas de 1 a 400 passos.',
+    pieceBlocked: 'A peça não foi publicada por aviso bloqueante: {reasons}',
+  },
+  en: {
+    pieceRecording: 'The piece returned {received}; expected two identical recordings with 1 to 400 steps.',
+    pieceBlocked: 'The piece was not published due to a blocking warning: {reasons}',
+  },
+};
+
+/** @param {string} idioma @param {'pieceRecording'|'pieceBlocked'} chave @param {Record<string, unknown>} [variaveis] @returns {string} */
+export function mensagemErroPeca(idioma, chave, variaveis = {}) {
+  const tabela = TEXTOS_ERRO_PECA[idioma === 'en' ? 'en' : 'pt-BR'];
+  return tabela[chave].replace(/\{(\w+)\}/g, (_marca, nome) => String(variaveis[nome] ?? `{${nome}}`));
 }
 
 /** Mensagem fiel de campo inválido (`err.activity.field`). */
 function erroCampoPeca(campo, valor, esperado) {
-  return new Error(`Atividade: ${campo} recebeu ${valorRecebido(valor)}; esperado ${esperado}.`);
+  return new Error(`Atividade: ${campo} recebeu ${descreverRecebido(valor)}; esperado ${esperado}.`);
 }
 
 const ehObjetoPeca = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && [Object.prototype, null].includes(Object.getPrototypeOf(v));
@@ -50,6 +58,34 @@ function textoPeca(valor, campo, max, {allowEmpty = false} = {}) {
     throw erroCampoPeca(campo, valor, esperado);
   }
   return valor;
+}
+
+/**
+ * Porta de `revisedPieceState` (`desk/activity-store.cjs:242-255`) com o
+ * `revisePiece` do núcleo (`quadroview.core.js`): na revisão de peça o passo
+ * salvo é limitado ao total de passos da peça nova e as entradas ficam só as
+ * que a peça nova declara; kit diferente zera passo e entradas.
+ * @param {{values?: {passo?: unknown, entradas?: unknown}} | null | undefined} estado
+ * @param {{kit: string, entradas: Record<string, unknown>}} pecaAnterior
+ * @param {{kit: string, entradas: Record<string, unknown>}} pecaNova
+ * @param {number} total
+ * @returns {{values: {passo: number, entradas: Record<string, string>}}}
+ */
+export function revisarEstadoPeca(estado, pecaAnterior, pecaNova, total) {
+  const valores = estado && typeof estado === 'object' ? /** @type {any} */ (estado).values : null;
+  const passo = Number.isSafeInteger(valores?.passo) ? valores.passo : 0;
+  if (pecaAnterior?.kit !== pecaNova?.kit) return {values: {passo: 0, entradas: {}}};
+  const limite = total < 1 ? 0 : total - 1;
+  const passoRevisado = passo < 0 ? 0 : (passo < limite ? passo : limite);
+  const nomes = new Set(Object.keys(pecaNova?.entradas || {}));
+  const entradas = {};
+  const brutas = ehObjetoPeca(valores?.entradas) ? valores.entradas : {};
+  for (const [nome, valor] of Object.entries(brutas)) {
+    if (!nomes.has(nome)) continue;
+    if (typeof valor !== 'string' || valor.length > 512) continue;
+    entradas[nome] = valor;
+  }
+  return {values: {passo: passoRevisado, entradas}};
 }
 
 /** Porta 1:1 de `normalizePeca` (activity-store.cjs). */
@@ -311,17 +347,21 @@ export function inspecionarRoteiro(peca, entradasBrutas, idioma) {
   const estagio = palco();
   const gravar = gravador(elemento, estagio.medidas, textos);
   const inspetor = inspecionar(gravar, estagio.medirArvore, textos, elemento.mensagem);
-  const definicao = {titulo: peca.titulo, codigo: peca.codigo, roteiro: funcaoRoteiro(peca.roteiro)};
   let resultado;
   try {
+    const definicao = {titulo: peca.titulo, codigo: peca.codigo, roteiro: funcaoRoteiro(peca.roteiro)};
     resultado = inspetor.analisar(definicao, valores);
   } catch (erro) {
     const recebido = erro instanceof Error ? erro.message : String(erro);
-    throw new Error(`A peça retornou ${recebido}; esperadas duas gravações idênticas de 1 a 400 passos.`);
+    throw new Error(mensagemErroPeca(idioma, 'pieceRecording', {received: recebido}));
+  }
+  const passos = resultado.passos;
+  if (!(typeof passos === 'number' && Number.isInteger(passos) && passos >= 1 && passos <= 400)) {
+    throw new Error(mensagemErroPeca(idioma, 'pieceRecording', {received: descreverRecebido(passos)}));
   }
   const avisos = resultado.avisos;
   return {
-    passos: resultado.passos, avisos, quadros: resultado.quadros, entradas: valores,
+    passos, avisos, quadros: resultado.quadros, entradas: valores,
     bloqueante: avisos.some((aviso) => aviso?.bloqueante === true),
   };
 }
@@ -334,7 +374,7 @@ export function verificarRoteiro(peca, entradas, idioma) {
   const resultado = inspecionarRoteiro(peca, entradas, idioma);
   if (resultado.bloqueante) {
     const motivos = resultado.avisos.filter((aviso) => aviso.bloqueante).map((aviso) => aviso.texto).join('; ');
-    throw new Error(`A peça não foi publicada por aviso bloqueante: ${motivos}`);
+    throw new Error(mensagemErroPeca(idioma, 'pieceBlocked', {reasons: motivos}));
   }
   return resultado.passos;
 }
