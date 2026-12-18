@@ -191,6 +191,7 @@ function dispararCargaLateral(carga) {
  *   idiomaTutor?: () => string,
  *   dirCasca?: () => string,
  *   criarTradutorLateral?: (opcoes: any) => any,
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void,
  *   lerLateralLegado?: () => Promise<{mapping: Record<string, string>, descriptors: Record<string, any>}>}} deps a fiação do shim
  * @returns {Record<string, any>} o host do lateral para o shim montar
  */
@@ -198,6 +199,14 @@ export function criarLateral(deps) {
   const agora = () => (typeof deps.agora === 'function' ? deps.agora() : Date.now());
   const uuid = () => (typeof deps.uuid === 'function' ? deps.uuid() : crypto.randomUUID());
   const idioma = () => (deps.idioma() === 'en' ? 'en' : 'pt-BR');
+  /* O `appendLog(src, line)` do host fiel (`sidechat-host.cjs:49,100`;
+     `sidechat-manager.cjs` `report`): o log do lateral vai ao desk.log em
+     português, área `sidechat`. */
+  const registrarLogLateral = (/** @type {unknown} */ linha) => {
+    try {
+      if (typeof deps.registrarLogFiel === 'function') deps.registrarLogFiel('sidechat', 'info', String(linha));
+    } catch { /* o log não pode derrubar o turno */ }
+  };
   /** @param {string} chave @param {Record<string, string>} [args] @returns {string} */
   const t = (chave, args = {}) => {
     let texto = TEXTOS_TUTOR[idioma()][chave] || TEXTOS_TUTOR['pt-BR'][chave] || chave;
@@ -567,8 +576,8 @@ export function criarLateral(deps) {
     }
   }
 
-  /** @param {any} descritor */
-  async function salvarDescritor(descritor) {
+  /** @param {any} descritor @param {{reportarIncerteza?: boolean}} [opcoes] */
+  async function salvarDescritor(descritor, opcoes = {}) {
     /* Descritor legado não adotado é somente-leitura: gravar a loja do porte
        com ele viraria cópia própria silenciosa. O adotado já nasceu sem a
        marca `legado` e persiste em `sidechats/sc-<uuid>.json`. */
@@ -580,6 +589,10 @@ export function criarLateral(deps) {
     catch (erro) {
       gravado = false;
       deps.registrarChamada('sidechatGravar', `descritor lateral ${String(descritor?.id || '?')}: ${erro}`);
+      if (opcoes.reportarIncerteza === true) {
+        /* sidechat-manager.cjs:212,364 (funil log de sidechat-host.cjs:100). */
+        registrarLogLateral(`falha ao guardar incerteza de ${descritor.id}: ${/** @type {any} */ (erro)?.message || erro}`);
+      }
     }
     /* A primeira mudança real de um lateral adotado no mesmo arquivo legado
        persiste também o índice (a abertura não reescreve nenhum dos dois). */
@@ -814,12 +827,14 @@ export function criarLateral(deps) {
       record = await recuperarConversaNativa(deps.invoke, nomeDeCaminhoNativo(descritor.nativePath));
     } catch (erro) {
       deps.registrarChamada('sidechatRecuperar', `${descritor.id}: ${erro}`);
+      /* sidechat-manager.cjs:355 (funil log de sidechat-host.cjs:100). */
+      registrarLogLateral(`falha ao recuperar a entrega nativa de ${descritor.id}: ${/** @type {any} */ (erro)?.message || erro}`);
       return;
     }
     if (record) nativos.set(descritor.id, record);
     if (record?.delivery?.status !== 'uncertain') return; // `hydrateNativeUncertainty` fiel (`sidechat-manager.cjs:342-358`)
     descritor.delivery = {...descritor.delivery, status: 'uncertain'};
-    await salvarDescritor(descritor);
+    await salvarDescritor(descritor, {reportarIncerteza: true});
   }
 
   /** @param {any} entrada */
@@ -827,7 +842,7 @@ export function criarLateral(deps) {
     const descritor = entrada.descriptor;
     if (descritor.delivery?.status !== 'transmitting') return;
     descritor.delivery = {...descritor.delivery, status: 'uncertain'};
-    void salvarDescritor(descritor);
+    void salvarDescritor(descritor, {reportarIncerteza: true});
   }
 
   /** Um canal ativo por conversa principal: o anterior para, sem reenviar nada. */
@@ -994,7 +1009,17 @@ export function criarLateral(deps) {
 
   /** As últimas falas textuais da conversa principal, como o digest fiel. */
   async function linhasDoPrincipal(serverId, limite = 12) {
-    const mensagens = await deps.historicoPrincipal(serverId).catch(() => []);
+    /** @type {Array<Record<string, any>>} */
+    let mensagens = [];
+    try {
+      const lidas = await deps.historicoPrincipal(serverId);
+      mensagens = Array.isArray(lidas) ? lidas : [];
+    } catch (erro) {
+      /* sidechat-host.cjs:49: falha ao ler o principal vai ao log fiel e o
+         restante do snapshot (sem histórico) continua. */
+      registrarLogLateral(`histórico do principal ilegível: ${/** @type {any} */ (erro)?.message || erro}`);
+      return [];
+    }
     /** @type {string[]} */
     const linhas = [];
     for (const mensagem of /** @type {any[]} */ (mensagens).slice(-limite)) {

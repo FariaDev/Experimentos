@@ -292,6 +292,12 @@ impl PhoneEstado {
                     "[phone] não deu para escutar em {} (porta livre): {erro}",
                     alvo.address
                 );
+                // `phone-host.cjs:240`: a falha de subida do servidor vai ao log fiel.
+                (self.logar)(
+                    "phone",
+                    "info",
+                    &format!("servidor não subiu em {}: {erro}", alvo.address),
+                );
                 self.passo(EventoFluxo::Falha);
                 return self.status();
             }
@@ -867,10 +873,12 @@ mod test_integracao_http {
         (Arc::new(estado), eventos)
     }
 
-    /// Estado com o log fiel capturado (área, nível, frase) num vetor nomeado.
-    fn estado_de_teste_com_logs(
+    /// Estado com o log fiel capturado (área, nível, frase) num vetor nomeado,
+    /// para o candidato fixado em `address`.
+    fn estado_de_teste_com_endereco_e_logs(
         idle_ms: u64,
         token_fixo: Option<&str>,
+        address: &str,
     ) -> (Arc<PhoneEstado>, Arc<Mutex<Vec<(String, String, String)>>>) {
         let eventos: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
         let captura = eventos.clone();
@@ -894,11 +902,19 @@ mod test_integracao_http {
             token_fixo.map(|t| t.to_string()),
             Some(vec![rede::CandidatoPhone {
                 name: "test".to_string(),
-                address: "127.0.0.1".to_string(),
+                address: address.to_string(),
             }]),
         )
         .com_logar(logar);
         (Arc::new(estado), logs)
+    }
+
+    /// Estado com o log fiel capturado (área, nível, frase) num vetor nomeado.
+    fn estado_de_teste_com_logs(
+        idle_ms: u64,
+        token_fixo: Option<&str>,
+    ) -> (Arc<PhoneEstado>, Arc<Mutex<Vec<(String, String, String)>>>) {
+        estado_de_teste_com_endereco_e_logs(idle_ms, token_fixo, "127.0.0.1")
     }
 
     fn porta_do_status(status: &Value) -> u16 {
@@ -1092,6 +1108,25 @@ mod test_integracao_http {
             json!({ "ok": true, "count": 1 })
         );
         assert_eq!(estado.status()["count"], 1);
+    }
+
+    #[test]
+    fn bind_que_falha_loga_phone_info_fiel() {
+        // Endereço de TEST-NET-3 (RFC 5737) que não existe nesta máquina:
+        // `TcpListener::bind` recusa e o log fiel `phone-host.cjs:240` sai.
+        let (estado, logs) = estado_de_teste_com_endereco_e_logs(600_000, Some(TOKEN_TESTE), "203.0.113.7");
+        let status = estado.start("", Some("pt-BR"), Some("dark"), Some("graphite"));
+        assert_eq!(status["state"], "error");
+        let capturados = logs.lock().unwrap();
+        assert_eq!(capturados.len(), 1, "uma linha para a falha de subida: {:?}", *capturados);
+        assert_eq!(capturados[0].0, "phone");
+        assert_eq!(capturados[0].1, "info");
+        let prefixo = "servidor não subiu em 203.0.113.7: ";
+        assert!(
+            capturados[0].2.starts_with(prefixo) && capturados[0].2.len() > prefixo.len(),
+            "frase fiel com a mensagem do erro: {:?}",
+            capturados[0].2
+        );
     }
 
     #[test]

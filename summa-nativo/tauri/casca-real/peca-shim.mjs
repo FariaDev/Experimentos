@@ -19,7 +19,7 @@ import {palco} from './src/quadro/kit-roteiro/palco.mjs';
 import {pergunta} from './src/quadro/kit-roteiro/pergunta.mjs';
 import {transporte} from './src/quadro/kit-roteiro/transporte.mjs';
 import {QUADRO_CORE_TEXTO, CSS_ROTEIRO, TEXTOS_ROTEIRO_PT, TEXTOS_ROTEIRO_EN} from './peca-lib-gerada.mjs';
-import {sha256HexTexto, normalizarSpecAtividade} from './cartao-atividades-shim.mjs';
+import {sha256HexTexto, normalizarSpecAtividade, marcarErroCatalogo} from './cartao-atividades-shim.mjs';
 import {descreverRecebido} from './figura-shim.mjs';
 
 const MAX_TITULO_PECA = 160;
@@ -59,9 +59,18 @@ function erroAtividadePeca(codigo, mensagem) {
 
 /** Mensagem fiel de campo inválido (`err.activity.field`). */
 function erroCampoPeca(campo, valor, esperado, codigo = 'BAD_SPEC', idioma = 'pt-BR') {
-  return erroAtividadePeca(codigo, mensagemErroPeca(idioma, 'field', {
-    field: campo, received: descreverRecebido(valor), expected: esperado,
-  }));
+  const variaveis = {field: campo, received: descreverRecebido(valor), expected: esperado};
+  return marcarErroCatalogo(
+    erroAtividadePeca(codigo, mensagemErroPeca(idioma, 'field', variaveis)),
+    'field',
+    variaveis,
+  );
+}
+
+/** Erro de catálogo da peça com chave/argumentos guardados para o boundary do
+ *  tutor (`activity-bridge.cjs:341`; `language-host.cjs:48`). */
+export function erroMensagemPeca(idioma, chave, variaveis = {}) {
+  return marcarErroCatalogo(new Error(mensagemErroPeca(idioma, chave, variaveis)), chave, variaveis);
 }
 
 /** `invalidValue` fiel (`desk/src/error-detail.mjs:64-66`): texto pt-BR, sem ponto final. */
@@ -389,11 +398,11 @@ export function inspecionarRoteiro(peca, entradasBrutas, idioma) {
     resultado = inspetor.analisar(definicao, valores);
   } catch (erro) {
     const recebido = erro instanceof Error ? erro.message : String(erro);
-    throw new Error(mensagemErroPeca(idioma, 'pieceRecording', {received: recebido}));
+    throw erroMensagemPeca(idioma, 'pieceRecording', {received: recebido});
   }
   const passos = resultado.passos;
   if (!(typeof passos === 'number' && Number.isInteger(passos) && passos >= 1 && passos <= 400)) {
-    throw new Error(mensagemErroPeca(idioma, 'pieceRecording', {received: descreverRecebido(passos)}));
+    throw erroMensagemPeca(idioma, 'pieceRecording', {received: descreverRecebido(passos)});
   }
   const avisos = resultado.avisos;
   return {
@@ -410,7 +419,7 @@ export function verificarRoteiro(peca, entradas, idioma) {
   const resultado = inspecionarRoteiro(peca, entradas, idioma);
   if (resultado.bloqueante) {
     const motivos = resultado.avisos.filter((aviso) => aviso.bloqueante).map((aviso) => aviso.texto).join('; ');
-    throw new Error(mensagemErroPeca(idioma, 'pieceBlocked', {reasons: motivos}));
+    throw erroMensagemPeca(idioma, 'pieceBlocked', {reasons: motivos});
   }
   return resultado.passos;
 }

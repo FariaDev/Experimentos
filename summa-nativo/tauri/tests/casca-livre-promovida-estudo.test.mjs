@@ -57,6 +57,10 @@ async function rejeitaCom(/** @type {Promise<any>} */ promessa, /** @type {strin
   assert.equal(/** @type {Error} */ (erro).message, texto, `${rotulo}: mensagem fiel`);
 }
 
+async function microtarefasLogs(/** @type {number} */ voltas = 3) {
+  for (let i = 0; i < voltas; i += 1) await new Promise((resolver) => setImmediate(resolver));
+}
+
 /** @param {string} id @param {{promocao?: any}} [extra] */
 function registroLivre(id, {promocao = null} = {}) {
   return {
@@ -153,6 +157,8 @@ async function subirCasca({sufixo, estadoInicial, config, estudio = new Map(), c
   let configAtual = JSON.parse(JSON.stringify(config || {courses: [{id: CURSO_B, name: 'Básico', path: '/sintetico/b1'}]}));
   /** @type {Array<[string, any]>} */
   const comandos = [];
+  /** @type {Array<{area: string, level: string, msg: string}>} */
+  const logs = [];
   /** @type {{comando: string, gate: Promise<void>, liberar: () => void, chegou: () => void} | null} */
   let bloqueio = null;
   const eventos = new Map();
@@ -181,6 +187,10 @@ async function subirCasca({sufixo, estadoInicial, config, estudio = new Map(), c
         const atual = bloqueio;
         atual.chegou();
         await atual.gate;
+      }
+      if (comando === 'casca_desk_log') {
+        logs.push({area: String(args.area || ''), level: String(args.level || ''), msg: String(args.mensagem || '')});
+        return null;
       }
       if (comando === 'casca_config') {
         return {dir: '/sintetico', platform: 'darwin', estadoJson, medir: false, pdf: null, livre: false,
@@ -250,6 +260,8 @@ async function subirCasca({sufixo, estadoInicial, config, estudio = new Map(), c
     desk,
     comandos,
     cena,
+    logs,
+    limparLogs: () => { logs.length = 0; },
     estadoAtual: () => JSON.parse(estadoJson),
     emitirSse(/** @type {string} */ tipo, /** @type {Record<string, unknown>} */ dados) {
       eventos.get('casca-tutor-sse')?.({payload: {type: tipo, data: dados}});
@@ -286,6 +298,101 @@ test('conversa Livre promovida para matéria inexistente dá err.session.promote
   await rejeitaCom(casca.desk.openSession('free-session:s1'), 'Esta sessão já foi promovida para uma matéria que não está configurada.', 'promovida sem matéria');
   assert.equal(JSON.stringify(casca.estadoAtual()), antes, 'estado intacto depois da recusa');
   assert.equal(casca.comandos.filter(([c]) => c === 'casca_gravar_estado').length, gravacoesAntes, 'nenhuma gravação de estado');
+});
+
+test('logs 1.5.3 motivos: abrir conversa Livre promovida grava tutor/info abrir conversa promovida (session-library-host.cjs:73; tutor-bridge-host.cjs:105)', async () => {
+  const casca = await subirCasca({sufixo: 'log-promovida', estadoInicial: estadoLivreComPromovida(CURSO_B)});
+  await casca.desk.init();
+  casca.limparLogs();
+  const carga = await comPrazo(casca.desk.openSession('free-session:s1'), 1500, 'openSession promovida com log');
+  assert.equal(carga.courseId, CURSO_B);
+  await microtarefasLogs();
+  assert.deepEqual(casca.logs.filter((linha) => linha.area === 'tutor'), [
+    {area: 'tutor', level: 'info', msg: 'Ponte do tutor parada: abrir conversa promovida'},
+  ]);
+});
+
+test('logs 1.5.3 motivos: abrir resultado de estudo de outra matéria grava tutor/info abrir resultado de estudo (study-host.cjs:79; tutor-bridge-host.cjs:105)', async () => {
+  const estudio = new Map([['review.json', JSON.stringify({[CURSO_A]: [ITEM_A], [CURSO_B]: [ITEM_B]})]]);
+  const casca = await subirCasca({
+    sufixo: 'log-resultado-estudo',
+    estadoInicial: estadoDeCurso({courseId: CURSO_A, session: SESSAO_A, courseStates: {
+      [CURSO_A]: estadoCursoComSessao(CURSO_A, SESSAO_A), [CURSO_B]: estadoCursoComSessao(CURSO_B, SESSAO_B),
+    }}),
+    config: CONFIG_DUAS, estudio,
+    pdfsPorPasta: {'/sintetico/a': [{name: 'aula.pdf', path: '/sintetico/a/aula.pdf'}]},
+  });
+  await casca.desk.init();
+  const busca = await casca.desk.studySearch({query: 'questão da matéria A'});
+  const hit = busca.hits.find((/** @type {any} */ h) => h.id.startsWith('rv:'));
+  assert.ok(hit);
+  await comPrazo(casca.desk.switchCourse(CURSO_B), 1500, 'troca para B');
+  casca.limparLogs();
+  const aberto = await comPrazo(casca.desk.studySearchOpen({id: hit.id}), 2000, 'abrir resultado de estudo com log');
+  assert.equal(aberto.destination.courseId, CURSO_A);
+  await microtarefasLogs();
+  assert.deepEqual(casca.logs.filter((linha) => linha.area === 'tutor'), [
+    {area: 'tutor', level: 'info', msg: 'Ponte do tutor parada: abrir resultado de estudo'},
+  ]);
+});
+
+test('logs 1.5.3 motivos: library-chat-open de outra matéria grava abrir conversa de outra matéria e depois abrir conversa da matéria (session-library-host.cjs:99,87)', async () => {
+  const conversas = new Map([
+    [`opencode-${UUID_A}.json`, conversaNativa(UUID_A, CURSO_A)],
+    [`opencode-${UUID_B}.json`, conversaNativa(UUID_B, CURSO_B)],
+  ]);
+  const casca = await subirCasca({
+    sufixo: 'log-library-outra-materia',
+    estadoInicial: estadoDeCurso({courseId: CURSO_A, session: SESSAO_A, courseStates: {
+      [CURSO_A]: estadoCursoComSessao(CURSO_A, SESSAO_A),
+      [CURSO_B]: estadoCursoComSessao(CURSO_B, SESSAO_B),
+    }}),
+    config: CONFIG_DUAS, conversas, tutorFake: true,
+  });
+  await casca.desk.init();
+  const linhas = await casca.desk.libraryChats();
+  const alvo = linhas.find((/** @type {any} */ linha) => linha.courseId === CURSO_B);
+  assert.ok(alvo, `autorizada da matéria B na biblioteca: ${JSON.stringify(linhas)}`);
+  casca.limparLogs();
+  const carga = await comPrazo(casca.desk.libraryChatOpen(alvo.id), 4000, 'libraryChatOpen de outra matéria com log');
+  assert.equal(carga.session, SESSAO_B);
+  assert.equal(casca.estadoAtual().courseId, CURSO_B);
+  await microtarefasLogs();
+  assert.deepEqual(casca.logs.filter((linha) => linha.area === 'tutor'), [
+    {area: 'tutor', level: 'info', msg: 'Ponte do tutor parada: abrir conversa de outra matéria'},
+    {area: 'tutor', level: 'info', msg: 'Ponte do tutor parada: abrir conversa da matéria'},
+  ]);
+});
+
+test('logs 1.5.3 motivos: library-chat-open de outra matéria para conversa Livre grava abrir conversa de outra matéria e abrir conversa da aba Livre (session-library-host.cjs:99,79)', async () => {
+  const estado = estadoDeCurso({
+    courseId: CURSO_A, session: SESSAO_A,
+    courseStates: {[CURSO_A]: estadoCursoComSessao(CURSO_A, SESSAO_A)},
+  });
+  estado.free = {
+    activeId: 's2',
+    sessions: {s2: layoutLivre('s2'), s3: layoutLivre('s3')},
+    workspaces: {
+      s2: {...registroLivre('s2'), title: 'Livre atual'},
+      s3: {...registroLivre('s3'), title: 'Livre alvo'},
+    },
+  };
+  const conversas = new Map([[`opencode-${UUID_A}.json`, conversaNativa(UUID_A, CURSO_A)]]);
+  const casca = await subirCasca({
+    sufixo: 'log-library-livre', estadoInicial: estado, config: CONFIG_DUAS, conversas, tutorFake: true,
+  });
+  await casca.desk.init();
+  const linhas = await casca.desk.libraryChats();
+  const alvo = linhas.find((/** @type {any} */ linha) => linha.courseId === ID_LIVRE && linha.title === 'Livre alvo');
+  assert.ok(alvo, `autorizada Livre alvo na biblioteca: ${JSON.stringify(linhas)}`);
+  casca.limparLogs();
+  const carga = await comPrazo(casca.desk.libraryChatOpen(alvo.id), 4000, 'libraryChatOpen de outra matéria para Livre');
+  assert.equal(carga.courseId, ID_LIVRE);
+  await microtarefasLogs();
+  assert.deepEqual(casca.logs.filter((linha) => linha.area === 'tutor'), [
+    {area: 'tutor', level: 'info', msg: 'Ponte do tutor parada: abrir conversa de outra matéria'},
+    {area: 'tutor', level: 'info', msg: 'Ponte do tutor parada: abrir conversa da aba Livre'},
+  ]);
 });
 
 test('tutor ocupado recusa abrir resultado de estudo (err.idle.openStudy) sem mudar nada; o fim do turno libera', async () => {
