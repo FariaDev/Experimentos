@@ -31,9 +31,9 @@ function registroLivre(/** @type {string} */ id) {
   };
 }
 
-function estadoCurso() {
+function estadoCurso(sessao = 'tutor/ses_local_1') {
   return {
-    courseId: 'curso-b1', activeCourseId: 'curso-b1', session: 'tutor/ses_local_1',
+    courseId: 'curso-b1', activeCourseId: 'curso-b1', session: sessao,
     draft: '', study: {title: '', xopp: ''}, pdfs: [], pdfRotations: {},
     referenceVisible: true, chatWidth: 390, calcHeight: 220, pdfSplit: 0.5, ggbBase64: '',
     courseStates: {},
@@ -88,6 +88,16 @@ async function rejeitaCom(/** @type {Promise<any>} */ promessa, /** @type {strin
 async function subirCasca({sufixo, estadoInicial, estudio = new Map(), livros = [], config = {courses: [{id: 'curso-b1', name: 'Básico', path: '/sintetico/b1'}]}}) {
   let estadoJson = JSON.stringify(estadoInicial);
   let configAtual = JSON.parse(JSON.stringify(config));
+  /** @type {Map<string, string>} */
+  const conversas = new Map();
+  const nomeSessao = typeof estadoInicial.session === 'string' ? String(estadoInicial.session).split('/').pop() || '' : '';
+  const uuidSessao = /^opencode-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/.exec(nomeSessao)?.[1];
+  if (uuidSessao) {
+    conversas.set(nomeSessao, JSON.stringify({
+      schemaVersion: 1, engine: 'opencode', id: uuidSessao, nativeSessionId: null,
+      nativeEstablished: false, courseId: String(estadoInicial.courseId || ''), started: 1700000000000, preview: '',
+    }));
+  }
   /** @type {Array<[string, any]>} */
   const comandos = [];
   /** @type {{comando: string, gate: Promise<void>, liberar: () => void, chegou: () => void} | null} */
@@ -108,6 +118,12 @@ async function subirCasca({sufixo, estadoInicial, estudio = new Map(), livros = 
           tutorFake: false, tutorReal: false, tutorBinario: '', capturarDisponivel: false, systemLocale: 'pt-BR'};
       }
       if (comando === 'casca_config_ler') return {existe: true, config: JSON.parse(JSON.stringify(configAtual)), vault_existe: false};
+      if (comando === 'casca_conversa_ler') return conversas.get(String(args.nome || '')) ?? null;
+      if (comando === 'casca_conversa_gravar') {
+        conversas.set(String(args.nome || ''), String(args.texto || ''));
+        return `/sintetico/conversations/${String(args.nome || '')}`;
+      }
+      if (comando === 'casca_conversa_turno_ler') return null;
       if (comando === 'casca_config_gravar') { configAtual = JSON.parse(args.configJson); return {ok: true}; }
       if (comando === 'casca_barra_modo') return 'system';
       if (comando === 'casca_gravar_estado') { estadoJson = args.estadoJson; return null; }
@@ -347,9 +363,9 @@ function estudioComCartaoPronto(/** @type {string} */ sessao) {
 }
 
 test('sendText do cartão durante navegação devolve retryable com err.busy.switch (como a fiel)', async () => {
-  const sessao = 'tutor/ses_local_1';
+  const sessao = '/sintetico/conversations/opencode-33333333-3333-4333-8333-333333333333.json';
   const {id, estudio} = estudioComCartaoPronto(sessao);
-  const casca = await subirCasca({sufixo: 'cartao', estadoInicial: estadoCurso(), estudio});
+  const casca = await subirCasca({sufixo: 'cartao', estadoInicial: estadoCurso(sessao), estudio});
   const config = (await casca.desk.init()).config;
   const trava = casca.bloquear('casca_config_gravar');
   const navegando = casca.desk.saveConfig(config);

@@ -19,24 +19,29 @@ const DESENHO_B = 'QkJCQg==';
 const DESENHO_B_NOVO = 'Qk5PVk8=';
 const DESENHO_A_NOVO = 'QU5PVk8=';
 
-/** @param {string} id @param {Record<string, any>} [patch] */
-function sessaoDaLoja(id, patch = {}) {
+const SESSAO_A = '/sintetico/conversations/opencode-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.json';
+const SESSAO_B = '/sintetico/conversations/opencode-bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.json';
+
+/** @param {string} caminho @param {string} courseId @returns {Record<string, any>} */
+function descritorDaLoja(caminho, courseId) {
+  const uuid = String(caminho).split('/').pop().replace(/^opencode-/, '').replace(/\.json$/, '');
   return {
-    id, path: `tutor/${id}`, label: '01/01, 00:00', preview: '',
-    started: 1700000000000, engine: 'opencode', origin: 'mesa', model: '', ...patch,
+    schemaVersion: 1, engine: 'opencode', id: uuid, nativeSessionId: null,
+    nativeEstablished: false, courseId, started: 1700000000000, preview: '',
   };
 }
 
 /**
  * Sobe o shim real com invoke fake para trocar matérias.
  * @param {{sufixo: string, estadoInicial: Record<string, any>, cursos?: any[],
- *   cacheInicial?: Record<string, string>, lojaTutor?: Record<string, any> | null}} opcoes
+ *   cacheInicial?: Record<string, string>, descritores?: Record<string, Record<string, any>>}} opcoes
  */
-async function subirCascaDeTroca({sufixo, estadoInicial, cursos = [CURSO_A, CURSO_B], cacheInicial = {}, lojaTutor = null}) {
+async function subirCascaDeTroca({sufixo, estadoInicial, cursos = [CURSO_A, CURSO_B], cacheInicial = {}, descritores = {}}) {
   let estadoJson = JSON.stringify(estadoInicial);
   const cache = new Map(Object.entries(cacheInicial));
   const estudo = new Map();
-  if (lojaTutor) estudo.set('tutor-sessoes.json', JSON.stringify(lojaTutor));
+  /** @type {Map<string, string>} */
+  const conversas = new Map(Object.entries(descritores).map(([nome, valor]) => [nome, JSON.stringify(valor)]));
   /** @type {Array<Record<string, any>>} */
   const gravacoes = [];
   globalThis.window = globalThis;
@@ -48,6 +53,12 @@ async function subirCascaDeTroca({sufixo, estadoInicial, cursos = [CURSO_A, CURS
           tutorFake: false, tutorReal: false, tutorBinario: '', capturarDisponivel: false};
       }
       if (comando === 'casca_config_ler') return {existe: true, config: {courses: cursos}, vault_existe: false};
+      if (comando === 'casca_conversa_ler') return conversas.get(String(args.nome || '')) ?? null;
+      if (comando === 'casca_conversa_gravar') {
+        conversas.set(String(args.nome || ''), String(args.texto || ''));
+        return `/sintetico/conversations/${String(args.nome || '')}`;
+      }
+      if (comando === 'casca_conversa_turno_ler') return null;
       if (comando === 'casca_barra_modo') return 'system';
       if (comando === 'casca_gravar_estado') {
         gravacoes.push(JSON.parse(args.estadoJson));
@@ -100,7 +111,7 @@ test('troca normal A→B→A restaura de courseStates[target] pdfs/folders/rota�
     courseId: CURSO_A.id,
     activeCourseId: CURSO_A.id,
     pdfs: [{path: '/a/aula.pdf', page: 2, zoom: 1.25}],
-    session: 'tutor/ses_a',
+    session: SESSAO_A,
     study: {title: '  Estudo A  ', xopp: ''},
     studyPlan: planoA,
     pdfRotations: {'/a/aula.pdf': 90},
@@ -113,11 +124,11 @@ test('troca normal A→B→A restaura de courseStates[target] pdfs/folders/rota�
     courseStates: {
       [CURSO_B.id]: {
         pdfs: [{path: '/b/aula.pdf', page: 4, zoom: 1.5, rotation: 90, scrollX: 2, scrollY: 3, invert: true, minimized: false}],
-        sessions: [{path: 'tutor/ses_b', started: 123}],
-        session: 'tutor/ses_b',
+        sessions: [{path: SESSAO_B, started: 123}],
+        session: SESSAO_B,
         sessionStudies: {
-          'tutor/ses_b': {title: `  ${'B'.repeat(260)}  `, xopp: ''},
-          'tutor/ses_a': {title: 'Estudo errado', xopp: ''},
+          [SESSAO_B]: {title: `  ${'B'.repeat(260)}  `, xopp: ''},
+          [SESSAO_A]: {title: 'Estudo errado', xopp: ''},
         },
         study: {title: 'Estudo geral B', xopp: ''},
         pdfRotations: {'/b/aula.pdf': 270, '': 90, '/b/zero.pdf': 0},
@@ -137,12 +148,12 @@ test('troca normal A→B→A restaura de courseStates[target] pdfs/folders/rota�
       },
     },
   };
-  const lojaTutor = {
-    counter: 2, current: 'ses_a', selecao: null, resumos: {},
-    sessions: [sessaoDaLoja('ses_a'), sessaoDaLoja('ses_b')],
-  };
   const {desk, gravacoes} = await subirCascaDeTroca({
-    sufixo: 'campos', estadoInicial, cacheInicial: {[CURSO_A.id]: DESENHO_A}, lojaTutor,
+    sufixo: 'campos', estadoInicial, cacheInicial: {[CURSO_A.id]: DESENHO_A},
+    descritores: {
+      [SESSAO_A.split('/').pop()]: descritorDaLoja(SESSAO_A, CURSO_A.id),
+      [SESSAO_B.split('/').pop()]: descritorDaLoja(SESSAO_B, CURSO_B.id),
+    },
   });
   await desk.init();
 
@@ -151,7 +162,7 @@ test('troca normal A→B→A restaura de courseStates[target] pdfs/folders/rota�
   assert.deepEqual(b.state.pdfs, [
     {path: '/b/aula.pdf', page: 4, zoom: 1.5, rotation: 90, scrollX: 2, scrollY: 3, invert: true, minimized: false},
   ]);
-  assert.equal(b.state.session, 'tutor/ses_b', 'session vem de courseStates[B] via resumeSession');
+  assert.equal(b.state.session, SESSAO_B, 'session vem de courseStates[B] via resumeSession');
   assert.deepEqual(b.state.study, {title: 'B'.repeat(240), xopp: ''},
     'study vem de sessionStudies[sessão de B] e sai limpo como cleanStudy');
   assert.deepEqual(b.state.pdfRotations, {'/b/aula.pdf': 270});
@@ -177,7 +188,7 @@ test('troca normal A→B→A restaura de courseStates[target] pdfs/folders/rota�
   assert.equal(gravadoEmB?.courseId, CURSO_B.id);
   assert.deepEqual(gravadoEmB?.courseStates?.[CURSO_A.id]?.pdfs, [{path: '/a/aula.pdf', page: 2, zoom: 1.25}],
     'o persist() antes de applyCourse guarda o estado vivo de A em courseStates[A]');
-  assert.equal(gravadoEmB?.courseStates?.[CURSO_A.id]?.session, 'tutor/ses_a');
+  assert.equal(gravadoEmB?.courseStates?.[CURSO_A.id]?.session, SESSAO_A);
   assert.equal(gravadoEmB?.courseStates?.[CURSO_A.id]?.draft, 'Rascunho A');
   assert.deepEqual(gravadoEmB?.courseStates?.[CURSO_B.id]?.pdfs, b.state.pdfs);
   assert.equal(gravadoEmB?.courseStates?.[CURSO_B.id]?.study?.title, 'B'.repeat(240));
@@ -186,7 +197,7 @@ test('troca normal A→B→A restaura de courseStates[target] pdfs/folders/rota�
   assert.equal(a.courseId, CURSO_A.id);
   assert.deepEqual(a.state.pdfs, [{path: '/a/aula.pdf', page: 2, zoom: 1.25}],
     'voltar para A restaura os pdfs guardados ao sair de A, não os de B');
-  assert.equal(a.state.session, 'tutor/ses_a');
+  assert.equal(a.state.session, SESSAO_A);
   assert.deepEqual(a.state.study, {title: 'Estudo A', xopp: ''});
   assert.deepEqual(a.state.pdfRotations, {'/a/aula.pdf': 90});
   assert.deepEqual(a.state.materialFolders, {A: true});

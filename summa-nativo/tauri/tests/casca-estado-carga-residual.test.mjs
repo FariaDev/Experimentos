@@ -25,6 +25,17 @@ async function carregarCasca({sufixo, estado, config = {}, existentes = []}) {
   /** @type {any} */
   let estadoPersistido = null;
   const existentesSet = new Set(existentes);
+  const dir = `/tmp/casca-estado-residual-${sufixo}`;
+  /** @type {Map<string, string>} */
+  const conversas = new Map();
+  const nomeSessao = typeof estado.session === 'string' ? String(estado.session).split('/').pop() || '' : '';
+  const uuidSessao = /^opencode-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/.exec(nomeSessao)?.[1];
+  if (uuidSessao) {
+    conversas.set(nomeSessao, JSON.stringify({
+      schemaVersion: 1, engine: 'opencode', id: uuidSessao, nativeSessionId: null,
+      nativeEstablished: false, courseId: String(estado.courseId || ''), started: 1700000000000, preview: '',
+    }));
+  }
   globalThis.__summaB7 = {nucleos, ajudantes};
   globalThis.window = globalThis;
   globalThis.location = {search: '', href: 'tauri://localhost/casca.html'};
@@ -33,11 +44,17 @@ async function carregarCasca({sufixo, estado, config = {}, existentes = []}) {
     invoke: async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
       if (comando === 'casca_config') {
         return {
-          dir: `/tmp/casca-estado-residual-${sufixo}`, medir: false, pdf: null, livre: false,
+          dir, medir: false, pdf: null, livre: false,
           tutorFake: false, tutorReal: false, tutorBinario: '', capturarDisponivel: false,
           estadoJson: JSON.stringify(estado), ...config,
         };
       }
+      if (comando === 'casca_conversa_ler') return conversas.get(String(args.nome || '')) ?? null;
+      if (comando === 'casca_conversa_gravar') {
+        conversas.set(String(args.nome || ''), String(args.texto || ''));
+        return `${dir}/conversations/${String(args.nome || '')}`;
+      }
+      if (comando === 'casca_conversa_turno_ler') return null;
       if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
       if (comando === 'casca_retomada_ler') return null;
       if (comando === 'casca_estudo_ler') return null;
@@ -68,7 +85,7 @@ test('save-state ignora campos extras do snapshot e preserva os do host como a f
     courseId: CURSO,
     activeCourseId: CURSO,
     courseName: 'Estudo (B.1)',
-    session: 'sessao-do-host',
+    session: '/tmp/casca-estado-residual-extras/conversations/opencode-11111111-1111-4111-8111-111111111111.json',
     ggbBase64: 'R0dC',
     pdfModels: {a: {model: 'livre', options: {}}},
     free: {activeId: 's1', sessions: {s1: {pdfs: [], study: {title: '', xopp: ''}}}, workspaces: {s1: WORKSPACE}},
@@ -101,7 +118,7 @@ test('save-state ignora campos extras do snapshot e preserva os do host como a f
   assert.equal(salvo.courseId, CURSO, 'courseId do snapshot é ignorado (desk-state-host.cjs:42)');
   assert.equal(salvo.activeCourseId, CURSO);
   assert.equal(salvo.courseName, 'Estudo (B.1)');
-  assert.equal(salvo.session, 'sessao-do-host', 'session não é campo do save-state');
+  assert.equal(salvo.session, estadoInicial.session, 'session não é campo do save-state');
   assert.equal(salvo.ggbBase64, 'R0dC', 'snapshot vazio não apaga o desenho guardado pelo host');
   assert.equal(salvo.free.activeId, 's1', 'free é da loja livre, não do snapshot do renderer');
   assert.deepEqual(salvo.free.workspaces, {s1: WORKSPACE});
