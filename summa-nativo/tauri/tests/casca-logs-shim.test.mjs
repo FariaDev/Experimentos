@@ -184,7 +184,7 @@ test('logs 1.5.3 shim: falha do backup automático grava backup/info com a mensa
         casca_copia_listar: () => [],
         casca_copia_atividade: () => 0,
         casca_copia_criar: (args) => {
-          if (falhar) throw new Error('falha de backup sintética');
+          if (falhar) throw new Error('Aguarde o disco terminar');
           return {
             snapshotId: args.versaoId, path: '/tmp/backup-logs/snapshots/x', created: args.criadoIso,
             entries: 1, bytes: 10, excluded: 0, skippedBinary: 0, warnings: [], ms: 1,
@@ -201,7 +201,7 @@ test('logs 1.5.3 shim: falha do backup automático grava backup/info com a mensa
     timer.fn();
     await pausa(40);
     assert.deepEqual(casca.logs.filter((linha) => linha.area === 'backup'), [
-      {area: 'backup', level: 'info', msg: 'falha de backup sintética'},
+      {area: 'backup', level: 'info', msg: 'backup automático falhou: Aguarde o disco terminar'},
     ]);
     falhar = false;
     casca.zerarLogs();

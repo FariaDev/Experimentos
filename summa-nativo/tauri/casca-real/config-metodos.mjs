@@ -431,11 +431,17 @@ export function criarMetodosConfig(deps) {
       try {
         await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
       } catch (erro) {
-        /* boot-ipc-host.mts:145: o código do erro vai ao log, nunca à tela. */
+        /* boot-ipc-host.mts:145: o código do erro vai ao log, nunca à tela; a
+           mensagem da tela continua a mesma (o Rust manda {message, code}). */
+        const mensagem = typeof erro === 'string'
+          ? erro
+          : erro && typeof erro === 'object' && typeof erro.message === 'string'
+            ? erro.message
+            : String(erro);
         const code = String(erro?.code || erro?.name || 'Error');
         registrarLogFiel('config', 'info', `falha ao salvar configurações: ${code}`);
-        deps.registrarChamada('saveConfigFalha', String(erro));
-        throw erro;
+        deps.registrarChamada('saveConfigFalha', mensagem);
+        throw Object.assign(new Error(mensagem), code !== 'Error' ? {code} : {});
       }
       const mudouOpenCode = normalizada.opencodePath !== configGuardada?.opencodePath;
       configGuardada = normalizada;

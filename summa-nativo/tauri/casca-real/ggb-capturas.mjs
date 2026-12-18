@@ -12,7 +12,7 @@ import {GGB_TETO_SNAPSHOT, snapshotValido} from './ggb-shim.mjs';
 /**
  * Cria o estado de capturas do quadro sobre os acessores da casca.
  * @param {{registrarReal: (metodo: string, detalhe?: unknown) => void,
- *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void,
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string, campos?: Record<string, unknown>) => void,
  *   alvoSnapshot: () => {chave: string, salvar: (b64: string) => Promise<boolean> | boolean},
  *   snapshotPersistido: () => string,
  *   epocaAtual: () => number,
@@ -58,8 +58,10 @@ export function criarCapturasGgb(deps) {
         captura.settled = seq;
         snapshotVivo = {chave: alvo.chave, seq, dados};
         registrarReal('ggbSnapshot', `grande demais (${dados.length} > ${GGB_TETO_SNAPSHOT} caracteres): fica só em memória`);
-        /* geogebra-host.cjs:224: construção acima do teto vira warn fiel. */
-        registrarLogFiel('ggb', 'warn', `construção não salva: ${dados.length} caracteres passam do teto de ${GGB_TETO_SNAPSHOT}`);
+        /* geogebra-host.cjs:224: construção acima do teto vira warn fiel com campos. */
+        registrarLogFiel('ggb', 'warn', `construção não salva: ${dados.length} caracteres passam do teto de ${GGB_TETO_SNAPSHOT}`, {
+          reason: 'tooBig', size: dados.length, limit: GGB_TETO_SNAPSHOT,
+        });
         return {saved: false, reason: 'tooBig', size: dados.length};
       }
       let gravou = false;
@@ -68,8 +70,10 @@ export function criarCapturasGgb(deps) {
         captura.settled = seq;
         snapshotVivo = {chave: alvo.chave, seq, dados};
         registrarReal('ggbSnapshot', `persistência recusada (${dados.length} caracteres): fica só em memória`);
-        /* geogebra-host.cjs:231: destino recusou o snapshot vira warn fiel. */
-        registrarLogFiel('ggb', 'warn', `construção não salva: o destino recusou ${dados.length} caracteres`);
+        /* geogebra-host.cjs:231: destino recusou o snapshot vira warn fiel com campos. */
+        registrarLogFiel('ggb', 'warn', `construção não salva: o destino recusou ${dados.length} caracteres`, {
+          reason: 'saveRefused', size: dados.length,
+        });
         return {saved: false, reason: 'saveRefused', size: dados.length};
       }
       captura.settled = seq;

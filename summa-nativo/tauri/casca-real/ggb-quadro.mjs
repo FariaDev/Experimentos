@@ -52,7 +52,7 @@ function retanguloNormalizado(rect) {
  * configuração do Rust, o snapshot persistido no estado e a loja das
  * guardadas (comandos `casca_ggb_*`).
  * @param {{registrarReal: (metodo: string, detalhe?: unknown) => void,
- *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void,
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string, campos?: Record<string, unknown>) => void,
  *   disparar: (canal: string, dado: unknown) => void,
  *   configGgb: () => ConfigGgb,
  *   snapshotPersistido: () => string,

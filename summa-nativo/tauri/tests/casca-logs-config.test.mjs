@@ -56,7 +56,7 @@ function montarConfig(opcoes = {}) {
     fatosTutor: () => ({ligado: false, binario: ''}),
     capturarAtiva: () => false,
   };
-  return {metodos: criarMetodosConfig(/** @type {any} */ (deps)).metodos, logs, disco, setFalhar: (/** @type {boolean} */ v) => { falharGravar = v; }};
+  return {deps, metodos: criarMetodosConfig(/** @type {any} */ (deps)).metodos, logs, disco, setFalhar: (/** @type {boolean} */ v) => { falharGravar = v; }};
 }
 
 test('logs 1.5.3 config: falha ao salvar configurações grava config/info com o código', async () => {
@@ -64,6 +64,23 @@ test('logs 1.5.3 config: falha ao salvar configurações grava config/info com o
   await assert.rejects(
     fabrica.metodos.saveConfig({vaultPath: '/v', courses: []}),
     /disco cheio/,
+  );
+  assert.deepEqual(fabrica.logs, [
+    {area: 'config', level: 'info', msg: 'falha ao salvar configurações: ENOSPC'},
+  ]);
+});
+
+test('logs 1.5.3 config: erro estruturado do Rust leva o código à linha e mantém a mensagem da tela', async () => {
+  const fabrica = montarConfig();
+  const mensagemRust = 'gravar_atomico: recebido caminho "/v/config.json"; esperado gravar: disco cheio';
+  const invokeOriginal = fabrica.deps.invoke;
+  fabrica.deps.invoke = async (/** @type {string} */ comando, /** @type {any} */ args) => {
+    if (comando === 'casca_config_gravar') throw {message: mensagemRust, code: 'ENOSPC'};
+    return invokeOriginal(comando, args);
+  };
+  await assert.rejects(
+    fabrica.metodos.saveConfig({vaultPath: '/v', courses: []}),
+    (/** @type {any} */ erro) => erro instanceof Error && erro.message === mensagemRust && erro.code === 'ENOSPC',
   );
   assert.deepEqual(fabrica.logs, [
     {area: 'config', level: 'info', msg: 'falha ao salvar configurações: ENOSPC'},

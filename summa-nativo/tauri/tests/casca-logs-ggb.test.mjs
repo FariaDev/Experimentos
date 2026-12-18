@@ -21,12 +21,12 @@ import {criarMetodosGgbQuadro} from '../casca-real/ggb-quadro.mjs';
 function capturasComLogs(opcoes = {}) {
   const tamanho = opcoes.tamanho ?? 4;
   const desenho = 'A'.repeat(tamanho);
-  /** @type {Array<{area: string, level: string, msg: string}>} */
+  /** @type {Array<{area: string, level: string, msg: string, campos?: Record<string, unknown>}>} */
   const logs = [];
   const capturas = criarCapturasGgb({
     registrarReal: () => {},
-    registrarLogFiel: (/** @type {string} */ area, /** @type {string} */ level, /** @type {string} */ msg) => {
-      logs.push({area, level, msg});
+    registrarLogFiel: (/** @type {string} */ area, /** @type {string} */ level, /** @type {string} */ msg, /** @type {Record<string, unknown> | undefined} */ campos) => {
+      logs.push(campos === undefined ? {area, level, msg} : {area, level, msg, campos});
     },
     alvoSnapshot: () => ({chave: 'curso-b1', salvar: async () => opcoes.salvar !== false}),
     snapshotPersistido: () => '',
@@ -41,7 +41,11 @@ test('logs 1.5.3 ggb: snapshot acima do teto grava ggb/warn com o tamanho e o li
   const {capturas, logs} = capturasComLogs({tamanho: 400001});
   assert.deepEqual(await capturas.capturarSnapshot(), {saved: false, reason: 'tooBig', size: 400001});
   assert.deepEqual(logs, [
-    {area: 'ggb', level: 'warn', msg: 'construção não salva: 400001 caracteres passam do teto de 400000'},
+    {
+      area: 'ggb', level: 'warn',
+      msg: 'construção não salva: 400001 caracteres passam do teto de 400000',
+      campos: {reason: 'tooBig', size: 400001, limit: 400000},
+    },
   ]);
 });
 
@@ -49,7 +53,11 @@ test('logs 1.5.3 ggb: destino recusa o snapshot e grava ggb/warn com o tamanho',
   const {capturas, logs} = capturasComLogs({tamanho: 12, salvar: false});
   assert.deepEqual(await capturas.capturarSnapshot(), {saved: false, reason: 'saveRefused', size: 12});
   assert.deepEqual(logs, [
-    {area: 'ggb', level: 'warn', msg: 'construção não salva: o destino recusou 12 caracteres'},
+    {
+      area: 'ggb', level: 'warn',
+      msg: 'construção não salva: o destino recusou 12 caracteres',
+      campos: {reason: 'saveRefused', size: 12},
+    },
   ]);
 });
 

@@ -2,10 +2,12 @@
 //! 256 KB, como o `desk-log.cjs` fiel, mais a versão legível que o "Ver o
 //! log" do Sobre abre no editor (o `open-log` fiel do `update-host.cjs`).
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 
 const ROTATE_BYTES: u64 = 262_144;
+const MAX_FIELD_TEXT: usize = 400;
+const MAX_FIELDS: usize = 12;
 
 static TAMANHO_LOG: Mutex<u64> = Mutex::new(u64::MAX);
 
@@ -24,10 +26,197 @@ fn tamanho_inicial(dir: &str) -> u64 {
     std::fs::metadata(caminho_log(dir)).map(|m| m.len()).unwrap_or(0)
 }
 
-/// Grava uma linha JSON no `desk.log` com área/nível dados; nunca lança
+/// Um campo extra da linha do log (`{reason:'tooBig', size:..., limit:...}`).
+#[derive(Debug, Clone, Deserialize)]
+pub struct CampoLog {
+    pub nome: String,
+    pub valor: serde_json::Value,
+}
+
+fn eh_word_ascii(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
+fn redigir_sk(texto: &str) -> String {
+    let bytes = texto.as_bytes();
+    let mut out = String::with_capacity(texto.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b's'
+            && i + 3 <= bytes.len()
+            && &bytes[i..i + 3] == b"sk-"
+            && (i == 0 || !eh_word_ascii(bytes[i - 1]))
+        {
+            let mut j = i + 3;
+            while j < bytes.len() && (bytes[j].is_ascii_alphanumeric() || bytes[j] == b'_' || bytes[j] == b'-') {
+                j += 1;
+            }
+            if j - (i + 3) >= 16 {
+                out.push_str("[oculto]");
+                i = j;
+                continue;
+            }
+        }
+        let ch = texto[i..].chars().next().expect("índice em fronteira UTF-8");
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
+fn redigir_bearer(texto: &str) -> String {
+    let bytes = texto.as_bytes();
+    let mut out = String::with_capacity(texto.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if i + 6 <= bytes.len()
+            && bytes[i..i + 6].eq_ignore_ascii_case(b"Bearer")
+            && (i == 0 || !eh_word_ascii(bytes[i - 1]))
+        {
+            let mut j = i + 6;
+            let espaco_inicio = j;
+            while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                j += 1;
+            }
+            if j > espaco_inicio {
+                let valor_inicio = j;
+                while j < bytes.len()
+                    && (bytes[j].is_ascii_alphanumeric()
+                        || matches!(bytes[j], b'.' | b'_' | b'~' | b'+' | b'/' | b'=' | b'-'))
+                {
+                    j += 1;
+                }
+                if j - valor_inicio >= 8 {
+                    out.push_str("[oculto]");
+                    i = j;
+                    continue;
+                }
+            }
+        }
+        let ch = texto[i..].chars().next().expect("índice em fronteira UTF-8");
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
+fn tamanho_palavra_segredo(bytes: &[u8], i: usize) -> Option<usize> {
+    let igual = |inicio: usize, alvo: &[u8]| {
+        bytes.len() >= inicio + alvo.len()
+            && bytes[inicio..inicio + alvo.len()].eq_ignore_ascii_case(alvo)
+    };
+    if igual(i, b"password") {
+        return Some(8);
+    }
+    if igual(i, b"api") {
+        if igual(i + 3, b"_key") || igual(i + 3, b"-key") {
+            return Some(7);
+        }
+        if igual(i + 3, b"key") {
+            return Some(6);
+        }
+    }
+    if igual(i, b"token") {
+        return Some(5);
+    }
+    if igual(i, b"senha") {
+        return Some(5);
+    }
+    if igual(i, b"secret") {
+        return Some(6);
+    }
+    None
+}
+
+fn redigir_chave_valor(texto: &str) -> String {
+    let bytes = texto.as_bytes();
+    let mut out = String::with_capacity(texto.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if i == 0 || !bytes[i - 1].is_ascii_alphabetic() {
+            if let Some(tam) = tamanho_palavra_segredo(bytes, i) {
+                let mut j = i + tam;
+                if j < bytes.len() && (bytes[j] == b'"' || bytes[j] == b'\'') {
+                    j += 1;
+                }
+                while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                    j += 1;
+                }
+                if j < bytes.len() && (bytes[j] == b':' || bytes[j] == b'=') {
+                    j += 1;
+                    while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                        j += 1;
+                    }
+                    if j < bytes.len() && (bytes[j] == b'"' || bytes[j] == b'\'') {
+                        j += 1;
+                    }
+                    let valor_inicio = j;
+                    while j < bytes.len()
+                        && !bytes[j].is_ascii_whitespace()
+                        && !matches!(bytes[j], b'"' | b'\'' | b',' | b';' | b'&')
+                    {
+                        j += 1;
+                    }
+                    if j - valor_inicio >= 4 {
+                        out.push_str(&texto[i..valor_inicio]);
+                        out.push_str("[oculto]");
+                        i = j;
+                        continue;
+                    }
+                }
+            }
+        }
+        let ch = texto[i..].chars().next().expect("índice em fronteira UTF-8");
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
+fn redigir_segredos(texto: &str) -> String {
+    let passo1 = redigir_sk(texto);
+    let passo2 = redigir_bearer(&passo1);
+    redigir_chave_valor(&passo2)
+}
+
+fn valor_do_campo(valor: &serde_json::Value) -> Option<serde_json::Value> {
+    match valor {
+        serde_json::Value::Null => Some(serde_json::Value::Null),
+        serde_json::Value::Bool(b) => Some(serde_json::Value::Bool(*b)),
+        serde_json::Value::Number(n) => Some(serde_json::Value::Number(n.clone())),
+        serde_json::Value::String(s) => {
+            let cortado: String = s.chars().take(MAX_FIELD_TEXT).collect();
+            Some(serde_json::Value::String(redigir_segredos(&cortado)))
+        }
+        _ => None,
+    }
+}
+
+fn limpar_campos(campos: &[CampoLog]) -> Vec<(String, serde_json::Value)> {
+    let mut out = Vec::new();
+    for campo in campos.iter().take(MAX_FIELDS) {
+        if matches!(campo.nome.as_str(), "ts" | "level" | "area" | "msg") {
+            continue;
+        }
+        let Some(valor) = valor_do_campo(&campo.valor) else {
+            continue;
+        };
+        out.push((campo.nome.clone(), valor));
+    }
+    out
+}
+
+/// Grava uma linha JSON no `desk.log` com área/nível/campos dados; nunca lança
 /// (como o gravador fiel). O instante é epoch em milissegundos, próximo do
-/// `ts` do formato fiel.
-pub fn anexar_entrada(dir: &str, area: &str, level: &str, mensagem: &str) {
+/// `ts` do formato fiel. Os campos opcionais entram depois de `msg`, na ordem
+/// recebida, com as regras de `logEntryLine` (`log-entry.mjs`).
+pub fn anexar_entrada_com_campos(
+    dir: &str,
+    area: &str,
+    level: &str,
+    mensagem: &str,
+    campos: &[CampoLog],
+) {
     let mensagem = mensagem.trim_end();
     if mensagem.is_empty() {
         return;
@@ -36,13 +225,15 @@ pub fn anexar_entrada(dir: &str, area: &str, level: &str, mensagem: &str) {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0);
-    let entrada = serde_json::json!({
-        "ts": agora_ms,
-        "level": level,
-        "area": area,
-        "msg": mensagem,
-    })
-    .to_string();
+    let mut mapa = serde_json::Map::new();
+    mapa.insert("ts".to_string(), serde_json::Value::from(agora_ms));
+    mapa.insert("level".to_string(), serde_json::Value::from(level));
+    mapa.insert("area".to_string(), serde_json::Value::from(area));
+    mapa.insert("msg".to_string(), serde_json::Value::from(mensagem));
+    for (nome, valor) in limpar_campos(campos) {
+        mapa.insert(nome, valor);
+    }
+    let entrada = serde_json::Value::Object(mapa).to_string();
     let mut tamanho = TAMANHO_LOG.lock().unwrap_or_else(|e| e.into_inner());
     if *tamanho == u64::MAX {
         *tamanho = tamanho_inicial(dir);
@@ -61,6 +252,13 @@ pub fn anexar_entrada(dir: &str, area: &str, level: &str, mensagem: &str) {
             *tamanho += entrada.len() as u64 + 1;
         }
     }
+}
+
+/// Grava uma linha JSON no `desk.log` com área/nível dados; nunca lança
+/// (como o gravador fiel). O instante é epoch em milissegundos, próximo do
+/// `ts` do formato fiel.
+pub fn anexar_entrada(dir: &str, area: &str, level: &str, mensagem: &str) {
+    anexar_entrada_com_campos(dir, area, level, mensagem, &[]);
 }
 
 /// Grava uma linha JSON no `desk.log`; nunca lança (como o gravador fiel).
@@ -134,8 +332,19 @@ fn ler_se_existe(caminho: &str) -> String {
 /// área, nível e frase no `desk.log` da casca, sem gate de debug (a 1.5.3
 /// grava sempre). Nunca lança.
 #[tauri::command]
-pub fn casca_desk_log(area: String, level: String, mensagem: String) {
-    anexar_entrada(&crate::dir_casca(), &area, &level, &mensagem);
+pub fn casca_desk_log(
+    area: String,
+    level: String,
+    mensagem: String,
+    campos: Option<Vec<CampoLog>>,
+) {
+    anexar_entrada_com_campos(
+        &crate::dir_casca(),
+        &area,
+        &level,
+        &mensagem,
+        campos.as_deref().unwrap_or(&[]),
+    );
 }
 
 /// O texto legível do log (o `readableLog` fiel): cada linha JSON vira
@@ -259,6 +468,50 @@ mod testes_desklog {
             lido.contains("\"msg\":\"construção não salva: 400001 caracteres passam do teto de 400000\""),
             "lido: {lido}"
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn anexar_entrada_com_campos_mantem_ordem_e_regras_do_log_entry() {
+        let dir = dir_do_teste("campos-ordem");
+        let campos = vec![
+            CampoLog { nome: "reason".into(), valor: serde_json::json!("tooBig") },
+            CampoLog { nome: "size".into(), valor: serde_json::json!(400001) },
+            CampoLog { nome: "limit".into(), valor: serde_json::json!(400000) },
+        ];
+        anexar_entrada_com_campos(
+            &dir,
+            "ggb",
+            "warn",
+            "construção não salva: 400001 caracteres passam do teto de 400000",
+            &campos,
+        );
+        let lido = ler_se_existe(&caminho_log(&dir));
+        assert!(
+            lido.contains("\"msg\":\"construção não salva: 400001 caracteres passam do teto de 400000\",\"reason\":\"tooBig\",\"size\":400001,\"limit\":400000}"),
+            "ordem e campos fiéis: {lido}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+
+        let dir = dir_do_teste("campos-regras");
+        let mut muitos = vec![
+            CampoLog { nome: "level".into(), valor: serde_json::json!("ignorado") },
+            CampoLog { nome: "objeto".into(), valor: serde_json::json!({"a": 1}) },
+            CampoLog { nome: "nulo".into(), valor: serde_json::json!(null) },
+            CampoLog { nome: "texto".into(), valor: serde_json::json!("x".repeat(450)) },
+            CampoLog { nome: "segredo".into(), valor: serde_json::json!("sk-abcdefghijklmnop123456") },
+        ];
+        for i in 5..13 {
+            muitos.push(CampoLog { nome: format!("c{i}"), valor: serde_json::json!(i) });
+        }
+        anexar_entrada_com_campos(&dir, "ggb", "info", "linha", &muitos);
+        let lido = ler_se_existe(&caminho_log(&dir));
+        assert!(!lido.contains("\"level\":\"ignorado\""), "reservado não vira campo: {lido}");
+        assert!(!lido.contains("\"objeto\""), "não-primitivo não entra: {lido}");
+        assert!(lido.contains("\"nulo\":null"), "null é primitivo: {lido}");
+        assert!(lido.contains(&format!("\"texto\":\"{}\"", "x".repeat(400))), "texto cortado em 400: {lido}");
+        assert!(lido.contains("\"segredo\":\"[oculto]\""), "segredo redigido: {lido}");
+        assert!(!lido.contains("\"c12\""), "só os 12 primeiros campos entram: {lido}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

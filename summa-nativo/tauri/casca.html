@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5Wi/KJTUFSk65r3jwZaRaGy2fvt6Q/i6/OB+jE9lidk=' 'wasm-unsafe-eval' 'sha256-5Wi/KJTUFSk65r3jwZaRaGy2fvt6Q/i6/OB+jE9lidk=' 'sha256-5Wi/KJTUFSk65r3jwZaRaGy2fvt6Q/i6/OB+jE9lidk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wjwHS9PXG3ujYYTTi4u4aOR4Ana7ejfyQ1z5sOrgy/A=' 'wasm-unsafe-eval' 'sha256-wjwHS9PXG3ujYYTTi4u4aOR4Ana7ejfyQ1z5sOrgy/A=' 'sha256-wjwHS9PXG3ujYYTTi4u4aOR4Ana7ejfyQ1z5sOrgy/A='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -1722,6 +1722,7 @@ function montarMetodosBackup(ctx) {
  * @property {(resultado: any) => Promise<any>} [recarregarAposRestaurar]
  * @property {(run: () => Promise<any>) => Promise<any>} [withRestore]
  * @property {(resultado: any) => Promise<any>} [adotarMaterial]
+ * @property {(area: string, level: string, mensagem: string) => void} [registrarLogFiel]
  */
 
 /** @param {any} erro @returns {string} */
@@ -1734,6 +1735,7 @@ function mensagemDeErro(erro) {
 function criarBackupShim(deps) {
   const invoke = deps.invoke;
   const runtime = deps.runtime;
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
   const raizesApp = deps.raizesApp || [];
   const idioma = deps.idioma || (() => 'pt-BR');
   const escolherPasta = deps.escolherPasta || (async () => null);
@@ -2118,6 +2120,9 @@ function criarBackupShim(deps) {
       activityAt: atividade,
     });
     if (!decisao.due) return {ran: false, ...decisao};
+    /* O `guarded` fiel (`study-backup-host.cjs:9,62-65`): a guarda de ocupado
+       fica fora do try do snapshot, então a recusa sobe ao catch do main. */
+    assertOidioso();
     autoEmCurso.add(destino);
     try {
       const resultado = await rodar({reason: 'auto', label: ''});
@@ -2127,11 +2132,20 @@ function criarBackupShim(deps) {
       });
       return {ran: true, ok: true, result: resultado, why: decisao.why};
     } catch (erro) {
+      const mensagem = mensagemDeErro(erro);
       autoFalhouEm.set(destino, Date.now());
-      await gravarStatus(destino, {
-        auto: {attemptedAt: new Date().toISOString(), snapshotId: '', error: mensagemDeErro(erro)},
-      });
-      return {ran: true, ok: false, error: mensagemDeErro(erro), why: decisao.why};
+      try {
+        await invoke('casca_copia_status_gravar', {
+          destino,
+          patch: {auto: {attemptedAt: new Date().toISOString(), snapshotId: '', error: mensagem}},
+        });
+      } catch (statusError) {
+        /* backup-schedule.cjs:104-108: falha ao gravar o status da falha não lança. */
+        registrarLogFiel('backup', 'info', `estado da falha do backup automático não gravado: ${mensagemDeErro(statusError)}`);
+      }
+      /* backup-schedule.cjs:109 (área em backup-services.cjs:440). */
+      registrarLogFiel('backup', 'info', `backup automático falhou: ${mensagem}`);
+      return {ran: true, ok: false, error: mensagem, why: decisao.why};
     } finally {
       autoEmCurso.delete(destino);
     }
@@ -5216,7 +5230,7 @@ function criarCacheGgb({invoke, log = () => {}, logFiel = () => {}}) {
 /**
  * Cria o estado de capturas do quadro sobre os acessores da casca.
  * @param {{registrarReal: (metodo: string, detalhe?: unknown) => void,
- *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void,
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string, campos?: Record<string, unknown>) => void,
  *   alvoSnapshot: () => {chave: string, salvar: (b64: string) => Promise<boolean> | boolean},
  *   snapshotPersistido: () => string,
  *   epocaAtual: () => number,
@@ -5262,8 +5276,10 @@ function criarCapturasGgb(deps) {
         captura.settled = seq;
         snapshotVivo = {chave: alvo.chave, seq, dados};
         registrarReal('ggbSnapshot', `grande demais (${dados.length} > ${GGB_TETO_SNAPSHOT} caracteres): fica só em memória`);
-        /* geogebra-host.cjs:224: construção acima do teto vira warn fiel. */
-        registrarLogFiel('ggb', 'warn', `construção não salva: ${dados.length} caracteres passam do teto de ${GGB_TETO_SNAPSHOT}`);
+        /* geogebra-host.cjs:224: construção acima do teto vira warn fiel com campos. */
+        registrarLogFiel('ggb', 'warn', `construção não salva: ${dados.length} caracteres passam do teto de ${GGB_TETO_SNAPSHOT}`, {
+          reason: 'tooBig', size: dados.length, limit: GGB_TETO_SNAPSHOT,
+        });
         return {saved: false, reason: 'tooBig', size: dados.length};
       }
       let gravou = false;
@@ -5272,8 +5288,10 @@ function criarCapturasGgb(deps) {
         captura.settled = seq;
         snapshotVivo = {chave: alvo.chave, seq, dados};
         registrarReal('ggbSnapshot', `persistência recusada (${dados.length} caracteres): fica só em memória`);
-        /* geogebra-host.cjs:231: destino recusou o snapshot vira warn fiel. */
-        registrarLogFiel('ggb', 'warn', `construção não salva: o destino recusou ${dados.length} caracteres`);
+        /* geogebra-host.cjs:231: destino recusou o snapshot vira warn fiel com campos. */
+        registrarLogFiel('ggb', 'warn', `construção não salva: o destino recusou ${dados.length} caracteres`, {
+          reason: 'saveRefused', size: dados.length,
+        });
         return {saved: false, reason: 'saveRefused', size: dados.length};
       }
       captura.settled = seq;
@@ -5444,7 +5462,7 @@ function retanguloNormalizado(rect) {
  * configuração do Rust, o snapshot persistido no estado e a loja das
  * guardadas (comandos `casca_ggb_*`).
  * @param {{registrarReal: (metodo: string, detalhe?: unknown) => void,
- *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void,
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string, campos?: Record<string, unknown>) => void,
  *   disparar: (canal: string, dado: unknown) => void,
  *   configGgb: () => ConfigGgb,
  *   snapshotPersistido: () => string,
@@ -7716,11 +7734,17 @@ function criarMetodosConfig(deps) {
       try {
         await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
       } catch (erro) {
-        /* boot-ipc-host.mts:145: o código do erro vai ao log, nunca à tela. */
+        /* boot-ipc-host.mts:145: o código do erro vai ao log, nunca à tela; a
+           mensagem da tela continua a mesma (o Rust manda {message, code}). */
+        const mensagem = typeof erro === 'string'
+          ? erro
+          : erro && typeof erro === 'object' && typeof erro.message === 'string'
+            ? erro.message
+            : String(erro);
         const code = String(erro?.code || erro?.name || 'Error');
         registrarLogFiel('config', 'info', `falha ao salvar configurações: ${code}`);
-        deps.registrarChamada('saveConfigFalha', String(erro));
-        throw erro;
+        deps.registrarChamada('saveConfigFalha', mensagem);
+        throw Object.assign(new Error(mensagem), code !== 'Error' ? {code} : {});
       }
       const mudouOpenCode = normalizada.opencodePath !== configGuardada?.opencodePath;
       configGuardada = normalizada;
@@ -32018,10 +32042,17 @@ function registrarReal(nome, detalhe, limite = 160) {
 }
 
 /** O `appendLog` fiel da 1.5.3 para os eventos que já existem no porte: grava
- * área, nível e frase no `desk.log` do Rust, sem gate de debug (a 1.5.3 grava
- * sempre). Nunca lança e nunca derruba quem chama. @param {string} area @param {string} level @param {unknown} mensagem */
-function registrarLogFiel(area, level, mensagem) {
-  void invoke('casca_desk_log', {area, level, mensagem: String(mensagem ?? '')}).catch(() => {});
+ * área, nível, frase e campos opcionais no `desk.log` do Rust, sem gate de
+ * debug (a 1.5.3 grava sempre). Nunca lança e nunca derruba quem chama.
+ * @param {string} area @param {string} level @param {unknown} mensagem @param {Record<string, unknown>} [campos] */
+function registrarLogFiel(area, level, mensagem, campos) {
+  const lista = campos && typeof campos === 'object'
+    ? Object.entries(campos).map(([nome, valor]) => ({nome, valor}))
+    : [];
+  void invoke('casca_desk_log', {
+    area, level, mensagem: String(mensagem ?? ''),
+    ...(lista.length ? {campos: lista} : {}),
+  }).catch(() => {});
 }
 
 /** @param {string} caminho @returns {string} */
@@ -34482,7 +34513,17 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     return /** @type {any} */ (lida?.config ?? null);
   },
   gravarConfigJson: async (/** @type {any} */ config) => {
-    await invoke('casca_config_gravar', {configJson: JSON.stringify(config)});
+    try {
+      await invoke('casca_config_gravar', {configJson: JSON.stringify(config)});
+    } catch (erro) {
+      const mensagem = typeof erro === 'string'
+        ? erro
+        : erro && typeof erro === 'object' && typeof erro.message === 'string'
+          ? erro.message
+          : String(erro);
+      const code = erro && typeof erro === 'object' && typeof erro.code === 'string' && erro.code ? erro.code : '';
+      throw Object.assign(new Error(mensagem), code ? {code} : {});
+    }
   },
   lerDesk: () => JSON.parse(JSON.stringify(estadoEmMemoria)),
   /* O `systemLocale` fiel (main.cjs:329): LEARNING_DESK_LOCALE ou o
@@ -38410,6 +38451,7 @@ function backupPreguicoso() {
       cursos: cursosBackup,
       ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
       idioma: () => idioma,
+      registrarLogFiel,
       recarregarAposRestaurar: async () => {
         await turnoPrincipal.aguardar();
         turnoPrincipal.reiniciarServico?.();
@@ -38501,15 +38543,13 @@ function backupPreguicoso() {
       /* `main.cjs:287` fiel: durante mutação Livre, navegação ou encerramento
          o tique só pula (nem erro, nem log, nem `auto()`). */
       if (livreSessoes.mutacaoAtiva() || livreSessoes.navegacaoAtiva() || fechamentoEmCurso) return;
-      /** @param {unknown} erro */
-      const registrarFalhaBackup = (erro) => {
+      /* `main.cjs:288` fiel: o catch pega o que é lançado fora do snapshot
+         (a guarda de ocupado), com a frase crua e o filtro. A falha do
+         snapshot já é logada dentro do próprio automático. */
+      void backupCasca.auto().catch((erro) => {
         const mensagem = erro instanceof Error ? erro.message : String(erro ?? '');
-        /* main.cjs:288: falha do automático vai ao log fiel, menos as recusas de ocupado. */
         if (!/Pare a resposta|Aguarde/.test(mensagem)) registrarLogFiel('backup', 'info', mensagem);
-      };
-      void backupCasca.auto().then((resultado) => {
-        if (resultado && resultado.ok === false) registrarFalhaBackup(resultado.error);
-      }).catch(registrarFalhaBackup);
+      });
     }, 60000)?.unref?.();
   }
   return backupCasca.metodos;

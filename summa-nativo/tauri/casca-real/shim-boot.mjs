@@ -146,10 +146,17 @@ function registrarReal(nome, detalhe, limite = 160) {
 }
 
 /** O `appendLog` fiel da 1.5.3 para os eventos que já existem no porte: grava
- * área, nível e frase no `desk.log` do Rust, sem gate de debug (a 1.5.3 grava
- * sempre). Nunca lança e nunca derruba quem chama. @param {string} area @param {string} level @param {unknown} mensagem */
-function registrarLogFiel(area, level, mensagem) {
-  void invoke('casca_desk_log', {area, level, mensagem: String(mensagem ?? '')}).catch(() => {});
+ * área, nível, frase e campos opcionais no `desk.log` do Rust, sem gate de
+ * debug (a 1.5.3 grava sempre). Nunca lança e nunca derruba quem chama.
+ * @param {string} area @param {string} level @param {unknown} mensagem @param {Record<string, unknown>} [campos] */
+function registrarLogFiel(area, level, mensagem, campos) {
+  const lista = campos && typeof campos === 'object'
+    ? Object.entries(campos).map(([nome, valor]) => ({nome, valor}))
+    : [];
+  void invoke('casca_desk_log', {
+    area, level, mensagem: String(mensagem ?? ''),
+    ...(lista.length ? {campos: lista} : {}),
+  }).catch(() => {});
 }
 
 /** @param {string} caminho @returns {string} */
@@ -2610,7 +2617,17 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     return /** @type {any} */ (lida?.config ?? null);
   },
   gravarConfigJson: async (/** @type {any} */ config) => {
-    await invoke('casca_config_gravar', {configJson: JSON.stringify(config)});
+    try {
+      await invoke('casca_config_gravar', {configJson: JSON.stringify(config)});
+    } catch (erro) {
+      const mensagem = typeof erro === 'string'
+        ? erro
+        : erro && typeof erro === 'object' && typeof erro.message === 'string'
+          ? erro.message
+          : String(erro);
+      const code = erro && typeof erro === 'object' && typeof erro.code === 'string' && erro.code ? erro.code : '';
+      throw Object.assign(new Error(mensagem), code ? {code} : {});
+    }
   },
   lerDesk: () => JSON.parse(JSON.stringify(estadoEmMemoria)),
   /* O `systemLocale` fiel (main.cjs:329): LEARNING_DESK_LOCALE ou o
@@ -6538,6 +6555,7 @@ function backupPreguicoso() {
       cursos: cursosBackup,
       ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
       idioma: () => idioma,
+      registrarLogFiel,
       recarregarAposRestaurar: async () => {
         await turnoPrincipal.aguardar();
         turnoPrincipal.reiniciarServico?.();
@@ -6629,15 +6647,13 @@ function backupPreguicoso() {
       /* `main.cjs:287` fiel: durante mutação Livre, navegação ou encerramento
          o tique só pula (nem erro, nem log, nem `auto()`). */
       if (livreSessoes.mutacaoAtiva() || livreSessoes.navegacaoAtiva() || fechamentoEmCurso) return;
-      /** @param {unknown} erro */
-      const registrarFalhaBackup = (erro) => {
+      /* `main.cjs:288` fiel: o catch pega o que é lançado fora do snapshot
+         (a guarda de ocupado), com a frase crua e o filtro. A falha do
+         snapshot já é logada dentro do próprio automático. */
+      void backupCasca.auto().catch((erro) => {
         const mensagem = erro instanceof Error ? erro.message : String(erro ?? '');
-        /* main.cjs:288: falha do automático vai ao log fiel, menos as recusas de ocupado. */
         if (!/Pare a resposta|Aguarde/.test(mensagem)) registrarLogFiel('backup', 'info', mensagem);
-      };
-      void backupCasca.auto().then((resultado) => {
-        if (resultado && resultado.ok === false) registrarFalhaBackup(resultado.error);
-      }).catch(registrarFalhaBackup);
+      });
     }, 60000)?.unref?.();
   }
   return backupCasca.metodos;

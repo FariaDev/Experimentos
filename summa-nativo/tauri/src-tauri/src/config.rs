@@ -32,15 +32,65 @@ static TEMPORARIO_CONTADOR: std::sync::atomic::AtomicU64 =
 /// (`json-file.cjs:38`): cria a pasta pai, descarrega o temporário
 /// (escrita + fsync) e renomeia; quem lê o destino nunca vê o arquivo
 /// pela metade. Falha no meio limpa o temporário e preserva o destino.
+/// Erro interno da escrita atômica: a mensagem de sempre e o código do SO no
+/// formato do `error.code` do Node (ENOSPC/EACCES/...), para o log fiel.
+#[derive(Debug)]
+struct ErroAtomico {
+    mensagem: String,
+    codigo: String,
+}
+
+/// Código no estilo Node para o erro de I/O (o `error.code` que a 1.5.3 loga).
+fn codigo_erro_io(erro: &std::io::Error) -> String {
+    if let Some(codigo) = erro.raw_os_error() {
+        #[cfg(unix)]
+        let mapeado = match codigo {
+            1 => "EPERM",
+            2 => "ENOENT",
+            13 => "EACCES",
+            16 => "EBUSY",
+            17 => "EEXIST",
+            20 => "ENOTDIR",
+            21 => "EISDIR",
+            28 => "ENOSPC",
+            30 => "EROFS",
+            _ => "",
+        };
+        #[cfg(windows)]
+        let mapeado = match codigo {
+            2 | 3 => "ENOENT",
+            5 => "EACCES",
+            19 => "EROFS",
+            32 | 33 => "EBUSY",
+            39 | 112 => "ENOSPC",
+            80 | 183 => "EEXIST",
+            _ => "",
+        };
+        #[cfg(not(any(unix, windows)))]
+        let mapeado = "";
+        if !mapeado.is_empty() {
+            return mapeado.to_string();
+        }
+    }
+    match erro.kind() {
+        std::io::ErrorKind::NotFound => "ENOENT",
+        std::io::ErrorKind::PermissionDenied => "EACCES",
+        std::io::ErrorKind::AlreadyExists => "EEXIST",
+        std::io::ErrorKind::InvalidInput => "EINVAL",
+        _ => "",
+    }
+    .to_string()
+}
+
 pub fn gravar_atomico(caminho: &Path, bytes: &[u8]) -> Result<(), String> {
-    gravar_atomico_com_privacidade(caminho, bytes, false)
+    gravar_atomico_detalhado(caminho, bytes, false).map_err(|erro| erro.mensagem)
 }
 
 pub(crate) fn gravar_atomico_privado(caminho: &Path, bytes: &[u8]) -> Result<(), String> {
-    gravar_atomico_com_privacidade(caminho, bytes, true)
+    gravar_atomico_detalhado(caminho, bytes, true).map_err(|erro| erro.mensagem)
 }
 
-fn gravar_atomico_com_privacidade(caminho: &Path, bytes: &[u8], privado: bool) -> Result<(), String> {
+fn gravar_atomico_detalhado(caminho: &Path, bytes: &[u8], privado: bool) -> Result<(), ErroAtomico> {
     gravar_atomico_costura(
         caminho,
         bytes,
@@ -63,15 +113,16 @@ fn gravar_atomico_costura(
     privado: bool,
     escrever: &dyn Fn(&mut std::fs::File, &[u8]) -> Result<(), std::io::Error>,
     renomear: &dyn Fn(&Path, &Path) -> Result<(), std::io::Error>,
-) -> Result<(), String> {
+) -> Result<(), ErroAtomico> {
     if let Some(pai) = caminho.parent() {
         if !pai.as_os_str().is_empty() {
-            std::fs::create_dir_all(pai).map_err(|e| {
-                format!(
+            std::fs::create_dir_all(pai).map_err(|e| ErroAtomico {
+                codigo: codigo_erro_io(&e),
+                mensagem: format!(
                     "gravar_atomico: recebido caminho {:?}; esperado criar a pasta pai {:?}: {e}",
                     caminho.display(),
                     pai.display()
-                )
+                ),
             })?;
         }
     }
@@ -212,7 +263,7 @@ fn gravar_temporario(
     _privado: bool,
     escrever: &dyn Fn(&mut std::fs::File, &[u8]) -> Result<(), std::io::Error>,
     renomear: &dyn Fn(&Path, &Path) -> Result<(), std::io::Error>,
-) -> Result<(), String> {
+) -> Result<(), ErroAtomico> {
     let mut opcoes = std::fs::OpenOptions::new();
     opcoes.write(true).create_new(true);
     #[cfg(unix)]
@@ -222,29 +273,32 @@ fn gravar_temporario(
     }
     let mut arquivo = opcoes
         .open(temporario)
-        .map_err(|e| {
-            format!(
+        .map_err(|e| ErroAtomico {
+            codigo: codigo_erro_io(&e),
+            mensagem: format!(
                 "gravar_atomico: recebido caminho {:?} ({} bytes); esperado criar temporário {:?}: {e}",
                 caminho.display(),
                 bytes.len(),
                 temporario.display()
-            )
+            ),
         })?;
-    escrever(&mut arquivo, bytes).map_err(|e| {
-        format!(
+    escrever(&mut arquivo, bytes).map_err(|e| ErroAtomico {
+        codigo: codigo_erro_io(&e),
+        mensagem: format!(
             "gravar_atomico: recebido caminho {:?} ({} bytes); esperado gravar e sincronizar {:?}: {e}",
             caminho.display(),
             bytes.len(),
             temporario.display()
-        )
+        ),
     })?;
     drop(arquivo);
-    renomear(temporario, caminho).map_err(|e| {
-        format!(
+    renomear(temporario, caminho).map_err(|e| ErroAtomico {
+        codigo: codigo_erro_io(&e),
+        mensagem: format!(
             "gravar_atomico: recebido temporário {:?}; esperado rename para {:?}: {e}",
             temporario.display(),
             caminho.display()
-        )
+        ),
     })?;
     if let Some(pai) = caminho.parent() {
         if let Ok(pasta) = std::fs::File::open(pai) {
@@ -358,6 +412,21 @@ pub(crate) fn erro_runtime_diferente(valor: &Value, dir_casca: &str, em_ingles: 
     }
 }
 
+/// Erro do `casca_config_gravar` para o shim: a mensagem que a tela já mostra
+/// e o código do erro de escrita para a linha fiel do log (`error?.code`).
+#[derive(Debug, Serialize)]
+pub struct ErroConfigGravar {
+    pub message: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub code: String,
+}
+
+impl ErroConfigGravar {
+    fn novo(message: String, code: String) -> Self {
+        Self { message, code }
+    }
+}
+
 /// Grava o `config.json` isolado (atômico) e devolve o objeto gravado;
 /// a normalização dos campos é do shim, como o `normalize` do host fiel
 /// espelhava o núcleo Bend.
@@ -365,16 +434,18 @@ pub(crate) fn erro_runtime_diferente(valor: &Value, dir_casca: &str, em_ingles: 
 pub fn casca_config_gravar(
     estado: tauri::State<'_, crate::EstadoConfig>,
     config_json: String,
-) -> Result<Value, String> {
-    let valor = validar_json_objeto(&config_json, "casca_config_gravar")?;
+) -> Result<Value, ErroConfigGravar> {
+    let valor = validar_json_objeto(&config_json, "casca_config_gravar")
+        .map_err(|message| ErroConfigGravar::novo(message, String::new()))?;
     let dir_recusa = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
     if let Some(erro) = erro_runtime_diferente(
         &valor, &dir_recusa, crate::idioma_resolvido_do_processo().starts_with("en")) {
-        return Err(erro);
+        return Err(ErroConfigGravar::novo(erro, String::new()));
     }
     let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
     let texto = serde_json::to_string_pretty(&valor).unwrap_or_default();
-    gravar_atomico(&caminho_config(&dir), texto.as_bytes())?;
+    gravar_atomico_detalhado(&caminho_config(&dir), texto.as_bytes(), false)
+        .map_err(|erro| ErroConfigGravar::novo(erro.mensagem, erro.codigo))?;
     Ok(valor)
 }
 
@@ -962,10 +1033,34 @@ mod testes {
         /* A mensagem formata o caminho com `{:?}`: no Windows as `\\` saem
            escapadas e o `display()` cru não casava (CI 50088408709). */
         let caminho = format!("{:?}", alvo);
-        assert!(erro.contains(&caminho), "erro cita o caminho recebido: {erro}");
-        assert!(erro.contains("esperado"), "erro cita o esperado: {erro}");
+        assert!(erro.mensagem.contains(&caminho), "erro cita o caminho recebido: {}", erro.mensagem);
+        assert!(erro.mensagem.contains("esperado"), "erro cita o esperado: {}", erro.mensagem);
         assert!(sobras_temporarias(&dir).is_empty(), "temporário interrompido foi limpo");
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn gravar_atomico_detalhado_nomeia_codigo_do_erro_de_escrita() {
+        let dir = dir_temporario("codigo-erro");
+        let alvo = dir.join("config.json");
+        let erro = gravar_atomico_costura(
+            &alvo,
+            b"{}",
+            false,
+            &|_, _| Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "negado")),
+            &|de, para| std::fs::rename(de, para),
+        )
+        .unwrap_err();
+        assert_eq!(erro.codigo, "EACCES");
+        assert!(erro.mensagem.contains("esperado gravar e sincronizar"), "{}", erro.mensagem);
+        let serializado = serde_json::to_string(&ErroConfigGravar {
+            message: erro.mensagem,
+            code: erro.codigo,
+        })
+        .unwrap();
+        assert!(serializado.contains("\"message\":\"gravar_atomico:"), "{serializado}");
+        assert!(serializado.contains("\"code\":\"EACCES\""), "{serializado}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
