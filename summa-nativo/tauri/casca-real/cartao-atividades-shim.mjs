@@ -331,7 +331,7 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   function storeAtividadesVazio() {
-    return {items: [], states: {}, generations: {}};
+    return {items: [], states: {}, previews: [], generations: {}};
   }
 
   function normalizarStoreAtividades(bruto) {
@@ -363,6 +363,13 @@ function criarMetodosCartaoAtividades(deps) {
     if (ehObjetoCartao(bruto.states)) {
       for (const [chave, valor] of Object.entries(bruto.states)) {
         if (ehObjetoCartao(valor)) store.states[chave] = valor;
+      }
+    }
+    if (Array.isArray(bruto.previews)) {
+      for (const previa of bruto.previews) {
+        if (ehObjetoCartao(previa) && typeof previa.previaId === 'string' && ehObjetoCartao(previa.spec)) {
+          store.previews.push({previaId: previa.previaId, spec: previa.spec});
+        }
       }
     }
     if (ehObjetoCartao(bruto.generations)) {
@@ -668,7 +675,11 @@ function criarMetodosCartaoAtividades(deps) {
     let store = await lerAtividades();
     let brutoSpec = entrada.spec;
     if (brutoSpec === undefined && entrada.previaId !== undefined) {
-      throw new Error(`A prévia ${entrada.previaId} não existe mais ou é de outra conversa; envie html/css/js completos ou rode a prévia de novo.`);
+      const previa = store.previews.find((p) => p.previaId === entrada.previaId);
+      if (!previa) {
+        throw new Error(`A prévia ${entrada.previaId} não existe mais ou é de outra conversa; envie html/css/js completos ou rode a prévia de novo.`);
+      }
+      brutoSpec = previa.spec;
     }
     if (brutoSpec === undefined) {
       throw invalido('previaId/spec', entrada.previaId ?? null, 'prévia desta conversa ou spec completo');
