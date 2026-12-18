@@ -355,6 +355,15 @@ function principal(argv) {
     hashEstado: validado.hashDeclarado,
     hashFiel: validado.hashFiel,
     hashPorte: validado.hashPorte,
+    ...(validado.tipo === 'pos-gesto' ? {
+      tipo: validado.tipo,
+      roteiro: validado.roteiro.id,
+      hashRoteiro: validado.roteiro.hash,
+      hashAntesFiel: validado.antes.fiel,
+      hashAntesPorte: validado.antes.porte,
+      hashDepoisFiel: validado.depois.fiel,
+      hashDepoisPorte: validado.depois.porte,
+    } : {}),
   };
   const tipoA = tipoDeCaminho(opcoes.a);
   const tipoB = tipoDeCaminho(opcoes.b);

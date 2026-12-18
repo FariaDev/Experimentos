@@ -19,8 +19,8 @@ import {existsSync, mkdirSync, rmSync, writeFileSync, utimesSync, readFileSync} 
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {INSTANTE_CONGELADO_MS, UUID_SESSAO_SINTETICA, hashEstadoAtual, montarEstadoTravado} from './semente-estado-travado.mjs';
-import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
+import {INSTANTE_CONGELADO_MS, UUID_SESSAO_SINTETICA, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {conferirAntesDoGesto, executarModoSeco, gravarEstadoLado, gravarEstadoPosGestoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -42,6 +42,7 @@ const CURSO_ID = 'curso-b1';
 const CURSO_NOME = 'Cálculo ILucas';
 const CAMINHO_ESTADO = path.join(CAPTURAS, `estado-${cenario}-${tema}.json`);
 let estadoMontado = null;
+let conferenciaAntes = null;
 
 function opcoesEstadoTravado(raiz, temaAtual) {
   const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
@@ -93,6 +94,9 @@ function semearRuntime() {
   }
   estadoMontado = montarEstadoTravado('mesa-limpa', {
     ...opcoesEstadoTravado(RUNTIME, tema), lado: 'fiel', raiz: RUNTIME, tema,
+  });
+  conferenciaAntes = conferirAntesDoGesto({
+    estado: 'mesa-limpa', lado: 'fiel', raiz: RUNTIME, hashSemente: estadoMontado.hash,
   });
   console.log(`estado travado B11f10: hash=${estadoMontado.hash}`);
   return {caderno, sessao};
@@ -413,9 +417,17 @@ try {
     console.log(`resposta em quadro: ${JSON.stringify(emQuadro)}`);
     await capturarJanela(filho.pid, path.join(CAPTURAS, `153-b11f10-rodada-livre-${tema}.png`));
   }
-  const hashDeclarado = cenario === 'rodada'
-    ? hashEstadoAtual({nome: 'mesa-limpa', lado: 'fiel', raiz: RUNTIME}) : estadoMontado.hash;
-  gravarEstadoLado({estado: 'mesa-limpa', lado: 'fiel', raiz: RUNTIME, hashDeclarado, caminhoPar: CAMINHO_ESTADO});
+  if (cenario === 'rodada') {
+    gravarEstadoPosGestoLado({
+      estado: 'mesa-limpa', lado: 'fiel', raiz: RUNTIME, hashSemente: estadoMontado.hash,
+      roteiro: 'b11f10/rodada', antes: conferenciaAntes, caminhoPar: CAMINHO_ESTADO,
+    });
+  } else {
+    gravarEstadoLado({
+      estado: 'mesa-limpa', lado: 'fiel', raiz: RUNTIME,
+      hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO,
+    });
+  }
 } finally {
   await derrubar();
 }

@@ -15,8 +15,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
-import {INSTANTE_CONGELADO_MS, hashEstadoAtual, montarEstadoTravado} from './semente-estado-travado.mjs';
-import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {conferirAntesDoGesto, executarModoSeco, gravarEstadoLado, gravarEstadoPosGestoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -72,12 +72,16 @@ const runtime = path.join(BASE, `casca-${cenario}-${tema}`);
 const CAMINHO_ESTADO = path.join(CAPTURAS, `estado-${cenario}-${tema}.json`);
 const iso = criarBaseIsolada('provar-tauri-b11f10');
 let estadoMontado = null;
+let conferenciaAntes = null;
 rmSync(runtime, {recursive: true, force: true});
 const caderno = path.join(runtime, 'caderno-b11f10.xopp');
 mkdirSync(runtime, {recursive: true});
 writeFileSync(caderno, 'xopp sintético da fatia 10 — só o mtime importa\n');
 estadoMontado = montarEstadoTravado('mesa-limpa', {
   ...opcoesEstadoTravado(runtime, tema), lado: 'porte', raiz: runtime, tema,
+});
+conferenciaAntes = conferirAntesDoGesto({
+  estado: 'mesa-limpa', lado: 'porte', raiz: runtime, hashSemente: estadoMontado.hash,
 });
 rmSync(path.join(runtime, 'desk.log'), {force: true});
 console.log(`estado travado B11f10: hash=${estadoMontado.hash}`);
@@ -161,9 +165,17 @@ try {
       if (l.includes('sondaF10')) console.log(l.slice(0, 300));
     }
   } catch { /* sem log */ }
-  const hashDeclarado = cenario === 'rodada'
-    ? hashEstadoAtual({nome: 'mesa-limpa', lado: 'porte', raiz: runtime}) : estadoMontado.hash;
-  gravarEstadoLado({estado: 'mesa-limpa', lado: 'porte', raiz: runtime, hashDeclarado, caminhoPar: CAMINHO_ESTADO});
+  if (cenario === 'rodada') {
+    gravarEstadoPosGestoLado({
+      estado: 'mesa-limpa', lado: 'porte', raiz: runtime, hashSemente: estadoMontado.hash,
+      roteiro: 'b11f10/rodada', antes: conferenciaAntes, caminhoPar: CAMINHO_ESTADO,
+    });
+  } else {
+    gravarEstadoLado({
+      estado: 'mesa-limpa', lado: 'porte', raiz: runtime,
+      hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO,
+    });
+  }
 } finally {
   await derrubar();
 }
