@@ -168,19 +168,18 @@ test('guard: callerMissing depois do escopo e antes da mutação/gravação, nos
 
 test('publishPreview sintetiza toolCallId previa:… e revisa o mesmo quadro por previaId/activityId', async () => {
   const mundo = criarMundo();
-  mundo.estudo.set('activities.json', JSON.stringify({
-    items: [], states: {}, generations: {},
-    previews: [{previaId: 'previa-b7-1', spec: SPEC_COMUM}],
-  }));
   const escopo = await mundo.escopo();
-  const primeiro = await mundo.cartao.metodos.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: 'previa-b7-1'});
+  const primeiro = await mundo.cartao.metodos.activityPublishPreview({
+    scopeRef: escopo.scopeRef, previaId: 'previa-b7-1',
+    spec: {...SPEC_COMUM, previaId: 'previa-b7-1'},
+  });
   assert.equal(primeiro.version, 1);
   assert.equal(primeiro.toolCallId, 'previa:previa-b7-1', 'o rascunho publica no id sintético da prévia (activity-host.cjs:147)');
   assert.equal(mundo.itens().length, 1);
 
   const porPrevia = await mundo.cartao.metodos.activityPublishPreview({
     scopeRef: escopo.scopeRef, previaId: 'previa-b7-1',
-    spec: {...SPEC_COMUM, html: '<p>v2</p>'},
+    spec: {...SPEC_COMUM, html: '<p>v2</p>', previaId: 'previa-b7-1'},
   });
   assert.equal(porPrevia.id, primeiro.id, 'previaId revisa o mesmo quadro');
   assert.equal(porPrevia.version, 2);
@@ -206,11 +205,11 @@ test('publishPreview sintetiza toolCallId previa:… e revisa o mesmo quadro por
   );
 
   const en = criarMundo({idioma: 'en'});
-  en.estudo.set('activities.json', JSON.stringify({
-    items: [], states: {}, generations: {}, previews: [{previaId: 'previa-b7-1', spec: SPEC_COMUM}],
-  }));
   const escopoEn = await en.escopo();
-  const en1 = await en.cartao.metodos.activityPublishPreview({scopeRef: escopoEn.scopeRef, previaId: 'previa-b7-1'});
+  const en1 = await en.cartao.metodos.activityPublishPreview({
+    scopeRef: escopoEn.scopeRef, previaId: 'previa-b7-1',
+    spec: {...SPEC_COMUM, previaId: 'previa-b7-1'},
+  });
   assert.equal(en1.toolCallId, 'previa:previa-b7-1');
 });
 

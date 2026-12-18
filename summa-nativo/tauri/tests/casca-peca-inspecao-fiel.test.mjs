@@ -230,13 +230,10 @@ test('checkPiece e inspect só rodam com escopo vigente, após resolver a prévi
       measure: async () => ({heights: [[320, 400]], consoleMessages: []}),
     },
   });
-  mundoPrevia.estudo.set('activities.json', JSON.stringify({
-    items: [], states: {}, generations: {},
-    previews: [{previaId: 'prv-peca', spec: pecaDe(PECA_OK)}],
-  }));
   const escopoPrevia = await mundoPrevia.escopo();
   const publicado = await mundoPrevia.cartao.publicarAtividadeDaPonte({
     scopeRef: escopoPrevia.scopeRef, previaId: 'prv-peca', toolCallId: 'tc-previa',
+    spec: {...pecaDe(PECA_OK), previaId: 'prv-peca'},
   });
   assert.ok(publicado && publicado.id);
   assert.deepEqual(chamadasPrevia, [{titulo: 'Busca linear'}], 'checkPiece recebe o spec resolvido da prévia');
