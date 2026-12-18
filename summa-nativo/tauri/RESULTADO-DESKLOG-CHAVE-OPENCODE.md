@@ -48,17 +48,12 @@ gerador oficial 2× (2ª: `shim inalterado`,
 ## O que mudou
 
 - `casca-real/provedores-shim.mjs`:
-  - `MENSAGENS_ERRO_GUARDAR_CHAVE` mapeia o desfecho estável do host
-    (`badKey`/`vaultUnavailable`/`notEncrypted`) para `\uE000err.opencode.*`;
-    `registrarChaveNaoGuardada(desfecho)` grava
-    `chave não guardada: <mensagem-cabo>` via `registrarLogFiel('opencode','info',...)`.
+  - `MENSAGENS_ERRO_GUARDAR_CHAVE` mapeia o desfecho estável do host (`badKey`/`vaultUnavailable`/`notEncrypted`) para `\uE000err.opencode.*`; `registrarChaveNaoGuardada(desfecho)` grava `chave não guardada: <mensagem-cabo>` via `registrarLogFiel('opencode','info',...)`.
   - `aceitarChave` lê o `CofreGravacao` estruturado de `casca_cofre_gravar`;
     `outcome !== 'ok'` ou falha do `invoke` → linha fiel e retorno igual ao de
     hoje `{ok:false, outcome:'vault', message:'freeModels.save.noVault', masked:teste.masked, relinked:false}`
     (`MENSAGENS_DESFECHO.vault` intocado). Sucesso usa `gravacao.masked`.
-  - `opencodeAuthFileUse` com `outcome === 'vault'` agora loga também
-    `chave não guardada: \uE000err.opencode.vaultUnavailable`, como a 1.5.3;
-    retorno inalterado.
+  - `opencodeAuthFileUse` com `outcome === 'vault'` agora loga também `chave não guardada: \uE000err.opencode.vaultUnavailable`, como a 1.5.3; retorno inalterado.
   - O texto do keyring e a chave nunca entram na linha; `notEncrypted` está no
     mapa, mas não há caminho que o produza no porte (ver lacunas).
 - `src-tauri/src/cofre.rs`:
