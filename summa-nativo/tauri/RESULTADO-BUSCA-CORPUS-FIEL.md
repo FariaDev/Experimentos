@@ -12,9 +12,10 @@ inalterado"). Outros agentes em `shim-boot.mjs` (motivos de `invalidarConnect`) 
 tocado. `estudo-shim.mjs` encolheu de 2196 para 1998 linhas; a lógica nova mora em
 `busca-fontes-shim.mjs` (460 linhas).
 
-**Atualização 18/12/2026 (correções 1 e 2 — seção 7):** código final
-`42ce25abd544cb492159e560e79a1b1dc56faf45`; a lógica da busca agora está em sete
-módulos de `casca-real/` (todos abaixo de 500 linhas); diff final do app na seção 5.
+**Atualização 18/12/2026 (correções 1, 2 e 3 — seções 7 e 8):** código final
+`d4c5d3fda06b24ffd8b09fe6efc3b333d5d908b8`; a lógica da busca está em seis módulos de
+`casca-real/` (todos abaixo de 500 linhas); `nc:` e `md:` foram retirados da busca
+por decisão do Duet; diff final do app na seção 5.
 
 Sha completo do código da entrega original: `14d557eed064b23892657192f463c58bfd12ace5`. Commits por fonte:
 `55f08bd5` (conversas principais), `0340a826` (sessões Livre), `f7bf510c` (materiais),
@@ -212,26 +213,25 @@ index 72ab9005..a0939c8d 100644
        throw new Error(t('err.studyhost.courseUnset'));
 diff --git a/summa-nativo/tauri/casca-real/busca-consulta.mjs b/summa-nativo/tauri/casca-real/busca-consulta.mjs
 new file mode 100644
-index 00000000..c5491de0
+index 00000000..4c5a8b63
 --- /dev/null
 +++ b/summa-nativo/tauri/casca-real/busca-consulta.mjs
-@@ -0,0 +1,448 @@
+@@ -0,0 +1,429 @@
 +// @ts-check
 +/* Busca de estudos — consulta, índice incremental em memória, varredura e
 +   ordenação fiéis à 1.5.3 (`search.cjs:46-411`). A resolução de destino mora
-+   em `busca-resolucao.mjs`; as fontes extras do porte entram pela lista. */
++   em `busca-resolucao.mjs`. */
 +
 +/**
 + * Cria o motor de busca (índice em memória, hits e catálogo).
 + * @param {{caminhos: Record<string, any>,
 + *   rotulosFontes: Record<string, any>,
 + *   extracao: Record<string, any>,
-+ *   fontesExtras: Array<Record<string, any>>,
 + *   nucleos: Record<string, any>,
 + *   agora: () => number}} entrada
-+ * @returns {{search: Function, catalog: Function, refs: Map<string, any>}}
++ * @returns {{search: Function, catalog: Function}}
 + */
-+export function criarBuscaConsulta({caminhos, rotulosFontes, extracao, fontesExtras, nucleos, agora}) {
++export function criarBuscaConsulta({caminhos, rotulosFontes, extracao, nucleos, agora}) {
 +  const {
 +    MAX_DOCS,
 +    MAX_INDEX_BYTES,
@@ -268,7 +268,6 @@ index 00000000..c5491de0
 +    RankAny: 'qualquer',
 +  };
 +  const rankName = (tag) => RANK_NAMES[tag?.$] || 'qualquer';
-+  const refs = new Map();
 +  let indice = {version: 3, files: {}};
 +
 +  const sourceLabel = (source) => {
@@ -323,10 +322,6 @@ index 00000000..c5491de0
 +  }
 +
 +  function hitId(record, doc) {
-+    for (const extra of fontesExtras) {
-+      const id = extra.idDoHit?.(record, doc);
-+      if (id) return id;
-+    }
 +    const slot = whole(doc?.i) < 0 ? 't' : String(Math.max(0, whole(doc?.i)));
 +    switch (record.kind) {
 +      case 'pi':
@@ -349,16 +344,7 @@ index 00000000..c5491de0
 +    }
 +  }
 +
-+  function refDoDoc(doc) {
-+    for (const extra of fontesExtras) {
-+      const ref = extra.refDoDoc?.(doc);
-+      if (ref) return ref;
-+    }
-+    return null;
-+  }
-+
 +  function matchOf(record, doc, match) {
-+    const ref = refDoDoc(doc);
 +    return {
 +      id: hitId(record, doc),
 +      source: record.source,
@@ -382,7 +368,6 @@ index 00000000..c5491de0
 +      count: match.count || 1,
 +      _weight: Number(core.rankWeight ? core.rankWeight(match.rank) : 0),
 +      _order: SOURCE_ORDER.get(record.source) ?? 99,
-+      ...(ref ? {_ref: ref} : {}),
 +    };
 +  }
 +
@@ -454,7 +439,7 @@ index 00000000..c5491de0
 +  }
 +
 +  function publicHit(hit) {
-+    const {_weight, _order, rank, _ref, ...rest} = hit;
++    const {_weight, _order, rank, ...rest} = hit;
 +    return {...rest, rank: rankName(rank)};
 +  }
 +
@@ -647,9 +632,6 @@ index 00000000..c5491de0
 +      result.truncated = true;
 +      hits.length = limit;
 +    }
-+    for (const hit of hits) {
-+      if (hit._ref) refs.set(hit.id, hit._ref);
-+    }
 +    result.hits = hits.map(publicHit);
 +    result.ms = clock() - startedAt;
 +    return result;
@@ -662,29 +644,28 @@ index 00000000..c5491de0
 +      courses: courses.map((c) => ({id: c.id, name: c.name})),
 +    };
 +  }
-+  return {search, catalog, refs};
++  return {search, catalog};
 +}
 diff --git a/summa-nativo/tauri/casca-real/busca-extracao.mjs b/summa-nativo/tauri/casca-real/busca-extracao.mjs
 new file mode 100644
-index 00000000..f287b948
+index 00000000..d17aeb09
 --- /dev/null
 +++ b/summa-nativo/tauri/casca-real/busca-extracao.mjs
-@@ -0,0 +1,358 @@
+@@ -0,0 +1,353 @@
 +// @ts-check
 +/* Busca de estudos — extração de documentos por fonte fiel à 1.5.3
 +   (`search-extract.cjs:12-233`): falas, Caderno, anotações, Livre, materiais
-+   e PDFs. Fontes extras do porte entram pela lista `fontesExtras`. */
++   e PDFs. */
 +
 +/**
 + * Cria o extrator de candidatos da busca de estudos.
 + * @param {{caminhos: Record<string, any>,
 + *   deps: Record<string, any>,
 + *   normalizarNotas?: (itens: unknown[]) => any[],
-+ *   fontesExtras: Array<Record<string, any>>,
 + *   chatFields: (chat: Record<string, any> | null) => Record<string, any>}} entrada
 + * @returns {{extractCandidate: Function}}
 + */
-+export function criarBuscaExtracao({caminhos, deps, normalizarNotas, fontesExtras, chatFields}) {
++export function criarBuscaExtracao({caminhos, deps, normalizarNotas, chatFields}) {
 +  const {
 +    MAX_DOCS,
 +    MAX_DOC_CHARS,
@@ -1002,10 +983,6 @@ index 00000000..f287b948
 +  }
 +
 +  async function extractCandidate(candidate) {
-+    for (const extra of fontesExtras) {
-+      const extraido = await extra.extrair?.(candidate);
-+      if (extraido) return extraido;
-+    }
 +    switch (candidate.kind) {
 +      case 'claude':
 +        return extrairClaude(candidate);
@@ -1028,237 +1005,23 @@ index 00000000..f287b948
 +
 +  return {extractCandidate};
 +}
-diff --git a/summa-nativo/tauri/casca-real/busca-fontes-porte.mjs b/summa-nativo/tauri/casca-real/busca-fontes-porte.mjs
-new file mode 100644
-index 00000000..862fa6c7
---- /dev/null
-+++ b/summa-nativo/tauri/casca-real/busca-fontes-porte.mjs
-@@ -0,0 +1,205 @@
-+// @ts-check
-+/* Busca de estudos — fontes próprias do porte que a 1.5.3 não tem: o livro
-+   semeado dos Livros (`md:`, `kind:'book'`) e as notas Markdown do curso
-+   (`nc:`, `kind:'course-note'`). Ficam isoladas neste módulo e entram na busca
-+   pela lista `fontesExtras`, para poderem ser retiradas sem tocar no resto. */
-+
-+/**
-+ * Cria o plugue das fontes próprias do porte (candidatos, extração, id,
-+ * referência de destino e resolução).
-+ * @param {{caminhos: Record<string, any>,
-+ *   deps: Record<string, any>,
-+ *   opcoes: Record<string, any>,
-+ *   erros: Record<string, string>}} entrada
-+ * @returns {{nome: string, adicionarCandidatos: Function, extrair: Function,
-+ *   idDoHit: Function, refDoDoc: Function, resolver: Function}}
-+ */
-+export function criarFontesDoPorte({caminhos, deps, opcoes, erros}) {
-+  const {
-+    MAX_TITLE,
-+    plain,
-+    text,
-+    whole,
-+    clip,
-+    dirCasca,
-+    juntarCaminho,
-+    nomeBase,
-+    sha1Hex,
-+  } = caminhos;
-+  const FREE = 'mesa-free';
-+
-+  async function adicionarCandidatos({candidates, curso}) {
-+    if (typeof deps.lerIndiceLivroTexto === 'function') {
-+      try {
-+        const blocos = await deps.lerIndiceLivroTexto() || [];
-+        for (const bloco of blocos) {
-+          if (!bloco?.texto) continue;
-+          const titulo = text(bloco.titulo, MAX_TITLE);
-+          candidates.push({
-+            file: `livro:${bloco.ref?.livroId || ''}:${bloco.pagina}:${bloco.passo || 0}`,
-+            kind: 'book',
-+            source: 'materia',
-+            scope: 'course',
-+            courseId: curso.id || '',
-+            courseName: curso.name || '',
-+            title: titulo,
-+            when: 0,
-+            bookText: String(bloco.texto),
-+            bookPage: whole(bloco.pagina),
-+            bookRef: bloco.ref || {},
-+            materialName: titulo,
-+            virtual: true,
-+            sigExtra: sha1Hex(JSON.stringify([bloco.titulo, bloco.pagina, bloco.texto])),
-+          });
-+        }
-+      } catch {
-+        /* índice de livro ausente não derruba a busca */
-+      }
-+    }
-+    const temNotas = typeof opcoes.courseNotesList === 'function' && typeof opcoes.courseNotesRead === 'function';
-+    if (!curso.id || curso.id === FREE || !temNotas) return;
-+    try {
-+      const notas = await opcoes.courseNotesList(curso.id) || [];
-+      for (const nota of notas) {
-+        if (!plain(nota) || !nota.rel) continue;
-+        let lida = null;
-+        try {
-+          lida = await opcoes.courseNotesRead({courseId: curso.id, rel: nota.rel});
-+        } catch {
-+          lida = null;
-+        }
-+        if (!lida || typeof lida.content !== 'string') continue;
-+        const titulo = text(lida.title || nota.title, MAX_TITLE);
-+        candidates.push({
-+          file: juntarCaminho(dirCasca(), 'notas', curso.id, nota.rel),
-+          kind: 'course-note',
-+          source: 'nota',
-+          scope: 'runtime',
-+          courseId: curso.id,
-+          courseName: curso.name || '',
-+          title: titulo,
-+          when: whole(lida.mtime),
-+          virtual: true,
-+          note: {
-+            rel: lida.rel || nota.rel,
-+            title: lida.title || nota.title,
-+            content: lida.content,
-+            mtime: lida.mtime,
-+            page: 0,
-+          },
-+          sigExtra: sha1Hex(JSON.stringify([lida.title, lida.content, lida.mtime])),
-+        });
-+      }
-+    } catch {
-+      /* notas do curso ausentes não derrubam a busca */
-+    }
-+  }
-+
-+  async function extrair(candidate) {
-+    if (candidate.kind === 'book') {
-+      const ref = candidate.bookRef || {};
-+      const origem = `${ref.livroId || ''}\u0000${candidate.bookPage}\u0000${candidate.bookText.slice(0, 120)}`;
-+      const id = sha1Hex(origem).slice(0, 32);
-+      const title = candidate.title || nomeBase(ref.name || '');
-+      return {
-+        title,
-+        docs: [{
-+          i: 0,
-+          role: '',
-+          text: clip(candidate.bookText),
-+          title: clip(title),
-+          page: candidate.bookPage,
-+          when: 0,
-+          materialName: title,
-+          materialPath: 'livro',
-+          bookId: id,
-+          bookRef: candidate.bookRef,
-+        }],
-+      };
-+    }
-+    if (candidate.kind === 'course-note') {
-+      const note = candidate.note || {};
-+      const title = text(note.title, MAX_TITLE) || nomeBase(note.rel || '');
-+      const body = String(note.content || '');
-+      const origem = `${title}\u0000${Math.max(1, whole(note.page))}\u0000${body.slice(0, 120)}`;
-+      const id = sha1Hex(origem).slice(0, 32);
-+      return {
-+        title,
-+        docs: [{
-+          i: 0,
-+          role: '',
-+          text: clip(body),
-+          title: clip(title),
-+          when: whole(note.mtime),
-+          courseId: candidate.courseId,
-+          materialName: `${title}.md`,
-+          courseNoteId: `nc:${id}`,
-+          courseRef: {
-+            kind: 'curso',
-+            courseId: candidate.courseId,
-+            rel: note.rel,
-+            title,
-+          },
-+        }],
-+      };
-+    }
-+    return null;
-+  }
-+
-+  function idDoHit(record, doc) {
-+    if ((record.kind === 'book' || record.kind === 'material') && doc.bookId) return `md:${doc.bookId}`;
-+    if (record.kind === 'course-note') return doc.courseNoteId || '';
-+    return '';
-+  }
-+
-+  function refDoDoc(doc) {
-+    if (doc.bookRef) return {kind: 'livro', ...doc.bookRef};
-+    if (doc.courseRef) return doc.courseRef;
-+    return null;
-+  }
-+
-+  async function resolver(id, parsed, {refs}) {
-+    const unknown = erros.searchUnknown || 'Resultado não reconhecido.';
-+    if (parsed.prefix === 'nc') {
-+      const ref = refs.get(id);
-+      if (ref?.kind === 'curso') return {ok: true, ...ref};
-+      const curso = opcoes.cursoAtual?.() || {};
-+      const temNotas = typeof opcoes.courseNotesList === 'function'
-+        && typeof opcoes.courseNotesRead === 'function';
-+      if (curso.id && temNotas) {
-+        try {
-+          const notas = await opcoes.courseNotesList(curso.id) || [];
-+          for (const nota of notas) {
-+            if (!nota?.rel) continue;
-+            const lida = await opcoes.courseNotesRead({courseId: curso.id, rel: nota.rel}).catch(() => null);
-+            if (!lida) continue;
-+            const title = text(lida.title || nota.title, MAX_TITLE);
-+            const origem = `${title}\u0000${Math.max(1, whole(lida.page))}\u0000${String(lida.content || '').slice(0, 120)}`;
-+            const idAtual = `nc:${sha1Hex(origem).slice(0, 32)}`;
-+            if (idAtual === id) {
-+              return {
-+                ok: true,
-+                kind: 'curso',
-+                courseId: curso.id,
-+                rel: lida.rel || nota.rel,
-+                title,
-+                page: 0,
-+                name: title,
-+              };
-+            }
-+          }
-+        } catch {
-+          /* nota ausente */
-+        }
-+      }
-+      return {ok: false, error: unknown};
-+    }
-+    if (parsed.prefix === 'md') {
-+      const ref = refs.get(id);
-+      return ref?.kind === 'livro' ? {ok: true, ...ref} : {ok: false, error: unknown};
-+    }
-+    return null;
-+  }
-+
-+  return {nome: 'porte', adicionarCandidatos, extrair, idDoHit, refDoDoc, resolver};
-+}
 diff --git a/summa-nativo/tauri/casca-real/busca-fontes-shim.mjs b/summa-nativo/tauri/casca-real/busca-fontes-shim.mjs
 new file mode 100644
-index 00000000..8fa5d6b5
+index 00000000..d4bfc755
 --- /dev/null
 +++ b/summa-nativo/tauri/casca-real/busca-fontes-shim.mjs
-@@ -0,0 +1,63 @@
+@@ -0,0 +1,53 @@
 +// @ts-check
 +/* Busca de estudos da casca: composição fiel de `search.cjs`/`search-sources.cjs`/
 +   `search-extract.cjs` da 1.5.3 sobre o I/O do porte (invoke injetado). Cobre
 +   conversas nativas de todas as matérias, chats laterais, Caderno, anotações,
 +   sessões Livre, materiais e PDFs, com índice em memória (o estudo-search/index.json
-+   da 1.5.3 não tem comando confinado no Rust). As fontes próprias do porte que a
-+   1.5.3 não busca (`nc:` notas Markdown e `md:` livro) entram só por
-+   `fontesExtras` (`busca-fontes-porte.mjs`). */
++   da 1.5.3 não tem comando confinado no Rust). */
 +import {criarBuscaTextoCaminhos} from './busca-texto-caminhos.mjs';
 +import {criarBuscaRotulosFontes} from './busca-rotulos-fontes.mjs';
 +import {criarBuscaExtracao} from './busca-extracao.mjs';
 +import {criarBuscaConsulta} from './busca-consulta.mjs';
 +import {criarBuscaResolucao} from './busca-resolucao.mjs';
-+import {criarFontesDoPorte} from './busca-fontes-porte.mjs';
 +
 +/**
 + * Cria o motor de busca de estudos da casca.
@@ -1270,72 +1033,61 @@ index 00000000..8fa5d6b5
 + *   erros?: Record<string, string>,
 + *   cursoAtual?: () => Record<string, any>,
 + *   normalizarNotas?: (itens: unknown[]) => any[],
-+ *   courseNotesList?: (courseId: string) => Promise<any[]>,
-+ *   courseNotesRead?: (pedido: {courseId: string, rel: string}) => Promise<any>,
 + *   cursos?: () => Promise<any[]>}} opts
 + * @returns {{search: Function, catalog: Function, resolve: Function,
-+ *   refs: Map<string, any>, gather: Function, cursosParaBusca: Function}}
++ *   gather: Function, cursosParaBusca: Function}}
 + */
 +export function criarBuscaFontes(opts) {
 +  const {invoke, nucleos, agora, sha1Hex} = opts;
 +  const deps = opts.deps || {};
 +  const erros = opts.erros || {};
 +  const caminhos = criarBuscaTextoCaminhos({invoke, nucleos, sha1Hex, deps});
-+  const fontesExtras = [criarFontesDoPorte({caminhos, deps, opcoes: opts, erros})];
-+  const rotulosFontes = criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes: opts, fontesExtras});
++  const rotulosFontes = criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes: opts});
 +  const extracao = criarBuscaExtracao({
 +    caminhos,
 +    deps,
 +    normalizarNotas: opts.normalizarNotas,
-+    fontesExtras,
 +    chatFields: rotulosFontes.chatFields,
 +  });
-+  const consulta = criarBuscaConsulta({caminhos, rotulosFontes, extracao, fontesExtras, nucleos, agora});
++  const consulta = criarBuscaConsulta({caminhos, rotulosFontes, extracao, nucleos, agora});
 +  const resolucao = criarBuscaResolucao({
 +    caminhos,
 +    rotulosFontes,
-+    fontesExtras,
 +    erros,
 +    normalizarNotas: opts.normalizarNotas,
-+    refs: consulta.refs,
 +  });
 +  return {
 +    search: consulta.search,
 +    catalog: consulta.catalog,
 +    resolve: resolucao.resolve,
-+    refs: consulta.refs,
 +    gather: rotulosFontes.gather,
 +    cursosParaBusca: rotulosFontes.cursosParaBusca,
 +  };
 +}
 diff --git a/summa-nativo/tauri/casca-real/busca-resolucao.mjs b/summa-nativo/tauri/casca-real/busca-resolucao.mjs
 new file mode 100644
-index 00000000..8c2a43ae
+index 00000000..7069f2e4
 --- /dev/null
 +++ b/summa-nativo/tauri/casca-real/busca-resolucao.mjs
-@@ -0,0 +1,211 @@
+@@ -0,0 +1,203 @@
 +// @ts-check
 +/* Busca de estudos — resolução de destino fiel à 1.5.3 (`search.cjs:387-459`):
-+   relê Caderno e anotações do disco, chama as fontes extras do porte e
-+   redescobre conversas, materiais, PDFs e laterais pelo corpus vivo. */
++   relê Caderno e anotações do disco e redescobre conversas, materiais, PDFs e
++   laterais pelo corpus vivo. */
 +
 +/**
 + * Cria o resolvedor de IDs da busca de estudos.
 + * @param {{caminhos: Record<string, any>,
 + *   rotulosFontes: Record<string, any>,
-+ *   fontesExtras: Array<Record<string, any>>,
 + *   erros: Record<string, string>,
-+ *   normalizarNotas?: (itens: unknown[]) => any[],
-+ *   refs: Map<string, any>}} entrada
++ *   normalizarNotas?: (itens: unknown[]) => any[]}} entrada
 + * @returns {{resolve: Function}}
 + */
 +export function criarBuscaResolucao({
 +  caminhos,
 +  rotulosFontes,
-+  fontesExtras,
 +  erros,
 +  normalizarNotas,
-+  refs,
 +}) {
 +  const {
 +    plain,
@@ -1440,10 +1192,6 @@ index 00000000..8c2a43ae
 +    const unauthorized = erros.searchUnauthorized || 'O resultado saiu da biblioteca autorizada.';
 +    if (!parsed) return {ok: false, error: unknown};
 +    const courses = await cursosParaBusca();
-+    for (const extra of fontesExtras) {
-+      const resolvido = await extra.resolver?.(id, parsed, {courses, refs});
-+      if (resolvido) return resolvido;
-+    }
 +    if (parsed.prefix === 'nt') return resolverNota(parsed, courses);
 +    if (parsed.prefix === 'rv') return resolverReview(parsed, courses);
 +    const {candidates} = await gather(courses);
@@ -1527,14 +1275,13 @@ index 00000000..8c2a43ae
 +}
 diff --git a/summa-nativo/tauri/casca-real/busca-rotulos-fontes.mjs b/summa-nativo/tauri/casca-real/busca-rotulos-fontes.mjs
 new file mode 100644
-index 00000000..3a2adfdf
+index 00000000..450a0419
 --- /dev/null
 +++ b/summa-nativo/tauri/casca-real/busca-rotulos-fontes.mjs
-@@ -0,0 +1,391 @@
+@@ -0,0 +1,385 @@
 +// @ts-check
 +/* Busca de estudos — rótulos da biblioteca de conversas e candidatos por fonte
-+   (`search-sources.cjs:121-469`). As fontes próprias do porte entram pela lista
-+   `fontesExtras`, sem este módulo conhecer os tipos delas. */
++   (`search-sources.cjs:121-469`). */
 +import {analisarConversaNativa} from './loja-conversa.mjs';
 +
 +/**
@@ -1542,12 +1289,11 @@ index 00000000..3a2adfdf
 + * @param {{caminhos: Record<string, any>,
 + *   deps: Record<string, any>,
 + *   invoke: (comando: string, args?: Record<string, unknown>) => Promise<any>,
-+ *   opcoes: Record<string, any>,
-+ *   fontesExtras: Array<Record<string, any>>}} entrada
++ *   opcoes: Record<string, any>}} entrada
 + * @returns {{carregarRotulos: Function, labelFor: Function, chatFields: Function,
 + *   cursosParaBusca: Function, gather: Function}}
 + */
-+export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes, fontesExtras}) {
++export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
 +  const {
 +    MAX_TITLE,
 +    plain,
@@ -1902,7 +1648,6 @@ index 00000000..3a2adfdf
 +    const laterais = await registrosLaterais();
 +    const nativosLateral = new Set();
 +    const candidates = [];
-+    const curso = opcoes.cursoAtual?.() || {};
 +    for (const lat of laterais) {
 +      const nat = typeof lat?.nativePath === 'string'
 +        ? lat.nativePath
@@ -1914,9 +1659,6 @@ index 00000000..3a2adfdf
 +    await candidatosArquivos(candidates);
 +    await candidatosLivres(candidates, labels);
 +    await candidatosMaterias(candidates, courses);
-+    for (const extra of fontesExtras) {
-+      await extra.adicionarCandidatos?.({candidates, curso});
-+    }
 +    return {candidates};
 +  }
 +
@@ -2170,7 +1912,7 @@ index 00000000..492b068d
 +  };
 +}
 diff --git a/summa-nativo/tauri/casca-real/estudo-shim.mjs b/summa-nativo/tauri/casca-real/estudo-shim.mjs
-index 4d72d7b3..47408173 100644
+index 4d72d7b3..b47cc685 100644
 --- a/summa-nativo/tauri/casca-real/estudo-shim.mjs
 +++ b/summa-nativo/tauri/casca-real/estudo-shim.mjs
 @@ -13,6 +13,7 @@
@@ -2181,20 +1923,25 @@ index 4d72d7b3..47408173 100644
 
  /** @type {any} */
  const sha1Hex = (texto) => {
-@@ -138,6 +139,7 @@ const MSG = {
+@@ -138,10 +139,7 @@ const MSG = {
    searchUnknown: 'Resultado não reconhecido.',
    searchUnauthorized: 'O resultado saiu da biblioteca autorizada.',
    searchNoteMissing: 'Anotação não encontrada.',
+-  searchNotebookHidden: {
+-    en: 'The Notebook tab is hidden. Show it in Settings to open this note.',
+-    'pt-BR': 'A aba Caderno está oculta. Mostre-a nos Ajustes para abrir esta nota.',
+-  },
 +  searchReviewMissing: 'Item do Caderno não encontrado.',
-   searchNotebookHidden: {
-     en: 'The Notebook tab is hidden. Show it in Settings to open this note.',
-     'pt-BR': 'A aba Caderno está oculta. Mostre-a nos Ajustes para abrir esta nota.',
-@@ -1052,193 +1054,27 @@ function criarMetodosEstudo(deps) {
+   examUnavailable: 'Esta rodada não está disponível.',
+   examCaptureUnavailable: 'A rodada precisa de uma captura. Conecte o Ambitus.',
+   examCaptureMissing: 'Capture o simulado preenchido com Conferir antes de entregar.',
+@@ -1052,194 +1050,17 @@ function criarMetodosEstudo(deps) {
      return {ok: true, items: await lerItensReview((deps.cursoAtual?.() || {}).id)};
    }
 
 -  /* ---- busca: corpus isolado semeado (DECISÃO B.7 nº 5) ---- */
--
++  /* ---- busca: fonte fiel 1.5.3 sobre o I/O do porte (busca-fontes-shim.mjs) ---- */
+
 -  const FONTES_BUSCA = ['conversa', 'lateral', 'livre', 'material', 'pdf', 'caderno', 'nota'];
 -  const foldBusca = (s) => String(s || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 -  const snippetDe = (texto, at, fim) => {
@@ -2234,21 +1981,8 @@ index 4d72d7b3..47408173 100644
 -    }
 -    return docs;
 -  }
-+  /* ---- busca: fonte fiel 1.5.3 sobre o I/O do porte (busca-fontes-shim.mjs) ---- */
-
-+  const buscaFontes = criarBuscaFontes({
-+    invoke, nucleos, agora, sha1Hex, deps, erros: MSG,
-+    cursoAtual: () => deps.cursoAtual?.() || {},
-+    normalizarNotas: normalizarListaNotas,
-+    courseNotesList,
-+    courseNotesRead,
-+    cursos: deps.cursosBusca,
-+  });
-+  const refsBusca = buscaFontes.refs;
-+  const studySearch = (payload = {}) => buscaFontes.search(payload);
-+  const studySearchCatalog = () => buscaFontes.catalog();
-+  const studySearchResolve = (payload = {}) => buscaFontes.resolve(typeof payload?.id === 'string' ? payload.id : '');
-   async function corpusBusca() {
+-
+-  async function corpusBusca() {
 -    const curso = deps.cursoAtual?.() || {};
 -    const docs = [];
 -    /* Livro sintético: blocos de texto do índice isolado. */
@@ -2393,16 +2127,44 @@ index 4d72d7b3..47408173 100644
 -      sources: FONTES_BUSCA.map((key) => ({key, label: key === 'nota' ? 'Anotação' : key === 'caderno' ? 'Caderno de revisão' : key === 'material' ? 'Material' : key === 'pdf' ? 'PDF' : key === 'lateral' ? 'Chat lateral' : key})),
 -      courses: curso.id ? [{id: curso.id, name: curso.name || ''}] : [],
 -    };
-+    const {candidates} = await buscaFontes.gather(await buscaFontes.cursosParaBusca());
-+    return candidates.map((candidato) => ({
-+      source: candidato.source, kind: candidato.kind, courseId: candidato.courseId || '',
-+      courseName: candidato.courseName || '', title: candidato.title || '', text: candidato.record?.draft || candidato.note?.content || candidato.bookText || '',
-+      page: candidato.bookPage || 0, when: candidato.when || 0, openable: true, ref: candidato.bookRef || null,
-+    }));
-   }
+-  }
++  const buscaFontes = criarBuscaFontes({
++    invoke, nucleos, agora, sha1Hex, deps, erros: MSG,
++    cursoAtual: () => deps.cursoAtual?.() || {},
++    normalizarNotas: normalizarListaNotas,
++    cursos: deps.cursosBusca,
++  });
++  const studySearch = (payload = {}) => buscaFontes.search(payload);
++  const studySearchCatalog = () => buscaFontes.catalog();
++  const studySearchResolve = (payload = {}) => buscaFontes.resolve(typeof payload?.id === 'string' ? payload.id : '');
 
    async function studySearchOpen(id) {
-@@ -1273,40 +1109,6 @@ function criarMetodosEstudo(deps) {
+     /* Fiel `study-search-open` (`study-host.cjs:30-88`): `withHostNav` envolve
+@@ -1251,62 +1072,16 @@ function criarMetodosEstudo(deps) {
+       const resolvido = await studySearchResolve({id: destino?.id || String(id?.id || '')});
+       if (resolvido.ok === false) throw new Error(resolvido.error);
+       if (abrirResultadoBusca) {
+-        if (resolvido.kind === 'curso' && typeof deps.cadernoOculto === 'function' && deps.cadernoOculto()) {
+-          throw new Error(MSG.searchNotebookHidden[idiomaUi() === 'en' ? 'en' : 'pt-BR']);
+-        }
+         if (typeof deps.afirmarRepouso === 'function') await deps.afirmarRepouso(textoAberturaEstudo(idiomaUi(), 'err.idle.openStudy'));
+-        const aberto = await abrirResultadoBusca(resolvido);
+-        if (resolvido.kind === 'curso') deps.abrirNotaDoCaderno?.(resolvido);
+-        return aberto;
++        return await abrirResultadoBusca(resolvido);
+       }
+       /* Harness de unidade sem a fiação do host: devolve os dados da matéria
+-         corrente e abre a nota do Caderno, como o porte fazia. */
++         corrente, como o porte fazia. */
+       const dados = await deps.dadosIniciais?.(resolvido);
+-      if (resolvido.kind === 'curso') {
+-        if (dados?.config?.desk?.notebookTab === false) {
+-          const idioma = dados.language?.ui === 'en' ? 'en' : 'pt-BR';
+-          throw new Error(MSG.searchNotebookHidden[idioma]);
+-        }
+-        deps.abrirNotaDoCaderno?.(resolvido);
+-      }
+       return {destination: resolvido, data: dados};
      });
    }
 
@@ -2443,6 +2205,16 @@ index 4d72d7b3..47408173 100644
    /* ---- estatísticas: porta de statistics.cjs (núcleo studystats) ---- */
 
    const BOOT_ESTUDO = {id: uuid(), at: agora()};
+@@ -2188,9 +1963,7 @@ function criarMetodosEstudo(deps) {
+     recusaRodada,
+     lerItensReview,
+     sincronizarAgenda,
+-    corpusBusca,
+     studySearch,
+-    _refsBusca: refsBusca,
+   };
+ }
+
 diff --git a/summa-nativo/tauri/casca-real/loja-lateral.mjs b/summa-nativo/tauri/casca-real/loja-lateral.mjs
 index 262c0f7d..3fe627f4 100644
 --- a/summa-nativo/tauri/casca-real/loja-lateral.mjs
@@ -2488,7 +2260,7 @@ index 262c0f7d..3fe627f4 100644
   * Existe `sidechats/sc-<uuid>.json` na loja viva? No disco real migrado o
   * lateral legado da 1.5.3 mora nesse mesmo caminho: a adoção lê sem regravar
 diff --git a/summa-nativo/tauri/casca-real/shim-boot.mjs b/summa-nativo/tauri/casca-real/shim-boot.mjs
-index e4920002..4cee85af 100644
+index e4920002..ee475079 100644
 --- a/summa-nativo/tauri/casca-real/shim-boot.mjs
 +++ b/summa-nativo/tauri/casca-real/shim-boot.mjs
 @@ -51,7 +51,7 @@ import {criarMetodosLivros} from './livros-shim.mjs';
@@ -2509,8 +2281,42 @@ index e4920002..4cee85af 100644
 
  const parametros = new URLSearchParams(location.search);
  /* R5 (idioma virgem): sem idioma salvo, a fiel resolve do locale do sistema
-@@ -3622,12 +3622,24 @@ function obterEstudoB7() {
-     cadernoOculto: () => metodosConfig.configGuardadaAtual()?.desk?.notebookTab === false,
+@@ -3574,30 +3574,7 @@ function obterEstudoB7() {
+       ...concessoesLeitor.autorizados(),
+     ],
+     livrosIds: idsDosLivrosB7,
+-    lerIndiceLivroTexto: async () => {
+-      const ids = await idsDosLivrosB7();
+-      const blocos = [];
+-      for (const id of ids) {
+-        const bruto = await obterLivrosB7().lerIndiceBruto(id);
+-        const secoes = Array.isArray(bruto.secoes) ? bruto.secoes : [];
+-        for (const bloco of bruto.blocos || []) {
+-          if (!bloco.texto) continue;
+-          const secao = [...secoes].reverse().find((s) => s.pagina <= bloco.pagina);
+-          blocos.push({
+-            titulo: secao?.titulo || bruto.titulo || 'Livro sintético B.7',
+-            texto: bloco.texto, pagina: bloco.pagina,
+-            ref: {livroId: id, pagina: bloco.pagina, passo: bloco.passo, name: bruto.titulo || ''},
+-          });
+-        }
+-      }
+-      return blocos;
+-    },
+     dadosIniciais: dadosMesaCorrente,
+-    abrirNotaDoCaderno: (/** @type {any} */ {courseId, rel}) => {
+-      setTimeout(() => {
+-        if (cursoAtualB7().id === courseId) window.dispatchEvent(new CustomEvent('desk-open-notebook-note', {detail: rel}));
+-      }, 0);
+-    },
+     abrirPdf: async () => { registrarReal('examRound.abrirPdf', 'pdf de partida sintético'); },
+     /* B8#10: captura a janela da Summa (página do simulado aberta nela);
+        permissão negada ou janela ausente vira o erro nomeado do host. */
+@@ -3619,15 +3596,26 @@ function obterEstudoB7() {
+        (`abrirCursoDentroDeNavegacao`/`abrirSessaoDentroDeNavegacao`, sem
+        reentrar na guarda `comNavegacao`). */
+     idiomaUi: idiomaUiNavegacao,
+-    cadernoOculto: () => metodosConfig.configGuardadaAtual()?.desk?.notebookTab === false,
      afirmarRepouso: afirmarRepousoTutor,
      dirCasca: () => configCasca?.dir || '',
 +    /* Fiação da busca fiel: todas as matérias visíveis + Livre (o `courses` do
@@ -2538,7 +2344,7 @@ index e4920002..4cee85af 100644
      abrirDestino: {
        idLivre: ID_LIVRE,
        idioma: idiomaUiNavegacao,
-@@ -4457,6 +4469,35 @@ function urlsPdfjsExecutor() {
+@@ -4457,6 +4445,35 @@ function urlsPdfjsExecutor() {
    };
  }
 
@@ -2575,29 +2381,28 @@ index e4920002..4cee85af 100644
   * Páginas do PDF para o `attachChatPDF` (R4): o equivalente porte do
   * `pdfPageReader.count` fiel (pdf.js abrindo o arquivo já validado em
 diff --git a/summa-nativo/tauri/scripts/gerar-shim-casca.mjs b/summa-nativo/tauri/scripts/gerar-shim-casca.mjs
-index 37dd9ab5..2e00e006 100644
+index 37dd9ab5..4491e2bc 100644
 --- a/summa-nativo/tauri/scripts/gerar-shim-casca.mjs
 +++ b/summa-nativo/tauri/scripts/gerar-shim-casca.mjs
-@@ -61,6 +61,13 @@ const MODULOS_EMBUTIDOS = [
+@@ -61,6 +61,12 @@ const MODULOS_EMBUTIDOS = [
    'line-height-normal-gerado.mjs',
    'livros-shim.mjs',
    'abrir-promovida-estudo.mjs',
 +  'busca-texto-caminhos.mjs',
 +  'busca-rotulos-fontes.mjs',
 +  'busca-extracao.mjs',
-+  'busca-fontes-porte.mjs',
 +  'busca-consulta.mjs',
 +  'busca-resolucao.mjs',
 +  'busca-fontes-shim.mjs',
    'estudo-shim.mjs',
    'cartao-atividades-shim.mjs',
    'peca-shim.mjs',
-@@ -188,7 +195,7 @@ const prefixos = [
+@@ -188,7 +194,7 @@ const prefixos = [
 
  const corpo = lerNormalizado(fonte)
    .replace(/^\/\/ @ts-check\n/, '')
 -  .replace(/^import \{[^}]*\} from '\.\/(backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|modelos-rolagem-shim|tutor-fake|tutor-falhas|ggb-cache|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|erro-detalhe|provedores-shim|livros-shim|abrir-promovida-estudo|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-materiais|xopp-shim|estado-shim|sidechat-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|material-previa-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim|line-height-normal-gerado|tutor-mcp-shim|loja-tutor|fila-conversa|loja-conversa|loja-sessoes|loja-lateral|turno-principal)\.mjs';\n/gm, '')
-+  .replace(/^import \{[^}]*\} from '\.\/(backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|modelos-rolagem-shim|tutor-fake|tutor-falhas|ggb-cache|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|erro-detalhe|provedores-shim|livros-shim|abrir-promovida-estudo|busca-texto-caminhos|busca-rotulos-fontes|busca-extracao|busca-fontes-porte|busca-consulta|busca-resolucao|busca-fontes-shim|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-materiais|xopp-shim|estado-shim|sidechat-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|material-previa-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim|line-height-normal-gerado|tutor-mcp-shim|loja-tutor|fila-conversa|loja-conversa|loja-sessoes|loja-lateral|turno-principal)\.mjs';\n/gm, '')
++  .replace(/^import \{[^}]*\} from '\.\/(backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|modelos-rolagem-shim|tutor-fake|tutor-falhas|ggb-cache|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|erro-detalhe|provedores-shim|livros-shim|abrir-promovida-estudo|busca-texto-caminhos|busca-rotulos-fontes|busca-extracao|busca-consulta|busca-resolucao|busca-fontes-shim|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-materiais|xopp-shim|estado-shim|sidechat-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|material-previa-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim|line-height-normal-gerado|tutor-mcp-shim|loja-tutor|fila-conversa|loja-conversa|loja-sessoes|loja-lateral|turno-principal)\.mjs';\n/gm, '')
    .replace(/^import \{[^}]*\} from '\.\/src\/(opencode-providers-state|study\/study-plan|study\/quadro\/quadro-state|materials\/model)\.mjs';\n/gm, '')
    .replace(
      "import {invoke} from '@tauri-apps/api/core';",
@@ -2786,7 +2591,10 @@ comparacoes=121 hits_diferentes=0 meta_diferentes=0 hits_unicos=22 resolve_total
 | `busca-fontes-porte.mjs` | 205 | 125 | fontes próprias do porte (`nc:` notas Markdown e `md:` livro), isoladas |
 | `busca-fontes-shim.mjs` | 63 | 105 | composição/fachada (`criarBuscaFontes`) |
 
-As fontes próprias entram só por `fontesExtras` em um único ponto
+Na correção 3 (seção 8), `busca-fontes-porte.mjs` foi removido; os seis módulos
+restantes ficaram com 241/385/353/429/203/53 linhas e maior linha 129.
+
+As fontes próprias entravam por `fontesExtras` em um único ponto
 (`busca-fontes-shim.mjs:37`), sem serem removidas. Os sete módulos entraram em
 `MODULOS_EMBUTIDOS` e na regex de imports do gerador
 (`scripts/gerar-shim-casca.mjs:64-70,198`); os nomes de topo são só as sete fábricas
@@ -2795,3 +2603,92 @@ As fontes próprias entram só por `fontesExtras` em um único ponto
 seção 5. As lacunas da seção 4 permanecem as mesmas (Pi JSONL fora de
 `conversations/`, índice em memória, biblioteca externa `_state.md`, teto 5000 de
 `casca_legado_listar` e fallback JSONL de lateral confinado a `sidechats/`).
+
+## 8. Correção 3 (18/12/2026): retirar `nc:` e `md:` da busca (decisão do Duet)
+
+Pedido relido em `/Volumes/Hd 1tb/summa-slices/orq5/pedido-busca-corpus-fiel-correcao-3.md`,
+base `22b7173f`. Commit próprio depois da divisão:
+`d4c5d3fda06b24ffd8b09fe6efc3b333d5d908b8` (sem trailer).
+
+Retirados da busca as fontes que a 1.5.3 não busca (`search-sources.cjs:384-469`
+`gather`, `search-text.cjs:37` `KNOWN_SOURCES`; `search.cjs:421-458` não resolve
+`nc:` nem `md:`): apagado `busca-fontes-porte.mjs`, removida a lista `fontesExtras`
+das fábricas e os laços/ramos em `resolve`, `matchOf`, `hitId` e extração. A fiação
+só usada por elas também saiu: `courseNotesList`/`courseNotesRead` das opções de
+`criarBuscaFontes`, `lerIndiceLivroTexto` do `shim-boot.mjs` (grep depois da remoção:
+só restava no wiring da busca e em deps de testes) e `corpusBusca`/`_refsBusca`
+de `estudo-shim.mjs` (grep: sem uso). Os ramos `kind === 'curso'` do
+`studySearchOpen` e `abrirNotaDoCaderno`/`cadernoOculto`/`searchNotebookHidden`
+também saíram; a tela de Livros e os métodos de notas do curso (`courseNotesList`,
+`courseNotesRead`, `courseNotesWrite`, `courseNotesReveal`, ...) não foram tocados.
+O gerador perdeu `busca-fontes-porte.mjs` de `MODULOS_EMBUTIDOS` e da regex de imports.
+
+### 8.1 Testes antigos que esperavam `nc:`/`md:` nos resultados (agora ausência)
+
+| arquivo · teste antes | antes | depois | 1.5.3 arquivo:linha |
+| --- | --- | --- | --- |
+| `tests/casca-notas-args.test.mjs` · `Abrir resultado Markdown retorna dados da matéria e abre a nota no Caderno` | `studySearch({query:'esfera topológica'})` achava `nc:...` e abria a nota (`destination.rel`) | `busca não retorna nota Markdown do curso (nc: ausente como na 1.5.3)`: mesma consulta, 0 resultados `nc:`/`md:` (0 hits no total) | `search-sources.cjs:384-469` (`gather`), `search-text.cjs:37` (`KNOWN_SOURCES`) |
+| `tests/casca-notas-args.test.mjs` · `Abrir resultado Markdown recusa enquanto a aba Caderno estiver oculta` | `studySearch` achava `nc:...` e `studySearchOpen` recusava por aba Caderno oculta | `busca não devolve nota Markdown do curso mesmo com a aba Caderno oculta`: mesma consulta com `notebookTab:false`, 0 resultados `nc:`/`md:` (0 hits) | `search-sources.cjs:384-469`, `search-text.cjs:37` |
+| `tests/casca-estudo.test.mjs` · `busca: acha o texto do livro e resolve o destino` | `studySearch({query:'funções contínuas', limit:10})` achava `md:...` e `studySearchResolve` devolvia `ok:true` | `busca não indexa o texto do livro semeado (md: ausente como na 1.5.3)`: mesma consulta, 0 resultados `md:`/`nc:` (0 hits) | `search-sources.cjs:384-469`, `search-text.cjs:37`; `search.cjs:421-458` (resolve sem livro/nota) |
+
+### 8.2 Vermelho → verde da comparação com a `search.cjs` real
+
+A fixture de `tests/ajuda-busca-corpus-fiel.mjs` ganhou mapas opcionais
+`notasCurso`/`livros` (só usados nesta conferência): nota sintética
+`Notas/Secreta.md` (`criptorquídea sintética`, `Formulário de cálculo`) e livro
+`bbbb…` (`isomorfismo espectral`, `Formulário de cálculo`). Além dos 121 casos
+(11 escopos × 11 consultas), rodei 3 consultas × 11 escopos = 33 casos extras:
+`criptorquídea sintética` (só na nota do curso), `isomorfismo espectral` (só no
+livro) e `Formulário de cálculo` (nota + livro + PDF/anotação de página normal).
+Comparação de `hits`, `truncated`, `partial`, `skipped` e `index` nos dois lados
+(mais `resolve` para cada hit e os 9 casos de estado alterado da seção 7.3).
+
+No código anterior (`22b7173f`), as fontes do porte ainda respondiam:
+`nc:`/`md:` apareciam como hits extras e `resolve('nc:…'/'md:…')` devolvia
+`ok:true` onde a 1.5.3 devolve `unauthorized`:
+
+```text
+antes (22b7173f):
+comparacoes=121 comparacoesExtras=33 hitsDiferentes=18 metaDiferentes=154 hitsUnicos=24 resolveTotal=24 resolveDiferentes=2
+
+depois (d4c5d3fd):
+comparacoes=121 comparacoesExtras=33 hitsDiferentes=0 metaDiferentes=0 hitsUnicos=22 resolveTotal=22 extraCasos=9 resolveDiferentes=0
+```
+
+### 8.3 Gates finais e arquivos da busca após a remoção
+
+```text
+$ npm run check
+check: sintaxe ok em 581 arquivos.
+guarda-sementes: ok — nenhuma semente fora de scripts/semente-estado-travado.mjs nem de scripts/estado-travado/MODULO.txt; 58 entrada(s) na allowlist conferem; 148 declarações no módulo travado.
+
+$ npm run verify:fidelidade
+verify:fidelidade: ok — 673 arquivos conferem com desk/src v1.5.3 (nenhum byte divergiu).
+
+$ npm run test:tear
+PASS test lateral-entrega (tests/tear-lateral.tear.ts) — 200/200 passed, 0 failed (2400 steps)
+
+$ npm test
+ℹ tests 1742 | pass 1739 | fail 0 | skipped 3
+
+$ git diff --check
+(ok)
+
+$ node scripts/gerar-shim-casca.mjs   # 2ª execução
+gerar-shim-casca: shim inalterado (sha256-IaoDU+r3EnH8VUUZdacow3wcB/O/zZC97MFAmd81doQ=)
+```
+
+| arquivo em `summa-nativo/tauri/casca-real/` | linhas | maior linha | responsabilidade |
+| --- | ---: | ---: | --- |
+| `busca-texto-caminhos.mjs` | 241 | 113 | texto/dobra/trecho, caminhos nativos, hashes, estatística/leitura |
+| `busca-rotulos-fontes.mjs` | 385 | 129 | rótulos `chat-library.json`, candidatos por fonte e `gather` |
+| `busca-extracao.mjs` | 353 | 102 | extração de falas, Caderno, anotações, Livre, materiais e PDFs |
+| `busca-consulta.mjs` | 429 | 103 | consulta, índice em memória, hits e catálogo |
+| `busca-resolucao.mjs` | 203 | 110 | `resolve` (relê Caderno/anotações e corpus vivo) |
+| `busca-fontes-shim.mjs` | 53 | 91 | composição/fachada (`criarBuscaFontes`) |
+
+`busca-fontes-porte.mjs` foi apagado. `loja-lateral.mjs` segue com 216 linhas. O diff
+final do app (base `2535b1f1` até `d4c5d3fd`, sem `casca.html`, testes e este relatório)
+está na seção 5. As lacunas da seção 4 continuam (Pi JSONL fora de `conversations/`,
+índice em memória, biblioteca externa `_state.md`, teto 5000 de `casca_legado_listar`
+e fallback JSONL de lateral confinado a `sidechats/`).
