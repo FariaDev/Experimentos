@@ -15,8 +15,8 @@ import {
   projetarExamRoundsFiel, projetarExamRoundsPorte, projetarFreeFiel, projetarFreePorte,
   projetarGgbFiel, projetarGgbPorte, projetarMesaBackup, projetarPdfsFiel, projetarPdfsPorte,
   projetarPending, projetarSidechatsFiel, projetarSidechatsPorte,
-} from './projecao.mjs';
-export {CAMPOS_VOLATEIS_POR_PROCESSO} from './projecao.mjs';
+} from '../estado-travado-projecao.mjs';
+export {CAMPOS_VOLATEIS_POR_PROCESSO} from '../estado-travado-projecao.mjs';
 export const NOMES_ESTADO_TRAVADO = Object.freeze(['mesa-limpa', 'plano-congelado', 'plano-congelado-vazio', 'revisao-b7a', 'plano-com-prova-b11f6']);
 export const INSTANTE_CONGELADO_MS = Date.parse('2026-12-14T15:00:00.000Z');
 export const CURSO_ID = 'curso-b1';

@@ -18,4 +18,4 @@ export * from './estado-travado/presets-roteiros.mjs';
 export * from './estado-travado/presets-opencode.mjs';
 export {
   TIPO_PAR_POS_GESTO, lerConjuntoLivros, metadadoDoParPosGesto, validarMetadadoPosGesto,
-} from './estado-travado/pos-gesto.mjs';
+} from './estado-travado-pos-gesto.mjs';

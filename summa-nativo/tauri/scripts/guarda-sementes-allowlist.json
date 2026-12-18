@@ -3,12 +3,6 @@
   "entradas": [
     {
       "caminho": "casca-real/cartao-atividades-shim.mjs",
-      "simbolo": "gravarAtividades",
-      "motivo": "persistência real do usuário no shim (handler/controle grava a loja do aluno); não é semente de boot",
-      "dono": "porte"
-    },
-    {
-      "caminho": "casca-real/cartao-atividades-shim.mjs",
       "simbolo": "gravarSessaoCartoes",
       "motivo": "persistência real do usuário no shim (handler/controle grava a loja do aluno); não é semente de boot",
       "dono": "porte"
