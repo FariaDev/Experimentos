@@ -472,7 +472,7 @@ function criarMetodosCartaoAtividades(deps) {
     : `id-${Date.now().toString(16)}-${Math.floor(Math.random() * 1e9).toString(16)}`);
   const ouvinteAtividade = new Set();
   const ouvinteCartao = new Set();
-  let larguraColuna = 0;
+  let larguraColuna = 360;
   /* Escopo de atividade do host (`desk/activity-host.cjs:36-53`): `scopeRef`
      novo a cada escopo estabelecido e limpo por `invalidate()`; o overlay de
      estado (`desk/activity-store.cjs:314-317,538-539,557-564`) espelha o
@@ -1545,10 +1545,14 @@ function criarMetodosCartaoAtividades(deps) {
     return item;
   }
 
-  async function activityColumn(largura) {
-    const n = Number(largura);
-    larguraColuna = Number.isFinite(n) && n > 0 ? n : 0;
-    return undefined;
+  async function activityColumn(entrada) {
+    /* `setColumn` fiel (`desk/activity-host.cjs:183-187`): arredonda, mantém
+       a largura anterior (default 360) fora de 200..2000 e devolve `{width}`.
+       O renderer do porte chama com número; o host fiel recebe `{width}`. */
+    const bruto = entrada && typeof entrada === 'object' ? entrada.width : entrada;
+    const width = Math.round(Number(bruto));
+    if (Number.isFinite(width) && width >= 200 && width <= 2000) larguraColuna = width;
+    return {width: larguraColuna};
   }
 
   /* ---- cartões: loja por sessão (porta de card-store/card-session) ---- */

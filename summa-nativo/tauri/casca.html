@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-VQpYzjAqs9SXTz8s/7BjwTqCBGpeIoHNYEXhyaSjhos=' 'wasm-unsafe-eval' 'sha256-VQpYzjAqs9SXTz8s/7BjwTqCBGpeIoHNYEXhyaSjhos=' 'sha256-VQpYzjAqs9SXTz8s/7BjwTqCBGpeIoHNYEXhyaSjhos='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NM0Yy3jRg/DDbczzQbT9meVO3QsCoB4XnpC4vJ20Rbg=' 'wasm-unsafe-eval' 'sha256-NM0Yy3jRg/DDbczzQbT9meVO3QsCoB4XnpC4vJ20Rbg=' 'sha256-NM0Yy3jRg/DDbczzQbT9meVO3QsCoB4XnpC4vJ20Rbg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -12515,6 +12515,7 @@ const TEXTOS_ATIVIDADE = {
     sessionChangedPublishing: 'A sessão mudou durante a publicação.',
     sessionChangedNotSaved: 'A sessão mudou; o estado não foi salvo.',
     sessionChangedReopen: 'A sessão mudou; reabra a atividade.',
+    sessionChanged: 'A sessão mudou.',
     documentInvalid: 'O documento da atividade {id} (versão {version}) não pôde ser aberto.',
     reviewMissing: 'atividade de revisão não encontrada nesta sessão.',
     limitReview: 'a sessão já tem {max} itens; não é possível publicar a revisão.',
@@ -12544,6 +12545,7 @@ const TEXTOS_ATIVIDADE = {
     sessionChangedPublishing: 'The session changed while publishing.',
     sessionChangedNotSaved: 'The session changed; the state was not saved.',
     sessionChangedReopen: 'The session changed; reopen the activity.',
+    sessionChanged: 'The session changed.',
     documentInvalid: 'The document for activity {id} (version {version}) could not be opened.',
     reviewMissing: 'review activity not found in this session.',
     limitReview: 'the session already has {max} items; the review cannot be published.',
@@ -12868,7 +12870,15 @@ function criarMetodosCartaoAtividades(deps) {
     : `id-${Date.now().toString(16)}-${Math.floor(Math.random() * 1e9).toString(16)}`);
   const ouvinteAtividade = new Set();
   const ouvinteCartao = new Set();
-  let larguraColuna = 0;
+  let larguraColuna = 360;
+  /* Escopo de atividade do host (`desk/activity-host.cjs:36-53`): `scopeRef`
+     novo a cada escopo estabelecido e limpo por `invalidate()`; o overlay de
+     estado (`desk/activity-store.cjs:314-317,538-539,557-564`) espelha o
+     último `stateSave` em memória com teto de 512 chaves. */
+  let escopoEstabelecido = null;
+  let scopeRefEstabelecido = '';
+  const estadoOverlay = new Map();
+  const MAX_OVERLAY_ESTADO = 512;
 
   async function lerStoreCartao(nome, padrao) {
     const texto = await deps.invoke('casca_estudo_ler', {nome});
@@ -13101,9 +13111,12 @@ function criarMetodosCartaoAtividades(deps) {
     return normalizada;
   }
   async function itemComIndiceAtividade(conversationId, id, version) {
-    const normalizada = validarIdVersaoAtividade(id, version);
+    /* `store.read`/`stateGet`/`stateSave` fiéis (`desk/activity-store.cjs:437-440,
+       533-537,550-553`): localizam e carregam o índice antes de `requireItem`
+       validar id/versão; índice corrompido vence id/versão inválidos. */
     const {pasta, identidade} = await localizarPastaAtividade(conversationId);
     const data = await carregarIndiceAtividade(pasta, conversationId, identidade);
+    const normalizada = validarIdVersaoAtividade(id, version);
     const item = data.items.find((entry) => entry && entry.id === id && Number(entry.version) === normalizada) || null;
     if (!item) throw erroLojaAtividade('MISSING', textoAtividade('missing'));
     return {pasta, identidade, data, item: {...item}};
@@ -13347,51 +13360,100 @@ function criarMetodosCartaoAtividades(deps) {
     return typeof sessao.sessionId === 'string' && sessao.sessionId ? sessao.sessionId : 'conversa-b7';
   }
 
-  async function escopoAtividade() {
+  function geracaoAtividadeAtual() {
+    if (typeof deps.geracaoAtividade === 'function') {
+      const valor = Number(deps.geracaoAtividade());
+      return Number.isFinite(valor) ? valor : 1;
+    }
+    return 1;
+  }
+
+  /** Captura crua do escopo, como `captureActivityScope` (`boot-host.mts:260`). */
+  function escopoBrutoAtual() {
     const conversationId = conversaAtual();
-    const generation = 1;
+    const generation = geracaoAtividadeAtual();
     const curso = deps.cursoAtual?.() || {};
     const courseId = curso.id || '';
     const freeSessionId = String(freeSessionIdAtual() || '');
-    /* O `activityScopeIsCurrent` fiel (`boot-host.mts:261`): fora da Livre
-       `freeSessionId` é resto da última visita e não entra na identidade. */
-    const identidade = courseId === 'mesa-free'
-      ? `${conversationId}\u0000${generation}\u0000${freeSessionId}`
-      : `${conversationId}\u0000${generation}`;
-    const scopeRef = sha256HexTexto(identidade).slice(0, 40);
-    return {conversationId, generation, courseId, freeSessionId, scopeRef};
+    return {conversationId, generation, courseId, freeSessionId};
   }
 
-  /* O `scopeIsCurrent` do host fiel (`activity-host.cjs:42,50,107,111`):
-     sessão sem navegação/encerramento e mesmo `scopeRef` capturado. Reusado
-     pela guarda e pelos passos `checkPiece`/`inspect`. */
-  async function escopoVigentePara(scopeRef) {
-    if (sessaoMudou()) return null;
-    const escopo = await escopoAtividade();
-    return scopeRef === escopo.scopeRef ? escopo : null;
+  /** `activityScopeIsCurrent` fiel (`boot-host.mts:261`): curso, conversa,
+      `freeSessionId` só na Livre, geração e sem navegação/encerramento. */
+  function escopoContinuaVigente(escopo) {
+    if (!escopo || sessaoMudou()) return false;
+    const atual = escopoBrutoAtual();
+    if (escopo.courseId !== atual.courseId || escopo.conversationId !== atual.conversationId) return false;
+    if (Number(escopo.generation) !== Number(atual.generation)) return false;
+    if (atual.courseId === 'mesa-free' && escopo.freeSessionId !== atual.freeSessionId) return false;
+    return true;
   }
 
-  /* O `requireScope` fiel (`desk/activity-host.cjs:49-52`): `scopeRef` tem
-     de ser string e igual ao escopo atual, e a sessão não pode estar mudando.
-     Recusa com `err.activity.sessionChangedReopen` nos dois idiomas. */
+  /** `current()` fiel (`desk/activity-host.cjs:40-47`): escopo novo gera um
+      `scopeRef` novo; navegação/encerramento recusa com `err.session.changed`. */
+  function escopoCorrenteAtividade() {
+    const proximo = escopoBrutoAtual();
+    if (!escopoEstabelecido || !escopoContinuaVigente(escopoEstabelecido)) {
+      escopoEstabelecido = proximo;
+      scopeRefEstabelecido = uuid();
+    }
+    if (!escopoContinuaVigente(escopoEstabelecido)) {
+      throw new Error(textoAtividade('sessionChanged'));
+    }
+    return {...escopoEstabelecido, scopeRef: scopeRefEstabelecido};
+  }
+
+  /** Captura do escopo para a ponte/medição: devolve o `scopeRef` do escopo
+      vigente (o mesmo `current()`/`invalidate()` do host fiel); não lança em
+      navegação — o `guard()` do publish/requireScope é quem revalida. */
+  async function escopoAtividade() {
+    const proximo = escopoBrutoAtual();
+    const mesmo = escopoEstabelecido
+      && escopoEstabelecido.courseId === proximo.courseId
+      && escopoEstabelecido.conversationId === proximo.conversationId
+      && Number(escopoEstabelecido.generation) === Number(proximo.generation)
+      && (proximo.courseId === 'mesa-free'
+        ? escopoEstabelecido.freeSessionId === proximo.freeSessionId
+        : true);
+    if (!mesmo) {
+      escopoEstabelecido = proximo;
+      scopeRefEstabelecido = uuid();
+    }
+    return {...escopoEstabelecido, scopeRef: scopeRefEstabelecido};
+  }
+
+  /** `scopeIsCurrent` do host fiel (`activity-host.cjs:42,50,107,111`),
+      indexado pelo `scopeRef` capturado: só vale o escopo estabelecido e ainda
+      vigente; um `scopeRef` antigo nunca revalida depois de `invalidate()` ou
+      de troca de matéria/conversa/geração. */
+  function escopoVigentePara(scopeRef) {
+    if (!escopoEstabelecido || !scopeRefEstabelecido || scopeRef !== scopeRefEstabelecido) return null;
+    if (!escopoContinuaVigente(escopoEstabelecido)) return null;
+    return {...escopoEstabelecido, scopeRef: scopeRefEstabelecido};
+  }
+
+  /** `requireScope` fiel (`desk/activity-host.cjs:49-52`): `scopeRef` tem de
+      ser string e igual ao escopo estabelecido, e a sessão não pode estar
+      mudando. Recusa com `err.activity.sessionChangedReopen` nos dois idiomas. */
   async function requireScopeAtividade(consulta) {
     if (!consulta || typeof consulta.scopeRef !== 'string') {
       throw new Error(textoAtividade('sessionChangedReopen'));
     }
-    const escopo = await escopoAtividade();
-    if (sessaoMudou() || consulta.scopeRef !== escopo.scopeRef) {
+    if (!escopoEstabelecido || consulta.scopeRef !== scopeRefEstabelecido || !escopoContinuaVigente(escopoEstabelecido)) {
       throw new Error(textoAtividade('sessionChangedReopen'));
     }
-    return escopo;
+    return {...escopoEstabelecido, scopeRef: scopeRefEstabelecido};
   }
 
   async function activityScope() {
-    /* `activeScope` fiel (`activity-host.cjs:47-48` via `current()`): com a
-       navegação em voo o `activityScopeIsCurrent` é falso e o canal recusa
-       com `err.session.changed`. */
-    const escopo = await escopoAtividade();
-    if (sessaoMudou()) throw new Error('A sessão mudou.');
-    return escopo;
+    /* `activeScope` fiel (`activity-host.cjs:47-48,168` via `current()`). */
+    return escopoCorrenteAtividade();
+  }
+
+  function invalidarEscopoAtividade() {
+    /* `invalidate()` fiel (`desk/activity-host.cjs:53,215`). */
+    escopoEstabelecido = null;
+    scopeRefEstabelecido = '';
   }
 
   function itemLeve(item) {
@@ -13404,10 +13466,9 @@ function criarMetodosCartaoAtividades(deps) {
   }
 
   async function activityList() {
-    const escopo = await escopoAtividade();
-    /* `list` fiel (`activity-host.cjs:174`): o `current()` recusa com
-       `err.session.changed` quando a navegação está em voo. */
-    if (sessaoMudou()) throw new Error('A sessão mudou.');
+    /* `list` fiel (`activity-host.cjs:174` via `current()`): estabelece/renova
+       o escopo e recusa com `err.session.changed` durante navegação/encerramento. */
+    const escopo = escopoCorrenteAtividade();
     const itens = await itensDaConversaAtividade(escopo.conversationId);
     return {items: itens.map((item) => ({...itemLeve(item), scopeRef: escopo.scopeRef}))};
   }
@@ -13481,6 +13542,10 @@ function criarMetodosCartaoAtividades(deps) {
       if (typeof consulta.hash !== 'string' || consulta.hash !== item.hash) {
         throw erroLojaAtividade('STALE', textoAtividade('stale'));
       }
+      /* Overlay de leitura-depois-escrita (`desk/activity-store.cjs:314-317,
+         538-539`): o último save em voo/recém-gravado vale sobre o disco. */
+      const sobreposto = estadoOverlay.get(`${pasta}|${chaveEstadoAtividade(item)}`);
+      if (sobreposto) return {item: {...item}, state: sobreposto.state, updatedAt: sobreposto.updatedAt};
       const estado = estadoDeItemArquivo(await carregarStateAtividade(pasta), item);
       /* `store.stateGet` fiel devolve `{item, state, updatedAt}`
          (`desk/activity-store.cjs:533-542`; `desk/activity-host.cjs:175`); o
@@ -13520,7 +13585,16 @@ function criarMetodosCartaoAtividades(deps) {
         const arquivo = await carregarStateAtividade(pasta);
         const carimbo = agora();
         arquivo.items[chaveEstadoAtividade(item)] = {state: limpo, updatedAt: carimbo};
-        await gravarStateAtividade(pasta, arquivo);
+        const chaveOverlay = `${pasta}|${chaveEstadoAtividade(item)}`;
+        estadoOverlay.set(chaveOverlay, {state: limpo, updatedAt: carimbo});
+        while (estadoOverlay.size > MAX_OVERLAY_ESTADO) estadoOverlay.delete(estadoOverlay.keys().next().value);
+        try {
+          await gravarStateAtividade(pasta, arquivo);
+        } catch (erro) {
+          /* Falha de escrita tira a entrada do overlay (`activity-store.cjs:562-564`). */
+          estadoOverlay.delete(chaveOverlay);
+          throw erro;
+        }
         /* `store.stateSave` fiel devolve `{saved: true, updatedAt: stamp}`
            (`desk/activity-store.cjs:546-568,566`); o host repassa
            (`desk/activity-host.cjs:176-181`) e o renderer só espera resolver ou
@@ -13642,6 +13716,8 @@ function criarMetodosCartaoAtividades(deps) {
     if (opcoes.daPonte && previaId && temConteudoAtividade(brutoSpec)) {
       throw erroLojaAtividade('BAD_INPUT', textoAtividade('previewConflict'));
     }
+    /* 1. Prévia (`desk/activity-host.cjs:57-64,106`): resolve o rascunho antes
+       de medir, guardar ou normalizar; ausente/vencido vira previewMissing. */
     const escopoRascunho = {conversationId: conversaAtual()};
     if (brutoSpec === undefined && previaId) {
       const rascunho = rascunhosPrevia.draftSpec(escopoRascunho, previaId);
@@ -13658,15 +13734,10 @@ function criarMetodosCartaoAtividades(deps) {
       }
       brutoSpec = {...brutoSpec, ...conteudo};
     }
-    const spec = normalizarSpecAtividade(brutoSpec, idiomaAtividade());
-    const activityIdBruto = brutoSpec?.activityId;
-    let activityId = '';
-    if (activityIdBruto !== undefined && activityIdBruto !== null && activityIdBruto !== '') {
-      if (typeof activityIdBruto !== 'string' || !idAtividadeSeguro(activityIdBruto)) {
-        throw new Error(textoAtividade('badRevision', {received: descreverRecebido(activityIdBruto)}));
-      }
-      activityId = activityIdBruto;
-    }
+    const specResolvido = brutoSpec;
+    /* Fiel: `resolved?.peca` decide o ramo de peça antes da normalização
+       (`desk/activity-host.cjs:107,136`). */
+    const temPeca = !!(specResolvido && typeof specResolvido === 'object' && specResolvido.peca);
     const guarda = async () => {
       const escopo = await escopoVigentePara(entrada.scopeRef);
       if (!escopo) throw new Error(textoNaoPublicada());
@@ -13675,16 +13746,19 @@ function criarMetodosCartaoAtividades(deps) {
       }
       return escopo;
     };
-    if (spec.peca && await escopoVigentePara(entrada.scopeRef)) {
+    /* 2. Medição (`activity-host.cjs:107-111`): `checkPiece` da peça e
+       `inspect` do quadro rodam sob o escopo, antes da guarda e da mutação,
+       com o spec ainda cru (a normalização é o último passo, no store). */
+    if (temPeca && await escopoVigentePara(entrada.scopeRef)) {
       if (typeof deps.checkPiece !== 'function') {
         throw new Error(textoAtividade('pieceRecording', {received: descreverRecebido(deps.checkPiece ?? null)}));
       }
-      await deps.checkPiece(spec);
+      await deps.checkPiece(specResolvido);
     }
-    const medido = await escopoVigentePara(entrada.scopeRef) ? await inspecionarPublicacao(spec) : {};
-    const recordPiece = spec.peca && typeof deps.checkPiece === 'function'
+    const medido = await escopoVigentePara(entrada.scopeRef) ? await inspecionarPublicacao(specResolvido) : {};
+    const recordPiece = temPeca && typeof deps.checkPiece === 'function'
       ? async (/** @type {Record<string, string>} */ entradas) => {
-        const total = await Promise.resolve().then(() => deps.checkPiece(spec, entradas)).catch(() => 1);
+        const total = await Promise.resolve().then(() => deps.checkPiece(specResolvido, entradas)).catch(() => 1);
         if (!await escopoVigentePara(entrada.scopeRef)) {
           throw new Error(textoAtividade('sessionChangedPublishing'));
         }
@@ -13694,13 +13768,38 @@ function criarMetodosCartaoAtividades(deps) {
     const lembrar = typeof deps.lembrarDocumento === 'function' ? deps.lembrarDocumento : lembrarDocumentoAtividade;
 
     const publicarResolvida = async () => {
-      const escopoInicial = await guarda();
-      const alvo = alvoDaRevisao(await itensDaConversaAtividade(escopoInicial.conversationId), {activityId, previaId});
+      /* 3. Guarda (`activity-host.cjs:112-115`): escopo e identidade da chamada. */
+      await guarda();
+      /* 4. Escopo (`activity-host.cjs:119` `current()`): estabelece o escopo
+         do host antes do evento, com o `scopeRef` vigente. */
+      const escopoAtual = escopoCorrenteAtividade();
+      /* 5. Alvo de revisão (`activity-host.cjs:121-123`): activityId/previaId
+         do spec resolvido e a lista da conversa, antes de normalizar. */
+      const activityIdBruto = specResolvido && typeof specResolvido === 'object'
+        ? /** @type {any} */ (specResolvido).activityId : undefined;
+      let activityId = '';
+      if (activityIdBruto !== undefined && activityIdBruto !== null && activityIdBruto !== '') {
+        if (typeof activityIdBruto !== 'string' || !idAtividadeSeguro(activityIdBruto)) {
+          throw new Error(textoAtividade('badRevision', {received: descreverRecebido(activityIdBruto)}));
+        }
+        activityId = activityIdBruto;
+      }
+      const previaIdResolvida = previaId
+        || (specResolvido && typeof specResolvido === 'object'
+          && typeof /** @type {any} */ (specResolvido).previaId === 'string'
+          ? /** @type {any} */ (specResolvido).previaId : '');
+      const alvo = alvoDaRevisao(await itensDaConversaAtividade(escopoAtual.conversationId), {
+        activityId, previaId: previaIdResolvida,
+      });
+      /* 6. Normalização (`desk/activity-host.cjs:124` → `activity-store.cjs:453`):
+         só agora o spec passa por `normalizarSpecAtividade` (trim, tetos,
+         ordem dos campos). */
+      const spec = normalizarSpecAtividade(specResolvido, idiomaAtividade());
       const toolCallId = typeof entrada.toolCallId === 'string' ? entrada.toolCallId : '';
       const callRef = typeof entrada.callRef === 'string' ? entrada.callRef : '';
       const item = await publicarNaLojaAtividade({
-        conversationId: escopoInicial.conversationId,
-        generation: escopoInicial.generation,
+        conversationId: escopoAtual.conversationId,
+        generation: escopoAtual.generation,
         spec,
         activityId: alvo.activityId || '',
         heights: medido.heights,
@@ -13713,7 +13812,7 @@ function criarMetodosCartaoAtividades(deps) {
         }),
       });
       if (!item.reused) await gravarDocumentoHtmlAtividade(item, spec);
-      if (!await escopoVigentePara(entrada.scopeRef)) {
+      if (!await escopoVigentePara(escopoAtual.scopeRef)) {
         throw new Error(textoAtividade('sessionChangedPublishing'));
       }
       if (!lembrar(item, spec)) {
@@ -13721,17 +13820,18 @@ function criarMetodosCartaoAtividades(deps) {
       }
       const atividade = {
         ...itemLeve(item),
-        scopeRef: escopoInicial.scopeRef,
+        scopeRef: escopoAtual.scopeRef,
         ...(alvo.previaId ? {previaId: alvo.previaId} : {}),
         ...(medido.failed ? {measureFailed: true} : {}),
       };
       emitirAtividade({
-        status: 'published', courseId: escopoInicial.courseId,
-        conversationId: escopoInicial.conversationId, scope: {...escopoInicial}, activity: atividade,
+        status: 'published', courseId: escopoAtual.courseId,
+        conversationId: escopoAtual.conversationId, scope: {...escopoAtual},
+        activity: atividade,
       });
       return atividade;
     };
-    return spec.peca ? publicarResolvida() : mutacaoDeAtividade('activity-publish', publicarResolvida);
+    return temPeca ? publicarResolvida() : mutacaoDeAtividade('activity-publish', publicarResolvida);
   }
 
   /**
@@ -13751,12 +13851,14 @@ function criarMetodosCartaoAtividades(deps) {
     /* `requireScope` fiel (`desk/activity-host.cjs:49-52,141`): confere o
        `scopeRef` antes de validar/resolver o rascunho. */
     const escopo = await requireScopeAtividade(entrada);
-    const previaBruta = entrada.previaId !== undefined && entrada.previaId !== null && entrada.previaId !== ''
-      ? entrada.previaId : '';
-    const previaId = validarPreviaIdAtividade(previaBruta);
+    /* `publishPreview` fiel (`desk/activity-host.cjs:141-148`): só exige que
+       `previaId` seja string (senão `''`); id ausente/malformado/vencido cai
+       em `err.activity.previewMissing` com `describeReceived`, nunca em
+       `previewIdInvalid` (esse é só da ponte, `activity-bridge.cjs:102-107`). */
+    const previaId = entrada && typeof entrada.previaId === 'string' ? entrada.previaId : '';
     const rascunho = previaId ? rascunhosPrevia.draftSpec(escopo, previaId) : null;
     if (!rascunho) {
-      throw new Error(textoAtividade('previewMissing', {received: descreverRecebido(previaBruta)}));
+      throw new Error(textoAtividade('previewMissing', {received: descreverRecebido(previaId)}));
     }
     return publicarAtividade({...entrada, spec: rascunho, previaId, toolCallId: `previa:${previaId}`});
   }
@@ -13765,9 +13867,9 @@ function criarMetodosCartaoAtividades(deps) {
       o rascunho da prévia limpa no id sintético `previa:…`; rascunho ausente
       (vencido/outra conversa) devolve `null` sem publicar. */
   async function publicarResultadoPreviaAtividade(entrada = {}) {
-    const previaId = validarPreviaIdAtividade(entrada.previaId);
+    const previaId = entrada && typeof entrada.previaId === 'string' ? entrada.previaId : '';
     if (!previaId) return null;
-    const escopo = await escopoAtividade();
+    const escopo = escopoBrutoAtual();
     const rascunho = rascunhosPrevia.draftSpec(escopo, previaId);
     if (!rascunho) return null;
     return publicarAtividade({...entrada, spec: rascunho, previaId, toolCallId: `previa:${previaId}`});
@@ -13786,6 +13888,8 @@ function criarMetodosCartaoAtividades(deps) {
   async function estadoDeItem(item) {
     const conversationId = typeof item?.conversationId === 'string' ? item.conversationId : '';
     const {pasta} = await localizarPastaAtividade(conversationId);
+    const sobreposto = estadoOverlay.get(`${pasta}|${chaveEstadoAtividade(item)}`);
+    if (sobreposto) return {state: sobreposto.state, updatedAt: sobreposto.updatedAt};
     return estadoDeItemArquivo(await carregarStateAtividade(pasta), item);
   }
 
@@ -13795,10 +13899,19 @@ function criarMetodosCartaoAtividades(deps) {
     const {pasta, item: atual} = await itemComIndiceAtividade(conversationId, item.id, item.version);
     if (atual.hash !== item.hash) throw erroLojaAtividade('STALE', textoAtividade('stale'));
     const arquivo = await carregarStateAtividade(pasta);
+    const carimbo = Number.isFinite(updatedAt) ? updatedAt : agora();
     arquivo.items[chaveEstadoAtividade(atual)] = {
-      state: limpo, updatedAt: Number.isFinite(updatedAt) ? updatedAt : agora(),
+      state: limpo, updatedAt: carimbo,
     };
-    await gravarStateAtividade(pasta, arquivo);
+    const chaveOverlay = `${pasta}|${chaveEstadoAtividade(atual)}`;
+    estadoOverlay.set(chaveOverlay, {state: limpo, updatedAt: carimbo});
+    while (estadoOverlay.size > MAX_OVERLAY_ESTADO) estadoOverlay.delete(estadoOverlay.keys().next().value);
+    try {
+      await gravarStateAtividade(pasta, arquivo);
+    } catch (erro) {
+      estadoOverlay.delete(chaveOverlay);
+      throw erro;
+    }
     return {ok: true};
   }
 
@@ -13830,10 +13943,14 @@ function criarMetodosCartaoAtividades(deps) {
     return item;
   }
 
-  async function activityColumn(largura) {
-    const n = Number(largura);
-    larguraColuna = Number.isFinite(n) && n > 0 ? n : 0;
-    return undefined;
+  async function activityColumn(entrada) {
+    /* `setColumn` fiel (`desk/activity-host.cjs:183-187`): arredonda, mantém
+       a largura anterior (default 360) fora de 200..2000 e devolve `{width}`.
+       O renderer do porte chama com número; o host fiel recebe `{width}`. */
+    const bruto = entrada && typeof entrada === 'object' ? entrada.width : entrada;
+    const width = Math.round(Number(bruto));
+    if (Number.isFinite(width) && width >= 200 && width <= 2000) larguraColuna = width;
+    return {width: larguraColuna};
   }
 
   /* ---- cartões: loja por sessão (porta de card-store/card-session) ---- */
@@ -14190,6 +14307,7 @@ function criarMetodosCartaoAtividades(deps) {
        checagem de vigência do canal `activity-scope` — porque a ponte do
        tutor captura antes de medir e o `guard()` do publish revalida. */
     capturarEscopoAtividade: escopoAtividade,
+    invalidarEscopoAtividade,
     /* O `publish` da ponte (`activityBridge.publish` fiel): sem o
        `requireScope` do canal do renderer; a entrada passa pelo
        `assertActivityArgsFit` fiel (`previewConflict`). */
@@ -14357,32 +14475,42 @@ function normalizarPeca(bruto, idioma = 'pt-BR') {
 /** Id seguro de atividade (`isSafeId` fiel). */
 const idAtividadeSeguro = (v) => typeof v === 'string' && /^act-[a-z0-9][a-z0-9-]{2,63}$/.test(v);
 
-/** Spec canônica mínima do pick fiel para o paramsHash (`canonicalSpec`). */
-function specCanonicoPeca(titulo, alternativa, peca) {
-  return JSON.stringify({
-    title: titulo, objective: titulo, alternativeMarkdown: alternativa,
-    html: '', css: '', js: '', katex: false, peca,
-  });
+/** Erro `MISSING` do `viewPiece` por `pecaId` (`desk/activity-host.cjs:204,206`). */
+function erroPecaIdAusente(pecaId) {
+  return erroAtividadePeca('MISSING', valorInvalidoPeca('pecaId', pecaId, 'peça do Quadro nesta conversa'));
+}
+
+/** Recusa entradas não declaradas pela peça (`viewPiece`, `desk/activity-host.cjs:209-211`). */
+function validarEntradasVerPeca(spec, entradas) {
+  const declaradas = spec?.peca?.entradas && typeof spec.peca.entradas === 'object' ? spec.peca.entradas : {};
+  const desconhecidas = Object.keys(entradas || {}).filter((chave) => !Object.hasOwn(declaradas, chave));
+  if (desconhecidas.length) {
+    throw erroAtividadePeca('BAD_INPUT', valorInvalidoPeca(
+      'entradas', desconhecidas[0], Object.keys(declaradas).join(' | ') || 'sem entradas',
+    ));
+  }
 }
 
 /**
- * Porta de `pickPiecePayload` (activity-piece.cjs).
+ * Porta de `pickPiecePayload` (`activity-piece.cjs:16-26`): o spec sai de
+ * `normalizeSpec` (`normalizarSpecAtividade`): title/objective com trim,
+ * ordem title→objective→alternativeMarkdown→peca e teto total de 64 KiB.
  * @param {any} bruto @returns {{spec: any, toolCallId: string, callRef: string, paramsHash: string, activityId: string}}
  */
 function montarPayloadPeca(bruto, idioma = 'pt-BR') {
-  const activityId = typeof bruto?.pecaId === 'string' ? bruto.pecaId : (bruto?.pecaId ?? '');
+  const activityId = bruto?.pecaId ?? '';
   if (activityId !== '' && !idAtividadeSeguro(activityId)) {
     throw erroAtividadePeca('BAD_INPUT', valorInvalidoPeca('pecaId', activityId, 'act-[a-z0-9-]{3,64}'));
   }
-  const peca = normalizarPeca(bruto, idioma);
-  const spec = {
-    title: peca.titulo, objective: peca.titulo,
-    alternativeMarkdown: textoPeca(bruto?.alternativeMarkdown, 'alternativeMarkdown', 8000, {idioma}),
-    html: '', css: '', js: '', katex: false, peca,
-  };
+  const spec = normalizarSpecAtividade({
+    title: bruto?.titulo,
+    objective: bruto?.titulo,
+    alternativeMarkdown: bruto?.alternativeMarkdown,
+    peca: bruto,
+  }, idioma);
   const toolCallId = typeof bruto?.toolCallId === 'string' ? bruto.toolCallId.slice(0, 160) : '';
   const callRef = typeof bruto?.callRef === 'string' ? bruto.callRef.slice(0, 80) : '';
-  const paramsHash = 'sha256:' + sha256HexTexto(`peca\n${specCanonicoPeca(spec.title, spec.alternativeMarkdown, peca)}\n${activityId}`);
+  const paramsHash = 'sha256:' + sha256HexTexto(`peca\n${JSON.stringify(spec)}\n${activityId}`);
   return {spec, toolCallId, callRef, paramsHash, activityId: String(activityId)};
 }
 
@@ -14415,11 +14543,17 @@ function montarPayloadVerPeca(bruto, idioma = 'pt-BR') {
     }
   }
   if (inlineSource) {
-    const peca = normalizarPeca(inlineSource, idioma);
-    const alternativa = textoPeca(inlineSource.alternativeMarkdown || inlineSource.titulo || 'Peça', 'alternativeMarkdown', 8000, {idioma});
+    /* `pickPieceViewPayload` fiel (`activity-piece.cjs:53-55`): o spec inline
+       passa por `normalizeSpec` (ordem dos campos, trim de title/objective e
+       teto total de 64 KiB). */
+    const spec = normalizarSpecAtividade({
+      title: inlineSource.titulo,
+      objective: inlineSource.titulo,
+      alternativeMarkdown: inlineSource.alternativeMarkdown || inlineSource.titulo || 'Peça',
+      peca: inlineSource,
+    }, idioma);
     return {
-      pecaId: '', entradas,
-      spec: {title: peca.titulo, objective: peca.titulo, alternativeMarkdown: alternativa, html: '', css: '', js: '', katex: false, peca},
+      pecaId: '', entradas, spec,
       theme: bruto.tema ?? bruto.theme, width: bruto.largura ?? bruto.width,
     };
   }
@@ -33077,6 +33211,17 @@ let sessaoAtualVar = {
 
 /** Geração do escopo de revisão (B14): avança a cada troca de sessão. */
 let geracaoRevisao = 0;
+/** Geração do escopo de atividade (`live.activityGeneration` fiel,
+    `desk/main.cjs:104`; avança no `stopBridge`, `tutor-bridge-host.cjs:110`). */
+let geracaoAtividade = 1;
+
+/** O `activityHost.invalidate()` fiel (`desk/activity-host.cjs:53,215`):
+    limpa escopo/scopeRef; os pontos de parada da ponte ainda avançam a geração
+    (`desk/main.cjs:450` só invalida; `tutor-bridge-host.cjs:109-110,141`). */
+function invalidarEscopoAtividade(avancarGeracao = true) {
+  if (cartaoB7) cartaoB7.invalidarEscopoAtividade?.();
+  if (avancarGeracao) geracaoAtividade += 1;
+}
 
 /* Loja em memória das falas do aluno (B16): o prompt principal guarda cada
    turno aceito (apoio-shim) e o host de revisão lê daqui, sem rede — o
@@ -33087,8 +33232,13 @@ const lojaTurnosAluno = criarLojaTurnosAluno();
 function trocarSessaoAtual(descritor) {
   if (descritor && typeof descritor.id === 'string' && descritor.id) {
     const sessaoAnterior = sessaoAtualVar.id;
+    if (sessaoAnterior !== descritor.id) {
+      /* Troca de conversa (`session-library-host.cjs:73-116`): `stopBridge`
+         fiel invalida o escopo de atividade e avança a geração. */
+      invalidarEscopoAtividade(true);
+      dialogosPendentesTutor.clear();
+    }
     sessaoAtualVar = {...sessaoAtualVar, ...descritor};
-    if (sessaoAnterior !== sessaoAtualVar.id) dialogosPendentesTutor.clear();
     geracaoRevisao += 1;
   }
 }
@@ -33325,6 +33475,10 @@ const relinkTutorPonteBase = criarReligadorPonteTutor({
   tutorOcupado: () => tradutorTutor.ocupado() || tradutorTutor.compactando(),
   gravarEstado: async () => { await gravarEstadoComAviso('relinkTutor'); },
   pararPonte: async () => {
+    /* `stopBridge` fiel (`tutor-bridge-host.cjs:109-110`) / relink
+       (`tutor-relink.cjs:22`): invalidar o escopo deve acontecer ainda que o
+       comando de parada falhe. */
+    invalidarEscopoAtividade(true);
     await invoke('casca_tutor_parar');
     baseDoServe = '';
     ponteTutorSubida = false;
@@ -35012,6 +35166,9 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     turnoPrincipal.reiniciarServico?.();
     metodosConfig.adotarConfigPromovida(alvo.configAtualizada);
     cursoAntesDoLivre = null;
+    /* `free-promotion-host.cjs:166` fiel: `stopBridge('promoção da aba Livre
+       para matéria')` antes de `applyCourse`. */
+    invalidarEscopoAtividade(true);
     const idPromovido = String(alvo.cursoId || '');
     const salvo = sanitizarEstadoCurso(alvo.courseState || {});
     const ggbPromovido = (await ggbCache.read(idPromovido)) || salvo.ggbBase64 || '';
@@ -35319,9 +35476,12 @@ async function payloadLivreComMateriaisDisponiveis(payload) {
  * @param {any} registro
  */
 async function aplicarHidratacaoLivre(registro) {
+  const escopoAnterior = `${estadoEmMemoria.courseId || ''}\u0000${estadoEmMemoria.session || ''}\u0000${estadoEmMemoria.free?.activeId || ''}`;
   await turnoPrincipal.aguardar();
   turnoPrincipal.reiniciarServico?.();
   const patch = livreSessoes.hidratar(registro, estadoEmMemoria.theme);
+  const escopoNovo = `${ID_LIVRE}\u0000${registro?.nativePath || ''}\u0000${registro?.id || livreSessoes.ativo()?.id || ''}`;
+  if (escopoAnterior !== escopoNovo) invalidarEscopoAtividade(true);
   estadoEmMemoria = {...estadoEmMemoria, ...patch, free: livreSessoes.brutoEstado(), session: registro?.nativePath || estadoEmMemoria.session || '', courseId: ID_LIVRE, activeCourseId: ID_LIVRE};
   estadoEmMemoria.study = await conjuntoXopp.limparEAutorizarRestaurado(estadoEmMemoria.study || {});
   const materiais = await materiaisLivresDisponiveis(registro.materials);
@@ -35448,6 +35608,9 @@ async function trocarCursoLivre(idBruto) {
       await persistirCursoDaMesa();
       registrarCursoAntesDoLivre();
     }
+    /* `switch-course` fiel (`boot-ipc-host.mts:93`): `parkBridge`/`stopBridge`
+       invalida o escopo de atividade antes de aplicar a matéria nova. */
+    invalidarEscopoAtividade(true);
     const registro = await livreSessoes.garantirAtivo();
     await aplicarHidratacaoLivre(registro);
     await gravarEstadoImediato19();
@@ -35464,6 +35627,7 @@ async function trocarCursoLivre(idBruto) {
      applyCourse o persist() guarda a matéria nova e o desk. */
   if (estadoEmMemoria.courseId === ID_LIVRE) await persistirSessaoLivre();
   else await persistirCursoDaMesa();
+  invalidarEscopoAtividade(true);
   await aplicarCursoDeMateriaFiel(id);
   await persistirCursoDaMesa();
   await reiniciarConcessoesLeitor();
@@ -35501,6 +35665,9 @@ const metodosConfig = criarMetodosConfig({
     void sincronizarMenuNativo();
     void reaplicarGlobalConferir();
     turnoPrincipal.reiniciarServico?.();
+    /* `save-config` fiel (`boot-ipc-host.mts:153`): `stopBridge('configuração
+       salva')` invalida o escopo de atividade mesmo sem trocar de matéria. */
+    invalidarEscopoAtividade(true);
     if (!mudouOpenCode || configCasca?.tutorFake) return;
     const lido = await invoke('casca_config').catch(() => null);
     if (!lido || !configCasca) return;
@@ -36268,29 +36435,27 @@ async function executarPedidoMesa(pedido) {
     };
   }
   if (pedido.kind === 'piece-inspect') {
-    /* `ver_peca` fiel: por id publicado (a peça da loja) ou inline; o roteiro
-       roda duas vezes e devolve passos/avisos/quadros do kit. Sem captura:
-       o executor não tem janela oculta para a folha (limite no RESULTADO). */
+    /* `viewPiece` fiel (`desk/activity-host.cjs:198-214`): `pickPieceViewPayload`
+       valida o pedido; por id lê a peça publicada na loja da conversa
+       (`store.list`/`store.read`) e peça ausente/incompleta é `MISSING` com
+       `invalidValue`; entradas desconhecidas recusam com `BAD_INPUT` contra as
+       declaradas pela peça antes de rodar o roteiro. Sem captura: o executor
+       não tem janela oculta para a folha (limite no RESULTADO). */
     const peca = obterPeca12();
     const montado = peca.montarPayloadVerPeca(plano);
     let definicao = montado.spec?.peca;
     if (!definicao) {
-      /* `ver_peca` por id lê a última versão publicada da loja. */
-      const {items} = await cartao.metodos.activityList();
-      const versoes = (items || []).filter((item) => item.id === montado.pecaId);
-      const ultima = versoes.reduce((maior, item) => (Number(item.version) > Number(maior?.version || 0) ? item : maior), null);
-      if (!ultima) {
-        throw new Error(`Atividade: pecaId recebeu ${JSON.stringify(montado.pecaId)}; esperado id de peça publicada.`);
-      }
       const escopoLeitura = await cartao.capturarEscopoAtividade();
-      const lido = await cartao.metodos.activityRead({id: ultima.id, version: ultima.version, scopeRef: escopoLeitura.scopeRef});
+      const itens = await cartao.lojaAtividades.listar(escopoLeitura.conversationId);
+      const achado = itens.find((/** @type {any} */ item) => item.id === montado.pecaId);
+      if (!achado) throw erroPecaIdAusente(montado.pecaId);
+      const lido = await cartao.lojaAtividades.ler(escopoLeitura.conversationId, achado.id, achado.version);
       definicao = lido?.spec?.peca;
-      if (!definicao) {
-        throw new Error(`Atividade: pecaId recebeu ${JSON.stringify(montado.pecaId)}; esperado id de peça publicada.`);
-      }
+      if (!definicao) throw erroPecaIdAusente(montado.pecaId);
     }
+    validarEntradasVerPeca({peca: definicao}, montado.entradas);
     const inspecao = await inspecionarPecaExecutor12(definicao, montado.entradas);
-    return {viewed: true, ...inspecao};
+    return {viewed: true, ...inspecao, ...(montado.pecaId ? {pecaId: montado.pecaId} : {})};
   }
   if (pedido.kind === 'figure-inspect') {
     /* B.11 fatia 11 (#8): a figura sai pelo markup do chat fiel — a cerca
@@ -36876,6 +37041,7 @@ function obterCartaoB7() {
        fiéis: boot-host.mts:261 e desk-guards-host.cjs:42-44). */
     emNavegacao: () => livreSessoes.navegacaoAtiva(),
     emEncerramento: () => fechamentoEmCurso,
+    geracaoAtividade: () => geracaoAtividade,
     mutacaoAtiva: () => livreSessoes.mutacaoAtiva(),
     esperarMutacao: () => livreSessoes.esperarMutacao(),
     comMutacao: (/** @type {string} */ rotulo, /** @type {any} */ fn) => livreSessoes.comMutacao(rotulo, fn),
@@ -37051,6 +37217,8 @@ async function verificarAtualizacaoCasca() {
 async function descarregarEFechar() {
   if (fechamentoEmCurso) return;
   fechamentoEmCurso = true;
+  /* `before-quit` fiel (`desk/main.cjs:450`): `activityHost.invalidate()`. */
+  invalidarEscopoAtividade(false);
   registrarReal('casca-save-flush', `ouvintes=${ouvintesSaveFlush.length}`);
   const flush = Promise.allSettled(
     ouvintesSaveFlush.map((fn) => Promise.resolve().then(() => fn())),
@@ -38496,6 +38664,9 @@ async function abrirLegado(token, courseIdHint = '') {
     token, courseId: destino || cursoAtualB7().id, engine: dados.engine,
     ...(retomavel ? {retomavel: true, nativeSessionId: sesLegado, sessao: sessaoAdotada} : {}),
   };
+  /* `open-session` fiel (`session-library-host.cjs:73-116`): abrir conversa
+     (inclusive legada) para/derruba a ponte e invalida o escopo. */
+  invalidarEscopoAtividade(true);
   if (retomavel && tutorLigado() && connectNormalTutor) {
     try {
       const carga = await connectNormalTutor();

@@ -50,7 +50,7 @@ import {criarMetodosProvedores} from './provedores-shim.mjs';
 import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
 import {criarMetodosCartaoAtividades, criarRascunhosPreviaAtividade, montarDocumentoAtividade, normalizarSpecAtividade, sha256HexTexto} from './cartao-atividades-shim.mjs';
-import {criarMetodosPeca, idAtividadeSeguro, mensagemErroPeca} from './peca-shim.mjs';
+import {criarMetodosPeca, erroPecaIdAusente, idAtividadeSeguro, mensagemErroPeca, validarEntradasVerPeca} from './peca-shim.mjs';
 import {criarLeitorPaginasPdf, renderizarPaginaPdf} from './pdfpagina-shim.mjs';
 import {lerPaginaCaderno, descomprimirGzipCaderno} from './caderno-shim.mjs';
 import {criarMedidorDePrevia} from './previsao-shim.mjs';
@@ -3989,29 +3989,27 @@ async function executarPedidoMesa(pedido) {
     };
   }
   if (pedido.kind === 'piece-inspect') {
-    /* `ver_peca` fiel: por id publicado (a peça da loja) ou inline; o roteiro
-       roda duas vezes e devolve passos/avisos/quadros do kit. Sem captura:
-       o executor não tem janela oculta para a folha (limite no RESULTADO). */
+    /* `viewPiece` fiel (`desk/activity-host.cjs:198-214`): `pickPieceViewPayload`
+       valida o pedido; por id lê a peça publicada na loja da conversa
+       (`store.list`/`store.read`) e peça ausente/incompleta é `MISSING` com
+       `invalidValue`; entradas desconhecidas recusam com `BAD_INPUT` contra as
+       declaradas pela peça antes de rodar o roteiro. Sem captura: o executor
+       não tem janela oculta para a folha (limite no RESULTADO). */
     const peca = obterPeca12();
     const montado = peca.montarPayloadVerPeca(plano);
     let definicao = montado.spec?.peca;
     if (!definicao) {
-      /* `ver_peca` por id lê a última versão publicada da loja. */
-      const {items} = await cartao.metodos.activityList();
-      const versoes = (items || []).filter((item) => item.id === montado.pecaId);
-      const ultima = versoes.reduce((maior, item) => (Number(item.version) > Number(maior?.version || 0) ? item : maior), null);
-      if (!ultima) {
-        throw new Error(`Atividade: pecaId recebeu ${JSON.stringify(montado.pecaId)}; esperado id de peça publicada.`);
-      }
       const escopoLeitura = await cartao.capturarEscopoAtividade();
-      const lido = await cartao.metodos.activityRead({id: ultima.id, version: ultima.version, scopeRef: escopoLeitura.scopeRef});
+      const itens = await cartao.lojaAtividades.listar(escopoLeitura.conversationId);
+      const achado = itens.find((/** @type {any} */ item) => item.id === montado.pecaId);
+      if (!achado) throw erroPecaIdAusente(montado.pecaId);
+      const lido = await cartao.lojaAtividades.ler(escopoLeitura.conversationId, achado.id, achado.version);
       definicao = lido?.spec?.peca;
-      if (!definicao) {
-        throw new Error(`Atividade: pecaId recebeu ${JSON.stringify(montado.pecaId)}; esperado id de peça publicada.`);
-      }
+      if (!definicao) throw erroPecaIdAusente(montado.pecaId);
     }
+    validarEntradasVerPeca({peca: definicao}, montado.entradas);
     const inspecao = await inspecionarPecaExecutor12(definicao, montado.entradas);
-    return {viewed: true, ...inspecao};
+    return {viewed: true, ...inspecao, ...(montado.pecaId ? {pecaId: montado.pecaId} : {})};
   }
   if (pedido.kind === 'figure-inspect') {
     /* B.11 fatia 11 (#8): a figura sai pelo markup do chat fiel — a cerca
