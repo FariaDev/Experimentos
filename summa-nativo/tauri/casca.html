@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o9ohho0W4jPjDF0taBGJI3Juz0VPYNbaUKOf7aT1Y7M=' 'wasm-unsafe-eval' 'sha256-o9ohho0W4jPjDF0taBGJI3Juz0VPYNbaUKOf7aT1Y7M=' 'sha256-o9ohho0W4jPjDF0taBGJI3Juz0VPYNbaUKOf7aT1Y7M='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Pb6LEXxdk0SREfyTPjv1MNkLxvPvU5X4TvwvFboHc2o=' 'wasm-unsafe-eval' 'sha256-Pb6LEXxdk0SREfyTPjv1MNkLxvPvU5X4TvwvFboHc2o=' 'sha256-Pb6LEXxdk0SREfyTPjv1MNkLxvPvU5X4TvwvFboHc2o='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -10372,6 +10372,171 @@ function criarMetodosLivros(deps) {
 
 {criarMetodosLivros, idDoArxiv};
 
+/* Decisão do ciclo da janela e do sistema para o cronômetro de estudo.
+   Espelha o host da 1.5.3: `win.on('hide'|'minimize')` e `win.on('show'|
+   'restore')` -> `studyServices.lifecycle('hide'|'show')`
+   (`desk/main.cjs:184,195`); `powerMonitor` `suspend`/`resume` ->
+   `lifecycle('suspend'|'resume')` e `systemAwake` (`desk/main.cjs:290-294`);
+   `before-quit` -> `lifecycle('freeze')` (`desk/main.cjs:445-451`); batimento
+   de 15 s só com a janela à vista/descansada e `visible` falso com ociosidade
+   >= 120 s (`desk/main.cjs:301`; `desk/src/study-heartbeat.mts:32-46`;
+   `desk/src/study-data/services.cjs:157-158`).
+
+   A decisão é pura (`decidirCicloEstudo`): recebe o estado e um evento e
+   devolve o estado novo e as ações (`{tipo:'ciclo', kind}` ou
+   `{tipo:'atividade', visible}`). `criarCicloEstudo` só liga o emissor e o
+   relógio injetados; evento repetido (ou o mesmo gesto chegando pelo Rust e
+   pelo `visibilitychange`) não gera uma segunda ação. */
+
+/** Teto de ociosidade do batimento: `getSystemIdleTime() < 120` (`main.cjs:301`). */
+const TETO_OCIOSIDADE_MS = 120000;
+
+/** Estado inicial: janela ainda não mostrada; sistema acordado; sem encerrar. */
+function estadoInicialCicloEstudo() {
+  return {
+    janelaVisivel: false,
+    minimizada: false,
+    sistemaAcordado: true,
+    encerrando: false,
+  };
+}
+
+/**
+ * Evento -> ação, sem efeito colateral.
+ * Eventos: `show`, `restore`, `hide`, `minimize`, `suspend`, `resume`,
+ * `freeze` e `tique` (`ociosidadeMs`).
+ * @param {ReturnType<typeof estadoInicialCicloEstudo>} estado
+ * @param {{tipo?: string, ociosidadeMs?: number}} evento
+ * @returns {{estado: ReturnType<typeof estadoInicialCicloEstudo>, acoes: Array<{tipo: string, kind?: string, visible?: boolean}>}}
+ */
+function decidirCicloEstudo(estado, evento = {}) {
+  const atual = {...estadoInicialCicloEstudo(), ...estado};
+  /** @type {Array<{tipo: string, kind?: string, visible?: boolean}>} */
+  const acoes = [];
+  const tipo = typeof evento?.tipo === 'string' ? evento.tipo : '';
+  /* `freeze` do before-quit é terminal (`main.cjs:445-451`): a 1.5.3 para o
+     batimento com `quitting` e não volta a gravar ciclo depois. */
+  if (atual.encerrando) return {estado: atual, acoes};
+  switch (tipo) {
+    case 'show':
+      /* `win.on('show')` (`main.cjs:195`): só mostra o que não está minimizado. */
+      if (!atual.minimizada && !atual.janelaVisivel) {
+        atual.janelaVisivel = true;
+        acoes.push({tipo: 'ciclo', kind: 'show'});
+      }
+      break;
+    case 'restore':
+      /* `win.on('restore')` (`main.cjs:195`): desminimiza mesmo se o WebView
+         ainda reporta a página escondida. */
+      atual.minimizada = false;
+      if (!atual.janelaVisivel) {
+        atual.janelaVisivel = true;
+        acoes.push({tipo: 'ciclo', kind: 'show'});
+      }
+      break;
+    case 'hide':
+      /* `win.on('hide')` (`main.cjs:184`). */
+      if (atual.janelaVisivel) {
+        atual.janelaVisivel = false;
+        acoes.push({tipo: 'ciclo', kind: 'hide'});
+      }
+      break;
+    case 'minimize':
+      /* `win.on('minimize')` (`main.cjs:184`). */
+      atual.minimizada = true;
+      if (atual.janelaVisivel) {
+        atual.janelaVisivel = false;
+        acoes.push({tipo: 'ciclo', kind: 'hide'});
+      }
+      break;
+    case 'suspend':
+      /* `powerMonitor.on('suspend')` (`main.cjs:292`). */
+      if (atual.sistemaAcordado) {
+        atual.sistemaAcordado = false;
+        acoes.push({tipo: 'ciclo', kind: 'suspend'});
+      }
+      break;
+    case 'resume':
+      /* `powerMonitor.on('resume')` (`main.cjs:293`). */
+      if (!atual.sistemaAcordado) {
+        atual.sistemaAcordado = true;
+        acoes.push({tipo: 'ciclo', kind: 'resume'});
+      }
+      break;
+    case 'freeze':
+      atual.encerrando = true;
+      acoes.push({tipo: 'ciclo', kind: 'freeze'});
+      break;
+    case 'tique': {
+      /* `createStudyHeartbeat.active` (`main.cjs:301`): escondida/minimizada
+         ou dormindo, `beat` nem é chamado. Com a janela à vista e acordada,
+         `beat` recebe `visible = ociosidade < 120 s` (`main.cjs:301`). */
+      const ativa = atual.sistemaAcordado && atual.janelaVisivel && !atual.minimizada;
+      if (!ativa) break;
+      const ociosidade = evento.ociosidadeMs;
+      const visivel = typeof ociosidade === 'number' && Number.isFinite(ociosidade)
+        ? ociosidade < TETO_OCIOSIDADE_MS
+        : true;
+      acoes.push({tipo: 'atividade', visible: visivel});
+      break;
+    }
+    default:
+      break;
+  }
+  return {estado: atual, acoes};
+}
+
+/**
+ * Controlador com emissor e relógio injetados.
+ * @param {{emitir?: (acao: any, contexto: {agora: number, evento: any}) => any, agora?: () => number}} opcoes
+ */
+function criarCicloEstudo({emitir = () => {}, agora = () => Date.now()} = {}) {
+  let estado = estadoInicialCicloEstudo();
+  /** @type {Promise<void> | null} */
+  let promessaFreeze = null;
+
+  const despachar = (evento) => {
+    const decisao = decidirCicloEstudo(estado, evento);
+    estado = decisao.estado;
+    const saidas = [];
+    for (const acao of decisao.acoes) {
+      let saida;
+      try {
+        saida = emitir(acao, {agora: agora(), evento});
+      } catch {
+        saida = undefined;
+      }
+      saidas.push(saida);
+      if (acao.tipo === 'ciclo' && acao.kind === 'freeze') {
+        promessaFreeze = Promise.resolve(saida).catch(() => {});
+      }
+    }
+    return saidas;
+  };
+
+  return {
+    evento(eventoOuTipo, dados = {}) {
+      const evento = typeof eventoOuTipo === 'string'
+        ? {...dados, tipo: eventoOuTipo}
+        : {...(eventoOuTipo || {})};
+      return despachar(evento);
+    },
+    tique(ociosidadeMs) {
+      return despachar({tipo: 'tique', ociosidadeMs});
+    },
+    /* Chamado também pelo `casca-save-flush` (before-quit): idempotente e
+       devolve a promessa da gravação do freeze para o fechamento esperar
+       dentro do teto que já existe. */
+    encerrar() {
+      despachar({tipo: 'freeze'});
+      return promessaFreeze || Promise.resolve();
+    },
+    estado() {
+      return {...estado};
+    },
+  };
+}
+
 /* Estudo da casca (Etapa B.7): anotações do leitor (a tinta), Caderno de
    revisão + agenda, busca, estatísticas, rodada sem dicas e notas do curso —
    hosts reais sobre dados isolados, fiéis aos arquivos da 1.5.3
@@ -12104,7 +12269,11 @@ function criarMetodosEstudo(deps) {
     const at = agora();
     const dia = diaLocalDe(at);
     const ultimo = store.meta.beats[cid] || 0;
-    const delta = timer.running && ultimo
+    /* `visible=false` (ociosidade >= 120 s ou janela fora da vista no
+       batimento; fiel `recordActivity` `statistics.cjs:345-396`) não soma
+       tempo, mas move a régua como no batimento da fiel. */
+    const visivel = typeof payload.visible === 'boolean' ? payload.visible : true;
+    const delta = timer.running && ultimo && visivel
       ? Math.min(Math.max(0, Math.floor((at - ultimo) / 1000)), 300) : 0;
     if (timer.running) store.meta.beats[cid] = at;
     const bootado = !!store.meta.boot?.id && store.meta.boot.id !== BOOT_ESTUDO.id;
@@ -37451,10 +37620,14 @@ async function descarregarEFechar() {
   if (fechamentoEmCurso) return;
   fechamentoEmCurso = true;
   registrarReal('casca-save-flush', `ouvintes=${ouvintesSaveFlush.length}`);
+  /* Fiel `before-quit` (`desk/main.cjs:445-451`): o `freeze` entra antes do
+     fechamento; a gravação dele corre junto com o flush, dentro do mesmo
+     teto de 3 s que já existia. */
+  const ciclo = encerrarCicloEstudo();
   const flush = Promise.allSettled(
     ouvintesSaveFlush.map((fn) => Promise.resolve().then(() => fn())),
   );
-  await Promise.race([flush, new Promise((resolver) => setTimeout(resolver, 3000))]);
+  await Promise.race([Promise.allSettled([flush, ciclo]), new Promise((resolver) => setTimeout(resolver, 3000))]);
   try {
     await invoke('casca_fechar_janela');
   } catch (erro) {
@@ -42638,16 +42811,50 @@ if (typeof setInterval !== 'undefined') {
   varreduraTopo.unref?.();
 }
 
+/* Ciclo do cronômetro de estudo: a decisão (evento → ação) vive em
+   `estudo-ciclo.mjs`; aqui ficam só o emissor para o `estudoB7` e os
+   ouvintes. O fiel (`desk/main.cjs:184,195,290-301,445-451`) escuta
+   hide/minimize/show/restore da janela, suspend/resume do sistema e grava
+   freeze no before-quit; o Rust emite `casca-estudo-ciclo` para os eventos
+   que o WebView não avisa e o `visibilitychange` cobre o restante. */
+const emitirCicloEstudo = (/** @type {any} */ acao) => {
+  try {
+    const metodos = obterEstudoB7().metodos;
+    const chamada = acao.tipo === 'ciclo'
+      ? metodos.studyStatsEvent({kind: acao.kind})
+      : metodos.studyStatsEvent({kind: 'activity', visible: acao.visible});
+    return Promise.resolve(chamada).catch(() => {});
+  } catch {
+    return Promise.resolve();
+  }
+};
+const cicloEstudo = criarCicloEstudo({emitir: emitirCicloEstudo});
+const avisarCicloEstudo = (/** @type {string} */ tipo) => {
+  if (typeof tipo === 'string' && tipo) cicloEstudo.evento(tipo);
+};
+function encerrarCicloEstudo() {
+  return cicloEstudo.encerrar();
+}
+escutarEventoTauri('casca-estudo-ciclo', (/** @type {any} */ carga) => {
+  const tipo = typeof carga === 'string' ? carga : (typeof carga?.kind === 'string' ? carga.kind : '');
+  avisarCicloEstudo(tipo);
+});
+escutarEventoTauri('tauri://suspended', () => { avisarCicloEstudo('suspend'); });
+escutarEventoTauri('tauri://resumed', () => { avisarCicloEstudo('resume'); });
+
 /* Batimento do cronômetro de estudo: na 1.5.3 há um único batimento no
    processo main, ativo conforme a janela principal (`main.cjs:301`;
    `study-heartbeat.mts:32-46`), e a janela lateral filha não instala timer
    (`sidechat-window-host.cjs:139-142,191-211`; `sidechat-detach.mjs:193-198`).
-   Sem ele a sessão nunca ligava sozinha e as Estatísticas ficavam em
-   "Pausado" para sempre. */
+   A decisão de bater (visível/acordada/não minimizada) e o teto de ociosidade
+   de 120 s (`main.cjs:301`) ficam no módulo; aqui só consultamos a ociosidade
+   do sistema no Rust e disparamos o tique. */
 if (!ehLateralSoltado && typeof setInterval !== 'undefined') {
   const batimentoEstudo = setInterval(() => {
-    if (typeof document === 'undefined' || document.visibilityState !== 'visible' || document.hidden) return;
-    void obterEstudoB7().metodos.studyStatsEvent({kind: 'activity', visible: true}).catch(() => {});
+    if (typeof document === 'undefined') return;
+    void Promise.resolve().then(() => invoke('casca_estudo_ocioso')).catch(() => null).then((ociosidadeMs) => {
+      cicloEstudo.tique(typeof ociosidadeMs === 'number' && Number.isFinite(ociosidadeMs) ? ociosidadeMs : undefined);
+    });
   }, 15000);
   batimentoEstudo.unref?.();
   registrarReal('studyHeartbeat', 'batimento de estudo a cada 15 s com a janela visível');
@@ -42658,12 +42865,6 @@ if (!ehLateralSoltado && typeof setInterval !== 'undefined') {
    `recordLifecycle`, que grava `meta.frozen:false`). No renderer, a janela
    visível no boot e a visibilidade da página emitem o mesmo ciclo. */
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-  let cicloEstudo = '';
-  const avisarCicloEstudo = (/** @type {string} */ kind) => {
-    if (kind === cicloEstudo) return;
-    cicloEstudo = kind;
-    void obterEstudoB7().metodos.studyStatsEvent({kind}).catch(() => {});
-  };
   const acompanharCicloEstudo = () => {
     if (document.visibilityState === 'visible' && !document.hidden) avisarCicloEstudo('show');
     document.addEventListener('visibilitychange', () => {

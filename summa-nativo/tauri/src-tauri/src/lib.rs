@@ -548,6 +548,176 @@ fn saida_precisa_de_flush(casca_real: bool, flush_concluido: bool, teto_forcado:
 static SAIDA_FORCADA: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
+/// Ciclo de estudo da janela principal (fiel `desk/main.cjs:184,195`):
+/// minimizou vira `minimize` (o shim grava `hide`); restaurou vira `restore`
+/// (o shim grava `show`). O Tauri 2 não tem evento de minimizar/restaurar,
+/// então o estado sai de `is_minimized` a cada `Focused`/`Resized` da
+/// principal.
+static JANELA_MINIMIZADA: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Transição de minimizada -> evento do ciclo; pura para a matriz em teste.
+fn ciclo_minimizada(antes: bool, minimizada: bool) -> Option<&'static str> {
+    match (antes, minimizada) {
+        (false, true) => Some("minimize"),
+        (true, false) => Some("restore"),
+        _ => None,
+    }
+}
+
+/// Converte os segundos de ociosidade do SO em milissegundos; valor ausente,
+/// negativo ou não finito vira `None`. Pura para teste.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn ociosidade_ms_de_segundos(segundos: f64) -> Option<u64> {
+    if segundos.is_finite() && segundos >= 0.0 {
+        Some((segundos * 1000.0).round() as u64)
+    } else {
+        None
+    }
+}
+
+/// Emite o evento do ciclo de estudo para a janela principal; o shim o
+/// escuta no canal `casca-estudo-ciclo` e a decisão (evento -> ação) mora em
+/// `casca-real/estudo-ciclo.mjs`. Usado no que o WebView não avisa:
+/// minimizar/restaurar, esconder/mostrar do app no macOS, suspender/acordar
+/// e o freeze do fechamento.
+fn emitir_ciclo_estudo<R: tauri::Runtime, E: tauri::Emitter<R>>(emissor: &E, tipo: &str) {
+    let _ = emissor.emit_to(
+        "principal",
+        "casca-estudo-ciclo",
+        serde_json::json!({"kind": tipo}),
+    );
+}
+
+/// Ociosidade do sistema em ms para o teto de 120 s do batimento de estudo
+/// (`desk/main.cjs:301`). `None` onde o SO não tem leitura sem dependência
+/// nova (lacuna registrada no relatório).
+#[tauri::command]
+fn casca_estudo_ocioso() -> Option<u64> {
+    ociosidade_sistema_ms()
+}
+
+#[cfg(target_os = "macos")]
+#[link(name = "CoreGraphics", kind = "framework")]
+extern "C" {
+    fn CGEventSourceSecondsSinceLastEventType(state_id: i32, event_type: u32) -> f64;
+}
+
+#[cfg(target_os = "macos")]
+fn ociosidade_sistema_ms() -> Option<u64> {
+    /* kCGEventSourceStateCombinedSessionState = 0; kCGAnyInputEventType =
+       0xFFFFFFFF (`CGEventSource.h`): segundos desde o último evento de
+       entrada do usuário na sessão. Mesma leitura do
+       `powerMonitor.getSystemIdleTime()` do Electron (main.cjs:301). */
+    let segundos = unsafe { CGEventSourceSecondsSinceLastEventType(0, 0xFFFF_FFFF) };
+    ociosidade_ms_de_segundos(segundos)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn ociosidade_sistema_ms() -> Option<u64> {
+    None
+}
+
+/// Observa no macOS o que o Tauri/WebView não avisa: esconder/mostrar o app
+/// (`NSApplicationDidHide/UnhideNotification` -> `hide`/`show`, fiel
+/// `desk/main.cjs:184,195`), minimizar/restaurar a janela principal
+/// (`NSWindowDidMiniaturize/DeminiaturizeNotification` -> `minimize`/
+/// `restore`) e dormir/acordar o sistema (`NSWorkspaceWillSleep/
+/// DidWakeNotification` -> `suspend`/`resume`, fiel
+/// `desk/main.cjs:290-294`). Usa só crates já presentes no Cargo.toml
+/// (`objc2-app-kit`, `objc2-foundation`, `block2`).
+#[cfg(target_os = "macos")]
+fn instalar_ciclo_estudo_macos(app: tauri::AppHandle) {
+    use block2::RcBlock;
+    use objc2_app_kit::{
+        NSApplicationDidHideNotification, NSApplicationDidUnhideNotification,
+        NSWindowDidDeminiaturizeNotification, NSWindowDidMiniaturizeNotification, NSWorkspace,
+        NSWorkspaceDidWakeNotification, NSWorkspaceWillSleepNotification,
+    };
+    use objc2_foundation::{NSNotification, NSNotificationCenter, NSNotificationName};
+    use std::ptr::NonNull;
+    use tauri::Manager;
+
+    let registrar = |centro: &NSNotificationCenter, nome: &'static NSNotificationName, tipo: &'static str| {
+        let app_evento = app.clone();
+        let bloco = RcBlock::new(move |_notificacao: NonNull<NSNotification>| {
+            emitir_ciclo_estudo(&app_evento, tipo);
+        });
+        let observador = unsafe {
+            centro.addObserverForName_object_queue_usingBlock(Some(nome), None, None, &bloco)
+        };
+        /* O centro mantém o observador vivo enquanto o app roda; descartar o
+           token o removeria. São poucos observadores por processo. */
+        std::mem::forget(observador);
+    };
+
+    let centro_app = NSNotificationCenter::defaultCenter();
+    registrar(
+        &centro_app,
+        unsafe { NSApplicationDidHideNotification },
+        "hide",
+    );
+    registrar(
+        &centro_app,
+        unsafe { NSApplicationDidUnhideNotification },
+        "show",
+    );
+    /* Minimizar/restaurar pela notificação da própria NSWindow principal:
+       pega também o gesto em janela sem foco, que não gera `Focused` no
+       Tauri. O evento de foco/tamanho em `on_window_event` segue valendo
+       para as outras plataformas; o decidor no shim deduplica os dois. */
+    if let Some(ponteiro) = app
+        .get_webview_window("principal")
+        .and_then(|janela| janela.ns_window().ok())
+        .map(|ponteiro| ponteiro as usize)
+    {
+        let registrar_janela = |nome: &'static NSNotificationName, tipo: &'static str| {
+            let app_evento = app.clone();
+            let bloco = RcBlock::new(move |notificacao: NonNull<NSNotification>| {
+                let notificacao = unsafe { notificacao.as_ref() };
+                let do_principal = notificacao
+                    .object()
+                    .map(|objeto| (&*objeto as *const objc2::runtime::AnyObject as usize) == ponteiro)
+                    .unwrap_or(false);
+                if do_principal {
+                    emitir_ciclo_estudo(&app_evento, tipo);
+                }
+            });
+            let observador = unsafe {
+                centro_app.addObserverForName_object_queue_usingBlock(
+                    Some(nome),
+                    None,
+                    None,
+                    &bloco,
+                )
+            };
+            std::mem::forget(observador);
+        };
+        registrar_janela(
+            unsafe { NSWindowDidMiniaturizeNotification },
+            "minimize",
+        );
+        registrar_janela(
+            unsafe { NSWindowDidDeminiaturizeNotification },
+            "restore",
+        );
+    }
+    let centro_workspace = unsafe { NSWorkspace::sharedWorkspace().notificationCenter() };
+    registrar(
+        &centro_workspace,
+        unsafe { NSWorkspaceWillSleepNotification },
+        "suspend",
+    );
+    registrar(
+        &centro_workspace,
+        unsafe { NSWorkspaceDidWakeNotification },
+        "resume",
+    );
+}
+
+#[cfg(not(target_os = "macos"))]
+fn instalar_ciclo_estudo_macos(_app: tauri::AppHandle) {}
+
 /// Resposta ao `casca-save-flush`: os saves da UI terminaram, pode fechar.
 /// Na saída pelo menu (P2-10) sai o app; no fechar da janela, só ela.
 #[tauri::command]
@@ -1764,6 +1934,21 @@ pub fn run() {
             {
                 return;
             }
+            /* Fiel `desk/main.cjs:184,195`: minimizar/restaurar a principal
+               emite o ciclo de estudo; `Focused`/`Resized` são os avisos que
+               o Tauri dá para ler `is_minimized` e a transição pura
+               (`ciclo_minimizada`) evita evento repetido. */
+            if janela.label() == "principal"
+                && matches!(evento, WindowEvent::Focused(_) | WindowEvent::Resized(_))
+            {
+                if let Ok(minimizada) = janela.is_minimized() {
+                    let antes =
+                        JANELA_MINIMIZADA.swap(minimizada, std::sync::atomic::Ordering::SeqCst);
+                    if let Some(tipo) = ciclo_minimizada(antes, minimizada) {
+                        emitir_ciclo_estudo(janela, tipo);
+                    }
+                }
+            }
             match evento {
                 WindowEvent::DragDrop(tauri::DragDropEvent::Drop {paths, position}) => {
                     diag!(
@@ -1808,6 +1993,9 @@ pub fn run() {
                 {
                     api.prevent_close();
                     diag!("[casca-janela] fechamento pedido; aguardando flush da UI");
+                    /* Fiel `before-quit` (`desk/main.cjs:445-451`): o freeze
+                       do ciclo de estudo entra antes do flush/fechar. */
+                    emitir_ciclo_estudo(janela, "freeze");
                     let _ = janela.emit("casca-save-flush", ());
                 }
                 // B.11 D27/D28: com a janela morta, o arquivo da ponte
@@ -1845,6 +2033,10 @@ pub fn run() {
             // sincroniza mapa/rótulos no boot).
             if casca_real_ligada() {
                 notificacao::instalar_foco(app.handle());
+                /* Ciclo de estudo: no macOS observa esconder/mostrar o app e
+                   dormir/acordar o sistema (fiel `desk/main.cjs:184,195,
+                   290-294`). */
+                instalar_ciclo_estudo_macos(app.handle().clone());
                 // B.11 (B9#3): no Windows/Linux a moldura do SO sai e a
                 // barra própria (overlay do renderer) assume; no macOS
                 // a decisão devolve "system" e nada muda.
@@ -1955,6 +2147,7 @@ pub fn run() {
             estudo::casca_estudo_ler,
             estudo::casca_estudo_gravar,
             estudo::casca_estudo_quarentenar,
+            casca_estudo_ocioso,
             legado::casca_legado_listar,
             legado::casca_legado_ler,
             legado::casca_legado_ler_base64,
@@ -2092,6 +2285,9 @@ pub fn run() {
                     SAINDO_PELO_MENU.store(true, std::sync::atomic::Ordering::SeqCst);
                     diag!("[casca-janela] saída pelo menu pedida; aguardando flush da UI");
                     if let Some(janela) = app_handle.get_webview_window("principal") {
+                        /* Fiel `before-quit` (`desk/main.cjs:445-451`): freeze
+                           antes do flush que adia a saída. */
+                        emitir_ciclo_estudo(&janela, "freeze");
                         let _ = janela.emit("casca-save-flush", ());
                     }
                     let handle = app_handle.clone();
@@ -2549,5 +2745,31 @@ mod test_motivo_atualizador {
             mensagem_motivo_atualizacao("update.failureSignature"),
             "\u{E000}update.failureSignature"
         );
+    }
+}
+
+#[cfg(test)]
+mod test_ciclo_estudo {
+    use super::{ciclo_minimizada, ociosidade_ms_de_segundos};
+
+    #[test]
+    fn minimizar_e_restaurar_viram_minimize_e_restore_como_na_fiel() {
+        /* Fiel `desk/main.cjs:184,195`: minimize/hide -> lifecycle('hide');
+           restore/show -> lifecycle('show'); sem transição, nada é emitido. */
+        assert_eq!(ciclo_minimizada(false, false), None);
+        assert_eq!(ciclo_minimizada(false, true), Some("minimize"));
+        assert_eq!(ciclo_minimizada(true, true), None);
+        assert_eq!(ciclo_minimizada(true, false), Some("restore"));
+    }
+
+    #[test]
+    fn ociosidade_converte_segundos_finitos_em_ms() {
+        assert_eq!(ociosidade_ms_de_segundos(0.0), Some(0));
+        assert_eq!(ociosidade_ms_de_segundos(1.5), Some(1500));
+        assert_eq!(ociosidade_ms_de_segundos(119.999), Some(119999));
+        assert_eq!(ociosidade_ms_de_segundos(120.0), Some(120000));
+        assert_eq!(ociosidade_ms_de_segundos(-1.0), None);
+        assert_eq!(ociosidade_ms_de_segundos(f64::NAN), None);
+        assert_eq!(ociosidade_ms_de_segundos(f64::INFINITY), None);
     }
 }
