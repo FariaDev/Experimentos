@@ -149,7 +149,14 @@ test('dado salvo pelo usuário continua sendo lido nos quatro casos', async (t) 
     const lista = await reaberto.metodos.activityList();
     assert.equal(lista.items.length, 1);
     assert.equal(lista.items[0].id, publicado.id);
-    const lida = await reaberto.metodos.activityRead({id: publicado.id, version: publicado.version, scopeRef: escopo.scopeRef});
+    /* `scopeRef` é do host que o gerou (`desk/activity-host.cjs:36,40-48`):
+       o host reaberto estabelece o próprio escopo novo ao listar; o scopeRef
+       antigo de outro host não vale nele. */
+    const escopoReaberto = await reaberto.metodos.activityScope();
+    assert.notEqual(escopoReaberto.scopeRef, escopo.scopeRef);
+    const lida = await reaberto.metodos.activityRead({
+      id: publicado.id, version: publicado.version, scopeRef: escopoReaberto.scopeRef,
+    });
     assert.equal(lida.spec.title, 'Resumo do aluno');
     assert.equal(mundo.documentos.get(`${publicado.id}-v1`).includes('conteúdo do aluno'), true);
     assert.equal(mundo.estudo.has('activities.json'), false, 'a loja da atividade fica em diretório, não em activities.json');

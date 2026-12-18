@@ -747,6 +747,7 @@ export async function publicarInstrucoesTutor({tutorHttp, serverId, texto, regis
  *   sessoes?: ReturnType<typeof criarLojaDeSessoes>,
  *   registrarInvalidadorConnect?: (fn: () => void) => void,
  *   limparEscopoLegado?: () => void,
+ *   aoPararPonte?: () => void,
  *   lerEstado?: () => Record<string, any>, aplicarEstado?: (patch: Record<string, any>) => void,
  *   gravarEstado?: (origem?: string) => Promise<any>, agora?: () => number}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
@@ -773,7 +774,11 @@ export function criarMetodosTutor(deps) {
   /* Zera a vaga global e avança a geração (fiel `stopBridge`/`parkBridge`,
      `tutor-bridge-host.cjs:106,137`); só é chamada depois das guardas e
      validações de cada navegação, antes da primeira mudança de estado. */
-  const invalidarConnect = () => { connectSeq += 1; connectEmVoo = null; };
+  const invalidarConnect = () => {
+    connectSeq += 1;
+    connectEmVoo = null;
+    if (typeof deps.aoPararPonte === 'function') deps.aoPararPonte();
+  };
   const limparEscopoLegado = () => {
     if (typeof deps.limparEscopoLegado === 'function') deps.limparEscopoLegado();
   };
