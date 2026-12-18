@@ -580,6 +580,46 @@ anote qualquer desvio com foto curta.
     que existe e passa o caminho ao `tauri build`, que aceita
     caminho nesse env — provado na A.4). Nunca commitar a chave
     privada.
+18. **Notificações (macOS e Windows instalado) — passo final do Lucas**
+    (Duet 18/12; não automatizar mais): com o bundle instalado
+    (`dev.fariaexperiments.summa-nativo-tauri`) e permissão em Ajustes →
+    Notificações, deixe a janela em segundo plano e dispare a notificação
+    de fim de turno do tutor. Esperado (1.5.3): banner aparece em claro e
+    escuro; clicar foca a janela; com a janela em foco nada aparece. No
+    Windows, instale o NSIS/MSI gerado e confira o atalho/AUMID
+    `br.com.fariadev.mesa-de-estudos` e a notificação pelo app instalado
+    (banner + clique-para-focar). Provas macOS e Win/Linux em
+    `../tauri/RESULTADO-NOTIFY-MACOS-BUNDLE.md` e
+    `RESULTADO-B11-NOTIFY-WIN-LINUX.md`.
+19. **Leitores de tela — VoiceOver (macOS), NVDA (Windows NSIS), Orca
+    (Linux) — passo final do Lucas** (Duet 18/12; não automatizar mais):
+    abra a janela principal, um modal (Configurações) e a lateral solta;
+    percorra com VoiceOver (⌘F5), NVDA no NSIS ou Orca 42 no Linux
+    instalado. Esperado (1.5.3): barra própria, modal e lateral
+    anunciados no idioma da UI; foco inicial no compositor da lateral
+    (4/4 na fiel); pop-ups recolhidos anunciados; foco restaurado ao
+    fechar; no Windows sem “Tauri App” no título da lateral. Diferenças
+    já registradas e pendências de reteste em
+    `../tauri/RESULTADO-LEITORES-DE-TELA.md` e na nota do item no
+    `PARIDADE.md`.
+20. **Atualizador em produção — passo final do Lucas** (Duet 18/12; não
+    automatizar mais): use o comando único do passo 17 com endpoint
+    HTTPS real, chave pública (`.pub`) e chave privada de produção fora
+    do repo; suba manifesto + `.app.tar.gz` + `.sig` ao HOST. Esperado
+    (1.5.3): o app instalado encontra a atualização, mostra
+    progresso/resultado no Sobre, baixa, instala e relança na versão
+    nova; o build normal sem feature/overlay segue sem endpoint nem
+    chave. Evidências de teste em `../tauri/RESULTADO-ATUALIZADOR*.md` e
+    `RESULTADO-B10-FINAL.md`.
+21. **Sobre — `components` (linhas de versão) e par visual — passo final
+    do Lucas** (Duet 18/12; não automatizar mais): abra o diálogo Sobre
+    no bundle instalado e confira as linhas de versão dos componentes
+    (OpenCode, Xournal++ sob clique/cache 24 h, etc.), o diálogo nos dois
+    temas e o estado do atualizador de produção. Esperado (1.5.3): mesmas
+    linhas/formatação do `components.cjs`, última do Xournal++ só sob
+    clique/cache 24 h, diálogo com o mesmo layout nos dois temas,
+    integrado ao atualizador em produção. Evidências em
+    `../tauri/RESULTADO-SOBRE-COMPONENTES.md`.
 
 ## 9. Restrições (valem para qualquer agente/máquina)
 
