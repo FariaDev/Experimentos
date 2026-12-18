@@ -474,9 +474,13 @@ function criarMetodosCartaoAtividades(deps) {
   const ouvinteCartao = new Set();
   let larguraColuna = 0;
   /* Escopo de atividade do host (`desk/activity-host.cjs:36-53`): `scopeRef`
-     novo a cada escopo estabelecido e limpo por `invalidate()`. */
+     novo a cada escopo estabelecido e limpo por `invalidate()`; o overlay de
+     estado (`desk/activity-store.cjs:314-317,538-539,557-564`) espelha o
+     último `stateSave` em memória com teto de 512 chaves. */
   let escopoEstabelecido = null;
   let scopeRefEstabelecido = '';
+  const estadoOverlay = new Map();
+  const MAX_OVERLAY_ESTADO = 512;
 
   async function lerStoreCartao(nome, padrao) {
     const texto = await deps.invoke('casca_estudo_ler', {nome});
@@ -709,9 +713,12 @@ function criarMetodosCartaoAtividades(deps) {
     return normalizada;
   }
   async function itemComIndiceAtividade(conversationId, id, version) {
-    const normalizada = validarIdVersaoAtividade(id, version);
+    /* `store.read`/`stateGet`/`stateSave` fiéis (`desk/activity-store.cjs:437-440,
+       533-537,550-553`): localizam e carregam o índice antes de `requireItem`
+       validar id/versão; índice corrompido vence id/versão inválidos. */
     const {pasta, identidade} = await localizarPastaAtividade(conversationId);
     const data = await carregarIndiceAtividade(pasta, conversationId, identidade);
+    const normalizada = validarIdVersaoAtividade(id, version);
     const item = data.items.find((entry) => entry && entry.id === id && Number(entry.version) === normalizada) || null;
     if (!item) throw erroLojaAtividade('MISSING', textoAtividade('missing'));
     return {pasta, identidade, data, item: {...item}};
@@ -1137,6 +1144,10 @@ function criarMetodosCartaoAtividades(deps) {
       if (typeof consulta.hash !== 'string' || consulta.hash !== item.hash) {
         throw erroLojaAtividade('STALE', textoAtividade('stale'));
       }
+      /* Overlay de leitura-depois-escrita (`desk/activity-store.cjs:314-317,
+         538-539`): o último save em voo/recém-gravado vale sobre o disco. */
+      const sobreposto = estadoOverlay.get(`${pasta}|${chaveEstadoAtividade(item)}`);
+      if (sobreposto) return {item: {...item}, state: sobreposto.state, updatedAt: sobreposto.updatedAt};
       const estado = estadoDeItemArquivo(await carregarStateAtividade(pasta), item);
       /* `store.stateGet` fiel devolve `{item, state, updatedAt}`
          (`desk/activity-store.cjs:533-542`; `desk/activity-host.cjs:175`); o
@@ -1176,7 +1187,16 @@ function criarMetodosCartaoAtividades(deps) {
         const arquivo = await carregarStateAtividade(pasta);
         const carimbo = agora();
         arquivo.items[chaveEstadoAtividade(item)] = {state: limpo, updatedAt: carimbo};
-        await gravarStateAtividade(pasta, arquivo);
+        const chaveOverlay = `${pasta}|${chaveEstadoAtividade(item)}`;
+        estadoOverlay.set(chaveOverlay, {state: limpo, updatedAt: carimbo});
+        while (estadoOverlay.size > MAX_OVERLAY_ESTADO) estadoOverlay.delete(estadoOverlay.keys().next().value);
+        try {
+          await gravarStateAtividade(pasta, arquivo);
+        } catch (erro) {
+          /* Falha de escrita tira a entrada do overlay (`activity-store.cjs:562-564`). */
+          estadoOverlay.delete(chaveOverlay);
+          throw erro;
+        }
         /* `store.stateSave` fiel devolve `{saved: true, updatedAt: stamp}`
            (`desk/activity-store.cjs:546-568,566`); o host repassa
            (`desk/activity-host.cjs:176-181`) e o renderer só espera resolver ou
@@ -1470,6 +1490,8 @@ function criarMetodosCartaoAtividades(deps) {
   async function estadoDeItem(item) {
     const conversationId = typeof item?.conversationId === 'string' ? item.conversationId : '';
     const {pasta} = await localizarPastaAtividade(conversationId);
+    const sobreposto = estadoOverlay.get(`${pasta}|${chaveEstadoAtividade(item)}`);
+    if (sobreposto) return {state: sobreposto.state, updatedAt: sobreposto.updatedAt};
     return estadoDeItemArquivo(await carregarStateAtividade(pasta), item);
   }
 
@@ -1479,10 +1501,19 @@ function criarMetodosCartaoAtividades(deps) {
     const {pasta, item: atual} = await itemComIndiceAtividade(conversationId, item.id, item.version);
     if (atual.hash !== item.hash) throw erroLojaAtividade('STALE', textoAtividade('stale'));
     const arquivo = await carregarStateAtividade(pasta);
+    const carimbo = Number.isFinite(updatedAt) ? updatedAt : agora();
     arquivo.items[chaveEstadoAtividade(atual)] = {
-      state: limpo, updatedAt: Number.isFinite(updatedAt) ? updatedAt : agora(),
+      state: limpo, updatedAt: carimbo,
     };
-    await gravarStateAtividade(pasta, arquivo);
+    const chaveOverlay = `${pasta}|${chaveEstadoAtividade(atual)}`;
+    estadoOverlay.set(chaveOverlay, {state: limpo, updatedAt: carimbo});
+    while (estadoOverlay.size > MAX_OVERLAY_ESTADO) estadoOverlay.delete(estadoOverlay.keys().next().value);
+    try {
+      await gravarStateAtividade(pasta, arquivo);
+    } catch (erro) {
+      estadoOverlay.delete(chaveOverlay);
+      throw erro;
+    }
     return {ok: true};
   }
 
