@@ -28,6 +28,11 @@ function montarLoja() {
       arquivos.set(String(args.nome), String(args.texto));
       return null;
     }
+    if (comando === 'casca_conversa_ler') return arquivos.get(`conversations/${args.nome}`) ?? null;
+    if (comando === 'casca_conversa_gravar') {
+      arquivos.set(`conversations/${args.nome}`, String(args.texto));
+      return `/tmp/casca/conversations/${args.nome}`;
+    }
     if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca/runtime/opencode-workspaces/${args.id}`;
     return null;
   };
@@ -115,10 +120,7 @@ function montarSuperficies(recusaRodada) {
     metaTutor: () => ({}),
     tradutorTutor: {ocupado: () => false, aguardarAceite: () => {}, recusar: () => {}, abrirTurno: () => {}},
     emitirParaRenderer: () => {},
-    invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
-      if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca/runtime/opencode-workspaces/${args.id}`;
-      return null;
-    },
+    invoke,
     tutorBinario: () => '',
     dirCasca: () => '/tmp/casca',
     sessaoAtualTutor: async () => ({id: 'ses_local_1', path: 'tutor/ses_local_1'}),

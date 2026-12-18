@@ -32,12 +32,16 @@ mod restauracao;
 mod cofre;
 mod conferir;
 mod config;
+mod anexos_conversa;
+mod conversas;
 mod estudo;
+mod lateral;
 mod legado;
 mod desklog;
 mod dialogo_pagina;
 mod geometria;
 mod ggb;
+mod ggb_cache;
 mod ggb_consentimento;
 mod ggb_pack;
 mod impressao;
@@ -1869,6 +1873,9 @@ pub fn run() {
             casca_rotulos_save,
             ggb::casca_ggb_guardados_ler,
             ggb::casca_ggb_guardados_gravar,
+            ggb_cache::casca_ggb_cache_ler,
+            ggb_cache::casca_ggb_cache_gravar,
+            ggb_cache::casca_ggb_cache_apagar,
             ggb_pack::casca_ggb_pack_instalar,
             tutor::casca_tutor_subir,
             tutor::casca_tutor_parar,
@@ -1928,6 +1935,16 @@ pub fn run() {
             legado::casca_legado_listar,
             legado::casca_legado_ler,
             legado::casca_legado_ler_base64,
+            conversas::casca_conversa_ler,
+            conversas::casca_conversa_gravar,
+            conversas::casca_conversa_turno_remover,
+            anexos_conversa::casca_conversa_anexo_gravar,
+            anexos_conversa::casca_conversa_remover,
+            lateral::casca_lateral_listar,
+            lateral::casca_lateral_ler,
+            lateral::casca_lateral_gravar,
+            lateral::casca_lateral_antiga_ler,
+            lateral::casca_lateral_antiga_remover,
             estudo::casca_curso_pdfs_listar,
             livre::casca_free_material_gravar,
             livre::casca_free_material_apagar,

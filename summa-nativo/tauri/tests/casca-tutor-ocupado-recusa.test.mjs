@@ -11,12 +11,16 @@
    - `capabilities` segue `opencodeCaps()` sem controlsSnapshot e
      `opencodeControlCaps` com catálogo/níveis do snapshot
      (`tutor-engine-host.cjs:209`, `service.cjs:25-34`,
-     `opencode-controls.cjs:155-159`). */
+     `opencode-controls.cjs:155-159`);
+   - restaurar backup com turno aberto é recusado antes de confirmar ou
+     aplicar, como o `idle` do `registerBackupHost` (`main.cjs`,
+     `study-backup-host.cjs:14`). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {parseMessage} from '../casca-real/src/i18n.mjs';
+import {mensagemBackup} from '../casca-real/backup-textos.mjs';
 
 const MODELOS = [
   {id: 'deepseek-v4.1-flash-free', providerID: 'opencode', name: 'DeepSeek', capabilities: {input: ['text']}, variants: [{id: 'low'}, {id: 'high'}], cost: [{input: 0, output: 0}], limit: {context: 200000}},
@@ -27,7 +31,7 @@ globalThis.window = globalThis;
 globalThis.__summaB7 = {ajudantes, nucleos};
 globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
 
-/** @type {{estudo: Map<string, string>, eventos: Map<string, (carga: any) => void>, http: any[], logs: string[], promptar: (args: any) => any, compactar: (args: any) => any, modelar: (args: any) => any}} */
+/** @type {{estudo: Map<string, string>, eventos: Map<string, (carga: any) => void>, http: any[], logs: string[], copia: string[], promptar: (args: any) => any, compactar: (args: any) => any, modelar: (args: any) => any}} */
 let cena;
 
 function aceitarPrompt(/** @type {any} */ args) {
@@ -45,13 +49,23 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_tutor_subir') return 'http://127.0.0.1:54321';
     if (comando === 'casca_tutor_sse_abrir') return null;
     if (comando === 'casca_tutor_parar') return null;
-    if (comando === 'casca_gravar_estado') return null;
+    if (comando === 'casca_gravar_estado') { cena.estadoTexto = String(args?.estadoJson ?? '{}'); return null; }
+    if (comando === 'casca_conversa_ler') return cena.conversas.get(String(args.nome || '')) ?? null;
+    if (comando === 'casca_conversa_gravar') {
+      cena.conversas.set(String(args.nome || ''), String(args.texto || ''));
+      return `/tmp/casca-teste-ocupado-recusa/conversations/${String(args.nome || '')}`;
+    }
+    if (comando === 'casca_conversa_turno_remover') { cena.conversas.delete(`${String(args.nome || '')}.turn`); return true; }
     if (comando === 'casca_mesa_registro') return {cwd: '/mesa', command: ['mesa'], environment: {}};
     if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-tutor-pasta/${args.id}`;
     if (comando === 'casca_estudo_ler') return cena.estudo.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { cena.estudo.set(args.nome, args.texto); return null; }
     if (comando === 'registrar_log') { cena.logs.push(String(args?.mensagem ?? '')); return null; }
     if (comando === 'casca_zen_ao_vivo') return [];
+    if (comando === 'casca_copia_config_ler') return {destination: '/tmp/casca-teste-copia'};
+    if (comando === 'casca_copia_preparar') { cena.copia.push(comando); return {planId: args.planId, materials: []}; }
+    if (comando === 'casca_confirmar') { cena.copia.push(comando); return true; }
+    if (comando === 'casca_copia_aplicar') { cena.copia.push(comando); return {applied: true}; }
     if (comando === 'casca_tutor_http') {
       const {metodo, rota} = args;
       cena.http.push(args);
@@ -74,7 +88,7 @@ globalThis.__TAURI_INTERNALS__ = {
 /** @param {string} sufixo */
 async function carregarApp(sufixo) {
   cena = {
-    estudo: new Map(), eventos: new Map(), http: [], logs: [],
+    estudo: new Map(), conversas: new Map(), estadoTexto: null, eventos: new Map(), http: [], logs: [], copia: [],
     promptar: aceitarPrompt, compactar: () => ACEITA_COMPACTACAO, modelar: () => ({status: 204, payload: null}),
   };
   globalThis.__TAURI__ = {event: {listen: async (/** @type {string} */ canal, /** @type {(carga: any) => void} */ fn) => { cena.eventos.set(canal, fn); }}};
@@ -236,4 +250,24 @@ test('capabilities segue opencodeCaps sem catálogo e opencodeControlCaps com mo
   assert.equal(semEsforco.capabilities.modelSelection, true);
   assert.equal(semEsforco.capabilities.effort, false, 'modelo sem variantes desliga effort como o snapshot fiel');
   assert.deepEqual((await desk.health()).capabilities, semEsforco.capabilities, 'health lê o mesmo controlsSnapshot');
+});
+
+test('restaurar backup com turno do tutor aberto é recusado sem confirmar nem aplicar; o fim do turno libera', async () => {
+  const {desk} = await carregarApp('restaurar');
+  await desk.connect('id-restaurar');
+  const previa = await desk.backupRestorePreview('snap-sintetico');
+  assert.deepEqual(await desk.prompt({text: 'Abre o turno.', attemptId: 't-restaurar'}), {streaming: true});
+
+  /* O idioma segue a máquina que roda o teste: vale o texto do catálogo nos dois. */
+  const textosFieis = ['pt-BR', 'en'].map((idioma) => mensagemBackup(idioma, 'err.idle.operation'));
+  const recusaFiel = (/** @type {any} */ erro) => textosFieis.includes(erro?.message);
+  await assert.rejects(() => desk.backupRestorePreview('snap-sintetico'), recusaFiel, 'turno aberto recusa a prévia');
+  await assert.rejects(() => desk.backupRestoreApply(previa.planId), recusaFiel, 'turno aberto recusa a aplicação');
+  assert.deepEqual(cena.copia, ['casca_copia_preparar'], 'a recusa vem antes de confirmar e de tocar no disco');
+
+  emitirSse('session.execution.succeeded', {sessionID: 'ses_recusa'});
+  assert.equal((await desk.backupRestoreApply(previa.planId)).applied, true, 'o mesmo plano vale depois do turno');
+  assert.deepEqual(cena.copia, ['casca_copia_preparar', 'casca_confirmar', 'casca_copia_aplicar']);
+  assert.deepEqual(await desk.prompt({text: 'Depois do restauro.', attemptId: 't-pos'}), {streaming: true},
+    'o restauro não deixa turno preso');
 });

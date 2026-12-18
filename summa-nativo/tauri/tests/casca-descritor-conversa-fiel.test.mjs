@@ -14,9 +14,12 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
+import {lerLojaLateralDoMapa, tratarComandoLateral} from './ajuda-loja-lateral.mjs';
+import {criarEstadoLojaFiel, lojaTutorDaFila} from './ajuda-estado-loja.mjs';
 
 const dirBase = fs.mkdtempSync(path.join(os.tmpdir(), 'casca-descritor-fiel-'));
 const RAIZ_WORKSPACES = path.join(dirBase, 'runtime', 'opencode-workspaces');
+const CONVERSAS = path.join(dirBase, 'conversations');
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const U_LEGADO = '33333333-3333-4333-8333-333333333333';
 const SES_LEGADO = 'ses_legado_opencode1';
@@ -133,6 +136,17 @@ async function invokeFake(comando, args = {}) {
   if (comando === 'casca_tutor_http') return tutorHttpFake(String(args.metodo || ''), String(args.rota || ''), args.corpo ?? null);
   if (comando === 'casca_estudo_ler') return estudo.get(args.nome) ?? null;
   if (comando === 'casca_estudo_gravar') { estudo.set(args.nome, args.texto); return undefined; }
+  if (comando === 'casca_conversa_ler') {
+    const arquivo = path.join(CONVERSAS, String(args.nome || ''));
+    return fs.existsSync(arquivo) ? fs.readFileSync(arquivo, 'utf8') : null;
+  }
+  if (comando === 'casca_conversa_gravar') {
+    fs.mkdirSync(CONVERSAS, {recursive: true});
+    const arquivo = path.join(CONVERSAS, String(args.nome || ''));
+    fs.writeFileSync(arquivo, String(args.texto));
+    return arquivo;
+  }
+  if (comando.startsWith('casca_lateral_')) return tratarComandoLateral(comando, args, {mapa: estudo});
   if (comando === 'casca_legado_listar') {
     return [...legadoVirtual.keys()].filter((rel) => rel.startsWith(`${args.pasta}/`)).sort();
   }
@@ -153,7 +167,8 @@ globalThis.__TAURI__ = {event: {listen: async (/** @type {string} */ canal, /** 
   eventosTutor.set(canal, fn);
   return () => { eventosTutor.delete(canal); };
 }}};
-globalThis.__TAURI_INTERNALS__ = {invoke: invokeFake};
+const __estadoLoja = criarEstadoLojaFiel();
+globalThis.__TAURI_INTERNALS__ = {invoke: __estadoLoja.embrulhar(invokeFake)};
 
 await import('../casca-real/shim-boot.mjs');
 const desk = globalThis.window.desk;
@@ -164,8 +179,10 @@ function emitirSseTutorSettled() {
 
 test.after(() => fs.rmSync(dirBase, {recursive: true, force: true}));
 
-const lojaTutor = () => JSON.parse(estudo.get('tutor-sessoes.json') || '{}');
-const lojaLateral = () => JSON.parse(estudo.get('sidechats.json') || '{}');
+const lerDescritor = (/** @type {string} */ id) => JSON.parse(fs.readFileSync(path.join(CONVERSAS, `opencode-${id}.json`), 'utf8'));
+const lojaTutor = () => lojaTutorDaFila(__estadoLoja, lerDescritor);
+const caminhoDoDescritor = (/** @type {string} */ id) => path.join(CONVERSAS, `opencode-${id}.json`);
+const lojaLateral = () => lerLojaLateralDoMapa(estudo);
 
 test('conversa nova: id UUID do descritor, nativeSessionId ses_ à parte, pasta = UUID', async () => {
   const carga = await desk.connect('identidade-descritor');
@@ -176,7 +193,8 @@ test('conversa nova: id UUID do descritor, nativeSessionId ses_ à parte, pasta 
   assert.equal(registro.id === registro.nativeSessionId, false);
   assert.equal(Object.hasOwn(registro, 'registroId'), false, 'registroId foi apagado');
   assert.equal(loja.current, registro.id);
-  assert.equal(carga.session, `tutor/${registro.id}`);
+  assert.equal(carga.session, registro.path);
+  assert.equal(registro.path, caminhoDoDescritor(registro.id));
   const pasta = path.join(RAIZ_WORKSPACES, registro.id);
   assert.ok(fs.existsSync(pasta), `pasta da conversa em opencode-workspaces/<UUID>: ${pasta}`);
   const criacao = chamadasTutor.find((c) => c.metodo === 'POST' && c.rota === '/api/session');
@@ -189,83 +207,82 @@ test('conversa nova: id UUID do descritor, nativeSessionId ses_ à parte, pasta 
   emitirSseTutorSettled();
 });
 
-test('entrada antiga do porte (sem descritor) migra ao ser lida, idempotente, e continua abrindo', async () => {
-  estudo.set('tutor-sessoes.json', JSON.stringify({
+test('tutor-sessoes.json antigo fica parado e é ignorado; lateral antigo migra por conta própria', async () => {
+  const antigo = JSON.stringify({
     counter: 1, current: 'ses_antigo_1',
     sessions: [{id: 'ses_antigo_1', path: 'tutor/ses_antigo_1', label: 'Conversa 1',
       preview: 'Porte antigo', started: T(10), engine: 'opencode', origin: 'mesa', model: ''}],
     selecao: null, resumos: {},
-  }));
+  });
+  estudo.set('tutor-sessoes.json', antigo);
+  const carga = await desk.connect('identidade-migracao');
+  assert.equal(path.dirname(String(carga.session)), CONVERSAS,
+    'a conversa principal usa a loja fiel (estado + descritor), não a loja antiga');
+  assert.match(path.basename(String(carga.session)), /^opencode-[0-9a-f-]{36}\.json$/,
+    'a conversa principal usa a loja fiel (estado + descritor), não a loja antiga');
+  assert.equal(Object.hasOwn(lojaTutor(), 'sessions'), true);
+  assert.equal(lojaTutor().sessions.some((/** @type {any} */ s) => s.path === 'tutor/ses_antigo_1'), false,
+    'a entrada antiga de tutor-sessoes.json não é lida para a conversa principal');
+  assert.equal(estudo.get('tutor-sessoes.json'), antigo, 'tutor-sessoes.json fica parado, sem escrita nova');
+
+  /* Lateral antigo do porte (`estudo/sidechats.json`) migra para `sidechats/`
+     e continua abrindo, agora escopado ao caminho do descritor da fiel. */
   estudo.set('sidechats.json', JSON.stringify({
-    mapping: {'tutor/ses_antigo_1': SC_SIDE},
+    mapping: {[carga.session]: SC_SIDE},
     descriptors: {[SC_SIDE]: {
       schemaVersion: 1, id: SC_SIDE, engine: 'opencode', courseId: 'curso-b1',
-      mainSession: 'tutor/ses_antigo_1', createdAt: T(3), updatedAt: T(3), draft: '', delivery: null,
+      mainSession: carga.session, createdAt: T(3), updatedAt: T(3), draft: '', delivery: null,
       messages: [{role: 'user', content: [{type: 'text', text: 'fala antiga do lateral'}]}],
-      context: {mainSession: 'tutor/ses_antigo_1', refs: [], study: {title: '', xopp: ''}, at: T(3), digest: 'd', key: 'k'},
+      context: {mainSession: carga.session, refs: [], study: {title: '', xopp: ''}, at: T(3), digest: 'd', key: 'k'},
       contextDeliveredKey: '', serverId: 'ses_side_antigo', model: null,
     }, [SC_ANTIGO]: {
       schemaVersion: 1, id: SC_ANTIGO, nativeId: U_ANTIGO, engine: 'opencode', courseId: 'curso-b1',
-      mainSession: 'tutor/ses_antigo_1', createdAt: T(3), updatedAt: T(3), draft: '', delivery: null,
+      mainSession: carga.session, createdAt: T(3), updatedAt: T(3), draft: '', delivery: null,
       messages: [{role: 'user', content: [{type: 'text', text: 'fala do lateral antigo'}]}],
-      context: {mainSession: 'tutor/ses_antigo_1', refs: [], study: {title: '', xopp: ''}, at: T(3), digest: 'd', key: 'k'},
+      context: {mainSession: carga.session, refs: [], study: {title: '', xopp: ''}, at: T(3), digest: 'd', key: 'k'},
       contextDeliveredKey: '', nativeSessionId: 'ses_side_7', model: null,
     }},
     counter: 1,
   }));
-  const carga = await desk.connect('identidade-migracao');
-  assert.equal(carga.session, 'tutor/ses_antigo_1', 'o caminho antigo é preservado para não perder a conversa');
-  assert.deepEqual(carga.messages, []);
-  const migrada = lojaTutor().sessions[0];
-  assert.match(migrada.id, UUID_RE, 'a entrada antiga ganha id UUID ao ser lida');
-  assert.equal(migrada.nativeSessionId, 'ses_antigo_1', 'o id antigo vira nativeSessionId (o ses_ do servidor)');
-  assert.equal(migrada.path, 'tutor/ses_antigo_1');
-  assert.equal(lojaTutor().current, migrada.id);
-  assert.equal(Object.hasOwn(migrada, 'registroId'), false);
-  assert.ok(servidorSessoes.has('ses_antigo_1'), 'a sessão antiga é readmitida no servidor pelo nativeSessionId');
-  assert.ok(chamadasTutor.some((c) => c.metodo === 'POST' && c.rota === '/api/session'
-    && c.corpo?.id === 'ses_antigo_1' && c.corpo?.location?.directory === path.join(RAIZ_WORKSPACES, migrada.id)),
-    'POST idempotente usa o ses_ antigo e a pasta do UUID migrado');
-  assert.equal((await desk.prompt({text: 'continua', attemptId: 't-2'})).streaming, true);
-  assert.ok(chamadasTutor.some((c) => c.metodo === 'POST' && c.rota === '/api/session/ses_antigo_1/prompt'),
-    'o turno continua indo ao ses_ antigo');
-  emitirSseTutorSettled();
 
   const aberto = await desk.sidechatOpen({});
   assert.equal(aberto.id, SC_SIDE);
   assert.deepEqual(aberto.messages.map((m) => m.content[0].text), ['fala antiga do lateral'], 'a conversa lateral antiga continua abrindo');
-  assert.equal(lojaLateral().descriptors[SC_SIDE].serverId, 'ses_side_antigo', 'leitura pura não reescreve a loja lateral');
-  await desk.sidechatSave({id: SC_SIDE, draft: 'rascunho'});
   const migradaLateral = lojaLateral().descriptors[SC_SIDE];
-  assert.match(migradaLateral.nativeId, UUID_RE, 'descritor lateral antigo ganha nativeId UUID');
-  assert.equal(migradaLateral.nativeSessionId, 'ses_side_antigo', 'serverId antigo vira nativeSessionId');
   assert.equal(Object.hasOwn(migradaLateral, 'serverId'), false);
   assert.equal(Object.hasOwn(migradaLateral, 'registroId'), false);
-
-  /* Idempotência: ler de novo não troca o UUID nem reescreve a loja. */
-  const idPrimeiro = migrada.id;
-  const textoAntes = estudo.get('tutor-sessoes.json');
-  const carga2 = await desk.openSession('tutor/ses_antigo_1');
-  assert.equal(carga2.session, 'tutor/ses_antigo_1');
-  assert.equal(lojaTutor().sessions[0].id, idPrimeiro, 'o UUID migrado é estável entre leituras');
-  assert.equal(estudo.get('tutor-sessoes.json'), textoAntes, 'a segunda leitura não reescreve a loja já migrada');
+  assert.equal(Object.hasOwn(migradaLateral, 'nativeId'), false);
+  assert.equal(Object.hasOwn(migradaLateral, 'nativeSessionId'), false);
+  assert.match(path.basename(String(migradaLateral.claude)), new RegExp(`^opencode-${UUID_RE.source.slice(1, -1)}\\.json$`));
+  const nativoMigrado = JSON.parse(fs.readFileSync(String(migradaLateral.claude), 'utf8'));
+  assert.match(nativoMigrado.id, UUID_RE, 'descritor nativo migrado tem UUID próprio');
+  assert.equal(nativoMigrado.nativeSessionId, 'ses_side_antigo', 'serverId antigo vira nativeSessionId do nativo');
+  await desk.sidechatSave({id: SC_SIDE, draft: 'rascunho'});
+  assert.equal(lojaLateral().descriptors[SC_SIDE].draft, 'rascunho');
+  assert.equal(Object.hasOwn(lojaLateral().descriptors[SC_SIDE], 'nativeSessionId'), false);
+  assert.equal(estudo.get('tutor-sessoes.json'), antigo, 'tutor-sessoes.json continua parado depois do lateral');
 });
 
-test('lateral novo: descritor nativo com nativeId UUID, nativeSessionId à parte e pasta própria', async () => {
+test('lateral novo: descritor nativo em conversations/opencode-<uuid>.json, nativeSessionId à parte e pasta própria', async () => {
   const antes = chamadasTutor.length;
   const lateral = await desk.sidechatOpen({fresh: true});
   assert.match(String(lateral.id), /^sc-[0-9a-f-]{36}$/);
   assert.deepEqual(await desk.sidechatWarm({id: lateral.id}), {warmed: true});
   const loja = lojaLateral();
   const descritor = loja.descriptors[String(lateral.id)];
-  assert.match(descritor.nativeId, UUID_RE, 'descritor nativo do lateral tem UUID próprio, como record.id da fiel');
-  assert.match(descritor.nativeSessionId, /^ses_servidor_\d+$/, 'o ses_ do lateral é o cunhado pelo servidor e guardado em nativeSessionId');
-  assert.equal(descritor.nativeSessionId.startsWith('ses_side_'), false, 'não cunha mais ses_side_N localmente');
-  assert.ok(servidorSessoes.has(descritor.nativeSessionId), 'a sessão adotada existe no servidor fake');
+  assert.equal(Object.hasOwn(descritor, 'nativeId'), false, 'nativeId não fica embutido na entrada do lateral');
+  assert.equal(Object.hasOwn(descritor, 'nativeSessionId'), false, 'nativeSessionId mora no descritor nativo');
   assert.equal(Object.hasOwn(descritor, 'serverId'), false, 'serverId foi apagado');
   assert.equal(Object.hasOwn(descritor, 'registroId'), false, 'registroId foi apagado');
-  const pasta = path.join(RAIZ_WORKSPACES, descritor.nativeId);
-  assert.ok(fs.existsSync(pasta), `pasta do lateral = opencode-workspaces/<nativeId>: ${pasta}`);
+  const arquivoNativo = String(descritor.claude);
+  assert.match(path.basename(arquivoNativo), /^opencode-[0-9a-f-]{36}\.json$/);
+  const nativo = JSON.parse(fs.readFileSync(arquivoNativo, 'utf8'));
+  assert.match(nativo.id, UUID_RE, 'descritor nativo do lateral tem UUID próprio, como record.id da fiel');
+  assert.match(nativo.nativeSessionId, /^ses_servidor_\d+$/, 'o ses_ do lateral é o cunhado pelo servidor e guardado em nativeSessionId');
+  assert.equal(nativo.nativeSessionId.startsWith('ses_side_'), false, 'não cunha mais ses_side_N localmente');
+  assert.ok(servidorSessoes.has(nativo.nativeSessionId), 'a sessão adotada existe no servidor fake');
+  const pasta = path.join(RAIZ_WORKSPACES, nativo.id);
+  assert.ok(fs.existsSync(pasta), `pasta do lateral = opencode-workspaces/<record.id>: ${pasta}`);
   assert.equal(fs.existsSync(path.join(RAIZ_WORKSPACES, String(lateral.id))), false, 'não usa o sc- como pasta');
   const post = chamadasTutor.slice(antes).find((c) => c.metodo === 'POST' && c.rota === '/api/session'
     && c.corpo?.location?.directory === pasta);
@@ -280,19 +297,20 @@ test('lateral antigo gravado com ses_side_N continua abrindo sem migração inve
   const post = chamadasTutor.slice(antes).find((c) => c.metodo === 'POST' && c.rota === '/api/session');
   assert.deepEqual(post?.corpo, {id: 'ses_side_7', title: 'Summa', location: {directory: pasta}},
     'id antigo é retomado no POST com o mesmo id, como o admitSession fiel quando sessionId já existe');
-  assert.equal(lojaLateral().descriptors[SC_ANTIGO].nativeSessionId, 'ses_side_7', 'o id antigo fica como está: sem migração inventada');
+  const nativoAntigo = JSON.parse(fs.readFileSync(String(lojaLateral().descriptors[SC_ANTIGO].claude), 'utf8'));
+  assert.equal(nativoAntigo.nativeSessionId, 'ses_side_7', 'o id antigo fica como está no descritor nativo: sem migração inventada');
 });
 
 test('retomada legada da fiel inalterada: mesmo ses_, pasta UUID do descritor, arquivo intacto', async () => {
   const antes = chamadasTutor.length;
   const carga = await desk.openSession(`legado:${ARQ_LEGADO}`);
   const loja = lojaTutor();
-  const adotada = loja.sessions.find((s) => s.legadoRaiz === `legado:${ARQ_LEGADO}`);
+  const adotada = loja.sessions.find((s) => s.id === U_LEGADO);
   assert.ok(adotada, 'conversa legada adotada na loja própria');
   assert.equal(adotada.id, U_LEGADO, 'id do descritor = record.id UUID da fiel');
   assert.equal(adotada.nativeSessionId, SES_LEGADO, 'nativeSessionId = ses_ do descritor legado');
-  assert.equal(adotada.path, `tutor/${U_LEGADO}`);
-  assert.equal(carga.session, `tutor/${U_LEGADO}`);
+  assert.equal(adotada.path, caminhoDoDescritor(U_LEGADO));
+  assert.equal(carga.session, caminhoDoDescritor(U_LEGADO));
   assert.deepEqual(carga.messages.map((m) => m.content[0].text),
     ['Monte a equação', 'x + 3 = 10, então x = 7.'], 'mensagens do descritor legado preservadas');
   const pasta = path.join(RAIZ_WORKSPACES, U_LEGADO);

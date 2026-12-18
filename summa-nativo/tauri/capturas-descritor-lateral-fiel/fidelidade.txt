@@ -1,0 +1,4 @@
+npm notice run summa-nativo-tauri@0.1.0 verify:fidelidade
+npm notice run node scripts/verificar-fidelidade-renderer.mjs
+verify:fidelidade: ok — 673 arquivos conferem com desk/src v1.5.3 (nenhum byte divergiu).
+FID_EXIT=0

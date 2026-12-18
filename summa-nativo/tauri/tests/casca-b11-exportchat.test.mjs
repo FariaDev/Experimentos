@@ -3,21 +3,23 @@
    do porte gravava `exportacao-chat.md` via `casca_estudo_gravar`, sempre
    recusado pela lista fechada e pela exigência de JSON — nada era
    exportado. Aqui a fábrica (`apoio-shim.mjs`) prova o caminho fiel
-   completo sobre fakes nomeados: histórico sintético do servidor →
-   corpo Markdown fiel (cabeçalho datado, `## Você`/`## OpenCode`, imagem
-   marcada em data URL, envio só-imagem filtrado, ferramenta fora) →
-   comando dedicado `casca_exportar_chat` (fake nomeado que grava como o
-   Rust) → retorno `{saved,file}`/`{saved:false}` do contrato fiel, além
-   do erro fiel de registro ausente e do stub nomeado com o tutor
-   desligado. A segunda metade sobe o `window.desk` real do shim-boot e
-   o bloco embutido do `casca.html`. A escrita do Rust em si é provada em
-   cargo test (`estudo.rs`, `exportacao_grava_markdown_atomico_…`). */
+   completo sobre fakes nomeados: descritor nativo sintético
+   (`chat-export-host.cjs:56-65`) → corpo Markdown fiel (cabeçalho datado,
+   `## Você`/`## OpenCode`, imagem marcada em data URL, envio só-imagem
+   filtrado, ferramenta fora) → comando dedicado `casca_exportar_chat`
+   (fake nomeado que grava como o Rust) → retorno
+   `{saved,file}`/`{saved:false}` do contrato fiel, além do erro fiel de
+   registro ausente e do stub nomeado com o tutor desligado. A segunda
+   metade sobe o `window.desk` real do shim-boot e o bloco embutido do
+   `casca.html`. A escrita do Rust em si é provada em cargo test
+   (`estudo.rs`, `exportacao_grava_markdown_atomico_…`). */
 import test, {after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {criarMetodosTutor} from '../casca-real/apoio-shim.mjs';
+import {uuidDeterministicoDe} from '../casca-real/loja-tutor.mjs';
 
 /* ---- Fakes nomeados (fábrica) ---- */
 
@@ -57,6 +59,37 @@ arquivosEstudoFalsos.set('tutor-sessoes.json', JSON.stringify({
   selecao: null, resumos: {},
 }));
 
+/* `exportChat` fiel lê o descritor nativo e resolve anexos externalizados
+   (`chat-export-host.cjs:56-65`); nada de fallback de servidor. */
+const ID_SESSAO_FALSA = uuidDeterministicoDe('ses_local_1');
+const NOME_DESCRITOR_FALSO = `opencode-${ID_SESSAO_FALSA}.json`;
+const CAMINHO_DESCRITOR_FALSO = path.join(dirExportacaoFalso, 'conversations', NOME_DESCRITOR_FALSO);
+/** Estado no formato do `desk.json` fiel (`desk-state-sanitize`/`course-state-host`). */
+const estadoExportacaoFalso = {
+  courseId: 'calc', activeCourseId: 'calc', session: CAMINHO_DESCRITOR_FALSO,
+  courseStates: {calc: {session: CAMINHO_DESCRITOR_FALSO, sessions: [{path: CAMINHO_DESCRITOR_FALSO, started: 1, preview: ''}]}},
+};
+const ANEXO_MARCADO_FALSO = `${'a'.repeat(64)}.png`;
+const RELATIVO_ANEXO_FALSO = `conversations/attachments/opencode-${ID_SESSAO_FALSA}/${ANEXO_MARCADO_FALSO}`;
+/** @type {Map<string, string>} descritores nativos do invoke fake */
+const conversasFalsas = new Map([[NOME_DESCRITOR_FALSO, JSON.stringify({
+  schemaVersion: 1, engine: 'opencode', id: ID_SESSAO_FALSA, nativeSessionId: 'ses_local_1',
+  nativeEstablished: true, courseId: 'calc', started: 1, preview: '',
+  messages: [
+    {role: 'user', content: [{type: 'text', text: 'Quanto é o limite de x→0 de (sen x)/x?'}]},
+    {role: 'assistant', content: [
+      {type: 'text', text: 'Vale 1.'},
+      {type: 'thinking', thinking: 'pensamento que não entra'},
+      {type: 'toolCall', id: 't1', name: 'mesa_ler_pdf', arguments: {pagina: 2}},
+    ]},
+    {role: 'user', content: [{type: 'text', text: '[Só imagem]\nResponda de acordo com a imagem que mandei.'}]},
+    {role: 'assistant', content: [
+      {type: 'image', attachment: ANEXO_MARCADO_FALSO, mimeType: 'image/png', bytes: 3, source: 'mesa-pdf-mark:2:Aula 1.pdf'},
+    ]},
+    {role: 'assistant', content: [{type: 'text', text: 'Vejo uma reta.'}]},
+  ],
+})]]);
+
 /** O invoke fake: lê a loja do estudo e grava a exportação como o comando
  * Rust dedicado (diálogo de salvar resolvido para a pasta temporária);
  * a regressão do P0 é um tripwire — `casca_estudo_gravar` com o nome
@@ -72,6 +105,15 @@ const invokeFalsoExportacao = async (/** @type {string} */ comando, /** @type {a
     const alvo = path.join(dirExportacaoFalso, args.nome);
     fs.writeFileSync(alvo, args.texto);
     return {saved: true, file: alvo};
+  }
+  if (comando === 'casca_conversa_ler') return conversasFalsas.get(String(args.nome || '')) ?? null;
+  if (comando === 'casca_conversa_gravar') {
+    conversasFalsas.set(String(args.nome || ''), String(args.texto || ''));
+    return `/tmp/casca-teste-exportchat/conversations/${args.nome}`;
+  }
+  if (comando === 'casca_conversa_turno_remover') return false;
+  if (comando === 'casca_legado_ler_base64') {
+    return String(args.relativo || '') === RELATIVO_ANEXO_FALSO ? 'QUJD' : null;
   }
   if (comando === 'casca_tutor_pasta_conversa') return `/tmp/casca-teste-exportchat/runtime/opencode-workspaces/${args.id}`;
   return undefined;
@@ -104,6 +146,9 @@ function metodosTutorFalsos(/** @type {any} */ sobrescrever = {}) {
     tradutorTutor: null,
     emitirParaRenderer: () => {},
     invoke: invokeFalsoExportacao,
+    lerEstado: () => estadoExportacaoFalso,
+    aplicarEstado: (/** @type {Record<string, any>} */ patch) => { Object.assign(estadoExportacaoFalso, patch); },
+    gravarEstado: async () => {},
     tutorBinario: () => '',
     dirCasca: () => dirExportacaoFalso,
     sessaoAtualTutor: async () => null,
@@ -148,8 +193,8 @@ test('exportChat cancelado no diálogo devolve {saved:false} e não grava nada',
 });
 
 test('exportChat sem conversa na loja devolve o erro fiel do registro ausente (pt e en)', async () => {
-  const guardado = arquivosEstudoFalsos.get('tutor-sessoes.json');
-  arquivosEstudoFalsos.delete('tutor-sessoes.json');
+  const guardado = conversasFalsas.get(NOME_DESCRITOR_FALSO);
+  conversasFalsas.delete(NOME_DESCRITOR_FALSO);
   try {
     await assert.rejects(
       metodosTutorFalsos().exportChat(),
@@ -162,7 +207,8 @@ test('exportChat sem conversa na loja devolve o erro fiel do registro ausente (p
     );
   } finally {
     idiomaFalso = 'pt-BR';
-    arquivosEstudoFalsos.set('tutor-sessoes.json', guardado);
+    if (guardado === undefined) conversasFalsas.delete(NOME_DESCRITOR_FALSO);
+    else conversasFalsas.set(NOME_DESCRITOR_FALSO, guardado);
   }
 });
 
@@ -179,10 +225,35 @@ test('exportChat com o tutor desligado rejeita com o recordMissing fiel (não fi
   assert.deepEqual(chamadasNomeadasFalsas, ['exportChat']);
 });
 
+test('exportChat sem ponte usa recoverNativeConversation: ausente vira recordMissing e corrompido lança o erro do descritor (chat-export-host.cjs:59-60)', async () => {
+  const guardado = conversasFalsas.get(NOME_DESCRITOR_FALSO);
+  const semPonte = () => metodosTutorFalsos({ponteTutorSubida: () => false});
+  try {
+    conversasFalsas.delete(NOME_DESCRITOR_FALSO);
+    await assert.rejects(
+      () => semPonte().exportChat(),
+      /O registro desta sessão está indisponível\. O arquivo foi preservado; comece outra sessão\./,
+    );
+    conversasFalsas.set(NOME_DESCRITOR_FALSO, '{corrompido');
+    await assert.rejects(
+      () => semPonte().exportChat(),
+      (/** @type {any} */ erro) => {
+        assert.match(String(erro?.message), /Descritor de sessão inválido: opencode-/);
+        assert.equal(erro?.code, 'CLAUDE_DESCRIPTOR_INVALID');
+        return true;
+      },
+    );
+  } finally {
+    if (guardado === undefined) conversasFalsas.delete(NOME_DESCRITOR_FALSO);
+    else conversasFalsas.set(NOME_DESCRITOR_FALSO, guardado);
+  }
+});
+
 /* ---- Fiação no shim-boot (window.desk real, invoke fake) ---- */
 
 /** @type {Map<string, string>} */
 const arquivosDesk = new Map(arquivosEstudoFalsos);
+const conversasDesk = new Map(conversasFalsas);
 const dirDesk = fs.mkdtempSync(path.join(os.tmpdir(), 'summa-exportchat-desk-'));
 after(() => fs.rmSync(dirDesk, {recursive: true, force: true}));
 
@@ -198,11 +269,24 @@ globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.htm
 globalThis.__TAURI_INTERNALS__ = {
   invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
     if (comando === 'casca_config') {
-      return {dir: dirDesk, estadoJson: null, pdf: null, medir: false, tutorFake: true, tutorBinario: '', capturarDisponivel: true};
+      const caminhoDesk = path.join(dirDesk, 'conversations', NOME_DESCRITOR_FALSO);
+      return {dir: dirDesk, estadoJson: JSON.stringify({courseId: 'calc', activeCourseId: 'calc', session: caminhoDesk,
+        courseStates: {calc: {session: caminhoDesk, sessions: [{path: caminhoDesk, started: 1, preview: ''}]}}}),
+      pdf: null, medir: false, tutorFake: true, tutorBinario: '', capturarDisponivel: true};
     }
+    if (comando === 'casca_gravar_estado') return undefined;
     if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
     if (comando === 'casca_estudo_ler') return arquivosDesk.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') throw new Error(`tripwire do P0 no window.desk: ${args.nome}`);
+    if (comando === 'casca_conversa_ler') return conversasDesk.get(String(args.nome || '')) ?? null;
+    if (comando === 'casca_conversa_gravar') {
+      conversasDesk.set(String(args.nome || ''), String(args.texto || ''));
+      return path.join(dirDesk, 'conversations', String(args.nome || ''));
+    }
+    if (comando === 'casca_conversa_turno_remover') return false;
+    if (comando === 'casca_legado_ler_base64') {
+      return String(args.relativo || '') === RELATIVO_ANEXO_FALSO ? 'QUJD' : null;
+    }
     if (comando === 'casca_tutor_pasta_conversa') return path.join(dirDesk, 'runtime', 'opencode-workspaces', args.id);
     if (comando === 'casca_tutor_http') {
       const rota = String(args.rota || '');
@@ -220,8 +304,12 @@ globalThis.__TAURI_INTERNALS__ = {
 
 await import('../casca-real/shim-boot.mjs');
 const desk = globalThis.window.desk;
+/* Sem `await` aqui: o módulo precisa terminar de declarar os testes antes
+   de o runner começar (os hooks `after` apagariam os diretórios no meio). */
+const prontoDesk = desk.init();
 
 test('window.desk.exportChat exporta a conversa da loja com o cabeçalho da matéria da casca', async () => {
+  await prontoDesk;
   assert.equal(typeof desk.exportChat, 'function');
   const resultado = await desk.exportChat();
   assert.equal(resultado.saved, true);
@@ -232,13 +320,15 @@ test('window.desk.exportChat exporta a conversa da loja com o cabeçalho da mat�
   assert.match(corpo, /## OpenCode\n\nVale 1\./);
 });
 
-test('window.desk.exportChat sem sessão corrente rejeita com o erro fiel (não cria sessão vazia)', async () => {
-  const guardado = arquivosDesk.get('tutor-sessoes.json');
-  arquivosDesk.delete('tutor-sessoes.json');
+test('window.desk.exportChat sem conversa na loja rejeita com o erro fiel (não cria sessão vazia)', async () => {
+  await prontoDesk;
+  const guardado = conversasDesk.get(NOME_DESCRITOR_FALSO);
+  conversasDesk.delete(NOME_DESCRITOR_FALSO);
   try {
     await assert.rejects(desk.exportChat(), /O registro desta sessão está indisponível/);
   } finally {
-    arquivosDesk.set('tutor-sessoes.json', guardado);
+    if (guardado === undefined) conversasDesk.delete(NOME_DESCRITOR_FALSO);
+    else conversasDesk.set(NOME_DESCRITOR_FALSO, guardado);
   }
 });
 

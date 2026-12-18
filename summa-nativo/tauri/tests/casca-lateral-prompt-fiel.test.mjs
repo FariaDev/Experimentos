@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
+import {lerLateralDoMapa, tratarComandoLateral} from './ajuda-loja-lateral.mjs';
 import {instrucoesCompletasTutor, montarInstrucoesTutor} from '../casca-real/instrucoes-tutor.mjs';
 import {lerHistoricoVisivelTutor} from '../casca-real/tutor-fake.mjs';
 
@@ -65,6 +66,9 @@ const instrucoesPublicadas = [];
 const instrucoesPorSessao = new Map();
 /** @type {Map<string, string>} */
 const estudo = new Map();
+/** @type {Map<string, string>} */
+const conversas = new Map();
+let estadoTexto = null;
 /** @type {Map<string, {config: any, status: string}>} */
 const mcpPorPasta = new Map();
 /** @type {Set<string>} pastas cujo MCP nunca conecta */
@@ -215,10 +219,18 @@ async function invokeFake(comando, args = {}) {
   if (comando === 'casca_tutor_http') return tutorHttpFake(String(args.metodo || ''), String(args.rota || ''), args.corpo ?? null);
   if (comando === 'casca_estudo_ler') return estudo.get(args.nome) ?? null;
   if (comando === 'casca_estudo_gravar') { estudo.set(args.nome, args.texto); return undefined; }
+  if (comando === 'casca_gravar_estado') { estadoTexto = String(args?.estadoJson ?? '{}'); return undefined; }
+  if (comando.startsWith('casca_lateral_')) return tratarComandoLateral(comando, args, {mapa: estudo});
+  if (comando === 'casca_conversa_ler') return conversas.get(String(args.nome)) ?? null;
+  if (comando === 'casca_conversa_turno_remover') { conversas.delete(`${String(args.nome || '')}.turn`); return true; }
+  if (comando === 'casca_conversa_gravar') {
+    conversas.set(String(args.nome), String(args.texto));
+    return path.join(dirBase, 'runtime', 'conversations', String(args.nome));
+  }
   if (comando === 'casca_legado_listar') return [];
   if (comando === 'casca_ambitus_identidade') return {token: 'tok-teste', port: 43210};
   if (comando === 'casca_ambitus_pronto') return undefined;
-  if (comando === 'casca_gravar_estado') return undefined;
+
   if (comando === 'registrar_log') return undefined;
   return undefined;
 }
@@ -238,11 +250,17 @@ globalThis.__TAURI_INTERNALS__ = {invoke: invokeFake};
 await import('../casca-real/shim-boot.mjs');
 const desk = globalThis.window.desk;
 await desk.init();
+function descritorAtual() {
+  const estado = JSON.parse(estadoTexto || '{}');
+  const caminho = String(estado.session || '');
+  const registro = JSON.parse(conversas.get(path.basename(caminho)) || '{}');
+  return {path: caminho, ...registro};
+}
 
 test('leitura do lateral aplica visibleHistory fiel: tira marcador/prefixo antigo e some com a bolha que era só prompt', async () => {
   await desk.connect('leitura-lateral-marcada');
-  const sessao = (JSON.parse(estudo.get('tutor-sessoes.json') || '{}').sessions || []).find((/** @type {any} */ s) => s.id === JSON.parse(estudo.get('tutor-sessoes.json') || '{}').current);
-  assert.ok(sessao, 'sessão principal corrente criada pelo connect');
+  const sessao = descritorAtual();
+  assert.ok(sessao.path, 'sessão principal corrente criada pelo connect');
   const id = 'sc-99999999-9999-4999-8999-999999999999';
   const envelope = '[Contexto do chat lateral]\n- conversa principal: x\n[Fim do contexto do chat lateral]\n\n';
   const marca = (/** @type {string} */ prompt) => `${MARCA_PROMPT_ABRE}\n${prompt}\n${MARCA_PROMPT_FECHA}\n\n`;
@@ -274,7 +292,12 @@ async function liquidarLateral(/** @type {string} */ sessao) {
 }
 
 /** @param {string} id @returns {any} */
-const descritorLateral = (id) => JSON.parse(estudo.get('sidechats.json') || '{}').descriptors?.[id];
+const descritorLateral = (id) => {
+  const descritor = lerLateralDoMapa(estudo, id);
+  if (!descritor) return descritor;
+  const nativo = JSON.parse(conversas.get(path.basename(String(descritor.claude || ''))) || '{}');
+  return {...descritor, ...nativo, nativeId: nativo.id, messages: descritor.messages};
+};
 /** @param {string} sessao @returns {string} texto atual das entradas `mesa`, `mesa.1`… em ordem */
 function promptPublicado(sessao) {
   const porChave = new Map();
@@ -502,9 +525,8 @@ test('conversa principal sem canal: prefixo marcado fiel (markTutorPrompt) e pre
   await desk.connect('principal-prefixo-marcado');
   falharInstrucoes = true;
   try {
-    const nova = await desk.newSession();
-    const loja = JSON.parse(estudo.get('tutor-sessoes.json') || '{}');
-    const registro = loja.sessions.find((/** @type {any} */ s) => s.path === nova.session);
+    await desk.newSession();
+    const registro = descritorAtual();
     const ses = String(registro.nativeSessionId);
     const marco = chamadasTutor.length;
     const envio = await desk.prompt({text: 'oi principal sem canal'});
@@ -535,9 +557,8 @@ test('conversa principal sem canal: prefixo marcado fiel (markTutorPrompt) e pre
 });
 
 test('leitura da conversa principal aplica visibleHistory fiel e lê prefixo antigo plano (opencode-adapter.cjs:429-431; service.cjs:294-295; tutor-prompt-text.mjs:102-129)', async () => {
-  const carga0 = await desk.connect('principal-leitura-visivel');
-  const loja = JSON.parse(estudo.get('tutor-sessoes.json') || '{}');
-  const sessao = loja.sessions.find((/** @type {any} */ s) => s.path === carga0.session);
+  await desk.connect('principal-leitura-visivel');
+  const sessao = descritorAtual();
   const ses = String(sessao.nativeSessionId);
   const marca = (/** @type {string} */ prompt) => `${MARCA_PROMPT_ABRE}\n${prompt}\n${MARCA_PROMPT_FECHA}\n\n`;
   mensagensPorSessao.set(ses, [
@@ -560,9 +581,8 @@ test('leitura da conversa principal aplica visibleHistory fiel e lê prefixo ant
 });
 
 test('lerHistoricoVisivelTutor lê todas as páginas pelo cursor como allMessages (opencode-history.cjs:17-34,143,154-167; opencode-adapter.cjs:429-431)', async () => {
-  const carga0 = await desk.connect('paginacao-principal');
-  const loja = JSON.parse(estudo.get('tutor-sessoes.json') || '{}');
-  const sessao = loja.sessions.find((/** @type {any} */ s) => s.path === carga0.session);
+  await desk.connect('paginacao-principal');
+  const sessao = descritorAtual();
   const ses = String(sessao.nativeSessionId);
   mensagensPorSessao.set(ses, [
     {id: 'msg_pg1', type: 'user', text: 'fala 1'},

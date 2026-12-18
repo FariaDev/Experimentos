@@ -14,9 +14,12 @@ import path from 'node:path';
 
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {createI18n, parseMessage} from '../casca-real/src/i18n.mjs';
+import {lerLateralDoMapa, tratarComandoLateral} from './ajuda-loja-lateral.mjs';
+import {criarEstadoLojaFiel, lojaTutorDaFila} from './ajuda-estado-loja.mjs';
 
 const dirBase = fs.mkdtempSync(path.join(os.tmpdir(), 'casca-mcp-tinta-'));
 const RAIZ_WORKSPACES = path.join(dirBase, 'runtime', 'opencode-workspaces');
+const CONVERSAS = path.join(dirBase, 'conversations');
 const PASTA_TINTA = path.join(RAIZ_WORKSPACES, 'notebook-ink');
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const PNG_1X1_RGB_B64_VALIDO = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
@@ -198,6 +201,17 @@ async function invokeFake(comando, args = {}) {
   if (comando === 'casca_tutor_http') return tutorHttpFake(String(args.metodo || ''), String(args.rota || ''), args.corpo ?? null);
   if (comando === 'casca_estudo_ler') return estudo.get(args.nome) ?? null;
   if (comando === 'casca_estudo_gravar') { estudo.set(args.nome, args.texto); return undefined; }
+  if (comando.startsWith('casca_lateral_')) return tratarComandoLateral(comando, args, {mapa: estudo});
+  if (comando === 'casca_conversa_ler') {
+    const arquivo = path.join(CONVERSAS, String(args.nome || ''));
+    return fs.existsSync(arquivo) ? fs.readFileSync(arquivo, 'utf8') : null;
+  }
+  if (comando === 'casca_conversa_gravar') {
+    fs.mkdirSync(CONVERSAS, {recursive: true});
+    const arquivo = path.join(CONVERSAS, String(args.nome || ''));
+    fs.writeFileSync(arquivo, String(args.texto));
+    return arquivo;
+  }
   if (comando === 'casca_legado_listar') return [];
   if (comando === 'casca_ambitus_identidade') return {token: 'tok-tinta', port: 43210};
   if (comando === 'casca_ambitus_pronto') return undefined;
@@ -220,7 +234,8 @@ globalThis.__TAURI__ = {event: {
     return () => { ouvintesTauri.delete(canal); };
   },
 }};
-globalThis.__TAURI_INTERNALS__ = {invoke: invokeFake};
+const __estadoLoja = criarEstadoLojaFiel();
+globalThis.__TAURI_INTERNALS__ = {invoke: __estadoLoja.embrulhar(invokeFake)};
 
 await import('../casca-real/shim-boot.mjs');
 const desk = globalThis.window.desk;
@@ -234,7 +249,8 @@ test.after(() => fs.rmSync(dirBase, {recursive: true, force: true}));
 /** @returns {Array<{metodo: string, rota: string, corpo: any}>} */
 const postsDeSessao = () => chamadasTutor.filter((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho === '/api/session');
 /** @returns {{counter: number, current: string, sessions: Array<Record<string, any>>}} */
-const lojaTutor = () => JSON.parse(estudo.get('tutor-sessoes.json') || '{}');
+const lerDescritor = (/** @type {string} */ id) => JSON.parse(fs.readFileSync(path.join(CONVERSAS, `opencode-${id}.json`), 'utf8'));
+const lojaTutor = () => lojaTutorDaFila(__estadoLoja, lerDescritor);
 /** @param {Record<string, any>} registro @returns {string} */
 const pastaDoRegistro = (registro) => path.join(RAIZ_WORKSPACES, String(registro.id));
 /** @param {string} pasta @returns {Array<{metodo: string, rota: string, corpo: any}>} */
@@ -273,7 +289,7 @@ test('nova conversa registra o MCP mesa com a pasta da conversa antes do POST /a
   assert.match(registro.id, UUID_RE);
   assert.match(registro.nativeSessionId, /^ses_/, 'o ses_ do servidor fica à parte em nativeSessionId');
   const pasta = pastaDoRegistro(registro);
-  assert.equal(carga.session, `tutor/${registro.id}`);
+  assert.equal(carga.session, registro.path);
   assert.ok(registrosMcp.some((r) => r.pasta === pasta), `casca_mesa_registro recebeu a pasta da conversa ${pasta}`);
   const puts = putsMcpDaPasta(pasta);
   assert.equal(puts.length, 1, 'PUT do MCP mesa com location[directory] = pasta da conversa');
@@ -298,7 +314,7 @@ test('duas conversas, duas pastas: cada conversa registra e consulta o MCP na pr
   assert.equal(loja.sessions.length, 2);
   const primeira = loja.sessions[0];
   const segunda = loja.sessions[1];
-  assert.equal(nova.session, `tutor/${segunda.id}`);
+  assert.equal(nova.session, segunda.path);
   const pasta1 = pastaDoRegistro(primeira);
   const pasta2 = pastaDoRegistro(segunda);
   assert.notEqual(pasta1, pasta2);
@@ -309,7 +325,7 @@ test('duas conversas, duas pastas: cada conversa registra e consulta o MCP na pr
   /* Retomada da primeira: registra de novo na pasta1 e não toca na pasta2. */
   const putsPasta2Antes = putsMcpDaPasta(pasta2).length;
   const putsPasta1Antes = putsMcpDaPasta(pasta1).length;
-  await desk.openSession(`tutor/${primeira.id}`);
+  await desk.openSession(primeira.path);
   assert.ok(putsMcpDaPasta(pasta1).length > putsPasta1Antes, 'retomada registra o MCP na pasta da conversa retomada');
   assert.equal(putsMcpDaPasta(pasta2).length, putsPasta2Antes, 'retomada não registra MCP na outra conversa');
   assert.equal(postsDeSessao().at(-1)?.corpo?.location?.directory, pasta1);
@@ -323,7 +339,7 @@ test('duas conversas, duas pastas: cada conversa registra e consulta o MCP na pr
   assert.ok(chamadasTutor.slice(antesPrompt).some((c) => c.metodo === 'POST' && partesDaRota(c.rota).caminho.endsWith('/prompt')));
 
   /* Troca para a segunda: o envio consulta o MCP da pasta2. */
-  await desk.openSession(`tutor/${segunda.id}`);
+  await desk.openSession(segunda.path);
   const antesSegundo = chamadasTutor.length;
   await desk.prompt({text: 'pergunta na segunda'});
   emitirSseTutorSettled();
@@ -344,11 +360,13 @@ test('duas conversas, duas pastas: cada conversa registra e consulta o MCP na pr
 });
 
 test('chat lateral registra e consulta o MCP na pasta própria do lateral', async () => {
-  await desk.openSession(`tutor/${lojaTutor().sessions[0].id}`);
+  await desk.openSession(lojaTutor().sessions[0].path);
   const lateral = await desk.sidechatOpen({fresh: true});
   const id = String(lateral.id);
   assert.deepEqual(await desk.sidechatWarm({id}), {warmed: true});
-  const pasta = path.join(RAIZ_WORKSPACES, String(JSON.parse(estudo.get('sidechats.json') || '{}').descriptors?.[id]?.nativeId));
+  const descritorLateral = lerLateralDoMapa(estudo, id);
+  const nativoLateral = JSON.parse(fs.readFileSync(String(descritorLateral?.claude), 'utf8'));
+  const pasta = path.join(RAIZ_WORKSPACES, String(nativoLateral.id));
   assert.ok(putsMcpDaPasta(pasta).length >= 1, `lateral registrou o MCP na própria pasta ${pasta}`);
   putsMcpDaPasta(pasta).forEach((c) => conferirConfigMcpFiel(c.corpo?.config));
   assert.equal(mcpPorPasta.has(pasta), true);
@@ -475,7 +493,7 @@ test('tinta: a resposta do POST /api/session descartável vira as chaves codific
 });
 
 test('MCP failed no envio: o prompt do tutor leva a nota fiel do catálogo; conectado fica sem nota', async () => {
-  await desk.openSession(`tutor/${lojaTutor().sessions[0].id}`);
+  await desk.openSession(lojaTutor().sessions[0].path);
   const nova = await desk.newSession();
   const registro = lojaTutor().sessions.find((s) => s.path === nova.session);
   const pasta = pastaDoRegistro(registro);
@@ -500,7 +518,7 @@ test('MCP failed no envio: o prompt do tutor leva a nota fiel do catálogo; cone
 });
 
 test('MCP failed sem canal de instruções: o prefixo do prompt enviado leva a nota fiel; conectado sem nota', async () => {
-  await desk.openSession(`tutor/${lojaTutor().sessions[0].id}`);
+  await desk.openSession(lojaTutor().sessions[0].path);
   falharInstrucoes = true;
   try {
     const nova = await desk.newSession();

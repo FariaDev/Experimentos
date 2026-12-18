@@ -20,9 +20,11 @@ const GZ_CADERNO = zlib.gzipSync(Buffer.from(XML_CADERNO, 'utf8'));
 /** @type {string[][]} */
 const comandos = [];
 let abrirCaminhoFalha = false;
-/* Loja de sessões servida pelo fake (null = sem loja, como nos demais
+/* Estado + descritor servidos pelo fake (null = sem estado, como nos demais
    testes); o teste do boot desligado liga e desliga. */
-let lojaTutorSrv = null;
+let estadoSrv = null;
+/** @type {Map<string, string>} */
+const conversasSrv = new Map();
 let configLer = {xournalPath: '/Applications/Xournal++.app'};
 
 globalThis.window = globalThis;
@@ -31,7 +33,14 @@ globalThis.__TAURI_INTERNALS__ = {
   invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
     comandos.push([comando, args]);
     switch (comando) {
-      case 'casca_config': return {dir: '/tmp/casca-r12f', estadoJson: null, platform: 'darwin', capturarDisponivel: true};
+      case 'casca_config': return {dir: '/tmp/casca-r12f', estadoJson: estadoSrv, platform: 'darwin', capturarDisponivel: true};
+      case 'casca_gravar_estado': estadoSrv = String(args?.estadoJson ?? '{}'); return undefined;
+      case 'casca_conversa_ler': return conversasSrv.get(String(args?.nome || '')) ?? null;
+      case 'casca_conversa_gravar':
+        conversasSrv.set(String(args?.nome || ''), String(args?.texto || ''));
+        return `/tmp/casca-r12f/conversations/${String(args?.nome || '')}`;
+      case 'casca_conversa_turno_ler': return null;
+      case 'casca_conversa_turno_remover': return false;
       case 'casca_config_ler': return configLer;
       case 'casca_abrir_caminho':
         if (abrirCaminhoFalha) throw new Error('open: caminho recusado pelo sistema');
@@ -43,10 +52,7 @@ globalThis.__TAURI_INTERNALS__ = {
       case 'ler_xopp': return GZ_CADERNO.toString('base64');
       case 'casca_caderno_exportar': return 'UE5HLUZPEFRVUkE=';
       case 'casca_pdf_resolver': return null;
-      /* Loja de sessões do tutor (tela inteira do tutor): o boot desligado
-         lê daqui a lista/corrrente, como o host fiel lê as conversas. */
-      case 'casca_estudo_ler':
-        return args?.nome === 'tutor-sessoes.json' ? lojaTutorSrv : null;
+      case 'casca_estudo_ler': return null;
       /* D23 real: o fake devolve os snapshots fiéis desligado/erro do host. */
       case 'casca_phone_start': return {state: 'error', count: 0, seen: false, url: '', address: '', candidates: [], qr: null};
       case 'casca_phone_stop':
@@ -206,22 +212,32 @@ test('boot desligado: sessões vêm da loja e Conferir nasce indisponível (tela
      guardada com data (loja de conversas), não o "Sessão" vazio; e o
      Conferir só existe com tutor ligado — mesmo com a captura do SO
      disponível (capturarDisponivel=true neste fake). */
-  lojaTutorSrv = JSON.stringify({
-    counter: 1, current: 'tutor/ses_local_1',
-    sessions: [{
-      id: 'ses_local_1', path: 'tutor/ses_local_1', label: '15/12, 12:00', preview: '',
-      started: 1797346800000, engine: 'opencode', origin: 'mesa', model: '',
-    }],
-    selecao: null, resumos: {},
+  const U = 'cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd';
+  const caminho = `/tmp/casca-r12f/conversations/opencode-${U}.json`;
+  const started = 1797346800000;
+  estadoSrv = JSON.stringify({
+    courseId: 'curso-b1', activeCourseId: 'curso-b1', session: caminho,
+    courseStates: {'curso-b1': {session: caminho, sessions: [{path: caminho, started, preview: ''}]}},
   });
+  conversasSrv.set(`opencode-${U}.json`, JSON.stringify({
+    schemaVersion: 1, engine: 'opencode', id: U, nativeSessionId: 'ses_local_1',
+    nativeEstablished: true, courseId: 'curso-b1', started, preview: '', messages: [],
+  }));
+  const deskAnterior = globalThis.window.desk;
+  const chamadasAnteriores = globalThis.window.__deskChamadasBoot;
   try {
-    const dados = await desk.init();
-    assert.equal(dados.session, 'tutor/ses_local_1');
+    await import('../casca-real/shim-boot.mjs?boot-desligado');
+    const deskNovo = globalThis.window.desk;
+    const dados = await deskNovo.init();
+    assert.equal(dados.session, caminho);
     assert.equal(dados.sessions.length, 1);
-    assert.equal(dados.sessions[0].started, 1797346800000);
+    assert.equal(dados.sessions[0].started, started);
     assert.equal(dados.captureAvailable, false);
   } finally {
-    lojaTutorSrv = null;
+    globalThis.window.desk = deskAnterior;
+    globalThis.window.__deskChamadasBoot = chamadasAnteriores;
+    estadoSrv = null;
+    conversasSrv.clear();
   }
 });
 

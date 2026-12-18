@@ -2,12 +2,6 @@
   "versao": 1,
   "entradas": [
     {
-      "caminho": "casca-real/apoio-shim.mjs",
-      "simbolo": "gravarLojaSessoes",
-      "motivo": "persistência real do usuário no shim (handler/controle grava a loja do aluno); não é semente de boot",
-      "dono": "porte"
-    },
-    {
       "caminho": "casca-real/cartao-atividades-shim.mjs",
       "simbolo": "gravarAtividades",
       "motivo": "persistência real do usuário no shim (handler/controle grava a loja do aluno); não é semente de boot",
@@ -53,18 +47,6 @@
       "caminho": "casca-real/shim-boot.mjs",
       "simbolo": "backupPreguicoso",
       "motivo": "callback adotarMaterial importa anotações do material adotado pelo usuário em pdf-notes.json; persistência real, não semente de boot",
-      "dono": "porte"
-    },
-    {
-      "caminho": "casca-real/shim-boot.mjs",
-      "simbolo": "definirSelecaoTutor",
-      "motivo": "persistência real do usuário no shim (handler/controle grava a loja do aluno); não é semente de boot",
-      "dono": "porte"
-    },
-    {
-      "caminho": "casca-real/shim-boot.mjs",
-      "simbolo": "gravarLojaTutorRetomada",
-      "motivo": "persistência real do usuário no shim (handler/controle grava a loja do aluno); não é semente de boot",
       "dono": "porte"
     },
     {

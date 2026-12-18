@@ -28,6 +28,11 @@ const U_NAO_ESTABELECIDA = '77777777-7777-4777-8777-777777777777';
 const U_CLAUDE = '11111111-1111-4111-8111-111111111111';
 const SES_LEGADO = 'ses_legado_opencode1';
 const T = (s) => 1700000000000 + s * 1000;
+const DIR_RETOMADA = '/tmp/casca-teste-retomada';
+const U_PORTE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const CAMINHO_PORTE = `${DIR_RETOMADA}/conversations/opencode-${U_PORTE}.json`;
+const CAMINHO_OPENCODE = `${DIR_RETOMADA}/conversations/opencode-${U_OPENCODE}.json`;
+const CAMINHO_NAO_ESTABELECIDA = `${DIR_RETOMADA}/conversations/opencode-${U_NAO_ESTABELECIDA}.json`;
 
 const arquivoOpenCode = `conversations/opencode-${U_OPENCODE}.json`;
 const arquivoNaoEstabelecida = `conversations/opencode-${U_NAO_ESTABELECIDA}.json`;
@@ -105,15 +110,29 @@ test('retomada: mescla servidor×retrato sem duplicar nem apagar o antigo', () =
 
 /* ---- fiação no shim-boot (window.desk real, invoke fake com servidor) ---- */
 
-/** @type {Map<string, string>} lojas próprias do porte (`estudo/*.json`) */
-const estudoVirtual = new Map([
-  ['tutor-sessoes.json', JSON.stringify({
-    counter: 1, current: 'ses_local_1',
-    sessions: [{id: 'ses_local_1', path: 'tutor/ses_local_1', label: 'Conversa 1',
-      preview: 'Porte atual', started: T(10), engine: 'opencode', origin: 'mesa', model: ''}],
-    selecao: null, resumos: {},
+/** @type {Map<string, string>} lojas próprias do porte (`estudo/*.json`); o
+ * `tutor-sessoes.json` antigo fica parado (sem escrita nova) como decoy. */
+const TUTOR_SESSOES_ANTIGO = JSON.stringify({
+  counter: 1, current: 'ses_local_1',
+  sessions: [{id: 'ses_local_1', path: 'tutor/ses_local_1', label: 'Conversa 1',
+    preview: 'Porte atual', started: T(10), engine: 'opencode', origin: 'mesa', model: ''}],
+  selecao: null, resumos: {},
+});
+const estudoVirtual = new Map([['tutor-sessoes.json', TUTOR_SESSOES_ANTIGO]]);
+/** @type {Map<string, string>} descritores nativos vivos */
+const conversasVirtual = new Map([
+  [`opencode-${U_PORTE}.json`, JSON.stringify({
+    schemaVersion: 1, engine: 'opencode', id: U_PORTE, nativeSessionId: 'ses_local_1',
+    nativeEstablished: true, courseId: 'calculo-legado-real', started: T(10), preview: 'Porte atual', messages: [],
   })],
 ]);
+const estadoInicial = {
+  courseId: 'calculo-legado-real', activeCourseId: 'calculo-legado-real', session: CAMINHO_PORTE,
+  courseStates: {'calculo-legado-real': {session: CAMINHO_PORTE, sessions: [
+    {path: CAMINHO_PORTE, started: T(10), preview: 'Porte atual'},
+  ]}},
+};
+let estadoVirtualTexto = JSON.stringify(estadoInicial);
 
 /** Servidor OpenCode fake com estado: sessões por `ses_` (nasce vazio). */
 const servidorSessoes = new Map();
@@ -166,17 +185,35 @@ function tutorHttpFake(metodo, rota, corpoTexto) {
   return {status: 404, payload: null};
 }
 
+/** @type {Record<string, (evento: any) => void>} */
+const escutasTauri = {};
 globalThis.window = globalThis;
 Object.defineProperty(globalThis, 'navigator', {value: {language: 'pt-BR', languages: ['pt-BR']}, configurable: true});
 globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
 /** @type {Map<string, (carga: any) => void>} */
 const eventosSse = new Map();
-globalThis.__TAURI__ = {event: {listen: async (/** @type {string} */ canal, /** @type {(carga: any) => void} */ fn) => { eventosSse.set(canal, fn); }}};
+globalThis.__TAURI__ = {
+  event: {
+    listen: async (/** @type {string} */ canal, /** @type {(evento: any) => void} */ tratar) => {
+      eventosSse.set(canal, tratar);
+      escutasTauri[canal] = tratar;
+      return () => {};
+    },
+  },
+};
 globalThis.__TAURI_INTERNALS__ = {
   invoke: async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
     if (comando === 'casca_config') {
-      return {dir: '/tmp/casca-teste-retomada', estadoJson: null, pdf: null, medir: false, tutorFake: true, tutorBinario: '/fake/opencode', capturarDisponivel: true};
+      return {dir: DIR_RETOMADA, estadoJson: estadoVirtualTexto, pdf: null, medir: false, tutorFake: true, tutorBinario: '/fake/opencode', capturarDisponivel: true};
     }
+    if (comando === 'casca_gravar_estado') { estadoVirtualTexto = String(args?.estadoJson || '{}'); return undefined; }
+    if (comando === 'casca_conversa_ler') return conversasVirtual.get(String(args?.nome || '')) ?? null;
+    if (comando === 'casca_conversa_gravar') {
+      conversasVirtual.set(String(args?.nome || ''), String(args?.texto || ''));
+      return `${DIR_RETOMADA}/conversations/${String(args?.nome || '')}`;
+    }
+    if (comando === 'casca_conversa_turno_ler') return null;
+    if (comando === 'casca_conversa_turno_remover') return false;
     if (comando === 'casca_config_ler') {
       return {existe: true, vault_existe: false, config: {
         vaultPath: '', runtimePath: '', piPath: '', claudePath: '', xournalPath: '', opencodePath: '',
@@ -222,7 +259,7 @@ test('abrir legado opencode retomável adota o ses_ e recria a sessão no servid
   const alvo = linhaPorTitulo(linhas, 'Equações do 1º grau');
   assert.ok(alvo, `legado na biblioteca: ${JSON.stringify(linhas.map((l) => l.title))}`);
   const carga = await desk.libraryChatOpen(alvo.id);
-  assert.equal(carga.session, `tutor/${U_OPENCODE}`, 'sessão = tutor/<UUID do descritor legado>, como o record.id fiel');
+  assert.equal(carga.session, CAMINHO_OPENCODE, 'sessão = caminho absoluto do descritor legado, como o record.id fiel');
   assert.equal(carga.engine, 'opencode');
   assert.deepEqual(carga.messages.map((/** @type {any} */ m) => m.content[0].text),
     ['Monte a equação', 'x + 3 = 10, então x = 7.']);
@@ -245,6 +282,12 @@ test('enviar na conversa legada retomada vai ao tutor no mesmo ses_ e volta no r
   const postPrompt = chamadasTutor.slice(antes).find((c) => c.metodo === 'POST' && c.rota === `/api/session/${SES_LEGADO}/prompt`);
   assert.ok(postPrompt, 'turno enviado ao POST /prompt do ses_ legado');
   assert.ok(String(postPrompt.corpo?.text || '').includes('E se somar 5 dos dois lados?'), 'texto do aluno no corpo');
+  /* O turno liquida pelo SSE do serve fake (texto + execução concluída),
+     como no app: o `turnoPrincipal` dobra a resposta no descritor vivo. */
+  escutasTauri['casca-tutor-sse']?.({payload: {type: 'session.text.ended', data: {
+    sessionID: SES_LEGADO, assistantMessageID: 'msg_resp_retomada', text: 'Resposta do tutor retomado.',
+  }}});
+  escutasTauri['casca-tutor-sse']?.({payload: {type: 'session.execution.succeeded', data: {sessionID: SES_LEGADO}}});
   /* Fiel (`tutor-engine-host.cjs:232`): estabelecida não carimba transcript
      importado (`!record.nativeEstablished` é falso). */
   const instrucoesEstabelecida = chamadasTutor
@@ -253,7 +296,7 @@ test('enviar na conversa legada retomada vai ao tutor no mesmo ses_ e volta no r
     .join('');
   assert.ok(!instrucoesEstabelecida.includes('Transcrição importada para continuar este estudo'),
     'conversa estabelecida não recebe transcrição importada no prompt');
-  assert.ok(eventos.some((e) => e.type === 'agent_start' && e.conversationId === `tutor/${U_OPENCODE}`),
+  assert.ok(eventos.some((e) => e.type === 'agent_start' && e.conversationId === CAMINHO_OPENCODE),
     `turno aberto na conversa adotada: ${JSON.stringify(eventos.map((e) => e.type))}`);
 
   const recarga = await desk.connect();
@@ -271,40 +314,42 @@ test('enviar na conversa legada retomada vai ao tutor no mesmo ses_ e volta no r
 });
 
 test('persistência: adoção única na loja do porte, sessão própria intacta, legado intacto', async () => {
-  const loja = JSON.parse(estudoVirtual.get('tutor-sessoes.json') || '{}');
-  const adotadas = (loja.sessions || []).filter((/** @type {any} */ s) => s.nativeSessionId === SES_LEGADO);
-  assert.equal(adotadas.length, 1, 'uma entrada só para o ses_ legado');
-  assert.equal(adotadas[0].id, U_OPENCODE, 'id do descritor = record.id UUID da fiel');
-  assert.equal(adotadas[0].nativeSessionId, SES_LEGADO, 'o ses_ legado fica em nativeSessionId');
-  assert.equal(loja.current, U_OPENCODE);
-  assert.equal(adotadas[0].path, `tutor/${U_OPENCODE}`);
-  assert.equal(adotadas[0].mensagensLegadas?.length, 4, 'antigo+novo persistido na loja própria');
-  assert.ok((loja.sessions || []).some((/** @type {any} */ s) => s.nativeSessionId === 'ses_local_1'
-    && s.path === 'tutor/ses_local_1' && s.preview === 'Porte atual'),
-  'sessão própria do porte migrada e preservada');
+  const estado = JSON.parse(estadoVirtualTexto || '{}');
+  const descAdotado = JSON.parse(conversasVirtual.get(`opencode-${U_OPENCODE}.json`) || '{}');
+  assert.equal(descAdotado.id, U_OPENCODE, 'id do descritor = record.id UUID da fiel');
+  assert.equal(descAdotado.nativeSessionId, SES_LEGADO, 'o ses_ legado fica em nativeSessionId');
+  assert.equal(descAdotado.messages?.length, 4, 'antigo+novo persistido no descritor vivo');
+  assert.equal(descAdotado.courseId, 'calculo-legado-real', 'descritor adotado guarda o curso real do descritor legado');
+  assert.equal(estado.session, CAMINHO_OPENCODE, 'a sessão corrente do estado é o descritor adotado');
+  const listaCurso = estado?.courseStates?.['calculo-legado-real']?.sessions || [];
+  const adotadas = listaCurso.filter((/** @type {any} */ s) => s.path === CAMINHO_OPENCODE);
+  assert.equal(adotadas.length, 1, 'uma entrada só para o descritor adotado');
+  const porte = JSON.parse(conversasVirtual.get(`opencode-${U_PORTE}.json`) || '{}');
+  assert.equal(porte.preview, 'Porte atual', 'sessão própria do porte preservada no descritor');
+  assert.ok(listaCurso.some((/** @type {any} */ s) => s.path === CAMINHO_PORTE),
+    'sessão própria do porte preservada na lista do curso');
+  assert.equal(estudoVirtual.get('tutor-sessoes.json'), TUTOR_SESSOES_ANTIGO,
+    'tutor-sessoes.json antigo fica parado, sem escrita nova');
   assert.deepEqual(legadoVirtual, legadoCopia, 'arquivo legado byte a byte intacto (adoção não escreve nele)');
 
   /* Listas sem duplicar: adotada sai da loja; a linha legada some. */
   const seletor = await desk.conversations();
-  const doLegado = seletor.filter((/** @type {any} */ l) => String(l.path || l.id || '').includes(SES_LEGADO) || String(l.path || '').includes(U_OPENCODE));
+  const doLegado = seletor.filter((/** @type {any} */ l) => l.path === CAMINHO_OPENCODE);
   assert.equal(doLegado.length, 1, `seletor sem duplicar: ${JSON.stringify(seletor.map((l) => l.path))}`);
   const biblioteca = await desk.libraryChats();
-  const bibLegado = biblioteca.filter((/** @type {any} */ l) => l.title === 'Equações do 1º grau' || String(l.session || '').includes(SES_LEGADO));
+  const bibLegado = biblioteca.filter((/** @type {any} */ l) => l.title === 'Equações do 1º grau');
   assert.equal(bibLegado.length, 1, `biblioteca sem duplicar: ${JSON.stringify(biblioteca.map((l) => [l.title, l.session]))}`);
   assert.equal(bibLegado[0].courseId, 'calculo-legado-real',
     'a linha adotada na biblioteca usa o courseId do descritor legado, não o fixo curso-b1');
-  assert.equal(adotadas[0].courseId, 'calculo-legado-real', 'entrada adotada guarda o curso real do descritor');
 });
 
 test('opencode não estabelecida sem ses_ retoma com id cunhado na loja própria', async () => {
   const token = `legado:${arquivoNaoEstabelecida}`;
   const carga = await desk.openSession(token);
-  const loja = JSON.parse(estudoVirtual.get('tutor-sessoes.json') || '{}');
-  const adotada = (loja.sessions || []).find((/** @type {any} */ s) => s.legadoRaiz === token);
-  assert.ok(adotada, `não estabelecida adotada pela raiz legada: ${JSON.stringify(loja.sessions)}`);
+  const adotada = JSON.parse(conversasVirtual.get(`opencode-${U_NAO_ESTABELECIDA}.json`) || '{}');
   assert.equal(adotada.id, U_NAO_ESTABELECIDA, 'id = record.id UUID do descritor legado');
   assert.match(String(adotada.nativeSessionId), /^ses_local_\d+$/, 'ses cunhado no padrão das sessões próprias fica em nativeSessionId');
-  assert.equal(carga.session, `tutor/${adotada.id}`);
+  assert.equal(carga.session, CAMINHO_NAO_ESTABELECIDA);
   assert.deepEqual(carga.messages.map((/** @type {any} */ m) => m.content[0].text), ['pergunta sem resposta']);
   assert.ok(servidorSessoes.has(adotada.nativeSessionId), 'sessão cunhada garantida no servidor (POST {id})');
   assert.ok(chamadasTutor.some((c) => c.metodo === 'POST' && c.rota === '/api/session' && c.corpo?.id === adotada.nativeSessionId),
