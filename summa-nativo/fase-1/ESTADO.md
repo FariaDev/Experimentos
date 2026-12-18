@@ -5762,6 +5762,12 @@ quando o disco estiver livre de capturas. Xournal/chave do OpenCode Go: aguarda 
 ### Disco
 - `target-tauri/debug` apagado sob a trava: 25.026.168 → 25.491.812 KiB livres. Novo build o refez e o livre caiu a
   22.230.816; apagado de novo: 24.834.364 KiB (~25,4 GB). Piso para trabalho novo: 25 GB.
+- 18/12, 07:02–08:32: a suíte dos logs (`73d3b1ae`) parou na guarda de 25 GB do bundle, com 24.140.620 KiB livres. Apagar 14 restos nossos
+  regeneráveis (12 cópias de app e 2 caixas de teste, ~400 MB) só subiu o livre em ~19 MB; caiu até 23.638.696 KiB.
+- 18/12, ~08:35: Lucas afinou os snapshots locais do Time Machine (`tmutil thinlocalsnapshots`): **23.638.696 → 42.149.244 KiB** livres.
+  Conferido de novo depois do aviso do Duet das 08:41: 42.038.488 KiB. A guarda não foi afrouxada.
+- Suíte do Mac OK em `60cf65d7` (atividades + logs + line-height empilhados; CI 50273297564 9/9): `orq5/suite-line-height-60cf65d7.log`,
+  dados reais iguais. É prova antecipada: o topo muda com `atividades-legado-lugar` e a suíte final se repete no sha exato.
 
 ### Aposentadas (branches mantidas)
 - `boot-batimento-fiel`; por atraso, refazer do topo quando chegar a vez: `estado-travado-p3-resync` `2b9d472c`, `despejo-float`
