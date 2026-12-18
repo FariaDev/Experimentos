@@ -3967,7 +3967,8 @@ async function executarPedidoMesa(pedido) {
       if (!ultima) {
         throw new Error(`Atividade: pecaId recebeu ${JSON.stringify(montado.pecaId)}; esperado id de peça publicada.`);
       }
-      const lido = await cartao.metodos.activityRead({id: ultima.id, version: ultima.version});
+      const escopoLeitura = await cartao.capturarEscopoAtividade();
+      const lido = await cartao.metodos.activityRead({id: ultima.id, version: ultima.version, scopeRef: escopoLeitura.scopeRef});
       definicao = lido?.spec?.peca;
       if (!definicao) {
         throw new Error(`Atividade: pecaId recebeu ${JSON.stringify(montado.pecaId)}; esperado id de peça publicada.`);
