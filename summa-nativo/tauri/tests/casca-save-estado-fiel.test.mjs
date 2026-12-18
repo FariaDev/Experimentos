@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {nucleos, ajudantes} from '../casca-real/nucleos-casca.mjs';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 
 const PDF_BIB = '/iso/biblioteca.pdf';
 const PDF_OUTRO = '/iso/outro.pdf';
@@ -26,6 +27,7 @@ async function carregarCasca({sufixo, estado = null, config = {}}) {
   let estadoPersistido = null;
   /** @type {Map<string, string>} */
   const estudio = new Map();
+  const lojaAtividades = criarLojaAtividadesFake();
   globalThis.__summaB7 = {nucleos, ajudantes};
   globalThis.window = globalThis;
   globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
@@ -45,6 +47,7 @@ async function carregarCasca({sufixo, estado = null, config = {}}) {
       if (comando === 'casca_estudo_ler') return estudio.get(args.nome) ?? null;
       if (comando === 'casca_estudo_gravar') { estudio.set(args.nome, args.texto); return null; }
       if (comando === 'casca_estudo_quarentenar') return null;
+      if (comando && comando.startsWith('casca_atividade_loja_')) return lojaAtividades.invoke(comando, args);
       if (comando === 'casca_curso_notas_listar') return [];
       if (comando === 'casca_curso_pdfs_listar') return [];
       if (comando === 'casca_caminho_real') return args.caminho;
@@ -59,7 +62,7 @@ async function carregarCasca({sufixo, estado = null, config = {}}) {
   await import(`../casca-real/shim-boot.mjs?save-fiel-${sufixo}`);
   const desk = globalThis.window.desk;
   const inicial = await desk.init();
-  return {desk, inicial, comandos, estudio, estadoPersistido: () => estadoPersistido};
+  return {desk, inicial, comandos, estudio, lojaAtividades, estadoPersistido: () => estadoPersistido};
 }
 
 test('pdfs: filtra contra allowed (slice 2 antes do filtro) e normaliza cada campo como a fiel', async () => {
@@ -313,19 +316,16 @@ test('releaseNotesSeen: texto corta em 24; não-texto/ausente mantém o corrente
 });
 
 test('quadroPiece: na Livre, sessão corrente e id seguro atualizam quadro[free:<id>] e o quadroOpen', async () => {
-  const {desk, inicial, estudio, estadoPersistido} = await carregarCasca({
+  const {desk, inicial, lojaAtividades, estadoPersistido} = await carregarCasca({
     sufixo: 'quadro', estado: null, config: {livre: true, pdf: null},
   });
   const sessaoId = inicial.workspace.sessionId;
   const sessaoAtual = inicial.session;
   assert.ok(sessaoId && sessaoAtual);
-  estudio.set('activities.json', JSON.stringify({
-    items: [{
-      version: 1, generation: 1, courseId: 'mesa-free', toolCallId: 'call-peca', scopeRef: 'esc', createdAt: 1,
-      id: 'act-peca1', hash: 'h1', conversationId: sessaoAtual, pieceCallId: 'call-peca',
-    }],
-    states: {}, previews: [], generations: {},
-  }));
+  lojaAtividades.semearIndice(sessaoAtual, [{
+    version: 1, generation: 1, toolCallId: 'call-peca', createdAt: 1,
+    id: 'act-peca1', hash: 'h1', conversationId: sessaoAtual, pieceCallId: 'call-peca',
+  }]);
   await desk.save({quadroPiece: {session: sessaoAtual, id: 'act-peca1'}});
   const salvo = estadoPersistido();
   assert.deepEqual(salvo.quadro[`free:${sessaoId}`], {tabs: ['act-peca1'], open: 'act-peca1'},

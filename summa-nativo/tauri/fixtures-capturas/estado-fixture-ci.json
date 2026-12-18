@@ -3,15 +3,45 @@
   "estado": "mesa-limpa",
   "preset": "mesa-limpa",
   "instanteMs": 1797260400000,
-  "hashDeclarado": "e97d482afcf79fc2d7964417373d48973141182b2e49e89be39a62ee62ad8639",
-  "hashFiel": "e97d482afcf79fc2d7964417373d48973141182b2e49e89be39a62ee62ad8639",
-  "hashPorte": "e97d482afcf79fc2d7964417373d48973141182b2e49e89be39a62ee62ad8639",
+  "hashDeclarado": "9e907f2d237ce637e1e54d9b98a2ec93d6fb77e0733234629ca54c19b3d28d2a",
+  "hashFiel": "9e907f2d237ce637e1e54d9b98a2ec93d6fb77e0733234629ca54c19b3d28d2a",
+  "hashPorte": "9e907f2d237ce637e1e54d9b98a2ec93d6fb77e0733234629ca54c19b3d28d2a",
   "camposDeBoot": {
     "fiel": {
-      "studyStats.meta.frozen": null
+      "studyStats.meta.frozen": null,
+      "conversations[].delivery": [
+        null
+      ],
+      "conversations[].messages": [
+        null
+      ],
+      "conversations[].nativeEstablished": [
+        false
+      ],
+      "conversations[].nativeTurns": [
+        null
+      ],
+      "free.workspaces[].nativePath": [],
+      "free.workspaces[].rev": [],
+      "free.workspaces[].updatedAt": []
     },
     "porte": {
-      "studyStats.meta.frozen": null
+      "studyStats.meta.frozen": null,
+      "conversations[].delivery": [
+        null
+      ],
+      "conversations[].messages": [
+        null
+      ],
+      "conversations[].nativeEstablished": [
+        false
+      ],
+      "conversations[].nativeTurns": [
+        null
+      ],
+      "free.workspaces[].nativePath": [],
+      "free.workspaces[].rev": [],
+      "free.workspaces[].updatedAt": []
     }
   },
   "divergenciaBoot": [],

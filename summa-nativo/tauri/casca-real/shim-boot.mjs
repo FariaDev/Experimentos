@@ -49,7 +49,7 @@ import {idiomaDoLocaleSistema, idiomaSalvoNormalizado, normalizarIdiomaTutor, re
 import {criarMetodosProvedores} from './provedores-shim.mjs';
 import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
-import {criarMetodosCartaoAtividades, montarDocumentoAtividade, normalizarSpecAtividade, sha256HexTexto} from './cartao-atividades-shim.mjs';
+import {criarMetodosCartaoAtividades, criarRascunhosPreviaAtividade, montarDocumentoAtividade, normalizarSpecAtividade, sha256HexTexto} from './cartao-atividades-shim.mjs';
 import {criarMetodosPeca, idAtividadeSeguro, mensagemErroPeca} from './peca-shim.mjs';
 import {criarLeitorPaginasPdf, renderizarPaginaPdf} from './pdfpagina-shim.mjs';
 import {lerPaginaCaderno, descomprimirGzipCaderno} from './caderno-shim.mjs';
@@ -199,10 +199,11 @@ let configCasca = null;
 
 /* Relógio congelado da prova de captura (harness-relogio): só com
    `SUMMA_NATIVO_RELOGIO_PROVA` no ambiente (o Rust responde em
-   `casca_relogio_prova`, validado lá) o `agora` do estudo e o da loja de
-   sessões (conversa nova) devolvem sempre esse instante; sem a env, `null`
-   e o relógio real manda — em produção a costura é inerte. As sondas
-   seguem no relógio real (os waits delas dependem dele). */
+   `casca_relogio_prova`, validado lá) o `agora` do estudo, o da loja de
+   sessões (conversa nova), o do chat lateral, o da Livre, o dos quadros e o
+   do apoio (continuação de conversa) devolvem sempre esse instante; sem a
+   env, `null` e o relógio real manda — em produção a costura é inerte. As
+   sondas seguem no relógio real (os waits delas dependem dele). */
 /** @type {number | null} */
 let relogioProvaMs = null;
 
@@ -890,7 +891,7 @@ const recuperacaoModeloTutor = criarRecuperacaoModelo({
     ? {model: `${selecaoTutor.provider}/${selecaoTutor.id}`, effort: selecaoTutor.effort || null, name: selecaoTutor.name}
     : null),
   buscarPadrao: async () => {
-    const resposta = await tutorHttp('GET', '/api/model/default').catch(() => null);
+    const resposta = await tutorHttp('GET', '/api/model/default', undefined, 15000).catch(() => null);
     const dado = resposta?.status === 200 && resposta.payload?.data && typeof resposta.payload.data === 'object'
       ? resposta.payload.data : null;
     const providerID = dado && typeof dado.providerID === 'string' ? dado.providerID : '';
@@ -1012,6 +1013,7 @@ async function garantirTutor() {
 const relinkTutorPonteBase = criarReligadorPonteTutor({
   ponteSubida: () => ponteTutorSubida,
   tutorOcupado: () => tradutorTutor.ocupado() || tradutorTutor.compactando(),
+  invalidarConnect: () => invalidarConnectTutor?.(),
   gravarEstado: async () => { await gravarEstadoComAviso('relinkTutor'); },
   pararPonte: async () => {
     await invoke('casca_tutor_parar');
@@ -1288,6 +1290,7 @@ async function historicoDoDescritorPrincipal() {
 lateral = criarLateral({
   invoke, tutorHttp, garantirTutor, tutorLigado, registrarReal, registrarChamada, stubNomeado,
   dirCasca: () => String(configCasca?.dir || ''),
+  agora: () => relogioProvaMs ?? Date.now(),
   sessaoPrincipal: () => (escopoLegadoVar
     ? {id: escopoLegadoVar.token, path: escopoLegadoVar.token, courseId: escopoLegadoVar.courseId}
     : {id: String(sessaoAtualVar.nativeSessionId || sessaoAtualVar.id),
@@ -1332,7 +1335,7 @@ lateral = criarLateral({
 async function buscarCatalogoTutor() {
   if (configCasca?.tutorReal === true) await garantirTutor();
   try {
-    const resposta = await tutorHttp('GET', '/api/model');
+    const resposta = await tutorHttp('GET', '/api/model', undefined, 15000);
     if (resposta?.status !== 200) return [];
     const modelos = catalogoDoServe(resposta.payload);
     if (modelos.length) {
@@ -1606,6 +1609,7 @@ const {quadroGuardado: _quadroGuardadoB4, resetRestored: resetarGgbRestored, ...
   }),
   snapshotPersistido: () => String(estadoEmMemoria.ggbBase64 || ''),
   alvoSnapshot: () => alvoSnapshotGgb(),
+  agora: () => relogioProvaMs ?? Date.now(),
   lerGuardadas: (chave) => invoke('casca_ggb_guardados_ler', {chave}),
   gravarGuardadas: (chave, itens) => invoke('casca_ggb_guardados_gravar', {chave, itens}),
   // A vista inteira do applet (o `capturePage` fiel): recorte da
@@ -1659,7 +1663,7 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
     }
     return {text: null, reason: 'timeout'};
   } finally {
-    await tutorHttp('DELETE', `/api/session/${encodeURIComponent(idSessaoInk)}?location[directory]=${encodeURIComponent(diretorio)}`).catch(() => null);
+    await tutorHttp('DELETE', `/api/session/${encodeURIComponent(idSessaoInk)}?location[directory]=${encodeURIComponent(diretorio)}`, undefined, 5000).catch(() => null);
   }
 }
 
@@ -2500,7 +2504,7 @@ const livreSessoes = criarSessoesLivres({
   textosOcupado: () => (idioma === 'en'
     ? {operacao: 'Wait for the operation in progress to finish.', troca: 'Wait for the session switch to finish.'}
     : {operacao: 'Aguarde a operação em andamento terminar.', troca: 'Aguarde a troca de sessão terminar.'}),
-  agoraIso: () => new Date().toISOString(),
+  agoraIso: () => new Date(relogioProvaMs ?? Date.now()).toISOString(),
   novoId: () => crypto.randomUUID(),
   novoCaminhoNativo: async (/** @type {string} */ engine, /** @type {string} */ sessionId) => {
     if (tutorLigado() && novoCaminhoTutorApoio) {
@@ -2557,7 +2561,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   }),
   sha256Hex: sha256HexBytes,
   novoId: () => crypto.randomUUID(),
-  agoraIso: () => new Date().toISOString(),
+  agoraIso: () => new Date(relogioProvaMs ?? Date.now()).toISOString(),
   registrarReal, registrarChamada,
   /* D2 (B.11): a janela escondida do porte gera o PDF (createPDF do
      WKWebView sobre a página de impressão fiel); o curso e a cópia moram
@@ -2700,7 +2704,10 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   adotarPromocao: async (/** @type {any} */ alvo) => {
     /* A adoção pós-commit fiel (`free-promotion-host.cjs:155-168`):
        `courseStates[novo]`, `applyCourse` (layout/estudo/ggb do courseState
-       novo), `ggbCache.persist` e `persist()` — adiado pelo freeMutate. */
+       novo), `ggbCache.persist` e `persist()` — adiado pelo freeMutate.
+       `stopBridge('promoção da aba Livre para matéria')` (`:166`) primeiro. */
+    invalidarConnectTutor?.();
+    escopoLegadoVar = null;
     await turnoPrincipal.aguardar();
     turnoPrincipal.reiniciarServico?.();
     metodosConfig.adotarConfigPromovida(alvo.configAtualizada);
@@ -2787,6 +2794,7 @@ function obterAbridorQuadro9() {
       comMutacao: (/** @type {string} */ rotulo, /** @type {any} */ fn) => livreSessoes.comMutacao(rotulo, fn),
       comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
     },
+    invalidarConnect: () => { invalidarConnectTutor?.(); escopoLegadoVar = null; },
     cursoCorrente: () => ({
       courseId: String(estadoEmMemoria.courseId || estadoEmMemoria.activeCourseId || 'curso-b1'),
       session: sessaoB7(),
@@ -2802,7 +2810,7 @@ function obterAbridorQuadro9() {
         estadoEmMemoria = {...estadoEmMemoria, quadro};
       },
     },
-    agora: () => Date.now(),
+    agora: () => relogioProvaMs ?? Date.now(),
   });
   return abridorQuadro9;
 }
@@ -2932,7 +2940,7 @@ async function persistirCursoDaMesa() {
   const sessao = typeof estadoEmMemoria.session === 'string' ? estadoEmMemoria.session : '';
   const sessions = Array.isArray(anterior.sessions) ? anterior.sessions.slice() : [];
   if (sessao && !sessions.some((/** @type {any} */ item) => item?.path === sessao)) {
-    sessions.push({path: sessao, started: Date.now(), preview: ''});
+    sessions.push({path: sessao, started: relogioProvaMs ?? Date.now(), preview: ''});
   }
   const sessionStudies = {...(anterior.sessionStudies && typeof anterior.sessionStudies === 'object' ? anterior.sessionStudies : {})};
   const sessionLayouts = {...(anterior.sessionLayouts && typeof anterior.sessionLayouts === 'object' ? anterior.sessionLayouts : {})};
@@ -3142,6 +3150,8 @@ async function trocarCursoLivre(idBruto) {
       registrarCursoAntesDoLivre();
     }
     const registro = await livreSessoes.garantirAtivo();
+    invalidarConnectTutor?.();
+    escopoLegadoVar = null;
     await aplicarHidratacaoLivre(registro);
     await gravarEstadoImediato19();
     await reiniciarConcessoesLeitor();
@@ -3152,6 +3162,10 @@ async function trocarCursoLivre(idBruto) {
   const idsConhecidos = new Set(((dadosPre?.courses || [])).map((/** @type {any} */ curso) => curso?.id));
   idsConhecidos.add('curso-b1');
   if (!id || !idsConhecidos.has(id)) throw new Error('Matéria não encontrada.');
+  /* Fiel `switch-course` (`boot-ipc-host.mts:87-94`): validação do destino
+     acima; `persist(); parkBridge/stopBridge` só depois, antes de applyCourse. */
+  invalidarConnectTutor?.();
+  escopoLegadoVar = null;
   /* `switch-course` fiel (`boot-ipc-host.mts:87-94`): persist() antes de
      applyCourse(id) guarda a matéria que sai em courseStates; depois de
      applyCourse o persist() guarda a matéria nova e o desk. */
@@ -3170,6 +3184,7 @@ const metodosConfig = criarMetodosConfig({
   comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
   afirmarSemMutacao: () => livreSessoes.afirmarSemMutacao(),
   afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
+  invalidarConnect: () => invalidarConnectTutor?.(),
   dirCasca: () => configCasca?.dir || '',
   lerConfigCasca: () => lerConfigCasca(),
   lerEstado: () => estadoEmMemoria,
@@ -3582,12 +3597,28 @@ function obterLivrosB7() {
 /** O medidor de prévia (B.8), criado na primeira chamada MCP de atividade. */
 let medidorPrevia = null;
 
+/** Rascunhos de prévia compartilhados entre o medidor e o cartão
+    (`desk/activity-preview-drafts.cjs`: TTL 30 min, teto 32, escopo da conversa). */
+let rascunhosPreviaB7 = null;
+function obterRascunhosPreviaB7() {
+  if (!rascunhosPreviaB7) rascunhosPreviaB7 = criarRascunhosPreviaAtividade();
+  return rascunhosPreviaB7;
+}
+
 function obterMedidorPrevia() {
   /* Costura de teste (B.11 fatia 11): o teste Node injeta um medidor falso
      com este nome antes de importar o shim — em produção nunca existe. */
   if (/** @type {any} */ (globalThis).__summaMedidorPrevia) return /** @type {any} */ (globalThis).__summaMedidorPrevia;
   if (medidorPrevia) return medidorPrevia;
   const {ajudantes} = nucleosB7();
+  /* `previewSpec` fiel (`desk/activity-preview.cjs:67-81`) preserva `peca` no
+     spec normalizado para a janela oculta montar o kit (`activity-document.cjs:
+     66-97`); as opções abaixo levam o spec.peca ao documento da medição. */
+  const opcoesPecaDocumento = () => ({
+    corpoPeca: (peca) => obterPeca12().montarCorpoPeca(peca),
+    cssPeca: () => obterPeca12().cssRoteiro(),
+    idioma: idiomaPeca12(),
+  });
   medidorPrevia = criarMedidorDePrevia({
     /* B.11 fatia 11: o tema do pedido (`dark`/`light`) monta medição e
        impressão com os mesmos bytes; sem tema, o `system` de antes. */
@@ -3595,6 +3626,7 @@ function obterMedidorPrevia() {
       normalizarSpecAtividade(spec),
       {id: 'previa-medicao', version: 1, hash: 'medicao', theme: tema || 'system'},
       ajudantes.documentThemeCss(tema || 'system', 'graphite'),
+      opcoesPecaDocumento(),
     ),
     /* Variante estática para a impressão da prévia (iframe srcdoc da
        impressora, onde script inline não roda no WebKit). */
@@ -3602,7 +3634,7 @@ function obterMedidorPrevia() {
       normalizarSpecAtividade(spec),
       {id: 'previa-impressao', version: 1, hash: 'impressao', theme: tema || 'system'},
       ajudantes.documentThemeCss(tema || 'system', 'graphite'),
-      {estatico: true},
+      {estatico: true, ...opcoesPecaDocumento()},
     ),
     /* Prévia viva pelo protocolo mesa-activity: (o srcdoc herda o CSP da
        casca e o filho não executa script nenhum no WebKit — medido). */
@@ -3815,12 +3847,7 @@ async function executarPedidoMesa(pedido) {
   }
   const cartao = obterCartaoB7();
   const {id: _idPedido, kind: _kindPedido, cardKind: _cardKindPedido, ...plano} = pedido;
-  const specPlano = () => {
-    const medidor = obterMedidorPrevia();
-    const idPrevia = typeof pedido.previaId === 'string' && pedido.previaId ? pedido.previaId : null;
-    const daPrevia = idPrevia ? medidor.specDaPrevia(idPrevia) : null;
-    return daPrevia || pedido.spec || plano;
-  };
+  const specPlano = () => pedido.spec || plano;
   if (pedido.kind === 'card') {
     if (pedido.cardKind === 'note') {
       const nota = await cartao.mostrarCartaoNota({titulo: pedido.titulo || pedido.args?.titulo, conteudo: pedido.conteudo || pedido.args?.conteudo});
@@ -3852,7 +3879,8 @@ async function executarPedidoMesa(pedido) {
       ? Math.min(1600, Math.max(240, larguraNumero)) : 360;
     const temaTexto = temaPrevia === 'dark' ? 'escuro' : 'claro';
     const medidor = obterMedidorPrevia();
-    const medido = await medidor.medir(specPlano(), temaPrevia, larguraPrevia);
+    const specMedido = specPlano();
+    const medido = await medidor.medir(specMedido, temaPrevia, larguraPrevia);
     /* B7: o console completo do runtime (o `consoleOf` fiel); o fallback
        mantém a costura dos falsos antigos, que só devolviam `errors`. */
     const mensagens = Array.isArray(medido.consoleMessages)
@@ -3861,40 +3889,51 @@ async function executarPedidoMesa(pedido) {
         level: 'error', text: typeof erro === 'string' ? erro : String(erro?.message || erro),
       }));
     const alturaPrevia = Math.min(4000, Math.max(48, Number(medido.height) || 48));
-    const impresso = await obterImpressora().imprimir(medidor.montarDocumentoEstatico(specPlano(), temaPrevia), {
+    const impresso = await obterImpressora().imprimir(medidor.montarDocumentoEstatico(specMedido, temaPrevia), {
       largura: larguraPrevia, altura: alturaPrevia, tema: temaTexto,
     });
+    const previaId = typeof medido.previaId === 'string' && medido.previaId ? medido.previaId : '';
+    /* `activity-preview.cjs:268`: a prévia guarda o rascunho no escopo da
+       conversa (TTL 30 min, teto 32; `activity-preview-drafts.cjs:22-23,103-105`). */
+    const escopoPrevia = previaId ? await cartao.capturarEscopoAtividade() : null;
+    if (previaId && escopoPrevia) cartao.registrarPreviaMedida(escopoPrevia, previaId, specMedido);
     const resultado = {
-      previewed: true, previaId: medido.previaId, width: larguraPrevia,
+      previewed: true, previaId, width: larguraPrevia,
       theme: temaTexto, capturedHeight: alturaPrevia,
       contentHeight: Number(medido.height) || 0, consoleMessages: mensagens,
       /* C3: o screenshot carrega o tamanho, como o do host fiel. */
       screenshot: {data: impresso.data, mimeType: impresso.mimeType, width: impresso.width, height: impresso.height},
     };
-    if (!mensagens.some((/** @type {any} */ m) => m.level === 'error') && !(medido.errors || []).length) {
-      const previaId = typeof medido.previaId === 'string' && medido.previaId ? medido.previaId : '';
-      if (previaId) {
-        try {
-          /* `publishPreviewResult` fiel (`activity-host.cjs:152-166`): publica o
-             rascunho no id sintético `previa:<previaId>` (`:161`). */
-          const escopo = await cartao.capturarEscopoAtividade();
-          const specPrevia = specPlano();
-          const publicado = await cartao.publicarAtividadeDaPonte({
-            scopeRef: escopo.scopeRef,
-            spec: {...specPrevia, previaId},
-            toolCallId: `previa:${previaId}`,
-          });
-          resultado.activity = {id: publicado.id, version: publicado.version};
-        } catch (erro) {
-          resultado.publishError = erro instanceof Error ? erro.message : String(erro);
+    if (previaId && escopoPrevia && !mensagens.some((/** @type {any} */ m) => m.level === 'error') && !(medido.errors || []).length) {
+      try {
+        /* `publishPreviewResult` fiel (`activity-host.cjs:152-166`): publica o
+           rascunho no id sintético `previa:<previaId>` (`:161`); sem rascunho
+           (vencido/outra conversa) devolve o resultado sem publicar. */
+        const publicado = await cartao.publicarResultadoPreviaAtividade({
+          scopeRef: escopoPrevia.scopeRef, previaId,
+        });
+        /* `publishPreviewResult` fiel (`desk/activity-host.cjs:160-162`):
+           `{id, version, title, ...(view?), ...(revision?)}`. */
+        if (publicado) {
+          resultado.activity = {
+            id: publicado.id, version: publicado.version, title: publicado.title,
+            ...(publicado.view ? {view: publicado.view} : {}),
+            ...(publicado.revision ? {revision: true} : {}),
+          };
         }
+      } catch (erro) {
+        resultado.publishError = erro instanceof Error ? erro.message : String(erro);
       }
     }
     return resultado;
   }
   if (pedido.kind === 'activity-publish') {
-    const spec = specPlano();
-    if (!spec || (!spec.html && !spec.js && !pedido.previaId)) throw new Error('A atividade precisa de html ou js: os dois vieram vazios.');
+    const previaIdPedido = typeof plano.previaId === 'string' && plano.previaId ? plano.previaId : '';
+    /* Com previaId a ponte manda só textos + previaId (`activity-bridge.cjs:
+       144-173`): o conteúdo vem do rascunho; html/css/js junto com previaId
+       segue para o conflito fiel (`:146-150`). */
+    const spec = previaIdPedido ? (pedido.spec || plano) : specPlano();
+    if (!spec || (!spec.html && !spec.js && !previaIdPedido)) throw new Error('A atividade precisa de html ou js: os dois vieram vazios.');
     const escopo = await cartao.capturarEscopoAtividade();
     const toolCallIdPedido = typeof plano.toolCallId === 'string' && plano.toolCallId
       ? plano.toolCallId
@@ -3903,7 +3942,7 @@ async function executarPedidoMesa(pedido) {
     const specPublicacao = {
       ...spec,
       ...(typeof plano.activityId === 'string' && plano.activityId ? {activityId: plano.activityId} : {}),
-      ...(typeof plano.previaId === 'string' && plano.previaId ? {previaId: plano.previaId} : {}),
+      ...(previaIdPedido ? {previaId: previaIdPedido} : {}),
     };
     const publicado = await cartao.publicarAtividadeDaPonte({
       scopeRef: escopo.scopeRef, spec: specPublicacao, toolCallId,
@@ -3951,7 +3990,8 @@ async function executarPedidoMesa(pedido) {
       if (!ultima) {
         throw new Error(`Atividade: pecaId recebeu ${JSON.stringify(montado.pecaId)}; esperado id de peça publicada.`);
       }
-      const lido = await cartao.metodos.activityRead({id: ultima.id, version: ultima.version});
+      const escopoLeitura = await cartao.capturarEscopoAtividade();
+      const lido = await cartao.metodos.activityRead({id: ultima.id, version: ultima.version, scopeRef: escopoLeitura.scopeRef});
       definicao = lido?.spec?.peca;
       if (!definicao) {
         throw new Error(`Atividade: pecaId recebeu ${JSON.stringify(montado.pecaId)}; esperado id de peça publicada.`);
@@ -4537,7 +4577,9 @@ function obterCartaoB7() {
   const {nucleos, ajudantes} = nucleosB7();
   cartaoB7 = criarMetodosCartaoAtividades({
     invoke, nucleos, ajudantes,
-    agora: () => Date.now(),
+    rascunhosPrevia: obterRascunhosPreviaB7(),
+    agora: () => relogioProvaMs ?? Date.now(),
+    diretorioCasca: () => String(configCasca?.dir || ''),
     /* Guardas da loja Livre (o `activityScopeIsCurrent`/`activityMutate`
        fiéis: boot-host.mts:261 e desk-guards-host.cjs:42-44). */
     emNavegacao: () => livreSessoes.navegacaoAtiva(),
@@ -5554,11 +5596,13 @@ const deskReal = {
   /* Tutor real sobre o fake (B.3): métodos em apoio-shim.mjs. */
   ...criarMetodosTutor({
     tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
+    agora: () => relogioProvaMs ?? Date.now(),
     afirmarSemMutacao: () => livreSessoes.afirmarSemMutacao(),
     afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
     geracaoServe: () => geracaoDoServe,
     tutorReal: () => configCasca?.tutorReal === true,
     registrarInvalidadorConnect: (/** @type {() => void} */ fn) => { invalidarConnectTutor = fn; },
+    limparEscopoLegado: () => { escopoLegadoVar = null; },
     modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
     ponteTutorSubida: () => ponteTutorSubida,
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
@@ -5849,6 +5893,10 @@ novoCaminhoTutorApoio = deskReal.newSession;
     if (pedido.engine != null && pedido.engine !== 'opencode') {
       throw new Error(`new-session: recebido engine ${JSON.stringify(pedido.engine)}; esperado "opencode" ou null.`);
     }
+    /* Fiel `new-session` Livre (`session-library-host.cjs:102-114`): depois
+       da validação do motor; zera a vaga antes de criar/hidratar. */
+    invalidarConnectTutor?.();
+    escopoLegadoVar = null;
     lateral.suspender();
     hostRevisao?.cancelarTudo('session');
     geracaoRevisao += 1;
@@ -5875,7 +5923,16 @@ novoCaminhoTutorApoio = deskReal.newSession;
       throw new Error('Esta sessão livre virou uma matéria que não está neste porte.');
     }
     const atual19 = livreSessoes.ativo();
-    if (atual19 && registroToken.id === atual19.id && registroToken.nativePath) return dadosMesaCorrente();
+    /* Com escopo legado aberto sobre a Livre, o atalho não pode devolver a
+       carga sem limpar o escopo: a legada ocupa o histórico vivo, como na
+       fiel (`session-library-host.cjs:77`), e reabrir a Livre segue o caminho
+       completo (persist, stopBridge, hydrateFreeRecord). */
+    if (!escopoLegadoVar && atual19 && registroToken.id === atual19.id && registroToken.nativePath) return dadosMesaCorrente();
+    /* Fiel `open-session` Livre (`session-library-host.cjs:64-80`): registro
+       existe e não está promovido (validações acima); zera a vaga antes de
+       trocar a sessão Livre. */
+    invalidarConnectTutor?.();
+    escopoLegadoVar = null;
     lateral.suspender();
     hostRevisao?.cancelarTudo('session');
     geracaoRevisao += 1;
@@ -6143,7 +6200,6 @@ function montarCargaLegada(token, dados, sessions, sessaoOverride) {
 /** @param {string} token @param {string} [courseIdHint] @returns {Promise<Record<string, any>>} */
 async function abrirLegado(token, courseIdHint = '') {
   if (!leitorLegado) throw new Error(`Conversa legada indisponível: ${token}`);
-  invalidarConnectTutor?.();
   const dados = await leitorLegado.abrirConversa(token);
   const destino = dados.courseId || courseIdHint;
   if (destino && destino !== cursoAtualB7().id) {
@@ -6152,7 +6208,6 @@ async function abrirLegado(token, courseIdHint = '') {
     }
   }
   lateral.suspender();
-  escopoLegadoVar = null;
   const retomavel = ehRetomavelLegada(dados);
   /* O `ses_` vivo mora no descritor da conversa adotada; a sessão é o
      caminho absoluto de `conversations/opencode-<uuid>.json`, como a fiel. */
@@ -6165,6 +6220,10 @@ async function abrirLegado(token, courseIdHint = '') {
     sessaoAdotada = adotada.caminho;
     const curso = String(adotada.registro?.courseId || destino || cursoAtualB7().id || '');
     cursoAdotado = curso;
+    /* Descritor legado validado e adotado; `stopBridge` só agora, antes de
+       mudar a sessão corrente (fiel `session-library-host.cjs:87,99`). */
+    invalidarConnectTutor?.();
+    escopoLegadoVar = null;
     await sessoes.definirCorrenteDoCurso(curso, sessaoAdotada, {gravar: true, origem: 'abrirLegado'});
     const publico = await sessoes.publicoDeCaminho(sessaoAdotada);
     if (sessoes.caminhoAtualDoCurso(curso) === sessaoAdotada) trocarSessaoAtual(publico);
@@ -6181,6 +6240,7 @@ async function abrirLegado(token, courseIdHint = '') {
     && sessaoAtualVar.path === sessaoAdotada
     && sessoes.caminhoAtualDoCurso(cursoAdotado || String(destino || cursoAtualB7().id || '')) === sessaoAdotada;
   if (!retomavel) {
+    invalidarConnectTutor?.();
     escopoLegadoVar = {token, courseId: destino || cursoAtualB7().id, engine: dados.engine};
   } else if (aindaNaAdotada()) {
     escopoLegadoVar = {
@@ -6247,23 +6307,13 @@ async function abrirLegado(token, courseIdHint = '') {
 {
   const openSessionAntesLegado = deskReal.openSession;
   deskReal.openSession = async (/** @type {any} */ arquivo) => {
-    invalidarConnectTutor?.();
     if (typeof arquivo === 'string' && arquivo.startsWith(PREFIXO_LEGADO)) return abrirLegado(arquivo);
-    escopoLegadoVar = null;
     return openSessionAntesLegado(arquivo);
   };
   const newSessionAntesLegado = deskReal.newSession;
-  deskReal.newSession = async (/** @type {any} */ opcoes) => {
-    invalidarConnectTutor?.();
-    escopoLegadoVar = null;
-    return newSessionAntesLegado(opcoes);
-  };
+  deskReal.newSession = async (/** @type {any} */ opcoes) => newSessionAntesLegado(opcoes);
   const switchCourseAntesLegado = deskReal.switchCourse;
-  deskReal.switchCourse = async (/** @type {any} */ destino) => {
-    invalidarConnectTutor?.();
-    escopoLegadoVar = null;
-    return switchCourseAntesLegado(destino);
-  };
+  deskReal.switchCourse = async (/** @type {any} */ destino) => switchCourseAntesLegado(destino);
   const connectAntesLegado = deskReal.connect;
   connectNormalTutor = connectAntesLegado;
   deskReal.connect = async () => {
@@ -6567,6 +6617,7 @@ function backupPreguicoso() {
       /* O `withRestore: ggb.withoutSnapshots` fiel (`main.cjs:271` →
          `study-backup-host.cjs:42`): o restauro de backup suspende os snapshots. */
       withRestore: (run) => metodosGgbQuadro.withoutSnapshots(run),
+      invalidarConnect: () => { invalidarConnectTutor?.(); escopoLegadoVar = null; },
       cursoAtivoId: cursoAtivoIdBackup,
       cursos: cursosBackup,
       ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
