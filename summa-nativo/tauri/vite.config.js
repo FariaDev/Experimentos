@@ -37,6 +37,19 @@ function cascaNodeModules() {
   };
 }
 
+/* O leitor de PDF recebe o pdf.js pela casca do porte, que acerta a altura das
+   páginas no WebKit (item 213). Vem antes de `cascaNodeModules`. */
+/** @returns {import('vite').Plugin} */
+function pdfjsDoPorte() {
+  return {
+    name: 'summa-nativo-pdfjs-do-porte',
+    resolveId(id, importer) {
+      if (!importer?.split('?')[0].endsWith('casca-real/src/pdf/pdfjs-loader.mjs') || !id.endsWith('pdfjs-dist/build/pdf.mjs')) return null;
+      return path.join(TAURI_DIR, 'casca-real', 'pdfjs-porte.mjs');
+    },
+  };
+}
+
 /* As pastas de dados do pdf.js (cmaps/fontes/wasm) são copiadas para
    public/pdfjs-dist/ por scripts/copiar-pdfjs.mjs (predev/prebuild): o
    publicDir as serve no dev e as leva ao build, e o Tauri recusa a pasta
@@ -67,5 +80,5 @@ export default defineConfig({
       },
     },
   },
-  plugins: [semAtributoJson(), cascaNodeModules(), pluginFolhasViteIgnore(TAURI_DIR)],
+  plugins: [semAtributoJson(), pdfjsDoPorte(), cascaNodeModules(), pluginFolhasViteIgnore(TAURI_DIR)],
 });
