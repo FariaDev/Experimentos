@@ -6872,13 +6872,12 @@ function backupPreguicoso() {
       },
       adotarMaterial: async (resultado) => {
         const curso = resultado.course;
-        /* `main.cjs:280-284` (adopt): a matéria importada entra no config
-           gravado e `courses = mergeCourses(config, appendLog)` a soma ao
-           `live.courses` (config + cofre descoberto − ocultas). O extra em
-           `estadoEmMemoria.courses` segue para o fallback de testes antigos
-           sem config carregada. */
+        /* `main.cjs:280-284` (adopt) com `adoptPackage`: falha ao gravar o
+           config aborta a adoção com o erro visível antes de mudar
+           `estadoEmMemoria`, notas ou estado gravado; id repetido em
+           `live.courses` sobe `err.course.importExists` (`main.cjs:281`). */
         if (curso?.id) {
-          await metodosConfig.adotarCursoImportado({id: curso.id, name: curso.name, path: curso.path}).catch(() => null);
+          await metodosConfig.adotarCursoImportado({id: curso.id, name: curso.name, path: curso.path});
         }
         const lista = Array.isArray(estadoEmMemoria.courses) ? estadoEmMemoria.courses : [];
         if (curso?.id && !lista.some((item) => item?.id === curso.id)) {

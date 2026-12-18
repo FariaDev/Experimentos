@@ -104,6 +104,11 @@ async function subirCasca({sufixo, vault, estadoInicial, configInicial, pastaPai
   /** @type {string[]} */
   const pastasAbertas = [];
   const estudo = new Map();
+  let falharConfigGravar = false;
+  let idCursoImportado = 'importada';
+  let gravacoesEstado = 0;
+  let gravacoesEstudo = 0;
+  const arquivoPacote = path.join(os.tmpdir(), `pacote-sintetico-${sufixo}.mesa-materia`);
   const platform = process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'macos' : 'linux';
   let proximoId = 0;
   const promo = {plano: /** @type {any} */ (null)};
@@ -135,10 +140,12 @@ async function subirCasca({sufixo, vault, estadoInicial, configInicial, pastaPai
         return descobrirComandoSintetico(configAtual?.vaultPath);
       }
       if (comando === 'casca_config_gravar') {
+        if (falharConfigGravar) throw new Error('falha sintética ao gravar a configuração');
         configAtual = JSON.parse(args.configJson);
         return {ok: true};
       }
       if (comando === 'casca_gravar_estado') {
+        gravacoesEstado += 1;
         estadoJson = args.estadoJson;
         return null;
       }
@@ -148,8 +155,33 @@ async function subirCasca({sufixo, vault, estadoInicial, configInicial, pastaPai
       }
       if (comando === 'casca_barra_modo') return 'system';
       if (comando === 'casca_escolher') {
-        if (args?.tipo === 'pasta' && pastaPaiPromocao) return {caminho: pastaPaiPromocao};
+        if ((args?.tipo === 'pasta' || args?.tipo === 'pasta-criar') && pastaPaiPromocao) return {caminho: pastaPaiPromocao};
+        if (args?.tipo === 'mesa-materia') return {caminho: arquivoPacote};
         return null;
+      }
+      if (comando === 'casca_stat_simples') {
+        return {tamanho: 10, mtimeMs: 0, ehArquivo: String(args.caminho || '') === arquivoPacote};
+      }
+      if (comando === 'casca_pacote_preparar') {
+        return {
+          destination: {dir: path.join(String(args.pastaDestino || ''), 'Importada'), name: 'Importada', renamed: false},
+          counts: {files: 1, bytes: 10, materials: 1, learning: 0, conversations: 0, stores: 0},
+          conversations: [],
+        };
+      }
+      if (comando === 'casca_pacote_importar') {
+        const destination = path.join(String(args.pastaDestino || ''), 'Importada');
+        const materialsDir = path.join(destination, 'materiais');
+        fs.mkdirSync(materialsDir, {recursive: true});
+        return {
+          imported: true, destination, courseId: idCursoImportado, materialsDir,
+          learningDir: path.join(destination, 'estudo'), storeDir: path.join(destination, 'mesa'),
+          conversationsDir: path.join(destination, 'conversas'), files: 1, record: {},
+          annotationsItems: [{
+            id: 'n-importada', kind: 'note', quote: 'q', note: 'n',
+            ref: {name: 'a.pdf', rel: 'a.pdf', path: path.join(materialsDir, 'a.pdf'), page: 1},
+          }],
+        };
       }
       if (comando === 'casca_livre_promover_preparar') {
         proximoId += 1;
@@ -175,7 +207,11 @@ async function subirCasca({sufixo, vault, estadoInicial, configInicial, pastaPai
       if (comando === 'casca_livre_diario_concluir') return null;
       if (comando === 'casca_livre_diarios_listar') return [];
       if (comando === 'casca_estudo_ler') return estudo.get(args.nome) ?? null;
-      if (comando === 'casca_estudo_gravar') { estudo.set(args.nome, args.texto); return null; }
+      if (comando === 'casca_estudo_gravar') {
+        gravacoesEstudo += 1;
+        estudo.set(args.nome, args.texto);
+        return null;
+      }
       if (comando === 'casca_estudo_quarentenar') return null;
       if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
       if (comando === 'casca_retomada_ler') return null;
@@ -208,8 +244,14 @@ async function subirCasca({sufixo, vault, estadoInicial, configInicial, pastaPai
     dirCasca,
     logsDesk,
     pastasAbertas,
+    estudo,
     estadoAtual: () => JSON.parse(estadoJson),
     configAtual: () => JSON.parse(JSON.stringify(configAtual)),
+    falharConfigAoGravar: (/** @type {boolean} */ valor) => { falharConfigGravar = valor; },
+    definirIdImportado: (/** @type {string} */ id) => { idCursoImportado = id; },
+    zerarContadores: () => { gravacoesEstado = 0; gravacoesEstudo = 0; },
+    gravacoesEstado: () => gravacoesEstado,
+    gravacoesEstudo: () => gravacoesEstudo,
     limpar: () => {
       fs.rmSync(dirCasca, {recursive: true, force: true});
     },
@@ -309,6 +351,78 @@ test('shim real: promoção da Livre preserva a matéria descoberta na lista rem
       `promoção (free-promotion-host.cjs:161) remescla mergeCourses(live.config) e mantém a descoberta; veio ${JSON.stringify(idsVisiveis)}`);
     assert.ok(idsVisiveis.includes(idNovo), 'a matéria promovida entra na lista mesclada');
     assert.deepEqual(retratoCofre(cofre.vault), antes, 'a promoção só cria a pasta escolhida fora do cofre; o cofre fica intocado');
+  } finally {
+    casca.limpar();
+    fs.rmSync(cofre.base, {recursive: true, force: true});
+  }
+});
+
+test('shim real: falha ao gravar config na adoção sobe o erro antes de estado, notas ou desk', async () => {
+  const cofre = cofreSintetico(['Calculus I']);
+  const casca = await subirCasca({
+    sufixo: 'adocao-falha',
+    vault: cofre.vault,
+    estadoInicial: {courseId: '', activeCourseId: '', session: '', courseStates: {}, pdfs: []},
+    configInicial: {vaultPath: cofre.vault, runtimePath: '', courses: [], hiddenCourses: [], desk: {}},
+    pastaPaiPromocao: cofre.base,
+  });
+  try {
+    await casca.desk.init();
+    const antesConfig = casca.configAtual();
+    const antesEstado = casca.estadoAtual();
+    const antesVisiveis = (await casca.desk.getConfig()).visibleCourses.map((/** @type {any} */ c) => c.id).sort();
+    const pasta = await casca.desk.backupPickFolder();
+    const arquivo = await casca.desk.sharePickFile();
+    casca.zerarContadores();
+    casca.falharConfigAoGravar(true);
+    await assert.rejects(
+      () => casca.desk.shareImportCourse({file: arquivo, directory: pasta}),
+      /falha sintética ao gravar a configuração/,
+      'a falha da escrita do config aborta a adoção com o erro visível (não é engolida)',
+    );
+    assert.deepEqual(casca.configAtual(), antesConfig, 'config.json não mudou no disco');
+    assert.deepEqual(casca.estadoAtual(), antesEstado, 'estado/desk.json não mudou no disco');
+    assert.deepEqual((await casca.desk.getConfig()).visibleCourses.map((/** @type {any} */ c) => c.id).sort(), antesVisiveis,
+      'cursosVivos/configGuardada da memória não mudaram');
+    assert.equal(casca.gravacoesEstado(), 0, 'não gravou estado depois da falha');
+    assert.equal(casca.gravacoesEstudo(), 0, 'não gravou notas depois da falha');
+    assert.equal(casca.estudo.has('pdf-notes.json'), false, 'pdf-notes.json não foi tocado');
+  } finally {
+    casca.limpar();
+    fs.rmSync(cofre.base, {recursive: true, force: true});
+  }
+});
+
+test('shim real: adoção com id já em live.courses recusa err.course.importExists antes de gravar', async () => {
+  const cofre = cofreSintetico(['Calculus I', 'Physics I']);
+  const casca = await subirCasca({
+    sufixo: 'adocao-repetida',
+    vault: cofre.vault,
+    estadoInicial: {courseId: '', activeCourseId: '', session: '', courseStates: {}, pdfs: []},
+    configInicial: {vaultPath: cofre.vault, runtimePath: '', courses: [], hiddenCourses: [], desk: {}},
+    pastaPaiPromocao: cofre.base,
+  });
+  try {
+    await casca.desk.init();
+    const antesConfig = casca.configAtual();
+    const antesEstado = casca.estadoAtual();
+    const antesVisiveis = (await casca.desk.getConfig()).visibleCourses.map((/** @type {any} */ c) => c.id).sort();
+    const pasta = await casca.desk.backupPickFolder();
+    const arquivo = await casca.desk.sharePickFile();
+    casca.zerarContadores();
+    casca.definirIdImportado('Physics I');
+    await assert.rejects(
+      () => casca.desk.shareImportCourse({file: arquivo, directory: pasta}),
+      (/** @type {any} */ erro) => erro?.message === 'A matéria importada já existe.',
+      'id que já está em live.courses é recusado com err.course.importExists (main.cjs:281)',
+    );
+    assert.deepEqual(casca.configAtual(), antesConfig, 'nada foi gravado no config.json');
+    assert.deepEqual(casca.estadoAtual(), antesEstado, 'nada foi gravado no desk.json');
+    assert.deepEqual((await casca.desk.getConfig()).visibleCourses.map((/** @type {any} */ c) => c.id).sort(), antesVisiveis,
+      'live.courses segue igual');
+    assert.equal(casca.gravacoesEstado(), 0, 'não gravou estado');
+    assert.equal(casca.gravacoesEstudo(), 0, 'não gravou notas');
+    assert.equal(casca.estudo.has('pdf-notes.json'), false);
   } finally {
     casca.limpar();
     fs.rmSync(cofre.base, {recursive: true, force: true});

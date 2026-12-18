@@ -12,6 +12,7 @@ import {
   resolverIdiomaUi, sanitizarLojaPresetsConfig, sementeConfig, withHiddenCourses,
 } from './config-shim.mjs';
 import {normalizarLayoutCarregado} from './estado-shim.mjs';
+import {mensagemBackup} from './backup-textos.mjs';
 
 /**
  * @typedef {import('./config-shim.mjs').DepsConfig & {
@@ -835,11 +836,18 @@ export function criarMetodosConfig(deps) {
     await atualizarVaultExiste();
     atualizarCursosVivos(configGuardada, plataformaConfig(), () => {});
   };
-  /* Adoção de pacote importado (`main.cjs:280-284`): entra no config gravado
-     e `courses = mergeCourses(config, appendLog)`. */
+  /* Adoção de pacote importado (`main.cjs:280-284`): id repetido no
+     `live.courses` é recusado com `err.course.importExists` (`main.cjs:281`)
+     antes de qualquer gravação; depois de gravar com sucesso, entra no config
+     e `cursos = mergeCourses(config, appendLog)`. Falha ao gravar sobe e não
+     troca `configGuardada` nem `cursosVivos`. */
   const adotarCursoImportado = async (/** @type {any} */ curso) => {
     if (!configGuardada) await carregarConfig();
     if (!configGuardada || modo !== 'config') return null;
+    if (curso?.id && cursosVivos.some((/** @type {any} */ item) => item?.id === curso.id)) {
+      const idioma = deps.idiomaAtual() === 'en' ? 'en' : 'pt-BR';
+      throw new Error(mensagemBackup(idioma, 'err.course.importExists'));
+    }
     const base = configGuardada;
     const next = normalizarConfig({...base, courses: [...(Array.isArray(base.courses) ? base.courses : []), curso]}, {guardada: base});
     await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(next)});
