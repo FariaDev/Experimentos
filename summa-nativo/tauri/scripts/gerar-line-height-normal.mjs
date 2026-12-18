@@ -12,6 +12,42 @@ const DESTINO = path.join(RAIZ, 'casca-real', 'line-height-normal-gerado.mjs');
 const FAMILIAS = ['sans', 'mono', 'serif'];
 const TAGS_HTML = ['label', 'button', 'input', 'select', 'textarea', 'summary', 'table', 'dialog', 'form', 'img', 'svg', 'header', 'footer', 'nav', 'main', 'aside', 'section', 'article', 'span', 'div', 'p', 'ul', 'ol', 'li', 'pre', 'code'];
 const ARQUIVOS_LINE_HEIGHT_IFRAME = new Set(['casca-real/src/quadro/kit-roteiro/roteiro.css']);
+/* Regras dirigidas para DOM montado por JS / herança que a heurística estática
+   não alcança: cada uma tem prova de `line-height: normal` na 1.5.3 (fonte +
+   captura quando existe) e valor da tabela medida. O seletor é específico. */
+const REGRAS_DIRIGIDAS_PROVADAS = [
+  {
+    seletor: '#tutor-state .chat-empty',
+    arquivo: 'casca-real/src/support-sidechat.css',
+    contexto: [],
+    familia: 'sans',
+    tamanhoPx: 12,
+    prova: 'tutor-state.mjs:85-90 insere p.chat-empty em #tutor-state; support-sidechat.css:75 font-size:var(--fs-sm) sem line-height; capturas-opencode-popover-rolagem/fiel-claro-rolagem-fim.json mostra p 12px com altura 16 (normal) em #tutor-state',
+  },
+  {
+    seletor: '.livros-marcas-ir q',
+    arquivo: 'casca-real/src/livros/leitor.css',
+    contexto: [],
+    familia: 'serif',
+    tamanhoPx: 13,
+    prova: 'marcas-view.mjs:64-66 monta <q> em button.livros-marcas-ir; leitor.css:60 só declara font-family:var(--serif) sem font-size/line-height; :root style.css:174-179 tem font-size:var(--fs-md)=13px; nenhum ancestral declara line-height',
+  },
+  {
+    seletor: '.livros-marcas-form q',
+    arquivo: 'casca-real/src/livros/leitor.css',
+    contexto: [],
+    familia: 'serif',
+    tamanhoPx: 13,
+    prova: 'marcas-view.mjs:106 monta <q> em form.livros-marcas-form; leitor.css:60 só declara font-family:var(--serif) sem font-size/line-height; :root style.css:174-179 tem font-size:var(--fs-md)=13px; nenhum ancestral declara line-height',
+  },
+];
+/* Família provada por herança de regra separada no DOM de JS (o <g class="tr-z">
+   recebe serif em trio.css:27 e os <text class="tr-z1/tr-z2"> filhos a herdam,
+   com o tamanho de trio.css:28-29). */
+const FAMILIA_PROVADA_POR_SELETOR = new Map([
+  ['.mascote .tr-z1', 'serif'],
+  ['.mascote .tr-z2', 'serif'],
+]);
 const MOTIVOS_VARIAVEL = {
   '--reading-size': 'varia com :root[data-reading-size] (14/15/16/17px; style.css:156,190-192)',
   '--reading-h1-size': 'calc(var(--reading-size) + 2px) sobre variável que muda por data-reading-size',
@@ -702,10 +738,11 @@ export function gerarLineHeightNormal(arquivos, tokens, tabela) {
       throw new Error(`gerar-line-height-normal: ${regra.arquivo} ${regra.seletor}: token desconhecido em ${JSON.stringify(valor)}; esperados: ${esperados}`);
     }
     const tamanho = !protegido && resolucao?.status === 'ok' ? {px: resolucao.px, relativo: resolucao.relativo} : null;
-    const familia = familiaDaRegra(regra.declaracoes);
+    const familiaBase = familiaDaRegra(regra.declaracoes);
     const classesAncora = classesPorArquivo.get(regra.arquivo) || new Set();
     const permitirTagDesconhecida = !regra.arquivo.endsWith('.mjs');
     for (const sel of dividirSeletores(regra.seletor)) {
+      const familia = FAMILIA_PROVADA_POR_SELETOR.get(sel) || familiaBase;
       const conflito = conflitos.find((c) => seletorConflita(sel, c.seletor, permitirTagDesconhecida) || conflitaComAncora(sel, c.seletor, classesAncora)) || null;
       const conflita = Boolean(conflito);
       const item = {
@@ -802,6 +839,21 @@ export function gerarLineHeightNormal(arquivos, tokens, tabela) {
     };
     if (rel.resolucao.status === 'ok') lacuna.resolvidoPx = rel.resolucao.px;
     lacunas.push(lacuna);
+  }
+  for (const regra of REGRAS_DIRIGIDAS_PROVADAS) {
+    if (!arquivos.some((a) => a.arquivo === regra.arquivo)) continue;
+    const medidas = tabela.porFamilia[regra.familia];
+    const medida = medidas?.[String(regra.tamanhoPx)];
+    if (!medida) {
+      throw new Error(`gerar-line-height-normal: ${regra.arquivo} ${regra.seletor}: regra dirigida com tamanho fora da tabela medida: recebido ${regra.tamanhoPx}px (${regra.familia}); esperados: ${tabela.tamanhos.join(', ')} px`);
+    }
+    if (medida.fiel === medida.webkit) continue;
+    if (saida.some((r) => r.seletor === regra.seletor)) continue;
+    saida.push({
+      arquivo: regra.arquivo, seletor: regra.seletor, contexto: regra.contexto,
+      familia: regra.familia, tamanhoPx: regra.tamanhoPx, valorPx: medida.fiel,
+    });
+    porArquivo[regra.arquivo] = (porArquivo[regra.arquivo] || 0) + 1;
   }
   const css = saida.map((r) => {
     const corpo = `${r.seletor}{line-height:${r.valorPx}px}`;
