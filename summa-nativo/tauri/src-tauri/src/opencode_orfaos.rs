@@ -1,7 +1,7 @@
 //! Ledger e recolha do `opencode serve` órfão (1.5.3: `opencode-orphans.cjs`,
-//! `opencode-owner-time.cjs`, `opencode-process.cjs` e `opencode-serve-owner.cjs`): só encerra
-//! pid anotado no NOSSO ledger com comando+hora batendo e dono morto; nunca por nome/pkill,
-//! nunca pid/grupo <= 1. Processo, existência, sinal, relógio e timer entram por parâmetro.
+//! `opencode-owner-time.cjs`, `opencode-process.cjs`, `opencode-serve-owner.cjs`): só encerra
+//! pid do NOSSO ledger com comando+hora batendo e dono morto; nunca por nome/pkill, nunca
+//! pid/grupo <= 1. Processo, existência, sinal, relógio e timer entram por parâmetro.
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -224,8 +224,7 @@ fn ler_info_com(pid: u32, windows: bool, executar: &Executor<'_>) -> Option<Info
 }
 pub(crate) fn ler_info_processo(pid: u32) -> Option<InfoProcesso> { ler_info_com(pid, cfg!(windows), &executar_com_prazo) }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)] pub(crate) enum Plataforma { Posix, Windows }
-#[derive(Debug, Clone, Default)]
-pub(crate) struct Relogio {
+#[derive(Debug, Clone, Default)] pub(crate) struct Relogio {
     pub agora_ms: Option<f64>, pub uptime_ms: Option<f64>, pub boot_start_ms: Option<f64>, pub plataforma: Option<Plataforma>,
 }
 static ANCORA_BOOT_MS: OnceLock<i64> = OnceLock::new();
@@ -269,8 +268,7 @@ fn partes_locais(ms: i64) -> (i64, i32, i32, i32, i32, i32, i32) {
 }
 fn formatar_lstart(ms: i64) -> String {
     let (ano, mes, dia, hora, min, seg, wday) = partes_locais(ms);
-    let dias = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    let meses = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    let dias = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]; let meses = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     format!("{} {} {:2} {:02}:{:02}:{:02} {}", dias[wday.rem_euclid(7) as usize], meses[(mes - 1).rem_euclid(12) as usize], dia, hora, min, seg, ano)
 }
 /// `processStartTime` (`opencode-owner-time.cjs:74-85`) sem consultar `ps`/CIM.
@@ -348,21 +346,23 @@ pub(crate) fn entrada_do_filho(filho_pid: u32, binario_configurado: &str, ler: &
     }
 }
 pub(crate) fn processo_existe(pid: u32) -> bool { sinalizavel(pid as i64) && existe_no_so(pid) }
-#[cfg(unix)]
-fn existe_no_so(pid: u32) -> bool {
+#[cfg(unix)] fn existe_no_so(pid: u32) -> bool {
     let Ok(p) = i32::try_from(pid) else { return false };
     if unsafe { kill(p, 0) } == 0 { return true; }
     std::io::Error::last_os_error().raw_os_error() == Some(1)
 }
 #[cfg(windows)] #[link(name = "kernel32")] extern "system" {
     fn OpenProcess(acesso: u32, herdar: i32, pid: u32) -> *mut std::ffi::c_void;
-    fn CloseHandle(h: *mut std::ffi::c_void) -> i32;
-    fn GetLastError() -> u32;
+    fn CloseHandle(h: *mut std::ffi::c_void) -> i32; fn GetLastError() -> u32;
+    fn GetExitCodeProcess(h: *mut std::ffi::c_void, codigo: *mut u32) -> i32;
+    fn WaitForSingleObject(h: *mut std::ffi::c_void, ms: u32) -> u32;
 }
-#[cfg(windows)]
-fn existe_no_so(pid: u32) -> bool {
-    let h = unsafe { OpenProcess(0x1000, 0, pid) };
-    if !h.is_null() { unsafe { CloseHandle(h) }; true } else { unsafe { GetLastError() == 5 } }
+#[cfg(windows)] fn existe_no_so(pid: u32) -> bool {
+    let h = unsafe { OpenProcess(0x0010_1000, 0, pid) };
+    if h.is_null() { return unsafe { GetLastError() == 5 }; }
+    let mut codigo = 0u32; let vivo = unsafe { GetExitCodeProcess(h, &mut codigo) != 0 } && codigo == 259 && unsafe { WaitForSingleObject(h, 0) } == 258;
+    unsafe { CloseHandle(h) };
+    vivo
 }
 pub(crate) fn matar_grupo(alvo: &AlvoSinal) -> Result<(), String> {
     matar_grupo_com(alvo, cfg!(windows), |prog, args, prazo| {
