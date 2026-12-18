@@ -15,6 +15,7 @@ import {
   nomeCandidatoLivre, slugPastaLivre, stemSeguroLivre, tetoMateriaisLivre, tetoRascunhoLivre,
   tetoTituloLivre,
 } from './livre-shim.mjs';
+import {normalizarLayoutCarregado, sanitizarEstadoCurso} from './estado-shim.mjs';
 
 /**
  * Os métodos de material sobre a loja de sessões. Deps de I/O:
@@ -274,7 +275,7 @@ function criarMateriaisLivres(sessoes, deps) {
    * @param {any} payload @returns {Promise<Record<string, any>>}
    */
   async function salvarMaterial(payload) {
-    return sessoes.comMutacao('save-pdf', async () => {
+    const material = await sessoes.comMutacao('save-pdf', async () => {
       const registro = sessoes.registroAtivoOuErro();
       sessoes.assertAberto(registro);
       if (registro.materials.length >= tetoMateriaisLivre()) {
@@ -311,11 +312,14 @@ function criarMateriaisLivres(sessoes, deps) {
         await deps.apagarMaterial(gravado.path).catch(() => false);
         throw erro;
       }
-      deps.aoMaterialLivreGerado?.(entrada);
+      await deps.aoMaterialLivreGerado?.(entrada);
       await deps.lembrarModeloPdf?.({model: gerado.modelo, options: gerado.opcoes}).catch(() => {});
       deps.registrarReal('livre.salvarMaterial', `${entrada.name} bytes=${entrada.bytes}`);
-      return {saved: true, material: entrada, data: await deps.dadosCorrentes()};
+      return entrada;
     });
+    /* O `free-save-material` fiel devolve o `initialData` depois do
+       `freeMutate` (`free-host.cjs:77-80`), quando o persist adiado já rodou. */
+    return {saved: true, material, data: await deps.dadosCorrentes()};
   }
 
   /**
@@ -383,14 +387,78 @@ function criarMateriaisLivres(sessoes, deps) {
     const configAtualizada = {...config, courses: [...atuais, {id: alvo.cursoId, name: alvo.nome, path: alvo.path}]};
     await deps.gravarConfigJson(configAtualizada);
     const desk = await deps.lerDesk();
+    const saved = sanitizarEstadoCurso(alvo.courseState || {});
+    const layout = normalizarLayoutCarregado({...saved, theme: desk.theme});
     await deps.gravarDesk({
       ...desk,
+      session: saved.session || '',
       courseId: alvo.cursoId,
       activeCourseId: alvo.cursoId,
       activeSession: alvo.sessaoToken || desk.activeSession || '',
-      courseStates: {...(desk.courseStates || {}), [alvo.cursoId]: alvo.courseState || {}},
+      draft: layout.draft,
+      study: saved.study,
+      pdfs: saved.pdfs || [],
+      pdfRotations: saved.pdfRotations || {},
+      referenceVisible: layout.referenceVisible,
+      chatWidth: layout.chatWidth,
+      calcHeight: layout.calcHeight,
+      pdfSplit: layout.pdfSplit,
+      theme: layout.theme,
+      courseStates: {...(desk.courseStates || {}), [alvo.cursoId]: saved},
     });
     return configAtualizada;
+  }
+
+  /**
+   * O `courseState` da promoção fiel (`free-promotion-host.cjs:87-119`):
+   * layout da sessão Livre + estado vivo, com os caminhos dos materiais
+   * mapeados para a pasta nova. Sem a costura nova (testes de unidade),
+   * mantém o `courseStates` do desk.
+   * @param {Record<string, any>} registro
+   * @param {Map<string, string>} materialMap
+   * @param {any} desk0
+   * @returns {Promise<Record<string, any>>}
+   */
+  async function construirEstadoCursoPromocao(registro, materialMap, desk0) {
+    if (typeof deps.lerEstadoLivrePromocao !== 'function') {
+      return (desk0.courseStates && (desk0.courseStates[desk0.courseId] || desk0.courseStates[desk0.activeCourseId])) || {};
+    }
+    const origem = deps.lerEstadoLivrePromocao() || {};
+    const saved = sanitizarEstadoCurso(origem.entrada || {});
+    const vivo = origem.estadoVivo && typeof origem.estadoVivo === 'object' ? origem.estadoVivo : {};
+    const pdfs = [];
+    const seen = new Set();
+    for (const item of saved.pdfs || []) {
+      const target = item?.path ? materialMap.get(item.path) : '';
+      if (!target || seen.has(target)) continue;
+      seen.add(target);
+      pdfs.push({...item, path: target});
+    }
+    const pdfRotations = {};
+    for (const [from, rotation] of Object.entries(saved.pdfRotations || {})) {
+      const target = materialMap.get(from);
+      if (target) pdfRotations[target] = rotation;
+    }
+    const nativePath = registro.nativePath || vivo.session || '';
+    const started = Date.parse(registro.createdAt) || Date.now();
+    const preview = typeof deps.previaSessaoPromocao === 'function'
+      ? String((await deps.previaSessaoPromocao(nativePath)) || '') : '';
+    const study = typeof deps.limparEstudoPromocao === 'function'
+      ? await deps.limparEstudoPromocao(vivo.study)
+      : (vivo.study && typeof vivo.study === 'object' ? vivo.study : {});
+    return {
+      pdfs, pdfRotations,
+      session: nativePath,
+      sessions: [{path: nativePath, started, preview}],
+      sessionStudies: {[nativePath]: study},
+      draft: typeof vivo.draft === 'string' ? vivo.draft : '',
+      study,
+      referenceVisible: vivo.referenceVisible,
+      chatWidth: vivo.chatWidth,
+      calcHeight: vivo.calcHeight,
+      pdfSplit: vivo.pdfSplit,
+      ggbBase64: typeof vivo.ggbBase64 === 'string' ? vivo.ggbBase64 : '',
+    };
   }
 
   /**
@@ -454,6 +522,11 @@ function criarMateriaisLivres(sessoes, deps) {
           name: material.name, path: material.path, bytes: material.bytes, sha256: material.sha256,
         })),
       });
+      const materialMap = new Map();
+      registro.materials.forEach((/** @type {any} */ material, /** @type {number} */ index) => {
+        const staged = plano.materials[index];
+        if (staged) materialMap.set(material.path, `${plano.folderPath}/materials/${staged.name}`);
+      });
       /** @type {Record<string, any>} */
       const fresco = sessoes.buscar(registro.id) || tituloAtual;
       /* O `at` do palco Rust nasce vazio; o carimbo ISO é do relógio do shim. */
@@ -462,7 +535,7 @@ function criarMateriaisLivres(sessoes, deps) {
       await sessoes.persistir();
       const caminhos = deps.caminhosDiario();
       const desk0 = await deps.lerDesk();
-      const courseState = (desk0.courseStates && (desk0.courseStates[desk0.courseId] || desk0.courseStates[desk0.activeCourseId])) || {};
+      const courseState = await construirEstadoCursoPromocao(registro, materialMap, desk0);
       const registroDiario = {
         courseEntry: {id: cursoId, name: nome, path: plano.folderPath},
         courseId: cursoId, courseName: nome, courseState, plano,
