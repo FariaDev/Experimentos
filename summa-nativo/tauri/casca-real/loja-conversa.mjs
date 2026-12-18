@@ -14,8 +14,9 @@ import {atualizarMarcaTurno, normalizarMarcasTurno, podarMarcasTurno} from './ma
 import {
   TURNO_LADO_MAX_ENTREGA_ID, entregaLadoValida, turnosLadoValidos, lerLadoTurno,
   patchDoTurno, limparLadoTurno, mensagensPendentesDoLado, mensagensPendentesParaRecuperacao,
-  entregaTerminalGravada, escreverMetadadosTurno,
+  entregaTerminalGravada, escreverMetadadosTurnoNaVez,
 } from './turno-sidecar.mjs';
+import {naFilaDaConversa} from './fila-conversa.mjs';
 const LOJA_CONVERSA_SCHEMA = 1;
 const LOJA_CONVERSA_MAX_BYTES = 13 * 1024 * 1024;
 const LOJA_CONVERSA_NOME_RE = /^(opencode|claude)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/;
@@ -462,6 +463,14 @@ export async function atualizarConversaNativa(invoke, idOuNome, patch) {
   if (!lcObjeto(patch)) throw Error(`patch da conversa nativa: recebido ${JSON.stringify(patch)}; esperado objeto.`);
   let nome;
   try { nome = nomeDeConversaNativa(idOuNome); } catch { return null; }
+  return await naFilaDaConversa(nome, () => atualizarConversaNaVez(invoke, nome, patch));
+}
+
+/** `updateNativeConversation` para quem já está na fila da conversa.
+ * @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
+ * @param {string} nome @param {Record<string, unknown>} patch
+ * @returns {Promise<Record<string, any> | null>} */
+async function atualizarConversaNaVez(invoke, nome, patch) {
   let texto;
   try { texto = await invoke('casca_conversa_ler', {nome}); } catch { return null; }
   if (texto === null || texto === undefined) return null;
@@ -474,19 +483,29 @@ export async function atualizarConversaNativa(invoke, idOuNome, patch) {
   await gravarConversaNativa(invoke, next);
   const pendentes = Object.hasOwn(patch, 'messages') ? null : mensagensPendentesDoLado(lado);
   await limparLadoTurno(invoke, nome);
-  if (pendentes) await escreverMetadadosTurno(invoke, nome, {pendingMessages: pendentes});
+  if (pendentes) await escreverMetadadosTurnoNaVez(invoke, nome, {pendingMessages: pendentes});
   return next;
 }
 
 export async function acrescentarMarcaTurno(invoke, idOuNome, marca) {
-  const atual = await lerConversaNativa(invoke, idOuNome);
-  if (!atual) return null;
-  return await atualizarConversaNativa(invoke, idOuNome, {turnMarks: atualizarMarcaTurno(atual.turnMarks, marca)});
+  let nome;
+  try { nome = nomeDeConversaNativa(idOuNome); } catch { return null; }
+  return await naFilaDaConversa(nome, async () => {
+    const atual = await lerConversaNativa(invoke, nome);
+    if (!atual) return null;
+    return await atualizarConversaNaVez(invoke, nome, {turnMarks: atualizarMarcaTurno(atual.turnMarks, marca)});
+  });
 }
 
 export async function recuperarConversaNativa(invoke, idOuNome) {
   let nome;
   try { nome = nomeDeConversaNativa(idOuNome); } catch { return null; }
+  return await naFilaDaConversa(nome, () => recuperarConversaNaVez(invoke, nome));
+}
+
+/** @param {(comando: string, args?: Record<string, unknown>) => Promise<any>} invoke
+ * @param {string} nome @returns {Promise<Record<string, any> | null>} */
+async function recuperarConversaNaVez(invoke, nome) {
   let texto;
   try { texto = await invoke('casca_conversa_ler', {nome}); } catch { return null; }
   if (texto === null || texto === undefined) return null;
@@ -501,11 +520,11 @@ export async function recuperarConversaNativa(invoke, idOuNome) {
   const gravadas = pendencias === null ? mensagensPendentesDoLado(lado) : null;
   const terminal = gravadas ? entregaTerminalGravada(bruto) : null;
   if (incerta || pendencias || gravadas) {
-    return await atualizarConversaNativa(invoke, nome, {
+    return await atualizarConversaNaVez(invoke, nome, {
       ...((incerta && !terminal) ? {delivery: {id: atual.delivery.id, status: 'uncertain'}} : (terminal ? {delivery: terminal} : {})),
       ...((pendencias || (gravadas && bruto.messages)) ? {messages: pendencias || bruto.messages} : {}),
     });
   }
-  if (lado !== null) return await atualizarConversaNativa(invoke, nome, {});
+  if (lado !== null) return await atualizarConversaNaVez(invoke, nome, {});
   return atual;
 }
