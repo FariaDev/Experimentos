@@ -158,6 +158,7 @@ export function ligarConversaQuadro(ligadas, fonte) {
  *   loja: LojaQuadroAbrir, livre: SessoesQuadroAbrir,
  *   cursoCorrente: () => {courseId: string, session: string},
  *   persistir: () => Promise<any>, dadosIniciais: () => Promise<any>,
+ *   invalidarConnect?: () => void,
  *   quadro: {ler: () => Record<string, any>, gravar: (quadro: Record<string, any>) => Promise<any>},
  *   agora: () => number,
  * }} DepsQuadroAbrir
@@ -249,6 +250,9 @@ export function criarAbridorQuadro(deps) {
       const lida = await lerPecaDaMateria(pieceId);
       const fonte = pendente ? {...lida, state: pendente, updatedAt: deps.agora()} : lida;
       const encontrada = await acharCopia(fonte);
+      /* Fiel `quadro-open-host.cjs:159-169`: peça e cópia válidas; `stopBridge`
+         só depois, antes de trocar para a Livre/hidratar. */
+      if (typeof deps.invalidarConnect === 'function') deps.invalidarConnect();
       await deps.persistir();
       let destino = encontrada?.registro;
       if (!destino) destino = await deps.livre.criarSessao();

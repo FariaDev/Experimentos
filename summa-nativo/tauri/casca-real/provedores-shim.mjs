@@ -119,6 +119,7 @@ export function criarMetodosProvedores(deps) {
   let binarioDetectadoCache = null;
 
   const {invoke, registrarReal, tutorLigado, tutorHttp} = deps;
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
 
   /** Os textos de confirmação no idioma resolvido da UI (sem a
    *  dependência, o pt-BR dos fakes antigos). */
@@ -201,7 +202,10 @@ export function criarMetodosProvedores(deps) {
     let mascaraGuardada;
     try {
       mascaraGuardada = String((await invoke('casca_cofre_gravar', {chave})) || teste.masked);
-    } catch {
+    } catch (erro) {
+      /* opencode-host.cjs:203: o motivo da recusa do cofre vai ao log fiel. */
+      const mensagem = erro instanceof Error ? erro.message : String(erro);
+      registrarLogFiel('opencode', 'info', `chave não guardada: ${mensagem}`);
       return {ok: false, outcome: 'vault', message: MENSAGENS_DESFECHO.vault, masked: teste.masked, relinked: false};
     }
     await deps.aplicarEstado({opencodeModel: ''});
@@ -325,10 +329,16 @@ export function criarMetodosProvedores(deps) {
       /** @type {any} */
       const uso = await invoke('casca_auth_usar').catch(() => null);
       if (!uso || typeof uso !== 'object') {
+        /* opencode-host.cjs:242: leitura/parse do auth.json que falha vai ao log. */
+        registrarLogFiel('opencode', 'info', 'auth.json do OpenCode não lido: ilegível');
         return {ok: false, outcome: 'authFile', message: 'freeModels.authFile.unreadable', relinked: false};
       }
       if (uso.ok !== true) {
-        return {ok: false, outcome: String(uso.outcome || 'authFile'), message: String(uso.message || 'freeModels.authFile.unreadable'), relinked: false};
+        const outcome = String(uso.outcome || 'authFile');
+        if (outcome === 'authFile') {
+          registrarLogFiel('opencode', 'info', `auth.json do OpenCode não lido: ${uso.code || 'ilegível'}`);
+        }
+        return {ok: false, outcome, message: String(uso.message || 'freeModels.authFile.unreadable'), relinked: false};
       }
       await deps.aplicarEstado({opencodeModel: ''});
       const relink = await religarAposLogin();
@@ -361,7 +371,7 @@ export function criarMetodosProvedores(deps) {
       registrarReal('opencodeProviders', 'GET /api/integration do serve');
       try {
         await deps.garantirTutor?.();
-        const resposta = await tutorHttp('GET', '/api/integration');
+        const resposta = await tutorHttp('GET', '/api/integration', undefined, 15000);
         if (resposta.status !== 200) {
           return {state: falhaPorStatusProvedores(resposta.status) === 'notFound' ? 'old' : falhaPorStatusProvedores(resposta.status), binary: binario, platform};
         }
@@ -380,7 +390,7 @@ export function criarMetodosProvedores(deps) {
         if (corpo.key !== undefined) {
           const chave = String(corpo.key || '');
           if (!chave || chave.length > 400) return {ok: false, outcome: 'rejected'};
-          const resposta = await tutorHttp('POST', `/api/integration/${id}/connect/key`, {key: chave});
+          const resposta = await tutorHttp('POST', `/api/integration/${id}/connect/key`, {key: chave}, 30000);
           if (resposta.status < 200 || resposta.status >= 300) {
             return {ok: false, outcome: [400, 401, 403].includes(resposta.status) ? 'rejected' : falhaPorStatusProvedores(resposta.status)};
           }
@@ -388,7 +398,7 @@ export function criarMetodosProvedores(deps) {
         }
         const metodo = String(corpo.methodID || '');
         if (!metodo) return {ok: false, outcome: 'invalid'};
-        const resposta = await tutorHttp('POST', `/api/integration/${id}/connect/oauth`, {methodID: metodo});
+        const resposta = await tutorHttp('POST', `/api/integration/${id}/connect/oauth`, {methodID: metodo}, 30000);
         if (resposta.status < 200 || resposta.status >= 300) return {ok: false, outcome: falhaPorStatusProvedores(resposta.status)};
         const tentativa = normalizeAttempt(resposta.payload);
         if (!tentativa) return {ok: false, outcome: 'server'};
@@ -416,7 +426,7 @@ export function criarMetodosProvedores(deps) {
       }
       registrarReal('opencodeProviderLoginStatus', id);
       try {
-        const resposta = await tutorHttp('GET', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}`);
+        const resposta = await tutorHttp('GET', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}`, undefined, 30000);
         if (resposta.status === 404) {
           tentativas.delete(id);
           return {status: 'expired'};
@@ -439,7 +449,7 @@ export function criarMetodosProvedores(deps) {
       if (!tentativa) return {ok: false, outcome: 'expired'};
       if (!codigo || codigo.length > 4000) return {ok: false, outcome: 'invalid'};
       try {
-        const resposta = await tutorHttp('POST', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}/complete`, {code: codigo});
+        const resposta = await tutorHttp('POST', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}/complete`, {code: codigo}, 30000);
         if (resposta.status < 200 || resposta.status >= 300) return {ok: false, outcome: falhaPorStatusProvedores(resposta.status)};
         tentativas.delete(id);
         return {ok: true, status: 'complete', ...(await religarAposLogin())};
@@ -466,7 +476,7 @@ export function criarMetodosProvedores(deps) {
       if (!tentativa) return {ok: true};
       tentativas.delete(id);
       try {
-        await tutorHttp('DELETE', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}`);
+        await tutorHttp('DELETE', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}`, undefined, 30000);
       } catch { /* o cancelamento local já valeu */ }
       return {ok: true};
     },

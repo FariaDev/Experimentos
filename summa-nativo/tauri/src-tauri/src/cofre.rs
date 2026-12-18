@@ -464,6 +464,10 @@ pub struct AuthUso {
     pub outcome: String,
     pub message: String,
     pub masked: String,
+    /// Código do erro de leitura (ENOENT/EACCES) para o log fiel
+    /// (`error.code || 'ilegível'`); vazio quando não há código.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub code: String,
 }
 
 fn mensagem_desfecho(outcome: &str) -> &'static str {
@@ -481,11 +485,16 @@ fn mensagem_desfecho(outcome: &str) -> &'static str {
 }
 
 fn uso_falha(outcome: &str) -> AuthUso {
+    uso_falha_com_codigo(outcome, "")
+}
+
+fn uso_falha_com_codigo(outcome: &str, code: &str) -> AuthUso {
     AuthUso {
         ok: false,
         outcome: outcome.to_string(),
         message: mensagem_desfecho(outcome).to_string(),
         masked: if outcome == "shape" { mascara("") } else { "••••".to_string() },
+        code: code.to_string(),
     }
 }
 
@@ -501,11 +510,18 @@ async fn usar_auth(dir: String) -> AuthUso {
     let Some(caminho) = caminho_auth() else {
         return uso_falha("authFile");
     };
-    let texto =
-        match no_cofre(move || std::fs::read_to_string(caminho).map_err(|e| e.to_string())).await {
-            Ok(t) => t,
-            Err(_) => return uso_falha("authFile"),
-        };
+    let texto = match no_cofre(move || {
+        std::fs::read_to_string(caminho).map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => "ENOENT".to_string(),
+            std::io::ErrorKind::PermissionDenied => "EACCES".to_string(),
+            _ => String::new(),
+        })
+    })
+    .await
+    {
+        Ok(t) => t,
+        Err(codigo) => return uso_falha_com_codigo("authFile", &codigo),
+    };
     let dados: serde_json::Value = match serde_json::from_str(&texto) {
         Ok(v) => v,
         Err(_) => return uso_falha("authFile"),
@@ -532,6 +548,7 @@ async fn usar_auth(dir: String) -> AuthUso {
             outcome: outcome.to_string(),
             message: mensagem_desfecho(outcome).to_string(),
             masked: mascara_chave,
+            code: String::new(),
         };
     }
     match no_cofre(move || cofre_gravar(&dir, &chave)).await {
@@ -540,6 +557,7 @@ async fn usar_auth(dir: String) -> AuthUso {
             outcome: "ok".to_string(),
             message: mensagem_desfecho("ok").to_string(),
             masked: mascara_chave,
+            code: String::new(),
         },
         Err(_) => {
             let mut falha = uso_falha("vault");

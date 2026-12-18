@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NM0Yy3jRg/DDbczzQbT9meVO3QsCoB4XnpC4vJ20Rbg=' 'wasm-unsafe-eval' 'sha256-NM0Yy3jRg/DDbczzQbT9meVO3QsCoB4XnpC4vJ20Rbg=' 'sha256-NM0Yy3jRg/DDbczzQbT9meVO3QsCoB4XnpC4vJ20Rbg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-jx2cQP6NelIjDXAKmdgj49sngWogOEfZJeCt2BzUcdw=' 'wasm-unsafe-eval' 'sha256-jx2cQP6NelIjDXAKmdgj49sngWogOEfZJeCt2BzUcdw=' 'sha256-jx2cQP6NelIjDXAKmdgj49sngWogOEfZJeCt2BzUcdw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -1721,7 +1721,9 @@ function montarMetodosBackup(ctx) {
  * @property {(caminho: string) => Promise<{tamanho: number, mtime_ms: number, eh_arquivo: boolean} | null>} [estatisticaSimples]
  * @property {(resultado: any) => Promise<any>} [recarregarAposRestaurar]
  * @property {(run: () => Promise<any>) => Promise<any>} [withRestore]
+ * @property {() => void} [invalidarConnect]
  * @property {(resultado: any) => Promise<any>} [adotarMaterial]
+ * @property {(area: string, level: string, mensagem: string) => void} [registrarLogFiel]
  */
 
 /** @param {any} erro @returns {string} */
@@ -1734,6 +1736,7 @@ function mensagemDeErro(erro) {
 function criarBackupShim(deps) {
   const invoke = deps.invoke;
   const runtime = deps.runtime;
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
   const raizesApp = deps.raizesApp || [];
   const idioma = deps.idioma || (() => 'pt-BR');
   const escolherPasta = deps.escolherPasta || (async () => null);
@@ -1749,6 +1752,7 @@ function criarBackupShim(deps) {
   });
   const recarregarAposRestaurar = deps.recarregarAposRestaurar || (async () => null);
   const withRestore = deps.withRestore || ((run) => run());
+  const invalidarConnect = typeof deps.invalidarConnect === 'function' ? deps.invalidarConnect : () => {};
   const adotarMaterial = deps.adotarMaterial || (async (resultado) => resultado);
 
   /** @param {string} chave @param {Record<string, unknown>} [args] @returns {string} */
@@ -2012,6 +2016,9 @@ function criarBackupShim(deps) {
       /* O `withRestore` fiel (`study-backup-host.cjs:42`): aplica e recarrega
          com os snapshots do GeoGebra suspensos (`ggb.withoutSnapshots`). */
       const {resultado, dados} = await withRestore(async () => {
+        /* Fiel `study-backup-host.cjs:42-43`: `stop()` antes de aplicar o
+           restauro; todas as guardas (plano, confirmação, ocioso) já passaram. */
+        invalidarConnect();
         const aplicado = await invoke('casca_copia_aplicar', {
           runtime,
           planId: String(planId),
@@ -2118,6 +2125,9 @@ function criarBackupShim(deps) {
       activityAt: atividade,
     });
     if (!decisao.due) return {ran: false, ...decisao};
+    /* O `guarded` fiel (`study-backup-host.cjs:9,62-65`): a guarda de ocupado
+       fica fora do try do snapshot, então a recusa sobe ao catch do main. */
+    assertOidioso();
     autoEmCurso.add(destino);
     try {
       const resultado = await rodar({reason: 'auto', label: ''});
@@ -2127,11 +2137,20 @@ function criarBackupShim(deps) {
       });
       return {ran: true, ok: true, result: resultado, why: decisao.why};
     } catch (erro) {
+      const mensagem = mensagemDeErro(erro);
       autoFalhouEm.set(destino, Date.now());
-      await gravarStatus(destino, {
-        auto: {attemptedAt: new Date().toISOString(), snapshotId: '', error: mensagemDeErro(erro)},
-      });
-      return {ran: true, ok: false, error: mensagemDeErro(erro), why: decisao.why};
+      try {
+        await invoke('casca_copia_status_gravar', {
+          destino,
+          patch: {auto: {attemptedAt: new Date().toISOString(), snapshotId: '', error: mensagem}},
+        });
+      } catch (statusError) {
+        /* backup-schedule.cjs:104-108: falha ao gravar o status da falha não lança. */
+        registrarLogFiel('backup', 'info', `estado da falha do backup automático não gravado: ${mensagemDeErro(statusError)}`);
+      }
+      /* backup-schedule.cjs:109 (área em backup-services.cjs:440). */
+      registrarLogFiel('backup', 'info', `backup automático falhou: ${mensagem}`);
+      return {ran: true, ok: false, error: mensagem, why: decisao.why};
     } finally {
       autoEmCurso.delete(destino);
     }
@@ -5150,13 +5169,13 @@ function idCacheGgbValido(id) {
 /**
  * Cria o cache do applet sobre o transporte `invoke` do Rust.
  * @param {{invoke: (comando: string, args?: Record<string, unknown>) => Promise<unknown>,
- *   log?: (linha: string) => void}} deps
+ *   log?: (linha: string) => void, logFiel?: (linha: string) => void}} deps
  * @returns {{persist: (id: string, value: string) => Promise<void>,
  *   read: (id: string) => Promise<string>,
  *   remember: (id: string, value: string) => void,
  *   clear: () => void}}
  */
-function criarCacheGgb({invoke, log = () => {}}) {
+function criarCacheGgb({invoke, log = () => {}, logFiel = () => {}}) {
   /** @type {Map<string, string>} */
   const written = new Map();
   /** @param {string} id @param {string} value @returns {Promise<void>} */
@@ -5180,7 +5199,10 @@ function criarCacheGgb({invoke, log = () => {}}) {
       await invoke('casca_ggb_cache_gravar', {id, valor: value});
       written.set(id, value);
     } catch (error) {
-      log(`cache do applet não gravado: ${error instanceof Error ? error.message : String(error)}`);
+      const linha = `cache do applet não gravado: ${error instanceof Error ? error.message : String(error)}`;
+      log(linha);
+      /* ggb-cache.cjs:26 (geogebra-host.cjs:294): a gravação que falha vai ao log fiel. */
+      logFiel(linha);
     }
   }
   /** @param {string} id @returns {Promise<string>} */
@@ -5213,6 +5235,7 @@ function criarCacheGgb({invoke, log = () => {}}) {
 /**
  * Cria o estado de capturas do quadro sobre os acessores da casca.
  * @param {{registrarReal: (metodo: string, detalhe?: unknown) => void,
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string, campos?: Record<string, unknown>) => void,
  *   alvoSnapshot: () => {chave: string, salvar: (b64: string) => Promise<boolean> | boolean},
  *   snapshotPersistido: () => string,
  *   epocaAtual: () => number,
@@ -5221,6 +5244,7 @@ function criarCacheGgb({invoke, log = () => {}}) {
  */
 function criarCapturasGgb(deps) {
   const {registrarReal, alvoSnapshot, snapshotPersistido, epocaAtual, quadroPronto, ponteAtual} = deps;
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
   let snapshotsSuspensos = false;
   /** @type {{chave: string, seq: number, dados: string} | null} desenho vivo que a persistência recusou ou o teto cortou */
   let snapshotVivo = null;
@@ -5257,6 +5281,10 @@ function criarCapturasGgb(deps) {
         captura.settled = seq;
         snapshotVivo = {chave: alvo.chave, seq, dados};
         registrarReal('ggbSnapshot', `grande demais (${dados.length} > ${GGB_TETO_SNAPSHOT} caracteres): fica só em memória`);
+        /* geogebra-host.cjs:224: construção acima do teto vira warn fiel com campos. */
+        registrarLogFiel('ggb', 'warn', `construção não salva: ${dados.length} caracteres passam do teto de ${GGB_TETO_SNAPSHOT}`, {
+          reason: 'tooBig', size: dados.length, limit: GGB_TETO_SNAPSHOT,
+        });
         return {saved: false, reason: 'tooBig', size: dados.length};
       }
       let gravou = false;
@@ -5265,6 +5293,10 @@ function criarCapturasGgb(deps) {
         captura.settled = seq;
         snapshotVivo = {chave: alvo.chave, seq, dados};
         registrarReal('ggbSnapshot', `persistência recusada (${dados.length} caracteres): fica só em memória`);
+        /* geogebra-host.cjs:231: destino recusou o snapshot vira warn fiel com campos. */
+        registrarLogFiel('ggb', 'warn', `construção não salva: o destino recusou ${dados.length} caracteres`, {
+          reason: 'saveRefused', size: dados.length,
+        });
         return {saved: false, reason: 'saveRefused', size: dados.length};
       }
       captura.settled = seq;
@@ -5435,6 +5467,7 @@ function retanguloNormalizado(rect) {
  * configuração do Rust, o snapshot persistido no estado e a loja das
  * guardadas (comandos `casca_ggb_*`).
  * @param {{registrarReal: (metodo: string, detalhe?: unknown) => void,
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string, campos?: Record<string, unknown>) => void,
  *   disparar: (canal: string, dado: unknown) => void,
  *   configGgb: () => ConfigGgb,
  *   snapshotPersistido: () => string,
@@ -5448,6 +5481,7 @@ function retanguloNormalizado(rect) {
  */
 function criarMetodosGgbQuadro(deps) {
   const {registrarReal, disparar, configGgb, capturarVista = null, aoLinkDoAplet = () => {}} = deps;
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
   const agora = typeof deps.agora === 'function' ? deps.agora : () => Date.now();
   /** @type {HTMLIFrameElement | null} */
   let quadroEl = null;
@@ -5513,7 +5547,10 @@ function criarMetodosGgbQuadro(deps) {
       try {
         await deps.gravarGuardadas(chave, itens);
       } catch (erro) {
-        registrarReal('ggbGuardadas', `gravar recusado: ${erro instanceof Error ? erro.message : String(erro)}`);
+        const mensagem = erro instanceof Error ? erro.message : String(erro);
+        registrarReal('ggbGuardadas', `gravar recusado: ${mensagem}`);
+        /* ggb-board.cjs:134 (geogebra-host.cjs:294): falha ao guardar a construção. */
+        registrarLogFiel('ggb', 'info', `construções guardadas sem gravar (${String(chave)}): ${mensagem}`);
       }
     },
   };
@@ -5528,6 +5565,7 @@ function criarMetodosGgbQuadro(deps) {
 
   const capturas = criarCapturasGgb({
     registrarReal,
+    registrarLogFiel,
     alvoSnapshot: () => deps.alvoSnapshot(),
     snapshotPersistido: () => deps.snapshotPersistido(),
     epocaAtual: () => restauro.epocaAtual(),
@@ -5624,7 +5662,10 @@ function criarMetodosGgbQuadro(deps) {
          host (`appendLog('ggb', …)`), com o teto de 5 por documento. */
       aoRedeRecusada: (url, offline) => {
         if (redeRecusadasNoDocumento++ >= 5) return;
-        registrarReal('ggbRedeRecusada', textoRedeRecusadaGgb(url, offline));
+        const texto = textoRedeRecusadaGgb(url, offline);
+        registrarReal('ggbRedeRecusada', texto);
+        /* geogebra-host.cjs:149,154: recusa de rede no log fiel (ggb/info). */
+        registrarLogFiel('ggb', 'info', texto);
       },
     });
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
@@ -6973,7 +7014,7 @@ function normalizarMateriaConfig(bruto) {
  * diálogo/pick; o resto volta ao guardado (nunca um caminho digitado solto
  * vira executável sem passar pelo seletor).
  * @param {unknown} bruto
- * @param {{guardada?: Record<string, any> | null, entregues?: Map<string, Set<string>> | Set<string>}} [opcoes]
+ * @param {{guardada?: Record<string, any> | null, entregues?: Map<string, Set<string>> | Set<string>, aoIgnorarExecutavel?: (campo: string) => void}} [opcoes]
  * @returns {Record<string, any>}
  */
 function normalizarConfig(bruto, opcoes = {}) {
@@ -7007,7 +7048,9 @@ function normalizarConfig(bruto, opcoes = {}) {
     const entreguesDoCampo = entregues instanceof Map
       ? (entregues.get(campo) || new Set())
       : entregues;
-    config[campo] = pedido === '' || pedido === guardado || entreguesDoCampo.has(pedido) ? pedido : guardado;
+    const aceito = pedido === '' || pedido === guardado || entreguesDoCampo.has(pedido);
+    if (!aceito && typeof opcoes.aoIgnorarExecutavel === 'function') opcoes.aoIgnorarExecutavel(campo);
+    config[campo] = aceito ? pedido : guardado;
   }
   return config;
 }
@@ -7283,7 +7326,8 @@ function modificarLojaPresetsConfig(deps, lojaBruta, pedido) {
 /**
  * @typedef {import('./config-shim.mjs').DepsConfig & {
  *   abrirNotaCurso?: (pedido: {courseId: string, rel: string}) => Promise<unknown>,
- *   aoAplicarCurso?: (id: string) => Promise<void> | void
+ *   aoAplicarCurso?: (id: string) => Promise<void> | void,
+ *   invalidarConnect?: () => void
  * }} DepsMetodosConfig
  */
 const ID_LIVRE_METODOS = 'mesa-free';
@@ -7325,6 +7369,12 @@ function escolherPdfPreferidoMetodos(biblioteca, painel, usados) {
   return primeiro?.path || null;
 }
 
+/** Frase de um erro do `invoke`: o Tauri rejeita com texto ou com o
+ * `{message, code}` de `casca_config_gravar`. @param {any} erro @returns {string} */
+function mensagemDoErroInvoke(erro) {
+  return typeof erro?.message === 'string' ? erro.message : String(erro);
+}
+
 /**
  * Cria os métodos de config e o construtor dos dados iniciais sobre as
  * dependências injetadas (o estado e o idioma moram no shim-boot).
@@ -7348,6 +7398,7 @@ function criarMetodosConfig(deps) {
   const comNavegacao = typeof deps.comNavegacao === 'function' ? deps.comNavegacao : (/** @type {any} */ fn) => fn();
   const afirmarSemMutacao = typeof deps.afirmarSemMutacao === 'function' ? deps.afirmarSemMutacao : () => {};
   const afirmarSemNavegacao = typeof deps.afirmarSemNavegacao === 'function' ? deps.afirmarSemNavegacao : () => {};
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
 
   /** Captura os caminhos de um arrastar-e-soltar quando a webview os expõe
    *  (`File.path`); sem caminho, regista uma vez o que o evento trouxe. */
@@ -7688,16 +7739,29 @@ function criarMetodosConfig(deps) {
         deps.registrarReal('saveConfig', 'legado B.1 (descarta, como antes)');
         return deps.dadosLegados(deps.lerEstado());
       }
-      const normalizada = normalizarConfig(recebida, {guardada: configGuardada, entregues: executaveisEntregues});
+      const normalizada = normalizarConfig(recebida, {
+        guardada: configGuardada,
+        entregues: executaveisEntregues,
+        /* executable-host.cjs:44 (main.cjs:250): o caminho ignorado fica no log. */
+        aoIgnorarExecutavel: (campo) => registrarLogFiel('config', 'info', `${campo} ignorado: o caminho muda só pelo botão Escolher ou Detectar`),
+      });
       try {
         await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
       } catch (erro) {
-        deps.registrarChamada('saveConfigFalha', String(erro));
-        throw erro;
+        /* boot-ipc-host.mts:145: o código do erro vai ao log, nunca à tela; a
+           mensagem da tela continua a mesma (o Rust manda {message, code}). */
+        const mensagem = mensagemDoErroInvoke(erro);
+        const code = String(erro?.code || erro?.name || 'Error');
+        registrarLogFiel('config', 'info', `falha ao salvar configurações: ${code}`);
+        deps.registrarChamada('saveConfigFalha', mensagem);
+        throw Object.assign(new Error(mensagem), code !== 'Error' ? {code} : {});
       }
       const mudouOpenCode = normalizada.opencodePath !== configGuardada?.opencodePath;
       configGuardada = normalizada;
       await atualizarVaultExiste();
+      /* Fiel `save-config` (`boot-ipc-host.mts:151-153`): depois de gravar a
+         config com sucesso, `stopBridge('configuração salva')` antes de aplicar. */
+      if (typeof deps.invalidarConnect === 'function') deps.invalidarConnect();
       deps.registrarReal('saveConfig', 'config.json isolado gravado');
       // B.9: o menu nativo guarda a flag do Conferir e o nome do app.
       if (typeof deps.aoSalvarConfig === 'function') await deps.aoSalvarConfig(normalizada, mudouOpenCode);
@@ -7875,7 +7939,7 @@ function criarMetodosConfig(deps) {
       try {
         await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
       } catch (erro) {
-        deps.registrarChamada('setCalculatorVisibleFalha', String(erro));
+        deps.registrarChamada('setCalculatorVisibleFalha', mensagemDoErroInvoke(erro));
         return;
       }
       configGuardada = normalizada;
@@ -8097,6 +8161,7 @@ function criarMetodosProvedores(deps) {
   let binarioDetectadoCache = null;
 
   const {invoke, registrarReal, tutorLigado, tutorHttp} = deps;
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
 
   /** Os textos de confirmação no idioma resolvido da UI (sem a
    *  dependência, o pt-BR dos fakes antigos). */
@@ -8179,7 +8244,10 @@ function criarMetodosProvedores(deps) {
     let mascaraGuardada;
     try {
       mascaraGuardada = String((await invoke('casca_cofre_gravar', {chave})) || teste.masked);
-    } catch {
+    } catch (erro) {
+      /* opencode-host.cjs:203: o motivo da recusa do cofre vai ao log fiel. */
+      const mensagem = erro instanceof Error ? erro.message : String(erro);
+      registrarLogFiel('opencode', 'info', `chave não guardada: ${mensagem}`);
       return {ok: false, outcome: 'vault', message: MENSAGENS_DESFECHO.vault, masked: teste.masked, relinked: false};
     }
     await deps.aplicarEstado({opencodeModel: ''});
@@ -8303,10 +8371,16 @@ function criarMetodosProvedores(deps) {
       /** @type {any} */
       const uso = await invoke('casca_auth_usar').catch(() => null);
       if (!uso || typeof uso !== 'object') {
+        /* opencode-host.cjs:242: leitura/parse do auth.json que falha vai ao log. */
+        registrarLogFiel('opencode', 'info', 'auth.json do OpenCode não lido: ilegível');
         return {ok: false, outcome: 'authFile', message: 'freeModels.authFile.unreadable', relinked: false};
       }
       if (uso.ok !== true) {
-        return {ok: false, outcome: String(uso.outcome || 'authFile'), message: String(uso.message || 'freeModels.authFile.unreadable'), relinked: false};
+        const outcome = String(uso.outcome || 'authFile');
+        if (outcome === 'authFile') {
+          registrarLogFiel('opencode', 'info', `auth.json do OpenCode não lido: ${uso.code || 'ilegível'}`);
+        }
+        return {ok: false, outcome, message: String(uso.message || 'freeModels.authFile.unreadable'), relinked: false};
       }
       await deps.aplicarEstado({opencodeModel: ''});
       const relink = await religarAposLogin();
@@ -8339,7 +8413,7 @@ function criarMetodosProvedores(deps) {
       registrarReal('opencodeProviders', 'GET /api/integration do serve');
       try {
         await deps.garantirTutor?.();
-        const resposta = await tutorHttp('GET', '/api/integration');
+        const resposta = await tutorHttp('GET', '/api/integration', undefined, 15000);
         if (resposta.status !== 200) {
           return {state: falhaPorStatusProvedores(resposta.status) === 'notFound' ? 'old' : falhaPorStatusProvedores(resposta.status), binary: binario, platform};
         }
@@ -8358,7 +8432,7 @@ function criarMetodosProvedores(deps) {
         if (corpo.key !== undefined) {
           const chave = String(corpo.key || '');
           if (!chave || chave.length > 400) return {ok: false, outcome: 'rejected'};
-          const resposta = await tutorHttp('POST', `/api/integration/${id}/connect/key`, {key: chave});
+          const resposta = await tutorHttp('POST', `/api/integration/${id}/connect/key`, {key: chave}, 30000);
           if (resposta.status < 200 || resposta.status >= 300) {
             return {ok: false, outcome: [400, 401, 403].includes(resposta.status) ? 'rejected' : falhaPorStatusProvedores(resposta.status)};
           }
@@ -8366,7 +8440,7 @@ function criarMetodosProvedores(deps) {
         }
         const metodo = String(corpo.methodID || '');
         if (!metodo) return {ok: false, outcome: 'invalid'};
-        const resposta = await tutorHttp('POST', `/api/integration/${id}/connect/oauth`, {methodID: metodo});
+        const resposta = await tutorHttp('POST', `/api/integration/${id}/connect/oauth`, {methodID: metodo}, 30000);
         if (resposta.status < 200 || resposta.status >= 300) return {ok: false, outcome: falhaPorStatusProvedores(resposta.status)};
         const tentativa = normalizeAttempt(resposta.payload);
         if (!tentativa) return {ok: false, outcome: 'server'};
@@ -8394,7 +8468,7 @@ function criarMetodosProvedores(deps) {
       }
       registrarReal('opencodeProviderLoginStatus', id);
       try {
-        const resposta = await tutorHttp('GET', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}`);
+        const resposta = await tutorHttp('GET', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}`, undefined, 30000);
         if (resposta.status === 404) {
           tentativas.delete(id);
           return {status: 'expired'};
@@ -8417,7 +8491,7 @@ function criarMetodosProvedores(deps) {
       if (!tentativa) return {ok: false, outcome: 'expired'};
       if (!codigo || codigo.length > 4000) return {ok: false, outcome: 'invalid'};
       try {
-        const resposta = await tutorHttp('POST', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}/complete`, {code: codigo});
+        const resposta = await tutorHttp('POST', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}/complete`, {code: codigo}, 30000);
         if (resposta.status < 200 || resposta.status >= 300) return {ok: false, outcome: falhaPorStatusProvedores(resposta.status)};
         tentativas.delete(id);
         return {ok: true, status: 'complete', ...(await religarAposLogin())};
@@ -8444,7 +8518,7 @@ function criarMetodosProvedores(deps) {
       if (!tentativa) return {ok: true};
       tentativas.delete(id);
       try {
-        await tutorHttp('DELETE', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}`);
+        await tutorHttp('DELETE', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}`, undefined, 30000);
       } catch { /* o cancelamento local já valeu */ }
       return {ok: true};
     },
@@ -16618,6 +16692,7 @@ function ligarConversaQuadro(ligadas, fonte) {
  *   loja: LojaQuadroAbrir, livre: SessoesQuadroAbrir,
  *   cursoCorrente: () => {courseId: string, session: string},
  *   persistir: () => Promise<any>, dadosIniciais: () => Promise<any>,
+ *   invalidarConnect?: () => void,
  *   quadro: {ler: () => Record<string, any>, gravar: (quadro: Record<string, any>) => Promise<any>},
  *   agora: () => number,
  * }} DepsQuadroAbrir
@@ -16709,6 +16784,9 @@ function criarAbridorQuadro(deps) {
       const lida = await lerPecaDaMateria(pieceId);
       const fonte = pendente ? {...lida, state: pendente, updatedAt: deps.agora()} : lida;
       const encontrada = await acharCopia(fonte);
+      /* Fiel `quadro-open-host.cjs:159-169`: peça e cópia válidas; `stopBridge`
+         só depois, antes de trocar para a Livre/hidratar. */
+      if (typeof deps.invalidarConnect === 'function') deps.invalidarConnect();
       await deps.persistir();
       let destino = encontrada?.registro;
       if (!destino) destino = await deps.livre.criarSessao();
@@ -17275,6 +17353,15 @@ function criarSessoesLivres(deps) {
  * @param {any} sessoes @param {any} deps
  */
 function criarMateriaisLivres(sessoes, deps) {
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
+  const mensagemDeErro = (/** @type {unknown} */ erro) => erro instanceof Error ? erro.message : String(erro);
+
+  /** O `rememberPdfModel` dentro do try/catch do free-host.cjs:74,89. @param {any} escolha */
+  async function lembrarModeloPdfComLog(escolha) {
+    try { await deps.lembrarModeloPdf?.(escolha); }
+    catch (erro) { registrarLogFiel('tutor-pdf', 'info', `PDF salvo; modelo não lembrado: ${mensagemDeErro(erro)}`); }
+  }
+
   /** A assinatura `%PDF-` nos primeiros KB, como o `importPdf` fiel confere. @param {Uint8Array} bytes @returns {boolean} */
   function temAssinaturaPdf(bytes) {
     const janela = bytes.subarray(0, Math.min(1024, bytes.length));
@@ -17575,7 +17662,7 @@ function criarMateriaisLivres(sessoes, deps) {
         throw erro;
       }
       await deps.aoMaterialLivreGerado?.(entrada);
-      await deps.lembrarModeloPdf?.({model: gerado.modelo, options: gerado.opcoes}).catch(() => {});
+      await lembrarModeloPdfComLog({model: gerado.modelo, options: gerado.opcoes});
       deps.registrarReal('livre.salvarMaterial', `${entrada.name} bytes=${entrada.bytes}`);
       return entrada;
     });
@@ -17621,8 +17708,9 @@ function criarMateriaisLivres(sessoes, deps) {
         await deps.apagarMaterialCurso({dirCurso: curso.path, caminho: gravado.caminho}).catch(() => false);
         throw erro;
       }
-      await deps.limparRascunhoCurso?.(typeof payload?.draftId === 'string' ? payload.draftId : '').catch(() => {});
-      await deps.lembrarModeloPdf?.({model: gerado.modelo, options: gerado.opcoes}).catch(() => {});
+      await lembrarModeloPdfComLog({model: gerado.modelo, options: gerado.opcoes});
+      try { await deps.limparRascunhoCurso?.(typeof payload?.draftId === 'string' ? payload.draftId : ''); }
+      catch (erro) { registrarLogFiel('tutor-pdf', 'info', `PDF salvo; prévia preservada: ${mensagemDeErro(erro)}`); }
       deps.registrarReal('livre.salvarMaterialCurso', `${gravado.nome} bytes=${gravado.bytes}`);
       return {
         saved: true,
@@ -19113,8 +19201,13 @@ async function removerConversaNativa(invoke, idOuNome) {
     throw Error(`conversa nativa: recebido ${JSON.stringify(idOuNome)}; esperado UUID ou (opencode|claude)-<uuid>.json.`);
   }
   /* Na mesma fila da conversa: uma gravação atrasada lê o descritor ausente
-     e desiste, ou termina antes de a remoção apagar o que ela gravou. */
-  return await naFilaDaConversa(nome, () => invoke('casca_conversa_remover', {nome}));
+     e desiste, ou termina antes de a remoção apagar o que ela gravou. A
+     conversa removida esquece o `ses_` pendente em memória. */
+  return await naFilaDaConversa(nome, async () => {
+    const resultado = await invoke('casca_conversa_remover', {nome});
+    esquecerSessaoPendenteDaConversa(nome);
+    return resultado;
+  });
 }
 
 /* Uma atualização por vez em cada conversa (descritor + `.turn`): ler, mudar e
@@ -19123,6 +19216,45 @@ async function removerConversaNativa(invoke, idOuNome) {
 
 /** @type {Map<string, Promise<unknown>>} nome do descritor → última tarefa */
 const filasPorConversa = new Map();
+
+/* O `ses_` cunhado pelo servidor e ainda não gravado no descritor mora em
+   memória por conversa, como o `sessionId` do adaptador fiel
+   (`opencode-session-record.mts:16-60`): a próxima admissão usa o mesmo id
+   (sem cunhar outra sessão vazia) e tenta gravar de novo. Sem timer; some
+   ao gravar, ao remover a conversa ou quando o descritor já tem um `ses_`. */
+/** @type {Map<string, {id: string, falhaLogada: boolean}>} */
+const sessoesPendentesPorConversa = new Map();
+
+/** @param {string} nome @returns {{id: string, falhaLogada: boolean} | null} */
+function sessaoPendenteDaConversa(nome) {
+  return sessoesPendentesPorConversa.get(nome) || null;
+}
+
+/** @param {string} nome @param {string} id */
+function guardarSessaoPendenteDaConversa(nome, id) {
+  if (!nome || !id) return;
+  const atual = sessoesPendentesPorConversa.get(nome);
+  if (atual && atual.id === id) return;
+  sessoesPendentesPorConversa.set(nome, {id, falhaLogada: false});
+}
+
+/**
+ * Marca a falha de gravação do período pendente; devolve true só na
+ * primeira, para logar uma vez por período como a fiel
+ * (`opencode-session-record.mts:55-58`).
+ * @param {string} nome @param {string} id @returns {boolean}
+ */
+function marcarFalhaDaSessaoPendenteDaConversa(nome, id) {
+  const atual = sessoesPendentesPorConversa.get(nome);
+  if (!atual || atual.id !== id || atual.falhaLogada) return false;
+  atual.falhaLogada = true;
+  return true;
+}
+
+/** @param {string} nome */
+function esquecerSessaoPendenteDaConversa(nome) {
+  sessoesPendentesPorConversa.delete(nome);
+}
 
 /**
  * Roda a tarefa depois das anteriores da mesma conversa, mesmo se falharam.
@@ -20935,7 +21067,7 @@ function dispararCargaLateral(carga) {
  * (`sidechats/sc-<uuid>.json` + `sidechats/index.json`) e os
  * cartões reusam a fábrica B.7 com a sessão forçada no escopo do lateral.
  * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
- *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>,
+ *   tutorHttp: (m: string, r: string, c?: unknown, timeoutMs?: number) => Promise<any>,
  *   garantirTutor: () => Promise<void>, tutorLigado: () => boolean,
  *   registrarReal: (n: string, d?: unknown) => void, registrarChamada: (n: string, d?: unknown) => void,
  *   stubNomeado: (n: string) => any,
@@ -20969,7 +21101,7 @@ function criarLateral(deps) {
    *  apaga o catálogo anterior; sem resposta, lista vazia. */
   async function carregarCatalogoLateral() {
     try {
-      const resposta = await deps.tutorHttp('GET', '/api/model');
+      const resposta = await deps.tutorHttp('GET', '/api/model', undefined, 15000);
       if (!resposta || resposta.status !== 200) return [];
       return catalogoDoServe(resposta.payload);
     } catch {
@@ -22000,7 +22132,7 @@ function criarLateral(deps) {
     deps.registrarReal('sidechatPrompt', `${mensagem.slice(0, 60)} [imagens=${imagens.length} contexto=${incluirContexto ? 1 : 0} prefixo=${prefixo ? 1 : 0}]`);
     let resposta;
     try {
-      resposta = await deps.tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo);
+      resposta = await deps.tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo, 120000);
     } catch (erro) {
       tradutorLateral.recusar();
       if (!aindaVivo()) return interrompido(true);
@@ -22226,7 +22358,7 @@ function criarLateral(deps) {
       if (!entrada.channelReady) return {aborted: false};
       const serverId = nativoDeCache(entrada.descriptor)?.nativeSessionId || entrada.descriptor.nativeSessionId;
       try {
-        await deps.tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt`, {});
+        await deps.tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt`, {}, 500);
         deps.registrarReal('sidechatAbort', 'interrupt só na sessão do lateral');
         return {aborted: true};
       } catch (erro) {
@@ -24469,9 +24601,9 @@ async function lerHistoricoPaginadoTutor(tutorHttp, serverId) {
  * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
  *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>,
  *   idConversa: string | {id?: string} | null | undefined,
- *   sessaoAtual?: string, titulo?: string,
+ *   sessaoAtual?: string, titulo?: string, pasta?: string,
  *   registrarMcp?: ((pasta: string) => Promise<any>) | null,
- *   antesDoPost?: (() => Promise<boolean>) | null,
+ *   antesDoPost?: ((sessaoAtual: string) => Promise<boolean>) | null,
  *   registrarReal?: (n: string, d: unknown) => void,
  *   registrarChamada?: (n: string, d: unknown) => void}} opcoes
  * @returns {Promise<{pasta: string, mcp: any, idSessao: string}>}
@@ -24482,17 +24614,144 @@ async function abrirConversaNoServe(opcoes) {
   const registrarMcp = Object.hasOwn(opcoes, 'registrarMcp')
     ? opcoes.registrarMcp
     : (pasta) => registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada});
-  const pasta = await pastaDaConversa(invoke, idConversa);
+  const pasta = typeof opcoes.pasta === 'string' && opcoes.pasta
+    ? opcoes.pasta : await pastaDaConversa(invoke, idConversa);
   const mcp = typeof registrarMcp === 'function' ? await registrarMcp(pasta) : null;
-  if (typeof antesDoPost === 'function' && await antesDoPost()) {
-    return {pasta, mcp, idSessao: String(sessaoAtual || '')};
+  const idAtual = String(sessaoAtual || '');
+  if (typeof antesDoPost === 'function' && await antesDoPost(idAtual)) {
+    return {pasta, mcp, idSessao: idAtual};
   }
   const criada = await tutorHttp('POST', '/api/session', {
-    ...(sessaoAtual ? {id: sessaoAtual} : {}), title: titulo, location: {directory: pasta},
+    ...(idAtual ? {id: idAtual} : {}), title: titulo, location: {directory: pasta},
     ...(opcoes.model ? {model: opcoes.model} : {}),
   });
-  const idSessao = admitirSessaoDaResposta(criada, {sessaoAtual, registrarChamada});
+  const idSessao = admitirSessaoDaResposta(criada, {sessaoAtual: idAtual, registrarChamada});
   return {pasta, mcp, idSessao};
+}
+
+/**
+ * Tenta gravar no descritor o `ses_` pendente da conversa, já dentro da fila
+ * dela (`atualizarConversaNaVez`): como `recordSessionId`
+ * (`opencode-session-record.mts:42-60`), nunca sobrescreve um `ses_` já
+ * gravado, esquece a pendência quando grava (ou quando o descritor já tem
+ * `ses_`) e loga a falha uma vez por período pendente com a linha fiel, na
+ * área `opencode`. Retorno `null` de `atualizarConversaNaVez` (descritor
+ * ausente) mantém a pendência sem log, como o callback `null` fiel.
+ * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
+ *   sessoes: ReturnType<typeof criarLojaDeSessoes>,
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void}} deps
+ * @param {string} caminho @param {string} nome @param {string} idConversa
+ * @param {string} idSessao @param {Record<string, any> | null} fallback
+ * @returns {Promise<Record<string, any> | null>}
+ */
+async function gravarSessaoPendenteNaVez(deps, caminho, nome, idConversa, idSessao, fallback) {
+  const {invoke, sessoes} = deps;
+  const registrarLogFiel = deps.registrarLogFiel || (() => {});
+  const pendente = sessaoPendenteDaConversa(nome);
+  if (!pendente || pendente.id !== idSessao) return fallback || null;
+  const atual = await sessoes.lerRegistro(caminho).catch(() => null);
+  const retorno = (/** @type {Record<string, any> | null} */ base) => ({...(base || {}), id: idConversa, nativeSessionId: idSessao});
+  if (!atual) return fallback ? retorno(fallback) : null;
+  const gravado = typeof atual.nativeSessionId === 'string' && atual.nativeSessionId ? atual.nativeSessionId : '';
+  if (gravado) {
+    /* O descritor já tem `ses_`: jamais gravar o pendente por cima. */
+    esquecerSessaoPendenteDaConversa(nome);
+    return atual;
+  }
+  try {
+    const atualizado = await atualizarConversaNaVez(invoke, nome, {nativeSessionId: idSessao});
+    if (atualizado) {
+      esquecerSessaoPendenteDaConversa(nome);
+      return atualizado;
+    }
+    return retorno(atual);
+  } catch (erro) {
+    if (marcarFalhaDaSessaoPendenteDaConversa(nome, idSessao)) {
+      registrarLogFiel('opencode', 'info', `id da sessão não gravado no descritor: ${erro?.message || erro}`);
+    }
+    return retorno(atual);
+  }
+}
+
+/**
+ * Ponto natural seguinte do aceite da entrega (`opencode-adapter.cjs:318`):
+ * se a conversa tem `ses_` pendente, enfileira na conversa e tenta gravar de
+ * novo, sem timer. Sem pendência não toca no descritor.
+ * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
+ *   sessoes: ReturnType<typeof criarLojaDeSessoes>,
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void}} deps
+ * @param {string} caminho
+ * @returns {Promise<Record<string, any> | null>}
+ */
+async function tentarGravarSessaoPendenteDaConversa(deps, caminho) {
+  let nome;
+  try {
+    nome = nomeDeConversaNativa(caminho);
+  } catch {
+    /* Caminho fora da loja nativa (ex.: token legado ou descritor ainda sem
+       nome gerenciado): não há pendência sob essa chave e este ponto nunca
+       pode derrubar um envio já aceito. Os erros de gravação abaixo seguem
+       tratados onde acontecem. */
+    return null;
+  }
+  if (!sessaoPendenteDaConversa(nome)) return null;
+  return await naFilaDaConversa(nome, async () => {
+    const pendente = sessaoPendenteDaConversa(nome);
+    if (!pendente) return null;
+    return await gravarSessaoPendenteNaVez(deps, caminho, nome, uuidDoCaminhoConversa(caminho), pendente.id, null);
+  });
+}
+
+/**
+ * Garante o `ses_` da conversa no servidor e grava no descritor uma vez, como
+ * o `admitSession`/`onSessionId` fiéis (`opencode-adapter.cjs:191-211`,
+ * `opencode-session-record.mts:16-60`): com `ses_` já gravado manda o `POST`
+ * com o mesmo `id`; sem ele usa o `ses_` pendente em memória, se houver
+ * (`opencode-adapter.cjs:151,204-210`: repetir o id devolve a mesma sessão,
+ * sem cunhar outra vazia), ou manda sem `id`; valida a resposta com
+ * `admitirSessaoDaResposta` (recusa marcada `err.opencode.sessionRefused` /
+ * `otherSession`) e grava o id no descritor da conversa certa, dentro da
+ * fila dela (`atualizarConversaNaVez`). Falha de gravação mantém o id
+ * pendente e loga uma vez por período pendente.
+ * @param {{invoke: (c: string, a?: Record<string, unknown>) => Promise<any>,
+ *   tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>,
+ *   sessoes: ReturnType<typeof criarLojaDeSessoes>,
+ *   registrarChamada?: (n: string, d: unknown) => void,
+ *   registrarReal?: (n: string, d: unknown) => void,
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void}} deps
+ * @param {string} caminho caminho absoluto do descritor da conversa
+ * @param {Record<string, any>} registro descritor lido
+ * @param {string} pasta pasta da conversa ('' recalcula pelo id do registro)
+ * @param {{registrarMcp?: ((pasta: string) => Promise<any>) | null,
+ *   antesDoPost?: ((sessaoAtual: string) => Promise<boolean>) | null}} [opcoes]
+ * @returns {Promise<Record<string, any>>}
+ */
+async function admitirSessaoNoServidor(deps, caminho, registro, pasta, {registrarMcp = null, antesDoPost = null} = {}) {
+  const {invoke, tutorHttp, sessoes} = deps;
+  const registrarChamada = deps.registrarChamada || (() => {});
+  const registrarReal = deps.registrarReal || (() => {});
+  if (registro?.engine && registro.engine !== 'opencode') return registro;
+  const nome = nomeDeConversaNativa(caminho);
+  return await naFilaDaConversa(nome, async () => {
+    const fresco = (await sessoes.lerRegistro(caminho).catch(() => null)) || registro;
+    const id = String(fresco?.id || uuidDoCaminhoConversa(caminho));
+    const gravado = typeof fresco?.nativeSessionId === 'string' && fresco.nativeSessionId
+      ? fresco.nativeSessionId : '';
+    /* Já gravado: a pendência antiga não vale mais e nunca é sobrescrita. */
+    if (gravado) esquecerSessaoPendenteDaConversa(nome);
+    const pendente = gravado ? null : sessaoPendenteDaConversa(nome);
+    const sessaoAtual = gravado || pendente?.id || '';
+    const {idSessao} = await abrirConversaNoServe({
+      invoke, tutorHttp, idConversa: id, sessaoAtual, pasta,
+      registrarMcp: typeof registrarMcp === 'function' ? registrarMcp : null,
+      ...(typeof antesDoPost === 'function' ? {antesDoPost} : {}),
+      registrarReal, registrarChamada,
+    });
+    if (gravado) return fresco;
+    guardarSessaoPendenteDaConversa(nome, idSessao);
+    return (await gravarSessaoPendenteNaVez(
+      {invoke, sessoes, registrarLogFiel: deps.registrarLogFiel}, caminho, nome, id, idSessao, fresco)) || {...fresco, id, nativeSessionId: idSessao};
+  });
 }
 
 const LIMITE_PADRAO_INSTRUCOES_BYTES = 7000;
@@ -24602,7 +24861,8 @@ async function publicarInstrucoesTutor({tutorHttp, serverId, texto, registrarRea
  * por parâmetro); aqui ficam só os contratos com o renderer.
  * @param {{tutorLigado: () => boolean, registrarReal: (n: string, d: unknown) => void,
  *   registrarChamada: (n: string, d: unknown) => void, stubNomeado: (n: string) => any,
- *   garantirTutor: () => Promise<void>, tutorHttp: (m: string, r: string, c?: unknown) => Promise<any>,
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string) => void,
+ *   garantirTutor: () => Promise<void>, tutorHttp: (m: string, r: string, c?: unknown, timeoutMs?: number) => Promise<any>,
  *   lerCatalogoTutor: () => Promise<Array<Record<string, any>>>,
  *   selecaoCorrenteTutor: (m: Array<Record<string, any>>) => Promise<any>,
  *   definirSelecaoTutor: (selecao: string) => Promise<void>,
@@ -24638,6 +24898,8 @@ async function publicarInstrucoesTutor({tutorHttp, serverId, texto, registrarRea
  *   markerizarHistorico?: (mensagens: any[], sessao: string) => Promise<any[]>,
  *   sincronizarHistoricoLateral?: () => Promise<void>,
  *   sessoes?: ReturnType<typeof criarLojaDeSessoes>,
+ *   registrarInvalidadorConnect?: (fn: () => void) => void,
+ *   limparEscopoLegado?: () => void,
  *   lerEstado?: () => Record<string, any>, aplicarEstado?: (patch: Record<string, any>) => void,
  *   gravarEstado?: (origem?: string) => Promise<any>, agora?: () => number}} deps a fiação do shim
  * @returns {Record<string, any>} métodos para o `deskReal`
@@ -24653,6 +24915,24 @@ function criarMetodosTutor(deps) {
      contador entre módulos; sem ele, o módulo usa o seu. */
   const estadoEnvios = deps.estadoEnviosTutor || {emCurso: 0};
   const turnoPrincipal = deps.turnoPrincipal || criarTurnoPrincipal({invoke});
+  /* Uma vaga global de connect, como `connecting`/`bridgeSeq` da fiel
+     (`tutor-bridge-host.cjs:27,43-56,106,137`): dois connects sem troca no
+     meio dividem a montagem; a navegação zera a vaga e avança a geração, e o
+     `finally` da carga velha só limpa a vaga se ainda for a dela. */
+  /** @type {Promise<any> | null} */
+  let connectEmVoo = null;
+  let connectSeq = 0;
+  const erroConnectCancelado = () => Error(mensagemTutor('tutor.error.cancelled'));
+  /* Zera a vaga global e avança a geração (fiel `stopBridge`/`parkBridge`,
+     `tutor-bridge-host.cjs:106,137`); só é chamada depois das guardas e
+     validações de cada navegação, antes da primeira mudança de estado. */
+  const invalidarConnect = () => { connectSeq += 1; connectEmVoo = null; };
+  const limparEscopoLegado = () => {
+    if (typeof deps.limparEscopoLegado === 'function') deps.limparEscopoLegado();
+  };
+  if (typeof deps.registrarInvalidadorConnect === 'function') {
+    deps.registrarInvalidadorConnect(invalidarConnect);
+  }
   /** @returns {Promise<Record<string, unknown>>} metadados da conversa (async: cards/descritor) */
   async function metaDaConversa(modelos) {
     if (typeof metaTutor !== 'function') return {};
@@ -24766,10 +25046,21 @@ function criarMetodosTutor(deps) {
     registrarChamada('conversaGravar', `descritor da conversa ${String(id || '?')}: ${erro}`);
   }
 
+  /** Ponto natural do aceite/fase da entrega (`opencode-adapter.cjs:318`):
+   *  tenta de novo gravar o `ses_` pendente no descritor da conversa. */
+  async function tentarGravarSessaoPendenteDoAceite(descricao) {
+    const caminho = String(descricao?.path || '');
+    if (!caminho) return null;
+    return await tentarGravarSessaoPendenteDaConversa({invoke, sessoes, registrarLogFiel: deps.registrarLogFiel}, caminho);
+  }
+
   /** Grava a fase de entrega no sidecar sem derrubar o envio (falha só loga). */
   async function registrarEntregaDoTurno(descricao, nomeConversa, id, status) {
     try { await turnoPrincipal.registrarEntrega({nomeConversa, id, status}); }
     catch (erro) { registrarErroDescritor(descricao.id, erro); }
+    /* `delivery` fiel (`opencode-adapter.cjs:315-319`): depois de gravar a
+       fase, tenta de novo o `ses_` pendente no descritor. */
+    await tentarGravarSessaoPendenteDoAceite(descricao);
   }
 
   /** Grava o `onMessages` fiel só nos metadados que o descritor ainda não
@@ -24820,46 +25111,41 @@ function criarMetodosTutor(deps) {
       });
       nativeSessionId = idSessao;
     }
-    try { await sessoes.atualizarDescritor(sessao.path, {nativeSessionId}); }
-    catch (erro) { registrarErroDescritor(id, erro); }
-    return sessaoPublica({...sessao, id, nativeSessionId});
+    /* A falha da gravação deixa o `ses_` pendente em memória e loga uma vez
+       como `adoptSession`/`recordSessionId` (`opencode-session-record.mts:16-60`);
+       a próxima admissão reusa o mesmo id em vez de cunhar outra sessão vazia. */
+    const nomeConversa = nomeDeConversaNativa(sessao.path);
+    const gravado = await naFilaDaConversa(nomeConversa, async () => {
+      guardarSessaoPendenteDaConversa(nomeConversa, nativeSessionId);
+      return await gravarSessaoPendenteNaVez(
+        {invoke, sessoes, registrarLogFiel: deps.registrarLogFiel}, sessao.path, nomeConversa, id, nativeSessionId, null);
+    });
+    const nativeFinal = typeof gravado?.nativeSessionId === 'string' && gravado.nativeSessionId
+      ? gravado.nativeSessionId : nativeSessionId;
+    return sessaoPublica({...sessao, id, nativeSessionId: nativeFinal});
   }
 
   /** Garante o `ses_` da conversa no servidor com o mesmo contrato do
-   *  `admitSession` fiel: descritor sem `ses_` deixa o servidor cunhar e o
-   *  `onSessionId` grava no descritor uma vez. */
-  async function admitirSessaoNoServidor(caminho, registro, pasta, {registrarMcp, conversationId = '', notificarMcp = true}) {
-    const id = String(registro?.id || uuidDoCaminhoConversa(caminho));
-    if (registrarMcp) await registrarMcpNaPasta(pasta, notificarMcp, conversationId || caminho);
-    if (typeof registro?.nativeSessionId === 'string' && registro.nativeSessionId) {
-      const criada = await tutorHttp('POST', '/api/session', {
-        id: registro.nativeSessionId, title: tituloSessaoServidorTutor(), location: {directory: pasta},
-      });
-      if (criada.status !== 200) throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
-      return registro;
-    }
-    const criada = await tutorHttp('POST', '/api/session', {
-      title: tituloSessaoServidorTutor(), location: {directory: pasta},
-    });
-    const idNovo = criada.payload?.data?.id ?? criada.payload?.id ?? '';
-    if (criada.status < 200 || criada.status >= 300 || typeof idNovo !== 'string' || !/^ses[A-Za-z0-9_-]{1,80}$/.test(idNovo)) {
-      throw Error(`A sessão do tutor foi recusada (HTTP ${criada.status}).`);
-    }
-    try {
-      const atualizado = await sessoes.atualizarDescritor(caminho, {nativeSessionId: idNovo});
-      return atualizado || {...registro, id, nativeSessionId: idNovo};
-    } catch (erro) {
-      registrarErroDescritor(id, erro);
-      return {...registro, id, nativeSessionId: idNovo};
-    }
+   *  `admitSession` fiel (ver `admitirSessaoNoServidor` no topo deste módulo):
+   *  descritor sem `ses_` deixa o servidor cunhar e o `onSessionId` grava no
+   *  descritor uma vez. */
+  async function admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp, conversationId = '', notificarMcp = true}) {
+    return await admitirSessaoNoServidor(
+      {invoke, tutorHttp, sessoes, registrarChamada, registrarReal, registrarLogFiel: deps.registrarLogFiel},
+      caminho, registro, pasta,
+      {registrarMcp: registrarMcp ? (pastaDaVez) => registrarMcpNaPasta(pastaDaVez, notificarMcp, conversationId || caminho) : null},
+    );
   }
 
   /** Garante a sessão corrente (estado -> descritor) no servidor e a devolve. */
   async function sessaoCorrenteCompleta(opcoes = {}) {
+    const aindaAtual = typeof opcoes.aindaAtual === 'function' ? opcoes.aindaAtual : () => true;
+    if (!aindaAtual()) throw erroConnectCancelado();
     const curso = String(deps.cursoDoPrompt?.() || sessoes.cursoAtualId() || '');
     const anteriorCaminho = sessoes.caminhoAtualDoCurso(curso);
     let caminho = anteriorCaminho;
     let registro = caminho ? await sessoes.lerRegistro(caminho, {recuperar: true}) : null;
+    if (!aindaAtual()) throw erroConnectCancelado();
     let criadaAgora = false;
     if (!registro && caminho && ehCaminhoDeConversaNativa(caminho)) {
       /* Estado já apontou para o descritor (boot/rotação de matéria); leitura
@@ -24872,37 +25158,47 @@ function criarMetodosTutor(deps) {
     }
     if (!registro || registro.engine !== 'opencode') {
       const nova = await novaDescricao();
+      if (!aindaAtual()) throw erroConnectCancelado();
       caminho = nova.path;
       criadaAgora = true;
       registro = (await sessoes.lerRegistro(caminho))
         || {id: nova.id, nativeSessionId: nova.nativeSessionId, engine: 'opencode', courseId: curso,
           started: nova.started, preview: nova.preview};
+      if (!aindaAtual()) throw erroConnectCancelado();
     }
     const id = String(registro.id || uuidDoCaminhoConversa(caminho));
     const pasta = await pastaDaConversa(invoke, id);
+    if (!aindaAtual()) throw erroConnectCancelado();
     const criadaNoServe = criadaAgora && deps.tutorReal?.();
     if (!criadaNoServe) {
       const precisaRegistrar = opcoes?.registrarMcp === true || criadaAgora || !mcpRegistradoPorPasta.has(chaveMcpDaPasta(pasta));
       const notificarMcp = opcoes?.registrarMcp === true || criadaAgora || !mcpIndisponivelNaPasta(pasta);
-      registro = await admitirSessaoNoServidor(caminho, registro, pasta, {registrarMcp: precisaRegistrar, conversationId: caminho, notificarMcp});
+      registro = await admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp: precisaRegistrar, conversationId: caminho, notificarMcp});
+      if (!aindaAtual()) throw erroConnectCancelado();
     }
-    if (opcoes?.prepararNative === true) registro = await prepararDescritorSessao(caminho, registro);
+    if (opcoes?.prepararNative === true) {
+      registro = await prepararDescritorSessao(caminho, registro);
+      if (!aindaAtual()) throw erroConnectCancelado();
+    }
     const info = await sessoes.infoDaSessao(caminho);
+    if (!aindaAtual()) throw erroConnectCancelado();
     const descricao = sessaoPublica({...info, ...registro, path: caminho});
     const atualEstado = sessoes.estado();
     const estadoCurso = sessoes.estadoDoCurso(curso);
     const listaAtual = await sessoes.listaDoCurso(curso, {sessaoAtual: caminho});
+    if (!aindaAtual()) throw erroConnectCancelado();
     const listaSalva = estadoCurso.sessions.map((s) => ({path: s.path, started: s.started, preview: s.preview}));
     const precisaGravar = atualEstado.session !== caminho
       || estadoCurso.session !== caminho
       || JSON.stringify(listaSalva) !== JSON.stringify(listaAtual.map((s) => ({path: s.path, started: s.started, preview: s.preview})));
-    if (precisaGravar) {
+    const segueCorrente = aindaAtual() && sessoes.caminhoAtualDoCurso(curso) === anteriorCaminho;
+    if (precisaGravar && segueCorrente) {
       await sessoes.definirCorrenteDoCurso(curso, caminho, {
         gravar: true, origem: 'connect',
         lembrarAnterior: Boolean(anteriorCaminho && anteriorCaminho !== caminho && await sessoes.existeNoDisco(anteriorCaminho)),
       });
     }
-    deps.trocarSessaoAtual(descritorPublico(descricao));
+    if (segueCorrente) deps.trocarSessaoAtual(descritorPublico(descricao));
     const lista = await sessoes.listaDoCurso(curso);
     return {loja: {sessions: lista}, descricao, pasta, registro};
   }
@@ -24914,6 +25210,7 @@ function criarMetodosTutor(deps) {
    *  Resposta não-ok vira o parcial de `allMessages`; exceção vira `[]`, como
    *  o `adapter.history().catch(() => [])` de `get_messages` (`service.cjs:294-295`). */
   async function historicoConvertido(serverId) {
+    if (!serverId) return [];
     try {
       const convertido = converterHistoricoTutor({data: await lerHistoricoPaginadoTutor(tutorHttp, serverId)});
       return visibleHistory(convertido, promptPorSessao.get(chaveNotaDaSessao(serverId)) || '');
@@ -24929,14 +25226,14 @@ function criarMetodosTutor(deps) {
   }
 
   /** `get_messages` fiel (service.cjs:294-295): servidor + marcadas; grava quando local vazio ou servidor completo maior/igual. */
-  async function abrirHistoricoDaSessao(descricao, registro) {
+  async function abrirHistoricoDaSessao(descricao, registro, aindaAtual = null) {
     const brutas = await historicoConvertido(String(descricao.nativeSessionId || ''));
     const locais = Array.isArray(registro?.messages) ? registro.messages : [];
     const doServidor = reinserirPaginasMarcadas(brutas, locais);
     const substitui = doServidor.length > 0
       && (!locais.length || (historicoDaSessaoCompleto() && doServidor.length >= locais.length));
     let marcas = Array.isArray(registro?.turnMarks) ? registro.turnMarks : [];
-    if (substitui) {
+    if (substitui && (!aindaAtual || aindaAtual())) {
       try {
         const atualizado = await atualizarConversaNativa(invoke, descricao.id, {
           messages: doServidor,
@@ -25040,11 +25337,21 @@ function criarMetodosTutor(deps) {
   }
 
   /** A carga completa de connect/openSession da sessão corrente. */
-  async function cargaDaSessao() {
-    const {loja, descricao, registro} = await sessaoCorrenteCompleta({registrarMcp: true, prepararNative: true});
+  async function cargaDaSessao(seq = null) {
+    const aindaAtual = typeof seq === 'number' ? () => seq === connectSeq : null;
+    const exigirAtual = () => { if (aindaAtual && !aindaAtual()) throw erroConnectCancelado(); };
+    exigirAtual();
+    const {loja, descricao, registro} = await sessaoCorrenteCompleta({
+      registrarMcp: true, prepararNative: true,
+      ...(aindaAtual ? {aindaAtual} : {}),
+    });
+    exigirAtual();
     const modelos = await lerCatalogoTutor();
+    exigirAtual();
     await selecaoCorrenteTutor(modelos);
-    const {historico, marcas} = await abrirHistoricoDaSessao(descricao, registro);
+    exigirAtual();
+    const {historico, marcas} = await abrirHistoricoDaSessao(descricao, registro, aindaAtual);
+    exigirAtual();
     const mensagens = injetarMarcasTurno(historico, marcas);
     return {
       state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
@@ -25056,26 +25363,31 @@ function criarMetodosTutor(deps) {
     };
   }
 
-  /** @type {Promise<any> | null} */
-  let connectEmVoo = null;
   return {
     /* Connect simultâneo (renderer + sonda/outro painel) compartilha o
        MESMO voo: duas cargas concorrentes liam a loja vazia e criavam duas
        sessões no serve, deixando S.currentSession (renderer) e
        sessaoAtualVar (eventos) com ids diferentes — todos os eventos do
-       turno eram descartados por conversationId. */
+       turno eram descartados por conversationId. Uma vaga só, como
+       `connecting` fiel (`tutor-bridge-host.cjs:43-56`); a navegação zera a
+       vaga e avança a geração (`stopBridge` :106, `parkBridge` :137) para a
+       carga velha não escrever na conversa nova. */
     connect: () => {
       if (!tutorLigado()) {
         registrarChamada('connect', 'tutor desligado');
         return Promise.reject(new Error(TEXTO_OPENCODE_AUSENTE));
       }
       if (!connectEmVoo) {
-        connectEmVoo = (async () => {
+        const seq = connectSeq;
+        const exigirAtual = () => { if (seq !== connectSeq) throw erroConnectCancelado(); };
+        const voo = (async () => {
           registrarReal('connect', 'sessão, modelos e medidor pelo OpenCode local');
           await turnoPrincipal.aguardar();
           await garantirTutor();
+          exigirAtual();
           registrarReal('onEvent', 'ouvintes do turno sobre o SSE do OpenCode');
-          const carga = await cargaDaSessao();
+          const carga = await cargaDaSessao(seq);
+          exigirAtual();
           /* `pi-connect` fiel (`tutor-session-ipc.cjs:62-65`): o `get_messages`
              do lateral é acionado no connect do tutor, com a condição/erro de
              `service.cjs:294-295`; a leitura do lateral não toca o motor
@@ -25083,8 +25395,10 @@ function criarMetodosTutor(deps) {
           if (typeof deps.sincronizarHistoricoLateral === 'function') {
             await deps.sincronizarHistoricoLateral();
           }
+          exigirAtual();
           return carga;
-        })().finally(() => { connectEmVoo = null; });
+        })().finally(() => { if (connectEmVoo === voo) connectEmVoo = null; });
+        connectEmVoo = voo;
       }
       return connectEmVoo;
     },
@@ -25093,7 +25407,12 @@ function criarMetodosTutor(deps) {
         registrarChamada('connectCancel', 'tutor desligado; sem tentativa em voo');
         return false;
       }
-      registrarReal('connectCancel', 'sem subida em voo para cancelar no fake B.3');
+      if (!connectEmVoo) {
+        registrarReal('connectCancel', 'sem subida em voo para cancelar no fake B.3');
+        return false;
+      }
+      invalidarConnect();
+      registrarReal('connectCancel', 'Chamada ao tutor cancelada pela pessoa.');
       return true;
     },
     prompt: async (/** @type {any} */ payload) => {
@@ -25143,7 +25462,21 @@ function criarMetodosTutor(deps) {
         };
       }
       await turnoPrincipal.aguardar();
-      const {loja, descricao, pasta, registro} = await sessaoCorrenteCompleta();
+      /** @type {{loja: any, descricao: any, pasta: string, registro: any}} */
+      let sessaoDaVez;
+      try {
+        sessaoDaVez = await sessaoCorrenteCompleta();
+      } catch (erro) {
+        /* `tutor-prompt-host.cjs:176-177` fiel: falha ao conectar/admitir a
+           sessão antes do POST devolve retryable true com a mensagem do erro,
+           sem incerteza (ex.: `POST /api/session` recusado = sessionRefused). */
+        return {
+          sent: false, retryable: true,
+          error: /** @type {any} */ (erro)?.message || String(erro),
+          ...(fatosPassividade ? {passivity: fatosPassividade} : {}),
+        };
+      }
+      const {loja, descricao, pasta, registro} = sessaoDaVez;
       const serverId = String(descricao.nativeSessionId || '');
       /* B16: a conversa e o revisável do turno são capturados na entrega,
          como `studentSession`/`studentCourse` do `tutor-prompt-host.cjs:124`
@@ -25210,7 +25543,7 @@ function criarMetodosTutor(deps) {
       const nomeConversa = nomeDeConversaNativa(descricao.id);
       let resposta;
       try {
-        resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo);
+        resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo, 120000);
       } catch (erro) {
         tradutorTutor.recusar();
         if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
@@ -25285,6 +25618,9 @@ function criarMetodosTutor(deps) {
       });
       tradutorTutor.abrirTurno(idInterno, modelo);
       try { await persistencia; } catch (erro) { registrarErroDescritor(descricao.id, erro); }
+      /* Aceite comprovado: `delivery('accepted')` fiel grava o `ses_` pendente
+         no descritor (`opencode-adapter.cjs:318`). */
+      await tentarGravarSessaoPendenteDoAceite(descricao);
       if (deps.registrarPromptAceito) {
         const capturas = (Array.isArray(payload?.images) ? payload.images : [])
           .filter((/** @type {any} */ imagem) => imagem && typeof imagem === 'object' && Number(imagem.capturedAt) > 0);
@@ -25298,7 +25634,7 @@ function criarMetodosTutor(deps) {
       if (steering) {
         /* `steerNow` do adaptador: o envio com `delivery:'steer'` já entrou
            como mensagem do turno; o interrupt com resume é o "enviar agora". */
-        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt?resume=true`, {}).catch(() => null);
+        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt?resume=true`, {}, 500).catch(() => null);
       }
       return {streaming: true, ...(fatosPassividade ? {passivity: fatosPassividade} : {})};
       });
@@ -25363,6 +25699,10 @@ function criarMetodosTutor(deps) {
         const livre = await sessoes.novaSessao({cursoId: curso, engine: 'opencode'});
         return {session: livre.path};
       }
+      /* Fiel `new-session` (`session-library-host.cjs:102-119`): validações
+         acima; `persist(); stopBridge(...)` só então, antes de mudar a sessão. */
+      invalidarConnect();
+      limparEscopoLegado();
       const caminhoAnterior = sessoes.caminhoAtualDoCurso(curso);
       /** @type {Record<string, any>} */
       let extra = {};
@@ -25435,10 +25775,14 @@ function criarMetodosTutor(deps) {
       if (!(await sessoes.existeNoDisco(caminho))) throw Error('Arquivo da sessão não existe mais.');
       let registro = await sessoes.lerRegistro(caminho, {recuperar: true});
       if (!registro) throw Error(`Descritor de sessão inválido: ${nomeDoCaminhoConversa(caminho)}`);
+      /* Fiel `open-session` (`session-library-host.cjs:82-90`): valida alvo,
+         existência e descritor; `stopBridge` só depois, antes de mudar a sessão. */
+      invalidarConnect();
+      limparEscopoLegado();
       const id = String(registro.id || uuidDoCaminhoConversa(caminho));
       const pasta = await pastaDaConversa(invoke, id);
       await registrarMcpNaPasta(pasta, true, caminho);
-      registro = await admitirSessaoNoServidor(caminho, registro, pasta, {registrarMcp: false});
+      registro = await admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp: false});
       await sessoes.definirCorrenteDoCurso(curso, caminho, {gravar: true, origem: 'openSession'});
       const descricao = sessaoPublica({...encontrada, ...registro, path: caminho});
       deps.trocarSessaoAtual(descritorPublico(descricao));
@@ -25521,7 +25865,7 @@ function criarMetodosTutor(deps) {
       const binario = deps.tutorBinario();
       const platform = typeof deps.plataforma === 'function' ? deps.plataforma() : 'darwin';
       try {
-        const resposta = await tutorHttp('GET', '/api/integration');
+        const resposta = await tutorHttp('GET', '/api/integration', undefined, 15000);
         if (resposta.status !== 200) throw Error(`HTTP ${resposta.status}`);
         return {state: 'ready', ...providerView(resposta.payload), binary: binario, platform};
       } catch {
@@ -25540,7 +25884,7 @@ function criarMetodosTutor(deps) {
       const atual = await deps.sessaoAtualTutor().catch(() => null);
       const serverId = atual?.nativeSessionId || ultimoTurno?.serverId || '';
       if (serverId) {
-        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt`, {}).catch(() => null);
+        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt`, {}, 500).catch(() => null);
       }
       return undefined;
     },
@@ -25725,7 +26069,7 @@ function criarMetodosTutor(deps) {
       /* A máquina de revert do host (`opencode-revert.cjs:24-43`): o stage
          marca a fala; o reenvio com o MESMO pacote comita o revert; falha
          antes do aceite desfaz o revert com DELETE /revert. */
-      const staged = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/revert/stage`, {messageID});
+      const staged = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/revert/stage`, {messageID}, 120000);
       if (!staged || staged.status < 200 || staged.status >= 300) {
         return {refused: true, code: 'OPENCODE_REVERT_REFUSED'};
       }
@@ -25743,7 +26087,7 @@ function criarMetodosTutor(deps) {
       const nomeConversa = nomeDeConversaNativa(descricao.id);
       let resposta;
       try {
-        resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo);
+        resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/prompt`, corpo, 120000);
       } catch (erro) {
         tradutorTutor.recusar();
         if (prefixoInstrucoes) prefixoArmadoPorSessao.delete(chaveDaSessao);
@@ -25801,6 +26145,9 @@ function criarMetodosTutor(deps) {
       });
       tradutorTutor.abrirTurno(novoId, String(anterior.modelo || ''));
       try { await persistencia; } catch (erro) { registrarErroDescritor(descricao.id, erro); }
+      /* Aceite do reenvio: mesmo ponto natural de `delivery` fiel
+         (`opencode-adapter.cjs:318`). */
+      await tentarGravarSessaoPendenteDoAceite(descricao);
       return {streaming: tradutorTutor.ocupado(), retried: true, ...(messageId ? {messageId} : {})};
     }),
   };
@@ -25882,6 +26229,7 @@ function criarReligadorPonteTutor(deps) {
   return async () => {
     if (!deps.ponteSubida()) return {relinked: false};
     if (deps.tutorOcupado()) return {relinked: false, busy: true};
+    if (typeof deps.invalidarConnect === 'function') deps.invalidarConnect();
     await deps.gravarEstado();
     await deps.pararPonte();
     return {relinked: true};
@@ -32591,6 +32939,20 @@ function registrarReal(nome, detalhe, limite = 160) {
   void invoke('registrar_log', {mensagem: `SUMMA_CASCA ${linha}`}).catch(() => {});
 }
 
+/** O `appendLog` fiel da 1.5.3 para os eventos que já existem no porte: grava
+ * área, nível, frase e campos opcionais no `desk.log` do Rust, sem gate de
+ * debug (a 1.5.3 grava sempre). Nunca lança e nunca derruba quem chama.
+ * @param {string} area @param {string} level @param {unknown} mensagem @param {Record<string, unknown>} [campos] */
+function registrarLogFiel(area, level, mensagem, campos) {
+  const lista = campos && typeof campos === 'object'
+    ? Object.entries(campos).map(([nome, valor]) => ({nome, valor}))
+    : [];
+  void invoke('casca_desk_log', {
+    area, level, mensagem: String(mensagem ?? ''),
+    ...(lista.length ? {campos: lista} : {}),
+  }).catch(() => {});
+}
+
 /** @param {string} caminho @returns {string} */
 function nomeDoPdf(caminho) {
   return caminho.split(/[/\\]/).at(-1) || caminho;
@@ -32745,6 +33107,7 @@ function registrarGravacaoOk() {
 const ggbCache = criarCacheGgb({
   invoke,
   log: (linha) => registrarChamada('ggbCache', linha),
+  logFiel: (linha) => registrarLogFiel('ggb', 'info', linha),
 });
 
 /** Id da matéria viva para o cache do GeoGebra; a Livre não entra. */
@@ -32826,12 +33189,18 @@ function alvoSnapshotGgb() {
 }
 
 async function gravarEstadoDaMesa(persistirGgb = true) {
-  if (persistirGgb) await persistirGgbDaMateriaAtual();
-  const estado = estadoEmMemoria;
-  const livre = estado.free;
-  const copiaAtiva = estado.courseId === ID_LIVRE && livre?.sessions?.[livre.activeId]?.ggbBase64;
-  const salvo = copiaAtiva && copiaAtiva === estado.ggbBase64 ? {...estado, ggbBase64: undefined} : estado;
-  return invoke('casca_gravar_estado', {estadoJson: JSON.stringify(salvo)});
+  try {
+    if (persistirGgb) await persistirGgbDaMateriaAtual();
+    const estado = estadoEmMemoria;
+    const livre = estado.free;
+    const copiaAtiva = estado.courseId === ID_LIVRE && livre?.sessions?.[livre.activeId]?.ggbBase64;
+    const salvo = copiaAtiva && copiaAtiva === estado.ggbBase64 ? {...estado, ggbBase64: undefined} : estado;
+    return await invoke('casca_gravar_estado', {estadoJson: JSON.stringify(salvo)});
+  } catch (erro) {
+    /* course-state-host.cjs:110: falha de escrita do desk.json vai ao log fiel. */
+    registrarLogFiel('desk', 'info', `desk.json não gravado: ${causaTexto(erro)}`);
+    throw erro;
+  }
 }
 
 /** Persiste `estadoEmMemoria` pelo watchdog do R10; nunca lança.
@@ -33254,7 +33623,7 @@ async function idServidorSessaoAtual() {
     sessaoAtualVar = {...sessaoAtualVar, nativeSessionId: registro.nativeSessionId};
     return String(registro.nativeSessionId);
   }
-  return String(sessaoAtualVar.id || '');
+  return '';
 }
 
 /** @returns {Promise<any>} o descritor público da sessão corrente */
@@ -33353,7 +33722,7 @@ const recuperacaoModeloTutor = criarRecuperacaoModelo({
     ? {model: `${selecaoTutor.provider}/${selecaoTutor.id}`, effort: selecaoTutor.effort || null, name: selecaoTutor.name}
     : null),
   buscarPadrao: async () => {
-    const resposta = await tutorHttp('GET', '/api/model/default').catch(() => null);
+    const resposta = await tutorHttp('GET', '/api/model/default', undefined, 15000).catch(() => null);
     const dado = resposta?.status === 200 && resposta.payload?.data && typeof resposta.payload.data === 'object'
       ? resposta.payload.data : null;
     const providerID = dado && typeof dado.providerID === 'string' ? dado.providerID : '';
@@ -33372,6 +33741,7 @@ const recuperacaoModeloTutor = criarRecuperacaoModelo({
        `opencode-adapter-controls.mts:178-181`; rota do `ses_` em
        `opencode-tutor-host.cjs:146-152`). */
     const serverId = await idServidorSessaoAtual();
+    if (!serverId) return false;
     const troca = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/model`, {model: ref}).catch(() => null);
     return !!troca && troca.status >= 200 && troca.status < 300;
   },
@@ -33417,6 +33787,7 @@ const tradutorTutor = criarTradutorTutor({
     void (async () => {
       const serverId = typeof dados?.sessionID === 'string' && dados.sessionID
         ? dados.sessionID : await idServidorSessaoAtual();
+      if (!serverId) return;
       const resposta = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {decision: 'reject'});
       if (resposta?.status === 400) {
         await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/permission/${encodeURIComponent(id)}/reply`, {reply: 'reject'});
@@ -33473,6 +33844,7 @@ async function garantirTutor() {
 const relinkTutorPonteBase = criarReligadorPonteTutor({
   ponteSubida: () => ponteTutorSubida,
   tutorOcupado: () => tradutorTutor.ocupado() || tradutorTutor.compactando(),
+  invalidarConnect: () => invalidarConnectTutor?.(),
   gravarEstado: async () => { await gravarEstadoComAviso('relinkTutor'); },
   pararPonte: async () => {
     /* `stopBridge` fiel (`tutor-bridge-host.cjs:109-110`) / relink
@@ -33509,19 +33881,20 @@ function idMensagemDoServe(id) {
 
 /**
  * Um pedido ao servidor local pelo transporte do Rust.
- * @param {string} metodo @param {string} rota @param {unknown} [corpo]
+ * @param {string} metodo @param {string} rota @param {unknown} [corpo] @param {number} [timeoutMs]
  * @returns {Promise<{status: number, payload: any}>}
  */
-async function tutorHttp(metodo, rota, corpo) {
+async function tutorHttp(metodo, rota, corpo, timeoutMs) {
   if (configCasca?.tutorReal === true && metodo === 'POST'
     && /^\/api\/session\/[^/]+\/(prompt|compact)$/.test(rota) && corpo && typeof corpo === 'object') {
     const dados = /** @type {Record<string, unknown>} */ (corpo);
     corpo = {...dados, id: idMensagemDoServe(dados.id)};
   }
+  /** @type {Record<string, unknown>} */
+  const args = {metodo, rota, corpo: corpo === undefined ? null : JSON.stringify(corpo)};
+  if (Number.isFinite(timeoutMs) && Number(timeoutMs) > 0) args.timeoutMs = Math.trunc(Number(timeoutMs));
   try {
-    return await invoke('casca_tutor_http', {
-      metodo, rota, corpo: corpo === undefined ? null : JSON.stringify(corpo),
-    });
+    return await invoke('casca_tutor_http', args);
   } catch (erro) {
     throw erroDeTransporteTutor(erro);
   }
@@ -33700,6 +34073,11 @@ let escopoLegadoVar = null;
 /* O `connect` do tutor antes do embrulho legado (retomada): preenchido no
    bloco do fim do boot; `abrirLegado` só roda depois dele. */
 let connectNormalTutor = null;
+/** Invalida a vaga global de connect e avança a geração (fiel `stopBridge`/
+ *  `parkBridge`, `tutor-bridge-host.cjs:106,137`): preenchido por
+ *  `criarMetodosTutor`; as trocas de conversa/matéria chamam antes de abrir. */
+/** @type {(() => void) | null} */
+let invalidarConnectTutor = null;
 
 /** Fatos comuns do prompt do tutor (principal e lateral): idioma do tutor,
  *  Conferir, busca e matéria; o perfil é resolvido no Rust por
@@ -33792,7 +34170,7 @@ lateral = criarLateral({
 async function buscarCatalogoTutor() {
   if (configCasca?.tutorReal === true) await garantirTutor();
   try {
-    const resposta = await tutorHttp('GET', '/api/model');
+    const resposta = await tutorHttp('GET', '/api/model', undefined, 15000);
     if (resposta?.status !== 200) return [];
     const modelos = catalogoDoServe(resposta.payload);
     if (modelos.length) {
@@ -34059,6 +34437,7 @@ let tratarLinkExternoDoAplet = (url) => {
    que o `save` do renderer não conhece e o `save-state` fiel ignora). */
 const {quadroGuardado: _quadroGuardadoB4, resetRestored: resetarGgbRestored, ...metodosGgbQuadro} = criarMetodosGgbQuadro({
   registrarReal,
+  registrarLogFiel,
   disparar: dispararOuvintes,
   configGgb: () => ({
     offline: configCasca?.ggbPack === true,
@@ -34106,7 +34485,7 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
       files: [{type: 'file', mime: 'image/png', uri: `data:image/png;base64,${pngBase64}`}],
       ...(opcoes.selection?.model ? {model: opcoes.selection.model} : {}),
       ...(opcoes.selection?.effort ? {variant: opcoes.selection.effort} : {}),
-    });
+    }, 120000);
     const limiteSondagem = Date.now() + 85000;
     while (!opcoes.signal.aborted && Date.now() < limiteSondagem) {
       const mensagens = await tutorHttp('GET', `/api/session/${encodeURIComponent(idSessaoInk)}/message?limit=10&order=desc`);
@@ -34120,7 +34499,7 @@ async function lerTintaAmbitus(pngBase64, opcoes) {
     }
     return {text: null, reason: 'timeout'};
   } finally {
-    await tutorHttp('DELETE', `/api/session/${encodeURIComponent(idSessaoInk)}?location[directory]=${encodeURIComponent(diretorio)}`).catch(() => null);
+    await tutorHttp('DELETE', `/api/session/${encodeURIComponent(idSessaoInk)}?location[directory]=${encodeURIComponent(diretorio)}`, undefined, 5000).catch(() => null);
   }
 }
 
@@ -35019,7 +35398,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   sha256Hex: sha256HexBytes,
   novoId: () => crypto.randomUUID(),
   agoraIso: () => new Date(relogioProvaMs ?? Date.now()).toISOString(),
-  registrarReal, registrarChamada,
+  registrarReal, registrarChamada, registrarLogFiel,
   /* D2 (B.11): a janela escondida do porte gera o PDF (createPDF do
      WKWebView sobre a página de impressão fiel); o curso e a cópia moram
      nos comandos Rust confinados de livre/promocao. */
@@ -35064,7 +35443,13 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     return /** @type {any} */ (lida?.config ?? null);
   },
   gravarConfigJson: async (/** @type {any} */ config) => {
-    await invoke('casca_config_gravar', {configJson: JSON.stringify(config)});
+    try {
+      await invoke('casca_config_gravar', {configJson: JSON.stringify(config)});
+    } catch (erro) {
+      const mensagem = mensagemDoErroInvoke(erro);
+      const code = erro && typeof erro === 'object' && typeof erro.code === 'string' && erro.code ? erro.code : '';
+      throw Object.assign(new Error(mensagem), code ? {code} : {});
+    }
   },
   lerDesk: () => JSON.parse(JSON.stringify(estadoEmMemoria)),
   /* O `systemLocale` fiel (main.cjs:329): LEARNING_DESK_LOCALE ou o
@@ -35161,7 +35546,10 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
   adotarPromocao: async (/** @type {any} */ alvo) => {
     /* A adoção pós-commit fiel (`free-promotion-host.cjs:155-168`):
        `courseStates[novo]`, `applyCourse` (layout/estudo/ggb do courseState
-       novo), `ggbCache.persist` e `persist()` — adiado pelo freeMutate. */
+       novo), `ggbCache.persist` e `persist()` — adiado pelo freeMutate.
+       `stopBridge('promoção da aba Livre para matéria')` (`:166`) primeiro. */
+    invalidarConnectTutor?.();
+    escopoLegadoVar = null;
     await turnoPrincipal.aguardar();
     turnoPrincipal.reiniciarServico?.();
     metodosConfig.adotarConfigPromovida(alvo.configAtualizada);
@@ -35251,6 +35639,7 @@ function obterAbridorQuadro9() {
       comMutacao: (/** @type {string} */ rotulo, /** @type {any} */ fn) => livreSessoes.comMutacao(rotulo, fn),
       comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
     },
+    invalidarConnect: () => { invalidarConnectTutor?.(); escopoLegadoVar = null; },
     cursoCorrente: () => ({
       courseId: String(estadoEmMemoria.courseId || estadoEmMemoria.activeCourseId || 'curso-b1'),
       session: sessaoB7(),
@@ -35446,7 +35835,10 @@ async function encerrarMutacaoLivre() {
     if (estadoEmMemoria.courseId === ID_LIVRE) await persistirSessaoLivre();
     else await persistirCursoDaMesa();
   } catch (erro) {
-    registrarChamada('free', `persist adiado falhou: ${erro instanceof Error ? erro.message : String(erro)}`);
+    const mensagem = erro instanceof Error ? erro.message : String(erro);
+    registrarChamada('free', `persist adiado falhou: ${mensagem}`);
+    /* desk-guards-host.cjs:31: o persist adiado que falha fica no log fiel. */
+    registrarLogFiel('free', 'info', `persist adiado falhou: ${mensagem}`);
   }
 }
 
@@ -35612,6 +36004,8 @@ async function trocarCursoLivre(idBruto) {
        invalida o escopo de atividade antes de aplicar a matéria nova. */
     invalidarEscopoAtividade(true);
     const registro = await livreSessoes.garantirAtivo();
+    invalidarConnectTutor?.();
+    escopoLegadoVar = null;
     await aplicarHidratacaoLivre(registro);
     await gravarEstadoImediato19();
     await reiniciarConcessoesLeitor();
@@ -35622,6 +36016,10 @@ async function trocarCursoLivre(idBruto) {
   const idsConhecidos = new Set(((dadosPre?.courses || [])).map((/** @type {any} */ curso) => curso?.id));
   idsConhecidos.add('curso-b1');
   if (!id || !idsConhecidos.has(id)) throw new Error('Matéria não encontrada.');
+  /* Fiel `switch-course` (`boot-ipc-host.mts:87-94`): validação do destino
+     acima; `persist(); parkBridge/stopBridge` só depois, antes de applyCourse. */
+  invalidarConnectTutor?.();
+  escopoLegadoVar = null;
   /* `switch-course` fiel (`boot-ipc-host.mts:87-94`): persist() antes de
      applyCourse(id) guarda a matéria que sai em courseStates; depois de
      applyCourse o persist() guarda a matéria nova e o desk. */
@@ -35637,10 +36035,11 @@ async function trocarCursoLivre(idBruto) {
 
 const metodosConfig = criarMetodosConfig({
   abrirNotaCurso: (alvo) => obterEstudoB7().metodos.courseNotesOpenObsidian(alvo),
-  invoke, registrarReal, registrarChamada,
+  invoke, registrarReal, registrarChamada, registrarLogFiel,
   comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
   afirmarSemMutacao: () => livreSessoes.afirmarSemMutacao(),
   afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
+  invalidarConnect: () => invalidarConnectTutor?.(),
   dirCasca: () => configCasca?.dir || '',
   lerConfigCasca: () => lerConfigCasca(),
   lerEstado: () => estadoEmMemoria,
@@ -35769,7 +36168,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 }
 
 const metodosProvedoresB6 = criarMetodosProvedores({
-  invoke, registrarReal, registrarChamada,
+  invoke, registrarReal, registrarChamada, registrarLogFiel,
   tutorLigado, tutorHttp,
   /* Listar provedores sobe o servidor, como o `acquireAuth` fiel:
      abrir Configurações não depende de a ponte já estar ligada. */
@@ -37770,7 +38169,7 @@ const deskReal = {
       await deskReal.connect();
     }
     const serverId = await idServidorSessaoAtual();
-    if (configCasca?.tutorReal !== true || sessaoAtualVar.path === DESCRITOR_TUTOR || registroAtual?.nativeSessionId) {
+    if (serverId && (configCasca?.tutorReal !== true || sessaoAtualVar.path === DESCRITOR_TUTOR || registroAtual?.nativeSessionId)) {
       await tutorHttp('POST', '/api/session', {id: serverId}).catch(() => null);
     }
     /* `openCodeSettings` fiel: abrir/atualizar o seletor (mudança vazia) pede
@@ -38055,12 +38454,14 @@ const deskReal = {
   ...metodosMidia,
   /* Tutor real sobre o fake (B.3): métodos em apoio-shim.mjs. */
   ...criarMetodosTutor({
-    tutorLigado, registrarReal, registrarChamada, stubNomeado, garantirTutor, tutorHttp,
+    tutorLigado, registrarReal, registrarChamada, registrarLogFiel, stubNomeado, garantirTutor, tutorHttp,
     agora: () => relogioProvaMs ?? Date.now(),
     afirmarSemMutacao: () => livreSessoes.afirmarSemMutacao(),
     afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),
     geracaoServe: () => geracaoDoServe,
     tutorReal: () => configCasca?.tutorReal === true,
+    registrarInvalidadorConnect: (/** @type {() => void} */ fn) => { invalidarConnectTutor = fn; },
+    limparEscopoLegado: () => { escopoLegadoVar = null; },
     modeloPrincipal: () => (selecaoTutor ? `${selecaoTutor.provider}/${selecaoTutor.id}` : null),
     ponteTutorSubida: () => ponteTutorSubida,
     /* R8-followup: o payload de abertura markeriza as imagens e popula o
@@ -38351,6 +38752,10 @@ novoCaminhoTutorApoio = deskReal.newSession;
     if (pedido.engine != null && pedido.engine !== 'opencode') {
       throw new Error(`new-session: recebido engine ${JSON.stringify(pedido.engine)}; esperado "opencode" ou null.`);
     }
+    /* Fiel `new-session` Livre (`session-library-host.cjs:102-114`): depois
+       da validação do motor; zera a vaga antes de criar/hidratar. */
+    invalidarConnectTutor?.();
+    escopoLegadoVar = null;
     lateral.suspender();
     hostRevisao?.cancelarTudo('session');
     geracaoRevisao += 1;
@@ -38377,7 +38782,16 @@ novoCaminhoTutorApoio = deskReal.newSession;
       throw new Error('Esta sessão livre virou uma matéria que não está neste porte.');
     }
     const atual19 = livreSessoes.ativo();
-    if (atual19 && registroToken.id === atual19.id && registroToken.nativePath) return dadosMesaCorrente();
+    /* Com escopo legado aberto sobre a Livre, o atalho não pode devolver a
+       carga sem limpar o escopo: a legada ocupa o histórico vivo, como na
+       fiel (`session-library-host.cjs:77`), e reabrir a Livre segue o caminho
+       completo (persist, stopBridge, hydrateFreeRecord). */
+    if (!escopoLegadoVar && atual19 && registroToken.id === atual19.id && registroToken.nativePath) return dadosMesaCorrente();
+    /* Fiel `open-session` Livre (`session-library-host.cjs:64-80`): registro
+       existe e não está promovido (validações acima); zera a vaga antes de
+       trocar a sessão Livre. */
+    invalidarConnectTutor?.();
+    escopoLegadoVar = null;
     lateral.suspender();
     hostRevisao?.cancelarTudo('session');
     geracaoRevisao += 1;
@@ -38491,9 +38905,12 @@ async function sincronizarSessaoDoBoot() {
 /**
  * Adota o descritor legado opencode na loja viva (`conversations/`), sem
  * tocar no arquivo legado: se o descritor ainda não existe na pasta viva,
- * copia o conteúdo validado para `conversations/opencode-<uuid>.json`; o
- * `ses_` legado fica no descritor e, sem ele (`null`), cunha `ses_local_N`
- * como o `admitSession` fiel. Idempotente.
+ * copia o conteúdo validado para `conversations/opencode-<uuid>.json`. O
+ * `ses_` legado fica no descritor; sem ele (`null`), fica `null` como na
+ * fiel (`conversations.cjs:246`) — o servidor cunha o `ses_` no POST sem
+ * `id` (`opencode-adapter.cjs:204-210`) e o id é gravado uma vez em
+ * `garantirSessaoLegadaNoServidor` (`opencode-session-record.mts:16-58`).
+ * Idempotente.
  * @param {string} token @param {Record<string, any>} dados o `abrirConversa` do leitor
  * @returns {Promise<{caminho: string, registro: Record<string, any>, nativeSessionId: string}>}
  */
@@ -38518,13 +38935,8 @@ async function adotarConversaLegadaOpencode(token, dados) {
       registro = await sessoes.lerRegistro(caminho);
     }
     if (!registro) throw Error(`Descritor legado ilegível: ${token}`);
-    let nativeSessionId = typeof registro.nativeSessionId === 'string' && registro.nativeSessionId
+    const nativeSessionId = typeof registro.nativeSessionId === 'string' && registro.nativeSessionId
       ? registro.nativeSessionId : '';
-    if (!nativeSessionId) {
-      nativeSessionId = `ses_local_${await sessoes.proximoNumeroLocal()}`;
-      const atualizado = await atualizarConversaNaVez(invoke, nome, {nativeSessionId});
-      registro = atualizado || {...registro, nativeSessionId};
-    }
     /* Fiel `prepareNative` (`tutor-engine-host.cjs:232-235`): o transcript
        importado é carimbado uma vez ao retomar opencode NÃO estabelecido com
        mensagens, no próprio descritor. */
@@ -38552,40 +38964,48 @@ async function adotarConversaLegadaOpencode(token, dados) {
 /**
  * Garante o `ses_` no servidor do porte, como o `admitSession` fiel: achou →
  * reaproveita; não achou → `POST /api/session` com o mesmo id (o servidor
- * novo recria a sessão vazia com esse id). A pasta da conversa é criada
- * antes, como o `prepareNative` fiel (`tutor-engine-host.cjs:230`).
- * @param {string} ses @param {any} entrada registro adotado @returns {Promise<boolean>}
+ * novo recria a sessão vazia com esse id); sem id no descritor → `POST` sem
+ * `id` e grava o id cunhado pelo servidor uma vez, na fila da conversa
+ * certa (`admitirSessaoNoServidor`). A pasta da conversa é criada antes, como
+ * o `prepareNative` fiel (`tutor-engine-host.cjs:230`).
+ * @param {string} caminho caminho absoluto do descritor adotado
+ * @param {string} ses `ses_` já gravado no descritor ('' quando `null`)
+ * @param {Record<string, any>} registro registro adotado
+ * @returns {Promise<string>} o `ses_` garantido, ou '' em falha
  */
-async function garantirSessaoLegadaNoServidor(ses, entrada) {
+async function garantirSessaoLegadaNoServidor(caminho, ses, registro) {
   try {
     await garantirTutor();
-    await abrirConversaNoServe({
-      invoke, tutorHttp, idConversa: entrada.id, sessaoAtual: ses,
-      registrarMcp: async (pasta) => {
-        const desfecho = await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada});
-        if (desfecho?.connected !== true) {
-          emitirParaOuvintes({
-            type: 'desk_warn', conversationId: String(entrada.path || ''),
-            message: mensagemFalhaMcp(desfecho?.status), code: 'OPENCODE_MCP_FAILED',
-          });
-        }
-        return desfecho;
+    const atualizado = await admitirSessaoNoServidor(
+      {invoke, tutorHttp, sessoes, registrarChamada, registrarReal, registrarLogFiel},
+      caminho, registro, '',
+      {
+        registrarMcp: async (pasta) => {
+          const desfecho = await registrarMcpMesaNaPasta({invoke, tutorHttp, pasta, registrarReal, registrarChamada});
+          if (desfecho?.connected !== true) {
+            emitirParaOuvintes({
+              type: 'desk_warn', conversationId: String(caminho || ''),
+              message: mensagemFalhaMcp(desfecho?.status), code: 'OPENCODE_MCP_FAILED',
+            });
+          }
+          return desfecho;
+        },
+        antesDoPost: async (/** @type {string} */ sesAtual) => {
+          if (!sesAtual) return false;
+          const achada = await tutorHttp('GET', `/api/session/${encodeURIComponent(sesAtual)}`);
+          if (achada.status >= 200 && achada.status < 300) {
+            registrarReal('retomadaLegada', `${sesAtual} já está no servidor do porte`);
+            return true;
+          }
+          registrarReal('retomadaLegada', `${sesAtual} ausente no servidor (HTTP ${achada.status}); recriando com o mesmo id`);
+          return false;
+        },
       },
-      registrarReal, registrarChamada,
-      antesDoPost: async () => {
-        const achada = await tutorHttp('GET', `/api/session/${encodeURIComponent(ses)}`);
-        if (achada.status >= 200 && achada.status < 300) {
-          registrarReal('retomadaLegada', `${ses} já está no servidor do porte`);
-          return true;
-        }
-        registrarReal('retomadaLegada', `${ses} ausente no servidor (HTTP ${achada.status}); recriando com o mesmo id`);
-        return false;
-      },
-    });
-    return true;
+    );
+    return String(atualizado?.nativeSessionId || ses || '');
   } catch (erro) {
-    registrarChamada('retomadaLegada', `${ses} não garantido no servidor: ${erro}`);
-    return false;
+    registrarChamada('retomadaLegada', `${ses || 'sem ses_'} não garantido no servidor: ${erro}`);
+    return '';
   }
 }
 
@@ -38595,13 +39015,15 @@ async function garantirSessaoLegadaNoServidor(ses, entrada) {
  * @param {Record<string, any>} carga a carga do `connect` normal
  * @param {string} token token legado (retrato de reserva, relido do disco)
  * @param {string} ses o `ses_` adotado
+ * @param {string} [caminhoAlvo] descritor da conversa adotada (se vazio, usa a corrente)
  * @returns {Promise<Record<string, any>[]>} as mensagens da tela
  */
-async function mesclarCargaRetomada(carga, token, ses) {
+async function mesclarCargaRetomada(carga, token, ses, caminhoAlvo = '') {
   const doServidor = Array.isArray(carga?.messages) ? carga.messages : [];
   const curso = String(cursoAtualB7().id || '');
-  const caminho = sessaoAtualVar.path !== DESCRITOR_TUTOR
-    ? String(sessaoAtualVar.path || '') : sessoes.caminhoAtualDoCurso(curso);
+  const caminho = caminhoAlvo
+    || (sessaoAtualVar.path !== DESCRITOR_TUTOR
+      ? String(sessaoAtualVar.path || '') : sessoes.caminhoAtualDoCurso(curso));
   const registro = caminho ? await sessoes.lerRegistro(caminho) : null;
   let retrato = Array.isArray(registro?.messages) && registro.messages.length ? registro.messages : null;
   if (leitorLegado) {
@@ -38650,27 +39072,51 @@ async function abrirLegado(token, courseIdHint = '') {
      caminho absoluto de `conversations/opencode-<uuid>.json`, como a fiel. */
   let sesLegado = '';
   let sessaoAdotada = '';
+  let cursoAdotado = '';
   if (retomavel) {
     const adotada = await adotarConversaLegadaOpencode(token, dados);
     sesLegado = String(adotada.nativeSessionId || adotada.registro?.nativeSessionId || '');
     sessaoAdotada = adotada.caminho;
     const curso = String(adotada.registro?.courseId || destino || cursoAtualB7().id || '');
+    cursoAdotado = curso;
+    /* Descritor legado validado e adotado; `stopBridge` só agora, antes de
+       mudar a sessão corrente (fiel `session-library-host.cjs:87,99`). */
+    invalidarConnectTutor?.();
+    escopoLegadoVar = null;
     await sessoes.definirCorrenteDoCurso(curso, sessaoAdotada, {gravar: true, origem: 'abrirLegado'});
     const publico = await sessoes.publicoDeCaminho(sessaoAdotada);
-    trocarSessaoAtual(publico);
-    if (tutorLigado()) await garantirSessaoLegadaNoServidor(sesLegado, {id: uuidDoCaminhoConversa(sessaoAdotada)});
+    if (sessoes.caminhoAtualDoCurso(curso) === sessaoAdotada) trocarSessaoAtual(publico);
+    if (tutorLigado()) {
+      const idNoServidor = await garantirSessaoLegadaNoServidor(sessaoAdotada, sesLegado, adotada.registro);
+      if (idNoServidor) sesLegado = idNoServidor;
+      if (sesLegado && sessaoAtualVar.path === sessaoAdotada
+        && sessoes.caminhoAtualDoCurso(curso) === sessaoAdotada) {
+        sessaoAtualVar = {...sessaoAtualVar, nativeSessionId: sesLegado};
+      }
+    }
   }
-  escopoLegadoVar = {
-    token, courseId: destino || cursoAtualB7().id, engine: dados.engine,
-    ...(retomavel ? {retomavel: true, nativeSessionId: sesLegado, sessao: sessaoAdotada} : {}),
-  };
+  const aindaNaAdotada = () => retomavel && sessaoAdotada !== ''
+    && sessaoAtualVar.path === sessaoAdotada
+    && sessoes.caminhoAtualDoCurso(cursoAdotado || String(destino || cursoAtualB7().id || '')) === sessaoAdotada;
+  if (!retomavel) {
+    invalidarConnectTutor?.();
+    escopoLegadoVar = {token, courseId: destino || cursoAtualB7().id, engine: dados.engine};
+  } else if (aindaNaAdotada()) {
+    escopoLegadoVar = {
+      token, courseId: destino || cursoAtualB7().id, engine: dados.engine,
+      retomavel: true, nativeSessionId: sesLegado, sessao: sessaoAdotada,
+    };
+  }
   /* `open-session` fiel (`session-library-host.cjs:73-116`): abrir conversa
      (inclusive legada) para/derruba a ponte e invalida o escopo. */
   invalidarEscopoAtividade(true);
-  if (retomavel && tutorLigado() && connectNormalTutor) {
+  if (retomavel && tutorLigado() && connectNormalTutor && aindaNaAdotada()) {
     try {
       const carga = await connectNormalTutor();
-      carga.messages = await mesclarCargaRetomada(carga, token, sesLegado);
+      carga.messages = await mesclarCargaRetomada(carga, token, sesLegado, sessaoAdotada);
+      if (escopoLegadoVar?.sessao === sessaoAdotada && !escopoLegadoVar.nativeSessionId) {
+        escopoLegadoVar.nativeSessionId = await idServidorSessaoAtual().catch(() => '');
+      }
       registrarReal('abrirLegado', `${token} retomada no tutor (${sesLegado}, ${carga.messages.length} mensagens)`);
       return carga;
     } catch (erro) {
@@ -38724,32 +39170,35 @@ async function abrirLegado(token, courseIdHint = '') {
   const openSessionAntesLegado = deskReal.openSession;
   deskReal.openSession = async (/** @type {any} */ arquivo) => {
     if (typeof arquivo === 'string' && arquivo.startsWith(PREFIXO_LEGADO)) return abrirLegado(arquivo);
-    escopoLegadoVar = null;
     return openSessionAntesLegado(arquivo);
   };
   const newSessionAntesLegado = deskReal.newSession;
-  deskReal.newSession = async (/** @type {any} */ opcoes) => {
-    escopoLegadoVar = null;
-    return newSessionAntesLegado(opcoes);
-  };
+  deskReal.newSession = async (/** @type {any} */ opcoes) => newSessionAntesLegado(opcoes);
   const switchCourseAntesLegado = deskReal.switchCourse;
-  deskReal.switchCourse = async (/** @type {any} */ destino) => {
-    escopoLegadoVar = null;
-    return switchCourseAntesLegado(destino);
-  };
+  deskReal.switchCourse = async (/** @type {any} */ destino) => switchCourseAntesLegado(destino);
   const connectAntesLegado = deskReal.connect;
   connectNormalTutor = connectAntesLegado;
   deskReal.connect = async () => {
-    if (escopoLegadoVar?.retomavel && tutorLigado()) {
+    const escopo = escopoLegadoVar;
+    if (escopo?.retomavel && tutorLigado()) {
       const carga = await connectAntesLegado();
-      carga.messages = await mesclarCargaRetomada(carga, escopoLegadoVar.token, String(escopoLegadoVar.nativeSessionId || ''));
+      if (escopoLegadoVar !== escopo) throw Error(mensagemTutor('tutor.error.cancelled'));
+      carga.messages = await mesclarCargaRetomada(carga, escopo.token,
+        String(escopo.nativeSessionId || ''), String(escopo.sessao || ''));
+      if (escopoLegadoVar === escopo && !escopo.nativeSessionId) {
+        const idAtual = await idServidorSessaoAtual().catch(() => '');
+        if (escopoLegadoVar === escopo && !escopo.nativeSessionId) escopo.nativeSessionId = idAtual;
+      }
+      if (escopoLegadoVar !== escopo) throw Error(mensagemTutor('tutor.error.cancelled'));
       return carga;
     }
-    if (escopoLegadoVar && leitorLegado) {
-      const dados = await leitorLegado.abrirConversa(escopoLegadoVar.token);
+    if (escopo && leitorLegado) {
+      const dados = await leitorLegado.abrirConversa(escopo.token);
+      if (escopoLegadoVar !== escopo) throw Error(mensagemTutor('tutor.error.cancelled'));
       const sessions = await deskReal.conversations().catch(() => []);
-      return montarCargaLegada(escopoLegadoVar.token, dados, Array.isArray(sessions) ? sessions : [],
-        escopoLegadoVar.retomavel ? String(escopoLegadoVar.sessao || '') : undefined);
+      if (escopoLegadoVar !== escopo) throw Error(mensagemTutor('tutor.error.cancelled'));
+      return montarCargaLegada(escopo.token, dados, Array.isArray(sessions) ? sessions : [],
+        escopo.retomavel ? String(escopo.sessao || '') : undefined);
     }
     /* Connect como o `pi-connect` fiel (`keepFree: kind === 'opencode'`):
        os grátis do Zen ficam no catálogo anotado, e o connect reusa o cache
@@ -39030,10 +39479,12 @@ function backupPreguicoso() {
       /* O `withRestore: ggb.withoutSnapshots` fiel (`main.cjs:271` →
          `study-backup-host.cjs:42`): o restauro de backup suspende os snapshots. */
       withRestore: (run) => metodosGgbQuadro.withoutSnapshots(run),
+      invalidarConnect: () => { invalidarConnectTutor?.(); escopoLegadoVar = null; },
       cursoAtivoId: cursoAtivoIdBackup,
       cursos: cursosBackup,
       ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
       idioma: () => idioma,
+      registrarLogFiel,
       recarregarAposRestaurar: async () => {
         await turnoPrincipal.aguardar();
         turnoPrincipal.reiniciarServico?.();
@@ -39125,7 +39576,13 @@ function backupPreguicoso() {
       /* `main.cjs:287` fiel: durante mutação Livre, navegação ou encerramento
          o tique só pula (nem erro, nem log, nem `auto()`). */
       if (livreSessoes.mutacaoAtiva() || livreSessoes.navegacaoAtiva() || fechamentoEmCurso) return;
-      void backupCasca.auto().catch(() => {});
+      /* `main.cjs:288` fiel: o catch pega o que é lançado fora do snapshot
+         (a guarda de ocupado), com a frase crua e o filtro. A falha do
+         snapshot já é logada dentro do próprio automático. */
+      void backupCasca.auto().catch((erro) => {
+        const mensagem = erro instanceof Error ? erro.message : String(erro ?? '');
+        if (!/Pare a resposta|Aguarde/.test(mensagem)) registrarLogFiel('backup', 'info', mensagem);
+      });
     }, 60000)?.unref?.();
   }
   return backupCasca.metodos;

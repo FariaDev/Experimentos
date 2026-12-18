@@ -16,7 +16,8 @@ import {normalizarLayoutCarregado} from './estado-shim.mjs';
 /**
  * @typedef {import('./config-shim.mjs').DepsConfig & {
  *   abrirNotaCurso?: (pedido: {courseId: string, rel: string}) => Promise<unknown>,
- *   aoAplicarCurso?: (id: string) => Promise<void> | void
+ *   aoAplicarCurso?: (id: string) => Promise<void> | void,
+ *   invalidarConnect?: () => void
  * }} DepsMetodosConfig
  */
 const ID_LIVRE_METODOS = 'mesa-free';
@@ -58,6 +59,12 @@ export function escolherPdfPreferidoMetodos(biblioteca, painel, usados) {
   return primeiro?.path || null;
 }
 
+/** Frase de um erro do `invoke`: o Tauri rejeita com texto ou com o
+ * `{message, code}` de `casca_config_gravar`. @param {any} erro @returns {string} */
+export function mensagemDoErroInvoke(erro) {
+  return typeof erro?.message === 'string' ? erro.message : String(erro);
+}
+
 /**
  * Cria os métodos de config e o construtor dos dados iniciais sobre as
  * dependências injetadas (o estado e o idioma moram no shim-boot).
@@ -81,6 +88,7 @@ export function criarMetodosConfig(deps) {
   const comNavegacao = typeof deps.comNavegacao === 'function' ? deps.comNavegacao : (/** @type {any} */ fn) => fn();
   const afirmarSemMutacao = typeof deps.afirmarSemMutacao === 'function' ? deps.afirmarSemMutacao : () => {};
   const afirmarSemNavegacao = typeof deps.afirmarSemNavegacao === 'function' ? deps.afirmarSemNavegacao : () => {};
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
 
   /** Captura os caminhos de um arrastar-e-soltar quando a webview os expõe
    *  (`File.path`); sem caminho, regista uma vez o que o evento trouxe. */
@@ -421,16 +429,29 @@ export function criarMetodosConfig(deps) {
         deps.registrarReal('saveConfig', 'legado B.1 (descarta, como antes)');
         return deps.dadosLegados(deps.lerEstado());
       }
-      const normalizada = normalizarConfig(recebida, {guardada: configGuardada, entregues: executaveisEntregues});
+      const normalizada = normalizarConfig(recebida, {
+        guardada: configGuardada,
+        entregues: executaveisEntregues,
+        /* executable-host.cjs:44 (main.cjs:250): o caminho ignorado fica no log. */
+        aoIgnorarExecutavel: (campo) => registrarLogFiel('config', 'info', `${campo} ignorado: o caminho muda só pelo botão Escolher ou Detectar`),
+      });
       try {
         await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
       } catch (erro) {
-        deps.registrarChamada('saveConfigFalha', String(erro));
-        throw erro;
+        /* boot-ipc-host.mts:145: o código do erro vai ao log, nunca à tela; a
+           mensagem da tela continua a mesma (o Rust manda {message, code}). */
+        const mensagem = mensagemDoErroInvoke(erro);
+        const code = String(erro?.code || erro?.name || 'Error');
+        registrarLogFiel('config', 'info', `falha ao salvar configurações: ${code}`);
+        deps.registrarChamada('saveConfigFalha', mensagem);
+        throw Object.assign(new Error(mensagem), code !== 'Error' ? {code} : {});
       }
       const mudouOpenCode = normalizada.opencodePath !== configGuardada?.opencodePath;
       configGuardada = normalizada;
       await atualizarVaultExiste();
+      /* Fiel `save-config` (`boot-ipc-host.mts:151-153`): depois de gravar a
+         config com sucesso, `stopBridge('configuração salva')` antes de aplicar. */
+      if (typeof deps.invalidarConnect === 'function') deps.invalidarConnect();
       deps.registrarReal('saveConfig', 'config.json isolado gravado');
       // B.9: o menu nativo guarda a flag do Conferir e o nome do app.
       if (typeof deps.aoSalvarConfig === 'function') await deps.aoSalvarConfig(normalizada, mudouOpenCode);
@@ -608,7 +629,7 @@ export function criarMetodosConfig(deps) {
       try {
         await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
       } catch (erro) {
-        deps.registrarChamada('setCalculatorVisibleFalha', String(erro));
+        deps.registrarChamada('setCalculatorVisibleFalha', mensagemDoErroInvoke(erro));
         return;
       }
       configGuardada = normalizada;
