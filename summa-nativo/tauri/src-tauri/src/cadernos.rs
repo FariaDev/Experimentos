@@ -328,9 +328,9 @@ pub fn xournal_plugin_dirs_de(
 /// Xournal, como o `TEST_MODE` fiel (`main.cjs:90,165`). O porte reconhece
 /// esse modo pelos sinais que o resto do código já usa: o
 /// `SUMMA_NATIVO_SEM_REDE=1` da execução isolada de teste/prova
-/// (`tutor.rs:278-290`, posto por `scripts/isolamento-captura.mjs:257-260`)
+/// (`tutor.rs:383-389`, posto por `scripts/isolamento-captura.mjs:264-273`)
 /// e a base da cópia isolada em `SUMMA_NATIVO_CASCA_DIR` não vazia
-/// (`isolamento_webview.rs:56-68`, `lib.rs:193-199`).
+/// (`isolamento_webview.rs:55-78`, `lib.rs:205-226`).
 fn em_teste_ou_copia_isolada(sem_rede: Option<&OsStr>, casca_dir: Option<&OsStr>) -> bool {
     if sem_rede == Some(OsStr::new("1")) {
         return true;

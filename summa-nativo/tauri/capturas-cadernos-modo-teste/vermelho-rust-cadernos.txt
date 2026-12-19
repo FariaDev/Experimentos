@@ -1,60 +1,16 @@
-   Compiling objc2-exception-helper v0.1.1
-   Compiling objc2 v0.6.5
-   Compiling aws-lc-sys v0.47.0
-   Compiling ring v0.17.14
-   Compiling mac-notification-sys v0.6.16
    Compiling summa-nativo-tauri v0.1.0 (/Volumes/Hd 1tb/summa-slices/cadernos-modo-teste/summa-nativo/tauri/src-tauri)
-   Compiling block2 v0.6.2
-   Compiling objc2-javascript-core v0.3.2
-   Compiling objc2-foundation v0.3.2
-   Compiling dispatch2 v0.3.1
-   Compiling wry v0.58.2
-   Compiling objc2-core-foundation v0.3.2
-   Compiling objc2-core-text v0.3.2
-   Compiling objc2-core-graphics v0.3.2
-   Compiling objc2-core-video v0.3.2
-   Compiling objc2-security v0.3.2
-   Compiling objc2-uniform-type-identifiers v0.3.2
-   Compiling objc2-cloud-kit v0.3.2
-   Compiling objc2-core-image v0.3.2
-   Compiling objc2-quartz-core v0.3.2
-   Compiling objc2-core-data v0.3.2
-   Compiling objc2-core-location v0.3.2
-   Compiling notify-rust v4.19.0
-   Compiling objc2-app-kit v0.3.2
-   Compiling objc2-user-notifications v0.3.2
-   Compiling aws-lc-rs v1.19.0
-   Compiling rustls v0.23.48
-   Compiling rustls-webpki v0.103.17
-   Compiling tokio-rustls v0.26.6
-   Compiling rustls-platform-verifier v0.7.1
-   Compiling hyper-rustls v0.27.10
-   Compiling reqwest v0.13.5
-   Compiling objc2-web-kit v0.3.2
-   Compiling tao v0.38.0
-   Compiling muda v0.22.2
-   Compiling window-vibrancy v0.8.1
-   Compiling global-hotkey v0.8.0
-   Compiling rfd v0.18.0
-   Compiling tauri-runtime v2.13.0
-   Compiling tauri-runtime-wry v2.13.0
-   Compiling tauri v2.13.0
-   Compiling tauri-plugin-fs v2.8.0
-   Compiling tauri-plugin-notification v2.8.1
-   Compiling tauri-plugin-global-shortcut v2.4.1
-   Compiling tauri-plugin-dialog v2.9.0
 warning: use of deprecated function `rustls::crypto::ring::default_provider`: no support for post-quantum algorithms
-   --> src/lib.rs:980:43
-    |
-980 |             let _ = rustls::crypto::ring::default_provider().install_default();
-    |                                           ^^^^^^^^^^^^^^^^
-    |
-    = note: `#[warn(deprecated)]` on by default
+    --> src/lib.rs:1190:43
+     |
+1190 |             let _ = rustls::crypto::ring::default_provider().install_default();
+     |                                           ^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(deprecated)]` on by default
 
 warning: unused variable: `e`
-    --> src/estudo.rs:1358:23
+    --> src/estudo.rs:1282:23
      |
-1358 | ...   .map_err(|e| erro_exportar_caderno(&idioma, "Não foi possível ler o caderno. Confira o caminho e tente de novo.", "Could not...
+1282 | ...   .map_err(|e| erro_exportar_caderno(&idioma, "Não foi possível ler o caderno. Confira o caminho e tente de novo.", "Could not...
      |                 ^ help: if this is intentional, prefix it with an underscore: `_e`
      |
      = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
@@ -70,16 +26,24 @@ warning: value assigned to `profundidade` is never read
     |
     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
 
-warning: type `InternoGlobal` is more private than the item `EstadoConferirGlobal::0`
-   --> src/conferir.rs:765:33
+warning: unnecessary `unsafe` block
+   --> src/lib.rs:713:28
     |
-765 | pub struct EstadoConferirGlobal(pub Mutex<InternoGlobal>);
+713 |     let centro_workspace = unsafe { NSWorkspace::sharedWorkspace().notificationCenter() };
+    |                            ^^^^^^ unnecessary `unsafe` block
+    |
+    = note: `#[warn(unused_unsafe)]` (part of `#[warn(unused)]`) on by default
+
+warning: type `InternoGlobal` is more private than the item `EstadoConferirGlobal::0`
+   --> src/conferir.rs:793:33
+    |
+793 | pub struct EstadoConferirGlobal(pub Mutex<InternoGlobal>);
     |                                 ^^^^^^^^^^^^^^^^^^^^^^^^ field `EstadoConferirGlobal::0` is reachable at visibility `pub(crate)`
     |
 note: but type `InternoGlobal` is only usable at visibility `pub(self)`
-   --> src/conferir.rs:758:1
+   --> src/conferir.rs:786:1
     |
-758 | struct InternoGlobal {
+786 | struct InternoGlobal {
     | ^^^^^^^^^^^^^^^^^^^^
     = note: `#[warn(private_interfaces)]` on by default
 
@@ -93,9 +57,9 @@ warning: type `InternoGlobal` is more private than the item `mundo::registrar_at
     | |_________^ function `mundo::registrar_atalho` is reachable at visibility `pub(crate)`
     |
 note: but type `InternoGlobal` is only usable at visibility `pub(self)`
-   --> src/conferir.rs:758:1
+   --> src/conferir.rs:786:1
     |
-758 | struct InternoGlobal {
+786 | struct InternoGlobal {
     | ^^^^^^^^^^^^^^^^^^^^
 
 warning: type `InternoGlobal` is more private than the item `mundo::soltar_atalho`
@@ -105,9 +69,9 @@ warning: type `InternoGlobal` is more private than the item `mundo::soltar_atalh
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `mundo::soltar_atalho` is reachable at visibility `pub(crate)`
     |
 note: but type `InternoGlobal` is only usable at visibility `pub(self)`
-   --> src/conferir.rs:758:1
+   --> src/conferir.rs:786:1
     |
-758 | struct InternoGlobal {
+786 | struct InternoGlobal {
     | ^^^^^^^^^^^^^^^^^^^^
 
 warning: type `InternoGlobal` is more private than the item `atalho_win::soltar_atalho`
@@ -117,27 +81,27 @@ warning: type `InternoGlobal` is more private than the item `atalho_win::soltar_
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `atalho_win::soltar_atalho` is reachable at visibility `pub(crate)`
     |
 note: but type `InternoGlobal` is only usable at visibility `pub(self)`
-   --> src/conferir.rs:758:1
+   --> src/conferir.rs:786:1
     |
-758 | struct InternoGlobal {
+786 | struct InternoGlobal {
     | ^^^^^^^^^^^^^^^^^^^^
 
 warning: type `InternoMesa` is more private than the item `mesa::EstadoMesa::0`
-  --> src/mesa.rs:71:23
+  --> src/mesa.rs:70:23
    |
-71 | pub struct EstadoMesa(pub Arc<Mutex<InternoMesa>>);
+70 | pub struct EstadoMesa(pub Arc<Mutex<InternoMesa>>);
    |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `mesa::EstadoMesa::0` is reachable at visibility `pub(crate)`
    |
 note: but type `InternoMesa` is only usable at visibility `pub(self)`
-  --> src/mesa.rs:62:1
+  --> src/mesa.rs:61:1
    |
-62 | struct InternoMesa {
+61 | struct InternoMesa {
    | ^^^^^^^^^^^^^^^^^^
 
 warning: function `agora_ms` is never used
-    --> src/lib.rs:1332:4
+    --> src/lib.rs:1554:4
      |
-1332 | fn agora_ms() -> u64 {
+1554 | fn agora_ms() -> u64 {
      |    ^^^^^^^^
      |
      = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
@@ -157,16 +121,16 @@ warning: function `juntar_componentes` is never used
 183 | pub fn juntar_componentes(base: &Path, comps: &[String]) -> PathBuf {
     |        ^^^^^^^^^^^^^^^^^^
 
-warning: `summa-nativo-tauri` (lib test) generated 11 warnings (run `cargo fix --lib -p summa-nativo-tauri --tests` to apply 1 suggestion)
-    Finished `release` profile [optimized] target(s) in 6m 26s
-     Running unittests src/lib.rs (/Users/would/Library/Caches/summa-nativo/target-tauri/release/build/summa-nativo-tauri/87a197dbff08c4ef/out/summa_nativo_tauri_lib-87a197dbff08c4ef)
+warning: `summa-nativo-tauri` (lib test) generated 12 warnings (run `cargo fix --lib -p summa-nativo-tauri --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 57s
+     Running unittests src/lib.rs (/Volumes/Hd 1tb/summa-slices/orq5/target-agentes/debug/build/summa-nativo-tauri/56fc2b69a68c63a0/out/summa_nativo_tauri_lib-56fc2b69a68c63a0)
 
 running 9 tests
 test cadernos::testes_cadernos::pastas_de_plugins_do_xournal_por_so ... ok
 test cadernos::testes_cadernos::symlink_no_caminho_da_sobra_e_mantido_sem_tocar_no_alvo ... ok
 test cadernos::testes_cadernos::plugin_que_e_symlink_fica_e_o_alvo_fica_intacto ... ok
-test cadernos::testes_cadernos::apaga_area_temporaria_e_nao_segue_symlink_nela ... ok
 test cadernos::testes_cadernos::marcador_impede_segunda_execucao ... ok
+test cadernos::testes_cadernos::apaga_area_temporaria_e_nao_segue_symlink_nela ... ok
 test cadernos::testes_cadernos::apaga_indice_ponte_e_workspace_e_grava_marcador ... ok
 test cadernos::testes_cadernos::plugin_modificado_extra_sem_manifesto_ou_invalido_fica ... ok
 test cadernos::testes_cadernos::limpeza_normal_apaga_plugin_e_sobras_sem_marcador_de_teste ... ok
@@ -176,7 +140,7 @@ failures:
 
 ---- cadernos::testes_cadernos::limpeza_em_modo_de_teste_preserva_plugin_em_home_falso_fora_da_base stdout ----
 
-thread 'cadernos::testes_cadernos::limpeza_em_modo_de_teste_preserva_plugin_em_home_falso_fora_da_base' (66579376) panicked at src/cadernos_testes.rs:243:79:
+thread 'cadernos::testes_cadernos::limpeza_em_modo_de_teste_preserva_plugin_em_home_falso_fora_da_base' (82635723) panicked at src/cadernos_testes.rs:241:79:
 called `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: "No such file or directory" }
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 
@@ -184,6 +148,7 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 failures:
     cadernos::testes_cadernos::limpeza_em_modo_de_teste_preserva_plugin_em_home_falso_fora_da_base
 
-test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 361 filtered out; finished in 0.01s
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 530 filtered out; finished in 0.02s
 
 error: test failed, to rerun pass `--lib`
+EXIT=101

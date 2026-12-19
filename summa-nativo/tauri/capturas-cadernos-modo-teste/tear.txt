@@ -1,0 +1,4 @@
+npm notice run summa-nativo-tauri@0.1.0 test:tear
+npm notice run tear test tests/tear-lateral.tear.ts --runs 200
+PASS test lateral-entrega (tests/tear-lateral.tear.ts) — 200/200 passed, 0 failed (2400 steps)
+EXIT=0

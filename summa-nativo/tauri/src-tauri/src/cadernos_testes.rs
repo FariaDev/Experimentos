@@ -226,7 +226,7 @@ fn rodar_cenario_modo_teste(
 ) {
     let xdg = home_falso.join(".config");
     let plugins = plugins_em(home_falso);
-    semear_runtime(runtime);
+    preparar_runtime(runtime);
     escrever_plugin(&plugins.join(PLUGIN_NAME), None, None, Some("ok"));
     let mut ambiente: Vec<(&str, &OsStr)> = vec![
         ("HOME", home_falso.as_os_str()),
@@ -300,7 +300,7 @@ fn limpeza_normal_apaga_plugin_e_sobras_sem_marcador_de_teste() {
     let xdg = home_falso.join(".config");
     let plugins = plugins_em(&home_falso);
     let runtime = tmp.path().join("runtime-normal");
-    semear_runtime(&runtime);
+    preparar_runtime(&runtime);
     escrever_plugin(&plugins.join(PLUGIN_NAME), None, None, Some("ok"));
     rodar_filho_da_limpeza(
         "limpeza_normal_apaga_plugin_e_sobras_sem_marcador_de_teste",

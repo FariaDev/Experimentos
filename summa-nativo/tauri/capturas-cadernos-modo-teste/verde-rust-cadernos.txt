@@ -1,16 +1,16 @@
    Compiling summa-nativo-tauri v0.1.0 (/Volumes/Hd 1tb/summa-slices/cadernos-modo-teste/summa-nativo/tauri/src-tauri)
 warning: use of deprecated function `rustls::crypto::ring::default_provider`: no support for post-quantum algorithms
-   --> src/lib.rs:980:43
-    |
-980 |             let _ = rustls::crypto::ring::default_provider().install_default();
-    |                                           ^^^^^^^^^^^^^^^^
-    |
-    = note: `#[warn(deprecated)]` on by default
+    --> src/lib.rs:1190:43
+     |
+1190 |             let _ = rustls::crypto::ring::default_provider().install_default();
+     |                                           ^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(deprecated)]` on by default
 
 warning: unused variable: `e`
-    --> src/estudo.rs:1358:23
+    --> src/estudo.rs:1282:23
      |
-1358 | ...   .map_err(|e| erro_exportar_caderno(&idioma, "Não foi possível ler o caderno. Confira o caminho e tente de novo.", "Could not...
+1282 | ...   .map_err(|e| erro_exportar_caderno(&idioma, "Não foi possível ler o caderno. Confira o caminho e tente de novo.", "Could not...
      |                 ^ help: if this is intentional, prefix it with an underscore: `_e`
      |
      = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
@@ -26,16 +26,24 @@ warning: value assigned to `profundidade` is never read
     |
     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
 
-warning: type `InternoGlobal` is more private than the item `EstadoConferirGlobal::0`
-   --> src/conferir.rs:765:33
+warning: unnecessary `unsafe` block
+   --> src/lib.rs:713:28
     |
-765 | pub struct EstadoConferirGlobal(pub Mutex<InternoGlobal>);
+713 |     let centro_workspace = unsafe { NSWorkspace::sharedWorkspace().notificationCenter() };
+    |                            ^^^^^^ unnecessary `unsafe` block
+    |
+    = note: `#[warn(unused_unsafe)]` (part of `#[warn(unused)]`) on by default
+
+warning: type `InternoGlobal` is more private than the item `EstadoConferirGlobal::0`
+   --> src/conferir.rs:793:33
+    |
+793 | pub struct EstadoConferirGlobal(pub Mutex<InternoGlobal>);
     |                                 ^^^^^^^^^^^^^^^^^^^^^^^^ field `EstadoConferirGlobal::0` is reachable at visibility `pub(crate)`
     |
 note: but type `InternoGlobal` is only usable at visibility `pub(self)`
-   --> src/conferir.rs:758:1
+   --> src/conferir.rs:786:1
     |
-758 | struct InternoGlobal {
+786 | struct InternoGlobal {
     | ^^^^^^^^^^^^^^^^^^^^
     = note: `#[warn(private_interfaces)]` on by default
 
@@ -49,9 +57,9 @@ warning: type `InternoGlobal` is more private than the item `mundo::registrar_at
     | |_________^ function `mundo::registrar_atalho` is reachable at visibility `pub(crate)`
     |
 note: but type `InternoGlobal` is only usable at visibility `pub(self)`
-   --> src/conferir.rs:758:1
+   --> src/conferir.rs:786:1
     |
-758 | struct InternoGlobal {
+786 | struct InternoGlobal {
     | ^^^^^^^^^^^^^^^^^^^^
 
 warning: type `InternoGlobal` is more private than the item `mundo::soltar_atalho`
@@ -61,9 +69,9 @@ warning: type `InternoGlobal` is more private than the item `mundo::soltar_atalh
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `mundo::soltar_atalho` is reachable at visibility `pub(crate)`
     |
 note: but type `InternoGlobal` is only usable at visibility `pub(self)`
-   --> src/conferir.rs:758:1
+   --> src/conferir.rs:786:1
     |
-758 | struct InternoGlobal {
+786 | struct InternoGlobal {
     | ^^^^^^^^^^^^^^^^^^^^
 
 warning: type `InternoGlobal` is more private than the item `atalho_win::soltar_atalho`
@@ -73,27 +81,27 @@ warning: type `InternoGlobal` is more private than the item `atalho_win::soltar_
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ function `atalho_win::soltar_atalho` is reachable at visibility `pub(crate)`
     |
 note: but type `InternoGlobal` is only usable at visibility `pub(self)`
-   --> src/conferir.rs:758:1
+   --> src/conferir.rs:786:1
     |
-758 | struct InternoGlobal {
+786 | struct InternoGlobal {
     | ^^^^^^^^^^^^^^^^^^^^
 
 warning: type `InternoMesa` is more private than the item `mesa::EstadoMesa::0`
-  --> src/mesa.rs:71:23
+  --> src/mesa.rs:70:23
    |
-71 | pub struct EstadoMesa(pub Arc<Mutex<InternoMesa>>);
+70 | pub struct EstadoMesa(pub Arc<Mutex<InternoMesa>>);
    |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `mesa::EstadoMesa::0` is reachable at visibility `pub(crate)`
    |
 note: but type `InternoMesa` is only usable at visibility `pub(self)`
-  --> src/mesa.rs:62:1
+  --> src/mesa.rs:61:1
    |
-62 | struct InternoMesa {
+61 | struct InternoMesa {
    | ^^^^^^^^^^^^^^^^^^
 
 warning: function `agora_ms` is never used
-    --> src/lib.rs:1332:4
+    --> src/lib.rs:1554:4
      |
-1332 | fn agora_ms() -> u64 {
+1554 | fn agora_ms() -> u64 {
      |    ^^^^^^^^
      |
      = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
@@ -113,9 +121,9 @@ warning: function `juntar_componentes` is never used
 183 | pub fn juntar_componentes(base: &Path, comps: &[String]) -> PathBuf {
     |        ^^^^^^^^^^^^^^^^^^
 
-warning: `summa-nativo-tauri` (lib test) generated 11 warnings (run `cargo fix --lib -p summa-nativo-tauri --tests` to apply 1 suggestion)
-    Finished `release` profile [optimized] target(s) in 6m 14s
-     Running unittests src/lib.rs (/Users/would/Library/Caches/summa-nativo/target-tauri/release/build/summa-nativo-tauri/87a197dbff08c4ef/out/summa_nativo_tauri_lib-87a197dbff08c4ef)
+warning: `summa-nativo-tauri` (lib test) generated 12 warnings (run `cargo fix --lib -p summa-nativo-tauri --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.14s
+     Running unittests src/lib.rs (/Volumes/Hd 1tb/summa-slices/orq5/target-agentes/debug/build/summa-nativo-tauri/56fc2b69a68c63a0/out/summa_nativo_tauri_lib-56fc2b69a68c63a0)
 
 running 9 tests
 test cadernos::testes_cadernos::pastas_de_plugins_do_xournal_por_so ... ok
@@ -128,6 +136,6 @@ test cadernos::testes_cadernos::plugin_modificado_extra_sem_manifesto_ou_invalid
 test cadernos::testes_cadernos::limpeza_normal_apaga_plugin_e_sobras_sem_marcador_de_teste ... ok
 test cadernos::testes_cadernos::limpeza_em_modo_de_teste_preserva_plugin_em_home_falso_fora_da_base ... ok
 
-test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 361 filtered out; finished in 0.03s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 530 filtered out; finished in 0.04s
 
 EXIT=0
