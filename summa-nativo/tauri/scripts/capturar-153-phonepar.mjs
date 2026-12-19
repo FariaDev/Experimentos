@@ -15,7 +15,7 @@
    `expired` não faz GET/POST e espera a ociosidade real do host (600 s,
    teto LIMITE_OCIOSIDADE_MS) pintar o texto e o estado no renderer. Saída:
    capturas-phone-par-estrutural/fiel-{tema}-{popover,pagina,seen,received,error,expired}.{json,png}
-   Uso: node scripts/capturar-153-phonepar.mjs [claro|escuro|ambos] */
+   Uso: node scripts/capturar-153-phonepar.mjs [claro|escuro|ambos] [popover,pagina,seen,received,error,expired] */
 import {execFile} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {networkInterfaces} from 'node:os';
@@ -28,8 +28,8 @@ import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados,
 import {portaLivre} from './par-estrutural.mjs';
 import {
   ESTADOS_SONDA_PHONE, HOST_PHONE_LOOPBACK, LIMITE_OCIOSIDADE_MS, TEXTO_ESTADO_PHONE,
-  exigirUrlLoopback, hostDoSondaPhone, jpegSintetico, resolverTemasPhonepar,
-  urlDoPost, validarDespejoPhone,
+  exigirUrlLoopback, hostDoSondaPhone, jpegSintetico, resolverEstadosPhonepar,
+  resolverTemasPhonepar, urlDoPost, validarDespejoPhone,
 } from './par-telas/phone-apoio.mjs';
 import {extrairFonteDespejo} from './estrutural.mjs';
 
@@ -438,7 +438,11 @@ async function principal() {
   if (!existsSync(path.join(REF, 'package.json'))) throw new Error(`cópia da fiel ausente: ${REF}/package.json esperado; recebido: sem o arquivo`);
   if (!existsSync(ELECTRON)) throw new Error(`Electron da fiel ausente: ${ELECTRON} esperado; recebido: sem o binário`);
   let temas;
-  try { temas = resolverTemasPhonepar(process.argv[2] || 'ambos'); } catch (erro) {
+  let estados;
+  try {
+    temas = resolverTemasPhonepar(process.argv[2] || 'ambos');
+    estados = resolverEstadosPhonepar(process.argv[3]);
+  } catch (erro) {
     console.error(erro instanceof Error ? erro.message : String(erro));
     process.exit(2);
   }
@@ -450,10 +454,14 @@ async function principal() {
   mkdirSync(SAIDA, {recursive: true});
   try {
     for (const tema of temas) {
-      await fotografarTema(tema, 'popover', iso, paths);
-      const {url} = await fotografarTema(tema, 'pagina', iso, paths);
-      console.log(`[153-${tema}] página aberta de ${url}`);
-      for (const estado of ESTADOS_SONDA_PHONE) await fotografarTema(tema, estado, iso, paths);
+      if (estados.includes('popover')) await fotografarTema(tema, 'popover', iso, paths);
+      if (estados.includes('pagina')) {
+        const {url} = await fotografarTema(tema, 'pagina', iso, paths);
+        console.log(`[153-${tema}] página aberta de ${url}`);
+      }
+      for (const estado of ESTADOS_SONDA_PHONE) {
+        if (estados.includes(estado)) await fotografarTema(tema, estado, iso, paths);
+      }
     }
   } finally {
     const {rm} = await import('node:fs/promises');

@@ -17,7 +17,7 @@
    e pintar o estado no renderer.
    Saída: capturas-phone-par-estrutural/porte-{tema}-{popover,pagina,seen,received,error,expired}.{json,png}
    Bundle: SUMMA_D23_BUNDLE_APP ou o padrão do cache compartilhado.
-   Uso: node scripts/provar-tauri-phonepar.mjs [claro|escuro|ambos] */
+   Uso: node scripts/provar-tauri-phonepar.mjs [claro|escuro|ambos] [popover,pagina,seen,received,error,expired] */
 import {execFile} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {networkInterfaces} from 'node:os';
@@ -28,8 +28,8 @@ import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIs
 import {
   CHAVE_PEDIDO_SEGUNDO_DESPEJO, CHAVE_SEGUNDO_DESPEJO, CHAVE_SONDA_PHONEPAR,
   ESTADOS_SONDA_PHONE, HOST_PHONE_LOOPBACK, LIMITE_OCIOSIDADE_MS, b64PedidoSegundoDespejo,
-  exigirUrlLoopback, hostDoSondaPhone, jpegSintetico, resolverTemasPhonepar,
-  urlDoPost, validarDespejoPhone,
+  exigirUrlLoopback, hostDoSondaPhone, jpegSintetico, resolverEstadosPhonepar,
+  resolverTemasPhonepar, urlDoPost, validarDespejoPhone,
 } from './par-telas/phone-apoio.mjs';
 import {escreverSementeMesaLimpa} from './semente-estado-travado.mjs';
 import {extrairFonteDespejo} from './estrutural.mjs';
@@ -420,7 +420,11 @@ async function principal() {
   if (!existsSync(binOrigem)) throw new Error(`bundle do porte ausente: ${binOrigem} esperado; recebido: sem o binário — build via scripts/build-macos-assinado.sh direto antes da captura`);
   if (!existsSync(ELECTRON)) throw new Error(`Electron do viewer ausente: ${ELECTRON} esperado; recebido: sem o binário`);
   let temas;
-  try { temas = resolverTemasPhonepar(process.argv[2] || 'ambos'); } catch (erro) {
+  let estados;
+  try {
+    temas = resolverTemasPhonepar(process.argv[2] || 'ambos');
+    estados = resolverEstadosPhonepar(process.argv[3]);
+  } catch (erro) {
     console.error(erro instanceof Error ? erro.message : String(erro));
     process.exit(2);
   }
@@ -435,10 +439,14 @@ async function principal() {
   mkdirSync(SAIDA, {recursive: true});
   try {
     for (const tema of temas) {
-      await fotografarTema(bin, tema, 'popover', iso, paths, lan);
-      const {url} = await fotografarTema(bin, tema, 'pagina', iso, paths, lan);
-      console.log(`[tauri-${tema}] página aberta de ${url}`);
-      for (const estado of ESTADOS_SONDA_PHONE) await fotografarTema(bin, tema, estado, iso, paths, lan);
+      if (estados.includes('popover')) await fotografarTema(bin, tema, 'popover', iso, paths, lan);
+      if (estados.includes('pagina')) {
+        const {url} = await fotografarTema(bin, tema, 'pagina', iso, paths, lan);
+        console.log(`[tauri-${tema}] página aberta de ${url}`);
+      }
+      for (const estado of ESTADOS_SONDA_PHONE) {
+        if (estados.includes(estado)) await fotografarTema(bin, tema, estado, iso, paths, lan);
+      }
     }
   } finally {
     rmSync(iso.base, {recursive: true, force: true});

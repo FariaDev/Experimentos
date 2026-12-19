@@ -68,6 +68,8 @@ export const HOST_PHONE_TESTNET = '192.0.2.1';
 export const CHAVE_SONDA_PHONEPAR = 'sonda-phonepar';
 export const CHAVE_SEGUNDO_DESPEJO = 'sonda-phonepar-2';
 export const CHAVE_PEDIDO_SEGUNDO_DESPEJO = 'sonda-phonepar-2-pedido';
+/** Estados do par phonepar na ordem fixa de captura (popover/pagina + sonda). */
+export const ESTADOS_PHONEPAR = Object.freeze(['popover', 'pagina', ...ESTADOS_SONDA_PHONE]);
 
 /** @param {string} id @returns {'seen'|'received'|'error'|'expired'} */
 function estadoSondaPhone(id) {
@@ -81,6 +83,26 @@ function estadoSondaPhone(id) {
 export function hostDoSondaPhone(id) {
   const estado = estadoSondaPhone(id);
   return estado === 'error' ? HOST_PHONE_TESTNET : HOST_PHONE_LOOPBACK;
+}
+
+/**
+ * Filtro de estados aceito pelo CLI do phonepar (CSV fechado). Vazio ou
+ * ausente devolve os seis na ordem fixa; duplicatas saem e a ordem é sempre a
+ * fixa; valor desconhecido recusa nomeando recebido e esperado.
+ * @param {string | null | undefined} [arg] @returns {string[]}
+ */
+export function resolverEstadosPhonepar(arg) {
+  const texto = arg == null ? '' : String(arg).trim();
+  if (!texto) return [...ESTADOS_PHONEPAR];
+  const escolhidos = new Set();
+  for (const item of texto.split(',')) {
+    const estado = item.trim();
+    if (!ESTADOS_PHONEPAR.includes(estado)) {
+      throw new Error(`estados phonepar: recebido ${JSON.stringify(estado)}; esperado um de ${ESTADOS_PHONEPAR.join(', ')}`);
+    }
+    escolhidos.add(estado);
+  }
+  return ESTADOS_PHONEPAR.filter((estado) => escolhidos.has(estado));
 }
 
 /** Temas aceitos pelo CLI do phonepar (ambos|claro|escuro). @param {string} arg */
