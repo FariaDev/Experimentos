@@ -1,35 +1,48 @@
 // @ts-check
-/* Tela 3: painel Backup (#mesa-backup-panel) na seção Backup (cabeçalho,
-   campos, status inicial). A prévia de restauração/lista de versões fica sem
-   cobertura nesta semente: o módulo travado não tem opção para mesa-backup.json
-   nem para snapshot/ledger no destino (mudar estado-travado está fora do escopo). */
+/* Tela 3: painel Backup (#mesa-backup-panel) na aba Backup (cabeçalho,
+   campos, status) — recaptura sem semente B.7 (item 2 do plano-14): mesmo
+   estado das abas Restaurar/Prévia/Compartilhar, caderno-vazio + backupPrevia
+   (mesa-backup.json/config locais, plano vazio, sem review/agenda/Caderno 1/
+   Simulado B.7, study-stats vazio congelado), com destino e lista de versões
+   no destino sintético compartilhado. O porte pós-corte Git não tem os
+   controles de Git; a fiel 1.5.3 ainda emite o checkbox "Versionar no Git". */
 import {clicarSeletorFiel, escopoId} from '../par-estrutural.mjs';
+import {
+  OPCOES_BACKUP_PREVIA, PRECISA_DESTINO_BACKUP, SNAPSHOT_RECENTE_BACKUP, validarBackupBase,
+} from './backup-apoio.mjs';
 
 export default {
   id: 'backup',
-  nome: 'Backup (#mesa-backup-panel): cabeçalho, campos e status inicial',
-  estado: 'plano-congelado',
-  opcoesEstado: {},
+  nome: 'Backup (#mesa-backup-panel): aba Backup com destino, campos e última versão da semente',
+  estado: 'caderno-vazio',
+  opcoesEstado: OPCOES_BACKUP_PREVIA,
+  precisaDestinoBackup: PRECISA_DESTINO_BACKUP,
   escopo: escopoId('mesa-backup-panel'),
-  lacunas: ['prévia de restauração e lista de versões: falta opção em scripts/estado-travado para mesa-backup.json/destino e snapshot do destino'],
   fiel: async ({cdp, aguardar}) => {
     await clicarSeletorFiel(cdp, '#study-menu .nav-trigger');
     await cdp.esperar('menu Estudar aberto',
       `document.querySelector('#study-menu')?.classList.contains('open') === true`, 5000);
     const clicou = await cdp.avaliar(`(() => {
-      const b = [...document.querySelectorAll('#study-pop button')]
+      const b = [...document.querySelectorAll('#study-menu .nav-pop button')]
         .find((el) => (el.textContent || '').trim() === 'Backup' && !!(el.offsetWidth || el.offsetHeight));
       if (!b) return false;
       b.click();
       return true;
     })()`);
     if (!clicou) {
-      throw new Error('tela backup: item Backup do menu Estudar (recebido: ausente; esperado botão visível "Backup" em #study-pop)');
+      throw new Error('tela backup: item Backup do menu Estudar (recebido: ausente; esperado botão visível "Backup" em #study-menu .nav-pop)');
     }
     await cdp.esperar('painel Backup aberto',
       `document.querySelector('#mesa-backup-panel')?.open === true`, 15000);
-    await cdp.esperar('campos do Backup montados',
-      `!!document.querySelector('#mesa-bkp-dest')`, 8000);
+    await cdp.esperar('destino do Backup carregado', `(() => {
+      const dest = document.querySelector('#mesa-bkp-dest');
+      return !!dest && (dest.value || '').length > 0;
+    })()`, 15000);
+    await cdp.esperar('última versão do Backup carregada', `(() => {
+      const p = document.querySelector('#mesa-backup-panel');
+      return !!p && (p.textContent || '').includes(${JSON.stringify(SNAPSHOT_RECENTE_BACKUP)})
+        && !!p.querySelector('#mesa-bkp-intervalo');
+    })()`, 15000);
     await clicarSeletorFiel(cdp, '.mesa-bkp-head h2');
     await aguardar(800);
   },
@@ -40,20 +53,5 @@ export default {
       'click', '0.50', '0.162', 'wait', '1000',
     ],
   },
-  validar(linhas, {lado}) {
-    const lista = Array.isArray(linhas) ? linhas : [];
-    if (!lista.length) {
-      throw new Error(`tela backup (${lado}): recebido despejo sem linhas no escopo #mesa-backup-panel; esperado painel Backup aberto`);
-    }
-    const textos = lista.map((l) => String(l.texto || '')).join('\n');
-    for (const esperado of ['Backup e compartilhar', 'Backup local', 'Pasta de backup', 'Último:']) {
-      if (!textos.includes(esperado)) {
-        throw new Error(`tela backup (${lado}): recebido ${JSON.stringify(textos.slice(0, 160))}; esperado o texto ${JSON.stringify(esperado)} no painel`);
-      }
-    }
-    const dest = lista.find((l) => l.attrs?.id === 'mesa-bkp-dest');
-    if (!dest) {
-      throw new Error(`tela backup (${lado}): recebido campo #mesa-bkp-dest ausente; esperado o campo de pasta do backup visível`);
-    }
-  },
+  validar: validarBackupBase,
 };
