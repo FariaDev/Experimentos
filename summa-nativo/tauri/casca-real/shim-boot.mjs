@@ -1,4 +1,5 @@
 // @ts-check
+const Date = globalThis.Date;
 /* Shim de boot (B.1) + leitor real (B.2) + tutor fake (B.3) + Conferir (B.5): cobre o boot
    da casca, o subconjunto desk.* do leitor de PDF (readPDF, openPDF,
    pdfPageLabelsGet/Save, courseLibrary) e, só com SUMMA_NATIVO_TUTOR_FAKE=1,
@@ -225,7 +226,10 @@ let configCasca = null;
    env, `null` e o relógio real manda — em produção a costura é inerte. As
    sondas seguem no relógio real (os waits delas dependem dele). */
 /** @type {number | null} */
-let relogioProvaMs = null;
+let relogioProvaMs = (() => {
+  const valor = /** @type {any} */ (globalThis).__SUMMA_NATIVO_RELOGIO_PROVA_MS__;
+  return typeof valor === 'number' && Number.isSafeInteger(valor) && valor > 0 ? valor : null;
+})();
 
 /** Plataforma real do SO no formato Node/Electron (`darwin`, `win32`, `linux`). */
 function plataformaAtual() {
@@ -781,7 +785,7 @@ function caminhoConversaAtualTutor() {
  *  fiel ("DD/MM, HH:MM"), que o renderer mostra como "Sessão de <data, hora>"
  *  — o título de servidor `opencode.session.title` ("Summa") não é o rótulo
  *  do cabeçalho, e o marcador "(fake B.3)" do desenvolvimento não aparece. */
-const inicioDaSessaoTutor = Date.now();
+const inicioDaSessaoTutor = relogioProvaMs ?? Date.now();
 let sessaoAtualVar = {
   id: SESSAO_TUTOR, nativeSessionId: SESSAO_TUTOR, path: DESCRITOR_TUTOR,
   label: rotuloDataHoraTutor(new Date(inicioDaSessaoTutor)),
@@ -990,6 +994,7 @@ const recuperacaoModeloTutor = criarRecuperacaoModelo({
 const tradutorTutor = criarTradutorTutor({
   emitir: emitirParaOuvintes,
   conversationId: () => String(sessaoAtualVar.path || DESCRITOR_TUTOR),
+  agora: () => relogioProvaMs ?? Date.now(),
   aoIgnorar: (tipo) => {
     if (tiposSseIgnorados.has(tipo)) return;
     tiposSseIgnorados.add(tipo);
