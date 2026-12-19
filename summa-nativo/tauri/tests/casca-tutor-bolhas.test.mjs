@@ -1,19 +1,15 @@
 // @ts-check
-/* Selo das bolhas do tutor lateral (varredura G3, fatia
-   tutor-bolhas-g3): o par travado media o selo OpenCode 66×17 na
-   fiel × 68×17 no porte, nos dois temas — mesma IBM Plex Mono
-   12px, mesmo padding: o avanço por glifo do WebKit sai ~0,25px
-   mais largo (medido, como no placeholder do arXiv), 8 glifos ×
-   0,25px = 2px. As 41 CAIXA verticais restantes da G3 (bolha
-   h72×64, texto dy=4, ações dy=8, resposta dy=8–14) batem token
-   a token com o aperto do modo compacto vendorizado
-   (`src/settings/density.css`) que o store persistente da
-   WKWebView entregava ao porte na captura da varredura, enquanto
-   a fiel partia de user-data temporário em Padrão; recapturado
-   hoje com o porte em Padrão, as bolhas coincidem nos dois temas
-   sem regra nenhuma — por isso o override só compensa o avanço
-   do selo no `#sidechat`, sem mascarar o modo compacto fiel.
-   Só no shim; o CSS vendorizado fica intocado. Sem a correção
+/* Guarda da remoção do override do selo do tutor lateral (varredura G3,
+   fatia tutor-bolhas-g3; remoção em 19/12): o selo OpenCode media
+   66×17 na fiel × 68×17 no porte, nos dois temas — mesma IBM Plex Mono
+   12px, mesmo padding: o avanço por glifo do WebKit saía ~0,25px mais
+   largo (8 glifos × 0,25px = 2px), e o override `aplicarEstiloTutorBolhas()`
+   compensava com `#sidechat .sidechat-engine{letter-spacing:-0.25px}`.
+   Com `aplicarFonteMonoPeso600` eliminando o negrito sintético, o override
+   ficou obsoleto e é proibido de voltar no shim e na `casca.html`
+   regenerada, enquanto o gate `aplicarCorrecoesPreMonoWebKit` continua
+   chamado no boot; as guardas contra pins de `#sidechat-messages` e
+   contra `letter-spacing` no CSS vendorizado seguem. Sem a remoção
    este teste falha. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -27,18 +23,19 @@ const cssSupport = readFileSync(new URL('../casca-real/src/support-sidechat.css'
 
 const REGRA_SELO = '#sidechat .sidechat-engine{letter-spacing:-0.25px}';
 
-test('override do selo do lateral existe no shim com escopo exato e é chamado no boot', () => {
-  assert.ok(shim.includes("document.getElementById('shim-tutor-bolhas')"), 'guarda de idempotência presente');
-  assert.ok(shim.includes(REGRA_SELO), 'regra do selo no #sidechat com letter-spacing medido presente');
-  assert.ok(shim.includes('function aplicarEstiloTutorBolhas()'), 'função do override definida');
-  assert.ok(shim.includes('aplicarEstiloTutorBolhas();'), 'override chamado no boot');
+test('override do selo do lateral foi removido do shim e o pre-mono segue chamado no boot', () => {
+  assert.ok(!shim.includes('shim-tutor-bolhas'), 'sem o override obsoleto do selo no shim');
+  assert.ok(!shim.includes(REGRA_SELO), 'sem a regra do selo no #sidechat no shim');
+  assert.ok(!shim.includes('aplicarEstiloTutorBolhas'), 'sem função nem chamada do override no shim');
+  assert.ok(shim.includes('await aplicarCorrecoesPreMonoWebKit(typeof document === \'undefined\' ? null : document, plataformaAtual(), registrarReal)'), 'gate pre-mono continua chamado no boot');
   assert.ok(!shim.includes('#sidechat-messages .message p{margin'), 'sem pin de margem das bolhas: o compacto fiel segue valendo');
   assert.ok(!shim.includes('#sidechat-messages .message.user .body{padding'), 'sem pin de padding da bolha: o compacto fiel segue valendo');
 });
 
-test('casca.html regenerado carrega o override do selo', () => {
-  assert.ok(casca.includes('shim-tutor-bolhas'), 'o bloco embutido da casca.html tem shim-tutor-bolhas');
-  assert.ok(casca.includes(REGRA_SELO), 'a regra de shim-tutor-bolhas está no bloco gerado');
+test('casca.html regenerado não carrega o override do selo', () => {
+  assert.ok(!casca.includes('shim-tutor-bolhas'), 'o bloco embutido da casca.html sem shim-tutor-bolhas');
+  assert.ok(!casca.includes(REGRA_SELO), 'a regra de shim-tutor-bolhas fora do bloco gerado');
+  assert.ok(!casca.includes('aplicarEstiloTutorBolhas'), 'sem função nem chamada do override no bloco gerado');
 });
 
 test('CSS vendorizado da fiel segue sem a compensação nas regras medidas', () => {

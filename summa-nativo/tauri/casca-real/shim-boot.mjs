@@ -2479,27 +2479,6 @@ function aplicarAjusteLarguraCorpoConfig() {
   registrarReal('configLargura', 'ajuste de largura do corpo de Configurações ligado (respiro clássico 11px da fiel)');
 }
 
-/** Selo do motor no cabeçalho do chat lateral (varredura G3, 14/12;
- *  fatia tutor-bolhas-g3): o selo `OpenCode` mede 66px na fiel ×
- *  68px no porte, nos dois temas — mesma IBM Plex Mono 12px e
- *  mesmo padding do CSS vendorizado, mas o avanço por glifo do
- *  WebKit sai ~0,25px mais largo que o do Chromium (8 glifos ×
- *  0,25px = 2px; o mesmo desvio medido no placeholder do arXiv).
- *  O `letter-spacing:-0.25px` repõe a largura da fiel só no selo
- *  do `#sidechat`. As CAIXA verticais das bolhas da G3 eram o
- *  aperto do modo compacto (`density.css`) do store da WKWebView
- *  na captura — recapturadas em Padrão, coincidem sem regra;
- *  mascará-las aqui apagaria o compacto fiel, então ficam fora. */
-function aplicarEstiloTutorBolhas() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('shim-tutor-bolhas')) return;
-  const estilo = document.createElement('style');
-  estilo.id = 'shim-tutor-bolhas';
-  estilo.textContent = '#sidechat .sidechat-engine{letter-spacing:-0.25px}';
-  document.head.appendChild(estilo);
-  registrarReal('tutorBolhas', 'override do selo do tutor lateral aplicado (letter-spacing -0.25px)');
-}
-
 /* ---- Config/i18n, atalhos e provedores (B.6): fábricas em
    config-metodos.mjs, atalhos-shim.mjs e provedores-shim.mjs. O estado e o
    idioma moram aqui; `dadosIniciais` segue como o caminho legado B.1–B.5
@@ -5409,7 +5388,6 @@ const deskReal = {
       aplicarEstiloConfigLineHeight();
       aplicarEstiloLineHeightNormal();
       aplicarAjusteLarguraCorpoConfig();
-      aplicarEstiloTutorBolhas();
       aplicarCorrecoesModelosRolagem(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       aplicarCorrecoesMensagensRolagem(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       await aplicarCorrecoesPreMonoWebKit(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
