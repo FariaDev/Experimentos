@@ -108,8 +108,9 @@ import {achatarPngSobreBrancoAmb} from './ambitus-png.mjs';
    produtor real (atualizador-componentes-shim.mjs + comandos casca_* de
    sobre.rs) — antes, o stub mudo `async () => ({})` deixou o painel vazio. */
 import {criarComponentesAtualizador} from './atualizador-componentes-shim.mjs';
-/* B.11 N36: o Alt que alterna a barra do menu fora do macOS (o shim só
-   escuta o keydown; quem decide/aplica é o Rust, casca_menu_alternar). */
+/* B.11 N36: o Alt isolado mostra/esconde a barra do menu fora do macOS (o
+   shim só recorta keydown/keyup/clique; quem decide/aplica é o Rust,
+   casca_menu_alt e a máquina AltMenu). */
 import {instalarMenuAlt} from './menu-alt-shim.mjs';
 /* Abertura fiel de conversa Livre promovida (`session-library-host.cjs:62-81`)
    e de resultado da busca de estudo (`study-host.cjs:30-88`). */
@@ -6943,8 +6944,9 @@ escutarEventoTauri('casca-pdf-soltado', (carga) => { void tratarPdfSoltado(carga
 /* Menu nativo inicial já sincronizado no boot (o Rust instalou o padrão;
    aqui entram mapa vazio, rótulos do idioma e a flag da config). */
 void sincronizarMenuNativo();
-/* B.11 N36: Alt alterna a barra do menu no Windows/Linux (a decisão e o
-   hide/show moram no Rust; aqui só o keydown sem repetição). */
+/* B.11 N36: o Alt isolado (e o clique fora) mostra/esconde a barra do menu
+   no Windows/Linux; a decisão e o hide/show moram no Rust e aqui só o
+   recorte dos eventos do webview. */
 instalarMenuAlt({invocar: invoke, alvo: window, registrarReal, registrarChamada});
 /* B.10: com `SUMMA_NATIVO_CASCA_ROLAR=1`, o harness dirige o scroll real
    do leitor a partir daqui (o destino B.2 nº 7, lado testes). */
