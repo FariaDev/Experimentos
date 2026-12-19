@@ -28,6 +28,8 @@ import planoEstudo from './plano-estudo.mjs';
 import planoVazio from './plano-vazio.mjs';
 import revisoes from './revisoes.mjs';
 import rodadaTravada from './rodada-travada.mjs';
+import setupVirgem from './setup-virgem.mjs';
+import setupVirgem1100 from './setup-virgem-1100.mjs';
 import sidechatChip from './sidechat-chip.mjs';
 import sidechatLateral from './sidechat-lateral.mjs';
 import tutorDesligado from './tutor-desligado.mjs';
@@ -64,6 +66,8 @@ export const TELAS = Object.freeze({
   'plano-vazio': planoVazio,
   revisoes,
   'rodada-travada': rodadaTravada,
+  'setup-virgem': setupVirgem,
+  'setup-virgem-1100': setupVirgem1100,
   'sidechat-chip': sidechatChip,
   'sidechat-lateral': sidechatLateral,
   'tutor-desligado': tutorDesligado,

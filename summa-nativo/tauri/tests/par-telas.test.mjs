@@ -5,7 +5,7 @@
    e os arquivos do roteiro ficam abaixo de 500 linhas. Nao abre o app. */
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {existsSync, mkdtempSync, readdirSync, readFileSync, rmSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -16,12 +16,13 @@ import {INSTANTE_CONGELADO_MS, NOMES_ESTADO_TRAVADO, conferirEstadoTravado, mont
 import {escopoId} from '../scripts/par-estrutural.mjs';
 import {TEXTO_FORM, escopoMarcasForm, escopoMarcasLista} from '../scripts/par-telas/livros-apoio.mjs';
 import {NOMES_TELAS, TELAS} from '../scripts/par-telas/index.mjs';
+import {prepararRuntimeVirgem} from '../scripts/par-telas/setup-virgem-apoio.mjs';
 
 const RAIZ_TAURI = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const SCRIPTS = path.join(RAIZ_TAURI, 'scripts');
 const CLI = path.join(SCRIPTS, 'capturar-par-tela.mjs');
 
-const ESPERADAS = ['backup', 'backup-compartilhar', 'backup-previa', 'backup-restaurar', 'busca', 'caderno-vazio', 'leitores', 'livros-arxiv', 'livros-estante', 'livros-indice', 'livros-leitura', 'marcas', 'marcas-form', 'materias-cofre', 'menu-en', 'menu-pt', 'notas', 'opencode-chip', 'opencode-popover', 'opencode-provedores', 'opencode-provedores-conectado', 'phone-stopped', 'plano-estudo', 'plano-vazio', 'revisoes', 'rodada-travada', 'sidechat-chip', 'sidechat-lateral', 'tutor-desligado', 'tutor-lado', 'tutor-mesa', 'tutor-sessao', 'tutor-sessao-clamp', 'tutor-state'];
+const ESPERADAS = ['backup', 'backup-compartilhar', 'backup-previa', 'backup-restaurar', 'busca', 'caderno-vazio', 'leitores', 'livros-arxiv', 'livros-estante', 'livros-indice', 'livros-leitura', 'marcas', 'marcas-form', 'materias-cofre', 'menu-en', 'menu-pt', 'notas', 'opencode-chip', 'opencode-popover', 'opencode-provedores', 'opencode-provedores-conectado', 'phone-stopped', 'plano-estudo', 'plano-vazio', 'revisoes', 'rodada-travada', 'setup-virgem', 'setup-virgem-1100', 'sidechat-chip', 'sidechat-lateral', 'tutor-desligado', 'tutor-lado', 'tutor-mesa', 'tutor-sessao', 'tutor-sessao-clamp', 'tutor-state'];
 
 function comBase(usar) {
   const base = mkdtempSync(path.join(tmpdir(), 'par-telas-'));
@@ -43,9 +44,15 @@ test('definicoes: cada tela esperada tem estado travado, escopo, fiel, porte num
     assert.equal(definicao.id, nome, `${nome}: id da definicao`);
     assert.equal(typeof definicao.nome, 'string', `${nome}: nome`);
     assert.ok(definicao.nome.length > 0, `${nome}: nome nao vazio`);
-    assert.ok(NOMES_ESTADO_TRAVADO.includes(definicao.estado), `${nome}: estado ${definicao.estado} deve existir em NOMES_ESTADO_TRAVADO`);
-    assert.ok(definicao.opcoesEstado === undefined || (definicao.opcoesEstado && typeof definicao.opcoesEstado === 'object') || typeof definicao.opcoesEstado === 'function',
-      `${nome}: opcoesEstado deve ser objeto/funcao`);
+    if (definicao.virgem === true) {
+      assert.equal(definicao.estado, undefined, `${nome}: tela virgem nao usa estado travado semeado`);
+      assert.ok(definicao.bounds && Number.isFinite(definicao.bounds.width) && Number.isFinite(definicao.bounds.height),
+        `${nome}: limites da janela do runtime virgem`);
+    } else {
+      assert.ok(NOMES_ESTADO_TRAVADO.includes(definicao.estado), `${nome}: estado ${definicao.estado} deve existir em NOMES_ESTADO_TRAVADO`);
+      assert.ok(definicao.opcoesEstado === undefined || (definicao.opcoesEstado && typeof definicao.opcoesEstado === 'object') || typeof definicao.opcoesEstado === 'function',
+        `${nome}: opcoesEstado deve ser objeto/funcao`);
+    }
     assert.equal(typeof definicao.escopo?.descricao, 'string', `${nome}: escopo.descricao`);
     assert.equal(typeof definicao.escopo?.achar, 'function', `${nome}: escopo.achar`);
     assert.equal(typeof definicao.fiel, 'function', `${nome}: fluxo fiel`);
@@ -101,6 +108,25 @@ test('argumentos invalidos: erro nomeia o recebido e o esperado sem abrir app', 
 test('semente: cada tela da o mesmo hash nos dois lados e confere no disco', () => {
   for (const nome of NOMES_TELAS) {
     const definicao = TELAS[nome];
+    if (definicao.virgem === true) {
+      comBase((base) => {
+        const raizFiel = path.join(base, 'fiel');
+        const raizPorte = path.join(base, 'porte');
+        mkdirSync(raizFiel);
+        mkdirSync(raizPorte);
+        prepararRuntimeVirgem({lado: 'fiel', raiz: raizFiel, tema: 'claro', bounds: definicao.bounds});
+        prepararRuntimeVirgem({lado: 'porte', raiz: raizPorte, tema: 'claro', bounds: definicao.bounds});
+        assert.deepEqual(JSON.parse(readFileSync(path.join(raizFiel, 'desk.json'), 'utf8')),
+          {theme: 'light', uiLanguage: 'pt-BR', bounds: definicao.bounds}, `${nome}: fiel so tema/idioma/limites`);
+        assert.deepEqual(JSON.parse(readFileSync(path.join(raizPorte, 'estado.json'), 'utf8')),
+          {theme: 'light', uiLanguage: 'pt-BR'}, `${nome}: porte so tema/idioma`);
+        assert.deepEqual(JSON.parse(readFileSync(path.join(raizPorte, 'janela-limites.json'), 'utf8')),
+          definicao.bounds, `${nome}: porte limites da janela`);
+        assert.equal(existsSync(path.join(raizFiel, 'config.json')), false, `${nome}: fiel sem config/materia`);
+        assert.equal(existsSync(path.join(raizPorte, 'config.json')), false, `${nome}: porte sem config/materia`);
+      });
+      continue;
+    }
     comBase((base) => {
       const raizFiel = path.join(base, 'fiel');
       const raizPorte = path.join(base, 'porte');
