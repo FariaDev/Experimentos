@@ -29,6 +29,7 @@ import {fileURLToPath} from 'node:url';
 
 import {NOMES_TELAS, TELAS} from '../scripts/par-telas/index.mjs';
 import {ambienteIsoladoDaTela} from '../scripts/capturar-par-tela.mjs';
+import {validarMetadadoPar, validarMetadadoParComparador} from '../scripts/estado-par-captura.mjs';
 import {
   BOUNDS_SETUP_1100, BOUNDS_SETUP_1200, ESCOPO_SETUP,
   confirmarRuntimeFielVirgem, confirmarRuntimePorteVirgem,
@@ -552,4 +553,80 @@ test('runner virgem: recusa de caminho antes do launch, pipeline e ambiente nos 
   assert.ok(porte.includes('confirmarValidarEFotografarVirgem('), 'porte: pipeline confirma→valida→foto');
   assert.ok(fiel.includes("ambienteIsoladoDaTela(iso, definicao, 'fiel'"), 'fiel: ambiente isolado da tela');
   assert.ok(porte.includes("ambienteIsoladoDaTela(iso, definicao, 'porte'"), 'porte: ambiente isolado da tela');
+});
+
+test('comparador runtime-virgem: aceita só com fiel.ok, porte.ok, valido=true e runtimes na base isolada', () => {
+  const raiz = mkdtempSync(path.join(tmpdir(), 'setup-meta-ok-'));
+  try {
+    const casaReal = path.join(raiz, 'casa-real');
+    const baseFiel = path.join(raiz, 'base-fiel');
+    const basePorte = path.join(raiz, 'base-porte');
+    const runtimeFiel = path.join(baseFiel, 'runtime');
+    const runtimePorte = path.join(basePorte, 'runtime');
+    mkdirSync(casaReal, {recursive: true});
+    mkdirSync(runtimeFiel, {recursive: true});
+    mkdirSync(runtimePorte, {recursive: true});
+    const opcoes = {casaReal, plataforma: 'darwin'};
+    const caminho = path.join(raiz, 'estado.json');
+    writeFileSync(caminho, `${JSON.stringify({
+      tipo: 'runtime-virgem',
+      fiel: {ok: true, runtimePath: runtimeFiel, base: baseFiel},
+      porte: {ok: true, runtimeDevolvido: runtimePorte, base: basePorte},
+      valido: true,
+    })}\n`);
+    const ok = validarMetadadoParComparador(caminho, opcoes);
+    assert.equal(ok.ok, true);
+    assert.equal(ok.tipo, 'runtime-virgem');
+    assert.equal(ok.estado, 'runtime-virgem');
+    assert.equal(validarMetadadoPar(caminho).ok, false, 'validarMetadadoPar (não-comparador) segue recusando');
+  } finally {
+    rmSync(raiz, {recursive: true, force: true});
+  }
+});
+
+test('comparador runtime-virgem: reprova ok=false, valido=false, caminho fora da base, realpath para fora e dados reais', () => {
+  const raiz = mkdtempSync(path.join(tmpdir(), 'setup-meta-bad-'));
+  try {
+    const casaReal = path.join(raiz, 'casa-real');
+    const dadosReais = path.join(casaReal, 'Library', 'Application Support', 'Mesa de Estudos');
+    const baseFiel = path.join(raiz, 'base-fiel');
+    const basePorte = path.join(raiz, 'base-porte');
+    const fora = path.join(raiz, 'fora');
+    const runtimeFiel = path.join(baseFiel, 'runtime');
+    const runtimePorte = path.join(basePorte, 'runtime');
+    const linkFora = path.join(baseFiel, 'runtime-link-fora');
+    mkdirSync(dadosReais, {recursive: true});
+    mkdirSync(runtimeFiel, {recursive: true});
+    mkdirSync(runtimePorte, {recursive: true});
+    mkdirSync(fora, {recursive: true});
+    const tipoLink = process.platform === 'win32' ? 'junction' : 'dir';
+    symlinkSync(fora, linkFora, tipoLink);
+    const opcoes = {casaReal, plataforma: 'darwin'};
+    const baseOk = {
+      tipo: 'runtime-virgem',
+      fiel: {ok: true, runtimePath: runtimeFiel, base: baseFiel},
+      porte: {ok: true, runtimeDevolvido: runtimePorte, base: basePorte},
+      valido: true,
+    };
+    const casos = [
+      ['valido=false', {...baseOk, valido: false}, /valido=false/],
+      ['fiel.ok=false', {...baseOk, fiel: {...baseOk.fiel, ok: false}}, /fiel\.ok=false/],
+      ['porte.ok=false', {...baseOk, porte: {...baseOk.porte, ok: false}}, /porte\.ok=false/],
+      ['fiel fora da base', {...baseOk, fiel: {...baseOk.fiel, runtimePath: fora}}, /fora da base isolada/],
+      ['porte fora da base', {...baseOk, porte: {...baseOk.porte, runtimeDevolvido: fora}}, /fora da base isolada/],
+      ['fiel symlink para fora', {...baseOk, fiel: {...baseOk.fiel, runtimePath: linkFora}}, /fora da base isolada/],
+      ['fiel em dados reais', {...baseOk, fiel: {...baseOk.fiel, runtimePath: dadosReais, base: casaReal}}, /pasta de dados real/],
+      ['porte em dados reais', {...baseOk, porte: {...baseOk.porte, runtimeDevolvido: dadosReais, base: casaReal}}, /pasta de dados real/],
+      ['base ausente', {...baseOk, fiel: {ok: true, runtimePath: runtimeFiel}}, /base isolada ausente/],
+    ];
+    for (const [nome, meta, re] of casos) {
+      const caminho = path.join(raiz, 'estado-bad.json');
+      writeFileSync(caminho, `${JSON.stringify(meta)}\n`);
+      const res = validarMetadadoParComparador(caminho, opcoes);
+      assert.equal(res.ok, false, `${nome}: deveria reprovar`);
+      assert.match(res.mensagem, re, `${nome}: mensagem inesperada: ${res.mensagem}`);
+    }
+  } finally {
+    rmSync(raiz, {recursive: true, force: true});
+  }
 });

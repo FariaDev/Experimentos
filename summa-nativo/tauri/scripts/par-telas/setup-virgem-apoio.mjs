@@ -172,7 +172,7 @@ export function confirmarRuntimeFielVirgem(info, runtime, {base = path.dirname(p
     throw new Error(`runtime virgem fiel não confirmado pelo app: recebido ${problemas.join('; ')}; `
       + `esperado runtimePath igual ao runtime da base isolada ${JSON.stringify(path.resolve(String(runtime)))} com needsSetup=true e sem matérias, sob a base isolada e fora das pastas de dados reais`);
   }
-  return {ok: true, runtimePath, needsSetup: true, visibleCourses: 0, configCourses: 0};
+  return {ok: true, runtimePath, base: caminhoRealResolvido(base), needsSetup: true, visibleCourses: 0, configCourses: 0};
 }
 
 /** O caminho nativo que o app do porte grava/registra (devolvido por ele):
@@ -263,7 +263,7 @@ export function confirmarRuntimePorteVirgem(casca, {base = path.dirname(path.res
     throw new Error(`runtime virgem porte não confirmado pelo app: recebido ${problemas.join('; ')}; `
       + `esperado a sonda e as linhas desk.estrutura gravadas pelo app na base isolada ${JSON.stringify(path.resolve(casca))} com o caminho devolvido pelo app sob a base e fora das pastas de dados reais`);
   }
-  return {ok: true, arquivoSonda: temSonda ? 'ggb-kept/sonda-estrutura.kept.json' : 'desk.log', reservaBase64: !temSonda, runtimeDevolvido, fonteCaminhoApp: appPath.fonte};
+  return {ok: true, arquivoSonda: temSonda ? 'ggb-kept/sonda-estrutura.kept.json' : 'desk.log', reservaBase64: !temSonda, runtimeDevolvido, base: caminhoRealResolvido(base), fonteCaminhoApp: appPath.fonte};
 }
 
 /** Metadado do par virgem: válido só com a confirmação positiva dos dois lados. */

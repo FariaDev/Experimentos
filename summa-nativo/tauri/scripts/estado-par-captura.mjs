@@ -10,12 +10,33 @@ import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync}
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 
+import {caminhoRealResolvido, caminhosDeDadosReais} from './isolamento-captura.mjs';
 import {
   CAMPOS_DE_BOOT, TIPO_PAR_POS_GESTO, conferirEstadoTravado, hashEstadoAtual, lerConjuntoLivros,
   metadadoDoParPosGesto, montarEstadoTravado, validarMetadadoPosGesto,
 } from './semente-estado-travado.mjs';
 
 export const ORIGEM_FIXTURE_CI = 'fixture-ci';
+export const TIPO_PAR_RUNTIME_VIRGEM = 'runtime-virgem';
+
+function validarCaminhoRuntimeVirgem(caminho, base, rotulo, opcoes) {
+  if (typeof caminho !== 'string' || caminho.trim() === '') {
+    return `${rotulo} ausente`;
+  }
+  if (typeof base !== 'string' || base.trim() === '') {
+    return `${rotulo}: base isolada ausente`;
+  }
+  const real = caminhoRealResolvido(caminho);
+  const baseReal = caminhoRealResolvido(base);
+  const proibidos = caminhosDeDadosReais({incluirRuntimeDoConfig: true, ...opcoes}).map((p) => caminhoRealResolvido(p));
+  if (proibidos.some((proibido) => real === proibido || real.startsWith(`${proibido}${path.sep}`))) {
+    return `${rotulo}=${JSON.stringify(real)} bate em pasta de dados real`;
+  }
+  if (real !== baseReal && !real.startsWith(`${baseReal}${path.sep}`)) {
+    return `${rotulo}=${JSON.stringify(real)} fora da base isolada ${JSON.stringify(baseReal)}`;
+  }
+  return '';
+}
 
 function lerJsonSeExistir(caminho) {
   if (!existsSync(caminho)) return null;
@@ -149,7 +170,7 @@ export function gravarEstadoPosGestoLado({estado, lado, raiz, hashSemente, rotei
  * Valida o metadado combinado do par antes do comparador gerar relatório.
  * @param {string} caminhoEstado
  */
-function validarMetadado(caminhoEstado, aceitarFixtureCi) {
+function validarMetadado(caminhoEstado, aceitarFixtureCi, opcoes = {}) {
   if (!caminhoEstado) {
     return {ok: false, mensagem: 'metadados do estado travado ausentes (recebido: ausente; esperado caminho JSON {estado, hashDeclarado, hashFiel, hashPorte, valido})'};
   }
@@ -161,6 +182,35 @@ function validarMetadado(caminhoEstado, aceitarFixtureCi) {
     meta = JSON.parse(readFileSync(caminhoEstado, 'utf8'));
   } catch (erro) {
     return {ok: false, mensagem: `metadados do estado travado ilegíveis em ${caminhoEstado}: ${erro instanceof Error ? erro.message : String(erro)}`};
+  }
+  if (aceitarFixtureCi && meta && typeof meta === 'object' && meta.tipo === TIPO_PAR_RUNTIME_VIRGEM) {
+    const fiel = meta.fiel && typeof meta.fiel === 'object' ? meta.fiel : null;
+    const porte = meta.porte && typeof meta.porte === 'object' ? meta.porte : null;
+    const erros = [];
+    if (meta.valido !== true) erros.push(`valido=${JSON.stringify(meta.valido)}`);
+    if (fiel?.ok !== true) erros.push(`fiel.ok=${JSON.stringify(fiel?.ok ?? null)}`);
+    if (porte?.ok !== true) erros.push(`porte.ok=${JSON.stringify(porte?.ok ?? null)}`);
+    const erroFiel = validarCaminhoRuntimeVirgem(fiel?.runtimePath, fiel?.base, 'fiel.runtimePath', opcoes);
+    const erroPorte = validarCaminhoRuntimeVirgem(porte?.runtimeDevolvido, porte?.base, 'porte.runtimeDevolvido', opcoes);
+    if (erroFiel) erros.push(erroFiel);
+    if (erroPorte) erros.push(erroPorte);
+    if (erros.length) {
+      return {
+        ok: false,
+        mensagem: `tipo="${TIPO_PAR_RUNTIME_VIRGEM}" recusado (${erros.join('; ')}); `
+          + 'esperado fiel.ok=true, porte.ok=true, valido=true e os dois runtimes dentro da base isolada fora de dados reais',
+      };
+    }
+    return {
+      ok: true,
+      tipo: TIPO_PAR_RUNTIME_VIRGEM,
+      estado: TIPO_PAR_RUNTIME_VIRGEM,
+      hashDeclarado: TIPO_PAR_RUNTIME_VIRGEM,
+      hashFiel: TIPO_PAR_RUNTIME_VIRGEM,
+      hashPorte: TIPO_PAR_RUNTIME_VIRGEM,
+      fiel,
+      porte,
+    };
   }
   if (meta && typeof meta === 'object' && meta.tipo === TIPO_PAR_POS_GESTO) {
     const validado = validarMetadadoPosGesto(meta);
@@ -231,8 +281,8 @@ export function validarMetadadoPar(caminhoEstado) {
  * evidência de paridade).
  * @param {string} caminhoEstado
  */
-export function validarMetadadoParComparador(caminhoEstado) {
-  return validarMetadado(caminhoEstado, true);
+export function validarMetadadoParComparador(caminhoEstado, opcoes = {}) {
+  return validarMetadado(caminhoEstado, true, opcoes);
 }
 
 function fixtureSintetica(base, fixture) {
