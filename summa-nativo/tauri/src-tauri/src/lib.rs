@@ -28,7 +28,6 @@ mod chatpdf;
 mod copia;
 mod copia_auxiliar;
 mod copiacria;
-mod copiagit;
 mod pacote;
 mod restauracao;
 mod cofre;
@@ -68,6 +67,7 @@ mod promocao_alvos;
 mod promocao_diario;
 mod pending;
 mod phone;
+mod relogio_prova;
 mod retomada;
 mod sobre;
 mod tutor;
@@ -1880,6 +1880,9 @@ pub fn run() {
     isolamento_webview::preparar_janela_principal(&mut contexto);
     aparencia::configurar_fundo_inicial(&mut contexto);
     let aplicacao = construtor
+        // Preload do relógio congelado da prova no renderer (só em build de
+        // prova com `prova-relogio`/debug; release normal não lê a env).
+        .plugin(relogio_prova::init())
         // Antes do plugin de diálogo: o init script dele trocaria o
         // `confirm` síncrono da página por uma Promise (dialogo_pagina.rs).
         .plugin(dialogo_pagina::init())
@@ -2253,7 +2256,6 @@ pub fn run() {
             copia::casca_copia_podar,
             copia::casca_copia_atividade,
             copia::casca_copia_guardar_destino,
-            copia::casca_copia_guardar_git,
             copia::casca_copia_status_ler,
             copia::casca_copia_status_gravar,
             copia::casca_copia_config_ler,
@@ -2263,11 +2265,6 @@ pub fn run() {
             restauracao::casca_copia_aplicar,
             restauracao::casca_copia_cancelar,
             restauracao::casca_copia_recuperar,
-            copiagit::casca_git_integrar,
-            copiagit::casca_git_enviar,
-            copiagit::casca_git_definir_remoto,
-            copiagit::casca_git_estado,
-            copiagit::casca_git_recuperar,
             pacote::casca_pacote_exportar,
             pacote::casca_pacote_preparar,
             pacote::casca_pacote_importar,

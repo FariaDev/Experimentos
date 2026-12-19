@@ -1,37 +1,20 @@
 // @ts-check
-// B.11 R3: os 16 métodos desk.* de backup/share (objeto `metodos` da
+// B.11 R3: os 15 métodos desk.* de backup/share (objeto `metodos` da
 // fábrica em backup-shim.mjs). A lógica compartilhada chega pelo contexto
 // injetado; este módulo monta as assinaturas fiéis do host + services.
-
-/** Espelho JS da sanitização fiel do remoto (o Rust reconfere ao usar). */
-/** @param {string} url @returns {string} */
-function sanitizarRemoto(url) {
-  const valor = String(url || '').trim();
-  if (!valor) return '';
-  const correspondencia = /^([a-z][a-z0-9+.-]*:\/\/)[^/]*@/i.exec(valor);
-  if (!correspondencia || !correspondencia[1]) return valor;
-  const semUsuario = valor.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/]*@/i, '$1');
-  try {
-    const u = new URL(semUsuario);
-    u.username = '';
-    u.password = '';
-    return u.toString().replace(/\/$/, '');
-  } catch {
-    return '';
-  }
-}
+// Corte 18/12 (Lucas): "Versionar no Git" do Backup saiu do porte.
 
 /** @param {any} ctx */
 export function montarMetodosBackup(ctx) {
   const {
     invoke, runtime, t, guarded, verificar, previaRestauracao,
-    aplicarRestauracao, cancelarRestauracao, enviarGit, materiaAtiva,
+    aplicarRestauracao, cancelarRestauracao, materiaAtiva,
     cursoParaExportar, argumentosImportacao, pastaAutorizada,
     estatisticaSimples, pastaEstudoDoCurso, escolherPasta,
     escolherArquivoMateria, abrirPasta, cursoAtivoId, ajustesAgora,
     destinoGuardado, rodar, idioma, pastasEscolhidas, pacotesEscolhidos,
     lerConfigBruto, ajustesDe, gravarConfigLimpo, guardarDestino,
-    guardarGit, statusBase,
+    statusBase,
   } = ctx;
 
   async function status() {
@@ -43,21 +26,6 @@ export function montarMetodosBackup(ctx) {
       ? await invoke('casca_copia_listar', {destino}).catch(() => [])
       : [];
     const ultimaVersao = versions[0] || null;
-    let gitStatus = {available: false};
-    let gitStatusError = '';
-    if (ajustes.gitRoot) {
-      try {
-        gitStatus = await invoke('casca_git_estado', {
-          gitRoot: ajustes.gitRoot,
-          destinoVersoes: destino,
-          runtime,
-          raizesApp: ctx.raizesApp || [],
-        });
-      } catch (erro) {
-        gitStatusError = erro instanceof Error ? erro.message : String(erro);
-        gitStatus = {available: false, error: gitStatusError};
-      }
-    }
     const ultimoResultado = base.lastResult && typeof base.lastResult === 'object' ? base.lastResult : null;
     const last = ultimaVersao
       ? {
@@ -71,8 +39,11 @@ export function montarMetodosBackup(ctx) {
     const autoBase = base.auto && typeof base.auto === 'object'
       ? base.auto
       : {attemptedAt: '', snapshotId: '', error: ''};
+    const baseSemGit = {...base};
+    delete baseSemGit.gitError;
+    delete baseSemGit.gitAt;
     return {
-      ...base,
+      ...baseSemGit,
       available: Boolean(destino),
       destination: destino,
       settings: {
@@ -81,37 +52,26 @@ export function montarMetodosBackup(ctx) {
         idleMinutes: ajustes.idleMinutes,
         keep: ajustes.keep,
         binaries: ajustes.binaries,
-        git: ajustes.git,
-        gitRoot: ajustes.gitRoot,
-        gitRemote: ajustes.gitRemote,
       },
       versions,
       last,
       lastError: typeof base.lastError === 'string' ? base.lastError : '',
-      gitError: [base.gitError, gitStatusError].filter(Boolean).join(' — ') || '',
-      gitAt: typeof base.gitAt === 'string' ? base.gitAt : '',
       auto: autoBase,
-      git: gitStatus,
     };
   }
 
   /** @param {any} patch */
   async function configurar(patch) {
     const ajustesAtuais = await ajustesAgora();
-    const validos = [ajustesAtuais.destination, ajustesAtuais.gitRoot].filter(Boolean);
+    const validos = [ajustesAtuais.destination].filter(Boolean);
     const limpo = {};
-    for (const chave of ['auto', 'intervalHours', 'idleMinutes', 'keep', 'binaries', 'git', 'gitRemote']) {
+    for (const chave of ['auto', 'intervalHours', 'idleMinutes', 'keep', 'binaries']) {
       if (Object.prototype.hasOwnProperty.call(patch, chave)) limpo[chave] = patch[chave];
     }
     if (patch.destination) {
       const pasta = pastaAutorizada(patch.destination, validos);
       limpo.destination = await guardarDestino(pasta);
       pastasEscolhidas.add(limpo.destination);
-    }
-    if (patch.gitRoot) {
-      const pasta = pastaAutorizada(patch.gitRoot, validos);
-      limpo.gitRoot = await guardarGit(pasta, ajustesAtuais.destination || '');
-      pastasEscolhidas.add(limpo.gitRoot);
     }
     const sanitizado = {};
     if (typeof limpo.destination === 'string') sanitizado.destination = limpo.destination;
@@ -120,9 +80,6 @@ export function montarMetodosBackup(ctx) {
     if (Number(limpo.idleMinutes) > 0) sanitizado.idleMinutes = Number(limpo.idleMinutes);
     if (Number(limpo.keep) > 0) sanitizado.keep = Number(limpo.keep);
     if (limpo.binaries === 'include' || limpo.binaries === 'exclude') sanitizado.binaries = limpo.binaries;
-    if (typeof limpo.git === 'boolean') sanitizado.git = limpo.git;
-    if (typeof limpo.gitRoot === 'string') sanitizado.gitRoot = limpo.gitRoot;
-    if (typeof limpo.gitRemote === 'string') sanitizado.gitRemote = sanitizarRemoto(limpo.gitRemote);
     if (Object.keys(sanitizado).length > 0) await gravarConfigLimpo(sanitizado);
     return ajustesAgora();
   }
@@ -157,7 +114,6 @@ export function montarMetodosBackup(ctx) {
       name: idioma() === 'en' ? 'Free' : 'Livre',
       path: '',
     },
-    backupGitPush: () => guarded(() => enviarGit()),
     sharePickFile: async () => {
       const escolhido = await escolherArquivoMateria();
       if (escolhido) pacotesEscolhidos.add(escolhido);
@@ -166,7 +122,7 @@ export function montarMetodosBackup(ctx) {
     shareExportCourse: (payload) => guarded(async () => {
       const curso = await cursoParaExportar();
       const ajustes = await ajustesAgora();
-      const validos = [ajustes.destination, ajustes.gitRoot].filter(Boolean);
+      const validos = [ajustes.destination].filter(Boolean);
       const directory = pastaAutorizada(payload?.directory, validos);
       const info = await estatisticaSimples(directory).catch(() => null);
       if (!info || info.eh_arquivo !== false) throw new Error(t('err.backup.folderMissing', {dir: directory}));
@@ -208,7 +164,7 @@ export function montarMetodosBackup(ctx) {
     }),
     backupOpenFolder: async (valor) => {
       const ajustes = await ajustesAgora();
-      const validos = [ajustes.destination, ajustes.gitRoot].filter(Boolean);
+      const validos = [ajustes.destination].filter(Boolean);
       const pasta = pastaAutorizada(valor, validos);
       const info = await estatisticaSimples(pasta).catch(() => null);
       if (!info || info.eh_arquivo !== false) throw new Error(t('err.backup.folderMissing', {dir: pasta}));

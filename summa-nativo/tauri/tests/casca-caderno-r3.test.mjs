@@ -103,7 +103,7 @@ function montarShim(opcoes = {}) {
   return {shim, eventos, config, pastas};
 }
 
-test('R3 guarded: os seis fluxos guardados correm mutar(backup) → persistir → operação; os demais não', async () => {
+test('R3 guarded: os cinco fluxos guardados correm mutar(backup) → persistir → operação; os demais não', async () => {
   const {shim, eventos} = montarShim();
   await shim.metodos.backupRun({label: 'x'});
   const ordemCriar = eventos.indexOf('invoke:casca_copia_criar');
@@ -117,9 +117,7 @@ test('R3 guarded: os seis fluxos guardados correm mutar(backup) → persistir �
   assert.ok(eventos.indexOf('mutar:backup') < eventos.indexOf('persistir'), 'mutar antes do persist na prévia');
   assert.ok(eventos.indexOf('persistir') < eventos.indexOf('invoke:casca_copia_preparar'), 'persist antes do preparar');
 
-  eventos.length = 0;
-  await shim.metodos.backupGitPush();
-  assert.ok(eventos.includes('mutar:backup') && eventos.includes('persistir'), 'git push é guarded: ' + eventos.join(','));
+  assert.equal(shim.metodos.backupGitPush, undefined, 'backupGitPush saiu com o corte do Git (18/12)');
 
   eventos.length = 0;
   await shim.metodos.shareExportCourse({directory: '/tmp/destino-caderno-r3'});

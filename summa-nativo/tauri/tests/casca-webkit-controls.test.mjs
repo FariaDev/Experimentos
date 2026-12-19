@@ -22,16 +22,19 @@ import {readFileSync} from 'node:fs';
 const shim = readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
 const casca = readFileSync(new URL('../casca.html', import.meta.url), 'utf8');
 
-const REGRA_CAIXA = '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;width:13px;height:13px;min-width:0;min-height:0;padding:0;box-sizing:border-box;flex:none;margin:0;border:1px solid light-dark(rgb(118,118,118),rgb(133,133,133));border-radius:2px;background:var(--raised)}';
+const CAIXA_BACKUP = "const CAIXA_CHECKBOX_BACKUP = 'width:13px;height:13px;min-width:0;min-height:0;padding:0;box-sizing:border-box;flex:none;margin:0;';";
 const REGRA_CAMPO = '@media (min-width:640px){#mesa-backup-panel .mesa-bkp-row input[type=text],#mesa-backup-panel .mesa-bkp-row input[type=url]{max-width:180px}}';
 
-test('checkbox do Backup: override escopado repõe a caixa 13px de raio 2px da fiel', () => {
+test('checkbox do Backup: override escopado repõe a caixa 13px medida da fiel (mesma lógica do Plano)', () => {
   assert.ok(shim.includes("document.getElementById('shim-checkbox-backup')"), 'guarda de idempotência presente');
-  assert.ok(shim.includes(REGRA_CAIXA), 'caixa 13px, raio 2px, borda e interior medidos na fiel, escopo no painel de backup');
-  assert.ok(shim.includes('#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]:checked{background:var(--accent-fill);border-color:var(--accent-fill)}'), 'marcada com o token do accent-color do autor (--primary = --accent-fill)');
-  assert.ok(shim.includes('#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]:checked::after{'), 'a marca é redesenhada, não a do UA');
-  assert.ok(shim.includes('function aplicarEstiloCheckboxBackup()'), 'função do override definida');
-  assert.ok(shim.includes('aplicarEstiloCheckboxBackup();'), 'o boot aplica o override da checkbox do Backup');
+  assert.ok(shim.includes(CAIXA_BACKUP), 'caixa 13px com o layout medido, escopo no painel de backup');
+  assert.ok(shim.includes("const SEL_CHECKBOX_BACKUP = '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]';"), 'seletor escopado no painel de backup');
+  assert.ok(shim.includes("const MARCA_CHECKBOX_BACKUP = 'polygon(1.88px 7.27px"), 'marca poligonal de 6 vértices medida para 13px (não o L rotacionado antigo)');
+  assert.match(shim, /function regrasCheckboxMedida\(seletor, caixa, marca\)/, 'mesmo gerador de regras do Plano (sem duplicar lógica)');
+  assert.match(shim, /:checked\{background:var\(--accent-fill\);border-color:transparent;border-radius:2px\}/, 'marcada com o token do acento e sem costura de borda');
+  assert.match(shim, /marca\.poligono/, 'clip-path com o polígono medido, não a borda do UA');
+  assert.ok(shim.includes('function aplicarEstiloCheckboxBackup(plataforma)'), 'função do override definida com o gate de plataforma');
+  assert.ok(shim.includes('aplicarEstiloCheckboxBackup(plataformaAtual());'), 'o boot aplica o override da checkbox do Backup só via gate WebKit');
   assert.ok(!/(^|\n)input\[type=checkbox\]\{[^}]*appearance:none/.test(shim), 'sem regra genérica de checkbox: os escopos são Plano e Backup');
 });
 
@@ -45,7 +48,8 @@ test('campo de pasta do Backup: teto de 180px repõe a largura da fiel no layout
 
 test('casca.html regenerado carrega os dois overrides de Backup', () => {
   assert.ok(casca.includes('shim-checkbox-backup'), 'o bloco embutido da casca.html tem a checkbox do Backup');
-  assert.ok(casca.includes(REGRA_CAIXA), 'a regra da caixa está no bloco gerado');
+  assert.ok(casca.includes('SEL_CHECKBOX_BACKUP'), 'o seletor escopado da checkbox está no bloco gerado');
+  assert.ok(casca.includes("MARCA_CHECKBOX_BACKUP = 'polygon(1.88px 7.27px"), 'a marca poligonal medida está no bloco gerado');
   assert.ok(casca.includes('shim-campo-pasta-backup'), 'o bloco embutido da casca.html tem o campo de pasta');
   assert.ok(casca.includes(REGRA_CAMPO), 'a regra do campo está no bloco gerado');
 });

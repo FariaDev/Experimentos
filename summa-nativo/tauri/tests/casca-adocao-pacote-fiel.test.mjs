@@ -140,7 +140,6 @@ async function subir({sufixo, dirCasca, pacote, configInicial, estadoInicial, an
     casca_copia_listar: () => [],
     casca_copia_status_ler: () => ({}),
     casca_copia_atividade: () => 0,
-    casca_git_estado: () => ({available: false}),
   };
   const fake = criarFakeInvokeAdocaoNode({dirCasca, extras});
   const {desk} = await subirShimAdocaoNode({sufixo, invoke: fake.invoke});

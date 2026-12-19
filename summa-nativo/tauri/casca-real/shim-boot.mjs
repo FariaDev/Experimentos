@@ -1,4 +1,5 @@
 // @ts-check
+const Date = globalThis.Date;
 /* Shim de boot (B.1) + leitor real (B.2) + tutor fake (B.3) + Conferir (B.5): cobre o boot
    da casca, o subconjunto desk.* do leitor de PDF (readPDF, openPDF,
    pdfPageLabelsGet/Save, courseLibrary) e, só com SUMMA_NATIVO_TUTOR_FAKE=1,
@@ -18,7 +19,7 @@ import {naFilaDaConversa} from './fila-conversa.mjs';
 import {admitirSessaoDaResposta, mensagemFalhaMcp, registrarMcpMesaNaPasta, sessaoDescartavelDaTinta} from './tutor-mcp-shim.mjs';
 import {caminhoDoDescritorConversa, criarLojaDeSessoes, ehCaminhoDeConversaNativa, nomeDoCaminhoConversa, rotuloDaSessao, sessaoPublica, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
 import {uuidDeterministicoDe} from './loja-tutor.mjs';
-import {aplicarCorrecoesPreMonoWebKit} from './pre-mono-shim.mjs';
+import {aplicarCorrecoesPreMonoWebKit, plataformaUsaCorrecoesWebKit} from './pre-mono-shim.mjs';
 import {adotarPacote, hostAdocaoTauri} from './adocao-pacote.mjs';
 import {aplicarCorrecoesModelosRolagem, medirTextoLinhasModelos} from './modelos-rolagem-shim.mjs';
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, lerHistoricoVisivelTutor, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, tituloSessaoServidorTutor, usoDeContexto} from './tutor-fake.mjs';
@@ -52,7 +53,7 @@ import {criarMetodosLivros} from './livros-shim.mjs';
 import {criarMetodosEstudo} from './estudo-shim.mjs';
 import {criarCicloEstudo} from './estudo-ciclo.mjs';
 import {criarMetodosCartaoAtividades, criarRascunhosPreviaAtividade, montarDocumentoAtividade, normalizarSpecAtividade, sha256HexTexto, traduzirErroAtividade} from './cartao-atividades-shim.mjs';
-import {criarMetodosPeca, erroMensagemPeca, erroPecaIdAusente, idAtividadeSeguro, validarEntradasVerPeca} from './peca-shim.mjs';
+import {alturaCapturaPeca, criarMetodosPeca, erroMensagemPeca, erroPecaIdAusente, idAtividadeSeguro, larguraVerPeca, temaVerPeca, validarEntradasVerPeca} from './peca-shim.mjs';
 import {criarLeitorPaginasPdf, renderizarPaginaPdf, textoDaPaginaPdf} from './pdfpagina-shim.mjs';
 import {lerPaginaCaderno, descomprimirGzipCaderno} from './caderno-shim.mjs';
 import {criarMedidorDePrevia} from './previsao-shim.mjs';
@@ -85,10 +86,14 @@ import {criarAbridorQuadro} from './quadro-abrir-shim.mjs';
    do Rust (midia-shim.mjs); o follow-up R8-popular liga o markerize da
    abertura (`criarMarkerizadorHistorico`) ao payload do connect/openSession. */
 import {criarMarkerizadorHistorico, criarMetodosMidia} from './midia-shim.mjs';
-/* R3 (revisão geral B.11): backup/share do estudo — os 16 métodos
+/* R3 (revisão geral B.11): backup/share do estudo — os 15 métodos
    desk.* em backup-shim.mjs + backup-metodos-shim.mjs sobre os comandos
-   Rust confinados de cópia, git e pacote. */
+   Rust confinados de cópia e pacote. */
 import {criarBackupShim} from './backup-shim.mjs';
+/* Corte 18/12 (Lucas): "Versionar no Git" do Backup saiu do porte — o
+   painel vendorizado segue emitindo os controles de Git e este corte os
+   esconde/remove do DOM sem tocar `casca-real/src` nem `.mesa-git`. */
+import {instalarCorteGitBackup} from './corte-git-backup.mjs';
 /* B.11 Ambitus (D27/D28): a ponte do Ambitus no shim — broker do long-poll,
    rotas da tinta e da página, interruptor conferido e o ramo do Conferir;
    o achatamento #105 mora em ambitus-png.mjs. O transporte HTTP (127.0.0.1
@@ -225,7 +230,10 @@ let configCasca = null;
    env, `null` e o relógio real manda — em produção a costura é inerte. As
    sondas seguem no relógio real (os waits delas dependem dele). */
 /** @type {number | null} */
-let relogioProvaMs = null;
+let relogioProvaMs = (() => {
+  const valor = /** @type {any} */ (globalThis).__SUMMA_NATIVO_RELOGIO_PROVA_MS__;
+  return typeof valor === 'number' && Number.isSafeInteger(valor) && valor > 0 ? valor : null;
+})();
 
 /** Plataforma real do SO no formato Node/Electron (`darwin`, `win32`, `linux`). */
 function plataformaAtual() {
@@ -781,7 +789,7 @@ function caminhoConversaAtualTutor() {
  *  fiel ("DD/MM, HH:MM"), que o renderer mostra como "Sessão de <data, hora>"
  *  — o título de servidor `opencode.session.title` ("Summa") não é o rótulo
  *  do cabeçalho, e o marcador "(fake B.3)" do desenvolvimento não aparece. */
-const inicioDaSessaoTutor = Date.now();
+const inicioDaSessaoTutor = relogioProvaMs ?? Date.now();
 let sessaoAtualVar = {
   id: SESSAO_TUTOR, nativeSessionId: SESSAO_TUTOR, path: DESCRITOR_TUTOR,
   label: rotuloDataHoraTutor(new Date(inicioDaSessaoTutor)),
@@ -990,6 +998,7 @@ const recuperacaoModeloTutor = criarRecuperacaoModelo({
 const tradutorTutor = criarTradutorTutor({
   emitir: emitirParaOuvintes,
   conversationId: () => String(sessaoAtualVar.path || DESCRITOR_TUTOR),
+  agora: () => relogioProvaMs ?? Date.now(),
   aoIgnorar: (tipo) => {
     if (tiposSseIgnorados.has(tipo)) return;
     tiposSseIgnorados.add(tipo);
@@ -1903,19 +1912,32 @@ async function reaplicarGlobalConferir() {
     registrarChamada('conferirGlobalReaplicar', `falha ao reaplicar o atalho salvo: ${erro}`));
 }
 
-/** Override de métrica do placeholder do arXiv (fatia Livros,
- *  13/12): medido nas fotos B.7, a string ocupa ~197px CSS no
- *  WebKit contra ~192,5px no Chromium (mesma IBM Plex Sans 12px) e
- *  o padding-left de UA é ~3px maior — o último dígito cortava
- *  nos dois temas. Só no shim; o CSS da fiel fica intocado. */
+/** Override de geometria do campo arXiv (fatia Livros, 13/12; causa
+ *  medida em 18/12 pela fatia livros-placeholder-arxiv): o CSS fiel não
+ *  tem padding/fonte para `.livros-arxiv input` (`livros-estante.css:
+ *  53-57`; `style.css:242` só `font:inherit`), então valem os UA dos
+ *  motores. Medido nas fotos B.7 e no despejo estrutural 1100×700:
+ *  mesma caixa de 198px CSS e mesmo border de 2px nos dois lados, mas
+ *  o padding horizontal do UA do WebKit é 6px por lado contra 2px do
+ *  Chromium — o conteúdo cai de 190px para 182px e a string "Link ou
+ *  número, como 1706.03762" (avanço moldado 189,75px em IBM Plex Sans
+ *  12px; tinta 187,83px) tem o '2' final cortado na borda de conteúdo
+ *  (190px a partir da esquerda externa). Não é avanço de glifo: o
+ *  WebKit molda com o mesmo avanço (com `letter-spacing:-0.25px` a
+ *  tinta mede 180,5px; prevista 180,33px). O override devolve o
+ *  padding horizontal do Chromium fiel (2px por lado), sem mexer em
+ *  texto, caixa, fonte nem letter-spacing — o `-0.25px` anterior
+ *  comprimia a tinta 7,5px e deslocava o texto 2px à direita (também
+ *  nos WebViews Chromium, onde não há compensação a fazer). Só no
+ *  shim; o CSS da fiel fica intocado. */
 function aplicarEstiloPlaceholderArxiv() {
   if (typeof document === 'undefined' || !document.head) return;
   if (document.getElementById('shim-livros-arxiv')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-livros-arxiv';
-  estilo.textContent = '.livros-arxiv input{padding-left:4px;letter-spacing:-0.25px}';
+  estilo.textContent = '.livros-arxiv input{padding-left:2px;padding-right:2px}';
   document.head.appendChild(estilo);
-  registrarReal('livrosPlaceholderArxiv', 'override padding/letter-spacing do campo arXiv aplicado');
+  registrarReal('livrosPlaceholderArxiv', 'override de padding do campo arXiv aplicado (2px por lado, UA do Chromium fiel)');
 }
 
 /** Cor padrão do placeholder dos campos (varredura estrutural,
@@ -2002,37 +2024,60 @@ function aplicarEstiloSpinnerPagina() {
   registrarReal('spinnerPagina', 'spinner do campo p. suprimido no WebKit (override aplicado)');
 }
 
-/** Checkbox das linhas do Plano (revisão de campo, 14/12; medido
- *  15/12 e refeito por pixels no par travado de 16/12): a caixa de
- *  14px sai quadrada na fiel e squircle no WebKit (`appearance:auto`).
- *  Medidas da fiel nos dois temas (2× device): desmarcada com borda
- *  de 1px #767676/#858585, interior branco/#3B3B3B e contorno externo
- *  de raio 2,5px CSS (5 dev; a borda de 1px centrada no arco deixa
- *  raio interno 1,5px); marcada com preenchimento `--accent-fill`
- *  (#303030/#E6E6E6) de raio 2px CSS (≈4 dev) e marca também
- *  branca/#3B3B3B (não #262626: medido rgb(59,59,59) nos dois usos
- *  escuros). A marca da fiel é um check de bbox 10×9,5px CSS
- *  (polígono de 6 vértices medido, braço direito perpendicular
- *  ≈2,25px, ângulos ≈45°/51,5°) — o L de bordas 2px rotacionado 45°
- *  antigo ficava 3px deslocado e com outra espessura. O `appearance`
- *  computado diverge da fiel (`none` × `auto`) por construção; o
- *  `border-radius` computado (2,5/2px) também difere do `0px` nativo,
- *  que é a pintura interna do UA. */
-function aplicarEstiloCheckboxPlano() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('shim-checkbox-plano')) return;
+/** Checkboxes do Plano (14px) e do Backup (13px), medidas no par
+ *  travado fiel 1.5.3 × porte nos dois temas (plano-checkbox 16/12;
+ *  plano-lacunas 16/12): nos dois tamanhos o contorno desmarcado tem
+ *  raio 5,0 dev (2,5px CSS; a borda de 1px centrada no arco deixa raio
+ *  interno 1,5px), borda light-dark(118,133), interior branco/#3B3B3B
+ *  (não o `--raised` #393939) e o preenchimento marcado raio 3,9 dev
+ *  (2,0px CSS) com `--accent-fill`. A marca é o check de 6 vértices
+ *  medido em 14px no Plano (bbox local [4,4,24,23] dev, centróide
+ *  (14,16;14,09), área 117,8 dev²) e o mesmo check escalado para 13px
+ *  no Backup (bbox [3,4,23,21] dev, centróide (13,20;13,01), área
+ *  100,3 dev²), branco/#3B3B3B (não #262626). Estados medidos: o
+ *  :focus-visible usa o anel global --ring de 2px com offset 1px, mas o
+ *  WebKit arredonda o outline pelo border-radius (a fiel pinta quadrado);
+ *  o anel é desenhado em `::before` quadrado de lado+6px com borda 2px e
+ *  `outline:none`; :hover desmarcado muda a borda para 79 claro / 172
+ *  escuro e :checked:hover o preenchimento para 20 / 255; :disabled
+ *  desmarcado fica borda 191 a 70% (≈209 no branco, 205 no fundo 244) /
+ *  98 e interior 245 a 70% (≈248/245) / #3B3B3B, e :disabled:checked
+ *  preenche 209/117 com a marca 237/#3B3B3B. O `appearance` computado
+ *  diverge da fiel (`none` × `auto`) por construção (pintura externa ×
+ *  interna do UA). O gate `plataformaUsaCorrecoesWebKit` deixa o win32
+ *  (WebView2/Chromium, o motor da fiel) sem nenhum override. */
+const SEL_CHECKBOX_PLANO = '.study-plan-row>input[type=checkbox]';
+const SEL_CHECKBOX_BACKUP = '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]';
+const CAIXA_CHECKBOX_BACKUP = 'width:13px;height:13px;min-width:0;min-height:0;padding:0;box-sizing:border-box;flex:none;margin:0;';
+const MARCA_CHECKBOX_PLANO = 'polygon(2.03px 7.83px,5.69px 11.5px,12px 3.55px,10.24px 2.15px,5.5px 8.11px,3.63px 6.23px)';
+const MARCA_CHECKBOX_BACKUP = 'polygon(1.88px 7.27px,5.28px 10.68px,11.14px 3.3px,9.5px 2px,5.11px 7.53px,3.37px 5.79px)';
+
+/** Regras CSS de uma checkbox medida da fiel (mesma lógica para Plano e
+ *  Backup; muda só o escopo, o layout da caixa e o polígono da marca). */
+function regrasCheckboxMedida(seletor, caixa, marca) {
+  return `${seletor}{-webkit-appearance:none;appearance:none;position:relative;${caixa}border:1px solid light-dark(rgb(118,118,118),rgb(133,133,133));border-radius:2.5px;background:light-dark(rgb(255,255,255),rgb(59,59,59))}`
+    + `${seletor}:checked{background:var(--accent-fill);border-color:transparent;border-radius:2px}`
+    + `${seletor}:checked::after{content:"";position:absolute;left:-1px;top:-1px;width:${marca.lado}px;height:${marca.lado}px;background:light-dark(rgb(255,255,255),rgb(59,59,59));-webkit-clip-path:${marca.poligono};clip-path:${marca.poligono}}`
+    + `${seletor}:focus-visible{outline:none}`
+    + `${seletor}:focus-visible::before{content:"";position:absolute;left:-4px;top:-4px;width:${marca.lado + 6}px;height:${marca.lado + 6}px;border:2px solid var(--ring);border-radius:0;box-sizing:border-box;pointer-events:none}`
+    + `${seletor}:hover:not(:checked):not(:disabled){border-color:light-dark(rgb(79,79,79),rgb(172,172,172))}`
+    + `${seletor}:checked:hover:not(:disabled){background:light-dark(rgb(20,20,20),rgb(255,255,255))}`
+    + `${seletor}:disabled:not(:checked){border-color:light-dark(rgba(191,191,191,0.7),rgb(98,98,98));background:light-dark(rgba(245,245,245,0.7),rgb(59,59,59))}`
+    + `${seletor}:disabled:checked{background:light-dark(rgb(209,209,209),rgb(117,117,117));border-color:transparent}`
+    + `${seletor}:disabled:checked::after{background:light-dark(rgb(237,237,237),rgb(59,59,59))}`;
+}
+
+/** Checkbox das linhas do Plano (14px), só no WebKit; idempotente. */
+function aplicarEstiloCheckboxPlano(plataforma) {
+  if (!plataformaUsaCorrecoesWebKit(plataforma)) return false;
+  if (typeof document === 'undefined' || !document.head) return false;
+  if (document.getElementById('shim-checkbox-plano')) return true;
   const estilo = document.createElement('style');
   estilo.id = 'shim-checkbox-plano';
-  /* Polígono da marca em px CSS relativo ao canto externo da caixa
-     (vértices medidos na fiel: ponta esquerda, base, ponta direita,
-     lado interno da ponta, entalhe e lado interno esquerdo). */
-  const marca = 'polygon(2.03px 7.83px,5.69px 11.5px,12px 3.55px,10.24px 2.15px,5.5px 8.11px,3.63px 6.23px)';
-  estilo.textContent = '.study-plan-row>input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;border:1px solid light-dark(rgb(118,118,118),rgb(133,133,133));border-radius:2.5px;background:light-dark(rgb(255,255,255),rgb(59,59,59))}'
-    + '.study-plan-row>input[type=checkbox]:checked{background:var(--accent-fill);border-color:transparent;border-radius:2px}'
-    + '.study-plan-row>input[type=checkbox]:checked::after{content:"";position:absolute;left:-1px;top:-1px;width:14px;height:14px;background:light-dark(rgb(255,255,255),rgb(59,59,59));-webkit-clip-path:' + marca + ';clip-path:' + marca + '}'
-    + '.study-plan-row>input[type=checkbox]:focus-visible{outline:2px solid var(--accent-fill);outline-offset:1px}';
+  estilo.textContent = regrasCheckboxMedida(SEL_CHECKBOX_PLANO, '', {lado: 14, poligono: MARCA_CHECKBOX_PLANO});
   document.head.appendChild(estilo);
   registrarReal('checkboxPlano', 'override da checkbox do Plano aplicado (caixa 14px, raio 2.5/2px, marca de 6 vertices medida)');
+  return true;
 }
 
 /** Seção Provas do Plano inteiro (plano-inteiro, 15/12): sem
@@ -2116,36 +2161,24 @@ function aplicarEstiloAlcaTextarea() {
   registrarReal('alcaTextarea', 'override da alça de redimensionar aplicado (dois traços recuados do canto)');
 }
 
-/** Checkbox das linhas do Backup (`.mesa-bkp-check`: "Incluir sessões"
- *  do Compartilhar e as opções da prévia da restauração; medido
- *  15/12 nas fotos da prévia do r3par dos dois lados, nos dois
- *  temas): sem regra de appearance no autor (só
- *  `.mesa-bkp-check input{accent-color:var(--primary)}`), o Chromium
- *  pinta caixa quadrada de 13px — recuo de 1px na 1ª linha do arco
- *  (≈ raio 2px), borda rgb(118,118,118) claro / rgb(133,133,133)
- *  escuro, interior branco/#3B3B3B — e o WebKit pinta squircle
- *  (recuo de 2,5px na 1ª linha, borda rgb(62,62,62) no claro).
- *  Mesma causa e mesmos valores medidos da checkbox do Plano;
- *  `--primary` é `var(--accent-fill)` (o token do `accent-color`
- *  do autor), então a marcada reutiliza o preenchimento e a marca
- *  daquela correção, escalados da caixa de 14px para 13px.
- *  O `appearance` computado diverge da fiel (`none` × `auto`) —
- *  é o custo de desligar a pintura nativa do WebKit. */
-function aplicarEstiloCheckboxBackup() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('shim-checkbox-backup')) return;
+/** Checkbox das linhas do Backup (13px, `.mesa-bkp-check`: "Incluir
+ *  sessões" do Compartilhar e opções da prévia), mesma lógica e
+ *  medidas da checkbox do Plano (13px escalado, sem duplicar regras);
+ *  só no WebKit, idempotente. */
+function aplicarEstiloCheckboxBackup(plataforma) {
+  if (!plataformaUsaCorrecoesWebKit(plataforma)) return false;
+  if (typeof document === 'undefined' || !document.head) return false;
+  if (document.getElementById('shim-checkbox-backup')) return true;
   const estilo = document.createElement('style');
   estilo.id = 'shim-checkbox-backup';
-  estilo.textContent = '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;width:13px;height:13px;min-width:0;min-height:0;padding:0;box-sizing:border-box;flex:none;margin:0;border:1px solid light-dark(rgb(118,118,118),rgb(133,133,133));border-radius:2px;background:var(--raised)}'
-    + '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]:checked{background:var(--accent-fill);border-color:var(--accent-fill)}'
-    + '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]:checked::after{content:"";position:absolute;left:4px;top:1px;width:3px;height:7px;border-right:2px solid light-dark(rgb(255,255,255),rgb(38,38,38));border-bottom:2px solid light-dark(rgb(255,255,255),rgb(38,38,38));transform:rotate(45deg)}'
-    + '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]:focus-visible{outline:2px solid var(--accent-fill);outline-offset:1px}';
+  estilo.textContent = regrasCheckboxMedida(SEL_CHECKBOX_BACKUP, CAIXA_CHECKBOX_BACKUP, {lado: 13, poligono: MARCA_CHECKBOX_BACKUP});
   document.head.appendChild(estilo);
-  registrarReal('checkboxBackup', 'override da checkbox do Backup aplicado (caixa 13px, raio 2px)');
+  registrarReal('checkboxBackup', 'override da checkbox do Backup aplicado (caixa 13px, raio 2.5/2px, marca de 6 vertices medida)');
+  return true;
 }
 
-/** Campo de pasta do Backup (`.mesa-bkp-row` de texto: destino,
- *  destino do Git e do Compartilhar; medido 15/12 nos despejos
+/** Campo de pasta do Backup (`.mesa-bkp-row` de texto: destino e do
+ *  Compartilhar; medido 15/12 nos despejos
  *  travados dos dois temas): a fiel fecha em 180px — o
  *  `min-width:180px` do autor — e o porte em 192px, alargando a
  *  seção em 12px (o botão seguinte desloca junto). O tamanho
@@ -4106,8 +4139,10 @@ async function executarPedidoMesa(pedido) {
        valida o pedido; por id lê a peça publicada na loja da conversa
        (`store.list`/`store.read`) e peça ausente/incompleta é `MISSING` com
        `invalidValue`; entradas desconhecidas recusam com `BAD_INPUT` contra as
-       declaradas pela peça antes de rodar o roteiro. Sem captura: o executor
-       não tem janela oculta para a folha (limite no RESULTADO). */
+       declaradas pela peça antes de rodar o roteiro. A inspeção roda com
+       `capture:true` (`inspectPiece`, `desk/activity-preview.cjs:174-223`) e
+       devolve `screenshot` (PNG base64 + width/height) além de
+       passos/avisos/quadros/entradas/bloqueante. */
     const peca = obterPeca12();
     const montado = peca.montarPayloadVerPeca(plano);
     let definicao = montado.spec?.peca;
@@ -4121,7 +4156,9 @@ async function executarPedidoMesa(pedido) {
       if (!definicao) throw erroPecaIdAusente(montado.pecaId);
     }
     validarEntradasVerPeca({peca: definicao}, montado.entradas);
-    const inspecao = await inspecionarPecaExecutor12(definicao, montado.entradas);
+    const inspecao = await inspecionarPecaExecutor12(definicao, montado.entradas, {
+      capture: true, theme: montado.theme, width: montado.width,
+    });
     return {viewed: true, ...inspecao, ...(montado.pecaId ? {pecaId: montado.pecaId} : {})};
   }
   if (pedido.kind === 'figure-inspect') {
@@ -4619,72 +4656,127 @@ async function xournalPathExecutor12() {
 }
 
 /**
- * Inspeção de peça no executor (fatia 12): o CSP da casca bloqueia o
- * `new Function` local (e o script inline de um `srcdoc`), então — como
- * a janela oculta sandboxada da fiel — a gravação dupla roda num
- * documento de análise servido pelo protocolo `mesa-activity://`
- * (lib inline, roteiro como código literal) e volta por postMessage.
- * O documento temporário é gravado pelo comando do card
+ * Inspeção de peça no executor (fatia 12; captura da folha como a 1.5.3):
+ * o CSP da casca bloqueia o `new Function` local (e o script inline de um
+ * `srcdoc`), então — como a janela oculta sandboxada da fiel — a gravação
+ * dupla roda num documento de análise servido pelo protocolo
+ * `mesa-activity://` (lib inline, roteiro como código literal) e volta por
+ * postMessage. O documento temporário é gravado pelo comando do card
  * (`casca_atividade_doc_gravar`) fora da loja de atividades: não
  * aparece em nenhuma lista. Fora da janela (teste Node) o caminho
  * síncrono puro responde. O CSS de tema é opcional aqui: o documento
  * é invisível e `__summaB7` pode ainda não ter sido publicado pelo
  * ESM do renderer na corrida de boot da sonda.
+ *
+ * Com `capture` (padrão no `inspectPiece` fiel,
+ * `desk/activity-preview.cjs:177,201-209`), a folha é pintada
+ * (`inspecionar.pintarFolha`, `inspecionar.mjs:79-133`) no documento da
+ * análise com `folha: true`, o conteúdo é medido na largura limpa
+ * (`cleanWidth`, `:55-59,180`) e impresso pela impressora oculta do porte
+ * (`casca_mesa_imprimir`), devolvendo `screenshot: {mimeType:'image/png',
+ * data, width, height}` na altura capturada
+ * (`Math.min(MAX_CAPTURE, Math.max(120, contentHeight || 360))`, `:201`).
+ * `checkPiece` passa `capture:false` (`:229-236`) e não captura.
  * @param {any} definicao peça normalizada @param {Record<string, string>} entradas
- * @returns {Promise<any>} passos/avisos/quadros/entradas/bloqueante
+ * @param {{capture?: boolean, theme?: any, width?: any}} [opcoes]
+ * @returns {Promise<any>} passos/avisos/quadros/entradas/bloqueante/screenshot
  */
-async function inspecionarPecaExecutor12(definicao, entradas) {
+async function inspecionarPecaExecutor12(definicao, entradas, opcoes = {}) {
   const peca = obterPeca12();
+  const capturar = opcoes.capture !== false;
+  const tema = temaVerPeca(opcoes.theme);
+  const largura = larguraVerPeca(opcoes.width, 800);
+  const entradasLimpa = entradas && typeof entradas === 'object' ? entradas : {};
+  const comDocumento = typeof document !== 'undefined';
+  /** @type {any} */
+  let inspecao = null;
   try {
-    return peca.inspecionarRoteiro(definicao, entradas);
+    inspecao = peca.inspecionarRoteiro(definicao, entradasLimpa, {
+      folha: capturar && comDocumento,
+      documento: comDocumento ? document : null,
+    });
   } catch (erroInspecao) {
     const mensagem = erroInspecao instanceof Error ? erroInspecao.message : String(erroInspecao);
     if (!/unsafe-eval|Content Security|Refused to evaluate/.test(mensagem)) throw erroInspecao;
   }
-  const codigoAnalise = peca.montarCodigoAnalisePeca(definicao, entradas);
-  const idAnalise = `act-analise12-${Date.now().toString(36)}${Math.floor(Math.random() * 46656).toString(36)}`;
-  /* Sem `normalizarSpecAtividade`: o teto de `js` da spec do modelo
-     (32 KiB) barraria a lib do kit, que é interna e confiável. */
-  const documento = montarDocumentoAtividade(
-    {title: 'análise de peça', html: '', css: '', js: codigoAnalise},
-    {id: idAnalise, version: 1, hash: 'analise'},
-    nucleosB7().ajudantes.documentThemeCss?.('system', 'graphite') || '',
-  );
-  await invoke('casca_atividade_doc_gravar', {id: idAnalise, versao: 1, html: documento});
-  const quadro = document.createElement('iframe');
-  quadro.style.cssText = 'position:fixed;left:-10000px;top:0;width:760px;height:900px;visibility:hidden;border:0';
-  quadro.title = 'Análise de peça';
-  const resultado = await new Promise((resolve, reject) => {
-    const prazo = setTimeout(() => {
-      window.removeEventListener('message', aoReceber);
-      reject(new Error('A análise da peça não voltou em 10000 ms.'));
-    }, 10000);
-    /** @param {MessageEvent} evento */
-    const aoReceber = (evento) => {
-      if (evento.source !== quadro.contentWindow) return;
-      const dados = evento.data;
-      if (!dados || dados.v !== 1 || dados.type !== 'peca-run-result') return;
-      clearTimeout(prazo);
-      window.removeEventListener('message', aoReceber);
-      resolve(dados.payload);
+  if (!inspecao) {
+    const codigoAnalise = peca.montarCodigoAnalisePeca(definicao, entradasLimpa, {folha: capturar});
+    const idAnalise = `act-analise12-${Date.now().toString(36)}${Math.floor(Math.random() * 46656).toString(36)}`;
+    /* Sem `normalizarSpecAtividade`: o teto de `js` da spec do modelo
+       (32 KiB) barraria a lib do kit, que é interna e confiável. */
+    const documento = montarDocumentoAtividade(
+      {title: 'análise de peça', html: '', css: capturar ? peca.cssRoteiro() : '', js: codigoAnalise},
+      {id: idAnalise, version: 1, hash: 'analise', theme: tema},
+      nucleosB7().ajudantes.documentThemeCss?.(tema, 'graphite') || '',
+    );
+    await invoke('casca_atividade_doc_gravar', {id: idAnalise, versao: 1, html: documento});
+    const quadro = document.createElement('iframe');
+    quadro.style.cssText = `position:fixed;left:-10000px;top:0;width:${capturar ? largura : 760}px;height:900px;visibility:hidden;border:0`;
+    quadro.title = 'Análise de peça';
+    const resultado = await new Promise((resolve, reject) => {
+      const prazo = setTimeout(() => {
+        window.removeEventListener('message', aoReceber);
+        reject(new Error('A análise da peça não voltou em 10000 ms.'));
+      }, 10000);
+      /** @param {MessageEvent} evento */
+      const aoReceber = (evento) => {
+        if (evento.source !== quadro.contentWindow) return;
+        const dados = evento.data;
+        if (!dados || dados.v !== 1 || dados.type !== 'peca-run-result') return;
+        clearTimeout(prazo);
+        window.removeEventListener('message', aoReceber);
+        resolve(dados.payload);
+      };
+      window.addEventListener('message', aoReceber);
+      quadro.src = `mesa-activity://${idAnalise}--v1/index.html`;
+      (document.body || document.documentElement).appendChild(quadro);
+    }).finally(() => quadro.remove());
+    if (resultado?.erro) {
+      throw erroMensagemPeca(idiomaPeca12(), 'pieceRecording', {received: resultado.erro});
+    }
+    const avisos = resultado?.avisos || [];
+    inspecao = {
+      passos: resultado?.passos, avisos, quadros: resultado?.quadros, entradas: resultado?.entradas || {},
+      bloqueante: avisos.some((aviso) => aviso?.bloqueante === true),
+      ...(typeof resultado?.folhaHtml === 'string' ? {folhaHtml: resultado.folhaHtml} : {}),
     };
-    window.addEventListener('message', aoReceber);
-    quadro.src = `mesa-activity://${idAnalise}--v1/index.html`;
-    (document.body || document.documentElement).appendChild(quadro);
-  }).finally(() => quadro.remove());
-  if (resultado?.erro) {
-    throw erroMensagemPeca(idiomaPeca12(), 'pieceRecording', {received: resultado.erro});
   }
-  const avisos = resultado?.avisos || [];
-  return {
-    passos: resultado?.passos, avisos, quadros: resultado?.quadros, entradas: resultado?.entradas || {},
-    bloqueante: avisos.some((aviso) => aviso?.bloqueante === true),
+  /** @type {any} */
+  const saida = {
+    passos: inspecao.passos,
+    avisos: inspecao.avisos,
+    quadros: inspecao.quadros,
+    entradas: inspecao.entradas,
+    bloqueante: inspecao.bloqueante,
   };
+  if (capturar) {
+    const folhaHtml = typeof inspecao.folhaHtml === 'string' ? inspecao.folhaHtml : '';
+    const documentoFolha = montarDocumentoAtividade(
+      {title: definicao?.titulo || 'folha de peça', html: folhaHtml, css: peca.cssRoteiro(), js: ''},
+      {id: 'previa-folha', version: 1, hash: 'folha', theme: tema},
+      nucleosB7().ajudantes.documentThemeCss?.(tema, 'graphite') || '',
+      {estatico: true, idioma: idiomaPeca12()},
+    );
+    const impressora = obterImpressora();
+    if (typeof impressora.medirFolha !== 'function') {
+      throw new Error('impressão: medição da folha indisponível (falta medirFolha na impressora).');
+    }
+    const contentHeight = await impressora.medirFolha(documentoFolha, largura);
+    const capturada = alturaCapturaPeca(contentHeight);
+    const impresso = await impressora.imprimir(documentoFolha, {largura, altura: capturada, tema});
+    saida.screenshot = {
+      mimeType: 'image/png',
+      data: impresso.data,
+      width: Number(impresso.width) || largura,
+      height: Number(impresso.height) || capturada,
+    };
+  }
+  return saida;
 }
 
-/** `checkPiece` no executor: inspeciona com as entradas da revisão e recusa com os bloqueantes juntos. @param {any} definicao @param {Record<string, string>} [entradas] */
+/** `checkPiece` no executor: inspeciona com as entradas da revisão e recusa com os bloqueantes juntos; `capture:false` (`activity-preview.cjs:233-234`) não traz screenshot. @param {any} definicao @param {Record<string, string>} [entradas] */
 async function verificarPecaExecutor12(definicao, entradas = {}) {
-  const resultado = await inspecionarPecaExecutor12(definicao, entradas);
+  const resultado = await inspecionarPecaExecutor12(definicao, entradas, {capture: false});
   if (resultado.bloqueante) {
     const motivos = resultado.avisos.filter((aviso) => aviso.bloqueante).map((aviso) => aviso.texto).join('; ');
     throw erroMensagemPeca(idiomaPeca12(), 'pieceBlocked', {reasons: motivos});
@@ -5302,11 +5394,12 @@ const deskReal = {
       aplicarEstiloPlaceholderComposer();
       aplicarEstiloSpinnerPagina();
       aplicarEstiloBackupGeometria();
-      aplicarEstiloCheckboxPlano();
+      aplicarEstiloCheckboxPlano(plataformaAtual());
       aplicarEstiloPlanoLineHeight();
       aplicarEstiloAlcaTextarea();
-      aplicarEstiloCheckboxBackup();
+      aplicarEstiloCheckboxBackup(plataformaAtual());
       aplicarEstiloCampoPastaBackup();
+      instalarCorteGitBackup(typeof document === 'undefined' ? null : document);
       aplicarEstiloMateriasLineHeight();
       aplicarEstiloProximosLineHeight();
       aplicarEstiloLeitorLineHeight();
@@ -6975,7 +7068,7 @@ function backupPreguicoso() {
 for (const nomeBackup of [
   'backupStatus', 'backupList', 'backupPickFolder', 'backupConfig',
   'backupRun', 'backupVerify', 'backupRestorePreview', 'backupRestoreApply',
-  'backupRestoreCancel', 'backupActiveCourse', 'backupGitPush',
+  'backupRestoreCancel', 'backupActiveCourse',
   'sharePickFile', 'shareExportCourse', 'shareImportPreview',
   'shareImportCourse', 'backupOpenFolder',
 ]) {
@@ -8747,6 +8840,59 @@ async function sondarProvaLateral(modo) {
       registrarReal('sondaF12', 'documento da peça em tela cheia');
     } catch (erroPeca) {
       registrarReal('sondaF12', `erro: ${erroPeca instanceof Error ? erroPeca.message : String(erroPeca)}`);
+    }
+    return;
+  }
+  if (modo === 'pecainspect') {
+    registrarReal('sondaPI', 'inicio da sonda do piece-inspect');
+    /* Captura da folha no `piece-inspect` (`desk/activity-preview.cjs:174-223`,
+       `desk/activity-host.cjs:198-214`): roda o mesmo pedido do executor
+       (`piece-inspect`, o roteiro do `viewPiece` da ponte) com uma peça
+       sintética e mostra o PNG devolvido em `screenshot` na janela, em
+       tamanho natural — a orquestradora fotografa a janela e compara com
+       o `inspectPiece` da 1.5.3 no mesmo tema. Sem dados reais. */
+    try {
+      await esperarSonda(() => typeof globalThis.__summaB7?.ajudantes?.documentThemeCss === 'function', 30000);
+      const planoPeca = {
+        kit: 'roteiro', titulo: 'Busca linear', arquivo: 'busca.js', linguagem: 'JavaScript',
+        codigo: ['function busca(v, alvo) {', '  for (var i = 0; i < v.length; i++) {', '    if (v[i] === alvo) return i;', '  }', '  return -1;', '}'],
+        entradas: {alvo: {valor: '5', rotulo: 'alvo'}},
+        roteiro: 'function (k, e) { var v = k.vetor("v", [3, 1, 4, 1, 5]); k.linha(1, "comeca no indice 0"); v.marcar(0, "atual"); k.linha(3, "achou o 5 no indice 4"); v.marcar(4, "achado"); }',
+        alternativeMarkdown: 'Busca linear passo a passo',
+      };
+      const temaAtual = document.documentElement?.dataset?.theme || estadoEmMemoria.theme || 'light';
+      const temaPedido = temaAtual === 'dark' || temaAtual === 'escuro' ? 'escuro' : 'claro';
+      const resposta = await executarPedidoMesa({
+        id: 'sonda-pecainspect', kind: 'piece-inspect', peca: planoPeca,
+        entradas: {alvo: '5'}, tema: temaPedido, largura: 800,
+      });
+      const shot = resposta?.screenshot;
+      if (resposta?.viewed !== true || !shot?.data) {
+        registrarReal('sondaPI', `sem captura: ${JSON.stringify(resposta).slice(0, 300)}`);
+        return;
+      }
+      let assinatura = '';
+      try {
+        const cru = atob(String(shot.data).slice(0, 12));
+        assinatura = Array.from(cru, (c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join(' ');
+      } catch { /* base64 inválido vira assinatura vazia */ }
+      const pngOk = assinatura.startsWith('89 50 4e 47 0d 0a 1a 0a');
+      registrarReal('sondaPI', `captura ok ${shot.width}x${shot.height} tema=${temaPedido} bytes=${String(shot.data).length} png=${pngOk ? 'ok' : `invalido(${assinatura})`} passos=${resposta.passos} quadros=${resposta.quadros?.length || 0}`);
+      const capa = document.createElement('div');
+      capa.id = 'sonda-peca-inspect';
+      capa.style.cssText = 'position:fixed;inset:0;z-index:2147483647;margin:0;padding:0;background:#808080;overflow:auto';
+      const imagem = document.createElement('img');
+      imagem.id = 'sonda-peca-inspect-png';
+      imagem.alt = 'folha da peça (piece-inspect)';
+      imagem.style.cssText = 'display:block;margin:0;width:auto;height:auto';
+      imagem.src = `data:image/png;base64,${shot.data}`;
+      capa.append(imagem);
+      (document.body || document.documentElement).append(capa);
+      try { await imagem.decode?.(); } catch { /* imagem ainda decodifica */ }
+      await new Promise((resolver) => setTimeout(resolver, 600));
+      registrarReal('sondaPI', 'folha na tela');
+    } catch (erroPecaInspect) {
+      registrarReal('sondaPI', `erro: ${erroPecaInspect instanceof Error ? erroPecaInspect.message : String(erroPecaInspect)}`);
     }
     return;
   }

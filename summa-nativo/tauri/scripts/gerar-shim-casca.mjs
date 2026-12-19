@@ -24,6 +24,7 @@ const destino = path.join(RAIZ, 'casca.html');
 
 /** Módulos irmãos embutidos antes do shim, na ordem das dependências. */
 const MODULOS_EMBUTIDOS = [
+  'corte-git-backup.mjs',
   'backup-textos.mjs',
   'backup-regras.mjs',
   'backup-metodos-shim.mjs',
@@ -229,7 +230,7 @@ const prefixos = [
 
 const corpo = lerNormalizado(fonte)
   .replace(/^\/\/ @ts-check\n/, '')
-  .replace(/^import \{[^}]*\} from '\.\/(backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|modelos-rolagem-shim|tutor-fake|tutor-falhas|ggb-cache|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|erro-detalhe|provedores-shim|livros-shim|abrir-promovida-estudo|busca-texto-caminhos|busca-rotulos-fontes|busca-extracao|busca-consulta|busca-resolucao|busca-fontes-shim|estudo-ciclo|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-promocao-store|livre-recuperacao|livre-materiais|xopp-shim|estado-shim|sidechat-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|material-previa-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim|line-height-normal-gerado|tutor-mcp-shim|loja-tutor|fila-conversa|loja-conversa|loja-sessoes|loja-lateral|turno-principal|adocao-pacote)\.mjs';\n/gm, '')
+  .replace(/^import \{[^}]*\} from '\.\/(corte-git-backup|backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|modelos-rolagem-shim|tutor-fake|tutor-falhas|ggb-cache|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|erro-detalhe|provedores-shim|livros-shim|abrir-promovida-estudo|busca-texto-caminhos|busca-rotulos-fontes|busca-extracao|busca-consulta|busca-resolucao|busca-fontes-shim|estudo-ciclo|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-promocao-store|livre-recuperacao|livre-materiais|xopp-shim|estado-shim|sidechat-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|material-previa-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim|line-height-normal-gerado|tutor-mcp-shim|loja-tutor|fila-conversa|loja-conversa|loja-sessoes|loja-lateral|turno-principal|adocao-pacote)\.mjs';\n/gm, '')
   .replace(/^import \{[^}]*\} from '\.\/src\/(opencode-providers-state|study\/study-plan|study\/quadro\/quadro-state|materials\/model)\.mjs';\n/gm, '')
   .replace(
     "import {invoke} from '@tauri-apps/api/core';",
@@ -243,8 +244,20 @@ if (/^import /m.test(junta)) {
   throw new Error('gerar-shim-casca: sobrou `import` no bloco embutido; esperado só os imports removidos acima.');
 }
 
+/* O relógio de prova congela o `Date` do renderer (`relogio-prova-renderer.mjs`);
+   o shim clássico e os módulos embutidos precisam continuar no relógio real
+   (waits/sondas dependem dele): a primeira linha do IIFE captura o Date real
+   num binding lexical que cobre o bloco inteiro. O shim também declara a linha
+   para o import ESM direto (testes); aqui ela é movida para o topo do IIFE. */
+const SOMBRA_DATA_REAL = 'const Date = globalThis.Date;';
+if (!corpo.includes(`${SOMBRA_DATA_REAL}\n`)) {
+  throw new Error(`gerar-shim-casca: sombra do Date real ausente em ${fonte}; esperado a linha ${SOMBRA_DATA_REAL};`);
+}
+const corpoSemSombra = corpo.replace(`${SOMBRA_DATA_REAL}\n`, '');
+const blocoEmbutido = [SOMBRA_DATA_REAL, ...prefixos, corpoSemSombra].join('\n');
+
 const cabeca = '<script>\n/* Shim da casca embutido (gerado de casca-real/shim-boot.mjs por scripts/gerar-shim-casca.mjs): clássico para garantir window.desk ANTES do módulo do renderer; Tauri via internals. */\n(() => {\n';
-const bloco = cabeca + junta.replace(/\n?$/, '\n') + '})();\n</script>';
+const bloco = cabeca + blocoEmbutido.replace(/\n?$/, '\n') + '})();\n</script>';
 const hashNovo = crypto.createHash('sha256').update(bloco.slice(bloco.indexOf('>') + 1, bloco.indexOf('</script>'))).digest('base64');
 
 let html = lerNormalizado(destino);

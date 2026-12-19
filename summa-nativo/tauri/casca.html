@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-rFDnpOZy7fQe0Jr4e3cGA9XMzc6u4kT4lyhYv6UUXVU=' 'wasm-unsafe-eval' 'sha256-rFDnpOZy7fQe0Jr4e3cGA9XMzc6u4kT4lyhYv6UUXVU=' 'sha256-rFDnpOZy7fQe0Jr4e3cGA9XMzc6u4kT4lyhYv6UUXVU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WCV655U06f4R5oS81M6YZDZTQEcxQMj2g8caqY/Vhp8=' 'wasm-unsafe-eval' 'sha256-WCV655U06f4R5oS81M6YZDZTQEcxQMj2g8caqY/Vhp8=' 'sha256-WCV655U06f4R5oS81M6YZDZTQEcxQMj2g8caqY/Vhp8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -856,6 +856,7 @@
 <script>
 /* Shim da casca embutido (gerado de casca-real/shim-boot.mjs por scripts/gerar-shim-casca.mjs): clássico para garantir window.desk ANTES do módulo do renderer; Tauri via internals. */
 (() => {
+const Date = globalThis.Date;
 const configCore = (() => {
 // GERADO de core/config.bend por `bun core/build.mjs` — não editar à mão.
 // core/config.bend
@@ -2053,6 +2054,67 @@ var courses_default = {
 };
 return courses_default;
 })();
+/* Corte #6 parcial (Lucas, 18/12): "Versionar no Git" do Backup sai do
+   porte; o painel de `casca-real/src/backup-panel.mjs` é vendorizado e segue
+   emitindo os controles de Git, então o shim os esconde por CSS e os remove
+   do DOM a cada repintura (sem tocar a árvore fiel nem `.mesa-git`). */
+
+const SELETORES_CONTROLES_GIT_BACKUP = [
+  '#mesa-bkp-git',
+  '[data-bkp-git-fields]',
+  '[data-bkp-act="pasta-git"]',
+  '[data-bkp-act="git-push"]',
+];
+
+const CSS_CORTE_GIT_BACKUP = '#mesa-backup-panel #mesa-bkp-git,#mesa-backup-panel [data-bkp-git-fields],#mesa-backup-panel [data-bkp-act="pasta-git"],#mesa-backup-panel [data-bkp-act="git-push"]{display:none!important}'
+  + '#mesa-backup-panel label:has(>#mesa-bkp-git){display:none!important}';
+
+/**
+ * Remove do painel os controles de Git do backup (checkbox/rótulo, campos e
+ * botões). Devolve quantos nós saíram.
+ * @param {any} raiz
+ * @returns {number}
+ */
+function podarControlesGitBackup(raiz) {
+  if (!raiz || typeof raiz.querySelectorAll !== 'function') return 0;
+  let removidos = 0;
+  for (const seletor of SELETORES_CONTROLES_GIT_BACKUP) {
+    for (const el of Array.from(raiz.querySelectorAll(seletor))) {
+      const alvo = seletor === '#mesa-bkp-git' && typeof el.closest === 'function' ? (el.closest('label') || el) : el;
+      if (typeof alvo.remove === 'function') {
+        alvo.remove();
+        removidos += 1;
+      }
+    }
+  }
+  return removidos;
+}
+
+/**
+ * Instala o corte do painel (CSS + poda inicial + observador das
+ * repinturas do diálogo). Idempotente.
+ * @param {any} documento
+ * @returns {boolean}
+ */
+function instalarCorteGitBackup(documento) {
+  if (!documento || !documento.head) return false;
+  if (typeof documento.getElementById === 'function' && documento.getElementById('shim-corte-git-backup')) return false;
+  if (typeof documento.createElement === 'function') {
+    const estilo = documento.createElement('style');
+    estilo.id = 'shim-corte-git-backup';
+    estilo.textContent = CSS_CORTE_GIT_BACKUP;
+    documento.head.appendChild(estilo);
+  }
+  const corpo = documento.body;
+  if (!corpo) return true;
+  const podar = () => podarControlesGitBackup(corpo);
+  podar();
+  if (typeof MutationObserver !== 'undefined' && typeof corpo.querySelectorAll === 'function') {
+    new MutationObserver(podar).observe(corpo, {childList: true, subtree: true});
+  }
+  return true;
+}
+
 /* B.11 R3: textos fiéis do backup/share nos dois idiomas do locale fiel
    (chaves err.backup/err.git/err.pkg/err.zip e afins). Puro; quem traduz é
    o porte via tradutorBackup. */
@@ -2061,24 +2123,16 @@ return courses_default;
 const TEXTOS_BACKUP_PT = {
   'err.backup.badConfig': 'Configuração inválida.',
   'err.backup.badVersion': 'versão inválida: {id}',
-  'err.backup.configBeforePush': 'Configure a pasta do repositório de backup antes de enviar.',
-  'err.backup.configGit': 'Configure a pasta do Git para versionar o backup.',
   'err.backup.destInApp': 'Escolha uma pasta fora do repositório do aplicativo para o backup.',
   'err.backup.destInRuntime': 'O destino do backup não pode ser o próprio runtime, uma pasta dentro dele nem uma pasta que o contenha.',
   'err.backup.externalMissing': 'arquivo externo não está nesta versão: {ref}',
   'err.backup.externalUnauthorized': 'A origem externa não está na lista autorizada atual.',
   'err.backup.folderMissing': 'Pasta não encontrada: {dir}',
-  'err.backup.gitInApp': 'A pasta do Git não pode ficar dentro do aplicativo ({clash}).',
-  'err.backup.gitInRuntime': 'A pasta do Git não pode ser o runtime nem estar dentro/ao redor dele.',
-  'err.backup.gitInVersions': 'A pasta do Git não pode ficar dentro da pasta das versões de backup.',
-  'err.backup.gitSameAsVersions': 'A pasta do Git não pode ser a mesma pasta das versões de backup.',
-  'err.backup.versionsNotChild': 'A pasta das versões precisa ser uma filha direta do repositório Git para ser preservada.',
   'err.backup.inUse': 'a Summa parece estar em uso (arquivo alterado há {seconds}s) — tente de novo quando parar',
   'err.backup.openToShare': 'Abra uma matéria para compartilhar.',
   'err.backup.pickBackupFolder': 'Escolha a pasta de backup.',
   'err.backup.pickFolder': 'Escolha a pasta pelo botão da Summa.',
   'err.backup.pickPackage': 'Escolha o pacote pelo botão da Summa.',
-  'err.backup.pickRepoFolder': 'Escolha a pasta do repositório de backup.',
   'err.backup.pickSaveCourse': 'Escolha onde salvar o arquivo da matéria.',
   'err.backup.planMissing': 'prévia não encontrada: {id}',
   'err.backup.restoreRollbackPartial': 'restauração falhou e foi revertida: {detail} (rollback incompleto: {rollback})',
@@ -2089,17 +2143,6 @@ const TEXTOS_BACKUP_PT = {
   'err.backup.versionMissing': 'versão não encontrada: {id}',
   'err.backup.writeFailed': 'falha ao gravar a versão: {detail}',
   'err.course.importExists': 'A matéria importada já existe.',
-  'err.git.bundleFailed': 'não foi possível criar o pacote git: {detail}',
-  'err.git.hasRepo': 'destino já tem um repositório git ({path}); escolha uma pasta vazia.',
-  'err.git.inApp': 'destino git não pode ficar dentro do repositório do aplicativo ({clash}). Escolha uma pasta separada.',
-  'err.git.inRuntime': 'o destino git não pode ser o runtime da Summa nem estar dentro/ao redor dele.',
-  'err.git.initFailed': 'não foi possível criar o repositório: {detail}',
-  'err.git.notEmpty': 'a pasta do git não está vazia ({names}); escolha uma pasta vazia para o backup git.',
-  'err.git.notFound': 'git não encontrado: {detail}',
-  'err.git.prepareFailed': 'não foi possível preparar o repositório de backup',
-  'err.git.sameAsVersions': 'o destino git não pode ser a mesma pasta das versões de backup.',
-  'err.git.untrusted': 'repositório git não reconhecido ({detail}); escolha outra pasta ou apague o .mesa-git — nada foi apagado e o backup em snapshot continua valendo.',
-  'err.git.versionsNotChild': 'a pasta das versões precisa ser uma filha direta do destino git para o commit não apagá-la.',
   'err.idle.operation': 'Pare a resposta antes desta operação.',
   'err.pkg.badClaude': 'conversa Claude inválida no pacote: {name}',
   'err.pkg.badEntry': 'manifesto com entrada inválida',
@@ -2172,24 +2215,16 @@ const TEXTOS_BACKUP_PT = {
 const TEXTOS_BACKUP_EN = {
   'err.backup.badConfig': 'Invalid configuration.',
   'err.backup.badVersion': 'invalid version: {id}',
-  'err.backup.configBeforePush': 'Set up the backup repository folder before sending.',
-  'err.backup.configGit': 'Set up the Git folder to version the backup.',
   'err.backup.destInApp': 'Choose a folder outside the app’s repository for the backup.',
   'err.backup.destInRuntime': 'The backup destination cannot be the runtime itself, a folder inside it, or a folder that contains it.',
   'err.backup.externalMissing': 'external file is not in this version: {ref}',
   'err.backup.externalUnauthorized': 'The external source is not in the current authorized list.',
   'err.backup.folderMissing': 'Folder not found: {dir}',
-  'err.backup.gitInApp': 'The Git folder cannot be inside the app ({clash}).',
-  'err.backup.gitInRuntime': 'The Git folder cannot be the runtime or be inside/around it.',
-  'err.backup.gitInVersions': 'The Git folder cannot be inside the backup versions folder.',
-  'err.backup.gitSameAsVersions': 'The Git folder cannot be the same as the backup versions folder.',
-  'err.backup.versionsNotChild': 'The versions folder must be a direct child of the Git repository to be preserved.',
   'err.backup.inUse': 'Summa seems to be in use (a file changed {seconds}s ago) — try again once it stops',
   'err.backup.openToShare': 'Open a course to share.',
   'err.backup.pickBackupFolder': 'Choose the backup folder.',
   'err.backup.pickFolder': 'Choose the folder with Summa’s button.',
   'err.backup.pickPackage': 'Choose the package with Summa’s button.',
-  'err.backup.pickRepoFolder': 'Choose the backup repository folder.',
   'err.backup.pickSaveCourse': 'Choose where to save the course file.',
   'err.backup.planMissing': 'preview not found: {id}',
   'err.backup.restoreRollbackPartial': 'restore failed and was rolled back: {detail} (rollback incomplete: {rollback})',
@@ -2200,17 +2235,6 @@ const TEXTOS_BACKUP_EN = {
   'err.backup.versionMissing': 'version not found: {id}',
   'err.backup.writeFailed': 'could not write the version: {detail}',
   'err.course.importExists': 'The imported course already exists.',
-  'err.git.bundleFailed': 'could not create the Git bundle: {detail}',
-  'err.git.hasRepo': 'the destination already has a Git repository ({path}); choose an empty folder.',
-  'err.git.inApp': 'the Git destination cannot be inside the app’s repository ({clash}). Choose a separate folder.',
-  'err.git.inRuntime': 'the Git destination cannot be Summa’s runtime or be inside/around it.',
-  'err.git.initFailed': 'could not create the repository: {detail}',
-  'err.git.notEmpty': 'the Git folder is not empty ({names}); choose an empty folder for the Git backup.',
-  'err.git.notFound': 'git not found: {detail}',
-  'err.git.prepareFailed': 'could not prepare the backup repository',
-  'err.git.sameAsVersions': 'the Git destination cannot be the same folder as the backup versions.',
-  'err.git.untrusted': 'unrecognized Git repository ({detail}); choose another folder or delete .mesa-git — nothing was deleted and the snapshot backup still stands.',
-  'err.git.versionsNotChild': 'the versions folder must be a direct child of the Git destination so the commit does not delete it.',
   'err.idle.operation': 'Stop the reply before this operation.',
   'err.pkg.badClaude': 'invalid Claude session in the package: {name}',
   'err.pkg.badEntry': 'manifest with an invalid entry',
@@ -2360,7 +2384,7 @@ function normalizarPoliticaBinarios(valor) {
  * env; números com default; binários include/exclude.
  * @param {unknown} bruto
  * @param {{destinoForcado?: string, env?: Record<string, string | undefined>}} opcoes
- * @returns {{destination: string, auto: boolean, idleMinutes: number, intervalHours: number, keep: number, binaries: string, git: boolean, gitRoot: string, gitRemote: string, external: unknown[]}}
+ * @returns {{destination: string, auto: boolean, idleMinutes: number, intervalHours: number, keep: number, binaries: string, external: unknown[]}}
  */
 function resolverConfigBackup(bruto, opcoes = {}) {
   const env = opcoes.env || {};
@@ -2369,7 +2393,6 @@ function resolverConfigBackup(bruto, opcoes = {}) {
   const minutos = Number(env.MESA_BACKUP_IDLE_MINUTES ?? arquivo.idleMinutes);
   const horas = Number(env.MESA_BACKUP_INTERVAL_HOURS ?? arquivo.intervalHours);
   const manter = Number(env.MESA_BACKUP_KEEP ?? arquivo.keep);
-  const remoto = arquivo.gitRemote ?? env.MESA_BACKUP_GIT_REMOTE ?? '';
   return {
     destination: typeof dest === 'string' ? dest : '',
     auto: arquivo.auto === true,
@@ -2377,9 +2400,6 @@ function resolverConfigBackup(bruto, opcoes = {}) {
     intervalHours: Number.isFinite(horas) && horas > 0 ? horas : DEFAULT_INTERVAL_HOURS,
     keep: Number.isFinite(manter) && manter > 0 ? Math.trunc(manter) : DEFAULT_KEEP,
     binaries: normalizarPoliticaBinarios(arquivo.binaries),
-    git: arquivo.git === true,
-    gitRoot: typeof arquivo.gitRoot === 'string' ? arquivo.gitRoot : '',
-    gitRemote: typeof remoto === 'string' ? remoto : '',
     external: Array.isArray(arquivo.external) ? arquivo.external : [],
   };
 }
@@ -2672,39 +2692,22 @@ function transcricaoImportada(messages) {
 
 
 
-// B.11 R3: os 16 métodos desk.* de backup/share (objeto `metodos` da
+// B.11 R3: os 15 métodos desk.* de backup/share (objeto `metodos` da
 // fábrica em backup-shim.mjs). A lógica compartilhada chega pelo contexto
 // injetado; este módulo monta as assinaturas fiéis do host + services.
-
-/** Espelho JS da sanitização fiel do remoto (o Rust reconfere ao usar). */
-/** @param {string} url @returns {string} */
-function sanitizarRemoto(url) {
-  const valor = String(url || '').trim();
-  if (!valor) return '';
-  const correspondencia = /^([a-z][a-z0-9+.-]*:\/\/)[^/]*@/i.exec(valor);
-  if (!correspondencia || !correspondencia[1]) return valor;
-  const semUsuario = valor.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/]*@/i, '$1');
-  try {
-    const u = new URL(semUsuario);
-    u.username = '';
-    u.password = '';
-    return u.toString().replace(/\/$/, '');
-  } catch {
-    return '';
-  }
-}
+// Corte 18/12 (Lucas): "Versionar no Git" do Backup saiu do porte.
 
 /** @param {any} ctx */
 function montarMetodosBackup(ctx) {
   const {
     invoke, runtime, t, guarded, verificar, previaRestauracao,
-    aplicarRestauracao, cancelarRestauracao, enviarGit, materiaAtiva,
+    aplicarRestauracao, cancelarRestauracao, materiaAtiva,
     cursoParaExportar, argumentosImportacao, pastaAutorizada,
     estatisticaSimples, pastaEstudoDoCurso, escolherPasta,
     escolherArquivoMateria, abrirPasta, cursoAtivoId, ajustesAgora,
     destinoGuardado, rodar, idioma, pastasEscolhidas, pacotesEscolhidos,
     lerConfigBruto, ajustesDe, gravarConfigLimpo, guardarDestino,
-    guardarGit, statusBase,
+    statusBase,
   } = ctx;
 
   async function status() {
@@ -2716,21 +2719,6 @@ function montarMetodosBackup(ctx) {
       ? await invoke('casca_copia_listar', {destino}).catch(() => [])
       : [];
     const ultimaVersao = versions[0] || null;
-    let gitStatus = {available: false};
-    let gitStatusError = '';
-    if (ajustes.gitRoot) {
-      try {
-        gitStatus = await invoke('casca_git_estado', {
-          gitRoot: ajustes.gitRoot,
-          destinoVersoes: destino,
-          runtime,
-          raizesApp: ctx.raizesApp || [],
-        });
-      } catch (erro) {
-        gitStatusError = erro instanceof Error ? erro.message : String(erro);
-        gitStatus = {available: false, error: gitStatusError};
-      }
-    }
     const ultimoResultado = base.lastResult && typeof base.lastResult === 'object' ? base.lastResult : null;
     const last = ultimaVersao
       ? {
@@ -2744,8 +2732,11 @@ function montarMetodosBackup(ctx) {
     const autoBase = base.auto && typeof base.auto === 'object'
       ? base.auto
       : {attemptedAt: '', snapshotId: '', error: ''};
+    const baseSemGit = {...base};
+    delete baseSemGit.gitError;
+    delete baseSemGit.gitAt;
     return {
-      ...base,
+      ...baseSemGit,
       available: Boolean(destino),
       destination: destino,
       settings: {
@@ -2754,37 +2745,26 @@ function montarMetodosBackup(ctx) {
         idleMinutes: ajustes.idleMinutes,
         keep: ajustes.keep,
         binaries: ajustes.binaries,
-        git: ajustes.git,
-        gitRoot: ajustes.gitRoot,
-        gitRemote: ajustes.gitRemote,
       },
       versions,
       last,
       lastError: typeof base.lastError === 'string' ? base.lastError : '',
-      gitError: [base.gitError, gitStatusError].filter(Boolean).join(' — ') || '',
-      gitAt: typeof base.gitAt === 'string' ? base.gitAt : '',
       auto: autoBase,
-      git: gitStatus,
     };
   }
 
   /** @param {any} patch */
   async function configurar(patch) {
     const ajustesAtuais = await ajustesAgora();
-    const validos = [ajustesAtuais.destination, ajustesAtuais.gitRoot].filter(Boolean);
+    const validos = [ajustesAtuais.destination].filter(Boolean);
     const limpo = {};
-    for (const chave of ['auto', 'intervalHours', 'idleMinutes', 'keep', 'binaries', 'git', 'gitRemote']) {
+    for (const chave of ['auto', 'intervalHours', 'idleMinutes', 'keep', 'binaries']) {
       if (Object.prototype.hasOwnProperty.call(patch, chave)) limpo[chave] = patch[chave];
     }
     if (patch.destination) {
       const pasta = pastaAutorizada(patch.destination, validos);
       limpo.destination = await guardarDestino(pasta);
       pastasEscolhidas.add(limpo.destination);
-    }
-    if (patch.gitRoot) {
-      const pasta = pastaAutorizada(patch.gitRoot, validos);
-      limpo.gitRoot = await guardarGit(pasta, ajustesAtuais.destination || '');
-      pastasEscolhidas.add(limpo.gitRoot);
     }
     const sanitizado = {};
     if (typeof limpo.destination === 'string') sanitizado.destination = limpo.destination;
@@ -2793,9 +2773,6 @@ function montarMetodosBackup(ctx) {
     if (Number(limpo.idleMinutes) > 0) sanitizado.idleMinutes = Number(limpo.idleMinutes);
     if (Number(limpo.keep) > 0) sanitizado.keep = Number(limpo.keep);
     if (limpo.binaries === 'include' || limpo.binaries === 'exclude') sanitizado.binaries = limpo.binaries;
-    if (typeof limpo.git === 'boolean') sanitizado.git = limpo.git;
-    if (typeof limpo.gitRoot === 'string') sanitizado.gitRoot = limpo.gitRoot;
-    if (typeof limpo.gitRemote === 'string') sanitizado.gitRemote = sanitizarRemoto(limpo.gitRemote);
     if (Object.keys(sanitizado).length > 0) await gravarConfigLimpo(sanitizado);
     return ajustesAgora();
   }
@@ -2830,7 +2807,6 @@ function montarMetodosBackup(ctx) {
       name: idioma() === 'en' ? 'Free' : 'Livre',
       path: '',
     },
-    backupGitPush: () => guarded(() => enviarGit()),
     sharePickFile: async () => {
       const escolhido = await escolherArquivoMateria();
       if (escolhido) pacotesEscolhidos.add(escolhido);
@@ -2839,7 +2815,7 @@ function montarMetodosBackup(ctx) {
     shareExportCourse: (payload) => guarded(async () => {
       const curso = await cursoParaExportar();
       const ajustes = await ajustesAgora();
-      const validos = [ajustes.destination, ajustes.gitRoot].filter(Boolean);
+      const validos = [ajustes.destination].filter(Boolean);
       const directory = pastaAutorizada(payload?.directory, validos);
       const info = await estatisticaSimples(directory).catch(() => null);
       if (!info || info.eh_arquivo !== false) throw new Error(t('err.backup.folderMissing', {dir: directory}));
@@ -2881,7 +2857,7 @@ function montarMetodosBackup(ctx) {
     }),
     backupOpenFolder: async (valor) => {
       const ajustes = await ajustesAgora();
-      const validos = [ajustes.destination, ajustes.gitRoot].filter(Boolean);
+      const validos = [ajustes.destination].filter(Boolean);
       const pasta = pastaAutorizada(valor, validos);
       const info = await estatisticaSimples(pasta).catch(() => null);
       if (!info || info.eh_arquivo !== false) throw new Error(t('err.backup.folderMissing', {dir: pasta}));
@@ -2890,13 +2866,13 @@ function montarMetodosBackup(ctx) {
   };
 }
 
-// B.11 R3: os 16 métodos desk.* de backup/share da Summa 1.5.3, fiéis ao
+// B.11 R3: os 15 métodos desk.* de backup/share da Summa 1.5.3, fiéis ao
 // study-backup-host.cjs + backup-services.cjs. A lógica de decisão e os
 // textos vêm de backup-regras.mjs/backup-textos.mjs; todo o I/O de arquivo
-// e git vai para os comandos Rust confinados (casca_copia_* e casca_git_*),
-// invocados pela dependência `invoke` injetada. Nenhum caminho cru do
-// renderer é usado como alvo de escrita: os Rust reconferem runtime,
-// destino, ids e guarda de destino/repositório.
+// vai para os comandos Rust confinados (casca_copia_*), invocados pela
+// dependência `invoke` injetada. Nenhum caminho cru do renderer é usado como
+// alvo de escrita: os Rust reconferem runtime, destino e ids.
+// Corte 18/12 (Lucas): "Versionar no Git" do Backup (.mesa-git) saiu do porte.
 
 
 /**
@@ -3038,12 +3014,6 @@ function criarBackupShim(deps) {
     return invoke('casca_copia_guardar_destino', {runtime, alvo, raizesApp});
   }
 
-  /** @param {string} alvo @param {string} destinoVersoes @returns {Promise<string>} */
-  async function guardarGit(alvo, destinoVersoes) {
-    if (!alvo) throw new Error(t('err.backup.pickRepoFolder'));
-    return invoke('casca_copia_guardar_git', {runtime, alvo, destinoVersoes, raizesApp});
-  }
-
   async function destinoGuardado() {
     const ajustes = await ajustesAgora();
     return guardarDestino(ajustes.destination || '');
@@ -3063,7 +3033,7 @@ function criarBackupShim(deps) {
     if (!destino) {
       return {
         available: false, lastBackupAt: '', lastSnapshotId: '', lastError: '', lastResult: null,
-        auto: {attemptedAt: '', snapshotId: '', error: ''}, gitError: '', gitAt: '',
+        auto: {attemptedAt: '', snapshotId: '', error: ''},
       };
     }
     return invoke('casca_copia_status_ler', {destino});
@@ -3118,29 +3088,6 @@ function criarBackupShim(deps) {
     return {...plano, materials: materiaisDecorados};
   }
 
-  async function versaoNoGit(resultado, ajustes, destino, manifesto) {
-    if (!ajustes.git) return {...resultado, git: null};
-    const agora = new Date().toISOString();
-    try {
-      if (!ajustes.gitRoot) throw new Error(t('err.backup.configGit'));
-      const git = await invoke('casca_git_integrar', {
-        gitRoot: ajustes.gitRoot,
-        destinoVersoes: destino,
-        runtime,
-        raizesApp,
-        snapshotDir: resultado.path,
-        manifesto,
-        remoto: ajustes.gitRemote || '',
-      });
-      await gravarStatus(destino, {gitError: '', gitAt: agora});
-      return {...resultado, git};
-    } catch (erro) {
-      const mensagem = mensagemDeErro(erro);
-      await gravarStatus(destino, {gitError: mensagem, gitAt: agora});
-      return {...resultado, git: {error: mensagem}};
-    }
-  }
-
   /** @param {{reason: string, label?: string}} entrada */
   async function rodar({reason, label = ''}) {
     const ajustes = await ajustesAgora();
@@ -3172,8 +3119,9 @@ function criarBackupShim(deps) {
       lastError: '',
       lastResult: {id: versaoId, created: criadoIso, bytes: criado.bytes, entries: criado.entries, reason},
     });
-    const {manifest, ...base} = criado;
-    return versaoNoGit({...base, pruned: Array.isArray(podada.removed) ? podada.removed : []}, ajustes, destino, manifest);
+    const base = {...criado};
+    delete base.manifest;
+    return {...base, pruned: Array.isArray(podada.removed) ? podada.removed : []};
   }
 
   /** @param {any} snapshotId */
@@ -3271,27 +3219,6 @@ function criarBackupShim(deps) {
     return resultado;
   }
 
-  async function enviarGit() {
-    const ajustes = await ajustesAgora();
-    if (!ajustes.gitRoot) throw new Error(t('err.backup.configBeforePush'));
-    if (ajustes.gitRemote) {
-      await invoke('casca_git_definir_remoto', {
-        gitRoot: ajustes.gitRoot,
-        destinoVersoes: ajustes.destination || '',
-        runtime,
-        raizesApp,
-        url: ajustes.gitRemote,
-      });
-    }
-    return invoke('casca_git_enviar', {
-      gitRoot: ajustes.gitRoot,
-      destinoVersoes: ajustes.destination || '',
-      runtime,
-      raizesApp,
-      remoto: ajustes.gitRemote || '',
-    });
-  }
-
   function materiaAtiva() {
     const id = cursoAtivoId();
     if (!id) return null;
@@ -3312,7 +3239,7 @@ function criarBackupShim(deps) {
       throw new Error(t('err.backup.pickPackage'));
     }
     const ajustes = await ajustesAgora();
-    const validos = [ajustes.destination, ajustes.gitRoot].filter(Boolean);
+    const validos = [ajustes.destination].filter(Boolean);
     const directory = pastaAutorizada(payload.directory, validos);
     return {
       file: payload.file,
@@ -3376,32 +3303,18 @@ function criarBackupShim(deps) {
   }
 
   async function recuperar() {
-    const restauracoes = await invoke('casca_copia_recuperar', {runtime}).catch(() => []);
-    try {
-      const ajustes = await ajustesAgora();
-      if (ajustes.gitRoot) {
-        await invoke('casca_git_recuperar', {
-          gitRoot: ajustes.gitRoot,
-          destinoVersoes: ajustes.destination || '',
-          runtime,
-          raizesApp,
-        });
-      }
-    } catch {
-      // A recuperação do git é best-effort no boot, como no fiel.
-    }
-    return restauracoes;
+    return invoke('casca_copia_recuperar', {runtime}).catch(() => []);
   }
 
   const metodos = montarMetodosBackup({
     invoke, runtime, raizesApp, t, guarded, verificar, adotarMaterial,
-    previaRestauracao, aplicarRestauracao, cancelarRestauracao, enviarGit,
+    previaRestauracao, aplicarRestauracao, cancelarRestauracao,
     materiaAtiva, cursoParaExportar, argumentosImportacao, pastaAutorizada,
     estatisticaSimples, pastaEstudoDoCurso, escolherPasta,
     escolherArquivoMateria, abrirPasta, cursoAtivoId, ajustesAgora,
     destinoGuardado, rodar, idioma, pastasEscolhidas, pacotesEscolhidos,
     lerConfigBruto, ajustesDe, gravarConfigLimpo, guardarDestino,
-    guardarGit, statusBase,
+    statusBase,
   });
 
   return {metodos, auto, recuperar};
@@ -18646,12 +18559,30 @@ function montarLibRoteiro() {
   };
   /* Análise headless do executor (fatia 12): o CSP da casca bloqueia a
      avaliação de string da janela principal — como a janela oculta da
-     fiel, a gravação dupla roda no documento sandboxado da atividade. */
-  window.__summaAnalisarRoteiro = (def, entradas) => {
+     fiel, a gravação dupla roda no documento sandboxado da atividade.
+     Com pintar (captura da folha, activity-preview.cjs:182,201-209),
+     pinta a folha com inspecionar.pintarFolha no próprio documento
+     (transporte.mjs:213) e mede a altura pelo measure() do runtime
+     (activity-page-script.mjs): body + margens e scrollHeight maior. */
+  window.__summaAnalisarRoteiro = (def, entradas, pintar) => {
     const elementos = estruturas(def.textos);
     const stage = palco();
     const gravar = gravador(elementos, stage.medidas, def.textos);
-    return inspecionar(gravar, stage.medirArvore, def.textos, elementos.mensagem).analisar(def, entradas);
+    const inspetor = inspecionar(gravar, stage.medirArvore, def.textos, elementos.mensagem);
+    const resultado = inspetor.analisar(def, entradas);
+    if (pintar !== true) return resultado;
+    const raiz = document.getElementById('mesa-activity-root');
+    inspetor.pintarFolha(raiz, def, resultado, stage);
+    const doc = document.documentElement;
+    const body = document.body;
+    let altura = 0;
+    if (body) {
+      const style = window.getComputedStyle(body);
+      altura = body.getBoundingClientRect().height + (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
+    }
+    if (doc && doc.scrollHeight > doc.clientHeight) altura = Math.max(altura, doc.scrollHeight);
+    altura = Math.ceil(altura);
+    return {resultado, folhaHtml: raiz.innerHTML, folhaAltura: altura > 0 ? altura : 0};
   };
 })();`;
   return libRoteiroCache;
@@ -18701,9 +18632,9 @@ function montarCorpoPeca(peca, idioma) {
  * postMessage. Espelho da janela oculta de `activity-preview.cjs` para
  * quando o CSP da casca bloqueia o `new Function` local.
  */
-function montarCorpoAnalisePeca(peca, entradasBrutas, idioma) {
+function montarCorpoAnalisePeca(peca, entradasBrutas, idioma, opcoes = {}) {
   const abre = '<scr' + 'ipt>'; const fecha = '</scr' + 'ipt>';
-  const {lib, corredor} = partesAnalisePeca(peca, entradasBrutas, idioma);
+  const {lib, corredor} = partesAnalisePeca(peca, entradasBrutas, idioma, opcoes);
   return `${abre}${escaparScriptPeca(lib)}${fecha}\n${abre}${escaparScriptPeca(corredor)}${fecha}`;
 }
 
@@ -18713,23 +18644,31 @@ function montarCorpoAnalisePeca(peca, entradasBrutas, idioma) {
  * executor passa este código como `spec.js`, que o documento roda em
  * bloco de script próprio.
  * @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma
+ * @param {{folha?: boolean}} [opcoes]
  */
-function montarCodigoAnalisePeca(peca, entradasBrutas, idioma) {
-  const {lib, corredor} = partesAnalisePeca(peca, entradasBrutas, idioma);
+function montarCodigoAnalisePeca(peca, entradasBrutas, idioma, opcoes = {}) {
+  const {lib, corredor} = partesAnalisePeca(peca, entradasBrutas, idioma, opcoes);
   return `${escaparScriptPeca(lib)}\n${escaparScriptPeca(corredor)}`;
 }
 
-/** @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma */
-function partesAnalisePeca(peca, entradasBrutas, idioma) {
+/** @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma @param {{folha?: boolean}} [opcoes] */
+function partesAnalisePeca(peca, entradasBrutas, idioma, opcoes = {}) {
   const textos = textosRoteiroShim(idioma);
   const valores = Object.fromEntries(Object.entries(peca.entradas || {}).map(([nome, entrada]) => [nome, entrada.valor]));
   for (const [nome, valor] of Object.entries(entradasBrutas || {})) valores[nome] = valor;
-  const definicao = {titulo: peca.titulo, codigo: peca.codigo, textos};
+  const folha = opcoes.folha === true;
+  const definicao = {
+    kit: peca.kit, titulo: peca.titulo, arquivo: peca.arquivo, linguagem: peca.linguagem,
+    codigo: peca.codigo, entradas: peca.entradas, textos,
+  };
   const corredor = `try {
-  var resultado = window.__summaAnalisarRoteiro({...${JSON.stringify(definicao)}, roteiro: (
+  var bruto = window.__summaAnalisarRoteiro({...${JSON.stringify(definicao)}, roteiro: (
 ${peca.roteiro}
-)}, ${JSON.stringify(valores)});
-  window.parent.postMessage({v: 1, type: 'peca-run-result', payload: {passos: resultado.passos, avisos: resultado.avisos, quadros: resultado.quadros, entradas: ${JSON.stringify(valores)}}}, '*');
+)}, ${JSON.stringify(valores)}, ${folha ? 'true' : 'false'});
+  var resultado = bruto && bruto.resultado ? bruto.resultado : bruto;
+  var payload = {passos: resultado.passos, avisos: resultado.avisos, quadros: resultado.quadros, entradas: ${JSON.stringify(valores)}};
+  ${folha ? "if (bruto && typeof bruto.folhaHtml === 'string') payload.folhaHtml = bruto.folhaHtml;" : ''}
+  window.parent.postMessage({v: 1, type: 'peca-run-result', payload: payload}, '*');
 } catch (erroAnalise) {
   window.parent.postMessage({v: 1, type: 'peca-run-result', payload: {erro: String((erroAnalise && erroAnalise.message) || erroAnalise)}}, '*');
 }`;
@@ -18743,11 +18682,43 @@ function funcaoRoteiro(texto) {
 }
 
 /**
- * Executa o roteiro duas vezes no kit puro e devolve o resultado de
- * `inspectPiece` sem a captura (passos, avisos, quadros, entradas).
- * @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma
+ * `cleanWidth` fiel (`desk/activity-preview.cjs:55-59`; padrão 800 em `:180`;
+ * MIN_WIDTH/MAX_WIDTH 240/1600 em `:32-33`).
+ * @param {unknown} valor @param {number} [padrao]
  */
-function inspecionarRoteiro(peca, entradasBrutas, idioma) {
+function larguraVerPeca(valor, padrao = 800) {
+  const numero = Math.round(Number(valor));
+  if (!Number.isFinite(numero) || numero <= 0) return padrao;
+  return Math.min(1600, Math.max(240, numero));
+}
+
+/**
+ * `cleanTheme` fiel (`desk/activity-preview.cjs:61-63`; padrão claro em `:178`).
+ * @param {unknown} valor
+ */
+function temaVerPeca(valor) {
+  return valor === 'escuro' || valor === 'dark' ? 'dark' : 'light';
+}
+
+/**
+ * Altura da folha capturada (`desk/activity-preview.cjs:201`): mínimo 120,
+ * máximo `MAX_CAPTURE` 4000, padrão 360 quando o conteúdo mediu 0.
+ * @param {unknown} contentHeight
+ */
+function alturaCapturaPeca(contentHeight) {
+  return Math.min(4000, Math.max(120, /** @type {any} */ (contentHeight) || 360));
+}
+
+/**
+ * Executa o roteiro duas vezes no kit puro e devolve o resultado de
+ * `inspectPiece` sem a captura (passos, avisos, quadros, entradas). Com
+ * `opcoes.folha` e um documento, pinta a folha num nó solto (como o
+ * `pintarFolha` do documento sandboxado da 1.5.3, `transporte.mjs:213`) e
+ * devolve também `folhaHtml`.
+ * @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma
+ * @param {{folha?: boolean, documento?: any}} [opcoes]
+ */
+function inspecionarRoteiro(peca, entradasBrutas, idioma, opcoes = {}) {
   const textos = textosRoteiroShim(idioma);
   const valores = Object.fromEntries(Object.entries(peca.entradas || {}).map(([nome, entrada]) => [nome, entrada.valor]));
   for (const [nome, valor] of Object.entries(entradasBrutas || {})) valores[nome] = valor;
@@ -18756,8 +18727,9 @@ function inspecionarRoteiro(peca, entradasBrutas, idioma) {
   const gravar = gravador(elemento, estagio.medidas, textos);
   const inspetor = inspecionar(gravar, estagio.medirArvore, textos, elemento.mensagem);
   let resultado;
+  let definicao;
   try {
-    const definicao = {titulo: peca.titulo, codigo: peca.codigo, roteiro: funcaoRoteiro(peca.roteiro)};
+    definicao = {...peca, roteiro: funcaoRoteiro(peca.roteiro)};
     resultado = inspetor.analisar(definicao, valores);
   } catch (erro) {
     const recebido = erro instanceof Error ? erro.message : String(erro);
@@ -18768,10 +18740,22 @@ function inspecionarRoteiro(peca, entradasBrutas, idioma) {
     throw erroMensagemPeca(idioma, 'pieceRecording', {received: descreverRecebido(passos)});
   }
   const avisos = resultado.avisos;
-  return {
+  /** @type {Record<string, unknown>} */
+  const saida = {
     passos, avisos, quadros: resultado.quadros, entradas: valores,
     bloqueante: avisos.some((aviso) => aviso?.bloqueante === true),
   };
+  if (opcoes.folha === true && opcoes.documento && typeof opcoes.documento.createElement === 'function') {
+    try {
+      const raiz = opcoes.documento.createElement('div');
+      inspetor.pintarFolha(raiz, definicao, resultado, estagio);
+      saida.folhaHtml = raiz.innerHTML;
+    } catch (erro) {
+      const recebido = erro instanceof Error ? erro.message : String(erro);
+      throw erroMensagemPeca(idioma, 'pieceRecording', {received: recebido});
+    }
+  }
+  return saida;
 }
 
 /**
@@ -18798,10 +18782,10 @@ function criarMetodosPeca(deps = {}) {
     montarLibRoteiro,
     cssRoteiro: () => CSS_ROTEIRO,
     montarCorpoPeca: (peca) => montarCorpoPeca(normalizarPeca(peca, idioma()), idioma()),
-    montarCorpoAnalisePeca: (peca, entradas = {}) => montarCorpoAnalisePeca(normalizarPeca(peca, idioma()), entradas, idioma()),
-    montarCodigoAnalisePeca: (peca, entradas = {}) => montarCodigoAnalisePeca(normalizarPeca(peca, idioma()), entradas, idioma()),
+    montarCorpoAnalisePeca: (peca, entradas = {}, opcoes = {}) => montarCorpoAnalisePeca(normalizarPeca(peca, idioma()), entradas, idioma(), opcoes),
+    montarCodigoAnalisePeca: (peca, entradas = {}, opcoes = {}) => montarCodigoAnalisePeca(normalizarPeca(peca, idioma()), entradas, idioma(), opcoes),
     idiomaPeca: idioma,
-    inspecionarRoteiro: (bruta, entradas = {}) => inspecionarRoteiro(normalizarPeca(bruta, idioma()), entradas, idioma()),
+    inspecionarRoteiro: (bruta, entradas = {}, opcoes = {}) => inspecionarRoteiro(normalizarPeca(bruta, idioma()), entradas, idioma(), opcoes),
     verificarRoteiro: (bruta, entradas = {}) => verificarRoteiro(normalizarPeca(bruta, idioma()), entradas, idioma()),
   };
 }
@@ -27580,7 +27564,8 @@ async function capturarPngNativo(documento, svgTexto, largura, altura, capturar,
 
 /**
  * @param {{documentRef?: Document | null, registrarReal?: (nome: string, detalhe: unknown) => void, prazoMs?: number, capturar?: ((svgTexto: string, largura: number, altura: number) => Promise<string>) | null, dormir?: (ms: number) => Promise<void>}} [deps]
- * @returns {{imprimir: (documentoHtml: string, alvo: {largura: number, altura: number, tema?: string, figura?: boolean}) => Promise<{data: string, mimeType: string, width: number, height: number}>}}
+ * @returns {{imprimir: (documentoHtml: string, alvo: {largura: number, altura: number, tema?: string, figura?: boolean}) => Promise<{data: string, mimeType: string, width: number, height: number}>,
+ *   medirFolha: (documentoHtml: string, largura: number) => Promise<number>}}
  */
 function criarImpressora(deps = {}) {
   const documentoRef = deps.documentoRef === undefined
@@ -27592,19 +27577,13 @@ function criarImpressora(deps = {}) {
 
   /**
    * Monta o documento num iframe próprio (fora do medidor), espera a
-   * pintura assentar e rasteriza `largura` × `altura` em PNG.
-   * @param {string} documentoHtml
-   * @param {{largura: number, altura: number, tema?: string, figura?: boolean}} alvo
+   * pintura assentar e devolve o iframe e o documento filho.
+   * @param {string} documentoHtml @param {number} largura @param {number} altura @param {string} titulo
    */
-  async function imprimir(documentoHtml, alvo) {
-    if (!documentoRef || typeof documentoRef.createElement !== 'function') {
-      throw new Error('impressão indisponível sem janela (ambiente de teste).');
-    }
-    const largura = Math.max(1, Math.round(Number(alvo.largura) || 560));
-    const altura = Math.max(1, Math.round(Number(alvo.altura) || 48));
+  async function montarQuadroOculto(documentoHtml, largura, altura, titulo) {
     const quadro = documentoRef.createElement('iframe');
     quadro.style.cssText = `position:fixed;left:-10000px;top:0;width:${largura}px;height:${altura}px;visibility:hidden;border:0`;
-    quadro.title = alvo.figura ? 'Figura do tutor' : 'Prévia de atividade';
+    quadro.title = titulo;
     /* Sem `sandbox`: com origem opaca o pai não lê `contentDocument` e a
        impressão nunca fica pronta (medido na sonda). O documento já nasce
        com o lockdown da atividade; é o mesmo regime do medidor. */
@@ -27632,6 +27611,27 @@ function criarImpressora(deps = {}) {
       }
       await new Promise((resolve) => { viewFilho?.requestAnimationFrame?.(() => viewFilho.requestAnimationFrame(() => resolve(undefined))); });
       await esperarMs(80);
+      return {quadro, filho, viewFilho};
+    } catch (erro) {
+      quadro.remove();
+      throw erro;
+    }
+  }
+
+  /**
+   * Monta o documento num iframe próprio (fora do medidor), espera a
+   * pintura assentar e rasteriza `largura` × `altura` em PNG.
+   * @param {string} documentoHtml
+   * @param {{largura: number, altura: number, tema?: string, figura?: boolean}} alvo
+   */
+  async function imprimir(documentoHtml, alvo) {
+    if (!documentoRef || typeof documentoRef.createElement !== 'function') {
+      throw new Error('impressão indisponível sem janela (ambiente de teste).');
+    }
+    const largura = Math.max(1, Math.round(Number(alvo.largura) || 560));
+    const altura = Math.max(1, Math.round(Number(alvo.altura) || 48));
+    const {quadro, filho} = await montarQuadroOculto(documentoHtml, largura, altura, alvo.figura ? 'Figura do tutor' : 'Prévia de atividade');
+    try {
       const svgTexto = await serializarParaImagem(filho, {largura, altura}, registrarReal, documentoRef.defaultView || undefined);
       const data = await capturarPngNativo(documentoRef, svgTexto, largura, altura, capturar, alvo.figura === true, dormirRetry);
       registrarReal('mesaImpressao', `${alvo.figura ? 'figura' : 'previa'} ${largura}x${altura} tema=${alvo.tema || ''}`);
@@ -27641,7 +27641,51 @@ function criarImpressora(deps = {}) {
     }
   }
 
-  return {imprimir};
+  /**
+   * Altura de conteúdo da folha estática na largura pedida, como o
+   * `settle`/`measure` da janela oculta fiel (`desk/activity-preview.cjs:135-156,
+   * 182-184,201`; runtime `desk/activity-page-script.cjs:204-215` measure):
+   * documento em iframe oculto de `largura × 900` (altura inicial da janela
+   * fiel :106), body + margens e `scrollHeight` do root quando maior,
+   * esperando parar de mudar por 300 ms (teto 3.000 ms).
+   * @param {string} documentoHtml @param {number} largura @returns {Promise<number>}
+   */
+  async function medirFolha(documentoHtml, largura) {
+    if (!documentoRef || typeof documentoRef.createElement !== 'function') {
+      throw new Error('impressão indisponível sem janela (ambiente de teste).');
+    }
+    const larguraLimpa = Math.max(1, Math.round(Number(largura) || 800));
+    const {quadro, filho, viewFilho} = await montarQuadroOculto(documentoHtml, larguraLimpa, 900, 'Folha da peça');
+    try {
+      const inicio = Date.now();
+      let ultima = -1;
+      let mudou = Date.now();
+      while (Date.now() - inicio < 3000) {
+        const body = filho.body;
+        const root = filho.documentElement;
+        let altura = 0;
+        if (body && viewFilho && typeof viewFilho.getComputedStyle === 'function') {
+          const style = viewFilho.getComputedStyle(body);
+          altura = body.getBoundingClientRect().height + (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
+        }
+        if (root && root.scrollHeight > root.clientHeight) altura = Math.max(altura, root.scrollHeight);
+        altura = Math.ceil(altura);
+        const lida = altura > 0 ? altura : 0;
+        if (lida !== ultima) {
+          ultima = lida;
+          mudou = Date.now();
+        } else if (Date.now() - mudou >= 300) {
+          break;
+        }
+        await esperarMs(40);
+      }
+      return Math.max(0, Math.round(ultima < 0 ? 0 : ultima));
+    } finally {
+      quadro.remove();
+    }
+  }
+
+  return {imprimir, medirFolha};
 }
 
 /* Figura do tutor no executor (B.11 fatias 8/11, DECISÃOs nº 6 e nº 8):
@@ -37643,9 +37687,12 @@ const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, arg
    `historyMediaRead` e `openImage` reais sobre os comandos `casca_midia_*`
    do Rust (midia-shim.mjs); o follow-up R8-popular liga o markerize da
    abertura (`criarMarkerizadorHistorico`) ao payload do connect/openSession. */
-/* R3 (revisão geral B.11): backup/share do estudo — os 16 métodos
+/* R3 (revisão geral B.11): backup/share do estudo — os 15 métodos
    desk.* em backup-shim.mjs + backup-metodos-shim.mjs sobre os comandos
-   Rust confinados de cópia, git e pacote. */
+   Rust confinados de cópia e pacote. */
+/* Corte 18/12 (Lucas): "Versionar no Git" do Backup saiu do porte — o
+   painel vendorizado segue emitindo os controles de Git e este corte os
+   esconde/remove do DOM sem tocar `casca-real/src` nem `.mesa-git`. */
 /* B.11 Ambitus (D27/D28): a ponte do Ambitus no shim — broker do long-poll,
    rotas da tinta e da página, interruptor conferido e o ramo do Conferir;
    o achatamento #105 mora em ambitus-png.mjs. O transporte HTTP (127.0.0.1
@@ -37776,7 +37823,10 @@ let configCasca = null;
    env, `null` e o relógio real manda — em produção a costura é inerte. As
    sondas seguem no relógio real (os waits delas dependem dele). */
 /** @type {number | null} */
-let relogioProvaMs = null;
+let relogioProvaMs = (() => {
+  const valor = /** @type {any} */ (globalThis).__SUMMA_NATIVO_RELOGIO_PROVA_MS__;
+  return typeof valor === 'number' && Number.isSafeInteger(valor) && valor > 0 ? valor : null;
+})();
 
 /** Plataforma real do SO no formato Node/Electron (`darwin`, `win32`, `linux`). */
 function plataformaAtual() {
@@ -38332,7 +38382,7 @@ function caminhoConversaAtualTutor() {
  *  fiel ("DD/MM, HH:MM"), que o renderer mostra como "Sessão de <data, hora>"
  *  — o título de servidor `opencode.session.title` ("Summa") não é o rótulo
  *  do cabeçalho, e o marcador "(fake B.3)" do desenvolvimento não aparece. */
-const inicioDaSessaoTutor = Date.now();
+const inicioDaSessaoTutor = relogioProvaMs ?? Date.now();
 let sessaoAtualVar = {
   id: SESSAO_TUTOR, nativeSessionId: SESSAO_TUTOR, path: DESCRITOR_TUTOR,
   label: rotuloDataHoraTutor(new Date(inicioDaSessaoTutor)),
@@ -38541,6 +38591,7 @@ const recuperacaoModeloTutor = criarRecuperacaoModelo({
 const tradutorTutor = criarTradutorTutor({
   emitir: emitirParaOuvintes,
   conversationId: () => String(sessaoAtualVar.path || DESCRITOR_TUTOR),
+  agora: () => relogioProvaMs ?? Date.now(),
   aoIgnorar: (tipo) => {
     if (tiposSseIgnorados.has(tipo)) return;
     tiposSseIgnorados.add(tipo);
@@ -39454,19 +39505,32 @@ async function reaplicarGlobalConferir() {
     registrarChamada('conferirGlobalReaplicar', `falha ao reaplicar o atalho salvo: ${erro}`));
 }
 
-/** Override de métrica do placeholder do arXiv (fatia Livros,
- *  13/12): medido nas fotos B.7, a string ocupa ~197px CSS no
- *  WebKit contra ~192,5px no Chromium (mesma IBM Plex Sans 12px) e
- *  o padding-left de UA é ~3px maior — o último dígito cortava
- *  nos dois temas. Só no shim; o CSS da fiel fica intocado. */
+/** Override de geometria do campo arXiv (fatia Livros, 13/12; causa
+ *  medida em 18/12 pela fatia livros-placeholder-arxiv): o CSS fiel não
+ *  tem padding/fonte para `.livros-arxiv input` (`livros-estante.css:
+ *  53-57`; `style.css:242` só `font:inherit`), então valem os UA dos
+ *  motores. Medido nas fotos B.7 e no despejo estrutural 1100×700:
+ *  mesma caixa de 198px CSS e mesmo border de 2px nos dois lados, mas
+ *  o padding horizontal do UA do WebKit é 6px por lado contra 2px do
+ *  Chromium — o conteúdo cai de 190px para 182px e a string "Link ou
+ *  número, como 1706.03762" (avanço moldado 189,75px em IBM Plex Sans
+ *  12px; tinta 187,83px) tem o '2' final cortado na borda de conteúdo
+ *  (190px a partir da esquerda externa). Não é avanço de glifo: o
+ *  WebKit molda com o mesmo avanço (com `letter-spacing:-0.25px` a
+ *  tinta mede 180,5px; prevista 180,33px). O override devolve o
+ *  padding horizontal do Chromium fiel (2px por lado), sem mexer em
+ *  texto, caixa, fonte nem letter-spacing — o `-0.25px` anterior
+ *  comprimia a tinta 7,5px e deslocava o texto 2px à direita (também
+ *  nos WebViews Chromium, onde não há compensação a fazer). Só no
+ *  shim; o CSS da fiel fica intocado. */
 function aplicarEstiloPlaceholderArxiv() {
   if (typeof document === 'undefined' || !document.head) return;
   if (document.getElementById('shim-livros-arxiv')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-livros-arxiv';
-  estilo.textContent = '.livros-arxiv input{padding-left:4px;letter-spacing:-0.25px}';
+  estilo.textContent = '.livros-arxiv input{padding-left:2px;padding-right:2px}';
   document.head.appendChild(estilo);
-  registrarReal('livrosPlaceholderArxiv', 'override padding/letter-spacing do campo arXiv aplicado');
+  registrarReal('livrosPlaceholderArxiv', 'override de padding do campo arXiv aplicado (2px por lado, UA do Chromium fiel)');
 }
 
 /** Cor padrão do placeholder dos campos (varredura estrutural,
@@ -39553,37 +39617,60 @@ function aplicarEstiloSpinnerPagina() {
   registrarReal('spinnerPagina', 'spinner do campo p. suprimido no WebKit (override aplicado)');
 }
 
-/** Checkbox das linhas do Plano (revisão de campo, 14/12; medido
- *  15/12 e refeito por pixels no par travado de 16/12): a caixa de
- *  14px sai quadrada na fiel e squircle no WebKit (`appearance:auto`).
- *  Medidas da fiel nos dois temas (2× device): desmarcada com borda
- *  de 1px #767676/#858585, interior branco/#3B3B3B e contorno externo
- *  de raio 2,5px CSS (5 dev; a borda de 1px centrada no arco deixa
- *  raio interno 1,5px); marcada com preenchimento `--accent-fill`
- *  (#303030/#E6E6E6) de raio 2px CSS (≈4 dev) e marca também
- *  branca/#3B3B3B (não #262626: medido rgb(59,59,59) nos dois usos
- *  escuros). A marca da fiel é um check de bbox 10×9,5px CSS
- *  (polígono de 6 vértices medido, braço direito perpendicular
- *  ≈2,25px, ângulos ≈45°/51,5°) — o L de bordas 2px rotacionado 45°
- *  antigo ficava 3px deslocado e com outra espessura. O `appearance`
- *  computado diverge da fiel (`none` × `auto`) por construção; o
- *  `border-radius` computado (2,5/2px) também difere do `0px` nativo,
- *  que é a pintura interna do UA. */
-function aplicarEstiloCheckboxPlano() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('shim-checkbox-plano')) return;
+/** Checkboxes do Plano (14px) e do Backup (13px), medidas no par
+ *  travado fiel 1.5.3 × porte nos dois temas (plano-checkbox 16/12;
+ *  plano-lacunas 16/12): nos dois tamanhos o contorno desmarcado tem
+ *  raio 5,0 dev (2,5px CSS; a borda de 1px centrada no arco deixa raio
+ *  interno 1,5px), borda light-dark(118,133), interior branco/#3B3B3B
+ *  (não o `--raised` #393939) e o preenchimento marcado raio 3,9 dev
+ *  (2,0px CSS) com `--accent-fill`. A marca é o check de 6 vértices
+ *  medido em 14px no Plano (bbox local [4,4,24,23] dev, centróide
+ *  (14,16;14,09), área 117,8 dev²) e o mesmo check escalado para 13px
+ *  no Backup (bbox [3,4,23,21] dev, centróide (13,20;13,01), área
+ *  100,3 dev²), branco/#3B3B3B (não #262626). Estados medidos: o
+ *  :focus-visible usa o anel global --ring de 2px com offset 1px, mas o
+ *  WebKit arredonda o outline pelo border-radius (a fiel pinta quadrado);
+ *  o anel é desenhado em `::before` quadrado de lado+6px com borda 2px e
+ *  `outline:none`; :hover desmarcado muda a borda para 79 claro / 172
+ *  escuro e :checked:hover o preenchimento para 20 / 255; :disabled
+ *  desmarcado fica borda 191 a 70% (≈209 no branco, 205 no fundo 244) /
+ *  98 e interior 245 a 70% (≈248/245) / #3B3B3B, e :disabled:checked
+ *  preenche 209/117 com a marca 237/#3B3B3B. O `appearance` computado
+ *  diverge da fiel (`none` × `auto`) por construção (pintura externa ×
+ *  interna do UA). O gate `plataformaUsaCorrecoesWebKit` deixa o win32
+ *  (WebView2/Chromium, o motor da fiel) sem nenhum override. */
+const SEL_CHECKBOX_PLANO = '.study-plan-row>input[type=checkbox]';
+const SEL_CHECKBOX_BACKUP = '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]';
+const CAIXA_CHECKBOX_BACKUP = 'width:13px;height:13px;min-width:0;min-height:0;padding:0;box-sizing:border-box;flex:none;margin:0;';
+const MARCA_CHECKBOX_PLANO = 'polygon(2.03px 7.83px,5.69px 11.5px,12px 3.55px,10.24px 2.15px,5.5px 8.11px,3.63px 6.23px)';
+const MARCA_CHECKBOX_BACKUP = 'polygon(1.88px 7.27px,5.28px 10.68px,11.14px 3.3px,9.5px 2px,5.11px 7.53px,3.37px 5.79px)';
+
+/** Regras CSS de uma checkbox medida da fiel (mesma lógica para Plano e
+ *  Backup; muda só o escopo, o layout da caixa e o polígono da marca). */
+function regrasCheckboxMedida(seletor, caixa, marca) {
+  return `${seletor}{-webkit-appearance:none;appearance:none;position:relative;${caixa}border:1px solid light-dark(rgb(118,118,118),rgb(133,133,133));border-radius:2.5px;background:light-dark(rgb(255,255,255),rgb(59,59,59))}`
+    + `${seletor}:checked{background:var(--accent-fill);border-color:transparent;border-radius:2px}`
+    + `${seletor}:checked::after{content:"";position:absolute;left:-1px;top:-1px;width:${marca.lado}px;height:${marca.lado}px;background:light-dark(rgb(255,255,255),rgb(59,59,59));-webkit-clip-path:${marca.poligono};clip-path:${marca.poligono}}`
+    + `${seletor}:focus-visible{outline:none}`
+    + `${seletor}:focus-visible::before{content:"";position:absolute;left:-4px;top:-4px;width:${marca.lado + 6}px;height:${marca.lado + 6}px;border:2px solid var(--ring);border-radius:0;box-sizing:border-box;pointer-events:none}`
+    + `${seletor}:hover:not(:checked):not(:disabled){border-color:light-dark(rgb(79,79,79),rgb(172,172,172))}`
+    + `${seletor}:checked:hover:not(:disabled){background:light-dark(rgb(20,20,20),rgb(255,255,255))}`
+    + `${seletor}:disabled:not(:checked){border-color:light-dark(rgba(191,191,191,0.7),rgb(98,98,98));background:light-dark(rgba(245,245,245,0.7),rgb(59,59,59))}`
+    + `${seletor}:disabled:checked{background:light-dark(rgb(209,209,209),rgb(117,117,117));border-color:transparent}`
+    + `${seletor}:disabled:checked::after{background:light-dark(rgb(237,237,237),rgb(59,59,59))}`;
+}
+
+/** Checkbox das linhas do Plano (14px), só no WebKit; idempotente. */
+function aplicarEstiloCheckboxPlano(plataforma) {
+  if (!plataformaUsaCorrecoesWebKit(plataforma)) return false;
+  if (typeof document === 'undefined' || !document.head) return false;
+  if (document.getElementById('shim-checkbox-plano')) return true;
   const estilo = document.createElement('style');
   estilo.id = 'shim-checkbox-plano';
-  /* Polígono da marca em px CSS relativo ao canto externo da caixa
-     (vértices medidos na fiel: ponta esquerda, base, ponta direita,
-     lado interno da ponta, entalhe e lado interno esquerdo). */
-  const marca = 'polygon(2.03px 7.83px,5.69px 11.5px,12px 3.55px,10.24px 2.15px,5.5px 8.11px,3.63px 6.23px)';
-  estilo.textContent = '.study-plan-row>input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;border:1px solid light-dark(rgb(118,118,118),rgb(133,133,133));border-radius:2.5px;background:light-dark(rgb(255,255,255),rgb(59,59,59))}'
-    + '.study-plan-row>input[type=checkbox]:checked{background:var(--accent-fill);border-color:transparent;border-radius:2px}'
-    + '.study-plan-row>input[type=checkbox]:checked::after{content:"";position:absolute;left:-1px;top:-1px;width:14px;height:14px;background:light-dark(rgb(255,255,255),rgb(59,59,59));-webkit-clip-path:' + marca + ';clip-path:' + marca + '}'
-    + '.study-plan-row>input[type=checkbox]:focus-visible{outline:2px solid var(--accent-fill);outline-offset:1px}';
+  estilo.textContent = regrasCheckboxMedida(SEL_CHECKBOX_PLANO, '', {lado: 14, poligono: MARCA_CHECKBOX_PLANO});
   document.head.appendChild(estilo);
   registrarReal('checkboxPlano', 'override da checkbox do Plano aplicado (caixa 14px, raio 2.5/2px, marca de 6 vertices medida)');
+  return true;
 }
 
 /** Seção Provas do Plano inteiro (plano-inteiro, 15/12): sem
@@ -39667,36 +39754,24 @@ function aplicarEstiloAlcaTextarea() {
   registrarReal('alcaTextarea', 'override da alça de redimensionar aplicado (dois traços recuados do canto)');
 }
 
-/** Checkbox das linhas do Backup (`.mesa-bkp-check`: "Incluir sessões"
- *  do Compartilhar e as opções da prévia da restauração; medido
- *  15/12 nas fotos da prévia do r3par dos dois lados, nos dois
- *  temas): sem regra de appearance no autor (só
- *  `.mesa-bkp-check input{accent-color:var(--primary)}`), o Chromium
- *  pinta caixa quadrada de 13px — recuo de 1px na 1ª linha do arco
- *  (≈ raio 2px), borda rgb(118,118,118) claro / rgb(133,133,133)
- *  escuro, interior branco/#3B3B3B — e o WebKit pinta squircle
- *  (recuo de 2,5px na 1ª linha, borda rgb(62,62,62) no claro).
- *  Mesma causa e mesmos valores medidos da checkbox do Plano;
- *  `--primary` é `var(--accent-fill)` (o token do `accent-color`
- *  do autor), então a marcada reutiliza o preenchimento e a marca
- *  daquela correção, escalados da caixa de 14px para 13px.
- *  O `appearance` computado diverge da fiel (`none` × `auto`) —
- *  é o custo de desligar a pintura nativa do WebKit. */
-function aplicarEstiloCheckboxBackup() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById('shim-checkbox-backup')) return;
+/** Checkbox das linhas do Backup (13px, `.mesa-bkp-check`: "Incluir
+ *  sessões" do Compartilhar e opções da prévia), mesma lógica e
+ *  medidas da checkbox do Plano (13px escalado, sem duplicar regras);
+ *  só no WebKit, idempotente. */
+function aplicarEstiloCheckboxBackup(plataforma) {
+  if (!plataformaUsaCorrecoesWebKit(plataforma)) return false;
+  if (typeof document === 'undefined' || !document.head) return false;
+  if (document.getElementById('shim-checkbox-backup')) return true;
   const estilo = document.createElement('style');
   estilo.id = 'shim-checkbox-backup';
-  estilo.textContent = '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;width:13px;height:13px;min-width:0;min-height:0;padding:0;box-sizing:border-box;flex:none;margin:0;border:1px solid light-dark(rgb(118,118,118),rgb(133,133,133));border-radius:2px;background:var(--raised)}'
-    + '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]:checked{background:var(--accent-fill);border-color:var(--accent-fill)}'
-    + '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]:checked::after{content:"";position:absolute;left:4px;top:1px;width:3px;height:7px;border-right:2px solid light-dark(rgb(255,255,255),rgb(38,38,38));border-bottom:2px solid light-dark(rgb(255,255,255),rgb(38,38,38));transform:rotate(45deg)}'
-    + '#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]:focus-visible{outline:2px solid var(--accent-fill);outline-offset:1px}';
+  estilo.textContent = regrasCheckboxMedida(SEL_CHECKBOX_BACKUP, CAIXA_CHECKBOX_BACKUP, {lado: 13, poligono: MARCA_CHECKBOX_BACKUP});
   document.head.appendChild(estilo);
-  registrarReal('checkboxBackup', 'override da checkbox do Backup aplicado (caixa 13px, raio 2px)');
+  registrarReal('checkboxBackup', 'override da checkbox do Backup aplicado (caixa 13px, raio 2.5/2px, marca de 6 vertices medida)');
+  return true;
 }
 
-/** Campo de pasta do Backup (`.mesa-bkp-row` de texto: destino,
- *  destino do Git e do Compartilhar; medido 15/12 nos despejos
+/** Campo de pasta do Backup (`.mesa-bkp-row` de texto: destino e do
+ *  Compartilhar; medido 15/12 nos despejos
  *  travados dos dois temas): a fiel fecha em 180px — o
  *  `min-width:180px` do autor — e o porte em 192px, alargando a
  *  seção em 12px (o botão seguinte desloca junto). O tamanho
@@ -41657,8 +41732,10 @@ async function executarPedidoMesa(pedido) {
        valida o pedido; por id lê a peça publicada na loja da conversa
        (`store.list`/`store.read`) e peça ausente/incompleta é `MISSING` com
        `invalidValue`; entradas desconhecidas recusam com `BAD_INPUT` contra as
-       declaradas pela peça antes de rodar o roteiro. Sem captura: o executor
-       não tem janela oculta para a folha (limite no RESULTADO). */
+       declaradas pela peça antes de rodar o roteiro. A inspeção roda com
+       `capture:true` (`inspectPiece`, `desk/activity-preview.cjs:174-223`) e
+       devolve `screenshot` (PNG base64 + width/height) além de
+       passos/avisos/quadros/entradas/bloqueante. */
     const peca = obterPeca12();
     const montado = peca.montarPayloadVerPeca(plano);
     let definicao = montado.spec?.peca;
@@ -41672,7 +41749,9 @@ async function executarPedidoMesa(pedido) {
       if (!definicao) throw erroPecaIdAusente(montado.pecaId);
     }
     validarEntradasVerPeca({peca: definicao}, montado.entradas);
-    const inspecao = await inspecionarPecaExecutor12(definicao, montado.entradas);
+    const inspecao = await inspecionarPecaExecutor12(definicao, montado.entradas, {
+      capture: true, theme: montado.theme, width: montado.width,
+    });
     return {viewed: true, ...inspecao, ...(montado.pecaId ? {pecaId: montado.pecaId} : {})};
   }
   if (pedido.kind === 'figure-inspect') {
@@ -42170,72 +42249,127 @@ async function xournalPathExecutor12() {
 }
 
 /**
- * Inspeção de peça no executor (fatia 12): o CSP da casca bloqueia o
- * `new Function` local (e o script inline de um `srcdoc`), então — como
- * a janela oculta sandboxada da fiel — a gravação dupla roda num
- * documento de análise servido pelo protocolo `mesa-activity://`
- * (lib inline, roteiro como código literal) e volta por postMessage.
- * O documento temporário é gravado pelo comando do card
+ * Inspeção de peça no executor (fatia 12; captura da folha como a 1.5.3):
+ * o CSP da casca bloqueia o `new Function` local (e o script inline de um
+ * `srcdoc`), então — como a janela oculta sandboxada da fiel — a gravação
+ * dupla roda num documento de análise servido pelo protocolo
+ * `mesa-activity://` (lib inline, roteiro como código literal) e volta por
+ * postMessage. O documento temporário é gravado pelo comando do card
  * (`casca_atividade_doc_gravar`) fora da loja de atividades: não
  * aparece em nenhuma lista. Fora da janela (teste Node) o caminho
  * síncrono puro responde. O CSS de tema é opcional aqui: o documento
  * é invisível e `__summaB7` pode ainda não ter sido publicado pelo
  * ESM do renderer na corrida de boot da sonda.
+ *
+ * Com `capture` (padrão no `inspectPiece` fiel,
+ * `desk/activity-preview.cjs:177,201-209`), a folha é pintada
+ * (`inspecionar.pintarFolha`, `inspecionar.mjs:79-133`) no documento da
+ * análise com `folha: true`, o conteúdo é medido na largura limpa
+ * (`cleanWidth`, `:55-59,180`) e impresso pela impressora oculta do porte
+ * (`casca_mesa_imprimir`), devolvendo `screenshot: {mimeType:'image/png',
+ * data, width, height}` na altura capturada
+ * (`Math.min(MAX_CAPTURE, Math.max(120, contentHeight || 360))`, `:201`).
+ * `checkPiece` passa `capture:false` (`:229-236`) e não captura.
  * @param {any} definicao peça normalizada @param {Record<string, string>} entradas
- * @returns {Promise<any>} passos/avisos/quadros/entradas/bloqueante
+ * @param {{capture?: boolean, theme?: any, width?: any}} [opcoes]
+ * @returns {Promise<any>} passos/avisos/quadros/entradas/bloqueante/screenshot
  */
-async function inspecionarPecaExecutor12(definicao, entradas) {
+async function inspecionarPecaExecutor12(definicao, entradas, opcoes = {}) {
   const peca = obterPeca12();
+  const capturar = opcoes.capture !== false;
+  const tema = temaVerPeca(opcoes.theme);
+  const largura = larguraVerPeca(opcoes.width, 800);
+  const entradasLimpa = entradas && typeof entradas === 'object' ? entradas : {};
+  const comDocumento = typeof document !== 'undefined';
+  /** @type {any} */
+  let inspecao = null;
   try {
-    return peca.inspecionarRoteiro(definicao, entradas);
+    inspecao = peca.inspecionarRoteiro(definicao, entradasLimpa, {
+      folha: capturar && comDocumento,
+      documento: comDocumento ? document : null,
+    });
   } catch (erroInspecao) {
     const mensagem = erroInspecao instanceof Error ? erroInspecao.message : String(erroInspecao);
     if (!/unsafe-eval|Content Security|Refused to evaluate/.test(mensagem)) throw erroInspecao;
   }
-  const codigoAnalise = peca.montarCodigoAnalisePeca(definicao, entradas);
-  const idAnalise = `act-analise12-${Date.now().toString(36)}${Math.floor(Math.random() * 46656).toString(36)}`;
-  /* Sem `normalizarSpecAtividade`: o teto de `js` da spec do modelo
-     (32 KiB) barraria a lib do kit, que é interna e confiável. */
-  const documento = montarDocumentoAtividade(
-    {title: 'análise de peça', html: '', css: '', js: codigoAnalise},
-    {id: idAnalise, version: 1, hash: 'analise'},
-    nucleosB7().ajudantes.documentThemeCss?.('system', 'graphite') || '',
-  );
-  await invoke('casca_atividade_doc_gravar', {id: idAnalise, versao: 1, html: documento});
-  const quadro = document.createElement('iframe');
-  quadro.style.cssText = 'position:fixed;left:-10000px;top:0;width:760px;height:900px;visibility:hidden;border:0';
-  quadro.title = 'Análise de peça';
-  const resultado = await new Promise((resolve, reject) => {
-    const prazo = setTimeout(() => {
-      window.removeEventListener('message', aoReceber);
-      reject(new Error('A análise da peça não voltou em 10000 ms.'));
-    }, 10000);
-    /** @param {MessageEvent} evento */
-    const aoReceber = (evento) => {
-      if (evento.source !== quadro.contentWindow) return;
-      const dados = evento.data;
-      if (!dados || dados.v !== 1 || dados.type !== 'peca-run-result') return;
-      clearTimeout(prazo);
-      window.removeEventListener('message', aoReceber);
-      resolve(dados.payload);
+  if (!inspecao) {
+    const codigoAnalise = peca.montarCodigoAnalisePeca(definicao, entradasLimpa, {folha: capturar});
+    const idAnalise = `act-analise12-${Date.now().toString(36)}${Math.floor(Math.random() * 46656).toString(36)}`;
+    /* Sem `normalizarSpecAtividade`: o teto de `js` da spec do modelo
+       (32 KiB) barraria a lib do kit, que é interna e confiável. */
+    const documento = montarDocumentoAtividade(
+      {title: 'análise de peça', html: '', css: capturar ? peca.cssRoteiro() : '', js: codigoAnalise},
+      {id: idAnalise, version: 1, hash: 'analise', theme: tema},
+      nucleosB7().ajudantes.documentThemeCss?.(tema, 'graphite') || '',
+    );
+    await invoke('casca_atividade_doc_gravar', {id: idAnalise, versao: 1, html: documento});
+    const quadro = document.createElement('iframe');
+    quadro.style.cssText = `position:fixed;left:-10000px;top:0;width:${capturar ? largura : 760}px;height:900px;visibility:hidden;border:0`;
+    quadro.title = 'Análise de peça';
+    const resultado = await new Promise((resolve, reject) => {
+      const prazo = setTimeout(() => {
+        window.removeEventListener('message', aoReceber);
+        reject(new Error('A análise da peça não voltou em 10000 ms.'));
+      }, 10000);
+      /** @param {MessageEvent} evento */
+      const aoReceber = (evento) => {
+        if (evento.source !== quadro.contentWindow) return;
+        const dados = evento.data;
+        if (!dados || dados.v !== 1 || dados.type !== 'peca-run-result') return;
+        clearTimeout(prazo);
+        window.removeEventListener('message', aoReceber);
+        resolve(dados.payload);
+      };
+      window.addEventListener('message', aoReceber);
+      quadro.src = `mesa-activity://${idAnalise}--v1/index.html`;
+      (document.body || document.documentElement).appendChild(quadro);
+    }).finally(() => quadro.remove());
+    if (resultado?.erro) {
+      throw erroMensagemPeca(idiomaPeca12(), 'pieceRecording', {received: resultado.erro});
+    }
+    const avisos = resultado?.avisos || [];
+    inspecao = {
+      passos: resultado?.passos, avisos, quadros: resultado?.quadros, entradas: resultado?.entradas || {},
+      bloqueante: avisos.some((aviso) => aviso?.bloqueante === true),
+      ...(typeof resultado?.folhaHtml === 'string' ? {folhaHtml: resultado.folhaHtml} : {}),
     };
-    window.addEventListener('message', aoReceber);
-    quadro.src = `mesa-activity://${idAnalise}--v1/index.html`;
-    (document.body || document.documentElement).appendChild(quadro);
-  }).finally(() => quadro.remove());
-  if (resultado?.erro) {
-    throw erroMensagemPeca(idiomaPeca12(), 'pieceRecording', {received: resultado.erro});
   }
-  const avisos = resultado?.avisos || [];
-  return {
-    passos: resultado?.passos, avisos, quadros: resultado?.quadros, entradas: resultado?.entradas || {},
-    bloqueante: avisos.some((aviso) => aviso?.bloqueante === true),
+  /** @type {any} */
+  const saida = {
+    passos: inspecao.passos,
+    avisos: inspecao.avisos,
+    quadros: inspecao.quadros,
+    entradas: inspecao.entradas,
+    bloqueante: inspecao.bloqueante,
   };
+  if (capturar) {
+    const folhaHtml = typeof inspecao.folhaHtml === 'string' ? inspecao.folhaHtml : '';
+    const documentoFolha = montarDocumentoAtividade(
+      {title: definicao?.titulo || 'folha de peça', html: folhaHtml, css: peca.cssRoteiro(), js: ''},
+      {id: 'previa-folha', version: 1, hash: 'folha', theme: tema},
+      nucleosB7().ajudantes.documentThemeCss?.(tema, 'graphite') || '',
+      {estatico: true, idioma: idiomaPeca12()},
+    );
+    const impressora = obterImpressora();
+    if (typeof impressora.medirFolha !== 'function') {
+      throw new Error('impressão: medição da folha indisponível (falta medirFolha na impressora).');
+    }
+    const contentHeight = await impressora.medirFolha(documentoFolha, largura);
+    const capturada = alturaCapturaPeca(contentHeight);
+    const impresso = await impressora.imprimir(documentoFolha, {largura, altura: capturada, tema});
+    saida.screenshot = {
+      mimeType: 'image/png',
+      data: impresso.data,
+      width: Number(impresso.width) || largura,
+      height: Number(impresso.height) || capturada,
+    };
+  }
+  return saida;
 }
 
-/** `checkPiece` no executor: inspeciona com as entradas da revisão e recusa com os bloqueantes juntos. @param {any} definicao @param {Record<string, string>} [entradas] */
+/** `checkPiece` no executor: inspeciona com as entradas da revisão e recusa com os bloqueantes juntos; `capture:false` (`activity-preview.cjs:233-234`) não traz screenshot. @param {any} definicao @param {Record<string, string>} [entradas] */
 async function verificarPecaExecutor12(definicao, entradas = {}) {
-  const resultado = await inspecionarPecaExecutor12(definicao, entradas);
+  const resultado = await inspecionarPecaExecutor12(definicao, entradas, {capture: false});
   if (resultado.bloqueante) {
     const motivos = resultado.avisos.filter((aviso) => aviso.bloqueante).map((aviso) => aviso.texto).join('; ');
     throw erroMensagemPeca(idiomaPeca12(), 'pieceBlocked', {reasons: motivos});
@@ -42853,11 +42987,12 @@ const deskReal = {
       aplicarEstiloPlaceholderComposer();
       aplicarEstiloSpinnerPagina();
       aplicarEstiloBackupGeometria();
-      aplicarEstiloCheckboxPlano();
+      aplicarEstiloCheckboxPlano(plataformaAtual());
       aplicarEstiloPlanoLineHeight();
       aplicarEstiloAlcaTextarea();
-      aplicarEstiloCheckboxBackup();
+      aplicarEstiloCheckboxBackup(plataformaAtual());
       aplicarEstiloCampoPastaBackup();
+      instalarCorteGitBackup(typeof document === 'undefined' ? null : document);
       aplicarEstiloMateriasLineHeight();
       aplicarEstiloProximosLineHeight();
       aplicarEstiloLeitorLineHeight();
@@ -44526,7 +44661,7 @@ function backupPreguicoso() {
 for (const nomeBackup of [
   'backupStatus', 'backupList', 'backupPickFolder', 'backupConfig',
   'backupRun', 'backupVerify', 'backupRestorePreview', 'backupRestoreApply',
-  'backupRestoreCancel', 'backupActiveCourse', 'backupGitPush',
+  'backupRestoreCancel', 'backupActiveCourse',
   'sharePickFile', 'shareExportCourse', 'shareImportPreview',
   'shareImportCourse', 'backupOpenFolder',
 ]) {
@@ -46298,6 +46433,59 @@ async function sondarProvaLateral(modo) {
       registrarReal('sondaF12', 'documento da peça em tela cheia');
     } catch (erroPeca) {
       registrarReal('sondaF12', `erro: ${erroPeca instanceof Error ? erroPeca.message : String(erroPeca)}`);
+    }
+    return;
+  }
+  if (modo === 'pecainspect') {
+    registrarReal('sondaPI', 'inicio da sonda do piece-inspect');
+    /* Captura da folha no `piece-inspect` (`desk/activity-preview.cjs:174-223`,
+       `desk/activity-host.cjs:198-214`): roda o mesmo pedido do executor
+       (`piece-inspect`, o roteiro do `viewPiece` da ponte) com uma peça
+       sintética e mostra o PNG devolvido em `screenshot` na janela, em
+       tamanho natural — a orquestradora fotografa a janela e compara com
+       o `inspectPiece` da 1.5.3 no mesmo tema. Sem dados reais. */
+    try {
+      await esperarSonda(() => typeof globalThis.__summaB7?.ajudantes?.documentThemeCss === 'function', 30000);
+      const planoPeca = {
+        kit: 'roteiro', titulo: 'Busca linear', arquivo: 'busca.js', linguagem: 'JavaScript',
+        codigo: ['function busca(v, alvo) {', '  for (var i = 0; i < v.length; i++) {', '    if (v[i] === alvo) return i;', '  }', '  return -1;', '}'],
+        entradas: {alvo: {valor: '5', rotulo: 'alvo'}},
+        roteiro: 'function (k, e) { var v = k.vetor("v", [3, 1, 4, 1, 5]); k.linha(1, "comeca no indice 0"); v.marcar(0, "atual"); k.linha(3, "achou o 5 no indice 4"); v.marcar(4, "achado"); }',
+        alternativeMarkdown: 'Busca linear passo a passo',
+      };
+      const temaAtual = document.documentElement?.dataset?.theme || estadoEmMemoria.theme || 'light';
+      const temaPedido = temaAtual === 'dark' || temaAtual === 'escuro' ? 'escuro' : 'claro';
+      const resposta = await executarPedidoMesa({
+        id: 'sonda-pecainspect', kind: 'piece-inspect', peca: planoPeca,
+        entradas: {alvo: '5'}, tema: temaPedido, largura: 800,
+      });
+      const shot = resposta?.screenshot;
+      if (resposta?.viewed !== true || !shot?.data) {
+        registrarReal('sondaPI', `sem captura: ${JSON.stringify(resposta).slice(0, 300)}`);
+        return;
+      }
+      let assinatura = '';
+      try {
+        const cru = atob(String(shot.data).slice(0, 12));
+        assinatura = Array.from(cru, (c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join(' ');
+      } catch { /* base64 inválido vira assinatura vazia */ }
+      const pngOk = assinatura.startsWith('89 50 4e 47 0d 0a 1a 0a');
+      registrarReal('sondaPI', `captura ok ${shot.width}x${shot.height} tema=${temaPedido} bytes=${String(shot.data).length} png=${pngOk ? 'ok' : `invalido(${assinatura})`} passos=${resposta.passos} quadros=${resposta.quadros?.length || 0}`);
+      const capa = document.createElement('div');
+      capa.id = 'sonda-peca-inspect';
+      capa.style.cssText = 'position:fixed;inset:0;z-index:2147483647;margin:0;padding:0;background:#808080;overflow:auto';
+      const imagem = document.createElement('img');
+      imagem.id = 'sonda-peca-inspect-png';
+      imagem.alt = 'folha da peça (piece-inspect)';
+      imagem.style.cssText = 'display:block;margin:0;width:auto;height:auto';
+      imagem.src = `data:image/png;base64,${shot.data}`;
+      capa.append(imagem);
+      (document.body || document.documentElement).append(capa);
+      try { await imagem.decode?.(); } catch { /* imagem ainda decodifica */ }
+      await new Promise((resolver) => setTimeout(resolver, 600));
+      registrarReal('sondaPI', 'folha na tela');
+    } catch (erroPecaInspect) {
+      registrarReal('sondaPI', `erro: ${erroPecaInspect instanceof Error ? erroPecaInspect.message : String(erroPecaInspect)}`);
     }
     return;
   }

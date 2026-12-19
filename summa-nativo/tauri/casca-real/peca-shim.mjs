@@ -283,12 +283,30 @@ export function montarLibRoteiro() {
   };
   /* Análise headless do executor (fatia 12): o CSP da casca bloqueia a
      avaliação de string da janela principal — como a janela oculta da
-     fiel, a gravação dupla roda no documento sandboxado da atividade. */
-  window.__summaAnalisarRoteiro = (def, entradas) => {
+     fiel, a gravação dupla roda no documento sandboxado da atividade.
+     Com pintar (captura da folha, activity-preview.cjs:182,201-209),
+     pinta a folha com inspecionar.pintarFolha no próprio documento
+     (transporte.mjs:213) e mede a altura pelo measure() do runtime
+     (activity-page-script.mjs): body + margens e scrollHeight maior. */
+  window.__summaAnalisarRoteiro = (def, entradas, pintar) => {
     const elementos = estruturas(def.textos);
     const stage = palco();
     const gravar = gravador(elementos, stage.medidas, def.textos);
-    return inspecionar(gravar, stage.medirArvore, def.textos, elementos.mensagem).analisar(def, entradas);
+    const inspetor = inspecionar(gravar, stage.medirArvore, def.textos, elementos.mensagem);
+    const resultado = inspetor.analisar(def, entradas);
+    if (pintar !== true) return resultado;
+    const raiz = document.getElementById('mesa-activity-root');
+    inspetor.pintarFolha(raiz, def, resultado, stage);
+    const doc = document.documentElement;
+    const body = document.body;
+    let altura = 0;
+    if (body) {
+      const style = window.getComputedStyle(body);
+      altura = body.getBoundingClientRect().height + (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
+    }
+    if (doc && doc.scrollHeight > doc.clientHeight) altura = Math.max(altura, doc.scrollHeight);
+    altura = Math.ceil(altura);
+    return {resultado, folhaHtml: raiz.innerHTML, folhaAltura: altura > 0 ? altura : 0};
   };
 })();`;
   return libRoteiroCache;
@@ -338,9 +356,9 @@ export function montarCorpoPeca(peca, idioma) {
  * postMessage. Espelho da janela oculta de `activity-preview.cjs` para
  * quando o CSP da casca bloqueia o `new Function` local.
  */
-export function montarCorpoAnalisePeca(peca, entradasBrutas, idioma) {
+export function montarCorpoAnalisePeca(peca, entradasBrutas, idioma, opcoes = {}) {
   const abre = '<scr' + 'ipt>'; const fecha = '</scr' + 'ipt>';
-  const {lib, corredor} = partesAnalisePeca(peca, entradasBrutas, idioma);
+  const {lib, corredor} = partesAnalisePeca(peca, entradasBrutas, idioma, opcoes);
   return `${abre}${escaparScriptPeca(lib)}${fecha}\n${abre}${escaparScriptPeca(corredor)}${fecha}`;
 }
 
@@ -350,23 +368,31 @@ export function montarCorpoAnalisePeca(peca, entradasBrutas, idioma) {
  * executor passa este código como `spec.js`, que o documento roda em
  * bloco de script próprio.
  * @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma
+ * @param {{folha?: boolean}} [opcoes]
  */
-export function montarCodigoAnalisePeca(peca, entradasBrutas, idioma) {
-  const {lib, corredor} = partesAnalisePeca(peca, entradasBrutas, idioma);
+export function montarCodigoAnalisePeca(peca, entradasBrutas, idioma, opcoes = {}) {
+  const {lib, corredor} = partesAnalisePeca(peca, entradasBrutas, idioma, opcoes);
   return `${escaparScriptPeca(lib)}\n${escaparScriptPeca(corredor)}`;
 }
 
-/** @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma */
-function partesAnalisePeca(peca, entradasBrutas, idioma) {
+/** @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma @param {{folha?: boolean}} [opcoes] */
+function partesAnalisePeca(peca, entradasBrutas, idioma, opcoes = {}) {
   const textos = textosRoteiroShim(idioma);
   const valores = Object.fromEntries(Object.entries(peca.entradas || {}).map(([nome, entrada]) => [nome, entrada.valor]));
   for (const [nome, valor] of Object.entries(entradasBrutas || {})) valores[nome] = valor;
-  const definicao = {titulo: peca.titulo, codigo: peca.codigo, textos};
+  const folha = opcoes.folha === true;
+  const definicao = {
+    kit: peca.kit, titulo: peca.titulo, arquivo: peca.arquivo, linguagem: peca.linguagem,
+    codigo: peca.codigo, entradas: peca.entradas, textos,
+  };
   const corredor = `try {
-  var resultado = window.__summaAnalisarRoteiro({...${JSON.stringify(definicao)}, roteiro: (
+  var bruto = window.__summaAnalisarRoteiro({...${JSON.stringify(definicao)}, roteiro: (
 ${peca.roteiro}
-)}, ${JSON.stringify(valores)});
-  window.parent.postMessage({v: 1, type: 'peca-run-result', payload: {passos: resultado.passos, avisos: resultado.avisos, quadros: resultado.quadros, entradas: ${JSON.stringify(valores)}}}, '*');
+)}, ${JSON.stringify(valores)}, ${folha ? 'true' : 'false'});
+  var resultado = bruto && bruto.resultado ? bruto.resultado : bruto;
+  var payload = {passos: resultado.passos, avisos: resultado.avisos, quadros: resultado.quadros, entradas: ${JSON.stringify(valores)}};
+  ${folha ? "if (bruto && typeof bruto.folhaHtml === 'string') payload.folhaHtml = bruto.folhaHtml;" : ''}
+  window.parent.postMessage({v: 1, type: 'peca-run-result', payload: payload}, '*');
 } catch (erroAnalise) {
   window.parent.postMessage({v: 1, type: 'peca-run-result', payload: {erro: String((erroAnalise && erroAnalise.message) || erroAnalise)}}, '*');
 }`;
@@ -380,11 +406,43 @@ function funcaoRoteiro(texto) {
 }
 
 /**
- * Executa o roteiro duas vezes no kit puro e devolve o resultado de
- * `inspectPiece` sem a captura (passos, avisos, quadros, entradas).
- * @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma
+ * `cleanWidth` fiel (`desk/activity-preview.cjs:55-59`; padrão 800 em `:180`;
+ * MIN_WIDTH/MAX_WIDTH 240/1600 em `:32-33`).
+ * @param {unknown} valor @param {number} [padrao]
  */
-export function inspecionarRoteiro(peca, entradasBrutas, idioma) {
+export function larguraVerPeca(valor, padrao = 800) {
+  const numero = Math.round(Number(valor));
+  if (!Number.isFinite(numero) || numero <= 0) return padrao;
+  return Math.min(1600, Math.max(240, numero));
+}
+
+/**
+ * `cleanTheme` fiel (`desk/activity-preview.cjs:61-63`; padrão claro em `:178`).
+ * @param {unknown} valor
+ */
+export function temaVerPeca(valor) {
+  return valor === 'escuro' || valor === 'dark' ? 'dark' : 'light';
+}
+
+/**
+ * Altura da folha capturada (`desk/activity-preview.cjs:201`): mínimo 120,
+ * máximo `MAX_CAPTURE` 4000, padrão 360 quando o conteúdo mediu 0.
+ * @param {unknown} contentHeight
+ */
+export function alturaCapturaPeca(contentHeight) {
+  return Math.min(4000, Math.max(120, /** @type {any} */ (contentHeight) || 360));
+}
+
+/**
+ * Executa o roteiro duas vezes no kit puro e devolve o resultado de
+ * `inspectPiece` sem a captura (passos, avisos, quadros, entradas). Com
+ * `opcoes.folha` e um documento, pinta a folha num nó solto (como o
+ * `pintarFolha` do documento sandboxado da 1.5.3, `transporte.mjs:213`) e
+ * devolve também `folhaHtml`.
+ * @param {any} peca @param {Record<string, string>} entradasBrutas @param {string} idioma
+ * @param {{folha?: boolean, documento?: any}} [opcoes]
+ */
+export function inspecionarRoteiro(peca, entradasBrutas, idioma, opcoes = {}) {
   const textos = textosRoteiroShim(idioma);
   const valores = Object.fromEntries(Object.entries(peca.entradas || {}).map(([nome, entrada]) => [nome, entrada.valor]));
   for (const [nome, valor] of Object.entries(entradasBrutas || {})) valores[nome] = valor;
@@ -393,8 +451,9 @@ export function inspecionarRoteiro(peca, entradasBrutas, idioma) {
   const gravar = gravador(elemento, estagio.medidas, textos);
   const inspetor = inspecionar(gravar, estagio.medirArvore, textos, elemento.mensagem);
   let resultado;
+  let definicao;
   try {
-    const definicao = {titulo: peca.titulo, codigo: peca.codigo, roteiro: funcaoRoteiro(peca.roteiro)};
+    definicao = {...peca, roteiro: funcaoRoteiro(peca.roteiro)};
     resultado = inspetor.analisar(definicao, valores);
   } catch (erro) {
     const recebido = erro instanceof Error ? erro.message : String(erro);
@@ -405,10 +464,22 @@ export function inspecionarRoteiro(peca, entradasBrutas, idioma) {
     throw erroMensagemPeca(idioma, 'pieceRecording', {received: descreverRecebido(passos)});
   }
   const avisos = resultado.avisos;
-  return {
+  /** @type {Record<string, unknown>} */
+  const saida = {
     passos, avisos, quadros: resultado.quadros, entradas: valores,
     bloqueante: avisos.some((aviso) => aviso?.bloqueante === true),
   };
+  if (opcoes.folha === true && opcoes.documento && typeof opcoes.documento.createElement === 'function') {
+    try {
+      const raiz = opcoes.documento.createElement('div');
+      inspetor.pintarFolha(raiz, definicao, resultado, estagio);
+      saida.folhaHtml = raiz.innerHTML;
+    } catch (erro) {
+      const recebido = erro instanceof Error ? erro.message : String(erro);
+      throw erroMensagemPeca(idioma, 'pieceRecording', {received: recebido});
+    }
+  }
+  return saida;
 }
 
 /**
@@ -435,10 +506,10 @@ export function criarMetodosPeca(deps = {}) {
     montarLibRoteiro,
     cssRoteiro: () => CSS_ROTEIRO,
     montarCorpoPeca: (peca) => montarCorpoPeca(normalizarPeca(peca, idioma()), idioma()),
-    montarCorpoAnalisePeca: (peca, entradas = {}) => montarCorpoAnalisePeca(normalizarPeca(peca, idioma()), entradas, idioma()),
-    montarCodigoAnalisePeca: (peca, entradas = {}) => montarCodigoAnalisePeca(normalizarPeca(peca, idioma()), entradas, idioma()),
+    montarCorpoAnalisePeca: (peca, entradas = {}, opcoes = {}) => montarCorpoAnalisePeca(normalizarPeca(peca, idioma()), entradas, idioma(), opcoes),
+    montarCodigoAnalisePeca: (peca, entradas = {}, opcoes = {}) => montarCodigoAnalisePeca(normalizarPeca(peca, idioma()), entradas, idioma(), opcoes),
     idiomaPeca: idioma,
-    inspecionarRoteiro: (bruta, entradas = {}) => inspecionarRoteiro(normalizarPeca(bruta, idioma()), entradas, idioma()),
+    inspecionarRoteiro: (bruta, entradas = {}, opcoes = {}) => inspecionarRoteiro(normalizarPeca(bruta, idioma()), entradas, idioma(), opcoes),
     verificarRoteiro: (bruta, entradas = {}) => verificarRoteiro(normalizarPeca(bruta, idioma()), entradas, idioma()),
   };
 }
