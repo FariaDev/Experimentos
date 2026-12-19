@@ -19,6 +19,11 @@ import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
 import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
 import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
+import {
+  TEXTO_OBSERVACAO, TEXTO_ORIGEM, caminhoPdfSelecao, opcoesEstadoSelecao, validarCitar, validarDialogoNotas,
+  validarEnviado, validarEstadoSelecao, validarRelogioProvaCongelado, validarSelecao, validarSelecaoAntes,
+  validarTintaReaberta, validarTintaSalva,
+} from './par-telas/selecao-apoio.mjs';
 
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11sel');
@@ -34,6 +39,7 @@ const GESTOS = path.join(RAIZ_PORT, 'scripts/gestos.bin');
 const ATIVAR_APP = path.join(RAIZ_PORT, 'scripts/ativar-app.swift');
 const TEMA = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
 const TEMA_NOME = TEMA === 'escuro' ? 'dark' : 'light';
+const INSTANTE_MS = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
 const RUNTIME = path.join(PROVA, `tauri-${TEMA}`, 'casca');
 const HOME_PROVA = path.join(PROVA, `home-tauri-${TEMA}`);
 const DESK_LOG = path.join(RUNTIME, 'desk.log');
@@ -41,25 +47,18 @@ const CAMINHO_ESTADO = path.join(CAPTURAS, `estado-${TEMA}.json`);
 let estadoMontado = null;
 
 function opcoesEstadoTravado(raiz, temaAtual) {
-  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
-  const pdfAula = path.join(raiz, 'curso-b1/material/livro-outline.pdf');
-  return {
-    instanteMs,
-    cursoId: 'curso-b1', nomeCurso: 'Curso B11 Sel', pastaCurso: 'curso-b1', opencodePath: FAKE,
-    bounds: {x: 69, y: 49, width: 1191, height: 763},
-    extrasEstado: {passivityNotice: true, pdfs: [{
-      path: pdfAula, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, cursoId: 'curso-b1',
-    }]},
-    pdfNotes: '{"curso-b1": []}\n',
-  };
+  return opcoesEstadoSelecao({
+    lado: 'porte', raiz, tema: temaAtual === 'escuro' ? 'escuro' : 'claro',
+    instanteMs: INSTANTE_MS, opencodePath: FAKE,
+  });
 }
 if (process.argv.includes('--seco')) {
   executarModoSeco({roteiro: 'provar-tauri-b11sel', estado: 'mesa-limpa', lado: 'porte', tema: TEMA, montarOpcoes: opcoesEstadoTravado});
   process.exit(0);
 }
 const iso = criarBaseIsolada('provar-tauri-b11sel');
-const OBSERVACAO = 'rever o teorema desta pagina';
-const ORIGEM = '(livro-outline.pdf, p. 1)';
+const OBSERVACAO = TEXTO_OBSERVACAO;
+const ORIGEM = TEXTO_ORIGEM;
 
 const esperar = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const resumo = (/** @type {unknown} */ valor) => JSON.stringify(valor)?.slice(0, 400);
@@ -68,13 +67,16 @@ function semearRuntime() {
   rmSync(RUNTIME, {recursive: true, force: true});
   rmSync(HOME_PROVA, {recursive: true, force: true});
   mkdirSync(HOME_PROVA, {recursive: true});
-  const pdfAula = path.join(RUNTIME, 'curso-b1/material/livro-outline.pdf');
+  const pdfAula = caminhoPdfSelecao({lado: 'porte', raiz: RUNTIME});
   mkdirSync(path.dirname(pdfAula), {recursive: true});
-  writeFileSync(pdfAula, gerarPdfComOutline());
+  const pdfBytes = gerarPdfComOutline(); writeFileSync(pdfAula, pdfBytes);
   estadoMontado = montarEstadoTravado('mesa-limpa', {
     ...opcoesEstadoTravado(RUNTIME, TEMA), lado: 'porte', raiz: RUNTIME, tema: TEMA,
   });
-  console.log(`estado travado B11sel: hash=${estadoMontado.hash}`);
+  validarEstadoSelecao({
+    lado: 'porte', raiz: RUNTIME, tema: TEMA, instanteMs: INSTANTE_MS, pdfText: pdfBytes.toString('latin1'),
+  });
+  console.log(`estado travado B11sel: hash=${estadoMontado.hash} (sem B.7; tema=${TEMA}; instante=${INSTANTE_MS})`);
 }
 
 function prepararApp() {
@@ -279,12 +281,13 @@ function lancarPorte() {
   const deslocamento = tamanhoLog();
   coletor.ultimos.clear(); coletor.buffers.clear();
   conferirSementeSintetica(RUNTIME, 'Curso B11 Sel');
-const filho = lancarAppIsolado(iso, BIN, [], {
+  const filho = lancarAppIsolado(iso, BIN, [], {
     detached: true,
     env: ambienteIsolado(iso, {
       SUMMA_NATIVO_CASCA: '1',
       SUMMA_NATIVO_CASCA_DIR: RUNTIME,
       SUMMA_NATIVO_LADO_PROVA: 'leitor-sel',
+      SUMMA_NATIVO_RELOGIO_PROVA: String(INSTANTE_MS),
       SUMMA_NATIVO_TUTOR_FAKE: '1',
       SUMMA_NATIVO_FAKE_OPENCODE: FAKE,
       FAKE_OPENCODE_LOG: path.join(RUNTIME, 'fake-serve.jsonl'),
@@ -298,6 +301,18 @@ const filho = lancarAppIsolado(iso, BIN, [], {
   return {filho, deslocamento};
 }
 
+async function confirmarRelogioProva(/** @type {number} */ deslocamento) {
+  const fim = Date.now() + 15000;
+  let texto = '';
+  while (Date.now() < fim) {
+    texto = lerDeskLogBoot(deslocamento);
+    if (/relogioProva[^\n]*?congelado=/i.test(texto)) break;
+    await esperar(500);
+  }
+  const relogio = validarRelogioProvaCongelado(texto, INSTANTE_MS, {lado: 'porte'});
+  console.log(`relógio congelado da prova (porte): congelado=${relogio.congelado}`);
+  return relogio;
+}
 async function derrubar(/** @type {any} */ filho, /** @type {boolean} */ sigkill = false) {
   try { filho.kill(sigkill ? 'SIGKILL' : 'SIGTERM'); } catch { /* já saiu */ }
   await esperar(sigkill ? 1200 : 2500);
@@ -316,12 +331,15 @@ async function boot1() {
   try {
     const pronta = await esperarPayloadComAtivacao('sel-pronta', deslocamento, pid, 120000);
     if (!pronta?.linha) throw new Error(`sonda sel-pronta não apareceu; log:\n${resumo(lerDeskLogBoot(deslocamento).slice(-2000))}`);
+    validarSelecaoAntes(pronta, {lado: 'porte', tema: TEMA});
+    await confirmarRelogioProva(deslocamento);
     console.log(`PRONTA linha=${resumo(pronta.linha)} zoom=${pronta.zoom} inner=${pronta.innerW}x${pronta.innerH}`);
     await esperar(600);
     fotografar(pid, `tauri-${TEMA}-antes.png`);
     gravarEstadoLado({estado: 'mesa-limpa', lado: 'porte', raiz: RUNTIME, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
     const payloadSelecao = await tentarAtePayload('arrastar seleção', 'sel-botao', deslocamento,
       () => arrastarSelecao(pid, pronta.linha, pronta.innerW, pronta.innerH));
+    validarSelecao(payloadSelecao, {lado: 'porte', tema: TEMA});
     console.log(`SELECAO ${resumo(payloadSelecao)}`);
     vereditos.selecao = String(payloadSelecao.selecao || '').includes('Fundamentos');
     fotografar(pid, `tauri-${TEMA}-selecao.png`);
@@ -339,6 +357,7 @@ async function boot1() {
       payloadDraft = await esperarPayload('sel-draft', deslocamento, 4000);
     }
     if (!payloadDraft) throw new Error('clicar Citar: sel-draft não apareceu após cliques e arrastos refeitos');
+    validarCitar(payloadDraft, {lado: 'porte', tema: TEMA});
     console.log(`DRAFT ${resumo(payloadDraft)}`);
     vereditos.citar = String(payloadDraft.draft || '').includes('Fundamentos') && String(payloadDraft.draft || '').includes('> ') && String(payloadDraft.draft).includes(ORIGEM);
     fotografar(pid, `tauri-${TEMA}-citar.png`);
@@ -358,6 +377,7 @@ async function boot1() {
       payloadEnviou = await esperarPayload('sel-enviou', deslocamento, 3000);
     }
     if (!payloadEnviou) throw new Error('clicar Enviar: sel-enviou não apareceu após clique e Enter');
+    validarEnviado(payloadEnviou, {lado: 'porte', tema: TEMA});
     console.log(`ENVIOU ${resumo(payloadEnviou)}`);
     vereditos.envio = String(payloadEnviou.bolha || '').includes('Fundamentos');
     await esperar(2000);
@@ -395,6 +415,7 @@ async function boot1() {
       if (fresco?.nota) dialogo = fresco;
       console.log(`DIALOGO fresco quote=${resumo(dialogo.quote)}`);
     }
+    validarDialogoNotas(dialogo, {lado: 'porte', tema: TEMA});
     fotografar(pid, `tauri-${TEMA}-tinta-dialogo.png`);
     clicarPonto(pid, dialogo.nota, pronta.innerW, pronta.innerH);
     await esperar(400);
@@ -412,6 +433,7 @@ async function boot1() {
         gestos(pid, ['typekey', OBSERVACAO]);
         clicarPonto(pid, dialogo.salvar, pronta.innerW, pronta.innerH);
       }, 45000);
+    validarTintaSalva(payloadLista, {lado: 'porte', tema: TEMA});
     console.log(`LISTA ${resumo(payloadLista)}`);
     vereditos.tinta = (payloadLista.itens || []).some((/** @type {string} */ item) => item.includes(OBSERVACAO));
     fotografar(pid, `tauri-${TEMA}-tinta-salva.png`);
@@ -433,11 +455,14 @@ async function boot2() {
   try {
     const pronta = await esperarPayloadComAtivacao('sel-pronta', deslocamento, pid, 120000);
     if (!pronta?.linha) throw new Error('reabertura: sel-pronta não apareceu');
+    validarSelecaoAntes(pronta, {lado: 'porte', tema: TEMA});
+    await confirmarRelogioProva(deslocamento);
     await esperar(800);
     gestos(pid, ['activate']);
     gestos(pid, ['cmdshift', '45']);
     const lista = await esperarPayload('tinta-lista', deslocamento, 240000);
     if (!lista) throw new Error(`reabertura: tinta-lista não apareceu; log:\n${resumo(lerDeskLogBoot(deslocamento).slice(-2000))}`);
+    validarTintaReaberta(lista, {lado: 'porte', tema: TEMA});
     console.log(`REABERTA lista=${resumo(lista)}`);
     vereditos.reaberta = (lista.itens || []).some((/** @type {string} */ item) => item.includes(OBSERVACAO));
     fotografar(pid, `tauri-${TEMA}-tinta-reaberta.png`);

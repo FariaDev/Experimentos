@@ -10,14 +10,20 @@ import reviewschedule from '../../casca-real/src/generated/reviewschedule.core.j
 import studystats from '../../casca-real/src/generated/studystats.core.js';
 import {
   projetarActivitiesFiel, projetarActivitiesPorte, projetarArquivosPdf, projetarArquivosXopp,
-  projetarCardsFiel, projetarCardsPorte, projetarChatLibraryFiel, projetarChatLibraryPorte,
+  projetarCofreCursos, projetarCardsFiel, projetarCardsPorte, projetarChatLibraryFiel, projetarChatLibraryPorte,
   projetarConversasFiel, projetarConversasPorte, projetarEstudoFiel, projetarEstudoPorte,
   projetarExamRoundsFiel, projetarExamRoundsPorte, projetarFreeFiel, projetarFreePorte,
   projetarGgbFiel, projetarGgbPorte, projetarMesaBackup, projetarPdfsFiel, projetarPdfsPorte,
   projetarPending, projetarSidechatsFiel, projetarSidechatsPorte,
 } from '../estado-travado-projecao.mjs';
 export {CAMPOS_VOLATEIS_POR_PROCESSO} from '../estado-travado-projecao.mjs';
-export const NOMES_ESTADO_TRAVADO = Object.freeze(['mesa-limpa', 'plano-congelado', 'plano-congelado-vazio', 'revisao-b7a', 'plano-com-prova-b11f6', 'caderno-vazio']);
+export const NOMES_ESTADO_TRAVADO = Object.freeze(['mesa-limpa', 'plano-congelado', 'plano-congelado-vazio', 'revisao-b7a', 'plano-com-prova-b11f6', 'caderno-vazio', 'materias-cofre']);
+/* A pasta nova no cofre (`<vaultPath>/Courses/Physics I/_state.md`) que a 1.5.3
+   lista pelo `_state.md` sem cadastro no config (`desk/courses.cjs:5,25-52`); o
+   rótulo padrão de `Physics I` é `Física I` (DEFAULT_LABELS). */
+export const COFRE_PASTA_MATERIA = 'Physics I';
+export const COFRE_ROTULO_MATERIA = 'Física I';
+export const COFRE_ESTADO_MATERIA = '---\ncourse: Physics I\n---\n';
 export const INSTANTE_CONGELADO_MS = Date.parse('2026-12-14T15:00:00.000Z');
 export const CURSO_ID = 'curso-b1';
 export const CURSO_ID_CONGELADO = 'curso-b1';
@@ -97,13 +103,47 @@ function planoComProvaB11f6(instanteMs) {
   return {tasks: [{id: 'tarefa-b11f6', text: 'Revisar derivadas', done: false, pdf: '', page: 0}], notes: '',
     exams: [{id: 'prova-b11f6', date: dataLocalDe(instanteMs + 3 * 24 * 60 * 60 * 1000), name: 'Simulado B.11f6'}], examDismissedOn: ''};
 }
+/* Semente da recaptura do Plano/revisões sem B.7 (item 7 do plano-14):
+   tarefas todas feitas (o gatilho fica "Plano", sem `· agora`), notas e prova
+   sem B.7 (uma prova em +3 dias do instante; a cena 'vazio' nasce sem tarefas,
+   notas nem provas) e revisões agendadas com due -1/0/+1/+3 (2 para hoje,
+   4 no Caderno — sem `Caderno 1`). O prefixo das estatísticas congeladas
+   troca `semente-b7-*` por `semente-estudo-*`. */
+export const TAREFAS_PLANO_RECAPTURA = Object.freeze([
+  'Ler a introdução do capítulo',
+  'Fazer a lista 1 de exercícios',
+  'Revisar as anotações da aula',
+]);
+export const NOTAS_PLANO_RECAPTURA = 'Revisar a lista 1 antes da prova.';
+export const NOME_PROVA_RECAPTURA = 'Prova de cálculo';
+export const PERGUNTAS_REVISAO_RECAPTURA = Object.freeze([
+  Object.freeze({question: 'O que diz o teorema do valor intermediário?', dias: -1}),
+  Object.freeze({question: 'Qual é a derivada de x^3?', dias: 0}),
+  Object.freeze({question: 'Quando uma matriz é invertível?', dias: 1}),
+  Object.freeze({question: 'O que é uma série convergente?', dias: 3}),
+]);
+export const PREFIXO_STATS_RECAPTURA = 'semente-estudo';
+/** Plano de estudo da recaptura (sem B.7). */
+export function planoEstudoRecaptura(cena = 'normal', instanteMs = INSTANTE_CONGELADO_MS) {
+  if (cena === 'vazio') return {tasks: [], notes: '', exams: [], examDismissedOn: ''};
+  return {tasks: TAREFAS_PLANO_RECAPTURA.map((text, i) => ({id: `tarefa-estudo-${i + 1}`, text, done: true, pdf: '', page: 0})),
+    notes: NOTAS_PLANO_RECAPTURA,
+    exams: [{id: 'prova-estudo-1', date: dataLocalDe(instanteMs + 3 * 24 * 60 * 60 * 1000), name: NOME_PROVA_RECAPTURA}],
+    examDismissedOn: ''};
+}
+/** Revisões agendadas da recaptura (sem B.7): 4 itens com due -1/0/+1/+3 no dia local do instante. */
+export function sementeRevisaoRecaptura(instanteMs = INSTANTE_CONGELADO_MS) {
+  const hoje = diaLocalDe(Math.floor(instanteMs / 1000));
+  const defs = PERGUNTAS_REVISAO_RECAPTURA.map(({question, dias}) => ({question, due: hoje + dias}));
+  return {...montarSementeRevisao(defs), vencendoHoje: 2, hoje};
+}
 /** A loja `study-stats.json` congelada (objeto novo a cada chamada). */
-export function montarStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS) {
+export function montarStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS, prefixoPrompt = 'semente-b7') {
   const hoje = diaDoInstante(instanteMs);
   const activity = {};
   const segundosPorDia = [1800, 2700, 1200, 3600, 900, 2400];
   for (let i = 0; i < 6; i++) activity[String(hoje - i)] = {[CURSO_ID_CONGELADO]: {seconds: segundosPorDia[i], sessions: 1 + (i % 3)}};
-  const prompts = Array.from({length: 4}, (_, i) => ({id: `semente-b7-${i}`, day: hoje - i, courseId: CURSO_ID_CONGELADO,
+  const prompts = Array.from({length: 4}, (_, i) => ({id: `${prefixoPrompt}-${i}`, day: hoje - i, courseId: CURSO_ID_CONGELADO,
     engine: 'opencode', model: 'fake-opencode', attempt: 1}));
   const timer = {running: true, idle: false, held: false, courseId: CURSO_ID_CONGELADO,
     startedAt: instanteMs - SEGUNDOS_TIMER * 1000, seconds: SEGUNDOS_TIMER, lastSession: null};
@@ -112,8 +152,8 @@ export function montarStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS) {
     resetAt: 0, frozen: true, beats: {[CURSO_ID_CONGELADO]: 0}, timer, boot: {id: '', at: 0}, seen: [], seenStable: [],
   }};
 }
-export function textoStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS) {
-  return `${JSON.stringify(montarStoreStatsCongelado(instanteMs), null, 1)}\n`;
+export function textoStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS, prefixoPrompt = 'semente-b7') {
+  return `${JSON.stringify(montarStoreStatsCongelado(instanteMs, prefixoPrompt), null, 1)}\n`;
 }
 /** Loja `study-stats.json` do estado vazio puro: sem atividade, prompts nem
  *  uso (nenhum marcador B.7), só o cronômetro congelado (running/curso do
@@ -253,6 +293,7 @@ function projetarFiel(raiz) {
     arquivosXopp: projetarArquivosXopp(raiz), arquivosPdf: projetarArquivosPdf(raiz),
     free: projetarFreeFiel(raiz, desk), activities: projetarActivitiesFiel(raiz),
     sidechats: projetarSidechatsFiel(raiz), mesaBackup: projetarMesaBackup(raiz), ggb: projetarGgbFiel(raiz),
+    cofre: projetarCofreCursos(config),
     notas: lerNotas(pastaCurso), livrosDigest: digestPasta(path.join(raiz, 'livros'))};
 }
 function projetarPorte(raiz) {
@@ -271,6 +312,7 @@ function projetarPorte(raiz) {
     arquivosXopp: projetarArquivosXopp(raiz), arquivosPdf: projetarArquivosPdf(raiz),
     free: projetarFreePorte(estado), activities: projetarActivitiesPorte(raiz),
     sidechats: projetarSidechatsPorte(raiz), mesaBackup: projetarMesaBackup(raiz), ggb: projetarGgbPorte(raiz),
+    cofre: projetarCofreCursos(config),
     notas: lerNotas(pastaCurso), livrosDigest: digestPasta(path.join(raiz, 'livros'))};
 }
 function projetarEstado(lado, raiz) {
@@ -291,6 +333,10 @@ function prepararPreset(nome, opcoes) {
   if (nome === 'mesa-limpa') return {instanteMs, plano: planoLimpo(), review: sementeRevisaoFutura(30, instanteMs), stats: false};
   if (nome === 'plano-congelado' || nome === 'plano-congelado-vazio') {
     const cena = nome === 'plano-congelado-vazio' ? 'vazio' : (opcoes.cena || 'normal');
+    if (opcoes.recaptura === true) {
+      return {instanteMs, plano: planoEstudoRecaptura(cena, instanteMs), review: sementeRevisaoRecaptura(instanteMs),
+        stats: true, statsPrefixo: PREFIXO_STATS_RECAPTURA};
+    }
     return {instanteMs, plano: planoCongelado(cena, instanteMs), review: sementeRevisao(instanteMs), stats: true};
   }
   if (nome === 'revisao-b7a') return {instanteMs, plano: planoLimpo(), review: sementeRevisao(instanteMs), stats: false};
@@ -300,6 +346,10 @@ function prepararPreset(nome, opcoes) {
      de estatísticas vazia (sem atividade/prompts/uso; pdf-notes.json vazio é o
      padrão de escreverLojas). */
   if (nome === 'caderno-vazio') return {instanteMs, plano: planoCongelado('vazio', instanteMs), review: null, stats: 'vazio'};
+  /* Lista de matérias com a pasta nova do cofre (item 3 do plano-14): sem B.7,
+     plano vazio puro (o gatilho fica "Plano", sem "· agora:") e sem revisão
+     (o selo do Caderno fica "0", nunca "Caderno 1"). */
+  if (nome === 'materias-cofre') return {instanteMs, plano: planoCongelado('vazio', instanteMs), review: null, stats: false};
   throw new Error(`montarEstadoTravado: nome=${JSON.stringify(nome)}; esperado um de ${NOMES_ESTADO_TRAVADO.join(', ')}`);
 }
 function copiarFixtureLivros(raiz, fixture) {
@@ -335,9 +385,18 @@ function escreverConfigFiel(raiz, ctx) {
 function escreverConfigPorte(raiz, ctx) {
   const pastaCurso = path.resolve(raiz, ctx.pastaCurso);
   mkdirSync(pastaCurso, {recursive: true});
-  gravarJson(path.join(raiz, 'config.json'), {vaultPath: '', runtimePath: raiz, piPath: '', claudePath: '', xournalPath: '',
+  gravarJson(path.join(raiz, 'config.json'), {vaultPath: ctx.vaultPath ?? '', runtimePath: raiz, piPath: '', claudePath: '', xournalPath: '',
     opencodePath: ctx.opencodePath ?? '', courses: [{id: ctx.cursoId, name: ctx.nomeCurso, path: pastaCurso, color: '#graphite'}], hiddenCourses: []});
   return pastaCurso;
+}
+/* Semeia no cofre a pasta nova que a 1.5.3 descobre pelo `_state.md`
+   (`desk/courses.cjs:5,25-52`): só `Courses/Physics I/_state.md`, sem cadastro
+   no config; nunca toca cofre real (a raiz é a base isolada do roteiro). */
+function escreverCofreDaMateria(vaultPath) {
+  const dirCofre = path.join(vaultPath, 'Courses', COFRE_PASTA_MATERIA);
+  rmSync(dirCofre, {recursive: true, force: true});
+  mkdirSync(dirCofre, {recursive: true});
+  writeFileSync(path.join(dirCofre, '_state.md'), COFRE_ESTADO_MATERIA);
 }
 function criarSessaoFiel(raiz, ctx) {
   if (typeof ctx.criarSessao === 'function') return ctx.criarSessao({runtime: raiz, courseId: ctx.cursoId, engine: 'opencode'});
@@ -354,7 +413,7 @@ function escreverLojas(dir, ctx) {
   if (ctx.review) escreverSementeRevisao(dir, ctx.review);
   if (ctx.pdfNotes) writeFileSync(path.join(dir, 'pdf-notes.json'), ctx.pdfNotes);
   if (ctx.stats === 'vazio') writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsVazioCongelado(ctx.instanteMs));
-  else if (ctx.stats) writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsCongelado(ctx.instanteMs));
+  else if (ctx.stats) writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsCongelado(ctx.instanteMs, ctx.statsPrefixo));
 }
 /** Cena de backup sintética dos roteiros de Restaurar/Prévia: dois snapshots
  *  válidos (o mais novo manual, o anterior automático), ledger no destino e
@@ -597,6 +656,7 @@ export function montarEstadoTravado(nome, opcoes = {}) {
   exigirOpcao(NOMES_ESTADO_TRAVADO.includes(nome), `montarEstadoTravado: nome=${JSON.stringify(nome)}; esperado um de ${NOMES_ESTADO_TRAVADO.join(', ')}`);
   exigirOpcao(opcoes.lado === 'fiel' || opcoes.lado === 'porte', `montarEstadoTravado: lado=${JSON.stringify(opcoes.lado)}; esperado 'fiel' ou 'porte'`);
   exigirOpcao(typeof opcoes.raiz === 'string' && opcoes.raiz !== '', `montarEstadoTravado: raiz=${JSON.stringify(opcoes.raiz)}; esperado caminho não vazio`);
+  const raiz = path.resolve(opcoes.raiz);
   const preset = prepararPreset(nome, opcoes);
   /* Opção da recaptura sem semente B.7 (itens 5–9 do plano dos 14 abertos):
      sem review.json/review-schedule.json não há Caderno 1 nem "revisão
@@ -606,19 +666,20 @@ export function montarEstadoTravado(nome, opcoes = {}) {
   const tema = opcoes.tema === 'escuro' ? 'escuro' : 'claro';
   const cursoId = opcoes.cursoId ?? CURSO_ID;
   const nomeCurso = opcoes.nomeCurso ?? MARCADOR_PADRAO;
-  const ctx = {...preset, tema, cursoId, nomeCurso, vaultPath: opcoes.vaultPath, opencodePath: opcoes.opencodePath,
+  const ctx = {...preset, tema, cursoId, nomeCurso,
+    vaultPath: opcoes.vaultPath ?? (nome === 'materias-cofre' ? raiz : undefined), opencodePath: opcoes.opencodePath,
     pastaCurso: opcoes.pastaCurso ?? (opcoes.lado === 'fiel' ? nomeCurso : cursoId),
     sessao: opcoes.sessao, criarSessao: opcoes.criarSessao, kindCurso: opcoes.kindCurso, bounds: opcoes.bounds ?? BOUNDS_PADRAO,
     uiLanguage: opcoes.uiLanguage ?? 'pt-BR', semUiLanguage: opcoes.semUiLanguage === true, rotuloSessao: opcoes.rotuloSessao,
     releaseNotesSeen: opcoes.releaseNotesSeen ?? '1.5.3',
     extrasDesk: opcoes.extrasDesk ?? {}, extrasEstado: opcoes.extrasEstado ?? {}, extrasCurso: opcoes.extrasCurso ?? {},
     pdfNotes: opcoes.pdfNotes ?? TEXTO_PDF_NOTES_VAZIO, tutorSessoes: opcoes.tutorSessoes ?? true};
-  const raiz = path.resolve(opcoes.raiz);
   mkdirSync(raiz, {recursive: true});
   copiarFixtureLivros(raiz, opcoes.fixture);
   aplicarExtrasSemanticos(raiz, ctx, opcoes);
   const pastaCurso = opcoes.lado === 'fiel' ? montarLadoFiel(raiz, ctx) : montarLadoPorte(raiz, ctx);
   copiarFixtureNotas(pastaCurso, opcoes.fixture, ctx.cursoId);
+  if (nome === 'materias-cofre') escreverCofreDaMateria(path.resolve(String(ctx.vaultPath ?? raiz)));
   if (opcoes.backupPrevia === true) {
     const destino = typeof opcoes.destinoBackup === 'string' && opcoes.destinoBackup !== ''
       ? opcoes.destinoBackup
