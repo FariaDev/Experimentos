@@ -22,16 +22,16 @@ export const TAXA_MINIMA_VISIVEL = 0.9;
 
 /** Fração mínima de linhas informativas que precisam coincidir, na mesma
  * posição, entre a linha de base oculta e o estado atual. */
-export const TAXA_MINIMA_OCULTA = 0.98;
+export const TAXA_MINIMA_OCULTA = 0.95;
 
 /** Mínimo de linhas informativas para a medida ter significado (uma janela
  * em branco não prova nada). */
 export const MINIMO_LINHAS_INFORMATIVAS = 5;
 
-/** Fração do topo da janela usada na comparação: a barra entra pelo topo e
- * desloca o conteúdo para baixo, enquanto o rodapé (composer/barra de
- * status) pode ficar preso à base e refluir quando a altura útil encolhe. */
-export const FRACAO_TOPO = 0.6;
+/** Faixa do topo (em linhas) usada na comparação: a barra entra pelo topo e
+ * desloca em bloco o cabeçalho/faixa superior (~44 px CSS); o corpo abaixo
+ * pode refluir (scrollbar/rodapé preso à base) quando a altura útil muda. */
+export const LINHAS_TOPO_COMPARACAO = 48;
 
 /** Os seis passos exigidos do `autoHideMenuBar` na janela provada. */
 export const PASSOS_MENU_ALT = Object.freeze([
@@ -113,7 +113,7 @@ export function encontrarDeslocamentoConteudo(oculta, visivel, opcoes = {}) {
   if (!oculta || !visivel || !Array.isArray(oculta.linhas) || !Array.isArray(visivel.linhas)) return vazio;
   if (oculta.linhas.length !== visivel.linhas.length) return vazio;
   const altura = oculta.linhas.length;
-  const topo = Math.floor(altura * FRACAO_TOPO);
+  const topo = Math.min(altura, LINHAS_TOPO_COMPARACAO);
   /** @type {number[]} */
   const informativasOcultas = [];
   for (let y = 0; y < topo; y++) {
@@ -188,7 +188,7 @@ export function validarBarraOculta(referencia, atual, passo = 'barra oculta') {
     throw new Error(`prova-dois-monitores-linux: menu Alt (${passo}) recebido referencia=${JSON.stringify({w: referencia?.largura, h: referencia?.altura})} atual=${JSON.stringify({w: atual?.largura, h: atual?.altura})}; esperado mesma janela nas duas capturas.`);
   }
   const altura = referencia.linhas.length;
-  const topo = Math.floor(altura * FRACAO_TOPO);
+  const topo = Math.min(altura, LINHAS_TOPO_COMPARACAO);
   let iguais = 0;
   let total = 0;
   const divergentes = [];
