@@ -530,8 +530,9 @@ fn minimo_padrao(rotulo: &str) -> (f64, f64) {
     }
 }
 
-/// Áreas úteis e primária agora (as entradas do `resolver_mini` fiel).
-fn areas_e_primaria(app: &AppHandle) -> (Vec<geometria::AreaUtil>, Option<geometria::AreaUtil>) {
+/// Áreas úteis e primária agora (as entradas do `resolver_mini` fiel e do
+/// reconciliador de eventos de monitor em runtime).
+pub(crate) fn areas_e_primaria(app: &AppHandle) -> (Vec<geometria::AreaUtil>, Option<geometria::AreaUtil>) {
     let areas: Vec<geometria::AreaUtil> = app
         .available_monitors()
         .map(|monitores| monitores.iter().map(crate::area_util).collect())

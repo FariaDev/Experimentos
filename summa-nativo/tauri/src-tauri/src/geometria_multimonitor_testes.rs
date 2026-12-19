@@ -191,3 +191,96 @@ fn resgate_em_runtime_so_age_quando_a_barra_some_de_toda_tela() {
     assert_eq!(resgatar_normais(no_externo, &areas, None), no_externo);
     assert_eq!(resgatar_normais(lim(9000.0, 9000.0, 900.0, 650.0), &areas, None), lim(9000.0, 9000.0, 900.0, 650.0));
 }
+
+
+#[test]
+fn resgate_normal_em_runtime_volta_a_primaria_so_quando_a_barra_some() {
+    let interna = interna(true).area;
+    let externa = externa(false).area;
+    let no_externo = lim(-1900.0, -272.0, 1500.0, 900.0);
+    // Visível no externo: display-metrics-changed não arrasta a janela.
+    assert_eq!(
+        resgatar_normal_runtime(false, Some(no_externo), &[interna, externa], Some(interna)),
+        None
+    );
+    // display-removed com a janela no externo: cai no fallback da primária.
+    assert_eq!(
+        resgatar_normal_runtime(false, Some(no_externo), &[interna], Some(interna)),
+        Some(lim(20.0, 20.0, 1500.0, 900.0))
+    );
+    // Área útil encolhida: o tamanho adapta à área nova (teste fiel de metrics-changed).
+    let encolhida = AreaUtil { x: 0.0, y: 0.0, width: 1600.0, height: 900.0 };
+    assert_eq!(
+        resgatar_normal_runtime(false, Some(lim(1500.0, 0.0, 1000.0, 900.0)), &[encolhida], Some(encolhida)),
+        Some(lim(20.0, 20.0, 1000.0, 860.0))
+    );
+    // Mudança de escala/DPI: a mesma tela física vira 1280×832 lógicos e a janela fica sem metade da barra.
+    let dpi_reduzido = AreaUtil { x: 0.0, y: 0.0, width: 1280.0, height: 832.0 };
+    assert_eq!(
+        resgatar_normal_runtime(false, Some(lim(900.0, 100.0, 900.0, 650.0)), &[dpi_reduzido], Some(dpi_reduzido)),
+        Some(lim(20.0, 20.0, 900.0, 650.0))
+    );
+    // Visível: não mexe; com o mini ligado o resgate normal pula (quem cuida é o mini).
+    let visivel = lim(120.0, 80.0, 1600.0, 1020.0);
+    assert_eq!(resgatar_normal_runtime(false, Some(visivel), &[interna], Some(interna)), None);
+    assert_eq!(
+        resgatar_normal_runtime(true, Some(lim(9000.0, 9000.0, 360.0, 480.0)), &[interna], Some(interna)),
+        None
+    );
+    // Sem bounds ou sem primária: nada a fazer.
+    assert_eq!(resgatar_normal_runtime(false, None, &[interna], Some(interna)), None);
+    assert_eq!(resgatar_normal_runtime(false, Some(no_externo), &[interna], None), None);
+}
+
+#[test]
+fn resgate_do_mini_em_runtime_vai_ao_canto_da_primaria_quando_a_tela_some() {
+    let primaria = AreaUtil { x: 0.0, y: 0.0, width: 1920.0, height: 1040.0 };
+    let externa = AreaUtil { x: 1920.0, y: 0.0, width: 1280.0, height: 900.0 };
+    let no_externo = lim(2800.0, 400.0, 360.0, 480.0);
+    let canto = lim(1544.0, 544.0, 360.0, 480.0);
+    // Mini visível no externo: display-metrics-changed não mexe.
+    assert_eq!(
+        resgatar_mini_runtime(true, Some(no_externo), &[primaria, externa], Some(primaria)),
+        None
+    );
+    // Monitor desconectado com o mini aberto: volta ao canto da primária (cornerBounds fiel).
+    assert_eq!(resgatar_mini_runtime(true, Some(no_externo), &[primaria], Some(primaria)), Some(canto));
+    // Já no canto da primária: nada a resgatar.
+    assert_eq!(resgatar_mini_runtime(true, Some(canto), &[primaria], Some(primaria)), None);
+    // Sem bounds legíveis mas com primária: o canto vale igual (o `(bounds && ...)` fiel).
+    assert_eq!(resgatar_mini_runtime(true, None, &[primaria], Some(primaria)), Some(canto));
+    // Mini desligado ou sem primária: o host não age.
+    assert_eq!(resgatar_mini_runtime(false, Some(no_externo), &[primaria], Some(primaria)), None);
+    assert_eq!(resgatar_mini_runtime(true, Some(no_externo), &[primaria], None), None);
+}
+
+#[test]
+fn resgate_da_lateral_em_runtime_usa_a_folga_de_120px_da_primaria() {
+    let interna = AreaUtil { x: 0.0, y: 0.0, width: 2560.0, height: 1664.0 };
+    let externa = AreaUtil { x: -1920.0, y: -292.0, width: 1920.0, height: 1080.0 };
+    // O `sidechatTitleVisible` fiel: topo dentro da área e 120 px (ou o menor) à vista.
+    assert!(titulo_lateral_visivel(lim(-1900.0, 100.0, 400.0, 800.0), externa));
+    assert!(!titulo_lateral_visivel(lim(-1900.0, 100.0, 400.0, 800.0), interna));
+    let na_borda = AreaUtil { x: 0.0, y: 0.0, width: 1000.0, height: 800.0 };
+    assert!(titulo_lateral_visivel(lim(880.0, 10.0, 400.0, 600.0), na_borda), "120 px à vista contam");
+    assert!(!titulo_lateral_visivel(lim(881.0, 10.0, 400.0, 600.0), na_borda), "119 px não contam");
+    assert!(!titulo_lateral_visivel(lim(100.0, -1.0, 400.0, 600.0), na_borda), "topo acima da área não conta");
+    // Lateral visível no externo: display-removed ainda não mexe (o externo está lá).
+    let da_lateral = lim(-1900.0, 100.0, 400.0, 800.0);
+    assert_eq!(resgatar_lateral_runtime(Some(da_lateral), &[interna, externa], Some(interna)), None);
+    // O externo sumiu: a filha volta com 120 px à vista na primária (o constrainSidechatBounds fiel).
+    assert_eq!(
+        resgatar_lateral_runtime(Some(da_lateral), &[interna], Some(interna)),
+        Some(lim(-280.0, 100.0, 400.0, 800.0))
+    );
+    // Área útil encolhida (escala/DPI): a filha na borda desliza para manter os 120 px.
+    let encolhida = AreaUtil { x: 0.0, y: 0.0, width: 1600.0, height: 900.0 };
+    assert_eq!(
+        resgatar_lateral_runtime(Some(lim(1500.0, 50.0, 400.0, 800.0)), &[encolhida], Some(encolhida)),
+        Some(lim(1480.0, 50.0, 400.0, 800.0))
+    );
+    // Na tela e sem bounds ou sem primária: nada a fazer.
+    assert_eq!(resgatar_lateral_runtime(Some(lim(120.0, 80.0, 400.0, 800.0)), &[interna], Some(interna)), None);
+    assert_eq!(resgatar_lateral_runtime(None, &[interna], Some(interna)), None);
+    assert_eq!(resgatar_lateral_runtime(Some(da_lateral), &[interna], None), None);
+}

@@ -59,6 +59,7 @@ mod midia_registro;
 mod migracao;
 mod migracao_coleta;
 mod migracao_reescrita;
+mod monitores;
 mod notificacao;
 mod notificacao_linux;
 mod processo;
@@ -2374,6 +2375,9 @@ pub fn run() {
                     }
                 }
                 colocar_janela(app.handle(), &dir_casca());
+                // Reação em runtime a remoção/mudança de monitor/escala (fiel
+                // `display-removed`/`display-metrics-changed` dos três hosts).
+                monitores::instalar(app.handle().clone());
                     let inicial = menu::PedidoMenu {
                         mapa: Default::default(),
                         rotulos: menu::rotulos_do_idioma(idioma_resolvido_do_processo()),
