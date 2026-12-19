@@ -312,8 +312,35 @@ export function projetarGgbFiel(raiz) {
 export function projetarGgbPorte(raiz) {
   return projetarGgbFiel(raiz);
 }
-/** `mesa-backup.json` na raiz dos dois layouts (backup-config.cjs:12; copia.rs:861-884). */
-export function projetarMesaBackup(raiz) { const bruto = lerJson(path.join(raiz, 'mesa-backup.json')); return bruto === null || bruto === undefined ? null : bruto; }
+function digestPastaBackup(raiz) {
+  if (typeof raiz !== 'string' || raiz === '' || !existsSync(raiz) || !statSync(raiz).isDirectory()) return null;
+  const arquivos = [];
+  const pilha = [raiz];
+  while (pilha.length) {
+    const atual = pilha.pop();
+    let entradas = [];
+    try { entradas = readdirSync(atual, {withFileTypes: true}); } catch { continue; }
+    for (const entrada of entradas.sort((a, b) => a.name.localeCompare(b.name))) {
+      const abs = path.join(atual, entrada.name);
+      if (entrada.isDirectory()) pilha.push(abs);
+      else if (entrada.isFile()) arquivos.push(path.relative(raiz, abs).split(path.sep).join('/'));
+    }
+  }
+  const lista = arquivos.sort().map((rel) => ({caminho: rel, sha256: hashArquivo(path.join(raiz, ...rel.split('/')))}));
+  return createHash('sha256').update(textoEstavel(lista), 'utf8').digest('hex');
+}
+/** `mesa-backup.json` na raiz dos dois layouts (backup-config.cjs:12; copia.rs:861-884).
+ *  O caminho absoluto do destino é volátil da base isolada: a projeção guarda só o
+ *  nome da pasta (`<destino:...>`) e o sha256 canônico dos arquivos do destino
+ *  (relativos + sha256), para o par conferir a semente sem caminho absoluto. */
+export function projetarMesaBackup(raiz) {
+  const bruto = lerJson(path.join(raiz, 'mesa-backup.json'));
+  if (bruto === null || bruto === undefined) return null;
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return bruto;
+  const destino = typeof bruto.destination === 'string' && bruto.destination ? path.resolve(bruto.destination) : '';
+  if (!destino) return bruto;
+  return {...bruto, destination: `<destino:${path.basename(destino)}>`, destinoConteudo: digestPastaBackup(destino)};
+}
 function normalizarOrigem(origem) {
   if (origem == null) return 'mesa';
   if (typeof origem === 'string') return origem;
