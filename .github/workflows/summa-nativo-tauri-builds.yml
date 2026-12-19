@@ -33,6 +33,18 @@ on:
         description: "Medir o Tutor real no Linux/WebKitGTK (Xvfb + DPR 2, job dois-monitores-linux)"
         type: boolean
         default: false
+      # Fatia scrollbar-classica-linux-dossie (Duet 19/12 19:2x, item 3):
+      # dossiê de causa única — mede no WebKitGTK com
+      # `GTK_OVERLAY_SCROLLING=0` SÓ no processo filho dos harnesses
+      # (Tutor contra a fiel Linux real e Host OpenCode `.model-list`) se
+      # a barra clássica reserva 10–11 px como o Chromium Linux.
+      # Reaproveita o job dois-monitores-linux; desligada por padrão:
+      # push nenhum paga os passos; só o dispatch manual com
+      # `-f medir_scrollbar_classica_linux=true` roda a medição.
+      medir_scrollbar_classica_linux:
+        description: "Testar GTK_OVERLAY_SCROLLING=0 no filho: Tutor e Host OpenCode Linux/WebKitGTK (job dois-monitores-linux)"
+        type: boolean
+        default: false
   push:
     paths:
       - "summa-nativo/tauri/**"
@@ -805,7 +817,7 @@ jobs:
       # O repo da fiel é público (sem token); o checkout é tolerante a falha
       # e o passo seguinte registra o bloqueio real com nome.
       - name: Checkout da fiel 1.5.3 (somente leitura)
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.medir_tutor_linux == true }}
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.medir_tutor_linux == true || inputs.medir_scrollbar_classica_linux == true) }}
         continue-on-error: true
         uses: actions/checkout@v4
         with:
@@ -815,7 +827,7 @@ jobs:
           fetch-depth: 1
 
       - name: Preparar a fiel 1.5.3 para CDP (Linux)
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.medir_tutor_linux == true }}
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.medir_tutor_linux == true || inputs.medir_scrollbar_classica_linux == true) }}
         working-directory: summa-nativo/tauri
         shell: bash
         run: |
@@ -831,7 +843,7 @@ jobs:
           sudo chmod 4755 "$GITHUB_WORKSPACE/ref153/node_modules/electron/dist/chrome-sandbox"
 
       - name: Medir fiel 1.5.3 no Linux/WebKitGTK (Xvfb + DPR 2)
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.medir_tutor_linux == true }}
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.medir_tutor_linux == true || inputs.medir_scrollbar_classica_linux == true) }}
         working-directory: summa-nativo/tauri
         shell: bash
         run: |
@@ -906,4 +918,94 @@ jobs:
         with:
           name: tutor-linux-webkitgtk
           path: summa-nativo/tauri/provas-tutor-linux/
+          if-no-files-found: warn
+
+      # Fatia scrollbar-classica-linux-dossie (Duet 19/12 19:2x, item 3):
+      # dossiê de causa única do +10 px do Tutor (fiel Linux 356/354/356 ×
+      # porte 366/364/366, run 50544754706/c30c013d) e do +11 px do Host
+      # OpenCode (linha 293 × 304, barra 0, run 50544683337/19296505).
+      # Testa `GTK_OVERLAY_SCROLLING=0` APENAS no processo filho (opção do
+      # harness Linux; nada em casca-real/, src-tauri/ ou casca.html;
+      # darwin/win32 byte-idênticos). Só no dispatch manual: push nenhum
+      # paga os passos. A fiel 1.5.3 Linux real é capturada no mesmo run
+      # pelos passos acima (gate das duas entradas) e copiada para "$D"
+      # para `analisar-tutormesa-katex-codigo.mjs` e
+      # `comparar-fiel-porte-linux.mjs` (que agora resume #messages,
+      # barra derivada, .codeblock, pre e b4/katex[4]).
+      - name: Medir Tutor Linux com barra clássica (GTK_OVERLAY_SCROLLING=0 no filho)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.medir_scrollbar_classica_linux == true }}
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: |
+          command -v import >/dev/null || { sudo apt-get update; sudo apt-get install -y imagemagick; }
+          command -v import >/dev/null || { echo "BLOQUEIO: ImageMagick (import) indisponível"; exit 1; }
+          command -v xdotool >/dev/null || { echo "BLOQUEIO: xdotool indisponível"; exit 1; }
+          BIN="$GITHUB_WORKSPACE/summa-nativo/tauri/src-tauri/target/debug/summa-nativo-tauri"
+          test -x "$BIN" || { echo "BLOQUEIO: binário debug ausente em $BIN"; exit 1; }
+          D=provas-scrollbar-classica
+          mkdir -p "$D"
+          # Xvfb próprio (:96; o :98/:97 dos passos acima morrem com eles):
+          # 2600x1800 cabe a janela 1190×731 CSS a DPR 2 na semente.
+          Xvfb :96 -screen 0 2600x1800x24 -nolisten tcp -ac -noreset > /tmp/xvfb-scrollbar-classica-tutor.log 2>&1 &
+          XVFB_PID=$!
+          trap 'kill "$XVFB_PID" 2>/dev/null || true' EXIT
+          export DISPLAY=:96
+          for tentativa in $(seq 1 40); do
+            xrandr --query >/dev/null 2>&1 && break
+            sleep 0.25
+          done
+          xrandr --query
+          for tema in claro escuro; do
+            node scripts/provar-tauri-tutormesa-linux.mjs --binario "$BIN" --tema "$tema" --saida "$D" --gtk-overlay-scrolling 0
+          done
+          for tema in claro escuro; do
+            for arq in "fiel-mesa-$tema.json" "fiel-mesa-$tema.png" "medicao-fiel-$tema.json"; do
+              test -f "provas-tutor-linux/$arq" || { echo "BLOQUEIO: provas-tutor-linux/$arq ausente (fiel 1.5.3 Linux real não medida neste run)"; exit 1; }
+              cp "provas-tutor-linux/$arq" "$D/$arq"
+            done
+          done
+          node scripts/analisar-tutormesa-katex-codigo.mjs --dir "$D" --json > "$D/analise-katex-codigo.json"
+          node scripts/analisar-tutormesa-katex-codigo.mjs --dir "$D" | tee "$D/analise-katex-codigo.txt"
+          node scripts/comparar-fiel-porte-linux.mjs --dir "$D" --json > "$D/comparacao-fiel-linux.json"
+          node scripts/comparar-fiel-porte-linux.mjs --dir "$D" | tee "$D/comparacao-fiel-linux.txt"
+          cat "$D/analise-katex-codigo.txt" "$D/comparacao-fiel-linux.txt" >> "$GITHUB_STEP_SUMMARY"
+
+      # Host OpenCode (`.model-list` do popover de modelos) no WebKitGTK
+      # com a mesma env clássica só no filho; reusa o harness da fatia
+      # medir-rolagem-thin-linux (19296505: sonda `modelosrolagem`,
+      # semente `opencode-host`, tutor fake com 60 modelos, Xvfb DPR 1,
+      # larguraBarra = larguraLista − 10 − larguraLinha).
+      - name: Medir Host OpenCode Linux com barra clássica (GTK_OVERLAY_SCROLLING=0 no filho)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.medir_scrollbar_classica_linux == true }}
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: |
+          command -v xdotool >/dev/null || { echo "BLOQUEIO: xdotool indisponível"; exit 1; }
+          BIN="$GITHUB_WORKSPACE/summa-nativo/tauri/src-tauri/target/debug/summa-nativo-tauri"
+          test -x "$BIN" || { echo "BLOQUEIO: binário debug ausente em $BIN"; exit 1; }
+          # Xvfb próprio (:95): 1600x1000 a 96 dpi (DPR 1) comporta a
+          # janela 1100×700 na posição da semente (40,50).
+          Xvfb :95 -screen 0 1600x1000x24 -dpi 96 -nolisten tcp -ac -noreset > /tmp/xvfb-scrollbar-classica-opencode.log 2>&1 &
+          XVFB_PID=$!
+          trap 'kill "$XVFB_PID" 2>/dev/null || true' EXIT
+          export DISPLAY=:95
+          for tentativa in $(seq 1 40); do
+            xrandr --query >/dev/null 2>&1 && break
+            sleep 0.25
+          done
+          xrandr --query
+          mkdir -p provas-scrollbar-classica-opencode
+          for tema in claro escuro; do
+            node scripts/provar-tauri-opencode-rolagem-linux.mjs --binario "$BIN" --tema "$tema" --saida provas-scrollbar-classica-opencode --gtk-overlay-scrolling 0
+          done
+          cat provas-scrollbar-classica-opencode/resumo-*.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Artefato dossiê scrollbar clássica Linux (WebKitGTK)
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.medir_scrollbar_classica_linux == true }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: scrollbar-classica-linux-webkitgtk
+          path: |
+            summa-nativo/tauri/provas-scrollbar-classica/
+            summa-nativo/tauri/provas-scrollbar-classica-opencode/
           if-no-files-found: warn

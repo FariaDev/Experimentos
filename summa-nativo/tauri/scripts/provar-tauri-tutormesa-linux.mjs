@@ -76,7 +76,7 @@ const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /**
  * Lê os argumentos do harness (puro; recusa nomeada).
  * @param {string[]} argv
- * @returns {{binario: string, tema: 'claro'|'escuro', saida: string, timeoutMs: number}}
+ * @returns {{binario: string, tema: 'claro'|'escuro', saida: string, timeoutMs: number, gtkOverlayScrolling: '0'|'1'|null}}
  */
 export function lerArgumentosTutorLinux(argv) {
   /** @param {string} nome @returns {string|undefined} */
@@ -96,7 +96,32 @@ export function lerArgumentosTutorLinux(argv) {
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
     throw new Error(`provar-tauri-tutormesa-linux: recebido --timeout-ms=${JSON.stringify(pegar('--timeout-ms'))}; esperado número de ms > 0.`);
   }
-  return {binario: path.resolve(binario), tema, saida: path.resolve(pegar('--saida') ?? 'provas-tutor-linux'), timeoutMs};
+  const pediuGtk = argv.includes('--gtk-overlay-scrolling');
+  const gtkBruto = pegar('--gtk-overlay-scrolling');
+  if (pediuGtk && (gtkBruto === undefined || gtkBruto.startsWith('--'))) {
+    throw new Error(`provar-tauri-tutormesa-linux: recebido --gtk-overlay-scrolling=${JSON.stringify(gtkBruto ?? null)}; esperado 0|1.`);
+  }
+  const gtkOverlayScrolling = pediuGtk ? /** @type {'0'|'1'} */ (gtkBruto) : null;
+  if (gtkOverlayScrolling !== null && gtkOverlayScrolling !== '0' && gtkOverlayScrolling !== '1') {
+    throw new Error(`provar-tauri-tutormesa-linux: recebido --gtk-overlay-scrolling=${JSON.stringify(gtkOverlayScrolling)}; esperado 0|1.`);
+  }
+  return {binario: path.resolve(binario), tema, saida: path.resolve(pegar('--saida') ?? 'provas-tutor-linux'), timeoutMs, gtkOverlayScrolling};
+}
+
+/**
+ * `GTK_OVERLAY_SCROLLING` entra SOMENTE no ambiente do processo filho
+ * (o harness não altera o próprio `process.env`); sem pedido devolve o
+ * mesmo objeto, mantendo o regime overlay de sempre.
+ * @param {Record<string, string>} ambiente
+ * @param {'0'|'1'|null} [valor]
+ * @returns {Record<string, string>}
+ */
+export function ambienteComGtkOverlayScrolling(ambiente, valor = null) {
+  if (valor === null) return ambiente;
+  if (valor !== '0' && valor !== '1') {
+    throw new Error(`ambienteComGtkOverlayScrolling: recebido valor=${JSON.stringify(valor)}; esperado '0'|'1'|null.`);
+  }
+  return {...ambiente, GTK_OVERLAY_SCROLLING: valor};
 }
 
 /**
@@ -343,16 +368,19 @@ function prepararRuntimeDaMesa(iso, tema) {
 
 /**
  * Ambiente isolado da medição: DPR 2 (GDK_SCALE), tema, sonda
- * mesacorrecao e o fake com a resposta travada.
+ * mesacorrecao e o fake com a resposta travada. `gtkOverlayScrolling`
+ * (opcional; `0|1`) entra só no filho — o harness não altera o próprio
+ * `process.env`.
  * @param {import('./isolamento-captura.mjs').BaseIsolada} iso
  * @param {string} runtime
  * @param {string} tema
+ * @param {'0'|'1'|null} [gtkOverlayScrolling]
  * @returns {Record<string,string>}
  */
-function ambienteDaMesa(iso, runtime, tema) {
+function ambienteDaMesa(iso, runtime, tema, gtkOverlayScrolling = null) {
   const ambienteBase = Object.fromEntries(Object.entries(process.env)
     .filter(([nome]) => !/^(LEARNING_DESK_|SUMMA_|WEBVIEW2_|DESK_TEST$|GDK_SCALE$|GDK_DPI_SCALE$|GDK_BACKEND$)/i.test(nome)));
-  return ambienteIsolado(iso, {
+  return ambienteComGtkOverlayScrolling(ambienteIsolado(iso, {
     LEARNING_DESK_RUNTIME: runtime,
     LEARNING_DESK_OPENCODE: FAKE,
     LEARNING_DESK_LOCALE: 'pt-BR',
@@ -369,24 +397,24 @@ function ambienteDaMesa(iso, runtime, tema) {
     GDK_DPI_SCALE: '1',
     GDK_BACKEND: 'x11',
     XDG_RUNTIME_DIR: iso.tmpDir,
-  }, {ambienteBase});
+  }, {ambienteBase}), gtkOverlayScrolling);
 }
 
 /**
  * Mede um tema: semente, app, sonda, foto, decodificação e gravação.
- * @param {{binario: string, tema: 'claro'|'escuro', saida: string, timeoutMs: number}} opcoes
+ * @param {{binario: string, tema: 'claro'|'escuro', saida: string, timeoutMs: number, gtkOverlayScrolling?: '0'|'1'|null}} opcoes
  * @returns {Promise<void>}
  */
 async function medirTema(opcoes) {
-  const {binario, tema, saida, timeoutMs} = opcoes;
+  const {binario, tema, saida, timeoutMs, gtkOverlayScrolling = null} = opcoes;
   if (!existsSync(binario)) {
     throw new Error(`provar-tauri-tutormesa-linux: binário ${JSON.stringify(binario)} não existe; esperado o build debug do porte.`);
   }
   mkdirSync(saida, {recursive: true});
   const iso = criarBaseIsolada('provar-tauri-tutormesa-linux');
   const runtime = prepararRuntimeDaMesa(iso, tema);
-  const ambiente = ambienteDaMesa(iso, runtime, tema);
-  console.log(`[tutor-linux] tema=${tema} bin=${binario} base=${iso.base} DISPLAY=${process.env.DISPLAY}`);
+  const ambiente = ambienteDaMesa(iso, runtime, tema, gtkOverlayScrolling);
+  console.log(`[tutor-linux] tema=${tema} bin=${binario} base=${iso.base} DISPLAY=${process.env.DISPLAY} gtk_overlay_scrolling=${gtkOverlayScrolling ?? 'padrão'}`);
   const filho = lancarAppIsolado(iso, binario, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
   let logApp = '';
   /** @type {Error|null} */

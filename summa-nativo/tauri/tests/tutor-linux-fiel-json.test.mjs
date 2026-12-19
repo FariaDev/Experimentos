@@ -284,11 +284,11 @@ test('workflow: fiel do mesmo run só no dispatch manual, sem token e sem afroux
   const job = workflow.slice(inicioJob, fimJob > inicioJob ? fimJob : undefined);
   assert.ok(inicioJob > 0 && fimJob > inicioJob, 'job dois-monitores-linux localizado');
 
-  assert.match(job, /- name: Checkout da fiel 1\.5\.3 \(somente leitura\)\n\s+if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.medir_tutor_linux == true \}\}\n\s+continue-on-error: true\n\s+uses: actions\/checkout@v4\n\s+with:\n\s+repository: FariaDev\/summa\n\s+ref: v1\.5\.3\n\s+path: ref153-src\n\s+fetch-depth: 1/,
-    'checkout da fiel 1.5.3 público no gate manual');
-  assert.match(job, /- name: Preparar a fiel 1\.5\.3 para CDP \(Linux\)\n\s+if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.medir_tutor_linux == true \}\}/);
+  assert.match(job, /- name: Checkout da fiel 1\.5\.3 \(somente leitura\)\n\s+if: \$\{\{ github\.event_name == 'workflow_dispatch' && \(inputs\.medir_tutor_linux == true \|\| inputs\.medir_scrollbar_classica_linux == true\) \}\}\n\s+continue-on-error: true\n\s+uses: actions\/checkout@v4\n\s+with:\n\s+repository: FariaDev\/summa\n\s+ref: v1\.5\.3\n\s+path: ref153-src\n\s+fetch-depth: 1/,
+    'checkout da fiel 1.5.3 público no gate manual (tutor ou dossiê da barra clássica)');
+  assert.match(job, /- name: Preparar a fiel 1\.5\.3 para CDP \(Linux\)\n\s+if: \$\{\{ github\.event_name == 'workflow_dispatch' && \(inputs\.medir_tutor_linux == true \|\| inputs\.medir_scrollbar_classica_linux == true\) \}\}/);
   assert.match(job, /node scripts\/preparar-fiel-cdp\.mjs --origem "\$GITHUB_WORKSPACE\/ref153-src\/desk" --destino "\$GITHUB_WORKSPACE\/ref153"/);
-  assert.match(job, /- name: Medir fiel 1\.5\.3 no Linux\/WebKitGTK \(Xvfb \+ DPR 2\)\n\s+if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.medir_tutor_linux == true \}\}/);
+  assert.match(job, /- name: Medir fiel 1\.5\.3 no Linux\/WebKitGTK \(Xvfb \+ DPR 2\)\n\s+if: \$\{\{ github\.event_name == 'workflow_dispatch' && \(inputs\.medir_tutor_linux == true \|\| inputs\.medir_scrollbar_classica_linux == true\) \}\}/);
   assert.match(job, /Xvfb :97 -screen 0 2600x1800x24/, 'Xvfb próprio da fiel (:97)');
   assert.match(job, /for tema in claro escuro; do\n\s+node scripts\/capturar-153-tutormesa-linux\.mjs --desk "\$DESK" --tema "\$tema" --saida provas-tutor-linux/,
     'dois temas da fiel pelo harness Linux');
