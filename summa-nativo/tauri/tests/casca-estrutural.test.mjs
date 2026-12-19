@@ -297,13 +297,13 @@ test('spinner do Backup: override só nos pseudo-elementos dos campos numéricos
 
 test('checkbox do Plano: override escopado repõe caixa 14px e raios medidos da fiel (2,5px desmarcada / 2px marcada)', () => {
   const shim = ler('casca-real/shim-boot.mjs');
-  assert.match(shim, /\.study-plan-row>input\[type=checkbox\]\{[^}]*appearance:none/, 'appearance none escopado na linha do Plano');
-  assert.match(shim, /\.study-plan-row>input\[type=checkbox\]\{[^}]*border-radius:2\.5px/, 'raio 2,5px medido na fiel desmarcada (contorno externo de 5 dev px)');
-  assert.match(shim, /input\[type=checkbox\]:checked\{[^}]*border-radius:2px/, 'raio 2px medido na fiel marcada (≈4 dev px)');
-  assert.match(shim, /input\[type=checkbox\]:checked\{[^}]*var\(--accent-fill\)/, 'marcada com o preenchimento do acento');
-  assert.match(shim, /input\[type=checkbox\]:checked::after\{[^}]*clip-path:/, 'a marca da fiel é redesenhada pelo polígono medido, não a do UA');
-  assert.match(shim, /const marca = 'polygon\(2\.03px 7\.83px/, 'polígono de 6 vértices medido na fiel presente no override');
-  assert.match(shim, /aplicarEstiloCheckboxPlano\(\);/, 'o boot aplica o override da checkbox');
+  assert.match(shim, /const SEL_CHECKBOX_PLANO = '\.study-plan-row>input\[type=checkbox\]'/, 'escopo da linha do Plano na constante única');
+  assert.match(shim, /function regrasCheckboxMedida\(seletor, caixa, marca\)/, 'regras medidas compartilhadas entre Plano e Backup');
+  assert.match(shim, /border:1px solid light-dark\(rgb\(118,118,118\),rgb\(133,133,133\)\);border-radius:2\.5px/, 'raio 2,5px medido na fiel desmarcada (contorno externo de 5 dev px)');
+  assert.match(shim, /:checked\{background:var\(--accent-fill\);border-color:transparent;border-radius:2px\}/, 'marcada com o preenchimento do acento, sem costura e raio 2px');
+  assert.match(shim, /:checked::after\{content:"";position:absolute;left:-1px;top:-1px;width:\$\{marca\.lado\}px/, 'a marca da fiel é redesenhada pelo polígono medido, não a do UA');
+  assert.match(shim, /const MARCA_CHECKBOX_PLANO = 'polygon\(2\.03px 7\.83px/, 'polígono de 6 vértices medido na fiel presente no override');
+  assert.match(shim, /aplicarEstiloCheckboxPlano\(plataformaAtual\(\)\);/, 'o boot aplica o override da checkbox só com o gate de plataforma');
   assert.doesNotMatch(shim, /(^|\n)input\[type=checkbox\]\{[^}]*appearance:none/, 'sem regra genérica: o escopo é a linha do Plano');
 });
 
