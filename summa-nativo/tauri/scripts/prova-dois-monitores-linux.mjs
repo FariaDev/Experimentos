@@ -396,14 +396,24 @@ async function medirConteudoDaJanela(idJanela) {
   const ids = interpretarIdsXwininfoTree(arvore, hex);
   /** @type {Array<{id: string, x: number, y: number, width: number, height: number, mapState: string}>} */
   const candidatos = [];
+  const falhas = [];
   for (const id of ids) {
     try {
       candidatos.push({id, ...lerGeometriaDaJanela(id)});
-    } catch {
-      /* janela auxiliar sem geometria completa: ignora */
+    } catch (falha) {
+      falhas.push([id, falha instanceof Error ? falha.message.slice(0, 200) : String(falha)]);
     }
   }
-  return {janela, conteudo: escolherConteudo(janela, candidatos)};
+  try {
+    return {janela, conteudo: escolherConteudo(janela, candidatos)};
+  } catch (falha) {
+    let arvoreRaiz = '';
+    try {
+      arvoreRaiz = execFileSync('xwininfo', ['-root', '-tree'], {encoding: 'utf8'});
+    } catch { /* só diagnóstico */ }
+    const detalhe = falha instanceof Error ? falha.message : String(falha);
+    throw new Error(`${detalhe} [diagnóstico: janela=${JSON.stringify(janela)} ids=${JSON.stringify(ids)} falhas=${JSON.stringify(falhas)} arvore=${JSON.stringify(arvore.slice(0, 1500))} arvoreRaiz=${JSON.stringify(arvoreRaiz.slice(0, 1500))}]`);
+  }
 }
 
 /**
