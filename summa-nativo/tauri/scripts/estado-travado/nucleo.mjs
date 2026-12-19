@@ -8,6 +8,7 @@ import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSy
 import path from 'node:path';
 import {crc32, deflateSync} from 'node:zlib';
 import {VERSAO_INDICE} from '../../casca-real/src/livros/indice-versao.mjs';
+import {CURATED} from '../../casca-real/src/opencode-providers-state.mjs';
 import reviewschedule from '../../casca-real/src/generated/reviewschedule.core.js';
 import studystats from '../../casca-real/src/generated/studystats.core.js';
 import {
@@ -71,6 +72,20 @@ export const COFRE_ESTADO_MATERIA = '---\ncourse: Physics I\n---\n';
 export const ESTADO_OPENCODE_HOST = 'opencode-host';
 export const MODELO_OPENCODE_HOST = 'opencode/deepseek-v4.1-flash-free';
 export const NOME_MODELO_OPENCODE_HOST = 'DeepSeek V4.1 Flash Free';
+/* Curados (desk/src/opencode-providers-state.mjs:19-21) que a opção
+   `conectados` da semente `opencode-host` conecta no painel via `connections`
+   do serve fake: conexão sintética no formato de `GET /api/integration`
+   (`type: 'credential'`, `id`/`label` sintéticos, `method: 'oauth'`), sem token
+   nem segredo real. `statusOf` marca `credential`/`env` como connected
+   (desk/src/opencode-providers-state.mjs:90-96) e `usesEnvironment` só olha
+   `type: 'env'` (:100-102), então a linha fica só "Conectado". */
+export const PROVEDORES_CURADOS_OPENCODE = Object.freeze(CURATED.map((spec) => spec.id));
+export function conexoesOpenCodeSinteticas(ids) {
+  /** @type {Record<string, Array<Record<string, string>>>} */
+  const conexoes = {};
+  for (const id of ids) conexoes[id] = [{type: 'credential', id: `cred_sintetica_${id}`, label: 'Conta sintética', method: 'oauth'}];
+  return conexoes;
+}
 export const INSTANTE_CONGELADO_MS = Date.parse('2026-12-14T15:00:00.000Z');
 export const CURSO_ID = 'curso-b1';
 export const CURSO_ID_CONGELADO = 'curso-b1';
@@ -580,7 +595,15 @@ function prepararPreset(nome, opcoes) {
     if (typeof modelo !== 'string' || !/^[^\s/]+\/\S+$/.test(modelo)) {
       throw new Error(`montarEstadoTravado: modelo=${JSON.stringify(opcoes.modelo)}; recebido inválido; esperado "provedor/id" (ex.: ${MODELO_OPENCODE_HOST})`);
     }
-    return {instanteMs, plano: planoCongelado('vazio'), review: null, stats: 'vazio', modelo};
+    let conexoesFake = null;
+    if (opcoes.conectados !== undefined) {
+      const ids = Array.isArray(opcoes.conectados) ? opcoes.conectados : null;
+      if (!ids || ids.length === 0 || ids.some((id) => typeof id !== 'string' || !PROVEDORES_CURADOS_OPENCODE.includes(id))) {
+        throw new Error(`montarEstadoTravado: conectados=${JSON.stringify(opcoes.conectados)}; recebido inválido; esperado lista não vazia de provedores curados (${PROVEDORES_CURADOS_OPENCODE.join(', ')})`);
+      }
+      conexoesFake = conexoesOpenCodeSinteticas(ids);
+    }
+    return {instanteMs, plano: planoCongelado('vazio'), review: null, stats: 'vazio', modelo, conexoesFake};
   }
   throw new Error(`montarEstadoTravado: nome=${JSON.stringify(nome)}; esperado um de ${NOMES_ESTADO_TRAVADO.join(', ')}`);
 }
@@ -942,6 +965,18 @@ function escreverHistoricoSintetico(raiz, ctx, opcoes, lado) {
   bruto.courseStates[ctx.cursoId] = {...curso, session: sessao, sessions: lista};
   gravarJson(arquivoEstado, bruto);
 }
+/* Semente de `connections` do serve fake no `fake-seed.json` lido por
+   FAKE_OPENCODE_SEED (fake-opencode.mjs:1208-1218,1314): `{connections:
+   {<integrationId>: [{type:'credential'|'env', id, label, method}]}}`, o mesmo
+   formato da opção `connections` e de `GET /api/integration`
+   (desk/src/opencode-providers-state.mjs:115-123,216); sintético, sem token.
+   Preserva `sessions` se o mesmo arquivo já existir. */
+function escreverConexoesFake(raiz, conexoes) {
+  const arquivo = path.join(raiz, 'fake-seed.json');
+  const existente = lerJson(arquivo);
+  const base = existente && typeof existente === 'object' && !Array.isArray(existente) ? existente : {};
+  gravarJson(arquivo, {...base, connections: conexoes});
+}
 function escreverRodadaSintetica(raiz, ctx, opcoes, lado) {
   const sessao = caminhoSessaoSintetica(raiz);
   exigirOpcao(existsSync(sessao), `montarEstadoTravado: rodada recebido sem sessão sintética em ${JSON.stringify(sessao)}; esperado mesa-limpa com sessão em conversations/`);
@@ -999,6 +1034,7 @@ export function montarEstadoTravado(nome, opcoes = {}) {
   if (opcoes.lateral && typeof opcoes.lateral === 'object') escreverLateralSintetico(raiz, ctx, opcoes);
   if (opcoes.rodada && typeof opcoes.rodada === 'object') escreverRodadaSintetica(raiz, ctx, opcoes, opcoes.lado);
   escreverHistoricoSintetico(raiz, ctx, opcoes, opcoes.lado);
+  if (ctx.conexoesFake) escreverConexoesFake(raiz, ctx.conexoesFake);
   const projecao = projetarEstado(opcoes.lado, raiz);
   return {nome, lado: opcoes.lado, raiz, hash: hashEstadoDados(separarCamposDeBoot(projecao).semBoot), arquivos: arquivosSob(raiz), estado: projecao};
 }

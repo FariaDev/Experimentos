@@ -312,6 +312,14 @@ test('validador backup-compartilhar: aceita a aba Compartilhar e recusa ausencia
   recusar(linhas.filter((linha) => linha.attrs?.id !== 'mesa-bkp-conv'), 'sem incluir sessoes');
   recusar(linhas.map((linha) => (linha.attrs?.id === 'mesa-bkp-share-dest' ? {...linha, attrs: {...linha.attrs, value: ''}} : linha)), 'pasta de exportacao vazia');
   recusar([...linhas, {caminho: 'body>dialog:nth-of-type(16)>form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(3)>div:nth-of-type(4)>h3:nth-of-type(1)', tag: 'h3', texto: 'Prévia da importação', attrs: {}}], 'previa de importacao visivel');
-  const comB7 = [...linhas, {caminho: 'body>header:nth-of-type(1)>div:nth-of-type(1)>span:nth-of-type(1)', tag: 'span', texto: 'Simulado sintético B.7', attrs: {}}];
-  assert.throws(() => compartilhar.validar(linhas, {lado: 'fiel', todas: comB7}), (erro) => /recebido/.test(erro.message) && /esperado/.test(erro.message), 'marcador B.7 em todas');
+  for (const tema of ['claro', 'escuro']) {
+    for (const lado of ['fiel', 'porte']) {
+      for (const marcador of ['Plano · agora', 'Caderno 1', 'Simulado sintético B.7']) {
+        const comB7 = [...linhas, {caminho: 'body>header:nth-of-type(1)>div:nth-of-type(1)>span:nth-of-type(1)', tag: 'span', texto: marcador, attrs: {}}];
+        assert.throws(() => compartilhar.validar(linhas, {lado, todas: comB7, tema}),
+          (erro) => /recebido/.test(erro.message) && /esperado/.test(erro.message),
+          `marcador B.7 ${JSON.stringify(marcador)} em todas (${lado}, ${tema})`);
+      }
+    }
+  }
 });

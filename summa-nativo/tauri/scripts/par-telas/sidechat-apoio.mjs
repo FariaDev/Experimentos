@@ -62,6 +62,8 @@ export async function esperarRodadaTravadaFiel(cdp) {
 
 const B7_PROIBIDOS = [
   {rotulo: 'gatilho do Plano com "agora"', re: /·\s*agora/},
+  {rotulo: 'selo do Caderno 1', re: /Caderno\s+1\b/},
+  {rotulo: 'simulado B.7', re: /Simulado[^\n]*B\.7/},
   {rotulo: 'semente B.7', re: /B\.7/},
   {rotulo: 'nota do Plano B.7', re: /Plano sintético/},
   {rotulo: 'tarefa do Plano B.7', re: /Fazer o exercício 1\.2|Revisar limites e continuidade/},

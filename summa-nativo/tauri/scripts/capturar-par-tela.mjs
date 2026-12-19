@@ -367,6 +367,7 @@ async function executar({definicao, tema, saida}) {
     const despejoFiel = expandirDespejo(JSON.parse(readFileSync(caminhoFiel, 'utf8')));
     const despejoPorte = expandirDespejo(JSON.parse(readFileSync(caminhoPorte, 'utf8')));
     const {prefixoFiel} = escreverRenormPorte({despejoFiel, despejoPorte, escopo: definicao.escopo, caminhoRenorm});
+    const isencaoFiel = Array.isArray(definicao.isencaoComparadorFiel) ? definicao.isencaoComparadorFiel : [];
     rmSync(caminhoRelatorio, {force: true});
     let saidaComparador = '';
     let codigoComparador = 0;
@@ -374,7 +375,11 @@ async function executar({definicao, tema, saida}) {
       const r = await execFileP('node', [
         path.join(RAIZ_SCRIPTS, 'estrutural-comparar.mjs'),
         caminhoFiel, caminhoRenorm, caminhoRelatorio, ladoFiel.runtime, ladoPorte.casca, caminhoEstado,
-      ], {env: {...process.env, ESTRUTURA_ESCOPO: prefixoFiel}});
+      ], {env: {
+        ...process.env,
+        ESTRUTURA_ESCOPO: prefixoFiel,
+        ...(isencaoFiel.length ? {ESTRUTURA_ISENCAO_FIEL: JSON.stringify(isencaoFiel)} : {}),
+      }});
       saidaComparador = `${r.stdout}\n${r.stderr}`;
     } catch (erro) {
       codigoComparador = erro.code ?? 1;

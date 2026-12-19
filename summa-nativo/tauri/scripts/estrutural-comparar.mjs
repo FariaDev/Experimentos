@@ -11,12 +11,27 @@
 import {readFileSync, writeFileSync} from 'node:fs';
 
 import {validarMetadadoPar} from './estado-par-captura.mjs';
-import {compararEstruturas, filtrarEscopo, normalizarColecao} from './estrutural.mjs';
+import {compararEstruturas, filtrarEscopo, filtrarLinhasIsentas, normalizarColecao} from './estrutural.mjs';
 
 const [caminhoFiel, caminhoPorte, relatorio, baseFiel = '', basePorte = '', caminhoEstadoArg = ''] =
   process.argv.slice(2);
 if (!caminhoFiel || !caminhoPorte || !relatorio) {
   throw new Error('uso: estrutural-comparar.mjs <fiel.json> <porte.json> <relatorio.txt> [baseFiel] [basePorte] <estado.json> (recebido: argumentos insuficientes)');
+}
+
+function lerIsencaoFiel() {
+  const bruto = process.env.ESTRUTURA_ISENCAO_FIEL;
+  if (!bruto) return [];
+  let lido;
+  try {
+    lido = JSON.parse(bruto);
+  } catch (erro) {
+    throw new Error(`ESTRUTURA_ISENCAO_FIEL inválido: recebido ${JSON.stringify(bruto)}; esperado JSON array (${erro.message})`);
+  }
+  if (!Array.isArray(lido)) {
+    throw new Error(`ESTRUTURA_ISENCAO_FIEL inválido: recebido ${JSON.stringify(lido)}; esperado JSON array de regras {tag?, texto?, id?}`);
+  }
+  return lido;
 }
 
 function validarEstadoTravado(caminhoEstado) {
@@ -39,8 +54,9 @@ const fiel = lerDespejo(caminhoFiel);
 const porte = lerDespejo(caminhoPorte);
 const bases = [baseFiel, basePorte].filter(Boolean);
 const escopo = process.env.ESTRUTURA_ESCOPO || '';
+const isencaoFiel = lerIsencaoFiel();
 const resultado = compararEstruturas(
-  filtrarEscopo(normalizarColecao(fiel, bases), escopo),
+  filtrarEscopo(filtrarLinhasIsentas(normalizarColecao(fiel, bases), isencaoFiel), escopo),
   filtrarEscopo(normalizarColecao(porte, bases), escopo),
 );
 const linhasPosGesto = metadado.tipo === 'pos-gesto' ? [

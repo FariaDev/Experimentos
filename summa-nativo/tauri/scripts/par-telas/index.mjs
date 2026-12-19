@@ -22,6 +22,7 @@ import notas from './notas.mjs';
 import opencodeChip from './opencode-chip.mjs';
 import opencodePopover from './opencode-popover.mjs';
 import opencodeProvedores from './opencode-provedores.mjs';
+import opencodeProvedoresConectado from './opencode-provedores-conectado.mjs';
 import phoneStopped from './phone-stopped.mjs';
 import planoEstudo from './plano-estudo.mjs';
 import planoVazio from './plano-vazio.mjs';
@@ -56,6 +57,7 @@ export const TELAS = Object.freeze({
   'opencode-chip': opencodeChip,
   'opencode-popover': opencodePopover,
   'opencode-provedores': opencodeProvedores,
+  'opencode-provedores-conectado': opencodeProvedoresConectado,
   'phone-stopped': phoneStopped,
   'plano-estudo': planoEstudo,
   'plano-vazio': planoVazio,

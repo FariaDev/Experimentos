@@ -218,6 +218,26 @@ export function filtrarEscopo(linhas, prefixo) {
 }
 
 /**
+ * Remove do despejo fiel apenas as linhas explicitamente isentas pelo
+ * definidor da tela (ex.: corte Git 18/12 no Backup). Cada regra casa por
+ * `tag`, `texto` (trim) e/ou `id` de attrs; lista vazia devolve o despejo igual.
+ * @param {Array<Record<string, unknown>>} linhas
+ * @param {Array<{tag?: string, texto?: string, id?: string}>} [isencao]
+ * @returns {Array<Record<string, unknown>>}
+ */
+export function filtrarLinhasIsentas(linhas, isencao = []) {
+  const regras = Array.isArray(isencao) ? isencao : [];
+  if (!regras.length) return linhas;
+  return linhas.filter((linha) => !regras.some((regra) => {
+    if (!regra || typeof regra !== 'object') return false;
+    if (regra.tag !== undefined && linha?.tag !== regra.tag) return false;
+    if (regra.texto !== undefined && String(linha?.texto ?? '').trim() !== regra.texto) return false;
+    if (regra.id !== undefined && String(/** @type {any} */ (linha?.attrs)?.id ?? '') !== regra.id) return false;
+    return true;
+  }));
+}
+
+/**
  * Compara dois despejos já normalizados, por caminho DOM.
  * @param {Array<Record<string, unknown>>} fiel
  * @param {Array<Record<string, unknown>>} porte

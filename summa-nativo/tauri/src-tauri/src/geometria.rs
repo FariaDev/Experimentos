@@ -545,6 +545,78 @@ pub fn resgatar_normais(bounds: Limites, areas: &[AreaUtil], primaria: Option<Ar
     }
 }
 
+/// A barra de título do chat lateral visível na área (o `sidechatTitleVisible`
+/// fiel de `desk/sidechat-window-host.cjs:86-92`): o topo dentro da área útil e
+/// ao menos 120 px (ou a largura da janela/área, se menor) na horizontal.
+pub fn titulo_lateral_visivel(bounds: Limites, area: AreaUtil) -> bool {
+    let visivel_largura = 120.0f64.min(area.width).min(bounds.width);
+    let horizontal = (bounds.x + bounds.width).min(area.x + area.width) - bounds.x.max(area.x);
+    bounds.y >= area.y && bounds.y < area.y + area.height && horizontal >= visivel_largura
+}
+
+/// Reação da janela principal ao evento de monitor (o `keepWindowOnDisplays`
+/// fiel, `desk/window-display-host.cjs:45-66`, com o `skip` de
+/// `desk/main.cjs:182`): com o mini ligado não mexe; bounds fora de toda tela
+/// voltam à primária pelo `colocar`; visível em alguma tela fica.
+pub fn resgatar_normal_runtime(
+    mini_ligado: bool,
+    bounds: Option<Limites>,
+    areas: &[AreaUtil],
+    primaria: Option<AreaUtil>,
+) -> Option<Limites> {
+    if mini_ligado {
+        return None;
+    }
+    let bounds = bounds?;
+    let area = primaria?;
+    if areas.iter().any(|a| titulo_visivel(bounds, *a)) {
+        return None;
+    }
+    Some(colocar(&[area], Some(bounds)))
+}
+
+/// Reação do modo mini ao evento de monitor (`desk/mini-mode-host.cjs:210-216`):
+/// só com o mini ligado; se a barra sumiu de toda tela, volta ao canto da
+/// primária (o `cornerBounds`, 360×480 com margem 16).
+pub fn resgatar_mini_runtime(
+    mini_ligado: bool,
+    bounds: Option<Limites>,
+    areas: &[AreaUtil],
+    primaria: Option<AreaUtil>,
+) -> Option<Limites> {
+    if !mini_ligado {
+        return None;
+    }
+    let area = primaria?;
+    if bounds.is_some_and(|b| areas.iter().any(|a| titulo_visivel(b, *a))) {
+        return None;
+    }
+    Some(canto_do_mini(area))
+}
+
+/// Reação do chat lateral solto (`desk/sidechat-window-host.cjs:220-234`):
+/// sem primária não há resgate; bounds ausente ou com a barra visível em
+/// alguma tela fica; fora de todas, limita à primária com a folga de 120 px
+/// do `constrainSidechatBounds`.
+pub fn resgatar_lateral_runtime(
+    bounds: Option<Limites>,
+    areas: &[AreaUtil],
+    primaria: Option<AreaUtil>,
+) -> Option<Limites> {
+    let area = primaria?;
+    let bounds = bounds?;
+    if areas.iter().any(|a| titulo_lateral_visivel(bounds, *a)) {
+        return None;
+    }
+    let colocada = limitar_lateral(bounds, area);
+    Some(Limites {
+        x: colocada.x?,
+        y: colocada.y?,
+        width: colocada.width,
+        height: colocada.height,
+    })
+}
+
 /// Os campos mini de um texto de estado (`miniBounds`/`miniAlwaysOnTop`,
 /// as chaves que o `saveState` do host fiel gravava no `desk.json`):
 /// bounds no formato do `asBounds` fiel e o booleano só quando presente.

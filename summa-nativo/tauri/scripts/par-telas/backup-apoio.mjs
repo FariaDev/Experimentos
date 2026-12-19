@@ -37,6 +37,122 @@ export function bytesDaTela(bytes) {
   return `${escalado.toFixed(escalado >= 10 ? 0 : 1)} ${unidades[indice]}`;
 }
 
+export const SNAPSHOT_RECENTE_BACKUP = RECENTE.id;
+export const ULTIMA_VERSAO_BACKUP = `${RECENTE.id} · ${bytesDaTela(RECENTE.bytes)}`;
+
+const GIT_IDS = Object.freeze(['mesa-bkp-git', 'mesa-bkp-gitroot', 'mesa-bkp-gitremote']);
+const GIT_ROTULOS = [
+  {rotulo: 'rótulo "Versionar no Git"', re: /Versionar no Git/},
+  {rotulo: 'campo de pasta do repositório de backup', re: /Pasta do repositório de backup/},
+  {rotulo: 'botão "Enviar agora"', re: /Enviar agora/},
+  {rotulo: 'remoto do Git', re: /Remoto do Git|Remoto \(opcional/},
+  {rotulo: 'mapa do Git', re: /Repositório:/},
+  {rotulo: 'status do Git', re: /Último envio/},
+];
+
+function textoDasLinhas(linhas) {
+  return (Array.isArray(linhas) ? linhas : []).map((linha) => [
+    linha?.texto, linha?.attrs?.title, linha?.attrs?.['aria-label'], linha?.attrs?.placeholder,
+  ].filter((valor) => typeof valor === 'string' && valor !== '').join(' ')).join('\n');
+}
+
+/** Corte Git (18/12, Lucas): o porte remove os controles de Git do painel; a
+ *  fiel 1.5.3 ainda emite o checkbox/rótulo "Versionar no Git". No porte,
+ *  recusa qualquer controle de Git na aba Backup; no fiel, exige o controle
+ *  da referência. */
+function validarCorteGitBackup(lista, contexto, tela) {
+  const lado = contexto?.lado ?? '?';
+  const texto = textoDasLinhas(lista);
+  const idGit = lista.find((linha) => GIT_IDS.includes(String(linha?.attrs?.id || '')));
+  const achado = GIT_ROTULOS.map(({rotulo, re}) => ({rotulo, achado: re.exec(texto)})).find((item) => item.achado);
+  if (lado === 'porte') {
+    if (idGit) {
+      throw new Error(`tela ${tela} (${lado}): recebido controle de Git #${idGit.attrs.id} no painel; esperado backup pós-corte Git sem controles de Git`);
+    }
+    if (achado) {
+      throw new Error(`tela ${tela} (${lado}): recebido ${achado.rotulo} ${JSON.stringify(achado.achado[0])}; esperado backup pós-corte Git sem controles de Git`);
+    }
+    return;
+  }
+  if (lado === 'fiel' && (!idGit || !texto.includes('Versionar no Git'))) {
+    throw new Error(`tela ${tela} (${lado}): recebido painel sem o controle "Versionar no Git" da referência 1.5.3; `
+      + 'esperado o checkbox #mesa-bkp-git (o corte Git é só no porte)');
+  }
+}
+
+/** Valida a aba Backup do painel (#mesa-backup-panel) pós-corte Git: campos
+ *  próprios preservados (destino da semente, automático, intervalo/parado/
+ *  guardar, Fazer backup agora), status "Último:" com a última versão da
+ *  lista/ledger e abas Restaurar/Compartilhar presentes; recusa marcadores
+ *  B.7 e, no porte, os controles de Git. */
+export function validarBackupBase(linhas, contexto = {}) {
+  const lista = Array.isArray(linhas) ? linhas : [];
+  const lado = contexto?.lado ?? '?';
+  const tela = 'backup';
+  if (!lista.length) {
+    throw new Error(`tela ${tela} (${lado}): recebido despejo sem linhas no escopo #mesa-backup-panel; esperado painel Backup aberto na aba Backup`);
+  }
+  if (!lista.some((linha) => linha?.tag === 'section' && linha?.attrs?.['aria-label'] === 'Backup')) {
+    throw new Error(`tela ${tela} (${lado}): recebido despejo sem section aria-label "Backup"; esperado a aba Backup visível`);
+  }
+  const textos = lista.map((linha) => String(linha?.texto || '')).join('\n');
+  for (const esperado of ['Backup e compartilhar', 'Backup local', 'Pasta de backup', 'Backup automático',
+    'Escolher pasta…', 'Fazer backup agora', 'Último:', 'Cancelar', 'Salvar configurações']) {
+    if (!textos.includes(esperado)) {
+      throw new Error(`tela ${tela} (${lado}): recebido ${recebido({textos})}; esperado o texto ${JSON.stringify(esperado)} na aba Backup`);
+    }
+  }
+  for (const rotulo of ['Restaurar', 'Compartilhar']) {
+    if (!lista.some((linha) => linha?.tag === 'button' && String(linha?.texto || '').trim() === rotulo)) {
+      throw new Error(`tela ${tela} (${lado}): recebido despejo sem o botão de aba ${JSON.stringify(rotulo)}; esperado as abas Restaurar/Compartilhar preservadas`);
+    }
+  }
+  const dest = lista.find((linha) => linha?.attrs?.id === 'mesa-bkp-dest');
+  if (!dest) {
+    throw new Error(`tela ${tela} (${lado}): recebido campo #mesa-bkp-dest ausente; esperado o campo de pasta do backup visível`);
+  }
+  if (dest.attrs?.['aria-label'] !== 'Pasta de backup' || dest.attrs?.placeholder !== 'Nenhuma pasta escolhida') {
+    throw new Error(`tela ${tela} (${lado}): recebido campo de destino ${JSON.stringify(dest.attrs ?? null)}; `
+      + 'esperado aria-label "Pasta de backup" e placeholder "Nenhuma pasta escolhida"');
+  }
+  if (!String(dest.attrs?.value || '').replace(/\\/g, '/').endsWith('backup-destino')) {
+    throw new Error(`tela ${tela} (${lado}): recebido valor ${JSON.stringify(dest.attrs?.value ?? null)} em #mesa-bkp-dest; `
+      + 'esperado a pasta de destino da semente (…/backup-destino)');
+  }
+  const auto = lista.find((linha) => linha?.attrs?.id === 'mesa-bkp-auto');
+  if (!auto || auto.tag !== 'input' || String(auto.attrs?.value ?? '') !== 'on') {
+    throw new Error(`tela ${tela} (${lado}): recebido #mesa-bkp-auto ${JSON.stringify(auto ?? null)}; esperado o checkbox "Backup automático" preservado`);
+  }
+  for (const [id, rotulo, valor] of [
+    ['mesa-bkp-intervalo', 'Intervalo em horas', '24'],
+    ['mesa-bkp-parado', 'Minutos de inatividade', '30'],
+    ['mesa-bkp-guardar', 'Versões guardadas', '10'],
+  ]) {
+    const campo = lista.find((linha) => linha?.attrs?.id === id);
+    if (!campo || campo.attrs?.['aria-label'] !== rotulo || String(campo.attrs?.value ?? '') !== valor) {
+      throw new Error(`tela ${tela} (${lado}): recebido #${id} ${JSON.stringify(campo?.attrs ?? null)}; `
+        + `esperado o campo ${JSON.stringify(rotulo)} com valor ${JSON.stringify(valor)}`);
+    }
+  }
+  const rodar = lista.find((linha) => linha?.tag === 'button' && String(linha?.texto || '').trim() === 'Fazer backup agora');
+  if (!rodar) {
+    throw new Error(`tela ${tela} (${lado}): recebido despejo sem o botão "Fazer backup agora"; esperado o backup manual preservado`);
+  }
+  if (rodar.attrs?.title !== 'Até 10 versões antigas.') {
+    throw new Error(`tela ${tela} (${lado}): recebido botão "Fazer backup agora" com title ${JSON.stringify(rodar.attrs?.title ?? null)}; `
+      + 'esperado "Até 10 versões antigas."');
+  }
+  if (!lista.some((linha) => linha?.tag === 'strong' && String(linha?.texto || '').trim().startsWith('Último:'))) {
+    throw new Error(`tela ${tela} (${lado}): recebido despejo sem o status "Último:"; esperado o status do último backup`);
+  }
+  if (!textos.includes(ULTIMA_VERSAO_BACKUP)) {
+    throw new Error(`tela ${tela} (${lado}): recebido ${recebido({textos})}; esperado a última versão ${JSON.stringify(ULTIMA_VERSAO_BACKUP)} `
+      + '(lista/ledger do destino da semente preservados)');
+  }
+  validarCorteGitBackup(lista, contexto, tela);
+  validarSemMarcadoresB7(contexto?.todas ?? lista, tela, lado);
+}
+
 function rotuloMotivoBackup(motivo) {
   if (motivo === 'manual') return 'manual';
   if (motivo === 'auto') return 'automático';
