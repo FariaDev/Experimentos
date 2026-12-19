@@ -382,6 +382,17 @@ function clicarNoConteudo(idJanela, ponto) {
 
 const SCRIPT_X11_LINHAS = fileURLToPath(new URL('./x11-linhas-janela.py', import.meta.url));
 
+/** Prévia ASCII 64x32 da tela inteira (só diagnóstico no erro). @returns {string[]} */
+function capturarPreviaRaiz() {
+  try {
+    const saida = execFileSync('python3', [SCRIPT_X11_LINHAS, 'root'], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']});
+    const bruto = JSON.parse(saida);
+    return Array.isArray(bruto?.previa) ? bruto.previa : [];
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Captura as linhas visíveis da janela X11 (XGetImage por
  * x11-linhas-janela.py, libX11 via ctypes) no tamanho lido do xwininfo.
@@ -523,7 +534,12 @@ async function aguardarBarraOculta(oculta, idJanela, passo) {
     await esperar(120);
   }
   const detalhe = erro instanceof Error ? erro.message : 'barra não voltou a ficar oculta';
-  throw new Error(`${detalhe} (última captura ${ultima ? descreverCaptura(ultima) : 'ausente'} após 10 s${ultima?.previa?.length ? `; prévia=${ultima.previa.join('|')}` : ''})`);
+  let arvoreRaiz = '';
+  try {
+    arvoreRaiz = execFileSync('xwininfo', ['-root', '-tree'], {encoding: 'utf8'}).slice(0, 900);
+  } catch { /* só diagnóstico */ }
+  const previaRaiz = capturarPreviaRaiz().join('|');
+  throw new Error(`${detalhe} (última captura ${ultima ? descreverCaptura(ultima) : 'ausente'} após 10 s${ultima?.previa?.length ? `; prévia=${ultima.previa.join('|')}` : ''}; arvoreRaiz=${JSON.stringify(arvoreRaiz)}; previaRaiz=${previaRaiz})`);
 }
 
 /**
@@ -538,7 +554,7 @@ async function provarMenuAltDaJanela(idJanela, {rotulo, perdaDeFoco}) {
   await focarJanelaDaProva(idJanela, rotulo);
   const inicial = await aguardarLinhasIniciais(idJanela, rotulo);
   const oculta = inicial.captura;
-  console.log(`[menu-alt-linux] janela=${rotulo} id=${hex} passo="barra oculta ao nascer" ${descreverCaptura(oculta)}`);
+  console.log(`[menu-alt-linux] janela=${rotulo} id=${hex} passo="barra oculta ao nascer" ${descreverCaptura(oculta)} previa=${oculta.previa.join('|')}`);
 
   await enviarAltIsolado(idJanela, rotulo);
   const mostra = await aguardarBarraVisivel(oculta, idJanela, 'Alt solto mostra');

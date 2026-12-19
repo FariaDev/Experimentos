@@ -43,20 +43,21 @@ def falhar(mensagem):
 
 
 def main():
-    if len(sys.argv) != 4:
-        falhar("uso: x11-linhas-janela.py <window-id> <width> <height>; recebido %r" % (sys.argv[1:],))
-    try:
-        janela = int(sys.argv[1], 0)
-        largura = int(sys.argv[2], 10)
-        altura = int(sys.argv[3], 10)
-    except ValueError as erro:
-        falhar("argumentos inválidos: %s" % erro)
-    if largura <= 0 or altura <= 0:
-        falhar("tamanho inválido: %dx%d; esperado positivo" % (largura, altura))
+    modo_raiz = len(sys.argv) == 2 and sys.argv[1] == "root"
+    if not modo_raiz and len(sys.argv) != 4:
+        falhar("uso: x11-linhas-janela.py <window-id> <width> <height> | x11-linhas-janela.py root; recebido %r" % (sys.argv[1:],))
 
     lib = ctypes.CDLL("libX11.so.6")
     lib.XOpenDisplay.argtypes = [ctypes.c_char_p]
     lib.XOpenDisplay.restype = ctypes.c_void_p
+    lib.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+    lib.XDefaultRootWindow.restype = ctypes.c_ulong
+    lib.XDefaultScreen.argtypes = [ctypes.c_void_p]
+    lib.XDefaultScreen.restype = ctypes.c_int
+    lib.XDisplayWidth.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    lib.XDisplayWidth.restype = ctypes.c_int
+    lib.XDisplayHeight.argtypes = [ctypes.c_void_p, ctypes.c_int]
+    lib.XDisplayHeight.restype = ctypes.c_int
     lib.XGetImage.argtypes = [
         ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int,
         ctypes.c_uint, ctypes.c_uint, ctypes.c_ulong, ctypes.c_int,
@@ -74,6 +75,21 @@ def main():
     if not display:
         falhar("XOpenDisplay(None) nulo (DISPLAY=%r); esperado display X11 do Xvfb" % os.environ.get("DISPLAY"))
     lib.XSetErrorHandler(ctypes.cast(ignorar_erro_x, ctypes.c_void_p))
+
+    if modo_raiz:
+        janela = lib.XDefaultRootWindow(display)
+        tela = lib.XDefaultScreen(display)
+        largura = lib.XDisplayWidth(display, tela)
+        altura = lib.XDisplayHeight(display, tela)
+    else:
+        try:
+            janela = int(sys.argv[1], 0)
+            largura = int(sys.argv[2], 10)
+            altura = int(sys.argv[3], 10)
+        except ValueError as erro:
+            falhar("argumentos inválidos: %s" % erro)
+    if largura <= 0 or altura <= 0:
+        falhar("tamanho inválido: %dx%d; esperado positivo" % (largura, altura))
 
     imagem_ptr = lib.XGetImage(display, janela, 0, 0, largura, altura, ctypes.c_ulong(-1), 2)
     if not imagem_ptr:
@@ -99,21 +115,30 @@ def main():
             "u": uniforme,
         })
     lib.XFree(imagem_ptr)
-    # Prévia ASCII (40x20, brilho) só para diagnóstico no log do CI.
+    # Prévia ASCII (64x32, brilho mínimo da célula: texto escuro aparece como
+    # '@' e o fundo claro como espaço) só para diagnóstico no log do CI.
     previa = []
-    if bits_por_pixel in (24, 32):
-        passo_x = max(1, largura_img // 40)
-        passo_y = max(1, altura_img // 20)
-        simbolos = " .:-=+*#%@"
-        for gy in range(min(20, altura_img)):
-            y = gy * passo_y
-            linha = bruto[y * bpl:(y + 1) * bpl]
+    colunas = min(64, largura_img)
+    linhas_prev = min(32, altura_img)
+    if colunas > 0 and linhas_prev > 0:
+        simb = " .:-=+*#%@"
+        for gy in range(linhas_prev):
+            y0 = int(gy * altura_img / linhas_prev)
+            y1 = max(y0 + 1, int((gy + 1) * altura_img / linhas_prev))
             letras = []
-            for gx in range(min(40, largura_img)):
-                off = gx * passo_x * 4
-                b, g, r = linha[off], linha[off + 1], linha[off + 2]
-                lum = (r * 299 + g * 587 + b * 114) // 1000
-                letras.append(simbolos[min(9, lum * 10 // 256)])
+            for gx in range(colunas):
+                x0 = int(gx * largura_img / colunas)
+                x1 = max(x0 + 1, int((gx + 1) * largura_img / colunas))
+                min_lum = 255
+                for yy in range(y0, y1, max(1, (y1 - y0) // 4)):
+                    linha = bruto[yy * bpl:(yy + 1) * bpl]
+                    for xx in (x0, (x0 + x1) // 2, x1 - 1):
+                        off = xx * 4
+                        b, g, r = linha[off], linha[off + 1], linha[off + 2]
+                        lum = (r * 299 + g * 587 + b * 114) // 1000
+                        if lum < min_lum:
+                            min_lum = lum
+                letras.append(simb[9 - min(9, min_lum * 10 // 256)])
             previa.append("".join(letras))
     print(json.dumps({
         "largura": largura_img,
