@@ -97,9 +97,12 @@ windows = { version = "0.62", features = [
     "Win32_Storage_Xps",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
+    "Win32_System_Power",
+    "Win32_System_SystemInformation",
     "Win32_System_Variant",
     "Win32_System_Console",
     "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
     "Win32_UI_Shell_Common",
     "Win32_UI_Shell_PropertiesSystem",
@@ -114,6 +117,10 @@ windows = { version = "0.62", features = [
 # (4.19.0), sem bump.
 notify-rust = "4.19.0"
 dbus-secret-service = { version = "4.1", features = ["crypto-rust", "vendored"] }
+# Suspend/resume pelo org.freedesktop.login1.PrepareForSleep e ociosidade por
+# D-Bus (Mutter IdleMonitor/Freedesktop ScreenSaver): `dbus` 0.9.12 já está
+# no grafo via dbus-secret-service (mesma versão do Cargo.lock, sem bump).
+dbus = "0.9.12"
 webkit2gtk = { version = "3", features = ["v2_38"] }
 gtk = "0.19"
 tempfile = "3"

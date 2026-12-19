@@ -10206,7 +10206,16 @@ const emitirCicloEstudo = (/** @type {any} */ acao) => {
     return Promise.resolve();
   }
 };
-const cicloEstudo = criarCicloEstudo({emitir: emitirCicloEstudo});
+/* Guarda `freeMutation||quitting` fiel (`main.cjs:287,301`): na casca real
+   vale a mutação Livre correndo ou o encerramento em curso. O `TEST_MODE`
+   fiel (`main.cjs:298-301`) corresponde aqui ao relógio de prova congelado
+   (`SUMMA_NATIVO_RELOGIO_PROVA`): o tique continua rodando escondido com
+   `beat` recebendo a visibilidade real, sem depender do relógio de parede. */
+const cicloEstudo = criarCicloEstudo({
+  emitir: emitirCicloEstudo,
+  guard: () => livreSessoes.mutacaoAtiva() || fechamentoEmCurso,
+  modoProva: () => relogioProvaMs !== null,
+});
 const avisarCicloEstudo = (/** @type {string} */ tipo) => {
   if (typeof tipo === 'string' && tipo) cicloEstudo.evento(tipo);
 };
