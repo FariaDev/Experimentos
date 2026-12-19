@@ -107,8 +107,9 @@ function criarDocumentoFalso(opcoes = {}) {
     }
     disconnect() { observadores.delete(this); }
   }
+  const lerTamanhoLeituraPx = () => tamanhosLeitura[String(raiz.getAttribute('data-reading-size') || 'normal')] ?? 15;
   const lerTamanhoCodigoPx = () => {
-    const leitura = tamanhosLeitura[String(raiz.getAttribute('data-reading-size') || 'normal')] ?? 15;
+    const leitura = lerTamanhoLeituraPx();
     const codigo = raiz.getAttribute('data-code-size');
     if (codigo === 'small') return leitura - 2;
     if (codigo === 'large') return leitura + 2;
@@ -162,9 +163,16 @@ function criarDocumentoFalso(opcoes = {}) {
     defaultView: {
       MutationObserver: ObservadorMutacaoFalso,
       getComputedStyle: (/** @type {any} */ el) => {
+        const estiloShim = estilos.find((item) => item.id === 'shim-pre-mono');
+        if (/^H[1-4]$/.test(el.tagName)) {
+          const nome = el.tagName.toLowerCase();
+          const leitura = lerTamanhoLeituraPx();
+          const fielPx = 1.35 * (leitura + (nome === 'h1' ? 2 : nome === 'h2' ? 1 : 0));
+          const doShim = estiloShim && estiloShim.textContent.match(new RegExp(`\\.message ${nome}\\{[^}]*line-height:([0-9.]+)px`));
+          return {fontSize: `${leitura}px`, lineHeight: `${(doShim ? Number(doShim[1]) : fielPx).toFixed(2)}px`};
+        }
         if (el.tagName !== 'PRE') return {fontSize: '', lineHeight: ''};
         const fontePx = opcoes.tamanhoFontePx ?? lerTamanhoCodigoPx();
-        const estiloShim = estilos.find((item) => item.id === 'shim-pre-mono');
         const casamento = estiloShim && estiloShim.textContent.match(/\.message pre[^{]*\{[^}]*line-height:([0-9.]+)px/);
         const linhaFielPx = Number((fontePx * 1.55).toFixed(2));
         const linhaPx = casamento ? Number(casamento[1]) : (opcoes.linhaComputadaPx ?? linhaFielPx);
@@ -285,6 +293,84 @@ test('derivação da linha do pre: métricas do motor dão 23,75px a 15px e acom
   }
 });
 
+test('Linux/WebKitGTK: linha fracionária é pisada pelo motor; correção declara a linha da fiel, code inteiro, padding derivado e títulos arredondados', async () => {
+  const modulo = exigirModuloPreMono();
+  const original = globalThis.CSSFontFaceRule;
+  globalThis.CSSFontFaceRule = /** @type {any} */ (RegraFonteFalsa);
+  try {
+    assert.equal(typeof modulo.derivarAjustePreWebKitGtk, 'function', 'função de ajuste Linux exportada');
+    assert.deepEqual(
+      modulo.derivarAjustePreWebKitGtk(23.25, 23.75, {h1: 22.95, h2: 21.6, h3: 20.25, h4: 20.25}),
+      {linhaComputadaPx: 23.25, linhaInteiraPx: 24, deltaPaddingPx: -0.25,
+        titulos: [{seletor: '.message h1', linhaPx: 23}, {seletor: '.message h2', linhaPx: 22}]},
+      '15px: 23,25/23,75 → code 24px e padding −0,25px; h1 22,95→23 e h2 21,6→22; h3/h4 20,25 não sobem',
+    );
+    assert.deepEqual(
+      modulo.derivarAjustePreWebKitGtk(24.8, 25.3, {h1: 24.3, h2: 22.95, h3: 21.6, h4: 21.6}),
+      {linhaComputadaPx: 24.8, linhaInteiraPx: 25, deltaPaddingPx: 0.3,
+        titulos: [{seletor: '.message h2', linhaPx: 23}, {seletor: '.message h3', linhaPx: 22}, {seletor: '.message h4', linhaPx: 22}]},
+      '16px: 25,3 → code 25px e padding +0,3px',
+    );
+    assert.throws(() => modulo.derivarAjustePreWebKitGtk(23.25, Number.NaN, {h1: 22.95, h2: 21.6, h3: 20.25, h4: 20.25}),
+      /linhaUsadaPx=.*esperado número > 0 finito/, 'linha usada inválida recusa nomeada');
+    assert.throws(() => modulo.derivarAjustePreWebKitGtk(23.25, 23.75, {h1: 22.95, h2: 0, h3: 20.25, h4: 20.25}),
+      /título h2=0; esperado número > 0 finito/, 'título inválido recusa nomeado');
+
+    const linux = criarDocumentoFalso();
+    const eventosLinux = [];
+    await modulo.aplicarCorrecoesPreMonoWebKit(linux.doc, 'linux', (/** @type {string} */ m, /** @type {unknown} */ d) => eventosLinux.push([m, d]));
+    const preLinux = linux.doc.getElementById('shim-pre-mono');
+    assert.equal(
+      preLinux.textContent,
+      '.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:23.25px;padding-top:calc(var(--space-5) - 0.25px);padding-bottom:calc(var(--space-5) - 0.25px)}'
+      + '.message pre code{line-height:24px}'
+      + '.message h1{line-height:23px}.message h2{line-height:22px}'
+      + '.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}',
+      'Linux: pre com a linha computada da fiel (23,25px), code com a linha inteira (24px), padding derivado e títulos arredondados',
+    );
+    assert.ok(!preLinux.textContent.includes('23.75px'), 'Linux não declara 23,75px que o WebKitGTK pisa para 23px');
+    assert.ok(eventosLinux.some(([m]) => m === 'preMono'), 'Linux registra preMono');
+
+    const darwin = criarDocumentoFalso();
+    await modulo.aplicarCorrecoesPreMonoWebKit(darwin.doc, 'darwin');
+    const preDarwin = darwin.doc.getElementById('shim-pre-mono');
+    assert.equal(preDarwin.textContent, `${REGRA_PRE}${REGRA_KW}`, 'macOS segue idêntico: linha derivada 23,75px, sem padding/code/títulos');
+    assert.ok(!preDarwin.textContent.includes('padding-top') && !preDarwin.textContent.includes('.message pre code')
+      && !preDarwin.textContent.includes('h1'), 'macOS não ganha as regras Linux');
+  } finally {
+    if (original === undefined) delete globalThis.CSSFontFaceRule;
+    else globalThis.CSSFontFaceRule = original;
+  }
+});
+
+test('Linux/WebKitGTK: troca de degrau recalcula linha computada, code inteiro, padding e títulos', async () => {
+  const modulo = exigirModuloPreMono();
+  const original = globalThis.CSSFontFaceRule;
+  globalThis.CSSFontFaceRule = /** @type {any} */ (RegraFonteFalsa);
+  try {
+    const alvo = criarDocumentoFalso();
+    await modulo.aplicarCorrecoesPreMonoWebKit(alvo.doc, 'linux');
+    const estilo = alvo.doc.getElementById('shim-pre-mono');
+    const regra = (/** @type {string} */ lh, /** @type {number} */ code, /** @type {string} */ pad, /** @type {string} */ titulos) => '.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:' + lh
+      + 'px;padding-top:calc(var(--space-5) ' + pad + ');padding-bottom:calc(var(--space-5) ' + pad + ')}'
+      + '.message pre code{line-height:' + code + 'px}' + titulos
+      + '.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}';
+    assert.equal(estilo.textContent, regra('23.25', 24, '- 0.25px', '.message h1{line-height:23px}.message h2{line-height:22px}'),
+      'boot Linux em 15px');
+    alvo.doc.documentElement.setAttribute('data-reading-size', 'large');
+    await esperarAte(
+      () => estilo.textContent === regra('24.8', 25, '+ 0.3px', '.message h2{line-height:23px}.message h3{line-height:22px}.message h4{line-height:22px}'),
+      'data-reading-size=large (16px) recalcula a regra Linux inteira (títulos relidos sem o override do shim)',
+    );
+    alvo.doc.documentElement.removeAttribute('data-reading-size');
+    await esperarAte(() => estilo.textContent === regra('23.25', 24, '- 0.25px', '.message h1{line-height:23px}.message h2{line-height:22px}'),
+      'voltar ao padrão restaura a regra Linux de 15px');
+  } finally {
+    if (original === undefined) delete globalThis.CSSFontFaceRule;
+    else globalThis.CSSFontFaceRule = original;
+  }
+});
+
 /** Espera o MutationObserver assíncrono e a derivação (fontes assíncronas) gravarem. */
 async function esperarAte(condicao, mensagem, tentativas = 40) {
   for (let i = 0; i < tentativas; i += 1) {
@@ -392,11 +478,13 @@ test('shim chama o módulo com plataformaAtual() no boot e casca.html gerado con
   assert.ok(!shim.includes('function aplicarFonteMonoPeso600()'), 'face 600 mora no módulo, não duplicada no shim');
   assert.ok(casca.includes('function aplicarCorrecoesPreMonoWebKit('), 'bloco gerado embute o módulo de gate');
   assert.ok(casca.includes('function derivarLinhaPre('), 'bloco gerado embute a derivação do line-height');
+  assert.ok(casca.includes('function derivarAjustePreWebKitGtk('), 'bloco gerado embute o ajuste do WebKitGTK/Linux');
+  assert.ok(casca.includes('calc(var(--space-5)'), 'bloco gerado embute o padding derivado do Linux');
   assert.ok(casca.includes('shim-fonte-mono-600'), 'bloco gerado tem a face 600');
   assert.ok(casca.includes('shim-pre-mono'), 'bloco gerado tem o override de pre/kw');
   for (const regra of REGRAS_PRE_MONO) {
     const derivada = regra === REGRA_PRE
-      ? regra.replace('line-height:23.75px', 'line-height:${linhaDerivada}px')
+      ? regra.replace('line-height:23.75px', 'line-height:${derivacao.linhaUsadaPx}px')
       : regra;
     assert.ok(casca.includes(derivada), `regra presente no bloco gerado: ${derivada}`);
   }
