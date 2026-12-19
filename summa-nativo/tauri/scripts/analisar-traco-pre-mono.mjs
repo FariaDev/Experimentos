@@ -10,14 +10,20 @@
    - comprimento do esqueleto e área da máscara.
    Gera recortes ampliados 6× (nearest) em
    `capturas-tutor-pre-mono/rodada2/traco/`. Uso:
-   node scripts/analisar-traco-pre-mono.mjs [--json] */
+   node scripts/analisar-traco-pre-mono.mjs [--base <dir>] [--json]
+   (--base troca a raiz das capturas; a medição Linux usa a pasta
+   preparada com fiel + porte e o `porte-mesa-*.png` já com a faixa de
+   32 px CSS da barra nativa.) */
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
-import {dirname, join} from 'node:path';
+import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {PNG} from 'pngjs';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
-const BASE = join(RAIZ, 'capturas-tutor-pre-mono');
+const indiceBase = process.argv.indexOf('--base');
+const BASE = indiceBase >= 0 && process.argv[indiceBase + 1]
+  ? resolve(process.argv[indiceBase + 1])
+  : join(RAIZ, 'capturas-tutor-pre-mono');
 const DIR_SAIDA = join(BASE, 'rodada2', 'traco');
 const JSON_SAIDA = process.argv.includes('--json');
 const TEMAS = ['claro', 'escuro'];

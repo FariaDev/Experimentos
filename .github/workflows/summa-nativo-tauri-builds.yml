@@ -24,6 +24,15 @@ name: summa-nativo-tauri-builds
 
 on:
   workflow_dispatch:
+    inputs:
+      # Fatia tutor-linux-workflow (D2=b): medição do Tutor real no
+      # WebKitGTK aproveitando o build debug do job dois-monitores-linux.
+      # Desligada por padrão: push nenhum paga os passos; só o dispatch
+      # manual com `-f medir_tutor_linux=true` roda a medição.
+      medir_tutor_linux:
+        description: "Medir o Tutor real no Linux/WebKitGTK (Xvfb + DPR 2, job dois-monitores-linux)"
+        type: boolean
+        default: false
   push:
     paths:
       - "summa-nativo/tauri/**"
@@ -752,3 +761,69 @@ jobs:
           xrandr --setmonitor 'direito' 1280/339x800/212+1920+0 screen
           xrandr --listmonitors
           node scripts/prova-dois-monitores-linux.mjs --binario "$GITHUB_WORKSPACE/summa-nativo/tauri/src-tauri/target/debug/summa-nativo-tauri"
+
+      # Fatia tutor-linux-workflow (D2=b): mede o Tutor real no WebKitGTK
+      # reaproveitando o build debug acima (sem runner/build novo). O
+      # harness reusa a sonda `mesacorrecao` que já existe, o fake do
+      # OpenCode e a resposta travada do par, e fotografa a janela sob
+      # Xvfb (ImageMagick) com DPR 2. Só roda no dispatch manual com a
+      # entrada acima; nenhum push paga a medição. Hard-fail apenas se a
+      # medição/foto não sair — o aceite da paridade é decisão do Duet.
+      - name: Medir Tutor real Linux/WebKitGTK (Xvfb + DPR 2)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.medir_tutor_linux == true }}
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+          command -v import >/dev/null || { echo "BLOQUEIO: ImageMagick (import) indisponível"; exit 1; }
+          command -v xdotool >/dev/null || { echo "BLOQUEIO: xdotool indisponível"; exit 1; }
+          BIN="$GITHUB_WORKSPACE/summa-nativo/tauri/src-tauri/target/debug/summa-nativo-tauri"
+          test -x "$BIN" || { echo "BLOQUEIO: binário debug ausente em $BIN"; exit 1; }
+          # Xvfb próprio (o :99 do passo anterior morre com ele): 2600x1800
+          # cabe a janela 1190×731 CSS a DPR 2 (2380×1462) na posição da
+          # semente (40,50); -noreset evita o reset entre os dois temas.
+          Xvfb :98 -screen 0 2600x1800x24 -nolisten tcp -ac -noreset > /tmp/xvfb-tutor-linux.log 2>&1 &
+          XVFB_PID=$!
+          trap 'kill "$XVFB_PID" 2>/dev/null || true' EXIT
+          export DISPLAY=:98
+          for tentativa in $(seq 1 40); do
+            xrandr --query >/dev/null 2>&1 && break
+            sleep 0.25
+          done
+          xrandr --query
+          mkdir -p provas-tutor-linux
+          for tema in claro escuro; do
+            node scripts/provar-tauri-tutormesa-linux.mjs --binario "$BIN" --tema "$tema" --saida provas-tutor-linux
+          done
+
+      # Comparadores do par já existentes, sem mudança de critério: o da
+      # mesa (caixas KaTeX/código + pixel diff) e o do traço (área/largura
+      # do `const`). A pasta preparada tem o fiel versionado do último par
+      # e o porte Linux; `--base` só troca a raiz de onde o analisador lê.
+      - name: Analisar medição do Tutor Linux (comparadores do par)
+        if: ${{ success() && github.event_name == 'workflow_dispatch' && inputs.medir_tutor_linux == true }}
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: |
+          D=provas-tutor-linux
+          mkdir -p "$D/rodada2"
+          cp capturas-pre-linha-derivada/fiel-mesa-*.json "$D/rodada2/"
+          cp capturas-pre-linha-derivada/fiel-mesa-*.png "$D/rodada2/"
+          cp capturas-pre-linha-derivada/medicao-fiel-*.json "$D/rodada2/"
+          cp "$D"/porte-mesa-*.json "$D/rodada2/"
+          cp "$D"/porte-mesa-*.png "$D/rodada2/"
+          cp "$D"/medicao-porte-*.json "$D/rodada2/"
+          node scripts/analisar-tutormesa-katex-codigo.mjs --dir "$D/rodada2" --json > "$D/analise-katex-codigo.json"
+          node scripts/analisar-tutormesa-katex-codigo.mjs --dir "$D/rodada2" | tee "$D/analise-katex-codigo.txt"
+          node scripts/analisar-traco-pre-mono.mjs --base "$D" --json > "$D/traco.json"
+          node scripts/analisar-traco-pre-mono.mjs --base "$D" | tee "$D/traco.txt"
+          cat "$D/analise-katex-codigo.txt" "$D/traco.txt" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Artefato medição Tutor Linux (WebKitGTK)
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.medir_tutor_linux == true }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: tutor-linux-webkitgtk
+          path: summa-nativo/tauri/provas-tutor-linux/
+          if-no-files-found: warn
