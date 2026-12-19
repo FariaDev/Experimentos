@@ -5,7 +5,9 @@
    validadores de cada estado usados pelos roteiros b11sel. Não abre app. */
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
+import {randomUUID} from 'node:crypto';
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -13,7 +15,12 @@ import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
 
 import {gerarPdfComOutline} from '../scripts/gerar-pdf-outline-b11f15.mjs';
-import {INSTANTE_CONGELADO_MS, conferirEstadoTravado, montarEstadoTravado} from '../scripts/semente-estado-travado.mjs';
+import {
+  INSTANTE_CONGELADO_MS, conferirEstadoTravado, hashEstadoAtual, montarEstadoTravado,
+} from '../scripts/semente-estado-travado.mjs';
+
+const require = createRequire(import.meta.url);
+const estatisticasFiel = require('../casca-real/src/study-data/statistics.cjs');
 
 const RAIZ_TAURI = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const SCRIPTS = path.join(RAIZ_TAURI, 'scripts');
@@ -21,6 +28,7 @@ const INSTANTE = INSTANTE_CONGELADO_MS;
 const OBSERVACAO = 'rever o teorema desta pagina';
 const ORIGEM = '(livro-outline.pdf, p. 1)';
 const CARTAO = `Observação p. 1 livro-outline.pdf Capitulo 1 Fundamentos - pagina fisica 1 ${OBSERVACAO} Editar Remover`;
+const HASH_SELECAO = '5e225716b855ee1636ced41bd1d0ed0177059bf670d2865bf1016ec5d0f4a67c';
 
 let apoio = null;
 async function carregarApoio() {
@@ -62,6 +70,7 @@ test('seed: mesa-limpa sem B.7 dá o mesmo hash nos dois lados, valida e muda co
       const fiel = montarSelecao(m, {base: path.join(base, `f-${tema}`), lado: 'fiel', tema});
       const porte = montarSelecao(m, {base: path.join(base, `p-${tema}`), lado: 'porte', tema});
       assert.match(fiel.hash, /^[0-9a-f]{64}$/, 'hash sha256 do seed');
+      assert.equal(fiel.hash, HASH_SELECAO, `${tema}: hash do seed de seleção`);
       assert.equal(fiel.hash, porte.hash, `${tema}: hash fiel x porte`);
       for (const lado of [fiel, porte]) {
         const conferido = conferirEstadoTravado({nome: 'mesa-limpa', lado: lado.lado, raiz: lado.raiz, hashDeclarado: lado.hash});
@@ -285,6 +294,67 @@ test('roteiros b11sel: seed pelo módulo, relógio congelado e validadores; sond
   assert.ok(porte.includes("SUMMA_NATIVO_LADO_PROVA: 'leitor-sel'"), 'porte: reusa a sonda leitor-sel existente');
 });
 
+test('semente da seleção com study-stats congelado: show e batimento dos dois lados não mudam a projeção travada', async () => {
+  const m = await carregarApoio();
+  const timerEsperado = {running: true, idle: false, held: false, courseId: 'curso-b1',
+    startedAt: INSTANTE_CONGELADO_MS, seconds: 0, lastSession: null};
+  for (const tema of ['claro', 'escuro']) {
+    comBase((base) => {
+      const fiel = montarSelecao(m, {base: path.join(base, `f-${tema}`), lado: 'fiel', tema});
+      const porte = montarSelecao(m, {base: path.join(base, `p-${tema}`), lado: 'porte', tema});
+      assert.equal(fiel.hash, HASH_SELECAO, `${tema}: hash do seed nos dois lados`);
+      assert.equal(fiel.hash, porte.hash, `${tema}: hash fiel x porte`);
+      for (const [lado, montado, dirStats] of [
+        ['fiel', fiel, fiel.raiz],
+        ['porte', porte, path.join(porte.raiz, 'estudo')],
+      ]) {
+        const estado = montado.estado.studyStats;
+        assert.ok(estado, `${tema} (${lado}): studyStats; esperado loja congelada semeada (o boot cria study-stats.json no show)`);
+        assert.deepEqual(estado.activity, {}, `${tema} (${lado}): stats sem atividade`);
+        assert.deepEqual(estado.prompts, [], `${tema} (${lado}): stats sem prompts`);
+        assert.deepEqual(estado.usage, {}, `${tema} (${lado}): stats sem uso`);
+        assert.deepEqual(estado.meta.timer, timerEsperado, `${tema} (${lado}): cronômetro ligado no instante congelado`);
+        assert.equal(estado.meta.createdAt, 0, `${tema} (${lado}): createdAt do freshStore`);
+        const bruto = arquivoJson(dirStats, 'study-stats.json');
+        assert.equal(bruto.meta.frozen, true, `${tema} (${lado}): seed com meta.frozen true`);
+        /* Boot real: fiel statistics.cjs:483-499 (recordLifecycle show) e
+           :345-395 (recordActivity, main.cjs:195,301); porte
+           estudo-shim.mjs:1513-1523 (seguirCurso/registrarAtividadeStats). */
+        estatisticasFiel.recordLifecycle(dirStats, {id: randomUUID(), at: INSTANTE_CONGELADO_MS, kind: 'show'});
+        for (let i = 0; i < 2; i++) {
+          estatisticasFiel.recordActivity(dirStats, {id: randomUUID(), at: INSTANTE_CONGELADO_MS, now: INSTANTE_CONGELADO_MS,
+            courseId: 'curso-b1', running: true, visible: true});
+        }
+        const conferencia = conferirEstadoTravado({nome: 'mesa-limpa', lado, raiz: montado.raiz, hashDeclarado: fiel.hash});
+        assert.equal(conferencia.ok, true, `${tema} (${lado}): confere depois do show+batimento (${conferencia.divergencias.join('; ')})`);
+        assert.equal(conferencia.valoresDeBoot['studyStats.meta.frozen'], false, `${tema} (${lado}): show gravou meta.frozen false`);
+        assert.equal(hashEstadoAtual({nome: 'mesa-limpa', lado, raiz: montado.raiz}), HASH_SELECAO, `${tema} (${lado}): projeção igual à declarada`);
+        const depois = arquivoJson(dirStats, 'study-stats.json');
+        assert.equal(depois.meta.timer.running, true, `${tema} (${lado}): batimento manteve a sessão ligada`);
+        assert.equal(depois.meta.timer.seconds, 0, `${tema} (${lado}): batimento no mesmo instante não conta segundo`);
+      }
+    });
+  }
+});
+
+test('ambiente do roteiro: SUMMA153_REF_DESK e SUMMA_PORTE_BIN respeitam o env com fallback', async () => {
+  const m = await carregarApoio();
+  assert.equal(m.resolverFonteRef(undefined), '/tmp/summa-nativo-ref/desk');
+  assert.equal(m.resolverFonteRef(''), '/tmp/summa-nativo-ref/desk');
+  assert.equal(m.resolverFonteRef('/Volumes/prova/ref153'), '/Volumes/prova/ref153');
+  const home = '/Users/sintetico';
+  const appPadrao = path.join(home, 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos', 'Summa.app');
+  assert.equal(m.resolverAppOrigemPorte(undefined, home), appPadrao);
+  assert.equal(m.resolverAppOrigemPorte('', home), appPadrao);
+  assert.equal(m.resolverAppOrigemPorte('/Volumes/prova/Summa.app', home), '/Volumes/prova/Summa.app');
+  assert.equal(m.resolverAppOrigemPorte('/Volumes/prova/Summa.app/Contents/MacOS/summa-nativo-tauri', home), '/Volumes/prova/Summa.app');
+  const fiel = readFileSync(path.join(SCRIPTS, 'capturar-153-b11sel.mjs'), 'utf8');
+  const porte = readFileSync(path.join(SCRIPTS, 'provar-tauri-b11sel.mjs'), 'utf8');
+  assert.ok(fiel.includes('resolverFonteRef(process.env.SUMMA153_REF_DESK)'), 'fiel: FONTE_REF segue SUMMA153_REF_DESK');
+  assert.ok(porte.includes('resolverAppOrigemPorte(process.env.SUMMA_PORTE_BIN'), 'porte: APP_ORIGEM segue SUMMA_PORTE_BIN');
+  assert.ok(!fiel.includes('(geo.x + ponto.x)'), 'fiel: fracaoDe não soma a origem da janela (gestos já soma)');
+});
+
 test('modo seco: b11sel monta o mesmo hash fiel×porte nos dois temas', async () => {
   const m = await carregarApoio();
   for (const tema of ['claro', 'escuro']) {
@@ -303,6 +373,7 @@ test('modo seco: b11sel monta o mesmo hash fiel×porte nos dois temas', async ()
   comBase((base) => {
     const fiel = montarSelecao(m, {base: path.join(base, 'f'), lado: 'fiel'});
     const porte = montarSelecao(m, {base: path.join(base, 'p'), lado: 'porte'});
+    assert.equal(fiel.hash, HASH_SELECAO, 'seed com o PDF real');
     assert.equal(fiel.hash, porte.hash, 'seed com o PDF real dá o mesmo hash nos dois lados');
   });
 });
