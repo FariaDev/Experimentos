@@ -10,6 +10,7 @@ import {clicarSeletorFiel, escopoId} from '../par-estrutural.mjs';
 import {
   OPCOES_BACKUP_PREVIA, PRECISA_DESTINO_BACKUP, SNAPSHOT_RECENTE_BACKUP, validarBackupBase,
 } from './backup-apoio.mjs';
+import {congelarDataFiel} from './tutor-apoio.mjs';
 
 export default {
   id: 'backup',
@@ -27,6 +28,9 @@ export default {
     {tag: 'input', id: 'mesa-bkp-git'},
   ],
   fiel: async ({cdp, aguardar}) => {
+    /* `formatWhen` usa `new Date()` (desk/src/backup-panel.mjs:63); congela
+       a data da fiel no mesmo instante do relógio de prova do porte. */
+    await congelarDataFiel(cdp);
     await clicarSeletorFiel(cdp, '#study-menu .nav-trigger');
     await cdp.esperar('menu Estudar aberto',
       `document.querySelector('#study-menu')?.classList.contains('open') === true`, 5000);

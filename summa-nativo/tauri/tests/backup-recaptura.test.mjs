@@ -301,6 +301,27 @@ test('comparador do backup: isenta so rotulo "Versionar no Git" e #mesa-bkp-git 
     'porte com controles Git continua acusando SOBRA-NO-PORTE; recebido ' + JSON.stringify(sobraNoPorte));
 });
 
+test('telas de Backup congelam new Date() da fiel no mesmo instante do porte (formatWhen: backup-panel.mjs:63)', async () => {
+  for (const nome of TELAS_BACKUP) {
+    const janela = {Date};
+    const cdp = {
+      avaliar: async (/** @type {string} */ expressao) => {
+        if (expressao.includes('window.Date = Fixa')) return new Function('window', `return (${expressao});`)(janela);
+        if (expressao.includes('getBoundingClientRect')) return {x: 10, y: 10, w: 20, h: 12};
+        return true;
+      },
+      esperar: async () => true,
+      enviar: async () => ({}),
+    };
+    await TELAS[nome].fiel({cdp, aguardar: async () => {}});
+    assert.equal(janela.Date.now(), INSTANTE_CONGELADO_MS,
+      `${nome}: Date.now da fiel ${janela.Date.now()}; esperado o instante congelado ${INSTANTE_CONGELADO_MS} do porte`);
+    assert.equal(new janela.Date().getTime(), INSTANTE_CONGELADO_MS,
+      `${nome}: new Date() da fiel ${new janela.Date().getTime()}; esperado ${INSTANTE_CONGELADO_MS} (formatWhen usa new Date())`);
+    assert.equal(new janela.Date(1234).getTime(), 1234, `${nome}: new Date(ms) preserva o argumento`);
+  }
+});
+
 test('marcadores B.7: validarSemMarcadoresB7 recusa · agora, Caderno 1 e Simulado ... B.7 nomeando recebido/esperado', () => {
   const citacao = {
     'Plano · agora': /agora/,
