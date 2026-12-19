@@ -1903,19 +1903,32 @@ async function reaplicarGlobalConferir() {
     registrarChamada('conferirGlobalReaplicar', `falha ao reaplicar o atalho salvo: ${erro}`));
 }
 
-/** Override de métrica do placeholder do arXiv (fatia Livros,
- *  13/12): medido nas fotos B.7, a string ocupa ~197px CSS no
- *  WebKit contra ~192,5px no Chromium (mesma IBM Plex Sans 12px) e
- *  o padding-left de UA é ~3px maior — o último dígito cortava
- *  nos dois temas. Só no shim; o CSS da fiel fica intocado. */
+/** Override de geometria do campo arXiv (fatia Livros, 13/12; causa
+ *  medida em 18/12 pela fatia livros-placeholder-arxiv): o CSS fiel não
+ *  tem padding/fonte para `.livros-arxiv input` (`livros-estante.css:
+ *  53-57`; `style.css:242` só `font:inherit`), então valem os UA dos
+ *  motores. Medido nas fotos B.7 e no despejo estrutural 1100×700:
+ *  mesma caixa de 198px CSS e mesmo border de 2px nos dois lados, mas
+ *  o padding horizontal do UA do WebKit é 6px por lado contra 2px do
+ *  Chromium — o conteúdo cai de 190px para 182px e a string "Link ou
+ *  número, como 1706.03762" (avanço moldado 189,75px em IBM Plex Sans
+ *  12px; tinta 187,83px) tem o '2' final cortado na borda de conteúdo
+ *  (190px a partir da esquerda externa). Não é avanço de glifo: o
+ *  WebKit molda com o mesmo avanço (com `letter-spacing:-0.25px` a
+ *  tinta mede 180,5px; prevista 180,33px). O override devolve o
+ *  padding horizontal do Chromium fiel (2px por lado), sem mexer em
+ *  texto, caixa, fonte nem letter-spacing — o `-0.25px` anterior
+ *  comprimia a tinta 7,5px e deslocava o texto 2px à direita (também
+ *  nos WebViews Chromium, onde não há compensação a fazer). Só no
+ *  shim; o CSS da fiel fica intocado. */
 function aplicarEstiloPlaceholderArxiv() {
   if (typeof document === 'undefined' || !document.head) return;
   if (document.getElementById('shim-livros-arxiv')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-livros-arxiv';
-  estilo.textContent = '.livros-arxiv input{padding-left:4px;letter-spacing:-0.25px}';
+  estilo.textContent = '.livros-arxiv input{padding-left:2px;padding-right:2px}';
   document.head.appendChild(estilo);
-  registrarReal('livrosPlaceholderArxiv', 'override padding/letter-spacing do campo arXiv aplicado');
+  registrarReal('livrosPlaceholderArxiv', 'override de padding do campo arXiv aplicado (2px por lado, UA do Chromium fiel)');
 }
 
 /** Cor padrão do placeholder dos campos (varredura estrutural,
