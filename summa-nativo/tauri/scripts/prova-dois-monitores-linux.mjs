@@ -549,16 +549,36 @@ async function aguardarBarraOculta(oculta, idJanela, passo) {
  * @param {{rotulo: string, perdaDeFoco: () => Promise<void>}} opcoes
  * @returns {Promise<Record<string, unknown>>}
  */
-async function provarMenuAltDaJanela(idJanela, {rotulo, perdaDeFoco}) {
+async function provarMenuAltDaJanela(idJanela, {rotulo, perdaDeFoco, clicarAntesDaBase = false}) {
   const hex = normalizarIdX11(idJanela);
   await focarJanelaDaProva(idJanela, rotulo);
+  if (clicarAntesDaBase) {
+    const geomBase = lerGeometriaDaJanela(idJanela);
+    const pontoBase = {x: Math.round(geomBase.width / 2), y: Math.round(geomBase.height / 2)};
+    xdotool(['windowraise', idJanela]);
+    await focarJanelaDaProva(idJanela, rotulo);
+    clicarNoConteudo(idJanela, pontoBase);
+    xdotool(['mousemove', '1', '1']);
+    await esperar(300);
+    console.log(`[menu-alt-linux] janela=${rotulo} passo="foco/clique pré-base" ponto=${JSON.stringify(pontoBase)}`);
+  }
   const inicial = await aguardarLinhasIniciais(idJanela, rotulo);
   const oculta = inicial.captura;
-  console.log(`[menu-alt-linux] janela=${rotulo} id=${hex} passo="barra oculta ao nascer" ${descreverCaptura(oculta)} previa=${oculta.previa.join('|')}`);
+  console.log(`[menu-alt-linux] janela=${rotulo} id=${hex} passo="barra oculta ao nascer" ${descreverCaptura(oculta)}`);
 
   await enviarAltIsolado(idJanela, rotulo);
   const mostra = await aguardarBarraVisivel(oculta, idJanela, 'Alt solto mostra');
   console.log(`[menu-alt-linux] janela=${rotulo} passo="Alt solto mostra" deslocamento=${mostra.deslocamento}px iguais=${mostra.iguais}/${mostra.total} taxa=${mostra.taxa.toFixed(3)} ${descreverCaptura(mostra.captura)}`);
+  let controleNegativoReprovou = false;
+  try {
+    validarBarraOculta(oculta, mostra.captura, 'controle negativo: barra visível');
+  } catch {
+    controleNegativoReprovou = true;
+  }
+  if (!controleNegativoReprovou) {
+    throw new Error(`prova-dois-monitores-linux: menu Alt (${rotulo}) controle negativo FALHOU — validarBarraOculta aceitou a captura com a barra visível (deslocamento=${mostra.deslocamento}px).`);
+  }
+  console.log(`[menu-alt-linux] janela=${rotulo} passo="controle negativo (barra visível reprova)" OK`);
 
   await enviarAltIsolado(idJanela, rotulo);
   const esconde = await aguardarBarraOculta(oculta, idJanela, 'Alt de novo esconde');
@@ -751,11 +771,16 @@ async function provarMenuAltJanelaSidechat(binario) {
     await esperarMarcadorNoLog(filho, estado, lerLog,
       /clique sempre-no-topo \(religar\) feito/, 'fim dos cliques da sonda detach no sidechat', 30000);
     await esperar(1200);
-    console.log(`[menu-alt-linux] janelas do pid=${filho.pid}: principal=${principal.id} lateral=${lateral.id} (${lateral.geometria.width}x${lateral.geometria.height}+${lateral.geometria.x}+${lateral.geometria.y})`);
+    /* Separa X das duas janelas no Xvfb (3200x1080) para não sobrepor a
+       principal (1100 px) com a lateral solta (400 px). */
+    xdotool(['windowmove', principal.id, '0', '80']);
+    await esperar(200);
+    console.log(`[menu-alt-linux] janelas do pid=${filho.pid}: principal=${principal.id} (movida p/ 0,80) lateral=${lateral.id} (${lateral.geometria.width}x${lateral.geometria.height}+${lateral.geometria.x}+${lateral.geometria.y})`);
     try {
       return await provarMenuAltDaJanela(lateral.id, {
         rotulo: `sidechat:${normalizarIdX11(lateral.id)}`,
         perdaDeFoco: async () => { await focarJanelaDaProva(principal.id, 'principal'); },
+        clicarAntesDaBase: true,
       });
     } catch (falha) {
       throw new Error(`${falha instanceof Error ? falha.message : String(falha)} [appLogTail=${JSON.stringify(lerLog().slice(-3000))}]`);
