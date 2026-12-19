@@ -278,6 +278,7 @@ resto 58).
   Secret Service no Linux e Credential Manager no Windows (prova de campo
   do Windows pendente, abaixo); o fluxo de gravação pela tela de
   provedores segue via login do serve).
+- [~] `err.opencode.notEncrypted` no cofre do porte: a 1.5.3 tem o caso de blob cifrado inválido/contendo a chave em claro (`desk/opencode-key-store.cjs:107-110`, chave crua no log `\uE000err.opencode.notEncrypted`); no porte o cofre do SO grava direto e `opencode-key.salva` é vazio, então o caminho não existe de ponta a ponta (a chave está mapeada no shim, `provedores-shim.mjs:71-73`, e no `cofre.rs`). Dono: thread/verificação do porte; segue `[~]` até existir o caminho e a prova; o `desklog-chave-opencode` não o fecha como `[x]`.
 - [x] Streaming ao vivo, markdown, KaTeX inline/bloco, estado da
   conexão sem o erro `r.models` e coluna do tutor (sessão, chip,
   "pensando", Parar) iguais à 1.5.3 nos pares `par-b3-*` (B.3).
