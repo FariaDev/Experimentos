@@ -20,7 +20,7 @@ import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-trava
 import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 import {
-  TEXTO_OBSERVACAO, TEXTO_ORIGEM, caminhoPdfSelecao, opcoesEstadoSelecao, validarCitar, validarDialogoNotas,
+  TEXTO_OBSERVACAO, TEXTO_ORIGEM, caminhoPdfSelecao, opcoesEstadoSelecao, resolverAppOrigemPorte, validarCitar, validarDialogoNotas,
   validarEnviado, validarEstadoSelecao, validarRelogioProvaCongelado, validarSelecao, validarSelecaoAntes,
   validarTintaReaberta, validarTintaSalva,
 } from './par-telas/selecao-apoio.mjs';
@@ -28,10 +28,7 @@ import {
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11sel');
 const PROVA = '/tmp/summa-b11sel-prova';
-const APP_ORIGEM = path.join(
-  process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos',
-  'Summa.app',
-);
+const APP_ORIGEM = resolverAppOrigemPorte(process.env.SUMMA_PORTE_BIN, process.env.HOME || '');
 const APP_NOVO = path.join(PROVA, 'SummaTauriB11Sel.app');
 const BIN = path.join(APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');
 const FAKE = path.join(RAIZ_PORT, 'testes-fakes/fake-opencode.mjs');

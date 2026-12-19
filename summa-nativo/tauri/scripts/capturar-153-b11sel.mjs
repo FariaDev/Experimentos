@@ -23,7 +23,7 @@ import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBase
 import {congelarMainFiel, portaLivre} from './par-estrutural.mjs';
 import {
   EXPRESSAO_ESTADO_FIEL, TEXTO_OBSERVACAO, TEXTO_ORIGEM, expressaoCongelarRelogio, opcoesEstadoSelecao,
-  validarCitar, validarDialogoNotas, validarEnviado, validarEstadoSelecao, validarSelecao, validarSelecaoAntes,
+  resolverFonteRef, validarCitar, validarDialogoNotas, validarEnviado, validarEstadoSelecao, validarSelecao, validarSelecaoAntes,
   validarTintaReaberta, validarTintaSalva,
 } from './par-telas/selecao-apoio.mjs';
 
@@ -31,7 +31,7 @@ const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11sel');
 const BASE = path.join(homedir(), 'Library/Caches/summa-nativo/b11sel-prova');
 const REF_DESK = path.join(BASE, 'ref153');
-const FONTE_REF = '/tmp/summa-nativo-ref/desk';
+const FONTE_REF = resolverFonteRef(process.env.SUMMA153_REF_DESK);
 const ELECTRON_BIN = path.join(REF_DESK, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
 const FAKE = path.join(RAIZ_PORT, 'testes-fakes/fake-opencode.mjs');
 const GESTOS = path.join(RAIZ_PORT, 'scripts/gestos.bin');
@@ -183,7 +183,8 @@ function fotografar(/** @type {number} */ pid, /** @type {string} */ nome) {
 function fracaoDe(ponto, innerW, innerH, pid) {
   const geo = janelaGeo(pid);
   const deslocY = geo.h - innerH;
-  return {fx: (geo.x + ponto.x) / geo.w, fy: (geo.y + deslocY + ponto.y) / geo.h};
+  const fracao = (/** @type {number} */ v) => Math.min(0.99, Math.max(0.01, v));
+  return {fx: fracao(ponto.x / geo.w), fy: fracao((deslocY + ponto.y) / geo.h)};
 }
 
 function clicarPonto(/** @type {number} */ pid, /** @type {any} */ ponto, /** @type {number} */ innerW, /** @type {number} */ innerH) {

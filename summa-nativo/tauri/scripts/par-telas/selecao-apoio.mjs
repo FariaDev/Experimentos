@@ -26,6 +26,29 @@ export const ESTADOS_SELECAO = Object.freeze(['antes', 'selecao', 'citar', 'envi
 
 const PREFIXO_FOTO = Object.freeze({fiel: '153', porte: 'tauri'});
 
+/** Caminho da cópia fiel 1.5.3: env SUMMA153_REF_DESK ou o padrão do roteiro.
+ *  @param {string | undefined} valor */
+export function resolverFonteRef(valor) {
+  return valor || '/tmp/summa-nativo-ref/desk';
+}
+
+/** Bundle do porte: env SUMMA_PORTE_BIN aceita o Summa.app ou o executável
+ *  dentro dele; sem env, o bundle padrão do cache.
+ *  @param {string | undefined} valor @param {string} [home] */
+export function resolverAppOrigemPorte(valor, home = '') {
+  const padrao = path.join(home, 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos', 'Summa.app');
+  if (typeof valor !== 'string' || valor.trim() === '') return padrao;
+  const caminho = path.resolve(valor.trim());
+  let atual = caminho;
+  for (;;) {
+    if (atual.endsWith('.app')) return atual;
+    const pai = path.dirname(atual);
+    if (pai === atual) break;
+    atual = pai;
+  }
+  return caminho;
+}
+
 /** Caminho do PDF sintético com outline no layout de cada lado (fiel raiz × porte material/). */
 export function caminhoPdfSelecao({lado, raiz}) {
   if (lado !== 'fiel' && lado !== 'porte') throw new Error(`caminhoPdfSelecao: lado=${JSON.stringify(lado)}; esperado 'fiel' ou 'porte'`);
@@ -45,7 +68,7 @@ export function opcoesEstadoSelecao({lado, raiz, tema = 'claro', instanteMs = IN
   const dadosPdf = {path: pdfAula, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, cursoId: CURSO_SELECAO};
   const base = {
     lado, raiz, tema: temaFinal, instanteMs, nomeCurso: NOME_CURSO_SELECAO, pastaCurso: CURSO_SELECAO,
-    opencodePath, bounds: {...LIMITES_SELECAO}, pdfNotes: PDF_NOTAS_SELECAO,
+    opencodePath, bounds: {...LIMITES_SELECAO}, pdfNotes: PDF_NOTAS_SELECAO, estudoStats: 'iniciado-congelado',
   };
   if (lado === 'fiel') {
     return {
