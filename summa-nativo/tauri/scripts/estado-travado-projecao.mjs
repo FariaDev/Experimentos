@@ -270,6 +270,37 @@ export function projetarChatLibraryPorte(raiz) {
   return itensChatLibrary(lerJson(path.join(raiz, 'estudo', 'chat-library.json')));
 }
 
+/** Cofre de matérias: pastas de `<vaultPath>/Courses` com `_state.md`, o mesmo
+ *  critério da descoberta fiel (`desk/courses.cjs:25-52`, `isCourseFolder` +
+ *  `existsSync`; symlink é seguido pelo `statSync`). Só nome relativo e sha256
+ *  do `_state.md` entram — o caminho absoluto da base isolada é volátil — e
+ *  a lista sai ordenada pelo nome; sem `vaultPath`/`Courses`/pastas, `null`. */
+export function projetarCofreCursos(config) {
+  const vaultPath = typeof config?.vaultPath === 'string' ? config.vaultPath.trim() : '';
+  if (!vaultPath) return null;
+  const raiz = path.join(vaultPath, 'Courses');
+  let nomes = [];
+  try {
+    if (!existsSync(raiz) || !statSync(raiz).isDirectory()) return null;
+    nomes = readdirSync(raiz).sort();
+  } catch { return null; }
+  const cursos = [];
+  for (const nome of nomes) {
+    const pasta = path.join(raiz, nome);
+    try {
+      if (!statSync(pasta).isDirectory()) continue;
+    } catch { continue; }
+    const estado = path.join(pasta, '_state.md');
+    let sha = null;
+    try {
+      if (!statSync(estado).isFile()) continue;
+      sha = hashArquivo(estado);
+    } catch { continue; }
+    cursos.push({id: nome, estado: {caminho: '_state.md', sha256: sha}});
+  }
+  return cursos.length ? cursos : null;
+}
+
 /** Campos voláteis por processo (ids/tempos/paths de layout) fora da forma canônica. */
 export const CAMPOS_VOLATEIS_POR_PROCESSO = Object.freeze({
   /* fiel free-workspace-record.cjs:151-177; porte livre-metodos.mjs:32-38/52-73.
