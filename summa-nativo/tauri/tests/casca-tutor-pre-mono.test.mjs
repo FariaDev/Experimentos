@@ -387,16 +387,52 @@ test('absolutizarUrlsFonte resolve url relativa contra a folha e preserva data/a
   assert.throws(() => absolutizarUrlsFonte('  ', href), /src=.*esperado o descritor src de @font-face não vazio/, 'src vazio recusa nomeado');
 });
 
+test('linux (WebKitGTK): pre compensa floor inteiro (23.75->24, padding -0.25) e darwin segue byte-idêntico', async () => {
+  const modulo = exigirModuloPreMono();
+  const original = globalThis.CSSFontFaceRule;
+  globalThis.CSSFontFaceRule = /** @type {any} */ (RegraFonteFalsa);
+  try {
+    assert.deepEqual(modulo.derivarAjustePreWebKitGtk(23.25, 23.75), {
+      linhaComputadaPx: 23.25,
+      linhaInteiraPx: 24,
+      deltaPaddingPx: -0.25,
+    });
+    assert.throws(() => modulo.derivarAjustePreWebKitGtk(0, 23.75), /linhaComputadaPx=0/);
+    assert.throws(() => modulo.derivarAjustePreWebKitGtk(23.25, 0), /linhaUsadaPx=0/);
+
+    const darwin = criarDocumentoFalso();
+    await modulo.aplicarCorrecoesPreMonoWebKit(darwin.doc, 'darwin');
+    assert.equal(darwin.doc.getElementById('shim-pre-mono').textContent, `${REGRA_PRE}${REGRA_KW}`, 'darwin permanece byte-idêntico');
+
+    const linux = criarDocumentoFalso();
+    const eventos = [];
+    await modulo.aplicarCorrecoesPreMonoWebKit(linux.doc, 'linux', (/** @type {string} */ m, /** @type {unknown} */ d) => eventos.push([m, d]));
+    const preLinux = linux.doc.getElementById('shim-pre-mono');
+    assert.equal(
+      preLinux.textContent,
+      '.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:23.25px;padding-top:calc(var(--space-5) - 0.25px);padding-bottom:calc(var(--space-5) - 0.25px)}'
+      + '.message pre code{line-height:24px}'
+      + REGRA_KW,
+      'linux emite compensação exata de 2×24 + 2×11.75 = 71.5px',
+    );
+    assert.ok(eventos.some(([m, d]) => m === 'preMono' && String(d).includes('code 24px inteiro WebKitGTK; padding -0.25px')));
+  } finally {
+    if (original === undefined) delete globalThis.CSSFontFaceRule;
+    else globalThis.CSSFontFaceRule = original;
+  }
+});
+
 test('shim chama o módulo com plataformaAtual() no boot e casca.html gerado contém os overrides sem paddings mágicos', () => {
   assert.ok(shim.includes('await aplicarCorrecoesPreMonoWebKit(typeof document === \'undefined\' ? null : document, plataformaAtual(), registrarReal)'), 'gate fiado em plataformaAtual() no boot (aguardando a derivação)');
   assert.ok(!shim.includes('function aplicarFonteMonoPeso600()'), 'face 600 mora no módulo, não duplicada no shim');
   assert.ok(casca.includes('function aplicarCorrecoesPreMonoWebKit('), 'bloco gerado embute o módulo de gate');
   assert.ok(casca.includes('function derivarLinhaPre('), 'bloco gerado embute a derivação do line-height');
+  assert.ok(casca.includes('function derivarAjustePreWebKitGtk('), 'bloco gerado embute a compensação Linux');
   assert.ok(casca.includes('shim-fonte-mono-600'), 'bloco gerado tem a face 600');
   assert.ok(casca.includes('shim-pre-mono'), 'bloco gerado tem o override de pre/kw');
   for (const regra of REGRAS_PRE_MONO) {
     const derivada = regra === REGRA_PRE
-      ? regra.replace('line-height:23.75px', 'line-height:${linhaDerivada}px')
+      ? regra.replace('line-height:23.75px', 'line-height:${derivacao.linhaUsadaPx}px')
       : regra;
     assert.ok(casca.includes(derivada), `regra presente no bloco gerado: ${derivada}`);
   }

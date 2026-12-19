@@ -190,40 +190,89 @@ function lerLinhaFielPreSemOverride(documento) {
 }
 
 /**
+ * Compensação do floor de line-height do WebKitGTK (Linux):
+ * `pre` mantém o line-height computado da fiel, `pre code` recebe o inteiro
+ * arredondado da linha usada (`23.75 -> 24`), e o padding vertical do `pre`
+ * compensa a diferença (`23.75 - 24 = -0.25px`) para que 2 linhas fechem 71,5px.
+ * @param {number} linhaComputadaPx
+ * @param {number} linhaUsadaPx
+ * @returns {{linhaComputadaPx: number, linhaInteiraPx: number, deltaPaddingPx: number}}
+ */
+export function derivarAjustePreWebKitGtk(linhaComputadaPx, linhaUsadaPx) {
+  if (!Number.isFinite(linhaComputadaPx) || linhaComputadaPx <= 0) {
+    throw new Error(`derivarAjustePreWebKitGtk: linhaComputadaPx=${linhaComputadaPx}; esperado número > 0 em px`);
+  }
+  if (!Number.isFinite(linhaUsadaPx) || linhaUsadaPx <= 0) {
+    throw new Error(`derivarAjustePreWebKitGtk: linhaUsadaPx=${linhaUsadaPx}; esperado número > 0 em px`);
+  }
+  const arredondar4 = (valor) => Math.round(valor * 10000) / 10000;
+  const linhaInteiraPx = Math.round(linhaUsadaPx);
+  const deltaPaddingPx = arredondar4(linhaUsadaPx - linhaInteiraPx);
+  return {
+    linhaComputadaPx: arredondar4(linhaComputadaPx),
+    linhaInteiraPx,
+    deltaPaddingPx,
+  };
+}
+
+/**
  * Deriva a linha do pre no estado corrente do documento: a única dona da
  * conta é `derivarLinhaPre`, alimentada pela sonda da fiel e pelas métricas
  * do motor no font-size vigente (os degraus mudam o font-size em sessão).
+ * No Linux (WebKitGTK) devolve também `linhaComputadaPx` para a compensação
+ * do floor inteiro em `pre code`/padding; no macOS devolve só `linhaUsadaPx`.
  * @param {Document} documento
- * @returns {Promise<number>}
+ * @param {string} plataforma
+ * @returns {Promise<{linhaUsadaPx: number, linhaComputadaPx?: number}>}
  */
-async function derivarLinhaPreDoDocumento(documento) {
+async function derivarLinhaPreDoDocumento(documento, plataforma) {
   const {tamanhoFontePx, linhaComputadaPx} = lerLinhaFielPreSemOverride(documento);
   const metricas = await medirMetricasFontesPre(documento, tamanhoFontePx);
-  return derivarLinhaPre(linhaComputadaPx, metricas.menlo, metricas.plex);
+  const linhaUsadaPx = derivarLinhaPre(linhaComputadaPx, metricas.menlo, metricas.plex);
+  if (plataforma !== 'linux') return {linhaUsadaPx};
+  return {linhaUsadaPx, linhaComputadaPx};
 }
 
 /**
  * Monta o texto do `<style>` de pre/kw para a linha derivada (ou o resto do
- * override sem linha, quando a derivação falha).
- * @param {number|null} linhaDerivada
+ * override sem linha, quando a derivação falha). No macOS mantém a string
+ * histórica byte-a-byte; no Linux compensa o floor do WebKitGTK em `pre code`.
+ * @param {string} plataforma
+ * @param {{linhaUsadaPx: number, linhaComputadaPx?: number}|null} derivacao
  * @returns {string}
  */
-function montarRegrasPreMono(linhaDerivada) {
-  const regraPre = linhaDerivada === null
-    ? '.message pre,.message .codeblock pre{font-family:var(--font-mono)}'
-    : `.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:${linhaDerivada}px}`;
-  return regraPre + '.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}';
+function montarRegrasPreMono(plataforma, derivacao) {
+  const kw = '.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}';
+  if (!derivacao) return '.message pre,.message .codeblock pre{font-family:var(--font-mono)}' + kw;
+  if (plataforma !== 'linux') {
+    return `.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:${derivacao.linhaUsadaPx}px}` + kw;
+  }
+  const ajuste = derivarAjustePreWebKitGtk(/** @type {number} */ (derivacao.linhaComputadaPx), derivacao.linhaUsadaPx);
+  const sinal = ajuste.deltaPaddingPx < 0 ? '-' : '+';
+  const modulo = Math.abs(ajuste.deltaPaddingPx);
+  const padding = ajuste.deltaPaddingPx === 0
+    ? ''
+    : `;padding-top:calc(var(--space-5) ${sinal} ${modulo}px);padding-bottom:calc(var(--space-5) ${sinal} ${modulo}px)`;
+  return `.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:${ajuste.linhaComputadaPx}px${padding}}`
+    + `.message pre code{line-height:${ajuste.linhaInteiraPx}px}`
+    + kw;
 }
 
 /**
- * @param {number|null} linhaDerivada
+ * @param {string} plataforma
+ * @param {{linhaUsadaPx: number, linhaComputadaPx?: number}|null} derivacao
  * @param {string} verbo 'aplicado' no boot, 'atualizado' na troca de degrau
  * @returns {string}
  */
-function textoLogPreMono(linhaDerivada, verbo) {
-  return linhaDerivada === null
-    ? `override de pre/código ${verbo} sem derivação de linha (pre Plex Mono; kw text-stroke 0,5px; sem paddings KaTeX)`
-    : `override de pre/código ${verbo} (pre Plex Mono/${linhaDerivada}px derivado; kw text-stroke 0,5px; sem paddings KaTeX)`;
+function textoLogPreMono(plataforma, derivacao, verbo) {
+  if (!derivacao) {
+    return `override de pre/código ${verbo} sem derivação de linha (pre Plex Mono; kw text-stroke 0,5px; sem paddings KaTeX)`;
+  }
+  if (plataforma !== 'linux') {
+    return `override de pre/código ${verbo} (pre Plex Mono/${derivacao.linhaUsadaPx}px derivado; kw text-stroke 0,5px; sem paddings KaTeX)`;
+  }
+  const ajuste = derivarAjustePreWebKitGtk(/** @type {number} */ (derivacao.linhaComputadaPx), derivacao.linhaUsadaPx);
+  return `override de pre/código ${verbo} (pre Plex Mono/${ajuste.linhaComputadaPx}px da fiel; code ${ajuste.linhaInteiraPx}px inteiro WebKitGTK; padding ${ajuste.deltaPaddingPx}px; kw text-stroke 0,5px; sem paddings KaTeX)`;
 }
 
 /**
@@ -236,14 +285,15 @@ function registrarFalhaDerivacaoPreMono(erro, registrarReal) {
 
 /**
  * @param {Document} documento
- * @param {number|null} linhaDerivada
+ * @param {string} plataforma
+ * @param {{linhaUsadaPx: number, linhaComputadaPx?: number}|null} derivacao
  * @param {(metodo: string, detalhe?: unknown) => void} registrarReal
  */
-function gravarRegrasAtualizadasPreMono(documento, linhaDerivada, registrarReal) {
+function gravarRegrasAtualizadasPreMono(documento, plataforma, derivacao, registrarReal) {
   const estilo = documento.getElementById('shim-pre-mono');
   if (!estilo) return;
-  estilo.textContent = montarRegrasPreMono(linhaDerivada);
-  registrarReal('preMono', textoLogPreMono(linhaDerivada, 'atualizado'));
+  estilo.textContent = montarRegrasPreMono(plataforma, derivacao);
+  registrarReal('preMono', textoLogPreMono(plataforma, derivacao, 'atualizado'));
 }
 
 /**
@@ -253,9 +303,10 @@ function gravarRegrasAtualizadasPreMono(documento, linhaDerivada, registrarReal)
  * dono. Só a última geração grava (corrida entre `document.fonts.load` de
  * trocas seguidas).
  * @param {Document} documento
+ * @param {string} plataforma
  * @param {(metodo: string, detalhe?: unknown) => void} registrarReal
  */
-function instalarObservadorTamanhoPre(documento, registrarReal) {
+function instalarObservadorTamanhoPre(documento, plataforma, registrarReal) {
   const janela = documento.defaultView || (typeof window !== 'undefined' ? window : null);
   const Observador = (janela && janela.MutationObserver) || (typeof MutationObserver === 'function' ? MutationObserver : null);
   const raiz = documento.documentElement;
@@ -263,16 +314,16 @@ function instalarObservadorTamanhoPre(documento, registrarReal) {
   let geracao = 0;
   const recalcular = async () => {
     const vigente = ++geracao;
-    let linhaDerivada = null;
+    let derivacao = null;
     try {
-      linhaDerivada = await derivarLinhaPreDoDocumento(documento);
+      derivacao = await derivarLinhaPreDoDocumento(documento, plataforma);
     } catch (erro) {
       if (vigente !== geracao) return;
       registrarFalhaDerivacaoPreMono(erro, registrarReal);
-      gravarRegrasAtualizadasPreMono(documento, null, registrarReal);
+      gravarRegrasAtualizadasPreMono(documento, plataforma, null, registrarReal);
       return;
     }
-    if (vigente === geracao) gravarRegrasAtualizadasPreMono(documento, linhaDerivada, registrarReal);
+    if (vigente === geracao) gravarRegrasAtualizadasPreMono(documento, plataforma, derivacao, registrarReal);
   };
   const observador = new Observador(() => { void recalcular(); });
   observador.observe(raiz, {attributes: true, attributeFilter: ['data-reading-size', 'data-code-size']});
@@ -300,24 +351,25 @@ function instalarObservadorTamanhoPre(documento, registrarReal) {
  *    e a cascata até o bloco de código é 0,4453px (≤ 1px), dentro do
  *    critério de 2px do Duet.
  * @param {Document} documento
+ * @param {string} plataforma
  * @param {(metodo: string, detalhe?: unknown) => void} registrarReal
  */
-export async function aplicarEstiloPreMono(documento, registrarReal = () => {}) {
+export async function aplicarEstiloPreMono(documento, plataforma, registrarReal = () => {}) {
   if (!documento || !documento.head) return;
   if (documento.getElementById('shim-pre-mono')) return;
-  let linhaDerivada = null;
+  let derivacao = null;
   try {
-    linhaDerivada = await derivarLinhaPreDoDocumento(documento);
+    derivacao = await derivarLinhaPreDoDocumento(documento, plataforma);
   } catch (erro) {
     registrarFalhaDerivacaoPreMono(erro, registrarReal);
   }
   if (documento.getElementById('shim-pre-mono')) return;
   const estilo = documento.createElement('style');
   estilo.id = 'shim-pre-mono';
-  estilo.textContent = montarRegrasPreMono(linhaDerivada);
+  estilo.textContent = montarRegrasPreMono(plataforma, derivacao);
   documento.head.appendChild(estilo);
-  registrarReal('preMono', textoLogPreMono(linhaDerivada, 'aplicado'));
-  instalarObservadorTamanhoPre(documento, registrarReal);
+  registrarReal('preMono', textoLogPreMono(plataforma, derivacao, 'aplicado'));
+  instalarObservadorTamanhoPre(documento, plataforma, registrarReal);
 }
 
 /**
@@ -331,6 +383,6 @@ export async function aplicarEstiloPreMono(documento, registrarReal = () => {}) 
 export async function aplicarCorrecoesPreMonoWebKit(documento, plataforma, registrarReal = () => {}) {
   if (!plataformaUsaCorrecoesWebKit(plataforma)) return false;
   aplicarFonteMonoPeso600(documento, registrarReal);
-  await aplicarEstiloPreMono(documento, registrarReal);
+  await aplicarEstiloPreMono(documento, plataforma, registrarReal);
   return true;
 }
