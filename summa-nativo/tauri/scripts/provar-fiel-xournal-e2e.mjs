@@ -1,16 +1,21 @@
 // @ts-check
-/* Prova LOCAL (Mac) do fluxo Conferir ponta a ponta na FIEL 1.5.3: o
-   mesmo estado do porte (Xournal++ real isolado com `.xopp` sintético
-   + `<user-data-dir>` temporário, HOME/XDG/TMPDIR temporários e a
-   MESMA cópia do login), dirigido por CDP: connect → modelo grátis
-   custo-zero com imagem no catálogo → settings → clique no #check
-   real (host de captura da fiel → bandeja) → pergunta no composer →
-   Enviar → resposta com o token que só existe na imagem.
+/* Prova LOCAL (Mac) do fluxo Conferir na FIEL 1.5.3: o mesmo estado do
+   porte (Xournal++ real isolado com `.xopp` sintético + `<user-data-dir>`
+   temporário, HOME/XDG/TMPDIR temporários), dirigido por CDP. O caminho
+   real da fiel lista pelo helper `visual-check/windows` irmão do ref153
+   (`desk/src/boot-host.mts:236`) e captura a janela com `screencapture -l`
+   (`desk/main.cjs:395`); a fixture de captura foi removida deste roteiro.
    Uso: node scripts/provar-fiel-xournal-e2e.mjs \
-     --copia <pasta xdg da fiel> --saida <dir> [--tema claro|escuro] \
-     [--base <dir>] [--modelo <provider/id>]
-   Fora do CI (rede + login copiado). */
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+     (--copia <pasta xdg da fiel> | --so-captura) --saida <dir> \
+     [--tema claro|escuro] [--base <dir>] [--modelo <provider/id>]
+   --copia (fluxo completo, fora do CI): connect → modelo grátis custo-zero
+   com imagem no catálogo → settings → clique no #check real (host de
+   captura da fiel → bandeja) → pergunta no composer → Enviar → resposta
+   com o token que só existe na imagem.
+   --so-captura (sem credencial): recusa --copia/--modelo, não lê login
+   nem sobe OpenCode; para na prova do #check habilitado e do chip
+   `xournal.png` da janela do Xournal++ isolado (helper real). */
+import {existsSync, mkdirSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -33,24 +38,35 @@ const CURSO = 'Estudo (B.1)';
 const PERGUNTA = 'O que está escrito na imagem anexada? Transcreva exatamente o texto visível, sem inventar nada.';
 
 const argv = process.argv.slice(2);
+const soCaptura = argv.includes('--so-captura');
 /** @param {string} nome @returns {string} */
 const valor = (nome) => (argv.includes(nome) ? argv[argv.indexOf(nome) + 1] : '');
 const copia = valor('--copia');
 const saida = valor('--saida');
 const tema = valor('--tema') === 'escuro' ? 'escuro' : 'claro';
 const modeloPedido = valor('--modelo');
-if (!copia || !saida) throw new Error('uso: --copia <pasta xdg> --saida <dir> [--tema claro|escuro] [--base <dir>] [--modelo <provider/id>]');
+const USO = 'uso: (--copia <pasta xdg> | --so-captura) --saida <dir> [--tema claro|escuro] [--base <dir>] [--modelo <provider/id>]';
+if (!saida || (!soCaptura && !copia)) throw new Error(USO);
+if (soCaptura && copia) throw new Error(`--so-captura não aceita --copia (prova sem credencial); ${USO}`);
+if (soCaptura && modeloPedido) throw new Error(`--so-captura não aceita --modelo (prova sem credencial); ${USO}`);
 if (!existsSync(BINARIO_ELECTRON)) throw new Error(`Electron da fiel não achado em ${BINARIO_ELECTRON}`);
+const HELPER_FIEL = path.resolve(REF_DESK, '..', 'visual-check', 'windows');
+if (soCaptura && !existsSync(HELPER_FIEL)) {
+  throw new Error(`helper real ausente em ${HELPER_FIEL}; monte o ref153 com scripts/preparar-fiel-cdp.mjs antes da prova`);
+}
 mkdirSync(saida, {recursive: true});
 const base = valor('--base') || path.join(saida, `iso-fiel-${tema}-${Date.now()}`);
 const iso = criarBaseIsolada('xournal-e2e-fiel', base);
-const xdgDataCopia = path.join(copia, 'xdg-data');
-const xdgConfigCopia = path.join(copia, 'xdg-config');
-registrarRaizDaProva(iso, xdgDataCopia);
-registrarRaizDaProva(iso, xdgConfigCopia);
+const xdgDataCopia = copia ? path.join(copia, 'xdg-data') : '';
+const xdgConfigCopia = copia ? path.join(copia, 'xdg-config') : '';
+if (copia) {
+  registrarRaizDaProva(iso, xdgDataCopia);
+  registrarRaizDaProva(iso, xdgConfigCopia);
+}
 const RUNTIME = path.join(iso.base, 'runtime153');
+const raizesDaProva = () => [iso.base, iso.homeIso, RUNTIME, ...(copia ? [xdgDataCopia, xdgConfigCopia] : [])];
 const BINARIO_OPENCODE_REAL = path.join(process.env.HOME || '', '.opencode/bin/opencode');
-if (!existsSync(BINARIO_OPENCODE_REAL)) throw new Error(`OpenCode real não achado em ${BINARIO_OPENCODE_REAL}`);
+if (!soCaptura && !existsSync(BINARIO_OPENCODE_REAL)) throw new Error(`OpenCode real não achado em ${BINARIO_OPENCODE_REAL}`);
 /** Linhas do resumo sanitizado da prova (sem caminho da casa real). */
 const resumo = [];
 /** @param {string} linha */
@@ -70,7 +86,7 @@ function semearRuntime() {
   const paineis = [{label: 'Formulário & apoio', toggle: 'Formulário'}];
   const cursoId = 'curso-estudo-b1';
   const config = {
-    vaultPath: RUNTIME, opencodePath: BINARIO_OPENCODE_REAL,
+    vaultPath: RUNTIME, opencodePath: soCaptura ? '' : BINARIO_OPENCODE_REAL,
     courses: [{
       id: cursoId, name: CURSO, path: pastaCurso, folder: pastaCurso, workspaceId: cursoId,
       live: {structure: [{id: 'leitura-1', label: 'Enunciado', type: 'pdf'}]},
@@ -91,23 +107,25 @@ function semearRuntime() {
   writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
 }
 semearRuntime();
-/* A árvore-fonte 1.5.3 não traz o helper empacotado
-   `visual-check/windows` (só o app instalado tem), então sem a costura
-   de teste do próprio produto o `windowCaptureAvailable()` é falso no
-   macOS e o #check nunca habilita (medido na retomada). Com
-   DESK_TEST=1 + fixture, a captura vem do arquivo de fixture — que
-   este roteiro alimenta com a foto REAL da janela do Xournal++
-   (`screencapture -l` no pid isolado), não com um PNG sintético. */
-const FIXTURE_CAPTURA = path.join(RUNTIME, 'captura-prova.json');
-const ambiente = ambienteIsolado(iso, {
+/* Sem fixture de captura: o caminho real da fiel lista pelo helper
+   `visual-check/windows` irmão do ref153 (`desk/src/boot-host.mts:236`)
+   e fotografa a janela com `screencapture -l` (`desk/main.cjs:395`).
+   No modo sem credencial o PATH também fica restrito (nada do
+   `~/.opencode` real) e XDG/HOME são os da base isolada, não a cópia
+   do login. */
+/** @type {Record<string, string>} */
+const extraAmbiente = {
   LEARNING_DESK_RUNTIME: RUNTIME,
-  LEARNING_DESK_OPENCODE: BINARIO_OPENCODE_REAL,
-  DESK_TEST: '1', LEARNING_DESK_CAPTURE_FIXTURE: FIXTURE_CAPTURA,
   LANG: 'pt_BR.UTF-8', LC_ALL: 'pt_BR.UTF-8',
   OPENCODE_DISABLE_AUTOUPDATE: '1', SUMMA_NATIVO_TUTOR_FAKE: '0',
-});
-ambiente.XDG_DATA_HOME = xdgDataCopia;
-ambiente.XDG_CONFIG_HOME = xdgConfigCopia;
+};
+if (soCaptura) extraAmbiente.PATH = '/usr/bin:/bin:/usr/sbin:/sbin';
+else extraAmbiente.LEARNING_DESK_OPENCODE = BINARIO_OPENCODE_REAL;
+const ambiente = ambienteIsolado(iso, extraAmbiente);
+if (!soCaptura) {
+  ambiente.XDG_DATA_HOME = xdgDataCopia;
+  ambiente.XDG_CONFIG_HOME = xdgConfigCopia;
+}
 for (const k of Object.keys(ambiente)) {
   if (/^(OPENAI_API_KEY|OPENCODE_(API_KEY|CONFIG|CONFIG_DIR|CONFIG_CONTENT|MODELS_PATH|MODELS_URL|SERVER_PASSWORD|PASSWORD)|SUMMA_NATIVO_FAKE_OPENCODE)$/i.test(k)) delete ambiente[k];
 }
@@ -260,7 +278,7 @@ async function subir() {
  */
 async function derrubar(filho, cdp) {
   cdp.fechar();
-  const raizes = [iso.base, iso.homeIso, xdgDataCopia, xdgConfigCopia, RUNTIME];
+  const raizes = raizesDaProva();
   encerrarOpencodeServeDaBaseSincrono(raizes);
   try { filho.kill('SIGTERM'); } catch { /* já saiu */ }
   await new Promise((resolve) => {
@@ -317,28 +335,26 @@ try {
   await esperarJanela(/** @type {number} */ (filhoXournal.pid));
   const fotoXournal = path.join(saida, `fiel-${tema}-xournal.png`);
   await fotografarJanela(/** @type {number} */ (filhoXournal.pid), fotoXournal);
-  /* Fixture da fiel alimentada com a foto real da janela acima
-     (formato de capturar-153-b11f6: windows[].dataUrl + dataUrl). */
-  const dataUrlReal = `data:image/png;base64,${readFileSync(fotoXournal).toString('base64')}`;
-  writeFileSync(FIXTURE_CAPTURA, JSON.stringify({
-    windows: [{
-      id: '42', app: 'Xournal++', title: 'caderno-sintetico.xopp - Xournal++',
-      bounds: {x: 0, y: 0, Width: 800, Height: 628}, dataUrl: dataUrlReal,
-    }],
-    dataUrl: dataUrlReal,
-  }));
-  registrarResumo(`fixture de captura escrita da foto real da janela (dataUrlChars=${dataUrlReal.length})`);
+  registrarResumo(`helper real ${HELPER_FIEL} presente=${existsSync(HELPER_FIEL) ? 'sim' : 'NÃO'} (sem fixture de captura)`);
 
   /* Portão de custo zero + imagem antes de qualquer prompt: escolha
      ao vivo na cópia pelo módulo único, que aborta nomeado sem grátis
-     com imagem (o filtro vivia duplicado aqui). */
-  const {candidatos: provados} = await modeloGratisDaCopia(copia, {imagem: true});
-  if (modeloPedido && !provados.some((p) => p.idCompleto === modeloPedido)) {
-    throw new Error(`modelo ${modeloPedido} não é grátis custo-zero com imagem em /api/model da cópia; provados: ${provados.map((p) => p.idCompleto).join(', ')}`);
+     com imagem (o filtro vivia duplicado aqui). O modo --so-captura
+     não lê a cópia nem sobe OpenCode. */
+  /** @type {Array<{idCompleto: string}>} */
+  let provados = [];
+  if (!soCaptura) {
+    ({candidatos: provados} = await modeloGratisDaCopia(copia, {imagem: true}));
+    if (modeloPedido && !provados.some((p) => p.idCompleto === modeloPedido)) {
+      throw new Error(`modelo ${modeloPedido} não é grátis custo-zero com imagem em /api/model da cópia; provados: ${provados.map((p) => p.idCompleto).join(', ')}`);
+    }
   }
   atual = await subir();
   await atual.cdp.fotografarViewport(path.join(saida, `fiel-${tema}-inicial.png`));
-  const modeloUsado = await escolherModeloGratis(atual.cdp, provados);
+  let modeloUsado = '';
+  if (!soCaptura) {
+    modeloUsado = await escolherModeloGratis(atual.cdp, provados);
+  }
   /* Clique no botão REAL do Conferir: espera habilitar (busy do boot
      desabilita o botão no renderer fiel também — medido na 1ª corrida
      da retomada, igual ao porte) e registra o motivo pelo title. */
@@ -346,7 +362,7 @@ try {
   const tituloCheck = await atual.cdp.esperar('botão Conferir habilitado', `(() => {
     const b = document.querySelector('#check');
     return b && !b.disabled ? (b.title || 'habilitado') : '';
-  })()`, 420000).catch(() => '(não habilitou)');
+  })()`, soCaptura ? 180000 : 420000).catch(() => '(não habilitou)');
   registrarResumo(`#check antes do clique: ${String(tituloCheck).slice(0, 160)}`);
   const clique = await atual.cdp.avaliar(`(() => {
     const b = document.querySelector('#check');
@@ -365,34 +381,38 @@ try {
   })()`, 90000);
   registrarResumo(`chip visivel=${String(chip).trim() ? 'sim' : 'NÃO'} texto=${JSON.stringify(String(chip).trim())}`);
   await atual.cdp.fotografarViewport(path.join(saida, `fiel-${tema}-chip.png`));
-  /* Pergunta no composer e Enviar pela UI. */
-  const envio = await atual.cdp.avaliar(`(() => {
-    const f = document.querySelector('#composer-field');
-    if (!f) return 'sem #composer-field';
-    f.focus(); f.value = ${JSON.stringify(PERGUNTA)};
-    f.dispatchEvent(new Event('input', {bubbles: true}));
-    const b = document.querySelector('#send');
-    if (!b) return 'sem #send';
-    if (b.disabled) return '#send desabilitado';
-    b.click();
-    return 'ok';
-  })()`);
-  if (envio !== 'ok') throw new Error(`envio pela UI falhou: ${envio}`);
-  registrarResumo(`prompt enviado ao modelo grátis ${modeloUsado}`);
-  const respondeu = await atual.cdp.esperar('resposta final com o token',
-    `(() => {
-      const parar = document.querySelector('#stop');
-      if (parar && !parar.hidden) return '';
-      const texto = [...document.querySelectorAll('#messages article.message.assistant .body')]
-        .map((el) => (el.textContent || '').replace(/\\s+/g, ' ').trim()).filter(Boolean).join(' | ');
-      return /7429/.test(texto) ? texto : '';
-    })()`, 360000)
-    .then(() => true).catch(() => false);
-  const trecho = String(await atual.cdp.avaliar(
-    `[...document.querySelectorAll('#messages article.message.assistant .body')].map((el) => (el.textContent || '').replace(/\\s+/g, ' ').trim()).filter(Boolean).join(' | ').slice(-300)`).catch(() => ''));
-  registrarResumo(`resposta-com-token=${respondeu ? 'sim' : 'NÃO'} trecho=${JSON.stringify(trecho)}`);
-  await atual.cdp.fotografarViewport(path.join(saida, `fiel-${tema}-resposta.png`));
-  if (!respondeu) throw new Error('modelo respondeu sem o token da imagem');
+  if (!soCaptura) {
+    /* Pergunta no composer e Enviar pela UI. */
+    const envio = await atual.cdp.avaliar(`(() => {
+      const f = document.querySelector('#composer-field');
+      if (!f) return 'sem #composer-field';
+      f.focus(); f.value = ${JSON.stringify(PERGUNTA)};
+      f.dispatchEvent(new Event('input', {bubbles: true}));
+      const b = document.querySelector('#send');
+      if (!b) return 'sem #send';
+      if (b.disabled) return '#send desabilitado';
+      b.click();
+      return 'ok';
+    })()`);
+    if (envio !== 'ok') throw new Error(`envio pela UI falhou: ${envio}`);
+    registrarResumo(`prompt enviado ao modelo grátis ${modeloUsado}`);
+    const respondeu = await atual.cdp.esperar('resposta final com o token',
+      `(() => {
+        const parar = document.querySelector('#stop');
+        if (parar && !parar.hidden) return '';
+        const texto = [...document.querySelectorAll('#messages article.message.assistant .body')]
+          .map((el) => (el.textContent || '').replace(/\\s+/g, ' ').trim()).filter(Boolean).join(' | ');
+        return /7429/.test(texto) ? texto : '';
+      })()`, 360000)
+      .then(() => true).catch(() => false);
+    const trecho = String(await atual.cdp.avaliar(
+      `[...document.querySelectorAll('#messages article.message.assistant .body')].map((el) => (el.textContent || '').replace(/\\s+/g, ' ').trim()).filter(Boolean).join(' | ').slice(-300)`).catch(() => ''));
+    registrarResumo(`resposta-com-token=${respondeu ? 'sim' : 'NÃO'} trecho=${JSON.stringify(trecho)}`);
+    await atual.cdp.fotografarViewport(path.join(saida, `fiel-${tema}-resposta.png`));
+    if (!respondeu) throw new Error('modelo respondeu sem o token da imagem');
+  } else {
+    registrarResumo(`modo --so-captura (${tema}): sem --copia/connect/settings/prompt; chip xournal.png e #check habilitado provados`);
+  }
   sucesso = true;
   registrarResumo('[provar-fiel-xournal-e2e] fim sem erro');
 } finally {
@@ -407,7 +427,7 @@ try {
   if (filhoFielLancado && filhoFielLancado !== atual?.filho && filhoFielLancado.exitCode === null) {
     try { filhoFielLancado.kill('SIGKILL'); } catch { /* já saiu */ }
   }
-  const raizes = [iso.base, iso.homeIso, xdgDataCopia, xdgConfigCopia, RUNTIME];
+  const raizes = raizesDaProva();
   try { encerrarOpencodeServeDaBaseSincrono(raizes); } catch { /* limpeza final */ }
   if (filhoXournal) await encerrarXournalDaProva(filhoXournal);
   if (!sucesso) process.exitCode = 1;
