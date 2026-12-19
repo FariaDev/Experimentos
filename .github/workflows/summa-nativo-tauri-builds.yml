@@ -797,6 +797,60 @@ jobs:
             node scripts/provar-tauri-tutormesa-linux.mjs --binario "$BIN" --tema "$tema" --saida provas-tutor-linux
           done
 
+      # Fatia tutor-linux-fiel-json (716 px): a fiel 1.5.3 medida no MESMO
+      # run e no MESMO Linux (Electron/Chromium sob Xvfb, DPR 2) para
+      # comparar com o porte WebKitGTK — o JSON da fiel versionado em
+      # capturas-pre-linha-derivada é do macOS e não distingue porte de
+      # motor. Só no dispatch manual; push nenhum paga checkout/npm/Electron.
+      # O repo da fiel é público (sem token); o checkout é tolerante a falha
+      # e o passo seguinte registra o bloqueio real com nome.
+      - name: Checkout da fiel 1.5.3 (somente leitura)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.medir_tutor_linux == true }}
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: FariaDev/summa
+          ref: v1.5.3
+          path: ref153-src
+          fetch-depth: 1
+
+      - name: Preparar a fiel 1.5.3 para CDP (Linux)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.medir_tutor_linux == true }}
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: |
+          test -f "$GITHUB_WORKSPACE/ref153-src/desk/main.cjs" || {
+            echo "BLOQUEIO: fonte desk da v1.5.3 indisponível em $GITHUB_WORKSPACE/ref153-src/desk (checkout acima falhou)"
+            exit 1
+          }
+          # Electron no ubuntu-24.04: bibliotecas de runtime que o runner
+          # pode não trazer prontas (o apt-get update já rodou no job).
+          sudo apt-get install -y --no-install-recommends libnss3 libgbm1 libasound2t64 libxss1 libxtst6
+          node scripts/preparar-fiel-cdp.mjs --origem "$GITHUB_WORKSPACE/ref153-src/desk" --destino "$GITHUB_WORKSPACE/ref153"
+
+      - name: Medir fiel 1.5.3 no Linux/WebKitGTK (Xvfb + DPR 2)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.medir_tutor_linux == true }}
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: |
+          DESK="$GITHUB_WORKSPACE/ref153"
+          test -f "$DESK/main.cjs" || { echo "BLOQUEIO: cópia isolada da fiel ausente em $DESK"; exit 1; }
+          # Xvfb próprio (:97): o :98 do porte morre com o passo dele.
+          # 2600x1800 cabe a janela da fiel na posição da semente (40,50).
+          Xvfb :97 -screen 0 2600x1800x24 -nolisten tcp -ac -noreset > /tmp/xvfb-tutor-linux-fiel.log 2>&1 &
+          XVFB_PID=$!
+          trap 'kill "$XVFB_PID" 2>/dev/null || true' EXIT
+          export DISPLAY=:97
+          for tentativa in $(seq 1 40); do
+            xrandr --query >/dev/null 2>&1 && break
+            sleep 0.25
+          done
+          xrandr --query
+          mkdir -p provas-tutor-linux
+          for tema in claro escuro; do
+            node scripts/capturar-153-tutormesa-linux.mjs --desk "$DESK" --tema "$tema" --saida provas-tutor-linux
+          done
+
       # Comparadores do par já existentes, sem mudança de critério: o da
       # mesa (caixas KaTeX/código + pixel diff) e o do traço (área/largura
       # do `const`). A pasta preparada tem o fiel versionado do último par
@@ -819,6 +873,30 @@ jobs:
           node scripts/analisar-traco-pre-mono.mjs --base "$D" --json > "$D/traco.json"
           node scripts/analisar-traco-pre-mono.mjs --base "$D" | tee "$D/traco.txt"
           cat "$D/analise-katex-codigo.txt" "$D/traco.txt" >> "$GITHUB_STEP_SUMMARY"
+
+      # Leitura da fiel do MESMO run (Linux) contra o porte: o comparador
+      # da mesa agora com a fiel Linux (KaTeX/código + pixels; a versão
+      # com a fiel macOS em rodada2 segue acima, sem mudança de critério)
+      # e o comparador novo que lista elementos sumindo/sobrando/andando
+      # >2 px e a linha yDevice=716 (yCss 358 na foto = 326 no conteúdo,
+      # por causa da faixa de 32 px CSS no topo). Não decide aceite; falha
+      # nomeada só se o JSON/PNG da fiel não tiver saído.
+      - name: Comparar fiel 1.5.3 Linux × porte (mesmo run)
+        if: ${{ success() && github.event_name == 'workflow_dispatch' && inputs.medir_tutor_linux == true }}
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: |
+          D=provas-tutor-linux
+          for tema in claro escuro; do
+            for arq in "fiel-mesa-$tema.json" "fiel-mesa-$tema.png" "porte-mesa-$tema.json" "porte-mesa-$tema.png"; do
+              test -f "$D/$arq" || { echo "BLOQUEIO: $D/$arq ausente (fiel 1.5.3 do mesmo run não foi medida)"; exit 1; }
+            done
+          done
+          node scripts/analisar-tutormesa-katex-codigo.mjs --dir "$D" --json > "$D/analise-katex-codigo-fiel-linux.json"
+          node scripts/analisar-tutormesa-katex-codigo.mjs --dir "$D" | tee "$D/analise-katex-codigo-fiel-linux.txt"
+          node scripts/comparar-fiel-porte-linux.mjs --dir "$D" --json > "$D/comparacao-fiel-linux.json"
+          node scripts/comparar-fiel-porte-linux.mjs --dir "$D" | tee "$D/comparacao-fiel-linux.txt"
+          cat "$D/analise-katex-codigo-fiel-linux.txt" "$D/comparacao-fiel-linux.txt" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Artefato medição Tutor Linux (WebKitGTK)
         if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.medir_tutor_linux == true }}
