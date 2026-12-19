@@ -195,10 +195,10 @@ test('hash: sha256 estável por estado e distinto entre os seis estados', () => 
   });
 });
 
-test('tela phone-stopped: estado travado plano-congelado com o viewport medido e validador do par', () => {
+test('tela phone-stopped: estado travado caderno-vazio com o viewport medido e validador do par', () => {
   const tela = TELAS['phone-stopped'];
   assert.ok(tela, 'phone-stopped ausente do registro de telas');
-  assert.equal(tela.estado, 'plano-congelado');
+  assert.equal(tela.estado, 'caderno-vazio');
   assert.deepEqual(tela.opcoesEstado?.bounds, {x: 20, y: 40, width: 1191, height: 763});
   assert.equal(tela.escopo?.descricao, '#phone-pop');
   assert.equal(typeof tela.fiel, 'function');
@@ -210,6 +210,13 @@ test('tela phone-stopped: estado travado plano-congelado com o viewport medido e
   }
   assert.doesNotThrow(() => tela.validar(linhasDoEstado('stopped'), {lado: 'porte'}));
   assert.throws(() => tela.validar(linhasDoEstado('waiting'), {lado: 'porte'}), /recebido/);
+  const comB7 = [...linhasDoEstado('stopped'), linha('body>header', 'span', 'Plano · agora: Fazer o exercício 1.2 (f(3))', {})];
+  assert.throws(() => tela.validar(linhasDoEstado('stopped'), {lado: 'fiel', todas: comB7}), (erro) => {
+    assert.match(erro.message, /recebido/);
+    assert.match(erro.message, /esperado/);
+    assert.match(erro.message, /agora|B\.7/);
+    return true;
+  }, 'phone-stopped: recusa Plano · agora no despejo completo');
 });
 
 test('sonda phonepar: hosts por estado, JPEG sintético, URLs só em loopback e pedido do segundo despejo', () => {

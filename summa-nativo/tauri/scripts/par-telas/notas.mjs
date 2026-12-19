@@ -1,9 +1,11 @@
 // @ts-check
 /* Tela 2: diálogo de Anotações de PDF (#study-notes-dialog) com dois cartões
    (meta, ações, barra, filtros de página e material) e a composição aberta
-   pela edição do primeiro cartão, com citação e observação preenchidas. */
+   pela edição do primeiro cartão, com citação e observação preenchidas.
+   Estado sem semente B.7: caderno-vazio + pdfNotes com os dois cartões. */
 import {INSTANTE_CONGELADO_MS} from '../semente-estado-travado.mjs';
 import {atalhoFiel, clicarSeletorFiel, escopoId} from '../par-estrutural.mjs';
+import {validarSemMarcadoresB7} from './sidechat-apoio.mjs';
 
 const QUOTE_1 = 'Trecho sintetico citado no cartao.';
 const NOTE_1 = 'Observacao sintetica sobre o teorema.';
@@ -28,7 +30,7 @@ const NOTAS_PDF = {
 export default {
   id: 'notas',
   nome: 'Anotações de PDF (#study-notes-dialog) com cartões e composição',
-  estado: 'plano-congelado',
+  estado: 'caderno-vazio',
   opcoesEstado: {pdfNotes: `${JSON.stringify(NOTAS_PDF)}\n`},
   escopo: escopoId('study-notes-dialog'),
   fiel: async ({cdp, aguardar}) => {
@@ -55,7 +57,7 @@ export default {
       'key', 'tab', 'wait', '250', 'typekey', ' ', 'wait', '1400',
     ],
   },
-  validar(linhas, {lado}) {
+  validar(linhas, {lado, todas}) {
     const lista = Array.isArray(linhas) ? linhas : [];
     if (!lista.length) {
       throw new Error(`tela notas (${lado}): recebido despejo sem linhas no escopo #study-notes-dialog; esperado diálogo aberto com cartões e composição`);
@@ -81,5 +83,6 @@ export default {
         throw new Error(`tela notas (${lado}): recebido ${JSON.stringify(textos.slice(0, 160))}; esperado o texto ${JSON.stringify(texto)} no diálogo`);
       }
     }
+    validarSemMarcadoresB7(todas ?? lista, 'notas', lado);
   },
 };
