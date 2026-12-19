@@ -10345,6 +10345,7 @@ async function soltarLateralPorte() {
   await invoke('casca_sidechat_soltar', {
     largura: limites.width ?? null, altura: limites.height ?? null,
     x: limites.x ?? null, y: limites.y ?? null,
+    sempreTopo: estadoEmMemoria.sidechatAlwaysOnTop === true,
   }).catch(() => {});
   estadoEmMemoria = {...estadoEmMemoria, sidechatDetached: true};
   await gravarEstadoComAviso('sidechatSoltar.estado');

@@ -113,10 +113,32 @@ test('limites: estado da fiel com sidechatBounds abre a lateral solta nos mesmos
   }
   const chamada = comandos.find(([comando]) => comando === 'casca_sidechat_soltar');
   assert.ok(chamada, 'soltar a lateral chamou o comando Rust');
-  assert.deepEqual(chamada[1], {largura: 400, altura: 700, x: 100, y: 120},
-    'a janela solta abre nos limites da lateral da fiel');
+  assert.deepEqual(chamada[1], {largura: 400, altura: 700, x: 100, y: 120, sempreTopo: false},
+    'a janela solta abre nos limites da lateral da fiel e sempreTopo false por padrão');
   const gravado = gravacoes.find((estadoGravado) => estadoGravado.sidechatDetached === true);
   assert.ok(gravado, 'estado com sidechatDetached gravado');
   assert.deepEqual(gravado.sidechatBounds, LIMITES);
   assert.equal('sidechatDetachedBounds' in gravado, false);
+});
+
+test('limites: sidechatAlwaysOnTop ligado envia sempreTopo true ao soltar a lateral', async () => {
+  const {inicial, comandos, liberarStorageProva} = await subirCasca({
+    sufixo: 'topo',
+    estado: {
+      courseId: 'curso-b1', sidechatDetached: true, sidechatBounds: LIMITES,
+      sidechatAlwaysOnTop: true,
+    },
+    aguardarStorageProva: true,
+  });
+  assert.equal(inicial.state.sidechatAlwaysOnTop, true, 'estado fiel preserva o pino ligado');
+  liberarStorageProva();
+  for (let tentativa = 0; tentativa < 100; tentativa += 1) {
+    if (comandos.some(([comando]) => comando === 'casca_sidechat_soltar')) break;
+    await esperar(10);
+  }
+  const chamada = comandos.find(([comando]) => comando === 'casca_sidechat_soltar');
+  assert.ok(chamada, 'soltar a lateral chamou o comando Rust');
+  assert.deepEqual(chamada[1], {largura: 400, altura: 700, x: 100, y: 120, sempreTopo: true},
+    'Tauri 2 usa camelCase por padrão: sempre_topo em Rust recebe sempreTopo no invoke JS');
+  assert.equal('sempre_topo' in chamada[1], false, 'não envia chave snake_case duplicada');
 });

@@ -1585,9 +1585,16 @@ mod testes_janela {
         assert!(!sempre_topo_inicial_da_lateral(Some(false)));
         assert!(sempre_topo_inicial_da_lateral(Some(true)));
         let fonte = include_str!("janela.rs");
-        let (_, comando) = fonte.split_once("pub async fn casca_sidechat_soltar(").unwrap();
+        let (antes_comando, comando) =
+            fonte.split_once("pub async fn casca_sidechat_soltar(").unwrap();
+        let atributo = antes_comando.trim_end().lines().last().unwrap().trim();
+        assert_eq!(
+            atributo, "#[tauri::command]",
+            "sem rename_all: Tauri 2 mapeia sempre_topo para sempreTopo no invoke JS"
+        );
         let (construtor, apos_build) = comando.split_once(".build()").unwrap();
         let (corpo_apos_build, _) = apos_build.split_once("#[tauri::command]").unwrap();
+        assert!(construtor.contains("sempre_topo: Option<bool>"));
         assert!(construtor.contains("sempre_topo_inicial_da_lateral(sempre_topo)"));
         assert!(construtor.contains(".always_on_top(true)"));
         assert!(corpo_apos_build.contains("#[cfg(any(target_os = \"windows\", target_os = \"linux\"))]"));
