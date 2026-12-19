@@ -173,10 +173,10 @@ fn previa_do_porte_lista_materiais_e_marca_remapeio_do_estado_e_das_rodadas() {
     let estado_estagiado = ler_json(&staging.join("estado.json"));
     assert_eq!(
         estado_estagiado["session"],
-        json!(format!(
-            "{}/conversations/opencode-00000000-0000-4000-8000-000000000001.json",
-            runtime.display()
-        )),
+        json!(runtime
+            .join("conversations")
+            .join("opencode-00000000-0000-4000-8000-000000000001.json")
+            .to_string_lossy()),
         "estado.json realocado para o runtime novo: {estado_estagiado}"
     );
     let _ = fs::remove_dir_all(&raiz);
@@ -199,7 +199,7 @@ fn aplicar_remapeia_material_no_estado_e_nas_rodadas_do_porte() {
     let staging = staging_dir(&runtime, plan_id);
     gravar_texto(&staging.join("estado.json"), &estado_texto);
     gravar_texto(&staging.join("estudo/exam-rounds.json"), &rodadas_texto);
-    let material_novo = format!("{}/Aula-sintetica.pdf", destino.display());
+    let material_novo = destino.join("Aula-sintetica.pdf").to_string_lossy().into_owned();
     let plano = json!({
         "planId": plan_id,
         "snapshotId": "snap-20261219T120000000Z-abc123",
@@ -404,7 +404,9 @@ fn fluxo_real_no_filho() {
         "grupo stale decidido entrou em materialsRemapped: {}",
         aplicado["materialsRemapped"]
     );
-    let pdf_novo = destino_runtime.join("courses/Estudo (B.1)/Aula-sintetica.pdf");
+    let pdf_novo = destino_runtime
+        .join("courses/Estudo (B.1)")
+        .join("Aula-sintetica.pdf");
     assert_eq!(
         fs::read_to_string(&pdf_novo).unwrap(),
         pdf,
@@ -416,8 +418,9 @@ fn fluxo_real_no_filho() {
         json!(pdf_novo.to_string_lossy()),
         "estado restaurado aponta para a cópia restaurada: {estado_restaurado}"
     );
-    let sessao_esperada =
-        destino_runtime.join("conversations/opencode-00000000-0000-4000-8000-000000000001.json");
+    let sessao_esperada = destino_runtime
+        .join("conversations")
+        .join("opencode-00000000-0000-4000-8000-000000000001.json");
     assert_eq!(
         estado_restaurado["session"],
         json!(sessao_esperada.to_string_lossy()),
