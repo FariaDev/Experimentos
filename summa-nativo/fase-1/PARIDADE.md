@@ -292,6 +292,20 @@ resto 58).
   do Windows pendente, abaixo); o fluxo de gravação pela tela de
   provedores segue via login do serve).
 - [~] `err.opencode.notEncrypted` no cofre do porte: a 1.5.3 tem o caso de blob cifrado inválido/contendo a chave em claro (`desk/opencode-key-store.cjs:107-110`, chave crua no log `\uE000err.opencode.notEncrypted`); no porte o cofre do SO grava direto e `opencode-key.salva` é vazio, então o caminho não existe de ponta a ponta (a chave está mapeada no shim, `provedores-shim.mjs:71-73`, e no `cofre.rs`). Dono: thread/verificação do porte; segue `[~]` até existir o caminho e a prova; o `desklog-chave-opencode` não o fecha como `[x]`.
+    **Nota 2026-12-19 (fatia notencrypted-pin; decisão do Duet 19/12):**
+    **diferença aceita** — só a linha do `desk.log` `chave não guardada:
+    \uE000err.opencode.notEncrypted` num guarda defensivo que o cofre do SO não
+    alcança: o porte grava a chave direto no cofre do sistema, sem blob/cifra
+    em disco (`cofre.rs:318-361`; outcomes só `ok`/`badKey`/`vaultUnavailable`),
+    e a UI mostra o mesmo `freeModels.save.noVault` dos dois lados
+    (`desk/opencode-host.cjs:204` × `provedores-shim.mjs:261-265`). O mapa
+    `notEncrypted` do shim (`provedores-shim.mjs:70-74`), a linha crua
+    `chave não guardada: <código>` e o retorno `noVault` para qualquer
+    outcome ≠ `ok` (inclusive `notEncrypted`) ficam fixados por teste só de
+    teste em `tests/casca-logs-provedores.test.mjs`, nos dois idiomas
+    (`tauri/RESULTADO-NOTENCRYPTED-PIN.md`). A caixa segue `[~]` nesta fatia
+    até o merge; o `[x]` com linha no MARCO fica com a orquestradora após o
+    merge (`RESULTADO-NOTENCRYPTED-DOSSIE.md`, `9f9fe013`).
 - [x] Streaming ao vivo, markdown, KaTeX inline/bloco, estado da
   conexão sem o erro `r.models` e coluna do tutor (sessão, chip,
   "pensando", Parar) iguais à 1.5.3 nos pares `par-b3-*` (B.3).
