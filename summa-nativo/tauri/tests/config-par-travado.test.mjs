@@ -204,8 +204,8 @@ test('semente: caderno-vazio nos dois lados com mesmo hash e a mesma configuraç
         }
         if (nome === 'config-materias') {
           for (const [lado, config] of [['fiel', configFiel], ['porte', configPorte]]) {
-            assert.ok(String(config.courses?.[0]?.path ?? '').endsWith(`/${PASTA_CURSO_MATERIAS}`),
-              `${nome} (${lado}): caminho do curso termina em /${PASTA_CURSO_MATERIAS}`);
+            assert.equal(String(config.courses?.[0]?.path ?? '').split(/[\\/]/).at(-1), PASTA_CURSO_MATERIAS,
+              `${nome} (${lado}): pasta do curso ${PASTA_CURSO_MATERIAS}`);
             assert.equal(config.courses[0].name, 'Estudo (B.1)', `${nome} (${lado}): nome sintético`);
           }
         }
