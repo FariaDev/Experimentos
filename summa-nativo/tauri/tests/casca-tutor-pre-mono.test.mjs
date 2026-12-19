@@ -387,7 +387,18 @@ test('absolutizarUrlsFonte resolve url relativa contra a folha e preserva data/a
   assert.throws(() => absolutizarUrlsFonte('  ', href), /src=.*esperado o descritor src de @font-face não vazio/, 'src vazio recusa nomeado');
 });
 
-test('linux (WebKitGTK): pre compensa floor inteiro (23.75->24, padding -0.25) e darwin segue byte-idêntico', async () => {
+/** Lê `padding-top`/`padding-bottom` emitidos em `calc(var(--space-5) ± Npx)` com --space-5 = 12px (valor da fiel). */
+function paddingVerticalPx(regra) {
+  const base = 12;
+  const lado = (/** @type {string} */ nome) => {
+    const casamento = regra.match(new RegExp(`padding-${nome}:calc\\(var\\(--space-5\\) ([+-]) ([0-9.]+)px\\)`));
+    if (!casamento) return base;
+    return base + (casamento[1] === '-' ? -1 : 1) * Number(casamento[2]);
+  };
+  return {topo: lado('top'), base: lado('bottom')};
+}
+
+test('linux (WebKitGTK): pre fecha 72,5 px (codeblock 103,5, codePre alinhado) e darwin/win32 seguem byte-idênticos', async () => {
   const modulo = exigirModuloPreMono();
   const original = globalThis.CSSFontFaceRule;
   globalThis.CSSFontFaceRule = /** @type {any} */ (RegraFonteFalsa);
@@ -395,7 +406,9 @@ test('linux (WebKitGTK): pre compensa floor inteiro (23.75->24, padding -0.25) e
     assert.deepEqual(modulo.derivarAjustePreWebKitGtk(23.25, 23.75), {
       linhaComputadaPx: 23.25,
       linhaInteiraPx: 24,
-      deltaPaddingPx: -0.25,
+      linhaFielLinuxPx: 24.25,
+      deltaPaddingTopoPx: -0.25,
+      deltaPaddingBasePx: 0.75,
     });
     assert.throws(() => modulo.derivarAjustePreWebKitGtk(0, 23.75), /linhaComputadaPx=0/);
     assert.throws(() => modulo.derivarAjustePreWebKitGtk(23.25, 0), /linhaUsadaPx=0/);
@@ -404,18 +417,44 @@ test('linux (WebKitGTK): pre compensa floor inteiro (23.75->24, padding -0.25) e
     await modulo.aplicarCorrecoesPreMonoWebKit(darwin.doc, 'darwin');
     assert.equal(darwin.doc.getElementById('shim-pre-mono').textContent, `${REGRA_PRE}${REGRA_KW}`, 'darwin permanece byte-idêntico');
 
+    const win = criarDocumentoFalso();
+    const aplicouWin = await modulo.aplicarCorrecoesPreMonoWebKit(win.doc, 'win32');
+    assert.equal(aplicouWin, false, 'win32 permanece byte-idêntico: não aplica');
+    assert.equal(win.estilos.length, 0, 'win32 permanece byte-idêntico: nenhum <style> inserido');
+
     const linux = criarDocumentoFalso();
     const eventos = [];
     await modulo.aplicarCorrecoesPreMonoWebKit(linux.doc, 'linux', (/** @type {string} */ m, /** @type {unknown} */ d) => eventos.push([m, d]));
     const preLinux = linux.doc.getElementById('shim-pre-mono');
     assert.equal(
       preLinux.textContent,
-      '.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:23.25px;padding-top:calc(var(--space-5) - 0.25px);padding-bottom:calc(var(--space-5) - 0.25px)}'
+      '.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:23.25px;padding-top:calc(var(--space-5) - 0.25px);padding-bottom:calc(var(--space-5) + 0.75px)}'
       + '.message pre code{line-height:24px}'
       + REGRA_KW,
-      'linux emite compensação exata de 2×24 + 2×11.75 = 71.5px',
+      'linux emite padding-top 11,75px (alinhado à fiel) e padding-bottom 12,75px',
     );
-    assert.ok(eventos.some(([m, d]) => m === 'preMono' && String(d).includes('code 24px inteiro WebKitGTK; padding -0.25px')));
+    const padding = paddingVerticalPx(preLinux.textContent);
+    assert.deepEqual(padding, {topo: 11.75, base: 12.75}, '--space-5=12px: topo 12−0,25=11,75px e base 12+0,75=12,75px');
+    const alturaPre = padding.topo + 2 * 24 + padding.base;
+    assert.equal(alturaPre, 72.5, 'pre Linux = 11,75 + 2×24 + 12,75 = 72,5px (fiel Linux 72,5; fiel macOS 71,5 fica no darwin)');
+    assert.equal(alturaPre + 1 + 28 + 1 + 1, 103.5, 'codeblock Linux = borda 1 + code-head 28 + borda 1 + pre 72,5 + borda 1 = 103,5px (fiel Linux 103,5)');
+    assert.ok(!preLinux.textContent.includes('padding-left') && !preLinux.textContent.includes('padding-right'),
+      'padding lateral intacto (largura +10px da frente de scrollbar não é tocada)');
+    assert.ok(eventos.some(([m, d]) => m === 'preMono'
+      && String(d).includes('code 24px inteiro WebKitGTK; linha fiel Linux 24.25px; padding topo -0.25px/base 0.75px')));
+
+    const linux16 = criarDocumentoFalso({
+      tamanhoFontePx: 16, linhaComputadaPx: 24.8,
+      metricas: {menlo: {ascent: 15, descent: 4}, plex: {ascent: 16, descent: 4}},
+    });
+    await modulo.aplicarCorrecoesPreMonoWebKit(linux16.doc, 'linux');
+    assert.equal(
+      linux16.doc.getElementById('shim-pre-mono').textContent,
+      '.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:24.8px;padding-top:calc(var(--space-5) + 0.3px);padding-bottom:calc(var(--space-5) + 1.3px)}'
+      + '.message pre code{line-height:25px}'
+      + REGRA_KW,
+      '16px: linha fiel Linux 25,8px, code 25px e padding 12,3/13,3 fecham 2×25,8 + 24 = 75,6px',
+    );
   } finally {
     if (original === undefined) delete globalThis.CSSFontFaceRule;
     else globalThis.CSSFontFaceRule = original;

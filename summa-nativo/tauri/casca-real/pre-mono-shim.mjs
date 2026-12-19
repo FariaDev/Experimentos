@@ -190,13 +190,20 @@ function lerLinhaFielPreSemOverride(documento) {
 }
 
 /**
- * Compensação do floor de line-height do WebKitGTK (Linux):
- * `pre` mantém o line-height computado da fiel, `pre code` recebe o inteiro
- * arredondado da linha usada (`23.75 -> 24`), e o padding vertical do `pre`
- * compensa a diferença (`23.75 - 24 = -0.25px`) para que 2 linhas fechem 71,5px.
+ * Compensação do floor de line-height do WebKitGTK (Linux) mirando a fiel
+ * 1.5.3 Linux medida no run 50544754706: na fiel Linux o `pre` mantém o
+ * line-height computado da folha (23,25px a 15px), o strut é o `monospace`
+ * do sistema e o `code` é IBM Plex Mono, e a união do line box soma
+ * `2 × (usada − computada)` (24,25px a 15px; 23,75px no macOS). O `pre code`
+ * do porte recebe o inteiro mais próximo (`23,75 -> 24`, 2 linhas = 48px) e
+ * o padding vertical fecha a caixa de 2 linhas em 72,5px: o topo mantém
+ * `usada − inteira` (−0,25px → 11,75px, mantendo o `codePre` alinhado em
+ * 369,75 contra 369,59375 da fiel) e a base absorve o restante
+ * (`2 × (24,25 − 24) − (−0,25) = +0,75px` → 12,75px):
+ * 11,75 + 2×24 + 12,75 = 72,5px (codeblock 1+28+1+72,5+1 = 103,5px).
  * @param {number} linhaComputadaPx
  * @param {number} linhaUsadaPx
- * @returns {{linhaComputadaPx: number, linhaInteiraPx: number, deltaPaddingPx: number}}
+ * @returns {{linhaComputadaPx: number, linhaInteiraPx: number, linhaFielLinuxPx: number, deltaPaddingTopoPx: number, deltaPaddingBasePx: number}}
  */
 export function derivarAjustePreWebKitGtk(linhaComputadaPx, linhaUsadaPx) {
   if (!Number.isFinite(linhaComputadaPx) || linhaComputadaPx <= 0) {
@@ -206,12 +213,18 @@ export function derivarAjustePreWebKitGtk(linhaComputadaPx, linhaUsadaPx) {
     throw new Error(`derivarAjustePreWebKitGtk: linhaUsadaPx=${linhaUsadaPx}; esperado número > 0 em px`);
   }
   const arredondar4 = (valor) => Math.round(valor * 10000) / 10000;
-  const linhaInteiraPx = Math.round(linhaUsadaPx);
-  const deltaPaddingPx = arredondar4(linhaUsadaPx - linhaInteiraPx);
+  const computada = arredondar4(linhaComputadaPx);
+  const usada = arredondar4(linhaUsadaPx);
+  const linhaInteiraPx = Math.round(usada);
+  const linhaFielLinuxPx = arredondar4(computada + 2 * (usada - computada));
+  const deltaPaddingTopoPx = arredondar4(usada - linhaInteiraPx);
+  const deltaPaddingBasePx = arredondar4(2 * (linhaFielLinuxPx - linhaInteiraPx) - deltaPaddingTopoPx);
   return {
-    linhaComputadaPx: arredondar4(linhaComputadaPx),
+    linhaComputadaPx: computada,
     linhaInteiraPx,
-    deltaPaddingPx,
+    linhaFielLinuxPx,
+    deltaPaddingTopoPx,
+    deltaPaddingBasePx,
   };
 }
 
@@ -248,12 +261,12 @@ function montarRegrasPreMono(plataforma, derivacao) {
     return `.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:${derivacao.linhaUsadaPx}px}` + kw;
   }
   const ajuste = derivarAjustePreWebKitGtk(/** @type {number} */ (derivacao.linhaComputadaPx), derivacao.linhaUsadaPx);
-  const sinal = ajuste.deltaPaddingPx < 0 ? '-' : '+';
-  const modulo = Math.abs(ajuste.deltaPaddingPx);
-  const padding = ajuste.deltaPaddingPx === 0
-    ? ''
-    : `;padding-top:calc(var(--space-5) ${sinal} ${modulo}px);padding-bottom:calc(var(--space-5) ${sinal} ${modulo}px)`;
-  return `.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:${ajuste.linhaComputadaPx}px${padding}}`
+  const paddingLado = (/** @type {string} */ lado, /** @type {number} */ deltaPx) => {
+    if (deltaPx === 0) return '';
+    const sinal = deltaPx < 0 ? '-' : '+';
+    return `;padding-${lado}:calc(var(--space-5) ${sinal} ${Math.abs(deltaPx)}px)`;
+  };
+  return `.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:${ajuste.linhaComputadaPx}px${paddingLado('top', ajuste.deltaPaddingTopoPx)}${paddingLado('bottom', ajuste.deltaPaddingBasePx)}}`
     + `.message pre code{line-height:${ajuste.linhaInteiraPx}px}`
     + kw;
 }
@@ -272,7 +285,7 @@ function textoLogPreMono(plataforma, derivacao, verbo) {
     return `override de pre/código ${verbo} (pre Plex Mono/${derivacao.linhaUsadaPx}px derivado; kw text-stroke 0,5px; sem paddings KaTeX)`;
   }
   const ajuste = derivarAjustePreWebKitGtk(/** @type {number} */ (derivacao.linhaComputadaPx), derivacao.linhaUsadaPx);
-  return `override de pre/código ${verbo} (pre Plex Mono/${ajuste.linhaComputadaPx}px da fiel; code ${ajuste.linhaInteiraPx}px inteiro WebKitGTK; padding ${ajuste.deltaPaddingPx}px; kw text-stroke 0,5px; sem paddings KaTeX)`;
+  return `override de pre/código ${verbo} (pre Plex Mono/${ajuste.linhaComputadaPx}px da fiel; code ${ajuste.linhaInteiraPx}px inteiro WebKitGTK; linha fiel Linux ${ajuste.linhaFielLinuxPx}px; padding topo ${ajuste.deltaPaddingTopoPx}px/base ${ajuste.deltaPaddingBasePx}px; kw text-stroke 0,5px; sem paddings KaTeX)`;
 }
 
 /**
