@@ -37,11 +37,11 @@ const PRAZO_REVISAO: Duration = Duration::from_secs(130);
 const FATIA_ESPERA: Duration = Duration::from_millis(250);
 
 /// O prazo de espera de um pedido desta rota (`review-proposal` é o
-/// diálogo; prévia/figura medem e imprimem; o resto é execução rápida).
+/// diálogo; prévia/figura/peça medem e imprimem; o resto é execução rápida).
 fn prazo_do_pedido(kind: &str) -> Duration {
     match kind {
         "review-proposal" => PRAZO_REVISAO,
-        "activity-preview" | "figure-inspect" => PRAZO_IMAGEM,
+        "activity-preview" | "figure-inspect" | "piece-inspect" => PRAZO_IMAGEM,
         _ => PRAZO_RESPOSTA,
     }
 }
@@ -429,10 +429,12 @@ mod test_mesa {
     fn prazo_da_revisao_espera_o_dialogo_e_o_resto_espera_a_janela() {
         /* Fatia 11 (#9): o diálogo dura até 120 s no host fiel. B9: prévia e
            figura medem e imprimem — 35 s, mais que os 30 s do cliente MCP;
-           o resto segue no prazo curto de sempre. */
+           a peça agora também mede e imprime a folha; o resto segue no
+           prazo curto de sempre. */
         assert_eq!(prazo_do_pedido("review-proposal"), Duration::from_secs(130));
         assert_eq!(prazo_do_pedido("figure-inspect"), Duration::from_secs(35));
         assert_eq!(prazo_do_pedido("activity-preview"), Duration::from_secs(35));
+        assert_eq!(prazo_do_pedido("piece-inspect"), Duration::from_secs(35));
         assert_eq!(prazo_do_pedido("card"), Duration::from_secs(15));
     }
 

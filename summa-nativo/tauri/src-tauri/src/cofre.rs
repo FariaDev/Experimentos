@@ -325,6 +325,57 @@ fn guardar_chave_com(
     Ok(())
 }
 
+/// O desfecho de guardar a chave no cofre (`casca_cofre_gravar`): `outcome`
+/// estável (`ok`, `badKey` ou `vaultUnavailable`) no lugar das mensagens
+/// `err.opencode.*` que o `keyStore.save` da 1.5.3 lança
+/// (`desk/opencode-key-store.cjs:107-110`) e o `accept` grava no `desk.log`
+/// (`desk/opencode-host.cjs:203`). O shim mapeia o código para a
+/// mensagem-cabo fiel, sem ler texto de erro do keyring.
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub struct CofreGravacao {
+    pub outcome: String,
+    pub masked: String,
+}
+
+/// Guarda a chave no cofre e classifica a recusa: chave vazia ou fora do
+/// contrato de entrada vira `badKey` (`opencode-key-store.cjs:107`); falha do
+/// keyring vira `vaultUnavailable` (`:108`). O texto do erro do keyring e a
+/// chave nunca saem daqui (`:106`).
+fn gravar_chave_no_cofre(
+    dir: &str,
+    chave: &str,
+    gravar: impl FnOnce(&str, &str) -> Result<(), String>,
+) -> CofreGravacao {
+    let limpa = chave.trim();
+    let masked = mascara(limpa);
+    if limpa.is_empty() || chave.len() > 400 {
+        return CofreGravacao { outcome: "badKey".to_string(), masked };
+    }
+    match guardar_chave_com(dir, limpa, gravar) {
+        Ok(()) => CofreGravacao { outcome: "ok".to_string(), masked },
+        Err(erro) => {
+            diag!("[cofre] chave não guardada: {erro}");
+            CofreGravacao { outcome: "vaultUnavailable".to_string(), masked }
+        }
+    }
+}
+
+/// A gravação da chave pela thread do cofre: falha de execução da própria
+/// tarefa também é cofre indisponível, nunca texto de erro no contrato.
+async fn gravar_chave_com_cofre(
+    dir: String,
+    chave: String,
+    gravar: impl FnOnce(&str, &str) -> Result<(), String> + Send + 'static,
+) -> CofreGravacao {
+    let mascara_falha = mascara(chave.trim());
+    no_cofre(move || Ok::<CofreGravacao, String>(gravar_chave_no_cofre(&dir, &chave, gravar)))
+        .await
+        .unwrap_or(CofreGravacao {
+            outcome: "vaultUnavailable".to_string(),
+            masked: mascara_falha,
+        })
+}
+
 /// Apaga a chave e, só com sucesso, remove o marcador
 /// (`opencode-key-store.cjs:189-194`): falha do cofre preserva o marcador.
 fn apagar_chave_com(
@@ -443,20 +494,9 @@ async fn no_cofre<T: Send + 'static>(
 pub async fn casca_cofre_gravar(
     estado: tauri::State<'_, crate::EstadoConfig>,
     chave: String,
-) -> Result<String, String> {
-    if chave.trim().is_empty() || chave.len() > 400 {
-        return Err(format!(
-            "casca_cofre_gravar: recebido chave de {} caracteres; esperado texto de 1 a 400 caracteres.",
-            chave.len()
-        ));
-    }
+) -> Result<CofreGravacao, String> {
     let dir = dir_da_casca(&estado);
-    no_cofre(move || {
-        let limpa = chave.trim();
-        guardar_chave_com(&dir, limpa, cofre_gravar)?;
-        Ok(mascara(limpa))
-    })
-    .await
+    Ok(gravar_chave_com_cofre(dir, chave, cofre_gravar).await)
 }
 
 #[tauri::command]
@@ -1396,6 +1436,80 @@ mod testes_cofre {
             .unwrap_err();
         assert_eq!(erro, "gravar recusado");
         assert!(!tem_marcador_chave(&dir), "sem chave salva, sem marcador");
+    }
+
+    #[test]
+    fn gravar_chave_no_cofre_devolve_outcome_estavel_e_nao_vaza_chave_nem_erro() {
+        let chave = "sk-sintetica-0123456789abcdef";
+        let pasta = tempfile::tempdir().unwrap();
+        let dir = pasta.path().to_string_lossy().into_owned();
+        let ok = gravar_chave_no_cofre(&dir, chave, |_, _| Ok(()));
+        assert_eq!(
+            ok,
+            CofreGravacao { outcome: "ok".into(), masked: "sk-••••cdef".into() }
+        );
+        assert!(tem_marcador_chave(&dir), "gravação boa cria o marcador");
+
+        let pasta = tempfile::tempdir().unwrap();
+        let dir = pasta.path().to_string_lossy().into_owned();
+        let recusa = gravar_chave_no_cofre(&dir, chave, |_, _| {
+            Err(format!("SecItemAdd devolveu -25308 com {chave}"))
+        });
+        assert_eq!(
+            recusa,
+            CofreGravacao { outcome: "vaultUnavailable".into(), masked: "sk-••••cdef".into() }
+        );
+        assert!(!tem_marcador_chave(&dir), "recusa do cofre não cria marcador");
+        assert_eq!(
+            serde_json::to_value(&recusa).unwrap(),
+            serde_json::json!({"outcome": "vaultUnavailable", "masked": "sk-••••cdef"})
+        );
+        let json = serde_json::to_string(&recusa).unwrap();
+        assert!(!json.contains(chave), "chave fora do desfecho: {json}");
+        assert!(!json.contains("SecItemAdd") && !json.contains("-25308"), "erro do keyring fora do desfecho: {json}");
+    }
+
+    #[test]
+    fn gravar_chave_no_cofre_vazia_ou_longa_vira_bad_key_sem_chamar_o_keyring() {
+        let pasta = tempfile::tempdir().unwrap();
+        let dir = pasta.path().to_string_lossy().into_owned();
+        for entrada in ["", "   ", &"x".repeat(401)] {
+            let mut tocou = false;
+            let resultado = gravar_chave_no_cofre(&dir, entrada, |_, _| {
+                tocou = true;
+                Ok(())
+            });
+            assert_eq!(
+                resultado,
+                CofreGravacao { outcome: "badKey".into(), masked: "••••".into() },
+                "entrada de {} bytes",
+                entrada.len()
+            );
+            assert!(!tocou, "chave inválida/vazia não chega ao keyring");
+        }
+        assert!(!tem_marcador_chave(&dir), "badKey não cria marcador");
+        let mut tocou = false;
+        let valida = gravar_chave_no_cofre(&dir, &"a".repeat(400), |_, _| {
+            tocou = true;
+            Ok(())
+        });
+        assert_eq!(valida.outcome, "ok");
+        assert!(tocou, "o teto de 400 bytes ainda grava");
+    }
+
+    #[test]
+    fn gravar_chave_com_cofre_falha_da_tarefa_vira_vault_unavailable() {
+        let pasta = tempfile::tempdir().unwrap();
+        let dir = pasta.path().to_string_lossy().into_owned();
+        let resultado = tauri::async_runtime::block_on(gravar_chave_com_cofre(
+            dir,
+            "sk-sintetica-0123456789abcdef".to_string(),
+            |_, _| panic!("falha sintética do keyring"),
+        ));
+        assert_eq!(
+            resultado,
+            CofreGravacao { outcome: "vaultUnavailable".into(), masked: "sk-••••cdef".into() }
+        );
     }
 
     #[test]
