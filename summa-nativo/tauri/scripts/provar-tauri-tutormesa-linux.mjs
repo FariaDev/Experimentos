@@ -49,6 +49,10 @@ const RESPOSTA = path.join(RAIZ_PORT, 'capturas-tutor-mesa-correcao', 'resposta-
 export const LIMITES_FIEL_CONTEUDO = Object.freeze({x: 40, y: 50, width: 1190, height: 731});
 export const PAD_TITULO_BARRA = 64; // 32 px CSS × DPR 2
 export const TIMEOUT_PADRAO_MS = 240000;
+export const MAX_TENTATIVAS_TAMANHO = 5;
+export const PRAZO_TAMANHO_MS = 10000;
+const ESPERA_ESTAVEL_MS = 150;
+const ESPERA_RELEITURA_MS = 250;
 
 /** @param {number} ms @returns {Promise<void>} */
 const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -188,6 +192,79 @@ function geometriaDaJanela(id) {
     return Number(achado[1]);
   };
   return {x: numero('X'), y: numero('Y'), width: numero('WIDTH'), height: numero('HEIGHT')};
+}
+
+/**
+ * Argumentos do xdotool que pedem de novo o mesmo tamanho, só na janela dada.
+ * @param {string} janela
+ * @param {number} width
+ * @param {number} height
+ * @returns {string[]}
+ */
+export function argumentosPedirTamanho(janela, width, height) {
+  return ['windowsize', janela, String(width), String(height)];
+}
+
+/**
+ * Pede de novo o mesmo tamanho via xdotool apenas na janela do pid lançado.
+ * @param {string} janela
+ * @param {number} width
+ * @param {number} height
+ */
+function pedirTamanhoDaJanela(janela, width, height) {
+  try {
+    execFileSync('xdotool', argumentosPedirTamanho(janela, width, height), {stdio: ['ignore', 'ignore', 'pipe']});
+  } catch (erro) {
+    throw new Error(`provar-tauri-tutormesa-linux: xdotool windowsize ${janela} ${width}×${height} falhou (${String(erro && erro.message || erro)}); esperado a janela ${janela} aceitar o mesmo tamanho ${width}×${height}.`);
+  }
+}
+
+/**
+ * Garante o tamanho exato da janela e estável em duas leituras seguidas.
+ * Se a leitura diferir do esperado (ex.: o default 1600×1020 a DPR 2 antes
+ * de o app aplicar 1190×731), pede de novo o mesmo tamanho pelo xdotool
+ * (só na janela do pid lançado) e relê: no máximo 5 tentativas em até
+ * 10 s. Depois da última, falha nomeada com recebido × esperado ×
+ * tentativas. Só devolve depois de duas leituras seguidas no tamanho exato.
+ * @param {{lerGeometria: () => {x: number, y: number, width: number, height: number},
+ *          pedirTamanho: (width: number, height: number) => void,
+ *          esperar: (ms: number) => Promise<void>,
+ *          agora?: () => number,
+ *          avisar?: (mensagem: string) => void}} deps
+ * @param {{width: number, height: number}} esperada
+ * @param {{maxTentativas?: number, prazoMs?: number}} [opcoes]
+ * @returns {Promise<{geometria: {x: number, y: number, width: number, height: number}, tentativas: number}>}
+ */
+export async function garantirTamanhoDaJanela(deps, esperada, opcoes = {}) {
+  const {lerGeometria, pedirTamanho, esperar, agora = () => Date.now(), avisar = () => {}} = deps;
+  const maxTentativas = opcoes.maxTentativas ?? MAX_TENTATIVAS_TAMANHO;
+  const prazoMs = opcoes.prazoMs ?? PRAZO_TAMANHO_MS;
+  const limite = agora() + prazoMs;
+  /** @param {{width: number, height: number}} geometria */
+  const exato = (geometria) => geometria.width === esperada.width && geometria.height === esperada.height;
+  let tentativas = 0;
+  /** @type {{x: number, y: number, width: number, height: number}|null} */
+  let ultima = null;
+  while (tentativas < maxTentativas) {
+    tentativas += 1;
+    ultima = lerGeometria();
+    if (exato(ultima)) {
+      await esperar(ESPERA_ESTAVEL_MS);
+      const confirmacao = lerGeometria();
+      if (exato(confirmacao)) {
+        return {geometria: confirmacao, tentativas};
+      }
+      ultima = confirmacao;
+    }
+    if (tentativas >= maxTentativas || agora() >= limite) break;
+    avisar(`janela ${ultima.width}×${ultima.height} ≠ ${esperada.width}×${esperada.height}: xdotool windowsize ${esperada.width}×${esperada.height} (tentativa ${tentativas + 1}/${maxTentativas})`);
+    pedirTamanho(esperada.width, esperada.height);
+    const restante = limite - agora();
+    if (restante <= 0) break;
+    await esperar(Math.min(ESPERA_RELEITURA_MS, restante));
+  }
+  const recebido = ultima ?? {x: 0, y: 0, width: NaN, height: NaN};
+  throw new Error(`provar-tauri-tutormesa-linux: redimensionamento da janela falhou: recebido ${recebido.width}×${recebido.height} (${JSON.stringify(recebido)}) × esperado ${esperada.width}×${esperada.height} (1190×731 CSS a DPR 2 via GDK_SCALE=2) × tentativas ${tentativas}. Se veio 1190×731, o DPR não subiu e a comparação de recorte não vale.`);
 }
 
 /**
@@ -377,11 +454,15 @@ async function medirTema(opcoes) {
   if (filho.stderr) filho.stderr.on('data', (pedaco) => { logApp += String(pedaco); });
   try {
     const janela = await aguardarJanela(/** @type {number} */ (filho.pid), 45000);
-    const geometria = geometriaDaJanela(janela);
     const esperada = {width: LIMITES_FIEL_CONTEUDO.width * 2, height: LIMITES_FIEL_CONTEUDO.height * 2};
-    if (geometria.width !== esperada.width || geometria.height !== esperada.height) {
-      throw new Error(`provar-tauri-tutormesa-linux: janela ${geometria.width}×${geometria.height} (${JSON.stringify(geometria)}); esperado ${esperada.width}×${esperada.height} (1190×731 CSS a DPR 2 via GDK_SCALE=2). Se veio 1190×731, o DPR não subiu e a comparação de recorte não vale.`);
-    }
+    const {geometria, tentativas} = await garantirTamanhoDaJanela({
+      lerGeometria: () => geometriaDaJanela(janela),
+      pedirTamanho: (width, height) => pedirTamanhoDaJanela(janela, width, height),
+      esperar,
+      agora: () => Date.now(),
+      avisar: (mensagem) => console.log(`[tutor-linux] tema=${tema} ${mensagem}`),
+    }, esperada);
+    console.log(`[tutor-linux] tema=${tema} janela=${geometria.width}×${geometria.height} tentativas=${tentativas}`);
     await aguardarSonda(filho, runtime, timeoutMs, () => `${logApp}${erroSpawn ? erroSpawn.message : ''}`);
     const caminhoPre = path.join(runtime, 'ggb-kept', 'sonda-pre-mono.kept.json');
     const caminhoEstrutura = path.join(runtime, 'ggb-kept', 'sonda-estrutura.kept.json');
