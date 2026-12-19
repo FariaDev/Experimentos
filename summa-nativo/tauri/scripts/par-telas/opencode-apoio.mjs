@@ -35,6 +35,10 @@ const TEXTOS_PROVEDORES = Object.freeze([
   'Entrar com uma conta', 'As contas ficam no OpenCode, nunca na Summa.',
   'ChatGPT', 'OpenAI', 'Grok', 'xAI', 'Não conectado', 'Entrar',
 ]);
+const TEXTOS_PROVEDORES_CONECTADOS = Object.freeze([
+  'Entrar com uma conta', 'As contas ficam no OpenCode, nunca na Summa.',
+  'ChatGPT', 'OpenAI', 'Grok', 'xAI', 'Conectado',
+]);
 const TEXTOS_ERRO_CHIP = Object.freeze(['Tutor sem resposta', 'Chamando o tutor', 'Tutor desligado', 'Sem internet']);
 
 /** @param {unknown} linhas @returns {Array<Record<string, any>>} */
@@ -151,8 +155,8 @@ export function validarPopover(linhas, {lado}, {minOpcoes = 4, textosExtras = []
   }
 }
 
-/** Abre Configurações → Pastas e programas pela seção e espera a lista curada do fake. @param {any} cdp @param {(ms: number) => Promise<unknown>} aguardar */
-export async function abrirProvedoresFiel(cdp, aguardar) {
+/** Abre Configurações → Pastas e programas pela seção e espera a lista curada do fake. @param {any} cdp @param {(ms: number) => Promise<unknown>} aguardar @param {{esperadoStatus?: string}} [opcoes] */
+export async function abrirProvedoresFiel(cdp, aguardar, {esperadoStatus = 'Não conectado'} = {}) {
   await cdp.esperar('shell da fiel com Configurações', `!!document.querySelector('#settings-dialog')`, 45000);
   await cdp.avaliar(`dispatchEvent(new CustomEvent('desk-open-settings', {detail: {section: 'pastas'}}))`);
   await cdp.esperar('Configurações aberta em Pastas e programas', `(() => {
@@ -160,13 +164,16 @@ export async function abrirProvedoresFiel(cdp, aguardar) {
     const secao = document.querySelector('#settings-sec-pastas');
     return !!dialogo && dialogo.open === true && !!secao && !secao.hidden;
   })()`, 20000);
-  await cdp.esperar('painel de provedores com os curados do serve fake', `(() => {
+  const rotulo = esperadoStatus === 'Conectado'
+    ? 'painel de provedores com os curados conectados pela semente do fake'
+    : 'painel de provedores com os curados do serve fake';
+  await cdp.esperar(rotulo, `(() => {
     const raiz = document.querySelector('#cfg-opencode-providers');
     if (!raiz) return false;
     const linhas = raiz.querySelectorAll('[role="list"] .op-provider');
     const status = raiz.querySelectorAll('.op-status');
     if (linhas.length < 2 || status.length < 2) return false;
-    return [...status].every((el) => (el.textContent || '').includes('Não conectado'));
+    return [...status].every((el) => (el.textContent || '').includes(${JSON.stringify(esperadoStatus)}));
   })()`, 60000);
   await aguardar(1200);
 }
@@ -185,5 +192,31 @@ export function validarProvedores(linhas, {lado}) {
   const naoConectado = lista.filter((l) => String(l.texto || '').trim() === 'Não conectado').length;
   if (naoConectado < 2) {
     throw new Error(`tela opencode-provedores (${lado}): recebido ${naoConectado} status "Não conectado"; esperado 2 (ChatGPT/OpenAI e Grok/xAI sem conexão no serve fake default)`);
+  }
+}
+
+/** @param {unknown} linhas @param {{lado: string}} opcoes */
+export function validarProvedoresConectado(linhas, {lado}) {
+  const contexto = `opencode-provedores-conectado (${lado})`;
+  const lista = listaDe(linhas);
+  if (!lista.length) {
+    throw new Error(`tela ${contexto}: recebido despejo sem linhas no escopo #cfg-opencode-providers; esperado o painel de provedores com os curados conectados pela semente do fake`);
+  }
+  exigirId(lista, 'cfg-opencode-providers', contexto);
+  if (!lista.some((l) => l.attrs?.role === 'list')) {
+    throw new Error(`tela ${contexto}: recebido painel sem a lista role=list; esperado role=list com os provedores (desk/src/opencode-providers.mjs:403)`);
+  }
+  exigirTexto(lista, TEXTOS_PROVEDORES_CONECTADOS, contexto, 'conteúdo do painel conectado');
+  const conectado = lista.filter((l) => String(l.texto || '').trim() === 'Conectado').length;
+  if (conectado < 2) {
+    throw new Error(`tela ${contexto}: recebido ${conectado} status "Conectado"; esperado 2 (ChatGPT/OpenAI e Grok/xAI conectados pela semente de connections do fake)`);
+  }
+  const naoConectado = lista.filter((l) => String(l.texto || '').trim() === 'Não conectado').length;
+  if (naoConectado > 0) {
+    throw new Error(`tela ${contexto}: recebido ${naoConectado} status "Não conectado"; esperado nenhum (os dois curados conectados pela semente do fake)`);
+  }
+  const entrar = lista.filter((l) => l.tag === 'button' && String(l.texto || '').trim() === 'Entrar').length;
+  if (entrar > 0) {
+    throw new Error(`tela ${contexto}: recebido ${entrar} botão(ões) "Entrar"; esperado nenhum em linha com status connected (desk/src/opencode-providers.mjs:323-329)`);
   }
 }
