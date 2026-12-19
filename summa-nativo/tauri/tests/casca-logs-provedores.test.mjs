@@ -5,13 +5,16 @@
      (opencode/info). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 
 import {criarMetodosProvedores} from '../casca-real/provedores-shim.mjs';
+import {createI18n} from '../casca-real/src/i18n.mjs';
+import {logEntryLine} from '../casca-real/src/log-entry.mjs';
 
 const CHAVE = 'sk-teste-sintetico-0123456789abcdef';
 
 /**
- * @param {{gravarErro?: any, authUso?: any, authRejeita?: boolean, confirmar?: boolean,
+ * @param {{gravarErro?: any, gravarResultado?: any, authUso?: any, authRejeita?: boolean, confirmar?: boolean,
  *   cofreTestar?: any, cofreStatus?: any, apagarErro?: any, tutorLigado?: boolean,
  *   tutorHttp?: (metodo: string, rota: string, corpo?: unknown) => Promise<{status: number, payload: any}>,
  *   relinkTutor?: () => Promise<{relinked: boolean}>, detectado?: string}} [opcoes]
@@ -25,7 +28,7 @@ function montarProvedores(opcoes = {}) {
       if (comando === 'casca_cofre_testar') return opcoes.cofreTestar ?? {outcome: 'ok', masked: 'sk-••••cdef'};
       if (comando === 'casca_cofre_gravar') {
         if (opcoes.gravarErro !== undefined) throw opcoes.gravarErro;
-        return 'sk-••••cdef';
+        return opcoes.gravarResultado ?? {outcome: 'ok', masked: 'sk-••••cdef'};
       }
       if (comando === 'casca_cofre_status') return opcoes.cofreStatus ?? {saved: true, readable: true, masked: 'sk-••••cdef'};
       if (comando === 'casca_cofre_apagar') {
@@ -64,21 +67,67 @@ function opcoes_tutorHttp(opcoes) {
   return opcoes.tutorHttp ?? (async () => ({status: 200, payload: {data: []}}));
 }
 
-test('logs 1.5.3 opencode: cofre recusa guardar a chave e grava opencode/info com a mensagem', async () => {
-  const cena = montarProvedores({gravarErro: new Error('cofre bloqueado')});
+test('logs 1.5.3 opencode: cofre recusa guardar a chave e grava a chave crua err.opencode.vaultUnavailable (opencode-key-store.cjs:108; opencode-host.cjs:203)', async () => {
+  const cena = montarProvedores({gravarResultado: {outcome: 'vaultUnavailable', masked: 'sk-••••cdef'}});
   const resultado = await cena.metodos.opencodeKeySave(CHAVE);
-  assert.equal(resultado.ok, false);
-  assert.equal(resultado.outcome, 'vault');
+  assert.deepEqual(resultado, {ok: false, outcome: 'vault', message: 'freeModels.save.noVault', masked: 'sk-••••cdef', relinked: false});
   assert.deepEqual(cena.logs, [
     {area: 'opencode', level: 'info', msg: 'teste da chave: ok'},
-    {area: 'opencode', level: 'info', msg: 'chave não guardada: cofre bloqueado'},
+    {area: 'opencode', level: 'info', msg: 'chave não guardada: \uE000err.opencode.vaultUnavailable'},
   ]);
+  assert.ok(!JSON.stringify(cena.logs).includes(CHAVE), 'a chave não vai ao log');
+});
+
+test('logs 1.5.3 opencode: falha do invoke do cofre também grava a chave crua fiel e nunca o texto do keyring nem a chave', async () => {
+  const cena = montarProvedores({gravarErro: new Error(`SecItemAdd devolveu -25308 com ${CHAVE}`)});
+  const resultado = await cena.metodos.opencodeKeySave(CHAVE);
+  assert.deepEqual(resultado, {ok: false, outcome: 'vault', message: 'freeModels.save.noVault', masked: 'sk-••••cdef', relinked: false});
+  assert.deepEqual(cena.logs, [
+    {area: 'opencode', level: 'info', msg: 'teste da chave: ok'},
+    {area: 'opencode', level: 'info', msg: 'chave não guardada: \uE000err.opencode.vaultUnavailable'},
+  ]);
+  assert.ok(!JSON.stringify(cena.logs).includes('SecItemAdd'), 'texto do keyring não vai ao log');
+  assert.ok(!JSON.stringify(cena.logs).includes(CHAVE), 'a chave não vai ao log');
+});
+
+test('logs 1.5.3 opencode: save com chave inválida/vazia grava a chave crua err.opencode.badKey (opencode-key-store.cjs:107)', async () => {
+  const cena = montarProvedores({gravarResultado: {outcome: 'badKey', masked: '••••'}});
+  const resultado = await cena.metodos.opencodeKeySave(CHAVE);
+  assert.deepEqual(resultado, {ok: false, outcome: 'vault', message: 'freeModels.save.noVault', masked: 'sk-••••cdef', relinked: false});
+  assert.deepEqual(cena.logs, [
+    {area: 'opencode', level: 'info', msg: 'teste da chave: ok'},
+    {area: 'opencode', level: 'info', msg: 'chave não guardada: \uE000err.opencode.badKey'},
+  ]);
+});
+
+test('logs 1.5.3 opencode: linha crua da recusa passa pelo logText e pelo logEntryLine como na 1.5.3', async () => {
+  const cena = montarProvedores({gravarResultado: {outcome: 'vaultUnavailable', masked: 'sk-••••cdef'}});
+  await cena.metodos.opencodeKeySave(CHAVE);
+  const linha = cena.logs[1].msg;
+  assert.equal(linha, 'chave não guardada: \uE000err.opencode.vaultUnavailable');
+  const catalogs = {
+    'pt-BR': JSON.parse(readFileSync(new URL('../casca-real/src/locales/pt-BR.json', import.meta.url), 'utf8')),
+    en: JSON.parse(readFileSync(new URL('../casca-real/src/locales/en.json', import.meta.url), 'utf8')),
+  };
+  const tela = createI18n({catalogs, language: 'pt-BR'});
+  /* desk/desk-log.cjs:29 → language-host.cjs:75 → i18n.mjs:258-260: só
+     traduz texto inteiro que começa em U+E000 (i18n.mjs:78-79). */
+  assert.equal(tela.text(linha), linha, 'a linha com prefixo mantém a chave crua no desk.log');
+  const entrada = JSON.parse(logEntryLine({area: 'opencode', msg: tela.text(linha), level: 'info'}));
+  assert.equal(entrada.area, 'opencode');
+  assert.equal(entrada.level, 'info');
+  assert.equal(entrada.msg, 'chave não guardada: \uE000err.opencode.vaultUnavailable');
+  /* A mensagem-cabo sozinha continua sendo a frase do catálogo (mesma da 1.5.3). */
+  assert.equal(tela.text('\uE000err.opencode.vaultUnavailable'), catalogs['pt-BR']['err.opencode.vaultUnavailable']);
+  tela.setLanguage('en');
+  assert.equal(tela.text('\uE000err.opencode.vaultUnavailable'), catalogs.en['err.opencode.vaultUnavailable']);
 });
 
 test('logs 1.5.3 opencode: chave guardada com sucesso grava teste e chave guardada (campo)', async () => {
   const cena = montarProvedores();
   const resultado = await cena.metodos.opencodeKeySave(CHAVE);
   assert.equal(resultado.ok, true);
+  assert.equal(resultado.masked, 'sk-••••cdef');
   assert.deepEqual(cena.logs, [
     {area: 'opencode', level: 'info', msg: 'teste da chave: ok'},
     {area: 'opencode', level: 'info', msg: 'chave guardada (campo)'},
@@ -156,6 +205,18 @@ test('logs 1.5.3 opencode: auth.json sem código cai em "ilegível"', async () =
   await cena.metodos.opencodeAuthFileUse();
   assert.deepEqual(cena.logs, [
     {area: 'opencode', level: 'info', msg: 'auth.json do OpenCode não lido: ilegível'},
+  ]);
+});
+
+test('logs 1.5.3 opencode: auth.json com gravação recusada grava teste e a chave crua err.opencode.vaultUnavailable (opencode-host.cjs:198-204)', async () => {
+  const cena = montarProvedores({
+    authUso: {ok: false, outcome: 'vault', message: 'freeModels.save.noVault', masked: 'sk-••••cdef'},
+  });
+  const resultado = await cena.metodos.opencodeAuthFileUse();
+  assert.deepEqual(resultado, {ok: false, outcome: 'vault', message: 'freeModels.save.noVault', relinked: false});
+  assert.deepEqual(cena.logs, [
+    {area: 'opencode', level: 'info', msg: 'teste da chave: ok'},
+    {area: 'opencode', level: 'info', msg: 'chave não guardada: \uE000err.opencode.vaultUnavailable'},
   ]);
 });
 
