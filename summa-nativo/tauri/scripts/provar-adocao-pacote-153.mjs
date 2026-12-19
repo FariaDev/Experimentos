@@ -247,7 +247,7 @@ async function montarPort(/** @type {{base: string, rtPort: string, resultado: a
     }),
     casca_pacote_importar: () => resultado,
     casca_copia_config_ler: () => ({}), casca_copia_listar: () => [], casca_copia_status_ler: () => ({}),
-    casca_copia_atividade: () => 0, casca_git_estado: () => ({available: false}),
+    casca_copia_atividade: () => 0,
   };
   const fake = criarFakeInvokeAdocaoNode({dirCasca: rtPort, extras});
   const {desk} = await subirShimAdocaoNode({sufixo, invoke: fake.invoke});

@@ -127,12 +127,17 @@ function lcMensagensValidas(mensagens, bytesDescritor = Infinity) {
   return mensagens.every(lcMensagemValida);
 }
 
-/** @param {unknown} origem @returns {boolean} */
-function lcOrigemValida(origem) {
+/** @param {unknown} origem @returns {boolean} leitura de descritor existente (inclui linhagem pi antiga) */
+function lcOrigemLegivel(origem) {
   return lcObjeto(origem)
     && lcTextoAte(/** @type {any} */ (origem).session, LOJA_CONVERSA_MAX_CAMINHO)
     && /** @type {any} */ (origem).session.length > 0
     && ['pi', 'claude', 'opencode'].includes(/** @type {any} */ (origem).engine);
+}
+
+/** @param {unknown} origem @returns {boolean} origem nova: Pi antigo (.jsonl) cortado 18/12 não entra */
+function lcOrigemNovaValida(origem) {
+  return lcOrigemLegivel(origem) && /** @type {any} */ (origem).engine !== 'pi';
 }
 
 /** @param {unknown} handoff @returns {boolean} */
@@ -194,7 +199,7 @@ export function validarConversaNativa(raw, nome, bytesDescritor = Infinity) {
   if (d.importedTranscript !== undefined && !lcTextoAte(d.importedTranscript, LOJA_CONVERSA_MAX_IMPORTADO)) return false;
   if (d.importedPrefixLength !== undefined
     && (!Number.isInteger(d.importedPrefixLength) || d.importedPrefixLength < 0 || d.importedPrefixLength > LOJA_CONVERSA_MAX_MENSAGENS)) return false;
-  if (d.origin !== undefined && !lcOrigemValida(d.origin)) return false;
+  if (d.origin !== undefined && !lcOrigemLegivel(d.origin)) return false;
   if (d.handoff !== undefined && !lcHandoffValido(d.handoff)) return false;
   return true;
 }
@@ -244,8 +249,8 @@ export function criarConversaNativa(opcoes = {}) {
   if (importedTranscript !== undefined && !lcTextoAte(importedTranscript, LOJA_CONVERSA_MAX_IMPORTADO)) {
     throw Error(`conversa nativa: recebido importedTranscript ${JSON.stringify(importedTranscript)}; esperado string(0..${LOJA_CONVERSA_MAX_IMPORTADO}).`);
   }
-  if (opcoes.origin !== undefined && !lcOrigemValida(opcoes.origin)) {
-    throw Error(`conversa nativa: recebido origin ${JSON.stringify(opcoes.origin)}; esperado {session: string(1..${LOJA_CONVERSA_MAX_CAMINHO}), engine: pi|claude|opencode}.`);
+  if (opcoes.origin !== undefined && !lcOrigemNovaValida(opcoes.origin)) {
+    throw Error(`conversa nativa: recebido origin ${JSON.stringify(opcoes.origin)}; esperado {session: string(1..${LOJA_CONVERSA_MAX_CAMINHO}), engine: claude|opencode}.`);
   }
   if (opcoes.handoff !== undefined && !lcHandoffValido(opcoes.handoff)) {
     throw Error(`conversa nativa: recebido handoff ${JSON.stringify(opcoes.handoff)}; esperado {kind: digest|none, bytes: integer(0..${LOJA_CONVERSA_MAX_HANDOFF}), createdAt: number(0..)}.`);
@@ -381,7 +386,7 @@ export function aplicarPatchConversa(atual, patch) {
     next.importedTranscript = p.importedTranscript;
   }
   if (Object.hasOwn(p, 'origin')) {
-    if (!lcOrigemValida(p.origin)) throw lcErroPatch(p.origin, 'origin', `{session: string(1..${LOJA_CONVERSA_MAX_CAMINHO}), engine: pi|claude|opencode}`);
+    if (!lcOrigemNovaValida(p.origin)) throw lcErroPatch(p.origin, 'origin', `{session: string(1..${LOJA_CONVERSA_MAX_CAMINHO}), engine: claude|opencode}`);
     if (atual.origin !== undefined && lcCanonico(atual.origin) !== lcCanonico(p.origin)) {
       throw Error(`origin é imutável: recebido ${JSON.stringify(p.origin)}, diferente do atual.`);
     }

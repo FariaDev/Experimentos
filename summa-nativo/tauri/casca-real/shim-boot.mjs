@@ -86,10 +86,14 @@ import {criarAbridorQuadro} from './quadro-abrir-shim.mjs';
    do Rust (midia-shim.mjs); o follow-up R8-popular liga o markerize da
    abertura (`criarMarkerizadorHistorico`) ao payload do connect/openSession. */
 import {criarMarkerizadorHistorico, criarMetodosMidia} from './midia-shim.mjs';
-/* R3 (revisão geral B.11): backup/share do estudo — os 16 métodos
+/* R3 (revisão geral B.11): backup/share do estudo — os 15 métodos
    desk.* em backup-shim.mjs + backup-metodos-shim.mjs sobre os comandos
-   Rust confinados de cópia, git e pacote. */
+   Rust confinados de cópia e pacote. */
 import {criarBackupShim} from './backup-shim.mjs';
+/* Corte 18/12 (Lucas): "Versionar no Git" do Backup saiu do porte — o
+   painel vendorizado segue emitindo os controles de Git e este corte os
+   esconde/remove do DOM sem tocar `casca-real/src` nem `.mesa-git`. */
+import {instalarCorteGitBackup} from './corte-git-backup.mjs';
 /* B.11 Ambitus (D27/D28): a ponte do Ambitus no shim — broker do long-poll,
    rotas da tinta e da página, interruptor conferido e o ramo do Conferir;
    o achatamento #105 mora em ambitus-png.mjs. O transporte HTTP (127.0.0.1
@@ -1329,7 +1333,7 @@ function idiomaTutorAtual() {
  * antes (`bridge()?.flush?.()` em `:33`) e lê `readNativeConversation` do
  * descritor (`:34`; `descriptorCache` é só cache do mesmo leitor). Descritor
  * ausente ou corrompido devolve lista vazia, sem erro. No escopo legado em
- * leitura, cai no leitor legado já portado (descritor ou JSONL Pi).
+ * leitura, cai no leitor legado já portado (descritor claude/opencode).
  * @returns {Promise<Array<Record<string, any>>>}
  */
 async function historicoDoDescritorPrincipal() {
@@ -2173,8 +2177,8 @@ function aplicarEstiloCheckboxBackup(plataforma) {
   return true;
 }
 
-/** Campo de pasta do Backup (`.mesa-bkp-row` de texto: destino,
- *  destino do Git e do Compartilhar; medido 15/12 nos despejos
+/** Campo de pasta do Backup (`.mesa-bkp-row` de texto: destino e do
+ *  Compartilhar; medido 15/12 nos despejos
  *  travados dos dois temas): a fiel fecha em 180px — o
  *  `min-width:180px` do autor — e o porte em 192px, alargando a
  *  seção em 12px (o botão seguinte desloca junto). O tamanho
@@ -5395,6 +5399,7 @@ const deskReal = {
       aplicarEstiloAlcaTextarea();
       aplicarEstiloCheckboxBackup(plataformaAtual());
       aplicarEstiloCampoPastaBackup();
+      instalarCorteGitBackup(typeof document === 'undefined' ? null : document);
       aplicarEstiloMateriasLineHeight();
       aplicarEstiloProximosLineHeight();
       aplicarEstiloLeitorLineHeight();
@@ -6287,7 +6292,7 @@ const abrirPromovidaLivre = criarAberturaPromovida({
           title: linha.label, label: linha.label,
           preview: previa.slice(0, 200),
           at: linha.started, started: linha.started,
-          engine: linha.engine === 'claude' || linha.engine === 'pi' ? linha.engine : 'opencode',
+          engine: linha.engine === 'claude' ? 'claude' : 'opencode',
           sessionId: linha.sessionId,
         };
       }));
@@ -6301,7 +6306,7 @@ const abrirPromovidaLivre = criarAberturaPromovida({
 
 /* Leitor legado da 1.5.3: as conversas copiadas para `conversations/` entram
    na biblioteca e no seletor de histórico e abrem em leitura (mensagens do
-   descritor/Pi, anexos resolvidos), como as sessões de motor antigo da
+   descritor, anexos resolvidos), como as sessões de motor antigo da
    fiel. Retomada (fatias retomada-legada + retomada-legado-restante): a
    conversa `opencode` continua de verdade, estabelecida ou não, como na
    fiel — o descritor validado é copiado/adotado em `conversations/` (ou,
@@ -6310,7 +6315,8 @@ const abrirPromovidaLivre = criarAberturaPromovida({
    o `admitSession` fiel) e o turno vai pelo tutor real/fake de sempre; o
    histórico mescla retrato×servidor pela regra fiel (ver
    `mesclarHistoricoRetomada`). O arquivo legado nunca é escrito: o retrato
-   vive no descritor adotado. Pi/Claude seguem somente leitura, como na fiel. */
+   vive no descritor adotado. Claude segue somente leitura, como na fiel;
+   Pi antigo (.jsonl) foi cortado pelo Lucas 18/12. */
 leitorLegado = criarLeitorLegado({invoke, registrar: registrarReal, dirCasca: () => String(configCasca?.dir || '')});
 
 /** Lista e corrente da conversa principal no payload (`initialData` fiel:
@@ -6938,6 +6944,11 @@ function backupPreguicoso() {
       ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
       idioma: () => idioma,
       registrarLogFiel,
+      /* Fiel `main.cjs:270-271` (`mutate:freeMutate`, `persist:()=>persist(true)`):
+         backup/share correm sob a guarda de mutação Livre e persistem o estado
+         antes da operação (`study-backup-host.cjs:9-10`). */
+      mutar: (/** @type {string} */ rotulo, /** @type {() => Promise<any>} */ run) => livreSessoes.comMutacao(rotulo, run),
+      persistir: () => persistirMesa(true),
       recarregarAposRestaurar: async () => {
         await turnoPrincipal.aguardar();
         turnoPrincipal.reiniciarServico?.();
@@ -7058,7 +7069,7 @@ function backupPreguicoso() {
 for (const nomeBackup of [
   'backupStatus', 'backupList', 'backupPickFolder', 'backupConfig',
   'backupRun', 'backupVerify', 'backupRestorePreview', 'backupRestoreApply',
-  'backupRestoreCancel', 'backupActiveCourse', 'backupGitPush',
+  'backupRestoreCancel', 'backupActiveCourse',
   'sharePickFile', 'shareExportCourse', 'shareImportPreview',
   'shareImportCourse', 'backupOpenFolder',
 ]) {
@@ -10347,7 +10358,16 @@ const emitirCicloEstudo = (/** @type {any} */ acao) => {
     return Promise.resolve();
   }
 };
-const cicloEstudo = criarCicloEstudo({emitir: emitirCicloEstudo});
+/* Guarda `freeMutation||quitting` fiel (`main.cjs:287,301`): na casca real
+   vale a mutação Livre correndo ou o encerramento em curso. O `TEST_MODE`
+   fiel (`main.cjs:298-301`) corresponde aqui ao relógio de prova congelado
+   (`SUMMA_NATIVO_RELOGIO_PROVA`): o tique continua rodando escondido com
+   `beat` recebendo a visibilidade real, sem depender do relógio de parede. */
+const cicloEstudo = criarCicloEstudo({
+  emitir: emitirCicloEstudo,
+  guard: () => livreSessoes.mutacaoAtiva() || fechamentoEmCurso,
+  modoProva: () => relogioProvaMs !== null,
+});
 const avisarCicloEstudo = (/** @type {string} */ tipo) => {
   if (typeof tipo === 'string' && tipo) cicloEstudo.evento(tipo);
 };

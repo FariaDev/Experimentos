@@ -12,7 +12,7 @@ import path from 'node:path';
 import {promisify} from 'node:util';
 import {fileURLToPath} from 'node:url';
 
-import {ClienteCdp} from './captura-cdp.mjs';
+import {ClienteCdp, dimensoesPng} from './captura-cdp.mjs';
 import {INSTANTE_CONGELADO_MS} from './semente-estado-travado.mjs';
 
 export const execFileP = promisify(execFile);
@@ -24,6 +24,25 @@ export const FAKE_OPENCODE_PADRAO = process.env.SUMMA_NATIVO_FAKE_OPENCODE
   || path.join(RAIZ_TAURI, 'testes-fakes', 'fake-opencode.mjs');
 export const MARCADOR_PADRAO = 'Estudo (B.1)';
 export const INSTANTE = INSTANTE_CONGELADO_MS;
+/** Locales do sistema forçados por processo (-AppleLanguages + LANG), como no
+ *  roteiro fiel R5MENU: sem --lang, sem LEARNING_DESK_LOCALE, sem ?lang=. */
+export const LOCAIS_PROCESSO = Object.freeze({
+  'en-US': Object.freeze({locale: 'en-US', prefixo: 'en', env: 'en_US.UTF-8', apple: '(en-US)', ui: 'en'}),
+  'pt-BR': Object.freeze({locale: 'pt-BR', prefixo: 'pt', env: 'pt_BR.UTF-8', apple: '(pt-BR)', ui: 'pt-BR'}),
+});
+export const LOCALE_PADRAO_TELAS = Object.freeze({
+  locale: 'pt-BR', prefixo: 'pt', env: 'pt_BR.UTF-8', apple: '(pt-BR)', ui: 'pt-BR', viaProcesso: false,
+});
+/** Opções de idioma da tela: `localeSistema` força o locale por processo;
+ *  telas sem o campo seguem o caminho pt-BR com `--lang=pt-BR` (capturas antigas). */
+export function opcoesDeIdiomaDaTela(definicao) {
+  const chave = definicao?.localeSistema;
+  if (chave === undefined) return LOCALE_PADRAO_TELAS;
+  if (!Object.hasOwn(LOCAIS_PROCESSO, chave)) {
+    throw new Error(`tela ${JSON.stringify(definicao?.id ?? null)}: recebido localeSistema=${JSON.stringify(chave)}; esperado "en-US" ou "pt-BR"`);
+  }
+  return {...LOCAIS_PROCESSO[chave], viaProcesso: true};
+}
 
 /** Caminho do Electron da fiel 1.5.3. */
 export function binarioFiel() {
@@ -63,7 +82,28 @@ export function portaLivre() {
 
 /** Gestos HID reais do porte/fiel (frações da janela, como nas provas B.7). */
 export async function gestos(pid, ...operacoes) {
-  await execFileP('swift', [path.join(RAIZ_SCRIPTS, 'gestos.swift'), String(pid), ...operacoes]);
+  const r = await execFileP('swift', [path.join(RAIZ_SCRIPTS, 'gestos.swift'), String(pid), ...operacoes]);
+  return String(r.stdout || '');
+}
+
+/** Ativa o app do pid (NSRunningApplication.activate) antes de gestos/fotos. */
+export async function ativarApp(pid) {
+  const r = await execFileP('swift', [path.join(RAIZ_SCRIPTS, 'ativar-app.swift'), String(pid)]);
+  return String(r.stdout || '').trim();
+}
+
+/** Fotografa uma região fixa da tela e confere as dimensões do PNG (px 2×). */
+export async function regiaoPng(args, destino, largura, altura, contexto = '') {
+  if (!Array.isArray(args) || args.length === 0) {
+    throw new Error(`regiaoPng: args=${JSON.stringify(args)}; esperado argumentos do screencapture (ex.: ['-R0,0,760,34'])`);
+  }
+  await execFileP('screencapture', ['-x', '-o', ...args, destino]);
+  const dim = dimensoesPng(readFileSync(destino));
+  if (!dim || dim.largura !== largura || dim.altura !== altura) {
+    throw new Error(`região PNG ${destino}: recebido ${dim ? `${dim.largura}x${dim.altura}` : 'ilegível'}; esperado ${largura}x${altura}`);
+  }
+  console.log(`captura região salva: ${destino} (${dim.largura}x${dim.altura}${contexto ? `; ${contexto}` : ''})`);
+  return dim;
 }
 
 /** Maior janela do pid ("<wid> <x>,<y>,<largura>,<altura>"). */
@@ -81,10 +121,17 @@ export async function retanguloJanela(pid) {
   return infoJanela(pid);
 }
 
-/** Fotografa a janela do pid (PNG 2× da janela inteira, sem sombra). */
-export async function janelaPng(pid, destino, contexto = '') {
+/** Fotografa a janela do pid (PNG 2× da janela inteira, sem sombra);
+ *  com `dimensoes` {largura, altura}, confere o tamanho do PNG. */
+export async function janelaPng(pid, destino, contexto = '', dimensoes = null) {
   const info = await infoJanela(pid);
   await execFileP('screencapture', ['-x', '-o', '-l', info.wid, destino]);
+  if (dimensoes) {
+    const dim = dimensoesPng(readFileSync(destino));
+    if (!dim || dim.largura !== dimensoes.largura || dim.altura !== dimensoes.altura) {
+      throw new Error(`janela PNG ${destino}: recebido ${dim ? `${dim.largura}x${dim.altura}` : 'ilegível'}; esperado ${dimensoes.largura}x${dimensoes.altura}`);
+    }
+  }
   console.log(`captura salva: ${destino}${contexto ? ` (${contexto})` : ''}`);
 }
 

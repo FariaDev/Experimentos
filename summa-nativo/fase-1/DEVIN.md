@@ -621,6 +621,18 @@ anote qualquer desvio com foto curta.
     integrado ao atualizador em produção. Evidências em
     `../tauri/RESULTADO-SOBRE-COMPONENTES.md`.
 
+22. **Estudo — dormir/acordar e ociosidade ≥120 s — teste manual nos 3 SOs
+    (macOS, Windows e Linux)** (Duet 19/12; não automatizar): com o
+    cronômetro de estudo rodando, suspenda a máquina e acorde — esperado
+    `meta.lifecycle.kind='suspend'` com `frozen:true` ao dormir, `resume`/
+    `frozen:false` e contagem retomada ao acordar; deixe mouse/teclado parados
+    >120 s — o batimento de 15 s deve marcar `visible:false` e não somar
+    segundos; minimizada/suspenso/encerrando não emite nem grava. No Linux
+    Wayland sem XWayland depende do D-Bus de sessão (Mutter/ScreenSaver) e sem
+    systemd-logind não há evento de suspensão (mesma via do Electron).
+    Evidências de código/testes em `../tauri/RESULTADO-ESTUDO-SONO-OCIOSO.md`;
+    o item segue `[~]`/sem `[x]` novo até esta prova.
+
 ## 9. Restrições (valem para qualquer agente/máquina)
 
 - Trabalhar **só** no repo `FariaDev/Experimentos` (branch

@@ -172,11 +172,11 @@ export function criarBuscaResolucao({
           scope: candidate.scope,
         };
       }
-      if (parsed.prefix === 'cv' && (candidate.kind === 'pi' || candidate.kind === 'claude')) {
+      if (parsed.prefix === 'cv' && candidate.kind === 'claude') {
         return {
           ok: true,
           kind: 'conversation',
-          engine: candidate.kind === 'pi' ? 'pi' : 'claude',
+          engine: 'claude',
           sessionPath: candidate.file,
           courseId: candidate.courseId,
           scope: candidate.scope,
