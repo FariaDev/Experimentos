@@ -126,7 +126,7 @@ export function criarPassividade(deps) {
       if (!payload || typeof payload !== 'object') {
         return recusar(`payload inválido: ${JSON.stringify(payload)?.slice(0, 80)}; esperado {courseId, session, redo}`);
       }
-      if (payload.courseId !== estado.cursoId || payload.session !== estado.sessao) {
+      if (!estado.cursoId || payload.courseId !== estado.cursoId || payload.session !== estado.sessao) {
         return recusar(`escopo divergente: curso=${payload.courseId} sessão=${payload.session}; esperado curso=${estado.cursoId} sessão=${estado.sessao}`);
       }
       const dispensacoes = registrarDispensacao(estado.dispensacoes, diaCivilLocal(agora()), payload.redo === true);

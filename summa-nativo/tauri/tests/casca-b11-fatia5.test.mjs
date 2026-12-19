@@ -85,6 +85,23 @@ test('fatias 5: fatos e dispensa da passividade com o escopo conferido', async (
   assert.equal(await semTitulo.fatosPassividade(false), null);
 });
 
+test('fatias 5: dispensa com cursoId vazio recusa sem gravar', async () => {
+  /** @type {any[]} */
+  const gravacoes = [];
+  const passividade = criarPassividade({
+    tutorLigado: () => true,
+    estado: () => ({
+      avisoDesligado: false, contextoDesligado: false, titulo: 'Lista 1',
+      xopp: '', cursoId: '', sessao: 'tutor/ses_local_1', dispensacoes: {},
+    }),
+    agora: () => Date.UTC(2026, 0, 10, 12),
+    gravarDispensacoes: async (d) => { gravacoes.push(d); },
+  });
+  const resultado = await passividade.dispensarPassividade({courseId: '', session: 'tutor/ses_local_1', redo: false});
+  assert.equal(resultado.ok, false, 'cursoId vazio recusa a dispensa');
+  assert.equal(gravacoes.length, 0, 'cursoId vazio não grava dispensa');
+});
+
 test('fatias 5: espelhos do núcleo sidechat e a projeção de exibição', () => {
   assert.equal(escopoConfere('a', 'a', 'c', 'c'), true);
   assert.equal(escopoConfere('a', 'b', 'c', 'c'), false);
