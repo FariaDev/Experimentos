@@ -1,7 +1,10 @@
 // @ts-check
 /* Compara dois despejos estruturais (fiel x porte) e grava o relatório
    textual da varredura; sai 1 com falhas. Bases isoladas diferentes
-   entre os lados são apagadas dos textos antes da comparação.
+   entre os lados são apagadas dos textos antes da comparação. Avisos
+   estritos do comparador (ex.: display flow-root × -webkit-box do
+   `.conv-preview` com texto e caixa iguais) entram em `avisos`, não em
+   `falhas`.
    Antes de comparar, exige o metadado do estado travado do par: os dois
    hashes têm de ser iguais ao hash declarado; senão recusa e FALHA sem
    gerar o relatório (RESULTADO). O relatório imprime o estado e o hash

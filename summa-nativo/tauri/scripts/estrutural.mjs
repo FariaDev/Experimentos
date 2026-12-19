@@ -5,9 +5,11 @@
    normaliza o que é base/relógio da captura e compara os dois despejos
    registro a registro: texto, atributos, presença e estilos exatos;
    caixa com tolerância de 1 px; métrica de fonte só como aviso quando
-   texto e caixa do pai são iguais. Sem lançamento de app aqui — quem
-   sobe cada lado é o script de captura da tela (fiel via CDP, porte
-   pela sonda), e este módulo só lê os despejos. */
+   texto e caixa do pai são iguais; display flow-root × -webkit-box do
+   `.conv-preview` em #conversations-pop/#conv-list só como aviso
+   estrito quando texto e caixa do nó são iguais. Sem lançamento de app
+   aqui — quem sobe cada lado é o script de captura da tela (fiel via
+   CDP, porte pela sonda), e este módulo só lê os despejos. */
 
 const INICIO = '/* INICIO-ESTRUTURAL */';
 const FIM = '/* FIM-ESTRUTURAL */';
@@ -237,6 +239,47 @@ export function filtrarLinhasIsentas(linhas, isencao = []) {
   }));
 }
 
+const IDS_POPUP_CONVERSAS = new Set(['conversations-pop', 'conv-list']);
+
+/**
+ * @param {Record<string, unknown> | undefined} registro
+ * @returns {string}
+ */
+function idDosAttrs(registro) {
+  const attrs = /** @type {Record<string, unknown> | undefined} */ (registro?.attrs);
+  return typeof attrs?.id === 'string' ? attrs.id : '';
+}
+
+/**
+ * Identifica o candidato a `.conv-preview` no despejo estrutural. O
+ * despejo (`despejarEstrutura`) não guarda `class` nem computa
+ * `-webkit-line-clamp`; o que há é `caminho`, `tag`, `texto` e `attrs`
+ * (id/role/aria-label/title/placeholder/alt). O `span.conv-preview` é
+ * filho do `button.conv-row` dentro de `#conv-list` em
+ * `#conversations-pop`, sem atributos próprios e com texto não vazio,
+ * então o critério estrito é: `tag === 'span'` e texto próprio não
+ * vazio nos dois lados, mais um ancestral (prefixo do caminho)
+ * registrado com o mesmo `attrs.id` `conversations-pop` ou `conv-list`
+ * nos dois despejos. Sem essa âncora, nenhum span da app é candidato.
+ * @param {string} caminho
+ * @param {Record<string, unknown>} registroFiel
+ * @param {Record<string, unknown>} registroPorte
+ * @param {Map<string, Record<string, unknown>>} mapaFiel
+ * @param {Map<string, Record<string, unknown>>} mapaPorte
+ * @returns {boolean}
+ */
+function ehConvPreview(caminho, registroFiel, registroPorte, mapaFiel, mapaPorte) {
+  if (registroFiel.tag !== 'span' || registroPorte.tag !== 'span') return false;
+  if (!String(registroFiel.texto || '').trim() || !String(registroPorte.texto || '').trim()) return false;
+  for (let corte = caminho.indexOf('>'); corte !== -1; corte = caminho.indexOf('>', corte + 1)) {
+    const ancestral = caminho.slice(0, corte);
+    const idFiel = idDosAttrs(mapaFiel.get(ancestral));
+    const idPorte = idDosAttrs(mapaPorte.get(ancestral));
+    if (idFiel === idPorte && IDS_POPUP_CONVERSAS.has(idFiel)) return true;
+  }
+  return false;
+}
+
 /**
  * Compara dois despejos já normalizados, por caminho DOM.
  * @param {Array<Record<string, unknown>>} fiel
@@ -270,7 +313,8 @@ export function compararEstruturas(fiel, porte, opcoes = {}) {
         falhas.push(`ATTR ${caminho} ${nome}: fiel=${JSON.stringify(attrsFiel[nome] ?? null)} porte=${JSON.stringify(attrsPorte[nome] ?? null)}`);
       }
     }
-    if (!caixaIgual(/** @type {number[]} */ (registroFiel.rect), /** @type {number[]} */ (registroPorte.rect), tolerancia)) {
+    const caixaDoNoIgual = caixaIgual(/** @type {number[]} */ (registroFiel.rect), /** @type {number[]} */ (registroPorte.rect), tolerancia);
+    if (!caixaDoNoIgual) {
       falhas.push(`CAIXA ${caminho}: fiel=${JSON.stringify(registroFiel.rect)} porte=${JSON.stringify(registroPorte.rect)}`);
     }
     const pai = caminho.slice(0, caminho.lastIndexOf('>'));
@@ -280,11 +324,23 @@ export function compararEstruturas(fiel, porte, opcoes = {}) {
       && caixaIgual(/** @type {number[]} */ (paiFiel.rect), /** @type {number[]} */ (paiPorte.rect), tolerancia);
     const estiloFiel = /** @type {Record<string, string>} */ (registroFiel.estilo);
     const estiloPorte = /** @type {Record<string, string>} */ (registroPorte.estilo);
-    for (const nome of new Set([...Object.keys(estiloFiel), ...Object.keys(estiloPorte)])) {
+    const nomesDeEstilo = [...new Set([...Object.keys(estiloFiel), ...Object.keys(estiloPorte)])];
+    const apenasDisplayDivergente = nomesDeEstilo.filter((nome) => estiloFiel[nome] !== estiloPorte[nome]).length === 1;
+    for (const nome of nomesDeEstilo) {
       if (estiloFiel[nome] === estiloPorte[nome]) continue;
       const metricaDeFonte = nome === 'font-size' || nome === 'font-family';
       if (metricaDeFonte && registroFiel.texto === registroPorte.texto && paiIgual) {
         avisos.push(`METRICA ${caminho} ${nome}: fiel=${estiloFiel[nome]} porte=${estiloPorte[nome]} (texto e caixa do pai iguais)`);
+      } else if (
+        nome === 'display'
+        && apenasDisplayDivergente
+        && estiloFiel[nome] === 'flow-root'
+        && estiloPorte[nome] === '-webkit-box'
+        && registroFiel.texto === registroPorte.texto
+        && caixaDoNoIgual
+        && ehConvPreview(caminho, registroFiel, registroPorte, mapaFiel, mapaPorte)
+      ) {
+        avisos.push(`ESTRITO ${caminho} ${nome}: fiel=${estiloFiel[nome]} porte=${estiloPorte[nome]} (conv-preview; texto e caixa iguais)`);
       } else {
         falhas.push(`ESTILO ${caminho} ${nome}: fiel=${estiloFiel[nome]} porte=${estiloPorte[nome]}`);
       }
