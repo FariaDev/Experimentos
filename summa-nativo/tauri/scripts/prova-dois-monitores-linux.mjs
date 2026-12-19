@@ -6,10 +6,18 @@
    compara, com tolerância 0 px, com a regra pura do `placeWindow` da 1.5.3
    (geometria-dois-monitores.mjs, desk/lib.cjs:64-77). Sem WM no Xvfb a
    medição é exata; a moldura do WM, se houver, entra no relatório.
+   No mesmo display, o caso ao vivo do menu Alt (B.11 N36; prova do
+   `autoHideMenuBar` da 1.5.3: `desk-menu.cjs:122`, `main.cjs:181`,
+   `sidechat-window-host.cjs:121,198`) dirige o teclado e o mouse só à
+   janela do pid lançado (xdotool) e mede a geometria do conteúdo no X11:
+   a barra nasce oculta, o Alt solto mostra, o Alt de novo esconde, o
+   Alt+outra tecla não mostra, e com a barra visível o clique no conteúdo
+   ou a perda de foco escondem. Cobre a janela principal e a lateral solta
+   (mesa-sidechat, aberta pela sonda `detach`).
    Uso: node scripts/prova-dois-monitores-linux.mjs --binario <binário> */
 
 import {execFileSync} from 'node:child_process';
-import {existsSync, mkdirSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -20,6 +28,11 @@ import {
   CENARIOS_DOIS_MONITORES, interpretarListaXrandr, placeWindow,
   validarLayoutDoisMonitores,
 } from './geometria-dois-monitores.mjs';
+import {
+  coordenadaCliqueConteudo, descreverMedida, escolherConteudo,
+  interpretarGeometriaXwininfo, interpretarIdsXwininfoTree, mesmaGeometria,
+  normalizarIdX11, validarBarraVisivel,
+} from './menu-alt-prova-linux.mjs';
 
 const MARCADOR_SINTETICO = 'Curso sintético dois monitores';
 const CURSO_ID = 'dois-monitores';
@@ -88,21 +101,7 @@ function telasParaPlaceWindow(monitores) {
  */
 function lerGeometriaDaJanela(id) {
   const texto = execFileSync('xwininfo', ['-id', id], {encoding: 'utf8'});
-  /** @param {RegExp} re @param {string} campo @returns {number} */
-  const numero = (re, campo) => {
-    const achado = re.exec(texto);
-    if (!achado) {
-      throw new Error(`prova-dois-monitores-linux: xwininfo -id ${id} recebido sem ${campo} (${JSON.stringify(texto.slice(0, 200))}); esperado saída completa do xwininfo.`);
-    }
-    return Number(achado[1]);
-  };
-  return {
-    x: numero(/Absolute upper-left X:\s+(-?\d+)/, 'Absolute upper-left X'),
-    y: numero(/Absolute upper-left Y:\s+(-?\d+)/, 'Absolute upper-left Y'),
-    width: numero(/^\s*Width:\s+(\d+)/m, 'Width'),
-    height: numero(/^\s*Height:\s+(\d+)/m, 'Height'),
-    mapState: /Map State:\s+(\S+)/.exec(texto)?.[1] ?? 'desconhecido',
-  };
+  return interpretarGeometriaXwininfo(texto, id);
 }
 
 /**
@@ -212,6 +211,300 @@ async function aguardarPosicaoEstavel(pid) {
   throw new Error(`prova-dois-monitores-linux: posição estável da janela do pid ${pid} não lida em 20 s; recebido última=${JSON.stringify(ultima)}; esperado janela visível e estável no Xvfb.`);
 }
 
+/**
+ * Ambiente isolado da prova (mesma base sintética dos cenários e do caso do
+ * menu Alt): sem resíduo de SUMMA_/LEARNING_DESK_ do processo pai.
+ * @param {ReturnType<typeof criarBaseIsolada>} iso
+ * @param {string} runtime
+ * @param {Record<string, string>} [extras]
+ * @returns {Record<string, string | undefined>}
+ */
+function montarAmbienteDaProva(iso, runtime, extras = {}) {
+  /** @type {Record<string, string | undefined>} */
+  const ambienteBase = Object.fromEntries(Object.entries(process.env)
+    .filter(([nome]) => !/^(LEARNING_DESK_|SUMMA_|WEBVIEW2_|DESK_TEST$|GDK_SCALE$|GDK_DPI_SCALE$)/i.test(nome)));
+  return ambienteIsolado(iso, {
+    LEARNING_DESK_RUNTIME: runtime,
+    LEARNING_DESK_OPENCODE: FAKE_OPENCODE,
+    LEARNING_DESK_LOCALE: 'pt-BR',
+    SUMMA_NO_REDIRECT: '1',
+    SUMMA_NATIVO_CASCA: '1',
+    SUMMA_NATIVO_CASCA_DIR: runtime,
+    SUMMA_NATIVO_TEMA: 'claro',
+    SUMMA_NATIVO_TUTOR_FAKE: '1',
+    SUMMA_NATIVO_FAKE_OPENCODE: FAKE_OPENCODE,
+    FAKE_OPENCODE_LOG: path.join(runtime, 'fake-serve.jsonl'),
+    XDG_RUNTIME_DIR: iso.tmpDir,
+    GDK_BACKEND: 'x11',
+    ...extras,
+  }, {ambienteBase});
+}
+
+/** Lê o desk.log da base isolada (vazio enquanto ainda não existe). @param {string} runtime @returns {string} */
+function lerDeskLog(runtime) {
+  try {
+    return readFileSync(path.join(runtime, 'desk.log'), 'utf8');
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Lança o app da prova com captura de stdout/stderr.
+ * @param {ReturnType<typeof criarBaseIsolada>} iso
+ * @param {string} binario
+ * @param {Record<string, string>} extras
+ * @returns {{filho: import('node:child_process').ChildProcess, estado: {log: string, erroSpawn: Error | null}}}
+ */
+function lancarAppComLog(iso, binario, extras) {
+  const filho = lancarAppIsolado(iso, binario, [], {
+    env: montarAmbienteDaProva(iso, iso.runtimeDir, extras),
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  /** @type {{log: string, erroSpawn: Error | null}} */
+  const estado = {log: '', erroSpawn: null};
+  filho.on('error', (erro) => { estado.erroSpawn = erro; });
+  if (filho.stdout) filho.stdout.on('data', (pedaco) => { estado.log += String(pedaco); });
+  if (filho.stderr) filho.stderr.on('data', (pedaco) => { estado.log += String(pedaco); });
+  return {filho, estado};
+}
+
+/**
+ * Espera um marcador textual (log do app ou desk.log da base), nomeando o
+ * recebido × esperado no erro e no prazo.
+ * @param {import('node:child_process').ChildProcess} filho
+ * @param {{log: string, erroSpawn: Error | null}} estado
+ * @param {() => string} lerLog
+ * @param {RegExp} padrao
+ * @param {string} rotulo
+ * @param {number} [limiteMs]
+ * @returns {Promise<string>}
+ */
+async function esperarMarcadorNoLog(filho, estado, lerLog, padrao, rotulo, limiteMs = 60000) {
+  const limite = Date.now() + limiteMs;
+  let texto = '';
+  while (Date.now() < limite) {
+    if (estado.erroSpawn) throw estado.erroSpawn;
+    texto = lerLog();
+    if (padrao.test(texto)) return texto;
+    if (filho.exitCode !== null) {
+      throw new Error(`prova-dois-monitores-linux: menu Alt: app saiu com código=${filho.exitCode} antes de ${rotulo}; recebido log ${JSON.stringify(texto.slice(-1200))}; esperado ${rotulo}.`);
+    }
+    await esperar(150);
+  }
+  throw new Error(`prova-dois-monitores-linux: menu Alt: ${rotulo} não saiu em ${limiteMs} ms; recebido log ${JSON.stringify(texto.slice(-1200))}; esperado ${rotulo}.`);
+}
+
+/** Janelas visíveis do pid lançado (ids do xdotool, sem repetir). @param {number} pid @returns {string[]} */
+function procurarJanelasVisiveis(pid) {
+  let saida = '';
+  try {
+    saida = execFileSync('xdotool', ['search', '--onlyvisible', '--pid', String(pid)], {
+      encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch {
+    return [];
+  }
+  return [...new Set(saida.split(/\s+/).filter(Boolean))];
+}
+
+/** Id da janela raiz do Xvfb (alvo da perda de foco na prova da principal). @returns {string} */
+function lerIdRaizX11() {
+  const texto = execFileSync('xwininfo', ['-root'], {encoding: 'utf8'});
+  const achado = /Window id:\s*(0x[0-9a-f]+)/i.exec(texto);
+  if (!achado) {
+    throw new Error(`prova-dois-monitores-linux: menu Alt: xwininfo -root recebido sem Window id (${JSON.stringify(texto.slice(0, 200))}); esperado o id da janela raiz do Xvfb.`);
+  }
+  return achado[1];
+}
+
+/** @param {string[]} args @returns {string} */
+function xdotool(args) {
+  return execFileSync('xdotool', args, {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']});
+}
+
+/**
+ * Põe o foco X na janela do pid lançado e confere pelo getwindowfocus; nada
+ * de tecla global a esmo: o alvo é sempre o id da janela provada.
+ * @param {string} idJanela
+ * @param {string} rotulo
+ * @returns {Promise<void>}
+ */
+async function focarJanelaDaProva(idJanela, rotulo) {
+  const alvo = normalizarIdX11(idJanela);
+  const limite = Date.now() + 5000;
+  let ultimo = '';
+  while (Date.now() < limite) {
+    try { xdotool(['windowfocus', idJanela]); } catch { /* tenta de novo */ }
+    try { ultimo = xdotool(['getwindowfocus']).trim(); } catch { ultimo = ''; }
+    if (normalizarIdX11(ultimo) === alvo) return;
+    await esperar(100);
+  }
+  throw new Error(`prova-dois-monitores-linux: menu Alt: xdotool getwindowfocus recebido ${JSON.stringify(ultimo)}; esperado a janela ${alvo} (${rotulo}) do pid lançado.`);
+}
+
+/**
+ * Tira o foco da janela provada pondo-o na raiz do Xvfb (perda de foco da
+ * principal quando não há outra janela do app).
+ * @returns {Promise<void>}
+ */
+async function focarRaizX11() {
+  const raizHex = lerIdRaizX11();
+  const raiz = BigInt(raizHex).toString(10);
+  const alvo = normalizarIdX11(raizHex);
+  const limite = Date.now() + 5000;
+  let ultimo = '';
+  while (Date.now() < limite) {
+    try { xdotool(['windowfocus', raiz]); } catch { /* tenta de novo */ }
+    try { ultimo = xdotool(['getwindowfocus']).trim(); } catch { ultimo = ''; }
+    if (normalizarIdX11(ultimo) === alvo) return;
+    await esperar(100);
+  }
+  throw new Error(`prova-dois-monitores-linux: menu Alt: perda de foco recebido getwindowfocus=${JSON.stringify(ultimo)}; esperado a janela raiz ${alvo} do Xvfb.`);
+}
+
+/** Alt isolado (down, pausa, up) na janela provada. @param {string} idJanela @param {string} rotulo @returns {Promise<void>} */
+async function enviarAltIsolado(idJanela, rotulo) {
+  await focarJanelaDaProva(idJanela, rotulo);
+  xdotool(['keydown', 'Alt_L', 'sleep', '0.08', 'keyup', 'Alt_L']);
+}
+
+/** Alt apertado, outra tecla no meio e solto (Alt+X). @param {string} idJanela @param {string} rotulo @returns {Promise<void>} */
+async function enviarAltComOutraTecla(idJanela, rotulo) {
+  await focarJanelaDaProva(idJanela, rotulo);
+  xdotool(['keydown', 'Alt_L', 'sleep', '0.08', 'keydown', 'x', 'sleep', '0.08', 'keyup', 'x', 'sleep', '0.08', 'keyup', 'Alt_L']);
+}
+
+/** Clique do mouse no ponto relativo à janela provada. @param {string} idJanela @param {{x: number, y: number}} ponto */
+function clicarNoConteudo(idJanela, ponto) {
+  xdotool(['mousemove', '--window', idJanela, String(ponto.x), String(ponto.y), 'sleep', '0.15', 'click', '1']);
+}
+
+/**
+ * Mede a janela e o filho de conteúdo (WebKit) pela árvore do xwininfo.
+ * @param {string} idJanela
+ * @returns {Promise<{janela: {id: string, x: number, y: number, width: number, height: number, mapState: string}, conteudo: import('./menu-alt-prova-linux.mjs').MedidaConteudo}>}
+ */
+async function medirConteudoDaJanela(idJanela) {
+  const hex = normalizarIdX11(idJanela);
+  const geometria = lerGeometriaDaJanela(hex);
+  if (geometria.mapState !== 'IsViewable') {
+    throw new Error(`prova-dois-monitores-linux: menu Alt: janela ${hex} recebido Map State=${JSON.stringify(geometria.mapState)}; esperado IsViewable.`);
+  }
+  const janela = {id: hex, ...geometria};
+  const arvore = execFileSync('xwininfo', ['-id', hex, '-tree'], {encoding: 'utf8'});
+  const ids = interpretarIdsXwininfoTree(arvore, hex);
+  /** @type {Array<{id: string, x: number, y: number, width: number, height: number, mapState: string}>} */
+  const candidatos = [];
+  for (const id of ids) {
+    try {
+      candidatos.push({id, ...lerGeometriaDaJanela(id)});
+    } catch {
+      /* janela auxiliar sem geometria completa: ignora */
+    }
+  }
+  return {janela, conteudo: escolherConteudo(janela, candidatos)};
+}
+
+/**
+ * Aguarda a geometria observável da barra visível (conteúdo encolhe e desce
+ * pela altura da barra contra a linha de base oculta).
+ * @param {import('./menu-alt-prova-linux.mjs').MedidaConteudo} oculta
+ * @param {string} idJanela
+ * @param {string} passo
+ * @returns {Promise<{medida: Awaited<ReturnType<typeof medirConteudoDaJanela>>, alturaBarra: number, deltaAltura: number, deltaTopo: number}>}
+ */
+async function aguardarBarraVisivel(oculta, idJanela, passo) {
+  const limite = Date.now() + 10000;
+  let ultima = oculta;
+  let erro = null;
+  while (Date.now() < limite) {
+    const medida = await medirConteudoDaJanela(idJanela);
+    ultima = medida.conteudo;
+    try {
+      const diferenca = validarBarraVisivel(oculta, medida.conteudo, passo);
+      return {medida, ...diferenca};
+    } catch (falha) {
+      erro = falha;
+    }
+    await esperar(100);
+  }
+  const detalhe = erro instanceof Error ? erro.message : 'barra não apareceu';
+  throw new Error(`${detalhe} (última medida ${descreverMedida(ultima)} após 10 s)`);
+}
+
+/**
+ * Aguarda o conteúdo voltar à geometria da linha de base oculta.
+ * @param {import('./menu-alt-prova-linux.mjs').MedidaConteudo} oculta
+ * @param {string} idJanela
+ * @param {string} passo
+ * @returns {Promise<import('./menu-alt-prova-linux.mjs').MedidaConteudo>}
+ */
+async function aguardarBarraOculta(oculta, idJanela, passo) {
+  const limite = Date.now() + 10000;
+  let ultima = oculta;
+  while (Date.now() < limite) {
+    const medida = await medirConteudoDaJanela(idJanela);
+    ultima = medida.conteudo;
+    if (mesmaGeometria(oculta, ultima)) return ultima;
+    await esperar(100);
+  }
+  throw new Error(`prova-dois-monitores-linux: menu Alt (${passo}) recebido ${descreverMedida(ultima)}; esperado a barra oculta com a geometria da linha de base ${descreverMedida(oculta)}.`);
+}
+
+/**
+ * Roda os seis passos do `autoHideMenuBar` na janela provada, medindo a
+ * geometria do conteúdo no X11 (não só o log do shim).
+ * @param {string} idJanela
+ * @param {{rotulo: string, perdaDeFoco: () => Promise<void>}} opcoes
+ * @returns {Promise<Record<string, unknown>>}
+ */
+async function provarMenuAltDaJanela(idJanela, {rotulo, perdaDeFoco}) {
+  const hex = normalizarIdX11(idJanela);
+  await focarJanelaDaProva(idJanela, rotulo);
+  const inicial = await medirConteudoDaJanela(idJanela);
+  const oculta = inicial.conteudo;
+  console.log(`[menu-alt-linux] janela=${rotulo} id=${hex} passo="barra oculta ao nascer" ${descreverMedida(oculta)} janela=${inicial.janela.width}x${inicial.janela.height}`);
+
+  await enviarAltIsolado(idJanela, rotulo);
+  const mostra = await aguardarBarraVisivel(oculta, idJanela, 'Alt solto mostra');
+  console.log(`[menu-alt-linux] janela=${rotulo} passo="Alt solto mostra" ${descreverMedida(mostra.medida.conteudo)} alturaBarra=${mostra.alturaBarra} deltaTopo=${mostra.deltaTopo} deltaAltura=${mostra.deltaAltura}`);
+
+  await enviarAltIsolado(idJanela, rotulo);
+  const esconde = await aguardarBarraOculta(oculta, idJanela, 'Alt de novo esconde');
+  console.log(`[menu-alt-linux] janela=${rotulo} passo="Alt de novo esconde" ${descreverMedida(esconde)}`);
+
+  await enviarAltComOutraTecla(idJanela, rotulo);
+  await esperar(700);
+  const depoisAltX = await medirConteudoDaJanela(idJanela);
+  if (!mesmaGeometria(oculta, depoisAltX.conteudo)) {
+    throw new Error(`prova-dois-monitores-linux: menu Alt (Alt+outra tecla não mostra) janela=${rotulo} recebido ${descreverMedida(depoisAltX.conteudo)}; esperado a barra seguir oculta com ${descreverMedida(oculta)}.`);
+  }
+  console.log(`[menu-alt-linux] janela=${rotulo} passo="Alt+outra tecla não mostra" ${descreverMedida(depoisAltX.conteudo)}`);
+
+  await enviarAltIsolado(idJanela, rotulo);
+  const visivelClique = await aguardarBarraVisivel(oculta, idJanela, 'clique no conteúdo (barra visível)');
+  const ponto = coordenadaCliqueConteudo(visivelClique.medida.janela, visivelClique.medida.conteudo);
+  xdotool(['windowraise', idJanela]);
+  await focarJanelaDaProva(idJanela, rotulo);
+  clicarNoConteudo(idJanela, ponto);
+  const aposClique = await aguardarBarraOculta(oculta, idJanela, 'clique no conteúdo esconde');
+  console.log(`[menu-alt-linux] janela=${rotulo} passo="clique no conteúdo esconde" ponto=${JSON.stringify(ponto)} ${descreverMedida(aposClique)}`);
+
+  await enviarAltIsolado(idJanela, rotulo);
+  const visivelFoco = await aguardarBarraVisivel(oculta, idJanela, 'perda de foco (barra visível)');
+  console.log(`[menu-alt-linux] janela=${rotulo} passo="perda de foco: barra visível" ${descreverMedida(visivelFoco.medida.conteudo)}`);
+  await perdaDeFoco();
+  const aposFoco = await aguardarBarraOculta(oculta, idJanela, 'perda de foco esconde');
+  console.log(`[menu-alt-linux] janela=${rotulo} passo="perda de foco esconde" ${descreverMedida(aposFoco)}`);
+
+  return {
+    rotulo, janela: hex, oculta, mostra: mostra.medida.conteudo, esconde,
+    depoisAltX: depoisAltX.conteudo, aposClique, aposFoco,
+    alturaBarra: mostra.alturaBarra,
+  };
+}
+
 /** @param {import('node:child_process').ChildProcess} filho @returns {Promise<void>} */
 async function encerrarFilho(filho) {
   if (filho.exitCode !== null) return;
@@ -235,23 +528,7 @@ async function medirCenario(binario, cenario, monitores) {
   const iso = criarBaseIsolada(`dois-monitores-${cenario.nome}`);
   const runtime = iso.runtimeDir;
   prepararBaseDaProva(runtime, cenario.bounds);
-  /** @type {Record<string, string | undefined>} */
-  const ambienteBase = Object.fromEntries(Object.entries(process.env)
-    .filter(([nome]) => !/^(LEARNING_DESK_|SUMMA_|WEBVIEW2_|DESK_TEST$|GDK_SCALE$|GDK_DPI_SCALE$)/i.test(nome)));
-  const ambiente = ambienteIsolado(iso, {
-    LEARNING_DESK_RUNTIME: runtime,
-    LEARNING_DESK_OPENCODE: FAKE_OPENCODE,
-    LEARNING_DESK_LOCALE: 'pt-BR',
-    SUMMA_NO_REDIRECT: '1',
-    SUMMA_NATIVO_CASCA: '1',
-    SUMMA_NATIVO_CASCA_DIR: runtime,
-    SUMMA_NATIVO_TEMA: 'claro',
-    SUMMA_NATIVO_TUTOR_FAKE: '1',
-    SUMMA_NATIVO_FAKE_OPENCODE: FAKE_OPENCODE,
-    FAKE_OPENCODE_LOG: path.join(runtime, 'fake-serve.jsonl'),
-    XDG_RUNTIME_DIR: iso.tmpDir,
-    GDK_BACKEND: 'x11',
-  }, {ambienteBase});
+  const ambiente = montarAmbienteDaProva(iso, runtime);
   const filho = lancarAppIsolado(iso, binario, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
   let log = '';
   /** @type {Error | null} */
@@ -287,6 +564,112 @@ async function medirCenario(binario, cenario, monitores) {
   }
 }
 
+/**
+ * Aguarda a segunda janela visível do pid lançado (a lateral solta
+ * `mesa-sidechat`, aberta pela sonda `detach`) fora da principal.
+ * @param {import('node:child_process').ChildProcess} filho
+ * @param {{log: string, erroSpawn: Error | null}} estado
+ * @param {() => string} lerLog
+ * @param {string} primeiraId
+ * @param {number} limiteMs
+ * @returns {Promise<{id: string, geometria: GeometriaJanela}>}
+ */
+async function aguardarSegundaJanela(filho, estado, lerLog, primeiraId, limiteMs) {
+  const limite = Date.now() + limiteMs;
+  const primeira = normalizarIdX11(primeiraId);
+  let vistas = [];
+  while (Date.now() < limite) {
+    if (estado.erroSpawn) throw estado.erroSpawn;
+    const ids = procurarJanelasVisiveis(/** @type {number} */ (filho.pid));
+    vistas = ids.map((id) => normalizarIdX11(id));
+    for (const id of ids) {
+      if (normalizarIdX11(id) === primeira) continue;
+      try {
+        const geometria = lerGeometriaDaJanela(id);
+        if (geometria.mapState === 'IsViewable' && geometria.width >= 200 && geometria.height >= 200) {
+          return {id, geometria};
+        }
+      } catch {
+        /* auxiliar sem geometria completa: ignora */
+      }
+    }
+    if (filho.exitCode !== null) {
+      throw new Error(`prova-dois-monitores-linux: menu Alt: app saiu com código=${filho.exitCode} antes de a janela lateral (mesa-sidechat) aparecer; recebido janelas=${JSON.stringify(vistas)} e log ${JSON.stringify(lerLog().slice(-1200))}; esperado uma segunda janela visível do pid ${filho.pid}.`);
+    }
+    await esperar(200);
+  }
+  throw new Error(`prova-dois-monitores-linux: menu Alt: segunda janela (mesa-sidechat) do pid ${filho.pid} não apareceu em ${limiteMs} ms; recebido janelas=${JSON.stringify(vistas)} e log ${JSON.stringify(lerLog().slice(-1200))}; esperado a lateral solta além da principal ${primeira}.`);
+}
+
+/**
+ * Caso ao vivo do menu Alt na janela principal (sem sonda): barra oculta ao
+ * nascer → Alt solto mostra → Alt de novo esconde → Alt+X não mostra →
+ * clique no conteúdo esconde → perda de foco (raiz do Xvfb) esconde.
+ * @param {string} binario
+ * @returns {Promise<Record<string, unknown>>}
+ */
+async function provarMenuAltJanelaPrincipal(binario) {
+  const iso = criarBaseIsolada('menu-alt-principal');
+  const runtime = iso.runtimeDir;
+  prepararBaseDaProva(runtime, CENARIOS_DOIS_MONITORES[0].bounds);
+  const {filho, estado} = lancarAppComLog(iso, binario, {});
+  const lerLog = () => `${lerDeskLog(runtime)}\n${estado.log}`;
+  try {
+    await aguardarColocada(filho, () => estado.log, () => estado.erroSpawn);
+    const {id} = await aguardarPosicaoEstavel(/** @type {number} */ (filho.pid));
+    await esperarMarcadorNoLog(filho, estado, lerLog, /desk\.sondaDispatch/, 'sondaDispatch do boot da principal');
+    return await provarMenuAltDaJanela(id, {
+      rotulo: `principal:${normalizarIdX11(id)}`,
+      perdaDeFoco: focarRaizX11,
+    });
+  } finally {
+    await encerrarFilho(filho);
+  }
+}
+
+/**
+ * Caso ao vivo do menu Alt na janela lateral solta (`mesa-sidechat`), aberta
+ * pela sonda `detach` do próprio shim; a perda de foco é o foco indo para a
+ * janela principal do mesmo pid.
+ * @param {string} binario
+ * @returns {Promise<Record<string, unknown>>}
+ */
+async function provarMenuAltJanelaSidechat(binario) {
+  const iso = criarBaseIsolada('menu-alt-sidechat');
+  const runtime = iso.runtimeDir;
+  prepararBaseDaProva(runtime, CENARIOS_DOIS_MONITORES[0].bounds);
+  const {filho, estado} = lancarAppComLog(iso, binario, {SUMMA_NATIVO_LADO_PROVA: 'detach'});
+  const lerLog = () => `${lerDeskLog(runtime)}\n${estado.log}`;
+  try {
+    await aguardarColocada(filho, () => estado.log, () => estado.erroSpawn);
+    const principal = await aguardarPosicaoEstavel(/** @type {number} */ (filho.pid));
+    const lateral = await aguardarSegundaJanela(filho, estado, lerLog, principal.id, 90000);
+    await esperarMarcadorNoLog(filho, estado, lerLog,
+      /janela lateral solta pintada/, 'janela lateral solta pintada pelo shim do sidechat', 60000);
+    await esperar(1000);
+    console.log(`[menu-alt-linux] janelas do pid=${filho.pid}: principal=${principal.id} lateral=${lateral.id} (${lateral.geometria.width}x${lateral.geometria.height}+${lateral.geometria.x}+${lateral.geometria.y})`);
+    return await provarMenuAltDaJanela(lateral.id, {
+      rotulo: `sidechat:${normalizarIdX11(lateral.id)}`,
+      perdaDeFoco: async () => { await focarJanelaDaProva(principal.id, 'principal'); },
+    });
+  } finally {
+    await encerrarFilho(filho);
+  }
+}
+
+/**
+ * Prova ao vivo do menu Alt no CI Linux (Xvfb): janela principal e janela
+ * lateral solta do sidechat.
+ * @param {string} binario
+ * @returns {Promise<{principal: Record<string, unknown>, sidechat: Record<string, unknown>}>}
+ */
+async function provarMenuAltLinux(binario) {
+  const principal = await provarMenuAltJanelaPrincipal(binario);
+  const sidechat = await provarMenuAltJanelaSidechat(binario);
+  console.log(`[menu-alt-linux] OK: principal=${principal.rotulo} sidechat=${sidechat.rotulo}; 6 passos medidos pela geometria do conteúdo em cada janela (barra oculta ao nascer, Alt solto mostra, Alt de novo esconde, Alt+outra tecla não mostra, clique no conteúdo esconde, perda de foco esconde).`);
+  return {principal, sidechat};
+}
+
 async function principal() {
   if (process.platform !== 'linux') {
     throw new Error(`prova-dois-monitores-linux: recebido plataforma=${JSON.stringify(process.platform)}; esperado linux com X11/Xvfb (esta prova roda no CI Linux).`);
@@ -302,6 +685,7 @@ async function principal() {
     registros.push(await medirCenario(binario, cenario, monitores));
   }
   console.log(`[dois-monitores-linux] OK: ${registros.length} cenário(s) com posição exata (tolerância 0 px).`);
+  await provarMenuAltLinux(binario);
 }
 
 principal().catch((erro) => {
