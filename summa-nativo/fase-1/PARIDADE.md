@@ -291,7 +291,23 @@ resto 58).
   Secret Service no Linux e Credential Manager no Windows (prova de campo
   do Windows pendente, abaixo); o fluxo de gravação pela tela de
   provedores segue via login do serve).
-- [~] `err.opencode.notEncrypted` no cofre do porte: a 1.5.3 tem o caso de blob cifrado inválido/contendo a chave em claro (`desk/opencode-key-store.cjs:107-110`, chave crua no log `\uE000err.opencode.notEncrypted`); no porte o cofre do SO grava direto e `opencode-key.salva` é vazio, então o caminho não existe de ponta a ponta (a chave está mapeada no shim, `provedores-shim.mjs:71-73`, e no `cofre.rs`). Dono: thread/verificação do porte; segue `[~]` até existir o caminho e a prova; o `desklog-chave-opencode` não o fecha como `[x]`.
+- [x] `err.opencode.notEncrypted` no cofre do porte: a 1.5.3 tem o caso de blob cifrado inválido/contendo a chave em claro (`desk/opencode-key-store.cjs:107-110`, chave crua no log `\uE000err.opencode.notEncrypted`); no porte o cofre do SO grava direto e `opencode-key.salva` é vazio, então o caminho não existe de ponta a ponta (a chave está mapeada no shim, `provedores-shim.mjs:71-73`, e no `cofre.rs`). Dono: thread/verificação do porte; fechado como diferença aceita (nota abaixo).
+    **Nota 2026-12-19 (fatia notencrypted-pin; decisão do Duet 19/12):**
+    **diferença aceita** — só a linha do `desk.log` `chave não guardada:
+    \uE000err.opencode.notEncrypted` num guarda defensivo que o cofre do SO não
+    alcança: o porte grava a chave direto no cofre do sistema, sem blob/cifra
+    em disco (`cofre.rs:318-361`; outcomes só `ok`/`badKey`/`vaultUnavailable`),
+    e a UI mostra o mesmo `freeModels.save.noVault` dos dois lados
+    (`desk/opencode-host.cjs:204` × `provedores-shim.mjs:261-265`). O mapa
+    `notEncrypted` do shim (`provedores-shim.mjs:70-74`), a linha crua
+    `chave não guardada: <código>` e o retorno `noVault` para qualquer
+    outcome ≠ `ok` (inclusive `notEncrypted`) ficam fixados por teste só de
+    teste em `tests/casca-logs-provedores.test.mjs`, nos dois idiomas
+    (`tauri/RESULTADO-NOTENCRYPTED-PIN.md`). **Fechado em 19/12 no Lote F
+    (`12ed202f`):** Duet 08:2x aceitou a diferença acima e o flip para `[x]`
+    após o merge; nenhum steer de line-height/candidatos bloqueia (não é
+    tela/captura; ausente de `orq5/candidatos-corte.md`)
+    (`RESULTADO-NOTENCRYPTED-DOSSIE.md`, `9f9fe013`).
 - [x] Streaming ao vivo, markdown, KaTeX inline/bloco, estado da
   conexão sem o erro `r.models` e coluna do tutor (sessão, chip,
   "pensando", Parar) iguais à 1.5.3 nos pares `par-b3-*` (B.3).
@@ -341,6 +357,12 @@ resto 58).
     ociosidade de 600 s passa do teto de 240 s da `estrutura`) e `error` sem
     par na fiel (`DESK_TEST=1` nasce com a janela oculta). Caixa segue `[~]`.
     Dono: porte/orquestradora.
+    **Nota 2026-12-19 (fatia phone-estados-sonda):** o par `phonepar` passou a
+    cobrir também `seen`, `received` e `error` (loopback/TEST-NET-1 nas
+    costuras existentes, segundo despejo e `win.show()` da janela fiel pelo
+    inspector; `tauri/RESULTADO-PHONE-ESTADOS-SONDA.md`); `expired` segue sem
+    par no porte (600 s). Captura/comparador finais ficam com a orquestradora;
+    caixa segue `[~]`.
 - [x] Biblioteca de conversas, retomar, exportar conversa (B.8;
   exportar já real na B.3). Fechado pela fatia R2 da revisão
   geral B.11 (`RESULTADO-B11-R2.md`): os três métodos reais sobre
@@ -2132,9 +2154,9 @@ Novo `[~]` no Chat do tutor: "histórico de conversas/sidechats/activities da 1.
   foi mesclada em `8502332` (CI `49499163816`) e já exibe os três acervos.
 - Novo `[~]` **pi / claude / opencode não estabelecido**: seguem somente leitura
   no porte por decisão do Duet (15/12 09:21 BRT).
-- Contagem mecânica por checkboxes (qualquer indentação): **44 `[x]`, 15 `[~]`,
-  0 `[ ]`** (2 `[~]` das conversas legadas viraram 1 `[x]` opencode + 1 `[x]`
-  leitor + 1 `[~]` pi/claude/não-estabelecido).
+- Contagem mecânica por checkboxes (qualquer indentação): **45 `[x]`, 14 `[~]`,
+  0 `[ ]`** (19/12: `notEncrypted` virou `[x]` no Lote F, `12ed202f`;
+  antes 44/15/0).
 
 ## Cromo nativo (fora da paridade da página)
 

@@ -7,8 +7,12 @@
    nas guardadas (sonda-phonepar.kept.json) com o QR no ar; este
    roteiro decodifica, fotografa a janela e despeja a página servida a
    127.0.0.1 no viewer Electron isolado (janela 1191×763, CDP, fontes
-   carregadas), como no lado fiel.
-   Saída: capturas-phone-par-estrutural/porte-{tema}-{popover,pagina}.{json,png}
+   carregadas), como no lado fiel. Fatia phone-estados-sonda: os estados
+   `seen`, `received` e `error` usam loopback/TEST-NET-1 na costura
+   existente `SUMMA_NATIVO_PHONE_HOST`; seen/received pedem o segundo
+   despejo pelo kept `sonda-phonepar-2-pedido` depois do GET/POST e
+   `error` sai pelo ramo sem QR da sonda.
+   Saída: capturas-phone-par-estrutural/porte-{tema}-{popover,pagina,seen,received,error}.{json,png}
    Bundle: SUMMA_D23_BUNDLE_APP ou o padrão do cache compartilhado.
    Uso: node scripts/provar-tauri-phonepar.mjs [claro|escuro|ambos] */
 import {execFile} from 'node:child_process';
@@ -18,6 +22,12 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {
+  CHAVE_PEDIDO_SEGUNDO_DESPEJO, CHAVE_SEGUNDO_DESPEJO, CHAVE_SONDA_PHONEPAR,
+  ESTADOS_SONDA_PHONE, HOST_PHONE_LOOPBACK, b64PedidoSegundoDespejo,
+  exigirUrlLoopback, hostDoSondaPhone, jpegSintetico, resolverTemasPhonepar,
+  urlDoPost, validarDespejoPhone,
+} from './par-telas/phone-apoio.mjs';
 import {escreverSementeMesaLimpa} from './semente-estado-travado.mjs';
 import {extrairFonteDespejo} from './estrutural.mjs';
 import {extrairUrlSonda} from './provar-tauri-b11d23phone.mjs';
@@ -29,10 +39,6 @@ const SAIDA = path.join(RAIZ, 'capturas-phone-par-estrutural');
 const GESTOS = path.join(RAIZ_SCRIPTS, 'gestos.swift');
 const ELECTRON = path.join(process.env.SUMMA153_REF_DESK || '/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153', 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
 const VIEWER = path.join(RAIZ_SCRIPTS, 'phonepar-pagina-viewer.cjs');
-const argTema = process.argv[2] || 'ambos';
-const TEMAS = argTema === 'ambos' ? ['claro', 'escuro']
-  : (argTema === 'claro' || argTema === 'escuro') ? [argTema] : [];
-if (!TEMAS.length) { console.error(`tema=${JSON.stringify(argTema)}; esperado claro|escuro|ambos`); process.exit(2); }
 const BUNDLE_APP = process.env.SUMMA_D23_BUNDLE_APP
   || path.join(process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app');
 const CURSO_ID = 'curso-b1';
@@ -47,6 +53,14 @@ function rotuloDe(ms) {
 }
 const ROTULO = rotuloDe(inicioSessao);
 const fonteDespejo = extrairFonteDespejo(readFileSync(path.join(RAIZ, 'casca-real/shim-boot.mjs'), 'utf8'));
+
+/** Host forçado no porte por fase: popover=LAN (waiting), pagina/seen/received
+ *  =loopback, error=TEST-NET-1 (bind falha localmente, sem tráfego). @param {string} fase @param {string} lan */
+export function hostDaFasePorte(fase, lan) {
+  if (fase === 'popover') return lan;
+  if (fase === 'pagina') return HOST_PHONE_LOOPBACK;
+  return hostDoSondaPhone(fase);
+}
 
 /** @returns {string} endereço IPv4 LAN da máquina (en0 preferido). */
 function enderecoLan() {
@@ -240,10 +254,20 @@ async function derrubarFilho(filho) {
   await dormir(800);
 }
 
+/** Decodifica o item 0 de um kept das guardadas; recusa ausente/ilegível. @param {string} arquivo @param {string} contexto */
+function lerKeptDespejo(arquivo, contexto) {
+  if (!existsSync(arquivo)) throw new Error(`despejo da sonda ausente: recebido sem ${arquivo}; esperado o arquivo das guardadas após ${contexto}`);
+  const itens = JSON.parse(readFileSync(arquivo, 'utf8'));
+  const despejo = JSON.parse(Buffer.from(String(itens?.[0]?.b64 || ''), 'base64').toString('utf8'));
+  if (!String(despejo.locale || '').startsWith('pt')) throw new Error(`locale do porte ≠ pt-BR em ${contexto} (recebido: ${JSON.stringify(despejo.locale)}; despejo recusado)`);
+  return despejo;
+}
+
 /**
- * Uma fase de um tema: popover (dump da sonda + foto) ou página (dump
- * Helium + foto Helium com o servidor ainda no ar).
- * @param {string} bin @param {string} tema @param {'popover'|'pagina'} fase
+ * Uma fase de um tema: popover (waiting, sonda despeja) ou página (viewer)
+ * ou um dos estados da sonda (seen/received: GET/POST em loopback + segundo
+ * despejo por pedido no kept; error: ramo sem QR da sonda).
+ * @param {string} bin @param {string} tema @param {'popover'|'pagina'|'seen'|'received'|'error'} fase
  * @param {{base: string, runtimeDir: string}} iso
  * @param {{runtime: string}} paths @param {string} lan
  * @returns {Promise<{url: string}>}
@@ -253,13 +277,17 @@ async function fotografarTema(bin, tema, fase, iso, paths, lan) {
     SUMMA_NATIVO_CASCA: '1',
     SUMMA_NATIVO_CASCA_DIR: paths.runtime,
     SUMMA_NATIVO_LADO_PROVA: 'phonepare',
-    SUMMA_NATIVO_PHONE_HOST: fase === 'pagina' ? '127.0.0.1' : lan,
+    SUMMA_NATIVO_PHONE_HOST: hostDaFasePorte(fase, lan),
     SUMMA_NATIVO_TEMA: tema,
     SUMMA_NATIVO_TUTOR_FAKE: '1',
     SUMMA_NATIVO_FAKE_OPENCODE: FAKE,
     LANG: 'pt_BR.UTF-8', LC_ALL: 'pt_BR.UTF-8',
     PATH: process.env.PATH || '/usr/bin:/bin:/usr/local/bin',
   });
+  const ggbKept = path.join(paths.runtime, 'ggb-kept');
+  for (const chave of [CHAVE_PEDIDO_SEGUNDO_DESPEJO, CHAVE_SEGUNDO_DESPEJO]) {
+    rmSync(path.join(ggbKept, `${chave}.kept.json`), {force: true});
+  }
   const caminhoDeskLog = path.join(paths.runtime, 'desk.log');
   const inicioDeskLog = existsSync(caminhoDeskLog) ? statSync(caminhoDeskLog).size : 0;
   const lerDeskLogNovo = () => {
@@ -273,8 +301,8 @@ async function fotografarTema(bin, tema, fase, iso, paths, lan) {
   let log = '';
   filho.stdout.on('data', (/** @type {Buffer} */ c) => { log += String(c); });
   filho.stderr.on('data', (/** @type {Buffer} */ c) => { log += String(c); });
-  const saidaPopPng = path.join(SAIDA, `porte-${tema}-popover.png`);
-  const saidaPagPng = path.join(SAIDA, `porte-${tema}-pagina.png`);
+  const saidaJson = path.join(SAIDA, `porte-${tema}-${fase}.json`);
+  const saidaPng = path.join(SAIDA, `porte-${tema}-${fase}.png`);
   try {
     const esperarNoLog = async (/** @type {string} */ trecho, /** @type {string} */ rotulo) => {
       const fim = Date.now() + 90000;
@@ -287,39 +315,88 @@ async function fotografarTema(bin, tema, fase, iso, paths, lan) {
       const tail = lerDeskLogNovo().slice(-1500) || '(sem linhas novas no desk.log)';
       throw new Error(`timeout esperando ${rotulo} (${JSON.stringify(trecho)}); desk.log=${tail}; stdout=${log.slice(-800)}`);
     };
-    const textoGuarda = await esperarNoLog('guarda sintetica visivel=', 'guarda de matéria da sonda');
-    try {
-      exigirMateriaSintetica(textoGuarda, 'guarda sintetica visivel=sim');
-    } catch (erroGuarda) {
-      const linhasSonda = textoGuarda.split('\n').filter((l) => l.includes('sondaPhonePop') || l.includes('sondaPhonePar')).join('\n').slice(-2000);
-      throw new Error(`${erroGuarda instanceof Error ? erroGuarda.message : String(erroGuarda)}; linhas da sonda:\n${linhasSonda}`);
-    }
+    const esperarGuarda = async () => {
+      const textoGuarda = await esperarNoLog('guarda sintetica visivel=', 'guarda de matéria da sonda');
+      try {
+        exigirMateriaSintetica(textoGuarda, 'guarda sintetica visivel=sim');
+      } catch (erroGuarda) {
+        const linhasSonda = textoGuarda.split('\n').filter((l) => l.includes('sondaPhonePop') || l.includes('sondaPhonePar')).join('\n').slice(-2000);
+        throw new Error(`${erroGuarda instanceof Error ? erroGuarda.message : String(erroGuarda)}; linhas da sonda:\n${linhasSonda}`);
+      }
+    };
+    await esperarGuarda();
     const textoPop = await esperarNoLog('popover qr=', 'popover com QR da sonda');
     const linhaPop = textoPop.split('\n').filter((l) => l.includes('popover qr=')).pop() || '';
     console.log(`[tauri-${tema}] ${linhaPop.trim()}`);
+    if (fase === 'error') {
+      /* Sem QR: o endereço forçado (TEST-NET-1) falha no bind local e a
+         sonda despeja o estado error pelo ramo sem QR (chave sonda-phonepar). */
+      await esperarNoLog('gravado b64=', 'despejo do erro da sonda phonepare');
+      const despejo = lerKeptDespejo(path.join(ggbKept, `${CHAVE_SONDA_PHONEPAR}.kept.json`), `${tema}/${fase}`);
+      validarDespejoPhone('error', despejo, {lado: 'porte'});
+      writeFileSync(saidaJson, `${JSON.stringify(despejo, null, 2)}\n`);
+      console.log(`[tauri-${tema}] estrutura ${fase}: ${despejo.linhas?.length} linhas`);
+      await dormir(1200);
+      const pid = filho.pid;
+      if (!pid) throw new Error('processo do porte sem pid para os gestos');
+      const janela = await janelaDoPid(pid);
+      await fotoArea(pid, janela, saidaPng);
+      return {url: ''};
+    }
     const url = extrairUrlSonda(linhaPop);
-    if (!/^http:\/\//.test(url)) throw new Error(`URL do QR inválida na sonda: recebido ${JSON.stringify(url)} (linha ${JSON.stringify(linhaPop)}); esperado url=http://<endereço>:<porta>/<token>`);
+    if (!/^http:\/\//.test(url)) {
+      const linhasPhone = textoPop.split('\n')
+        .filter((l) => /phoneStart|phoneStop|\[phone\]|sondaPhonePop/.test(l))
+        .join('\n').slice(-2000);
+      throw new Error(`URL do QR inválida na sonda: recebido ${JSON.stringify(url)} (linha ${JSON.stringify(linhaPop)}); esperado url=http://<endereço>:<porta>/<token>; linhas phone:\n${linhasPhone}`);
+    }
+    if (fase === 'seen' || fase === 'received') {
+      exigirUrlLoopback(url);
+      await esperarNoLog('gravado b64=', 'despejo inicial da sonda phonepare');
+      const respGet = await fetch(url, {signal: AbortSignal.timeout(15000)});
+      if (respGet.status !== 200) throw new Error(`GET loopback (${fase}): recebido HTTP ${respGet.status}; esperado 200 da página do celular`);
+      await respGet.text();
+      if (fase === 'received') {
+        const respPost = await fetch(urlDoPost(url), {method: 'POST', headers: {'Content-Type': 'image/jpeg'}, body: jpegSintetico(), signal: AbortSignal.timeout(15000)});
+        const corpo = await respPost.json().catch(() => ({}));
+        if (respPost.status !== 201 || corpo?.ok !== true || Number(corpo?.count) < 1) {
+          throw new Error(`POST sintético (received): recebido HTTP ${respPost.status} corpo=${JSON.stringify(corpo)}; esperado 201 {ok:true,count:1}`);
+        }
+      }
+      mkdirSync(ggbKept, {recursive: true});
+      const caminhoPedido = path.join(ggbKept, `${CHAVE_PEDIDO_SEGUNDO_DESPEJO}.kept.json`);
+      writeFileSync(caminhoPedido, JSON.stringify([{origin: 'student', b64: b64PedidoSegundoDespejo(fase), at: Date.now()}]));
+      await esperarNoLog('gravado2 b64=', `segundo despejo da sonda phonepare (${fase})`);
+      const despejo = lerKeptDespejo(path.join(ggbKept, `${CHAVE_SEGUNDO_DESPEJO}.kept.json`), `${tema}/${fase}`);
+      validarDespejoPhone(fase, despejo, {lado: 'porte'});
+      writeFileSync(saidaJson, `${JSON.stringify(despejo, null, 2)}\n`);
+      console.log(`[tauri-${tema}] estrutura ${fase}: ${despejo.linhas?.length} linhas`);
+      rmSync(caminhoPedido, {force: true});
+      rmSync(path.join(ggbKept, `${CHAVE_SEGUNDO_DESPEJO}.kept.json`), {force: true});
+      await dormir(1200);
+      const pid = filho.pid;
+      if (!pid) throw new Error('processo do porte sem pid para os gestos');
+      const janela = await janelaDoPid(pid);
+      await fotoArea(pid, janela, saidaPng);
+      return {url};
+    }
     /* Só a fase popover precisa do despejo da sonda; a fase página usa
        a URL e despeja no Helium — esperar o fim ali só gastaria tempo. */
     if (fase === 'popover') {
       await esperarNoLog('gravado b64=', 'despejo da sonda phonepare');
-      const kept = path.join(paths.runtime, 'ggb-kept/sonda-phonepar.kept.json');
-      if (!existsSync(kept)) throw new Error(`despejo da sonda ausente: recebido sem ${kept}; esperado o arquivo das guardadas após sondaPhonePar gravado`);
-      const itens = JSON.parse(readFileSync(kept, 'utf8'));
-      const despejo = JSON.parse(Buffer.from(String(itens?.[0]?.b64 || ''), 'base64').toString('utf8'));
-      if (!String(despejo.locale || '').startsWith('pt')) throw new Error(`locale do porte ≠ pt-BR em ${tema}/popover (recebido: ${JSON.stringify(despejo.locale)}; despejo recusado)`);
-      writeFileSync(path.join(SAIDA, `porte-${tema}-popover.json`), `${JSON.stringify(despejo, null, 2)}\n`);
+      const despejo = lerKeptDespejo(path.join(ggbKept, `${CHAVE_SONDA_PHONEPAR}.kept.json`), `${tema}/${fase}`);
+      writeFileSync(saidaJson, `${JSON.stringify(despejo, null, 2)}\n`);
       console.log(`[tauri-${tema}] estrutura popover: ${despejo.linhas?.length} linhas`);
       await dormir(1200);
       const pid = filho.pid;
       if (!pid) throw new Error('processo do porte sem pid para os gestos');
       const janela = await janelaDoPid(pid);
-      await fotoArea(pid, janela, saidaPopPng);
+      await fotoArea(pid, janela, saidaPng);
       console.log(`[tauri-${tema}] janela principal: ${JSON.stringify(janela)}`);
     } else {
       if (!url.startsWith('http://127.0.0.1:')) throw new Error(`URL da fase página fora do loopback: recebido ${JSON.stringify(url)}; esperado http://127.0.0.1:<porta>/<token>`);
-      const despejoPag = await despejarEFotografarPagina(iso, url, path.join(iso.base, `viewer-${tema}`), saidaPagPng);
-      writeFileSync(path.join(SAIDA, `porte-${tema}-pagina.json`), `${JSON.stringify(despejoPag, null, 2)}\n`);
+      const despejoPag = await despejarEFotografarPagina(iso, url, path.join(iso.base, `viewer-${tema}`), saidaPng);
+      writeFileSync(saidaJson, `${JSON.stringify(despejoPag, null, 2)}\n`);
       console.log(`[tauri-${tema}] estrutura pagina (viewer): ${despejoPag.linhas?.length} linhas`);
     }
     return {url};
@@ -332,6 +409,11 @@ async function principal() {
   const binOrigem = path.join(BUNDLE_APP, 'Contents/MacOS/summa-nativo-tauri');
   if (!existsSync(binOrigem)) throw new Error(`bundle do porte ausente: ${binOrigem} esperado; recebido: sem o binário — build via scripts/build-macos-assinado.sh direto antes da captura`);
   if (!existsSync(ELECTRON)) throw new Error(`Electron do viewer ausente: ${ELECTRON} esperado; recebido: sem o binário`);
+  let temas;
+  try { temas = resolverTemasPhonepar(process.argv[2] || 'ambos'); } catch (erro) {
+    console.error(erro instanceof Error ? erro.message : String(erro));
+    process.exit(2);
+  }
   const lan = enderecoLan();
   const iso = criarBaseIsolada('provar-tauri-phonepar');
   const paths = semear(iso);
@@ -342,10 +424,11 @@ async function principal() {
   console.log(`[isolamento] base=${iso.base} casca=${paths.runtime} lan=${lan} (temporários, apagados no fim)`);
   mkdirSync(SAIDA, {recursive: true});
   try {
-    for (const tema of TEMAS) {
+    for (const tema of temas) {
       await fotografarTema(bin, tema, 'popover', iso, paths, lan);
       const {url} = await fotografarTema(bin, tema, 'pagina', iso, paths, lan);
       console.log(`[tauri-${tema}] página aberta de ${url}`);
+      for (const estado of ESTADOS_SONDA_PHONE) await fotografarTema(bin, tema, estado, iso, paths, lan);
     }
   } finally {
     rmSync(iso.base, {recursive: true, force: true});
@@ -353,7 +436,10 @@ async function principal() {
   }
 }
 
-principal().catch((erro) => {
-  console.error(`ERRO provar-tauri-phonepar: ${erro instanceof Error ? erro.message : String(erro)}`);
-  process.exit(1);
-});
+const ehRoteiroPrincipal = !!process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (ehRoteiroPrincipal) {
+  principal().catch((erro) => {
+    console.error(`ERRO provar-tauri-phonepar: ${erro instanceof Error ? erro.message : String(erro)}`);
+    process.exit(1);
+  });
+}

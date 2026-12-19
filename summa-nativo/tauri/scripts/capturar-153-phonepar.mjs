@@ -7,8 +7,12 @@
    marcadores) no popover aberto e na página servida no viewer Electron
    isolado (janela 1191×763, CDP, fontes carregadas). A fiel sobe de
    f1-ref153-base (só leitura; user-data/HOME/TMPDIR isolados; cópia
-   local opcional via SUMMA153_REF_DESK). Saída:
-   capturas-phone-par-estrutural/fiel-{tema}-{popover,pagina}.{json,png}
+   local opcional via SUMMA153_REF_DESK). Fatia phone-estados-sonda: os
+   estados `seen`, `received` e `error` usam loopback/TEST-NET-1 nas
+   costuras da fiel (`DESK_TEST=1` + `LEARNING_DESK_PHONE_HOST`), mostram
+   a janela oculta pelo inspector do main (`win.show()`) e despejam de
+   novo depois da mudança de estado. Saída:
+   capturas-phone-par-estrutural/fiel-{tema}-{popover,pagina,seen,received,error}.{json,png}
    Uso: node scripts/capturar-153-phonepar.mjs [claro|escuro|ambos] */
 import {execFile} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
@@ -16,8 +20,15 @@ import {networkInterfaces} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
+import {ClienteCdp} from './captura-cdp.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados,
   conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {portaLivre} from './par-estrutural.mjs';
+import {
+  ESTADOS_SONDA_PHONE, HOST_PHONE_LOOPBACK, TEXTO_ESTADO_PHONE,
+  exigirUrlLoopback, hostDoSondaPhone, jpegSintetico, resolverTemasPhonepar,
+  urlDoPost, validarDespejoPhone,
+} from './par-telas/phone-apoio.mjs';
 import {extrairFonteDespejo} from './estrutural.mjs';
 
 const execFileP = promisify(execFile);
@@ -28,14 +39,36 @@ const ELECTRON = path.join(REF, 'node_modules/electron/dist/Electron.app/Content
 const SAIDA = path.join(RAIZ, 'capturas-phone-par-estrutural');
 const GESTOS = path.join(RAIZ_SCRIPTS, 'gestos.swift');
 const VIEWER = path.join(RAIZ_SCRIPTS, 'phonepar-pagina-viewer.cjs');
-const argTema = process.argv[2] || 'ambos';
-const TEMAS = argTema === 'ambos' ? ['claro', 'escuro']
-  : (argTema === 'claro' || argTema === 'escuro') ? [argTema] : [];
-if (!TEMAS.length) { console.error(`tema=${JSON.stringify(argTema)}; esperado claro|escuro|ambos`); process.exit(2); }
 const CURSO_ID = 'curso-b1';
 const NOME_CURSO = 'Estudo (B.1)';
 const inicioSessao = (() => { const d = new Date(); d.setHours(5, 57, 0, 0); return d.getTime(); })();
 const fonteDespejo = extrairFonteDespejo(readFileSync(path.join(RAIZ, 'casca-real/shim-boot.mjs'), 'utf8'));
+
+/** Ambiente extra do cenário por fase (o resto vem de ambienteIsolado). @param {string} fase */
+export function opcoesAmbientePhoneparFiel(fase) {
+  if (fase === 'popover') return {};
+  if (fase === 'pagina') return {DESK_TEST: '1', LEARNING_DESK_PHONE_HOST: HOST_PHONE_LOOPBACK};
+  return {DESK_TEST: '1', LEARNING_DESK_PHONE_HOST: hostDoSondaPhone(fase)};
+}
+
+/** Expressão do inspector do main para mostrar a janela oculta do DESK_TEST
+ *  (`show:!TEST_MODE`, main.cjs:181) via `BrowserWindow.getAllWindows()[0].show()`. */
+export function expressaoMostrarJanela() {
+  return `(() => {
+    const obter = () => {
+      try { if (typeof require === 'function') return require('electron'); } catch {}
+      try { return process.mainModule.require('electron'); } catch {}
+      return null;
+    };
+    const electron = obter();
+    if (!electron || !electron.BrowserWindow) return {ok: false, motivo: 'BrowserWindow indisponível no inspector do main'};
+    const janelas = electron.BrowserWindow.getAllWindows();
+    if (!janelas.length) return {ok: false, motivo: 'nenhuma janela da fiel no main'};
+    for (const janela of janelas) { try { janela.show(); } catch {} }
+    const visiveis = janelas.filter((janela) => janela.isVisible()).length;
+    return {ok: visiveis > 0, janelas: janelas.length, visiveis};
+  })()`;
+}
 
 /** @returns {string} endereço IPv4 LAN da máquina (en0 preferido). */
 function enderecoLan() {
@@ -47,7 +80,6 @@ function enderecoLan() {
   }
   throw new Error(`endereço LAN não achado em ${JSON.stringify(Object.keys(ifaces))}; esperado um IPv4 não-interno (en0)`);
 }
-const ENDERECO_LAN = enderecoLan();
 /** @param {number} ms @returns {Promise<void>} */
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -122,6 +154,46 @@ async function alvoCdp(porta, achar) {
     await dormir(400);
   }
   throw new Error(`CDP não apresentou o alvo em 180s (porta ${porta})`);
+}
+
+/**
+ * Mostra a janela oculta da fiel (DESK_TEST=1, `show:!TEST_MODE`) pelo
+ * inspector do processo main já aberto (`--inspect=`), como o padrão de
+ * `capturar-par-tela.mjs`. Se falhar, para com recebido/esperado (DECISÃO).
+ * @param {number} portaInspector @returns {Promise<object>}
+ */
+export async function mostrarJanelaFiel(portaInspector) {
+  const baseHttp = `http://127.0.0.1:${portaInspector}`;
+  let wsUrl = '';
+  const limite = Date.now() + 45000;
+  for (;;) {
+    const lista = await fetch(`${baseHttp}/json/list`).then((r) => r.json()).catch(() => []);
+    const alvo = lista.find((/** @type {{type?: string, webSocketDebuggerUrl?: string}} */ t) => t.type === 'node' && t.webSocketDebuggerUrl);
+    if (alvo) { wsUrl = alvo.webSocketDebuggerUrl; break; }
+    if (Date.now() > limite) {
+      throw new Error(`win.show() pelo inspector falhou: recebido sem alvo node em ${baseHttp}; esperado o main da fiel para BrowserWindow.getAllWindows()[0].show()`);
+    }
+    await dormir(300);
+  }
+  const cliente = new ClienteCdp(wsUrl);
+  await cliente.conectar();
+  try {
+    await cliente.enviar('Debugger.enable').catch(() => null);
+    const expressao = expressaoMostrarJanela();
+    let resultado = await cliente.avaliar(expressao).catch(() => null);
+    if (!resultado?.ok) {
+      await cliente.enviar('Debugger.resume').catch(() => null);
+      resultado = await cliente.avaliar(expressao).catch((erro) => ({ok: false, motivo: erro instanceof Error ? erro.message : String(erro)}));
+    }
+    if (!resultado?.ok) {
+      throw new Error(`win.show() pelo inspector falhou: recebido ${JSON.stringify(resultado)}; esperado janela visível via BrowserWindow.getAllWindows()[0].show()`);
+    }
+    console.log(`[fiel] janela mostrada pelo inspector: ${JSON.stringify(resultado)}`);
+    return resultado;
+  } finally {
+    await cliente.enviar('Debugger.resume').catch(() => null);
+    cliente.ws.close();
+  }
 }
 
 /**
@@ -213,26 +285,31 @@ function escreverDeskTema(paths, tema) {
 }
 
 /**
- * Uma fase de um tema: popover (boot real, dump CDP + foto da janela) ou
- * página (boot DESK_TEST em 127.0.0.1, dump Helium + foto Helium).
- * @param {string} tema @param {'popover'|'pagina'} fase
+ * Uma fase de um tema: popover (waiting, boot real) ou página (boot
+ * DESK_TEST em 127.0.0.1, dump viewer + foto) ou um dos estados da sonda
+ * (seen/received/error: DESK_TEST + loopback/TEST-NET-1, janela mostrada
+ * pelo inspector, segundo despejo depois da mudança de estado).
+ * @param {string} tema @param {'popover'|'pagina'|'seen'|'received'|'error'} fase
  * @param {{base: string, userDataDir: string, runtimeDir: string}} iso
  * @param {{runtime: string, sessao: string}} paths
  * @returns {Promise<{url: string}>}
  */
 async function fotografarTema(tema, fase, iso, paths) {
   escreverDeskTema(paths, tema);
+  const extra = ESTADOS_SONDA_PHONE.includes(fase);
   const porta = 20000 + Math.floor(Math.random() * 20000);
+  const portaInspector = extra ? await portaLivre() : 0;
   const titulo = `Summa — ${NOME_CURSO}`;
   const env = ambienteIsolado(iso, {
     SUMMA_NATIVO_TEMA: tema,
     LANG: 'pt_BR.UTF-8', LC_ALL: 'pt_BR.UTF-8',
     PATH: process.env.PATH || '/usr/bin:/bin:/usr/local/bin',
-    ...(fase === 'pagina' ? {DESK_TEST: '1', LEARNING_DESK_PHONE_HOST: '127.0.0.1'} : {}),
+    ...opcoesAmbientePhoneparFiel(fase),
   });
   delete env.LEARNING_DESK_RUNTIME;
-  const filho = lancarAppIsolado(iso, ELECTRON, [REF, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${porta}`, '--lang=pt-BR'],
-    {env, stdio: ['ignore', 'pipe', 'pipe']});
+  const args = [REF, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${porta}`, '--lang=pt-BR'];
+  if (extra) args.push(`--inspect=${portaInspector}`);
+  const filho = lancarAppIsolado(iso, ELECTRON, args, {env, stdio: ['ignore', 'pipe', 'pipe']});
   let logErr = '';
   filho.stderr.on('data', (/** @type {Buffer} */ c) => { logErr += String(c); });
   filho.stdout.on('data', (/** @type {Buffer} */ c) => { logErr += String(c); });
@@ -259,7 +336,25 @@ async function fotografarTema(tema, fase, iso, paths) {
     await esperar(`!!document.querySelector('#phone-photo') && !document.querySelector('#phone-photo').hidden`, 'botão #phone-photo visível');
     exigirMateriaSintetica(String(await cliente.ev(`document.body.innerText`) || ''), NOME_CURSO);
     console.log(`[153-${tema}] guarda sintética OK (DOM isolado)`);
+    if (extra) await mostrarJanelaFiel(portaInspector);
     await cliente.ev(`document.querySelector('#phone-photo').click()`);
+    const exprAssentou = `(() => { const pop = document.querySelector('#phone-pop'); const e = pop ? getComputedStyle(pop) : null; return !!pop && !pop.hidden && !!e && e.opacity === '1' && e.transform === 'none'; })()`;
+    if (fase === 'error') {
+      await esperar(`(async () => { const s = await window.desk.phoneStatus(); return !!s && s.state === 'error' && (document.querySelector('#phone-state')?.textContent || '').trim() === ${JSON.stringify(TEXTO_ESTADO_PHONE.error)}; })()`, 'estado error pintado');
+      await esperar(exprAssentou, 'popover assentado (error)');
+      await dormir(300);
+      /** @type {{locale?: string, linhas?: unknown[]}} */
+      const despejo = /** @type {{locale?: string, linhas?: unknown[]}} */ (await cliente.ev(`(${fonteDespejo})()`));
+      if (!String(despejo.locale || '').startsWith('pt')) throw new Error(`locale da fiel ≠ pt-BR em ${tema}/${fase} (recebido: ${JSON.stringify(despejo.locale)}; despejo recusado)`);
+      validarDespejoPhone('error', despejo, {lado: 'fiel'});
+      const destinoJson = path.join(SAIDA, `fiel-${tema}-error.json`);
+      writeFileSync(destinoJson, `${JSON.stringify(despejo, null, 2)}\n`);
+      console.log(`[153-${tema}] estrutura ${fase}: ${destinoJson} (${despejo.linhas?.length} linhas)`);
+      const pid = filho.pid;
+      if (!pid) throw new Error('processo Electron sem pid para os gestos');
+      await fotoJanela(pid, path.join(SAIDA, `fiel-${tema}-error.png`));
+      return {url: ''};
+    }
     await esperar(`!!document.querySelector('#phone-qr svg')`, 'QR pintado no popover');
     const estado = String(await cliente.ev(`document.querySelector('#phone-state')?.textContent||''`) || '').trim();
     const status = /** @type {{url?: string, state?: string}} */ (await cliente.ev(`window.desk.phoneStatus()`));
@@ -269,7 +364,7 @@ async function fotografarTema(tema, fase, iso, paths) {
     if (fase === 'popover') {
       /* Assentar a transição de entrada (@starting-style opacity 0 +
          transform) antes do despejo — mesmo repouso da sonda do porte. */
-      await esperar(`(() => { const pop = document.querySelector('#phone-pop'); const e = pop ? getComputedStyle(pop) : null; return e && e.opacity === '1' && e.transform === 'none'; })()`, 'popover assentado (opacity 1, sem transform)');
+      await esperar(exprAssentou, 'popover assentado (opacity 1, sem transform)');
       /** @type {{locale?: string, linhas?: unknown[]}} */
       const despejo = /** @type {{locale?: string, linhas?: unknown[]}} */ (await cliente.ev(`(${fonteDespejo})()`));
       if (!String(despejo.locale || '').startsWith('pt')) throw new Error(`locale da fiel ≠ pt-BR em ${tema}/${fase} (recebido: ${JSON.stringify(despejo.locale)}; despejo recusado)`);
@@ -279,12 +374,49 @@ async function fotografarTema(tema, fase, iso, paths) {
       const pid = filho.pid;
       if (!pid) throw new Error('processo Electron sem pid para os gestos');
       await fotoJanela(pid, saidaPopPng);
-    } else {
+      return {url};
+    }
+    if (fase === 'pagina') {
       if (!url.startsWith('http://127.0.0.1:')) throw new Error(`URL da fase página fora do loopback: recebido ${JSON.stringify(url)}; esperado http://127.0.0.1:<porta>/<token>`);
       const despejoPag = await despejarEFotografarPagina(iso, url, path.join(iso.base, `viewer-${tema}`), saidaPagPng);
       writeFileSync(path.join(SAIDA, `fiel-${tema}-pagina.json`), `${JSON.stringify(despejoPag, null, 2)}\n`);
       console.log(`[153-${tema}] estrutura pagina (viewer): ${despejoPag.linhas?.length} linhas`);
+      return {url};
     }
+    /* seen/received: loopback nas costuras da fiel; GET marca seen e limpa a
+       dica de isolamento de 30 s (phone-photo.mjs:90-96); POST sintético
+       (mesmo JPEG do teste Rust) recebe a foto; segundo despejo depois. */
+    exigirUrlLoopback(url);
+    await esperar(exprAssentou, `popover assentado (${fase})`);
+    if (fase === 'seen') {
+      const respGet = await fetch(url, {signal: AbortSignal.timeout(15000)});
+      if (respGet.status !== 200) throw new Error(`GET loopback (seen): recebido HTTP ${respGet.status}; esperado 200 da página do celular`);
+      await respGet.text();
+      await esperar(`(async () => { const s = await window.desk.phoneStatus(); return !!s && s.state === 'waiting' && s.seen === true && (document.querySelector('#phone-state')?.textContent || '').trim() === ${JSON.stringify(TEXTO_ESTADO_PHONE.seen)}; })()`, 'seen pintado');
+    } else {
+      const respGet = await fetch(url, {signal: AbortSignal.timeout(15000)});
+      if (respGet.status !== 200) throw new Error(`GET loopback (received): recebido HTTP ${respGet.status}; esperado 200 da página do celular`);
+      await respGet.text();
+      await esperar(`(async () => { const s = await window.desk.phoneStatus(); return !!s && s.state === 'waiting' && s.seen === true; })()`, 'seen marcado pelo GET');
+      const respPost = await fetch(urlDoPost(url), {method: 'POST', headers: {'Content-Type': 'image/jpeg'}, body: jpegSintetico(), signal: AbortSignal.timeout(15000)});
+      const corpo = await respPost.json().catch(() => ({}));
+      if (respPost.status !== 201 || corpo?.ok !== true || Number(corpo?.count) < 1) {
+        throw new Error(`POST sintético (received): recebido HTTP ${respPost.status} corpo=${JSON.stringify(corpo)}; esperado 201 {ok:true,count:1}`);
+      }
+      await esperar(`(async () => { const s = await window.desk.phoneStatus(); return !!s && s.state === 'received' && Number(s.count) >= 1 && (document.querySelector('#phone-state')?.textContent || '').trim() === ${JSON.stringify(TEXTO_ESTADO_PHONE.received)}; })()`, 'received pintado');
+    }
+    await esperar(exprAssentou, `popover assentado (${fase})`);
+    await dormir(300);
+    /** @type {{locale?: string, linhas?: unknown[]}} */
+    const despejo = /** @type {{locale?: string, linhas?: unknown[]}} */ (await cliente.ev(`(${fonteDespejo})()`));
+    if (!String(despejo.locale || '').startsWith('pt')) throw new Error(`locale da fiel ≠ pt-BR em ${tema}/${fase} (recebido: ${JSON.stringify(despejo.locale)}; despejo recusado)`);
+    validarDespejoPhone(fase, despejo, {lado: 'fiel'});
+    const destinoJson = path.join(SAIDA, `fiel-${tema}-${fase}.json`);
+    writeFileSync(destinoJson, `${JSON.stringify(despejo, null, 2)}\n`);
+    console.log(`[153-${tema}] estrutura ${fase}: ${destinoJson} (${despejo.linhas?.length} linhas)`);
+    const pid = filho.pid;
+    if (!pid) throw new Error('processo Electron sem pid para os gestos');
+    await fotoJanela(pid, path.join(SAIDA, `fiel-${tema}-${fase}.png`));
     return {url};
   } finally {
     cliente?.fechar();
@@ -296,18 +428,23 @@ async function fotografarTema(tema, fase, iso, paths) {
 async function principal() {
   if (!existsSync(path.join(REF, 'package.json'))) throw new Error(`cópia da fiel ausente: ${REF}/package.json esperado; recebido: sem o arquivo`);
   if (!existsSync(ELECTRON)) throw new Error(`Electron da fiel ausente: ${ELECTRON} esperado; recebido: sem o binário`);
-  if (!existsSync(ELECTRON)) throw new Error(`Electron do viewer ausente: ${ELECTRON} esperado; recebido: sem o binário`);
+  let temas;
+  try { temas = resolverTemasPhonepar(process.argv[2] || 'ambos'); } catch (erro) {
+    console.error(erro instanceof Error ? erro.message : String(erro));
+    process.exit(2);
+  }
   const iso = criarBaseIsolada('capturar-153-phonepar');
   const paths = semear(iso);
   escreverDeskTema(paths, 'claro');
   conferirSementeSintetica(iso.userDataDir, NOME_CURSO);
-  console.log(`[isolamento] base=${iso.base} lan=${ENDERECO_LAN} (temporários, apagados no fim)`);
+  console.log(`[isolamento] base=${iso.base} lan=${enderecoLan()} (temporários, apagados no fim)`);
   mkdirSync(SAIDA, {recursive: true});
   try {
-    for (const tema of TEMAS) {
+    for (const tema of temas) {
       await fotografarTema(tema, 'popover', iso, paths);
       const {url} = await fotografarTema(tema, 'pagina', iso, paths);
       console.log(`[153-${tema}] página aberta de ${url}`);
+      for (const estado of ESTADOS_SONDA_PHONE) await fotografarTema(tema, estado, iso, paths);
     }
   } finally {
     const {rm} = await import('node:fs/promises');
@@ -316,7 +453,10 @@ async function principal() {
   }
 }
 
-principal().catch((erro) => {
-  console.error(`ERRO capturar-153-phonepar: ${erro instanceof Error ? erro.message : String(erro)}`);
-  process.exit(1);
-});
+const ehPrincipal = !!process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (ehPrincipal) {
+  principal().catch((erro) => {
+    console.error(`ERRO capturar-153-phonepar: ${erro instanceof Error ? erro.message : String(erro)}`);
+    process.exit(1);
+  });
+}
