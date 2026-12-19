@@ -59,12 +59,17 @@ function abasPrimeiraAbertura() {
   ];
 }
 
-function escopoSetupValido() {
+function escopoSetupValido(tela = 'setup-virgem') {
   const base = `${CAMINHO_SETUP}>div:nth-of-type(2)>section:nth-of-type(1)`;
+  const colunaCena = tela === 'setup-virgem-1100' ? [] : [
+    linha(`${CAMINHO_SETUP}>div:nth-of-type(2)>div:nth-of-type(1)`, 'div', '', {}),
+    linha(`${CAMINHO_SETUP}>div:nth-of-type(2)>div:nth-of-type(1)>p:nth-of-type(1)`, 'p', 'Vamos preparar a Summa.', {}),
+  ];
   return [
     linha(CAMINHO_SETUP, 'section', '', {id: 'setup', 'aria-label': 'Primeira abertura'}),
     linha(`${CAMINHO_SETUP}>div:nth-of-type(1)`, 'div', '', {}),
     linha(`${CAMINHO_SETUP}>div:nth-of-type(2)`, 'div', '', {}),
+    ...colunaCena,
     linha(base, 'section', '', {id: 'setup-card'}),
     linha(`${base}>div:nth-of-type(1)`, 'div', '', {}),
     linha(`${base}>div:nth-of-type(1)>h1:nth-of-type(1)`, 'h1', 'Boas-vindas à Summa.', {}),
@@ -74,13 +79,12 @@ function escopoSetupValido() {
     linha(`${base}>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1)`, 'button', '', {role: 'radio'}),
     linha(`${base}>div:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)>button:nth-of-type(1)>strong:nth-of-type(1)`, 'strong', 'Português', {}),
     linha(`${base}>div:nth-of-type(2)`, 'div', '', {}),
-    linha(`${base}>div:nth-of-type(2)>p:nth-of-type(1)`, 'p', 'Vamos preparar a Summa.', {}),
     linha(`${base}>div:nth-of-type(2)>button:nth-of-type(1)`, 'button', 'Começar', {}),
   ];
 }
 
-function contextoValido(lado, extra = {}) {
-  const escopo = escopoSetupValido();
+function contextoValido(lado, extra = {}, tela = 'setup-virgem') {
+  const escopo = escopoSetupValido(tela);
   const todas = [...abasPrimeiraAbertura(), ...escopo];
   return {
     escopo,
@@ -92,10 +96,20 @@ function contextoValido(lado, extra = {}) {
 test('validador: aceita o Setup virgem pt-BR correto nos dois lados e nas duas telas', () => {
   for (const tela of TELAS_VIRGEM) {
     for (const lado of LADOS) {
-      const {escopo, contexto} = contextoValido(lado);
+      const {escopo, contexto} = contextoValido(lado, {}, tela);
       assert.doesNotThrow(() => TELAS[tela].validar(escopo, contexto), `${tela} ${lado}: aceita o Setup virgem`);
       assert.doesNotThrow(() => validarSetupVirgem(escopo, contexto, tela), `${tela} ${lado}: aceita direto`);
     }
+  }
+});
+
+test('validador setup-virgem-1100: reprova se .setup-scene ou .setup-speech aparecerem', () => {
+  for (const lado of LADOS) {
+    const base = contextoValido(lado, {}, 'setup-virgem-1100');
+    const comCena = [...base.escopo, linha(`${CAMINHO_SETUP}>div:nth-of-type(2)>div:nth-of-type(1)`, 'div', '', {})];
+    const comFala = [...base.escopo, linha(`${CAMINHO_SETUP}>div:nth-of-type(2)>section:nth-of-type(1)>p:nth-of-type(1)`, 'p', 'Vamos preparar a Summa.', {})];
+    assert.throws(() => validarSetupVirgem(comCena, {...base.contexto, todas: comCena}, 'setup-virgem-1100'), /cenaVisivel=true/);
+    assert.throws(() => validarSetupVirgem(comFala, {...base.contexto, todas: comFala}, 'setup-virgem-1100'), /falaVisivel=true/);
   }
 });
 
@@ -578,7 +592,18 @@ test('comparador runtime-virgem: aceita só com fiel.ok, porte.ok, valido=true e
     assert.equal(ok.ok, true);
     assert.equal(ok.tipo, 'runtime-virgem');
     assert.equal(ok.estado, 'runtime-virgem');
-    assert.equal(validarMetadadoPar(caminho).ok, false, 'validarMetadadoPar (não-comparador) segue recusando');
+    const okPar = validarMetadadoPar(caminho, opcoes);
+    assert.equal(okPar.ok, true, 'validarMetadadoPar aceita runtime-virgem com as mesmas exigências');
+    assert.equal(okPar.tipo, 'runtime-virgem');
+    const caminhoFixture = path.join(raiz, 'estado-fixture.json');
+    writeFileSync(caminhoFixture, `${JSON.stringify({
+      tipo: 'runtime-virgem',
+      origem: 'fixture-ci',
+      fiel: {ok: true, runtimePath: runtimeFiel, base: baseFiel},
+      porte: {ok: true, runtimeDevolvido: runtimePorte, base: basePorte},
+      valido: true,
+    })}\n`);
+    assert.equal(validarMetadadoPar(caminhoFixture, opcoes).ok, false, 'validarMetadadoPar segue recusando fixture-ci');
   } finally {
     rmSync(raiz, {recursive: true, force: true});
   }
@@ -623,8 +648,11 @@ test('comparador runtime-virgem: reprova ok=false, valido=false, caminho fora da
       const caminho = path.join(raiz, 'estado-bad.json');
       writeFileSync(caminho, `${JSON.stringify(meta)}\n`);
       const res = validarMetadadoParComparador(caminho, opcoes);
-      assert.equal(res.ok, false, `${nome}: deveria reprovar`);
+      assert.equal(res.ok, false, `${nome}: comparador deveria reprovar`);
       assert.match(res.mensagem, re, `${nome}: mensagem inesperada: ${res.mensagem}`);
+      const resPar = validarMetadadoPar(caminho, opcoes);
+      assert.equal(resPar.ok, false, `${nome}: validarMetadadoPar deveria reprovar`);
+      assert.match(resPar.mensagem, re, `${nome}: mensagem inesperada (par): ${resPar.mensagem}`);
     }
   } finally {
     rmSync(raiz, {recursive: true, force: true});

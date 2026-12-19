@@ -36,13 +36,14 @@ export const JANELA_SETUP_1100 = Object.freeze({largura: 2200, altura: 1400});
 export const ESCOPO_SETUP = escopoId('setup');
 
 const ROTULO_SETUP = 'Primeira abertura';
-const TEXTOS_PT_BR = Object.freeze([
+const TEXTOS_PT_BR_COMUNS = Object.freeze([
   Object.freeze(['Boas-vindas à Summa.', 'título do passo Boas-vindas (setup.welcome.title, desk/src/locales/pt-BR.json:2622)']),
-  Object.freeze(['Vamos preparar a Summa.', 'fala do passo Boas-vindas (setup.say.welcome, desk/src/locales/pt-BR.json:2585)']),
   Object.freeze(['Começar', 'botão principal do passo Boas-vindas (setup.start, desk/src/locales/pt-BR.json:2588)']),
   Object.freeze(['Idioma da Summa', 'rótulo do seletor de idioma (setup.language.title, desk/src/locales/pt-BR.json:2564)']),
   Object.freeze(['Português', 'opção pt-BR do seletor (desk/src/setup/setup-markup.mjs:33)']),
 ]);
+const TEXTO_FALA_BOAS_VINDAS = Object.freeze(['Vamos preparar a Summa.', 'fala do passo Boas-vindas (setup.say.welcome, desk/src/locales/pt-BR.json:2585)']);
+const CAMINHO_COLUNA_CENA = 'body>section:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)';
 const ABAS_FERRAMENTA = new Set(['review-tab', 'livros-tab']);
 const TEXTOS_SEM_MATERIA = new Set(['Livre', 'Free', 'GeoGebra']);
 
@@ -325,11 +326,27 @@ export function validarSetupVirgem(linhas, contexto = {}, tela = 'setup-virgem')
       `aria-label ${JSON.stringify(ROTULO_SETUP)} (Setup em pt-BR; idioma errado ou Setup ausente)`);
   }
   const textos = lista.map((l) => String(l?.texto ?? ''));
-  for (const [alvo, descricao] of TEXTOS_PT_BR) {
+  for (const [alvo, descricao] of TEXTOS_PT_BR_COMUNS) {
     if (!textos.some((texto) => texto.includes(alvo))) {
       throw erro(`escopo sem o texto ${JSON.stringify(alvo)} (amostra: ${JSON.stringify(textos.filter(Boolean).slice(0, 6))})`,
         `${descricao} — Setup presente e em pt-BR (idioma errado ou tela trocada)`);
     }
+  }
+  const falaVisivel = textos.some((texto) => texto.includes(TEXTO_FALA_BOAS_VINDAS[0]));
+  const cenaVisivel = lista.some((l) => {
+    const caminho = String(l?.caminho || '');
+    return caminho === CAMINHO_COLUNA_CENA || caminho.startsWith(`${CAMINHO_COLUNA_CENA}>`);
+  });
+  if (tela === 'setup-virgem-1100') {
+    /* first-run.css:267-270: em @media (max-width:1100px) fora de data-step="tour",
+       .setup-scene e .setup-speech ficam display:none nos dois lados (ausentes do despejo). */
+    if (cenaVisivel || falaVisivel) {
+      throw erro(`em 1100 px cenaVisivel=${cenaVisivel} falaVisivel=${falaVisivel}`,
+        '.setup-scene e .setup-speech ocultas (display:none, first-run.css:267-270) nos dois lados');
+    }
+  } else if (!falaVisivel) {
+    throw erro(`escopo sem o texto ${JSON.stringify(TEXTO_FALA_BOAS_VINDAS[0])} (amostra: ${JSON.stringify(textos.filter(Boolean).slice(0, 6))})`,
+      `${TEXTO_FALA_BOAS_VINDAS[1]} — Setup presente e em pt-BR (idioma errado ou tela trocada)`);
   }
   return true;
 }

@@ -183,7 +183,14 @@ function validarMetadado(caminhoEstado, aceitarFixtureCi, opcoes = {}) {
   } catch (erro) {
     return {ok: false, mensagem: `metadados do estado travado ilegíveis em ${caminhoEstado}: ${erro instanceof Error ? erro.message : String(erro)}`};
   }
-  if (aceitarFixtureCi && meta && typeof meta === 'object' && meta.tipo === TIPO_PAR_RUNTIME_VIRGEM) {
+  if (meta && typeof meta === 'object' && meta.tipo === TIPO_PAR_RUNTIME_VIRGEM) {
+    const origemVirgem = meta.origem;
+    if (origemVirgem !== undefined && origemVirgem !== ORIGEM_FIXTURE_CI) {
+      return {ok: false, mensagem: `tipo="${TIPO_PAR_RUNTIME_VIRGEM}" origem=${JSON.stringify(origemVirgem)}; esperado ausência de origem ou origem="fixture-ci"`};
+    }
+    if (origemVirgem === ORIGEM_FIXTURE_CI && !aceitarFixtureCi) {
+      return {ok: false, mensagem: `tipo="${TIPO_PAR_RUNTIME_VIRGEM}" origem="fixture-ci" recusado fora do comparador de capturas`};
+    }
     const fiel = meta.fiel && typeof meta.fiel === 'object' ? meta.fiel : null;
     const porte = meta.porte && typeof meta.porte === 'object' ? meta.porte : null;
     const erros = [];
@@ -271,8 +278,8 @@ function validarMetadado(caminhoEstado, aceitarFixtureCi, opcoes = {}) {
  * estrutural/[x]); recusa par marcado origem fixture-ci.
  * @param {string} caminhoEstado
  */
-export function validarMetadadoPar(caminhoEstado) {
-  return validarMetadado(caminhoEstado, false);
+export function validarMetadadoPar(caminhoEstado, opcoes = {}) {
+  return validarMetadado(caminhoEstado, false, opcoes);
 }
 
 /**
