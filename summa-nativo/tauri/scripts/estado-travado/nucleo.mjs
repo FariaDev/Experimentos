@@ -25,6 +25,10 @@ export const CURSO_ID_CONGELADO = 'curso-b1';
 export const TEXTO_PDF_NOTES_VAZIO = '{}\n';
 const SEGUNDOS_TIMER = 120;
 export const UUID_SESSAO_SINTETICA = '00000000-0000-4000-8000-000000000001';
+/** Ids e conteúdo sintéticos da conversa lateral semeada (descritor, nativo e `.xopp`). */
+export const ID_LATERAL_SINTETICO = 'sc-00000000-0000-4000-8000-000000000002';
+export const UUID_CONVERSA_LATERAL_SINTETICA = '00000000-0000-4000-8000-000000000002';
+export const TEXTO_XOPP_SINTETICO = 'xopp sintético do estado travado\n';
 export const MARCADOR_PADRAO = 'Estudo (B.1)';
 const BOUNDS_PADRAO = Object.freeze({x: 40, y: 50, width: 1100, height: 700});
 /** O dia local como os dois motores calculam (`localDay` fiel). */
@@ -451,12 +455,104 @@ function montarLadoPorte(raiz, ctx) {
   gravarJson(path.join(raiz, 'janela-limites.json'), ctx.bounds);
   return pastaCurso;
 }
+/* Opções semânticas da semente das telas de Sidechat/passividade sem B.7:
+   - `semRevisao`: não grava review.json/review-schedule.json (sem selo do
+     Caderno e sem revisão vencida);
+   - `estudo` {title, xopp?}: grava o mesmo `study` no topo do desk.json, em
+     courseStates[curso] e no estado.json do porte; `xopp` relativo cria o
+     arquivo sintético na pasta do curso (mesmo nome/bytes nos dois lados);
+   - `sidechat` {chatWidth, pdfSplit, passivityNotice, sidechatAlwaysOnTop,
+     sidechatDetached}: flags de layout/aviso iguais no desk.json fiel e no
+     estado.json do porte;
+   - `lateral` {pergunta, resposta}: descritor em sidechats/sc-<uuid>.json,
+     índice por sessão principal e conversa nativa entregue em
+     conversations/opencode-<uuid>.json;
+   - `rodada` {phase?, exam?}: registro da rodada no formato de cada layout
+     (exam-rounds/<sha256>.json na fiel, estudo/exam-rounds.json no porte).
+   O caminho absoluto da base fica fora da projeção (nome+sha256/hash canônico). */
+function caminhoSessaoSintetica(raiz) {
+  return path.join(raiz, 'conversations', `opencode-${UUID_SESSAO_SINTETICA}.json`);
+}
+function aplicarExtrasSemanticos(raiz, ctx, opcoes) {
+  if (opcoes.estudo && typeof opcoes.estudo === 'object') {
+    const pastaCurso = path.resolve(raiz, ctx.pastaCurso);
+    const title = String(opcoes.estudo.title ?? '');
+    const xoppNome = typeof opcoes.estudo.xopp === 'string' ? opcoes.estudo.xopp.trim() : '';
+    let xopp = '';
+    if (xoppNome) {
+      exigirOpcao(!path.isAbsolute(xoppNome), `montarEstadoTravado: estudo.xopp=${JSON.stringify(xoppNome)}; esperado nome relativo de arquivo sintético dentro da base`);
+      const destino = path.join(pastaCurso, xoppNome);
+      const rel = path.relative(raiz, destino);
+      exigirOpcao(rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel), `montarEstadoTravado: estudo.xopp=${JSON.stringify(xoppNome)}; esperado arquivo dentro de ${JSON.stringify(raiz)}`);
+      mkdirSync(path.dirname(destino), {recursive: true});
+      writeFileSync(destino, typeof opcoes.estudo.xoppConteudo === 'string' ? opcoes.estudo.xoppConteudo : TEXTO_XOPP_SINTETICO);
+      xopp = destino;
+    }
+    const study = {title, xopp};
+    ctx.estudo = study;
+    ctx.extrasDesk = {...ctx.extrasDesk, study};
+    ctx.extrasCurso = {...ctx.extrasCurso, study};
+    ctx.extrasEstado = {...ctx.extrasEstado, study};
+  }
+  if (opcoes.sidechat && typeof opcoes.sidechat === 'object') {
+    for (const campo of ['chatWidth', 'pdfSplit', 'passivityNotice', 'sidechatAlwaysOnTop', 'sidechatDetached']) {
+      if (opcoes.sidechat[campo] === undefined) continue;
+      ctx.extrasDesk = {...ctx.extrasDesk, [campo]: opcoes.sidechat[campo]};
+      ctx.extrasEstado = {...ctx.extrasEstado, [campo]: opcoes.sidechat[campo]};
+    }
+  }
+}
+function escreverLateralSintetico(raiz, ctx, opcoes) {
+  const lateral = opcoes.lateral;
+  const pergunta = typeof lateral.pergunta === 'string' ? lateral.pergunta : '';
+  const resposta = typeof lateral.resposta === 'string' ? lateral.resposta : '';
+  exigirOpcao(pergunta !== '' && resposta !== '', `montarEstadoTravado: lateral=${JSON.stringify(lateral)}; esperado {pergunta, resposta} com textos não vazios`);
+  const sessao = caminhoSessaoSintetica(raiz);
+  exigirOpcao(existsSync(sessao), `montarEstadoTravado: lateral recebido sem sessão sintética em ${JSON.stringify(sessao)}; esperado mesa-limpa com sessão em conversations/`);
+  const nativoCaminho = path.join(raiz, 'conversations', `opencode-${UUID_CONVERSA_LATERAL_SINTETICA}.json`);
+  gravarJson(nativoCaminho, {
+    schemaVersion: 1, engine: 'opencode', id: UUID_CONVERSA_LATERAL_SINTETICA, nativeSessionId: null,
+    nativeEstablished: false, courseId: ctx.cursoId, started: ctx.instanteMs, preview: pergunta.slice(0, 160),
+    messages: [
+      {role: 'user', content: [{type: 'text', text: pergunta}]},
+      {role: 'assistant', content: [{type: 'text', text: resposta}]},
+    ],
+  });
+  const estudo = ctx.estudo ?? {title: '', xopp: ''};
+  const contexto = {mainSession: sessao, refs: [], study: {title: estudo.title, xopp: estudo.xopp},
+    at: ctx.instanteMs, digest: 'contexto-sintetico-lateral', key: 'chave-sintetica-lateral'};
+  gravarJson(path.join(raiz, 'sidechats', `${ID_LATERAL_SINTETICO}.json`), {
+    schemaVersion: 1, id: ID_LATERAL_SINTETICO, engine: 'opencode', courseId: ctx.cursoId, mainSession: sessao,
+    createdAt: ctx.instanteMs, updatedAt: ctx.instanteMs, draft: '', messages: [], delivery: null,
+    context: contexto, contextDeliveredKey: contexto.key, session: null, claude: nativoCaminho,
+  });
+  gravarJson(path.join(raiz, 'sidechats', 'index.json'), {version: 1, mapping: {[sessao]: ID_LATERAL_SINTETICO}});
+}
+function escreverRodadaSintetica(raiz, ctx, opcoes, lado) {
+  const sessao = caminhoSessaoSintetica(raiz);
+  exigirOpcao(existsSync(sessao), `montarEstadoTravado: rodada recebido sem sessão sintética em ${JSON.stringify(sessao)}; esperado mesa-limpa com sessão em conversations/`);
+  const origem = typeof opcoes.rodada === 'object' && opcoes.rodada ? opcoes.rodada : {};
+  const fase = typeof origem.phase === 'string' && origem.phase ? origem.phase : 'Tentando';
+  const exame = origem.exam && typeof origem.exam === 'object' ? origem.exam : {};
+  const registro = {phase: fase, exam: {
+    id: String(exame.id ?? 'simulado-b11'),
+    date: String(exame.date ?? dataLocalDe(ctx.instanteMs + 3 * 24 * 60 * 60 * 1000)),
+    name: String(exame.name ?? 'Simulado B.11'),
+  }};
+  if (lado === 'fiel') {
+    const nomeArquivo = `${createHash('sha256').update(JSON.stringify([ctx.cursoId, path.basename(sessao)])).digest('hex')}.json`;
+    gravarJson(path.join(raiz, 'exam-rounds', nomeArquivo), registro);
+  } else {
+    gravarJson(path.join(raiz, 'estudo', 'exam-rounds.json'), {'': registro});
+  }
+}
 /** Monta o estado travado no lado pedido e devolve o hash lido do disco. @param {string} nome @param {Record<string, any>} opcoes */
 export function montarEstadoTravado(nome, opcoes = {}) {
   exigirOpcao(NOMES_ESTADO_TRAVADO.includes(nome), `montarEstadoTravado: nome=${JSON.stringify(nome)}; esperado um de ${NOMES_ESTADO_TRAVADO.join(', ')}`);
   exigirOpcao(opcoes.lado === 'fiel' || opcoes.lado === 'porte', `montarEstadoTravado: lado=${JSON.stringify(opcoes.lado)}; esperado 'fiel' ou 'porte'`);
   exigirOpcao(typeof opcoes.raiz === 'string' && opcoes.raiz !== '', `montarEstadoTravado: raiz=${JSON.stringify(opcoes.raiz)}; esperado caminho não vazio`);
   const preset = prepararPreset(nome, opcoes);
+  if (opcoes.semRevisao === true) preset.review = null;
   const tema = opcoes.tema === 'escuro' ? 'escuro' : 'claro';
   const cursoId = opcoes.cursoId ?? CURSO_ID;
   const nomeCurso = opcoes.nomeCurso ?? MARCADOR_PADRAO;
@@ -470,6 +566,7 @@ export function montarEstadoTravado(nome, opcoes = {}) {
   const raiz = path.resolve(opcoes.raiz);
   mkdirSync(raiz, {recursive: true});
   copiarFixtureLivros(raiz, opcoes.fixture);
+  aplicarExtrasSemanticos(raiz, ctx, opcoes);
   const pastaCurso = opcoes.lado === 'fiel' ? montarLadoFiel(raiz, ctx) : montarLadoPorte(raiz, ctx);
   copiarFixtureNotas(pastaCurso, opcoes.fixture, ctx.cursoId);
   if (opcoes.backupPrevia === true) {
@@ -478,6 +575,8 @@ export function montarEstadoTravado(nome, opcoes = {}) {
       : path.join(path.dirname(raiz), 'backup-destino');
     escreverSementeBackupPrevia(raiz, destino);
   }
+  if (opcoes.lateral && typeof opcoes.lateral === 'object') escreverLateralSintetico(raiz, ctx, opcoes);
+  if (opcoes.rodada && typeof opcoes.rodada === 'object') escreverRodadaSintetica(raiz, ctx, opcoes, opcoes.lado);
   const projecao = projetarEstado(opcoes.lado, raiz);
   return {nome, lado: opcoes.lado, raiz, hash: hashEstadoDados(separarCamposDeBoot(projecao).semBoot), arquivos: arquivosSob(raiz), estado: projecao};
 }
