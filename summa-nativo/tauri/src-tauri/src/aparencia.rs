@@ -286,11 +286,12 @@ fn tema_icones_do_sistema() -> String {
 fn aplicar_cor_de_fundo(janela: &tauri::WebviewWindow, theme: &str) -> Result<(), String> {
     let (r, g, b) = cor_de_fundo(theme);
     let cor = tauri::window::Color(r, g, b, 255);
-    /* No macOS a NSWindow pinta a faixa de título escura fixa da fiel
-       (`barra_titulo.rs`: `COR_BARRA_MACOS_ESCURA` com
-       `titlebarAppearsTransparent`); o fundo do tema vai só para a camada da
-       webview, como o conteúdo atrás do webContents no Electron. Nas demais
-       plataformas vale o `WebviewWindow::set_background_color` inteiro. */
+    /* No macOS a faixa nativa opaca segue a aparência efetiva do SO
+       (`barra_titulo.rs`: sem `FullSizeContentView`,
+       `titlebarAppearsTransparent=false` e `appearance=None`); o fundo do
+       tema vai só para a camada da webview, como o conteúdo atrás do
+       webContents no Electron. Nas demais plataformas vale o
+       `WebviewWindow::set_background_color` inteiro. */
     #[cfg(target_os = "macos")]
     let resultado = {
         let webview: &tauri::Webview<tauri::Wry> = janela.as_ref();
@@ -411,8 +412,8 @@ pub fn configurar_fundo_inicial(contexto: &mut tauri::Context<tauri::Wry>) {
 
 /// O boot fiel (`desk/main.cjs:175-181,196-203`): cor do estado salvo, icone
 /// inicial de `startupWindowIcon` na janela e `appIcon.apply` com o tema e o
-/// acento saneados. No macOS a cor vai so a camada da webview; a `NSWindow`
-/// continua com a faixa escura 45,45,45 de `barra_titulo.rs`.
+/// acento saneados. No macOS a cor vai só à camada da webview; a faixa
+/// nativa da `NSWindow` segue a aparência efetiva do SO (`barra_titulo.rs`).
 pub fn aplicar_no_boot(app: &tauri::AppHandle) {
     let dir = crate::dir_casca_sem_criar();
     let estado = crate::config::ler_texto_com_retry(std::path::Path::new(&format!("{dir}/estado.json"))).ok();
