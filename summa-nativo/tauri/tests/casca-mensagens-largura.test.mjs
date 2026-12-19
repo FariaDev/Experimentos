@@ -48,9 +48,16 @@ function criarLista({
   filhos = [],
 } = {}) {
   const lidas = {scrollHeight: 0, clientHeight: 0, offsetWidth: 0, clientWidth: 0};
+  const escritas = {paddingRight: 0};
+  let paddingRightAtual = '';
+  const estilo = {};
+  Object.defineProperty(estilo, 'paddingRight', {
+    get() { return paddingRightAtual; },
+    set(v) { escritas.paddingRight += 1; paddingRightAtual = v; },
+  });
   const el = {
     id,
-    style: {paddingRight: ''},
+    style: estilo,
     _sheetPadding: sheetPadding,
     _overflowY: overflowY,
     _offsetWidth: offsetWidth,
@@ -61,6 +68,7 @@ function criarLista({
     _borderRight: borderRight,
     children: filhos,
     lidas,
+    escritas,
     closest(sel) { return sel === '#chat' ? chat : null; },
   };
   Object.defineProperty(el, 'offsetWidth', {
@@ -92,6 +100,8 @@ function criarAmbiente({listas = {}, classesCorpo = []} = {}) {
   const contadores = {rafs: 0, estiloLidas: 0};
   /** @type {Array<{id: number, cb: Function}>} */
   let filaQuadros = [];
+  /** @type {Map<string, Set<Function>>} */
+  const ouvintesJanela = new Map();
   const classes = new Set(classesCorpo);
 
   class MutationObserverFalso {
@@ -151,6 +161,13 @@ function criarAmbiente({listas = {}, classesCorpo = []} = {}) {
     cancelAnimationFrame(/** @type {number} */ id) {
       filaQuadros = filaQuadros.filter((q) => q.id !== id);
     },
+    addEventListener(/** @type {string} */ tipo, /** @type {Function} */ cb) {
+      if (!ouvintesJanela.has(tipo)) ouvintesJanela.set(tipo, new Set());
+      ouvintesJanela.get(tipo)?.add(cb);
+    },
+    removeEventListener(/** @type {string} */ tipo, /** @type {Function} */ cb) {
+      ouvintesJanela.get(tipo)?.delete(cb);
+    },
   };
   const doc = {
     body,
@@ -168,11 +185,16 @@ function criarAmbiente({listas = {}, classesCorpo = []} = {}) {
     resizes,
     eventos,
     adicionarLista(/** @type {string} */ sel, /** @type {any} */ el) { mapa.set(sel, el); },
+    ouvintes(/** @type {string} */ tipo) { return [...(ouvintesJanela.get(tipo) || [])]; },
+    disparar(/** @type {string} */ tipo) {
+      for (const cb of [...(ouvintesJanela.get(tipo) || [])]) cb({type: tipo});
+    },
     zerarContadores() {
       contadores.estiloLidas = 0;
       contadores.rafs = 0;
       for (const lista of mapa.values()) {
         if (lista?.lidas) for (const chave of Object.keys(lista.lidas)) lista.lidas[chave] = 0;
+        if (lista?.escritas) for (const chave of Object.keys(lista.escritas)) lista.escritas[chave] = 0;
       }
     },
     rodarQuadros() {
@@ -431,6 +453,139 @@ test('passou a transbordar: resposta cresceu (ResizeObserver do filho direto) ap
   assert.equal(lista.lidas.scrollHeight, 0, 'mutação de filhos diretos não lê layout');
   env.rodarQuadros();
   assert.equal(lista.lidas.scrollHeight, 1);
+});
+
+test('repetição sem acúmulo com cache: chamadas repetidas não escrevem paddingRight depois da primeira', () => {
+  const env = criarAmbiente({
+    listas: {'#messages': criarLista({offsetWidth: 390, clientWidth: 377, scrollHeight: 700, clientHeight: 500})},
+  });
+  const lista = /** @type {any} */ (env.doc.querySelector('#messages'));
+  assert.equal(largura.ajustarLarguraMensagens(lista, 'darwin', env.doc), '10px');
+  assert.ok(lista.escritas.paddingRight > 0, 'primeira chamada grava o inline');
+  env.zerarContadores();
+  for (let i = 0; i < 5; i++) {
+    assert.equal(largura.ajustarLarguraMensagens(lista, 'darwin', env.doc), '10px', `repetição ${i + 1}`);
+  }
+  assert.equal(lista.escritas.paddingRight, 0, '0 escritas em paddingRight nas repetições com cache válido');
+  assert.equal(lista.style.paddingRight, '10px', 'sem acúmulo de desconto');
+});
+
+test('streaming: N leituras seguidas depois da primeira fazem 0 escritas em paddingRight', () => {
+  const mensagem = {classList: {contains: () => false}};
+  const env = criarAmbiente({
+    listas: {'#messages': criarLista({offsetWidth: 390, clientWidth: 377, scrollHeight: 700, clientHeight: 500, filhos: [mensagem]})},
+  });
+  const lista = /** @type {any} */ (env.doc.querySelector('#messages'));
+  assert.equal(largura.aplicarAjusteLarguraMensagens(env.doc, 'darwin', () => {}), true);
+  assert.equal(lista.style.paddingRight, '10px', 'primeira leitura aplica o ajuste');
+  assert.ok(lista.escritas.paddingRight > 0, 'primeira escrita registrada');
+  const resize = env.resizes.find((r) => r.alvos.has(lista));
+  const obsLista = env.observerLista(lista, 'childList');
+  assert.ok(resize && obsLista, 'ResizeObserver e observer de filhos diretos ligados');
+  env.zerarContadores();
+  for (let i = 0; i < 30; i++) {
+    lista._scrollHeight = 900 + i;
+    resize.cb([]);
+    if (i % 3 === 0) obsLista.cb([{type: 'childList'}]);
+    env.rodarQuadros();
+  }
+  assert.equal(lista.escritas.paddingRight, 0, '0 escritas em paddingRight nas N leituras seguintes');
+  assert.equal(lista.style.paddingRight, '10px', 'largura preservada durante o streaming');
+  assert.equal(lista.lidas.scrollHeight, 30, 'uma leitura de layout por quadro');
+});
+
+test('invalidação por classe (body e lista): só relê a folha nova depois do evento', () => {
+  const env = criarAmbiente({
+    listas: {'#messages': criarLista({sheetPadding: '12px', offsetWidth: 390, clientWidth: 377, scrollHeight: 700, clientHeight: 500})},
+  });
+  const lista = /** @type {any} */ (env.doc.querySelector('#messages'));
+  assert.equal(largura.aplicarAjusteLarguraMensagens(env.doc, 'darwin', () => {}), true);
+  assert.equal(lista.style.paddingRight, '10px');
+  const resize = env.resizes.find((r) => r.alvos.has(lista));
+  const obsLista = env.observerLista(lista, 'childList');
+  const obsCorpo = env.observerLista(env.body, 'attrs');
+  assert.ok(resize && obsLista && obsCorpo);
+  env.zerarContadores();
+  lista._sheetPadding = '16px';
+  resize.cb([]);
+  env.rodarQuadros();
+  assert.equal(lista.style.paddingRight, '10px', 'sem evento de invalidação usa o valor guardado');
+  assert.equal(lista.escritas.paddingRight, 0, 'sem invalidação, 0 escritas');
+  env.classes.add('dense');
+  obsCorpo.cb([{type: 'attributes', attributeName: 'class'}]);
+  env.rodarQuadros();
+  assert.equal(lista.style.paddingRight, '14px', 'classe do body relê a folha nova (16-2)');
+  env.zerarContadores();
+  lista._sheetPadding = '9px';
+  resize.cb([]);
+  env.rodarQuadros();
+  assert.equal(lista.style.paddingRight, '14px', 'classe da lista ainda não invalidou');
+  assert.equal(lista.escritas.paddingRight, 0);
+  obsLista.cb([{type: 'attributes', attributeName: 'class'}]);
+  env.rodarQuadros();
+  assert.equal(lista.style.paddingRight, '7px', 'classe da lista relê a folha nova (9-2)');
+  for (const obs of env.mutacoes) {
+    if (obs.opcoes?.attributeFilter) {
+      assert.deepEqual(obs.opcoes.attributeFilter, ['class'], 'só classe é observada em atributos (nenhum atributo muda --space-5/--pad na 1.5.3)');
+    }
+  }
+});
+
+test('invalidação por resize da janela: só relê a folha nova depois do resize', () => {
+  const env = criarAmbiente({
+    listas: {'#messages': criarLista({sheetPadding: '12px', offsetWidth: 390, clientWidth: 377, scrollHeight: 700, clientHeight: 500})},
+  });
+  const lista = /** @type {any} */ (env.doc.querySelector('#messages'));
+  assert.equal(largura.aplicarAjusteLarguraMensagens(env.doc, 'darwin', () => {}), true);
+  assert.equal(lista.style.paddingRight, '10px');
+  assert.equal(env.ouvintes('resize').length, 1, 'um listener de resize da janela');
+  const resize = env.resizes.find((r) => r.alvos.has(lista));
+  assert.ok(resize);
+  env.zerarContadores();
+  lista._sheetPadding = '18px';
+  resize.cb([]);
+  env.rodarQuadros();
+  assert.equal(lista.style.paddingRight, '10px', 'ResizeObserver de streaming não invalida o padding da folha');
+  assert.equal(lista.escritas.paddingRight, 0);
+  env.disparar('resize');
+  env.rodarQuadros();
+  assert.equal(lista.style.paddingRight, '16px', 'resize da janela invalida e relê a folha nova (18-2)');
+  assert.ok(lista.escritas.paddingRight > 0);
+});
+
+test('chat-full e a volta: entra limpando o inline, não relê dentro e relê a folha nova ao sair', () => {
+  const env = criarAmbiente({
+    listas: {'#messages': criarLista({sheetPadding: '12px', offsetWidth: 390, clientWidth: 377, scrollHeight: 700, clientHeight: 500})},
+  });
+  const lista = /** @type {any} */ (env.doc.querySelector('#messages'));
+  assert.equal(largura.aplicarAjusteLarguraMensagens(env.doc, 'darwin', () => {}), true);
+  assert.equal(lista.style.paddingRight, '10px');
+  const resize = env.resizes.find((r) => r.alvos.has(lista));
+  const obsCorpo = env.observerLista(env.body, 'attrs');
+  assert.ok(resize && obsCorpo);
+  env.zerarContadores();
+  lista._sheetPadding = '16px';
+  resize.cb([]);
+  env.rodarQuadros();
+  assert.equal(lista.style.paddingRight, '10px', 'cache válido antes do chat-full');
+  assert.equal(lista.escritas.paddingRight, 0, 'sem invalidação não escreve');
+  env.zerarContadores();
+  env.classes.add('chat-full');
+  obsCorpo.cb([{type: 'attributes', attributeName: 'class'}]);
+  env.rodarQuadros();
+  assert.equal(lista.style.paddingRight, '', 'entrar em chat-full limpa o inline');
+  assert.ok(lista.escritas.paddingRight >= 1, 'limpeza ao entrar');
+  env.zerarContadores();
+  lista._sheetPadding = '20px';
+  resize.cb([]);
+  env.rodarQuadros();
+  assert.equal(lista.style.paddingRight, '', 'chat-full não aplica desconto');
+  assert.equal(lista.escritas.paddingRight, 0, 'dentro do chat-full não escreve');
+  assert.equal(env.contadores.estiloLidas, 0, 'dentro do chat-full não lê estilo');
+  env.classes.delete('chat-full');
+  obsCorpo.cb([{type: 'attributes', attributeName: 'class'}]);
+  env.rodarQuadros();
+  assert.equal(lista.style.paddingRight, '18px', 'volta do chat-full relê a folha nova (20-2)');
 });
 
 test('fiação: shim-boot só liga, gerador embute o módulo e casca.html regenerado carrega', () => {

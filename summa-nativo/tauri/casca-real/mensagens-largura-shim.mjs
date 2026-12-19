@@ -13,12 +13,25 @@
    (`plataformaUsaCorrecoesWebKit` de pre-mono-shim.mjs); em win32 (WebView2,
    Chromium igual à fiel) nada é ligado e nenhuma leitura é feita.
 
-   O módulo não fixa o padding da folha: lê o padding-direito pelo estilo
-   computado com o inline do próprio shim removido (para não acumular desconto
-   em chamadas repetidas) e só age quando o rolador real transborda e a barra
-   medida excede a referência da fiel. Em `body.chat-scroll` e
-   `@media(max-height:700px)` quem rola é `#chat` e `#messages` fica
-   `overflow:visible` (desk/src/conversations-dividers.css:94-95,123-124;
+   O módulo não fixa o padding da folha: guarda por lista o padding-direito
+   lido do estilo computado sem o inline do shim (WeakMap). Com o inline do
+   shim aplicado e o valor guardado válido, calcula pelo valor guardado sem
+   limpar nem reler a folha — só escreve se o resultado mudar, então chamadas
+   repetidas não acumulam desconto nem gastam escritas. O valor guardado é
+   invalidado (aí sim limpa o inline uma vez e relê) quando a folha pode
+   mudar: classe do body ou da lista e resize da janela. Na 1.5.3 `--space-5`
+   e `--pad` só são definidos em desk/style.css:138,175; nenhum `:root[...]`
+   (desk/style.css:190-218) nem `body[...]` (desk/style.css:184) os redefine e
+   não há `setProperty` dessas variáveis em desk/src, então nenhum atributo de
+   raiz/body é observado. Classe do body muda padding/rolagem de #messages em
+   desk/src/settings/density.css:6 (`body.dense`),
+   desk/src/conversations-dividers.css:123-124 (`body.chat-scroll`) e
+   desk/src/readers.css:439,443 (`body.chat-full`); media queries como
+   `@media(max-height:700px)` (desk/src/conversations-dividers.css:87;
+   desk/src/support-sidechat.css:94,120,145) mudam o recorte no resize da janela.
+   Em `body.chat-scroll` e `@media(max-height:700px)` quem rola é `#chat` e
+   `#messages` fica `overflow:visible`
+   (desk/src/conversations-dividers.css:94-95,123-124;
    desk/src/state.mjs:156-175), então o rolador medido é o real; em
    `body.chat-full` a calha é `scrollbar-gutter:stable both-edges`
    (desk/src/readers.css:439) e nada é aplicado. Custo: sem observar `subtree`
@@ -35,6 +48,33 @@ import {plataformaUsaCorrecoesWebKit} from './pre-mono-shim.mjs';
  *  reserva 13px; o excesso acima desta referência é devolvido ao
  *  padding-direito da lista. */
 export const RESERVA_BARRA_FIEL_153 = 11;
+
+/** Padding-direito da folha (sem o inline do shim) já lido por lista e o
+ *  último inline aplicado pelo shim. Enquanto o inline atual for o aplicado e
+ *  o valor não tiver sido invalidado, o ajuste usa o valor guardado sem limpar
+ *  o inline nem reler a folha; a invalidação (classe do body/lista, resize da
+ *  janela, chat-full) descarta a entrada e a próxima leitura relê uma vez.
+ *  @type {WeakMap<object, {valorPx: number, inlineAplicado: string}>} */
+const CACHE_PADDING_FOLHA = new WeakMap();
+
+/**
+ * Diz se o body tem uma classe, sem quebrar em documento sem classList.
+ * @param {any} corpo
+ * @param {string} classe
+ * @returns {boolean}
+ */
+function temClasseNoCorpo(corpo, classe) {
+  return Boolean(corpo && corpo.classList && typeof corpo.classList.contains === 'function'
+    && corpo.classList.contains(classe));
+}
+
+/**
+ * Descarta o padding da folha guardado para a lista (a próxima leitura relê).
+ * @param {any} lista
+ */
+function invalidarPaddingFolha(lista) {
+  if (lista) CACHE_PADDING_FOLHA.delete(lista);
+}
 
 /**
  * Calcula o padding-direito final a partir das medidas já lidas do rolador e
@@ -78,19 +118,20 @@ export function ajustarLarguraMensagens(
   const janela = doc?.defaultView || (typeof window !== 'undefined' ? window : null);
   if (!doc || !janela || typeof janela.getComputedStyle !== 'function') return '';
   const corpo = doc.body || null;
-  const ehChatFull = Boolean(corpo && corpo.classList && typeof corpo.classList.contains === 'function'
-    && corpo.classList.contains('chat-full'));
-  if (ehChatFull) {
+  if (temClasseNoCorpo(corpo, 'chat-full')) {
+    invalidarPaddingFolha(lista);
     if (lista.style.paddingRight !== '') lista.style.paddingRight = '';
     return '';
   }
-  if (lista.style.paddingRight !== '') lista.style.paddingRight = '';
+  const inlineAntes = lista.style.paddingRight || '';
+  const guardado = CACHE_PADDING_FOLHA.get(lista);
+  const usaGuardado = Boolean(guardado && inlineAntes === guardado.inlineAplicado);
+  if (!usaGuardado && inlineAntes !== '') lista.style.paddingRight = '';
   const estiloLista = janela.getComputedStyle(lista);
   const overflowY = String(estiloLista?.overflowY || '');
   const ehMessages = lista.id === 'messages'
     || (typeof lista.matches === 'function' && lista.matches('#messages'));
-  const corpoChatScroll = Boolean(corpo && corpo.classList && typeof corpo.classList.contains === 'function'
-    && corpo.classList.contains('chat-scroll'));
+  const corpoChatScroll = temClasseNoCorpo(corpo, 'chat-scroll');
   const modoChatScroll = overflowY === 'visible' || (corpoChatScroll && ehMessages);
   const chat = modoChatScroll
     ? (typeof lista.closest === 'function' ? lista.closest('#chat') : null)
@@ -100,11 +141,16 @@ export function ajustarLarguraMensagens(
   const estiloRolador = rolador === lista ? estiloLista : janela.getComputedStyle(rolador);
   const bordas = (Number.parseFloat(estiloRolador?.borderLeftWidth) || 0)
     + (Number.parseFloat(estiloRolador?.borderRightWidth) || 0);
-  const paddingFolhaPx = Number.parseFloat(estiloLista?.paddingRight);
+  const paddingFolhaPx = usaGuardado ? guardado.valorPx : Number.parseFloat(estiloLista?.paddingRight);
   const transborda = rolador.scrollHeight > rolador.clientHeight;
   const larguraBarraPx = rolador.offsetWidth - rolador.clientWidth - bordas;
   const desejado = calcularPaddingLarguraMensagens({transborda, larguraBarraPx, paddingFolhaPx});
-  if (lista.style.paddingRight !== desejado) lista.style.paddingRight = desejado;
+  if ((lista.style.paddingRight || '') !== desejado) lista.style.paddingRight = desejado;
+  if (Number.isFinite(paddingFolhaPx)) {
+    CACHE_PADDING_FOLHA.set(lista, {valorPx: paddingFolhaPx, inlineAplicado: desejado});
+  } else {
+    invalidarPaddingFolha(lista);
+  }
   return desejado;
 }
 
@@ -140,6 +186,19 @@ export function aplicarAjusteLarguraMensagens(documento, plataforma, registrarRe
   let agendado = false;
   /** @type {any} */
   let quadro = null;
+
+  const invalidarTodas = () => {
+    for (const lista of listasLigadas) invalidarPaddingFolha(lista);
+    if (typeof documento.querySelector === 'function') {
+      for (const seletor of ['#messages', '#sidechat-messages']) {
+        const lista = documento.querySelector(seletor);
+        if (lista) invalidarPaddingFolha(lista);
+      }
+    }
+  };
+  const mudouClasseDoAlvo = (/** @type {any} */ registros) => Array.isArray(registros)
+    && registros.some((/** @type {any} */ registro) => registro && registro.type === 'attributes'
+      && registro.attributeName === 'class');
 
   const observarTamanho = (/** @type {any} */ alvo) => {
     if (!alvo || tamanhosObservados.has(alvo) || typeof ObservadorTamanho !== 'function') return;
@@ -188,7 +247,8 @@ export function aplicarAjusteLarguraMensagens(documento, plataforma, registrarRe
     if (!lista || listasLigadas.has(lista)) return;
     listasLigadas.add(lista);
     if (typeof ObservadorMutacoes === 'function') {
-      const obs = new ObservadorMutacoes(() => {
+      const obs = new ObservadorMutacoes((/** @type {any} */ registros) => {
+        if (mudouClasseDoAlvo(registros)) invalidarPaddingFolha(lista);
         sincronizarFilhos(lista);
         agendar();
       });
@@ -240,6 +300,10 @@ export function aplicarAjusteLarguraMensagens(documento, plataforma, registrarRe
       : [...listasLigadas];
     for (const lista of listas) ajustarLarguraMensagens(lista, plataforma, documento);
   };
+  const aoRedimensionar = () => {
+    invalidarTodas();
+    agendar();
+  };
   const desconectar = () => {
     for (const obs of observadores) {
       if (obs && typeof obs.disconnect === 'function') obs.disconnect();
@@ -250,6 +314,7 @@ export function aplicarAjusteLarguraMensagens(documento, plataforma, registrarRe
     if (quadro !== null && typeof janela.cancelAnimationFrame === 'function') janela.cancelAnimationFrame(quadro);
     quadro = null;
     agendado = false;
+    if (typeof janela.removeEventListener === 'function') janela.removeEventListener('resize', aoRedimensionar);
     listasLigadas.clear();
     containersCadeia.clear();
     filhosObservados.clear();
@@ -258,7 +323,8 @@ export function aplicarAjusteLarguraMensagens(documento, plataforma, registrarRe
   };
 
   if (typeof ObservadorMutacoes === 'function') {
-    const obsCorpo = new ObservadorMutacoes(() => {
+    const obsCorpo = new ObservadorMutacoes((/** @type {any} */ registros) => {
+      if (mudouClasseDoAlvo(registros)) invalidarTodas();
       sincronizarCadeia();
       procurarListas();
       agendar();
@@ -268,6 +334,7 @@ export function aplicarAjusteLarguraMensagens(documento, plataforma, registrarRe
     });
     observadores.push(obsCorpo);
   }
+  if (typeof janela.addEventListener === 'function') janela.addEventListener('resize', aoRedimensionar);
   documento.__shimLarguraMensagensCiclo = {executar, desconectar};
   executar();
   registrarReal(
