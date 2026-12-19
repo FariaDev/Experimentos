@@ -10,14 +10,20 @@ import reviewschedule from '../../casca-real/src/generated/reviewschedule.core.j
 import studystats from '../../casca-real/src/generated/studystats.core.js';
 import {
   projetarActivitiesFiel, projetarActivitiesPorte, projetarArquivosPdf, projetarArquivosXopp,
-  projetarCardsFiel, projetarCardsPorte, projetarChatLibraryFiel, projetarChatLibraryPorte,
+  projetarCofreCursos, projetarCardsFiel, projetarCardsPorte, projetarChatLibraryFiel, projetarChatLibraryPorte,
   projetarConversasFiel, projetarConversasPorte, projetarEstudoFiel, projetarEstudoPorte,
   projetarExamRoundsFiel, projetarExamRoundsPorte, projetarFreeFiel, projetarFreePorte,
   projetarGgbFiel, projetarGgbPorte, projetarMesaBackup, projetarPdfsFiel, projetarPdfsPorte,
   projetarPending, projetarSidechatsFiel, projetarSidechatsPorte,
 } from '../estado-travado-projecao.mjs';
 export {CAMPOS_VOLATEIS_POR_PROCESSO} from '../estado-travado-projecao.mjs';
-export const NOMES_ESTADO_TRAVADO = Object.freeze(['mesa-limpa', 'plano-congelado', 'plano-congelado-vazio', 'revisao-b7a', 'plano-com-prova-b11f6']);
+export const NOMES_ESTADO_TRAVADO = Object.freeze(['mesa-limpa', 'plano-congelado', 'plano-congelado-vazio', 'revisao-b7a', 'plano-com-prova-b11f6', 'materias-cofre']);
+/* A pasta nova no cofre (`<vaultPath>/Courses/Physics I/_state.md`) que a 1.5.3
+   lista pelo `_state.md` sem cadastro no config (`desk/courses.cjs:5,25-52`); o
+   rótulo padrão de `Physics I` é `Física I` (DEFAULT_LABELS). */
+export const COFRE_PASTA_MATERIA = 'Physics I';
+export const COFRE_ROTULO_MATERIA = 'Física I';
+export const COFRE_ESTADO_MATERIA = '---\ncourse: Physics I\n---\n';
 export const INSTANTE_CONGELADO_MS = Date.parse('2026-12-14T15:00:00.000Z');
 export const CURSO_ID = 'curso-b1';
 export const CURSO_ID_CONGELADO = 'curso-b1';
@@ -234,6 +240,7 @@ function projetarFiel(raiz) {
     arquivosXopp: projetarArquivosXopp(raiz), arquivosPdf: projetarArquivosPdf(raiz),
     free: projetarFreeFiel(raiz, desk), activities: projetarActivitiesFiel(raiz),
     sidechats: projetarSidechatsFiel(raiz), mesaBackup: projetarMesaBackup(raiz), ggb: projetarGgbFiel(raiz),
+    cofre: projetarCofreCursos(config),
     notas: lerNotas(pastaCurso), livrosDigest: digestPasta(path.join(raiz, 'livros'))};
 }
 function projetarPorte(raiz) {
@@ -252,6 +259,7 @@ function projetarPorte(raiz) {
     arquivosXopp: projetarArquivosXopp(raiz), arquivosPdf: projetarArquivosPdf(raiz),
     free: projetarFreePorte(estado), activities: projetarActivitiesPorte(raiz),
     sidechats: projetarSidechatsPorte(raiz), mesaBackup: projetarMesaBackup(raiz), ggb: projetarGgbPorte(raiz),
+    cofre: projetarCofreCursos(config),
     notas: lerNotas(pastaCurso), livrosDigest: digestPasta(path.join(raiz, 'livros'))};
 }
 function projetarEstado(lado, raiz) {
@@ -276,6 +284,10 @@ function prepararPreset(nome, opcoes) {
   }
   if (nome === 'revisao-b7a') return {instanteMs, plano: planoLimpo(), review: sementeRevisao(instanteMs), stats: false};
   if (nome === 'plano-com-prova-b11f6') return {instanteMs, plano: planoComProvaB11f6(instanteMs), review: null, stats: false};
+  /* Lista de matérias com a pasta nova do cofre (item 3 do plano-14): sem B.7,
+     plano vazio puro (o gatilho fica "Plano", sem "· agora:") e sem revisão
+     (o selo do Caderno fica "0", nunca "Caderno 1"). */
+  if (nome === 'materias-cofre') return {instanteMs, plano: planoCongelado('vazio', instanteMs), review: null, stats: false};
   throw new Error(`montarEstadoTravado: nome=${JSON.stringify(nome)}; esperado um de ${NOMES_ESTADO_TRAVADO.join(', ')}`);
 }
 function copiarFixtureLivros(raiz, fixture) {
@@ -311,9 +323,18 @@ function escreverConfigFiel(raiz, ctx) {
 function escreverConfigPorte(raiz, ctx) {
   const pastaCurso = path.resolve(raiz, ctx.pastaCurso);
   mkdirSync(pastaCurso, {recursive: true});
-  gravarJson(path.join(raiz, 'config.json'), {vaultPath: '', runtimePath: raiz, piPath: '', claudePath: '', xournalPath: '',
+  gravarJson(path.join(raiz, 'config.json'), {vaultPath: ctx.vaultPath ?? '', runtimePath: raiz, piPath: '', claudePath: '', xournalPath: '',
     opencodePath: ctx.opencodePath ?? '', courses: [{id: ctx.cursoId, name: ctx.nomeCurso, path: pastaCurso, color: '#graphite'}], hiddenCourses: []});
   return pastaCurso;
+}
+/* Semeia no cofre a pasta nova que a 1.5.3 descobre pelo `_state.md`
+   (`desk/courses.cjs:5,25-52`): só `Courses/Physics I/_state.md`, sem cadastro
+   no config; nunca toca cofre real (a raiz é a base isolada do roteiro). */
+function escreverCofreDaMateria(vaultPath) {
+  const dirCofre = path.join(vaultPath, 'Courses', COFRE_PASTA_MATERIA);
+  rmSync(dirCofre, {recursive: true, force: true});
+  mkdirSync(dirCofre, {recursive: true});
+  writeFileSync(path.join(dirCofre, '_state.md'), COFRE_ESTADO_MATERIA);
 }
 function criarSessaoFiel(raiz, ctx) {
   if (typeof ctx.criarSessao === 'function') return ctx.criarSessao({runtime: raiz, courseId: ctx.cursoId, engine: 'opencode'});
@@ -456,22 +477,24 @@ export function montarEstadoTravado(nome, opcoes = {}) {
   exigirOpcao(NOMES_ESTADO_TRAVADO.includes(nome), `montarEstadoTravado: nome=${JSON.stringify(nome)}; esperado um de ${NOMES_ESTADO_TRAVADO.join(', ')}`);
   exigirOpcao(opcoes.lado === 'fiel' || opcoes.lado === 'porte', `montarEstadoTravado: lado=${JSON.stringify(opcoes.lado)}; esperado 'fiel' ou 'porte'`);
   exigirOpcao(typeof opcoes.raiz === 'string' && opcoes.raiz !== '', `montarEstadoTravado: raiz=${JSON.stringify(opcoes.raiz)}; esperado caminho não vazio`);
+  const raiz = path.resolve(opcoes.raiz);
   const preset = prepararPreset(nome, opcoes);
   const tema = opcoes.tema === 'escuro' ? 'escuro' : 'claro';
   const cursoId = opcoes.cursoId ?? CURSO_ID;
   const nomeCurso = opcoes.nomeCurso ?? MARCADOR_PADRAO;
-  const ctx = {...preset, tema, cursoId, nomeCurso, vaultPath: opcoes.vaultPath, opencodePath: opcoes.opencodePath,
+  const ctx = {...preset, tema, cursoId, nomeCurso,
+    vaultPath: opcoes.vaultPath ?? (nome === 'materias-cofre' ? raiz : undefined), opencodePath: opcoes.opencodePath,
     pastaCurso: opcoes.pastaCurso ?? (opcoes.lado === 'fiel' ? nomeCurso : cursoId),
     sessao: opcoes.sessao, criarSessao: opcoes.criarSessao, kindCurso: opcoes.kindCurso, bounds: opcoes.bounds ?? BOUNDS_PADRAO,
     uiLanguage: opcoes.uiLanguage ?? 'pt-BR', semUiLanguage: opcoes.semUiLanguage === true, rotuloSessao: opcoes.rotuloSessao,
     releaseNotesSeen: opcoes.releaseNotesSeen ?? '1.5.3',
     extrasDesk: opcoes.extrasDesk ?? {}, extrasEstado: opcoes.extrasEstado ?? {}, extrasCurso: opcoes.extrasCurso ?? {},
     pdfNotes: opcoes.pdfNotes ?? TEXTO_PDF_NOTES_VAZIO, tutorSessoes: opcoes.tutorSessoes ?? true};
-  const raiz = path.resolve(opcoes.raiz);
   mkdirSync(raiz, {recursive: true});
   copiarFixtureLivros(raiz, opcoes.fixture);
   const pastaCurso = opcoes.lado === 'fiel' ? montarLadoFiel(raiz, ctx) : montarLadoPorte(raiz, ctx);
   copiarFixtureNotas(pastaCurso, opcoes.fixture, ctx.cursoId);
+  if (nome === 'materias-cofre') escreverCofreDaMateria(path.resolve(String(ctx.vaultPath ?? raiz)));
   if (opcoes.backupPrevia === true) {
     const destino = typeof opcoes.destinoBackup === 'string' && opcoes.destinoBackup !== ''
       ? opcoes.destinoBackup
