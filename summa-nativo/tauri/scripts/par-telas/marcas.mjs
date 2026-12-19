@@ -4,7 +4,7 @@
    (sem semente B.7), com o livro sintético coerente gerado pelo módulo. */
 import {clicarSeletorFiel} from '../par-estrutural.mjs';
 import {
-  ESTADO_LIVROS_RECAPTURA, OPCOES_LIVROS_RECAPTURA, TEXTO_LISTA, abrirLeitorFiel,
+  ESTADO_LIVROS_RECAPTURA, OPCOES_LIVROS_RECAPTURA, TEXTO_LISTA, TEXTO_LISTA_DESPEJO, abrirLeitorFiel,
   escopoMarcasLista, validarSemMarcadoresB7,
 } from './livros-apoio.mjs';
 
@@ -35,9 +35,9 @@ export default {
     if (!lista.length) {
       throw new Error(`tela marcas (${lado}): recebido despejo sem linhas no escopo .livros-marcas; esperado popover de marcas aberto`);
     }
-    const q = lista.find((l) => l.tag === 'q' && String(l.texto || '').includes(TEXTO_LISTA));
+    const q = lista.find((l) => l.tag === 'q' && String(l.texto || '') === TEXTO_LISTA_DESPEJO);
     if (!q) {
-      throw new Error(`tela marcas (${lado}): recebido popover sem <q> com ${JSON.stringify(TEXTO_LISTA)}; esperado o trecho guardado na lista`);
+      throw new Error(`tela marcas (${lado}): recebido popover sem <q> com o início ${JSON.stringify(TEXTO_LISTA_DESPEJO)}; esperado o trecho guardado na lista (contém ${JSON.stringify(TEXTO_LISTA)} no DOM; despejo limitado a 120 caracteres)`);
     }
     const textos = lista.map((l) => String(l.texto || '')).join('\n');
     for (const esperado of ['Páginas', 'Trechos', 'Rever antes da prova', 'p. 1']) {

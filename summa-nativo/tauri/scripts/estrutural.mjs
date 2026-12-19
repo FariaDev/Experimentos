@@ -5,11 +5,16 @@
    normaliza o que é base/relógio da captura e compara os dois despejos
    registro a registro: texto, atributos, presença e estilos exatos;
    caixa com tolerância de 1 px; métrica de fonte só como aviso quando
-   texto e caixa do pai são iguais; display flow-root × -webkit-box do
-   `.conv-preview` em #conversations-pop/#conv-list só como aviso
-   estrito quando texto e caixa do nó são iguais. Sem lançamento de app
-   aqui — quem sobe cada lado é o script de captura da tela (fiel via
-   CDP, porte pela sonda), e este módulo só lê os despejos. */
+   texto e caixa do pai são iguais; display flow-root × -webkit-box só
+   como aviso estrito quando texto e caixa do nó são iguais e o nó é um
+   dos elementos cujo CSS da 1.5.3 usa display:-webkit-box (`.conv-preview`
+   em #conversations-pop/#conv-list, `.model-row-note` em #model-pop e os
+   `<q>` das Marcas); cor `oklab`/`oklch`/`color-mix` só como aviso quando
+   a cor efetiva em sRGB 8 bits e alfa é idêntica (delta 0 por canal,
+   regra do Duet 16/12 20:25; `comparar-cor-efetiva.mjs`). Sem lançamento
+   de app aqui — quem sobe cada lado é o script de captura da tela (fiel
+   via CDP, porte pela sonda), e este módulo só lê os despejos. */
+import {compararCorEfetiva} from './comparar-cor-efetiva.mjs';
 
 const INICIO = '/* INICIO-ESTRUTURAL */';
 const FIM = '/* FIM-ESTRUTURAL */';
@@ -329,6 +334,79 @@ function ehConvPreview(caminho, registroFiel, registroPorte, mapaFiel, mapaPorte
 }
 
 /**
+ * @param {string} caminho @param {string} id
+ * @param {Map<string, Record<string, unknown>>} mapaFiel
+ * @param {Map<string, Record<string, unknown>>} mapaPorte
+ * @returns {boolean}
+ */
+function ancestralComIdIgual(caminho, id, mapaFiel, mapaPorte) {
+  for (let corte = caminho.indexOf('>'); corte !== -1; corte = caminho.indexOf('>', corte + 1)) {
+    const ancestral = caminho.slice(0, corte);
+    if (idDosAttrs(mapaFiel.get(ancestral)) === id && idDosAttrs(mapaPorte.get(ancestral)) === id) return true;
+  }
+  return false;
+}
+
+/**
+ * Identifica a `.model-row-note` dentro do popover de modelos: o despejo não
+ * guarda `class`, então o candidato é `span` com texto próprio não vazio nos
+ * dois lados e um ancestral com o mesmo `attrs.id` `model-pop` nos dois
+ * despejos (1.5.3 `desk/src/model-picker.css:142`: `display:-webkit-box` +
+ * `-webkit-line-clamp:2`).
+ */
+function ehNotaModelo(caminho, registroFiel, registroPorte, mapaFiel, mapaPorte) {
+  if (registroFiel.tag !== 'span' || registroPorte.tag !== 'span') return false;
+  if (!String(registroFiel.texto || '').trim() || !String(registroPorte.texto || '').trim()) return false;
+  return ancestralComIdIgual(caminho, 'model-pop', mapaFiel, mapaPorte);
+}
+
+/**
+ * Identifica os `<q>` das Marcas (`.livros-marcas-ir q` na lista e
+ * `.livros-marcas-form q` no formulário; 1.5.3 `desk/src/livros/leitor.css:60`:
+ * `display:-webkit-box` + `-webkit-line-clamp:3`). Âncora estrita: pai `form`
+ * nos dois lados (formulário; o escopo recortado é o próprio form) ou ancestral
+ * `role="region"` com `aria-label="Marcas"` nos dois despejos (lista; o popover
+ * é a region).
+ */
+function ehTrechoMarcas(caminho, registroFiel, registroPorte, mapaFiel, mapaPorte) {
+  if (registroFiel.tag !== 'q' || registroPorte.tag !== 'q') return false;
+  if (!String(registroFiel.texto || '').trim() || registroFiel.texto !== registroPorte.texto) return false;
+  const pai = caminho.slice(0, caminho.lastIndexOf('>'));
+  if (mapaFiel.get(pai)?.tag === 'form' && mapaPorte.get(pai)?.tag === 'form') return true;
+  for (let corte = caminho.indexOf('>'); corte !== -1; corte = caminho.indexOf('>', corte + 1)) {
+    const ancestral = caminho.slice(0, corte);
+    const attrsFiel = /** @type {Record<string, unknown> | undefined} */ (mapaFiel.get(ancestral)?.attrs);
+    const attrsPorte = /** @type {Record<string, unknown> | undefined} */ (mapaPorte.get(ancestral)?.attrs);
+    if (attrsFiel?.role === 'region' && attrsFiel?.['aria-label'] === 'Marcas'
+      && attrsPorte?.role === 'region' && attrsPorte?.['aria-label'] === 'Marcas') return true;
+  }
+  return false;
+}
+
+const PROPRIEDADES_DE_COR = new Set(['color', 'background-color', 'border-top-color', '::placeholder-color']);
+const TOKEN_COR_SERIALIZADA = /oklab|oklch|color-mix/i;
+
+/**
+ * Aceita valor de cor divergente só quando os dois lados têm a mesma cor
+ * efetiva em sRGB 8 bits e alfa (delta 0 por canal) e ao menos um usa
+ * oklab/oklch/color-mix — a serialização de motor aceita pelo Duet
+ * (16/12 20:25, `RESULTADO-PROVA-OKLAB.md`; prova em `comparar-cor-efetiva.mjs`).
+ * Valor fora dos formatos, delta ≠ 0 ou propriedade que não é de cor segue
+ * falha normal. @param {string} nome @param {string} valorFiel @param {string} valorPorte */
+function corSerializadaDeltaZero(nome, valorFiel, valorPorte) {
+  if (!PROPRIEDADES_DE_COR.has(nome)) return null;
+  if (!TOKEN_COR_SERIALIZADA.test(`${valorFiel} ${valorPorte}`)) return null;
+  try {
+    const comparacao = compararCorEfetiva(valorFiel, valorPorte);
+    const zero = comparacao.deltas.r === 0 && comparacao.deltas.g === 0 && comparacao.deltas.b === 0
+      && Math.abs(comparacao.deltas.alfa8) <= 1e-9;
+    return comparacao.classe === 'serializacao' && zero ? comparacao : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Compara dois despejos já normalizados, por caminho DOM.
  * @param {Array<Record<string, unknown>>} fiel
  * @param {Array<Record<string, unknown>>} porte
@@ -374,26 +452,43 @@ export function compararEstruturas(fiel, porte, opcoes = {}) {
     const estiloPorte = /** @type {Record<string, string>} */ (registroPorte.estilo);
     const nomesDeEstilo = [...new Set([...Object.keys(estiloFiel), ...Object.keys(estiloPorte)])];
     const apenasDisplayDivergente = nomesDeEstilo.filter((nome) => estiloFiel[nome] !== estiloPorte[nome]).length === 1;
+    const displaySerializado = apenasDisplayDivergente
+      && estiloFiel.display === 'flow-root'
+      && estiloPorte.display === '-webkit-box'
+      && registroFiel.texto === registroPorte.texto
+      && caixaDoNoIgual;
     for (const nome of nomesDeEstilo) {
       if (estiloFiel[nome] === estiloPorte[nome]) continue;
       const metricaDeFonte = nome === 'font-size' || nome === 'font-family';
+      const corSerializada = corSerializadaDeltaZero(nome, estiloFiel[nome], estiloPorte[nome]);
       if (metricaDeFonte && registroFiel.texto === registroPorte.texto && paiIgual) {
         avisos.push(`METRICA ${caminho} ${nome}: fiel=${estiloFiel[nome]} porte=${estiloPorte[nome]} (texto e caixa do pai iguais)`);
       } else if (
         nome === 'display'
-        && apenasDisplayDivergente
-        && estiloFiel[nome] === 'flow-root'
-        && estiloPorte[nome] === '-webkit-box'
-        && registroFiel.texto === registroPorte.texto
-        && caixaDoNoIgual
+        && displaySerializado
         && ehConvPreview(caminho, registroFiel, registroPorte, mapaFiel, mapaPorte)
       ) {
         avisos.push(`ESTRITO ${caminho} ${nome}: fiel=${estiloFiel[nome]} porte=${estiloPorte[nome]} (conv-preview; texto e caixa iguais)`);
+      } else if (
+        nome === 'display'
+        && displaySerializado
+        && ehNotaModelo(caminho, registroFiel, registroPorte, mapaFiel, mapaPorte)
+      ) {
+        avisos.push(`ESTRITO ${caminho} ${nome}: fiel=${estiloFiel[nome]} porte=${estiloPorte[nome]} (model-row-note; texto e caixa iguais)`);
+      } else if (
+        nome === 'display'
+        && displaySerializado
+        && ehTrechoMarcas(caminho, registroFiel, registroPorte, mapaFiel, mapaPorte)
+      ) {
+        avisos.push(`ESTRITO ${caminho} ${nome}: fiel=${estiloFiel[nome]} porte=${estiloPorte[nome]} (marcas q; texto e caixa iguais)`);
       } else if (
         propriedadeIsentaCheckboxBackup(nome)
         && ehCheckboxBackupDoShim(caminho, registroFiel, registroPorte, mapaFiel, mapaPorte)
       ) {
         avisos.push(`ISENTO ${caminho} ${nome}: fiel=${estiloFiel[nome]} porte=${estiloPorte[nome]} (checkbox do Backup do #shim-checkbox-backup)`);
+      } else if (corSerializada) {
+        avisos.push(`SERIALIZACAO ${caminho} ${nome}: fiel=${estiloFiel[nome]} porte=${estiloPorte[nome]} `
+          + `(mesma cor efetiva rgb(${corSerializada.fiel.r}, ${corSerializada.fiel.g}, ${corSerializada.fiel.b}) alfa ${corSerializada.fiel.alfa8.toFixed(2)}/255; delta 0)`);
       } else {
         falhas.push(`ESTILO ${caminho} ${nome}: fiel=${estiloFiel[nome]} porte=${estiloPorte[nome]}`);
       }

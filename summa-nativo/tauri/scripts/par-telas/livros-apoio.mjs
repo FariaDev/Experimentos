@@ -7,7 +7,7 @@
    role. Nenhum dado real, nenhuma escrita. */
 import {
   FRASES_LIVRO_RECAPTURA, SECOES_LIVRO_RECAPTURA, TITULO_LIVRO_RECAPTURA,
-  indiceLivroRecaptura, leituraLivroRecaptura,
+  indiceLivroRecaptura, leituraLivroRecaptura, marcasLivroRecaptura,
 } from '../estado-travado/nucleo.mjs';
 import {clicarSeletorFiel} from '../par-estrutural.mjs';
 
@@ -15,6 +15,14 @@ export const ESTADO_LIVROS_RECAPTURA = 'livros-recaptura';
 export const OPCOES_LIVROS_RECAPTURA = Object.freeze({});
 export const TITULO_LIVRO = TITULO_LIVRO_RECAPTURA;
 export const TEXTO_LISTA = FRASES_LIVRO_RECAPTURA[1];
+/* O despejo estrutural guarda só os primeiros 120 caracteres do texto
+   próprio de cada nó (`despejarEstrutura`/`textoProprio`, `casca-real/shim-boot.mjs:7330`).
+   A lista de Marcas renderiza o trecho inteiro no `<q>` (1.5.3
+   `desk/src/livros/marcas-view.mjs:68-70`); o trecho semeado é a página 1
+   inteira (`linhasPaginaLivroRecaptura(1).join(' ')`), cuja cauda não chega ao
+   despejo. A validação exige exatamente esse início de 120 caracteres. */
+export const LIMITE_TEXTO_DESPEJO = 120;
+export const TEXTO_LISTA_DESPEJO = marcasLivroRecaptura().trechos[0].texto.slice(0, LIMITE_TEXTO_DESPEJO);
 export const TEXTO_FORM = FRASES_LIVRO_RECAPTURA[3];
 export const ROTULO_ARXIV = 'Paper do arXiv';
 export const PLACEHOLDER_ARXIV = 'Link ou número, como 1706.03762';

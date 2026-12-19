@@ -8,16 +8,23 @@
    despejo no idioma esperado e recusam troca de idioma e marcadores B.7
    nomeando recebido/esperado. Não abre o app nem roda captura. */
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
+import {createHash, randomUUID} from 'node:crypto';
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import {fileURLToPath} from 'node:url';
 
-import {INSTANTE_CONGELADO_MS, conferirEstadoTravado, montarEstadoTravado} from '../scripts/semente-estado-travado.mjs';
+import {
+  INSTANTE_CONGELADO_MS, conferirEstadoTravado, hashEstadoAtual, montarEstadoTravado,
+} from '../scripts/semente-estado-travado.mjs';
 import * as par from '../scripts/par-estrutural.mjs';
 import {TELAS} from '../scripts/par-telas/index.mjs';
 
+const require = createRequire(import.meta.url);
+const estatisticasFiel = require('../casca-real/src/study-data/statistics.cjs');
+const ROOT_TAURI = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const TELAS_MENU = ['menu-en', 'menu-pt'];
 const NOME_CURSO = 'Curso B11 R5';
 const CABECALHO = 'body>header:nth-of-type(1)';
@@ -201,6 +208,34 @@ test('semente sem B.7: as duas telas dao o mesmo hash nos dois lados e temas, se
   }
 });
 
+test('semente menu: study-stats iniciado-congelado mantem a projecao depois do show e do batimento', () => {
+  for (const nome of TELAS_MENU) {
+    for (const tema of ['claro', 'escuro']) {
+      comBase((base) => {
+        const {fiel, porte} = montarPar(base, nome, tema);
+        conferirPar(nome, fiel, porte);
+        for (const [lado, montado, dirStats] of [
+          ['fiel', fiel, fiel.raiz],
+          ['porte', porte, path.join(porte.raiz, 'estudo')],
+        ]) {
+          assert.ok(montado.estado.studyStats, `${nome} (${lado}): studyStats; esperado loja semeada`);
+          assert.equal(montado.estado.studyStats.meta.timer.running, true,
+            `${nome} (${lado}): timer ligado no instante congelado`);
+          estatisticasFiel.recordLifecycle(dirStats, {id: randomUUID(), at: INSTANTE_CONGELADO_MS, kind: 'show'});
+          for (let i = 0; i < 2; i++) {
+            estatisticasFiel.recordActivity(dirStats, {id: randomUUID(), at: INSTANTE_CONGELADO_MS, now: INSTANTE_CONGELADO_MS,
+              courseId: 'curso-b1', running: true, visible: true});
+          }
+          const conferencia = conferirEstadoTravado({nome: 'mesa-limpa', lado, raiz: montado.raiz, hashDeclarado: fiel.hash});
+          assert.equal(conferencia.ok, true, `${nome} (${lado}): confere depois do show+batimento (${conferencia.divergencias.join('; ')})`);
+          assert.equal(conferencia.valoresDeBoot['studyStats.meta.frozen'], false, `${nome} (${lado}): show gravou meta.frozen false`);
+          assert.equal(hashEstadoAtual({nome: 'mesa-limpa', lado, raiz: montado.raiz}), fiel.hash, `${nome} (${lado}): projecao igual a declarada`);
+        }
+      });
+    }
+  }
+});
+
 test('semente menu: PDF outline sintetico igual nos dois layouts entra no hash e na projecao (basename + sha256)', () => {
   comBase((base) => {
     const {fiel, porte} = montarPar(base, 'menu-en', 'claro');
@@ -281,6 +316,17 @@ test('validadores do menu: aceitam o cabecalho no idioma esperado e recusam troc
   }, 'escopo do cabecalho recusa despejo sem header');
   apoio.validarMenu('en-US', en, {lado: 'fiel', todas: en, locale: 'en-US', tela: 'menu-en'});
   apoio.validarMenu('pt-BR', pt, {lado: 'porte', todas: pt, locale: 'pt-BR', tela: 'menu-pt'});
+  /* Janela 1191px sem tabs-compact: sem #course-menu-label, nome na aba ativa. */
+  const larga = pt.filter((linha) => !String(linha.caminho).includes('course-menu'))
+    .concat([{caminho: `${CABECALHO}>div:nth-of-type(1)>div:nth-of-type(2)>button:nth-of-type(2)`, tag: 'button', texto: NOME_CURSO, attrs: {role: 'tab'}}]);
+  apoio.validarMenu('pt-BR', larga, {lado: 'fiel', todas: larga, locale: 'pt-BR', tela: 'menu-pt'});
+  const semCurso = larga.filter((linha) => linha.texto !== NOME_CURSO);
+  assert.throws(() => apoio.validarMenu('pt-BR', semCurso, {lado: 'fiel', todas: semCurso, locale: 'pt-BR', tela: 'menu-pt'}), (erro) => {
+    assert.match(erro.message, /recebido/);
+    assert.match(erro.message, /esperado/);
+    assert.ok(erro.message.includes(NOME_CURSO));
+    return true;
+  }, 'nome da materia ausente no label e nas abas recusado');
   assert.throws(() => apoio.validarMenu('pt-BR', en, {lado: 'fiel', todas: en, locale: 'en-US', tela: 'menu-pt'}), (erro) => {
     assert.match(erro.message, /recebido/);
     assert.match(erro.message, /esperado/);
@@ -365,6 +411,20 @@ test('rotulos do menu nativo: parseTitulosMenu e validarRotulosMenu conferem os 
   }
   assert.deepEqual(apoio.parseTitulosMenu('sem saida'), [], 'saida sem clickmenu devolve lista vazia');
   assert.throws(() => apoio.validarRotulosMenu('en-US', []), /recebido/, 'sem titulos AX recusado nomeando recebido');
+});
+
+test('clickmenu do gestos.swift: abre o submenu por AXPress (nao por clique sintetico) e le o AXMenu', () => {
+  const fonte = readFileSync(path.join(ROOT_TAURI, 'scripts', 'gestos.swift'), 'utf8');
+  const inicio = fonte.indexOf('func abrirMenuAX');
+  const fim = fonte.indexOf('// Teclas virtuais ANSI');
+  assert.ok(inicio >= 0 && fim > inicio, 'bloco abrirMenuAX presente no gestos.swift');
+  const bloco = fonte.slice(inicio, fim);
+  assert.match(bloco, /AXUIElementPerformAction\(submenu, kAXPressAction as CFString\)/,
+    'clickmenu usa AXPress no item real do NSMenu (o clique por coordenadas nao abre menu nesta maquina)');
+  assert.doesNotMatch(bloco, /leftMouseDown|leftMouseUp/, 'clickmenu sem clique sintetico por coordenadas');
+  assert.match(bloco, /listaAX\(submenu\)/, 'clickmenu le o AXMenu como filho do item da barra (AXChildren)');
+  assert.match(bloco, /atributoAX\(submenu, "AXMenu"\)/, 'mantem o atributo AXMenu como fallback');
+  assert.match(bloco, /print\("clickmenu titulo=/, 'mantem o contrato de saida lido por parseTitulosMenu');
 });
 
 test('prova do idioma: validarProvaIdioma e validarIdiomaVirgemNoEstado exigem locale do sistema e semente sem uiLanguage', async () => {

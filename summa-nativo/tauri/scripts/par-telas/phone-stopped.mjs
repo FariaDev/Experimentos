@@ -6,7 +6,7 @@
    Anexar e clica os botões reais por CDP; o porte faz o mesmo roteiro com
    gestos HID (Anexar, seta, Enter, Parar) e a sonda `estrutura` despeja o
    estado já parado. O bloqueio dos demais estados está em phone-apoio.mjs. */
-import {clicarSeletorFiel, escopoId} from '../par-estrutural.mjs';
+import {clicarSeletorFiel, escopoId, esperarMarcadorDeskLog} from '../par-estrutural.mjs';
 import {TEXTO_ESTADO_PHONE, validarPhoneEstado} from './phone-apoio.mjs';
 import {validarSemMarcadoresB7} from './sidechat-apoio.mjs';
 
@@ -40,15 +40,24 @@ export default {
     await aguardar(800);
   },
   porte: {
-    /* Anexar em (822+16, 618+16) do viewport 1191×731, +32 da faixa de
-       título no CGWindow: x=838/1191, y=(32+634)/763. O menu abre focado no
-       primeiro item; a seta vai para a Foto do celular e o Enter a clica
-       (o item fecha o menu e abre o popover). Parar em (1082+25,5, 575+15)
-       medido na par estrutural do popover. */
+    /* O boot do porte tem de estar assentado antes do primeiro gesto: com o
+       renderer ainda no boot o clique no Anexar e as teclas do menu chegavam
+       fora de ordem (lote P: phoneStart nem era chamado). O menu Anexar abre
+       focado no primeiro item (`desk/src/chat/chat-attachments.mjs:232-241`);
+       a seta vai para a Foto do celular e o Espaço a clica (o WKWebView não
+       dispara click de botão com Return; sonda 19/12 mediu `typekey ' '` →
+       phoneStart waiting). O item fecha o menu e abre o popover; reativa o app
+       antes do clique em Parar, que fica em (1082+25,5, 575+15) da janela
+       (medido na par estrutural do popover). Anexar em (822+16, 618+16) do
+       viewport 1191×731, +32 da faixa de título no CGWindow: x=838/1191,
+       y=(32+634)/763. */
+    antes: async ({casca}) => {
+      await esperarMarcadorDeskLog({casca, padrao: /desk\.midiaHistorico/, rotulo: 'boot do porte (midiaHistorico)'});
+    },
     ops: [
-      'activate', 'click', '0.7036', '0.8729', 'wait', '1200',
-      'key', 'down', 'wait', '350', 'key', 'return', 'wait', '1600',
-      'click', '0.9295', '0.8152', 'wait', '1600',
+      'activate', 'click', '0.7036', '0.8729', 'wait', '1500',
+      'key', 'down', 'wait', '350', 'typekey', ' ', 'wait', '1800',
+      'activate', 'click', '0.9295', '0.8152', 'wait', '1600',
     ],
   },
   validar(linhas, {lado, todas}) {

@@ -68,6 +68,31 @@ export function aguardar(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Espera um marcador no `desk.log` do porte (ex.: boot concluído antes dos
+ *  gestos) — lê o arquivo da casca isolada e recusa nomeando a cauda recebida
+ *  se o limite estourar. @param {{casca: string, padrao: RegExp, rotulo?: string, limiteMs?: number, aguardar?: (ms: number) => Promise<unknown>}} opcoes */
+export async function esperarMarcadorDeskLog({casca, padrao, rotulo = '', limiteMs = 30000, aguardar: esperar = aguardar}) {
+  if (typeof casca !== 'string' || casca === '') {
+    throw new Error(`esperarMarcadorDeskLog: recebido casca=${JSON.stringify(casca)}; esperado caminho da casca isolada`);
+  }
+  if (!(padrao instanceof RegExp)) {
+    throw new Error(`esperarMarcadorDeskLog: recebido padrao=${JSON.stringify(padrao)}; esperado RegExp (marcador do desk.log)`);
+  }
+  const caminho = path.join(casca, 'desk.log');
+  const fim = Date.now() + limiteMs;
+  let texto = '';
+  for (;;) {
+    try { texto = readFileSync(caminho, 'utf8'); } catch { texto = ''; }
+    padrao.lastIndex = 0;
+    if (padrao.test(texto)) return texto;
+    if (Date.now() >= fim) {
+      throw new Error(`desk.log sem ${rotulo || String(padrao)} em ${Math.round(limiteMs / 1000)}s `
+        + `(recebido cauda: ${JSON.stringify(texto.slice(-400))}; esperado ${String(padrao)} em ${JSON.stringify(caminho)})`);
+    }
+    await esperar(200);
+  }
+}
+
 /** Porta livre para o inspector do processo principal da fiel. */
 export function portaLivre() {
   return new Promise((resolve, reject) => {

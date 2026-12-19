@@ -14,18 +14,27 @@ const SIDECHAT_BASE = Object.freeze({
   chatWidth: 390, pdfSplit: 0.5, passivityNotice: true, sidechatAlwaysOnTop: false, sidechatDetached: false,
 });
 const BOUNDS_B11 = Object.freeze({x: 40, y: 50, width: 1190, height: 763});
+/* `study-stats.json` já com a sessão ligada no instante congelado: o boot
+   (`show` + batimento; 1.5.3 desk/main.cjs:195,301, statistics.cjs:518-522)
+   regrava a loja sem mudar a projeção travada nos dois lados — sem ela o
+   declarado nasce sem `studyStats` e o disco pós-boot diverge (ou o fiel
+   liga o cronômetro antes do porte). Mesmo recurso de `tutor-apoio.mjs:38`. */
+const ESTUDO_STATS_BASE = Object.freeze({estudoStats: 'iniciado-congelado'});
 
 export const OPCOES_SIDECHAT_LATERAL = Object.freeze({
+  ...ESTUDO_STATS_BASE,
   semRevisao: true, kindCurso: 'course', pastaCurso: 'curso-b11f5',
   estudo: ESTUDO, sidechat: SIDECHAT_BASE, lateral: LATERAL, bounds: BOUNDS_B11,
 });
 
 export const OPCOES_SIDECHAT_CHIP = Object.freeze({
+  ...ESTUDO_STATS_BASE,
   semRevisao: true, kindCurso: 'course', pastaCurso: 'curso-b11f8',
   estudo: ESTUDO, sidechat: {...SIDECHAT_BASE, sidechatAlwaysOnTop: true}, lateral: LATERAL, bounds: BOUNDS_B11,
 });
 
 export const OPCOES_RODADA_TRAVADA = Object.freeze({
+  ...ESTUDO_STATS_BASE,
   semRevisao: true, kindCurso: 'course', pastaCurso: 'curso-b11f10',
   estudo: ESTUDO, sidechat: SIDECHAT_BASE,
   rodada: Object.freeze({phase: 'Tentando', exam: Object.freeze({id: 'simulado-b11', name: 'Simulado B.11'})}),

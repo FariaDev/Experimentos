@@ -112,6 +112,20 @@ test('definicoes: busca, leitores, notas e phone-stopped usam semente sem B.7 e 
   assert.equal(notasPdf['curso-b1'][1].quote, QUOTE_2, 'notas: citação do segundo cartão');
   assert.equal(notasPdf['curso-b1'][1].note, NOTE_2, 'notas: observação do segundo cartão');
   assert.deepEqual(TELAS['phone-stopped'].opcoesEstado?.bounds, BOUNDS_PHONE, 'phone-stopped: viewport medido preservado');
+  for (const nome of ['notas', 'phone-stopped']) {
+    assert.equal(typeof TELAS[nome].porte?.antes, 'function',
+      `${nome}: porte.antes; esperado esperar o boot (desk.log) antes dos gestos`);
+  }
+  const opsNotas = TELAS.notas.porte.ops;
+  assert.ok(opsNotas.includes('cmdshift') && opsNotas.slice(opsNotas.indexOf('cmdshift')).includes('click'),
+    'notas: clique real no Editar depois do cmdshift; esperado sem depender de Tab no WKWebView');
+  assert.equal(opsNotas.includes('tab'), false, 'notas: sem tecla tab no porte (WKWebView pula botoes no tab)');
+  const opsTelefone = TELAS['phone-stopped'].porte.ops;
+  assert.ok(opsTelefone.includes('typekey') && opsTelefone.includes(' '),
+    'phone-stopped: ativa o item focado do menu Anexar com Espaco (WKWebView nao clica botao com Return)');
+  assert.equal(opsTelefone.includes('return'), false, 'phone-stopped: sem Return para clicar o item do menu no WKWebView');
+  assert.ok(opsTelefone.filter((op) => op === 'activate').length >= 2,
+    'phone-stopped: reativa o app antes dos cliques (foco disputado entre agentes)');
 });
 
 test('semente sem B.7: mesmo hash fiel x porte nos dois temas, zero marcadores B.7 e cenário de cada tela preservado', () => {

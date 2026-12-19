@@ -6,16 +6,20 @@
    os validadores aceitam o despejo esperado e recusam ausências/marcadores
    nomeando recebido/esperado. Não abre o app nem roda captura. */
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
+import {createHash, randomUUID} from 'node:crypto';
 import {existsSync, mkdtempSync, readFileSync, rmSync, statSync} from 'node:fs';
+import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
 import {
-  INSTANTE_CONGELADO_MS, UUID_SESSAO_SINTETICA, conferirEstadoTravado, montarEstadoTravado,
+  INSTANTE_CONGELADO_MS, UUID_SESSAO_SINTETICA, conferirEstadoTravado, hashEstadoAtual, montarEstadoTravado,
 } from '../scripts/semente-estado-travado.mjs';
 import {TELAS} from '../scripts/par-telas/index.mjs';
+
+const require = createRequire(import.meta.url);
+const estatisticasFiel = require('../casca-real/src/study-data/statistics.cjs');
 
 const TELAS_SIDECHAT = ['rodada-travada', 'sidechat-chip', 'sidechat-lateral'];
 const ID_LATERAL = 'sc-00000000-0000-4000-8000-000000000002';
@@ -255,6 +259,45 @@ test('semente estudo/sidechat: xopp sintetico igual nos dois lados, study nos tr
       assert.equal(existsSync(revisao), false, `estudo: recebido ${revisao}; esperado sem revisao (semRevisao)`);
     }
   });
+});
+
+test('semente sidechat/rodada: study-stats iniciado-congelado estabiliza a projecao depois do show e do batimento', () => {
+  const timerEsperado = {running: true, idle: false, held: false, courseId: 'curso-b1',
+    startedAt: INSTANTE_CONGELADO_MS, seconds: 0, lastSession: null};
+  for (const nome of TELAS_SIDECHAT) {
+    for (const tema of ['claro', 'escuro']) {
+      comBase((base) => {
+        const {opcoes, fiel, porte} = montarPar(base, nome, tema);
+        assert.equal(opcoes.estudoStats, 'iniciado-congelado',
+          `${nome}: opcoesEstado.estudoStats; esperado study-stats semeado com a sessao iniciada`);
+        conferirPar(nome, fiel, porte);
+        for (const [lado, montado, dirStats] of [
+          ['fiel', fiel, fiel.raiz],
+          ['porte', porte, path.join(porte.raiz, 'estudo')],
+        ]) {
+          const estado = montado.estado.studyStats;
+          assert.ok(estado, `${nome} (${lado}): studyStats; esperado loja congelada semeada (o boot cria study-stats.json no show)`);
+          assert.deepEqual(estado.meta.timer, timerEsperado, `${nome} (${lado}): cronometro ligado no instante congelado`);
+          assert.equal(estado.meta.frozen, true, `${nome} (${lado}): seed com meta.frozen true`);
+          /* Boot real: fiel statistics.cjs:483-499 (recordLifecycle show) e
+             :345-395 (recordActivity, main.cjs:195,301); porte
+             estudo-shim.mjs:1513-1523 (seguirCurso/registrarAtividadeStats). */
+          estatisticasFiel.recordLifecycle(dirStats, {id: randomUUID(), at: INSTANTE_CONGELADO_MS, kind: 'show'});
+          for (let i = 0; i < 2; i++) {
+            estatisticasFiel.recordActivity(dirStats, {id: randomUUID(), at: INSTANTE_CONGELADO_MS, now: INSTANTE_CONGELADO_MS,
+              courseId: 'curso-b1', running: true, visible: true});
+          }
+          const conferencia = conferirEstadoTravado({nome: 'mesa-limpa', lado, raiz: montado.raiz, hashDeclarado: fiel.hash});
+          assert.equal(conferencia.ok, true, `${nome} (${lado}): confere depois do show+batimento (${conferencia.divergencias.join('; ')})`);
+          assert.equal(conferencia.valoresDeBoot['studyStats.meta.frozen'], false, `${nome} (${lado}): show gravou meta.frozen false`);
+          assert.equal(hashEstadoAtual({nome: 'mesa-limpa', lado, raiz: montado.raiz}), fiel.hash, `${nome} (${lado}): projecao igual a declarada`);
+          const depois = lerJson(path.join(dirStats, 'study-stats.json'));
+          assert.equal(depois.meta.timer.running, true, `${nome} (${lado}): batimento manteve a sessao ligada`);
+          assert.equal(depois.meta.timer.seconds, 0, `${nome} (${lado}): batimento no mesmo instante nao conta segundo`);
+        }
+      });
+    }
+  }
 });
 
 function linhasSidechat() {

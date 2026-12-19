@@ -77,6 +77,11 @@ export function opcoesEstadoMenu({lado, raiz}) {
   const pdf = {path: pdfAula, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, cursoId: 'curso-b1'};
   return {
     semUiLanguage: true, semRevisao: true,
+    /* Sem `study-stats.json` semeado o boot cria a loja (só `show`/batimento,
+       1.5.3 desk/main.cjs:195,301) e a projeção pós-boot diverge do declarado;
+       com a sessão já iniciada no instante congelado os dois lados regravam a
+       loja sem mudar a projeção travada (mesmo recurso de tutor-apoio.mjs:38). */
+    estudoStats: 'iniciado-congelado',
     nomeCurso: NOME_CURSO_MENU, pastaCurso: 'curso-b1', vaultPath: '', opencodePath: FAKE_OPENCODE_PADRAO,
     bounds: BOUNDS_MENU,
     extrasDesk: {chatWidth: 390, pdfSplit: 0.5, passivityNotice: true},
@@ -217,9 +222,23 @@ export function validarMenu(locale, linhas, contexto = {}) {
     throw new Error(`tela ${tela} (${lado}): recebido #settings-trigger ${JSON.stringify(config.attrs ?? null)}; `
       + `esperado aria-label ${JSON.stringify(rot.configuracoes)} (idioma ${locale})`);
   }
-  const rotuloCurso = exigirId('course-menu-label', 'o nome da materia no cabecalho');
-  if (texto(rotuloCurso) !== NOME_CURSO_MENU) {
-    throw new Error(`tela ${tela} (${lado}): recebido nome da materia ${JSON.stringify(texto(rotuloCurso))}; `
+  const rotuloCurso = porId('course-menu-label');
+  const cursoNoLabel = rotuloCurso ? texto(rotuloCurso) : '';
+  /* Em janela > 1100px com as abas cabendo na linha o header não recebe
+     `tabs-compact`: o `#course-menu` fica `display:none` (1.5.3
+     `desk/src/header.css:46-47`; `desk/src/header-tabs.mjs:138-146`) e o nome
+     da matéria aparece na aba ativa de `#course-tabs`; em janela estreita o
+     seletor `#course-menu-label` mostra o mesmo nome. Exige o nome num dos
+     dois lugares, igual ao valor semeado. */
+  const cursoNaAba = textosAbas.includes(NOME_CURSO_MENU);
+  if (!rotuloCurso && !cursoNaAba) {
+    throw new Error(`tela ${tela} (${lado}): recebido cabecalho sem o nome da materia ${JSON.stringify(NOME_CURSO_MENU)} `
+      + `(sem #course-menu-label e sem aba com esse texto; abas ${JSON.stringify(textosAbas.slice(0, 8))}); `
+      + `esperado o nome da materia no cabecalho (label compacto ou aba ativa; 1.5.3 desk/src/header-tabs.mjs:138-146)`);
+  }
+  const nomeCurso = rotuloCurso ? cursoNoLabel : NOME_CURSO_MENU;
+  if (nomeCurso !== NOME_CURSO_MENU) {
+    throw new Error(`tela ${tela} (${lado}): recebido nome da materia ${JSON.stringify(nomeCurso)}; `
       + `esperado ${JSON.stringify(NOME_CURSO_MENU)}`);
   }
   const valores = [];
