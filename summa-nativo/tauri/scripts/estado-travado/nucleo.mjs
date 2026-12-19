@@ -17,7 +17,7 @@ import {
   projetarPending, projetarSidechatsFiel, projetarSidechatsPorte,
 } from '../estado-travado-projecao.mjs';
 export {CAMPOS_VOLATEIS_POR_PROCESSO} from '../estado-travado-projecao.mjs';
-export const NOMES_ESTADO_TRAVADO = Object.freeze(['mesa-limpa', 'plano-congelado', 'plano-congelado-vazio', 'revisao-b7a', 'plano-com-prova-b11f6', 'materias-cofre', 'opencode-host']);
+export const NOMES_ESTADO_TRAVADO = Object.freeze(['mesa-limpa', 'plano-congelado', 'plano-congelado-vazio', 'revisao-b7a', 'plano-com-prova-b11f6', 'caderno-vazio', 'materias-cofre', 'opencode-host']);
 /* A pasta nova no cofre (`<vaultPath>/Courses/Physics I/_state.md`) que a 1.5.3
    lista pelo `_state.md` sem cadastro no config (`desk/courses.cjs:5,25-52`); o
    rótulo padrão de `Physics I` é `Física I` (DEFAULT_LABELS). */
@@ -190,6 +190,21 @@ function camposDoModelo(modelo) {
   return {modelRecents: {opencode: [[provider, id]]}, modelFavorites: {}, modelDefault: null,
     modelLast: {provider, id, effort: 'default'}};
 }
+/** Loja `study-stats.json` do estado vazio puro: sem atividade, prompts nem
+ *  uso (nenhum marcador B.7), só o cronômetro congelado (running/curso do
+ *  instante) para o `show` e o batimento de 15 s do boot não mudarem a
+ *  projeção travada (`meta.frozen` é campo de boot). */
+export function montarStoreStatsVazioCongelado(instanteMs = INSTANTE_CONGELADO_MS) {
+  return {version: 1, activity: {}, prompts: [], usage: {}, meta: {
+    createdAt: Math.floor((instanteMs - 6 * 24 * 60 * 60 * 1000) / 1000), activeAt: Math.floor(instanteMs / 1000),
+    resetAt: 0, frozen: true, beats: {[CURSO_ID_CONGELADO]: 0}, timer: {running: true, idle: false, held: false,
+      courseId: CURSO_ID_CONGELADO, startedAt: instanteMs - SEGUNDOS_TIMER * 1000, seconds: SEGUNDOS_TIMER, lastSession: null},
+    boot: {id: '', at: 0}, seen: [], seenStable: [],
+  }};
+}
+export function textoStoreStatsVazioCongelado(instanteMs = INSTANTE_CONGELADO_MS) {
+  return `${JSON.stringify(montarStoreStatsVazioCongelado(instanteMs), null, 1)}\n`;
+}
 function canonizar(valor) {
   if (valor === null || typeof valor !== 'object') {
     if (valor === undefined) return 'null';
@@ -361,6 +376,11 @@ function prepararPreset(nome, opcoes) {
   }
   if (nome === 'revisao-b7a') return {instanteMs, plano: planoLimpo(), review: sementeRevisao(instanteMs), stats: false};
   if (nome === 'plano-com-prova-b11f6') return {instanteMs, plano: planoComProvaB11f6(instanteMs), review: null, stats: false};
+  /* Estado vazio puro do Caderno (item 9, recaptura sem B.7): sem plano (tarefas,
+     notas e provas vazias), sem review.json/review-schedule.json e com a loja
+     de estatísticas vazia (sem atividade/prompts/uso; pdf-notes.json vazio é o
+     padrão de escreverLojas). */
+  if (nome === 'caderno-vazio') return {instanteMs, plano: planoCongelado('vazio', instanteMs), review: null, stats: 'vazio-congelado'};
   /* Lista de matérias com a pasta nova do cofre (item 3 do plano-14): sem B.7,
      plano vazio puro (o gatilho fica "Plano", sem "· agora:") e sem revisão
      (o selo do Caderno fica "0", nunca "Caderno 1"). */
@@ -436,22 +456,45 @@ function escreverLojas(dir, ctx) {
   if (ctx.review) escreverSementeRevisao(dir, ctx.review);
   if (ctx.pdfNotes) writeFileSync(path.join(dir, 'pdf-notes.json'), ctx.pdfNotes);
   if (ctx.stats === 'vazio') writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsVazio());
+  else if (ctx.stats === 'vazio-congelado') writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsVazioCongelado(ctx.instanteMs));
   else if (ctx.stats) writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsCongelado(ctx.instanteMs, ctx.statsPrefixo));
 }
 /** Cena de backup sintética dos roteiros de Restaurar/Prévia: dois snapshots
  *  válidos (o mais novo manual, o anterior automático), ledger no destino e
  *  `mesa-backup.json` apontando para ele. Nenhum caminho real nem credencial;
- *  o destino fica fora do runtime (quem chama decide a pasta). */
+ *  o destino fica fora do runtime (quem chama decide a pasta). A versão mais
+ *  nova traz uma matéria sintética em `courses/<Matéria>` (`.md`, fora do
+ *  passeio .pdf/.xopp da projeção: o staging do preview em `.backup/staging`
+ *  não muda o hash travado), com origem sintética ausente (stale nos dois
+ *  lados → caixa "Usar as cópias restauradas" marcada por padrão) e uma
+ *  referência à origem no config do snapshot (materialsChanges). */
+export const BACKUP_PREVIA_MATERIAL = Object.freeze({
+  courseId: 'curso-b1',
+  name: 'Estudo (B.1)',
+  archiveBase: 'courses/Estudo (B.1)',
+  sourceDir: '/sintetico/Estudo (B.1)',
+  sourceReal: '/sintetico/Estudo (B.1)',
+  arquivo: 'Aula-sintetica.md',
+});
+export const BACKUP_PREVIA_MATERIAL_PATH = `${BACKUP_PREVIA_MATERIAL.archiveBase}/${BACKUP_PREVIA_MATERIAL.arquivo}`;
+const TEXTO_MATERIAL_BACKUP_PREVIA = '# Aula sintetica restaurada\n\nResumo sintetico da materia.\n';
+const MATERIAIS_BACKUP_PREVIA_RECENTE = Object.freeze([Object.freeze({
+  courseId: BACKUP_PREVIA_MATERIAL.courseId, name: BACKUP_PREVIA_MATERIAL.name,
+  archiveBase: BACKUP_PREVIA_MATERIAL.archiveBase, sourceDir: BACKUP_PREVIA_MATERIAL.sourceDir,
+  sourceReal: BACKUP_PREVIA_MATERIAL.sourceReal,
+})]);
 export const BACKUP_PREVIA_SNAPSHOTS = Object.freeze([
   Object.freeze({
     id: 'snap-20261214T145900000Z-a1b2c3',
     created: '2026-12-14T14:59:00.000Z',
     reason: 'manual',
     label: '',
+    materials: MATERIAIS_BACKUP_PREVIA_RECENTE,
     entries: Object.freeze([
-      Object.freeze({path: 'config.json', kind: 'live', texto: '{"sintese":"config restaurada"}\n'}),
+      Object.freeze({path: 'config.json', kind: 'live', texto: `{"sintese":"config restaurada","materia":{"origem":"${BACKUP_PREVIA_MATERIAL.sourceDir}"}}\n`}),
       Object.freeze({path: 'mesa-backup.json', kind: 'live', texto: '{"sintese":"backup restaurado"}\n'}),
       Object.freeze({path: 'backup-sintetico/nota.txt', kind: 'live', texto: 'nota sintetica restaurada\n'}),
+      Object.freeze({path: BACKUP_PREVIA_MATERIAL_PATH, kind: 'material', courseId: BACKUP_PREVIA_MATERIAL.courseId, texto: TEXTO_MATERIAL_BACKUP_PREVIA}),
     ]),
   }),
   Object.freeze({
@@ -459,6 +502,7 @@ export const BACKUP_PREVIA_SNAPSHOTS = Object.freeze([
     created: '2026-12-13T12:00:00.000Z',
     reason: 'auto',
     label: '',
+    materials: Object.freeze([]),
     entries: Object.freeze([
       Object.freeze({path: 'config.json', kind: 'live', texto: '{"sintese":"config antiga"}\n'}),
       Object.freeze({path: 'backup-sintetico/nota-antiga.txt', kind: 'live', texto: 'nota sintetica antiga\n'}),
@@ -470,10 +514,12 @@ export const BACKUP_PREVIA_SNAPSHOTS = Object.freeze([
 export function resumoSnapshotBackupPrevia(snapshot) {
   const entradas = [...snapshot.entries].map((item) => {
     const bytes = Buffer.from(item.texto, 'utf8');
-    return {path: item.path, kind: item.kind, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), texto: item.texto};
+    return {path: item.path, kind: item.kind, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'),
+      texto: item.texto, ...(item.courseId ? {courseId: item.courseId} : {})};
   }).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const total = entradas.reduce((soma, entrada) => soma + entrada.bytes, 0);
-  return {id: snapshot.id, created: snapshot.created, reason: snapshot.reason, label: snapshot.label || '', entries: entradas, count: entradas.length, bytes: total};
+  const materials = (Array.isArray(snapshot.materials) ? snapshot.materials : []).map((item) => ({...item}));
+  return {id: snapshot.id, created: snapshot.created, reason: snapshot.reason, label: snapshot.label || '', entries: entradas, count: entradas.length, bytes: total, materials};
 }
 function escreverSementeBackupPrevia(raiz, destino) {
   const raizAbs = path.resolve(raiz);
@@ -494,10 +540,10 @@ function escreverSementeBackupPrevia(raiz, destino) {
     const manifesto = {
       format: 1, id: resumo.id, created: resumo.created, reason: resumo.reason, label: resumo.label,
       deskVersion: '1.5.3', host: {platform: 'sintetico', node: 'sintetico'},
-      runtime: {path: '/sintetico/runtime'}, materials: [],
+      runtime: {path: '/sintetico/runtime'}, materials: resumo.materials,
       policy: {binaries: 'include', excluded: 0, excludedBytes: 0, externalAllowlist: 0},
       counts: {entries: resumo.count, bytes: resumo.bytes, excluded: 0, skipped: 0},
-      entries: resumo.entries.map(({path: rel, kind, bytes, sha256}) => ({path: rel, kind, bytes, sha256})),
+      entries: resumo.entries.map(({path: rel, kind, bytes, sha256, courseId}) => ({path: rel, kind, bytes, sha256, ...(courseId ? {courseId} : {})})),
     };
     writeFileSync(path.join(dir, 'manifest.json'), `${JSON.stringify(manifesto, null, 2)}\n`);
     writeFileSync(path.join(dir, 'excluded.json'), `${JSON.stringify({excluded: [], warnings: []}, null, 2)}\n`);
