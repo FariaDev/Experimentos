@@ -16,9 +16,11 @@
 //! 1.5.3 (`title-bar-host.cjs:21-24,33-36` + `main.cjs:181`, sem
 //! `nativeTheme.themeSource`), segue a aparência efetiva do SO
 //! (Light Mode → clara; Dark Mode → escura). O `setup` remove
-//! `FullSizeContentView`, desliga `titlebarAppearsTransparent` e
-//! mantém `NSWindow.appearance = nil` para herdar o `NSApp`, sem
-//! tocar o tema do conteúdo.
+//! `FullSizeContentView`, desliga `titlebarAppearsTransparent`,
+//! mantém `NSWindow.appearance = nil` para herdar o `NSApp` e
+//! devolve `titlebarSeparatorStyle = Automatic` (o `wry` grava
+//! `None`; o Electron padrão deixa o AppKit desenhar a linha de 1 px
+//! no pé da faixa), sem tocar o tema do conteúdo.
 
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -206,12 +208,22 @@ fn aplicar_barra_sistema_mac(app: &tauri::AppHandle) {
 #[cfg(not(target_os = "macos"))]
 fn aplicar_barra_sistema_mac(_app: &tauri::AppHandle) {}
 
+/// O estilo do separador da faixa no macOS: `Automatic` é o padrão
+/// do AppKit que o Electron deixa intocado (o `wry` força `None` ao
+/// criar a webview, suprimindo a linha de 1 px do pé da faixa).
+#[cfg(target_os = "macos")]
+fn estilo_separador_titlebar_mac() -> objc2_app_kit::NSTitlebarSeparatorStyle {
+    objc2_app_kit::NSTitlebarSeparatorStyle::Automatic
+}
+
 /// Mantém a faixa nativa opaca e herdando a aparência efetiva do `NSApp`
 /// na `NSWindow` principal: sai o `FullSizeContentView` (o conteúdo
 /// deixa de ficar sob a faixa, como na janela padrão do Electron),
-/// `titlebarAppearsTransparent` fica desligado e `appearance` em `None`
+/// `titlebarAppearsTransparent` fica desligado, `appearance` em `None`
 /// (o AppKit atualiza a barra sozinho ao alternar Light/Dark no SO,
-/// sem precisar de observador de `AppleInterfaceThemeChangedNotification`).
+/// sem precisar de observador de `AppleInterfaceThemeChangedNotification`
+/// ) e `titlebarSeparatorStyle = Automatic` devolve a linha separadora
+/// de 1 px que o `wry` suprime com `None`.
 #[cfg(target_os = "macos")]
 fn configurar_barra_sistema_mac(janela: &tauri::WebviewWindow, config: ConfigBarraMac) {
     use objc2_app_kit::NSAppearanceCustomization;
@@ -226,6 +238,7 @@ fn configurar_barra_sistema_mac(janela: &tauri::WebviewWindow, config: ConfigBar
     ns_window.setStyleMask(mascara);
     ns_window.setTitlebarAppearsTransparent(config.titlebar_transparente);
     ns_window.setAppearance(None);
+    ns_window.setTitlebarSeparatorStyle(estilo_separador_titlebar_mac());
 }
 
 /// Desliga as decorações do SO quando a barra própria vale (o
@@ -449,6 +462,21 @@ mod testes_barra_titulo {
         assert!(
             corpo.contains("setAppearance(None)"),
             "barra_titulo.rs deve herdar a aparência efetiva do NSApp"
+        );
+        assert!(
+            corpo.contains("setTitlebarSeparatorStyle(estilo_separador_titlebar_mac())"),
+            "barra_titulo.rs deve restaurar o separador da titlebar suprimido pelo wry"
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn separador_da_titlebar_volta_ao_padrao_do_appkit() {
+        // O wry grava `NSTitlebarSeparatorStyle::None`; o Electron padrão
+        // deixa o AppKit desenhar a linha de 1 px (Automatic).
+        assert_eq!(
+            estilo_separador_titlebar_mac(),
+            objc2_app_kit::NSTitlebarSeparatorStyle::Automatic
         );
     }
 
