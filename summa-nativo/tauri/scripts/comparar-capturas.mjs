@@ -28,6 +28,7 @@ import pixelmatch from 'pixelmatch';
 import {PNG} from 'pngjs';
 
 import {validarMetadadoParComparador} from './estado-par-captura.mjs';
+import {acharLadoEmBranco} from './janela-em-branco.mjs';
 
 const LIMIAR_PADRAO = 0.1;
 /* Única pasta onde um par origem="fixture-ci" é aceito (Duet 17/12:
@@ -163,6 +164,12 @@ function compararImagens(arquivo, caminhoA, caminhoB, imgA, imgB, opcoes) {
     throw new ErroNomeado('ERRO_TAMANHOS_DIFERENTES',
       `${caminhoA} ${imgA.width}x${imgA.height} != ${caminhoB} ${imgB.width}x${imgB.height}; `
       + 'esperado mesmo tamanho nos dois lados');
+  }
+  const branco = acharLadoEmBranco(imgA, imgB);
+  if (branco) {
+    throw new ErroNomeado('ERRO_JANELA_EM_BRANCO',
+      `${branco.lado} ${branco.lado === 'porte' ? caminhoB : caminhoA}: blocos com detalhe fiel=${branco.blocosFiel} `
+      + `porte=${branco.blocosPorte}; esperado conteúdo pintado nos dois lados`);
   }
   const mascara = new PNG({width: imgA.width, height: imgA.height});
   const diferentes = pixelmatch(imgA.data, imgB.data, mascara.data,
