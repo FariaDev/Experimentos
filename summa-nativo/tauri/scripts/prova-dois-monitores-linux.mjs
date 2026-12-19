@@ -438,6 +438,7 @@ async function aguardarLinhasIniciais(idJanela, rotulo, limiteMs = 15000) {
   const limite = Date.now() + limiteMs;
   /** @type {{geometria: GeometriaJanela, captura: import('./menu-alt-prova-linux.mjs').CapturaJanela} | null} */
   let anterior = null;
+  let repeticoes = 0;
   let ultimoErro = null;
   while (Date.now() < limite) {
     try {
@@ -449,15 +450,17 @@ async function aguardarLinhasIniciais(idJanela, rotulo, limiteMs = 15000) {
       if (anterior) {
         try {
           validarBarraOculta(anterior.captura, medida.captura, 'captura inicial estável');
-          return medida;
+          repeticoes += 1;
         } catch {
-          /* ainda mudando (primeiro layout/pintura): tenta de novo */
+          repeticoes = 0;
         }
+        if (repeticoes >= 2) return medida;
       }
       anterior = medida;
       ultimoErro = null;
     } catch (falha) {
       anterior = null;
+      repeticoes = 0;
       ultimoErro = falha;
     }
     await esperar(150);
@@ -689,6 +692,10 @@ async function provarMenuAltJanelaPrincipal(binario) {
     await aguardarColocada(filho, () => estado.log, () => estado.erroSpawn);
     const {id} = await aguardarPosicaoEstavel(/** @type {number} */ (filho.pid));
     await esperarMarcadorNoLog(filho, estado, lerLog, /desk\.sondaDispatch/, 'sondaDispatch do boot da principal');
+    /* O boot do renderer muda a UI depois do sondaDispatch (espelhoUi vai
+       de tutorOn=false a tutorOn=true, fontes assentam); mede só depois. */
+    await esperarMarcadorNoLog(filho, estado, lerLog, /desk\.espelhoUi [^\n]*tutorOn\\?":true/, 'espelhoUi com tutorOn=true (boot assentado)');
+    await esperar(1200);
     try {
       return await provarMenuAltDaJanela(id, {
         rotulo: `principal:${normalizarIdX11(id)}`,
