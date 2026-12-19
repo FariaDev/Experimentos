@@ -848,7 +848,7 @@ mod test_integracao_http {
     use std::io::{Read, Write};
     use std::net::TcpStream;
     use std::sync::{Arc, Mutex};
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     const TOKEN_TESTE: &str = "token-de-teste-123456";
 
@@ -1203,11 +1203,30 @@ mod test_integracao_http {
         let de_novo = estado.stop(false);
         assert_eq!(de_novo["state"], "stopped");
         assert_eq!(estado.status()["state"], "stopped");
-        // A porta fecha (a thread aceitadora percebe em até ~20 ms).
-        std::thread::sleep(Duration::from_millis(150));
+        // A porta fecha quando a thread aceitadora percebe o stop (ciclo de
+        // ~20 ms); sob carga o sleep fixo de 150 ms podia não bastar. Espera
+        // com polling até um teto, continuando a exigir que a porta feche.
+        let inicio = Instant::now();
+        let teto = Duration::from_secs(2);
+        let mut fechou = false;
+        loop {
+            match TcpStream::connect(("127.0.0.1", porta2)) {
+                Err(_) => {
+                    fechou = true;
+                    break;
+                }
+                Ok(_) => {}
+            }
+            if inicio.elapsed() >= teto {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
         assert!(
-            TcpStream::connect(("127.0.0.1", porta2)).is_err(),
-            "depois do stop a porta não aceita mais"
+            fechou,
+            "depois do stop a porta não aceita mais: após {:?} (teto {:?}) o connect ainda devolveu Ok (conexão aceita)",
+            inicio.elapsed(),
+            teto
         );
     }
 
