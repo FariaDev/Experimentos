@@ -246,29 +246,33 @@ fn instalar_macos(app: AppHandle) {
         )
     };
     /* O centro mantém o observador vivo enquanto o app roda; descartar o
-       token o removeria (mesma costura do ciclo de estudo). */
+       token o removeria (mesma costura do ciclo de estudo). A janela
+       principal destruída encerra o processo (`casca_fechar_janela`/
+       `RunEvent::Exit`), então o observador vive o mesmo tempo da janela. */
     std::mem::forget(observador);
 }
 
 /// Windows: `WM_DISPLAYCHANGE` (mudança de resolução/arranjo/DPI, enviado a
 /// todas as janelas de topo) e `WM_SETTINGCHANGE` com `SPI_SETWORKAREA`
 /// (área útil, ex.: barra de tarefas) na janela principal, via subclasse da
-/// WndProc que devolve todas as mensagens à WndProc anterior. Sem handler
-/// global nem crate nova: as mensagens chegam na thread do evento do Tauri.
+/// WndProc que devolve todas as mensagens à WndProc anterior e a restaura em
+/// `WM_NCDESTROY` ao destruir a janela. Sem handler global nem crate nova: as
+/// mensagens chegam na thread do evento do Tauri.
 #[cfg(target_os = "windows")]
 fn instalar_windows(app: AppHandle) {
     use std::sync::atomic::{AtomicIsize, AtomicPtr, Ordering};
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{
         CallWindowProcW, SetWindowLongPtrW, GWLP_WNDPROC, SPI_SETWORKAREA, WM_DISPLAYCHANGE,
-        WM_SETTINGCHANGE,
+        WM_NCDESTROY, WM_SETTINGCHANGE,
     };
 
     type Procedimento = unsafe extern "system" fn(HWND, u32, WPARAM, LPARAM) -> LRESULT;
 
     static ANTERIOR: AtomicIsize = AtomicIsize::new(0);
-    /* Contexto e procedimento ficam vivos enquanto o app roda, como no
-       callback de energia em `lib.rs` (Box vazado pelo processo inteiro). */
+    /* Contexto e procedimento ficam vivos enquanto a janela existe, como no
+       callback de energia em `lib.rs`; a subclasse é removida em
+       `WM_NCDESTROY`, que solta o `AppHandle` encaixotado. */
     static APP: AtomicPtr<AppHandle> = AtomicPtr::new(std::ptr::null_mut());
 
     unsafe extern "system" fn ao_evento_de_tela(
@@ -277,6 +281,21 @@ fn instalar_windows(app: AppHandle) {
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> LRESULT {
+        if msg == WM_NCDESTROY {
+            let anterior = ANTERIOR.swap(0, Ordering::SeqCst);
+            let ponteiro = APP.swap(std::ptr::null_mut(), Ordering::SeqCst);
+            if !ponteiro.is_null() {
+                drop(unsafe { Box::from_raw(ponteiro) });
+            }
+            if anterior == 0 {
+                return LRESULT(0);
+            }
+            unsafe {
+                let _ = SetWindowLongPtrW(hwnd, GWLP_WNDPROC, anterior);
+                let procedimento: Procedimento = std::mem::transmute(anterior);
+                return CallWindowProcW(Some(procedimento), hwnd, msg, wparam, lparam);
+            }
+        }
         if msg == WM_DISPLAYCHANGE
             || (msg == WM_SETTINGCHANGE && wparam.0 == SPI_SETWORKAREA.0 as usize)
         {
@@ -313,7 +332,10 @@ fn instalar_windows(app: AppHandle) {
 /// Linux: sinais do GDK (`GdkDisplay::monitor-added`/`monitor-removed` desde a
 /// 3.22 e `GdkScreen::monitors-changed`) — o equivalente GTK dos eventos
 /// `display-removed`/`display-metrics-changed` do Electron. O crate `gtk` já é
-/// dependência do SO e reexporta `gdk`; os handlers rodam no laço principal.
+/// dependência do SO e reexporta `gdk`; os handlers rodam no laço principal e
+/// ficam ligados ao `GdkDisplay` padrão até o processo encerrar (a janela
+/// principal destruída encerra o app; `casca_fechar_janela`/`RunEvent::Exit`),
+/// vivendo o mesmo tempo da janela.
 #[cfg(target_os = "linux")]
 fn instalar_linux(app: AppHandle) {
     use gtk::gdk;
@@ -496,6 +518,9 @@ mod testes {
             "NSApplicationDidChangeScreenParametersNotification",
             "WM_DISPLAYCHANGE",
             "SPI_SETWORKAREA",
+            "WM_NCDESTROY",
+            "SetWindowLongPtrW(hwnd, GWLP_WNDPROC, anterior)",
+            "CallWindowProcW(Some(procedimento), hwnd, msg, wparam, lparam)",
             "connect_monitor_added",
             "connect_monitor_removed",
             "connect_monitors_changed",
