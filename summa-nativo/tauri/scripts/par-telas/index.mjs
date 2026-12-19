@@ -13,9 +13,14 @@ import livrosIndice from './livros-indice.mjs';
 import livrosLeitura from './livros-leitura.mjs';
 import marcas from './marcas.mjs';
 import marcasForm from './marcas-form.mjs';
+import materiasCofre from './materias-cofre.mjs';
 import menuEn from './menu-en.mjs';
 import menuPt from './menu-pt.mjs';
 import notas from './notas.mjs';
+import phoneStopped from './phone-stopped.mjs';
+import planoEstudo from './plano-estudo.mjs';
+import planoVazio from './plano-vazio.mjs';
+import revisoes from './revisoes.mjs';
 import rodadaTravada from './rodada-travada.mjs';
 import sidechatChip from './sidechat-chip.mjs';
 import sidechatLateral from './sidechat-lateral.mjs';
@@ -33,9 +38,14 @@ export const TELAS = Object.freeze({
   'livros-leitura': livrosLeitura,
   marcas,
   'marcas-form': marcasForm,
+  'materias-cofre': materiasCofre,
   'menu-en': menuEn,
   'menu-pt': menuPt,
   notas,
+  'phone-stopped': phoneStopped,
+  'plano-estudo': planoEstudo,
+  'plano-vazio': planoVazio,
+  revisoes,
   'rodada-travada': rodadaTravada,
   'sidechat-chip': sidechatChip,
   'sidechat-lateral': sidechatLateral,

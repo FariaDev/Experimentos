@@ -21,7 +21,7 @@ const RAIZ_TAURI = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const SCRIPTS = path.join(RAIZ_TAURI, 'scripts');
 const CLI = path.join(SCRIPTS, 'capturar-par-tela.mjs');
 
-const ESPERADAS = ['backup', 'backup-previa', 'backup-restaurar', 'busca', 'leitores', 'livros-arxiv', 'livros-estante', 'livros-indice', 'livros-leitura', 'marcas', 'marcas-form', 'menu-en', 'menu-pt', 'notas', 'rodada-travada', 'sidechat-chip', 'sidechat-lateral', 'tutor-state'];
+const ESPERADAS = ['backup', 'backup-previa', 'backup-restaurar', 'busca', 'leitores', 'livros-arxiv', 'livros-estante', 'livros-indice', 'livros-leitura', 'marcas', 'marcas-form', 'materias-cofre', 'menu-en', 'menu-pt', 'notas', 'phone-stopped', 'plano-estudo', 'plano-vazio', 'revisoes', 'rodada-travada', 'sidechat-chip', 'sidechat-lateral', 'tutor-state'];
 
 function comBase(usar) {
   const base = mkdtempSync(path.join(tmpdir(), 'par-telas-'));
@@ -194,6 +194,27 @@ test('fixture de livros: indice na versao atual, tutor.json presente e somente d
   assert.deepEqual(marcas.paginas, [{pagina: 1}], 'pagina 1 marcada');
   assert.equal(marcas.trechos.length, 1, 'um trecho marcado');
   assert.match(marcas.trechos[0].id, /^[a-f0-9-]{36}$/, 'id de trecho no formato esperado');
+});
+
+test('seleção: sete tempos, 28 fotos e validadores do par fiel/porte nos dois temas', async () => {
+  const {ESTADOS_SELECAO, fotosSelecao, validarSelecaoAntes, validarTintaReaberta} = await import('../scripts/par-telas/selecao-apoio.mjs');
+  assert.deepEqual([...ESTADOS_SELECAO], ['antes', 'selecao', 'citar', 'enviado', 'tinta-dialogo', 'tinta-salva', 'tinta-reaberta']);
+  const todas = ['claro', 'escuro'].flatMap((tema) => ['fiel', 'porte'].flatMap((lado) => fotosSelecao(lado, tema)));
+  assert.equal(todas.length, 28, 'sete tempos x dois lados x dois temas');
+  assert.equal(new Set(todas).size, 28, 'nomes de foto únicos');
+  for (const nome of todas) {
+    assert.equal(existsSync(path.join(RAIZ_TAURI, 'capturas-prova-b11sel', nome)), true, `foto ${nome} em capturas-prova-b11sel`);
+  }
+  assert.throws(() => validarSelecaoAntes([], {lado: 'fiel'}), (erro) => {
+    assert.match(erro.message, /recebido/);
+    assert.match(erro.message, /esperado/);
+    return true;
+  });
+  assert.throws(() => validarTintaReaberta([], {lado: 'porte'}), (erro) => {
+    assert.match(erro.message, /recebido/);
+    assert.match(erro.message, /esperado/);
+    return true;
+  });
 });
 
 test('escopo por id acha o caminho e recusa ausente/duplicado nomeando recebido e esperado', () => {

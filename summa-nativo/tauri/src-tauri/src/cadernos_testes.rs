@@ -186,6 +186,138 @@ fn symlink_no_caminho_da_sobra_e_mantido_sem_tocar_no_alvo() {
     assert!(runtime.join(MARKER_NAME).exists());
 }
 
+const FILHO_CADERNOS: &str = "SUMMA_TESTE_FILHO_CADERNOS";
+
+fn atender_filho_cadernos() -> bool {
+    let Ok(modo) = std::env::var(FILHO_CADERNOS) else { return false; };
+    if modo != "teste" && modo != "normal" {
+        return false;
+    }
+    let resultado = casca_cadernos_limpar();
+    assert!(resultado.ran, "a limpeza deveria rodar no filho ({modo})");
+    true
+}
+
+fn rodar_filho_da_limpeza(nome_teste: &str, modo: &str, ambiente: &[(&str, &OsStr)]) {
+    let exe = std::env::current_exe().unwrap();
+    let mut comando = std::process::Command::new(exe);
+    comando.arg(nome_teste).arg("--nocapture")
+        .env(FILHO_CADERNOS, modo)
+        .env_remove("SUMMA_NATIVO_CASCA_DIR")
+        .env_remove("SUMMA_NATIVO_SEM_REDE")
+        .env_remove("LEARNING_DESK_RUNTIME")
+        .env_remove("XDG_CONFIG_HOME")
+        .env_remove("LOCALAPPDATA")
+        .env_remove("APPDATA")
+        .env_remove("USERPROFILE");
+    for (chave, valor) in ambiente {
+        comando.env(chave, valor);
+    }
+    let saida = comando.output().unwrap();
+    assert!(saida.status.success(), "filho {modo} falhou: {}\n{}",
+        String::from_utf8_lossy(&saida.stdout), String::from_utf8_lossy(&saida.stderr));
+}
+
+fn rodar_cenario_modo_teste(
+    home_falso: &Path,
+    runtime: &Path,
+    marcadores: &[(&str, &OsStr)],
+    log_em: Option<&Path>,
+) {
+    let xdg = home_falso.join(".config");
+    let plugins = plugins_em(home_falso);
+    preparar_runtime(runtime);
+    escrever_plugin(&plugins.join(PLUGIN_NAME), None, None, Some("ok"));
+    let mut ambiente: Vec<(&str, &OsStr)> = vec![
+        ("HOME", home_falso.as_os_str()),
+        ("XDG_CONFIG_HOME", xdg.as_os_str()),
+    ];
+    ambiente.extend_from_slice(marcadores);
+    rodar_filho_da_limpeza(
+        "limpeza_em_modo_de_teste_preserva_plugin_em_home_falso_fora_da_base",
+        "teste",
+        &ambiente,
+    );
+    assert_eq!(fs::read_to_string(plugins.join(PLUGIN_NAME).join("main.lua")).unwrap(), "-- mesa\n");
+    assert!(plugins.join(PLUGIN_NAME).join(MANIFEST_NAME).exists());
+    assert!(!runtime.join("notebook-ink").exists());
+    assert!(!runtime.join("ink-convert-bridge.json").exists());
+    assert!(!runtime.join("opencode-workspaces/notebook-ink").exists());
+    assert!(runtime.join(MARKER_NAME).exists());
+    if let Some(casca) = log_em {
+        let log = fs::read_to_string(casca.join("desk.log")).unwrap_or_default();
+        assert!(log.contains("notebook-ink") && log.contains("apagado"), "log da limpeza: {log}");
+        assert!(!log.contains(PLUGIN_NAME), "em teste o plugin não entra na limpeza: {log}");
+    }
+}
+
+#[test]
+fn limpeza_em_modo_de_teste_preserva_plugin_em_home_falso_fora_da_base() {
+    if atender_filho_cadernos() { return; }
+    /* Guarda de isolamento (ambienteIsolado): SEM_REDE=1 + CASCA_DIR. */
+    let tmp = tempfile::tempdir().unwrap();
+    let casca = tmp.path().join("base-isolada").join("casca");
+    let home_falso = tmp.path().join("home-falso");
+    rodar_cenario_modo_teste(
+        &home_falso,
+        &casca.join("runtime"),
+        &[
+            ("SUMMA_NATIVO_CASCA_DIR", casca.as_os_str()),
+            ("SUMMA_NATIVO_SEM_REDE", OsStr::new("1")),
+        ],
+        Some(&casca),
+    );
+    /* Migração E2E (semCascaDir): só o marcador de teste/prova. */
+    let tmp_sem_casca = tempfile::tempdir().unwrap();
+    let runtime = tmp_sem_casca.path().join("base-isolada").join("runtime");
+    let home = tmp_sem_casca.path().join("home-falso");
+    rodar_cenario_modo_teste(
+        &home,
+        &runtime,
+        &[
+            ("SUMMA_NATIVO_SEM_REDE", OsStr::new("1")),
+            ("LEARNING_DESK_RUNTIME", runtime.as_os_str()),
+        ],
+        None,
+    );
+    /* Sonda que tira SEM_REDE mas segue na cópia isolada (CASCA_DIR). */
+    let tmp_copia = tempfile::tempdir().unwrap();
+    let copia = tmp_copia.path().join("base-isolada").join("casca");
+    let home_copia = tmp_copia.path().join("home-falso");
+    rodar_cenario_modo_teste(
+        &home_copia,
+        &copia.join("runtime"),
+        &[("SUMMA_NATIVO_CASCA_DIR", copia.as_os_str())],
+        Some(&copia),
+    );
+}
+
+#[test]
+fn limpeza_normal_apaga_plugin_e_sobras_sem_marcador_de_teste() {
+    if atender_filho_cadernos() { return; }
+    let tmp = tempfile::tempdir().unwrap();
+    let home_falso = tmp.path().join("home-normal");
+    let xdg = home_falso.join(".config");
+    let plugins = plugins_em(&home_falso);
+    let runtime = tmp.path().join("runtime-normal");
+    preparar_runtime(&runtime);
+    escrever_plugin(&plugins.join(PLUGIN_NAME), None, None, Some("ok"));
+    rodar_filho_da_limpeza(
+        "limpeza_normal_apaga_plugin_e_sobras_sem_marcador_de_teste",
+        "normal",
+        &[
+            ("HOME", home_falso.as_os_str()),
+            ("XDG_CONFIG_HOME", xdg.as_os_str()),
+            ("LEARNING_DESK_RUNTIME", runtime.as_os_str()),
+        ],
+    );
+    assert!(!plugins.join(PLUGIN_NAME).exists());
+    assert!(!runtime.join("notebook-ink").exists());
+    assert!(!runtime.join("ink-convert-bridge.json").exists());
+    assert!(!runtime.join("opencode-workspaces/notebook-ink").exists());
+    assert!(runtime.join(MARKER_NAME).exists());
+}
+
 #[test]
 fn pastas_de_plugins_do_xournal_por_so() {
     assert_eq!(

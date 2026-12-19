@@ -12,6 +12,8 @@ export {
   PREFIXO_STATS_LIVRO_RECAPTURA,
   indiceLivroRecaptura, leituraLivroRecaptura, marcasLivroRecaptura, tutorLivroRecaptura, gerarPdfLivroRecaptura,
   pngCapaLivroRecaptura, idLivroRecaptura,
+  TAREFAS_PLANO_RECAPTURA, NOTAS_PLANO_RECAPTURA, NOME_PROVA_RECAPTURA, PERGUNTAS_REVISAO_RECAPTURA,
+  PREFIXO_STATS_RECAPTURA, planoEstudoRecaptura, sementeRevisaoRecaptura,
   textoStoreStatsCongelado, hashEstadoDados, montarEstadoTravado,
   conferirEstadoTravado, metadadoDoPar, hashEstadoAtual,
 } from './estado-travado/nucleo.mjs';
