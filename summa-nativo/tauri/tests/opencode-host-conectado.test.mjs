@@ -36,6 +36,7 @@ const CONEXOES = Object.freeze({
   openai: Object.freeze([Object.freeze({type: 'credential', id: 'cred_sintetica_openai', label: 'Conta sintética', method: 'oauth'})]),
   xai: Object.freeze([Object.freeze({type: 'credential', id: 'cred_sintetica_xai', label: 'Conta sintética', method: 'oauth'})]),
 });
+const PASTA_COFRE = 'cofre-sintetico-do-par';
 
 function comBase(usar) {
   const base = mkdtempSync(path.join(tmpdir(), 'opencode-host-conectado-'));
@@ -86,6 +87,12 @@ test('semente opencode-host conectados: fake-seed.json com connections sintétic
       const padrao = montarEstadoTravado('opencode-host', {lado: 'fiel', raiz: path.join(base, 'padrao'), tema, instanteMs: INSTANTE});
       assert.equal(fiel.hash, porte.hash, 'mesmo hash lógico fiel x porte com connections');
       assert.equal(fiel.hash, padrao.hash, 'connections fica fora da projeção (hash igual ao default)');
+      for (const montado of [fiel, porte]) {
+        const config = JSON.parse(readFileSync(path.join(montado.raiz, 'config.json'), 'utf8'));
+        const vault = path.join(montado.raiz, PASTA_COFRE);
+        assert.equal(config.vaultPath, vault, `${montado.lado}: vaultPath na pasta final determinística do cofre (sem o sufixo mkdtemp)`);
+        assert.equal(existsSync(vault), true, `${montado.lado}: pasta do cofre dentro da base isolada`);
+      }
       assert.equal(conferirEstadoTravado({nome: 'opencode-host', lado: 'fiel', raiz: fiel.raiz, hashDeclarado: fiel.hash}).ok, true, 'fiel confere no disco');
       assert.equal(conferirEstadoTravado({nome: 'opencode-host', lado: 'porte', raiz: porte.raiz, hashDeclarado: porte.hash}).ok, true, 'porte confere no disco');
       for (const lado of [fiel, porte]) {

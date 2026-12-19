@@ -26,6 +26,7 @@ const ESTADO_TEXTO = '---\ncourse: Physics I\n---\n';
 const CADASTRADA = 'Estudo (B.1)';
 const PLANO_VAZIO = {tasks: [], notes: '', exams: [], examDismissedOn: ''};
 const SHA_ESTADO = createHash('sha256').update(ESTADO_TEXTO).digest('hex');
+const PASTA_COFRE = 'cofre-sintetico-do-par';
 
 function comBase(usar) {
   const base = mkdtempSync(path.join(tmpdir(), 'materias-cofre-'));
@@ -62,9 +63,11 @@ test('semente materias-cofre: cadastrada + pasta nova com _state.md sem cadastro
         const cf = conferirEstadoTravado({nome: ESTADO, lado, raiz: montado.raiz, hashDeclarado: montado.hash});
         assert.equal(cf.ok, true, `${lado} ${tema}: confere (${cf.divergencias.join('; ')})`);
         const config = ler(path.join(montado.raiz, 'config.json'));
-        assert.equal(config.vaultPath, montado.raiz, `${lado}: vaultPath aponta a raiz isolada do cofre`);
+        const vault = path.join(montado.raiz, PASTA_COFRE);
+        assert.equal(config.vaultPath, vault, `${lado}: vaultPath na pasta final determinística do cofre (sem o sufixo mkdtemp da base)`);
+        assert.equal(existsSync(vault), true, `${lado}: pasta do cofre criada dentro da base isolada`);
         assert.deepEqual(config.courses.map((/** @type {any} */ c) => c.id), ['curso-b1'], `${lado}: só a matéria cadastrada no config`);
-        const dirCofre = path.join(montado.raiz, 'Courses', PASTA);
+        const dirCofre = path.join(vault, 'Courses', PASTA);
         assert.equal(existsSync(path.join(dirCofre, '_state.md')), true, `${lado}: Courses/${PASTA}/_state.md semeado`);
         assert.equal(readFileSync(path.join(dirCofre, '_state.md'), 'utf8'), ESTADO_TEXTO, `${lado}: _state.md sintético`);
         const jsonEstado = ler(path.join(montado.raiz, lado === 'fiel' ? 'desk.json' : 'estado.json'));
@@ -89,7 +92,7 @@ test('semente materias-cofre: cadastrada + pasta nova com _state.md sem cadastro
 test('estado/hash: alterar o _state.md da pasta descoberta muda o hash e reprova a conferência; estado sem cofre segue null', () => {
   comBase((base) => {
     const montado = montar(path.join(base, 'fiel'), 'fiel');
-    writeFileSync(path.join(montado.raiz, 'Courses', PASTA, '_state.md'), '# estado alterado\n');
+    writeFileSync(path.join(montado.raiz, PASTA_COFRE, 'Courses', PASTA, '_state.md'), '# estado alterado\n');
     const conferido = conferirEstadoTravado({nome: ESTADO, lado: 'fiel', raiz: montado.raiz, hashDeclarado: montado.hash});
     assert.equal(conferido.ok, false, 'hash alterado reprova a conferência');
     assert.notEqual(conferido.hash, montado.hash);
