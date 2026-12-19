@@ -4,19 +4,18 @@
    somente-leitura dos stores fiéis — descritores nativos
    (`src/agents/conversations.cjs` + `conversation-part-validation.mts` +
    `conversation-attachments.cjs`), normalização de histórico
-   (`src/agents/history.cjs`), Pi JSONL (`legacyHistory` +
-   `sessionPreviewFromJsonl` degradado de `tutor-engine-host.cjs`/`lib.cjs`),
-   laterais (`sidechat-store.cjs`) e atividades (`activity-store.cjs`).
-   Nada aqui escreve arquivo: quem lê é o comando Rust `casca_legado_*`
-   (contenção + tetos); este módulo só valida texto, normaliza mensagens
-   para a forma que o renderer fiel já desenha e resolve anexos por
-   referência. Arquivo corrompido/ilegível é pulado (null) ou, quando o
-   registro migrado (`estado.json`) o conhecia, listado como indisponível —
-   nunca derruba a lista, como no host fiel (`sessionInfo`). */
+   (`src/agents/history.cjs`), laterais (`sidechat-store.cjs`) e atividades
+   (`activity-store.cjs`). Pi antigo (`.jsonl`) cortado pelo Lucas 18/12:
+   não é lido/listado aqui. Nada aqui escreve arquivo: quem lê é o comando
+   Rust `casca_legado_*` (contenção + tetos); este módulo só valida texto,
+   normaliza mensagens para a forma que o renderer fiel já desenha e resolve
+   anexos por referência. Arquivo corrompido/ilegível é pulado (null) ou,
+   quando o registro migrado (`estado.json`) o conhecia, listado como
+   indisponível — nunca derruba a lista, como no host fiel (`sessionInfo`). */
 
 import {
   MAX_ARGUMENTOS, MAX_DETALHES, MAX_FERRAMENTA, MAX_FONTE, MAX_IMAGEM_BYTES, MAX_IMAGEM_CHARS,
-  MAX_MODELO, MAX_PARTES, MAX_TEXTO, camposModeloLegado, cortar, ehObjetoLegado, normalizarMensagensLegadas, textoLegado,
+  MAX_MODELO, MAX_PARTES, MAX_TEXTO, cortar, ehObjetoLegado, normalizarMensagensLegadas, textoLegado,
 } from './leitor-mensagens.mjs';
 
 const PREFIXO_LEGADO = 'legado:';
@@ -31,7 +30,6 @@ const MAX_DIGEST_LATERAL = 200000;
 const RE_ANEXO = /^[0-9a-f]{64}\.[a-z0-9]{1,8}$/;
 const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const RE_DESCRITOR_LEGADO = /^(claude|opencode)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/;
-const RE_PI_LEGADO = /^pi-\d+\.jsonl$/;
 const RE_SESSAO_WIRE = /^ses[A-Za-z0-9_-]{1,80}$/;
 const RE_ID_LATERAL_LEGADO = /^sc-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -40,6 +38,11 @@ const RE_ID_LATERAL_LEGADO = /^sc-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 function baseDeRelativo(rel) {
   const partes = String(rel || '').split('/');
   return partes[partes.length - 1] || '';
+}
+
+/** @param {string} rel @returns {boolean} nome de JSONL do Pi antigo (cortado; nada nele é lido) */
+function ehArquivoPiLegado(rel) {
+  return /^pi-\d+\.jsonl$/.test(baseDeRelativo(rel));
 }
 
 
@@ -139,48 +142,6 @@ function analisarDescritorNativo(texto, rel) {
 
 
 
-/* ---------- Pi JSONL (espelho de `legacyHistory` + prévia degradada) ---------- */
-
-/**
- * @param {unknown} texto @returns {{messages: Record<string, any>[], preview: string, started: number}}
- */
-function analisarConversaPi(texto) {
-  const parcial = typeof texto === 'string' ? texto.slice(0, 200000) : '';
-  /** @type {Record<string, any>[]} */
-  const messages = [];
-  let started = 0;
-  let preview = '';
-  for (const linha of parcial.split('\n')) {
-    if (!linha.trim()) continue;
-    /** @type {any} */
-    let entrada;
-    try { entrada = JSON.parse(linha); } catch { continue; }
-    if (!ehObjetoLegado(entrada)) continue;
-    if (!started && entrada.type === 'session') {
-      const carimbo = Date.parse(textoLegado(entrada.timestamp));
-      if (Number.isFinite(carimbo) && carimbo > 0) started = carimbo;
-    }
-    const msg = ehObjetoLegado(entrada.message) ? entrada.message : entrada;
-    const papel = textoLegado(msg.role || entrada.role);
-    if (papel !== 'user' && papel !== 'assistant') continue;
-    const partes = typeof msg.content === 'string' ? [msg.content]
-      : Array.isArray(msg.content)
-        ? msg.content.filter((p) => p && (p.type === 'text' || typeof p === 'string'))
-            .map((p) => typeof p === 'string' ? p : (p.text || ''))
-        : [];
-    const valor = partes.join('\n').trim();
-    if (!valor) continue;
-    const brutoModelo = msg.model ?? entrada.model;
-    const modelo = papel === 'assistant'
-      ? camposModeloLegado(brutoModelo && typeof brutoModelo === 'object'
-          ? brutoModelo : {id: brutoModelo, provider: msg.provider ?? entrada.provider})
-      : null;
-    messages.push({role: papel, content: [{type: 'text', text: valor}], ...(modelo || {})});
-    if (!preview && papel === 'user') preview = valor.replace(/\s+/g, ' ').trim().slice(0, 48);
-  }
-  return {messages, preview, started};
-}
-
 /* ---------- laterais (espelho de sidechat-store.cjs) ---------- */
 
 /** @param {unknown} bruto @returns {{path: string, page: number}[] | null} */
@@ -234,7 +195,7 @@ function analisarDescritorLateral(texto, id) {
   const descritor = {...bruto, nativePath: bruto.claude ?? null};
   delete descritor.claude;
   if (descritor.schemaVersion !== 1 || descritor.id !== id) return null;
-  if (!['pi', 'claude', 'opencode'].includes(descritor.engine)) return null;
+  if (!['claude', 'opencode'].includes(descritor.engine)) return null;
   if (typeof descritor.mainSession !== 'string' || !descritor.mainSession) return null;
   if (typeof descritor.courseId !== 'string') return null;
   if (!Number.isFinite(descritor.createdAt) || descritor.createdAt < 0) return null;
@@ -244,9 +205,7 @@ function analisarDescritorLateral(texto, id) {
   const contexto = contextoLateralLegado(descritor.context);
   if (!contexto) return null;
   if (typeof descritor.contextDeliveredKey !== 'string') return null;
-  if (descritor.engine === 'pi') {
-    if (typeof descritor.session !== 'string' || !descritor.session || descritor.nativePath != null) return null;
-  } else if (typeof descritor.nativePath !== 'string' || !descritor.nativePath || descritor.session != null) {
+  if (typeof descritor.nativePath !== 'string' || !descritor.nativePath || descritor.session != null) {
     return null;
   }
   const entrega = entregaLateralLegada(descritor.delivery);
@@ -289,7 +248,7 @@ function montarAtividadesLegadas(arquivos, tokenPorUuid = new Map()) {
       conversationId = relConversa ? `${PREFIXO_LEGADO}${relConversa}` : `${PREFIXO_LEGADO}id:${uuid}`;
     } else if (typeof indice.conversationId === 'string' && indice.conversationId) {
       const base = indice.conversationId.replace(/\\/g, '/').split('/').pop() || '';
-      conversationId = RE_DESCRITOR_LEGADO.test(base) || RE_PI_LEGADO.test(base)
+      conversationId = RE_DESCRITOR_LEGADO.test(base)
         ? `${PREFIXO_LEGADO}conversations/${base}` : `${PREFIXO_LEGADO}${indice.conversationId}`;
     }
     if (!conversationId) continue;
@@ -467,4 +426,4 @@ function relativoDeToken(token) {
 
 /* ---------- fábrica sobre o transporte (comandos casca_legado_*) ---------- */
 
-export {PREFIXO_LEGADO, PREVISAO_INDISPONIVEL, RE_DESCRITOR_LEGADO, RE_ID_LATERAL_LEGADO, RE_PI_LEGADO, analisarConversaPi, analisarDescritorLateral, baseDeRelativo, ehObjetoLegado, ehRetomavelLegada, ehRetomavelLateralLegado, analisarDescritorNativo, mesclarHistoricoRetomada, montarAtividadesLegadas, normalizarMensagensLegadas, relativoDeToken, rotuloDeSessaoLegada, textoLegado, tokenDeRelativo};
+export {PREFIXO_LEGADO, PREVISAO_INDISPONIVEL, RE_DESCRITOR_LEGADO, RE_ID_LATERAL_LEGADO, ehArquivoPiLegado, analisarDescritorLateral, baseDeRelativo, ehObjetoLegado, ehRetomavelLegada, ehRetomavelLateralLegado, analisarDescritorNativo, mesclarHistoricoRetomada, montarAtividadesLegadas, normalizarMensagensLegadas, relativoDeToken, rotuloDeSessaoLegada, textoLegado, tokenDeRelativo};

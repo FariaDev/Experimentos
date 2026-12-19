@@ -5,16 +5,16 @@
    `activities.json`) — histórico legado invisível (lacuna [~] da PARIDADE).
    Este teste sobe o shim-boot real sobre um invoke fake que serve comandos
    `casca_legado_*` de um FS virtual sintético no layout real da fiel
-   (descritores claude/opencode, Pi JSONL com linha corrompida, anexo por
-   conteúdo, sidechat com envelope de contexto, activity com doc+estado,
-   descritor corrompido registrado) e prova listar → abrir → lateral →
-   atividades, isolamento por matéria/Livre, e legados + lojas do porte
-   intactos. Falha sem o leitor (nada legado aparece); passa com ele. */
+   (descritores claude/opencode, anexo por conteúdo, sidechat com envelope de
+   contexto, activity com doc+estado, descritor corrompido registrado; o
+   `.jsonl` do Pi antigo fica no disco e não é listado/lido: cortado o Lucas
+   18/12) e prova listar → abrir → lateral → atividades, isolamento por
+   matéria/Livre, e legados + lojas do porte intactos. Falha sem o leitor
+   (nada legado aparece); passa com ele. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  analisarConversaPi, analisarDescritorLateral, analisarDescritorNativo,
-  montarAtividadesLegadas,
+  analisarDescritorLateral, analisarDescritorNativo, montarAtividadesLegadas,
 } from '../casca-real/leitor-legado.mjs';
 import {tratarComandoLateral} from './ajuda-loja-lateral.mjs';
 import {parseMessage} from '../casca-real/src/i18n.mjs';
@@ -153,14 +153,6 @@ test('leitor: descritor válido passa e corrompido/estrangeiro vira null', () =>
     'motor do nome manda: claude em nome opencode não passa');
 });
 
-test('leitor: Pi lê falas de texto na ordem, pula linha corrompida, prévia é a 1ª fala do aluno', () => {
-  const pi = analisarConversaPi(piJsonl);
-  assert.deepEqual(pi.messages.map((m) => m.content[0].text),
-    ['Explique derivada', 'Derivada é taxa de variação.']);
-  assert.equal(pi.preview, 'Explique derivada');
-  assert.equal(pi.started, Date.parse('2023-11-14T22:13:23.000Z'));
-});
-
 test('leitor: lateral em disco troca `claude` por nativePath e corrompido vira null', () => {
   const lateral = analisarDescritorLateral(JSON.stringify(descritorLateralDisco), `sc-${SC_BOM}`);
   assert.equal(lateral?.nativePath, `${BASE_ANTIGA}/conversations/opencode-${SC_BOM}.json`);
@@ -268,7 +260,7 @@ function linhaPorTitulo(linhas, titulo) {
   return linhas.find((l) => l.title === titulo);
 }
 
-test('biblioteca: lista legado (claude/opencode/pi/livre/corrompido) junto do porte, na ordem fiel', async () => {
+test('biblioteca: lista legado (claude/opencode/livre/corrompido) junto do porte, na ordem fiel; Pi antigo fora', async () => {
   await pronto;
   const linhas = await desk.libraryChats();
   assert.ok(linhas.some((l) => l.title === 'Porte atual'), 'sessão do porte continua');
@@ -277,8 +269,8 @@ test('biblioteca: lista legado (claude/opencode/pi/livre/corrompido) junto do po
   assert.equal(claude?.courseId, 'curso-b1');
   const opencode = linhaPorTitulo(linhas, 'Equações do 1º grau');
   assert.equal(opencode?.engine, 'opencode');
-  const pi = linhas.find((l) => l.engine === 'pi' && l.courseId === 'curso-b1');
-  assert.equal(pi?.title, 'Explique derivada', 'prévia Pi é a primeira fala do aluno');
+  assert.equal(linhas.some((l) => l.engine === 'pi' || l.title === 'Explique derivada'), false,
+    'Pi antigo (.jsonl) cortado não aparece na biblioteca');
   const livre = linhaPorTitulo(linhas, 'Pergunta livre antiga');
   assert.equal(livre?.courseId, 'mesa-free');
   const corrompida = linhas.find((l) => l.preview === 'Sessão indisponível — arquivo preservado');
@@ -292,7 +284,7 @@ test('seletor de histórico: só as conversas da matéria corrente (porte + lega
   const lista = await desk.conversations();
   const titulos = lista.map((l) => l.title || l.label);
   assert.ok(titulos.includes('O que é fração?'), `claude legado na matéria: ${JSON.stringify(titulos)}`);
-  assert.ok(lista.some((l) => l.engine === 'pi'), 'pi legado na matéria');
+  assert.equal(lista.some((l) => l.engine === 'pi' || String(l.path || '').includes('pi-7.jsonl')), false, 'pi antigo fora da matéria');
   assert.ok(!titulos.some((t) => String(t).includes('Pergunta livre antiga')), 'livre não vaza para a matéria');
   assert.ok(lista.some((l) => l.path === CAMINHO_PORTE), 'sessão do porte (descritor) continua no seletor');
   assert.ok(!lista.some((l) => String(l.path || '').startsWith('tutor/')), 'nada de caminho tutor/ na loja viva');
@@ -316,15 +308,12 @@ test('abrir legado: mensagens na ordem, imagem do anexo resolvida, toolCall/tool
   assert.equal(carga.messages[2].content[0].text, 'atividade criada');
 });
 
-test('abrir Pi legado pelo seletor: falas de texto, linha corrompida fora', async () => {
-  const carga = await desk.openSession(`legado:${arquivoPi}`);
-  assert.deepEqual(carga.messages.map((m) => m.content[0].text),
-    ['Explique derivada', 'Derivada é taxa de variação.']);
-  assert.equal(carga.engine, 'pi');
+test('abrir Pi legado pelo seletor: token .jsonl Pi antigo é recusado (cortado 18/12)', async () => {
+  await assert.rejects(() => desk.openSession(`legado:${arquivoPi}`), /Conversa legada inválida/);
 });
 
 test('enviar numa conversa legada aberta é recusado como somente leitura (não vai ao tutor do porte)', async () => {
-  await desk.openSession(`legado:${arquivoPi}`);
+  await desk.openSession(`legado:${arquivoClaude}`);
   await assert.rejects(desk.prompt({text: 'continua?'}), /somente leitura/i);
 });
 

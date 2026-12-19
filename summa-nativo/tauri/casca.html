@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ZAbefvc4P8mFuxNKDF8T54Asg5Uo+9LFvuwQn+kaiKk=' 'wasm-unsafe-eval' 'sha256-ZAbefvc4P8mFuxNKDF8T54Asg5Uo+9LFvuwQn+kaiKk=' 'sha256-ZAbefvc4P8mFuxNKDF8T54Asg5Uo+9LFvuwQn+kaiKk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-DsPfDRf+qqPPajfNBbpmW55nS0/lm5AY76UE4fYbmFM=' 'wasm-unsafe-eval' 'sha256-DsPfDRf+qqPPajfNBbpmW55nS0/lm5AY76UE4fYbmFM=' 'sha256-DsPfDRf+qqPPajfNBbpmW55nS0/lm5AY76UE4fYbmFM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2564,32 +2564,6 @@ const MAX_IMPORTED_TRANSCRIPT = 50000;
 const TRANSCRIPT_PREVIEW_CHARS = 280;
 const PAPEIS_CONVERSA = {user: 'user', assistant: 'assistant'};
 
-/** @param {unknown} content @returns {string} */
-function textoMensagemPi(content) {
-  if (typeof content === 'string') return content.trim();
-  if (!Array.isArray(content)) return '';
-  return content
-    .filter((part) => ehObjetoSimples(part) && part.type === 'text' && typeof part.text === 'string')
-    .map((part) => /** @type {any} */ (part).text)
-    .join('\n')
-    .trim();
-}
-
-/** @param {string} text @returns {Array<{role: string, content: string}>} */
-function mensagensPiSessao(text) {
-  const messages = [];
-  for (const line of String(text).split('\n')) {
-    if (!line.trim()) continue;
-    let entry;
-    try { entry = JSON.parse(line); } catch { continue; }
-    const message = ehObjetoSimples(entry && entry.message) ? entry.message : entry;
-    if (!message || (message.role !== 'user' && message.role !== 'assistant')) continue;
-    const content = textoMensagemPi(message.content);
-    if (content) messages.push({role: message.role, content});
-  }
-  return messages;
-}
-
 /** @param {unknown} raw @returns {unknown[]} */
 function entradasConversa(raw) {
   if (typeof raw === 'string') {
@@ -2644,9 +2618,6 @@ function resumoTranscricao(falas) {
 /** @param {{engine?: string, texto?: string}} entrada @returns {{messages: number, characters: number, preview: string, text: string, truncated: boolean}} */
 function transcricaoDeConversaPacote({engine, texto}) {
   const text = String(texto ?? '');
-  if (engine === 'pi') {
-    return resumoTranscricao(mensagensPiSessao(text).map((m) => ({role: m.role, text: m.content})));
-  }
   let record;
   try { record = JSON.parse(text); } catch { return resumoTranscricao([]); }
   if (!ehObjetoSimples(record)) return resumoTranscricao([]);
@@ -2692,6 +2663,16 @@ function sanitizarRemoto(url) {
   } catch {
     return '';
   }
+}
+
+/** @param {any} previa @returns {any} prévia sem conversas Pi antigas (cortado 18/12) */
+function filtrarPreviaSemPi(previa) {
+  if (!previa || typeof previa !== 'object' || !Array.isArray(previa.conversations)) return previa;
+  const conversations = previa.conversations.filter((/** @type {any} */ entrada) => !(entrada && typeof entrada === 'object' && entrada.engine === 'pi'));
+  const counts = previa.counts && typeof previa.counts === 'object' && typeof previa.counts.conversations === 'number'
+    ? {...previa.counts, conversations: conversations.length}
+    : previa.counts;
+  return {...previa, conversations, ...(counts ? {counts} : {})};
 }
 
 /** @param {any} ctx */
@@ -2860,14 +2841,14 @@ function montarMetodosBackup(ctx) {
       const args = await argumentosImportacao(payload);
       const info = await estatisticaSimples(args.file).catch(() => null);
       if (!info || info.eh_arquivo !== true) throw new Error(t('err.backup.fileMissing', {source: args.file}));
-      return invoke('casca_pacote_preparar', {arquivo: args.file, pastaDestino: args.directory, nome: args.name});
+      return filtrarPreviaSemPi(await invoke('casca_pacote_preparar', {arquivo: args.file, pastaDestino: args.directory, nome: args.name}));
     },
     shareImportCourse: async (payload) => {
       assertOidioso();
       const args = await argumentosImportacao(payload);
       const info = await estatisticaSimples(args.file).catch(() => null);
       if (!info || info.eh_arquivo !== true) throw new Error(t('err.backup.fileMissing', {source: args.file}));
-      const previa = await invoke('casca_pacote_preparar', {arquivo: args.file, pastaDestino: args.directory, nome: args.name});
+      const previa = filtrarPreviaSemPi(await invoke('casca_pacote_preparar', {arquivo: args.file, pastaDestino: args.directory, nome: args.name}));
       const resultado = await invoke('casca_pacote_importar', {
         runtime,
         arquivo: args.file,
@@ -12716,10 +12697,9 @@ function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
   const FREE = 'mesa-free';
   const PDF_RE = /\.pdf$/i;
   const NATIVE_RE = /^(?:claude|opencode)-[0-9a-f-]{36}\.json$/;
-  const PI_SESSION_RE = /^pi-\d+\.jsonl$/;
   const CHAT_ID_RE = /^chat-[a-f0-9]{32}$/;
   const FREE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
-  const MAX_STATE_SESSIONS = 2000;
+  const ehCaminhoPiLegado = (/** @type {unknown} */ valor) => /^pi-\d+\.jsonl$/.test(String(valor || '').replace(/\\/g, '/').split('/').pop() || '');
 
   async function lerDescritorConversa(nome) {
     const texto = await lerConversaTexto(nome);
@@ -12860,94 +12840,6 @@ function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
     }
   }
 
-  async function lerEstadoDesk() {
-    const fn = typeof opcoes.estadoDesk === 'function'
-      ? opcoes.estadoDesk
-      : (typeof deps.estadoDesk === 'function'
-        ? deps.estadoDesk
-        : (typeof deps.lerEstado === 'function' ? deps.lerEstado : null));
-    if (typeof fn !== 'function') return {};
-    let bruto;
-    try {
-      bruto = fn();
-    } catch {
-      return {};
-    }
-    if (!plain(bruto)) return {};
-    try {
-      const copia = JSON.parse(JSON.stringify(bruto));
-      return plain(copia) ? copia : {};
-    } catch {
-      return {};
-    }
-  }
-
-  /* Sessões Pi conhecidas: estados por matéria + sessão corrente + Livre +
-     `pi-*.jsonl` — fiel a `search-sources.cjs:119-172`. O defeito da linha
-     duplicada (`kind: 'pi'` antes de `claudeCandidates`) é herdado de propósito
-     da 1.5.3 (`search-sources.cjs:118-170,214-245`). */
-  async function candidatosPi(state, livres) {
-    const out = new Map();
-    const push = async (file, meta = {}) => {
-      if (typeof file !== 'string' || !file) return;
-      const abs = caminhoAbsoluto(file);
-      const stats = await estatisticaArquivo(abs);
-      if (!stats || !stats.isFile) return;
-      if (out.has(abs)) {
-        const existing = out.get(abs);
-        if (!existing.courseId && meta.courseId) existing.courseId = meta.courseId;
-        if (meta.scope === 'free') existing.scope = 'free';
-        return;
-      }
-      out.set(abs, {
-        file: abs,
-        kind: 'pi',
-        source: 'conversa',
-        scope: meta.scope || 'runtime',
-        courseId: text(meta.courseId, 200),
-        title: text(meta.title, MAX_TITLE),
-        when: whole(meta.when) || Math.round(stats.mtimeMs) || 0,
-        stats,
-      });
-    };
-    const courseStates = plain(state.courseStates) ? state.courseStates : {};
-    for (const [courseId, courseState] of Object.entries(courseStates)) {
-      if (!plain(courseState)) continue;
-      for (const session of Array.isArray(courseState.sessions) ? courseState.sessions : []) {
-        if (!plain(session)) continue;
-        await push(session.path, {courseId, title: session.preview, when: session.started});
-      }
-      await push(courseState.session, {courseId});
-    }
-    if (state.session) {
-      const owner = text(state.courseId, 200);
-      await push(state.session, {courseId: owner, scope: owner === FREE ? 'free' : 'runtime'});
-    }
-    for (const freeSession of livres) {
-      if (freeSession.nativePath) {
-        await push(freeSession.nativePath, {
-          scope: 'free',
-          courseId: FREE,
-          title: freeSession.title,
-          when: Date.parse(freeSession.updatedAt) || 0,
-        });
-      }
-    }
-    /* No porte os `pi-*.jsonl` legados moram em `conversations/` (a raiz do
-       runtime não tem comando de listagem/leitura sem afrouxar guarda). */
-    try {
-      const lista = await invoke('casca_legado_listar', {pasta: 'conversations'});
-      for (const rel of Array.isArray(lista) ? lista : []) {
-        if (typeof rel !== 'string') continue;
-        const partes = rel.split('/');
-        if (partes.length !== 2 || partes[0] !== 'conversations') continue;
-        if (!PI_SESSION_RE.test(partes[1])) continue;
-        await push(juntarCaminho(dirCasca(), 'conversations', partes[1]));
-      }
-    } catch { /* sem conversas legadas: nada a varrer */ }
-    return [...out.values()].slice(0, MAX_STATE_SESSIONS);
-  }
-
   async function candidatosConversas(candidates, labels, laterais, nativosLateral) {
     let rels = [];
     try {
@@ -12992,24 +12884,18 @@ function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
       const file = juntarCaminho(dirCasca(), 'sidechats', fileName);
       const stats = await estatisticaArquivo(file);
       const courseId = text(lat.courseId, 200);
-      const engine = ['pi', 'claude', 'opencode'].includes(lat.engine) ? lat.engine : 'pi';
+      const engine = ['claude', 'opencode'].includes(lat.engine) ? lat.engine : 'opencode';
       const natPath = typeof lat.nativePath === 'string' && lat.nativePath
         ? lat.nativePath
         : typeof lat.claude === 'string' ? lat.claude : '';
       let messages = [];
-      if (engine === 'pi') {
-        messages = Array.isArray(lat.messages) ? lat.messages : [];
-      } else if (natPath) {
+      if (natPath) {
         const nativo = await lerDescritorConversa(nomeBase(natPath));
         messages = Array.isArray(nativo?.messages) ? nativo.messages : [];
       }
-      const piFile = typeof lat.session === 'string' && lat.session
-        ? lat.session
-        : juntarCaminho(dirCasca(), 'sidechats', `${lat.id}.jsonl`);
-      const fallbackFile = messages.length || engine !== 'pi' ? '' : piFile;
-      const sourceFile = engine !== 'pi' ? natPath : '';
-      const sigStat = sourceFile || fallbackFile
-        ? await estatisticaArquivo(caminhoAbsoluto(sourceFile || fallbackFile))
+      const sourceFile = natPath;
+      const sigStat = sourceFile
+        ? await estatisticaArquivo(caminhoAbsoluto(sourceFile))
         : null;
       candidates.push({
         file,
@@ -13020,7 +12906,6 @@ function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
         title: '',
         when: whole(lat.updatedAt) || whole(lat.createdAt),
         messages: messages.length ? messages : null,
-        fallbackFile,
         sourceSig: sigStat ? `${Math.round(sigStat.mtimeMs)}:${sigStat.size}:` : '',
         engine,
         stats: stats || {mtimeMs: 0, size: 1, isFile: true},
@@ -13060,7 +12945,7 @@ function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
 
   async function candidatosLivres(candidates, labels, registros = null) {
     const livres = (registros || await lerRegistrosLivres())
-      .filter((r) => plain(r) && FREE_ID_RE.test(String(r.id || '')));
+      .filter((r) => plain(r) && FREE_ID_RE.test(String(r.id || '')) && !ehCaminhoPiLegado(r.nativePath));
     for (const record of livres) {
       const m = Array.isArray(record.materials) ? record.materials : [];
       const materials = m
@@ -13142,7 +13027,6 @@ function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
   }
 
   async function gather(courses) {
-    const state = await lerEstadoDesk();
     const livres = await lerRegistrosLivres();
     const labels = await carregarRotulos();
     const laterais = await registrosLaterais();
@@ -13153,10 +13037,6 @@ function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
         ? lat.nativePath
         : typeof lat?.claude === 'string' ? lat.claude : '';
       if (nat) nativosLateral.add(caminhoAbsoluto(nat));
-    }
-    for (const one of await candidatosPi(state, livres)) {
-      one.chat = labelFor(labels, one.file, one.scope === 'free' ? FREE : one.courseId);
-      candidates.push(one);
     }
     await candidatosConversas(candidates, labels, laterais, nativosLateral);
     await candidatosLaterais(candidates, laterais);
@@ -13196,7 +13076,6 @@ function criarBuscaExtracao({caminhos, deps, normalizarNotas, chatFields}) {
     caminhoRelativo,
     chaveMaterial,
     chaveRevisao,
-    lerLegado,
   } = caminhos;
   const CONTEXT_END = '\n[Fim do contexto do chat lateral]\n\n';
 
@@ -13207,35 +13086,6 @@ function criarBuscaExtracao({caminhos, deps, normalizarNotas, chatFields}) {
       }
     }
     return '';
-  }
-
-  function parsePiLine(line) {
-    if (typeof line !== 'string' || !line.trim() || line.indexOf('"message"') === -1) return null;
-    let entry;
-    try {
-      entry = JSON.parse(line);
-    } catch {
-      return null;
-    }
-    if (!plain(entry)) return null;
-    const message = plain(entry.message) ? entry.message : entry;
-    if (!plain(message)) return null;
-    if (entry.type !== undefined && entry.type !== 'message' && !plain(entry.message)) return null;
-    const role = message.role === 'user' ? 'user' : message.role === 'assistant' ? 'assistant' : '';
-    if (!role) return null;
-    let body = '';
-    if (typeof message.content === 'string') {
-      body = message.content;
-    } else if (Array.isArray(message.content)) {
-      for (const part of message.content) {
-        if (plain(part) && part.type === 'text' && typeof part.text === 'string') {
-          body += (body ? '\n' : '') + part.text;
-        }
-      }
-    }
-    if (!body.trim()) return null;
-    const when = whole(message.timestamp) || Date.parse(entry.timestamp) || 0;
-    return {role, text: body, when: Number.isFinite(when) ? when : 0};
   }
 
   function stripContextEnvelope(body) {
@@ -13276,73 +13126,10 @@ function criarBuscaExtracao({caminhos, deps, normalizarNotas, chatFields}) {
     return {docs, partial};
   }
 
-  function extractPiText(raw, candidate) {
-    if (raw === null) return {docs: [], partial: false};
-    const docs = [];
-    const lines = raw.split('\n');
-    let partial = lines.length > 20000;
-    for (let index = 0; index < lines.length && index < 20000; index++) {
-      const message = parsePiLine(lines[index]);
-      if (!message) continue;
-      if (docs.length >= MAX_DOCS) {
-        partial = true;
-        break;
-      }
-      if (message.text.length > MAX_DOC_CHARS) partial = true;
-      const body = message.role === 'user' ? stripContextEnvelope(message.text) : message.text;
-      docs.push({
-        i: docs.length,
-        role: message.role,
-        text: clip(body),
-        when: message.when || candidate.when || 0,
-      });
-    }
-    return {docs, partial};
-  }
-
   async function lerTextoPdf(file, candidate) {
     if (typeof deps.lerTextoPdf === 'function') return deps.lerTextoPdf(file, candidate);
     if (typeof deps.pdfText === 'function') return deps.pdfText(file, candidate);
     throw Error('pdf');
-  }
-
-  async function lerTextoPi(file) {
-    if (typeof deps.lerArquivoPi === 'function') return deps.lerArquivoPi(file);
-    const rel = caminhoRelativo(dirCasca(), file).split(/[\\/]/).join('/');
-    if (!rel || rel.startsWith('..') || rel.startsWith('/') || /^[A-Za-z]:/.test(rel)) return null;
-    return await lerLegado(rel);
-  }
-
-  /* `extractPi` fiel (`search-extract.cjs:26-44`): sem tirar o envelope de
-     contexto (o lateral é que tira), com os mesmos tetos de linhas/falas. */
-  async function extrairPi(candidate) {
-    const raw = await lerTextoPi(candidate.file);
-    if (raw === null) throw new Error('Não foi possível ler o arquivo da conversa.');
-    const docs = [];
-    let partial = false;
-    const lines = raw.split('\n');
-    if (lines.length > 20000) partial = true;
-    for (let index = 0; index < lines.length && index < 20000; index++) {
-      const message = parsePiLine(lines[index]);
-      if (!message) continue;
-      if (docs.length >= MAX_DOCS) {
-        partial = true;
-        break;
-      }
-      if (message.text.length > MAX_DOC_CHARS) partial = true;
-      docs.push({
-        i: docs.length,
-        role: message.role,
-        text: clip(message.text),
-        when: message.when || candidate.when || 0,
-      });
-    }
-    return {
-      title: candidate.chat?.title || candidate.title || firstUserTitle(docs),
-      docs,
-      partial,
-      ...chatFields(candidate.chat),
-    };
   }
 
   async function extrairClaude(candidate) {
@@ -13360,12 +13147,7 @@ function criarBuscaExtracao({caminhos, deps, normalizarNotas, chatFields}) {
       const {docs, partial} = docsFromMessages(candidate.messages, candidate.when);
       return {title: candidate.title || firstUserTitle(docs), docs, partial};
     }
-    const rel = candidate.fallbackFile
-      ? caminhoRelativo(dirCasca(), candidate.fallbackFile).split(/[\\/]/).join('/')
-      : '';
-    const raw = rel ? await lerLegado(rel) : null;
-    const r = extractPiText(raw, candidate);
-    return {title: candidate.title || firstUserTitle(r.docs), docs: r.docs, partial: r.partial};
+    return {title: candidate.title || '', docs: [], partial: false};
   }
 
   async function extrairReview(candidate) {
@@ -13539,8 +13321,6 @@ function criarBuscaExtracao({caminhos, deps, normalizarNotas, chatFields}) {
 
   async function extractCandidate(candidate) {
     switch (candidate.kind) {
-      case 'pi':
-        return extrairPi(candidate);
       case 'claude':
         return extrairClaude(candidate);
       case 'sidechat':
@@ -13669,7 +13449,6 @@ function criarBuscaConsulta({caminhos, rotulosFontes, extracao, nucleos, agora})
   function hitId(record, doc) {
     const slot = whole(doc?.i) < 0 ? 't' : String(Math.max(0, whole(doc?.i)));
     switch (record.kind) {
-      case 'pi':
       case 'claude':
         return `cv:${record.key}:${slot}`;
       case 'sidechat':
@@ -14165,11 +13944,11 @@ function criarBuscaResolucao({
           scope: candidate.scope,
         };
       }
-      if (parsed.prefix === 'cv' && (candidate.kind === 'pi' || candidate.kind === 'claude')) {
+      if (parsed.prefix === 'cv' && candidate.kind === 'claude') {
         return {
           ok: true,
           kind: 'conversation',
-          engine: candidate.kind === 'pi' ? 'pi' : 'claude',
+          engine: 'claude',
           sessionPath: candidate.file,
           courseId: candidate.courseId,
           scope: candidate.scope,
@@ -20732,6 +20511,12 @@ function criarAbridorQuadro(deps) {
    `free-session-host.cjs` da 1.5.3. Espelhos puros em `livre-shim.mjs`;
    materiais e promoções em `livre-materiais.mjs`. */
 
+/** @param {unknown} caminho @returns {boolean} caminho nativo de JSONL do Pi antigo (cortado) */
+function caminhoPiLegado(caminho) {
+  const base = String(caminho || '').replace(/\\/g, '/').split('/').pop() || '';
+  return /^pi-\d+\.jsonl$/.test(base);
+}
+
 /**
  * Loja das sessões livres sobre o `free` do estado isolado. Deps injetados:
  * `gravarEstado(bruto)` (a escrita única do shim), `agoraIso`, `novoId`,
@@ -21039,7 +20824,8 @@ function criarSessoesLivres(deps) {
    * @returns {Promise<Record<string, any>>}
    */
   async function garantirAtivo() {
-    const candidatos = listar().filter((registro) => !(registro.promotion && registro.promotion.status === 'promoted'));
+    const candidatos = listar().filter((registro) => !(registro.promotion && registro.promotion.status === 'promoted')
+      && !caminhoPiLegado(registro.nativePath));
     let escolhido = candidatos.find((registro) => registro.id === ativoId) || candidatos[0] || null;
     if (escolhido && !escolhido.nativePath) escolhido = await garantirCaminho(escolhido);
     if (escolhido) {
@@ -21057,9 +20843,14 @@ function criarSessoesLivres(deps) {
   function registrarPorToken(arquivo) {
     if (typeof arquivo !== 'string' || !arquivo) return null;
     for (const registro of listar()) {
-      if (registro.nativePath && registro.nativePath === arquivo) return registro;
+      if (registro.nativePath && registro.nativePath === arquivo) {
+        return caminhoPiLegado(arquivo) ? null : registro;
+      }
     }
-    if (arquivo.startsWith(PREFIXO_TOKEN_LIVRE)) return buscar(arquivo.slice(PREFIXO_TOKEN_LIVRE.length));
+    if (arquivo.startsWith(PREFIXO_TOKEN_LIVRE)) {
+      const registro = buscar(arquivo.slice(PREFIXO_TOKEN_LIVRE.length));
+      return registro && !caminhoPiLegado(registro.nativePath) ? registro : null;
+    }
     return null;
   }
 
@@ -21185,13 +20976,14 @@ function criarSessoesLivres(deps) {
     const rotuloPadrao = typeof deps.rotuloPadrao === 'string' && deps.rotuloPadrao ? deps.rotuloPadrao : padrao;
     const linhas = [];
     for (const registro of listar()) {
-      if (!registro.nativePath) continue;
+      if (!registro.nativePath || caminhoPiLegado(registro.nativePath)) continue;
       const promovido = !!(registro.promotion && registro.promotion.status === 'promoted');
+      const motorLayout = layouts[registro.id] && typeof layouts[registro.id].engine === 'string' ? layouts[registro.id].engine : '';
       linhas.push({
         path: registro.nativePath,
         started: Date.parse(registro.createdAt) || Date.parse(registro.updatedAt) || 0,
         preview: (layouts[registro.id] && typeof layouts[registro.id].preview === 'string' ? layouts[registro.id].preview : ''),
-        engine: (layouts[registro.id] && layouts[registro.id].engine) || 'opencode',
+        engine: motorLayout === 'claude' ? 'claude' : 'opencode',
         label: (registro.title === padrao ? rotuloPadrao : registro.title) || rotuloPadrao,
         promoted: promovido,
         promotedCourseId: promovido ? registro.promotion.courseId : '',
@@ -23870,12 +23662,17 @@ function lcMensagensValidas(mensagens, bytesDescritor = Infinity) {
   return mensagens.every(lcMensagemValida);
 }
 
-/** @param {unknown} origem @returns {boolean} */
-function lcOrigemValida(origem) {
+/** @param {unknown} origem @returns {boolean} leitura de descritor existente (inclui linhagem pi antiga) */
+function lcOrigemLegivel(origem) {
   return lcObjeto(origem)
     && lcTextoAte(/** @type {any} */ (origem).session, LOJA_CONVERSA_MAX_CAMINHO)
     && /** @type {any} */ (origem).session.length > 0
     && ['pi', 'claude', 'opencode'].includes(/** @type {any} */ (origem).engine);
+}
+
+/** @param {unknown} origem @returns {boolean} origem nova: Pi antigo (.jsonl) cortado 18/12 não entra */
+function lcOrigemNovaValida(origem) {
+  return lcOrigemLegivel(origem) && /** @type {any} */ (origem).engine !== 'pi';
 }
 
 /** @param {unknown} handoff @returns {boolean} */
@@ -23937,7 +23734,7 @@ function validarConversaNativa(raw, nome, bytesDescritor = Infinity) {
   if (d.importedTranscript !== undefined && !lcTextoAte(d.importedTranscript, LOJA_CONVERSA_MAX_IMPORTADO)) return false;
   if (d.importedPrefixLength !== undefined
     && (!Number.isInteger(d.importedPrefixLength) || d.importedPrefixLength < 0 || d.importedPrefixLength > LOJA_CONVERSA_MAX_MENSAGENS)) return false;
-  if (d.origin !== undefined && !lcOrigemValida(d.origin)) return false;
+  if (d.origin !== undefined && !lcOrigemLegivel(d.origin)) return false;
   if (d.handoff !== undefined && !lcHandoffValido(d.handoff)) return false;
   return true;
 }
@@ -23987,8 +23784,8 @@ function criarConversaNativa(opcoes = {}) {
   if (importedTranscript !== undefined && !lcTextoAte(importedTranscript, LOJA_CONVERSA_MAX_IMPORTADO)) {
     throw Error(`conversa nativa: recebido importedTranscript ${JSON.stringify(importedTranscript)}; esperado string(0..${LOJA_CONVERSA_MAX_IMPORTADO}).`);
   }
-  if (opcoes.origin !== undefined && !lcOrigemValida(opcoes.origin)) {
-    throw Error(`conversa nativa: recebido origin ${JSON.stringify(opcoes.origin)}; esperado {session: string(1..${LOJA_CONVERSA_MAX_CAMINHO}), engine: pi|claude|opencode}.`);
+  if (opcoes.origin !== undefined && !lcOrigemNovaValida(opcoes.origin)) {
+    throw Error(`conversa nativa: recebido origin ${JSON.stringify(opcoes.origin)}; esperado {session: string(1..${LOJA_CONVERSA_MAX_CAMINHO}), engine: claude|opencode}.`);
   }
   if (opcoes.handoff !== undefined && !lcHandoffValido(opcoes.handoff)) {
     throw Error(`conversa nativa: recebido handoff ${JSON.stringify(opcoes.handoff)}; esperado {kind: digest|none, bytes: integer(0..${LOJA_CONVERSA_MAX_HANDOFF}), createdAt: number(0..)}.`);
@@ -24124,7 +23921,7 @@ function aplicarPatchConversa(atual, patch) {
     next.importedTranscript = p.importedTranscript;
   }
   if (Object.hasOwn(p, 'origin')) {
-    if (!lcOrigemValida(p.origin)) throw lcErroPatch(p.origin, 'origin', `{session: string(1..${LOJA_CONVERSA_MAX_CAMINHO}), engine: pi|claude|opencode}`);
+    if (!lcOrigemNovaValida(p.origin)) throw lcErroPatch(p.origin, 'origin', `{session: string(1..${LOJA_CONVERSA_MAX_CAMINHO}), engine: claude|opencode}`);
     if (atual.origin !== undefined && lcCanonico(atual.origin) !== lcCanonico(p.origin)) {
       throw Error(`origin é imutável: recebido ${JSON.stringify(p.origin)}, diferente do atual.`);
     }
@@ -24316,13 +24113,6 @@ function caminhoDoDescritorConversa(dirCasca, id, engine = 'opencode') {
   return base ? `${base}${sep}conversations${sep}${nome}` : `conversations/${nome}`;
 }
 
-/** @param {string} caminho @returns {number} epoch ms de `pi-<digits>.jsonl`, senão 0 */
-function inicioDaSessaoPorCaminho(caminho) {
-  const base = nomeDoCaminhoConversa(caminho);
-  const casa = /^pi-(\d+)\.jsonl$/.exec(base);
-  return casa ? Number(casa[1]) || 0 : 0;
-}
-
 /** @param {string} texto @returns {string} */
 function cortarSufixosDaMesa(texto) {
   let saida = String(texto || '');
@@ -24337,10 +24127,10 @@ function cortarSufixosDaMesa(texto) {
 /**
  * `formatSessionLabel` fiel (`desk/lib.cjs:141-159`): data `dd/mm, hh:mm`
  * (ou "Sessão") + nota de 40 caracteres da prévia cortada nos blocos da Mesa.
- * @param {{started?: unknown, preview?: unknown, path?: unknown}} sessao @returns {string}
+ * @param {{started?: unknown, preview?: unknown}} sessao @returns {string}
  */
-function rotuloDaSessao({started, preview, path = ''} = {}) {
-  const carimbo = Number(started) || inicioDaSessaoPorCaminho(String(path || ''));
+function rotuloDaSessao({started, preview} = {}) {
+  const carimbo = Number(started) || 0;
   const data = carimbo > 0 ? new Date(carimbo) : null;
   const valida = !!data && !Number.isNaN(data.getTime());
   const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
@@ -24366,13 +24156,20 @@ function sessaoDoEstadoCurso(curso) {
   return {...origem, session: typeof origem.session === 'string' ? origem.session : '', sessions};
 }
 
+/** @param {unknown} origem @returns {unknown} origem sem o rótulo Pi antigo (cortado) */
+function origemSemPiAntigo(origem) {
+  if (!origem || typeof origem !== 'object' || Array.isArray(origem) || /** @type {any} */ (origem).engine !== 'pi') return origem;
+  return {...origem, engine: ''};
+}
+
 /** @param {Record<string, any>} sessao @returns {Record<string, any>} */
 function sessaoPublica(sessao) {
   const caminho = typeof sessao?.path === 'string' ? sessao.path : '';
   const id = typeof sessao?.id === 'string' && sessao.id ? sessao.id : uuidDoCaminhoConversa(caminho);
   const started = Number.isFinite(Number(sessao?.started)) ? Number(sessao.started) : (Number(sessao?.at) || 0);
   const preview = typeof sessao?.preview === 'string' ? sessao.preview : '';
-  const label = typeof sessao?.label === 'string' && sessao.label ? sessao.label : rotuloDaSessao({started, preview, path: caminho});
+  const label = typeof sessao?.label === 'string' && sessao.label ? sessao.label : rotuloDaSessao({started, preview});
+  const origem = sessao?.origin && typeof sessao.origin === 'object' ? sessao.origin : (sessao?.origin || 'mesa');
   return {
     id,
     nativeSessionId: sessao?.nativeSessionId ?? null,
@@ -24383,7 +24180,7 @@ function sessaoPublica(sessao) {
     at: started,
     started,
     engine: typeof sessao?.engine === 'string' && sessao.engine ? sessao.engine : 'opencode',
-    origin: sessao?.origin && typeof sessao.origin === 'object' ? sessao.origin : (sessao?.origin || 'mesa'),
+    origin: origemSemPiAntigo(origem),
     model: typeof sessao?.model === 'string' ? sessao.model : '',
     ...(sessao?.handoff ? {handoff: sessao.handoff} : {}),
   };
@@ -24444,7 +24241,7 @@ function criarLojaDeSessoes(deps) {
     try { return await existeConversaNativa(invoke, alvo); } catch { return false; }
   }
 
-  /** @param {unknown} caminho @returns {Promise<Record<string, any>>} `sessionInfo` fiel */
+  /** @param {unknown} caminho @returns {Promise<Record<string, any> | null>} `sessionInfo` fiel */
   async function infoDaSessao(caminho) {
     const nome = nomeDoCaminhoConversa(String(caminho || ''));
     const casa = LS_DESCRITOR_RE.exec(nome);
@@ -24458,13 +24255,13 @@ function criarLojaDeSessoes(deps) {
           started: registro.started,
           preview: registro.preview,
           ...(typeof registro.model === 'string' && registro.model ? {model: registro.model} : {}),
-          ...(registro.origin ? {origin: registro.origin} : {}),
+          ...(registro.origin ? {origin: origemSemPiAntigo(registro.origin)} : {}),
           ...(registro.handoff ? {handoff: registro.handoff} : {}),
         };
       }
       return {engine: casa[1], preview: LS_SEM_ARQUIVO};
     }
-    return {engine: 'pi', started: inicioDaSessaoPorCaminho(String(caminho || '')), preview: ''};
+    return null;
   }
 
   /** @param {unknown} caminho @returns {Promise<string>} */
@@ -24508,18 +24305,18 @@ function criarLojaDeSessoes(deps) {
       if (!(await existeNoDisco(salva.path))) continue;
       mapa.set(salva.path, {
         path: salva.path,
-        started: Number(salva.started) || inicioDaSessaoPorCaminho(salva.path),
+        started: Number(salva.started) || 0,
         preview: salva.preview || '',
       });
     }
     const corrente = typeof sessaoAtual === 'string' ? sessaoAtual : (incluirAtual ? caminhoAtualDoCurso(cursoId) : '');
-    if (corrente) {
+    if (corrente && ehCaminhoDeConversaNativa(corrente)) {
       const anterior = mapa.get(corrente);
       const existe = await existeNoDisco(corrente);
       const info = existe ? await infoDaSessao(corrente) : null;
       mapa.set(corrente, {
         path: corrente,
-        started: anterior?.started || inicioDaSessaoPorCaminho(corrente) || agora(),
+        started: anterior?.started || agora(),
         preview: anterior?.preview || String(info?.preview || ''),
       });
     }
@@ -24598,7 +24395,7 @@ function criarLojaDeSessoes(deps) {
       const temAnterior = guardadas.some((s) => s.path === anterior);
       if (!temAnterior && (await existeNoDisco(anterior))) {
         const info = await infoDaSessao(anterior);
-        const lista = [...guardadas, {path: anterior, started: Number(info.started) || inicioDaSessaoPorCaminho(anterior) || agora(), preview: String(info.preview || '')}];
+        const lista = [...guardadas, {path: anterior, started: Number(info?.started) || agora(), preview: String(info?.preview || '')}];
         const mapa = estado.courseStates && typeof estado.courseStates === 'object' ? estado.courseStates : {};
         deps.aplicarEstado({
           courseStates: {
@@ -24668,7 +24465,7 @@ function criarLojaDeSessoes(deps) {
       : (typeof gravado === 'string' && gravado ? gravado : caminhoDoDescritorConversa('', id, motor));
     return sessaoPublica({
       id, nativeSessionId: descritor.nativeSessionId, path: caminho,
-      label: rotuloDaSessao({started, preview: '', path: caminho}), preview: '', started,
+      label: rotuloDaSessao({started, preview: ''}), preview: '', started,
       engine: motor, model: model || '', origin: descritor.origin || 'mesa',
       ...(descritor.handoff ? {handoff: descritor.handoff} : {}),
     });
@@ -24706,11 +24503,12 @@ function criarLojaDeSessoes(deps) {
     return await lerRegistro(caminho);
   }
 
-  /** @param {unknown} caminho @returns {Promise<Record<string, any>>} sessão pública lida do descritor */
+  /** @param {unknown} caminho @returns {Promise<Record<string, any> | null>} sessão pública lida do descritor */
   async function publicoDeCaminho(caminho) {
+    if (!ehCaminhoDeConversaNativa(String(caminho || ''))) return null;
     const info = await infoDaSessao(caminho);
     const registro = await lerRegistro(caminho);
-    return sessaoPublica({path: String(caminho || ''), ...info, ...(registro ? {id: registro.id} : {})});
+    return sessaoPublica({path: String(caminho || ''), ...(info || {}), ...(registro ? {id: registro.id} : {})});
   }
 
   /** @param {string} caminho @param {Record<string, unknown>} patch */
@@ -25139,7 +24937,7 @@ async function lerDescritoresLateraisBusca(invoke) {
     let record;
     try { record = JSON.parse(texto); } catch { continue; }
     if (!record || typeof record !== 'object' || Array.isArray(record)) continue;
-    if (record.schemaVersion !== 1 || !['pi', 'claude', 'opencode'].includes(record.engine)) continue;
+    if (record.schemaVersion !== 1 || !['claude', 'opencode'].includes(record.engine)) continue;
     const id = typeof record.id === 'string' && record.id ? record.id : nome.slice(0, -'.json'.length);
     out.push({...record, id, fileName: nome});
   }
@@ -25621,15 +25419,17 @@ function criarLateral(deps) {
         /** @type {Record<string, any>} */
         const normalizados = {};
         let todosOk = true;
+        let temPiAntigo = false;
         for (const [id, descritor] of Object.entries(antigos)) {
           if (!ehObjetoLateral(descritor)) continue;
+          if (descritor.engine === 'pi') { temPiAntigo = true; continue; }
           const resultado = await normalizarDescritorLateralLegado(descritor);
           normalizados[id] = resultado.descritor;
           if (resultado.falhou) todosOk = false;
         }
         const mesclados = {...descriptors, ...normalizados};
         const mappingMesclado = {...mapping, ...mappingAntigo};
-        if (todosOk) {
+        if (todosOk && !temPiAntigo) {
           let gravouDescritores = true;
           for (const descritor of Object.values(normalizados)) {
             try { await gravarDescritorLateral(deps.invoke, descritor); }
@@ -25645,7 +25445,7 @@ function criarLateral(deps) {
             catch (erro) { deps.registrarChamada('sidechatMigrar', `índice lateral: ${erro}`); }
           }
           if (gravouIndice) await removerLojaAntiga(deps.invoke);
-        } else {
+        } else if (!temPiAntigo) {
           deps.registrarChamada('sidechatMigrar', 'loja antiga mantida: descritor nativo não migrou');
         }
         descriptors = mesclados;
@@ -25673,7 +25473,7 @@ function criarLateral(deps) {
     const embutido = ['nativeId', 'nativeSessionId', 'serverId', 'registroId', 'model']
       .some((campo) => Object.hasOwn(descritor, campo));
     const jaFiel = typeof descritor.claude === 'string' && descritor.claude && !embutido;
-    if (jaFiel || (descritor.engine === 'pi' && typeof descritor.session === 'string' && descritor.session && !embutido)) {
+    if (jaFiel) {
       return {descritor: lateralDoDisco(descritor), falhou: false};
     }
     const nativeId = ehUuidConversa(descritor.nativeId)
@@ -26311,9 +26111,7 @@ function criarLateral(deps) {
         ? descritor.model
         : (typeof descritor.retomadaLegada?.model === 'string' ? descritor.retomadaLegada.model : null));
     const mensagensLateral = Array.isArray(descritor.messages) ? descritor.messages : [];
-    const mensagensResolvidas = descritor.engine === 'pi'
-      ? mensagensLateral
-      : await resolverMensagensDaConversa(deps.invoke, nomeDeCaminhoNativo(descritor.nativePath), mensagensLateral);
+    const mensagensResolvidas = await resolverMensagensDaConversa(deps.invoke, nomeDeCaminhoNativo(descritor.nativePath), mensagensLateral);
     return {
       id: descritor.id,
       engine: typeof descritor.engine === 'string' && descritor.engine ? descritor.engine : 'opencode',
@@ -30105,7 +29903,7 @@ function criarMetodosTutor(deps) {
           title: sessao.label,
           preview: String(sessao.preview || '').slice(0, 200),
           at: Number(sessao.started) || 0,
-          engine: sessao.engine === 'claude' || sessao.engine === 'pi' ? sessao.engine : 'opencode',
+          engine: sessao.engine === 'claude' ? 'claude' : 'opencode',
           ...(sessao.origin ? {origin: sessao.origin} : {}),
           ...(typeof sessao.model === 'string' && sessao.model ? {model: sessao.model.slice(0, 120)} : {}),
           path: publica.path, label: publica.label, started: publica.started,
@@ -30147,7 +29945,8 @@ function criarMetodosTutor(deps) {
       /** @type {Record<string, any>} */
       let extra = {};
       const carregarDe = opcoes && typeof opcoes === 'object' ? opcoes.carryFrom : undefined;
-      if (typeof carregarDe === 'string' && carregarDe) {
+      const ehOrigemPiLegado = typeof carregarDe === 'string' && /(?:^|[\\/:])pi-\d+\.jsonl$/.test(carregarDe);
+      if (typeof carregarDe === 'string' && carregarDe && !ehOrigemPiLegado) {
         const anteriorReg = caminhoAnterior ? await sessoes.lerRegistro(caminhoAnterior) : null;
         const mensagens = (Array.isArray(anteriorReg?.messages) && anteriorReg.messages.length)
           ? anteriorReg.messages
@@ -31532,7 +31331,7 @@ function fileiraBiblioteca(entrada, identidade, meta, textos) {
     preview: String(entrada.preview || '').slice(0, 600),
     topic: meta.topic,
     favorite: meta.favorite,
-    engine: ['claude', 'opencode'].includes(entrada.engine) ? entrada.engine : 'pi',
+    engine: ['claude', 'opencode'].includes(entrada.engine) ? entrada.engine : 'opencode',
     at: Number(entrada.at || entrada.started) || 0,
     current: entrada.current === true,
   };
@@ -32229,15 +32028,14 @@ function hostAdocaoTauri(invoke) {
    somente-leitura dos stores fiéis — descritores nativos
    (`src/agents/conversations.cjs` + `conversation-part-validation.mts` +
    `conversation-attachments.cjs`), normalização de histórico
-   (`src/agents/history.cjs`), Pi JSONL (`legacyHistory` +
-   `sessionPreviewFromJsonl` degradado de `tutor-engine-host.cjs`/`lib.cjs`),
-   laterais (`sidechat-store.cjs`) e atividades (`activity-store.cjs`).
-   Nada aqui escreve arquivo: quem lê é o comando Rust `casca_legado_*`
-   (contenção + tetos); este módulo só valida texto, normaliza mensagens
-   para a forma que o renderer fiel já desenha e resolve anexos por
-   referência. Arquivo corrompido/ilegível é pulado (null) ou, quando o
-   registro migrado (`estado.json`) o conhecia, listado como indisponível —
-   nunca derruba a lista, como no host fiel (`sessionInfo`). */
+   (`src/agents/history.cjs`), laterais (`sidechat-store.cjs`) e atividades
+   (`activity-store.cjs`). Pi antigo (`.jsonl`) cortado pelo Lucas 18/12:
+   não é lido/listado aqui. Nada aqui escreve arquivo: quem lê é o comando
+   Rust `casca_legado_*` (contenção + tetos); este módulo só valida texto,
+   normaliza mensagens para a forma que o renderer fiel já desenha e resolve
+   anexos por referência. Arquivo corrompido/ilegível é pulado (null) ou,
+   quando o registro migrado (`estado.json`) o conhecia, listado como
+   indisponível — nunca derruba a lista, como no host fiel (`sessionInfo`). */
 
 
 const PREFIXO_LEGADO = 'legado:';
@@ -32252,7 +32050,6 @@ const MAX_DIGEST_LATERAL = 200000;
 const RE_ANEXO = /^[0-9a-f]{64}\.[a-z0-9]{1,8}$/;
 const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const RE_DESCRITOR_LEGADO = /^(claude|opencode)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/;
-const RE_PI_LEGADO = /^pi-\d+\.jsonl$/;
 const RE_SESSAO_WIRE = /^ses[A-Za-z0-9_-]{1,80}$/;
 const RE_ID_LATERAL_LEGADO = /^sc-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -32261,6 +32058,11 @@ const RE_ID_LATERAL_LEGADO = /^sc-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 function baseDeRelativo(rel) {
   const partes = String(rel || '').split('/');
   return partes[partes.length - 1] || '';
+}
+
+/** @param {string} rel @returns {boolean} nome de JSONL do Pi antigo (cortado; nada nele é lido) */
+function ehArquivoPiLegado(rel) {
+  return /^pi-\d+\.jsonl$/.test(baseDeRelativo(rel));
 }
 
 
@@ -32360,48 +32162,6 @@ function analisarDescritorNativo(texto, rel) {
 
 
 
-/* ---------- Pi JSONL (espelho de `legacyHistory` + prévia degradada) ---------- */
-
-/**
- * @param {unknown} texto @returns {{messages: Record<string, any>[], preview: string, started: number}}
- */
-function analisarConversaPi(texto) {
-  const parcial = typeof texto === 'string' ? texto.slice(0, 200000) : '';
-  /** @type {Record<string, any>[]} */
-  const messages = [];
-  let started = 0;
-  let preview = '';
-  for (const linha of parcial.split('\n')) {
-    if (!linha.trim()) continue;
-    /** @type {any} */
-    let entrada;
-    try { entrada = JSON.parse(linha); } catch { continue; }
-    if (!ehObjetoLegado(entrada)) continue;
-    if (!started && entrada.type === 'session') {
-      const carimbo = Date.parse(textoLegado(entrada.timestamp));
-      if (Number.isFinite(carimbo) && carimbo > 0) started = carimbo;
-    }
-    const msg = ehObjetoLegado(entrada.message) ? entrada.message : entrada;
-    const papel = textoLegado(msg.role || entrada.role);
-    if (papel !== 'user' && papel !== 'assistant') continue;
-    const partes = typeof msg.content === 'string' ? [msg.content]
-      : Array.isArray(msg.content)
-        ? msg.content.filter((p) => p && (p.type === 'text' || typeof p === 'string'))
-            .map((p) => typeof p === 'string' ? p : (p.text || ''))
-        : [];
-    const valor = partes.join('\n').trim();
-    if (!valor) continue;
-    const brutoModelo = msg.model ?? entrada.model;
-    const modelo = papel === 'assistant'
-      ? camposModeloLegado(brutoModelo && typeof brutoModelo === 'object'
-          ? brutoModelo : {id: brutoModelo, provider: msg.provider ?? entrada.provider})
-      : null;
-    messages.push({role: papel, content: [{type: 'text', text: valor}], ...(modelo || {})});
-    if (!preview && papel === 'user') preview = valor.replace(/\s+/g, ' ').trim().slice(0, 48);
-  }
-  return {messages, preview, started};
-}
-
 /* ---------- laterais (espelho de sidechat-store.cjs) ---------- */
 
 /** @param {unknown} bruto @returns {{path: string, page: number}[] | null} */
@@ -32455,7 +32215,7 @@ function analisarDescritorLateral(texto, id) {
   const descritor = {...bruto, nativePath: bruto.claude ?? null};
   delete descritor.claude;
   if (descritor.schemaVersion !== 1 || descritor.id !== id) return null;
-  if (!['pi', 'claude', 'opencode'].includes(descritor.engine)) return null;
+  if (!['claude', 'opencode'].includes(descritor.engine)) return null;
   if (typeof descritor.mainSession !== 'string' || !descritor.mainSession) return null;
   if (typeof descritor.courseId !== 'string') return null;
   if (!Number.isFinite(descritor.createdAt) || descritor.createdAt < 0) return null;
@@ -32465,9 +32225,7 @@ function analisarDescritorLateral(texto, id) {
   const contexto = contextoLateralLegado(descritor.context);
   if (!contexto) return null;
   if (typeof descritor.contextDeliveredKey !== 'string') return null;
-  if (descritor.engine === 'pi') {
-    if (typeof descritor.session !== 'string' || !descritor.session || descritor.nativePath != null) return null;
-  } else if (typeof descritor.nativePath !== 'string' || !descritor.nativePath || descritor.session != null) {
+  if (typeof descritor.nativePath !== 'string' || !descritor.nativePath || descritor.session != null) {
     return null;
   }
   const entrega = entregaLateralLegada(descritor.delivery);
@@ -32510,7 +32268,7 @@ function montarAtividadesLegadas(arquivos, tokenPorUuid = new Map()) {
       conversationId = relConversa ? `${PREFIXO_LEGADO}${relConversa}` : `${PREFIXO_LEGADO}id:${uuid}`;
     } else if (typeof indice.conversationId === 'string' && indice.conversationId) {
       const base = indice.conversationId.replace(/\\/g, '/').split('/').pop() || '';
-      conversationId = RE_DESCRITOR_LEGADO.test(base) || RE_PI_LEGADO.test(base)
+      conversationId = RE_DESCRITOR_LEGADO.test(base)
         ? `${PREFIXO_LEGADO}conversations/${base}` : `${PREFIXO_LEGADO}${indice.conversationId}`;
     }
     if (!conversationId) continue;
@@ -32688,7 +32446,7 @@ function relativoDeToken(token) {
 
 /* ---------- fábrica sobre o transporte (comandos casca_legado_*) ---------- */
 
-{PREFIXO_LEGADO, PREVISAO_INDISPONIVEL, RE_DESCRITOR_LEGADO, RE_ID_LATERAL_LEGADO, RE_PI_LEGADO, analisarConversaPi, analisarDescritorLateral, baseDeRelativo, ehObjetoLegado, ehRetomavelLegada, ehRetomavelLateralLegado, analisarDescritorNativo, mesclarHistoricoRetomada, montarAtividadesLegadas, normalizarMensagensLegadas, relativoDeToken, rotuloDeSessaoLegada, textoLegado, tokenDeRelativo};
+{PREFIXO_LEGADO, PREVISAO_INDISPONIVEL, RE_DESCRITOR_LEGADO, RE_ID_LATERAL_LEGADO, ehArquivoPiLegado, analisarDescritorLateral, baseDeRelativo, ehObjetoLegado, ehRetomavelLegada, ehRetomavelLateralLegado, analisarDescritorNativo, mesclarHistoricoRetomada, montarAtividadesLegadas, normalizarMensagensLegadas, relativoDeToken, rotuloDeSessaoLegada, textoLegado, tokenDeRelativo};
 
 /* O leitor legado sobre o transporte: lista `conversations/`, `sidechats/`
    e `activities/` pelos comandos somente-leitura `casca_legado_*` do Rust,
@@ -32748,8 +32506,7 @@ function criarLeitorLegado(deps) {
   /**
    * Registro migrado (`estado.json` do porte): basename do arquivo →
    * matéria/início. É a mesma fonte que o host fiel usa (`courseStates`)
-   * para associar sessões Pi (sem courseId no arquivo) e conhecer
-   * descritores corrompidos.
+   * para conhecer descritores corrompidos.
    * @returns {Promise<Map<string, {courseId: string, started: number}>>}
    */
   async function registroDeCursos() {
@@ -32842,20 +32599,6 @@ function criarLeitorLegado(deps) {
         }
         continue;
       }
-      if (RE_PI_LEGADO.test(base)) {
-        const conhecido = registro.get(base);
-        if (!conhecido) {
-          deps.registrar?.('leitorLegadoConv', `${rel} sem matéria no registro: pulado`);
-          continue;
-        }
-        const pi = analisarConversaPi(await lerTexto(rel));
-        const started = pi.started || conhecido.started;
-        linhas.push({
-          session: tokenDeRelativo(rel), rel, courseId: conhecido.courseId, engine: 'pi',
-          preview: pi.preview, started, at: started, model: '', invalid: false,
-          nativeSessionId: '',
-        });
-      }
     }
     deps.registrar?.('leitorLegadoListar', `${linhas.length} conversa(s) legada(s)`);
     return linhas;
@@ -32914,19 +32657,8 @@ function criarLeitorLegado(deps) {
       const rel = relativoDeToken(token);
       const base = baseDeRelativo(rel);
       const nativo = RE_DESCRITOR_LEGADO.exec(base);
-      if (rel.split('/').length !== 2 || (!nativo && !RE_PI_LEGADO.test(base))) {
+      if (rel.split('/').length !== 2 || !nativo) {
         throw new Error(`Conversa legada inválida: recebido token ${JSON.stringify(token)}; esperado "${PREFIXO_LEGADO}conversations/<arquivo>".`);
-      }
-      if (RE_PI_LEGADO.test(base)) {
-        const rows = await listarConversas();
-        const linha = rows.find((r) => r.rel === rel);
-        const pi = analisarConversaPi(await lerTexto(rel));
-        return {
-          engine: 'pi', courseId: linha?.courseId || '', id: '', messages: pi.messages,
-          invalid: false, uncertain: false, nativeSessionId: '', nativeEstablished: false,
-          model: '', started: linha?.started || pi.started || 0,
-          preview: linha?.preview || pi.preview || '', mensagensBase: pi.messages,
-        };
       }
       const registro = analisarDescritorNativo(await lerTexto(rel), rel);
       if (!registro) {
@@ -32972,7 +32704,8 @@ function criarLeitorLegado(deps) {
               for (const [sessao, id] of Object.entries(indice.mapping)) {
                 if (typeof id === 'string' && RE_ID_LATERAL_LEGADO.test(id)) {
                   const base = sessao.replace(/\\/g, '/').split('/').pop() || '';
-                  const chave = RE_DESCRITOR_LEGADO.test(base) || RE_PI_LEGADO.test(base) ? tokenDeRelativo(`conversations/${base}`) : sessao;
+                  if (ehArquivoPiLegado(base)) continue;
+                  const chave = RE_DESCRITOR_LEGADO.test(base) ? tokenDeRelativo(`conversations/${base}`) : sessao;
                   mapping[chave] = id;
                 }
               }
@@ -33007,7 +32740,7 @@ function criarLeitorLegado(deps) {
           }
           const reescrever = (/** @type {string} */ caminho) => {
             const b = caminho.replace(/\\/g, '/').split('/').pop() || '';
-            return RE_DESCRITOR_LEGADO.test(b) || RE_PI_LEGADO.test(b) ? tokenDeRelativo(`conversations/${b}`) : caminho;
+            return RE_DESCRITOR_LEGADO.test(b) ? tokenDeRelativo(`conversations/${b}`) : caminho;
           };
           descritor.mainSession = reescrever(textoLegado(descritor.mainSession));
           if (ehObjetoLegado(descritor.context)) descritor.context.mainSession = descritor.mainSession;
@@ -38824,7 +38557,7 @@ function idiomaTutorAtual() {
  * antes (`bridge()?.flush?.()` em `:33`) e lê `readNativeConversation` do
  * descritor (`:34`; `descriptorCache` é só cache do mesmo leitor). Descritor
  * ausente ou corrompido devolve lista vazia, sem erro. No escopo legado em
- * leitura, cai no leitor legado já portado (descritor ou JSONL Pi).
+ * leitura, cai no leitor legado já portado (descritor claude/opencode).
  * @returns {Promise<Array<Record<string, any>>>}
  */
 async function historicoDoDescritorPrincipal() {
@@ -43699,7 +43432,7 @@ const abrirPromovidaLivre = criarAberturaPromovida({
           title: linha.label, label: linha.label,
           preview: previa.slice(0, 200),
           at: linha.started, started: linha.started,
-          engine: linha.engine === 'claude' || linha.engine === 'pi' ? linha.engine : 'opencode',
+          engine: linha.engine === 'claude' ? 'claude' : 'opencode',
           sessionId: linha.sessionId,
         };
       }));
@@ -43713,7 +43446,7 @@ const abrirPromovidaLivre = criarAberturaPromovida({
 
 /* Leitor legado da 1.5.3: as conversas copiadas para `conversations/` entram
    na biblioteca e no seletor de histórico e abrem em leitura (mensagens do
-   descritor/Pi, anexos resolvidos), como as sessões de motor antigo da
+   descritor, anexos resolvidos), como as sessões de motor antigo da
    fiel. Retomada (fatias retomada-legada + retomada-legado-restante): a
    conversa `opencode` continua de verdade, estabelecida ou não, como na
    fiel — o descritor validado é copiado/adotado em `conversations/` (ou,
@@ -43722,7 +43455,8 @@ const abrirPromovidaLivre = criarAberturaPromovida({
    o `admitSession` fiel) e o turno vai pelo tutor real/fake de sempre; o
    histórico mescla retrato×servidor pela regra fiel (ver
    `mesclarHistoricoRetomada`). O arquivo legado nunca é escrito: o retrato
-   vive no descritor adotado. Pi/Claude seguem somente leitura, como na fiel. */
+   vive no descritor adotado. Claude segue somente leitura, como na fiel;
+   Pi antigo (.jsonl) foi cortado pelo Lucas 18/12. */
 leitorLegado = criarLeitorLegado({invoke, registrar: registrarReal, dirCasca: () => String(configCasca?.dir || '')});
 
 /** Lista e corrente da conversa principal no payload (`initialData` fiel:
