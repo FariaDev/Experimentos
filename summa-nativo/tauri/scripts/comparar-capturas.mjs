@@ -45,6 +45,13 @@ function dentroDasFixturesCi(caminho) {
 const USO = 'uso: comparar-capturas.mjs A.png B.png [--limiar 0..1] [--incluir-aa] '
   + '[--heatmap saida.png] [--json] [--estado estado.json]  |  PASTA_FIEL PASTA_PORTE [--json] [--estado estado.json]';
 
+/** @type {Record<'fiel'|'porte'|'ambos', (fiel: string, porte: string) => string>} */
+const CAMINHOS_DO_LADO = {
+  fiel: (fiel) => fiel,
+  porte: (_fiel, porte) => porte,
+  ambos: (fiel, porte) => `${fiel} e ${porte}`,
+};
+
 /** Erro com código nomeado na primeira linha (stderr, saída 1). */
 class ErroNomeado extends Error {
   /** @param {string} codigo @param {string} detalhe */
@@ -168,7 +175,7 @@ function compararImagens(arquivo, caminhoA, caminhoB, imgA, imgB, opcoes) {
   const branco = acharLadoEmBranco(imgA, imgB);
   if (branco) {
     throw new ErroNomeado('ERRO_JANELA_EM_BRANCO',
-      `${branco.lado} ${branco.lado === 'porte' ? caminhoB : caminhoA}: blocos com detalhe fiel=${branco.blocosFiel} `
+      `${branco.lado} ${CAMINHOS_DO_LADO[branco.lado](caminhoA, caminhoB)}: blocos com detalhe fiel=${branco.blocosFiel} `
       + `porte=${branco.blocosPorte}; esperado conteúdo pintado nos dois lados`);
   }
   const mascara = new PNG({width: imgA.width, height: imgA.height});

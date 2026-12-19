@@ -1041,6 +1041,15 @@ function escreverRodadaSintetica(raiz, ctx, opcoes, lado) {
     gravarJson(path.join(raiz, 'estudo', 'exam-rounds.json'), {'': registro});
   }
 }
+/* Só cria a pasta do cofre dentro da raiz isolada: a tela `config-pastas` usa
+   '/sintetico/cofre' apenas como texto, e a semente nunca grava fora da raiz. */
+/** @param {string} raiz @param {unknown} vaultPath */
+function criarCofreNaRaiz(raiz, vaultPath) {
+  if (typeof vaultPath !== 'string' || vaultPath === '') return;
+  const cofre = path.resolve(vaultPath);
+  if (cofre !== raiz && !cofre.startsWith(raiz + path.sep)) return;
+  mkdirSync(cofre, {recursive: true});
+}
 /** Monta o estado travado no lado pedido e devolve o hash lido do disco. @param {string} nome @param {Record<string, any>} opcoes */
 export function montarEstadoTravado(nome, opcoes = {}) {
   exigirOpcao(NOMES_ESTADO_TRAVADO.includes(nome), `montarEstadoTravado: nome=${JSON.stringify(nome)}; esperado um de ${NOMES_ESTADO_TRAVADO.join(', ')}`);
@@ -1067,7 +1076,7 @@ export function montarEstadoTravado(nome, opcoes = {}) {
     extrasDesk: opcoes.extrasDesk ?? {}, extrasEstado: opcoes.extrasEstado ?? {}, extrasCurso: opcoes.extrasCurso ?? {},
     pdfNotes: opcoes.pdfNotes ?? TEXTO_PDF_NOTES_VAZIO, tutorSessoes: opcoes.tutorSessoes ?? true};
   mkdirSync(raiz, {recursive: true});
-  if (typeof ctx.vaultPath === 'string' && ctx.vaultPath !== '') mkdirSync(path.resolve(ctx.vaultPath), {recursive: true});
+  criarCofreNaRaiz(raiz, ctx.vaultPath);
   copiarFixtureLivros(raiz, opcoes.fixture);
   if (ctx.livroRecaptura === true) escreverLivroRecaptura(raiz);
   aplicarExtrasSemanticos(raiz, ctx, opcoes);

@@ -117,3 +117,17 @@ test('negativo: caminho fora da base isolada conhecida continua reprovando', () 
   assert.ok(falhas.some((falha) => falha.startsWith(`ATTR ${CAMPO_VAULT} value:`)),
     `value de caminho realmente diferente reprova; recebido ${JSON.stringify(falhas)}`);
 });
+
+test('semente cofre: vaultPath fora da raiz isolada vira só texto do config.json, sem criar pasta', () => {
+  comBase((base) => {
+    for (const lado of ['fiel', 'porte']) {
+      const fora = path.join(base, `fora-${lado}`, 'cofre');
+      const {raiz} = montarEstadoTravado('caderno-vazio', {
+        lado, raiz: raizIsolada(base, lado), instanteMs: INSTANTE_CONGELADO_MS, vaultPath: fora,
+      });
+      const config = JSON.parse(readFileSync(path.join(raiz, 'config.json'), 'utf8'));
+      assert.equal(config.vaultPath, fora, `${lado}: o texto do caminho segue no config.json`);
+      assert.equal(existsSync(path.dirname(fora)), false, `${lado}: a semente criou pasta fora da raiz isolada: ${fora}`);
+    }
+  });
+});

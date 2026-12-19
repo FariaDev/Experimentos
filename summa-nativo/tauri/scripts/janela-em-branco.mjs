@@ -13,6 +13,12 @@ const VARIACAO_MINIMA = 16;
 /** Medido em 19/12: fotos em branco ficam em 1,6% e 4,3% do detalhe do outro
     lado; o pior de 101 pares bons arquivados fica em 74,1%. */
 export const RAZAO_MINIMA_DETALHE = 0.25;
+/** Piso absoluto, para o caso dos dois lados em branco. Medido em 19/12: o
+    menor detalhe de 204 fotos boas é 10,8% dos blocos (Caderno vazio); as em
+    branco, só com a barra de título, ficam em até 1,5%. */
+export const FRACAO_MINIMA_DETALHE = 0.05;
+/** O piso absoluto só vale para foto de janela; recorte pode ser liso. */
+const BLOCOS_MINIMOS_JANELA = 2000;
 /** Abaixo disso a imagem é recorte ou fixture pequena, não janela de app. */
 const BLOCOS_MINIMOS_REFERENCIA = 20;
 
@@ -52,14 +58,26 @@ export function contarBlocosComDetalhe(imagem) {
 }
 
 /**
- * Diz qual lado está em branco em relação ao outro. Sem um lado com
- * detalhe suficiente não há referência e devolve `null`.
+ * @param {ImagemRgba} imagem @param {number} blocosComDetalhe
+ * @returns {boolean} foto de janela com menos detalhe que qualquer tela boa
+ */
+function janelaAbaixoDoPiso({width, height}, blocosComDetalhe) {
+  const total = Math.ceil(width / LADO_BLOCO) * Math.ceil(height / LADO_BLOCO);
+  return total >= BLOCOS_MINIMOS_JANELA && blocosComDetalhe < total * FRACAO_MINIMA_DETALHE;
+}
+
+/**
+ * Diz qual lado está em branco: os dois abaixo do piso absoluto, ou um em
+ * relação ao outro. Recorte pequeno sem detalhe não tem referência: `null`.
  * @param {ImagemRgba} fiel @param {ImagemRgba} porte
- * @returns {{lado: 'fiel'|'porte', blocosFiel: number, blocosPorte: number}|null}
+ * @returns {{lado: 'fiel'|'porte'|'ambos', blocosFiel: number, blocosPorte: number}|null}
  */
 export function acharLadoEmBranco(fiel, porte) {
   const blocosFiel = contarBlocosComDetalhe(fiel);
   const blocosPorte = contarBlocosComDetalhe(porte);
+  if (janelaAbaixoDoPiso(fiel, blocosFiel) && janelaAbaixoDoPiso(porte, blocosPorte)) {
+    return {lado: 'ambos', blocosFiel, blocosPorte};
+  }
   if (Math.max(blocosFiel, blocosPorte) < BLOCOS_MINIMOS_REFERENCIA) return null;
   if (blocosPorte < blocosFiel * RAZAO_MINIMA_DETALHE) return {lado: 'porte', blocosFiel, blocosPorte};
   if (blocosFiel < blocosPorte * RAZAO_MINIMA_DETALHE) return {lado: 'fiel', blocosFiel, blocosPorte};

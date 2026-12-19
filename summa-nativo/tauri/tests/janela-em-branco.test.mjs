@@ -12,8 +12,8 @@ import {fileURLToPath} from 'node:url';
 import {PNG} from 'pngjs';
 
 const SCRIPT = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'comparar-capturas.mjs');
-const LARGURA = 320;
-const ALTURA = 240;
+const LARGURA = 1120;
+const ALTURA = 800;
 const ALTURA_BARRA = 16;
 
 /**
@@ -88,4 +88,20 @@ test('janela pintada com diferença real continua medida, sem virar "em branco"'
     criarJanelaPng({linhasPintadas: Math.round(CHEIA * 0.7), fundo: 247}));
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /diferentes=[1-9]/);
+});
+
+for (const [tema, fundo] of /** @type {[string, number][]} */ ([['claro', 247], ['escuro', 22]])) {
+  test(`os dois lados em branco reprovam, mesmo idênticos (${tema})`, () => {
+    const branca = criarJanelaPng({linhasPintadas: 0, fundo});
+    const r = comparar(branca, branca);
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stderr, /^ERRO_JANELA_EM_BRANCO: ambos /);
+    assert.equal(r.stdout, '', 'par em branco não gera percentual');
+  });
+}
+
+test('tela legítima pouco preenchida (10% dos blocos, como o Caderno vazio) não vira "em branco"', () => {
+  const vazia = criarJanelaPng({linhasPintadas: Math.round(ALTURA * 0.1), fundo: 247});
+  const r = comparar(vazia, vazia);
+  assert.equal(r.status, 0, r.stderr);
 });
