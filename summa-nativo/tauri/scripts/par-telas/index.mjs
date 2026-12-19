@@ -12,6 +12,7 @@ import marcasForm from './marcas-form.mjs';
 import menuEn from './menu-en.mjs';
 import menuPt from './menu-pt.mjs';
 import notas from './notas.mjs';
+import phoneStopped from './phone-stopped.mjs';
 import rodadaTravada from './rodada-travada.mjs';
 import sidechatChip from './sidechat-chip.mjs';
 import sidechatLateral from './sidechat-lateral.mjs';
@@ -28,6 +29,7 @@ export const TELAS = Object.freeze({
   'menu-en': menuEn,
   'menu-pt': menuPt,
   notas,
+  'phone-stopped': phoneStopped,
   'rodada-travada': rodadaTravada,
   'sidechat-chip': sidechatChip,
   'sidechat-lateral': sidechatLateral,
