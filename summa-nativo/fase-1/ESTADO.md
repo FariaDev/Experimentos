@@ -17,6 +17,23 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
 **Travas sempre:** merge só com OK do Duet (salvo regra de merge pré-autorizado já acordada); CI 3 OS verde no sha exato + suíte do Mac verde; uma fatia por merge ff-only; nada de kill/pkill/killall/pgrep por nome (só o pid que o roteiro lançou); não tocar em `FariaDev/summa`, `~/Developer/summa`, `main` nem config do T3; as pastas proibidas acima; Lixeira nunca esvaziada; sem release/endpoint real/certificado pago; commits sem `Co-Authored-By`; `[x]` só com captura dos dois lados (ou prova pelo código com OK do Duet) e revisão visual do Duet.
 
+## Regra de saída da fase 1 (Duet, ordem do Lucas 19/12 15:56 BRT; texto integral)
+
+1. Lista congelada: os 14 `[~]` de hoje são os últimos. Nenhum item novo entra na fase 1; o que aparecer vai para `orq5/fase-2-diferencas.md`.
+2. Uma rodada de captura por item (2 temas, 3 SOs onde já existe): diferença até 2 px fecha pela regra de sempre. Diferença maior que 2 px que
+   NÃO muda texto, quebra de linha, ordem/presença de elementos, cor de tema, nem função/comportamento: não gera fatia nova; vai para
+   `orq5/fase-2-diferencas.md` com números e captura, e o item pode fechar com nota "diferença registrada p/ fase 2", com OK do Duet no MARCO.
+   Continuam sendo correção na fase 1 só: texto ou quebra de linha diferente, elemento faltando/sobrando, layout que desalinha ou corta,
+   tema/cor errado, função quebrada.
+3. Fatias de correção já em voo: terminam só as que estão perto de prontas e corrigem algo da lista de "continuam sendo correção";
+   as puramente cosméticas > 2 px param e viram registro na fase 2.
+4. Itens que dependem do Lucas (geometria manual no macOS, tinta Ambitus, Xournal) seguem como estão; o teste final do Lucas (`DEVIN.md` §8) decide o fim da fase 1.
+5. Nada muda nas travas de segurança: isolamento, dados reais, CI 3 OS + suíte, merge só com OK do Duet, pastas proibidas.
+
+**Triagem das fatias em voo (19/12):** param — dossiê do leitor de PDF (só escala; registrado). Seguem — menu com Alt do sidechat (função),
+largura das mensagens do Tutor (os 2 px mudam quebra de linha: 15 a 17 de 300 blocos na lateral e 1 a 2 por conversa no painel, em WKWebView real;
+custo 0,167 ms por passo × 0,160 sem o ajuste) e o par travado do Setup (recaptura de telas que já são `[x]`).
+
 ## Placar diário de PARIDADE (Lucas via Duet, 18/12 13:30; vai em todo MARCO de fim de bloco)
 
 | Dia | Fechados `[~]`→`[x]` | Reabertos `[x]`→`[~]` | Caixas novas | Lacunas novas sem caixa | Fim do dia: `[x]` / `[~]` / total |
@@ -6152,5 +6169,5 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - **Largura das mensagens do Tutor** (`t3/barra-tutor-largura`): fecha os 2 px em WebKit real (353→355 e 362→364), mas pesava durante a resposta; devolvida para guardar o padding. Diff ao Duet antes de lote.
   **Lacuna com dono (orquestradora):** a lateral destacada em janela própria ainda não recebe o ajuste.
 - **Setup no par travado:** o Duet aceitou outra prova de isolamento só para `setup-virgem` e `setup-virgem-1100`, com três correções; diff a ele antes de lote e nenhum `[x]` antes de ele ver as recapturas.
-- **Leitor de PDF 2 px mais estreito** (barra 13 × 11 px): dossiê só de leitura em andamento.
+- **Leitor de PDF 2 px mais estreito** (barra 13 × 11 px): dossiê cancelado pela regra de saída; registrado em `orq5/fase-2-diferencas.md`.
 - **Lista de modelos:** medida em WebKit real, 0 px de salto; nada a corrigir.
