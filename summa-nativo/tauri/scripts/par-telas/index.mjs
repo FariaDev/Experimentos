@@ -23,6 +23,10 @@ import revisoes from './revisoes.mjs';
 import rodadaTravada from './rodada-travada.mjs';
 import sidechatChip from './sidechat-chip.mjs';
 import sidechatLateral from './sidechat-lateral.mjs';
+import tutorDesligado from './tutor-desligado.mjs';
+import tutorLado from './tutor-lado.mjs';
+import tutorMesa from './tutor-mesa.mjs';
+import tutorSessao from './tutor-sessao.mjs';
 import tutorState from './tutor-state.mjs';
 
 export const TELAS = Object.freeze({
@@ -47,6 +51,10 @@ export const TELAS = Object.freeze({
   'rodada-travada': rodadaTravada,
   'sidechat-chip': sidechatChip,
   'sidechat-lateral': sidechatLateral,
+  'tutor-desligado': tutorDesligado,
+  'tutor-lado': tutorLado,
+  'tutor-mesa': tutorMesa,
+  'tutor-sessao': tutorSessao,
   'tutor-state': tutorState,
 });
 

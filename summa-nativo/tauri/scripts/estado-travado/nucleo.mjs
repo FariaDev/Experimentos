@@ -43,6 +43,11 @@ export const UUID_SESSAO_SINTETICA = '00000000-0000-4000-8000-000000000001';
 /** Ids e conteúdo sintéticos da conversa lateral semeada (descritor, nativo e `.xopp`). */
 export const ID_LATERAL_SINTETICO = 'sc-00000000-0000-4000-8000-000000000002';
 export const UUID_CONVERSA_LATERAL_SINTETICA = '00000000-0000-4000-8000-000000000002';
+/** Segunda sessão sintética (histórico do Tutor real) e os `ses_` fixos do fake. */
+export const ID_SESSAO_ANTERIOR = '00000000-0000-4000-8000-000000000003';
+export const SESSAO_NATIVA_HISTORICO = 'ses_historico_principal';
+export const SESSAO_NATIVA_ANTERIOR = 'ses_historico_anterior';
+const DIA_MS = 24 * 60 * 60 * 1000;
 export const TEXTO_XOPP_SINTETICO = 'xopp sintético do estado travado\n';
 export const MARCADOR_PADRAO = 'Estudo (B.1)';
 const BOUNDS_PADRAO = Object.freeze({x: 40, y: 50, width: 1100, height: 700});
@@ -627,6 +632,80 @@ function escreverLateralSintetico(raiz, ctx, opcoes) {
   });
   gravarJson(path.join(raiz, 'sidechats', 'index.json'), {version: 1, mapping: {[sessao]: ID_LATERAL_SINTETICO}});
 }
+/** Turno sintético de exibição (mesmo formato do descritor nativo: papéis +
+ *  partes de texto + carimbo congelado), gravado no descritor da sessão
+ *  principal e, com `anterior`, numa segunda sessão de histórico. */
+function mensagensDoTurnoSintetico(pergunta, resposta, instanteMs) {
+  return [
+    {role: 'user', content: [{type: 'text', text: pergunta}], timestamp: instanteMs + 1000},
+    {role: 'assistant', content: [{type: 'text', text: resposta}], timestamp: instanteMs + 2000},
+  ];
+}
+function normalizarHistoricoSintetico(opcoes, ctx) {
+  const historico = opcoes.historico;
+  exigirOpcao(historico && typeof historico === 'object' && !Array.isArray(historico),
+    `montarEstadoTravado: historico=${JSON.stringify(historico)}; esperado objeto {pergunta, resposta}`);
+  exigirOpcao(typeof historico.pergunta === 'string' && historico.pergunta.trim() !== ''
+    && typeof historico.resposta === 'string' && historico.resposta.trim() !== '',
+    `montarEstadoTravado: historico=${JSON.stringify(historico)}; esperado {pergunta, resposta} com textos não vazios`);
+  let anterior = null;
+  if (historico.anterior !== undefined) {
+    const segunda = historico.anterior;
+    exigirOpcao(segunda && typeof segunda === 'object' && !Array.isArray(segunda)
+      && typeof segunda.pergunta === 'string' && segunda.pergunta.trim() !== ''
+      && typeof segunda.resposta === 'string' && segunda.resposta.trim() !== '',
+      `montarEstadoTravado: historico.anterior=${JSON.stringify(segunda)}; esperado {pergunta, resposta} com textos não vazios`);
+    const started = segunda.started === undefined ? ctx.instanteMs - DIA_MS : segunda.started;
+    exigirOpcao(Number.isFinite(started) && started > 0,
+      `montarEstadoTravado: historico.anterior.started=${JSON.stringify(segunda.started)}; esperado número finito > 0`);
+    anterior = {pergunta: segunda.pergunta, resposta: segunda.resposta, started};
+  }
+  return {pergunta: historico.pergunta, resposta: historico.resposta, anterior};
+}
+/* Histórico travado do Tutor real: a conversa principal já tem um turno
+   liquidado (papel+texto, o mesmo formato que `showHistory` desenha) e o
+   `ses_` fixo entra no `fake-seed.json` para o serve falso conhecer a sessão
+   sem GET/POST de criação (`FAKE_OPENCODE_SEED`; fake-opencode.mjs:1199-1207,
+   1305). `preview` fica vazio como nas capturas do tutor-real-tela-inteira.
+   `anterior` cria a segunda sessão e a lista `sessions` do curso nos dois
+   layouts (`courseSessions` fiel: course-state-host.cjs:63-74; espelho no
+   porte: loja-sessoes.mjs `listaDoCurso`). */
+function escreverHistoricoSintetico(raiz, ctx, opcoes, lado) {
+  if (opcoes.historico === undefined) return;
+  const historico = normalizarHistoricoSintetico(opcoes, ctx);
+  const sessao = caminhoSessaoSintetica(raiz);
+  exigirOpcao(existsSync(sessao), `montarEstadoTravado: historico recebido sem sessão sintética em ${JSON.stringify(sessao)}; esperado mesa-limpa com sessão em conversations/`);
+  const dirConversas = path.dirname(sessao);
+  gravarJson(sessao, {
+    schemaVersion: 1, engine: 'opencode', id: UUID_SESSAO_SINTETICA,
+    nativeSessionId: SESSAO_NATIVA_HISTORICO, nativeEstablished: true, courseId: ctx.cursoId,
+    started: ctx.instanteMs, preview: '',
+    messages: mensagensDoTurnoSintetico(historico.pergunta, historico.resposta, ctx.instanteMs),
+  });
+  const sessoesFake = {[SESSAO_NATIVA_HISTORICO]: {messages: []}};
+  const lista = [{path: sessao, started: ctx.instanteMs, preview: ''}];
+  if (historico.anterior) {
+    const anteriorCaminho = path.join(dirConversas, `opencode-${ID_SESSAO_ANTERIOR}.json`);
+    gravarJson(anteriorCaminho, {
+      schemaVersion: 1, engine: 'opencode', id: ID_SESSAO_ANTERIOR,
+      nativeSessionId: SESSAO_NATIVA_ANTERIOR, nativeEstablished: true, courseId: ctx.cursoId,
+      started: historico.anterior.started, preview: '',
+      messages: mensagensDoTurnoSintetico(historico.anterior.pergunta, historico.anterior.resposta, historico.anterior.started),
+    });
+    sessoesFake[SESSAO_NATIVA_ANTERIOR] = {messages: []};
+    lista.push({path: anteriorCaminho, started: historico.anterior.started, preview: ''});
+  }
+  gravarJson(path.join(raiz, 'fake-seed.json'), {sessions: sessoesFake});
+  const arquivoEstado = lado === 'fiel' ? path.join(raiz, 'desk.json') : path.join(raiz, 'estado.json');
+  const bruto = lerJson(arquivoEstado);
+  exigirOpcao(bruto && typeof bruto === 'object' && !Array.isArray(bruto),
+    `montarEstadoTravado: historico recebeu ${JSON.stringify(bruto)} em ${JSON.stringify(arquivoEstado)}; esperado estado legível`);
+  const curso = bruto.courseStates && typeof bruto.courseStates === 'object' ? bruto.courseStates[ctx.cursoId] : null;
+  exigirOpcao(curso && typeof curso === 'object' && !Array.isArray(curso),
+    `montarEstadoTravado: historico recebeu courseStates[${ctx.cursoId}]=${JSON.stringify(curso)} em ${JSON.stringify(arquivoEstado)}; esperado semente com curso`);
+  bruto.courseStates[ctx.cursoId] = {...curso, session: sessao, sessions: lista};
+  gravarJson(arquivoEstado, bruto);
+}
 function escreverRodadaSintetica(raiz, ctx, opcoes, lado) {
   const sessao = caminhoSessaoSintetica(raiz);
   exigirOpcao(existsSync(sessao), `montarEstadoTravado: rodada recebido sem sessão sintética em ${JSON.stringify(sessao)}; esperado mesa-limpa com sessão em conversations/`);
@@ -682,6 +761,7 @@ export function montarEstadoTravado(nome, opcoes = {}) {
   }
   if (opcoes.lateral && typeof opcoes.lateral === 'object') escreverLateralSintetico(raiz, ctx, opcoes);
   if (opcoes.rodada && typeof opcoes.rodada === 'object') escreverRodadaSintetica(raiz, ctx, opcoes, opcoes.lado);
+  escreverHistoricoSintetico(raiz, ctx, opcoes, opcoes.lado);
   const projecao = projetarEstado(opcoes.lado, raiz);
   return {nome, lado: opcoes.lado, raiz, hash: hashEstadoDados(separarCamposDeBoot(projecao).semBoot), arquivos: arquivosSob(raiz), estado: projecao};
 }
