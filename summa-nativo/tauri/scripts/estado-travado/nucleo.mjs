@@ -93,13 +93,47 @@ function planoComProvaB11f6(instanteMs) {
   return {tasks: [{id: 'tarefa-b11f6', text: 'Revisar derivadas', done: false, pdf: '', page: 0}], notes: '',
     exams: [{id: 'prova-b11f6', date: dataLocalDe(instanteMs + 3 * 24 * 60 * 60 * 1000), name: 'Simulado B.11f6'}], examDismissedOn: ''};
 }
+/* Semente da recaptura do Plano/revisões sem B.7 (item 7 do plano-14):
+   tarefas todas feitas (o gatilho fica "Plano", sem `· agora`), notas e prova
+   sem B.7 (uma prova em +3 dias do instante; a cena 'vazio' nasce sem tarefas,
+   notas nem provas) e revisões agendadas com due -1/0/+1/+3 (2 para hoje,
+   4 no Caderno — sem `Caderno 1`). O prefixo das estatísticas congeladas
+   troca `semente-b7-*` por `semente-estudo-*`. */
+export const TAREFAS_PLANO_RECAPTURA = Object.freeze([
+  'Ler a introdução do capítulo',
+  'Fazer a lista 1 de exercícios',
+  'Revisar as anotações da aula',
+]);
+export const NOTAS_PLANO_RECAPTURA = 'Revisar a lista 1 antes da prova.';
+export const NOME_PROVA_RECAPTURA = 'Prova de cálculo';
+export const PERGUNTAS_REVISAO_RECAPTURA = Object.freeze([
+  Object.freeze({question: 'O que diz o teorema do valor intermediário?', dias: -1}),
+  Object.freeze({question: 'Qual é a derivada de x^3?', dias: 0}),
+  Object.freeze({question: 'Quando uma matriz é invertível?', dias: 1}),
+  Object.freeze({question: 'O que é uma série convergente?', dias: 3}),
+]);
+export const PREFIXO_STATS_RECAPTURA = 'semente-estudo';
+/** Plano de estudo da recaptura (sem B.7). */
+export function planoEstudoRecaptura(cena = 'normal', instanteMs = INSTANTE_CONGELADO_MS) {
+  if (cena === 'vazio') return {tasks: [], notes: '', exams: [], examDismissedOn: ''};
+  return {tasks: TAREFAS_PLANO_RECAPTURA.map((text, i) => ({id: `tarefa-estudo-${i + 1}`, text, done: true, pdf: '', page: 0})),
+    notes: NOTAS_PLANO_RECAPTURA,
+    exams: [{id: 'prova-estudo-1', date: dataLocalDe(instanteMs + 3 * 24 * 60 * 60 * 1000), name: NOME_PROVA_RECAPTURA}],
+    examDismissedOn: ''};
+}
+/** Revisões agendadas da recaptura (sem B.7): 4 itens com due -1/0/+1/+3 no dia local do instante. */
+export function sementeRevisaoRecaptura(instanteMs = INSTANTE_CONGELADO_MS) {
+  const hoje = diaLocalDe(Math.floor(instanteMs / 1000));
+  const defs = PERGUNTAS_REVISAO_RECAPTURA.map(({question, dias}) => ({question, due: hoje + dias}));
+  return {...montarSementeRevisao(defs), vencendoHoje: 2, hoje};
+}
 /** A loja `study-stats.json` congelada (objeto novo a cada chamada). */
-export function montarStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS) {
+export function montarStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS, prefixoPrompt = 'semente-b7') {
   const hoje = diaDoInstante(instanteMs);
   const activity = {};
   const segundosPorDia = [1800, 2700, 1200, 3600, 900, 2400];
   for (let i = 0; i < 6; i++) activity[String(hoje - i)] = {[CURSO_ID_CONGELADO]: {seconds: segundosPorDia[i], sessions: 1 + (i % 3)}};
-  const prompts = Array.from({length: 4}, (_, i) => ({id: `semente-b7-${i}`, day: hoje - i, courseId: CURSO_ID_CONGELADO,
+  const prompts = Array.from({length: 4}, (_, i) => ({id: `${prefixoPrompt}-${i}`, day: hoje - i, courseId: CURSO_ID_CONGELADO,
     engine: 'opencode', model: 'fake-opencode', attempt: 1}));
   const timer = {running: true, idle: false, held: false, courseId: CURSO_ID_CONGELADO,
     startedAt: instanteMs - SEGUNDOS_TIMER * 1000, seconds: SEGUNDOS_TIMER, lastSession: null};
@@ -108,8 +142,8 @@ export function montarStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS) {
     resetAt: 0, frozen: true, beats: {[CURSO_ID_CONGELADO]: 0}, timer, boot: {id: '', at: 0}, seen: [], seenStable: [],
   }};
 }
-export function textoStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS) {
-  return `${JSON.stringify(montarStoreStatsCongelado(instanteMs), null, 1)}\n`;
+export function textoStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS, prefixoPrompt = 'semente-b7') {
+  return `${JSON.stringify(montarStoreStatsCongelado(instanteMs, prefixoPrompt), null, 1)}\n`;
 }
 function canonizar(valor) {
   if (valor === null || typeof valor !== 'object') {
@@ -272,6 +306,10 @@ function prepararPreset(nome, opcoes) {
   if (nome === 'mesa-limpa') return {instanteMs, plano: planoLimpo(), review: sementeRevisaoFutura(30, instanteMs), stats: false};
   if (nome === 'plano-congelado' || nome === 'plano-congelado-vazio') {
     const cena = nome === 'plano-congelado-vazio' ? 'vazio' : (opcoes.cena || 'normal');
+    if (opcoes.recaptura === true) {
+      return {instanteMs, plano: planoEstudoRecaptura(cena, instanteMs), review: sementeRevisaoRecaptura(instanteMs),
+        stats: true, statsPrefixo: PREFIXO_STATS_RECAPTURA};
+    }
     return {instanteMs, plano: planoCongelado(cena, instanteMs), review: sementeRevisao(instanteMs), stats: true};
   }
   if (nome === 'revisao-b7a') return {instanteMs, plano: planoLimpo(), review: sementeRevisao(instanteMs), stats: false};
@@ -329,7 +367,7 @@ function escreverLojas(dir, ctx) {
   mkdirSync(dir, {recursive: true});
   if (ctx.review) escreverSementeRevisao(dir, ctx.review);
   if (ctx.pdfNotes) writeFileSync(path.join(dir, 'pdf-notes.json'), ctx.pdfNotes);
-  if (ctx.stats) writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsCongelado(ctx.instanteMs));
+  if (ctx.stats) writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsCongelado(ctx.instanteMs, ctx.statsPrefixo));
 }
 /** Cena de backup sintética dos roteiros de Restaurar/Prévia: dois snapshots
  *  válidos (o mais novo manual, o anterior automático), ledger no destino e
