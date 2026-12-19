@@ -1,26 +1,37 @@
 // @ts-check
 /* Módulo puro da prova ao vivo do menu Alt (B.11 N36) no CI Linux/Xvfb:
-   interpreta a saída do `xwininfo` e decide, pela geometria observável do
-   filho de conteúdo (WebKit abaixo da barra), se a barra nasceu oculta,
-   mostrou no Alt isolado, escondeu de novo, não mostrou em Alt+X e
+   compara as linhas visíveis capturadas da janela X11 (XGetImage por
+   x11-linhas-janela.py) e decide, por pixels observáveis, se a barra do
+   menu nasceu oculta, mostrou no Alt isolado (o conteúdo desce e encolhe
+   pela altura da barra), escondeu de novo, não mostrou em Alt+X e
    escondeu no clique no conteúdo ou na perda de foco. Espelha o
    `autoHideMenuBar` da 1.5.3 (`desk-menu.cjs:122`, `main.cjs:181`,
    `sidechat-window-host.cjs:121,198`). Não lança o app nem toca em disco:
-   a prova usa estes predicados e um teste Node fixa o cálculo. */
+   a prova captura a janela e um teste Node fixa os predicados. */
 
-/** Tolerância em px da medida (as allocations do GTK são inteiras; 1 px
- * cobre arredondamento de cliente/servidor entre leituras). */
-export const TOLERANCIA_PX = 1;
-
-/** Altura mínima da barra visível que a geometria do conteúdo precisa
- * acusar (a barra GTK mede ~24–32 px; 8 px separa oculta de visível sem
- * depender do tema do runner). */
+/** Altura mínima/máxima da barra do menu, em px, que o deslocamento do
+ * conteúdo precisa acusar (a barra GTK mede ~24–32 px; 8 px separa oculta
+ * de visível sem depender do tema do runner; 80 px é o teto do overlay). */
 export const ALTURA_MINIMA_BARRA = 8;
+export const ALTURA_MAXIMA_BARRA = 80;
 
-/** Razão mínima entre a largura/altura do conteúdo e a da janela para
- * escolher o filho WebKit entre janelas auxiliares do X11. */
-export const LARGURA_MINIMA_CONTEUDO = 0.6;
-export const ALTURA_MINIMA_CONTEUDO = 0.35;
+/** Fração mínima de linhas informativas (não uniformes) da oculta que
+ * precisam reaparecer deslocadas na captura visível. Tolerância só para
+ * cursor/piscar ou hover, nunca para conteúdo que não deslocou. */
+export const TAXA_MINIMA_VISIVEL = 0.9;
+
+/** Fração mínima de linhas informativas que precisam coincidir, na mesma
+ * posição, entre a linha de base oculta e o estado atual. */
+export const TAXA_MINIMA_OCULTA = 0.98;
+
+/** Mínimo de linhas informativas para a medida ter significado (uma janela
+ * em branco não prova nada). */
+export const MINIMO_LINHAS_INFORMATIVAS = 5;
+
+/** Fração do topo da janela usada na comparação: a barra entra pelo topo e
+ * desloca o conteúdo para baixo, enquanto o rodapé (composer/barra de
+ * status) pode ficar preso à base e refluir quando a altura útil encolhe. */
+export const FRACAO_TOPO = 0.6;
 
 /** Os seis passos exigidos do `autoHideMenuBar` na janela provada. */
 export const PASSOS_MENU_ALT = Object.freeze([
@@ -32,14 +43,13 @@ export const PASSOS_MENU_ALT = Object.freeze([
   'com a barra visível, perda de foco esconde',
 ]);
 
-/** @typedef {{x: number, y: number, width: number, height: number}} Retangulo */
-/** @typedef {{id?: string, x: number, y: number, width: number, height: number, mapState?: string}} GeometriaX */
-/** @typedef {{id: string, x: number, y: number, width: number, height: number, topoRelativo: number, altura: number, largura: number, area: number}} MedidaConteudo */
-/** @typedef {{deltaAltura: number, deltaTopo: number, alturaBarra: number}} DiferencaBarra */
+/** @typedef {{h: string, u: boolean}} LinhaCapturada */
+/** @typedef {{largura: number, altura: number, bitsPorPixel?: number, bytesPorLinha?: number, linhas: LinhaCapturada[]}} CapturaJanela */
+/** @typedef {{encontrado: boolean, deslocamento: number, iguais: number, total: number, taxa: number, minimo: number, maximo: number, alternativas: Array<{deslocamento: number, iguais: number, total: number, taxa: number}>}} MedidaDeslocamento */
 
 /**
  * Normaliza um id X11 (hex `0x...` ou decimal do xdotool) para o mesmo
- * formato canônico `0x...` minúsculo, para comparar saídas das duas ferramentas.
+ * formato canônico `0x...` minúsculo, para comparar saídas das ferramentas.
  * @param {unknown} valor
  * @returns {string}
  */
@@ -76,138 +86,158 @@ export function interpretarGeometriaXwininfo(texto, id = '?') {
 }
 
 /**
- * Extrai os ids dos descendentes listados por `xwininfo -tree -id <raiz>`
- * (linhas `0x... (has no name): ...`), sem repetir nem incluir a raiz.
- * @param {string} texto
- * @param {string} idRaiz
- * @returns {string[]}
+ * Conta as linhas informativas (não uniformes) da captura.
+ * @param {CapturaJanela} captura
+ * @returns {number}
  */
-export function interpretarIdsXwininfoTree(texto, idRaiz) {
-  const raiz = normalizarIdX11(idRaiz);
-  /** @type {string[]} */
-  const ids = [];
-  for (const linha of String(texto ?? '').split('\n')) {
-    const achado = /^\s*(0x[0-9a-f]+)\s+/i.exec(linha);
-    if (!achado) continue;
-    const id = normalizarIdX11(achado[1]);
-    if (id === raiz || ids.includes(id)) continue;
-    ids.push(id);
-  }
-  return ids;
+export function contarLinhasInformativas(captura) {
+  return (captura?.linhas || []).filter((linha) => !linha.u).length;
 }
 
 /**
- * Escolhe, entre as janelas filhas lidas, a janela de conteúdo (WebKit):
- * visível, com largura ao menos 60% e altura ao menos 35% da toplevel, e
- * de maior área. A geometria vem em coordenadas absolutas do X; a medida
- * devolve o topo do conteúdo relativo à toplevel e a altura observável.
- * @param {GeometriaX & {id: string}} janela
- * @param {Array<GeometriaX & {id: string}>} candidatos
- * @returns {MedidaConteudo}
+ * Procura o deslocamento vertical do conteúdo entre a captura oculta
+ * (linha de base) e a visível: para cada candidato d em [minimo, maximo],
+ * compara as linhas informativas da oculta com a linha y+d da visível (o
+ * conteúdo visível começa em y=d, pois a barra ocupa o topo). Devolve o
+ * melhor candidato e as alternativas no topo para diagnóstico.
+ * @param {CapturaJanela} oculta
+ * @param {CapturaJanela} visivel
+ * @param {{minimo?: number, maximo?: number}} [opcoes]
+ * @returns {MedidaDeslocamento}
  */
-export function escolherConteudo(janela, candidatos) {
-  const visiveis = (candidatos || []).filter((candidato) => candidato
-    && normalizarIdX11(candidato.id) !== normalizarIdX11(janela.id)
-    && candidato.mapState === 'IsViewable'
-    && candidato.width >= janela.width * LARGURA_MINIMA_CONTEUDO
-    && candidato.height >= janela.height * ALTURA_MINIMA_CONTEUDO);
-  if (!visiveis.length) {
-    const recebidos = (candidatos || []).map((c) => ({
-      id: c?.id, width: c?.width, height: c?.height, x: c?.x, y: c?.y, mapState: c?.mapState,
-    }));
-    throw new Error(`prova-dois-monitores-linux: menu Alt: xwininfo -tree da janela ${janela.id} recebido ${JSON.stringify(recebidos)}; esperado um filho de conteúdo visível com largura >= ${Math.round(janela.width * LARGURA_MINIMA_CONTEUDO)} px e altura >= ${Math.round(janela.height * ALTURA_MINIMA_CONTEUDO)} px.`);
+export function encontrarDeslocamentoConteudo(oculta, visivel, opcoes = {}) {
+  const minimo = opcoes.minimo ?? ALTURA_MINIMA_BARRA;
+  const maximo = opcoes.maximo ?? ALTURA_MAXIMA_BARRA;
+  /** @type {MedidaDeslocamento} */
+  const vazio = {encontrado: false, deslocamento: 0, iguais: 0, total: 0, taxa: 0, minimo, maximo, alternativas: []};
+  if (!oculta || !visivel || !Array.isArray(oculta.linhas) || !Array.isArray(visivel.linhas)) return vazio;
+  if (oculta.linhas.length !== visivel.linhas.length) return vazio;
+  const altura = oculta.linhas.length;
+  const topo = Math.floor(altura * FRACAO_TOPO);
+  /** @type {number[]} */
+  const informativasOcultas = [];
+  for (let y = 0; y < topo; y++) {
+    if (!oculta.linhas[y].u) informativasOcultas.push(y);
   }
-  const melhor = visiveis.reduce((maior, atual) =>
-    atual.width * atual.height > maior.width * maior.height ? atual : maior);
+  if (informativasOcultas.length < MINIMO_LINHAS_INFORMATIVAS) return vazio;
+  /** @type {Array<{deslocamento: number, iguais: number, total: number, taxa: number}>} */
+  const medidas = [];
+  for (let d = minimo; d <= maximo; d++) {
+    let iguais = 0;
+    let total = 0;
+    for (const y of informativasOcultas) {
+      const destino = y + d;
+      if (destino >= altura) continue;
+      total += 1;
+      if (!visivel.linhas[destino].u && visivel.linhas[destino].h === oculta.linhas[y].h) iguais += 1;
+    }
+    if (total < MINIMO_LINHAS_INFORMATIVAS) continue;
+    medidas.push({deslocamento: d, iguais, total, taxa: iguais / total});
+  }
+  if (!medidas.length) return vazio;
+  medidas.sort((a, b) => (b.taxa - a.taxa) || (a.deslocamento - b.deslocamento));
+  const melhor = medidas[0];
   return {
-    id: normalizarIdX11(melhor.id),
-    x: melhor.x,
-    y: melhor.y,
-    width: melhor.width,
-    height: melhor.height,
-    topoRelativo: melhor.y - janela.y,
-    altura: melhor.height,
-    largura: melhor.width,
-    area: melhor.width * melhor.height,
+    encontrado: melhor.taxa >= TAXA_MINIMA_VISIVEL,
+    deslocamento: melhor.deslocamento,
+    iguais: melhor.iguais,
+    total: melhor.total,
+    taxa: melhor.taxa,
+    minimo,
+    maximo,
+    alternativas: medidas.slice(1, 4),
   };
 }
 
 /**
- * Diz se a medida atual é a mesma geometria de conteúdo da referência
- * (topo relativo, altura e largura dentro da tolerância).
- * @param {{topoRelativo: number, altura: number, largura: number}} referencia
- * @param {{topoRelativo: number, altura: number, largura: number}} atual
- * @param {number} [tolerancia]
- * @returns {boolean}
- */
-export function mesmaGeometria(referencia, atual, tolerancia = TOLERANCIA_PX) {
-  return Math.abs(referencia.topoRelativo - atual.topoRelativo) <= tolerancia
-    && Math.abs(referencia.altura - atual.altura) <= tolerancia
-    && Math.abs(referencia.largura - atual.largura) <= tolerancia;
-}
-
-/**
- * Valida a geometria observável da barra visível contra a linha de base
- * oculta: o conteúdo encolhe pela altura da barra, desce o mesmo tanto e
- * mantém a base no mesmo lugar. Reprova nomeando recebido × esperado.
- * @param {{topoRelativo: number, altura: number, largura: number}} oculta
- * @param {{topoRelativo: number, altura: number, largura: number}} visivel
+ * Valida que a captura atual mostra a barra (o conteúdo da linha de base
+ * oculta aparece deslocado para baixo pela altura da barra, sem conteúdo
+ * informativo no topo no lugar do conteúdo). Reprova nomeando recebido ×
+ * esperado.
+ * @param {CapturaJanela} oculta
+ * @param {CapturaJanela} visivel
  * @param {string} [passo]
- * @param {number} [tolerancia]
- * @returns {DiferencaBarra}
+ * @returns {{deslocamento: number, iguais: number, total: number, taxa: number}}
  */
-export function validarBarraVisivel(oculta, visivel, passo = 'Alt solto mostra', tolerancia = TOLERANCIA_PX) {
-  const deltaAltura = oculta.altura - visivel.altura;
-  const deltaTopo = visivel.topoRelativo - oculta.topoRelativo;
-  const baseOculta = oculta.topoRelativo + oculta.altura;
-  const baseVisivel = visivel.topoRelativo + visivel.altura;
-  /** @type {string[]} */
-  const problemas = [];
-  if (deltaAltura < ALTURA_MINIMA_BARRA) {
-    problemas.push(`o conteúdo encolheu ${deltaAltura} px (esperado >= ${ALTURA_MINIMA_BARRA} px de barra)`);
+export function validarBarraVisivel(oculta, visivel, passo = 'Alt solto mostra') {
+  if (!oculta || !visivel || oculta.largura !== visivel.largura || oculta.altura !== visivel.altura) {
+    throw new Error(`prova-dois-monitores-linux: menu Alt (${passo}) recebido oculta=${JSON.stringify({w: oculta?.largura, h: oculta?.altura})} visivel=${JSON.stringify({w: visivel?.largura, h: visivel?.altura})}; esperado mesma janela nas duas capturas.`);
   }
-  if (deltaTopo < ALTURA_MINIMA_BARRA) {
-    problemas.push(`o conteúdo desceu ${deltaTopo} px (esperado >= ${ALTURA_MINIMA_BARRA} px)`);
+  const medida = encontrarDeslocamentoConteudo(oculta, visivel);
+  const informativasOcultas = contarLinhasInformativas(oculta);
+  if (informativasOcultas < MINIMO_LINHAS_INFORMATIVAS) {
+    throw new Error(`prova-dois-monitores-linux: menu Alt (${passo}) recebido ${informativasOcultas} linha(s) informativa(s) na captura oculta; esperado >= ${MINIMO_LINHAS_INFORMATIVAS} (janela em branco não mede o deslocamento do conteúdo).`);
   }
-  if (Math.abs(deltaAltura - deltaTopo) > tolerancia) {
-    problemas.push(`o deslocamento ${deltaTopo} px difere do encolhimento ${deltaAltura} px (esperado a barra ocupar o topo do conteúdo, tolerância ${tolerancia} px)`);
+  if (!medida.encontrado || medida.taxa < TAXA_MINIMA_VISIVEL) {
+    throw new Error(`prova-dois-monitores-linux: menu Alt (${passo}) recebido ${JSON.stringify(medida)} ocultaInformativas=${informativasOcultas}; esperado o conteúdo deslocado para baixo entre ${ALTURA_MINIMA_BARRA} e ${ALTURA_MAXIMA_BARRA} px com ao menos ${Math.round(TAXA_MINIMA_VISIVEL * 100)}% das linhas informativas coincidindo.`);
   }
-  if (Math.abs(baseVisivel - baseOculta) > tolerancia) {
-    problemas.push(`a base do conteúdo mudou de ${baseOculta} px para ${baseVisivel} px (esperado mesma base, tolerância ${tolerancia} px)`);
-  }
-  if (problemas.length) {
-    throw new Error(`prova-dois-monitores-linux: menu Alt (${passo}) oculta=${JSON.stringify({topo: oculta.topoRelativo, altura: oculta.altura})} visivel=${JSON.stringify({topo: visivel.topoRelativo, altura: visivel.altura})}: ${problemas.join('; ')}; esperado o conteúdo encolher e descer pela barra do menu.`);
-  }
-  return {deltaAltura, deltaTopo, alturaBarra: deltaAltura};
+  return {deslocamento: medida.deslocamento, iguais: medida.iguais, total: medida.total, taxa: medida.taxa};
 }
 
 /**
- * Ponto de clique no meio do conteúdo visível, em coordenadas relativas
- * à toplevel (as que o `xdotool mousemove --window` usa), sempre dentro
- * do conteúdo e abaixo da barra.
- * @param {Retangulo} janela
- * @param {{x: number, y: number, width: number, height: number}} conteudo
+ * Valida que a captura atual voltou à geometria da linha de base oculta:
+ * mesmas dimensões e as linhas informativas (união das duas capturas)
+ * coincidindo na mesma posição.
+ * @param {CapturaJanela} referencia
+ * @param {CapturaJanela} atual
+ * @param {string} [passo]
+ * @returns {{iguais: number, total: number, taxa: number}}
+ */
+export function validarBarraOculta(referencia, atual, passo = 'barra oculta') {
+  if (!referencia || !atual || referencia.largura !== atual.largura || referencia.altura !== atual.altura) {
+    throw new Error(`prova-dois-monitores-linux: menu Alt (${passo}) recebido referencia=${JSON.stringify({w: referencia?.largura, h: referencia?.altura})} atual=${JSON.stringify({w: atual?.largura, h: atual?.altura})}; esperado mesma janela nas duas capturas.`);
+  }
+  const altura = referencia.linhas.length;
+  const topo = Math.floor(altura * FRACAO_TOPO);
+  let iguais = 0;
+  let total = 0;
+  const divergentes = [];
+  for (let y = 0; y < topo; y++) {
+    const a = referencia.linhas[y];
+    const b = atual.linhas[y];
+    if (a.u && b.u) continue;
+    total += 1;
+    if (a.h === b.h && a.u === b.u) iguais += 1;
+    else if (divergentes.length < 8) divergentes.push(y);
+  }
+  const informativas = total || contarLinhasInformativas(referencia);
+  if (informativas < MINIMO_LINHAS_INFORMATIVAS) {
+    throw new Error(`prova-dois-monitores-linux: menu Alt (${passo}) recebido ${informativas} linha(s) informativa(s); esperado >= ${MINIMO_LINHAS_INFORMATIVAS} para medir a barra oculta.`);
+  }
+  const taxa = total > 0 ? iguais / total : 0;
+  if (taxa < TAXA_MINIMA_OCULTA) {
+    throw new Error(`prova-dois-monitores-linux: menu Alt (${passo}) recebido iguais=${iguais}/${total} taxa=${taxa.toFixed(3)} linhasDivergentes=${JSON.stringify(divergentes)}; esperado >= ${TAXA_MINIMA_OCULTA} das linhas informativas coincidindo com a linha de base oculta na mesma posição (barra escondida).`);
+  }
+  return {iguais, total, taxa};
+}
+
+/**
+ * Ponto de clique no meio do conteúdo visível, relativo à toplevel (o que
+ * o `xdotool mousemove --window` usa): abaixo da barra de altura
+ * `deslocamento` e dentro da janela.
+ * @param {number} largura
+ * @param {number} altura
+ * @param {number} deslocamento
  * @returns {{x: number, y: number}}
  */
-export function coordenadaCliqueConteudo(janela, conteudo) {
-  const xRelativo = conteudo.x - janela.x;
-  const yRelativo = conteudo.y - janela.y;
-  const x = Math.round(xRelativo + conteudo.width / 2);
-  const y = Math.round(yRelativo + conteudo.height / 2);
-  const dentro = x >= 0 && y >= 0 && x < janela.width && y < janela.height
-    && x >= xRelativo && x < xRelativo + conteudo.width
-    && y >= yRelativo && y < yRelativo + conteudo.height;
-  if (!dentro) {
-    throw new Error(`prova-dois-monitores-linux: menu Alt: clique no conteúdo recebido janela=${JSON.stringify(janela)} conteúdo=${JSON.stringify(conteudo)} ponto=(${x},${y}); esperado ponto dentro do conteúdo visível e da janela.`);
+export function coordenadaCliqueConteudo(largura, altura, deslocamento) {
+  if (!Number.isFinite(largura) || !Number.isFinite(altura) || largura <= 0 || altura <= 0
+    || !Number.isFinite(deslocamento) || deslocamento < ALTURA_MINIMA_BARRA || deslocamento >= altura) {
+    throw new Error(`prova-dois-monitores-linux: menu Alt: clique no conteúdo recebido largura=${largura} altura=${altura} deslocamento=${deslocamento}; esperado janela positiva com barra entre ${ALTURA_MINIMA_BARRA} px e a altura.`);
+  }
+  const x = Math.round(largura / 2);
+  const y = Math.round(deslocamento + (altura - deslocamento) / 2);
+  if (x < 0 || y < deslocamento || y >= altura) {
+    throw new Error(`prova-dois-monitores-linux: menu Alt: clique no conteúdo recebido ponto=(${x},${y}); esperado dentro do conteúdo (y entre ${deslocamento} e ${altura}).`);
   }
   return {x, y};
 }
 
 /**
- * Descreve uma medida de conteúdo em uma linha de log da prova.
- * @param {MedidaConteudo} medida
+ * Descreve uma captura em uma linha de log da prova.
+ * @param {CapturaJanela} captura
  * @returns {string}
  */
-export function descreverMedida(medida) {
-  return `topo=${medida.topoRelativo} altura=${medida.altura} largura=${medida.largura} janelaConteudo=${medida.id}`;
+export function descreverCaptura(captura) {
+  return `linhas=${captura.altura || captura.linhas?.length || 0} informativas=${contarLinhasInformativas(captura)} tamanho=${captura.largura}x${captura.altura}`;
 }
