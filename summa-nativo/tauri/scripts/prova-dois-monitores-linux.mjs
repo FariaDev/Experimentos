@@ -417,6 +417,44 @@ async function medirConteudoDaJanela(idJanela) {
 }
 
 /**
+ * Aguarda o conteúdo WebKit sair da allocation inicial 1×1 (−1,−1) que o GTK
+ * dá ao realizar o widget e estabilizar duas leituras seguidas (a primeira
+ * layout após o map pode vir antes do configure).
+ * @param {string} idJanela
+ * @param {string} rotulo
+ * @param {number} [limiteMs]
+ * @returns {Promise<{janela: {id: string, x: number, y: number, width: number, height: number, mapState: string}, conteudo: import('./menu-alt-prova-linux.mjs').MedidaConteudo}>}
+ */
+async function aguardarConteudoInicial(idJanela, rotulo, limiteMs = 15000) {
+  const limite = Date.now() + limiteMs;
+  /** @type {Awaited<ReturnType<typeof medirConteudoDaJanela>> | null} */
+  let anterior = null;
+  let repeticoes = 0;
+  let ultimoErro = null;
+  while (Date.now() < limite) {
+    try {
+      const medida = await medirConteudoDaJanela(idJanela);
+      const igual = anterior
+        && anterior.conteudo.id === medida.conteudo.id
+        && anterior.conteudo.topoRelativo === medida.conteudo.topoRelativo
+        && anterior.conteudo.altura === medida.conteudo.altura
+        && anterior.conteudo.largura === medida.conteudo.largura;
+      repeticoes = igual ? repeticoes + 1 : 0;
+      anterior = medida;
+      if (repeticoes >= 1) return medida;
+      ultimoErro = null;
+    } catch (falha) {
+      ultimoErro = falha;
+      anterior = null;
+      repeticoes = 0;
+    }
+    await esperar(150);
+  }
+  const detalhe = ultimoErro instanceof Error ? ultimoErro.message : 'conteúdo não estabilizou';
+  throw new Error(`prova-dois-monitores-linux: menu Alt: conteúdo da janela (${rotulo}) não ficou estável em ${limiteMs} ms: ${detalhe}`);
+}
+
+/**
  * Aguarda a geometria observável da barra visível (conteúdo encolhe e desce
  * pela altura da barra contra a linha de base oculta).
  * @param {import('./menu-alt-prova-linux.mjs').MedidaConteudo} oculta
@@ -429,9 +467,9 @@ async function aguardarBarraVisivel(oculta, idJanela, passo) {
   let ultima = oculta;
   let erro = null;
   while (Date.now() < limite) {
-    const medida = await medirConteudoDaJanela(idJanela);
-    ultima = medida.conteudo;
     try {
+      const medida = await medirConteudoDaJanela(idJanela);
+      ultima = medida.conteudo;
       const diferenca = validarBarraVisivel(oculta, medida.conteudo, passo);
       return {medida, ...diferenca};
     } catch (falha) {
@@ -453,13 +491,18 @@ async function aguardarBarraVisivel(oculta, idJanela, passo) {
 async function aguardarBarraOculta(oculta, idJanela, passo) {
   const limite = Date.now() + 10000;
   let ultima = oculta;
+  let ultimoErro = '';
   while (Date.now() < limite) {
-    const medida = await medirConteudoDaJanela(idJanela);
-    ultima = medida.conteudo;
-    if (mesmaGeometria(oculta, ultima)) return ultima;
+    try {
+      const medida = await medirConteudoDaJanela(idJanela);
+      ultima = medida.conteudo;
+      if (mesmaGeometria(oculta, ultima)) return ultima;
+    } catch (falha) {
+      ultimoErro = falha instanceof Error ? falha.message.slice(0, 300) : String(falha);
+    }
     await esperar(100);
   }
-  throw new Error(`prova-dois-monitores-linux: menu Alt (${passo}) recebido ${descreverMedida(ultima)}; esperado a barra oculta com a geometria da linha de base ${descreverMedida(oculta)}.`);
+  throw new Error(`prova-dois-monitores-linux: menu Alt (${passo}) recebido ${descreverMedida(ultima)}${ultimoErro ? ` (último erro: ${ultimoErro})` : ''}; esperado a barra oculta com a geometria da linha de base ${descreverMedida(oculta)}.`);
 }
 
 /**
@@ -472,7 +515,7 @@ async function aguardarBarraOculta(oculta, idJanela, passo) {
 async function provarMenuAltDaJanela(idJanela, {rotulo, perdaDeFoco}) {
   const hex = normalizarIdX11(idJanela);
   await focarJanelaDaProva(idJanela, rotulo);
-  const inicial = await medirConteudoDaJanela(idJanela);
+  const inicial = await aguardarConteudoInicial(idJanela, rotulo);
   const oculta = inicial.conteudo;
   console.log(`[menu-alt-linux] janela=${rotulo} id=${hex} passo="barra oculta ao nascer" ${descreverMedida(oculta)} janela=${inicial.janela.width}x${inicial.janela.height}`);
 
