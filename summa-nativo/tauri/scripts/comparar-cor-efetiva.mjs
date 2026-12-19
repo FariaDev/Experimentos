@@ -30,24 +30,35 @@ function recusarValor(valor, esperado) {
   throw new Error(`comparar-cor-efetiva: valor de cor não suportado: ${JSON.stringify(valor)}; esperado ${esperado}`);
 }
 
+/* Número CSS estrito: sinal, dígitos/frac, expoente e unidade opcionais
+   colados ao número. `Number.parseFloat` aceitaria `0.16 lixo` e
+   `0.64071x` só pela parte inicial; esses valores precisam lançar. */
+const NUMERO_ESTRITO = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
+const ANGULO_ESTRITO = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(deg|rad|grad|turn)?$/i;
+
 /** Componente numérico (aceita `%` como fração e `none` como 0). @param {string} texto @returns {number} */
 function numero(texto) {
   const limpo = texto.trim();
   if (limpo === 'none') return 0;
-  const valor = limpo.endsWith('%') ? Number.parseFloat(limpo) / 100 : Number.parseFloat(limpo);
+  const porcentagem = limpo.endsWith('%');
+  const corpo = porcentagem ? limpo.slice(0, -1) : limpo;
+  if (!NUMERO_ESTRITO.test(corpo)) recusarValor(texto, 'número finito (com % opcional)');
+  const valor = Number(corpo);
   if (!Number.isFinite(valor)) recusarValor(texto, 'número finito');
-  return valor;
+  return porcentagem ? valor / 100 : valor;
 }
 
 /** Ângulo em radianos (deg padrão; aceita rad, grad, turn, none). @param {string} texto @returns {number} */
 function anguloEmRadianos(texto) {
   const limpo = texto.trim();
   if (limpo === 'none') return 0;
-  const valor = Number.parseFloat(limpo);
+  const achado = ANGULO_ESTRITO.exec(limpo);
+  if (!achado) recusarValor(texto, 'ângulo finito com unidade deg, rad, grad ou turn (ou none)');
+  const valor = Number(achado[1]);
   if (!Number.isFinite(valor)) recusarValor(texto, 'ângulo finito');
-  if (limpo.endsWith('rad')) return valor;
-  if (limpo.endsWith('grad')) return (valor * Math.PI) / 200;
-  if (limpo.endsWith('turn')) return valor * 2 * Math.PI;
+  if (achado[2] === 'rad') return valor;
+  if (achado[2] === 'grad') return (valor * Math.PI) / 200;
+  if (achado[2] === 'turn') return valor * 2 * Math.PI;
   return (valor * Math.PI) / 180;
 }
 
@@ -192,17 +203,25 @@ function oklchEmArray(cor) {
   return [L, Math.hypot(a, b), H];
 }
 
+/* A interpolação CSS pré-multiplica os canais pelo alfa (Color 4 §12.3):
+   `color-mix(in srgb, rgb(255, 0, 0), transparent)` é
+   `rgba(255, 0, 0, 0.5)`, não `rgba(127, 0, 0, 0.5)`. O tom do oklch não
+   é pré-multiplicado; L e C são. */
 /** @param {string} espaco @param {CorLinear} cor1 @param {CorLinear} cor2 @param {number} peso1 @param {number} peso2 @returns {CorLinear} */
 function misturarNoEspaco(espaco, cor1, cor2, peso1, peso2) {
   const alfa = cor1.alfa * peso1 + cor2.alfa * peso2;
+  const pesoAlfa1 = cor1.alfa * peso1;
+  const pesoAlfa2 = cor2.alfa * peso2;
+  const somaAlfa = pesoAlfa1 + pesoAlfa2;
+  const [n1, n2] = somaAlfa > 0 ? [pesoAlfa1 / somaAlfa, pesoAlfa2 / somaAlfa] : [peso1, peso2];
   if (espaco === 'srgb') {
     const g1 = cor1.linear.map(gammaSrgb);
     const g2 = cor2.linear.map(gammaSrgb);
-    return {linear: misturarCanais(g1, g2, peso1, peso2).map(linearDeGammaSrgb), alfa};
+    return {linear: misturarCanais(g1, g2, n1, n2).map(linearDeGammaSrgb), alfa};
   }
-  if (espaco === 'srgb-linear') return {linear: misturarCanais(cor1.linear, cor2.linear, peso1, peso2), alfa};
+  if (espaco === 'srgb-linear') return {linear: misturarCanais(cor1.linear, cor2.linear, n1, n2), alfa};
   if (espaco === 'oklab') {
-    const [L, a, b] = misturarCanais(oklabEmArray(cor1), oklabEmArray(cor2), peso1, peso2);
+    const [L, a, b] = misturarCanais(oklabEmArray(cor1), oklabEmArray(cor2), n1, n2);
     return {linear: linearDeOklab(L, a, b), alfa};
   }
   if (espaco === 'oklch') {
@@ -210,8 +229,8 @@ function misturarNoEspaco(espaco, cor1, cor2, peso1, peso2) {
     const c2 = oklchEmArray(cor2);
     const deltaH = ((c2[2] - c1[2] + 540) % 360) - 180;
     const H = ((c1[2] + deltaH * peso2) * Math.PI) / 180;
-    const L = c1[0] * peso1 + c2[0] * peso2;
-    const C = Math.max(0, c1[1] * peso1 + c2[1] * peso2);
+    const L = c1[0] * n1 + c2[0] * n2;
+    const C = Math.max(0, c1[1] * n1 + c2[1] * n2);
     return {linear: linearDeOklab(L, C * Math.cos(H), C * Math.sin(H)), alfa};
   }
   return recusarValor(`in ${espaco}`, 'in oklab, in oklch, in srgb ou in srgb-linear');
@@ -243,9 +262,11 @@ function pesosDaMistura(p1, p2, interno) {
 /** Lê `cor [pct%]` de um argumento de color-mix. @param {string} parte @returns {{cor: string, porcentagem: number | null}} */
 function lerCorComPorcentagem(parte) {
   const limpa = parte.trim();
-  const final = /\s+([0-9.]+)%$/.exec(limpa);
+  const final = /\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)%$/i.exec(limpa);
   if (!final) return {cor: limpa, porcentagem: null};
-  return {cor: limpa.slice(0, final.index).trim(), porcentagem: Number.parseFloat(final[1])};
+  const porcentagem = Number(final[1]);
+  if (!Number.isFinite(porcentagem)) recusarValor(parte, 'porcentagem finita');
+  return {cor: limpa.slice(0, final.index).trim(), porcentagem};
 }
 
 /** Converte um valor CSS de cor para sRGB linear + alfa. @param {string} valor @returns {CorLinear} */

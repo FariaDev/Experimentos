@@ -64,6 +64,32 @@ test('color-mix(in srgb, vermelho 50%, azul 50%) fica a meio caminho (127–128)
   assert.deepEqual([pesoImplicito.r, pesoImplicito.g, pesoImplicito.b], [191, 191, 191]);
 });
 
+test('color-mix pré-multiplica o alfa: vermelho × transparent é rgba(255, 0, 0, 0.5), não 127', () => {
+  const mistura = converterCorEfetiva('color-mix(in srgb, rgb(255, 0, 0), transparent)');
+  assert.deepEqual(mistura, {r: 255, g: 0, b: 0, alfa: 0.5, alfa8: 127.5});
+  assert.equal(compararCorEfetiva('color-mix(in srgb, rgb(255, 0, 0), transparent)', 'rgba(255, 0, 0, 0.5)').classe, 'serializacao');
+  assert.equal(compararCorEfetiva('color-mix(in srgb, rgb(255, 0, 0), transparent)', 'rgba(127, 0, 0, 0.5)').classe, 'correcao');
+});
+
+test('número/ângulo com sufixo ou lixo lança em vez de aceitar o prefixo (parseFloat estrito)', () => {
+  for (const valor of [
+    'oklab(0.64071x 0.185849 -0.003597 / 0.16)',
+    'oklab(0.64071 0.185849 -0.003597 / 0.16 lixo)',
+    'oklab(0.64071 0.185849 -0.003597 / 0.16 %)',
+    'oklch(0.6 0.1 90deg lixo)',
+    'oklch(0.6 0.1 90x)',
+    'color-mix(in srgb, rgb(255 0 0) 50x%, rgb(0 0 255))',
+  ]) {
+    assert.throws(() => converterCorEfetiva(valor), (erro) => {
+      assert.ok(erro instanceof Error, `${valor} deve lançar`);
+      assert.match(erro.message, /não suportado|esperado/);
+      return true;
+    }, valor);
+  }
+  assert.equal(converterCorEfetiva('oklab(0.6 0 0 / 50%)').alfa, 0.5);
+  assert.equal(converterCorEfetiva('oklch(0.6 0.1 90deg)').r, converterCorEfetiva('oklch(0.6 0.1 0.25turn)').r);
+});
+
 test('par realmente diferente é classificado correcao (controle negativo da ferramenta)', () => {
   const comparacao = compararCorEfetiva('oklab(0.5 0.1 0)', 'oklab(0.5 0.2 0)');
   assert.equal(comparacao.classe, 'correcao');
