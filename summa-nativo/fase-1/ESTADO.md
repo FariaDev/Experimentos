@@ -23,7 +23,7 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 |---|---|---|---|---|---|
 | 17/12 | 0 | 0 | 0 | 4 | 44 / 15 / 59 |
 | 18/12 (parcial, 20:30) | 4 (leitor de PDF) | 4 (leitor de PDF) | 3 (matérias achadas no cofre, prévia do Backup e `notEncrypted`) | 12 | 44 / 14 / 58 |
-| 19/12 (parcial, 14:45) | 1 (`notEncrypted`) | 0 | 1 (recaptura do Backup sem a seção Git) | 1 (lista de modelos: altura lembrada ao rolar) | 45 / 14 / 59 |
+| 19/12 (parcial, 16:00) | 1 (`notEncrypted`) | 0 | 1 (recaptura do Backup sem a seção Git) | 2 (leitor de PDF 2 px mais estreito; lateral destacada em janela própria sem o ajuste de 2 px) | 45 / 14 / 59 |
 
 - Conta as caixas do `PARIDADE.md` na `summa-nativo/fase-1`, pelo dia do commit, comparando item a item. O total sai de
   `summa-nativo/comum/contar-paridade.sh`. Merge de fatia não fecha caixa.
@@ -6134,3 +6134,23 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
   de modelo não for confirmada ou se falhar; KaTeX no Linux segue `[~]` e vai ao Lucas com os valores crus (`orq5/tutor-linux-webkitgtk-r3-artefato/`,
   run 50514556964); barra do Tutor 13×11 px — dossiê antes de corrigir (em voo); checkbox do Backup — isenção só das propriedades listadas;
   Alt do sidechat — espera prova ao vivo no Linux, Windows fica `[~]` com dono.
+
+### 19/12 (14:45–16:00 BRT) — Lotes M, N e O mesclados; Haiku no Xournal aceito
+- **Lote M** `ea239543` mesclado às 15:22 (CI 50517677331, 9/9; suíte Mac OK). O shim cede aos 23,5 px da 1.5.3 nos títulos de Configurações e em Matérias
+  e deixa de mudar `.provider-mono` (`model-picker.css:58` já declara `line-height:1`). As 7 divisórias fora do lugar sumiram; `opencode-provedores-conectado` e `materias-cofre` com 0 falhas nos dois temas.
+- **Lotes N e O** `e3a53dc9` mesclados juntos às 15:52 (CI 50523707780, 9/9; suíte Mac OK). Só harness: cofre sintético com pasta fixa; isenção do checkbox
+  só em `#shim-checkbox-backup` (agora também `border-top-color`, a única cor de borda que o despejo mede; o pixel segue comparado); a foto espera a pintura;
+  `comparar-capturas.mjs` reprova janela em branco (`ERRO_JANELA_EM_BRANCO`; antes ele só media e saía 0). Falta o caso dos dois lados em branco (fatia em andamento).
+- **KaTeX no Linux: diferença ACEITA PELO LUCAS (19/12 15:13, verbatim: "aceito, fds.").** Alcance: os 7 blocos e as 2 fórmulas inline no WebKitGTK, até os valores do run
+  50514556964 (`d863fa4d`), iguais nos dois temas: Δx 5,3413 px (K3), |Δy| 0,6484 px, Δh −0,5078 px. Valor maior, texto ou quebra diferente volta a reprovar.
+  Não cobre a altura de linha do `pre` (0,5 px) nem os 716 px fora das letras: seguem como correção, e o item segue `[~]`.
+- **Xournal com o Haiku (Lucas liberou às 15:51, uma rodada):** aceito às 15:53. A imagem sintética foi transcrita com o código certo; respondeu `claude-haiku-5-5`.
+  Login e configurações iguais antes e depois. Registro fora do repositório (`orq5/xournal-Bp-artefatos/RESULTADO-haiku-home-real-1912.md`). O item só muda com o OK do Duet.
+- **Recapturados com o app do Lote M, nos dois temas:** Novidades (53 × 53 linhas, 0 falhas), anexar PDF do chat (0,45% e 0,41% dos pixels) e D2/D3 (2,4%: o aviso da 1.5.3 que dura 3,8 s já tinha
+  sumido na foto do porte, e os 2 px do leitor). Faixa do topo igual nos três. Faltam Configurações, Inglês completo e as duas telas do Setup.
+- **Estatísticas:** segue `[x]` com nota no PARIDADE (Duet 15:2x).
+- **Largura das mensagens do Tutor** (`t3/barra-tutor-largura`): fecha os 2 px em WebKit real (353→355 e 362→364), mas pesava durante a resposta; devolvida para guardar o padding. Diff ao Duet antes de lote.
+  **Lacuna com dono (orquestradora):** a lateral destacada em janela própria ainda não recebe o ajuste.
+- **Setup no par travado:** o Duet aceitou outra prova de isolamento só para `setup-virgem` e `setup-virgem-1100`, com três correções; diff a ele antes de lote e nenhum `[x]` antes de ele ver as recapturas.
+- **Leitor de PDF 2 px mais estreito** (barra 13 × 11 px): dossiê só de leitura em andamento.
+- **Lista de modelos:** medida em WebKit real, 0 px de salto; nada a corrigir.
