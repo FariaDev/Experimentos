@@ -123,6 +123,88 @@ test('logs 1.5.3 opencode: linha crua da recusa passa pelo logText e pelo logEnt
   assert.equal(tela.text('\uE000err.opencode.vaultUnavailable'), catalogs.en['err.opencode.vaultUnavailable']);
 });
 
+test('logs 1.5.3 opencode: guarda defensiva notEncrypted grava a linha crua err.opencode.notEncrypted e devolve freeModels.save.noVault (opencode-key-store.cjs:110; opencode-host.cjs:202-204)', async () => {
+  /* O cofre do SO do porte não tem blob/cifra em disco (cofre.rs só emite
+     ok/badKey/vaultUnavailable), mas o mapa do shim mantém notEncrypted →
+     \uE000err.opencode.notEncrypted como paridade defensiva; se o cofre o
+     devolvesse, registrarChaveNaoGuardada grava a linha crua fiel e
+     aceitarChave devolve o mesmo noVault da 1.5.3. */
+  const cena = montarProvedores({gravarResultado: {outcome: 'notEncrypted', masked: 'sk-••••cdef'}});
+  const resultado = await cena.metodos.opencodeKeySave(CHAVE);
+  assert.deepEqual(resultado, {ok: false, outcome: 'vault', message: 'freeModels.save.noVault', masked: 'sk-••••cdef', relinked: false});
+  assert.deepEqual(cena.logs, [
+    {area: 'opencode', level: 'info', msg: 'teste da chave: ok'},
+    {area: 'opencode', level: 'info', msg: 'chave não guardada: \uE000err.opencode.notEncrypted'},
+  ]);
+  assert.ok(!JSON.stringify(cena.logs).includes(CHAVE), 'a chave não vai ao log');
+});
+
+test('logs 1.5.3 opencode: qualquer outcome ≠ ok do cofre devolve freeModels.save.noVault no campo e na área de transferência (opencode-host.cjs:203-204,227-232)', async () => {
+  const casos = [
+    {outcome: 'badKey', linha: 'chave não guardada: \uE000err.opencode.badKey'},
+    {outcome: 'vaultUnavailable', linha: 'chave não guardada: \uE000err.opencode.vaultUnavailable'},
+    {outcome: 'notEncrypted', linha: 'chave não guardada: \uE000err.opencode.notEncrypted'},
+    {outcome: 'desconhecido', linha: 'chave não guardada: \uE000err.opencode.vaultUnavailable'},
+  ];
+  for (const caso of casos) {
+    const cena = montarProvedores({gravarResultado: {outcome: caso.outcome, masked: 'sk-••••cdef'}});
+    const resultado = await cena.metodos.opencodeKeySave(CHAVE);
+    assert.deepEqual(resultado, {ok: false, outcome: 'vault', message: 'freeModels.save.noVault', masked: 'sk-••••cdef', relinked: false}, `campo ${caso.outcome}`);
+    assert.deepEqual(cena.logs, [
+      {area: 'opencode', level: 'info', msg: 'teste da chave: ok'},
+      {area: 'opencode', level: 'info', msg: caso.linha},
+    ], `campo ${caso.outcome}`);
+  }
+  const descritor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', {value: {clipboard: {readText: async () => CHAVE}}, configurable: true});
+  try {
+    const cena = montarProvedores({gravarResultado: {outcome: 'notEncrypted', masked: 'sk-••••cdef'}});
+    assert.deepEqual(await cena.metodos.opencodeClipboardPeek(), {found: true, masked: 'sk-••••cdef'});
+    const resultado = await cena.metodos.opencodeClipboardAccept();
+    assert.deepEqual(resultado, {ok: false, outcome: 'vault', message: 'freeModels.save.noVault', masked: 'sk-••••cdef', relinked: false});
+    assert.deepEqual(cena.logs, [
+      {area: 'opencode', level: 'info', msg: 'teste da chave: ok'},
+      {area: 'opencode', level: 'info', msg: 'chave não guardada: \uE000err.opencode.notEncrypted'},
+    ]);
+    assert.ok(!JSON.stringify(cena.logs).includes(CHAVE), 'a chave não vai ao log');
+  } finally {
+    if (descritor) Object.defineProperty(globalThis, 'navigator', descritor);
+    else delete /** @type {any} */ (globalThis).navigator;
+  }
+});
+
+test('logs 1.5.3 opencode: notEncrypted mantém a linha crua nos dois idiomas e a UI mostra freeModels.save.noVault (opencode-host.cjs:203-204; free-models.mjs:86,231)', async () => {
+  const cena = montarProvedores({gravarResultado: {outcome: 'notEncrypted', masked: 'sk-••••cdef'}});
+  const resultado = await cena.metodos.opencodeKeySave(CHAVE);
+  const linhaCrua = 'chave não guardada: \uE000err.opencode.notEncrypted';
+  assert.equal(cena.logs[1].msg, linhaCrua);
+  const catalogs = {
+    'pt-BR': JSON.parse(readFileSync(new URL('../casca-real/src/locales/pt-BR.json', import.meta.url), 'utf8')),
+    en: JSON.parse(readFileSync(new URL('../casca-real/src/locales/en.json', import.meta.url), 'utf8')),
+  };
+  const tela = createI18n({catalogs, language: 'pt-BR'});
+  for (const idioma of /** @type {const} */ (['pt-BR', 'en'])) {
+    tela.setLanguage(idioma);
+    /* desk/desk-log.cjs:29 → language-host.cjs:75 → i18n.mjs:258-260: só
+       traduz texto inteiro que começa em U+E000 (i18n.mjs:78-79). */
+    assert.equal(tela.text(linhaCrua), linhaCrua, `a linha com prefixo mantém a chave crua no desk.log (${idioma})`);
+    const entrada = JSON.parse(logEntryLine({area: 'opencode', msg: tela.text(linhaCrua), level: 'info'}));
+    assert.equal(entrada.area, 'opencode');
+    assert.equal(entrada.level, 'info');
+    assert.equal(entrada.msg, linhaCrua);
+    /* Catálogos vendorizados da 1.5.3: a chave marcada sozinha traduz
+       (desk/opencode-key-store.cjs:110 → opencode-host.cjs:203). */
+    assert.equal(tela.text('\uE000err.opencode.notEncrypted'), catalogs[idioma]['err.opencode.notEncrypted']);
+    /* A UI mostra freeModels.save.noVault dos dois lados
+       (desk/opencode-host.cjs:204 × provedores-shim.mjs:265), nos dois
+       idiomas; a frase é a de cofre indisponível, nunca a de notEncrypted. */
+    assert.equal(resultado.message, 'freeModels.save.noVault');
+    assert.equal(tela.t(resultado.message), catalogs[idioma]['freeModels.save.noVault']);
+    assert.equal(tela.text('\uE000freeModels.save.noVault'), catalogs[idioma]['freeModels.save.noVault']);
+    assert.notEqual(catalogs[idioma]['freeModels.save.noVault'], catalogs[idioma]['err.opencode.notEncrypted']);
+  }
+});
+
 test('logs 1.5.3 opencode: chave guardada com sucesso grava teste e chave guardada (campo)', async () => {
   const cena = montarProvedores();
   const resultado = await cena.metodos.opencodeKeySave(CHAVE);
