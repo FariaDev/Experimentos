@@ -6944,6 +6944,11 @@ function backupPreguicoso() {
       ocupado: () => tradutorTutor.ocupado() ? 'operacao' : (lateral.tradutorOcupado() ? 'lateral' : false),
       idioma: () => idioma,
       registrarLogFiel,
+      /* Fiel `main.cjs:270-271` (`mutate:freeMutate`, `persist:()=>persist(true)`):
+         backup/share correm sob a guarda de mutação Livre e persistem o estado
+         antes da operação (`study-backup-host.cjs:9-10`). */
+      mutar: (/** @type {string} */ rotulo, /** @type {() => Promise<any>} */ run) => livreSessoes.comMutacao(rotulo, run),
+      persistir: () => persistirMesa(true),
       recarregarAposRestaurar: async () => {
         await turnoPrincipal.aguardar();
         turnoPrincipal.reiniciarServico?.();

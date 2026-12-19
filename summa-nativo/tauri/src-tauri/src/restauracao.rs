@@ -163,12 +163,15 @@ fn caminho_tem_prefixo(valor: &Value, de: &str, para: &str) -> bool {
 
 fn eh_material_remap(rel: &str) -> bool {
     // Fiel (conjunto exato) + porte: basename dos arquivos de estado que o
-    // porte guarda sob estudo/ (DECISÃO B.11-R3 nº 4).
+    // porte guarda sob estudo/ (DECISÃO B.11-R3 nº 4). `estado.json` é o
+    // `desk.json` fiel e `exam-rounds.json` é o `exam-rounds/<hash>.json` fiel
+    // (`desk/src/study-data/backup-relocate.cjs:28,39`).
     let basename = rel.rsplit('/').next().unwrap_or(rel);
     matches!(
         basename,
         "desk.json" | "config.json" | "chat-library.json" | "pdf-drafts.json" | "mesa-backup.json"
             | "review.json" | "bookmarks.json" | "resume.json" | "pdf-notes.json"
+            | "exam-rounds.json" | "estado.json"
     )
 }
 
@@ -1719,6 +1722,10 @@ pub fn casca_copia_recuperar(runtime: String) -> Result<Value, String> {
 #[cfg(test)]
 #[path = "restauracao_153_testes.rs"]
 mod testes_backup_153;
+
+#[cfg(test)]
+#[path = "restauracao_caderno_testes.rs"]
+mod testes_caderno_r3;
 
 #[cfg(test)]
 mod testes_revisor_restauracao {
