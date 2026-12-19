@@ -21,7 +21,7 @@ const RAIZ_TAURI = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const SCRIPTS = path.join(RAIZ_TAURI, 'scripts');
 const CLI = path.join(SCRIPTS, 'capturar-par-tela.mjs');
 
-const ESPERADAS = ['backup', 'backup-previa', 'backup-restaurar', 'busca', 'leitores', 'marcas', 'marcas-form', 'notas', 'tutor-state'];
+const ESPERADAS = ['backup', 'backup-previa', 'backup-restaurar', 'busca', 'leitores', 'marcas', 'marcas-form', 'menu-en', 'menu-pt', 'notas', 'tutor-state'];
 
 function comBase(usar) {
   const base = mkdtempSync(path.join(tmpdir(), 'par-telas-'));
@@ -32,8 +32,8 @@ function comBase(usar) {
   }
 }
 
-function opcoesDaTela(definicao, tema = 'claro') {
-  return typeof definicao.opcoesEstado === 'function' ? definicao.opcoesEstado({tema}) : (definicao.opcoesEstado || {});
+function opcoesDaTela(definicao, contexto = {tema: 'claro'}) {
+  return typeof definicao.opcoesEstado === 'function' ? definicao.opcoesEstado(contexto) : {...(definicao.opcoesEstado || {})};
 }
 
 test('definicoes: cada tela esperada tem estado travado, escopo, fiel, porte num lancamento e validacao', () => {
@@ -102,12 +102,15 @@ test('semente: cada tela da o mesmo hash nos dois lados e confere no disco', () 
   for (const nome of NOMES_TELAS) {
     const definicao = TELAS[nome];
     comBase((base) => {
-      const opcoes = opcoesDaTela(definicao);
+      const raizFiel = path.join(base, 'fiel');
+      const raizPorte = path.join(base, 'porte');
       const fiel = montarEstadoTravado(definicao.estado, {
-        ...opcoes, lado: 'fiel', raiz: path.join(base, 'fiel'), tema: 'claro', instanteMs: INSTANTE_CONGELADO_MS,
+        ...opcoesDaTela(definicao, {tema: 'claro', lado: 'fiel', raiz: raizFiel}),
+        lado: 'fiel', raiz: raizFiel, tema: 'claro', instanteMs: INSTANTE_CONGELADO_MS,
       });
       const porte = montarEstadoTravado(definicao.estado, {
-        ...opcoes, lado: 'porte', raiz: path.join(base, 'porte'), tema: 'claro', instanteMs: INSTANTE_CONGELADO_MS,
+        ...opcoesDaTela(definicao, {tema: 'claro', lado: 'porte', raiz: raizPorte}),
+        lado: 'porte', raiz: raizPorte, tema: 'claro', instanteMs: INSTANTE_CONGELADO_MS,
       });
       assert.match(fiel.hash, /^[0-9a-f]{64}$/, `${nome}: hash fiel`);
       assert.equal(fiel.hash, porte.hash, `${nome}: hash fiel x porte`);

@@ -9,6 +9,8 @@ import busca from './busca.mjs';
 import leitores from './leitores.mjs';
 import marcas from './marcas.mjs';
 import marcasForm from './marcas-form.mjs';
+import menuEn from './menu-en.mjs';
+import menuPt from './menu-pt.mjs';
 import notas from './notas.mjs';
 import tutorState from './tutor-state.mjs';
 
@@ -20,6 +22,8 @@ export const TELAS = Object.freeze({
   leitores,
   marcas,
   'marcas-form': marcasForm,
+  'menu-en': menuEn,
+  'menu-pt': menuPt,
   notas,
   'tutor-state': tutorState,
 });

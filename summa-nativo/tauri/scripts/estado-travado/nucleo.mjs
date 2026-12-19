@@ -457,6 +457,11 @@ export function montarEstadoTravado(nome, opcoes = {}) {
   exigirOpcao(opcoes.lado === 'fiel' || opcoes.lado === 'porte', `montarEstadoTravado: lado=${JSON.stringify(opcoes.lado)}; esperado 'fiel' ou 'porte'`);
   exigirOpcao(typeof opcoes.raiz === 'string' && opcoes.raiz !== '', `montarEstadoTravado: raiz=${JSON.stringify(opcoes.raiz)}; esperado caminho não vazio`);
   const preset = prepararPreset(nome, opcoes);
+  /* Opção da recaptura sem semente B.7 (itens 5–9 do plano dos 14 abertos):
+     sem review.json/review-schedule.json não há Caderno 1 nem "revisão
+     vencida" — o resto do preset (plano limpo sem pendência, sem prova)
+     fica como está. */
+  if (opcoes.semRevisao === true) preset.review = null;
   const tema = opcoes.tema === 'escuro' ? 'escuro' : 'claro';
   const cursoId = opcoes.cursoId ?? CURSO_ID;
   const nomeCurso = opcoes.nomeCurso ?? MARCADOR_PADRAO;

@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import CoreGraphics
 import Foundation
 
@@ -53,6 +54,70 @@ func postar(_ evento: CGEvent, _ x: Double, _ y: Double) {
 func postarAbsoluto(_ evento: CGEvent, _ x: Double, _ y: Double) {
     evento.location = CGPoint(x: x, y: y)
     evento.post(tap: .cghidEventTap)
+}
+// R5MENU (recaptura sem semente B.7): AX da barra de menus para abrir o
+// submenu pelo título (alternativas "Estudar|Study"), sem coordenada fixa por
+// idioma/tema, e ler os títulos dos itens do AXMenu aberto (prova do validador).
+func atributoAX(_ elemento: AXUIElement, _ nome: String) -> AnyObject? {
+    var valor: AnyObject?
+    guard AXUIElementCopyAttributeValue(elemento, nome as CFString, &valor) == .success else { return nil }
+    return valor
+}
+func tituloAX(_ elemento: AXUIElement) -> String {
+    (atributoAX(elemento, kAXTitleAttribute) as? String) ?? ""
+}
+func listaAX(_ elemento: AXUIElement, _ nome: String = kAXChildrenAttribute) -> [AXUIElement] {
+    (atributoAX(elemento, nome) as? [AXUIElement]) ?? []
+}
+func casaTituloAX(_ acessivel: String, _ alvo: String) -> Bool {
+    alvo.split(separator: "|").contains { trecho in
+        acessivel.localizedCaseInsensitiveContains(String(trecho))
+    }
+}
+func abrirMenuAX(_ pid: Int32, _ alvoMenu: String) -> [String] {
+    if let alvoApp = NSRunningApplication(processIdentifier: pid) {
+        for _ in 0..<20 {
+            if alvoApp.isActive { break }
+            _ = alvoApp.activate(options: [.activateAllWindows])
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+    }
+    let appAX = AXUIElementCreateApplication(pid)
+    guard let barraValor = atributoAX(appAX, kAXMenuBarAttribute) else {
+        fputs("gestos clickmenu: sem barra de menus no pid \(pid)\n", stderr)
+        exit(1)
+    }
+    let barra = barraValor as! AXUIElement
+    let submenus = listaAX(barra)
+    let titulosBarra = submenus.map(tituloAX)
+    guard let submenu = submenus.first(where: { casaTituloAX(tituloAX($0), alvoMenu) }) else {
+        fputs("gestos clickmenu: submenu '\(alvoMenu)' nao achado; titulos: \(titulosBarra.joined(separator: " | "))\n", stderr)
+        exit(1)
+    }
+    guard let frameValor = atributoAX(submenu, "AXFrame") else {
+        fputs("gestos clickmenu: submenu \(tituloAX(submenu)) sem AXFrame\n", stderr)
+        exit(1)
+    }
+    var frame = CGRect.zero
+    AXValueGetValue(frameValor as! AXValue, .cgRect, &frame)
+    let centroMenu = CGPoint(x: frame.origin.x + frame.size.width / 2, y: frame.origin.y + frame.size.height / 2)
+    let fonteMenu = CGEventSource(stateID: .hidSystemState)
+    postarAbsoluto(CGEvent(mouseEventSource: fonteMenu, mouseType: .mouseMoved, mouseCursorPosition: .zero, mouseButton: .left)!, Double(centroMenu.x), Double(centroMenu.y))
+    Thread.sleep(forTimeInterval: 0.05)
+    postarAbsoluto(CGEvent(mouseEventSource: fonteMenu, mouseType: .leftMouseDown, mouseCursorPosition: .zero, mouseButton: .left)!, Double(centroMenu.x), Double(centroMenu.y))
+    Thread.sleep(forTimeInterval: 0.08)
+    postarAbsoluto(CGEvent(mouseEventSource: fonteMenu, mouseType: .leftMouseUp, mouseCursorPosition: .zero, mouseButton: .left)!, Double(centroMenu.x), Double(centroMenu.y))
+    var itensTitulos: [String] = []
+    for _ in 0..<20 {
+        Thread.sleep(forTimeInterval: 0.3)
+        if let menuValor = atributoAX(submenu, "AXMenu") {
+            let menu = menuValor as! AXUIElement
+            itensTitulos = listaAX(menu).map(tituloAX).filter { !$0.isEmpty }
+            if !itensTitulos.isEmpty { break }
+        }
+    }
+    print("clickmenu titulo=\(tituloAX(submenu)) itens=\(itensTitulos.joined(separator: ","))")
+    return itensTitulos
 }
 // Teclas virtuais ANSI (kVK_ANSI_*): o WKWebView não recebe o texto por
 // unicodeString como o Chromium recebia; tecla virtual com flags é o caminho
@@ -129,6 +194,11 @@ while i < args.count {
         let fonteMove = CGEventSource(stateID: .hidSystemState)
         postarAbsoluto(CGEvent(mouseEventSource: fonteMove, mouseType: .mouseMoved, mouseCursorPosition: .zero, mouseButton: .left)!, mx, my)
         i += 3
+    case "clickmenu":
+        // Abre o submenu da barra de menus do SO pelo título (AXFrame -> clique
+        // real no centro) e imprime os títulos dos itens do AXMenu aberto.
+        _ = abrirMenuAX(pid, args[i + 1])
+        i += 2
     case "clickabs":
         let ax = Double(args[i + 1])!, ay = Double(args[i + 2])!
         let fonteAbs = CGEventSource(stateID: .hidSystemState)
