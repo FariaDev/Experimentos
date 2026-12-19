@@ -63,6 +63,13 @@ test('shim-boot: saveConfig invalida o escopo e piece-inspect recusa MISSING/BAD
   globalThis.window = globalThis;
   globalThis.location = new URL('http://tauri.localhost/?lang=pt-BR');
   globalThis.__summaMedidorPrevia = medidorFalso;
+  globalThis.__summaImpressora = {
+    async medirFolha() { return 200; },
+    /** @param {string} _documentoHtml @param {any} alvo */
+    async imprimir(_documentoHtml, alvo) {
+      return {data: 'QUJD', mimeType: 'image/png', width: alvo.largura, height: alvo.altura};
+    },
+  };
   // @ts-ignore seam do teste: eventos Tauri
   globalThis.__TAURI__ = {
     event: {

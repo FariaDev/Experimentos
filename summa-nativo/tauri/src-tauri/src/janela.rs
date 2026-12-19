@@ -27,8 +27,8 @@ pub const ESCALAS: [f64; 5] = [0.9, 1.0, 1.1, 1.25, 1.5];
 /// popover do celular (B.11 D23 capturas) e da mesa do tutor
 /// (tutor-mesa-correcao): o valor de
 /// `SUMMA_NATIVO_LADO_PROVA` (`lado`, `detach`, `passividade`, `prova`,
-/// `passividade2`, `rodada`, `ggb`, `peca12`, `figura11`, `revisao11`,
-/// `leitor`, `leitor-sel`, `acess16`, `exportpend`, `fimpar`,
+/// `passividade2`, `rodada`, `ggb`, `peca12`, `pecainspect`, `figura11`,
+/// `revisao11`, `leitor`, `leitor-sel`, `acess16`, `exportpend`, `fimpar`,
 /// `histpar`, `notaguard`, `notapar`, `openimagepar`,
 /// `attachpar`, `attachparimg`, `minipend`, `quadropend`, `backuppar`,
 /// `phonepop`, `ladoestrutura` ou `mesaestrutura`), ou vazio fora de
@@ -49,6 +49,7 @@ pub const MODOS_PROVA: &[&str] = &[
     "rodada",
     "ggb",
     "peca12",
+    "pecainspect",
     "figura11",
     "revisao11",
     "leitor",
