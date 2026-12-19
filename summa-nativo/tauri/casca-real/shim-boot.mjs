@@ -85,10 +85,14 @@ import {criarAbridorQuadro} from './quadro-abrir-shim.mjs';
    do Rust (midia-shim.mjs); o follow-up R8-popular liga o markerize da
    abertura (`criarMarkerizadorHistorico`) ao payload do connect/openSession. */
 import {criarMarkerizadorHistorico, criarMetodosMidia} from './midia-shim.mjs';
-/* R3 (revisão geral B.11): backup/share do estudo — os 16 métodos
+/* R3 (revisão geral B.11): backup/share do estudo — os 15 métodos
    desk.* em backup-shim.mjs + backup-metodos-shim.mjs sobre os comandos
-   Rust confinados de cópia, git e pacote. */
+   Rust confinados de cópia e pacote. */
 import {criarBackupShim} from './backup-shim.mjs';
+/* Corte 18/12 (Lucas): "Versionar no Git" do Backup saiu do porte — o
+   painel vendorizado segue emitindo os controles de Git e este corte os
+   esconde/remove do DOM sem tocar `casca-real/src` nem `.mesa-git`. */
+import {instalarCorteGitBackup} from './corte-git-backup.mjs';
 /* B.11 Ambitus (D27/D28): a ponte do Ambitus no shim — broker do long-poll,
    rotas da tinta e da página, interruptor conferido e o ramo do Conferir;
    o achatamento #105 mora em ambitus-png.mjs. O transporte HTTP (127.0.0.1
@@ -2144,8 +2148,8 @@ function aplicarEstiloCheckboxBackup() {
   registrarReal('checkboxBackup', 'override da checkbox do Backup aplicado (caixa 13px, raio 2px)');
 }
 
-/** Campo de pasta do Backup (`.mesa-bkp-row` de texto: destino,
- *  destino do Git e do Compartilhar; medido 15/12 nos despejos
+/** Campo de pasta do Backup (`.mesa-bkp-row` de texto: destino e do
+ *  Compartilhar; medido 15/12 nos despejos
  *  travados dos dois temas): a fiel fecha em 180px — o
  *  `min-width:180px` do autor — e o porte em 192px, alargando a
  *  seção em 12px (o botão seguinte desloca junto). O tamanho
@@ -5307,6 +5311,7 @@ const deskReal = {
       aplicarEstiloAlcaTextarea();
       aplicarEstiloCheckboxBackup();
       aplicarEstiloCampoPastaBackup();
+      instalarCorteGitBackup(typeof document === 'undefined' ? null : document);
       aplicarEstiloMateriasLineHeight();
       aplicarEstiloProximosLineHeight();
       aplicarEstiloLeitorLineHeight();
@@ -6970,7 +6975,7 @@ function backupPreguicoso() {
 for (const nomeBackup of [
   'backupStatus', 'backupList', 'backupPickFolder', 'backupConfig',
   'backupRun', 'backupVerify', 'backupRestorePreview', 'backupRestoreApply',
-  'backupRestoreCancel', 'backupActiveCourse', 'backupGitPush',
+  'backupRestoreCancel', 'backupActiveCourse',
   'sharePickFile', 'shareExportCourse', 'shareImportPreview',
   'shareImportCourse', 'backupOpenFolder',
 ]) {

@@ -1,11 +1,11 @@
 // @ts-check
-// B.11 R3: os 16 métodos desk.* de backup/share da Summa 1.5.3, fiéis ao
+// B.11 R3: os 15 métodos desk.* de backup/share da Summa 1.5.3, fiéis ao
 // study-backup-host.cjs + backup-services.cjs. A lógica de decisão e os
 // textos vêm de backup-regras.mjs/backup-textos.mjs; todo o I/O de arquivo
-// e git vai para os comandos Rust confinados (casca_copia_* e casca_git_*),
-// invocados pela dependência `invoke` injetada. Nenhum caminho cru do
-// renderer é usado como alvo de escrita: os Rust reconferem runtime,
-// destino, ids e guarda de destino/repositório.
+// vai para os comandos Rust confinados (casca_copia_*), invocados pela
+// dependência `invoke` injetada. Nenhum caminho cru do renderer é usado como
+// alvo de escrita: os Rust reconferem runtime, destino e ids.
+// Corte 18/12 (Lucas): "Versionar no Git" do Backup (.mesa-git) saiu do porte.
 
 import {resolverConfigBackup, decidirAutoBackup, stampId, ehObjetoSimples} from './backup-regras.mjs';
 import {mensagemBackup} from './backup-textos.mjs';
@@ -124,12 +124,6 @@ export function criarBackupShim(deps) {
     return invoke('casca_copia_guardar_destino', {runtime, alvo, raizesApp});
   }
 
-  /** @param {string} alvo @param {string} destinoVersoes @returns {Promise<string>} */
-  async function guardarGit(alvo, destinoVersoes) {
-    if (!alvo) throw new Error(t('err.backup.pickRepoFolder'));
-    return invoke('casca_copia_guardar_git', {runtime, alvo, destinoVersoes, raizesApp});
-  }
-
   async function destinoGuardado() {
     const ajustes = await ajustesAgora();
     return guardarDestino(ajustes.destination || '');
@@ -149,7 +143,7 @@ export function criarBackupShim(deps) {
     if (!destino) {
       return {
         available: false, lastBackupAt: '', lastSnapshotId: '', lastError: '', lastResult: null,
-        auto: {attemptedAt: '', snapshotId: '', error: ''}, gitError: '', gitAt: '',
+        auto: {attemptedAt: '', snapshotId: '', error: ''},
       };
     }
     return invoke('casca_copia_status_ler', {destino});
@@ -204,29 +198,6 @@ export function criarBackupShim(deps) {
     return {...plano, materials: materiaisDecorados};
   }
 
-  async function versaoNoGit(resultado, ajustes, destino, manifesto) {
-    if (!ajustes.git) return {...resultado, git: null};
-    const agora = new Date().toISOString();
-    try {
-      if (!ajustes.gitRoot) throw new Error(t('err.backup.configGit'));
-      const git = await invoke('casca_git_integrar', {
-        gitRoot: ajustes.gitRoot,
-        destinoVersoes: destino,
-        runtime,
-        raizesApp,
-        snapshotDir: resultado.path,
-        manifesto,
-        remoto: ajustes.gitRemote || '',
-      });
-      await gravarStatus(destino, {gitError: '', gitAt: agora});
-      return {...resultado, git};
-    } catch (erro) {
-      const mensagem = mensagemDeErro(erro);
-      await gravarStatus(destino, {gitError: mensagem, gitAt: agora});
-      return {...resultado, git: {error: mensagem}};
-    }
-  }
-
   /** @param {{reason: string, label?: string}} entrada */
   async function rodar({reason, label = ''}) {
     const ajustes = await ajustesAgora();
@@ -258,8 +229,9 @@ export function criarBackupShim(deps) {
       lastError: '',
       lastResult: {id: versaoId, created: criadoIso, bytes: criado.bytes, entries: criado.entries, reason},
     });
-    const {manifest, ...base} = criado;
-    return versaoNoGit({...base, pruned: Array.isArray(podada.removed) ? podada.removed : []}, ajustes, destino, manifest);
+    const base = {...criado};
+    delete base.manifest;
+    return {...base, pruned: Array.isArray(podada.removed) ? podada.removed : []};
   }
 
   /** @param {any} snapshotId */
@@ -360,28 +332,6 @@ export function criarBackupShim(deps) {
     return resultado;
   }
 
-  async function enviarGit() {
-    assertOidioso();
-    const ajustes = await ajustesAgora();
-    if (!ajustes.gitRoot) throw new Error(t('err.backup.configBeforePush'));
-    if (ajustes.gitRemote) {
-      await invoke('casca_git_definir_remoto', {
-        gitRoot: ajustes.gitRoot,
-        destinoVersoes: ajustes.destination || '',
-        runtime,
-        raizesApp,
-        url: ajustes.gitRemote,
-      });
-    }
-    return invoke('casca_git_enviar', {
-      gitRoot: ajustes.gitRoot,
-      destinoVersoes: ajustes.destination || '',
-      runtime,
-      raizesApp,
-      remoto: ajustes.gitRemote || '',
-    });
-  }
-
   function materiaAtiva() {
     const id = cursoAtivoId();
     if (!id) return null;
@@ -402,7 +352,7 @@ export function criarBackupShim(deps) {
       throw new Error(t('err.backup.pickPackage'));
     }
     const ajustes = await ajustesAgora();
-    const validos = [ajustes.destination, ajustes.gitRoot].filter(Boolean);
+    const validos = [ajustes.destination].filter(Boolean);
     const directory = pastaAutorizada(payload.directory, validos);
     return {
       file: payload.file,
@@ -464,32 +414,18 @@ export function criarBackupShim(deps) {
   }
 
   async function recuperar() {
-    const restauracoes = await invoke('casca_copia_recuperar', {runtime}).catch(() => []);
-    try {
-      const ajustes = await ajustesAgora();
-      if (ajustes.gitRoot) {
-        await invoke('casca_git_recuperar', {
-          gitRoot: ajustes.gitRoot,
-          destinoVersoes: ajustes.destination || '',
-          runtime,
-          raizesApp,
-        });
-      }
-    } catch {
-      // A recuperação do git é best-effort no boot, como no fiel.
-    }
-    return restauracoes;
+    return invoke('casca_copia_recuperar', {runtime}).catch(() => []);
   }
 
   const metodos = montarMetodosBackup({
     invoke, runtime, raizesApp, t, assertOidioso, verificar, adotarMaterial,
-    previaRestauracao, aplicarRestauracao, cancelarRestauracao, enviarGit,
+    previaRestauracao, aplicarRestauracao, cancelarRestauracao,
     materiaAtiva, cursoParaExportar, argumentosImportacao, pastaAutorizada,
     estatisticaSimples, pastaEstudoDoCurso, escolherPasta,
     escolherArquivoMateria, abrirPasta, cursoAtivoId, ajustesAgora,
     destinoGuardado, rodar, idioma, pastasEscolhidas, pacotesEscolhidos,
     lerConfigBruto, ajustesDe, gravarConfigLimpo, guardarDestino,
-    guardarGit, statusBase,
+    statusBase,
   });
 
   return {metodos, auto, recuperar};
