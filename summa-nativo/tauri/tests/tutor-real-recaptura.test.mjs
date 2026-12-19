@@ -6,7 +6,9 @@
    captura: monta a semente nos dois layouts, valida os descritores/modelos e
    exercita validadores e ambiente com despejos sinteticos. */
 import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
 import {existsSync, mkdtempSync, readdirSync, readFileSync, rmSync} from 'node:fs';
+import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -15,8 +17,11 @@ import {fileURLToPath} from 'node:url';
 import {FAKE_OPENCODE_PADRAO} from '../scripts/par-estrutural.mjs';
 import {TELAS} from '../scripts/par-telas/index.mjs';
 import {
-  INSTANTE_CONGELADO_MS, UUID_SESSAO_SINTETICA, conferirEstadoTravado, montarEstadoTravado,
+  INSTANTE_CONGELADO_MS, UUID_SESSAO_SINTETICA, conferirEstadoTravado, hashEstadoAtual, montarEstadoTravado,
 } from '../scripts/semente-estado-travado.mjs';
+
+const require = createRequire(import.meta.url);
+const estatisticasFiel = require('../casca-real/src/study-data/statistics.cjs');
 
 const RAIZ_TAURI = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const RESPOSTA_MARKDOWN = readFileSync(path.join(RAIZ_TAURI, 'capturas-tutor-real-tela-inteira', 'resposta-markdown.md'), 'utf8').trim();
@@ -148,6 +153,48 @@ test('semente sem B.7: as cinco telas do Tutor real dão o mesmo hash nos dois l
   }
 });
 
+test('semente do Tutor com study-stats congelado: show e batimento dos dois lados não mudam a projeção travada', () => {
+  const timerEsperado = {running: true, idle: false, held: false, courseId: 'curso-b1',
+    startedAt: INSTANTE_CONGELADO_MS, seconds: 0, lastSession: null};
+  for (const nome of TELAS_TUTOR) {
+    for (const tema of ['claro', 'escuro']) {
+      comBase((base) => {
+        const {fiel, porte} = montarPar(base, nome, tema);
+        conferirPar(nome, fiel, porte);
+        for (const [lado, montado, dirStats] of [
+          ['fiel', fiel, fiel.raiz],
+          ['porte', porte, path.join(porte.raiz, 'estudo')],
+        ]) {
+          const estado = montado.estado.studyStats;
+          assert.ok(estado, `${nome} (${lado}): studyStats; esperado loja congelada semeada (o boot cria study-stats.json no show)`);
+          assert.deepEqual(estado.activity, {}, `${nome} (${lado}): stats sem atividade`);
+          assert.deepEqual(estado.prompts, [], `${nome} (${lado}): stats sem prompts`);
+          assert.deepEqual(estado.usage, {}, `${nome} (${lado}): stats sem uso`);
+          assert.deepEqual(estado.meta.timer, timerEsperado, `${nome} (${lado}): cronômetro ligado no instante congelado`);
+          assert.equal(estado.meta.createdAt, 0, `${nome} (${lado}): createdAt do freshStore`);
+          const bruto = lerJson(path.join(dirStats, 'study-stats.json'));
+          assert.equal(bruto.meta.frozen, true, `${nome} (${lado}): seed com meta.frozen true`);
+          /* Boot real: fiel statistics.cjs:483-499 (recordLifecycle show) e
+             :345-395 (recordActivity, main.cjs:195,301); porte
+             estudo-shim.mjs:1513-1523 (seguirCurso/registrarAtividadeStats). */
+          estatisticasFiel.recordLifecycle(dirStats, {id: randomUUID(), at: INSTANTE_CONGELADO_MS, kind: 'show'});
+          for (let i = 0; i < 2; i++) {
+            estatisticasFiel.recordActivity(dirStats, {id: randomUUID(), at: INSTANTE_CONGELADO_MS, now: INSTANTE_CONGELADO_MS,
+              courseId: 'curso-b1', running: true, visible: true});
+          }
+          const conferencia = conferirEstadoTravado({nome: 'mesa-limpa', lado, raiz: montado.raiz, hashDeclarado: fiel.hash});
+          assert.equal(conferencia.ok, true, `${nome} (${lado}): confere depois do show+batimento (${conferencia.divergencias.join('; ')})`);
+          assert.equal(conferencia.valoresDeBoot['studyStats.meta.frozen'], false, `${nome} (${lado}): show gravou meta.frozen false`);
+          assert.equal(hashEstadoAtual({nome: 'mesa-limpa', lado, raiz: montado.raiz}), fiel.hash, `${nome} (${lado}): projeção igual à declarada`);
+          const depois = lerJson(path.join(dirStats, 'study-stats.json'));
+          assert.equal(depois.meta.timer.running, true, `${nome} (${lado}): batimento manteve a sessão ligada`);
+          assert.equal(depois.meta.timer.seconds, 0, `${nome} (${lado}): batimento no mesmo instante não conta segundo`);
+        }
+      });
+    }
+  }
+});
+
 test('turno/streaming: descritor da mesa tem o turno sintético com markdown/KaTeX e fake-seed nos dois lados', () => {
   comBase((base) => {
     const {fiel, porte} = montarPar(base, 'tutor-mesa');
@@ -248,7 +295,10 @@ test('lado: descritor lateral, índice e conversa nativa com a resposta markdown
       const descritor = lerJson(descritorCaminho);
       assert.equal(descritor.id, ID_LATERAL, `${lado}: id do lateral`);
       assert.equal(descritor.claude, nativoCaminho, `${lado}: nativo do lateral`);
-      assert.deepEqual(descritor.messages, [], `${lado}: mensagens do descritor lateral`);
+      assert.deepEqual(descritor.messages, [
+        {role: 'user', content: [{type: 'text', text: PERGUNTA}]},
+        {role: 'assistant', content: [{type: 'text', text: RESPOSTA_MARKDOWN}]},
+      ], `${lado}: mensagens do descritor lateral (1.5.3 sidechat-manager.cjs:606,253-255)`);
       assert.deepEqual(lerJson(indiceCaminho), {version: 1, mapping: {[path.join(montado.raiz, 'conversations', `opencode-${UUID_SESSAO_SINTETICA}.json`)]: ID_LATERAL}}, `${lado}: índice do lateral`);
     }
     assert.deepEqual(fiel.estado.sidechats, porte.estado.sidechats, 'sidechats iguais nos dois lados');

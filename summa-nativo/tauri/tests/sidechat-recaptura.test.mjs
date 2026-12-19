@@ -157,7 +157,10 @@ test('semente lateral: descritor, indice e conversa nativa do chat lateral nos d
       assert.equal(descritor.mainSession, sessao, `${lado}: mainSession`);
       assert.equal(descritor.claude, nativoCaminho, `${lado}: claude (nativePath no disco)`);
       assert.equal(descritor.draft, '', `${lado}: draft`);
-      assert.deepEqual(descritor.messages, [], `${lado}: messages do descritor`);
+      assert.deepEqual(descritor.messages, [
+        {role: 'user', content: [{type: 'text', text: PERGUNTA}]},
+        {role: 'assistant', content: [{type: 'text', text: RESPOSTA}]},
+      ], `${lado}: messages do descritor (= nativo; 1.5.3 sidechat-manager.cjs:606,253-255)`);
       assert.equal(descritor.delivery, null, `${lado}: delivery`);
       assert.equal(descritor.session, null, `${lado}: session`);
       assert.equal(descritor.context.mainSession, sessao, `${lado}: context.mainSession`);
