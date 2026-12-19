@@ -1,17 +1,19 @@
 // @ts-check
 /* Tela: Foto do celular no estado `stopped` (#phone-pop desligado pelo Parar).
-   Mesmo estado travado dos dois lados: plano-congelado com o viewport do
-   phonepar (20/40/1191×763, o medido na par estrutural). A fiel abre o menu
+   Mesmo estado travado dos dois lados: caderno-vazio (sem semente B.7: plano
+   vazio, sem revisão, sem Caderno 1) com o viewport do phonepar
+   (20/40/1191×763, o medido na par estrutural). A fiel abre o menu
    Anexar e clica os botões reais por CDP; o porte faz o mesmo roteiro com
    gestos HID (Anexar, seta, Enter, Parar) e a sonda `estrutura` despeja o
    estado já parado. O bloqueio dos demais estados está em phone-apoio.mjs. */
 import {clicarSeletorFiel, escopoId} from '../par-estrutural.mjs';
 import {TEXTO_ESTADO_PHONE, validarPhoneEstado} from './phone-apoio.mjs';
+import {validarSemMarcadoresB7} from './sidechat-apoio.mjs';
 
 export default {
   id: 'phone-stopped',
   nome: 'Foto do celular — popover parado (phone-stop)',
-  estado: 'plano-congelado',
+  estado: 'caderno-vazio',
   opcoesEstado: {bounds: {x: 20, y: 40, width: 1191, height: 763}},
   escopo: escopoId('phone-pop'),
   fiel: async ({cdp, aguardar}) => {
@@ -49,7 +51,8 @@ export default {
       'click', '0.9295', '0.8152', 'wait', '1600',
     ],
   },
-  validar(linhas, {lado}) {
+  validar(linhas, {lado, todas}) {
     validarPhoneEstado('stopped', linhas, {lado});
+    validarSemMarcadoresB7(todas ?? linhas, 'phone-stopped', lado);
   },
 };

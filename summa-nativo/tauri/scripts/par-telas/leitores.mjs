@@ -1,13 +1,15 @@
 // @ts-check
 /* Tela 4: Configurações → Leitores (#cfg-layout) com dois leitores ligados
    pelo controle real da faixa (para o chip #cfg-layout-preview-toggle sair
-   do painel oculto) e a legenda do editor visível. */
+   do painel oculto) e a legenda do editor visível. Estado sem semente B.7:
+   caderno-vazio (plano vazio, sem revisão, sem Caderno 1). */
 import {atalhoFiel, clicarSeletorFiel, escopoId} from '../par-estrutural.mjs';
+import {validarSemMarcadoresB7} from './sidechat-apoio.mjs';
 
 export default {
   id: 'leitores',
   nome: 'Configurações → Leitores (#cfg-layout, chip e legenda)',
-  estado: 'plano-congelado',
+  estado: 'caderno-vazio',
   opcoesEstado: {},
   escopo: escopoId('cfg-layout'),
   fiel: async ({cdp, aguardar}) => {
@@ -33,7 +35,7 @@ export default {
       'click', '0.4241', '0.2971', 'wait', '1400',
     ],
   },
-  validar(linhas, {lado}) {
+  validar(linhas, {lado, todas}) {
     const lista = Array.isArray(linhas) ? linhas : [];
     if (!lista.length) {
       throw new Error(`tela leitores (${lado}): recebido despejo sem linhas no escopo #cfg-layout; esperado editor visível`);
@@ -49,5 +51,6 @@ export default {
     if (!textos.includes('Leitor 1') || !textos.includes('Leitor 2')) {
       throw new Error(`tela leitores (${lado}): recebido leitores ausentes em ${JSON.stringify(textos.slice(0, 160))}; esperado legendas Leitor 1 e Leitor 2`);
     }
+    validarSemMarcadoresB7(todas ?? lista, 'leitores', lado);
   },
 };

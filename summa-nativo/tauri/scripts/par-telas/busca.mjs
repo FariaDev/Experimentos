@@ -1,11 +1,13 @@
 // @ts-check
 /* Tela 1: diálogo de Busca de estudos (#study-search-dialog) aberto pelo
-   atalho, com a consulta "teorema" e o resultado do Caderno da semente
-   plano-congelado (as anotações ficam fora desta semente: o host da fiel e o
+   atalho, com a consulta "teorema" e o resultado do Caderno da semente sem
+   B.7 (plano-congelado + recaptura: "O que diz o teorema do valor
+   intermediário?"; as anotações ficam fora desta semente: o host da fiel e o
    do porte titulam/recortam anotações em ordem diferente; ver o roteiro de
    Anotações para os cartões), filtros (Matéria/Conteúdo) e status com
    contagem. */
 import {atalhoFiel, escopoId} from '../par-estrutural.mjs';
+import {OPCOES_PLANO_RECAPTURA, validarCabecalho, validarSemMarcadoresB7} from './plano-apoio.mjs';
 
 const TEXTO = 'teorema';
 
@@ -13,7 +15,7 @@ export default {
   id: 'busca',
   nome: 'Busca de estudos (#study-search-dialog) com resultados, filtros e status',
   estado: 'plano-congelado',
-  opcoesEstado: {},
+  opcoesEstado: OPCOES_PLANO_RECAPTURA,
   escopo: escopoId('study-search-dialog'),
   fiel: async ({cdp, aguardar}) => {
     await atalhoFiel(cdp, {key: 'F', code: 'KeyF', metaKey: true, shiftKey: true});
@@ -46,7 +48,7 @@ export default {
       'typekey', TEXTO, 'wait', '1800',
     ],
   },
-  validar(linhas, {lado}) {
+  validar(linhas, {lado, todas}) {
     const lista = Array.isArray(linhas) ? linhas : [];
     if (!lista.length) {
       throw new Error(`tela busca (${lado}): recebido despejo sem linhas no escopo #study-search-dialog; esperado diálogo aberto com resultados`);
@@ -65,5 +67,7 @@ export default {
     if (!textos.includes(TEXTO)) {
       throw new Error(`tela busca (${lado}): recebido resultados sem o termo ${JSON.stringify(TEXTO)}; esperado ao menos um resultado com o termo`);
     }
+    if (Array.isArray(todas)) validarCabecalho(todas, 'busca', lado);
+    validarSemMarcadoresB7(todas ?? lista, 'busca', lado);
   },
 };
