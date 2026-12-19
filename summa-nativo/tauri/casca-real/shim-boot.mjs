@@ -701,11 +701,9 @@ async function dadosIniciais(estadoSalvo, pdfPartida = null, fatosTutor = {ligad
     config, preferred: pdfPartida ? [pdfPartida, null] : [null, null], needsSetup: false,
     // B.11 Ambitus (D27): a captura de janela existe no macOS pelo mundo
     // Rust (o helper visual-check da 1.5.3) e a ponte Ambitus entra pelo
-    // `linked()` do broker — a mesma soma da fiel (`windowCap || linked`).
-    // Tela inteira do tutor: sem tutor ligado o Conferir nasce
-    // indisponível na fiel (não há quem receba a captura), mesmo com a
-    // captura do SO disponível.
-    captureAvailable: tutor && (configCasca?.capturarDisponivel === true || ponteAmbitus.linked()),
+    // `linked()` do broker — a mesma soma da fiel (`windowCap || linked`,
+    // boot-host.mts:239,244), independente do tutor ligado/desligado.
+    captureAvailable: configCasca?.capturarDisponivel === true || ponteAmbitus.linked(),
     windowCaptureAvailable: configCasca?.capturarDisponivel === true,
     ambitusLinked: ponteAmbitus.linked(),
     /* O payload `language` fiel também no ramo legado do boot: a UI de
@@ -1784,7 +1782,7 @@ const ponteAmbitus = criarPonteAmbitus({
   aoMudarLink: (conectado) => {
     const janela = configCasca?.capturarDisponivel === true;
     dispararOuvintes('onCaptureAvailability', {
-      captureAvailable: tutorLigado() && (janela || conectado), windowCaptureAvailable: janela, ambitusLinked: conectado,
+      captureAvailable: janela || conectado, windowCaptureAvailable: janela, ambitusLinked: conectado,
     });
     void sincronizarMenuNativo();
   },
@@ -5426,13 +5424,15 @@ const deskReal = {
       await restaurarPendentesDaMesa(dados);
       /* B.11 Ambitus (D27): o evento fiel que liga o botão Conferir dispara
          aqui com o valor real da config e o link corrente da ponte; cada
-         virada do link republica o mesmo payload (a `aoMudarLink` da ponte). */
+         virada do link republica o mesmo payload (a `aoMudarLink` da ponte).
+         Fiel: `captureAvailable() = windowCaptureAvailable() || ambitusLinked()`
+         (`desk/src/boot-host.mts:239,244`), independente do tutor ligado. */
       dispararOuvintes('onCaptureAvailability', {
-        captureAvailable: tutorLigado() && (!!configCasca?.capturarDisponivel || ponteAmbitus.linked()),
+        captureAvailable: !!configCasca?.capturarDisponivel || ponteAmbitus.linked(),
         windowCaptureAvailable: !!configCasca?.capturarDisponivel,
         ambitusLinked: ponteAmbitus.linked(),
       });
-      registrarReal('onCaptureAvailability', `captureAvailable=${tutorLigado() && (!!configCasca?.capturarDisponivel || ponteAmbitus.linked())} ambitusLinked=${ponteAmbitus.linked()}`);
+      registrarReal('onCaptureAvailability', `captureAvailable=${!!configCasca?.capturarDisponivel || ponteAmbitus.linked()} ambitusLinked=${ponteAmbitus.linked()}`);
       /* O `scheduleUpdateCheck` fiel: com o env do harness ligado, o boot
          verifica o updater e avisa o painel quando há versão nova. */
       if (configCasca?.atualizadorCheck) void verificarAtualizacaoCasca();
@@ -5526,7 +5526,7 @@ const deskReal = {
          a Livre de `courses` (allCourses) não vira linha nas Matérias. */
       config: dados.config,
       visibleCourses: (Array.isArray(dados.courses) ? dados.courses : []).filter((/** @type {any} */ curso) => curso?.id !== ID_LIVRE),
-      captureAvailable: tutorLigado() && (configCasca?.capturarDisponivel === true || ponteAmbitus.linked()),
+      captureAvailable: configCasca?.capturarDisponivel === true || ponteAmbitus.linked(),
       windowCaptureAvailable: configCasca?.capturarDisponivel === true,
       ambitusLinked: ponteAmbitus.linked(), platform: plataformaAtual(),
       needsSetup: false, deskVersion: dados.deskVersion, usesSystemNode: false, /* D29/#148: bundle sem Node do sistema */

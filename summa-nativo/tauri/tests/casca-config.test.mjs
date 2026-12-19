@@ -250,6 +250,30 @@ test('B9#3: antes de criar a primeira matéria, o título vem da Livre no idioma
   }
 });
 
+test('captureAvailable fiel 1.5.3: windowCaptureAvailable() || ambitusLinked(), independente do tutor', async () => {
+  /* desk/src/boot-host.mts:239,244 e desk/course-state-host.cjs:267: o
+     tutor desligado não zera o Conferir; só a soma janela/Ambitus decide. */
+  const casos = [
+    {fatos: {ligado: false, binario: ''}, janela: true, ambitus: false, esperado: true},
+    {fatos: {ligado: false, binario: ''}, janela: false, ambitus: true, esperado: true},
+    {fatos: {ligado: true, binario: '/opt/opencode'}, janela: false, ambitus: false, esperado: false},
+    {fatos: {ligado: true, binario: '/opt/opencode'}, janela: true, ambitus: false, esperado: true},
+  ];
+  for (const caso of casos) {
+    const {deps} = depsFalsosMetodos({
+      fatosTutor: () => caso.fatos,
+      capturarAtiva: () => caso.janela,
+      ambitusLigado: () => caso.ambitus,
+    });
+    const dados = await criarMetodosConfig(deps).construirDadosIniciais();
+    assert.deepEqual(
+      {captureAvailable: dados.captureAvailable, windowCaptureAvailable: dados.windowCaptureAvailable, ambitusLinked: dados.ambitusLinked},
+      {captureAvailable: caso.esperado, windowCaptureAvailable: caso.janela, ambitusLinked: caso.ambitus},
+      `fatos=${JSON.stringify(caso.fatos)} janela=${caso.janela} ambitus=${caso.ambitus}`,
+    );
+  }
+});
+
 test('paleta: materia ativa real mantem a Livre em courses (allCourses fiel)', async () => {
   for (const [uiLanguage, nomeLivre] of [['pt-BR', 'Livre'], ['en', 'Free']]) {
     const {deps} = depsFalsosMetodos({lerEstado: () => ({uiLanguage})});

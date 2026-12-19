@@ -220,3 +220,19 @@ test('grupo 3: não vaza para herança de line-height explícito em DOM montado 
   assert.ok(!css.includes('.study-note-body{'), 'p.study-note-body herda line-height:1.5 de .study-dialog p');
   assert.ok(!css.includes('.ts-actions button{'), '13px Plex empata na tabela (17×17), sem regra');
 });
+
+test('fiel 1.5.3: .code-lang herda line-height:1.6 de .message e fica fora do gerador', () => {
+  /* desk/src/tutor/tutor-chat.css:146 (.message{line-height:1.6}) e :230
+     (.code-lang só fixa font-size:var(--fs-2xs)=11px); o rótulo vive em
+     .codeblock>.code-head dentro de .message.body (markdown.mjs:277-281;
+     talkview.core.js:424-428). O override de 11px substituía a herança. */
+  assert.equal(gerar('.code-lang{font-size:var(--fs-2xs)}'), '', '.code-lang não emite override de line-height');
+  const css = CSS_LINE_HEIGHT_NORMAL;
+  assert.ok(!css.includes('.code-lang{'), '.code-lang fora do CSS gerado (herda 1.6 de .message)');
+  assert.ok(css.includes('#ctx-meter{line-height:14.5px}'), 'controle: regra vizinha de 11px sans preservada');
+  assert.ok(css.includes('.img-wrap .img-copy{line-height:14.5px}'), 'controle: .img-copy preservado');
+  assert.ok(css.includes('.chat-head .session-title{line-height:18.5px}'), 'controle: título da sessão preservado');
+  const arvore = calcularModuloLineHeightNormalDaArvore();
+  assert.ok(!arvore.regras.some((r) => r.seletor === '.code-lang'), 'árvore de regras sem .code-lang');
+  assert.ok(arvore.regras.some((r) => r.seletor === '.img-wrap .img-copy'), 'árvore mantém as demais regras aceitas');
+});

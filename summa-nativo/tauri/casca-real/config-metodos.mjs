@@ -407,9 +407,10 @@ export function criarMetodosConfig(deps) {
       detectedOpenCodeOldVersion: fatos.versaoAntiga || '', visibleEngines: ['opencode'],
       session: '', sessions: [], caps: null, capabilities: null, conversationStatus: null,
       pdfDraft: null, pdfModel: modeloPdfSalvo(estado), messages: [], cards: [], pending: null, resume: null, review: [],
-      /* Tela inteira do tutor: sem tutor ligado o Conferir nasce
-         indisponível na fiel, mesmo com a captura do SO disponível. */
-      captureAvailable: fatos.ligado && (deps.capturarAtiva() || deps.ambitusLigado?.() === true),
+      /* Fiel `captureAvailable() = windowCaptureAvailable() || ambitusLinked()`
+         (`desk/src/boot-host.mts:239,244`; initialData em
+         `desk/course-state-host.cjs:267`): independente do tutor ligado. */
+      captureAvailable: deps.capturarAtiva() || deps.ambitusLigado?.() === true,
       windowCaptureAvailable: deps.capturarAtiva(), ambitusLinked: deps.ambitusLigado?.() === true,
       platform: plataforma,
       language,
