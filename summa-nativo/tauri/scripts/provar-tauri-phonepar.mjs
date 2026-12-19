@@ -7,12 +7,15 @@
    nas guardadas (sonda-phonepar.kept.json) com o QR no ar; este
    roteiro decodifica, fotografa a janela e despeja a página servida a
    127.0.0.1 no viewer Electron isolado (janela 1191×763, CDP, fontes
-   carregadas), como no lado fiel. Fatia phone-estados-sonda: os estados
-   `seen`, `received` e `error` usam loopback/TEST-NET-1 na costura
-   existente `SUMMA_NATIVO_PHONE_HOST`; seen/received pedem o segundo
-   despejo pelo kept `sonda-phonepar-2-pedido` depois do GET/POST e
-   `error` sai pelo ramo sem QR da sonda.
-   Saída: capturas-phone-par-estrutural/porte-{tema}-{popover,pagina,seen,received,error}.{json,png}
+   carregadas), como no lado fiel. Fatias phone-estados-sonda e
+   phone-expired-sonda: os estados `seen`, `received`, `error` e `expired`
+   usam loopback/TEST-NET-1 na costura existente `SUMMA_NATIVO_PHONE_HOST`;
+   seen/received pedem o segundo despejo pelo kept `sonda-phonepar-2-pedido`
+   depois do GET/POST, `error` sai pelo ramo sem QR da sonda e `expired` não
+   faz GET/POST: o pedido do segundo despejo sai logo após o primeiro despejo
+   e espera a ociosidade real de 600 s (LIMITE_OCIOSIDADE_MS) desligar o host
+   e pintar o estado no renderer.
+   Saída: capturas-phone-par-estrutural/porte-{tema}-{popover,pagina,seen,received,error,expired}.{json,png}
    Bundle: SUMMA_D23_BUNDLE_APP ou o padrão do cache compartilhado.
    Uso: node scripts/provar-tauri-phonepar.mjs [claro|escuro|ambos] */
 import {execFile} from 'node:child_process';
@@ -24,7 +27,7 @@ import {promisify} from 'node:util';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 import {
   CHAVE_PEDIDO_SEGUNDO_DESPEJO, CHAVE_SEGUNDO_DESPEJO, CHAVE_SONDA_PHONEPAR,
-  ESTADOS_SONDA_PHONE, HOST_PHONE_LOOPBACK, b64PedidoSegundoDespejo,
+  ESTADOS_SONDA_PHONE, HOST_PHONE_LOOPBACK, LIMITE_OCIOSIDADE_MS, b64PedidoSegundoDespejo,
   exigirUrlLoopback, hostDoSondaPhone, jpegSintetico, resolverTemasPhonepar,
   urlDoPost, validarDespejoPhone,
 } from './par-telas/phone-apoio.mjs';
@@ -54,8 +57,9 @@ function rotuloDe(ms) {
 const ROTULO = rotuloDe(inicioSessao);
 const fonteDespejo = extrairFonteDespejo(readFileSync(path.join(RAIZ, 'casca-real/shim-boot.mjs'), 'utf8'));
 
-/** Host forçado no porte por fase: popover=LAN (waiting), pagina/seen/received
- *  =loopback, error=TEST-NET-1 (bind falha localmente, sem tráfego). @param {string} fase @param {string} lan */
+/** Host forçado no porte por fase: popover=LAN (waiting), pagina/seen/received/
+ *  expired=loopback, error=TEST-NET-1 (bind falha localmente, sem tráfego).
+ *  @param {string} fase @param {string} lan */
 export function hostDaFasePorte(fase, lan) {
   if (fase === 'popover') return lan;
   if (fase === 'pagina') return HOST_PHONE_LOOPBACK;
@@ -266,8 +270,9 @@ function lerKeptDespejo(arquivo, contexto) {
 /**
  * Uma fase de um tema: popover (waiting, sonda despeja) ou página (viewer)
  * ou um dos estados da sonda (seen/received: GET/POST em loopback + segundo
- * despejo por pedido no kept; error: ramo sem QR da sonda).
- * @param {string} bin @param {string} tema @param {'popover'|'pagina'|'seen'|'received'|'error'} fase
+ * despejo por pedido no kept; error: ramo sem QR da sonda; expired: segundo
+ * despejo por pedido no kept sem GET/POST, esperando a ociosidade real).
+ * @param {string} bin @param {string} tema @param {'popover'|'pagina'|'seen'|'received'|'error'|'expired'} fase
  * @param {{base: string, runtimeDir: string}} iso
  * @param {{runtime: string}} paths @param {string} lan
  * @returns {Promise<{url: string}>}
@@ -304,8 +309,8 @@ async function fotografarTema(bin, tema, fase, iso, paths, lan) {
   const saidaJson = path.join(SAIDA, `porte-${tema}-${fase}.json`);
   const saidaPng = path.join(SAIDA, `porte-${tema}-${fase}.png`);
   try {
-    const esperarNoLog = async (/** @type {string} */ trecho, /** @type {string} */ rotulo) => {
-      const fim = Date.now() + 90000;
+    const esperarNoLog = async (/** @type {string} */ trecho, /** @type {string} */ rotulo, /** @type {number} */ limiteMs = 90000) => {
+      const fim = Date.now() + limiteMs;
       while (Date.now() < fim) {
         const texto = lerDeskLogNovo() + log;
         if (texto.includes(trecho)) return texto;
@@ -350,23 +355,28 @@ async function fotografarTema(bin, tema, fase, iso, paths, lan) {
         .join('\n').slice(-2000);
       throw new Error(`URL do QR inválida na sonda: recebido ${JSON.stringify(url)} (linha ${JSON.stringify(linhaPop)}); esperado url=http://<endereço>:<porta>/<token>; linhas phone:\n${linhasPhone}`);
     }
-    if (fase === 'seen' || fase === 'received') {
+    if (fase === 'seen' || fase === 'received' || fase === 'expired') {
       exigirUrlLoopback(url);
       await esperarNoLog('gravado b64=', 'despejo inicial da sonda phonepare');
-      const respGet = await fetch(url, {signal: AbortSignal.timeout(15000)});
-      if (respGet.status !== 200) throw new Error(`GET loopback (${fase}): recebido HTTP ${respGet.status}; esperado 200 da página do celular`);
-      await respGet.text();
-      if (fase === 'received') {
-        const respPost = await fetch(urlDoPost(url), {method: 'POST', headers: {'Content-Type': 'image/jpeg'}, body: jpegSintetico(), signal: AbortSignal.timeout(15000)});
-        const corpo = await respPost.json().catch(() => ({}));
-        if (respPost.status !== 201 || corpo?.ok !== true || Number(corpo?.count) < 1) {
-          throw new Error(`POST sintético (received): recebido HTTP ${respPost.status} corpo=${JSON.stringify(corpo)}; esperado 201 {ok:true,count:1}`);
+      /* expired não faz GET/POST: qualquer pedido válido chama `touch()` e
+         reinicia a ociosidade de 600 s (phone.rs:613; phone-host.cjs:210-211);
+         o host expira sozinho e o renderer pinta o texto de `#phone-state`. */
+      if (fase !== 'expired') {
+        const respGet = await fetch(url, {signal: AbortSignal.timeout(15000)});
+        if (respGet.status !== 200) throw new Error(`GET loopback (${fase}): recebido HTTP ${respGet.status}; esperado 200 da página do celular`);
+        await respGet.text();
+        if (fase === 'received') {
+          const respPost = await fetch(urlDoPost(url), {method: 'POST', headers: {'Content-Type': 'image/jpeg'}, body: jpegSintetico(), signal: AbortSignal.timeout(15000)});
+          const corpo = await respPost.json().catch(() => ({}));
+          if (respPost.status !== 201 || corpo?.ok !== true || Number(corpo?.count) < 1) {
+            throw new Error(`POST sintético (received): recebido HTTP ${respPost.status} corpo=${JSON.stringify(corpo)}; esperado 201 {ok:true,count:1}`);
+          }
         }
       }
       mkdirSync(ggbKept, {recursive: true});
       const caminhoPedido = path.join(ggbKept, `${CHAVE_PEDIDO_SEGUNDO_DESPEJO}.kept.json`);
       writeFileSync(caminhoPedido, JSON.stringify([{origin: 'student', b64: b64PedidoSegundoDespejo(fase), at: Date.now()}]));
-      await esperarNoLog('gravado2 b64=', `segundo despejo da sonda phonepare (${fase})`);
+      await esperarNoLog('gravado2 b64=', `segundo despejo da sonda phonepare (${fase})`, fase === 'expired' ? LIMITE_OCIOSIDADE_MS : 90000);
       const despejo = lerKeptDespejo(path.join(ggbKept, `${CHAVE_SEGUNDO_DESPEJO}.kept.json`), `${tema}/${fase}`);
       validarDespejoPhone(fase, despejo, {lado: 'porte'});
       writeFileSync(saidaJson, `${JSON.stringify(despejo, null, 2)}\n`);

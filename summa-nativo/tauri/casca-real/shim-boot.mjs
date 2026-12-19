@@ -9950,8 +9950,9 @@ async function sondarProvaPhonePop(despejarPar = false, medirFonte = false) {
       });
       registrarReal('sondaPhonePar', `gravado b64=${b64.length} linhas=${despejo.linhas.length}`);
       registrarReal('sondaPhonePar', 'fim');
-      /* Segundo despejo (phone-estados-sonda): depois do GET/POST no host
-         em loopback (seen/received), o harness grava o pedido em
+      /* Segundo despejo (phone-estados-sonda/phone-expired-sonda): depois do
+         GET/POST no host em loopback (seen/received) ou da ociosidade real
+         de 600 s sem pedido válido (expired), o harness grava o pedido em
          sonda-phonepar-2-pedido; espera o status do host e o texto do
          renderer pintarem e despeja o estado atual em sonda-phonepar-2. */
       const b64Pedido = await esperarPedidoSondaPhonePar('sonda-phonepar-2-pedido');
@@ -9960,19 +9961,35 @@ async function sondarProvaPhonePop(despejarPar = false, medirFonte = false) {
         let pedido = {};
         try { pedido = JSON.parse(decodeURIComponent(escape(atob(b64Pedido)))); } catch { pedido = {}; }
         const estadoPedido = String(pedido?.estado || '');
-        const esperarStatus = estadoPedido === 'received'
-          ? (/** @type {any} */ s) => s?.state === 'received' && Number(s?.count) >= 1
-          : (/** @type {any} */ s) => s?.state === 'waiting' && s?.seen === true;
-        let alcancou = false;
-        const limiteStatus = Date.now() + 30000;
-        while (Date.now() < limiteStatus && !alcancou) {
-          try { alcancou = !!esperarStatus(await invoke('casca_phone_status')); } catch { /* costura ainda subindo */ }
-          if (!alcancou) await new Promise((resolver) => setTimeout(resolver, 200));
-        }
         const textoEsperado = String(pedido?.texto || '');
-        const pintou = textoEsperado
-          ? await esperarSonda(() => (document.querySelector('#phone-state')?.textContent || '').trim() === textoEsperado, 15000)
-          : false;
+        let alcancou = false;
+        let pintou = false;
+        if (estadoPedido === 'expired') {
+          /* Ociosidade real do host (1.5.3 `phone-host.cjs:157` com
+             `core.idleMs()` 600000; porte `phone.rs:34,390`): sem GET/POST o
+             host expira sozinho e o renderer pinta o texto de `#phone-state`
+             quando o `phone-event` chega (`phone-photo.mjs:59-65,181-189`);
+             a espera longa cobre os 600 s do host, sem flag nova. */
+          const LIMITE_OCIOSIDADE_MS = 700000;
+          pintou = textoEsperado
+            ? await esperarSonda(() => (document.querySelector('#phone-state')?.textContent || '').trim() === textoEsperado, LIMITE_OCIOSIDADE_MS)
+            : false;
+          let status = null;
+          try { status = await invoke('casca_phone_status'); } catch { status = null; }
+          alcancou = !!pintou && status?.state === 'expired';
+        } else {
+          const esperarStatus = estadoPedido === 'received'
+            ? (/** @type {any} */ s) => s?.state === 'received' && Number(s?.count) >= 1
+            : (/** @type {any} */ s) => s?.state === 'waiting' && s?.seen === true;
+          const limiteStatus = Date.now() + 30000;
+          while (Date.now() < limiteStatus && !alcancou) {
+            try { alcancou = !!esperarStatus(await invoke('casca_phone_status')); } catch { /* costura ainda subindo */ }
+            if (!alcancou) await new Promise((resolver) => setTimeout(resolver, 200));
+          }
+          pintou = textoEsperado
+            ? await esperarSonda(() => (document.querySelector('#phone-state')?.textContent || '').trim() === textoEsperado, 15000)
+            : false;
+        }
         registrarReal('sondaPhonePar', `estado-2=${estadoPedido || '?'} status=${alcancou ? 'sim' : 'NÃO'} texto=${pintou ? 'sim' : 'NÃO'}`);
         const assentou2 = await esperarPopoverPhoneParAssentar();
         registrarReal('sondaPhonePar', `phone-pop-assentado-2=${assentou2 ? 'sim' : 'NÃO'}`);

@@ -1,8 +1,10 @@
 // @ts-check
-/* Foto do celular por estado (phone-estados-recaptura): os estados extras do
-   renderer byte-fiel (`stateText` de cada estado, catálogo pt-BR), o validador
-   do escopo #phone-pop e o hash do contrato de cada estado. Não abre o app:
-   monta despejos sintéticos no formato do `despejarEstrutura`. */
+/* Foto do celular por estado (phone-estados-recaptura, phone-estados-sonda e
+   phone-expired-sonda): os estados extras do renderer byte-fiel (`stateText` de
+   cada estado, catálogo pt-BR), o validador do escopo #phone-pop e o hash do
+   contrato de cada estado, incluindo `expired` pela ociosidade real de 600 s
+   no par phonepar. Não abre o app: monta despejos sintéticos no formato do
+   `despejarEstrutura`. */
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
@@ -77,8 +79,9 @@ function despejoCompacto(textoEstado, token, extra = []) {
   };
 }
 
-/** Despejo compacto do estado error: sem QR/endereço/Parar, com "Ligar de novo". */
-function despejoErroCompacto(semReiniciar = false) {
+/** Despejo compacto de estado desligado (expired/error): sem QR/endereço/Parar,
+ *  com "Ligar de novo" (exceto quando `semReiniciar`). */
+function despejoDesligadoCompacto(textoEstado, semReiniciar = false) {
   return {
     locale: 'pt-BR',
     propriedades: ['color'],
@@ -87,10 +90,15 @@ function despejoErroCompacto(semReiniciar = false) {
     linhas: [
       [-1, 0, 1, '', {}, [0, 0, 1191, 731], 0],
       [0, 0, 1, '', {id: 'phone-pop'}, [0, 0, 320, 200], 0],
-      [1, 1, 3, TEXTO_ESTADO_PHONE.error, {id: 'phone-state', role: 'status'}, [0, 20, 300, 40], 0],
+      [1, 1, 3, textoEstado, {id: 'phone-state', role: 'status'}, [0, 20, 300, 40], 0],
       ...(semReiniciar ? [] : [[1, 2, 2, TEXTO_LIGAR_DE_NOVO, {id: 'phone-restart'}, [0, 170, 100, 20], 0]]),
     ],
   };
+}
+
+/** Despejo compacto do estado error: sem QR/endereço/Parar, com "Ligar de novo". */
+function despejoErroCompacto(semReiniciar = false) {
+  return despejoDesligadoCompacto(TEXTO_ESTADO_PHONE.error, semReiniciar);
 }
 
 test('estados: os seis do renderer têm texto igual ao catálogo pt-BR e ao stateText', () => {
@@ -126,13 +134,14 @@ test('estados: os seis do renderer têm texto igual ao catálogo pt-BR e ao stat
   }
 });
 
-test('alcance: waiting/seen/received/stopped/error têm par nos dois lados; expired segue bloqueado no porte', () => {
+test('alcance: os seis estados têm par nos dois lados no harness; PARIDADE segue [~] até captura/Duet', () => {
   const ambos = ESTADOS_PHONE.filter((e) => e.alcance.fiel === 'ok' && e.alcance.porte === 'ok').map((e) => e.id);
-  assert.deepEqual(ambos.sort(), ['error', 'received', 'seen', 'stopped', 'waiting']);
+  assert.deepEqual(ambos.sort(), ['error', 'expired', 'received', 'seen', 'stopped', 'waiting']);
   assert.ok(ESTADOS_PHONE.every((e) => e.alcance.fiel === 'ok'), 'fiel alcança os seis estados');
-  assert.match(estadoPhone('expired').bloqueioPorte, /600|240|10 min|ociosidade/i);
-  assert.equal(estadoPhone('expired').alcance.porte, 'bloqueado');
-  for (const id of ['seen', 'received', 'error']) {
+  assert.equal(estadoPhone('expired').alcance.porte, 'ok');
+  assert.equal(estadoPhone('expired').bloqueioPorte, undefined, 'expired sem bloqueioPorte: o par phonepar cobre a ociosidade');
+  assert.equal(estadoPhone('expired').bloqueioFiel, undefined);
+  for (const id of ['seen', 'received', 'error', 'expired']) {
     assert.equal(estadoPhone(id).bloqueioFiel, undefined, `${id}: sem bloqueioFiel`);
     assert.equal(estadoPhone(id).bloqueioPorte, undefined, `${id}: sem bloqueioPorte`);
     assert.equal(estadoPhone(id).tela, undefined, `${id} não pode ter tela sem par no phonepar`);
@@ -188,6 +197,7 @@ test('hash: sha256 estável por estado e distinto entre os seis estados', () => 
   assert.equal(hashEstadoPhone('seen'), 'ac2018dbfd8bea93405f3632d72a00c34280bab02b73d8fb00a160b689e06538');
   assert.equal(hashEstadoPhone('received'), '4d54ecf38692714a69460f7c38bb2e59a411f3b0feeb4a89c5d87cc487076637');
   assert.equal(hashEstadoPhone('error'), '3da1e5b0db3582507f47d3dc0f80762d5b4a5c668a15ab3f37e947eb5cfbca37');
+  assert.equal(hashEstadoPhone('expired'), '71d2a61778aded1b3bcb9784118537f6aa0c0db07e09df7cdd868eebcb48f6e6');
   assert.throws(() => hashEstadoPhone('starting'), (erro) => {
     assert.match(erro.message, /recebido/);
     assert.match(erro.message, /esperado/);
@@ -213,13 +223,14 @@ test('tela phone-stopped: estado travado plano-congelado com o viewport medido e
 });
 
 test('sonda phonepar: hosts por estado, JPEG sintético, URLs só em loopback e pedido do segundo despejo', () => {
-  assert.deepEqual([...ESTADOS_SONDA_PHONE], ['seen', 'received', 'error']);
+  assert.deepEqual([...ESTADOS_SONDA_PHONE], ['seen', 'received', 'error', 'expired']);
   assert.equal(HOST_PHONE_LOOPBACK, '127.0.0.1');
   assert.equal(HOST_PHONE_TESTNET, '192.0.2.1');
   assert.equal(hostDoSondaPhone('seen'), '127.0.0.1');
   assert.equal(hostDoSondaPhone('received'), '127.0.0.1');
   assert.equal(hostDoSondaPhone('error'), '192.0.2.1');
-  assert.throws(() => hostDoSondaPhone('expired'), (erro) => {
+  assert.equal(hostDoSondaPhone('expired'), '127.0.0.1', 'expired usa o loopback do par (sem GET/POST; a ociosidade real expira o host)');
+  assert.throws(() => hostDoSondaPhone('stopped'), (erro) => {
     assert.match(erro.message, /recebido/);
     assert.match(erro.message, /esperado/);
     return true;
@@ -240,7 +251,7 @@ test('sonda phonepar: hosts por estado, JPEG sintético, URLs só em loopback e 
   }
   assert.equal(CHAVE_PEDIDO_SEGUNDO_DESPEJO, 'sonda-phonepar-2-pedido');
   assert.equal(CHAVE_SEGUNDO_DESPEJO, 'sonda-phonepar-2');
-  for (const id of ['seen', 'received']) {
+  for (const id of ['seen', 'received', 'expired']) {
     const pedido = JSON.parse(Buffer.from(b64PedidoSegundoDespejo(id), 'base64').toString('utf8'));
     assert.deepEqual(pedido, {estado: id, texto: TEXTO_ESTADO_PHONE[id]});
   }
@@ -250,15 +261,27 @@ test('sonda phonepar: hosts por estado, JPEG sintético, URLs só em loopback e 
   assert.throws(() => resolverTemasPhonepar('medio'), /recebido/);
 });
 
-test('sonda phonepar: validador do despejo compacto aceita seen/received/error e recusa troca', () => {
+test('sonda phonepar: validador do despejo compacto aceita seen/received/error/expired e recusa troca', () => {
   assert.deepEqual(estadoPhone('seen').fluxo, {state: 'waiting', count: 0, seen: true});
   assert.deepEqual(estadoPhone('received').fluxo, {state: 'received', count: 1, seen: false});
   assert.deepEqual(estadoPhone('error').fluxo, {state: 'error', count: 0, seen: false});
+  assert.deepEqual(estadoPhone('expired').fluxo, {state: 'expired', count: 0, seen: false});
   const seen = despejoCompacto(TEXTO_ESTADO_PHONE.seen, 'TOKENseen');
   const received = despejoCompacto(TEXTO_ESTADO_PHONE.received, 'TOKENrec');
   assert.doesNotThrow(() => validarDespejoPhone('seen', seen, {lado: 'fiel'}));
   assert.doesNotThrow(() => validarDespejoPhone('received', received, {lado: 'porte'}));
   assert.doesNotThrow(() => validarDespejoPhone('error', despejoErroCompacto(), {lado: 'fiel'}));
+  const expirado = despejoDesligadoCompacto(TEXTO_ESTADO_PHONE.expired);
+  assert.doesNotThrow(() => validarDespejoPhone('expired', expirado, {lado: 'fiel'}));
+  assert.doesNotThrow(() => validarDespejoPhone('expired', despejoDesligadoCompacto(TEXTO_ESTADO_PHONE.expired), {lado: 'porte'}));
+  assert.throws(() => validarDespejoPhone('expired', despejoDesligadoCompacto(TEXTO_ESTADO_PHONE.error), {lado: 'porte'}), (erro) => {
+    assert.match(erro.message, /recebido/);
+    assert.match(erro.message, /esperado/);
+    assert.ok(erro.message.includes(TEXTO_ESTADO_PHONE.expired));
+    return true;
+  });
+  assert.throws(() => validarDespejoPhone('expired', despejoDesligadoCompacto(TEXTO_ESTADO_PHONE.expired, true), {lado: 'fiel'}), /#phone-restart/);
+  assert.throws(() => validarDespejoPhone('expired', despejoCompacto(TEXTO_ESTADO_PHONE.expired, 'TOKENexp'), {lado: 'fiel'}), /#phone-qr/);
   const trocado = despejoCompacto(TEXTO_ESTADO_PHONE.waiting, 'TOKENseen');
   assert.throws(() => validarDespejoPhone('seen', trocado, {lado: 'fiel'}), (erro) => {
     assert.match(erro.message, /recebido/);
@@ -272,10 +295,10 @@ test('sonda phonepar: validador do despejo compacto aceita seen/received/error e
   assert.throws(() => validarDespejoPhone('seen', {locale: 'pt-BR', propriedades: [], estilos: [], tags: [], linhas: []}, {lado: 'fiel'}), /#phone-pop/);
 });
 
-test('comparador phonepar: cinco estados×dois temas, máscara URL/QR e recorte #phone-pop', async () => {
+test('comparador phonepar: seis estados×dois temas, máscara URL/QR e recorte #phone-pop', async () => {
   const {ESTADOS_PHONEPAR, TEMAS_PHONEPAR, apagarUrlQr, apagarUrlELimparQr, prepararEscopoPhonepar, compararParPhonepar} =
     await import('../scripts/comparar-phonepar.mjs');
-  assert.deepEqual([...ESTADOS_PHONEPAR], ['popover', 'pagina', 'seen', 'received', 'error']);
+  assert.deepEqual([...ESTADOS_PHONEPAR], ['popover', 'pagina', 'seen', 'received', 'error', 'expired']);
   assert.deepEqual([...TEMAS_PHONEPAR], ['claro', 'escuro']);
   assert.equal(apagarUrlQr('url=http://127.0.0.1:51234/TOKENabc fim'), 'url=<URL-QR> fim');
   const limpas = apagarUrlELimparQr([{caminho: 'body>code:nth-of-type(1)', tag: 'code', texto: 'http://127.0.0.1:1/T',
@@ -292,6 +315,11 @@ test('comparador phonepar: cinco estados×dois temas, máscara URL/QR e recorte 
   assert.ok(compararParPhonepar(recFiel, errado, 'received').falhas.some((f) => f.startsWith('TEXTO ')));
   assert.deepEqual(compararParPhonepar(despejoErroCompacto(), despejoErroCompacto(), 'error'), {falhas: [], avisos: []});
   assert.ok(compararParPhonepar(despejoErroCompacto(), despejoErroCompacto(true), 'error').falhas.some((f) => f.startsWith('FALTA-NO-PORTE ')));
+  const expiradoFiel = despejoDesligadoCompacto(TEXTO_ESTADO_PHONE.expired);
+  const expiradoPorte = despejoDesligadoCompacto(TEXTO_ESTADO_PHONE.expired);
+  assert.deepEqual(compararParPhonepar(expiradoFiel, expiradoPorte, 'expired'), {falhas: [], avisos: []});
+  assert.ok(compararParPhonepar(expiradoFiel, despejoDesligadoCompacto(TEXTO_ESTADO_PHONE.expired, true), 'expired').falhas.some((f) => f.startsWith('FALTA-NO-PORTE ')));
+  assert.ok(compararParPhonepar(expiradoFiel, despejoDesligadoCompacto(TEXTO_ESTADO_PHONE.error), 'expired').falhas.some((f) => f.startsWith('TEXTO ')));
   const fora = [[0, 2, 2, 'fora do popover', {id: 'fora-do-pop'}, [0, 0, 10, 10], 0]];
   const comFora = despejoCompacto(TEXTO_ESTADO_PHONE.seen, 'TOKfiel', fora);
   assert.equal(prepararEscopoPhonepar(comFora, 'seen').some((l) => l.texto === 'fora do popover'), false);
@@ -308,6 +336,9 @@ test('harness phonepar: ambiente loopback/TEST-NET, win.show pelo inspector e pe
   assert.deepEqual(fiel.opcoesAmbientePhoneparFiel('seen'), {DESK_TEST: '1', LEARNING_DESK_PHONE_HOST: '127.0.0.1'});
   assert.deepEqual(fiel.opcoesAmbientePhoneparFiel('received'), {DESK_TEST: '1', LEARNING_DESK_PHONE_HOST: '127.0.0.1'});
   assert.deepEqual(fiel.opcoesAmbientePhoneparFiel('error'), {DESK_TEST: '1', LEARNING_DESK_PHONE_HOST: '192.0.2.1'});
+  assert.deepEqual(fiel.opcoesAmbientePhoneparFiel('expired'), {DESK_TEST: '1', LEARNING_DESK_PHONE_HOST: '127.0.0.1'});
+  const {LIMITE_OCIOSIDADE_MS} = await import('../scripts/par-telas/phone-apoio.mjs');
+  assert.ok(Number.isFinite(LIMITE_OCIOSIDADE_MS) && LIMITE_OCIOSIDADE_MS >= 600000, 'teto da espera de ociosidade cobre os 600 s do host');
   const expr = fiel.expressaoMostrarJanela();
   assert.ok(expr.includes('BrowserWindow.getAllWindows()'), 'win.show usa BrowserWindow.getAllWindows()');
   assert.ok(expr.includes('.show()'), 'win.show chama show()');
@@ -317,6 +348,7 @@ test('harness phonepar: ambiente loopback/TEST-NET, win.show pelo inspector e pe
   assert.equal(porte.hostDaFasePorte('seen', '192.168.1.9'), '127.0.0.1');
   assert.equal(porte.hostDaFasePorte('received', '192.168.1.9'), '127.0.0.1');
   assert.equal(porte.hostDaFasePorte('error', '192.168.1.9'), '192.0.2.1');
+  assert.equal(porte.hostDaFasePorte('expired', '192.168.1.9'), '127.0.0.1');
   const fonteFiel = readFileSync(path.join(RAIZ_TAURI, 'scripts/capturar-153-phonepar.mjs'), 'utf8');
   const fontePorte = readFileSync(path.join(RAIZ_TAURI, 'scripts/provar-tauri-phonepar.mjs'), 'utf8');
   assert.ok(fonteFiel.includes('--inspect='), 'fiel abre o inspector do main');
@@ -333,4 +365,18 @@ test('harness phonepar: ambiente loopback/TEST-NET, win.show pelo inspector e pe
   assert.ok(fontePorte.includes('CHAVE_SEGUNDO_DESPEJO'), 'porte lê o despejo da chave sonda-phonepar-2');
   assert.ok(fontePorte.includes('validarDespejoPhone('), 'porte valida o despejo de cada estado');
   assert.ok(fontePorte.includes('gravado2 b64='), 'porte espera o log do segundo despejo');
+  const iExpFiel = fonteFiel.indexOf("if (fase === 'expired')");
+  const iSeenFiel = fonteFiel.indexOf("if (fase === 'seen')");
+  assert.ok(iExpFiel > 0 && iSeenFiel > iExpFiel, 'fiel trata expired antes de seen/received');
+  const trechoExpFiel = fonteFiel.slice(iExpFiel, iSeenFiel);
+  assert.equal(/fetch\(/.test(trechoExpFiel), false, 'fiel não faz GET/POST no expired (pedido válido reinicia a ociosidade)');
+  assert.ok(trechoExpFiel.includes('LIMITE_OCIOSIDADE_MS'), 'fiel espera a ociosidade real pelo teto declarado');
+  assert.ok(trechoExpFiel.includes('expired pintado (ociosidade 600 s)'), 'fiel espera o texto e o estado expired pintados');
+  assert.ok(fontePorte.includes("fase === 'seen' || fase === 'received' || fase === 'expired'"), 'porte inclui expired no caminho do segundo despejo');
+  const iExpPorte = fontePorte.indexOf("fase === 'seen' || fase === 'received' || fase === 'expired'");
+  const iFimPorte = fontePorte.indexOf('gravado2 b64=', iExpPorte);
+  const trechoExpPorte = fontePorte.slice(iExpPorte, iFimPorte);
+  assert.ok(trechoExpPorte.includes("fase !== 'expired'"), 'porte só faz GET/POST fora do expired');
+  assert.ok(trechoExpPorte.includes('b64PedidoSegundoDespejo(fase)'), 'porte pede o segundo despejo do expired pelo kept');
+  assert.ok(fontePorte.slice(iFimPorte, iFimPorte + 200).includes('LIMITE_OCIOSIDADE_MS'), 'porte espera o segundo despejo do expired pelo teto de ociosidade');
 });

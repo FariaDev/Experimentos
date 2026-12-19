@@ -10,11 +10,13 @@
    `stopped` do host. Nenhum estado aqui é semeado em arquivo: o host do
    celular só existe em memória (1.5.3 `desk/phone-host.cjs:133-146`).
 
-   `seen`, `received` e `error` são cobertos pelo par `phonepar` (fatia
-   phone-estados-sonda): loopback nas costuras existentes, segundo despejo
-   depois da mudança de estado e `win.show()` da janela fiel pelo inspector;
-   `expired` segue bloqueado no porte (ociosidade real de 600 s > teto de
-   240 s da `estrutura`). */
+   `seen`, `received`, `error` e `expired` são cobertos pelo par `phonepar`
+   (fatias phone-estados-sonda e phone-expired-sonda): loopback nas costuras
+   existentes, segundo despejo depois da mudança de estado e `win.show()` da
+   janela fiel pelo inspector; `expired` usa a ociosidade real do host
+   (600 s sem pedido válido, sem GET/POST; corrida longa acordada na DECISÃO
+   C, sem relógio/flag nova). O estado travado `stopped` segue na tela
+   `phone-stopped`; PARIDADE só vira coberto após captura/Duet. */
 import {createHash} from 'node:crypto';
 import {expandirDespejo, filtrarEscopo} from '../estrutural.mjs';
 
@@ -46,28 +48,31 @@ const DEFS = Object.freeze([
     alcance: {fiel: 'ok', porte: 'ok'}, tela: 'phone-stopped'},
   {id: 'expired', nome: 'popover desligado por ociosidade (expired)', vivo: false,
     fluxo: {state: 'expired', count: 0, seen: false},
-    alcance: {fiel: 'ok', porte: 'bloqueado'},
-    bloqueioPorte: 'a ociosidade real do host é 600 s (10 min) e a sonda estrutura despeja no teto de 240 s (a phonepare despeja antes); exige sonda nova ou relógio no Rust'},
+    alcance: {fiel: 'ok', porte: 'ok'}},
   {id: 'error', nome: 'popover sem rede local (error)', vivo: false,
     fluxo: {state: 'error', count: 0, seen: false},
     alcance: {fiel: 'ok', porte: 'ok'}},
 ]);
 
-/* Sonda phone-estados-sonda: estados extras do par phonepar. `seen` e
-   `received` usam o loopback nas costuras existentes (fiel
+/* Sonda phone-estados-sonda/phone-expired-sonda: estados extras do par
+   phonepar. `seen` e `received` usam o loopback nas costuras existentes (fiel
    `LEARNING_DESK_PHONE_HOST` em `DESK_TEST=1`, porte `SUMMA_NATIVO_PHONE_HOST`);
-   `error` força TEST-NET-1 (192.0.2.1), cujo bind falha localmente sem tráfego. */
-export const ESTADOS_SONDA_PHONE = Object.freeze(['seen', 'received', 'error']);
+   `error` força TEST-NET-1 (192.0.2.1), cujo bind falha localmente sem tráfego;
+   `expired` usa o loopback e NENHUM GET/POST: a ociosidade real de 600 s sem
+   pedido válido desliga o host (`phone-host.cjs:157`, `phone.rs:34,390`) e o
+   teto abaixo cobre essa espera longa (sem variável/flag nova). */
+export const ESTADOS_SONDA_PHONE = Object.freeze(['seen', 'received', 'error', 'expired']);
+export const LIMITE_OCIOSIDADE_MS = 700000;
 export const HOST_PHONE_LOOPBACK = '127.0.0.1';
 export const HOST_PHONE_TESTNET = '192.0.2.1';
 export const CHAVE_SONDA_PHONEPAR = 'sonda-phonepar';
 export const CHAVE_SEGUNDO_DESPEJO = 'sonda-phonepar-2';
 export const CHAVE_PEDIDO_SEGUNDO_DESPEJO = 'sonda-phonepar-2-pedido';
 
-/** @param {string} id @returns {'seen'|'received'|'error'} */
+/** @param {string} id @returns {'seen'|'received'|'error'|'expired'} */
 function estadoSondaPhone(id) {
-  if (id !== 'seen' && id !== 'received' && id !== 'error') {
-    throw new Error(`sonda phone: recebido estado ${JSON.stringify(id)}; esperado um de seen, received, error`);
+  if (id !== 'seen' && id !== 'received' && id !== 'error' && id !== 'expired') {
+    throw new Error(`sonda phone: recebido estado ${JSON.stringify(id)}; esperado um de seen, received, error, expired`);
   }
   return id;
 }
@@ -114,9 +119,9 @@ export function urlDoPost(url) {
 export function b64PedidoSegundoDespejo(id) {
   const estado = estadoSondaPhone(id);
   if (estado === 'error') {
-    throw new Error(`pedido do segundo despejo: recebido estado ${JSON.stringify(id)}; esperado seen ou received (error despeja sem QR pelo ramo próprio)`);
+    throw new Error(`pedido do segundo despejo: recebido estado ${JSON.stringify(id)}; esperado seen, received ou expired (error despeja sem QR pelo ramo próprio)`);
   }
-  const texto = estado === 'seen' ? TEXTO_ESTADO_PHONE.seen : TEXTO_ESTADO_PHONE.received;
+  const texto = TEXTO_ESTADO_PHONE[estado];
   return Buffer.from(JSON.stringify({estado, texto}), 'utf8').toString('base64');
 }
 
