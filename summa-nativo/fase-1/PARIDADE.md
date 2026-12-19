@@ -829,7 +829,8 @@ resto 58).
   ociosa), com `TEST_MODE` e guarda Livre/quitting fiéis a
   `desk/main.cjs:290-301`; a caixa **não muda** (`[x]` de 15/12, sem
   recaptura). Falta só a prova real de dormir/acordar/ociosidade nos 3 SOs,
-  como teste final registrado no ESTADO (`estudo-sono-ocioso`).
+  registrada no Roteiro do Lucas (`DEVIN.md §8`, passo 22) como teste manual
+  nos 3 SOs — sem `[x]` novo (Duet 19/12).
 - **Nota editor P0 (revisão da área do editor/tinta, sem caixa
   própria):** PDF aberto por diálogo/drop no porte só era
   autorizável depois do save do painel entrar em `state.pdfs`
