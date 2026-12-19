@@ -24,7 +24,7 @@ import {
   FAKE_OPENCODE_PADRAO, MARCADOR_PADRAO, REF_DESK_PADRAO, RAIZ_SCRIPTS, RAIZ_TAURI,
   aguardar, binarioFiel, binarioPorte, caminhoDoEscopo, congelarMainFiel, contarFinsEstrutura,
   escreverRenormPorte, esperarEstruturaFim, execFileP, gestos, janelaPng, moverPonteiroFora,
-  portaLivre, retanguloJanela,
+  opcoesDeIdiomaDaTela, portaLivre, retanguloJanela,
 } from './par-estrutural.mjs';
 import {TELAS, NOMES_TELAS} from './par-telas/index.mjs';
 
@@ -45,24 +45,39 @@ function analisarArgumentos(argv) {
   return {tela, tema};
 }
 
-/** @param {any} definicao @param {string} tema */
-function opcoesDaTela(definicao, tema) {
-  return typeof definicao.opcoesEstado === 'function' ? definicao.opcoesEstado({tema}) : {...(definicao.opcoesEstado || {})};
+/** @param {any} definicao @param {string} tema @param {'fiel'|'porte'} lado @param {string} raiz */
+function opcoesDaTela(definicao, tema, lado, raiz) {
+  return typeof definicao.opcoesEstado === 'function'
+    ? definicao.opcoesEstado({tema, lado, raiz})
+    : {...(definicao.opcoesEstado || {})};
 }
 
 /** @param {{definicao: any, tema: string, lado: 'fiel'|'porte', raiz: string, destinoBackup?: string}} opcoes */
 function opcoesMontagem({definicao, tema, lado, raiz, destinoBackup = ''}) {
-  const opcoes = {...opcoesDaTela(definicao, tema), lado, raiz, tema, instanteMs: INSTANTE_CONGELADO_MS};
+  const opcoes = {...opcoesDaTela(definicao, tema, lado, raiz), lado, raiz, tema, instanteMs: INSTANTE_CONGELADO_MS};
   if (typeof destinoBackup === 'string' && destinoBackup !== '') opcoes.destinoBackup = destinoBackup;
   return opcoes;
 }
 
+/** Marcador sintético da matéria da tela (padrão: Estudo (B.1)). */
+function marcadorDaTela(definicao) {
+  return typeof definicao.marcador === 'string' && definicao.marcador !== '' ? definicao.marcador : MARCADOR_PADRAO;
+}
+
+/** Recusa despejo cujo locale (navigator.language) não é o da tela. */
+function exigirLocaleDoDespejo(despejo, idioma, lado) {
+  const locale = String(despejo?.locale || '');
+  if (!locale.toLowerCase().startsWith(idioma.prefixo)) {
+    throw new Error(`locale da ${lado} ≠ ${idioma.locale} (recebido: ${JSON.stringify(despejo?.locale)}; esperado: ${idioma.prefixo}*; despejo recusado)`);
+  }
+}
+
 /** @param {any} definicao @param {any} despejo @param {'fiel'|'porte'} lado */
 function validarDespejo(definicao, despejo, lado) {
-  const {linhas} = expandirDespejo(despejo);
+  const {locale, linhas} = expandirDespejo(despejo);
   const prefixo = caminhoDoEscopo(linhas, definicao.escopo);
   const escopo = filtrarEscopo(linhas, prefixo);
-  if (typeof definicao.validar === 'function') definicao.validar(escopo, {lado, todas: linhas, escopo: prefixo});
+  if (typeof definicao.validar === 'function') definicao.validar(escopo, {lado, todas: linhas, escopo: prefixo, locale});
   return {linhas, prefixo, escopo};
 }
 
@@ -108,25 +123,31 @@ async function capturarFiel({definicao, tema, saida, destinoBackup = ''}) {
   if (!existsSync(binario)) {
     throw new Error(`Electron da fiel 1.5.3 não achado em ${binario} (recebido: ausente; esperado: fonte ref153 com node_modules)`);
   }
+  const idioma = opcoesDeIdiomaDaTela(definicao);
+  const marcador = marcadorDaTela(definicao);
   const iso = criarBaseIsolada(`altura-linha-${definicao.id}-fiel`);
   const estadoMontado = montarEstadoTravado(definicao.estado,
     opcoesMontagem({definicao, tema, lado: 'fiel', raiz: iso.runtimeDir, destinoBackup}));
   const runtime = iso.runtimeDir;
-  conferirSementeSintetica(runtime, MARCADOR_PADRAO);
+  conferirSementeSintetica(runtime, marcador);
   const portaInspector = await portaLivre();
   const ambiente = ambienteIsolado(iso, {
     LEARNING_DESK_RUNTIME: runtime,
     LEARNING_DESK_DIR: REF_DESK_PADRAO,
     SUMMA_DESK_SUPPRESS_FIRST_RUN: '1',
-    LANG: 'pt_BR.UTF-8',
-    LC_ALL: 'pt_BR.UTF-8',
+    LANG: idioma.env,
+    LC_ALL: idioma.env,
     LEARNING_DESK_OPENCODE: FAKE_OPENCODE_PADRAO,
     LEARNING_DESK_OPENCODE_BASE: 'http://127.0.0.1:9',
   });
-  const filho = lancarAppIsolado(iso, binario, [
-    REF_DESK_PADRAO, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0', '--lang=pt-BR',
-    `--inspect=${portaInspector}`,
-  ], {cwd: REF_DESK_PADRAO, env: ambiente, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe']});
+  /* Locale do sistema forçado por processo (telas com `localeSistema`): sem
+     --lang e sem LEARNING_DESK_LOCALE herdado; o inglês/pt sai de
+     -AppleLanguages no argv + LANG, como no roteiro fiel R5MENU. */
+  if (idioma.viaProcesso) delete ambiente.LEARNING_DESK_LOCALE;
+  const argsFiel = idioma.viaProcesso
+    ? [REF_DESK_PADRAO, '-AppleLanguages', idioma.apple, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0', `--inspect=${portaInspector}`]
+    : [REF_DESK_PADRAO, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0', '--lang=pt-BR', `--inspect=${portaInspector}`];
+  const filho = lancarAppIsolado(iso, binario, argsFiel, {cwd: REF_DESK_PADRAO, env: ambiente, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe']});
   let saidaDevtools = '';
   let conferencia = null;
   const acumular = (pedaco) => { saidaDevtools += String(pedaco); };
@@ -147,13 +168,14 @@ async function capturarFiel({definicao, tema, saida, destinoBackup = ''}) {
     if (relogio !== INSTANTE_CONGELADO_MS) {
       throw new Error(`congelamento do relógio do renderer da fiel falhou (recebido: ${JSON.stringify(relogio)}; esperado: ${INSTANTE_CONGELADO_MS})`);
     }
-    await cdp.esperar('matéria sintética da semente', `document.body && document.body.textContent.includes(${JSON.stringify(MARCADOR_PADRAO)})`, 45000).catch(() => null);
-    exigirMateriaSintetica(String(await cdp.avaliar(`document.body ? document.body.textContent : ''`).catch(() => '') ?? ''), MARCADOR_PADRAO);
+    await cdp.esperar('matéria sintética da semente', `document.body && document.body.textContent.includes(${JSON.stringify(marcador)})`, 45000).catch(() => null);
+    exigirMateriaSintetica(String(await cdp.avaliar(`document.body ? document.body.textContent : ''`).catch(() => '') ?? ''), marcador);
     await cdp.esperar('botão de fechar das Novidades', `!!document.querySelector('#release-close')`, 8000).catch(() => null);
     await dispensarNovidadesFiel(cdp);
     await aguardar(1200);
+    mkdirSync(saida, {recursive: true});
     await definicao.fiel({
-      cdp, filho, tema, aguardar,
+      cdp, filho, tema, saida, idioma, aguardar,
       log: (...args) => console.log(...args),
     });
     /* Limpa o :hover sintético dos cliques CDP: o ponteiro real sai da janela
@@ -164,16 +186,14 @@ async function capturarFiel({definicao, tema, saida, destinoBackup = ''}) {
     await aguardar(800);
     const fonteShim = readFileSync(path.join(RAIZ_TAURI, 'casca-real', 'shim-boot.mjs'), 'utf8');
     const despejo = await cdp.avaliar(`(${extrairFonteDespejo(fonteShim)})()`);
-    if (!String(despejo?.locale || '').startsWith('pt')) {
-      throw new Error(`locale da fiel ≠ pt-BR (recebido: ${JSON.stringify(despejo?.locale)}; esperado: pt*; despejo recusado)`);
-    }
+    exigirLocaleDoDespejo(despejo, idioma, 'fiel');
     mkdirSync(saida, {recursive: true});
     const caminhoFiel = path.join(saida, `${definicao.id}-${tema}-fiel.json`);
     /* Grava antes de validar: se a tela sair noutro estado, o despejo fica
        como evidência para o diagnóstico da primeira execução. */
     writeFileSync(caminhoFiel, `${JSON.stringify(despejo, null, 2)}\n`);
     console.log(`estrutura fiel salva: ${caminhoFiel} (${despejo?.linhas?.length} linhas)`);
-    await janelaPng(filho.pid, path.join(saida, `${definicao.id}-${tema}-fiel.png`), `${definicao.id} ${tema} fiel`);
+    await janelaPng(filho.pid, path.join(saida, `${definicao.id}-${tema}-fiel.png`), `${definicao.id} ${tema} fiel`, definicao.janela ?? null);
     validarDespejo(definicao, despejo, 'fiel');
     conferencia = conferirEstadoTravado({nome: definicao.estado, lado: 'fiel', raiz: runtime, hashDeclarado: estadoMontado.hash});
   } finally {
@@ -185,13 +205,15 @@ async function capturarFiel({definicao, tema, saida, destinoBackup = ''}) {
 /** @param {{definicao: any, tema: string, saida: string, destinoBackup?: string}} opcoes */
 async function capturarPorte({definicao, tema, saida, destinoBackup = ''}) {
   const binario = binarioPorte();
+  const idioma = opcoesDeIdiomaDaTela(definicao);
+  const marcador = marcadorDaTela(definicao);
   const iso = criarBaseIsolada(`altura-linha-${definicao.id}-porte`);
   const estadoMontado = montarEstadoTravado(definicao.estado,
     opcoesMontagem({definicao, tema, lado: 'porte', raiz: iso.runtimeDir, destinoBackup}));
   const casca = iso.runtimeDir;
-  conferirSementeSintetica(casca, MARCADOR_PADRAO);
+  conferirSementeSintetica(casca, marcador);
   const finsAntes = contarFinsEstrutura(casca);
-  const filho = lancarAppIsolado(iso, binario, ['-AppleLanguages', '(pt-BR)'], {
+  const filho = lancarAppIsolado(iso, binario, ['-AppleLanguages', idioma.apple], {
     env: ambienteIsolado(iso, {
       SUMMA_NATIVO_CASCA: '1',
       SUMMA_NATIVO_CASCA_DIR: casca,
@@ -199,8 +221,8 @@ async function capturarPorte({definicao, tema, saida, destinoBackup = ''}) {
       SUMMA_NATIVO_TUTOR_FAKE: '1',
       SUMMA_NATIVO_LADO_PROVA: 'estrutura',
       SUMMA_NATIVO_RELOGIO_PROVA: String(INSTANTE_CONGELADO_MS),
-      LANG: 'pt_BR.UTF-8',
-      LC_ALL: 'pt_BR.UTF-8',
+      LANG: idioma.env,
+      LC_ALL: idioma.env,
     }),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -219,10 +241,19 @@ async function capturarPorte({definicao, tema, saida, destinoBackup = ''}) {
     const ret = await retanguloJanela(filho.pid);
     const foraX = Math.round(ret.x + ret.largura + 40);
     const foraY = Math.round(ret.y + 100);
+    const ctxPorte = {pid: filho.pid, tema, saida, casca, aguardar, log: (...args) => console.log(...args)};
+    if (typeof definicao.porte?.antes === 'function') {
+      mkdirSync(saida, {recursive: true});
+      await definicao.porte.antes(ctxPorte);
+    }
     const ops = [...definicao.porte.ops, 'moveabs', String(foraX), String(foraY), 'wait', '2500'];
     await gestos(filho.pid, ...ops);
+    if (typeof definicao.porte?.depois === 'function') {
+      mkdirSync(saida, {recursive: true});
+      await definicao.porte.depois(ctxPorte);
+    }
     mkdirSync(saida, {recursive: true});
-    await janelaPng(filho.pid, path.join(saida, `${definicao.id}-${tema}-porte.png`), `${definicao.id} ${tema} porte`);
+    await janelaPng(filho.pid, path.join(saida, `${definicao.id}-${tema}-porte.png`), `${definicao.id} ${tema} porte`, definicao.janela ?? null);
     conferencia = conferirEstadoTravado({nome: definicao.estado, lado: 'porte', raiz: casca, hashDeclarado: estadoMontado.hash});
     const fim = await esperarEstruturaFim(casca, finsAntes + 1);
     console.log(`sonda estrutura do porte: ${fim ? 'fim' : 'NAO concluída em 120 s'}`);
@@ -237,6 +268,7 @@ async function capturarPorte({definicao, tema, saida, destinoBackup = ''}) {
   await execFileP('node', [path.join(RAIZ_SCRIPTS, 'estrutural-do-log.mjs'), origem, caminhoPorte]);
   const despejo = JSON.parse(readFileSync(caminhoPorte, 'utf8'));
   console.log(`estrutura porte salva: ${caminhoPorte} (${despejo?.linhas?.length} linhas)`);
+  exigirLocaleDoDespejo(despejo, idioma, 'porte');
   validarDespejo(definicao, despejo, 'porte');
   return {casca, hashDeclarado: estadoMontado.hash, conferencia};
 }

@@ -8,8 +8,8 @@
    logada — o porte sem pasta legada abre normal. */
 
 import {
-  PREFIXO_LEGADO, PREVISAO_INDISPONIVEL, RE_DESCRITOR_LEGADO, RE_ID_LATERAL_LEGADO, RE_PI_LEGADO,
-  analisarConversaPi, analisarDescritorLateral, analisarDescritorNativo, ehObjetoLegado, ehRetomavelLateralLegado,
+  PREFIXO_LEGADO, PREVISAO_INDISPONIVEL, RE_DESCRITOR_LEGADO, RE_ID_LATERAL_LEGADO, ehArquivoPiLegado,
+  analisarDescritorLateral, analisarDescritorNativo, ehObjetoLegado, ehRetomavelLateralLegado,
   baseDeRelativo, montarAtividadesLegadas, normalizarMensagensLegadas, relativoDeToken, textoLegado, tokenDeRelativo,
 } from './leitor-legado.mjs';
 
@@ -62,8 +62,7 @@ function criarLeitorLegado(deps) {
   /**
    * Registro migrado (`estado.json` do porte): basename do arquivo →
    * matéria/início. É a mesma fonte que o host fiel usa (`courseStates`)
-   * para associar sessões Pi (sem courseId no arquivo) e conhecer
-   * descritores corrompidos.
+   * para conhecer descritores corrompidos.
    * @returns {Promise<Map<string, {courseId: string, started: number}>>}
    */
   async function registroDeCursos() {
@@ -156,20 +155,6 @@ function criarLeitorLegado(deps) {
         }
         continue;
       }
-      if (RE_PI_LEGADO.test(base)) {
-        const conhecido = registro.get(base);
-        if (!conhecido) {
-          deps.registrar?.('leitorLegadoConv', `${rel} sem matéria no registro: pulado`);
-          continue;
-        }
-        const pi = analisarConversaPi(await lerTexto(rel));
-        const started = pi.started || conhecido.started;
-        linhas.push({
-          session: tokenDeRelativo(rel), rel, courseId: conhecido.courseId, engine: 'pi',
-          preview: pi.preview, started, at: started, model: '', invalid: false,
-          nativeSessionId: '',
-        });
-      }
     }
     deps.registrar?.('leitorLegadoListar', `${linhas.length} conversa(s) legada(s)`);
     return linhas;
@@ -228,19 +213,8 @@ function criarLeitorLegado(deps) {
       const rel = relativoDeToken(token);
       const base = baseDeRelativo(rel);
       const nativo = RE_DESCRITOR_LEGADO.exec(base);
-      if (rel.split('/').length !== 2 || (!nativo && !RE_PI_LEGADO.test(base))) {
+      if (rel.split('/').length !== 2 || !nativo) {
         throw new Error(`Conversa legada inválida: recebido token ${JSON.stringify(token)}; esperado "${PREFIXO_LEGADO}conversations/<arquivo>".`);
-      }
-      if (RE_PI_LEGADO.test(base)) {
-        const rows = await listarConversas();
-        const linha = rows.find((r) => r.rel === rel);
-        const pi = analisarConversaPi(await lerTexto(rel));
-        return {
-          engine: 'pi', courseId: linha?.courseId || '', id: '', messages: pi.messages,
-          invalid: false, uncertain: false, nativeSessionId: '', nativeEstablished: false,
-          model: '', started: linha?.started || pi.started || 0,
-          preview: linha?.preview || pi.preview || '', mensagensBase: pi.messages,
-        };
       }
       const registro = analisarDescritorNativo(await lerTexto(rel), rel);
       if (!registro) {
@@ -286,7 +260,8 @@ function criarLeitorLegado(deps) {
               for (const [sessao, id] of Object.entries(indice.mapping)) {
                 if (typeof id === 'string' && RE_ID_LATERAL_LEGADO.test(id)) {
                   const base = sessao.replace(/\\/g, '/').split('/').pop() || '';
-                  const chave = RE_DESCRITOR_LEGADO.test(base) || RE_PI_LEGADO.test(base) ? tokenDeRelativo(`conversations/${base}`) : sessao;
+                  if (ehArquivoPiLegado(base)) continue;
+                  const chave = RE_DESCRITOR_LEGADO.test(base) ? tokenDeRelativo(`conversations/${base}`) : sessao;
                   mapping[chave] = id;
                 }
               }
@@ -321,7 +296,7 @@ function criarLeitorLegado(deps) {
           }
           const reescrever = (/** @type {string} */ caminho) => {
             const b = caminho.replace(/\\/g, '/').split('/').pop() || '';
-            return RE_DESCRITOR_LEGADO.test(b) || RE_PI_LEGADO.test(b) ? tokenDeRelativo(`conversations/${b}`) : caminho;
+            return RE_DESCRITOR_LEGADO.test(b) ? tokenDeRelativo(`conversations/${b}`) : caminho;
           };
           descritor.mainSession = reescrever(textoLegado(descritor.mainSession));
           if (ehObjetoLegado(descritor.context)) descritor.context.mainSession = descritor.mainSession;

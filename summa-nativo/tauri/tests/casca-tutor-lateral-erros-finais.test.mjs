@@ -290,7 +290,7 @@ test('createFail: id de lateral fora do formato recusa a abertura com a chave fi
 
 test('engineChanged: descritor de outro motor recusa a resolução com a chave fiel', async () => {
   const id = 'sc-33333333-3333-4333-8333-333333333333';
-  const descritor = {...descritorLateral(id), engine: 'pi'};
+  const descritor = {...descritorLateral(id), engine: 'claude'};
   const ambiente = montarLateral({
     estadoInicial: {'sidechats.json': {mapping: {}, descriptors: {[id]: descritor}, counter: 0}},
   });

@@ -10,7 +10,12 @@ import leitores from './leitores.mjs';
 import marcas from './marcas.mjs';
 import marcasForm from './marcas-form.mjs';
 import materiasCofre from './materias-cofre.mjs';
+import menuEn from './menu-en.mjs';
+import menuPt from './menu-pt.mjs';
 import notas from './notas.mjs';
+import rodadaTravada from './rodada-travada.mjs';
+import sidechatChip from './sidechat-chip.mjs';
+import sidechatLateral from './sidechat-lateral.mjs';
 import tutorState from './tutor-state.mjs';
 
 export const TELAS = Object.freeze({
@@ -22,7 +27,12 @@ export const TELAS = Object.freeze({
   marcas,
   'marcas-form': marcasForm,
   'materias-cofre': materiasCofre,
+  'menu-en': menuEn,
+  'menu-pt': menuPt,
   notas,
+  'rodada-travada': rodadaTravada,
+  'sidechat-chip': sidechatChip,
+  'sidechat-lateral': sidechatLateral,
   'tutor-state': tutorState,
 });
 

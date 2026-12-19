@@ -68,7 +68,7 @@ export function normalizarPoliticaBinarios(valor) {
  * env; números com default; binários include/exclude.
  * @param {unknown} bruto
  * @param {{destinoForcado?: string, env?: Record<string, string | undefined>}} opcoes
- * @returns {{destination: string, auto: boolean, idleMinutes: number, intervalHours: number, keep: number, binaries: string, git: boolean, gitRoot: string, gitRemote: string, external: unknown[]}}
+ * @returns {{destination: string, auto: boolean, idleMinutes: number, intervalHours: number, keep: number, binaries: string, external: unknown[]}}
  */
 export function resolverConfigBackup(bruto, opcoes = {}) {
   const env = opcoes.env || {};
@@ -77,7 +77,6 @@ export function resolverConfigBackup(bruto, opcoes = {}) {
   const minutos = Number(env.MESA_BACKUP_IDLE_MINUTES ?? arquivo.idleMinutes);
   const horas = Number(env.MESA_BACKUP_INTERVAL_HOURS ?? arquivo.intervalHours);
   const manter = Number(env.MESA_BACKUP_KEEP ?? arquivo.keep);
-  const remoto = arquivo.gitRemote ?? env.MESA_BACKUP_GIT_REMOTE ?? '';
   return {
     destination: typeof dest === 'string' ? dest : '',
     auto: arquivo.auto === true,
@@ -85,9 +84,6 @@ export function resolverConfigBackup(bruto, opcoes = {}) {
     intervalHours: Number.isFinite(horas) && horas > 0 ? horas : DEFAULT_INTERVAL_HOURS,
     keep: Number.isFinite(manter) && manter > 0 ? Math.trunc(manter) : DEFAULT_KEEP,
     binaries: normalizarPoliticaBinarios(arquivo.binaries),
-    git: arquivo.git === true,
-    gitRoot: typeof arquivo.gitRoot === 'string' ? arquivo.gitRoot : '',
-    gitRemote: typeof remoto === 'string' ? remoto : '',
     external: Array.isArray(arquivo.external) ? arquivo.external : [],
   };
 }
@@ -272,32 +268,6 @@ export const MAX_IMPORTED_TRANSCRIPT = 50000;
 export const TRANSCRIPT_PREVIEW_CHARS = 280;
 const PAPEIS_CONVERSA = {user: 'user', assistant: 'assistant'};
 
-/** @param {unknown} content @returns {string} */
-export function textoMensagemPi(content) {
-  if (typeof content === 'string') return content.trim();
-  if (!Array.isArray(content)) return '';
-  return content
-    .filter((part) => ehObjetoSimples(part) && part.type === 'text' && typeof part.text === 'string')
-    .map((part) => /** @type {any} */ (part).text)
-    .join('\n')
-    .trim();
-}
-
-/** @param {string} text @returns {Array<{role: string, content: string}>} */
-export function mensagensPiSessao(text) {
-  const messages = [];
-  for (const line of String(text).split('\n')) {
-    if (!line.trim()) continue;
-    let entry;
-    try { entry = JSON.parse(line); } catch { continue; }
-    const message = ehObjetoSimples(entry && entry.message) ? entry.message : entry;
-    if (!message || (message.role !== 'user' && message.role !== 'assistant')) continue;
-    const content = textoMensagemPi(message.content);
-    if (content) messages.push({role: message.role, content});
-  }
-  return messages;
-}
-
 /** @param {unknown} raw @returns {unknown[]} */
 export function entradasConversa(raw) {
   if (typeof raw === 'string') {
@@ -352,9 +322,6 @@ export function resumoTranscricao(falas) {
 /** @param {{engine?: string, texto?: string}} entrada @returns {{messages: number, characters: number, preview: string, text: string, truncated: boolean}} */
 export function transcricaoDeConversaPacote({engine, texto}) {
   const text = String(texto ?? '');
-  if (engine === 'pi') {
-    return resumoTranscricao(mensagensPiSessao(text).map((m) => ({role: m.role, text: m.content})));
-  }
   let record;
   try { record = JSON.parse(text); } catch { return resumoTranscricao([]); }
   if (!ehObjetoSimples(record)) return resumoTranscricao([]);

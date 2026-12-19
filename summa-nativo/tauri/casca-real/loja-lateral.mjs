@@ -133,7 +133,7 @@ export async function lerDescritoresLateraisBusca(invoke) {
     let record;
     try { record = JSON.parse(texto); } catch { continue; }
     if (!record || typeof record !== 'object' || Array.isArray(record)) continue;
-    if (record.schemaVersion !== 1 || !['pi', 'claude', 'opencode'].includes(record.engine)) continue;
+    if (record.schemaVersion !== 1 || !['claude', 'opencode'].includes(record.engine)) continue;
     const id = typeof record.id === 'string' && record.id ? record.id : nome.slice(0, -'.json'.length);
     out.push({...record, id, fileName: nome});
   }

@@ -147,7 +147,7 @@ function fileiraBiblioteca(entrada, identidade, meta, textos) {
     preview: String(entrada.preview || '').slice(0, 600),
     topic: meta.topic,
     favorite: meta.favorite,
-    engine: ['claude', 'opencode'].includes(entrada.engine) ? entrada.engine : 'pi',
+    engine: ['claude', 'opencode'].includes(entrada.engine) ? entrada.engine : 'opencode',
     at: Number(entrada.at || entrada.started) || 0,
     current: entrada.current === true,
   };

@@ -353,16 +353,17 @@ test('lateral opencode não estabelecido adota e aquece com ses cunhado', async 
   assert.deepEqual(hashLegado(), hashesAntes, 'arquivos legados byte a byte intactos');
 });
 
-test('laterais pi e claude legados seguem somente leitura e nada criam', async () => {
+test('lateral pi antigo não abre (cortado 18/12); claude legado segue somente leitura e nada criam', async () => {
   const sessoesAntes = servidorSessoes.size;
-  const recusado3 = await desk.sidechatPrompt({id: SC3, text: 'continua?'});
-  assert.equal(recusado3.sent, false, 'lateral pi legado segue somente leitura');
-  assert.match(String(recusado3.error || ''), /somente leitura/i);
-  assert.deepEqual(await desk.sidechatWarm({id: SC3}), {warmed: false}, 'aquecer pi não sobe canal');
-  await assert.rejects(desk.sidechatSave({id: SC3, draft: 'x'}), /somente leitura/i);
+  await assert.rejects(() => desk.sidechatRead({id: SC3}), /err\.sidechat\.notFound/,
+    'lateral pi legado não é reconhecido');
+  await assert.rejects(() => desk.sidechatPrompt({id: SC3, text: 'continua?'}), /err\.sidechat\.notFound/,
+    'prompt no lateral pi legado recusa');
   const recusado4 = await desk.sidechatPrompt({id: SC4, text: 'continua?'});
   assert.equal(recusado4.sent, false, 'lateral claude legado segue somente leitura');
   assert.match(String(recusado4.error || ''), /somente leitura/i);
+  assert.deepEqual(await desk.sidechatWarm({id: SC4}), {warmed: false}, 'aquecer claude não sobe canal');
+  await assert.rejects(desk.sidechatSave({id: SC4, draft: 'x'}), /somente leitura/i);
   assert.equal(servidorSessoes.size, sessoesAntes, 'nenhuma sessão criada para os somente leitura');
   for (const id of [SC3, SC4]) {
     assert.equal(lerLateralDoMapa(estudoVirtual, id), null, `${id} não foi adotado nem copiado`);

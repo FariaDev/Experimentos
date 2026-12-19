@@ -1,9 +1,11 @@
 //! Leitor somente-leitura dos dados legados da 1.5.3 copiados para a raiz
 //! de `Summa Nativo/` pela migração (`conversations/`, `sidechats/`,
-//! `activities/` e o `estado.json` migrado, que associam sessões Pi à
-//! matéria). É o I/O do leitor JS (`leitor-host.mjs`): aqui mora só a
-//! contenção e os tetos — nada escreve arquivo, nada segue link para fora
-//! da pasta própria (espelho do `realInside` de `conversations.cjs`).
+//! `activities/` e o `estado.json` migrado). É o I/O do leitor JS
+//! (`leitor-host.mjs`): aqui mora só a contenção e os tetos — nada escreve
+//! arquivo, nada segue link para fora da pasta própria (espelho do
+//! `realInside` de `conversations.cjs`). Pi antigo (sessões `.jsonl`)
+//! cortado pelo Lucas 18/12: não é listado nem lido; o arquivo fica
+//! preservado no disco.
 //!
 //! Formato recusado devolve o valor recebido e o esperado; arquivo
 //! ausente (formato válido) é `None`, que o shim trata como "não tem".
@@ -27,6 +29,17 @@ fn raiz_casca() -> PathBuf {
     PathBuf::from(crate::dir_casca_sem_criar())
 }
 
+/// Nome de JSONL do Pi antigo (`conversations/pi-<dígitos>.jsonl`), cortado.
+fn eh_pi_legado(relativo: &str) -> bool {
+    if !relativo.starts_with("conversations/") {
+        return false;
+    }
+    let Some(base) = relativo.rsplit('/').next() else { return false };
+    base.strip_prefix("pi-")
+        .and_then(|resto| resto.strip_suffix(".jsonl"))
+        .is_some_and(|digitos| !digitos.is_empty() && digitos.bytes().all(|b| b.is_ascii_digit()))
+}
+
 /// Valida o formato do relativo e resolve dentro da raiz: `None` é
 /// ausente com formato válido; `Err` nomeia recebido/esperado.
 fn caminho_legado_em(raiz: &Path, relativo: &str) -> Result<Option<PathBuf>, String> {
@@ -44,6 +57,11 @@ fn caminho_legado_em(raiz: &Path, relativo: &str) -> Result<Option<PathBuf>, Str
         return Err(format!(
             "casca_legado: recebido relativo {relativo:?}; esperado caminho relativo começando por {:?} ou \"estado.json\", sem \".\"/\"..\"/\":\" e sem caminho absoluto.",
             PASTAS_LEGADAS
+        ));
+    }
+    if eh_pi_legado(relativo) {
+        return Err(format!(
+            "casca_legado: recebido relativo {relativo:?}; esperado arquivo legado de conversa nativa (claude/opencode) — Pi antigo (.jsonl) cortado em 18/12 e preservado no disco."
         ));
     }
     let mut alvo = raiz.to_path_buf();
@@ -118,7 +136,7 @@ fn listar_em(raiz: &Path, pasta: &str) -> Result<Vec<String>, String> {
                         })
                         .collect::<Vec<_>>()
                         .join("/");
-                    if !texto.is_empty() {
+                    if !texto.is_empty() && !eh_pi_legado(&texto) {
                         achados.push(texto);
                     }
                 }
@@ -222,13 +240,27 @@ mod testes {
             vec![
                 "conversations/attachments/claude-x/anexo.png",
                 "conversations/claude-um.json",
-                "conversations/pi-1.jsonl",
             ]
         );
         assert_eq!(ler_texto_em(&raiz, "conversations/claude-um.json").unwrap().as_deref(), Some("{\"ok\":1}"));
         assert_eq!(ler_texto_em(&raiz, "estado.json").unwrap().as_deref(), Some("{\"courseStates\":{}}"));
         assert_eq!(ler_base64_em(&raiz, "conversations/attachments/claude-x/anexo.png").unwrap().as_deref(), Some("UE5HREFUQQ=="));
         assert_eq!(ler_texto_em(&raiz, "conversations/ausente.json").unwrap(), None);
+        let _ = fs::remove_dir_all(&raiz);
+    }
+
+    #[test]
+    fn pi_antigo_nao_lista_nem_le_e_preserva_bytes() {
+        let raiz = raiz_temporaria("pi-antigo");
+        let caminho_pi = raiz.join("conversations/pi-1.jsonl");
+        let antes = fs::read(&caminho_pi).unwrap();
+        let lista = listar_em(&raiz, "conversations").unwrap();
+        assert!(!lista.iter().any(|r| r.ends_with(".jsonl")), "Pi antigo fora da listagem: {lista:?}");
+        let erro_texto = ler_texto_em(&raiz, "conversations/pi-1.jsonl").unwrap_err();
+        assert!(erro_texto.contains("Pi antigo") && erro_texto.contains("esperado"), "{erro_texto}");
+        let erro_b64 = ler_base64_em(&raiz, "conversations/pi-1.jsonl").unwrap_err();
+        assert!(erro_b64.contains("Pi antigo") && erro_b64.contains("esperado"), "{erro_b64}");
+        assert_eq!(fs::read(&caminho_pi).unwrap(), antes, "arquivo .jsonl preservado byte a byte");
         let _ = fs::remove_dir_all(&raiz);
     }
 
