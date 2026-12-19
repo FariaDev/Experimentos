@@ -823,6 +823,14 @@ resto 58).
   tooltip nativo desenhado pelo motor ao passar o ponteiro (mesmo texto,
   posição do próprio motor) fica na lista de **cromo nativo** separada,
   não é diferença de paridade da página. Item marcado `[x]`.
+  **Nota `estudo-sono-ocioso` (18/12, branch `t3/estudo-sono-ocioso`):** o
+  batimento de 15 s ganha os eventos reais de suspensão/retomada e o teto de
+  120 s parado que faltavam no Windows/Linux (leitura ausente = `Infinity`,
+  ociosa), com `TEST_MODE` e guarda Livre/quitting fiéis a
+  `desk/main.cjs:290-301`; a caixa **não muda** (`[x]` de 15/12, sem
+  recaptura). Falta só a prova real de dormir/acordar/ociosidade nos 3 SOs,
+  registrada no Roteiro do Lucas (`DEVIN.md §8`, passo 22) como teste manual
+  nos 3 SOs — sem `[x]` novo (Duet 19/12).
 - **Nota editor P0 (revisão da área do editor/tinta, sem caixa
   própria):** PDF aberto por diálogo/drop no porte só era
   autorizável depois do save do painel entrar em `state.pdfs`

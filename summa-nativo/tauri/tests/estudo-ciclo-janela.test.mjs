@@ -48,15 +48,15 @@ function criarEmissorFalso() {
   };
 }
 
-function criarCicloDeTeste() {
+function criarCicloDeTeste(opcoes = {}) {
   const relogio = criarRelogioFalso();
   const emissor = criarEmissorFalso();
-  const ciclo = criarCicloEstudo({emitir: emissor.emitir, agora: relogio.agora});
+  const ciclo = criarCicloEstudo({emitir: emissor.emitir, agora: relogio.agora, ...opcoes});
   return {ciclo, relogio, emissor};
 }
 
 /** Porta real das estatísticas com relógio falso e loja em memória. */
-function criarCasoEstudo() {
+function criarCasoEstudo(opcoes = {}) {
   const relogio = criarRelogioFalso();
   const loja = new Map();
   const invoke = async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
@@ -87,7 +87,7 @@ function criarCasoEstudo() {
     if (acao.tipo === 'ciclo') return estudo.metodos.studyStatsEvent({kind: acao.kind});
     return estudo.metodos.studyStatsEvent({kind: 'activity', visible: acao.visible});
   };
-  const ciclo = criarCicloEstudo({emitir, agora: relogio.agora});
+  const ciclo = criarCicloEstudo({emitir, agora: relogio.agora, ...opcoes});
   const estado = () => JSON.parse(String(loja.get('study-stats.json')));
   const esperarFila = async () => { await estudo.metodos.studyStatsSummary({period: '7'}); };
   const passo = async (/** @type {() => any} */ fn) => { fn(); await esperarFila(); };
@@ -180,14 +180,63 @@ test('evento encerrar (freeze): grava uma vez e ignora eventos e batimentos segu
   assert.equal(ciclo.estado().encerrando, true);
 });
 
-test('ociosidade: teto de 120 s decide o visible do batimento (main.cjs:301)', () => {
+test('ociosidade: teto de 120 s decide o visible do batimento e ausente é Infinity (main.cjs:301)', () => {
   assert.equal(TETO_OCIOSIDADE_MS, 120000);
   const {ciclo, emissor} = criarCicloDeTeste();
   ciclo.evento('show');
   ciclo.tique(119999);
   ciclo.tique(120000);
   ciclo.tique(undefined);
-  assert.deepEqual(emissor.atividades().map((acao) => acao.visible), [true, false, true]);
+  ciclo.tique(null);
+  ciclo.tique(Number.POSITIVE_INFINITY);
+  assert.deepEqual(emissor.atividades().map((acao) => acao.visible), [true, false, false, false, false]);
+});
+
+test('fora do TEST_MODE o tique não roda com a janela escondida, minimizada ou dormindo (main.cjs:301)', () => {
+  const {ciclo, emissor} = criarCicloDeTeste();
+  ciclo.evento('show');
+  ciclo.evento('hide');
+  ciclo.tique(0);
+  ciclo.evento('show');
+  ciclo.evento('minimize');
+  ciclo.tique(0);
+  ciclo.evento('restore');
+  ciclo.evento('suspend');
+  ciclo.tique(0);
+  assert.deepEqual(emissor.atividades(), []);
+});
+
+test('TEST_MODE: o tique roda com a janela escondida e beat recebe visible=false (main.cjs:298-301)', () => {
+  const {ciclo, emissor} = criarCicloDeTeste({modoProva: () => true});
+  ciclo.evento('show');
+  ciclo.evento('hide');
+  ciclo.tique(0);
+  ciclo.evento('suspend');
+  ciclo.tique(0);
+  ciclo.evento('resume');
+  ciclo.tique(0);
+  ciclo.evento('restore');
+  ciclo.tique(119999);
+  ciclo.tique(120000);
+  assert.deepEqual(emissor.atividades().map((acao) => acao.visible), [false, false, false, true, false]);
+});
+
+test('guarda (Livre/encerramento) segura o tique do batimento (main.cjs:287,301)', () => {
+  let guardado = true;
+  const {ciclo, emissor} = criarCicloDeTeste({guard: () => guardado});
+  ciclo.evento('show');
+  ciclo.tique(0);
+  assert.deepEqual(emissor.atividades(), [], 'guarda segura o tique');
+  guardado = false;
+  ciclo.tique(0);
+  assert.deepEqual(emissor.atividades().map((acao) => acao.visible), [true]);
+});
+
+test('TEST_MODE não fura a guarda do batimento (main.cjs:301)', () => {
+  const {ciclo, emissor} = criarCicloDeTeste({modoProva: () => true, guard: () => true});
+  ciclo.evento('show');
+  ciclo.tique(0);
+  assert.deepEqual(emissor.atividades(), []);
 });
 
 test('evento repetido é idempotente na sequência inteira', () => {
@@ -281,6 +330,56 @@ test('batimento com ociosidade >= 120 s não soma tempo e move a régua', async 
   assert.equal(caso.acoes.filter((acao) => acao.tipo === 'atividade').at(-1)?.visible, true);
   const resumo = await caso.resumo();
   assert.equal(resumo.totals.seconds, 45);
+});
+
+test('modo de prova com relógio injetado: escondida ainda bate e não conta (main.cjs:298-301)', async () => {
+  const caso = criarCasoEstudo({modoProva: () => true});
+  caso.relogio.definir(INSTANTE);
+  await caso.passo(() => caso.ciclo.evento('show'));
+  await caso.passo(() => caso.ciclo.tique(0));
+  assert.equal(caso.estado().meta.timer.running, true);
+  caso.relogio.avancar(15_000);
+  await caso.passo(() => caso.ciclo.evento('minimize'));
+  caso.relogio.avancar(15_000);
+  await caso.passo(() => caso.ciclo.tique(0));
+  assert.equal(caso.acoes.filter((acao) => acao.tipo === 'atividade').at(-1)?.visible, false);
+  assert.equal(caso.estado().meta.timer.seconds, 0, 'oculta não conta');
+  await caso.passo(() => caso.ciclo.evento('restore'));
+  caso.relogio.avancar(15_000);
+  await caso.passo(() => caso.ciclo.tique(0));
+  assert.equal(caso.acoes.filter((acao) => acao.tipo === 'atividade').at(-1)?.visible, true);
+  const resumo = await caso.resumo();
+  assert.equal(resumo.totals.seconds, 15, 'só o intervalo visível depois de restaurar');
+});
+
+test('guarda Livre segura o tique sem emitir; a régua só anda no tique emitido (main.cjs:287,301)', async () => {
+  let guardado = false;
+  const caso = criarCasoEstudo({guard: () => guardado});
+  await ligarSessao(caso);
+  const atividadesAntes = caso.acoes.filter((acao) => acao.tipo === 'atividade').length;
+  guardado = true;
+  caso.relogio.avancar(30_000);
+  await caso.passo(() => caso.ciclo.tique(0));
+  assert.equal(caso.acoes.filter((acao) => acao.tipo === 'atividade').length, atividadesAntes, 'guarda segura o tique');
+  assert.equal(caso.estado().meta.timer.seconds, 0);
+  guardado = false;
+  await caso.passo(() => caso.ciclo.tique(0));
+  const resumo = await caso.resumo();
+  assert.equal(resumo.totals.seconds, 30, 'a régua só anda no tique emitido');
+});
+
+test('ociosidade ausente no batimento não conta e move a régua (main.cjs:301 ?? Infinity)', async () => {
+  const caso = criarCasoEstudo();
+  await ligarSessao(caso);
+  caso.relogio.avancar(10_000);
+  await caso.passo(() => caso.ciclo.tique(undefined));
+  assert.equal(caso.acoes.filter((acao) => acao.tipo === 'atividade').at(-1)?.visible, false);
+  assert.equal(caso.estado().meta.timer.seconds, 0);
+  caso.relogio.avancar(15_000);
+  await caso.passo(() => caso.ciclo.tique(0));
+  assert.equal(caso.acoes.filter((acao) => acao.tipo === 'atividade').at(-1)?.visible, true);
+  const resumo = await caso.resumo();
+  assert.equal(resumo.totals.seconds, 15, 'só conta a partir da régua movida pelo batimento ocioso');
 });
 
 test('encerrar grava freeze uma vez e preserva o tempo contado', async () => {
