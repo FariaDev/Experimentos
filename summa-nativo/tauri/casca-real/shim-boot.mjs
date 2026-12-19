@@ -2479,6 +2479,71 @@ function aplicarAjusteLarguraCorpoConfig() {
   registrarReal('configLargura', 'ajuste de largura do corpo de Configurações ligado (respiro clássico 11px da fiel)');
 }
 
+/** Largura do corpo rolável do painel de Backup (micro-fatia Lote 1 /
+ *  item 2, achado de `investiga-titlebar-e-backup`): em `backup-previa`,
+ *  `.mesa-bkp-body` (`overflow:auto; padding:16px 20px`) transborda sob
+ *  `:where(*){scrollbar-width:thin}`, reservando 11px de barra clássica
+ *  no Chromium da fiel (503px) × 13px na WKWebView (501px, propagando
+ *  −2px em 31 CAIXA). Mesmo padrão de `ajustarLarguraCorpoConfig`, com
+ *  gate `plataformaUsaCorrecoesWebKit` para deixar `win32` intacto:
+ *  enquanto `scrollHeight > clientHeight` e `respiro = offsetWidth -
+ *  clientWidth > 11`, ajusta `paddingRight` para `20 - (respiro - 11)` px
+ *  (calha 13px → `18px`); sem barra ou com `respiro <= 11`, limpa o
+ *  inline para manter os `20px` do CSS. */
+function ajustarLarguraCorpoBackup(corpo, plataforma) {
+  if (!corpo || !plataformaUsaCorrecoesWebKit(plataforma)) return;
+  const transborda = corpo.scrollHeight > corpo.clientHeight;
+  const respiro = corpo.offsetWidth - corpo.clientWidth;
+  const desejado = transborda && respiro > 11 ? `${Math.max(0, 20 - (respiro - 11))}px` : '';
+  if (corpo.style.paddingRight !== desejado) corpo.style.paddingRight = desejado;
+}
+
+/** Liga o ajuste de largura quando `#mesa-backup-panel .mesa-bkp-body`
+ *  surge no DOM e o mantém em abertura/fechamento do painel, mutações
+ *  de conteúdo e redimensionamento (sem `style` em `attributeFilter` e
+ *  com guarda de valor igual em `ajustarLarguraCorpoBackup` para impedir
+ *  laço com os próprios observadores). No `win32` (WebView2/Chromium)
+ *  nada é ligado. */
+function aplicarAjusteLarguraCorpoBackup(plataforma) {
+  if (!plataformaUsaCorrecoesWebKit(plataforma)) return false;
+  if (typeof document === 'undefined' || !document.body) return false;
+  if (document.body.dataset.shimBackupLargura) return true;
+  document.body.dataset.shimBackupLargura = '1';
+  const reajustarAtual = () => {
+    const corpo = document.querySelector('#mesa-backup-panel .mesa-bkp-body');
+    if (corpo) ajustarLarguraCorpoBackup(corpo, plataforma);
+  };
+  const ligarCorpoBackup = (/** @type {HTMLElement} */ corpo) => {
+    if (!corpo || corpo.dataset.shimBackupCorpo) return;
+    corpo.dataset.shimBackupCorpo = '1';
+    ajustarLarguraCorpoBackup(corpo, plataforma);
+    new MutationObserver(() => ajustarLarguraCorpoBackup(corpo, plataforma)).observe(corpo, {
+      childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'open'],
+    });
+    const painel = /** @type {HTMLElement | null} */ (typeof corpo.closest === 'function' ? corpo.closest('#mesa-backup-panel') : null);
+    if (painel && !painel.dataset.shimBackupPainel) {
+      painel.dataset.shimBackupPainel = '1';
+      new MutationObserver(reajustarAtual).observe(painel, {
+        attributes: true, attributeFilter: ['open'],
+      });
+    }
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => ajustarLarguraCorpoBackup(corpo, plataforma)).observe(corpo);
+    }
+  };
+  const procurarCorpoBackup = () => {
+    const corpo = document.querySelector('#mesa-backup-panel .mesa-bkp-body');
+    if (corpo) ligarCorpoBackup(corpo);
+  };
+  procurarCorpoBackup();
+  new MutationObserver(procurarCorpoBackup).observe(document.body, {childList: true, subtree: true});
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('resize', reajustarAtual);
+  }
+  registrarReal('backupLargura', 'ajuste de largura do corpo do Backup ligado (respiro clássico 11px da fiel)');
+  return true;
+}
+
 /* ---- Config/i18n, atalhos e provedores (B.6): fábricas em
    config-metodos.mjs, atalhos-shim.mjs e provedores-shim.mjs. O estado e o
    idioma moram aqui; `dadosIniciais` segue como o caminho legado B.1–B.5
@@ -5388,6 +5453,7 @@ const deskReal = {
       aplicarEstiloConfigLineHeight();
       aplicarEstiloLineHeightNormal();
       aplicarAjusteLarguraCorpoConfig();
+      aplicarAjusteLarguraCorpoBackup(plataformaAtual());
       aplicarCorrecoesModelosRolagem(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       aplicarCorrecoesMensagensRolagem(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       await aplicarCorrecoesPreMonoWebKit(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
