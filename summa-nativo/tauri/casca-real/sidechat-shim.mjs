@@ -416,15 +416,17 @@ export function criarLateral(deps) {
         /** @type {Record<string, any>} */
         const normalizados = {};
         let todosOk = true;
+        let temPiAntigo = false;
         for (const [id, descritor] of Object.entries(antigos)) {
           if (!ehObjetoLateral(descritor)) continue;
+          if (descritor.engine === 'pi') { temPiAntigo = true; continue; }
           const resultado = await normalizarDescritorLateralLegado(descritor);
           normalizados[id] = resultado.descritor;
           if (resultado.falhou) todosOk = false;
         }
         const mesclados = {...descriptors, ...normalizados};
         const mappingMesclado = {...mapping, ...mappingAntigo};
-        if (todosOk) {
+        if (todosOk && !temPiAntigo) {
           let gravouDescritores = true;
           for (const descritor of Object.values(normalizados)) {
             try { await gravarDescritorLateral(deps.invoke, descritor); }
@@ -440,7 +442,7 @@ export function criarLateral(deps) {
             catch (erro) { deps.registrarChamada('sidechatMigrar', `índice lateral: ${erro}`); }
           }
           if (gravouIndice) await removerLojaAntiga(deps.invoke);
-        } else {
+        } else if (!temPiAntigo) {
           deps.registrarChamada('sidechatMigrar', 'loja antiga mantida: descritor nativo não migrou');
         }
         descriptors = mesclados;
@@ -468,7 +470,7 @@ export function criarLateral(deps) {
     const embutido = ['nativeId', 'nativeSessionId', 'serverId', 'registroId', 'model']
       .some((campo) => Object.hasOwn(descritor, campo));
     const jaFiel = typeof descritor.claude === 'string' && descritor.claude && !embutido;
-    if (jaFiel || (descritor.engine === 'pi' && typeof descritor.session === 'string' && descritor.session && !embutido)) {
+    if (jaFiel) {
       return {descritor: lateralDoDisco(descritor), falhou: false};
     }
     const nativeId = ehUuidConversa(descritor.nativeId)
@@ -1106,9 +1108,7 @@ export function criarLateral(deps) {
         ? descritor.model
         : (typeof descritor.retomadaLegada?.model === 'string' ? descritor.retomadaLegada.model : null));
     const mensagensLateral = Array.isArray(descritor.messages) ? descritor.messages : [];
-    const mensagensResolvidas = descritor.engine === 'pi'
-      ? mensagensLateral
-      : await resolverMensagensDaConversa(deps.invoke, nomeDeCaminhoNativo(descritor.nativePath), mensagensLateral);
+    const mensagensResolvidas = await resolverMensagensDaConversa(deps.invoke, nomeDeCaminhoNativo(descritor.nativePath), mensagensLateral);
     return {
       id: descritor.id,
       engine: typeof descritor.engine === 'string' && descritor.engine ? descritor.engine : 'opencode',

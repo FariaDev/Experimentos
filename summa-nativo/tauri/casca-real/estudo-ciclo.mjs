@@ -6,14 +6,17 @@
    `lifecycle('suspend'|'resume')` e `systemAwake` (`desk/main.cjs:290-294`);
    `before-quit` -> `lifecycle('freeze')` (`desk/main.cjs:445-451`); batimento
    de 15 s só com a janela à vista/descansada e `visible` falso com ociosidade
-   >= 120 s (`desk/main.cjs:301`; `desk/src/study-heartbeat.mts:32-46`;
-   `desk/src/study-data/services.cjs:157-158`).
+   >= 120 s ou leitura ausente (`desk/main.cjs:301`; `desk/src/study-heartbeat.mts:32-46`;
+   `desk/src/study-data/services.cjs:157-158`). No `TEST_MODE` o tique roda com
+   a janela existente mesmo escondida/minimizada/dormindo, mas `beat` recebe a
+   visibilidade real (`desk/main.cjs:298-301`); a guarda
+   (`freeMutation||quitting`, `main.cjs:287,301`) segura o tique antes de tudo.
 
    A decisão é pura (`decidirCicloEstudo`): recebe o estado e um evento e
    devolve o estado novo e as ações (`{tipo:'ciclo', kind}` ou
-   `{tipo:'atividade', visible}`). `criarCicloEstudo` só liga o emissor e o
-   relógio injetados; evento repetido (ou o mesmo gesto chegando pelo Rust e
-   pelo `visibilitychange`) não gera uma segunda ação. */
+   `{tipo:'atividade', visible}`). `criarCicloEstudo` só liga o emissor, o
+   relógio, a guarda e o modo de prova injetados; evento repetido (ou o mesmo
+   gesto chegando pelo Rust e pelo `visibilitychange`) não gera uma segunda ação. */
 
 /** Teto de ociosidade do batimento: `getSystemIdleTime() < 120` (`main.cjs:301`). */
 export const TETO_OCIOSIDADE_MS = 120000;
@@ -34,9 +37,10 @@ export function estadoInicialCicloEstudo() {
  * `freeze` e `tique` (`ociosidadeMs`).
  * @param {ReturnType<typeof estadoInicialCicloEstudo>} estado
  * @param {{tipo?: string, ociosidadeMs?: number}} evento
+ * @param {{modoProva?: boolean, guarda?: boolean}} [opcoes]
  * @returns {{estado: ReturnType<typeof estadoInicialCicloEstudo>, acoes: Array<{tipo: string, kind?: string, visible?: boolean}>}}
  */
-export function decidirCicloEstudo(estado, evento = {}) {
+export function decidirCicloEstudo(estado, evento = {}, {modoProva = false, guarda = false} = {}) {
   const atual = {...estadoInicialCicloEstudo(), ...estado};
   /** @type {Array<{tipo: string, kind?: string, visible?: boolean}>} */
   const acoes = [];
@@ -95,15 +99,19 @@ export function decidirCicloEstudo(estado, evento = {}) {
       acoes.push({tipo: 'ciclo', kind: 'freeze'});
       break;
     case 'tique': {
-      /* `createStudyHeartbeat.active` (`main.cjs:301`): escondida/minimizada
-         ou dormindo, `beat` nem é chamado. Com a janela à vista e acordada,
-         `beat` recebe `visible = ociosidade < 120 s` (`main.cjs:301`). */
+      /* `createStudyHeartbeat.tick` (`study-heartbeat.mts:40-43`,
+         `main.cjs:301`): a guarda (`freeMutation||quitting`) segura o tique
+         antes de tudo. `active`: fora do TEST_MODE só com sistema acordado,
+         janela visível e não minimizada; no TEST_MODE o timer roda com a
+         janela existente mesmo escondida/minimizada/dormindo, mas `beat` recebe
+         `systemAwake&&isVisible&&!minimized&&(getSystemIdleTime?.()??Infinity)<120`.
+         Leitura ausente/NaN é `Infinity`: não conta. */
+      if (guarda) break;
       const ativa = atual.sistemaAcordado && atual.janelaVisivel && !atual.minimizada;
-      if (!ativa) break;
+      if (!modoProva && !ativa) break;
       const ociosidade = evento.ociosidadeMs;
-      const visivel = typeof ociosidade === 'number' && Number.isFinite(ociosidade)
-        ? ociosidade < TETO_OCIOSIDADE_MS
-        : true;
+      const visivel = ativa && typeof ociosidade === 'number' && Number.isFinite(ociosidade)
+        && ociosidade < TETO_OCIOSIDADE_MS;
       acoes.push({tipo: 'atividade', visible: visivel});
       break;
     }
@@ -114,16 +122,26 @@ export function decidirCicloEstudo(estado, evento = {}) {
 }
 
 /**
- * Controlador com emissor e relógio injetados.
- * @param {{emitir?: (acao: any, contexto: {agora: number, evento: any}) => any, agora?: () => number}} opcoes
+ * Controlador com emissor, relógio, guarda e modo de prova injetados.
+ * @param {{
+ *   emitir?: (acao: any, contexto: {agora: number, evento: any}) => any,
+ *   agora?: () => number,
+ *   guard?: () => boolean,
+ *   modoProva?: () => boolean,
+ * }} opcoes
  */
-export function criarCicloEstudo({emitir = () => {}, agora = () => Date.now()} = {}) {
+export function criarCicloEstudo({
+  emitir = () => {},
+  agora = () => Date.now(),
+  guard = () => false,
+  modoProva = () => false,
+} = {}) {
   let estado = estadoInicialCicloEstudo();
   /** @type {Promise<void> | null} */
   let promessaFreeze = null;
 
-  const despachar = (evento) => {
-    const decisao = decidirCicloEstudo(estado, evento);
+  const despachar = (evento, opcoesDecisao = {}) => {
+    const decisao = decidirCicloEstudo(estado, evento, opcoesDecisao);
     estado = decisao.estado;
     const saidas = [];
     for (const acao of decisao.acoes) {
@@ -149,7 +167,10 @@ export function criarCicloEstudo({emitir = () => {}, agora = () => Date.now()} =
       return despachar(evento);
     },
     tique(ociosidadeMs) {
-      return despachar({tipo: 'tique', ociosidadeMs});
+      return despachar(
+        {tipo: 'tique', ociosidadeMs},
+        {modoProva: !!modoProva(), guarda: !!guard()},
+      );
     },
     /* Chamado também pelo `casca-save-flush` (before-quit): idempotente e
        devolve a promessa da gravação do freeze para o fechamento esperar

@@ -3983,6 +3983,7 @@ dependencies = [
  "base64 0.23.1",
  "block2",
  "cairo-rs",
+ "dbus",
  "dbus-secret-service",
  "dunce",
  "flate2",

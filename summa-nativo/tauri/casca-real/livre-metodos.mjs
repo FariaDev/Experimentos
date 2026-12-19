@@ -13,6 +13,12 @@ import {
 import {ligarConversaQuadro, sanitizarLigadasQuadro} from './quadro-abrir-shim.mjs';
 import {normalizarLayoutCarregado, sanitizarEstadoCurso} from './estado-shim.mjs';
 
+/** @param {unknown} caminho @returns {boolean} caminho nativo de JSONL do Pi antigo (cortado) */
+function caminhoPiLegado(caminho) {
+  const base = String(caminho || '').replace(/\\/g, '/').split('/').pop() || '';
+  return /^pi-\d+\.jsonl$/.test(base);
+}
+
 /**
  * Loja das sessões livres sobre o `free` do estado isolado. Deps injetados:
  * `gravarEstado(bruto)` (a escrita única do shim), `agoraIso`, `novoId`,
@@ -320,7 +326,8 @@ function criarSessoesLivres(deps) {
    * @returns {Promise<Record<string, any>>}
    */
   async function garantirAtivo() {
-    const candidatos = listar().filter((registro) => !(registro.promotion && registro.promotion.status === 'promoted'));
+    const candidatos = listar().filter((registro) => !(registro.promotion && registro.promotion.status === 'promoted')
+      && !caminhoPiLegado(registro.nativePath));
     let escolhido = candidatos.find((registro) => registro.id === ativoId) || candidatos[0] || null;
     if (escolhido && !escolhido.nativePath) escolhido = await garantirCaminho(escolhido);
     if (escolhido) {
@@ -338,9 +345,14 @@ function criarSessoesLivres(deps) {
   function registrarPorToken(arquivo) {
     if (typeof arquivo !== 'string' || !arquivo) return null;
     for (const registro of listar()) {
-      if (registro.nativePath && registro.nativePath === arquivo) return registro;
+      if (registro.nativePath && registro.nativePath === arquivo) {
+        return caminhoPiLegado(arquivo) ? null : registro;
+      }
     }
-    if (arquivo.startsWith(PREFIXO_TOKEN_LIVRE)) return buscar(arquivo.slice(PREFIXO_TOKEN_LIVRE.length));
+    if (arquivo.startsWith(PREFIXO_TOKEN_LIVRE)) {
+      const registro = buscar(arquivo.slice(PREFIXO_TOKEN_LIVRE.length));
+      return registro && !caminhoPiLegado(registro.nativePath) ? registro : null;
+    }
     return null;
   }
 
@@ -466,13 +478,14 @@ function criarSessoesLivres(deps) {
     const rotuloPadrao = typeof deps.rotuloPadrao === 'string' && deps.rotuloPadrao ? deps.rotuloPadrao : padrao;
     const linhas = [];
     for (const registro of listar()) {
-      if (!registro.nativePath) continue;
+      if (!registro.nativePath || caminhoPiLegado(registro.nativePath)) continue;
       const promovido = !!(registro.promotion && registro.promotion.status === 'promoted');
+      const motorLayout = layouts[registro.id] && typeof layouts[registro.id].engine === 'string' ? layouts[registro.id].engine : '';
       linhas.push({
         path: registro.nativePath,
         started: Date.parse(registro.createdAt) || Date.parse(registro.updatedAt) || 0,
         preview: (layouts[registro.id] && typeof layouts[registro.id].preview === 'string' ? layouts[registro.id].preview : ''),
-        engine: (layouts[registro.id] && layouts[registro.id].engine) || 'opencode',
+        engine: motorLayout === 'claude' ? 'claude' : 'opencode',
         label: (registro.title === padrao ? rotuloPadrao : registro.title) || rotuloPadrao,
         promoted: promovido,
         promotedCourseId: promovido ? registro.promotion.courseId : '',
