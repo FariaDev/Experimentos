@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wsn80xGghF0vyWGFZqCia6168/jGElaRF7Zg5oBSMQ4=' 'wasm-unsafe-eval' 'sha256-wsn80xGghF0vyWGFZqCia6168/jGElaRF7Zg5oBSMQ4=' 'sha256-wsn80xGghF0vyWGFZqCia6168/jGElaRF7Zg5oBSMQ4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-/wHh16z4HgDijbKfVyVnTBdJMPEZ+/mfIdp9wOS1JkI=' 'wasm-unsafe-eval' 'sha256-/wHh16z4HgDijbKfVyVnTBdJMPEZ+/mfIdp9wOS1JkI=' 'sha256-/wHh16z4HgDijbKfVyVnTBdJMPEZ+/mfIdp9wOS1JkI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -9900,6 +9900,17 @@ const MENSAGENS_DESFECHO = {
   cancelled: 'freeModels.cancelled',
 };
 
+/** As mensagens-cabo fiéis de `keyStore.save` (`desk/opencode-key-store.cjs:107-110`):
+ *  U+E000 + chave. Numa linha de log com prefixo o `logText` não traduz
+ *  (`desk/desk-log.cjs:29`; `desk/src/i18n.mjs:78-79,258-260`), então a chave sai
+ *  crua como na 1.5.3 (`desk/opencode-host.cjs:203`). O desfecho vem do código
+ *  estável do host (`cofre.rs`, `CofreGravacao.outcome`), nunca do texto de `Err`. */
+const MENSAGENS_ERRO_GUARDAR_CHAVE = {
+  badKey: '\uE000err.opencode.badKey',
+  vaultUnavailable: '\uE000err.opencode.vaultUnavailable',
+  notEncrypted: '\uE000err.opencode.notEncrypted',
+};
+
 /**
  * A forma que o núcleo aceita como chave digitada (`typedKey` do
  * `freemodels.core.js`): 20 a 200 caracteres de `[0-9A-Za-z_-]`.
@@ -9978,6 +9989,14 @@ function criarMetodosProvedores(deps) {
   /** Os textos de confirmação no idioma resolvido da UI (sem a
    *  dependência, o pt-BR dos fakes antigos). */
   const textosDeChave = () => TEXTOS_CONFIRMACAO_CHAVE_PROVEDORES[deps.idioma?.() === 'en' ? 'en' : 'pt-BR'];
+
+  /** A linha fiel da recusa ao guardar a chave (`desk/opencode-host.cjs:203`),
+   *  com a mensagem-cabo da causa; o texto do keyring e a chave nunca entram.
+   *  @param {string} desfecho */
+  function registrarChaveNaoGuardada(desfecho) {
+    const chave = MENSAGENS_ERRO_GUARDAR_CHAVE[desfecho] || MENSAGENS_ERRO_GUARDAR_CHAVE.vaultUnavailable;
+    registrarLogFiel('opencode', 'info', `chave não guardada: ${chave}`);
+  }
 
   /* Um diálogo de chave por vez (confirmKeyAberto fiel,
      opencode-host.cjs:86-89): a segunda pede e volta cancelada sem
@@ -10067,15 +10086,23 @@ function criarMetodosProvedores(deps) {
   async function aceitarChave(chave, origem) {
     const teste = await testarChave(chave);
     if (!teste.ok) return {...teste, relinked: false};
-    let mascaraGuardada;
+    /** @type {any} */
+    let gravacao;
     try {
-      mascaraGuardada = String((await invoke('casca_cofre_gravar', {chave})) || teste.masked);
-    } catch (erro) {
-      /* opencode-host.cjs:203: o motivo da recusa do cofre vai ao log fiel. */
-      const mensagem = erro instanceof Error ? erro.message : String(erro);
-      registrarLogFiel('opencode', 'info', `chave não guardada: ${mensagem}`);
+      gravacao = await invoke('casca_cofre_gravar', {chave});
+    } catch {
+      /* opencode-host.cjs:203: recusa do cofre (ponte fora do contrato) grava a
+         chave crua fiel, não o texto do keyring/cofre. */
+      registrarChaveNaoGuardada('vaultUnavailable');
       return {ok: false, outcome: 'vault', message: MENSAGENS_DESFECHO.vault, masked: teste.masked, relinked: false};
     }
+    const desfechoCofre = String(gravacao?.outcome || '');
+    if (desfechoCofre !== 'ok') {
+      /* opencode-host.cjs:203: a recusa do cofre grava a chave crua fiel da causa. */
+      registrarChaveNaoGuardada(desfechoCofre);
+      return {ok: false, outcome: 'vault', message: MENSAGENS_DESFECHO.vault, masked: teste.masked, relinked: false};
+    }
+    const mascaraGuardada = String(gravacao?.masked || teste.masked);
     await deps.aplicarEstado({opencodeModel: ''});
     /* opencode-host.cjs:207: a chave guardada com sucesso vai ao log fiel. */
     registrarLogFiel('opencode', 'info', `chave guardada (${origem})`);
@@ -10224,8 +10251,10 @@ function criarMetodosProvedores(deps) {
         if (outcome === 'authFile') {
           registrarLogFiel('opencode', 'info', `auth.json do OpenCode não lido: ${uso.code || 'ilegível'}`);
         } else if (outcome === 'vault') {
-          /* O teste da chave passou antes de o cofre recusar a gravação. */
+          /* O teste da chave passou antes de o cofre recusar a gravação;
+             a 1.5.3 (`opencode-host.cjs:202-204`) loga o teste e a recusa. */
           registrarLogFiel('opencode', 'info', 'teste da chave: ok');
+          registrarChaveNaoGuardada('vaultUnavailable');
         } else if (outcome !== 'noKey') {
           /* opencode-host.cjs:193: o teste da chave do auth.json vai ao log fiel. */
           registrarLogFiel('opencode', 'info', `teste da chave: ${outcome}`);
