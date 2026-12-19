@@ -7,6 +7,7 @@
 import {BACKUP_PREVIA_SNAPSHOTS, resumoSnapshotBackupPrevia} from '../estado-travado/nucleo.mjs';
 import {MARCADOR_PADRAO, clicarSeletorFiel} from '../par-estrutural.mjs';
 import {validarSemMarcadoresB7} from './sidechat-apoio.mjs';
+import {congelarDataFiel} from './tutor-apoio.mjs';
 
 export const OPCOES_BACKUP_PREVIA = Object.freeze({backupPrevia: true});
 export const PRECISA_DESTINO_BACKUP = true;
@@ -170,9 +171,13 @@ export function versoesBackupEsperadas() {
   return RESUMOS.map(metaVersaoBackup);
 }
 
-/** Abre o painel Backup pelo menu Estudar → Backup (fiel via CDP) e espera o
- *  destino carregado; reutilizado pelas abas Restaurar e Compartilhar. */
+/* Abre o painel Backup pelo menu Estudar → Backup (fiel via CDP) e espera o
+ *  destino carregado; reutilizado pelas abas Restaurar e Compartilhar.
+ *  Congela `new Date()`/`Date.now()` da fiel no instante congelado do porte
+ *  (`SUMMA_NATIVO_RELOGIO_PROVA`): `formatWhen(iso, now = new Date())`
+ *  (desk/src/backup-panel.mjs:63) usa o relógio real no sufixo relativo. */
 export async function abrirPainelBackupFiel(cdp) {
+  await congelarDataFiel(cdp);
   await clicarSeletorFiel(cdp, '#study-menu .nav-trigger');
   await cdp.esperar('menu Estudar aberto', `document.querySelector('#study-menu')?.classList.contains('open') === true`, 5000);
   const clicou = await cdp.avaliar(`(() => {

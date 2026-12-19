@@ -116,6 +116,8 @@ test('tela materias-cofre: registrada no runner com escopo #course-tabs e mesmo 
   assert.equal(typeof def.validar, 'function');
   const opcoes = def.opcoesEstado || {};
   assert.equal(opcoes.pastaCurso, 'curso-b1', 'pasta da matéria cadastrada igual nos dois lados');
+  assert.ok(opcoes.bounds && opcoes.bounds.width > 1100,
+    `opcoesEstado.bounds=${JSON.stringify(opcoes.bounds ?? null)}; esperado largura > 1100 para o cabeçalho não compactar (header-tabs.mjs:138-147 TABS_COMPACT_MAX=1100)`);
   for (const tema of ['claro', 'escuro']) {
     comBase((base) => {
       const fiel = montarEstadoTravado(def.estado, {...opcoes, lado: 'fiel', raiz: path.join(base, 'fiel'), tema, instanteMs: INSTANTE_CONGELADO_MS});
@@ -123,6 +125,8 @@ test('tela materias-cofre: registrada no runner com escopo #course-tabs e mesmo 
       assert.equal(fiel.hash, porte.hash, `${tema}: hash fiel x porte pela tela`);
       assert.equal(conferirEstadoTravado({nome: def.estado, lado: 'fiel', raiz: fiel.raiz, hashDeclarado: fiel.hash}).ok, true, `${tema}: fiel confere`);
       assert.equal(conferirEstadoTravado({nome: def.estado, lado: 'porte', raiz: porte.raiz, hashDeclarado: porte.hash}).ok, true, `${tema}: porte confere`);
+      assert.deepEqual(ler(path.join(fiel.raiz, 'desk.json')).bounds, opcoes.bounds, `${tema}: bounds gravados no desk.json do fiel`);
+      assert.deepEqual(ler(path.join(porte.raiz, 'janela-limites.json')), opcoes.bounds, `${tema}: bounds gravados em janela-limites.json do porte`);
     });
   }
 });
@@ -131,13 +135,16 @@ test('validador materias-cofre: aceita a lista com a descoberta e recusa ausênc
   const def = TELAS[ESTADO];
   assert.ok(def, 'tela materias-cofre ausente');
   const prefixo = 'body>header:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(2)';
-  const abas = ['Livre', ROTULO, CADASTRADA, 'Caderno'].map((texto, indice) => ({
-    caminho: `${prefixo}>button:nth-of-type(${indice + 1})`, tag: 'button', texto, attrs: {role: 'tab'},
-  }));
+  const SEM_ITENS = 'Abrir o Caderno de revisão';
+  const aba = (indice, texto, attrs = {role: 'tab'}) => ({
+    caminho: `${prefixo}>button:nth-of-type(${indice})`, tag: 'button', texto, attrs,
+  });
   const linhas = [
     {caminho: prefixo, tag: 'div', texto: '', attrs: {id: 'course-tabs', role: 'tablist', 'aria-label': 'Matérias'}},
-    ...abas,
-    {caminho: `${prefixo}>button:nth-of-type(4)>span:nth-of-type(1)`, tag: 'span', texto: '0', attrs: {id: 'review-count'}},
+    aba(1, 'Livre'),
+    aba(2, ROTULO),
+    aba(3, CADASTRADA),
+    aba(4, 'Caderno', {id: 'review-tab', role: 'tab', 'aria-label': SEM_ITENS, title: SEM_ITENS}),
   ];
   def.validar(linhas, {lado: 'fiel'});
   def.validar(linhas, {lado: 'porte'});
@@ -149,8 +156,22 @@ test('validador materias-cofre: aceita a lista com a descoberta e recusa ausênc
     assert.ok(erro.message.includes(ROTULO), `nomeia ${ROTULO}: ${erro.message}`);
     return true;
   });
-  const comSelo = linhas.map((linha) => (linha.attrs?.id === 'review-count' ? {...linha, texto: '1'} : linha));
+  const comSelo = [
+    ...linhas.map((linha) => (linha.attrs?.id === 'review-tab'
+      ? {...linha, attrs: {...linha.attrs, 'aria-label': 'Abrir o Caderno de revisão — 1 item', title: 'Abrir o Caderno de revisão — 1 item'}}
+      : linha)),
+    {caminho: `${prefixo}>button:nth-of-type(4)>span:nth-of-type(1)`, tag: 'span', texto: '1', attrs: {id: 'review-count'}},
+  ];
   assert.throws(() => def.validar(comSelo, {lado: 'porte'}), (erro) => {
+    assert.match(erro.message, /recebido/);
+    assert.match(erro.message, /esperado/);
+    assert.match(erro.message, /Caderno 1/);
+    return true;
+  });
+  const rotuloComItens = linhas.map((linha) => (linha.attrs?.id === 'review-tab'
+    ? {...linha, attrs: {...linha.attrs, title: 'Abrir o Caderno de revisão — 2 itens'}}
+    : linha));
+  assert.throws(() => def.validar(rotuloComItens, {lado: 'fiel'}), (erro) => {
     assert.match(erro.message, /recebido/);
     assert.match(erro.message, /esperado/);
     assert.match(erro.message, /Caderno 1/);
