@@ -7,16 +7,18 @@
    entra no par) e a própria URL do endereço, compara com tolerância de
    1 px e grava relatórios *-estrutural.txt + resumo.json (viewports,
    linhas, falhas e CAIXA por estado×tema). Sai 1 com qualquer falha —
-   residual vira DECISÃO no RESULTADO, nunca máscara aqui. */
+   residual vira DECISÃO no RESULTADO, nunca máscara aqui.
+   Uso: node scripts/comparar-phonepar.mjs [popover,pagina,seen,received,error,expired] */
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {compararEstruturas, normalizarColecao} from './estrutural.mjs';
+import {ESTADOS_PHONEPAR, resolverEstadosPhonepar} from './par-telas/phone-apoio.mjs';
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const SAIDA = path.join(RAIZ, 'capturas-phone-par-estrutural');
 export const TEMAS_PHONEPAR = Object.freeze(['claro', 'escuro']);
-export const ESTADOS_PHONEPAR = Object.freeze(['popover', 'pagina', 'seen', 'received', 'error', 'expired']);
+export {ESTADOS_PHONEPAR};
 const JANELA_CSS = {largura: 1191, altura: 763};
 
 /** @param {string} valor @returns {string} URL do QR vira <URL-QR> (porta/token efêmeros por boot). */
@@ -91,10 +93,11 @@ function dimensoesPng(caminho) {
 }
 
 async function principal() {
+  const estados = resolverEstadosPhonepar(process.argv[2]);
   const resumo = {viewportCss: JANELA_CSS, pares: []};
   let totalFalhas = 0;
   for (const tema of TEMAS_PHONEPAR) {
-    for (const estado of ESTADOS_PHONEPAR) {
+    for (const estado of estados) {
       const fiel = lerDespejo('fiel', tema, estado);
       const porte = lerDespejo('porte', tema, estado);
       const fielNorm = prepararEscopoPhonepar(fiel, estado);

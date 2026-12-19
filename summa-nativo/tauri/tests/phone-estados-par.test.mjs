@@ -13,11 +13,11 @@ import {fileURLToPath} from 'node:url';
 
 import {
   CHAVE_PEDIDO_SEGUNDO_DESPEJO, CHAVE_SEGUNDO_DESPEJO, ESTADOS_PHONE,
-  ESTADOS_SONDA_PHONE, HOST_PHONE_LOOPBACK, HOST_PHONE_TESTNET,
+  ESTADOS_PHONEPAR, ESTADOS_SONDA_PHONE, HOST_PHONE_LOOPBACK, HOST_PHONE_TESTNET,
   TEXTO_ESTADO_PHONE, TEXTO_LIGAR_DE_NOVO, TEXTO_PARAR,
   b64PedidoSegundoDespejo, estadoPhone, exigirUrlLoopback, hashEstadoPhone,
-  hostDoSondaPhone, jpegSintetico, resolverTemasPhonepar, urlDoPost,
-  validarDespejoPhone, validarPhoneEstado,
+  hostDoSondaPhone, jpegSintetico, resolverEstadosPhonepar, resolverTemasPhonepar,
+  urlDoPost, validarDespejoPhone, validarPhoneEstado,
 } from '../scripts/par-telas/phone-apoio.mjs';
 import {TELAS} from '../scripts/par-telas/index.mjs';
 
@@ -300,6 +300,31 @@ test('sonda phonepar: validador do despejo compacto aceita seen/received/error/e
   const fora = despejoCompacto(TEXTO_ESTADO_PHONE.seen, 'TOKENseen', [[0, 2, 2, 'fora', {id: 'fora-do-pop'}, [0, 0, 10, 10], 0]]);
   assert.doesNotThrow(() => validarDespejoPhone('seen', fora, {lado: 'fiel'}));
   assert.throws(() => validarDespejoPhone('seen', {locale: 'pt-BR', propriedades: [], estilos: [], tags: [], linhas: []}, {lado: 'fiel'}), /#phone-pop/);
+});
+
+test('filtro phonepar: resolverEstadosPhonepar devolve os seis por padrão, filtra CSV em ordem fixa e recusa desconhecido', () => {
+  const seis = ['popover', 'pagina', 'seen', 'received', 'error', 'expired'];
+  assert.deepEqual([...ESTADOS_PHONEPAR], seis);
+  assert.deepEqual(resolverEstadosPhonepar(), seis);
+  assert.deepEqual(resolverEstadosPhonepar(''), seis);
+  assert.deepEqual(resolverEstadosPhonepar('   '), seis);
+  assert.deepEqual(resolverEstadosPhonepar(null), seis);
+  assert.deepEqual(resolverEstadosPhonepar('popover,pagina,seen,received,error'), ['popover', 'pagina', 'seen', 'received', 'error']);
+  assert.deepEqual(resolverEstadosPhonepar('expired'), ['expired']);
+  assert.deepEqual(resolverEstadosPhonepar(' received , popover , received '), ['popover', 'received'], 'duplicatas removidas e ordem fixa mantida');
+  assert.deepEqual(resolverEstadosPhonepar('expired,popover,seen,popover'), ['popover', 'seen', 'expired']);
+  const copia = resolverEstadosPhonepar();
+  copia.push('x');
+  assert.deepEqual(resolverEstadosPhonepar(), seis, 'lista devolvida não altera o conjunto fixo');
+  for (const invalido of ['waiting', 'stopped', 'popover,waiting', 'popover,', ',seen', 'popover;pagina']) {
+    assert.throws(() => resolverEstadosPhonepar(invalido), (erro) => {
+      assert.match(erro.message, /recebido/);
+      assert.match(erro.message, /esperado/);
+      return true;
+    }, `aceitou filtro inválido: ${JSON.stringify(invalido)}`);
+  }
+  assert.throws(() => resolverEstadosPhonepar('waiting'), /waiting/);
+  assert.throws(() => resolverEstadosPhonepar('popover,off'), /off/);
 });
 
 test('comparador phonepar: seis estados×dois temas, máscara URL/QR e recorte #phone-pop', async () => {
