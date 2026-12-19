@@ -1,9 +1,10 @@
 // @ts-check
 /* B.11 N36: prova ao vivo do menu Alt no Linux/Xvfb. Aqui fixa-se a parte
-   pura (interpretação do xwininfo, geometria do conteúdo × barra visível e
-   clique no conteúdo) e confere-se que o script de CI já roda os seis passos
-   (autoHideMenuBar fiel: `desk-menu.cjs:122`, `main.cjs:181`,
-   `sidechat-window-host.cjs:121,198`) na principal e na lateral solta. */
+   pura (diferença de linhas da captura X11 para achar o deslocamento do
+   conteúdo, barra visível/oculta e clique no conteúdo) e confere-se que o
+   script de CI já roda os seis passos (autoHideMenuBar fiel:
+   `desk-menu.cjs:122`, `main.cjs:181`, `sidechat-window-host.cjs:121,198`)
+   na principal e na lateral solta, medindo pixels e não só o log. */
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
@@ -11,10 +12,10 @@ import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 
 import {
-  ALTURA_MINIMA_BARRA, PASSOS_MENU_ALT, coordenadaCliqueConteudo,
-  descreverMedida, escolherConteudo, interpretarGeometriaXwininfo,
-  interpretarIdsXwininfoTree, mesmaGeometria, normalizarIdX11,
-  validarBarraVisivel,
+  ALTURA_MAXIMA_BARRA, ALTURA_MINIMA_BARRA, FRACAO_TOPO, MINIMO_LINHAS_INFORMATIVAS,
+  PASSOS_MENU_ALT, coordenadaCliqueConteudo, contarLinhasInformativas,
+  descreverCaptura, encontrarDeslocamentoConteudo, interpretarGeometriaXwininfo,
+  normalizarIdX11, validarBarraOculta, validarBarraVisivel,
 } from '../scripts/menu-alt-prova-linux.mjs';
 
 const RAIZ_PORT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -29,31 +30,69 @@ const SAIDA_XWININFO = [
   '  Relative upper-left Y:  0',
   '  Width:  1000',
   '  Height:  700',
-  '  Depth:  24',
-  '  Visual Class: TrueColor',
   '  Map State: IsViewable',
-  '  Override Redirect State: no',
   '',
 ].join('\n');
 
-const ARVORE_XWININFO = [
-  'xwininfo: Window id: 0x3e00003 "Summa"',
-  '',
-  '  Root window id: 0x7a3 (the root window) (has no name)',
-  '  Parent window id: 0x7a3 (the root window) (has no name)',
-  '  2 children:',
-  '  0x3e00004 (has no name): ()  1000x674+0+26  +1940+46',
-  '     1 child:',
-  '     0x3e00006 (has no name): ()  4x4+0+0  +1940+46',
-  '  0x3e00005 (has no name): ()  1x1+0+0  +1940+20',
-  '',
-].join('\n');
+/**
+ * Captura sintética: linhas informativas com hashes estáveis por posição;
+ * as demais são uniformes (hash do fundo) e não participam da medida.
+ * @param {number} largura @param {number} altura
+ * @param {Record<number, string>} informativas hash por y informativo
+ * @returns {import('../scripts/menu-alt-prova-linux.mjs').CapturaJanela}
+ */
+function captura(largura, altura, informativas) {
+  return {
+    largura,
+    altura,
+    linhas: Array.from({length: altura}, (_, y) => (
+      informativas[y] !== undefined
+        ? {h: String(informativas[y]), u: false}
+        : {h: 'fundo0', u: true}
+    )),
+  };
+}
+
+/**
+ * Desloca o conteúdo para baixo por `delta` px (a barra ocupa 0..delta-1)
+ * e pode refluir/alterar o rodapé (linhas >= limiteRodape).
+ * @param {ReturnType<typeof captura>} oculta
+ * @param {number} delta
+ * @param {Record<number, string>} [rodape]
+ * @returns {ReturnType<typeof captura>}
+ */
+function comBarraVisivel(oculta, delta, rodape = {}) {
+  const {largura, altura} = oculta;
+  const linhas = [];
+  for (let y = 0; y < altura; y++) {
+    if (y < delta) {
+      const barra = y === 3 ? {h: 'barra-item3', u: false} : {h: 'barra', u: y === 0 ? false : true};
+      linhas.push(barra);
+      continue;
+    }
+    const origem = y - delta;
+    const linha = oculta.linhas[origem];
+    if (rodape[origem] !== undefined) linhas.push({h: String(rodape[origem]), u: false});
+    else if (linha) linhas.push({...linha});
+    else linhas.push({h: 'fundo0', u: true});
+  }
+  return {largura, altura, linhas};
+}
+
+/** Captura oculta de 200×100 com linhas informativas no topo e no meio. */
+function ocultaBase() {
+  return captura(100, 200, {
+    10: 'linha-10', 20: 'linha-20', 30: 'linha-30', 40: 'linha-40',
+    50: 'linha-50', 60: 'linha-60', 70: 'linha-70', 80: 'linha-80',
+    90: 'linha-90', 100: 'linha-100', 110: 'linha-110',
+    150: 'rodape-150', 170: 'rodape-170',
+  });
+}
 
 test('menu-alt: normalizarIdX11 iguala o decimal do xdotool ao hex do xwininfo', () => {
   assert.equal(normalizarIdX11('0x3E00003'), '0x3e00003');
   assert.equal(normalizarIdX11('65011715'), '0x3e00003');
   assert.equal(normalizarIdX11(String(0x3e00003)), '0x3e00003');
-  assert.equal(normalizarIdX11('0x0003e00003'), '0x3e00003');
   assert.equal(normalizarIdX11('nome-qualquer'), 'nome-qualquer');
 });
 
@@ -67,85 +106,99 @@ test('menu-alt: xwininfo -id vira geometria absoluta e Map State, com erro nomea
   );
 });
 
-test('menu-alt: xwininfo -tree devolve os descendentes sem repetir a raiz nem o Parent window id', () => {
-  assert.deepEqual(interpretarIdsXwininfoTree(ARVORE_XWININFO, '0x3e00003'), [
-    '0x3e00004', '0x3e00006', '0x3e00005',
-  ]);
-  assert.deepEqual(interpretarIdsXwininfoTree(ARVORE_XWININFO, '65011715'), [
-    '0x3e00004', '0x3e00006', '0x3e00005',
-  ]);
+test('menu-alt: contarLinhasInformativas ignora as linhas uniformes', () => {
+  const base = ocultaBase();
+  assert.equal(contarLinhasInformativas(base), 13);
+  assert.equal(contarLinhasInformativas({largura: 10, altura: 3, linhas: [{h: 'a', u: true}, {h: 'b', u: true}, {h: 'c', u: true}]}), 0);
+  assert.match(descreverCaptura(base), /linhas=200 informativas=13 tamanho=100x200/);
 });
 
-test('menu-alt: escolherConteudo pega o filho WebKit de maior área e ignora auxiliar e não visível', () => {
-  const janela = {id: '0x3e00003', x: 1940, y: 20, width: 1000, height: 700, mapState: 'IsViewable'};
-  const candidatos = [
-    {id: '0x3e00005', x: 1940, y: 20, width: 1, height: 1, mapState: 'IsViewable'},
-    {id: '0x3e00004', x: 1940, y: 46, width: 1000, height: 674, mapState: 'IsViewable'},
-    {id: '0x3e00006', x: 1940, y: 46, width: 4, height: 4, mapState: 'IsViewable'},
-    {id: '0x3e00007', x: 1940, y: 20, width: 1000, height: 700, mapState: 'IsUnmapped'},
-    {id: '0x3e00003', x: 1940, y: 20, width: 1000, height: 700, mapState: 'IsViewable'},
-  ];
-  assert.deepEqual(escolherConteudo(janela, candidatos), {
-    id: '0x3e00004', x: 1940, y: 46, width: 1000, height: 674,
-    topoRelativo: 26, altura: 674, largura: 1000, area: 674000,
-  });
-  assert.equal(escolherConteudo(janela, candidatos).topoRelativo, 26, 'barra de 26 px acima do conteúdo');
-  assert.throws(
-    () => escolherConteudo(janela, [candidatos[0]]),
-    /xwininfo -tree da janela 0x3e00003 recebido .*esperado um filho de conteúdo visível/,
-  );
-});
-
-test('menu-alt: validarBarraVisivel exige encolher e descer a mesma altura mantendo a base', () => {
-  const oculta = {topoRelativo: 0, altura: 700, largura: 1000};
-  const visivel = {topoRelativo: 26, altura: 674, largura: 1000};
-  assert.deepEqual(validarBarraVisivel(oculta, visivel), {
-    deltaAltura: 26, deltaTopo: 26, alturaBarra: 26,
-  });
+test('menu-alt: encontrarDeslocamentoConteudo acha a altura da barra pelo deslocamento das linhas informativas', () => {
+  const oculta = ocultaBase();
+  for (const delta of [8, 25, 32, 47, ALTURA_MAXIMA_BARRA]) {
+    const visivel = comBarraVisivel(oculta, delta);
+    const medida = encontrarDeslocamentoConteudo(oculta, visivel);
+    assert.equal(medida.encontrado, true);
+    assert.equal(medida.deslocamento, delta, `delta ${delta}`);
+    assert.equal(medida.taxa, 1, `delta ${delta}: todas as linhas informativas do topo alinham`);
+    assert.ok(medida.total >= MINIMO_LINHAS_INFORMATIVAS);
+  }
   assert.equal(ALTURA_MINIMA_BARRA, 8);
-  assert.equal(mesmaGeometria(oculta, {topoRelativo: 1, altura: 699, largura: 1000}), true, 'tolerância de 1 px');
-  assert.equal(mesmaGeometria(oculta, visivel), false);
+  assert.equal(ALTURA_MAXIMA_BARRA, 80);
+  assert.ok(FRACAO_TOPO < 1);
+});
 
-  /* Sem a barra (oculta → oculta) reprova. */
-  assert.throws(() => validarBarraVisivel(oculta, oculta), /encolheu 0 px \(esperado >= 8 px/);
-  /* Barra visível mas conteúdo só encolhendo sem descer (ou o contrário) reprova. */
+test('menu-alt: o rodapé que reflui ao encolher a área útil não interfere na medida do topo', () => {
+  const oculta = ocultaBase();
+  /* As linhas informativas do rodapé mudam (composer preso à base), mas o
+     topo (FRACAO_TOPO=0.6 → y<120) é o que mede o deslocamento da barra. */
+  const visivel = comBarraVisivel(oculta, 25, {150: 'rodape-refluido', 170: 'rodape-refluido2'});
+  const medida = encontrarDeslocamentoConteudo(oculta, visivel);
+  assert.equal(medida.deslocamento, 25);
+  assert.equal(medida.taxa, 1);
+});
+
+test('menu-alt: sem barra (ou com menos linhas informativas que o mínimo) não encontra deslocamento', () => {
+  const oculta = ocultaBase();
+  const semBarra = encontrarDeslocamentoConteudo(oculta, oculta);
+  assert.equal(semBarra.encontrado, false);
+  assert.ok(semBarra.taxa < 0.9 || !semBarra.encontrado);
+
+  const vazia = captura(100, 200, {});
+  const medidaVazia = encontrarDeslocamentoConteudo(vazia, comBarraVisivel(vazia, 25));
+  assert.equal(medidaVazia.encontrado, false, 'janela em branco não mede nada');
+  assert.equal(medidaVazia.total, 0);
+});
+
+test('menu-alt: validarBarraVisivel aceita a barra com conteúdo deslocado e reprova oculta ou sem deslocar', () => {
+  const oculta = ocultaBase();
+  const visivel = comBarraVisivel(oculta, 26);
+  assert.deepEqual(validarBarraVisivel(oculta, visivel), {deslocamento: 26, iguais: 11, total: 11, taxa: 1});
   assert.throws(
-    () => validarBarraVisivel(oculta, {topoRelativo: 0, altura: 674, largura: 1000}),
-    /desceu 0 px.*deslocamento 0 px difere do encolhimento 26 px/,
+    () => validarBarraVisivel(oculta, oculta),
+    /recebido .*"taxa":0.*esperado o conteúdo deslocado para baixo entre 8 e 80 px/,
   );
   assert.throws(
-    () => validarBarraVisivel(oculta, {topoRelativo: 26, altura: 700, largura: 1000}),
-    /encolheu 0 px.*difere/,
+    () => validarBarraVisivel({...oculta, largura: 99}, visivel),
+    /mesma janela nas duas capturas/,
   );
-  /* Base mudou (como se a janela tivesse mudado de tamanho) reprova. */
+  const emBranco = captura(100, 200, {});
   assert.throws(
-    () => validarBarraVisivel(oculta, {topoRelativo: 26, altura: 650, largura: 1000}),
-    /base do conteúdo mudou de 700 px para 676 px/,
+    () => validarBarraVisivel(emBranco, comBarraVisivel(emBranco, 25)),
+    /0 linha\(s\) informativa\(s\) na captura oculta; esperado >= 5/,
   );
 });
 
-test('menu-alt: coordenadaCliqueConteudo mira o meio do conteúdo visível e recusa ponto fora', () => {
-  const janela = {x: 80, y: 60, width: 1000, height: 700};
-  assert.deepEqual(
-    coordenadaCliqueConteudo(janela, {x: 80, y: 86, width: 1000, height: 674}),
-    {x: 500, y: 363},
-  );
-  assert.deepEqual(
-    coordenadaCliqueConteudo({x: 1940, y: 20, width: 400, height: 800},
-      {x: 1940, y: 46, width: 400, height: 774}),
-    {x: 200, y: 413},
-  );
+test('menu-alt: validarBarraOculta exige as linhas informativas na mesma posição e tolera só ruído pequeno', () => {
+  const oculta = ocultaBase();
+  assert.deepEqual(validarBarraOculta(oculta, oculta), {iguais: 11, total: 11, taxa: 1});
+  /* Uma linha informativa diferente de 11: taxa 10/11=0.909 < 0.98 → reprova. */
+  const comUmaDiferenca = {...oculta, linhas: oculta.linhas.map((l, y) => (y === 20 ? {h: 'outro', u: false} : {...l}))};
   assert.throws(
-    () => coordenadaCliqueConteudo(janela, {x: 1080, y: 86, width: 100, height: 100}),
-    /esperado ponto dentro do conteúdo visível e da janela/,
+    () => validarBarraOculta(oculta, comUmaDiferenca),
+    /recebido iguais=10\/11 taxa=0\.909 linhasDivergentes=\[20\]; esperado >= 0\.98/,
   );
+  const barra = comBarraVisivel(oculta, 25);
+  assert.throws(() => validarBarraOculta(oculta, barra), /esperado >= 0\.98 das linhas informativas coincidindo/);
+  /* 60 linhas informativas com 1 diferença: 59/60=0.983 >= 0.98 → passa (ruído de cursor). */
+  /** @type {Record<number, string>} */
+  const muitas = {};
+  for (let y = 0; y < 60; y++) muitas[y] = `texto-${y}`;
+  const a = captura(100, 120, muitas);
+  const b = captura(100, 120, {...muitas, 15: 'cursor-piscando'});
+  const tolerada = validarBarraOculta(a, b);
+  assert.equal(tolerada.iguais, 59);
+  assert.equal(tolerada.total, 60);
+  assert.ok(tolerada.taxa > 0.98);
 });
 
-test('menu-alt: descreverMedida traz topo, altura, largura e janela de conteúdo', () => {
-  assert.equal(
-    descreverMedida({id: '0x3e00004', x: 1940, y: 46, width: 1000, height: 674, topoRelativo: 26, altura: 674, largura: 1000, area: 674000}),
-    'topo=26 altura=674 largura=1000 janelaConteudo=0x3e00004',
-  );
+test('menu-alt: coordenadaCliqueConteudo mira o meio do conteúdo visível abaixo da barra e recusa inválidos', () => {
+  assert.deepEqual(coordenadaCliqueConteudo(1000, 700, 25), {x: 500, y: 363});
+  assert.deepEqual(coordenadaCliqueConteudo(1100, 700, 26), {x: 550, y: 363});
+  assert.deepEqual(coordenadaCliqueConteudo(400, 800, 24), {x: 200, y: 412});
+  assert.throws(() => coordenadaCliqueConteudo(1000, 700, 0), /deslocamento=0; esperado janela positiva/);
+  assert.throws(() => coordenadaCliqueConteudo(0, 700, 25), /largura=0/);
+  assert.throws(() => coordenadaCliqueConteudo(1000, 700, 700), /deslocamento=700/);
 });
 
 test('menu-alt: PASSOS_MENU_ALT lista os seis passos exigidos do autoHideMenuBar', () => {
@@ -159,7 +212,7 @@ test('menu-alt: PASSOS_MENU_ALT lista os seis passos exigidos do autoHideMenuBar
   ]);
 });
 
-test('menu-alt: o script de CI prova os seis passos com xdotool nos dois papéis (principal e sidechat)', () => {
+test('menu-alt: o script de CI prova os seis passos capturando pixels no X11 e dirigindo xdotool à janela do pid', () => {
   const script = readFileSync(path.join(RAIZ_PORT, 'scripts/prova-dois-monitores-linux.mjs'), 'utf8');
   for (const frase of [
     'passo="barra oculta ao nascer"',
@@ -174,9 +227,14 @@ test('menu-alt: o script de CI prova os seis passos com xdotool nos dois papéis
   assert.match(script, /provarMenuAltJanelaPrincipal\(/);
   assert.match(script, /provarMenuAltJanelaSidechat\(/);
   assert.match(script, /SUMMA_NATIVO_LADO_PROVA:\s*'detach'/, 'a lateral solta abre pela sonda detach, sem novo workflow');
+  assert.match(script, /SUMMA_SYSTEM_TITLEBAR:\s*'1'/, 'a prova da principal isola a barra nativa do Alt do menu ≡ do renderer');
   assert.match(script, /execFileSync\('xdotool', \['search', '--onlyvisible', '--pid'/, 'xdotool é filtrado pelo pid lançado');
   assert.match(script, /getwindowfocus recebido .*esperado a janela/, 'confere o foco na janela provada');
   assert.match(script, /mousemove', '--window', idJanela/, 'o clique é relativo à janela provada');
-  assert.match(script, /xwininfo', \['-id', hex, '-tree'/, 'mede a geometria do conteúdo no X11, não só o log');
+  assert.match(script, /x11-linhas-janela\.py/, 'mede os pixels da janela X11 (XGetImage), não só o log');
+  assert.match(script, /validarBarraVisivel\(oculta, medida\.captura/, 'valida o deslocamento observável do conteúdo');
   assert.match(script, /await provarMenuAltLinux\(binario\)/, 'o caso roda no script que o workflow já chama');
+  const py = readFileSync(path.join(RAIZ_PORT, 'scripts/x11-linhas-janela.py'), 'utf8');
+  assert.match(py, /XGetImage/, 'o helper Python lê a imagem pela libX11');
+  assert.match(py, /uniforme/, 'marca linhas uniformes para a medida não casar fundo com fundo');
 });

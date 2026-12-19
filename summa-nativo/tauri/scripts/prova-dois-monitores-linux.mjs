@@ -29,9 +29,9 @@ import {
   validarLayoutDoisMonitores,
 } from './geometria-dois-monitores.mjs';
 import {
-  coordenadaCliqueConteudo, descreverMedida, escolherConteudo,
-  interpretarGeometriaXwininfo, interpretarIdsXwininfoTree, mesmaGeometria,
-  normalizarIdX11, validarBarraVisivel,
+  MINIMO_LINHAS_INFORMATIVAS, PASSOS_MENU_ALT, coordenadaCliqueConteudo,
+  contarLinhasInformativas, descreverCaptura, interpretarGeometriaXwininfo,
+  normalizarIdX11, validarBarraOculta, validarBarraVisivel,
 } from './menu-alt-prova-linux.mjs';
 
 const MARCADOR_SINTETICO = 'Curso sintético dois monitores';
@@ -380,147 +380,151 @@ function clicarNoConteudo(idJanela, ponto) {
   xdotool(['mousemove', '--window', idJanela, String(ponto.x), String(ponto.y), 'sleep', '0.15', 'click', '1']);
 }
 
+const SCRIPT_X11_LINHAS = fileURLToPath(new URL('./x11-linhas-janela.py', import.meta.url));
+
 /**
- * Mede a janela e o filho de conteúdo (WebKit) pela árvore do xwininfo.
+ * Captura as linhas visíveis da janela X11 (XGetImage por
+ * x11-linhas-janela.py, libX11 via ctypes) no tamanho lido do xwininfo.
+ * Mede o conteúdo desenhado, sem depender de janela filha do WebKitGTK.
  * @param {string} idJanela
- * @returns {Promise<{janela: {id: string, x: number, y: number, width: number, height: number, mapState: string}, conteudo: import('./menu-alt-prova-linux.mjs').MedidaConteudo}>}
+ * @returns {Promise<{geometria: GeometriaJanela, captura: import('./menu-alt-prova-linux.mjs').CapturaJanela}>}
  */
-async function medirConteudoDaJanela(idJanela) {
+async function capturarLinhasDaJanela(idJanela) {
   const hex = normalizarIdX11(idJanela);
   const geometria = lerGeometriaDaJanela(hex);
   if (geometria.mapState !== 'IsViewable') {
     throw new Error(`prova-dois-monitores-linux: menu Alt: janela ${hex} recebido Map State=${JSON.stringify(geometria.mapState)}; esperado IsViewable.`);
   }
-  const janela = {id: hex, ...geometria};
-  const arvore = execFileSync('xwininfo', ['-id', hex, '-tree'], {encoding: 'utf8'});
-  const ids = interpretarIdsXwininfoTree(arvore, hex);
-  /** @type {Array<{id: string, x: number, y: number, width: number, height: number, mapState: string}>} */
-  const candidatos = [];
-  const falhas = [];
-  for (const id of ids) {
-    try {
-      candidatos.push({id, ...lerGeometriaDaJanela(id)});
-    } catch (falha) {
-      falhas.push([id, falha instanceof Error ? falha.message.slice(0, 200) : String(falha)]);
-    }
-  }
+  let saida = '';
   try {
-    return {janela, conteudo: escolherConteudo(janela, candidatos)};
+    saida = execFileSync('python3', [SCRIPT_X11_LINHAS, hex, String(geometria.width), String(geometria.height)], {
+      encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+    });
   } catch (falha) {
-    let arvoreRaiz = '';
-    try {
-      arvoreRaiz = execFileSync('xwininfo', ['-root', '-tree'], {encoding: 'utf8'});
-    } catch { /* só diagnóstico */ }
-    let detalhes = [];
-    for (const id of ids) {
-      try {
-        const completo = execFileSync('xwininfo', ['-id', id, '-all'], {encoding: 'utf8'});
-        detalhes.push(`${id}: ${completo.split('\n').filter((l) => /Map State|Override Redirect|Class:|Width|Height|Absolute upper-left|Parent window|Depth/.test(l)).map((l) => l.trim()).join(' | ')}`);
-      } catch (erro) {
-        detalhes.push(`${id}: erro ${String(erro)}`);
-      }
-    }
-    let ferramentas = '';
-    try {
-      ferramentas = execFileSync('sh', ['-c', 'for c in xwd import python3 gcc cc; do printf "%s=%s " "$c" "$(command -v "$c" || true)"; done; echo; (ldconfig -p 2>/dev/null || true) | grep -E "libX11.so" | head -2'], {encoding: 'utf8'}).trim();
-    } catch { /* só diagnóstico */ }
-    const detalhe = falha instanceof Error ? falha.message : String(falha);
-    throw new Error(`${detalhe} [diagnóstico: janela=${JSON.stringify(janela)} ids=${JSON.stringify(ids)} falhas=${JSON.stringify(falhas)} detalhes=${JSON.stringify(detalhes)} ferramentas=${JSON.stringify(ferramentas)} arvore=${JSON.stringify(arvore.slice(0, 1500))} arvoreRaiz=${JSON.stringify(arvoreRaiz.slice(0, 1500))}]`);
+    const stderr = falha && typeof falha === 'object' && 'stderr' in falha ? String(falha.stderr) : String(falha);
+    throw new Error(`prova-dois-monitores-linux: menu Alt: x11-linhas-janela.py falhou na janela ${hex} (${geometria.width}x${geometria.height}); recebido ${JSON.stringify(stderr.slice(0, 400))}; esperado a captura XGetImage da janela viewable.`);
   }
+  let bruto;
+  try {
+    bruto = JSON.parse(saida);
+  } catch {
+    throw new Error(`prova-dois-monitores-linux: menu Alt: x11-linhas-janela.py devolveu saída não JSON (${JSON.stringify(saida.slice(0, 200))}); esperado {largura,altura,linhas}.`);
+  }
+  const linhas = Array.isArray(bruto?.linhas) ? bruto.linhas : [];
+  if (bruto?.largura !== geometria.width || bruto?.altura !== geometria.height || linhas.length !== geometria.height) {
+    throw new Error(`prova-dois-monitores-linux: menu Alt: captura da janela ${hex} recebido ${JSON.stringify({largura: bruto?.largura, altura: bruto?.altura, linhas: linhas.length})}; esperado ${geometria.width}x${geometria.height} com ${geometria.height} linha(s).`);
+  }
+  return {
+    geometria,
+    captura: {
+      largura: bruto.largura,
+      altura: bruto.altura,
+      bitsPorPixel: bruto.bitsPorPixel,
+      bytesPorLinha: bruto.bytesPorLinha,
+      linhas,
+    },
+  };
 }
 
 /**
- * Aguarda o conteúdo WebKit sair da allocation inicial 1×1 (−1,−1) que o GTK
- * dá ao realizar o widget e estabilizar duas leituras seguidas (a primeira
- * layout após o map pode vir antes do configure).
+ * Aguarda a janela desenhada e estável: captura válida com linhas
+ * informativas suficientes e duas capturas seguidas iguais no topo.
  * @param {string} idJanela
  * @param {string} rotulo
  * @param {number} [limiteMs]
- * @returns {Promise<{janela: {id: string, x: number, y: number, width: number, height: number, mapState: string}, conteudo: import('./menu-alt-prova-linux.mjs').MedidaConteudo}>}
+ * @returns {Promise<{geometria: GeometriaJanela, captura: import('./menu-alt-prova-linux.mjs').CapturaJanela}>}
  */
-async function aguardarConteudoInicial(idJanela, rotulo, limiteMs = 15000) {
+async function aguardarLinhasIniciais(idJanela, rotulo, limiteMs = 15000) {
   const limite = Date.now() + limiteMs;
-  /** @type {Awaited<ReturnType<typeof medirConteudoDaJanela>> | null} */
+  /** @type {{geometria: GeometriaJanela, captura: import('./menu-alt-prova-linux.mjs').CapturaJanela} | null} */
   let anterior = null;
-  let repeticoes = 0;
   let ultimoErro = null;
   while (Date.now() < limite) {
     try {
-      const medida = await medirConteudoDaJanela(idJanela);
-      const igual = anterior
-        && anterior.conteudo.id === medida.conteudo.id
-        && anterior.conteudo.topoRelativo === medida.conteudo.topoRelativo
-        && anterior.conteudo.altura === medida.conteudo.altura
-        && anterior.conteudo.largura === medida.conteudo.largura;
-      repeticoes = igual ? repeticoes + 1 : 0;
+      const medida = await capturarLinhasDaJanela(idJanela);
+      const informativas = contarLinhasInformativas(medida.captura);
+      if (informativas < MINIMO_LINHAS_INFORMATIVAS) {
+        throw new Error(`recebido ${informativas} linha(s) informativa(s); esperado >= ${MINIMO_LINHAS_INFORMATIVAS} (janela desenhada, não em branco)`);
+      }
+      if (anterior) {
+        try {
+          validarBarraOculta(anterior.captura, medida.captura, 'captura inicial estável');
+          return medida;
+        } catch {
+          /* ainda mudando (primeiro layout/pintura): tenta de novo */
+        }
+      }
       anterior = medida;
-      if (repeticoes >= 1) return medida;
       ultimoErro = null;
     } catch (falha) {
-      ultimoErro = falha;
       anterior = null;
-      repeticoes = 0;
+      ultimoErro = falha;
     }
     await esperar(150);
   }
-  const detalhe = ultimoErro instanceof Error ? ultimoErro.message : 'conteúdo não estabilizou';
-  throw new Error(`prova-dois-monitores-linux: menu Alt: conteúdo da janela (${rotulo}) não ficou estável em ${limiteMs} ms: ${detalhe}`);
+  const detalhe = ultimoErro instanceof Error ? ultimoErro.message : 'captura não estabilizou';
+  throw new Error(`prova-dois-monitores-linux: menu Alt: captura da janela (${rotulo}) não ficou estável em ${limiteMs} ms: ${detalhe}`);
 }
 
 /**
- * Aguarda a geometria observável da barra visível (conteúdo encolhe e desce
- * pela altura da barra contra a linha de base oculta).
- * @param {import('./menu-alt-prova-linux.mjs').MedidaConteudo} oculta
+ * Aguarda a captura observável da barra visível: o conteúdo da linha de
+ * base oculta aparece deslocado para baixo pela altura da barra.
+ * @param {import('./menu-alt-prova-linux.mjs').CapturaJanela} oculta
  * @param {string} idJanela
  * @param {string} passo
- * @returns {Promise<{medida: Awaited<ReturnType<typeof medirConteudoDaJanela>>, alturaBarra: number, deltaAltura: number, deltaTopo: number}>}
+ * @returns {Promise<{captura: import('./menu-alt-prova-linux.mjs').CapturaJanela, geometria: GeometriaJanela, deslocamento: number, iguais: number, total: number, taxa: number}>}
  */
 async function aguardarBarraVisivel(oculta, idJanela, passo) {
   const limite = Date.now() + 10000;
-  let ultima = oculta;
+  /** @type {import('./menu-alt-prova-linux.mjs').CapturaJanela | null} */
+  let ultima = null;
   let erro = null;
   while (Date.now() < limite) {
     try {
-      const medida = await medirConteudoDaJanela(idJanela);
-      ultima = medida.conteudo;
-      const diferenca = validarBarraVisivel(oculta, medida.conteudo, passo);
-      return {medida, ...diferenca};
+      const medida = await capturarLinhasDaJanela(idJanela);
+      ultima = medida.captura;
+      const diferenca = validarBarraVisivel(oculta, medida.captura, passo);
+      return {captura: medida.captura, geometria: medida.geometria, ...diferenca};
     } catch (falha) {
       erro = falha;
     }
-    await esperar(100);
+    await esperar(120);
   }
   const detalhe = erro instanceof Error ? erro.message : 'barra não apareceu';
-  throw new Error(`${detalhe} (última medida ${descreverMedida(ultima)} após 10 s)`);
+  throw new Error(`${detalhe} (última captura ${ultima ? descreverCaptura(ultima) : 'ausente'} após 10 s)`);
 }
 
 /**
- * Aguarda o conteúdo voltar à geometria da linha de base oculta.
- * @param {import('./menu-alt-prova-linux.mjs').MedidaConteudo} oculta
+ * Aguarda a captura voltar à linha de base oculta (mesmas linhas
+ * informativas na mesma posição, no topo da janela).
+ * @param {import('./menu-alt-prova-linux.mjs').CapturaJanela} oculta
  * @param {string} idJanela
  * @param {string} passo
- * @returns {Promise<import('./menu-alt-prova-linux.mjs').MedidaConteudo>}
+ * @returns {Promise<{geometria: GeometriaJanela, captura: import('./menu-alt-prova-linux.mjs').CapturaJanela, iguais: number, total: number, taxa: number}>}
  */
 async function aguardarBarraOculta(oculta, idJanela, passo) {
   const limite = Date.now() + 10000;
-  let ultima = oculta;
-  let ultimoErro = '';
+  /** @type {import('./menu-alt-prova-linux.mjs').CapturaJanela | null} */
+  let ultima = null;
+  let erro = null;
   while (Date.now() < limite) {
     try {
-      const medida = await medirConteudoDaJanela(idJanela);
-      ultima = medida.conteudo;
-      if (mesmaGeometria(oculta, ultima)) return ultima;
+      const medida = await capturarLinhasDaJanela(idJanela);
+      ultima = medida.captura;
+      const cobertura = validarBarraOculta(oculta, medida.captura, passo);
+      return {geometria: medida.geometria, captura: medida.captura, ...cobertura};
     } catch (falha) {
-      ultimoErro = falha instanceof Error ? falha.message.slice(0, 300) : String(falha);
+      erro = falha;
     }
-    await esperar(100);
+    await esperar(120);
   }
-  throw new Error(`prova-dois-monitores-linux: menu Alt (${passo}) recebido ${descreverMedida(ultima)}${ultimoErro ? ` (último erro: ${ultimoErro})` : ''}; esperado a barra oculta com a geometria da linha de base ${descreverMedida(oculta)}.`);
+  const detalhe = erro instanceof Error ? erro.message : 'barra não voltou a ficar oculta';
+  throw new Error(`${detalhe} (última captura ${ultima ? descreverCaptura(ultima) : 'ausente'} após 10 s)`);
 }
 
 /**
- * Roda os seis passos do `autoHideMenuBar` na janela provada, medindo a
- * geometria do conteúdo no X11 (não só o log do shim).
+ * Roda os seis passos do `autoHideMenuBar` na janela provada, medindo os
+ * pixels da janela X11 (o conteúdo desce e volta), não só o log do shim.
  * @param {string} idJanela
  * @param {{rotulo: string, perdaDeFoco: () => Promise<void>}} opcoes
  * @returns {Promise<Record<string, unknown>>}
@@ -528,46 +532,44 @@ async function aguardarBarraOculta(oculta, idJanela, passo) {
 async function provarMenuAltDaJanela(idJanela, {rotulo, perdaDeFoco}) {
   const hex = normalizarIdX11(idJanela);
   await focarJanelaDaProva(idJanela, rotulo);
-  const inicial = await aguardarConteudoInicial(idJanela, rotulo);
-  const oculta = inicial.conteudo;
-  console.log(`[menu-alt-linux] janela=${rotulo} id=${hex} passo="barra oculta ao nascer" ${descreverMedida(oculta)} janela=${inicial.janela.width}x${inicial.janela.height}`);
+  const inicial = await aguardarLinhasIniciais(idJanela, rotulo);
+  const oculta = inicial.captura;
+  console.log(`[menu-alt-linux] janela=${rotulo} id=${hex} passo="barra oculta ao nascer" ${descreverCaptura(oculta)}`);
 
   await enviarAltIsolado(idJanela, rotulo);
   const mostra = await aguardarBarraVisivel(oculta, idJanela, 'Alt solto mostra');
-  console.log(`[menu-alt-linux] janela=${rotulo} passo="Alt solto mostra" ${descreverMedida(mostra.medida.conteudo)} alturaBarra=${mostra.alturaBarra} deltaTopo=${mostra.deltaTopo} deltaAltura=${mostra.deltaAltura}`);
+  console.log(`[menu-alt-linux] janela=${rotulo} passo="Alt solto mostra" deslocamento=${mostra.deslocamento}px iguais=${mostra.iguais}/${mostra.total} taxa=${mostra.taxa.toFixed(3)} ${descreverCaptura(mostra.captura)}`);
 
   await enviarAltIsolado(idJanela, rotulo);
   const esconde = await aguardarBarraOculta(oculta, idJanela, 'Alt de novo esconde');
-  console.log(`[menu-alt-linux] janela=${rotulo} passo="Alt de novo esconde" ${descreverMedida(esconde)}`);
+  console.log(`[menu-alt-linux] janela=${rotulo} passo="Alt de novo esconde" iguais=${esconde.iguais}/${esconde.total} taxa=${esconde.taxa.toFixed(3)} ${descreverCaptura(esconde.captura)}`);
 
   await enviarAltComOutraTecla(idJanela, rotulo);
   await esperar(700);
-  const depoisAltX = await medirConteudoDaJanela(idJanela);
-  if (!mesmaGeometria(oculta, depoisAltX.conteudo)) {
-    throw new Error(`prova-dois-monitores-linux: menu Alt (Alt+outra tecla não mostra) janela=${rotulo} recebido ${descreverMedida(depoisAltX.conteudo)}; esperado a barra seguir oculta com ${descreverMedida(oculta)}.`);
-  }
-  console.log(`[menu-alt-linux] janela=${rotulo} passo="Alt+outra tecla não mostra" ${descreverMedida(depoisAltX.conteudo)}`);
+  const depoisAltX = await capturarLinhasDaJanela(idJanela);
+  const ocultaAltX = validarBarraOculta(oculta, depoisAltX.captura, 'Alt+outra tecla não mostra');
+  console.log(`[menu-alt-linux] janela=${rotulo} passo="Alt+outra tecla não mostra" iguais=${ocultaAltX.iguais}/${ocultaAltX.total} taxa=${ocultaAltX.taxa.toFixed(3)} ${descreverCaptura(depoisAltX.captura)}`);
 
   await enviarAltIsolado(idJanela, rotulo);
   const visivelClique = await aguardarBarraVisivel(oculta, idJanela, 'clique no conteúdo (barra visível)');
-  const ponto = coordenadaCliqueConteudo(visivelClique.medida.janela, visivelClique.medida.conteudo);
+  const ponto = coordenadaCliqueConteudo(visivelClique.geometria.width, visivelClique.geometria.height, visivelClique.deslocamento);
   xdotool(['windowraise', idJanela]);
   await focarJanelaDaProva(idJanela, rotulo);
   clicarNoConteudo(idJanela, ponto);
+  xdotool(['mousemove', '1', '1']);
   const aposClique = await aguardarBarraOculta(oculta, idJanela, 'clique no conteúdo esconde');
-  console.log(`[menu-alt-linux] janela=${rotulo} passo="clique no conteúdo esconde" ponto=${JSON.stringify(ponto)} ${descreverMedida(aposClique)}`);
+  console.log(`[menu-alt-linux] janela=${rotulo} passo="clique no conteúdo esconde" ponto=${JSON.stringify(ponto)} iguais=${aposClique.iguais}/${aposClique.total} taxa=${aposClique.taxa.toFixed(3)} ${descreverCaptura(aposClique.captura)}`);
 
   await enviarAltIsolado(idJanela, rotulo);
   const visivelFoco = await aguardarBarraVisivel(oculta, idJanela, 'perda de foco (barra visível)');
-  console.log(`[menu-alt-linux] janela=${rotulo} passo="perda de foco: barra visível" ${descreverMedida(visivelFoco.medida.conteudo)}`);
+  console.log(`[menu-alt-linux] janela=${rotulo} passo="perda de foco: barra visível" deslocamento=${visivelFoco.deslocamento}px iguais=${visivelFoco.iguais}/${visivelFoco.total} taxa=${visivelFoco.taxa.toFixed(3)}`);
   await perdaDeFoco();
   const aposFoco = await aguardarBarraOculta(oculta, idJanela, 'perda de foco esconde');
-  console.log(`[menu-alt-linux] janela=${rotulo} passo="perda de foco esconde" ${descreverMedida(aposFoco)}`);
+  console.log(`[menu-alt-linux] janela=${rotulo} passo="perda de foco esconde" iguais=${aposFoco.iguais}/${aposFoco.total} taxa=${aposFoco.taxa.toFixed(3)} ${descreverCaptura(aposFoco.captura)}`);
 
   return {
-    rotulo, janela: hex, oculta, mostra: mostra.medida.conteudo, esconde,
-    depoisAltX: depoisAltX.conteudo, aposClique, aposFoco,
-    alturaBarra: mostra.alturaBarra,
+    rotulo, janela: hex, ocultaInformativas: contarLinhasInformativas(oculta),
+    deslocamento: mostra.deslocamento, passos: PASSOS_MENU_ALT,
   };
 }
 
@@ -678,7 +680,10 @@ async function provarMenuAltJanelaPrincipal(binario) {
   const iso = criarBaseIsolada('menu-alt-principal');
   const runtime = iso.runtimeDir;
   prepararBaseDaProva(runtime, CENARIOS_DOIS_MONITORES[0].bounds);
-  const {filho, estado} = lancarAppComLog(iso, binario, {});
+  /* A barra própria do renderer (1.5.3 `title-bar.mjs:79,131-142`) também
+     ouve Alt isolado e abriria o menu do ≡; a janela do sistema isola a
+     barra nativa do autoHideMenuBar nesta prova (mesma opção da 1.5.3). */
+  const {filho, estado} = lancarAppComLog(iso, binario, {SUMMA_SYSTEM_TITLEBAR: '1'});
   const lerLog = () => `${lerDeskLog(runtime)}\n${estado.log}`;
   try {
     await aguardarColocada(filho, () => estado.log, () => estado.erroSpawn);
@@ -716,7 +721,12 @@ async function provarMenuAltJanelaSidechat(binario) {
     const lateral = await aguardarSegundaJanela(filho, estado, lerLog, principal.id, 90000);
     await esperarMarcadorNoLog(filho, estado, lerLog,
       /janela lateral solta pintada/, 'janela lateral solta pintada pelo shim do sidechat', 60000);
-    await esperar(1000);
+    /* A sonda detach também clica o ··· e o sempre-no-topo dentro da janela
+       solta (abre/fecha o popover); espera esse trabalho de DOM terminar
+       antes da linha de base de pixels. */
+    await esperarMarcadorNoLog(filho, estado, lerLog,
+      /clique sempre-no-topo \(religar\) feito/, 'fim dos cliques da sonda detach no sidechat', 30000);
+    await esperar(1200);
     console.log(`[menu-alt-linux] janelas do pid=${filho.pid}: principal=${principal.id} lateral=${lateral.id} (${lateral.geometria.width}x${lateral.geometria.height}+${lateral.geometria.x}+${lateral.geometria.y})`);
     return await provarMenuAltDaJanela(lateral.id, {
       rotulo: `sidechat:${normalizarIdX11(lateral.id)}`,
