@@ -207,11 +207,14 @@ test('quadroOpenFromCourse (R9 real): id inválido rejeita no texto fiel; peça 
   );
 });
 
-test('boot desligado: sessões vêm da loja e Conferir nasce indisponível (tela inteira do tutor)', async () => {
+test('boot desligado: sessões vêm da loja e Conferir nasce disponível (fiel 1.5.3)', async () => {
   /* Sem o fake o tutor está desligado: o cabeçalho fiel mostra a sessão
      guardada com data (loja de conversas), não o "Sessão" vazio; e o
-     Conferir só existe com tutor ligado — mesmo com a captura do SO
-     disponível (capturarDisponivel=true neste fake). */
+     Conferir nasce disponível pela captura do SO mesmo com o tutor
+     desligado — `captureAvailable() = windowCaptureAvailable() ||
+     ambitusLinked()` (`desk/src/boot-host.mts:239,244`; initialData
+     `desk/course-state-host.cjs:267`), com `capturarDisponivel=true`
+     neste fake. */
   const U = 'cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd';
   const caminho = `/tmp/casca-r12f/conversations/opencode-${U}.json`;
   const started = 1797346800000;
@@ -228,11 +231,24 @@ test('boot desligado: sessões vêm da loja e Conferir nasce indisponível (tela
   try {
     await import('../casca-real/shim-boot.mjs?boot-desligado');
     const deskNovo = globalThis.window.desk;
+    const antes = (globalThis.window.__deskChamadasBoot || []).length;
+    /** @type {Array<any>} */
+    const capturas = [];
+    deskNovo.onCaptureAvailability((/** @type {any} */ dado) => capturas.push(dado));
     const dados = await deskNovo.init();
     assert.equal(dados.session, caminho);
     assert.equal(dados.sessions.length, 1);
     assert.equal(dados.sessions[0].started, started);
-    assert.equal(dados.captureAvailable, false);
+    assert.equal(dados.captureAvailable, true);
+    assert.equal(dados.windowCaptureAvailable, true);
+    assert.equal(dados.ambitusLinked, false);
+    assert.ok(capturas.some((d) => d.captureAvailable === true && d.windowCaptureAvailable === true && d.ambitusLinked === false),
+      'onCaptureAvailability do boot desligado leva captureAvailable=true da captura do SO');
+    const novas = (globalThis.window.__deskChamadasBoot || []).slice(antes);
+    assert.ok(novas.some((linha) => typeof linha === 'string' && linha.includes('desk.onCaptureAvailability "captureAvailable=true ambitusLinked=false"')),
+      'log REAL do boot desligado registra captureAvailable=true');
+    const config = await deskNovo.getConfig();
+    assert.equal(config.captureAvailable, true);
   } finally {
     globalThis.window.desk = deskAnterior;
     globalThis.window.__deskChamadasBoot = chamadasAnteriores;

@@ -44,6 +44,7 @@ const REGRAS_DIRIGIDAS_PROVADAS = [
    outro seletor fora do alcance do prefixo estático: não emitir regra nova. */
 const SELETORES_NAO_EMITIR_PROVADOS = new Map([
   ['.mesa-bkp .mesa-bkp-check', 'herda line-height:1.5 de #mesa-backup-panel .mesa-bkp-check (study-tools.css:51; diálogo #mesa-backup-panel em backup-panel.mjs:43)'],
+  ['.code-lang', 'herda line-height:1.6 de .message (desk/src/tutor/tutor-chat.css:146; .code-lang :230 só fixa font-size:var(--fs-2xs)=11px; .codeblock>.code-head dentro de .message.body em markdown.mjs:277-281/talkview.core.js:424-428)'],
 ]);
 /* Família provada por herança de regra separada no DOM de JS (o <g class="tr-z">
    recebe serif em trio.css:27 e os <text class="tr-z1/tr-z2"> filhos a herdam,
