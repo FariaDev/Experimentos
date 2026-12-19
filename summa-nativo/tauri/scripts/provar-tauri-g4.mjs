@@ -16,6 +16,7 @@ import {fileURLToPath} from 'node:url';
 import {montarEspelhoPorteG4} from './semente-estado-travado.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 import {encerrarArvoreDoFilho} from './encerrar-arvore.mjs';
+import {fotografarAposAtivar} from './foto-apos-ativar.mjs';
 
 const cenario = process.argv[2] || 'config';
 const tema = process.argv[3] === 'escuro' ? 'escuro' : 'claro';
@@ -76,11 +77,14 @@ async function fotografar(pid, destino) {
       pidFoco = Number(String(execFileSync('pgrep', ['-x', 'Finder'], {encoding: 'utf8'})).trim().split(/\s+/)[0]) || pid;
     } catch { /* Finder não achado: fica o alvo */ }
   }
-  await new Promise((resolve) => {
-    execFile('swift', [path.join(RAIZ, 'ativar-app.swift'), String(pidFoco)], () => resolve(undefined));
-  });
-  await new Promise((resolve, reject) => {
-    execFile('screencapture', ['-x', '-o', '-l', wid, destino], (erro) => (erro ? reject(erro) : resolve()));
+  await fotografarAposAtivar({
+    ativar: () => new Promise((resolve) => {
+      execFile('swift', [path.join(RAIZ, 'ativar-app.swift'), String(pidFoco)], () => resolve());
+    }),
+    esperar,
+    capturar: () => new Promise((resolve, reject) => {
+      execFile('screencapture', ['-x', '-o', '-l', wid, destino], (erro) => (erro ? reject(erro) : resolve()));
+    }),
   });
   console.log(`foto: ${destino}`);
 }
