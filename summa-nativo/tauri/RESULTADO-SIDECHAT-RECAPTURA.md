@@ -1,6 +1,6 @@
 # RESULTADO — sidechat-recaptura (semente sem B.7 e telas/validadores b11f5/b11f8/b11f10)
 Branch `t3/sidechat-recaptura`, base `2d603718`, worktree `/Volumes/Hd 1tb/summa-slices/sidechat-recaptura`. Nada foi capturado/aberto (a orquestradora roda); sem tocar `casca-real/src`, `casca.html`, Rust, allowlist, `MODULO.txt`, guarda, critérios, tolerâncias ou workflow; PARIDADE segue `[~]`. Sem `Co-Authored-By`.
-**SHA de código/CI:** `582a3d1a821ab7d49f70d470b9557e231f92d53f` — run [`50435805634`](https://github.com/FariaDev/Experimentos/actions/runs/50435805634) (`summa-nativo-tauri-builds`), `headSha` = `582a3d1a821ab7d49f70d470b9557e231f92d53f`, `conclusion: success`; jobs: CI_STATUS_PLACEHOLDER. Este relatório vai em commit próprio `[skip ci]`.
+**SHA de código/CI:** `582a3d1a821ab7d49f70d470b9557e231f92d53f` — run [`50435805634`](https://github.com/FariaDev/Experimentos/actions/runs/50435805634) (`summa-nativo-tauri-builds`), `headSha` = `582a3d1a821ab7d49f70d470b9557e231f92d53f`, `conclusion: success`; 9/9 jobs verdes (checagem rápida linux/macos/windows, testes linux/macos/windows, dois monitores Linux, notificação Linux, confirmar SHA t3/*), sem Mac suite. Este relatório vai em commit próprio `[skip ci]`.
 
 ## O que cada cena é (lido nos scripts existentes)
 - `b11f5` (`capturar-153-b11f5.mjs:232-343` × `provar-tauri-b11f5.mjs`): `lado` (chat lateral anexado com turno liquidado), `detach` (janela solta `mesa-sidechat`, foto de tela) e `passividade` (envios curtos até "As 4 últimas respostas vieram sem tentativa sua.").
