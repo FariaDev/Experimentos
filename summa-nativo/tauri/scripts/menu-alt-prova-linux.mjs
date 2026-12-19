@@ -29,9 +29,10 @@ export const TAXA_MINIMA_OCULTA = 0.95;
 export const MINIMO_LINHAS_INFORMATIVAS = 5;
 
 /** Faixa do topo (em linhas) usada na comparação: a barra entra pelo topo e
- * desloca em bloco o cabeçalho/faixa superior (~44 px CSS); o corpo abaixo
- * pode refluir (scrollbar/rodapé preso à base) quando a altura útil muda. */
-export const LINHAS_TOPO_COMPARACAO = 48;
+ * desloca em bloco o cabeçalho (~44 px CSS; a borda inferior do cabeçalho
+ * reage ao clique/foco); o corpo abaixo pode refluir (scrollbar/rodapé
+ * preso à base) quando a altura útil muda. */
+export const LINHAS_TOPO_COMPARACAO = 40;
 
 /** Os seis passos exigidos do `autoHideMenuBar` na janela provada. */
 export const PASSOS_MENU_ALT = Object.freeze([

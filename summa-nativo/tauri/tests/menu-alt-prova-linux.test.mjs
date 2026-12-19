@@ -79,7 +79,7 @@ function comBarraVisivel(oculta, delta, rodape = {}) {
   return {largura, altura, linhas};
 }
 
-/** Captura oculta de 100×200 com 11 linhas informativas na faixa do topo (<48) e 2 no rodapé. */
+/** Captura oculta de 100×200 com 10 linhas informativas na faixa do topo (<40) e 2 no rodapé. */
 function ocultaBase() {
   return captura(100, 200, {
     2: 'linha-2', 6: 'linha-6', 10: 'linha-10', 14: 'linha-14',
@@ -125,20 +125,20 @@ test('menu-alt: encontrarDeslocamentoConteudo acha a altura da barra pelo desloc
   }
   assert.equal(ALTURA_MINIMA_BARRA, 8);
   assert.equal(ALTURA_MAXIMA_BARRA, 80);
-  assert.equal(LINHAS_TOPO_COMPARACAO, 48);
+  assert.equal(LINHAS_TOPO_COMPARACAO, 40);
 });
 
 test('menu-alt: o rodapé que reflui ao encolher a área útil não interfere na medida do topo', () => {
   const oculta = ocultaBase();
   /* As linhas informativas do rodapé mudam (composer preso à base), mas a
-     faixa do topo (LINHAS_TOPO_COMPARACAO=48) é a que mede o deslocamento
+     faixa do topo (LINHAS_TOPO_COMPARACAO=40) é a que mede o deslocamento
      em bloco do cabeçalho. */
   const visivel = comBarraVisivel(oculta, 25, {150: 'rodape-refluido', 170: 'rodape-refluido2'});
   const medida = encontrarDeslocamentoConteudo(oculta, visivel);
   assert.equal(medida.deslocamento, 25);
   assert.equal(medida.taxa, 1);
   /* Linhas informativas fora da faixa do topo não entram na conta. */
-  assert.equal(medida.total, 11);
+  assert.equal(medida.total, 10);
 });
 
 test('menu-alt: sem barra (ou com menos linhas informativas que o mínimo) não encontra deslocamento', () => {
@@ -156,7 +156,7 @@ test('menu-alt: sem barra (ou com menos linhas informativas que o mínimo) não 
 test('menu-alt: validarBarraVisivel aceita a barra com conteúdo deslocado e reprova oculta ou sem deslocar', () => {
   const oculta = ocultaBase();
   const visivel = comBarraVisivel(oculta, 26);
-  assert.deepEqual(validarBarraVisivel(oculta, visivel), {deslocamento: 26, iguais: 11, total: 11, taxa: 1});
+  assert.deepEqual(validarBarraVisivel(oculta, visivel), {deslocamento: 26, iguais: 10, total: 10, taxa: 1});
   assert.throws(
     () => validarBarraVisivel(oculta, oculta),
     /recebido .*"taxa":0.*esperado o conteúdo deslocado para baixo entre 8 e 80 px/,
@@ -174,27 +174,27 @@ test('menu-alt: validarBarraVisivel aceita a barra com conteúdo deslocado e rep
 
 test('menu-alt: validarBarraOculta exige as linhas informativas na mesma posição e tolera só ruído pequeno', () => {
   const oculta = ocultaBase();
-  assert.deepEqual(validarBarraOculta(oculta, oculta), {iguais: 11, total: 11, taxa: 1});
-  /* Uma linha informativa diferente de 11: taxa 10/11=0.909 < 0.95 → reprova. */
+  assert.deepEqual(validarBarraOculta(oculta, oculta), {iguais: 10, total: 10, taxa: 1});
+  /* Uma linha informativa diferente de 10 na faixa do topo: 9/10=0.900 < 0.95 → reprova. */
   const comUmaDiferenca = {...oculta, linhas: oculta.linhas.map((l, y) => (y === 22 ? {h: 'outro', u: false} : {...l}))};
   assert.throws(
     () => validarBarraOculta(oculta, comUmaDiferenca),
-    /recebido iguais=10\/11 taxa=0\.909 linhasDivergentes=\[22\]; esperado >= 0\.95/,
+    /recebido iguais=9\/10 taxa=0\.900 linhasDivergentes=\[22\]; esperado >= 0\.95/,
   );
   const barra = comBarraVisivel(oculta, 25);
   assert.throws(() => validarBarraOculta(oculta, barra), /esperado >= 0\.95 das linhas informativas coincidindo/);
-  /* 48 linhas informativas na faixa do topo com 1 diferença: 47/48=0.979 >= 0.95 → passa (ruído de cursor). */
+  /* 40 linhas informativas na faixa do topo com 1 diferença: 39/40=0.975 >= 0.95 → passa (ruído de cursor). */
   /** @type {Record<number, string>} */
   const muitas = {};
-  for (let y = 0; y < 48; y++) muitas[y] = `texto-${y}`;
+  for (let y = 0; y < 40; y++) muitas[y] = `texto-${y}`;
   const a = captura(100, 120, muitas);
   const b = captura(100, 120, {...muitas, 15: 'cursor-piscando'});
   const tolerada = validarBarraOculta(a, b);
-  assert.equal(tolerada.iguais, 47);
-  assert.equal(tolerada.total, 48);
+  assert.equal(tolerada.iguais, 39);
+  assert.equal(tolerada.total, 40);
   assert.ok(tolerada.taxa > 0.95);
   const c = captura(100, 120, {...muitas, 15: 'x', 20: 'y', 25: 'z', 30: 'w'});
-  assert.throws(() => validarBarraOculta(a, c), /iguais=44\/48 taxa=0\.917/);
+  assert.throws(() => validarBarraOculta(a, c), /iguais=36\/40 taxa=0\.900/);
 });
 
 test('menu-alt: coordenadaCliqueConteudo mira o meio do conteúdo visível abaixo da barra e recusa inválidos', () => {
