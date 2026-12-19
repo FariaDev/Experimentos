@@ -1,7 +1,7 @@
 // @ts-check
-/* Phone par estrutural — comparador: normaliza os 10 despejos (fiel×porte
-   × {popover,pagina,seen,received,error} × {claro,escuro}), recorta o
-   escopo (#phone-pop nos quatro estados do popover; página inteira na
+/* Phone par estrutural — comparador: normaliza os 12 despejos (fiel×porte
+   × {popover,pagina,seen,received,error,expired} × {claro,escuro}), recorta o
+   escopo (#phone-pop nos cinco estados do popover; página inteira na
    página do telefone), apaga o conteúdo do QR (os módulos codificam a URL
    efêmera de cada boot — porta/token aleatórios por desenho; a caixa do QR
    entra no par) e a própria URL do endereço, compara com tolerância de
@@ -16,7 +16,7 @@ import {compararEstruturas, normalizarColecao} from './estrutural.mjs';
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const SAIDA = path.join(RAIZ, 'capturas-phone-par-estrutural');
 export const TEMAS_PHONEPAR = Object.freeze(['claro', 'escuro']);
-export const ESTADOS_PHONEPAR = Object.freeze(['popover', 'pagina', 'seen', 'received', 'error']);
+export const ESTADOS_PHONEPAR = Object.freeze(['popover', 'pagina', 'seen', 'received', 'error', 'expired']);
 const JANELA_CSS = {largura: 1191, altura: 763};
 
 /** @param {string} valor @returns {string} URL do QR vira <URL-QR> (porta/token efêmeros por boot). */

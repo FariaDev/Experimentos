@@ -7,12 +7,14 @@
    marcadores) no popover aberto e na página servida no viewer Electron
    isolado (janela 1191×763, CDP, fontes carregadas). A fiel sobe de
    f1-ref153-base (só leitura; user-data/HOME/TMPDIR isolados; cópia
-   local opcional via SUMMA153_REF_DESK). Fatia phone-estados-sonda: os
-   estados `seen`, `received` e `error` usam loopback/TEST-NET-1 nas
-   costuras da fiel (`DESK_TEST=1` + `LEARNING_DESK_PHONE_HOST`), mostram
-   a janela oculta pelo inspector do main (`win.show()`) e despejam de
-   novo depois da mudança de estado. Saída:
-   capturas-phone-par-estrutural/fiel-{tema}-{popover,pagina,seen,received,error}.{json,png}
+   local opcional via SUMMA153_REF_DESK). Fatias phone-estados-sonda e
+   phone-expired-sonda: os estados `seen`, `received` e `error` usam
+   loopback/TEST-NET-1 nas costuras da fiel (`DESK_TEST=1` +
+   `LEARNING_DESK_PHONE_HOST`), mostram a janela oculta pelo inspector do
+   main (`win.show()`) e despejam de novo depois da mudança de estado;
+   `expired` não faz GET/POST e espera a ociosidade real do host (600 s,
+   teto LIMITE_OCIOSIDADE_MS) pintar o texto e o estado no renderer. Saída:
+   capturas-phone-par-estrutural/fiel-{tema}-{popover,pagina,seen,received,error,expired}.{json,png}
    Uso: node scripts/capturar-153-phonepar.mjs [claro|escuro|ambos] */
 import {execFile} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
@@ -25,7 +27,7 @@ import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados,
   conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 import {portaLivre} from './par-estrutural.mjs';
 import {
-  ESTADOS_SONDA_PHONE, HOST_PHONE_LOOPBACK, TEXTO_ESTADO_PHONE,
+  ESTADOS_SONDA_PHONE, HOST_PHONE_LOOPBACK, LIMITE_OCIOSIDADE_MS, TEXTO_ESTADO_PHONE,
   exigirUrlLoopback, hostDoSondaPhone, jpegSintetico, resolverTemasPhonepar,
   urlDoPost, validarDespejoPhone,
 } from './par-telas/phone-apoio.mjs';
@@ -289,7 +291,7 @@ function escreverDeskTema(paths, tema) {
  * DESK_TEST em 127.0.0.1, dump viewer + foto) ou um dos estados da sonda
  * (seen/received/error: DESK_TEST + loopback/TEST-NET-1, janela mostrada
  * pelo inspector, segundo despejo depois da mudança de estado).
- * @param {string} tema @param {'popover'|'pagina'|'seen'|'received'|'error'} fase
+ * @param {string} tema @param {'popover'|'pagina'|'seen'|'received'|'error'|'expired'} fase
  * @param {{base: string, userDataDir: string, runtimeDir: string}} iso
  * @param {{runtime: string, sessao: string}} paths
  * @returns {Promise<{url: string}>}
@@ -324,8 +326,8 @@ async function fotografarTema(tema, fase, iso, paths) {
       throw new Error(`${erroCdp instanceof Error ? erroCdp.message : String(erroCdp)}; exit=${filho.exitCode}; logErr=${logErr.slice(-1500)}`);
     }
     cliente = clienteCdp(wsUrl);
-    const esperar = async (/** @type {string} */ expr, /** @type {string} */ rotulo) => {
-      const fim = Date.now() + 60000;
+    const esperar = async (/** @type {string} */ expr, /** @type {string} */ rotulo, /** @type {number} */ limiteMs = 60000) => {
+      const fim = Date.now() + limiteMs;
       while (Date.now() < fim) {
         if (filho.exitCode !== null) throw new Error(`Electron morreu (exit=${filho.exitCode}) esperando ${rotulo}; logErr=${logErr.slice(-800)}`);
         if (await cliente.ev(expr)) return true;
@@ -385,10 +387,17 @@ async function fotografarTema(tema, fase, iso, paths) {
     }
     /* seen/received: loopback nas costuras da fiel; GET marca seen e limpa a
        dica de isolamento de 30 s (phone-photo.mjs:90-96); POST sintético
-       (mesmo JPEG do teste Rust) recebe a foto; segundo despejo depois. */
+       (mesmo JPEG do teste Rust) recebe a foto; segundo despejo depois.
+       expired: nenhum GET/POST (pedido válido reinicia o timer via touch());
+       a ociosidade real de 600 s (phone-host.cjs:157, core.idleMs() 600000)
+       desliga o host e dispara EvIdle → PhoneExpired (phone-host.cjs:255-260);
+       o renderer pinta "Desligou depois de 10 minutos sem uso." (stateText
+       phone-photo.mjs:59-65) e mostra "Ligar de novo". */
     exigirUrlLoopback(url);
     await esperar(exprAssentou, `popover assentado (${fase})`);
-    if (fase === 'seen') {
+    if (fase === 'expired') {
+      await esperar(`(async () => { const s = await window.desk.phoneStatus(); return !!s && s.state === 'expired' && (document.querySelector('#phone-state')?.textContent || '').trim() === ${JSON.stringify(TEXTO_ESTADO_PHONE.expired)}; })()`, 'expired pintado (ociosidade 600 s)', LIMITE_OCIOSIDADE_MS);
+    } else if (fase === 'seen') {
       const respGet = await fetch(url, {signal: AbortSignal.timeout(15000)});
       if (respGet.status !== 200) throw new Error(`GET loopback (seen): recebido HTTP ${respGet.status}; esperado 200 da página do celular`);
       await respGet.text();

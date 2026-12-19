@@ -182,6 +182,17 @@ test('sonda phonepare: ramo sem QR do error e segundo despejo por pedido do harn
   assert.ok(casca.includes('phone-pop-assentado-sem-qr'), 'casca.html regenerado embute o ramo sem QR');
 });
 
+test('sonda phonepare: ociosidade do host pinta expired e o segundo despejo espera o estado', () => {
+  const shim = fs.readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
+  assert.match(shim, /estadoPedido === 'expired'/, 'o segundo despejo trata o estado expired');
+  assert.match(shim, /LIMITE_OCIOSIDADE_MS = 700000/, 'a espera longa cobre os 600 s de ociosidade sem flag nova');
+  assert.match(shim, /status\?\.state === 'expired'/, 'confere o status real expired (casca_phone_status) depois do texto');
+  assert.match(shim, /textoEsperado, LIMITE_OCIOSIDADE_MS/, 'espera o texto de #phone-state por até o teto de ociosidade');
+  const casca = fs.readFileSync(new URL('../casca.html', import.meta.url), 'utf8');
+  assert.ok(casca.includes("estadoPedido === 'expired'"), 'casca.html regenerado embute o ramo expired');
+  assert.ok(casca.includes('LIMITE_OCIOSIDADE_MS = 700000'), 'casca.html regenerado embute a espera longa do expired');
+});
+
 test('phoneStop desliga e é idempotente (segunda chamada segue parada, sem erro)', async () => {
   const parado = await desk.phoneStop();
   assert.equal(parado.state, 'stopped');
