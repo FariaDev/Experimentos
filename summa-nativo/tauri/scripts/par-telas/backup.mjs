@@ -18,6 +18,14 @@ export default {
   opcoesEstado: OPCOES_BACKUP_PREVIA,
   precisaDestinoBackup: PRECISA_DESTINO_BACKUP,
   escopo: escopoId('mesa-backup-panel'),
+  /* Isenção única do comparador estrutural (Duet 19/12 09:2x): o corte Git
+     do Lucas (18/12; PARIDADE.md item 2 / RESULTADO-CORTE-GIT-BACKUP.md)
+     removeu do porte só o rótulo "Versionar no Git" e o checkbox
+     #mesa-bkp-git; a fiel 1.5.3 ainda os emite. Nada mais é isento. */
+  isencaoComparadorFiel: [
+    {tag: 'label', texto: 'Versionar no Git'},
+    {tag: 'input', id: 'mesa-bkp-git'},
+  ],
   fiel: async ({cdp, aguardar}) => {
     await clicarSeletorFiel(cdp, '#study-menu .nav-trigger');
     await cdp.esperar('menu Estudar aberto',

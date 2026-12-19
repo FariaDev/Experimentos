@@ -16,6 +16,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import {INSTANTE_CONGELADO_MS, conferirEstadoTravado, montarEstadoTravado} from '../scripts/semente-estado-travado.mjs';
+import {compararEstruturas, filtrarLinhasIsentas} from '../scripts/estrutural.mjs';
 import {TELAS} from '../scripts/par-telas/index.mjs';
 import {validarSemMarcadoresB7} from '../scripts/par-telas/sidechat-apoio.mjs';
 
@@ -263,6 +264,41 @@ test('validador backup: aceita a aba Backup esperada e recusa Git no porte, B.7 
       recusar(base, {lado, todas: [...base, selo], tema}, `selo Caderno 1 (${lado}, ${tema})`);
     }
   }
+});
+
+test('comparador do backup: isenta so rotulo "Versionar no Git" e #mesa-bkp-git (corte 18/12), nada mais', () => {
+  const def = TELAS.backup;
+  assert.deepEqual(def.isencaoComparadorFiel, [
+    {tag: 'label', texto: 'Versionar no Git'},
+    {tag: 'input', id: 'mesa-bkp-git'},
+  ]);
+  const comCaixa = (linhas) => linhas.map((l) => ({...l, rect: [0, 0, 1, 1], estilo: {}}));
+  const fiel = linhasBackupBase({comGit: true});
+  const porte = linhasBackupBase({comGit: false});
+  assert.equal(fiel.length - porte.length, 2, 'a fiel tem exatamente o rotulo e o checkbox Git a mais');
+  const semIsencao = compararEstruturas(comCaixa(fiel), comCaixa(porte)).falhas;
+  assert.equal(semIsencao.filter((f) => f.startsWith('FALTA-NO-PORTE ')).length, 2,
+    `sem isencao deveriam faltar so o rotulo e o checkbox; recebido ${JSON.stringify(semIsencao)}`);
+  const fielIsento = filtrarLinhasIsentas(fiel, def.isencaoComparadorFiel);
+  assert.equal(fielIsento.length, porte.length);
+  assert.deepEqual(compararEstruturas(comCaixa(fielIsento), comCaixa(porte)).falhas, [],
+    'com a isencao so do rotulo + checkbox Git o par fica limpo');
+  const secao = 'body>dialog:nth-of-type(16)>form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(1)>section:nth-of-type(1)';
+  const outroRotulo = [...fiel, linha(`${secao}>label:nth-of-type(9)`, 'label', 'Pasta do repositório de backup')];
+  const isentoOutroRotulo = filtrarLinhasIsentas(outroRotulo, def.isencaoComparadorFiel);
+  assert.equal(isentoOutroRotulo.length, fielIsento.length + 1, 'outro rotulo Git nao pode ser isentado');
+  const faltasOutroRotulo = compararEstruturas(comCaixa(isentoOutroRotulo), comCaixa(porte)).falhas;
+  assert.ok(faltasOutroRotulo.some((f) => f.startsWith('FALTA-NO-PORTE ') && f.includes('label:nth-of-type(9)')),
+    `rotulo Git diferente continua faltando; recebido ${JSON.stringify(faltasOutroRotulo)}`);
+  const outroCampo = [...fiel, linha(`${secao}>input:nth-of-type(9)`, 'input', '', {id: 'mesa-bkp-gitroot'})];
+  const isentoOutroCampo = filtrarLinhasIsentas(outroCampo, def.isencaoComparadorFiel);
+  assert.equal(isentoOutroCampo.length, fielIsento.length + 1, 'outro campo Git (#mesa-bkp-gitroot) nao pode ser isentado');
+  const faltasOutroCampo = compararEstruturas(comCaixa(isentoOutroCampo), comCaixa(porte)).falhas;
+  assert.ok(faltasOutroCampo.some((f) => f.startsWith('FALTA-NO-PORTE ') && f.includes('input:nth-of-type(9)')),
+    `campo Git diferente continua faltando; recebido ${JSON.stringify(faltasOutroCampo)}`);
+  const sobraNoPorte = compararEstruturas(comCaixa(fielIsento), comCaixa(fiel)).falhas;
+  assert.equal(sobraNoPorte.filter((f) => f.startsWith('SOBRA-NO-PORTE ')).length, 2,
+    'porte com controles Git continua acusando SOBRA-NO-PORTE; recebido ' + JSON.stringify(sobraNoPorte));
 });
 
 test('marcadores B.7: validarSemMarcadoresB7 recusa · agora, Caderno 1 e Simulado ... B.7 nomeando recebido/esperado', () => {
