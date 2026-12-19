@@ -91,6 +91,7 @@ export function opcoesAmbienteDaTela(definicao, lado, contexto = {}) {
       SUMMA_NATIVO_CASCA_DIR: raiz,
       SUMMA_NATIVO_TEMA: tema,
       SUMMA_NATIVO_TUTOR_FAKE: '1',
+      SUMMA_NATIVO_FAKE_OPENCODE: FAKE_OPENCODE_PADRAO,
       SUMMA_NATIVO_LADO_PROVA: 'estrutura',
       SUMMA_NATIVO_RELOGIO_PROVA: String(INSTANTE_CONGELADO_MS),
       LANG: idioma.env,
