@@ -1,0 +1,7 @@
+codigo=0 sinal=null
+
+DevTools listening on ws://127.0.0.1:57387/devtools/browser/e552aa98-6a18-41df-9485-4246c7b25348
+Error occurred in handler for 'pi-connect': Error: err.opencode.notFound
+    at acquireReady (/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153/src/agents/opencode-serve-owner.cjs:194:23) {
+  notSent: true
+}

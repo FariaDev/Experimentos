@@ -10,8 +10,12 @@ import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 
 import {
-  ESTADOS_PHONE, TEXTO_ESTADO_PHONE, TEXTO_LIGAR_DE_NOVO, TEXTO_PARAR,
-  estadoPhone, hashEstadoPhone, validarPhoneEstado,
+  CHAVE_PEDIDO_SEGUNDO_DESPEJO, CHAVE_SEGUNDO_DESPEJO, ESTADOS_PHONE,
+  ESTADOS_SONDA_PHONE, HOST_PHONE_LOOPBACK, HOST_PHONE_TESTNET,
+  TEXTO_ESTADO_PHONE, TEXTO_LIGAR_DE_NOVO, TEXTO_PARAR,
+  b64PedidoSegundoDespejo, estadoPhone, exigirUrlLoopback, hashEstadoPhone,
+  hostDoSondaPhone, jpegSintetico, resolverTemasPhonepar, urlDoPost,
+  validarDespejoPhone, validarPhoneEstado,
 } from '../scripts/par-telas/phone-apoio.mjs';
 import {TELAS} from '../scripts/par-telas/index.mjs';
 
@@ -51,6 +55,44 @@ function textoDoEstado(linhas) {
   return String(linhas.find((l) => l.attrs?.id === 'phone-state')?.texto ?? '');
 }
 
+/** Despejo compacto (formato do `despejarEstrutura`) com #phone-pop, QR e URL efêmera. */
+function despejoCompacto(textoEstado, token, extra = []) {
+  return {
+    locale: 'pt-BR',
+    propriedades: ['color'],
+    estilos: [['rgb(0, 0, 0)']],
+    tags: ['div', 'p', 'div', 'svg', 'path', 'code', 'button'],
+    linhas: [
+      [-1, 0, 1, '', {}, [0, 0, 1191, 731], 0],
+      [0, 0, 1, '', {id: 'phone-pop'}, [0, 0, 320, 200], 0],
+      [1, 1, 3, textoEstado, {id: 'phone-state', role: 'status'}, [0, 20, 300, 20], 0],
+      [1, 1, 2, 'Ou digite no navegador do celular:', {id: 'phone-address-row'}, [0, 120, 300, 20], 0],
+      [1, 2, 1, '', {id: 'phone-qr'}, [0, 30, 100, 100], 0],
+      [4, 3, 1, '', {'aria-hidden': 'true'}, [0, 0, 100, 100], 0],
+      [5, 4, 1, '', {d: `M0 0h1v1h-1z-${token}`}, [0, 0, 10, 10], 0],
+      [1, 5, 1, `http://127.0.0.1:55555/${token}`, {id: 'phone-address'}, [0, 140, 200, 20], 0],
+      [1, 6, 1, TEXTO_PARAR, {id: 'phone-stop'}, [0, 170, 40, 20], 0],
+      ...extra,
+    ],
+  };
+}
+
+/** Despejo compacto do estado error: sem QR/endereço/Parar, com "Ligar de novo". */
+function despejoErroCompacto(semReiniciar = false) {
+  return {
+    locale: 'pt-BR',
+    propriedades: ['color'],
+    estilos: [['rgb(0, 0, 0)']],
+    tags: ['div', 'p', 'button'],
+    linhas: [
+      [-1, 0, 1, '', {}, [0, 0, 1191, 731], 0],
+      [0, 0, 1, '', {id: 'phone-pop'}, [0, 0, 320, 200], 0],
+      [1, 1, 3, TEXTO_ESTADO_PHONE.error, {id: 'phone-state', role: 'status'}, [0, 20, 300, 40], 0],
+      ...(semReiniciar ? [] : [[1, 2, 2, TEXTO_LIGAR_DE_NOVO, {id: 'phone-restart'}, [0, 170, 100, 20], 0]]),
+    ],
+  };
+}
+
 test('estados: os seis do renderer têm texto igual ao catálogo pt-BR e ao stateText', () => {
   assert.deepEqual(ESTADOS_PHONE.map((e) => e.id), ['waiting', 'seen', 'received', 'stopped', 'expired', 'error']);
   assert.deepEqual(TEXTO_ESTADO_PHONE, {
@@ -84,16 +126,19 @@ test('estados: os seis do renderer têm texto igual ao catálogo pt-BR e ao stat
   }
 });
 
-test('alcance: só waiting e stopped têm par nos dois lados; os bloqueios nomeiam o que falta', () => {
+test('alcance: waiting/seen/received/stopped/error têm par nos dois lados; expired segue bloqueado no porte', () => {
   const ambos = ESTADOS_PHONE.filter((e) => e.alcance.fiel === 'ok' && e.alcance.porte === 'ok').map((e) => e.id);
-  assert.deepEqual(ambos.sort(), ['stopped', 'waiting']);
-  assert.match(estadoPhone('received').bloqueioPorte, /URL|token|POST/i);
-  assert.match(estadoPhone('received').bloqueioPorte, /sonda|despejo/i);
-  assert.match(estadoPhone('seen').bloqueioPorte, /URL|GET/i);
+  assert.deepEqual(ambos.sort(), ['error', 'received', 'seen', 'stopped', 'waiting']);
+  assert.ok(ESTADOS_PHONE.every((e) => e.alcance.fiel === 'ok'), 'fiel alcança os seis estados');
   assert.match(estadoPhone('expired').bloqueioPorte, /600|240|10 min|ociosidade/i);
-  assert.match(estadoPhone('error').bloqueioFiel, /TEST_MODE|oculta|janela/i);
+  assert.equal(estadoPhone('expired').alcance.porte, 'bloqueado');
+  for (const id of ['seen', 'received', 'error']) {
+    assert.equal(estadoPhone(id).bloqueioFiel, undefined, `${id}: sem bloqueioFiel`);
+    assert.equal(estadoPhone(id).bloqueioPorte, undefined, `${id}: sem bloqueioPorte`);
+    assert.equal(estadoPhone(id).tela, undefined, `${id} não pode ter tela sem par no phonepar`);
+  }
   assert.equal(estadoPhone('stopped').tela, 'phone-stopped');
-  for (const id of ['seen', 'received', 'expired', 'error']) assert.equal(estadoPhone(id).tela, undefined, `${id} não pode ter tela sem par`);
+  assert.equal(estadoPhone('expired').tela, undefined, 'expired não pode ter tela sem par');
   assert.throws(() => estadoPhone('off'), (erro) => {
     assert.match(erro.message, /recebido/);
     assert.match(erro.message, /esperado/);
@@ -139,6 +184,10 @@ test('hash: sha256 estável por estado e distinto entre os seis estados', () => 
   assert.equal(new Set(hashes).size, ESTADOS_PHONE.length, `hashes repetidos: ${hashes.join(', ')}`);
   assert.equal(hashEstadoPhone('stopped'), hashEstadoPhone('stopped'));
   assert.equal(hashEstadoPhone('received'), hashEstadoPhone('received'));
+  /* Contratos cobertos pelo par phonepar (alcance ok nos dois lados). */
+  assert.equal(hashEstadoPhone('seen'), 'ac2018dbfd8bea93405f3632d72a00c34280bab02b73d8fb00a160b689e06538');
+  assert.equal(hashEstadoPhone('received'), '4d54ecf38692714a69460f7c38bb2e59a411f3b0feeb4a89c5d87cc487076637');
+  assert.equal(hashEstadoPhone('error'), '3da1e5b0db3582507f47d3dc0f80762d5b4a5c668a15ab3f37e947eb5cfbca37');
   assert.throws(() => hashEstadoPhone('starting'), (erro) => {
     assert.match(erro.message, /recebido/);
     assert.match(erro.message, /esperado/);
@@ -168,4 +217,127 @@ test('tela phone-stopped: estado travado caderno-vazio com o viewport medido e v
     assert.match(erro.message, /agora|B\.7/);
     return true;
   }, 'phone-stopped: recusa Plano · agora no despejo completo');
+});
+
+test('sonda phonepar: hosts por estado, JPEG sintético, URLs só em loopback e pedido do segundo despejo', () => {
+  assert.deepEqual([...ESTADOS_SONDA_PHONE], ['seen', 'received', 'error']);
+  assert.equal(HOST_PHONE_LOOPBACK, '127.0.0.1');
+  assert.equal(HOST_PHONE_TESTNET, '192.0.2.1');
+  assert.equal(hostDoSondaPhone('seen'), '127.0.0.1');
+  assert.equal(hostDoSondaPhone('received'), '127.0.0.1');
+  assert.equal(hostDoSondaPhone('error'), '192.0.2.1');
+  assert.throws(() => hostDoSondaPhone('expired'), (erro) => {
+    assert.match(erro.message, /recebido/);
+    assert.match(erro.message, /esperado/);
+    return true;
+  });
+  /* Mesmos 24 bytes do `jpeg_sintetico` do teste Rust (phone.rs:990-1001). */
+  const jpeg = jpegSintetico();
+  assert.equal(jpeg.length, 24);
+  assert.deepEqual([...jpeg], [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x07, 0x4a, 0x46, 0x49, 0x46, 0x00,
+    0xff, 0xda, 0x00, 0x06, 0x01, 0x02, 0x03, 0x04, 0x09, 0x09, 0x09, 0xff, 0xd9]);
+  assert.equal(urlDoPost('http://127.0.0.1:54321/TOKEN_sintetico'), 'http://127.0.0.1:54321/TOKEN_sintetico/photo');
+  for (const fora of ['http://192.168.0.10:53211/TOKEN', 'http://192.0.2.1:53211/TOKEN', 'https://127.0.0.1:1/TOKEN', '']) {
+    assert.throws(() => exigirUrlLoopback(fora), (erro) => {
+      assert.match(erro.message, /recebido/);
+      assert.match(erro.message, /esperado/);
+      return true;
+    }, `aceitou URL fora do loopback: ${fora}`);
+    assert.throws(() => urlDoPost(fora), /recebido/);
+  }
+  assert.equal(CHAVE_PEDIDO_SEGUNDO_DESPEJO, 'sonda-phonepar-2-pedido');
+  assert.equal(CHAVE_SEGUNDO_DESPEJO, 'sonda-phonepar-2');
+  for (const id of ['seen', 'received']) {
+    const pedido = JSON.parse(Buffer.from(b64PedidoSegundoDespejo(id), 'base64').toString('utf8'));
+    assert.deepEqual(pedido, {estado: id, texto: TEXTO_ESTADO_PHONE[id]});
+  }
+  assert.throws(() => b64PedidoSegundoDespejo('error'), /recebido/);
+  assert.equal(resolverTemasPhonepar('ambos').join(','), 'claro,escuro');
+  assert.equal(resolverTemasPhonepar('claro').join(','), 'claro');
+  assert.throws(() => resolverTemasPhonepar('medio'), /recebido/);
+});
+
+test('sonda phonepar: validador do despejo compacto aceita seen/received/error e recusa troca', () => {
+  assert.deepEqual(estadoPhone('seen').fluxo, {state: 'waiting', count: 0, seen: true});
+  assert.deepEqual(estadoPhone('received').fluxo, {state: 'received', count: 1, seen: false});
+  assert.deepEqual(estadoPhone('error').fluxo, {state: 'error', count: 0, seen: false});
+  const seen = despejoCompacto(TEXTO_ESTADO_PHONE.seen, 'TOKENseen');
+  const received = despejoCompacto(TEXTO_ESTADO_PHONE.received, 'TOKENrec');
+  assert.doesNotThrow(() => validarDespejoPhone('seen', seen, {lado: 'fiel'}));
+  assert.doesNotThrow(() => validarDespejoPhone('received', received, {lado: 'porte'}));
+  assert.doesNotThrow(() => validarDespejoPhone('error', despejoErroCompacto(), {lado: 'fiel'}));
+  const trocado = despejoCompacto(TEXTO_ESTADO_PHONE.waiting, 'TOKENseen');
+  assert.throws(() => validarDespejoPhone('seen', trocado, {lado: 'fiel'}), (erro) => {
+    assert.match(erro.message, /recebido/);
+    assert.match(erro.message, /esperado/);
+    assert.ok(erro.message.includes(TEXTO_ESTADO_PHONE.seen));
+    return true;
+  });
+  assert.throws(() => validarDespejoPhone('error', despejoErroCompacto(true), {lado: 'porte'}), /#phone-restart/);
+  const fora = despejoCompacto(TEXTO_ESTADO_PHONE.seen, 'TOKENseen', [[0, 2, 2, 'fora', {id: 'fora-do-pop'}, [0, 0, 10, 10], 0]]);
+  assert.doesNotThrow(() => validarDespejoPhone('seen', fora, {lado: 'fiel'}));
+  assert.throws(() => validarDespejoPhone('seen', {locale: 'pt-BR', propriedades: [], estilos: [], tags: [], linhas: []}, {lado: 'fiel'}), /#phone-pop/);
+});
+
+test('comparador phonepar: cinco estados×dois temas, máscara URL/QR e recorte #phone-pop', async () => {
+  const {ESTADOS_PHONEPAR, TEMAS_PHONEPAR, apagarUrlQr, apagarUrlELimparQr, prepararEscopoPhonepar, compararParPhonepar} =
+    await import('../scripts/comparar-phonepar.mjs');
+  assert.deepEqual([...ESTADOS_PHONEPAR], ['popover', 'pagina', 'seen', 'received', 'error']);
+  assert.deepEqual([...TEMAS_PHONEPAR], ['claro', 'escuro']);
+  assert.equal(apagarUrlQr('url=http://127.0.0.1:51234/TOKENabc fim'), 'url=<URL-QR> fim');
+  const limpas = apagarUrlELimparQr([{caminho: 'body>code:nth-of-type(1)', tag: 'code', texto: 'http://127.0.0.1:1/T',
+    attrs: {id: 'phone-address', title: 'http://127.0.0.1:1/T'}, rect: [0, 0, 10, 10], estilo: {}}]);
+  assert.equal(limpas[0].texto, '<URL-QR>');
+  assert.equal(limpas[0].attrs.title, '<URL-QR>');
+  const seenFiel = despejoCompacto(TEXTO_ESTADO_PHONE.seen, 'TOKfiel');
+  const seenPorte = despejoCompacto(TEXTO_ESTADO_PHONE.seen, 'TOKporte');
+  assert.deepEqual(compararParPhonepar(seenFiel, seenPorte, 'seen'), {falhas: [], avisos: []});
+  const recFiel = despejoCompacto(TEXTO_ESTADO_PHONE.received, 'TOKfiel');
+  const recPorte = despejoCompacto(TEXTO_ESTADO_PHONE.received, 'TOKporte');
+  assert.deepEqual(compararParPhonepar(recFiel, recPorte, 'received'), {falhas: [], avisos: []});
+  const errado = despejoCompacto(TEXTO_ESTADO_PHONE.waiting, 'TOKporte');
+  assert.ok(compararParPhonepar(recFiel, errado, 'received').falhas.some((f) => f.startsWith('TEXTO ')));
+  assert.deepEqual(compararParPhonepar(despejoErroCompacto(), despejoErroCompacto(), 'error'), {falhas: [], avisos: []});
+  assert.ok(compararParPhonepar(despejoErroCompacto(), despejoErroCompacto(true), 'error').falhas.some((f) => f.startsWith('FALTA-NO-PORTE ')));
+  const fora = [[0, 2, 2, 'fora do popover', {id: 'fora-do-pop'}, [0, 0, 10, 10], 0]];
+  const comFora = despejoCompacto(TEXTO_ESTADO_PHONE.seen, 'TOKfiel', fora);
+  assert.equal(prepararEscopoPhonepar(comFora, 'seen').some((l) => l.texto === 'fora do popover'), false);
+  assert.equal(prepararEscopoPhonepar(comFora, 'pagina').some((l) => l.texto === 'fora do popover'), true);
+  const semQr = despejoCompacto(TEXTO_ESTADO_PHONE.seen, 'TOKfiel');
+  assert.equal(prepararEscopoPhonepar(semQr, 'seen').some((l) => l.tag === 'path'), false, 'descendentes do svg do QR saem do escopo');
+});
+
+test('harness phonepar: ambiente loopback/TEST-NET, win.show pelo inspector e pedido do segundo despejo', async () => {
+  const fiel = await import('../scripts/capturar-153-phonepar.mjs');
+  const porte = await import('../scripts/provar-tauri-phonepar.mjs');
+  assert.deepEqual(fiel.opcoesAmbientePhoneparFiel('popover'), {});
+  assert.deepEqual(fiel.opcoesAmbientePhoneparFiel('pagina'), {DESK_TEST: '1', LEARNING_DESK_PHONE_HOST: '127.0.0.1'});
+  assert.deepEqual(fiel.opcoesAmbientePhoneparFiel('seen'), {DESK_TEST: '1', LEARNING_DESK_PHONE_HOST: '127.0.0.1'});
+  assert.deepEqual(fiel.opcoesAmbientePhoneparFiel('received'), {DESK_TEST: '1', LEARNING_DESK_PHONE_HOST: '127.0.0.1'});
+  assert.deepEqual(fiel.opcoesAmbientePhoneparFiel('error'), {DESK_TEST: '1', LEARNING_DESK_PHONE_HOST: '192.0.2.1'});
+  const expr = fiel.expressaoMostrarJanela();
+  assert.ok(expr.includes('BrowserWindow.getAllWindows()'), 'win.show usa BrowserWindow.getAllWindows()');
+  assert.ok(expr.includes('.show()'), 'win.show chama show()');
+  assert.ok(expr.includes('isVisible()'), 'win.show confere isVisible()');
+  assert.equal(porte.hostDaFasePorte('popover', '192.168.1.9'), '192.168.1.9');
+  assert.equal(porte.hostDaFasePorte('pagina', '192.168.1.9'), '127.0.0.1');
+  assert.equal(porte.hostDaFasePorte('seen', '192.168.1.9'), '127.0.0.1');
+  assert.equal(porte.hostDaFasePorte('received', '192.168.1.9'), '127.0.0.1');
+  assert.equal(porte.hostDaFasePorte('error', '192.168.1.9'), '192.0.2.1');
+  const fonteFiel = readFileSync(path.join(RAIZ_TAURI, 'scripts/capturar-153-phonepar.mjs'), 'utf8');
+  const fontePorte = readFileSync(path.join(RAIZ_TAURI, 'scripts/provar-tauri-phonepar.mjs'), 'utf8');
+  assert.ok(fonteFiel.includes('--inspect='), 'fiel abre o inspector do main');
+  assert.ok(fonteFiel.includes('mostrarJanelaFiel('), 'fiel mostra a janela oculta do DESK_TEST pelo inspector');
+  assert.ok(fonteFiel.includes('validarDespejoPhone('), 'fiel valida o despejo de cada estado');
+  assert.ok(fonteFiel.includes('jpegSintetico('), 'fiel manda o JPEG sintético no POST');
+  assert.ok(fonteFiel.includes('urlDoPost('), 'fiel usa a URL da foto em loopback');
+  assert.ok(fonteFiel.includes('fiel-${tema}-${fase}'), 'fiel despeja o segundo despejo no arquivo por estado');
+  const iGet = fonteFiel.indexOf('const respGet');
+  const iPost = fonteFiel.indexOf("method: 'POST'");
+  assert.ok(iGet > 0 && iPost > iGet, 'GET loopback antes do POST no estado received');
+  assert.ok(fontePorte.includes('hostDaFasePorte(fase, lan)'), 'porte escolhe o host por fase (loopback/TEST-NET)');
+  assert.ok(fontePorte.includes('b64PedidoSegundoDespejo('), 'porte pede o segundo despejo pelo kept do harness');
+  assert.ok(fontePorte.includes('CHAVE_SEGUNDO_DESPEJO'), 'porte lê o despejo da chave sonda-phonepar-2');
+  assert.ok(fontePorte.includes('validarDespejoPhone('), 'porte valida o despejo de cada estado');
+  assert.ok(fontePorte.includes('gravado2 b64='), 'porte espera o log do segundo despejo');
 });
