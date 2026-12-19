@@ -9,9 +9,11 @@
    como aviso estrito quando texto e caixa do nó são iguais e o nó é um
    dos elementos cujo CSS da 1.5.3 usa display:-webkit-box (`.conv-preview`
    em #conversations-pop/#conv-list, `.model-row-note` em #model-pop e os
-   `<q>` das Marcas); cor `oklab`/`oklch`/`color-mix` só como aviso quando
-   a cor efetiva em sRGB 8 bits e alfa é idêntica (delta 0 por canal,
-   regra do Duet 16/12 20:25; `comparar-cor-efetiva.mjs`). Sem lançamento
+   `<q>` das Marcas); cor `oklab`/`oklch` só como aviso quando a cor
+   efetiva em sRGB 8 bits e alfa é idêntica (delta 0 por canal, regra do
+   Duet 16/12 20:25; `comparar-cor-efetiva.mjs`). `color-mix` não é aceito:
+   os despejos reais não trazem esse literal e a mistura CSS pré-multiplica
+   o alfa, conta que o comparador não reproduz. Sem lançamento
    de app aqui — quem sobe cada lado é o script de captura da tela (fiel
    via CDP, porte pela sonda), e este módulo só lê os despejos. */
 import {compararCorEfetiva} from './comparar-cor-efetiva.mjs';
@@ -361,18 +363,40 @@ function ehNotaModelo(caminho, registroFiel, registroPorte, mapaFiel, mapaPorte)
 }
 
 /**
+ * Identifica o formulário das Marcas no escopo recortado. O `<form>` real
+ * não tem atributos próprios (`marcas-form-{claro,escuro}-{fiel,porte}`:
+ * `attrs={}`) e o escopo do comparador corta no próprio form, então o
+ * `role="region"`/`aria-label="Marcas"` fica fora. A âncora real que sobra
+ * é o `textarea` filho com `aria-label`/`placeholder` "Nota (opcional)"
+ * nos dois despejos (1.5.3 `desk/src/livros/marcas-view.mjs`). Sem esse
+ * textarea, um `<form>` qualquer com `<q>` não casa.
+ * @param {string} caminho @param {Map<string, Record<string, unknown>>} mapaFiel
+ * @param {Map<string, Record<string, unknown>>} mapaPorte @returns {boolean}
+ */
+function formDeMarcas(caminho, mapaFiel, mapaPorte) {
+  const pai = caminho.slice(0, caminho.lastIndexOf('>'));
+  if (mapaFiel.get(pai)?.tag !== 'form' || mapaPorte.get(pai)?.tag !== 'form') return false;
+  const temNotaOpcional = (/** @type {Map<string, Record<string, unknown>>} */ mapa) =>
+    [...mapa.values()].some((registro) => {
+      if (registro.tag !== 'textarea' || !String(registro.caminho || '').startsWith(`${pai}>`)) return false;
+      const attrs = /** @type {Record<string, unknown> | undefined} */ (registro.attrs);
+      return attrs?.['aria-label'] === 'Nota (opcional)' || attrs?.placeholder === 'Nota (opcional)';
+    });
+  return temNotaOpcional(mapaFiel) && temNotaOpcional(mapaPorte);
+}
+
+/**
  * Identifica os `<q>` das Marcas (`.livros-marcas-ir q` na lista e
  * `.livros-marcas-form q` no formulário; 1.5.3 `desk/src/livros/leitor.css:60`:
- * `display:-webkit-box` + `-webkit-line-clamp:3`). Âncora estrita: pai `form`
- * nos dois lados (formulário; o escopo recortado é o próprio form) ou ancestral
+ * `display:-webkit-box` + `-webkit-line-clamp:3`). Âncoras estritas: form das
+ * Marcas com a nota opcional nos dois lados (`formDeMarcas`) ou ancestral
  * `role="region"` com `aria-label="Marcas"` nos dois despejos (lista; o popover
  * é a region).
  */
 function ehTrechoMarcas(caminho, registroFiel, registroPorte, mapaFiel, mapaPorte) {
   if (registroFiel.tag !== 'q' || registroPorte.tag !== 'q') return false;
   if (!String(registroFiel.texto || '').trim() || registroFiel.texto !== registroPorte.texto) return false;
-  const pai = caminho.slice(0, caminho.lastIndexOf('>'));
-  if (mapaFiel.get(pai)?.tag === 'form' && mapaPorte.get(pai)?.tag === 'form') return true;
+  if (formDeMarcas(caminho, mapaFiel, mapaPorte)) return true;
   for (let corte = caminho.indexOf('>'); corte !== -1; corte = caminho.indexOf('>', corte + 1)) {
     const ancestral = caminho.slice(0, corte);
     const attrsFiel = /** @type {Record<string, unknown> | undefined} */ (mapaFiel.get(ancestral)?.attrs);
@@ -384,15 +408,17 @@ function ehTrechoMarcas(caminho, registroFiel, registroPorte, mapaFiel, mapaPort
 }
 
 const PROPRIEDADES_DE_COR = new Set(['color', 'background-color', 'border-top-color', '::placeholder-color']);
-const TOKEN_COR_SERIALIZADA = /oklab|oklch|color-mix/i;
+const TOKEN_COR_SERIALIZADA = /oklab|oklch/i;
 
 /**
  * Aceita valor de cor divergente só quando os dois lados têm a mesma cor
  * efetiva em sRGB 8 bits e alfa (delta 0 por canal) e ao menos um usa
- * oklab/oklch/color-mix — a serialização de motor aceita pelo Duet
- * (16/12 20:25, `RESULTADO-PROVA-OKLAB.md`; prova em `comparar-cor-efetiva.mjs`).
- * Valor fora dos formatos, delta ≠ 0 ou propriedade que não é de cor segue
- * falha normal. @param {string} nome @param {string} valorFiel @param {string} valorPorte */
+ * oklab/oklch — a serialização de motor aceita pelo Duet (16/12 20:25,
+ * `RESULTADO-PROVA-OKLAB.md`; prova em `comparar-cor-efetiva.mjs`).
+ * `color-mix` nunca é aceito: a mistura pré-multiplica o alfa e nenhum
+ * despejo real traz o literal. Valor fora dos formatos, delta ≠ 0 ou
+ * propriedade que não é de cor segue falha normal.
+ * @param {string} nome @param {string} valorFiel @param {string} valorPorte */
 function corSerializadaDeltaZero(nome, valorFiel, valorPorte) {
   if (!PROPRIEDADES_DE_COR.has(nome)) return null;
   if (!TOKEN_COR_SERIALIZADA.test(`${valorFiel} ${valorPorte}`)) return null;

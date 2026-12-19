@@ -4,11 +4,13 @@
      uma única propriedade divergente, ancorado em:
        * `.model-row-note`: span dentro de #model-pop (1.5.3
          desk/src/model-picker.css:142, -webkit-box + line-clamp:2);
-       * `<q>` das Marcas: filho de form (marcas-form) ou descendente de
-         role=region/aria-label=Marcas (marcas lista), 1.5.3
+       * `<q>` das Marcas: form das Marcas com o textarea "Nota (opcional)"
+         (o form real não tem attrs; o escopo recorta no próprio form) ou
+         descendente de role=region/aria-label=Marcas (marcas lista), 1.5.3
          desk/src/livros/leitor.css:60 (-webkit-box + line-clamp:3);
-   - cor oklab/oklch/color-mix com mesma cor efetiva em sRGB 8 bits e alfa
-     (delta 0 por canal; regra do Duet 16/12 20:25, comparar-cor-efetiva.mjs).
+   - cor oklab/oklch com mesma cor efetiva em sRGB 8 bits e alfa
+     (delta 0 por canal; regra do Duet 16/12 20:25, comparar-cor-efetiva.mjs);
+     color-mix nunca é aceito.
    Qualquer outro caso (fora da âncora, texto/caixa/outra propriedade
    divergente, ordem invertida, delta ≠ 0, rgb sem token) continua falha. */
 import assert from 'node:assert/strict';
@@ -107,7 +109,7 @@ test('model-row-note: negativos continuam falha (fora do #model-pop, tag, texto,
   }
 });
 
-test('q das Marcas (lista em region e formulario) com flow-root × -webkit-box vira aviso; fora da âncora falha', () => {
+test('q das Marcas (lista em region e form com a nota) com flow-root × -webkit-box vira aviso; fora da âncora falha', () => {
   const raizLista = [linha(REGIAO_MARCAS, 'div', '', {role: 'region', 'aria-label': 'Marcas'}, [100, 100, 300, 200], ESTILO_BASE),
     linha(`${REGIAO_MARCAS}>div:nth-of-type(2)`, 'div', '', {}, [100, 120, 300, 100], ESTILO_BASE),
     linha(`${REGIAO_MARCAS}>div:nth-of-type(2)>button:nth-of-type(1)`, 'button', '', {}, [100, 120, 300, 60], ESTILO_BASE)];
@@ -119,7 +121,12 @@ test('q das Marcas (lista em region e formulario) com flow-root × -webkit-box v
   assert.deepEqual(r.falhas, [], `sem falhas; recebido ${JSON.stringify(r.falhas)}`);
   assert.equal(avisosDe(r, /marcas q/).length, 1, `aviso nomeia marcas q; recebido ${JSON.stringify(r.avisos)}`);
 
-  const raizForm = [linha(FORM_MARCAS, 'form', '', {}, [100, 100, 300, 200], ESTILO_BASE)];
+  /* Form real (marcas-form-claro|escuro): attrs={} e, como o escopo recorta
+     no próprio form, a âncora que sobra é o textarea "Nota (opcional)". */
+  const raizForm = [
+    linha(FORM_MARCAS, 'form', '', {}, [100, 100, 300, 200], ESTILO_BASE),
+    linha(`${FORM_MARCAS}>textarea:nth-of-type(1)`, 'textarea', '', {'aria-label': 'Nota (opcional)', placeholder: 'Nota (opcional)'}, [104, 160, 280, 60], ESTILO_BASE),
+  ];
   const ff = [...copiar(raizForm), linha(Q_FORM, 'q', texto, {}, [104, 144, 280, 50], {...ESTILO_BASE, display: 'flow-root'})];
   const fp = [...copiar(raizForm), linha(Q_FORM, 'q', texto, {}, [104, 144, 280, 50], {...ESTILO_BASE, display: '-webkit-box'})];
   const rf = compararEstruturas(ff, fp);
@@ -136,16 +143,44 @@ test('q das Marcas (lista em region e formulario) com flow-root × -webkit-box v
 
   const regiaoOutra = parDe(REGIAO_MARCAS, {role: 'region', 'aria-label': 'Sumário'}, Q_LISTA, {tagNo: 'q', textoFiel: texto});
   assert.ok(falhasDe(compararEstruturas(regiaoOutra.fiel, regiaoOutra.porte), /^ESTILO .* display:/).length === 1, 'region de outro aria não aceita');
+
+  const formGenerico = [linha(FORM_MARCAS, 'form', '', {}, [100, 100, 300, 200], ESTILO_BASE)];
+  const gf = [...copiar(formGenerico), linha(Q_FORM, 'q', texto, {}, [104, 144, 280, 50], {...ESTILO_BASE, display: 'flow-root'})];
+  const gp = [...copiar(formGenerico), linha(Q_FORM, 'q', texto, {}, [104, 144, 280, 50], {...ESTILO_BASE, display: '-webkit-box'})];
+  const rg = compararEstruturas(gf, gp);
+  assert.ok(falhasDe(rg, /^ESTILO .* display:/).length === 1, 'q em form genérico fora de Marcas falha');
+  assert.equal(avisosDe(rg, /marcas q/).length, 0);
+
+  const formOutraNota = [
+    linha(FORM_MARCAS, 'form', '', {}, [100, 100, 300, 200], ESTILO_BASE),
+    linha(`${FORM_MARCAS}>textarea:nth-of-type(1)`, 'textarea', '', {placeholder: 'Comentário'}, [104, 160, 280, 60], ESTILO_BASE),
+  ];
+  const nf = [...copiar(formOutraNota), linha(Q_FORM, 'q', texto, {}, [104, 144, 280, 50], {...ESTILO_BASE, display: 'flow-root'})];
+  const np = [...copiar(formOutraNota), linha(Q_FORM, 'q', texto, {}, [104, 144, 280, 50], {...ESTILO_BASE, display: '-webkit-box'})];
+  const rn = compararEstruturas(nf, np);
+  assert.ok(falhasDe(rn, /^ESTILO .* display:/).length === 1, 'form com textarea de outro placeholder falha');
+  assert.equal(avisosDe(rn, /marcas q/).length, 0);
+
+  const outraPropriedade = [
+    linha(FORM_MARCAS, 'form', '', {}, [100, 100, 300, 200], ESTILO_BASE),
+    linha(`${FORM_MARCAS}>textarea:nth-of-type(1)`, 'textarea', '', {placeholder: 'Nota (opcional)'}, [104, 160, 280, 60], ESTILO_BASE),
+  ];
+  const of = [...copiar(outraPropriedade), linha(Q_FORM, 'q', texto, {}, [104, 144, 280, 50], {...ESTILO_BASE, display: 'flow-root'})];
+  const op = [...copiar(outraPropriedade), linha(Q_FORM, 'q', texto, {}, [104, 144, 280, 50], {...ESTILO_BASE, display: '-webkit-box', color: 'rgb(0, 0, 0)'})];
+  const ro = compararEstruturas(of, op);
+  assert.ok(falhasDe(ro, /^ESTILO .* display:/).length === 1, 'display não é aceito quando outra propriedade diverge');
+  assert.ok(falhasDe(ro, / color: fiel=rgb\(22, 22, 22\) porte=rgb\(0, 0, 0\)/).length === 1, 'outra propriedade falha');
+  assert.equal(avisosDe(ro, /marcas q/).length, 0);
 });
 
-test('oklab/color-mix: aviso só com delta 0 por canal e alfa; delta ≠ 0, rgb sem token ou formato inválido falha', () => {
+test('oklab/oklch: aviso só com delta 0 por canal e alfa; delta 1, sufixo, color-mix ou rgb sem token falha', () => {
   const base = [linha('body>main:nth-of-type(1)', 'main', '', {}, [0, 0, 500, 400], ESTILO_BASE)];
   const no = 'body>main:nth-of-type(1)>span:nth-of-type(1)';
-  const estilo = (cor) => ({...ESTILO_BASE, 'background-color': cor});
   const montar = (corFiel, corPorte, prop = 'background-color', tag = 'span') => ({
     fiel: [...base.map((l) => ({...l, estilo: {...l.estilo}})), linha(no, tag, 'MP', {}, [100, 100, 24, 24], {...ESTILO_BASE, [prop]: corFiel})],
     porte: [...base.map((l) => ({...l, estilo: {...l.estilo}})), linha(no, tag, 'MP', {}, [100, 100, 24, 24], {...ESTILO_BASE, [prop]: corPorte})],
   });
+  const avisosDaProp = (resultado, prop) => resultado.avisos.filter((aviso) => aviso.startsWith('SERIALIZACAO ') && aviso.includes(` ${prop}:`));
 
   const zero = montar(OKLAB_FIEL, OKLAB_PORTE);
   const rZero = compararEstruturas(zero.fiel, zero.porte);
@@ -158,14 +193,41 @@ test('oklab/color-mix: aviso só com delta 0 por canal e alfa; delta ≠ 0, rgb 
   assert.ok(falhasDe(rDelta, /^ESTILO .* background-color: fiel=oklab\(/).length === 1, 'delta != 0 continua falha');
   assert.equal(avisosDe(rDelta, /SERIALIZACAO/).length, 0);
 
+  const deltaUmCanal = montar(OKLAB_FIEL, 'oklab(0.642112 0.185871 -0.0035786 / 0.16)');
+  const rCanal = compararEstruturas(deltaUmCanal.fiel, deltaUmCanal.porte);
+  assert.ok(falhasDe(rCanal, /^ESTILO .* background-color:/).length === 1, 'delta exatamente 1 em r (225 × 224) falha');
+  assert.equal(avisosDe(rCanal, /SERIALIZACAO/).length, 0);
+
   const alfa = montar(OKLAB_FIEL, 'oklab(0.64071 0.185849 -0.003597 / 0.2)');
   const rAlfa = compararEstruturas(alfa.fiel, alfa.porte);
   assert.ok(falhasDe(rAlfa, /^ESTILO .* background-color:/).length === 1, 'alfa diferente continua falha');
   assert.equal(avisosDe(rAlfa, /SERIALIZACAO/).length, 0);
 
+  const alfaUm = montar(OKLAB_FIEL, 'oklab(0.640712 0.185871 -0.0035786 / 0.16392156862745098)');
+  const rAlfaUm = compararEstruturas(alfaUm.fiel, alfaUm.porte);
+  assert.ok(falhasDe(rAlfaUm, /^ESTILO .* background-color:/).length === 1, 'alfa8 com delta 1 falha');
+  assert.equal(avisosDe(rAlfaUm, /SERIALIZACAO/).length, 0);
+
+  const sufixoComponente = montar(OKLAB_FIEL, 'oklab(0.64071x 0.185849 -0.003597 / 0.16)');
+  const rSufixoComponente = compararEstruturas(sufixoComponente.fiel, sufixoComponente.porte);
+  assert.ok(falhasDe(rSufixoComponente, /^ESTILO .* background-color:/).length === 1, 'componente com sufixo (0.64071x) falha');
+  assert.equal(avisosDe(rSufixoComponente, /SERIALIZACAO/).length, 0);
+
+  const sufixoAlfa = montar(OKLAB_FIEL, 'oklab(0.64071 0.185849 -0.003597 / 0.16 lixo)');
+  const rSufixoAlfa = compararEstruturas(sufixoAlfa.fiel, sufixoAlfa.porte);
+  assert.ok(falhasDe(rSufixoAlfa, /^ESTILO .* background-color:/).length === 1, 'alfa com sufixo (0.16 lixo) falha');
+  assert.equal(avisosDe(rSufixoAlfa, /SERIALIZACAO/).length, 0);
+
+  /* color-mix não é aceito no comparador: a mistura pré-multiplica o alfa,
+     então `red × transparent` é rgba(255,0,0,0.5), não rgba(127,0,0,0.5). */
+  const colorMix = montar('color-mix(in srgb, rgb(255, 0, 0), transparent)', 'rgba(127, 0, 0, 0.5)');
+  const rMix = compararEstruturas(colorMix.fiel, colorMix.porte);
+  assert.ok(falhasDe(rMix, /^ESTILO .* background-color:/).length === 1, 'color-mix × rgba(127,...) falha');
+  assert.equal(avisosDe(rMix, /SERIALIZACAO/).length, 0);
+
   const rgbSemToken = montar('rgb(224, 80, 138)', 'rgb(225, 80, 138)');
   const rRgb = compararEstruturas(rgbSemToken.fiel, rgbSemToken.porte);
-  assert.ok(falhasDe(rRgb, /^ESTILO .* background-color:/).length === 1, 'rgb sem oklab/color-mix continua falha');
+  assert.ok(falhasDe(rRgb, /^ESTILO .* background-color:/).length === 1, 'rgb sem oklab/oklch continua falha');
   assert.equal(avisosDe(rRgb, /SERIALIZACAO/).length, 0);
 
   const invalido = montar(OKLAB_FIEL, 'oklab(valor-ruim)');
@@ -178,8 +240,10 @@ test('oklab/color-mix: aviso só com delta 0 por canal e alfa; delta ≠ 0, rgb 
   assert.ok(falhasDe(rNaoCor, /^ESTILO .* border-top-style:/).length === 1, 'propriedade não-cor não aceita');
   assert.equal(avisosDe(rNaoCor, /SERIALIZACAO/).length, 0);
 
-  const corTexto = montar(OKLAB_FIEL, OKLAB_PORTE, 'color');
-  const rTexto = compararEstruturas(corTexto.fiel, corTexto.porte);
-  assert.deepEqual(rTexto.falhas, [], 'propriedade color com delta 0 vira aviso');
-  assert.equal(avisosDe(rTexto, /^SERIALIZACAO .*color/).length, 1);
+  for (const prop of ['color', '::placeholder-color', 'border-top-color']) {
+    const par = montar(OKLAB_FIEL, OKLAB_PORTE, prop);
+    const resultado = compararEstruturas(par.fiel, par.porte);
+    assert.deepEqual(resultado.falhas, [], `${prop} com delta 0 vira aviso`);
+    assert.equal(avisosDaProp(resultado, prop).length, 1, `aviso SERIALIZACAO nomeia ${prop}; recebido ${JSON.stringify(resultado.avisos)}`);
+  }
 });
