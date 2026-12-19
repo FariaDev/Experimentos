@@ -24,7 +24,7 @@ function sanitizarRemoto(url) {
 /** @param {any} ctx */
 export function montarMetodosBackup(ctx) {
   const {
-    invoke, runtime, t, assertOidioso, verificar, previaRestauracao,
+    invoke, runtime, t, guarded, verificar, previaRestauracao,
     aplicarRestauracao, cancelarRestauracao, enviarGit, materiaAtiva,
     cursoParaExportar, argumentosImportacao, pastaAutorizada,
     estatisticaSimples, pastaEstudoDoCurso, escolherPasta,
@@ -145,12 +145,11 @@ export function montarMetodosBackup(ctx) {
       }
       return configurar(patch);
     },
-    backupRun: async (payload) => {
-      assertOidioso();
-      return rodar({reason: 'manual', label: String(payload?.label || '').slice(0, 160)});
-    },
+    backupRun: async (payload) => guarded(() => rodar({
+      reason: 'manual', label: String(payload?.label || '').slice(0, 160),
+    })),
     backupVerify: (id) => verificar(id),
-    backupRestorePreview: (id) => previaRestauracao(id),
+    backupRestorePreview: (id) => guarded(() => previaRestauracao(id)),
     backupRestoreApply: (id, opcoes) => aplicarRestauracao(id, opcoes || {}),
     backupRestoreCancel: (id) => cancelarRestauracao(id),
     backupActiveCourse: async () => materiaAtiva() || {
@@ -158,14 +157,13 @@ export function montarMetodosBackup(ctx) {
       name: idioma() === 'en' ? 'Free' : 'Livre',
       path: '',
     },
-    backupGitPush: () => enviarGit(),
+    backupGitPush: () => guarded(() => enviarGit()),
     sharePickFile: async () => {
       const escolhido = await escolherArquivoMateria();
       if (escolhido) pacotesEscolhidos.add(escolhido);
       return escolhido || null;
     },
-    shareExportCourse: async (payload) => {
-      assertOidioso();
+    shareExportCourse: (payload) => guarded(async () => {
       const curso = await cursoParaExportar();
       const ajustes = await ajustesAgora();
       const validos = [ajustes.destination, ajustes.gitRoot].filter(Boolean);
@@ -182,15 +180,14 @@ export function montarMetodosBackup(ctx) {
         estudoDir: await pastaEstudoDoCurso(curso),
         incluirConversas: payload?.conversations === true,
       });
-    },
+    }),
     shareImportPreview: async (payload) => {
       const args = await argumentosImportacao(payload);
       const info = await estatisticaSimples(args.file).catch(() => null);
       if (!info || info.eh_arquivo !== true) throw new Error(t('err.backup.fileMissing', {source: args.file}));
       return invoke('casca_pacote_preparar', {arquivo: args.file, pastaDestino: args.directory, nome: args.name});
     },
-    shareImportCourse: async (payload) => {
-      assertOidioso();
+    shareImportCourse: (payload) => guarded(async () => {
       const args = await argumentosImportacao(payload);
       const info = await estatisticaSimples(args.file).catch(() => null);
       if (!info || info.eh_arquivo !== true) throw new Error(t('err.backup.fileMissing', {source: args.file}));
@@ -208,7 +205,7 @@ export function montarMetodosBackup(ctx) {
       };
       const dados = await ctx.adotarMaterial(completo);
       return {...completo, data: dados};
-    },
+    }),
     backupOpenFolder: async (valor) => {
       const ajustes = await ajustesAgora();
       const validos = [ajustes.destination, ajustes.gitRoot].filter(Boolean);

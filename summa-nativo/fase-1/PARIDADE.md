@@ -980,6 +980,25 @@ resto 58).
   retomado (roteiros prontos). npm test 565/565, fidelidade 673 ok.
   A virada desta nota segue do orquestrador no merge.
 
+  **Nota datada 19/12/2026 (caderno-r3, código R3, sem virar caixa):**
+  do lado do código, o shim já levava a lista de cursos da config ao
+  backup (`352e2797`/`e18e13e1`, teste A17 em
+  `casca-plano-residuos`), então a prévia da captura de 12/12 nasce
+  com `materials`/`configAvailable`; o que faltava no porte e entrou
+  nesta fatia (`tauri/RESULTADO-CADERNO-R3.md`): (a) o `guarded` fiel
+  do host (`study-backup-host.cjs:9-10`, `main.cjs:270-271`) —
+  backup/share sob `freeMutate` (`err.busy.operation`) e `persist()`
+  antes da operação, exceto automático; (b) `eh_material_remap` do
+  Rust com `estado.json` (= `desk.json` fiel) e
+  `estudo/exam-rounds.json` (= `exam-rounds/<hash>.json` fiel) para
+  `materialsChanges`/realocação/remap (`backup-relocate.cjs:28,39`).
+  O estado vazio puro do Caderno não depende de shim novo (sem
+  semente de revisão/notas/plano desde `sem-semente-revisao`/
+  `sem-semente-porte`; `enriquecerB7` só lê o persistido). Ficam para
+  captura/revisão da orquestradora: par da prévia (materiais + caixa
+  “Usar as cópias restauradas”), confirmar/aplicar, exportar e
+  importar e o estado vazio puro — sem nova sonda aqui.
+
   **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
 
 - **fora: inalcançável na 1.5.3 — Mascote dormindo (`g.tr-z`, `.tr-z1`, `.tr-z2`)** (Duet 18/12, regra (A) do 1:1): prova por `git grep` em `desk/` da v1.5.3: `sleepy` só aparece em `desk/src/mascote/mascote-humor.mjs:14,45` e testes (`desk/tests/mascote.test.mjs:61-62`), sem chamador de produção que o defina; `mascoteView` (`mascote.mjs:66-67`) é o único caminho a `data-humor`, e `createMascote` inicializa `state={mood:humor,wave:false,float:true}` (`mascote.mjs:122`); o único `createMascote` da 1.5.3 é `desk/src/guide.mjs:180` com `humor:'pensando'` (∇ fixo da busca vazia do Guia, `guide.mjs:148-150,180-181`; `desk/tests/guide-ui.mjs:183-184`); `mascoteMarkup` só tem o chamador `desk/phone-cast.cjs:44-47` (`PHONE_CAST` em `:28-32`: ∫ normal, Σ pensando, ∇ aflita; nunca sono). O CSS de `sono` (`trio.css:50-58,74-75`) é inalcançável. **O ∇ `pensando` do guia vazio é alcançável e CONTINUA no porte e no PARIDADE** (não sai): `summa-nativo/tauri/casca-real/src/guide.mjs:176-182` (`mountEmptyMascote` chama `createMascote({personagem:'nabla', humor:'pensando', ...})`, `:148-150` a busca vazia chama `mountEmptyMascote()`) é byte-idêntico à fiel 1.5.3 (`verify:fidelidade` 673) e o Guia por ⌘/ está coberto no item `[x]` de atalhos (linha 1065). Não precisa de captura; fatia `mascote-dormindo-estado` cancelada.
