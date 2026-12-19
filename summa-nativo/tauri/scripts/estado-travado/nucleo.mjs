@@ -63,6 +63,16 @@ export const PREFIXO_STATS_LIVRO_RECAPTURA = 'semente-livros';
 export const COFRE_PASTA_MATERIA = 'Physics I';
 export const COFRE_ROTULO_MATERIA = 'Física I';
 export const COFRE_ESTADO_MATERIA = '---\ncourse: Physics I\n---\n';
+/* Pasta final determinística do cofre nas telas que o exibem/capturam
+   (`materias-cofre` e `opencode-host`): o `vaultPath` é
+   `<base isolada>/runtime/<esta pasta>` nos dois lados, e a base continua
+   única e isolada por lado. O nome é longo (>= 18 chars) de propósito: o
+   campo de caminho da 1.5.3 encurta o meio até 36+18 chars
+   (`casca-real/src/settings/path-fields.mjs:53-96`; `shortenPath` em
+   `link-confirm.mjs:19-22`), então o sufixo aleatório do `mkdtemp` da base
+   fica sempre dentro do trecho escondido e os dois lados exibem o mesmo
+   texto. */
+export const COFRE_PASTA_DETERMINISTICA = 'cofre-sintetico-do-par';
 /* Estado travado sem semente B.7 do Host OpenCode: matéria sem PDF/plano B.7,
    plano vazio, sem review/agenda, `study-stats.json` fresco e modelo do
    catálogo default do serve fake (`testes-fakes/fake-opencode.mjs`), que os
@@ -1046,8 +1056,10 @@ export function montarEstadoTravado(nome, opcoes = {}) {
   const tema = opcoes.tema === 'escuro' ? 'escuro' : 'claro';
   const cursoId = opcoes.cursoId ?? CURSO_ID;
   const nomeCurso = opcoes.nomeCurso ?? MARCADOR_PADRAO;
+  const vaultPathPadrao = nome === 'materias-cofre' || nome === 'opencode-host'
+    ? path.join(raiz, COFRE_PASTA_DETERMINISTICA) : undefined;
   const ctx = {...preset, tema, cursoId, nomeCurso,
-    vaultPath: opcoes.vaultPath ?? (nome === 'materias-cofre' ? raiz : undefined), opencodePath: opcoes.opencodePath,
+    vaultPath: opcoes.vaultPath ?? vaultPathPadrao, opencodePath: opcoes.opencodePath,
     pastaCurso: opcoes.pastaCurso ?? (opcoes.lado === 'fiel' ? nomeCurso : cursoId),
     sessao: opcoes.sessao, criarSessao: opcoes.criarSessao, kindCurso: opcoes.kindCurso, bounds: opcoes.bounds ?? BOUNDS_PADRAO,
     uiLanguage: opcoes.uiLanguage ?? 'pt-BR', semUiLanguage: opcoes.semUiLanguage === true, rotuloSessao: opcoes.rotuloSessao,
@@ -1055,6 +1067,7 @@ export function montarEstadoTravado(nome, opcoes = {}) {
     extrasDesk: opcoes.extrasDesk ?? {}, extrasEstado: opcoes.extrasEstado ?? {}, extrasCurso: opcoes.extrasCurso ?? {},
     pdfNotes: opcoes.pdfNotes ?? TEXTO_PDF_NOTES_VAZIO, tutorSessoes: opcoes.tutorSessoes ?? true};
   mkdirSync(raiz, {recursive: true});
+  if (typeof ctx.vaultPath === 'string' && ctx.vaultPath !== '') mkdirSync(path.resolve(ctx.vaultPath), {recursive: true});
   copiarFixtureLivros(raiz, opcoes.fixture);
   if (ctx.livroRecaptura === true) escreverLivroRecaptura(raiz);
   aplicarExtrasSemanticos(raiz, ctx, opcoes);
