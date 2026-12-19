@@ -950,7 +950,10 @@ function normalizarHistoricoSintetico(opcoes, ctx) {
     const started = segunda.started === undefined ? ctx.instanteMs - DIA_MS : segunda.started;
     exigirOpcao(Number.isFinite(started) && started > 0,
       `montarEstadoTravado: historico.anterior.started=${JSON.stringify(segunda.started)}; esperado número finito > 0`);
-    anterior = {pergunta: segunda.pergunta, resposta: segunda.resposta, started};
+    const preview = segunda.preview === undefined ? '' : segunda.preview;
+    exigirOpcao(typeof preview === 'string',
+      `montarEstadoTravado: historico.anterior.preview=${JSON.stringify(segunda.preview)}; esperado string`);
+    anterior = {pergunta: segunda.pergunta, resposta: segunda.resposta, started, preview};
   }
   return {pergunta: historico.pergunta, resposta: historico.resposta, anterior};
 }
@@ -981,11 +984,11 @@ function escreverHistoricoSintetico(raiz, ctx, opcoes, lado) {
     gravarJson(anteriorCaminho, {
       schemaVersion: 1, engine: 'opencode', id: ID_SESSAO_ANTERIOR,
       nativeSessionId: SESSAO_NATIVA_ANTERIOR, nativeEstablished: true, courseId: ctx.cursoId,
-      started: historico.anterior.started, preview: '',
+      started: historico.anterior.started, preview: historico.anterior.preview,
       messages: mensagensDoTurnoSintetico(historico.anterior.pergunta, historico.anterior.resposta, historico.anterior.started),
     });
     sessoesFake[SESSAO_NATIVA_ANTERIOR] = {messages: []};
-    lista.push({path: anteriorCaminho, started: historico.anterior.started, preview: ''});
+    lista.push({path: anteriorCaminho, started: historico.anterior.started, preview: historico.anterior.preview});
   }
   gravarJson(path.join(raiz, 'fake-seed.json'), {sessions: sessoesFake});
   const arquivoEstado = lado === 'fiel' ? path.join(raiz, 'desk.json') : path.join(raiz, 'estado.json');
