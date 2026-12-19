@@ -1,6 +1,6 @@
 // @ts-check
 /* Semente e roteiros da lista/prévia do Backup (telas backup-restaurar e
-   backup-previa): plano-congelado + backupPrevia semeia mesa-backup.json,
+   backup-previa): caderno-vazio + backupPrevia semeia mesa-backup.json,
    destino fora do runtime com dois snapshots válidos e ledger; os dois lados
    dão o mesmo hash mesmo com raízes temporárias diferentes; os validadores
    aceitam o despejo esperado e recusam ausências nomeando recebido/esperado.
@@ -194,5 +194,23 @@ test('validadores backup-restaurar e backup-previa: aceitam o despejo esperado e
     assert.throws(() => previa.validar(semRemap, {lado: 'fiel'}), (erro) => /recebido/.test(erro.message) && /esperado/.test(erro.message));
     const comConfig = [...comPrevia, {caminho: `${caixa}>label:nth-of-type(2)`, tag: 'label', texto: 'Restaurar também minhas configurações e matérias', attrs: {}}];
     assert.throws(() => previa.validar(comConfig, {lado: 'fiel'}), (erro) => /recebido/.test(erro.message) && /esperado/.test(erro.message));
+    const marcadores = ['Plano · agora', 'Caderno 1', 'Simulado sintético B.7'];
+    for (const [tela, def, boas, lado] of [
+      ['backup-restaurar', restaurar, linhas, 'fiel'],
+      ['backup-previa', previa, comPrevia, 'porte'],
+    ]) {
+      for (const tema of ['claro', 'escuro']) {
+        for (const marcador of marcadores) {
+          const b7 = {caminho: 'body>header:nth-of-type(1)>div:nth-of-type(1)>span:nth-of-type(1)', tag: 'span', texto: marcador, attrs: {}};
+          assert.throws(() => def.validar(boas, {lado, todas: [...boas, b7], tema}),
+            (erro) => /recebido/.test(erro.message) && /esperado/.test(erro.message),
+            `${tela}: recusa marcador B.7 ${JSON.stringify(marcador)} em todas (${tema})`);
+        }
+        const selo = {caminho: 'body>header:nth-of-type(1)>button:nth-of-type(2)', tag: 'button', texto: '1', attrs: {id: 'review-count'}};
+        assert.throws(() => def.validar(boas, {lado, todas: [...boas, selo], tema}),
+          (erro) => /recebido/.test(erro.message) && /esperado/.test(erro.message),
+          `${tela}: recusa selo Caderno 1 (${tema})`);
+      }
+    }
   });
 });
