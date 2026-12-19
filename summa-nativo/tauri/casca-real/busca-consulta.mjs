@@ -105,7 +105,6 @@ export function criarBuscaConsulta({caminhos, rotulosFontes, extracao, nucleos, 
   function hitId(record, doc) {
     const slot = whole(doc?.i) < 0 ? 't' : String(Math.max(0, whole(doc?.i)));
     switch (record.kind) {
-      case 'pi':
       case 'claude':
         return `cv:${record.key}:${slot}`;
       case 'sidechat':

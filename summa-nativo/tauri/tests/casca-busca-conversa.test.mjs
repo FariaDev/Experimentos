@@ -76,35 +76,35 @@ test('conversa: abrir resultado de outra matéria troca de matéria pelo caminho
 });
 
 
-test('conversa: estado salvo duplica título/tópico com kind pi, ocupa vaga no limite e resolve engine pi', async (t) => {
+test('conversa: sessões do estado não geram candidato pi; descritor aparece uma vez e resolve engine claude', async (t) => {
   const fx = montarFixtureBusca();
   t.after(() => fx.limpar());
-  const casca = await subirCascaBusca(fx, 'conversa-pi-estado');
+  const casca = await subirCascaBusca(fx, 'conversa-sem-pi-estado');
   await casca.desk.init();
   const antesDaBusca = casca.comandos.length;
 
   const busca = await casca.desk.studySearch({query: 'Integração por partes', scope: {sources: ['conversa']}, limit: 20});
-  assert.equal(busca.hits.length, 2, 'a conversa do estado e o descritor aparecem os dois (título/tópico em dobro)');
-  assert.deepEqual(busca.hits.map((/** @type {any} */ h) => h.kind), ['pi', 'claude']);
-  assert.equal(busca.hits[0].id, busca.hits[1].id, 'os dois candidatos são o mesmo arquivo');
+  assert.equal(busca.hits.length, 1, 'a conversa aparece só pelo descritor nativo (sem o candidato pi do estado)');
+  assert.deepEqual(busca.hits.map((/** @type {any} */ h) => h.kind), ['claude']);
   assert.equal(busca.hits[0].source, 'conversa');
   assert.equal(busca.hits[0].title, 'Integração por partes');
   assert.equal(busca.hits[0].topic, 'Cálculo integral');
   assert.equal(busca.hits[0].favorite, true);
   assert.match(busca.hits[0].chatId, /^chat-[a-f0-9]{32}$/);
   assert.equal(busca.truncated, false);
+  assert.deepEqual(busca.index, {reused: 0, added: 13, removed: 0, total: 13, incomplete: false});
 
   const limite = await casca.desk.studySearch({query: 'Integração por partes', scope: {sources: ['conversa']}, limit: 1});
   assert.equal(limite.hits.length, 1);
-  assert.equal(limite.hits[0].kind, 'pi', 'a duplicata ocupa a vaga do limite (pi antes de claude)');
-  assert.equal(limite.truncated, true, 'duplicata no limite trunca');
-  assert.deepEqual(limite.index, {reused: 11, added: 4, removed: 0, total: 13, incomplete: false}, 'índice: troca de cache por kind reextrai pi/claude');
+  assert.equal(limite.hits[0].kind, 'claude');
+  assert.equal(limite.truncated, false, 'sem duplicata pi não trunca');
+  assert.deepEqual(limite.index, {reused: 13, added: 0, removed: 0, total: 13, incomplete: false});
 
   const resolvido = await casca.desk.studySearchResolve({id: busca.hits[0].id});
   assert.equal(resolvido.ok, true);
   assert.equal(resolvido.kind, 'conversation');
-  assert.equal(resolvido.engine, 'pi');
-  assert.equal(resolvido.scope, 'runtime');
+  assert.equal(resolvido.engine, 'claude');
+  assert.equal(resolvido.scope, 'course');
   assert.equal(resolvido.courseId, 'calculo');
   assert.equal(resolvido.title, 'Conversa sobre integrais');
   assert.equal(resolvido.sessionPath, fx.sessaoA);
@@ -113,7 +113,7 @@ test('conversa: estado salvo duplica título/tópico com kind pi, ocupa vaga no 
   assert.equal(durante.some((/** @type {string} */ c) => /gravar|quarentenar/.test(c)), false, 'busca e resolve não gravam nada');
 });
 
-test('conversa: pi JSONL sintético no corpus entra como pi pelo parsePiLine e resolve engine pi', async (t) => {
+test('conversa: pi JSONL sintético no corpus não é indexado nem lido (Pi antigo cortado 18/12)', async (t) => {
   const fx = montarFixtureBusca();
   t.after(() => fx.limpar());
   const piFile = path.join(fx.runtime, 'conversations', 'pi-1700000099999.jsonl');
@@ -123,24 +123,12 @@ test('conversa: pi JSONL sintético no corpus entra como pi pelo parsePiLine e r
     JSON.stringify({type: 'message', message: {role: 'assistant', content: [{type: 'text', text: 'Resposta sobre orbitais sintéticos'}], timestamp: 1700000011000}}),
   ].join('\n') + '\n');
 
-  const casca = await subirCascaBusca(fx, 'conversa-pi-jsonl');
+  const casca = await subirCascaBusca(fx, 'conversa-pi-jsonl-cortado');
   await casca.desk.init();
 
   const jsonl = await casca.desk.studySearch({query: 'orbitais sintéticos', scope: {sources: ['conversa']}, limit: 20});
-  const fala = jsonl.hits.find((/** @type {any} */ h) => h.id.endsWith(':0'));
-  assert.ok(fala, 'extrai as falas do pi-*.jsonl sintético');
-  assert.equal(fala.kind, 'pi');
-  assert.equal(fala.role, 'user');
-  assert.equal(fala.title, 'Pergunta sobre orbitais sintéticos');
-  assert.equal(fala.fileName, 'pi-1700000099999.jsonl');
-  assert.equal(fala.when, 1700000010000);
-  assert.equal(fala.snippet, 'Pergunta sobre orbitais sintéticos');
-  assert.ok(jsonl.hits.some((/** @type {any} */ h) => h.id.endsWith(':1') && h.role === 'assistant' && h.when === 1700000011000));
-  const respJsonl = await casca.desk.studySearchResolve({id: fala.id});
-  assert.equal(respJsonl.ok, true);
-  assert.equal(respJsonl.engine, 'pi');
-  assert.equal(respJsonl.scope, 'runtime');
-  assert.equal(respJsonl.courseId, '');
-  assert.equal(respJsonl.sessionPath, piFile);
-  assert.equal(respJsonl.title, '');
+  assert.deepEqual(jsonl.hits, [], 'pi-*.jsonl não gera hit de busca');
+  assert.equal(jsonl.hits.some((/** @type {any} */ h) => h.kind === 'pi'), false);
+  assert.equal(casca.chamadasComArgs.some(({comando, args}) => (comando === 'casca_legado_ler' || comando === 'casca_legado_ler_base64')
+    && String(args?.relativo || '').includes('pi-1700000099999.jsonl')), false, 'busca não lê o .jsonl pi antigo');
 });

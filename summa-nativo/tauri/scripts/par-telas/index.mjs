@@ -9,10 +9,19 @@ import busca from './busca.mjs';
 import leitores from './leitores.mjs';
 import marcas from './marcas.mjs';
 import marcasForm from './marcas-form.mjs';
+import menuEn from './menu-en.mjs';
+import menuPt from './menu-pt.mjs';
 import notas from './notas.mjs';
 import opencodeChip from './opencode-chip.mjs';
 import opencodePopover from './opencode-popover.mjs';
 import opencodeProvedores from './opencode-provedores.mjs';
+import phoneStopped from './phone-stopped.mjs';
+import planoEstudo from './plano-estudo.mjs';
+import planoVazio from './plano-vazio.mjs';
+import revisoes from './revisoes.mjs';
+import rodadaTravada from './rodada-travada.mjs';
+import sidechatChip from './sidechat-chip.mjs';
+import sidechatLateral from './sidechat-lateral.mjs';
 import tutorState from './tutor-state.mjs';
 
 export const TELAS = Object.freeze({
@@ -23,10 +32,19 @@ export const TELAS = Object.freeze({
   leitores,
   marcas,
   'marcas-form': marcasForm,
+  'menu-en': menuEn,
+  'menu-pt': menuPt,
   notas,
   'opencode-chip': opencodeChip,
   'opencode-popover': opencodePopover,
   'opencode-provedores': opencodeProvedores,
+  'phone-stopped': phoneStopped,
+  'plano-estudo': planoEstudo,
+  'plano-vazio': planoVazio,
+  revisoes,
+  'rodada-travada': rodadaTravada,
+  'sidechat-chip': sidechatChip,
+  'sidechat-lateral': sidechatLateral,
   'tutor-state': tutorState,
 });
 

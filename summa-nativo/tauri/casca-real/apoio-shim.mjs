@@ -1614,7 +1614,7 @@ export function criarMetodosTutor(deps) {
           title: sessao.label,
           preview: String(sessao.preview || '').slice(0, 200),
           at: Number(sessao.started) || 0,
-          engine: sessao.engine === 'claude' || sessao.engine === 'pi' ? sessao.engine : 'opencode',
+          engine: sessao.engine === 'claude' ? 'claude' : 'opencode',
           ...(sessao.origin ? {origin: sessao.origin} : {}),
           ...(typeof sessao.model === 'string' && sessao.model ? {model: sessao.model.slice(0, 120)} : {}),
           path: publica.path, label: publica.label, started: publica.started,
@@ -1656,7 +1656,8 @@ export function criarMetodosTutor(deps) {
       /** @type {Record<string, any>} */
       let extra = {};
       const carregarDe = opcoes && typeof opcoes === 'object' ? opcoes.carryFrom : undefined;
-      if (typeof carregarDe === 'string' && carregarDe) {
+      const ehOrigemPiLegado = typeof carregarDe === 'string' && /(?:^|[\\/:])pi-\d+\.jsonl$/.test(carregarDe);
+      if (typeof carregarDe === 'string' && carregarDe && !ehOrigemPiLegado) {
         const anteriorReg = caminhoAnterior ? await sessoes.lerRegistro(caminhoAnterior) : null;
         const mensagens = (Array.isArray(anteriorReg?.messages) && anteriorReg.messages.length)
           ? anteriorReg.messages

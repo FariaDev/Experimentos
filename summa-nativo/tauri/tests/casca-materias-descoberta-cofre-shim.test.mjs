@@ -391,10 +391,16 @@ test('shim real: falha ao gravar config na adoção sobe o erro antes de estado,
       'a falha da escrita do config aborta a adoção com o erro visível (não é engolida)',
     );
     assert.deepEqual(casca.configAtual(), antesConfig, 'config.json não mudou no disco');
-    assert.deepEqual(casca.estadoAtual(), antesEstado, 'estado/desk.json não mudou no disco');
+    /* O `guarded` fiel (`study-backup-host.cjs:9-10` + `main.cjs:270`) persiste
+       o estado corrente antes da operação; a adoção que falhou não grava o curso. */
+    const estadoDepois = casca.estadoAtual();
+    assert.equal(estadoDepois.courseId, antesEstado.courseId === '' ? 'Calculus I' : antesEstado.courseId,
+      'estado no disco é o corrente da guarda, não o da adoção');
+    assert.equal(Object.hasOwn(estadoDepois.courseStates || {}, 'materia-nova-1'), false,
+      'a adoção que falhou não gravou estado do curso importado');
     assert.deepEqual((await casca.desk.getConfig()).visibleCourses.map((/** @type {any} */ c) => c.id).sort(), antesVisiveis,
       'cursosVivos/configGuardada da memória não mudaram');
-    assert.equal(casca.gravacoesEstado(), 0, 'não gravou estado depois da falha');
+    assert.equal(casca.gravacoesEstado(), 1, 'só o persist da guarda antes da operação; nada da adoção depois da falha');
     assert.equal(casca.gravacoesEstudo(), 0, 'não gravou notas depois da falha');
     assert.equal(casca.estudo.has('pdf-notes.json'), false, 'pdf-notes.json não foi tocado');
   } finally {
@@ -427,10 +433,16 @@ test('shim real: adoção com id já em live.courses recusa err.course.importExi
       'id que já está em live.courses é recusado com err.course.importExists (main.cjs:281)',
     );
     assert.deepEqual(casca.configAtual(), antesConfig, 'nada foi gravado no config.json');
-    assert.deepEqual(casca.estadoAtual(), antesEstado, 'nada foi gravado no desk.json');
+    /* O `guarded` fiel (`study-backup-host.cjs:9-10` + `main.cjs:270`) persiste
+       o estado corrente antes da operação; a adoção recusada não grava o curso. */
+    const estadoDepois = casca.estadoAtual();
+    assert.equal(estadoDepois.courseId, antesEstado.courseId === '' ? 'Calculus I' : antesEstado.courseId,
+      'estado no disco é o corrente da guarda, não o da adoção');
+    assert.equal(Object.hasOwn(estadoDepois.courseStates || {}, 'Physics I'), false,
+      'a adoção recusada não gravou estado do curso importado');
     assert.deepEqual((await casca.desk.getConfig()).visibleCourses.map((/** @type {any} */ c) => c.id).sort(), antesVisiveis,
       'live.courses segue igual');
-    assert.equal(casca.gravacoesEstado(), 0, 'não gravou estado');
+    assert.equal(casca.gravacoesEstado(), 1, 'só o persist da guarda antes da operação; nada depois da recusa');
     assert.equal(casca.gravacoesEstudo(), 0, 'não gravou notas');
     assert.equal(casca.estudo.has('pdf-notes.json'), false);
   } finally {

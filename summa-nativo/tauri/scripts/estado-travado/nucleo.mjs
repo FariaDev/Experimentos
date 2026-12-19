@@ -34,6 +34,10 @@ export const CURSO_ID_CONGELADO = 'curso-b1';
 export const TEXTO_PDF_NOTES_VAZIO = '{}\n';
 const SEGUNDOS_TIMER = 120;
 export const UUID_SESSAO_SINTETICA = '00000000-0000-4000-8000-000000000001';
+/** Ids e conteúdo sintéticos da conversa lateral semeada (descritor, nativo e `.xopp`). */
+export const ID_LATERAL_SINTETICO = 'sc-00000000-0000-4000-8000-000000000002';
+export const UUID_CONVERSA_LATERAL_SINTETICA = '00000000-0000-4000-8000-000000000002';
+export const TEXTO_XOPP_SINTETICO = 'xopp sintético do estado travado\n';
 export const MARCADOR_PADRAO = 'Estudo (B.1)';
 const BOUNDS_PADRAO = Object.freeze({x: 40, y: 50, width: 1100, height: 700});
 /** O dia local como os dois motores calculam (`localDay` fiel). */
@@ -102,13 +106,47 @@ function planoComProvaB11f6(instanteMs) {
   return {tasks: [{id: 'tarefa-b11f6', text: 'Revisar derivadas', done: false, pdf: '', page: 0}], notes: '',
     exams: [{id: 'prova-b11f6', date: dataLocalDe(instanteMs + 3 * 24 * 60 * 60 * 1000), name: 'Simulado B.11f6'}], examDismissedOn: ''};
 }
+/* Semente da recaptura do Plano/revisões sem B.7 (item 7 do plano-14):
+   tarefas todas feitas (o gatilho fica "Plano", sem `· agora`), notas e prova
+   sem B.7 (uma prova em +3 dias do instante; a cena 'vazio' nasce sem tarefas,
+   notas nem provas) e revisões agendadas com due -1/0/+1/+3 (2 para hoje,
+   4 no Caderno — sem `Caderno 1`). O prefixo das estatísticas congeladas
+   troca `semente-b7-*` por `semente-estudo-*`. */
+export const TAREFAS_PLANO_RECAPTURA = Object.freeze([
+  'Ler a introdução do capítulo',
+  'Fazer a lista 1 de exercícios',
+  'Revisar as anotações da aula',
+]);
+export const NOTAS_PLANO_RECAPTURA = 'Revisar a lista 1 antes da prova.';
+export const NOME_PROVA_RECAPTURA = 'Prova de cálculo';
+export const PERGUNTAS_REVISAO_RECAPTURA = Object.freeze([
+  Object.freeze({question: 'O que diz o teorema do valor intermediário?', dias: -1}),
+  Object.freeze({question: 'Qual é a derivada de x^3?', dias: 0}),
+  Object.freeze({question: 'Quando uma matriz é invertível?', dias: 1}),
+  Object.freeze({question: 'O que é uma série convergente?', dias: 3}),
+]);
+export const PREFIXO_STATS_RECAPTURA = 'semente-estudo';
+/** Plano de estudo da recaptura (sem B.7). */
+export function planoEstudoRecaptura(cena = 'normal', instanteMs = INSTANTE_CONGELADO_MS) {
+  if (cena === 'vazio') return {tasks: [], notes: '', exams: [], examDismissedOn: ''};
+  return {tasks: TAREFAS_PLANO_RECAPTURA.map((text, i) => ({id: `tarefa-estudo-${i + 1}`, text, done: true, pdf: '', page: 0})),
+    notes: NOTAS_PLANO_RECAPTURA,
+    exams: [{id: 'prova-estudo-1', date: dataLocalDe(instanteMs + 3 * 24 * 60 * 60 * 1000), name: NOME_PROVA_RECAPTURA}],
+    examDismissedOn: ''};
+}
+/** Revisões agendadas da recaptura (sem B.7): 4 itens com due -1/0/+1/+3 no dia local do instante. */
+export function sementeRevisaoRecaptura(instanteMs = INSTANTE_CONGELADO_MS) {
+  const hoje = diaLocalDe(Math.floor(instanteMs / 1000));
+  const defs = PERGUNTAS_REVISAO_RECAPTURA.map(({question, dias}) => ({question, due: hoje + dias}));
+  return {...montarSementeRevisao(defs), vencendoHoje: 2, hoje};
+}
 /** A loja `study-stats.json` congelada (objeto novo a cada chamada). */
-export function montarStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS) {
+export function montarStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS, prefixoPrompt = 'semente-b7') {
   const hoje = diaDoInstante(instanteMs);
   const activity = {};
   const segundosPorDia = [1800, 2700, 1200, 3600, 900, 2400];
   for (let i = 0; i < 6; i++) activity[String(hoje - i)] = {[CURSO_ID_CONGELADO]: {seconds: segundosPorDia[i], sessions: 1 + (i % 3)}};
-  const prompts = Array.from({length: 4}, (_, i) => ({id: `semente-b7-${i}`, day: hoje - i, courseId: CURSO_ID_CONGELADO,
+  const prompts = Array.from({length: 4}, (_, i) => ({id: `${prefixoPrompt}-${i}`, day: hoje - i, courseId: CURSO_ID_CONGELADO,
     engine: 'opencode', model: 'fake-opencode', attempt: 1}));
   const timer = {running: true, idle: false, held: false, courseId: CURSO_ID_CONGELADO,
     startedAt: instanteMs - SEGUNDOS_TIMER * 1000, seconds: SEGUNDOS_TIMER, lastSession: null};
@@ -117,8 +155,8 @@ export function montarStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS) {
     resetAt: 0, frozen: true, beats: {[CURSO_ID_CONGELADO]: 0}, timer, boot: {id: '', at: 0}, seen: [], seenStable: [],
   }};
 }
-export function textoStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS) {
-  return `${JSON.stringify(montarStoreStatsCongelado(instanteMs), null, 1)}\n`;
+export function textoStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS, prefixoPrompt = 'semente-b7') {
+  return `${JSON.stringify(montarStoreStatsCongelado(instanteMs, prefixoPrompt), null, 1)}\n`;
 }
 /* A loja `study-stats.json` que os dois apps gravam no ciclo `show` do boot
    quando ainda não existe (`freshStore`, desk/src/study-data/statistics.cjs:97-110;
@@ -302,6 +340,10 @@ function prepararPreset(nome, opcoes) {
   if (nome === 'mesa-limpa') return {instanteMs, plano: planoLimpo(), review: sementeRevisaoFutura(30, instanteMs), stats: false};
   if (nome === 'plano-congelado' || nome === 'plano-congelado-vazio') {
     const cena = nome === 'plano-congelado-vazio' ? 'vazio' : (opcoes.cena || 'normal');
+    if (opcoes.recaptura === true) {
+      return {instanteMs, plano: planoEstudoRecaptura(cena, instanteMs), review: sementeRevisaoRecaptura(instanteMs),
+        stats: true, statsPrefixo: PREFIXO_STATS_RECAPTURA};
+    }
     return {instanteMs, plano: planoCongelado(cena, instanteMs), review: sementeRevisao(instanteMs), stats: true};
   }
   if (nome === 'revisao-b7a') return {instanteMs, plano: planoLimpo(), review: sementeRevisao(instanteMs), stats: false};
@@ -368,7 +410,7 @@ function escreverLojas(dir, ctx) {
   if (ctx.review) escreverSementeRevisao(dir, ctx.review);
   if (ctx.pdfNotes) writeFileSync(path.join(dir, 'pdf-notes.json'), ctx.pdfNotes);
   if (ctx.stats === 'vazio') writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsVazio());
-  else if (ctx.stats) writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsCongelado(ctx.instanteMs));
+  else if (ctx.stats) writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsCongelado(ctx.instanteMs, ctx.statsPrefixo));
 }
 /** Cena de backup sintética dos roteiros de Restaurar/Prévia: dois snapshots
  *  válidos (o mais novo manual, o anterior automático), ledger no destino e
@@ -491,12 +533,108 @@ function montarLadoPorte(raiz, ctx) {
   gravarJson(path.join(raiz, 'janela-limites.json'), ctx.bounds);
   return pastaCurso;
 }
+/* Opções semânticas da semente das telas de Sidechat/passividade sem B.7:
+   - `semRevisao`: não grava review.json/review-schedule.json (sem selo do
+     Caderno e sem revisão vencida);
+   - `estudo` {title, xopp?}: grava o mesmo `study` no topo do desk.json, em
+     courseStates[curso] e no estado.json do porte; `xopp` relativo cria o
+     arquivo sintético na pasta do curso (mesmo nome/bytes nos dois lados);
+   - `sidechat` {chatWidth, pdfSplit, passivityNotice, sidechatAlwaysOnTop,
+     sidechatDetached}: flags de layout/aviso iguais no desk.json fiel e no
+     estado.json do porte;
+   - `lateral` {pergunta, resposta}: descritor em sidechats/sc-<uuid>.json,
+     índice por sessão principal e conversa nativa entregue em
+     conversations/opencode-<uuid>.json;
+   - `rodada` {phase?, exam?}: registro da rodada no formato de cada layout
+     (exam-rounds/<sha256>.json na fiel, estudo/exam-rounds.json no porte).
+   O caminho absoluto da base fica fora da projeção (nome+sha256/hash canônico). */
+function caminhoSessaoSintetica(raiz) {
+  return path.join(raiz, 'conversations', `opencode-${UUID_SESSAO_SINTETICA}.json`);
+}
+function aplicarExtrasSemanticos(raiz, ctx, opcoes) {
+  if (opcoes.estudo && typeof opcoes.estudo === 'object') {
+    const pastaCurso = path.resolve(raiz, ctx.pastaCurso);
+    const title = String(opcoes.estudo.title ?? '');
+    const xoppNome = typeof opcoes.estudo.xopp === 'string' ? opcoes.estudo.xopp.trim() : '';
+    let xopp = '';
+    if (xoppNome) {
+      exigirOpcao(!path.isAbsolute(xoppNome), `montarEstadoTravado: estudo.xopp=${JSON.stringify(xoppNome)}; esperado nome relativo de arquivo sintético dentro da base`);
+      const destino = path.join(pastaCurso, xoppNome);
+      const rel = path.relative(raiz, destino);
+      exigirOpcao(rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel), `montarEstadoTravado: estudo.xopp=${JSON.stringify(xoppNome)}; esperado arquivo dentro de ${JSON.stringify(raiz)}`);
+      mkdirSync(path.dirname(destino), {recursive: true});
+      writeFileSync(destino, typeof opcoes.estudo.xoppConteudo === 'string' ? opcoes.estudo.xoppConteudo : TEXTO_XOPP_SINTETICO);
+      xopp = destino;
+    }
+    const study = {title, xopp};
+    ctx.estudo = study;
+    ctx.extrasDesk = {...ctx.extrasDesk, study};
+    ctx.extrasCurso = {...ctx.extrasCurso, study};
+    ctx.extrasEstado = {...ctx.extrasEstado, study};
+  }
+  if (opcoes.sidechat && typeof opcoes.sidechat === 'object') {
+    for (const campo of ['chatWidth', 'pdfSplit', 'passivityNotice', 'sidechatAlwaysOnTop', 'sidechatDetached']) {
+      if (opcoes.sidechat[campo] === undefined) continue;
+      ctx.extrasDesk = {...ctx.extrasDesk, [campo]: opcoes.sidechat[campo]};
+      ctx.extrasEstado = {...ctx.extrasEstado, [campo]: opcoes.sidechat[campo]};
+    }
+  }
+}
+function escreverLateralSintetico(raiz, ctx, opcoes) {
+  const lateral = opcoes.lateral;
+  const pergunta = typeof lateral.pergunta === 'string' ? lateral.pergunta : '';
+  const resposta = typeof lateral.resposta === 'string' ? lateral.resposta : '';
+  exigirOpcao(pergunta !== '' && resposta !== '', `montarEstadoTravado: lateral=${JSON.stringify(lateral)}; esperado {pergunta, resposta} com textos não vazios`);
+  const sessao = caminhoSessaoSintetica(raiz);
+  exigirOpcao(existsSync(sessao), `montarEstadoTravado: lateral recebido sem sessão sintética em ${JSON.stringify(sessao)}; esperado mesa-limpa com sessão em conversations/`);
+  const nativoCaminho = path.join(raiz, 'conversations', `opencode-${UUID_CONVERSA_LATERAL_SINTETICA}.json`);
+  gravarJson(nativoCaminho, {
+    schemaVersion: 1, engine: 'opencode', id: UUID_CONVERSA_LATERAL_SINTETICA, nativeSessionId: null,
+    nativeEstablished: false, courseId: ctx.cursoId, started: ctx.instanteMs, preview: pergunta.slice(0, 160),
+    messages: [
+      {role: 'user', content: [{type: 'text', text: pergunta}]},
+      {role: 'assistant', content: [{type: 'text', text: resposta}]},
+    ],
+  });
+  const estudo = ctx.estudo ?? {title: '', xopp: ''};
+  const contexto = {mainSession: sessao, refs: [], study: {title: estudo.title, xopp: estudo.xopp},
+    at: ctx.instanteMs, digest: 'contexto-sintetico-lateral', key: 'chave-sintetica-lateral'};
+  gravarJson(path.join(raiz, 'sidechats', `${ID_LATERAL_SINTETICO}.json`), {
+    schemaVersion: 1, id: ID_LATERAL_SINTETICO, engine: 'opencode', courseId: ctx.cursoId, mainSession: sessao,
+    createdAt: ctx.instanteMs, updatedAt: ctx.instanteMs, draft: '', messages: [], delivery: null,
+    context: contexto, contextDeliveredKey: contexto.key, session: null, claude: nativoCaminho,
+  });
+  gravarJson(path.join(raiz, 'sidechats', 'index.json'), {version: 1, mapping: {[sessao]: ID_LATERAL_SINTETICO}});
+}
+function escreverRodadaSintetica(raiz, ctx, opcoes, lado) {
+  const sessao = caminhoSessaoSintetica(raiz);
+  exigirOpcao(existsSync(sessao), `montarEstadoTravado: rodada recebido sem sessão sintética em ${JSON.stringify(sessao)}; esperado mesa-limpa com sessão em conversations/`);
+  const origem = typeof opcoes.rodada === 'object' && opcoes.rodada ? opcoes.rodada : {};
+  const fase = typeof origem.phase === 'string' && origem.phase ? origem.phase : 'Tentando';
+  const exame = origem.exam && typeof origem.exam === 'object' ? origem.exam : {};
+  const registro = {phase: fase, exam: {
+    id: String(exame.id ?? 'simulado-b11'),
+    date: String(exame.date ?? dataLocalDe(ctx.instanteMs + 3 * 24 * 60 * 60 * 1000)),
+    name: String(exame.name ?? 'Simulado B.11'),
+  }};
+  if (lado === 'fiel') {
+    const nomeArquivo = `${createHash('sha256').update(JSON.stringify([ctx.cursoId, path.basename(sessao)])).digest('hex')}.json`;
+    gravarJson(path.join(raiz, 'exam-rounds', nomeArquivo), registro);
+  } else {
+    gravarJson(path.join(raiz, 'estudo', 'exam-rounds.json'), {'': registro});
+  }
+}
 /** Monta o estado travado no lado pedido e devolve o hash lido do disco. @param {string} nome @param {Record<string, any>} opcoes */
 export function montarEstadoTravado(nome, opcoes = {}) {
   exigirOpcao(NOMES_ESTADO_TRAVADO.includes(nome), `montarEstadoTravado: nome=${JSON.stringify(nome)}; esperado um de ${NOMES_ESTADO_TRAVADO.join(', ')}`);
   exigirOpcao(opcoes.lado === 'fiel' || opcoes.lado === 'porte', `montarEstadoTravado: lado=${JSON.stringify(opcoes.lado)}; esperado 'fiel' ou 'porte'`);
   exigirOpcao(typeof opcoes.raiz === 'string' && opcoes.raiz !== '', `montarEstadoTravado: raiz=${JSON.stringify(opcoes.raiz)}; esperado caminho não vazio`);
   const preset = prepararPreset(nome, opcoes);
+  /* Opção da recaptura sem semente B.7 (itens 5–9 do plano dos 14 abertos):
+     sem review.json/review-schedule.json não há Caderno 1 nem "revisão
+     vencida" — o resto do preset (plano limpo sem pendência, sem prova)
+     fica como está. */
+  if (opcoes.semRevisao === true) preset.review = null;
   const tema = opcoes.tema === 'escuro' ? 'escuro' : 'claro';
   const cursoId = opcoes.cursoId ?? CURSO_ID;
   const nomeCurso = opcoes.nomeCurso ?? MARCADOR_PADRAO;
@@ -510,6 +648,7 @@ export function montarEstadoTravado(nome, opcoes = {}) {
   const raiz = path.resolve(opcoes.raiz);
   mkdirSync(raiz, {recursive: true});
   copiarFixtureLivros(raiz, opcoes.fixture);
+  aplicarExtrasSemanticos(raiz, ctx, opcoes);
   const pastaCurso = opcoes.lado === 'fiel' ? montarLadoFiel(raiz, ctx) : montarLadoPorte(raiz, ctx);
   copiarFixtureNotas(pastaCurso, opcoes.fixture, ctx.cursoId);
   if (opcoes.backupPrevia === true) {
@@ -518,6 +657,8 @@ export function montarEstadoTravado(nome, opcoes = {}) {
       : path.join(path.dirname(raiz), 'backup-destino');
     escreverSementeBackupPrevia(raiz, destino);
   }
+  if (opcoes.lateral && typeof opcoes.lateral === 'object') escreverLateralSintetico(raiz, ctx, opcoes);
+  if (opcoes.rodada && typeof opcoes.rodada === 'object') escreverRodadaSintetica(raiz, ctx, opcoes, opcoes.lado);
   const projecao = projetarEstado(opcoes.lado, raiz);
   return {nome, lado: opcoes.lado, raiz, hash: hashEstadoDados(separarCamposDeBoot(projecao).semBoot), arquivos: arquivosSob(raiz), estado: projecao};
 }

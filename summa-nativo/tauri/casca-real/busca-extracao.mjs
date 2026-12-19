@@ -26,7 +26,6 @@ export function criarBuscaExtracao({caminhos, deps, normalizarNotas, chatFields}
     caminhoRelativo,
     chaveMaterial,
     chaveRevisao,
-    lerLegado,
   } = caminhos;
   const CONTEXT_END = '\n[Fim do contexto do chat lateral]\n\n';
 
@@ -37,35 +36,6 @@ export function criarBuscaExtracao({caminhos, deps, normalizarNotas, chatFields}
       }
     }
     return '';
-  }
-
-  function parsePiLine(line) {
-    if (typeof line !== 'string' || !line.trim() || line.indexOf('"message"') === -1) return null;
-    let entry;
-    try {
-      entry = JSON.parse(line);
-    } catch {
-      return null;
-    }
-    if (!plain(entry)) return null;
-    const message = plain(entry.message) ? entry.message : entry;
-    if (!plain(message)) return null;
-    if (entry.type !== undefined && entry.type !== 'message' && !plain(entry.message)) return null;
-    const role = message.role === 'user' ? 'user' : message.role === 'assistant' ? 'assistant' : '';
-    if (!role) return null;
-    let body = '';
-    if (typeof message.content === 'string') {
-      body = message.content;
-    } else if (Array.isArray(message.content)) {
-      for (const part of message.content) {
-        if (plain(part) && part.type === 'text' && typeof part.text === 'string') {
-          body += (body ? '\n' : '') + part.text;
-        }
-      }
-    }
-    if (!body.trim()) return null;
-    const when = whole(message.timestamp) || Date.parse(entry.timestamp) || 0;
-    return {role, text: body, when: Number.isFinite(when) ? when : 0};
   }
 
   function stripContextEnvelope(body) {
@@ -106,73 +76,10 @@ export function criarBuscaExtracao({caminhos, deps, normalizarNotas, chatFields}
     return {docs, partial};
   }
 
-  function extractPiText(raw, candidate) {
-    if (raw === null) return {docs: [], partial: false};
-    const docs = [];
-    const lines = raw.split('\n');
-    let partial = lines.length > 20000;
-    for (let index = 0; index < lines.length && index < 20000; index++) {
-      const message = parsePiLine(lines[index]);
-      if (!message) continue;
-      if (docs.length >= MAX_DOCS) {
-        partial = true;
-        break;
-      }
-      if (message.text.length > MAX_DOC_CHARS) partial = true;
-      const body = message.role === 'user' ? stripContextEnvelope(message.text) : message.text;
-      docs.push({
-        i: docs.length,
-        role: message.role,
-        text: clip(body),
-        when: message.when || candidate.when || 0,
-      });
-    }
-    return {docs, partial};
-  }
-
   async function lerTextoPdf(file, candidate) {
     if (typeof deps.lerTextoPdf === 'function') return deps.lerTextoPdf(file, candidate);
     if (typeof deps.pdfText === 'function') return deps.pdfText(file, candidate);
     throw Error('pdf');
-  }
-
-  async function lerTextoPi(file) {
-    if (typeof deps.lerArquivoPi === 'function') return deps.lerArquivoPi(file);
-    const rel = caminhoRelativo(dirCasca(), file).split(/[\\/]/).join('/');
-    if (!rel || rel.startsWith('..') || rel.startsWith('/') || /^[A-Za-z]:/.test(rel)) return null;
-    return await lerLegado(rel);
-  }
-
-  /* `extractPi` fiel (`search-extract.cjs:26-44`): sem tirar o envelope de
-     contexto (o lateral é que tira), com os mesmos tetos de linhas/falas. */
-  async function extrairPi(candidate) {
-    const raw = await lerTextoPi(candidate.file);
-    if (raw === null) throw new Error('Não foi possível ler o arquivo da conversa.');
-    const docs = [];
-    let partial = false;
-    const lines = raw.split('\n');
-    if (lines.length > 20000) partial = true;
-    for (let index = 0; index < lines.length && index < 20000; index++) {
-      const message = parsePiLine(lines[index]);
-      if (!message) continue;
-      if (docs.length >= MAX_DOCS) {
-        partial = true;
-        break;
-      }
-      if (message.text.length > MAX_DOC_CHARS) partial = true;
-      docs.push({
-        i: docs.length,
-        role: message.role,
-        text: clip(message.text),
-        when: message.when || candidate.when || 0,
-      });
-    }
-    return {
-      title: candidate.chat?.title || candidate.title || firstUserTitle(docs),
-      docs,
-      partial,
-      ...chatFields(candidate.chat),
-    };
   }
 
   async function extrairClaude(candidate) {
@@ -190,12 +97,7 @@ export function criarBuscaExtracao({caminhos, deps, normalizarNotas, chatFields}
       const {docs, partial} = docsFromMessages(candidate.messages, candidate.when);
       return {title: candidate.title || firstUserTitle(docs), docs, partial};
     }
-    const rel = candidate.fallbackFile
-      ? caminhoRelativo(dirCasca(), candidate.fallbackFile).split(/[\\/]/).join('/')
-      : '';
-    const raw = rel ? await lerLegado(rel) : null;
-    const r = extractPiText(raw, candidate);
-    return {title: candidate.title || firstUserTitle(r.docs), docs: r.docs, partial: r.partial};
+    return {title: candidate.title || '', docs: [], partial: false};
   }
 
   async function extrairReview(candidate) {
@@ -369,8 +271,6 @@ export function criarBuscaExtracao({caminhos, deps, normalizarNotas, chatFields}
 
   async function extractCandidate(candidate) {
     switch (candidate.kind) {
-      case 'pi':
-        return extrairPi(candidate);
       case 'claude':
         return extrairClaude(candidate);
       case 'sidechat':

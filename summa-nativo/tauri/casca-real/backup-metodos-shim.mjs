@@ -4,10 +4,20 @@
 // injetado; este módulo monta as assinaturas fiéis do host + services.
 // Corte 18/12 (Lucas): "Versionar no Git" do Backup saiu do porte.
 
+/** @param {any} previa @returns {any} prévia sem conversas Pi antigas (cortado 18/12) */
+function filtrarPreviaSemPi(previa) {
+  if (!previa || typeof previa !== 'object' || !Array.isArray(previa.conversations)) return previa;
+  const conversations = previa.conversations.filter((/** @type {any} */ entrada) => !(entrada && typeof entrada === 'object' && entrada.engine === 'pi'));
+  const counts = previa.counts && typeof previa.counts === 'object' && typeof previa.counts.conversations === 'number'
+    ? {...previa.counts, conversations: conversations.length}
+    : previa.counts;
+  return {...previa, conversations, ...(counts ? {counts} : {})};
+}
+
 /** @param {any} ctx */
 export function montarMetodosBackup(ctx) {
   const {
-    invoke, runtime, t, assertOidioso, verificar, previaRestauracao,
+    invoke, runtime, t, guarded, verificar, previaRestauracao,
     aplicarRestauracao, cancelarRestauracao, materiaAtiva,
     cursoParaExportar, argumentosImportacao, pastaAutorizada,
     estatisticaSimples, pastaEstudoDoCurso, escolherPasta,
@@ -102,12 +112,11 @@ export function montarMetodosBackup(ctx) {
       }
       return configurar(patch);
     },
-    backupRun: async (payload) => {
-      assertOidioso();
-      return rodar({reason: 'manual', label: String(payload?.label || '').slice(0, 160)});
-    },
+    backupRun: async (payload) => guarded(() => rodar({
+      reason: 'manual', label: String(payload?.label || '').slice(0, 160),
+    })),
     backupVerify: (id) => verificar(id),
-    backupRestorePreview: (id) => previaRestauracao(id),
+    backupRestorePreview: (id) => guarded(() => previaRestauracao(id)),
     backupRestoreApply: (id, opcoes) => aplicarRestauracao(id, opcoes || {}),
     backupRestoreCancel: (id) => cancelarRestauracao(id),
     backupActiveCourse: async () => materiaAtiva() || {
@@ -120,8 +129,7 @@ export function montarMetodosBackup(ctx) {
       if (escolhido) pacotesEscolhidos.add(escolhido);
       return escolhido || null;
     },
-    shareExportCourse: async (payload) => {
-      assertOidioso();
+    shareExportCourse: (payload) => guarded(async () => {
       const curso = await cursoParaExportar();
       const ajustes = await ajustesAgora();
       const validos = [ajustes.destination].filter(Boolean);
@@ -138,19 +146,18 @@ export function montarMetodosBackup(ctx) {
         estudoDir: await pastaEstudoDoCurso(curso),
         incluirConversas: payload?.conversations === true,
       });
-    },
+    }),
     shareImportPreview: async (payload) => {
       const args = await argumentosImportacao(payload);
       const info = await estatisticaSimples(args.file).catch(() => null);
       if (!info || info.eh_arquivo !== true) throw new Error(t('err.backup.fileMissing', {source: args.file}));
-      return invoke('casca_pacote_preparar', {arquivo: args.file, pastaDestino: args.directory, nome: args.name});
+      return filtrarPreviaSemPi(await invoke('casca_pacote_preparar', {arquivo: args.file, pastaDestino: args.directory, nome: args.name}));
     },
-    shareImportCourse: async (payload) => {
-      assertOidioso();
+    shareImportCourse: (payload) => guarded(async () => {
       const args = await argumentosImportacao(payload);
       const info = await estatisticaSimples(args.file).catch(() => null);
       if (!info || info.eh_arquivo !== true) throw new Error(t('err.backup.fileMissing', {source: args.file}));
-      const previa = await invoke('casca_pacote_preparar', {arquivo: args.file, pastaDestino: args.directory, nome: args.name});
+      const previa = filtrarPreviaSemPi(await invoke('casca_pacote_preparar', {arquivo: args.file, pastaDestino: args.directory, nome: args.name}));
       const resultado = await invoke('casca_pacote_importar', {
         runtime,
         arquivo: args.file,
@@ -164,7 +171,7 @@ export function montarMetodosBackup(ctx) {
       };
       const dados = await ctx.adotarMaterial(completo);
       return {...completo, data: dados};
-    },
+    }),
     backupOpenFolder: async (valor) => {
       const ajustes = await ajustesAgora();
       const validos = [ajustes.destination].filter(Boolean);

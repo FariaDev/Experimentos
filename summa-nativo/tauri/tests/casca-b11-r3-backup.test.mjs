@@ -98,8 +98,11 @@ async function invokeFalso(comando, args) {
     case 'casca_pacote_preparar':
       return {
         destination: {dir: `${args.pastaDestino}/Matéria`, name: 'Matéria', renamed: false},
-        counts: {files: 2, bytes: 10, materials: 1, learning: 0, conversations: 1, stores: 0},
-        conversations: [{archivePath: 'payload/conversations/pi/pi-1.jsonl', engine: 'pi', transcript: {preview: 'oi'}}],
+        counts: {files: 2, bytes: 10, materials: 1, learning: 0, conversations: 2, stores: 0},
+        conversations: [
+          {archivePath: 'payload/conversations/claude/claude-1.json', engine: 'claude', originalName: 'claude-1.json', transcript: {preview: 'oi'}},
+          {archivePath: 'payload/conversations/pi/pi-1.jsonl', engine: 'pi', originalName: 'pi-1.jsonl', transcript: {preview: 'pi antigo'}},
+        ],
         courseId: 'materia-nova-r3',
       };
     case 'casca_pacote_importar':
@@ -229,8 +232,11 @@ test('R3: share — exportar, prévia e importar registram o curso e mantêm as 
   assert.equal(escolhida, '/tmp/pacote-r3.mesa-materia');
   const previa = await backup.metodos.shareImportPreview({file: escolhida, directory: '/tmp/pasta-escolhida-r3'});
   assert.equal(previa.destination.name, 'Matéria');
-  assert.equal(previa.counts.conversations, 1);
+  assert.equal(previa.counts.conversations, 1, 'conversa Pi antiga não conta na prévia');
+  assert.equal(previa.conversations.length, 1);
+  assert.equal(previa.conversations[0].engine, 'claude');
   assert.equal(previa.conversations[0].transcript.preview, 'oi');
+  assert.equal(previa.conversations.some((/** @type {any} */ c) => c.engine === 'pi'), false, 'Pi antigo (jsonl) cortado na prévia');
   await assert.rejects(backup.metodos.shareImportPreview({file: '/tmp/nao-pacote-r3.mesa-materia', directory: '/tmp/pasta-escolhida-r3'}), /Escolha o pacote pelo botão da Summa/);
 
   const importado = await backup.metodos.shareImportCourse({file: escolhida, directory: '/tmp/pasta-escolhida-r3'});
