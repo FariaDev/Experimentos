@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-FGXeKRv+gl1aAUze+sPjnO7Mc1CGQIOuVZNpWqao9H0=' 'wasm-unsafe-eval' 'sha256-FGXeKRv+gl1aAUze+sPjnO7Mc1CGQIOuVZNpWqao9H0=' 'sha256-FGXeKRv+gl1aAUze+sPjnO7Mc1CGQIOuVZNpWqao9H0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-3f6F7WnJKzr3iCdoEXw8ILQ4rOjzlD+YZ9jQwQ0iGGg=' 'wasm-unsafe-eval' 'sha256-3f6F7WnJKzr3iCdoEXw8ILQ4rOjzlD+YZ9jQwQ0iGGg=' 'sha256-3f6F7WnJKzr3iCdoEXw8ILQ4rOjzlD+YZ9jQwQ0iGGg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -2054,6 +2054,67 @@ var courses_default = {
 };
 return courses_default;
 })();
+/* Corte #6 parcial (Lucas, 18/12): "Versionar no Git" do Backup sai do
+   porte; o painel de `casca-real/src/backup-panel.mjs` é vendorizado e segue
+   emitindo os controles de Git, então o shim os esconde por CSS e os remove
+   do DOM a cada repintura (sem tocar a árvore fiel nem `.mesa-git`). */
+
+const SELETORES_CONTROLES_GIT_BACKUP = [
+  '#mesa-bkp-git',
+  '[data-bkp-git-fields]',
+  '[data-bkp-act="pasta-git"]',
+  '[data-bkp-act="git-push"]',
+];
+
+const CSS_CORTE_GIT_BACKUP = '#mesa-backup-panel #mesa-bkp-git,#mesa-backup-panel [data-bkp-git-fields],#mesa-backup-panel [data-bkp-act="pasta-git"],#mesa-backup-panel [data-bkp-act="git-push"]{display:none!important}'
+  + '#mesa-backup-panel label:has(>#mesa-bkp-git){display:none!important}';
+
+/**
+ * Remove do painel os controles de Git do backup (checkbox/rótulo, campos e
+ * botões). Devolve quantos nós saíram.
+ * @param {any} raiz
+ * @returns {number}
+ */
+function podarControlesGitBackup(raiz) {
+  if (!raiz || typeof raiz.querySelectorAll !== 'function') return 0;
+  let removidos = 0;
+  for (const seletor of SELETORES_CONTROLES_GIT_BACKUP) {
+    for (const el of Array.from(raiz.querySelectorAll(seletor))) {
+      const alvo = seletor === '#mesa-bkp-git' && typeof el.closest === 'function' ? (el.closest('label') || el) : el;
+      if (typeof alvo.remove === 'function') {
+        alvo.remove();
+        removidos += 1;
+      }
+    }
+  }
+  return removidos;
+}
+
+/**
+ * Instala o corte do painel (CSS + poda inicial + observador das
+ * repinturas do diálogo). Idempotente.
+ * @param {any} documento
+ * @returns {boolean}
+ */
+function instalarCorteGitBackup(documento) {
+  if (!documento || !documento.head) return false;
+  if (typeof documento.getElementById === 'function' && documento.getElementById('shim-corte-git-backup')) return false;
+  if (typeof documento.createElement === 'function') {
+    const estilo = documento.createElement('style');
+    estilo.id = 'shim-corte-git-backup';
+    estilo.textContent = CSS_CORTE_GIT_BACKUP;
+    documento.head.appendChild(estilo);
+  }
+  const corpo = documento.body;
+  if (!corpo) return true;
+  const podar = () => podarControlesGitBackup(corpo);
+  podar();
+  if (typeof MutationObserver !== 'undefined' && typeof corpo.querySelectorAll === 'function') {
+    new MutationObserver(podar).observe(corpo, {childList: true, subtree: true});
+  }
+  return true;
+}
+
 /* B.11 R3: textos fiéis do backup/share nos dois idiomas do locale fiel
    (chaves err.backup/err.git/err.pkg/err.zip e afins). Puro; quem traduz é
    o porte via tradutorBackup. */
@@ -2062,24 +2123,16 @@ return courses_default;
 const TEXTOS_BACKUP_PT = {
   'err.backup.badConfig': 'Configuração inválida.',
   'err.backup.badVersion': 'versão inválida: {id}',
-  'err.backup.configBeforePush': 'Configure a pasta do repositório de backup antes de enviar.',
-  'err.backup.configGit': 'Configure a pasta do Git para versionar o backup.',
   'err.backup.destInApp': 'Escolha uma pasta fora do repositório do aplicativo para o backup.',
   'err.backup.destInRuntime': 'O destino do backup não pode ser o próprio runtime, uma pasta dentro dele nem uma pasta que o contenha.',
   'err.backup.externalMissing': 'arquivo externo não está nesta versão: {ref}',
   'err.backup.externalUnauthorized': 'A origem externa não está na lista autorizada atual.',
   'err.backup.folderMissing': 'Pasta não encontrada: {dir}',
-  'err.backup.gitInApp': 'A pasta do Git não pode ficar dentro do aplicativo ({clash}).',
-  'err.backup.gitInRuntime': 'A pasta do Git não pode ser o runtime nem estar dentro/ao redor dele.',
-  'err.backup.gitInVersions': 'A pasta do Git não pode ficar dentro da pasta das versões de backup.',
-  'err.backup.gitSameAsVersions': 'A pasta do Git não pode ser a mesma pasta das versões de backup.',
-  'err.backup.versionsNotChild': 'A pasta das versões precisa ser uma filha direta do repositório Git para ser preservada.',
   'err.backup.inUse': 'a Summa parece estar em uso (arquivo alterado há {seconds}s) — tente de novo quando parar',
   'err.backup.openToShare': 'Abra uma matéria para compartilhar.',
   'err.backup.pickBackupFolder': 'Escolha a pasta de backup.',
   'err.backup.pickFolder': 'Escolha a pasta pelo botão da Summa.',
   'err.backup.pickPackage': 'Escolha o pacote pelo botão da Summa.',
-  'err.backup.pickRepoFolder': 'Escolha a pasta do repositório de backup.',
   'err.backup.pickSaveCourse': 'Escolha onde salvar o arquivo da matéria.',
   'err.backup.planMissing': 'prévia não encontrada: {id}',
   'err.backup.restoreRollbackPartial': 'restauração falhou e foi revertida: {detail} (rollback incompleto: {rollback})',
@@ -2090,17 +2143,6 @@ const TEXTOS_BACKUP_PT = {
   'err.backup.versionMissing': 'versão não encontrada: {id}',
   'err.backup.writeFailed': 'falha ao gravar a versão: {detail}',
   'err.course.importExists': 'A matéria importada já existe.',
-  'err.git.bundleFailed': 'não foi possível criar o pacote git: {detail}',
-  'err.git.hasRepo': 'destino já tem um repositório git ({path}); escolha uma pasta vazia.',
-  'err.git.inApp': 'destino git não pode ficar dentro do repositório do aplicativo ({clash}). Escolha uma pasta separada.',
-  'err.git.inRuntime': 'o destino git não pode ser o runtime da Summa nem estar dentro/ao redor dele.',
-  'err.git.initFailed': 'não foi possível criar o repositório: {detail}',
-  'err.git.notEmpty': 'a pasta do git não está vazia ({names}); escolha uma pasta vazia para o backup git.',
-  'err.git.notFound': 'git não encontrado: {detail}',
-  'err.git.prepareFailed': 'não foi possível preparar o repositório de backup',
-  'err.git.sameAsVersions': 'o destino git não pode ser a mesma pasta das versões de backup.',
-  'err.git.untrusted': 'repositório git não reconhecido ({detail}); escolha outra pasta ou apague o .mesa-git — nada foi apagado e o backup em snapshot continua valendo.',
-  'err.git.versionsNotChild': 'a pasta das versões precisa ser uma filha direta do destino git para o commit não apagá-la.',
   'err.idle.operation': 'Pare a resposta antes desta operação.',
   'err.pkg.badClaude': 'conversa Claude inválida no pacote: {name}',
   'err.pkg.badEntry': 'manifesto com entrada inválida',
@@ -2173,24 +2215,16 @@ const TEXTOS_BACKUP_PT = {
 const TEXTOS_BACKUP_EN = {
   'err.backup.badConfig': 'Invalid configuration.',
   'err.backup.badVersion': 'invalid version: {id}',
-  'err.backup.configBeforePush': 'Set up the backup repository folder before sending.',
-  'err.backup.configGit': 'Set up the Git folder to version the backup.',
   'err.backup.destInApp': 'Choose a folder outside the app’s repository for the backup.',
   'err.backup.destInRuntime': 'The backup destination cannot be the runtime itself, a folder inside it, or a folder that contains it.',
   'err.backup.externalMissing': 'external file is not in this version: {ref}',
   'err.backup.externalUnauthorized': 'The external source is not in the current authorized list.',
   'err.backup.folderMissing': 'Folder not found: {dir}',
-  'err.backup.gitInApp': 'The Git folder cannot be inside the app ({clash}).',
-  'err.backup.gitInRuntime': 'The Git folder cannot be the runtime or be inside/around it.',
-  'err.backup.gitInVersions': 'The Git folder cannot be inside the backup versions folder.',
-  'err.backup.gitSameAsVersions': 'The Git folder cannot be the same as the backup versions folder.',
-  'err.backup.versionsNotChild': 'The versions folder must be a direct child of the Git repository to be preserved.',
   'err.backup.inUse': 'Summa seems to be in use (a file changed {seconds}s ago) — try again once it stops',
   'err.backup.openToShare': 'Open a course to share.',
   'err.backup.pickBackupFolder': 'Choose the backup folder.',
   'err.backup.pickFolder': 'Choose the folder with Summa’s button.',
   'err.backup.pickPackage': 'Choose the package with Summa’s button.',
-  'err.backup.pickRepoFolder': 'Choose the backup repository folder.',
   'err.backup.pickSaveCourse': 'Choose where to save the course file.',
   'err.backup.planMissing': 'preview not found: {id}',
   'err.backup.restoreRollbackPartial': 'restore failed and was rolled back: {detail} (rollback incomplete: {rollback})',
@@ -2201,17 +2235,6 @@ const TEXTOS_BACKUP_EN = {
   'err.backup.versionMissing': 'version not found: {id}',
   'err.backup.writeFailed': 'could not write the version: {detail}',
   'err.course.importExists': 'The imported course already exists.',
-  'err.git.bundleFailed': 'could not create the Git bundle: {detail}',
-  'err.git.hasRepo': 'the destination already has a Git repository ({path}); choose an empty folder.',
-  'err.git.inApp': 'the Git destination cannot be inside the app’s repository ({clash}). Choose a separate folder.',
-  'err.git.inRuntime': 'the Git destination cannot be Summa’s runtime or be inside/around it.',
-  'err.git.initFailed': 'could not create the repository: {detail}',
-  'err.git.notEmpty': 'the Git folder is not empty ({names}); choose an empty folder for the Git backup.',
-  'err.git.notFound': 'git not found: {detail}',
-  'err.git.prepareFailed': 'could not prepare the backup repository',
-  'err.git.sameAsVersions': 'the Git destination cannot be the same folder as the backup versions.',
-  'err.git.untrusted': 'unrecognized Git repository ({detail}); choose another folder or delete .mesa-git — nothing was deleted and the snapshot backup still stands.',
-  'err.git.versionsNotChild': 'the versions folder must be a direct child of the Git destination so the commit does not delete it.',
   'err.idle.operation': 'Stop the reply before this operation.',
   'err.pkg.badClaude': 'invalid Claude session in the package: {name}',
   'err.pkg.badEntry': 'manifest with an invalid entry',
@@ -2361,7 +2384,7 @@ function normalizarPoliticaBinarios(valor) {
  * env; números com default; binários include/exclude.
  * @param {unknown} bruto
  * @param {{destinoForcado?: string, env?: Record<string, string | undefined>}} opcoes
- * @returns {{destination: string, auto: boolean, idleMinutes: number, intervalHours: number, keep: number, binaries: string, git: boolean, gitRoot: string, gitRemote: string, external: unknown[]}}
+ * @returns {{destination: string, auto: boolean, idleMinutes: number, intervalHours: number, keep: number, binaries: string, external: unknown[]}}
  */
 function resolverConfigBackup(bruto, opcoes = {}) {
   const env = opcoes.env || {};
@@ -2370,7 +2393,6 @@ function resolverConfigBackup(bruto, opcoes = {}) {
   const minutos = Number(env.MESA_BACKUP_IDLE_MINUTES ?? arquivo.idleMinutes);
   const horas = Number(env.MESA_BACKUP_INTERVAL_HOURS ?? arquivo.intervalHours);
   const manter = Number(env.MESA_BACKUP_KEEP ?? arquivo.keep);
-  const remoto = arquivo.gitRemote ?? env.MESA_BACKUP_GIT_REMOTE ?? '';
   return {
     destination: typeof dest === 'string' ? dest : '',
     auto: arquivo.auto === true,
@@ -2378,9 +2400,6 @@ function resolverConfigBackup(bruto, opcoes = {}) {
     intervalHours: Number.isFinite(horas) && horas > 0 ? horas : DEFAULT_INTERVAL_HOURS,
     keep: Number.isFinite(manter) && manter > 0 ? Math.trunc(manter) : DEFAULT_KEEP,
     binaries: normalizarPoliticaBinarios(arquivo.binaries),
-    git: arquivo.git === true,
-    gitRoot: typeof arquivo.gitRoot === 'string' ? arquivo.gitRoot : '',
-    gitRemote: typeof remoto === 'string' ? remoto : '',
     external: Array.isArray(arquivo.external) ? arquivo.external : [],
   };
 }
@@ -2673,39 +2692,22 @@ function transcricaoImportada(messages) {
 
 
 
-// B.11 R3: os 16 métodos desk.* de backup/share (objeto `metodos` da
+// B.11 R3: os 15 métodos desk.* de backup/share (objeto `metodos` da
 // fábrica em backup-shim.mjs). A lógica compartilhada chega pelo contexto
 // injetado; este módulo monta as assinaturas fiéis do host + services.
-
-/** Espelho JS da sanitização fiel do remoto (o Rust reconfere ao usar). */
-/** @param {string} url @returns {string} */
-function sanitizarRemoto(url) {
-  const valor = String(url || '').trim();
-  if (!valor) return '';
-  const correspondencia = /^([a-z][a-z0-9+.-]*:\/\/)[^/]*@/i.exec(valor);
-  if (!correspondencia || !correspondencia[1]) return valor;
-  const semUsuario = valor.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/]*@/i, '$1');
-  try {
-    const u = new URL(semUsuario);
-    u.username = '';
-    u.password = '';
-    return u.toString().replace(/\/$/, '');
-  } catch {
-    return '';
-  }
-}
+// Corte 18/12 (Lucas): "Versionar no Git" do Backup saiu do porte.
 
 /** @param {any} ctx */
 function montarMetodosBackup(ctx) {
   const {
     invoke, runtime, t, assertOidioso, verificar, previaRestauracao,
-    aplicarRestauracao, cancelarRestauracao, enviarGit, materiaAtiva,
+    aplicarRestauracao, cancelarRestauracao, materiaAtiva,
     cursoParaExportar, argumentosImportacao, pastaAutorizada,
     estatisticaSimples, pastaEstudoDoCurso, escolherPasta,
     escolherArquivoMateria, abrirPasta, cursoAtivoId, ajustesAgora,
     destinoGuardado, rodar, idioma, pastasEscolhidas, pacotesEscolhidos,
     lerConfigBruto, ajustesDe, gravarConfigLimpo, guardarDestino,
-    guardarGit, statusBase,
+    statusBase,
   } = ctx;
 
   async function status() {
@@ -2717,21 +2719,6 @@ function montarMetodosBackup(ctx) {
       ? await invoke('casca_copia_listar', {destino}).catch(() => [])
       : [];
     const ultimaVersao = versions[0] || null;
-    let gitStatus = {available: false};
-    let gitStatusError = '';
-    if (ajustes.gitRoot) {
-      try {
-        gitStatus = await invoke('casca_git_estado', {
-          gitRoot: ajustes.gitRoot,
-          destinoVersoes: destino,
-          runtime,
-          raizesApp: ctx.raizesApp || [],
-        });
-      } catch (erro) {
-        gitStatusError = erro instanceof Error ? erro.message : String(erro);
-        gitStatus = {available: false, error: gitStatusError};
-      }
-    }
     const ultimoResultado = base.lastResult && typeof base.lastResult === 'object' ? base.lastResult : null;
     const last = ultimaVersao
       ? {
@@ -2745,8 +2732,11 @@ function montarMetodosBackup(ctx) {
     const autoBase = base.auto && typeof base.auto === 'object'
       ? base.auto
       : {attemptedAt: '', snapshotId: '', error: ''};
+    const baseSemGit = {...base};
+    delete baseSemGit.gitError;
+    delete baseSemGit.gitAt;
     return {
-      ...base,
+      ...baseSemGit,
       available: Boolean(destino),
       destination: destino,
       settings: {
@@ -2755,37 +2745,26 @@ function montarMetodosBackup(ctx) {
         idleMinutes: ajustes.idleMinutes,
         keep: ajustes.keep,
         binaries: ajustes.binaries,
-        git: ajustes.git,
-        gitRoot: ajustes.gitRoot,
-        gitRemote: ajustes.gitRemote,
       },
       versions,
       last,
       lastError: typeof base.lastError === 'string' ? base.lastError : '',
-      gitError: [base.gitError, gitStatusError].filter(Boolean).join(' — ') || '',
-      gitAt: typeof base.gitAt === 'string' ? base.gitAt : '',
       auto: autoBase,
-      git: gitStatus,
     };
   }
 
   /** @param {any} patch */
   async function configurar(patch) {
     const ajustesAtuais = await ajustesAgora();
-    const validos = [ajustesAtuais.destination, ajustesAtuais.gitRoot].filter(Boolean);
+    const validos = [ajustesAtuais.destination].filter(Boolean);
     const limpo = {};
-    for (const chave of ['auto', 'intervalHours', 'idleMinutes', 'keep', 'binaries', 'git', 'gitRemote']) {
+    for (const chave of ['auto', 'intervalHours', 'idleMinutes', 'keep', 'binaries']) {
       if (Object.prototype.hasOwnProperty.call(patch, chave)) limpo[chave] = patch[chave];
     }
     if (patch.destination) {
       const pasta = pastaAutorizada(patch.destination, validos);
       limpo.destination = await guardarDestino(pasta);
       pastasEscolhidas.add(limpo.destination);
-    }
-    if (patch.gitRoot) {
-      const pasta = pastaAutorizada(patch.gitRoot, validos);
-      limpo.gitRoot = await guardarGit(pasta, ajustesAtuais.destination || '');
-      pastasEscolhidas.add(limpo.gitRoot);
     }
     const sanitizado = {};
     if (typeof limpo.destination === 'string') sanitizado.destination = limpo.destination;
@@ -2794,9 +2773,6 @@ function montarMetodosBackup(ctx) {
     if (Number(limpo.idleMinutes) > 0) sanitizado.idleMinutes = Number(limpo.idleMinutes);
     if (Number(limpo.keep) > 0) sanitizado.keep = Number(limpo.keep);
     if (limpo.binaries === 'include' || limpo.binaries === 'exclude') sanitizado.binaries = limpo.binaries;
-    if (typeof limpo.git === 'boolean') sanitizado.git = limpo.git;
-    if (typeof limpo.gitRoot === 'string') sanitizado.gitRoot = limpo.gitRoot;
-    if (typeof limpo.gitRemote === 'string') sanitizado.gitRemote = sanitizarRemoto(limpo.gitRemote);
     if (Object.keys(sanitizado).length > 0) await gravarConfigLimpo(sanitizado);
     return ajustesAgora();
   }
@@ -2832,7 +2808,6 @@ function montarMetodosBackup(ctx) {
       name: idioma() === 'en' ? 'Free' : 'Livre',
       path: '',
     },
-    backupGitPush: () => enviarGit(),
     sharePickFile: async () => {
       const escolhido = await escolherArquivoMateria();
       if (escolhido) pacotesEscolhidos.add(escolhido);
@@ -2842,7 +2817,7 @@ function montarMetodosBackup(ctx) {
       assertOidioso();
       const curso = await cursoParaExportar();
       const ajustes = await ajustesAgora();
-      const validos = [ajustes.destination, ajustes.gitRoot].filter(Boolean);
+      const validos = [ajustes.destination].filter(Boolean);
       const directory = pastaAutorizada(payload?.directory, validos);
       const info = await estatisticaSimples(directory).catch(() => null);
       if (!info || info.eh_arquivo !== false) throw new Error(t('err.backup.folderMissing', {dir: directory}));
@@ -2885,7 +2860,7 @@ function montarMetodosBackup(ctx) {
     },
     backupOpenFolder: async (valor) => {
       const ajustes = await ajustesAgora();
-      const validos = [ajustes.destination, ajustes.gitRoot].filter(Boolean);
+      const validos = [ajustes.destination].filter(Boolean);
       const pasta = pastaAutorizada(valor, validos);
       const info = await estatisticaSimples(pasta).catch(() => null);
       if (!info || info.eh_arquivo !== false) throw new Error(t('err.backup.folderMissing', {dir: pasta}));
@@ -2894,13 +2869,13 @@ function montarMetodosBackup(ctx) {
   };
 }
 
-// B.11 R3: os 16 métodos desk.* de backup/share da Summa 1.5.3, fiéis ao
+// B.11 R3: os 15 métodos desk.* de backup/share da Summa 1.5.3, fiéis ao
 // study-backup-host.cjs + backup-services.cjs. A lógica de decisão e os
 // textos vêm de backup-regras.mjs/backup-textos.mjs; todo o I/O de arquivo
-// e git vai para os comandos Rust confinados (casca_copia_* e casca_git_*),
-// invocados pela dependência `invoke` injetada. Nenhum caminho cru do
-// renderer é usado como alvo de escrita: os Rust reconferem runtime,
-// destino, ids e guarda de destino/repositório.
+// vai para os comandos Rust confinados (casca_copia_*), invocados pela
+// dependência `invoke` injetada. Nenhum caminho cru do renderer é usado como
+// alvo de escrita: os Rust reconferem runtime, destino e ids.
+// Corte 18/12 (Lucas): "Versionar no Git" do Backup (.mesa-git) saiu do porte.
 
 
 /**
@@ -3015,12 +2990,6 @@ function criarBackupShim(deps) {
     return invoke('casca_copia_guardar_destino', {runtime, alvo, raizesApp});
   }
 
-  /** @param {string} alvo @param {string} destinoVersoes @returns {Promise<string>} */
-  async function guardarGit(alvo, destinoVersoes) {
-    if (!alvo) throw new Error(t('err.backup.pickRepoFolder'));
-    return invoke('casca_copia_guardar_git', {runtime, alvo, destinoVersoes, raizesApp});
-  }
-
   async function destinoGuardado() {
     const ajustes = await ajustesAgora();
     return guardarDestino(ajustes.destination || '');
@@ -3040,7 +3009,7 @@ function criarBackupShim(deps) {
     if (!destino) {
       return {
         available: false, lastBackupAt: '', lastSnapshotId: '', lastError: '', lastResult: null,
-        auto: {attemptedAt: '', snapshotId: '', error: ''}, gitError: '', gitAt: '',
+        auto: {attemptedAt: '', snapshotId: '', error: ''},
       };
     }
     return invoke('casca_copia_status_ler', {destino});
@@ -3095,29 +3064,6 @@ function criarBackupShim(deps) {
     return {...plano, materials: materiaisDecorados};
   }
 
-  async function versaoNoGit(resultado, ajustes, destino, manifesto) {
-    if (!ajustes.git) return {...resultado, git: null};
-    const agora = new Date().toISOString();
-    try {
-      if (!ajustes.gitRoot) throw new Error(t('err.backup.configGit'));
-      const git = await invoke('casca_git_integrar', {
-        gitRoot: ajustes.gitRoot,
-        destinoVersoes: destino,
-        runtime,
-        raizesApp,
-        snapshotDir: resultado.path,
-        manifesto,
-        remoto: ajustes.gitRemote || '',
-      });
-      await gravarStatus(destino, {gitError: '', gitAt: agora});
-      return {...resultado, git};
-    } catch (erro) {
-      const mensagem = mensagemDeErro(erro);
-      await gravarStatus(destino, {gitError: mensagem, gitAt: agora});
-      return {...resultado, git: {error: mensagem}};
-    }
-  }
-
   /** @param {{reason: string, label?: string}} entrada */
   async function rodar({reason, label = ''}) {
     const ajustes = await ajustesAgora();
@@ -3149,8 +3095,9 @@ function criarBackupShim(deps) {
       lastError: '',
       lastResult: {id: versaoId, created: criadoIso, bytes: criado.bytes, entries: criado.entries, reason},
     });
-    const {manifest, ...base} = criado;
-    return versaoNoGit({...base, pruned: Array.isArray(podada.removed) ? podada.removed : []}, ajustes, destino, manifest);
+    const base = {...criado};
+    delete base.manifest;
+    return {...base, pruned: Array.isArray(podada.removed) ? podada.removed : []};
   }
 
   /** @param {any} snapshotId */
@@ -3251,28 +3198,6 @@ function criarBackupShim(deps) {
     return resultado;
   }
 
-  async function enviarGit() {
-    assertOidioso();
-    const ajustes = await ajustesAgora();
-    if (!ajustes.gitRoot) throw new Error(t('err.backup.configBeforePush'));
-    if (ajustes.gitRemote) {
-      await invoke('casca_git_definir_remoto', {
-        gitRoot: ajustes.gitRoot,
-        destinoVersoes: ajustes.destination || '',
-        runtime,
-        raizesApp,
-        url: ajustes.gitRemote,
-      });
-    }
-    return invoke('casca_git_enviar', {
-      gitRoot: ajustes.gitRoot,
-      destinoVersoes: ajustes.destination || '',
-      runtime,
-      raizesApp,
-      remoto: ajustes.gitRemote || '',
-    });
-  }
-
   function materiaAtiva() {
     const id = cursoAtivoId();
     if (!id) return null;
@@ -3293,7 +3218,7 @@ function criarBackupShim(deps) {
       throw new Error(t('err.backup.pickPackage'));
     }
     const ajustes = await ajustesAgora();
-    const validos = [ajustes.destination, ajustes.gitRoot].filter(Boolean);
+    const validos = [ajustes.destination].filter(Boolean);
     const directory = pastaAutorizada(payload.directory, validos);
     return {
       file: payload.file,
@@ -3355,32 +3280,18 @@ function criarBackupShim(deps) {
   }
 
   async function recuperar() {
-    const restauracoes = await invoke('casca_copia_recuperar', {runtime}).catch(() => []);
-    try {
-      const ajustes = await ajustesAgora();
-      if (ajustes.gitRoot) {
-        await invoke('casca_git_recuperar', {
-          gitRoot: ajustes.gitRoot,
-          destinoVersoes: ajustes.destination || '',
-          runtime,
-          raizesApp,
-        });
-      }
-    } catch {
-      // A recuperação do git é best-effort no boot, como no fiel.
-    }
-    return restauracoes;
+    return invoke('casca_copia_recuperar', {runtime}).catch(() => []);
   }
 
   const metodos = montarMetodosBackup({
     invoke, runtime, raizesApp, t, assertOidioso, verificar, adotarMaterial,
-    previaRestauracao, aplicarRestauracao, cancelarRestauracao, enviarGit,
+    previaRestauracao, aplicarRestauracao, cancelarRestauracao,
     materiaAtiva, cursoParaExportar, argumentosImportacao, pastaAutorizada,
     estatisticaSimples, pastaEstudoDoCurso, escolherPasta,
     escolherArquivoMateria, abrirPasta, cursoAtivoId, ajustesAgora,
     destinoGuardado, rodar, idioma, pastasEscolhidas, pacotesEscolhidos,
     lerConfigBruto, ajustesDe, gravarConfigLimpo, guardarDestino,
-    guardarGit, statusBase,
+    statusBase,
   });
 
   return {metodos, auto, recuperar};
@@ -37753,9 +37664,12 @@ const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, arg
    `historyMediaRead` e `openImage` reais sobre os comandos `casca_midia_*`
    do Rust (midia-shim.mjs); o follow-up R8-popular liga o markerize da
    abertura (`criarMarkerizadorHistorico`) ao payload do connect/openSession. */
-/* R3 (revisão geral B.11): backup/share do estudo — os 16 métodos
+/* R3 (revisão geral B.11): backup/share do estudo — os 15 métodos
    desk.* em backup-shim.mjs + backup-metodos-shim.mjs sobre os comandos
-   Rust confinados de cópia, git e pacote. */
+   Rust confinados de cópia e pacote. */
+/* Corte 18/12 (Lucas): "Versionar no Git" do Backup saiu do porte — o
+   painel vendorizado segue emitindo os controles de Git e este corte os
+   esconde/remove do DOM sem tocar `casca-real/src` nem `.mesa-git`. */
 /* B.11 Ambitus (D27/D28): a ponte do Ambitus no shim — broker do long-poll,
    rotas da tinta e da página, interruptor conferido e o ramo do Conferir;
    o achatamento #105 mora em ambitus-png.mjs. O transporte HTTP (127.0.0.1
@@ -39833,8 +39747,8 @@ function aplicarEstiloCheckboxBackup(plataforma) {
   return true;
 }
 
-/** Campo de pasta do Backup (`.mesa-bkp-row` de texto: destino,
- *  destino do Git e do Compartilhar; medido 15/12 nos despejos
+/** Campo de pasta do Backup (`.mesa-bkp-row` de texto: destino e do
+ *  Compartilhar; medido 15/12 nos despejos
  *  travados dos dois temas): a fiel fecha em 180px — o
  *  `min-width:180px` do autor — e o porte em 192px, alargando a
  *  seção em 12px (o botão seguinte desloca junto). O tamanho
@@ -43055,6 +42969,7 @@ const deskReal = {
       aplicarEstiloAlcaTextarea();
       aplicarEstiloCheckboxBackup(plataformaAtual());
       aplicarEstiloCampoPastaBackup();
+      instalarCorteGitBackup(typeof document === 'undefined' ? null : document);
       aplicarEstiloMateriasLineHeight();
       aplicarEstiloProximosLineHeight();
       aplicarEstiloLeitorLineHeight();
@@ -44718,7 +44633,7 @@ function backupPreguicoso() {
 for (const nomeBackup of [
   'backupStatus', 'backupList', 'backupPickFolder', 'backupConfig',
   'backupRun', 'backupVerify', 'backupRestorePreview', 'backupRestoreApply',
-  'backupRestoreCancel', 'backupActiveCourse', 'backupGitPush',
+  'backupRestoreCancel', 'backupActiveCourse',
   'sharePickFile', 'shareExportCourse', 'shareImportPreview',
   'shareImportCourse', 'backupOpenFolder',
 ]) {
