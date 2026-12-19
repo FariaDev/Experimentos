@@ -130,16 +130,26 @@ resto 58).
   `dois-monitores-linux` com app real e 0 px de tolerância (verde em
   `50459560639`/`50461613501`); Linux/X11 virtual e macOS físico com escalas
   mistas no nascimento estão provados (B9#2 abaixo). Seguem `[~]` só a prova
-  em hardware físico/GUI real (Windows multimonitor/mesclas de DPI; macOS
-  ciclo arrastar→fechar→desligar TV→reabrir + `CGDisplayIsBuiltin` com 2
-  monitores; Wayland/outros DPIs — **não** é aceito deixar Linux sem medir;
-  D2(b) de medição Linux WebKitGTK em preparação) e a reação em runtime a
-  `display-removed`/`display-metrics-changed` (fatia de app
-  `geometria-monitor-runtime` em andamento; fiel
+  em hardware físico/GUI real (macOS ciclo arrastar→fechar→desligar TV→reabrir
+  + `CGDisplayIsBuiltin` com 2 monitores — roteiro manual do Lucas no
+  `DEVIN §8` passo 16, **só macOS**) e pelas lacunas com dono
+  (orquestradora/verificação): hotplug físico Windows/Linux e DPI mista/Wayland
+  sem prova de campo (fora do Roteiro do Lucas, que só tem Mac; CI cobre
+  boot/Xvfb). **Reação em runtime a `display-removed`/`display-metrics-changed`
+  portada pela fatia de app `geometria-monitor-runtime` (mesclada sozinha em
+  `6213ecb2`; código `cb58d030` + `5717b8f1`):** fiel
   `window-display-host.cjs:45-66`, `mini-mode-host.cjs:210-216`,
-  `sidechat-window-host.cjs:231-234`; o porte tinha só `resgatar_normais` ao
-  sair do mini). Dono: fatia de app + Lucas/máquina; roteiro manual no DEVIN §8
-  passo 16. Ponto novo do Duet (20:25 UTC): o tamanho
+  `sidechat-window-host.cjs:231-234` → Rust `monitores.rs`/`geometria.rs`
+  (normal/mini/lateral com resgate e log fiéis; macOS
+  `NSApplicationDidChangeScreenParametersNotification`; Windows subclasse da
+  WndProc com `CallWindowProcW` ao WndProc anterior e restauração/remoção em
+  `WM_NCDESTROY`; Linux sinais GDK `monitor-added/removed` + `monitors-changed`);
+  observador macOS/handlers GDK vivem até o processo, que encerra com a janela
+  principal (`casca_fechar_janela`/`RunEvent::Exit`). Testes 556/0/1, CI
+  `50487372997`, suíte Mac `orq5/suite-geometria-monitor-runtime-6213ecb2.log`
+  (`### SUITE OK`). D2(b) de medição Linux WebKitGTK: dispatch `50489287546`
+  entregou o artefato (números no MARCO; aguardando decisão do Duet).
+  Ponto novo do Duet (20:25 UTC): o tamanho
   inicial da janela difere — porte abre no tamanho estático da
   config (1600×1020, cortado pelo SO para 1600×803 nesta tela) e a
   1.5.3 restaura os bounds salvos pelo `placeWindow`
