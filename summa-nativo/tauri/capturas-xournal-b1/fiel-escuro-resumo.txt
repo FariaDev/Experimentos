@@ -1,0 +1,6 @@
+xournal isolado pid=92658
+helper real /Volumes/Hd 1tb/summa-slices/f1-ref153-base/visual-check/windows presente=sim (sem fixture de captura)
+#check antes do clique: Anexar a captura do Xournal++ à mensagem (⌘⇧C)
+chip visivel=sim texto="×"
+modo --so-captura (escuro): sem --copia/connect/settings/prompt; chip xournal.png e #check habilitado provados
+[provar-fiel-xournal-e2e] fim sem erro
