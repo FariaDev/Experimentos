@@ -6112,3 +6112,5 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
   - `tutor-linux-correcao` (`55548c76`, revisão Gemini `APROVAR COM RESSALVAS`; branch temporária `t3/medir-tutor-linux-r2` em preparação para `medir_tutor_linux=true`)
 - **Em voo:** `comparador-aviso-conv-preview` (DeepSeek max) e `t3/medir-tutor-linux-r2`.
 - **Disco interno:** `23.900.848 KiB` (~22,8 GiB) antes da limpeza das 3 worktrees inertes/superseded em `~/.t3/worktrees/Experimentos/`.
+- **Regra atualizada do usuário (19/12 12:41 BRT):** **não iniciar mais subagentes com Gemini Helium — apenas DeepSeek** (`acpRegistry_command_code` / `deepseek/deepseek-v4.1-flash`, `effort: max`).
+- **Medição Linux (`medir_tutor_linux=true`):** branch temporária `t3/medir-tutor-linux-r2` (`996e5516` = `0ef8afec` + `55548c76`, `casca.html` regenerado 2×), dispatch **`50506399656`** em voo.
