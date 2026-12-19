@@ -18,14 +18,14 @@ import {
 
 const RAIZ = new URL('..', import.meta.url);
 const RAIZ_REPO = new URL('../../../', import.meta.url);
-const ler = (/** @type {string} */ relativo) => readFileSync(new URL(relativo, RAIZ), 'utf8');
+const ler = (/** @type {string} */ relativo) => readFileSync(new URL(relativo, RAIZ), 'utf8').replace(/\r\n/g, '\n');
 const fonteHarness = ler('scripts/provar-tauri-tutormesa-linux.mjs');
 const fonteTraco = ler('scripts/analisar-traco-pre-mono.mjs');
-const workflow = readFileSync(new URL('.github/workflows/summa-nativo-tauri-builds.yml', RAIZ_REPO), 'utf8');
+const workflow = readFileSync(new URL('.github/workflows/summa-nativo-tauri-builds.yml', RAIZ_REPO), 'utf8').replace(/\r\n/g, '\n');
 
 test('harness Linux: argumentos, kept e resumo da medição (puro)', () => {
   const opcoes = lerArgumentosTutorLinux(['--binario', '/tmp/porte', '--tema', 'escuro', '--saida', 'saida-x']);
-  assert.equal(opcoes.binario, '/tmp/porte');
+  assert.equal(opcoes.binario, path.resolve('/tmp/porte'));
   assert.equal(opcoes.tema, 'escuro');
   assert.equal(opcoes.saida, path.resolve('saida-x'));
   assert.equal(opcoes.timeoutMs, 240000);
