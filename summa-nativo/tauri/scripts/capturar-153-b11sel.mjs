@@ -20,6 +20,12 @@ import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-trava
 import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
 import {Cdp, esperarAlvoCdp} from './b11sel-cdp.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {congelarMainFiel, portaLivre} from './par-estrutural.mjs';
+import {
+  EXPRESSAO_ESTADO_FIEL, TEXTO_OBSERVACAO, TEXTO_ORIGEM, expressaoCongelarRelogio, opcoesEstadoSelecao,
+  validarCitar, validarDialogoNotas, validarEnviado, validarEstadoSelecao, validarSelecao, validarSelecaoAntes,
+  validarTintaReaberta, validarTintaSalva,
+} from './par-telas/selecao-apoio.mjs';
 
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11sel');
@@ -33,6 +39,7 @@ const ATIVAR_APP = path.join(RAIZ_PORT, 'scripts/ativar-app.swift');
 const PORTA_CDP = 9345;
 const TEMA = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
 const TEMA_NOME = TEMA === 'escuro' ? 'dark' : 'light';
+const INSTANTE_MS = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
 const APP_ROOT = path.join(BASE, `app-${TEMA}`);
 const RUNTIME = path.join(APP_ROOT, 'runtime');
 const HOME_PROVA = path.join(APP_ROOT, 'home');
@@ -41,27 +48,18 @@ const CAMINHO_ESTADO = path.join(CAPTURAS, `estado-${TEMA}.json`);
 let estadoMontado = null;
 
 function opcoesEstadoTravado(raiz, temaAtual) {
-  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
-  const pdfAula = path.join(raiz, 'curso-b1/livro-outline.pdf');
-  return {
-    instanteMs,
-    nomeCurso: 'Curso B11 Sel', pastaCurso: 'curso-b1', vaultPath: '', opencodePath: FAKE,
-    bounds: {x: 69, y: 49, width: 1191, height: 763},
-    extrasDesk: {chatWidth: 390, pdfSplit: 0.5, passivityNotice: true},
-    extrasCurso: {pdfs: [{
-      path: pdfAula, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, cursoId: 'curso-b1',
-    }]},
-    extrasEstado: {chatWidth: 390, pdfSplit: 0.5, passivityNotice: true},
-    pdfNotes: '{"curso-b1": []}\n',
-  };
+  return opcoesEstadoSelecao({
+    lado: 'fiel', raiz, tema: temaAtual === 'escuro' ? 'escuro' : 'claro',
+    instanteMs: INSTANTE_MS, opencodePath: FAKE,
+  });
 }
 if (process.argv.includes('--seco')) {
   executarModoSeco({roteiro: 'capturar-153-b11sel', estado: 'mesa-limpa', lado: 'fiel', tema: TEMA, montarOpcoes: opcoesEstadoTravado});
   process.exit(0);
 }
 const iso = criarBaseIsolada('capturar-153-b11sel');
-const OBSERVACAO = 'rever o teorema desta pagina';
-const ORIGEM = '(livro-outline.pdf, p. 1)';
+const OBSERVACAO = TEXTO_OBSERVACAO;
+const ORIGEM = TEXTO_ORIGEM;
 
 const esperar = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const resumo = (/** @type {unknown} */ valor) => JSON.stringify(valor)?.slice(0, 500);
@@ -89,60 +87,22 @@ function semearRuntime() {
   rmSync(HOME_PROVA, {recursive: true, force: true});
   mkdirSync(HOME_PROVA, {recursive: true});
   mkdirSync(path.dirname(PDF_AULA), {recursive: true});
-  writeFileSync(PDF_AULA, gerarPdfComOutline());
+  const pdfBytes = gerarPdfComOutline();
+  writeFileSync(PDF_AULA, pdfBytes);
   estadoMontado = montarEstadoTravado('mesa-limpa', {
     ...opcoesEstadoTravado(RUNTIME, TEMA), lado: 'fiel', raiz: RUNTIME, tema: TEMA,
   });
-  console.log(`estado travado B11sel: hash=${estadoMontado.hash}`);
+  validarEstadoSelecao({
+    lado: 'fiel', raiz: RUNTIME, tema: TEMA, instanteMs: INSTANTE_MS, pdfText: pdfBytes.toString('latin1'),
+  });
+  console.log(`estado travado B11sel: hash=${estadoMontado.hash} (sem B.7; tema=${TEMA}; instante=${INSTANTE_MS})`);
 }
 
 /* ---- CDP mínimo (só leitura de DOM + reserva de clique nomeada) ---- */
 
-const EXPRESSAO_ESTADO = `(() => {
-  const ret = (el) => { if (!el) return null; const r = el.getBoundingClientRect();
-    return r.width > 0 ? {x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2),
-      w: Math.round(r.width), h: Math.round(r.height)} : null; };
-  const painel = [...document.querySelectorAll('.pdf-panel')]
-    .find((p) => p.querySelector('.pdf-select')?.value?.includes('livro-outline.pdf'))
-    || document.querySelector('.pdf-panel');
-  const spans = [...(painel?.querySelectorAll('.pdf-page .textLayer span') ?? [])]
-    .filter((s) => s.getBoundingClientRect().width > 0);
-  let linha = null;
-  if (spans.length) {
-    const r0 = spans[0].getBoundingClientRect();
-    const uniao = spans.filter((s) => Math.abs(s.getBoundingClientRect().y - r0.y) < 4)
-      .reduce((acc, s) => { const r = s.getBoundingClientRect();
-        return {left: Math.min(acc.left, r.left), top: Math.min(acc.top, r.top),
-          right: Math.max(acc.right, r.right), bottom: Math.max(acc.bottom, r.bottom)}; },
-        {left: r0.left, top: r0.top, right: r0.right, bottom: r0.bottom});
-    linha = {x: Math.round((uniao.left + uniao.right) / 2), y: Math.round((uniao.top + uniao.bottom) / 2),
-      w: Math.round(uniao.right - uniao.left), h: Math.round(uniao.bottom - uniao.top)};
-  }
-  const botao = document.querySelector('#quote-btn');
-  const dialogo = document.querySelector('#study-notes-dialog');
-  return {
-    canvas: !!painel?.querySelector('.pdf-page canvas'),
-    foco: document.hasFocus() ? (document.activeElement?.tagName || '?') : 'sem-foco-window',
-    zoom: painel?.querySelector('.zoom-label')?.textContent?.trim() || '',
-    innerW: window.innerWidth, innerH: window.innerHeight, linha,
-    botao: botao && !botao.hidden ? ret(botao) : null,
-    selecao: String(window.getSelection()?.toString() || '').replace(/\\s+/g, ' ').trim().slice(0, 160),
-    draft: document.getElementById('composer-field')?.value || '',
-    enviar: ret(document.querySelector('#send')),
-    bolhas: [...document.querySelectorAll('#messages .message.user')]
-      .map((b) => (b.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 200)),
-    dialogoAberto: !!dialogo?.open,
-    dialogoQuote: document.querySelector('#study-note-quote')?.value || '',
-    notaValor: document.querySelector('#study-note-note')?.value || '',
-    notaRect: ret(document.querySelector('#study-note-note')),
-    salvarRect: ret(document.querySelector('#study-note-save')),
-    usarRect: ret(document.querySelector('#study-note-use-selection')),
-    itens: [...document.querySelectorAll('#study-notes-list .study-note-card')]
-      .map((c) => (c.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 250)),
-  };
-})()`;
+const EXPRESSAO_ESTADO = EXPRESSAO_ESTADO_FIEL;
 
-function lancarFiel() {
+async function lancarFiel() {
   const env = ambienteIsolado(iso, {});
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.LEARNING_DESK_RUNTIME;
@@ -158,12 +118,20 @@ function lancarFiel() {
      (en nesta máquina) e o do porte é pt-BR por default — o par saía
      com seed de idioma diferente dos dois lados. --lang=pt-BR alinha
      a semente fiel à do porte (só harness; o produto não muda). */
-  const filho = lancarAppIsolado(iso, ELECTRON_BIN, [REF_DESK, ...argumentosElectronIsolados(iso), '--lang=pt-BR', `--remote-debugging-port=${PORTA_CDP}`], {
-    detached: true, env, stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const portaInspector = await portaLivre();
+  const filho = lancarAppIsolado(iso, ELECTRON_BIN, [
+    REF_DESK, ...argumentosElectronIsolados(iso), '--lang=pt-BR',
+    `--remote-debugging-port=${PORTA_CDP}`, `--inspect=${portaInspector}`,
+  ], {detached: true, env, stdio: ['ignore', 'pipe', 'pipe']});
   filho.stdout.on('data', (d) => process.stdout.write(`[153] ${d}`));
   filho.stderr.on('data', (d) => process.stdout.write(`[153!] ${d}`));
   filho.on('exit', (codigo, sinal) => console.log(`[153] saiu codigo=${codigo} sinal=${sinal}`));
+  try {
+    await congelarMainFiel(portaInspector, INSTANTE_MS);
+  } catch (erro) {
+    await derrubar(filho);
+    throw erro;
+  }
   return filho;
 }
 
@@ -242,6 +210,10 @@ class SessaoFiel {
     const wsUrl = await esperarAlvoCdp(PORTA_CDP, esperar, 120000);
     this.cdp = new Cdp(wsUrl);
     await this.cdp.conectar();
+    const relogio = await this.cdp.avaliar(expressaoCongelarRelogio(INSTANTE_MS));
+    if (relogio?.now !== INSTANTE_MS || relogio?.newDate !== INSTANTE_MS) {
+      throw new Error(`relógio do renderer da fiel não congelou no instante do seed (recebido: ${resumo(relogio)}; esperado: now=${INSTANTE_MS} newDate=${INSTANTE_MS})`);
+    }
     for (let volta = 0; volta < 120; volta++) {
       const achou = await this.cdp.avaliar(`document.body && document.body.textContent.includes('Curso B11 Sel')`).catch(() => false);
       if (achou) break;
@@ -381,20 +353,23 @@ async function abrirDialogoNotas(/** @type {SessaoFiel} */ sessao) {
 }
 
 async function boot1() {
-  const filho = lancarFiel();
+  const filho = await lancarFiel();
   const sessao = new SessaoFiel(filho);
   try {
     await sessao.abrir();
     const pronta = await sessao.esperarCondicao((s) => s.canvas && s.linha, 120000, 'leitor pronto');
+    validarSelecaoAntes(pronta, {lado: 'fiel', tema: TEMA});
     console.log(`PRONTA linha=${resumo(pronta.linha)} zoom=${pronta.zoom}`);
     await esperar(600);
     fotografar(sessao.pid, `153-${TEMA}-antes.png`);
     gravarEstadoLado({estado: 'mesa-limpa', lado: 'fiel', raiz: RUNTIME, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
     const selecionado = await selecionarLinha(sessao, pronta);
+    validarSelecao(selecionado, {lado: 'fiel', tema: TEMA});
     console.log(`SELECAO botao=${resumo(selecionado.botao)} texto=${resumo(selecionado.selecao)}`);
     vereditos.selecao = true;
     fotografar(sessao.pid, `153-${TEMA}-selecao.png`);
     const citado = await citarTexto(sessao, pronta);
+    validarCitar(citado, {lado: 'fiel', tema: TEMA});
     console.log(`DRAFT ${resumo(citado.draft)}`);
     vereditos.citar = citado.draft.includes('Fundamentos') && citado.draft.includes('> ');
     fotografar(sessao.pid, `153-${TEMA}-citar.png`);
@@ -402,6 +377,7 @@ async function boot1() {
       (s) => s.bolhas.some((/** @type {string} */ b) => b.includes('Fundamentos')),
       () => clicarPonto(sessao.pid, citado.enviar || pronta.enviar, pronta.innerW, pronta.innerH), 45000,
       {seletor: '#send', rotulo: 'Enviar'});
+    validarEnviado(enviado, {lado: 'fiel', tema: TEMA});
     console.log(`ENVIOU bolhas=${resumo(enviado.bolhas)}`);
     vereditos.envio = true;
     await esperar(2000);
@@ -414,8 +390,10 @@ async function boot1() {
       clicarPonto(sessao.pid, dialogo.usarRect, pronta.innerW, pronta.innerH);
       await esperar(800);
     }
+    const dialogoAssentado = await sessao.estado();
+    validarDialogoNotas(dialogoAssentado, {lado: 'fiel', tema: TEMA});
     fotografar(sessao.pid, `153-${TEMA}-tinta-dialogo.png`);
-    const fresco = await sessao.estado();
+    const fresco = dialogoAssentado;
     const alvoNota = fresco.notaRect || dialogo.notaRect;
     clicarPonto(sessao.pid, alvoNota, pronta.innerW, pronta.innerH);
     gestos(sessao.pid, ['typekey', OBSERVACAO]);
@@ -432,6 +410,7 @@ async function boot1() {
       (s) => s.itens.some((/** @type {string} */ item) => item.includes(OBSERVACAO)),
       () => clicarPonto(sessao.pid, alvoSalvar, pronta.innerW, pronta.innerH), 45000,
       {seletor: '#study-note-save', rotulo: 'Salvar'});
+    validarTintaSalva(salvo, {lado: 'fiel', tema: TEMA});
     console.log(`LISTA ${resumo(salvo.itens)}`);
     vereditos.tinta = true;
     fotografar(sessao.pid, `153-${TEMA}-tinta-salva.png`);
@@ -450,15 +429,17 @@ async function boot1() {
 }
 
 async function boot2() {
-  const filho = lancarFiel();
+  const filho = await lancarFiel();
   const sessao = new SessaoFiel(filho);
   try {
     await sessao.abrir();
-    await sessao.esperarCondicao((s) => s.canvas && s.linha, 120000, 'leitor pronto (reabertura)');
+    const pronta = await sessao.esperarCondicao((s) => s.canvas && s.linha, 120000, 'leitor pronto (reabertura)');
+    validarSelecaoAntes(pronta, {lado: 'fiel', tema: TEMA});
     await abrirDialogoNotas(sessao);
     const lista = await sessao.esperarCondicao(
       (s) => s.itens.some((/** @type {string} */ item) => item.includes(OBSERVACAO)),
       60000, 'anotação reaberta');
+    validarTintaReaberta(lista, {lado: 'fiel', tema: TEMA});
     console.log(`REABERTA lista=${resumo(lista.itens)}`);
     vereditos.reaberta = true;
     fotografar(sessao.pid, `153-${TEMA}-tinta-reaberta.png`);
