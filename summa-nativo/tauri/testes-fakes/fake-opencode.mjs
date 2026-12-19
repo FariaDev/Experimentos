@@ -1195,16 +1195,25 @@ function callMcpTool(config, name, input) {
   });
 }
 
-/* Sessões já existentes para o teste de histórico (#115): o arquivo apontado
-   por FAKE_OPENCODE_SEED tem `{sessions:{<ses_…>:{messages:[…]}}}`. Sem isso o
-   servidor falso só conhece a sessão depois do primeiro `POST /api/session`, e
-   não dá para comparar cache do descritor × histórico nativo na abertura. */
-function seedSessions(serve, file) {
+/* Sessões e conexões semeadas para o teste de histórico (#115) e o estado
+   "Conectado" do Host OpenCode (item 11): o arquivo apontado por
+   FAKE_OPENCODE_SEED tem `{sessions:{<ses_…>:{messages:[…]}}}` e, opcional,
+   `connections:{<integrationId>:[{type:'credential'|'env', id, label, method}]}`
+   — o mesmo formato da opção `connections` e do `GET /api/integration`; só
+   sintético, sem token real (`type:'credential'` basta para o `statusOf` do
+   desk marcar connected: desk/src/opencode-providers-state.mjs:90-96). Sem
+   `sessions`, o servidor falso só conhece a sessão depois do primeiro
+   `POST /api/session`, e não dá para comparar cache do descritor × histórico
+   nativo na abertura. */
+function seedServe(serve, file) {
   if (!file) return;
   const seed = JSON.parse(fs.readFileSync(file, 'utf8'));
   for (const [id, entry] of Object.entries(seed.sessions || {})) {
     const messages = Array.isArray(entry) ? entry : entry?.messages || [];
     serve.sessions.set(id, {id, model: entry?.model || null, location: null, permissions: null, messages, instructions: new Map(), revert: null});
+  }
+  for (const [id, list] of Object.entries(seed.connections || {})) {
+    serve.connections[id] = Array.isArray(list) ? list.filter((item) => item && typeof item === 'object').map((item) => ({...item})) : [];
   }
 }
 
@@ -1302,7 +1311,7 @@ async function runAsBinary(argv) {
     autoCompactDuring: process.env.FAKE_OPENCODE_AUTO_COMPACT_DURING === '1',
     manualCompact: process.env.FAKE_OPENCODE_MANUAL_COMPACT || '',
     manualCompactMessage: process.env.FAKE_OPENCODE_MANUAL_COMPACT_MESSAGE || ''});
-  seedSessions(serve, process.env.FAKE_OPENCODE_SEED || '');
+  seedServe(serve, process.env.FAKE_OPENCODE_SEED || '');
   /* Subida lenta de propósito (#538): a janela fica em "Chamando…" enquanto o
      teste troca de matéria, como na primeira subida do OpenCode real. */
   const startDelay = Number(process.env.FAKE_OPENCODE_START_DELAY_MS || 0);
