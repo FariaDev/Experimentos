@@ -69,7 +69,7 @@ function prepararCopia() {
   console.log(`cópia isolada da fiel não está pronta; copiando ${FONTE_REF} → ${REF_DESK} (uma vez)`);
   mkdirSync(BASE, {recursive: true});
   rmSync(REF_DESK, {recursive: true, force: true});
-  cpSync(FONTE_REF, REF_DESK, {recursive: true});
+  cpSync(FONTE_REF, REF_DESK, {recursive: true, verbatimSymlinks: true});
   if (!existsSync(path.join(REF_DESK, 'node_modules/electron/dist/Electron.app'))) {
     const r = spawnSync('npm', ['ci', '--no-audit', '--no-fund'], {cwd: REF_DESK, stdio: 'inherit', timeout: 600000});
     if (r.status !== 0) throw new Error(`npm ci da cópia fiel falhou (${r.status})`);
