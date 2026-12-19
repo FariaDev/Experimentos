@@ -346,8 +346,8 @@ test('ambiente do roteiro: SUMMA153_REF_DESK e SUMMA_PORTE_BIN respeitam o env c
   const appPadrao = path.join(home, 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos', 'Summa.app');
   assert.equal(m.resolverAppOrigemPorte(undefined, home), appPadrao);
   assert.equal(m.resolverAppOrigemPorte('', home), appPadrao);
-  assert.equal(m.resolverAppOrigemPorte('/Volumes/prova/Summa.app', home), '/Volumes/prova/Summa.app');
-  assert.equal(m.resolverAppOrigemPorte('/Volumes/prova/Summa.app/Contents/MacOS/summa-nativo-tauri', home), '/Volumes/prova/Summa.app');
+  assert.equal(m.resolverAppOrigemPorte('/Volumes/prova/Summa.app', home), path.resolve('/Volumes/prova/Summa.app'));
+  assert.equal(m.resolverAppOrigemPorte('/Volumes/prova/Summa.app/Contents/MacOS/summa-nativo-tauri', home), path.resolve('/Volumes/prova/Summa.app'));
   const fiel = readFileSync(path.join(SCRIPTS, 'capturar-153-b11sel.mjs'), 'utf8');
   const porte = readFileSync(path.join(SCRIPTS, 'provar-tauri-b11sel.mjs'), 'utf8');
   assert.ok(fiel.includes('resolverFonteRef(process.env.SUMMA153_REF_DESK)'), 'fiel: FONTE_REF segue SUMMA153_REF_DESK');
