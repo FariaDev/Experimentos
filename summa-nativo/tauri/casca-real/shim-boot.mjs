@@ -2198,22 +2198,26 @@ function aplicarEstiloCampoPastaBackup() {
 
 /** Linhas da seção Matérias (varredura de paridade, 14/12): a fiel
  *  não fixa altura de linha no título da seção (18px) nem nos
- *  rótulos Nome/Pasta (12px), e o normal mede 24/16px no Chromium
- *  contra 23/15px no WebKit — dois line-boxes 1px mais baixos
- *  empurram as linhas 2px para cima no porte (7 CAIXA nos dois
- *  temas, resto igual). O override fixa os dois valores medidos
- *  na fiel, só na seção Matérias; sem tocar raio nem appearance
- *  (iguais nas configurações). Absorvido de `3b0a7a6`
- *  (`t3/fix-materias-2px`) sobre a base `5ce4d9a` na fatia
- *  altura-linha. */
+ *  rótulos Nome/Pasta (12px), e o normal mede 23,5/16px na fiel
+ *  (Chromium) contra 23/15px no WebKit — dois line-boxes 1px mais
+ *  baixos empurram as linhas 2px para cima no porte (7 CAIXA nos
+ *  dois temas, resto igual). O 24px do título era a medida do rect
+ *  arredondada (24×23); o gerador 17/12 (`line-height-normal-gerado.mjs`)
+ *  emite `.set-head h3{line-height:23.5px}` a partir da tabela
+ *  `fiel.json` (Plex Sans 18px), e esta regra escopada com id
+ *  perdia para o valor antigo — por isso o título saiu daqui. Fica
+ *  só o rótulo de 12px (16px, igual à tabela), escopado às Matérias;
+ *  sem tocar raio nem appearance (iguais nas configurações).
+ *  Absorvido de `3b0a7a6` (`t3/fix-materias-2px`) sobre a base
+ *  `5ce4d9a` na fatia altura-linha. */
 function aplicarEstiloMateriasLineHeight() {
   if (typeof document === 'undefined' || !document.head) return;
   if (document.getElementById('shim-materias-line-height')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-materias-line-height';
-  estilo.textContent = '#settings-sec-materias .set-head h3{line-height:24px}#settings-sec-materias .cfg-course-head{line-height:16px}';
+  estilo.textContent = '#settings-sec-materias .cfg-course-head{line-height:16px}';
   document.head.appendChild(estilo);
-  registrarReal('materiasLineHeight', 'override de line-height das Matérias aplicado (24px/16px)');
+  registrarReal('materiasLineHeight', 'override de line-height das Matérias aplicado (16px; título 18px vem do gerador)');
 }
 
 /** Linhas "Próximos" da Mesa/Caderno (varredura G1, 14/12): os
@@ -2367,26 +2371,37 @@ function aplicarAjusteLarguraPaleta() {
 /** Diálogo de Configurações, seções Abas/Mesa/Avisos/Pastas/Leitores
  *  (varredura G4 + recaptura isolada, 14–15/12): sem `line-height`
  *  declarado, o normal do WebKit mede 1px menos por linha que o
- *  Chromium da fiel — h3 das seções (18px: 24×23), títulos de linha
- *  (14px: 19×18), rótulos de grupo, `.fine` e textos de 12px dos
- *  Leitores (16×15) e o conteúdo do chip de prévia (11px: 15×14) —
- *  somando dy de −11 em Leitores e a deriva residual das demais
- *  seções. O `legend` dos Leitores, além disso, ocupa a largura
- *  toda do fieldset no WebKit (720px) contra o rect ao texto da
- *  fiel. Fixados os valores medidos na fiel, escopados por seção do
- *  diálogo (Matérias segue com a regra própria); a deriva de ~8px
- *  por linha dessa varredura era a densidade herdada pelo porte
- *  (causa histórica: store compacto herdado antes do fix-isolamento), não esta regra. Segunda
- *  rodada medida na recaptura desta fatia: o rótulo do acento (14px
- *  com classe de grupo na Aparência) e as linhas de provedores de
- *  Pastas (nome 13px: 17×15 medido; sub/status/marca 11px: 15×14;
- *  resumo do "Outro serviço" 12px: 16×15 na linha) seguem o mesmo
- *  delta, e o `.fine` que virou `.set-desc` (lh 1.4 da fiel: 17×16)
- *  fica fora da regra de 16px (`:not(.set-desc)`). Com a seção
- *  rolando, o corpo reserva 11px de barra no Chromium e 13px no
- *  WebKit (medido: seção em x=374×373 no corpo de 902px) — 1px de
- *  deriva, dentro da tolerância de 1px do comparador; quando a
- *  janela da fiel abre 1px mais larga (1191×1190), os controles
+ *  Chromium da fiel — h3 das seções (18px: 23,5 na tabela × 23 no
+ *  WebKit), títulos de linha (14px: 18,5×18), rótulos de grupo,
+ *  `.fine` e textos de 12px dos Leitores (16×15) e o conteúdo do
+ *  chip de prévia (11px: 14,5×14) — somando dy de −11 em Leitores e
+ *  a deriva residual das demais seções. O `legend` dos Leitores,
+ *  além disso, ocupa a largura toda do fieldset no WebKit (720px)
+ *  contra o rect ao texto da fiel. Fixados os valores medidos na
+ *  fiel, escopados por seção do diálogo (Matérias segue com a regra
+ *  própria); a deriva de ~8px por linha dessa varredura era a
+ *  densidade herdada pelo porte (causa histórica: store compacto
+ *  herdado antes do fix-isolamento), não esta regra. Segunda rodada
+ *  medida na recaptura desta fatia: o rótulo do acento (14px com
+ *  classe de grupo na Aparência) e as linhas de provedores de Pastas
+ *  (nome 13px: 17×15 medido; sub/status 11px: 14,5×14; resumo do
+ *  "Outro serviço" 12px: 16×15 na linha) seguem o mesmo delta, e o
+ *  `.fine` que virou `.set-desc` (lh 1.4 da fiel: 17×16) fica fora
+ *  da regra de 16px (`:not(.set-desc)`).
+ *
+ *  O que o gerador 17/12 já cobre não fica mais aqui: o escopo com
+ *  id (`#settings-sec-*`) vencia por especificidade o
+ *  `.set-head h3{line-height:23.5px}` e o `.op-sub`/`.op-status`
+ *  `{line-height:14.5px}` de `line-height-normal-gerado.mjs`, e o
+ *  arredondamento antigo (24px/14.6px) deslocava 1px as divisórias
+ *  (7 no `opencode-provedores-conectado`). O `.provider-mono` não
+ *  tem regra gerada (a folha fiel declara `line-height:1`) e fica
+ *  com o valor da tabela para 11px (14.5px), não o 14.6 antigo.
+ *
+ *  Com a seção rolando, o corpo reserva 11px de barra no Chromium e
+ *  13px no WebKit (medido: seção em x=374×373 no corpo de 902px) —
+ *  1px de deriva, dentro da tolerância de 1px do comparador; quando
+ *  a janela da fiel abre 1px mais larga (1191×1190), os controles
  *  ancorados à direita somam os dois e fecham em dx=2. A causa e a
  *  compensação condicional moram em `ajustarLarguraCorpoConfig`
  *  (fatia config-scroll-dx). */
@@ -2395,9 +2410,9 @@ function aplicarEstiloConfigLineHeight() {
   if (document.getElementById('shim-config-line-height')) return;
   const estilo = document.createElement('style');
   estilo.id = 'shim-config-line-height';
-  estilo.textContent = '#settings-sec-abas .set-head h3,#settings-sec-mesa .set-head h3,#settings-sec-avisos .set-head h3,#settings-sec-pastas .set-head h3,#settings-sec-leitores .set-head h3{line-height:24px}#settings-sec-abas .set-text>span:first-child,#settings-sec-mesa .set-text>span:first-child,#settings-sec-avisos .set-text>span:first-child,#settings-sec-pastas .set-text>span:first-child{line-height:18.5px}#settings-sec-pastas .cfg-conferir-label{line-height:18.5px}#settings-sec-pastas .set-text{line-height:18.5px}#settings-sec-abas .set-group-label,#settings-sec-mesa .set-group-label,#settings-sec-avisos .set-group-label,#settings-sec-pastas .set-group-label{line-height:16px}#settings-sec-avisos #accent-mode>.set-group-label{line-height:18.5px}#settings-sec-mesa .fine:not(.set-desc),#settings-sec-pastas .fine:not(.set-desc){line-height:16px}#settings-sec-pastas .op-others summary{line-height:16px}#settings-sec-pastas .op-name{line-height:17px}#settings-sec-pastas .op-sub,#settings-sec-pastas .op-status,#settings-sec-pastas .provider-mono{line-height:14.6px}#cfg-layout .set-sec>legend{line-height:16px;width:fit-content}#cfg-layout .cfg-layout-panel>label,#cfg-layout .cfg-layout-prefer-title{line-height:16px}#cfg-layout .fine{line-height:16px}#settings-dialog .settings-hint{line-height:16px}';
+  estilo.textContent = '#settings-sec-abas .set-text>span:first-child,#settings-sec-mesa .set-text>span:first-child,#settings-sec-avisos .set-text>span:first-child,#settings-sec-pastas .set-text>span:first-child{line-height:18.5px}#settings-sec-pastas .cfg-conferir-label{line-height:18.5px}#settings-sec-pastas .set-text{line-height:18.5px}#settings-sec-abas .set-group-label,#settings-sec-mesa .set-group-label,#settings-sec-avisos .set-group-label,#settings-sec-pastas .set-group-label{line-height:16px}#settings-sec-avisos #accent-mode>.set-group-label{line-height:18.5px}#settings-sec-mesa .fine:not(.set-desc),#settings-sec-pastas .fine:not(.set-desc){line-height:16px}#settings-sec-pastas .op-others summary{line-height:16px}#settings-sec-pastas .op-name{line-height:17px}#settings-sec-pastas .provider-mono{line-height:14.5px}#cfg-layout .set-sec>legend{line-height:16px;width:fit-content}#cfg-layout .cfg-layout-panel>label,#cfg-layout .cfg-layout-prefer-title{line-height:16px}#cfg-layout .fine{line-height:16px}#settings-dialog .settings-hint{line-height:16px}';
   document.head.appendChild(estilo);
-  registrarReal('configLineHeight', 'override de line-height das Configurações aplicado (24px/18.5px/16px, legend fit-content)');
+  registrarReal('configLineHeight', 'override de line-height das Configurações aplicado (18.5px/16px/17px; h3 e op-sub/op-status vêm do gerador, legend fit-content)');
 }
 
 /** `line-height: normal` por fonte × tamanho (fatia line-height-normal-fiel,
