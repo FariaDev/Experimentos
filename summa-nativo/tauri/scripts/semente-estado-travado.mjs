@@ -8,6 +8,8 @@ export {
   TEXTO_PDF_NOTES_VAZIO, CAMPOS_DE_BOOT, CAMPOS_VOLATEIS_POR_PROCESSO, separarCamposDeBoot, diaLocalDe, diaCongelado, sementeRevisao,
   sementeRevisaoFutura, escreverSementeRevisao, planoLimpo,
   escreverSementeMesaLimpa, planoCongelado, montarStoreStatsCongelado,
+  TAREFAS_PLANO_RECAPTURA, NOTAS_PLANO_RECAPTURA, NOME_PROVA_RECAPTURA, PERGUNTAS_REVISAO_RECAPTURA,
+  PREFIXO_STATS_RECAPTURA, planoEstudoRecaptura, sementeRevisaoRecaptura,
   textoStoreStatsCongelado, hashEstadoDados, montarEstadoTravado,
   conferirEstadoTravado, metadadoDoPar, hashEstadoAtual,
 } from './estado-travado/nucleo.mjs';
