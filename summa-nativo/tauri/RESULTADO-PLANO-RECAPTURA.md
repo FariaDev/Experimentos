@@ -4,9 +4,9 @@ Branch `t3/plano-recaptura`, base `cce99d9e`, worktree `/Volumes/Hd 1tb/summa-sl
 Nada foi capturado/aberto (a orquestradora roda); `casca-real/src`, `casca.html`, shim, Rust, allowlist,
 `MODULO.txt`, guarda, critérios, tolerâncias e workflow intocados; PARIDADE segue `[~]`. Sem `Co-Authored-By`.
 **SHA de código/CI:** `0dcfda25033b0ab6731bdf4f2e6231cf790f969e` — run [`50445195558`](https://github.com/FariaDev/Experimentos/actions/runs/50445195558)
-(`summa-nativo-tauri-builds`), `headSha` = `0dcfda25033b0ab6731bdf4f2e6231cf790f969e`, `conclusion: success`,
-9/9 jobs verdes (confirmar SHA, checagem rápida e testes linux/macos/windows, dois monitores Linux,
-notificação Linux); sem Mac suite. Este relatório vai em commit próprio `[skip ci]`.
+(`summa-nativo-tauri-builds`), `headSha` = `0dcfda25033b0ab6731bdf4f2e6231cf790f969e`, `conclusion: success`;
+9/9 jobs verdes (confirmar SHA, checagem rápida e testes linux/macos/windows, dois monitores/notificação Linux);
+sem Mac suite. Este relatório vai em commit próprio `[skip ci]`.
 
 ## O que cada tela é (1.5.3 + pares congelados existentes)
 - `plano-estudo`: rota Caderno → Plano (fluxo de `capturar-par-plano-checkbox.mjs`/F3), popover `#study-plan-pop`
@@ -25,10 +25,10 @@ notificação Linux); sem Mac suite. Este relatório vai em commit próprio `[sk
   vazio puro; normal = `TAREFAS_PLANO_RECAPTURA` feitas, `NOTAS_PLANO_RECAPTURA`, prova `NOME_PROVA_RECAPTURA`
   em +3 dias locais), `sementeRevisaoRecaptura(instanteMs)` (`:125-129`; `PERGUNTAS_REVISAO_RECAPTURA` com due
   -1/0/+1/+3 -> 2 vencendo/4 no Caderno, sem `Caderno 1`) e stats congelados com prefixo `semente-estudo-`
-  (`PREFIXO_STATS_RECAPTURA`, `montarStoreStatsCongelado/textoStoreStatsCongelado` com 2º parâmetro de prefixo
-  default `semente-b7`, byte-idênticos sem `recaptura`; `escreverLojas` `:370`). O `study-stats.json` continua
-  presente: sem ele o `show` do boot da fiel/porte cria a loja e o hash declarado quebraria. Presets sem a opção
-  ficam iguais (teste). Reexportado em `scripts/semente-estado-travado.mjs`.
+  (`PREFIXO_STATS_RECAPTURA`; `montarStoreStatsCongelado`/`textoStoreStatsCongelado` 2º parâmetro default
+  `semente-b7`, byte-idênticos sem `recaptura`; `escreverLojas` `:370`). O `study-stats.json` segue presente:
+  sem ele o `show` do boot cria a loja e o hash declarado quebraria. Presets sem a opção ficam iguais (teste);
+  reexportado em `scripts/semente-estado-travado.mjs`.
 - `scripts/par-telas/plano-apoio.mjs` + `plano-estudo.mjs`, `plano-vazio.mjs`, `revisoes.mjs` e registro em
   `par-telas/index.mjs`: escopo `#study-plan-menu` nas duas do Plano; escopo próprio `#review-bar + #review-view`
   (container comum `body>main>section` em `:23-39`) na de revisões; fluxo CDP da fiel (`abrirCadernoFiel`,
@@ -47,8 +47,7 @@ notificação Linux); sem Mac suite. Este relatório vai em commit próprio `[sk
   `ℹ tests 14 ℹ pass 14 ℹ fail 0` — hash fiel×porte igual nos dois temas (hash de projeção não inclui tema, como
   nos demais presets; tema gravado em desk/estado), conferência ok no disco, pós-`show` ok nos dois lados, plano/
   revisões sem marcadores B.7, validadores aceitando o esperado e recusando ausências/B.7/Caderno 1.
-- Conferência extra: os validadores `plano-estudo` e `revisoes` aceitam os despejos reais fiel 1.5.3 e porte do
-  par congelado `orq5/par-plano-49971fd9` transformados para os textos da semente nova.
+- Conferência extra: `plano-estudo` e `revisoes` aceitam os despejos reais fiel 1.5.3 e porte de `orq5/par-plano-49971fd9` transformados à semente nova.
 
 ## Gates (saída exata)
 - `git diff --check`: ok. `npm run check`: `check: sintaxe ok em 640 arquivos.`; `guarda-sementes: ok — nenhuma
@@ -109,15 +108,13 @@ ctx.statsPrefixo))`; `-= \`semente-b7-${i}\`` `+= \`${prefixoPrompt}-${i}\`` (de
 
 ## Lacunas / riscos
 - Captura não rodada (por pedido): as frações dos cliques do porte vêm dos retângulos reais do par congelado
-  (`[228,0,101,43]` e `[561,12,36,19]`, idênticos fiel×porte); se o WebKit medir outro retângulo, ajustar só
-  `porte.ops` em `plano-estudo.mjs`/`plano-vazio.mjs`/`revisoes.mjs`.
+  (`[228,0,101,43]` e `[561,12,36,19]`, idênticos fiel×porte); se o WebKit medir outro, ajustar só `porte.ops`.
 - `plano-estudo` mantém tarefas todas marcadas (exigência "sem `Plano · agora`"): não há `.study-plan-row.now`;
   o estado desmarcado/estados de checkbox já têm par próprio (`plano-checkbox`/`plano-fechar`) e o comparador
   pode acusar os 27 ESTILO por construção (DECISÃO de pintura externa×interna do UA, já registrada).
 - `revisoes` compara a `section` que contém `#review-bar` + `#review-view` (Caderno inteiro): eventual CAIXA/
   ESTILO de produto nessa seção será apontado pelo comparador para triagem; não mudei critérios.
 - Só estado inicial congelado (nota/grau/edição de tarefa pós-gesto não cobertos; exigiriam pos-gesto).
-- `sementeRevisaoRecaptura` usa `ref {name:'sintetico.pdf', page:2, path:''}` (oculta na UI, mesma forma do
-  seed de revisão existente); referência visível exigiria PDF sintético autorizado no fixture.
-- Curso segue `Estudo (B.1)` (marcador sintético exigido por `exigirMateriaSintetica`); matéria vista no
-  Caderno é o próprio marcador. Sem flip no PARIDADE (`[~]` continua).
+- `sementeRevisaoRecaptura` usa `ref {name:'sintetico.pdf', page:2, path:''}` (oculta, mesma forma do seed atual); ref visível exigiria PDF autorizado no fixture.
+- Curso segue `Estudo (B.1)` (marcador exigido por `exigirMateriaSintetica`), também visto no Caderno; sem flip
+  no PARIDADE (`[~]` continua).
