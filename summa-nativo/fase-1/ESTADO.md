@@ -5773,6 +5773,13 @@ quando o disco estiver livre de capturas. Xournal/chave do OpenCode Go: aguarda 
   - O formato é o mesmo (lista de textos), e a leitura da 1.5.3 (`:227-228`) aceita o arquivo gravado pelo porte. Conferido no código.
 - Dormir/acordar de verdade não foi medido, só simulado.
 
+### Estudo: dormir/acordar e ociosidade de 120 s (`estudo-sono-ocioso`)
+- Branch `t3/estudo-sono-ocioso` (worktree `/Volumes/Hd 1tb/summa-slices/estudo-sono-ocioso`, base `a46d7ea8`), pedido `orq5/pedido-estudo-sono-ocioso.md`; relatório `summa-nativo/tauri/RESULTADO-ESTUDO-SONO-OCIOSO.md`.
+- Código fiel (`desk/main.cjs:290-301`; `desk/src/study-heartbeat.mts:32-46`; `desk/src/study-data/services.cjs:157-158`): **Windows** ganhou `PowerRegisterSuspendResumeNotification(DEVICE_NOTIFY_CALLBACK)` (códigos `PBT_APMSUSPEND`/`PBT_APMRESUMEAUTOMATIC`/`PBT_APMRESUMESUSPEND`) e ociosidade `GetLastInputInfo`/`GetTickCount64` (wrap de 32 bits); **Linux** ganhou `org.freedesktop.login1.Manager.PrepareForSleep(bool)` no D-Bus do sistema e ociosidade por `XScreenSaverQueryInfo` (X11/XWayland via `dlopen`, sem link/dep nova) com fallback `org.gnome.Mutter.IdleMonitor.GetIdletime`/`org.freedesktop.ScreenSaver.GetSessionIdleTime`; **macOS** segue `NSWorkspaceWillSleep/DidWake` + `CGEventSourceSecondsSinceLastEventType` (já no porte). `dbus` 0.9.12 já estava no Cargo.lock via `dbus-secret-service` (sem crate nova nem bump).
+- Shim (`estudo-ciclo.mjs`/`shim-boot.mjs`): `TEST_MODE` fiel (tique roda com a janela existente mesmo escondida/minimizada/dormindo; `beat` recebe `visible = systemAwake && visible && !minimizada && (getSystemIdleTime ?? Infinity) < 120`), guarda `freeMutation||quitting` (`livreSessoes.mutacaoAtiva() || fechamentoEmCurso`), e leitura de ociosidade ausente/NaN é `Infinity` (ociosa, não conta nem liga o cronômetro). `casca.html` pelo gerador 2×.
+- Provas: `tests/estudo-ciclo-janela.test.mjs` 18/25 → **25/25** (7 vermelhas antes), `tests/estudo-ciclo-shim.test.mjs` **3/3** com batimento de 15 s e relógio injetado (ociosidade 119999/120000, minimizada, suspend/resume, freeze, TEST_MODE escondido), `cargo test --lib --offline test_ciclo_estudo` 2/5 → **5/5** (3 vermelhas antes), `npm test` 1897/0/3, `check` 624, `fidelidade` 673, `test:tear` 200/200; CI 3 SOs no sha final registrado no RESULTADO.
+- **Lacunas (seguem nas linhas `[~]` abaixo, sem checkbox novo no PARIDADE):** dormir/acordar e ociosidade reais não foram medidos em nenhum SO (o agente não dorme a máquina; CI não suspende): ficam como **teste final/manual** — suspender com cronômetro rodando, conferir `lifecycle='suspend'`/`frozen:true`, acordar e `resume`/`frozen:false` retomando a contagem, e ociosidade real ≥120 s; Mac, Windows e Linux aqui só com fakes/unitários. Nenhuma caixa `[x]` nova; o comportamento citado é o do item `[x]` `Estatísticas de estudo` (cronômetro/batimento) na PARIDADE.
+
 ### Endurecimentos e diferenças técnicas sem efeito visível
 - `ggb-cache`: recusa fuga do diretório (`../x`, `.. /fora`, `a:b/../../fora`) e NUL. No Windows `a:b` é aceito como ADS.
 - Logs do porte só com `SUMMA_NATIVO_DEBUG=1`; erro de `pintarPagina` segue silencioso na tela.
@@ -5792,8 +5799,8 @@ quando o disco estiver livre de capturas. Xournal/chave do OpenCode Go: aguarda 
 | `desk.log`: linhas da 1.5.3 que ainda faltam depois de `c305cf17` | `logs-153-lacunas-4` |
 | Promoções da Livre interrompidas: um diário ruim para a recuperação de todos no boot; a 1.5.3 segue para o próximo (`desk/free-promotion.cjs:300-351`, `free-boot-recovery.cjs`) | `recuperacao-promocao-fiel` |
 | Hora real em `course-conversations.mjs:115`, `chat/chat-conferir.mjs:64` e nos horários do chat principal (`chat-events`, `chat-turn`, `worklog/*`, `shim-boot.mjs` `tradutorTutor`) | `relogio-prova-src` |
-| Estudo: dormir/acordar de verdade no Mac (`desk/main.cjs:292-293`), só simulado | `estudo-sono-ocioso` |
-| Estudo no Windows e no Linux: sem evento de suspensão nem limite de 120 s parado (`desk/main.cjs:292-293,301`) | `estudo-sono-ocioso` |
+| Estudo: dormir/acordar de verdade no Mac (`desk/main.cjs:292-293`), só simulado | `estudo-sono-ocioso` — código real no porte (`NSWorkspace`/`CGEventSource`); falta a medição real (teste final/manual) |
+| Estudo no Windows e no Linux: sem evento de suspensão nem limite de 120 s parado (`desk/main.cjs:292-293,301`) | `estudo-sono-ocioso` — eventos/ociosidade fechados no código na branch `t3/estudo-sono-ocioso`; falta a prova real de suspensão/ociosidade nos 3 SOs |
 | Altura de linha: casos que o gerador lista sem regra (`RESULTADO-LINE-HEIGHT-LACUNAS.md`); recaptura no claro das telas tocadas | orquestradora (varredura) |
 | Lookbehinds do macOS 13 (prioridade baixa) | `macos13-pdfjs-polyfill` |
 
