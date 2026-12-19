@@ -5,8 +5,8 @@
    casca-real/shim-boot.mjs:2048/2166-2176; inputs de
    casca-real/src/backup-panel.mjs:248,520,539) e só appearance,
    background-color, color, border-*-width, border-*-style e os 4
-   border-*-radius (lista literal do Duet). `border-*-color` NÃO está na lista
-   literal: continua reprovando (teste de contagem no fim). Caixa, texto,
+   border-*-radius, mais `border-top-color` (Duet 19/12 15:2x: mesma causa). As
+   outras três cores de borda o despejo não mede: seguem reprovando. Caixa, texto,
    atributo, pixel e qualquer outro checkbox continuam reprovando. O despejo
    não guarda `class`: a identidade é o `attrs.id` entre os três inputs das
    linhas do Backup + ancestral `attrs.id` `mesa-backup-panel` nos dois lados.
@@ -30,6 +30,7 @@ const PROPRIEDADES_ISENTAS = [
   'color',
   'border-top-width',
   'border-top-style',
+  'border-top-color',
   'border-right-width',
   'border-right-style',
   'border-bottom-width',
@@ -43,8 +44,9 @@ const PROPRIEDADES_ISENTAS = [
 ];
 
 const PROPRIEDADES_FORA_DA_LISTA = [
-  'border-top-color',
   'border-right-color',
+  'border-bottom-color',
+  'border-left-color',
   'font-family',
   'font-size',
   'font-weight',
@@ -136,7 +138,7 @@ test('positivo: cada propriedade da lista isolada vira ISENTO no input exato do 
   }
 });
 
-test('positivo: o nó real do backup-previa (8 propriedades isentas + border-top-color) deixa exatamente 1 falha, a cor da borda', () => {
+test('positivo: o nó real do backup-previa (9 propriedades isentas, com border-top-color) não deixa falha', () => {
   const {fiel, porte} = par({
     estiloFielExtra: {appearance: 'auto', 'background-color': 'rgb(255, 255, 255)', 'border-top-color': 'rgb(22, 22, 22)',
       'border-top-width': '0px', 'border-top-style': 'none', 'border-top-left-radius': '0px',
@@ -146,10 +148,8 @@ test('positivo: o nó real do backup-previa (8 propriedades isentas + border-top
       'border-top-right-radius': '2px', 'border-bottom-left-radius': '2px', 'border-bottom-right-radius': '2px'},
   });
   const resultado = compararEstruturas(fiel, porte);
-  assert.deepEqual(resultado.falhas, [
-    `ESTILO ${CHECKBOX} border-top-color: fiel=rgb(22, 22, 22) porte=rgba(0, 0, 0, 0)`,
-  ], `só a cor da borda reprova; recebido ${JSON.stringify(resultado.falhas)}`);
-  assert.equal(isentos(resultado).length, 8, 'as 8 propriedades da lista viram aviso');
+  assert.deepEqual(resultado.falhas, [], `nada reprova no nó; recebido ${JSON.stringify(resultado.falhas)}`);
+  assert.equal(isentos(resultado).length, 9, 'as 9 propriedades da lista viram aviso');
 });
 
 test('negativo por propriedade fora da lista: continua ESTILO no mesmo input', () => {
@@ -180,14 +180,16 @@ test('negativo: o mesmo appearance em outro checkbox, sem o painel, fora de inpu
   for (const caso of casos) {
     const {fiel, porte} = par({
       ...caso.opcoes,
-      estiloFielExtra: {appearance: 'auto'},
-      estiloPorteExtra: {appearance: 'none'},
+      estiloFielExtra: {appearance: 'auto', 'border-top-color': 'rgb(22, 22, 22)'},
+      estiloPorteExtra: {appearance: 'none', 'border-top-color': 'rgb(118, 118, 118)'},
     });
     const resultado = compararEstruturas(fiel, porte);
-    assert.ok(
-      resultado.falhas.some((falha) => falha.startsWith(`ESTILO ${CHECKBOX} appearance:`)),
-      `${caso.rotulo}: appearance continua reprovando; recebido ${JSON.stringify(resultado.falhas)}`,
-    );
+    for (const propriedade of ['appearance', 'border-top-color']) {
+      assert.ok(
+        resultado.falhas.some((falha) => falha.startsWith(`ESTILO ${CHECKBOX} ${propriedade}:`)),
+        `${caso.rotulo}: ${propriedade} continua reprovando; recebido ${JSON.stringify(resultado.falhas)}`,
+      );
+    }
     assert.equal(isentos(resultado).length, 0, `${caso.rotulo}: nenhum ISENTO`);
   }
 });

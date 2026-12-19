@@ -248,11 +248,12 @@ const IDS_POPUP_CONVERSAS = new Set(['conversations-pop', 'conv-list']);
    (casca-real/shim-boot.mjs:2048, aplicado em :2166-2176; os inputs das linhas
    em casca-real/src/backup-panel.mjs:248,520,539) e as propriedades da lista
    literal do Duet: appearance, background-color, color, border-*-width,
-   border-*-style e os 4 border-*-radius. `border-*-color` NÃO está na lista
-   literal e continua reprovando (contagem no relatório). Caixa, texto,
+   border-*-style e os 4 border-*-radius, mais `border-top-color` (Duet 19/12
+   15:2x: mesma causa). As outras três cores de borda o despejo não mede e
+   continuam reprovando se um dia aparecerem. Caixa, texto,
    atributo, pixel e qualquer outro checkbox também continuam reprovando. */
 const IDS_CHECKBOX_BACKUP_SHIM = new Set(['mesa-bkp-conv', 'mesa-bkp-remap', 'mesa-bkp-restore-config']);
-const PROPRIEDADES_ISENTAS_CHECKBOX_BACKUP = new Set(['appearance', 'background-color', 'color']);
+const PROPRIEDADES_ISENTAS_CHECKBOX_BACKUP = new Set(['appearance', 'background-color', 'color', 'border-top-color']);
 const RE_BORDA_ISENTA_CHECKBOX_BACKUP = /^border-(?:top|right|bottom|left)-(?:width|style)$/;
 const RE_RAIO_ISENTO_CHECKBOX_BACKUP = /^border-(?:top|bottom)-(?:left|right)-radius$/;
 
