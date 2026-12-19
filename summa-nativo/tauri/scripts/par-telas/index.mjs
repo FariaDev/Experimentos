@@ -34,6 +34,7 @@ import tutorDesligado from './tutor-desligado.mjs';
 import tutorLado from './tutor-lado.mjs';
 import tutorMesa from './tutor-mesa.mjs';
 import tutorSessao from './tutor-sessao.mjs';
+import tutorSessaoClamp from './tutor-sessao-clamp.mjs';
 import tutorState from './tutor-state.mjs';
 
 export const TELAS = Object.freeze({
@@ -69,6 +70,7 @@ export const TELAS = Object.freeze({
   'tutor-lado': tutorLado,
   'tutor-mesa': tutorMesa,
   'tutor-sessao': tutorSessao,
+  'tutor-sessao-clamp': tutorSessaoClamp,
   'tutor-state': tutorState,
 });
 
