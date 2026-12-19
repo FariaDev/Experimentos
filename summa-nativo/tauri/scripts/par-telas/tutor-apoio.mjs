@@ -35,7 +35,7 @@ const SIDECHAT_TUTOR = Object.freeze({
   chatWidth: 390, pdfSplit: 0.5, passivityNotice: true, sidechatAlwaysOnTop: false, sidechatDetached: false,
 });
 const BASE_TUTOR = Object.freeze({
-  semRevisao: true, kindCurso: 'course', estudo: ESTUDO_TUTOR, sidechat: SIDECHAT_TUTOR, bounds: BOUNDS_TUTOR,
+  semRevisao: true, estudoStats: 'iniciado-congelado', kindCurso: 'course', estudo: ESTUDO_TUTOR, sidechat: SIDECHAT_TUTOR, bounds: BOUNDS_TUTOR,
 });
 
 export const OPCOES_TUTOR_ESTADO = Object.freeze({...BASE_TUTOR, pastaCurso: 'curso-tutor-state'});

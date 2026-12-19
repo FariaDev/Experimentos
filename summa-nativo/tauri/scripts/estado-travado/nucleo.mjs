@@ -223,6 +223,22 @@ export function montarStoreStatsVazio() {
 export function textoStoreStatsVazio() {
   return `${JSON.stringify(montarStoreStatsVazio(), null, 1)}\n`;
 }
+/* Loja `study-stats.json` do estado ligado semeada já com a sessão iniciada: o
+   ciclo `show` cria `freshStore` (desk/src/study-data/statistics.cjs:97-115;
+   espelho `casca-real/estudo-shim.mjs:1153-1164`) e o primeiro batimento liga o
+   curso no instante congelado (desk/src/study-data/services.cjs:51-58,157 →
+   statistics.cjs:518-522; desk/main.cjs:195,301; porte `estudo-shim.mjs:1513-1523`).
+   Semeada assim, `show` e batimento dos dois lados regravam a loja sem mudar a
+   projeção travada (só `meta.frozen` muda, campo de boot). */
+export function montarStoreStatsIniciadoCongelado(instanteMs = INSTANTE_CONGELADO_MS) {
+  return {version: 1, activity: {}, prompts: [], usage: {}, meta: {
+    createdAt: 0, activeAt: 0, resetAt: 0, frozen: true, beats: {},
+    timer: {running: true, idle: false, held: false, courseId: CURSO_ID_CONGELADO, startedAt: instanteMs, seconds: 0, lastSession: null},
+    boot: {id: '', at: 0}, seen: [], seenStable: []}};
+}
+export function textoStoreStatsIniciadoCongelado(instanteMs = INSTANTE_CONGELADO_MS) {
+  return `${JSON.stringify(montarStoreStatsIniciadoCongelado(instanteMs), null, 1)}\n`;
+}
 function camposDoModelo(modelo) {
   if (!modelo) return null;
   const corte = modelo.indexOf('/');
@@ -553,7 +569,12 @@ export function gravarJson(caminho, valor, espacos = 2) {
 }
 function prepararPreset(nome, opcoes) {
   const instanteMs = Number.isFinite(opcoes.instanteMs) ? Number(opcoes.instanteMs) : INSTANTE_CONGELADO_MS;
-  if (nome === 'mesa-limpa') return {instanteMs, plano: planoLimpo(), review: sementeRevisaoFutura(30, instanteMs), stats: false};
+  if (nome === 'mesa-limpa') {
+    const estudoStats = opcoes.estudoStats ?? false;
+    exigirOpcao(estudoStats === false || estudoStats === 'iniciado-congelado',
+      `montarEstadoTravado: estudoStats=${JSON.stringify(estudoStats)}; esperado false ou "iniciado-congelado"`);
+    return {instanteMs, plano: planoLimpo(), review: sementeRevisaoFutura(30, instanteMs), stats: estudoStats};
+  }
   if (nome === 'plano-congelado' || nome === 'plano-congelado-vazio') {
     const cena = nome === 'plano-congelado-vazio' ? 'vazio' : (opcoes.cena || 'normal');
     if (opcoes.recaptura === true) {
@@ -647,6 +668,7 @@ function escreverLojas(dir, ctx) {
   if (ctx.pdfNotes) writeFileSync(path.join(dir, 'pdf-notes.json'), ctx.pdfNotes);
   if (ctx.stats === 'vazio') writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsVazio());
   else if (ctx.stats === 'vazio-congelado') writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsVazioCongelado(ctx.instanteMs));
+  else if (ctx.stats === 'iniciado-congelado') writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsIniciadoCongelado(ctx.instanteMs));
   else if (ctx.stats) writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsCongelado(ctx.instanteMs, ctx.statsPrefixo));
 }
 /** Cena de backup sintética dos roteiros de Restaurar/Prévia: dois snapshots
@@ -798,14 +820,18 @@ function montarLadoPorte(raiz, ctx) {
 /* Opções semânticas da semente das telas de Sidechat/passividade sem B.7:
    - `semRevisao`: não grava review.json/review-schedule.json (sem selo do
      Caderno e sem revisão vencida);
+   - `estudoStats: 'iniciado-congelado'` (mesa-limpa): grava `study-stats.json`
+     com o cronômetro do curso ligado no instante (`montarStoreStatsIniciadoCongelado`),
+     a forma que o boot dos dois lados estabiliza (`show` + batimento);
    - `estudo` {title, xopp?}: grava o mesmo `study` no topo do desk.json, em
      courseStates[curso] e no estado.json do porte; `xopp` relativo cria o
      arquivo sintético na pasta do curso (mesmo nome/bytes nos dois lados);
    - `sidechat` {chatWidth, pdfSplit, passivityNotice, sidechatAlwaysOnTop,
      sidechatDetached}: flags de layout/aviso iguais no desk.json fiel e no
      estado.json do porte;
-   - `lateral` {pergunta, resposta}: descritor em sidechats/sc-<uuid>.json,
-     índice por sessão principal e conversa nativa entregue em
+   - `lateral` {pergunta, resposta}: descritor em sidechats/sc-<uuid>.json (com
+     as mensagens do turno no cache do descritor), índice por sessão principal
+     e conversa nativa entregue com as mesmas mensagens em
      conversations/opencode-<uuid>.json;
    - `rodada` {phase?, exam?}: registro da rodada no formato de cada layout
      (exam-rounds/<sha256>.json na fiel, estudo/exam-rounds.json no porte).
@@ -850,20 +876,27 @@ function escreverLateralSintetico(raiz, ctx, opcoes) {
   const sessao = caminhoSessaoSintetica(raiz);
   exigirOpcao(existsSync(sessao), `montarEstadoTravado: lateral recebido sem sessão sintética em ${JSON.stringify(sessao)}; esperado mesa-limpa com sessão em conversations/`);
   const nativoCaminho = path.join(raiz, 'conversations', `opencode-${UUID_CONVERSA_LATERAL_SINTETICA}.json`);
+  /* Turno entregue persistido como na 1.5.3: o descritor guarda o cache de
+     mensagens (`sidechat-manager.cjs:606` appendMessage no envio e `:253-255`
+     no `message_end`; `sidechat-store.cjs:233-239`) e o registro nativo carrega
+     as mesmas mensagens. A fiel exibe pelo registro nativo (`storedMessages`,
+     `sidechat-manager.cjs:310-325`); o porte pelo descritor (`payloadPara`,
+     `casca-real/sidechat-shim.mjs:1102-1116`). */
+  const mensagensLateral = [
+    {role: 'user', content: [{type: 'text', text: pergunta}]},
+    {role: 'assistant', content: [{type: 'text', text: resposta}]},
+  ];
   gravarJson(nativoCaminho, {
     schemaVersion: 1, engine: 'opencode', id: UUID_CONVERSA_LATERAL_SINTETICA, nativeSessionId: null,
     nativeEstablished: false, courseId: ctx.cursoId, started: ctx.instanteMs, preview: pergunta.slice(0, 160),
-    messages: [
-      {role: 'user', content: [{type: 'text', text: pergunta}]},
-      {role: 'assistant', content: [{type: 'text', text: resposta}]},
-    ],
+    messages: mensagensLateral,
   });
   const estudo = ctx.estudo ?? {title: '', xopp: ''};
   const contexto = {mainSession: sessao, refs: [], study: {title: estudo.title, xopp: estudo.xopp},
     at: ctx.instanteMs, digest: 'contexto-sintetico-lateral', key: 'chave-sintetica-lateral'};
   gravarJson(path.join(raiz, 'sidechats', `${ID_LATERAL_SINTETICO}.json`), {
     schemaVersion: 1, id: ID_LATERAL_SINTETICO, engine: 'opencode', courseId: ctx.cursoId, mainSession: sessao,
-    createdAt: ctx.instanteMs, updatedAt: ctx.instanteMs, draft: '', messages: [], delivery: null,
+    createdAt: ctx.instanteMs, updatedAt: ctx.instanteMs, draft: '', messages: mensagensLateral, delivery: null,
     context: contexto, contextDeliveredKey: contexto.key, session: null, claude: nativoCaminho,
   });
   gravarJson(path.join(raiz, 'sidechats', 'index.json'), {version: 1, mapping: {[sessao]: ID_LATERAL_SINTETICO}});
