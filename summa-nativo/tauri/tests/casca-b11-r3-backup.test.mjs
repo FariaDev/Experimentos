@@ -1,11 +1,13 @@
 // @ts-check
-/* R3 (revisão geral B.11, P1): os 16 métodos desk.* de backup/share não
+/* R3 (revisão geral B.11, P1): os métodos desk.* de backup/share não
    existiam no porte (o Proxy resolvia stub). Aqui a fábrica
    (backup-shim.mjs + backup-metodos-shim.mjs, espelhos do
    study-backup-host.cjs + backup-services.cjs fiéis) prova cada método
    sobre fakes nomeados de invoke/diálogos, com os textos e guardas
    fiéis; a segunda metade sobe o shim-boot inteiro (padrão do R2) e
-   prova os 16 no `window.desk` real. */
+   prova os 15 no `window.desk` real (corte 18/12 do Lucas: `backupGitPush`
+   saiu com "Versionar no Git"; a prova do corte vive em
+   casca-corte-git-backup.test.mjs). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -30,10 +32,9 @@ const configFalsa = {};
 /** @type {Record<string, any>} */
 const statusFalso = {
   available: false, lastBackupAt: '', lastSnapshotId: '', lastError: '', lastResult: null,
-  auto: {attemptedAt: '', snapshotId: '', error: ''}, gitError: '', gitAt: '',
+  auto: {attemptedAt: '', snapshotId: '', error: ''},
 };
 let confirmarResposta = true;
-let falhaGit = false;
 /** @type {false | 'operacao' | 'lateral'} */
 let ocupadoAtual = false;
 /** @type {any[]} */
@@ -62,7 +63,6 @@ async function invokeFalso(comando, args) {
     case 'casca_copia_conferir':
       return {okay: true, errors: [], missing: [], divergent: [], extras: [], checked: 3, bytes: 120};
     case 'casca_copia_guardar_destino': return args.alvo;
-    case 'casca_copia_guardar_git': return args.alvo;
     case 'casca_copia_atividade': return 0;
     case 'casca_copia_criar':
       return {
@@ -93,13 +93,6 @@ async function invokeFalso(comando, args) {
       };
     case 'casca_copia_cancelar': return {cancelled: true, planId: args.planId};
     case 'casca_copia_recuperar': return [];
-    case 'casca_git_estado': return {available: true, head: 'abc123', branch: 'main', tracked: 4, files: 4, bytes: 10, commits: 1, last: null, push: null, remote: '', dest: args.gitRoot, gitDir: `${args.gitRoot}/.mesa-git`};
-    case 'casca_git_integrar':
-      if (falhaGit) throw new Error('git falhou (fake)');
-      return {committed: true, commit: 'abc123', previous: '', snapshotId: 'snap', pushed: false, reason: 'sem remoto', created: false};
-    case 'casca_git_definir_remoto': return {url: args.url, insecure: false, reason: ''};
-    case 'casca_git_enviar': return {pushed: true, remote: '', branch: 'main', error: ''};
-    case 'casca_git_recuperar': return {reset: false, cleaned: [], head: ''};
     case 'casca_pacote_exportar':
       return {file: `${args.pastaDestino}/Matéria R3.mesa-materia`, bytes: 999, renamed: false, features: {materials: true, conversations: args.incluirConversas === true}, counts: {files: 5, bytes: 999, conversations: 0}};
     case 'casca_pacote_preparar':
@@ -141,15 +134,16 @@ const backup = criarBackupShim({
   },
 });
 
-test('R3: os 16 métodos desk.* existem na fábrica', () => {
+test('R3: os 15 métodos desk.* existem na fábrica (backupGitPush saiu no corte 18/12)', () => {
   for (const nome of [
     'backupStatus', 'backupList', 'backupPickFolder', 'backupConfig', 'backupRun',
     'backupVerify', 'backupRestorePreview', 'backupRestoreApply', 'backupRestoreCancel',
-    'backupActiveCourse', 'backupGitPush', 'sharePickFile', 'shareExportCourse',
+    'backupActiveCourse', 'sharePickFile', 'shareExportCourse',
     'shareImportPreview', 'shareImportCourse', 'backupOpenFolder',
   ]) {
     assert.equal(typeof backup.metodos[nome], 'function', `${nome} é função`);
   }
+  assert.equal(backup.metodos.backupGitPush, undefined, 'backupGitPush não existe mais');
 });
 
 test('R3: status sem destino é honesto; pickFolder autoriza e backupConfig guarda o destino', async () => {
@@ -160,11 +154,10 @@ test('R3: status sem destino é honesto; pickFolder autoriza e backupConfig guar
   await assert.rejects(backup.metodos.backupConfig({destination: '/tmp/outra-r3'}), /Escolha a pasta pelo botão da Summa/);
   const escolhida = await backup.metodos.backupPickFolder();
   assert.equal(escolhida, '/tmp/pasta-escolhida-r3');
-  await backup.metodos.backupConfig({destination: escolhida, keep: 3, gitRemote: 'https://user:token@github.com/u/r.git'});
+  await backup.metodos.backupConfig({destination: escolhida, keep: 3});
   assert.ok(chamadas.some(([c, a]) => c === 'casca_copia_guardar_destino' && a.alvo === escolhida), 'guardou o destino no Rust');
   assert.equal(configFalsa.destination, escolhida);
   assert.equal(configFalsa.keep, 3);
-  assert.equal(configFalsa.gitRemote, 'https://github.com/u/r.git', 'credencial do remoto é removida ao gravar');
   const depois = await backup.metodos.backupStatus();
   assert.equal(depois.available, true);
   assert.equal(depois.versions.length, 1);
@@ -172,26 +165,16 @@ test('R3: status sem destino é honesto; pickFolder autoriza e backupConfig guar
   await assert.rejects(backup.metodos.backupConfig('não-objeto'), /Configuração inválida/);
 });
 
-test('R3: backupRun cria pelo Rust, poda, grava status e versiona no git; falha do git não derruba a cópia', async () => {
+test('R3: backupRun cria pelo Rust, poda e grava status (sem versionar no Git)', async () => {
   const criado = await backup.metodos.backupRun({label: 'teste r3'});
   assert.match(criado.snapshotId, /^snap-\d{8}T\d{6}\d{3}Z-[0-9a-f]{6}$/);
-  assert.equal(criado.git, null, 'git desligado devolve git null como no fiel');
+  assert.ok(!('git' in criado), 'resultado do backup não tem campo git');
   const chamadaCriar = chamadas.find(([c]) => c === 'casca_copia_criar');
   assert.equal(chamadaCriar[1].rotulo, 'teste r3');
   assert.equal(chamadaCriar[1].externos[0].ref, 'mesa-config.json');
   assert.equal(chamadaCriar[1].cursos[0].id, 'curso-r3');
   assert.ok(chamadas.some(([c, a]) => c === 'casca_copia_podar' && a.manter === 3 && a.proteger[0] === criado.snapshotId), 'podou mantendo 3 protegendo a nova');
   assert.equal(statusFalso.lastSnapshotId, criado.snapshotId);
-
-  await backup.metodos.backupConfig({git: true, gitRoot: '/tmp/pasta-escolhida-r3'});
-  falhaGit = true;
-  const comFalha = await backup.metodos.backupRun({label: 'git quebra'});
-  assert.match(comFalha.git.error, /git falhou \(fake\)/, 'erro do git volta no resultado, sem derrubar a cópia');
-  assert.equal(statusFalso.gitError, 'git falhou (fake)');
-  falhaGit = false;
-  const comGit = await backup.metodos.backupRun({label: 'git ok'});
-  assert.equal(comGit.git.committed, true);
-  assert.equal(statusFalso.gitError, '');
 });
 
 test('R3: verify passa o id ao Rust e activeCourse resolve pela lista, com fallback Livre', async () => {
@@ -229,17 +212,6 @@ test('R3: restaurar — prévia decora materiais, cancelamento na confirmação 
   await assert.rejects(backup.metodos.backupRestoreApply('inexistente', {}), /prévia não encontrada: inexistente/);
 });
 
-test('R3: gitPush sem raiz de git dá o erro fiel; com raiz, envia e grava o status', async () => {
-  const antes = await backup.metodos.backupStatus();
-  assert.equal(antes.git.available, true);
-  configFalsa.gitRoot = '';
-  await assert.rejects(backup.metodos.backupGitPush(), /Configure a pasta do repositório de backup antes de enviar/);
-  configFalsa.gitRoot = '/tmp/pasta-escolhida-r3';
-  const enviado = await backup.metodos.backupGitPush();
-  assert.equal(enviado.pushed, true);
-  assert.equal(statusFalso.gitError, '');
-});
-
 test('R3: share — exportar, prévia e importar registram o curso e mantêm as notas', async () => {
   const exportado = await backup.metodos.shareExportCourse({
     directory: '/tmp/pasta-escolhida-r3', conversations: true,
@@ -271,7 +243,6 @@ test('R3: share — exportar, prévia e importar registram o curso e mantêm as 
 test('R3: guardas de ocupado — operação e lateral barram fiéis antes do Rust', async () => {
   ocupadoAtual = 'operacao';
   await assert.rejects(backup.metodos.backupRun({}), /Pare a resposta antes desta operação/);
-  await assert.rejects(backup.metodos.backupGitPush(), /Pare a resposta antes desta operação/);
   ocupadoAtual = 'lateral';
   await assert.rejects(backup.metodos.backupRun({}), (/** @type {any} */ erro) => {
     /* Fiel `main.cjs:270` (`message('err.sidechat.busy')`), `pt-BR.json:1028` / `en.json:1028`. */
@@ -327,7 +298,6 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_copia_status_ler') return {...statusFalso, auto: {...statusFalso.auto}};
     if (comando === 'casca_copia_status_gravar') return undefined;
     if (comando === 'casca_copia_listar') return [];
-    if (comando === 'casca_git_estado') return {available: false};
     if (comando === 'casca_estudo_ler') {
       if (!['pdf-notes.json', 'chat-library.json', 'tutor-sessoes.json'].includes(args.nome)) return null;
       return arquivosDesk.get(args.nome) ?? null;
@@ -359,11 +329,11 @@ Object.defineProperty(globalThis, 'navigator', {value: {language: 'pt-BR', langu
 await import('../casca-real/shim-boot.mjs');
 const desk = globalThis.window.desk;
 
-test('R3: window.desk expõe os 16 métodos de backup/share (sem stub do Proxy)', async () => {
+test('R3: window.desk expõe os 15 métodos de backup/share (sem stub do Proxy)', async () => {
   for (const nome of [
     'backupStatus', 'backupList', 'backupPickFolder', 'backupConfig', 'backupRun',
     'backupVerify', 'backupRestorePreview', 'backupRestoreApply', 'backupRestoreCancel',
-    'backupActiveCourse', 'backupGitPush', 'sharePickFile', 'shareExportCourse',
+    'backupActiveCourse', 'sharePickFile', 'shareExportCourse',
     'shareImportPreview', 'shareImportCourse', 'backupOpenFolder',
   ]) {
     assert.equal(typeof desk[nome], 'function', `${nome} é função no window.desk`);
