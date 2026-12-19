@@ -87,35 +87,17 @@ pub fn realpath_tolerante(alvo: &Path) -> PathBuf {
     }
 }
 
-pub struct RelacaoCaminho {
-    pub esquerda: PathBuf,
-    pub direita: PathBuf,
-    pub mesmo: bool,
-    pub esquerda_em_direita: bool,
-    pub direita_em_esquerda: bool,
-    pub sobrepoe: bool,
-}
-
-pub fn relacao_caminho(a: &Path, b: &Path) -> RelacaoCaminho {
+pub fn relacao_caminho(a: &Path, b: &Path) -> bool {
     let esquerda = realpath_tolerante(a);
     let direita = realpath_tolerante(b);
-    let mesmo = esquerda == direita;
-    RelacaoCaminho {
-        esquerda_em_direita: !mesmo && esquerda.starts_with(&direita),
-        direita_em_esquerda: !mesmo && direita.starts_with(&esquerda),
-        sobrepoe: mesmo || esquerda.starts_with(&direita) || direita.starts_with(&esquerda),
-        mesmo,
-        esquerda,
-        direita,
-    }
+    esquerda == direita || esquerda.starts_with(&direita) || direita.starts_with(&esquerda)
 }
 
 pub const TEXTO_DESTINO_RUNTIME: &str =
     "O destino do backup não pode ser o próprio runtime, uma pasta dentro dele nem uma pasta que o contenha.";
 
 pub fn assert_destino_fora_runtime(runtime: &Path, raiz: &Path) -> Result<(), String> {
-    let rel = relacao_caminho(runtime, raiz);
-    if rel.sobrepoe {
+    if relacao_caminho(runtime, raiz) {
         return Err(TEXTO_DESTINO_RUNTIME.to_string());
     }
     Ok(())
@@ -655,10 +637,8 @@ pub fn casca_copia_atividade(runtime: String) -> Result<u64, String> {
     Ok(atividade_recente(&runtime_real, Path::new("")))
 }
 
-// --- destino/git guardados, status e config do backup (B.11 R3) ---
+// --- destino guardado, status e config do backup (B.11 R3) ---
 
-/// `looksLikeAppRepo` fiel: o destino sobrepondo o app (ou um probe dele)
-/// devolve o probe real que colidiu.
 /// Raízes do app para as guardas: as passadas pelo renderer ou, sem elas,
 /// os ancestrais do executável (o renderer não conhece o caminho do exe).
 pub fn raizes_app_efetivas(raizes_app: &[String]) -> Vec<String> {
@@ -686,27 +666,6 @@ pub fn raizes_app_efetivas(raizes_app: &[String]) -> Vec<String> {
     saida
 }
 
-pub fn parece_repo_app(destino: &Path, raizes_app: &[String]) -> Option<String> {
-    let dest_real = realpath_tolerante(destino);
-    let efetivas = raizes_app_efetivas(raizes_app);
-    for raiz in &efetivas {
-        if raiz.trim().is_empty() {
-            continue;
-        }
-        let abs = realpath_tolerante(Path::new(raiz));
-        for probe in [abs.clone(), abs.join("desk")] {
-            let real = realpath_tolerante(&probe);
-            if dest_real == real
-                || dest_real.starts_with(&real)
-                || real.starts_with(&dest_real)
-            {
-                return Some(real.to_string_lossy().into_owned());
-            }
-        }
-    }
-    None
-}
-
 #[tauri::command]
 pub fn casca_copia_guardar_destino(
     runtime: String,
@@ -719,49 +678,12 @@ pub fn casca_copia_guardar_destino(
     let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
     let alvo_caminho = caminho_absoluto_texto(&alvo, "destino")?;
     let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
-    if relacao_caminho(&alvo_caminho, &runtime_real).sobrepoe {
+    if relacao_caminho(&alvo_caminho, &runtime_real) {
         return Err(TEXTO_DESTINO_RUNTIME.to_string());
     }
     for raiz in &raizes_app_efetivas(&raizes_app) {
-        if !raiz.trim().is_empty() && relacao_caminho(&alvo_caminho, Path::new(raiz)).sobrepoe {
+        if !raiz.trim().is_empty() && relacao_caminho(&alvo_caminho, Path::new(raiz)) {
             return Err("Escolha uma pasta fora do repositório do aplicativo para o backup.".to_string());
-        }
-    }
-    Ok(alvo_caminho.to_string_lossy().into_owned())
-}
-
-#[tauri::command]
-pub fn casca_copia_guardar_git(
-    runtime: String,
-    alvo: String,
-    destino_versoes: String,
-    raizes_app: Vec<String>,
-) -> Result<String, String> {
-    if alvo.trim().is_empty() {
-        return Err("Escolha a pasta do repositório de backup.".to_string());
-    }
-    let runtime_caminho = caminho_absoluto_texto(&runtime, "runtime")?;
-    let alvo_caminho = caminho_absoluto_texto(&alvo, "repositório git")?;
-    let runtime_real = assert_runtime_eh_casca(&runtime_caminho)?;
-    if let Some(clash) = parece_repo_app(&alvo_caminho, &raizes_app) {
-        return Err(format!("A pasta do Git não pode ficar dentro do aplicativo ({clash})."));
-    }
-    if relacao_caminho(&alvo_caminho, &runtime_real).sobrepoe {
-        return Err("A pasta do Git não pode ser o runtime nem estar dentro/ao redor dele.".to_string());
-    }
-    if !destino_versoes.trim().is_empty() {
-        let versoes = caminho_absoluto_texto(&destino_versoes, "destino")?;
-        let rel = relacao_caminho(&alvo_caminho, &versoes);
-        if rel.mesmo {
-            return Err("A pasta do Git não pode ser a mesma pasta das versões de backup.".to_string());
-        }
-        if rel.esquerda_em_direita {
-            return Err("A pasta do Git não pode ficar dentro da pasta das versões de backup.".to_string());
-        }
-        if rel.direita_em_esquerda
-            && rel.direita.parent().is_some_and(|pai| pai != rel.esquerda)
-        {
-            return Err("A pasta das versões precisa ser uma filha direta do repositório Git para ser preservada.".to_string());
         }
     }
     Ok(alvo_caminho.to_string_lossy().into_owned())
@@ -784,8 +706,6 @@ pub fn casca_copia_status_ler(destino: String) -> Result<Value, String> {
         "lastError": "",
         "lastResult": Value::Null,
         "auto": {"attemptedAt": "", "snapshotId": "", "error": ""},
-        "gitError": "",
-        "gitAt": "",
     });
     let Some(ledger) = ler_json_tolerante(&destino_caminho.join("ledger.json"), 4 * 1024 * 1024)
     else {
@@ -809,8 +729,6 @@ pub fn casca_copia_status_ler(destino: String) -> Result<Value, String> {
         "lastError": texto_ou(&ledger, "lastError"),
         "lastResult": ultimo,
         "auto": auto,
-        "gitError": texto_ou(&ledger, "gitError"),
-        "gitAt": texto_ou(&ledger, "gitAt"),
     }))
 }
 
