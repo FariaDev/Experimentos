@@ -80,9 +80,10 @@ test('estado opencode-host: hash igual nos dois lados, confere no disco e não c
         assert.equal(e.review, null, `${lado.lado}: sem review.json (sem B.7)`);
         assert.equal(e.reviewSchedule, null, `${lado.lado}: sem review-schedule.json (sem B.7)`);
         assert.deepEqual(e.studyStats, {version: 1, activity: {}, prompts: [], usage: {},
-          meta: {createdAt: 0, resetAt: 0, frozen: false,
-            timer: {running: false, idle: false, held: false, courseId: '', startedAt: 0, seconds: 0, lastSession: null}}},
-        `${lado.lado}: study-stats.json vazio/fresco, sem prompts/atividade B.7`);
+          meta: {createdAt: Math.floor((INSTANTE - 6 * 24 * 60 * 60 * 1000) / 1000), resetAt: 0, frozen: true,
+            timer: {running: true, idle: false, held: false, courseId: 'curso-b1',
+              startedAt: INSTANTE - 120000, seconds: 120, lastSession: null}}},
+        `${lado.lado}: study-stats.json vazio congelado, sem prompts/atividade B.7`);
         assert.deepEqual(e.pdfs, [], `${lado.lado}: sem PDF`);
         assert.deepEqual(e.study, {title: '', xopp: null}, `${lado.lado}: estudo vazio`);
         const conversa = e.conversations[0];
@@ -104,8 +105,8 @@ test('estado opencode-host: hash igual nos dois lados, confere no disco e não c
       }
       assert.equal(existsSync(path.join(fiel.raiz, 'review.json')), false, 'fiel sem review.json');
       assert.equal(existsSync(path.join(porte.raiz, 'estudo', 'review.json')), false, 'porte sem review.json');
-      assert.equal(existsSync(path.join(fiel.raiz, 'study-stats.json')), true, 'fiel semeia study-stats.json fresco');
-      assert.equal(existsSync(path.join(porte.raiz, 'estudo', 'study-stats.json')), true, 'porte semeia study-stats.json fresco');
+      assert.equal(existsSync(path.join(fiel.raiz, 'study-stats.json')), true, 'fiel semeia study-stats.json vazio congelado');
+      assert.equal(existsSync(path.join(porte.raiz, 'estudo', 'study-stats.json')), true, 'porte semeia study-stats.json vazio congelado');
       assert.equal(deskFiel.studyPlan.tasks.length, 0, 'desk.json fiel sem tarefas B.7');
       assert.equal(estadoPorte.studyPlan.tasks.length, 0, 'estado.json porte sem tarefas B.7');
     });

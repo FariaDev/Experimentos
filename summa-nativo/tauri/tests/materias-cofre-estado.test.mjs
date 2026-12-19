@@ -72,7 +72,11 @@ test('semente materias-cofre: cadastrada + pasta nova com _state.md sem cadastro
         assert.deepEqual(montado.estado.studyPlan, PLANO_VAZIO, `${lado}: plano vazio puro (sem "Plano · agora")`);
         assert.equal(montado.estado.review, null, `${lado}: sem revisão (sem selo "Caderno 1")`);
         assert.equal(montado.estado.reviewSchedule, null, `${lado}: sem agenda de revisão`);
-        assert.equal(montado.estado.studyStats, null, `${lado}: sem estudo/estatística B.7`);
+        assert.deepEqual(montado.estado.studyStats, {version: 1, activity: {}, prompts: [], usage: {},
+          meta: {createdAt: Math.floor((INSTANTE_CONGELADO_MS - 6 * 24 * 60 * 60 * 1000) / 1000), resetAt: 0, frozen: true,
+            timer: {running: true, idle: false, held: false, courseId: 'curso-b1',
+              startedAt: INSTANTE_CONGELADO_MS - 120000, seconds: 120, lastSession: null}}},
+        `${lado}: study-stats.json vazio congelado, sem estudo/estatística B.7`);
         assert.equal(existsSync(path.join(montado.raiz, lado === 'fiel' ? 'review.json' : 'estudo/review.json')), false, `${lado}: sem review.json`);
         assert.deepEqual(montado.estado.cofre, [{id: PASTA, estado: {caminho: '_state.md', sha256: SHA_ESTADO}}], `${lado}: projeção do cofre`);
         const conversa = ler(path.join(montado.raiz, 'conversations', 'opencode-00000000-0000-4000-8000-000000000001.json'));

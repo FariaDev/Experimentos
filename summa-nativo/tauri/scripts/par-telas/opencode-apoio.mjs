@@ -23,7 +23,7 @@
      (desk/src/opencode-providers.mjs:403), curados openai/xai
      (desk/src/opencode-providers-state.mjs:19-21), status off (:96) e título
      "Entrar com uma conta" (desk/src/opencode-providers.mjs:393,397). */
-import {clicarSeletorFiel} from '../par-estrutural.mjs';
+import {atalhoFiel, clicarSeletorFiel} from '../par-estrutural.mjs';
 import {NOME_MODELO_OPENCODE_HOST} from '../semente-estado-travado.mjs';
 
 /** Opções do estado `opencode-host`: a semente padrão já traz o modelo do fake. */
@@ -155,10 +155,15 @@ export function validarPopover(linhas, {lado}, {minOpcoes = 4, textosExtras = []
   }
 }
 
-/** Abre Configurações → Pastas e programas pela seção e espera a lista curada do fake. @param {any} cdp @param {(ms: number) => Promise<unknown>} aguardar @param {{esperadoStatus?: string}} [opcoes] */
+/** Abre Configurações → Pastas e programas pelo atalho e clique real na aba (reproduzindo o foco do porte) e espera a lista curada do fake. @param {any} cdp @param {(ms: number) => Promise<unknown>} aguardar @param {{esperadoStatus?: string}} [opcoes] */
 export async function abrirProvedoresFiel(cdp, aguardar, {esperadoStatus = 'Não conectado'} = {}) {
   await cdp.esperar('shell da fiel com Configurações', `!!document.querySelector('#settings-dialog')`, 45000);
-  await cdp.avaliar(`dispatchEvent(new CustomEvent('desk-open-settings', {detail: {section: 'pastas'}}))`);
+  await atalhoFiel(cdp, {key: ',', code: 'Comma', metaKey: true, shiftKey: false});
+  await cdp.esperar('Configurações aberta',
+    `document.querySelector('#settings-dialog')?.open === true`, 20000);
+  await cdp.esperar('seção Pastas e programas na navegação',
+    `(() => { const b = document.querySelector('#settings-tabs button[data-sec="pastas"]'); return !!b && !!(b.offsetWidth || b.offsetHeight); })()`, 15000);
+  await clicarSeletorFiel(cdp, '#settings-tabs button[data-sec="pastas"]');
   await cdp.esperar('Configurações aberta em Pastas e programas', `(() => {
     const dialogo = document.querySelector('#settings-dialog');
     const secao = document.querySelector('#settings-sec-pastas');

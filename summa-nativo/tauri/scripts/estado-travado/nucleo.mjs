@@ -610,7 +610,7 @@ function prepararPreset(nome, opcoes) {
   /* Lista de matérias com a pasta nova do cofre (item 3 do plano-14): sem B.7,
      plano vazio puro (o gatilho fica "Plano", sem "· agora:") e sem revisão
      (o selo do Caderno fica "0", nunca "Caderno 1"). */
-  if (nome === 'materias-cofre') return {instanteMs, plano: planoCongelado('vazio', instanteMs), review: null, stats: false};
+  if (nome === 'materias-cofre') return {instanteMs, plano: planoCongelado('vazio', instanteMs), review: null, stats: 'vazio-congelado'};
   if (nome === 'opencode-host') {
     const modelo = opcoes.modelo === undefined ? MODELO_OPENCODE_HOST : opcoes.modelo;
     if (typeof modelo !== 'string' || !/^[^\s/]+\/\S+$/.test(modelo)) {
@@ -624,7 +624,7 @@ function prepararPreset(nome, opcoes) {
       }
       conexoesFake = conexoesOpenCodeSinteticas(ids);
     }
-    return {instanteMs, plano: planoCongelado('vazio'), review: null, stats: 'vazio', modelo, conexoesFake};
+    return {instanteMs, plano: planoCongelado('vazio'), review: null, stats: 'vazio-congelado', modelo, conexoesFake};
   }
   throw new Error(`montarEstadoTravado: nome=${JSON.stringify(nome)}; esperado um de ${NOMES_ESTADO_TRAVADO.join(', ')}`);
 }
@@ -661,7 +661,7 @@ function escreverConfigFiel(raiz, ctx) {
 function escreverConfigPorte(raiz, ctx) {
   const pastaCurso = path.resolve(raiz, ctx.pastaCurso);
   mkdirSync(pastaCurso, {recursive: true});
-  gravarJson(path.join(raiz, 'config.json'), {vaultPath: ctx.vaultPath ?? '', runtimePath: raiz, piPath: '', claudePath: '', xournalPath: '',
+  gravarJson(path.join(raiz, 'config.json'), {vaultPath: ctx.vaultPath ?? raiz, runtimePath: raiz, piPath: '', claudePath: '', xournalPath: '',
     opencodePath: ctx.opencodePath ?? '', courses: [{id: ctx.cursoId, name: ctx.nomeCurso, path: pastaCurso, color: '#graphite'}], hiddenCourses: []});
   return pastaCurso;
 }
