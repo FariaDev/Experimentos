@@ -269,6 +269,10 @@ fn titulo_inicial_da_lateral(idioma: &str) -> &'static str {
     }
 }
 
+fn sempre_topo_inicial_da_lateral(sempre_topo: Option<bool>) -> bool {
+    sempre_topo.unwrap_or(false)
+}
+
 /// Solta o chat lateral numa janela Tauri própria (B.11 fatia 5): o
 /// `window.open` fiel não cria janela no WKWebView do Tauri (medido na
 /// prova da fatia: o clique de soltar não abria nada), então o shim abre
@@ -282,6 +286,7 @@ pub async fn casca_sidechat_soltar(
     altura: Option<f64>,
     x: Option<f64>,
     y: Option<f64>,
+    sempre_topo: Option<bool>,
 ) -> Result<bool, String> {
     if let Some(janela) = app.get_webview_window(ROTULO_LATERAL) {
         let _ = janela.show();
@@ -341,6 +346,9 @@ pub async fn casca_sidechat_soltar(
     if let (Some(pos_x), Some(pos_y)) = (colocada.x, colocada.y) {
         construtor = construtor.position(pos_x, pos_y);
     }
+    if sempre_topo_inicial_da_lateral(sempre_topo) {
+        construtor = construtor.always_on_top(true);
+    }
     /* Mesmo perfil da principal na base isolada (fix-isolamento):
        a lateral vê o mesmo localStorage; sem a base, intacta. */
     let construtor = crate::isolamento_webview::aplicar(construtor);
@@ -349,6 +357,11 @@ pub async fn casca_sidechat_soltar(
             "casca_sidechat_soltar: recebido largura={largura} altura={altura}; esperado janela lateral nova: {e}"
         )
     })?;
+    /* Espelho de `autoHideMenuBar`/`setMenuBarVisibility(false)` da 1.5.3:
+       no Windows/Linux esconde a barra na filha mantendo o menu/atalhos
+       ligados; no macOS o menu é global do app e não é alterado. */
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    let _ = janela_solta.hide_menu();
     /* O frame é o que a foto mede (e o `dockRight` fiel entrega): o
        conteúdo pedido vira janela maior pela barra de título — mede a
        diferença já criada e encolhe o conteúdo para o frame bater. */
@@ -1551,12 +1564,34 @@ mod testes_janela {
     #[test]
     fn comando_de_soltar_lateral_e_assincrono_para_webview2() {
         fn exige_async<Fut>(
-            _: impl Fn(AppHandle, Option<f64>, Option<f64>, Option<f64>, Option<f64>) -> Fut,
+            _: impl Fn(
+                AppHandle,
+                Option<f64>,
+                Option<f64>,
+                Option<f64>,
+                Option<f64>,
+                Option<bool>,
+            ) -> Fut,
         ) where
             Fut: std::future::Future<Output = Result<bool, String>>,
         {
         }
         exige_async(casca_sidechat_soltar);
+    }
+
+    #[test]
+    fn lateral_nasce_com_sempre_topo_opcional_e_menu_oculto_em_win_linux() {
+        assert!(!sempre_topo_inicial_da_lateral(None));
+        assert!(!sempre_topo_inicial_da_lateral(Some(false)));
+        assert!(sempre_topo_inicial_da_lateral(Some(true)));
+        let fonte = include_str!("janela.rs");
+        let (_, comando) = fonte.split_once("pub async fn casca_sidechat_soltar(").unwrap();
+        let (construtor, apos_build) = comando.split_once(".build()").unwrap();
+        let (corpo_apos_build, _) = apos_build.split_once("#[tauri::command]").unwrap();
+        assert!(construtor.contains("sempre_topo_inicial_da_lateral(sempre_topo)"));
+        assert!(construtor.contains(".always_on_top(true)"));
+        assert!(corpo_apos_build.contains("#[cfg(any(target_os = \"windows\", target_os = \"linux\"))]"));
+        assert!(corpo_apos_build.contains("janela_solta.hide_menu()"));
     }
 
     #[test]

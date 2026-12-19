@@ -2304,21 +2304,35 @@ pub fn run() {
                 // B.10 (`onSaveFlush` fiel): fechar a casca real primeiro
                 // pede o flush da UI ao renderer; o shim responde com
                 // `casca_fechar_janela` quando os saves terminam.
-                WindowEvent::CloseRequested { api, .. }
-                    if casca_real_ligada()
-                        && !FECHANDO_APOS_FLUSH.load(std::sync::atomic::Ordering::SeqCst) =>
-                {
-                    api.prevent_close();
-                    diag!("[casca-janela] fechamento pedido; aguardando flush da UI");
-                    /* Fiel `before-quit` (`desk/main.cjs:445-451`): o freeze
-                       do ciclo de estudo entra antes do flush/fechar. */
-                    emitir_ciclo_estudo(janela, "freeze");
-                    let _ = janela.emit("casca-save-flush", ());
+                // Espelho de `sidechat-window-host.cjs:211-215`: só fecha
+                // a lateral solta quando o fechamento da principal prossegue.
+                WindowEvent::CloseRequested { api, .. } => {
+                    let casca_real = casca_real_ligada();
+                    let fechando_apos_flush =
+                        FECHANDO_APOS_FLUSH.load(std::sync::atomic::Ordering::SeqCst);
+                    if casca_real && !fechando_apos_flush {
+                        api.prevent_close();
+                        diag!("[casca-janela] fechamento pedido; aguardando flush da UI");
+                        /* Fiel `before-quit` (`desk/main.cjs:445-451`): o freeze
+                           do ciclo de estudo entra antes do flush/fechar. */
+                        emitir_ciclo_estudo(janela, "freeze");
+                        let _ = janela.emit("casca-save-flush", ());
+                    } else if deve_fechar_lateral_no_fechamento(
+                        janela.label(),
+                        casca_real,
+                        fechando_apos_flush,
+                    ) {
+                        use tauri::Manager;
+                        fechar_lateral_se_aberta(janela.app_handle());
+                    }
                 }
                 // B.11 D27/D28: com a janela morta, o arquivo da ponte
                 // desta partida sai (o `close` fiel); o processo encerra em seguida.
                 WindowEvent::Destroyed => {
                     use tauri::Manager;
+                    if deve_fechar_lateral_na_destruicao(janela.label()) {
+                        fechar_lateral_se_aberta(janela.app_handle());
+                    }
                     if let Some(transporte) =
                         janela.app_handle().try_state::<ambitus::TransporteAmbitus>()
                     {
@@ -3093,6 +3107,67 @@ mod test_motivo_atualizador {
             mensagem_motivo_atualizacao("update.failureSignature"),
             "\u{E000}update.failureSignature"
         );
+    }
+}
+
+fn deve_fechar_lateral_no_fechamento(
+    rotulo: &str,
+    casca_real: bool,
+    fechando_apos_flush: bool,
+) -> bool {
+    rotulo == janela::ROTULO_PRINCIPAL && (!casca_real || fechando_apos_flush)
+}
+
+fn deve_fechar_lateral_na_destruicao(rotulo: &str) -> bool {
+    rotulo == janela::ROTULO_PRINCIPAL
+}
+
+fn fechar_lateral_se_aberta(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    if let Some(lateral) = app.get_webview_window(janela::ROTULO_LATERAL) {
+        let _ = lateral.close();
+    }
+}
+
+#[cfg(test)]
+mod test_fechamento_lateral {
+    use super::{deve_fechar_lateral_na_destruicao, deve_fechar_lateral_no_fechamento, janela};
+
+    #[test]
+    fn fecha_lateral_so_quando_fechamento_da_principal_prossegue() {
+        assert!(!deve_fechar_lateral_no_fechamento(
+            janela::ROTULO_PRINCIPAL,
+            true,
+            false
+        ));
+        assert!(deve_fechar_lateral_no_fechamento(
+            janela::ROTULO_PRINCIPAL,
+            true,
+            true
+        ));
+        assert!(deve_fechar_lateral_no_fechamento(
+            janela::ROTULO_PRINCIPAL,
+            false,
+            false
+        ));
+        assert!(deve_fechar_lateral_no_fechamento(
+            janela::ROTULO_PRINCIPAL,
+            false,
+            true
+        ));
+        assert!(!deve_fechar_lateral_no_fechamento(
+            janela::ROTULO_LATERAL,
+            false,
+            true
+        ));
+        assert!(!deve_fechar_lateral_no_fechamento("outra", true, true));
+    }
+
+    #[test]
+    fn fecha_lateral_so_quando_principal_e_destruida() {
+        assert!(deve_fechar_lateral_na_destruicao(janela::ROTULO_PRINCIPAL));
+        assert!(!deve_fechar_lateral_na_destruicao(janela::ROTULO_LATERAL));
+        assert!(!deve_fechar_lateral_na_destruicao("outra"));
     }
 }
 
