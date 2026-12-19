@@ -193,6 +193,27 @@ test('fixture de livros: indice na versao atual, tutor.json presente e somente d
   assert.match(marcas.trechos[0].id, /^[a-f0-9-]{36}$/, 'id de trecho no formato esperado');
 });
 
+test('seleção: sete tempos, 28 fotos e validadores do par fiel/porte nos dois temas', async () => {
+  const {ESTADOS_SELECAO, fotosSelecao, validarSelecaoAntes, validarTintaReaberta} = await import('../scripts/par-telas/selecao-apoio.mjs');
+  assert.deepEqual([...ESTADOS_SELECAO], ['antes', 'selecao', 'citar', 'enviado', 'tinta-dialogo', 'tinta-salva', 'tinta-reaberta']);
+  const todas = ['claro', 'escuro'].flatMap((tema) => ['fiel', 'porte'].flatMap((lado) => fotosSelecao(lado, tema)));
+  assert.equal(todas.length, 28, 'sete tempos x dois lados x dois temas');
+  assert.equal(new Set(todas).size, 28, 'nomes de foto únicos');
+  for (const nome of todas) {
+    assert.equal(existsSync(path.join(RAIZ_TAURI, 'capturas-prova-b11sel', nome)), true, `foto ${nome} em capturas-prova-b11sel`);
+  }
+  assert.throws(() => validarSelecaoAntes([], {lado: 'fiel'}), (erro) => {
+    assert.match(erro.message, /recebido/);
+    assert.match(erro.message, /esperado/);
+    return true;
+  });
+  assert.throws(() => validarTintaReaberta([], {lado: 'porte'}), (erro) => {
+    assert.match(erro.message, /recebido/);
+    assert.match(erro.message, /esperado/);
+    return true;
+  });
+});
+
 test('escopo por id acha o caminho e recusa ausente/duplicado nomeando recebido e esperado', () => {
   const linhas = [
     {caminho: 'body', tag: 'body', texto: '', attrs: {}},

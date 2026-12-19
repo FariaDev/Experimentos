@@ -102,8 +102,9 @@ export async function moverPonteiroFora(pid, esperarMs = 1200) {
   console.log(`ponteiro fora da janela em (${telaX},${telaY}) de tela`);
 }
 
-/** Congela o `Date.now` do processo principal da fiel via inspector. */
-export async function congelarMainFiel(portaInspector) {
+/** Congela o `Date.now` do processo principal da fiel via inspector. @param {number} portaInspector @param {number} [instanteMs] */
+export async function congelarMainFiel(portaInspector, instanteMs = INSTANTE) {
+  const alvo = Number.isFinite(instanteMs) ? Number(instanteMs) : INSTANTE;
   const baseHttp = `http://127.0.0.1:${portaInspector}`;
   let wsUrl = '';
   const limite = Date.now() + 45000;
@@ -130,17 +131,17 @@ export async function congelarMainFiel(portaInspector) {
     }
   };
   await tolerar('enable', () => cliente.enviar('Debugger.enable'));
-  let valor = await tolerar('patch', () => cliente.avaliar(`Date.now = () => ${INSTANTE}; Date.now()`));
-  if (valor !== INSTANTE) {
+  let valor = await tolerar('patch', () => cliente.avaliar(`Date.now = () => ${alvo}; Date.now()`));
+  if (valor !== alvo) {
     await tolerar('resume', () => cliente.enviar('Debugger.resume'));
-    valor = await cliente.avaliar(`Date.now = () => ${INSTANTE}; Date.now()`);
+    valor = await cliente.avaliar(`Date.now = () => ${alvo}; Date.now()`);
   }
-  if (valor !== INSTANTE) {
-    throw new Error(`congelamento do main da fiel falhou (recebido: Date.now()=${valor}; esperado: ${INSTANTE})`);
+  if (valor !== alvo) {
+    throw new Error(`congelamento do main da fiel falhou (recebido: Date.now()=${valor}; esperado: ${alvo})`);
   }
   await tolerar('resume final', () => cliente.enviar('Debugger.resume'));
   cliente.ws.close();
-  console.log(`main da fiel congelado em ${INSTANTE} via inspector :${portaInspector}`);
+  console.log(`main da fiel congelado em ${alvo} via inspector :${portaInspector}`);
 }
 
 /** Clica no elemento visível cujo texto casa (fluxo da fiel via CDP). */
