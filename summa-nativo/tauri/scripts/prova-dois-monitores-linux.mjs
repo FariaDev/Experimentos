@@ -411,8 +411,21 @@ async function medirConteudoDaJanela(idJanela) {
     try {
       arvoreRaiz = execFileSync('xwininfo', ['-root', '-tree'], {encoding: 'utf8'});
     } catch { /* só diagnóstico */ }
+    let detalhes = [];
+    for (const id of ids) {
+      try {
+        const completo = execFileSync('xwininfo', ['-id', id, '-all'], {encoding: 'utf8'});
+        detalhes.push(`${id}: ${completo.split('\n').filter((l) => /Map State|Override Redirect|Class:|Width|Height|Absolute upper-left|Parent window|Depth/.test(l)).map((l) => l.trim()).join(' | ')}`);
+      } catch (erro) {
+        detalhes.push(`${id}: erro ${String(erro)}`);
+      }
+    }
+    let ferramentas = '';
+    try {
+      ferramentas = execFileSync('sh', ['-c', 'for c in xwd import python3 gcc cc; do printf "%s=%s " "$c" "$(command -v "$c" || true)"; done; echo; (ldconfig -p 2>/dev/null || true) | grep -E "libX11.so" | head -2'], {encoding: 'utf8'}).trim();
+    } catch { /* só diagnóstico */ }
     const detalhe = falha instanceof Error ? falha.message : String(falha);
-    throw new Error(`${detalhe} [diagnóstico: janela=${JSON.stringify(janela)} ids=${JSON.stringify(ids)} falhas=${JSON.stringify(falhas)} arvore=${JSON.stringify(arvore.slice(0, 1500))} arvoreRaiz=${JSON.stringify(arvoreRaiz.slice(0, 1500))}]`);
+    throw new Error(`${detalhe} [diagnóstico: janela=${JSON.stringify(janela)} ids=${JSON.stringify(ids)} falhas=${JSON.stringify(falhas)} detalhes=${JSON.stringify(detalhes)} ferramentas=${JSON.stringify(ferramentas)} arvore=${JSON.stringify(arvore.slice(0, 1500))} arvoreRaiz=${JSON.stringify(arvoreRaiz.slice(0, 1500))}]`);
   }
 }
 
@@ -671,10 +684,14 @@ async function provarMenuAltJanelaPrincipal(binario) {
     await aguardarColocada(filho, () => estado.log, () => estado.erroSpawn);
     const {id} = await aguardarPosicaoEstavel(/** @type {number} */ (filho.pid));
     await esperarMarcadorNoLog(filho, estado, lerLog, /desk\.sondaDispatch/, 'sondaDispatch do boot da principal');
-    return await provarMenuAltDaJanela(id, {
-      rotulo: `principal:${normalizarIdX11(id)}`,
-      perdaDeFoco: focarRaizX11,
-    });
+    try {
+      return await provarMenuAltDaJanela(id, {
+        rotulo: `principal:${normalizarIdX11(id)}`,
+        perdaDeFoco: focarRaizX11,
+      });
+    } catch (falha) {
+      throw new Error(`${falha instanceof Error ? falha.message : String(falha)} [appLogTail=${JSON.stringify(lerLog().slice(-2500))}]`);
+    }
   } finally {
     await encerrarFilho(filho);
   }
