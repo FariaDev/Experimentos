@@ -11,11 +11,30 @@ import {INSTANTE_CONGELADO_MS} from '../semente-estado-travado.mjs';
 import {validarSemMarcadoresB7} from './sidechat-apoio.mjs';
 import {OPCOES_TUTOR_SESSAO, abrirSessoesFiel, congelarDataFiel} from './tutor-apoio.mjs';
 
-/* Texto determinístico em português, numa linha só: o clamp de duas linhas do
-   `.conv-preview` quebra o texto e corta com reticências. */
-const PERGUNTA_ANTERIOR_CLAMP = 'Quero entender com calma por que o limite de uma função em um ponto não depende do valor que ela assume exatamente nesse ponto, e como essa ideia se liga à vizinhança, às aproximações pela esquerda e pela direita e ao exemplo da função quadrado, porque ainda me confundo quando o gráfico tem um salto ou um ponto isolado e preciso de uma explicação passo a passo que eu consiga repetir nos exercícios.';
-/* `apoio-shim.mjs:1615` trunca `preview` em 200 caracteres na lista da mesa. */
-const PREVIEW_VISIVEL_CLAMP = PERGUNTA_ANTERIOR_CLAMP.slice(0, 200);
+/* Texto determinístico numa linha só (264 chars, sem quebra manual nem
+   marcador interno) cuja largura após `.slice(0, 200)` (`apoio-shim.mjs:1615`
+   e `sidechat-store.cjs:249`) mede ~1.353 px em IBM Plex Sans 12 px — mais de
+   2,55× os ~530 px úteis de `.conv-preview` (3 linhas com ~412 px na 3ª,
+   forçando reticências no clamp de 2 linhas).
+
+   Por que o único espaço duplo após `Calcule`? Nem a 1.5.3
+   (`course-state-host.cjs:74` → `formatSessionLabel`) nem o porte
+   (`loja-sessoes.mjs:264` → `rotuloDaSessao`) leem título customizado em
+   `conversations/*.json`, `courseStates[curso].sessions` ou
+   `chat-library.json` (a biblioteca só serve `library-chats` /
+   "Organizar sessões…"). Os dois hosts derivam `lead` dos 40 primeiros chars
+   de `preview` com espaços colapsados (`replace(/\s+/g, ' ').trim()` /
+   `cleanText`), enquanto `displayUserText` (`casca-real/text.mjs:45-62`)
+   preserva o espaço duplo; assim `entry.preview.startsWith(lead)` dá `false`
+   nos dois lados e `<span class="conv-preview">` é criado no DOM com texto
+   visual limpo (o HTML colapsa `'  '` em um espaço), custando só 1 char dos
+   200. Sem alteração em `casca-real/` nem em `nucleo.mjs`. */
+const PERGUNTA_ANTERIOR_CLAMP = 'Calcule  MW_MATRIZ_OMEGA(M,W,O,Q,G,D)=MW_m*w+OQ_MW+GD_mW e soma_MW_OQGD(M,W,m,w,O,Q,G,D)+norma_MW_OM(M,W,m,w,Q,G,D)+modulo_MW_QD(m,w,M,W,O,Q,G,D)+omega_MW_OG(m,w,M,W,O,Q,G,D): como provar a convergência uniforme no domínio compacto durante toda a revisão da prova?';
+/* `apoio-shim.mjs:1615` e `sidechat-store.cjs:249` truncam `preview` em 200
+   chars na lista; `textoProprio` do despejo estrutural (`shim-boot.mjs:7269`)
+   colapsa espaços e trunca cada linha em 120 chars. */
+const PREVIEW_TRUNCADO_CLAMP = PERGUNTA_ANTERIOR_CLAMP.slice(0, 200);
+const PREVIEW_VISIVEL_CLAMP = PREVIEW_TRUNCADO_CLAMP.replace(/\s+/g, ' ').trim().slice(0, 120);
 const TELA = 'tutor-sessao-clamp';
 const PERGUNTA_ATUAL = 'o que é limite?';
 const TEXTO_DESLIGADO = 'O tutor está desligado.';
@@ -105,9 +124,10 @@ export function validarSessaoClamp(linhas, contexto = {}) {
   exigirTextos(lista, ['Sessões da matéria', 'Organizar sessões…', 'Trocar mantém rascunho, fila e anexos.',
     rotuloSessaoDe(INSTANTE_CONGELADO_MS), 'atual'], lado);
   const temPreviewLongo = lista.some((linha) => typeof linha?.caminho === 'string'
-    && linha.caminho.startsWith(prefixo) && String(linha?.texto || '').includes(PREVIEW_VISIVEL_CLAMP));
+    && linha.caminho.startsWith(prefixo)
+    && String(linha?.texto || '').replace(/\s+/g, ' ').trim().includes(PREVIEW_VISIVEL_CLAMP));
   exigir(temPreviewLongo, lado, recorte(lista.filter((linha) => typeof linha?.caminho === 'string' && linha.caminho.startsWith(prefixo))),
-    `preview longo (${PREVIEW_VISIVEL_CLAMP.length}+ chars) em #conv-list no lugar de "Nenhuma mensagem ainda"`);
+    `preview longo (${PREVIEW_VISIVEL_CLAMP.length}+ chars de ${PREVIEW_TRUNCADO_CLAMP.length} enviados) em #conv-list no lugar de "Nenhuma mensagem ainda"`);
   const biblioteca = porId(lista, 'conv-library');
   exigir(!!biblioteca && String(biblioteca.texto || '').trim() === 'Organizar sessões…', lado,
     JSON.stringify(biblioteca?.attrs ?? null), 'button#conv-library com o texto "Organizar sessões…"');

@@ -10,8 +10,13 @@ import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+import {brotliDecompressSync} from 'node:zlib';
 
+import {rotuloDaSessao} from '../casca-real/loja-sessoes.mjs';
+import {displayUserText} from '../casca-real/text.mjs';
+import {createI18n} from '../casca-real/src/i18n.mjs';
+import sessionsCore from '../casca-real/src/generated/sessions.core.js';
 import {NOMES_TELAS, TELAS} from '../scripts/par-telas/index.mjs';
 import {OPCOES_TUTOR_SESSAO} from '../scripts/par-telas/tutor-apoio.mjs';
 import {
@@ -21,11 +26,182 @@ import {
 const RAIZ_TAURI = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const NOME = 'tutor-sessao-clamp';
 const PERGUNTA_MINIMA = 260;
+const LARGURA_PREVIEW_PX = 530;
+const LARGURA_MINIMA_3_LINHAS_PX = 1350;
 const DEF = TELAS[NOME];
 const BASE = TELAS['tutor-sessao'];
 const HASH_TUTOR_SESSAO = '545e25406921dd75f3d2f1801c68704df7f60caa8e1d23d222551486de32457a';
 const BASE_CHAT = 'body>main>section#chat';
 const DIA_MS = 24 * 60 * 60 * 1000;
+
+/* Carrega `session-labels.mjs` real sem `casca-real/node_modules/marked`:
+   mantém intacto o código de `sessionTitleOf`/`sessionNameParts` e redireciona
+   apenas os imports de runtime do navegador (`state.mjs`, `ui-text.mjs`,
+   `free-names.mjs`, `engine-facts.mjs`) para `i18n.mjs` + `pt-BR.json` reais. */
+async function carregarSessionLabelsReal() {
+  const dirSrc = path.join(RAIZ_TAURI, 'casca-real', 'src');
+  const catalogo = JSON.parse(readFileSync(path.join(dirSrc, 'locales', 'pt-BR.json'), 'utf8'));
+  const i18n = createI18n(catalogo, 'pt-BR');
+  const fonte = readFileSync(path.join(dirSrc, 'session-labels.mjs'), 'utf8');
+  const urlTutorHeader = pathToFileURL(path.join(dirSrc, 'generated', 'tutorheader.core.js')).href;
+  const stubState = 'data:text/javascript,' + encodeURIComponent(
+    'export const $ = () => null; export const S = {sessions: [], currentSession: "", engine: "opencode", workspace: null}; export const applyEngineData = () => {}; export const updateContextSummary = () => {};',
+  );
+  const urlI18n = pathToFileURL(path.join(dirSrc, 'i18n.mjs')).href;
+  const urlCatalogo = pathToFileURL(path.join(dirSrc, 'locales', 'pt-BR.json')).href;
+  const stubUiText = 'data:text/javascript,' + encodeURIComponent(
+    `import {readFileSync} from 'node:fs';
+     import {fileURLToPath} from 'node:url';
+     import {createI18n} from ${JSON.stringify(urlI18n)};
+     const i18n = createI18n(JSON.parse(readFileSync(fileURLToPath(${JSON.stringify(urlCatalogo)}), 'utf8')), 'pt-BR');
+     export const t = i18n.t;
+     export const text = i18n.text;
+     export const formatDate = (value, opts) => new Intl.DateTimeFormat('pt-BR', opts).format(new Date(value));`,
+  );
+  const stubVazio = 'data:text/javascript,' + encodeURIComponent(
+    'export const displayFreeTitle = (s) => s; export const sessionEngine = (e) => e;',
+  );
+  const reescrita = fonte
+    .replace("'./state.mjs'", JSON.stringify(stubState))
+    .replace("'./generated/tutorheader.core.js'", JSON.stringify(urlTutorHeader))
+    .replace("'./ui-text.mjs'", JSON.stringify(stubUiText))
+    .replace("'./study/free-names.mjs'", JSON.stringify(stubVazio))
+    .replace("'./engine-facts.mjs'", JSON.stringify(stubVazio));
+  const modulo = await import('data:text/javascript;base64,' + Buffer.from(reescrita, 'utf8').toString('base64'));
+  return {...modulo, i18n};
+}
+
+/* Espelha `ref153/lib.cjs:141-159` usando o núcleo gerado `sessions.core.js`
+   do próprio repositório para provar paridade fiel × porte do rótulo. */
+function formatSessionLabelFiel(started, preview) {
+  const data = new Date(started);
+  const visivel = sessionsCore.applyCuts(String(preview || ''), sessionsCore.mesaCuts());
+  const cortado = sessionsCore.cutSuffixes(sessionsCore.mesaSuffix(), String(visivel || ''));
+  const label = sessionsCore.formatSessionLabel('', cortado, false, true,
+    data.getDate(), data.getMonth() + 1, data.getHours(), data.getMinutes());
+  return label.startsWith('Conversa') ? `Sessão${label.slice('Conversa'.length)}` : label;
+}
+
+/* Lê larguras de glifo reais de `IBMPlexSans-Regular.woff2` (sem dependência externa). */
+function carregarMetricasIbmPlexSans() {
+  const buf = readFileSync(path.join(RAIZ_TAURI, 'casca-real', 'src', 'fonts', 'IBMPlexSans-Regular.woff2'));
+  assert.equal(buf.toString('ascii', 0, 4), 'wOF2', 'IBMPlexSans-Regular.woff2 válido');
+  const numTables = buf.readUInt16BE(12);
+  const knownTags = [
+    'cmap', 'head', 'hhea', 'hmtx', 'maxp', 'name', 'OS/2', 'post', 'cvt ', 'fpgm', 'glyf', 'loca',
+    'prep', 'CFF ', 'VORG', 'EBDT', 'EBLC', 'gasp', 'hdmx', 'kern', 'LTSH', 'PCLT', 'VDMX', 'vhea',
+    'vmtx', 'BASE', 'GDEF', 'GPOS', 'GSUB', 'EBSC', 'JSTF', 'MATH', 'CBDT', 'CBLC', 'COLR', 'CPAL',
+    'SVG ', 'sbix', 'acnt', 'avar', 'bdat', 'bloc', 'bsln', 'cvar', 'cvt ', 'feat', 'fmtx', 'fvar',
+    'gvar', 'hsty', 'just', 'lcar', 'mort', 'morx', 'opbd', 'prop', 'trak', 'Zapf', 'Silf', 'Glat',
+    'Gloc', 'Feat', 'Sill',
+  ];
+  const lerBase128 = (offset) => {
+    let acc = 0;
+    let o = offset;
+    for (let i = 0; i < 5; i += 1) {
+      const v = buf[o];
+      o += 1;
+      acc = (acc << 7) | (v & 0x7f);
+      if (!(v & 0x80)) return [acc, o];
+    }
+    throw new Error('base128 inválido no WOFF2');
+  };
+  let off = 48;
+  const tabelas = [];
+  for (let i = 0; i < numTables; i += 1) {
+    const flag = buf[off];
+    off += 1;
+    const ti = flag & 0x3f;
+    const tag = ti === 0x3f ? buf.toString('ascii', off, (off += 4)) : knownTags[ti];
+    const tx = (flag >> 6) & 0x3;
+    let origLen;
+    [origLen, off] = lerBase128(off);
+    let txLen = origLen;
+    if ((tag === 'glyf' || tag === 'loca') ? tx === 0 : tx !== 0) [txLen, off] = lerBase128(off);
+    tabelas.push({tag, txLen});
+  }
+  const dados = brotliDecompressSync(buf.subarray(off));
+  let cursor = 0;
+  /** @type {Record<string, Buffer>} */
+  const mapa = {};
+  for (const t of tabelas) {
+    mapa[t.tag] = dados.subarray(cursor, cursor + t.txLen);
+    cursor += t.txLen;
+  }
+  const upem = mapa.head.readUInt16BE(18);
+  const numHMetrics = mapa.hhea.readUInt16BE(34);
+  const hmtx = mapa.hmtx;
+  const cmap = mapa.cmap;
+  let subOff = 0;
+  for (let i = 0; i < cmap.readUInt16BE(2); i += 1) {
+    const pid = cmap.readUInt16BE(4 + i * 8);
+    const eid = cmap.readUInt16BE(6 + i * 8);
+    const o = cmap.readUInt32BE(8 + i * 8);
+    if ((pid === 3 && eid === 1) || pid === 0) {
+      subOff = o;
+      break;
+    }
+  }
+  const segCount = cmap.readUInt16BE(subOff + 6) / 2;
+  const endOff = subOff + 14;
+  const startOff = endOff + segCount * 2 + 2;
+  const deltaOff = startOff + segCount * 2;
+  const rangeOff = deltaOff + segCount * 2;
+  const gidDe = (cp) => {
+    for (let i = 0; i < segCount; i += 1) {
+      if (cp <= cmap.readUInt16BE(endOff + i * 2)) {
+        const start = cmap.readUInt16BE(startOff + i * 2);
+        if (cp < start) return 0;
+        const delta = cmap.readInt16BE(deltaOff + i * 2);
+        const ro = cmap.readUInt16BE(rangeOff + i * 2);
+        if (ro === 0) return (cp + delta) & 0xffff;
+        const gid = cmap.readUInt16BE(rangeOff + i * 2 + ro + (cp - start) * 2);
+        return gid ? (gid + delta) & 0xffff : 0;
+      }
+    }
+    return 0;
+  };
+  const larguraPx = (texto, px = 12) => {
+    let soma = 0;
+    for (const ch of texto) {
+      const idx = Math.min(gidDe(ch.codePointAt(0) ?? 0), numHMetrics - 1);
+      soma += (hmtx.readUInt16BE(idx * 4) * px) / upem;
+    }
+    return soma;
+  };
+  const quebrarLinhas = (texto, maxPx = LARGURA_PREVIEW_PX, px = 12) => {
+    const linhas = [];
+    let atual = '';
+    for (const palavra of texto.split(' ')) {
+      const cand = atual ? `${atual} ${palavra}` : palavra;
+      if (larguraPx(cand, px) <= maxPx) {
+        atual = cand;
+        continue;
+      }
+      if (atual) {
+        linhas.push(atual);
+        atual = '';
+      }
+      if (larguraPx(palavra, px) <= maxPx) {
+        atual = palavra;
+        continue;
+      }
+      let pedaco = '';
+      for (const ch of palavra) {
+        if (larguraPx(pedaco + ch, px) > maxPx) {
+          linhas.push(pedaco);
+          pedaco = ch;
+        } else {
+          pedaco += ch;
+        }
+      }
+      atual = pedaco;
+    }
+    if (atual) linhas.push(atual);
+    return linhas;
+  };
+  return {larguraPx, quebrarLinhas};
+}
 
 function linha(caminho, tag, texto, attrs = {}) {
   return {caminho, tag, texto, attrs};
@@ -65,11 +241,15 @@ function linhasMesaClamp() {
   ];
 }
 
-function linhasSessaoClamp(previewAnterior) {
+function linhasSessaoClamp(previewAnterior, {comoTextoProprio = false} = {}) {
   const pop = `${BASE_CHAT}>div:nth-of-type(1)>div:nth-of-type(4)`;
   const lista = `${pop}>div:nth-of-type(3)`;
   const atual = rotuloSessaoDe(INSTANTE_CONGELADO_MS);
-  const tituloAnterior = String(previewAnterior || '').slice(0, 40) || rotuloSessaoDe(INSTANTE_CONGELADO_MS - DIA_MS);
+  const tituloAnterior = String(previewAnterior || '').replace(/\s+/g, ' ').trim().slice(0, 40)
+    || rotuloSessaoDe(INSTANTE_CONGELADO_MS - DIA_MS);
+  const textoPreview = comoTextoProprio
+    ? String(previewAnterior || '').replace(/\s+/g, ' ').trim().slice(0, 120)
+    : String(previewAnterior || '');
   return [
     ...linhasMesaClamp(),
     linha(pop, 'div', '', {id: 'conversations-pop', role: 'dialog', 'aria-label': 'Sessões da matéria'}),
@@ -84,7 +264,7 @@ function linhasSessaoClamp(previewAnterior) {
     linha(`${lista}>button:nth-of-type(1)>span:nth-of-type(1)>span:nth-of-type(2)`, 'span', 'atual', {}),
     linha(`${lista}>button:nth-of-type(2)`, 'button', '', {}),
     linha(`${lista}>button:nth-of-type(2)>span:nth-of-type(1)>span:nth-of-type(1)`, 'span', tituloAnterior, {}),
-    linha(`${lista}>button:nth-of-type(2)>span:nth-of-type(2)`, 'span', previewAnterior, {}),
+    linha(`${lista}>button:nth-of-type(2)>span:nth-of-type(2)`, 'span', textoPreview, {}),
     linha(`${pop}>div:nth-of-type(4)>button:nth-of-type(1)`, 'button', 'Organizar sessões…', {id: 'conv-library'}),
     linha(`${pop}>div:nth-of-type(4)>p:nth-of-type(1)`, 'p', 'Trocar mantém rascunho, fila e anexos.', {}),
   ];
@@ -127,12 +307,81 @@ test('registro: tutor-sessao-clamp existe no índice com id, estado, escopo e va
   const preview = DEF.opcoesEstado.historico.anterior.preview;
   DEF.validar(linhasSessaoClamp(preview), {lado: 'fiel'});
   DEF.validar(linhasSessaoClamp(preview.slice(0, 200)), {lado: 'porte'});
+  DEF.validar(linhasSessaoClamp(preview.slice(0, 200), {comoTextoProprio: true}), {lado: 'porte'});
   assert.throws(() => DEF.validar(linhasSessaoClamp('Nenhuma mensagem ainda'), {lado: 'fiel'}), (erro) => {
     assert.match(erro.message, /recebido/);
     assert.match(erro.message, /esperado/);
     assert.match(erro.message, /preview/i);
     return true;
   }, `${NOME}: validarSessaoClamp recusa despejo com "Nenhuma mensagem ainda" no lugar do preview longo`);
+});
+
+test('DOM real: startsWith(lead) é false com rotuloDaSessao, sessionNameParts e formatSessionLabel fiel', async () => {
+  const fonteConv = readFileSync(path.join(RAIZ_TAURI, 'casca-real', 'src', 'course-conversations.mjs'), 'utf8');
+  assert.match(fonteConv, /const lead=entry\.title\.replace\(\/…\$\/,''\)\.trim\(\);/,
+    'course-conversations.mjs mantém o cálculo de lead');
+  assert.match(fonteConv, /if\(!entry\.preview\|\|!lead\|\|!entry\.preview\.startsWith\(lead\)\)\{/,
+    'course-conversations.mjs mantém a condição de criação de <span class="conv-preview">');
+
+  const {sessionNameParts} = await carregarSessionLabelsReal();
+  const started = INSTANTE_CONGELADO_MS - DIA_MS;
+  const previewBruto = DEF.opcoesEstado.historico.anterior.preview;
+  const previewTruncado = previewBruto.slice(0, 200);
+
+  for (const [rotulo, valor] of [['bruto', previewBruto], ['slice(0,200)', previewTruncado]]) {
+    const labelPorte = rotuloDaSessao({started, preview: valor});
+    const labelFiel = formatSessionLabelFiel(started, valor);
+    assert.equal(labelPorte, labelFiel, `${rotulo}: rótulo igual entre porte (loja-sessoes) e fiel (sessions.core)`);
+
+    const namePorte = sessionNameParts({label: labelPorte, started});
+    const nameFiel = sessionNameParts({label: labelFiel, started});
+    const entryPreview = displayUserText(valor);
+
+    const leadPorte = namePorte.name.replace(/…$/, '').trim();
+    const leadFiel = nameFiel.name.replace(/…$/, '').trim();
+    assert.ok(leadPorte.length === 40, `${rotulo}: lead esperado com 40 chars; recebido ${leadPorte.length}`);
+    assert.equal(entryPreview.startsWith(leadPorte), false,
+      `${rotulo} (porte): entry.preview.startsWith(lead) deve ser false para criar <span class="conv-preview">`);
+    assert.equal(entryPreview.startsWith(leadFiel), false,
+      `${rotulo} (fiel): entry.preview.startsWith(lead) deve ser false para criar <span class="conv-preview">`);
+
+    // A condição exata de course-conversations.mjs:192 precisa resultar em true (cria .conv-preview).
+    const criaSpanPorte = !entryPreview || !leadPorte || !entryPreview.startsWith(leadPorte);
+    const criaSpanFiel = !entryPreview || !leadFiel || !entryPreview.startsWith(leadFiel);
+    assert.equal(criaSpanPorte, true, `${rotulo} (porte): <span class="conv-preview"> deve ser criado no DOM`);
+    assert.equal(criaSpanFiel, true, `${rotulo} (fiel): <span class="conv-preview"> deve ser criado no DOM`);
+    // O título (40 chars) nunca satisfaz o preview longo do validador (120 chars).
+    assert.ok(entryPreview.length === valor.length, `${rotulo}: displayUserText não deve cortar o texto`);
+    assert.equal(leadPorte.includes(previewTruncado.replace(/\s+/g, ' ').trim().slice(0, 120)), false,
+      `${rotulo}: o título sozinho não pode passar por .conv-preview em validarSessaoClamp`);
+  }
+
+  // Controle negativo: sem o espaço duplo, o bug real suprimiria .conv-preview.
+  const previewSimples = previewBruto.replace(/\s+/g, ' ');
+  const labelSimples = rotuloDaSessao({started, preview: previewSimples});
+  const leadSimples = sessionNameParts({label: labelSimples, started}).name.replace(/…$/, '').trim();
+  assert.equal(displayUserText(previewSimples.slice(0, 200)).startsWith(leadSimples), true,
+    'controle negativo: preview sem espaço duplo é suprimido por startsWith(lead)');
+});
+
+test('largura real: após slice(0, 200), preview ultrapassa com folga 1.060 px e quebra em 3+ linhas em 530 px', () => {
+  const {larguraPx, quebrarLinhas} = carregarMetricasIbmPlexSans();
+  const preview = DEF.opcoesEstado.historico.anterior.preview;
+  const aposCorte = displayUserText(preview.slice(0, 200));
+  const visivel = aposCorte.replace(/\s+/g, ' ').trim();
+  const largura = larguraPx(visivel, 12);
+  const linhas = quebrarLinhas(visivel, LARGURA_PREVIEW_PX, 12);
+
+  assert.equal(aposCorte.length, 200, 'corte de apoio-shim.mjs:1615 preserva exatamente 200 chars');
+  assert.ok(largura >= LARGURA_MINIMA_3_LINHAS_PX,
+    `largura em IBM Plex Sans 12px = ${largura.toFixed(1)}px; esperado >= ${LARGURA_MINIMA_3_LINHAS_PX}px (2 linhas = 1060px)`);
+  assert.ok(linhas.length >= 3,
+    `quebra em ${LARGURA_PREVIEW_PX}px gerou ${linhas.length} linha(s); esperado >= 3`);
+  assert.ok(larguraPx(linhas[2], 12) >= 250,
+    `3ª linha com ${larguraPx(linhas[2], 12).toFixed(1)}px; esperado >= 250px para reticências visíveis`);
+  // Garante que não há padding por espaços excessivos nem quebra manual.
+  assert.equal((preview.match(/  /g) || []).length, 1, 'exatamente um espaço duplo (mecanismo anti-startsWith(lead))');
+  assert.equal(preview.includes('   '), false, 'sem sequência de 3+ espaços');
 });
 
 test('opções: pergunta e preview anterior com >=260 caracteres e sem quebra manual; resposta curta e turno atual de tutor-sessao', () => {
