@@ -320,6 +320,13 @@ resto 58).
     1,05 px; `tauri/RESULTADO-PHONE-SONDA-FONTE.md`). Segue `[~]` até a revisão
     visual do lote pelo Duet; lacunas: só macOS, só o estado `waiting`
     (`received`/`stopped`/`expired`/`error` sem par), uma medição por lado.
+    **Nota 2026-12-19 (fatia phone-estados-recaptura):** o par do estado
+    `stopped` ficou pronto no runner das telas (`phone-stopped`, claro/escuro;
+    `tauri/RESULTADO-PHONE-ESTADOS-RECAPTURA.md`), com validadores dos seis
+    estados; `received`/`seen`/`expired` seguem sem par no porte (URL/token só
+    na sonda `phonepare`, que despeja o `waiting` antes do POST/GET; a
+    ociosidade de 600 s passa do teto de 240 s da `estrutura`) e `error` sem
+    par na fiel (`DESK_TEST=1` nasce com a janela oculta). Caixa segue `[~]`.
     Dono: porte/orquestradora.
 - [x] Biblioteca de conversas, retomar, exportar conversa (B.8;
   exportar já real na B.3). Fechado pela fatia R2 da revisão

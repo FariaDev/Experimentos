@@ -10,6 +10,7 @@ import leitores from './leitores.mjs';
 import marcas from './marcas.mjs';
 import marcasForm from './marcas-form.mjs';
 import notas from './notas.mjs';
+import phoneStopped from './phone-stopped.mjs';
 import tutorState from './tutor-state.mjs';
 
 export const TELAS = Object.freeze({
@@ -21,6 +22,7 @@ export const TELAS = Object.freeze({
   marcas,
   'marcas-form': marcasForm,
   notas,
+  'phone-stopped': phoneStopped,
   'tutor-state': tutorState,
 });
 
