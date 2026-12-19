@@ -47,13 +47,6 @@ export function caminhoDoDescritorConversa(dirCasca, id, engine = 'opencode') {
   return base ? `${base}${sep}conversations${sep}${nome}` : `conversations/${nome}`;
 }
 
-/** @param {string} caminho @returns {number} epoch ms de `pi-<digits>.jsonl`, senão 0 */
-export function inicioDaSessaoPorCaminho(caminho) {
-  const base = nomeDoCaminhoConversa(caminho);
-  const casa = /^pi-(\d+)\.jsonl$/.exec(base);
-  return casa ? Number(casa[1]) || 0 : 0;
-}
-
 /** @param {string} texto @returns {string} */
 function cortarSufixosDaMesa(texto) {
   let saida = String(texto || '');
@@ -68,10 +61,10 @@ function cortarSufixosDaMesa(texto) {
 /**
  * `formatSessionLabel` fiel (`desk/lib.cjs:141-159`): data `dd/mm, hh:mm`
  * (ou "Sessão") + nota de 40 caracteres da prévia cortada nos blocos da Mesa.
- * @param {{started?: unknown, preview?: unknown, path?: unknown}} sessao @returns {string}
+ * @param {{started?: unknown, preview?: unknown}} sessao @returns {string}
  */
-export function rotuloDaSessao({started, preview, path = ''} = {}) {
-  const carimbo = Number(started) || inicioDaSessaoPorCaminho(String(path || ''));
+export function rotuloDaSessao({started, preview} = {}) {
+  const carimbo = Number(started) || 0;
   const data = carimbo > 0 ? new Date(carimbo) : null;
   const valida = !!data && !Number.isNaN(data.getTime());
   const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
@@ -97,13 +90,20 @@ export function sessaoDoEstadoCurso(curso) {
   return {...origem, session: typeof origem.session === 'string' ? origem.session : '', sessions};
 }
 
+/** @param {unknown} origem @returns {unknown} origem sem o rótulo Pi antigo (cortado) */
+function origemSemPiAntigo(origem) {
+  if (!origem || typeof origem !== 'object' || Array.isArray(origem) || /** @type {any} */ (origem).engine !== 'pi') return origem;
+  return {...origem, engine: ''};
+}
+
 /** @param {Record<string, any>} sessao @returns {Record<string, any>} */
 export function sessaoPublica(sessao) {
   const caminho = typeof sessao?.path === 'string' ? sessao.path : '';
   const id = typeof sessao?.id === 'string' && sessao.id ? sessao.id : uuidDoCaminhoConversa(caminho);
   const started = Number.isFinite(Number(sessao?.started)) ? Number(sessao.started) : (Number(sessao?.at) || 0);
   const preview = typeof sessao?.preview === 'string' ? sessao.preview : '';
-  const label = typeof sessao?.label === 'string' && sessao.label ? sessao.label : rotuloDaSessao({started, preview, path: caminho});
+  const label = typeof sessao?.label === 'string' && sessao.label ? sessao.label : rotuloDaSessao({started, preview});
+  const origem = sessao?.origin && typeof sessao.origin === 'object' ? sessao.origin : (sessao?.origin || 'mesa');
   return {
     id,
     nativeSessionId: sessao?.nativeSessionId ?? null,
@@ -114,7 +114,7 @@ export function sessaoPublica(sessao) {
     at: started,
     started,
     engine: typeof sessao?.engine === 'string' && sessao.engine ? sessao.engine : 'opencode',
-    origin: sessao?.origin && typeof sessao.origin === 'object' ? sessao.origin : (sessao?.origin || 'mesa'),
+    origin: origemSemPiAntigo(origem),
     model: typeof sessao?.model === 'string' ? sessao.model : '',
     ...(sessao?.handoff ? {handoff: sessao.handoff} : {}),
   };
@@ -175,7 +175,7 @@ export function criarLojaDeSessoes(deps) {
     try { return await existeConversaNativa(invoke, alvo); } catch { return false; }
   }
 
-  /** @param {unknown} caminho @returns {Promise<Record<string, any>>} `sessionInfo` fiel */
+  /** @param {unknown} caminho @returns {Promise<Record<string, any> | null>} `sessionInfo` fiel */
   async function infoDaSessao(caminho) {
     const nome = nomeDoCaminhoConversa(String(caminho || ''));
     const casa = LS_DESCRITOR_RE.exec(nome);
@@ -189,13 +189,13 @@ export function criarLojaDeSessoes(deps) {
           started: registro.started,
           preview: registro.preview,
           ...(typeof registro.model === 'string' && registro.model ? {model: registro.model} : {}),
-          ...(registro.origin ? {origin: registro.origin} : {}),
+          ...(registro.origin ? {origin: origemSemPiAntigo(registro.origin)} : {}),
           ...(registro.handoff ? {handoff: registro.handoff} : {}),
         };
       }
       return {engine: casa[1], preview: LS_SEM_ARQUIVO};
     }
-    return {engine: 'pi', started: inicioDaSessaoPorCaminho(String(caminho || '')), preview: ''};
+    return null;
   }
 
   /** @param {unknown} caminho @returns {Promise<string>} */
@@ -239,18 +239,18 @@ export function criarLojaDeSessoes(deps) {
       if (!(await existeNoDisco(salva.path))) continue;
       mapa.set(salva.path, {
         path: salva.path,
-        started: Number(salva.started) || inicioDaSessaoPorCaminho(salva.path),
+        started: Number(salva.started) || 0,
         preview: salva.preview || '',
       });
     }
     const corrente = typeof sessaoAtual === 'string' ? sessaoAtual : (incluirAtual ? caminhoAtualDoCurso(cursoId) : '');
-    if (corrente) {
+    if (corrente && ehCaminhoDeConversaNativa(corrente)) {
       const anterior = mapa.get(corrente);
       const existe = await existeNoDisco(corrente);
       const info = existe ? await infoDaSessao(corrente) : null;
       mapa.set(corrente, {
         path: corrente,
-        started: anterior?.started || inicioDaSessaoPorCaminho(corrente) || agora(),
+        started: anterior?.started || agora(),
         preview: anterior?.preview || String(info?.preview || ''),
       });
     }
@@ -329,7 +329,7 @@ export function criarLojaDeSessoes(deps) {
       const temAnterior = guardadas.some((s) => s.path === anterior);
       if (!temAnterior && (await existeNoDisco(anterior))) {
         const info = await infoDaSessao(anterior);
-        const lista = [...guardadas, {path: anterior, started: Number(info.started) || inicioDaSessaoPorCaminho(anterior) || agora(), preview: String(info.preview || '')}];
+        const lista = [...guardadas, {path: anterior, started: Number(info?.started) || agora(), preview: String(info?.preview || '')}];
         const mapa = estado.courseStates && typeof estado.courseStates === 'object' ? estado.courseStates : {};
         deps.aplicarEstado({
           courseStates: {
@@ -399,7 +399,7 @@ export function criarLojaDeSessoes(deps) {
       : (typeof gravado === 'string' && gravado ? gravado : caminhoDoDescritorConversa('', id, motor));
     return sessaoPublica({
       id, nativeSessionId: descritor.nativeSessionId, path: caminho,
-      label: rotuloDaSessao({started, preview: '', path: caminho}), preview: '', started,
+      label: rotuloDaSessao({started, preview: ''}), preview: '', started,
       engine: motor, model: model || '', origin: descritor.origin || 'mesa',
       ...(descritor.handoff ? {handoff: descritor.handoff} : {}),
     });
@@ -437,11 +437,12 @@ export function criarLojaDeSessoes(deps) {
     return await lerRegistro(caminho);
   }
 
-  /** @param {unknown} caminho @returns {Promise<Record<string, any>>} sessão pública lida do descritor */
+  /** @param {unknown} caminho @returns {Promise<Record<string, any> | null>} sessão pública lida do descritor */
   async function publicoDeCaminho(caminho) {
+    if (!ehCaminhoDeConversaNativa(String(caminho || ''))) return null;
     const info = await infoDaSessao(caminho);
     const registro = await lerRegistro(caminho);
-    return sessaoPublica({path: String(caminho || ''), ...info, ...(registro ? {id: registro.id} : {})});
+    return sessaoPublica({path: String(caminho || ''), ...(info || {}), ...(registro ? {id: registro.id} : {})});
   }
 
   /** @param {string} caminho @param {Record<string, unknown>} patch */

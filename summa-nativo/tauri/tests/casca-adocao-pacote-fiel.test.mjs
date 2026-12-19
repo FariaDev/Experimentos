@@ -47,6 +47,22 @@ function retrato(dir) {
   return mapa;
 }
 
+/* O `guarded` fiel (`study-backup-host.cjs:9-10`) persiste o estado ANTES da
+   operação (`main.cjs:270`, `persist:()=>persist(true)`): o `estado.json`
+   escrito pela guarda não é escrita da adoção. O retrato da adoção compara o
+   runtime inteiro menos ele. */
+function retratoDaAdocao(dir) {
+  const mapa = retrato(dir);
+  delete mapa['estado.json'];
+  return mapa;
+}
+
+function assertEstadoSemCursoAdotado(dir) {
+  const estado = JSON.parse(fs.readFileSync(path.join(dir, 'estado.json'), 'utf8'));
+  assert.equal(Object.hasOwn(estado.courseStates || {}, 'materia-nova-1'), false,
+    'a adoção que falhou não gravou estado do curso importado (o estado no disco é o da guarda)');
+}
+
 /** Pacote sintético já importado no destino (formato do resultado do Rust/1.5.3). */
 function montarPacote({base, cursoId = 'materia-nova-1', nomePasta = 'Importada', imagem = null}) {
   const destino = path.join(base, 'importados', nomePasta);
@@ -237,14 +253,15 @@ test('shim real: falha ao gravar a config reverte todos os arquivos aos bytes de
         escrever(dir, 'estudo/pdf-notes.json', {outra: [{id: 'n-outra', kind: 'nota', quote: 'q', note: 'n', ref: {name: 'v.pdf', rel: 'v.pdf', path: '/v.pdf', page: 1}, createdAt: 1, updatedAt: 1}]});
       },
     });
-    const antes = retrato(amb.dirCasca);
+    const antes = retratoDaAdocao(amb.dirCasca);
     fake.controle.falharConfigGravar = true;
     await assert.rejects(
       () => desk.shareImportCourse({file: pacote.arquivo, directory: pacote.pasta}),
       (/** @type {any} */ erro) => erro?.message === 'falha sintética ao gravar a configuração',
       'a falha da config aborta a adoção com o erro visível',
     );
-    assert.deepEqual(retrato(amb.dirCasca), antes, 'runtime volta byte a byte ao estado anterior (lojas, conversa, config e estado)');
+    assert.deepEqual(retratoDaAdocao(amb.dirCasca), antes, 'runtime volta byte a byte ao estado anterior (lojas, conversa, config e estado)');
+    assertEstadoSemCursoAdotado(amb.dirCasca);
     const chamadas = fake.controle.chamadas;
     const iConfig = chamadas.indexOf('casca_config_gravar');
     assert.ok(chamadas.lastIndexOf('casca_adocao_gravar_loja') < iConfig, 'as lojas são escritas antes da tentativa da config');
@@ -273,12 +290,12 @@ test('shim real: store local com link simbólico é recusado com a mensagem fiel
       },
     });
     if (!linkou) { t.skip('symlink indisponível neste sistema'); return; }
-    const antes = retrato(amb.dirCasca);
+    const antes = retratoDaAdocao(amb.dirCasca);
     await assert.rejects(
       () => desk.shareImportCourse({file: pacote.arquivo, directory: pacote.pasta}),
       (/** @type {any} */ erro) => erro?.message === 'Dados locais review.json são um link simbólico; importação não aplicada.',
     );
-    assert.deepEqual(retrato(amb.dirCasca), antes);
+    assert.deepEqual(retratoDaAdocao(amb.dirCasca), antes);
     assert.deepEqual(JSON.parse(fs.readFileSync(alvo, 'utf8')), {outra: []}, 'o alvo do link não é tocado');
     assert.equal(fake.controle.gravacoesConfig, 0);
   } finally {
@@ -305,12 +322,12 @@ test('shim real: JSON local ilegível ou inválido recusa com as mensagens fiéi
         sufixo: 'json-invalido', dirCasca: amb2.dirCasca, pacote, configInicial: CONFIG_BASE, estadoInicial: ESTADO_BASE,
         antesDeImportar: (dir) => escrever(dir, 'bookmarks.json', [1, 2]),
       });
-      const antes = retrato(amb2.dirCasca);
+      const antes = retratoDaAdocao(amb2.dirCasca);
       await assert.rejects(
         () => dois.desk.shareImportCourse({file: pacote.arquivo, directory: pacote.pasta}),
         (/** @type {any} */ erro) => erro?.message === 'Dados locais bookmarks.json inválidos: recebido array(2); esperado object. Importação não aplicada.',
       );
-      assert.deepEqual(retrato(amb2.dirCasca), antes, 'review.json escrito antes é removido no rollback');
+      assert.deepEqual(retratoDaAdocao(amb2.dirCasca), antes, 'review.json escrito antes é removido no rollback');
       assert.equal(fs.existsSync(path.join(amb2.dirCasca, 'estudo', 'review.json')), false, 'review.json não existia antes e não fica');
     } finally {
       amb2.limpar();
@@ -338,12 +355,12 @@ test('shim real: conversa fora da pasta do pacote é recusada e só claude/openc
         ],
       },
     });
-    const antes = retrato(amb.dirCasca);
+    const antes = retratoDaAdocao(amb.dirCasca);
     await assert.rejects(
       () => desk.shareImportCourse({file: pacote.arquivo, directory: pacote.pasta}),
       (/** @type {any} */ erro) => erro?.message === 'Sessão importada fora da pasta do pacote: recebido "../fora.json"; esperado um arquivo dentro de conversations/.',
     );
-    assert.deepEqual(retrato(amb.dirCasca), antes, 'conversa criada antes da entrada inválida é apagada e as lojas voltam');
+    assert.deepEqual(retratoDaAdocao(amb.dirCasca), antes, 'conversa criada antes da entrada inválida é apagada e as lojas voltam');
     assert.equal(fake.controle.chamadas.includes('casca_adocao_desfazer'), true);
   } finally {
     amb.limpar();
@@ -383,12 +400,12 @@ test('shim real: id repetido em live.courses recusa err.course.importExists ante
     fs.mkdirSync(existente, {recursive: true});
     const config = {...CONFIG_BASE, courses: [{id: 'materia-nova-1', name: 'Existente', path: existente}]};
     const {desk, fake} = await subir({sufixo: 'repetido', dirCasca: amb.dirCasca, pacote, configInicial: config, estadoInicial: ESTADO_BASE});
-    const antes = retrato(amb.dirCasca);
+    const antes = retratoDaAdocao(amb.dirCasca);
     await assert.rejects(
       () => desk.shareImportCourse({file: pacote.arquivo, directory: pacote.pasta}),
       (/** @type {any} */ erro) => erro?.message === 'A matéria importada já existe.',
     );
-    assert.deepEqual(retrato(amb.dirCasca), antes);
+    assert.deepEqual(retratoDaAdocao(amb.dirCasca), antes);
     assert.equal(fake.controle.chamadas.some((/** @type {string} */ c) => c.startsWith('casca_adocao_')), false);
     assert.equal(fake.controle.gravacoesConfig, 0);
   } finally {
@@ -472,14 +489,15 @@ test('shim real: falha ao gravar a config com imagem desfaz também o anexo cria
   const pacote = montarPacote({base: amb.base, imagem});
   try {
     const {desk, fake} = await subir({sufixo: 'imagem-rollback', dirCasca: amb.dirCasca, pacote, configInicial: CONFIG_BASE, estadoInicial: ESTADO_BASE});
-    const antes = retrato(amb.dirCasca);
+    const antes = retratoDaAdocao(amb.dirCasca);
     fake.controle.falharConfigGravar = true;
     await assert.rejects(
       () => desk.shareImportCourse({file: pacote.arquivo, directory: pacote.pasta}),
       (erro) => /** @type {any} */ (erro)?.message === 'falha sintética ao gravar a configuração',
     );
     assert.ok(fake.controle.chamadas.includes('casca_conversa_anexo_gravar'), 'a adoção externalizou o anexo antes da config');
-    assert.deepEqual(retrato(amb.dirCasca), antes, 'rollback remove descritor e pasta de anexos da conversa criada');
+    assert.deepEqual(retratoDaAdocao(amb.dirCasca), antes, 'rollback remove descritor e pasta de anexos da conversa criada');
+    assertEstadoSemCursoAdotado(amb.dirCasca);
   } finally {
     amb.limpar();
   }

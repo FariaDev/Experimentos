@@ -56,7 +56,7 @@ test('R2: libraryChats lista autorizadas deduplicadas, com título da prévia e 
   assert.equal(primeira.current, true);
   const segunda = linhas.find((l) => l.preview === '');
   assert.equal(segunda.title, ' Revisão semanal ', 'o título da entrada é colapsado como no fiel');
-  assert.equal(segunda.engine, 'pi', 'motor fora de claude/opencode cai para pi, como no fiel');
+  assert.equal(segunda.engine, 'opencode', 'motor fora de claude/opencode cai para opencode (Pi antigo cortado 18/12)');
   assert.deepEqual(linhas.map((l) => l.at), [3000, 2000, 1000], 'mais recentes primeiro');
 });
 

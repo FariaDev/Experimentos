@@ -184,6 +184,7 @@ export async function subirCascaBusca(fx, sufixo, {tutorFake = false, semDesk = 
   let configAtual = JSON.parse(JSON.stringify(fx.config));
   const eventos = new Map();
   const chamadas = [];
+  const chamadasComArgs = [];
   globalThis.__summaB7 = {nucleos, ajudantes};
   globalThis.window = globalThis;
   globalThis.location = /** @type {any} */ (new URL('http://tauri.localhost/?lang=pt-BR'));
@@ -197,6 +198,7 @@ export async function subirCascaBusca(fx, sufixo, {tutorFake = false, semDesk = 
   globalThis.document = /** @type {any} */ (doc);
   const invoke = async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
     chamadas.push(comando);
+    chamadasComArgs.push({comando, args});
     if (comando === 'casca_config') {
       return {dir: fx.runtime, platform: 'darwin', estadoJson, medir: false, pdf: null, livre: false, tutorFake, tutorReal: false, tutorBinario: '', capturarDisponivel: false, systemLocale: 'pt-BR'};
     }
@@ -315,7 +317,7 @@ export async function subirCascaBusca(fx, sufixo, {tutorFake = false, semDesk = 
   globalThis.__TAURI_INTERNALS__ = {invoke};
   await import(`../casca-real/shim-boot.mjs?busca-corpus-${sufixo}`);
   const desk = /** @type {any} */ (globalThis.window).desk;
-  return {desk, estadoAtual: () => (estadoJson === null ? null : JSON.parse(estadoJson)), comandos: chamadas};
+  return {desk, estadoAtual: () => (estadoJson === null ? null : JSON.parse(estadoJson)), comandos: chamadas, chamadasComArgs};
 }
 
 export function pdfFake(file) {

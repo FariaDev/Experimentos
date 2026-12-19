@@ -14,7 +14,6 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::time::Instant;
 
 pub const PACKAGE_FORMAT: u64 = 1;
 pub const MANIFEST_NAME: &str = "mesa-package.json";
@@ -279,65 +278,6 @@ fn notas_portateis(runtime: &Path, course_id: &str, raizes: &[PathBuf]) -> Optio
     ))
 }
 
-/// Dono comprovado da sessão Pi pelo estado do host (`desk.json`); forma
-/// antiga aceita, caminho homônimo fora do runtime não é dono.
-fn dono_sessao(runtime: &Path, nome_arquivo: &str) -> String {
-    let desk = match ler_json_tolerante(&runtime.join("desk.json"), 8 * 1024 * 1024) {
-        Some(v) => v,
-        None => return String::new(),
-    };
-    let estado = desk
-        .get("courseStates")
-        .filter(|c| c.is_object())
-        .cloned()
-        .unwrap_or_else(|| desk.get("state").cloned().unwrap_or(Value::Null));
-    let estados = estado
-        .get("courseStates")
-        .filter(|c| c.is_object())
-        .cloned()
-        .unwrap_or_else(|| json!({}));
-    let alvo = runtime.join(nome_arquivo);
-    let alvo_real = crate::copia::realpath_tolerante(&alvo);
-    let mut donos: HashSet<String> = HashSet::new();
-    if let Some(mapa) = estados.as_object() {
-        for (curso_id, entrada) in mapa {
-            let bate = |caminho: Option<&Value>| -> bool {
-                match caminho.and_then(Value::as_str) {
-                    Some(s) if Path::new(s).is_absolute() => {
-                        crate::copia::realpath_tolerante(Path::new(s)) == alvo_real
-                    }
-                    _ => false,
-                }
-            };
-            let mut achou = bate(entrada.get("session"));
-            if let Some(sessoes) = entrada.get("sessions").and_then(Value::as_array) {
-                achou = achou || sessoes.iter().any(|s| bate(s.get("path")));
-            }
-            if achou {
-                donos.insert(curso_id.clone());
-            }
-        }
-    }
-    if estado.get("courseId").and_then(Value::as_str).is_some() && donos.is_empty() {
-        let bate = match estado.get("session").and_then(Value::as_str) {
-            Some(s) if Path::new(s).is_absolute() => {
-                crate::copia::realpath_tolerante(Path::new(s)) == alvo_real
-            }
-            _ => false,
-        };
-        if bate {
-            if let Some(c) = estado.get("courseId").and_then(Value::as_str) {
-                donos.insert(c.to_string());
-            }
-        }
-    }
-    if donos.len() == 1 {
-        donos.into_iter().next().unwrap_or_default()
-    } else {
-        String::new()
-    }
-}
-
 struct EntradaConversa {
     rel: String,
     engine: String,
@@ -345,41 +285,12 @@ struct EntradaConversa {
     nome_original: String,
 }
 
-/// Conversas da matéria (Pi JSONL + descritores Claude/OpenCode), como no
-/// fiel. Anexos inline do porte moram no próprio descritor, então o
-/// descritor vai como está (sem a reexternação de anexos do fiel).
+/// Conversas da matéria (descritores Claude/OpenCode), como no fiel. Pi
+/// antigo (`.jsonl`) cortado pelo Lucas 18/12: não é lido nem exportado.
+/// Anexos inline do porte moram no próprio descritor, então o descritor
+/// vai como está (sem a reexternação de anexos do fiel).
 fn entradas_conversas(runtime: &Path, course_id: &str) -> Vec<EntradaConversa> {
     let mut saida: Vec<EntradaConversa> = Vec::new();
-    let pausado = Instant::now();
-    let _ = pausado;
-    if let Ok(leituras) = fs::read_dir(runtime) {
-        let mut nomes: Vec<String> = leituras
-            .flatten()
-            .map(|e| e.file_name().to_string_lossy().into_owned())
-            .collect();
-        nomes.sort();
-        for nome in nomes {
-            if !(nome.starts_with("pi-") && nome.ends_with(".jsonl")) {
-                continue;
-            }
-            if !course_id.is_empty() && dono_sessao(runtime, &nome) != course_id {
-                continue;
-            }
-            let abs = runtime.join(&nome);
-            let Ok(meta) = fs::metadata(&abs) else { continue };
-            if !meta.is_file() || meta.len() > 64 * 1024 * 1024 {
-                continue;
-            }
-            if let Some(dados) = ler_arquivo_limitado(&abs, 64 * 1024 * 1024) {
-                saida.push(EntradaConversa {
-                    rel: format!("pi/{nome}"),
-                    engine: "pi".to_string(),
-                    dados,
-                    nome_original: nome,
-                });
-            }
-        }
-    }
     let dir_conv = runtime.join("conversations");
     if let Ok(leituras) = fs::read_dir(&dir_conv) {
         let mut nomes: Vec<String> = leituras
@@ -608,48 +519,32 @@ fn resumo_transcricao(falas: &[(String, String)]) -> Value {
     })
 }
 
-fn texto_mensagem_pi(conteudo: Option<&Value>) -> String {
-    match conteudo {
-        Some(Value::String(s)) => s.trim().to_string(),
-        Some(Value::Array(partes)) => partes
-            .iter()
-            .filter(|p| {
-                p.is_object()
-                    && p.get("type").and_then(Value::as_str) == Some("text")
-                    && p.get("text").and_then(Value::as_str).is_some()
-            })
-            .filter_map(|p| p.get("text").and_then(Value::as_str))
-            .collect::<Vec<_>>()
-            .join("\n")
-            .trim()
-            .to_string(),
-        _ => String::new(),
-    }
+fn eh_nome_pi_pacote(nome: &str) -> bool {
+    nome.strip_prefix("pi-")
+        .and_then(|resto| resto.strip_suffix(".jsonl"))
+        .is_some_and(|digitos| !digitos.is_empty() && digitos.bytes().all(|b| b.is_ascii_digit()))
 }
 
-fn mensagens_pi(texto: &str) -> Vec<(String, String)> {
-    let mut saida = Vec::new();
-    for linha in texto.lines() {
-        if linha.trim().is_empty() {
-            continue;
-        }
-        let Ok(entrada) = serde_json::from_str::<Value>(linha) else {
-            continue;
-        };
-        let mensagem = match entrada.get("message") {
-            Some(m @ Value::Object(_)) => m.clone(),
-            _ => entrada.clone(),
-        };
-        let papel = mensagem.get("role").and_then(Value::as_str).unwrap_or("");
-        if papel != "user" && papel != "assistant" {
-            continue;
-        }
-        let conteudo = texto_mensagem_pi(mensagem.get("content"));
-        if !conteudo.is_empty() {
-            saida.push((papel.to_string(), conteudo));
-        }
+/// Motor nativo de uma conversa do pacote: só `claude`/`opencode`; Pi
+/// antigo (`engine: pi` ou `pi-<n>.jsonl`) e desconhecidos ficam de fora
+/// (cortado 18/12: não é lido, convertido nem importado).
+fn motor_conversa_pacote(entrada: &Value) -> Option<&'static str> {
+    let archive_path = entrada.get("archivePath").and_then(Value::as_str).unwrap_or("");
+    let nome = archive_path.rsplit('/').next().unwrap_or("");
+    if eh_nome_pi_pacote(nome) {
+        return None;
     }
-    saida
+    let engine_decl = entrada.get("engine").and_then(Value::as_str).unwrap_or("");
+    if engine_decl == "pi" {
+        return None;
+    }
+    if engine_decl == "opencode" || nome.starts_with("opencode-") {
+        Some("opencode")
+    } else if engine_decl == "claude" || nome.starts_with("claude-") {
+        Some("claude")
+    } else {
+        None
+    }
 }
 
 fn falas_registro(registro: &Value) -> Vec<(String, String)> {
@@ -700,13 +595,13 @@ fn falas_registro(registro: &Value) -> Vec<(String, String)> {
 }
 
 fn transcricao_conversa(engine: &str, dados: Option<&[u8]>) -> Value {
+    if engine != "claude" && engine != "opencode" {
+        return resumo_transcricao(&[]);
+    }
     let texto = match dados {
         Some(d) => String::from_utf8_lossy(d).into_owned(),
         None => String::new(),
     };
-    if engine == "pi" {
-        return resumo_transcricao(&mensagens_pi(&texto));
-    }
     let Ok(registro) = serde_json::from_str::<Value>(&texto) else {
         return resumo_transcricao(&[]);
     };
@@ -820,10 +715,11 @@ pub fn casca_pacote_preparar(
         .entradas
         .iter()
         .filter(|e| e.get("kind").and_then(Value::as_str) == Some("conversations"))
-        .map(|e| {
+        .filter_map(|e| {
+            let motor = motor_conversa_pacote(e)?;
             let caminho = e.get("archivePath").and_then(Value::as_str).unwrap_or("");
-            let engine = e.get("engine").and_then(Value::as_str).unwrap_or("pi").to_string();
-            json!({
+            let engine = motor.to_string();
+            Some(json!({
                 "archivePath": caminho,
                 "engine": engine.clone(),
                 "originalName": e.get("originalName").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| {
@@ -833,9 +729,10 @@ pub fn casca_pacote_preparar(
                 "resume": "exported-transcript",
                 "nativeResume": false,
                 "bytes": e.get("bytes").and_then(Value::as_u64).unwrap_or(0),
-            })
+            }))
         })
         .collect();
+    let conversas_qtd = conversas.len();
     let total_bytes: u64 = aberto
         .entradas
         .iter()
@@ -859,7 +756,7 @@ pub fn casca_pacote_preparar(
             "bytes": total_bytes,
             "materials": por_tipo("materials"),
             "learning": por_tipo("learning"),
-            "conversations": por_tipo("conversations"),
+            "conversations": conversas_qtd,
             "stores": por_tipo("store"),
         },
         "conversations": conversas,
@@ -1203,65 +1100,24 @@ fn gravar_transcricao(
     }))
 }
 
-fn registro_transcricao_pi(dados: &[u8], nome: &str) -> Value {
-    let texto = String::from_utf8_lossy(dados);
-    let falas = mensagens_pi(&texto);
-    let mensagens: Vec<Value> = falas
-        .iter()
-        .map(|(papel, conteudo)| json!({"role": papel, "content": conteudo}))
-        .collect();
-    let mut registro = json!({"messages": mensagens});
-    if let Some(digitos) = nome
-        .strip_prefix("pi-")
-        .and_then(|resto| resto.strip_suffix(".jsonl"))
-    {
-        if let Ok(inicio) = digitos.parse::<u64>() {
-            if let Some(obj) = registro.as_object_mut() {
-                obj.insert("started".to_string(), json!(inicio));
-            }
-        }
-    }
-    if let Some((_, primeira)) = falas.iter().find(|(papel, _)| papel == "user") {
-        if let Some(obj) = registro.as_object_mut() {
-            obj.insert("preview".to_string(), json!(primeira));
-        }
-    }
-    registro
-}
-
 fn gravar_conversa(
     entrada: &Value,
     dados: &[u8],
     dir_conversas: &Path,
     novo_curso_id: &str,
+    engine: &str,
     escritos: &mut Vec<String>,
 ) -> Result<Value, String> {
     let archive_path = entrada.get("archivePath").and_then(Value::as_str).unwrap_or("");
     let nome = archive_path.rsplit('/').next().unwrap_or("").to_string();
-    let engine_decl = entrada.get("engine").and_then(Value::as_str).unwrap_or("");
-    let engine_nativo = if engine_decl == "opencode" || nome.starts_with("opencode-") {
-        "opencode"
-    } else if engine_decl == "claude" || nome.starts_with("claude-") {
-        "claude"
-    } else {
-        ""
-    };
-    if !engine_nativo.is_empty() {
-        let texto = String::from_utf8_lossy(dados);
-        let registro: Value = serde_json::from_str(&texto).map_err(|_| {
-            format!("conversa Claude ilegível no pacote: {nome}")
-        })?;
-        if !registro.is_object() {
-            return Err(format!("conversa Claude ilegível no pacote: {nome}"));
-        }
-        return gravar_transcricao(&registro, &nome, dir_conversas, novo_curso_id, engine_nativo, escritos);
+    let texto = String::from_utf8_lossy(dados);
+    let registro: Value = serde_json::from_str(&texto).map_err(|_| {
+        format!("conversa Claude ilegível no pacote: {nome}")
+    })?;
+    if !registro.is_object() {
+        return Err(format!("conversa Claude ilegível no pacote: {nome}"));
     }
-    let registro = registro_transcricao_pi(dados, &nome);
-    let mut info = gravar_transcricao(&registro, &nome, dir_conversas, novo_curso_id, "claude", escritos)?;
-    if let Some(obj) = info.as_object_mut() {
-        obj.insert("origin".to_string(), json!("pi"));
-    }
-    Ok(info)
+    gravar_transcricao(&registro, &nome, dir_conversas, novo_curso_id, engine, escritos)
 }
 
 // --- exportar (packages.cjs fiel) ---
@@ -1639,6 +1495,9 @@ fn importar_passos(
         let kind = entrada.get("kind").and_then(Value::as_str).unwrap_or("");
         let rel = entrada.get("rel").and_then(Value::as_str).unwrap_or("").to_string();
         let archive_path = entrada.get("archivePath").and_then(Value::as_str).unwrap_or("").to_string();
+        if kind == "conversations" && motor_conversa_pacote(entrada).is_none() {
+            continue;
+        }
         let Some(dados) = aberto.buffers.get(&archive_path) else {
             return Err(format!("entrada sem conteúdo: {archive_path}"));
         };
@@ -1694,7 +1553,8 @@ fn importar_passos(
                 escritos.push(format!("mesa/{rel}"));
             }
             "conversations" => {
-                let mut info = gravar_conversa(entrada, dados, &conversas_dir, novo_curso_id, &mut escritos)?;
+                let Some(engine) = motor_conversa_pacote(entrada) else { continue };
+                let mut info = gravar_conversa(entrada, dados, &conversas_dir, novo_curso_id, engine, &mut escritos)?;
                 if let Some(obj) = info.as_object_mut() {
                     obj.insert("bytes".to_string(), json!(dados.len()));
                 }
@@ -1771,5 +1631,118 @@ mod testes_pacote {
         let id = novo_id("materia");
         assert!(id.starts_with("materia-"));
         assert_eq!(id.len(), "materia-".len() + 36);
+    }
+
+    #[test]
+    fn motor_conversa_pacote_exclui_pi_antigo() {
+        let claude = json!({"kind": "conversations", "archivePath": "payload/conversations/claude/claude-1.json", "rel": "claude/claude-1.json", "engine": "claude"});
+        let opencode = json!({"kind": "conversations", "archivePath": "payload/conversations/opencode/opencode-1.json", "rel": "opencode/opencode-1.json", "engine": "opencode"});
+        let pi = json!({"kind": "conversations", "archivePath": "payload/conversations/pi/pi-1.jsonl", "rel": "pi/pi-1.jsonl", "engine": "pi"});
+        let pi_disfarcado = json!({"kind": "conversations", "archivePath": "payload/conversations/pi/pi-2.jsonl", "rel": "pi/pi-2.jsonl", "engine": "claude"});
+        assert_eq!(motor_conversa_pacote(&claude), Some("claude"));
+        assert_eq!(motor_conversa_pacote(&opencode), Some("opencode"));
+        assert_eq!(motor_conversa_pacote(&pi), None);
+        assert_eq!(motor_conversa_pacote(&pi_disfarcado), None);
+        let jsonl = b"{\"message\":{\"role\":\"user\",\"content\":\"oi\"}}\n";
+        let previa = transcricao_conversa("pi", Some(jsonl));
+        assert_eq!(previa["messages"], json!(0), "Pi antigo não vira transcrição na prévia");
+        assert_eq!(previa["preview"], json!(""));
+    }
+
+    fn dir_temporario(rotulo: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "summa-pacote-corte-{}-{rotulo}-{}",
+            std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn exportar_conversas_ignora_pi_jsonl() {
+        let base = dir_temporario("exportar");
+        let runtime = base.join("runtime");
+        let conv = runtime.join("conversations");
+        fs::create_dir_all(&conv).unwrap();
+        let pi_jsonl = "{\"message\":{\"role\":\"user\",\"content\":\"oi pi\"}}\n";
+        let pi_root = runtime.join("pi-1700000000000.jsonl");
+        let pi_conv = conv.join("pi-1700000000001.jsonl");
+        fs::write(&pi_root, pi_jsonl).unwrap();
+        fs::write(&pi_conv, pi_jsonl).unwrap();
+        let id = "11111111-1111-4111-8111-111111111111";
+        let nome = format!("claude-{id}.json");
+        let descritor = json!({
+            "schemaVersion": 1, "engine": "claude", "id": id, "nativeSessionId": id,
+            "nativeEstablished": true, "courseId": "curso-b1", "started": 1, "preview": "Conversa claude"
+        });
+        fs::write(conv.join(&nome), serde_json::to_string(&descritor).unwrap()).unwrap();
+        let entradas = entradas_conversas(&runtime, "curso-b1");
+        assert_eq!(entradas.len(), 1);
+        assert_eq!(entradas[0].rel, format!("claude/{nome}"));
+        assert_eq!(entradas[0].engine, "claude");
+        assert!(entradas.iter().all(|e| !e.rel.contains("pi")));
+        assert_eq!(fs::read_to_string(&pi_root).unwrap(), pi_jsonl, "raiz pi preservada");
+        assert_eq!(fs::read_to_string(&pi_conv).unwrap(), pi_jsonl, "conversations/pi preservado");
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn importar_passos_pula_pi_sem_converter_nem_gravar() {
+        let base = dir_temporario("importar");
+        let destino = base.join("destino");
+        fs::create_dir_all(&destino).unwrap();
+        let claude_id = "22222222-2222-4222-8222-222222222222";
+        let claude_nome = format!("claude-{claude_id}.json");
+        let pi_bytes = b"{\"message\":{\"role\":\"user\",\"content\":\"oi pi\"}}\n".to_vec();
+        let claude_bytes = serde_json::to_vec(&json!({
+            "schemaVersion": 1, "engine": "claude", "id": claude_id, "nativeSessionId": claude_id,
+            "nativeEstablished": true, "courseId": "curso-b1", "started": 1, "preview": "Conversa claude",
+            "messages": [{"role": "user", "content": [{"type": "text", "text": "oi"}]}]
+        }))
+        .unwrap();
+        let pi_path = "payload/conversations/pi/pi-1.jsonl".to_string();
+        let claude_path = format!("payload/conversations/claude/{claude_nome}");
+        let entradas = vec![
+            json!({
+                "kind": "conversations", "rel": "pi/pi-1.jsonl", "archivePath": pi_path,
+                "engine": "pi", "originalName": "pi-1.jsonl",
+                "bytes": pi_bytes.len(), "sha256": zipmin::sha256_hex(&pi_bytes),
+            }),
+            json!({
+                "kind": "conversations", "rel": format!("claude/{claude_nome}"), "archivePath": claude_path,
+                "engine": "claude", "originalName": claude_nome,
+                "bytes": claude_bytes.len(), "sha256": zipmin::sha256_hex(&claude_bytes),
+            }),
+        ];
+        let mut buffers = HashMap::new();
+        buffers.insert(pi_path, pi_bytes);
+        buffers.insert(claude_path, claude_bytes);
+        let aberto = PacoteAberto {
+            manifesto: json!({
+                "kind": "mesa-study-package", "format": PACKAGE_FORMAT,
+                "course": {"name": "Matéria", "sourceId": "origem"},
+                "source": {"materialsDir": "", "learningDir": ""},
+                "features": {"conversations": true},
+            }),
+            entradas,
+            buffers,
+        };
+        let saida = importar_passos(&aberto, &destino, &destino.to_string_lossy(), "Importada", "materia-nova-1").unwrap();
+        let convs = saida["record"]["conversations"].as_array().unwrap();
+        assert_eq!(convs.len(), 1, "só a conversa nativa é importada");
+        assert_eq!(convs[0]["engine"], json!("claude"));
+        assert_eq!(convs[0]["originalName"], json!(claude_nome));
+        assert_eq!(convs[0]["origin"], Value::Null, "Pi antigo não vira transcrição claude com origin pi");
+        let conversas_dir = destino.join("conversas");
+        assert!(!conversas_dir.join("pi").exists(), "nenhum diretório pi criado");
+        let claude_dir = conversas_dir.join("claude");
+        assert!(claude_dir.is_dir());
+        let arquivos: Vec<_> = fs::read_dir(&claude_dir).unwrap().flatten().collect();
+        assert_eq!(arquivos.len(), 1, "uma única conversa importada");
+        let escrito = fs::read_to_string(arquivos[0].path()).unwrap();
+        assert!(!escrito.contains("oi pi"), "conteúdo do JSONL pi não é convertido nem gravado");
+        let _ = fs::remove_dir_all(&base);
     }
 }

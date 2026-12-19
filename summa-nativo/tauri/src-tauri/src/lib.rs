@@ -583,6 +583,33 @@ fn ociosidade_ms_de_segundos(segundos: f64) -> Option<u64> {
     }
 }
 
+/// Códigos de `WM_POWERBROADCAST`/`PowerRegisterSuspendResumeNotification`
+/// (os mesmos do `powerMonitor` do Electron no Windows): suspender e retomar.
+const PBT_APMSUSPEND: u32 = 4;
+const PBT_APMRESUMESUSPEND: u32 = 7;
+const PBT_APMRESUMEAUTOMATIC: u32 = 18;
+
+/// Evento de energia do Windows -> ciclo de estudo; pura para teste.
+fn evento_power_windows(tipo: u32) -> Option<&'static str> {
+    match tipo {
+        PBT_APMSUSPEND => Some("suspend"),
+        PBT_APMRESUMEAUTOMATIC | PBT_APMRESUMESUSPEND => Some("resume"),
+        _ => None,
+    }
+}
+
+/// `org.freedesktop.login1.Manager.PrepareForSleep(bool)`: `true` é "vai
+/// dormir" (`suspend`), `false` é "acordou" (`resume`). Pura para teste.
+fn evento_logind_preparar_dormir(vai_dormir: bool) -> Option<&'static str> {
+    Some(if vai_dormir { "suspend" } else { "resume" })
+}
+
+/// Ociosidade do Windows em ms: `GetLastInputInfo` devolve `dwTime` em ticks
+/// de 32 bits; o relógio (`GetTickCount64` truncado) desconta com wrap.
+fn ociosidade_windows_ms(agora_ticks32: u32, ultimo_entrada_ticks32: u32) -> u64 {
+    agora_ticks32.wrapping_sub(ultimo_entrada_ticks32) as u64
+}
+
 /// Emite o evento do ciclo de estudo para a janela principal; o shim o
 /// escuta no canal `casca-estudo-ciclo` e a decisão (evento -> ação) mora em
 /// `casca-real/estudo-ciclo.mjs`. Usado no que o WebView não avisa:
@@ -597,11 +624,15 @@ fn emitir_ciclo_estudo<R: tauri::Runtime, E: tauri::Emitter<R>>(emissor: &E, tip
 }
 
 /// Ociosidade do sistema em ms para o teto de 120 s do batimento de estudo
-/// (`desk/main.cjs:301`). `None` onde o SO não tem leitura sem dependência
-/// nova (lacuna registrada no relatório).
+/// (`desk/main.cjs:301`). `None` quando o SO não responde; o shim o trata
+/// como `Infinity` (`?? Infinity`), ocioso. Roda fora da thread principal
+/// porque o D-Bus/X11 podem esperar.
 #[tauri::command]
-fn casca_estudo_ocioso() -> Option<u64> {
-    ociosidade_sistema_ms()
+async fn casca_estudo_ocioso() -> Option<u64> {
+    tauri::async_runtime::spawn_blocking(ociosidade_sistema_ms)
+        .await
+        .ok()
+        .flatten()
 }
 
 #[cfg(target_os = "macos")]
@@ -620,7 +651,166 @@ fn ociosidade_sistema_ms() -> Option<u64> {
     ociosidade_ms_de_segundos(segundos)
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "windows")]
+fn ociosidade_sistema_ms() -> Option<u64> {
+    use windows::Win32::System::SystemInformation::GetTickCount64;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+    unsafe {
+        let mut info = LASTINPUTINFO {
+            cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32,
+            dwTime: 0,
+        };
+        if !GetLastInputInfo(&mut info).as_bool() {
+            return None;
+        }
+        /* Mesma leitura do `powerMonitor.getSystemIdleTime()` do Electron:
+           GetLastInputInfo desconta o último evento do relógio de ticks. */
+        Some(ociosidade_windows_ms(GetTickCount64() as u32, info.dwTime))
+    }
+}
+
+/// Ociosidade do Linux: primeiro o `XScreenSaverQueryInfo` (X11/XWayland, a
+/// via que o Electron usa no X11), depois o D-Bus da sessão (Mutter
+/// IdleMonitor no GNOME/Wayland e Freedesktop ScreenSaver).
+#[cfg(target_os = "linux")]
+fn ociosidade_sistema_ms() -> Option<u64> {
+    ociosidade_linux::x11_ms().or_else(ociosidade_linux::dbus_ms)
+}
+
+#[cfg(target_os = "linux")]
+mod ociosidade_linux {
+    use super::ociosidade_ms_de_segundos;
+    use std::ffi::CString;
+    use std::os::raw::{c_char, c_int, c_ulong, c_void};
+    use std::ptr;
+    use std::time::Duration;
+
+    #[link(name = "dl")]
+    extern "C" {
+        fn dlopen(nome: *const c_char, flag: c_int) -> *mut c_void;
+        fn dlsym(manipulador: *mut c_void, simbolo: *const c_char) -> *mut c_void;
+        fn dlclose(manipulador: *mut c_void) -> c_int;
+    }
+
+    const RTLD_LAZY: c_int = 1;
+
+    #[allow(dead_code)]
+    #[repr(C)]
+    struct XScreenSaverInfo {
+        window: c_ulong,
+        state: c_int,
+        kind: c_int,
+        til_or_since: c_ulong,
+        idle: c_ulong,
+        event_mask: c_ulong,
+    }
+
+    unsafe fn simbolo<F: Copy>(biblioteca: *mut c_void, nome: &str) -> Option<F> {
+        let nome_c = CString::new(nome).ok()?;
+        let ponteiro = dlsym(biblioteca, nome_c.as_ptr());
+        if ponteiro.is_null() {
+            None
+        } else {
+            Some(std::mem::transmute_copy(&ponteiro))
+        }
+    }
+
+    unsafe fn consultar_x11(x11: *mut c_void, xss: *mut c_void) -> Option<u64> {
+        type XOpenDisplay = unsafe extern "C" fn(*const c_char) -> *mut c_void;
+        type XDefaultScreen = unsafe extern "C" fn(*mut c_void) -> c_int;
+        type XRootWindow = unsafe extern "C" fn(*mut c_void, c_int) -> c_ulong;
+        type XCloseDisplay = unsafe extern "C" fn(*mut c_void) -> c_int;
+        type XFree = unsafe extern "C" fn(*mut c_void) -> c_int;
+        type XScreenSaverAllocInfo = unsafe extern "C" fn() -> *mut XScreenSaverInfo;
+        type XScreenSaverQueryInfo =
+            unsafe extern "C" fn(*mut c_void, c_ulong, *mut XScreenSaverInfo) -> c_int;
+
+        let abrir_tela: XOpenDisplay = simbolo(x11, "XOpenDisplay")?;
+        let tela_padrao: XDefaultScreen = simbolo(x11, "XDefaultScreen")?;
+        let janela_raiz: XRootWindow = simbolo(x11, "XRootWindow")?;
+        let fechar_tela: XCloseDisplay = simbolo(x11, "XCloseDisplay")?;
+        let liberar: XFree = simbolo(x11, "XFree")?;
+        let alocar_info: XScreenSaverAllocInfo = simbolo(xss, "XScreenSaverAllocInfo")?;
+        let consultar_info: XScreenSaverQueryInfo = simbolo(xss, "XScreenSaverQueryInfo")?;
+
+        let tela = abrir_tela(ptr::null());
+        if tela.is_null() {
+            return None;
+        }
+        let info = alocar_info();
+        if info.is_null() {
+            fechar_tela(tela);
+            return None;
+        }
+        let raiz = janela_raiz(tela, tela_padrao(tela));
+        let ocioso = if consultar_info(tela, raiz, info) != 0 {
+            Some((*info).idle as u64)
+        } else {
+            None
+        };
+        liberar(info as *mut c_void);
+        fechar_tela(tela);
+        ocioso
+    }
+
+    pub fn x11_ms() -> Option<u64> {
+        let Ok(nome_x11) = CString::new("libX11.so.6") else {
+            return None;
+        };
+        let Ok(nome_xss) = CString::new("libXss.so.1") else {
+            return None;
+        };
+        unsafe {
+            let x11 = dlopen(nome_x11.as_ptr(), RTLD_LAZY);
+            if x11.is_null() {
+                return None;
+            }
+            let xss = dlopen(nome_xss.as_ptr(), RTLD_LAZY);
+            if xss.is_null() {
+                dlclose(x11);
+                return None;
+            }
+            let ocioso = consultar_x11(x11, xss);
+            dlclose(xss);
+            dlclose(x11);
+            ocioso
+        }
+    }
+
+    pub fn dbus_ms() -> Option<u64> {
+        let conexao = dbus::blocking::Connection::new_session().ok()?;
+        let proxy_mutter = conexao.with_proxy(
+            "org.gnome.Mutter.IdleMonitor",
+            "/org/gnome/Mutter/IdleMonitor/Core",
+            Duration::from_millis(200),
+        );
+        let resposta_mutter: Result<(u64,), dbus::Error> = proxy_mutter.method_call(
+            "org.gnome.Mutter.IdleMonitor",
+            "GetIdletime",
+            (),
+        );
+        if let Ok((ms,)) = resposta_mutter {
+            return Some(ms);
+        }
+        for caminho in ["/org/freedesktop/ScreenSaver", "/ScreenSaver"] {
+            let proxy = conexao.with_proxy(
+                "org.freedesktop.ScreenSaver",
+                caminho,
+                Duration::from_millis(200),
+            );
+            let resposta: Result<(u32,), dbus::Error> =
+                proxy.method_call("org.freedesktop.ScreenSaver", "GetSessionIdleTime", ());
+            if let Ok((segundos,)) = resposta {
+                if let Some(ms) = ociosidade_ms_de_segundos(segundos as f64) {
+                    return Some(ms);
+                }
+            }
+        }
+        None
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 fn ociosidade_sistema_ms() -> Option<u64> {
     None
 }
@@ -722,8 +912,119 @@ fn instalar_ciclo_estudo_macos(app: tauri::AppHandle) {
     );
 }
 
-#[cfg(not(target_os = "macos"))]
-fn instalar_ciclo_estudo_macos(_app: tauri::AppHandle) {}
+/// Observa no Windows dormir/acordar o sistema (`PowerRegisterSuspendResumeNotification`
+/// com `DEVICE_NOTIFY_CALLBACK` entrega os mesmos códigos do
+/// `WM_POWERBROADCAST`, o `powerMonitor` do Electron): `PBT_APMSUSPEND` ->
+/// `suspend`, `PBT_APMRESUMEAUTOMATIC`/`PBT_APMRESUMESUSPEND` -> `resume`
+/// (`desk/main.cjs:290-294`). Sem subclasse da janela; o contexto e os
+/// parâmetros ficam vivos enquanto o app roda, como os observadores do macOS.
+#[cfg(target_os = "windows")]
+fn instalar_ciclo_estudo_windows(app: tauri::AppHandle) {
+    use std::os::raw::c_void;
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::System::Power::{
+        PowerRegisterSuspendResumeNotification, DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::DEVICE_NOTIFY_CALLBACK;
+
+    unsafe extern "system" fn ao_dormir_acordar(
+        contexto: *const c_void,
+        tipo: u32,
+        _configuracao: *const c_void,
+    ) -> u32 {
+        if let Some(kind) = evento_power_windows(tipo) {
+            if !contexto.is_null() {
+                let app = &*(contexto as *const tauri::AppHandle);
+                emitir_ciclo_estudo(app, kind);
+            }
+        }
+        0
+    }
+
+    let contexto = Box::into_raw(Box::new(app)) as *mut c_void;
+    let parametros = Box::into_raw(Box::new(DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS {
+        Callback: Some(ao_dormir_acordar),
+        Context: contexto,
+    }));
+    let mut registro: *mut c_void = std::ptr::null_mut();
+    let resultado = unsafe {
+        PowerRegisterSuspendResumeNotification(
+            DEVICE_NOTIFY_CALLBACK,
+            HANDLE(parametros as *mut c_void),
+            &mut registro,
+        )
+    };
+    if resultado.0 != 0 {
+        diag!(
+            "[casca-estudo] PowerRegisterSuspendResumeNotification falhou: {}",
+            resultado.0
+        );
+    }
+}
+
+/// Observa no Linux dormir/acordar pelo `org.freedesktop.login1.Manager`
+/// (`PrepareForSleep(bool)`: true -> `suspend`, false -> `resume`,
+/// `desk/main.cjs:290-294`) no barramento do sistema. A assinatura e o laço
+/// vivem numa thread própria; o `dbus` já está no Cargo.lock via
+/// `dbus-secret-service`.
+#[cfg(target_os = "linux")]
+fn instalar_ciclo_estudo_linux(app: tauri::AppHandle) {
+    use dbus::blocking::Connection;
+    use dbus::message::MatchRule;
+    use std::time::Duration;
+
+    let criado = std::thread::Builder::new()
+        .name("casca-estudo-logind".into())
+        .spawn(move || {
+            let conexao = match Connection::new_system() {
+                Ok(conexao) => conexao,
+                Err(erro) => {
+                    diag!("[casca-estudo] login1 indisponível: {erro}");
+                    return;
+                }
+            };
+            let regra = MatchRule::new_signal(
+                "org.freedesktop.login1.Manager",
+                "PrepareForSleep",
+            )
+            .with_path("/org/freedesktop/login1");
+            let app_evento = app;
+            let assinatura = conexao.add_match::<(bool,), _>(
+                regra,
+                move |parametro: (bool,), _conexao: &Connection, _mensagem: &dbus::Message| {
+                    let (vai_dormir,) = parametro;
+                    if let Some(kind) = evento_logind_preparar_dormir(vai_dormir) {
+                        emitir_ciclo_estudo(&app_evento, kind);
+                    }
+                    true
+                },
+            );
+            if let Err(erro) = assinatura {
+                diag!("[casca-estudo] PrepareForSleep não assinado: {erro}");
+                return;
+            }
+            loop {
+                if let Err(erro) = conexao.process(Duration::from_millis(500)) {
+                    diag!("[casca-estudo] login1 encerrado: {erro}");
+                    break;
+                }
+            }
+        });
+    if let Err(erro) = criado {
+        diag!("[casca-estudo] observador login1 não iniciou: {erro}");
+    }
+}
+
+fn instalar_ciclo_estudo(app: tauri::AppHandle) {
+    #[cfg(target_os = "macos")]
+    instalar_ciclo_estudo_macos(app);
+    #[cfg(target_os = "windows")]
+    instalar_ciclo_estudo_windows(app);
+    #[cfg(target_os = "linux")]
+    instalar_ciclo_estudo_linux(app);
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+    let _ = app;
+}
 
 /// Resposta ao `casca-save-flush`: os saves da UI terminaram, pode fechar.
 /// Na saída pelo menu (P2-10) sai o app; no fechar da janela, só ela.
@@ -2051,9 +2352,10 @@ pub fn run() {
             if casca_real_ligada() {
                 notificacao::instalar_foco(app.handle());
                 /* Ciclo de estudo: no macOS observa esconder/mostrar o app e
-                   dormir/acordar o sistema (fiel `desk/main.cjs:184,195,
+                   dormir/acordar o sistema; no Windows o broadcast de energia
+                   e no Linux o logind/DBus (fiel `desk/main.cjs:184,195,
                    290-294`). */
-                instalar_ciclo_estudo_macos(app.handle().clone());
+                instalar_ciclo_estudo(app.handle().clone());
                 // B.11 (B9#3): no Windows/Linux a moldura do SO sai e a
                 // barra própria (overlay do renderer) assume; no macOS
                 // a decisão devolve "system" e nada muda.
@@ -2792,7 +3094,41 @@ mod test_motivo_atualizador {
 
 #[cfg(test)]
 mod test_ciclo_estudo {
-    use super::{ciclo_minimizada, ociosidade_ms_de_segundos};
+    use super::{
+        ciclo_minimizada, evento_logind_preparar_dormir, evento_power_windows,
+        ociosidade_ms_de_segundos, ociosidade_windows_ms,
+    };
+
+    #[test]
+    fn power_broadcast_do_windows_mapeia_suspend_e_resume() {
+        /* `PowerRegisterSuspendResumeNotification` entrega os códigos
+           PBT_APMSUSPEND/PBT_APMRESUMEAUTOMATIC/PBT_APMRESUMESUSPEND, os
+           mesmos do `WM_POWERBROADCAST` do Electron. */
+        assert_eq!(evento_power_windows(4), Some("suspend"));
+        assert_eq!(evento_power_windows(18), Some("resume"));
+        assert_eq!(evento_power_windows(7), Some("resume"));
+        assert_eq!(evento_power_windows(0), None);
+        assert_eq!(evento_power_windows(0xFFFF), None);
+    }
+
+    #[test]
+    fn logind_preparar_dormir_mapeia_suspend_e_resume() {
+        /* `org.freedesktop.login1.Manager.PrepareForSleep(bool)`: true é
+           "vai dormir" (`suspend`) e false é "acordou" (`resume`). */
+        assert_eq!(evento_logind_preparar_dormir(true), Some("suspend"));
+        assert_eq!(evento_logind_preparar_dormir(false), Some("resume"));
+    }
+
+    #[test]
+    fn ociosidade_windows_desconta_o_ultimo_evento_com_wraparound_de_32_bits() {
+        /* `GetLastInputInfo` devolve `dwTime` em ticks de 32 bits;
+           `GetTickCount64` entra truncado nos mesmos 32 bits. */
+        assert_eq!(ociosidade_windows_ms(0, 0), 0);
+        assert_eq!(ociosidade_windows_ms(1000, 0), 1000);
+        assert_eq!(ociosidade_windows_ms(120_000, 0), 120_000);
+        assert_eq!(ociosidade_windows_ms(50, 50), 0);
+        assert_eq!(ociosidade_windows_ms(0x0000_0100, 0xFFFF_FF00), 512);
+    }
 
     #[test]
     fn minimizar_e_restaurar_viram_minimize_e_restore_como_na_fiel() {

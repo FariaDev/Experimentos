@@ -256,7 +256,7 @@ test('retomada usa a pasta da conversa retomada e a recria se tiver sumido', asy
   assert.ok(doConnect.every((c) => c.corpo?.location?.directory === pasta1), 'connect não troca a pasta da conversa');
 });
 
-test('retomada legada opencode usa o record.id da fiel (UUID do descritor); pi legado não cria pasta', async () => {
+test('retomada legada opencode usa o record.id da fiel (UUID do descritor); pi antigo não abre nem cria pasta', async () => {
   const antes = chamadasTutor.length;
   const carga = await desk.openSession(`legado:${ARQ_LEGADO}`);
   assert.equal(carga.session, path.join(CONVERSAS, `opencode-${U_LEGADO}.json`));
@@ -274,8 +274,8 @@ test('retomada legada opencode usa o record.id da fiel (UUID do descritor); pi l
 
   const pastasAntes = fs.readdirSync(RAIZ_WORKSPACES).sort();
   const postsAntes = chamadasTutor.length;
-  const pi = await desk.openSession('legado:conversations/pi-123456.jsonl');
-  assert.equal(pi.engine, 'pi');
+  await assert.rejects(() => desk.openSession('legado:conversations/pi-123456.jsonl'), /Conversa legada inválida/,
+    'Pi antigo (.jsonl) cortado: token não abre');
   assert.deepEqual(fs.readdirSync(RAIZ_WORKSPACES).sort(), pastasAntes, 'leitura pi não cria pasta de conversa');
   assert.equal(chamadasTutor.slice(postsAntes).filter((c) => c.metodo === 'POST' && c.rota === '/api/session').length, 0,
     'leitura pi não manda POST /api/session');
