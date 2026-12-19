@@ -7,7 +7,10 @@
    PNGs e <tema>-estrutural.txt. Código 0 só com estado válido nos dois lados
    e comparação estrutural limpa. O binário do porte vem de SUMMA_PORTE_BIN
    (ou da cópia de prova no cache). Todo lançamento passa por
-   isolamento-captura.mjs e pela MESMA semente (`montarEstadoTravado`). */
+   isolamento-captura.mjs e pela MESMA semente (`montarEstadoTravado`).
+   A definição da tela pode declarar `ambienteFiel`/`ambientePorte` (objetos
+   opcionais) para envs do próprio cenário nos dois lados — ex.: o
+   `FAKE_OPENCODE_MANY_MODELS` do serve fake no popover de modelos. */
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
@@ -48,6 +51,13 @@ function analisarArgumentos(argv) {
 /** @param {any} definicao @param {string} tema */
 function opcoesDaTela(definicao, tema) {
   return typeof definicao.opcoesEstado === 'function' ? definicao.opcoesEstado({tema}) : {...(definicao.opcoesEstado || {})};
+}
+
+/** Env extra do cenário para um dos lados (objeto opcional da definição da tela). @param {any} definicao @param {'fiel'|'porte'} lado */
+export function ambienteDaTela(definicao, lado) {
+  const extra = lado === 'fiel' ? definicao?.ambienteFiel : definicao?.ambientePorte;
+  if (!extra || typeof extra !== 'object' || Array.isArray(extra)) return {};
+  return {...extra};
 }
 
 /** @param {{definicao: any, tema: string, lado: 'fiel'|'porte', raiz: string, destinoBackup?: string}} opcoes */
@@ -122,6 +132,7 @@ async function capturarFiel({definicao, tema, saida, destinoBackup = ''}) {
     LC_ALL: 'pt_BR.UTF-8',
     LEARNING_DESK_OPENCODE: FAKE_OPENCODE_PADRAO,
     LEARNING_DESK_OPENCODE_BASE: 'http://127.0.0.1:9',
+    ...ambienteDaTela(definicao, 'fiel'),
   });
   const filho = lancarAppIsolado(iso, binario, [
     REF_DESK_PADRAO, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0', '--lang=pt-BR',
@@ -201,6 +212,7 @@ async function capturarPorte({definicao, tema, saida, destinoBackup = ''}) {
       SUMMA_NATIVO_RELOGIO_PROVA: String(INSTANTE_CONGELADO_MS),
       LANG: 'pt_BR.UTF-8',
       LC_ALL: 'pt_BR.UTF-8',
+      ...ambienteDaTela(definicao, 'porte'),
     }),
     stdio: ['ignore', 'pipe', 'pipe'],
   });

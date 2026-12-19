@@ -10,6 +10,9 @@ import leitores from './leitores.mjs';
 import marcas from './marcas.mjs';
 import marcasForm from './marcas-form.mjs';
 import notas from './notas.mjs';
+import opencodeChip from './opencode-chip.mjs';
+import opencodePopover from './opencode-popover.mjs';
+import opencodeProvedores from './opencode-provedores.mjs';
 import tutorState from './tutor-state.mjs';
 
 export const TELAS = Object.freeze({
@@ -21,6 +24,9 @@ export const TELAS = Object.freeze({
   marcas,
   'marcas-form': marcasForm,
   notas,
+  'opencode-chip': opencodeChip,
+  'opencode-popover': opencodePopover,
+  'opencode-provedores': opencodeProvedores,
   'tutor-state': tutorState,
 });
 
