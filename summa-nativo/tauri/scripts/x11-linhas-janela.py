@@ -79,15 +79,18 @@ def main():
     if not imagem_ptr:
         falhar("XGetImage(0x%x, %dx%d) nulo; esperado janela viewable" % (janela, largura, altura))
     imagem = ctypes.cast(imagem_ptr, ctypes.POINTER(XImage)).contents
+    largura_img = imagem.width
+    altura_img = imagem.height
+    bits_por_pixel = imagem.bits_per_pixel
     bpl = imagem.bytes_per_line
-    if bpl < imagem.width * 4 or imagem.bits_per_pixel not in (24, 32):
+    if bpl < largura_img * 4 or bits_por_pixel not in (24, 32):
         lib.XFree(imagem_ptr)
         falhar("XImage inesperado: %dx%d bpp=%d bytes_per_line=%d" % (
-            imagem.width, imagem.height, imagem.bits_per_pixel, bpl))
-    total = bpl * imagem.height
+            largura_img, altura_img, bits_por_pixel, bpl))
+    total = bpl * altura_img
     bruto = ctypes.string_at(imagem.data, total)
     linhas = []
-    for y in range(imagem.height):
+    for y in range(altura_img):
         linha = bruto[y * bpl:(y + 1) * bpl]
         pixel = linha[0:4]
         uniforme = linha == pixel * (bpl // 4)
@@ -97,9 +100,9 @@ def main():
         })
     lib.XFree(imagem_ptr)
     print(json.dumps({
-        "largura": imagem.width,
-        "altura": imagem.height,
-        "bitsPorPixel": imagem.bits_per_pixel,
+        "largura": largura_img,
+        "altura": altura_img,
+        "bitsPorPixel": bits_por_pixel,
         "bytesPorLinha": bpl,
         "linhas": linhas,
     }))
