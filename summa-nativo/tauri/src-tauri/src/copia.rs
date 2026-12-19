@@ -10,7 +10,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 
 pub const SNAPSHOTS_DIR: &str = "snapshots";
 pub const MANIFEST_NAME: &str = "manifest.json";
@@ -189,23 +189,8 @@ pub fn gravar_atomico(caminho: &Path, texto: &str, maximo: usize) -> Result<u64,
             texto.len()
         ));
     }
-    if let Some(pai) = caminho.parent() {
-        if !pai.as_os_str().is_empty() {
-            fs::create_dir_all(pai)
-                .map_err(|e| format!("não foi possível criar {}: {e}", pai.display()))?;
-        }
-    }
-    let nonce = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos() % 1_000_000_000)
-        .unwrap_or(0);
-    let temporario = caminho.with_extension(format!("tmp-{}-{nonce}", std::process::id()));
-    fs::write(&temporario, texto)
+    crate::config::gravar_atomico(caminho, texto.as_bytes())
         .map_err(|e| format!("não foi possível gravar {}: {e}", caminho.display()))?;
-    crate::config::renomear_com_retry(&temporario, caminho).map_err(|e| {
-        let _ = fs::remove_file(&temporario);
-        format!("não foi possível gravar {}: {e}", caminho.display())
-    })?;
     Ok(texto.len() as u64)
 }
 

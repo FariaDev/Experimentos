@@ -16,6 +16,7 @@ import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, lancarAppIsolado} from './isolamento-captura.mjs';
+import {encerrarProcessosDaCopia, listarProcessosDaCopia} from './encerrar-arvore.mjs';
 import {corromperAssinatura} from '../updater-teste/executar.mjs';
 
 const RAIZ_SCRIPTS = dirname(fileURLToPath(import.meta.url));
@@ -163,10 +164,15 @@ class SubidaCasca {
       SUMMA_NATIVO_ATUALIZADOR: '1',
       SUMMA_NATIVO_CASCA_DIR: dirCasca,
     });
+    /* Corte de nascimento e pid ORIGINAL do filho (o pgid do grupo
+       detached); `this.pid` passa a apontar o pid novo no relaunch,
+       então o pid original fica guardado em `pidGrupo`. */
+    this.desdeMs = Date.now();
     this.filho = lancarAppIsolado(iso, binario, [], {
       env, detached: true, stdio: ['ignore', 'pipe', 'pipe'],
     });
     this.pid = this.filho.pid;
+    this.pidGrupo = this.pid;
     this.filho.stdout.setEncoding('utf8');
     this.filho.stderr.setEncoding('utf8');
     const acumular = (/** @type {string} */ pedaco) => {
@@ -292,23 +298,28 @@ class SubidaCasca {
     throw new Error(`botão ${JSON.stringify(titulo)} não clicado: ${ultimoErro}`);
   }
 
-  /** @returns {Promise<number[]>} */
+  /**
+   * Leitura SÓ dos pids da cópia (caminho exato do executável + nascimento
+   * após o lançamento): o pid novo do relaunch, sem afrouxar o critério.
+   * @returns {Promise<number[]>}
+   */
   async pidsDoBinario() {
-    const padrao = this.binario.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    try {
-      const saida = await rodar('pgrep', ['-f', padrao]);
-      return saida.split('\n').map((l) => Number(l.trim())).filter((n) => Number.isInteger(n) && n > 0);
-    } catch {
-      return [];
-    }
+    return listarProcessosDaCopia(this.binario, {
+      desdeMs: this.desdeMs,
+      pidLancado: this.pidGrupo,
+    }).map((processo) => processo.pid);
   }
 
+  /**
+   * Encerra só os processos da cópia (caminho exato e nascimento após o
+   * lançamento): o relaunch pelo `open` nasce fora do grupo detached.
+   * Sobra que não cumpra as regras não é morta: falha com pid/caminho/início.
+   */
   async matarTudo() {
-    try { process.kill(-(this.pid ?? 0), 'SIGKILL'); } catch { /* grupo já morto */ }
-    for (const pid of await this.pidsDoBinario()) {
-      try { process.kill(pid, 'SIGKILL'); } catch { /* já morreu */ }
-    }
-    await dormir(500);
+    await encerrarProcessosDaCopia(this.binario, {
+      desdeMs: this.desdeMs,
+      pidLancado: this.pidGrupo,
+    });
   }
 
   /**
@@ -478,8 +489,11 @@ async function principal() {
       console.log(`PASS invalida — recusada, plist segue ${versao}`);
     }
   } finally {
-    await subida.matarTudo();
-    if (servidor.listening) servidor.close();
+    try {
+      await subida.matarTudo();
+    } finally {
+      if (servidor.listening) servidor.close();
+    }
   }
 }
 

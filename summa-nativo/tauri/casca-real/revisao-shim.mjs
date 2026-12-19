@@ -9,7 +9,7 @@
    `desk.reviewProposalRespond` do shim-boot). */
 import {descreverRecebido} from './figura-shim.mjs';
 
-/** @typedef {{cursoId: string, conversaId: string, geracao: number}} EscopoRevisao */
+/** @typedef {{cursoId: string, conversaId: string, geracao: number, freeSessionId?: string}} EscopoRevisao */
 /** @typedef {{question: string, attempt: string, difficulty: string, errorKind?: string}} CamposProposta */
 
 const PRAZO_PADRAO_MS = 120000;
@@ -157,6 +157,8 @@ function itemPublico(item) {
 /**
  * @param {{
  *   escopoAtual: () => EscopoRevisao,
+ *   emNavegacao?: () => boolean,
+ *   emEncerramento?: () => boolean,
  *   livre?: (escopo: EscopoRevisao) => boolean,
  *   lojaTurnos?: {turnos: (conversaId: string) => string[]},
  *   turnosDoAluno?: (escopo: EscopoRevisao) => Promise<unknown> | unknown,
@@ -197,13 +199,20 @@ export function criarHostRevisao(deps) {
       cursoId: String(bruto.cursoId || ''),
       conversaId: String(bruto.conversaId || ''),
       geracao: Number(bruto.geracao) || 0,
+      freeSessionId: String(bruto.freeSessionId || ''),
     };
   }
 
   /** @param {EscopoRevisao} escopo @returns {boolean} */
   function escopoVigente(escopo) {
+    /* O `activityScopeIsCurrent` fiel (`boot-host.mts:261`) é falso durante a
+       navegação (`!live.navInFlight`), no encerramento (`!live.quitting`) e
+       quando a sessão Livre ativa muda (só na Livre). */
+    if (typeof deps.emNavegacao === 'function' && deps.emNavegacao() === true) return false;
+    if (typeof deps.emEncerramento === 'function' && deps.emEncerramento() === true) return false;
     const atual = escopoAtual();
-    return escopo.cursoId === atual.cursoId && escopo.conversaId === atual.conversaId && escopo.geracao === atual.geracao;
+    return escopo.cursoId === atual.cursoId && escopo.conversaId === atual.conversaId && escopo.geracao === atual.geracao
+      && (atual.cursoId === 'mesa-free' ? (escopo.freeSessionId || '') === atual.freeSessionId : true);
   }
 
   /** @param {any} job @param {any} resultado */

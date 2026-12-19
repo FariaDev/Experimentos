@@ -1,0 +1,13 @@
+{
+  "comparacao": "SUMMA_NATIVO_DEBUG=1 (ligado) x SUMMA_NATIVO_DEBUG=0 (desligado)",
+  "lado": "porte",
+  "estado": "pdf700",
+  "arquivoOn": "capturas-logs-debug/on-pdf700-claro-porte.png",
+  "arquivoOff": "capturas-logs-debug/off-pdf700-claro-porte.png",
+  "largura": 2200,
+  "altura": 1400,
+  "totalPixels": 3080000,
+  "pixelsDiferentes": 0,
+  "percentual": 0,
+  "bbox": null
+}

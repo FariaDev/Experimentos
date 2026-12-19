@@ -7,10 +7,13 @@
    `course-notes.cjs`, `no-hints-host.cjs`, `deletion-undo.cjs`).
  *
  * A decisão mora nos núcleos Bend gerados (via `nucleos`, os mesmos que o
-   renderer usa); aqui ficam arquivo isolado, leitura tolerante, autorização
-   de caminho e a semente sintética. A geração do tutor (rascunho, gabarito)
+   renderer usa); aqui ficam arquivo isolado, leitura tolerante e autorização
+   de caminho. A geração do tutor (rascunho, gabarito)
    passa por `coletarTutor` — o transporte fake da B.3 (DECISÃO B.7 nº 1):
    formato e erros são os do host; o texto é o do fake. */
+import {sanitizeStudyPlan} from './src/study/study-plan.mjs';
+import {criarAberturaResultadoBusca, textoAberturaEstudo} from './abrir-promovida-estudo.mjs';
+import {criarBuscaFontes} from './busca-fontes-shim.mjs';
 
 /** @type {any} */
 const sha1Hex = (texto) => {
@@ -47,9 +50,12 @@ const sha1Hex = (texto) => {
 
 const NIL = {$: 'Nil'};
 const ehObjetoB7 = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+/* `wholeNat` fiel (`desk/src/bend-nat.mjs:50`): trunca e satura em 0..2^48-1.
+   Zerar a fração fazia o batimento em instante real (com ms) não contar. */
+const NAT_MAX = 2 ** 48 - 1;
 const wholeNat = (v) => {
-  const n = typeof v === 'bigint' ? v : Number(v);
-  return Number.isSafeInteger(n) && n >= 0 ? n : 0;
+  const n = Math.trunc(Number(v));
+  return Number.isFinite(n) ? Math.min(NAT_MAX, Math.max(0, n)) : 0;
 };
 const coreList = (items) => items.reduceRight((tail, head) => ({$: 'Con', head, tail}), NIL);
 const coreArray = (node) => {
@@ -124,6 +130,9 @@ const MSG = {
   sessionChangedUndo: 'A sessão mudou; reabra as anotações antes de desfazer.',
   questionRequired: 'Escreva a questão do item para guardar.',
   solutionRequired: 'Escreva a resposta certa do item para guardar.',
+  /* `review.error.bookMissing` dos locales fiéis; o texto em inglês entra
+     por `deps.textoLivroSumiu` quando a UI está em en. */
+  bookMissing: 'O livro deste cartão não está mais no Livros. Nada foi gravado.',
   storeTooBig: 'O Caderno ficou grande demais para salvar esta alteração. Os itens existentes foram mantidos.',
   pickAnswer: 'Escolha uma resposta do tutor para preparar a revisão.',
   draftTooBig: 'A sugestão do tutor veio grande demais.',
@@ -133,10 +142,7 @@ const MSG = {
   searchUnknown: 'Resultado não reconhecido.',
   searchUnauthorized: 'O resultado saiu da biblioteca autorizada.',
   searchNoteMissing: 'Anotação não encontrada.',
-  searchNotebookHidden: {
-    en: 'The Notebook tab is hidden. Show it in Settings to open this note.',
-    'pt-BR': 'A aba Caderno está oculta. Mostre-a nos Ajustes para abrir esta nota.',
-  },
+  searchReviewMissing: 'Item do Caderno não encontrado.',
   examUnavailable: 'Esta rodada não está disponível.',
   examCaptureUnavailable: 'A rodada precisa de uma captura. Conecte o Ambitus.',
   examCaptureMissing: 'Capture o simulado preenchido com Conferir antes de entregar.',
@@ -150,6 +156,11 @@ const MSG = {
 /** @param {any} deps */
 function criarMetodosEstudo(deps) {
   const {invoke, nucleos} = deps;
+  /* Guardas de navegação/mutação fiéis (`desk-guards-host.cjs`/hosts da
+     1.5.3): injetadas pelo shim-boot; fakes antigos sem elas seguem passando. */
+  const comNavegacao = typeof deps.comNavegacao === 'function' ? deps.comNavegacao : (/** @type {any} */ fn) => fn();
+  const afirmarSemMutacao = typeof deps.afirmarSemMutacao === 'function' ? deps.afirmarSemMutacao : () => {};
+  const afirmarSemNavegacao = typeof deps.afirmarSemNavegacao === 'function' ? deps.afirmarSemNavegacao : () => {};
   const annotCore = nucleos.studyannotations;
   const scheduleCore = nucleos.reviewschedule;
   const kindCore = nucleos.errorkind;
@@ -158,6 +169,18 @@ function criarMetodosEstudo(deps) {
   const searchCore = nucleos.studysearch;
   const noHintsCore = nucleos.rodadasemdicas;
   const undoStore = criarUndoStore(nucleos.undoview);
+  /* Idioma da UI para os textos de catálogo da abertura. */
+  const idiomaUi = () => (typeof deps.idiomaUi === 'function' ? deps.idiomaUi() : 'pt-BR');
+  /* O handler `study-search-open` fiel (`study-host.cjs:30-88`) sobre a
+     fiação do host (`deps.abrirDestino`, montada no shim-boot); sem a fiação
+     (harness de unidade do estudo) vale o caminho mínimo de só devolver os
+     dados da matéria corrente. */
+  const abrirResultadoBusca = deps.abrirDestino && typeof deps.abrirDestino === 'object'
+    ? criarAberturaResultadoBusca({
+      ...deps.abrirDestino,
+      dadosIniciais: async () => (typeof deps.dadosIniciais === 'function' ? await deps.dadosIniciais() : null),
+    })
+    : null;
   /* Escopo capturado na leitura (achado 10/P2): espelha o `noteScope`
      do study-host fiel — salvar/desfazer fora do (curso, sessão) lidos
      recusa em vez de gravar na matéria nova em silêncio. Antes da
@@ -336,7 +359,7 @@ function criarMetodosEstudo(deps) {
 
   /* Quarentena de loja ilegível (o `backupCorrupt` fiel): o comando Rust
      renomeia para `pdf-notes.corrupt-<carimbo>.json` antes de qualquer
-     gravação por cima (persistir e a semente sob a costura). Falha é
+     gravação por cima (persistir). Falha é
      engolida como lá — a gravação seguinte decide. */
   async function quarentenarLojaCorrompida() {
     const carimbo = new Date(agora()).toISOString().replace(/[:.]/g, '-').replace(/Z$/, '');
@@ -396,42 +419,15 @@ function criarMetodosEstudo(deps) {
     return {items: normalizarListaNotas(store[legado ?? key]), legado};
   }
 
-  /* Semente sintética só sob a costura de prova (`sementeDeProva` do
-     boot: tutor fake ou medir ligados): runtime comum nasce vazio,
-     como a fiel — ninguém vê anotação que não escreveu. Substrato da
-     metade A do qual o repasse `corrupt` da B depende (união do prep
-     P2: sem o portão, os testes P2-10/P2-16 veem a semente onde a
-     fiel devolve vazio). */
-  const sementeDeProvaAtiva = () => deps.sementeDeProva?.() === true;
-
-  async function semearNotas(store, key, corrupt = false) {
-    if (!sementeDeProvaAtiva()) return;
-    if (store[key]) return;
-    const pdf = deps.pdfPartida?.() || '';
-    const item = normalizarNota({
-      id: 'nota-semeada-b7', quote: 'Seja f uma funcao continua no intervalo fechado [a, b].',
-      note: 'Anotação sintética da prova B.7: rever o enunciado do teorema.',
-      kind: 'note', createdAt: agora(), updatedAt: agora(),
-      ref: {name: pdf.split('/').pop() || 'sintetico.pdf', page: 2, path: pdf, rel: ''},
-    });
-    if (item) {
-      /* A semente grava sobre o arquivo como qualquer persistir: loja
-         corrompida é quarentenada antes, nunca sobrescrita em silêncio. */
-      if (corrupt) await quarentenarLojaCorrompida();
-      store[key] = [item];
-      await gravarStore('pdf-notes.json', store);
-    }
-  }
-
   async function studyNotesRead(_payload) {
     const key = await escopoAtual();
     escopoCapturado = key;
-    const {store, corrupt} = await lerNotasStore();
-    if (!store[key] && !notasDoEscopo(store, key).legado) await semearNotas(store, key, corrupt);
+    const {store} = await lerNotasStore();
     return {items: notasDoEscopo(store, key).items, scope: key};
   }
 
   async function studyNotesSave(payload = {}) {
+    afirmarSemMutacao();afirmarSemNavegacao();
     const key = await escopoAtual();
     conferirEscopoCapturado(key, 'salvar');
     const {store, corrupt} = await lerNotasStore();
@@ -480,6 +476,7 @@ function criarMetodosEstudo(deps) {
   }
 
   async function studyNotesUndo(token) {
+    afirmarSemMutacao();afirmarSemNavegacao();
     const key = await escopoAtual();
     conferirEscopoCapturado(key, 'desfazer');
     const decisao = undoStore.take(key, token);
@@ -499,8 +496,7 @@ function criarMetodosEstudo(deps) {
   const ehLivroKey = (k) => typeof k === 'string' && /^livro:[a-f0-9]{64}$/.test(k);
   const chaveCurso = (id) => (typeof id === 'string' ? id : '').slice(0, 120);
   /* A aba Livre não tem Caderno de curso (o `reviewPayload` fiel devolve []
-     nela, `course-state-host.cjs:192`): a semente sintética de demos e a
-     agenda do escopo livre ficam fora — sem isto o selo contava 1 vencido. */
+     nela, `course-state-host.cjs:192`): a agenda do escopo livre fica fora. */
   const ID_LIVRE_ESTUDO = 'mesa-free';
   const ehCursoLivreEstudo = (id) => chaveCurso(id) === ID_LIVRE_ESTUDO;
 
@@ -648,16 +644,22 @@ function criarMetodosEstudo(deps) {
     return sha1Hex(fonte).slice(0, 16);
   };
 
-  function normalizarRefAgenda(raw, nomePadrao) {
+  /* Normalização e comparação do `sync` fiel (`review-schedule.cjs:120-189,
+     275-323`): `refState` é só de exibição (`viewOf`), nunca campo gravado;
+     `lastResult` vazio é `''`; a ordem das chaves é a de `normalizeItem`. */
+  const textoAgenda = (v, cap) => (typeof v === 'string' ? v.slice(0, cap) : '');
+  const inteiroAgenda = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? Math.trunc(n) : 0;
+  };
+
+  function normalizarRefAgenda(raw) {
     const ref = ehObjetoB7(raw) ? raw : {};
-    const refState = ref.refState === 'ok' || ref.refState === 'outside' || ref.refState === 'missing' ? ref.refState : null;
-    const nome = typeof ref.name === 'string' ? ref.name.trim().slice(0, Number(reviewCore.maxName())) : '';
     return {
-      name: nome || (typeof nomePadrao === 'string' ? nomePadrao.trim().slice(0, Number(reviewCore.maxName())) : ''),
-      page: Number.isSafeInteger(ref.page) && ref.page > 0 ? Math.floor(ref.page) : 0,
-      path: typeof ref.path === 'string' ? ref.path.trim().slice(0, Number(reviewCore.maxPath())) : '',
-      ...(typeof ref.exercise === 'string' && ref.exercise.trim() ? {exercise: ref.exercise.trim().slice(0, 40)} : {}),
-      ...(refState ? {refState} : {}),
+      name: textoAgenda(ref.name, Number(reviewCore.maxName())),
+      page: inteiroAgenda(ref.page),
+      path: textoAgenda(ref.path, Number(reviewCore.maxPath())),
+      ...(ref.exercise ? {exercise: textoAgenda(ref.exercise, 40)} : {}),
     };
   }
 
@@ -673,41 +675,57 @@ function criarMetodosEstudo(deps) {
     lapses: wholeNat(item.lapses), due: wholeNat(item.due),
   });
 
-  function normalizarItemAgenda(raw, nomePadrao = '') {
-    if (!ehObjetoB7(raw)) return null;
-    const texto = (v, cap) => (typeof v === 'string' ? v.trim().slice(0, cap) : '');
-    const item = {
-      id: typeof raw.id === 'string' && /^[a-f0-9]{16}$/.test(raw.id) ? raw.id : '',
-      question: texto(raw.question, Number(reviewCore.maxQuestion())),
-      attempt: texto(raw.attempt, Number(reviewCore.maxAttempt())),
-      difficulty: texto(raw.difficulty, Number(reviewCore.maxDifficulty())),
-      errorKind: tagKindValida(typeof raw.errorKind === 'string' ? raw.errorKind : ''),
-      active: raw.active !== false,
-      ref: normalizarRefAgenda(raw.ref, nomePadrao),
-      createdAt: Number.isSafeInteger(raw.createdAt) && raw.createdAt > 0 ? Math.floor(raw.createdAt) : 0,
-      due: Number.isSafeInteger(raw.due) && raw.due > 0 ? Math.floor(raw.due) : 0,
-      interval: Number.isSafeInteger(raw.interval) && raw.interval >= 0 ? Math.floor(raw.interval) : 0,
-      reps: Number.isSafeInteger(raw.reps) && raw.reps >= 0 ? Math.floor(raw.reps) : 0,
-      lapses: Number.isSafeInteger(raw.lapses) && raw.lapses >= 0 ? Math.floor(raw.lapses) : 0,
-      lastResult: TAGS_RESULTADO.includes(raw.lastResult) ? raw.lastResult : null,
-      history: [],
+  function normalizarLogAgenda(raw) {
+    const source = ehObjetoB7(raw) ? raw : {};
+    const resultado = registroResultado(textoAgenda(source.result, 20));
+    const primeiro = coreArray(scheduleCore.resultsOrder())[0];
+    const result = resultado || primeiro;
+    return {
+      day: inteiroAgenda(source.day),
+      result: String(scheduleCore.resultTag(result)),
+      kind: resultado ? String(kindCore.kindTag(scheduleCore.resultKind(resultado, registroKind(source.kind)))) : 'none',
+      at: inteiroAgenda(source.at),
     };
-    if (!item.question) return null;
-    const hist = Array.isArray(raw.history) ? raw.history.slice(-Number(scheduleCore.historyCap())) : [];
-    for (const entry of hist) {
-      if (!ehObjetoB7(entry)) continue;
-      const at = Number.isSafeInteger(entry.at) && entry.at > 0 ? Math.floor(entry.at) : 0;
-      const day = Number.isSafeInteger(entry.day) && entry.day > 0 ? Math.floor(entry.day) : 0;
-      if (!at || !day) continue;
-      item.history.push({
-        day,
-        result: TAGS_RESULTADO.includes(entry.result) ? entry.result : 'bom',
-        kind: tagKindValida(typeof entry.kind === 'string' ? entry.kind : ''),
-        at,
-      });
-    }
-    if (!item.id) item.id = estavelId(item);
-    return item;
+  }
+
+  function normalizarItemAgenda(raw) {
+    if (!ehObjetoB7(raw)) return null;
+    const solution = typeof raw.solution === 'string' && raw.solution
+      ? {solution: textoAgenda(raw.solution, Number(reviewCore.maxAttempt()))} : {};
+    return {
+      id: textoAgenda(raw.id, 40),
+      question: textoAgenda(raw.question, Number(reviewCore.maxQuestion())),
+      attempt: textoAgenda(raw.attempt, Number(reviewCore.maxAttempt())),
+      ...solution,
+      difficulty: textoAgenda(raw.difficulty, Number(reviewCore.maxDifficulty())),
+      errorKind: tagKindValida(typeof raw.errorKind === 'string' ? raw.errorKind : ''),
+      ref: normalizarRefAgenda(raw.ref),
+      interval: inteiroAgenda(raw.interval),
+      reps: inteiroAgenda(raw.reps),
+      lapses: inteiroAgenda(raw.lapses),
+      due: inteiroAgenda(raw.due),
+      lastResult: textoAgenda(raw.lastResult, 20),
+      history: (Array.isArray(raw.history) ? raw.history : [])
+        .slice(0, Number(scheduleCore.historyCap())).map(normalizarLogAgenda),
+      createdAt: inteiroAgenda(raw.createdAt),
+      updatedAt: inteiroAgenda(raw.updatedAt),
+      active: raw.active === false ? false : true,
+    };
+  }
+
+  /* `itemFromChecklist` fiel: item novo nasce vencendo hoje e só entra se
+     tiver questão (trim não vazio). */
+  function itemDaListaAgenda(one, at, today) {
+    const source = ehObjetoB7(one) ? one : {};
+    const ref = normalizarRefAgenda(source.ref);
+    const item = normalizarItemAgenda({
+      id: estavelId({...source, ref}),
+      question: source.question, attempt: source.attempt, solution: source.solution,
+      difficulty: source.difficulty, errorKind: source.errorKind, ref,
+      interval: 0, reps: 0, lapses: 0, due: today, lastResult: '', history: [],
+      createdAt: at, updatedAt: at, active: true,
+    });
+    return item && item.question.trim() ? item : null;
   }
 
   /* Migração de identidade legada (porta de `migrateItems`/`mergeHistory` de
@@ -773,16 +791,21 @@ function criarMetodosEstudo(deps) {
 
   async function lerAgendaStore() {
     const bruto = await lerStore('review-schedule.json', {});
-    const courses = {};
+    const store = {version: 1, courses: {}, meta: {createdAt: 0, lastSync: 0}};
     if (ehObjetoB7(bruto?.courses)) {
       for (const [curso, balde] of Object.entries(bruto.courses)) {
-        const itens = Array.isArray(balde?.items) ? balde.items : [];
-        courses[chaveCurso(curso)] = {
+        if (!ehObjetoB7(balde)) continue;
+        const itens = Array.isArray(balde.items) ? balde.items : [];
+        store.courses[chaveCurso(curso)] = {
           items: migrarItensAgenda(itens.map((one) => normalizarItemAgenda(one)).filter(Boolean)),
         };
       }
     }
-    return {version: 1, courses};
+    if (ehObjetoB7(bruto?.meta)) {
+      store.meta.createdAt = inteiroAgenda(bruto.meta.createdAt);
+      store.meta.lastSync = inteiroAgenda(bruto.meta.lastSync);
+    }
+    return store;
   }
 
   async function gravarAgendaStore(store) {
@@ -817,69 +840,52 @@ function criarMetodosEstudo(deps) {
     };
   }
 
-  async function sincronizarAgenda(courseId, nomePadrao = '') {
+  /* Porta de `schedule.sync` (`review-schedule.cjs:275-323`): a leitura
+     normaliza em memória, mas a loja só é regravada quando algum campo do
+     checklist mudou, entrou item novo ou um ativo saiu — o boot com a
+     agenda já sincronizada não toca no arquivo. */
+  async function sincronizarAgenda(courseId) {
     const store = await lerAgendaStore();
     const key = chaveCurso(courseId);
-    const atuais = store.courses[key]?.items || [];
+    const at = agora();
+    const hoje = diaLocalDe(at);
+    const balde = store.courses[key] || {items: []};
+    const porId = new Map(balde.items.map((one) => [one.id, one]));
     const guardados = await lerItensReview(courseId);
-    const porId = new Map(atuais.map((one) => [one.id, one]));
-    const proximos = [];
+    const daLista = [];
+    let mudou = false;
     for (const guardado of guardados) {
-      const base = normalizarItemAgenda(guardado, nomePadrao);
-      if (!base) continue;
-      const existente = porId.get(base.id);
-      const refState = base.ref.refState || existente?.ref.refState || 'ok';
-      /* Item novo nasce vencendo hoje (`itemFromChecklist` fiel), não com
-         due 0: due 0 também vence, mas ordena antes dos itens de hoje na
-         fila e diverge do arquivo que a 1.5.3 grava para o mesmo item. */
-      proximos.push({...base, ref: {...base.ref, refState}, ...(existente ? {
-        active: existente.active, createdAt: existente.createdAt, due: existente.due,
-        interval: existente.interval, reps: existente.reps, lapses: existente.lapses,
-        lastResult: existente.lastResult, history: existente.history,
-      } : {due: diaLocalDe(agora())})});
+      const item = itemDaListaAgenda(guardado, at, hoje);
+      if (!item) continue;
+      daLista.push(item);
+      if (!porId.has(item.id)) {
+        porId.set(item.id, item);
+        mudou = true;
+        continue;
+      }
+      const atual = porId.get(item.id);
+      const {question, attempt, solution, difficulty, ref, errorKind, active} = item;
+      const checklist = {question, attempt, solution, difficulty, ref, errorKind, active};
+      if (Object.entries(checklist).some(([campo, valor]) => JSON.stringify(atual[campo]) !== JSON.stringify(valor))) {
+        Object.assign(atual, checklist, {updatedAt: at});
+        mudou = true;
+      }
     }
-    const vivos = new Set(proximos.map((one) => one.id));
-    for (const antiga of atuais) {
-      if (!vivos.has(antiga.id)) proximos.push({...antiga, active: false});
+    const presentes = new Set(daLista.map((one) => one.id));
+    for (const item of porId.values()) {
+      if (!presentes.has(item.id) && item.active) {
+        item.active = false;
+        mudou = true;
+      }
     }
-    const mudou = JSON.stringify(proximos) !== JSON.stringify(atuais);
+    const itens = [...porId.values()];
     if (mudou) {
-      store.courses[key] = {items: proximos};
+      store.courses[key] = {items: itens};
+      store.meta.createdAt = store.meta.createdAt || at;
+      store.meta.lastSync = at;
       await gravarAgendaStore(store);
     }
-    return proximos;
-  }
-
-  async function semearRevisao() {
-    if (!sementeDeProvaAtiva()) return;
-    const curso = deps.cursoAtual?.() || {};
-    if (!curso.id || ehCursoLivreEstudo(curso.id)) return;
-    const existentes = await lerItensReview(curso.id);
-    if (existentes.length) return;
-    const pdf = deps.pdfPartida?.() || '';
-    const nome = pdf.split('/').pop() || 'sintetico.pdf';
-    const hoje = agora();
-    const itens = [
-      {question: 'O que o teorema garante para uma função contínua em [a, b]?', attempt: 'f(c) = 0 para algum c', difficulty: 'esquecer a condição', ref: {name: nome, page: 2, path: pdf}},
-      {question: 'Quando uma matriz é diagonalizável?', attempt: 'quando tem autovalores distintos', difficulty: 'caminho errado', ref: {name: nome, page: 4, path: pdf}},
-      {question: 'Qual é a derivada de x^2?', attempt: '2x', difficulty: '', ref: {name: nome, page: 3, path: pdf}},
-    ];
-    for (const item of itens) {
-      await reviewSaveOp({courseId: curso.id, mode: 'add', item});
-    }
-    await sincronizarAgenda(curso.id, curso.name || '');
-    /* Semeia graus: o primeiro vence hoje, o segundo amanhã, o terceiro em 3 dias. */
-    const store = await lerAgendaStore();
-    const balde = store.courses[chaveCurso(curso.id)];
-    if (balde) {
-      const diaHoje = diaLocalDe(hoje);
-      balde.items.forEach((item, i) => {
-        if (i === 0) { item.due = diaHoje; item.interval = 1; item.reps = 1; }
-        if (i === 1) { item.due = diaHoje + 1; item.interval = 2; item.reps = 1; }
-        if (i === 2) { item.due = diaHoje + 3; item.interval = 4; item.reps = 2; }
-      });
-      await gravarAgendaStore(store);
-    }
+    return itens;
   }
 
   async function resumoAgenda(courseId, at, autorizados) {
@@ -897,11 +903,10 @@ function criarMetodosEstudo(deps) {
   }
 
   async function studyReviewToday() {
-    await semearRevisao();
     const curso = deps.cursoAtual?.() || {};
     const at = agora();
     const autorizados = new Set(deps.caminhosAutorizados?.() || []);
-    const items = curso.id && !ehCursoLivreEstudo(curso.id) ? await sincronizarAgenda(curso.id, curso.name || '') : [];
+    const items = curso.id && !ehCursoLivreEstudo(curso.id) ? await sincronizarAgenda(curso.id) : [];
     const livroIds = deps.livrosIds ? await deps.livrosIds() : [];
     const livros = [];
     for (const livroId of livroIds) {
@@ -1042,183 +1047,45 @@ function criarMetodosEstudo(deps) {
     if (status === 'accepted' && payload.item) {
       const curso = deps.cursoAtual?.() || {};
       const items = await reviewSaveOp({courseId: curso.id, mode: 'add', item: payload.item});
-      await sincronizarAgenda(curso.id, curso.name || '');
+      await sincronizarAgenda(curso.id);
       return {ok: true, items};
     }
     return {ok: true, items: await lerItensReview((deps.cursoAtual?.() || {}).id)};
   }
 
-  /* ---- busca: corpus isolado semeado (DECISÃO B.7 nº 5) ---- */
+  /* ---- busca: fonte fiel 1.5.3 sobre o I/O do porte (busca-fontes-shim.mjs) ---- */
 
-  const FONTES_BUSCA = ['conversa', 'lateral', 'livre', 'material', 'pdf', 'caderno', 'nota'];
-  const foldBusca = (s) => String(s || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
-  const snippetDe = (texto, at, fim) => {
-    const inicio = Math.max(0, at - 60);
-    const alvo = Math.min(texto.length, fim + 60);
-    return `${inicio > 0 ? '…' : ''}${texto.slice(inicio, alvo).replace(/\s+/g, ' ').trim()}${alvo < texto.length ? '…' : ''}`;
-  };
-
-  async function corpusBusca() {
-    const curso = deps.cursoAtual?.() || {};
-    const docs = [];
-    /* Livro sintético: blocos de texto do índice isolado. */
-    if (deps.lerIndiceLivroTexto) {
-      for (const bloco of await deps.lerIndiceLivroTexto()) {
-        docs.push({
-          prefixo: 'md', source: 'material', kind: 'material', courseId: curso.id || '', courseName: curso.name || '',
-          title: bloco.titulo, text: bloco.texto, page: bloco.pagina, when: 0, fileName: bloco.titulo,
-          openable: true, ref: bloco.ref,
-        });
-      }
-    }
-    const courseId = cursoNotasId();
-    const notas = await courseNotesList(courseId).catch(() => []);
-    for (const nota of notas || []) {
-      const lida = await courseNotesRead({courseId, rel: nota.rel}).catch(() => null);
-      if (lida?.content) {
-        docs.push({
-          prefixo: 'nc', source: 'nota', kind: 'note', courseId, courseName: curso.name || '',
-          title: lida.title, text: lida.content, page: 0, when: Math.floor(lida.mtime || 0), fileName: `${lida.title}.md`,
-          openable: true, ref: {courseId, rel: lida.rel},
-        });
-      }
-    }
-    /* Anotações do leitor. */
-    const key = await escopoAtual();
-    const {store} = await lerNotasStore();
-    for (const item of notasDoEscopo(store, key).items) {
-      docs.push({
-        prefixo: 'nt', source: 'nota', kind: 'note', courseId: curso.id || '', courseName: curso.name || '',
-        title: item.quote || item.note, text: `${item.quote}\n${item.note}`, page: item.ref.page,
-        when: item.updatedAt || item.createdAt || 0, fileName: item.ref.name, openable: true,
-        ref: {name: item.ref.name, page: item.ref.page, path: item.ref.path, quote: item.quote, note: item.note, noteKind: item.kind, id: item.id},
-      });
-    }
-    /* Itens do Caderno de revisão. */
-    for (const item of await lerItensReview(curso.id)) {
-      docs.push({
-        prefixo: 'rv', source: 'caderno', kind: 'review', courseId: curso.id || '', courseName: curso.name || '',
-        title: item.question, text: `${item.question}\n${item.attempt}\n${item.difficulty}`, page: item.ref.page,
-        when: 0, fileName: item.ref.name, openable: true,
-        ref: {name: item.ref.name, page: item.ref.page, path: item.ref.path, question: item.question, courseId: curso.id},
-      });
-    }
-    return docs;
-  }
-
-  const refsBusca = new Map();
-
-  async function studySearch(payload = {}) {
-    const inicio = agora();
-    const query = typeof payload.query === 'string' ? payload.query.trim().slice(0, Number(searchCore.maxQueryChars())) : '';
-    const curso = deps.cursoAtual?.() || {};
-    const fontesPedidas = Array.isArray(payload.scope?.sources) ? payload.scope.sources : FONTES_BUSCA;
-    const fontes = FONTES_BUSCA.filter((f) => fontesPedidas.includes(f));
-    const limite = Math.min(Math.max(1, Number(payload.limit) || 40), 100);
-    const resultado = {
-      query, limit: limite, sources: fontes,
-      courses: curso.id ? [{id: curso.id, name: curso.name || ''}] : [],
-      hits: [], truncated: false,
-      skipped: {large: 0, errors: 0, files: 0},
-      index: {reused: 0, added: 0, removed: 0, total: 0, incomplete: false},
-      ms: 0,
-    };
-    if (query.length < Number(searchCore.minQueryChars())) {
-      resultado.short = true;
-      resultado.ms = agora() - inicio;
-      return resultado;
-    }
-    const needle = foldBusca(query);
-    const docs = (await corpusBusca()).filter((doc) => fontes.includes(doc.source));
-    const hits = [];
-    for (const doc of docs) {
-      const alvoTitulo = foldBusca(doc.title);
-      const alvoTexto = foldBusca(doc.text);
-      const atTitulo = alvoTitulo.indexOf(needle);
-      const atTexto = alvoTexto.indexOf(needle);
-      if (atTitulo < 0 && atTexto < 0) continue;
-      const at = atTexto >= 0 ? atTexto : atTitulo;
-      const count = atTexto >= 0 ? alvoTexto.split(needle).length - 1 : 1;
-      const wordHit = atTexto > 0 && /\s/.test(String(doc.text[atTexto - 1] || ' '));
-      const rank = searchCore.best(atTitulo >= 0, atTexto === 0, wordHit);
-      hits.push({
-        id: `${doc.prefixo}:${sha1Hex(`${doc.ref?.id || doc.title}\u0000${doc.page}\u0000${doc.text.slice(0, 120)}`).slice(0, 32)}`,
-        source: doc.source, sourceLabel: doc.source === 'nota' ? 'Anotação' : doc.source === 'caderno' ? 'Caderno de revisão' : 'Material',
-        kind: doc.kind, title: doc.title, topic: '', favorite: false, chatId: '',
-        openable: doc.openable, courseId: doc.courseId, courseName: doc.courseName,
-        role: '', page: doc.page || 0, fileName: doc.fileName || '', path: '',
-        when: doc.when || 0, snippet: snippetDe(atTexto >= 0 ? doc.text : doc.title, at, at + query.length),
-        rank: {RankTitle: 'titulo', RankStart: 'inicio', RankWord: 'palavra', RankAny: 'qualquer'}[rank?.$] || 'qualquer', count,
-        _peso: Number(searchCore.rankWeight(rank)),
-      });
-      doc._refBusca = doc.ref;
-      hits[hits.length - 1]._ref = doc.ref;
-    }
-    hits.sort((a, b) => (b._peso - a._peso) || (b.count - a.count) || (b.when - a.when) || a.id.localeCompare(b.id));
-    const cortados = hits.slice(0, limite);
-    resultado.truncated = hits.length > limite;
-    resultado.hits = cortados.map(({_peso, _ref, ...resto}) => resto);
-    for (const hit of cortados) refsBusca.set(hit.id, hit._ref);
-    resultado.ms = agora() - inicio;
-    resultado.index.total = docs.length;
-    resultado.index.added = docs.length;
-    return resultado;
-  }
-
-  async function studySearchCatalog() {
-    const curso = deps.cursoAtual?.() || {};
-    return {
-      sources: FONTES_BUSCA.map((key) => ({key, label: key === 'nota' ? 'Anotação' : key === 'caderno' ? 'Caderno de revisão' : key === 'material' ? 'Material' : key === 'pdf' ? 'PDF' : key})),
-      courses: curso.id ? [{id: curso.id, name: curso.name || ''}] : [],
-    };
-  }
+  const buscaFontes = criarBuscaFontes({
+    invoke, nucleos, agora, sha1Hex, deps, erros: MSG,
+    cursoAtual: () => deps.cursoAtual?.() || {},
+    normalizarNotas: normalizarListaNotas,
+    cursos: deps.cursosBusca,
+    estadoDesk: typeof deps.estadoDesk === 'function'
+      ? deps.estadoDesk
+      : (typeof deps.lerEstado === 'function' ? deps.lerEstado : null),
+  });
+  const studySearch = (payload = {}) => buscaFontes.search(payload);
+  const studySearchCatalog = () => buscaFontes.catalog();
+  const studySearchResolve = (payload = {}) => buscaFontes.resolve(typeof payload?.id === 'string' ? payload.id : '');
 
   async function studySearchOpen(id) {
-    /* O preload da 1.5.3 expõe `studySearchOpen({id, destino?})`: resolve o
-       destino e devolve os dados da conversa de destino (conversa/caderno). */
-    const destino = id?.destino || id;
-    const resolvido = await studySearchResolve({id: destino?.id || String(id?.id || '')});
-    if (resolvido.ok === false) throw new Error(resolvido.error);
-    const dados = await deps.dadosIniciais?.(resolvido);
-    if (resolvido.kind === 'curso') {
-      if (dados?.config?.desk?.notebookTab === false) {
-        const idioma = dados.language?.ui === 'en' ? 'en' : 'pt-BR';
-        throw new Error(MSG.searchNotebookHidden[idioma]);
+    /* Fiel `study-search-open` (`study-host.cjs:30-88`): `withHostNav` envolve
+       o handler inteiro; resolve, confere o repouso do tutor e valida o
+       destino inteiro antes de trocar matéria/sessão. O preload aceita
+       `{id, destino?}` (o `destino` é o formato antigo do renderer). */
+    return comNavegacao(async () => {
+      const destino = id?.destino || id;
+      const resolvido = await studySearchResolve({id: destino?.id || String(id?.id || '')});
+      if (resolvido.ok === false) throw new Error(resolvido.error);
+      if (abrirResultadoBusca) {
+        if (typeof deps.afirmarRepouso === 'function') await deps.afirmarRepouso(textoAberturaEstudo(idiomaUi(), 'err.idle.openStudy'));
+        return await abrirResultadoBusca(resolvido);
       }
-      deps.abrirNotaDoCaderno?.(resolvido);
-    }
-    return {destination: resolvido, data: dados};
-  }
-
-  async function studySearchResolve(payload = {}) {
-    const id = typeof payload.id === 'string' ? payload.id : '';
-    if (refsBusca.has(id)) {
-      const ref = refsBusca.get(id);
-      if (ref.rel) {
-        const lida = await courseNotesRead(ref).catch(() => null);
-        if (!lida) return {ok: false, error: MSG.searchNoteMissing};
-        return {ok: true, kind: 'curso', courseId: ref.courseId, rel: lida.rel, title: lida.title, page: 0, name: lida.title};
-      }
-      if (ref.id && ref.quote !== undefined && ref.question === undefined) {
-        return {ok: true, kind: 'note', id: ref.id, page: ref.page, name: ref.name, path: ref.path, quote: ref.quote, note: ref.note, noteKind: ref.noteKind};
-      }
-      if (ref.question !== undefined) {
-        return {ok: true, kind: 'review', courseId: ref.courseId, page: ref.page, name: ref.name, path: ref.path, question: ref.question};
-      }
-      return {ok: true, kind: 'livro', livroId: ref.livroId, pagina: ref.pagina, passo: ref.passo, name: ref.name || ''};
-    }
-    const [prefixo, chave] = id.split(':', 2);
-    if (!prefixo || !chave) return {ok: false, error: MSG.searchUnknown};
-    /* Rebusca no corpus vivo: o id sobrevive à tela envelhecida. */
-    const docs = await corpusBusca();
-    for (const doc of docs) {
-      const candidato = `${doc.prefixo}:${sha1Hex(`${doc.ref?.id || doc.title}\u0000${doc.page}\u0000${doc.text.slice(0, 120)}`).slice(0, 32)}`;
-      if (candidato === id) {
-        refsBusca.set(id, doc.ref);
-        return studySearchResolve({id});
-      }
-    }
-    return {ok: false, error: MSG.searchUnknown};
+      /* Harness de unidade sem a fiação do host: devolve os dados da matéria
+         corrente, como o porte fazia. */
+      const dados = await deps.dadosIniciais?.(resolvido);
+      return {destination: resolvido, data: dados};
+    });
   }
 
   /* ---- estatísticas: porta de statistics.cjs (núcleo studystats) ---- */
@@ -1272,47 +1139,25 @@ function criarMetodosEstudo(deps) {
       models: Array.isArray(raw.models) ? raw.models.map((v) => textoStats(v)).filter(Boolean).slice(0, MAX_LABELS_STATS) : [],
     };
   }
-  /* Tentativa do Conferir (`stats-attempts.cjs` fiel): só `attempt: 1`
-     (ou `true`) com o exercício aparado até 120 conta; o resto fica com
-     a forma de revisão que `resumirTentativas` lê. */
+  /* Tentativa do Conferir (`stats-attempts.cjs` fiel, `cleanAttempt`): só
+     `attempt: 1` (ou `true`) com o exercício aparado até 120; nada de
+     campos padrão de revisão (`question`/`correct`/`errorKind`). */
   function tentativaLimpa(raw) {
-    const base = {
-      question: textoStats(raw?.question, 4000),
-      correct: raw?.correct === true,
-      errorKind: typeof raw?.errorKind === 'string' ? raw.errorKind.slice(0, 120) : '',
-    };
-    if (raw?.attempt === 1 || raw?.attempt === true) {
-      const exercise = typeof raw.exercise === 'string' ? raw.exercise.trim().slice(0, 120) : '';
-      return {...base, attempt: 1, ...(exercise ? {exercise} : {})};
-    }
-    return {...base, attempt: textoStats(raw?.attempt, 4000)};
-  }
-  function resumirTentativas(prompts) {
-    const porCurso = {};
-    for (const prompt of prompts) {
-      const curso = prompt.courseId || '';
-      porCurso[curso] = porCurso[curso] || {total: 0, attempts: 0, correct: 0, wrong: 0, byErrorKind: {}};
-      const balde = porCurso[curso];
-      balde.total++;
-      if (prompt.attempt) {
-        balde.attempts++;
-        if (prompt.correct) balde.correct++;
-        else {
-          balde.wrong++;
-          const kind = prompt.errorKind || 'semTipo';
-          balde.byErrorKind[kind] = (balde.byErrorKind[kind] || 0) + 1;
-        }
-      }
-    }
-    return {total: prompts.length, byCourse: porCurso};
+    if (!raw || (raw.attempt !== 1 && raw.attempt !== true)) return {};
+    const exercise = typeof raw.exercise === 'string' ? raw.exercise.trim().slice(0, 120) : '';
+    return exercise ? {attempt: 1, exercise} : {attempt: 1};
   }
 
+  /* Mesma forma e ordem de `freshStore()` fiel (`statistics.cjs:97-115`):
+     `version: 1` e `meta.timer` antes de `meta.boot`. */
   function storeStatsVazio() {
     return {
+      version: 1,
       activity: {}, prompts: [], usage: {},
       meta: {
-        createdAt: 0, activeAt: 0, resetAt: 0, frozen: false, beats: {}, boot: null,
+        createdAt: 0, activeAt: 0, resetAt: 0, frozen: false, beats: {},
         timer: {running: false, idle: false, held: false, courseId: '', startedAt: 0, seconds: 0, lastSession: null},
+        boot: {id: '', at: 0},
         seen: [], seenStable: [],
       },
     };
@@ -1373,7 +1218,7 @@ function criarMetodosEstudo(deps) {
           } : null,
         };
       }
-      if (Array.isArray(bruto.meta.seen)) store.meta.seen = bruto.meta.seen.map((v) => textoStats(v, 200)).filter(Boolean).slice(-MAX_SEEN_STATS);
+      if (Array.isArray(bruto.meta.seen)) store.meta.seen = bruto.meta.seen.map((v) => (typeof v === 'string' ? v.slice(0, 120) : '')).filter(Boolean).slice(-MAX_SEEN_STATS);
       if (Array.isArray(bruto.meta.seenStable)) {
         store.meta.seenStable = bruto.meta.seenStable.filter((v) => typeof v === 'string' && /^[a-f0-9]{16}$/.test(v)).slice(-MAX_SEEN_STABLE_STATS);
       }
@@ -1425,39 +1270,8 @@ function criarMetodosEstudo(deps) {
     });
   }
 
-  async function semearStats(store) {
-    if (!sementeDeProvaAtiva()) return store;
-    if (Object.keys(store.activity).length || store.prompts.length) return store;
-    const curso = deps.cursoAtual?.() || {};
-    const cid = curso.id || 'curso-b1';
-    const hojeMs = agora();
-    const diaMs = 24 * 60 * 60 * 1000;
-    for (let i = 0; i < 6; i++) {
-      const dia = diaLocalDe(hojeMs - i * diaMs);
-      store.activity[String(dia)] = {[cid]: {seconds: [1800, 2700, 1200, 3600, 900, 2400][i], sessions: 1 + (i % 3)}};
-      store.usage[String(dia)] = {[cid]: {
-        input: 12000 + i * 3000, output: 3000 + i * 700, cache: 800,
-        engine: 'opencode', model: 'fake-opencode', engines: ['opencode'], models: ['fake-opencode'],
-      }};
-    }
-    /* Prompts na forma da fiel (`recordPrompt`): pergunta aceita com
-       captura do Conferir (`attempt: 1`), sem exercício — o resumo
-       conta o total e a seção de exercícios fica vazia, como na fiel
-       com a mesma semente. */
-    for (let i = 0; i < 4; i++) {
-      store.prompts.push({
-        id: `semente-b7-${i}`, day: diaLocalDe(hojeMs - i * diaMs), courseId: cid,
-        engine: 'opencode', model: 'fake-opencode', attempt: 1,
-      });
-    }
-    store.meta.createdAt = Math.floor((hojeMs - 6 * diaMs) / 1000);
-    store.meta.activeAt = Math.floor(hojeMs / 1000);
-    await gravarStoreStats(store);
-    return store;
-  }
-
   async function studyStatsSummary(payload = {}) {
-    const store = await enfileirarStats(async () => semearStats(await lerStoreStats()));
+    const store = await enfileirarStats(lerStoreStats);
     const at = agora();
     const hoje = diaLocalDe(at);
     const brutoPeriodo = payload.period;
@@ -1740,8 +1554,39 @@ function criarMetodosEstudo(deps) {
 
   async function studyStatsEvent(payload = {}) {
     const kind = payload.kind;
-    if (kind !== 'activity') return {ok: true};
-    return enfileirarStats(() => registrarAtividadeStats(payload));
+    if (kind === 'activity') return enfileirarStats(() => registrarAtividadeStats(payload));
+    if (['freeze', 'suspend', 'resume', 'hide', 'show'].includes(kind)) {
+      return enfileirarStats(() => registrarCicloVidaStats(payload));
+    }
+    return {ok: true};
+  }
+
+  /* Fiel `addSeen` (`statistics.cjs:265-268`) + `idOf` (`:263`, teto 120):
+     o id do evento (UUID do host em `services.cjs:157-158`) entra em
+     `meta.seen`, que guarda os últimos 4000 (`MAX_SEEN`, `:49`). */
+  function adicionarSeenStats(store, id) {
+    const valor = typeof id === 'string' ? id.slice(0, 120) : '';
+    if (!valor) return;
+    store.meta.seen.push(valor);
+    if (store.meta.seen.length > MAX_SEEN_STATS) store.meta.seen = store.meta.seen.slice(-MAX_SEEN_STATS);
+  }
+
+  /* Porta de `recordLifecycle` (`statistics.cjs:483-499`): o boot fiel
+     escuta `show`/`restore` da janela (`main.cjs:195`) e grava
+     `meta.frozen: false` (ou `true` em freeze/suspend) antes do primeiro
+     batimento; `hide` não mexe em `frozen`. */
+  async function registrarCicloVidaStats(payload) {
+    const store = await lerStoreStats();
+    const at = agora();
+    const kind = payload.kind;
+    for (const curso of Object.keys(store.meta.beats)) store.meta.beats[curso] = at;
+    if (kind === 'freeze' || kind === 'suspend') store.meta.frozen = true;
+    if (kind === 'resume' || kind === 'show') store.meta.frozen = false;
+    store.meta.lifecycle = {kind, at};
+    if (store.meta.boot?.id !== BOOT_ESTUDO.id) store.meta.boot = {...BOOT_ESTUDO};
+    adicionarSeenStats(store, uuid());
+    await gravarStoreStats(store);
+    return {ok: true};
   }
 
   async function registrarAtividadeStats(payload) {
@@ -1751,13 +1596,28 @@ function criarMetodosEstudo(deps) {
     if (!cid) return {ok: true};
     /* O batimento primeiro acompanha o curso (`followCourse` fiel);
        tempo só conta com a sessão rodando (`recordActivity` fiel). */
+    const timerAntes = JSON.stringify(store.meta.timer);
     seguirCurso(store, cid, payload.visible !== false);
+    const timer = store.meta.timer;
+    /* `services.beat` fiel: sem sessão rodando depois do `followCourse`,
+       não chama `recordActivity` e não grava a loja. */
+    if (!timer.running && JSON.stringify(timer) === timerAntes) return {ok: true};
     const at = agora();
     const dia = diaLocalDe(at);
     const ultimo = store.meta.beats[cid] || 0;
-    const delta = store.meta.timer.running && ultimo
-      ? Math.min(Math.max(0, Math.floor((at - ultimo) / 1000)), 300) : 0;
-    store.meta.beats[cid] = at;
+    /* `recordActivity` fiel (`statistics.cjs:364-384`): quem decide os
+       segundos é o núcleo (`activeSeconds`): zero com a janela fora da vista
+       ou ociosa, com a loja congelada ou com mais de 90 s (`maxGap`) desde o
+       último batimento. O primeiro batimento de outra abertura só firma a
+       régua. */
+    const visivel = typeof payload.visible === 'boolean' ? payload.visible : true;
+    const bootado = !!store.meta.boot?.id && store.meta.boot.id !== BOOT_ESTUDO.id;
+    const congelada = bootado ? false : store.meta.frozen === true;
+    const delta = !bootado && timer.running && ultimo > 0
+      ? Number(statsCore.activeSeconds(wholeNat(ultimo / 1000), wholeNat(at / 1000), true, congelada, visivel))
+      : 0;
+    if (timer.running) store.meta.beats[cid] = at;
+    if (bootado) store.meta.frozen = false;
     if (store.meta.boot?.id !== BOOT_ESTUDO.id) store.meta.boot = {...BOOT_ESTUDO};
     if (delta > 0) {
       const chaveDia = String(dia);
@@ -1766,6 +1626,9 @@ function criarMetodosEstudo(deps) {
       store.activity[chaveDia][cid] = {seconds: balde.seconds + delta, sessions: balde.sessions};
       store.meta.timer.seconds = inteiroStats(store.meta.timer.seconds) + delta;
     }
+    /* `recordActivity` fiel (`statistics.cjs:393`) chama `addSeen` sempre
+       que grava com sessão rodando (`services.cjs:157`). */
+    if (timer.running) adicionarSeenStats(store, uuid());
     await gravarStoreStats(store);
     return {ok: true};
   }
@@ -1941,7 +1804,7 @@ function criarMetodosEstudo(deps) {
   /* `eligible + start` fiel: prova na janela de oferta (até 7 dias) e
      captura de tela disponível abrem a rodada na sessão corrente. */
   async function abrirRodada(examId) {
-    const plano = deps.planoAtual?.() || {exams: []};
+    const plano = sanitizeStudyPlan(deps.planoAtual?.() || {exams: []});
     const prova = (plano.exams || []).find((e) => e.id === examId);
     const dias = prova ? diasAteProva(prova) : null;
     if (!prova || dias === null || dias > 7) throw new Error(MSG.examUnavailable);
@@ -2026,6 +1889,22 @@ function criarMetodosEstudo(deps) {
        seguem devolvendo o array, como o host fiel. */
     reviewSave: async (payload) => {
       const p = payload || {};
+      /* `review-save` fiel (`study-records-host.cjs:107-121`): o caderno do
+         livro pula `assertNoFreeMutation`, mas passa por `assertNoNav`. */
+      const bookRef = (p.key || p.item)?.ref?.path;
+      const editingBook = ehLivroKey(bookRef) && (p.mode === 'remove' || (p.mode === 'edit' && p.key?.ref));
+      const addingBook = ehLivroKey(bookRef) && p.mode === 'add' && p.courseId === bookRef;
+      /* `review-save` fiel (`study-records-host.cjs:117`): o `add` num livro
+         confere se o livro ainda está no Livros ANTES das guardas; sem ele o
+         erro é o de livro sumido (não `err.busy.*`). */
+      if (addingBook && typeof deps.livroReferenciaExiste === 'function'
+        && !(await deps.livroReferenciaExiste(bookRef))) {
+        const texto = typeof deps.textoLivroSumiu === 'function' ? deps.textoLivroSumiu() : MSG.bookMissing;
+        throw new Error(texto || MSG.bookMissing);
+      }
+      const book = editingBook || addingBook;
+      if (!book) afirmarSemMutacao();
+      afirmarSemNavegacao();
       if (p.mode !== 'remove') return reviewSaveOp(p);
       const antes = await lerItensReview(p.courseId);
       const items = await reviewSaveOp(p);
@@ -2043,10 +1922,16 @@ function criarMetodosEstudo(deps) {
     reviewProposalRespond,
     reviewRemove: async (payload) => reviewRemoveCourseNote((deps.cursoAtual?.() || {}).id, payload || {}),
     reviewUndoRemoved,
-    reviewUndo: async (payload) => reviewUndoRemoved(
-      typeof payload === 'string' ? payload : String(payload?.token || ''),
-      typeof payload === 'string' ? undefined : payload?.courseId,
-    ),
+    reviewUndo: async (payload) => {
+      /* `review-undo` fiel (`study-records-host.cjs:130-134`). */
+      const courseId = typeof payload === 'string' ? undefined : payload?.courseId;
+      if (!ehLivroKey(courseId)) afirmarSemMutacao();
+      afirmarSemNavegacao();
+      return reviewUndoRemoved(
+        typeof payload === 'string' ? payload : String(payload?.token || ''),
+        courseId,
+      );
+    },
     studySearch,
     studySearchCatalog,
     studySearchResolve,
@@ -2092,9 +1977,7 @@ function criarMetodosEstudo(deps) {
     recusaRodada,
     lerItensReview,
     sincronizarAgenda,
-    corpusBusca,
     studySearch,
-    _refsBusca: refsBusca,
   };
 }
 

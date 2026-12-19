@@ -140,7 +140,8 @@ export function ligarConversaQuadro(ligadas, fonte) {
  * @typedef {{
  *   listar: (conversationId: string) => Promise<any[]>,
  *   estadoDe: (item: any) => Promise<{state: any, updatedAt: number}>,
- *   publicarCopia: (entrada: {conversationId: string, courseId: string, toolCallId: string, activityId: string, spec: any}) => Promise<any>,
+ *   ler: (conversationId: string, id: string, version: number) => Promise<{item: any, spec: any}>,
+ *   publicarCopia: (entrada: {conversationId: string, courseId: string, toolCallId: string, activityId: string, spec: any, heights?: number[][]}) => Promise<any>,
  *   gravarEstado: (item: any, estado: any, updatedAt: number) => Promise<any>,
  * }} LojaQuadroAbrir
  * @typedef {{
@@ -151,11 +152,13 @@ export function ligarConversaQuadro(ligadas, fonte) {
  *   hidratarSessao: (registro: any) => Promise<any>,
  *   esperarMutacao: () => Promise<void>,
  *   comMutacao: <T>(rotulo: string, fn: () => Promise<T>) => Promise<T>,
+ *   comNavegacao?: <T>(fn: () => Promise<T>) => Promise<T>,
  * }} SessoesQuadroAbrir
  * @typedef {{
  *   loja: LojaQuadroAbrir, livre: SessoesQuadroAbrir,
  *   cursoCorrente: () => {courseId: string, session: string},
  *   persistir: () => Promise<any>, dadosIniciais: () => Promise<any>,
+ *   invalidarConnect?: (motivo?: string) => void,
  *   quadro: {ler: () => Record<string, any>, gravar: (quadro: Record<string, any>) => Promise<any>},
  *   agora: () => number,
  * }} DepsQuadroAbrir
@@ -183,11 +186,9 @@ export function criarAbridorQuadro(deps) {
     if (!item) {
       throw new ErroQuadroAbrir('MISSING', `A peça ${pieceId} não está nesta sessão.`);
     }
-    if (!item.spec) {
-      throw new Error(`O documento da atividade ${item.id} (versão ${item.version}) não foi encontrado.`);
-    }
-    const {state, updatedAt} = await deps.loja.estadoDe(item);
-    return {courseId: curso.courseId, session: curso.session, item, spec: item.spec, state, updatedAt};
+    const lido = await deps.loja.ler(curso.session, item.id, item.version);
+    const {state, updatedAt} = await deps.loja.estadoDe(lido.item);
+    return {courseId: curso.courseId, session: curso.session, item: lido.item, spec: lido.spec, state, updatedAt};
   }
 
   /** A sessão livre ligada que já sincronizou a peça (`findCopySession` fiel). */
@@ -216,6 +217,7 @@ export function criarAbridorQuadro(deps) {
       toolCallId: encontrada ? `${callId}@v${encontrada.copia.version + 1}` : callId,
       activityId: encontrada ? encontrada.copia.id : '',
       spec: fonte.spec,
+      heights: fonte.item.heights,
     });
   }
 
@@ -244,11 +246,13 @@ export function criarAbridorQuadro(deps) {
   async function quadroOpenFromCourse(idBruto, estadoBruto) {
     const pieceId = idPecaQuadroAbrir(idBruto);
     const pendente = estadoPendenteQuadro(estadoBruto);
-    await deps.livre.esperarMutacao();
-    return deps.livre.comMutacao('quadro-open', async () => {
+    const abrir = async () => {
       const lida = await lerPecaDaMateria(pieceId);
       const fonte = pendente ? {...lida, state: pendente, updatedAt: deps.agora()} : lida;
       const encontrada = await acharCopia(fonte);
+      /* Fiel `quadro-open-host.cjs:159-169`: peça e cópia válidas; `stopBridge`
+         só depois, antes de trocar para a Livre/hidratar. */
+      if (typeof deps.invalidarConnect === 'function') deps.invalidarConnect('abrir quadro da matéria na aba Livre');
       await deps.persistir();
       let destino = encontrada?.registro;
       if (!destino) destino = await deps.livre.criarSessao();
@@ -258,7 +262,9 @@ export function criarAbridorQuadro(deps) {
       await selecionarCopia(fonte, copia, destino.id);
       await deps.persistir();
       return deps.dadosIniciais();
-    });
+    };
+    if (typeof deps.livre.comNavegacao === 'function') return deps.livre.comNavegacao(abrir);
+    return deps.livre.comMutacao('quadro-open', abrir);
   }
 
   return {quadroOpenFromCourse};

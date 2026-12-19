@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import url from 'node:url';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
+import {encerrarArvoreDoFilho} from './encerrar-arvore.mjs';
 
 const RAIZ_PORT = path.dirname(path.dirname(url.fileURLToPath(import.meta.url)));
 /* B11F6_BASE: base fora do cache interno (disco interno no piso; F2). */
@@ -159,15 +160,7 @@ const filho = lancarAppIsolado(iso, binario, [], {env, stdio: ['ignore', 'pipe',
       if (!achou) break;
     }
   } finally {
-    const vivo = (/** @type {number} */ pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
-    try { filho.kill('SIGTERM'); } catch { /* já saiu */ }
-    const fim = Date.now() + 10000;
-    while (filho.pid && vivo(filho.pid) && Date.now() < fim) await new Promise((r) => setTimeout(r, 250));
-    if (filho.pid && vivo(filho.pid)) { try { filho.kill('SIGKILL'); } catch { /* já saiu */ } }
-    try {
-      const pids = execFileSync('pgrep', ['-f', BASE], {encoding: 'utf8'}).trim().split('\n').filter(Boolean);
-      for (const pidTexto of pids) { const pid = Number(pidTexto); if (pid && pid !== process.pid) { try { process.kill(pid, 'SIGKILL'); } catch { /* já saiu */ } } }
-    } catch { /* nenhum resto */ }
+    await encerrarArvoreDoFilho(filho);
     fs.writeFileSync(path.join(SAIDA, 'stdout.txt'), saidaProcesso);
   }
   try {

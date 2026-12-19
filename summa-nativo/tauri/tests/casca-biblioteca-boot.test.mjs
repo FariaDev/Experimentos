@@ -170,12 +170,12 @@ test('as anotações e rodadas legadas só aparecem na matéria associada', asyn
   modo = 'curso';
   const nota = {id: 'n-legada', kind: 'note', note: 'Anotação sintética', ref: {path: aula.path, page: 1}};
   const escopo = nucleos.studyannotations.scopeOf(false, 'curso-b1', '');
-  const chaveRodada = sha1Hex(JSON.stringify(['curso-b1', 'sessao-b7'])).slice(0, 16);
-  lojasEstudo.set('pdf-notes.json', JSON.stringify({[escopo]: [nota]}));
-  lojasEstudo.set('exam-rounds.json', JSON.stringify({[chaveRodada]: {phase: 'Tentando', exam: {name: 'Prova sintética'}}}));
   await import('../casca-real/shim-boot.mjs?estudo-legado');
   const desk = globalThis.window.desk;
-  await desk.init();
+  const inicial = await desk.init();
+  const chaveRodada = sha1Hex(JSON.stringify(['curso-b1', inicial.session])).slice(0, 16);
+  lojasEstudo.set('pdf-notes.json', JSON.stringify({[escopo]: [nota]}));
+  lojasEstudo.set('exam-rounds.json', JSON.stringify({[chaveRodada]: {phase: 'Tentando', exam: {name: 'Prova sintética'}}}));
   assert.equal((await desk.studyNotesRead({})).items[0]?.id, nota.id);
   assert.equal((await desk.examRound('view'))?.exam.name, 'Prova sintética');
   await desk.switchCourse('outra-materia');

@@ -1,0 +1,27 @@
+Limpeza e isolamento — fatia opencode-popover-rolagem, rodada 2 (16/12/2026)
+
+Cópia isolada apagada:
+  copia=/Volumes/Hd 1tb/summa-slices/opencode-popover-rolagem-copia-16kGVR
+  comando: rm -rf "$COPIAMAE" (início 17:32:25, fim 17:36:11)
+  rm_exit=0
+  ls -ld "$COPIAMAE" -> ls: /Volumes/Hd 1tb/summa-slices/opencode-popover-rolagem-copia-16kGVR: No such file or directory
+  copia_inexistente=sim
+  (o .app da rodada 2, os runtimes da fiel/porte e o opencode.db copiado moravam nessa cópia e sumiram com ela)
+
+Alvo local temporário do build removido (regra de não deixar target dentro da worktree):
+  rm -rf summa-nativo/tauri/src-tauri/target summa-nativo/tauri/dist
+  ls -ld summa-nativo/tauri/src-tauri/target -> No such file or directory
+
+Bases temporárias da fatia no cache removidas:
+  base_removida: /Users/would/Library/Caches/summa-nativo/iso-custo-zero-rolagem-8MLmO7
+  base_removida: /Users/would/Library/Caches/summa-nativo/iso-custo-zero-rolagem-BIelj4
+  ls -d $HOME/Library/Caches/summa-nativo/iso-*rolagem* -> sem_bases_iso_rolagem_no_cache
+
+Auth real (só stat, nunca lido/imprimido):
+  antes (17:32): 2316 1789229617905086667
+  depois (17:36, após apagar a cópia): 2316 1789229617905086667
+  (2316 bytes, mtime_ns 1789229617905086667 idênticos)
+
+Processos nossos após a limpeza (ps -eo pid,ppid,etime,command | grep -E 'cvtest|app-r2|provar-tauri-opencode-popover|capturar-153-opencode-popover|provar-custo|summa-nativo-tauri|Summa\.app/Contents/MacOS|Electron\.app' | grep -v grep): nenhum (saída vazia)
+Serves do OpenCode do Lucas intocados (27840, 76726, 90596 e 86105 já existiam antes da fatia; nenhum serve da cópia sobreviveu).
+Disco final: /dev/disk3s3s1 239362496 13439500 47087228 23% 486811 470872280 0% / (47.087.228 KiB livres >= 28.311.896 KiB)

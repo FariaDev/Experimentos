@@ -10,12 +10,14 @@
    por container ≤300px quando a coluna nasce estreita), sempre-no-topo
    ligado. Uso: node scripts/provar-tauri-b11f8.mjs <lado|detach> <claro|escuro> */
 import {spawn, execFile} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, readdirSync} from 'node:fs';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -82,6 +84,22 @@ async function fotografarSolta(pid, destino) {
   console.log(`foto-solta: ${destino} (wid ${solta.wid}, ${solta.w}x${solta.h})`);
 }
 
+function opcoesEstadoTravado(raiz, temaAtual) {
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  return {
+    instanteMs,
+    cursoId: 'curso-b1', nomeCurso: 'Cálculo ILucas', pastaCurso: 'curso-b11f8',
+    opencodePath: ambiente_fake_path(), bounds: {x: 40, y: 50, width: 1600, height: 1020},
+    extrasEstado: {
+      study: {title: 'Lista de teste — limites', xopp: ''}, passivityNotice: true,
+      sidechatDetached: false, sidechatAlwaysOnTop: true,
+    },
+  };
+}
+if (process.argv.includes('--seco')) {
+  executarModoSeco({roteiro: 'provar-tauri-b11f8', estado: 'mesa-limpa', lado: 'porte', tema, montarOpcoes: opcoesEstadoTravado});
+  process.exit(0);
+}
 if (!existsSync(BUNDLE)) throw new Error(`bundle ausente: ${BUNDLE} (tauri build --bundles app antes)`);
 const APP_PRONTA = process.env.SUMMA_B11F8_APP || '';
 if (APP_PRONTA) {
@@ -97,34 +115,17 @@ mkdirSync(CAPTURAS, {recursive: true});
 writeFileSync(PDF_SINTETICO, gerarPdfSintetico());
 
 const runtime = path.join(BASE, `casca-${cenario}-${tema}`);
+const CAMINHO_ESTADO = path.join(CAPTURAS, `estado-b11f8-${cenario}-${tema}.json`);
 const iso = criarBaseIsolada('provar-tauri-b11f8');
+let estadoMontado = null;
 rmSync(runtime, {recursive: true, force: true});
-mkdirSync(path.join(runtime, 'estudo'), {recursive: true});
-/* Sem config.json com matéria o boot cai no setup virgem (fatia 6):
-   declarar a matéria sintética curso-b1, como instalação configurada. */
-const PASTA_CURSO = path.join(runtime, 'curso-b1');
-mkdirSync(path.join(PASTA_CURSO, 'material'), {recursive: true});
-writeFileSync(path.join(runtime, 'config.json'), `${JSON.stringify({
-  vaultPath: '', runtimePath: runtime, piPath: '', claudePath: '', xournalPath: '',
-  opencodePath: ambiente_fake_path(),
-  courses: [{id: 'curso-b1', name: 'Cálculo ILucas', path: PASTA_CURSO, color: '#graphite'}],
-  hiddenCourses: [],
-})}\n`);
 function ambiente_fake_path() {
   return process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs');
 }
-/* Semente alinhada com a fiel (fatia 8): coluna do tutor 390, split 0.5
-   (a coluna do lateral passa de 300px e o chip aparece), sempre-no-topo
-   ligado. O shim mescla o salvo sobre o estado sintético. */
-const estadoSemente = {
-  study: {title: 'Lista de teste — limites', xopp: ''},
-  theme: tema === 'escuro' ? 'dark' : 'light',
-  chatWidth: 390, pdfSplit: 0.5,
-  passivityNotice: true,
-  sidechatDetached: false, sidechatAlwaysOnTop: true,
-  releaseNotesSeen: '1.5.3',
-};
-writeFileSync(path.join(runtime, 'estado.json'), `${JSON.stringify(estadoSemente)}\n`);
+estadoMontado = montarEstadoTravado('mesa-limpa', {
+  ...opcoesEstadoTravado(runtime, tema), lado: 'porte', raiz: runtime, tema,
+});
+console.log(`estado travado B11f8: hash=${estadoMontado.hash}`);
 
 const homeIso = path.join(BASE, `home-${cenario}-${tema}`);
 const ambiente = ambienteIsolado(iso, {
@@ -170,8 +171,10 @@ async function esperarLiquidaçao() {
   const limite = Date.now() + 150000;
   while (Date.now() < limite) {
     try {
-      const loja = JSON.parse(readFileSync(path.join(runtime, 'estudo', 'sidechats.json'), 'utf8'));
-      const descritores = Object.values(loja.descriptors || {});
+      const pasta = path.join(runtime, 'sidechats');
+      const descritores = readdirSync(pasta)
+        .filter((nome) => /^sc-[0-9a-f-]{36}\.json$/.test(nome))
+        .map((nome) => JSON.parse(readFileSync(path.join(pasta, nome), 'utf8')));
       const pronto = descritores.some((/** @type {any} */ d) => Array.isArray(d.messages) && d.messages.length >= 2);
       const soltado = cenario !== 'detach' || /clique sempre-no-topo \(religar\) feito/.test(`${lerDeskLog()}\n${log.join('')}`);
       if (pronto && soltado) return true;
@@ -204,6 +207,7 @@ try {
   } else {
     await fotografarJanela(filho.pid, path.join(CAPTURAS, `casca-b11f8-lado-${tema}.png`));
   }
+  gravarEstadoLado({estado: 'mesa-limpa', lado: 'porte', raiz: runtime, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
 } finally {
   await derrubar();
   const linhas = `${lerDeskLog()}\n${log.join('')}`.split('\n')

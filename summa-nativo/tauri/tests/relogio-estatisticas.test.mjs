@@ -18,9 +18,9 @@ import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarMetodosEstudo} from '../casca-real/estudo-shim.mjs';
 import studystatsCore from '../casca-real/src/generated/studystats.core.js';
 import {
-  INSTANTE_CONGELADO_MS, extrairTextosDeTempo, montarStoreStatsCongelado,
-  textoStoreStatsCongelado,
-} from '../scripts/semente-estatisticas-congelada.mjs';
+  INSTANTE_CONGELADO_MS, montarStoreStatsCongelado, textoStoreStatsCongelado,
+} from '../scripts/semente-estado-travado.mjs';
+import {extrairTextosDeTempo} from '../scripts/estrutural.mjs';
 
 const estatisticasFiel = createRequire(import.meta.url)('../casca-real/src/study-data/statistics.cjs');
 const CURSO_ID = 'curso-b1';
@@ -53,7 +53,6 @@ function porteComRelogio(texto, agora) {
     coletarTutor: async () => '{}',
     caminhosAutorizados: () => [],
     livrosIds: async () => [],
-    lerIndiceLivroTexto: async () => [],
   });
   return {metodos: criado.metodos, loja};
 }
@@ -130,6 +129,9 @@ test('sem congelar, o tempo vivo diverge (o teste pega a recaptura inválida)', 
   const texto = textoStoreStatsCongelado();
   let relogio = INSTANTE_CONGELADO_MS;
   const {metodos, loja} = porteComRelogio(texto, () => relogio);
+  /* A loja da semente está congelada; o boot real manda `show`, que a
+     descongela (`statistics.cjs:483-499`). Sem ele a fiel não conta nada. */
+  await metodos.studyStatsEvent({kind: 'show'});
   /* Batimentos avançando o relógio como o fluxo real sem congelar:
      cada um soma o intervalo ao timer e ao balde de hoje. */
   for (let i = 0; i < 4; i++) {

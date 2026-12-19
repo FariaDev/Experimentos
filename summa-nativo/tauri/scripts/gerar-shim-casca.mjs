@@ -11,9 +11,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {gerarLibRoteiro} from './gerar-lib-roteiro.mjs';
+import {gerarLineHeightNormalDaArvore} from './gerar-line-height-normal.mjs';
 
 /* Textos vendorizados do kit de roteiro (núcleo, folha, rótulos). */
 gerarLibRoteiro();
+/* CSS de line-height normal medido (folhas fiéis × tabela da sonda). */
+gerarLineHeightNormalDaArvore();
 
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const fonte = path.join(RAIZ, 'casca-real', 'shim-boot.mjs');
@@ -27,9 +30,16 @@ const MODULOS_EMBUTIDOS = [
   'backup-shim.mjs',
   'src/opencode-providers-state.mjs',
   'src/study/study-plan.mjs',
+  'src/error-detail.mjs',
+  'tutor-falhas.mjs',
+  'src/agents/tutor-prompt-text.mjs',
   'tutor-fake.mjs',
   'tutor-mcp-shim.mjs',
+  'loja-tutor.mjs',
   'ggb-shim.mjs',
+  'ggb-cache.mjs',
+  'ggb-capturas.mjs',
+  'ggb-restauro-epoca.mjs',
   'ggb-quadro.mjs',
   'link-confirm-shim.mjs',
   'phone-shim.mjs',
@@ -37,6 +47,7 @@ const MODULOS_EMBUTIDOS = [
   'atalhos-shim.mjs',
   'config-shim.mjs',
   'config-metodos.mjs',
+  'erro-detalhe.mjs',
   'provedores-shim.mjs',
   'activity-page-script.mjs',
   'activity-lockdown-script.mjs',
@@ -47,7 +58,16 @@ const MODULOS_EMBUTIDOS = [
   'src/quadro/kit-roteiro/inspecionar.mjs',
   'src/quadro/kit-roteiro/transporte.mjs',
   'peca-lib-gerada.mjs',
+  'line-height-normal-gerado.mjs',
   'livros-shim.mjs',
+  'abrir-promovida-estudo.mjs',
+  'busca-texto-caminhos.mjs',
+  'busca-rotulos-fontes.mjs',
+  'busca-extracao.mjs',
+  'busca-consulta.mjs',
+  'busca-resolucao.mjs',
+  'busca-fontes-shim.mjs',
+  'estudo-ciclo.mjs',
   'estudo-shim.mjs',
   'cartao-atividades-shim.mjs',
   'peca-shim.mjs',
@@ -57,20 +77,34 @@ const MODULOS_EMBUTIDOS = [
   'livre-shim.mjs',
   'quadro-abrir-shim.mjs',
   'livre-metodos.mjs',
+  'livre-promocao-store.mjs',
+  'livre-recuperacao.mjs',
   'livre-materiais.mjs',
   'xopp-shim.mjs',
   'pdf-grants-shim.mjs',
   'estado-shim.mjs',
+  'conversa-lateral.mjs',
+  'marcas-turno.mjs',
+  'anexos-conversa.mjs',
+  'fila-conversa.mjs',
+  'turno-sidecar.mjs',
+  'loja-conversa.mjs',
+  'loja-sessoes.mjs',
+  'turno-principal.mjs',
+  'loja-lateral.mjs',
   'sidechat-shim.mjs',
   'previsao-shim.mjs',
   'impressao-shim.mjs',
   'figura-shim.mjs',
   'revisao-shim.mjs',
+  'material-previa-shim.mjs',
   'instrucoes-tutor.mjs',
   'apoio-shim.mjs',
   'pre-mono-shim.mjs',
+  'modelos-rolagem-shim.mjs',
   'biblioteca-shim.mjs',
   'leitor-mensagens.mjs',
+  'adocao-pacote.mjs',
   'leitor-legado.mjs',
   'leitor-host.mjs',
   'mini-shim.mjs',
@@ -92,20 +126,111 @@ function lerNormalizado(caminho) {
   return fs.readFileSync(caminho, 'utf8').replace(/\r\n/g, '\n');
 }
 
+/** O catálogo pt-BR lido uma vez da fonte única (`src/locales/pt-BR.json`). */
+let catalogoLogPtBrCache = '';
+function catalogoLogPtBr() {
+  if (!catalogoLogPtBrCache) {
+    const origem = path.join(RAIZ, 'casca-real', 'src', 'locales', 'pt-BR.json');
+    const catalogo = JSON.parse(lerNormalizado(origem));
+    /* `/^import /m` no fim do gerador proíbe imports no bloco clássico; o
+       mapa vira uma constante literal no ponto do import JSON do módulo. */
+    catalogoLogPtBrCache = `const CATALOGO_LOG_PT_BR = ${JSON.stringify(catalogo)};\n`;
+  }
+  return catalogoLogPtBrCache;
+}
+
 /** @param {string} relativo caminho sob casca-real/ @returns {string} o corpo embutível */
 function corpoEmbutivel(relativo) {
-  return lerNormalizado(path.join(RAIZ, 'casca-real', relativo))
+  let corpo = lerNormalizado(path.join(RAIZ, 'casca-real', relativo));
+  if (relativo === 'tutor-falhas.mjs') {
+    const importJson = /^import CATALOGO_LOG_PT_BR from '\.\/src\/locales\/pt-BR\.json' with \{type: 'json'\};\n/m;
+    if (!importJson.test(corpo)) {
+      throw new Error("gerar-shim-casca: import JSON do catálogo não encontrado em tutor-falhas.mjs; esperado `import CATALOGO_LOG_PT_BR from './src/locales/pt-BR.json' with {type: 'json'};`.");
+    }
+    corpo = corpo.replace(importJson, () => catalogoLogPtBr());
+  }
+  return corpo
     .replace(/^\/\/ @ts-check\n/, '')
     .replace(/^import \{[^}]*\} from '[^']+';\n/gm, '')
+    .replace(/^import [A-Za-z_$][\w$]* from '\.\/src\/generated\/[^']+';\n/gm, '')
     .replace(/^export /gm, '');
 }
 
-const prefixos = MODULOS_EMBUTIDOS.map((relativo) => corpoEmbutivel(relativo));
+/* Módulos fiéis que só emprestam funções puras ao estado-shim: vão em bloco
+   próprio porque têm `const` de topo repetido entre si (`NAME_ORDER`/`byName`
+   de model-picker e material-picker) e não podem colidir no escopo clássico. */
+const MODULOS_EM_ESCOPO = [
+  {relativo: 'src/model-picker.mjs', nomes: ['normalizeRecents', 'normalizeFavorites', 'foldSearch', 'stepActive']},
+  {relativo: 'src/material-picker.mjs', nomes: ['normalizeMaterialFolders']},
+  {relativo: 'src/model-default.mjs', nomes: ['normalizeModelDefault']},
+  {relativo: 'src/composer/composer-pins.mjs', nomes: ['savedComposerPins', 'loadedComposerPins']},
+  {relativo: 'src/settings/accessibility-preferences.mjs', nomes: ['normalizeAccessibility']},
+  {relativo: 'src/settings/display-preferences.mjs', nomes: ['normalizeDisplayChoices']},
+  {relativo: 'src/accent-picker.mjs', nomes: ['ACCENT_IDS']},
+  {relativo: 'src/study/quadro/quadro-state.mjs', nomes: ['sanitizeQuadro', 'restoreQuadro'], cores: {quadro: 'src/generated/quadroview.core.js'}},
+  {relativo: 'src/passivity-calibration.mjs', nomes: ['cleanDismissals'], cores: {core: 'src/generated/passivity.core.js'}},
+  {
+    relativo: 'src/materials/model.mjs', nomes: ['isKnownModel', 'MODEL_IDS', 'modelId', 'normalizeOptions', 'sanitizeMemory'],
+    cores: {core: 'src/generated/materialmodel.core.js'},
+    preludios: ['src/i18n.mjs', 'src/error-detail.mjs', 'src/bend-nat.mjs'],
+  },
+];
+
+/** Núcleo gerado (`export { nome as default };`) vira IIFE que devolve o default. @param {string} relativo @returns {string} */
+function corpoCoreEmbutivel(relativo) {
+  const corpo = lerNormalizado(path.join(RAIZ, 'casca-real', relativo)).replace(/^\/\/ @ts-check\n/, '');
+  const exportacao = corpo.match(/^export \{\s*([A-Za-z_$][\w$]*) as default\s*\};?\s*$/m);
+  if (!exportacao) {
+    throw new Error(`gerar-shim-casca: módulo de núcleo ${relativo} sem export default; esperado "export { <nome> as default };"`);
+  }
+  return corpo.replace(/^export \{\s*([A-Za-z_$][\w$]*) as default\s*\};?\s*$/m, `return ${exportacao[1]};`).replace(/^export /gm, '');
+}
+
+/**
+ * @param {{relativo: string, nomes: string[], cores?: Record<string, string>, preludios?: string[]}} modulo
+ * @returns {string}
+ */
+function moduloEmEscopo({relativo, nomes, cores = {}, preludios = []}) {
+  const blocos = [];
+  for (const [nome, arquivoCore] of Object.entries(cores)) {
+    blocos.push(`const ${nome} = (() => {\n${corpoCoreEmbutivel(arquivoCore)}\n})();`);
+  }
+  for (const preludio of preludios) blocos.push(corpoEmbutivel(preludio));
+  let corpo = corpoEmbutivel(relativo);
+  for (const nome of Object.keys(cores)) {
+    corpo = corpo.replace(new RegExp(`^import ${nome} from '[^']+';\\n`, 'm'), '');
+  }
+  blocos.push(corpo);
+  return `const {${nomes.join(', ')}} = (() => {\n${blocos.join('\n')}\nreturn {${nomes.join(', ')}};\n})();\n`;
+}
+
+/* `error-detail.mjs` compartilha o nome `describeReceived` com o
+   `backup-regras.mjs` embutido (semânticas diferentes): o módulo fiel vai
+   num escopo isolado e expõe a versão dele como `descreverRecebidoFiel`.
+   @param {string} relativo @returns {string} */
+function corpoEmbutivelIsolado(relativo) {
+  if (relativo !== 'src/error-detail.mjs') return corpoEmbutivel(relativo);
+  return `const {describeReceived: descreverRecebidoFiel} = (() => {\n${corpoEmbutivel(relativo)}\nreturn {describeReceived};\n})();`;
+}
+
+/* Núcleos gerados usados pelos módulos embutidos (hoje `config-shim.mjs`):
+   o import ESM é removido no corpo embutido; o artefato vira uma IIFE no
+   mesmo escopo do shim, como `MODULOS_EM_ESCOPO` faz para os outros. */
+const CORES_EMBUTIDOS = {
+  configCore: 'src/generated/config.core.js',
+  coursesCore: 'src/generated/courses.core.js',
+};
+
+const prefixos = [
+  ...Object.entries(CORES_EMBUTIDOS).map(([nome, relativo]) => `const ${nome} = (() => {\n${corpoCoreEmbutivel(relativo)}\n})();`),
+  ...MODULOS_EMBUTIDOS.map(corpoEmbutivelIsolado),
+  ...MODULOS_EM_ESCOPO.map(moduloEmEscopo),
+];
 
 const corpo = lerNormalizado(fonte)
   .replace(/^\/\/ @ts-check\n/, '')
-  .replace(/^import \{[^}]*\} from '\.\/(backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|tutor-fake|tutor-mcp-shim|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|provedores-shim|livros-shim|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-materiais|xopp-shim|estado-shim|sidechat-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim)\.mjs';\n/gm, '')
-  .replace(/^import \{[^}]*\} from '\.\/src\/(opencode-providers-state|study\/study-plan)\.mjs';\n/gm, '')
+  .replace(/^import \{[^}]*\} from '\.\/(backup-textos|backup-regras|backup-metodos-shim|backup-shim|apoio-shim|pre-mono-shim|modelos-rolagem-shim|tutor-fake|tutor-falhas|ggb-cache|ggb-quadro|conferir-shim|atalhos-shim|config-metodos|erro-detalhe|provedores-shim|livros-shim|abrir-promovida-estudo|busca-texto-caminhos|busca-rotulos-fontes|busca-extracao|busca-consulta|busca-resolucao|busca-fontes-shim|estudo-ciclo|estudo-shim|cartao-atividades-shim|peca-shim|pdfpagina-shim|caderno-shim|passividade-shim|livre-shim|livre-metodos|livre-promocao-store|livre-recuperacao|livre-materiais|xopp-shim|estado-shim|sidechat-shim|previsao-shim|impressao-shim|figura-shim|revisao-shim|material-previa-shim|biblioteca-shim|leitor-mensagens|leitor-legado|leitor-host|link-confirm-shim|config-shim|quadro-abrir-shim|pdf-grants-shim|mini-shim|midia-shim|ambitus-png|ambitus-shim|ambitus-rotas|atualizador-componentes-shim|menu-alt-shim|phone-shim|line-height-normal-gerado|tutor-mcp-shim|loja-tutor|fila-conversa|loja-conversa|loja-sessoes|loja-lateral|turno-principal|adocao-pacote)\.mjs';\n/gm, '')
+  .replace(/^import \{[^}]*\} from '\.\/src\/(opencode-providers-state|study\/study-plan|study\/quadro\/quadro-state|materials\/model)\.mjs';\n/gm, '')
   .replace(
     "import {invoke} from '@tauri-apps/api/core';",
     'const invoke = (comando, args) => window.__TAURI_INTERNALS__.invoke(comando, args || {});',
@@ -118,8 +243,20 @@ if (/^import /m.test(junta)) {
   throw new Error('gerar-shim-casca: sobrou `import` no bloco embutido; esperado só os imports removidos acima.');
 }
 
+/* O relógio de prova congela o `Date` do renderer (`relogio-prova-renderer.mjs`);
+   o shim clássico e os módulos embutidos precisam continuar no relógio real
+   (waits/sondas dependem dele): a primeira linha do IIFE captura o Date real
+   num binding lexical que cobre o bloco inteiro. O shim também declara a linha
+   para o import ESM direto (testes); aqui ela é movida para o topo do IIFE. */
+const SOMBRA_DATA_REAL = 'const Date = globalThis.Date;';
+if (!corpo.includes(`${SOMBRA_DATA_REAL}\n`)) {
+  throw new Error(`gerar-shim-casca: sombra do Date real ausente em ${fonte}; esperado a linha ${SOMBRA_DATA_REAL};`);
+}
+const corpoSemSombra = corpo.replace(`${SOMBRA_DATA_REAL}\n`, '');
+const blocoEmbutido = [SOMBRA_DATA_REAL, ...prefixos, corpoSemSombra].join('\n');
+
 const cabeca = '<script>\n/* Shim da casca embutido (gerado de casca-real/shim-boot.mjs por scripts/gerar-shim-casca.mjs): clássico para garantir window.desk ANTES do módulo do renderer; Tauri via internals. */\n(() => {\n';
-const bloco = cabeca + junta.replace(/\n?$/, '\n') + '})();\n</script>';
+const bloco = cabeca + blocoEmbutido.replace(/\n?$/, '\n') + '})();\n</script>';
 const hashNovo = crypto.createHash('sha256').update(bloco.slice(bloco.indexOf('>') + 1, bloco.indexOf('</script>'))).digest('base64');
 
 let html = lerNormalizado(destino);

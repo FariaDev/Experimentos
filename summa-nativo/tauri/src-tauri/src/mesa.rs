@@ -37,11 +37,11 @@ const PRAZO_REVISAO: Duration = Duration::from_secs(130);
 const FATIA_ESPERA: Duration = Duration::from_millis(250);
 
 /// O prazo de espera de um pedido desta rota (`review-proposal` é o
-/// diálogo; prévia/figura medem e imprimem; o resto é execução rápida).
+/// diálogo; prévia/figura/peça medem e imprimem; o resto é execução rápida).
 fn prazo_do_pedido(kind: &str) -> Duration {
     match kind {
         "review-proposal" => PRAZO_REVISAO,
-        "activity-preview" | "figure-inspect" => PRAZO_IMAGEM,
+        "activity-preview" | "figure-inspect" | "piece-inspect" => PRAZO_IMAGEM,
         _ => PRAZO_RESPOSTA,
     }
 }
@@ -55,7 +55,6 @@ pub const EVENTO_MESA_CANCELAR: &str = "casca-mesa-cancelar";
 #[derive(Debug, serde::Serialize)]
 pub struct RegistroMesa {
     pub command: Vec<String>,
-    pub cwd: String,
     pub environment: std::collections::BTreeMap<String, String>,
 }
 
@@ -331,9 +330,9 @@ fn atender_pedido(fluxo: &mut std::net::TcpStream, app: &AppHandle, estado: &Est
 }
 
 /// Sobe o ouvinte da ponte uma vez e escreve o arquivo da ponte + o script
-/// do MCP; devolve o registro que o shim manda ao fake no envio, com `cwd`
-/// na pasta da conversa (`location[directory]` da sessão, como o
-/// `registerMesaMcp` fiel) e não na pasta da casca.
+/// do MCP; devolve o registro que o shim manda ao fake no envio, sem `cwd`
+/// como o `mesaMcpConfig` fiel (a pasta da conversa vai só em
+/// `location[directory]`). Valida a pasta recebida antes de subir a ponte.
 #[tauri::command]
 pub fn casca_mesa_registro(
     app: AppHandle,
@@ -345,7 +344,7 @@ pub fn casca_mesa_registro(
         std::path::Path::new(&dir),
         &crate::opencode_processo::arquivo_config(std::path::Path::new(&dir)),
     );
-    let pasta_conversa = crate::opencode_processo::pasta_conversa_de_caminho(&runtime, &pasta)?;
+    crate::opencode_processo::pasta_conversa_de_caminho(&runtime, &pasta)?;
     let node = encontrar_node().ok_or_else(|| {
         "casca_mesa_registro: recebido pedido sem `node` no PATH; esperado Node para subir o servidor MCP mesa.".to_string()
     })?;
@@ -361,7 +360,10 @@ pub fn casca_mesa_registro(
                 format!("casca_mesa_registro: recebido pedido de ponte loopback ({e}); esperado porta livre em 127.0.0.1.")
             })?;
             let porta = ouvinte.local_addr().map_err(|e| format!("casca_mesa_registro: porta da ponte ilegível ({e})."))?.port();
-            std::fs::write(&ponte, serde_json::json!({"port": porta, "token": token}).to_string())
+            crate::config::gravar_atomico(
+                std::path::Path::new(&ponte),
+                serde_json::json!({"port": porta, "token": token}).to_string().as_bytes(),
+            )
                 .map_err(|e| format!("casca_mesa_registro: recebido arquivo da ponte {ponte:?} ({e}); esperado escrita na pasta da casca."))?;
             interno.token = token;
             interno.iniciado = true;
@@ -374,10 +376,10 @@ pub fn casca_mesa_registro(
             });
         }
     }
-    std::fs::write(&script, include_str!("mesa-mcp.mjs"))
+    crate::config::gravar_atomico(std::path::Path::new(&script), include_str!("mesa-mcp.mjs").as_bytes())
         .map_err(|e| format!("casca_mesa_registro: recebido script do MCP {script:?} ({e}); esperado escrita na pasta da casca."))?;
     let guias = format!("{dir}/mesa-guias.mjs");
-    std::fs::write(&guias, include_str!("mesa-guias.mjs"))
+    crate::config::gravar_atomico(std::path::Path::new(&guias), include_str!("mesa-guias.mjs").as_bytes())
         .map_err(|e| format!("casca_mesa_registro: recebido guias do MCP {guias:?} ({e}); esperado escrita na pasta da casca."))?;
     let token_ponte = estado.travar()?.token.clone();
     let porta_ponte = std::fs::read_to_string(&ponte)
@@ -395,7 +397,7 @@ pub fn casca_mesa_registro(
     environment.insert("LEARNING_DESK_MATERIAL_BRIDGE".to_string(), concessao("/pdf"));
     environment.insert("LEARNING_DESK_CARD_BRIDGE".to_string(), concessao("/activity"));
     environment.insert("LEARNING_DESK_TUTOR_LANGUAGE".to_string(), "pt-BR".to_string());
-    Ok(RegistroMesa {command: vec![node, script], cwd: pasta_conversa.to_string_lossy().into_owned(), environment})
+    Ok(RegistroMesa {command: vec![node, script], environment})
 }
 
 #[cfg(test)]
@@ -427,10 +429,12 @@ mod test_mesa {
     fn prazo_da_revisao_espera_o_dialogo_e_o_resto_espera_a_janela() {
         /* Fatia 11 (#9): o diálogo dura até 120 s no host fiel. B9: prévia e
            figura medem e imprimem — 35 s, mais que os 30 s do cliente MCP;
-           o resto segue no prazo curto de sempre. */
+           a peça agora também mede e imprime a folha; o resto segue no
+           prazo curto de sempre. */
         assert_eq!(prazo_do_pedido("review-proposal"), Duration::from_secs(130));
         assert_eq!(prazo_do_pedido("figure-inspect"), Duration::from_secs(35));
         assert_eq!(prazo_do_pedido("activity-preview"), Duration::from_secs(35));
+        assert_eq!(prazo_do_pedido("piece-inspect"), Duration::from_secs(35));
         assert_eq!(prazo_do_pedido("card"), Duration::from_secs(15));
     }
 

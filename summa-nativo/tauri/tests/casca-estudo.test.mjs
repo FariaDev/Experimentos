@@ -10,6 +10,7 @@ import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarMetodosLivros} from '../casca-real/livros-shim.mjs';
 import {criarMetodosEstudo, sha1Hex} from '../casca-real/estudo-shim.mjs';
 import {criarMetodosCartaoAtividades, sha256HexTexto} from '../casca-real/cartao-atividades-shim.mjs';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 
 const AGORA = Date.parse('2026-12-11T12:00:00-03:00');
 const b64 = (texto) => Buffer.from(texto, 'utf8').toString('base64');
@@ -17,6 +18,7 @@ const tituloDeRel = (rel) => rel.split('/').pop().replace(/\.md$/i, '');
 
 function criarMundo() {
   const estudo = new Map();
+  const loja = criarLojaAtividadesFake();
   const livros = new Map();
   const notas = new Map();
   const documentos = new Map();
@@ -44,7 +46,6 @@ function criarMundo() {
         livros.delete(chave);
         return true;
       }
-      case 'casca_livro_pdf_sintetico': return b64('%PDF-fake-sintetico-b7');
       case 'casca_curso_notas_listar':
         return [...notas.entries()].map(([rel, nota]) => ({rel, title: tituloDeRel(rel), mtime: nota.mtime}));
       case 'casca_curso_notas_ler': {
@@ -81,6 +82,7 @@ function criarMundo() {
         documentos.set(`${args.id}-v${args.versao}`, args.html);
         return null;
       default:
+        if (comando && comando.startsWith('casca_atividade_loja_')) return loja.invoke(comando, args);
         throw new Error(`invoke fake sem dono: ${comando} ${JSON.stringify(args)}`);
     }
   };
@@ -95,10 +97,9 @@ const PLANO = {
   examDismissedOn: '',
 };
 
-function depsEstudo(mundo, sementeDeProva = false) {
+function depsEstudo(mundo) {
   return {
     invoke: mundo.invoke, nucleos, ajudantes,
-    sementeDeProva: () => sementeDeProva,
     agora: () => AGORA,
     cursoAtual: () => CURSO,
     sessaoAtual: () => ({sessionId: 'sessao-teste', conversationId: 'sessao-teste'}),
@@ -113,12 +114,6 @@ function depsEstudo(mundo, sementeDeProva = false) {
     },
     caminhosAutorizados: () => ['/iso/livro.pdf', 'livro:livro-teste'],
     livrosIds: async () => ['livro-teste'],
-    lerIndiceLivroTexto: async () => [{
-      titulo: 'Capítulo 1 — Funções',
-      texto: 'funções contínuas e limites no livro sintético',
-      pagina: 1,
-      ref: {livroId: 'livro-teste', pagina: 1, passo: 1, name: 'Livro sintético'},
-    }],
     dadosIniciais: () => null,
     abrirPdf: async () => null,
     capturarTela: async () => { throw new Error('exam.round.captureUnavailable'); },
@@ -128,7 +123,6 @@ function depsEstudo(mundo, sementeDeProva = false) {
 function depsLivros(mundo, extras = {}) {
   return {
     invoke: mundo.invoke, nucleos, ajudantes,
-    sementeDeProva: () => true,
     coletarTutor: async (pedido) => {
       if (String(pedido?.text || '').length > 80) {
         return JSON.stringify({
@@ -147,6 +141,134 @@ function depsLivros(mundo, extras = {}) {
   };
 }
 
+const LIVRO_TESTE_ID = 'b'.repeat(64);
+
+/** Índice persistido de um livro de teste (o aluno o teria importado). */
+function indiceLivroDeTeste() {
+  const frases = [
+    'Seja f uma funcao continua no intervalo fechado [a, b].',
+    'O teorema garante a existencia de um ponto c tal que f(c) = 0.',
+    'Considere a serie de potencias centrada na origem.',
+    'A matriz A e diagonalizavel se possui n autovetores independentes.',
+    'Pela regra da cadeia, a derivada da composta e o produto das derivadas.',
+    'O fluxo do campo atraves da superficie fechada e igual ao divergente integrado.',
+    'Uma sequencia limitada e monotona converge.',
+    'O determinante muda de sinal ao trocar duas linhas.',
+    'A integral definida acumula a area sob a curva.',
+    'O limite da sequencia eh o numero para o qual ela converge.',
+    'Uma tabela organiza os proximos elementos um a um.',
+    'A soma dos angulos internos do triangulo eh pi radianos.',
+  ];
+  const blocos = [];
+  for (let pagina = 1; pagina <= 12; pagina++) {
+    const linhas = [0, 1, 2, 3].map((i) => ({
+      texto: frases[(pagina * 3 + i * 5) % frases.length],
+      caixa: [56, 700 - i * 16, 480, 12],
+    }));
+    blocos.push({
+      pagina, passo: 1, tipo: 'texto',
+      texto: linhas.map((l) => l.texto).join(' '),
+      caixa: [56, 652, 480, 64], linhas,
+    });
+    blocos.push({pagina, passo: 2, tipo: 'figura', caixa: [120, 120 + (pagina % 5) * 30, 200, 90]});
+    if (pagina === 3) {
+      blocos.push({
+        pagina, passo: 3, tipo: 'texto',
+        texto: '1.2 Seja f(x) = x^2. Qual e o valor de f(3)?',
+        caixa: [56, 560, 480, 16],
+        linhas: [{texto: '1.2 Seja f(x) = x^2. Qual e o valor de f(3)?', caixa: [56, 560, 480, 12]}],
+        exercicio: '1.2', exercicioId: '3:3',
+      });
+    }
+    if (pagina === 7) {
+      blocos.push({
+        pagina, passo: 3, tipo: 'texto',
+        texto: '2.1 Uma tabela tem 3 linhas. Quantas celulas tem se cada linha tem 4 colunas?',
+        caixa: [56, 560, 480, 16],
+        linhas: [{texto: '2.1 Uma tabela tem 3 linhas. Quantas celulas tem se cada linha tem 4 colunas?', caixa: [56, 560, 480, 12]}],
+        exercicio: '2.1', exercicioId: '7:3',
+      });
+    }
+  }
+  return {
+    versao: 2,
+    titulo: 'Livro de teste — funções e limites',
+    paginas: 12,
+    secoes: [
+      {titulo: 'Capítulo 1 — Funções', pagina: 1, nivel: 1},
+      {titulo: 'Limites e continuidade', pagina: 2, nivel: 2},
+      {titulo: 'Derivadas', pagina: 3, nivel: 2},
+      {titulo: 'Capítulo 2 — Matrizes e séries', pagina: 5, nivel: 1},
+      {titulo: 'Séries de potências', pagina: 6, nivel: 2},
+      {titulo: 'Capítulo 3 — Integrais', pagina: 9, nivel: 1},
+      {titulo: 'Respostas dos exercícios', pagina: 12, nivel: 1},
+    ],
+    capitulos: 3,
+    blocos,
+    semTexto: [],
+    paginasRespostas: [12],
+    origemSumario: 'titulos',
+    operacoes: [],
+    respostas: {
+      '3:3': {texto: '2. 9', pagina: 12},
+      '7:3': {texto: '2. 12', pagina: 12},
+    },
+  };
+}
+
+function publicarLivroDeTeste(mundo, indice = indiceLivroDeTeste()) {
+  mundo.livros.set(`${LIVRO_TESTE_ID}/livro.pdf`, b64('%PDF-livro-de-teste'));
+  mundo.livros.set(`${LIVRO_TESTE_ID}/indice.json`, b64(`${JSON.stringify(indice)}\n`));
+  mundo.livros.set(`${LIVRO_TESTE_ID}/capa.png`, b64('capa-de-teste'));
+  return LIVRO_TESTE_ID;
+}
+
+async function livrosComLivroDeTeste(mundo, extras = {}) {
+  const id = publicarLivroDeTeste(mundo);
+  const livros = criarMetodosLivros(depsLivros(mundo, extras));
+  const {livros: [resumo]} = await livros.metodos.livrosListar();
+  return {livros, resumo, id};
+}
+
+function gravarStatsDeTeste(mundo) {
+  const desloc = new Date(AGORA).getTimezoneOffset();
+  const hoje = Number(nucleos.studystats.dayNumber(Math.floor(AGORA / 1000), Math.abs(desloc), desloc > 0));
+  const activity = {};
+  const usage = {};
+  const segundos = [1800, 2700, 1200, 3600, 900, 2400];
+  for (let i = 0; i < 6; i++) {
+    const dia = String(hoje - i);
+    activity[dia] = {'curso-b1': {seconds: segundos[i], sessions: 1 + (i % 3)}};
+    usage[dia] = {'curso-b1': {
+      input: 12000 + i * 3000, output: 3000 + i * 700, cache: 800,
+      engine: 'opencode', model: 'fake-opencode', engines: ['opencode'], models: ['fake-opencode'],
+    }};
+  }
+  const prompts = Array.from({length: 4}, (_, i) => ({
+    id: `prompt-estudo-${i}`, day: hoje - i, courseId: 'curso-b1',
+    engine: 'opencode', model: 'fake-opencode', attempt: 1,
+  }));
+  const store = {
+    version: 1,
+    activity,
+    prompts,
+    usage,
+    meta: {
+      createdAt: Math.floor((AGORA - 6 * 24 * 60 * 60 * 1000) / 1000),
+      activeAt: Math.floor(AGORA / 1000),
+      resetAt: 0,
+      frozen: false,
+      beats: {},
+      timer: {running: false, idle: false, held: false, courseId: '', startedAt: 0, seconds: 0, lastSession: null},
+      boot: {id: '', at: 0},
+      seen: [],
+      seenStable: [],
+    },
+  };
+  mundo.estudo.set('study-stats.json', `${JSON.stringify(store, null, 1)}\n`);
+  return store;
+}
+
 /* ---- SHA-256 do shim (vetor conhecido) ---- */
 
 test('sha256HexTexto confere o vetor "abc"', () => {
@@ -158,10 +280,10 @@ test('sha256HexTexto confere o vetor "abc"', () => {
 
 /* ---- Livros ---- */
 
-test('runtime limpo com matéria não semeia dados sem a flag de prova', async (t) => {
+test('runtime limpo com matéria não semeia dados', async (t) => {
   await t.test('estante vazia', async () => {
     const mundo = criarMundo();
-    const livros = criarMetodosLivros(depsLivros(mundo, {sementeDeProva: () => false}));
+    const livros = criarMetodosLivros(depsLivros(mundo));
     assert.deepEqual((await livros.metodos.livrosListar()).livros, []);
     assert.equal(mundo.livros.size, 0);
   });
@@ -180,13 +302,14 @@ test('runtime limpo com matéria não semeia dados sem a flag de prova', async (
   });
 });
 
-test('livros: semente sintética entra na estante com capa e progresso', async () => {
+test('livros: livro salvo pelo aluno entra na estante com capa e progresso', async () => {
   const mundo = criarMundo();
+  publicarLivroDeTeste(mundo);
   const livros = criarMetodosLivros(depsLivros(mundo));
   const {livros: lista} = await livros.metodos.livrosListar();
   assert.equal(lista.length, 1);
   assert.equal(lista[0].paginas, 12);
-  assert.match(lista[0].titulo, /Cálculo sintético/);
+  assert.match(lista[0].titulo, /Livro de teste/);
   assert.match(lista[0].capa, /^data:image\/png;base64,/);
   const livro = await livros.metodos.livrosAbrir(lista[0].id);
   assert.equal(livro.indice.titulo, lista[0].titulo);
@@ -198,9 +321,9 @@ test('livros: semente sintética entra na estante com capa e progresso', async (
 const lerLeituraJsonBruta = (mundo, id) =>
   JSON.parse(Buffer.from(mundo.livros.get(`${id}/leitura.json`), 'base64').toString('utf8'));
 
-/** @param {any} mundo @param {any} livros @param {string} id */
-async function semearPaginaOitoPassoTres(mundo, livros, id) {
-  const indice = livros.indiceSementeLivro();
+/** @param {any} mundo @param {string} id */
+async function semearPaginaOitoPassoTres(mundo, id) {
+  const indice = indiceLivroDeTeste();
   indice.blocos.push({
     pagina: 8, passo: 3, tipo: 'texto',
     texto: 'O trecho lido da pagina oito fica guardado.',
@@ -213,6 +336,7 @@ async function semearPaginaOitoPassoTres(mundo, livros, id) {
 
 test('livros: leitura salva persiste entre fábricas (reabertura)', async () => {
   const mundo = criarMundo();
+  publicarLivroDeTeste(mundo);
   const antes = criarMetodosLivros(depsLivros(mundo));
   const {livros: [resumo]} = await antes.metodos.livrosListar();
   await antes.metodos.livrosAbrir(resumo.id);
@@ -225,9 +349,8 @@ test('livros: leitura salva persiste entre fábricas (reabertura)', async () => 
 
 test('livros: salvar na página 5 conserva leuAte 8/3, grava a página atual e devolve a leitura fiel', async () => {
   const mundo = criarMundo();
-  const livros = criarMetodosLivros(depsLivros(mundo));
-  const {livros: [resumo]} = await livros.metodos.livrosListar();
-  await semearPaginaOitoPassoTres(mundo, livros, resumo.id);
+  const {livros, resumo} = await livrosComLivroDeTeste(mundo);
+  await semearPaginaOitoPassoTres(mundo, resumo.id);
   await livros.metodos.livrosAbrir(resumo.id);
   await livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 8, passo: 3});
   assert.deepEqual(lerLeituraJsonBruta(mundo, resumo.id).leuAte, {pagina: 8, passo: 3});
@@ -248,9 +371,8 @@ test('livros: salvar na página 5 conserva leuAte 8/3, grava a página atual e d
 
 test('livros: dois salvamentos ao mesmo tempo não perdem o ponto mais avançado', async () => {
   const mundo = criarMundo();
-  const livros = criarMetodosLivros(depsLivros(mundo));
-  const {livros: [resumo]} = await livros.metodos.livrosListar();
-  await semearPaginaOitoPassoTres(mundo, livros, resumo.id);
+  const {livros, resumo} = await livrosComLivroDeTeste(mundo);
+  await semearPaginaOitoPassoTres(mundo, resumo.id);
   await livros.metodos.livrosAbrir(resumo.id);
   await Promise.all([
     livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 8, passo: 3}),
@@ -263,9 +385,8 @@ test('livros: dois salvamentos ao mesmo tempo não perdem o ponto mais avançado
 
 test('livros: salvar além do ponto avança; só zoom, inverter, largura ou texto não muda leuAte', async () => {
   const mundo = criarMundo();
-  const livros = criarMetodosLivros(depsLivros(mundo));
-  const {livros: [resumo]} = await livros.metodos.livrosListar();
-  await semearPaginaOitoPassoTres(mundo, livros, resumo.id);
+  const {livros, resumo} = await livrosComLivroDeTeste(mundo);
+  await semearPaginaOitoPassoTres(mundo, resumo.id);
   await livros.metodos.livrosAbrir(resumo.id);
   await livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 8, passo: 3});
   await livros.metodos.livrosSalvarLeitura(resumo.id, {
@@ -289,9 +410,8 @@ test('livros: salvar além do ponto avança; só zoom, inverter, largura ou text
 
 test('livros: leitura.json gravado pela 1.5.3 é lido sem perda e o salvar conserva o ponto', async () => {
   const mundo = criarMundo();
-  const livros = criarMetodosLivros(depsLivros(mundo));
-  const {livros: [resumo]} = await livros.metodos.livrosListar();
-  await semearPaginaOitoPassoTres(mundo, livros, resumo.id);
+  const {livros, resumo} = await livrosComLivroDeTeste(mundo);
+  await semearPaginaOitoPassoTres(mundo, resumo.id);
   /* Forma fiel de `leitura.json` (leitura-host.cjs salvar): sem passo, com revisao omitida. */
   mundo.livros.set(`${resumo.id}/leitura.json`, b64(`${JSON.stringify({
     pagina: 4, leuAte: {pagina: 8, passo: 3},
@@ -309,9 +429,8 @@ test('livros: leitura.json gravado pela 1.5.3 é lido sem perda e o salvar conse
 
 test('livros: marca em trecho lido na página 8 continua aceita depois de salvar na página 5; futuro recusa', async () => {
   const mundo = criarMundo();
-  const livros = criarMetodosLivros(depsLivros(mundo));
-  const {livros: [resumo]} = await livros.metodos.livrosListar();
-  await semearPaginaOitoPassoTres(mundo, livros, resumo.id);
+  const {livros, resumo} = await livrosComLivroDeTeste(mundo);
+  await semearPaginaOitoPassoTres(mundo, resumo.id);
   await livros.metodos.livrosAbrir(resumo.id);
   await livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 8, passo: 3});
   await livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 5, passo: 1});
@@ -328,9 +447,8 @@ test('livros: marca em trecho lido na página 8 continua aceita depois de salvar
 
 test('livros: o ponto continua depois de corrigir blocos e da regeneração do índice', async () => {
   const mundo = criarMundo();
-  const livros = criarMetodosLivros(depsLivros(mundo));
-  const {livros: [resumo]} = await livros.metodos.livrosListar();
-  const indiceBase = await semearPaginaOitoPassoTres(mundo, livros, resumo.id);
+  const {livros, resumo} = await livrosComLivroDeTeste(mundo);
+  const indiceBase = await semearPaginaOitoPassoTres(mundo, resumo.id);
   await livros.metodos.livrosAbrir(resumo.id);
   await livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 8, passo: 3});
   await livros.metodos.livrosAbrir(resumo.id);
@@ -362,9 +480,8 @@ test('livros: o ponto continua depois de corrigir blocos e da regeneração do �
    `salvo.leitura.leuAte`; com outro formato a tela quebrava depois de gravar. */
 test('livros: corrigir blocos devolve o índice corrigido e a leitura, como a 1.5.3', async () => {
   const mundo = criarMundo();
-  const livros = criarMetodosLivros(depsLivros(mundo));
-  const {livros: [resumo]} = await livros.metodos.livrosListar();
-  await semearPaginaOitoPassoTres(mundo, livros, resumo.id);
+  const {livros, resumo} = await livrosComLivroDeTeste(mundo);
+  await semearPaginaOitoPassoTres(mundo, resumo.id);
   await livros.metodos.livrosAbrir(resumo.id);
   await livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 8, passo: 3});
   const {indice: antes} = await livros.metodos.livrosAbrir(resumo.id);
@@ -384,9 +501,8 @@ test('livros: corrigir blocos devolve o índice corrigido e a leitura, como a 1.
    inexistente — e não grava o índice. */
 test('livros: corrigir blocos sem abrir o livro recusa como a 1.5.3 e não grava', async () => {
   const mundo = criarMundo();
-  const livros = criarMetodosLivros(depsLivros(mundo));
-  const {livros: [resumo]} = await livros.metodos.livrosListar();
-  await semearPaginaOitoPassoTres(mundo, livros, resumo.id);
+  const {livros, resumo} = await livrosComLivroDeTeste(mundo);
+  await semearPaginaOitoPassoTres(mundo, resumo.id);
   const operacao = [{
     pagina: 5, tipo: 'tirar', alvos: [{tipo: 'figura', caixa: [120, 120, 200, 90]}],
   }];
@@ -411,9 +527,8 @@ test('livros: corrigir blocos sem abrir o livro recusa como a 1.5.3 e não grava
    também para id inexistente. Depois de abrir, os três caminhos valem. */
 test('livros: salvar leitura e marcas sem abrir o livro recusam como a 1.5.3 e não gravam', async () => {
   const mundo = criarMundo();
-  const livros = criarMetodosLivros(depsLivros(mundo));
-  const {livros: [resumo]} = await livros.metodos.livrosListar();
-  await semearPaginaOitoPassoTres(mundo, livros, resumo.id);
+  const {livros, resumo} = await livrosComLivroDeTeste(mundo);
+  await semearPaginaOitoPassoTres(mundo, resumo.id);
   const naoAberto = /livros: livro não aberto/;
   await assert.rejects(
     livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 8, passo: 3}),
@@ -445,8 +560,7 @@ test('livros: salvar leitura e marcas sem abrir o livro recusam como a 1.5.3 e n
 
 test('livros: correção inválida ou sem efeito é recusada por inteiro e não grava nada', async () => {
   const mundo = criarMundo();
-  const livros = criarMetodosLivros(depsLivros(mundo));
-  const {livros: [resumo]} = await livros.metodos.livrosListar();
+  const {livros, resumo} = await livrosComLivroDeTeste(mundo);
   const caixaAusente = [1, 2, 3, 4];
   const boa = {pagina: 5, tipo: 'tirar', alvos: [{tipo: 'figura', caixa: [120, 120, 200, 90]}]};
   await livros.metodos.livrosAbrir(resumo.id);
@@ -466,9 +580,8 @@ test('livros: correção inválida ou sem efeito é recusada por inteiro e não 
 
 test('livros: salvar a leitura durante a correção não volta o ponto lido', async () => {
   const mundo = criarMundo();
-  const livros = criarMetodosLivros(depsLivros(mundo));
-  const {livros: [resumo]} = await livros.metodos.livrosListar();
-  await semearPaginaOitoPassoTres(mundo, livros, resumo.id);
+  const {livros, resumo} = await livrosComLivroDeTeste(mundo);
+  await semearPaginaOitoPassoTres(mundo, resumo.id);
   await livros.metodos.livrosAbrir(resumo.id);
   await Promise.all([
     livros.metodos.livrosSalvarLeitura(resumo.id, {pagina: 8, passo: 3}),
@@ -484,8 +597,7 @@ test('livros: salvar a leitura durante a correção não volta o ponto lido', as
 
 test('livros: marcas do leitor {paginas, trechos} — pagina, trecho lido, remover; trecho futuro recusa', async () => {
   const mundo = criarMundo();
-  const livros = criarMetodosLivros(depsLivros(mundo));
-  const {livros: [resumo]} = await livros.metodos.livrosListar();
+  const {livros, resumo} = await livrosComLivroDeTeste(mundo);
   const {id} = resumo;
   await livros.metodos.livrosAbrir(id);
   await livros.metodos.livrosSalvarLeitura(id, {pagina: 2, passo: 2});
@@ -513,8 +625,7 @@ test('livros: marcas do leitor {paginas, trechos} — pagina, trecho lido, remov
 
 test('livros: exercício abre cartão; quiz da seção usa o tutor fake', async () => {
   const mundo = criarMundo();
-  const livros = criarMetodosLivros(depsLivros(mundo));
-  const {livros: [resumo]} = await livros.metodos.livrosListar();
+  const {livros, resumo} = await livrosComLivroDeTeste(mundo);
   const aberto = await livros.metodos.livrosExercicio(resumo.id, '3:3', 'abrir');
   assert.ok(aberto.card);
   const quiz = await livros.metodos.livrosQuizAbrir(resumo.id, 1);
@@ -594,9 +705,18 @@ test('tinta: sem material autorizado, salvar sem caminho salva com ref vazia, co
   assert.equal(salvo.items[0].ref.path, '');
 });
 
-test('revisão: item semeado entra na fila, graduar agenda a próxima data', async () => {
+test('revisão: item salvo entra na fila, graduar agenda a próxima data', async () => {
+  /* O shim não semeia Caderno (a fiel nasce vazio): o item da fila é o que
+     o aluno salvou (`reviewSave`), não mais um sintético da costura. */
   const mundo = criarMundo();
-  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
+  await estudo.metodos.reviewSave({
+    courseId: 'curso-b1', mode: 'add',
+    item: {
+      question: 'Qual é a derivada de x^2?', attempt: '2x', solution: '2x', difficulty: '',
+      ref: {name: 'livro.pdf', page: 3, path: '/iso/livro.pdf'},
+    },
+  });
   const hoje = await estudo.metodos.studyReviewToday();
   assert.ok(hoje.items.length >= 1);
   const primeiro = hoje.items[0];
@@ -645,18 +765,19 @@ test('revisão: salvar item novo e remover com desfazer', async () => {
 
 /* ---- Estatísticas ---- */
 
-test('estatísticas: resumo semeado tem série de 7 dias, totais e cursos', async () => {
+test('estatísticas: resumo lê o estudo salvo pelo aluno com série de 7 dias, totais e cursos', async () => {
   const mundo = criarMundo();
-  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
+  gravarStatsDeTeste(mundo);
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
   const resumo = await estudo.metodos.studyStatsSummary({period: '7'});
   assert.equal(resumo.series.length, 7);
   assert.ok(resumo.totals.seconds > 0);
   assert.ok(resumo.courses.some((c) => c.courseId === 'curso-b1'));
   assert.equal(typeof resumo.labels.active, 'string');
-  /* Segunda leitura já não semeia de novo: os totais são estáveis. */
+  /* Segunda leitura é estável (a leitura não altera a loja). */
   const deNovo = await estudo.metodos.studyStatsSummary({period: '7'});
   assert.equal(deNovo.totals.seconds, resumo.totals.seconds);
-  /* Semente na forma da fiel: 4 perguntas com captura (`attempt: 1`)
+  /* Loja na forma da fiel: 4 perguntas com captura (`attempt: 1`)
      contam no total, sem exercício nomeado a seção fica vazia. */
   assert.equal(resumo.totals.attempts, 4);
   assert.deepEqual(resumo.attempts, []);
@@ -664,8 +785,8 @@ test('estatísticas: resumo semeado tem série de 7 dias, totais e cursos', asyn
 
 test('estatísticas: tentativas contam só attempt 1, agrupadas pelo exercício (≥2)', async () => {
   const mundo = criarMundo();
-  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
-  await estudo.metodos.studyStatsSummary({period: '7'}); // semeia a loja
+  gravarStatsDeTeste(mundo);
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
   const bruto = JSON.parse(mundo.estudo.get('study-stats.json'));
   const dia = bruto.prompts[0].day;
   const base = {day: dia, courseId: 'curso-b1', engine: 'opencode', model: 'fake-opencode'};
@@ -687,8 +808,8 @@ test('estatísticas: tentativas contam só attempt 1, agrupadas pelo exercício 
    (`statistics.cjs:51`) — 6000 prompts gravados contam todos. */
 test('estatísticas: arquivo com 6000 prompts conta todos (teto 20000 da fiel)', async () => {
   const mundo = criarMundo();
-  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
-  await estudo.metodos.studyStatsSummary({period: '7'}); // semeia a loja
+  gravarStatsDeTeste(mundo);
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
   const bruto = JSON.parse(mundo.estudo.get('study-stats.json'));
   const dia = bruto.prompts[0].day;
   bruto.prompts = Array.from({length: 6000}, (_, i) => ({
@@ -703,8 +824,8 @@ test('estatísticas: arquivo com 6000 prompts conta todos (teto 20000 da fiel)',
    apagar os mais antigos (o `slice(-MAX_PROMPTS)` fiel usa 20000). */
 test('estatísticas: prompt novo com 6000 gravados preserva os antigos e entra', async () => {
   const mundo = criarMundo();
-  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
-  await estudo.metodos.studyStatsSummary({period: '7'}); // semeia a loja
+  gravarStatsDeTeste(mundo);
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
   const bruto = JSON.parse(mundo.estudo.get('study-stats.json'));
   const dia = bruto.prompts[0].day;
   bruto.prompts = Array.from({length: 6000}, (_, i) => ({
@@ -722,8 +843,8 @@ test('estatísticas: prompt novo com 6000 gravados preserva os antigos e entra',
    PRIMEIROS 20000 da ordem do array (`break` em `readStore`), como o porte. */
 test('estatísticas: leitura acima de 20000 guarda os primeiros 20000 do arquivo', async () => {
   const mundo = criarMundo();
-  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
-  await estudo.metodos.studyStatsSummary({period: '7'}); // semeia a loja
+  gravarStatsDeTeste(mundo);
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
   const bruto = JSON.parse(mundo.estudo.get('study-stats.json'));
   const dia = bruto.prompts[0].day;
   bruto.prompts = Array.from({length: 20001}, (_, i) => ({
@@ -742,8 +863,8 @@ test('estatísticas: leitura acima de 20000 guarda os primeiros 20000 do arquivo
    não pode zerar as contagens legadas/migradas. */
 test('estatísticas: contagens de uso no formato {available,count} da fiel somam', async () => {
   const mundo = criarMundo();
-  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
-  await estudo.metodos.studyStatsSummary({period: '7'}); // semeia a loja
+  gravarStatsDeTeste(mundo);
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
   const bruto = JSON.parse(mundo.estudo.get('study-stats.json'));
   const dia = bruto.prompts[0].day;
   bruto.usage = {[dia]: {'curso-b1': {
@@ -763,14 +884,14 @@ test('estatísticas: contagens de uso no formato {available,count} da fiel somam
    `seen` 4000 e `seenStable` 8000, cortando os mais antigos na leitura. */
 test('estatísticas: leitura corta seen em 4000 e seenStable em 8000 (últimos)', async () => {
   const mundo = criarMundo();
-  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
-  await estudo.metodos.studyStatsSummary({period: '7'}); // semeia a loja
+  gravarStatsDeTeste(mundo);
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
   const bruto = JSON.parse(mundo.estudo.get('study-stats.json'));
   const marca = (i) => i.toString(16).padStart(16, '0');
   bruto.meta.seen = Array.from({length: 4500}, (_, i) => `v${i}`);
   bruto.meta.seenStable = Array.from({length: 8500}, (_, i) => marca(i));
   mundo.estudo.set('study-stats.json', JSON.stringify(bruto));
-  await estudo.metodos.studyStatsEvent({kind: 'activity'}); // regrava a loja normalizada
+  await estudo.metodos.studyStatsControl({action: 'pause'}); // regrava a loja normalizada sem acrescentar seen (control fiel)
   const gravado = JSON.parse(mundo.estudo.get('study-stats.json'));
   assert.equal(gravado.meta.seen.length, 4000);
   assert.equal(gravado.meta.seen[0], 'v500');
@@ -784,8 +905,8 @@ test('estatísticas: leitura corta seen em 4000 e seenStable em 8000 (últimos)'
    últimos 8000 (`addStableSeen` fiel, `statistics.cjs:284-285`). */
 test('estatísticas: prompt novo com 8000 seenStable mantém 8000 e entra no fim', async () => {
   const mundo = criarMundo();
-  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
-  await estudo.metodos.studyStatsSummary({period: '7'}); // semeia a loja
+  gravarStatsDeTeste(mundo);
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
   const bruto = JSON.parse(mundo.estudo.get('study-stats.json'));
   const marca = (i) => i.toString(16).padStart(16, '0');
   bruto.meta.seenStable = Array.from({length: 8000}, (_, i) => marca(i));
@@ -801,7 +922,6 @@ test('estatísticas: prompt novo com 8000 seenStable mantém 8000 e entra no fim
    (`statistics.cjs:773-774`) em vez de apagá-lo junto com as estatísticas. */
 test('estatísticas: reset preserva seen/seenStable nos tetos da fiel', async () => {
   const mundo = criarMundo();
-  /* Sem semente: o resumo devolvido pelo reset não ressemeia a loja. */
   const estudo = criarMetodosEstudo(depsEstudo(mundo));
   const marca = (i) => i.toString(16).padStart(16, '0');
   mundo.estudo.set('study-stats.json', JSON.stringify({
@@ -826,8 +946,8 @@ test('estatísticas: reset preserva seen/seenStable nos tetos da fiel', async ()
    (`MAX_LABELS`, `statistics.cjs:55,134`) na leitura do arquivo migrado. */
 test('estatísticas: engines/models do arquivo cortam em 8 na leitura', async () => {
   const mundo = criarMundo();
-  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
-  await estudo.metodos.studyStatsSummary({period: '7'}); // semeia a loja
+  gravarStatsDeTeste(mundo);
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
   const bruto = JSON.parse(mundo.estudo.get('study-stats.json'));
   const dia = bruto.prompts[0].day;
   bruto.usage = {[dia]: {'curso-b1': {
@@ -848,14 +968,15 @@ test('estatísticas: engines/models do arquivo cortam em 8 na leitura', async ()
    se o compacto ainda passa, seen/seenStable nas metades (2000/4000). */
 test('estatísticas: escrita >4MiB poda prompts para os últimos 10000', async () => {
   const mundo = criarMundo();
-  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
-  await estudo.metodos.studyStatsSummary({period: '7'}); // semeia a loja
+  gravarStatsDeTeste(mundo);
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
   const bruto = JSON.parse(mundo.estudo.get('study-stats.json'));
   const dia = bruto.prompts[0].day;
   const marca = (i) => i.toString(16).padStart(16, '0');
+  /* `question` não é campo de prompt na fiel (`cleanAttempt` só guarda
+     attempt/exercise); o volume vem de campos preservados (engine). */
   bruto.prompts = Array.from({length: 20000}, (_, i) => ({
-    id: `p${i}`, day: dia, courseId: 'curso-b1', engine: 'opencode', model: 'fake-opencode',
-    question: 'q'.repeat(120),
+    id: `p${i}`, day: dia, courseId: 'curso-b1', engine: 'e'.repeat(200), model: 'fake-opencode',
   }));
   bruto.meta.seen = Array.from({length: 3000}, (_, i) => `v${i}`);
   bruto.meta.seenStable = Array.from({length: 5000}, (_, i) => marca(i));
@@ -872,14 +993,13 @@ test('estatísticas: escrita >4MiB poda prompts para os últimos 10000', async (
 
 test('estatísticas: escrita ainda >4MiB após prompts corta seen/seenStable ao meio', async () => {
   const mundo = criarMundo();
-  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
-  await estudo.metodos.studyStatsSummary({period: '7'}); // semeia a loja
+  gravarStatsDeTeste(mundo);
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
   const bruto = JSON.parse(mundo.estudo.get('study-stats.json'));
   const dia = bruto.prompts[0].day;
   const marca = (i) => i.toString(16).padStart(16, '0');
   bruto.prompts = Array.from({length: 20000}, (_, i) => ({
-    id: `p${i}`, day: dia, courseId: 'curso-b1', engine: 'opencode', model: 'fake-opencode',
-    question: 'q'.repeat(400),
+    id: `p${i}`, day: dia, courseId: 'curso-b1', engine: 'e'.repeat(200), model: 'm'.repeat(200),
   }));
   bruto.meta.seen = Array.from({length: 4000}, (_, i) => `v${i}`);
   bruto.meta.seenStable = Array.from({length: 8000}, (_, i) => marca(i));
@@ -916,15 +1036,16 @@ test('estatísticas: batimento liga o cronômetro do curso; pausa do usuário se
 
 /* ---- Busca ---- */
 
-test('busca: acha o texto do livro e resolve o destino', async () => {
+test('busca não indexa o texto do livro semeado (md: ausente como na 1.5.3)', async () => {
   const mundo = criarMundo();
-  const estudo = criarMetodosEstudo(depsEstudo(mundo, true));
-  await estudo.metodos.studyStatsSummary({period: '7'}); // semeia notas de curso via corpus? não: força revisão
+  const estudo = criarMetodosEstudo(depsEstudo(mundo));
   await estudo.metodos.studyReviewToday();
+  /* 1.5.3: `search-sources.cjs:384-469` (`gather`) só junta conversas, lateral,
+     Caderno, anotações, Livre, materiais e PDFs; `KNOWN_SOURCES`
+     (`search-text.cjs:37`) não inclui o livro semeado. */
   const resultado = await estudo.metodos.studySearch({query: 'funções contínuas', limit: 10});
-  assert.ok(resultado.hits.length >= 1, JSON.stringify(resultado.hits));
-  const resolvido = await estudo.metodos.studySearchResolve({id: resultado.hits[0].id});
-  assert.equal(resolvido.ok, true);
+  assert.equal(resultado.hits.filter((/** @type {any} */ h) => h.id.startsWith('md:') || h.id.startsWith('nc:')).length, 0, 'livro fora da busca');
+  assert.equal(resultado.hits.length, 0, 'consulta só do livro não devolve resultados');
 });
 
 /* ---- Notas do curso ---- */
@@ -1043,14 +1164,27 @@ test('cartão de nota: guardar grava no Caderno isolado uma vez só', async () =
 
 /* ---- Atividades ---- */
 
-test('atividade: publicar a prévia semeada, ler, salvar e reler o estado', async () => {
+const SPEC_PREVIA_ESTUDO = {
+  title: 'Contador sintético B.7',
+  objective: 'Contar cliques e guardar o total no estado da atividade.',
+  alternativeMarkdown: 'Botão "Contar" que soma 1 a cada clique. O total aparece no texto "Total: N" e fica guardado no estado da atividade.',
+  html: '<p><button id="contar" type="button">Contar</button></p><p>Total: <strong id="total">0</strong></p>',
+  css: 'button { font: inherit; padding: 6px 14px; }',
+  js: '(function(){var total=0;function pintar(){var el=document.getElementById("total");if(el)el.textContent=String(total);try{window.mesa.state({value:total});}catch(e){}}var botao=document.getElementById("contar");if(botao)botao.addEventListener("click",function(){total++;pintar();});pintar();try{window.mesa.ready();}catch(e){}})();',
+};
+
+test('atividade: publicar a prévia medida, ler, salvar e reler o estado', async () => {
   const mundo = criarMundo();
   const cartao = criarMetodosCartaoAtividades(depsCartao(mundo));
   const publicados = [];
   cartao.assinarAtividade((carga) => publicados.push(carga));
   const escopo = await cartao.metodos.activityScope();
+  /* A prévia nasce do caminho real da fiel: a medição guarda o rascunho no
+     mapa em memória da conversa (`desk/activity-preview-drafts.cjs:24-45,70-120`;
+     `desk/activity-preview.cjs:268` → `registrarPreviaMedida`). */
+  assert.equal(cartao.registrarPreviaMedida(escopo, 'prv-contador01', SPEC_PREVIA_ESTUDO), true);
   const item = await cartao.metodos.activityPublishPreview({
-    scopeRef: escopo.scopeRef, previaId: 'previa-b7-1',
+    scopeRef: escopo.scopeRef, previaId: 'prv-contador01',
   });
   assert.match(item.id, /^act-[0-9a-f]+$/);
   assert.equal(item.version, 1);
@@ -1081,12 +1215,15 @@ test('atividade: prévia desconhecida e escopo velho são recusados pelo nome', 
   const mundo = criarMundo();
   const cartao = criarMetodosCartaoAtividades(depsCartao(mundo));
   const escopo = await cartao.metodos.activityScope();
+  /* Rascunho criado pela API real da medição (`desk/activity-preview-drafts.cjs:24-45,70-120`;
+     `desk/activity-preview.cjs:268`): só existe na conversa e tem TTL. */
+  assert.equal(cartao.registrarPreviaMedida(escopo, 'prv-conhecida1', SPEC_PREVIA_ESTUDO), true);
   await assert.rejects(
-    cartao.metodos.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: 'previa-que-nao-existe'}),
+    cartao.metodos.activityPublishPreview({scopeRef: escopo.scopeRef, previaId: 'prv-naoexiste12'}),
     /não existe mais/,
   );
   await assert.rejects(
-    cartao.metodos.activityPublishPreview({scopeRef: 'escopo-velho', previaId: 'previa-b7-1'}),
+    cartao.metodos.activityPublishPreview({scopeRef: 'escopo-velho', previaId: 'prv-conhecida1'}),
     /sessão mudou/,
   );
 });
@@ -1118,7 +1255,7 @@ test('agenda (B7a): o id é sha1(keySource fiel) — a 1.5.3 reconhece o mesmo r
 
 test('quiz (B7b): loja corrompida vira .bak com o conteúdo e recomeça vazia com aviso', async () => {
   const mundo = criarMundo();
-  const {livros: [resumo]} = await criarMetodosLivros(depsLivros(mundo)).metodos.livrosListar();
+  const {resumo} = await livrosComLivroDeTeste(mundo);
   const chave = `${resumo.id}/quiz-secoes.json`;
   mundo.livros.set(chave, '{corrompido');
   const livros = criarMetodosLivros(depsLivros(mundo));

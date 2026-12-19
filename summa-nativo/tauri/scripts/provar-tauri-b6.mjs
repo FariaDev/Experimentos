@@ -5,9 +5,10 @@
    Uso: node scripts/provar-tauri-b6.mjs <cenario> [args...]
    Cenários: virgem | virgem-completa | config | dialogo | cofre   */
 import {spawn, execFile} from 'node:child_process';
-import {cpSync, mkdirSync, readFileSync, existsSync, copyFileSync, writeFileSync} from 'node:fs';
+import {mkdirSync, readFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {montarRuntimeConfigPorteB6, montarRuntimeVirgemPorteB6, prepararPdfPorteB6} from './semente-estado-travado.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const cenario = process.argv[2] || 'virgem';
@@ -31,9 +32,7 @@ function temaDe(bruto) {
   return bruto === 'escuro' ? 'escuro' : 'claro';
 }
 
-mkdirSync(PASTA_DADOS, {recursive: true});
-const pdfNaPasta = path.join(PASTA_DADOS, 'sintetico-1000.pdf');
-if (!existsSync(pdfNaPasta) && existsSync(PDF_SINTETICO)) copyFileSync(PDF_SINTETICO, pdfNaPasta);
+prepararPdfPorteB6({raiz: DIR_VIRGEM, pdfOrigem: PDF_SINTETICO});
 
 /**
  * @param {number} pid @returns {Promise<string>} "id x,y,w,h"
@@ -133,11 +132,10 @@ if (cenario === 'virgem') {
   // do porte nasce no mesmo tamanho lógico da fiel. Padrão 1200x700
   // (SUMMA_B6_LARGURA muda para o par a 1100x700 da fatia de viewport).
   const larguraPar = Number(process.env.SUMMA_B6_LARGURA || 1200);
-  writeFileSync(path.join(DIR_VIRGEM, 'janela-limites.json'), `${JSON.stringify({x: 40, y: 50, width: larguraPar, height: 700})}\n`);
   // Idioma do par via semente de estado: a resolução da shim lê
   // `uiLanguage` do estado antes do navigator.language (o -AppleLanguages
   // do WKWebView não moveu a língua no virgem — medido na F4).
-  writeFileSync(path.join(DIR_VIRGEM, 'estado.json'), `${JSON.stringify({uiLanguage: 'pt-BR'})}\n`);
+  montarRuntimeVirgemPorteB6({raiz: DIR_VIRGEM, largura: larguraPar});
   const {filho} = await subir({SUMMA_NATIVO_CASCA_VIRGEM: '1', SUMMA_NATIVO_TEMA: tema, ARGV_LANGUAGES: 'pt-BR', LANG: 'pt_BR.UTF-8'});
   try {
     // Espera maior: o assistente (hero + card) monta lazy após a casca.
@@ -205,36 +203,13 @@ if (cenario === 'virgem') {
   // iso (antes: reaproveitava a pasta fixa completada pelo virgem-completa).
   // Varredura estrutural: B6_SEED_ORIGEM copia o runtime semeado da fiel
   // (mesma semente dos dois lados) em vez da semente mínima do cenário.
-  if (process.env.B6_SEED_ORIGEM) {
-    cpSync(process.env.B6_SEED_ORIGEM, DIR_VIRGEM, {recursive: true});
-    /* A fiel guarda tema/idioma no desk.json; a casca lê o estado.json.
-       Sem o espelho, o porte nasce sem idioma salvo e sai em inglês
-       mesmo com a semente da fiel (medido na varredura, 14/12). */
-    const deskSeed = path.join(DIR_VIRGEM, 'desk.json');
-    if (existsSync(deskSeed)) {
-      const desk = JSON.parse(readFileSync(deskSeed, 'utf8'));
-      writeFileSync(path.join(DIR_VIRGEM, 'estado.json'), `${JSON.stringify({
-        ...desk,
-        theme: typeof desk.theme === 'string' ? desk.theme : (tema === 'escuro' ? 'dark' : 'light'),
-        uiLanguage: typeof desk.uiLanguage === 'string' ? desk.uiLanguage : 'pt-BR',
-      })}\n`);
-    }
-  } else {
-  mkdirSync(path.join(DIR_VIRGEM, 'curso-b6'), {recursive: true});
-  writeFileSync(path.join(DIR_VIRGEM, 'config.json'), `${JSON.stringify({
-    vaultPath: '', runtimePath: DIR_VIRGEM, piPath: '', claudePath: '', xournalPath: '', opencodePath: '',
-    courses: [{id: 'curso-b6', name: MARCADOR_B6, path: path.join(DIR_VIRGEM, 'curso-b6'), color: '#graphite'}],
-    hiddenCourses: [],
-  })}\n`);
-  writeFileSync(path.join(DIR_VIRGEM, 'estado.json'), `${JSON.stringify({
-    theme: tema === 'escuro' ? 'dark' : 'light', chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
-    /* Locale travado (paridade de captura): sem uiLanguage, o WKWebView
-       segue o LANG do processo (C.UTF-8 do shell de prova -> en-US) e a
-       casca sai em inglês, enquanto o Electron segue as AppleLanguages
-       do macOS -> pt-BR. A semente manda na resolução (como na F4). */
-    uiLanguage: 'pt-BR',
-  })}\n`);
-  }
+  /* A fiel guarda tema/idioma no desk.json; a casca lê o estado.json.
+     Sem o espelho, o porte nasce sem idioma salvo e sai em inglês
+     mesmo com a semente da fiel (medido na varredura, 14/12). Sem
+     B6_SEED_ORIGEM, grava o config/estado mínimo com locale travado. */
+  montarRuntimeConfigPorteB6({
+    raiz: DIR_VIRGEM, tema, origem: process.env.B6_SEED_ORIGEM || '', marcador: MARCADOR_B6,
+  });
   conferirSementeSintetica(DIR_VIRGEM, MARCADOR_B6);
   console.log(`runtime isolado: ${DIR_VIRGEM}`);
   const {filho} = await subir({

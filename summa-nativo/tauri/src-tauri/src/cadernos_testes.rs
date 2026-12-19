@@ -6,7 +6,7 @@ fn hash(texto: &str) -> String {
     crate::zipmin::sha256_hex(texto.as_bytes())
 }
 
-fn semear_runtime(runtime: &Path) {
+fn preparar_runtime(runtime: &Path) {
     fs::create_dir_all(runtime.join("notebook-ink")).unwrap();
     fs::write(runtime.join("notebook-ink/index.json"), "{\"version\":2}\n").unwrap();
     fs::write(runtime.join("ink-convert-bridge.json"), "{\"port\":1}\n").unwrap();
@@ -55,7 +55,7 @@ fn apaga_indice_ponte_e_workspace_e_grava_marcador() {
     let tmp = tempfile::tempdir().unwrap();
     let runtime = tmp.path().join("runtime");
     let plugins = plugins_em(tmp.path());
-    semear_runtime(&runtime);
+    preparar_runtime(&runtime);
     escrever_plugin(&plugins.join(PLUGIN_NAME), None, None, Some("ok"));
     let mut logs = Vec::new();
     let resultado = limpar_sobras_cadernos(&runtime, &[plugins.clone()], &mut |linha| logs.push(linha.to_string()));
@@ -83,7 +83,7 @@ fn apaga_indice_ponte_e_workspace_e_grava_marcador() {
 fn marcador_impede_segunda_execucao() {
     let tmp = tempfile::tempdir().unwrap();
     let runtime = tmp.path().join("runtime");
-    semear_runtime(&runtime);
+    preparar_runtime(&runtime);
     let primeiro = limpar_sobras_cadernos(&runtime, &[], &mut |_| {});
     assert!(primeiro.ran);
     fs::create_dir_all(runtime.join("notebook-ink")).unwrap();

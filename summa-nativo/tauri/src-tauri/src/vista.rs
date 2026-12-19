@@ -411,7 +411,7 @@ fn capturar_snapshot_macos(
             conteudo_logico
         ));
     }
-    eprintln!("[ggb-vista] via=snapshot rect-css={x:.0},{y:.0} {largura:.0}x{altura:.0} zoom={zoom:.2}");
+    diag!("[ggb-vista] via=snapshot rect-css={x:.0},{y:.0} {largura:.0}x{altura:.0} zoom={zoom:.2}");
     let (tx_foto, rx_foto) = mpsc::channel::<Result<Vec<u8>, String>>();
     janela
         .with_webview(move |pv| {

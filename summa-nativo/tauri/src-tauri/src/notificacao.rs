@@ -3,10 +3,12 @@
 //! janela fora de foco. No macOS sai pelo `UNUserNotificationCenter` (a
 //! crate `objc2-user-notifications`, já no grafo via wry) e o clique nela
 //! foca a janela (delegate `didReceive`, B.10 — o `on('click')` fiel).
-//! Fora do macOS (B.11, B9#5) sai pelo `tauri-plugin-notification`
-//! (toast no Windows, notify-send/dbus no Linux) e o clique no corpo
+//! No Linux sai direto pelo `notify-rust` (`notificacao_linux.rs`, fatia
+//! notificacao-linux-appname) com `appname("Summa")`; no Windows (B.11,
+//! B9#5) sai pelo `tauri-plugin-notification` (toast) e o clique no corpo
 //! (`tap`) foca a janela pelo `on_action` do plugin — o mesmo `click`
-//! fiel (`desk-notify-host.cjs:45`).
+//! fiel (`desk-notify-host.cjs:45`). No Linux o mesmo `default` é
+//! acompanhado pelo `notify-rust` para focar a janela.
 
 #[cfg(target_os = "linux")]
 use gtk::prelude::GtkWindowExt;
@@ -35,7 +37,7 @@ pub fn mostrar(app: &tauri::AppHandle, bruto: &str) -> Result<bool, String> {
         .ok_or_else(|| "notify: nenhuma janela principal; esperado a janela aberta.".to_string())?;
     let forcar = std::env::var("SUMMA_NATIVO_NOTIFICAR_FORCAR").as_deref() == Ok("1");
     if !forcar && janela_em_foco(&janela) {
-        eprintln!("[casca-notify] suprimida: janela em foco");
+        diag!("[casca-notify] suprimida: janela em foco");
         return Ok(false);
     }
     entregar(app, &corpo)
@@ -58,11 +60,12 @@ fn janela_em_foco(janela: &tauri::WebviewWindow) -> bool {
     janela.is_focused().unwrap_or(false)
 }
 
-/// A via de entrega desta plataforma: a própria no macOS, o plugin
-/// nas outras (B.11, B9#5). Só lida pelo teste nesta plataforma.
+/// A via de entrega desta plataforma: a própria no macOS, direta pelo
+/// `notify-rust` no Linux; o plugin nas demais (B.11, B9#5). Só lida
+/// pelo teste nesta plataforma.
 #[allow(dead_code)]
 pub fn via_plugin() -> bool {
-    !cfg!(target_os = "macos")
+    !cfg!(any(target_os = "macos", target_os = "linux"))
 }
 
 #[cfg(target_os = "macos")]
@@ -77,7 +80,7 @@ fn entregar(_app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
     let conclusao = block2::RcBlock::new(
         |concedida: objc2::runtime::Bool, erro: *mut objc2_foundation::NSError| {
             if !concedida.as_bool() || !erro.is_null() {
-                eprintln!("[casca-notify] autorização não concedida pelo sistema");
+                diag!("[casca-notify] autorização não concedida pelo sistema");
             }
         },
     );
@@ -97,21 +100,21 @@ fn entregar(_app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
     let conclusao_add =
         block2::RcBlock::new(|erro: *mut objc2_foundation::NSError| {
             if erro.is_null() {
-                eprintln!("[casca-notify] entregue ao centro de notificações");
+                diag!("[casca-notify] entregue ao centro de notificações");
             } else {
-                eprintln!("[casca-notify] entrega recusada pelo sistema");
+                diag!("[casca-notify] entrega recusada pelo sistema");
             }
         });
     centro.addNotificationRequest_withCompletionHandler(&pedido, Some(&conclusao_add));
     Ok(true)
 }
 
-/// Entrega pelo plugin de notificação (Windows/Linux): título
-/// "Summa" e o corpo já normalizado, sem som atribuído (o
-/// `silent: true` fiel é o padrão do toast/notify-send sem som).
+/// Entrega pelo plugin de notificação (Windows e demais fora de
+/// macOS/Linux): título "Summa" e o corpo já normalizado, sem som
+/// atribuído (o `silent: true` fiel é o padrão do toast sem som).
 /// Compila em todas as plataformas para o `cargo test` do macOS
-/// conferir a chamada; só é chamado fora do macOS. Recusa do centro
-/// de notificações vira `false` logado, como o `catch` fiel que
+/// conferir a chamada; só é chamado fora de macOS/Linux. Recusa do
+/// centro de notificações vira `false` logado, como o `catch` fiel que
 /// devolvia `false` (`desk-notify-host.cjs:48`) — nunca erro ao
 /// renderer por uma entrega que o SO não aceitou.
 #[allow(dead_code)]
@@ -119,17 +122,27 @@ fn entregar_plugin(app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> 
     use tauri_plugin_notification::NotificationExt;
     match app.notification().builder().title("Summa").body(corpo).show() {
         Ok(()) => {
-            eprintln!("[casca-notify] entregue ao centro de notificações (plugin)");
+            diag!("[casca-notify] entregue ao centro de notificações (plugin)");
             Ok(true)
         }
         Err(erro) => {
-            eprintln!("[casca-notify] entrega recusada pelo plugin: {erro}");
+            diag!("[casca-notify] entrega recusada pelo plugin: {erro}");
             Ok(false)
         }
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+/// Linux: entrega direta pelo `notify-rust` com `appname("Summa")`
+/// (fatia notificacao-linux-appname; a fiel em `desk/main.cjs:72`).
+#[cfg(target_os = "linux")]
+fn entregar(_app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
+    crate::notificacao_linux::entregar_notificacao(
+        &crate::notificacao_linux::ViaNotifyRust,
+        corpo,
+    )
+}
+
+#[cfg(all(not(target_os = "macos"), not(target_os = "linux")))]
 fn entregar(app: &tauri::AppHandle, corpo: &str) -> Result<bool, String> {
     entregar_plugin(app, corpo)
 }
@@ -216,15 +229,15 @@ pub fn garantir_atalho_iniciar() {
 #[cfg(target_os = "windows")]
 fn garantir_atalho_iniciar_windows() {
     let Ok(exe) = std::env::current_exe() else {
-        eprintln!("[casca-notify] atalho Iniciar: exe atual indisponível; pulando");
+        diag!("[casca-notify] atalho Iniciar: exe atual indisponível; pulando");
         return;
     };
     if exe_em_desenvolvimento(&exe) {
-        eprintln!("[casca-notify] atalho Iniciar: exe de desenvolvimento; pulando");
+        diag!("[casca-notify] atalho Iniciar: exe de desenvolvimento; pulando");
         return;
     }
     let Some(appdata) = std::env::var_os("APPDATA").filter(|v| !v.is_empty()) else {
-        eprintln!("[casca-notify] atalho Iniciar: APPDATA ausente (esperado o caminho de %APPDATA%); pulando");
+        diag!("[casca-notify] atalho Iniciar: APPDATA ausente (esperado o caminho de %APPDATA%); pulando");
         return;
     };
     let esperado = detalhes_esperados(&exe);
@@ -236,19 +249,19 @@ fn garantir_atalho_iniciar_windows() {
 fn garantir_um_atalho(caminho: &std::path::Path, esperado: &DetalhesAtalho) {
     if let Some(pai) = caminho.parent() {
         if let Err(erro) = std::fs::create_dir_all(pai) {
-            eprintln!("[casca-notify] atalho Iniciar: pasta {} não criada: {erro}", pai.display());
+            diag!("[casca-notify] atalho Iniciar: pasta {} não criada: {erro}", pai.display());
             return;
         }
     }
     if let Some(atual) = ler_detalhes_atalho(caminho) {
         if mesmo_atalho(&atual, esperado) {
-            eprintln!("[casca-notify] atalho Iniciar já confere: {}", caminho.display());
+            diag!("[casca-notify] atalho Iniciar já confere: {}", caminho.display());
             return;
         }
     }
     match gravar_atalho(caminho, esperado) {
-        Ok(()) => eprintln!("[casca-notify] atalho Iniciar garantido: {} AUMID={AUMID_FIEL}", caminho.display()),
-        Err(erro) => eprintln!("[casca-notify] atalho Iniciar não atualizado: {}: {erro}", caminho.display()),
+        Ok(()) => diag!("[casca-notify] atalho Iniciar garantido: {} AUMID={AUMID_FIEL}", caminho.display()),
+        Err(erro) => diag!("[casca-notify] atalho Iniciar não atualizado: {}: {erro}", caminho.display()),
     }
 }
 
@@ -372,10 +385,10 @@ fn gravar_atalho(caminho: &std::path::Path, detalhes: &DetalhesAtalho) -> Result
 /// de notificações chama de volta sem acesso ao `AppHandle`.
 static APP_NOTIFICACAO: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
 
-fn focar_janela_principal() {
+pub(crate) fn focar_janela_principal() {
     let Some(app) = APP_NOTIFICACAO.get() else { return };
     let Some(janela) = app.get_webview_window("principal") else { return };
-    eprintln!("[casca-notify] clique na notificação; focando a janela");
+    diag!("[casca-notify] clique na notificação; focando a janela");
 
     #[cfg(target_os = "linux")]
     {
@@ -383,10 +396,10 @@ fn focar_janela_principal() {
         let janela_gtk = janela.clone();
         let resultado = janela.run_on_main_thread(move || match janela_gtk.gtk_window() {
             Ok(gtk) => gtk.present(),
-            Err(erro) => eprintln!("[casca-notify] janela GTK indisponível: {erro}"),
+            Err(erro) => diag!("[casca-notify] janela GTK indisponível: {erro}"),
         });
         if let Err(erro) = resultado {
-            eprintln!("[casca-notify] foco não agendado: {erro}");
+            diag!("[casca-notify] foco não agendado: {erro}");
         }
     }
     #[cfg(not(target_os = "linux"))]
@@ -432,12 +445,13 @@ mod foco {
 /// Instala o clique-para-focar no boot da casca. No macOS é o
 /// delegate do `UNUserNotificationCenter` (o centro guarda o delegate
 /// fraco, então o `Retained` vaza de propósito: vive o processo
-/// todo). Fora do macOS é o handler `on_action` do plugin: o clique
-/// no corpo (`tap`) foca a janela; registrar o handler é também o
-/// que faz o plugin esperar a resposta no Windows/Linux. A sonda de
-/// prova `SUMMA_NATIVO_NOTIFICAR_PROVA` agenda uma entrega real pelo
-/// `mostrar` (com `SUMMA_NATIVO_NOTIFICAR_FORCAR=1` ela ignora o
-/// foco) — costura dos harnesses de foto do banner, como a do FORCAR.
+/// todo). No Windows é o handler `on_action` do plugin: o clique no
+/// corpo (`tap`) foca a janela (registrar o handler é também o que faz
+/// o plugin esperar a resposta). No Linux o `default` é acompanhado
+/// pelo `notify-rust` em `notificacao_linux.rs`. A sonda de prova
+/// `SUMMA_NATIVO_NOTIFICAR_PROVA` agenda uma entrega real pelo `mostrar`
+/// (com `SUMMA_NATIVO_NOTIFICAR_FORCAR=1` ela ignora o foco) — costura
+/// dos harnesses de foto do banner, como a do FORCAR.
 pub fn instalar_foco(app: &tauri::AppHandle) {
     garantir_atalho_iniciar();
     let _ = APP_NOTIFICACAO.set(app.clone());
@@ -451,9 +465,9 @@ pub fn instalar_foco(app: &tauri::AppHandle) {
             unsafe { objc2::msg_send![foco::DelegateFoco::alloc(), init] };
         centro.setDelegate(Some(ProtocolObject::from_ref(&*desenhado)));
         std::mem::forget(desenhado);
-        eprintln!("[casca-notify] delegate de clique instalado");
+        diag!("[casca-notify] delegate de clique instalado");
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(all(not(target_os = "macos"), not(target_os = "linux")))]
     {
         use tauri::Manager;
         match app.try_state::<tauri_plugin_notification::Notification<tauri::Wry>>() {
@@ -463,9 +477,9 @@ pub fn instalar_foco(app: &tauri::AppHandle) {
                         focar_janela_principal();
                     }
                 });
-                eprintln!("[casca-notify] handler de clique do plugin instalado");
+                diag!("[casca-notify] handler de clique do plugin instalado");
             }
-            None => eprintln!("[casca-notify] plugin de notificação ausente; clique sem handler"),
+            None => diag!("[casca-notify] plugin de notificação ausente; clique sem handler"),
         }
     }
     if let Ok(corpo) = std::env::var("SUMMA_NATIVO_NOTIFICAR_PROVA") {
@@ -473,13 +487,13 @@ pub fn instalar_foco(app: &tauri::AppHandle) {
             let app_prova = app.clone();
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_millis(2500));
-                eprintln!("[casca-notify] prova agendada disparando");
+                diag!("[casca-notify] prova agendada disparando");
                 match mostrar(&app_prova, &corpo) {
-                    Ok(mostrou) => eprintln!("[casca-notify] prova entregou={mostrou}"),
-                    Err(erro) => eprintln!("[casca-notify] prova recusada: {erro}"),
+                    Ok(mostrou) => diag!("[casca-notify] prova entregou={mostrou}"),
+                    Err(erro) => diag!("[casca-notify] prova recusada: {erro}"),
                 }
             });
-            eprintln!("[casca-notify] prova agendada para daqui a 2,5 s");
+            diag!("[casca-notify] prova agendada para daqui a 2,5 s");
         }
     }
 }
@@ -488,7 +502,7 @@ pub fn instalar_foco(app: &tauri::AppHandle) {
 #[tauri::command]
 pub fn casca_notificar(app: tauri::AppHandle, body: String) -> Result<bool, String> {
     let mostrou = mostrar(&app, &body)?;
-    eprintln!("[casca-notify] body={body:?} mostrou={mostrou}");
+    diag!("[casca-notify] body={body:?} mostrou={mostrou}");
     Ok(mostrou)
 }
 
@@ -556,8 +570,9 @@ mod testes_notificacao {
 
     #[test]
     fn via_de_entrega_eh_a_do_so() {
-        // macOS: UNUserNotificationCenter próprio; resto: plugin.
-        assert_eq!(via_plugin(), !cfg!(target_os = "macos"));
+        // macOS: UNUserNotificationCenter próprio; Linux: notify-rust
+        // direto; restante: plugin.
+        assert_eq!(via_plugin(), !cfg!(any(target_os = "macos", target_os = "linux")));
     }
 
     #[cfg(target_os = "windows")]

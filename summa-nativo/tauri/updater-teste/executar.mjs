@@ -19,6 +19,7 @@ import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {lancarAppIsolado, ambienteIsolado, criarBaseIsolada} from '../scripts/isolamento-captura.mjs';
+import {encerrarProcessosDaCopia, listarProcessosDaCopia} from '../scripts/encerrar-arvore.mjs';
 
 const DIR_TESTE = dirname(fileURLToPath(import.meta.url));
 const PORTA = Number(process.env.SUMMA_ATUALIZADOR_PORTA ?? 18765);
@@ -138,6 +139,9 @@ class SessaoAtualizador {
       SUMMA_NATIVO_ATUALIZADOR: '1',
       SUMMA_NATIVO_ATUALIZAR_INSTALAR: instalar ? '1' : '0',
     });
+    /* Instante do lançamento para o filtro exato de lstart (mesmo
+       segundo só aceita o pid original do spawn). */
+    this.desdeMs = Date.now();
     this.filho = lancarAppIsolado(iso, binario, [], {env, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
     this.pidInicial = this.filho.pid;
     this.filho.stdout.setEncoding('utf8');
@@ -178,28 +182,29 @@ class SessaoAtualizador {
   /** @param {string} nome @returns {number} */
   contarEventos(nome) { return this.eventos.filter((e) => e.evento === nome).length; }
 
-  /** Mata o grupo do processo e qualquer pid vivo do binário copiado
-      (o relaunch nasce fora do grupo: filho do init, mesmo caminho). */
+  /**
+   * Encerra só os processos da cópia (caminho exato do executável e
+   * nascimento após o lançamento): o relaunch pelo `open` nasce fora
+   * do grupo do filho detached. Sobra que não cumpra as regras não é
+   * morta: falha com pid, caminho e início.
+   */
   async matarTudo() {
-    try { process.kill(-(this.pidInicial ?? 0), 'SIGKILL'); } catch { /* grupo já morto */ }
-    for (const pid of await this.pidsDoBinario()) {
-      try { process.kill(pid, 'SIGKILL'); } catch { /* já morreu */ }
-    }
-    await dormir(400);
-    for (const pid of await this.pidsDoBinario()) {
-      try { process.kill(pid, 'SIGKILL'); } catch { /* já morreu */ }
-    }
+    await encerrarProcessosDaCopia(this.binario, {
+      desdeMs: this.desdeMs,
+      pidLancado: this.pidInicial,
+    });
   }
 
-  /** @returns {Promise<number[]>} */
+  /**
+   * Leitura exata (caminho do binário da cópia + nascimento após o
+   * lançamento), sem alterar nada: usada para afirmar o pid novo pós-relaunch.
+   * @returns {Promise<number[]>}
+   */
   async pidsDoBinario() {
-    const padrao = this.binario.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    try {
-      const saida = await rodarSaida('pgrep', ['-f', padrao]);
-      return saida.split('\n').map((l) => Number(l.trim())).filter((n) => Number.isInteger(n) && n > 0);
-    } catch {
-      return [];
-    }
+    return listarProcessosDaCopia(this.binario, {
+      desdeMs: this.desdeMs,
+      pidLancado: this.pidInicial,
+    }).map((processo) => processo.pid);
   }
 }
 

@@ -1,0 +1,520 @@
+// @ts-check
+/* Núcleo do módulo compartilhado de estado travado (pares fiel 1.5.3 × porte
+   Tauri): API, sementes congeladas, hash da projeção de dados e conferência.
+   Os arquivos do módulo estão listados em scripts/estado-travado/MODULO.txt;
+   cada função recebe o instante por parâmetro (nunca Date.now aqui). */
+import {createHash} from 'node:crypto';
+import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import path from 'node:path';
+import reviewschedule from '../../casca-real/src/generated/reviewschedule.core.js';
+import studystats from '../../casca-real/src/generated/studystats.core.js';
+import {
+  projetarActivitiesFiel, projetarActivitiesPorte, projetarArquivosPdf, projetarArquivosXopp,
+  projetarCardsFiel, projetarCardsPorte, projetarChatLibraryFiel, projetarChatLibraryPorte,
+  projetarConversasFiel, projetarConversasPorte, projetarEstudoFiel, projetarEstudoPorte,
+  projetarExamRoundsFiel, projetarExamRoundsPorte, projetarFreeFiel, projetarFreePorte,
+  projetarGgbFiel, projetarGgbPorte, projetarMesaBackup, projetarPdfsFiel, projetarPdfsPorte,
+  projetarPending, projetarSidechatsFiel, projetarSidechatsPorte,
+} from '../estado-travado-projecao.mjs';
+export {CAMPOS_VOLATEIS_POR_PROCESSO} from '../estado-travado-projecao.mjs';
+export const NOMES_ESTADO_TRAVADO = Object.freeze(['mesa-limpa', 'plano-congelado', 'plano-congelado-vazio', 'revisao-b7a', 'plano-com-prova-b11f6']);
+export const INSTANTE_CONGELADO_MS = Date.parse('2026-12-14T15:00:00.000Z');
+export const CURSO_ID = 'curso-b1';
+export const CURSO_ID_CONGELADO = 'curso-b1';
+/** Único formato de `pdf-notes.json` vazio nos dois lados. */
+export const TEXTO_PDF_NOTES_VAZIO = '{}\n';
+const SEGUNDOS_TIMER = 120;
+export const UUID_SESSAO_SINTETICA = '00000000-0000-4000-8000-000000000001';
+export const MARCADOR_PADRAO = 'Estudo (B.1)';
+const BOUNDS_PADRAO = Object.freeze({x: 40, y: 50, width: 1100, height: 700});
+/** O dia local como os dois motores calculam (`localDay` fiel). */
+export function diaLocalDe(segundos) {
+  const off = new Date(segundos * 1000).getTimezoneOffset();
+  return Number(studystats.dayNumber(Math.floor(segundos), Math.abs(off), off > 0));
+}
+function diaDoInstante(ms) {
+  const desloc = new Date(ms).getTimezoneOffset();
+  return Number(studystats.dayNumber(Math.floor(ms / 1000), Math.abs(desloc), desloc > 0));
+}
+/** O dia local do instante congelado (chave de hoje na loja). */
+export function diaCongelado(instanteMs = INSTANTE_CONGELADO_MS) {
+  return diaDoInstante(instanteMs);
+}
+function montarSementeRevisao(defs) {
+  const reviewItens = defs.map((d) => ({question: d.question, attempt: '', difficulty: '', ref: {name: 'sintetico.pdf', page: 2, path: ''}}));
+  const agendaItens = defs.map((d, i) => ({...reviewItens[i], id: createHash('sha1').update(String(reviewschedule.keySource(d.question, 'sintetico.pdf', 2, '', ''))).digest('hex').slice(0, 16),
+    active: true, createdAt: 0, due: d.due, interval: 1, reps: 1, lapses: 0, lastResult: null, history: []}));
+  return {reviewStore: {[CURSO_ID]: reviewItens}, scheduleStore: {version: 1, courses: {[CURSO_ID]: {items: agendaItens}}}};
+}
+/** Semente B7a: 4 itens com due -1/0/+1/+3 no dia local do instante dado. */
+export function sementeRevisao(instanteMs = INSTANTE_CONGELADO_MS) {
+  const hoje = diaLocalDe(Math.floor(instanteMs / 1000));
+  const defs = [{question: 'O que o teorema garante?', due: hoje - 1}, {question: 'Qual é a derivada de x^2?', due: hoje},
+    {question: 'Quando uma matriz é diagonalizável?', due: hoje + 1}, {question: 'O que é uma série convergente?', due: hoje + 3}];
+  return {...montarSementeRevisao(defs), vencendoHoje: 2, hoje};
+}
+/** Mesa limpa: um item vencendo só daqui a `diasFuturos` dias. */
+export function sementeRevisaoFutura(diasFuturos = 30, instanteMs = INSTANTE_CONGELADO_MS) {
+  const hoje = diaLocalDe(Math.floor(instanteMs / 1000));
+  const due = hoje + diasFuturos;
+  return {...montarSementeRevisao([{question: 'O que o teorema garante?', due}]), vencendoHoje: 0, hoje, due};
+}
+/** Grava review.json/review-schedule.json em `dir` (cria a pasta). */
+export function escreverSementeRevisao(dir, semente) {
+  mkdirSync(dir, {recursive: true});
+  writeFileSync(path.join(dir, 'review.json'), `${JSON.stringify(semente.reviewStore, null, 1)}\n`);
+  writeFileSync(path.join(dir, 'review-schedule.json'), `${JSON.stringify(semente.scheduleStore, null, 1)}\n`);
+}
+/** O `studyPlan` limpo: uma tarefa só, marcada e sem texto. */
+export function planoLimpo() {
+  return {tasks: [{id: 'tarefa-mesa-limpa', text: '', done: true, pdf: '', page: 0}], notes: '', exams: [], examDismissedOn: ''};
+}
+/** Grava a revisão de mesa limpa em `dirEstudo` e devolve o plano limpo. */
+export function escreverSementeMesaLimpa(dirEstudo, instanteMs = INSTANTE_CONGELADO_MS) {
+  const semente = sementeRevisaoFutura(30, instanteMs);
+  escreverSementeRevisao(dirEstudo, semente);
+  return {plano: planoLimpo(), hoje: semente.hoje, due: semente.due};
+}
+function dataLocalDe(ms) {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+/** Plano congelado normal ou vazio, com a prova em +3 dias do instante. Tarefa sem `pdf` vai com `page: 0`,
+ *  a forma que os dois apps gravam no boot (captura real 17/12; OK Duet 04:25). */
+export function planoCongelado(cena = 'normal', instanteMs = INSTANTE_CONGELADO_MS) {
+  if (cena === 'vazio') return {tasks: [], notes: 'Notas sintéticas do plano vazio.', exams: [], examDismissedOn: ''};
+  return {tasks: [
+    {id: 'tarefa-b7-1', text: 'Ler o capítulo 1 do livro sintético', done: true, pdf: '', page: 0},
+    {id: 'tarefa-b7-2', text: 'Fazer o exercício 1.2 (f(3))', done: false, pdf: '', page: 0},
+    {id: 'tarefa-b7-3', text: 'Revisar limites e continuidade', done: false, pdf: '', page: 0},
+  ], notes: 'Plano sintético da prova B.7.', exams: [{id: 'prova-b7-1', date: dataLocalDe(instanteMs + 3 * 24 * 60 * 60 * 1000), name: 'Simulado sintético B.7'}], examDismissedOn: ''};
+}
+function planoComProvaB11f6(instanteMs) {
+  return {tasks: [{id: 'tarefa-b11f6', text: 'Revisar derivadas', done: false, pdf: '', page: 0}], notes: '',
+    exams: [{id: 'prova-b11f6', date: dataLocalDe(instanteMs + 3 * 24 * 60 * 60 * 1000), name: 'Simulado B.11f6'}], examDismissedOn: ''};
+}
+/** A loja `study-stats.json` congelada (objeto novo a cada chamada). */
+export function montarStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS) {
+  const hoje = diaDoInstante(instanteMs);
+  const activity = {};
+  const segundosPorDia = [1800, 2700, 1200, 3600, 900, 2400];
+  for (let i = 0; i < 6; i++) activity[String(hoje - i)] = {[CURSO_ID_CONGELADO]: {seconds: segundosPorDia[i], sessions: 1 + (i % 3)}};
+  const prompts = Array.from({length: 4}, (_, i) => ({id: `semente-b7-${i}`, day: hoje - i, courseId: CURSO_ID_CONGELADO,
+    engine: 'opencode', model: 'fake-opencode', attempt: 1}));
+  const timer = {running: true, idle: false, held: false, courseId: CURSO_ID_CONGELADO,
+    startedAt: instanteMs - SEGUNDOS_TIMER * 1000, seconds: SEGUNDOS_TIMER, lastSession: null};
+  return {version: 1, activity, prompts, usage: {}, meta: {
+    createdAt: Math.floor((instanteMs - 6 * 24 * 60 * 60 * 1000) / 1000), activeAt: Math.floor(instanteMs / 1000),
+    resetAt: 0, frozen: true, beats: {[CURSO_ID_CONGELADO]: 0}, timer, boot: {id: '', at: 0}, seen: [], seenStable: [],
+  }};
+}
+export function textoStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS) {
+  return `${JSON.stringify(montarStoreStatsCongelado(instanteMs), null, 1)}\n`;
+}
+function canonizar(valor) {
+  if (valor === null || typeof valor !== 'object') {
+    if (valor === undefined) return 'null';
+    if (typeof valor === 'number' && !Number.isFinite(valor)) return 'null';
+    return JSON.stringify(valor);
+  }
+  if (Array.isArray(valor)) return `[${valor.map((item) => canonizar(item === undefined ? null : item)).join(',')}]`;
+  const chaves = Object.keys(valor).filter((chave) => valor[chave] !== undefined).sort();
+  return `{${chaves.map((chave) => `${JSON.stringify(chave)}:${canonizar(valor[chave])}`).join(',')}}`;
+}
+/** Campos que o FIEL grava no boot (lista explícita e versionada; Duet 17/12 04:25). Saem só da comparação
+ *  declarado × disco; entre os lados, depois do boot, o porte tem de gravar o mesmo valor que o fiel
+ *  (`metadadoDoPar` compara). `studyStats.meta.frozen`: `recordActivity` do boot fiel grava `false`
+ *  (`desk/src/study-data/statistics.cjs:359`). Projeção legado (17/12): `conversations[].delivery`,
+ *  `[].messages`, `[].nativeEstablished` e `[].nativeTurns` são reescritos no boot quando há turno em
+ *  voo/.turn (`desk/course-state-host.cjs:236` → `tutor-engine-host.cjs:199-202` →
+ *  `src/agents/conversations.cjs:457-475`; `.turn` em `conversation-turn.cjs:30/86`); `free.workspaces[].nativePath/rev/updatedAt`
+ *  são gravados no boot por `desk/src/boot-host.mts:102` → `free-boot-recovery.cjs:16/26-27` →
+ *  `free-workspace-store.cjs:112-114`. `activities`, `sidechats`, `mesa-backup` e `ggb` não são
+ *  gravados no boot. Nada sai por omissão. */
+export const CAMPOS_DE_BOOT = Object.freeze(['studyStats.meta.frozen', 'conversations[].delivery',
+  'conversations[].messages', 'conversations[].nativeEstablished', 'conversations[].nativeTurns',
+  'free.workspaces[].nativePath', 'free.workspaces[].rev', 'free.workspaces[].updatedAt']);
+
+function coletarCampo(no, partes, pos, valores) {
+  if (!no || typeof no !== 'object') return;
+  const parte = partes[pos], ehLista = parte.endsWith('[]'), chave = ehLista ? parte.slice(0, -2) : parte;
+  if (ehLista) {
+    if (Array.isArray(no[chave])) for (const item of no[chave]) {
+      if (item && typeof item === 'object') pos === partes.length - 1 ? valores.push(item) : coletarCampo(item, partes, pos + 1, valores);
+    }
+    return;
+  }
+  if (pos === partes.length - 1) { valores.push(no[chave] === undefined ? null : no[chave]); delete no[chave]; return; }
+  if (no[chave] && typeof no[chave] === 'object') coletarCampo(no[chave], partes, pos + 1, valores);
+}
+
+/** Separa os campos de boot da projeção: `{semBoot, valoresDeBoot}` (cópia; a projeção recebida não muda). */
+export function separarCamposDeBoot(projecao) {
+  const semBoot = JSON.parse(JSON.stringify(projecao));
+  /** @type {Record<string, unknown>} */
+  const valoresDeBoot = {};
+  for (const campo of CAMPOS_DE_BOOT) {
+    const valores = [];
+    coletarCampo(semBoot, campo.split('.'), 0, valores);
+    valoresDeBoot[campo] = campo.includes('[]') ? valores : (valores.length ? valores[0] : null);
+  }
+  return {semBoot, valoresDeBoot};
+}
+
+/** sha256 hex do JSON canônico (chaves ordenadas, sem espaços, UTF-8). */
+export function hashEstadoDados(projecao) {
+  if (!projecao || typeof projecao !== 'object' || Array.isArray(projecao)) {
+    throw new Error(`hashEstadoDados: recebido ${JSON.stringify(projecao)}; esperado objeto de projeção do estado de dados`);
+  }
+  return createHash('sha256').update(canonizar(projecao), 'utf8').digest('hex');
+}
+function lerJson(caminho) {
+  if (!existsSync(caminho)) return null;
+  try { return JSON.parse(readFileSync(caminho, 'utf8')); } catch { return {__ilegivel: true}; }
+}
+function normalizarPlano(plano) {
+  if (!plano || typeof plano !== 'object' || Array.isArray(plano)) return null;
+  const tasks = Array.isArray(plano.tasks) ? plano.tasks.map((t) => ({id: String(t?.id ?? ''), text: String(t?.text ?? ''),
+    done: !!t?.done, pdf: String(t?.pdf ?? ''), page: Number(t?.page ?? 0)})) : [];
+  const exams = Array.isArray(plano.exams) ? plano.exams.map((e) => ({id: String(e?.id ?? ''), date: String(e?.date ?? ''), name: String(e?.name ?? '')})) : [];
+  return {tasks, notes: String(plano.notes ?? ''), exams, examDismissedOn: String(plano.examDismissedOn ?? '')};
+}
+function normalizarStats(stats) {
+  if (!stats || typeof stats !== 'object' || Array.isArray(stats)) return null;
+  const meta = stats.meta && typeof stats.meta === 'object' ? stats.meta : {};
+  const t = meta.timer && typeof meta.timer === 'object' ? meta.timer : {};
+  const timer = {running: t.running ?? null, idle: t.idle ?? null, held: t.held ?? null,
+    courseId: t.courseId ?? null, startedAt: t.startedAt ?? null, seconds: t.seconds ?? null, lastSession: t.lastSession ?? null};
+  return {version: stats.version ?? null, activity: stats.activity ?? {}, prompts: stats.prompts ?? [], usage: stats.usage ?? {},
+    meta: {createdAt: meta.createdAt ?? null, resetAt: meta.resetAt ?? null, frozen: meta.frozen ?? null, timer}};
+}
+function sha256Texto(texto) {
+  return createHash('sha256').update(texto).digest('hex');
+}
+function arquivosSob(raiz) {
+  if (!existsSync(raiz)) return [];
+  const encontrados = [];
+  const pilha = [raiz];
+  while (pilha.length) {
+    const atual = pilha.pop();
+    for (const entrada of readdirSync(atual, {withFileTypes: true}).sort((a, b) => a.name.localeCompare(b.name))) {
+      const abs = path.join(atual, entrada.name);
+      if (entrada.isDirectory()) pilha.push(abs);
+      else if (entrada.isFile()) encontrados.push(path.relative(raiz, abs).split(path.sep).join('/'));
+    }
+  }
+  return encontrados.sort();
+}
+function digestPasta(raiz) {
+  if (!existsSync(raiz) || !statSync(raiz).isDirectory()) return null;
+  const arquivos = arquivosSob(raiz).map((rel) => ({caminho: rel,
+    sha256: sha256Texto(readFileSync(path.join(raiz, ...rel.split('/'))).toString('base64'))}));
+  /* Lista de arquivos, não projeção: hashEstadoDados recusa array (achado na captura real 17/12, livros/ do porte). */
+  return createHash('sha256').update(canonizar(arquivos), 'utf8').digest('hex');
+}
+function lerNotas(pastaCurso) {
+  const dir = pastaCurso ? path.join(pastaCurso, 'Notas') : '';
+  if (!dir || !existsSync(dir)) return [];
+  return arquivosSob(dir).filter((rel) => rel.endsWith('.md')).map((rel) => ({
+    caminho: rel, sha256: sha256Texto(readFileSync(path.join(dir, ...rel.split('/')), 'utf8'))}));
+}
+function projetarFiel(raiz) {
+  const desk = lerJson(path.join(raiz, 'desk.json')) || {};
+  const config = lerJson(path.join(raiz, 'config.json')) || {};
+  const cursoId = String(desk.courseId ?? config.courses?.[0]?.id ?? CURSO_ID);
+  const plano = desk.studyPlan ?? desk.courseStates?.[cursoId]?.studyPlan ?? desk.courseStates?.[cursoId]?.state?.studyPlan ?? null;
+  const pastaCurso = config.courses?.[0]?.path ? String(config.courses[0].path) : '';
+  return {versao: 1, cursoId, studyPlan: normalizarPlano(plano),
+    study: projetarEstudoFiel(desk, cursoId), pdfs: projetarPdfsFiel(desk, cursoId),
+    review: lerJson(path.join(raiz, 'review.json')), reviewSchedule: lerJson(path.join(raiz, 'review-schedule.json')),
+    pdfNotes: lerJson(path.join(raiz, 'pdf-notes.json')), studyStats: normalizarStats(lerJson(path.join(raiz, 'study-stats.json'))),
+    cards: projetarCardsFiel(raiz), conversations: projetarConversasFiel(raiz),
+    examRounds: projetarExamRoundsFiel(raiz), pending: projetarPending(raiz),
+    chatLibrary: projetarChatLibraryFiel(raiz),
+    arquivosXopp: projetarArquivosXopp(raiz), arquivosPdf: projetarArquivosPdf(raiz),
+    free: projetarFreeFiel(raiz, desk), activities: projetarActivitiesFiel(raiz),
+    sidechats: projetarSidechatsFiel(raiz), mesaBackup: projetarMesaBackup(raiz), ggb: projetarGgbFiel(raiz),
+    notas: lerNotas(pastaCurso), livrosDigest: digestPasta(path.join(raiz, 'livros'))};
+}
+function projetarPorte(raiz) {
+  const estado = lerJson(path.join(raiz, 'estado.json')) || {};
+  const config = lerJson(path.join(raiz, 'config.json')) || {};
+  const cursoId = String(estado.courseId ?? config.courses?.[0]?.id ?? CURSO_ID);
+  const estudo = path.join(raiz, 'estudo');
+  const pastaCurso = config.courses?.[0]?.path ? String(config.courses[0].path) : '';
+  return {versao: 1, cursoId, studyPlan: normalizarPlano(estado.studyPlan),
+    study: projetarEstudoPorte(estado), pdfs: projetarPdfsPorte(estado),
+    review: lerJson(path.join(estudo, 'review.json')), reviewSchedule: lerJson(path.join(estudo, 'review-schedule.json')),
+    pdfNotes: lerJson(path.join(estudo, 'pdf-notes.json')), studyStats: normalizarStats(lerJson(path.join(estudo, 'study-stats.json'))),
+    cards: projetarCardsPorte(raiz), conversations: projetarConversasPorte(raiz),
+    examRounds: projetarExamRoundsPorte(raiz), pending: projetarPending(raiz),
+    chatLibrary: projetarChatLibraryPorte(raiz),
+    arquivosXopp: projetarArquivosXopp(raiz), arquivosPdf: projetarArquivosPdf(raiz),
+    free: projetarFreePorte(estado), activities: projetarActivitiesPorte(raiz),
+    sidechats: projetarSidechatsPorte(raiz), mesaBackup: projetarMesaBackup(raiz), ggb: projetarGgbPorte(raiz),
+    notas: lerNotas(pastaCurso), livrosDigest: digestPasta(path.join(raiz, 'livros'))};
+}
+function projetarEstado(lado, raiz) {
+  return lado === 'fiel' ? projetarFiel(raiz) : projetarPorte(raiz);
+}
+export function exigirOpcao(condicao, mensagem) { if (!condicao) throw new Error(mensagem); }
+export function rotuloDe(ms) {
+  const d = new Date(ms);
+  const pad2 = (n) => String(n).padStart(2, '0');
+  return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+export function gravarJson(caminho, valor, espacos = 2) {
+  mkdirSync(path.dirname(caminho), {recursive: true});
+  writeFileSync(caminho, `${JSON.stringify(valor, null, espacos)}\n`);
+}
+function prepararPreset(nome, opcoes) {
+  const instanteMs = Number.isFinite(opcoes.instanteMs) ? Number(opcoes.instanteMs) : INSTANTE_CONGELADO_MS;
+  if (nome === 'mesa-limpa') return {instanteMs, plano: planoLimpo(), review: sementeRevisaoFutura(30, instanteMs), stats: false};
+  if (nome === 'plano-congelado' || nome === 'plano-congelado-vazio') {
+    const cena = nome === 'plano-congelado-vazio' ? 'vazio' : (opcoes.cena || 'normal');
+    return {instanteMs, plano: planoCongelado(cena, instanteMs), review: sementeRevisao(instanteMs), stats: true};
+  }
+  if (nome === 'revisao-b7a') return {instanteMs, plano: planoLimpo(), review: sementeRevisao(instanteMs), stats: false};
+  if (nome === 'plano-com-prova-b11f6') return {instanteMs, plano: planoComProvaB11f6(instanteMs), review: null, stats: false};
+  throw new Error(`montarEstadoTravado: nome=${JSON.stringify(nome)}; esperado um de ${NOMES_ESTADO_TRAVADO.join(', ')}`);
+}
+function copiarFixtureLivros(raiz, fixture) {
+  const origem = fixture && typeof fixture.livros === 'string' ? fixture.livros : '';
+  if (!origem || !existsSync(origem)) return;
+  const destino = path.join(raiz, 'livros');
+  if (path.resolve(origem) === path.resolve(destino)) return;
+  rmSync(destino, {recursive: true, force: true});
+  cpSync(origem, destino, {recursive: true});
+}
+function copiarFixtureNotas(pastaCurso, fixture, cursoId) {
+  const origem = fixture && typeof fixture.notas === 'string' ? fixture.notas : '';
+  if (!origem || !existsSync(origem)) return;
+  const destino = path.join(pastaCurso, 'Notas');
+  for (const dir of [path.join(origem, 'Notas'), path.join(origem, cursoId, 'Notas')]) {
+    if (!existsSync(dir)) continue;
+    mkdirSync(destino, {recursive: true});
+    for (const nome of readdirSync(dir)) {
+      if (nome.endsWith('.md')) cpSync(path.join(dir, nome), path.join(destino, nome));
+    }
+  }
+}
+function escreverConfigFiel(raiz, ctx) {
+  const pastaCurso = path.resolve(raiz, ctx.pastaCurso);
+  mkdirSync(path.join(pastaCurso, 'Notas'), {recursive: true});
+  const curso = {id: ctx.cursoId, name: ctx.nomeCurso, path: pastaCurso, folder: pastaCurso, workspaceId: ctx.cursoId,
+    ...(ctx.kindCurso ? {kind: ctx.kindCurso} : {}),
+    live: {structure: [{id: 'leitura-1', label: 'Enunciado', type: 'pdf'}]}};
+  gravarJson(path.join(raiz, 'config.json'), {vaultPath: ctx.vaultPath ?? raiz, courses: [curso],
+    desk: {panels: {[ctx.cursoId]: [{label: 'Enunciado', toggle: 'Formulário'}]}}});
+  return pastaCurso;
+}
+function escreverConfigPorte(raiz, ctx) {
+  const pastaCurso = path.resolve(raiz, ctx.pastaCurso);
+  mkdirSync(pastaCurso, {recursive: true});
+  gravarJson(path.join(raiz, 'config.json'), {vaultPath: '', runtimePath: raiz, piPath: '', claudePath: '', xournalPath: '',
+    opencodePath: ctx.opencodePath ?? '', courses: [{id: ctx.cursoId, name: ctx.nomeCurso, path: pastaCurso, color: '#graphite'}], hiddenCourses: []});
+  return pastaCurso;
+}
+function criarSessaoFiel(raiz, ctx) {
+  if (typeof ctx.criarSessao === 'function') return ctx.criarSessao({runtime: raiz, courseId: ctx.cursoId, engine: 'opencode'});
+  if (typeof ctx.sessao === 'string' && ctx.sessao) return ctx.sessao;
+  const dir = path.join(raiz, 'conversations');
+  mkdirSync(dir, {recursive: true});
+  const arquivo = path.join(dir, `opencode-${UUID_SESSAO_SINTETICA}.json`);
+  gravarJson(arquivo, {schemaVersion: 1, engine: 'opencode', id: UUID_SESSAO_SINTETICA, nativeSessionId: null,
+    nativeEstablished: false, courseId: ctx.cursoId, started: ctx.instanteMs, preview: ''});
+  return arquivo;
+}
+function escreverLojas(dir, ctx) {
+  mkdirSync(dir, {recursive: true});
+  if (ctx.review) escreverSementeRevisao(dir, ctx.review);
+  if (ctx.pdfNotes) writeFileSync(path.join(dir, 'pdf-notes.json'), ctx.pdfNotes);
+  if (ctx.stats) writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsCongelado(ctx.instanteMs));
+}
+/** Cena de backup sintética dos roteiros de Restaurar/Prévia: dois snapshots
+ *  válidos (o mais novo manual, o anterior automático), ledger no destino e
+ *  `mesa-backup.json` apontando para ele. Nenhum caminho real nem credencial;
+ *  o destino fica fora do runtime (quem chama decide a pasta). */
+export const BACKUP_PREVIA_SNAPSHOTS = Object.freeze([
+  Object.freeze({
+    id: 'snap-20261214T145900000Z-a1b2c3',
+    created: '2026-12-14T14:59:00.000Z',
+    reason: 'manual',
+    label: '',
+    entries: Object.freeze([
+      Object.freeze({path: 'config.json', kind: 'live', texto: '{"sintese":"config restaurada"}\n'}),
+      Object.freeze({path: 'mesa-backup.json', kind: 'live', texto: '{"sintese":"backup restaurado"}\n'}),
+      Object.freeze({path: 'backup-sintetico/nota.txt', kind: 'live', texto: 'nota sintetica restaurada\n'}),
+    ]),
+  }),
+  Object.freeze({
+    id: 'snap-20261213T120000000Z-b4c5d6',
+    created: '2026-12-13T12:00:00.000Z',
+    reason: 'auto',
+    label: '',
+    entries: Object.freeze([
+      Object.freeze({path: 'config.json', kind: 'live', texto: '{"sintese":"config antiga"}\n'}),
+      Object.freeze({path: 'backup-sintetico/nota-antiga.txt', kind: 'live', texto: 'nota sintetica antiga\n'}),
+    ]),
+  }),
+]);
+/** Entradas do snapshot ordenadas por caminho (como o snapshot fiel): bytes,
+ *  sha256 e total, para o manifesto e a conferência dos roteiros. */
+export function resumoSnapshotBackupPrevia(snapshot) {
+  const entradas = [...snapshot.entries].map((item) => {
+    const bytes = Buffer.from(item.texto, 'utf8');
+    return {path: item.path, kind: item.kind, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), texto: item.texto};
+  }).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  const total = entradas.reduce((soma, entrada) => soma + entrada.bytes, 0);
+  return {id: snapshot.id, created: snapshot.created, reason: snapshot.reason, label: snapshot.label || '', entries: entradas, count: entradas.length, bytes: total};
+}
+function escreverSementeBackupPrevia(raiz, destino) {
+  const raizAbs = path.resolve(raiz);
+  const destinoAbs = path.resolve(destino);
+  exigirOpcao(destinoAbs !== raizAbs && !destinoAbs.startsWith(raizAbs + path.sep),
+    `escreverSementeBackupPrevia: destinoBackup=${JSON.stringify(destino)}; esperado pasta fora do runtime ${JSON.stringify(raiz)}`);
+  rmSync(destinoAbs, {recursive: true, force: true});
+  mkdirSync(path.join(destinoAbs, 'snapshots'), {recursive: true});
+  const resumos = BACKUP_PREVIA_SNAPSHOTS.map(resumoSnapshotBackupPrevia);
+  for (const resumo of resumos) {
+    const dir = path.join(destinoAbs, 'snapshots', resumo.id);
+    mkdirSync(path.join(dir, 'data'), {recursive: true});
+    for (const entrada of resumo.entries) {
+      const arquivo = path.join(dir, 'data', ...entrada.path.split('/'));
+      mkdirSync(path.dirname(arquivo), {recursive: true});
+      writeFileSync(arquivo, entrada.texto);
+    }
+    const manifesto = {
+      format: 1, id: resumo.id, created: resumo.created, reason: resumo.reason, label: resumo.label,
+      deskVersion: '1.5.3', host: {platform: 'sintetico', node: 'sintetico'},
+      runtime: {path: '/sintetico/runtime'}, materials: [],
+      policy: {binaries: 'include', excluded: 0, excludedBytes: 0, externalAllowlist: 0},
+      counts: {entries: resumo.count, bytes: resumo.bytes, excluded: 0, skipped: 0},
+      entries: resumo.entries.map(({path: rel, kind, bytes, sha256}) => ({path: rel, kind, bytes, sha256})),
+    };
+    writeFileSync(path.join(dir, 'manifest.json'), `${JSON.stringify(manifesto, null, 2)}\n`);
+    writeFileSync(path.join(dir, 'excluded.json'), `${JSON.stringify({excluded: [], warnings: []}, null, 2)}\n`);
+  }
+  const recente = resumos[0];
+  const ledger = {
+    lastBackupAt: recente.created, lastSnapshotId: recente.id, lastError: '',
+    lastResult: {snapshotId: recente.id, created: recente.created, entries: recente.count, bytes: recente.bytes, excluded: 0, skippedBinary: 0, warnings: [], ms: 12},
+    auto: {attemptedAt: '', snapshotId: '', error: ''}, gitError: '', gitAt: '',
+  };
+  writeFileSync(path.join(destinoAbs, 'ledger.json'), `${JSON.stringify(ledger, null, 2)}\n`);
+  writeFileSync(path.join(raizAbs, 'mesa-backup.json'), `${JSON.stringify({destination: destinoAbs}, null, 2)}\n`);
+  return {destino: destinoAbs, snapshots: resumos};
+}
+/* O estudo vazio que os dois apps gravam no primeiro salvamento (`cleanStudy`, `desk-state-sanitize.cjs:83,95`). */
+const ESTUDO_VAZIO = Object.freeze({title: '', xopp: ''});
+function montarLadoFiel(raiz, ctx) {
+  mkdirSync(path.join(raiz, 'config'), {recursive: true});
+  mkdirSync(path.join(raiz, 'home'), {recursive: true});
+  mkdirSync(path.join(raiz, 'tmp'), {recursive: true});
+  escreverLojas(raiz, ctx);
+  const pastaCurso = escreverConfigFiel(raiz, ctx);
+  const sessao = criarSessaoFiel(raiz, ctx);
+  const desk = {courseId: ctx.cursoId, session: sessao, studyPlan: ctx.plano,
+    courseStates: {[ctx.cursoId]: {session: sessao, sessions: [{path: sessao}], studyPlan: ctx.plano, state: {studyPlan: ctx.plano},
+      study: ctx.extrasDesk.study ?? ESTUDO_VAZIO, ...ctx.extrasCurso}},
+    theme: ctx.tema === 'escuro' ? 'dark' : 'light', ...(ctx.semUiLanguage ? {} : {uiLanguage: ctx.uiLanguage}), bounds: ctx.bounds,
+    releaseNotesSeen: ctx.releaseNotesSeen, pdfs: [], ...ctx.extrasDesk};
+  gravarJson(path.join(raiz, 'desk.json'), desk);
+  gravarJson(path.join(raiz, 'estado.json'), {theme: desk.theme, ...(ctx.semUiLanguage ? {} : {uiLanguage: ctx.uiLanguage}), bounds: ctx.bounds, releaseNotesSeen: ctx.releaseNotesSeen, ...ctx.extrasEstado});
+  return pastaCurso;
+}
+function montarLadoPorte(raiz, ctx) {
+  mkdirSync(path.join(raiz, ctx.cursoId), {recursive: true});
+  mkdirSync(path.join(raiz, 'dados'), {recursive: true});
+  const estudo = path.join(raiz, 'estudo');
+  escreverLojas(estudo, ctx);
+  /* Sem `session` no estado o app cria uma conversa vazia na abertura, como a 1.5.3 sem `session` no
+     desk.json; a semente do fiel já a declarava e a do porte não (par de Estatísticas, 18/12). */
+  let sessaoDoEstado = {};
+  if (ctx.tutorSessoes) {
+    /* A loja antiga fica preservada (o app não a lê mais para dados); a loja
+       atual é `conversations/opencode-<uuid>.json`, como na fiel. */
+    gravarJson(path.join(estudo, 'tutor-sessoes.json'), {counter: 1, current: 'ses_local_1', selecao: null, resumos: {},
+      sessions: [{id: 'ses_local_1', path: 'tutor/ses_local_1', label: ctx.rotuloSessao ?? rotuloDe(ctx.instanteMs), preview: '',
+        started: ctx.instanteMs, engine: 'opencode', origin: 'mesa', model: '', instruida: false}]});
+    const sessao = path.join(raiz, 'conversations', `opencode-${UUID_SESSAO_SINTETICA}.json`);
+    sessaoDoEstado = {courseId: ctx.cursoId, session: sessao, courseStates: {[ctx.cursoId]: {session: sessao, sessions: [{path: sessao}]}}};
+    gravarJson(sessao, {
+      schemaVersion: 1, engine: 'opencode', id: UUID_SESSAO_SINTETICA, nativeSessionId: null,
+      nativeEstablished: false, courseId: ctx.cursoId, started: ctx.instanteMs, preview: '',
+    });
+  }
+  const pastaCurso = escreverConfigPorte(raiz, ctx);
+  gravarJson(path.join(raiz, 'estado.json'), {theme: ctx.tema === 'escuro' ? 'dark' : 'light', chatWidth: 390, pdfSplit: 0.5,
+    releaseNotesSeen: ctx.releaseNotesSeen, ...(ctx.semUiLanguage ? {} : {uiLanguage: ctx.uiLanguage}), studyPlan: ctx.plano,
+    study: ESTUDO_VAZIO, ...sessaoDoEstado, ...ctx.extrasEstado});
+  gravarJson(path.join(raiz, 'janela-limites.json'), ctx.bounds);
+  return pastaCurso;
+}
+/** Monta o estado travado no lado pedido e devolve o hash lido do disco. @param {string} nome @param {Record<string, any>} opcoes */
+export function montarEstadoTravado(nome, opcoes = {}) {
+  exigirOpcao(NOMES_ESTADO_TRAVADO.includes(nome), `montarEstadoTravado: nome=${JSON.stringify(nome)}; esperado um de ${NOMES_ESTADO_TRAVADO.join(', ')}`);
+  exigirOpcao(opcoes.lado === 'fiel' || opcoes.lado === 'porte', `montarEstadoTravado: lado=${JSON.stringify(opcoes.lado)}; esperado 'fiel' ou 'porte'`);
+  exigirOpcao(typeof opcoes.raiz === 'string' && opcoes.raiz !== '', `montarEstadoTravado: raiz=${JSON.stringify(opcoes.raiz)}; esperado caminho não vazio`);
+  const preset = prepararPreset(nome, opcoes);
+  const tema = opcoes.tema === 'escuro' ? 'escuro' : 'claro';
+  const cursoId = opcoes.cursoId ?? CURSO_ID;
+  const nomeCurso = opcoes.nomeCurso ?? MARCADOR_PADRAO;
+  const ctx = {...preset, tema, cursoId, nomeCurso, vaultPath: opcoes.vaultPath, opencodePath: opcoes.opencodePath,
+    pastaCurso: opcoes.pastaCurso ?? (opcoes.lado === 'fiel' ? nomeCurso : cursoId),
+    sessao: opcoes.sessao, criarSessao: opcoes.criarSessao, kindCurso: opcoes.kindCurso, bounds: opcoes.bounds ?? BOUNDS_PADRAO,
+    uiLanguage: opcoes.uiLanguage ?? 'pt-BR', semUiLanguage: opcoes.semUiLanguage === true, rotuloSessao: opcoes.rotuloSessao,
+    releaseNotesSeen: opcoes.releaseNotesSeen ?? '1.5.3',
+    extrasDesk: opcoes.extrasDesk ?? {}, extrasEstado: opcoes.extrasEstado ?? {}, extrasCurso: opcoes.extrasCurso ?? {},
+    pdfNotes: opcoes.pdfNotes ?? TEXTO_PDF_NOTES_VAZIO, tutorSessoes: opcoes.tutorSessoes ?? true};
+  const raiz = path.resolve(opcoes.raiz);
+  mkdirSync(raiz, {recursive: true});
+  copiarFixtureLivros(raiz, opcoes.fixture);
+  const pastaCurso = opcoes.lado === 'fiel' ? montarLadoFiel(raiz, ctx) : montarLadoPorte(raiz, ctx);
+  copiarFixtureNotas(pastaCurso, opcoes.fixture, ctx.cursoId);
+  if (opcoes.backupPrevia === true) {
+    const destino = typeof opcoes.destinoBackup === 'string' && opcoes.destinoBackup !== ''
+      ? opcoes.destinoBackup
+      : path.join(path.dirname(raiz), 'backup-destino');
+    escreverSementeBackupPrevia(raiz, destino);
+  }
+  const projecao = projetarEstado(opcoes.lado, raiz);
+  return {nome, lado: opcoes.lado, raiz, hash: hashEstadoDados(separarCamposDeBoot(projecao).semBoot), arquivos: arquivosSob(raiz), estado: projecao};
+}
+/** Hash da projeção lida do disco agora (sem boot), para estados pós-gesto determinísticos. */
+export function hashEstadoAtual({nome, lado, raiz}) {
+  exigirOpcao(NOMES_ESTADO_TRAVADO.includes(nome), `hashEstadoAtual: nome=${JSON.stringify(nome)}; esperado um de ${NOMES_ESTADO_TRAVADO.join(', ')}`);
+  exigirOpcao(lado === 'fiel' || lado === 'porte', `hashEstadoAtual: lado=${JSON.stringify(lado)}; esperado 'fiel' ou 'porte'`);
+  exigirOpcao(typeof raiz === 'string' && raiz !== '', `hashEstadoAtual: raiz=${JSON.stringify(raiz)}; esperado caminho não vazio`);
+  return hashEstadoDados(separarCamposDeBoot(projetarEstado(lado, raiz)).semBoot);
+}
+
+/** Lê o disco depois do boot e confere o hash contra o declarado. @param {{nome: string, lado: string, raiz: string, hashDeclarado: string}} opcoes */
+export function conferirEstadoTravado({nome, lado, raiz, hashDeclarado}) {
+  exigirOpcao(NOMES_ESTADO_TRAVADO.includes(nome), `conferirEstadoTravado: nome=${JSON.stringify(nome)}; esperado um de ${NOMES_ESTADO_TRAVADO.join(', ')}`);
+  exigirOpcao(lado === 'fiel' || lado === 'porte', `conferirEstadoTravado: lado=${JSON.stringify(lado)}; esperado 'fiel' ou 'porte'`);
+  exigirOpcao(typeof raiz === 'string' && raiz !== '', `conferirEstadoTravado: raiz=${JSON.stringify(raiz)}; esperado caminho não vazio`);
+  const divergencias = [];
+  const arquivosObrigatorios = lado === 'fiel' ? ['desk.json', 'config.json'] : ['estado.json', 'config.json'];
+  for (const nomeArquivo of arquivosObrigatorios) if (!existsSync(path.join(raiz, nomeArquivo))) divergencias.push(`arquivo ausente: ${nomeArquivo}`);
+  const projecao = projetarEstado(lado, raiz);
+  const {semBoot, valoresDeBoot} = separarCamposDeBoot(projecao);
+  const hash = hashEstadoDados(semBoot);
+  if (typeof hashDeclarado !== 'string' || hashDeclarado === '') {
+    divergencias.push(`hashDeclarado=${JSON.stringify(hashDeclarado)}; esperado sha256 hex de 64 caracteres`);
+  } else if (hash !== hashDeclarado) {
+    divergencias.push(`hash ${hash} != declarado ${hashDeclarado} (estado ${nome}, lado ${lado})`);
+  }
+  return {hash, ok: divergencias.length === 0, hashDeclarado, divergencias, projecao, valoresDeBoot};
+}
+/** Metadado do par: hash declarado + hashes conferidos no disco dos dois lados; `valido` exige os dois conferindo
+ *  e o mesmo valor de boot nos dois lados (Duet 04:25). */
+export function metadadoDoPar(estado, ladoFiel, ladoPorte) {
+  const bootFiel = ladoFiel.conferencia?.valoresDeBoot ?? null;
+  const bootPorte = ladoPorte.conferencia?.valoresDeBoot ?? null;
+  const divergenciaBoot = CAMPOS_DE_BOOT.filter((campo) => JSON.stringify(bootFiel?.[campo] ?? null) !== JSON.stringify(bootPorte?.[campo] ?? null))
+    .map((campo) => `${campo}: fiel=${JSON.stringify(bootFiel?.[campo] ?? null)} porte=${JSON.stringify(bootPorte?.[campo] ?? null)}`);
+  return {estado, hashDeclarado: ladoFiel.hashDeclarado, hashFiel: ladoFiel.conferencia?.hash ?? null,
+    hashPorte: ladoPorte.conferencia?.hash ?? null, camposDeBoot: {fiel: bootFiel, porte: bootPorte}, divergenciaBoot,
+    valido: !!(ladoFiel.conferencia?.ok && ladoPorte.conferencia?.ok) && divergenciaBoot.length === 0};
+}

@@ -10,6 +10,21 @@
    a config real do usuário nunca é tocada. Sem config gravada e sem a
    costura virgem, o comportamento das provas B.1–B.5 (curso sintético)
    segue intacto pelo caminho legado injetado. */
+/* Núcleos gerados da cópia fiel (`casca-real/src/generated`, intocáveis):
+   `normalizeHidden` (`desk/config.cjs:192-214` → `core/config.bend`) e
+   `hiddenAfterSave`/`mergeCourses` (`desk/courses.cjs:147-173,185-190` →
+   `core/courses.bend`) usam o MESMO artefato da 1.5.3, sem regra à mão. */
+import configCore from './src/generated/config.core.js';
+import coursesCore from './src/generated/courses.core.js';
+
+/** Rótulos padrão das matérias descobertas no cofre (`desk/courses.cjs:5`,
+ *  cópia exata; nomes da config vencem por id em `descobrirCursosConfig`). */
+export const DEFAULT_LABELS = Object.freeze({
+  'Calculus I': 'Cálculo I',
+  'Discrete Math': 'Matemática Discreta',
+  'Physics I': 'Física I',
+  'Algorithms II': 'Algoritmos II',
+});
 
 /**
  * @typedef {{
@@ -208,13 +223,275 @@ export function normalizarMateriaConfig(bruto) {
   return cor ? {...materia, color: cor} : materia;
 }
 
+/* ---------- ocultas (#516/#665-1/#706-2), espelho de desk/courses.cjs ---------- */
+
+/** @param {unknown} valor @returns {string} plataforma do host, sem `process` no webview */
+function plataformaPadraoConfig() {
+  return typeof process !== 'undefined' && process && typeof process.platform === 'string' ? process.platform : 'darwin';
+}
+
+/** @param {string} plataforma @returns {boolean} darwin/win32 dobram; linux casa exato */
+function dobraIdentidadeConfig(plataforma) {
+  return plataforma === 'darwin' || plataforma === 'win32';
+}
+
+/** @param {string} texto @returns {string} `path.posix.normalize` puro (sem node:path na webview) */
+function normalizarCaminhoPosixConfig(texto) {
+  if (!texto) return '.';
+  const absoluto = texto.startsWith('/');
+  const saida = [];
+  for (const parte of texto.split('/')) {
+    if (!parte || parte === '.') continue;
+    if (parte === '..') {
+      if (saida.length && saida[saida.length - 1] !== '..') saida.pop();
+      else if (!absoluto) saida.push('..');
+    } else saida.push(parte);
+  }
+  const junto = saida.join('/');
+  return absoluto ? `/${junto}` : (junto || '.');
+}
+
+/** @param {string} texto @returns {string} `path.win32.normalize` puro */
+function normalizarCaminhoWin32Config(texto) {
+  const entrada = texto.replace(/\//g, '\\');
+  let prefixo = '';
+  let resto = entrada;
+  if (entrada.startsWith('\\\\')) {
+    const partes = entrada.slice(2).split('\\');
+    const servidor = partes.shift() || '';
+    const recurso = partes.shift() || '';
+    prefixo = `\\\\${servidor}${recurso ? `\\${recurso}` : '\\'}`;
+    resto = partes.join('\\');
+  } else if (/^[A-Za-z]:/.test(entrada)) {
+    prefixo = entrada.slice(0, 2);
+    resto = entrada.slice(2);
+    if (resto.startsWith('\\')) { prefixo += '\\'; resto = resto.slice(1); }
+  } else if (entrada.startsWith('\\')) {
+    prefixo = '\\';
+    resto = entrada.slice(1);
+  }
+  const absoluto = prefixo.endsWith('\\') || prefixo.startsWith('\\\\');
+  const saida = [];
+  for (const parte of resto.split('\\')) {
+    if (!parte || parte === '.') continue;
+    if (parte === '..') {
+      if (saida.length && saida[saida.length - 1] !== '..') saida.pop();
+      else if (!absoluto) saida.push('..');
+    } else saida.push(parte);
+  }
+  const junto = prefixo + saida.join('\\');
+  if (!junto) return '.';
+  return /^[A-Za-z]:$/.test(junto) ? `${junto}.` : junto;
+}
+
+/** @param {unknown} valor @param {string} [plataforma] @returns {string} o `hiddenPath` fiel */
+function caminhoOcultoConfig(valor, plataforma = plataformaPadraoConfig()) {
+  const texto = String(valor ?? '');
+  const semBarra = texto.replace(/[\\/]+$/, '') || texto;
+  if (!semBarra) return '';
+  const normalizado = plataforma === 'win32'
+    ? normalizarCaminhoWin32Config(semBarra)
+    : normalizarCaminhoPosixConfig(semBarra);
+  return dobraIdentidadeConfig(plataforma) ? normalizado.normalize('NFC') : normalizado;
+}
+
+/** O `path.join` do host para os caminhos exibidos das matérias descobertas
+ *  (`discoverCourses`: `path.join(vault, 'Courses', name)`), sem node:path na
+ *  webview: posix no darwin/linux e win32 no Windows. @param {string[]} partes
+ *  @param {string} [plataforma] @returns {string} */
+function juntarCaminhoConfig(partes, plataforma = plataformaPadraoConfig()) {
+  return plataforma === 'win32'
+    ? normalizarCaminhoWin32Config(partes.join('\\'))
+    : normalizarCaminhoPosixConfig(partes.join('/'));
+}
+
+/** @param {unknown} valor @param {string} [plataforma] @returns {string} `path.basename` do host */
+function basenameCaminhoConfig(valor, plataforma = plataformaPadraoConfig()) {
+  const texto = String(valor ?? '');
+  const limpo = texto.replace(plataforma === 'win32' ? /[\\/]+$/ : /\/+$/g, '');
+  if (!limpo) return '';
+  const partes = limpo.split(plataforma === 'win32' ? /[\\/]/ : /\//);
+  return partes[partes.length - 1] || '';
+}
+
+/** @param {unknown} valor @param {string} plataforma @returns {string} o `identityOf` fiel */
+function identidadeTextoConfig(valor, plataforma) {
+  const texto = String(valor ?? '');
+  return dobraIdentidadeConfig(plataforma) ? texto.normalize('NFC').toLowerCase() : texto;
+}
+
+/** @param {any} entrada @param {string} plataforma @returns {{id: string, path: string}} */
+function entradaIdentidadeConfig(entrada, plataforma) {
+  return {
+    id: identidadeTextoConfig(entrada?.id, plataforma),
+    path: identidadeTextoConfig(caminhoOcultoConfig(entrada?.path, plataforma), plataforma),
+  };
+}
+
+/** @param {{id?: string, path?: string}} a @param {{id?: string, path?: string}} b @returns {boolean} */
+function mesmaIdentidadeConfig(a, b) {
+  return !!((a.id && b.id && a.id === b.id) || (a.path && b.path && a.path === b.path));
+}
+
+/** @param {unknown} valor @returns {{$:'None'}|{$:'Some', value: string}} `stringFact` fiel */
+function fatoTextoConfig(valor) {
+  return valor ? {$: 'Some', value: String(valor)} : {$: 'None'};
+}
+
+/** @param {any[]} itens @returns {any} lista `Con`/`Nil` do núcleo */
+function listaParaNucleoConfig(itens) {
+  let no = {$: 'Nil'};
+  for (let i = itens.length - 1; i >= 0; i -= 1) no = {$: 'Con', head: itens[i], tail: no};
+  return no;
+}
+
+/** @param {any} no @returns {any[]} */
+function listaDoNucleoConfig(no) {
+  const saida = [];
+  for (let atual = no; atual && atual.$ === 'Con'; atual = atual.tail) saida.push(atual.head);
+  return saida;
+}
+
+/** @param {any[]} cursos @returns {any} */
+function paraNucleoCursosConfig(cursos) {
+  return listaParaNucleoConfig(cursos.map((c) => ({
+    id: String(c?.id ?? ''), name: String(c?.name ?? ''), path: String(c?.path ?? ''),
+  })));
+}
+
+/** @param {any} no @returns {Array<{id: string, name: string, path: string}>} */
+function deNucleoCursosConfig(no) {
+  return listaDoNucleoConfig(no).map((c) => ({id: String(c.id), name: String(c.name), path: String(c.path)}));
+}
+
+/** @param {any[]} ocultas @returns {any} */
+function paraNucleoOcultasConfig(ocultas) {
+  return listaParaNucleoConfig(ocultas.map((h) => ({id: String(h?.id ?? ''), path: String(h?.path ?? '')})));
+}
+
+/** @param {any} no @returns {Array<{id: string, path: string}>} */
+function deNucleoOcultasConfig(no) {
+  return listaDoNucleoConfig(no).map((h) => ({id: String(h.id), path: String(h.path)}));
+}
+
+/**
+ * `hiddenCourses` normalizado como a 1.5.3 (`desk/config.cjs:192-214` +
+ * `core/config.bend` via `config.core.js`): campos aparados, id/path
+ * opcionais (os dois vazios descartam o item), lista ausente vazia. Texto
+ * legado do porte vira `{id: texto, path: ''}`; a saída é sempre `{id, path}`.
+ * @param {unknown} bruto
+ * @returns {Array<{id: string, path: string}>}
+ */
+export function normalizarOcultasConfig(bruto) {
+  const lista = Array.isArray(bruto) ? bruto : [];
+  const fatos = lista.map((item) => {
+    if (typeof item === 'string') {
+      return {$: 'HiddenCourseFacts', id: fatoTextoConfig(item), path: {$: 'None'}};
+    }
+    const registro = item && typeof item === 'object' ? /** @type {Record<string, unknown>} */ (item) : {};
+    return {$: 'HiddenCourseFacts', id: fatoTextoConfig(registro.id), path: fatoTextoConfig(registro.path)};
+  });
+  return deNucleoOcultasConfig(configCore.normalizeHidden(listaParaNucleoConfig(fatos)));
+}
+
+/**
+ * O `hiddenCoursesAfterSave` fiel (`desk/courses.cjs:185-190`): quem saiu do
+ * config visível entra; quem voltou (mesmo id ou caminho normalizado) sai.
+ * @param {{courses?: any[], hiddenCourses?: any[]}} previous
+ * @param {Array<{id?: string, name?: string, path?: string}>} nextCourses
+ * @param {string} [platform]
+ * @returns {Array<{id: string, path: string}>}
+ */
+export function hiddenCoursesAfterSave(previous, nextCourses, platform = plataformaPadraoConfig()) {
+  const previousCourses = (previous?.courses || []).map((c) => ({...c, path: caminhoOcultoConfig(c?.path, platform)}));
+  const previousHidden = (previous?.hiddenCourses || []).map((h) => ({
+    id: String(h?.id ?? ''), path: caminhoOcultoConfig(h?.path, platform),
+  }));
+  const next = (nextCourses || []).map((c) => ({...c, path: caminhoOcultoConfig(c?.path, platform)}));
+  return deNucleoOcultasConfig(coursesCore.hiddenAfterSave(
+    paraNucleoCursosConfig(previousCourses),
+    paraNucleoCursosConfig(next),
+    paraNucleoOcultasConfig(previousHidden),
+  ));
+}
+
+/** @param {any} entrada @param {string} plataforma @returns {string} o `savedCourseId` fiel */
+function idMateriaSalvaConfig(entrada, plataforma) {
+  const id = String(entrada?.id ?? '').trim();
+  if (id) return id;
+  const pasta = String(entrada?.path ?? '').replace(/[\\/]+$/g, '');
+  return pasta ? basenameCaminhoConfig(pasta, plataforma) : '';
+}
+
+/** @param {any} a @param {any} b @param {string} plataforma @returns {boolean} */
+function mesmaMateriaSalvaConfig(a, b, plataforma) {
+  return mesmaIdentidadeConfig(
+    entradaIdentidadeConfig({...a, id: idMateriaSalvaConfig(a, plataforma)}, plataforma),
+    entradaIdentidadeConfig({...b, id: idMateriaSalvaConfig(b, plataforma)}, plataforma),
+  );
+}
+
+/**
+ * O `coursesPreservedAfterSave` fiel (`desk/courses.cjs:210-219`): linhas do
+ * formulário mais as matérias salvas que ele nunca viu (pasta ausente na
+ * abertura), sem duplicar e sem perder as removidas de propósito.
+ * @param {any[]} savedCourses
+ * @param {any[]} visibleCourses
+ * @param {any[]} nextCourses
+ * @param {string} [platform]
+ * @returns {any[]}
+ */
+export function coursesPreservedAfterSave(savedCourses, visibleCourses, nextCourses, platform = plataformaPadraoConfig()) {
+  const courses = [...(nextCourses || [])];
+  for (const entry of savedCourses || []) {
+    if (!entry || typeof entry !== 'object') continue;
+    if ((visibleCourses || []).some((course) => mesmaMateriaSalvaConfig(entry, course, platform))) continue;
+    if (courses.some((course) => mesmaMateriaSalvaConfig(entry, course, platform))) continue;
+    courses.push({...entry});
+  }
+  return courses;
+}
+
+/**
+ * O `withHiddenCourses` fiel (`desk/courses.cjs:237-245`): devolve o config
+ * do Salvar com a lista de ocultas recalculada e matérias de pasta ausente
+ * preservadas; loga só quando `hiddenCourses` muda ou há preservada.
+ * @param {any[]} previousCourses matérias visíveis antes do Salvar
+ * @param {any[]} previousHidden `config.hiddenCourses` antes do Salvar
+ * @param {Record<string, any>} incoming config normalizada do formulário
+ * @param {(area: string, line: string) => void} [log]
+ * @param {any[]} [previousSavedCourses] `config.courses` salvo antes do Salvar
+ * @param {string} [platform]
+ * @returns {Record<string, any>}
+ */
+export function withHiddenCourses(
+  previousCourses,
+  previousHidden,
+  incoming,
+  log = () => {},
+  previousSavedCourses = previousCourses,
+  platform = plataformaPadraoConfig(),
+) {
+  const nextCourses = incoming?.courses || [];
+  const courses = coursesPreservedAfterSave(previousSavedCourses, previousCourses, nextCourses, platform);
+  const hidden = hiddenCoursesAfterSave({courses: previousCourses, hiddenCourses: previousHidden}, courses, platform);
+  if (JSON.stringify(hidden) !== JSON.stringify(previousHidden || [])) {
+    log('config', `matérias ocultas: ${hidden.map((item) => item.id || basenameCaminhoConfig(item.path, platform)).join(', ') || 'nenhuma'}`);
+  }
+  const preserved = courses.slice(nextCourses.length);
+  if (preserved.length) {
+    log('config', `matérias com pasta ausente preservadas no config: ${preserved.map((item) => idMateriaSalvaConfig(item, platform) || caminhoOcultoConfig(item.path, platform)).join(', ')}`);
+  }
+  return {...incoming, courses, hiddenCourses: hidden};
+}
+
 /**
  * O `config.json` inteiro normalizado, com a regra `keepSaved` dos
  * executáveis fiéis: vazio, o guardado, ou o que a sessão entregou num
  * diálogo/pick; o resto volta ao guardado (nunca um caminho digitado solto
  * vira executável sem passar pelo seletor).
  * @param {unknown} bruto
- * @param {{guardada?: Record<string, any> | null, entregues?: Map<string, Set<string>> | Set<string>}} [opcoes]
+ * @param {{guardada?: Record<string, any> | null, entregues?: Map<string, Set<string>> | Set<string>, aoIgnorarExecutavel?: (campo: string) => void}} [opcoes]
  * @returns {Record<string, any>}
  */
 export function normalizarConfig(bruto, opcoes = {}) {
@@ -227,9 +504,7 @@ export function normalizarConfig(bruto, opcoes = {}) {
     .map(normalizarMateriaConfig)
     .filter(Boolean)
     .filter((curso, indice, lista) => lista.findIndex((outro) => outro.id === curso.id) === indice);
-  const ocultas = (Array.isArray(fonte.hiddenCourses) ? fonte.hiddenCourses : [])
-    .filter((id) => typeof id === 'string' && id)
-    .slice(0, 500);
+  const ocultas = normalizarOcultasConfig(fonte.hiddenCourses);
   /** @type {Record<string, any>} */
   const config = {
     vaultPath: typeof fonte.vaultPath === 'string' ? fonte.vaultPath.trim().slice(0, 4096) : '',
@@ -248,7 +523,9 @@ export function normalizarConfig(bruto, opcoes = {}) {
     const entreguesDoCampo = entregues instanceof Map
       ? (entregues.get(campo) || new Set())
       : entregues;
-    config[campo] = pedido === '' || pedido === guardado || entreguesDoCampo.has(pedido) ? pedido : guardado;
+    const aceito = pedido === '' || pedido === guardado || entreguesDoCampo.has(pedido);
+    if (!aceito && typeof opcoes.aoIgnorarExecutavel === 'function') opcoes.aoIgnorarExecutavel(campo);
+    config[campo] = aceito ? pedido : guardado;
   }
   return config;
 }
@@ -267,26 +544,122 @@ export function sementeConfig(runtimePath) {
 }
 
 /**
- * As matérias visíveis (as não ocultadas), já com o `kind` do payload.
+ * As matérias descobertas no cofre a partir do que o comando Rust de leitura
+ * `casca_cursos_descobrir` devolveu (`{cursos: string[], erro?: string}`),
+ * espelho de `discoverCourses` (`desk/courses.cjs:25-52`): a pasta de
+ * `Courses` só entra se o Rust já conferiu diretório (symlink seguido) e
+ * `_state.md`; aqui entram os rótulos (`DEFAULT_LABELS` + `id`/`name` da
+ * config), o caminho `path.join(vaultPath, 'Courses', nome)` e a linha fiel do
+ * erro de leitura de `Courses` na área `courses`.
+ * @param {Record<string, any>} config config normalizada
+ * @param {{cursos?: string[], erro?: string} | null | undefined} descoberta resposta do comando Rust
+ * @param {(area: string, line: string) => void} [log] diário do host
+ * @param {string} [platform] plataforma do `path.join`
+ * @returns {Array<{id: string, name: string, path: string}>}
+ */
+export function descobrirCursosConfig(
+  config,
+  descoberta,
+  log = () => {},
+  platform = plataformaPadraoConfig(),
+) {
+  if (!descoberta || typeof descoberta !== 'object') return [];
+  const vault = typeof config?.vaultPath === 'string' ? config.vaultPath.trim() : '';
+  if (!vault) return [];
+  const erro = typeof descoberta.erro === 'string' ? descoberta.erro : '';
+  if (erro) log('courses', `pasta Courses do cofre ilegível (${erro}): nenhuma matéria descoberta`);
+  const pastas = Array.isArray(descoberta.cursos)
+    ? descoberta.cursos.filter((nome) => typeof nome === 'string' && nome)
+    : [];
+  /** @type {Record<string, string>} */
+  const labels = {};
+  for (const c of Array.isArray(config?.courses) ? config.courses : []) {
+    if (c?.id && c.name) labels[c.id] = c.name;
+  }
+  const nomes = {...DEFAULT_LABELS, ...labels};
+  return pastas.map((name) => ({
+    id: name,
+    name: nomes[name] || name,
+    path: juntarCaminhoConfig([vault, 'Courses', name], platform),
+  }));
+}
+
+/**
+ * As matérias visíveis (o `mergeCourses` fiel): config explícito que vence
+ * oculta; ocultas casam por id OU caminho (normalizado sem barra final),
+ * dobrando caixa/forma em darwin/win32 e exatas no Linux. `descobertos` é a
+ * lista já descoberta por `descobrirCursosConfig`. `existe` reproduz o
+ * prefiltro `fs.existsSync(c.path)` de `desk/courses.cjs:153` (aplicado ao
+ * config explícito ANTES do núcleo, como na 1.5.3; sem ele, tudo existe).
  * @param {Record<string, any>} config
+ * @param {string} [platform]
+ * @param {Array<{id: string, name?: string, path: string}>} [descobertos]
+ * @param {(path: string) => boolean} [existe]
  * @returns {any[]}
  */
-export function cursosVisiveisConfig(config) {
-  const ocultas = new Set(Array.isArray(config.hiddenCourses) ? config.hiddenCourses : []);
-  return (Array.isArray(config.courses) ? config.courses : [])
-    .filter((curso) => curso && !ocultas.has(curso.id))
-    .map((curso) => ({kind: 'course', id: curso.id, name: curso.name || curso.id, path: curso.path || '', color: curso.color || '#graphite'}));
+export function cursosVisiveisConfig(config, platform = plataformaPadraoConfig(), descobertos = [], existe = null) {
+  const fichas = Array.isArray(config?.courses) ? config.courses : [];
+  /** @type {Array<{id: string, name: string, path: string}>} */
+  const cfg = [];
+  for (const curso of fichas) {
+    if (!curso?.path) continue;
+    if (typeof existe === 'function' && !existe(curso.path)) continue;
+    cfg.push({
+      id: curso.id || basenameCaminhoConfig(curso.path, platform),
+      name: curso.name || '',
+      path: curso.path,
+    });
+  }
+  const hidden = (Array.isArray(config?.hiddenCourses) ? config.hiddenCourses : [])
+    .map((h) => ({id: String(h?.id ?? ''), path: caminhoOcultoConfig(h?.path, platform)}));
+  const filtered = (Array.isArray(descobertos) ? descobertos : [])
+    .map((curso) => ({
+      id: String(curso?.id || basenameCaminhoConfig(curso?.path, platform)),
+      name: String(curso?.name || ''),
+      path: caminhoOcultoConfig(curso?.path, platform),
+    }));
+  const foldedHidden = hidden.map((entry) => entradaIdentidadeConfig(entry, platform));
+  const exactHidden = (/** @type {{id: string, path: string}} */ entry) =>
+    hidden.some((h) => (h.id && h.id === entry.id) || (h.path && h.path === entry.path));
+  const exactCfg = (/** @type {{id: string, path: string}} */ entry) =>
+    cfg.some((c) => (c.id && c.id === entry.id) || (c.path && c.path === entry.path));
+  const visible = filtered.filter((course) => {
+    const folded = entradaIdentidadeConfig(course, platform);
+    const byCfg = cfg.find((entry) => mesmaIdentidadeConfig(entradaIdentidadeConfig(entry, platform), folded));
+    if (byCfg && !exactCfg(course)) {
+      if (!byCfg.name) byCfg.name = course.name;
+      return false;
+    }
+    if (!byCfg && !exactHidden(course) && foldedHidden.some((entry) => mesmaIdentidadeConfig(entry, folded))) return false;
+    return true;
+  });
+  const mesclados = deNucleoCursosConfig(coursesCore.mergeCourses(
+    paraNucleoCursosConfig(visible),
+    paraNucleoCursosConfig(cfg),
+    paraNucleoOcultasConfig(hidden),
+  ));
+  const cores = new Map(fichas.filter((c) => c?.id).map((c) => [c.id, c.color]));
+  return mesclados.map((curso) => ({
+    kind: 'course', id: curso.id, name: curso.name || curso.id, path: curso.path || '',
+    color: cores.get(curso.id) || '#graphite',
+  }));
 }
 
 /**
  * O `needsSetup` fiel (`$needsSetup`: NOT usable AND courses empty): sem
  * pasta de dados utilizável E sem nenhuma matéria, a primeira abertura tem vez.
+ * A lista de matérias é o `live.courses` mesclado (config + descobertas),
+ * como `needsSetup(live.config, live.courses)` em `boot-ipc-host.mts:107`;
+ * sem o terceiro argumento cai em `config.courses` (compatibilidade dos
+ * chamadores antigos).
  * @param {Record<string, any>} config
  * @param {boolean} vaultExiste
+ * @param {any[] | null} [cursos]
  * @returns {boolean}
  */
-export function precisaDeSetupConfig(config, vaultExiste) {
-  return vaultExiste !== true && (Array.isArray(config.courses) ? config.courses : []).length === 0;
+export function precisaDeSetupConfig(config, vaultExiste, cursos = null) {
+  const lista = Array.isArray(cursos) ? cursos : (Array.isArray(config.courses) ? config.courses : []);
+  return vaultExiste !== true && lista.length === 0;
 }
 
 /**
@@ -350,12 +723,14 @@ function arredondarNatConfig(valor) {
 }
 
 /**
- * O nome do preset (o `name` do núcleo): aparado e cortado em 60.
+ * O nome do preset (o `name` do núcleo `mesaqollayout`: `String_trim` só
+ * tira espaço/controle ASCII e o corte é por pontos de código).
  * @param {unknown} bruto
  * @returns {string}
  */
 export function nomePresetConfig(bruto) {
-  return typeof bruto === 'string' ? bruto.trim().slice(0, MAX_NOME_PRESET_CONFIG) : '';
+  if (typeof bruto !== 'string') return '';
+  return [...bruto.replace(/^[\t\n\v\f\r ]+|[\t\n\v\f\r ]+$/g, '')].slice(0, MAX_NOME_PRESET_CONFIG).join('');
 }
 
 /**

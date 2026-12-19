@@ -380,7 +380,7 @@ globalThis.__TAURI_INTERNALS__ = {
   invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
     comandosGgb.push([comando, args]);
     if (comando === 'casca_config') {
-      return {dir: '/tmp/casca-teste-b4', estadoJson: null, pdf: null, medir: false, ggbPack: false, ggbComando: null};
+      return {dir: '/tmp/casca-teste-b4', estadoJson: JSON.stringify({courseId: 'curso-b1', ggbBase64: 'QUJDREVGRw=='}), pdf: null, medir: false, ggbPack: false, ggbComando: null};
     }
     if (comando === 'casca_ggb_guardados_ler') return guardadasFake;
     return undefined;
@@ -428,8 +428,11 @@ test('onGgbReady registra REAL, guarda o ouvinte e o cancelamento tira da lista'
   assert.ok(globalThis.window.__deskChamadasBoot.some((/** @type {string} */ l) => l.startsWith('REAL desk.onGgbReady')));
 });
 
-test('save com ggbBase64 vazio não apaga o snapshot guardado pelo shim', async () => {
-  await desk.save({ggbBase64: 'QUJDREVGRw=='});
+test('save-state ignora ggbBase64 do snapshot e mantém o snapshot guardado pelo host', async () => {
+  /* `ggbBase64` não é campo do `save-state` fiel (`desk-state-host.cjs:42`);
+     quem guarda é o host do GeoGebra (`course-state-host.cjs:128-130`). */
+  await desk.init();
+  await desk.save({ggbBase64: 'Tk9WTw=='});
   await desk.save({ggbBase64: ''});
   const gravacoes = comandosGgb.filter(([c]) => c === 'casca_gravar_estado');
   const ultimo = JSON.parse(gravacoes.at(-1)[1].estadoJson);

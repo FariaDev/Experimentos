@@ -1,4 +1,12 @@
-fiel: /Volumes/Hd 1tb/summa-slices/estatisticas-restantes/summa-nativo/tauri/capturas-prova-estatisticas-relogio/estatisticas-claro-fiel.json (locale pt-BR, 261 linhas)
-porte: /Volumes/Hd 1tb/summa-slices/estatisticas-restantes/summa-nativo/tauri/capturas-prova-estatisticas-relogio/estatisticas-claro-porte-renorm.json (locale pt-BR, 261 linhas)
-falhas: 0
+estado: plano-congelado
+hashEstado: e019ac528d33feaf80e74887eb8ecada122141dad88f36211f08d7dc80866bd7
+hashFiel: e019ac528d33feaf80e74887eb8ecada122141dad88f36211f08d7dc80866bd7
+hashPorte: e019ac528d33feaf80e74887eb8ecada122141dad88f36211f08d7dc80866bd7
+fiel: /Volumes/Hd 1tb/summa-slices/xournal-captura-fix/summa-nativo/tauri/capturas-prova-estatisticas-relogio/estatisticas-claro-fiel.json (locale pt-BR, 258 linhas)
+porte: /Volumes/Hd 1tb/summa-slices/xournal-captura-fix/summa-nativo/tauri/capturas-prova-estatisticas-relogio/estatisticas-claro-porte-renorm.json (locale pt-BR, 258 linhas)
+falhas: 4
+ESTILO body>dialog:nth-of-type(16)>form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(4)>span:nth-of-type(1) border-top-left-radius: fiel=999px porte=2px
+ESTILO body>dialog:nth-of-type(16)>form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(4)>span:nth-of-type(1) border-top-right-radius: fiel=999px porte=2px
+ESTILO body>dialog:nth-of-type(16)>form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(4)>span:nth-of-type(1) border-bottom-left-radius: fiel=999px porte=2px
+ESTILO body>dialog:nth-of-type(16)>form:nth-of-type(1)>div:nth-of-type(2)>div:nth-of-type(4)>span:nth-of-type(1) border-bottom-right-radius: fiel=999px porte=2px
 avisos de métrica: 0

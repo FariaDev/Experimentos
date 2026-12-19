@@ -10,11 +10,12 @@
    pt-BR e trecho do estado recusando ≠ par (padrão b7).
    Uso: node scripts/capturar-153-caderno-anotacoes.mjs <claro|escuro> [composer|reaberto|caderno|todos] */
 import {execFile, execFileSync} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
-import {createRequire} from 'node:module';
+import {existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import zlib from 'node:zlib';
+import {montarEstadoTravado} from './semente-estado-travado.mjs';
+import {conferirAntesDoGesto, executarModoSeco, gravarEstadoPosGestoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 import {expandirDespejo, extrairFonteDespejo} from './estrutural.mjs';
 import {criarClienteAmbitusFake, esperarPonteAmbitusFake, pngSinteticoAmbitus} from '../testes-fakes/fake-ambitus-cliente.mjs';
@@ -38,28 +39,28 @@ const CURSO_ID = 'curso-b1';
 const XOPP_NOME = 'caderno-sintetico.xopp';
 const NOTEBOOK_NOME = 'Caderno sintético';
 const PAGINA = 2;
+const INSTANTE_CADERNO_MS = new Date(2026, 11, 15, 14, 32, 0).getTime();
+let estadoMontado = null;
+let conferenciaAntes = null;
+
+function opcoesEstadoTravado(raiz, temaAtual) {
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CADERNO_MS;
+  return {
+    instanteMs,
+    cursoId: CURSO_ID, nomeCurso: 'Estudo (B.1)', pastaCurso: 'Estudo (B.1)', vaultPath: raiz,
+    rotuloSessao: 'Sessão de 15/12, 14:32',
+    fixture: {livros: path.join(TEMPLATE, 'livros'), notas: TEMPLATE},
+  };
+}
+if (process.argv.includes('--seco')) {
+  executarModoSeco({roteiro: 'capturar-153-caderno-anotacoes', estado: 'plano-congelado', lado: 'fiel', tema, montarOpcoes: opcoesEstadoTravado});
+  process.exit(0);
+}
 const iso = criarBaseIsolada(`capturar-153-caderno-${tema}`);
 mkdirSync(SAIDA, {recursive: true});
 mkdirSync(BASE, {recursive: true});
 if (!existsSync(BINARIO)) throw new Error(`Electron da fiel 1.5.3 não achado em ${BINARIO}`);
 if (!existsSync(path.join(TEMPLATE, 'livros'))) throw new Error(`template da semente não achado em ${TEMPLATE}/livros`);
-
-/** Plano sintético idêntico ao da prova B.7 (estudo-shim). @returns {object} */
-function planoSemeado() {
-  const d = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return {
-    tasks: [
-      {id: 'tarefa-b7-1', text: 'Ler o capítulo 1 do livro sintético', done: true, pdf: '', page: 1},
-      {id: 'tarefa-b7-2', text: 'Fazer o exercício 1.2 (f(3))', done: false, pdf: '', page: 3},
-      {id: 'tarefa-b7-3', text: 'Revisar limites e continuidade', done: false, pdf: '', page: 2},
-    ],
-    notes: 'Plano sintético da prova B.7.',
-    exams: [{id: 'prova-b7-1', date: `${d.getFullYear()}-${mm}-${dd}`, name: 'Simulado sintético B.7'}],
-    examDismissedOn: '',
-  };
-}
 
 /** @returns {Buffer} gzip do `.xopp` sintético de 2 páginas (mesmos bytes do porte) */
 function xoppSintetico() {
@@ -71,58 +72,27 @@ function xoppSintetico() {
   return zlib.gzipSync(Buffer.from(xml, 'utf8'));
 }
 
-/** Copia as notas de curso do template para `destino`. @param {string} destino */
-function copiarNotas(destino) {
-  for (const origem of [path.join(TEMPLATE, 'Notas'), path.join(TEMPLATE, CURSO_ID, 'Notas')]) {
-    if (!existsSync(origem)) continue;
-    mkdirSync(destino, {recursive: true});
-    for (const nome of readdirSync(origem)) {
-      if (nome.endsWith('.md')) cpSync(path.join(origem, nome), path.join(destino, nome));
-    }
-  }
-}
-
 /** Semeia o runtime da fiel a partir do template (fresco, só antes do composer). */
 function semearRuntime() {
   rmSync(RUNTIME, {recursive: true, force: true});
-  const pastaCurso = path.join(RUNTIME, 'Estudo (B.1)');
-  mkdirSync(path.join(RUNTIME, 'config'), {recursive: true});
-  mkdirSync(pastaCurso, {recursive: true});
-  mkdirSync(path.join(RUNTIME, 'home'), {recursive: true});
-  mkdirSync(path.join(RUNTIME, 'tmp'), {recursive: true});
-  cpSync(path.join(TEMPLATE, 'livros'), path.join(RUNTIME, 'livros'), {recursive: true});
-  for (const nome of ['review.json', 'review-schedule.json', 'pdf-notes.json', 'study-stats.json']) {
-    const origem = path.join(TEMPLATE, 'estudo', nome);
-    if (existsSync(origem)) cpSync(origem, path.join(RUNTIME, nome));
-  }
-  copiarNotas(path.join(pastaCurso, 'Notas'));
+  mkdirSync(RUNTIME, {recursive: true});
   writeFileSync(path.join(RUNTIME, XOPP_NOME), xoppSintetico());
-  const config = {
-    vaultPath: RUNTIME,
-    courses: [{
-      id: CURSO_ID, name: 'Estudo (B.1)', path: pastaCurso, folder: pastaCurso, workspaceId: CURSO_ID,
-      live: {structure: [{id: 'leitura-1', label: 'Enunciado', type: 'pdf'}]},
-    }],
-    desk: {panels: {[CURSO_ID]: [{label: 'Enunciado', toggle: 'Formulário'}]}},
-  };
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
-  const conversations = createRequire(path.join(REF_DESK, 'package.json'))('./src/agents/conversations.cjs');
-  const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: CURSO_ID, engine: 'opencode'});
-  /* Rótulo da sessão travado dos dois lados: sem assunto, o título formata
-     o `started` do descritor; o instante do boot só este lado mostrava.
-     Mesmo instante fixo local da semente do porte (15/12, 14:32). */
-  const descritor = JSON.parse(readFileSync(sessao, 'utf8'));
-  descritor.started = new Date(2026, 11, 15, 14, 32, 0).getTime();
-  writeFileSync(sessao, `${JSON.stringify(descritor)}\n`);
-  const bounds = {x: 40, y: 50, width: 1100, height: 700};
-  const desk = {
-    courseId: CURSO_ID, session: sessao, studyPlan: planoSemeado(),
-    courseStates: {[CURSO_ID]: {session: sessao, sessions: [{path: sessao}], studyPlan: planoSemeado(), state: {studyPlan: planoSemeado()}}},
-    theme: tema === 'escuro' ? 'dark' : 'light', uiLanguage: 'pt-BR', pdfs: [], bounds,
-    releaseNotesSeen: '1.5.3',
-  };
-  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
-  writeFileSync(path.join(RUNTIME, 'estado.json'), `${JSON.stringify({theme: desk.theme, uiLanguage: 'pt-BR', bounds, releaseNotesSeen: '1.5.3'}, null, 2)}\n`);
+  estadoMontado = montarEstadoTravado('plano-congelado', {
+    ...opcoesEstadoTravado(RUNTIME, tema), lado: 'fiel', raiz: RUNTIME, tema,
+  });
+  conferenciaAntes = conferirAntesDoGesto({
+    estado: 'plano-congelado', lado: 'fiel', raiz: RUNTIME, hashSemente: estadoMontado.hash,
+  });
+  console.log(`estado travado caderno: hash=${estadoMontado.hash}`);
+}
+
+/** @param {string} estado @param {string} temaAtual */
+function registrarEstadoPar(estado, temaAtual) {
+  gravarEstadoPosGestoLado({
+    estado: 'plano-congelado', lado: 'fiel', raiz: RUNTIME,
+    hashSemente: estadoMontado.hash, roteiro: `caderno-anotacoes/${estado}`,
+    antes: conferenciaAntes, caminhoPar: path.join(SAIDA, `estado-${temaAtual}-${estado}.json`),
+  });
 }
 
 let saidaDevtools = '';
@@ -352,6 +322,7 @@ if (qualquerEstado || filtro === 'composer') {
     const salvo = await esperarPendenteNotebook();
     console.log(`pending com caderno: ${salvo ? 'sim' : 'NÃO (reabertura sem prova)'}`);
     if (!salvo) throw new Error('pending.json da fiel sem o caderno após mandar-pagina');
+    registrarEstadoPar('composer', tema);
     resultados.composer = true;
   } finally { await derrubar(filho); }
 }
@@ -364,6 +335,7 @@ if (qualquerEstado || filtro === 'reaberto') {
     await despejar(cdp, 'reaberto', 'pág. 2');
     await capturarJanela(filho.pid, path.join(SAIDA, `fiel-${tema}-reaberto.png`));
     console.log(`captura salva: fiel-${tema}-reaberto.png`);
+    registrarEstadoPar('reaberto', tema);
     resultados.reaberto = true;
   } finally { await derrubar(filho); }
 }
@@ -377,6 +349,7 @@ if (qualquerEstado || filtro === 'caderno') {
     await despejar(cdp, 'caderno', 'Caderno de revisão');
     await capturarJanela(filho.pid, path.join(SAIDA, `fiel-${tema}-caderno.png`));
     console.log(`captura salva: fiel-${tema}-caderno.png`);
+    registrarEstadoPar('caderno', tema);
     resultados.caderno = true;
   } finally { await derrubar(filho); }
 }

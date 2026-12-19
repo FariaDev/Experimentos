@@ -16,6 +16,9 @@ import {
   analisarConversaPi, analisarDescritorLateral, analisarDescritorNativo,
   montarAtividadesLegadas,
 } from '../casca-real/leitor-legado.mjs';
+import {tratarComandoLateral} from './ajuda-loja-lateral.mjs';
+import {parseMessage} from '../casca-real/src/i18n.mjs';
+import {normalizarSpecAtividade, sha256HexTexto} from '../casca-real/cartao-atividades-shim.mjs';
 
 const U_CLAUDE = '11111111-1111-4111-8111-111111111111';
 const U_OPENCODE = '22222222-2222-4222-8222-222222222222';
@@ -85,18 +88,33 @@ const descritorLateralDisco = {
   claude: `${BASE_ANTIGA}/conversations/opencode-${SC_BOM}.json`,
   delivery: null,
 };
+const specAtividade = {
+  title: 'Contador de frações', objective: 'Representar frações', alternativeMarkdown: 'sem applet',
+  html: '<p>1/2</p>', css: '', js: '', katex: false,
+};
+const HASH_ATIVIDADE = 'sha256:' + sha256HexTexto(JSON.stringify(normalizarSpecAtividade(specAtividade)));
 const indiceAtividade = {
   schema: 1, conversationId: caminhoAbs(arquivoClaude),
   portableId: `rel:${arquivoClaude}`,
-  items: [{id: 'act-fracao1', version: 1, hash: 'sha256:fracao', conversationId: caminhoAbs(arquivoClaude),
+  items: [{id: 'act-fracao1', version: 1, hash: HASH_ATIVIDADE, conversationId: caminhoAbs(arquivoClaude),
     generation: 1, toolCallId: 'call1', callRef: '', kind: 'activity', title: 'Contador de frações',
     objective: 'Representar frações', createdAt: T(3), bytes: 10, katex: false}],
 };
-const docAtividade = {schema: 1, hash: 'sha256:fracao', spec: {
-  title: 'Contador de frações', objective: 'Representar frações', alternativeMarkdown: 'sem applet',
-  html: '<p>1/2</p>', css: '', js: '', katex: false,
-}};
+const docAtividade = {schema: 1, hash: HASH_ATIVIDADE, spec: specAtividade};
 const DIR_ATIVIDADE = 'b'.repeat(24);
+const U_PORTE = '99999999-9999-4999-8999-999999999999';
+const CAMINHO_PORTE = `/tmp/casca-teste-legado/conversations/opencode-${U_PORTE}.json`;
+const descritorPorte = {
+  schemaVersion: 1, engine: 'opencode', id: U_PORTE, nativeSessionId: 'ses_local_1',
+  nativeEstablished: true, courseId: 'curso-b1', started: T(10), preview: 'Porte atual',
+  messages: [],
+};
+const estadoPorte = {
+  courseId: 'curso-b1', activeCourseId: 'curso-b1', session: CAMINHO_PORTE,
+  courseStates: {'curso-b1': {session: CAMINHO_PORTE, sessions: [
+    {path: CAMINHO_PORTE, started: T(10), preview: 'Porte atual'},
+  ]}},
+};
 
 /** @type {Map<string, string>} FS virtual legado (relativo → texto) */
 const legadoVirtual = new Map([
@@ -115,8 +133,8 @@ const legadoVirtual = new Map([
   [`activities/${DIR_ATIVIDADE}/index.json`, JSON.stringify(indiceAtividade)],
   [`activities/${DIR_ATIVIDADE}/docs/act-fracao1-v1.json`, JSON.stringify(docAtividade)],
   [`activities/${DIR_ATIVIDADE}/state.json`, JSON.stringify({schema: 1, items: {
-    'act-fracao1@1@sha256:fracao': {state: {values: {n: 3}, attempt: null}, updatedAt: T(4)}},
-  })],
+    [`act-fracao1@1@${HASH_ATIVIDADE}`]: {state: {values: {n: 3}, attempt: null}, updatedAt: T(4)},
+  }})],
   ['estado.json', JSON.stringify({courseStates: {'curso-b1': {sessions: [
     {path: caminhoAbs(arquivoPi), started: T(3), preview: ''},
     {path: caminhoAbs(arquivoCorrompido), started: T(4), preview: ''},
@@ -156,41 +174,43 @@ test('leitor: atividades montam item do porte com spec e estado da conversa lega
   assert.equal(items[0].id, 'act-fracao1');
   assert.equal(items[0].conversationId, `legado:${arquivoClaude}`);
   assert.equal(items[0].spec.html, '<p>1/2</p>');
-  assert.equal(states['act-fracao1@1@sha256:fracao'].values.n, 3);
+  assert.equal(states[`act-fracao1@1@${HASH_ATIVIDADE}`].values.n, 3);
 });
 
 /* ---- fiação no shim-boot (window.desk real, invoke fake) ---- */
 
 /** @type {Map<string, string>} lojas próprias do porte (`estudo/*.json`) */
 const estudoVirtual = new Map([
+  /* Arquivo antigo do porte: fica parado (sem escrita de leitura) e não é a
+     fonte da conversa principal (que vive em estado + descritor). */
   ['tutor-sessoes.json', JSON.stringify({
     counter: 1, current: 'ses_local_1',
     sessions: [{id: 'ses_local_1', path: 'tutor/ses_local_1', label: 'Conversa 1',
       preview: 'Porte atual', started: T(10), engine: 'opencode', origin: 'mesa', model: ''}],
     selecao: null, resumos: {},
   })],
-  ['sidechats.json', JSON.stringify({
-    mapping: {'tutor/ses_local_1': 'sc-porte-proprio'},
-    descriptors: {'sc-porte-proprio': {
-      schemaVersion: 1, id: 'sc-porte-proprio', engine: 'opencode', courseId: 'curso-b1',
-      mainSession: 'tutor/ses_local_1', createdAt: T(9), updatedAt: T(9), draft: '',
-      messages: [{role: 'assistant', content: [{type: 'text', text: 'lateral do porte'}]}],
-      context: {mainSession: 'tutor/ses_local_1', refs: [], study: {title: '', xopp: ''}, at: T(9), digest: '', key: ''},
-      contextDeliveredKey: '', serverId: 'ses_side_1', model: null, delivery: null,
-    }},
-    counter: 1,
-  })],
   ['activities.json', JSON.stringify({
-    items: [{id: 'act-porte1', version: 1, hash: 'sha256:porte', conversationId: 'tutor/ses_local_1',
+    items: [{id: 'act-porte1', version: 1, hash: 'sha256:porte', conversationId: CAMINHO_PORTE,
       generation: 1, courseId: 'curso-b1', toolCallId: '', createdAt: T(9),
       spec: {title: 'Atividade do porte', objective: '', alternativeMarkdown: 'x',
         html: '<p>porte</p>', css: '', js: '', katex: false}}],
     states: {},
-    previews: [{previaId: 'previa-b7-1', spec: {title: 'Prévia', objective: '', alternativeMarkdown: 'x',
-      html: '<p>prévia</p>', css: '', js: '', katex: false}}],
     generations: {},
   })],
 ]);
+
+/** @type {Map<string, string>} loja lateral viva do porte (`sidechats/`) */
+const lateralVirtual = new Map([
+  ['sidechats/index.json', JSON.stringify({version: 1, mapping: {[CAMINHO_PORTE]: 'sc-77777777-7777-4777-8777-777777777777'}})],
+  ['sidechats/sc-77777777-7777-4777-8777-777777777777.json', JSON.stringify({
+    schemaVersion: 1, id: 'sc-77777777-7777-4777-8777-777777777777', engine: 'opencode', courseId: 'curso-b1',
+    mainSession: CAMINHO_PORTE, createdAt: T(9), updatedAt: T(9), draft: '',
+    messages: [{role: 'assistant', content: [{type: 'text', text: 'lateral do porte'}]}],
+    context: {mainSession: CAMINHO_PORTE, refs: [], study: {title: '', xopp: ''}, at: T(9), digest: '', key: ''},
+    contextDeliveredKey: '', claude: '/tmp/casca-teste-legado/conversations/opencode-cccccccc-cccc-4ccc-8ccc-cccccccccccc.json', delivery: null,
+  })],
+]);
+const lateralCopia = new Map(lateralVirtual);
 
 globalThis.window = globalThis;
 Object.defineProperty(globalThis, 'navigator', {value: {language: 'pt-BR', languages: ['pt-BR']}, configurable: true});
@@ -198,11 +218,19 @@ globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.htm
 globalThis.__TAURI_INTERNALS__ = {
   invoke: async (/** @type {string} */ comando, /** @type {any} */ args = {}) => {
     if (comando === 'casca_config') {
-      return {dir: '/tmp/casca-teste-legado', estadoJson: null, pdf: null, medir: false, tutorFake: false, tutorBinario: '', capturarDisponivel: true};
+      return {dir: '/tmp/casca-teste-legado', estadoJson: JSON.stringify(estadoPorte), pdf: null, medir: false, tutorFake: false, tutorBinario: '', capturarDisponivel: true};
     }
+    if (comando === 'casca_gravar_estado') return undefined;
+    if (comando === 'casca_conversa_ler') {
+      return String(args?.nome || '') === `opencode-${U_PORTE}.json` ? JSON.stringify(descritorPorte) : null;
+    }
+    if (comando === 'casca_conversa_gravar') return `/tmp/casca-teste-legado/conversations/${String(args?.nome || '')}`;
+    if (comando === 'casca_conversa_turno_ler') return null;
+    if (comando === 'casca_conversa_turno_remover') return false;
     if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
     if (comando === 'casca_estudo_ler') return estudoVirtual.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { estudoVirtual.set(args.nome, args.texto); return undefined; }
+    if (comando.startsWith('casca_lateral_')) return tratarComandoLateral(comando, args, {mapa: lateralVirtual});
     if (comando === 'casca_legado_listar') {
       return [...legadoVirtual.keys()].filter((rel) => rel.startsWith(`${args.pasta}/`)).sort();
     }
@@ -210,6 +238,20 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_legado_ler_base64') {
       const texto = legadoVirtual.get(args.relativo);
       return texto === undefined ? null : Buffer.from(texto, 'utf8').toString('base64');
+    }
+    if (comando === 'casca_atividade_loja_ler_index') {
+      return legadoVirtual.get(`activities/${args.pasta}/index.json`) ?? null;
+    }
+    if (comando === 'casca_atividade_loja_ler_state') {
+      return legadoVirtual.get(`activities/${args.pasta}/state.json`) ?? null;
+    }
+    if (comando === 'casca_atividade_loja_ler_doc') {
+      return legadoVirtual.get(`activities/${args.pasta}/docs/${args.id}-v${args.versao}.json`) ?? null;
+    }
+    if (comando === 'casca_atividade_loja_listar_pastas') {
+      return [...new Set([...legadoVirtual.keys()]
+        .filter((rel) => rel.startsWith('activities/'))
+        .map((rel) => rel.split('/')[1]))].sort();
     }
     return undefined;
   },
@@ -219,6 +261,7 @@ await import('../casca-real/shim-boot.mjs');
 const desk = globalThis.window.desk;
 /** @type {Map<string, string>} retrato das lojas do porte logo após o boot */
 const estudoAposBoot = new Map(estudoVirtual);
+const pronto = desk.init();
 
 /** @param {Record<string, any>[]} linhas @param {string} titulo */
 function linhaPorTitulo(linhas, titulo) {
@@ -226,6 +269,7 @@ function linhaPorTitulo(linhas, titulo) {
 }
 
 test('biblioteca: lista legado (claude/opencode/pi/livre/corrompido) junto do porte, na ordem fiel', async () => {
+  await pronto;
   const linhas = await desk.libraryChats();
   assert.ok(linhas.some((l) => l.title === 'Porte atual'), 'sessão do porte continua');
   const claude = linhaPorTitulo(linhas, 'O que é fração?');
@@ -244,15 +288,18 @@ test('biblioteca: lista legado (claude/opencode/pi/livre/corrompido) junto do po
 });
 
 test('seletor de histórico: só as conversas da matéria corrente (porte + legado), Livre fora', async () => {
+  await pronto;
   const lista = await desk.conversations();
   const titulos = lista.map((l) => l.title || l.label);
   assert.ok(titulos.includes('O que é fração?'), `claude legado na matéria: ${JSON.stringify(titulos)}`);
   assert.ok(lista.some((l) => l.engine === 'pi'), 'pi legado na matéria');
   assert.ok(!titulos.some((t) => String(t).includes('Pergunta livre antiga')), 'livre não vaza para a matéria');
-  assert.ok(lista.some((l) => String(l.path || '').startsWith('tutor/')), 'sessão do porte continua no seletor');
+  assert.ok(lista.some((l) => l.path === CAMINHO_PORTE), 'sessão do porte (descritor) continua no seletor');
+  assert.ok(!lista.some((l) => String(l.path || '').startsWith('tutor/')), 'nada de caminho tutor/ na loja viva');
 });
 
 test('abrir legado: mensagens na ordem, imagem do anexo resolvida, toolCall/toolResult fiéis', async () => {
+  await pronto;
   const linhas = await desk.libraryChats();
   const alvo = linhaPorTitulo(linhas, 'O que é fração?');
   const carga = await desk.libraryChatOpen(alvo.id);
@@ -288,7 +335,11 @@ test('sidechat histórico: abre o lateral da conversa legada sem o envelope; cor
   assert.equal(carga.messages.length, 2);
   assert.equal(carga.messages[0].content[0].text, 'Me ajude com fração');
   assert.equal(carga.messages[1].content[0].text, 'Claro, vamos por partes.');
-  await assert.rejects(desk.sidechatRead({id: `sc-${SC_CORROMPIDO}`}), /não encontrado|Chat lateral/i);
+  await assert.rejects(desk.sidechatRead({id: `sc-${SC_CORROMPIDO}`}), (/** @type {any} */ erro) => {
+    /* Fiel `sidechat-manager.cjs:146` + `pt-BR.json:1037`: uiMsg('err.sidechat.notFound'). */
+    assert.deepEqual(parseMessage(erro.message), {key: 'err.sidechat.notFound', args: {}});
+    return true;
+  });
 });
 
 test('activities históricas: lista e lê a atividade da conversa legada com o estado salvo', async () => {
@@ -297,15 +348,17 @@ test('activities históricas: lista e lê a atividade da conversa legada com o e
   const item = items.find((i) => i.id === 'act-fracao1');
   assert.ok(item, `atividade legada listada: ${JSON.stringify(items.map((i) => i.id))}`);
   assert.equal(item.title, 'Contador de frações');
-  const lida = await desk.activityRead({id: 'act-fracao1', version: 1});
+  const escopo = await desk.activityScope();
+  const lida = await desk.activityRead({id: 'act-fracao1', version: 1, scopeRef: escopo.scopeRef});
   assert.equal(lida.spec.html, '<p>1/2</p>');
-  const estado = await desk.activityStateGet({id: 'act-fracao1', version: 1, hash: 'sha256:fracao'});
+  const estado = await desk.activityStateGet({id: 'act-fracao1', version: 1, hash: HASH_ATIVIDADE, scopeRef: escopo.scopeRef});
   assert.equal(estado.state.values.n, 3);
 });
 
 test('integridade: arquivos legados byte a byte e lojas do porte sem escrita de leitura', async () => {
   assert.deepEqual(legadoVirtual, legadoCopia, 'nenhum arquivo legado foi alterado');
-  for (const nome of ['tutor-sessoes.json', 'sidechats.json', 'activities.json']) {
+  assert.deepEqual(lateralVirtual, lateralCopia, 'loja lateral em sidechats/ intacta');
+  for (const nome of ['tutor-sessoes.json', 'activities.json']) {
     assert.equal(estudoVirtual.get(nome), estudoAposBoot.get(nome), `${nome} intacto`);
   }
 });
@@ -334,6 +387,7 @@ test('bloco embutido do casca.html: leitor legado presente e lista sem Reference
       if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
       if (comando === 'casca_estudo_ler') return estudoVirtual.get(args.nome) ?? null;
       if (comando === 'casca_estudo_gravar') { estudoVirtual.set(args.nome, args.texto); return undefined; }
+      if (comando.startsWith('casca_lateral_')) return tratarComandoLateral(comando, args, {mapa: lateralVirtual});
       if (comando === 'casca_legado_listar') return [...legadoVirtual.keys()].filter((rel) => rel.startsWith(`${args.pasta}/`)).sort();
       if (comando === 'casca_legado_ler') return legadoVirtual.get(args.relativo) ?? null;
       if (comando === 'casca_legado_ler_base64') {

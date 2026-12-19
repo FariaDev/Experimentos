@@ -16,6 +16,7 @@ import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {encerrarArvoreDoFilho} from './encerrar-arvore.mjs';
 
 const execFileP = promisify(execFile);
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
@@ -174,8 +175,7 @@ filho.stderr.on('data', despejo);
 filho.stdout.on('data', despejo);
 
 async function derrubar() {
-  try { filho.kill('SIGKILL'); } catch { /* já saiu */ }
-  await execFileP('pkill', ['-f', 'casca-b11f12-prova/ref153']).catch(() => null);
+  await encerrarArvoreDoFilho(filho);
 }
 
 try {

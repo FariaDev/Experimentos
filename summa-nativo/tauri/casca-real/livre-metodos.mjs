@@ -6,11 +6,12 @@
    materiais e promoções em `livre-materiais.mjs`. */
 import {
   ErroLivre, ID_LIVRE, PREFIXO_TOKEN_LIVRE, VERSAO_REGISTRO_LIVRE,
-  ajustarTituloLivre, caminhoNativoLivre, inteiroLivre, normalizarRegistroLivre,
+  ajustarTituloLivre, caminhoNativoLivre, inteiroLivre, mensagemLivre, normalizarRegistroLivre,
   ordenarRegistrosLivres, payloadWorkspaceLivre, recortarRascunhoLivre,
   tetoTituloLivre, tituloPadraoLivre,
 } from './livre-shim.mjs';
 import {ligarConversaQuadro, sanitizarLigadasQuadro} from './quadro-abrir-shim.mjs';
+import {normalizarLayoutCarregado, sanitizarEstadoCurso} from './estado-shim.mjs';
 
 /**
  * Loja das sessões livres sobre o `free` do estado isolado. Deps injetados:
@@ -26,6 +27,7 @@ function criarSessoesLivres(deps) {
   let layouts = {};
   let ativoId = '';
   let rotuloMutacao = '';
+  let navEmCurso = false;
   /** @type {Array<() => void>} */
   let esperasMutacao = [];
 
@@ -96,7 +98,7 @@ function criarSessoesLivres(deps) {
    */
   function gravarRegistro(registro, patch, expectRev) {
     if (expectRev !== undefined && expectRev !== null && registro.rev !== inteiroLivre(expectRev)) {
-      throw new ErroLivre('STALE', 'a sessão mudou desde a captura; nada foi gravado');
+      throw new ErroLivre('STALE', mensagemLivre('err.freews.staleNothing'));
     }
     /** @type {Record<string, any>} */
     const proximo = {...registro, ...patch, updatedAt: deps.agoraIso(), rev: inteiroLivre(registro.rev) + 1};
@@ -117,8 +119,8 @@ function criarSessoesLivres(deps) {
   function assertAberto(registro) {
     const plano = registro.promotion;
     if (!plano) return;
-    if (plano.status === 'promoted') throw new ErroLivre('ALREADY_PROMOTED', 'sessão já promovida');
-    if (plano.status === 'committing') throw new ErroLivre('PENDING', 'promoção em andamento; conclua ou desfaça antes');
+    if (plano.status === 'promoted') throw new ErroLivre('ALREADY_PROMOTED', mensagemLivre('err.freews.alreadyPromoted'));
+    if (plano.status === 'committing') throw new ErroLivre('PENDING', mensagemLivre('err.freews.pending'));
   }
 
   /**
@@ -128,7 +130,7 @@ function criarSessoesLivres(deps) {
    */
   function capturarEscopo(sessionId) {
     const registro = buscar(sessionId);
-    if (!registro) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
+    if (!registro) throw new ErroLivre('NOT_FOUND', mensagemLivre('err.freews.notFound'));
     return Object.freeze({
       kind: 'free',
       sessionId: registro.id,
@@ -151,7 +153,16 @@ function criarSessoesLivres(deps) {
 
   /** O `assertScope` fiel (store.cjs:167). @param {unknown} escopo */
   function assertEscopo(escopo) {
-    if (!escopoAtual(escopo)) throw new ErroLivre('STALE', 'a sessão mudou desde a captura; operação cancelada');
+    if (!escopoAtual(escopo)) throw new ErroLivre('STALE', mensagemLivre('err.freews.staleCancelled'));
+  }
+
+  /** Textos fiéis de `err.busy.operation`/`err.busy.switch` no idioma corrente. */
+  function textosOcupado() {
+    const textos = typeof deps.textosOcupado === 'function' ? deps.textosOcupado() : null;
+    return {
+      operacao: textos?.operacao || 'Aguarde a operação em andamento terminar.',
+      troca: textos?.troca || 'Aguarde a troca de sessão terminar.',
+    };
   }
 
   /** Há mutação livre em andamento (o `freeMutate` fiel)? @returns {boolean} */
@@ -159,14 +170,36 @@ function criarSessoesLivres(deps) {
     return rotuloMutacao !== '';
   }
 
+  /** Há navegação em andamento (o `withHostNav` fiel)? @returns {boolean} */
+  function navegacaoAtiva() {
+    return navEmCurso;
+  }
+
+  /** O `assertNoFreeMutation` fiel (desk-guards-host.cjs:21). */
+  function afirmarSemMutacao() {
+    if (rotuloMutacao) throw new ErroLivre('BUSY', textosOcupado().operacao);
+  }
+
+  /** O `assertNoNav` fiel (desk-guards-host.cjs:22). */
+  function afirmarSemNavegacao() {
+    if (navEmCurso) throw new ErroLivre('BUSY', textosOcupado().troca);
+  }
+
   /**
-   * Espera a mutação corrente terminar — o `activityMutate` fiel espera;
-   * troca/nova/abrir por aqui nunca atropelam uma importação em curso.
+   * Espera a mutação Livre corrente terminar (o `freeMutationIdle` fiel de
+   * `desk-guards-host.cjs:26,43`): só a mutação acorda a espera; o fim de
+   * uma navegação não a libera.
    * @returns {Promise<void>}
    */
   function esperarMutacao() {
     if (!rotuloMutacao) return Promise.resolve();
     return new Promise((resolver) => esperasMutacao.push(resolver));
+  }
+
+  function acordarEsperasMutacao() {
+    const esperas = esperasMutacao;
+    esperasMutacao = [];
+    for (const acordar of esperas) acordar();
   }
 
   /**
@@ -176,15 +209,33 @@ function criarSessoesLivres(deps) {
    * @returns {Promise<T>}
    */
   async function comMutacao(rotulo, operacao) {
-    if (rotuloMutacao) throw new ErroLivre('BUSY', 'Aguarde a operação em andamento terminar.');
+    if (rotuloMutacao || navEmCurso) throw new ErroLivre('BUSY', textosOcupado().operacao);
     rotuloMutacao = rotulo;
     try {
       return await operacao();
     } finally {
       rotuloMutacao = '';
-      const esperas = esperasMutacao;
-      esperasMutacao = [];
-      for (const acordar of esperas) acordar();
+      try {
+        if (typeof deps.aoEncerrarMutacao === 'function') await deps.aoEncerrarMutacao();
+      } finally {
+        acordarEsperasMutacao();
+      }
+    }
+  }
+
+  /**
+   * O `withHostNav` fiel (desk-guards-host.cjs:46-52): navegação que não é
+   * mutação Livre; recusa mutação/navegação concorrente e não adia persist.
+   * @template T @param {() => Promise<T>} operacao @returns {Promise<T>}
+   */
+  async function comNavegacao(operacao) {
+    afirmarSemMutacao();
+    afirmarSemNavegacao();
+    navEmCurso = true;
+    try {
+      return await operacao();
+    } finally {
+      navEmCurso = false;
     }
   }
 
@@ -202,10 +253,40 @@ function criarSessoesLivres(deps) {
   async function garantirCaminho(registro) {
     if (registro.nativePath) return registro;
     if (registro.promotion && registro.promotion.status === 'promoted') {
-      throw new ErroLivre('ALREADY_PROMOTED', 'sessão já promovida');
+      throw new ErroLivre('ALREADY_PROMOTED', mensagemLivre('err.freews.alreadyPromoted'));
     }
     const nativo = await deps.novoCaminhoNativo(deps.enginePadrao(), registro.id);
     return gravarRegistro(registro, {nativePath: nativo});
+  }
+
+  /**
+   * O reparo de boot do `free-boot-recovery.cjs:26`: uma sessão sem
+   * `nativePath` ganha o caminho nativo alocado (o `setNativePath` fiel),
+   * inclusive promovida — não passa pela recusa do `ensureFreeNativePath`.
+   * @param {Record<string, any>} registro @returns {Promise<Record<string, any>>}
+   */
+  async function atribuirCaminhoNativo(registro) {
+    const nativo = await deps.novoCaminhoNativo('opencode', registro.id);
+    return gravarRegistro(registro, {nativePath: nativo});
+  }
+
+  /**
+   * Troca o plano da promoção e grava na hora, como o `writeRecord` do store
+   * fiel. Se o disco recusa, a memória volta ao registro anterior: o próximo
+   * salvamento não pode publicar um plano que esta gravação não confirmou.
+   * @param {string} id @param {Record<string, any> | null} promotion
+   * @returns {Promise<Record<string, any>>}
+   */
+  async function gravarPromocao(id, promotion) {
+    const anterior = buscar(id);
+    if (!anterior) throw new ErroLivre('NOT_FOUND', mensagemLivre('err.freews.notFound'));
+    const proximo = gravarRegistro(anterior, {promotion});
+    try { await persistir(); }
+    catch (erro) {
+      if (registros.get(proximo.id) === proximo) registros.set(anterior.id, anterior);
+      throw erro;
+    }
+    return proximo;
   }
 
   /**
@@ -264,23 +345,31 @@ function criarSessoesLivres(deps) {
   }
 
   /**
-   * A hidratação do `hydrateFreeRecord` fiel (free-session-host.cjs:104)
-   * sem o quadro de atividades: devolve o patch de estado da sessão e
-   * marca a sessão como ativa nos layouts. O shim aplica o patch.
-   * @param {Record<string, any>} registro @returns {Record<string, any>}
+   * A hidratação do `hydrateFreeRecord` fiel
+   * (`desk/free-session-host.cjs:104-132`): saneia a entrada ativa
+   * (`sanitizeCourseState`, `:106`), calcula o layout por `deskLayout` com o
+   * tema do topo (`:107`), tira o rascunho cru da entrada ou do registro
+   * (`:122`) e devolve o patch de estado; o shim aplica o patch, o quadro e
+   * os materiais. Marca a sessão como ativa nos layouts.
+   * @param {Record<string, any>} registro
+   * @param {unknown} [theme] tema do estado vivo (`live.state.theme` fiel)
+   * @returns {Record<string, any>}
    */
-  function hidratar(registro) {
+  function hidratar(registro, theme = 'auto') {
     const entrada = layouts[registro.id] && typeof layouts[registro.id] === 'object' ? layouts[registro.id] : {};
+    const salvo = sanitizarEstadoCurso(entrada);
+    const layout = normalizarLayoutCarregado({...salvo, theme});
     const patch = {
-      pdfs: Array.isArray(entrada.pdfs) ? entrada.pdfs.slice() : [],
-      pdfRotations: entrada.pdfRotations && typeof entrada.pdfRotations === 'object' ? entrada.pdfRotations : {},
-      referenceVisible: entrada.referenceVisible !== false,
-      chatWidth: inteiroLivre(entrada.chatWidth) || 390,
-      calcHeight: inteiroLivre(entrada.calcHeight) || 220,
-      pdfSplit: typeof entrada.pdfSplit === 'number' && entrada.pdfSplit > 0 ? entrada.pdfSplit : 0.5,
+      pdfs: salvo.pdfs.slice(),
+      pdfRotations: salvo.pdfRotations,
+      referenceVisible: layout.referenceVisible,
+      chatWidth: layout.chatWidth,
+      calcHeight: layout.calcHeight,
+      pdfSplit: layout.pdfSplit,
       draft: typeof entrada.draft === 'string' ? entrada.draft : (registro.draft || ''),
-      study: entrada.study && typeof entrada.study === 'object' ? entrada.study : {},
-      ggbBase64: typeof entrada.ggbBase64 === 'string' ? entrada.ggbBase64 : '',
+      theme: layout.theme,
+      study: salvo.study,
+      ggbBase64: salvo.ggbBase64,
     };
     layouts = {
       ...layouts,
@@ -293,6 +382,18 @@ function criarSessoesLivres(deps) {
     ativoId = registro.id;
     if (typeof deps.aoEntrarSessao === 'function') deps.aoEntrarSessao(registro);
     return patch;
+  }
+
+  /**
+   * Grava o `ggbBase64` no layout de uma sessão livre já hidratada (o ramo
+   * livre do `captureGgbSnapshotTarget` fiel, `course-state-host.cjs:132-137`).
+   * @param {string} id @param {string} ggbBase64 @returns {boolean}
+   */
+  function definirGgbDaSessao(id, ggbBase64) {
+    const entrada = layouts[id];
+    if (!id || !entrada || typeof entrada !== 'object') return false;
+    layouts = {...layouts, [id]: {...entrada, ggbBase64}};
+    return true;
   }
 
   /**
@@ -396,13 +497,14 @@ function criarSessoesLivres(deps) {
    * Liga a conversa da matéria à sessão livre (`selectCopy` fiel): a fonte
    * entra no `linked` do layout uma vez e o layout persiste no `free`.
    * @param {string} sessionId @param {{courseId: string, session: string}} fonte
+   * @param {boolean} [persistirAgora] false deixa a gravação para o persist seguinte
    */
-  async function vincularSessao(sessionId, fonte) {
+  async function vincularSessao(sessionId, fonte, persistirAgora = true) {
     const registro = buscar(sessionId);
-    if (!registro) throw new ErroLivre('NOT_FOUND', 'workspace livre não encontrado');
+    if (!registro) throw new ErroLivre('NOT_FOUND', mensagemLivre('err.freews.notFound'));
     const anterior = layouts[sessionId] && typeof layouts[sessionId] === 'object' ? layouts[sessionId] : {};
     layouts = {...layouts, [sessionId]: {...anterior, linked: ligarConversaQuadro(anterior.linked, fonte)}};
-    await persistir();
+    if (persistirAgora) await persistir();
     return ligadasDe(sessionId);
   }
 
@@ -447,6 +549,7 @@ function criarSessoesLivres(deps) {
       assertAberto(registro);
       const renomeado = gravarRegistro(registro, {title: titulo});
       await persistir();
+      if (typeof deps.aoRenomearSessao === 'function') await deps.aoRenomearSessao(renomeado);
       deps.registrarReal('livre.renomear', `${renomeado.id} rev=${renomeado.rev}`);
       return renomeado;
     });
@@ -454,10 +557,10 @@ function criarSessoesLivres(deps) {
 
   return {
     restaurar, brutoEstado, persistir, listar, buscar, ativo, gravarRegistro,
-    capturarEscopo, escopoAtual, assertEscopo, assertAberto, mutacaoAtiva,
-    esperarMutacao, comMutacao, garantirCaminho, criarRegistro, garantirAtivo,
-    registrarPorToken, hidratar, atualizarSessao, persistirSessao, indice, payloadAtivo,
-    ligadasDe, vincularSessao, registroAtivoOuErro, renomear,
+    capturarEscopo, escopoAtual, assertEscopo, assertAberto, mutacaoAtiva, navegacaoAtiva,
+    afirmarSemMutacao, afirmarSemNavegacao, esperarMutacao, comMutacao, comNavegacao, garantirCaminho, criarRegistro, garantirAtivo,
+    registrarPorToken, hidratar, definirGgbDaSessao, atualizarSessao, persistirSessao, indice, payloadAtivo,
+    atribuirCaminhoNativo, gravarPromocao, ligadasDe, vincularSessao, registroAtivoOuErro, renomear,
   };
 }
 

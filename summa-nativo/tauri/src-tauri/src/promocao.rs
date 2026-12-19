@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use crate::promocao_alvos::lstat_ou_ausente;
+
 use crate::livre::{
     caminho_material, dir_materiais_do_curso, nome_material_valido, publicar_pdf,
     sessao_id_valido, MAX_MATERIAL_BYTES,
@@ -128,7 +130,7 @@ fn palco_esperado(pai: &Path, token: &str) -> PathBuf {
 
 /// Confere palco e pasta do plano contra o pai: são filhos diretos com os
 /// nomes do plano (a guarda `assertPromotionTarget` fiel).
-fn conferir_alvos(plano: &PlanoPromocao, comando: &str) -> Result<(PathBuf, PathBuf), String> {
+pub(crate) fn conferir_alvos(plano: &PlanoPromocao, comando: &str) -> Result<(PathBuf, PathBuf), String> {
     let pai = pai_conferido(&plano.parent_dir, comando)?;
     let palco = Path::new(&plano.staging_path);
     let pasta = Path::new(&plano.folder_path);
@@ -228,53 +230,120 @@ fn copiar_para_palco(
     Ok(())
 }
 
-/// Confere o conteúdo de uma pasta da promoção: só `materials/`, com
-/// exatamente os arquivos do plano e os mesmos hashes.
-fn verificar_conteudo(pasta: &Path, materiais: &[MaterialPlano], comando: &str) -> Result<(), String> {
-    let materiais_dir = pasta.join("materials");
+/// Compara o pai lexicalmente e, se preciso, pelos caminhos canônicos.
+fn mesmo_pai(pai_do_alvo: &Path, parent_dir: &Path) -> bool {
+    if pai_do_alvo == parent_dir {
+        return true;
+    }
+    if !pai_do_alvo.is_absolute() || !parent_dir.is_absolute() {
+        return false;
+    }
+    match (
+        crate::caminho::canonico(pai_do_alvo),
+        crate::caminho::canonico(parent_dir),
+    ) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    }
+}
+
+/// Confere a pasta de destino do plano (filha direta com o nome do plano).
+fn conferir_pasta_do_plano(plano: &PlanoPromocao) -> Result<PathBuf, String> {
+    let pasta = Path::new(&plano.folder_path);
+    let pai = Path::new(&plano.parent_dir);
+    let nome = pasta.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    let pai_ok = pasta.parent().is_some_and(|p| mesmo_pai(p, pai));
+    let nome_ok = !plano.folder_name.is_empty() && nome == plano.folder_name;
+    if !pai_ok || !nome_ok {
+        return Err("pasta de destino fora da pasta autorizada; nada foi apagado".to_string());
+    }
+    Ok(pasta.to_path_buf())
+}
+
+/// O `verifyPromotedFolder` fiel (`free-workspace-promotion.cjs:216-232`):
+/// a pasta promovida só pode ter `materials/` com exatamente os arquivos do
+/// plano e os mesmos sha256; qualquer divergência recusa sem apagar nada.
+fn verificar_pasta_promovida(pasta: &Path, materiais: &[MaterialPlano]) -> Result<(), String> {
+    let meta = std::fs::symlink_metadata(pasta).ok();
+    if !meta
+        .as_ref()
+        .is_some_and(|m| m.is_dir() && !m.file_type().is_symlink())
+    {
+        return Err("pasta promovida não confere; nada foi apagado".to_string());
+    }
     let mut entradas: Vec<String> = Vec::new();
     for entrada in std::fs::read_dir(pasta)
-        .map_err(|e| format!("{comando}: listar {} falhou: {e}", pasta.display()))?
-    {
-        let entrada = entrada.map_err(|e| format!("{comando}: listar {} falhou: {e}", pasta.display()))?;
-        entradas.push(entrada.file_name().to_string_lossy().into_owned());
-    }
-    if entradas != ["materials"] || !materiais_dir.is_dir() {
-        return Err(format!(
-            "{comando}: pasta {} tem conteúdo inesperado; esperado só materials/.",
-            pasta.display()
-        ));
-    }
-    let mut nomes: Vec<String> = Vec::new();
-    for entrada in std::fs::read_dir(&materiais_dir)
-        .map_err(|e| format!("{comando}: listar {} falhou: {e}", materiais_dir.display()))?
+        .map_err(|_| "a pasta de destino tem conteúdo inesperado; nada foi apagado".to_string())?
     {
         let entrada = entrada
-            .map_err(|e| format!("{comando}: listar {} falhou: {e}", materiais_dir.display()))?;
+            .map_err(|_| "a pasta de destino tem conteúdo inesperado; nada foi apagado".to_string())?;
+        entradas.push(entrada.file_name().to_string_lossy().into_owned());
+    }
+    entradas.sort();
+    if entradas.len() != 1 || entradas[0] != "materials" {
+        return Err("a pasta de destino tem conteúdo inesperado; nada foi apagado".to_string());
+    }
+    let materiais_dir = pasta.join("materials");
+    let mut nomes: Vec<String> = Vec::new();
+    for entrada in std::fs::read_dir(&materiais_dir)
+        .map_err(|_| "a pasta de destino tem conteúdo inesperado; nada foi apagado".to_string())?
+    {
+        let entrada = entrada
+            .map_err(|_| "a pasta de destino tem conteúdo inesperado; nada foi apagado".to_string())?;
         nomes.push(entrada.file_name().to_string_lossy().into_owned());
     }
-    let esperados: Vec<String> = materiais.iter().map(|m| m.name.clone()).collect();
-    if nomes.len() != esperados.len() || !nomes.iter().all(|n| esperados.contains(n)) {
-        return Err(format!(
-            "{comando}: pasta {} tem materiais divergentes dos {} do plano.",
-            pasta.display(),
-            esperados.len()
-        ));
+    nomes.sort();
+    let mut esperados: Vec<String> = materiais.iter().map(|m| m.name.clone()).collect();
+    esperados.sort();
+    if nomes != esperados {
+        return Err("a pasta de destino tem arquivos inesperados; nada foi apagado".to_string());
     }
     for material in materiais {
-        let bytes = std::fs::read(materiais_dir.join(&material.name)).map_err(|e| {
-            format!("{comando}: ler {} falhou: {e}", material.name)
-        })?;
-        if bytes.len() as u64 != material.bytes
-            || crate::estudo::sha256_hex(&bytes)? != material.sha256.to_ascii_lowercase()
+        let arquivo = materiais_dir.join(&material.name);
+        let meta_arquivo = std::fs::symlink_metadata(&arquivo).ok();
+        if !meta_arquivo
+            .as_ref()
+            .is_some_and(|m| m.is_file() && !m.file_type().is_symlink())
         {
-            return Err(format!(
-                "{comando}: material {} na pasta diverge do plano.",
-                material.name
-            ));
+            return Err("arquivo promovido não confere; nada foi apagado".to_string());
+        }
+        let sha = crate::estudo::sha256_hex(&std::fs::read(&arquivo).map_err(|_| {
+            "arquivo promovido não confere; nada foi apagado".to_string()
+        })?)?;
+        if sha != material.sha256.to_ascii_lowercase() {
+            return Err("arquivo promovido mudou; nada foi apagado".to_string());
         }
     }
     Ok(())
+}
+
+/// O `isGuardedStaging` fiel: palco filho direto do pai, com o prefixo de staging.
+pub(crate) fn palco_guardado(plano: &PlanoPromocao) -> bool {
+    let palco = Path::new(&plano.staging_path);
+    let nome = palco.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    palco.parent().is_some_and(|pai| mesmo_pai(pai, Path::new(&plano.parent_dir)))
+        && nome.len() > PREFIXO_PALCO.len()
+        && nome.starts_with(PREFIXO_PALCO)
+}
+
+/// O `removeStagingGuarded` fiel (`free-workspace-promotion.cjs:39-53`): só
+/// remove palco guardado; link sai sem tocar no destino dele.
+fn remover_palco_guardado(plano: &PlanoPromocao) -> Result<(), String> {
+    if !palco_guardado(plano) {
+        return Err("staging fora da pasta autorizada; nada foi apagado".to_string());
+    }
+    let palco = Path::new(&plano.staging_path);
+    let Some(meta) = lstat_ou_ausente(palco)? else {
+        return Ok(());
+    };
+    let removido = if meta.file_type().is_symlink() {
+        std::fs::remove_file(palco)
+    } else if meta.is_dir() {
+        std::fs::remove_dir_all(palco)
+    } else {
+        return Err("staging não é pasta; nada foi apagado".to_string());
+    };
+    removido.map_err(|erro| format!("apagar {} falhou: {erro}", palco.display()))
 }
 
 /// Prepara a promoção: escolhe a pasta nova livre, monta o palco sob o pai
@@ -362,7 +431,8 @@ pub fn casca_livre_promover_preparar(
 
 /// Renomeia o palco para a pasta nova e confere o resultado (o
 /// `commitPromotion` fiel). Idempotente na recuperação: pasta já
-/// renomeada sem palco volta conferida.
+/// renomeada sem palco volta conferida. O rename vem antes da conferência
+/// do conteúdo, como na 1.5.3 (`free-workspace-promotion.cjs:178-198`).
 #[tauri::command]
 pub fn casca_livre_promover_commit(
     _dir_casca: String,
@@ -371,54 +441,62 @@ pub fn casca_livre_promover_commit(
 ) -> Result<PlanoPromocao, String> {
     let comando = "casca_livre_promover_commit";
     let (palco, pasta) = conferir_alvos(&plano, comando)?;
-    let palco_existe = palco.symlink_metadata().is_ok();
-    let pasta_existe = pasta.symlink_metadata().is_ok();
+    let palco_existe = lstat_ou_ausente(&palco)?.is_some();
+    let pasta_existe = lstat_ou_ausente(&pasta)?.is_some();
     if palco_existe && pasta_existe {
-        return Err(format!(
-            "{comando}: palco {} e pasta {} coexistem; esperado só um deles.",
-            palco.display(),
-            pasta.display()
-        ));
+        return Err(
+            "staging e pasta de destino existem ao mesmo tempo; resolva antes de confirmar"
+                .to_string(),
+        );
+    }
+    if !palco_existe && !pasta_existe {
+        return Err(if plano.status == "prepared" {
+            "staging da promoção sumiu; desfaça e prepare de novo".to_string()
+        } else {
+            "transação de promoção sem staging nem destino; desfaça e prepare de novo".to_string()
+        });
     }
     if palco_existe {
-        verificar_conteudo(&palco, &plano.materiais, comando)?;
-        std::fs::rename(&palco, &pasta).map_err(|e| {
-            format!("{comando}: renomear {} para {} falhou: {e}", palco.display(), pasta.display())
+        let meta = std::fs::symlink_metadata(&palco)
+            .map_err(|erro| format!("conferir palco falhou: {erro}"))?;
+        if !meta.is_dir() || meta.file_type().is_symlink() {
+            return Err("staging da promoção sumiu; desfaça e prepare de novo".to_string());
+        }
+        crate::config::renomear_com_retry(&palco, &pasta).map_err(|erro| {
+            format!("não foi possível publicar a pasta da matéria: {erro}")
         })?;
     }
-    if !pasta_existe && !palco_existe {
-        return Err(format!(
-            "{comando}: nem palco {} nem pasta {} existem; esperado o palco preparado.",
-            palco.display(),
-            pasta.display()
-        ));
-    }
-    verificar_conteudo(&pasta, &plano.materiais, comando)?;
+    verificar_pasta_promovida(&pasta, &plano.materiais)?;
     Ok(plano)
 }
 
-/// Remove palco e/ou pasta nova conferidos (o `rollbackPromotion` fiel):
-/// qualquer conteúdo divergente recusa e os arquivos ficam.
+/// Remove palco e/ou pasta nova conferidos (o `rollbackPromotion` fiel,
+/// `free-workspace-promotion.cjs:233-250`): em `prepared` só o staging é
+/// removido (a pasta de destino nunca é apagada); em `promoted`/`committing`
+/// a pasta verificada sai antes e o staging guardado depois.
 #[tauri::command]
 pub fn casca_livre_promover_desfazer(
     _dir_casca: String,
     _sessao_id: String,
     plano: PlanoPromocao,
 ) -> Result<bool, String> {
-    let comando = "casca_livre_promover_desfazer";
-    let (palco, pasta) = conferir_alvos(&plano, comando)?;
-    if pasta.symlink_metadata().is_ok() {
-        verificar_conteudo(&pasta, &plano.materiais, comando)?;
-        std::fs::remove_dir_all(&pasta).map_err(|e| {
-            format!("{comando}: apagar {} falhou: {e}", pasta.display())
-        })?;
+    if plano.status == "promoted" || plano.status == "committing" {
+        if !plano.folder_path.is_empty() {
+            let pasta = Path::new(&plano.folder_path);
+            if lstat_ou_ausente(pasta)?.is_some() {
+                let conferida = conferir_pasta_do_plano(&plano)?;
+                verificar_pasta_promovida(&conferida, &plano.materiais)?;
+                std::fs::remove_dir_all(&conferida).map_err(|erro| {
+                    format!("apagar {} falhou: {erro}", conferida.display())
+                })?;
+            }
+        }
+        if !plano.staging_path.is_empty() {
+            remover_palco_guardado(&plano)?;
+        }
+        return Ok(true);
     }
-    if palco.symlink_metadata().is_ok() {
-        verificar_conteudo(&palco, &plano.materiais, comando)?;
-        std::fs::remove_dir_all(&palco).map_err(|e| {
-            format!("{comando}: apagar {} falhou: {e}", palco.display())
-        })?;
-    }
+    remover_palco_guardado(&plano)?;
     Ok(true)
 }
 
@@ -560,11 +638,14 @@ mod testes {
             plano.clone(),
         )
         .unwrap();
-        // Desfazer remove a pasta conferida.
+        // Desfazer a promoção confirmada (recibo promoted, sem staging) remove a pasta conferida.
+        let mut promovido = plano;
+        promovido.status = "promoted".to_string();
+        promovido.staging_path = String::new();
         casca_livre_promover_desfazer(
             casca.to_string_lossy().into_owned(),
             "sessao-1".to_string(),
-            plano,
+            promovido,
         )
         .unwrap();
         assert!(!pai.join("Calculo").exists());
@@ -668,4 +749,155 @@ mod testes {
         assert!(erro.contains("após 500 tentativas"), "{erro}");
         std::fs::remove_dir_all(&casca).ok();
     }
+    #[test]
+    fn desfazer_preparada_remove_so_o_palco_e_preserva_a_pasta() {
+        let casca = dir_temporario("desfazer-prep");
+        let pai = casca.join("pai");
+        std::fs::create_dir_all(&pai).unwrap();
+        let plano = preparar(
+            &casca,
+            &pai,
+            vec![material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um")],
+        );
+        let pasta = Path::new(&plano.folder_path).to_path_buf();
+        std::fs::create_dir_all(pasta.join("materials")).unwrap();
+        std::fs::write(pasta.join("materials").join("Aula.pdf"), b"%PDF-1.7 um").unwrap();
+        casca_livre_promover_desfazer(
+            casca.to_string_lossy().into_owned(),
+            "sessao-1".to_string(),
+            plano.clone(),
+        )
+        .unwrap();
+        assert!(!Path::new(&plano.staging_path).exists(), "staging preparado sai");
+        assert!(pasta.exists(), "rollback de prepared não apaga a pasta de destino");
+        assert!(pasta.join("materials").join("Aula.pdf").is_file());
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn desfazer_com_permissao_negada_recusa_em_vez_de_dar_por_ausente() {
+        use std::os::unix::fs::PermissionsExt;
+        let casca = dir_temporario("desfazer-permissao");
+        let pai = casca.join("pai");
+        std::fs::create_dir_all(&pai).unwrap();
+        let mut plano = preparar(&casca, &pai, vec![material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um")]);
+        plano.status = "committing".to_string();
+        std::fs::rename(&plano.staging_path, &plano.folder_path).unwrap();
+        std::fs::set_permissions(&pai, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let desfeito = casca_livre_promover_desfazer(String::new(), String::new(), plano.clone());
+        std::fs::set_permissions(&pai, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(desfeito.unwrap_err().contains("falhou"));
+        assert!(Path::new(&plano.folder_path).join("materials").join("Aula.pdf").is_file());
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[test]
+    fn desfazer_promovida_com_staging_vazio_remove_pasta_valida() {
+        let casca = dir_temporario("desfazer-promovida");
+        let pai = casca.join("pai");
+        std::fs::create_dir_all(&pai).unwrap();
+        let plano = preparar(
+            &casca,
+            &pai,
+            vec![material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um")],
+        );
+        casca_livre_promover_commit(
+            casca.to_string_lossy().into_owned(),
+            "sessao-1".to_string(),
+            plano.clone(),
+        )
+        .unwrap();
+        let mut promovido = plano.clone();
+        promovido.status = "promoted".to_string();
+        promovido.staging_path = String::new();
+        casca_livre_promover_desfazer(
+            casca.to_string_lossy().into_owned(),
+            "sessao-1".to_string(),
+            promovido,
+        )
+        .unwrap();
+        assert!(!Path::new(&plano.folder_path).exists());
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[test]
+    fn desfazer_committing_preserva_pasta_com_conteudo_estranho() {
+        let casca = dir_temporario("desfazer-estranho");
+        let pai = casca.join("pai");
+        std::fs::create_dir_all(&pai).unwrap();
+        let plano = preparar(
+            &casca,
+            &pai,
+            vec![material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um")],
+        );
+        casca_livre_promover_commit(
+            casca.to_string_lossy().into_owned(),
+            "sessao-1".to_string(),
+            plano.clone(),
+        )
+        .unwrap();
+        let pasta = Path::new(&plano.folder_path).to_path_buf();
+        std::fs::write(pasta.join("nao-e-nosso.txt"), b"conteudo do aluno").unwrap();
+        let mut committing = plano.clone();
+        committing.status = "committing".to_string();
+        let erro = casca_livre_promover_desfazer(
+            casca.to_string_lossy().into_owned(),
+            "sessao-1".to_string(),
+            committing,
+        )
+        .unwrap_err();
+        assert_eq!(erro, "a pasta de destino tem conteúdo inesperado; nada foi apagado");
+        assert!(pasta.exists());
+        assert!(pasta.join("nao-e-nosso.txt").is_file());
+        assert!(pasta.join("materials").join("Aula.pdf").is_file());
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[test]
+    fn commit_recusa_palco_e_pasta_coexistentes_com_mensagem_fiel() {
+        let casca = dir_temporario("commit-coexistem");
+        let pai = casca.join("pai");
+        std::fs::create_dir_all(&pai).unwrap();
+        let plano = preparar(
+            &casca,
+            &pai,
+            vec![material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um")],
+        );
+        std::fs::create_dir_all(&plano.folder_path).unwrap();
+        let erro = casca_livre_promover_commit(
+            casca.to_string_lossy().into_owned(),
+            "sessao-1".to_string(),
+            plano.clone(),
+        )
+        .unwrap_err();
+        assert_eq!(erro, "staging e pasta de destino existem ao mesmo tempo; resolva antes de confirmar");
+        assert!(Path::new(&plano.staging_path).is_dir());
+        assert!(Path::new(&plano.folder_path).is_dir());
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
+    #[test]
+    fn commit_move_palco_com_conteudo_estranho_e_recusa_pela_pasta() {
+        let casca = dir_temporario("commit-estranho");
+        let pai = casca.join("pai");
+        std::fs::create_dir_all(&pai).unwrap();
+        let plano = preparar(
+            &casca,
+            &pai,
+            vec![material(&casca, "sessao-1", "Aula.pdf", b"%PDF-1.7 um")],
+        );
+        std::fs::write(Path::new(&plano.staging_path).join("extra.txt"), b"estranho").unwrap();
+        let erro = casca_livre_promover_commit(
+            casca.to_string_lossy().into_owned(),
+            "sessao-1".to_string(),
+            plano.clone(),
+        )
+        .unwrap_err();
+        assert_eq!(erro, "a pasta de destino tem conteúdo inesperado; nada foi apagado");
+        assert!(!Path::new(&plano.staging_path).exists(), "o palco foi renomeado antes de conferir");
+        assert!(Path::new(&plano.folder_path).join("extra.txt").is_file(), "nada é apagado");
+        std::fs::remove_dir_all(&casca).ok();
+    }
+
 }

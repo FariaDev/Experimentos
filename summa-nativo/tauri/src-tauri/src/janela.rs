@@ -27,8 +27,8 @@ pub const ESCALAS: [f64; 5] = [0.9, 1.0, 1.1, 1.25, 1.5];
 /// popover do celular (B.11 D23 capturas) e da mesa do tutor
 /// (tutor-mesa-correcao): o valor de
 /// `SUMMA_NATIVO_LADO_PROVA` (`lado`, `detach`, `passividade`, `prova`,
-/// `passividade2`, `rodada`, `ggb`, `peca12`, `figura11`, `revisao11`,
-/// `leitor`, `leitor-sel`, `acess16`, `exportpend`, `fimpar`,
+/// `passividade2`, `rodada`, `ggb`, `peca12`, `pecainspect`, `figura11`,
+/// `revisao11`, `leitor`, `leitor-sel`, `acess16`, `exportpend`, `fimpar`,
 /// `histpar`, `notaguard`, `notapar`, `openimagepar`,
 /// `attachpar`, `attachparimg`, `minipend`, `quadropend`, `backuppar`,
 /// `phonepop`, `ladoestrutura` ou `mesaestrutura`), ou vazio fora de
@@ -49,6 +49,7 @@ pub const MODOS_PROVA: &[&str] = &[
     "rodada",
     "ggb",
     "peca12",
+    "pecainspect",
     "figura11",
     "revisao11",
     "leitor",
@@ -69,6 +70,7 @@ pub const MODOS_PROVA: &[&str] = &[
     "phonepop",
     "phonepare",
     "phonesonda",
+    "modelosrolagem",
     "estrutura",
     "pdfescala",
     "ladoestrutura",
@@ -100,8 +102,16 @@ pub fn lado_prova_de(valor: Option<String>) -> String {
 /// env (ou com valor inválido), `None`: o relógio real manda, como em
 /// produção. Pura para o teste de costura inerte.
 #[tauri::command]
+#[cfg(any(feature = "prova-relogio", debug_assertions))]
 pub fn casca_relogio_prova() -> Option<i64> {
     relogio_prova_de(std::env::var("SUMMA_NATIVO_RELOGIO_PROVA").ok())
+}
+
+/// Release normal (sem feature de prova): não lê a env de relógio.
+#[tauri::command]
+#[cfg(not(any(feature = "prova-relogio", debug_assertions)))]
+pub fn casca_relogio_prova() -> Option<i64> {
+    None
 }
 
 /// Um valor já lido da env de relógio: só decimal de dígitos com
@@ -574,6 +584,84 @@ fn gravar_mini(
     })
 }
 
+fn numero_json_js(valor: f64) -> serde_json::Value {
+    if valor.is_finite() && valor.fract() == 0.0 && valor.abs() < 9_007_199_254_740_992.0 {
+        serde_json::Value::from(valor as i64)
+    } else {
+        serde_json::json!(valor)
+    }
+}
+
+fn area_json_js(area: geometria::AreaUtil) -> serde_json::Value {
+    serde_json::json!({
+        "x": numero_json_js(area.x),
+        "y": numero_json_js(area.y),
+        "width": numero_json_js(area.width),
+        "height": numero_json_js(area.height),
+    })
+}
+
+fn alvo_mini_json(colocada: &geometria::MiniColocada) -> serde_json::Value {
+    match (colocada.x, colocada.y) {
+        (Some(x), Some(y)) => serde_json::json!({
+            "x": numero_json_js(x),
+            "y": numero_json_js(y),
+            "width": numero_json_js(colocada.width),
+            "height": numero_json_js(colocada.height),
+        }),
+        _ => serde_json::json!({
+            "width": numero_json_js(colocada.width),
+            "height": numero_json_js(colocada.height),
+        }),
+    }
+}
+
+/// A entrada fiel do modo mini (`mini-mode-host.cjs:174` → `main.cjs:211`):
+/// área `janela`, nível `info`, frase e o campo `miniPlacement` com o alvo e
+/// a área útil em JSON compacto como o `JSON.stringify` fiel.
+fn entrada_mini_ligado(
+    colocada: &geometria::MiniColocada,
+    work_area: Option<geometria::AreaUtil>,
+) -> (&'static str, &'static str, String, Vec<crate::desklog::CampoLog>) {
+    let work_area_json = match work_area {
+        Some(area) => area_json_js(area),
+        None => serde_json::Value::Null,
+    };
+    let placement = serde_json::json!({
+        "target": alvo_mini_json(colocada),
+        "workArea": work_area_json,
+    })
+    .to_string();
+    (
+        "janela",
+        "info",
+        format!("modo mini ligado ({}×{})", colocada.width, colocada.height),
+        vec![crate::desklog::CampoLog {
+            nome: "miniPlacement".to_string(),
+            valor: serde_json::Value::String(placement),
+        }],
+    )
+}
+
+fn registrar_mini_ligado(
+    dir: &str,
+    colocada: &geometria::MiniColocada,
+    work_area: Option<geometria::AreaUtil>,
+) {
+    let (area_log, level_log, mensagem_log, campos_log) = entrada_mini_ligado(colocada, work_area);
+    crate::desklog::anexar_entrada_com_campos(dir, area_log, level_log, &mensagem_log, &campos_log);
+}
+
+/// A saída fiel do modo mini (`mini-mode-host.cjs:203` → `main.cjs:211`).
+fn entrada_mini_desligado() -> (&'static str, &'static str, &'static str) {
+    ("janela", "info", "modo mini desligado")
+}
+
+pub(crate) fn registrar_mini_desligado(dir: &str) {
+    let (area_log, level_log, mensagem_log) = entrada_mini_desligado();
+    crate::desklog::anexar_entrada(dir, area_log, level_log, mensagem_log);
+}
+
 /// Entra no mini (o `runEnter` fiel): sai de tela cheia/maximizada,
 /// fotografa os bounds normais, baixa o mínimo para 300×360 ANTES do
 /// tamanho novo e encolhe para o `resolver_mini` com o topo persistido.
@@ -648,7 +736,12 @@ fn entrar_no_mini(
             rotulo.to_string(),
             AntesMini { bounds, maximizada, tela_cheia, sempre_topo: topo_antes },
         );
-    eprintln!("[casca-mini] modo mini ligado ({}×{})", colocada.width as i32, colocada.height as i32);
+    /* main.cjs:211 → mini-mode-host.cjs:174: a entrada no mini vai ao log fiel. */
+    let work_area = salvo
+        .and_then(|g| geometria::maior_interseccao(g, &areas))
+        .or_else(|| geometria::area_escolhida(Some(bounds), &areas, primaria));
+    registrar_mini_ligado(&crate::dir_casca(), &colocada, work_area);
+    diag!("[casca-mini] modo mini ligado ({}×{})", colocada.width as i32, colocada.height as i32);
     Ok(())
 }
 
@@ -706,7 +799,9 @@ fn sair_do_mini(
             format!("casca_mini_modo: recebido pedido de desligar na janela {rotulo} em tela cheia; esperado voltar à tela cheia: {e}")
         })?;
     }
-    eprintln!("[casca-mini] modo mini desligado");
+    /* main.cjs:211 → mini-mode-host.cjs:203: a saída do mini vai ao log fiel. */
+    registrar_mini_desligado(dir);
+    diag!("[casca-mini] modo mini desligado");
     Ok(())
 }
 
@@ -861,7 +956,7 @@ pub async fn casca_ggb_capturar_vista(
         conteudo.width as f64 / escala,
         conteudo.height as f64 / escala,
     );
-    eprintln!("[ggb-vista] rect-css={x:.0},{y:.0} {width:.0}x{height:.0} viewport={viewport_height:.0}x{viewport_width:.0} outer={} inner={} escala={escala:.2}", tamanho.height, conteudo.height);
+    diag!("[ggb-vista] rect-css={x:.0},{y:.0} {width:.0}x{height:.0} viewport={viewport_height:.0}x{viewport_width:.0} outer={} inner={} escala={escala:.2}", tamanho.height, conteudo.height);
     // GGB-03: primeiro o snapshot da própria webview, sem permissão
     // (o `capturePage` fiel); a reserva ScreenCaptureKit só entra com
     // a permissão já concedida e nunca pede a do sistema.
@@ -875,7 +970,7 @@ pub async fn casca_ggb_capturar_vista(
     {
         Ok(bytes) => bytes,
         Err(erro_snapshot) => {
-            eprintln!("[ggb-vista] snapshot falhou: {erro_snapshot}");
+            diag!("[ggb-vista] snapshot falhou: {erro_snapshot}");
             capturar_via_sck_se_autorizado(
                 escala,
                 largura_logica,
@@ -1063,7 +1158,7 @@ fn escolha_da_costura(tipo: &str) -> Option<Option<String>> {
         "mesa-materia" => caminho.is_file() && ext.eq_ignore_ascii_case("mesa-materia"),
         _ => false,
     };
-    eprintln!("[casca-dialogo] tipo={tipo} via=costura caminho={bruto} valido={valido}");
+    diag!("[casca-dialogo] tipo={tipo} via=costura caminho={bruto} valido={valido}");
     Some(if valido { Some(bruto) } else { None })
 }
 
@@ -1135,7 +1230,7 @@ pub async fn casca_escolher(
         return Ok(Escolha { caminho, nativo: false });
     }
     let caminho = escolher_nativo(&app, &tipo, titulo.as_deref(), filtro.as_deref())?;
-    eprintln!("[casca-dialogo] tipo={tipo} via=nativo caminho={}", caminho.as_deref().unwrap_or("<cancelado>"));
+    diag!("[casca-dialogo] tipo={tipo} via=nativo caminho={}", caminho.as_deref().unwrap_or("<cancelado>"));
     Ok(Escolha { caminho, nativo: true })
 }
 
@@ -1154,7 +1249,7 @@ pub async fn casca_confirmar(
     if let Ok(resposta) = std::env::var("SUMMA_NATIVO_CASCA_CONFIRMAR") {
         let resposta = resposta.trim().to_ascii_lowercase();
         if resposta == "sim" || resposta == "nao" {
-            eprintln!("[casca-confirmar] via=costura resposta={resposta}");
+            diag!("[casca-confirmar] via=costura resposta={resposta}");
             return Ok(resposta == "sim");
         }
     }
@@ -1182,7 +1277,7 @@ pub async fn casca_confirmar(
         _ => None,
     };
     let confirmado = interpretar_clique_confirmacao(rotulo, &confirmar);
-    eprintln!("[casca-confirmar] via=nativo rotulo={rotulo:?} confirmado={confirmado}");
+    diag!("[casca-confirmar] via=nativo rotulo={rotulo:?} confirmado={confirmado}");
     Ok(confirmado)
 }
 
@@ -1207,8 +1302,8 @@ pub struct ResultadoExportacao {
 /// Revela o arquivo salvo no gerenciador, como o `shell.showItemInFolder` fiel.
 fn revelar_exportacao(caminho: &Path) {
     match crate::abrir_so::revelar(caminho) {
-        Ok(()) => eprintln!("[casca-exportar] revelado: {}", caminho.display()),
-        Err(e) => eprintln!("[casca-exportar] revelar {} falhou: {e}", caminho.display()),
+        Ok(()) => diag!("[casca-exportar] revelado: {}", caminho.display()),
+        Err(e) => diag!("[casca-exportar] revelar {} falhou: {e}", caminho.display()),
     }
 }
 
@@ -1258,7 +1353,7 @@ pub async fn casca_exportar_chat(
         };
         let caminho = Path::new(&bruto).to_path_buf();
         crate::estudo::gravar_exportacao(&caminho, &texto)?;
-        eprintln!("[casca-exportar] via=costura caminho={bruto}");
+        diag!("[casca-exportar] via=costura caminho={bruto}");
         return Ok(ResultadoExportacao {
             saved: true,
             file: Some(bruto),
@@ -1267,7 +1362,7 @@ pub async fn casca_exportar_chat(
     let dir_casca = crate::dir_casca();
     let vault_path = crate::config::vault_path_do_dir(&dir_casca);
     let dir_sugerido = pasta_sugerida_exportacao(Path::new(&dir_casca), vault_path.as_deref());
-    eprintln!("[casca-exportar] pasta sugerida={}", dir_sugerido.display());
+    diag!("[casca-exportar] pasta sugerida={}", dir_sugerido.display());
     std::fs::create_dir_all(&dir_sugerido).map_err(|e| {
         format!(
             "casca_exportar_chat: criar {} falhou: {e}",
@@ -1283,7 +1378,7 @@ pub async fn casca_exportar_chat(
         .set_file_name(&nome)
         .blocking_save_file();
     let Some(escolhido) = escolhido else {
-        eprintln!("[casca-exportar] via=nativo cancelado");
+        diag!("[casca-exportar] via=nativo cancelado");
         return Ok(ResultadoExportacao {
             saved: false,
             file: None,
@@ -1297,7 +1392,7 @@ pub async fn casca_exportar_chat(
     };
     crate::estudo::gravar_exportacao(&caminho, &texto)?;
     let arquivo = caminho.to_string_lossy().into_owned();
-    eprintln!("[casca-exportar] via=nativo caminho={arquivo}");
+    diag!("[casca-exportar] via=nativo caminho={arquivo}");
     revelar_exportacao(&caminho);
     Ok(ResultadoExportacao {
         saved: true,
@@ -1318,12 +1413,12 @@ pub fn casca_abrir_pasta(caminho: String) -> Result<String, String> {
         ));
     }
     if std::env::var("SUMMA_NATIVO_CASCA_SEM_ABRIR").as_deref() == Ok("1") {
-        eprintln!("[casca-abrir-pasta] sem abrir caminho={caminho}");
+        diag!("[casca-abrir-pasta] sem abrir caminho={caminho}");
         return Ok(String::new());
     }
     crate::abrir_so::abrir_caminho(alvo)
         .map_err(|e| format!("casca_abrir_pasta: recebido caminho {caminho:?}; esperado abertura pelo sistema: {e}"))?;
-    eprintln!("[casca-abrir-pasta] aberto caminho={caminho}");
+    diag!("[casca-abrir-pasta] aberto caminho={caminho}");
     Ok(String::new())
 }
 
@@ -1398,6 +1493,12 @@ mod testes_janela {
         assert!(!interpretar_clique_confirmacao(Some("Cancelar"), "Remover"));
         assert!(!interpretar_clique_confirmacao(None, "Remover"));
         assert!(!interpretar_clique_confirmacao(Some("Remover "), "Remover"));
+    }
+
+    #[cfg(not(any(feature = "prova-relogio", debug_assertions)))]
+    #[test]
+    fn release_normal_nao_le_env_no_comando_casca_relogio_prova() {
+        assert_eq!(casca_relogio_prova(), None);
     }
 
     #[test]
@@ -1665,6 +1766,45 @@ mod testes_janela {
         std::fs::write(casca.join("config.json"), r#"{"vaultPath":""}"#).unwrap();
         assert_eq!(crate::config::vault_path_do_dir(&casca.to_string_lossy()), None);
         let _ = std::fs::remove_dir_all(&base);
+    }
+    #[test]
+    fn log_fiel_do_modo_mini_tem_area_nivel_frase_e_campo_mini_placement() {
+        let dir = std::env::temp_dir().join(format!(
+            "summa-mini-log-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let dir_txt = dir.to_string_lossy().into_owned();
+        *crate::desklog::TAMANHO_LOG.lock().unwrap() = u64::MAX;
+        let area = geometria::AreaUtil { x: 0.0, y: 31.0, width: 1024.0, height: 674.0 };
+        let colocada = geometria::MiniColocada { x: Some(648.0), y: Some(209.0), width: 360.0, height: 480.0 };
+        registrar_mini_ligado(&dir_txt, &colocada, Some(area));
+        registrar_mini_desligado(&dir_txt);
+        let lido = std::fs::read_to_string(dir.join("desk.log")).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let linhas: Vec<serde_json::Value> =
+            lido.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+        assert_eq!(linhas.len(), 2, "duas linhas fiéis: {lido}");
+        assert_eq!(linhas[0]["area"], "janela");
+        assert_eq!(linhas[0]["level"], "info");
+        assert_eq!(linhas[0]["msg"], "modo mini ligado (360×480)");
+        assert_eq!(
+            linhas[0]["miniPlacement"],
+            "{\"target\":{\"x\":648,\"y\":209,\"width\":360,\"height\":480},\"workArea\":{\"x\":0,\"y\":31,\"width\":1024,\"height\":674}}"
+        );
+        assert_eq!(linhas[1]["area"], "janela");
+        assert_eq!(linhas[1]["level"], "info");
+        assert_eq!(linhas[1]["msg"], "modo mini desligado");
+        assert!(linha_sem_campo(&linhas[1]), "saída não leva miniPlacement: {lido}");
+    }
+
+    fn linha_sem_campo(linha: &serde_json::Value) -> bool {
+        linha.get("miniPlacement").is_none()
     }
 }
 

@@ -8,14 +8,14 @@
    `undefined`: o diálogo "Organizar sessões" abria sempre vazio e editar
    fingia salvar.
    Adaptações do porte (só onde o modelo muda): as autorizadas nascem da
-   loja de sessões do tutor (`tutor-sessoes.json`, mesma fonte do método
-   `conversations` em apoio-shim.mjs) e do índice livre (`indice()` de
-   livre-metodos.mjs); a identidade é `chat-<sha256([cursoId, sessão])[:32]>`
-   sobre o descritor da sessão (o caminho `tutor/ses_local_N` do fake, não o
-   absoluto do host — o id continua opaco e estável, e o renderer nunca vê
-   o caminho). Os rótulos moram no MESMO `chat-library.json`, via comandos
-   Rust `casca_estudo_ler/gravar` (lista fechada em estudo.rs). Erro sobe
-   ao chamador: gravar falhou, nada de toast de sucesso fingido. */
+   loja fiel da conversa principal (`session`/`courseStates` + descritores
+   em `conversations/`, a mesma fonte de `autorizadasBiblioteca` em
+   shim-boot.mjs) e do índice livre (`indice()` de livre-metodos.mjs); a
+   identidade é `chat-<sha256([cursoId, sessão])[:32]>` sobre o caminho do
+   descritor da sessão (o id continua opaco e estável, e o renderer nunca vê
+   o caminho). Os rótulos moram no `chat-library.json`, via comandos Rust
+   `casca_estudo_ler/gravar` (lista fechada em estudo.rs). Erro sobe ao
+   chamador: gravar falhou, nada de toast de sucesso fingido. */
 
 const ARQUIVO_ROTULOS = 'chat-library.json';
 const MAX_BYTES_ROTULOS = 2 * 1024 * 1024;
@@ -251,13 +251,15 @@ function criarBiblioteca(deps) {
     throw new Error(tt.sessaoSumiu);
   }
 
+  const comNavegacao = typeof deps.comNavegacao === 'function' ? deps.comNavegacao : (/** @type {any} */ fn) => fn();
+
   return {
     libraryChats: async () => {
       const lista = await linhas();
       deps.registrarReal?.('libraryChats', `${lista.length} conversa(s) autorizada(s) com rótulos`);
       return lista;
     },
-    libraryChatOpen: async (/** @type {unknown} */ idBruto) => {
+    libraryChatOpen: async (/** @type {unknown} */ idBruto) => comNavegacao(async () => {
       const alvo = await resolver(idBruto);
       const carga = await deps.abrirEntrada(alvo);
       /* Sem carga da mesa aberta não há retomada: o `initialData` fiel
@@ -266,7 +268,7 @@ function criarBiblioteca(deps) {
       if (!carga || typeof carga !== 'object') throw new Error(textos().naoEncontrada);
       deps.registrarReal?.('libraryChatOpen', `${alvo.id} (${alvo.courseId})`);
       return carga;
-    },
+    }),
     libraryChatUpdate: async (/** @type {unknown} */ valor) => {
       const tt = textos();
       /* O guarda do preload fiel (`asPlain`/`asString`): forma e tetos

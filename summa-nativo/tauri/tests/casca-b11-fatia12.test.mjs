@@ -11,6 +11,7 @@ import zlib from 'node:zlib';
 import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
 import {criarMetodosPeca, normalizarPeca} from '../casca-real/peca-shim.mjs';
 import {criarMetodosCartaoAtividades, montarDocumentoAtividade, sha256HexTexto} from '../casca-real/cartao-atividades-shim.mjs';
+import {criarLojaAtividadesFake} from './apoio-loja-atividades-fake.mjs';
 import {
   criarLeitorPaginasPdf, textoDaPaginaPdf, cortarTextoPaginaPdf, faixaPaginasPdf,
   tipoPaginaPdf, normalizarVisaoPaginaPdf, contagemGlifosMatematicos, desenharMarcasPdf,
@@ -83,7 +84,10 @@ test('fatia12 nº 7: picks fiéis de publicar e ver (id, hash, inline e entradas
   assert.equal(payload.spec.title, 'Busca linear');
   assert.equal(payload.spec.katex, false);
   assert.ok(payload.paramsHash.startsWith('sha256:'));
-  assert.throws(() => peca.montarPayloadPeca({...PECA_OK, pecaId: 'xyz'}), /pecaId recebeu "xyz"/);
+  assert.throws(() => peca.montarPayloadPeca({...PECA_OK, pecaId: 'xyz'}),
+    (/** @type {any} */ erro) => erro.name === 'ActivityStoreError' && erro.code === 'BAD_INPUT'
+      && erro.message === 'pecaId inválido: recebido "xyz"; esperado act-[a-z0-9-]{3,64}',
+    'pickPiecePayload: BAD_INPUT com invalidValue fiel (activity-piece.cjs:16-20; error-detail.mjs:64-66)');
   const porId = peca.montarPayloadVerPeca({pecaId: 'act-abc123'});
   assert.equal(porId.pecaId, 'act-abc123');
   assert.equal(porId.spec, null);
@@ -116,12 +120,15 @@ test('fatia12 nº 7: o documento da peça carrega o kit (lib inline + marcação
 
 function criarMundoCartao() {
   const arquivos = new Map();
+  const loja = criarLojaAtividadesFake();
   const invoke = async (comando, args = {}) => {
     switch (comando) {
       case 'casca_estudo_ler': return arquivos.get(args.nome) ?? null;
       case 'casca_estudo_gravar': arquivos.set(args.nome, args.texto); return null;
       case 'casca_atividade_doc_gravar': arquivos.set(`doc:${args.id}@${args.versao}`, args.html); return null;
-      default: throw new Error(`comando inesperado no fake: ${comando}`);
+      default:
+        if (comando && comando.startsWith('casca_atividade_loja_')) return loja.invoke(comando, args);
+        throw new Error(`comando inesperado no fake: ${comando}`);
     }
   };
   const cartao = criarMetodosCartaoAtividades({
@@ -132,8 +139,11 @@ function criarMundoCartao() {
     montarCorpoPeca: (p) => peca.montarCorpoPeca(p),
     cssRoteiroPeca: () => peca.cssRoteiro(),
     idiomaAtividade: () => 'pt-BR',
+    /* `checkPiece` do host fiel (`desk/activity-host.cjs:107-110`,
+       `desk/activity-preview.cjs:229-236`): a peça é validada no publish. */
+    checkPiece: (spec) => peca.verificarRoteiro(spec.peca, {}),
   });
-  return {cartao, arquivos};
+  return {cartao, arquivos, loja};
 }
 
 test('fatia12 nº 7: integração criar → inspecionar pela loja (a peça sai e volta a mesma)', async () => {
@@ -141,13 +151,17 @@ test('fatia12 nº 7: integração criar → inspecionar pela loja (a peça sai e
   const payload = peca.montarPayloadPeca({...PECA_OK, alternativeMarkdown: 'Busca passo a passo'});
   assert.equal(peca.verificarRoteiro(payload.spec.peca, {}), 2);
   const escopo = await cartao.metodos.activityScope();
-  const publicado = await cartao.activityPublishPreview({
-    scopeRef: escopo.scopeRef, spec: payload.spec, toolCallId: payload.toolCallId,
+  /* `guard()` fiel (`desk/activity-host.cjs:114`): publicar exige toolCallId
+     não vazio; o payload de `criar_peca` sempre traz a identidade da chamada.
+     A 1.5.3 publica peça pelo spec direto da rota `/peca` (`desk/activity-bridge.cjs:216,320`;
+     `desk/activity-piece.cjs:16-26`; `desk/activity-host.cjs:105-137`), não por `publishPreview`. */
+  const publicado = await cartao.publicarAtividadeDaPonte({
+    scopeRef: escopo.scopeRef, spec: payload.spec, toolCallId: payload.toolCallId || 'tc-fatia12',
   });
   assert.ok(/^act-[a-z0-9][a-z0-9-]{2,63}$/.test(publicado.id));
   const documento = arquivos.get(`doc:${publicado.id}@${publicado.version}`);
   assert.ok(documento.includes('qr-stage'), 'o documento gravado é o do roteiro');
-  const lido = await cartao.metodos.activityRead({id: publicado.id, version: publicado.version});
+  const lido = await cartao.metodos.activityRead({id: publicado.id, version: publicado.version, scopeRef: escopo.scopeRef});
   assert.equal(lido.spec.peca.titulo, 'Busca linear');
   const vista = peca.inspecionarRoteiro(lido.spec.peca, {});
   assert.equal(vista.passos, 2);

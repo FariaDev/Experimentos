@@ -12,6 +12,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
+import {CSS_LINE_HEIGHT_NORMAL} from '../casca-real/line-height-normal-gerado.mjs';
+
 const shim = readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
 const casca = readFileSync(new URL('../casca.html', import.meta.url), 'utf8');
 const cssReview = readFileSync(new URL('../casca-real/src/review-notebook.css', import.meta.url), 'utf8');
@@ -20,7 +22,16 @@ const statsJs = readFileSync(new URL('../casca-real/src/study/study-stats.mjs', 
 
 const REGRA_PROXIMOS = '.review-group-title{line-height:16px}.review-row-meta{line-height:16px}';
 const REGRA_LEITOR = '.livros-card h2{line-height:18.5px}.livros-meta{line-height:16px}.livros-achados{line-height:14.6px}.livros-card-rodape{line-height:16px}.livros-arxiv label{line-height:16px}';
-const REGRA_ESTATISTICAS = '.study-stats-head h2{line-height:20px}.study-stats-support{line-height:16px}.study-stats-timer p{line-height:16px}.study-stats-courses th:first-child{line-height:16px}.study-stats-usage summary{line-height:16px}.study-stats-usage p{line-height:16px}';
+const REGRA_ESTATISTICAS = '.study-stats-dialog .study-stats-dot{border-radius:2px}';
+const REGRAS_ESTATISTICAS_GERADOR = [
+  '.study-stats-head h2{line-height:19.5px}',
+  '.study-stats-support{line-height:16px}',
+  '.study-stats-timer p{line-height:16px}',
+  '.study-stats-courses th:first-child{line-height:16px}',
+  '.study-stats-courses td:first-child{line-height:16px}',
+  '.study-stats-usage summary{line-height:16px}',
+  '.study-stats-usage p{line-height:16px}',
+];
 
 test('override de Próximos existe no shim com escopo exato e é chamado no boot', () => {
   assert.ok(shim.includes("document.getElementById('shim-proximos-line-height')"), 'guarda de idempotência presente');
@@ -36,11 +47,15 @@ test('override do Leitor existe no shim com escopo exato e é chamado no boot', 
   assert.ok(shim.includes('aplicarEstiloLeitorLineHeight();'), 'override chamado no boot');
 });
 
-test('override das Estatísticas existe no shim com escopo exato e é chamado no boot', () => {
+test('Estatísticas: line-height agora vem do gerador (study-stats*.mjs) e o override guarda só o raio do marcador', () => {
   assert.ok(shim.includes("document.getElementById('shim-estatisticas-line-height')"), 'guarda de idempotência presente');
-  assert.ok(shim.includes(REGRA_ESTATISTICAS), 'regra h2/apoio/timer/thead/uso do tutor com os valores medidos presente');
+  assert.ok(shim.includes(REGRA_ESTATISTICAS), 'regra do raio do marcador com o valor medido presente');
   assert.ok(shim.includes('function aplicarEstiloEstatisticasLineHeight()'), 'função do override definida');
   assert.ok(shim.includes('aplicarEstiloEstatisticasLineHeight();'), 'override chamado no boot');
+  assert.ok(!shim.includes('.study-stats-head h2{line-height:20px}'), 'override manual de line-height das Estatísticas removido do shim');
+  for (const regra of REGRAS_ESTATISTICAS_GERADOR) {
+    assert.ok(CSS_LINE_HEIGHT_NORMAL.includes(regra), `gerador cobre Estatísticas com ${regra}`);
+  }
 });
 
 test('casca.html regenerado carrega os três overrides de altura de linha', () => {

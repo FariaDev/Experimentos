@@ -27,28 +27,103 @@ const MAX_VARREDURA: usize = 20_000;
 static TEMPORARIO_CONTADOR: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
 
+/// Erro interno da escrita atômica: a mensagem de sempre e o código do SO no
+/// formato do `error.code` do Node (ENOSPC/EACCES/...), para o log fiel.
+#[derive(Debug)]
+struct ErroAtomico {
+    mensagem: String,
+    codigo: String,
+}
+
+/// Código no estilo Node para o erro de I/O (o `error.code` que a 1.5.3 loga).
+fn codigo_erro_io(erro: &std::io::Error) -> String {
+    if let Some(codigo) = erro.raw_os_error() {
+        #[cfg(unix)]
+        let mapeado = match codigo {
+            1 => "EPERM",
+            2 => "ENOENT",
+            13 => "EACCES",
+            16 => "EBUSY",
+            17 => "EEXIST",
+            20 => "ENOTDIR",
+            21 => "EISDIR",
+            28 => "ENOSPC",
+            30 => "EROFS",
+            _ => "",
+        };
+        #[cfg(windows)]
+        let mapeado = match codigo {
+            2 | 3 => "ENOENT",
+            5 => "EACCES",
+            19 => "EROFS",
+            32 | 33 => "EBUSY",
+            39 | 112 => "ENOSPC",
+            80 | 183 => "EEXIST",
+            267 => "ENOTDIR",
+            _ => "",
+        };
+        #[cfg(not(any(unix, windows)))]
+        let mapeado = "";
+        if !mapeado.is_empty() {
+            return mapeado.to_string();
+        }
+    }
+    match erro.kind() {
+        std::io::ErrorKind::NotFound => "ENOENT",
+        std::io::ErrorKind::PermissionDenied => "EACCES",
+        std::io::ErrorKind::AlreadyExists => "EEXIST",
+        std::io::ErrorKind::InvalidInput => "EINVAL",
+        _ => "",
+    }
+    .to_string()
+}
+
 /// Grava `bytes` em `caminho` por temporário vizinho único + rename
 /// (atômico no mesmo volume), como o `atomicWrite` da 1.5.3
 /// (`json-file.cjs:38`): cria a pasta pai, descarrega o temporário
 /// (escrita + fsync) e renomeia; quem lê o destino nunca vê o arquivo
 /// pela metade. Falha no meio limpa o temporário e preserva o destino.
 pub fn gravar_atomico(caminho: &Path, bytes: &[u8]) -> Result<(), String> {
-    gravar_atomico_com_privacidade(caminho, bytes, false)
+    gravar_atomico_detalhado(caminho, bytes, false).map_err(|erro| erro.mensagem)
 }
 
 pub(crate) fn gravar_atomico_privado(caminho: &Path, bytes: &[u8]) -> Result<(), String> {
-    gravar_atomico_com_privacidade(caminho, bytes, true)
+    gravar_atomico_detalhado(caminho, bytes, true).map_err(|erro| erro.mensagem)
 }
 
-fn gravar_atomico_com_privacidade(caminho: &Path, bytes: &[u8], privado: bool) -> Result<(), String> {
+fn gravar_atomico_detalhado(caminho: &Path, bytes: &[u8], privado: bool) -> Result<(), ErroAtomico> {
+    gravar_atomico_costura(
+        caminho,
+        bytes,
+        privado,
+        &|arquivo, dados| {
+            arquivo.write_all(dados)?;
+            arquivo.sync_all()
+        },
+        &|de, para| renomear_com_retry(de, para),
+    )
+}
+
+/// Costura do `gravar_atomico` para injetar falha de escrita/rename sem
+/// depender da plataforma: em produção escreve+sincroniza de verdade e
+/// renomeia com o retry do Windows; nos testes simula disco cheio ou
+/// rename recusado e observa que o destino antigo fica intacto.
+fn gravar_atomico_costura(
+    caminho: &Path,
+    bytes: &[u8],
+    privado: bool,
+    escrever: &dyn Fn(&mut std::fs::File, &[u8]) -> Result<(), std::io::Error>,
+    renomear: &dyn Fn(&Path, &Path) -> Result<(), std::io::Error>,
+) -> Result<(), ErroAtomico> {
     if let Some(pai) = caminho.parent() {
         if !pai.as_os_str().is_empty() {
-            std::fs::create_dir_all(pai).map_err(|e| {
-                format!(
+            std::fs::create_dir_all(pai).map_err(|e| ErroAtomico {
+                codigo: codigo_erro_io(&e),
+                mensagem: format!(
                     "gravar_atomico: recebido caminho {:?}; esperado criar a pasta pai {:?}: {e}",
                     caminho.display(),
                     pai.display()
-                )
+                ),
             })?;
         }
     }
@@ -62,7 +137,7 @@ fn gravar_atomico_com_privacidade(caminho: &Path, bytes: &[u8], privado: bool) -
         caminho.display(),
         std::process::id()
     ));
-    let resultado = gravar_temporario(&temporario, caminho, bytes, privado);
+    let resultado = gravar_temporario(&temporario, caminho, bytes, privado, escrever, renomear);
     if resultado.is_err() {
         let _ = std::fs::remove_file(&temporario);
     }
@@ -182,7 +257,14 @@ pub(crate) fn ler_texto_com_retry(caminho: &Path) -> Result<String, std::io::Err
 /// renomeia por cima do destino (com o retry do Windows da fiel),
 /// descarregando a pasta em seguida (onde a plataforma permite — o
 /// `fsyncDirBestEffort` fiel).
-fn gravar_temporario(temporario: &Path, caminho: &Path, bytes: &[u8], _privado: bool) -> Result<(), String> {
+fn gravar_temporario(
+    temporario: &Path,
+    caminho: &Path,
+    bytes: &[u8],
+    _privado: bool,
+    escrever: &dyn Fn(&mut std::fs::File, &[u8]) -> Result<(), std::io::Error>,
+    renomear: &dyn Fn(&Path, &Path) -> Result<(), std::io::Error>,
+) -> Result<(), ErroAtomico> {
     let mut opcoes = std::fs::OpenOptions::new();
     opcoes.write(true).create_new(true);
     #[cfg(unix)]
@@ -192,36 +274,32 @@ fn gravar_temporario(temporario: &Path, caminho: &Path, bytes: &[u8], _privado: 
     }
     let mut arquivo = opcoes
         .open(temporario)
-        .map_err(|e| {
-            format!(
+        .map_err(|e| ErroAtomico {
+            codigo: codigo_erro_io(&e),
+            mensagem: format!(
                 "gravar_atomico: recebido caminho {:?} ({} bytes); esperado criar temporário {:?}: {e}",
                 caminho.display(),
                 bytes.len(),
                 temporario.display()
-            )
+            ),
         })?;
-    arquivo.write_all(bytes).map_err(|e| {
-        format!(
-            "gravar_atomico: recebido caminho {:?} ({} bytes); esperado gravar em {:?}: {e}",
+    escrever(&mut arquivo, bytes).map_err(|e| ErroAtomico {
+        codigo: codigo_erro_io(&e),
+        mensagem: format!(
+            "gravar_atomico: recebido caminho {:?} ({} bytes); esperado gravar e sincronizar {:?}: {e}",
             caminho.display(),
             bytes.len(),
             temporario.display()
-        )
-    })?;
-    arquivo.sync_all().map_err(|e| {
-        format!(
-            "gravar_atomico: recebido caminho {:?}; esperado sincronizar {:?}: {e}",
-            caminho.display(),
-            temporario.display()
-        )
+        ),
     })?;
     drop(arquivo);
-    renomear_com_retry(temporario, caminho).map_err(|e| {
-        format!(
+    renomear(temporario, caminho).map_err(|e| ErroAtomico {
+        codigo: codigo_erro_io(&e),
+        mensagem: format!(
             "gravar_atomico: recebido temporário {:?}; esperado rename para {:?}: {e}",
             temporario.display(),
             caminho.display()
-        )
+        ),
     })?;
     if let Some(pai) = caminho.parent() {
         if let Ok(pasta) = std::fs::File::open(pai) {
@@ -266,9 +344,202 @@ fn caminho_config(dir: &str) -> std::path::PathBuf {
 
 pub(crate) fn pasta_curso_do_dir(dir: &str, course_id: &str) -> Option<String> {
     let config = ler_json_objeto(&caminho_config(dir))?;
-    let curso = config.get("courses")?.as_array()?.iter()
-        .find(|curso| curso.get("id").and_then(Value::as_str) == Some(course_id))?;
-    Some(curso.get("path")?.as_str()?.trim().to_string())
+    if course_id.is_empty() {
+        return None;
+    }
+    /* Config explícito continua vencendo (inclusive uma oculta): mantém a
+       busca por id exata que já existia (`main.cjs:436` resolve a matéria
+       ativa em `live.courses`, onde o config explícito vence a oculta). */
+    if let Some(curso) = config
+        .get("courses")
+        .and_then(Value::as_array)
+        .and_then(|cursos| {
+            cursos
+                .iter()
+                .find(|curso| curso.get("id").and_then(Value::as_str) == Some(course_id))
+        })
+    {
+        return curso
+            .get("path")
+            .and_then(Value::as_str)
+            .map(|caminho| caminho.trim().to_string());
+    }
+    /* Matéria só descoberta no cofre: sempre pelo `vaultPath` da config
+       gravada; o id tem de ser IGUAL ao nome que a descoberta devolveu (nunca
+       junta o id recebido ao caminho). */
+    let vault = vault_path_do_config(Some(&config))?;
+    let descoberta = descobrir_cursos_no_vault(Some(&vault));
+    if descoberta.erro.is_some() {
+        return None;
+    }
+    let nome = descoberta
+        .cursos
+        .into_iter()
+        .find(|nome| nome == course_id)?;
+    let caminho = Path::new(&vault).join("Courses").join(&nome);
+    let caminho_texto = caminho.to_string_lossy().into_owned();
+    /* Oculta não é aceita com a identidade da 1.5.3 (`desk/courses.cjs:21-25`):
+       darwin/win32 dobram caixa+NFC (id e caminho normalizado sem barra
+       final); Linux casa exato. */
+    let dobra = cfg!(any(target_os = "macos", target_os = "windows"));
+    let ocultas = ocultas_da_config(&config);
+    let oculto = ocultas.iter().any(|(oculta_id, oculta_path)| {
+        let id_oculto = identidade_texto_config(oculta_id, dobra);
+        let id_curso = identidade_texto_config(&nome, dobra);
+        let por_id = !id_oculto.is_empty() && !id_curso.is_empty() && id_oculto == id_curso;
+        let path_oculto = identidade_caminho_config(oculta_path, dobra);
+        let path_curso = identidade_caminho_config(&caminho_texto, dobra);
+        let por_path = !path_oculto.is_empty() && !path_curso.is_empty() && path_oculto == path_curso;
+        por_id || por_path
+    });
+    if oculto {
+        return None;
+    }
+    Some(caminho_texto)
+}
+
+fn ocultas_da_config(config: &Value) -> Vec<(String, String)> {
+    let Some(lista) = config.get("hiddenCourses").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    let mut ocultas = Vec::new();
+    for item in lista {
+        match item {
+            Value::String(texto) => {
+                let id = texto.trim().to_string();
+                if !id.is_empty() {
+                    ocultas.push((id, String::new()));
+                }
+            }
+            Value::Object(obj) => {
+                let id = obj
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .trim()
+                    .to_string();
+                let path = obj
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .trim()
+                    .to_string();
+                if !id.is_empty() || !path.is_empty() {
+                    ocultas.push((id, path));
+                }
+            }
+            _ => {}
+        }
+    }
+    ocultas
+}
+
+fn nfc_config(texto: &str) -> String {
+    use icu_normalizer::ComposingNormalizerBorrowed;
+    ComposingNormalizerBorrowed::new_nfc()
+        .normalize(texto)
+        .into_owned()
+}
+
+fn identidade_texto_config(texto: &str, dobra: bool) -> String {
+    if dobra {
+        nfc_config(texto).to_lowercase()
+    } else {
+        texto.to_string()
+    }
+}
+
+/// `hiddenPath`/`identityOf` da 1.5.3 (`desk/courses.cjs:21-25`) no host:
+/// sem barra final, `path.normalize`, e NFC+minúsculas só em darwin/win32.
+fn identidade_caminho_config(texto: &str, dobra: bool) -> String {
+    let sem_barra = texto.trim_end_matches(|c| c == '/' || c == '\\');
+    let base = if sem_barra.is_empty() { texto } else { sem_barra };
+    if base.is_empty() {
+        return String::new();
+    }
+    let normalizado = normalizar_caminho_oculto(base);
+    identidade_texto_config(&normalizado, dobra)
+}
+
+fn normalizar_caminho_oculto(texto: &str) -> String {
+    if cfg!(windows) {
+        normalizar_caminho_oculto_win32(texto)
+    } else {
+        let absoluto = texto.starts_with('/');
+        let mut saida: Vec<&str> = Vec::new();
+        for parte in texto.split('/') {
+            match parte {
+                "" | "." => {}
+                ".." => {
+                    if saida.last().is_some_and(|ultima| *ultima != "..") {
+                        saida.pop();
+                    } else if !absoluto {
+                        saida.push("..");
+                    }
+                }
+                outra => saida.push(outra),
+            }
+        }
+        let junto = saida.join("/");
+        if absoluto {
+            format!("/{junto}")
+        } else if junto.is_empty() {
+            ".".to_string()
+        } else {
+            junto
+        }
+    }
+}
+
+fn normalizar_caminho_oculto_win32(texto: &str) -> String {
+    let entrada = texto.replace('/', "\\");
+    let mut prefixo = String::new();
+    let mut corpo = entrada.as_str();
+    if let Some(sem_unc) = entrada.strip_prefix("\\\\") {
+        let mut partes_unc = sem_unc.splitn(3, '\\');
+        let servidor = partes_unc.next().unwrap_or("");
+        let recurso = partes_unc.next().unwrap_or("");
+        prefixo = format!("\\\\{servidor}{}", if recurso.is_empty() { "\\".to_string() } else { format!("\\{recurso}") });
+        corpo = partes_unc.next().unwrap_or("");
+    } else if entrada.len() >= 2
+        && entrada.as_bytes()[1] == b':'
+        && entrada.as_bytes()[0].is_ascii_alphabetic()
+    {
+        prefixo = entrada[..2].to_string();
+        corpo = &entrada[2..];
+        if let Some(resto) = corpo.strip_prefix('\\') {
+            prefixo.push('\\');
+            corpo = resto;
+        }
+    } else if let Some(resto) = entrada.strip_prefix('\\') {
+        prefixo = "\\".to_string();
+        corpo = resto;
+    }
+    let mut partes: Vec<&str> = Vec::new();
+    for parte in corpo.split('\\') {
+        match parte {
+            "" | "." => {}
+            ".." => {
+                if partes.last().is_some_and(|ultima| *ultima != "..") {
+                    partes.pop();
+                } else if !(prefixo.ends_with('\\') || prefixo.starts_with("\\\\")) {
+                    partes.push("..");
+                }
+            }
+            outra => partes.push(outra),
+        }
+    }
+    if prefixo.starts_with("\\\\") && !prefixo.ends_with('\\') && !partes.is_empty() {
+        prefixo.push('\\');
+    }
+    let junto = format!("{prefixo}{}", partes.join("\\"));
+    if junto.is_empty() {
+        ".".to_string()
+    } else if junto.len() == 2 && junto.ends_with(':') {
+        format!("{junto}.")
+    } else {
+        junto
+    }
 }
 
 /// O `vaultPath` do `config.json` isolado de `dir`, quando é texto não
@@ -288,6 +559,27 @@ pub struct ConfigLida {
     pub config: Option<Value>,
     pub existe: bool,
     pub vault_existe: bool,
+    /// Caminhos de `courses` cuja pasta existe hoje: o `fs.existsSync(c.path)`
+    /// do `mergeCourses` fiel (`desk/courses.cjs:153`) sem fs síncrono na
+    /// webview; a webview lê este campo para não mostrar pasta ausente nem
+    /// apagá-la do config ao Salvar.
+    pub caminhos_cursos_existentes: Vec<String>,
+}
+
+fn caminhos_cursos_existentes(config: Option<&Value>) -> Vec<String> {
+    config
+        .and_then(|c| c.get("courses"))
+        .and_then(Value::as_array)
+        .map(|lista| {
+            lista
+                .iter()
+                .filter_map(|curso| curso.get("path").and_then(Value::as_str))
+                .map(str::trim)
+                .filter(|p| !p.is_empty() && Path::new(p).exists())
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 #[tauri::command]
@@ -300,7 +592,79 @@ pub fn casca_config_ler(estado: tauri::State<'_, crate::EstadoConfig>) -> Config
         .and_then(|v| v.as_str())
         .map(|p| !p.trim().is_empty() && Path::new(p).is_dir())
         .unwrap_or(false);
-    ConfigLida { existe: config.is_some(), config, vault_existe }
+    let caminhos_cursos_existentes = caminhos_cursos_existentes(config.as_ref());
+    ConfigLida { existe: config.is_some(), config, vault_existe, caminhos_cursos_existentes }
+}
+
+/// O que `casca_cursos_descobrir` devolve: os nomes das pastas de
+/// `<vaultPath>/Courses` que são diretório (symlink seguido; link quebrado
+/// fica fora) e têm `_state.md`, na ordem do `readdirSync`; e o código do
+/// erro no formato do Node (`ENOTDIR`, `EACCES`, ...) quando `Courses`
+/// existe mas não dá para listar — é o código da linha fiel
+/// `pasta Courses do cofre ilegível (<código>): nenhuma matéria descoberta`.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct CursosDescoberta {
+    pub cursos: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub erro: Option<String>,
+}
+
+fn vault_path_do_config(config: Option<&Value>) -> Option<String> {
+    config?
+        .get("vaultPath")?
+        .as_str()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(str::to_string)
+}
+
+fn descobrir_cursos_no_vault(vault: Option<&str>) -> CursosDescoberta {
+    let Some(vault) = vault.map(str::trim).filter(|v| !v.is_empty()) else {
+        return CursosDescoberta { cursos: Vec::new(), erro: None };
+    };
+    let root = Path::new(vault).join("Courses");
+    if !root.exists() {
+        return CursosDescoberta { cursos: Vec::new(), erro: None };
+    }
+    let entradas = match std::fs::read_dir(&root) {
+        Ok(entradas) => entradas,
+        Err(erro) => {
+            let codigo = codigo_erro_io(&erro);
+            return CursosDescoberta {
+                cursos: Vec::new(),
+                erro: Some(if codigo.is_empty() { "erro".to_string() } else { codigo }),
+            };
+        }
+    };
+    let mut cursos = Vec::new();
+    for entrada in entradas.flatten() {
+        let pasta = entrada.path();
+        let nome = entrada.file_name().to_string_lossy().into_owned();
+        /* `metadata` segue symlink (o `statSync` fiel); link quebrado ou sem
+           permissão cai no `unwrap_or(false)` e fica fora. `_state.md` também
+           segue link, como `existsSync`. */
+        let eh_diretorio = std::fs::metadata(&pasta).map(|meta| meta.is_dir()).unwrap_or(false);
+        if eh_diretorio && pasta.join("_state.md").exists() {
+            cursos.push(nome);
+        }
+    }
+    CursosDescoberta { cursos, erro: None }
+}
+
+fn descobrir_cursos_config(config: Option<&Value>) -> CursosDescoberta {
+    let vault = vault_path_do_config(config);
+    descobrir_cursos_no_vault(vault.as_deref())
+}
+
+/// Leitura pura: lê o `config.json` isolado da casca (o `vaultPath` gravado;
+/// nenhum caminho vem da webview) e devolve as matérias de
+/// `<vault>/Courses` com `_state.md` na ordem do `readdirSync`. Nada é
+/// escrito — nem no config, nem no cofre.
+#[tauri::command]
+pub fn casca_cursos_descobrir(estado: tauri::State<'_, crate::EstadoConfig>) -> CursosDescoberta {
+    let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
+    let config = ler_json_objeto(&caminho_config(&dir));
+    descobrir_cursos_config(config.as_ref())
 }
 
 /// Recusa de `runtimePath` diferente da pasta da casca, como a fiel
@@ -335,23 +699,140 @@ pub(crate) fn erro_runtime_diferente(valor: &Value, dir_casca: &str, em_ingles: 
     }
 }
 
-/// Grava o `config.json` isolado (atômico) e devolve o objeto gravado;
-/// a normalização dos campos é do shim, como o `normalize` do host fiel
-/// espelhava o núcleo Bend.
+/// Erro do `casca_config_gravar` para o shim: a mensagem que a tela já mostra
+/// e o código do erro de escrita para a linha fiel do log (`error?.code`).
+#[derive(Debug, Serialize)]
+pub struct ErroConfigGravar {
+    pub message: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub code: String,
+}
+
+impl ErroConfigGravar {
+    fn novo(message: String, code: String) -> Self {
+        Self { message, code }
+    }
+}
+
+/// `writeConfigPreservingExtras` fiel (`desk/config-write.cjs:13-33`): lê o
+/// `config.json` cru do disco e mescla por cima do normalizado recebido
+/// (`raw` topo, `raw.desk`, `raw.desk.panels[i]` por índice e `courses[i]`
+/// extras por `id`), gravando os extras que o schema não modela. Sem cru
+/// legível/objeto, grava o normalizado como antes.
+fn mesclar_extras_config(raw: Option<&Value>, normalizado: Value) -> Value {
+    let Some(raw) = raw.filter(|valor| valor.is_object()) else {
+        return normalizado;
+    };
+    let Some(norm_obj) = normalizado.as_object() else {
+        return normalizado;
+    };
+    let mut merged = raw.clone();
+    if let Some(dest) = merged.as_object_mut() {
+        for (chave, valor) in norm_obj {
+            dest.insert(chave.clone(), valor.clone());
+        }
+    }
+    if let Some(raw_desk) = raw.get("desk").filter(|valor| valor.is_object()) {
+        let mut desk = raw_desk.clone();
+        if let Some(norm_desk) = norm_obj.get("desk").and_then(Value::as_object) {
+            if let Some(dest) = desk.as_object_mut() {
+                for (chave, valor) in norm_desk {
+                    dest.insert(chave.clone(), valor.clone());
+                }
+            }
+        }
+        if let Some(raw_panels) = raw_desk.get("panels").and_then(Value::as_array) {
+            if let Some(norm_panels) = norm_obj
+                .get("desk")
+                .and_then(|d| d.get("panels"))
+                .and_then(Value::as_array)
+            {
+                let paineis: Vec<Value> = norm_panels
+                    .iter()
+                    .enumerate()
+                    .map(|(indice, painel)| {
+                        let mut mistura = raw_panels
+                            .get(indice)
+                            .filter(|valor| valor.is_object())
+                            .cloned()
+                            .unwrap_or_else(|| Value::Object(serde_json::Map::new()));
+                        if let (Some(dest), Some(origem)) =
+                            (mistura.as_object_mut(), painel.as_object())
+                        {
+                            for (chave, valor) in origem {
+                                dest.insert(chave.clone(), valor.clone());
+                            }
+                        }
+                        mistura
+                    })
+                    .collect();
+                if let Some(dest) = desk.as_object_mut() {
+                    dest.insert("panels".to_string(), Value::Array(paineis));
+                }
+            }
+        }
+        if let Some(dest) = merged.as_object_mut() {
+            dest.insert("desk".to_string(), desk);
+        }
+    }
+    if let Some(raw_courses) = raw.get("courses").and_then(Value::as_array) {
+        let mut extras: std::collections::HashMap<String, Value> = std::collections::HashMap::new();
+        for item in raw_courses {
+            if item.is_object() {
+                if let Some(id) = item.get("id").and_then(Value::as_str) {
+                    extras.insert(id.to_string(), item.clone());
+                }
+            }
+        }
+        if let Some(norm_courses) = norm_obj.get("courses").and_then(Value::as_array) {
+            let cursos: Vec<Value> = norm_courses
+                .iter()
+                .map(|curso| {
+                    let id = curso.get("id").and_then(Value::as_str).unwrap_or("");
+                    let mut base = extras
+                        .get(id)
+                        .and_then(Value::as_object)
+                        .cloned()
+                        .unwrap_or_else(serde_json::Map::new);
+                    if let Some(origem) = curso.as_object() {
+                        for (chave, valor) in origem {
+                            base.insert(chave.clone(), valor.clone());
+                        }
+                    }
+                    Value::Object(base)
+                })
+                .collect();
+            if let Some(dest) = merged.as_object_mut() {
+                dest.insert("courses".to_string(), Value::Array(cursos));
+            }
+        }
+    }
+    merged
+}
+
+/// Grava o `config.json` isolado (atômico) preservando os extras crus de
+/// `writeConfigPreservingExtras` e devolve o objeto gravado; a normalização
+/// dos campos é do shim, como o `normalize` do host fiel espelhava o núcleo
+/// Bend.
 #[tauri::command]
 pub fn casca_config_gravar(
     estado: tauri::State<'_, crate::EstadoConfig>,
     config_json: String,
-) -> Result<Value, String> {
-    let valor = validar_json_objeto(&config_json, "casca_config_gravar")?;
+) -> Result<Value, ErroConfigGravar> {
+    let normalizado = validar_json_objeto(&config_json, "casca_config_gravar")
+        .map_err(|message| ErroConfigGravar::novo(message, String::new()))?;
     let dir_recusa = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
     if let Some(erro) = erro_runtime_diferente(
-        &valor, &dir_recusa, crate::idioma_resolvido_do_processo().starts_with("en")) {
-        return Err(erro);
+        &normalizado, &dir_recusa, crate::idioma_resolvido_do_processo().starts_with("en")) {
+        return Err(ErroConfigGravar::novo(erro, String::new()));
     }
     let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
+    let caminho = caminho_config(&dir);
+    let raw = ler_json_objeto(&caminho);
+    let valor = mesclar_extras_config(raw.as_ref(), normalizado);
     let texto = serde_json::to_string_pretty(&valor).unwrap_or_default();
-    gravar_atomico(&caminho_config(&dir), texto.as_bytes())?;
+    gravar_atomico_detalhado(&caminho, texto.as_bytes(), false)
+        .map_err(|erro| ErroConfigGravar::novo(erro.mensagem, erro.codigo))?;
     Ok(valor)
 }
 
@@ -656,6 +1137,275 @@ mod testes {
     }
 
     #[test]
+    fn cursos_descoberta_espelha_discover_courses() {
+        let dir = dir_temporario("cursos-cofre");
+        let vault = dir.join("vault");
+        let courses = vault.join("Courses");
+        std::fs::create_dir_all(courses.join("Calculus I")).unwrap();
+        std::fs::write(courses.join("Calculus I").join("_state.md"), "---\ncourse: Calculus I\n---\n").unwrap();
+        std::fs::create_dir_all(courses.join("Sem Estado")).unwrap();
+        std::fs::write(courses.join("arquivo.txt"), "não é pasta").unwrap();
+        let mut esperados = vec!["Calculus I".to_string()];
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::symlink;
+            let fora = dir.join("fora").join("Linkada");
+            std::fs::create_dir_all(&fora).unwrap();
+            std::fs::write(fora.join("_state.md"), "---\ncourse: Linkada\n---\n").unwrap();
+            symlink(&fora, courses.join("Linkada")).unwrap();
+            symlink(dir.join("nao-existe"), courses.join("Quebrado")).unwrap();
+            let fora_sem_estado = dir.join("fora").join("SemEstadoLinkado");
+            std::fs::create_dir_all(&fora_sem_estado).unwrap();
+            symlink(&fora_sem_estado, courses.join("LinkSemEstado")).unwrap();
+            esperados.push("Linkada".to_string());
+        }
+        let config = serde_json::json!({ "vaultPath": vault.to_string_lossy() });
+        let lida = descobrir_cursos_config(Some(&config));
+        assert_eq!(lida.erro, None);
+        let mut achados = lida.cursos.clone();
+        achados.sort();
+        let mut ordenados = esperados.clone();
+        ordenados.sort();
+        assert_eq!(achados, ordenados, "só pasta-diretório com _state.md (symlink válido segue; quebrado e sem estado ficam fora)");
+        /* A ordem é a do read_dir (o readdirSync do Node), sem ordenação: */
+        let da_varredura: Vec<String> = std::fs::read_dir(&courses)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|nome| esperados.iter().any(|alvo| alvo == nome))
+            .collect();
+        assert_eq!(lida.cursos, da_varredura, "ordem do readdir preservada");
+        assert_eq!(
+            descobrir_cursos_no_vault(None),
+            CursosDescoberta { cursos: Vec::new(), erro: None }
+        );
+        assert_eq!(
+            descobrir_cursos_config(Some(&serde_json::json!({ "vaultPath": "" }))),
+            CursosDescoberta { cursos: Vec::new(), erro: None }
+        );
+        assert_eq!(
+            descobrir_cursos_no_vault(Some(dir.join("sem-cofre").to_string_lossy().as_ref())),
+            CursosDescoberta { cursos: Vec::new(), erro: None },
+            "Courses ausente devolve vazio sem erro"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn cursos_descoberta_courses_arquivo_devolve_enotdir() {
+        let dir = dir_temporario("cursos-arquivo");
+        let vault = dir.join("vault");
+        std::fs::create_dir_all(&vault).unwrap();
+        std::fs::write(vault.join("Courses"), "sou um arquivo").unwrap();
+        let lida = descobrir_cursos_no_vault(Some(vault.to_string_lossy().as_ref()));
+        assert!(lida.cursos.is_empty());
+        assert_eq!(lida.erro.as_deref(), Some("ENOTDIR"));
+        assert_eq!(std::fs::read_to_string(vault.join("Courses")).unwrap(), "sou um arquivo");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn cursos_descoberta_sem_permissao_devolve_eacces() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = dir_temporario("cursos-permissao");
+        let vault = dir.join("vault");
+        let courses = vault.join("Courses");
+        std::fs::create_dir_all(courses.join("Calculus I")).unwrap();
+        std::fs::write(courses.join("Calculus I").join("_state.md"), "x").unwrap();
+        std::fs::set_permissions(&courses, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let lida = descobrir_cursos_no_vault(Some(vault.to_string_lossy().as_ref()));
+        std::fs::set_permissions(&courses, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(lida.cursos.is_empty());
+        assert_eq!(lida.erro.as_deref(), Some("EACCES"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn escrever_config(dir: &Path, config: &Value) {
+        std::fs::create_dir_all(dir).unwrap();
+        std::fs::write(dir.join("config.json"), config.to_string()).unwrap();
+    }
+
+    #[test]
+    fn pasta_curso_do_dir_aceita_descoberta_e_explicito_vence_oculta() {
+        let casca = dir_temporario("pasta-desc-aceita");
+        let vault = casca.join("vault");
+        let curso = vault.join("Courses").join("Materia");
+        std::fs::create_dir_all(&curso).unwrap();
+        std::fs::write(curso.join("_state.md"), "---\ncourse: Materia\n---\n").unwrap();
+        escrever_config(&casca, &serde_json::json!({
+            "vaultPath": vault.to_string_lossy(),
+            "courses": []
+        }));
+        assert_eq!(
+            pasta_curso_do_dir(casca.to_str().unwrap(), "Materia"),
+            Some(curso.to_string_lossy().into_owned()),
+            "matéria só descoberta resolve pelo vaultPath gravado no config.json"
+        );
+        let explicita = casca.join("fora").join("Materia");
+        std::fs::create_dir_all(&explicita).unwrap();
+        escrever_config(&casca, &serde_json::json!({
+            "vaultPath": vault.to_string_lossy(),
+            "courses": [{"id": "Materia", "name": "M", "path": explicita.to_string_lossy()}],
+            "hiddenCourses": [{"id": "Materia", "path": ""}]
+        }));
+        assert_eq!(
+            pasta_curso_do_dir(casca.to_str().unwrap(), "Materia"),
+            Some(explicita.to_string_lossy().into_owned()),
+            "config explícito continua vencendo a oculta"
+        );
+        std::fs::remove_dir_all(&casca).unwrap();
+    }
+
+    #[test]
+    fn pasta_curso_do_dir_recusa_oculta_com_identidade_153() {
+        let casca = dir_temporario("pasta-desc-oculta");
+        let vault = casca.join("vault");
+        let curso = vault.join("Courses").join("Materia");
+        std::fs::create_dir_all(&curso).unwrap();
+        std::fs::write(curso.join("_state.md"), "---\ncourse: Materia\n---\n").unwrap();
+        escrever_config(&casca, &serde_json::json!({
+            "vaultPath": vault.to_string_lossy(),
+            "courses": [],
+            "hiddenCourses": [{"id": "Materia", "path": ""}]
+        }));
+        assert_eq!(pasta_curso_do_dir(casca.to_str().unwrap(), "Materia"), None, "oculta por id");
+        escrever_config(&casca, &serde_json::json!({
+            "vaultPath": vault.to_string_lossy(),
+            "courses": [],
+            "hiddenCourses": [{"id": "outra", "path": format!("{}/", curso.to_string_lossy())}]
+        }));
+        assert_eq!(pasta_curso_do_dir(casca.to_str().unwrap(), "Materia"), None, "oculta por caminho com barra final normalizada");
+        escrever_config(&casca, &serde_json::json!({
+            "vaultPath": vault.to_string_lossy(),
+            "courses": [],
+            "hiddenCourses": [{"id": "materia", "path": ""}]
+        }));
+        let dobra = cfg!(any(target_os = "macos", target_os = "windows"));
+        let esperado = if dobra {
+            None
+        } else {
+            Some(curso.to_string_lossy().into_owned())
+        };
+        assert_eq!(
+            pasta_curso_do_dir(casca.to_str().unwrap(), "Materia"),
+            esperado,
+            "identidade da 1.5.3: darwin/win32 dobram caixa; Linux casa exato"
+        );
+        escrever_config(&casca, &serde_json::json!({
+            "vaultPath": vault.to_string_lossy(),
+            "courses": [],
+            "hiddenCourses": []
+        }));
+        assert_eq!(
+            pasta_curso_do_dir(casca.to_str().unwrap(), "Materia"),
+            Some(curso.to_string_lossy().into_owned()),
+            "sem oculta, a mesma matéria descoberta é aceita"
+        );
+        std::fs::remove_dir_all(&casca).unwrap();
+    }
+
+    /// Acento em NFC no disco e NFD na config: darwin/win32 casam, Linux não
+    /// (valores do `mergeCourses` real da 1.5.3, `desk/courses.cjs:21-25,147-173`).
+    #[test]
+    fn pasta_curso_do_dir_compara_acento_da_oculta_como_a_153() {
+        let casca = dir_temporario("pasta-desc-acento");
+        let vault = casca.join("vault");
+        let (nfc, nfd) = ("C\u{e1}lculo", "Ca\u{301}lculo");
+        let curso = vault.join("Courses").join(nfc);
+        std::fs::create_dir_all(&curso).unwrap();
+        std::fs::write(curso.join("_state.md"), "x").unwrap();
+        let caminho_nfd = vault.join("Courses").join(nfd);
+        let dobra = cfg!(any(target_os = "macos", target_os = "windows"));
+        for oculta in [
+            serde_json::json!({"id": nfd, "path": ""}),
+            serde_json::json!({"id": "outra", "path": caminho_nfd.to_string_lossy()}),
+            serde_json::json!({"id": "CA\u{301}LCULO", "path": ""}),
+        ] {
+            escrever_config(&casca, &serde_json::json!({
+                "vaultPath": vault.to_string_lossy(), "courses": [], "hiddenCourses": [oculta.clone()]
+            }));
+            assert_eq!(pasta_curso_do_dir(casca.to_str().unwrap(), nfc).is_none(), dobra, "oculta {oculta}");
+        }
+        escrever_config(&casca, &serde_json::json!({"vaultPath": vault.to_string_lossy(), "courses": []}));
+        assert!(pasta_curso_do_dir(casca.to_str().unwrap(), nfc).is_some());
+        assert_eq!(pasta_curso_do_dir(casca.to_str().unwrap(), nfd), None, "o id pedido casa exato, como `entry.id===courseId`");
+        std::fs::remove_dir_all(&casca).unwrap();
+    }
+
+    #[test]
+    fn pasta_curso_do_dir_recusa_nome_parecido_e_pasta_fora_do_cofre_gravado() {
+        let casca = dir_temporario("pasta-desc-fora");
+        let vault = casca.join("vault");
+        for pasta in [vault.join("Courses").join("Materia"), casca.join("outro").join("Courses").join("Fora"), vault.join("NaRaiz")] {
+            std::fs::create_dir_all(&pasta).unwrap();
+            std::fs::write(pasta.join("_state.md"), "x").unwrap();
+        }
+        std::fs::create_dir_all(vault.join("Courses").join("SemEstado")).unwrap();
+        escrever_config(&casca, &serde_json::json!({"vaultPath": vault.to_string_lossy(), "courses": []}));
+        let fora = casca.join("outro").join("Courses").join("Fora");
+        for id in ["materia", "Materi", "Materia2", "Materia ", " Materia", "Mat\u{e9}ria", "Fora", "NaRaiz", "SemEstado", fora.to_str().unwrap()] {
+            assert_eq!(pasta_curso_do_dir(casca.to_str().unwrap(), id), None, "id {id:?}");
+        }
+        assert!(pasta_curso_do_dir(casca.to_str().unwrap(), "Materia").is_some());
+        std::fs::remove_dir_all(&casca).unwrap();
+    }
+
+    #[test]
+    fn pasta_curso_do_dir_recusa_id_travessia_inexistente_e_vault_vazio() {
+        let casca = dir_temporario("pasta-desc-recusa");
+        let vault = casca.join("vault");
+        let curso = vault.join("Courses").join("Materia");
+        std::fs::create_dir_all(&curso).unwrap();
+        std::fs::write(curso.join("_state.md"), "---\ncourse: Materia\n---\n").unwrap();
+        escrever_config(&casca, &serde_json::json!({
+            "vaultPath": vault.to_string_lossy(),
+            "courses": []
+        }));
+        for id in ["../Materia", "Courses/Materia", "..\\Materia", "Materia/../Materia", "Materia/", "..", "", "Inexistente"] {
+            assert_eq!(
+                pasta_curso_do_dir(casca.to_str().unwrap(), id),
+                None,
+                "id {id:?} não é nome exato de pasta da descoberta"
+            );
+        }
+        let pasta_no_dir_casca = casca.join("Courses").join("Materia");
+        std::fs::create_dir_all(&pasta_no_dir_casca).unwrap();
+        std::fs::write(pasta_no_dir_casca.join("_state.md"), "x").unwrap();
+        escrever_config(&casca, &serde_json::json!({
+            "vaultPath": "",
+            "courses": []
+        }));
+        assert_eq!(
+            pasta_curso_do_dir(casca.to_str().unwrap(), "Materia"),
+            None,
+            "vaultPath vazio não descobre pasta nenhuma"
+        );
+        std::fs::remove_file(casca.join("config.json")).unwrap();
+        assert_eq!(pasta_curso_do_dir(casca.to_str().unwrap(), "Materia"), None, "config ausente");
+        std::fs::remove_dir_all(&casca).unwrap();
+    }
+
+    #[test]
+    fn config_lida_lista_so_caminhos_de_curso_existentes() {
+        let dir = dir_temporario("cursos-existentes");
+        let presente = dir.join("presente");
+        std::fs::create_dir_all(&presente).unwrap();
+        let ausente = dir.join("ausente");
+        let config = serde_json::json!({
+            "courses": [
+                {"id": "a", "name": "A", "path": presente.to_string_lossy()},
+                {"id": "b", "name": "B", "path": ausente.to_string_lossy()},
+                {"id": "c", "name": "C", "path": ""}
+            ]
+        });
+        let existentes = caminhos_cursos_existentes(Some(&config));
+        assert_eq!(existentes, vec![presente.to_string_lossy().into_owned()]);
+        assert!(caminhos_cursos_existentes(None).is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn biblioteca_da_materia_devolve_subpastas_relativas() {
         let dir = dir_temporario("biblioteca");
         let apoio = dir.join("Apoio").join("Tabelas");
@@ -907,8 +1657,148 @@ mod testes {
         std::fs::create_dir(&destino).unwrap();
         let erro = gravar_atomico(&destino, b"{\"tema\":\"x\"}").unwrap_err();
         assert!(erro.contains("rename"), "{erro}");
+        assert!(erro.contains("recebido") && erro.contains("esperado"), "erro nomeia recebido e esperado: {erro}");
         assert!(destino.is_dir(), "destino preservado");
         assert!(sobras_temporarias(&dir).is_empty(), "temporário limpo após a falha");
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn gravar_atomico_escrita_interrompida_preserva_destino_e_limpa_temporario() {
+        let dir = dir_temporario("interrompida");
+        let alvo = dir.join("estado.json");
+        let anterior = br#"{"tema":"claro","itens":[1,2,3]}"#;
+        gravar_atomico(&alvo, anterior).unwrap();
+        let escrever_meio = |arquivo: &mut std::fs::File, bytes: &[u8]| -> Result<(), std::io::Error> {
+            use std::io::Write as _;
+            arquivo.write_all(&bytes[..bytes.len() / 2])?;
+            Err(std::io::Error::new(
+                std::io::ErrorKind::Other,
+                "falha simulada no meio da escrita",
+            ))
+        };
+        let erro = gravar_atomico_costura(
+            &alvo,
+            br#"{"tema":"escuro","itens":[9,8,7,6,5]}"#,
+            false,
+            &escrever_meio,
+            &|de, para| std::fs::rename(de, para),
+        )
+        .unwrap_err();
+        assert_eq!(std::fs::read(&alvo).unwrap(), anterior, "destino não pode ficar truncado");
+        /* A mensagem formata o caminho com `{:?}`: no Windows as `\\` saem
+           escapadas e o `display()` cru não casava (CI 50088408709). */
+        let caminho = format!("{:?}", alvo);
+        assert!(erro.mensagem.contains(&caminho), "erro cita o caminho recebido: {}", erro.mensagem);
+        assert!(erro.mensagem.contains("esperado"), "erro cita o esperado: {}", erro.mensagem);
+        assert!(sobras_temporarias(&dir).is_empty(), "temporário interrompido foi limpo");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn gravar_atomico_detalhado_nomeia_codigo_do_erro_de_escrita() {
+        let dir = dir_temporario("codigo-erro");
+        let alvo = dir.join("config.json");
+        let erro = gravar_atomico_costura(
+            &alvo,
+            b"{}",
+            false,
+            &|_, _| Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "negado")),
+            &|de, para| std::fs::rename(de, para),
+        )
+        .unwrap_err();
+        assert_eq!(erro.codigo, "EACCES");
+        assert!(erro.mensagem.contains("esperado gravar e sincronizar"), "{}", erro.mensagem);
+        let serializado = serde_json::to_string(&ErroConfigGravar {
+            message: erro.mensagem,
+            code: erro.codigo,
+        })
+        .unwrap();
+        assert!(serializado.contains("\"message\":\"gravar_atomico:"), "{serializado}");
+        assert!(serializado.contains("\"code\":\"EACCES\""), "{serializado}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn gravar_atomico_substitui_destino_existente_inteiro() {
+        let dir = dir_temporario("substitui");
+        let alvo = dir.join("estado.json");
+        gravar_atomico(&alvo, br#"{"v":1}"#).unwrap();
+        let novo = br#"{"v":2,"maior":"conteudo completo do estado novo"}"#;
+        gravar_atomico(&alvo, novo).unwrap();
+        assert_eq!(std::fs::read(&alvo).unwrap(), novo);
+        assert!(sobras_temporarias(&dir).is_empty(), "sem temporário sobrando");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn config_gravar_preserva_extras_crus_como_write_config_preserving_extras() {
+        let raw = serde_json::json!({
+            "vaultPath": "/cofre/antigo",
+            "futuroTop": {"versao": 2, "chaves": ["a"]},
+            "courses": [
+                {"id": "materia-existente", "name": "Existente", "path": "/p/m1", "extraCurso": {"porId": true}},
+                {"id": "materia-existente", "name": "Repetida", "path": "/p/m2", "extraCurso": {"ultimo": true}},
+                {"id": "sem-extra", "name": "Simples", "path": "/p/m3"},
+                {"name": "Sem id", "path": "/p/m4", "extraCurso": "fora"}
+            ],
+            "hiddenCourses": [],
+            "desk": {
+                "title": "Antigo",
+                "extraDesk": "mantido",
+                "panels": [
+                    {"label": "Antigo A", "prefer": ["velho.pdf"], "toggle": "t", "extraPainel": {"indice": 0}},
+                    {"label": "Antigo B", "extraPainel": 1},
+                    {"label": "Antigo C", "extraPainel": 2}
+                ]
+            }
+        });
+        let normalizado = serde_json::json!({
+            "vaultPath": "/cofre/novo",
+            "runtimePath": "",
+            "piPath": "",
+            "claudePath": "",
+            "xournalPath": "",
+            "opencodePath": "",
+            "courses": [
+                {"id": "materia-existente", "name": "Atualizada", "path": "/p/m1"},
+                {"id": "sem-extra", "name": "Simples", "path": "/p/m3"},
+                {"id": "materia-nova", "name": "Importada", "path": "/p/m5"}
+            ],
+            "hiddenCourses": [],
+            "desk": {
+                "title": "Novo",
+                "calculator": true,
+                "panels": [
+                    {"label": "Novo A", "prefer": ["novo.pdf"], "toggle": "u"},
+                    {"label": "Novo B", "prefer": [], "toggle": "v"}
+                ]
+            }
+        });
+        let merged = mesclar_extras_config(Some(&raw), normalizado.clone());
+        assert_eq!(merged["futuroTop"], serde_json::json!({"versao": 2, "chaves": ["a"]}), "extra top-level preservado");
+        assert_eq!(merged["vaultPath"], "/cofre/novo", "campo normalizado sobrescreve o cru");
+        assert_eq!(merged["desk"]["title"], "Novo");
+        assert_eq!(merged["desk"]["calculator"], true);
+        assert_eq!(merged["desk"]["extraDesk"], "mantido", "extra de desk preservado");
+        assert_eq!(merged["desk"]["panels"][0]["label"], "Novo A");
+        assert_eq!(merged["desk"]["panels"][0]["extraPainel"], serde_json::json!({"indice": 0}), "extra de desk.panels[0] preservado");
+        assert_eq!(merged["desk"]["panels"][1]["label"], "Novo B");
+        assert_eq!(merged["desk"]["panels"][1]["extraPainel"], 1, "extra de desk.panels[1] preservado");
+        assert!(merged["desk"]["panels"][2].get("extraPainel").is_none(), "paineis normalizados são dois, como o schema");
+        let curso_existente = &merged["courses"][0];
+        assert_eq!(curso_existente["name"], "Atualizada");
+        assert_eq!(
+            curso_existente["extraCurso"],
+            serde_json::json!({"ultimo": true}),
+            "extra de courses[i] preservado por id (última ocorrência, como o Map fiel)"
+        );
+        assert_eq!(merged["courses"][1]["name"], "Simples");
+        assert!(merged["courses"][1].get("extraCurso").is_none());
+        assert_eq!(merged["courses"][2], serde_json::json!({"id": "materia-nova", "name": "Importada", "path": "/p/m5"}));
+        assert_eq!(merged["courses"].as_array().unwrap().len(), 3, "curso sem id no cru não inventa matéria");
+        assert_eq!(mesclar_extras_config(None, normalizado.clone()), normalizado, "sem cru: normalizado intacto");
+        let lista = serde_json::json!([{"x": 1}]);
+        assert_eq!(mesclar_extras_config(Some(&lista), normalizado.clone()), normalizado, "cru que não é objeto: normalizado intacto");
     }
 }

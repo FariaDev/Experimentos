@@ -7,6 +7,7 @@
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {defineConfig} from 'vite';
+import {pluginFolhasViteIgnore} from './scripts/referencias-dist.mjs';
 
 const TAURI_DIR = path.dirname(fileURLToPath(import.meta.url));
 const JSON_ATTRIBUTE = /,\s*\{\s*with:\s*\{\s*type:\s*'json'\s*\}\s*\}/g;
@@ -32,6 +33,19 @@ function cascaNodeModules() {
     resolveId(id, importer) {
       if (!importer?.includes('casca-real') || !id.includes('node_modules/')) return null;
       return path.join(TAURI_DIR, id.slice(id.indexOf('node_modules/')));
+    },
+  };
+}
+
+/* O leitor de PDF recebe o pdf.js pela casca do porte, que acerta a altura das
+   páginas no WebKit (item 213). Vem antes de `cascaNodeModules`. */
+/** @returns {import('vite').Plugin} */
+function pdfjsDoPorte() {
+  return {
+    name: 'summa-nativo-pdfjs-do-porte',
+    resolveId(id, importer) {
+      if (!importer?.split('?')[0].endsWith('casca-real/src/pdf/pdfjs-loader.mjs') || !id.endsWith('pdfjs-dist/build/pdf.mjs')) return null;
+      return path.join(TAURI_DIR, 'casca-real', 'pdfjs-porte.mjs');
     },
   };
 }
@@ -66,5 +80,5 @@ export default defineConfig({
       },
     },
   },
-  plugins: [semAtributoJson(), cascaNodeModules()],
+  plugins: [semAtributoJson(), pdfjsDoPorte(), cascaNodeModules(), pluginFolhasViteIgnore(TAURI_DIR)],
 });

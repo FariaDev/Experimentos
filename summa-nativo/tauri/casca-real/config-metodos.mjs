@@ -7,15 +7,18 @@
 /* executável pelo diálogo nativo. Os puros (normalização) moram em
    `config-shim.mjs`; aqui só o estado da caixa e a fiação. */
 import {
-  cursosVisiveisConfig, idiomaSalvoNormalizado, modificarFavoritosConfig, modificarLojaPresetsConfig,
+  cursosVisiveisConfig, descobrirCursosConfig, idiomaSalvoNormalizado, modificarFavoritosConfig, modificarLojaPresetsConfig,
   normalizarConfig, normalizarFavoritoConfig, normalizarIdiomaTutor, precisaDeSetupConfig,
-  resolverIdiomaUi, sanitizarLojaPresetsConfig, sementeConfig,
+  resolverIdiomaUi, sanitizarLojaPresetsConfig, sementeConfig, withHiddenCourses,
 } from './config-shim.mjs';
 import {normalizarLayoutCarregado} from './estado-shim.mjs';
+import {mensagemBackup} from './backup-textos.mjs';
 
 /**
  * @typedef {import('./config-shim.mjs').DepsConfig & {
- *   abrirNotaCurso?: (pedido: {courseId: string, rel: string}) => Promise<unknown>
+ *   abrirNotaCurso?: (pedido: {courseId: string, rel: string}) => Promise<unknown>,
+ *   aoAplicarCurso?: (id: string) => Promise<void> | void,
+ *   invalidarConnect?: (motivo?: string) => void
  * }} DepsMetodosConfig
  */
 const ID_LIVRE_METODOS = 'mesa-free';
@@ -57,6 +60,12 @@ export function escolherPdfPreferidoMetodos(biblioteca, painel, usados) {
   return primeiro?.path || null;
 }
 
+/** Frase de um erro do `invoke`: o Tauri rejeita com texto ou com o
+ * `{message, code}` de `casca_config_gravar`. @param {any} erro @returns {string} */
+export function mensagemDoErroInvoke(erro) {
+  return typeof erro?.message === 'string' ? erro.message : String(erro);
+}
+
 /**
  * Cria os métodos de config e o construtor dos dados iniciais sobre as
  * dependências injetadas (o estado e o idioma moram no shim-boot).
@@ -67,6 +76,19 @@ export function criarMetodosConfig(deps) {
   let modo = null;
   /** @type {Record<string, any> | null} */
   let configGuardada = null;
+  /** O `live.courses` fiel: matérias visíveis (config explícito existente +
+   *  cofre descoberto − ocultas), snapshot atualizado no boot, Salvar,
+   *  promoção da Livre, restauração e adoção — nunca só por ler. @type {any[]} */
+  let cursosVivos = [];
+  /** Última resposta de `casca_cursos_descobrir` (`{cursos, erro}`);
+   *  comando ausente (fakes antigos) = lista vazia, sem erro. */
+  let descobertaCursos = {cursos: [], erro: ''};
+  /**
+   * Caminhos de pastas de matéria existentes no último `casca_config_ler`;
+   * `null` = comando antigo sem o campo (desconhecido: tudo existe).
+   * @type {Set<string> | null}
+   */
+  let caminhosCursosExistentesConfig = null;
   let vaultExiste = false;
   /** @type {Set<string>} */
   const pastasEntregues = new Set();
@@ -75,6 +97,12 @@ export function criarMetodosConfig(deps) {
   /** @type {Map<string, string>} */
   const caminhosSoltos = new Map();
   let solturaRegistada = false;
+  /* Guardas de navegação/mutação fiéis (`desk-guards-host.cjs:21-22,46-52`):
+     injetadas pelo shim-boot; fakes antigos sem elas seguem passando. */
+  const comNavegacao = typeof deps.comNavegacao === 'function' ? deps.comNavegacao : (/** @type {any} */ fn) => fn();
+  const afirmarSemMutacao = typeof deps.afirmarSemMutacao === 'function' ? deps.afirmarSemMutacao : () => {};
+  const afirmarSemNavegacao = typeof deps.afirmarSemNavegacao === 'function' ? deps.afirmarSemNavegacao : () => {};
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
 
   /** Captura os caminhos de um arrastar-e-soltar quando a webview os expõe
    *  (`File.path`); sem caminho, regista uma vez o que o evento trouxe. */
@@ -111,13 +139,85 @@ export function criarMetodosConfig(deps) {
     return promessaConfigCarregada;
   }
 
-  const configSemMaterias = () => configGuardada?.courses.length === 0;
+  const configSemMaterias = () => configGuardada != null && cursosVivos.length === 0;
+
+  /** A plataforma da identidade das matérias (mesma de `construirDadosIniciais`). */
+  const plataformaConfig = () => {
+    const informada = typeof deps.plataforma === 'function' ? deps.plataforma() : '';
+    return informada || 'darwin';
+  };
+
+  /**
+   * O `fs.existsSync(c.path)` do `mergeCourses` fiel (`desk/courses.cjs:153`)
+   * chega pelo Rust no `casca_config_ler` (`caminhos_cursos_existentes`). Fakes
+   * antigos sem o campo deixam `caminhosCursosExistentesConfig` nulo e não
+   * escondem matéria.
+   * @param {any} lida
+   */
+  function guardarExistenciaCursosConfig(lida) {
+    caminhosCursosExistentesConfig = Array.isArray(lida?.caminhos_cursos_existentes)
+      ? new Set(lida.caminhos_cursos_existentes.filter((/** @type {unknown} */ item) => typeof item === 'string'))
+      : null;
+  }
+
+  /** @param {string} caminho @returns {boolean} */
+  function pastaMateriaExisteConfig(caminho) {
+    if (!caminho) return false;
+    if (caminhosCursosExistentesConfig === null) return true;
+    return caminhosCursosExistentesConfig.has(caminho);
+  }
+
+  /** A descoberta vem do Rust (`casca_cursos_descobrir`), que lê o
+   *  `vaultPath` da config gravada e não aceita caminho da webview. Comando
+   *  ausente/antigo ou erro de IPC = sem descoberta (o config explícito segue
+   *  valendo, como num fake legado). */
+  async function lerDescobertaCursosConfig() {
+    try {
+      const resposta = /** @type {any} */ (await deps.invoke('casca_cursos_descobrir'));
+      descobertaCursos = {
+        cursos: Array.isArray(resposta?.cursos)
+          ? resposta.cursos.filter((/** @type {unknown} */ nome) => typeof nome === 'string' && nome)
+          : [],
+        erro: typeof resposta?.erro === 'string' ? resposta.erro : '',
+      };
+    } catch {
+      descobertaCursos = {cursos: [], erro: ''};
+    }
+  }
+
+  /** O `appendLog(area, line)` fiel (`desk/courses.cjs:50-51`) na área do log. */
+  const registrarLogCursosConfig = (/** @type {string} */ area, /** @type {string} */ linha) => {
+    registrarLogFiel(area, 'info', linha);
+  };
+
+  /**
+   * O `mergeCourses(config, log)` fiel (`desk/courses.cjs:147-173`): aplica
+   * rótulos à descoberta, prefiltra o config explícito pela existência da
+   * pasta e mescla com as ocultas pelo núcleo (`cursosVisiveisConfig`). O log
+   * do erro de leitura de `Courses` sai pela área `courses`; a promoção da
+   * Livre passa `registrarLog` no-op porque `free-promotion-host.cjs:161`
+   * chama `mergeCourses(live.config)` sem `appendLog`.
+   */
+  function atualizarCursosVivos(
+    config = configGuardada,
+    plataforma = plataformaConfig(),
+    registrarLog = registrarLogCursosConfig,
+  ) {
+    const descobertos = descobrirCursosConfig(config || {}, descobertaCursos, registrarLog, plataforma);
+    cursosVivos = cursosVisiveisConfig(config || {}, plataforma, descobertos, pastaMateriaExisteConfig);
+    return cursosVivos;
+  }
+
+  /** O `live.courses` fiel da mesa (para lista, troca, backup, biblioteca,
+   *  busca): `{id, name, path}` como o `mergeCourses` da 1.5.3 devolve. */
+  const cursosAtuais = () => cursosVivos.map((/** @type {any} */ curso) => ({
+    id: String(curso.id), name: String(curso.name ?? ''), path: String(curso.path ?? ''),
+  }));
 
   function cursoAtivoConfig(estado = deps.lerEstado()) {
     const id = estado.activeCourseId;
     if (!configGuardada || id === ID_LIVRE_METODOS) return null;
-    return configGuardada.courses.find((/** @type {any} */ curso) => curso.id === id)
-      || cursosVisiveisConfig(configGuardada)[0] || configGuardada.courses[0] || null;
+    return cursosVivos.find((/** @type {any} */ curso) => curso.id === id) || cursosVivos[0] || null;
   }
 
   /** @param {string} pasta */
@@ -163,6 +263,8 @@ export function criarMetodosConfig(deps) {
     deps.registrarReal('configModo', 'config');
     modo = 'config';
     vaultExiste = lida.vault_existe === true;
+    guardarExistenciaCursosConfig(lida);
+    await lerDescobertaCursosConfig();
     const casca = await deps.lerConfigCasca().catch(() => null);
     const virgem = casca?.virgem === true && !lida.existe;
     if (virgem || !lida.config || typeof lida.config !== 'object') {
@@ -171,15 +273,21 @@ export function criarMetodosConfig(deps) {
     } else {
       configGuardada = normalizarConfig(lida.config, {});
     }
+    /* Boot (`boot-host.mts:124`): uma vez por carga da config, com o mesmo
+       log da fiel para `Courses` ilegível. */
+    atualizarCursosVivos(configGuardada);
     return modo;
   }
 
-  /** Re-lê só o fato `vaultExiste` após gravar (sem renormalizar o guardado). */
+  /** Re-lê os fatos de disco (`vaultExiste`, pastas das matérias e a
+   *  descoberta do cofre) após gravar. */
   async function atualizarVaultExiste() {
     try {
       const lida = /** @type {any} */ (await deps.invoke('casca_config_ler'));
       if (lida && typeof lida === 'object' && 'vault_existe' in lida) vaultExiste = lida.vault_existe === true;
+      if (lida && typeof lida === 'object') guardarExistenciaCursosConfig(lida);
     } catch { /* o fato fica o anterior */ }
+    await lerDescobertaCursosConfig();
   }
 
   /**
@@ -215,6 +323,15 @@ export function criarMetodosConfig(deps) {
     return {ui, tutor: normalizarIdiomaTutor(estado.tutorLanguage), chosen: salvo !== ''};
   }
 
+  /** O `lastPdfModel` fiel (`course-state-host.cjs:203-204,254`): o último
+   *  modelo de PDF salvo por matéria/sessão Livre. */
+  function modeloPdfSalvo(estado) {
+    const idCurso = estado.courseId || estado.activeCourseId || '';
+    const chave = idCurso === ID_LIVRE_METODOS ? `free:${estado.free?.activeId || ''}` : `course:${idCurso}`;
+    const salvo = estado.pdfModels && typeof estado.pdfModels === 'object' ? estado.pdfModels[chave] : null;
+    return salvo && typeof salvo === 'object' ? salvo : null;
+  }
+
   /** Título do seletor de executável no idioma resolvido da UI (o
    *  `t('settings.pickExecutable.*')` fiel, executable-host.cjs:50). */
   const tituloDoExecutavel = (/** @type {'xournal' | 'opencode'} */ tipo) =>
@@ -242,9 +359,12 @@ export function criarMetodosConfig(deps) {
     if (estadoBase && typeof estadoBase === 'object') {
       Object.assign(estadoBase, normalizarLayoutCarregado(estadoBase));
     }
-    if (modo === 'legado') return hidratarResume(await deps.dadosLegados(estadoBase));
+    if (modo === 'legado') return deps.comMetaTutor(await hidratarResume(await deps.dadosLegados(estadoBase)));
     const cfg = /** @type {Record<string, any>} */ (configGuardada);
-    const visiveis = cursosVisiveisConfig(cfg);
+    const plataforma = plataformaConfig();
+    /* O `live.courses` fiel: snapshot atualizado no boot/Salvar/promoção/
+       restauração (não redescobre a cada payload nem a cada getConfig). */
+    const visiveis = cursosVivos;
     const estado = {...estadoBase};
     const ativoSalvo = typeof estado.activeCourseId === 'string' ? estado.activeCourseId : '';
     const ehLivre = ativoSalvo === ID_LIVRE_METODOS || configSemMaterias();
@@ -259,12 +379,13 @@ export function criarMetodosConfig(deps) {
     }
     const fatos = deps.fatosTutor();
     const language = idiomaResolvido(estado);
-    const plataforma = typeof deps.plataforma === 'function' ? deps.plataforma() : 'darwin';
     const dados = {
-      needsSetup: precisaDeSetupConfig(cfg, vaultExiste),
+      /* `needsSetup` fiel recebe `live.courses` (`boot-ipc-host.mts:107`): a
+         matéria descoberta no cofre conta como matéria. */
+      needsSetup: precisaDeSetupConfig(cfg, vaultExiste, cursosVivos),
       courseId: ehLivre ? ID_LIVRE_METODOS : (cursoAtivo?.id || ''),
       course: ehLivre ? (language.ui === 'en' ? 'Free' : 'Livre') : (cursoAtivo?.name || ''),
-      courses: cfg.courses.map((/** @type {any} */ curso) => ({
+      courses: visiveis.map((/** @type {any} */ curso) => ({
         kind: 'course', id: curso.id, name: curso.name, path: curso.path, color: curso.color || '#graphite',
       })),
       visibleCourses: visiveis,
@@ -283,9 +404,9 @@ export function criarMetodosConfig(deps) {
       },
       engine: 'opencode',
       detectedOpenCode: fatos.versaoAntiga ? '' : (fatos.ligado ? fatos.binario : (cfg.opencodePath || '')),
-      detectedOpenCodeOldVersion: fatos.versaoAntiga || '', visibleEngines: null,
-      session: '', sessions: [], capabilities: null, conversationStatus: null,
-      pdfDraft: null, pdfModel: null, messages: [], cards: [], pending: null, resume: null, review: [],
+      detectedOpenCodeOldVersion: fatos.versaoAntiga || '', visibleEngines: ['opencode'],
+      session: '', sessions: [], caps: null, capabilities: null, conversationStatus: null,
+      pdfDraft: null, pdfModel: modeloPdfSalvo(estado), messages: [], cards: [], pending: null, resume: null, review: [],
       /* Tela inteira do tutor: sem tutor ligado o Conferir nasce
          indisponível na fiel, mesmo com a captura do SO disponível. */
       captureAvailable: fatos.ligado && (deps.capturarAtiva() || deps.ambitusLigado?.() === true),
@@ -298,7 +419,7 @@ export function criarMetodosConfig(deps) {
        fábrica do shim injeta o payload da sessão, a Livre encabeçando as
        matérias e o índice de conversas livres, como no host fiel. */
     if (ehLivre && typeof deps.livrePayload === 'function') {
-      const livre = deps.livrePayload();
+      const livre = await deps.livrePayload();
       if (livre) {
         dados.workspace = livre.workspace;
         dados.courses = livre.courses(dados.courses);
@@ -400,32 +521,70 @@ export function criarMetodosConfig(deps) {
       deps.registrarReal('getConfig', dados.needsSetup ? 'com setup' : 'com config');
       return dados;
     },
-    saveConfig: async (/** @type {any} */ recebida) => {
+    saveConfig: async (/** @type {any} */ recebida) => comNavegacao(async () => {
       await carregarConfig();
       if (modo === 'legado') {
         deps.registrarReal('saveConfig', 'legado B.1 (descarta, como antes)');
         return deps.dadosLegados(deps.lerEstado());
       }
-      const normalizada = normalizarConfig(recebida, {guardada: configGuardada, entregues: executaveisEntregues});
+      const normalizada = normalizarConfig(recebida, {
+        guardada: configGuardada,
+        entregues: executaveisEntregues,
+        /* executable-host.cjs:44 (main.cjs:250): o caminho ignorado fica no log. */
+        aoIgnorarExecutavel: (campo) => registrarLogFiel('config', 'info', `${campo} ignorado: o caminho muda só pelo botão Escolher ou Detectar`),
+      });
+      /* boot-ipc-host.mts:129: `withHiddenCourses(live.courses, hidden, next, appendLog, live.config.courses)`
+         recalcula as ocultas e preserva matéria de pasta ausente antes do normalize final.
+         A lista anterior é `live.courses` (já mesclada com a descoberta): a
+         matéria descoberta que o aluno tira do formulário entra nas ocultas. */
+      const plataforma = plataformaConfig();
+      const visiveisAnteriores = cursosVivos;
+      const comOcultas = withHiddenCourses(
+        visiveisAnteriores,
+        configGuardada?.hiddenCourses || [],
+        normalizada,
+        (area, linha) => registrarLogFiel(area, 'info', linha),
+        configGuardada?.courses || [],
+        plataforma,
+      );
+      const salva = normalizarConfig(comOcultas, {
+        guardada: configGuardada,
+        entregues: executaveisEntregues,
+      });
       try {
-        await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
+        await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(salva)});
       } catch (erro) {
-        deps.registrarChamada('saveConfigFalha', String(erro));
-        throw erro;
+        /* boot-ipc-host.mts:145: o código do erro vai ao log, nunca à tela; a
+           mensagem da tela continua a mesma (o Rust manda {message, code}). */
+        const mensagem = mensagemDoErroInvoke(erro);
+        const code = String(erro?.code || erro?.name || 'Error');
+        registrarLogFiel('config', 'info', `falha ao salvar configurações: ${code}`);
+        deps.registrarChamada('saveConfigFalha', mensagem);
+        throw Object.assign(new Error(mensagem), code !== 'Error' ? {code} : {});
       }
-      const mudouOpenCode = normalizada.opencodePath !== configGuardada?.opencodePath;
-      configGuardada = normalizada;
+      /* boot-ipc-host.mts:149: o save bem-sucedido vai ao log fiel. */
+      registrarLogFiel('config', 'info', 'configurações salvas');
+      const anterior = configGuardada;
+      const mudouOpenCode = salva.opencodePath !== anterior?.opencodePath;
+      configGuardada = salva;
       await atualizarVaultExiste();
+      /* `boot-ipc-host.mts:152`: `live.courses = mergeCourses(live.config, appendLog)`
+         depois de gravar. */
+      atualizarCursosVivos(salva, plataforma);
+      /* Fiel `save-config` (`boot-ipc-host.mts:151-153`): depois de gravar a
+         config com sucesso, `stopBridge('configuração salva')` antes de aplicar. */
+      if (typeof deps.invalidarConnect === 'function') deps.invalidarConnect('configuração salva');
       deps.registrarReal('saveConfig', 'config.json isolado gravado');
       // B.9: o menu nativo guarda a flag do Conferir e o nome do app.
-      if (typeof deps.aoSalvarConfig === 'function') await deps.aoSalvarConfig(normalizada, mudouOpenCode);
+      if (typeof deps.aoSalvarConfig === 'function') await deps.aoSalvarConfig(salva, mudouOpenCode);
       return construirDadosIniciais();
-    },
+    }),
     switchCourse: async (/** @type {any} */ id) => {
       deps.registrarReal('switchCourse', String(id || ''));
       await carregarConfig();
       if (modo === 'legado') return deps.dadosLegados(deps.lerEstado());
       await deps.aplicarEstado({activeCourseId: String(id || '')});
+      if (typeof deps.aoAplicarCurso === 'function') await deps.aoAplicarCurso(String(id || ''));
       return construirDadosIniciais();
     },
     languageGet: async () => idiomaResolvido(deps.lerEstado()),
@@ -461,6 +620,7 @@ export function criarMetodosConfig(deps) {
     },
     layoutPresetsSave: async (/** @type {any} */ payload) => {
       deps.registrarReal('layoutPresetsSave', String(payload?.action || ''));
+      afirmarSemMutacao();afirmarSemNavegacao();
       const resultado = modificarLojaPresetsConfig(deps, deps.lerEstado().layoutPresets, payload);
       if (!resultado.ok) throw new Error(resultado.error || 'Layout inválido.');
       await deps.aplicarEstado({layoutPresets: resultado.store});
@@ -591,7 +751,7 @@ export function criarMetodosConfig(deps) {
       try {
         await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
       } catch (erro) {
-        deps.registrarChamada('setCalculatorVisibleFalha', String(erro));
+        deps.registrarChamada('setCalculatorVisibleFalha', mensagemDoErroInvoke(erro));
         return;
       }
       configGuardada = normalizada;
@@ -668,6 +828,43 @@ export function criarMetodosConfig(deps) {
   /* A guardada sync (null antes da carga ou no legado): o espelho do
      `live.config` fiel que o menu nativo lê (`desk-menu.cjs:78`). */
   const configGuardadaAtual = () => configGuardada;
-  const adotarConfigPromovida = (/** @type {any} */ config) => { configGuardada = normalizarConfig(config, {}); };
-  return {metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias, cursoAtivoConfig, bibliotecaCursoConfig, pastaMateriaAtiva, adotarConfigPromovida};
+  /* Adoção pós-promoção Livre (`free-promotion-host.cjs:160-161`):
+     `live.config = normalize(...); live.courses = mergeCourses(live.config)`
+     — sem `appendLog`, como a fiel. */
+  const adotarConfigPromovida = async (/** @type {any} */ config) => {
+    configGuardada = normalizarConfig(config, {});
+    await atualizarVaultExiste();
+    atualizarCursosVivos(configGuardada, plataformaConfig(), () => {});
+  };
+  /* `main.cjs:281`: id repetido no `live.courses` é recusado com
+     `err.course.importExists` antes de qualquer leitura/escrita da adoção;
+     `adotarCursoImportado` repete a verificação por último, na gravação. */
+  const verificarCursoImportado = async (/** @type {any} */ curso) => {
+    if (!configGuardada) await carregarConfig();
+    if (!configGuardada || modo !== 'config') return;
+    if (curso?.id && cursosVivos.some((/** @type {any} */ item) => item?.id === curso.id)) {
+      const idioma = deps.idiomaAtual() === 'en' ? 'en' : 'pt-BR';
+      throw new Error(mensagemBackup(idioma, 'err.course.importExists'));
+    }
+  };
+  /* Adoção de pacote importado (`main.cjs:280-284`): id repetido sobe
+     `err.course.importExists` antes de qualquer gravação; depois de gravar com
+     sucesso, entra no config e `cursos = mergeCourses(config, appendLog)`.
+     Falha ao gravar sobe e não troca `configGuardada` nem `cursosVivos`. */
+  const adotarCursoImportado = async (/** @type {any} */ curso) => {
+    await verificarCursoImportado(curso);
+    if (!configGuardada || modo !== 'config') return null;
+    const base = configGuardada;
+    const next = normalizarConfig({...base, courses: [...(Array.isArray(base.courses) ? base.courses : []), curso]}, {guardada: base});
+    await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(next)});
+    configGuardada = next;
+    await atualizarVaultExiste();
+    atualizarCursosVivos(next, plataformaConfig());
+    return next;
+  };
+  return {
+    metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias,
+    cursoAtivoConfig, cursosAtuais, bibliotecaCursoConfig, pastaMateriaAtiva,
+    adotarConfigPromovida, adotarCursoImportado, verificarCursoImportado,
+  };
 }

@@ -175,7 +175,7 @@ fn escrever_arquivo_ponte(arquivo: &Path, porta: u16, token: &str) -> Result<(),
         arq.write_all(conteudo.as_bytes())
             .map_err(|e| format!("ambitus: escrita da ponte falhou: {e}"))?;
         drop(arq);
-        std::fs::rename(&temporario, arquivo)
+        crate::config::renomear_com_retry(&temporario, arquivo)
             .map_err(|e| format!("ambitus: renomear a ponte falhou: {e}"))?;
         #[cfg(unix)]
         {
@@ -237,7 +237,7 @@ fn iniciar_com_emissores(
         };
     }
     if let Err(erro) = escrever_arquivo_ponte(&arquivo, porta, &token) {
-        eprintln!("[casca-ambitus] ponte no ar na porta {porta} sem arquivo de descoberta: {erro}");
+        diag!("[casca-ambitus] ponte no ar na porta {porta} sem arquivo de descoberta: {erro}");
     }
     std::thread::spawn(move || {
         for fluxo in ouvinte.incoming() {

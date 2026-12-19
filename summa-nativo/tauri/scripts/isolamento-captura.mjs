@@ -241,7 +241,11 @@ export function ambienteIsolado(iso, extra = {}, opcoes = {}) {
   /** @type {Record<string, string>} */
   const ambiente = {};
   for (const [chave, valor] of Object.entries(ambienteBase)) {
-    if (valor !== undefined && chave !== 'ELECTRON_RUN_AS_NODE') ambiente[chave] = valor;
+    /* O sinal do autoteste do Caderno é explícito de um caso só
+       (boot-sem-regravar) e nunca é herdado do ambiente do processo: só
+       entra por `extra` quando o harness o define de propósito. */
+    if (valor !== undefined && chave !== 'ELECTRON_RUN_AS_NODE'
+      && chave !== 'SUMMA_NATIVO_AUTOTESTE_CADERNO') ambiente[chave] = valor;
   }
   for (const [chave, valor] of Object.entries(extra)) {
     if (valor !== undefined) ambiente[chave] = valor;
@@ -258,6 +262,11 @@ export function ambienteIsolado(iso, extra = {}, opcoes = {}) {
      lista Zen (`casca_zen_ao_vivo`, o `refreshLive` fiel) com este marcador
      (decisão do Duet 16/12 11:24). */
   ambiente.SUMMA_NATIVO_SEM_REDE = '1';
+  /* Harness de janela/suíte lê stderr e `desk.log` (SUMMA_CASCA REAL etc.):
+     o diagnóstico do porte só sai com SUMMA_NATIVO_DEBUG=1, então o
+     ambiente isolado liga o debug por padrão; quem precisa do silêncio
+     passa SUMMA_NATIVO_DEBUG:'0' no extra. */
+  if (extra.SUMMA_NATIVO_DEBUG === undefined) ambiente.SUMMA_NATIVO_DEBUG = '1';
   if (!ambiente.SUMMA_NATIVO_CASCA_DIR) ambiente.SUMMA_NATIVO_CASCA_DIR = iso.runtimeDir;
   /* Sem casca de propósito (ex.: provar a migração da primeira
      abertura, que só roda sem SUMMA_NATIVO_CASCA_DIR). */

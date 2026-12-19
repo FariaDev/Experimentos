@@ -1,0 +1,1046 @@
+{
+  "fatia": "opencode-popover-rolagem",
+  "data": "2026-12-16",
+  "metodo": "estrutural-comparar (scripts/estrutural.mjs) por posição de rolagem; texto/attrs/estilo exatos, caixa com tolerância de 1 px; escopo no diálogo do popover de modelos; recorte visível na caixa do listbox",
+  "basesNormalizadas": [
+    "/Volumes/Hd 1tb/summa-slices/opencode-popover-rolagem-copia-16kGVR/meta/iso-fiel-r2b-escuro/runtime153",
+    "/Volumes/Hd 1tb/summa-slices/opencode-popover-rolagem-copia-16kGVR/meta/iso-fiel-r2b-claro/runtime153",
+    "/Volumes/Hd 1tb/summa-slices/opencode-popover-rolagem-copia-16kGVR/meta/iso-porte-r2f-escuro/runtime",
+    "/Volumes/Hd 1tb/summa-slices/opencode-popover-rolagem-copia-16kGVR/meta/iso-porte-r2f-claro/runtime",
+    "/Volumes/Hd 1tb/summa-slices/opencode-popover-rolagem-copia-16kGVR/meta/iso-porte-r2f-escuro",
+    "/Volumes/Hd 1tb/summa-slices/opencode-popover-rolagem-copia-16kGVR/meta/iso-fiel-r2b-escuro",
+    "/Volumes/Hd 1tb/summa-slices/opencode-popover-rolagem-copia-16kGVR/meta/iso-porte-r2f-claro",
+    "/Volumes/Hd 1tb/summa-slices/opencode-popover-rolagem-copia-16kGVR/meta/iso-fiel-r2b-claro",
+    "/Volumes/Hd 1tb/summa-slices/opencode-popover-rolagem-copia-16kGVR/fiel/xdg-config",
+    "/Volumes/Hd 1tb/summa-slices/opencode-popover-rolagem-copia-16kGVR/fiel/xdg-data"
+  ],
+  "pares": [
+    {
+      "tema": "claro",
+      "posicao": "topo",
+      "alvo": 0,
+      "escopo": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(8)",
+      "caixaLista": [
+        773,
+        133,
+        314,
+        347
+      ],
+      "dumps": {
+        "fiel": "fiel-claro-rolagem-topo.json",
+        "porte": "porte-claro-rolagem-topo.json"
+      },
+      "metricas": {
+        "fiel": {
+          "posicao": "topo",
+          "alvo": 0,
+          "scrollTop": 0,
+          "scrollHeight": 4732,
+          "clientHeight": 347,
+          "maxScrollTop": 4385,
+          "listRect": [
+            773,
+            133,
+            314,
+            347
+          ],
+          "linhas": 92,
+          "visiveis": 6,
+          "buscaFocada": false,
+          "foco": "body",
+          "focoVisivel": 0
+        },
+        "porte": {
+          "posicao": "topo",
+          "alvo": 0,
+          "scrollTop": 0,
+          "scrollHeight": 4732,
+          "clientHeight": 348,
+          "maxScrollTop": 4384,
+          "listRect": [
+            773,
+            132,
+            314,
+            348
+          ],
+          "linhas": 92,
+          "visiveis": 6,
+          "buscaFocada": false,
+          "foco": "section#chat",
+          "focoVisivel": 0
+        },
+        "mesmaAlturaRolavel": true,
+        "mesmasOpcoes": true,
+        "fim": null,
+        "fimOk": null
+      },
+      "linhas": {
+        "fielEscopo": 986,
+        "porteEscopo": 986,
+        "fielVisiveis": 71,
+        "porteVisiveis": 71,
+        "opcoesFiel": 92,
+        "opcoesPorte": 92,
+        "ultimaLinhaFiel": [
+          777,
+          4811,
+          293,
+          48
+        ],
+        "ultimaLinhaPorte": [
+          777,
+          4810,
+          293,
+          48
+        ]
+      },
+      "falhas": 95,
+      "falhasPorCategoria": {
+        "ESTILO": 92,
+        "ATTR": 2,
+        "TEXTO": 1
+      },
+      "caixaMaior1Px": 0,
+      "visivel": {
+        "linhasFiel": 71,
+        "linhasPorte": 71,
+        "falhas": 5,
+        "falhasPorCategoria": {
+          "ESTILO": 5
+        },
+        "caixaMaior1Px": 0
+      },
+      "avisosDeMetrica": 0,
+      "relatorio": "rolagem-topo-claro-estrutural.txt"
+    },
+    {
+      "tema": "claro",
+      "posicao": "y1200",
+      "alvo": 1200,
+      "escopo": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(8)",
+      "caixaLista": [
+        773,
+        133,
+        314,
+        347
+      ],
+      "dumps": {
+        "fiel": "fiel-claro-rolagem-y1200.json",
+        "porte": "porte-claro-rolagem-y1200.json"
+      },
+      "metricas": {
+        "fiel": {
+          "posicao": "y1200",
+          "alvo": 1200,
+          "scrollTop": 1200,
+          "scrollHeight": 4780,
+          "clientHeight": 347,
+          "maxScrollTop": 4433,
+          "listRect": [
+            773,
+            133,
+            314,
+            347
+          ],
+          "linhas": 92,
+          "visiveis": 7,
+          "buscaFocada": false,
+          "foco": "body",
+          "focoVisivel": 0
+        },
+        "porte": {
+          "posicao": "y1200",
+          "alvo": 1200,
+          "scrollTop": 1200,
+          "scrollHeight": 4780,
+          "clientHeight": 348,
+          "maxScrollTop": 4432,
+          "listRect": [
+            773,
+            132,
+            314,
+            348
+          ],
+          "linhas": 92,
+          "visiveis": 7,
+          "buscaFocada": false,
+          "foco": "section#chat",
+          "focoVisivel": 0
+        },
+        "mesmaAlturaRolavel": true,
+        "mesmasOpcoes": true,
+        "fim": null,
+        "fimOk": null
+      },
+      "linhas": {
+        "fielEscopo": 986,
+        "porteEscopo": 986,
+        "fielVisiveis": 76,
+        "porteVisiveis": 76,
+        "opcoesFiel": 92,
+        "opcoesPorte": 92,
+        "ultimaLinhaFiel": [
+          777,
+          3659,
+          293,
+          48
+        ],
+        "ultimaLinhaPorte": [
+          777,
+          3658,
+          293,
+          48
+        ]
+      },
+      "falhas": 95,
+      "falhasPorCategoria": {
+        "ESTILO": 92,
+        "ATTR": 2,
+        "TEXTO": 1
+      },
+      "caixaMaior1Px": 0,
+      "visivel": {
+        "linhasFiel": 76,
+        "linhasPorte": 76,
+        "falhas": 7,
+        "falhasPorCategoria": {
+          "ESTILO": 7
+        },
+        "caixaMaior1Px": 0
+      },
+      "avisosDeMetrica": 0,
+      "relatorio": "rolagem-y1200-claro-estrutural.txt"
+    },
+    {
+      "tema": "claro",
+      "posicao": "y2400",
+      "alvo": 2400,
+      "escopo": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(8)",
+      "caixaLista": [
+        773,
+        133,
+        314,
+        347
+      ],
+      "dumps": {
+        "fiel": "fiel-claro-rolagem-y2400.json",
+        "porte": "porte-claro-rolagem-y2400.json"
+      },
+      "metricas": {
+        "fiel": {
+          "posicao": "y2400",
+          "alvo": 2400,
+          "scrollTop": 2400,
+          "scrollHeight": 5148,
+          "clientHeight": 347,
+          "maxScrollTop": 4801,
+          "listRect": [
+            773,
+            133,
+            314,
+            347
+          ],
+          "linhas": 92,
+          "visiveis": 7,
+          "buscaFocada": false,
+          "foco": "body",
+          "focoVisivel": 0
+        },
+        "porte": {
+          "posicao": "y2400",
+          "alvo": 2400,
+          "scrollTop": 2400,
+          "scrollHeight": 5148,
+          "clientHeight": 348,
+          "maxScrollTop": 4800,
+          "listRect": [
+            773,
+            132,
+            314,
+            348
+          ],
+          "linhas": 92,
+          "visiveis": 7,
+          "buscaFocada": false,
+          "foco": "section#chat",
+          "focoVisivel": 0
+        },
+        "mesmaAlturaRolavel": true,
+        "mesmasOpcoes": true,
+        "fim": null,
+        "fimOk": null
+      },
+      "linhas": {
+        "fielEscopo": 986,
+        "porteEscopo": 986,
+        "fielVisiveis": 63,
+        "porteVisiveis": 63,
+        "opcoesFiel": 92,
+        "opcoesPorte": 92,
+        "ultimaLinhaFiel": [
+          777,
+          2827,
+          293,
+          48
+        ],
+        "ultimaLinhaPorte": [
+          777,
+          2826,
+          293,
+          48
+        ]
+      },
+      "falhas": 95,
+      "falhasPorCategoria": {
+        "ESTILO": 92,
+        "ATTR": 2,
+        "TEXTO": 1
+      },
+      "caixaMaior1Px": 0,
+      "visivel": {
+        "linhasFiel": 63,
+        "linhasPorte": 63,
+        "falhas": 6,
+        "falhasPorCategoria": {
+          "ESTILO": 6
+        },
+        "caixaMaior1Px": 0
+      },
+      "avisosDeMetrica": 0,
+      "relatorio": "rolagem-y2400-claro-estrutural.txt"
+    },
+    {
+      "tema": "claro",
+      "posicao": "y3600",
+      "alvo": 3600,
+      "escopo": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(8)",
+      "caixaLista": [
+        773,
+        133,
+        314,
+        347
+      ],
+      "dumps": {
+        "fiel": "fiel-claro-rolagem-y3600.json",
+        "porte": "porte-claro-rolagem-y3600.json"
+      },
+      "metricas": {
+        "fiel": {
+          "posicao": "y3600",
+          "alvo": 3600,
+          "scrollTop": 3600,
+          "scrollHeight": 5324,
+          "clientHeight": 347,
+          "maxScrollTop": 4977,
+          "listRect": [
+            773,
+            133,
+            314,
+            347
+          ],
+          "linhas": 92,
+          "visiveis": 7,
+          "buscaFocada": false,
+          "foco": "body",
+          "focoVisivel": 0
+        },
+        "porte": {
+          "posicao": "y3600",
+          "alvo": 3600,
+          "scrollTop": 3600,
+          "scrollHeight": 5324,
+          "clientHeight": 347,
+          "maxScrollTop": 4977,
+          "listRect": [
+            773,
+            133,
+            314,
+            347
+          ],
+          "linhas": 92,
+          "visiveis": 7,
+          "buscaFocada": false,
+          "foco": "section#chat",
+          "focoVisivel": 0
+        },
+        "mesmaAlturaRolavel": true,
+        "mesmasOpcoes": true,
+        "fim": null,
+        "fimOk": null
+      },
+      "linhas": {
+        "fielEscopo": 986,
+        "porteEscopo": 986,
+        "fielVisiveis": 63,
+        "porteVisiveis": 63,
+        "opcoesFiel": 92,
+        "opcoesPorte": 92,
+        "ultimaLinhaFiel": [
+          777,
+          1803,
+          293,
+          48
+        ],
+        "ultimaLinhaPorte": [
+          777,
+          1803,
+          293,
+          48
+        ]
+      },
+      "falhas": 95,
+      "falhasPorCategoria": {
+        "ESTILO": 92,
+        "ATTR": 2,
+        "TEXTO": 1
+      },
+      "caixaMaior1Px": 0,
+      "visivel": {
+        "linhasFiel": 63,
+        "linhasPorte": 63,
+        "falhas": 6,
+        "falhasPorCategoria": {
+          "ESTILO": 6
+        },
+        "caixaMaior1Px": 0
+      },
+      "avisosDeMetrica": 0,
+      "relatorio": "rolagem-y3600-claro-estrutural.txt"
+    },
+    {
+      "tema": "claro",
+      "posicao": "fim",
+      "alvo": null,
+      "escopo": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(8)",
+      "caixaLista": [
+        773,
+        133,
+        314,
+        347
+      ],
+      "dumps": {
+        "fiel": "fiel-claro-rolagem-fim.json",
+        "porte": "porte-claro-rolagem-fim.json"
+      },
+      "metricas": {
+        "fiel": {
+          "posicao": "fim",
+          "alvo": null,
+          "scrollTop": 5041,
+          "scrollHeight": 5388,
+          "clientHeight": 347,
+          "maxScrollTop": 5041,
+          "listRect": [
+            773,
+            133,
+            314,
+            347
+          ],
+          "linhas": 92,
+          "visiveis": 6,
+          "buscaFocada": false,
+          "foco": "body",
+          "focoVisivel": 0
+        },
+        "porte": {
+          "posicao": "fim",
+          "alvo": -1,
+          "scrollTop": 5041,
+          "scrollHeight": 5388,
+          "clientHeight": 347,
+          "maxScrollTop": 5041,
+          "listRect": [
+            773,
+            133,
+            314,
+            347
+          ],
+          "linhas": 92,
+          "visiveis": 6,
+          "buscaFocada": false,
+          "foco": "section#chat",
+          "focoVisivel": 0
+        },
+        "mesmaAlturaRolavel": true,
+        "mesmasOpcoes": true,
+        "fim": {
+          "scrollTopIgual": true,
+          "maxScrollTopIgual": true,
+          "ultimaLinhaIgual": true,
+          "fiel": {
+            "scrollTop": 5041,
+            "maxScrollTop": 5041,
+            "ultimaLinha": [
+              777,
+              410,
+              293,
+              64
+            ]
+          },
+          "porte": {
+            "scrollTop": 5041,
+            "maxScrollTop": 5041,
+            "ultimaLinha": [
+              777,
+              410,
+              293,
+              64
+            ]
+          }
+        },
+        "fimOk": true
+      },
+      "linhas": {
+        "fielEscopo": 986,
+        "porteEscopo": 986,
+        "fielVisiveis": 59,
+        "porteVisiveis": 59,
+        "opcoesFiel": 92,
+        "opcoesPorte": 92,
+        "ultimaLinhaFiel": [
+          777,
+          410,
+          293,
+          64
+        ],
+        "ultimaLinhaPorte": [
+          777,
+          410,
+          293,
+          64
+        ]
+      },
+      "falhas": 95,
+      "falhasPorCategoria": {
+        "ESTILO": 92,
+        "ATTR": 2,
+        "TEXTO": 1
+      },
+      "caixaMaior1Px": 0,
+      "visivel": {
+        "linhasFiel": 59,
+        "linhasPorte": 59,
+        "falhas": 6,
+        "falhasPorCategoria": {
+          "ESTILO": 6
+        },
+        "caixaMaior1Px": 0
+      },
+      "avisosDeMetrica": 0,
+      "relatorio": "rolagem-fim-claro-estrutural.txt"
+    },
+    {
+      "tema": "escuro",
+      "posicao": "topo",
+      "alvo": 0,
+      "escopo": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(8)",
+      "caixaLista": [
+        773,
+        133,
+        314,
+        347
+      ],
+      "dumps": {
+        "fiel": "fiel-escuro-rolagem-topo.json",
+        "porte": "porte-escuro-rolagem-topo.json"
+      },
+      "metricas": {
+        "fiel": {
+          "posicao": "topo",
+          "alvo": 0,
+          "scrollTop": 0,
+          "scrollHeight": 4732,
+          "clientHeight": 347,
+          "maxScrollTop": 4385,
+          "listRect": [
+            773,
+            133,
+            314,
+            347
+          ],
+          "linhas": 92,
+          "visiveis": 6,
+          "buscaFocada": false,
+          "foco": "body",
+          "focoVisivel": 0
+        },
+        "porte": {
+          "posicao": "topo",
+          "alvo": 0,
+          "scrollTop": 0,
+          "scrollHeight": 4732,
+          "clientHeight": 348,
+          "maxScrollTop": 4384,
+          "listRect": [
+            773,
+            132,
+            314,
+            348
+          ],
+          "linhas": 92,
+          "visiveis": 6,
+          "buscaFocada": false,
+          "foco": "section#chat",
+          "focoVisivel": 0
+        },
+        "mesmaAlturaRolavel": true,
+        "mesmasOpcoes": true,
+        "fim": null,
+        "fimOk": null
+      },
+      "linhas": {
+        "fielEscopo": 986,
+        "porteEscopo": 986,
+        "fielVisiveis": 71,
+        "porteVisiveis": 71,
+        "opcoesFiel": 92,
+        "opcoesPorte": 92,
+        "ultimaLinhaFiel": [
+          777,
+          4811,
+          293,
+          48
+        ],
+        "ultimaLinhaPorte": [
+          777,
+          4810,
+          293,
+          48
+        ]
+      },
+      "falhas": 92,
+      "falhasPorCategoria": {
+        "ESTILO": 92
+      },
+      "caixaMaior1Px": 0,
+      "visivel": {
+        "linhasFiel": 71,
+        "linhasPorte": 71,
+        "falhas": 5,
+        "falhasPorCategoria": {
+          "ESTILO": 5
+        },
+        "caixaMaior1Px": 0
+      },
+      "avisosDeMetrica": 0,
+      "relatorio": "rolagem-topo-escuro-estrutural.txt"
+    },
+    {
+      "tema": "escuro",
+      "posicao": "y1200",
+      "alvo": 1200,
+      "escopo": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(8)",
+      "caixaLista": [
+        773,
+        133,
+        314,
+        347
+      ],
+      "dumps": {
+        "fiel": "fiel-escuro-rolagem-y1200.json",
+        "porte": "porte-escuro-rolagem-y1200.json"
+      },
+      "metricas": {
+        "fiel": {
+          "posicao": "y1200",
+          "alvo": 1200,
+          "scrollTop": 1200,
+          "scrollHeight": 4780,
+          "clientHeight": 347,
+          "maxScrollTop": 4433,
+          "listRect": [
+            773,
+            133,
+            314,
+            347
+          ],
+          "linhas": 92,
+          "visiveis": 7,
+          "buscaFocada": false,
+          "foco": "body",
+          "focoVisivel": 0
+        },
+        "porte": {
+          "posicao": "y1200",
+          "alvo": 1200,
+          "scrollTop": 1200,
+          "scrollHeight": 4780,
+          "clientHeight": 348,
+          "maxScrollTop": 4432,
+          "listRect": [
+            773,
+            132,
+            314,
+            348
+          ],
+          "linhas": 92,
+          "visiveis": 7,
+          "buscaFocada": false,
+          "foco": "section#chat",
+          "focoVisivel": 0
+        },
+        "mesmaAlturaRolavel": true,
+        "mesmasOpcoes": true,
+        "fim": null,
+        "fimOk": null
+      },
+      "linhas": {
+        "fielEscopo": 986,
+        "porteEscopo": 986,
+        "fielVisiveis": 76,
+        "porteVisiveis": 76,
+        "opcoesFiel": 92,
+        "opcoesPorte": 92,
+        "ultimaLinhaFiel": [
+          777,
+          3659,
+          293,
+          48
+        ],
+        "ultimaLinhaPorte": [
+          777,
+          3658,
+          293,
+          48
+        ]
+      },
+      "falhas": 92,
+      "falhasPorCategoria": {
+        "ESTILO": 92
+      },
+      "caixaMaior1Px": 0,
+      "visivel": {
+        "linhasFiel": 76,
+        "linhasPorte": 76,
+        "falhas": 7,
+        "falhasPorCategoria": {
+          "ESTILO": 7
+        },
+        "caixaMaior1Px": 0
+      },
+      "avisosDeMetrica": 0,
+      "relatorio": "rolagem-y1200-escuro-estrutural.txt"
+    },
+    {
+      "tema": "escuro",
+      "posicao": "y2400",
+      "alvo": 2400,
+      "escopo": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(8)",
+      "caixaLista": [
+        773,
+        133,
+        314,
+        347
+      ],
+      "dumps": {
+        "fiel": "fiel-escuro-rolagem-y2400.json",
+        "porte": "porte-escuro-rolagem-y2400.json"
+      },
+      "metricas": {
+        "fiel": {
+          "posicao": "y2400",
+          "alvo": 2400,
+          "scrollTop": 2400,
+          "scrollHeight": 5148,
+          "clientHeight": 347,
+          "maxScrollTop": 4801,
+          "listRect": [
+            773,
+            133,
+            314,
+            347
+          ],
+          "linhas": 92,
+          "visiveis": 7,
+          "buscaFocada": false,
+          "foco": "body",
+          "focoVisivel": 0
+        },
+        "porte": {
+          "posicao": "y2400",
+          "alvo": 2400,
+          "scrollTop": 2400,
+          "scrollHeight": 5148,
+          "clientHeight": 348,
+          "maxScrollTop": 4800,
+          "listRect": [
+            773,
+            132,
+            314,
+            348
+          ],
+          "linhas": 92,
+          "visiveis": 7,
+          "buscaFocada": false,
+          "foco": "section#chat",
+          "focoVisivel": 0
+        },
+        "mesmaAlturaRolavel": true,
+        "mesmasOpcoes": true,
+        "fim": null,
+        "fimOk": null
+      },
+      "linhas": {
+        "fielEscopo": 986,
+        "porteEscopo": 986,
+        "fielVisiveis": 63,
+        "porteVisiveis": 63,
+        "opcoesFiel": 92,
+        "opcoesPorte": 92,
+        "ultimaLinhaFiel": [
+          777,
+          2827,
+          293,
+          48
+        ],
+        "ultimaLinhaPorte": [
+          777,
+          2826,
+          293,
+          48
+        ]
+      },
+      "falhas": 92,
+      "falhasPorCategoria": {
+        "ESTILO": 92
+      },
+      "caixaMaior1Px": 0,
+      "visivel": {
+        "linhasFiel": 63,
+        "linhasPorte": 63,
+        "falhas": 6,
+        "falhasPorCategoria": {
+          "ESTILO": 6
+        },
+        "caixaMaior1Px": 0
+      },
+      "avisosDeMetrica": 0,
+      "relatorio": "rolagem-y2400-escuro-estrutural.txt"
+    },
+    {
+      "tema": "escuro",
+      "posicao": "y3600",
+      "alvo": 3600,
+      "escopo": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(8)",
+      "caixaLista": [
+        773,
+        133,
+        314,
+        347
+      ],
+      "dumps": {
+        "fiel": "fiel-escuro-rolagem-y3600.json",
+        "porte": "porte-escuro-rolagem-y3600.json"
+      },
+      "metricas": {
+        "fiel": {
+          "posicao": "y3600",
+          "alvo": 3600,
+          "scrollTop": 3600,
+          "scrollHeight": 5324,
+          "clientHeight": 347,
+          "maxScrollTop": 4977,
+          "listRect": [
+            773,
+            133,
+            314,
+            347
+          ],
+          "linhas": 92,
+          "visiveis": 7,
+          "buscaFocada": false,
+          "foco": "body",
+          "focoVisivel": 0
+        },
+        "porte": {
+          "posicao": "y3600",
+          "alvo": 3600,
+          "scrollTop": 3600,
+          "scrollHeight": 5324,
+          "clientHeight": 347,
+          "maxScrollTop": 4977,
+          "listRect": [
+            773,
+            133,
+            314,
+            347
+          ],
+          "linhas": 92,
+          "visiveis": 7,
+          "buscaFocada": false,
+          "foco": "section#chat",
+          "focoVisivel": 0
+        },
+        "mesmaAlturaRolavel": true,
+        "mesmasOpcoes": true,
+        "fim": null,
+        "fimOk": null
+      },
+      "linhas": {
+        "fielEscopo": 986,
+        "porteEscopo": 986,
+        "fielVisiveis": 63,
+        "porteVisiveis": 63,
+        "opcoesFiel": 92,
+        "opcoesPorte": 92,
+        "ultimaLinhaFiel": [
+          777,
+          1803,
+          293,
+          48
+        ],
+        "ultimaLinhaPorte": [
+          777,
+          1803,
+          293,
+          48
+        ]
+      },
+      "falhas": 92,
+      "falhasPorCategoria": {
+        "ESTILO": 92
+      },
+      "caixaMaior1Px": 0,
+      "visivel": {
+        "linhasFiel": 63,
+        "linhasPorte": 63,
+        "falhas": 6,
+        "falhasPorCategoria": {
+          "ESTILO": 6
+        },
+        "caixaMaior1Px": 0
+      },
+      "avisosDeMetrica": 0,
+      "relatorio": "rolagem-y3600-escuro-estrutural.txt"
+    },
+    {
+      "tema": "escuro",
+      "posicao": "fim",
+      "alvo": null,
+      "escopo": "body>main:nth-of-type(1)>aside:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(7)>div:nth-of-type(8)",
+      "caixaLista": [
+        773,
+        133,
+        314,
+        347
+      ],
+      "dumps": {
+        "fiel": "fiel-escuro-rolagem-fim.json",
+        "porte": "porte-escuro-rolagem-fim.json"
+      },
+      "metricas": {
+        "fiel": {
+          "posicao": "fim",
+          "alvo": null,
+          "scrollTop": 5041,
+          "scrollHeight": 5388,
+          "clientHeight": 347,
+          "maxScrollTop": 5041,
+          "listRect": [
+            773,
+            133,
+            314,
+            347
+          ],
+          "linhas": 92,
+          "visiveis": 6,
+          "buscaFocada": false,
+          "foco": "body",
+          "focoVisivel": 0
+        },
+        "porte": {
+          "posicao": "fim",
+          "alvo": -1,
+          "scrollTop": 5041,
+          "scrollHeight": 5388,
+          "clientHeight": 347,
+          "maxScrollTop": 5041,
+          "listRect": [
+            773,
+            133,
+            314,
+            347
+          ],
+          "linhas": 92,
+          "visiveis": 6,
+          "buscaFocada": false,
+          "foco": "section#chat",
+          "focoVisivel": 0
+        },
+        "mesmaAlturaRolavel": true,
+        "mesmasOpcoes": true,
+        "fim": {
+          "scrollTopIgual": true,
+          "maxScrollTopIgual": true,
+          "ultimaLinhaIgual": true,
+          "fiel": {
+            "scrollTop": 5041,
+            "maxScrollTop": 5041,
+            "ultimaLinha": [
+              777,
+              410,
+              293,
+              64
+            ]
+          },
+          "porte": {
+            "scrollTop": 5041,
+            "maxScrollTop": 5041,
+            "ultimaLinha": [
+              777,
+              410,
+              293,
+              64
+            ]
+          }
+        },
+        "fimOk": true
+      },
+      "linhas": {
+        "fielEscopo": 986,
+        "porteEscopo": 986,
+        "fielVisiveis": 59,
+        "porteVisiveis": 59,
+        "opcoesFiel": 92,
+        "opcoesPorte": 92,
+        "ultimaLinhaFiel": [
+          777,
+          410,
+          293,
+          64
+        ],
+        "ultimaLinhaPorte": [
+          777,
+          410,
+          293,
+          64
+        ]
+      },
+      "falhas": 92,
+      "falhasPorCategoria": {
+        "ESTILO": 92
+      },
+      "caixaMaior1Px": 0,
+      "visivel": {
+        "linhasFiel": 59,
+        "linhasPorte": 59,
+        "falhas": 6,
+        "falhasPorCategoria": {
+          "ESTILO": 6
+        },
+        "caixaMaior1Px": 0
+      },
+      "avisosDeMetrica": 0,
+      "relatorio": "rolagem-fim-escuro-estrutural.txt"
+    }
+  ],
+  "totais": {
+    "pares": 10,
+    "falhasEscopoTotal": 935,
+    "caixaMaior1PxEscopoTotal": 0,
+    "falhasVisiveis": 60,
+    "caixaMaior1PxVisiveis": 0,
+    "posicoesComAlturaRolavelDiferente": 0,
+    "posicoesComFimDiferente": 0
+  }
+}

@@ -79,7 +79,9 @@ if [ ! -x node_modules/.bin/tauri ]; then
 fi
 
 override=$(printf '{"bundle":{"macOS":{"signingIdentity":"%s"}}}' "$identidade")
-../comum/pesado.sh ./node_modules/.bin/tauri build --config "$override" --bundles app dmg
+extra_features=""
+if [ -n "${SUMMA_TAURI_FEATURES:-}" ]; then extra_features="--features $SUMMA_TAURI_FEATURES"; fi
+../comum/pesado.sh ./node_modules/.bin/tauri build $extra_features --config "$override" --bundles app dmg
 
 echo "artefatos:"
 ls -ld "$CARGO_TARGET_DIR/release/bundle/macos/"*.app \

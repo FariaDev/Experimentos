@@ -5,8 +5,22 @@
 //! guardar a configuração de partida (`--pdf`, `SUMMA_NATIVO_*`) e imprimir
 //! os eventos do contrato de medição no stdout. Todo o renderer é webview.
 
+/// `eprintln!` de diagnóstico: só sai com `SUMMA_NATIVO_DEBUG=1` (mesma
+/// flag de `desklog::debug_ligado`, que liga `config.debug` e
+/// `window.__SUMMA_DEBUG__` no renderer). Exceção: os `[atualizador]` de
+/// `lib.rs` espelham o harness do atualizador e não passam por aqui.
+macro_rules! diag {
+    ($($arg:tt)*) => {
+        if $crate::desklog::debug_ligado() {
+            eprintln!($($arg)*);
+        }
+    };
+}
+
 mod abrir_so;
+mod adocao;
 mod ambitus;
+mod aparencia;
 mod barra_titulo;
 mod cadernos;
 mod caminho;
@@ -20,12 +34,17 @@ mod restauracao;
 mod cofre;
 mod conferir;
 mod config;
+mod anexos_conversa;
+mod conversas;
 mod estudo;
+mod atividade_loja;
+mod lateral;
 mod legado;
 mod desklog;
 mod dialogo_pagina;
 mod geometria;
 mod ggb;
+mod ggb_cache;
 mod ggb_consentimento;
 mod ggb_pack;
 mod impressao;
@@ -42,16 +61,24 @@ mod migracao;
 mod migracao_coleta;
 mod migracao_reescrita;
 mod notificacao;
+mod notificacao_linux;
 mod processo;
 mod promocao;
+mod promocao_alvos;
 mod promocao_diario;
 mod pending;
 mod phone;
+mod relogio_prova;
 mod retomada;
 mod sobre;
 mod tutor;
 mod opencode_config;
+mod opencode_dono_hora;
+mod opencode_orfaos;
 mod opencode_processo;
+mod opencode_processo_so;
+#[cfg(unix)]
+mod opencode_sinais;
 mod vista;
 
 use serde::Serialize;
@@ -87,6 +114,11 @@ pub struct ConfigInicial {
     /// app sem capabilities não concede — ver updater-teste/).
     pub versao_app: String,
     pub debug: bool,
+    /// Autoteste explícito do Caderno (`SUMMA_NATIVO_AUTOTESTE_CADERNO=1`):
+    /// o shim só clica `#review-tab` e publica `desk.caderno.boot` com este
+    /// sinal, `debug` e o relógio de prova congelado. Ausente ou valor
+    /// diferente de `1` mantém produção e os demais casos sem o autoteste.
+    pub autoteste_caderno: bool,
     /// R16 (transferência): a casca real (`casca.html`) é o default do
     /// binário; só `SUMMA_NATIVO_CASCA=0` explícito abre a página-calço
     /// da fase 0.
@@ -207,7 +239,7 @@ fn migrar_pasta_propria_uma_vez(app: &tauri::AppHandle) {
     let origem = dir_legado_de(casa, appdata, xdg, std::env::consts::OS);
     match migracao::migrar_para_pasta_propria(
         std::path::Path::new(&destino), std::path::Path::new(&origem)) {
-        Ok(res) if !res.copiados.is_empty() => eprintln!(
+        Ok(res) if !res.copiados.is_empty() => diag!(
             "[summa-nativo] migração da primeira abertura: {} arquivos copiados de {} para {}",
             res.copiados.len(), origem, destino),
         Ok(_) => {}
@@ -299,7 +331,8 @@ fn ler_config_inicial() -> ConfigInicial {
         atualizar_instalar: std::env::var("SUMMA_NATIVO_ATUALIZAR_INSTALAR").as_deref() == Ok("1"),
         atualizador_build: ATUALIZADOR_BUILD.to_string(),
         versao_app: String::new(),
-        debug: std::env::var("SUMMA_NATIVO_DEBUG").as_deref() == Ok("1"),
+        debug: desklog::debug_ligado(),
+        autoteste_caderno: autoteste_caderno_de(std::env::var("SUMMA_NATIVO_AUTOTESTE_CADERNO").ok()),
         casca_real: casca_real_ligada(),
         casca_dir: dir_casca_sem_criar(),
         idioma_salvo: idioma_salvo_do_estado(),
@@ -415,6 +448,8 @@ pub struct ConfigCasca {
     pub system_locale: String,
     pub pdf: Option<String>,
     pub medir: bool,
+    /// `SUMMA_NATIVO_DEBUG=1`: liga o espelho de teste da casca no stderr.
+    pub debug: bool,
     /// O fake é um modo explícito do harness, não um pré-requisito do tutor.
     pub tutor_fake: bool,
     pub tutor_binario: String,
@@ -468,6 +503,7 @@ fn ler_config_casca() -> ConfigCasca {
         system_locale: locale_sistema_do_processo(),
         pdf: pdf_da_casca(),
         medir: std::env::var("SUMMA_NATIVO_MEDIR").as_deref() == Ok("1"),
+        debug: desklog::debug_ligado(),
         tutor_fake,
         tutor_real: !tutor_fake && !tutor_binario.is_empty() && tutor_versao_antiga.is_none(),
         tutor_binario,
@@ -520,6 +556,176 @@ fn saida_precisa_de_flush(casca_real: bool, flush_concluido: bool, teto_forcado:
 static SAIDA_FORCADA: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
+/// Ciclo de estudo da janela principal (fiel `desk/main.cjs:184,195`):
+/// minimizou vira `minimize` (o shim grava `hide`); restaurou vira `restore`
+/// (o shim grava `show`). O Tauri 2 não tem evento de minimizar/restaurar,
+/// então o estado sai de `is_minimized` a cada `Focused`/`Resized` da
+/// principal.
+static JANELA_MINIMIZADA: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Transição de minimizada -> evento do ciclo; pura para a matriz em teste.
+fn ciclo_minimizada(antes: bool, minimizada: bool) -> Option<&'static str> {
+    match (antes, minimizada) {
+        (false, true) => Some("minimize"),
+        (true, false) => Some("restore"),
+        _ => None,
+    }
+}
+
+/// Converte os segundos de ociosidade do SO em milissegundos; valor ausente,
+/// negativo ou não finito vira `None`. Pura para teste.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn ociosidade_ms_de_segundos(segundos: f64) -> Option<u64> {
+    if segundos.is_finite() && segundos >= 0.0 {
+        Some((segundos * 1000.0).round() as u64)
+    } else {
+        None
+    }
+}
+
+/// Emite o evento do ciclo de estudo para a janela principal; o shim o
+/// escuta no canal `casca-estudo-ciclo` e a decisão (evento -> ação) mora em
+/// `casca-real/estudo-ciclo.mjs`. Usado no que o WebView não avisa:
+/// minimizar/restaurar, esconder/mostrar do app no macOS, suspender/acordar
+/// e o freeze do fechamento.
+fn emitir_ciclo_estudo<R: tauri::Runtime, E: tauri::Emitter<R>>(emissor: &E, tipo: &str) {
+    let _ = emissor.emit_to(
+        "principal",
+        "casca-estudo-ciclo",
+        serde_json::json!({"kind": tipo}),
+    );
+}
+
+/// Ociosidade do sistema em ms para o teto de 120 s do batimento de estudo
+/// (`desk/main.cjs:301`). `None` onde o SO não tem leitura sem dependência
+/// nova (lacuna registrada no relatório).
+#[tauri::command]
+fn casca_estudo_ocioso() -> Option<u64> {
+    ociosidade_sistema_ms()
+}
+
+#[cfg(target_os = "macos")]
+#[link(name = "CoreGraphics", kind = "framework")]
+extern "C" {
+    fn CGEventSourceSecondsSinceLastEventType(state_id: i32, event_type: u32) -> f64;
+}
+
+#[cfg(target_os = "macos")]
+fn ociosidade_sistema_ms() -> Option<u64> {
+    /* kCGEventSourceStateCombinedSessionState = 0; kCGAnyInputEventType =
+       0xFFFFFFFF (`CGEventSource.h`): segundos desde o último evento de
+       entrada do usuário na sessão. Mesma leitura do
+       `powerMonitor.getSystemIdleTime()` do Electron (main.cjs:301). */
+    let segundos = unsafe { CGEventSourceSecondsSinceLastEventType(0, 0xFFFF_FFFF) };
+    ociosidade_ms_de_segundos(segundos)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn ociosidade_sistema_ms() -> Option<u64> {
+    None
+}
+
+/// Observa no macOS o que o Tauri/WebView não avisa: esconder/mostrar o app
+/// (`NSApplicationDidHide/UnhideNotification` -> `hide`/`show`, fiel
+/// `desk/main.cjs:184,195`), minimizar/restaurar a janela principal
+/// (`NSWindowDidMiniaturize/DeminiaturizeNotification` -> `minimize`/
+/// `restore`) e dormir/acordar o sistema (`NSWorkspaceWillSleep/
+/// DidWakeNotification` -> `suspend`/`resume`, fiel
+/// `desk/main.cjs:290-294`). Usa só crates já presentes no Cargo.toml
+/// (`objc2-app-kit`, `objc2-foundation`, `block2`).
+#[cfg(target_os = "macos")]
+fn instalar_ciclo_estudo_macos(app: tauri::AppHandle) {
+    use block2::RcBlock;
+    use objc2_app_kit::{
+        NSApplicationDidHideNotification, NSApplicationDidUnhideNotification,
+        NSWindowDidDeminiaturizeNotification, NSWindowDidMiniaturizeNotification, NSWorkspace,
+        NSWorkspaceDidWakeNotification, NSWorkspaceWillSleepNotification,
+    };
+    use objc2_foundation::{NSNotification, NSNotificationCenter, NSNotificationName};
+    use std::ptr::NonNull;
+    use tauri::Manager;
+
+    let registrar = |centro: &NSNotificationCenter, nome: &'static NSNotificationName, tipo: &'static str| {
+        let app_evento = app.clone();
+        let bloco = RcBlock::new(move |_notificacao: NonNull<NSNotification>| {
+            emitir_ciclo_estudo(&app_evento, tipo);
+        });
+        let observador = unsafe {
+            centro.addObserverForName_object_queue_usingBlock(Some(nome), None, None, &bloco)
+        };
+        /* O centro mantém o observador vivo enquanto o app roda; descartar o
+           token o removeria. São poucos observadores por processo. */
+        std::mem::forget(observador);
+    };
+
+    let centro_app = NSNotificationCenter::defaultCenter();
+    registrar(
+        &centro_app,
+        unsafe { NSApplicationDidHideNotification },
+        "hide",
+    );
+    registrar(
+        &centro_app,
+        unsafe { NSApplicationDidUnhideNotification },
+        "show",
+    );
+    /* Minimizar/restaurar pela notificação da própria NSWindow principal:
+       pega também o gesto em janela sem foco, que não gera `Focused` no
+       Tauri. O evento de foco/tamanho em `on_window_event` segue valendo
+       para as outras plataformas; o decidor no shim deduplica os dois. */
+    if let Some(ponteiro) = app
+        .get_webview_window("principal")
+        .and_then(|janela| janela.ns_window().ok())
+        .map(|ponteiro| ponteiro as usize)
+    {
+        let registrar_janela = |nome: &'static NSNotificationName, tipo: &'static str| {
+            let app_evento = app.clone();
+            let bloco = RcBlock::new(move |notificacao: NonNull<NSNotification>| {
+                let notificacao = unsafe { notificacao.as_ref() };
+                let do_principal = notificacao
+                    .object()
+                    .map(|objeto| (&*objeto as *const objc2::runtime::AnyObject as usize) == ponteiro)
+                    .unwrap_or(false);
+                if do_principal {
+                    emitir_ciclo_estudo(&app_evento, tipo);
+                }
+            });
+            let observador = unsafe {
+                centro_app.addObserverForName_object_queue_usingBlock(
+                    Some(nome),
+                    None,
+                    None,
+                    &bloco,
+                )
+            };
+            std::mem::forget(observador);
+        };
+        registrar_janela(
+            unsafe { NSWindowDidMiniaturizeNotification },
+            "minimize",
+        );
+        registrar_janela(
+            unsafe { NSWindowDidDeminiaturizeNotification },
+            "restore",
+        );
+    }
+    let centro_workspace = unsafe { NSWorkspace::sharedWorkspace().notificationCenter() };
+    registrar(
+        &centro_workspace,
+        unsafe { NSWorkspaceWillSleepNotification },
+        "suspend",
+    );
+    registrar(
+        &centro_workspace,
+        unsafe { NSWorkspaceDidWakeNotification },
+        "resume",
+    );
+}
+
+#[cfg(not(target_os = "macos"))]
+fn instalar_ciclo_estudo_macos(_app: tauri::AppHandle) {}
+
 /// Resposta ao `casca-save-flush`: os saves da UI terminaram, pode fechar.
 /// Na saída pelo menu (P2-10) sai o app; no fechar da janela, só ela.
 #[tauri::command]
@@ -528,23 +734,27 @@ fn casca_fechar_janela(app: tauri::AppHandle) -> Result<(), String> {
     FECHANDO_APOS_FLUSH.store(true, std::sync::atomic::Ordering::SeqCst);
     if let Some(limites) = limites_atuais_da_janela(&app) {
         if let Err(erro) = geometria::gravar_bounds_no_estado(&dir_casca(), limites) {
-            eprintln!("[casca-janela] não gravou os bounds no fechamento: {erro}");
+            diag!("[casca-janela] não gravou os bounds no fechamento: {erro}");
         }
     }
     if SAINDO_PELO_MENU.load(std::sync::atomic::Ordering::SeqCst) {
-        eprintln!("[casca-janela] flush concluído; saindo pelo menu");
+        diag!("[casca-janela] flush concluído; saindo pelo menu");
         app.exit(0);
         return Ok(());
     }
-    eprintln!("[casca-janela] flush concluído; fechando");
+    diag!("[casca-janela] flush concluído; fechando");
     /* Fechar no mini lembra os bounds dele e solta a foto (o
        `leave({closing:true})` fiel); a geometria não é restaurada
        porque a janela é destruída logo em seguida. */
     if let Some(estado_mini) = app.try_state::<std::sync::Arc<janela::EstadoMini>>() {
         if let Some(janela_mini) = app.get_webview_window("principal") {
             if estado_mini.ligado(janela_mini.label()) {
-                let _ = estado_mini.lembrar_bounds(&janela_mini, &dir_casca());
-                estado_mini.encerrar(janela_mini.label());
+                let dir = dir_casca();
+                let _ = estado_mini.lembrar_bounds(&janela_mini, &dir);
+                if estado_mini.encerrar(janela_mini.label()).is_some() {
+                    /* mini-mode-host.cjs:203: fechar no mini também desliga e loga. */
+                    janela::registrar_mini_desligado(&dir);
+                }
             }
         }
     }
@@ -581,7 +791,7 @@ fn via_abertura_pdf(costura_ligada: bool) -> &'static str {
 async fn casca_abrir_pdf(app: tauri::AppHandle) -> Option<InfoPdf> {
     let costura = std::env::var("SUMMA_NATIVO_CASCA_ESCOLHA")
         .is_ok_and(|v| !v.trim().is_empty());
-    eprintln!("[casca] abrir_pdf via={}", via_abertura_pdf(costura));
+    diag!("[casca] abrir_pdf via={}", via_abertura_pdf(costura));
     match janela::casca_escolher(app, "pdf".into(), None, None).await {
         Ok(escolha) => escolha
             .caminho
@@ -628,7 +838,7 @@ fn quarentenar_rotulos_em(dir: &std::path::Path) -> Option<String> {
         .map(|d| d.as_millis())
         .unwrap_or(0);
     let bak = dir.join(format!("rotulos-pagina.corrupt-{carimbo}.json"));
-    std::fs::rename(caminho_rotulos_em(dir), &bak).ok()?;
+    config::renomear_com_retry(&caminho_rotulos_em(dir), &bak).ok()?;
     Some(bak.to_string_lossy().into_owned())
 }
 
@@ -1061,14 +1271,19 @@ fn emitir_evento(evento: String, epoch_ms: u64) -> Result<(), String> {
     Ok(())
 }
 
-/// Destino do `logError` do calço (stderr do processo, uma linha por aviso).
+/// Destino do `logError` do calço e dos registros do shim (stderr do
+/// processo e `desk.log` da casca). O gate fica num lugar só
+/// (`desklog::registrar_mensagem`): diagnóstico do porte só com
+/// `SUMMA_NATIVO_DEBUG=1`; erro do renderer (contrapartida `desk-log` da
+/// 1.5.3) continua no `desk.log` sem debug.
 #[tauri::command]
 fn registrar_log(mensagem: String) {
-    eprintln!("[summa-nativo-tauri] {}", mensagem.chars().take(500).collect::<String>());
-    // B.9: a mesma linha também entra no desk.log da casca (o destino do
-    // "Ver o log" fiel); a fatia de teste não escreve nada em disco.
+    let debug = desklog::debug_ligado();
     if casca_real_ligada() {
-        desklog::anexar(&dir_casca(), "casca", &mensagem);
+        desklog::registrar_mensagem(&dir_casca(), &mensagem, debug, true, |linha| eprintln!("{linha}"));
+    } else {
+        // A fatia de teste não escreve nada em disco.
+        desklog::registrar_mensagem("", &mensagem, debug, false, |linha| eprintln!("{linha}"));
     }
 }
 
@@ -1091,6 +1306,13 @@ fn casca_real_ligada() -> bool {
 /// da casca, em env própria.
 fn virgem_de(valor: Option<String>) -> bool {
     valor.as_deref().map(str::trim) != Some("0")
+}
+
+/// Autoteste do Caderno (`SUMMA_NATIVO_AUTOTESTE_CADERNO=1`): sinal
+/// explícito, só o `1` exato liga; ausente, vazio ou qualquer outro valor
+/// desliga. Pura para provar a leitura sem mutar o ambiente do processo.
+fn autoteste_caderno_de(valor: Option<String>) -> bool {
+    valor.as_deref() == Some("1")
 }
 
 /// A área útil de um monitor em unidades lógicas (o `workArea` fiel).
@@ -1201,7 +1423,7 @@ fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
             area: area_util(m),
         })
         .collect();
-    eprintln!(
+    diag!(
         "[casca-janela] monitores={} fichas={:?} alvo={:?}",
         fichas.len(),
         fichas
@@ -1234,10 +1456,10 @@ fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
     /* Sem monitor alvo a fiel devolve só {width, height} (o Electron
        centraliza): aqui só o tamanho muda, a posição fica a da config. */
     if indice.is_some() {
-        let _ = janela.set_position(tauri::PhysicalPosition::new(
-            (posto.x * escala) as i32,
-            (posto.y * escala) as i32,
-        ));
+        let _ = match geometria::posicao_para_aplicar(std::env::consts::OS, posto.x, posto.y, escala) {
+            geometria::PosicaoJanela::Logica(x, y) => janela.set_position(tauri::LogicalPosition::new(x, y)),
+            geometria::PosicaoJanela::Fisica(x, y) => janela.set_position(tauri::PhysicalPosition::new(x, y)),
+        };
     }
     /* Os bounds são de moldura (o `getBounds` fiel); com a faixa
        opaca do macOS o `set_size` (conteúdo) desconta a faixa para
@@ -1258,7 +1480,7 @@ fn colocar_janela(app: &tauri::AppHandle, dir_casca: &str) {
             altura_interna,
         ));
     }
-    eprintln!(
+    diag!(
         "[casca-janela] colocada x={} y={} w={} h={} guardados={} fonte={fonte}",
         posto.x as i32,
         posto.y as i32,
@@ -1282,7 +1504,7 @@ fn guardar_limites_atualizados(janela: &tauri::Window) {
             || (g.width - atuais.width).abs() > 0.5
             || (g.height - atuais.height).abs() > 0.5
     }) {
-        geometria::gravar_guardados(&dir, atuais);
+        let _ = geometria::gravar_guardados(&dir, atuais);
     }
 }
 
@@ -1626,6 +1848,7 @@ fn reiniciar_atualizacao(
 }
 
 pub fn run() {
+    opencode_orfaos::marcar_inicio();
     // Espelho terminal do `npm run geogebra:offline` fiel
     // (GGB-04-consentimento, DECISÃO nº 1): com `--geogebra-offline`,
     // a oferta de consentimento roda antes da janela e o processo sai
@@ -1656,7 +1879,11 @@ pub fn run() {
        montado aqui e ajustado em memória, nunca o tauri.conf.json. */
     let mut contexto = tauri::generate_context!();
     isolamento_webview::preparar_janela_principal(&mut contexto);
-    construtor
+    aparencia::configurar_fundo_inicial(&mut contexto);
+    let aplicacao = construtor
+        // Preload do relógio congelado da prova no renderer (só em build de
+        // prova com `prova-relogio`/debug; release normal não lê a env).
+        .plugin(relogio_prova::init())
         // Antes do plugin de diálogo: o init script dele trocaria o
         // `confirm` síncrono da página por uma Promise (dialogo_pagina.rs).
         .plugin(dialogo_pagina::init())
@@ -1723,9 +1950,24 @@ pub fn run() {
             {
                 return;
             }
+            /* Fiel `desk/main.cjs:184,195`: minimizar/restaurar a principal
+               emite o ciclo de estudo; `Focused`/`Resized` são os avisos que
+               o Tauri dá para ler `is_minimized` e a transição pura
+               (`ciclo_minimizada`) evita evento repetido. */
+            if janela.label() == "principal"
+                && matches!(evento, WindowEvent::Focused(_) | WindowEvent::Resized(_))
+            {
+                if let Ok(minimizada) = janela.is_minimized() {
+                    let antes =
+                        JANELA_MINIMIZADA.swap(minimizada, std::sync::atomic::Ordering::SeqCst);
+                    if let Some(tipo) = ciclo_minimizada(antes, minimizada) {
+                        emitir_ciclo_estudo(janela, tipo);
+                    }
+                }
+            }
             match evento {
                 WindowEvent::DragDrop(tauri::DragDropEvent::Drop {paths, position}) => {
-                    eprintln!(
+                    diag!(
                         "[casca-janela] solto caminhos={} posicao={position:?}",
                         paths.len()
                     );
@@ -1766,7 +2008,10 @@ pub fn run() {
                         && !FECHANDO_APOS_FLUSH.load(std::sync::atomic::Ordering::SeqCst) =>
                 {
                     api.prevent_close();
-                    eprintln!("[casca-janela] fechamento pedido; aguardando flush da UI");
+                    diag!("[casca-janela] fechamento pedido; aguardando flush da UI");
+                    /* Fiel `before-quit` (`desk/main.cjs:445-451`): o freeze
+                       do ciclo de estudo entra antes do flush/fechar. */
+                    emitir_ciclo_estudo(janela, "freeze");
                     let _ = janela.emit("casca-save-flush", ());
                 }
                 // B.11 D27/D28: com a janela morta, o arquivo da ponte
@@ -1779,6 +2024,12 @@ pub fn run() {
                         ambitus::encerrar(transporte.inner());
                     }
                 }
+                // `nativeTheme.on('updated')` fiel (`desk/main.cjs:177`):
+                // reaplica o ícone quando o tema do sistema muda.
+                WindowEvent::ThemeChanged(_) if janela.label() == "principal" => {
+                    use tauri::Manager;
+                    aparencia::reaplicar_icone_no_tema_do_sistema(janela.app_handle());
+                }
                 _ => {}
             }
         })
@@ -1787,6 +2038,8 @@ pub fn run() {
             // própria, antes de qualquer uso dela; falha mostra
             // diálogo e encerra sem criar o destino.
             migrar_pasta_propria_uma_vez(app.handle());
+            // `sweepAtBoot` fiel (`desk/main.cjs:160`, `opencode-serve-owner.cjs:402-412`).
+            let _ = opencode_orfaos::recolher_na_partida(&dir_casca());
             use tauri::Manager as _;
             // B.11 phone (DECISÃO D23): o host de celular publica os
             // eventos `phone-event` na janela principal (o `send` da fiel).
@@ -1798,6 +2051,10 @@ pub fn run() {
             // sincroniza mapa/rótulos no boot).
             if casca_real_ligada() {
                 notificacao::instalar_foco(app.handle());
+                /* Ciclo de estudo: no macOS observa esconder/mostrar o app e
+                   dormir/acordar o sistema (fiel `desk/main.cjs:184,195,
+                   290-294`). */
+                instalar_ciclo_estudo_macos(app.handle().clone());
                 // B.11 (B9#3): no Windows/Linux a moldura do SO sai e a
                 // barra própria (overlay do renderer) assume; no macOS
                 // a decisão devolve "system" e nada muda.
@@ -1810,9 +2067,9 @@ pub fn run() {
                     let transporte = app.state::<ambitus::TransporteAmbitus>();
                     match ambitus::iniciar(&transporte, app.handle(), &dir_casca()) {
                         Ok(porta) => {
-                            eprintln!("[casca-ambitus] ponte no ar porta={porta}")
+                            diag!("[casca-ambitus] ponte no ar porta={porta}")
                         }
-                        Err(erro) => eprintln!("[casca-ambitus] ponte nao subiu: {erro}"),
+                        Err(erro) => diag!("[casca-ambitus] ponte nao subiu: {erro}"),
                     }
                 }
                 colocar_janela(app.handle(), &dir_casca());
@@ -1824,9 +2081,10 @@ pub fn run() {
                         conferir_app: None,
                     };
                 if let Err(erro) = menu::instalar_menu(app.handle(), &inicial) {
-                    eprintln!("[casca-menu] menu inicial falhou: {erro}");
+                    diag!("[casca-menu] menu inicial falhou: {erro}");
                 }
             }
+            aparencia::aplicar_no_boot(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -1848,6 +2106,9 @@ pub fn run() {
             casca_rotulos_save,
             ggb::casca_ggb_guardados_ler,
             ggb::casca_ggb_guardados_gravar,
+            ggb_cache::casca_ggb_cache_ler,
+            ggb_cache::casca_ggb_cache_gravar,
+            ggb_cache::casca_ggb_cache_apagar,
             ggb_pack::casca_ggb_pack_instalar,
             tutor::casca_tutor_subir,
             tutor::casca_tutor_parar,
@@ -1868,6 +2129,7 @@ pub fn run() {
             conferir::casca_conferir_global_definir,
             config::casca_config_ler,
             config::casca_config_gravar,
+            config::casca_cursos_descobrir,
             config::casca_bookmarks_ler,
             config::casca_bookmarks_gravar,
             config::casca_listar_pdfs,
@@ -1904,9 +2166,20 @@ pub fn run() {
             estudo::casca_estudo_ler,
             estudo::casca_estudo_gravar,
             estudo::casca_estudo_quarentenar,
+            casca_estudo_ocioso,
             legado::casca_legado_listar,
             legado::casca_legado_ler,
             legado::casca_legado_ler_base64,
+            conversas::casca_conversa_ler,
+            conversas::casca_conversa_gravar,
+            conversas::casca_conversa_turno_remover,
+            anexos_conversa::casca_conversa_anexo_gravar,
+            anexos_conversa::casca_conversa_remover,
+            lateral::casca_lateral_listar,
+            lateral::casca_lateral_ler,
+            lateral::casca_lateral_gravar,
+            lateral::casca_lateral_antiga_ler,
+            lateral::casca_lateral_antiga_remover,
             estudo::casca_curso_pdfs_listar,
             livre::casca_free_material_gravar,
             livre::casca_free_material_apagar,
@@ -1916,6 +2189,9 @@ pub fn run() {
             promocao::casca_livre_promover_preparar,
             promocao::casca_livre_promover_commit,
             promocao::casca_livre_promover_desfazer,
+            promocao_alvos::casca_livre_promover_alvo,
+            promocao_alvos::casca_livre_promover_conferir,
+            promocao_alvos::casca_livre_promover_devolver,
             promocao::casca_livre_material_copiar,
             promocao_diario::casca_livre_diario_abrir,
             promocao_diario::casca_livre_diario_marcar,
@@ -1926,7 +2202,7 @@ pub fn run() {
             estudo::casca_livro_gravar,
             estudo::casca_livro_bak,
             estudo::casca_livros_listar,
-            estudo::casca_livro_pdf_sintetico,
+            estudo::casca_livro_referencia_existe,
             estudo::casca_curso_notas_listar,
             estudo::casca_curso_notas_ler,
             estudo::casca_curso_notas_gravar,
@@ -1936,6 +2212,13 @@ pub fn run() {
             estudo::casca_curso_obsidian,
             estudo::casca_curso_abrir_obsidian,
             estudo::casca_atividade_doc_gravar,
+            atividade_loja::casca_atividade_loja_ler_index,
+            atividade_loja::casca_atividade_loja_gravar_index,
+            atividade_loja::casca_atividade_loja_ler_state,
+            atividade_loja::casca_atividade_loja_gravar_state,
+            atividade_loja::casca_atividade_loja_ler_doc,
+            atividade_loja::casca_atividade_loja_gravar_doc,
+            atividade_loja::casca_atividade_loja_listar_pastas,
             estudo::casca_pdf_resolver,
             chatpdf::casca_chat_pdf_validar,
             chatpdf::casca_chat_pdf_conceder,
@@ -1947,11 +2230,13 @@ pub fn run() {
             estudo::casca_caderno_exportar,
             menu::casca_menu_atualizar,
             menu::casca_menu_alternar,
+            aparencia::casca_aparencia_janela,
             barra_titulo::casca_barra_modo,
             barra_titulo::casca_barra_overlay,
             barra_titulo::casca_barra_menu,
             barra_titulo::casca_janela_controle,
             notificacao::casca_notificar,
+            desklog::casca_desk_log,
             desklog::casca_abrir_log,
             desklog::casca_abrir_caminho,
             pending::casca_pending_ler,
@@ -1990,6 +2275,18 @@ pub fn run() {
             pacote::casca_pacote_exportar,
             pacote::casca_pacote_preparar,
             pacote::casca_pacote_importar,
+            adocao::casca_adocao_iniciar,
+            adocao::casca_adocao_ler_local,
+            adocao::casca_adocao_gravar_loja,
+            adocao::casca_adocao_confirmar,
+            adocao::casca_adocao_desfazer,
+            adocao::casca_adocao_ler_loja_pacote,
+            adocao::casca_adocao_conversa_dentro,
+            adocao::casca_adocao_ler_conversa_pacote,
+            adocao::casca_adocao_criar_conversa,
+            adocao::casca_adocao_resolver_caminho,
+            adocao::casca_adocao_eh_absoluto,
+            adocao::casca_adocao_dentro_raizes,
             ambitus::casca_ambitus_responder,
             ambitus::casca_ambitus_identidade,
             ambitus::casca_ambitus_pronto,
@@ -1999,8 +2296,23 @@ pub fn run() {
             sobre::casca_xournal_ultima_json
         ])
         .build(contexto)
-        .expect("erro ao construir o app Tauri")
-        .run(|app_handle, evento| {
+        .expect("erro ao construir o app Tauri");
+    #[cfg(unix)]
+    {
+        let handle = aplicacao.handle().clone();
+        let _ = opencode_sinais::instalar(move || {
+            use tauri::Manager;
+            let parada = handle.clone();
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = parada.state::<tutor::EstadoTutor>().parar();
+                let _ = tx.send(());
+            });
+            let _ = rx.recv_timeout(opencode_sinais::PRAZO_SAIDA);
+            handle.exit(0);
+        });
+    }
+    aplicacao.run(|app_handle, evento| {
             if matches!(evento, tauri::RunEvent::Exit) {
                 use tauri::Manager;
                 let _ = app_handle.state::<tutor::EstadoTutor>().parar();
@@ -2020,8 +2332,11 @@ pub fn run() {
                 if saida_precisa_de_flush(casca_real_ligada(), flush_concluido, teto_forcado) {
                     api.prevent_exit();
                     SAINDO_PELO_MENU.store(true, std::sync::atomic::Ordering::SeqCst);
-                    eprintln!("[casca-janela] saída pelo menu pedida; aguardando flush da UI");
+                    diag!("[casca-janela] saída pelo menu pedida; aguardando flush da UI");
                     if let Some(janela) = app_handle.get_webview_window("principal") {
+                        /* Fiel `before-quit` (`desk/main.cjs:445-451`): freeze
+                           antes do flush que adia a saída. */
+                        emitir_ciclo_estudo(&janela, "freeze");
                         let _ = janela.emit("casca-save-flush", ());
                     }
                     let handle = app_handle.clone();
@@ -2029,7 +2344,7 @@ pub fn run() {
                         std::thread::sleep(std::time::Duration::from_millis(3000));
                         if !FECHANDO_APOS_FLUSH.load(std::sync::atomic::Ordering::SeqCst) {
                             SAIDA_FORCADA.store(true, std::sync::atomic::Ordering::SeqCst);
-                            eprintln!("[casca-janela] teto do flush estourou; saindo à força");
+                            diag!("[casca-janela] teto do flush estourou; saindo à força");
                             handle.exit(0);
                         }
                     });
@@ -2253,8 +2568,8 @@ mod test_arxiv {
 #[cfg(test)]
 mod test_costuras_inertes {
     use super::{
-        bases_arxiv_de, casca_real_ligada_de, dir_casca_de, dir_legado_de, pdf_dos_argumentos_de,
-        resolver_pdf_casca, virgem_de,
+        autoteste_caderno_de, bases_arxiv_de, casca_real_ligada_de, dir_casca_de, dir_legado_de,
+        pdf_dos_argumentos_de, resolver_pdf_casca, virgem_de,
     };
     use crate::janela::{lado_prova_de, MODOS_PROVA};
 
@@ -2364,6 +2679,19 @@ mod test_costuras_inertes {
         assert!(!virgem_de(Some("0".to_string())));
     }
 
+    /// Autoteste do Caderno: só o `1` exato liga o sinal explícito;
+    /// ausente, vazio ou qualquer outro valor mantém o comportamento normal.
+    #[test]
+    fn autoteste_caderno_so_liga_com_o_um_exato() {
+        assert!(autoteste_caderno_de(Some("1".to_string())));
+        assert!(!autoteste_caderno_de(None));
+        assert!(!autoteste_caderno_de(Some(String::new())));
+        assert!(!autoteste_caderno_de(Some("0".to_string())));
+        assert!(!autoteste_caderno_de(Some("true".to_string())));
+        assert!(!autoteste_caderno_de(Some(" 1 ".to_string())));
+        assert!(!autoteste_caderno_de(Some("11".to_string())));
+    }
+
     /// R16 + pasta própria: sem `SUMMA_NATIVO_CASCA_DIR`, a pasta do
     /// porte é `Summa Nativo` em cada plataforma e a da 1.5.3 segue
     /// `Mesa de Estudos` na mesma base; a env manda quando presente.
@@ -2466,5 +2794,31 @@ mod test_motivo_atualizador {
             mensagem_motivo_atualizacao("update.failureSignature"),
             "\u{E000}update.failureSignature"
         );
+    }
+}
+
+#[cfg(test)]
+mod test_ciclo_estudo {
+    use super::{ciclo_minimizada, ociosidade_ms_de_segundos};
+
+    #[test]
+    fn minimizar_e_restaurar_viram_minimize_e_restore_como_na_fiel() {
+        /* Fiel `desk/main.cjs:184,195`: minimize/hide -> lifecycle('hide');
+           restore/show -> lifecycle('show'); sem transição, nada é emitido. */
+        assert_eq!(ciclo_minimizada(false, false), None);
+        assert_eq!(ciclo_minimizada(false, true), Some("minimize"));
+        assert_eq!(ciclo_minimizada(true, true), None);
+        assert_eq!(ciclo_minimizada(true, false), Some("restore"));
+    }
+
+    #[test]
+    fn ociosidade_converte_segundos_finitos_em_ms() {
+        assert_eq!(ociosidade_ms_de_segundos(0.0), Some(0));
+        assert_eq!(ociosidade_ms_de_segundos(1.5), Some(1500));
+        assert_eq!(ociosidade_ms_de_segundos(119.999), Some(119999));
+        assert_eq!(ociosidade_ms_de_segundos(120.0), Some(120000));
+        assert_eq!(ociosidade_ms_de_segundos(-1.0), None);
+        assert_eq!(ociosidade_ms_de_segundos(f64::NAN), None);
+        assert_eq!(ociosidade_ms_de_segundos(f64::INFINITY), None);
     }
 }

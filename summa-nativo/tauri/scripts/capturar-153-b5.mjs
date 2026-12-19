@@ -6,11 +6,13 @@
    da captura na bandeja do composer e fotografar a janela.
    Uso: node scripts/capturar-153-b5.mjs <claro|escuro> <destino.png> */
 import {spawn, execFile, execFileSync} from 'node:child_process';
-import {mkdirSync, writeFileSync, existsSync} from 'node:fs';
+import {existsSync, mkdirSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {montarRuntimeEstudoB1Chat} from './semente-estado-travado.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
+import {encerrarArvoreDoFilho} from './encerrar-arvore.mjs';
 
 const tema = process.argv[2] === 'escuro' ? 'escuro' : 'claro';
 const destino = process.argv[3];
@@ -31,38 +33,8 @@ if (!existsSync(BINARIO)) {
   execFileSync('ditto', [ORIGEM_APP, APP]);
 }
 
-function semearRuntime() {
-  /* Reaproveita runtime já semeado: a captura do 1.5.3 grava o app
-     escolhido no desk.json e o segundo boot é o estado fiel de uso. */
-  if (existsSync(path.join(RUNTIME, 'desk.json'))) return;
-  const pastaCurso = path.join(RUNTIME, 'Estudo (B.1)');
-  mkdirSync(path.join(RUNTIME, 'config'), {recursive: true});
-  mkdirSync(pastaCurso, {recursive: true});
-  mkdirSync(path.join(RUNTIME, 'home'), {recursive: true});
-  mkdirSync(path.join(RUNTIME, 'tmp'), {recursive: true});
-  const cursoId = 'curso-estudo-b1';
-  const config = {
-    vaultPath: RUNTIME,
-    courses: [{
-      id: cursoId, name: 'Estudo (B.1)', path: pastaCurso, folder: pastaCurso, workspaceId: cursoId,
-      live: {structure: [{id: 'chat', label: 'Sessão', type: 'chat'}]},
-    }],
-    desk: {panels: {[cursoId]: [
-      {label: 'Enunciado', empty: true},
-      {label: 'Formulário & apoio', toggle: 'Formulário'},
-    ]}},
-  };
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify(config, null, 2)}\n`);
-  const conversations = createRequire(path.join(APP, 'Contents/Resources/app/package.json'))('./src/agents/conversations.cjs');
-  const sessao = conversations.createNativeConversation({runtime: RUNTIME, courseId: cursoId, engine: 'opencode'});
-  const desk = {
-    courseId: cursoId, session: sessao,
-    courseStates: {[cursoId]: {session: sessao, sessions: [{path: sessao}]}},
-    theme: tema === 'escuro' ? 'dark' : 'light', uiLanguage: 'pt-BR',
-    pdfs: [],
-  };
-  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify(desk, null, 2)}\n`);
-}
+const criarSessao = (opcoes) => createRequire(path.join(APP, 'Contents/Resources/app/package.json'))('./src/agents/conversations.cjs')
+  .createNativeConversation(opcoes);
 
 class ClienteCdp {
   /** @param {string} url ws do alvo */
@@ -159,7 +131,7 @@ function capturarJanela(pid, destinoPng) {
   }));
 }
 
-semearRuntime();
+montarRuntimeEstudoB1Chat({raiz: RUNTIME, tema, criarSessao});
 const ambiente = ambienteIsolado(iso, {
   LEARNING_DESK_RUNTIME: RUNTIME,
 });
@@ -168,10 +140,7 @@ let saidaDevtools = '';
 filho.stderr.on('data', (pedaco) => { saidaDevtools += String(pedaco); });
 
 async function derrubar() {
-  try { filho.kill('SIGKILL'); } catch { /* já saiu */ }
-  await new Promise((resolve) => {
-    execFile('pkill', ['-f', 'Summa153.app'], () => resolve());
-  });
+  await encerrarArvoreDoFilho(filho);
 }
 
 try {

@@ -96,14 +96,18 @@ test('estado: os casos mínimos da sonda da fatia 18, com expectativa pinada', (
   assert.equal(rascunhoLongo.draft, 'y'.repeat(100000), 'o teto de 100000 vale no save');
 });
 
-test('estado: campo omitido do recebido não apaga o corrente; presente-undefined segue a fórmula fiel', () => {
+test('estado: campo omitido do recebido segue o oldSave fiel (draft/ref/chatWidth caem no fallback)', () => {
   const omitido = normalizarLayoutAoGravar(ATUAL_VALIDO, {chatWidth: 500});
   assert.equal(omitido.chatWidth, 500);
-  assert.equal(omitido.draft, ATUAL_VALIDO.draft, 'omitido mantém o rascunho corrente');
-  assert.equal(omitido.referenceVisible, true, 'omitido mantém a ref corrente');
+  assert.equal(omitido.draft, '', 'rascunho fora de string (omitido) cai em vazio, como o oldSave fiel');
+  assert.equal(omitido.referenceVisible, false, 'refs sempre coagidas com !!, como o oldSave fiel');
   assert.equal(omitido.calcHeight, ATUAL_VALIDO.calcHeight);
   assert.equal(omitido.pdfSplit, ATUAL_VALIDO.pdfSplit);
   assert.equal(omitido.theme, ATUAL_VALIDO.theme);
+  const omitidoTudo = normalizarLayoutAoGravar(ATUAL_VALIDO, {});
+  assert.equal(omitidoTudo.chatWidth, 390, 'chatWidth omitido cai em 390, como o oldSave fiel');
+  assert.equal(omitidoTudo.draft, '');
+  assert.equal(omitidoTudo.referenceVisible, false);
   const presenteUndefined = normalizarLayoutAoGravar(ATUAL_VALIDO, {...SNAPSHOT_VALIDO, referenceVisible: undefined});
   assert.equal(presenteUndefined.referenceVisible, false, 'presente com undefined é o !!undefined fiel');
 });

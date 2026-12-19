@@ -9,9 +9,10 @@
    Sem DOM (teste em Node), os métodos respondem os formatos vazios do host
    sem tocar a tela. */
 import {
-  GGB_TETO_SNAPSHOT, criarPonteQuadro, criarQuadroGuardado, notaDoQuadro,
-  snapshotValido, textoRedeRecusadaGgb,
+  criarPonteQuadro, criarQuadroGuardado, notaDoQuadro, textoRedeRecusadaGgb,
 } from './ggb-shim.mjs';
+import {criarCapturasGgb} from './ggb-capturas.mjs';
+import {criarRestauroPorEpoca} from './ggb-restauro-epoca.mjs';
 
 /** Chave da matéria única da casca (o curso semeado da B.1). */
 export const CHAVE_GGB = 'curso-b1';
@@ -51,30 +52,29 @@ function retanguloNormalizado(rect) {
  * configuração do Rust, o snapshot persistido no estado e a loja das
  * guardadas (comandos `casca_ggb_*`).
  * @param {{registrarReal: (metodo: string, detalhe?: unknown) => void,
+ *   registrarLogFiel?: (area: string, level: string, mensagem: string, campos?: Record<string, unknown>) => void,
  *   disparar: (canal: string, dado: unknown) => void,
  *   configGgb: () => ConfigGgb,
  *   snapshotPersistido: () => string,
- *   gravarSnapshotPersistido: (b64: string) => Promise<boolean>,
+ *   alvoSnapshot: () => {chave: string, salvar: (b64: string) => Promise<boolean> | boolean},
  *   lerGuardadas: (chave: string) => Promise<any[]>,
  *   gravarGuardadas: (chave: string, itens: any[]) => Promise<void>,
  *   capturarVista?: ((rect: RectDoRenderer) => Promise<string>) | null,
- *   aoLinkDoAplet?: (url: string) => void}} deps
+ *   aoLinkDoAplet?: (url: string) => void, agora?: () => number}} deps
  *   `aoLinkDoAplet` é o clique de link externo do applet (R7/#81): a página
  *   pede pela ponte e o boot confirma no diálogo da Mesa antes de abrir.
  */
 export function criarMetodosGgbQuadro(deps) {
   const {registrarReal, disparar, configGgb, capturarVista = null, aoLinkDoAplet = () => {}} = deps;
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
+  const agora = typeof deps.agora === 'function' ? deps.agora : () => Date.now();
   /** @type {HTMLIFrameElement | null} */
   let quadroEl = null;
   /** @type {ReturnType<typeof criarPonteQuadro> | null} */
   let ponte = null;
-  let epoca = 0;
   let pronto = false;
   let ativo = false;
-  let restauradoNaEpoca = false;
   let comandoDeProvaFeito = false;
-  /** @type {string | null} desenho vivo que a persistência recusou ou o teto cortou */
-  let snapshotVivo = null;
   /** @type {number[] | null} */
   let ultimoRetangulo = null;
   /** @type {ReturnType<typeof setTimeout> | null} */
@@ -83,8 +83,6 @@ export function criarMetodosGgbQuadro(deps) {
   let sondaPronto = null;
   /** @type {Array<() => void>} */
   let esperasDePronto = [];
-  /** @type {Promise<ResultadoSnapshot>} fila dos snapshots (um por vez) */
-  let filaSnapshot = Promise.resolve({saved: false, reason: 'unavailable'});
   /* Recusas de rede logadas neste documento do applet (GGB-05): o host fiel
      loga só as 5 primeiras (`if (blocked++ < 5)` no geogebra-host.cjs) e o
      contador recomeça com a view nova; aqui, a cada documento carregado. */
@@ -134,7 +132,10 @@ export function criarMetodosGgbQuadro(deps) {
       try {
         await deps.gravarGuardadas(chave, itens);
       } catch (erro) {
-        registrarReal('ggbGuardadas', `gravar recusado: ${erro instanceof Error ? erro.message : String(erro)}`);
+        const mensagem = erro instanceof Error ? erro.message : String(erro);
+        registrarReal('ggbGuardadas', `gravar recusado: ${mensagem}`);
+        /* ggb-board.cjs:134 (geogebra-host.cjs:294): falha ao guardar a construção. */
+        registrarLogFiel('ggb', 'info', `construções guardadas sem gravar (${String(chave)}): ${mensagem}`);
       }
     },
   };
@@ -144,64 +145,40 @@ export function criarMetodosGgbQuadro(deps) {
     loja: lojaDoQuadro,
     chave: () => CHAVE_GGB,
     aoMudar: (estado) => disparar('onGgbBoard', estado),
+    agora,
   });
 
-  /** @returns {Promise<ResultadoSnapshot>} o passo único de captura (atrás da fila) */
-  async function capturarSnapshot() {
-    if (!quadroEl || !pronto || !ponte) return {saved: false, reason: 'unavailable'};
-    /** @type {string | null} */
-    let dados = null;
-    try {
-      const resposta = await ponte.chamar('base64', {}, 15000);
-      dados = typeof resposta?.data === 'string' && resposta.data ? resposta.data : null;
-    } catch { return {saved: false, reason: 'unavailable'}; }
-    if (!dados) return {saved: false, reason: 'unavailable'};
-    if (dados.length > GGB_TETO_SNAPSHOT) {
-      snapshotVivo = dados;
-      registrarReal('ggbSnapshot', `grande demais (${dados.length} > ${GGB_TETO_SNAPSHOT} caracteres): fica só em memória`);
-      return {saved: false, reason: 'tooBig', size: dados.length};
-    }
-    const gravou = await deps.gravarSnapshotPersistido(dados).catch(() => false);
-    if (!gravou) {
-      snapshotVivo = dados;
-      registrarReal('ggbSnapshot', `persistência recusada (${dados.length} caracteres): fica só em memória`);
-      return {saved: false, reason: 'saveRefused', size: dados.length};
-    }
-    snapshotVivo = null;
-    registrarReal('ggbSnapshot', `salvo (${dados.length} caracteres)`);
-    return {saved: true, size: dados.length};
-  }
+  const capturas = criarCapturasGgb({
+    registrarReal,
+    registrarLogFiel,
+    alvoSnapshot: () => deps.alvoSnapshot(),
+    snapshotPersistido: () => deps.snapshotPersistido(),
+    epocaAtual: () => restauro.epocaAtual(),
+    quadroPronto: () => !!quadroEl && pronto,
+    ponteAtual: () => ponte,
+  });
+  const restauro = criarRestauroPorEpoca({
+    registrarReal,
+    snapshotParaRestaurar: () => capturas.snapshotParaRestaurar(),
+    quadroPronto: () => !!quadroEl && pronto,
+    ponteAtual: () => ponte,
+  });
 
-  /** @returns {Promise<ResultadoSnapshot>} a captura enfileirada (uma por vez, como no host) */
-  function enfileirarSnapshot() {
-    filaSnapshot = filaSnapshot.then(capturarSnapshot, capturarSnapshot);
-    return filaSnapshot;
-  }
-
-  /** Depois do pronto: restaura o desenho (vivo primeiro, persistido depois) e roda o comando de prova, se houver. */
-  async function aposPronto() {
+  /** O comando de prova da casca (config `ggbComando`), depois do restauro do documento. */
+  async function executarComandoDeProva() {
+    const comando = configGgb().comando;
+    if (!comando || comandoDeProvaFeito || !ponte) return;
+    comandoDeProvaFeito = true;
     try {
-      if (!restauradoNaEpoca) {
-        restauradoNaEpoca = true;
-        const alvo = snapshotVivo && snapshotValido(snapshotVivo) ? snapshotVivo : deps.snapshotPersistido();
-        if (alvo && snapshotValido(alvo) && ponte) {
-          await ponte.chamar('restaurar', {b64: alvo}, 15000);
-          registrarReal('ggbRestoreSnapshot', `desenho restaurado (${alvo.length} caracteres)`);
-        }
+      let algumOk = false;
+      for (const passo of comando.split(';').map((p) => p.trim()).filter(Boolean)) {
+        const resposta = await ponte.chamar('comando', {comando: passo}, 10000).catch((erro) => ({ok: false, erro: erro.message}));
+        algumOk = algumOk || resposta?.ok === true;
+        registrarReal('ggbComandoProva', `comando ${JSON.stringify(passo)} -> ok=${resposta?.ok === true}`);
       }
-      const comando = configGgb().comando;
-      if (comando && !comandoDeProvaFeito && ponte) {
-        comandoDeProvaFeito = true;
-        let algumOk = false;
-        for (const passo of comando.split(';').map((p) => p.trim()).filter(Boolean)) {
-          const resposta = await ponte.chamar('comando', {comando: passo}, 10000).catch((erro) => ({ok: false, erro: erro.message}));
-          algumOk = algumOk || resposta?.ok === true;
-          registrarReal('ggbComandoProva', `comando ${JSON.stringify(passo)} -> ok=${resposta?.ok === true}`);
-        }
-        const resumo = await resumoDoAplet().catch(() => null);
-        registrarReal('ggbComandoProva', `objetos=${resumo?.count ?? '?'} após os comandos`);
-        if (algumOk) await enfileirarSnapshot();
-      }
+      const resumo = await resumoDoAplet().catch(() => null);
+      registrarReal('ggbComandoProva', `objetos=${resumo?.count ?? '?'} após os comandos`);
+      if (algumOk) await capturas.capturarSnapshot();
     } catch (erro) {
       registrarReal('ggbRestoreSnapshot', `falha ao restaurar: ${erro instanceof Error ? erro.message : String(erro)}`);
     }
@@ -213,26 +190,26 @@ export function criarMetodosGgbQuadro(deps) {
     pronto = true;
     if (prazoCarga) { clearTimeout(prazoCarga); prazoCarga = null; }
     if (sondaPronto) { clearInterval(sondaPronto); sondaPronto = null; }
-    registrarReal('ggbPronto', `applet pronto (época ${epoca}, modo ${configGgb().offline ? 'offline mesa-ggb://' : 'web'})`);
+    registrarReal('ggbPronto', `applet pronto (época ${restauro.epocaAtual()}, modo ${configGgb().offline ? 'offline mesa-ggb://' : 'web'})`);
     disparar('onGgbReady', {ok: true});
+    const restauroEmCurso = restauro.restaurarConstrucao();
     for (const resolver of esperasDePronto) resolver();
     esperasDePronto = [];
-    void aposPronto();
+    void restauroEmCurso.then(() => executarComandoDeProva());
   }
 
   /** O documento (re)carregou: época nova, comandos pendentes caem, o prazo de carga recomeça. */
   function aoCarregarDocumento() {
-    epoca += 1;
+    restauro.reiniciarNoDocumento();
     redeRecusadasNoDocumento = 0;
     pronto = false;
-    restauradoNaEpoca = false;
     comandoDeProvaFeito = false;
     ponte?.rejeitarTodas(new Error('o documento do applet recarregou'));
     if (ativo) disparar('onGgbLoading', undefined);
     if (prazoCarga) clearTimeout(prazoCarga);
     prazoCarga = setTimeout(() => {
       if (!pronto) {
-        registrarReal('ggbPronto', `sem pronto em ${GGB_PRAZO_CARGA_MS} ms (época ${epoca})`);
+        registrarReal('ggbPronto', `sem pronto em ${GGB_PRAZO_CARGA_MS} ms (época ${restauro.epocaAtual()})`);
         disparar('onGgbReady', {ok: false});
       }
     }, GGB_PRAZO_CARGA_MS);
@@ -264,13 +241,16 @@ export function criarMetodosGgbQuadro(deps) {
         destino.postMessage(mensagem, origemAlvo);
       },
       aoPronto,
-      aoQuaseSaindo: (b64) => { if (snapshotValido(b64)) snapshotVivo = b64; },
+      aoQuaseSaindo: (b64) => capturas.guardarAoQuaseSaindo(b64),
       aoLinkDoAplet,
       /* GGB-05: a recusa já aconteceu na página; o log é o texto fiel do
          host (`appendLog('ggb', …)`), com o teto de 5 por documento. */
       aoRedeRecusada: (url, offline) => {
         if (redeRecusadasNoDocumento++ >= 5) return;
-        registrarReal('ggbRedeRecusada', textoRedeRecusadaGgb(url, offline));
+        const texto = textoRedeRecusadaGgb(url, offline);
+        registrarReal('ggbRedeRecusada', texto);
+        /* geogebra-host.cjs:149,154: recusa de rede no log fiel (ggb/info). */
+        registrarLogFiel('ggb', 'info', texto);
       },
     });
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
@@ -295,6 +275,7 @@ export function criarMetodosGgbQuadro(deps) {
       const timer = setTimeout(() => reject(new Error(notaDoQuadro(configGgb().offline ? 'ggb.err.appletTimeoutOffline' : 'ggb.err.appletTimeout'))), GGB_PRAZO_CARGA_MS);
       esperasDePronto.push(() => { clearTimeout(timer); resolve(undefined); });
     });
+    await restauro.restaurarConstrucao();
   }
 
   /**
@@ -331,16 +312,20 @@ export function criarMetodosGgbQuadro(deps) {
       }
       const elemento = garantirQuadro();
       if (!elemento) return;
+      if (pronto) await restauro.restaurarConstrucao();
       const mudouTamanho = !!rect && !!ultimoRetangulo
         && (rect[2] !== ultimoRetangulo[2] || rect[3] !== ultimoRetangulo[3]);
-      if (mudouTamanho && pronto) await enfileirarSnapshot().catch(() => ({saved: false, reason: 'unavailable'}));
+      if (mudouTamanho && pronto) await capturas.capturarSnapshot().catch(() => ({saved: false, reason: 'unavailable'}));
       if (rect) aplicarRetangulo(rect);
       ultimoRetangulo = rect ? [...rect] : ultimoRetangulo;
       elemento.style.visibility = coberto ? 'hidden' : 'visible';
     },
 
     /** O snapshot ao sair da aba (`ggbSnapshot` do host). @returns {Promise<ResultadoSnapshot>} */
-    ggbSnapshot: async () => enfileirarSnapshot(),
+    ggbSnapshot: async () => capturas.capturarSnapshot(),
+
+    /** O portão do restauro de backup (`withoutSnapshots` fiel, `geogebra-host.cjs:253-259`). */
+    withoutSnapshots: capturas.withoutSnapshots,
 
     /** Estado do quadro guardado (o botão "Voltar" do renderer). */
     ggbBoard: async () => {
@@ -397,7 +382,7 @@ export function criarMetodosGgbQuadro(deps) {
       await esperarPronto();
       const resultado = await quadroGuardado.voltar();
       registrarReal('ggbRestore', `restaurado=${resultado.restored} guardadas=${resultado.kept}`);
-      await enfileirarSnapshot().catch(() => ({saved: false, reason: 'unavailable'}));
+      await capturas.capturarSnapshot().catch(() => ({saved: false, reason: 'unavailable'}));
       return resultado;
     },
 
@@ -459,5 +444,19 @@ export function criarMetodosGgbQuadro(deps) {
 
     /** O quadro guardado (a etapa do tutor usa `antesDeUsar`/`depoisDeExecutar`). */
     quadroGuardado,
+
+    /**
+     * O `resetRestored` do host fiel (`geogebra-host.cjs:493`): a matéria ou
+     * sessão Livre mudou (restauro/promoção), então a próxima abertura do
+     * quadro reaplica o snapshot da matéria nova em vez de pular pela época
+     * já restaurada; o snapshot vivo de outra matéria e os marcadores do
+     * quadro guardado caem junto (`liveSnapshot=null`, `board.reset()`).
+     */
+    resetRestored() {
+      capturas.limparSnapshotVivo();
+      quadroGuardado.resetar();
+      const epoca = restauro.reiniciarEpoca();
+      registrarReal('ggbResetRestored', `época ${epoca}`);
+    },
   };
 }

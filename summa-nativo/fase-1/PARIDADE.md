@@ -167,10 +167,15 @@ resto 58).
   de memória 20 Mpx (leitor próprio da fatia, não o da casca real).
 - [x] Leitor real da casca (B.2): abrir material, primeira página
   (`pdf-page-rendered`), rolagem/virtualização idênticas.
+  **Diferença aceita pelo Lucas (18/12 13:29):** na linha "A matriz A e …" o destaque da seleção fica até 3 px mais largo (375 × 372 px); o texto
+  visível é igual. **Fechado em 18/12:** recaptura no claro depois da altura de linha, com o estado gravado igual nos dois lados e só as diferenças aceitas (estados `aberto` e `rolagem`). Ver ESTADO, 18/12.
 - [x] Salto para a impressa 700 → física 710 e busca `quaterniao` no
   leitor real, nos dois temas, lado a lado com a 1.5.3
   (`par-pdf700-*`, `par-busca-*`). Teto de varredura de 400 pp. herdado
   sem mudança = paridade (busca "1/2" nos dois lados; DECISÃO B.2 nº 9).
+  **Diferença aceita pelo Lucas (18/12 13:29):** na linha "A matriz A e …" o destaque da seleção fica até 3 px mais largo (375 × 372 px); o texto
+  visível é igual. **Fechado em 18/12:** `pdf700` e `busca` recapturados no claro, só com as diferenças aceitas. **Diferença aceita pelo Duet (18/12 14:2x):**
+  a `busca` grava a rolagem em 11693,5 na 1.5.3 e 11694 no porte (o WebKit só tem `scrollTop` inteiro; o JS é o mesmo). Ver ESTADO, 18/12.
 - [x] Zoom por Ctrl+roda e por atalhos (⌘=/⌃−) 100%→120%→100%,
   página escura (ida e volta), girar 90° e salto pelo
   sumário/outline (p.1→p.12), exercitados de verdade nos dois lados
@@ -183,6 +188,8 @@ resto 58).
   janela lógica de 1100×700 (2200×1400 px, `@2x`), semente sintética
   idêntica dos dois lados (o porte concede o PDF pela semente, como a
   fiel). Detalhe em `tauri/RESULTADO-B11-F1-LEITOR-TAMANHO.md`.
+  **Diferença aceita pelo Lucas (18/12 13:29):** na linha "A matriz A e …" o destaque da seleção fica até 3 px mais largo (375 × 372 px); o texto
+  visível é igual. **Fechado em 18/12:** recaptura no claro depois da altura de linha, com o estado gravado igual nos dois lados e só as diferenças aceitas (estados `zoom`, `escura`, `girar` e `sumario`). Ver ESTADO, 18/12.
 - [~] Seleção de texto e tinta: comportamento provado dos dois lados
   **Volta a `[~]` (Duet 16/12 20:37 BRT): evidência com semente B.7, recapturar sem semente** — dono plano-lacunas parte 1 (`tauri/RESULTADO-PLANO-SEMENTE.md`, `a65a61aa`, classe B).
   (1.5.3 isolada × porte Tauri) nos dois temas — arrastar seleciona,
@@ -211,6 +218,8 @@ resto 58).
   o caminho nativo e abre no leitor (provado do Finder ao painel,
   foto e log); fecha a DECISÃO B.2 nº 3.
 - [x] Dois painéis de leitura simultâneos como na 1.5.3 (B.2).
+  **Diferença aceita pelo Lucas (18/12 13:29):** na linha "A matriz A e …" o destaque da seleção fica até 3 px mais largo (375 × 372 px); o texto
+  visível é igual. **Fechado em 18/12:** recaptura no claro depois da altura de linha, com o estado gravado igual nos dois lados e só as diferenças aceitas (estado `dois-leitores`). Ver ESTADO, 18/12.
 
 ## Chat do tutor e OpenCode (parte chat)
 
@@ -269,6 +278,7 @@ resto 58).
   Secret Service no Linux e Credential Manager no Windows (prova de campo
   do Windows pendente, abaixo); o fluxo de gravação pela tela de
   provedores segue via login do serve).
+- [~] `err.opencode.notEncrypted` no cofre do porte: a 1.5.3 tem o caso de blob cifrado inválido/contendo a chave em claro (`desk/opencode-key-store.cjs:107-110`, chave crua no log `\uE000err.opencode.notEncrypted`); no porte o cofre do SO grava direto e `opencode-key.salva` é vazio, então o caminho não existe de ponta a ponta (a chave está mapeada no shim, `provedores-shim.mjs:71-73`, e no `cofre.rs`). Dono: thread/verificação do porte; segue `[~]` até existir o caminho e a prova; o `desklog-chave-opencode` não o fecha como `[x]`.
 - [x] Streaming ao vivo, markdown, KaTeX inline/bloco, estado da
   conexão sem o erro `r.models` e coluna do tutor (sessão, chip,
   "pensando", Parar) iguais à 1.5.3 nos pares `par-b3-*` (B.3).
@@ -972,6 +982,9 @@ resto 58).
 
   **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
 
+- **fora: inalcançável na 1.5.3 — Mascote dormindo (`g.tr-z`, `.tr-z1`, `.tr-z2`)** (Duet 18/12, regra (A) do 1:1): prova por `git grep` em `desk/` da v1.5.3: `sleepy` só aparece em `desk/src/mascote/mascote-humor.mjs:14,45` e testes (`desk/tests/mascote.test.mjs:61-62`), sem chamador de produção que o defina; `mascoteView` (`mascote.mjs:66-67`) é o único caminho a `data-humor`, e `createMascote` inicializa `state={mood:humor,wave:false,float:true}` (`mascote.mjs:122`); o único `createMascote` da 1.5.3 é `desk/src/guide.mjs:180` com `humor:'pensando'` (∇ fixo da busca vazia do Guia, `guide.mjs:148-150,180-181`; `desk/tests/guide-ui.mjs:183-184`); `mascoteMarkup` só tem o chamador `desk/phone-cast.cjs:44-47` (`PHONE_CAST` em `:28-32`: ∫ normal, Σ pensando, ∇ aflita; nunca sono). O CSS de `sono` (`trio.css:50-58,74-75`) é inalcançável. **O ∇ `pensando` do guia vazio é alcançável e CONTINUA no porte e no PARIDADE** (não sai): `summa-nativo/tauri/casca-real/src/guide.mjs:176-182` (`mountEmptyMascote` chama `createMascote({personagem:'nabla', humor:'pensando', ...})`, `:148-150` a busca vazia chama `mountEmptyMascote()`) é byte-idêntico à fiel 1.5.3 (`verify:fidelidade` 673) e o Guia por ⌘/ está coberto no item `[x]` de atalhos (linha 1065). Não precisa de captura; fatia `mascote-dormindo-estado` cancelada.
+- [~] Prévia e lista de versões do Backup (`.mesa-bkp-preview`, abas Restaurar/Compartilhar): a tela `backup` cobre só a aba Backup (cabeçalho, campos, status); faltam `mesa-backup.json`/destino/snapshot do destino e o pacote escolhido por seletor nativo em `scripts/estado-travado/*`. Lacuna de cobertura aberta em 18/12 (Duet); dono: fatia `previa-backup-estado` via `estado-travado`.
+
 ## Configuração, i18n, temas e atalhos (parte config)
   **Fatia `caderno-anotacoes` (15/12, `00ea70b`; mesclada em `1e656ce` com OK Duet 02:21; item segue `[~]`):** recaptura fiel×porte nos dois temas (bounds 1100×700, semente sintética, três estados travados: cartão anexado pela ponte Ambitus real, reaberto do `pending`, tela do Caderno pela aba) — **0 CAIXA/TEXTO/ATTR/FALTA/SOBRA >1 px nos seis pares finais**; restam 2 ESTILO `oklab` de serialização dos motores por par — **lacuna aberta com dono (thread), NÃO diferença aceita**, até prova pelo critério de motor (mesmas caixas/retângulos e só borda de glifo/serialização). Correções no shim: `pendingInit` adota a sessão corrente da loja antes de ler a bandeja; `::placeholder` do composer `inherit`; aba Caderno repõe `title` do `aria-label`; `casca.html` pelo gerador. 186/186 adjacentes, check 343, fidelidade 673. **Lacuna registrada com dono (`thread`/verificação):** estado vazio puro do Caderno não capturado — **lacuna, não diferença aceita**.
 
@@ -997,7 +1010,7 @@ resto 58).
   tratam `NotFound` como vazio legítimo e recusam o save em outro erro).
   Evidência `RESULTADO-ESTADO-WINDOWS-LEITURA.md`, CI `49660400846` verde 3
   SOs, Mac verde.
-- [~] `notify`: entrega real pelo UNUserNotificationCenter só fora
+- **teste final do Lucas — `notify` (banner e clique fora de foco, inclusive Windows instalado)** (Duet 18/12; passo 18 do Roteiro do Lucas em `DEVIN.md` §8): entrega real pelo UNUserNotificationCenter só fora
   de foco (B.9) e clique-para-focar compilado (B.10, DECISÃO D5);
   no macOS, prova de campo fechada no bundle instalado do CI
   (`dev.fariaexperiments.summa-nativo-tauri`, run `49195346450`,
@@ -1063,7 +1076,12 @@ resto 58).
   (`capturas/par-setup1100-{claro,escuro}.png`,
   `RESULTADO-B11-PAR1100-SETUP.md`) — `[x]` mantido com os dois
   pares (1200 da F4 + 1100 desta fatia).
-- [~] Acessibilidade: foco, leitores, contraste (o que a 1.5.3 tem) —
+- [~] Matérias achadas no cofre pelo `_state.md` (`discoverCourses` e
+  `mergeCourses`, `desk/courses.cjs`): a 1.5.3 lista a pasta nova sem
+  cadastro; o porte só lista as do `config.json`. Dono e fatia:
+  `materias-descoberta-cofre` (Duet, 18/12 10:24).
+  **Fatia mesclada em 18/12 (`4644a278`):** `37fc1fb7` em cima do lote `orfaos`+`roteiros`; segue `[~]` até revisão/captura do Duet.
+- **teste final do Lucas — Acessibilidade: foco, leitores de tela (VoiceOver/NVDA), contraste** (Duet 18/12; passo 19 do Roteiro do Lucas em `DEVIN.md` §8): o que a 1.5.3 tem —
   a seção da tela é funcional sobre preferências reais (B.6);
   exercitada na B.9 (⌘K/menu por teclado provados) e na B.10 (Tab
   real moveu o foco visível ao campo Buscar — RESULTADO-B10-FINAL
@@ -1113,11 +1131,11 @@ resto 58).
   endpoint nem chave de teste provado por busca no binário
   (RESULTADO-B10-FINAL §1).
 - [x] Instalador macOS assinado e verificado (A.3; sem notarização).
-- [~] Substituir o atualizador próprio assinado da Summa pelo fluxo do
+- **teste final do Lucas — Atualizador Tauri em produção (endpoint HTTPS, chave e release)** (Duet 18/12; passo 20 do Roteiro do Lucas em `DEVIN.md` §8): substituir o atualizador próprio assinado da Summa pelo fluxo do
   Tauri em produção: pronto para ligar na B.10; o ligar de verdade
   depende do endpoint HTTPS, da chave de produção e da release do
   Lucas — dono: **Lucas** (revisão do Duet 08:25 UTC).
-- [~] `components` do Sobre (linhas de versão): produtor portado do
+- **teste final do Lucas — `components` do Sobre (linhas de versão e par visual do diálogo)** (Duet 18/12; passo 21 do Roteiro do Lucas em `DEVIN.md` §8): produtor portado do
   `components.cjs` fiel (`atualizador-componentes-shim.mjs` + comandos
   `casca_*` em `sobre.rs`, DECISÃO D29 e recheck R1–R3; `sobre-componentes`
   `f12c71b`, CI `49636863977` verde nos 3 SOs, `RESULTADO-SOBRE-COMPONENTES.md`),
@@ -1789,13 +1807,16 @@ são trabalho da B.11:
   orquestradora — fatia futura corrige a sonda `prova` e
   recaptura só o porte; detalhe em
   `tauri/RESULTADO-B11-F2-PROVA-TAMANHO.md`.
-- B9#2 multimonitor interno/externo fino — **[x] no Linux/X11 virtual**:
+- B9#2 multimonitor interno/externo fino — **[x] no Linux/X11 virtual e no macOS
+  físico com escalas mistas** (Retina 2× + TV 1×, 17/12/2026: o porte nasce na
+  segunda tela na mesma posição da 1.5.3 nos dois temas;
+  [prova](../tauri/RESULTADO-DOIS-MONITORES-MAC.md), pares em
+  `tauri/provas-dois-monitores/antes|depois`). No Linux,
   a [prova nos dois temas](../tauri/RESULTADO-SEGUNDO-MONITOR.md)
   confirmou a restauração exata na segunda saída e o retorno
   visível à primária quando a segunda foi desligada. A 1.5.3 falha
   no mesmo cenário; a divergência é uma correção deliberada.
-  Monitores físicos, outros DPIs, Wayland e multimonitor no
-  Windows/macOS continuam sem prova (dono: **Lucas**).
+  Wayland e multimonitor no Windows continuam sem prova (dono: **Lucas**).
   `CGDisplayIsBuiltin` (DECISÃO B.11 nº 17) segue provado
   apenas em um monitor macOS e pela matriz Rust.
 - B9#3 overlay de barra Win/Linux — **[x]**: sem decorações +

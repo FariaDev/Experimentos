@@ -16,6 +16,9 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
+import {Cdp, esperarAlvoCdp} from './b11sel-cdp.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -33,8 +36,30 @@ const TEMA_NOME = TEMA === 'escuro' ? 'dark' : 'light';
 const APP_ROOT = path.join(BASE, `app-${TEMA}`);
 const RUNTIME = path.join(APP_ROOT, 'runtime');
 const HOME_PROVA = path.join(APP_ROOT, 'home');
-const iso = criarBaseIsolada('capturar-153-b11sel');
 const PDF_AULA = path.join(RUNTIME, 'curso-b1/livro-outline.pdf');
+const CAMINHO_ESTADO = path.join(CAPTURAS, `estado-${TEMA}.json`);
+let estadoMontado = null;
+
+function opcoesEstadoTravado(raiz, temaAtual) {
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  const pdfAula = path.join(raiz, 'curso-b1/livro-outline.pdf');
+  return {
+    instanteMs,
+    nomeCurso: 'Curso B11 Sel', pastaCurso: 'curso-b1', vaultPath: '', opencodePath: FAKE,
+    bounds: {x: 69, y: 49, width: 1191, height: 763},
+    extrasDesk: {chatWidth: 390, pdfSplit: 0.5, passivityNotice: true},
+    extrasCurso: {pdfs: [{
+      path: pdfAula, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false, cursoId: 'curso-b1',
+    }]},
+    extrasEstado: {chatWidth: 390, pdfSplit: 0.5, passivityNotice: true},
+    pdfNotes: '{"curso-b1": []}\n',
+  };
+}
+if (process.argv.includes('--seco')) {
+  executarModoSeco({roteiro: 'capturar-153-b11sel', estado: 'mesa-limpa', lado: 'fiel', tema: TEMA, montarOpcoes: opcoesEstadoTravado});
+  process.exit(0);
+}
+const iso = criarBaseIsolada('capturar-153-b11sel');
 const OBSERVACAO = 'rever o teorema desta pagina';
 const ORIGEM = '(livro-outline.pdf, p. 1)';
 
@@ -62,104 +87,16 @@ function prepararCopia() {
 function semearRuntime() {
   rmSync(RUNTIME, {recursive: true, force: true});
   rmSync(HOME_PROVA, {recursive: true, force: true});
-  const curso = path.join(RUNTIME, 'curso-b1');
-  mkdirSync(path.join(curso, 'material'), {recursive: true});
   mkdirSync(HOME_PROVA, {recursive: true});
+  mkdirSync(path.dirname(PDF_AULA), {recursive: true});
   writeFileSync(PDF_AULA, gerarPdfComOutline());
-  /* Semente no formato da fiel (o mesmo da fatia 15): o `validPdf` do
-     host só aceita caminho da biblioteca varrida a partir do config. */
-  writeFileSync(path.join(RUNTIME, 'config.json'), `${JSON.stringify({
-    vaultPath: '', runtimePath: RUNTIME, piPath: '', claudePath: '', xournalPath: '',
-    opencodePath: FAKE,
-    courses: [{id: 'curso-b1', name: 'Curso B11 Sel', path: curso, color: '#graphite'}],
-    hiddenCourses: [],
-  }, null, 1)}\n`);
-  /* A fiel lê desk.json (boot-host.mts): só tema/avisos ali, SEM pdfs —
-     com pdfs no desk.json o renderer restaura o painel antes do
-     initialData popular o `allowed` e o host recusa (err.pdf.pick,
-     medido nas duas tentativas desta fatia). O painel abre pelo PDF
-     preferido da biblioteca, como na fatia 15. O espelho em
-     estado.json mantém o formato das fatias anteriores. */
-  writeFileSync(path.join(RUNTIME, 'desk.json'), `${JSON.stringify({
-    theme: TEMA_NOME, chatWidth: 390, pdfSplit: 0.5, passivityNotice: true,
-    releaseNotesSeen: '1.5.3',
-    /* Recaptura B.11 (padrão da fatia curta): bounds completos iguais aos
-       do porte (1191×763 lógicos → 2382×1526 px), senão o par sai em
-       tamanhos diferentes e o item não fecha no PARIDADE. */
-    bounds: {x: 69, y: 49, width: 1191, height: 763},
-  }, null, 1)}\n`);
-  writeFileSync(path.join(RUNTIME, 'estado.json'), `${JSON.stringify({
-    theme: TEMA_NOME, chatWidth: 390, pdfSplit: 0.5, passivityNotice: true,
-    pdfs: [{
-      path: PDF_AULA, page: 1, zoom: 1, rotation: 0, scrollX: 0, scrollY: 0, invert: false,
-      cursoId: 'curso-b1',
-    }],
-    releaseNotesSeen: '1.5.3',
-  }, null, 1)}\n`);
-  /* Escopo virgem alinhado dos dois lados (impede a semente da B.7 no porte). */
-  writeFileSync(path.join(RUNTIME, 'pdf-notes.json'), '{"curso-b1": []}\n');
+  estadoMontado = montarEstadoTravado('mesa-limpa', {
+    ...opcoesEstadoTravado(RUNTIME, TEMA), lado: 'fiel', raiz: RUNTIME, tema: TEMA,
+  });
+  console.log(`estado travado B11sel: hash=${estadoMontado.hash}`);
 }
 
 /* ---- CDP mínimo (só leitura de DOM + reserva de clique nomeada) ---- */
-
-class Cdp {
-  /** @param {string} wsUrl */
-  constructor(wsUrl) {
-    this.wsUrl = wsUrl; this.id = 0;
-    /** @type {Map<number, {res: (v: any) => void, rej: (e: Error) => void}>} */ this.pendentes = new Map();
-    this.socket = null;
-  }
-
-  async conectar() {
-    this.socket = new WebSocket(this.wsUrl);
-    await new Promise((resolve, reject) => {
-      this.socket.onopen = resolve; this.socket.onerror = reject;
-    });
-    this.socket.onmessage = (evento) => {
-      const msg = JSON.parse(String(evento.data));
-      if (!msg.id || !this.pendentes.has(msg.id)) return;
-      const pendente = this.pendentes.get(msg.id);
-      this.pendentes.delete(msg.id);
-      if (msg.error) pendente.rej(new Error(JSON.stringify(msg.error)));
-      else pendente.res(msg.result);
-    };
-  }
-
-  /** @param {string} metodo @param {any} params */
-  async enviar(metodo, params = {}) {
-    const id = ++this.id;
-    return new Promise((resolve, reject) => {
-      this.pendentes.set(id, {res: resolve, rej: reject});
-      this.socket.send(JSON.stringify({id, method: metodo, params}));
-      setTimeout(() => {
-        if (this.pendentes.delete(id)) reject(new Error(`CDP ${metodo} sem resposta`));
-      }, 30000);
-    });
-  }
-
-  /** @param {string} expressao */
-  async avaliar(expressao) {
-    const r = await this.enviar('Runtime.evaluate', {expression: expressao, returnByValue: true, awaitPromise: true});
-    if (r?.exceptionDetails) throw new Error(r.exceptionDetails.text || 'exceção no CDP');
-    return r?.result?.value;
-  }
-
-  fechar() { try { this.socket?.close(); } catch { /* já fechou */ } }
-}
-
-async function esperarAlvoCdp(/** @type {number} */ timeoutMs = 90000) {
-  const fim = Date.now() + timeoutMs;
-  while (Date.now() < fim) {
-    try {
-      const resposta = await fetch(`http://127.0.0.1:${PORTA_CDP}/json/list`);
-      const alvos = await resposta.json();
-      const pagina = alvos.find((a) => a.type === 'page' && a.webSocketDebuggerUrl);
-      if (pagina) return pagina.webSocketDebuggerUrl;
-    } catch { /* porta ainda não abriu */ }
-    await esperar(800);
-  }
-  throw new Error('CDP da fiel isolada não abriu');
-}
 
 const EXPRESSAO_ESTADO = `(() => {
   const ret = (el) => { if (!el) return null; const r = el.getBoundingClientRect();
@@ -302,7 +239,7 @@ class SessaoFiel {
   }
 
   async abrir() {
-    const wsUrl = await esperarAlvoCdp(120000);
+    const wsUrl = await esperarAlvoCdp(PORTA_CDP, esperar, 120000);
     this.cdp = new Cdp(wsUrl);
     await this.cdp.conectar();
     for (let volta = 0; volta < 120; volta++) {
@@ -452,6 +389,7 @@ async function boot1() {
     console.log(`PRONTA linha=${resumo(pronta.linha)} zoom=${pronta.zoom}`);
     await esperar(600);
     fotografar(sessao.pid, `153-${TEMA}-antes.png`);
+    gravarEstadoLado({estado: 'mesa-limpa', lado: 'fiel', raiz: RUNTIME, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
     const selecionado = await selecionarLinha(sessao, pronta);
     console.log(`SELECAO botao=${resumo(selecionado.botao)} texto=${resumo(selecionado.selecao)}`);
     vereditos.selecao = true;

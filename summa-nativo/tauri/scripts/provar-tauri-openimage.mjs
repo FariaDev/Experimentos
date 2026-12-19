@@ -16,7 +16,7 @@
    Saída: capturas-prova-b11openimage/tauri-{claro,escuro}-openimage-{preview,app}.png
    Uso: node scripts/provar-tauri-openimage.mjs [claro|escuro|ambos] */
 import {execFile, spawn, spawnSync} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, mkdirSync, readFileSync, rmSync} from 'node:fs';
 import {homedir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -24,7 +24,8 @@ import {promisify} from 'node:util';
 import {lancarAppIsolado, 
   ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, exigirMateriaSintetica,
 } from './isolamento-captura.mjs';
-import {escreverSementeMesaLimpa} from './semente-mesa-limpa.mjs';
+import {presetOpenimagePorte} from './semente-estado-travado.mjs';
+import {encerrarArvoreDoFilho} from './encerrar-arvore.mjs';
 
 const execFileP = promisify(execFile);
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -42,22 +43,13 @@ if (!TEMAS.length) {
 }
 const BUNDLE_APP = process.env.SUMMA_OPENIMAGE_BUNDLE_APP
   || path.join(homedir(), 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app');
-const CURSO_ID = 'curso-b1';
 const NOME_CURSO = 'Estudo (B.1)';
-const NOME_PNG = 'figura-openimage.png';
 const FAKE = path.join(RAIZ, 'testes-fakes/fake-opencode.mjs');
 const inicioSessao = (() => {
   const d = new Date();
   d.setHours(5, 57, 0, 0);
   return d.getTime();
 })();
-/** @param {number} ms @returns {string} `dd/MM, HH:mm` local */
-function rotuloDe(ms) {
-  const d = new Date(ms);
-  const dois = (/** @type {number} */ n) => String(n).padStart(2, '0');
-  return `${dois(d.getDate())}/${dois(d.getMonth() + 1)}, ${dois(d.getHours())}:${dois(d.getMinutes())}`;
-}
-const ROTULO = rotuloDe(inicioSessao);
 
 /** @param {number} ms @returns {Promise<void>} */
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -151,20 +143,18 @@ async function fotoJanelaPreview(pidPreviewPid, idJanela, destino) {
 }
 
 /**
- * Fecha a janela do Preview que o roteiro abriu: se o Preview não
- * rodava antes, mata o processo que a chamada lançou; se já rodava,
- * ⌘W na janela da frente (a recém-aberta) e não toca no resto.
+ * Fecha a JANELA que o roteiro abriu (⌘W), nunca o processo do Preview.
+ * Se o Preview já rodava antes do roteiro, não fecha janela do usuário.
  * @param {number} pid @param {number|null} pidAntes
  */
 async function fecharPreviewAberto(pid, pidAntes) {
+  if (pidAntes !== null) {
+    console.log(`[preview] Preview já rodava antes (pid=${pidAntes}); janela nova deixada aberta (Preview não é encerrado)`);
+    return;
+  }
   try {
-    if (pidAntes === null) {
-      process.kill(pid, 'SIGTERM');
-      console.log(`[preview] encerrado o Preview lançado pela chamada (pid=${pid})`);
-    } else {
-      await execFileP('/usr/bin/swift', [GESTOS, String(pid), 'cmd', '13'], {timeout: 30000}).catch(() => null);
-      console.log('[preview] ⌘W na janela aberta (Preview já rodava; o resto ficou)');
-    }
+    await execFileP('/usr/bin/swift', [GESTOS, String(pid), 'cmd', '13'], {timeout: 30000}).catch(() => null);
+    console.log(`[preview] ⌘W na janela do Preview que o roteiro abriu (pid=${pid}); Preview deixado aberto`);
   } catch { /* Preview já fechou sozinho */ }
   await dormir(600);
 }
@@ -198,76 +188,16 @@ async function definirModoSistema(escuro, anterior) {
 }
 
 /**
- * Semeia a casca isolada do porte: config com o cofre sintético, estado
- * com o plano limpo, sessão tutor alinhada e o PNG sintético em saida/.
- * @param {{base: string, runtimeDir: string}} iso
- * @returns {{runtime: string, caminhoPng: string}}
+ * Gera o PNG sintético sob a raiz do porte (dirCasca), de onde o comando
+ * `casca_midia_imagem_abrir` o resolve.
+ * @param {string} caminhoPng
  */
-function semear(iso) {
-  const runtime = iso.runtimeDir;
-  const vault = path.join(iso.base, 'vault-sintetico');
-  const pastaCurso = path.join(iso.base, 'curso-sintetico');
-  mkdirSync(path.join(vault, 'Summa'), {recursive: true});
-  mkdirSync(path.join(pastaCurso, 'material'), {recursive: true});
-  mkdirSync(path.join(runtime, 'estudo'), {recursive: true});
-  writeFileSync(path.join(runtime, 'config.json'), JSON.stringify({
-    vaultPath: vault, runtimePath: runtime, opencodePath: FAKE, uiLanguage: 'pt-BR',
-    courses: [{id: CURSO_ID, name: NOME_CURSO, path: pastaCurso}],
-  }, null, 1));
-  const mesaLimpa = escreverSementeMesaLimpa(path.join(runtime, 'estudo'));
-  writeFileSync(path.join(runtime, 'estado.json'), JSON.stringify({
-    theme: 'light', uiLanguage: 'pt-BR', chatWidth: 390,
-    /* width 1190 (≈2380px @2x): casa pixel a pixel com a foto do app
-       fiel (1191pt no Electron rende 2380px; o Tauri rende 2× exato). */
-    bounds: {x: 20, y: 40, width: 1190, height: 763},
-    studyPlan: mesaLimpa.plano,
-    releaseNotesSeen: '1.5.3',
-  }));
-  writeFileSync(path.join(runtime, 'estudo/tutor-sessoes.json'), JSON.stringify({
-    counter: 2, current: 'ses_local_1',
-    sessions: [{
-      id: 'ses_local_1', path: 'tutor/ses_local_1',
-      started: inicioSessao, label: ROTULO, preview: '', engine: 'opencode', origin: 'mesa', model: '',
-    }],
-  }));
-  /* PNG sintético sob a raiz do porte (dirCasca): é desta raiz que o
-     `casca_midia_imagem_abrir` resolve (DECISÃO R8-D1 do RESULTADO). */
-  const pastaPng = path.join(runtime, 'saida');
-  mkdirSync(pastaPng, {recursive: true});
-  const caminhoPng = path.join(pastaPng, NOME_PNG);
+function gerarPng(caminhoPng) {
   const gerado = spawnSync('/opt/homebrew/bin/python3', [GERADOR_PNG, caminhoPng], {encoding: 'utf8', timeout: 60000});
   if (gerado.status !== 0 || !existsSync(caminhoPng)) {
     throw new Error(`gerador do PNG falhou: status=${gerado.status} stderr=${JSON.stringify(gerado.stderr)}`);
   }
   console.log(`[semente] PNG sintético: ${caminhoPng} (${gerado.stdout.trim()})`);
-  return {runtime, caminhoPng};
-}
-
-/**
- * Derruba o binário do porte pela árvore de processos (o filho sai junto).
- * @param {import('node:child_process').ChildProcessWithoutNullStreams | null} filho
- */
-async function derrubarFilho(filho) {
-  if (!filho?.pid) return;
-  try {
-    const {stdout} = await execFileP('/bin/ps', ['-o', 'pid=,ppid=', '-ax'], {timeout: 15000});
-    const filhos = new Map();
-    for (const linha of stdout.split('\n')) {
-      const m = linha.trim().match(/^(\d+)\s+(\d+)$/);
-      if (m) filhos.set(Number(m[2]), Number(m[1]));
-    }
-    const alvos = [filho.pid];
-    let achou = true;
-    while (achou) {
-      achou = false;
-      for (const [ppid, pid] of filhos) {
-        if (alvos.includes(ppid) && !alvos.includes(pid)) { alvos.push(pid); achou = true; }
-      }
-    }
-    for (const pid of alvos) { try { process.kill(pid, 'SIGKILL'); } catch { /* já morto */ } }
-  } catch { /* ps falhou: mata o filho direto abaixo */ }
-  try { filho.kill('SIGKILL'); } catch { /* já morto */ }
-  await dormir(800);
 }
 
 /**
@@ -347,10 +277,10 @@ async function fotografarTema(bin, tema, iso, paths, previewPidAntes) {
     const pid = filho.pid;
     if (!pid) throw new Error('processo do porte sem pid para a foto do app');
     await fotoJanelaApp(pid, saidaApp);
-    await fecharPreviewAberto(preview.pid, previewPidAntes);
+    await fecharPreviewAberto(preview.pid, pidAntesPreview);
     return {preview: saidaPreview, app: saidaApp};
   } finally {
-    await derrubarFilho(/** @type {import('node:child_process').ChildProcessWithoutNullStreams} */ (filho));
+    await encerrarArvoreDoFilho(filho);
   }
 }
 
@@ -360,7 +290,8 @@ async function principal() {
     throw new Error(`bundle do porte ausente: ${binOrigem} esperado; recebido: sem o binário — build via scripts/build-macos-assinado.sh direto antes da captura`);
   }
   const iso = criarBaseIsolada('provar-tauri-openimage');
-  const paths = semear(iso);
+  const paths = presetOpenimagePorte({...iso, opencodePath: FAKE, inicioSessao});
+  gerarPng(paths.caminhoPng);
   /* Guarda de semente antes do spawn: o config isolado é o sintético. */
   conferirSementeSintetica(paths.runtime, NOME_CURSO);
   const app = path.join(iso.base, 'bundle-meu.app');

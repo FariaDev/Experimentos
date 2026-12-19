@@ -244,7 +244,7 @@ mod nativo {
         let total: f64 = folhas.iter().map(|(_, h)| *h).sum();
         let alto = criar_fatia(janela, 0.0, total)?;
         let bytes = paginar_pdf(&alto, &folhas)?;
-        eprintln!(
+        diag!(
             "[casca-material-pdf] folhas={} bytes={}",
             folhas.len(),
             bytes.len()
@@ -279,7 +279,7 @@ mod nativo {
             None => (0.0, Vec::new()),
         };
         let total = if total > 0.0 { total } else { ALTURA_CONTEUDO_PX };
-        eprintln!("[casca-material-pdf] alturaTotal={total} cortes={}", cortes.len());
+        diag!("[casca-material-pdf] alturaTotal={total} cortes={}", cortes.len());
         let mut fatias: Vec<(f64, f64)> = Vec::new();
         let mut inicio = 0.0;
         while total - inicio > ALTURA_CONTEUDO_PX {
@@ -1369,7 +1369,7 @@ mod nativo_impresso {
                 bytes.len()
             ));
         }
-        eprintln!("[casca-material-pdf] bytes={}", bytes.len());
+        diag!("[casca-material-pdf] bytes={}", bytes.len());
         Ok(bytes)
     }
 
@@ -1390,7 +1390,7 @@ mod nativo_impresso {
             "casca_material_gerar_pdf: o WebKitGTK não devolveu o PDF a tempo.".to_string()
         })??;
         let bytes = ler_pdf_linux(&caminho)?;
-        eprintln!("[casca-material-pdf] bytes={}", bytes.len());
+        diag!("[casca-material-pdf] bytes={}", bytes.len());
         Ok(bytes)
     }
 

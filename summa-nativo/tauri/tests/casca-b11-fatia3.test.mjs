@@ -61,7 +61,6 @@ function criarMundo() {
         livros.delete(chave);
         return true;
       }
-      case 'casca_livro_pdf_sintetico': return b64('%PDF-fake-sintetico-f3');
       case 'ler_pdf':
         chamadas.lerPdf++;
         assert.equal(args.caminho, '/iso/importado-teste.pdf');
@@ -90,7 +89,6 @@ function depsEstudo(mundo) {
     coletarTutor: async () => '{}',
     caminhosAutorizados: () => ['/iso/livro.pdf'],
     livrosIds: async () => [],
-    lerIndiceLivroTexto: async () => [],
     dadosIniciais: () => null,
     abrirPdf: async () => null,
     capturarTela: async () => { throw new Error('sem captura'); },

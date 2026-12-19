@@ -3,6 +3,35 @@
 Atualizado em 2026-12-12 02:25 BRT pelo orquestrador. Um contexto novo
 retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 
+## Regras em vigor 18/12 (Duet/Lucas; valem para o restante da fase 1)
+
+1. **CI sem instaladores por fatia:** CI de cada fatia = build do app + testes nos 3 SOs, SEM gerar instaladores (NSIS/dmg/msi etc.). Instaladores só quando a fatia toca atualizador, empacotamento ou o próprio workflow, e uma vez por dia no topo da fase-1 (agendado; o GitHub só dispara `schedule` a partir do branch padrão `main`, e não se escreve em `main` — se o diário não rodar só na fase-1, trazer DECISÃO PARA O DUET com opções). Mostrar o diff do workflow ao Duet antes de mesclar; nada de afrouxar testes nem pular etapas além dos instaladores.
+2. **Código morto (regra A):** item, tela ou estado que nenhum caminho real da v1.5.3 alcança (prova por `git grep` com `file:line` de quem chama, ou ausência de chamador) sai do porte; marcar no `PARIDADE.md` como "fora: inalcançável na 1.5.3" com a prova; não precisa de captura; listar cada um no MARCO para o Duet conferir; na dúvida, não cortar.
+3. **Funções antigas (regra B):** `orq5/candidatos-corte.md` com até 15 itens (nome em português simples, onde aparece para o usuário, custo em `[~]`/fatias que destrava, por que pode ser antiga); só levantamento read-only, nada cortado; o Lucas escolhe; até lá tudo segue no 1:1; colar o arquivo inteiro no MARCO.
+4. **Prova pelo código (fecha `[~]` sem captura nova):** só quando (a) todo HTML/CSS/JS que a tela usa é byte-idêntico ao da v1.5.3 (diff vazio, listando arquivos e hashes), (b) a tela não passa pela camada nativa/shim nem por store portado e (c) os mesmos componentes visuais já têm captura aprovada em outra tela (sweep de line-height incluso). Faltando qualquer um dos três, continua exigindo captura. Listar cada fechamento assim no MARCO com o diff vazio; nada vira `[x]` antes do OK do Duet. Não afrouxar critério de pixel nos itens que continuam exigindo captura; paridade visual segue nos 3 sistemas.
+5. **Nada de ferramenta nova para um item só:** se provar um item exige infraestrutura de captura/harness/sonda nova usada só por ele, parar e trazer DECISÃO PARA O DUET com o custo estimado em fatias, antes de lançar. Revisar as fatias em andamento contra isto e dizer no MARCO quais seguem ou param.
+6. **Itens só do Lucas (teste final):** notificações no Mac, VoiceOver/NVDA, atualizador de produção e componentes do Sobre param de tentar automatizar; vão para o Roteiro do Lucas (`DEVIN.md §8`) com o que conferir e o resultado esperado da 1.5.3; no `PARIDADE.md`, marcar "teste final do Lucas" e tirar da conta de abertos do placar (mostrar conta antiga e nova no MARCO); não lançar fatia nova para eles.
+7. **Lotes:** documentação e mudanças só de teste (sem código do app, sem afrouxar critério) podem ir em lotes de até 5 por merge ff (commits separados; CI 3 OS + suíte do Mac no sha do topo; MARCO listando cada um). Código do app continua no máximo 3 por lote.
+8. **Limpeza do Mac (agora e depois de cada merge, sem parar fatias):** remover worktrees de fatias já mescladas/aposentadas via `git worktree remove` (nunca `rm` de pasta com trabalho não salvo); conferir status limpo e que todo commit está na fase-1 ou em branch guardado; se houver trabalho só local, commit local + arquivar no HD (sem push). Remover caches regeneráveis nossos (`target/`, `target-tauri`, `node_modules` de worktrees removidas, builds antigos) e capturas já arquivadas no HD 1 TB. **NÃO remover artefatos que um harness preserva:** `~/Library/Caches/summa-nativo/atualizador-teste-work/` (`pacote-0.1.0.app`, `pacote-0.1.1.app.tar.gz`, `.sig`; exigidos por `updater-teste/executar.mjs:27-29,282-285`), `atualizador-teste-chaves/` (chave de teste) e `ref153/` (referência em uso). Nunca tocar `~/Documents`, `~/Downloads`, `~/Movies`, `CloudStorage`, `~/Developer/summa`, `~/.local/share`, dados reais do Lucas, Lixeira (nunca esvaziar), Time Machine, `opencode.db`, nada fora de pastas criadas pelo porte; nunca as 4 worktrees de subagentes ativos nem a da orquestradora. Registrar no ESTADO.md df antes/depois e a lista do que saiu; resumo no MARCO.
+9. **Mascote dormindo:** **fora: inalcançável na 1.5.3** (prova no PARIDADE: `sleepy` só em `desk/src/mascote/mascote-humor.mjs:14,45` + testes; único `createMascote` em `desk/src/guide.mjs:180` com `humor:'pensando'`; o ∇ 'pensando' do guia vazio continua no porte e no PARIDADE, é alcançável).
+
+**Travas sempre:** merge só com OK do Duet (salvo regra de merge pré-autorizado já acordada); CI 3 OS verde no sha exato + suíte do Mac verde; uma fatia por merge ff-only; nada de kill/pkill/killall/pgrep por nome (só o pid que o roteiro lançou); não tocar em `FariaDev/summa`, `~/Developer/summa`, `main` nem config do T3; as pastas proibidas acima; Lixeira nunca esvaziada; sem release/endpoint real/certificado pago; commits sem `Co-Authored-By`; `[x]` só com captura dos dois lados (ou prova pelo código com OK do Duet) e revisão visual do Duet.
+
+## Placar diário de PARIDADE (Lucas via Duet, 18/12 13:30; vai em todo MARCO de fim de bloco)
+
+| Dia | Fechados `[~]`→`[x]` | Reabertos `[x]`→`[~]` | Caixas novas | Lacunas novas sem caixa | Fim do dia: `[x]` / `[~]` / total |
+|---|---|---|---|---|---|
+| 17/12 | 0 | 0 | 0 | 4 | 44 / 15 / 59 |
+| 18/12 (parcial, 20:30) | 4 (leitor de PDF) | 4 (leitor de PDF) | 3 (matérias achadas no cofre, prévia do Backup e `notEncrypted`) | 12 | 44 / 14 / 58 |
+
+- Conta as caixas do `PARIDADE.md` na `summa-nativo/fase-1`, pelo dia do commit, comparando item a item. O total sai de
+  `summa-nativo/comum/contar-paridade.sh`. Merge de fatia não fecha caixa.
+- Lacunas de 17/12: `activities.json` e `tutor-sessoes.json` próprios do porte, entrega incerta só em memória, altura de linha sem regra.
+- Lacunas de 18/12: busca de estudo (fechada em `b425d3f0`), linhas do `desk.log` (fechadas em `a6b1c58e`), promoção da Livre interrompida (fechada em `96b05bd1`),
+  `piece-inspect`, laterais antigos em `curso-b1`, hora real nos horários do chat, dormir/acordar no Mac, suspensão no Windows e no Linux,
+  lookbehinds do macOS 13, adoção de pacote importado, cofre do sistema indisponível, chave crua
+  `err.freews.destAppeared` no `desk.log` (o porte grava a frase; o Duet não aceitou, correção em fatia própria depois das matérias).
+
 ## Onde estamos
 
 - Branch `summa-nativo/fase-1` em worktree
@@ -5532,3 +5561,407 @@ Sobre entregue (aguardando OK) / OpenCode real (rodando) → A notificacoes (rod
   falha se os hashes não forem o do estado travado declarado; check na CI contra função de semente fora do módulo de estado travado (lista
   explícita); `[x]` novo cita o hash do estado.
 - Contagem mecânica por checkboxes (qualquer indentação) após esta mudança: **44 `[x]`, 15 `[~]`, 0 `[ ]`** (antes 48/11).
+
+### MERGE prova-oklab (Duet 23:25 BRT: aceito depois; não reverter) — 16/12 ~23:20
+- `41a9d71f` ff-only. CI `49936083287` verde x3. A suíte Mac deu janela 9/10 (`casca-livre` >30 s) com saída no Hd sob contenção; o mesmo
+  binário com `SUMMA_TESTE_SAIDA` no SSD deu 10/10 (`casca-livre` 6,4 s, load 4). A fatia não mexe no app. **Regra (Duet 23:25): merge que
+  sai da letra precisa do OK do Duet ANTES, não depois.**
+
+### Decisões do Duet 23:25 (registradas)
+- Suíte Mac no SSD aprovada: `.app` e `SUMMA_TESTE_SAIDA` numa pasta temporária do SSD apagada no fim (trap, também em falha), sem mudar
+  critério/tolerância; e a suíte passa a sair ≠0 se qualquer passo falhar (hoje sai 0 com ✗). Fatia pequena com teste de rc≠0.
+  Causa das falhas de janela em catalogo r1, prova-oklab e popover-r4: `desk.log`/saída no Hd disputado (~1 s por linha).
+- popover-r4 `b6df0efb`: OK final (condição ZEN_PROVA cumprida: 0× no release). 97 ESTILO de `display` com 0 CAIXA aceitos como
+  serialização do motor (como o checkbox do Plano); CAIXA/pintura diferente nesses pares no futuro = correção. Merge ≠ `[x]`.
+- `enriquecerB7` volta (lê o Caderno persistido; não é semente) — correção da orquestradora aceita.
+- Ordem das sementes: sem-semente-revisao → sem-semente-porte → trava do harness → recaptura parte 1. `semearPrevia` (sem guarda;
+  grava `previa-b7-1` no `activities.json` do usuário real) é prioridade alta.
+- Xournal com catálogo real parou em `Invalid credential` do `opencode-go` na cópia isolada; é do Lucas (Duet perguntou). Não trocar de
+  modelo nem copiar outro arquivo de credencial até ele responder.
+
+### `[x]` sob revisão de semente (Duet 23:25) — NÃO contam no total até a lista da sem-semente-porte
+O porte ainda tem `semearPrevia` (sem guarda), `semearNotas`, `semearStats` e `garantirLivroSemeado` (sob `tutorFake`/`medir`, ligados nas
+provas). Itens `[x]` cuja evidência pode ter passado por elas: **Estatísticas de estudo** (`semearStats`), **Atividades e peças / cards**
+(`semearPrevia`), **Leitor real da casca (B.2)** (`semearNotas`/`garantirLivroSemeado`). Quando a lista vier: os que dependem voltam a
+`[~]`; os limpos voltam a contar citando o hash do estado.
+- Contagem: **41 `[x]` contados + 3 `[x]` sob revisão de semente, 15 `[~]`, 0 `[ ]`** (mecânica por checkbox: 44/15).
+
+## PASSAGEM — 17/12/2026 06:25 BRT (orquestradora 5; Duet 03:25, 04:25, 05:21)
+
+### Mesclados nesta rodada (ff-only, CI 3 SO no sha exato + suíte Mac; merge ≠ `[x]`)
+- popover-r4 `99c9c92f`; sem-semente-revisao `bd40613b` (CI 49962542320); sem-semente-porte `9f00a094` (CI 49973675240).
+- plano-pdfs-autorizados `2eb2c9dc` (CI 49994216554; suíte `orq5/suite-plano-pdfs-autorizados.log`).
+- estado-travado `4560cd2b` (CI 50012342001; suíte `orq5/suite-estado-travado-4560cd2b.log`): `CAMPOS_DE_BOOT = ['studyStats.meta.frozen']`
+  (fora do declarado × disco, comparado fiel × porte em `metadadoDoPar`), preset `plano-congelado` com `page: 0`. A 1ª CI (`5db95de1`, run
+  50009766198) caiu no Windows porque o teste usava `find`; corrigido para busca em node.
+- janela-fluxos `573b4532` (CI 50017134688; suíte `orq5/suite-janela-fluxos-573b4532.log`, test:janela 16/16): os 6 fluxos do verify:flow.
+
+### Consequência registrada (Duet 05:21)
+- **Pares capturados na fase-1 são recusados até a boot-sem-regravar entrar**: o porte regrava `review-schedule.json`/`study-stats.json` no
+  boot (refState/errorKind/version/prompts) e não grava `meta.frozen` como a fiel. Comportamento certo do estado travado.
+- Prova real (`orq5/par-checkbox-real-8148692b.log`, estado-travado + boot-sem-regravar): 3 hashes `1b5ce580…` iguais, valido=true; o
+  comparador gerou 205 falhas, quase todas do Caderno vazio no porte (achado abaixo).
+
+### Achados
+- **Caderno vazio no porte** (revisao-vazia-porte `698ea1b9`): a boot-sem-regravar emitia o ciclo `show` síncrono antes do renderer
+  publicar `__summaB7`; `obterEstudoB7()` cacheava núcleos vazios e o erro era engolido. Correção (adiar para `DOMContentLoaded`) entrou na
+  própria boot-sem-regravar (`49971fd9`) com teste que falha antes. O mesmo `maxItems` aparece no log de outros testes npm.
+- **Barra de título escura no tema claro do porte** (`barra_titulo.rs:72,77-79,155-201`; fiel `title-bar-host.cjs:21-22,33-34` devolve `{}`
+  no darwin): diferença de paridade não aceita (Duet 05:21). Correção em `t3/barra-titulo-fiel` `d7396ded`; falta o par nos dois temas.
+- **Por que a suíte não pegou a regravação**: a conferência de dados reais só faz md5 da pasta real do Lucas, que o app isolado não toca.
+  O caso `boot-sem-regravar` do test:janela sobre `montarEstadoTravado` está em `t3/suite-boot-bytes` (a proposta antiga com semente inline
+  foi recusada).
+- **Contenção do HD**: a fiel 1.5.3 lida do HD externo caía antes de anunciar o CDP; a referência fica copiada no SSD em
+  `~/Library/Caches/summa-nativo/ref153` (marca `.copia-completa`), via `SUMMA153_REF_DESK`. Capturas usam `--bundles app` (sem dmg).
+- **node_modules por symlink** (Duet 03:25, `orq3/regras-comuns.md`): worktree nova liga `node_modules` ao da fase-1; nunca npm install.
+
+### `[~]` com dono (sem mudança de contagem)
+- Loja da conversa principal: unidades 1, 3, 4 feitas (`t3/loja-principal-fiel`, `t3/turnos-conversa-fiel`, `t3/turno-sidecar-fiel`); faltam a
+  unidade 2 (índice `tutor-sessoes.json` → estado) e a 5; entrega da principal no `.turn` em `t3/turno-entrega-principal`.
+- mcp-tinta/descritor: nenhum vira `[x]` antes da `descritor-lateral-fiel` mesclar (Duet 03:25); lacuna 5 do mcp-tinta segue com ele.
+- `free.workspaces`: `[~]`, dono a cadeia de estado (restauro-sessao-fiel).
+- Layout pós-restauro: `[~]`, dono restauro-layout-fiel.
+- Guarda de sementes: lacunas heurísticas e o pulo da comparação com a fase-1 em checkout raso da CI ficam como lacuna registrada.
+- test:janela: posições calibradas nesta máquina são risco; `t3/janela-gestos-rects` troca por rects dos elementos. Falha por posição conta
+  como falha (regra de 2 seguidas).
+- GeoGebra: `t3/ggb-cache-fiel` → `ggb-snapshot-origem` → `ggb-captura-epoca` → `ggb-restauro-serial` → `ggb-quadro-dividir` →
+  `ggb-quadro-livre` (cadeia sobre restauro-sessao-fiel).
+- Tutor: `t3/tutor-falhas-classes` → `tutor-falhas-catalogo` → `tutor-compactacao-catalogo` → `tutor-compactacao-erros` (sobre janela-fluxos).
+- Recaptura sem semente dos itens que voltaram a `[~]` em 16/12 20:37: roteiros em `t3/recaptura-roteiros` (sobre sementes-relogio); a
+  orquestradora roda um por vez depois da cadeia de sementes.
+
+### Fila de merge (Duet 05:21)
+boot-sem-regravar (OK do Duet antes; par do Plano em curso) → cadeia de sementes (guarda-sementes-ci → sementes-modulo → divida-sementes-e →
+sementes-relogio → recaptura-roteiros) → pasta-por-conversa e o resto da cadeia mcp-tinta → GeoGebra → tutor. Uma suíte Mac sempre rodando
+quando o disco estiver livre de capturas. Xournal/chave do OpenCode Go: aguarda o Lucas.
+
+## DISCO — 17/12/2026 07:55 BRT (orquestradora 5; Duet 07:22 item 5)
+
+- `df -k /`: **24027172 KiB livres**; guarda do build (`scripts/build-macos-assinado.sh`) exige
+  >= 24414063 KiB (25 GB). Suíte do Mac em `t3/suite-boot-bytes` `ac753e92` falhou só por isso
+  (`orq5/suite-suite-boot-bytes-ac753e92.log`: `erro: disco com 24041068 KiB livres`, `bundle=1 copia=1 janela=nao-rodou`).
+- Limpezas permitidas já feitas: `~/Library/Caches/summa-nativo/target-tauri` inteiro (debug e release, pela trava), `iso-*` com mais de
+  60 min, `target-check-win`, diretórios temporários de testes nossos em `$TMPDIR` com mais de 60 min. O que resta em `/` e é nosso é
+  pequeno (`ref153` 569 MB é a referência fiel em uso; provas `*-prova` ~300 MB).
+- Sem suíte do Mac até haver >= 25 GB: fila de merge parada (suite-boot-bytes, cadeia de sementes depois de fixtures-windows).
+  Subagentes seguem (piso 15 GB). Pedido ao Duet: tmutil com o Lucas.
+- `t3/limpeza-temp` `edea04be` evita o vazamento de `iso-*`/`$TMPDIR` (aguarda OK do Duet por tocar isolamento).
+
+## DISCO E MERGE — 17/12/2026 (orquestradora 5; Duet 08:28 e 09:19)
+
+- tmutil (Lucas, ~08:28, `thinlocalsnapshots / 20000000000 4`): `df -k /` antes **24043720 KiB**, depois **45460136 KiB**; agora ~48436000 KiB.
+  Fila de merge retomada (>= 25 GB).
+- Tela antes da suíte (só leitura): `caffeinate` pid 31105, `PreventUserIdleDisplaySleep 1`, `UserIsActive 0`; travamento de tela não
+  determinável sem mexer em energia (Lucas: só reduz o brilho).
+- MERGE `t3/fixtures-windows` `ef8fe2f8` (ff-only): CI 50050800228 verde nos 3 OS nesse sha; suíte do Mac OK
+  (`orq5/suite-fixtures-windows-ef8fe2f8.log`, 18 casos de janela, `### SUITE OK`, FIM df 48422528). Merge ≠ `[x]`.
+- Donos dos `[~]` (Duet 08:22/09:19): passividade2/B7a → `estado-pos-gesto` (recaptura dos dois temas); lacunas do tutor-ocupado-recusa
+  (`err.model.uncertain`, retryLastTurn, classificação HTTP do side chat) → `tutor-compactacao-final`; Xournal → `xournal-captura-fiel`
+  (preparar-fiel-cdp no ref153 real, rebuild, par Plano nos dois temas).
+- Prova Xournal com catálogo real: parada. `auth.json` com stat inalterado (2316 bytes, mtime 12/09/2026 13:13:37); reportado ao Duet.
+- Próximo na fila: cadeia de sementes (divida-sementes-e → sementes-relogio → recaptura-roteiros → fixtures-ci-estado → projecao-ampla →
+  projecao-legado → estado-pos-gesto), uma por merge; depois boot-batimento-caso (aguarda OK do Duet).
+
+## MERGES E REGISTROS — 17/12/2026 15:05 BRT (orquestradora 5; Duet 12:22–15:00)
+
+- MERGE Lote A (ff `a03c3d41`, CI 50093258460, suíte OK): plano-residuos `352e2797`, estado-windows-atomico `62fdcab8`+`cd48c818`,
+  pre-linha-sessao `e76e5bb1`. MERGE dois-monitores-mac-fiel `690d0ac3` (topo `0037fc23`, CI 50100390005, suíte OK).
+- MERGE Lote X (ff `9761c24c`, CI 50114588879 verde nos 3 OS, suíte do Mac OK no sha, md5 dos reais inalterado):
+  xournal-disponivel-fiel `8dc2a33a`, xournal-captura-fiel `b6e08dc6` + correções Windows `ca86a25e` (bit de execução no teste)
+  e `6d5a7d70` (helper não é reescrito a cada montagem; `scripts/preparar-fiel-cdp.mjs:119`). Merge ≠ `[x]`.
+- `[x]` B9#2 no macOS com escalas mistas (Duet 12:22): prova física em `tauri/RESULTADO-DOIS-MONITORES-MAC.md` e
+  `tauri/provas-dois-monitores/antes|depois` (porte antes nascia em -900,-132; depois -1800,-265 igual à 1.5.3).
+- Aposentadas (branches mantidas, nada apagado):
+  - `t3/tutor-opencode-real` `b9d9ad13` e `t3/tutor-study-stats` `7599e0f3` — ver `orq5/revisao-pilha-tutor.md` (Duet 14:20).
+  - `t3/pdf-boot-course-library` `646f8c77` — árvore idêntica a `e14c5025` (PR #25), já ancestral (Duet 15:00).
+  - `t3/estado-travado-p2` `381f5248` — aposenta quando `t3/estado-travado-p3-resync` entrar (Duet 15:00).
+- `[~]` com dono:
+  - `activities.json` (loja própria do porte onde a 1.5.3 não tem) → `atividades-loja-fiel` (correção da semente em curso, Duet 15:00 item 4).
+  - `estudo/tutor-sessoes.json` → `conversa-loja-fiel` (cadeia B).
+  - Entrega incerta só em memória (não persiste entre aberturas) → cadeia B (`conversa-descritor`); nenhum item do tutor que dependa
+    dela vira `[x]` antes (Duet 14:22).
+  - Lacunas da `line-height-normal-fiel` (CSS inline em `.mjs`, `em`/`pt`/`calc`, herança via JS, `#tutor-state`) → dono
+    `line-height-lacunas` (Duet 15:00 item 7). Depois do merge dela: recaptura de todos os pares no claro + diff estrutural; `[x]`
+    que ganhar CAIXA/ALINHAMENTO volta a `[~]`; nenhum `[x]` novo antes dessa varredura.
+- Diferenças técnicas sem efeito visual (Duet 13:24): `allowSender` e o `console.warn` do side chat.
+- Diferença de motor aceita: serialização de `color-mix`/oklab no estilo resolvido (WebKit × Chromium), mesma cor.
+- Regra 14:23 (Lucas via Duet): a cadeia principal do tutor (17 fatias) entra em 4 merges ff, um por bloco de
+  `orq5/revisao-pilha-tutor.md`, com CI 3 OS + suíte no topo exato e só fatias já aprovadas individualmente (Duet 15:00 item 3).
+
+## MERGES E REGISTROS — 18/12/2026 (orquestradora 5; Duet 17/12 15:25 até 18/12, pos 6340)
+
+### Merges desde 17/12 15:05 (todos ff, CI 3 OS + suíte do Mac OK no topo exato; merge ≠ `[x]`)
+- 17/12: lote 1 `ceca08b3` (CI 50136230812), checagem-rapida `5d3c37ef` (50140591062), lote 2 `73ac50c0`+`cb353a5f` (50127369095),
+  tutor blocos 2 `0f7b99ba` (50132119123) e 3 `5261ec53` (50132118117), grupos 4 e 5, GGB blocos 1 `0af18ce6` (50146834195) a 4
+  `d4cfd017`, logs-debug, filas de escrita, restauro ordem/ocioso, estilos do PDF, autoteste e relógio de captura `cb53639a`.
+- 18/12: GGB bloco 5 `19c8069f` (50218889349); pdf-altura-fiel `5e0e4a50` (50225305032); GGB bloco 6 `7c79d435` (50229738753);
+  relogio-prova-lacunas `444ce43e` (50230567330); atividades-erros-fiel `7d26ee69` (50232221414); `ses_local_N` `8099271b`
+  (50233079877); ses-id-regravar `6a68bdbe` (50233862337); logs-153-lacunas `33678f92` (50237215089); atividades-lacunas-2
+  `4daa9a39` (50243848700); logs-153-lacunas-2 e promoção `21111bb2` (50245056145); mcp-fora-da-fila `5c76024b` (50245840054);
+  livre-promovida-e-busca-estudo `2535b1f1` (50248027929); estudo-ciclo-janela-fiel `25285958` (50255666167).
+- Contagem do `PARIDADE.md` depois deles: 40 `[x]`, 19 `[~]`, 0 `[ ]`. Nenhuma caixa mudou: merge não é `[x]`.
+- Exceção de trailer: `8fe69354` tem `Co-Authored-By` e não será reescrito. Os commits seguintes não levam trailer.
+- Ensaio `t3/resync-tutor-cadeia-a` `5ae655cd` e WIP `1719514b`: obsoletos, branches mantidas.
+
+### Voltam a `[~]` (4 caixas do leitor de PDF; decisões do Duet de 17–18/12)
+- `PARIDADE.md:168,170,174,213`. Causa comum: a linha "A matriz A e …" mede 375 px no porte e 372 px na 1.5.3 (249 × 251 px com dois
+  leitores). O Duet levou ao Lucas, que aceitou em 18/12 às 13:29 ("Aceito os 3 px"). Não corrigir kerning.
+  Recaptura no claro (18/12 14:30, binário de `a6b1c58e`): `aberto`, `rolagem`, `zoom`, `escura`, `girar`, `sumario`, `dois-leitores` e
+  `pdf700` com par válido. Sobram só essa linha (249 × 251 px nos dois leitores, 559 × 562 px no zoom 1,5 e 263 × 265 px no giro) e o
+  resíduo `oklab` do botão, já aceito. As sementes de `rolagem` e `dois-leitores` passaram a usar a posição que os dois apps gravam ao abrir;
+  `pdf700` e `busca` usam o par pós-gesto. Na `busca`, `scrollTop` é gravado 11693,5 na 1.5.3 e 11694 no porte;
+  aceito pelo Duet só nesse campo e nesse estado (|Δ| ≤ 0,5 e o porte igual ao arredondamento). `pdf.mjs`, `pdf-find.mjs` e `state.mjs` são
+  idênticos aos da 1.5.3 e o shim não arredonda. A comparação de tela passou com a mesma linha e o mesmo botão.
+  A aceitação vale só para essa linha, por essa causa; outra diferença nesses itens segue o critério normal.
+  - O PDF aproxima "A" e o espaço. O Electron aproxima "A␣" e "␣A" no DOM e nenhum no canvas; o pdf.js escala um pelo outro e dá 372.
+    O WebKit aproxima só "A␣" nos dois, escala 1:1 e dá a largura do próprio PDF. O texto é transparente: só a seleção/realce muda.
+  - Recaptura com o bloco 4 (`d4cfd017`), oito estados nos dois temas: fora os dois leitores, só essa linha e o botão oklab aceito.
+- Botão `oklab(0.309184 …/ 0.11)` × `oklab(0.309186 0 0 / 0.11)`: ACEITO, só este botão (resíduo de arredondamento, 0 em sRGB 8 bits).
+
+### Item 213, deriva dos dois leitores: corrigida em `5e0e4a50`, caixa `[~]` pela linha acima
+- O WebKit arredonda a altura de cada página para baixo em 1/64 px; o Chromium em tela 2× usa 1/128 px. Em 452 px de largura faltava
+  1/128 px por página, 7,8 px em 1.000. Em 675 px as contas coincidem. Depende da largura, não de haver dois leitores.
+- Depois: 812 → 11 diferenças nos dois temas. Cada página sobe menos de 1/64 px; `casca-real/src` intacto.
+- O canvas nunca fica mais alto: `ceil(altura × 2)` igual em 6,6 milhões de alturas testadas. Sem emenda nova entre páginas.
+- Residual: PDFs que alternam tamanhos de página, até ~0,6 px (simulação, sem captura).
+- `[~]` telas fora de 2×, dono `pdf-altura-1x`: a correção só age em WebKit com DPR 2. Em 1× os dois motores deveriam usar o mesmo passo
+  de 1/64 px, mas isso não foi medido.
+
+### GGB bloco 6 (atividades em `activities/`, como a 1.5.3)
+- Allowlist 59 → 58; os dois ajudantes movidos (`scripts/estado-travado-{projecao,pos-gesto}.mjs`) são varridos pela guarda normal.
+- Sete campos do boot comparados só app × app na prova de estado.
+- Quatro correções: texto alternativo sem corte de espaços (o hash dependia disso); busca da pasta da atividade; `title`/`view`/
+  `revision` no resultado; limite do estado sobre o JSON inteiro.
+- `estudo/activities.json` de builds antigos do porte não é migrado nem apagado: essas atividades deixam de aparecer (aceito).
+- Arquivos só do porte que já guardam `ses_local_N` ficam como estão (aceito).
+
+### Sessão do tutor e id do servidor (`8099271b`, `6a68bdbe`)
+- O servidor cunha o `ses_` e ele é gravado uma vez no descritor; o porte não inventa mais `ses_local_N`. Um connect por vez no app
+  inteiro, como `tutor-bridge-host.cjs:27,43-56`; navegar cancela a carga velha.
+- Se a gravação do id falha, ele fica em memória, é reusado e regravado no próximo ponto natural, sem timer
+  (`opencode-session-record.mts:16-60`). Fechar o app antes disso perde o id, como na 1.5.3.
+- DIFERENÇA ACEITA (Duet, 18/12): a fila de escrita fica presa durante a chamada ao servidor. Outras gravações da conversa que está
+  abrindo esperam o servidor, só quando ele não responde. A 1.5.3 não tem fila; no porte é ela que impede dois connects de criarem
+  duas sessões. Todos os prazos são os da 1.5.3 (`opencode-http.cjs:19-20,82-91`).
+  - Desde `5c76024b` o registro de ferramentas sai da fila: o teto cai de ~130 s para ~30 s na conversa principal e ~60 s na antiga
+    (GET 30 + POST 30). Números CALCULADOS pela soma dos prazos, não medidos.
+
+### Promoção da Livre, conversa promovida e busca de estudo (`21111bb2`, `2535b1f1`)
+- Erro depois do commit da promoção vai ao log e não desfaz mais nada (`free-promotion-host.cjs:140-171`). Antes o porte apagava a
+  pasta da matéria recém-criada.
+- Abrir uma conversa Livre já promovida leva à matéria de destino (`session-library-host.cjs:66-75`); o resultado da busca abre no
+  destino certo (`study-host.cjs:30-84`).
+- Chat lateral e passividade gravam a matéria corrente. Builds antigos do porte gravavam sempre `curso-b1`: esses laterais ficam lá,
+  sem migração. É dado só do porte; a 1.5.3 nunca o escreveu.
+
+### Log fiel (`33678f92`, `21111bb2`)
+- `ts` em ISO, como a 1.5.3, e "Ver o log" com os campos extras.
+- `desk.log` passa a mascarar segredos e a cortar a frase em 4.000 caracteres (`log-entry.mjs:76-81`); antes a frase ia crua.
+- Com o tutor ocupado, o backup automático para antes do snapshot e não conta como backup que falhou (`study-backup-host.cjs:62-65`).
+
+### Ciclo da janela e cronômetro de estudo (`25285958`)
+- Quem decide os segundos é o núcleo da 1.5.3 (`statistics.cjs:364-384`). Antes o porte contava intervalos de até 300 s; a 1.5.3 para
+  em 90 s.
+- Medido em pares, janelas reais, 1.5.3 × porte no Mac: cobrir/descobrir, esconder/mostrar, minimizar/restaurar, mouse ativo, parado
+  mais de 120 s e fechar. Mesmo estado e mesma regra de contagem. A primeira contagem com o mouse ativo deu 15 s na 1.5.3 e 2 s no
+  porte: é o instante em que a sonda pegou o batimento de 15 s, não diferença do app.
+- DIFERENÇA ACEITA (Duet, 18/12): minimizar ou restaurar põe dois ids em `meta.seen` na 1.5.3 (o Electron dispara dois eventos por
+  gesto) e um no porte.
+  - A 1.5.3 só consulta essa lista para descartar repetidos (`statistics.cjs:262,278`); estado e segundos são iguais.
+  - A lista tem teto: guarda os últimos 4.000 ids e cai para 2.000 se o arquivo passar do tamanho máximo (`:49,251-252,268`). Com
+    menos ids, os antigos só duram um pouco mais.
+  - O formato é o mesmo (lista de textos), e a leitura da 1.5.3 (`:227-228`) aceita o arquivo gravado pelo porte. Conferido no código.
+- Dormir/acordar de verdade não foi medido, só simulado.
+
+### Endurecimentos e diferenças técnicas sem efeito visível
+- `ggb-cache`: recusa fuga do diretório (`../x`, `.. /fora`, `a:b/../../fora`) e NUL. No Windows `a:b` é aceito como ADS.
+- Logs do porte só com `SUMMA_NATIVO_DEBUG=1`; erro de `pintarPagina` segue silencioso na tela.
+- `limites-lateral-fiel` lê o nome antigo `sidechatDetachedBounds` e nunca o grava.
+- Recusar com "ocupado" em vez de esperar é paridade (`desk/desk-guards-host.cjs:46-52`); atividades esperam (`:42-44`).
+- pdf.js legacy: +34 ms no benchmark (141,1 × 107,4 ms, mediana n=7); a fase 2 mede.
+- Mínimo do macOS segue 13.0 (antes o porte declarava 11.0); 13.3 não aprovado.
+- As sete folhas do PDF: a 1.5.3 também as carrega (`desk/index.html:18-24`); o porte não carregava por defeito do empacotamento.
+
+### `[~]` abertos e donos
+| Lacuna | Dono |
+|---|---|
+| A busca de estudo não acha conversas principais, sessões Livre, PDFs nem arquivos da pasta da matéria (`search-sources.cjs`) | `busca-corpus-fiel` |
+| Laterais antigos do porte presos em `curso-b1` (dado só do porte, sem migração) | orquestradora (nós) |
+| Atividades: `piece-inspect` sem captura da folha (`desk/activity-host.cjs:198-214`); o resto fechou em `c305cf17` | `piece-inspect-captura` (a abrir) |
+| Matérias achadas no cofre pelo `_state.md` (`discoverCourses`/`mergeCourses`, `desk/courses.cjs`) | `materias-descoberta-cofre` |
+| `desk.log`: linhas da 1.5.3 que ainda faltam depois de `c305cf17` | `logs-153-lacunas-4` |
+| Promoções da Livre interrompidas: um diário ruim para a recuperação de todos no boot; a 1.5.3 segue para o próximo (`desk/free-promotion.cjs:300-351`, `free-boot-recovery.cjs`) | `recuperacao-promocao-fiel` |
+| Hora real em `course-conversations.mjs:115`, `chat/chat-conferir.mjs:64` e nos horários do chat principal (`chat-events`, `chat-turn`, `worklog/*`, `shim-boot.mjs` `tradutorTutor`) | `relogio-prova-src` |
+| Estudo: dormir/acordar de verdade no Mac (`desk/main.cjs:292-293`), só simulado | `estudo-sono-ocioso` |
+| Estudo no Windows e no Linux: sem evento de suspensão nem limite de 120 s parado (`desk/main.cjs:292-293,301`) | `estudo-sono-ocioso` |
+| Altura de linha: casos que o gerador lista sem regra (`RESULTADO-LINE-HEIGHT-LACUNAS.md`); recaptura no claro das telas tocadas | orquestradora (varredura) |
+| Lookbehinds do macOS 13 (prioridade baixa) | `macos13-pdfjs-polyfill` |
+
+### Disco
+- `target-tauri/debug` apagado sob a trava: 25.026.168 → 25.491.812 KiB livres. Novo build o refez e o livre caiu a
+  22.230.816; apagado de novo: 24.834.364 KiB (~25,4 GB). Piso para trabalho novo: 25 GB.
+- 18/12, 07:02–08:32: a suíte dos logs (`73d3b1ae`) parou na guarda de 25 GB do bundle, com 24.140.620 KiB livres. Apagar 14 restos nossos
+  regeneráveis (12 cópias de app e 2 caixas de teste, ~400 MB) só subiu o livre em ~19 MB; caiu até 23.638.696 KiB.
+- 18/12, ~08:35: Lucas afinou os snapshots locais do Time Machine (`tmutil thinlocalsnapshots`): **23.638.696 → 42.149.244 KiB** livres.
+  Conferido de novo depois do aviso do Duet das 08:41: 42.038.488 KiB. A guarda não foi afrouxada.
+- Suíte do Mac OK em `60cf65d7` (atividades + logs + line-height empilhados; CI 50273297564 9/9): `orq5/suite-line-height-60cf65d7.log`,
+  dados reais iguais. É prova antecipada: o topo muda com `atividades-legado-lugar` e a suíte final se repete no sha exato.
+
+### Aposentadas (branches mantidas)
+- `boot-batimento-fiel`; por atraso, refazer do topo quando chegar a vez: `estado-travado-p3-resync` `2b9d472c`, `despejo-float`
+  `4c8d0d86`, `alinhamento-estrutural` `76374b3e`, `sobre-par` `b0e872a5`, `xournal-plano-recaptura` `a183c694`.
+- Levantamento dos lotes 1–3 (conteúdo já na fase-1, conferido na base `0037fc23`):
+
+| Branch | Topo | Já na fase-1 por |
+|---|---|---|
+| prova-captura-windows | e530bf1b | árvore = `e7f49f32` (PR #1, merge `a1fa7550`) |
+| rust-a4-material-linux | 9107ad5a | árvore = `fb84c9c9` (PR #2, merge `a1fa7550`) |
+| rust-a3-keyring | aa16fa9c | PR #3 `af326bd8` (merge `8cb4fda8`) |
+| barra-janela-win-linux | ad852edd | PR #4 `199f909a` (merge `8f0d8404`) |
+| notify-win-linux | 5114d55e | PR #5 `58addefe` (merge `818b25bb`) |
+| instalacao-real | 22c9916a | PR #6 `e27d0491` (merge `3cab1384`) |
+| geometria-monitor-virtual | dedb9001 | árvore = `f80ee87c` (PR #7, merge `96d517c7`) |
+| notify-macos-bundle | 953691e5 | patch-id `39d72d70` = `bfbe5e88` (PR #8, merge `8bf0c25c`) |
+| leitores-de-tela-foco-macos | d3debd4f | PR #9 `9ea1e687` (merge `a7584dde`; variante mais nova `310e32b9`) |
+| leitores-de-tela-windows | 8eca891a | PR #9 `9ea1e687` |
+| leitores-de-tela-macos | c496cb90 | PR #9 `9ea1e687` (só docs/capturas) |
+| leitores-de-tela | 454eb831 | squash `9ea1e687` (PR #9) |
+| revisao-devin-paridade | 04c2e7f4 | `b5dbcc0a` (PR #11) |
+| fix-nota-markdown-args | 294c0008 | squash `c0911395` (PR #12) |
+| varredura-funcional-relatorio | f2c16ace | `dc06cbbf` (PR #13) |
+| mesa-node-windows | a9404d71 | `4c3253c2` (PR #15) |
+| ambitus-random-windows | 6aefb45a | `2e72409f` (PR #16) |
+| anotacao-remover-confirmar | 2db2a014 | squash `d79b0232` (PR #17) |
+| fix-barra-menu-refcell-linux | 66e88f12 | `16af8383` (PR #18) |
+| notas-pasta-materia | 4e4b7ada | squash `e9d4314a` (PR #19) |
+| bug1-restaurar-curso-ativo | 2c97b9f6 | squash `76f27789` (PR #20) |
+| fix-platform-getconfig | bd782609 | squash `81881199` (PR #21) |
+| cofre-auth-home-windows | b84a5277 | `541f7f9e` (PR #22; `git cherry` = `-`) |
+| notify-foco-windows | b10deb45 | squash `013fda08` (PR #23) |
+| notify-foco-windows-prova-vermelha | 5588ea41 | prova vermelha do PR #23 `013fda08` |
+| bug-7-red | 5a112303 | teste idêntico vindo do PR #24 `03155780` |
+| bug-7-native-openers | b4baeaa5 | árvore = PR #24 `03155780` |
+| gate-proof-seeds | ebd7dc1c | árvore = PR #26 `d6bd3a1a` (sementes removidas depois em `ebb9d4b5`/`b7b893fa`) |
+| item-a-migracao-userdata | 7b1b41fe | squash `ef9d7932` (PR #29); reescrito depois em `491d4e5f` |
+
+Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` foi retirada na própria branch (`b9a06818`); 3 commits entraram no PR #10 `e8399f62`; a fase-1 resolveu por `pdf-escala` + `pdf-linux-titulos` (`467d4c6`/`11ca099c`), PDF Linux `[x]` em `PARIDADE.md:164`.
+
+## MERGES E REGISTROS — 18/12/2026, 2ª parte (orquestradora 5; Duet 10:24 BRT, "Sim, manda" do Lucas)
+
+### Merges (ff, CI 3 OS + suíte do Mac OK no sha exato; merge ≠ `[x]`)
+| De → para | Fatias | CI | Suíte do Mac |
+|---|---|---|---|
+| `15f0f13f` → `c305cf17` | atividades-lacunas-3, logs-153-lacunas-3, atividades-legado-lugar | 50292992199 (9/9) | `orq5/suite-atividades-legado-c305cf17.log` |
+| `c305cf17` → `dc278c2d` | line-height-lacunas | 50299634417 (9/9) | `orq5/suite-line-height-dc278c2d.log` |
+| `dc278c2d` → `8dc6cda4` | matérias ocultas | 50316241359 (9/9) | `orq5/suite-materias-ocultas-8dc6cda4.log` |
+
+- Contagem do `PARIDADE.md`: 40 `[x]`, 20 `[~]`, 0 `[ ]`. O `[~]` novo é a descoberta de matérias no cofre.
+
+### Atividades antigas (`c305cf17`)
+- Ficam na pasta original, como na 1.5.3. Prova com a loja real da 1.5.3 e dados sintéticos: 4 de 4 arquivos com os mesmos bytes,
+  nenhuma pasta nova, e ler não grava nada (`orq5/prova-atividade-legado-153-c305cf17.log`).
+
+### Matérias ocultas
+- O porte gravava textos em `hiddenCourses`; passa a gravar só `{id, path}`, como a 1.5.3 (`desk/config.cjs:116-121,208-211`).
+  Textos de config antiga do porte são lidos e viram `{id, path: ""}`.
+- Promover a Livre regravava a config crua e podia manter os textos: corrigido (`free-promotion-host.cjs:138`).
+- A restauração punha `desk.panels` antes das opções; na 1.5.3 ele é a última chave. Era só ordem, sem efeito na leitura: corrigido.
+- Prova: backup gerado pela 1.5.3 (`scripts/gerar-backup-153.mjs`, dados sintéticos) restaurado no porte dá a mesma config, byte a byte.
+
+### Defeito herdado mantido (Duet, 18/12)
+- Com `desk.json`, a busca da 1.5.3 indexa a conversa duas vezes (a segunda como `pi`) e mostra a linha repetida. O porte copia.
+  Fatia `busca-corpus-fiel`, critério de 0 diferenças nos dois cenários.
+
+### Limpeza das worktrees antigas
+- Pedido do Lucas. 101 removidas sem `--force`: HD de 1 TB de 196.861.620 para 265.023.580 KiB livres (~65 GiB). Branches mantidas.
+- Trabalho só local guardado antes: commits `6d766471` (`fix-barra-titulo`) e `182f11fe` (`perfil-prova`), sem envio ao GitHub; 30 capturas
+  e 2 logs em `/Volumes/Hd 1tb/arquivo-worktrees/t3/`.
+- As 20 últimas saíram em seguida, também sem `--force` (caches nossos apagados antes): HD com 280.727.996 KiB livres. Total: 121
+  worktrees, ~80 GiB.
+
+## MERGES E REGISTROS — 18/12/2026, 3ª parte (orquestradora 5; Duet 18/12 ~19:20 BRT)
+
+### Merges (ff-only, CI 3 OS no sha exato + suíte do Mac verde; merge ≠ `[x]`)
+| De → para | Fatias | CI | Suíte do Mac |
+|---|---|---|---|
+| `96b05bd1` → `56aa22b4` | sem-pkill (harness item 4; código `b11b978b`) | 50357412040 (9/9) + fase-1 50371979930 (9/9) | `orq5/suite-sem-pkill-b11b978b.log` |
+| `56aa22b4` → `d305177c` | lote: `c2de58a6` (opencode-orfaos) + `d1470bfc` (roteiros-altura-linha), commits separados (`f39ed045`, `d305177c`) | 50379530007 (9/9) | `orq5/suite-lote-orfaos-roteiros-d305177c.log` |
+| `d305177c` → `4644a278` | matérias descoberta no cofre + notas (`37fc1fb7`) | 50379534707 (9/9) | `orq5/suite-materias-notas-4644a278.log` |
+
+- Contagem do `PARIDADE.md`: 44 `[x]`, 16 `[~]`, 0 `[ ]` (nenhuma caixa mudou: merge não é `[x]`).
+- **sem-pkill**: encerramento só do pid lançado (caminho exato do executável + hora de início, reconferido antes de cada sinal; SIGTERM e espera antes de SIGKILL; nunca nome/pgrep; Preview nunca encerrado); suíte do Mac 17/17 + atualizador 4/4; dados reais 3283 arquivos intactos. O push da fase-1 não rodou CI pelo `[skip ci]` do topo; CI disparado à mão (50371979930, 9/9).
+- **opencode-orfaos + roteiros-altura-linha**: `c2de58a6` faz a migração não copiar `opencode-servers.json` (o porte só encerra servidor que ele abriu); `d1470bfc` traz definições de telas, helpers comuns e testes; CI 9/9 no topo; suíte do Mac verde (reais 3283 md5 igual).
+- **matérias/notas** (`37fc1fb7`): descoberta no cofre/ocultas (`6db17d3a`..`91b65083`), `pasta_curso_do_dir` (`789cfc35`) e notas (`37fc1fb7`), merges `470e9a1f`/`ab670b0e`; `Cargo.toml`/`Cargo.lock` só com a aresta direta `icu_normalizer` (2.4.0 já no lock). Item do cofre segue `[~]` até revisão/captura do Duet.
+- **CI (rede dos runners)**: durante ~19:45–20:10 o CI do lote e o de matérias falharam só por rede dos runners do GitHub (`failed to bundle project: io: Connection refused` ao baixar NSIS 3.13/nsis_tauri_utils; depois `unable to access github.com ... 503/Connection refused` em 3 jobs de checkout), sem relação com o código. Reexecutado/disparado de novo; os runs 50379530007 e 50379534707 são os verdes usados nos merges. O run 50371772492 ficou `queued` sem jobs após `rerun --failed` e não foi usado.
+
+### Decisões do Duet 18/12 (~19:20 BRT; Lucas "Sim, manda")
+- `adocao-pacote-fiel` não entra ainda; correções: (1) confirmar por grep que não copia `opencode-servers.json` nem `opencode.db`; (2) preservar extras crus do config como `writeConfigPreservingExtras` da 1.5.3, com teste; (3) imagens de conversa externalizadas como a 1.5.3 (`conversations/attachments/<engine>-<uuid>/<sha256>.<ext>`), com prova; (4) poda da allowlist só se a guarda acusar órfã na base (confirmado: acusa `backupPreguicoso`; com a poda, 57 entradas ok). Entra após matérias.
+- `cofre-indisponivel` OK com ajuste: leitura do cofre que dá certo sem marcador grava o marcador, com teste; relatório diz o que a 1.5.3 faz com cofre fora; novo CI; entra após matérias.
+- `desklog-chave-crua` (nova fatia pequena): no cenário "destino apareceu antes do rename" da promoção Livre, gravar a chave crua `err.freews.destAppeared` no `desk.log` igual à 1.5.3 (o porte grava a frase).
+- Docs entram depois dos merges (esta entrada).
+- Subagentes: até 4, Command Code, DeepSeek V4.1 Flash `max`; `[x]` só com captura dos dois lados.
+
+### Subagentes (18/12 ~20:40)
+- Vivas 3/4 via Command Code DeepSeek V4.1 Flash max: `adocao-pacote-fiel` correção (push `533b1154`), `cofre-indisponivel` ajuste (push `de47a471`), `desklog-chave-crua` nova fatia (push `534a2277`); CIs em voo.
+- Aguardam a vez: `adocao-pacote-fiel` e `cofre-indisponivel` (após matérias), `desklog-chave-crua`, docs desta entrada.
+
+## MERGES E REGISTROS — 18/12/2026, 4ª parte (orquestradora 5; Duet 18/2x BRT)
+
+### Lote único (ff-only, commits separados; CI 3 OS + suíte do Mac no topo exato)
+| De → para | Fatias | CI (sha exato) | Suíte do Mac |
+|---|---|---|---|
+| `73db4880` → `a747fe52` | lote: `665bfb64` (desklog-chave-crua) + `b4de2062` (cofre-indisponivel) + `5a51f997` (adocao-pacote-fiel); merges separados `bb5f384d`, `f02a676c`, `a747fe52` | desklog 50384205672 (9/9 em `665bfb64`); cofre 50388714265 (9/9 em `b4de2062`); adocao 50388989821 (9/9 em `5a51f997`); lote 50393295675 (9/9 em `a747fe52`) | `suite-desklog-chave-crua.log`, `suite-cofre-indisponivel-b4de2062.log`, `suite-adocao-pacote-fiel-5a51f997.log`, `suite-lote-desklog-cofre-adocao-a747fe52.log` — todos `### SUITE OK`, reais 3283/md5 `fb01309e…` iguais |
+
+- Contagem do `PARIDADE.md` (Duet 18/12, itens só do Lucas fora da conta; `notEncrypted` novo `[~]`): 44 `[x]`, 14 `[~]`, 0 `[ ]` (58 itens; antes 44/13/57). Nenhuma caixa virada por merge; a `[~]` nova remanescente é prévia/lista de versões do Backup (Duet 18/2x) e `err.opencode.notEncrypted` sem caminho no porte (dono: thread/verificação); mascote dormindo saiu do escopo (fora: inalcançável na 1.5.3). Os 4 itens só do Lucas (`notify`, Acessibilidade, atualizador em produção, `components` do Sobre) viraram "teste final do Lucas" no PARIDADE e passos 18–21 em `DEVIN.md §8`.
+
+### Lote (`a747fe52`, mesa 18/12 22:00)
+- **desklog-chave-crua** (`665bfb64`; base `56aa22b4`, sync `73db4880`): `mensagemLivre` (`\uE000`+chave) em `livre-shim.mjs`; os `ErroLivre` de `err.freews.*` em `livre-promocao-store.mjs`, `livre-metodos.mjs` e `livre-materiais.mjs` viram mensagem-cabo. No cenário da recuperação, o `desk.log` grava `conclusão do diário <token> recusada pelo store: \uE000err.freews.destAppeared`, como a 1.5.3 (`free-workspace-promotion.cjs:167`, `free-promotion.cjs:334`); a tela segue traduzida por `translated()`. Testes 67/67, par 1.5.3 14 cenários/0 diferença semântica, `npm` 1855/0/3, `check` 605, `fidelidade` 673, `tear` 200/200. Duet: `desk.log` é arquivo, não tela; prova de bancada + par 1.5.3 com 0 diferença basta para esse ponto; não fecha `[x]` sozinho.
+- **cofre-indisponivel** (`b4de2062`; sync `73db4880`): leitura boa sem marcador cria `opencode-key.salva` vazio (`marcar_chave_lida` em `chave_para_serve_com` e `testar_chave_guardada_com`), sem linha no `desk.log`; casos ruins não criam. Relatório traz o que a 1.5.3 faz com cofre fora (`has()` = `opencode-key.bin`; sem arquivo → sem chave; com arquivo e cofre fora → `não lida`/`unreadable`). Rust 485/0/1, Node 1847/1844/0/3, check 601, fidelidade 673, tear 200/200. CI 50379163695 teve 1 falha de infra (`hdiutil: Resource busy`); rerun verde.
+- **adocao-pacote-fiel** (`5a51f997`; base `91b65083` + correções + sync `73db4880`): `casca_config_gravar` (Rust) preserva extras crus como `writeConfigPreservingExtras` (topo, `desk`, `desk.panels[i]` por índice, `courses[i]` por id); a adoção externaliza imagens em `conversations/attachments/<engine>-<uuid>/<sha256>.<ext>` com `{attachment,mimeType,source?,bytes}` (reusa `anexos-conversa.mjs`/`casca_conversa_anexo_gravar`); grep 0 de `opencode-servers.json`/`opencode.db`; poda da allowlist de `backupPreguicoso` justificada porque a guarda acusa órfã com a lista da base (57 entradas ok). `gerar-shim-casca.mjs` após união mantém `busca-texto-caminhos|busca-rotulos-fontes|busca-extracao|busca-consulta|busca-resolucao|busca-fontes-shim|livre-promocao-store|livre-recuperacao|adocao-pacote` (nenhuma entrada perdida; ver `diff-adocao-pacote-app-ebc654d7.diff`). Testes 10/10 + prova 9 casos contra a 1.5.3; Rust 454/0/1; Node 1826/1823/0/3.
+- Diffs em `orq5/diff-desklog-chave-crua-app-665bfb64.diff`, `orq5/diff-cofre-indisponivel-app-0e094f09.diff` e `orq5/diff-adocao-pacote-app-ebc654d7.diff`; relatórios nas `RESULTADO-*` respectivas.
+
+### Decisões do Duet 18/2x (Lucas aprovou)
+- `desklog-chave-crua` OK ff-only `665bfb64`; podia ir em lote com cofre e adocao se os dois CIs fechassem 9/9 no sha exato (50388714265 e 50388989821 fecharam) — lote feito em `a747fe52`.
+- Captura: `[~]`→`[x]` segue só com captura dos dois lados e após a varredura de line-height; nenhum `[x]` novo por merge.
+- Levantamento só de leitura das chaves cruas fora de `err.freews.*`: `orq5/levantamento-desklog-chaves-fora-freews.md`. Uma diferença confirmada (`err.opencode.badKey`/`vaultUnavailable`/`notEncrypted` em `chave não guardada:`/`opencode-host.cjs:203` × `provedores-shim.mjs:235-239`); abrir fatia pequena `desklog-chave-opencode`. Os demais sítios avaliados são texto comum/fs/bridge, `err.freews.*` já coberto ou linha inteira traduzida.
+- Próximos: 4 subagentes Command Code DeepSeek V4.1 Flash `max` nos itens `[~]` do PARIDADE que destravam captura (WIP ≤5; conferir piso de disco antes).
+- **CI (nova fatia própria; diff para OK do Duet antes do merge):** CI de cada fatia = build do app + testes nos 3 sistemas, SEM gerar instaladores; instaladores só quando a fatia toca atualizador, empacotamento ou o próprio workflow, e uma vez por dia no topo da fase-1 (agendado); nada de afrouxar testes nem pular etapas além dos instaladores.
+
+### Duet 18/12 (2ª mensagem) — escopo 1:1, prova do mascote e candidatos a corte
+- **(A) Código morto:** item, tela ou estado que nenhum caminho real da v1.5.3 alcança (prova por `git grep` com `file:line` de quem chama, ou ausência de chamador) sai do porte; marcar no `PARIDADE.md` como "fora: inalcançável na 1.5.3" com a prova; não precisa de captura; listar cada um no MARCO para o Duet conferir; na dúvida, não corta.
+- **(B) Funções antigas que ainda aparecem na 1.5.3:** só levantamento read-only, nada cortado; escrever `orq5/candidatos-corte.md` com até 15 itens (nome em português simples, onde aparece para o usuário, custo de portar — itens `[~]`/fatias que destrava — e por que pode ser antiga); o Lucas escolhe; até lá tudo segue no 1:1. Avisar no MARCO quando estiver pronto.
+- **Mascote dormindo (prova):** `sleepy` só existe em `desk/src/mascote/mascote-humor.mjs:14,45` e testes (`mascote.test.mjs:61-62`), sem chamador de produção; `mascoteView` é o único caminho a `data-humor` (`mascote.mjs:66-67`), `createMascote` inicializa `state={mood:humor,wave:false,float:true}` (`:122`), e o único `createMascote` da 1.5.3 é `guide.mjs:180` (`humor:'pensando'`, ∇ fixo do Guia vazio, `guide.mjs:148-150,180-181`); `mascoteMarkup` só é chamado por `phone-cast.cjs:44-47` (`PHONE_CAST` `:28-32`: ∫ normal, Σ pensando, ∇ aflita); o CSS de `sono` (`trio.css:50-58,74-75`) nunca é ativado. Mascote visível hoje na 1.5.3: só o ∇ do Guia vazio e os estáticos da página do celular. Avatar `mascote-dormindo-estado` cancelado; item no PARIDADE como **fora: inalcançável na 1.5.3**; nenhuma captura.
+- As outras 3 fatias em andamento não param (prévia-backup-estado, piece-inspect-captura, relogio-prova-src).
+
+### Duet 18/12 (3ª mensagem) — itens do Lucas, regra (2) e limpeza do Mac
+- **Itens só do Lucas (fora da conta de abertos):** `notify` (banner/clique, inclusive Windows instalado), Acessibilidade (VoiceOver/NVDA), Atualizador Tauri em produção e `components` do Sobre viraram **"teste final do Lucas"** no `PARIDADE.md` (não são mais `- [~]`) e passos 18–21 do Roteiro do Lucas em `DEVIN.md §8`. Conta antiga: 44 `[x]` / 17 `[~]` / 61; nova: 44 `[x]` / 13 `[~]` / 57 (`contar-paridade.sh`).
+- **Regra (2) — nada de ferramenta nova para um item só; revisão das 4 fatias em andamento:** todas as 4 seguem. `previa-backup-estado` só acrescenta opção ao `estado-travado`/`par-telas` existente (autorizado pelo Duet em 18/2x); `relogio-prova-src` é correção do relógio de prova usado por várias telas (não é de um item só); `piece-inspect-captura` é paridade de app (`piece-inspect`), sem ferramenta de captura; `desklog-chave-opencode` é correção de chave crua no `desk.log`, sem infraestrutura nova. Nenhuma cria sonda/harness de captura novo exclusivo de um item; se o Duet entender que a opção do `estado-travado` é ferramenta nova, parar `previa-backup-estado` (ainda não mesclada).
+- **Mascote:** **fora: inalcançável na 1.5.3** confirmado no `PARIDADE.md`; o ∇ `pensando` do guia vazio é alcançável e continua no porte (`casca-real/src/guide.mjs:176-182` idêntico à fiel; `verify:fidelidade` 673) e no PARIDADE (o bloco `fora` registra e aponta o item `[x]` de atalhos/⌘/).
+- **CI sem instaladores (fatia própria, aguardando OK do Duet, sem merge):** worktree `/Volumes/Hd 1tb/summa-slices/ci-sem-instaladores`, branch `t3/ci-sem-instaladores` (base `23d7a20c`): `.github/workflows/summa-nativo-tauri-builds.yml` constrói o app sem instaladores + testes nos 3 SOs (job `testes`); novo `.github/workflows/summa-nativo-tauri-instaladores.yml` roda instaladores em push de `t3/**` que toque atualizador/empacotamento/workflows, workflow_dispatch e `schedule` (inerte enquanto o arquivo não estiver no branch padrão `main`; nada escrito em `main` — DECISÃO PARA O DUET no MARCO). `tests/instalador-windows-aumid.test.mjs` só aponta para o arquivo novo, sem tirar asserção. Diff do workflow no MARCO; nada mesclado sem OK.
+- **candidatos-corte.md:** escrito em `/Volumes/Hd 1tb/summa-slices/orq5/candidatos-corte.md` (15 itens, read-only; nada cortado; conteúdo inteiro colado no MARCO).
+- **Limpeza do Mac 18/12:** caches do porte em `~/Library/Caches/summa-nativo` caíram de 3,5 GiB para 573 MiB (saíram `target-tauri` 2,1 GiB, 954 dirs `iso-*` 542 MiB, `atualizador-teste-work` 152 MiB e builds antigos `casca-*-prova`, `fix-paleta-2-prova` 26 MiB, `plano-lacunas-prova` 77 MiB, `pdf-legacy-prova` 26 MiB; `ref153` 569 MiB ficou por ser a referência em uso). df `/` antes da limpeza de caches: 37.336.980 KiB; depois: 37.331.600 KiB (e 37.311.916 KiB ao fim; a flutuação é de outros processos/snapshots locais, não do porte). Worktrees removidas via `git worktree remove`: HD `adocao-pacote-fiel`, `cofre-indisponivel`, `desklog-chave-crua`, `logs-153-lacunas`, `lote-desklog-cofre-adocao`, `lote-orfaos-roteiros`, `materias-notas-fila`, `sem-pkill`, `turno-reabrir`, `tutor-blocos`, `restauro-layout-fiel`, `restauro-curso-fiel` (esta só tinha 1485 arquivos apagados, 0 untracked/modificado; conteúdo no branch); `.t3` `t3-orquestradora-3-*`, `t3-orquestradora-4-*`, `summa-nativo-fase-0-*` (branch preservado), `t3-043235e0-*` (commit local `27873d79` em `t3/b11-r3capturas-recaptura`, tar.gz em `orq5/arquivo-worktrees/b11-r3capturas-recaptura-27873d7984673a51ba2d54fe35108e87394f49b0.tar.gz`) e `t3-98ec83b9-*` (commit local `091d9363` em `t3/geogebra-export-pixel-evidence`, tar.gz em `orq5/arquivo-worktrees/geogebra-export-pixel-evidence-091d93635b9b9ad8d591490a5737f78e25c94203.tar.gz`). Nenhum push nesses branches. Mantidas: as 4 worktrees de subagentes ativos (`piece-inspect-captura`, `previa-backup-estado`, `relogio-prova-src`, `desklog-chave-opencode`), a da orquestradora, `fase-1`, o repo principal e as pendentes `fix-paleta-2`, `fix-pastas-2` (`macos13-pdfjs-polyfill`), `p3-resync`, `xournal-captura-fix` (`captura-pdf-par`). Sem tocar em `~/Documents`, `Downloads`, `Movies`, `CloudStorage`, `~/Developer/summa`, `~/.local/share`, Lixeira, Time Machine ou `opencode.db`.
+- **Achado da limpeza (18/12, Duet):** a limpeza apagou `atualizador-teste-work/pacote-0.1.0.app` (artefato preservado do harness `updater-teste/executar.mjs:27-29,282-285`), fazendo o `test:atualizador` falhar; os artefatos foram regenerados com os builds de teste (`pacote-0.1.0.app`, `pacote-0.1.1.app.tar.gz`, `.sig`) e o `test:atualizador` passou 4/4. Caminho e `atualizador-teste-chaves/` estão agora na lista de exclusão da regra 8 (nunca mais apagar).
+
+### Entrega `desklog-chave-opencode` (18/12, aguardando OK do Duet; não mesclada)
+- **Branch/worktree:** `t3/desklog-chave-opencode` em `/Volumes/Hd 1tb/summa-slices/desklog-chave-opencode` (base `23d7a20c`); código/CI **`f403bcd8`**, topo da branch **`281eb981`** (2 commits de relatório `[skip ci]`; mesmo código).
+- **CI:** run `50403523513` `completed/success` no `headSha` `f403bcd87c97df9023d8bdf4f58f35b412279aad` (3 SOs verdes; jobs `checagem rápida` + `instaladores` etc.).
+- **Diff (code sha):** `provedores-shim.mjs` (+43), `casca.html` (+45, regenerado 2×: 2ª `shim inalterado`), `src-tauri/src/cofre.rs` (+140), `tests/casca-logs-provedores.test.mjs` (+75): 4 arquivos, +268/−35.
+- **O que faz:** o `catch` de `casca_cofre_gravar` em `provedores-shim.mjs` grava no `desk.log` `chave não guardada: \uE000err.opencode.vaultUnavailable` (ou `badKey`/`notEncrypted`, pelo código estável do host), mantendo o retorno/mensagem visível de hoje; `cofre.rs` devolve `CofreGravacao { outcome, masked }` sem texto do keyring; caminho do `auth.json` com `outcome:'vault'` grava a linha fiel (`opencode-host.cjs:203`).
+- **Vermelho/verde:** `tests/casca-logs-provedores.test.mjs` 18/24 (6 falhas) antes → 24/24 depois; bancada Node com a 1.5.3 real (`git archive v1.5.3 desk`) confirma as linhas cruas exatas para `vaultUnavailable`, `badKey`, `notEncrypted` e `auth.json`+`vaultUnavailable` (U+E000, sem a chave). Gates: `npm run check` 624 arquivos (guarda 57/149), `npm test` 1892/1889/0/3, `verify:fidelidade` 673, `test:tear` 200/200, `git diff --check` limpo, `cargo test --lib --offline` 535/0/1.
+- **Relatório:** `summa-nativo/tauri/RESULTADO-DESKLOG-CHAVE-OPENCODE.md` (118 linhas). **Lacunas:** `notEncrypted` não tem caminho no porte (cofre do SO grava direto; `opencode-key.salva` é vazio) — mapeado no shim; retorno visível segue `freeModels.save.noVault` sem U+E000; só cofre falso injetado (Keychain/Secret Service/Credential Manager reais e `#[ignore]` não rodaram); nenhuma captura nem `[x]` nova.
+
+### Duet 18/12 (4ª mensagem) — cortes do Lucas, pendências do desklog, CI e limpeza
+- **Cortes escolhidos pelo Lucas:** cortar #1 Pi antigo (leitura/handoff de sessões `.jsonl` legadas); #6 só "Versionar no Git" do Backup (`.mesa-git`), mantendo backup próprio, prévia e lista de versões; #8 atualizador próprio Electron + legacy-bundle `Mesa de Estudos.app` (Tauri updater segue). Manter 1:1: #2 Conferir Xournal++, #3 GeoGebra, #4 Ambitus, #5 Livre, #7 compartilhar/importar, #9 Foto do celular, #10 Sidechat (passividade por enquanto), #11 cartões/peças, #12 Plano, #13 Caderno, #14 Livros, #15 Calculadora. Regras: uma fatia por corte (ou lote ≤3), só código do porte, dados do usuário intocados; PARIDADE "fora: cortado pelo Lucas 18/12", remover `[~]` ligados; diff+lista no MARCO antes do merge; CI 3 SOs + suíte.
+- **Fatia `corte-pi-antigo` (4ª vaga) lançada:** worktree `/Volumes/Hd 1tb/summa-slices/corte-pi-antigo`, branch `t3/corte-pi-antigo`, base `7a621fbe`; pedido `orq5/pedido-corte-pi-antigo.md`; escopo só Pi `.jsonl` antigo, preserva Claude/OpenCode legado e `.jsonl` no disco.
+- **CI schedule:** decisão do Duet: nenhuma das 3 opções; tirado `schedule` inerte e acrescentado `summa-nativo/fase-1` em `push.branches` com os mesmos paths, mais `workflow_dispatch`. Ajuste no branch `t3/ci-sem-instaladores` (diferença `orq5/diff-ci-ajuste-workflow.diff`, 5+/12−); CI novo `8ec4782f`: instaladores `50407591603` verde 3 SOs e builds `50407608578` verde (Linux/macOS verdes no attempt 1; Windows falhou no flake `opencode_orfaos::testes_orfaos_integracao::partida_seguinte_recolhe_so_o_orfao_do_ledger_e_preserva_o_vizinho`, reexecutado attempt 2 verde). **Mesclado ff-only em `8ec4782f` e pushado** (autorização condicional do Duet cumprida; builds E instaladores verdes no sha exato); fase-1 agora em `8ec4782f`.
+- **desklog-chave-opencode (OK condicional do Duet):** mensagem visível conferida por escrito — 1.5.3 `opencode-host.cjs:202-204` devolve `message: freeModels.save.noVault` para falha de save (cofre indisponível ou badKey), exibida em `#cfg-opencode-status` por `free-models.mjs:228-232,239` (texto pt-BR `pt-BR.json:1431` "O cofre do sistema não está disponível; a chave não foi guardada."); chave inválida de forma no teste é `freeModels.test.shape` (`freemodels.core.js:206-218`; `pt-BR.json:1446`), exibida no mesmo `#cfg-opencode-status`; o porte devolve os mesmos `MENSAGENS_DESFECHO.vault/shape` (`provedores-shim.mjs:53-63,213-219,249-266`) e usa `free-models.mjs` byte-idêntico (cmp OK; `verify:fidelidade` 673) → paridade mantida. `notEncrypted` sem caminho no porte anotado no PARIDADE como `[~]` com dono (44/14/0 = 58). Suíte Mac rerun `### SUITE OK` em `281eb981` (log `orq5/suite-desklog-chave-opencode-281eb981.log`; janela 17/17 111,6 s; atualizador 4/4; reais 3283 md5 `fb01309e` iguais; bundle md5 `d69c185d...`); primeira rodada falhou em `atualizador=1` porque a limpeza apagou `atualizador-teste-work/pacote-0.1.0.app`; artefatos regenerados (`pacote-0.1.0.app`, `pacote-0.1.1.app.tar.gz/.sig`) e caminho agora excluído da limpeza (regra 8). Aguarda sync com fase-1 atual + CI 3 SOs no sha sincronizado + `### SUITE OK` no mesmo topo.
+
+### Duet 18/12 (5ª/6ª mensagens) — flake aceito, cortes #6/#8, estudo-sono-ocioso, 3 entregas
+- **`fix-teste-orfaos-win`:** causa aceita pelo Duet (CIM/PowerShell 2 s sob carga; porte fiel à 1.5.3); correção só de teste OK pela regra de 17/12 (asserção estrita, sem pular plataforma). Branch `t3/fix-teste-orfaos-win` commit **`09bfefcf`** (worktree `/Volumes/Hd 1tb/summa-slices/fix-teste-orfaos-win`, base `a46d7ea8`); CI run `50419178125` **completed/success nos 3 SOs** (inclui `testes (windows)`); **mesclado ff-only em `09bfefcf` e pushado**; diff no MARCO anterior.
+- **`desklog-chave-opencode`:** confirmação file:line da mensagem visível aceita; ressincronizado depois do fix no topo **`a9122bbb`**; CI run **`50422042952` completed/success nos 3 SOs** e suíte Mac `orq5/suite-desklog-chave-opencode-a9122bbb.log` com `### SUITE OK` (head a9122bbb, 17/17 janela 123,1 s, atualizador 4/4, reais 3283 md5 `fb01309e` iguais, bundle md5 `ab9ffb16…`); **mesclado ff-only em `a9122bbb` e pushado**; fase-1 passou a `a9122bbb`.
+- **Xournal:** nenhum corte por enquanto; NÃO mexer em código de Xournal até o Lucas decidir (lista levada ao Lucas).
+- **3 entregas prontas para processar (sync/CI/suíte/MARCO; mesmo critério):** `previa-backup-estado` código/CI `f2a8f4bf` (run 50405933654 verde 9/9; worktree limpa), `piece-inspect-captura` código/CI `4e2b1e33` (topo `485f13d6` relatório `[skip ci]`; CI 50410353682 verde), `relogio-prova-src` código/CI `ae4e7a7d` (topo `4b353e80` relatório `[skip ci]`; CI 50406893362 verde).
+- **Plano dos 14 (`orq5/plano-14-abertos.md`):** escrito em 18/12 21:40; 14 itens `[~]` ordenados do mais barato ao mais caro com custo, bloqueios/dependências e prova pelo código (nenhum fecha só por código hoje). Próximas fatias escolhidas por essa ordem.
+- **Subagentes:** 4 rodando após a 2ª leva — `corte-pi-antigo` (base 7a621fbe), `corte-git-backup` (base a46d7ea8), `corte-updater-antigo` (base a46d7ea8), `estudo-sono-ocioso` (base a46d7ea8); depois lançadas `plano-fechar` e `livros-placeholder-arxiv` (base `09bfefcf`), compensando as 2 vagas livres (total 4 rodando; disco ~38 GiB ≥15 GB). `corte-pi-antigo`/`corte-git-backup`/`corte-updater-antigo` já têm commits nas branches (processar/MARCO depois).
+- **CI sem instaladores já mesclado** em `8ec4782f` (builds `50407608578` attempt 2 verde e instaladores `50407591603` verde nos 3 SOs); docs seguintes em `a46d7ea8` (`notEncrypted` `[~]` com dono, contagem 44/14/58, exclusão de artefatos preservados na regra 8).
+

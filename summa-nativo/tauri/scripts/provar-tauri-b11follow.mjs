@@ -8,11 +8,11 @@
    Uso: node scripts/provar-tauri-b11follow.mjs <fimpar|notapar|notaguard|histpar> <claro|escuro> <foto.png> */
 import {spawn, execFile} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
-import {createHash} from 'node:crypto';
 import {deflateSync} from 'node:zlib';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {presetB11followPorte} from './semente-estado-travado.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -34,11 +34,6 @@ const BIN = path.join(APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');
 const runtime = path.join(BASE, 'casca');
 const iso = criarBaseIsolada('provar-tauri-b11follow');
 const T1 = 1780000000000;
-const SES_ID = 'ses_local_1';
-const SES_PATH = 'summa-nativo-b3';
-const CALL_ID = 'call_b11follow1';
-const TITULO_NOTA = 'Nota sintética da captura';
-const CONTEUDO_NOTA = 'Resumo sintético para o par visual do cartão Guardar.';
 const MARCADOR = {
   fimpar: 'fimpar-dialog-aberto',
   notapar: 'notapar-pendente',
@@ -148,52 +143,10 @@ if (!existsSync(BUNDLE)) throw new Error(`bundle ausente: ${BUNDLE} (build assin
 rmSync(APP_NOVO, {recursive: true, force: true});
 cpSync(BUNDLE, APP_NOVO, {recursive: true});
 mkdirSync(BASE, {recursive: true});
-rmSync(runtime, {recursive: true, force: true});
-mkdirSync(path.join(runtime, 'estudo'), {recursive: true});
-const PASTA_CURSO = path.join(runtime, 'curso-b1');
-mkdirSync(path.join(PASTA_CURSO, 'material'), {recursive: true});
-writeFileSync(path.join(runtime, 'config.json'), `${JSON.stringify({
-  vaultPath: '', runtimePath: runtime, piPath: '', claudePath: '', xournalPath: '',
-  opencodePath: ambiente_fake_path(),
-  courses: [{id: 'curso-b1', name: 'Estudo (B.1)', path: PASTA_CURSO, color: '#graphite'}],
-  hiddenCourses: [],
-})}\n`);
-writeFileSync(path.join(runtime, 'estado.json'), `${JSON.stringify({
-  theme: tema === 'escuro' ? 'dark' : 'light', uiLanguage: 'pt-BR',
-  chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3',
-  bounds: {x: 69, y: 49, width: 1191, height: 763},
-})}\n`);
-writeFileSync(path.join(runtime, 'estudo', 'tutor-sessoes.json'), `${JSON.stringify({
-  counter: 1, current: SES_ID,
-  sessions: [{
-    id: SES_ID, path: SES_PATH, label: 'Conversa sintética da captura',
-    preview: 'Página marcada do guia', started: T1, engine: 'opencode',
-    origin: 'mesa', model: '', instruida: false,
-  }],
-  selecao: null, resumos: {},
-})}\n`);
-if (modo === 'notapar' || modo === 'notaguard') {
-  const chave = createHash('sha256').update(SES_PATH).digest('hex').slice(0, 40);
-  const cartao = {
-    schemaVersion: 1, id: 'card-11111111-2222-4333-8444-555555555555', kind: 'note',
-    session: SES_PATH, createdAt: T1 + 5000, state: {$: 'NoteStatus.Pending'}, answer: {},
-    title: TITULO_NOTA, content: CONTEUDO_NOTA,
-  };
-  writeFileSync(path.join(runtime, 'estudo', 'cards.json'), `${JSON.stringify({
-    sessions: {[chave]: {session: SES_PATH, cards: [cartao]}},
-  }, null, 2)}\n`);
-}
-let caminhoSeed = '';
-if (modo === 'histpar') {
-  caminhoSeed = path.join(BASE, 'fake-seed.json');
-  writeFileSync(caminhoSeed, JSON.stringify({sessions: {[SES_ID]: {messages: [
-    {id: 'msg_b11follow_u1', type: 'user', text: 'Mostra a página marcada do guia, por favor.', time: {created: T1}},
-    {id: 'msg_b11follow_a1', type: 'assistant', time: {created: T1 + 1000}, tokens: {input: 900, output: 120, reasoning: 0, cache: {read: 0, write: 0}}, model: {id: 'gpt-5-mini', providerID: 'opencode'}, content: [
-      {type: 'text', text: 'Aqui está a página 1 marcada do guia sintético:'},
-      {type: 'tool', id: CALL_ID, name: 'mesa_ler_pdf', state: {status: 'completed', input: {caminho: 'guia-sintetico.pdf', pagina: 1, marcas: [{x: 0.1, y: 0.2}]}, content: [{type: 'text', text: 'página 1'}, {type: 'image', data: gerarPngSintetico().toString('base64'), mimeType: 'image/png', page: 1, file: 'guia-sintetico.pdf'}]}, time: {created: T1 + 1000, completed: T1 + 2000}},
-    ]},
-  ]}}}));
-}
+const {caminhoSeed, pastaCurso: PASTA_CURSO} = presetB11followPorte({
+  base: BASE, runtime, tema, opencodePath: ambiente_fake_path(), modo, instanteMs: T1,
+  pngBase64: modo === 'histpar' ? gerarPngSintetico().toString('base64') : '',
+});
 const homeIso = path.join(BASE, 'home');
 rmSync(homeIso, {recursive: true, force: true});
 mkdirSync(homeIso, {recursive: true});

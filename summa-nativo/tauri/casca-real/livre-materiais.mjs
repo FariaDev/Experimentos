@@ -12,9 +12,13 @@
    escolhido. A loja de sessões vem de `livre-metodos.mjs`; I/O em deps. */
 import {
   ErroLivre, ID_LIVRE, MAX_BYTES_MATERIAL_LIVRE, MAX_TENTATIVAS_NOME_LIVRE, RE_SHA256_LIVRE,
-  nomeCandidatoLivre, slugPastaLivre, stemSeguroLivre, tetoMateriaisLivre, tetoRascunhoLivre,
+  mensagemLivre, nomeCandidatoLivre, slugPastaLivre, stemSeguroLivre, tetoMateriaisLivre, tetoRascunhoLivre,
   tetoTituloLivre,
 } from './livre-shim.mjs';
+import {normalizarOcultasConfig} from './config-shim.mjs';
+import {normalizarLayoutCarregado, sanitizarEstadoCurso} from './estado-shim.mjs';
+import {criarPromocaoStoreLivre} from './livre-promocao-store.mjs';
+import {criarRecuperacaoLivre} from './livre-recuperacao.mjs';
 
 /**
  * Os métodos de material sobre a loja de sessões. Deps de I/O:
@@ -24,6 +28,16 @@ import {
  * @param {any} sessoes @param {any} deps
  */
 function criarMateriaisLivres(sessoes, deps) {
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
+  const mensagemDeErro = (/** @type {unknown} */ erro) => erro instanceof Error ? erro.message : String(erro);
+  const store = criarPromocaoStoreLivre(sessoes, deps);
+
+  /** O `rememberPdfModel` dentro do try/catch do free-host.cjs:74,89. @param {any} escolha */
+  async function lembrarModeloPdfComLog(escolha) {
+    try { await deps.lembrarModeloPdf?.(escolha); }
+    catch (erro) { registrarLogFiel('tutor-pdf', 'info', `PDF salvo; modelo não lembrado: ${mensagemDeErro(erro)}`); }
+  }
+
   /** A assinatura `%PDF-` nos primeiros KB, como o `importPdf` fiel confere. @param {Uint8Array} bytes @returns {boolean} */
   function temAssinaturaPdf(bytes) {
     const janela = bytes.subarray(0, Math.min(1024, bytes.length));
@@ -66,11 +80,11 @@ function criarMateriaisLivres(sessoes, deps) {
     const atual = sessoes.buscar(registro.id) || registro;
     if (atual.materials.length >= tetoMateriaisLivre()) {
       await deps.apagarMaterial(entrada.path).catch(() => false);
-      throw new ErroLivre('TOO_MANY', 'limite de materiais da sessão atingido');
+      throw new ErroLivre('TOO_MANY', mensagemLivre('err.freews.tooMany'));
     }
     if (atual.materials.some((/** @type {any} */ material) => material.path === entrada.path)) {
       await deps.apagarMaterial(entrada.path).catch(() => false);
-      throw new ErroLivre('EXISTS', 'material já registrado');
+      throw new ErroLivre('EXISTS', mensagemLivre('err.freews.exists'));
     }
     sessoes.assertEscopo(escopo);
     try {
@@ -95,7 +109,7 @@ function criarMateriaisLivres(sessoes, deps) {
       const registro = sessoes.registroAtivoOuErro();
       sessoes.assertAberto(registro);
       if (registro.materials.length >= tetoMateriaisLivre()) {
-        throw new ErroLivre('TOO_MANY', 'limite de materiais da sessão atingido');
+        throw new ErroLivre('TOO_MANY', mensagemLivre('err.freews.tooMany'));
       }
       const escopo = sessoes.capturarEscopo(registro.id);
       const escolhido = await deps.escolherPdf();
@@ -119,7 +133,7 @@ function criarMateriaisLivres(sessoes, deps) {
         throw new ErroLivre('BAD_SOURCE', `caminho do PDF solto inválido: recebido ${JSON.stringify(caminho)}; esperado string não vazia.`);
       }
       if (registro.materials.length >= tetoMateriaisLivre()) {
-        throw new ErroLivre('TOO_MANY', 'limite de materiais da sessão atingido');
+        throw new ErroLivre('TOO_MANY', mensagemLivre('err.freews.tooMany'));
       }
       const escopo = sessoes.capturarEscopo(registro.id);
       return importarComEscopo(registro, escopo, caminho);
@@ -137,14 +151,14 @@ function criarMateriaisLivres(sessoes, deps) {
     try {
       bytes = await deps.lerBytesPdf(escolhido);
     } catch {
-      throw new ErroLivre('BAD_SOURCE', 'PDF não pôde ser lido');
+      throw new ErroLivre('BAD_SOURCE', mensagemLivre('err.freews.pdfUnreadable'));
     }
     if (!bytes || bytes.length === 0) throw new ErroLivre('BAD_PDF', 'PDF vazio');
     if (bytes.length > MAX_BYTES_MATERIAL_LIVRE) throw new ErroLivre('TOO_BIG', 'PDF acima do teto');
-    if (!temAssinaturaPdf(bytes)) throw new ErroLivre('BAD_PDF', 'arquivo não parece um PDF');
+    if (!temAssinaturaPdf(bytes)) throw new ErroLivre('BAD_PDF', mensagemLivre('err.freews.notPdf'));
     const digest = await deps.sha256Hex(bytes);
     sessoes.assertEscopo(escopo);
-    if (!RE_SHA256_LIVRE.test(digest)) throw new ErroLivre('VERIFY', 'cópia do PDF não confere com o original');
+    if (!RE_SHA256_LIVRE.test(digest)) throw new ErroLivre('VERIFY', mensagemLivre('err.freews.copyMismatch'));
     const baseNome = String(escolhido).split(/[/\\]/).at(-1) || '';
     const stem = stemSeguroLivre(baseNome.replace(/\.pdf$/i, ''));
     const gravado = await gravarComNomeCandidato(registro.id, stem, bytes);
@@ -175,7 +189,7 @@ function criarMateriaisLivres(sessoes, deps) {
    */
   function validarPedidoMaterial(payload) {
     const markdown = typeof payload?.markdown === 'string' ? payload.markdown : '';
-    if (markdown.trim() === '') throw new ErroLivre('EMPTY', 'escreva o conteúdo do PDF antes de salvar');
+    if (markdown.trim() === '') throw new ErroLivre('EMPTY', mensagemLivre('err.freews.writeFirst'));
     if (markdown.length > tetoRascunhoLivre()) {
       throw new ErroLivre('TOO_BIG', `conteúdo do PDF acima do teto: recebido ${markdown.length}; o teto é ${tetoRascunhoLivre()}.`);
     }
@@ -222,10 +236,12 @@ function criarMateriaisLivres(sessoes, deps) {
   /**
    * Gera os bytes do PDF pela janela escondida do porte e aplica as
    * conferências de saída (assinatura e teto de bytes da loja Rust).
+   * O relatório cru (`modelo`/`opcoes`/`diagnosticos`/modelo de página) sobe
+   * junto para a prévia do material usar o mesmo caminho.
    * @param {{title: string, markdown: string, model: any, options: any, context: string}} pedido
-   * @returns {Promise<{bytes: Uint8Array, modelo: any, opcoes: any}>}
+   * @returns {Promise<{bytes: Uint8Array, relatorio: any}>}
    */
-  async function gerarBytesPdf(pedido) {
+  async function gerarRelatorioPdf(pedido) {
     if (typeof deps.gerarPdf !== 'function') {
       throw new ErroLivre('INDISPONIVEL', 'gerar o PDF do material não está ligado nesta casca');
     }
@@ -238,6 +254,16 @@ function criarMateriaisLivres(sessoes, deps) {
       throw new ErroLivre('TOO_BIG', `conteúdo do PDF acima do teto: recebido ${bytes.length} bytes; o teto é ${MAX_BYTES_MATERIAL_LIVRE} bytes.`);
     }
     if (!temAssinaturaPdf(bytes)) throw new ErroLivre('BAD_PDF', 'o PDF gerado não confere');
+    return {bytes, relatorio};
+  }
+
+  /**
+   * O `savePdf` do host fiel na forma que o `saveMaterial` consome.
+   * @param {{title: string, markdown: string, model: any, options: any, context: string}} pedido
+   * @returns {Promise<{bytes: Uint8Array, modelo: any, opcoes: any}>}
+   */
+  async function gerarBytesPdf(pedido) {
+    const {bytes, relatorio} = await gerarRelatorioPdf(pedido);
     return {bytes, modelo: relatorio.modelo ?? pedido.model, opcoes: relatorio.opcoes ?? pedido.options};
   }
 
@@ -274,11 +300,11 @@ function criarMateriaisLivres(sessoes, deps) {
    * @param {any} payload @returns {Promise<Record<string, any>>}
    */
   async function salvarMaterial(payload) {
-    return sessoes.comMutacao('save-pdf', async () => {
+    const material = await sessoes.comMutacao('save-pdf', async () => {
       const registro = sessoes.registroAtivoOuErro();
       sessoes.assertAberto(registro);
       if (registro.materials.length >= tetoMateriaisLivre()) {
-        throw new ErroLivre('TOO_MANY', 'limite de materiais da sessão atingido');
+        throw new ErroLivre('TOO_MANY', mensagemLivre('err.freews.tooMany'));
       }
       const {markdown} = validarPedidoMaterial(payload);
       const titulo = tituloDoPdf(payload?.title, registro.title);
@@ -311,11 +337,14 @@ function criarMateriaisLivres(sessoes, deps) {
         await deps.apagarMaterial(gravado.path).catch(() => false);
         throw erro;
       }
-      deps.aoMaterialLivreGerado?.(entrada);
-      await deps.lembrarModeloPdf?.({model: gerado.modelo, options: gerado.opcoes}).catch(() => {});
+      await deps.aoMaterialLivreGerado?.(entrada);
+      await lembrarModeloPdfComLog({model: gerado.modelo, options: gerado.opcoes});
       deps.registrarReal('livre.salvarMaterial', `${entrada.name} bytes=${entrada.bytes}`);
-      return {saved: true, material: entrada, data: await deps.dadosCorrentes()};
+      return entrada;
     });
+    /* O `free-save-material` fiel devolve o `initialData` depois do
+       `freeMutate` (`free-host.cjs:77-80`), quando o persist adiado já rodou. */
+    return {saved: true, material, data: await deps.dadosCorrentes()};
   }
 
   /**
@@ -355,8 +384,9 @@ function criarMateriaisLivres(sessoes, deps) {
         await deps.apagarMaterialCurso({dirCurso: curso.path, caminho: gravado.caminho}).catch(() => false);
         throw erro;
       }
-      await deps.limparRascunhoCurso?.(typeof payload?.draftId === 'string' ? payload.draftId : '').catch(() => {});
-      await deps.lembrarModeloPdf?.({model: gerado.modelo, options: gerado.opcoes}).catch(() => {});
+      await lembrarModeloPdfComLog({model: gerado.modelo, options: gerado.opcoes});
+      try { await deps.limparRascunhoCurso?.(typeof payload?.draftId === 'string' ? payload.draftId : ''); }
+      catch (erro) { registrarLogFiel('tutor-pdf', 'info', `PDF salvo; prévia preservada: ${mensagemDeErro(erro)}`); }
       deps.registrarReal('livre.salvarMaterialCurso', `${gravado.nome} bytes=${gravado.bytes}`);
       return {
         saved: true,
@@ -380,41 +410,88 @@ function criarMateriaisLivres(sessoes, deps) {
     const config = (await deps.lerConfigJson()) || {};
     const atuais = (Array.isArray(config.courses) ? config.courses : [])
       .filter((/** @type {any} */ curso) => curso && curso.id !== alvo.cursoId && curso.id !== ID_LIVRE);
-    const configAtualizada = {...config, courses: [...atuais, {id: alvo.cursoId, name: alvo.nome, path: alvo.path}]};
+    /* A 1.5.3 grava a config já normalizada (`free-promotion-host.cjs:138`);
+       aqui ela vem crua do disco, e a lista antiga do porte (textos) voltaria
+       a ser gravada fora do formato `{id, path}`. */
+    const configAtualizada = {
+      ...config,
+      courses: [...atuais, {id: alvo.cursoId, name: alvo.nome, path: alvo.path}],
+      hiddenCourses: normalizarOcultasConfig(config.hiddenCourses),
+    };
     await deps.gravarConfigJson(configAtualizada);
     const desk = await deps.lerDesk();
+    const saved = sanitizarEstadoCurso(alvo.courseState || {});
+    const layout = normalizarLayoutCarregado({...saved, theme: desk.theme});
     await deps.gravarDesk({
       ...desk,
+      session: saved.session || '',
       courseId: alvo.cursoId,
       activeCourseId: alvo.cursoId,
       activeSession: alvo.sessaoToken || desk.activeSession || '',
-      courseStates: {...(desk.courseStates || {}), [alvo.cursoId]: alvo.courseState || {}},
+      draft: layout.draft,
+      study: saved.study,
+      pdfs: saved.pdfs || [],
+      pdfRotations: saved.pdfRotations || {},
+      referenceVisible: layout.referenceVisible,
+      chatWidth: layout.chatWidth,
+      calcHeight: layout.calcHeight,
+      pdfSplit: layout.pdfSplit,
+      theme: layout.theme,
+      courseStates: {...(desk.courseStates || {}), [alvo.cursoId]: saved},
     });
     return configAtualizada;
   }
 
   /**
-   * O rollback fiel da promoção: restaura os backups do diário, desfaz a
-   * pasta/palco conferidos, limpa o plano do registro e só então conclui
-   * o diário; falha em qualquer passo fica para a recuperação no boot.
-   * @param {{token: string, plano: any, sessaoId: string}} alvo
-   * @returns {Promise<void>}
+   * O `courseState` da promoção fiel (`free-promotion-host.cjs:87-119`):
+   * layout da sessão Livre + estado vivo, com os caminhos dos materiais
+   * mapeados para a pasta nova. Sem a costura nova (testes de unidade),
+   * mantém o `courseStates` do desk.
+   * @param {Record<string, any>} registro
+   * @param {Map<string, string>} materialMap
+   * @param {any} desk0
+   * @returns {Promise<Record<string, any>>}
    */
-  async function desfazerPromocao(alvo) {
-    try { await deps.restaurarDiario(alvo.token); } catch { /* o próximo passo decide */ }
-    try { await deps.desfazerPromocaoDisco(alvo.plano); } catch { /* não apaga o que divergiu */ }
-    let limpou = false;
-    try {
-      const atual = sessoes.buscar(alvo.sessaoId);
-      if (atual) {
-        sessoes.gravarRegistro(atual, {promotion: null}, atual.rev);
-        await sessoes.persistir();
-      }
-      limpou = true;
-    } catch { /* journal fica para a recuperação */ }
-    if (limpou) {
-      try { await deps.concluirDiario(alvo.token); } catch { /* idem */ }
+  async function construirEstadoCursoPromocao(registro, materialMap, desk0) {
+    if (typeof deps.lerEstadoLivrePromocao !== 'function') {
+      return (desk0.courseStates && (desk0.courseStates[desk0.courseId] || desk0.courseStates[desk0.activeCourseId])) || {};
     }
+    const origem = deps.lerEstadoLivrePromocao() || {};
+    const saved = sanitizarEstadoCurso(origem.entrada || {});
+    const vivo = origem.estadoVivo && typeof origem.estadoVivo === 'object' ? origem.estadoVivo : {};
+    const pdfs = [];
+    const seen = new Set();
+    for (const item of saved.pdfs || []) {
+      const target = item?.path ? materialMap.get(item.path) : '';
+      if (!target || seen.has(target)) continue;
+      seen.add(target);
+      pdfs.push({...item, path: target});
+    }
+    const pdfRotations = {};
+    for (const [from, rotation] of Object.entries(saved.pdfRotations || {})) {
+      const target = materialMap.get(from);
+      if (target) pdfRotations[target] = rotation;
+    }
+    const nativePath = registro.nativePath || vivo.session || '';
+    const started = Date.parse(registro.createdAt) || Date.parse(deps.agoraIso()) || Date.now();
+    const preview = typeof deps.previaSessaoPromocao === 'function'
+      ? String((await deps.previaSessaoPromocao(nativePath)) || '') : '';
+    const study = typeof deps.limparEstudoPromocao === 'function'
+      ? await deps.limparEstudoPromocao(vivo.study)
+      : (vivo.study && typeof vivo.study === 'object' ? vivo.study : {});
+    return {
+      pdfs, pdfRotations,
+      session: nativePath,
+      sessions: [{path: nativePath, started, preview}],
+      sessionStudies: {[nativePath]: study},
+      draft: typeof vivo.draft === 'string' ? vivo.draft : '',
+      study,
+      referenceVisible: vivo.referenceVisible,
+      chatWidth: vivo.chatWidth,
+      calcHeight: vivo.calcHeight,
+      pdfSplit: vivo.pdfSplit,
+      ggbBase64: typeof vivo.ggbBase64 === 'string' ? vivo.ggbBase64 : '',
+    };
   }
 
   /**
@@ -454,54 +531,79 @@ function criarMateriaisLivres(sessoes, deps) {
           name: material.name, path: material.path, bytes: material.bytes, sha256: material.sha256,
         })),
       });
+      const materialMap = new Map();
+      registro.materials.forEach((/** @type {any} */ material, /** @type {number} */ index) => {
+        const staged = plano.materials[index];
+        if (staged) materialMap.set(material.path, `${plano.folderPath}/materials/${staged.name}`);
+      });
       /** @type {Record<string, any>} */
       const fresco = sessoes.buscar(registro.id) || tituloAtual;
       /* O `at` do palco Rust nasce vazio; o carimbo ISO é do relógio do shim. */
       plano.at = deps.agoraIso();
       sessoes.gravarRegistro(fresco, {promotion: plano}, fresco.rev);
       await sessoes.persistir();
-      const caminhos = deps.caminhosDiario();
+      /* Ponto de virada (free-promotion-host.cjs:140-171): com o recibo gravado
+         a matéria existe. Desfazer daqui em diante apagaria a pasta dela. */
+      let comprometida = false;
+      let diarioAberto = false;
       const desk0 = await deps.lerDesk();
-      const courseState = (desk0.courseStates && (desk0.courseStates[desk0.courseId] || desk0.courseStates[desk0.activeCourseId])) || {};
-      const registroDiario = {
-        courseEntry: {id: cursoId, name: nome, path: plano.folderPath},
-        courseId: cursoId, courseName: nome, courseState, plano,
-        sessaoId: registro.id, nativePath: registro.nativePath || '',
-        configFile: caminhos.config, deskFile: caminhos.desk,
-        descriptorFile: caminhos.descritor || '',
-        activeCourseId: desk0.activeCourseId || desk0.courseId || ID_LIVRE,
-        activeSession: desk0.activeSession || '',
-      };
-      const arquivos = [
-        {rotulo: 'config', caminho: caminhos.config},
-        {rotulo: 'desk', caminho: caminhos.desk},
-      ];
-      if (caminhos.descritor) arquivos.push({rotulo: 'descritor', caminho: caminhos.descritor});
-      await deps.abrirDiario({token, arquivos, registro: registroDiario});
       try {
+        const caminhos = deps.caminhosDiario();
+        const courseState = await construirEstadoCursoPromocao(registro, materialMap, desk0);
+        const registroDiario = {
+          courseEntry: {id: cursoId, name: nome, path: plano.folderPath},
+          courseId: cursoId, courseName: nome, courseState, plano,
+          sessaoId: registro.id, nativePath: registro.nativePath || '',
+          configFile: caminhos.config, deskFile: caminhos.desk,
+          descriptorFile: caminhos.descritor || '',
+          activeCourseId: cursoId,
+          activeSession: registro.nativePath || '',
+        };
+        /* Ordem fiel do host (`free-promotion-host.cjs:126-128`): desk, config, descritor. */
+        const arquivos = [
+          {rotulo: 'desk', caminho: caminhos.desk},
+          {rotulo: 'config', caminho: caminhos.config},
+        ];
+        if (caminhos.descritor) arquivos.push({rotulo: 'descritor', caminho: caminhos.descritor});
+        await deps.abrirDiario({token, arquivos, registro: registroDiario});
+        diarioAberto = true;
         await deps.marcarDiario(token, 'applying');
         const configAtualizada = await aplicarConfigEDeskPromocao({
           cursoId, nome, path: plano.folderPath, courseState,
           sessaoToken: registro.nativePath || '',
         });
         await deps.marcarDiario(token, 'committing');
-        const marcando = sessoes.buscar(registro.id) || fresco;
-        sessoes.gravarRegistro(marcando, {promotion: {...plano, status: 'committing'}}, marcando.rev);
-        await sessoes.persistir();
-        await deps.commitPromocao(plano);
-        const recibo = {courseId: cursoId, courseName: nome, createdAt: deps.agoraIso()};
-        const concluindo = sessoes.buscar(registro.id) || marcando;
-        sessoes.gravarRegistro(concluindo, {
-          promotion: {...plano, status: 'promoted', courseId: cursoId, courseName: nome, receipt: recibo},
-        }, concluindo.rev);
-        await sessoes.persistir();
-        await deps.marcarDiario(token, 'committed');
-        await deps.concluirDiario(token);
-        await deps.adotarPromocao({cursoId, cursoNome: nome, courseState, sessaoToken: registro.nativePath || '', configAtualizada});
+        await store.commitPromocaoStore(registro.id, {token, courseId: cursoId, courseName: nome});
+        comprometida = true;
+        try { await deps.marcarDiario(token, 'committed'); }
+        catch (erro) {
+          /* free-promotion-host.cjs:146: diário que não avança depois do commit vai ao log fiel. */
+          registrarLogFiel('free', 'info', `diário da promoção ${token} não avançou: ${mensagemDeErro(erro)}`);
+        }
+        try { await deps.concluirDiario(token); }
+        catch (erro) {
+          /* free-promotion-host.cjs:147: diário que não é removido depois do commit vai ao log fiel. */
+          registrarLogFiel('free', 'info', `diário da promoção ${token} não foi removido: ${mensagemDeErro(erro)}`);
+        }
+        try { await deps.adotarPromocao({cursoId, cursoNome: nome, courseState, sessaoToken: registro.nativePath || '', configAtualizada}); }
+        catch (erro) {
+          /* free-promotion-host.cjs:169-171: o boot lê o estado já gravado antes do commit. */
+          registrarLogFiel('free', 'info', `promoção concluída; adoção parcial: ${mensagemDeErro(erro)}`);
+        }
         deps.registrarReal('livre.promover', `${nome} -> ${plano.folderPath}`);
         return {created: true, course: {id: cursoId, name: nome}, data: await deps.dadosCorrentes()};
       } catch (erro) {
-        await desfazerPromocao({token, plano, sessaoId: registro.id}).catch(() => {});
+        if (!comprometida) {
+          /* Sem diário só há o palco a desfazer (free-promotion-host.cjs:149-151). */
+          try {
+            if (diarioAberto) await desfazerPromocao({token, sessaoId: registro.id, deskAntes: desk0});
+            else await store.desfazerPromocaoStore(registro.id);
+          }
+          catch (falha) {
+            /* free-promotion-host.cjs:150: o rollback do diário que falha vai ao log fiel. */
+            registrarLogFiel('free', 'info', `rollback da promoção falhou: ${mensagemDeErro(falha)}`);
+          }
+        }
         throw erro;
       }
     });
@@ -552,68 +654,9 @@ function criarMateriaisLivres(sessoes, deps) {
     });
   }
 
-  /**
-   * A recuperação pós-crash dos diários abertos (o `recover` fiel):
-   * `prepared`/`applying` restauram os arquivos e desfazem a pasta;
-   * `committing`/`committed` concluem config, desk e pasta e adotam.
-   * @returns {Promise<number>}
-   */
-  async function recuperarPromocoes() {
-    const bruto = await deps.listarDiarios();
-    const diarios = Array.isArray(bruto) ? bruto : [];
-    let recuperados = 0;
-    for (const item of diarios) {
-      const token = String(item.token || '');
-      const journal = item.journal || {};
-      const fase = String(journal.fase || 'prepared');
-      const executado = journal.registro || {};
-      const sessaoId = typeof executado.sessaoId === 'string' ? executado.sessaoId : '';
-      const registro = sessaoId ? sessoes.buscar(sessaoId) : null;
-      const plano = executado.plano || (registro && registro.promotion) || null;
-      if (fase === 'prepared' || fase === 'applying') {
-        await deps.restaurarDiario(token);
-        if (plano) await deps.desfazerPromocaoDisco(plano).catch(() => {});
-        if (registro) {
-          sessoes.gravarRegistro(registro, {promotion: null}, registro.rev);
-          await sessoes.persistir();
-        }
-        await deps.concluirDiario(token);
-      } else {
-        if (!plano || !executado.courseId) {
-          await deps.restaurarDiario(token);
-          await deps.concluirDiario(token);
-          recuperados += 1;
-          continue;
-        }
-        const configAtualizada = await aplicarConfigEDeskPromocao({
-          cursoId: executado.courseId, nome: executado.courseName || plano.folderName || 'Matéria',
-          path: plano.folderPath, courseState: executado.courseState || {},
-          sessaoToken: executado.nativePath || '',
-        });
-        await deps.commitPromocao(plano);
-        if (registro) {
-          sessoes.gravarRegistro(registro, {
-            promotion: {
-              ...plano, status: 'promoted',
-              courseId: executado.courseId, courseName: executado.courseName || plano.folderName,
-              receipt: {courseId: executado.courseId, courseName: executado.courseName || plano.folderName, createdAt: deps.agoraIso()},
-            },
-          }, registro.rev);
-          await sessoes.persistir();
-        }
-        await deps.marcarDiario(token, 'committed').catch(() => {});
-        await deps.concluirDiario(token);
-        await deps.adotarPromocao({
-          cursoId: executado.courseId, cursoNome: executado.courseName || plano.folderName,
-          courseState: executado.courseState || {}, sessaoToken: executado.nativePath || '', configAtualizada,
-        });
-      }
-      recuperados += 1;
-    }
-    return recuperados;
-  }
+  const {desfazerPromocao, recuperarPromocoes} = criarRecuperacaoLivre(sessoes, deps, store);
 
-  return {importarPdf, importarPdfSoltado, salvarMaterial, salvarMaterialCurso, promover, adicionarMaterialCurso, recuperarPromocoes};
+  return {importarPdf, importarPdfSoltado, salvarMaterial, salvarMaterialCurso, promover, adicionarMaterialCurso, recuperarPromocoes, gerarRelatorioPdf};
 }
 
 export {criarMateriaisLivres};

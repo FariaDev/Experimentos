@@ -11,10 +11,12 @@
    `estrutura`, recusando estado que não é o do par.
    Uso: node scripts/provar-tauri-caderno-anotacoes.mjs <claro|escuro> [composer|reaberto|caderno|todos] */
 import {execFile, spawnSync} from 'node:child_process';
-import {cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import zlib from 'node:zlib';
+import {montarEstadoTravado} from './semente-estado-travado.mjs';
+import {conferirAntesDoGesto, executarModoSeco, gravarEstadoPosGestoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 import {criarClienteAmbitusFake, esperarPonteAmbitusFake, pngSinteticoAmbitus} from '../testes-fakes/fake-ambitus-cliente.mjs';
 
@@ -36,6 +38,23 @@ const XOPP_NOME = 'caderno-sintetico.xopp';
 const NOTEBOOK_NOME = 'Caderno sintético';
 const PAGINA = 2;
 const qualquerEstado = filtro === 'todos';
+const INSTANTE_CADERNO_MS = new Date(2026, 11, 15, 14, 32, 0).getTime();
+let estadoMontado = null;
+let conferenciaAntes = null;
+
+function opcoesEstadoTravado(raiz, temaAtual) {
+  const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CADERNO_MS;
+  return {
+    instanteMs,
+    cursoId: CURSO_ID, nomeCurso: MARCADOR, pastaCurso: CURSO_ID,
+    rotuloSessao: 'Sessão de 15/12, 14:32',
+    fixture: {livros: path.join(TEMPLATE, 'livros'), notas: TEMPLATE},
+  };
+}
+if (process.argv.includes('--seco')) {
+  executarModoSeco({roteiro: 'provar-tauri-caderno-anotacoes', estado: 'plano-congelado', lado: 'porte', tema, montarOpcoes: opcoesEstadoTravado});
+  process.exit(0);
+}
 if (!existsSync(BINARIO)) throw new Error(`bundle do porte não achado em ${BINARIO}; esperado build copiado para a base da fatia`);
 if (!existsSync(path.join(TEMPLATE, 'livros'))) throw new Error(`template da semente não achado em ${TEMPLATE}/livros; esperado virgem da prova B.7`);
 
@@ -53,53 +72,19 @@ function xoppSintetico() {
   return zlib.gzipSync(Buffer.from(xml, 'utf8'));
 }
 
-/** Copia as notas de curso do template para `destino` (vazio quando não há). @param {string} destino */
-function copiarNotas(destino) {
-  for (const origem of [path.join(TEMPLATE, 'Notas'), path.join(TEMPLATE, CURSO_ID, 'Notas')]) {
-    if (!existsSync(origem)) continue;
-    mkdirSync(destino, {recursive: true});
-    for (const nome of readdirSync(origem)) {
-      if (nome.endsWith('.md')) cpSync(path.join(origem, nome), path.join(destino, nome));
-    }
-  }
-}
-
 /** Semeia o diretório do porte (fresco, só antes do boot composer). */
 function semearPorte() {
   rmSync(DIR, {recursive: true, force: true});
-  mkdirSync(path.join(DIR, CURSO_ID), {recursive: true});
-  mkdirSync(path.join(DIR, 'estudo'), {recursive: true});
-  mkdirSync(path.join(DIR, 'dados'), {recursive: true});
-  cpSync(path.join(TEMPLATE, 'livros'), path.join(DIR, 'livros'), {recursive: true});
-  for (const nome of readdirSync(path.join(TEMPLATE, 'estudo'))) {
-    if (nome.endsWith('.json')) cpSync(path.join(TEMPLATE, 'estudo', nome), path.join(DIR, 'estudo', nome));
-  }
-  copiarNotas(path.join(DIR, CURSO_ID, 'Notas'));
+  mkdirSync(DIR, {recursive: true});
   writeFileSync(path.join(DIR, XOPP_NOME), xoppSintetico());
-  writeFileSync(path.join(DIR, 'config.json'), `${JSON.stringify({
-    vaultPath: '', runtimePath: DIR, piPath: '', claudePath: '', xournalPath: '', opencodePath: '', color: '#graphite',
-    courses: [{id: CURSO_ID, name: MARCADOR, path: path.join(DIR, CURSO_ID), color: '#graphite'}],
-    hiddenCourses: [],
-  })}\n`);
-  writeFileSync(path.join(DIR, 'estado.json'), `${JSON.stringify({
-    theme: 'light', chatWidth: 390, pdfSplit: 0.5, releaseNotesSeen: '1.5.3', uiLanguage: 'pt-BR',
-  })}\n`);
-  writeFileSync(path.join(DIR, 'janela-limites.json'), `${JSON.stringify({x: 40, y: 50, width: 1100, height: 700})}\n`);
-  /* Rótulo da sessão travado dos dois lados: a fiel formata o `started`
-     do descritor sem assunto ("Sessão de 15/12, 14:32"); o porte mostra o
-     `label` da loja (vazio cai para o caminho). Mesmo texto nos dois:
-     instante fixo local, label já formatado aqui. */
-  const inicioFixo = new Date(2026, 11, 15, 14, 32, 0).getTime();
-  writeFileSync(path.join(DIR, 'estudo', 'tutor-sessoes.json'), `${JSON.stringify({
-    counter: 1, current: 'ses_caderno_par',
-    sessions: [{
-      id: 'ses_caderno_par', path: 'tutor/ses_caderno_par', label: 'Sessão de 15/12, 14:32', preview: '',
-      started: inicioFixo, engine: 'opencode', origin: 'mesa', model: '', instruida: false,
-    }],
-    selecao: null, resumos: {},
-  })}\n`);
+  estadoMontado = montarEstadoTravado('plano-congelado', {
+    ...opcoesEstadoTravado(DIR, tema), lado: 'porte', raiz: DIR, tema,
+  });
+  conferenciaAntes = conferirAntesDoGesto({
+    estado: 'plano-congelado', lado: 'porte', raiz: DIR, hashSemente: estadoMontado.hash,
+  });
   conferirSementeSintetica(DIR, MARCADOR);
-  console.log(`semente do porte: ${DIR}`);
+  console.log(`semente do porte: ${DIR} (estado travado hash=${estadoMontado.hash})`);
 }
 
 /** @param {number} ms @returns {Promise<void>} */
@@ -261,6 +246,11 @@ async function bootEstado(estado, trecho, gesto) {
     try {
       await gesto(filho.pid);
       await fotografar(filho.pid, path.join(SAIDA, `porte-${tema}-${estado}.png`));
+      gravarEstadoPosGestoLado({
+        estado: 'plano-congelado', lado: 'porte', raiz: DIR,
+        hashSemente: estadoMontado.hash, roteiro: `caderno-anotacoes/${estado}`,
+        antes: conferenciaAntes, caminhoPar: path.join(SAIDA, `estado-${tema}-${estado}.json`),
+      });
       const fim = await esperarEstruturaFim(finsAntes + 1);
       console.log(`sonda ${estado} tentativa ${tentativa}: fim=${fim}`);
     } finally { await derrubar(filho); }

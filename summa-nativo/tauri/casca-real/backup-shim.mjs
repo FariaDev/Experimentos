@@ -10,6 +10,7 @@
 import {resolverConfigBackup, decidirAutoBackup, stampId, ehObjetoSimples} from './backup-regras.mjs';
 import {mensagemBackup} from './backup-textos.mjs';
 import {montarMetodosBackup} from './backup-metodos-shim.mjs';
+import {mensagemTutor} from './tutor-fake.mjs';
 
 /**
  * @typedef {object} DependenciasBackupShim
@@ -26,7 +27,10 @@ import {montarMetodosBackup} from './backup-metodos-shim.mjs';
  * @property {() => string} [idioma]
  * @property {(caminho: string) => Promise<{tamanho: number, mtime_ms: number, eh_arquivo: boolean} | null>} [estatisticaSimples]
  * @property {(resultado: any) => Promise<any>} [recarregarAposRestaurar]
+ * @property {(run: () => Promise<any>) => Promise<any>} [withRestore]
+ * @property {(motivo?: string) => void} [invalidarConnect]
  * @property {(resultado: any) => Promise<any>} [adotarMaterial]
+ * @property {(area: string, level: string, mensagem: string) => void} [registrarLogFiel]
  */
 
 /** @param {any} erro @returns {string} */
@@ -39,6 +43,7 @@ function mensagemDeErro(erro) {
 export function criarBackupShim(deps) {
   const invoke = deps.invoke;
   const runtime = deps.runtime;
+  const registrarLogFiel = typeof deps.registrarLogFiel === 'function' ? deps.registrarLogFiel : () => {};
   const raizesApp = deps.raizesApp || [];
   const idioma = deps.idioma || (() => 'pt-BR');
   const escolherPasta = deps.escolherPasta || (async () => null);
@@ -53,6 +58,8 @@ export function criarBackupShim(deps) {
     return info ? {tamanho: info.tamanho, mtime_ms: info.mtimeMs, eh_arquivo: info.ehArquivo} : null;
   });
   const recarregarAposRestaurar = deps.recarregarAposRestaurar || (async () => null);
+  const withRestore = deps.withRestore || ((run) => run());
+  const invalidarConnect = typeof deps.invalidarConnect === 'function' ? deps.invalidarConnect : () => {};
   const adotarMaterial = deps.adotarMaterial || (async (resultado) => resultado);
 
   /** @param {string} chave @param {Record<string, unknown>} [args] @returns {string} */
@@ -69,7 +76,9 @@ export function criarBackupShim(deps) {
   function assertOidioso() {
     const estado = ocupado();
     if (estado === 'operacao') throw new Error(t('err.idle.operation'));
-    if (estado === 'lateral') throw new Error(t('err.sidechat.busy'));
+    /* Fiel `main.cjs:270`: `message('err.sidechat.busy')` do catálogo, resolvido
+       pelo renderer no idioma da interface. */
+    if (estado === 'lateral') throw new Error(mensagemTutor('err.sidechat.busy'));
   }
 
   async function lerConfigBruto() {
@@ -284,12 +293,13 @@ export function criarBackupShim(deps) {
 
   /** @param {any} planId @param {any} opcoes */
   async function aplicarRestauracao(planId, opcoes) {
-    assertOidioso();
-    const plano = planosEmCache.get(String(planId));
-    if (!plano) throw new Error(t('err.backup.planMissing', {id: String(planId)}));
+    /* Sem conferir o ocioso antes: a fiel mostra o diálogo mesmo com turno
+       aberto e só recusa depois do "sim" (`study-backup-host.cjs:33-42`). */
     if (confirmandoRestauracao) return {cancelled: true, applied: false};
     confirmandoRestauracao = true;
     try {
+      const plano = planosEmCache.get(String(planId));
+      if (!plano) throw new Error(t('err.backup.planMissing', {id: String(planId)}));
       const detalheBase = t('backup.restoreNative.detail', {
         date: String(plano.snapshotCreated || '').slice(0, 10),
         snapshot: String(plano.snapshotId || ''),
@@ -303,19 +313,30 @@ export function criarBackupShim(deps) {
         cancel: t('common.cancel'),
       });
       if (!confirmado) return {cancelled: true, applied: false};
+      /* Um turno pode abrir com o diálogo na tela: a fiel confere o ocioso
+         depois da confirmação (`study-backup-host.cjs:42` → `guarded`, `:14`). */
+      assertOidioso();
       const materiais = ['keep', 'remap', 'auto'].includes(opcoes?.materials)
         ? opcoes.materials
         : (opcoes?.remapMaterials === true ? 'remap' : 'auto');
       const restaurarConfig = opcoes?.restoreConfig === true;
-      const resultado = await invoke('casca_copia_aplicar', {
-        runtime,
-        planId: String(planId),
-        materials: materiais,
-        recentMs: 1500,
-        restaurarConfig,
+      /* O `withRestore` fiel (`study-backup-host.cjs:42`): aplica e recarrega
+         com os snapshots do GeoGebra suspensos (`ggb.withoutSnapshots`). */
+      const {resultado, dados} = await withRestore(async () => {
+        /* Fiel `study-backup-host.cjs:42-43`: `stop()` antes de aplicar o
+           restauro; todas as guardas (plano, confirmação, ocioso) já passaram. */
+        invalidarConnect('restauração de backup');
+        const aplicado = await invoke('casca_copia_aplicar', {
+          runtime,
+          planId: String(planId),
+          materials: materiais,
+          recentMs: 1500,
+          restaurarConfig,
+        });
+        const recarregado = await recarregarAposRestaurar({...aplicado, restoreConfig: restaurarConfig});
+        return {resultado: aplicado, dados: recarregado};
       });
       const decorado = await decorarPlano(plano);
-      const dados = await recarregarAposRestaurar({...resultado, restoreConfig: restaurarConfig});
       planosEmCache.delete(String(planId));
       return {
         ...resultado,
@@ -411,6 +432,9 @@ export function criarBackupShim(deps) {
       activityAt: atividade,
     });
     if (!decisao.due) return {ran: false, ...decisao};
+    /* O `guarded` fiel (`study-backup-host.cjs:9,62-65`): a guarda de ocupado
+       fica fora do try do snapshot, então a recusa sobe ao catch do main. */
+    assertOidioso();
     autoEmCurso.add(destino);
     try {
       const resultado = await rodar({reason: 'auto', label: ''});
@@ -420,11 +444,20 @@ export function criarBackupShim(deps) {
       });
       return {ran: true, ok: true, result: resultado, why: decisao.why};
     } catch (erro) {
+      const mensagem = mensagemDeErro(erro);
       autoFalhouEm.set(destino, Date.now());
-      await gravarStatus(destino, {
-        auto: {attemptedAt: new Date().toISOString(), snapshotId: '', error: mensagemDeErro(erro)},
-      });
-      return {ran: true, ok: false, error: mensagemDeErro(erro), why: decisao.why};
+      try {
+        await invoke('casca_copia_status_gravar', {
+          destino,
+          patch: {auto: {attemptedAt: new Date().toISOString(), snapshotId: '', error: mensagem}},
+        });
+      } catch (statusError) {
+        /* backup-schedule.cjs:104-108: falha ao gravar o status da falha não lança. */
+        registrarLogFiel('backup', 'info', `estado da falha do backup automático não gravado: ${mensagemDeErro(statusError)}`);
+      }
+      /* backup-schedule.cjs:109 (área em backup-services.cjs:440). */
+      registrarLogFiel('backup', 'info', `backup automático falhou: ${mensagem}`);
+      return {ran: true, ok: false, error: mensagem, why: decisao.why};
     } finally {
       autoEmCurso.delete(destino);
     }

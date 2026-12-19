@@ -1,11 +1,11 @@
 //! Transporte local do OpenCode: HTTP Basic e eventos SSE por loopback.
 
-use std::io::{Read, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::opencode_processo::{self, FilhoServe};
@@ -198,34 +198,110 @@ fn parsear_bloque_sse(bloco: &str) -> Option<serde_json::Value> {
     Some(serde_json::json!({"type": tipo, "data": dados}))
 }
 
+#[derive(Debug)]
 struct RespostaHttp {
     status: u16,
     texto: String,
 }
 
-/// Um pedido HTTP loopback (o `request` do `opencode-http.cjs`, mínimo):
-/// Basic auth, `Connection: close`, corpo lido até o fim e chunked
-/// decodificado. Falha de rede vira erro com o que veio e o que se esperava.
+/// Rejeição estruturada do `casca_tutor_http` para o shim: os campos que o
+/// `unreachable` fiel classifica (`opencode-http.cjs:60-69`) sem casar texto.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ErroTutorHttp {
+    pub code: String,
+    pub timeout: bool,
+    pub status: Option<u16>,
+    pub message: String,
+}
+
+fn codigo_de_transporte(kind: std::io::ErrorKind) -> &'static str {
+    use std::io::ErrorKind;
+    match kind {
+        ErrorKind::ConnectionRefused => "ECONNREFUSED",
+        ErrorKind::ConnectionReset => "ECONNRESET",
+        ErrorKind::ConnectionAborted => "ECONNABORTED",
+        ErrorKind::BrokenPipe => "EPIPE",
+        _ => "",
+    }
+}
+
+impl ErroTutorHttp {
+    fn recusa(message: impl Into<String>) -> Self {
+        Self { code: String::new(), timeout: false, status: None, message: message.into() }
+    }
+
+    fn transporte(metodo: &str, rota: &str, esperado: &str, erro: &std::io::Error) -> Self {
+        let tempo_esgotado = matches!(erro.kind(), std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock);
+        Self {
+            code: if tempo_esgotado { "timeout".to_string() } else { codigo_de_transporte(erro.kind()).to_string() },
+            timeout: tempo_esgotado,
+            status: None,
+            message: format!("casca_tutor_http: recebido {metodo} {rota} ({erro}); esperado {esperado}."),
+        }
+    }
+}
+
+/// Prazo total padrão do pedido HTTP (conexão + escrita + leitura), como o
+/// `DEFAULT_TIMEOUT_MS = 30000` do `AbortSignal.timeout(timeoutMs)` fiel
+/// (`opencode-http.cjs:19,82-91`).
+const PRAZO_HTTP_PADRAO: Duration = Duration::from_secs(30);
+
+fn erro_prazo_total(metodo: &str, rota: &str, esperado: &str) -> ErroTutorHttp {
+    ErroTutorHttp::transporte(
+        metodo,
+        rota,
+        esperado,
+        &std::io::Error::new(ErrorKind::TimedOut, "prazo total esgotado"),
+    )
+}
+
+/// Um pedido HTTP loopback com o prazo total padrão de 30 s.
 fn pedido_http(
     base: &str,
     senha: &str,
     metodo: &str,
     rota: &str,
     corpo: Option<&str>,
-) -> Result<RespostaHttp, String> {
-    let (host, porta) = analisar_base_loopback(base)?;
+) -> Result<RespostaHttp, ErroTutorHttp> {
+    pedido_http_com_prazo(base, senha, metodo, rota, corpo, PRAZO_HTTP_PADRAO)
+}
+
+/// Um pedido HTTP loopback (o `request` do `opencode-http.cjs`, mínimo):
+/// Basic auth, `Connection: close`, corpo lido até o fim e chunked
+/// decodificado. O `prazo_total` cobre conexão, escrita e leitura inteiras
+/// (como `AbortSignal.timeout`), não cada leitura isolada: o tempo restante
+/// vira o timeout do próximo `connect`/`write`/`read`. Falha de rede vira
+/// erro estruturado com o que veio e o que se esperava; estouro do prazo tem
+/// `code: "timeout"` e `timeout: true`.
+fn pedido_http_com_prazo(
+    base: &str,
+    senha: &str,
+    metodo: &str,
+    rota: &str,
+    corpo: Option<&str>,
+    prazo_total: Duration,
+) -> Result<RespostaHttp, ErroTutorHttp> {
+    let (host, porta) = analisar_base_loopback(base).map_err(ErroTutorHttp::recusa)?;
     if !rota.starts_with('/') || rota.contains("://") || rota.bytes().any(|b| b.is_ascii_control() || b == b' ') {
-        return Err(format!("casca_tutor_http: recebido rota {rota:?}; esperado caminho começando com `/` (ex.: `/api/model`), sem esquema."));
+        return Err(ErroTutorHttp::recusa(format!("casca_tutor_http: recebido rota {rota:?}; esperado caminho começando com `/` (ex.: `/api/model`), sem esquema.")));
     }
     let endereco = (host.as_str(), porta).to_socket_addrs()
-        .map_err(|e| format!("casca_tutor_http: recebido {base:?} ({e}); esperado host loopback resolvível."))?
+        .map_err(|e| ErroTutorHttp::recusa(format!("casca_tutor_http: recebido {base:?} ({e}); esperado host loopback resolvível.")))?
         .next()
-        .ok_or_else(|| format!("casca_tutor_http: recebido {base:?}; esperado host loopback resolvível."))?;
-    let mut fluxo = TcpStream::connect_timeout(&endereco, Duration::from_secs(10)).map_err(|e| {
-        format!("casca_tutor_http: recebido {metodo} {rota} ({e}); esperado o OpenCode respondendo em {base}.")
-    })?;
-    fluxo.set_read_timeout(Some(Duration::from_secs(30))).ok();
-    fluxo.set_write_timeout(Some(Duration::from_secs(10))).ok();
+        .ok_or_else(|| ErroTutorHttp::recusa(format!("casca_tutor_http: recebido {base:?}; esperado host loopback resolvível.")))?;
+    let inicio = Instant::now();
+    let prazo = inicio.checked_add(prazo_total)
+        .unwrap_or_else(|| inicio + Duration::from_secs(365 * 24 * 60 * 60));
+    let restante = || -> Option<Duration> {
+        let tempo = prazo.saturating_duration_since(Instant::now());
+        if tempo.is_zero() { None } else { Some(tempo) }
+    };
+    let esperado_conexao = format!("o OpenCode respondendo em {base}");
+    let mut fluxo = {
+        let tempo = restante().ok_or_else(|| erro_prazo_total(metodo, rota, &esperado_conexao))?;
+        TcpStream::connect_timeout(&endereco, tempo)
+            .map_err(|e| ErroTutorHttp::transporte(metodo, rota, &esperado_conexao, &e))?
+    };
     let mut pedido = format!(
         "{metodo} {rota} HTTP/1.1\r\nHost: {host}:{porta}\r\nAuthorization: {}\r\nAccept: application/json\r\nConnection: close\r\n",
         autorizacao_basica(senha)
@@ -240,14 +316,43 @@ fn pedido_http(
     if let Some(corpo) = corpo {
         pedido.push_str(corpo);
     }
-    fluxo.write_all(pedido.as_bytes()).map_err(|e| format!("casca_tutor_http: recebido {metodo} {rota} ({e}); esperado escrita no loopback aceita."))?;
+    let bytes = pedido.as_bytes();
+    let mut escritos = 0usize;
+    while escritos < bytes.len() {
+        let tempo = restante().ok_or_else(|| erro_prazo_total(metodo, rota, "escrita no loopback aceita"))?;
+        fluxo.set_write_timeout(Some(tempo)).ok();
+        match fluxo.write(&bytes[escritos..]) {
+            Ok(0) => {
+                return Err(ErroTutorHttp::transporte(
+                    metodo,
+                    rota,
+                    "escrita no loopback aceita",
+                    &std::io::Error::new(ErrorKind::WriteZero, "escrita retornou 0 bytes"),
+                ));
+            }
+            Ok(n) => escritos += n,
+            Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+            Err(e) => return Err(ErroTutorHttp::transporte(metodo, rota, "escrita no loopback aceita", &e)),
+        }
+    }
     let mut cru = Vec::new();
-    fluxo.read_to_end(&mut cru).map_err(|e| format!("casca_tutor_http: recebido {metodo} {rota} ({e}); esperado resposta completa do OpenCode."))?;
+    let mut buf = [0u8; 8192];
+    loop {
+        let tempo = restante().ok_or_else(|| erro_prazo_total(metodo, rota, "resposta completa do OpenCode"))?;
+        fluxo.set_read_timeout(Some(tempo)).ok();
+        match fluxo.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => cru.extend_from_slice(&buf[..n]),
+            Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+            Err(e) => return Err(ErroTutorHttp::transporte(metodo, rota, "resposta completa do OpenCode", &e)),
+        }
+    }
     let (cabeca, corpo) = separar_cabeca(&cru)
-        .ok_or("casca_tutor_http: resposta sem cabeçalho HTTP.")?;
-    let status = status_http(&cabeca).ok_or("casca_tutor_http: resposta sem status HTTP.")?;
+        .ok_or_else(|| ErroTutorHttp::recusa("casca_tutor_http: resposta sem cabeçalho HTTP."))?;
+    let status = status_http(&cabeca)
+        .ok_or_else(|| ErroTutorHttp::recusa("casca_tutor_http: resposta sem status HTTP."))?;
     let corpo_final = if cabeca.to_lowercase().contains("transfer-encoding: chunked") {
-        let (decodificado, _) = decodificar_prefixo_chunked(corpo)?;
+        let (decodificado, _) = decodificar_prefixo_chunked(corpo).map_err(ErroTutorHttp::recusa)?;
         String::from_utf8_lossy(&decodificado).into_owned()
     } else {
         String::from_utf8_lossy(corpo).into_owned()
@@ -283,12 +388,36 @@ fn zen_ao_vivo_sem_rede(valor: Option<&str>) -> bool {
     valor == Some("1")
 }
 
+/// Resposta gravada da lista do Zen para o par isolado (só com a feature
+/// `prova-zen`): em prova/sem rede (`SUMMA_NATIVO_ZEN_PROVA` aponta o arquivo
+/// com o corpo `{data:[{id}]}`), o mesmo corpo servido à fiel; sem caminho ou
+/// ilegível vira `None`. Sem a feature esta leitura nem é compilada.
+#[cfg(feature = "prova-zen")]
+pub fn zen_ao_vivo_do_arquivo_prova(caminho: Option<&str>) -> Option<Vec<String>> {
+    let caminho = caminho?.trim();
+    if caminho.is_empty() { return None; }
+    let corpo = std::fs::read_to_string(caminho).ok()?;
+    ids_zen_do_corpo(&corpo)
+}
+
+/// No ramo sem rede, com `prova-zen` lê a resposta gravada da prova; sem a
+/// feature devolve `None` como na fase-1 e não lê arquivo nem variável.
+#[cfg(feature = "prova-zen")]
+fn zen_ao_vivo_sem_rede_da_prova() -> Option<Vec<String>> {
+    zen_ao_vivo_do_arquivo_prova(std::env::var("SUMMA_NATIVO_ZEN_PROVA").ok().as_deref())
+}
+
+#[cfg(not(feature = "prova-zen"))]
+fn zen_ao_vivo_sem_rede_da_prova() -> Option<Vec<String>> {
+    None
+}
+
 /// O `refreshLive` fiel: confere a lista ao vivo uma vez por boot; falha de
 /// rede, status ≠ 200 ou corpo sem ids vira `None` (o seletor segue sem aviso).
 #[tauri::command]
 pub async fn casca_zen_ao_vivo() -> Option<Vec<String>> {
     if zen_ao_vivo_sem_rede(std::env::var("SUMMA_NATIVO_SEM_REDE").ok().as_deref()) {
-        return None;
+        return zen_ao_vivo_sem_rede_da_prova();
     }
     crate::garantir_provedor_rustls();
     let cliente = reqwest::Client::builder()
@@ -316,14 +445,16 @@ pub async fn casca_tutor_http(
     metodo: String,
     rota: String,
     corpo: Option<String>,
-) -> Result<RespostaTutorHttp, String> {
+    timeout_ms: Option<u64>,
+) -> Result<RespostaTutorHttp, ErroTutorHttp> {
     if !["GET", "POST", "PUT", "PATCH", "DELETE"].contains(&metodo.as_str()) {
-        return Err(format!("casca_tutor_http: recebido método {metodo:?}; esperado um de GET, POST, PUT, PATCH, DELETE."));
+        return Err(ErroTutorHttp::recusa(format!("casca_tutor_http: recebido método {metodo:?}; esperado um de GET, POST, PUT, PATCH, DELETE.")));
     }
+    let prazo = timeout_ms.map(Duration::from_millis).unwrap_or(PRAZO_HTTP_PADRAO);
     let resposta = tauri::async_runtime::spawn_blocking(move || {
-        let (base, senha) = app.state::<EstadoTutor>().base_e_senha()?;
-        pedido_http(&base, &senha, &metodo, &rota, corpo.as_deref())
-    }).await.map_err(|e| e.to_string())??;
+        let (base, senha) = app.state::<EstadoTutor>().base_e_senha().map_err(ErroTutorHttp::recusa)?;
+        pedido_http_com_prazo(&base, &senha, &metodo, &rota, corpo.as_deref(), prazo)
+    }).await.map_err(|e| ErroTutorHttp::recusa(e.to_string()))??;
     let payload = if resposta.texto.trim().is_empty() {
         None
     } else {
@@ -676,6 +807,50 @@ mod test_tutor {
         assert_eq!(ids_zen_do_corpo(r#"{"outro":[]}"#), None);
     }
 
+    #[cfg(feature = "prova-zen")]
+    #[test]
+    fn zen_da_prova_le_a_resposta_gravada_sem_rede() {
+        let caminho = std::env::temp_dir().join(format!("summa-zen-prova-{}.json", std::process::id()));
+        std::fs::write(&caminho, r#"{"data":[{"id":"subq-savant-1.4-free"},{"id":"muse-ember-1.1-free"}]}"#).unwrap();
+        let texto = caminho.to_str().unwrap();
+        assert_eq!(
+            zen_ao_vivo_do_arquivo_prova(Some(texto)),
+            Some(vec!["subq-savant-1.4-free".to_string(), "muse-ember-1.1-free".to_string()]),
+        );
+        let _ = std::fs::remove_file(&caminho);
+        assert_eq!(zen_ao_vivo_do_arquivo_prova(None), None);
+        assert_eq!(zen_ao_vivo_do_arquivo_prova(Some("")), None);
+        assert_eq!(zen_ao_vivo_do_arquivo_prova(Some("/nao/existe/zen.json")), None);
+    }
+
+    #[cfg(feature = "prova-zen")]
+    #[test]
+    fn zen_da_prova_pelo_comando_le_arquivo_com_sem_rede() {
+        let caminho = std::env::temp_dir().join(format!("summa-zen-comando-{}.json", std::process::id()));
+        std::fs::write(&caminho, r#"{"data":[{"id":"subq-savant-1.4-free"}]}"#).unwrap();
+        std::env::set_var("SUMMA_NATIVO_SEM_REDE", "1");
+        std::env::set_var("SUMMA_NATIVO_ZEN_PROVA", caminho.to_str().unwrap());
+        let resultado = tauri::async_runtime::block_on(casca_zen_ao_vivo());
+        std::env::remove_var("SUMMA_NATIVO_ZEN_PROVA");
+        std::env::remove_var("SUMMA_NATIVO_SEM_REDE");
+        let _ = std::fs::remove_file(&caminho);
+        assert_eq!(resultado, Some(vec!["subq-savant-1.4-free".to_string()]));
+    }
+
+    #[cfg(not(feature = "prova-zen"))]
+    #[test]
+    fn zen_sem_a_feature_devolve_none_mesmo_com_arquivo_de_prova_valido() {
+        let caminho = std::env::temp_dir().join(format!("summa-zen-sem-feature-{}.json", std::process::id()));
+        std::fs::write(&caminho, r#"{"data":[{"id":"subq-savant-1.4-free"}]}"#).unwrap();
+        std::env::set_var("SUMMA_NATIVO_SEM_REDE", "1");
+        std::env::set_var("SUMMA_NATIVO_ZEN_PROVA", caminho.to_str().unwrap());
+        let resultado = tauri::async_runtime::block_on(casca_zen_ao_vivo());
+        std::env::remove_var("SUMMA_NATIVO_ZEN_PROVA");
+        std::env::remove_var("SUMMA_NATIVO_SEM_REDE");
+        let _ = std::fs::remove_file(&caminho);
+        assert_eq!(resultado, None, "sem a feature prova-zen, SEM_REDE=1 devolve None como na fase-1");
+    }
+
     #[test]
     fn base_fora_do_loopback_eh_recusada_com_o_recebido() {
         assert!(analisar_base_loopback("http://127.0.0.1:54321").is_ok());
@@ -736,5 +911,102 @@ mod test_tutor {
         assert_eq!(recebidos.len(), 2, "quadros: {recebidos:?}");
         assert_eq!(recebidos[0]["data"]["delta"], "um");
         assert_eq!(recebidos[1]["data"]["delta"], "dois");
+    }
+
+    #[test]
+    fn http_recusa_porta_fechada_com_erro_estruturado() {
+        let ouvinte = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let porta = ouvinte.local_addr().unwrap().port();
+        drop(ouvinte);
+        let base = format!("http://127.0.0.1:{porta}");
+        let erro = pedido_http(&base, "x", "POST", "/api/session/ses_1/compact", None).unwrap_err();
+        assert_eq!(erro.code, "ECONNREFUSED");
+        assert!(!erro.timeout);
+        assert_eq!(erro.status, None);
+        assert!(erro.message.contains("recebido POST /api/session/ses_1/compact"), "mensagem: {}", erro.message);
+        assert!(erro.message.contains(&format!("esperado o OpenCode respondendo em {base}")), "mensagem: {}", erro.message);
+    }
+
+    #[test]
+    fn http_timeout_classifica_code_timeout_e_serializa_os_campos() {
+        let erro = ErroTutorHttp::transporte("POST", "/api/session/ses_1/compact", "resposta completa do OpenCode", &std::io::Error::new(std::io::ErrorKind::TimedOut, "Resource temporarily unavailable (os error 35)"));
+        assert_eq!(erro.code, "timeout");
+        assert!(erro.timeout);
+        assert_eq!(erro.status, None);
+        assert!(erro.message.contains("recebido POST /api/session/ses_1/compact"), "mensagem: {}", erro.message);
+        let json = serde_json::to_value(&erro).unwrap();
+        assert_eq!(json["code"], "timeout");
+        assert_eq!(json["timeout"], true);
+        assert!(json["status"].is_null());
+        assert!(json["message"].as_str().unwrap().contains("recebido POST /api/session/ses_1/compact"));
+        let bloqueio = ErroTutorHttp::transporte("GET", "/api/model", "resposta completa do OpenCode", &std::io::Error::new(std::io::ErrorKind::WouldBlock, "Resource temporarily unavailable"));
+        assert!(bloqueio.timeout);
+        assert_eq!(bloqueio.code, "timeout");
+    }
+
+    #[test]
+    fn http_rota_invalida_recusa_estruturado_com_o_recebido() {
+        let erro = pedido_http("http://127.0.0.1:1", "x", "GET", "api/model", None).unwrap_err();
+        assert_eq!(erro.code, "");
+        assert!(!erro.timeout);
+        assert_eq!(erro.status, None);
+        assert!(erro.message.contains("recebido rota \"api/model\""), "mensagem: {}", erro.message);
+        assert!(erro.message.contains("esperado caminho começando com `/`"), "mensagem: {}", erro.message);
+    }
+
+    #[test]
+    fn http_prazo_total_falha_quando_servidor_goteja_bytes_sem_terminar() {
+        use std::io::{Read as _, Write as _};
+        use std::net::TcpListener;
+        let ouvinte = TcpListener::bind("127.0.0.1:0").unwrap();
+        let porta = ouvinte.local_addr().unwrap().port();
+        let servidor = std::thread::spawn(move || {
+            let (mut fluxo, _) = ouvinte.accept().unwrap();
+            fluxo.set_read_timeout(Some(Duration::from_millis(100))).ok();
+            let mut pedido = [0u8; 2048];
+            let _ = fluxo.read(&mut pedido);
+            let _ = fluxo.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 100000\r\n\r\n");
+            for _ in 0..40 {
+                std::thread::sleep(Duration::from_millis(20));
+                if fluxo.write_all(b"a").is_err() {
+                    break;
+                }
+            }
+        });
+        let base = format!("http://127.0.0.1:{porta}");
+        let comeco = Instant::now();
+        let erro = pedido_http_com_prazo(&base, "x", "GET", "/api/model", None, Duration::from_millis(180)).unwrap_err();
+        let decorrido = comeco.elapsed();
+        assert_eq!(erro.code, "timeout", "mensagem: {}", erro.message);
+        assert!(erro.timeout);
+        assert_eq!(erro.status, None);
+        assert!(decorrido >= Duration::from_millis(120), "desistiu antes do prazo total: {decorrido:?}");
+        assert!(decorrido < Duration::from_secs(2), "o prazo total não segurou o pedido: {decorrido:?}");
+        let _ = servidor.join();
+    }
+
+    #[test]
+    fn http_servidor_lento_que_termina_antes_do_prazo_passa() {
+        use std::io::{Read as _, Write as _};
+        use std::net::TcpListener;
+        let ouvinte = TcpListener::bind("127.0.0.1:0").unwrap();
+        let porta = ouvinte.local_addr().unwrap().port();
+        let servidor = std::thread::spawn(move || {
+            let (mut fluxo, _) = ouvinte.accept().unwrap();
+            fluxo.set_read_timeout(Some(Duration::from_millis(100))).ok();
+            let mut pedido = [0u8; 2048];
+            let _ = fluxo.read(&mut pedido);
+            std::thread::sleep(Duration::from_millis(60));
+            let _ = fluxo.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
+        });
+        let base = format!("http://127.0.0.1:{porta}");
+        let comeco = Instant::now();
+        let resposta = pedido_http_com_prazo(&base, "x", "GET", "/api/model", None, Duration::from_millis(600)).unwrap();
+        let decorrido = comeco.elapsed();
+        assert_eq!(resposta.status, 200);
+        assert_eq!(resposta.texto, "ok");
+        assert!(decorrido >= Duration::from_millis(50), "o servidor lento deveria ter demorado: {decorrido:?}");
+        assert!(decorrido < Duration::from_millis(600), "terminou antes do prazo e deveria passar: {decorrido:?}");
+        let _ = servidor.join();
     }
 }

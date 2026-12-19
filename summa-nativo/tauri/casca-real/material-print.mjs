@@ -17,8 +17,9 @@ import './src/materials/pdf-model-resumo.css';
 import './src/materials/pdf-model-simulado.css';
 import './src/materials/pdf-model-formulario.css';
 import './src/materials/print.css';
-import {renderMaterialHtml, prepareMaterialMarkdown, checkMaterialMath, measureMaterialMath, measureMaterialModel, MIN_MATH_FONT_PT} from './src/materials/template.mjs';
+import {renderMaterialHtml, prepareMaterialMarkdown, checkMaterialMath, measureMaterialMath, measureMaterialModel, materialTemplateHash, MIN_MATH_FONT_PT} from './src/materials/template.mjs';
 import {message as uiMsg} from './src/i18n.mjs';
+import {montarRelatorioMaterial} from './material-relatorio.mjs';
 
 const MAX_CHARS = 262144;
 const doc = document.getElementById('doc');
@@ -137,7 +138,10 @@ window.__summaGerarMaterialPdf = async (payload) => {
     const modelInfo = modelMeasure
       ? {model: modelMeasure.model, options: rendered.options, columns: modelMeasure.columns, columnsAuto: modelMeasure.auto, columnsLabel: modelMeasure.label, fit: modelMeasure.fit}
       : {model: rendered.model || 'livre', options: rendered.options, columns: 1, columnsAuto: false, columnsLabel: '', fit: null};
-    publicar({ok: true, diagnosticos: diagnostics, transbordos: measured.overflows, contagemMatematica: rendered.mathCount, ...modelInfo});
+    publicar(montarRelatorioMaterial({
+      diagnosticos: diagnostics, transbordos: measured.overflows, contagemMatematica: rendered.mathCount, modelInfo,
+      templateHash: materialTemplateHash(),
+    }));
   } catch (error) {
     publicar({ok: false, codigo: 'ERRO', mensagem: String(error?.message || error), diagnosticos: []});
   }
