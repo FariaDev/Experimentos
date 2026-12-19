@@ -341,6 +341,12 @@ resto 58).
     ociosidade de 600 s passa do teto de 240 s da `estrutura`) e `error` sem
     par na fiel (`DESK_TEST=1` nasce com a janela oculta). Caixa segue `[~]`.
     Dono: porte/orquestradora.
+    **Nota 2026-12-19 (fatia phone-estados-sonda):** o par `phonepar` passou a
+    cobrir também `seen`, `received` e `error` (loopback/TEST-NET-1 nas
+    costuras existentes, segundo despejo e `win.show()` da janela fiel pelo
+    inspector; `tauri/RESULTADO-PHONE-ESTADOS-SONDA.md`); `expired` segue sem
+    par no porte (600 s). Captura/comparador finais ficam com a orquestradora;
+    caixa segue `[~]`.
 - [x] Biblioteca de conversas, retomar, exportar conversa (B.8;
   exportar já real na B.3). Fechado pela fatia R2 da revisão
   geral B.11 (`RESULTADO-B11-R2.md`): os três métodos reais sobre

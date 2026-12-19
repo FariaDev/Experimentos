@@ -168,6 +168,20 @@ test('sonda phonepare: allowlist, despacho e despejo do popover nas guardadas', 
   assert.match(shim, /phone-pop-assentado/, 'a sonda espera o popover assentar (opacity 1, sem transform) antes de despejar');
 });
 
+test('sonda phonepare: ramo sem QR do error e segundo despejo por pedido do harness', () => {
+  const shim = fs.readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
+  assert.match(shim, /sem-qr estado-erro=/, 'o ramo sem QR registra o estado de erro');
+  assert.match(shim, /phone-pop-assentado-sem-qr/, 'o ramo sem QR espera o popover assentar (error)');
+  assert.match(shim, /sonda-phonepar-2-pedido/, 'o segundo despejo espera o pedido do harness na chave sonda-phonepar-2-pedido');
+  assert.ok(shim.includes("chave: 'sonda-phonepar-2'"), 'o segundo despejo grava na chave sonda-phonepar-2');
+  assert.match(shim, /gravado2 b64=/, 'o segundo despejo registra gravado2 no log da sonda');
+  assert.match(shim, /estado-2=/, 'o segundo despejo registra o estado alcancado');
+  assert.match(shim, /casca_phone_status/, 'a sonda consulta o status real do host (casca_phone_status)');
+  const casca = fs.readFileSync(new URL('../casca.html', import.meta.url), 'utf8');
+  assert.ok(casca.includes('sonda-phonepar-2-pedido'), 'casca.html regenerado embute o segundo despejo');
+  assert.ok(casca.includes('phone-pop-assentado-sem-qr'), 'casca.html regenerado embute o ramo sem QR');
+});
+
 test('phoneStop desliga e é idempotente (segunda chamada segue parada, sem erro)', async () => {
   const parado = await desk.phoneStop();
   assert.equal(parado.state, 'stopped');
