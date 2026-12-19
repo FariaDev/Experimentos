@@ -5,6 +5,7 @@
    Escopo: #study-plan-menu (gatilho + popover). */
 import {escopoId} from '../par-estrutural.mjs';
 import {OPCOES_PLANO_RECAPTURA, abrirCadernoFiel, abrirPlanoFiel, validarPlanoEstudo} from './plano-apoio.mjs';
+import {congelarDataFiel} from './tutor-apoio.mjs';
 
 export default {
   id: 'plano-estudo',
@@ -13,6 +14,12 @@ export default {
   opcoesEstado: OPCOES_PLANO_RECAPTURA,
   escopo: escopoId('study-plan-menu'),
   fiel: async ({cdp, aguardar}) => {
+    /* O bloco de ofertas da prova (Montar plano/Pedir simulado/Rodada sem
+       dicas) só existe quando `examOfferDays` vê a prova entre hoje e +14
+       dias (1.5.3 `desk/src/study/study-plan-view.mjs:171,191-203` e
+       `study-plan.mjs:241-246`); sem congelar `new Date()` a prova de +3 dias
+       do instante congelado já nasce vencida no dia real da captura. */
+    await congelarDataFiel(cdp);
     await abrirCadernoFiel(cdp);
     await abrirPlanoFiel(cdp);
     await aguardar(800);

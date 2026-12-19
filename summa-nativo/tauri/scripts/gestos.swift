@@ -102,19 +102,33 @@ func abrirMenuAX(_ pid: Int32, _ alvoMenu: String) -> [String] {
     AXValueGetValue(frameValor as! AXValue, .cgRect, &frame)
     let centroMenu = CGPoint(x: frame.origin.x + frame.size.width / 2, y: frame.origin.y + frame.size.height / 2)
     let fonteMenu = CGEventSource(stateID: .hidSystemState)
-    postarAbsoluto(CGEvent(mouseEventSource: fonteMenu, mouseType: .mouseMoved, mouseCursorPosition: .zero, mouseButton: .left)!, Double(centroMenu.x), Double(centroMenu.y))
-    Thread.sleep(forTimeInterval: 0.05)
-    postarAbsoluto(CGEvent(mouseEventSource: fonteMenu, mouseType: .leftMouseDown, mouseCursorPosition: .zero, mouseButton: .left)!, Double(centroMenu.x), Double(centroMenu.y))
-    Thread.sleep(forTimeInterval: 0.08)
-    postarAbsoluto(CGEvent(mouseEventSource: fonteMenu, mouseType: .leftMouseUp, mouseCursorPosition: .zero, mouseButton: .left)!, Double(centroMenu.x), Double(centroMenu.y))
+    /* O clique sintético por coordenadas não abre o menu nesta máquina; o
+       AXPress no item real do NSMenu (mesmo mecanismo do clicar-menu-ax.swift)
+       aciona o menu do sistema. O mouse fica sobre o título antes do AXPress
+       porque o rastreamento do menu acompanha a posição. */
+    CGEvent(mouseEventSource: fonteMenu, mouseType: .mouseMoved, mouseCursorPosition: centroMenu, mouseButton: .left)?.post(tap: .cghidEventTap)
+    Thread.sleep(forTimeInterval: 0.3)
+    let abrir = AXUIElementPerformAction(submenu, kAXPressAction as CFString)
+    if abrir != .success {
+        fputs("gestos clickmenu: AXPress recusado em \(tituloAX(submenu)) (resultado \(abrir.rawValue))\n", stderr)
+    }
     var itensTitulos: [String] = []
     for _ in 0..<20 {
         Thread.sleep(forTimeInterval: 0.3)
-        if let menuValor = atributoAX(submenu, "AXMenu") {
+        /* No macOS atual o NSMenu aberto aparece como filho AXMenu do item
+           da barra (`AXChildren`: [AXMenu]); o atributo `AXMenu` devolve
+           erro -25212. Tenta o filho primeiro e mantém o atributo como
+           fallback para versões antigas. */
+        let menusFilhos = listaAX(submenu).filter {
+            (atributoAX($0, kAXRoleAttribute) as? String) == "AXMenu"
+        }
+        if let menu = menusFilhos.first {
+            itensTitulos = listaAX(menu).map(tituloAX).filter { !$0.isEmpty }
+        } else if let menuValor = atributoAX(submenu, "AXMenu") {
             let menu = menuValor as! AXUIElement
             itensTitulos = listaAX(menu).map(tituloAX).filter { !$0.isEmpty }
-            if !itensTitulos.isEmpty { break }
         }
+        if !itensTitulos.isEmpty { break }
     }
     print("clickmenu titulo=\(tituloAX(submenu)) itens=\(itensTitulos.joined(separator: ","))")
     return itensTitulos

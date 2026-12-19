@@ -21,6 +21,9 @@ import {pathToFileURL} from 'node:url';
 import {VERSAO_INDICE} from '../casca-real/src/livros/indice-versao.mjs';
 import {derivarSecoes} from '../casca-real/src/livros/secao-capitulo.mjs';
 import {TELAS} from '../scripts/par-telas/index.mjs';
+import {
+  LIMITE_TEXTO_DESPEJO, TEXTO_FORM, TEXTO_LISTA, TEXTO_LISTA_DESPEJO, escopoMarcasForm, escopoMarcasLista,
+} from '../scripts/par-telas/livros-apoio.mjs';
 import * as estadoTravado from '../scripts/semente-estado-travado.mjs';
 
 const require = createRequire(import.meta.url);
@@ -433,6 +436,58 @@ function linhasIndice() {
   });
   return linhas;
 }
+
+test('validadores marcas/marcas-form: aceitam o <q> com o inicio de 120 chars do despejo e recusam trecho divergente', () => {
+  const marcas = TELAS.marcas;
+  const marcasForm = TELAS['marcas-form'];
+  assert.ok(marcas && marcasForm, 'telas marcas/marcas-form ausentes');
+  const marcaTexto = estadoTravado.marcasLivroRecaptura().trechos[0].texto;
+  assert.equal(LIMITE_TEXTO_DESPEJO, 120, 'limite do texto proprio no despejo (shim-boot.mjs textoProprio)');
+  assert.equal(TEXTO_LISTA_DESPEJO, marcaTexto.slice(0, LIMITE_TEXTO_DESPEJO),
+    'TEXTO_LISTA_DESPEJO e exatamente o inicio de 120 chars do trecho semeado');
+  assert.equal(TEXTO_LISTA_DESPEJO.length, LIMITE_TEXTO_DESPEJO, 'inicio do trecho tem 120 chars');
+  assert.equal(TEXTO_LISTA_DESPEJO.startsWith(TEXTO_FORM), true, 'primeiro trecho e TEXTO_FORM');
+  assert.equal(marcaTexto.includes(TEXTO_LISTA), true, 'trecho completo contem TEXTO_LISTA');
+  const regiao = 'body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(2)>section:nth-of-type(1)>div:nth-of-type(6)';
+  const lista = [
+    linha(regiao, 'div', '', {role: 'region', 'aria-label': 'Marcas'}),
+    linha(`${regiao}>button:nth-of-type(1)`, 'button', 'Marcar esta página', {}),
+    linha(`${regiao}>h3:nth-of-type(1)`, 'h3', 'Páginas', {}),
+    linha(`${regiao}>h3:nth-of-type(2)`, 'h3', 'Trechos', {}),
+    linha(`${regiao}>div:nth-of-type(2)`, 'div', '', {}),
+    linha(`${regiao}>div:nth-of-type(2)>button:nth-of-type(1)`, 'button', '', {}),
+    linha(`${regiao}>div:nth-of-type(2)>button:nth-of-type(1)>q:nth-of-type(1)`, 'q', TEXTO_LISTA_DESPEJO, {}),
+    linha(`${regiao}>div:nth-of-type(2)>button:nth-of-type(1)>span:nth-of-type(1)`, 'span', 'Rever antes da prova', {}),
+    linha(`${regiao}>div:nth-of-type(2)>button:nth-of-type(1)>span:nth-of-type(2)`, 'span', 'p. 1', {}),
+  ];
+  marcas.validar(lista, {lado: 'fiel', todas: lista});
+  marcas.validar(lista, {lado: 'porte', todas: lista});
+  assert.equal(escopoMarcasLista().achar(lista), regiao, 'escopo da lista acha a region das Marcas');
+  esperaErro(() => marcas.validar(lista.filter((l) => l.tag !== 'q'), {lado: 'fiel', todas: lista.filter((l) => l.tag !== 'q')}),
+    [/120/, /trecho guardado/], 'marcas: recusa q ausente');
+  esperaErro(() => marcas.validar(lista.map((l) => (l.tag === 'q' ? {...l, texto: 'Outro trecho qualquer'} : l)), {lado: 'fiel', todas: lista}),
+    [/120/, /esperado/], 'marcas: recusa trecho divergente');
+  const comB7 = [...lista, linha('body>header', 'span', 'Simulado sintético B.7', {})];
+  esperaErro(() => marcas.validar(lista, {lado: 'fiel', todas: comB7}), [/B\.7/], 'marcas: recusa marcador B.7');
+
+  const form = `${regiao}>form:nth-of-type(1)`;
+  const formulario = [
+    linha(regiao, 'div', '', {role: 'region', 'aria-label': 'Marcas'}),
+    linha(form, 'form', '', {}),
+    linha(`${form}>q:nth-of-type(1)`, 'q', TEXTO_LISTA_DESPEJO, {}),
+    linha(`${form}>textarea:nth-of-type(1)`, 'textarea', '', {placeholder: 'Nota (opcional)'}),
+    linha(`${form}>div:nth-of-type(1)>button:nth-of-type(1)`, 'button', 'Cancelar', {}),
+    linha(`${form}>div:nth-of-type(1)>button:nth-of-type(2)`, 'button', 'Guardar', {}),
+  ];
+  marcasForm.validar(formulario.filter((l) => l.tag !== 'div' || l.attrs?.role === 'region'), {lado: 'fiel', todas: formulario});
+  marcasForm.validar(formulario.filter((l) => l.tag !== 'div' || l.attrs?.role === 'region'), {lado: 'porte', todas: formulario});
+  assert.equal(escopoMarcasForm().achar(formulario), form, 'escopo do formulario acha o form');
+  esperaErro(() => marcasForm.validar(formulario.map((l) => (l.tag === 'q' ? {...l, texto: 'Outro trecho'} : l)), {lado: 'fiel', todas: formulario}),
+    [/Outro trecho|trecho/, /esperado/], 'marcas-form: recusa trecho divergente');
+  const semTextarea = formulario.filter((l) => l.tag !== 'textarea');
+  esperaErro(() => marcasForm.validar(semTextarea, {lado: 'porte', todas: semTextarea}),
+    [/textarea|Nota \(opcional\)/], 'marcas-form: recusa textarea ausente');
+});
 
 function linhasArxiv() {
   const novo = 'body>main:nth-of-type(1)>section:nth-of-type(1)>div:nth-of-type(1)>div:nth-of-type(1)';

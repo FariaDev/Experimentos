@@ -339,6 +339,26 @@ function linhasRevisoes() {
   ];
 }
 
+test('fiel plano-estudo: congela new Date() antes de abrir Caderno/Plano para as ofertas da prova aparecerem', async () => {
+  const def = TELAS['plano-estudo'];
+  assert.ok(def, 'tela plano-estudo ausente');
+  const chamadas = [];
+  const cdp = {
+    async avaliar(script) {
+      chamadas.push(String(script));
+      if (String(script).includes('window.__summaParTelaDataFixa')) return INSTANTE_CONGELADO_MS;
+      return {x: 10, y: 10, w: 20, h: 20};
+    },
+    async enviar() {},
+    async esperar() {},
+  };
+  await def.fiel({cdp, aguardar: async () => {}});
+  assert.ok(chamadas.length > 0, 'fiel chamou cdp.avaliar');
+  assert.match(chamadas[0], /window\.__summaParTelaDataFixa/,
+    'primeira avaliacao congela new Date() (examOfferDays compara com o dia real; 1.5.3 study-plan-view.mjs:171,192)');
+  assert.ok(chamadas.slice(1).some((script) => script.includes('review-tab')), 'abre o Caderno depois de congelar a data');
+});
+
 test('validador plano-estudo: aceita o popover da semente e recusa ausencias, gatilho com agora e marcadores B.7', () => {
   const def = TELAS['plano-estudo'];
   assert.ok(def, 'tela plano-estudo ausente');

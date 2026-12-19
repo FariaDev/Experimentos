@@ -4,7 +4,7 @@
    pela edição do primeiro cartão, com citação e observação preenchidas.
    Estado sem semente B.7: caderno-vazio + pdfNotes com os dois cartões. */
 import {INSTANTE_CONGELADO_MS} from '../semente-estado-travado.mjs';
-import {atalhoFiel, clicarSeletorFiel, escopoId} from '../par-estrutural.mjs';
+import {atalhoFiel, clicarSeletorFiel, escopoId, esperarMarcadorDeskLog} from '../par-estrutural.mjs';
 import {validarSemMarcadoresB7} from './sidechat-apoio.mjs';
 
 const QUOTE_1 = 'Trecho sintetico citado no cartao.';
@@ -52,9 +52,19 @@ export default {
     await aguardar(800);
   },
   porte: {
+    /* O boot do porte (midiaHistorico, emitido no boot; courseLibrary/badge
+       só saem depois de ativar/focar o app) termina antes do gesto; o diálogo
+       abre pelo ⌘⇧N (`desk/src/pdf/pdf-notes.mjs:537-544`) e o cartão é
+       editado por clique real no primeiro "Editar" (`:201`), o mesmo
+       `editItem` da fiel. Medido no diálogo sem composição (1100×700, barra
+       32 px): "Editar" em [667,307,46,24] → centro (690,319) da viewport →
+       (690,351) da janela → 0.6273, 0.5014. */
+    antes: async ({casca}) => {
+      await esperarMarcadorDeskLog({casca, padrao: /desk\.midiaHistorico/, rotulo: 'boot do porte (midiaHistorico)'});
+    },
     ops: [
-      'activate', 'cmdshift', '45', 'wait', '1700',
-      'key', 'tab', 'wait', '250', 'typekey', ' ', 'wait', '1400',
+      'activate', 'cmdshift', '45', 'wait', '2000',
+      'activate', 'click', '0.6273', '0.5014', 'wait', '1600',
     ],
   },
   validar(linhas, {lado, todas}) {
