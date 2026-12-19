@@ -1,4 +1,5 @@
 // @ts-check
+import './relogio-prova-renderer.mjs';
 /* Primeiro de propósito (#teto-tempo): a marca de nascimento do renderer sai antes dos módulos pesados. */
 import './src/startup-marks.mjs';
 /* Etapa B.7: publica os núcleos Bend e ajudantes puros para o shim embutido

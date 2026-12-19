@@ -49,11 +49,14 @@ function plantarOrigem(conversas, extra = {}) {
 /**
  * Sobe o shim real com invoke fake e `casca_relogio_prova` devolvendo
  * `relogioProvaMs` (null = variável ausente; número = variável presente).
- * @param {{sufixo: string, relogioProvaMs?: number | null, estadoInicial?: Record<string, any> | null,
+ * `relogioInjetado` simula o preload do Rust que publica o instante congelado
+ * em `globalThis.__SUMMA_NATIVO_RELOGIO_PROVA_MS__` (o shim lê antes do invoke).
+ * @param {{sufixo: string, relogioProvaMs?: number | null, relogioInjetado?: number | null,
+ *   estadoInicial?: Record<string, any> | null,
  *   tutorFake?: boolean, plantar?: (conversas: ConversasNativasFake) => void,
  *   atividades?: Record<string, any> | null, cursos?: any[], existentes?: string[]}} opcoes
  */
-async function subirCasca({sufixo, relogioProvaMs = null, estadoInicial = null, tutorFake = false,
+async function subirCasca({sufixo, relogioProvaMs = null, relogioInjetado = null, estadoInicial = null, tutorFake = false,
   plantar = null, atividades = null, cursos = [{id: 'curso-b1', name: 'Cálculo', path: `${RAIZ}/curso-b1`}],
   existentes = []}) {
   const conversas = new ConversasNativasFake(RAIZ);
@@ -174,9 +177,24 @@ async function subirCasca({sufixo, relogioProvaMs = null, estadoInicial = null, 
   globalThis.__summaB7 = {ajudantes, nucleos};
   Object.defineProperty(globalThis, 'navigator', {value: {language: 'pt-BR', languages: ['pt-BR']}, configurable: true});
   globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
+  /** @type {Map<string, (evento: any) => void>} */
+  const ouvintesTauri = new Map();
+  globalThis.__TAURI__ = {event: {listen: async (/** @type {string} */ canal, /** @type {(evento: any) => void} */ ouvinte) => {
+    ouvintesTauri.set(canal, ouvinte);
+    return () => { ouvintesTauri.delete(canal); };
+  }}};
+  if (relogioInjetado === null) delete globalThis.__SUMMA_NATIVO_RELOGIO_PROVA_MS__;
+  else globalThis.__SUMMA_NATIVO_RELOGIO_PROVA_MS__ = relogioInjetado;
   globalThis.__TAURI_INTERNALS__ = {invoke: invokeBase};
   await import(`../casca-real/shim-boot.mjs?relogio-prova-telas-${sufixo}`);
-  return {desk: globalThis.window.desk, estadoFake, conversas, estudo, lojaAtividades, documentos, ggbGuardados, chamadas, servidor: servidorSessoes};
+  delete globalThis.__SUMMA_NATIVO_RELOGIO_PROVA_MS__;
+  /** @param {string} canal @param {any} payload */
+  const emitirTauri = (canal, payload) => {
+    const ouvinte = ouvintesTauri.get(canal);
+    if (!ouvinte) throw new Error(`canal ${canal} sem ouvinte Tauri registrado pelo shim`);
+    ouvinte({payload});
+  };
+  return {desk: globalThis.window.desk, estadoFake, conversas, estudo, lojaAtividades, documentos, ggbGuardados, chamadas, servidor: servidorSessoes, emitirTauri};
 }
 
 /** `criarEstadoLojaFiel` com nome legível para o helper acima. */
@@ -513,4 +531,78 @@ test('"continua de" sem SUMMA_NATIVO_RELOGIO_PROVA usa a hora real entre o antes
   const {descritor, faixa} = await continuarConversaComRelogio(null, 'continua-real');
   entre(descritor.started, faixa, 'started da conversa continuada');
   entre(descritor.handoff.createdAt, faixa, 'handoff.createdAt');
+});
+
+/* ---------------- tradutorTutor (shim-boot.mjs) e preload ---------------- */
+
+/**
+ * Sobe o shim, conecta o tutor fake e dirige um passo pelo SSE real do
+ * `casca-tutor-sse`, coletando os eventos emitidos a `desk.onEvent`.
+ * @param {{sufixo: string, relogioProvaMs?: number | null, relogioInjetado?: number | null}} opcoes
+ */
+async function rodarPassoDoTradutor({sufixo, relogioProvaMs = null, relogioInjetado = null}) {
+  const amb = await subirCasca({
+    sufixo, relogioProvaMs, relogioInjetado, tutorFake: true,
+    estadoInicial: {courseId: 'curso-b1', activeCourseId: 'curso-b1', session: CAMINHO_ORIGEM},
+    plantar: plantarOrigem,
+  });
+  await amb.desk.init();
+  await amb.desk.connect();
+  /** @type {any[]} */
+  const eventos = [];
+  amb.desk.onEvent((evento) => eventos.push(evento));
+  const antes = Date.now();
+  const envio = await amb.desk.prompt({text: 'Oi'});
+  amb.emitirTauri('casca-tutor-sse', {type: 'session.step.started', data: {sessionID: 'ses_origem', assistantMessageID: 'msg_a'}});
+  amb.emitirTauri('casca-tutor-sse', {type: 'session.tool.called', data: {assistantMessageID: 'msg_a', id: 'call_1', name: 'buscar', input: {query: 'x'}}});
+  amb.emitirTauri('casca-tutor-sse', {type: 'session.tool.success', data: {id: 'call_1', content: [{type: 'text', text: 'ok'}]}});
+  amb.emitirTauri('casca-tutor-sse', {type: 'session.text.delta', data: {sessionID: 'ses_origem', assistantMessageID: 'msg_a', delta: 'Oi'}});
+  amb.emitirTauri('casca-tutor-sse', {type: 'session.step.ended', data: {sessionID: 'ses_origem', assistantMessageID: 'msg_a'}});
+  const depois = Date.now();
+  const fimMensagem = eventos.find((e) => e.type === 'message_end');
+  const peca = Array.isArray(fimMensagem?.message?.content)
+    ? fimMensagem.message.content.find((parte) => parte?.type === 'toolCall')
+    : null;
+  return {envio, eventos, fimMensagem, peca, faixa: {antes, depois}};
+}
+
+test('tradutorTutor do shim com SUMMA_NATIVO_RELOGIO_PROVA carimba timestamp e endedAt no instante congelado', async () => {
+  const {fimMensagem, peca} = await rodarPassoDoTradutor({sufixo: 'tradutor-congelado', relogioProvaMs: INSTANTE_CONGELADO_MS});
+  assert.ok(fimMensagem, 'o passo pelo SSE precisa emitir message_end');
+  assert.equal(fimMensagem.message.timestamp, INSTANTE_CONGELADO_MS,
+    'shim-boot.mjs tradutorTutor: agora() do tradutor usa o instante congelado (tutor-fake.mjs:533)');
+  assert.equal(peca?.endedAt, INSTANTE_CONGELADO_MS,
+    'tutor-fake.mjs:622 peca.endedAt = agora() no instante congelado');
+  /* Lado fiel equivalente: o mesmo tradutor com agora fixo em INSTANTE. */
+  const {criarTradutorTutor} = await import('../casca-real/tutor-fake.mjs');
+  /** @type {any[]} */
+  const eventosFiel = [];
+  const tradutorFiel = criarTradutorTutor({emitir: (e) => eventosFiel.push(e), conversationId: 'fiel', agora: () => INSTANTE_CONGELADO_MS});
+  tradutorFiel.abrirTurno('run-fiel', '');
+  tradutorFiel.receberSse('session.step.started', {assistantMessageID: 'msg_a'});
+  tradutorFiel.receberSse('session.tool.called', {assistantMessageID: 'msg_a', id: 'call_1', name: 'buscar', input: {query: 'x'}});
+  tradutorFiel.receberSse('session.tool.success', {id: 'call_1', content: [{type: 'text', text: 'ok'}]});
+  tradutorFiel.receberSse('session.text.delta', {assistantMessageID: 'msg_a', delta: 'Oi'});
+  tradutorFiel.receberSse('session.step.ended', {assistantMessageID: 'msg_a'});
+  const fimFiel = eventosFiel.find((e) => e.type === 'message_end');
+  const pecaFiel = fimFiel?.message?.content?.find((parte) => parte?.type === 'toolCall');
+  assert.equal(fimMensagem.message.timestamp, fimFiel.message.timestamp, 'timestamp igual dos dois lados no mesmo instante');
+  assert.equal(peca?.endedAt, pecaFiel?.endedAt, 'endedAt da peça igual dos dois lados no mesmo instante');
+});
+
+test('tradutorTutor sem SUMMA_NATIVO_RELOGIO_PROVA usa a hora real entre o antes e o depois', async () => {
+  const {fimMensagem, peca, faixa} = await rodarPassoDoTradutor({sufixo: 'tradutor-real'});
+  assert.ok(fimMensagem, 'o passo pelo SSE precisa emitir message_end');
+  entre(fimMensagem.message.timestamp, faixa, 'tradutorTutor message.timestamp sem prova');
+  entre(peca?.endedAt, faixa, 'tradutorTutor peca.endedAt sem prova');
+});
+
+test('preload do relógio de prova: shim lê o global injetado antes do invoke (sem env do invoke, congela)', async () => {
+  const {fimMensagem, peca} = await rodarPassoDoTradutor({
+    sufixo: 'tradutor-preload', relogioProvaMs: null, relogioInjetado: INSTANTE_CONGELADO_MS,
+  });
+  assert.ok(fimMensagem, 'o passo pelo SSE precisa emitir message_end');
+  assert.equal(fimMensagem.message.timestamp, INSTANTE_CONGELADO_MS,
+    'relogioProvaMs nasce do global do preload (shim-boot.mjs:228) sem depender do invoke');
+  assert.equal(peca?.endedAt, INSTANTE_CONGELADO_MS);
 });

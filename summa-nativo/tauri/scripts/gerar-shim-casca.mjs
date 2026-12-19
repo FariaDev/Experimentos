@@ -244,8 +244,20 @@ if (/^import /m.test(junta)) {
   throw new Error('gerar-shim-casca: sobrou `import` no bloco embutido; esperado só os imports removidos acima.');
 }
 
+/* O relógio de prova congela o `Date` do renderer (`relogio-prova-renderer.mjs`);
+   o shim clássico e os módulos embutidos precisam continuar no relógio real
+   (waits/sondas dependem dele): a primeira linha do IIFE captura o Date real
+   num binding lexical que cobre o bloco inteiro. O shim também declara a linha
+   para o import ESM direto (testes); aqui ela é movida para o topo do IIFE. */
+const SOMBRA_DATA_REAL = 'const Date = globalThis.Date;';
+if (!corpo.includes(`${SOMBRA_DATA_REAL}\n`)) {
+  throw new Error(`gerar-shim-casca: sombra do Date real ausente em ${fonte}; esperado a linha ${SOMBRA_DATA_REAL};`);
+}
+const corpoSemSombra = corpo.replace(`${SOMBRA_DATA_REAL}\n`, '');
+const blocoEmbutido = [SOMBRA_DATA_REAL, ...prefixos, corpoSemSombra].join('\n');
+
 const cabeca = '<script>\n/* Shim da casca embutido (gerado de casca-real/shim-boot.mjs por scripts/gerar-shim-casca.mjs): clássico para garantir window.desk ANTES do módulo do renderer; Tauri via internals. */\n(() => {\n';
-const bloco = cabeca + junta.replace(/\n?$/, '\n') + '})();\n</script>';
+const bloco = cabeca + blocoEmbutido.replace(/\n?$/, '\n') + '})();\n</script>';
 const hashNovo = crypto.createHash('sha256').update(bloco.slice(bloco.indexOf('>') + 1, bloco.indexOf('</script>'))).digest('base64');
 
 let html = lerNormalizado(destino);

@@ -27,8 +27,8 @@ pub const ESCALAS: [f64; 5] = [0.9, 1.0, 1.1, 1.25, 1.5];
 /// popover do celular (B.11 D23 capturas) e da mesa do tutor
 /// (tutor-mesa-correcao): o valor de
 /// `SUMMA_NATIVO_LADO_PROVA` (`lado`, `detach`, `passividade`, `prova`,
-/// `passividade2`, `rodada`, `ggb`, `peca12`, `figura11`, `revisao11`,
-/// `leitor`, `leitor-sel`, `acess16`, `exportpend`, `fimpar`,
+/// `passividade2`, `rodada`, `ggb`, `peca12`, `pecainspect`, `figura11`,
+/// `revisao11`, `leitor`, `leitor-sel`, `acess16`, `exportpend`, `fimpar`,
 /// `histpar`, `notaguard`, `notapar`, `openimagepar`,
 /// `attachpar`, `attachparimg`, `minipend`, `quadropend`, `backuppar`,
 /// `phonepop`, `ladoestrutura` ou `mesaestrutura`), ou vazio fora de
@@ -49,6 +49,7 @@ pub const MODOS_PROVA: &[&str] = &[
     "rodada",
     "ggb",
     "peca12",
+    "pecainspect",
     "figura11",
     "revisao11",
     "leitor",
@@ -101,8 +102,16 @@ pub fn lado_prova_de(valor: Option<String>) -> String {
 /// env (ou com valor inválido), `None`: o relógio real manda, como em
 /// produção. Pura para o teste de costura inerte.
 #[tauri::command]
+#[cfg(any(feature = "prova-relogio", debug_assertions))]
 pub fn casca_relogio_prova() -> Option<i64> {
     relogio_prova_de(std::env::var("SUMMA_NATIVO_RELOGIO_PROVA").ok())
+}
+
+/// Release normal (sem feature de prova): não lê a env de relógio.
+#[tauri::command]
+#[cfg(not(any(feature = "prova-relogio", debug_assertions)))]
+pub fn casca_relogio_prova() -> Option<i64> {
+    None
 }
 
 /// Um valor já lido da env de relógio: só decimal de dígitos com
@@ -1484,6 +1493,12 @@ mod testes_janela {
         assert!(!interpretar_clique_confirmacao(Some("Cancelar"), "Remover"));
         assert!(!interpretar_clique_confirmacao(None, "Remover"));
         assert!(!interpretar_clique_confirmacao(Some("Remover "), "Remover"));
+    }
+
+    #[cfg(not(any(feature = "prova-relogio", debug_assertions)))]
+    #[test]
+    fn release_normal_nao_le_env_no_comando_casca_relogio_prova() {
+        assert_eq!(casca_relogio_prova(), None);
     }
 
     #[test]

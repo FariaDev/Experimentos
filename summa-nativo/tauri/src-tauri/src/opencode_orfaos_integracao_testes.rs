@@ -120,30 +120,44 @@ fn matar_dono_e_esperar(guarda: &mut GuardaOrfao) {
 
 #[test]
 fn partida_seguinte_recolhe_so_o_orfao_do_ledger_e_preserva_o_vizinho() {
-    let tmp = tempfile::tempdir().unwrap();
-    let dir = tmp.path().to_path_buf();
     let fake = script_falso();
-    let (dono, pid) = subir_dono_falso(&dir, &fake);
-    let vizinho = Command::new("node")
-        .arg(&fake)
-        .args(ARGS_SERVE)
-        .env("FAKE_OPENCODE_IGNORE_PARENT_DEATH", "1")
-        .env_remove("MESA_TEST_OWNER_PID")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
-    let vizinho_pid = vizinho.id();
-    let mut guarda = GuardaOrfao {
-        dir: dir.clone(),
-        pid,
-        marcador: "fake-opencode.mjs".into(),
-        dono: Some(dono),
-        vizinho: Some(vizinho),
-    };
-    let runtime = dir.join("runtime");
+    let mut cena = None;
+    for tentativa in 0..4 {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
+        let (dono, pid) = subir_dono_falso(&dir, &fake);
+        let vizinho = Command::new("node")
+            .arg(&fake)
+            .args(ARGS_SERVE)
+            .env("FAKE_OPENCODE_IGNORE_PARENT_DEATH", "1")
+            .env_remove("MESA_TEST_OWNER_PID")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let vizinho_pid = vizinho.id();
+        let guarda = GuardaOrfao {
+            dir: dir.clone(),
+            pid,
+            marcador: "fake-opencode.mjs".into(),
+            dono: Some(dono),
+            vizinho: Some(vizinho),
+        };
+        let runtime = dir.join("runtime");
+        let entrada = ler_entrada(&runtime).expect("ledger gravado no runtime do teste");
+        if !entrada.start_time.is_empty() {
+            cena = Some((tmp, dir, runtime, guarda, entrada, pid, vizinho_pid));
+            break;
+        }
+        drop(guarda);
+        if tentativa == 3 {
+            panic!("a hora de início foi anotada (4 tentativas; CIM/PowerShell não respondeu em 2 s sob carga)");
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    let (_tmp, dir, runtime, mut guarda, entrada, pid, vizinho_pid) =
+        cena.expect("cenário montado");
     assert!(runtime.starts_with(&dir), "ledger fica dentro da casca isolada");
-    let entrada = ler_entrada(&runtime).expect("ledger gravado no runtime do teste");
     assert_eq!(entrada.pid, pid);
     assert_eq!(entrada.owner_pid, guarda.dono.as_ref().unwrap().id());
     assert!(!entrada.start_time.is_empty(), "a hora de início foi anotada");

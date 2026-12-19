@@ -29,6 +29,12 @@ atualizador-teste = ["atualizador"]
 # e não embute a leitura nem o nome da variável no binário.
 prova-zen = []
 
+# Relógio congelado da prova (`relogio-prova-src`): só com esta feature (ou
+# build debug) `relogio_prova.rs` e `casca_relogio_prova` leem
+# `SUMMA_NATIVO_RELOGIO_PROVA` e injetam o global no renderer. O build de
+# release normal (CI/suíte/produção) não lê a env nem injeta o preload.
+prova-relogio = []
+
 [dependencies]
 flate2 = "1"
 # Foto do celular (B.11 phone, DECISÃO D23): token/nonce aleatórios e a
