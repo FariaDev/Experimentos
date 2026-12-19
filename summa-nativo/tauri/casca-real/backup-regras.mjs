@@ -68,7 +68,7 @@ export function normalizarPoliticaBinarios(valor) {
  * env; números com default; binários include/exclude.
  * @param {unknown} bruto
  * @param {{destinoForcado?: string, env?: Record<string, string | undefined>}} opcoes
- * @returns {{destination: string, auto: boolean, idleMinutes: number, intervalHours: number, keep: number, binaries: string, git: boolean, gitRoot: string, gitRemote: string, external: unknown[]}}
+ * @returns {{destination: string, auto: boolean, idleMinutes: number, intervalHours: number, keep: number, binaries: string, external: unknown[]}}
  */
 export function resolverConfigBackup(bruto, opcoes = {}) {
   const env = opcoes.env || {};
@@ -77,7 +77,6 @@ export function resolverConfigBackup(bruto, opcoes = {}) {
   const minutos = Number(env.MESA_BACKUP_IDLE_MINUTES ?? arquivo.idleMinutes);
   const horas = Number(env.MESA_BACKUP_INTERVAL_HOURS ?? arquivo.intervalHours);
   const manter = Number(env.MESA_BACKUP_KEEP ?? arquivo.keep);
-  const remoto = arquivo.gitRemote ?? env.MESA_BACKUP_GIT_REMOTE ?? '';
   return {
     destination: typeof dest === 'string' ? dest : '',
     auto: arquivo.auto === true,
@@ -85,9 +84,6 @@ export function resolverConfigBackup(bruto, opcoes = {}) {
     intervalHours: Number.isFinite(horas) && horas > 0 ? horas : DEFAULT_INTERVAL_HOURS,
     keep: Number.isFinite(manter) && manter > 0 ? Math.trunc(manter) : DEFAULT_KEEP,
     binaries: normalizarPoliticaBinarios(arquivo.binaries),
-    git: arquivo.git === true,
-    gitRoot: typeof arquivo.gitRoot === 'string' ? arquivo.gitRoot : '',
-    gitRemote: typeof remoto === 'string' ? remoto : '',
     external: Array.isArray(arquivo.external) ? arquivo.external : [],
   };
 }
