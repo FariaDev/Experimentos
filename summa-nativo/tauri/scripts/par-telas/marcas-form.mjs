@@ -1,14 +1,18 @@
 // @ts-check
 /* Tela 5b: Livros → leitor → Guardar trecho → popover Marcas no formulário
-   (cita o passo lido em `.livros-marcas-form q` e mostra a nota opcional). */
+   (cita o passo lido em `.livros-marcas-form q` e mostra a nota opcional).
+   Estado travado `livros-recaptura` (sem semente B.7). */
 import {clicarSeletorFiel} from '../par-estrutural.mjs';
-import {TEXTO_FORM, abrirLeitorFiel, escopoMarcasForm, opcoesLivros} from './livros-apoio.mjs';
+import {
+  ESTADO_LIVROS_RECAPTURA, OPCOES_LIVROS_RECAPTURA, TEXTO_FORM, abrirLeitorFiel,
+  escopoMarcasForm, validarSemMarcadoresB7,
+} from './livros-apoio.mjs';
 
 export default {
   id: 'marcas-form',
   nome: 'Livros → popover Marcas (formulário: .livros-marcas-form q)',
-  estado: 'plano-congelado',
-  opcoesEstado: opcoesLivros,
+  estado: ESTADO_LIVROS_RECAPTURA,
+  opcoesEstado: OPCOES_LIVROS_RECAPTURA,
   escopo: escopoMarcasForm(),
   fiel: async ({cdp, aguardar}) => {
     await abrirLeitorFiel(cdp);
@@ -29,7 +33,7 @@ export default {
       'typekey', ' ', 'wait', '1400',
     ],
   },
-  validar(linhas, {lado}) {
+  validar(linhas, {lado, todas}) {
     const lista = Array.isArray(linhas) ? linhas : [];
     if (!lista.length) {
       throw new Error(`tela marcas-form (${lado}): recebido despejo sem linhas no escopo .livros-marcas-form; esperado formulário de trecho aberto`);
@@ -48,5 +52,6 @@ export default {
         throw new Error(`tela marcas-form (${lado}): recebido ${JSON.stringify(textos.slice(0, 160))}; esperado o botão ${JSON.stringify(esperado)}`);
       }
     }
+    validarSemMarcadoresB7(todas, 'marcas-form', lado);
   },
 };

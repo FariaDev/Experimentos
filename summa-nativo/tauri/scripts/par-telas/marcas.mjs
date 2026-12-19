@@ -1,15 +1,18 @@
 // @ts-check
 /* Tela 5a: Livros → leitor → popover Marcas na lista (páginas e trechos com
-   nota; cobre `.livros-marcas-ir q`). Fixture sintética versionada em
-   fixtures-capturas/altura-linha/livros (cópia pela opção fixture do módulo). */
+   nota; cobre `.livros-marcas-ir q`). Estado travado `livros-recaptura`
+   (sem semente B.7), com o livro sintético coerente gerado pelo módulo. */
 import {clicarSeletorFiel} from '../par-estrutural.mjs';
-import {TEXTO_LISTA, abrirLeitorFiel, escopoMarcasLista, opcoesLivros} from './livros-apoio.mjs';
+import {
+  ESTADO_LIVROS_RECAPTURA, OPCOES_LIVROS_RECAPTURA, TEXTO_LISTA, abrirLeitorFiel,
+  escopoMarcasLista, validarSemMarcadoresB7,
+} from './livros-apoio.mjs';
 
 export default {
   id: 'marcas',
   nome: 'Livros → popover Marcas (lista: .livros-marcas-ir q)',
-  estado: 'plano-congelado',
-  opcoesEstado: opcoesLivros,
+  estado: ESTADO_LIVROS_RECAPTURA,
+  opcoesEstado: OPCOES_LIVROS_RECAPTURA,
   escopo: escopoMarcasLista(),
   fiel: async ({cdp, aguardar}) => {
     await abrirLeitorFiel(cdp);
@@ -27,7 +30,7 @@ export default {
       'click', '0.6273', '0.1386', 'wait', '1200',
     ],
   },
-  validar(linhas, {lado}) {
+  validar(linhas, {lado, todas}) {
     const lista = Array.isArray(linhas) ? linhas : [];
     if (!lista.length) {
       throw new Error(`tela marcas (${lado}): recebido despejo sem linhas no escopo .livros-marcas; esperado popover de marcas aberto`);
@@ -42,5 +45,6 @@ export default {
         throw new Error(`tela marcas (${lado}): recebido ${JSON.stringify(textos.slice(0, 160))}; esperado o texto ${JSON.stringify(esperado)} na lista de marcas`);
       }
     }
+    validarSemMarcadoresB7(todas, 'marcas', lado);
   },
 };
