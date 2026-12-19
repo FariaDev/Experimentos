@@ -8,6 +8,13 @@ import backupPrevia from './backup-previa.mjs';
 import backupRestaurar from './backup-restaurar.mjs';
 import busca from './busca.mjs';
 import cadernoVazio from './caderno-vazio.mjs';
+import configAbas from './config-abas.mjs';
+import configAparencia from './config-aparencia.mjs';
+import configEn from './config-en.mjs';
+import configLeitores from './config-leitores.mjs';
+import configMaterias from './config-materias.mjs';
+import configPastas from './config-pastas.mjs';
+import configRecursos from './config-recursos.mjs';
 import leitores from './leitores.mjs';
 import livrosArxiv from './livros-arxiv.mjs';
 import livrosEstante from './livros-estante.mjs';
@@ -44,6 +51,13 @@ export const TELAS = Object.freeze({
   'backup-restaurar': backupRestaurar,
   busca,
   'caderno-vazio': cadernoVazio,
+  'config-abas': configAbas,
+  'config-aparencia': configAparencia,
+  'config-en': configEn,
+  'config-leitores': configLeitores,
+  'config-materias': configMaterias,
+  'config-pastas': configPastas,
+  'config-recursos': configRecursos,
   leitores,
   'livros-arxiv': livrosArxiv,
   'livros-estante': livrosEstante,
