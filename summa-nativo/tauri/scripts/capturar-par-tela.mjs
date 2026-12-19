@@ -30,6 +30,7 @@ import {
   opcoesDeIdiomaDaTela, portaLivre, retanguloJanela,
 } from './par-estrutural.mjs';
 import {TELAS, NOMES_TELAS} from './par-telas/index.mjs';
+import {confirmarRuntimeFielVirgem, confirmarRuntimePorteVirgem, confirmarValidarEFotografarVirgem, exigirCaminhosDaTelaVirgem, lerDespejoPorteDaBase, metadadoDoParVirgem, prepararRuntimeVirgem} from './par-telas/setup-virgem-apoio.mjs';
 
 const SAIDA_PADRAO = path.join(RAIZ_TAURI, 'capturas-prova-altura-linha');
 
@@ -101,6 +102,15 @@ export function opcoesAmbienteDaTela(definicao, lado, contexto = {}) {
   const sementeFake = path.join(raiz, 'fake-seed.json');
   if (!Object.hasOwn(extra, 'FAKE_OPENCODE_SEED') && existsSync(sementeFake)) extra.FAKE_OPENCODE_SEED = sementeFake;
   return {...base, ...extra};
+}
+
+/** Ambiente do filho de uma tela: nas telas virgens tira a
+ *  `SUMMA_NATIVO_CASCA_VIRGEM` herdada do terminal (não força `=1`); nas
+ *  demais devolve o mesmo `ambienteIsolado` de sempre. */
+export function ambienteIsoladoDaTela(iso, definicao, lado, contexto = {}, opcoes = {}) {
+  const ambiente = ambienteIsolado(iso, opcoesAmbienteDaTela(definicao, lado, contexto), opcoes);
+  if (definicao?.virgem === true) delete ambiente.SUMMA_NATIVO_CASCA_VIRGEM;
+  return ambiente;
 }
 
 /** @param {string[]} argv */
@@ -204,14 +214,21 @@ async function capturarFiel({definicao, tema, saida, destinoBackup = ''}) {
     throw new Error(`Electron da fiel 1.5.3 não achado em ${binario} (recebido: ausente; esperado: fonte ref153 com node_modules)`);
   }
   const idioma = opcoesDeIdiomaDaTela(definicao);
-  const marcador = marcadorDaTela(definicao);
+  const ehVirgem = definicao.virgem === true;
+  const marcador = ehVirgem ? '' : marcadorDaTela(definicao);
   const iso = criarBaseIsolada(`altura-linha-${definicao.id}-fiel`);
-  const estadoMontado = montarEstadoTravado(definicao.estado,
-    opcoesMontagem({definicao, tema, lado: 'fiel', raiz: iso.runtimeDir, destinoBackup}));
   const runtime = iso.runtimeDir;
-  conferirSementeSintetica(runtime, marcador);
+  let estadoMontado = null;
+  if (ehVirgem) {
+    exigirCaminhosDaTelaVirgem('fiel', iso);
+    prepararRuntimeVirgem({lado: 'fiel', raiz: runtime, tema, bounds: definicao.bounds});
+  } else {
+    estadoMontado = montarEstadoTravado(definicao.estado,
+      opcoesMontagem({definicao, tema, lado: 'fiel', raiz: iso.runtimeDir, destinoBackup}));
+    conferirSementeSintetica(runtime, marcador);
+  }
   const portaInspector = await portaLivre();
-  const ambiente = ambienteIsolado(iso, opcoesAmbienteDaTela(definicao, 'fiel', {tema, raiz: runtime}));
+  const ambiente = ambienteIsoladoDaTela(iso, definicao, 'fiel', {tema, raiz: runtime});
   /* Locale do sistema forçado por processo (telas com `localeSistema`): sem
      --lang e sem LEARNING_DESK_LOCALE herdado; o inglês/pt sai de
      -AppleLanguages no argv + LANG, como no roteiro fiel R5MENU. */
@@ -222,6 +239,7 @@ async function capturarFiel({definicao, tema, saida, destinoBackup = ''}) {
   const filho = lancarAppIsolado(iso, binario, argsFiel, {cwd: REF_DESK_PADRAO, env: ambiente, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe']});
   let saidaDevtools = '';
   let conferencia = null;
+  let confirmacao = null;
   const acumular = (pedaco) => { saidaDevtools += String(pedaco); };
   filho.stderr.on('data', acumular);
   filho.stdout.on('data', acumular);
@@ -240,8 +258,13 @@ async function capturarFiel({definicao, tema, saida, destinoBackup = ''}) {
     if (relogio !== INSTANTE_CONGELADO_MS) {
       throw new Error(`congelamento do relógio do renderer da fiel falhou (recebido: ${JSON.stringify(relogio)}; esperado: ${INSTANTE_CONGELADO_MS})`);
     }
-    await cdp.esperar('matéria sintética da semente', `document.body && document.body.textContent.includes(${JSON.stringify(marcador)})`, 45000).catch(() => null);
-    exigirMateriaSintetica(String(await cdp.avaliar(`document.body ? document.body.textContent : ''`).catch(() => '') ?? ''), marcador);
+    if (ehVirgem) {
+      await cdp.esperar('Setup de primeira abertura (runtime virgem)',
+        `document.body && document.body.dataset.firstRun === 'true' && !!document.querySelector('#setup #setup-card h1')`, 90000);
+    } else {
+      await cdp.esperar('matéria sintética da semente', `document.body && document.body.textContent.includes(${JSON.stringify(marcador)})`, 45000).catch(() => null);
+      exigirMateriaSintetica(String(await cdp.avaliar(`document.body ? document.body.textContent : ''`).catch(() => '') ?? ''), marcador);
+    }
     await cdp.esperar('botão de fechar das Novidades', `!!document.querySelector('#release-close')`, 8000).catch(() => null);
     await dispensarNovidadesFiel(cdp);
     await aguardar(1200);
@@ -257,41 +280,73 @@ async function capturarFiel({definicao, tema, saida, destinoBackup = ''}) {
     await cdp.enviar('Input.dispatchMouseEvent', {type: 'mouseMoved', x: -10, y: -10}).catch(() => null);
     await aguardar(800);
     const fonteShim = readFileSync(path.join(RAIZ_TAURI, 'casca-real', 'shim-boot.mjs'), 'utf8');
-    const despejo = await cdp.avaliar(`(${extrairFonteDespejo(fonteShim)})()`);
-    exigirLocaleDoDespejo(despejo, idioma, 'fiel');
-    mkdirSync(saida, {recursive: true});
-    const caminhoFiel = path.join(saida, `${definicao.id}-${tema}-fiel.json`);
-    /* Grava antes de validar: se a tela sair noutro estado, o despejo fica
-       como evidência para o diagnóstico da primeira execução. */
-    writeFileSync(caminhoFiel, `${JSON.stringify(despejo, null, 2)}\n`);
-    console.log(`estrutura fiel salva: ${caminhoFiel} (${despejo?.linhas?.length} linhas)`);
-    await janelaPng(filho.pid, path.join(saida, `${definicao.id}-${tema}-fiel.png`), `${definicao.id} ${tema} fiel`, definicao.janela ?? null);
-    validarDespejo(definicao, despejo, 'fiel');
-    conferencia = conferirEstadoTravado({nome: definicao.estado, lado: 'fiel', raiz: runtime, hashDeclarado: estadoMontado.hash});
+    const lerDespejoFiel = () => cdp.avaliar(`(${extrairFonteDespejo(fonteShim)})()`);
+    if (ehVirgem) {
+      const r = await confirmarValidarEFotografarVirgem({
+        lado: 'fiel',
+        confirmar: async () => confirmarRuntimeFielVirgem(
+          await cdp.avaliar(`window.desk && typeof window.desk.getConfig === 'function' ? window.desk.getConfig() : null`),
+          runtime, {base: iso.base}),
+        validar: async () => {
+          const despejo = await lerDespejoFiel();
+          exigirLocaleDoDespejo(despejo, idioma, 'fiel');
+          mkdirSync(saida, {recursive: true});
+          const caminhoFiel = path.join(saida, `${definicao.id}-${tema}-fiel.json`);
+          writeFileSync(caminhoFiel, `${JSON.stringify(despejo, null, 2)}\n`);
+          console.log(`estrutura fiel salva: ${caminhoFiel} (${despejo?.linhas?.length} linhas)`);
+          validarDespejo(definicao, despejo, 'fiel');
+          return despejo;
+        },
+        fotografar: async () => {
+          await janelaPng(filho.pid, path.join(saida, `${definicao.id}-${tema}-fiel.png`), `${definicao.id} ${tema} fiel`, definicao.janela ?? null);
+        },
+      });
+      confirmacao = r.confirmacao;
+    } else {
+      const despejo = await lerDespejoFiel();
+      exigirLocaleDoDespejo(despejo, idioma, 'fiel');
+      mkdirSync(saida, {recursive: true});
+      const caminhoFiel = path.join(saida, `${definicao.id}-${tema}-fiel.json`);
+      /* Grava antes de validar: se a tela sair noutro estado, o despejo fica
+         como evidência para o diagnóstico da primeira execução. */
+      writeFileSync(caminhoFiel, `${JSON.stringify(despejo, null, 2)}\n`);
+      console.log(`estrutura fiel salva: ${caminhoFiel} (${despejo?.linhas?.length} linhas)`);
+      await janelaPng(filho.pid, path.join(saida, `${definicao.id}-${tema}-fiel.png`), `${definicao.id} ${tema} fiel`, definicao.janela ?? null);
+      validarDespejo(definicao, despejo, 'fiel');
+      conferencia = conferirEstadoTravado({nome: definicao.estado, lado: 'fiel', raiz: runtime, hashDeclarado: estadoMontado.hash});
+    }
   } finally {
     await derrubarArvore(filho).catch(() => null);
   }
-  return {runtime, hashDeclarado: estadoMontado.hash, conferencia};
+  return {runtime, hashDeclarado: estadoMontado?.hash ?? '', conferencia, confirmacao};
 }
 
 /** @param {{definicao: any, tema: string, saida: string, destinoBackup?: string}} opcoes */
 async function capturarPorte({definicao, tema, saida, destinoBackup = ''}) {
   const binario = binarioPorte();
   const idioma = opcoesDeIdiomaDaTela(definicao);
-  const marcador = marcadorDaTela(definicao);
+  const ehVirgem = definicao.virgem === true;
+  const marcador = ehVirgem ? '' : marcadorDaTela(definicao);
   const iso = criarBaseIsolada(`altura-linha-${definicao.id}-porte`);
-  const estadoMontado = montarEstadoTravado(definicao.estado,
-    opcoesMontagem({definicao, tema, lado: 'porte', raiz: iso.runtimeDir, destinoBackup}));
   const casca = iso.runtimeDir;
-  conferirSementeSintetica(casca, marcador);
+  let estadoMontado = null;
+  if (ehVirgem) {
+    exigirCaminhosDaTelaVirgem('porte', iso);
+    prepararRuntimeVirgem({lado: 'porte', raiz: casca, tema, bounds: definicao.bounds});
+  } else {
+    estadoMontado = montarEstadoTravado(definicao.estado,
+      opcoesMontagem({definicao, tema, lado: 'porte', raiz: iso.runtimeDir, destinoBackup}));
+    conferirSementeSintetica(casca, marcador);
+  }
   const finsAntes = contarFinsEstrutura(casca);
   const filho = lancarAppIsolado(iso, binario, ['-AppleLanguages', idioma.apple], {
-    env: ambienteIsolado(iso, opcoesAmbienteDaTela(definicao, 'porte', {tema, raiz: casca})),
+    env: ambienteIsoladoDaTela(iso, definicao, 'porte', {tema, raiz: casca}),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   filho.stderr.on('data', (pedaco) => process.stderr.write(`[casca] ${pedaco}`));
   if (!filho.pid) throw new Error(`binário do porte sem pid: ${binario}`);
   let conferencia = null;
+  let confirmacao = null;
   try {
     const limiteJanela = Date.now() + 45000;
     for (;;) {
@@ -316,29 +371,47 @@ async function capturarPorte({definicao, tema, saida, destinoBackup = ''}) {
       await definicao.porte.depois(ctxPorte);
     }
     mkdirSync(saida, {recursive: true});
-    await janelaPng(filho.pid, path.join(saida, `${definicao.id}-${tema}-porte.png`), `${definicao.id} ${tema} porte`, definicao.janela ?? null);
-    conferencia = conferirEstadoTravado({nome: definicao.estado, lado: 'porte', raiz: casca, hashDeclarado: estadoMontado.hash});
-    const fim = await esperarEstruturaFim(casca, finsAntes + 1);
-    console.log(`sonda estrutura do porte: ${fim ? 'fim' : 'NAO concluída em 120 s'}`);
-    if (!fim) throw new Error('sonda estrutura do porte não terminou (despejo ausente; par sem evidência)');
+    if (ehVirgem) {
+      const fim = await esperarEstruturaFim(casca, finsAntes + 1);
+      console.log(`sonda estrutura do porte: ${fim ? 'fim' : 'NAO concluída em 120 s'}`);
+      if (!fim) throw new Error('sonda estrutura do porte não terminou (despejo ausente; par sem evidência)');
+      const r = await confirmarValidarEFotografarVirgem({
+        lado: 'porte',
+        confirmar: async () => confirmarRuntimePorteVirgem(casca, {base: iso.base}),
+        validar: async () => {
+          const despejo = await lerDespejoPorteDaBase({casca, saida, id: definicao.id, tema, execFileP, raizScripts: RAIZ_SCRIPTS, prefixoLocale: idioma.prefixo});
+          exigirLocaleDoDespejo(despejo, idioma, 'porte');
+          validarDespejo(definicao, despejo, 'porte');
+          return despejo;
+        },
+        fotografar: async () => {
+          await janelaPng(filho.pid, path.join(saida, `${definicao.id}-${tema}-porte.png`), `${definicao.id} ${tema} porte`, definicao.janela ?? null);
+        },
+      });
+      confirmacao = r.confirmacao;
+    } else {
+      await janelaPng(filho.pid, path.join(saida, `${definicao.id}-${tema}-porte.png`), `${definicao.id} ${tema} porte`, definicao.janela ?? null);
+      conferencia = conferirEstadoTravado({nome: definicao.estado, lado: 'porte', raiz: casca, hashDeclarado: estadoMontado.hash});
+      const fim = await esperarEstruturaFim(casca, finsAntes + 1);
+      console.log(`sonda estrutura do porte: ${fim ? 'fim' : 'NAO concluída em 120 s'}`);
+      if (!fim) throw new Error('sonda estrutura do porte não terminou (despejo ausente; par sem evidência)');
+    }
   } finally {
     try { filho.kill('SIGKILL'); } catch { /* já saiu */ }
     await aguardar(400);
   }
-  const kept = path.join(casca, 'ggb-kept', 'sonda-estrutura.kept.json');
-  const origem = existsSync(kept) ? kept : path.join(casca, 'desk.log');
-  const caminhoPorte = path.join(saida, `${definicao.id}-${tema}-porte.json`);
-  await execFileP('node', [path.join(RAIZ_SCRIPTS, 'estrutural-do-log.mjs'), origem, caminhoPorte, '--locale', idioma.prefixo]);
-  const despejo = JSON.parse(readFileSync(caminhoPorte, 'utf8'));
-  console.log(`estrutura porte salva: ${caminhoPorte} (${despejo?.linhas?.length} linhas)`);
-  exigirLocaleDoDespejo(despejo, idioma, 'porte');
-  validarDespejo(definicao, despejo, 'porte');
-  return {casca, hashDeclarado: estadoMontado.hash, conferencia};
+  if (!ehVirgem) {
+    const despejo = await lerDespejoPorteDaBase({casca, saida, id: definicao.id, tema, execFileP, raizScripts: RAIZ_SCRIPTS, prefixoLocale: idioma.prefixo});
+    exigirLocaleDoDespejo(despejo, idioma, 'porte');
+    validarDespejo(definicao, despejo, 'porte');
+  }
+  return {casca, hashDeclarado: estadoMontado?.hash ?? '', conferencia, confirmacao};
 }
 
 /** @param {{definicao: any, tema: string, saida: string}} opcoes */
 async function executar({definicao, tema, saida}) {
   const id = definicao.id;
+  const ehVirgem = definicao.virgem === true;
   const pastaDestino = definicao.precisaDestinoBackup === true
     ? mkdtempSync(path.join(tmpdir(), `summa-par-tela-${id}-destino-`))
     : '';
@@ -354,16 +427,24 @@ async function executar({definicao, tema, saida}) {
     const caminhoEstado = path.join(saida, `${id}-${tema}-estado.json`);
     /* Par recusado sem dizer o campo não se investiga: guarda as projeções. */
     for (const [nomeLado, ladoPar] of /** @type {const} */ ([['fiel', ladoFiel], ['porte', ladoPorte]])) {
-      if (ladoPar.conferencia?.ok) continue;
+      if (ladoPar.confirmacao?.ok || ladoPar.conferencia?.ok) continue;
       const caminhoProjecao = path.join(saida, `${id}-${tema}-projecao-${nomeLado}.json`);
       writeFileSync(caminhoProjecao, `${JSON.stringify(ladoPar.conferencia?.projecao ?? null, null, 2)}\n`);
       console.log(`estado do ${nomeLado} não confere: ${(ladoPar.conferencia?.divergencias ?? ['sem conferência']).join('; ')}; projeção em ${caminhoProjecao}`);
     }
-    const metadadoEstado = metadadoDoPar(definicao.estado, ladoFiel, ladoPorte);
-    writeFileSync(caminhoEstado, `${JSON.stringify(metadadoEstado, null, 2)}\n`);
-    console.log(`estado travado (${id} ${tema}): estado=${definicao.estado} hash=${metadadoEstado.hashDeclarado} hashFiel=${metadadoEstado.hashFiel} hashPorte=${metadadoEstado.hashPorte} valido=${metadadoEstado.valido}`);
-    if (!metadadoEstado.valido) {
-      throw new Error(`PAR INVÁLIDO (${id} ${tema}): hashDeclarado=${JSON.stringify(metadadoEstado.hashDeclarado)} hashFiel=${JSON.stringify(metadadoEstado.hashFiel)} hashPorte=${JSON.stringify(metadadoEstado.hashPorte)} divergenciaBoot=${JSON.stringify(metadadoEstado.divergenciaBoot)}; esperado hashFiel === hashPorte === hashDeclarado com valido=true`);
+    let metadadoEstado;
+    if (ehVirgem) {
+      metadadoEstado = metadadoDoParVirgem(ladoFiel, ladoPorte);
+      writeFileSync(caminhoEstado, `${JSON.stringify(metadadoEstado, null, 2)}\n`);
+      console.log(`runtime virgem (${id} ${tema}): fiel=${metadadoEstado.fiel?.ok === true} runtimeFiel=${JSON.stringify(metadadoEstado.fiel?.runtimePath ?? null)} porte=${metadadoEstado.porte?.ok === true} sonda=${JSON.stringify(metadadoEstado.porte?.arquivoSonda ?? null)} valido=${metadadoEstado.valido}`);
+      if (!metadadoEstado.valido) throw new Error(`PAR INVÁLIDO (${id} ${tema}): recebido fiel=${JSON.stringify(metadadoEstado.fiel)} porte=${JSON.stringify(metadadoEstado.porte)}; esperado confirmação positiva do runtime da base isolada pelo app nos dois lados com valido=true`);
+    } else {
+      metadadoEstado = metadadoDoPar(definicao.estado, ladoFiel, ladoPorte);
+      writeFileSync(caminhoEstado, `${JSON.stringify(metadadoEstado, null, 2)}\n`);
+      console.log(`estado travado (${id} ${tema}): estado=${definicao.estado} hash=${metadadoEstado.hashDeclarado} hashFiel=${metadadoEstado.hashFiel} hashPorte=${metadadoEstado.hashPorte} valido=${metadadoEstado.valido}`);
+      if (!metadadoEstado.valido) {
+        throw new Error(`PAR INVÁLIDO (${id} ${tema}): hashDeclarado=${JSON.stringify(metadadoEstado.hashDeclarado)} hashFiel=${JSON.stringify(metadadoEstado.hashFiel)} hashPorte=${JSON.stringify(metadadoEstado.hashPorte)} divergenciaBoot=${JSON.stringify(metadadoEstado.divergenciaBoot)}; esperado hashFiel === hashPorte === hashDeclarado com valido=true`);
+      }
     }
     const despejoFiel = expandirDespejo(JSON.parse(readFileSync(caminhoFiel, 'utf8')));
     const despejoPorte = expandirDespejo(JSON.parse(readFileSync(caminhoPorte, 'utf8')));
@@ -393,7 +474,7 @@ async function executar({definicao, tema, saida}) {
     if (codigoComparador !== 0) {
       throw new Error(`PAR RECUSADO (${id} ${tema}): comparação estrutural com código ${codigoComparador} no escopo ${prefixoFiel}; ver ${caminhoRelatorio}`);
     }
-    console.log(`par válido (${id} ${tema}): estado=${definicao.estado} hash=${metadadoEstado.hashDeclarado} escopo=${prefixoFiel}; relatório em ${caminhoRelatorio}`);
+    console.log(`par válido (${id} ${tema}): ${ehVirgem ? `runtime=virgem confirmado=${metadadoEstado.valido}` : `estado=${definicao.estado} hash=${metadadoEstado.hashDeclarado}`} escopo=${prefixoFiel}; relatório em ${caminhoRelatorio}`);
   } finally {
     if (pastaDestino) rmSync(pastaDestino, {recursive: true, force: true});
   }
