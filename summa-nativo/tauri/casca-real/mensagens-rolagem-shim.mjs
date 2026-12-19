@@ -22,7 +22,10 @@ export const CLASSE_MENSAGEM_MATERIALIZADA = 'shim-msg-materializada';
 
 export const ID_ESTILO_MENSAGENS_ROLAGEM = 'shim-mensagens-rolagem';
 
-export const REGRA_CSS_MENSAGENS_MATERIALIZADAS = `#messages>.message:not(:last-child).${CLASSE_MENSAGEM_MATERIALIZADA}{content-visibility:visible;contain-intrinsic-size:none}`;
+/* Sem `contain-intrinsic-size:none`: ele apagaria a altura lembrada pelo
+   `auto 160px` da folha, e a mensagem que sai da margem voltaria a 160px,
+   deslocando a conversa visível (279px medidos no WKWebView em 19/12). */
+export const REGRA_CSS_MENSAGENS_MATERIALIZADAS = `#messages>.message:not(:last-child).${CLASSE_MENSAGEM_MATERIALIZADA}{content-visibility:visible}`;
 
 /**
  * Calcula, em lote sobre o layout atual, quais mensagens devem entrar ou sair

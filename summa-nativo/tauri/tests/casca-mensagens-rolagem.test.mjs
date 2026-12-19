@@ -6,7 +6,7 @@
      content-visibility:auto;contain-intrinsic-size:auto 160px;
    - em darwin/linux (WebKit) o <style> entra uma vez (idempotente) com a
      regra exata `#messages>.message:not(:last-child).shim-msg-materializada
-     {content-visibility:visible;contain-intrinsic-size:none}` — nunca
+     {content-visibility:visible}` — nunca
      desliga content-visibility:auto globalmente;
    - proximidade de 150% do viewport (reaproveitando
      FATOR_PROXIMIDADE_MODELOS = 1.5 de modelos-rolagem-shim.mjs):
@@ -181,8 +181,11 @@ test('gate de motor: win32 não insere <style>, observer nem listener; CSS vendo
 });
 
 test('darwin e linux: regra exata sem desligar content-visibility:auto globalmente; idempotente', () => {
-  const regraEsperada = '#messages>.message:not(:last-child).shim-msg-materializada{content-visibility:visible;contain-intrinsic-size:none}';
+  const regraEsperada = '#messages>.message:not(:last-child).shim-msg-materializada{content-visibility:visible}';
   assert.equal(msgs.REGRA_CSS_MENSAGENS_MATERIALIZADAS, regraEsperada);
+  // Regressão 19/12: `none` apagava a altura lembrada e a conversa pulava 279px.
+  assert.ok(!msgs.REGRA_CSS_MENSAGENS_MATERIALIZADAS.includes('contain-intrinsic-size'),
+    'a classe preserva o `contain-intrinsic-size:auto 160px` da folha');
   for (const plataforma of ['darwin', 'linux']) {
     const env = criarAmbienteFalso({
       mensagens: [
