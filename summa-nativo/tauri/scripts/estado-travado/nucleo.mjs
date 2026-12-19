@@ -82,7 +82,7 @@ function dataLocalDe(ms) {
 /** Plano congelado normal ou vazio, com a prova em +3 dias do instante. Tarefa sem `pdf` vai com `page: 0`,
  *  a forma que os dois apps gravam no boot (captura real 17/12; OK Duet 04:25). */
 export function planoCongelado(cena = 'normal', instanteMs = INSTANTE_CONGELADO_MS) {
-  if (cena === 'vazio') return {tasks: [], notes: 'Notas sintéticas do plano vazio.', exams: [], examDismissedOn: ''};
+  if (cena === 'vazio') return {tasks: [], notes: '', exams: [], examDismissedOn: ''};
   return {tasks: [
     {id: 'tarefa-b7-1', text: 'Ler o capítulo 1 do livro sintético', done: true, pdf: '', page: 0},
     {id: 'tarefa-b7-2', text: 'Fazer o exercício 1.2 (f(3))', done: false, pdf: '', page: 0},

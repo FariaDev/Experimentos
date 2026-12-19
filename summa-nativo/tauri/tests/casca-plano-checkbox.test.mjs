@@ -21,6 +21,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {plataformaUsaCorrecoesWebKit} from '../casca-real/pre-mono-shim.mjs';
 
 const RAIZ = new URL('../', import.meta.url);
 const ler = (/** @type {string} */ rel) => readFileSync(new URL(rel, RAIZ), 'utf8');
@@ -47,8 +48,12 @@ const FIEL = {
  * @returns {{css: string, appends: number, id: string}}
  */
 function cssInjetado() {
-  const casamento = shim.match(/function aplicarEstiloCheckboxPlano\(\) \{[\s\S]*?\n\}/);
-  assert.ok(casamento, 'função aplicarEstiloCheckboxPlano localizada no shim');
+  const fontes = [...shim.matchAll(/^const (?:SEL_CHECKBOX_\w+|CAIXA_CHECKBOX_BACKUP|MARCA_CHECKBOX_\w+) = .*;$/gm)].map((m) => m[0]);
+  for (const nome of ['regrasCheckboxMedida', 'aplicarEstiloCheckboxPlano']) {
+    const casamento = new RegExp(`function ${nome}\\([^)]*\\) \\{[\\s\\S]*?\\n\\}`).exec(shim);
+    assert.ok(casamento, `função ${nome} localizada no shim`);
+    fontes.push(/** @type {RegExpExecArray} */ (casamento)[0]);
+  }
   /** @type {{id: string, textContent: string, tagName: string} | null} */
   let anexado = null;
   let appends = 0;
@@ -63,10 +68,10 @@ function cssInjetado() {
     createElement(tagName) { return {tagName, id: '', textContent: ''}; },
     head,
   };
-  const executar = new Function('document', 'registrarReal', `${casamento[0]}\nreturn aplicarEstiloCheckboxPlano;`);
-  const aplicar = executar(document, () => {});
-  aplicar();
-  aplicar();
+  const executar = new Function('document', 'registrarReal', 'plataformaUsaCorrecoesWebKit', `${fontes.join('\n')}\nreturn aplicarEstiloCheckboxPlano;`);
+  const aplicar = executar(document, () => {}, plataformaUsaCorrecoesWebKit);
+  aplicar('darwin');
+  aplicar('darwin');
   assert.ok(anexado, 'função injeta o <style> no head');
   return {css: /** @type {typeof anexado} */ (anexado).textContent, appends, id: /** @type {typeof anexado} */ (anexado).id};
 }
