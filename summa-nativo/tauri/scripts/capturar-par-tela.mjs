@@ -30,6 +30,75 @@ import {TELAS, NOMES_TELAS} from './par-telas/index.mjs';
 
 const SAIDA_PADRAO = path.join(RAIZ_TAURI, 'capturas-prova-altura-linha');
 
+/** Extra de ambiente declarado pela tela (`ambienteFiel`/`ambientePorte`):
+ *  objeto ou função `({tema, lado, raiz}) => objeto`, só com valores texto
+ *  (a env repassada ao filho por `ambienteIsolado`). */
+export function extrasAmbienteDaTela(definicao, lado, contexto = {}) {
+  if (lado !== 'fiel' && lado !== 'porte') {
+    throw new Error(`extrasAmbienteDaTela: recebido lado=${JSON.stringify(lado)}; esperado 'fiel' ou 'porte'`);
+  }
+  const campo = lado === 'fiel' ? 'ambienteFiel' : 'ambientePorte';
+  const bruto = definicao?.[campo];
+  if (bruto === undefined) return {};
+  const resolvido = typeof bruto === 'function' ? bruto(contexto) : bruto;
+  if (!resolvido || typeof resolvido !== 'object' || Array.isArray(resolvido)) {
+    throw new Error(`tela ${JSON.stringify(definicao?.id ?? null)}: recebido ${campo}=${JSON.stringify(bruto)}; esperado objeto ou função que devolva {VARIAVEL: texto}`);
+  }
+  /** @type {Record<string, string>} */
+  const extra = {};
+  for (const [chave, valor] of Object.entries(resolvido)) {
+    if (typeof valor !== 'string') {
+      throw new Error(`tela ${JSON.stringify(definicao?.id ?? null)}: recebido ${campo}.${chave}=${JSON.stringify(valor)}; esperado texto (valor de ambiente)`);
+    }
+    extra[chave] = valor;
+  }
+  return extra;
+}
+
+/** Ambiente do filho de um lado (só o `extra` passado a `ambienteIsolado`):
+ *  padrão do runner para o lado + override da tela + `FAKE_OPENCODE_SEED`
+ *  quando a semente gravou `fake-seed.json` na raiz. O relógio de prova do
+ *  porte (`SUMMA_NATIVO_RELOGIO_PROVA`) continua no padrão e pode ser
+ *  sobrescrito pela tela, como qualquer outra chave. */
+export function opcoesAmbienteDaTela(definicao, lado, contexto = {}) {
+  if (lado !== 'fiel' && lado !== 'porte') {
+    throw new Error(`opcoesAmbienteDaTela: recebido lado=${JSON.stringify(lado)}; esperado 'fiel' ou 'porte'`);
+  }
+  const {tema} = contexto;
+  if (tema !== 'claro' && tema !== 'escuro') {
+    throw new Error(`opcoesAmbienteDaTela: recebido tema=${JSON.stringify(tema)}; esperado "claro" ou "escuro"`);
+  }
+  const raiz = typeof contexto.raiz === 'string' && contexto.raiz !== '' ? contexto.raiz : '';
+  if (!raiz) {
+    throw new Error(`opcoesAmbienteDaTela: recebido raiz=${JSON.stringify(contexto.raiz)}; esperado caminho não vazio`);
+  }
+  const idioma = opcoesDeIdiomaDaTela(definicao);
+  const base = lado === 'fiel'
+    ? {
+      LEARNING_DESK_RUNTIME: raiz,
+      LEARNING_DESK_DIR: REF_DESK_PADRAO,
+      SUMMA_DESK_SUPPRESS_FIRST_RUN: '1',
+      LANG: idioma.env,
+      LC_ALL: idioma.env,
+      LEARNING_DESK_OPENCODE: FAKE_OPENCODE_PADRAO,
+      LEARNING_DESK_OPENCODE_BASE: 'http://127.0.0.1:9',
+    }
+    : {
+      SUMMA_NATIVO_CASCA: '1',
+      SUMMA_NATIVO_CASCA_DIR: raiz,
+      SUMMA_NATIVO_TEMA: tema,
+      SUMMA_NATIVO_TUTOR_FAKE: '1',
+      SUMMA_NATIVO_LADO_PROVA: 'estrutura',
+      SUMMA_NATIVO_RELOGIO_PROVA: String(INSTANTE_CONGELADO_MS),
+      LANG: idioma.env,
+      LC_ALL: idioma.env,
+    };
+  const extra = extrasAmbienteDaTela(definicao, lado, {tema, lado, raiz});
+  const sementeFake = path.join(raiz, 'fake-seed.json');
+  if (!Object.hasOwn(extra, 'FAKE_OPENCODE_SEED') && existsSync(sementeFake)) extra.FAKE_OPENCODE_SEED = sementeFake;
+  return {...base, ...extra};
+}
+
 /** @param {string[]} argv */
 function analisarArgumentos(argv) {
   const [tela, tema, ...extras] = argv;
@@ -131,15 +200,7 @@ async function capturarFiel({definicao, tema, saida, destinoBackup = ''}) {
   const runtime = iso.runtimeDir;
   conferirSementeSintetica(runtime, marcador);
   const portaInspector = await portaLivre();
-  const ambiente = ambienteIsolado(iso, {
-    LEARNING_DESK_RUNTIME: runtime,
-    LEARNING_DESK_DIR: REF_DESK_PADRAO,
-    SUMMA_DESK_SUPPRESS_FIRST_RUN: '1',
-    LANG: idioma.env,
-    LC_ALL: idioma.env,
-    LEARNING_DESK_OPENCODE: FAKE_OPENCODE_PADRAO,
-    LEARNING_DESK_OPENCODE_BASE: 'http://127.0.0.1:9',
-  });
+  const ambiente = ambienteIsolado(iso, opcoesAmbienteDaTela(definicao, 'fiel', {tema, raiz: runtime}));
   /* Locale do sistema forçado por processo (telas com `localeSistema`): sem
      --lang e sem LEARNING_DESK_LOCALE herdado; o inglês/pt sai de
      -AppleLanguages no argv + LANG, como no roteiro fiel R5MENU. */
@@ -214,16 +275,7 @@ async function capturarPorte({definicao, tema, saida, destinoBackup = ''}) {
   conferirSementeSintetica(casca, marcador);
   const finsAntes = contarFinsEstrutura(casca);
   const filho = lancarAppIsolado(iso, binario, ['-AppleLanguages', idioma.apple], {
-    env: ambienteIsolado(iso, {
-      SUMMA_NATIVO_CASCA: '1',
-      SUMMA_NATIVO_CASCA_DIR: casca,
-      SUMMA_NATIVO_TEMA: tema,
-      SUMMA_NATIVO_TUTOR_FAKE: '1',
-      SUMMA_NATIVO_LADO_PROVA: 'estrutura',
-      SUMMA_NATIVO_RELOGIO_PROVA: String(INSTANTE_CONGELADO_MS),
-      LANG: idioma.env,
-      LC_ALL: idioma.env,
-    }),
+    env: ambienteIsolado(iso, opcoesAmbienteDaTela(definicao, 'porte', {tema, raiz: casca})),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   filho.stderr.on('data', (pedaco) => process.stderr.write(`[casca] ${pedaco}`));
