@@ -95,8 +95,8 @@ function tamanhoLog() {
 
 function lerDeskLogBoot(/** @type {number} */ deslocamento) {
   try {
-    const texto = readFileSync(DESK_LOG, 'utf8');
-    return texto.length > deslocamento ? texto.slice(deslocamento) : '';
+    const bytes = readFileSync(DESK_LOG);
+    return bytes.length > deslocamento ? bytes.subarray(deslocamento).toString('utf8') : '';
   } catch { return ''; }
 }
 
