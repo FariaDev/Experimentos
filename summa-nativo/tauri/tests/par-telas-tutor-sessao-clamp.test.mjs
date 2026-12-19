@@ -30,7 +30,8 @@ const LARGURA_PREVIEW_PX = 530;
 const LARGURA_MINIMA_3_LINHAS_PX = 1350;
 const DEF = TELAS[NOME];
 const BASE = TELAS['tutor-sessao'];
-const HASH_TUTOR_SESSAO = '545e25406921dd75f3d2f1801c68704df7f60caa8e1d23d222551486de32457a';
+// Hash de `tutor-sessao` em `4bea433c` (Lote H incluiu `estudoStats: 'iniciado-congelado'`; pré-Lote H era `545e2540…`).
+const HASH_TUTOR_SESSAO = 'cf3168ed15d36bddbf66e163469ebdb589dba4d0251f4b9f04836f198f09f929';
 const BASE_CHAT = 'body>main>section#chat';
 const DIA_MS = 24 * 60 * 60 * 1000;
 
