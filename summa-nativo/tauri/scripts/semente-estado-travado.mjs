@@ -8,6 +8,10 @@ export {
   TEXTO_PDF_NOTES_VAZIO, CAMPOS_DE_BOOT, CAMPOS_VOLATEIS_POR_PROCESSO, separarCamposDeBoot, diaLocalDe, diaCongelado, sementeRevisao,
   sementeRevisaoFutura, escreverSementeRevisao, planoLimpo,
   escreverSementeMesaLimpa, planoCongelado, montarStoreStatsCongelado,
+  ESTADO_LIVROS_RECAPTURA, TITULO_LIVRO_RECAPTURA, FRASES_LIVRO_RECAPTURA, SECOES_LIVRO_RECAPTURA, RESPOSTAS_LIVRO_RECAPTURA,
+  PREFIXO_STATS_LIVRO_RECAPTURA,
+  indiceLivroRecaptura, leituraLivroRecaptura, marcasLivroRecaptura, tutorLivroRecaptura, gerarPdfLivroRecaptura,
+  pngCapaLivroRecaptura, idLivroRecaptura,
   textoStoreStatsCongelado, hashEstadoDados, montarEstadoTravado,
   conferirEstadoTravado, metadadoDoPar, hashEstadoAtual,
 } from './estado-travado/nucleo.mjs';

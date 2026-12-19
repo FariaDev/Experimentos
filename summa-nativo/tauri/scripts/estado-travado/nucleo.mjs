@@ -6,6 +6,8 @@
 import {createHash} from 'node:crypto';
 import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
+import {crc32, deflateSync} from 'node:zlib';
+import {VERSAO_INDICE} from '../../casca-real/src/livros/indice-versao.mjs';
 import reviewschedule from '../../casca-real/src/generated/reviewschedule.core.js';
 import studystats from '../../casca-real/src/generated/studystats.core.js';
 import {
@@ -17,7 +19,43 @@ import {
   projetarPending, projetarSidechatsFiel, projetarSidechatsPorte,
 } from '../estado-travado-projecao.mjs';
 export {CAMPOS_VOLATEIS_POR_PROCESSO} from '../estado-travado-projecao.mjs';
-export const NOMES_ESTADO_TRAVADO = Object.freeze(['mesa-limpa', 'plano-congelado', 'plano-congelado-vazio', 'revisao-b7a', 'plano-com-prova-b11f6']);
+export const NOMES_ESTADO_TRAVADO = Object.freeze(['mesa-limpa', 'plano-congelado', 'plano-congelado-vazio', 'revisao-b7a', 'plano-com-prova-b11f6', 'livros-recaptura']);
+/* Estado travado da recaptura da aba Livros sem semente B.7 (item 8 do
+   plano dos 14 abertos): plano vazio, sem review/agenda, `study-stats.json`
+   vazio (freshStore) e o livro sintético coerente (PDF de 12 páginas, índice
+   com as caixas alinhadas à página, leitura na página 1 passo 1, marca,
+   tutor e capa). O id do livro é o sha256 do PDF, como na importação da
+   1.5.3 (`livros/<sha256>/`). */
+export const ESTADO_LIVROS_RECAPTURA = 'livros-recaptura';
+export const TITULO_LIVRO_RECAPTURA = 'Cálculo sintético — funções e limites';
+export const FRASES_LIVRO_RECAPTURA = Object.freeze([
+  'Seja f uma funcao continua no intervalo fechado [a, b].',
+  'O teorema garante a existencia de um ponto c tal que f(c) = 0.',
+  'Considere a serie de potencias centrada na origem.',
+  'A matriz A e diagonalizavel se possui n autovetores independentes.',
+  'Pela regra da cadeia, a derivada da composta e o produto das derivadas.',
+  'O fluxo do campo atraves da superficie fechada e igual ao divergente integrado.',
+  'Uma sequencia limitada e monotona converge.',
+  'O determinante muda de sinal ao trocar duas linhas.',
+  'A integral definida acumula a area sob a curva.',
+  'O limite da sequencia eh o numero para o qual ela converge.',
+  'Uma tabela organiza os proximos elementos um a um.',
+  'A soma dos angulos internos do triangulo eh pi radianos.',
+]);
+export const SECOES_LIVRO_RECAPTURA = Object.freeze([
+  Object.freeze({titulo: 'Capítulo 1 — Funções', pagina: 1, nivel: 1}),
+  Object.freeze({titulo: 'Limites e continuidade', pagina: 2, nivel: 2}),
+  Object.freeze({titulo: 'Derivadas', pagina: 3, nivel: 2}),
+  Object.freeze({titulo: 'Capítulo 2 — Matrizes e séries', pagina: 5, nivel: 1}),
+  Object.freeze({titulo: 'Séries de potências', pagina: 6, nivel: 2}),
+  Object.freeze({titulo: 'Capítulo 3 — Integrais', pagina: 9, nivel: 1}),
+  Object.freeze({titulo: 'Respostas dos exercícios', pagina: 12, nivel: 1}),
+]);
+export const RESPOSTAS_LIVRO_RECAPTURA = Object.freeze({
+  '3:3': Object.freeze({texto: '2. 9', pagina: 12}),
+  '7:3': Object.freeze({texto: '2. 12', pagina: 12}),
+});
+export const PREFIXO_STATS_LIVRO_RECAPTURA = 'semente-livros';
 export const INSTANTE_CONGELADO_MS = Date.parse('2026-12-14T15:00:00.000Z');
 export const CURSO_ID = 'curso-b1';
 export const CURSO_ID_CONGELADO = 'curso-b1';
@@ -97,13 +135,15 @@ function planoComProvaB11f6(instanteMs) {
   return {tasks: [{id: 'tarefa-b11f6', text: 'Revisar derivadas', done: false, pdf: '', page: 0}], notes: '',
     exams: [{id: 'prova-b11f6', date: dataLocalDe(instanteMs + 3 * 24 * 60 * 60 * 1000), name: 'Simulado B.11f6'}], examDismissedOn: ''};
 }
-/** A loja `study-stats.json` congelada (objeto novo a cada chamada). */
-export function montarStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS) {
+/** A loja `study-stats.json` congelada (objeto novo a cada chamada). O
+ *  prefixo dos ids de prompt troca `semente-b7-` por outro na recaptura
+ *  sem B.7 (default preserva os bytes antigos). */
+export function montarStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS, prefixoPrompt = 'semente-b7') {
   const hoje = diaDoInstante(instanteMs);
   const activity = {};
   const segundosPorDia = [1800, 2700, 1200, 3600, 900, 2400];
   for (let i = 0; i < 6; i++) activity[String(hoje - i)] = {[CURSO_ID_CONGELADO]: {seconds: segundosPorDia[i], sessions: 1 + (i % 3)}};
-  const prompts = Array.from({length: 4}, (_, i) => ({id: `semente-b7-${i}`, day: hoje - i, courseId: CURSO_ID_CONGELADO,
+  const prompts = Array.from({length: 4}, (_, i) => ({id: `${prefixoPrompt}-${i}`, day: hoje - i, courseId: CURSO_ID_CONGELADO,
     engine: 'opencode', model: 'fake-opencode', attempt: 1}));
   const timer = {running: true, idle: false, held: false, courseId: CURSO_ID_CONGELADO,
     startedAt: instanteMs - SEGUNDOS_TIMER * 1000, seconds: SEGUNDOS_TIMER, lastSession: null};
@@ -112,8 +152,8 @@ export function montarStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS) {
     resetAt: 0, frozen: true, beats: {[CURSO_ID_CONGELADO]: 0}, timer, boot: {id: '', at: 0}, seen: [], seenStable: [],
   }};
 }
-export function textoStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS) {
-  return `${JSON.stringify(montarStoreStatsCongelado(instanteMs), null, 1)}\n`;
+export function textoStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS, prefixoPrompt = 'semente-b7') {
+  return `${JSON.stringify(montarStoreStatsCongelado(instanteMs, prefixoPrompt), null, 1)}\n`;
 }
 function canonizar(valor) {
   if (valor === null || typeof valor !== 'object') {
@@ -163,6 +203,153 @@ export function separarCamposDeBoot(projecao) {
     valoresDeBoot[campo] = campo.includes('[]') ? valores : (valores.length ? valores[0] : null);
   }
   return {semBoot, valoresDeBoot};
+}
+
+const LIVRO_RECAPTURA_PAGINAS = 12;
+const LIVRO_RECAPTURA_LARGURA = 595;
+const LIVRO_RECAPTURA_ALTURA = 842;
+const LIVRO_RECAPTURA_LINHA_TOPO = 69;
+const LIVRO_RECAPTURA_LINHA_ALTURA = 14;
+const LIVRO_RECAPTURA_EXERCICIO_TOPO = 231;
+const LIVRO_RECAPTURA_EXERCICIOS = Object.freeze({
+  3: Object.freeze({numero: '1.2', texto: '1.2 Seja f(x) = x^2. Qual e o valor de f(3)?'}),
+  7: Object.freeze({numero: '2.1', texto: '2.1 Uma tabela tem 3 linhas. Quantas celulas tem se cada linha tem 4 colunas e cada coluna tem 2 linhas?'}),
+});
+function linhasPaginaLivroRecaptura(pagina) {
+  return Array.from({length: 4}, (_, i) => FRASES_LIVRO_RECAPTURA[(pagina * 3 + i * 5) % FRASES_LIVRO_RECAPTURA.length]);
+}
+function caixaFiguraLivroRecaptura(pagina) {
+  return [120, 632 - (pagina % 5) * 30, 200, 90];
+}
+/** Índice do livro sintético coerente: caixas top-down (595×842) alinhadas
+ *  às linhas do PDF (bases 80/96/112/128 e exercício 242) e à figura. */
+export function indiceLivroRecaptura() {
+  const blocos = [];
+  for (let pagina = 1; pagina <= LIVRO_RECAPTURA_PAGINAS; pagina++) {
+    const linhas = linhasPaginaLivroRecaptura(pagina);
+    blocos.push({pagina, passo: 1, tipo: 'texto', texto: linhas.join(' '),
+      caixa: [56, LIVRO_RECAPTURA_LINHA_TOPO, 480, 3 * 16 + LIVRO_RECAPTURA_LINHA_ALTURA],
+      linhas: linhas.map((texto, i) => ({texto, caixa: [56, LIVRO_RECAPTURA_LINHA_TOPO + i * 16, 480, LIVRO_RECAPTURA_LINHA_ALTURA]}))});
+    blocos.push({pagina, passo: 2, tipo: 'figura', caixa: caixaFiguraLivroRecaptura(pagina)});
+    const exercicio = LIVRO_RECAPTURA_EXERCICIOS[/** @type {3 | 7} */ (/** @type {unknown} */ (pagina))];
+    if (exercicio) {
+      blocos.push({pagina, passo: 3, tipo: 'texto', texto: exercicio.texto,
+        caixa: [56, LIVRO_RECAPTURA_EXERCICIO_TOPO, 480, LIVRO_RECAPTURA_LINHA_ALTURA],
+        linhas: [{texto: exercicio.texto, caixa: [56, LIVRO_RECAPTURA_EXERCICIO_TOPO, 480, LIVRO_RECAPTURA_LINHA_ALTURA]}],
+        exercicio: exercicio.numero, exercicioId: `${pagina}:3`});
+    }
+  }
+  return {versao: VERSAO_INDICE, titulo: TITULO_LIVRO_RECAPTURA, paginas: LIVRO_RECAPTURA_PAGINAS,
+    secoes: SECOES_LIVRO_RECAPTURA.map((s) => ({titulo: s.titulo, pagina: s.pagina, nivel: s.nivel})),
+    capitulos: 3, blocos, semTexto: [], paginasRespostas: [12], origemSumario: 'titulos', operacoes: [],
+    respostas: {'3:3': {...RESPOSTAS_LIVRO_RECAPTURA['3:3']}, '7:3': {...RESPOSTAS_LIVRO_RECAPTURA['7:3']}}};
+}
+export function leituraLivroRecaptura() {
+  return {pagina: 1, leuAte: {pagina: 1, passo: 1}, inverter: false, largura: false, zoom: 1, texto: false, ativa: true};
+}
+export function marcasLivroRecaptura() {
+  return {paginas: [{pagina: 1}], trechos: [{id: '11111111-2222-4333-8444-555555555555', pagina: 1, passo: 1,
+    texto: linhasPaginaLivroRecaptura(1).join(' '), nota: 'Rever antes da prova'}]};
+}
+export function tutorLivroRecaptura() {
+  return {id: '22222222-3333-4444-8555-666666666666', engine: 'opencode'};
+}
+function escaparPdfLiterais(texto) {
+  return texto.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+}
+function bytesLatin1Pdf(texto) {
+  return Buffer.from(texto.replace(/—/g, '\x97'), 'latin1');
+}
+function conteudoPaginaLivroRecaptura(pagina) {
+  const linhas = linhasPaginaLivroRecaptura(pagina);
+  const ops = ['BT', '/F1 16 Tf', '56 790 Td',
+    `(${escaparPdfLiterais(`${TITULO_LIVRO_RECAPTURA} - página ${pagina}`)}) Tj`, '/F1 11 Tf', '0 -28 Td'];
+  linhas.forEach((linha, i) => {
+    ops.push(`(${escaparPdfLiterais(linha)}) Tj`);
+    if (i < linhas.length - 1) ops.push('0 -16 Td');
+  });
+  ops.push('ET');
+  const exercicio = LIVRO_RECAPTURA_EXERCICIOS[/** @type {3 | 7} */ (/** @type {unknown} */ (pagina))];
+  if (exercicio) ops.push('BT', '/F1 11 Tf', '56 600 Td', `(${escaparPdfLiterais(exercicio.texto)}) Tj`, 'ET');
+  const figura = caixaFiguraLivroRecaptura(pagina);
+  ops.push('0.2 0.4 0.8 RG 1.5 w', `120 ${LIVRO_RECAPTURA_ALTURA - (figura[1] + figura[3])} 200 90 re S`, '56 50 m 540 50 l S');
+  return `${ops.join('\n')}\n`;
+}
+/** PDF sintético de 12 páginas do livro da recaptura (determinístico, sem
+ *  compressão: o pdf.js do leitor aceita e o sha256 fica estável). */
+export function gerarPdfLivroRecaptura() {
+  const objetos = [];
+  const novo = (corpo) => { objetos.push(Buffer.isBuffer(corpo) ? corpo : Buffer.from(corpo)); return objetos.length; };
+  novo(''); novo('');
+  novo('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+  const filhos = [];
+  for (let pagina = 1; pagina <= LIVRO_RECAPTURA_PAGINAS; pagina++) {
+    const fluxoBytes = bytesLatin1Pdf(conteudoPaginaLivroRecaptura(pagina));
+    const fluxo = novo(Buffer.concat([Buffer.from(`<< /Length ${fluxoBytes.length} >>\nstream\n`), fluxoBytes, Buffer.from('endstream')]));
+    filhos.push(novo(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${LIVRO_RECAPTURA_LARGURA} ${LIVRO_RECAPTURA_ALTURA}] /Contents ${fluxo} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`));
+  }
+  objetos[0] = Buffer.from('<< /Type /Catalog /Pages 2 0 R >>');
+  objetos[1] = Buffer.from(`<< /Type /Pages /Kids [${filhos.map((n) => `${n} 0 R`).join(' ')}] /Count ${LIVRO_RECAPTURA_PAGINAS} >>`);
+  const partes = [Buffer.from('%PDF-1.4\n')];
+  const deslocamentos = [];
+  let total = partes[0].length;
+  objetos.forEach((corpo, i) => {
+    deslocamentos.push(total);
+    const cabecalho = Buffer.from(`${i + 1} 0 obj\n`);
+    const fim = Buffer.from('\nendobj\n');
+    partes.push(cabecalho, corpo, fim);
+    total += cabecalho.length + corpo.length + fim.length;
+  });
+  const xref = total;
+  let cauda = `xref\n0 ${objetos.length + 1}\n0000000000 65535 f \n`;
+  for (const deslocamento of deslocamentos) cauda += `${String(deslocamento).padStart(10, '0')} 00000 n \n`;
+  cauda += `trailer\n<< /Size ${objetos.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  partes.push(Buffer.from(cauda));
+  return Buffer.concat(partes);
+}
+/** Capa sintética 240×320 em gradiente (o mesmo tamanho/aspecto da capa da
+ *  estante), determinística e sem dado real. */
+export function pngCapaLivroRecaptura() {
+  const largura = 240, altura = 320;
+  const linhas = [];
+  for (let y = 0; y < altura; y++) {
+    const linha = Buffer.alloc(1 + largura * 3);
+    const t = y / (altura - 1);
+    for (let x = 0; x < largura; x++) {
+      linha[1 + x * 3] = Math.round(42 + t * (196 - 42));
+      linha[2 + x * 3] = Math.round(68 + t * (132 - 68));
+      linha[3 + x * 3] = Math.round(122 + t * (104 - 122));
+    }
+    linhas.push(linha);
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(largura, 0); ihdr.writeUInt32BE(altura, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const bloco = (tipo, dados) => {
+    const tamanho = Buffer.alloc(4); tamanho.writeUInt32BE(dados.length, 0);
+    const tipoEDados = Buffer.concat([Buffer.from(tipo, 'latin1'), dados]);
+    const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(tipoEDados) >>> 0, 0);
+    return Buffer.concat([tamanho, tipoEDados, crc]);
+  };
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), bloco('IHDR', ihdr),
+    bloco('IDAT', deflateSync(Buffer.concat(linhas))), bloco('IEND', Buffer.alloc(0))]);
+}
+export function idLivroRecaptura() {
+  return createHash('sha256').update(gerarPdfLivroRecaptura()).digest('hex');
+}
+function escreverLivroRecaptura(raiz) {
+  const pdf = gerarPdfLivroRecaptura();
+  const id = createHash('sha256').update(pdf).digest('hex');
+  const livros = path.join(raiz, 'livros');
+  rmSync(livros, {recursive: true, force: true});
+  const pasta = path.join(livros, id);
+  mkdirSync(pasta, {recursive: true});
+  writeFileSync(path.join(pasta, 'livro.pdf'), pdf);
+  writeFileSync(path.join(pasta, 'capa.png'), pngCapaLivroRecaptura());
+  writeFileSync(path.join(pasta, 'indice.json'), `${JSON.stringify(indiceLivroRecaptura(), null, 1)}\n`);
+  writeFileSync(path.join(pasta, 'leitura.json'), `${JSON.stringify(leituraLivroRecaptura(), null, 1)}\n`);
+  writeFileSync(path.join(pasta, 'marcas.json'), `${JSON.stringify(marcasLivroRecaptura(), null, 1)}\n`);
+  writeFileSync(path.join(pasta, 'tutor.json'), `${JSON.stringify(tutorLivroRecaptura(), null, 1)}\n`);
+  return id;
 }
 
 /** sha256 hex do JSON canônico (chaves ordenadas, sem espaços, UTF-8). */
@@ -280,6 +467,8 @@ function prepararPreset(nome, opcoes) {
   }
   if (nome === 'revisao-b7a') return {instanteMs, plano: planoLimpo(), review: sementeRevisao(instanteMs), stats: false};
   if (nome === 'plano-com-prova-b11f6') return {instanteMs, plano: planoComProvaB11f6(instanteMs), review: null, stats: false};
+  if (nome === 'livros-recaptura') return {instanteMs, plano: planoCongelado('vazio'), review: null, stats: true,
+    statsPrefixo: PREFIXO_STATS_LIVRO_RECAPTURA, livroRecaptura: true};
   throw new Error(`montarEstadoTravado: nome=${JSON.stringify(nome)}; esperado um de ${NOMES_ESTADO_TRAVADO.join(', ')}`);
 }
 function copiarFixtureLivros(raiz, fixture) {
@@ -333,7 +522,7 @@ function escreverLojas(dir, ctx) {
   mkdirSync(dir, {recursive: true});
   if (ctx.review) escreverSementeRevisao(dir, ctx.review);
   if (ctx.pdfNotes) writeFileSync(path.join(dir, 'pdf-notes.json'), ctx.pdfNotes);
-  if (ctx.stats) writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsCongelado(ctx.instanteMs));
+  if (ctx.stats) writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsCongelado(ctx.instanteMs, ctx.statsPrefixo));
 }
 /** Cena de backup sintética dos roteiros de Restaurar/Prévia: dois snapshots
  *  válidos (o mais novo manual, o anterior automático), ledger no destino e
@@ -570,6 +759,7 @@ export function montarEstadoTravado(nome, opcoes = {}) {
   const raiz = path.resolve(opcoes.raiz);
   mkdirSync(raiz, {recursive: true});
   copiarFixtureLivros(raiz, opcoes.fixture);
+  if (ctx.livroRecaptura === true) escreverLivroRecaptura(raiz);
   aplicarExtrasSemanticos(raiz, ctx, opcoes);
   const pastaCurso = opcoes.lado === 'fiel' ? montarLadoFiel(raiz, ctx) : montarLadoPorte(raiz, ctx);
   copiarFixtureNotas(pastaCurso, opcoes.fixture, ctx.cursoId);

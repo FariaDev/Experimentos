@@ -7,6 +7,10 @@ import backupPrevia from './backup-previa.mjs';
 import backupRestaurar from './backup-restaurar.mjs';
 import busca from './busca.mjs';
 import leitores from './leitores.mjs';
+import livrosArxiv from './livros-arxiv.mjs';
+import livrosEstante from './livros-estante.mjs';
+import livrosIndice from './livros-indice.mjs';
+import livrosLeitura from './livros-leitura.mjs';
 import marcas from './marcas.mjs';
 import marcasForm from './marcas-form.mjs';
 import menuEn from './menu-en.mjs';
@@ -23,6 +27,10 @@ export const TELAS = Object.freeze({
   'backup-restaurar': backupRestaurar,
   busca,
   leitores,
+  'livros-arxiv': livrosArxiv,
+  'livros-estante': livrosEstante,
+  'livros-indice': livrosIndice,
+  'livros-leitura': livrosLeitura,
   marcas,
   'marcas-form': marcasForm,
   'menu-en': menuEn,
