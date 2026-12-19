@@ -9,6 +9,7 @@ import busca from './busca.mjs';
 import leitores from './leitores.mjs';
 import marcas from './marcas.mjs';
 import marcasForm from './marcas-form.mjs';
+import materiasCofre from './materias-cofre.mjs';
 import notas from './notas.mjs';
 import tutorState from './tutor-state.mjs';
 
@@ -20,6 +21,7 @@ export const TELAS = Object.freeze({
   leitores,
   marcas,
   'marcas-form': marcasForm,
+  'materias-cofre': materiasCofre,
   notas,
   'tutor-state': tutorState,
 });
