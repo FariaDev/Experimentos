@@ -549,18 +549,41 @@ anote qualquer desvio com foto curta.
     vez): o porte encerra com erro claro e **não** cria a pasta
     `Summa Nativo` — livre espaço ou permissão e abra de novo;
     a cópia recomeça do zero.
-16. **Multimonitor e geometria de janela (macOS)**:
-    faça com 2 monitores físicos (TV estendida por HDMI/AirPlay) e um perfil
-    isolado/sintético (nunca dados reais), build instalado (`.dmg` macOS): TV
-    estendida (HDMI/AirPlay); arraste a janela para a TV; feche o app;
-    desligue/desconecte a TV; reabra e confira que a janela volta inteira na
-    tela do Mac (`placeWindow` offset 20,20/clamp 900×650–1600×1020 na
+16. **Multimonitor e geometria de janela (macOS/Windows/Linux + Wayland/DPI)**:
+    faça em cada SO com 2 monitores físicos e um perfil isolado/sintético (nunca
+    dados reais), build instalado (`.dmg` macOS, NSIS/MSI Windows, Linux
+    instalado). **macOS:** TV estendida (HDMI/AirPlay); arraste a janela para a
+    TV; feche o app; desligue/desconecte a TV; reabra e confira que a janela volta
+    inteira na tela do Mac (`placeWindow` offset 20,20/clamp 900×650–1600×1020 na
     primária); repita com a TV ligada (reabre nos bounds da TV); com
     `SUMMA_NATIVO_DEBUG=1` confira no `desk.log`
     `monitores=2 fichas=[(Some(false),...),(Some(true),...)]`; teste mini na TV
-    e fechar maximizada. (Fecha o item 13 da PARIDADE — geometria de janela do
-    SO no macOS; hotplug físico Windows/Linux e DPI mista/Wayland seguem como
-    lacuna com dono, fora deste roteiro — o Lucas só tem Mac.)
+    e fechar maximizada. **Windows:** monitores estendidos com 100% + 150% DPI;
+    arraste para o 2º, feche, desconecte/reconecte e reabra — espere
+    posição/tamanho intactos se visíveis, senão +20/clamp 900×650–1600×1020 na
+    tela escolhida (externo→não-primário); teste mini, overlay/arrasto/menu na 2ª
+    tela; reporte desvios com foto. **Linux:** Wayland (GNOME/KDE) e X11 com 2
+    monitores e DPI 125%/150%; confira posição inicial (Wayland pode não honrar
+    `set_position` — registre), barra overlay/sem decoração,
+    fechar/desligar/reabrir e retorno à primária; compare com a 1.5.3 lado a lado;
+    registre esperado×obtido por SO. **Hotplug/DPI com o app aberto (3 SOs):**
+    com a janela na 2ª tela, desconecte o monitor externo ou mude escala/DPI
+    (resolução, arranjo ou área útil) sem fechar o app — a janela principal fora
+    de todas as telas volta sozinha para a primária (offset 20,20, clamp
+    900×650–1600×1020) e o `desk.log` (área `janela`, nível `info`) ganha a linha
+    `janela fora da tela; voltou para a primária (W×H)` (ex.: `1500×900`); se a
+    barra de título segue visível em alguma tela, não mexe nem loga. Com o modo
+    mini ligado, se a barra some de todas as telas ela volta ao canto da
+    primária (360×480, margem 16), sem log; o chat lateral solto sem título
+    visível fica limitado à primária com folga de 120 px, sem log. A escuta é por
+    SO (`monitores.rs:213-351`): macOS
+    `NSApplicationDidChangeScreenParametersNotification`; Windows
+    `WM_DISPLAYCHANGE`/`WM_SETTINGCHANGE` (`SPI_SETWORKAREA`); Linux sinais GDK
+    `monitor-added`/`monitor-removed`/`monitors-changed`. (Fecha o item 13 da
+    PARIDADE — geometria de janela do SO; a reação em runtime a monitor/escala/DPI
+    está coberta por `monitores.rs` + `geometria.rs:561-618`; prova física de
+    hotplug/DPI Windows/Linux e DPI mista/Wayland segue como lacuna com dono,
+    fora do Roteiro do Lucas — o Lucas só tem Mac.)
 17. **Publicar o atualizador (comando único; item 15)**: com o
     endpoint HTTPS real, a chave pública (`.pub`) e a chave privada
     de produção FORA do repo (pasta ex. `~/.config/summa-nativo/`),
