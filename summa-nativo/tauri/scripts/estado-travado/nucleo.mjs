@@ -17,13 +17,22 @@ import {
   projetarPending, projetarSidechatsFiel, projetarSidechatsPorte,
 } from '../estado-travado-projecao.mjs';
 export {CAMPOS_VOLATEIS_POR_PROCESSO} from '../estado-travado-projecao.mjs';
-export const NOMES_ESTADO_TRAVADO = Object.freeze(['mesa-limpa', 'plano-congelado', 'plano-congelado-vazio', 'revisao-b7a', 'plano-com-prova-b11f6', 'materias-cofre']);
+export const NOMES_ESTADO_TRAVADO = Object.freeze(['mesa-limpa', 'plano-congelado', 'plano-congelado-vazio', 'revisao-b7a', 'plano-com-prova-b11f6', 'materias-cofre', 'opencode-host']);
 /* A pasta nova no cofre (`<vaultPath>/Courses/Physics I/_state.md`) que a 1.5.3
    lista pelo `_state.md` sem cadastro no config (`desk/courses.cjs:5,25-52`); o
    rótulo padrão de `Physics I` é `Física I` (DEFAULT_LABELS). */
 export const COFRE_PASTA_MATERIA = 'Physics I';
 export const COFRE_ROTULO_MATERIA = 'Física I';
 export const COFRE_ESTADO_MATERIA = '---\ncourse: Physics I\n---\n';
+/* Estado travado sem semente B.7 do Host OpenCode: matéria sem PDF/plano B.7,
+   plano vazio, sem review/agenda, `study-stats.json` fresco e modelo do
+   catálogo default do serve fake (`testes-fakes/fake-opencode.mjs`), que os
+   dois lados sobem no lugar do opencode real. A seleção vai no descritor da
+   conversa (`record.model`, desk/opencode-tutor-host.cjs:148) e os retratos
+   do seletor em `modelRecents`/`modelLast` (desk/desk-state-sanitize.cjs:114,120). */
+export const ESTADO_OPENCODE_HOST = 'opencode-host';
+export const MODELO_OPENCODE_HOST = 'opencode/deepseek-v4.1-flash-free';
+export const NOME_MODELO_OPENCODE_HOST = 'DeepSeek V4.1 Flash Free';
 export const INSTANTE_CONGELADO_MS = Date.parse('2026-12-14T15:00:00.000Z');
 export const CURSO_ID = 'curso-b1';
 export const CURSO_ID_CONGELADO = 'curso-b1';
@@ -154,6 +163,27 @@ export function montarStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS, pr
 }
 export function textoStoreStatsCongelado(instanteMs = INSTANTE_CONGELADO_MS, prefixoPrompt = 'semente-b7') {
   return `${JSON.stringify(montarStoreStatsCongelado(instanteMs, prefixoPrompt), null, 1)}\n`;
+}
+/* A loja `study-stats.json` que os dois apps gravam no ciclo `show` do boot
+   quando ainda não existe (`freshStore`, desk/src/study-data/statistics.cjs:97-110;
+   `storeStatsVazio` do shim): semeada assim, o boot só a regrava com os mesmos
+   campos projetados (`meta.frozen:false`, `timer` parado). */
+export function montarStoreStatsVazio() {
+  return {version: 1, activity: {}, prompts: [], usage: {}, meta: {
+    createdAt: 0, activeAt: 0, resetAt: 0, frozen: false, beats: {},
+    timer: {running: false, idle: false, held: false, courseId: '', startedAt: 0, seconds: 0, lastSession: null},
+    boot: {id: '', at: 0}, seen: [], seenStable: []}};
+}
+export function textoStoreStatsVazio() {
+  return `${JSON.stringify(montarStoreStatsVazio(), null, 1)}\n`;
+}
+function camposDoModelo(modelo) {
+  if (!modelo) return null;
+  const corte = modelo.indexOf('/');
+  const provider = modelo.slice(0, corte);
+  const id = modelo.slice(corte + 1);
+  return {modelRecents: {opencode: [[provider, id]]}, modelFavorites: {}, modelDefault: null,
+    modelLast: {provider, id, effort: 'default'}};
 }
 function canonizar(valor) {
   if (valor === null || typeof valor !== 'object') {
@@ -330,6 +360,13 @@ function prepararPreset(nome, opcoes) {
      plano vazio puro (o gatilho fica "Plano", sem "· agora:") e sem revisão
      (o selo do Caderno fica "0", nunca "Caderno 1"). */
   if (nome === 'materias-cofre') return {instanteMs, plano: planoCongelado('vazio', instanteMs), review: null, stats: false};
+  if (nome === 'opencode-host') {
+    const modelo = opcoes.modelo === undefined ? MODELO_OPENCODE_HOST : opcoes.modelo;
+    if (typeof modelo !== 'string' || !/^[^\s/]+\/\S+$/.test(modelo)) {
+      throw new Error(`montarEstadoTravado: modelo=${JSON.stringify(opcoes.modelo)}; recebido inválido; esperado "provedor/id" (ex.: ${MODELO_OPENCODE_HOST})`);
+    }
+    return {instanteMs, plano: planoCongelado('vazio'), review: null, stats: 'vazio', modelo};
+  }
   throw new Error(`montarEstadoTravado: nome=${JSON.stringify(nome)}; esperado um de ${NOMES_ESTADO_TRAVADO.join(', ')}`);
 }
 function copiarFixtureLivros(raiz, fixture) {
@@ -385,14 +422,16 @@ function criarSessaoFiel(raiz, ctx) {
   mkdirSync(dir, {recursive: true});
   const arquivo = path.join(dir, `opencode-${UUID_SESSAO_SINTETICA}.json`);
   gravarJson(arquivo, {schemaVersion: 1, engine: 'opencode', id: UUID_SESSAO_SINTETICA, nativeSessionId: null,
-    nativeEstablished: false, courseId: ctx.cursoId, started: ctx.instanteMs, preview: ''});
+    nativeEstablished: false, courseId: ctx.cursoId, started: ctx.instanteMs, preview: '',
+    ...(ctx.modelo ? {model: ctx.modelo} : {})});
   return arquivo;
 }
 function escreverLojas(dir, ctx) {
   mkdirSync(dir, {recursive: true});
   if (ctx.review) escreverSementeRevisao(dir, ctx.review);
   if (ctx.pdfNotes) writeFileSync(path.join(dir, 'pdf-notes.json'), ctx.pdfNotes);
-  if (ctx.stats) writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsCongelado(ctx.instanteMs, ctx.statsPrefixo));
+  if (ctx.stats === 'vazio') writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsVazio());
+  else if (ctx.stats) writeFileSync(path.join(dir, 'study-stats.json'), textoStoreStatsCongelado(ctx.instanteMs, ctx.statsPrefixo));
 }
 /** Cena de backup sintética dos roteiros de Restaurar/Prévia: dois snapshots
  *  válidos (o mais novo manual, o anterior automático), ledger no destino e
@@ -481,7 +520,7 @@ function montarLadoFiel(raiz, ctx) {
     courseStates: {[ctx.cursoId]: {session: sessao, sessions: [{path: sessao}], studyPlan: ctx.plano, state: {studyPlan: ctx.plano},
       study: ctx.extrasDesk.study ?? ESTUDO_VAZIO, ...ctx.extrasCurso}},
     theme: ctx.tema === 'escuro' ? 'dark' : 'light', ...(ctx.semUiLanguage ? {} : {uiLanguage: ctx.uiLanguage}), bounds: ctx.bounds,
-    releaseNotesSeen: ctx.releaseNotesSeen, pdfs: [], ...ctx.extrasDesk};
+    releaseNotesSeen: ctx.releaseNotesSeen, pdfs: [], ...(camposDoModelo(ctx.modelo) ?? {}), ...ctx.extrasDesk};
   gravarJson(path.join(raiz, 'desk.json'), desk);
   gravarJson(path.join(raiz, 'estado.json'), {theme: desk.theme, ...(ctx.semUiLanguage ? {} : {uiLanguage: ctx.uiLanguage}), bounds: ctx.bounds, releaseNotesSeen: ctx.releaseNotesSeen, ...ctx.extrasEstado});
   return pastaCurso;
@@ -505,12 +544,13 @@ function montarLadoPorte(raiz, ctx) {
     gravarJson(sessao, {
       schemaVersion: 1, engine: 'opencode', id: UUID_SESSAO_SINTETICA, nativeSessionId: null,
       nativeEstablished: false, courseId: ctx.cursoId, started: ctx.instanteMs, preview: '',
+      ...(ctx.modelo ? {model: ctx.modelo} : {}),
     });
   }
   const pastaCurso = escreverConfigPorte(raiz, ctx);
   gravarJson(path.join(raiz, 'estado.json'), {theme: ctx.tema === 'escuro' ? 'dark' : 'light', chatWidth: 390, pdfSplit: 0.5,
     releaseNotesSeen: ctx.releaseNotesSeen, ...(ctx.semUiLanguage ? {} : {uiLanguage: ctx.uiLanguage}), studyPlan: ctx.plano,
-    study: ESTUDO_VAZIO, ...sessaoDoEstado, ...ctx.extrasEstado});
+    study: ESTUDO_VAZIO, ...sessaoDoEstado, ...(camposDoModelo(ctx.modelo) ?? {}), ...ctx.extrasEstado});
   gravarJson(path.join(raiz, 'janela-limites.json'), ctx.bounds);
   return pastaCurso;
 }

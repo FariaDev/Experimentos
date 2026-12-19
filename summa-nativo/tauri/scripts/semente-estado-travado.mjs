@@ -5,9 +5,11 @@
    chamadores existentes. */
 export {
   NOMES_ESTADO_TRAVADO, INSTANTE_CONGELADO_MS, CURSO_ID, CURSO_ID_CONGELADO, UUID_SESSAO_SINTETICA,
+  ESTADO_OPENCODE_HOST, MODELO_OPENCODE_HOST, NOME_MODELO_OPENCODE_HOST,
   TEXTO_PDF_NOTES_VAZIO, CAMPOS_DE_BOOT, CAMPOS_VOLATEIS_POR_PROCESSO, separarCamposDeBoot, diaLocalDe, diaCongelado, sementeRevisao,
   sementeRevisaoFutura, escreverSementeRevisao, planoLimpo,
   escreverSementeMesaLimpa, planoCongelado, montarStoreStatsCongelado,
+  montarStoreStatsVazio, textoStoreStatsVazio,
   TAREFAS_PLANO_RECAPTURA, NOTAS_PLANO_RECAPTURA, NOME_PROVA_RECAPTURA, PERGUNTAS_REVISAO_RECAPTURA,
   PREFIXO_STATS_RECAPTURA, planoEstudoRecaptura, sementeRevisaoRecaptura,
   textoStoreStatsCongelado, hashEstadoDados, montarEstadoTravado,

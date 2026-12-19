@@ -7,7 +7,10 @@
    PNGs e <tema>-estrutural.txt. Código 0 só com estado válido nos dois lados
    e comparação estrutural limpa. O binário do porte vem de SUMMA_PORTE_BIN
    (ou da cópia de prova no cache). Todo lançamento passa por
-   isolamento-captura.mjs e pela MESMA semente (`montarEstadoTravado`). */
+   isolamento-captura.mjs e pela MESMA semente (`montarEstadoTravado`).
+   A definição da tela pode declarar `ambienteFiel`/`ambientePorte` (objetos
+   opcionais) para envs do próprio cenário nos dois lados — ex.: o
+   `FAKE_OPENCODE_MANY_MODELS` do serve fake no popover de modelos. */
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
@@ -50,6 +53,13 @@ function opcoesDaTela(definicao, tema, lado, raiz) {
   return typeof definicao.opcoesEstado === 'function'
     ? definicao.opcoesEstado({tema, lado, raiz})
     : {...(definicao.opcoesEstado || {})};
+}
+
+/** Env extra do cenário para um dos lados (objeto opcional da definição da tela). @param {any} definicao @param {'fiel'|'porte'} lado */
+export function ambienteDaTela(definicao, lado) {
+  const extra = lado === 'fiel' ? definicao?.ambienteFiel : definicao?.ambientePorte;
+  if (!extra || typeof extra !== 'object' || Array.isArray(extra)) return {};
+  return {...extra};
 }
 
 /** @param {{definicao: any, tema: string, lado: 'fiel'|'porte', raiz: string, destinoBackup?: string}} opcoes */
@@ -139,6 +149,7 @@ async function capturarFiel({definicao, tema, saida, destinoBackup = ''}) {
     LC_ALL: idioma.env,
     LEARNING_DESK_OPENCODE: FAKE_OPENCODE_PADRAO,
     LEARNING_DESK_OPENCODE_BASE: 'http://127.0.0.1:9',
+    ...ambienteDaTela(definicao, 'fiel'),
   });
   /* Locale do sistema forçado por processo (telas com `localeSistema`): sem
      --lang e sem LEARNING_DESK_LOCALE herdado; o inglês/pt sai de
@@ -223,6 +234,7 @@ async function capturarPorte({definicao, tema, saida, destinoBackup = ''}) {
       SUMMA_NATIVO_RELOGIO_PROVA: String(INSTANTE_CONGELADO_MS),
       LANG: idioma.env,
       LC_ALL: idioma.env,
+      ...ambienteDaTela(definicao, 'porte'),
     }),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
