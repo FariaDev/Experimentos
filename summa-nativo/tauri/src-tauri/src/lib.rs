@@ -1881,8 +1881,8 @@ pub fn run() {
     isolamento_webview::preparar_janela_principal(&mut contexto);
     aparencia::configurar_fundo_inicial(&mut contexto);
     let aplicacao = construtor
-        // Preload do relógio congelado da prova no renderer (só com
-        // SUMMA_NATIVO_RELOGIO_PROVA válida; sem a env, costura inerte).
+        // Preload do relógio congelado da prova no renderer (só em build de
+        // prova com `prova-relogio`/debug; release normal não lê a env).
         .plugin(relogio_prova::init())
         // Antes do plugin de diálogo: o init script dele trocaria o
         // `confirm` síncrono da página por uma Promise (dialogo_pagina.rs).

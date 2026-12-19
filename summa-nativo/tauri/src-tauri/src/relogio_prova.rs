@@ -4,8 +4,9 @@
 //! não pode ganhar `relogioProvaMs` própria; para a prova/captura enxergar o
 //! mesmo instante que a fiel congela via CDP, este plugin injeta no documento
 //! (antes de qualquer script da página) um global com o valor validado de
-//! `SUMMA_NATIVO_RELOGIO_PROVA`. Sem a env (ou com valor inválido) nenhum
-//! script é registrado: produção fica intacta como antes.
+//! `SUMMA_NATIVO_RELOGIO_PROVA`. A leitura da env e o preload só existem em
+//! build de prova (`cfg(any(feature = "prova-relogio", debug_assertions))`);
+//! o release normal não lê a env nem registra o script (produção intacta).
 //! `casca-real/relogio-prova-renderer.mjs` lê o global e congela o `Date` do
 //! renderer; o shim clássico sombreia o `Date` real para os waits dele.
 use tauri::plugin::{Builder, TauriPlugin};
@@ -28,9 +29,21 @@ pub fn script_de(valor: Option<String>) -> Option<String> {
 
 /// Plugin Tauri que registra o preload (`js_init_script`, frame principal)
 /// somente quando a env de relógio de prova está presente e válida.
+#[cfg(any(feature = "prova-relogio", debug_assertions))]
+fn script_do_ambiente() -> Option<String> {
+    script_de(std::env::var("SUMMA_NATIVO_RELOGIO_PROVA").ok())
+}
+
+/// No build de release normal (sem a feature de prova) a env de relógio não
+/// é lida e nenhum preload é injetado.
+#[cfg(not(any(feature = "prova-relogio", debug_assertions)))]
+fn script_do_ambiente() -> Option<String> {
+    None
+}
+
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     let construtor = Builder::new("relogio-prova");
-    match script_de(std::env::var("SUMMA_NATIVO_RELOGIO_PROVA").ok()) {
+    match script_do_ambiente() {
         Some(script) => construtor.js_init_script(script).build(),
         None => construtor.build(),
     }
@@ -39,6 +52,12 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
 #[cfg(test)]
 mod testes_relogio_prova {
     use super::{script_de, NOME_GLOBAL};
+
+    #[cfg(not(any(feature = "prova-relogio", debug_assertions)))]
+    #[test]
+    fn release_normal_nao_le_env_nem_injeta_relogio_de_prova() {
+        assert!(super::script_do_ambiente().is_none());
+    }
 
     #[test]
     fn preload_so_com_instante_decimal_plausivel() {

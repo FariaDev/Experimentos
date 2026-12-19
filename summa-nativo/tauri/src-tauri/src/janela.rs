@@ -101,8 +101,16 @@ pub fn lado_prova_de(valor: Option<String>) -> String {
 /// env (ou com valor inválido), `None`: o relógio real manda, como em
 /// produção. Pura para o teste de costura inerte.
 #[tauri::command]
+#[cfg(any(feature = "prova-relogio", debug_assertions))]
 pub fn casca_relogio_prova() -> Option<i64> {
     relogio_prova_de(std::env::var("SUMMA_NATIVO_RELOGIO_PROVA").ok())
+}
+
+/// Release normal (sem feature de prova): não lê a env de relógio.
+#[tauri::command]
+#[cfg(not(any(feature = "prova-relogio", debug_assertions)))]
+pub fn casca_relogio_prova() -> Option<i64> {
+    None
 }
 
 /// Um valor já lido da env de relógio: só decimal de dígitos com
@@ -1484,6 +1492,12 @@ mod testes_janela {
         assert!(!interpretar_clique_confirmacao(Some("Cancelar"), "Remover"));
         assert!(!interpretar_clique_confirmacao(None, "Remover"));
         assert!(!interpretar_clique_confirmacao(Some("Remover "), "Remover"));
+    }
+
+    #[cfg(not(any(feature = "prova-relogio", debug_assertions)))]
+    #[test]
+    fn release_normal_nao_le_env_no_comando_casca_relogio_prova() {
+        assert_eq!(casca_relogio_prova(), None);
     }
 
     #[test]
