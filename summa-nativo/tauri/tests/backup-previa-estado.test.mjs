@@ -17,7 +17,9 @@ import {TELAS} from '../scripts/par-telas/index.mjs';
 
 const SNAP_RECENTE = 'snap-20261214T145900000Z-a1b2c3';
 const SNAP_ANTIGA = 'snap-20261213T120000000Z-b4c5d6';
-const ENTRADAS_RECENTE = ['backup-sintetico/nota.txt', 'config.json', 'mesa-backup.json'];
+const MATERIAL_RECENTE = 'courses/Estudo (B.1)/Aula-sintetica.md';
+const MATERIAL_ORIGEM = '/sintetico/Estudo (B.1)';
+const ENTRADAS_RECENTE = ['backup-sintetico/nota.txt', 'config.json', MATERIAL_RECENTE, 'mesa-backup.json'];
 const ENTRADAS_ANTIGA = ['backup-sintetico/nota-antiga.txt', 'config.json'];
 const REAIS = /\/Users\/|\/Volumes\/|FariaDev|would/i;
 
@@ -35,7 +37,7 @@ function ler(caminho) {
 }
 
 function montar(raiz, destino, lado, tema = 'claro') {
-  return montarEstadoTravado('plano-congelado', {
+  return montarEstadoTravado('caderno-vazio', {
     backupPrevia: true, destinoBackup: destino, lado, raiz, tema, instanteMs: INSTANTE_CONGELADO_MS,
   });
 }
@@ -45,7 +47,7 @@ test('definicoes: backup-restaurar e backup-previa existem com destino temporari
     const def = TELAS[nome];
     assert.ok(def, `${nome}: tela ausente em scripts/par-telas/index.mjs; esperado definicao registrada`);
     assert.equal(def.id, nome);
-    assert.equal(def.estado, 'plano-congelado');
+    assert.equal(def.estado, 'caderno-vazio', `${nome}: estado sem semente B.7 (caderno-vazio)`);
     assert.equal(def.precisaDestinoBackup, true, `${nome}: precisaDestinoBackup`);
     assert.equal(def.opcoesEstado?.backupPrevia, true, `${nome}: opcoesEstado.backupPrevia`);
     assert.equal(def.escopo?.descricao, '#mesa-backup-panel', `${nome}: escopo`);
@@ -70,7 +72,7 @@ test('semente backupPrevia: destino fora do runtime, dois snapshots validos, led
     assert.match(String(fiel.estado.mesaBackup.destinoConteudo), /^[0-9a-f]{64}$/);
     assert.equal(fiel.estado.mesaBackup.destinoConteudo, porte.estado.mesaBackup.destinoConteudo);
     for (const [lado, montado, destino] of [['fiel', fiel, destinoFiel], ['porte', porte, destinoPorte]]) {
-      assert.equal(conferirEstadoTravado({nome: 'plano-congelado', lado, raiz: montado.raiz, hashDeclarado: fiel.hash}).ok, true, `${lado}: confere`);
+      assert.equal(conferirEstadoTravado({nome: 'caderno-vazio', lado, raiz: montado.raiz, hashDeclarado: fiel.hash}).ok, true, `${lado}: confere`);
       const config = ler(path.join(montado.raiz, 'mesa-backup.json'));
       assert.equal(config.destination, destino, `${lado}: mesa-backup.json aponta o destino`);
       assert.equal(path.relative(montado.raiz, destino).startsWith('..'), true, `${lado}: destino fora do runtime`);
@@ -95,7 +97,23 @@ test('semente backupPrevia: destino fora do runtime, dois snapshots validos, led
         assert.equal(manifesto.created, criado);
         assert.equal(manifesto.reason, motivo);
         assert.equal(manifesto.policy.binaries, 'include');
+        assert.equal(manifesto.policy.externalAllowlist, 0, `${lado}: sem allowlist externa (config dentro do runtime)`);
         assert.deepEqual(manifesto.entries.map((entrada) => entrada.path), esperadas);
+        if (id === SNAP_RECENTE) {
+          assert.equal(manifesto.materials.length, 1, `${lado}: manifesto lista a materia da versao`);
+          assert.deepEqual(manifesto.materials[0], {
+            courseId: 'curso-b1', name: 'Estudo (B.1)', archiveBase: 'courses/Estudo (B.1)',
+            sourceDir: MATERIAL_ORIGEM, sourceReal: MATERIAL_ORIGEM,
+          }, `${lado}: grupo de material da previa`);
+          const materia = manifesto.entries.find((entrada) => entrada.path === MATERIAL_RECENTE);
+          assert.equal(materia.kind, 'material', `${lado}: entrada de material`);
+          assert.equal(materia.courseId, 'curso-b1', `${lado}: courseId da entrada de material`);
+          assert.equal(path.extname(MATERIAL_RECENTE), '.md', `${lado}: material .md fora do passeio .pdf/.xopp da projecao`);
+          const configSnapshot = readFileSync(path.join(dir, 'data', 'config.json'), 'utf8');
+          assert.ok(configSnapshot.includes(MATERIAL_ORIGEM), `${lado}: config do snapshot cita a origem do material (materialsChanges)`);
+        } else {
+          assert.deepEqual(manifesto.materials, [], `${lado}: versao antiga sem materiais`);
+        }
         assert.equal(manifesto.counts.entries, manifesto.entries.length);
         let total = 0;
         for (const entrada of manifesto.entries) {
@@ -115,7 +133,7 @@ test('semente backupPrevia: destino fora do runtime, dois snapshots validos, led
       const existentes = recente.entries.filter((entrada) => existsSync(path.join(montado.raiz, ...entrada.path.split('/')))).map((entrada) => entrada.path);
       const novos = recente.entries.filter((entrada) => !existsSync(path.join(montado.raiz, ...entrada.path.split('/')))).map((entrada) => entrada.path);
       assert.deepEqual(existentes, ['config.json', 'mesa-backup.json'], `${lado}: substituidos da previa`);
-      assert.deepEqual(novos, ['backup-sintetico/nota.txt'], `${lado}: novos da previa`);
+      assert.deepEqual(novos, ['backup-sintetico/nota.txt', MATERIAL_RECENTE], `${lado}: novos da previa`);
     }
   });
 });
@@ -156,7 +174,12 @@ test('validadores backup-restaurar e backup-previa: aceitam o despejo esperado e
       ...linhas,
       {caminho: caixa, tag: 'div', texto: '', attrs: {role: 'region', 'aria-label': 'Prévia da restauração'}},
       {caminho: `${caixa}>strong:nth-of-type(1)`, tag: 'strong', texto: 'Prévia de 14/12/2026, 14:59 (hoje)', attrs: {}},
-      {caminho: `${caixa}>span:nth-of-type(1)`, tag: 'span', texto: `${recente.counts.entries} arquivos · ${fmt(recente.counts.bytes)} · 2 substituído(s) · 1 novo(s)`, attrs: {}},
+      {caminho: `${caixa}>span:nth-of-type(1)`, tag: 'span', texto: `${recente.counts.entries} arquivos · ${fmt(recente.counts.bytes)} · 2 substituído(s) · 2 novo(s)`, attrs: {}},
+      {caminho: `${caixa}>span:nth-of-type(2)`, tag: 'span', texto: 'Materiais da versão (as pastas originais são preservadas):', attrs: {}},
+      {caminho: `${caixa}>ul:nth-of-type(1)>li:nth-of-type(1)>b:nth-of-type(1)`, tag: 'b', texto: 'Estudo (B.1)', attrs: {}},
+      {caminho: `${caixa}>ul:nth-of-type(1)>li:nth-of-type(1)`, tag: 'li', texto: '· 1 arquivo · origem ausente', attrs: {}},
+      {caminho: `${caixa}>label:nth-of-type(1)`, tag: 'label', texto: 'Usar as cópias restauradas (a pasta original não é tocada)', attrs: {}},
+      {caminho: `${caixa}>label:nth-of-type(1)>input:nth-of-type(1)`, tag: 'input', texto: '', attrs: {id: 'mesa-bkp-remap', value: 'on'}},
       {caminho: `${caixa}>details:nth-of-type(1)>summary:nth-of-type(1)`, tag: 'summary', texto: 'Detalhes', attrs: {}},
       {caminho: `${caixa}>div:nth-of-type(1)>button:nth-of-type(1)`, tag: 'button', texto: 'Restaurar agora', attrs: {}},
       {caminho: `${dialogo}>form:nth-of-type(1)>div:nth-of-type(3)>span:nth-of-type(1)`, tag: 'span', texto: 'Confira a prévia antes de confirmar.', attrs: {}},
@@ -165,5 +188,11 @@ test('validadores backup-restaurar e backup-previa: aceitam o despejo esperado e
     assert.throws(() => previa.validar(linhas, {lado: 'fiel'}), (erro) => /recebido/.test(erro.message) && /esperado/.test(erro.message));
     const semAplicar = comPrevia.filter((linha) => linha.texto !== 'Restaurar agora');
     assert.throws(() => previa.validar(semAplicar, {lado: 'fiel'}), (erro) => /recebido/.test(erro.message) && /esperado/.test(erro.message));
+    const semMateriais = comPrevia.filter((linha) => !String(linha.texto).includes('Materiais da versão') && !String(linha.texto).includes('Estudo (B.1)') && !String(linha.texto).includes('origem ausente') && linha.attrs?.id !== 'mesa-bkp-remap' && !String(linha.texto).includes('Usar as cópias restauradas'));
+    assert.throws(() => previa.validar(semMateriais, {lado: 'porte'}), (erro) => /recebido/.test(erro.message) && /esperado/.test(erro.message));
+    const semRemap = comPrevia.filter((linha) => linha.attrs?.id !== 'mesa-bkp-remap');
+    assert.throws(() => previa.validar(semRemap, {lado: 'fiel'}), (erro) => /recebido/.test(erro.message) && /esperado/.test(erro.message));
+    const comConfig = [...comPrevia, {caminho: `${caixa}>label:nth-of-type(2)`, tag: 'label', texto: 'Restaurar também minhas configurações e matérias', attrs: {}}];
+    assert.throws(() => previa.validar(comConfig, {lado: 'fiel'}), (erro) => /recebido/.test(erro.message) && /esperado/.test(erro.message));
   });
 });

@@ -5,16 +5,23 @@
    escopo #mesa-backup-panel. A semente mora no módulo travado
    (scripts/estado-travado/nucleo.mjs); aqui só se lê o resumo dela. */
 import {BACKUP_PREVIA_SNAPSHOTS, resumoSnapshotBackupPrevia} from '../estado-travado/nucleo.mjs';
-import {clicarSeletorFiel} from '../par-estrutural.mjs';
+import {MARCADOR_PADRAO, clicarSeletorFiel} from '../par-estrutural.mjs';
+import {validarSemMarcadoresB7} from './sidechat-apoio.mjs';
 
 export const OPCOES_BACKUP_PREVIA = Object.freeze({backupPrevia: true});
 export const PRECISA_DESTINO_BACKUP = true;
 
 const RESUMOS = Object.freeze(BACKUP_PREVIA_SNAPSHOTS.map((snapshot) => Object.freeze(resumoSnapshotBackupPrevia(snapshot))));
+const RECENTE = RESUMOS[0];
+const MATERIAL_PREVIA = RECENTE.materials[0];
+/* O runtime já tem config.json e mesa-backup.json (escritos pelo config e pela
+   semente): esses são substituídos; o resto (nota e matéria) é novo na prévia. */
+const PRESENTES_NO_RUNTIME = new Set(['config.json', 'mesa-backup.json']);
+const SUBSTITUIDOS_PREVIA = RECENTE.entries.filter((entrada) => PRESENTES_NO_RUNTIME.has(entrada.path)).length;
+const NOVOS_PREVIA = RECENTE.count - SUBSTITUIDOS_PREVIA;
+const TROCA_PREVIA = `${SUBSTITUIDOS_PREVIA} substituído(s) · ${NOVOS_PREVIA} novo(s)`;
+const ARQUIVOS_DO_MATERIAL = RECENTE.entries.filter((entrada) => entrada.kind === 'material' && entrada.path.startsWith(`${MATERIAL_PREVIA.archiveBase}/`)).length;
 const LEAD = 'Confira os arquivos e materiais antes de restaurar. A Summa preserva uma cópia do estado anterior.';
-/* Na prévia do snapshot mais novo: config.json e mesa-backup.json existem nos
-   dois layouts (substituídos) e backup-sintetico/nota.txt é novo nos dois. */
-const TROCA_PREVIA = '2 substituído(s) · 1 novo(s)';
 
 /** Mesmo formato de bytes da fiel (backup-panel.mjs:50-61). */
 export function bytesDaTela(bytes) {
@@ -47,7 +54,9 @@ export function versoesBackupEsperadas() {
   return RESUMOS.map(metaVersaoBackup);
 }
 
-export async function abrirBackupNaAbaRestaurarFiel(cdp) {
+/** Abre o painel Backup pelo menu Estudar → Backup (fiel via CDP) e espera o
+ *  destino carregado; reutilizado pelas abas Restaurar e Compartilhar. */
+export async function abrirPainelBackupFiel(cdp) {
   await clicarSeletorFiel(cdp, '#study-menu .nav-trigger');
   await cdp.esperar('menu Estudar aberto', `document.querySelector('#study-menu')?.classList.contains('open') === true`, 5000);
   const clicou = await cdp.avaliar(`(() => {
@@ -61,11 +70,18 @@ export async function abrirBackupNaAbaRestaurarFiel(cdp) {
     throw new Error('tela backup (fiel): recebido item Backup ausente em #study-menu .nav-pop; esperado botão visível "Backup"');
   }
   await cdp.esperar('painel Backup aberto', `document.querySelector('#mesa-backup-panel')?.open === true`, 15000);
-  await cdp.esperar('destino e versões do Backup carregados', `(() => {
+  await cdp.esperar('destino do Backup carregado', `(() => {
     const painel = document.querySelector('#mesa-backup-panel');
     const dest = painel?.querySelector('#mesa-bkp-dest');
-    const previas = painel ? painel.querySelectorAll('[data-bkp-versions] li [data-bkp-act="previa"]').length : 0;
-    return !!painel && !!dest && (dest.value || '').length > 0 && previas === ${RESUMOS.length};
+    return !!painel && !!dest && (dest.value || '').length > 0;
+  })()`, 15000);
+}
+
+export async function abrirBackupNaAbaRestaurarFiel(cdp) {
+  await abrirPainelBackupFiel(cdp);
+  await cdp.esperar('versões do Backup carregadas', `(() => {
+    const painel = document.querySelector('#mesa-backup-panel');
+    return !!painel && painel.querySelectorAll('[data-bkp-versions] li [data-bkp-act="previa"]').length === ${RESUMOS.length};
   })()`, 15000);
   await clicarSeletorFiel(cdp, '[data-bkp-nav="restaurar"]');
   await cdp.esperar('seção Restaurar com a lista de versões', `(() => {
@@ -73,6 +89,17 @@ export async function abrirBackupNaAbaRestaurarFiel(cdp) {
     return !!sec && !sec.classList.contains('mesa-bkp-hidden')
       && sec.querySelectorAll('[data-bkp-versions] li [data-bkp-act="previa"]').length === ${RESUMOS.length};
   })()`, 10000);
+}
+
+export async function abrirBackupNaAbaCompartilharFiel(cdp) {
+  await abrirPainelBackupFiel(cdp);
+  await clicarSeletorFiel(cdp, '[data-bkp-nav="compartilhar"]');
+  await cdp.esperar('seção Compartilhar com a matéria ativa', `(() => {
+    const sec = document.querySelector('[data-bkp-sec="compartilhar"]');
+    return !!sec && !sec.classList.contains('mesa-bkp-hidden')
+      && !!sec.querySelector('#mesa-bkp-share-dest')
+      && (sec.textContent || '').includes(${JSON.stringify(`Matéria ativa: ${MARCADOR_PADRAO}`)});
+  })()`, 15000);
 }
 
 export async function abrirPreviaRestauracaoFiel(cdp) {
@@ -112,6 +139,7 @@ export function validarBackupRestaurar(linhas, contexto = {}) {
   if (lista.some((linha) => linha.attrs?.['aria-label'] === 'Prévia da restauração')) {
     throw new Error(`tela backup-restaurar (${contexto?.lado ?? '?'}): recebido caixa de prévia visível; esperado só a lista de versões com a prévia oculta`);
   }
+  validarSemMarcadoresB7(contexto?.todas ?? lista, 'backup-restaurar', contexto?.lado ?? '?');
 }
 
 export function validarBackupPrevia(linhas, contexto = {}) {
@@ -120,14 +148,70 @@ export function validarBackupPrevia(linhas, contexto = {}) {
   if (!lista.some((linha) => linha.attrs?.role === 'region' && linha.attrs?.['aria-label'] === 'Prévia da restauração')) {
     throw new Error(`tela backup-previa (${lado}): recebido despejo sem a região role="region" aria-label "Prévia da restauração"; esperado .mesa-bkp-preview aberta`);
   }
-  const recente = RESUMOS[0];
   for (const esperado of [
     'Prévia de ',
-    `${recente.count} arquivos · ${bytesDaTela(recente.bytes)} · ${TROCA_PREVIA}`,
+    `${RECENTE.count} arquivos · ${bytesDaTela(RECENTE.bytes)} · ${TROCA_PREVIA}`,
+    'Materiais da versão (as pastas originais são preservadas):',
+    MATERIAL_PREVIA.name,
+    `${ARQUIVOS_DO_MATERIAL} arquivo`,
+    'origem ausente',
+    'Usar as cópias restauradas (a pasta original não é tocada)',
     'Detalhes', 'Restaurar agora', 'Confira a prévia antes de confirmar.',
   ]) {
     if (!textos.includes(esperado)) {
       throw new Error(`tela backup-previa (${lado}): recebido ${recebido({textos})}; esperado o texto ${JSON.stringify(esperado)} na prévia`);
     }
   }
+  if (!lista.some((linha) => linha.attrs?.id === 'mesa-bkp-remap')) {
+    throw new Error(`tela backup-previa (${lado}): recebido ${recebido({textos})}; esperado a caixa #mesa-bkp-remap ("Usar as cópias restauradas") na prévia`);
+  }
+  if (textos.includes('Restaurar também minhas configurações e matérias')) {
+    throw new Error(`tela backup-previa (${lado}): recebido caixa de restaurar configurações; esperado sem configAvailable (config dentro do runtime na semente)`);
+  }
+  validarSemMarcadoresB7(contexto?.todas ?? lista, 'backup-previa', lado);
+}
+
+export function validarBackupCompartilhar(linhas, contexto = {}) {
+  const lista = Array.isArray(linhas) ? linhas : [];
+  const lado = contexto?.lado ?? '?';
+  const tela = 'backup-compartilhar';
+  if (!lista.length) {
+    throw new Error(`tela ${tela} (${lado}): recebido despejo sem linhas no escopo #mesa-backup-panel; esperado painel Backup na aba Compartilhar`);
+  }
+  const secao = lista.find((linha) => linha.tag === 'section' && linha.attrs?.['aria-label'] === 'Compartilhar');
+  if (!secao) {
+    throw new Error(`tela ${tela} (${lado}): recebido despejo sem section aria-label "Compartilhar"; esperado a seção Compartilhar visível`);
+  }
+  const textos = lista.map((linha) => String(linha.texto || '')).join('\n');
+  for (const esperado of [
+    'Backup e compartilhar', 'Compartilhar matéria', `Matéria ativa: ${MARCADOR_PADRAO}`,
+    'Pasta de exportação', 'Escolher pasta…', 'Incluir sessões no pacote',
+    'Exportar matéria…', 'Importar arquivo…', 'Cancelar',
+  ]) {
+    if (!textos.includes(esperado)) {
+      throw new Error(`tela ${tela} (${lado}): recebido ${recebido({textos})}; esperado o texto ${JSON.stringify(esperado)} na aba Compartilhar`);
+    }
+  }
+  const dest = lista.find((linha) => linha.attrs?.id === 'mesa-bkp-share-dest');
+  if (!dest) {
+    throw new Error(`tela ${tela} (${lado}): recebido despejo sem #mesa-bkp-share-dest; esperado o campo da pasta de exportação`);
+  }
+  if (dest.attrs?.['aria-label'] !== 'Pasta de exportação' || dest.attrs?.placeholder !== 'Nenhuma pasta escolhida') {
+    throw new Error(`tela ${tela} (${lado}): recebido campo de exportação ${JSON.stringify(dest.attrs ?? null)}; esperado aria-label "Pasta de exportação" e placeholder "Nenhuma pasta escolhida"`);
+  }
+  if (!String(dest.attrs?.value || '').replace(/\\/g, '/').endsWith('backup-destino')) {
+    throw new Error(`tela ${tela} (${lado}): recebido valor ${JSON.stringify(dest.attrs?.value ?? null)} em #mesa-bkp-share-dest; esperado a pasta de destino da semente (…/backup-destino)`);
+  }
+  if (!lista.some((linha) => linha.attrs?.id === 'mesa-bkp-conv')) {
+    throw new Error(`tela ${tela} (${lado}): recebido despejo sem #mesa-bkp-conv; esperado a caixa "Incluir sessões no pacote"`);
+  }
+  for (const texto of ['Exportar matéria…', 'Importar arquivo…']) {
+    if (!lista.some((linha) => linha.tag === 'button' && String(linha.texto || '').trim() === texto)) {
+      throw new Error(`tela ${tela} (${lado}): recebido despejo sem o botão ${JSON.stringify(texto)} na aba Compartilhar`);
+    }
+  }
+  if (textos.includes('Prévia da importação')) {
+    throw new Error(`tela ${tela} (${lado}): recebido caixa de prévia de importação visível; esperado sem pacote escolhido (prévia oculta)`);
+  }
+  validarSemMarcadoresB7(contexto?.todas ?? lista, tela, lado);
 }

@@ -3,9 +3,11 @@
    definição declara estado travado, semente/opções existentes do módulo,
    escopo no despejo, fluxo fiel (CDP) e porte (um único lançamento de gestos). */
 import backup from './backup.mjs';
+import backupCompartilhar from './backup-compartilhar.mjs';
 import backupPrevia from './backup-previa.mjs';
 import backupRestaurar from './backup-restaurar.mjs';
 import busca from './busca.mjs';
+import cadernoVazio from './caderno-vazio.mjs';
 import leitores from './leitores.mjs';
 import marcas from './marcas.mjs';
 import marcasForm from './marcas-form.mjs';
@@ -19,9 +21,11 @@ import tutorState from './tutor-state.mjs';
 
 export const TELAS = Object.freeze({
   backup,
+  'backup-compartilhar': backupCompartilhar,
   'backup-previa': backupPrevia,
   'backup-restaurar': backupRestaurar,
   busca,
+  'caderno-vazio': cadernoVazio,
   leitores,
   marcas,
   'marcas-form': marcasForm,
