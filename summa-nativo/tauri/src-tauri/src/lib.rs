@@ -2212,6 +2212,15 @@ pub fn run() {
         })
         .on_window_event(|janela, evento| {
             use tauri::{Emitter, WindowEvent};
+            // B.11 N36: o foco saiu da janela — esconde a barra do menu se a
+            // máquina do Alt a tinha visível (o `autoHideMenuBar` do Electron);
+            // a janela fechada sai do mapa (o sidechat reaberto nasce oculto).
+            if matches!(evento, WindowEvent::Focused(false)) {
+                menu::ao_perder_foco(janela);
+            }
+            if matches!(evento, WindowEvent::Destroyed) {
+                menu::esquecer_janela(janela.label());
+            }
             // B.11 fatia 5: a janela lateral desanexada avisa a principal
             // quando fecha (o shim limpa a preferência e reabre o painel) e
             // quando muda de lugar/tamanho (para lembrar os limites).
@@ -2548,7 +2557,7 @@ pub fn run() {
             estudo::ler_xopp,
             estudo::casca_caderno_exportar,
             menu::casca_menu_atualizar,
-            menu::casca_menu_alternar,
+            menu::casca_menu_alt,
             aparencia::casca_aparencia_janela,
             barra_titulo::casca_barra_modo,
             barra_titulo::casca_barra_overlay,

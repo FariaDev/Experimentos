@@ -358,10 +358,14 @@ pub async fn casca_sidechat_soltar(
         )
     })?;
     /* Espelho de `autoHideMenuBar`/`setMenuBarVisibility(false)` da 1.5.3:
-       no Windows/Linux esconde a barra na filha mantendo o menu/atalhos
-       ligados; no macOS o menu é global do app e não é alterado. */
+       no Windows/Linux a barra nasce escondida mantendo o menu/atalhos
+       ligados (o Alt isolado mostra e esconde de novo, máquina `AltMenu`
+       em menu.rs); no macOS o menu é global do app e não é alterado. */
     #[cfg(any(target_os = "windows", target_os = "linux"))]
-    let _ = janela_solta.hide_menu();
+    {
+        let _ = janela_solta.hide_menu();
+        crate::menu::registrar_janela_oculta(ROTULO_LATERAL);
+    }
     /* O frame é o que a foto mede (e o `dockRight` fiel entrega): o
        conteúdo pedido vira janela maior pela barra de título — mede a
        diferença já criada e encolhe o conteúdo para o frame bater. */

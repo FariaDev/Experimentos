@@ -4,14 +4,17 @@
 //! emite o mesmo evento que o `webContents.send` fiel emitia, e o shim liga
 //! esses eventos aos `onMenu*` que o renderer copiado escuta.
 //!
-//! B.11 N36: no Windows e no Linux a barra do menu nasce escondida e a tecla
-//! Alt alterna mostrar/esconder, como o `autoHideMenuBar` do Electron
-//! (`mainWindowMenuBar` fiel em `desk-menu.cjs:122`). O Tauri não entrega
-//! teclado ao Rust (`WindowEvent` sem variante de tecla), então o shim
-//! escuta o `keydown` no webview e chama `casca_menu_alternar`; a decisão é
-//! a função pura [`proximo_menu_visivel`] e a aplicação é
-//! `hide_menu`/`show_menu` da janela chamadora. No macOS o menu fica sempre
-//! visível (e as três funções do Tauri são no-op lá).
+//! B.11 N36: no Windows e no Linux a barra do menu nasce escondida e o Alt
+//! isolado (apertado e solto sem outra tecla no meio) alterna mostrar/esconder,
+//! como o `autoHideMenuBar` do Electron (`mainWindowMenuBar` fiel em
+//! `desk-menu.cjs:122`; a janela filha do sidechat em
+//! `sidechat-window-host.cjs:121,198`). O Tauri não entrega teclado ao Rust
+//! (`WindowEvent` sem variante de tecla), então o shim escuta `keydown`/`keyup`
+//! e o clique no conteúdo do webview e chama `casca_menu_alt`; a decisão é a
+//! máquina de estados pura [`AltMenu`] (`on_key_down`/`on_key_up`/`on_blur`/
+//! `on_click`) e a aplicação é `hide_menu`/`show_menu` da janela chamadora.
+//! Perder o foco chega pelo `WindowEvent::Focused(false)` da janela. No macOS
+//! o menu fica sempre visível (e as funções de menu do Tauri são no-op lá).
 
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -115,46 +118,140 @@ pub fn menu_nasce_escondido(plataforma: &str) -> bool {
     !matches!(plataforma, "macos" | "darwin")
 }
 
-/// O próximo estado visível do menu (B.11 N36), pura: no macOS o menu é
-/// sempre visível; fora dele, só a tecla `Alt` alterna — qualquer outra
-/// tecla mantém o estado atual.
-pub fn proximo_menu_visivel(visivel_atual: bool, tecla: &str, plataforma: &str) -> bool {
-    if !menu_nasce_escondido(plataforma) {
-        return true;
+/// Ação que a máquina do Alt manda aplicar à janela: mostrar a barra,
+/// escondê-la ou não tocar nela.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AcaoMenu {
+    Nada,
+    Mostrar,
+    Esconder,
+}
+
+/// Máquina de estados pura do `autoHideMenuBar` (Windows/Linux): a barra
+/// nasce escondida; um Alt isolado (apertado e solto sem outra tecla no meio)
+/// alterna mostrar/esconder; qualquer outra tecla no meio desarma; perder o
+/// foco ou clicar fora esconde se a barra estiver visível.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AltMenu {
+    visivel: bool,
+    alt_armado: bool,
+}
+
+impl AltMenu {
+    /// Nasce com a barra escondida (o nascimento do Windows/Linux).
+    pub fn oculto() -> Self {
+        Self { visivel: false, alt_armado: false }
     }
-    if tecla == "Alt" {
-        !visivel_atual
-    } else {
-        visivel_atual
+
+    /// Nasce com a visibilidade informada (o macOS sempre visível).
+    pub fn com_visibilidade(visivel: bool) -> Self {
+        Self { visivel, alt_armado: false }
+    }
+
+    /// A barra está visível?
+    pub fn visivel(&self) -> bool {
+        self.visivel
+    }
+
+    /// Tecla apertada: só o `Alt` arma o Alt isolado; qualquer outra tecla no
+    /// meio desarma. Nunca mexe na barra.
+    pub fn on_key_down(&mut self, tecla: &str) -> AcaoMenu {
+        self.alt_armado = tecla == "Alt";
+        AcaoMenu::Nada
+    }
+
+    /// Tecla solta: só o `Alt` armado alterna a barra (oculto→visível→
+    /// oculto); o Alt solto sem armação (Alt+X, AltGr, repetição) não faz
+    /// nada.
+    pub fn on_key_up(&mut self, tecla: &str) -> AcaoMenu {
+        if tecla != "Alt" {
+            return AcaoMenu::Nada;
+        }
+        let armado = std::mem::replace(&mut self.alt_armado, false);
+        if !armado {
+            return AcaoMenu::Nada;
+        }
+        self.visivel = !self.visivel;
+        if self.visivel {
+            AcaoMenu::Mostrar
+        } else {
+            AcaoMenu::Esconder
+        }
+    }
+
+    /// A janela perdeu o foco: esconde a barra se estava visível e desarma o
+    /// Alt em curso.
+    pub fn on_blur(&mut self) -> AcaoMenu {
+        self.alt_armado = false;
+        if self.visivel {
+            self.visivel = false;
+            AcaoMenu::Esconder
+        } else {
+            AcaoMenu::Nada
+        }
+    }
+
+    /// Clique no conteúdo (fora da barra): esconde a barra se estava visível e
+    /// desarma o Alt em curso.
+    pub fn on_click(&mut self) -> AcaoMenu {
+        self.alt_armado = false;
+        if self.visivel {
+            self.visivel = false;
+            AcaoMenu::Esconder
+        } else {
+            AcaoMenu::Nada
+        }
     }
 }
 
-/// A visibilidade desejada do menu por janela (o estado que o
-/// `autoHideMenuBar` guardava no SO no Electron). Janela sem registro
-/// vale o nascimento da plataforma: escondida no Windows/Linux, visível
-/// no macOS.
-static MENU_VISIVEL: Mutex<Option<HashMap<String, bool>>> = Mutex::new(None);
+/// Estado da máquina do Alt por janela (o que o `autoHideMenuBar` guardava no
+/// SO no Electron). Janela sem registro vale o nascimento da plataforma:
+/// escondida no Windows/Linux, visível no macOS.
+static ALT_MENUS: Mutex<Option<HashMap<String, AltMenu>>> = Mutex::new(None);
 
-fn visivel_guardado(rotulo: &str) -> bool {
-    let mapa = MENU_VISIVEL.lock().unwrap_or_else(|e| e.into_inner());
+fn estado_alt_guardado(rotulo: &str) -> AltMenu {
+    let mapa = ALT_MENUS.lock().unwrap_or_else(|e| e.into_inner());
     mapa.as_ref()
         .and_then(|m| m.get(rotulo))
         .copied()
-        .unwrap_or_else(|| !menu_nasce_escondido(std::env::consts::OS))
+        .unwrap_or_else(|| {
+            if menu_nasce_escondido(std::env::consts::OS) {
+                AltMenu::oculto()
+            } else {
+                AltMenu::com_visibilidade(true)
+            }
+        })
 }
 
-fn guardar_visivel(rotulo: &str, visivel: bool) {
-    let mut mapa = MENU_VISIVEL.lock().unwrap_or_else(|e| e.into_inner());
+fn guardar_estado_alt(rotulo: &str, estado: AltMenu) {
+    let mut mapa = ALT_MENUS.lock().unwrap_or_else(|e| e.into_inner());
     mapa.get_or_insert_with(HashMap::new)
-        .insert(rotulo.to_string(), visivel);
+        .insert(rotulo.to_string(), estado);
 }
 
-/// Aplica a visibilidade guardada à janela (esconder no Windows/Linux
-/// quando ela nasce ou foi escondida pelo Alt; no macOS é no-op do
-/// Tauri e a guarda já devolve visível). Chamado ao instalar o menu
-/// para a barra renascer escondida a cada remontagem.
+/// Guarda uma janela nova que nasce com a barra escondida no Windows/Linux,
+/// casando a máquina com o `hide_menu()` aplicado na criação (a filha do
+/// sidechat em `janela.rs:casca_sidechat_soltar`).
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+pub fn registrar_janela_oculta(rotulo: &str) {
+    guardar_estado_alt(rotulo, AltMenu::oculto());
+}
+
+/// Esquece o estado da janela fechada: reaberta com o mesmo rótulo, ela nasce
+/// de novo com o nascimento da plataforma (o chat lateral solto).
+pub fn esquecer_janela(rotulo: &str) {
+    let mut mapa = ALT_MENUS.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(mapa) = mapa.as_mut() {
+        mapa.remove(rotulo);
+    }
+}
+
+/// Aplica a visibilidade guardada à janela (esconder no Windows/Linux quando
+/// ela nasce ou foi escondida pelo Alt; no macOS é no-op do Tauri e a guarda
+/// já devolve visível). Chamado ao instalar o menu para a barra renascer
+/// escondida a cada remontagem.
 fn aplicar_visibilidade_guardada(janela: &tauri::WebviewWindow) {
-    if visivel_guardado(janela.label()) {
+    if estado_alt_guardado(janela.label()).visivel() {
         return;
     }
     match janela.hide_menu() {
@@ -166,42 +263,115 @@ fn aplicar_visibilidade_guardada(janela: &tauri::WebviewWindow) {
     }
 }
 
-/// Alterna a barra do menu com a tecla Alt (chamado pelo shim a cada
-/// `keydown` de Alt sem repetição). Devolve a visibilidade resultante;
-/// tecla que não alterna devolve o estado atual sem tocar a janela.
+/// Aplica a ação decidida pela máquina: no Windows/Linux chama
+/// `show_menu`/`hide_menu`; no macOS o menu é global e nada muda.
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+fn aplicar_acao_menu(janela: &tauri::WebviewWindow, acao: AcaoMenu) -> Result<(), String> {
+    match acao {
+        AcaoMenu::Nada => Ok(()),
+        AcaoMenu::Mostrar => janela
+            .show_menu()
+            .map_err(|erro| format!("mostrar a barra recusado: {erro}")),
+        AcaoMenu::Esconder => janela
+            .hide_menu()
+            .map_err(|erro| format!("esconder a barra recusado: {erro}")),
+    }
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
+fn aplicar_acao_menu(_janela: &tauri::WebviewWindow, _acao: AcaoMenu) -> Result<(), String> {
+    Ok(())
+}
+
+/// Evento da máquina do Alt reportado pelo shim (o Tauri não entrega teclado
+/// nem clique do webview ao Rust): `keydown`/`keyup` do Alt (ou de outra tecla
+/// apertada com o Alt armado; qualquer tecla diferente de `Alt` desarma) e
+/// `click` no conteúdo, que esconde. Devolve se a barra ficou visível. No
+/// macOS o menu é global do app: devolve `true` sem tocar na janela. Enquanto
+/// o popup do ≡ está aberto não toca na barra (no Linux `show_menu`/
+/// `hide_menu` durante o loop modal do GTK dispara panic).
 #[tauri::command]
-pub fn casca_menu_alternar(
+pub fn casca_menu_alt(
     janela: tauri::WebviewWindow,
-    tecla: String,
+    evento: String,
+    tecla: Option<String>,
 ) -> Result<bool, String> {
-    if tecla.trim().is_empty() {
-        return Err(format!(
-            "casca_menu_alternar: recebido tecla {tecla:?}; esperado nome de tecla não vazio (ex.: \"Alt\")."
-        ));
+    if !menu_nasce_escondido(std::env::consts::OS) {
+        return Ok(true);
     }
     let rotulo = janela.label().to_string();
-    let atual = visivel_guardado(&rotulo);
+    let mut estado = estado_alt_guardado(&rotulo);
     if crate::barra_titulo::menu_popup_aberto() {
-        return Ok(atual);
+        return Ok(estado.visivel());
     }
-    let proximo = proximo_menu_visivel(atual, &tecla, std::env::consts::OS);
-    if proximo == atual {
-        return Ok(atual);
-    }
-    let aplicada = if proximo {
-        janela.show_menu()
-    } else {
-        janela.hide_menu()
+    let acao = match evento.as_str() {
+        "keydown" | "keyup" => {
+            let Some(tecla) = tecla.as_deref().map(str::trim).filter(|t| !t.is_empty()) else {
+                return Err(format!(
+                    "casca_menu_alt: recebido evento {evento:?} sem tecla; esperado nome de tecla (ex.: \"Alt\")."
+                ));
+            };
+            match evento.as_str() {
+                "keydown" => estado.on_key_down(tecla),
+                _ => estado.on_key_up(tecla),
+            }
+        }
+        "click" => estado.on_click(),
+        outro => {
+            return Err(format!(
+                "casca_menu_alt: recebido evento {outro:?}; esperado keydown, keyup ou click."
+            ));
+        }
     };
-    aplicada.map_err(|erro| {
+    if acao == AcaoMenu::Nada {
+        guardar_estado_alt(&rotulo, estado);
+        return Ok(estado.visivel());
+    }
+    aplicar_acao_menu(&janela, acao).map_err(|erro| {
         format!(
-            "casca_menu_alternar: recebido tecla {tecla:?} na janela {rotulo}; esperado menu {}: {erro}",
-            if proximo { "visível" } else { "escondido" }
+            "casca_menu_alt: evento {evento:?} na janela {rotulo}; esperado menu {}: {erro}",
+            if acao == AcaoMenu::Mostrar { "visível" } else { "escondido" }
         )
     })?;
-    guardar_visivel(&rotulo, proximo);
-    diag!("[casca-menu] alternado tecla={tecla} janela={rotulo} visivel={proximo}");
-    Ok(proximo)
+    guardar_estado_alt(&rotulo, estado);
+    diag!(
+        "[casca-menu] evento={evento} janela={rotulo} acao={acao:?} visivel={}",
+        estado.visivel()
+    );
+    Ok(estado.visivel())
+}
+
+/// O foco saiu da janela (`WindowEvent::Focused(false)`): esconde a barra se a
+/// máquina a tinha visível, como o `autoHideMenuBar` do Electron. No macOS não
+/// faz nada (menu global).
+pub fn ao_perder_foco(janela: &tauri::Window) {
+    use tauri::Manager;
+    if !menu_nasce_escondido(std::env::consts::OS) || crate::barra_titulo::menu_popup_aberto() {
+        return;
+    }
+    let rotulo = janela.label().to_string();
+    let mut estado = estado_alt_guardado(&rotulo);
+    let acao = estado.on_blur();
+    if acao == AcaoMenu::Nada {
+        guardar_estado_alt(&rotulo, estado);
+        return;
+    }
+    let Some(alvo) = janela.app_handle().get_webview_window(&rotulo) else {
+        guardar_estado_alt(&rotulo, estado);
+        return;
+    };
+    match aplicar_acao_menu(&alvo, acao) {
+        Ok(()) => {
+            guardar_estado_alt(&rotulo, estado);
+            diag!(
+                "[casca-menu] foco perdido janela={rotulo} acao={acao:?} visivel={}",
+                estado.visivel()
+            );
+        }
+        Err(erro) => diag!(
+            "[casca-menu] esconder ao perder foco recusado janela={rotulo}: {erro}"
+        ),
+    }
 }
 
 /// O pedido do shim ao montar o menu: mapa de accelerators, rótulos já no
@@ -429,12 +599,14 @@ fn instalar_menu_interno(
 
     let menu = Menu::with_items(app, &itens_menu)?;
     app.set_menu(menu)?;
-    /* B.11 N36: remontar o menu pode repintar a barra; a janela
-       principal renasce com a visibilidade guardada (escondida no
+    /* B.11 N36: remontar o menu pode repintar a barra; a principal e a filha
+       do sidechat renascem com a visibilidade guardada (escondidas no
        Windows/Linux até o Alt mostrar). */
     use tauri::Manager;
-    if let Some(principal) = app.get_webview_window("principal") {
-        aplicar_visibilidade_guardada(&principal);
+    for rotulo in ["principal", crate::janela::ROTULO_LATERAL] {
+        if let Some(janela) = app.get_webview_window(rotulo) {
+            aplicar_visibilidade_guardada(&janela);
+        }
     }
     Ok(aplicados)
 }
@@ -676,35 +848,62 @@ mod testes_menu {
     }
 
     #[test]
-    fn menu_alt_alterna_so_com_alt_e_o_macos_nunca_esconde() {
-        for plataforma in ["win32", "windows", "linux"] {
-            // Nasce escondido; Alt mostra; Alt de novo esconde.
-            let mut visivel = !menu_nasce_escondido(plataforma);
-            assert!(!visivel, "{plataforma}: nasce escondido");
-            visivel = proximo_menu_visivel(visivel, "Alt", plataforma);
-            assert!(visivel, "{plataforma}: Alt mostra");
-            visivel = proximo_menu_visivel(visivel, "Alt", plataforma);
-            assert!(!visivel, "{plataforma}: Alt de novo esconde");
-            // Outras teclas não alternam, nos dois estados.
-            for tecla in ["a", "F5", "Escape", "Enter", "alt", "AltGraph"] {
-                assert_eq!(
-                    proximo_menu_visivel(true, tecla, plataforma),
-                    true,
-                    "{plataforma}: {tecla} não esconde quem está visível"
-                );
-                assert_eq!(
-                    proximo_menu_visivel(false, tecla, plataforma),
-                    false,
-                    "{plataforma}: {tecla} não mostra quem está escondido"
-                );
-            }
-        }
-        // macOS: sempre visível, com Alt ou sem ele, de qualquer estado.
-        for plataforma in ["darwin", "macos"] {
-            assert!(proximo_menu_visivel(true, "Alt", plataforma), "{plataforma}");
-            assert!(proximo_menu_visivel(false, "Alt", plataforma), "{plataforma}: Alt não esconde no macOS");
-            assert!(proximo_menu_visivel(false, "a", plataforma), "{plataforma}");
-        }
+    fn alt_solto_isolado_mostra_e_esconde_a_barra() {
+        // O `autoHideMenuBar` fiel: oculto→visível→oculto no Alt isolado.
+        let mut menu = AltMenu::oculto();
+        assert!(!menu.visivel());
+        assert_eq!(menu.on_key_down("Alt"), AcaoMenu::Nada, "apertar o Alt ainda não mostra");
+        assert_eq!(menu.on_key_up("Alt"), AcaoMenu::Mostrar, "soltar o Alt isolado mostra");
+        assert!(menu.visivel());
+        assert_eq!(menu.on_key_down("Alt"), AcaoMenu::Nada);
+        assert_eq!(menu.on_key_up("Alt"), AcaoMenu::Esconder, "Alt de novo esconde");
+        assert!(!menu.visivel());
+    }
+
+    #[test]
+    fn alt_mais_outra_tecla_nao_revela() {
+        // Alt+X: a tecla do meio desarma; soltar o Alt não mostra (nem esconde).
+        let mut menu = AltMenu::oculto();
+        assert_eq!(menu.on_key_down("Alt"), AcaoMenu::Nada);
+        assert_eq!(menu.on_key_down("x"), AcaoMenu::Nada);
+        assert_eq!(menu.on_key_up("x"), AcaoMenu::Nada);
+        assert_eq!(menu.on_key_up("Alt"), AcaoMenu::Nada);
+        assert!(!menu.visivel(), "Alt+X não revela a barra");
+
+        let mut visivel = AltMenu::com_visibilidade(true);
+        assert_eq!(visivel.on_key_down("Alt"), AcaoMenu::Nada);
+        assert_eq!(visivel.on_key_down("x"), AcaoMenu::Nada);
+        assert_eq!(visivel.on_key_up("Alt"), AcaoMenu::Nada);
+        assert!(visivel.visivel(), "Alt+X também não esconde a barra visível");
+    }
+
+    #[test]
+    fn blur_esconde_se_visivel() {
+        let mut menu = AltMenu::oculto();
+        assert_eq!(menu.on_blur(), AcaoMenu::Nada, "já oculta não chama hide_menu");
+        menu.on_key_down("Alt");
+        assert_eq!(menu.on_key_up("Alt"), AcaoMenu::Mostrar);
+        assert_eq!(menu.on_blur(), AcaoMenu::Esconder, "perder o foco esconde");
+        assert!(!menu.visivel());
+        assert_eq!(menu.on_blur(), AcaoMenu::Nada, "oculta de novo não toca a janela");
+
+        // Alt apertado e foco perdido antes de soltar: desarma e não revela depois.
+        let mut armado = AltMenu::oculto();
+        assert_eq!(armado.on_key_down("Alt"), AcaoMenu::Nada);
+        assert_eq!(armado.on_blur(), AcaoMenu::Nada);
+        assert_eq!(armado.on_key_up("Alt"), AcaoMenu::Nada);
+        assert!(!armado.visivel());
+    }
+
+    #[test]
+    fn clique_fora_esconde_se_visivel() {
+        let mut menu = AltMenu::oculto();
+        assert_eq!(menu.on_click(), AcaoMenu::Nada, "já oculta não chama hide_menu");
+        menu.on_key_down("Alt");
+        assert_eq!(menu.on_key_up("Alt"), AcaoMenu::Mostrar);
+        assert_eq!(menu.on_click(), AcaoMenu::Esconder, "clicar fora esconde");
+        assert!(!menu.visivel());
+        assert_eq!(menu.on_click(), AcaoMenu::Nada, "oculta de novo não toca a janela");
     }
 
     #[test]
