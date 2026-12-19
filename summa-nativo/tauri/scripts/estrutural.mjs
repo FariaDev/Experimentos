@@ -241,6 +241,53 @@ export function filtrarLinhasIsentas(linhas, isencao = []) {
 
 const IDS_POPUP_CONVERSAS = new Set(['conversations-pop', 'conv-list']);
 
+/* Isenção do checkbox do Backup que a folha `#shim-checkbox-backup` estiliza
+   (Duet 19/12 14:2x): o shim pinta em CSS o que a 1.5.3 pinta no UA, então o
+   computado diverge por construção nesse nó. Só valem o seletor exato
+   `#mesa-backup-panel .mesa-bkp-check>input[type=checkbox]`
+   (casca-real/shim-boot.mjs:2048, aplicado em :2166-2176; os inputs das linhas
+   em casca-real/src/backup-panel.mjs:248,520,539) e as propriedades da lista
+   literal do Duet: appearance, background-color, color, border-*-width,
+   border-*-style e os 4 border-*-radius. `border-*-color` NÃO está na lista
+   literal e continua reprovando (contagem no relatório). Caixa, texto,
+   atributo, pixel e qualquer outro checkbox também continuam reprovando. */
+const IDS_CHECKBOX_BACKUP_SHIM = new Set(['mesa-bkp-conv', 'mesa-bkp-remap', 'mesa-bkp-restore-config']);
+const PROPRIEDADES_ISENTAS_CHECKBOX_BACKUP = new Set(['appearance', 'background-color', 'color']);
+const RE_BORDA_ISENTA_CHECKBOX_BACKUP = /^border-(?:top|right|bottom|left)-(?:width|style)$/;
+const RE_RAIO_ISENTO_CHECKBOX_BACKUP = /^border-(?:top|bottom)-(?:left|right)-radius$/;
+
+/** @param {string} nome */
+function propriedadeIsentaCheckboxBackup(nome) {
+  return PROPRIEDADES_ISENTAS_CHECKBOX_BACKUP.has(nome)
+    || RE_BORDA_ISENTA_CHECKBOX_BACKUP.test(nome)
+    || RE_RAIO_ISENTO_CHECKBOX_BACKUP.test(nome);
+}
+
+/**
+ * Identifica o checkbox do Backup que o shim estiliza sem depender de `class`
+ * (o despejo não guarda): `input` nos dois lados, mesmo `attrs.id` entre os três
+ * inputs de `.mesa-bkp-check` (backup-panel.mjs:248,520,539) e um ancestral com
+ * `attrs.id` `mesa-backup-panel` nos dois despejos. Fora dessas condições, nenhum
+ * input é o alvo.
+ * @param {string} caminho
+ * @param {Record<string, unknown>} registroFiel
+ * @param {Record<string, unknown>} registroPorte
+ * @param {Map<string, Record<string, unknown>>} mapaFiel
+ * @param {Map<string, Record<string, unknown>>} mapaPorte
+ * @returns {boolean}
+ */
+function ehCheckboxBackupDoShim(caminho, registroFiel, registroPorte, mapaFiel, mapaPorte) {
+  if (registroFiel.tag !== 'input' || registroPorte.tag !== 'input') return false;
+  const id = idDosAttrs(registroFiel);
+  if (!IDS_CHECKBOX_BACKUP_SHIM.has(id) || idDosAttrs(registroPorte) !== id) return false;
+  for (let corte = caminho.indexOf('>'); corte !== -1; corte = caminho.indexOf('>', corte + 1)) {
+    const ancestral = caminho.slice(0, corte);
+    if (idDosAttrs(mapaFiel.get(ancestral)) === 'mesa-backup-panel'
+      && idDosAttrs(mapaPorte.get(ancestral)) === 'mesa-backup-panel') return true;
+  }
+  return false;
+}
+
 /**
  * @param {Record<string, unknown> | undefined} registro
  * @returns {string}
@@ -341,6 +388,11 @@ export function compararEstruturas(fiel, porte, opcoes = {}) {
         && ehConvPreview(caminho, registroFiel, registroPorte, mapaFiel, mapaPorte)
       ) {
         avisos.push(`ESTRITO ${caminho} ${nome}: fiel=${estiloFiel[nome]} porte=${estiloPorte[nome]} (conv-preview; texto e caixa iguais)`);
+      } else if (
+        propriedadeIsentaCheckboxBackup(nome)
+        && ehCheckboxBackupDoShim(caminho, registroFiel, registroPorte, mapaFiel, mapaPorte)
+      ) {
+        avisos.push(`ISENTO ${caminho} ${nome}: fiel=${estiloFiel[nome]} porte=${estiloPorte[nome]} (checkbox do Backup do #shim-checkbox-backup)`);
       } else {
         falhas.push(`ESTILO ${caminho} ${nome}: fiel=${estiloFiel[nome]} porte=${estiloPorte[nome]}`);
       }
