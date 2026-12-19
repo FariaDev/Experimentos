@@ -1,0 +1,306 @@
+// @ts-check
+/* Guardas da fatia tutor-linux-fiel-json (716 px): a fiel 1.5.3 medida no
+   mesmo run Linux gera o JSON estrutural, a medição e a foto do mesmo
+   tamanho do porte; o comparador lista sumindo/sobrando/andando >2 px e a
+   linha yDevice=716 (yCss 358 na foto = 326 no conteúdo); o hover do
+   harness do porte mira a resposta (não o centro da janela, que cai nos
+   PDFs); o workflow só liga tudo no dispatch manual `medir_tutor_linux`. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import path from 'node:path';
+
+import {
+  acharPreEPai, carregarTema, compararFaixa, compararTema, elementosNaFaixa,
+  formatarTexto, lerArgumentosComparador, resumoMedicao,
+} from '../scripts/comparar-fiel-porte-linux.mjs';
+import {
+  DPR_FIEL, lerArgumentosFielLinux, resumirMedicaoFiel, validarDespejoFiel, validarMedicaoFiel,
+} from '../scripts/capturar-153-tutormesa-linux.mjs';
+import {
+  ALVO_HOVER_RESPOSTA_CSS, LIMITES_FIEL_CONTEUDO, pontoHoverResposta,
+} from '../scripts/provar-tauri-tutormesa-linux.mjs';
+
+const RAIZ = new URL('..', import.meta.url);
+const RAIZ_REPO = new URL('../../../', import.meta.url);
+const ler = (/** @type {string} */ relativo) => readFileSync(new URL(relativo, RAIZ), 'utf8').replace(/\r\n/g, '\n');
+const fonteFiel = ler('scripts/capturar-153-tutormesa-linux.mjs');
+const fonteComparador = ler('scripts/comparar-fiel-porte-linux.mjs');
+const fonteHarness = ler('scripts/provar-tauri-tutormesa-linux.mjs');
+const workflow = readFileSync(new URL('.github/workflows/summa-nativo-tauri-builds.yml', RAIZ_REPO), 'utf8').replace(/\r\n/g, '\n');
+
+/**
+ * Compila uma árvore {tag, texto?, attrs?, rect, filhos?} no despejo
+ * compacto do `despejarEstrutura` (pais, nth-of-type por tag, estilos).
+ * @param {any} raiz
+ * @param {{locale?: string, propriedades?: string[], estilos?: string[][]}} [opcoes]
+ */
+function compilar(raiz, opcoes = {}) {
+  const tags = [];
+  const linhas = [];
+  /** @param {any} no @param {number} pai @param {any[]} irmaos */
+  const visitar = (no, pai, irmaos) => {
+    const tag = no.tag || 'div';
+    let ti = tags.indexOf(tag);
+    if (ti < 0) { tags.push(tag); ti = tags.length - 1; }
+    const nth = irmaos.filter((s) => (s.tag || 'div') === tag).length + 1;
+    irmaos.push(no);
+    const indice = linhas.length;
+    linhas.push([pai, ti, nth, no.texto || '', no.attrs || {}, no.rect, 0]);
+    const irmaosDosFilhos = [];
+    for (const filho of no.filhos || []) visitar(filho, indice, irmaosDosFilhos);
+    return indice;
+  };
+  visitar(raiz, -1, []);
+  return {
+    locale: opcoes.locale ?? 'pt-BR',
+    propriedades: opcoes.propriedades ?? ['color'],
+    estilos: opcoes.estilos ?? [['rgb(0, 0, 0)']],
+    tags,
+    linhas,
+  };
+}
+
+/** @param {any[]} filhos */
+const corpo = (filhos) => ({tag: 'body', rect: [0, 0, 1190, 731], filhos});
+
+/** Árvore da fiel (macOS/Linux): codeblock em y=327, pre em y=357, rótulo 360. */
+const arvoreFiel = () => corpo([
+  {tag: 'main', rect: [0, 44, 1190, 687], filhos: [
+    {tag: 'aside', rect: [800, 44, 390, 687], filhos: [
+      {tag: 'article', rect: [812, 1, 366, 460], filhos: [
+        {tag: 'div', rect: [812, 327, 366, 103], filhos: [
+          {tag: 'pre', rect: [813, 357, 364, 72]},
+        ]},
+        {tag: 'div', rect: [812, 430, 366, 30], filhos: [
+          {tag: 'span', texto: '15:34', rect: [812, 440, 33, 18]},
+          {tag: 'span', texto: 'Limite', rect: [900, 440, 50, 18]},
+          {tag: 'span', texto: '2px', rect: [950, 440, 30, 18]},
+        ]},
+        {tag: 'button', attrs: {title: 'Copiar'}, rect: [1098, 437, 24, 24]},
+      ]},
+      {tag: 'button', rect: [766, 44, 33, 687], filhos: [
+        {tag: 'span', texto: 'Formulário & apoio', rect: [775, 360, 16, 106]},
+      ]},
+    ]},
+    {tag: 'span', texto: 'Só na fiel', rect: [10, 50, 40, 12]},
+  ]},
+]);
+
+/** Árvore do porte Linux: codeblock 326, pre 356, rótulo 358/109, sobra caption. */
+const arvorePorte = () => corpo([
+  {tag: 'main', rect: [0, 44, 1190, 687], filhos: [
+    {tag: 'aside', rect: [800, 44, 390, 687], filhos: [
+      {tag: 'article', rect: [812, 1, 366, 460], filhos: [
+        {tag: 'div', rect: [812, 326, 366, 103], filhos: [
+          {tag: 'pre', rect: [813, 356, 364, 72]},
+        ]},
+        {tag: 'div', rect: [812, 430, 366, 30], filhos: [
+          {tag: 'span', texto: '17:02', rect: [812, 440, 33, 18]},
+          {tag: 'span', texto: 'Limite X', rect: [900, 440, 50, 18]},
+          {tag: 'span', texto: '2px', rect: [952, 440, 30, 18]},
+        ]},
+        {tag: 'button', attrs: {title: 'Copiar'}, rect: [1098, 437, 24, 24]},
+      ]},
+      {tag: 'button', rect: [766, 44, 33, 687], filhos: [
+        {tag: 'span', texto: 'Formulário & apoio', rect: [775, 358, 16, 109]},
+      ]},
+    ]},
+  ]},
+  {tag: 'div', attrs: {id: 'summa-caption-controls'}, rect: [1052, 0, 138, 43], filhos: [
+    {tag: 'button', texto: '–', attrs: {title: 'Minimizar'}, rect: [1052, 0, 46, 43]},
+  ]},
+]);
+
+const medicaoFiel = {
+  dom: {
+    pre: {rect: [813, 356.6484375, 364, 71.5], lineHeight: '23.25px', padding: ['12px', '12px', '12px', '12px']},
+    codePre: {rect: [825, 370.1484375, 270, 43.25], lineHeight: '23.25px'},
+    constSpan: {rect: [825, 370.1484375, 45, 19.5]},
+    preTexto: [[825, 370.1484375, 45, 19.5], [825, 393.8984375, 72, 19.5]],
+  },
+  katex: [{}, {}, {}, {}, {}, {}, {}],
+};
+const medicaoPorte = {
+  dom: {
+    pre: {rect: [813, 356, 364, 71.5], lineHeight: '23.25px', padding: ['11.75px', '12px', '11.75px', '12px']},
+    codePre: {rect: [825, 369.75, 270, 43], lineHeight: '24px'},
+    constSpan: {rect: [825, 369.75, 45, 19]},
+    preTexto: [[825, 369.75, 45, 19], [825, 393.75, 153, 19]],
+  },
+  katex: [{}, {}, {}, {}, {}, {}, {}],
+};
+
+test('fiel Linux: argumentos, despejo, medição e fonte do harness (puro)', () => {
+  const opcoes = lerArgumentosFielLinux(['--desk', '/tmp/ref153', '--tema', 'escuro', '--saida', 'saida-fiel']);
+  assert.equal(opcoes.desk, path.resolve('/tmp/ref153'));
+  assert.equal(opcoes.tema, 'escuro');
+  assert.equal(opcoes.saida, path.resolve('saida-fiel'));
+  assert.equal(opcoes.timeoutMs, 240000);
+  assert.equal(lerArgumentosFielLinux(['--desk', '/tmp/ref153']).tema, 'claro', 'tema padrão claro');
+  assert.throws(() => lerArgumentosFielLinux([]), /--desk=null; esperado a cópia isolada da 1\.5\.3/);
+  assert.throws(() => lerArgumentosFielLinux(['--desk', '/tmp/ref153', '--tema', 'azul']), /--tema="azul"; esperado claro\|escuro/);
+  assert.throws(() => lerArgumentosFielLinux(['--desk', '/tmp/ref153', '--timeout-ms', '0']), /--timeout-ms="0"; esperado número de ms > 0/);
+
+  const dump = compilar(arvoreFiel());
+  assert.equal(validarDespejoFiel(dump), true);
+  assert.throws(() => validarDespejoFiel(compilar(arvoreFiel(), {locale: 'C'})), /locale da fiel ≠ pt-BR/);
+  const corpo763 = compilar(corpo([{tag: 'span', rect: [0, 0, 10, 10]}]));
+  corpo763.linhas[0][5] = [0, 0, 1190, 763];
+  assert.throws(() => validarDespejoFiel(corpo763), /esperado body \[0,0,1190,731\]/);
+  assert.throws(() => validarDespejoFiel({}), /sem linhas/);
+
+  assert.equal(validarMedicaoFiel(medicaoFiel), true);
+  assert.throws(() => validarMedicaoFiel({dom: {}}), /sem dom\.pre/);
+  const resumo = resumirMedicaoFiel(medicaoFiel);
+  assert.deepEqual(resumo.preRect, [813, 356.6484375, 364, 71.5]);
+  assert.equal(resumo.linhaPre, '23.25px');
+  assert.equal(resumo.alturaPre, 71.5);
+  assert.equal(resumo.linhasPre, 2);
+  assert.equal(resumo.katex, 7);
+  assert.equal(DPR_FIEL, 2);
+
+  assert.match(fonteFiel, /process\.platform !== 'linux'/, 'recusa fora do Linux');
+  assert.match(fonteFiel, /DISPLAY ausente/, 'exige Xvfb/DISPLAY');
+  assert.match(fonteFiel, /Emulation\.setDeviceMetricsOverride/, 'viewport lógico por CDP');
+  assert.match(fonteFiel, /deviceScaleFactor: DPR_FIEL/, 'DPR 2 como o par');
+  assert.match(fonteFiel, /LIMITES_FIEL_CONTEUDO\.width, height: LIMITES_FIEL_CONTEUDO\.height/, '1190×731 CSS (conteúdo)');
+  assert.match(fonteFiel, /extrairFonteDespejo/, 'mesmo despejo estrutural do porte via CDP');
+  assert.match(fonteFiel, /extrairFonteMedicaoPreMono/, 'mesma medição pré-mono do porte via CDP');
+  assert.match(fonteFiel, /exigirMateriaSintetica/, 'guarda da matéria sintética');
+  assert.match(fonteFiel, /fiel-mesa-\$\{tema\}\.json/, 'grava o JSON estrutural da fiel');
+  assert.match(fonteFiel, /fiel-mesa-\$\{tema\}\.png/, 'grava a foto da fiel');
+  assert.match(fonteFiel, /medicao-fiel-\$\{tema\}\.json/, 'grava a medição da fiel');
+  assert.match(fonteFiel, /preencherBarraTitulo/, 'faixa de 32 px CSS como o par');
+  assert.match(fonteFiel, /Page\.captureScreenshot/, 'foto pelo CDP (sem ImageMagick)');
+  assert.match(fonteFiel, /criarBaseIsolada/, 'base isolada comum');
+  assert.match(fonteFiel, /lancarAppIsolado/, 'lançamento pela função única');
+  assert.match(fonteFiel, /argumentosElectronIsolados/, '--user-data-dir temporário obrigatório');
+  assert.match(fonteFiel, /encerrarArvoreDoFilho/, 'encerra só a árvore do pid lançado');
+  assert.match(fonteFiel, /montarEstadoTravado\('plano-congelado', \{\n\s+lado: 'fiel'/, 'semente pelo módulo travado, lado fiel (a mesma do porte)');
+  assert.match(fonteFiel, /conferirSementeSintetica\(runtime, CURSO_NOME\)/, 'guarda da semente sintética antes do spawn');
+  assert.match(fonteFiel, /INSTANTE_CONGELADO_MS/, 'instante congelado igual ao do porte');
+  assert.ok(!/writeFileSync\([^)]*(desk|config|estado|review|tutor-sessoes)\.json/.test(fonteFiel), 'harness não escreve estado de estudo no próprio roteiro');
+  assert.ok(!/\bswift\b|screencapture|pbpaste|pbcopy/.test(fonteFiel), 'sem ferramenta só-macOS no harness Linux');
+  assert.ok(!/\bpkill\b|\bkillall\b|pgrep\s+-f/.test(fonteFiel), 'sem kill por nome/pattern');
+});
+
+test('comparador fiel Linux × porte: sumindo/sobrando/>2 px, texto e linha yCss=358', () => {
+  const opcoes = lerArgumentosComparador(['--dir', 'provas-x', '--json']);
+  assert.equal(opcoes.dir, path.resolve('provas-x'));
+  assert.equal(opcoes.json, true);
+  assert.throws(() => lerArgumentosComparador(['--dir']), /--dir sem valor/);
+  assert.throws(() => lerArgumentosComparador(['--talvez']), /flag desconhecida --talvez/);
+
+  const fiel = compilar(arvoreFiel());
+  const porte = compilar(arvorePorte(), {locale: 'C'});
+  const r = compararTema(fiel, porte, {medicaoFiel, medicaoPorte});
+  assert.equal(r.fielLinhas, fiel.linhas.length);
+  assert.equal(r.porteLinhas, porte.linhas.length);
+  assert.equal(r.fielLocale, 'pt-BR');
+  assert.equal(r.porteLocale, 'C');
+
+  assert.equal(r.grupos.sumindo.length, 1, 'a span "Só na fiel" sumiu no porte');
+  assert.match(r.grupos.sumindo[0], /^FALTA-NO-PORTE .* "Só na fiel"/);
+  assert.equal(r.grupos.sobrando.length, 2, 'div dos controles de legenda + botão sobram no porte');
+  assert.ok(r.grupos.sobrando.some((linha) => /^SOBRA-NO-PORTE .*<button>/.test(linha)));
+
+  assert.equal(r.grupos.andouMaisDe2px.length, 1, 'só o rótulo lateral andou >2 px (Δy=2, Δh=3)');
+  assert.match(r.grupos.andouMaisDe2px[0], /^CAIXA .*: fiel=\[775,360,16,106\] porte=\[775,358,16,109\]/);
+  assert.ok(!r.grupos.andouMaisDe2px.some((linha) => linha.includes('2px')), 'Δx=2 px está dentro da tolerância');
+
+  assert.equal(r.grupos.textoDiferente.length, 1, 'só "Limite" × "Limite X"; a hora vira <HORA>');
+  assert.match(r.grupos.textoDiferente[0], /^TEXTO .*fiel="Limite".*porte="Limite X"/);
+  assert.ok(!r.grupos.textoDiferente.some((linha) => linha.includes('15:34')), 'relógio normalizado');
+  assert.equal(r.grupos.attrsDiferentes.length, 0);
+  assert.equal(r.grupos.estilosDiferentes.length, 0);
+  assert.equal(r.totalFalhas, 5);
+
+  assert.equal(r.y.yDevice, 716);
+  assert.equal(r.y.yImagemCss, 358);
+  assert.equal(r.y.padTituloCss, 32);
+  assert.equal(r.y.yConteudoCss, 326);
+  const codeblock = r.y.linhaDaFoto.find((item) => item.fiel && item.fiel[0] === 812 && item.fiel[2] === 366);
+  assert.ok(codeblock, 'a faixa y=326 do conteúdo contém o codeblock');
+  assert.deepEqual(codeblock?.fiel, [812, 327, 366, 103]);
+  assert.deepEqual(codeblock?.porte, [812, 326, 366, 103]);
+  assert.deepEqual(codeblock?.delta, [0, 1, 0, 0]);
+  const rotulo = r.y.linhaDoDespejo.find((item) => item.texto === 'Formulário & apoio');
+  assert.ok(rotulo, 'a faixa y=358 do despejo contém o rótulo lateral');
+  assert.deepEqual(rotulo?.fiel, [775, 360, 16, 106]);
+  assert.deepEqual(rotulo?.porte, [775, 358, 16, 109]);
+  assert.deepEqual(rotulo?.delta, [0, 2, 0, 3]);
+  assert.deepEqual(r.y.preECodeblock.pre.fiel?.rect, [813, 357, 364, 72]);
+  assert.deepEqual(r.y.preECodeblock.pre.porte?.rect, [813, 356, 364, 72]);
+  assert.deepEqual(r.y.preECodeblock.pre.delta, [0, 1, 0, 0]);
+  assert.deepEqual(r.y.preECodeblock.pai.delta, [0, 1, 0, 0]);
+
+  assert.deepEqual(r.medicao?.fiel, resumoMedicao(medicaoFiel));
+  assert.deepEqual(r.medicao?.deltaPre, [0, 0.6484, 0, 0]);
+  assert.deepEqual(r.medicao?.deltaCodePre, [0, 0.3984, 0, 0.25]);
+  assert.deepEqual(r.medicao?.deltaConst, [0, 0.3984, 0, 0.5]);
+  assert.equal(r.medicao?.fiel?.katex, 7);
+
+  const expandidoFiel = {locale: 'pt-BR', linhas: [{caminho: 'body>pre:nth-of-type(1)', tag: 'pre', texto: '', attrs: {}, rect: [813, 357, 364, 72], estilo: {}}]};
+  assert.equal(elementosNaFaixa(expandidoFiel, 358, 2).length, 1, 'topo a 1 px da linha entra pela margem 2');
+  assert.equal(elementosNaFaixa(expandidoFiel, 354, 2).length, 0, 'topo a 3 px fica fora da margem 2');
+  assert.deepEqual(compararFaixa(expandidoFiel, expandidoFiel, 358)[0]?.delta, [0, 0, 0, 0]);
+  assert.deepEqual(acharPreEPai({locale: 'pt-BR', linhas: [
+    {caminho: 'body>div:nth-of-type(1)', tag: 'div', texto: '', attrs: {}, rect: [812, 327, 366, 103], estilo: {}},
+    {caminho: 'body>div:nth-of-type(1)>pre:nth-of-type(1)', tag: 'pre', texto: '', attrs: {}, rect: [813, 357, 364, 72], estilo: {}},
+  ]}).pai?.rect, [812, 327, 366, 103]);
+
+  const texto = formatarTexto({claro: r});
+  assert.match(texto, /yDevice=716 \(yCss da foto=358; .*yCss=326\)/);
+  assert.match(texto, /faixa yCss=326 no conteúdo/);
+  assert.match(texto, /faixa yCss=358 no despejo/);
+  assert.match(texto, /sumindo \(fiel sem porte\) \(1\):/);
+  assert.match(texto, /andou mais de 2 px \(CAIXA\) \(1\):/);
+  assert.match(texto, /delta=\[0,1,0,0\]/);
+
+  assert.throws(() => carregarTema(path.resolve('/tmp/pasta-que-nao-existe-fiel'), 'claro'), /ausente; esperado o despejo fiel-mesa-claro\.json/);
+  assert.match(fonteComparador, /toleranciaPx: LIMIAR_PX/, 'tolerância da fase 1 (2 px)');
+  assert.match(fonteComparador, /compararEstruturas/, 'reusa o comparador estrutural do par');
+  assert.match(fonteComparador, /Y_DEVICE_FIEL = 716/, 'linha do yDevice=716');
+  assert.ok(!/\bpkill\b|\bkillall\b/.test(fonteComparador), 'sem kill por nome/pattern');
+});
+
+test('harness do porte: hover mira a resposta (não o centro da janela)', () => {
+  const geometria = {x: 40, y: 50, width: 2380, height: 1462};
+  const alvo = pontoHoverResposta(geometria);
+  assert.deepEqual(alvo, {x: 40 + 995 * 2, y: 50 + 250 * 2});
+  assert.ok(ALVO_HOVER_RESPOSTA_CSS.x > LIMITES_FIEL_CONTEUDO.width / 2, 'x=995 está no aside (800..1190), não no PDF');
+  assert.ok(ALVO_HOVER_RESPOSTA_CSS.x < LIMITES_FIEL_CONTEUDO.width, 'x dentro da largura de conteúdo');
+  assert.ok(ALVO_HOVER_RESPOSTA_CSS.y > 84 && ALVO_HOVER_RESPOSTA_CSS.y < 429, 'y no markdown visível (84..429)');
+  assert.ok(alvo.x < geometria.x + geometria.width && alvo.y < geometria.y + geometria.height, 'ponto físico dentro da janela 2380×1462');
+  assert.match(fonteHarness, /const \{x, y\} = pontoHoverResposta\(geometria\)/, 'estacionarMouse usa o alvo da resposta');
+  assert.ok(!/geometria\.width \/ 2/.test(fonteHarness), 'não volta a centralizar na janela inteira');
+  assert.match(fonteHarness, /ALVO_HOVER_RESPOSTA_CSS/, 'constante documentada do alvo');
+});
+
+test('workflow: fiel do mesmo run só no dispatch manual, sem token e sem afrouxar', () => {
+  const inicioJob = workflow.indexOf('dois-monitores-linux:');
+  const fimJob = workflow.indexOf('Artefato medição Tutor Linux', inicioJob);
+  const job = workflow.slice(inicioJob, fimJob > inicioJob ? fimJob : undefined);
+  assert.ok(inicioJob > 0 && fimJob > inicioJob, 'job dois-monitores-linux localizado');
+
+  assert.match(job, /- name: Checkout da fiel 1\.5\.3 \(somente leitura\)\n\s+if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.medir_tutor_linux == true \}\}\n\s+continue-on-error: true\n\s+uses: actions\/checkout@v4\n\s+with:\n\s+repository: FariaDev\/summa\n\s+ref: v1\.5\.3\n\s+path: ref153-src\n\s+fetch-depth: 1/,
+    'checkout da fiel 1.5.3 público no gate manual');
+  assert.match(job, /- name: Preparar a fiel 1\.5\.3 para CDP \(Linux\)\n\s+if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.medir_tutor_linux == true \}\}/);
+  assert.match(job, /node scripts\/preparar-fiel-cdp\.mjs --origem "\$GITHUB_WORKSPACE\/ref153-src\/desk" --destino "\$GITHUB_WORKSPACE\/ref153"/);
+  assert.match(job, /- name: Medir fiel 1\.5\.3 no Linux\/WebKitGTK \(Xvfb \+ DPR 2\)\n\s+if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.medir_tutor_linux == true \}\}/);
+  assert.match(job, /Xvfb :97 -screen 0 2600x1800x24/, 'Xvfb próprio da fiel (:97)');
+  assert.match(job, /for tema in claro escuro; do\n\s+node scripts\/capturar-153-tutormesa-linux\.mjs --desk "\$DESK" --tema "\$tema" --saida provas-tutor-linux/,
+    'dois temas da fiel pelo harness Linux');
+  assert.match(job, /- name: Comparar fiel 1\.5\.3 Linux × porte \(mesmo run\)\n\s+if: \$\{\{ success\(\) && github\.event_name == 'workflow_dispatch' && inputs\.medir_tutor_linux == true \}\}/);
+  assert.match(job, /node scripts\/analisar-tutormesa-katex-codigo\.mjs --dir "\$D" --json > "\$D\/analise-katex-codigo-fiel-linux\.json"/);
+  assert.match(job, /node scripts\/comparar-fiel-porte-linux\.mjs --dir "\$D" --json > "\$D\/comparacao-fiel-linux\.json"/);
+  assert.match(job, /node scripts\/comparar-fiel-porte-linux\.mjs --dir "\$D" \| tee "\$D\/comparacao-fiel-linux\.txt"/);
+  assert.match(job, /fiel-mesa-\$tema\.json/, 'falha nomeada se o JSON da fiel não saiu');
+
+  const blocoNovo = job.slice(job.indexOf('Checkout da fiel 1.5.3'));
+  assert.ok(!/continue-on-error/.test(blocoNovo.replace('continue-on-error: true\n        uses: actions/checkout@v4', 'uses: actions/checkout@v4')),
+    'só o checkout da fiel usa continue-on-error; medição/comparação são hard-fail');
+  assert.ok(!/secrets\.|\$\{\{ github\.token \}\}|GH_TOKEN|GITHUB_TOKEN/.test(blocoNovo), 'sem token no fluxo da fiel (repo público)');
+  assert.match(workflow, /name: tutor-linux-webkitgtk\n\s+path: summa-nativo\/tauri\/provas-tutor-linux\//, 'artefato único com fiel+porte');
+});

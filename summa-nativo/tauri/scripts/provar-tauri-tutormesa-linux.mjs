@@ -49,6 +49,26 @@ const RESPOSTA = path.join(RAIZ_PORT, 'capturas-tutor-mesa-correcao', 'resposta-
 export const LIMITES_FIEL_CONTEUDO = Object.freeze({x: 40, y: 50, width: 1190, height: 731});
 export const PAD_TITULO_BARRA = 64; // 32 px CSS × DPR 2
 export const TIMEOUT_PADRAO_MS = 240000;
+/* Centro da última resposta do tutor em CSS de conteúdo (aside 800..1190,
+   markdown visível ~84..429): o centro da janela (595) cai na área dos PDFs
+   e não dispara :hover em `.message` — em 19/12 o `travado hover=1` do
+   probe veio com horaOp=0/copiarOp=0 por isso. */
+export const ALVO_HOVER_RESPOSTA_CSS = Object.freeze({x: 995, y: 250});
+export const ESCALA_DPR = 2;
+
+/**
+ * Ponto do hover da resposta em px de dispositivo do X (geometria do
+ * xdotool já em px físicos; CSS × DPR). Puro.
+ * @param {{x: number, y: number}} geometria
+ * @param {number} [escala]
+ * @returns {{x: number, y: number}}
+ */
+export function pontoHoverResposta(geometria, escala = ESCALA_DPR) {
+  return {
+    x: Math.round(geometria.x + ALVO_HOVER_RESPOSTA_CSS.x * escala),
+    y: Math.round(geometria.y + ALVO_HOVER_RESPOSTA_CSS.y * escala),
+  };
+}
 
 /** @param {number} ms @returns {Promise<void>} */
 const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -241,8 +261,7 @@ function estacionarMouse(pid, runtime) {
   const id = procurarJanelaVisivel(pid);
   if (!id) return null;
   const geometria = geometriaDaJanela(id);
-  const x = Math.round(geometria.x + geometria.width / 2);
-  const y = Math.round(geometria.y + geometria.height * 0.45);
+  const {x, y} = pontoHoverResposta(geometria);
   try {
     execFileSync('xdotool', ['mousemove', String(x), String(y)], {stdio: ['ignore', 'ignore', 'pipe']});
   } catch {

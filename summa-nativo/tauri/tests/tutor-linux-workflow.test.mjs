@@ -94,7 +94,7 @@ test('workflow: medição só no dispatch manual, sem afrouxar o job existente',
   assert.match(workflow, /medir_tutor_linux:\n\s+description:[\s\S]*?default: false/,
     'entrada do dispatch nasce desligada (push não paga)');
   const gate = /if: \$\{\{ (?:(?:success|always)\(\) && )?github\.event_name == 'workflow_dispatch' && inputs\.medir_tutor_linux == true \}\}/g;
-  assert.equal((workflow.match(gate) || []).length, 3, 'medição, análise e artefato no gate manual');
+  assert.equal((workflow.match(gate) || []).length, 7, 'medição, análise, fiel (checkout/preparo/medição/comparação) e artefato no gate manual');
   assert.match(workflow, /node scripts\/prova-dois-monitores-linux\.mjs --binario "\$GITHUB_WORKSPACE\/summa-nativo\/tauri\/src-tauri\/target\/debug\/summa-nativo-tauri"/,
     'prova existente dos dois monitores segue intacta');
   assert.match(workflow, /tutor-linux-workflow[\s\S]*provar-tauri-tutormesa-linux\.mjs/, 'passo chama o harness Linux');

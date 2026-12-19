@@ -1,0 +1,389 @@
+// @ts-check
+/* Compara a fiel 1.5.3 medida no MESMO run Linux (capturar-153-tutormesa-linux,
+   Electron/Chromium sob Xvfb a DPR 2) com o porte Linux (provar-tauri-tutormesa-linux,
+   WebKitGTK sob Xvfb a DPR 2). Lê só os despejos/medições já gravados em `--dir`
+   (fiel-mesa-<tema>.json, porte-mesa-<tema>.json; medicao-*.json opcional):
+   - lista elementos que sumiram, sobraram ou andaram > 2 px (a regra de
+     tolerância da fase 1), além de texto/attrs/estilos divergentes;
+   - compara a linha do yDevice=716 (yCss=358 na foto): a foto leva a faixa de
+     32 px CSS no topo, então essa linha é o yCss=326 do conteúdo (onde mora a
+     borda de topo do `.codeblock`/`pre`); a coordenada yCss=358 do despejo
+     (que no porte coincide com o rótulo lateral 'Formulário & apoio') também
+     é comparada, com o mesmo critério de ±2 px.
+   Não decide aceite: só mede e sai 0 com o relatório; falha nomeado se faltar
+   um despejo ou o JSON for ilegível.
+   Uso: node scripts/comparar-fiel-porte-linux.mjs --dir provas-tutor-linux [--json] */
+import {existsSync, readFileSync} from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+import {compararEstruturas, expandirDespejo, normalizarColecao} from './estrutural.mjs';
+
+export const TEMAS_FIEL_LINUX = Object.freeze(['claro', 'escuro']);
+export const LIMIAR_PX = 2;
+export const PAD_TITULO_CSS = 32;
+export const Y_DEVICE_FIEL = 716;
+export const MARGEM_FAIXA_CSS = 2;
+
+/**
+ * @typedef {{caminho: string, tag: string, texto: string, attrs: Record<string, string>, rect: number[], estilo: Record<string, string>}} LinhaExpandida
+ * @typedef {{caminho: string, tag: string, texto: string, rect: number[]}} ElementoDaFaixa
+ */
+
+/**
+ * Argumentos do CLI (puro; recusa nomeada).
+ * @param {string[]} argv
+ * @returns {{dir: string, json: boolean}}
+ */
+export function lerArgumentosComparador(argv) {
+  let dir = 'provas-tutor-linux';
+  let json = false;
+  for (let i = 0; i < argv.length; i++) {
+    const flag = argv[i];
+    if (flag === '--json') { json = true; continue; }
+    if (flag === '--dir') {
+      const valor = argv[++i];
+      if (valor === undefined || valor.startsWith('--')) {
+        throw new Error(`comparar-fiel-porte-linux: --dir sem valor; esperado pasta com fiel-mesa-*.json e porte-mesa-*.json (recebido ${JSON.stringify(valor ?? null)}).`);
+      }
+      dir = valor;
+      continue;
+    }
+    throw new Error(`comparar-fiel-porte-linux: flag desconhecida ${flag}; esperado --dir <pasta> e/ou --json.`);
+  }
+  return {dir: path.resolve(dir), json};
+}
+
+/**
+ * Delta absoluto entre duas caixas [x, y, w, h] (arredondado a 4 casas).
+ * @param {number[]} a @param {number[]} b
+ * @returns {number[]}
+ */
+function deltaCaixa(a, b) {
+  const n = Math.max(a.length, b.length);
+  const saida = [];
+  for (let i = 0; i < n; i++) {
+    const da = Number(a[i] ?? 0);
+    const db = Number(b[i] ?? 0);
+    saida.push(Number(Math.abs(da - db).toFixed(4)));
+  }
+  return saida;
+}
+
+/**
+ * Expande e valida um despejo compacto (o mesmo `expandirDespejo` do
+ * comparador estrutural); vazio vira erro nomeado com o lado.
+ * @param {any} despejo @param {string} lado
+ * @returns {{locale: string, linhas: LinhaExpandida[]}}
+ */
+function expandirLado(despejo, lado) {
+  const expandido = expandirDespejo(despejo);
+  if (!expandido.linhas.length) {
+    throw new Error(`comparar-fiel-porte-linux: despejo ${lado} vazio; esperado as linhas de despejarEstrutura da mesa do tutor.`);
+  }
+  return /** @type {{locale: string, linhas: LinhaExpandida[]}} */ (expandido);
+}
+
+/**
+ * Elementos cujo topo (rect.y) cai a até `margem` px da linha horizontal `y`.
+ * @param {{linhas: LinhaExpandida[]}} expandido @param {number} y @param {number} [margem]
+ * @returns {ElementoDaFaixa[]}
+ */
+export function elementosNaFaixa(expandido, y, margem = MARGEM_FAIXA_CSS) {
+  const out = [];
+  for (const linha of expandido.linhas) {
+    const rect = linha.rect;
+    if (!Array.isArray(rect) || rect.length < 4 || !Number.isFinite(rect[1])) continue;
+    if (Math.abs(rect[1] - y) <= margem) {
+      out.push({caminho: linha.caminho, tag: linha.tag, texto: linha.texto, rect: rect.slice(0, 4)});
+    }
+  }
+  return out;
+}
+
+/**
+ * Compara os elementos na faixa horizontal `y` dos dois lados (por caminho
+ * DOM): mostra a caixa da fiel, a do porte e o delta quando o elemento existe
+ * nos dois.
+ * @param {{linhas: LinhaExpandida[]}} fiel @param {{linhas: LinhaExpandida[]}} porte
+ * @param {number} y @param {number} [margem]
+ * @returns {Array<{caminho: string, tag: string, texto: string, fiel: number[]|null, porte: number[]|null, delta: number[]|null}>}
+ */
+export function compararFaixa(fiel, porte, y, margem = MARGEM_FAIXA_CSS) {
+  const mapaFiel = new Map(elementosNaFaixa(fiel, y, margem).map((e) => [e.caminho, e]));
+  const mapaPorte = new Map(elementosNaFaixa(porte, y, margem).map((e) => [e.caminho, e]));
+  const caminhos = [...new Set([...mapaFiel.keys(), ...mapaPorte.keys()])];
+  return caminhos.map((caminho) => {
+    const a = mapaFiel.get(caminho);
+    const b = mapaPorte.get(caminho);
+    const referencia = /** @type {ElementoDaFaixa} */ (a ?? b);
+    return {
+      caminho,
+      tag: referencia.tag,
+      texto: referencia.texto,
+      fiel: a ? a.rect : null,
+      porte: b ? b.rect : null,
+      delta: a && b ? deltaCaixa(a.rect, b.rect) : null,
+    };
+  });
+}
+
+/**
+ * Acha o `<pre>` e o seu pai (o `.codeblock`) num despejo expandido.
+ * @param {{linhas: LinhaExpandida[]}} expandido
+ * @returns {{pre: {caminho: string, rect: number[]}|null, pai: {caminho: string, rect: number[]}|null}}
+ */
+export function acharPreEPai(expandido) {
+  const pre = expandido.linhas.find((linha) => linha.tag === 'pre');
+  if (!pre) return {pre: null, pai: null};
+  const caminhoPai = pre.caminho.slice(0, pre.caminho.lastIndexOf('>'));
+  const pai = expandido.linhas.find((linha) => linha.caminho === caminhoPai) ?? null;
+  return {
+    pre: {caminho: pre.caminho, rect: pre.rect.slice(0, 4)},
+    pai: pai ? {caminho: pai.caminho, rect: pai.rect.slice(0, 4)} : null,
+  };
+}
+
+/**
+ * @param {{linhas: LinhaExpandida[]}} fiel @param {{linhas: LinhaExpandida[]}} porte
+ */
+function compararPreECodeblock(fiel, porte) {
+  const a = acharPreEPai(fiel);
+  const b = acharPreEPai(porte);
+  const delta = (/** @type {number[]|null} */ x, /** @type {number[]|null} */ y) => (x && y ? deltaCaixa(x, y) : null);
+  return {
+    pre: {fiel: a.pre, porte: b.pre, delta: delta(a.pre?.rect ?? null, b.pre?.rect ?? null)},
+    pai: {fiel: a.pai, porte: b.pai, delta: delta(a.pai?.rect ?? null, b.pai?.rect ?? null)},
+  };
+}
+
+/**
+ * Resumo da medição pré-mono (frações de px que o despejo arredondado não
+ * guarda): `pre`, `codePre`, `constSpan`, linhas do `pre` e blocos KaTeX.
+ * @param {any} medicao
+ * @returns {{pre: {rect: number[]|null, lineHeight: string|null, padding: string[]|null}|null,
+ *            codePre: {rect: number[]|null, lineHeight: string|null, padding: string[]|null}|null,
+ *            constSpan: {rect: number[]|null, lineHeight: string|null, padding: string[]|null}|null,
+ *            linhasPre: number|null, katex: number|null}|null}
+ */
+export function resumoMedicao(medicao) {
+  if (!medicao || typeof medicao !== 'object') return null;
+  const dom = medicao.dom && typeof medicao.dom === 'object' ? medicao.dom : {};
+  /** @param {any} valor */
+  const bloco = (valor) => (valor && typeof valor === 'object'
+    ? {
+      rect: Array.isArray(valor.rect) ? valor.rect.map(Number) : null,
+      lineHeight: typeof valor.lineHeight === 'string' ? valor.lineHeight : null,
+      padding: Array.isArray(valor.padding) ? valor.padding.map(String) : null,
+    }
+    : null);
+  return {
+    pre: bloco(dom.pre),
+    codePre: bloco(dom.codePre),
+    constSpan: bloco(dom.constSpan),
+    linhasPre: Array.isArray(dom.preTexto) ? dom.preTexto.length : null,
+    katex: Array.isArray(medicao.katex) ? medicao.katex.length : null,
+  };
+}
+
+/**
+ * @param {any} medicaoFiel @param {any} medicaoPorte
+ */
+function compararMedicao(medicaoFiel, medicaoPorte) {
+  const fiel = resumoMedicao(medicaoFiel);
+  const porte = resumoMedicao(medicaoPorte);
+  if (!fiel && !porte) return null;
+  /** @param {'pre'|'codePre'|'constSpan'} campo */
+  const deltaDe = (campo) => {
+    const a = fiel?.[campo]?.rect ?? null;
+    const b = porte?.[campo]?.rect ?? null;
+    return a && b && a.length === b.length ? deltaCaixa(a, b) : null;
+  };
+  return {fiel, porte, deltaPre: deltaDe('pre'), deltaCodePre: deltaDe('codePre'), deltaConst: deltaDe('constSpan')};
+}
+
+/**
+ * @typedef {{fielLinhas: number, porteLinhas: number, fielLocale: string, porteLocale: string,
+ *   y: {yDevice: number, padTituloCss: number, yImagemCss: number, yConteudoCss: number,
+ *       linhaDaFoto: ReturnType<typeof compararFaixa>, linhaDoDespejo: ReturnType<typeof compararFaixa>,
+ *       preECodeblock: ReturnType<typeof compararPreECodeblock>},
+ *   medicao: ReturnType<typeof compararMedicao>,
+ *   grupos: {sumindo: string[], sobrando: string[], andouMaisDe2px: string[], textoDiferente: string[],
+ *            attrsDiferentes: string[], estilosDiferentes: string[], erroVisivel: string[], outros: string[]},
+ *   avisos: string[], totalFalhas: number}} ResultadoTema
+ */
+
+/**
+ * Compara os despejos (compactos do `despejarEstrutura`) dos dois lados num
+ * tema, mais a linha do yDevice da foto e as medições quando presentes.
+ * @param {any} fielDespejo @param {any} porteDespejo
+ * @param {{medicaoFiel?: any, medicaoPorte?: any, yDevice?: number}} [opcoes]
+ * @returns {ResultadoTema}
+ */
+export function compararTema(fielDespejo, porteDespejo, opcoes = {}) {
+  const fiel = expandirLado(fielDespejo, 'fiel');
+  const porte = expandirLado(porteDespejo, 'porte');
+  const comparacao = compararEstruturas(
+    normalizarColecao(fielDespejo, []),
+    normalizarColecao(porteDespejo, []),
+    {toleranciaPx: LIMIAR_PX},
+  );
+  /** @type {ResultadoTema['grupos']} */
+  const grupos = {
+    sumindo: [], sobrando: [], andouMaisDe2px: [], textoDiferente: [],
+    attrsDiferentes: [], estilosDiferentes: [], erroVisivel: [], outros: [],
+  };
+  for (const linha of comparacao.falhas) {
+    if (linha.startsWith('FALTA-NO-PORTE ')) grupos.sumindo.push(linha);
+    else if (linha.startsWith('SOBRA-NO-PORTE ')) grupos.sobrando.push(linha);
+    else if (linha.startsWith('CAIXA ')) grupos.andouMaisDe2px.push(linha);
+    else if (linha.startsWith('TEXTO ')) grupos.textoDiferente.push(linha);
+    else if (linha.startsWith('ATTR ')) grupos.attrsDiferentes.push(linha);
+    else if (linha.startsWith('ESTILO ')) grupos.estilosDiferentes.push(linha);
+    else if (linha.startsWith('ERROVISIVEL ')) grupos.erroVisivel.push(linha);
+    else grupos.outros.push(linha);
+  }
+  const yDevice = Number.isFinite(opcoes.yDevice) ? Number(opcoes.yDevice) : Y_DEVICE_FIEL;
+  const yImagemCss = yDevice / 2;
+  const yConteudoCss = yImagemCss - PAD_TITULO_CSS;
+  return {
+    fielLinhas: fiel.linhas.length,
+    porteLinhas: porte.linhas.length,
+    fielLocale: fiel.locale,
+    porteLocale: porte.locale,
+    y: {
+      yDevice,
+      padTituloCss: PAD_TITULO_CSS,
+      yImagemCss,
+      yConteudoCss,
+      linhaDaFoto: compararFaixa(fiel, porte, yConteudoCss),
+      linhaDoDespejo: compararFaixa(fiel, porte, yImagemCss),
+      preECodeblock: compararPreECodeblock(fiel, porte),
+    },
+    medicao: compararMedicao(opcoes.medicaoFiel, opcoes.medicaoPorte),
+    grupos,
+    avisos: comparacao.avisos,
+    totalFalhas: comparacao.falhas.length,
+  };
+}
+
+/**
+ * Lê os arquivos de um tema em `dir` e devolve o resultado da comparação.
+ * @param {string} dir @param {'claro'|'escuro'} tema @param {number} [yDevice]
+ * @returns {ResultadoTema}
+ */
+export function carregarTema(dir, tema, yDevice = Y_DEVICE_FIEL) {
+  /** @param {string} nome */
+  const ler = (nome) => {
+    const caminho = path.join(dir, nome);
+    if (!existsSync(caminho)) {
+      throw new Error(`comparar-fiel-porte-linux: ${caminho} ausente; esperado o despejo ${nome} do mesmo run (fiel e porte, claro e escuro).`);
+    }
+    try {
+      return JSON.parse(readFileSync(caminho, 'utf8'));
+    } catch (erro) {
+      throw new Error(`comparar-fiel-porte-linux: ${caminho} não é JSON legível (${/** @type {Error} */ (erro).message}); esperado o despejo compacto de despejarEstrutura.`);
+    }
+  };
+  /** @param {string} nome */
+  const lerOpcional = (nome) => (existsSync(path.join(dir, nome)) ? ler(nome) : null);
+  return compararTema(ler(`fiel-mesa-${tema}.json`), ler(`porte-mesa-${tema}.json`), {
+    medicaoFiel: lerOpcional(`medicao-fiel-${tema}.json`),
+    medicaoPorte: lerOpcional(`medicao-porte-${tema}.json`),
+    yDevice,
+  });
+}
+
+/**
+ * @param {number[]|null} rect @returns {string}
+ */
+function rectTexto(rect) {
+  return rect ? JSON.stringify(rect) : '—';
+}
+
+/**
+ * @param {Array<{caminho: string, tag: string, texto: string, fiel: number[]|null, porte: number[]|null, delta: number[]|null}>} faixa
+ * @param {string[]} linhas
+ */
+function imprimirFaixa(faixa, linhas) {
+  if (!faixa.length) {
+    linhas.push('  (nenhum elemento com topo a ±2 px da linha)');
+    return;
+  }
+  for (const item of faixa) {
+    const delta = item.delta ? ` delta=${JSON.stringify(item.delta)}` : '';
+    const texto = item.texto ? ` "${item.texto.slice(0, 60)}"` : '';
+    linhas.push(`  ${item.tag}${texto} fiel=${rectTexto(item.fiel)} porte=${rectTexto(item.porte)}${delta} (${item.caminho})`);
+  }
+}
+
+/**
+ * @param {string} titulo @param {string[]} itens @param {string[]} linhas
+ */
+function imprimirLista(titulo, itens, linhas) {
+  linhas.push(`${titulo} (${itens.length}):`);
+  if (!itens.length) {
+    linhas.push('  (nenhum)');
+    return;
+  }
+  for (const item of itens) linhas.push(`  ${item}`);
+}
+
+/**
+ * Relatório textual legível (o mesmo conteúdo do `--json`, em seções).
+ * @param {Record<string, ResultadoTema>} temas
+ * @returns {string}
+ */
+export function formatarTexto(temas) {
+  const linhas = [];
+  for (const tema of TEMAS_FIEL_LINUX) {
+    const r = temas[tema];
+    if (!r) continue;
+    linhas.push(`=== ${tema} ===`);
+    linhas.push(`fiel: ${r.fielLinhas} linhas (locale ${r.fielLocale}) × porte: ${r.porteLinhas} linhas (locale ${r.porteLocale})`);
+    if (r.medicao) {
+      const mf = r.medicao.fiel?.pre ?? null;
+      const mp = r.medicao.porte?.pre ?? null;
+      linhas.push(`medicao pre: fiel=${rectTexto(mf?.rect ?? null)} (linha ${mf?.lineHeight ?? '—'}) × porte=${rectTexto(mp?.rect ?? null)} (linha ${mp?.lineHeight ?? '—'})`
+        + ` delta=${JSON.stringify(r.medicao.deltaPre)} codePre=${JSON.stringify(r.medicao.deltaCodePre)} const=${JSON.stringify(r.medicao.deltaConst)}`);
+    }
+    linhas.push(`yDevice=${r.y.yDevice} (yCss da foto=${r.y.yImagemCss}; a foto leva a faixa de ${r.y.padTituloCss} px CSS no topo, então a linha do conteúdo é yCss=${r.y.yConteudoCss}):`);
+    linhas.push(`  faixa yCss=${r.y.yConteudoCss} no conteúdo (±${MARGEM_FAIXA_CSS} px no topo):`);
+    imprimirFaixa(r.y.linhaDaFoto, linhas);
+    const pc = r.y.preECodeblock;
+    linhas.push(`  pre: fiel=${rectTexto(pc.pre.fiel?.rect ?? null)} porte=${rectTexto(pc.pre.porte?.rect ?? null)} delta=${JSON.stringify(pc.pre.delta)}`);
+    linhas.push(`  pai do pre (codeblock): fiel=${rectTexto(pc.pai.fiel?.rect ?? null)} porte=${rectTexto(pc.pai.porte?.rect ?? null)} delta=${JSON.stringify(pc.pai.delta)}`);
+    linhas.push(`  faixa yCss=${r.y.yImagemCss} no despejo (coordenada do conteúdo, sem a faixa; ±${MARGEM_FAIXA_CSS} px no topo):`);
+    imprimirFaixa(r.y.linhaDoDespejo, linhas);
+    imprimirLista('sumindo (fiel sem porte)', r.grupos.sumindo, linhas);
+    imprimirLista('sobrando (porte sem fiel)', r.grupos.sobrando, linhas);
+    imprimirLista(`andou mais de ${LIMIAR_PX} px (CAIXA)`, r.grupos.andouMaisDe2px, linhas);
+    imprimirLista('texto diferente', r.grupos.textoDiferente, linhas);
+    imprimirLista('attrs diferentes', r.grupos.attrsDiferentes, linhas);
+    imprimirLista('estilos diferentes', r.grupos.estilosDiferentes, linhas);
+    imprimirLista('erro visível', r.grupos.erroVisivel, linhas);
+    imprimirLista('outras falhas', r.grupos.outros, linhas);
+    imprimirLista('avisos', r.avisos, linhas);
+    linhas.push('');
+  }
+  return linhas.join('\n');
+}
+
+function principal() {
+  const {dir, json} = lerArgumentosComparador(process.argv.slice(2));
+  /** @type {Record<string, ResultadoTema>} */
+  const temas = {};
+  for (const tema of TEMAS_FIEL_LINUX) temas[tema] = carregarTema(dir, tema);
+  console.log(json ? JSON.stringify({temas}, null, 2) : formatarTexto(temas));
+}
+
+const executadoDireto = Boolean(process.argv[1])
+  && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (executadoDireto) {
+  try {
+    principal();
+  } catch (erro) {
+    console.error(`comparar-fiel-porte-linux ERRO ${erro instanceof Error ? erro.message : String(erro)}`);
+    process.exitCode = 1;
+  }
+}
