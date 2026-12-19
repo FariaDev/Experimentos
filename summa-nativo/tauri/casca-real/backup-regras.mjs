@@ -268,32 +268,6 @@ export const MAX_IMPORTED_TRANSCRIPT = 50000;
 export const TRANSCRIPT_PREVIEW_CHARS = 280;
 const PAPEIS_CONVERSA = {user: 'user', assistant: 'assistant'};
 
-/** @param {unknown} content @returns {string} */
-export function textoMensagemPi(content) {
-  if (typeof content === 'string') return content.trim();
-  if (!Array.isArray(content)) return '';
-  return content
-    .filter((part) => ehObjetoSimples(part) && part.type === 'text' && typeof part.text === 'string')
-    .map((part) => /** @type {any} */ (part).text)
-    .join('\n')
-    .trim();
-}
-
-/** @param {string} text @returns {Array<{role: string, content: string}>} */
-export function mensagensPiSessao(text) {
-  const messages = [];
-  for (const line of String(text).split('\n')) {
-    if (!line.trim()) continue;
-    let entry;
-    try { entry = JSON.parse(line); } catch { continue; }
-    const message = ehObjetoSimples(entry && entry.message) ? entry.message : entry;
-    if (!message || (message.role !== 'user' && message.role !== 'assistant')) continue;
-    const content = textoMensagemPi(message.content);
-    if (content) messages.push({role: message.role, content});
-  }
-  return messages;
-}
-
 /** @param {unknown} raw @returns {unknown[]} */
 export function entradasConversa(raw) {
   if (typeof raw === 'string') {
@@ -348,9 +322,6 @@ export function resumoTranscricao(falas) {
 /** @param {{engine?: string, texto?: string}} entrada @returns {{messages: number, characters: number, preview: string, text: string, truncated: boolean}} */
 export function transcricaoDeConversaPacote({engine, texto}) {
   const text = String(texto ?? '');
-  if (engine === 'pi') {
-    return resumoTranscricao(mensagensPiSessao(text).map((m) => ({role: m.role, text: m.content})));
-  }
   let record;
   try { record = JSON.parse(text); } catch { return resumoTranscricao([]); }
   if (!ehObjetoSimples(record)) return resumoTranscricao([]);

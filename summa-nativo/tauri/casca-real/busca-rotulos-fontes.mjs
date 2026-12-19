@@ -33,10 +33,9 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
   const FREE = 'mesa-free';
   const PDF_RE = /\.pdf$/i;
   const NATIVE_RE = /^(?:claude|opencode)-[0-9a-f-]{36}\.json$/;
-  const PI_SESSION_RE = /^pi-\d+\.jsonl$/;
   const CHAT_ID_RE = /^chat-[a-f0-9]{32}$/;
   const FREE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
-  const MAX_STATE_SESSIONS = 2000;
+  const ehCaminhoPiLegado = (/** @type {unknown} */ valor) => /^pi-\d+\.jsonl$/.test(String(valor || '').replace(/\\/g, '/').split('/').pop() || '');
 
   async function lerDescritorConversa(nome) {
     const texto = await lerConversaTexto(nome);
@@ -177,94 +176,6 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
     }
   }
 
-  async function lerEstadoDesk() {
-    const fn = typeof opcoes.estadoDesk === 'function'
-      ? opcoes.estadoDesk
-      : (typeof deps.estadoDesk === 'function'
-        ? deps.estadoDesk
-        : (typeof deps.lerEstado === 'function' ? deps.lerEstado : null));
-    if (typeof fn !== 'function') return {};
-    let bruto;
-    try {
-      bruto = fn();
-    } catch {
-      return {};
-    }
-    if (!plain(bruto)) return {};
-    try {
-      const copia = JSON.parse(JSON.stringify(bruto));
-      return plain(copia) ? copia : {};
-    } catch {
-      return {};
-    }
-  }
-
-  /* Sessões Pi conhecidas: estados por matéria + sessão corrente + Livre +
-     `pi-*.jsonl` — fiel a `search-sources.cjs:119-172`. O defeito da linha
-     duplicada (`kind: 'pi'` antes de `claudeCandidates`) é herdado de propósito
-     da 1.5.3 (`search-sources.cjs:118-170,214-245`). */
-  async function candidatosPi(state, livres) {
-    const out = new Map();
-    const push = async (file, meta = {}) => {
-      if (typeof file !== 'string' || !file) return;
-      const abs = caminhoAbsoluto(file);
-      const stats = await estatisticaArquivo(abs);
-      if (!stats || !stats.isFile) return;
-      if (out.has(abs)) {
-        const existing = out.get(abs);
-        if (!existing.courseId && meta.courseId) existing.courseId = meta.courseId;
-        if (meta.scope === 'free') existing.scope = 'free';
-        return;
-      }
-      out.set(abs, {
-        file: abs,
-        kind: 'pi',
-        source: 'conversa',
-        scope: meta.scope || 'runtime',
-        courseId: text(meta.courseId, 200),
-        title: text(meta.title, MAX_TITLE),
-        when: whole(meta.when) || Math.round(stats.mtimeMs) || 0,
-        stats,
-      });
-    };
-    const courseStates = plain(state.courseStates) ? state.courseStates : {};
-    for (const [courseId, courseState] of Object.entries(courseStates)) {
-      if (!plain(courseState)) continue;
-      for (const session of Array.isArray(courseState.sessions) ? courseState.sessions : []) {
-        if (!plain(session)) continue;
-        await push(session.path, {courseId, title: session.preview, when: session.started});
-      }
-      await push(courseState.session, {courseId});
-    }
-    if (state.session) {
-      const owner = text(state.courseId, 200);
-      await push(state.session, {courseId: owner, scope: owner === FREE ? 'free' : 'runtime'});
-    }
-    for (const freeSession of livres) {
-      if (freeSession.nativePath) {
-        await push(freeSession.nativePath, {
-          scope: 'free',
-          courseId: FREE,
-          title: freeSession.title,
-          when: Date.parse(freeSession.updatedAt) || 0,
-        });
-      }
-    }
-    /* No porte os `pi-*.jsonl` legados moram em `conversations/` (a raiz do
-       runtime não tem comando de listagem/leitura sem afrouxar guarda). */
-    try {
-      const lista = await invoke('casca_legado_listar', {pasta: 'conversations'});
-      for (const rel of Array.isArray(lista) ? lista : []) {
-        if (typeof rel !== 'string') continue;
-        const partes = rel.split('/');
-        if (partes.length !== 2 || partes[0] !== 'conversations') continue;
-        if (!PI_SESSION_RE.test(partes[1])) continue;
-        await push(juntarCaminho(dirCasca(), 'conversations', partes[1]));
-      }
-    } catch { /* sem conversas legadas: nada a varrer */ }
-    return [...out.values()].slice(0, MAX_STATE_SESSIONS);
-  }
-
   async function candidatosConversas(candidates, labels, laterais, nativosLateral) {
     let rels = [];
     try {
@@ -309,24 +220,18 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
       const file = juntarCaminho(dirCasca(), 'sidechats', fileName);
       const stats = await estatisticaArquivo(file);
       const courseId = text(lat.courseId, 200);
-      const engine = ['pi', 'claude', 'opencode'].includes(lat.engine) ? lat.engine : 'pi';
+      const engine = ['claude', 'opencode'].includes(lat.engine) ? lat.engine : 'opencode';
       const natPath = typeof lat.nativePath === 'string' && lat.nativePath
         ? lat.nativePath
         : typeof lat.claude === 'string' ? lat.claude : '';
       let messages = [];
-      if (engine === 'pi') {
-        messages = Array.isArray(lat.messages) ? lat.messages : [];
-      } else if (natPath) {
+      if (natPath) {
         const nativo = await lerDescritorConversa(nomeBase(natPath));
         messages = Array.isArray(nativo?.messages) ? nativo.messages : [];
       }
-      const piFile = typeof lat.session === 'string' && lat.session
-        ? lat.session
-        : juntarCaminho(dirCasca(), 'sidechats', `${lat.id}.jsonl`);
-      const fallbackFile = messages.length || engine !== 'pi' ? '' : piFile;
-      const sourceFile = engine !== 'pi' ? natPath : '';
-      const sigStat = sourceFile || fallbackFile
-        ? await estatisticaArquivo(caminhoAbsoluto(sourceFile || fallbackFile))
+      const sourceFile = natPath;
+      const sigStat = sourceFile
+        ? await estatisticaArquivo(caminhoAbsoluto(sourceFile))
         : null;
       candidates.push({
         file,
@@ -337,7 +242,6 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
         title: '',
         when: whole(lat.updatedAt) || whole(lat.createdAt),
         messages: messages.length ? messages : null,
-        fallbackFile,
         sourceSig: sigStat ? `${Math.round(sigStat.mtimeMs)}:${sigStat.size}:` : '',
         engine,
         stats: stats || {mtimeMs: 0, size: 1, isFile: true},
@@ -377,7 +281,7 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
 
   async function candidatosLivres(candidates, labels, registros = null) {
     const livres = (registros || await lerRegistrosLivres())
-      .filter((r) => plain(r) && FREE_ID_RE.test(String(r.id || '')));
+      .filter((r) => plain(r) && FREE_ID_RE.test(String(r.id || '')) && !ehCaminhoPiLegado(r.nativePath));
     for (const record of livres) {
       const m = Array.isArray(record.materials) ? record.materials : [];
       const materials = m
@@ -459,7 +363,6 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
   }
 
   async function gather(courses) {
-    const state = await lerEstadoDesk();
     const livres = await lerRegistrosLivres();
     const labels = await carregarRotulos();
     const laterais = await registrosLaterais();
@@ -470,10 +373,6 @@ export function criarBuscaRotulosFontes({caminhos, deps, invoke, opcoes}) {
         ? lat.nativePath
         : typeof lat?.claude === 'string' ? lat.claude : '';
       if (nat) nativosLateral.add(caminhoAbsoluto(nat));
-    }
-    for (const one of await candidatosPi(state, livres)) {
-      one.chat = labelFor(labels, one.file, one.scope === 'free' ? FREE : one.courseId);
-      candidates.push(one);
     }
     await candidatosConversas(candidates, labels, laterais, nativosLateral);
     await candidatosLaterais(candidates, laterais);

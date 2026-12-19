@@ -1333,7 +1333,7 @@ function idiomaTutorAtual() {
  * antes (`bridge()?.flush?.()` em `:33`) e lê `readNativeConversation` do
  * descritor (`:34`; `descriptorCache` é só cache do mesmo leitor). Descritor
  * ausente ou corrompido devolve lista vazia, sem erro. No escopo legado em
- * leitura, cai no leitor legado já portado (descritor ou JSONL Pi).
+ * leitura, cai no leitor legado já portado (descritor claude/opencode).
  * @returns {Promise<Array<Record<string, any>>>}
  */
 async function historicoDoDescritorPrincipal() {
@@ -6292,7 +6292,7 @@ const abrirPromovidaLivre = criarAberturaPromovida({
           title: linha.label, label: linha.label,
           preview: previa.slice(0, 200),
           at: linha.started, started: linha.started,
-          engine: linha.engine === 'claude' || linha.engine === 'pi' ? linha.engine : 'opencode',
+          engine: linha.engine === 'claude' ? 'claude' : 'opencode',
           sessionId: linha.sessionId,
         };
       }));
@@ -6306,7 +6306,7 @@ const abrirPromovidaLivre = criarAberturaPromovida({
 
 /* Leitor legado da 1.5.3: as conversas copiadas para `conversations/` entram
    na biblioteca e no seletor de histórico e abrem em leitura (mensagens do
-   descritor/Pi, anexos resolvidos), como as sessões de motor antigo da
+   descritor, anexos resolvidos), como as sessões de motor antigo da
    fiel. Retomada (fatias retomada-legada + retomada-legado-restante): a
    conversa `opencode` continua de verdade, estabelecida ou não, como na
    fiel — o descritor validado é copiado/adotado em `conversations/` (ou,
@@ -6315,7 +6315,8 @@ const abrirPromovidaLivre = criarAberturaPromovida({
    o `admitSession` fiel) e o turno vai pelo tutor real/fake de sempre; o
    histórico mescla retrato×servidor pela regra fiel (ver
    `mesclarHistoricoRetomada`). O arquivo legado nunca é escrito: o retrato
-   vive no descritor adotado. Pi/Claude seguem somente leitura, como na fiel. */
+   vive no descritor adotado. Claude segue somente leitura, como na fiel;
+   Pi antigo (.jsonl) foi cortado pelo Lucas 18/12. */
 leitorLegado = criarLeitorLegado({invoke, registrar: registrarReal, dirCasca: () => String(configCasca?.dir || '')});
 
 /** Lista e corrente da conversa principal no payload (`initialData` fiel:

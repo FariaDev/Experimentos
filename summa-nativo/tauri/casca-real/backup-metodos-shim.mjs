@@ -4,6 +4,16 @@
 // injetado; este módulo monta as assinaturas fiéis do host + services.
 // Corte 18/12 (Lucas): "Versionar no Git" do Backup saiu do porte.
 
+/** @param {any} previa @returns {any} prévia sem conversas Pi antigas (cortado 18/12) */
+function filtrarPreviaSemPi(previa) {
+  if (!previa || typeof previa !== 'object' || !Array.isArray(previa.conversations)) return previa;
+  const conversations = previa.conversations.filter((/** @type {any} */ entrada) => !(entrada && typeof entrada === 'object' && entrada.engine === 'pi'));
+  const counts = previa.counts && typeof previa.counts === 'object' && typeof previa.counts.conversations === 'number'
+    ? {...previa.counts, conversations: conversations.length}
+    : previa.counts;
+  return {...previa, conversations, ...(counts ? {counts} : {})};
+}
+
 /** @param {any} ctx */
 export function montarMetodosBackup(ctx) {
   const {
@@ -143,14 +153,14 @@ export function montarMetodosBackup(ctx) {
       const args = await argumentosImportacao(payload);
       const info = await estatisticaSimples(args.file).catch(() => null);
       if (!info || info.eh_arquivo !== true) throw new Error(t('err.backup.fileMissing', {source: args.file}));
-      return invoke('casca_pacote_preparar', {arquivo: args.file, pastaDestino: args.directory, nome: args.name});
+      return filtrarPreviaSemPi(await invoke('casca_pacote_preparar', {arquivo: args.file, pastaDestino: args.directory, nome: args.name}));
     },
     shareImportCourse: async (payload) => {
       assertOidioso();
       const args = await argumentosImportacao(payload);
       const info = await estatisticaSimples(args.file).catch(() => null);
       if (!info || info.eh_arquivo !== true) throw new Error(t('err.backup.fileMissing', {source: args.file}));
-      const previa = await invoke('casca_pacote_preparar', {arquivo: args.file, pastaDestino: args.directory, nome: args.name});
+      const previa = filtrarPreviaSemPi(await invoke('casca_pacote_preparar', {arquivo: args.file, pastaDestino: args.directory, nome: args.name}));
       const resultado = await invoke('casca_pacote_importar', {
         runtime,
         arquivo: args.file,
