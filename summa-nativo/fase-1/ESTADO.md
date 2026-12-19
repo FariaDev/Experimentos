@@ -23,6 +23,7 @@ retoma só por este arquivo + `PARIDADE.md` nesta pasta + `REGRAS.md`.
 |---|---|---|---|---|---|
 | 17/12 | 0 | 0 | 0 | 4 | 44 / 15 / 59 |
 | 18/12 (parcial, 20:30) | 4 (leitor de PDF) | 4 (leitor de PDF) | 3 (matérias achadas no cofre, prévia do Backup e `notEncrypted`) | 12 | 44 / 14 / 58 |
+| 19/12 (parcial, 14:45) | 1 (`notEncrypted`) | 0 | 1 (recaptura do Backup sem a seção Git) | 1 (lista de modelos: altura lembrada ao rolar) | 45 / 14 / 59 |
 
 - Conta as caixas do `PARIDADE.md` na `summa-nativo/fase-1`, pelo dia do commit, comparando item a item. O total sai de
   `summa-nativo/comum/contar-paridade.sh`. Merge de fatia não fecha caixa.
@@ -6114,3 +6115,22 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
 - **Disco interno:** `23.900.848 KiB` (~22,8 GiB) antes da limpeza das 3 worktrees inertes/superseded em `~/.t3/worktrees/Experimentos/`.
 - **Regra atualizada do usuário (19/12 12:41 BRT):** **não iniciar mais subagentes com Gemini Helium — apenas DeepSeek** (`acpRegistry_command_code` / `deepseek/deepseek-v4.1-flash`, `effort: max`).
 - **Medição Linux (`medir_tutor_linux=true`):** branch temporária `t3/medir-tutor-linux-r2` (`996e5516` = `0ef8afec` + `55548c76`, `casca.html` regenerado 2×), dispatch **`50506399656`** em voo.
+
+### 19/12 (13:30–14:45 BRT) — handoff; Lotes J, K e L mesclados
+- **Regra de subagentes (Lucas, 19/12 12:41):** só DeepSeek V4.1 Flash max pelo Command Code. Manter 4.
+- **Lote J** `dc8e17ef` mesclado às 13:49 (run 50510137430, 9/9; suíte Mac OK). 5 fatias de docs, harness e testes; nenhuma caixa mudou.
+- **Lote K** `ccb854ad` (tutor e passividade): o benchmark real no WKWebView mostrou salto de 279 px ao rolar. Causa: `contain-intrinsic-size:none`
+  na classe materializada apagava a altura lembrada. Removido, com teste de regressão; o salto volta a 17 px, igual à base. OK do Duet 14:2x. CI 50512932701, 9/9.
+- **Lote L** `23bf5a19` (contém o K; barra de título segue o SO + `backup-previa`): CI 50513316695 9/9 e suíte Mac OK no sha do topo;
+  K+L mesclados juntos às 14:24 (`dc8e17ef..23bf5a19`).
+  Recapturas em `orq5/capturas-lote-l-23bf5a19/`: faixa do topo e linha y=64 iguais à fiel nos pontos medidos; `backup-restaurar`, `caderno-vazio`,
+  `materias-cofre` e `opencode-provedores-conectado` no claro com 0 falhas; `backup-previa` com 0 CAIXA (restam 9 do checkbox, 1 `oklab`, 1 caminho temporário).
+- **7 divisórias de Configurações:** causa no shim (`line-height:24px` fixo × 23,5px da fiel). Fatia `t3/config-h3-lineheight`.
+- **Menu com Alt no sidechat** `a13328db`: a 1.5.3 herda o menu do app com `autoHideMenuBar`. Implementado; prova ao vivo no Linux em andamento, Windows sem prova ao vivo.
+- **`[x]` que pedem recaptura do topo (11):** leitor real, salto 700/busca, zoom/escura/girar/sumário, dois painéis, Estatísticas, Configurações inteira,
+  setup primeira abertura, setup 1100×700, Novidades, anexar PDF do chat, D2/D3. Os 5 primeiros já foram recapturados e seguem `[x]`
+  (`orq5/recaptura-topo-x-23bf5a19/`); faltam os outros 6. Dark Mode do SO: `DEVIN.md` §8, passo 23 (Lucas).
+- **Respostas do Duet (14:2x):** lista de modelos — medir e só corrigir se saltar (fatia em voo); Xournal — UMA rodada com o Haiku, para se a troca
+  de modelo não for confirmada ou se falhar; KaTeX no Linux segue `[~]` e vai ao Lucas com os valores crus (`orq5/tutor-linux-webkitgtk-r3-artefato/`,
+  run 50514556964); barra do Tutor 13×11 px — dossiê antes de corrigir (em voo); checkbox do Backup — isenção só das propriedades listadas;
+  Alt do sidechat — espera prova ao vivo no Linux, Windows fica `[~]` com dono.

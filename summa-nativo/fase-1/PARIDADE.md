@@ -191,6 +191,8 @@ resto 58).
   (`pdf-page-rendered`), rolagem/virtualização idênticas.
   **Diferença aceita pelo Lucas (18/12 13:29):** na linha "A matriz A e …" o destaque da seleção fica até 3 px mais largo (375 × 372 px); o texto
   visível é igual. **Fechado em 18/12:** recaptura no claro depois da altura de linha, com o estado gravado igual nos dois lados e só as diferenças aceitas (estados `aberto` e `rolagem`). Ver ESTADO, 18/12.
+  **Topo recapturado em 19/12** (app do Lote L `23bf5a19`, claro, PDF de 1000 páginas): a faixa da janela e a linha de 1 px
+  em y=64 ficaram iguais às da 1.5.3 nos pontos medidos; `aberto` e `rolagem` só com as diferenças já aceitas. Segue `[x]`.
 - [x] Salto para a impressa 700 → física 710 e busca `quaterniao` no
   leitor real, nos dois temas, lado a lado com a 1.5.3
   (`par-pdf700-*`, `par-busca-*`). Teto de varredura de 400 pp. herdado
@@ -198,6 +200,8 @@ resto 58).
   **Diferença aceita pelo Lucas (18/12 13:29):** na linha "A matriz A e …" o destaque da seleção fica até 3 px mais largo (375 × 372 px); o texto
   visível é igual. **Fechado em 18/12:** `pdf700` e `busca` recapturados no claro, só com as diferenças aceitas. **Diferença aceita pelo Duet (18/12 14:2x):**
   a `busca` grava a rolagem em 11693,5 na 1.5.3 e 11694 no porte (o WebKit só tem `scrollTop` inteiro; o JS é o mesmo). Ver ESTADO, 18/12.
+  **Topo recapturado em 19/12** (app do Lote L `23bf5a19`, claro, PDF de 1000 páginas): a faixa da janela e a linha de 1 px
+  em y=64 ficaram iguais às da 1.5.3 nos pontos medidos; `pdf700` e `busca` só com as diferenças já aceitas. Segue `[x]`.
 - [x] Zoom por Ctrl+roda e por atalhos (⌘=/⌃−) 100%→120%→100%,
   página escura (ida e volta), girar 90° e salto pelo
   sumário/outline (p.1→p.12), exercitados de verdade nos dois lados
@@ -212,6 +216,8 @@ resto 58).
   fiel). Detalhe em `tauri/RESULTADO-B11-F1-LEITOR-TAMANHO.md`.
   **Diferença aceita pelo Lucas (18/12 13:29):** na linha "A matriz A e …" o destaque da seleção fica até 3 px mais largo (375 × 372 px); o texto
   visível é igual. **Fechado em 18/12:** recaptura no claro depois da altura de linha, com o estado gravado igual nos dois lados e só as diferenças aceitas (estados `zoom`, `escura`, `girar` e `sumario`). Ver ESTADO, 18/12.
+  **Topo recapturado em 19/12** (app do Lote L `23bf5a19`, claro, PDF de 1000 páginas): a faixa da janela e a linha de 1 px
+  em y=64 ficaram iguais às da 1.5.3 nos pontos medidos; `zoom`, `escura`, `girar` e `sumario` só com as diferenças já aceitas. Segue `[x]`.
 - [~] Seleção de texto e tinta: comportamento provado dos dois lados
   **Volta a `[~]` (Duet 16/12 20:37 BRT): evidência com semente B.7, recapturar sem semente** — dono plano-lacunas parte 1 (`tauri/RESULTADO-PLANO-SEMENTE.md`, `a65a61aa`, classe B).
   (1.5.3 isolada × porte Tauri) nos dois temas — arrastar seleciona,
@@ -242,6 +248,8 @@ resto 58).
 - [x] Dois painéis de leitura simultâneos como na 1.5.3 (B.2).
   **Diferença aceita pelo Lucas (18/12 13:29):** na linha "A matriz A e …" o destaque da seleção fica até 3 px mais largo (375 × 372 px); o texto
   visível é igual. **Fechado em 18/12:** recaptura no claro depois da altura de linha, com o estado gravado igual nos dois lados e só as diferenças aceitas (estado `dois-leitores`). Ver ESTADO, 18/12.
+  **Topo recapturado em 19/12** (app do Lote L `23bf5a19`, claro, PDF de 1000 páginas): a faixa da janela e a linha de 1 px
+  em y=64 ficaram iguais às da 1.5.3 nos pontos medidos; `dois-leitores` só com as diferenças já aceitas. Segue `[x]`.
 
 ## Chat do tutor e OpenCode (parte chat)
 
@@ -961,6 +969,9 @@ resto 58).
   `tauri/RESULTADO-B11-CAPTURAS-EDITOR-REPREP2.md`; nenhuma caixa
   virada aqui.
   **Baixado para [~] em 14/12 (varredura estrutural):** a classificação marcou esta tela como layout real (caixas >1 px diferentes da fiel nos dois temas — ver `RESULTADO-CLASSIFICA-CAIXA.md`); volta a [x] só quando a fatia de correção correspondente passar no par travado. Dono: thread.
+  **Topo recapturado em 19/12** (app do Lote L `23bf5a19`, claro e escuro): faixa e linha y=64 iguais nos pontos medidos. O comparador aponta
+  só o raio do ponto "Contando agora" (999px × 2px, 4 ESTILO por tema): a 1.5.3 declara 999px e o Chromium desenha quadrado de
+  cantos curtos; o shim fixa 2px para desenhar igual no WebKit. Nos pixels, mesma posição e forma; só o suavizado dos cantos muda.
 
 - [x] Atividades e peças (activity-*), cards de estudo (B.7;
   persistência isolada real; medição de preview e criação via

@@ -639,6 +639,13 @@ anote qualquer desvio com foto curta.
     Evidências de código/testes em `../tauri/RESULTADO-ESTUDO-SONO-OCIOSO.md`;
     o item segue `[~]`/sem `[x]` novo até esta prova.
 
+23. **Barra de título com o Mac em modo escuro** (Duet 19/12; não mudar a
+    aparência do Mac em teste automático): em Ajustes → Aparência, escolha
+    Escuro com o app aberto — esperado a faixa do título virar escura na hora
+    (45,45,45, como na 1.5.3), com título e botões legíveis, sem mudar o tema
+    de dentro do app; volte para Claro e a faixa fica branca, com a linha fina
+    embaixo. O modo claro já foi conferido por captura (`23bf5a19`).
+
 ## 9. Restrições (valem para qualquer agente/máquina)
 
 - Trabalhar **só** no repo `FariaDev/Experimentos` (branch
