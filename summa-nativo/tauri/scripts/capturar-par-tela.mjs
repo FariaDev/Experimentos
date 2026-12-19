@@ -328,7 +328,7 @@ async function capturarPorte({definicao, tema, saida, destinoBackup = ''}) {
   const kept = path.join(casca, 'ggb-kept', 'sonda-estrutura.kept.json');
   const origem = existsSync(kept) ? kept : path.join(casca, 'desk.log');
   const caminhoPorte = path.join(saida, `${definicao.id}-${tema}-porte.json`);
-  await execFileP('node', [path.join(RAIZ_SCRIPTS, 'estrutural-do-log.mjs'), origem, caminhoPorte]);
+  await execFileP('node', [path.join(RAIZ_SCRIPTS, 'estrutural-do-log.mjs'), origem, caminhoPorte, '--locale', idioma.prefixo]);
   const despejo = JSON.parse(readFileSync(caminhoPorte, 'utf8'));
   console.log(`estrutura porte salva: ${caminhoPorte} (${despejo?.linhas?.length} linhas)`);
   exigirLocaleDoDespejo(despejo, idioma, 'porte');

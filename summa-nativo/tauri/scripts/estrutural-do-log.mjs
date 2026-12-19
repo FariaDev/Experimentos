@@ -9,20 +9,24 @@
    node scripts/estrutural-do-log.mjs <kept.json|desk.log> <saida.json> */
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 
-const [caminhoLog, saida] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const idxLocale = args.indexOf('--locale');
+const prefixoLocale = (idxLocale >= 0 && args[idxLocale + 1]) ? String(args[idxLocale + 1]).toLowerCase() : 'pt';
+const pos = args.filter((_, i) => i !== idxLocale && i !== (idxLocale >= 0 ? idxLocale + 1 : -1));
+const [caminhoLog, saida] = pos;
 if (!caminhoLog || !saida) {
-  throw new Error('uso: estrutural-do-log.mjs <desk.log> <saida.json> (recebido: sem <desk.log> e/ou <saida.json>)');
+  throw new Error('uso: estrutural-do-log.mjs <desk.log> <saida.json> [--locale <prefixo>] (recebido: sem <desk.log> e/ou <saida.json>)');
 }
 /* O desk.log rotaciona durante despejos grandes: o começo fica no
    `desk.log.1` (mais antigo) e a cauda no `desk.log`. */
 /**
- * Trava de estado: sem locale pt-BR o despejo é recusado (exit ≠ 0) —
- * par com locale divergente não recebe veredito.
+ * Trava de estado: sem o locale esperado (padrão pt-BR) o despejo é recusado
+ * (exit ≠ 0) — par com locale divergente não recebe veredito.
  * @param {string} locale @param {string} origem @returns {void}
  */
 function exigirLocalePt(locale, origem) {
-  if (!locale.startsWith('pt')) {
-    throw new Error(`locale do porte ≠ pt-BR em ${origem} (recebido: ${JSON.stringify(locale)}; esperado: pt*; despejo recusado)`);
+  if (!String(locale || '').toLowerCase().startsWith(prefixoLocale)) {
+    throw new Error(`locale do porte ≠ ${prefixoLocale} em ${origem} (recebido: ${JSON.stringify(locale)}; esperado: ${prefixoLocale}*; despejo recusado)`);
   }
 }
 

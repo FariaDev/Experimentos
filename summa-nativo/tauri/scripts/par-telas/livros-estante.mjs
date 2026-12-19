@@ -20,7 +20,7 @@ export default {
     await aguardar(800);
   },
   porte: {
-    ops: ['activate', 'click', '0.459', '0.075', 'wait', '1800'],
+    ops: ['activate', 'click', '0.4164', '0.0771', 'wait', '1800'],
   },
   validar(linhas, contexto) {
     validarEstanteLivros(linhas, contexto);

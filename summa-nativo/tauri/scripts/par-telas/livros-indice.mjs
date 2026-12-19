@@ -26,9 +26,9 @@ export default {
   },
   porte: {
     ops: [
-      'activate', 'click', '0.459', '0.075', 'wait', '1800',
-      'click', '0.300', '0.903', 'wait', '1800',
-      'click', '0.125', '0.14', 'wait', '1200',
+      'activate', 'click', '0.4164', '0.0771', 'wait', '1800',
+      'click', '0.3018', '0.9071', 'wait', '1800',
+      'click', '0.1209', '0.1400', 'wait', '1200',
     ],
   },
   validar(linhas, contexto) {

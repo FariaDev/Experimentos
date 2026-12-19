@@ -149,7 +149,7 @@ export function validarPopover(linhas, {lado}, {minOpcoes = 4, textosExtras = []
     throw new Error(`tela opencode-popover (${lado}): recebido opções sem id model-opt-<n>; esperado as linhas do seletor (desk/src/model-picker-rows.mjs:111-112,130-132)`);
   }
   exigirTexto(lista, [TEXTO_AUTOMATICO, 'Recentes', NOME_MODELO_OPENCODE_HOST, ...TEXTOS_CATALOGO_FAKE, ...textosExtras], `opencode-popover (${lado})`, 'conteúdo do seletor');
-  const titulos = opcoes.map((o) => String(o.attrs?.title || '')).join('\n');
+  const titulos = lista.map((o) => String(o.attrs?.title || '')).join('\n');
   if (!titulos.includes(NOME_MODELO_OPENCODE_HOST)) {
     throw new Error(`tela opencode-popover (${lado}): recebido títulos das opções sem ${JSON.stringify(NOME_MODELO_OPENCODE_HOST)}; esperado o title da linha do modelo (desk/src/model-picker-rows.mjs:130-132)`);
   }
