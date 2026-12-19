@@ -9862,6 +9862,27 @@ async function sondarProvaBackupPar() {
    script fotografar a janela; a URL lida do `#phone-address` é a que o
    script abre no navegador (a página do telefone). Só roda com
    SUMMA_NATIVO_LADO_PROVA=phonepop; em produção, nada. */
+async function esperarPedidoSondaPhonePar(chave, limiteMs = 180000) {
+  const limite = Date.now() + limiteMs;
+  while (Date.now() < limite) {
+    try {
+      const lidos = await invoke('casca_ggb_guardados_ler', {chave});
+      if (Array.isArray(lidos) && lidos.length > 0 && typeof lidos[0]?.b64 === 'string' && lidos[0].b64) return String(lidos[0].b64);
+    } catch { /* costura ainda subindo */ }
+    await new Promise((resolver) => setTimeout(resolver, 250));
+  }
+  return '';
+}
+
+/** Assenta o popover do Phone (transição @starting-style: opacity 1 sem transform). */
+async function esperarPopoverPhoneParAssentar(limiteMs = 15000) {
+  return esperarSonda(() => {
+    const pop = document.querySelector('#phone-pop');
+    const estilo = pop ? getComputedStyle(pop) : null;
+    return !!estilo && estilo.opacity === '1' && estilo.transform === 'none';
+  }, limiteMs);
+}
+
 async function sondarProvaPhonePop(despejarPar = false, medirFonte = false) {
   registrarReal('sondaPhonePop', 'início');
   try {
@@ -9882,12 +9903,26 @@ async function sondarProvaPhonePop(despejarPar = false, medirFonte = false) {
        popover fechar no boot, abre de novo (o botão é alternância). */
     await new Promise((resolver) => setTimeout(resolver, 2500));
     let qrOk = false;
+    let erroSemQr = false;
     for (let tentativa = 1; tentativa <= 3 && !qrOk; tentativa++) {
       botao.click();
-      qrOk = await esperarSonda(() => document.querySelector('#phone-qr svg'), 8000);
+      await esperarSonda(() => {
+        if (document.querySelector('#phone-qr svg')) return true;
+        if (!despejarPar) return false;
+        /* phonepare com endereço forçado que falha localmente (error):
+           o popover já pintou o estado desligado com "Ligar de novo"
+           visível; não alterna o botão de novo (fecharia o popover). */
+        const pop = document.querySelector('#phone-pop');
+        const reiniciar = document.querySelector('#phone-restart');
+        const visivelErro = !!(pop && !pop.hidden && reiniciar && !reiniciar.hidden);
+        if (visivelErro) erroSemQr = true;
+        return visivelErro;
+      }, 8000);
+      qrOk = !!document.querySelector('#phone-qr svg');
       if (!qrOk) {
         const estadoTentativa = (document.querySelector('#phone-state')?.textContent || '').trim();
         registrarReal('sondaPhonePop', `tentativa ${tentativa} sem QR estado=${JSON.stringify(estadoTentativa)}`);
+        if (erroSemQr) break;
       }
     }
     const estado = (document.querySelector('#phone-state')?.textContent || '').trim();
@@ -9915,6 +9950,64 @@ async function sondarProvaPhonePop(despejarPar = false, medirFonte = false) {
       });
       registrarReal('sondaPhonePar', `gravado b64=${b64.length} linhas=${despejo.linhas.length}`);
       registrarReal('sondaPhonePar', 'fim');
+      /* Segundo despejo (phone-estados-sonda): depois do GET/POST no host
+         em loopback (seen/received), o harness grava o pedido em
+         sonda-phonepar-2-pedido; espera o status do host e o texto do
+         renderer pintarem e despeja o estado atual em sonda-phonepar-2. */
+      const b64Pedido = await esperarPedidoSondaPhonePar('sonda-phonepar-2-pedido');
+      if (b64Pedido) {
+        /** @type {{estado?: string, texto?: string}} */
+        let pedido = {};
+        try { pedido = JSON.parse(decodeURIComponent(escape(atob(b64Pedido)))); } catch { pedido = {}; }
+        const estadoPedido = String(pedido?.estado || '');
+        const esperarStatus = estadoPedido === 'received'
+          ? (/** @type {any} */ s) => s?.state === 'received' && Number(s?.count) >= 1
+          : (/** @type {any} */ s) => s?.state === 'waiting' && s?.seen === true;
+        let alcancou = false;
+        const limiteStatus = Date.now() + 30000;
+        while (Date.now() < limiteStatus && !alcancou) {
+          try { alcancou = !!esperarStatus(await invoke('casca_phone_status')); } catch { /* costura ainda subindo */ }
+          if (!alcancou) await new Promise((resolver) => setTimeout(resolver, 200));
+        }
+        const textoEsperado = String(pedido?.texto || '');
+        const pintou = textoEsperado
+          ? await esperarSonda(() => (document.querySelector('#phone-state')?.textContent || '').trim() === textoEsperado, 15000)
+          : false;
+        registrarReal('sondaPhonePar', `estado-2=${estadoPedido || '?'} status=${alcancou ? 'sim' : 'NÃO'} texto=${pintou ? 'sim' : 'NÃO'}`);
+        const assentou2 = await esperarPopoverPhoneParAssentar();
+        registrarReal('sondaPhonePar', `phone-pop-assentado-2=${assentou2 ? 'sim' : 'NÃO'}`);
+        await new Promise((resolver) => setTimeout(resolver, 300));
+        const despejo2 = despejarEstrutura();
+        const b642 = btoa(unescape(encodeURIComponent(JSON.stringify(despejo2))));
+        await invoke('casca_ggb_guardados_gravar', {
+          chave: 'sonda-phonepar-2',
+          itens: [{origin: 'student', b64: b642, at: Date.now()}],
+        });
+        registrarReal('sondaPhonePar', `gravado2 b64=${b642.length} linhas=${despejo2.linhas.length}`);
+        registrarReal('sondaPhonePar', 'fim2');
+      }
+    } else if (despejarPar && !qrOk) {
+      /* Ramo sem QR do phonepare (estado error): o endereço forçado
+         (TEST-NET-1) falha no bind local, o popover não pinta QR e mostra
+         o erro com "Ligar de novo"; espera assentar e despeja o erro na
+         chave sonda-phonepar (mesmo formato do waiting). */
+      const pop = document.querySelector('#phone-pop');
+      const reiniciar = document.querySelector('#phone-restart');
+      const estadoErro = !!(pop && !pop.hidden && reiniciar && !reiniciar.hidden);
+      registrarReal('sondaPhonePar', `sem-qr estado-erro=${estadoErro ? 'sim' : 'NÃO'}`);
+      if (estadoErro) {
+        const assentouErr = await esperarPopoverPhoneParAssentar();
+        registrarReal('sondaPhonePar', `phone-pop-assentado-sem-qr=${assentouErr ? 'sim' : 'NÃO'} opacidade=${getComputedStyle(document.querySelector('#phone-pop')).opacity}`);
+        await new Promise((resolver) => setTimeout(resolver, 300));
+        const despejoErr = despejarEstrutura();
+        const b64Err = btoa(unescape(encodeURIComponent(JSON.stringify(despejoErr))));
+        await invoke('casca_ggb_guardados_gravar', {
+          chave: 'sonda-phonepar',
+          itens: [{origin: 'student', b64: b64Err, at: Date.now()}],
+        });
+        registrarReal('sondaPhonePar', `gravado b64=${b64Err.length} linhas=${despejoErr.linhas.length}`);
+        registrarReal('sondaPhonePar', 'fim');
+      }
     }
     /* Sonda de fonte do popover (phone-sonda-fonte): no mesmo estado
        travado do par phonepar (QR no ar, popover assentado) mede a fonte

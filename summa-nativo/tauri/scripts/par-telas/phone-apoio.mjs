@@ -1,6 +1,6 @@
 // @ts-check
-/* Apoio do par da Foto do celular por estado (phone-estados-recaptura).
-   Os seis estados do renderer byte-fiel (`stateText` de
+/* Apoio do par da Foto do celular por estado (phone-estados-recaptura e
+   phone-estados-sonda). Os seis estados do renderer byte-fiel (`stateText` de
    `casca-real/src/phone/phone-photo.mjs`) com o texto do catálogo pt-BR, o
    alcance de captura de cada lado e o validador do escopo `#phone-pop`.
 
@@ -10,13 +10,13 @@
    `stopped` do host. Nenhum estado aqui é semeado em arquivo: o host do
    celular só existe em memória (1.5.3 `desk/phone-host.cjs:133-146`).
 
-   Estados sem caminho de captura nos dois lados ficam declarados com o
-   bloqueio nomeado e NÃO viram tela: received/seen exigem a URL/token do
-   host (só no log da sonda `phonepare`, que despeja o `waiting` antes do
-   POST/GET, e a `estrutura` não a expõe), expired exige ociosidade real de
-   600 s (a `estrutura` despeja no teto de 240 s) e error, na fiel, exige o
-   endereço forçado de `DESK_TEST=1`, modo em que a janela nasce oculta. */
+   `seen`, `received` e `error` são cobertos pelo par `phonepar` (fatia
+   phone-estados-sonda): loopback nas costuras existentes, segundo despejo
+   depois da mudança de estado e `win.show()` da janela fiel pelo inspector;
+   `expired` segue bloqueado no porte (ociosidade real de 600 s > teto de
+   240 s da `estrutura`). */
 import {createHash} from 'node:crypto';
+import {expandirDespejo, filtrarEscopo} from '../estrutural.mjs';
 
 export const TEXTO_PARAR = 'Parar';
 export const TEXTO_LIGAR_DE_NOVO = 'Ligar de novo';
@@ -37,12 +37,10 @@ const DEFS = Object.freeze([
     alcance: {fiel: 'ok', porte: 'ok'}, captura: 'phonepar (existente)'},
   {id: 'seen', nome: 'popover com o celular conectado (seen)', vivo: true,
     fluxo: {state: 'waiting', count: 0, seen: true},
-    alcance: {fiel: 'ok', porte: 'bloqueado'},
-    bloqueioPorte: 'a URL do host só sai no log da sonda phonepare, que despeja o waiting antes do GET da página; a sonda estrutura não expõe a URL e não há segundo despejo — exige sonda/leitura nova'},
+    alcance: {fiel: 'ok', porte: 'ok'}},
   {id: 'received', nome: 'popover com uma foto recebida (received)', vivo: true,
     fluxo: {state: 'received', count: 1, seen: false},
-    alcance: {fiel: 'ok', porte: 'bloqueado'},
-    bloqueioPorte: 'receber exige POST na URL/token do host; a URL só existe no log da sonda phonepare (que despeja ainda no waiting) e a estrutura não a expõe, sem despejo posterior — exige sonda nova'},
+    alcance: {fiel: 'ok', porte: 'ok'}},
   {id: 'stopped', nome: 'popover parado (stopped)', vivo: false,
     fluxo: {state: 'stopped', count: 0, seen: false},
     alcance: {fiel: 'ok', porte: 'ok'}, tela: 'phone-stopped'},
@@ -52,9 +50,75 @@ const DEFS = Object.freeze([
     bloqueioPorte: 'a ociosidade real do host é 600 s (10 min) e a sonda estrutura despeja no teto de 240 s (a phonepare despeja antes); exige sonda nova ou relógio no Rust'},
   {id: 'error', nome: 'popover sem rede local (error)', vivo: false,
     fluxo: {state: 'error', count: 0, seen: false},
-    alcance: {fiel: 'bloqueado', porte: 'ok'},
-    bloqueioFiel: 'o endereço forçado da fiel (LEARNING_DESK_PHONE_HOST) só vale em DESK_TEST=1 e nesse modo a janela nasce oculta (show:!TEST_MODE); fotografar exige app/harness novo'},
+    alcance: {fiel: 'ok', porte: 'ok'}},
 ]);
+
+/* Sonda phone-estados-sonda: estados extras do par phonepar. `seen` e
+   `received` usam o loopback nas costuras existentes (fiel
+   `LEARNING_DESK_PHONE_HOST` em `DESK_TEST=1`, porte `SUMMA_NATIVO_PHONE_HOST`);
+   `error` força TEST-NET-1 (192.0.2.1), cujo bind falha localmente sem tráfego. */
+export const ESTADOS_SONDA_PHONE = Object.freeze(['seen', 'received', 'error']);
+export const HOST_PHONE_LOOPBACK = '127.0.0.1';
+export const HOST_PHONE_TESTNET = '192.0.2.1';
+export const CHAVE_SONDA_PHONEPAR = 'sonda-phonepar';
+export const CHAVE_SEGUNDO_DESPEJO = 'sonda-phonepar-2';
+export const CHAVE_PEDIDO_SEGUNDO_DESPEJO = 'sonda-phonepar-2-pedido';
+
+/** @param {string} id @returns {'seen'|'received'|'error'} */
+function estadoSondaPhone(id) {
+  if (id !== 'seen' && id !== 'received' && id !== 'error') {
+    throw new Error(`sonda phone: recebido estado ${JSON.stringify(id)}; esperado um de seen, received, error`);
+  }
+  return id;
+}
+
+/** Host forçado da fase do par phonepar. @param {string} id */
+export function hostDoSondaPhone(id) {
+  const estado = estadoSondaPhone(id);
+  return estado === 'error' ? HOST_PHONE_TESTNET : HOST_PHONE_LOOPBACK;
+}
+
+/** Temas aceitos pelo CLI do phonepar (ambos|claro|escuro). @param {string} arg */
+export function resolverTemasPhonepar(arg) {
+  if (arg === 'ambos') return ['claro', 'escuro'];
+  if (arg === 'claro' || arg === 'escuro') return [arg];
+  throw new Error(`tema: recebido ${JSON.stringify(arg)}; esperado claro|escuro|ambos`);
+}
+
+/** JPEG sintético mínimo, byte a byte igual ao `jpeg_sintetico` do teste Rust
+ *  (`phone.rs:990-1001`): SOI, APP0 JFIF, SOS, dados, EOI. @returns {Buffer} */
+export function jpegSintetico() {
+  return Buffer.from([
+    0xff, 0xd8,
+    0xff, 0xe0, 0x00, 0x07, 0x4a, 0x46, 0x49, 0x46, 0x00,
+    0xff, 0xda, 0x00, 0x06, 0x01, 0x02, 0x03, 0x04,
+    0x09, 0x09, 0x09, 0xff, 0xd9,
+  ]);
+}
+
+/** URL do host tem de ser loopback (127.0.0.1:<porta>/<token>); recusa qualquer outra. @param {string} url */
+export function exigirUrlLoopback(url) {
+  const texto = String(url || '');
+  if (!/^http:\/\/127\.0\.0\.1:\d+\/[A-Za-z0-9_-]+$/.test(texto)) {
+    throw new Error(`URL do host fora do loopback: recebido ${JSON.stringify(texto)}; esperado http://127.0.0.1:<porta>/<token>`);
+  }
+  return texto;
+}
+
+/** Rota do POST da foto (1.5.3 `phone-host.cjs:171`): GET/POST só no loopback. @param {string} url */
+export function urlDoPost(url) {
+  return `${exigirUrlLoopback(url)}/photo`;
+}
+
+/** Pedido do segundo despejo do porte, em base64 UTF-8 (canal ggb-kept). @param {string} id */
+export function b64PedidoSegundoDespejo(id) {
+  const estado = estadoSondaPhone(id);
+  if (estado === 'error') {
+    throw new Error(`pedido do segundo despejo: recebido estado ${JSON.stringify(id)}; esperado seen ou received (error despeja sem QR pelo ramo próprio)`);
+  }
+  const texto = estado === 'seen' ? TEXTO_ESTADO_PHONE.seen : TEXTO_ESTADO_PHONE.received;
+  return Buffer.from(JSON.stringify({estado, texto}), 'utf8').toString('base64');
+}
 
 function canonizar(valor) {
   if (valor === null || typeof valor !== 'object') {
@@ -157,4 +221,18 @@ export function validarPhoneEstado(id, linhas, opcoes = {}) {
       throw new Error(`${prefixo}: recebido botão religar ${JSON.stringify(religar.texto || '')}; esperado ${JSON.stringify(TEXTO_LIGAR_DE_NOVO)}`);
     }
   }
+}
+
+/**
+ * Valida um despejo no formato compacto do `despejarEstrutura` (ou expandido):
+ * expande, recorta a subárvore `#phone-pop` e delega a `validarPhoneEstado`.
+ * @param {string} id @param {object|Array<Record<string, any>>} despejo @param {{lado?: string}} [opcoes]
+ */
+export function validarDespejoPhone(id, despejo, opcoes = {}) {
+  const {linhas} = expandirDespejo(despejo);
+  const pop = linhas.find((l) => String(l?.attrs?.id || '') === 'phone-pop');
+  if (!pop) {
+    throw new Error(`estado ${id} (${opcoes.lado || '?'}): recebido despejo sem #phone-pop; esperado o popover visível`);
+  }
+  validarPhoneEstado(id, filtrarEscopo(linhas, String(pop.caminho)), opcoes);
 }
