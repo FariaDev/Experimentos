@@ -8,7 +8,8 @@
    e comparação estrutural limpa. O binário do porte vem de SUMMA_PORTE_BIN
    (ou da cópia de prova no cache). Todo lançamento passa por
    isolamento-captura.mjs e pela MESMA semente (`montarEstadoTravado`). */
-import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -47,6 +48,13 @@ function analisarArgumentos(argv) {
 /** @param {any} definicao @param {string} tema */
 function opcoesDaTela(definicao, tema) {
   return typeof definicao.opcoesEstado === 'function' ? definicao.opcoesEstado({tema}) : {...(definicao.opcoesEstado || {})};
+}
+
+/** @param {{definicao: any, tema: string, lado: 'fiel'|'porte', raiz: string, destinoBackup?: string}} opcoes */
+function opcoesMontagem({definicao, tema, lado, raiz, destinoBackup = ''}) {
+  const opcoes = {...opcoesDaTela(definicao, tema), lado, raiz, tema, instanteMs: INSTANTE_CONGELADO_MS};
+  if (typeof destinoBackup === 'string' && destinoBackup !== '') opcoes.destinoBackup = destinoBackup;
+  return opcoes;
 }
 
 /** @param {any} definicao @param {any} despejo @param {'fiel'|'porte'} lado */
@@ -94,16 +102,15 @@ async function dispensarNovidadesFiel(cdp) {
   })()`).catch(() => false);
 }
 
-/** @param {{definicao: any, tema: string, saida: string}} opcoes */
-async function capturarFiel({definicao, tema, saida}) {
+/** @param {{definicao: any, tema: string, saida: string, destinoBackup?: string}} opcoes */
+async function capturarFiel({definicao, tema, saida, destinoBackup = ''}) {
   const binario = binarioFiel();
   if (!existsSync(binario)) {
     throw new Error(`Electron da fiel 1.5.3 não achado em ${binario} (recebido: ausente; esperado: fonte ref153 com node_modules)`);
   }
   const iso = criarBaseIsolada(`altura-linha-${definicao.id}-fiel`);
-  const estadoMontado = montarEstadoTravado(definicao.estado, {
-    ...opcoesDaTela(definicao, tema), lado: 'fiel', raiz: iso.runtimeDir, tema, instanteMs: INSTANTE_CONGELADO_MS,
-  });
+  const estadoMontado = montarEstadoTravado(definicao.estado,
+    opcoesMontagem({definicao, tema, lado: 'fiel', raiz: iso.runtimeDir, destinoBackup}));
   const runtime = iso.runtimeDir;
   conferirSementeSintetica(runtime, MARCADOR_PADRAO);
   const portaInspector = await portaLivre();
@@ -175,13 +182,12 @@ async function capturarFiel({definicao, tema, saida}) {
   return {runtime, hashDeclarado: estadoMontado.hash, conferencia};
 }
 
-/** @param {{definicao: any, tema: string, saida: string}} opcoes */
-async function capturarPorte({definicao, tema, saida}) {
+/** @param {{definicao: any, tema: string, saida: string, destinoBackup?: string}} opcoes */
+async function capturarPorte({definicao, tema, saida, destinoBackup = ''}) {
   const binario = binarioPorte();
   const iso = criarBaseIsolada(`altura-linha-${definicao.id}-porte`);
-  const estadoMontado = montarEstadoTravado(definicao.estado, {
-    ...opcoesDaTela(definicao, tema), lado: 'porte', raiz: iso.runtimeDir, tema, instanteMs: INSTANTE_CONGELADO_MS,
-  });
+  const estadoMontado = montarEstadoTravado(definicao.estado,
+    opcoesMontagem({definicao, tema, lado: 'porte', raiz: iso.runtimeDir, destinoBackup}));
   const casca = iso.runtimeDir;
   conferirSementeSintetica(casca, MARCADOR_PADRAO);
   const finsAntes = contarFinsEstrutura(casca);
@@ -238,51 +244,59 @@ async function capturarPorte({definicao, tema, saida}) {
 /** @param {{definicao: any, tema: string, saida: string}} opcoes */
 async function executar({definicao, tema, saida}) {
   const id = definicao.id;
-  console.log(`par estrutural da tela ${id} (${tema}) em estado travado`);
-  const ladoFiel = await capturarFiel({definicao, tema, saida});
-  const ladoPorte = await capturarPorte({definicao, tema, saida});
-  const caminhoFiel = path.join(saida, `${id}-${tema}-fiel.json`);
-  const caminhoPorte = path.join(saida, `${id}-${tema}-porte.json`);
-  const caminhoRenorm = path.join(saida, `${id}-${tema}-porte-renorm.json`);
-  const caminhoRelatorio = path.join(saida, `${id}-${tema}-estrutural.txt`);
-  const caminhoEstado = path.join(saida, `${id}-${tema}-estado.json`);
-  /* Par recusado sem dizer o campo não se investiga: guarda as projeções. */
-  for (const [nomeLado, ladoPar] of /** @type {const} */ ([['fiel', ladoFiel], ['porte', ladoPorte]])) {
-    if (ladoPar.conferencia?.ok) continue;
-    const caminhoProjecao = path.join(saida, `${id}-${tema}-projecao-${nomeLado}.json`);
-    writeFileSync(caminhoProjecao, `${JSON.stringify(ladoPar.conferencia?.projecao ?? null, null, 2)}\n`);
-    console.log(`estado do ${nomeLado} não confere: ${(ladoPar.conferencia?.divergencias ?? ['sem conferência']).join('; ')}; projeção em ${caminhoProjecao}`);
-  }
-  const metadadoEstado = metadadoDoPar(definicao.estado, ladoFiel, ladoPorte);
-  writeFileSync(caminhoEstado, `${JSON.stringify(metadadoEstado, null, 2)}\n`);
-  console.log(`estado travado (${id} ${tema}): estado=${definicao.estado} hash=${metadadoEstado.hashDeclarado} hashFiel=${metadadoEstado.hashFiel} hashPorte=${metadadoEstado.hashPorte} valido=${metadadoEstado.valido}`);
-  if (!metadadoEstado.valido) {
-    throw new Error(`PAR INVÁLIDO (${id} ${tema}): hashDeclarado=${JSON.stringify(metadadoEstado.hashDeclarado)} hashFiel=${JSON.stringify(metadadoEstado.hashFiel)} hashPorte=${JSON.stringify(metadadoEstado.hashPorte)} divergenciaBoot=${JSON.stringify(metadadoEstado.divergenciaBoot)}; esperado hashFiel === hashPorte === hashDeclarado com valido=true`);
-  }
-  const despejoFiel = expandirDespejo(JSON.parse(readFileSync(caminhoFiel, 'utf8')));
-  const despejoPorte = expandirDespejo(JSON.parse(readFileSync(caminhoPorte, 'utf8')));
-  const {prefixoFiel} = escreverRenormPorte({despejoFiel, despejoPorte, escopo: definicao.escopo, caminhoRenorm});
-  rmSync(caminhoRelatorio, {force: true});
-  let saidaComparador = '';
-  let codigoComparador = 0;
+  const pastaDestino = definicao.precisaDestinoBackup === true
+    ? mkdtempSync(path.join(tmpdir(), `summa-par-tela-${id}-destino-`))
+    : '';
+  const destinoBackup = pastaDestino ? path.join(pastaDestino, 'backup-destino') : '';
   try {
-    const r = await execFileP('node', [
-      path.join(RAIZ_SCRIPTS, 'estrutural-comparar.mjs'),
-      caminhoFiel, caminhoRenorm, caminhoRelatorio, ladoFiel.runtime, ladoPorte.casca, caminhoEstado,
-    ], {env: {...process.env, ESTRUTURA_ESCOPO: prefixoFiel}});
-    saidaComparador = `${r.stdout}\n${r.stderr}`;
-  } catch (erro) {
-    codigoComparador = erro.code ?? 1;
-    saidaComparador = `${erro.stdout || ''}\n${erro.stderr || ''}`;
+    console.log(`par estrutural da tela ${id} (${tema}) em estado travado`);
+    const ladoFiel = await capturarFiel({definicao, tema, saida, destinoBackup});
+    const ladoPorte = await capturarPorte({definicao, tema, saida, destinoBackup});
+    const caminhoFiel = path.join(saida, `${id}-${tema}-fiel.json`);
+    const caminhoPorte = path.join(saida, `${id}-${tema}-porte.json`);
+    const caminhoRenorm = path.join(saida, `${id}-${tema}-porte-renorm.json`);
+    const caminhoRelatorio = path.join(saida, `${id}-${tema}-estrutural.txt`);
+    const caminhoEstado = path.join(saida, `${id}-${tema}-estado.json`);
+    /* Par recusado sem dizer o campo não se investiga: guarda as projeções. */
+    for (const [nomeLado, ladoPar] of /** @type {const} */ ([['fiel', ladoFiel], ['porte', ladoPorte]])) {
+      if (ladoPar.conferencia?.ok) continue;
+      const caminhoProjecao = path.join(saida, `${id}-${tema}-projecao-${nomeLado}.json`);
+      writeFileSync(caminhoProjecao, `${JSON.stringify(ladoPar.conferencia?.projecao ?? null, null, 2)}\n`);
+      console.log(`estado do ${nomeLado} não confere: ${(ladoPar.conferencia?.divergencias ?? ['sem conferência']).join('; ')}; projeção em ${caminhoProjecao}`);
+    }
+    const metadadoEstado = metadadoDoPar(definicao.estado, ladoFiel, ladoPorte);
+    writeFileSync(caminhoEstado, `${JSON.stringify(metadadoEstado, null, 2)}\n`);
+    console.log(`estado travado (${id} ${tema}): estado=${definicao.estado} hash=${metadadoEstado.hashDeclarado} hashFiel=${metadadoEstado.hashFiel} hashPorte=${metadadoEstado.hashPorte} valido=${metadadoEstado.valido}`);
+    if (!metadadoEstado.valido) {
+      throw new Error(`PAR INVÁLIDO (${id} ${tema}): hashDeclarado=${JSON.stringify(metadadoEstado.hashDeclarado)} hashFiel=${JSON.stringify(metadadoEstado.hashFiel)} hashPorte=${JSON.stringify(metadadoEstado.hashPorte)} divergenciaBoot=${JSON.stringify(metadadoEstado.divergenciaBoot)}; esperado hashFiel === hashPorte === hashDeclarado com valido=true`);
+    }
+    const despejoFiel = expandirDespejo(JSON.parse(readFileSync(caminhoFiel, 'utf8')));
+    const despejoPorte = expandirDespejo(JSON.parse(readFileSync(caminhoPorte, 'utf8')));
+    const {prefixoFiel} = escreverRenormPorte({despejoFiel, despejoPorte, escopo: definicao.escopo, caminhoRenorm});
+    rmSync(caminhoRelatorio, {force: true});
+    let saidaComparador = '';
+    let codigoComparador = 0;
+    try {
+      const r = await execFileP('node', [
+        path.join(RAIZ_SCRIPTS, 'estrutural-comparar.mjs'),
+        caminhoFiel, caminhoRenorm, caminhoRelatorio, ladoFiel.runtime, ladoPorte.casca, caminhoEstado,
+      ], {env: {...process.env, ESTRUTURA_ESCOPO: prefixoFiel}});
+      saidaComparador = `${r.stdout}\n${r.stderr}`;
+    } catch (erro) {
+      codigoComparador = erro.code ?? 1;
+      saidaComparador = `${erro.stdout || ''}\n${erro.stderr || ''}`;
+    }
+    console.log(`comparador estrutural (${id} ${tema}, escopo ${prefixoFiel}): ${saidaComparador.trim()} (código ${codigoComparador})`);
+    if (!existsSync(caminhoRelatorio)) {
+      throw new Error(`comparador não gerou relatório em ${caminhoRelatorio} (recebido: arquivo ausente; esperado relatório textual do escopo ${prefixoFiel})`);
+    }
+    if (codigoComparador !== 0) {
+      throw new Error(`PAR RECUSADO (${id} ${tema}): comparação estrutural com código ${codigoComparador} no escopo ${prefixoFiel}; ver ${caminhoRelatorio}`);
+    }
+    console.log(`par válido (${id} ${tema}): estado=${definicao.estado} hash=${metadadoEstado.hashDeclarado} escopo=${prefixoFiel}; relatório em ${caminhoRelatorio}`);
+  } finally {
+    if (pastaDestino) rmSync(pastaDestino, {recursive: true, force: true});
   }
-  console.log(`comparador estrutural (${id} ${tema}, escopo ${prefixoFiel}): ${saidaComparador.trim()} (código ${codigoComparador})`);
-  if (!existsSync(caminhoRelatorio)) {
-    throw new Error(`comparador não gerou relatório em ${caminhoRelatorio} (recebido: arquivo ausente; esperado relatório textual do escopo ${prefixoFiel})`);
-  }
-  if (codigoComparador !== 0) {
-    throw new Error(`PAR RECUSADO (${id} ${tema}): comparação estrutural com código ${codigoComparador} no escopo ${prefixoFiel}; ver ${caminhoRelatorio}`);
-  }
-  console.log(`par válido (${id} ${tema}): estado=${definicao.estado} hash=${metadadoEstado.hashDeclarado} escopo=${prefixoFiel}; relatório em ${caminhoRelatorio}`);
 }
 
 async function principal() {

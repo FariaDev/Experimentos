@@ -62,6 +62,17 @@ const MENSAGENS_DESFECHO = {
   cancelled: 'freeModels.cancelled',
 };
 
+/** As mensagens-cabo fiéis de `keyStore.save` (`desk/opencode-key-store.cjs:107-110`):
+ *  U+E000 + chave. Numa linha de log com prefixo o `logText` não traduz
+ *  (`desk/desk-log.cjs:29`; `desk/src/i18n.mjs:78-79,258-260`), então a chave sai
+ *  crua como na 1.5.3 (`desk/opencode-host.cjs:203`). O desfecho vem do código
+ *  estável do host (`cofre.rs`, `CofreGravacao.outcome`), nunca do texto de `Err`. */
+const MENSAGENS_ERRO_GUARDAR_CHAVE = {
+  badKey: '\uE000err.opencode.badKey',
+  vaultUnavailable: '\uE000err.opencode.vaultUnavailable',
+  notEncrypted: '\uE000err.opencode.notEncrypted',
+};
+
 /**
  * A forma que o núcleo aceita como chave digitada (`typedKey` do
  * `freemodels.core.js`): 20 a 200 caracteres de `[0-9A-Za-z_-]`.
@@ -140,6 +151,14 @@ export function criarMetodosProvedores(deps) {
   /** Os textos de confirmação no idioma resolvido da UI (sem a
    *  dependência, o pt-BR dos fakes antigos). */
   const textosDeChave = () => TEXTOS_CONFIRMACAO_CHAVE_PROVEDORES[deps.idioma?.() === 'en' ? 'en' : 'pt-BR'];
+
+  /** A linha fiel da recusa ao guardar a chave (`desk/opencode-host.cjs:203`),
+   *  com a mensagem-cabo da causa; o texto do keyring e a chave nunca entram.
+   *  @param {string} desfecho */
+  function registrarChaveNaoGuardada(desfecho) {
+    const chave = MENSAGENS_ERRO_GUARDAR_CHAVE[desfecho] || MENSAGENS_ERRO_GUARDAR_CHAVE.vaultUnavailable;
+    registrarLogFiel('opencode', 'info', `chave não guardada: ${chave}`);
+  }
 
   /* Um diálogo de chave por vez (confirmKeyAberto fiel,
      opencode-host.cjs:86-89): a segunda pede e volta cancelada sem
@@ -229,15 +248,23 @@ export function criarMetodosProvedores(deps) {
   async function aceitarChave(chave, origem) {
     const teste = await testarChave(chave);
     if (!teste.ok) return {...teste, relinked: false};
-    let mascaraGuardada;
+    /** @type {any} */
+    let gravacao;
     try {
-      mascaraGuardada = String((await invoke('casca_cofre_gravar', {chave})) || teste.masked);
-    } catch (erro) {
-      /* opencode-host.cjs:203: o motivo da recusa do cofre vai ao log fiel. */
-      const mensagem = erro instanceof Error ? erro.message : String(erro);
-      registrarLogFiel('opencode', 'info', `chave não guardada: ${mensagem}`);
+      gravacao = await invoke('casca_cofre_gravar', {chave});
+    } catch {
+      /* opencode-host.cjs:203: recusa do cofre (ponte fora do contrato) grava a
+         chave crua fiel, não o texto do keyring/cofre. */
+      registrarChaveNaoGuardada('vaultUnavailable');
       return {ok: false, outcome: 'vault', message: MENSAGENS_DESFECHO.vault, masked: teste.masked, relinked: false};
     }
+    const desfechoCofre = String(gravacao?.outcome || '');
+    if (desfechoCofre !== 'ok') {
+      /* opencode-host.cjs:203: a recusa do cofre grava a chave crua fiel da causa. */
+      registrarChaveNaoGuardada(desfechoCofre);
+      return {ok: false, outcome: 'vault', message: MENSAGENS_DESFECHO.vault, masked: teste.masked, relinked: false};
+    }
+    const mascaraGuardada = String(gravacao?.masked || teste.masked);
     await deps.aplicarEstado({opencodeModel: ''});
     /* opencode-host.cjs:207: a chave guardada com sucesso vai ao log fiel. */
     registrarLogFiel('opencode', 'info', `chave guardada (${origem})`);
@@ -386,8 +413,10 @@ export function criarMetodosProvedores(deps) {
         if (outcome === 'authFile') {
           registrarLogFiel('opencode', 'info', `auth.json do OpenCode não lido: ${uso.code || 'ilegível'}`);
         } else if (outcome === 'vault') {
-          /* O teste da chave passou antes de o cofre recusar a gravação. */
+          /* O teste da chave passou antes de o cofre recusar a gravação;
+             a 1.5.3 (`opencode-host.cjs:202-204`) loga o teste e a recusa. */
           registrarLogFiel('opencode', 'info', 'teste da chave: ok');
+          registrarChaveNaoGuardada('vaultUnavailable');
         } else if (outcome !== 'noKey') {
           /* opencode-host.cjs:193: o teste da chave do auth.json vai ao log fiel. */
           registrarLogFiel('opencode', 'info', `teste da chave: ${outcome}`);
