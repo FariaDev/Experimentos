@@ -422,6 +422,7 @@ async function capturarLinhasDaJanela(idJanela) {
       bitsPorPixel: bruto.bitsPorPixel,
       bytesPorLinha: bruto.bytesPorLinha,
       linhas,
+      previa: Array.isArray(bruto.previa) ? bruto.previa : [],
     },
   };
 }
@@ -522,7 +523,7 @@ async function aguardarBarraOculta(oculta, idJanela, passo) {
     await esperar(120);
   }
   const detalhe = erro instanceof Error ? erro.message : 'barra não voltou a ficar oculta';
-  throw new Error(`${detalhe} (última captura ${ultima ? descreverCaptura(ultima) : 'ausente'} após 10 s)`);
+  throw new Error(`${detalhe} (última captura ${ultima ? descreverCaptura(ultima) : 'ausente'} após 10 s${ultima?.previa?.length ? `; prévia=${ultima.previa.join('|')}` : ''})`);
 }
 
 /**
@@ -735,10 +736,14 @@ async function provarMenuAltJanelaSidechat(binario) {
       /clique sempre-no-topo \(religar\) feito/, 'fim dos cliques da sonda detach no sidechat', 30000);
     await esperar(1200);
     console.log(`[menu-alt-linux] janelas do pid=${filho.pid}: principal=${principal.id} lateral=${lateral.id} (${lateral.geometria.width}x${lateral.geometria.height}+${lateral.geometria.x}+${lateral.geometria.y})`);
-    return await provarMenuAltDaJanela(lateral.id, {
-      rotulo: `sidechat:${normalizarIdX11(lateral.id)}`,
-      perdaDeFoco: async () => { await focarJanelaDaProva(principal.id, 'principal'); },
-    });
+    try {
+      return await provarMenuAltDaJanela(lateral.id, {
+        rotulo: `sidechat:${normalizarIdX11(lateral.id)}`,
+        perdaDeFoco: async () => { await focarJanelaDaProva(principal.id, 'principal'); },
+      });
+    } catch (falha) {
+      throw new Error(`${falha instanceof Error ? falha.message : String(falha)} [appLogTail=${JSON.stringify(lerLog().slice(-3000))}]`);
+    }
   } finally {
     await encerrarFilho(filho);
   }

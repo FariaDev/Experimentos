@@ -99,12 +99,29 @@ def main():
             "u": uniforme,
         })
     lib.XFree(imagem_ptr)
+    # Prévia ASCII (40x20, brilho) só para diagnóstico no log do CI.
+    previa = []
+    if bits_por_pixel in (24, 32):
+        passo_x = max(1, largura_img // 40)
+        passo_y = max(1, altura_img // 20)
+        simbolos = " .:-=+*#%@"
+        for gy in range(min(20, altura_img)):
+            y = gy * passo_y
+            linha = bruto[y * bpl:(y + 1) * bpl]
+            letras = []
+            for gx in range(min(40, largura_img)):
+                off = gx * passo_x * 4
+                b, g, r = linha[off], linha[off + 1], linha[off + 2]
+                lum = (r * 299 + g * 587 + b * 114) // 1000
+                letras.append(simbolos[min(9, lum * 10 // 256)])
+            previa.append("".join(letras))
     print(json.dumps({
         "largura": largura_img,
         "altura": altura_img,
         "bitsPorPixel": bits_por_pixel,
         "bytesPorLinha": bpl,
         "linhas": linhas,
+        "previa": previa,
     }))
 
 
