@@ -21,7 +21,7 @@ const RAIZ_TAURI = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const SCRIPTS = path.join(RAIZ_TAURI, 'scripts');
 const CLI = path.join(SCRIPTS, 'capturar-par-tela.mjs');
 
-const ESPERADAS = ['backup', 'busca', 'leitores', 'marcas', 'marcas-form', 'notas', 'tutor-state'];
+const ESPERADAS = ['backup', 'backup-previa', 'backup-restaurar', 'busca', 'leitores', 'marcas', 'marcas-form', 'notas', 'tutor-state'];
 
 function comBase(usar) {
   const base = mkdtempSync(path.join(tmpdir(), 'par-telas-'));
