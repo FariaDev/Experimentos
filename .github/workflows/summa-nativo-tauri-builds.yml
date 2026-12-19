@@ -33,6 +33,16 @@ on:
         description: "Medir o Tutor real no Linux/WebKitGTK (Xvfb + DPR 2, job dois-monitores-linux)"
         type: boolean
         default: false
+      # Fatia medir-rolagem-thin-linux: mede a largura da barra fina
+      # (`scrollbar-width:thin`) do `.model-list` no WebKitGTK (Host
+      # OpenCode) reaproveitando o mesmo build debug do job
+      # dois-monitores-linux. Desligada por padrão: push nenhum paga os
+      # passos; só o dispatch manual com `-f medir_rolagem_linux=true`
+      # roda a medição.
+      medir_rolagem_linux:
+        description: "Medir a barra fina do popover de modelos no Linux/WebKitGTK (job dois-monitores-linux)"
+        type: boolean
+        default: false
   push:
     paths:
       - "summa-nativo/tauri/**"
@@ -906,4 +916,43 @@ jobs:
         with:
           name: tutor-linux-webkitgtk
           path: summa-nativo/tauri/provas-tutor-linux/
+          if-no-files-found: warn
+
+      # Fatia medir-rolagem-thin-linux: mede no WebKitGTK a largura da
+      # linha e da barra `scrollbar-width:thin` do `.model-list` com a
+      # sonda `modelosrolagem` já existente e o tutor fake, no mesmo
+      # binário debug do job. Só roda no dispatch manual acima; nenhum
+      # push paga a medição. Hard-fail apenas se a medição não sair — o
+      # aceite da largura é decisão do Duet.
+      - name: Medir barra fina do popover de modelos Linux/WebKitGTK (Xvfb)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.medir_rolagem_linux == true }}
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: |
+          command -v xdotool >/dev/null || { echo "BLOQUEIO: xdotool indisponível"; exit 1; }
+          BIN="$GITHUB_WORKSPACE/summa-nativo/tauri/src-tauri/target/debug/summa-nativo-tauri"
+          test -x "$BIN" || { echo "BLOQUEIO: binário debug ausente em $BIN"; exit 1; }
+          # Xvfb próprio (:97): 1600x1000 a 96 dpi (DPR 1) comporta a
+          # janela 1100×700 na posição da semente (40,50).
+          Xvfb :97 -screen 0 1600x1000x24 -dpi 96 -nolisten tcp -ac -noreset > /tmp/xvfb-rolagem-linux.log 2>&1 &
+          XVFB_PID=$!
+          trap 'kill "$XVFB_PID" 2>/dev/null || true' EXIT
+          export DISPLAY=:97
+          for tentativa in $(seq 1 40); do
+            xrandr --query >/dev/null 2>&1 && break
+            sleep 0.25
+          done
+          xrandr --query
+          mkdir -p provas-rolagem-linux
+          for tema in claro escuro; do
+            node scripts/provar-tauri-opencode-rolagem-linux.mjs --binario "$BIN" --tema "$tema" --saida provas-rolagem-linux
+          done
+          cat provas-rolagem-linux/resumo-*.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Artefato medição barra fina Linux (WebKitGTK)
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.medir_rolagem_linux == true }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: rolagem-linux-webkitgtk
+          path: summa-nativo/tauri/provas-rolagem-linux/
           if-no-files-found: warn
