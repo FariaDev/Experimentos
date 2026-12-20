@@ -1136,21 +1136,19 @@ pub fn casca_badge(app: AppHandle, n: i64) -> Result<(), String> {
         .map_err(|e| format!("casca_badge: recebido contagem {n}; esperado janela aceitando: {e}"))
 }
 
-/// Esquemas que o `openExternal` fiel aceita aqui: web e correio.
 fn esquema_permitido(url: &str) -> bool {
-    let minuscula = url.to_ascii_lowercase();
-    minuscula.starts_with("https://") || minuscula.starts_with("http://") || minuscula.starts_with("mailto:")
+    url.starts_with("https://")
 }
 
 #[tauri::command]
 pub fn casca_abrir_externo(url: String) -> Result<(), String> {
     if url.len() > 2048 || !esquema_permitido(&url) {
         return Err(format!(
-            "casca_abrir_externo: recebido url {url:?}; esperado url http(s) ou mailto de até 2048 caracteres."
+            "casca_abrir_externo: esperado URL https:// de até 2048 caracteres."
         ));
     }
     crate::abrir_so::abrir_url(&url)
-        .map_err(|e| format!("casca_abrir_externo: recebido url {url:?}; esperado abertura pelo sistema: {e}"))
+        .map_err(|e| format!("casca_abrir_externo: esperado abertura pelo sistema: {e}"))
 }
 
 /// O resultado de um diálogo de arquivo: o caminho escolhido (ou `null` ao
@@ -1938,11 +1936,22 @@ mod testes_janela {
     }
 
     #[test]
-    fn externo_so_aceita_web_e_correio() {
+    fn externo_so_aceita_https() {
         assert!(esquema_permitido("https://opencode.ai/auth"));
-        assert!(esquema_permitido("mailto:a@b.c"));
         assert!(!esquema_permitido("file:///etc/passwd"));
         assert!(!esquema_permitido("javascript:alert(1)"));
+        assert!(!esquema_permitido("HTTPS://opencode.ai/auth"));
+        assert!(casca_abrir_externo(String::new()).is_err());
+        assert!(casca_abrir_externo(format!("https://example.test/{}", "a".repeat(2048))).is_err());
+    }
+
+    #[test]
+    fn externo_generico_recusa_esquemas_que_a_fiel_nao_abre() {
+        let permitidos = ["http://example.test/", "mailto:aluno@example.test"]
+            .into_iter()
+            .filter(|url| esquema_permitido(url))
+            .collect::<Vec<_>>();
+        assert!(permitidos.is_empty(), "esquemas extras: {permitidos:?}");
     }
 
     #[test]

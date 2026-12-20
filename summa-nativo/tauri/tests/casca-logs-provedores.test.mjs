@@ -20,11 +20,13 @@ const CHAVE = 'sk-teste-sintetico-0123456789abcdef';
  *   relinkTutor?: () => Promise<{relinked: boolean}>, detectado?: string}} [opcoes]
  */
 function montarProvedores(opcoes = {}) {
+  const chamadas = [];
   /** @type {Array<{area: string, level: string, msg: string}>} */
   const logs = [];
   let estado = {opencodeModel: ''};
   const deps = {
-    invoke: async (/** @type {string} */ comando) => {
+    invoke: async (/** @type {string} */ comando, args = {}) => {
+      chamadas.push([comando, args]);
       if (comando === 'casca_cofre_testar') return opcoes.cofreTestar ?? {outcome: 'ok', masked: 'sk-••••cdef'};
       if (comando === 'casca_cofre_gravar') {
         if (opcoes.gravarErro !== undefined) throw opcoes.gravarErro;
@@ -51,6 +53,10 @@ function montarProvedores(opcoes = {}) {
     },
     tutorLigado: () => opcoes.tutorLigado === true,
     tutorHttp: opcoes_tutorHttp(opcoes),
+    tutorOAuthIniciar: async (/** @type {string} */ integrationId, /** @type {string} */ methodId) => {
+      chamadas.push(['casca_tutor_oauth_iniciar', {integrationId, methodId}]);
+      return opcoes_tutorHttp(opcoes)('POST', `/api/integration/${integrationId}/connect/oauth`, {methodID: methodId});
+    },
     tutorBinario: () => 'opencode-fake',
     lerEstado: () => estado,
     aplicarEstado: async (/** @type {Record<string, any>} */ patch) => { estado = {...estado, ...patch}; },
@@ -59,7 +65,7 @@ function montarProvedores(opcoes = {}) {
     binarioConfigurado: () => '',
     idioma: () => 'pt-BR',
   };
-  return {metodos: criarMetodosProvedores(/** @type {any} */ (deps)), logs, estadoDe: () => estado};
+  return {metodos: criarMetodosProvedores(/** @type {any} */ (deps)), logs, chamadas, estadoDe: () => estado};
 }
 
 /** @param {{tutorHttp?: (metodo: string, rota: string, corpo?: unknown) => Promise<{status: number, payload: any}>}} opcoes */
@@ -383,6 +389,24 @@ test('logs 1.5.3 provedores: login OAuth aberto grava opencode/info sem URL nem 
     {area: 'opencode', level: 'info', msg: 'login openai por device: tentativa aberta'},
   ]);
   assert.ok(!JSON.stringify(cena.logs).includes('segredo-sintetico'), 'URL de autorização não entra no log');
+});
+
+test('login OAuth HTTP abre e reabre pelo ID da tentativa, nunca pela URL do renderer', async () => {
+  const url = 'http://example.test/oauth';
+  const cena = montarProvedores({
+    tutorLigado: true,
+    tutorHttp: async () => ({status: 200, payload: {data: {attemptID: 'con_http', url}}}),
+  });
+  assert.equal((await cena.metodos.opencodeProviderLoginOpen({attemptID: 'desconhecida'})).outcome, 'expired');
+  const inicio = await cena.metodos.opencodeProviderLoginStart({integrationID: 'openai', methodID: 'device'});
+  assert.equal(inicio.url, url);
+  assert.equal(inicio.browser, true);
+  assert.deepEqual(await cena.metodos.opencodeProviderLoginOpen({attemptID: 'con_http'}), {ok: true});
+  assert.deepEqual(cena.chamadas, [
+    ['casca_tutor_oauth_iniciar', {integrationId: 'openai', methodId: 'device'}],
+    ['casca_tutor_oauth_abrir', {attemptId: 'con_http'}],
+    ['casca_tutor_oauth_abrir', {attemptId: 'con_http'}],
+  ]);
 });
 
 test('logs 1.5.3 provedores: login por chave completo grava opencode/info', async () => {

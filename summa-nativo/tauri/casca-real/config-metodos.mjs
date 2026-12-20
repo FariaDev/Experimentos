@@ -780,8 +780,8 @@ export function criarMetodosConfig(deps) {
       }
       const url = typeof alvo === 'string' ? alvo : String(alvo?.url || '');
       deps.registrarReal('openExternal', url);
-      if (!/^https?:\/\//i.test(url) && !/^mailto:/i.test(url)) {
-        throw new Error(`URL inválida: ${url}. Use http, https ou mailto.`);
+      if (!url.startsWith('https://')) {
+        throw new Error('URL inválida. Use https.');
       }
       await deps.invoke('casca_abrir_externo', {url});
     },

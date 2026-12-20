@@ -3636,6 +3636,8 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 const metodosProvedoresB6 = criarMetodosProvedores({
   invoke, registrarReal, registrarChamada, registrarLogFiel,
   tutorLigado, tutorHttp,
+  tutorOAuthIniciar: (integrationId, methodId) => invoke('casca_tutor_oauth_iniciar', {integrationId, methodId})
+    .catch((erro) => { throw erroDeTransporteTutor(erro); }),
   /* Listar provedores sobe o servidor, como o `acquireAuth` fiel:
      abrir Configurações não depende de a ponte já estar ligada. */
   garantirTutor: async () => { await garantirTutor(); },
