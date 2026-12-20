@@ -435,7 +435,7 @@ function criarInvocadorComponentesFalso() {
         atualizadorDisponivel: true, atualizadorCheck: false, rolarCasca: false,
       };
     }
-    if (comando === 'casca_config_ler') return {xournalPath: '/Applications/Xournal++.app'};
+    if (comando === 'casca_config_ler') return {existe: true, config: {xournalPath: '/Applications/Xournal++.app'}, vault_existe: false};
     if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
     if (comando === 'casca_menu_atualizar') return 6;
     if (comando === 'verificar_atualizacao') return {disponivel: false, versao: null, notas: null, versaoAtual: '0.1.0'};

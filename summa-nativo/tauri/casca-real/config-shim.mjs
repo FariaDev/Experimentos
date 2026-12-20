@@ -486,10 +486,13 @@ export function withHiddenCourses(
 }
 
 /**
- * O `config.json` inteiro normalizado, com a regra `keepSaved` dos
- * executáveis fiéis: vazio, o guardado, ou o que a sessão entregou num
- * diálogo/pick; o resto volta ao guardado (nunca um caminho digitado solto
- * vira executável sem passar pelo seletor).
+ * O `config.json` inteiro normalizado. Sem `guardada` é o `normalize` fiel de
+ * leitura (`desk/config.cjs:192-214`): o que veio do disco (inclusive os
+ * executáveis salvos/autodetectados) fica. Com `guardada`, aplica a regra
+ * `keepSaved` dos executáveis fiéis (`desk/executable-host.cjs:54-62`): vazio,
+ * o guardado, ou o que a sessão entregou num diálogo/pick; o resto volta ao
+ * guardado (nunca um caminho digitado solto vira executável sem passar pelo
+ * seletor).
  * @param {unknown} bruto
  * @param {{guardada?: Record<string, any> | null, entregues?: Map<string, Set<string>> | Set<string>, aoIgnorarExecutavel?: (campo: string) => void}} [opcoes]
  * @returns {Record<string, any>}
@@ -517,15 +520,17 @@ export function normalizarConfig(bruto, opcoes = {}) {
     hiddenCourses: ocultas,
     desk: normalizarDeskConfig(fonte.desk),
   };
-  for (const campo of CAMPOS_EXECUTAVEIS_CONFIG) {
-    const guardado = guardada && typeof guardada[campo] === 'string' ? guardada[campo] : '';
-    const pedido = config[campo];
-    const entreguesDoCampo = entregues instanceof Map
-      ? (entregues.get(campo) || new Set())
-      : entregues;
-    const aceito = pedido === '' || pedido === guardado || entreguesDoCampo.has(pedido);
-    if (!aceito && typeof opcoes.aoIgnorarExecutavel === 'function') opcoes.aoIgnorarExecutavel(campo);
-    config[campo] = aceito ? pedido : guardado;
+  if (guardada) {
+    for (const campo of CAMPOS_EXECUTAVEIS_CONFIG) {
+      const guardado = guardada && typeof guardada[campo] === 'string' ? guardada[campo] : '';
+      const pedido = config[campo];
+      const entreguesDoCampo = entregues instanceof Map
+        ? (entregues.get(campo) || new Set())
+        : entregues;
+      const aceito = pedido === '' || pedido === guardado || entreguesDoCampo.has(pedido);
+      if (!aceito && typeof opcoes.aoIgnorarExecutavel === 'function') opcoes.aoIgnorarExecutavel(campo);
+      config[campo] = aceito ? pedido : guardado;
+    }
   }
   return config;
 }

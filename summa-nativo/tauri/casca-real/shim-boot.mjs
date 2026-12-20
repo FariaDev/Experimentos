@@ -4832,11 +4832,13 @@ async function pdfAutorizarExecutor12(resolvido) {
   }
 }
 
-/** O caminho do Xournal++ da config do vault (vazio = `xournalpp` do PATH). */
+/** O caminho do Xournal++ da config do vault (vazio = `xournalpp` do PATH).
+ *  `casca_config_ler` devolve o wrapper `ConfigLida` (`config.rs:558-570`): o
+ *  caminho salvo mora em `config.xournalPath`. */
 async function xournalPathExecutor12() {
   try {
-    const cfg = await invoke('casca_config_ler');
-    return String(cfg?.xournalPath || '');
+    const lida = await invoke('casca_config_ler');
+    return String(lida?.config?.xournalPath || '');
   } catch {
     return '';
   }

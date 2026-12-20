@@ -25,7 +25,9 @@ let abrirCaminhoFalha = false;
 let estadoSrv = null;
 /** @type {Map<string, string>} */
 const conversasSrv = new Map();
-let configLer = {xournalPath: '/Applications/Xournal++.app'};
+/* Forma inválida (sem `config`/`existe`): os testes de boot deste arquivo
+   ficam no modo legado; o teste do openXournal define a ConfigLida real. */
+let configLer = {};
 
 globalThis.window = globalThis;
 globalThis.location = {search: '', href: 'tauri://localhost/casca.html'};
@@ -155,9 +157,10 @@ test('openXournal: abre o alvo resolvido via comando Rust; falha vira launchFail
   try {
     await assert.rejects(() => desk.openXournal(), /Não foi possível abrir o Xournal\+\+ \(.*\)\. O caminho nas Configurações deve apontar para o executável do Xournal\+\+; recebido \/Applications\/Xournal\+\+\.app\./);
   } finally { abrirCaminhoFalha = false; }
-  configLer = {xournalPath: '/opt/Xournal++.app'};
+  configLer = {existe: true, config: {xournalPath: '/opt/Xournal++.app'}, vault_existe: false};
   await desk.openXournal();
   assert.ok(comandos.some(([c, a]) => c === 'casca_abrir_caminho' && a?.caminho === '/opt/Xournal++.app'));
+  configLer = {};
 });
 
 test('ambitusInk: status desligado fiel, set recusa nomeada sem ponte e valida payload', async () => {
