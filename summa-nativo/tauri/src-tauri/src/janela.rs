@@ -1150,8 +1150,14 @@ fn modo_teste_link_externo_de(valor: Option<&str>) -> bool {
     valor == Some("1")
 }
 
+#[cfg(debug_assertions)]
 fn modo_teste_link_externo() -> bool {
     modo_teste_link_externo_de(std::env::var("DESK_TEST").ok().as_deref())
+}
+
+#[cfg(not(debug_assertions))]
+fn modo_teste_link_externo() -> bool {
+    false
 }
 
 #[tauri::command]
@@ -1184,7 +1190,7 @@ fn validar_url_externa(url: &str) -> Result<reqwest::Url, String> {
 }
 
 fn destino_conhecido(url: &reqwest::Url) -> bool {
-    if url.scheme() != "https" {
+    if url.scheme() != "https" || !url.username().is_empty() || url.password().is_some() {
         return false;
     }
     let caminho = url.path().to_ascii_lowercase();
@@ -1231,9 +1237,9 @@ async fn abrir_externo_confirmado<F: std::future::Future<Output = bool>>(
     if !dispensa_confirmacao && !confirmar(detalhe_link(&parsed, label)).await {
         return Ok(());
     }
-    /* A 1.5.3 usa a URL parseada só para decidir/mostrar; quem abre recebe a
-       string original (`open-external-host.mts:85`). */
-    abrir(url)
+    /* Endurecimento sobre `open-external-host.mts:103,105`: abre `parsed.as_str()`
+       para que o SO/navegador receba exatamente a URL normalizada e exibida. */
+    abrir(parsed.as_str())
 }
 
 async fn confirmar_link_nativo(janela: &tauri::WebviewWindow, detalhe: String) -> bool {
@@ -2070,6 +2076,14 @@ mod testes_janela {
             )).unwrap();
             assert_eq!(abertas, if confirmar { vec![url] } else { vec![] });
         }
+        // Normaliza tab/backslash/segmentos `.` antes de entregar ao SO.
+        let mut abertas = Vec::new();
+        tauri::async_runtime::block_on(abrir_externo_confirmado(
+            "https://summa-validation.test/a/../b\\c\td", None, false, false,
+            |_| std::future::ready(true),
+            |destino| { abertas.push(destino.to_string()); Ok(()) },
+        )).unwrap();
+        assert_eq!(abertas, vec!["https://summa-validation.test/b/cd"]);
     }
 
     #[test]
@@ -2148,6 +2162,8 @@ mod testes_janela {
             ("https://github.com/FariaDev/summa/releases/..%2f..%2fevil", false),
             ("https://github.com/FariaDev/summa/releases/..%5c..%5cevil", false),
             ("https://github.com/FariaDev/summa/releases/%2e%2e/evil", false),
+            ("https://evil.com:foo@github.com/FariaDev/summa/releases/tag/v1", false),
+            ("https://user@github.com/FariaDev/summa/releases/tag/v1", false),
         ] {
             let parsed = reqwest::Url::parse(url).unwrap();
             assert_eq!(destino_conhecido(&parsed), conhecido, "{url}");

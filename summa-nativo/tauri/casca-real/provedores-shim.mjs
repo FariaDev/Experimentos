@@ -542,8 +542,8 @@ export function criarMetodosProvedores(deps) {
         if (resposta.status < 200 || resposta.status >= 300) return {status: 'failed', outcome: falhaPorStatusProvedores(resposta.status)};
         const proximo = normalizeAttemptStatus(resposta.payload);
         if (proximo.status !== 'complete') return proximo;
-        const relink = tentativa.relinked ? {relinked: false} : await religarAposLoginProvedor();
         await removerTentativaOAuth(id);
+        const relink = tentativa.relinked ? {relinked: false} : await religarAposLoginProvedor();
         /* opencode-providers-host.cjs:223: login OAuth completo vai ao log fiel. */
         registrarLogFiel('opencode', 'info', `login ${tentativa.integrationID}: completo`);
         return {status: 'complete', ...relink};
