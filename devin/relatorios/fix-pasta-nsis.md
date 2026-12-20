@@ -52,16 +52,22 @@ intermitente nem atribui a falha histórica ao instalador.
   de teste sem resumo final. Os dois problemas
   já foram observados na mesma base na rodada anterior. Não apliquei
   a correção de cache de outra tarefa.
-- [CI no SHA rebaseado](https://github.com/FariaDev/Experimentos/commit/3a84589badbd302ce8ff7fb5204cc0ea12e8c9cd/checks):
-  as checagens rápidas dos três SOs passaram. A matriz completa
-  `testes (linux)`, `testes (macos)` e `testes (windows)`
-  (jobs 156303584021, 156303584130 e 156303584040) ainda estava em
-  andamento. Os harnesses dedicados `test:janela` e
-  `test:atualizador` para bundle macOS não foram executados nesta VM.
+- [GitHub Actions, run 50653162290](https://github.com/FariaDev/Experimentos/actions/runs/50653162290),
+  no SHA de código rebaseado: as checagens rápidas dos três SOs
+  passaram. Na matriz completa,
+  [Linux](https://github.com/FariaDev/Experimentos/actions/runs/50653162290/job/156303584021)
+  passou (Node: 2.247 aprovados, 0 falhas; Rust: 579 aprovados,
+  0 falhas, 2 ignorados; `ALL PROOFS CHECK`).
+  Os jobs completos de
+  [macOS](https://github.com/FariaDev/Experimentos/actions/runs/50653162290/job/156303584130)
+  e [Windows](https://github.com/FariaDev/Experimentos/actions/runs/50653162290/job/156303584040)
+  ainda estavam em andamento. Os harnesses dedicados
+  `test:janela` e `test:atualizador` para bundle macOS não foram
+  executados nesta VM.
 
 **Veredito: parcial.** A tentativa de reprodução pelo Finish e o
 reteste de Folder foram concluídos; faltam a suíte Rust local verde
-e os resultados das suítes completas nos outros SOs.
+e os resultados das suítes completas pendentes no CI.
 
 ## Rodada 3
 
