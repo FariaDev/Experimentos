@@ -32,4 +32,19 @@ confirmada: o uso de um seletor bloqueante, por si só, não prova a causa.
 ## Verificação
 
 `npm.cmd install` no Windows: 45 pacotes adicionados; 0 vulnerabilidades.
-Reprodução local, log de exceção, teste vermelho/verde e suíte pendentes.
+
+- Referência executada também nesta VM: checkout da tag `v1.5.3` com
+  Electron 45.6.1, matéria sintética e perfil separado. Clicar em `Open`
+  abriu o seletor nativo do processo; selecionar `sintetico.pdf` mudou
+  o título da janela para `Summa — Curso Sintético Notas — p. 1`.
+- Suíte Node na base, Windows: `tests 2251`, `pass 2235`, `fail 0`,
+  `skipped 16`. `npm.cmd run check`: sintaxe OK em 731 arquivos;
+  guarda de sementes OK. `npm.cmd run test:parity`: 3 verificadores OK.
+- O `tauri-plugin-dialog` 2.9.0 recomenda a API bloqueante em contextos
+  assíncronos e despacha o seletor de arquivo por `run_on_main_thread`
+  para `rfd::AsyncFileDialog`; no Windows, o rfd 0.18 executa o seletor
+  COM em outro thread. Isso é evidência contra atribuir a exceção ao
+  uso de `async` + `blocking_pick_file` sem uma pilha nativa.
+
+Reprodução local do porte, log de exceção, teste vermelho/verde e suíte
+do binário Rust pendentes.
