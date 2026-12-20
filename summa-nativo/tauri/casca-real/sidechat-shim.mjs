@@ -1243,7 +1243,7 @@ export function criarLateral(deps) {
       .map((item) => ({nome: String(item?.nome || '').slice(0, 200), pagina: Math.max(1, Math.trunc(Number(item?.pagina)) || 1)}))
       .filter((item) => item.nome);
     const falaUsuario = {
-      role: 'user', content: [{type: 'text', text: mensagem}],
+      role: 'user', content: [{type: 'text', text: falada}],
       ...(cadernosVisiveis.length ? {notebooks: cadernosVisiveis} : {}),
       uuid: promptId,
     };
