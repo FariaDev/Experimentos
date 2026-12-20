@@ -16,6 +16,10 @@ NSIS oficial `Summa-Setup-1.5.3.exe`, SHA-256 `423c2f49d5a94251f6bbb5fabcd472b62
 
 [Capturas, mapas de diferença e metadados da referência](prova-r4-13-windows/). O porte Tauri debug registrou o mesmo frame de 1200×820 e viewport de 1198×819 via UI Automation nos dois temas. Na 1.5.3, a área de conteúdo rolável mede 755 CSS px de altura; Leitores, Recursos, Aparência e Pastas mostram barra clássica de 10 CSS px. Os conteúdos medem 898, 876, 1057 e 798 CSS px, com deslocamentos finais de 143, 121, 302 e 43 px, respectivamente, iguais nos dois temas. A rolagem no porte foi até os extremos com a roda física; não foi coletada a geometria DOM equivalente.
 
+### Barra de título clássica no porte
+
+Com `SUMMA_SYSTEM_TITLEBAR=1`, o log dos dois temas confirmou `[casca-barra] modo=system (barra do SO mantida)` (`summa-nativo/tauri/src-tauri/src/barra_titulo.rs:114–116,253–255`). Mesmo frame DWM `(48,49)–(1248,869)`, 1200×820 px @1×. `GetTitleBarInfo` retornou `(71,57)–(1247,80)`: **23 px** para o retângulo acessível da legenda. O cliente começa em `(49,80)`, a **31 px** do topo do frame, com viewport **1198×788 px** em [claro](prova-r4-13-windows/porte-claro-classic-titlebar.png) e [escuro](prova-r4-13-windows/porte-escuro-classic-titlebar.png). No [overlay padrão claro](prova-r4-13-windows/porte-claro-titlebar.png) o cliente começa em `(49,49)` e mede **1198×819 px**. Estes 31 px adicionais de faixa fora do cliente não são largura de barra de rolagem; os pares de Configurações acima foram capturados no overlay padrão.
+
 ## Comparação pixel a pixel
 
 Cada imagem RGB tem 984.000 pixels. Um pixel conta como diferente se pelo menos um dos três canais difere. A tabela mostra a contagem e o percentual sobre o frame inteiro, incluindo a moldura, sem realinhamento nem limiar. Nos arquivos `diff-*`, pixels diferentes aparecem em vermelho sobre a referência escurecida. Nenhum destes pares é prova de identidade visual.
