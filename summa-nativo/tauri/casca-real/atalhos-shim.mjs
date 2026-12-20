@@ -144,6 +144,13 @@ export function intencaoZoomJanela(evento) {
   return null;
 }
 
+/** @param {KeyboardEvent} evento @param {boolean} dialogoAberto */
+export function bloquearBuscaWebviewNoDialogo(evento, dialogoAberto) {
+  if (!dialogoAberto || evento.defaultPrevented || !evento.ctrlKey ||
+      evento.altKey || evento.shiftKey || evento.metaKey || evento.key.toLowerCase() !== 'f') return;
+  evento.preventDefault();
+}
+
 /**
  * Cria os três métodos do mapa de atalhos mais a instalação do ouvinte da
  * janela (uma vez por boot; sem `window`, vira só o estado, para os testes

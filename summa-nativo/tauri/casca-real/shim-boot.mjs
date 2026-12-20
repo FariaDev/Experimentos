@@ -47,7 +47,7 @@ import {criarConcessoesLeitor} from './pdf-grants-shim.mjs';
 import {criarMetodosGgbQuadro} from './ggb-quadro.mjs';
 import {criarCacheGgb} from './ggb-cache.mjs';
 import {appDoRotuloConferir, assinarMenuCheckConferir, criarMetodosConferir} from './conferir-shim.mjs';
-import {criarMetodosAtalhos, intencaoZoomJanela} from './atalhos-shim.mjs';
+import {bloquearBuscaWebviewNoDialogo, criarMetodosAtalhos, intencaoZoomJanela} from './atalhos-shim.mjs';
 import {criarMetodosConfig, mensagemDoErroInvoke} from './config-metodos.mjs';
 import {causaArg, causaTexto} from './erro-detalhe.mjs';
 import {idiomaDoLocaleSistema, idiomaSalvoNormalizado, normalizarIdiomaTutor, resolverPlataforma} from './config-shim.mjs';
@@ -3632,6 +3632,13 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
     }, 0);
   });
 }
+
+globalThis.document?.addEventListener?.('DOMContentLoaded', () => {
+  if (plataformaAtual() !== 'win32') return;
+  window.addEventListener('keydown', (evento) => {
+    bloquearBuscaWebviewNoDialogo(evento, Boolean(document.querySelector('dialog[open]')));
+  });
+}, {once: true});
 
 const metodosProvedoresB6 = criarMetodosProvedores({
   invoke, registrarReal, registrarChamada, registrarLogFiel,
