@@ -322,6 +322,135 @@ O próximo teste útil é usar a mesma sonda de `rfd` com uma aplicação
 Tauri mínima, antes e depois de criar a WebView2, na mesma sessão
 Windows, sem alterar simultaneamente os argumentos.
 
+## Bisseção do arranque e correção da dupla liberação
+
+O teste usa o release instalado pelo NSIS no mesmo Windows e
+perfis sintéticos novos por execução. A leitura do código não
+encontrou mutação concorrente de `HOME`, `USERPROFILE`, `APPDATA`
+ou `LOCALAPPDATA` no processo do porte: `isolamento-captura.mjs:253,287–289`
+monta o ambiente do filho antes de lançá-lo. O `set_var` de
+`isolamento_webview.rs:116` é Linux-only, antes do build do app.
+As outras mutações do porte encontradas são de teste. No Tauri
+2.13.0, `app.rs:2576–2584` só define
+`WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` para o runtime fixo; o
+instalador testado usa `downloadBootstrapper` (`tauri.conf.json:42–44`).
+
+O `CoInitializeEx` de `abrir_so.rs:175–185` pertence à abertura
+ou revelação explícita no Explorer, não ao seletor de PDF; os
+backends Wry 0.58.2 (`webview2/mod.rs:127`), Tao 0.38.0
+(`window.rs:1464–1486`) e rfd usam STA nos respectivos caminhos.
+`dirs-sys` 0.5.0 (`src/lib.rs:150–169`) usa
+`SHGetKnownFolderPath` por trás do resolvedor desktop do Tauri,
+por exemplo nos defaults da primeira execução (`config.rs:1218–1220`);
+essa chamada vem do assistente, que não é aberto no perfil semeado.
+Isso não exclui chamadas internas do Shell ou WebView2.
+
+| Grupo omitido/sonda | Quedas | Detalhe |
+| --- | ---: | --- |
+| Limpeza de órfãos OpenCode | 3/4 | 3 × `0xc000041d` |
+| Ambitus | 2/4 | 1 × `0xc0000005`, 1 × `0xc000041d` |
+| Monitores e ciclo de estudo | 3/4 | 2 × `0xc0000005`, 1 × `0xc000041d` |
+| Identificador do perfil WebView2 | 4/4 | 3 × `0xc0000005`, 1 × `0xc000041d` |
+| Plugin e setup de notificações | 0/4 | Diálogo encontrado; cancelamento não confirmado |
+| Todos os grupos acima | 0/4 | Diálogo encontrado; cancelamento não confirmado |
+| rfd antes de construir Tauri/WebView2 | 0/4 | 4 cancelamentos confirmados |
+| Tauri mínimo com WebView2, sem o setup do porte | 0/4 | 4 cancelamentos confirmados |
+
+A sonda pós-WebView2 roda no callback de setup, após o Tauri
+criar a janela da configuração (`tauri-2.13.0/src/app.rs:2890–2901`).
+Não foram desligados grupos inexistentes no cenário: atualização
+de boot requer `SUMMA_NATIVO_ATUALIZADOR=1` (`lib.rs:519`,
+`shim-boot.mjs:5636`); a migração retorna com `SUMMA_NATIVO_CASCA_DIR`
+(`lib.rs:229–232`); o tutor era fake; `ggb::diretorio_do_pack`
+só resolve o caminho no boot (`ggb.rs:42–47`), sem iniciar o
+cache de material. Os listeners de monitores/ciclo de estudo
+foram testados como um grupo; não há uma variante sem todos
+os listeners do renderer.
+
+No A/B de 20 execuções, a base caiu **16/20** (10 ×
+`0xc0000005`, 6 × `0xc000041d`); sem o plugin e o setup de
+notificações, **0/20**. Nos demais processos desse A/B, o
+diálogo foi encontrado, mas a automação com o botão Cancel não
+confirmou o retorno. Esse braço é só diagnóstico: desligar
+notificações não é a correção.
+
+No release NSIS corrigido foram **0/20 quedas, 20/20
+cancelamentos confirmados** (`bis-fixed 20 cancel-ok` encerrou a
+matriz). O log confirmou a gravação do atalho em 20/20 na
+base e em 20/20 no corrigido. No corrigido a automação enviou
+`WM_CLOSE` ao mesmo seletor nativo em vez de acionar o botão
+Cancel por UI Automation, e aguardou `<cancelado>` no log.
+Essa alteração só ocorre após o seletor abrir, não no caminho
+em que as quedas da base foram observadas.
+
+Na verificação visual do release corrigido, a Mesa abriu o
+seletor nativo com filtro PDF, aceitou `sintetico.pdf` e
+renderizou a página 1/3. Capturas locais:
+`C:/Users/Administrator/screenshots/summa-pdf-fix-picker.png`
+e `C:/Users/Administrator/screenshots/summa-pdf-fix-opened.png`.
+
+### Causa e paridade
+
+No release instalado, `lib.rs:2377` chama
+`notificacao::instalar_foco` → `garantir_atalho_iniciar` →
+`garantir_um_atalho` → `gravar_atalho`
+(`notificacao.rs:220–265,338–379,454–456`). A semente não
+contém o atalho do usuário e o log confirma `atalho Iniciar garantido`
+no boot da base. O executável em `target/debug` ou `target/release`
+pula a gravação (`notificacao.rs:204–208,235–238`).
+
+Na base, `gravar_atalho` alocava o buffer com `CoTaskMemAlloc`,
+entregava o buffer a um `PROPVARIANT` do tipo `VT_LPWSTR`
+e chamava `CoTaskMemFree` manualmente em `notificacao.rs:374`.
+O `Drop` do `PROPVARIANT` em windows-rs 0.62.2
+(`src/extensions/Win32/System/StructuredStorage.rs:32–36`)
+chama `PropVariantClear`, que libera o mesmo buffer. A dupla
+liberação acontece no arranque; os dumps anteriores mostram
+onde o heap corrompido se manifesta, não a pilha da liberação.
+A correção remove a liberação manual e mantém a atualização,
+o AUMID e o plugin de notificações.
+
+Na Summa 1.5.3 (`desk/main.cjs:172`,
+`desk/windows-shortcut.cjs:63–76`), o boot também garante
+o atalho e só grava se necessário, mas delega ao Electron
+(`shell.writeShortcutLink`), sem administrar o buffer no JS.
+O comportamento de abrir PDFs continua o de
+`desk/pdf-host.cjs:16–22` nessa tag.
+
+### Testes
+
+O teste de propriedade do buffer em
+`tests/instalador-windows-aumid.test.mjs` foi executado antes
+da correção:
+
+```text
+ℹ pass 0
+ℹ fail 1
+AssertionError [ERR_ASSERTION]: PROPVARIANT do windows-rs já libera o buffer VT_LPWSTR no Drop
+```
+
+No Windows, `npm.cmd test` após a correção:
+
+```text
+ℹ tests 2252
+ℹ pass 2236
+ℹ fail 0
+ℹ skipped 16
+```
+
+`cargo test --locked --lib notificacao::`:
+
+```text
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 544 filtered out; finished in 0.01s
+```
+
+A mudança de produção está em uma função compilada somente para
+Windows. Linux/macOS não foram executados.
+
+**Veredito desta etapa: corrigido e validado no release NSIS
+do Windows.** A suíte Rust completa não foi repetida após o
+ajuste; abaixo constam os resultados anteriores da base.
+
 ## Suíte Rust na base
 
 `cargo test --locked` no Windows compilou e iniciou os 552 testes,
