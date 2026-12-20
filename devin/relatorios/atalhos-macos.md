@@ -147,3 +147,8 @@ Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verific
 | Enter | PDF, campo do número de página | Confirmou o valor 3 digitado, mudou da página 2 para 3 e saiu do campo. | Mesma transição 2 → 3, com saída do campo. | igual |
 | Enter / ⇧Enter | PDF, busca por termo presente nas páginas 1 e 2 | Enter manteve a página 1 nessa sequência; ⇧Enter foi para a página 2. Ambos mantiveram foco na busca. | Mesmas transições no título da janela e no controle de página. | igual |
 | Esc | PDF, campo de busca aberto | Fechou a busca mantendo a página 2. | Fechou a busca mantendo a página 2. | igual |
+| ← / → e ⇧← / ⇧→ | CodeMirror do Tutor, meio da segunda linha | Moveu uma posição; Shift selecionou um caractere (« » ou «d»). | Mesmos movimentos relativos e mesmos caracteres selecionados. | igual |
+| ↑ / ↓ | CodeMirror do Tutor, rascunho com três linhas | Moveu da segunda linha para a mesma coluna da primeira/terceira linha. | Moveu entre as mesmas linhas e colunas; o offset AX conta as quebras de linha de outro modo. | igual |
+| Home / End e ⇧Home / ⇧End | CodeMirror do Tutor, meio da segunda linha | Foi ao começo/fim da linha; as variantes Shift selecionaram «gamma » / «delta». | Mesmos limites e mesmos trechos selecionados. | igual |
+| ⌥← / ⌥→ e ⇧⌥← / ⇧⌥→ | CodeMirror do Tutor, entre palavras | Foi ao limite da palavra à esquerda/direita, selecionando «gamma » / «delta» com Shift. | Mesmos limites e trechos selecionados. | igual |
+| ⌘← / ⌘→ e ⇧⌘← / ⇧⌘→ | CodeMirror do Tutor, meio da linha | Foi ao começo/fim da linha; com Shift selecionou «gamma » / «delta». | Mesmos limites e trechos selecionados. | igual |
