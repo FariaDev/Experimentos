@@ -19,6 +19,7 @@ const fakeElectron = fileURLToPath(new URL('./fake-opencode.cmd', import.meta.ur
 const bounds = {x: 80, y: 80, width: 1280, height: 800};
 const nativo = process.env.BENCH_NATIVE_ONLY === '1';
 const visual = process.env.BENCH_VISUAL === '1';
+const semLivre = process.env.BENCH_VISUAL_SEM_LIVRE === '1';
 const sondaVisual = fileURLToPath(new URL('./visual.ps1', import.meta.url));
 
 function semear(iso, opencode) {
@@ -400,7 +401,7 @@ async function rodada(lado, binario, raiz, salvar, capturar) {
       for (const r of resultados) {
         salvar(r.metrica, r.duracao, 'ms', {...paint, runtime: final.runtime, ...r});
       }
-      salvar('memoria_pos_telas', final.bytes / 1048576, 'MiB', final);
+      salvar(semLivre ? 'memoria_pos_telas_sem_livre' : 'memoria_pos_telas', final.bytes / 1048576, 'MiB', final);
       return;
     }
     const idle = await memoria(processo.pid);
@@ -437,6 +438,7 @@ if (process.platform !== 'win32' || !electron || !tauri || (electron === '-' && 
     !destino || !/^\d+$/.test(repeticoes)) {
   throw new Error('Uso no Windows: node medir.mjs <electron.exe|-> <tauri.exe|-> <pasta nova> [repeticoes]');
 }
+if (semLivre && (!visual || electron !== '-')) throw new Error('BENCH_VISUAL_SEM_LIVRE is for Tauri-only visual runs');
 const alvos = Object.entries({electron, tauri}).filter(([, binario]) => binario !== '-');
 const raiz = path.resolve(destino);
 mkdirSync(raiz);

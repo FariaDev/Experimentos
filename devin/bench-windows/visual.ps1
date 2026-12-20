@@ -107,17 +107,27 @@ if (![SummaVisual]::Focus($hwnd)) { throw 'Could not focus the app on the intera
 $root = if (!$Cdp) { [Windows.Automation.AutomationElement]::FromHandle($hwnd) }
 $clock = [Diagnostics.Stopwatch]::StartNew()
 
-function Find-Element([string[]]$Ids, [string[]]$Names) {
+function Find-Element([string[]]$Ids, [string[]]$Names, [switch]$Tab) {
     $deadline = $clock.ElapsedMilliseconds + 5000
     do {
         $elements = $root.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
         foreach ($element in $elements) {
             $current = $element.Current
             if (!$current.IsOffscreen -and $current.IsEnabled -and
+                (!$Tab -or $current.ControlType -eq [Windows.Automation.ControlType]::TabItem) -and
                 ($current.AutomationId -in $Ids -or $current.Name -in $Names)) { return $element }
         }
         Start-Sleep -Milliseconds 200
     } while ($clock.ElapsedMilliseconds -lt $deadline)
+}
+
+function Confirm-SelectedTab($Step, [string]$Name) {
+    $tab = Find-Element $Step.Ids $Step.Names -Tab
+    $pattern = $null
+    if (!$tab -or !$tab.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern, [ref]$pattern)) {
+        throw ('No UI Automation selection state for ' + $Name)
+    }
+    if (!$pattern.Current.IsSelected) { throw ('UI Automation tab is not selected: ' + $Name) }
 }
 
 function Point-At($element) {
@@ -144,13 +154,17 @@ function Measure-Transition($element, [string]$metric, [string]$target) {
         if (!$element) { throw ('UI Automation control not found: ' + $metric) }
         Point-At $element
     }
-    $before = [SummaVisual]::Frame($hwnd)
     $stable = 0
     $frames = 0
     $first = $null
     $maxGap = 0
     $maxDifference = 0
+    $trace = !$Cdp -and $Evidence -and $env:BENCH_VISUAL_TRACE -eq '1' -and $metric -eq 'troca_livre_mesa'
+    if ($trace) { [SummaVisual]::SaveComposed($hwnd, (Join-Path $Evidence 'livre-mesa-full-before.png')) }
+    $before = [SummaVisual]::Frame($hwnd)
     $previous = $before
+    $times = @(250, 750, 1500)
+    $samples = @()
     $start = $clock.Elapsed.TotalMilliseconds
     if ($Cdp) { Send-CdpClick 'clicar' $target } else { [SummaVisual]::Click($hwnd) }
     $last = $start
@@ -162,11 +176,22 @@ function Measure-Transition($element, [string]$metric, [string]$target) {
         $last = $end
         $frames++
         $difference = [SummaVisual]::Difference($before, $current)
+        if ($trace -and $samples.Count -lt $times.Count -and $end-$start -ge $times[$samples.Count]) {
+            $samples += @{Frame=$current; Time=[int]($end-$start)}
+        }
         $maxDifference = [Math]::Max($maxDifference, $difference)
         if ($null -eq $first -and $difference -ge 0.005) { $first = $end-$start }
         if ($difference -ge 0.005 -and [SummaVisual]::Difference($previous, $current) -le 0.001) {
             $stable++
             if ($stable -ge 3) {
+                if ($trace) {
+                    $samples += @{Frame=$current; Time=[int]($end-$start)}
+                    [SummaVisual]::Save($before, (Join-Path $Evidence 'livre-mesa-0000.png'))
+                    foreach ($sample in $samples) {
+                        [SummaVisual]::Save($sample.Frame, (Join-Path $Evidence ('livre-mesa-{0:D4}.png' -f $sample.Time)))
+                    }
+                    [SummaVisual]::SaveComposed($hwnd, (Join-Path $Evidence 'livre-mesa-full-after.png'))
+                }
                 if ($Cdp) {
                     Confirm-CdpClick $target
                     Send-CdpClick 'verificar' $target
@@ -209,7 +234,12 @@ $controls = @{
 }
 $results = @()
 $source = 'mesa'
-foreach ($target in @('livros','caderno','livre','livros','livre','caderno','livros','mesa','caderno','mesa','livre','mesa','plano','ajustes')) {
+$targets = if (!$Cdp -and $env:BENCH_VISUAL_SEM_LIVRE -eq '1') {
+    @('livros','caderno','livros','mesa','caderno','mesa','plano','ajustes')
+} else {
+    @('livros','caderno','livre','livros','livre','caderno','livros','mesa','caderno','mesa','livre','mesa','plano','ajustes')
+}
+foreach ($target in $targets) {
     if ($target -eq 'ajustes') {
         if ($Cdp) {
             Send-CdpClick 'clicar' 'menu'
@@ -228,11 +258,24 @@ foreach ($target in @('livros','caderno','livre','livros','livre','caderno','liv
         Confirm-CdpClick $target
     } else {
         $step = $controls[$target]
-        $control = Find-Element $step.Ids $step.Names
+        Confirm-SelectedTab $controls[$source] $source
+        $isTab = $target -notin 'plano','ajustes'
+        $control = Find-Element $step.Ids $step.Names -Tab:$isTab
     }
     $metric = 'troca_' + $source + '_' + $target
     try { $results += Measure-Transition $control $metric $target }
     catch { throw ($metric + ': ' + $_.Exception.Message) }
+    if (!$Cdp -and $isTab) {
+        try { Confirm-SelectedTab $step $target }
+        catch {
+            if ($Evidence) { [SummaVisual]::SaveComposed($hwnd, (Join-Path $Evidence ($metric + '-unconfirmed.png'))) }
+            throw ($metric + ': ' + $_.Exception.Message)
+        }
+    }
+    if (!$Cdp -and !$isTab) {
+        $surface = @{plano='study-plan-pop'; ajustes='settings-dialog'}[$target]
+        if (!(Find-Element @($surface) @())) { throw ('UI Automation destination not visible: ' + $target) }
+    }
     Start-Sleep -Milliseconds 750
     if ($target -eq 'plano') {
         if ($Cdp) {
