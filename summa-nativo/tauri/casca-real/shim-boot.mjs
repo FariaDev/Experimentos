@@ -4192,7 +4192,7 @@ async function executarPedidoMesa(pedido) {
   }
   if (pedido.kind === 'geogebra-shot') {
     await metodosGgbQuadro.ggbTutorState();
-    const {dataUrl} = await metodosGgbQuadro.ggbShot();
+    const {dataUrl} = await metodosGgbQuadro.ggbShot({pedidoDoTutor: true});
     /* Contrato do tutor (o `service.screenshot` da 1.5.3): o base64 cru
        do PNG, sem o prefixo `data:` que o `ggbShot` do renderer devolve. */
     const png = typeof dataUrl === 'string'
@@ -6175,6 +6175,7 @@ const deskReal = {
   }),
   /* GeoGebra real (B.4): métodos em ggb-quadro.mjs. */
   ...metodosGgbQuadro,
+  ggbShot: () => metodosGgbQuadro.ggbShot(),
   /* Conferir real (B.5): métodos em conferir-shim.mjs. */
   ...metodosConferir,
   /* Config real (B.6): config/idioma/presets/preferências/setup/picks. */

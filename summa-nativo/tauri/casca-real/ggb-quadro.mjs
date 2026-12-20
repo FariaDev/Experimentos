@@ -414,9 +414,10 @@ export function criarMetodosGgbQuadro(deps) {
      * Tela e em toda plataforma (GGB-03). Só se a captura da vista
      * falhar por inteiro é que cai no maior canvas do applet, o
      * caminho anterior.
+     * @param {{pedidoDoTutor?: boolean}} [opcoes]
      */
-    ggbShot: async () => {
-      if (!quadroEl || !ponte) throw new Error(notaDoQuadro('ggb.err.openFirst'));
+    ggbShot: async ({pedidoDoTutor = false} = {}) => {
+      if ((!ativo && !pedidoDoTutor) || !quadroEl || !ponte) throw new Error(notaDoQuadro('ggb.err.openFirst'));
       if (!pronto) throw new Error(notaDoQuadro('ggb.err.loading'));
       if (capturarVista) {
         const ret = quadroEl.getBoundingClientRect();

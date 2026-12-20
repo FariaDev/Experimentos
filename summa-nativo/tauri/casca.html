@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-L7WKnsqY/XZHKBYn5EdcWdvw9kP04go/nq3AdWejDmY=' 'wasm-unsafe-eval' 'sha256-L7WKnsqY/XZHKBYn5EdcWdvw9kP04go/nq3AdWejDmY=' 'sha256-L7WKnsqY/XZHKBYn5EdcWdvw9kP04go/nq3AdWejDmY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-mVqLkrGJgyyVNNSvV+V0YG5L/U/P43F5eauRApJxdvc=' 'wasm-unsafe-eval' 'sha256-mVqLkrGJgyyVNNSvV+V0YG5L/U/P43F5eauRApJxdvc=' 'sha256-mVqLkrGJgyyVNNSvV+V0YG5L/U/P43F5eauRApJxdvc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -7030,9 +7030,10 @@ function criarMetodosGgbQuadro(deps) {
      * Tela e em toda plataforma (GGB-03). Só se a captura da vista
      * falhar por inteiro é que cai no maior canvas do applet, o
      * caminho anterior.
+     * @param {{pedidoDoTutor?: boolean}} [opcoes]
      */
-    ggbShot: async () => {
-      if (!quadroEl || !ponte) throw new Error(notaDoQuadro('ggb.err.openFirst'));
+    ggbShot: async ({pedidoDoTutor = false} = {}) => {
+      if ((!ativo && !pedidoDoTutor) || !quadroEl || !ponte) throw new Error(notaDoQuadro('ggb.err.openFirst'));
       if (!pronto) throw new Error(notaDoQuadro('ggb.err.loading'));
       if (capturarVista) {
         const ret = quadroEl.getBoundingClientRect();
@@ -42441,7 +42442,7 @@ async function executarPedidoMesa(pedido) {
   }
   if (pedido.kind === 'geogebra-shot') {
     await metodosGgbQuadro.ggbTutorState();
-    const {dataUrl} = await metodosGgbQuadro.ggbShot();
+    const {dataUrl} = await metodosGgbQuadro.ggbShot({pedidoDoTutor: true});
     /* Contrato do tutor (o `service.screenshot` da 1.5.3): o base64 cru
        do PNG, sem o prefixo `data:` que o `ggbShot` do renderer devolve. */
     const png = typeof dataUrl === 'string'
@@ -44424,6 +44425,7 @@ const deskReal = {
   }),
   /* GeoGebra real (B.4): métodos em ggb-quadro.mjs. */
   ...metodosGgbQuadro,
+  ggbShot: () => metodosGgbQuadro.ggbShot(),
   /* Conferir real (B.5): métodos em conferir-shim.mjs. */
   ...metodosConferir,
   /* Config real (B.6): config/idioma/presets/preferências/setup/picks. */

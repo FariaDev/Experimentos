@@ -105,6 +105,7 @@ async function montar(capturarVista) {
     await metodos.ggbRetry();
     handlerLoad?.({});
     handlerMensagem?.({data: {origem: 'summa-ggb', tipo: 'summa-ggb-pronto'}, source: conteudoFake});
+    await metodos.ggbShow({visible: true});
     return {
       metodos, logs, pagina,
       restaurar: () => {
@@ -117,6 +118,23 @@ async function montar(capturarVista) {
     // window.innerHeight na chamada, já depois deste montar).
   }
 }
+
+test('ggbShot não captura o retângulo da Mesa depois que a aba GeoGebra é fechada', async () => {
+  const rects = [];
+  const {metodos, restaurar} = await montar(async (rect) => {
+    rects.push(rect);
+    return VISTA;
+  });
+  try {
+    await metodos.ggbShow({visible: true});
+    assert.equal((await metodos.ggbShot()).dataUrl, VISTA);
+    await metodos.ggbShow({visible: false});
+    await assert.rejects(metodos.ggbShot(), (erro) => erro.message === '\uE000ggb.err.openFirst');
+    assert.equal(rects.length, 1, 'não captura nada com a aba fechada');
+  } finally {
+    restaurar();
+  }
+});
 
 test('ggbShot usa a vista inteira quando a captura da vista responde', async () => {
   const rects = [];

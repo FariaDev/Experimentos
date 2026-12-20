@@ -93,6 +93,7 @@ test('GGB-01 vista: geogebra-shot devolve o png da vista inteira', async () => {
   const resultado = await pedirShot('ggb01-vista');
   assert.equal(resultado?.png, 'VISTA-GGB01', 'png é o payload do dataUrl da vista, não vazio nem o objeto');
   assert.equal(Buffer.from(resultado?.png || '', 'base64').toString(), Buffer.from('VISTA-GGB01', 'base64').toString(), 'o png decodifica para os mesmos bytes do payload');
+  await desk.ggbShow({visible: true});
   const fotoRenderer = await desk.ggbShot();
   assert.equal(fotoRenderer?.dataUrl, VISTA_DATA_URL, 'o contrato do renderer ({dataUrl}) segue intacto');
 });
