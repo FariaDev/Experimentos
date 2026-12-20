@@ -95,10 +95,9 @@ função do teste e o código de órfãos não foram alterados nesta correção.
 - A limpeza dos perfis sintéticos emitiu `AVISO_SERVE_NAO_VERIFICAVEL: sem
   lsof/ps para identificar o opencode serve pela base`; o harness não
   verificou a sobrevivência de processos do tutor nessa máquina Windows.
-- CI do commit de código `01ca53a3`: checagens rápidas passaram nos três
-  sistemas, mas a matriz de testes completos ainda não havia concluído
-  após a janela de espera:
-  [Windows](https://github.com/FariaDev/Experimentos/runs/156279409810),
-  [Linux](https://github.com/FariaDev/Experimentos/runs/156279409878) e
-  [macOS](https://github.com/FariaDev/Experimentos/runs/156279409845).
-  Validação multiplataforma completa ainda parcial.
+- CI do commit de código `01ca53a3`: `8 passed, 0 failed, 1 pending`.
+  Checagens rápidas passaram nos três sistemas e a suíte completa passou no
+  [Windows](https://github.com/FariaDev/Experimentos/runs/156279409810) e no
+  [Linux](https://github.com/FariaDev/Experimentos/runs/156279409878).
+  A suíte completa no [macOS](https://github.com/FariaDev/Experimentos/runs/156279409845)
+  ainda estava em andamento ao encerrar a janela de espera.
