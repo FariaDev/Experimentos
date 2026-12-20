@@ -13,7 +13,9 @@
 - **§8.2 — Electron:** criei `TesouraVioleta` pelo assistente. O nome aparece como aba; persistência após reabrir não medida. A referência usa `LEARNING_DESK_RUNTIME` para isolamento e nesse modo o código desativa a gravação da configuração (`desk/main.cjs`, `persistConfig`); perda de configuração nesse perfil não é um defeito medido da 1.5.3.
 - **§8.3 — Electron:** arrastei `TesouraVioleta.pdf` (sintético) ao assistente pelo CDP. O leitor rendeu o texto real da folha 1, exibiu `1 / 4` e, após rolar, mostrou `4 / 4` e o título da folha 4. Este PDF de entrada não é prova do PDF exportado do item 9.
 - **§8.7 — Electron:** clicar no campo `Search…` e digitar `notebook` retornou `Commands → Review notebook`. O fechamento por `Esc` e o atalho `Ctrl+K` ainda não confirmados.
-- **Porte:** `npm ci` instalou 45 pacotes e reportou 0 vulnerabilidades. WebView2 instalado (instalador retornou `0`). O SDK/MSVC e Rust não estavam disponíveis na imagem inicial; compilação do NSIS debug iniciada sob `VsDevCmd` após provisionamento.
+- **Porte:** `npm ci` instalou 45 pacotes e reportou 0 vulnerabilidades. WebView2 instalado (retorno `0`). Após provisionar SDK/MSVC e Rust, `npm.cmd run tauri -- build --debug --bundles nsis` sob `VsDevCmd` concluiu (`Finished 1 bundle`); `Summa_0.1.0_x64-setup.exe` instalado com `/S` (retorno `0`). Teste feito com o binário instalado, não `cargo run`.
+- **§8.1 — Tauri:** perfil virgem e isolado, `Welcome to Summa` em `en-US`, igual ao idioma inicial observado na 1.5.3. Selecionei `Português do Brasil` e o texto mudou para `Boas-vindas à Summa.`; o controle `Claro` confirmou a seleção.
+- **§8.2 — Tauri (observação preliminar):** após digitar `TesouraVioleta` no assistente e avançar até a etapa PDFs, acionei `Solte PDFs ou uma pasta aqui ou clique para escolher a pasta…` via UI Automation do Windows. O processo saiu com **3221225477 (`0xC0000005`)**, antes da criação da matéria; causa não determinada. Não conto ainda como diferença pareada: a 1.5.3 concluiu por arraste, não pelo mesmo seletor de pasta.
 
 ## A conferir
 
