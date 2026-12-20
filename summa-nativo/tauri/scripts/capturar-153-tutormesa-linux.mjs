@@ -66,44 +66,63 @@ export const EXPRESSAO_ESTADO_WCO = `(() => {
     existe: Boolean(overlay),
     visible: overlay?.visible === true,
     rect,
+    innerWidth: window.innerWidth,
     titlebarReserve: getComputedStyle(document.documentElement).getPropertyValue('--titlebar-reserve').trim(),
   };
 })()`;
 
 /**
+ * Retângulo numérico válido {x, y, width, height} ou null.
+ * @param {any} r
+ * @returns {{x: number, y: number, width: number, height: number}|null}
+ */
+function rectValido(r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
+  const numericos = ['x', 'y', 'width', 'height'].every((campo) => typeof r[campo] === 'number' && Number.isFinite(r[campo]));
+  return numericos ? {x: r.x, y: r.y, width: r.width, height: r.height} : null;
+}
+
+/**
  * O overlay de controles da janela já está visível e a reserva
- * `--titlebar-reserve` saiu do fallback de 138 px?
- * @param {{visible?: any, rect?: any, titlebarReserve?: any}} [estado]
+ * `--titlebar-reserve` reproduz a reserva real derivada de `innerWidth` e
+ * `getTitlebarAreaRect()` (mesma fórmula de `title-bar.mjs:65`).
+ * @param {{visible?: any, rect?: any, innerWidth?: any, titlebarReserve?: any}} [estado]
  * @returns {boolean}
  */
 export function wcoPronto(estado) {
-  const reserva = String(estado?.titlebarReserve ?? '').trim();
-  return estado?.visible === true && reserva !== '' && reserva !== `${RESERVA_FALLBACK_WCO}px`;
+  if (estado?.visible !== true) return false;
+  const rect = rectValido(estado?.rect);
+  if (!rect || !(rect.width > 0)) return false;
+  const innerWidth = estado?.innerWidth;
+  if (typeof innerWidth !== 'number' || !Number.isFinite(innerWidth)) return false;
+  const reservaEsperada = Math.max(0, Math.round(innerWidth - (rect.x + rect.width)));
+  if (!(reservaEsperada > 0)) return false;
+  const reservaCss = String(estado?.titlebarReserve ?? '').trim();
+  return reservaCss === `${reservaEsperada}px`;
 }
 
 /**
  * Estado final do WCO para log/medicao-fiel-<tema>.json.
  * @param {any} estado
- * @returns {{visible: boolean, rect: {x: number, y: number, width: number, height: number}|null, titlebarReserve: string}}
+ * @returns {{visible: boolean, rect: {x: number, y: number, width: number, height: number}|null, titlebarReserve: string, erroCdp?: string}}
  */
 export function normalizarEstadoWco(estado) {
-  const r = estado?.rect;
-  const rect = r && typeof r === 'object'
-    && ['x', 'y', 'width', 'height'].every((campo) => Number.isFinite(Number(r[campo])))
-    ? {x: Number(r.x), y: Number(r.y), width: Number(r.width), height: Number(r.height)}
-    : null;
+  const erroCdp = estado?.erroCdp === undefined || estado?.erroCdp === null
+    ? ''
+    : String(estado.erroCdp);
   return {
     visible: estado?.visible === true,
-    rect,
+    rect: rectValido(estado?.rect),
     titlebarReserve: String(estado?.titlebarReserve ?? '').trim(),
+    ...(erroCdp === '' ? {} : {erroCdp}),
   };
 }
 
 /**
- * Diagnóstico gravado no log/medicao-fiel-<tema>.json quando o WCO fica no fallback.
+ * Diagnóstico gravado no log/wco-fallback-fiel-<tema>.json quando o WCO fica no fallback.
  * @param {string} tema
  * @param {any} estado
- * @returns {{erro: 'ERRO_WCO_FALLBACK', tema: string, visible: boolean, rect: {x: number, y: number, width: number, height: number}|null, titlebarReserve: string}}
+ * @returns {{erro: 'ERRO_WCO_FALLBACK', tema: string, visible: boolean, rect: {x: number, y: number, width: number, height: number}|null, titlebarReserve: string, erroCdp?: string}}
  */
 export function diagnosticoWcoFallback(tema, estado) {
   return {erro: 'ERRO_WCO_FALLBACK', tema, ...normalizarEstadoWco(estado)};
@@ -118,11 +137,15 @@ export function diagnosticoWcoFallback(tema, estado) {
  */
 export function erroWcoFallback(tema, estado, esperaMs = ESPERA_WCO_MS) {
   const diagnostico = diagnosticoWcoFallback(tema, estado);
+  const criterio = diagnostico.erroCdp
+    ? `CDP falhou ao ler o windowControlsOverlay (${JSON.stringify(diagnostico.erroCdp)}) — não é corrida de boot do sync().`
+    : 'esperado visible=true, rect válido com width > 0, reserva real de innerWidth-(rect.x+rect.width) > 0 e --titlebar-reserve igual a ela — o sync() da barra de título pode ter rodado antes do overlay visível.';
   return new ErroNomeadoCaptura('ERRO_WCO_FALLBACK',
     `tema=${tema} windowControlsOverlay não ficou pronto em ${esperaMs} ms: `
     + `visible=${JSON.stringify(diagnostico.visible)} rect=${JSON.stringify(diagnostico.rect)} `
-    + `--titlebar-reserve=${JSON.stringify(diagnostico.titlebarReserve)}; `
-    + `esperado visible=true e reserva real (≠ '' e ≠ '${RESERVA_FALLBACK_WCO}px') — o sync() da barra de título pode ter rodado antes do overlay visível.`);
+    + `--titlebar-reserve=${JSON.stringify(diagnostico.titlebarReserve)}`
+    + (diagnostico.erroCdp ? ` erroCdp=${JSON.stringify(diagnostico.erroCdp)}` : '')
+    + `; ${criterio}`);
 }
 
 /**
@@ -274,7 +297,7 @@ function prepararRuntimeDaMesaFiel(iso, tema) {
  * @returns {Record<string, string>}
  */
 function ambienteDaFiel(iso, runtime, tema) {
-  return ambienteIsolado(iso, {
+  const ambiente = ambienteIsolado(iso, {
     LEARNING_DESK_RUNTIME: runtime,
     LEARNING_DESK_OPENCODE: FAKE,
     LEARNING_DESK_OPENCODE_BASE: 'http://127.0.0.1:9',
@@ -284,6 +307,8 @@ function ambienteDaFiel(iso, runtime, tema) {
     LC_ALL: 'pt_BR.UTF-8',
     XDG_RUNTIME_DIR: iso.tmpDir,
   });
+  delete ambiente.SUMMA_SYSTEM_TITLEBAR;
+  return ambiente;
 }
 
 /**
@@ -447,14 +472,15 @@ async function medirFielLinux(opcoes) {
     /* Antes do despejo: o sync() da barra própria roda em rAF e pode gravar
        FALLBACK_RESERVE (138 px) antes de o windowControlsOverlay ficar
        visível; no Xvfb Linux a reserva real é 113 px (header-nav 775,
-       header-actions x=797). Espera o overlay visível e a reserva fora do
-       fallback; se não vier, registra o estado e falha nomeado. */
+       header-actions x=797). Espera o overlay visível com rect válido e a
+       reserva CSS igual à reserva real derivada de innerWidth e rect; se não
+       vier, registra o estado em wco-fallback-fiel-<tema>.json e falha nomeado. */
     const esperaMsWco = Math.min(ESPERA_WCO_MS, timeoutMs);
     const esperaWco = await esperarWcoFiel(cdp, {esperaMs: esperaMsWco});
     if (!esperaWco.pronto) {
       const diagnostico = diagnosticoWcoFallback(tema, esperaWco.estado);
       console.log(`[fiel-linux] ${diagnostico.erro} ${JSON.stringify(diagnostico)}`);
-      writeFileSync(path.join(saida, `medicao-fiel-${tema}.json`), `${JSON.stringify(diagnostico, null, 2)}\n`);
+      writeFileSync(path.join(saida, `wco-fallback-fiel-${tema}.json`), `${JSON.stringify(diagnostico, null, 2)}\n`);
       throw erroWcoFallback(tema, esperaWco.estado, esperaMsWco);
     }
     const wco = normalizarEstadoWco(esperaWco.estado);
