@@ -292,6 +292,14 @@ export function criarMetodosProvedores(deps) {
     }
   }
 
+  /** O `attempts.delete` da 1.5.3 (`opencode-providers-host.cjs:222,242,272`)
+   *  fecha também a tentativa guardada no Rust; sem isso um invoke direto reabria a
+   *  URL por até 15 min depois de complete/cancel/remove. */
+  async function removerTentativaOAuth(id) {
+    tentativas.delete(id);
+    await invoke('casca_tutor_oauth_remover', {attemptId: id}).catch(() => {});
+  }
+
   return {
     /* ---- chave do Zen (o `createOpenCodeHost` fiel) ---- */
     opencodeStatus: async () => {
@@ -521,21 +529,21 @@ export function criarMetodosProvedores(deps) {
       const tentativa = tentativas.get(id);
       if (!tentativa) return {status: 'expired'};
       if (Date.now() - tentativa.at > 15 * 60 * 1000) {
-        tentativas.delete(id);
+        await removerTentativaOAuth(id);
         return {status: 'expired'};
       }
       registrarReal('opencodeProviderLoginStatus', id);
       try {
         const resposta = await tutorHttp('GET', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}`, undefined, 30000);
         if (resposta.status === 404) {
-          tentativas.delete(id);
+          await removerTentativaOAuth(id);
           return {status: 'expired'};
         }
         if (resposta.status < 200 || resposta.status >= 300) return {status: 'failed', outcome: falhaPorStatusProvedores(resposta.status)};
         const proximo = normalizeAttemptStatus(resposta.payload);
         if (proximo.status !== 'complete') return proximo;
         const relink = tentativa.relinked ? {relinked: false} : await religarAposLoginProvedor();
-        tentativas.delete(id);
+        await removerTentativaOAuth(id);
         /* opencode-providers-host.cjs:223: login OAuth completo vai ao log fiel. */
         registrarLogFiel('opencode', 'info', `login ${tentativa.integrationID}: completo`);
         return {status: 'complete', ...relink};
@@ -556,7 +564,7 @@ export function criarMetodosProvedores(deps) {
       try {
         const resposta = await tutorHttp('POST', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}/complete`, {code: codigo}, 30000);
         if (resposta.status < 200 || resposta.status >= 300) return {ok: false, outcome: falhaPorStatusProvedores(resposta.status)};
-        tentativas.delete(id);
+        await removerTentativaOAuth(id);
         /* opencode-providers-host.cjs:243: código OAuth concluído vai ao log fiel. */
         registrarLogFiel('opencode', 'info', `login ${tentativa.integrationID}: código concluído`);
         return {ok: true, status: 'complete', ...(await religarAposLoginProvedor())};
@@ -581,7 +589,7 @@ export function criarMetodosProvedores(deps) {
       const tentativa = tentativas.get(id);
       registrarReal('opencodeProviderLoginCancel', id);
       if (!tentativa) return {ok: true};
-      tentativas.delete(id);
+      await removerTentativaOAuth(id);
       try {
         await tutorHttp('DELETE', `/api/integration/${tentativa.integrationID}/connect/oauth/${encodeURIComponent(id)}`, undefined, 30000);
         /* opencode-providers-host.cjs:275: cancelamento confirmado vai ao log fiel. */

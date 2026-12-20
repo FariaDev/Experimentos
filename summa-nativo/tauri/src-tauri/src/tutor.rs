@@ -54,17 +54,21 @@ const PRAZO_OAUTH: Duration = Duration::from_secs(15 * 60);
 struct TentativasOAuth(HashMap<String, (Instant, reqwest::Url)>);
 
 impl TentativasOAuth {
+    fn purgar_expiradas(&mut self) {
+        let agora = Instant::now();
+        self.0.retain(|_, (prazo, _)| *prazo > agora);
+    }
+
     fn registrar(&mut self, payload: &serde_json::Value) {
         let dados = payload.get("data").filter(|d| d.is_object()).unwrap_or(payload);
         let Some(id) = dados.get("attemptID").and_then(|v| v.as_str()).map(normalizar_id_tentativa) else { return };
         if id.is_empty() {
             return;
         }
-        let agora = Instant::now();
-        self.0.retain(|_, (prazo, _)| *prazo > agora);
+        self.purgar_expiradas();
         self.0.remove(&id);
         if let Some(url) = dados.get("url").and_then(|v| v.as_str()).and_then(url_oauth) {
-            self.0.insert(id, (agora + PRAZO_OAUTH, url));
+            self.0.insert(id, (Instant::now() + PRAZO_OAUTH, url));
         }
     }
 
@@ -73,26 +77,22 @@ impl TentativasOAuth {
     }
 
     fn url_para_abrir(&mut self, id: &str) -> Option<reqwest::Url> {
+        self.purgar_expiradas();
         if id_oauth_valido(id, 120, |b| b.is_ascii_alphanumeric(), b"_-") {
             return self.url(id).cloned();
         }
         // A 1.5.3 abre no início, mas exige o formato estrito para reabrir.
         self.0.remove(id).filter(|(prazo, _)| *prazo > Instant::now()).map(|(_, url)| url)
     }
+
+    fn remover(&mut self, id: &str) {
+        self.purgar_expiradas();
+        self.0.remove(id);
+    }
 }
 
 fn normalizar_id_tentativa(id: &str) -> String {
-    let espaco_js = |c: char| matches!(
-        c,
-        '\u{0009}'..='\u{000d}' | ' ' | '\u{00a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}'
-            | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
-    );
-    let normalizado = id.split(espaco_js).filter(|parte| !parte.is_empty()).collect::<Vec<_>>().join(" ");
-    let mut comprimento = 0;
-    normalizado.chars().take_while(|c| {
-        comprimento += c.len_utf16();
-        comprimento <= 120
-    }).collect()
+    crate::texto_js::trecho_utf16(&crate::texto_js::normalizar_espacos_js(id), 120)
 }
 
 fn id_oauth_valido(id: &str, limite: usize, alfanumerico: impl Fn(u8) -> bool, extras: &[u8]) -> bool {
@@ -538,6 +538,20 @@ pub fn casca_tutor_oauth_abrir(app: AppHandle, attempt_id: String) -> Result<(),
         .and_then(|servidor| servidor.oauth.url_para_abrir(&attempt_id))
         .ok_or_else(|| "Nenhuma URL OAuth ativa para esta tentativa.".to_string())?;
     crate::abrir_so::abrir_url(url.as_str())
+}
+
+/* A 1.5.3 apaga `attempts` em complete/cancel/remove; sem esta fronteira o
+   convite direto de `casca_tutor_oauth_abrir` continuava reabrindo a URL por
+   até 15 min depois do encerramento no renderer. */
+#[tauri::command]
+pub fn casca_tutor_oauth_remover(app: AppHandle, attempt_id: String) -> Result<(), String> {
+    let id = normalizar_id_tentativa(&attempt_id);
+    let estado = app.state::<EstadoTutor>();
+    let mut interno = estado.travar()?;
+    if let Some(servidor) = interno.servidor.as_mut() {
+        servidor.oauth.remover(&id);
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -1072,6 +1086,31 @@ mod test_tutor {
             Some("http://example.test/oauth"),
         );
         assert!(tentativas.url_para_abrir("con.1 local").is_none());
+    }
+
+    #[test]
+    fn oauth_remover_fecha_tentativa_ativa_para_invoke_direto() {
+        let mut tentativas = TentativasOAuth::default();
+        tentativas.registrar(&serde_json::json!({
+            "data": {"attemptID": "con_1", "url": "https://example.test/oauth"}
+        }));
+        assert!(tentativas.url_para_abrir("con_1").is_some());
+        tentativas.remover("con_1");
+        assert!(tentativas.url_para_abrir("con_1").is_none());
+    }
+
+    #[test]
+    fn oauth_leitura_e_remocao_purgam_tentativas_expiradas() {
+        let mut tentativas = TentativasOAuth::default();
+        tentativas.registrar(&serde_json::json!({"data": {"attemptID": "velha", "url": "https://example.test/oauth"}}));
+        tentativas.0.get_mut("velha").unwrap().0 = Instant::now();
+        assert!(tentativas.url_para_abrir("velha").is_none());
+        assert!(tentativas.0.is_empty());
+
+        tentativas.registrar(&serde_json::json!({"data": {"attemptID": "velha", "url": "https://example.test/oauth"}}));
+        tentativas.0.get_mut("velha").unwrap().0 = Instant::now();
+        tentativas.remover("inexistente");
+        assert!(tentativas.0.is_empty());
     }
 
     #[test]
