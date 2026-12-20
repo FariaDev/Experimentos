@@ -161,3 +161,5 @@ Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verific
 | ↓ / Home / Esc | Menu Anexar, com «Imagem ou PDF» focado | ↓ focou «Foto do celular»; Home manteve o primeiro item; Esc fechou o menu e devolveu foco a Anexar. | Mesmas transições de foco nos três gestos. | igual |
 | Tab | Menu Anexar, com «Imagem ou PDF» focado | O menu fechou e o foco foi para o campo de expressão. | O menu fechou e o foco AX passou à área web, não ao campo de expressão. | diferente — mesmo fechamento, destino do foco diferente. |
 | ⇧F10 | Botão Anexar focado | Abriu «Fixar na caixa de mensagem» e focou o primeiro item. | Mesmo menu, com a mesma opção focada. | igual |
+| ← / Home | Primeira aba de matéria focada | Mudou a seleção e o foco para Livre. | Mesma mudança em ambas as teclas. | igual |
+| Enter | Plano, campo da primeira tarefa vazio e focado | O painel passou de um a dois campos «Tarefa»; o segundo apareceu abaixo do primeiro. | Mesma mudança na árvore AX. | igual |
