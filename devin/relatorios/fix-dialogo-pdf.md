@@ -166,10 +166,78 @@ Inventário das esperas nativas encontradas no Rust:
 
 **Veredito: parcial.** Há reprodução e dump simbolizado, mas não há
 uma causa corrigível no porte demonstrada, teste vermelho/verde ou
-correção validada. O próximo experimento é comparar o mesmo seletor
-nativo usando a STA da janela versus a STA da thread do `rfd`, com
-repetições em processos novos no mesmo Windows. Um único sucesso
-não comprovaria correção: o release sem mudanças também funcionou.
+correção validada. O experimento abaixo compara a STA da janela
+com a STA da thread do `rfd` em processos novos.
+
+## A/B: thread da janela contra a thread de diálogo
+
+O `tauri-plugin-dialog` 2.9.0 (`src/lib.rs:85,693` e
+`src/desktop.rs:142`) posta a preparação na thread principal,
+aguarda o future em outra thread, e o `rfd` 0.18 inicia uma nova
+`std::thread` para o seletor, não um worker Tokio
+(`src/backend/win_cid/file_dialog.rs:14–28,62–64`). Antes de
+`Show`, nessa thread, chama
+`CoInitializeEx(COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE)`;
+se a inicialização falhar (inclusive se COM já estiver em MTA),
+retorna antes de criar ou exibir o diálogo
+(`src/backend/win_cid/utils.rs:16–33`). O dump da base chega a
+`CFileOpenSave::Show`, depois dessa guarda. Portanto a hipótese
+de MTA pré-configurada impedindo a inicialização STA não explica
+essa ocorrência.
+
+Na 1.5.3, `desk/main.cjs:2,231` registra a ponte no processo
+principal, e `desk/pdf-host.cjs:16–22` chama
+`dialog.showOpenDialog(win(), …)` com filtro PDF. O despacho sai
+do processo principal, mas **o seletor do Electron não roda na
+thread principal**: a versão em `desk/package-lock.json:3805–3806`
+é 45.6.1; no código dessa versão,
+[`file_dialog_win.cc:157–180,217–229`](https://github.com/electron/electron/blob/v45.6.1/shell/browser/ui/file_dialog_win.cc#L157)
+chama `Show(parent_window)` em uma
+[`CreateCOMSTATaskRunner` dedicada](https://github.com/electron/electron/blob/v45.6.1/shell/browser/ui/win/dialog_thread.cc#L11-L20)
+e [devolve o resultado à UI](https://github.com/electron/electron/blob/v45.6.1/shell/browser/ui/win/dialog_thread.h#L19-L46).
+
+No Windows Server 2022 (20348.5622) e WebView2 `159.0.4402.72`,
+comparei dois releases NSIS instalados. A variante experimental
+substituiu apenas o seletor PDF no Windows em `janela.rs:1255`:
+`run_on_main_thread` executou `rfd::FileDialog::pick_file()`
+síncrono com o mesmo filtro, título opcional e sem janela pai,
+como na base. Não usei `blocking_pick_file` dentro do callback,
+pois ele voltaria a postar na thread que estaria esperando pela
+resposta. A troca testa a thread, não o efeito de adicionar pai.
+
+Com PowerShell/UI Automation, 20 processos novos por braço,
+cada um com seu perfil e PDF sintéticos, acionaram **Open** no
+leitor vazio. Em **20/20** de cada braço o log confirmou
+`[casca] abrir_pdf via=dialogo-nativo`. A automação tentou
+cancelar quando encontrou o botão, sem escolher arquivo; não
+afirmo cancelamento bem-sucedido nas tentativas sem resposta.
+Para a variante a busca de **Cancel** foi restringida à classe
+Win32 `#32770`, depois de a base ter sido executada; essa etapa
+vem após o acionamento de **Open** em ambos os braços.
+
+| Resultado | Base | Thread da janela |
+| --- | ---: | ---: |
+| `exit-0xc0000005` | 14 | 5 |
+| `exit-0xc000041d` | 3 | 12 |
+| `cancel-no-result` (processo ainda vivo ao fim da observação) | 3 | 3 |
+| Total de encerramentos espontâneos | **17/20** | **17/20** |
+
+Os logs de tentativa ficaram locais, em
+`%USERPROFILE%\summa-dialogo-ab-{base,main-sta}.log` e nos
+`*.out`/`*.err` numerados. O build da variante informou
+`Finished 1 bundle at:` e `Summa_0.1.0_x64-setup.exe (10.87 MiB)`;
+o instalador retornou `install exit: 0`.
+
+**Resultado:** mudar para a thread da janela não eliminou o
+`0xc0000005` e não reduziu o total de encerramentos. Não há
+dump dos `0xc000041d` nem da variante para afirmar que todos
+tenham a mesma causa interna. Retirei a variante; a condição
+para implementar a correção, o teste vermelho/verde, a captura
+e a nova rodada de suítes não foi atendida. A causa imediata
+segue localizada no dump da base, não em uma linha comprovadamente
+defeituosa do porte. Para separar efeito de parentagem de efeito
+do ambiente, o próximo passo útil é comparar com e sem HWND pai
+na mesma STA dedicada e capturar um dump para cada código de saída.
 
 ## Suíte Rust na base
 
