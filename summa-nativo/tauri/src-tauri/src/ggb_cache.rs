@@ -74,6 +74,32 @@ fn id_valido(id: &str) -> bool {
     normalizar_id(id).is_some()
 }
 
+#[cfg(windows)]
+fn base_literal_windows(base: &Path) -> std::io::Result<PathBuf> {
+    use std::ffi::OsString;
+    use std::path::{Component, Prefix};
+
+    let absoluta = std::path::absolute(base)?;
+    let mut partes = absoluta.components();
+    let Some(Component::Prefix(prefixo)) = partes.next() else {
+        return Ok(absoluta);
+    };
+    let mut literal = match prefixo.kind() {
+        Prefix::Disk(_) => OsString::from(r"\\?\"),
+        Prefix::UNC(servidor, compartilhamento) => {
+            let mut unc = OsString::from(r"\\?\UNC\");
+            unc.push(servidor);
+            unc.push(r"\");
+            unc.push(compartilhamento);
+            unc.push(partes.as_path().as_os_str());
+            return Ok(unc.into());
+        }
+        _ => return Ok(absoluta),
+    };
+    literal.push(absoluta.as_os_str());
+    Ok(literal.into())
+}
+
 fn caminho_cache(dir: &Path, id: &str, comando: &str) -> Result<PathBuf, String> {
     let Some(segmentos) = normalizar_id(id) else {
         return Err(format!(
@@ -81,6 +107,11 @@ fn caminho_cache(dir: &Path, id: &str, comando: &str) -> Result<PathBuf, String>
         ));
     };
     let base = dir.join("ggb");
+    // Como no Node, use um caminho literal no Windows: CON.b64 é um
+    // arquivo do cache, não o console. Resolva a base antes de anexar o id.
+    #[cfg(windows)]
+    let base = base_literal_windows(&base)
+        .map_err(|erro| format!("{comando}: resolver a pasta ggb falhou: {erro}"))?;
     // Concatena o texto com separador em vez de `PathBuf::push`: no Windows
     // um segmento como `a:b.b64` ou `C:foo.b64` tem prefixo de unidade para
     // o `Path::push`, que descartaria `<casca>/ggb` e resolveria o caminho
