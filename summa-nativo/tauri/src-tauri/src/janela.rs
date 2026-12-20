@@ -39,7 +39,9 @@ pub fn casca_lado_prova() -> String {
 }
 
 /// Os modos de prova aceitos por `casca_lado_prova`. Modo novo entra só
-/// aqui: o teste de `lib.rs` itera esta lista.
+/// aqui: o teste de `lib.rs` itera esta lista. Os modos da sonda do celular
+/// (`phonepop`, `phonepare`, `phonesonda`) só entram com a feature
+/// `prova-phone` ou em build debug; o release normal recusa os três.
 pub const MODOS_PROVA: &[&str] = &[
     "lado",
     "detach",
@@ -67,8 +69,11 @@ pub const MODOS_PROVA: &[&str] = &[
     "backuppar",
     "minipend",
     "quadropend",
+    #[cfg(any(feature = "prova-phone", debug_assertions))]
     "phonepop",
+    #[cfg(any(feature = "prova-phone", debug_assertions))]
     "phonepare",
+    #[cfg(any(feature = "prova-phone", debug_assertions))]
     "phonesonda",
     "modelosrolagem",
     "estrutura",
@@ -1572,6 +1577,35 @@ mod testes_janela {
     #[test]
     fn release_normal_nao_le_env_no_comando_casca_relogio_prova() {
         assert_eq!(casca_relogio_prova(), None);
+    }
+
+    #[cfg(not(any(feature = "prova-phone", debug_assertions)))]
+    #[test]
+    fn release_normal_recusa_os_modos_de_prova_do_phone() {
+        for modo in ["phonepop", "phonepare", "phonesonda"] {
+            assert_eq!(
+                lado_prova_de(Some(modo.to_string())),
+                "",
+                "release sem a feature prova-phone recusa o modo {modo}"
+            );
+        }
+        assert_eq!(
+            lado_prova_de(Some("lado".to_string())),
+            "lado",
+            "os demais modos de prova seguem aceitos no release"
+        );
+    }
+
+    #[cfg(any(feature = "prova-phone", debug_assertions))]
+    #[test]
+    fn prova_phone_aceita_os_modos_da_sonda_do_celular() {
+        for modo in ["phonepop", "phonepare", "phonesonda"] {
+            assert_eq!(
+                lado_prova_de(Some(modo.to_string())),
+                modo,
+                "build de prova/debug aceita o modo {modo}"
+            );
+        }
     }
 
     #[test]

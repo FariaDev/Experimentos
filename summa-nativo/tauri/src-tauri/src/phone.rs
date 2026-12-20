@@ -160,6 +160,30 @@ impl InternoPhone {
     }
 }
 
+/// Costura de prova dos testes externos (feature `prova-phone` ou build
+/// debug): `SUMMA_NATIVO_PHONE_HOST` força o endereço dos candidatos (a fiel
+/// usa `LEARNING_DESK_PHONE_HOST` em TEST_MODE). Sem a feature no release
+/// normal a env não é lida nem o nome da variável entra no binário; os
+/// candidatos são os reais da máquina.
+#[cfg(any(feature = "prova-phone", debug_assertions))]
+fn candidato_forcado_da_prova_phone() -> Option<rede::CandidatoPhone> {
+    let forcado = std::env::var("SUMMA_NATIVO_PHONE_HOST").ok()?;
+    let forcado = forcado.trim();
+    if forcado.is_empty() {
+        return None;
+    }
+    Some(rede::CandidatoPhone {
+        name: "test".to_string(),
+        address: forcado.to_string(),
+    })
+}
+
+/// Release normal (sem a feature de prova): não lê a env de host do celular.
+#[cfg(not(any(feature = "prova-phone", debug_assertions)))]
+fn candidato_forcado_da_prova_phone() -> Option<rede::CandidatoPhone> {
+    None
+}
+
 /// Estado do host, gerenciado pelo Tauri e compartilhado com as threads do
 /// servidor HTTP. `emitir` publica os eventos `phone-event` (produção:
 /// `emit_to` na janela principal, como o `send` da fiel; testes: captura).
@@ -342,16 +366,8 @@ impl PhoneEstado {
         if let Some(fixos) = &self.candidatos_fixos {
             return fixos.clone();
         }
-        // Costura de prova dos testes externos (a fiel usa
-        // `LEARNING_DESK_PHONE_HOST` em TEST_MODE): sem a variável, os
-        // candidatos são os reais da máquina.
-        if let Ok(forcado) = std::env::var("SUMMA_NATIVO_PHONE_HOST") {
-            if !forcado.trim().is_empty() {
-                return vec![rede::CandidatoPhone {
-                    name: "test".to_string(),
-                    address: forcado.trim().to_string(),
-                }];
-            }
+        if let Some(forcado) = candidato_forcado_da_prova_phone() {
+            return vec![forcado];
         }
         rede::candidatos_lan()
     }
@@ -917,6 +933,13 @@ mod test_integracao_http {
         estado_de_teste_com_endereco_e_logs(idle_ms, token_fixo, "127.0.0.1")
     }
 
+    /// Estado sem candidatos fixos: deixa `candidatos_da_rede` decidir pela
+    /// env de prova (com a feature/debug) ou pelas interfaces reais (release).
+    fn estado_sem_candidatos_fixos() -> Arc<PhoneEstado> {
+        let emitir: Arc<dyn Fn(&str, Value) + Send + Sync> = Arc::new(|_, _| {});
+        Arc::new(PhoneEstado::montar(emitir, 600_000, None, None))
+    }
+
     fn porta_do_status(status: &Value) -> u16 {
         let url = status["url"].as_str().unwrap_or("");
         url.rsplit(':')
@@ -1247,6 +1270,42 @@ mod test_integracao_http {
         std::thread::sleep(Duration::from_millis(900));
         assert_eq!(estado.status()["state"], "expired");
         assert_eq!(estado.status()["url"], "");
+    }
+
+    #[cfg(any(feature = "prova-phone", debug_assertions))]
+    #[test]
+    fn prova_phone_forca_o_endereco_com_o_host_da_env() {
+        std::env::set_var("SUMMA_NATIVO_PHONE_HOST", " 192.0.2.55 ");
+        let candidatos = estado_sem_candidatos_fixos().candidatos_da_rede();
+        std::env::remove_var("SUMMA_NATIVO_PHONE_HOST");
+        assert_eq!(
+            candidatos,
+            vec![rede::CandidatoPhone {
+                name: "test".to_string(),
+                address: "192.0.2.55".to_string(),
+            }],
+            "com prova-phone/debug a env força o único candidato sintético"
+        );
+    }
+
+    #[cfg(not(any(feature = "prova-phone", debug_assertions)))]
+    #[test]
+    fn release_normal_ignora_o_host_da_env_da_prova_phone() {
+        std::env::set_var("SUMMA_NATIVO_PHONE_HOST", "192.0.2.55");
+        let candidatos = estado_sem_candidatos_fixos().candidatos_da_rede();
+        std::env::remove_var("SUMMA_NATIVO_PHONE_HOST");
+        assert_eq!(
+            candidatos,
+            rede::candidatos_lan(),
+            "release sem prova-phone ignora a env e usa os candidatos reais"
+        );
+        assert!(
+            !candidatos
+                .iter()
+                .any(|c| c.name == "test" || c.address == "192.0.2.55"),
+            "a env de prova não vira candidato sintético: {:?}",
+            candidatos
+        );
     }
 }
 
