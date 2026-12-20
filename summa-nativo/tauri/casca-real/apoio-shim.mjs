@@ -22,10 +22,11 @@ import {criarTurnoPrincipal, entregaPorStatusHttp, reinserirPaginasMarcadas} fro
 
 /* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha as
    mensagens catalogadas fiéis que o host da 1.5.3 lança quando o programa não
-   sobe (`err.opencode.notFound` / `err.opencode.recordMissing`) — a coluna e o
-   toast mostram a mensagem nomeada, nunca o TypeError cru de `result.models`
-   que o voo do connect fazia com o `undefined` do stub. O fio i18n é obrigatório:
-   `tutorstate.core.js` procura a chave crua para escolher os botões de instalação. */
+   sobe (`err.opencode.notFound` / `err.opencode.recordMissing`) no voo do
+   `connect` e nos métodos que dependem da ponte — nunca o TypeError cru de
+   `result.models`. `newSession`/`openSession` são navegação local e trocam a
+   sessão antes desse voo. O fio i18n é obrigatório: `tutorstate.core.js`
+   procura a chave crua para escolher os botões de instalação. */
 export const TEXTO_OPENCODE_AUSENTE = message('err.opencode.notFound');
 export const TEXTO_SEM_REGISTRO_SESSAO = 'O registro desta sessão está indisponível. O arquivo foi preservado; comece outra sessão.';
 
@@ -1141,8 +1142,8 @@ export function criarMetodosTutor(deps) {
   }
 
   /** `get_messages` fiel (service.cjs:294-295): servidor + marcadas; grava quando local vazio ou servidor completo maior/igual. */
-  async function abrirHistoricoDaSessao(descricao, registro, aindaAtual = null) {
-    const brutas = await historicoConvertido(String(descricao.nativeSessionId || ''));
+  async function abrirHistoricoDaSessao(descricao, registro, aindaAtual = null, {lerServidor = true} = {}) {
+    const brutas = lerServidor ? await historicoConvertido(String(descricao.nativeSessionId || '')) : [];
     const locais = Array.isArray(registro?.messages) ? registro.messages : [];
     const doServidor = reinserirPaginasMarcadas(brutas, locais);
     const substitui = doServidor.length > 0
@@ -1625,14 +1626,16 @@ export function criarMetodosTutor(deps) {
           `new-session: recebido engine ${JSON.stringify(opcoes.engine)}; esperado "opencode" ou null.`,
         );
       }
-      if (!tutorLigado()) {
-        registrarChamada('newSession', 'tutor desligado');
-        throw new Error(TEXTO_OPENCODE_AUSENTE);
-      }
-      registrarReal('newSession', 'sessão nova em conversations/ + estado');
+      const ligado = tutorLigado();
+      /* D21: na 1.5.3 `new-session` cria/troca a conversa local mesmo sem
+         OpenCode (`session-library-host.cjs:116-119`); a recusa nomeada só
+         aparece no voo do `connect` chamado pelo renderer. */
+      registrarReal('newSession', ligado
+        ? 'sessão nova em conversations/ + estado'
+        : 'tutor desligado: sessão nova local; a recusa do OpenCode vem no connect');
       await turnoPrincipal.aguardar();
       turnoPrincipal.reiniciarServico?.();
-      await garantirTutor();
+      if (ligado) await garantirTutor();
       const curso = String((opcoes && typeof opcoes === 'object' && typeof opcoes.cursoId === 'string' && opcoes.cursoId)
         || deps.cursoDoPrompt?.() || sessoes.cursoAtualId() || '');
       /* Alocar o caminho nativo de uma conversa Livre só cria o descritor
@@ -1677,35 +1680,34 @@ export function criarMetodosTutor(deps) {
       deps.trocarSessaoAtual(descritorPublico(descricao));
       const rodadaId = opcoes && typeof opcoes === 'object' && typeof opcoes.roundExamId === 'string' ? opcoes.roundExamId : '';
       if (rodadaId && typeof deps.abrirRodadaProva === 'function') await deps.abrirRodadaProva(rodadaId);
-      if (!deps.tutorReal?.()) {
+      if (ligado && !deps.tutorReal?.()) {
         const pasta = await pastaDaConversa(invoke, descricao.id);
         await registrarMcpNaPasta(pasta, true, String(descricao.path || ''));
         await tutorHttp('POST', '/api/session', {
           id: descricao.nativeSessionId, title: tituloSessaoServidorTutor(), location: {directory: pasta},
         });
       }
-      if (opcoes && typeof opcoes === 'object' && opcoes.alocarCaminho === true) {
-        return {session: descricao.path};
-      }
-      const modelos = await lerCatalogoTutor().catch(() => []);
+      const modelos = ligado ? await lerCatalogoTutor().catch(() => []) : [];
       const lista = await sessoes.listaDoCurso(curso);
       return {
         state: estadoTutor(modelos), models: modelos, levels: niveisTutor(modelos),
         session: descricao.path, sessions: lista.map(descritorPublico),
         messages: [], cards: deps.capasDeSessao(descritorPublico(descricao)),
         captureAvailable: capturaDisponivelNaCarga(),
-        contextUsage: await usoTutor(), resume: await resumeDaSessao(), pending: null, ...(await metaDaConversa(modelos)),
+        contextUsage: ligado ? await usoTutor() : null, resume: await resumeDaSessao(), pending: null, ...(await metaDaConversa(modelos)),
       };
     },
     openSession: async (/** @type {any} */ arquivo) => {
-      if (!tutorLigado()) {
-        registrarChamada('openSession', 'tutor desligado');
-        throw new Error(TEXTO_OPENCODE_AUSENTE);
-      }
-      registrarReal('openSession', 'retomada: troca a sessão corrente e relê o histórico do servidor');
+      const ligado = tutorLigado();
+      /* D21: na 1.5.3 `open-session` troca a corrente e devolve os dados
+         locais mesmo sem OpenCode (`session-library-host.cjs:82-90`); o
+         renderer só então chama `connect`, onde a recusa nomeada aparece. */
+      registrarReal('openSession', ligado
+        ? 'retomada: troca a sessão corrente e relê o histórico do servidor'
+        : 'tutor desligado: troca local da sessão; a recusa do OpenCode vem no connect');
       await turnoPrincipal.aguardar();
       turnoPrincipal.reiniciarServico?.();
-      await garantirTutor();
+      if (ligado) await garantirTutor();
       const curso = String(deps.cursoDoPrompt?.() || sessoes.cursoAtualId() || '');
       const alvoInformado = typeof arquivo === 'string' ? arquivo : '';
       let alvo = alvoInformado;
@@ -1723,16 +1725,18 @@ export function criarMetodosTutor(deps) {
          existência e descritor; `stopBridge` só depois, antes de mudar a sessão. */
       invalidarConnect('abrir conversa da matéria');
       limparEscopoLegado();
-      const id = String(registro.id || uuidDoCaminhoConversa(caminho));
-      const pasta = await pastaDaConversa(invoke, id);
-      await registrarMcpNaPasta(pasta, true, caminho);
-      registro = await admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp: false});
+      if (ligado) {
+        const id = String(registro.id || uuidDoCaminhoConversa(caminho));
+        const pasta = await pastaDaConversa(invoke, id);
+        await registrarMcpNaPasta(pasta, true, caminho);
+        registro = await admitirSessaoNoServidorDaConversa(caminho, registro, pasta, {registrarMcp: false});
+      }
       await sessoes.definirCorrenteDoCurso(curso, caminho, {gravar: true, origem: 'openSession'});
       const descricao = sessaoPublica({...encontrada, ...registro, path: caminho});
       deps.trocarSessaoAtual(descritorPublico(descricao));
-      const modelos = await lerCatalogoTutor().catch(() => []);
+      const modelos = ligado ? await lerCatalogoTutor().catch(() => []) : [];
       await selecaoCorrenteTutor(modelos).catch(() => null);
-      const {historico, marcas} = await abrirHistoricoDaSessao(descricao, registro);
+      const {historico, marcas} = await abrirHistoricoDaSessao(descricao, registro, null, {lerServidor: ligado});
       const mensagens = injetarMarcasTurno(historico, marcas);
       const listaAtualizada = await sessoes.listaDoCurso(curso);
       return {
@@ -1740,7 +1744,7 @@ export function criarMetodosTutor(deps) {
         session: descricao.path, sessions: listaAtualizada.map(descritorPublico),
         messages: mensagens, cards: deps.capasDeSessao(descritorPublico(descricao)),
         captureAvailable: capturaDisponivelNaCarga(),
-        contextUsage: await usoTutor(), resume: await resumeDaSessao(), pending: null, ...(await metaDaConversa(modelos)),
+        contextUsage: ligado ? await usoTutor() : null, resume: await resumeDaSessao(), pending: null, ...(await metaDaConversa(modelos)),
       };
     },
     exportChat: async () => {

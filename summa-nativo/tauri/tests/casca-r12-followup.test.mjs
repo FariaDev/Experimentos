@@ -90,31 +90,49 @@ const desk = globalThis.window.desk;
 /** @param {string} trecho @returns {boolean} */
 const logTem = (trecho) => globalThis.window.__deskChamadasBoot.some((/** @type {string} */ l) => l.includes(trecho));
 
+const ERRO_SEM_OPENCODE = {key: 'err.opencode.notFound', args: {}};
+
+/** @param {Error} erro @returns {boolean} */
+const ehErroSemOpenCode = (erro) => {
+  assert.deepEqual(parseMessage(erro.message), ERRO_SEM_OPENCODE);
+  return true;
+};
+
 test('S1: connect rejeita com o texto fiel (foco, Ligar, enviar e troca voam connect)', async () => {
   await assert.rejects(() => desk.connect(), (erro) => {
-    assert.equal(erro.message, MSG_SEM_OPENCODE);
+    assert.deepEqual(parseMessage(erro.message), ERRO_SEM_OPENCODE);
     assert.ok(!/Cannot read properties/.test(erro.message), 'nada de TypeError cru de result.models');
     return true;
   });
   assert.ok(logTem('STUB desk.connect'), 'recusa nomeada no log, nunca silêncio');
 });
 
-test('S1: newSession e openSession recusam com o mesmo texto fiel (toast nomeado, sem TypeError)', async () => {
-  await assert.rejects(() => desk.newSession({}), (e) => e.message === MSG_SEM_OPENCODE);
-  await assert.rejects(() => desk.openSession('/tmp/sessao-sintetica.jsonl'), (e) => e.message === MSG_SEM_OPENCODE);
-});
-
 test('S1: settings rejeita com o texto fiel (troca de modelo toasta; o refresh segue silencioso no chamador)', async () => {
-  await assert.rejects(() => desk.settings({model: 'opencode/gpt-5'}), (e) => e.message === MSG_SEM_OPENCODE);
+  await assert.rejects(() => desk.settings({model: 'opencode/gpt-5'}), ehErroSemOpenCode);
 });
 
 test('S1: prompt respondido {sent:false} fiel mesmo inalcançável (envio conecta antes)', async () => {
   const r = await desk.prompt({text: 'olá', refs: []});
-  assert.deepEqual(r, {sent: false, retryable: true, error: MSG_SEM_OPENCODE});
+  assert.equal(r.sent, false);
+  assert.equal(r.retryable, true);
+  assert.deepEqual(parseMessage(r.error), ERRO_SEM_OPENCODE);
 });
 
 test('S1: conversations devolve a lista local fiel (vazia sem loja)', async () => {
   assert.deepEqual(await desk.conversations(), []);
+});
+
+test('S1/D21: newSession e openSession trocam a sessão local desligado; só o connect recusa o OpenCode', async () => {
+  const primeira = await desk.newSession({});
+  const segunda = await desk.newSession({});
+  assert.match(primeira.session, /\/conversations\/opencode-[0-9a-f-]{36}\.json$/);
+  assert.match(segunda.session, /\/conversations\/opencode-[0-9a-f-]{36}\.json$/);
+  assert.notEqual(primeira.session, segunda.session);
+  const aberta = await desk.openSession(primeira.session);
+  assert.equal(aberta.session, primeira.session);
+  assert.deepEqual(aberta.models, []);
+  assert.equal(aberta.contextUsage, null);
+  await assert.rejects(() => desk.connect(), ehErroSemOpenCode);
 });
 
 test('S1: exportChat rejeita com o recordMissing fiel em vez de silêncio', async () => {
@@ -128,7 +146,7 @@ test('S1/D21: sidechatPrompt recusa {sent:false,error} fiel; sidechatOpen devolv
   const r = await desk.sidechatPrompt({id: 'sc-1', text: 'olá'});
   assert.equal(r.sent, false);
   assert.equal(r.retryable, true);
-  assert.equal(r.error, MSG_SEM_OPENCODE);
+  assert.deepEqual(parseMessage(r.error), ERRO_SEM_OPENCODE);
   const aberto = await desk.sidechatOpen({refs: []});
   assert.match(aberto.id, /^sc-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
   assert.equal(aberto.engine, 'opencode');
@@ -144,7 +162,7 @@ test('S1/D21: sidechatPrompt recusa {sent:false,error} fiel; sidechatOpen devolv
   assert.deepEqual(await desk.sidechatAbort({id: aberto.id}), {aborted: false});
   await assert.rejects(
     () => desk.sidechatSetModel({id: aberto.id, model: {provider: 'opencode', id: 'modelo-x'}}),
-    (/** @type {Error} */ e) => e.message === MSG_SEM_OPENCODE,
+    ehErroSemOpenCode,
   );
   await assert.rejects(
     () => desk.sidechatRespond({id: aberto.id, response: {id: 'r1'}}),
@@ -154,7 +172,10 @@ test('S1/D21: sidechatPrompt recusa {sent:false,error} fiel; sidechatOpen devolv
       return true;
     },
   );
-  assert.deepEqual(await desk.sidechatPrompt({id: aberto.id, text: 'olá de novo'}), {sent: false, retryable: true, error: MSG_SEM_OPENCODE});
+  const recusado = await desk.sidechatPrompt({id: aberto.id, text: 'olá de novo'});
+  assert.equal(recusado.sent, false);
+  assert.equal(recusado.retryable, true);
+  assert.deepEqual(parseMessage(recusado.error), ERRO_SEM_OPENCODE);
 });
 
 test('S1/D21: sidechatRead/save/context e cartões são locais com tutor desligado; concluir cartão recusa no prompt ausente', async () => {
@@ -193,10 +214,10 @@ test('S1/D21: sidechatRead/save/context e cartões são locais com tutor desliga
   const concluido = await desk.sidechatCardConclude({id, cardId: CARD_ID});
   assert.equal(concluido.ok, false);
   assert.equal(concluido.retryable, true);
-  assert.equal(concluido.error, MSG_SEM_OPENCODE);
+  assert.deepEqual(parseMessage(concluido.error), ERRO_SEM_OPENCODE);
   assert.equal(concluido.card?.id, CARD_ID);
   assert.equal(concluido.card?.sendState, 'notSent');
-  assert.equal(concluido.card?.sendError, MSG_SEM_OPENCODE);
+  assert.deepEqual(parseMessage(concluido.card?.sendError), ERRO_SEM_OPENCODE);
   const descartado = await desk.sidechatCardDismiss({id, cardId: CARD_ID});
   assert.equal(descartado.id, CARD_ID);
   assert.equal(descartado.dismissed, true);
