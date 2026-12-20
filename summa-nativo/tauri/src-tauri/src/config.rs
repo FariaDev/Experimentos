@@ -564,6 +564,13 @@ pub struct ConfigLida {
     /// webview; a webview lê este campo para não mostrar pasta ausente nem
     /// apagá-la do config ao Salvar.
     pub caminhos_cursos_existentes: Vec<String>,
+    /// No Linux sem `config.json` (instalação virgem), o `xournalpp`
+    /// detectado: o `seedConfig` fiel (`desk/config.cjs:335`) já nasce com
+    /// `detectXournalPath()`/`linuxXournalPath`, mas aqui o boot virgem
+    /// continua `existe: false` e `config: null`. O shim usa este campo na
+    /// semente e nos leitores (`xournalPathExecutor12`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub xournal_path_linux: Option<String>,
 }
 
 fn caminhos_cursos_existentes(config: Option<&Value>) -> Vec<String> {
@@ -666,16 +673,21 @@ pub fn preencher_xournal_path_linux(config: &mut Value, plataforma: &str, detect
     }
 }
 
-#[tauri::command]
-pub fn casca_config_ler(estado: tauri::State<'_, crate::EstadoConfig>) -> ConfigLida {
-    let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
-    let mut config = ler_json_objeto(&caminho_config(&dir));
-    if std::env::consts::OS == "linux" {
-        let detectado = linux_xournal_path();
+/// Monta o `ConfigLida` de `dir`: o config cru de `config.json`, os fatos do
+/// disco e — no Linux — o `xournalpp` detectado. Com config presente, a
+/// autodetecção preenche `config.xournalPath` vazio (`applyEnvOverrides`
+/// fiel); sem config (instalação virgem), o caminho vai em
+/// `xournal_path_linux` sem trocar `existe: false` nem `config: null`, como
+/// o `seedConfig` fiel que já nasce com `detectXournalPath()`
+/// (`desk/config.cjs:335`).
+fn config_lida_do_dir(dir: &str, plataforma: &str, detectado_xournal: &str) -> ConfigLida {
+    let mut config = ler_json_objeto(&caminho_config(dir));
+    if plataforma == "linux" {
         if let Some(cfg) = config.as_mut() {
-            preencher_xournal_path_linux(cfg, "linux", &detectado);
+            preencher_xournal_path_linux(cfg, plataforma, detectado_xournal);
         }
     }
+    let existe = config.is_some();
     let vault_existe = config
         .as_ref()
         .and_then(|c| c.get("vaultPath"))
@@ -683,7 +695,20 @@ pub fn casca_config_ler(estado: tauri::State<'_, crate::EstadoConfig>) -> Config
         .map(|p| !p.trim().is_empty() && Path::new(p).is_dir())
         .unwrap_or(false);
     let caminhos_cursos_existentes = caminhos_cursos_existentes(config.as_ref());
-    ConfigLida { existe: config.is_some(), config, vault_existe, caminhos_cursos_existentes }
+    let xournal_path_linux = if plataforma == "linux" && !existe {
+        Some(detectado_xournal.to_string())
+    } else {
+        None
+    };
+    ConfigLida { config, existe, vault_existe, caminhos_cursos_existentes, xournal_path_linux }
+}
+
+#[tauri::command]
+pub fn casca_config_ler(estado: tauri::State<'_, crate::EstadoConfig>) -> ConfigLida {
+    let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
+    let plataforma = std::env::consts::OS;
+    let detectado = if plataforma == "linux" { linux_xournal_path() } else { String::new() };
+    config_lida_do_dir(&dir, plataforma, &detectado)
 }
 
 /// O que `casca_cursos_descobrir` devolve: os nomes das pastas de
@@ -2026,5 +2051,73 @@ mod testes {
         let mut nao_objeto = serde_json::json!(["x"]);
         preencher_xournal_path_linux(&mut nao_objeto, "linux", "/usr/bin/xournalpp");
         assert_eq!(nao_objeto, serde_json::json!(["x"]));
+    }
+
+    #[test]
+    fn config_lida_linux_virgem_expoe_xournal_path_detectado_sem_perder_existe_false() {
+        let dir = dir_temporario("config-lida-virgem");
+        let lida = config_lida_do_dir(&dir.to_string_lossy(), "linux", "/usr/bin/xournalpp");
+        assert!(!lida.existe, "instalação virgem continua existe == false");
+        assert!(lida.config.is_none(), "sem config.json o config cru continua null");
+        assert!(!lida.vault_existe);
+        assert!(lida.caminhos_cursos_existentes.is_empty());
+        assert_eq!(lida.xournal_path_linux.as_deref(), Some("/usr/bin/xournalpp"));
+        let json = serde_json::to_value(&lida).unwrap();
+        assert_eq!(json["existe"], false);
+        assert!(json["config"].is_null());
+        assert_eq!(json["xournal_path_linux"], "/usr/bin/xournalpp");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn config_lida_linux_com_config_presente_preenche_xournal_path_e_nao_usa_campo_virgem() {
+        let dir = dir_temporario("config-lida-presente");
+        let cofre = dir.join("cofre");
+        std::fs::create_dir_all(&cofre).unwrap();
+        std::fs::write(
+            caminho_config(&dir.to_string_lossy()),
+            serde_json::json!({"vaultPath": cofre.to_string_lossy(), "xournalPath": ""}).to_string(),
+        )
+        .unwrap();
+        let lida = config_lida_do_dir(&dir.to_string_lossy(), "linux", "/usr/bin/xournalpp");
+        assert!(lida.existe);
+        assert!(lida.vault_existe);
+        assert_eq!(
+            lida.config.as_ref().unwrap()["xournalPath"],
+            "/usr/bin/xournalpp",
+            "xournalPath vazio recebe o detectado também com config.json presente"
+        );
+        assert_eq!(lida.xournal_path_linux, None, "com config presente só config.xournalPath vale");
+
+        std::fs::write(
+            caminho_config(&dir.to_string_lossy()),
+            serde_json::json!({"xournalPath": "/opt/xournalpp"}).to_string(),
+        )
+        .unwrap();
+        let salvo = config_lida_do_dir(&dir.to_string_lossy(), "linux", "/usr/bin/xournalpp");
+        assert_eq!(salvo.config.as_ref().unwrap()["xournalPath"], "/opt/xournalpp", "salvo vence a autodetecção");
+        assert_eq!(salvo.xournal_path_linux, None);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn config_lida_fora_do_linux_nao_autodetecta_nem_expoe_campo_linux() {
+        let dir = dir_temporario("config-lida-darwin");
+        let lida = config_lida_do_dir(&dir.to_string_lossy(), "darwin", "/usr/bin/xournalpp");
+        assert!(!lida.existe);
+        assert!(lida.config.is_none());
+        assert_eq!(lida.xournal_path_linux, None, "campo só existe no Linux virgem");
+        let json = serde_json::to_value(&lida).unwrap();
+        assert!(json.get("xournal_path_linux").is_none(), "campo omitido no JSON fora do Linux");
+
+        std::fs::write(
+            caminho_config(&dir.to_string_lossy()),
+            serde_json::json!({"xournalPath": ""}).to_string(),
+        )
+        .unwrap();
+        let com_config = config_lida_do_dir(&dir.to_string_lossy(), "darwin", "/usr/bin/xournalpp");
+        assert_eq!(com_config.config.as_ref().unwrap()["xournalPath"], "", "fora do Linux não preenche");
+        assert_eq!(com_config.xournal_path_linux, None);
+        std::fs::remove_dir_all(&dir).ok();
     }
 }
