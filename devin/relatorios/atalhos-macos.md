@@ -177,6 +177,10 @@ Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verific
 | Esc | Recorte de imagem ativo | Removeu a área de recorte e focou «Recortar a imagem»; a prévia permaneceu aberta, com o mesmo quadro. | Mesmo cancelamento, foco e prévia aberta. | igual |
 | Enter | Recorte de imagem ativo, após aumentar a largura | Aplicou o recorte: a área de recorte sumiu, o botão voltou ao foco e a geometria da prévia mudou. | Mesmas alterações de foco e geometria. | igual |
 | = / + / − / 0 | Prévia de imagem aberta | = mudou de ajuste para 200%; + manteve 200% nessa sequência; − voltou ao ajuste e 0 o manteve. | Mesma sequência dos níveis expostos na árvore AX. | igual |
+| = / + / − / 0 | Livros, leitor de livro sintético | Indicador de zoom: 100% → 125% → 150% → 125% → 100%. | Mesma sequência de níveis. | igual |
+| Esc | Livros, Sumário aberto | Fechou o sumário e devolveu foco a «Sumário». | Mesmo fechamento e foco. | igual |
+| Esc | Livros, menu Marcas aberto | Fechou o menu e devolveu foco a «Marcas». | Mesmo fechamento e foco. | igual |
+| Esc | Livros, Mais opções aberto | Fechou as opções e devolveu foco a «Mais opções do livro». | Mesmo fechamento e foco. | igual |
 | Enter | Buscar das Configurações, com consulta digitada | Manteve o campo focado e a consulta, sem confirmar o painel. | Mesmo resultado. | igual |
 | Tab / ⇧Tab | Buscar das Configurações, com consulta digitada | Tab avançou até a aba Matérias; ⇧Tab voltou à busca. | Mesma ordem de foco. | igual |
 | Esc | Buscar das Configurações, com consulta digitada e selecionada | Limpou a consulta e manteve o painel e o foco na busca. | Mesmo resultado. | igual — com consulta; os casos de campo vazio estão separados. |
