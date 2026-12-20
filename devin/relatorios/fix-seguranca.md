@@ -322,6 +322,8 @@ Linux, com Node 22.24.0, Bun 1.4.2, Bend pinado no `9e8d7b79` e WebKitGTK 4.1:
 
 A primeira execução Rust não herdou o Node do nvm: `574 passed; 7 failed`, com falhas ao iniciar o OpenCode falso. Bend/Bun também estavam instalados, fora do PATH inicial; a primeira execução de provas pulou o Bend e o tear não encontrou o Bun. Depois de carregar a toolchain, os resultados válidos são os da tabela.
 
+O PDF.js emite `Warning: Cannot load "@napi-rs/canvas" package` no fixture de busca, que copia o PDF.js para fora da árvore de dependências (`tests/ajuda-busca-corpus-fiel.mjs:152–156`). O módulo carrega a partir do diretório do porte; o aviso do fixture não reprovou a suíte e esta rodada não valida renderização de PDFs.
+
 CI do código final: [run 50653658717](https://github.com/FariaDev/Experimentos/actions/runs/50653658717), para `e3dd82d6`. Os harnesses `test:janela` e `test:atualizador` do `DEVIN.md` não foram executados no Linux: dependem respectivamente dos scripts Swift de captura/gestos e de bundles assinados `darwin-aarch64`. Não houve validação nativa no navegador no Linux, macOS ou Windows. Não foram executados testes de ataque.
 
 ### Reprodução pendente em macOS e Windows
@@ -340,11 +342,21 @@ npm run test:parity
 npm run test:tear
 REQUIRE_BEND=1 BEND_BIN="<checkout-bend-9e8d7b79>/bend2/main.ts" npm run test:proof
 npx tauri build --debug --no-bundle
-(cd src-tauri && cargo test --locked --release --features tauri/custom-protocol)
+(
+  cd src-tauri
+  unset SUMMA_NATIVO_CASCA_DIR
+  export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
+  HOST_DIR="$(mktemp -d)"
+  if [ -n "${WINDIR:-}" ]; then HOST_DIR="$(cygpath -m "$HOST_DIR")"; fi
+  export HOME="$HOST_DIR" USERPROFILE="$HOST_DIR"
+  export APPDATA="$HOST_DIR/AppData/Roaming" LOCALAPPDATA="$HOST_DIR/AppData/Local"
+  export XDG_CONFIG_HOME="$HOST_DIR/.config" XDG_DATA_HOME="$HOST_DIR/.local/share"
+  cargo test --locked --release --features tauri/custom-protocol
+)
 ```
 
 Para a prova nativa, compare as duas janelas com dados e runtimes sintéticos, tanto WKWebView/macOS quanto WebView2/Windows:
 
 1. Numa área de prova isolada, coloque lado a lado a 1.5.3 e o porte debug. Use `LEARNING_DESK_RUNTIME` e `SUMMA_NATIVO_CASCA_DIR` apontando a pastas sintéticas distintas; não use `DESK_TEST=1` para provar o navegador da fiel, pois nesse modo `desk/main.cjs:340–345` intercepta a abertura.
 2. Use links em conteúdo sintético: `http://127.0.0.1:8765/generico` (não deve abrir nem enviar pedido) e um HTTPS sintético (deve abrir só após confirmar em Markdown/Tutor; Cancelar não deve abrir). Registre resultado da ação no navegador, não apenas sucesso do IPC. No Obsidian, confirme que abrir nota sintética ou seu fallback local segue separado, se o app estiver disponível.
-3. Use os fakes `desk/tests/fake-opencode.mjs` e `testes-fakes/fake-opencode.mjs` em cópias externas acompanhadas de `fake-opencode-catalog.mjs`. No retorno sintético de OAuth troque a URL fixa HTTPS por `http://127.0.0.1:8765/oauth`, inicie o servidor de observação local com `python -m http.server 8765 --bind 127.0.0.1` (ou `py -m http.server 8765 --bind 127.0.0.1` no Windows) e mantenha a tentativa pendente com `FAKE_OPENCODE_OAUTH=pending`. Aponte a fiel ao fake por `LEARNING_DESK_OPENCODE` e o porte por `SUMMA_NATIVO_TUTOR_FAKE=1` e `SUMMA_NATIVO_FAKE_OPENCODE`. Em Provedores, inicie OAuth e use Reabrir. Com ID convencional, os dois cliques devem disparar `GET /oauth`; repita com o ID sintético `con.1 local` na resposta e confirme que só o início abre. Nenhuma conta, credencial ou endpoint real é necessária. Registre o SHA, o motor do WebView e os pedidos observados, sem dados pessoais.
+3. Use os fakes `desk/tests/fake-opencode.mjs` e `testes-fakes/fake-opencode.mjs` em cópias externas acompanhadas de `fake-opencode-catalog.mjs`. No retorno sintético de OAuth troque a URL fixa HTTPS por `http://127.0.0.1:8765/oauth`, inicie o servidor de observação local com `python3 -m http.server 8765 --bind 127.0.0.1` (ou `py -m http.server 8765 --bind 127.0.0.1` no Windows) e mantenha a tentativa pendente com `FAKE_OPENCODE_OAUTH=pending`. No porte, use `SUMMA_NATIVO_TUTOR_FAKE=1` e o caminho do `.mjs` em `SUMMA_NATIVO_FAKE_OPENCODE`. Na fiel, aponte `LEARNING_DESK_OPENCODE` ao `.mjs` com permissão de execução no macOS (`chmod +x`), ou a um `.cmd` com `@node "%~dp0fake-opencode.mjs" %*` no Windows (`desk/src/win-cmd-spawn.cjs:48–62`). Em Provedores, inicie OAuth e use Reabrir. Com ID convencional, os dois cliques devem disparar `GET /oauth`; repita com o ID sintético `con.1 local` na resposta e confirme que só o início abre. Nenhuma conta, credencial ou endpoint real é necessária. Registre o SHA, o motor do WebView e os pedidos observados, sem dados pessoais.
