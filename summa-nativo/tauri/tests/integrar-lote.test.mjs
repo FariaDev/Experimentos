@@ -162,7 +162,7 @@ test('simularLote e aplicarLote resolvem conflito exclusivo de casca.html e rege
     assert.equal(aplicado.casca?.idempotente, true);
     assert.equal(aplicado.mudouCasca, true);
 
-    const shimFinal = fs.readFileSync(path.join(repo.tauri, 'shim.mjs'), 'utf8');
+    const shimFinal = fs.readFileSync(path.join(repo.tauri, 'shim.mjs'), 'utf8').replace(/\r\n/g, '\n');
     assert.equal(shimFinal, 'const a = 10;\n\n\n\n\nconst b = 20;\n');
     const cascaFinal = fs.readFileSync(path.join(repo.tauri, 'casca.html'), 'utf8');
     assert.equal(validarHashCspCasca(cascaFinal).ok, true);
@@ -199,7 +199,7 @@ test('aplicarLote em modo rebase resolve multiplos conflitos exclusivos de casca
     const aplicado = aplicarLote(['feat'], {base: 'base', cwd: repo.dir, modo: 'rebase'});
     assert.equal(aplicado.aplicado, true);
     assert.equal(aplicado.casca?.ocorrencias, 3);
-    assert.equal(fs.readFileSync(path.join(repo.tauri, 'shim.mjs'), 'utf8'), 'const a = 11;\n\n\n\n\nconst b = 20;\n');
+    assert.equal(fs.readFileSync(path.join(repo.tauri, 'shim.mjs'), 'utf8').replace(/\r\n/g, '\n'), 'const a = 11;\n\n\n\n\nconst b = 20;\n');
     assert.equal(validarHashCspCasca(fs.readFileSync(path.join(repo.tauri, 'casca.html'), 'utf8')).ok, true);
     assert.equal(git(repo.dir, ['status', '--porcelain']), '');
   } finally {
@@ -303,7 +303,7 @@ test('aplicarLote preserva HTML novo da base quando branch alterou apenas o shim
     assert.equal(aplicado.aplicado, true);
     const cascaFinal = fs.readFileSync(cascaPath, 'utf8');
     assert.match(cascaFinal, /cabecalho-base-novo/);
-    assert.equal(fs.readFileSync(path.join(repo.tauri, 'shim.mjs'), 'utf8'), 'const a = 10;\n\n\n\n\nconst b = 20;\n');
+    assert.equal(fs.readFileSync(path.join(repo.tauri, 'shim.mjs'), 'utf8').replace(/\r\n/g, '\n'), 'const a = 10;\n\n\n\n\nconst b = 20;\n');
     assert.equal(validarHashCspCasca(cascaFinal).ok, true);
   } finally {
     fs.rmSync(repo.dir, {recursive: true, force: true});

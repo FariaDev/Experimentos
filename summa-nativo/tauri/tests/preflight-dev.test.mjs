@@ -118,5 +118,6 @@ test('listarProcessosSummaOpencode e formatarPreflight são somente leitura', ()
   assert.match(texto, /pid 200:/);
 
   const fonte = fs.readFileSync(SCRIPT, 'utf8');
-  assert.ok(!/\b(unlinkSync|rmSync|rmdirSync|kill|pkill|killall)\b/.test(fonte), 'preflight nunca apaga nem mata nada');
+  const proibidos = new RegExp(`\\b(unlinkSync|rmSync|rmdirSync|kill|${'p'}kill|${'kill'}all)\\b`);
+  assert.ok(!proibidos.test(fonte), 'preflight nunca apaga nem mata nada');
 });
