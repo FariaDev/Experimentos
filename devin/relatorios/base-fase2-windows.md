@@ -1,9 +1,9 @@
 # Base da fase 2 — Windows
 
 **Status: parcial.** Abertura e memória inicial medidas em dez rodadas
-pareadas. Sem série comparável de trocas de tela nem memória após navegar:
-o WebView2 do executável release não disponibilizou o CDP nos pilotos.
-Nenhuma alteração no app ou nos critérios de paridade.
+pareadas. Há também um piloto visual completo de trocas de tela e memória
+após navegar por app release, mas não a série pareada de dez rodadas para
+essas duas métricas. Nenhuma alteração no app ou nos critérios de paridade.
 
 ## Ambiente e executáveis
 
@@ -48,7 +48,8 @@ sintético. Nenhum app foi instrumentado com CDP nesse modo.
 [CSV bruto](../bench-windows/amostras-nativas.csv): 22 lançamentos;
 zero incompletos; todas as janelas com área cliente de 1280 × 800 e
 DPR 1. A rodada 0 de cada app é aquecimento e fica fora da tabela. P90
-por interpolação linear (tipo 7).
+por interpolação linear (tipo 7). As duas métricas do Tauri nesta série
+usaram WebView2 Evergreen **159.0.4402.72**.
 
 | Métrica | Aplicativo | n | Mediana | P90 | Mín. | Máx. |
 |---|---|---:|---:|---:|---:|---:|
@@ -76,6 +77,65 @@ $env:BENCH_NATIVE_ONLY = '1'
 node devin/bench-windows/medir.mjs $electron $tauri $destino 10
 ```
 
+## Pilotos de navegação (release, n=1 por app)
+
+O [fallback visual](../bench-windows/visual.ps1) usa UI Automation para
+localizar os controles e envia um clique do Windows ao centro do controle.
+Cronometra com `Stopwatch`, imediatamente antes do clique até confirmar
+uma mudança estável do conteúdo visível da janela em primeiro plano. A
+sonda captura a área cliente (1280 × 800, DPR 1) e a reduz a 160 × 100 para
+comparar os pixels; um pixel difere se algum canal variar em mais de 20
+níveis. Para encerrar, exige três comparações consecutivas com pelo menos
+0,5% dos pixels diferentes da referência pré-clique e no máximo 0,1%
+diferente da captura anterior. Entre capturas há uma espera solicitada de
+15 ms, além do custo de captura/composição e do agendamento do Windows.
+Os tempos incluem essa confirmação; não equivalem ao primeiro frame nem
+aos tempos do piloto CDP.
+
+O roteiro cobre os 12 pares orientados das quatro abas (Mesa, Livros,
+Caderno, Livre), abre e fecha Plano a partir da Mesa e abre Ajustes a
+partir do menu de Configurações. A abertura do menu não entra no tempo de
+Ajustes. A memória é lida por CIM 10 s após o roteiro, com Ajustes aberto,
+usando o mesmo contador da série de abertura. A árvore agora também
+exclui candidatos criados antes do processo pai observado no snapshot,
+uma proteção contra reutilização de PID. A versão do WebView2 é lida do
+executável dos filhos em execução.
+
+Dados: [Electron](../bench-windows/piloto-visual-electron.csv) e
+[Tauri](../bench-windows/piloto-visual-tauri.csv). São lançamentos
+isolados que completaram o roteiro, não uma rodada pareada: a sonda
+deu foco ao app de forma diferente nas duas revisões do piloto. Não
+há estimativa de dispersão ou evidência de diferença sistemática aqui.
+O piloto Tauri usou WebView2 Evergreen **159.0.4402.72**; nenhum número
+foi coletado em debug nem com WebView2 fixo.
+
+| Transição ou métrica | Electron 1.5.3 | Tauri release |
+|---|---:|---:|
+| Mesa → Livros (ms) | 208,8 | 243,5 |
+| Livros → Caderno (ms) | 414,9 | 417,2 |
+| Caderno → Livre (ms) | 282,7 | 250,3 |
+| Livre → Livros (ms) | 133,3 | 149,2 |
+| Livros → Livre (ms) | 166,8 | 283,2 |
+| Livre → Caderno (ms) | 199,4 | 239,1 |
+| Caderno → Livros (ms) | 132,3 | 149,1 |
+| Livros → Mesa (ms) | 265,5 | 282,3 |
+| Mesa → Caderno (ms) | 182,2 | 199,3 |
+| Caderno → Mesa (ms) | 166,1 | 200,0 |
+| Mesa → Livre (ms) | 199,5 | 250,4 |
+| Livre → Mesa (ms) | 233,2 | 1.965,3 |
+| Mesa → Plano (ms) | 199,1 | 199,6 |
+| Mesa → Ajustes (ms) | 266,5 | 282,5 |
+| Memória após o roteiro (MiB) | 224,168 | 176,320 |
+
+Para repetir o fallback no console interativo, sem sobrepor outras
+janelas, com as mesmas variáveis da seção anterior:
+
+```powershell
+Remove-Item Env:BENCH_NATIVE_ONLY -ErrorAction SilentlyContinue
+$env:BENCH_VISUAL = '1'
+node devin/bench-windows/medir.mjs $electron $tauri $destino 10
+```
+
 ## Evidência dos pilotos e pendências
 
 - **Electron/CDP:** CDP em loopback encontrou o renderer; nele havia abas
@@ -96,11 +156,22 @@ node devin/bench-windows/medir.mjs $electron $tauri $destino 10
   `no application page over loopback CDP`. No piloto com runtime fixo foram
   observados a janela sintética e os processos WebView2; o processo principal
   do WebView2 não continha a flag de porta. A política foi removida e não foi
-  usada na série nativa.
-- **Faltou medir:** trocas de tela em série (clique DOM até o marcador de
-  destino visível + dois `requestAnimationFrame`, no relógio
-  `performance.now()`) e memória 10 s após visitar Livros, Caderno, Livre,
-  Mesa, Plano e Ajustes. Não houve capturas publicáveis.
+  usada na série nativa. Na retomada, a página oficial de download oferecia
+  Fixed Version 155.x a 159.x, não 149.x; as entradas 149.x do Update Catalog
+  eram atualizações do runtime, não o pacote Fixed Version. Não foi aplicado
+  novo override: as chaves `BrowserExecutableFolder` estavam ausentes em
+  HKLM e HKCU.
+- **Tentativa de série visual:** o piloto Electron chegou a todos os destinos,
+  mas em três outras execuções a primeira aba de destino não veio da árvore
+  UI Automation: `UI Automation control not found: troca_mesa_livros`. A
+  repetição com espera de até 5 s e solicitação de acessibilidade no renderer
+  também falhou no Electron. O primeiro teste Tauri falhou ao capturar a
+  janela em primeiro plano; o piloto Tauri isolado completou após explicitar
+  o foco nativo. A causa da ausência intermitente da aba no Electron não foi
+  isolada; uma captura da janela e uma leitura da árvore no instante da falha
+  ajudariam a distinguir um estado de UI diferente de ausência do controle
+  no provedor de acessibilidade. Não houve série com N≥10, nem teste na
+  build debug, nem capturas publicáveis.
 - **Limpeza:** o módulo comum avisou que o verificador `lsof/ps` não está
   disponível no Windows. O coletor encerrou a árvore por PID com
   `taskkill /T /F`; a consulta CIM pós-série não encontrou processos do
