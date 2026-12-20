@@ -2,7 +2,7 @@
 
 - **Branch:** `devin/fix-margem-pdf-macos`, rebase sobre `origin/summa-nativo/fase-1` em `bb477bab`.
 - **Antes:** `33c9f39e` (correção da barra de rolagem da rodada 3, já rebaseada). **Correção:** `e75eda3b`.
-- **Veredito: parcial** — margem exata e suíte local comprovadas no macOS. Faltam a matriz completa de CI nos três sistemas e, em particular, os resultados Rust de Linux e Windows.
+- **Veredito: parcial** — margem exata comprovada no macOS; suítes completas Node e Rust aprovadas nos três sistemas (macOS local, Linux e Windows no CI). Para confirmar a matriz completa do CI, falta apenas o job macOS, ainda na fila ao fim da espera.
 
 ## Causa e correção
 
@@ -32,14 +32,20 @@ Na medição completa do porte, somente o X inicial e o X final mudaram (fim 548
 | Sistema | Node | Rust |
 | --- | --- | --- |
 | macOS local | 2.254 testes, 2.251 aprovados, 0 falhas, 3 skips | 581 aprovados, 0 falhas, 1 ignorado (`cargo test --locked --release --features tauri/custom-protocol`) |
-| Linux (CI) | Checagem rápida: 2.254 testes, 2.248 aprovados, 0 falhas, 6 skips (job `156299603847`) | Não iniciado |
-| Windows (CI) | Checagem rápida: 2.254 testes, 2.237 aprovados, 0 falhas, 17 skips (job `156299603862`) | Não iniciado |
+| macOS (CI) | Checagem rápida: 2.254 testes, 2.250 aprovados, 0 falhas, 4 skips | Job completo na fila |
+| Linux ([CI](https://github.com/FariaDev/Experimentos/actions/runs/50653303772/job/156311340106)) | 2.254 testes, 2.248 aprovados, 0 falhas, 6 skips | 579 aprovados, 0 falhas, 2 ignorados |
+| Windows ([CI](https://github.com/FariaDev/Experimentos/actions/runs/50653303772/job/156311340013)) | 2.254 testes, 2.237 aprovados, 0 falhas, 17 skips | 552 aprovados, 0 falhas, 2 ignorados |
 
 No macOS: `verify:fidelidade` (673 arquivos), `check` (732 arquivos e guarda de sementes), `test:parity` (3 verificadores), `test:proof` (`ALL PROOFS CHECK`, 77 módulos, 75 artefatos), `test:tear` (200/200) e prova real de escala aprovados. Dos três skips do Node, a migração sintética e o B16 com a fiel passaram isoladamente (1/1 cada); o terceiro é exclusivo do Linux.
 
 `test:janela`: 17/17 (inclusive `boot-sem-regravar`, com build `--features prova-relogio`); o MD5 da cópia externa do binário ficou inalterado. `test:atualizador`: `RESULTADO: 4/4 PASS`, com artefatos sintéticos e chave descartável fora do repo; chave removida após o build.
 
-A matriz completa do [CI de `e75eda3b`](https://github.com/FariaDev/Experimentos/commit/e75eda3bf859e1323096fc937a574b28f8912cde/checks) depende das três checagens rápidas. No último snapshot, o job rápido macOS `156299603851` ainda não havia terminado; a espera de 10 minutos expirou e os jobs `testes (macos|linux|windows)` ainda não estavam listados. Nenhum item de `PARIDADE.md` foi fechado.
+### Investigação da fila do CI
+
+- [Run 50653303772](https://github.com/FariaDev/Experimentos/actions/runs/50653303772), commit de código `e75eda3b`: o [job rápido macOS](https://github.com/FariaDev/Experimentos/actions/runs/50653303772/job/156299603851) ficou em `queued` até o setup no runner hospedado `macos-15` às 17:26:11 UTC e passou sem intervenção. A causa interna da espera não é exposta. Não foi o grupo de concorrência do workflow: para `devin/*` ele inclui o `run_id` e não cancela outras execuções; os jobs rápidos Linux e Windows da mesma execução já tinham terminado. Assim que a checagem macOS passou, a dependência `needs: [confirmar-verificado-em-t3, checagem-rapida]` liberou a matriz completa. Linux e Windows concluíram Node e Rust; às 17:58 UTC, após cerca de 40 minutos de acompanhamento, o [job completo macOS](https://github.com/FariaDev/Experimentos/actions/runs/50653303772/job/156311340038) ainda estava em `queued`, sem resultado de CI. A comprovação completa no macOS é a execução local acima.
+- `55b5a88` só altera este relatório, fora do filtro de caminhos do push; não tem run próprio. O código, dependências, testes e workflows são idênticos aos de `e75eda3b`. `gh run rerun` e `gh workflow run` retornaram código 4 sem autenticação; a tentativa autenticada de rerun foi rejeitada pelo GitHub com `HTTP 401: Bad credentials`. Além disso, `main`, a branch padrão, não contém este arquivo de workflow; o GitHub só aceita `workflow_dispatch` para um workflow presente na branch padrão.
+
+Nenhum item de `PARIDADE.md` foi fechado.
 
 ---
 
