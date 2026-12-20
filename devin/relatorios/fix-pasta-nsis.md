@@ -57,13 +57,39 @@ Windows Server 2022, build 20348. Nenhum critério de paridade foi alterado.
 
 O [relatório Windows anterior](https://github.com/FariaDev/Experimentos/blob/devin/funcoes-windows/devin/relatorios/funcoes-windows.md)
 registra `0xC0000005` antes de qualquer clique no release instalado com
-`/S`; o último log era `desk.firstRunDefaults`. Repeti com o release
-original instalado, em dois perfis virgens isolados. Ambos chegaram a
-`desk.firstRunDefaults`, mostraram `UIA TELA Welcome to Summa.` e
-registraram `SOBREVIVEU true`; o `EXIT 1` veio depois, quando a sonda
-encerrou o processo. Não há causa confirmada nem correção de partida.
-O botão de executar da página final do instalador não foi exercitado; seu
-lançamento `RunAsUser` é diferente da abertura manual isolada.
+`/S`; o último log era `desk.firstRunDefaults`. Em dois perfis virgens
+isolados, a abertura manual do release original desta tarefa chegou a
+`desk.firstRunDefaults` e a `Welcome to Summa.` sem crash.
+
+Na segunda rodada desta investigação, testei também a **abertura pelo
+instalador gráfico**, sem executar o binário instalado à mão:
+
+1. Usei o pacote release original da tarefa (`a695f02a`) e um pacote
+   release NSIS reconstruído do topo de `origin/summa-nativo/fase-1`
+   (`bb477bab`), em worktree separado; build: `Finished 1 bundle`.
+2. Para cada tentativa, `isolamento-captura.mjs` criou outro runtime
+   vazio, outra pasta de WebView2 e outro destino de instalação. As
+   variáveis de isolamento também foram definidas temporariamente no
+   ambiente da conta de teste para o processo iniciado por `RunAsUser`;
+   removi-as ao sair. Não usei matéria, tutor nem dados reais.
+3. A sonda de UI Automation avançou pelas páginas do NSIS, conferiu
+   `UIA CHECK Run Summa=On` e acionou `Finish` pelo controle Win32 que
+   ela localizou (notificação de clique, pois o provedor não expunha
+   `InvokePattern`). O script NSIS gerado nos dois builds liga essa
+   opção a `RunMainBinary` → `nsis_tauri_utils::RunAsUser`.
+   Duas tentativas de automação anteriores no pacote original chegaram à
+   página final mas não acionaram o botão; não contam como aberturas.
+4. Em **ambos** os pacotes, observei um novo PID com o caminho do
+   executável recém-instalado, `UIA TELA Welcome to Summa.`,
+   `PERFIL SINTETICO DESK LOG: True`, `SETUP EXIT: 0` e
+   `APP SOBREVIVEU: True` ao fim dos 28 segundos de observação.
+   O pacote original foi instalado sem o registro prévio da instalação
+   de teste; o pacote atual passou pela tela de manutenção, mas foi
+   instalado em novo destino e executado com perfil vazio.
+5. O Event Viewer (`Application`, IDs 1000/1001, desde o início de
+   cada tentativa) retornou `EVENTOS Application 1000/1001: 0` para a
+   Summa e o instalador, nas duas aberturas realizadas. Sem crash
+   reproduzido, não houve dump nem correção no NSIS.
 
 ## Suíte e limites
 
@@ -85,7 +111,26 @@ lançamento `RunAsUser` é diferente da abertura manual isolada.
   O teste GeoGebra
   `ids_da_prova_da_153_gravam_e_leem_igual_em_cada_so` ficou bloqueado
   (`has been running for over 60 seconds`); a execução foi interrompida.
-  Nenhum desses módulos foi alterado nesta branch.
-- CI do commit da correção: `checagem rápida (linux)` passou;
-  as suítes completas de Linux e macOS não estavam concluídas.
-  Não executei as suítes separadas de janela macOS ou de atualização assinada.
+  Nenhum desses módulos foi alterado nesta branch. Repeti os dois
+  testes Rust, por nome exato e sem a correção, em `bb477bab`:
+  o teste de órfãos repetiu o mesmo pânico (`src/opencode_orfaos_integracao_testes.rs:154:13`,
+  `0 passed; 1 failed`, 33,26 s), e o do GeoGebra repetiu
+  `has been running for over 60 seconds` e foi interrompido aos 65 s.
+
+## CI por sistema
+
+O [commit que alterou o código, `9bb89cd8`](https://github.com/FariaDev/Experimentos/commit/9bb89cd83dcb6bfd5adface4f0fdde892852db2b/checks),
+é o último que acionou o workflow. O conteúdo de `summa-nativo/tauri`
+é o mesmo nos commits posteriores, que só alteram este relatório.
+O filtro `push.paths` não inclui `devin/relatorios/**`; a consulta ao
+HEAD anterior, `72e212c7`, retornou zero checks, e o workflow não existe
+na branch padrão `main` para disparo manual. Na última consulta ao SHA
+da correção, após a espera bloqueante expirar:
+
+| Sistema | Checagem rápida | Suíte completa |
+| --- | --- | --- |
+| Windows | Passou | Sem resultado no CI; execução local acima |
+| Linux | Passou; notificações e dois monitores também passaram | Sem resultado no CI |
+| macOS | Pendente (job `156282405332`) | Sem resultado no CI |
+
+Não executei as suítes separadas de janela macOS ou de atualização assinada.
