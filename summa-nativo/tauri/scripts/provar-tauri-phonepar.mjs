@@ -166,7 +166,7 @@ async function despejarEFotografarPagina(iso, url, perfilDir, destinoPng) {
   /* O viewer roda também pelo lançamento isolado (HOME/TMPDIR e
      --user-data-dir sob a base; nunca o ambiente real do shell). */
   const envViewer = ambienteIsolado(iso, {PHONEPAR_URL: url, PATH: process.env.PATH || '/usr/bin:/bin:/usr/local/bin'});
-  const filho = lancarAppIsolado(iso, ELECTRON, [VIEWER, `--remote-debugging-port=${porta}`, `--user-data-dir=${perfilDir}`],
+  const filho = lancarAppIsolado(iso, ELECTRON, [VIEWER, `--remote-debugging-port=${porta}`, `--user-data-dir=${perfilDir}`, '-AppleShowScrollBars', 'WhenScrolling'],
     {env: envViewer, stdio: 'ignore', detached: true});
   try {
     const cliente = clienteCdp(await alvoCdp(porta));
@@ -302,7 +302,7 @@ async function fotografarTema(bin, tema, fase, iso, paths, lan) {
   };
   /* -AppleLanguages (pt-BR): o WKWebView lê o locale do SO; sem isto o
      despejo sai en-GB e o par recusa (padrão b6). */
-  const filho = lancarAppIsolado(iso, bin, ['-AppleLanguages', '(pt-BR)'], {env, stdio: ['ignore', 'pipe', 'pipe']});
+  const filho = lancarAppIsolado(iso, bin, ['-AppleLanguages', '(pt-BR)', '-AppleShowScrollBars', 'WhenScrolling'], {env, stdio: ['ignore', 'pipe', 'pipe']});
   let log = '';
   filho.stdout.on('data', (/** @type {Buffer} */ c) => { log += String(c); });
   filho.stderr.on('data', (/** @type {Buffer} */ c) => { log += String(c); });

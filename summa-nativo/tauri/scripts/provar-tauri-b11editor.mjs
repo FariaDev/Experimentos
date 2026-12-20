@@ -252,7 +252,7 @@ async function tentarAtePayload(/** @type {string} */ descricao, /** @type {stri
 function lancarPorte() {
   const deslocamento = tamanhoLog();
   coletor.ultimos.clear(); coletor.buffers.clear();
-  const filho = lancarAppIsolado(iso, BIN, [], {
+  const filho = lancarAppIsolado(iso, BIN, ['-AppleShowScrollBars', 'WhenScrolling'], {
     detached: true,
     env: ambienteIsolado(iso, {
       SUMMA_NATIVO_CASCA: '1',

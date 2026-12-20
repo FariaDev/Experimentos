@@ -213,7 +213,7 @@ async function despejarEFotografarPagina(iso, url, perfilDir, destinoPng) {
   /* O viewer roda também pelo lançamento isolado (HOME/TMPDIR e
      --user-data-dir sob a base; nunca o ambiente real do shell). */
   const envViewer = ambienteIsolado(iso, {PHONEPAR_URL: url, PATH: process.env.PATH || '/usr/bin:/bin:/usr/local/bin'});
-  const filho = lancarAppIsolado(iso, ELECTRON, [VIEWER, `--remote-debugging-port=${porta}`, `--user-data-dir=${perfilDir}`],
+  const filho = lancarAppIsolado(iso, ELECTRON, [VIEWER, `--remote-debugging-port=${porta}`, `--user-data-dir=${perfilDir}`, '-AppleShowScrollBars', 'WhenScrolling'],
     {env: envViewer, stdio: 'ignore', detached: true});
   try {
     const wsUrl = await alvoCdp(porta, (a) => a.type === 'page');
@@ -309,7 +309,7 @@ async function fotografarTema(tema, fase, iso, paths) {
     ...opcoesAmbientePhoneparFiel(fase),
   });
   delete env.LEARNING_DESK_RUNTIME;
-  const args = [REF, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${porta}`, '--lang=pt-BR'];
+  const args = [REF, ...argumentosElectronIsolados(iso), `--remote-debugging-port=${porta}`, '--lang=pt-BR', '-AppleShowScrollBars', 'WhenScrolling'];
   if (extra) args.push(`--inspect=${portaInspector}`);
   const filho = lancarAppIsolado(iso, ELECTRON, args, {env, stdio: ['ignore', 'pipe', 'pipe']});
   let logErr = '';
