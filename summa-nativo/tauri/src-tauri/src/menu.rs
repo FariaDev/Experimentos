@@ -659,6 +659,7 @@ fn acao_atalho_gtk(tecla: gtk::gdk::keys::Key, mods: gtk::gdk::ModifierType) -> 
     match tecla {
         constants::F11 if mods.is_empty() => Some("menu:fullscreen"),
         constants::r | constants::R if mods == ModifierType::CONTROL_MASK => Some("menu:reload"),
+        constants::q | constants::Q if mods == ModifierType::CONTROL_MASK => Some("menu:quit"),
         _ => None,
     }
 }
@@ -887,6 +888,19 @@ mod testes_menu {
         }
         assert_eq!(acao_atalho_gtk(F11, Mod::empty()), Some("menu:fullscreen"));
         assert_eq!(acao_atalho_gtk(F11, ctrl), None);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn atalhos_gtk_sai_so_com_ctrl_q() {
+        use gtk::gdk::{keys::constants::{q, Q}, ModifierType as Mod};
+
+        let ctrl = Mod::CONTROL_MASK;
+        assert_eq!(acao_atalho_gtk(q, ctrl), Some("menu:quit"));
+        assert_eq!(acao_atalho_gtk(Q, ctrl), Some("menu:quit"));
+        assert_eq!(acao_atalho_gtk(q, Mod::empty()), None);
+        assert_eq!(acao_atalho_gtk(Q, ctrl | Mod::SHIFT_MASK), None);
+        assert_eq!(acao_atalho_gtk(q, ctrl | Mod::MOD1_MASK), None);
     }
 
     #[test]
