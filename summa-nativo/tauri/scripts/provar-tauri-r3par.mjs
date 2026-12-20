@@ -38,12 +38,6 @@ const GESTOS = path.join(RAIZ, 'scripts/gestos.swift');
 const JANELAS = path.join(RAIZ, 'scripts/janelas.swift');
 const ATIVAR = path.join(RAIZ, 'scripts/ativar-app.swift');
 const argTema = process.argv[2] || 'ambos';
-const TEMAS = argTema === 'ambos' ? ['claro', 'escuro']
-  : (argTema === 'claro' || argTema === 'escuro') ? [argTema] : [];
-if (!TEMAS.length) {
-  console.error(`tema=${JSON.stringify(argTema)}; esperado claro|escuro|ambos`);
-  process.exit(2);
-}
 const BUNDLE_APP = process.env.SUMMA_R3PAR_BUNDLE_APP
   || path.join(homedir(), 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app');
 const NOME_CURSO = 'Estudo (B.1)';
@@ -84,6 +78,36 @@ async function janelasDoPid(pid) {
     const [x, y, w, h] = (ret || '').split(',').map(Number);
     return {id: Number(id), x, y, w, h};
   });
+}
+
+/**
+ * Saída do modo --alerta do janelas.swift ("<numero> <pidDono> x,y,w,h"
+ * por linha), ignorando janelas de área 0.
+ * @param {string} stdout
+ * @returns {Array<{id: number, pidDono: number, x: number, y: number, w: number, h: number}>}
+ */
+export function analisarJanelasAlerta(stdout) {
+  const janelas = [];
+  for (const linha of String(stdout || '').split('\n')) {
+    const campos = linha.trim().split(/\s+/);
+    if (campos.length < 3) continue;
+    const [id, pidDono, ret] = campos;
+    const [x, y, w, h] = (ret || '').split(',').map(Number);
+    const janela = {id: Number(id), pidDono: Number(pidDono), x, y, w, h};
+    if (![janela.id, janela.pidDono, janela.x, janela.y, janela.w, janela.h].every(Number.isFinite)) continue;
+    if (janela.w * janela.h <= 0) continue;
+    janelas.push(janela);
+  }
+  return janelas;
+}
+
+/**
+ * Janelas da UserNotificationCenter (alertas nativos; janelas.swift --alerta).
+ * @returns {Promise<Array<{id: number, pidDono: number, x: number, y: number, w: number, h: number}>>}
+ */
+async function janelasDoAlerta() {
+  const {stdout} = await execFileP('/usr/bin/swift', [JANELAS, '--alerta'], {timeout: 30000});
+  return analisarJanelasAlerta(stdout);
 }
 
 /**
@@ -154,16 +178,39 @@ async function derrubarFilho(filho) {
 }
 
 /**
- * Espera a janela NOVA do pid (id fora do conjunto de antes — os diálogos
- * nativos do Tauri são janelas do mesmo processo).
- * @param {number} pid @param {Set<number>} idsAntes @param {number} [limiteMs]
- * @returns {Promise<{id: number, x: number, y: number, w: number, h: number} | null>}
+ * Primeira janela nova: do pid do app OU da UserNotificationCenter (id fora
+ * dos conjuntos de antes), ignorando área 0; devolve com o pidDono certo.
+ * @param {{pid: number, idsAntes: Iterable<number>, idsAlertaAntes?: Iterable<number>,
+ *   janelasApp?: Array<{id: number, x: number, y: number, w: number, h: number}>,
+ *   janelasAlerta?: Array<{id: number, pidDono: number, x: number, y: number, w: number, h: number}>}} opcoes
+ * @returns {{id: number, pidDono: number, x: number, y: number, w: number, h: number} | null}
  */
-async function esperarJanelaNova(pid, idsAntes, limiteMs = 30000) {
+export function selecionarJanelaNova({pid, idsAntes, idsAlertaAntes = [], janelasApp = [], janelasAlerta = []}) {
+  const antes = new Set(idsAntes);
+  const antesAlerta = new Set(idsAlertaAntes);
+  const doApp = janelasApp
+    .filter((j) => !antes.has(j.id) && j.w * j.h > 0)
+    .map((j) => ({...j, pidDono: pid}));
+  const doAlerta = janelasAlerta
+    .filter((j) => !antes.has(j.id) && !antesAlerta.has(j.id) && j.w * j.h > 0);
+  return doApp[0] || doAlerta[0] || null;
+}
+
+/**
+ * Espera a janela NOVA do pid do app ou da UserNotificationCenter (id fora
+ * dos conjuntos de antes, ignorando área 0).
+ * @param {number} pid @param {Set<number>} idsAntes @param {number} [limiteMs]
+ * @param {Set<number>} [idsAlertaAntes]
+ * @returns {Promise<{id: number, pidDono: number, x: number, y: number, w: number, h: number} | null>}
+ */
+async function esperarJanelaNova(pid, idsAntes, limiteMs = 30000, idsAlertaAntes = new Set()) {
   const fim = Date.now() + limiteMs;
   while (Date.now() < fim) {
-    const janelas = await janelasDoPid(pid).catch(() => []);
-    const nova = janelas.find((j) => !idsAntes.has(j.id)) || null;
+    const [janelasApp, janelasAlerta] = await Promise.all([
+      janelasDoPid(pid).catch(() => []),
+      janelasDoAlerta().catch(() => []),
+    ]);
+    const nova = selecionarJanelaNova({pid, idsAntes, idsAlertaAntes, janelasApp, janelasAlerta});
     if (nova) return nova;
     await dormir(500);
   }
@@ -262,16 +309,17 @@ async function fotografarTema(bin, tema, iso, paths) {
     await fotografarEtapa('restaurar', 'restaurar');
     await fotografarEtapa('verificado', 'verificar');
     await fotografarEtapa('previa', 'previa');
+    const idsAlertaAntes = new Set((await janelasDoAlerta().catch(() => [])).map((j) => j.id));
     if (PARAR_APOS === 'previa') { console.log('[scout] parando após a prévia'); return ''; }
     await esperarNoLog('confirmando restaurar', 'confirmação de restaurar');
-    const dialogoConfirmar = await esperarJanelaNova(pid, idsIniciais);
+    const dialogoConfirmar = await esperarJanelaNova(pid, idsIniciais, 30000, idsAlertaAntes);
     if (!dialogoConfirmar) throw new Error('diálogo nativo de confirmação não apareceu (30s)');
     console.log(`[tauri-${tema}] diálogo de confirmação: ${JSON.stringify(dialogoConfirmar)}`);
-    await fotoJanelaId(pid, dialogoConfirmar.id, foto('confirmar-dialogo'));
+    await fotoJanelaId(dialogoConfirmar.pidDono, dialogoConfirmar.id, foto('confirmar-dialogo'));
     if (PARAR_APOS === 'confirmar') { console.log('[scout] parando no diálogo de confirmação'); return ''; }
     /* DECISÃO nº 35 (P2-13): Enter cai no primeiro botão (cancelar) e Esc nunca confirma. */
     if (PARAR_APOS === 'enter' || PARAR_APOS === 'esc') {
-      await gestosPid(pid, 'key', PARAR_APOS === 'enter' ? 'return' : 'escape');
+      await gestosPid(dialogoConfirmar.pidDono, 'key', PARAR_APOS === 'enter' ? 'return' : 'escape');
       await esperarNoLog('[casca-confirmar] via=nativo', `DEC 35 ${PARAR_APOS}`, 30000);
       await dormir(150);
       const linha = textoLog().split('\n').filter((l) => l.includes('[casca-confirmar] via=nativo')).pop() || '';
@@ -282,13 +330,12 @@ async function fotografarTema(bin, tema, iso, paths) {
       console.log(`[tauri-${tema}] DEC 35 ${PARAR_APOS} ok: ${linha.trim()}`);
       return '';
     }
-    const janelaPrincipal = await janelaDoPid(pid);
     const pontoConfirmar = {
-      x: Math.round(janelaPrincipal.x + CONFIRMAR_FRACAO_JANELA.x * janelaPrincipal.w),
-      y: Math.round(janelaPrincipal.y + CONFIRMAR_FRACAO_JANELA.y * janelaPrincipal.h),
+      x: Math.round(dialogoConfirmar.x + CONFIRMAR_FRACAO.x * dialogoConfirmar.w),
+      y: Math.round(dialogoConfirmar.y + CONFIRMAR_FRACAO.y * dialogoConfirmar.h),
     };
     console.log(`[tauri-${tema}] clicando confirmar em ${JSON.stringify(pontoConfirmar)}`);
-    await gestosPid(pid, 'clickabs', String(pontoConfirmar.x), String(pontoConfirmar.y));
+    await gestosPid(dialogoConfirmar.pidDono, 'clickabs', String(pontoConfirmar.x), String(pontoConfirmar.y));
     await fotografarEtapa('aplicado', 'aplicado');
     await fotografarEtapa('compartilhar', 'compartilhar');
     await fotografarEtapa('exportado', 'exportado');
@@ -297,14 +344,14 @@ async function fotografarTema(bin, tema, iso, paths) {
     if (!pacote) throw new Error(`nenhum .mesa-materia no destino ${paths.destino}`);
     await esperarNoLog('importar-clicando', 'pickers de importar');
     await dormir(1500);
-    const pickerArquivo = await esperarJanelaNova(pid, idsIniciais, 10000);
-    if (pickerArquivo) await fotoJanelaId(pid, pickerArquivo.id, foto('picker-arquivo')).catch(() => null);
+    const pickerArquivo = await esperarJanelaNova(pid, idsIniciais, 10000, idsAlertaAntes);
+    if (pickerArquivo) await fotoJanelaId(pickerArquivo.pidDono, pickerArquivo.id, foto('picker-arquivo')).catch(() => null);
     if (PARAR_APOS === 'picker1') { console.log('[scout] parando no picker de arquivo'); return pacote; }
     await dirigirPicker(pid, path.join(paths.destino, pacote));
     const idsDepoisArquivo = new Set((await janelasDoPid(pid).catch(() => [])).map((j) => j.id));
-    const pickerPasta = await esperarJanelaNova(pid, idsDepoisArquivo, 10000);
-    if (pickerPasta) await fotoJanelaId(pid, pickerPasta.id, foto('picker-pasta')).catch(() => null);
-    await dirigirPicker(pid, pastaImportada);
+    const pickerPasta = await esperarJanelaNova(pid, idsDepoisArquivo, 10000, idsAlertaAntes);
+    if (pickerPasta) await fotoJanelaId(pickerPasta.pidDono, pickerPasta.id, foto('picker-pasta')).catch(() => null);
+    await dirigirPicker(pid, paths.importada);
     await fotografarEtapa('importar-previa', 'importar-previa');
     await fotografarEtapa('importado', 'importado');
     return pacote;
@@ -314,6 +361,12 @@ async function fotografarTema(bin, tema, iso, paths) {
 }
 
 async function principal() {
+  const TEMAS = argTema === 'ambos' ? ['claro', 'escuro']
+    : (argTema === 'claro' || argTema === 'escuro') ? [argTema] : [];
+  if (!TEMAS.length) {
+    console.error(`tema=${JSON.stringify(argTema)}; esperado claro|escuro|ambos`);
+    process.exit(2);
+  }
   const binOrigem = path.join(BUNDLE_APP, 'Contents/MacOS/summa-nativo-tauri');
   if (!existsSync(binOrigem)) {
     throw new Error(`bundle do porte ausente: ${binOrigem} esperado; recebido: sem o binário — build via scripts/build-macos-assinado.sh direto antes da captura`);
@@ -340,7 +393,10 @@ async function principal() {
   }
 }
 
-principal().catch((erro) => {
-  console.error(`ERRO provar-tauri-r3par: ${erro instanceof Error ? erro.message : String(erro)}`);
-  process.exit(1);
-});
+const ehRoteiroPrincipal = !!process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (ehRoteiroPrincipal) {
+  principal().catch((erro) => {
+    console.error(`ERRO provar-tauri-r3par: ${erro instanceof Error ? erro.message : String(erro)}`);
+    process.exit(1);
+  });
+}
