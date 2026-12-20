@@ -1,9 +1,9 @@
 # Base da fase 2 — Windows
 
-**Status: parcial.** Os pilotos por CDP não produziram uma série comparável de
-trocas de tela. O coletor passou a usar uma sonda nativa para medir abertura e
-memória inicial nos dois executáveis, sem depender de CDP. Nenhuma alteração
-no app ou nos critérios de paridade.
+**Status: parcial.** Abertura e memória inicial medidas em dez rodadas
+pareadas. Sem série comparável de trocas de tela nem memória após navegar:
+o WebView2 do executável release não disponibilizou o CDP nos pilotos.
+Nenhuma alteração no app ou nos critérios de paridade.
 
 ## Ambiente e executáveis
 
@@ -25,7 +25,7 @@ no app ou nos critérios de paridade.
   a segunda concluiu o perfil **release** otimizado em 2m41s. Sem instalador
   Tauri e sem assinatura nesta medição.
 
-## Protocolo preparado
+## Método e resultados
 
 O [coletor](../bench-windows/medir.mjs) usa o isolamento de captura do
 repositório, a mesma matéria sintética vazia e tutor fake, tema claro,
@@ -36,20 +36,45 @@ efetivas em CSS e o DPR são registrados em cada execução para conferir a
 igualdade (retângulo cliente no modo nativo; viewport CSS no modo CDP).
 Não há PDFs, conversa, dados de usuário ou GeoGebra.
 
-| Métrica | Critério de coleta | Electron 1.5.3 | Tauri release |
-|---|---|---|---|
-| Abertura | Relógio imediatamente antes do lançamento até detectar a janela nativa visível e não minimizada, com o nome da matéria sintética no título | série em andamento | série em andamento |
-| Memória inicial | 10 s após detectar a abertura, somar `WorkingSetPrivate` (MiB) por PID da árvore via CIM/PerfProc | série em andamento | série em andamento |
-| Troca de tela | `performance.now()` antes do clique DOM até o marcador de destino visível + dois `requestAnimationFrame`, sem incluir a abertura dos menus de acesso | n=0 | n=0 |
-| Memória após telas | Mesmo contador e árvore (inclui filhos `msedgewebview2.exe` no Tauri), 10 s depois de Livros → Caderno → Livre → Mesa → Plano → Ajustes | n=0 | n=0 |
-
 No modo `BENCH_NATIVE_ONLY=1`, o monitor nativo é inicializado antes de
-lançar o app. A sondagem é a cada ~15 ms, mais o custo da chamada; mede
-uma janela identificável, não a hora exata de composição do primeiro frame.
-Não há sessão CDP nem em Electron nem em Tauri nesse modo. A contagem é a
-memória residente privada, não RSS, commit ou memória total do SO. Inclui
-os processos auxiliares na árvore, inclusive o tutor sintético. Não houve
-capturas publicáveis.
+lançar o app. A abertura vai até detectar a janela visível e não minimizada,
+com o nome da matéria sintética no título. A sondagem é a cada ~15 ms,
+mais o custo da chamada: não mede a composição do primeiro frame. A memória
+é a soma de `Win32_PerfRawData_PerfProc_Process.WorkingSetPrivate` por PID
+da árvore via CIM, 10 s após a detecção. É memória residente privada, não
+RSS nem commit, e inclui os auxiliares na árvore, inclusive o tutor
+sintético. Nenhum app foi instrumentado com CDP nesse modo.
+
+[CSV bruto](../bench-windows/amostras-nativas.csv): 22 lançamentos;
+zero incompletos; todas as janelas com área cliente de 1280 × 800 e
+DPR 1. A rodada 0 de cada app é aquecimento e fica fora da tabela. P90
+por interpolação linear (tipo 7).
+
+| Métrica | Aplicativo | n | Mediana | P90 | Mín. | Máx. |
+|---|---|---:|---:|---:|---:|---:|
+| Abertura (ms) | Electron 1.5.3 | 10 | 1.288,0 | 1.338,0 | 1.234,0 | 1.356,0 |
+| Abertura (ms) | Tauri release | 10 | 2.307,5 | 2.485,8 | 2.042,0 | 2.637,0 |
+| Memória inicial (MiB) | Electron 1.5.3 | 10 | 205,449 | 249,841 | 202,832 | 624,301 |
+| Memória inicial (MiB) | Tauri release | 10 | 172,206 | 174,527 | 171,070 | 174,773 |
+
+O Tauri levou cerca de 1,02 s a mais na mediana para atingir o título
+sintético visível. Na memória, a rodada 4 do Electron registrou 95 PIDs
+e 624,301 MiB, contra 7 PIDs nas demais. O CSV não guarda a lista de
+PIDs; não foi possível saber se foi atividade transitória ou associação
+indevida por reutilização de PID no snapshot. O valor foi mantido. Sem
+esse par (n=9), a memória do Electron fica em mediana 205,363 MiB
+(p90 206,725; mín.–máx. 202,832–208,234) e a do Tauri em 172,395 MiB
+(p90 174,555; mín.–máx. 171,070–174,773). O Tauri teve 9 PIDs em todas
+as amostras (6 processos WebView2). O p90 do Electron com n=10 é sensível
+à amostra anômala.
+
+Para reproduzir na raiz, com os caminhos dos executáveis em `$electron`
+e `$tauri` e `$destino` uma pasta ainda inexistente:
+
+```powershell
+$env:BENCH_NATIVE_ONLY = '1'
+node devin/bench-windows/medir.mjs $electron $tauri $destino 10
+```
 
 ## Evidência dos pilotos e pendências
 
@@ -71,7 +96,15 @@ capturas publicáveis.
   `no application page over loopback CDP`. No piloto com runtime fixo foram
   observados a janela sintética e os processos WebView2; o processo principal
   do WebView2 não continha a flag de porta. A política foi removida e não foi
-  usada na série nativa. Trocas de tela e memória pós-telas ficam sem comparação.
+  usada na série nativa.
+- **Faltou medir:** trocas de tela em série (clique DOM até o marcador de
+  destino visível + dois `requestAnimationFrame`, no relógio
+  `performance.now()`) e memória 10 s após visitar Livros, Caderno, Livre,
+  Mesa, Plano e Ajustes. Não houve capturas publicáveis.
+- **Limpeza:** o módulo comum avisou que o verificador `lsof/ps` não está
+  disponível no Windows. O coletor encerrou a árvore por PID com
+  `taskkill /T /F`; a consulta CIM pós-série não encontrou processos do
+  cenário nem do fake.
 - **Precedentes:** [método da fase 0](../../summa-nativo/medidas/METODO.md),
   [resultados](../../summa-nativo/medidas/RESULTADOS.md) e scripts da mesma
   pasta são medições de PDF e da abertura no macOS, com ferramentas e
