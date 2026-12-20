@@ -18,6 +18,8 @@ const fake = fileURLToPath(new URL('../../summa-nativo/tauri/testes-fakes/fake-o
 const fakeElectron = fileURLToPath(new URL('./fake-opencode.cmd', import.meta.url));
 const bounds = {x: 80, y: 80, width: 1280, height: 800};
 const nativo = process.env.BENCH_NATIVE_ONLY === '1';
+const visual = process.env.BENCH_VISUAL === '1';
+const sondaVisual = fileURLToPath(new URL('./visual.ps1', import.meta.url));
 
 function semear(iso, opencode) {
   const runtime = iso.runtimeDir;
@@ -48,7 +50,8 @@ async function portaLivre() {
 }
 
 function lancar(lado, binario, iso, porta) {
-  const flags = porta ? `--remote-debugging-port=${porta} --remote-debugging-address=127.0.0.1` : undefined;
+  const flags = porta ? `--remote-debugging-port=${porta} --remote-debugging-address=127.0.0.1`
+    : visual ? '--force-renderer-accessibility' : undefined;
   const ambienteBase = Object.fromEntries(Object.entries(process.env).filter(
     ([nome]) => !/^(LEARNING_DESK_|SUMMA_|WEBVIEW2_|DESK_TEST$)/i.test(nome),
   ));
@@ -151,19 +154,29 @@ async function primeiraPintura(pagina) {
 async function memoria(pid) {
   const comando = `
 $ErrorActionPreference='Stop'
-$all = Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,Name
+$all = Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,Name,ExecutablePath,CreationDate
 $ids = [System.Collections.Generic.HashSet[uint32]]::new()
 [void]$ids.Add(${pid})
+$byId = @{}
+foreach ($p in $all) { $byId[[uint32]$p.ProcessId] = $p }
+if (!$byId.ContainsKey([uint32]${pid})) { throw 'Root process absent from snapshot' }
 do {
   $antes = $ids.Count
-  foreach ($p in $all) { if ($ids.Contains($p.ParentProcessId)) { [void]$ids.Add($p.ProcessId) } }
+  foreach ($p in $all) {
+    if ($ids.Contains($p.ParentProcessId) -and $p.CreationDate -ge $byId[[uint32]$p.ParentProcessId].CreationDate) {
+      [void]$ids.Add($p.ProcessId)
+    }
+  }
 } while ($ids.Count -ne $antes)
 $amostras = @(Get-CimInstance Win32_PerfRawData_PerfProc_Process | Where-Object { $ids.Contains($_.IDProcess) })
 if ($amostras.Count -ne $ids.Count) { throw 'Incomplete private working set counters' }
+$webviews = @($all | Where-Object { $ids.Contains($_.ProcessId) -and $_.Name -eq 'msedgewebview2.exe' })
+$versions = @($webviews | ForEach-Object { (Get-Item -LiteralPath $_.ExecutablePath).VersionInfo.ProductVersion } | Sort-Object -Unique)
 [pscustomobject]@{
   bytes = ($amostras | Measure-Object WorkingSetPrivate -Sum).Sum
   processos = $amostras.Count
-  webviews = @($all | Where-Object { $ids.Contains($_.ProcessId) -and $_.Name -eq 'msedgewebview2.exe' }).Count
+  webviews = $webviews.Count
+  runtime = ($versions -join ';')
 } | ConvertTo-Json -Compress
 `;
   const {stdout} = await executar('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', comando], {windowsHide: true});
@@ -289,8 +302,8 @@ async function rodada(lado, binario, raiz, salvar, capturar) {
   const base = mkdtempSync(path.join(raiz, lado + '-'));
   const iso = criarBaseIsolada('fase2-' + lado, base);
   semear(iso, lado === 'electron' ? fakeElectron : fake);
-  const porta = nativo ? null : await portaLivre();
-  const observador = nativo ? await monitorNativo() : null;
+  const porta = nativo || visual ? null : await portaLivre();
+  const observador = nativo || visual ? await monitorNativo() : null;
   const inicio = Date.now();
   const processo = lancar(lado, binario, iso, porta);
   let pagina;
@@ -303,8 +316,29 @@ async function rodada(lado, binario, raiz, salvar, capturar) {
       paint = await primeiraPintura(pagina);
     }
     if (paint.epoch < inicio) throw new Error('startup mark precedes launch');
-    salvar(nativo ? 'abertura_titulo_nativo' : 'abertura', paint.epoch - inicio, 'ms', paint);
+    if (!visual) salvar(nativo ? 'abertura_titulo_nativo' : 'abertura', paint.epoch - inicio, 'ms', paint);
     await esperar(10000);
+    if (visual) {
+      if (paint.width !== bounds.width || paint.height !== bounds.height || paint.dpr !== 1) {
+        throw new Error('unexpected client geometry: ' + JSON.stringify(paint));
+      }
+      const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', sondaVisual,
+        '-AppId', String(processo.pid)];
+      const inspecionar = process.env.BENCH_VISUAL_INSPECT === '1';
+      if (inspecionar) args.push('-Inspect');
+      const {stdout} = await executar('powershell.exe', args, {windowsHide: true, timeout: 90000});
+      if (inspecionar) return console.log(stdout);
+      await esperar(10000);
+      const final = await memoria(processo.pid);
+      if (lado === 'tauri' && !/^\d+\.\d+\.\d+\.\d+$/.test(final.runtime)) {
+        throw new Error('expected one running WebView2 version');
+      }
+      for (const r of JSON.parse(stdout)) {
+        salvar(r.metrica, r.duracao, 'ms', {...paint, runtime: final.runtime});
+      }
+      salvar('memoria_pos_telas', final.bytes / 1048576, 'MiB', final);
+      return;
+    }
     const idle = await memoria(processo.pid);
     if (lado === 'tauri' && !idle.webviews) throw new Error('WebView2 absent from process tree');
     salvar('memoria_inicial', idle.bytes / 1048576, 'MiB', idle);
@@ -343,19 +377,19 @@ const alvos = Object.entries({electron, tauri}).filter(([, binario]) => binario 
 const raiz = path.resolve(destino);
 mkdirSync(raiz);
 const csv = path.join(raiz, 'amostras.csv');
-writeFileSync(csv, 'alvo,rodada,metrica,valor,unidade,processos,webviews,largura_css,altura_css,dpr\n');
+writeFileSync(csv, 'alvo,rodada,metrica,valor,unidade,processos,webviews,largura_css,altura_css,dpr,webview2\n');
 let falhou = false;
 for (let i = 0; i <= Number(repeticoes); i++) {
   for (const [lado, binario] of (i % 2 === 0 ? alvos : [...alvos].reverse())) {
     try {
       await rodada(lado, path.resolve(binario), raiz, (metrica, valor, unidade, extra) => {
         appendFileSync(csv, [lado, i, metrica, valor.toFixed(3), unidade, extra.processos ?? '',
-          extra.webviews ?? '', extra.width ?? '', extra.height ?? '', extra.dpr ?? ''].join(',') + '\n');
+          extra.webviews ?? '', extra.width ?? '', extra.height ?? '', extra.dpr ?? '', extra.runtime ?? ''].join(',') + '\n');
         console.log(lado, i, metrica, valor.toFixed(3), unidade);
       }, i === 1);
     } catch (erro) {
-      console.error(lado, i, erro.message);
-      appendFileSync(csv, [lado, i, 'incompleta', '', '', '', '', '', '', ''].join(',') + '\n');
+      console.error(lado, i, erro.stderr?.trim() || erro.message);
+      appendFileSync(csv, [lado, i, 'incompleta', '', '', '', '', '', '', '', ''].join(',') + '\n');
       falhou = true;
       break;
     }
