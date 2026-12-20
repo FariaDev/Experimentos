@@ -27,9 +27,9 @@ export const ESTADOS_SELECAO = Object.freeze(['antes', 'selecao', 'citar', 'envi
 const PREFIXO_FOTO = Object.freeze({fiel: '153', porte: 'tauri'});
 
 /** Caminho da cópia fiel 1.5.3: env SUMMA153_REF_DESK ou o padrão do roteiro.
- *  @param {string | undefined} valor */
-export function resolverFonteRef(valor) {
-  return valor || '/tmp/summa-nativo-ref/desk';
+ *  @param {string | undefined} valor @param {string} [padrao] */
+export function resolverFonteRef(valor, padrao = '/tmp/summa-nativo-ref/desk') {
+  return valor || padrao;
 }
 
 /** Bundle do porte: env SUMMA_PORTE_BIN aceita o Summa.app ou o executável

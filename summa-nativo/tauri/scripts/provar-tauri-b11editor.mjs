@@ -18,7 +18,7 @@ import {fileURLToPath} from 'node:url';
 
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
 import {lancarAppIsolado, ambienteIsolado, criarBaseIsolada, registrarDirCascaDaProva, registrarRaizDaProva} from './isolamento-captura.mjs';
-import {calcularInicioArrastoSelecao} from './par-telas/selecao-apoio.mjs';
+import {calcularInicioArrastoSelecao, resolverAppOrigemPorte} from './par-telas/selecao-apoio.mjs';
 import {semearRuntimeB11Editor} from './semente-estado-travado.mjs';
 
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -26,10 +26,7 @@ const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11editor');
 const PROVA = '/tmp/summa-editor-prova-tauri';
 const ITEM_DESLOC_Y = Number(process.env.EDITOR_ITEM_DESLOC_Y || 25);
 const DIAG = process.env.EDITOR_DIAG === '1';
-const APP_ORIGEM = path.join(
-  process.env.HOME || '', 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos',
-  'Summa.app',
-);
+const APP_ORIGEM = resolverAppOrigemPorte(process.env.SUMMA_PORTE_BIN, process.env.HOME || '');
 const APP_NOVO = path.join(PROVA, 'SummaTauriB11Editor.app');
 const BIN = path.join(APP_NOVO, 'Contents/MacOS/summa-nativo-tauri');
 const FAKE = path.join(RAIZ_PORT, 'testes-fakes/fake-opencode.mjs');
