@@ -1,6 +1,6 @@
 # Tarefa 5 — atalhos no macOS: Summa 1.5.3 × porte Tauri
 
-**Parcial — inventário de código e inspeção dos papéis de menu concluídos; comparação por teclas reais ainda não executada.** Nenhum item de paridade foi fechado.
+**Parcial — inventário de código, inspeção dos papéis de menu e abertura isolada dos dois apps concluídos; comparação por teclas reais ainda não executada.** Nenhum item de paridade foi fechado.
 
 - Referência: `FariaDev/summa`, tag `v1.5.3`, commit `4ff6c30692485c715875035b96467270b3e2a683`.
 - Porte: `summa-nativo/fase-1`, commit `6384810d4ce092569d96d52cf860602cc15726dd`.
@@ -89,3 +89,9 @@ Todos os itens seguintes estão pendentes nos dois apps em macOS. Uma linha pode
 - Menus/accelerators: `summa-nativo/tauri/src-tauri/src/menu.rs:467–625`; redistribuição de eventos `:629–677` e ouvintes em `casca-real/shim-boot.mjs:6946–6988`. Alt fora de macOS: `src-tauri/src/menu.rs:117–119,142–200,294–347`; testar fora deste recorte.
 - Global Conferir: `summa-nativo/tauri/src-tauri/src/conferir.rs:773–913` e registro Carbon em `src-tauri/src/conferir/mundo.rs:525–576`. Na referência, `DESK_TEST` simula o registro (`desk/main.cjs:403`), então essa modalidade não prova a tecla global.
 - Insumos de verificação já no porte: `scripts/capturar-153-b9.mjs`, `scripts/provar-tauri-b9.mjs`, `scripts/clicar-menu-ax.swift`, `scripts/clicar-item-menu-real.swift`, `tests/casca-b9.test.mjs`, `tests/casca-b11-menus-conferir.test.mjs`. Os precedentes de setup e automação AX estão em `origin/devin/base-fase2-macos:devin/relatorios/base-fase2-macos.md`; usar código/estado sintético, registrar foco e distinguir tecla enviada, papel nativo e resultado observado.
+
+## Preparação das duas instalações no macOS
+
+- **Porte:** `npm ci` e `npm run tauri build -- --debug --bundles app` em `summa-nativo/tauri`. O build terminou com 52 avisos de compilação e produziu o executável `src-tauri/target/debug/bundle/macos/Summa.app/Contents/MacOS/summa-nativo-tauri` (relativo a esse diretório). A abertura chegou à janela nativa e registrou `primeira_pintura` e `primeira_pagina_pdf`, sem falha de runtime no log.
+- **Referência:** `git archive v1.5.3` extraído fora do repositório de origem, com dependências copiadas para `desk/node_modules`. O binário `desk/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron` (45.6.1) abriu o `desk/` extraído. Sem `DESK_TEST`, chegou à janela nativa e registrou `summa:first-paint` e `summa:pdf-page-rendered` no curso sintético `Estudo (B.9)`, sem falha de runtime no log.
+- As duas aberturas passaram por `scripts/isolamento-captura.mjs`, com perfis independentes e PDF sintético. Os processos de verificação foram encerrados depois da abertura; para os testes da tecla global, executar um app por vez. As marcas confirmam abertura e renderização, não a paridade dos atalhos.
