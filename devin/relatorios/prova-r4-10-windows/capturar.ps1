@@ -1,6 +1,8 @@
 param(
     [Parameter(Mandatory)][int]$AppPid,
     [Parameter(Mandatory)][string]$Saida,
+    [long]$Janela,
+    [switch]$Menu,
     [switch]$Medir
 )
 $ErrorActionPreference = 'Stop'
@@ -15,6 +17,8 @@ public static class CapturaR410 {
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr hwnd, System.Text.StringBuilder text, int max);
     [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hwnd, out Rect rect);
     [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hwnd, ref Point point);
@@ -25,14 +29,20 @@ public static class CapturaR410 {
 '@
 [void][CapturaR410]::SetProcessDPIAware()
 $app = Get-Process -Id $AppPid
-$hwnd = $app.MainWindowHandle
-if ($hwnd -eq 0 -or $app.MainWindowTitle -notmatch 'Curso sint.tico R4-10|^Summa . Livre$') {
-    throw "Janela sintética esperada para PID $AppPid; recebido '$($app.MainWindowTitle)'."
+$hwnd = if ($Janela) { [IntPtr]$Janela } else { $app.MainWindowHandle }
+$title = New-Object Text.StringBuilder 256
+[uint32]$ownerPid = 0
+[void][CapturaR410]::GetWindowThreadProcessId($hwnd, [ref]$ownerPid)
+[void][CapturaR410]::GetWindowText($hwnd, $title, $title.Capacity)
+if ($ownerPid -ne $AppPid -or $title.ToString() -notmatch 'Curso sint.tico R4-10|^Summa . Livre$') {
+    throw "Janela sintetica esperada para PID $AppPid; recebido '$title'."
 }
-[void][CapturaR410]::SetForegroundWindow($hwnd)
+if (-not $Menu) { [void][CapturaR410]::SetForegroundWindow($hwnd) }
 Start-Sleep -Milliseconds 350
-if ([CapturaR410]::GetForegroundWindow() -ne $hwnd) {
-    throw 'A janela da prova não está em primeiro plano.'
+$foreground = [CapturaR410]::GetForegroundWindow()
+[void][CapturaR410]::GetWindowThreadProcessId($foreground, [ref]$ownerPid)
+if (($Menu -and $ownerPid -ne $AppPid) -or (-not $Menu -and $foreground -ne $hwnd)) {
+    throw 'A janela da prova nao esta em primeiro plano.'
 }
 $frame = New-Object CapturaR410+Rect
 if ([CapturaR410]::DwmGetWindowAttribute($hwnd, 9, [ref]$frame, 16) -ne 0) {
@@ -56,7 +66,7 @@ if (-not $Medir) {
     }
 }
 [ordered]@{
-    titulo = $app.MainWindowTitle
+    titulo = $title.ToString()
     janela = @($frame.Left, $frame.Top, $w, $h)
     cliente = @(($origin.X - $frame.Left), ($origin.Y - $frame.Top), $client.Right, $client.Bottom)
     dpi = [CapturaR410]::GetDpiForWindow($hwnd)
