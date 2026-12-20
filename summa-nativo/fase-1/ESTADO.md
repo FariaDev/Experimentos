@@ -6238,3 +6238,11 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
   - **Foto por celular (`orq5/phonepar-dbf13056/capturas-12-pares/`):** 12 pares macOS **`0/0`** (`falhas: 0`, `caixaMaior1px: 0`; `expired` 600 s reais, `78c50b1b`). Recaptura `received` do toast (bundle `dbf13056`, âncora comum `POST + 500 ms`, diff só-JS não commitado em `orq5/phonepar-dbf13056/capturas-received-toast/harness-received.diff`) fechada em 2 temas × 2 lados (`678–716 ms`, toast visível nos 4 PNGs, `158 linhas`, `falhas=0`, `CAIXA>1px=0`); flip segue aguardando OK Duet + gates `L + W2`.
   - **Geometria:** lacunas físicas no `DEVIN §8 #16` (Lucas).
 - **Disco `/`:** **`< 20 GiB`** — última leitura `df -k /` (09:44 BRT): **`20.266.276 KiB`** (~19,33 GiB; anteriores: 09:27 BRT `20.441.008 KiB`, 09:21 BRT `20.552.484 KiB`); piso `24.414.063 KiB`; aguardando `sudo tmutil` pelo Lucas.
+
+### 20/12 (09:50 BRT) — Disco liberado (`tmutil`) + KaTeX Linux Opção 1
+- **Disco `/` antes × depois (`sudo tmutil thinlocalsnapshots / 10000000000 4` rodado pelo Lucas):**
+  - antes (09:44 BRT): **`20.266.276 KiB`** (~`19,33 GiB` / `19Gi`)
+  - depois (09:50 BRT): **`45.938.872 KiB`** (**`44Gi`**, +`25.672.596 KiB` / ~`+24,5 GiB`) — **acima do piso `24.414.063 KiB`**, builds Mac retomados.
+  - `/Volumes/Hd 1tb`: `253.800.288 KiB` (`242Gi`).
+- **KaTeX quebra no Linux (Lucas/Duet 09:49 BRT):** **OPÇÃO 1** — largura certa **`356 px`** (igual à 1.5.3; não usar `366 px`); diferença de quebra/deslocamento `21 px` registrada em `orq5/fase-2-diferencas.md` **#5**; `ca6abbbf` liberado nessa linha; item fecha só com OK do Duet no `MARCO`.
+- **Sequência de merges retomada:** `item3` (`0b750eea`) → `B1` (`5963aad9`) → `B2` (`16d9bbb2`) rebaseados uma vez sobre este topo (`ESTADO.md`-only), em **3 merges `ff` separados**, cada um com CI 3 OS no SHA exato + `suite-mac.sh` no SHA exato.
