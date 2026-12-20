@@ -111,7 +111,7 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_estudo_ler') return lojaEstudoFake.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { lojaEstudoFake.set(args.nome, args.texto); return null; }
     if (comando === 'casca_abrir_pdf') { hostAvulsosFake.add(DIALOGO); return {name: nomeBase(DIALOGO), path: DIALOGO}; }
-    if (comando === 'casca_pdf_soltado_validar') { hostAvulsosFake.add(args.caminho); return {name: nomeBase(args.caminho), path: args.caminho}; }
+    if (comando === 'casca_pdf_soltado_validar') { if (args.promoverLeitor !== false) hostAvulsosFake.add(args.caminho); return {name: nomeBase(args.caminho), path: args.caminho}; }
     if (comando === 'casca_chat_pdf_concedidos') return [];
     if (comando === 'casca_pdf_resolver') return resolverPdfFakeFiel(args);
     if (comando === 'casca_mesa_responder') { respostasMesa.push(args); return null; }

@@ -18,7 +18,7 @@ use std::path::Path;
 pub const FILE: &str = "chat-pdf-grants.json";
 const MAX_GRANTS: usize = 64;
 const MAX_PATH: usize = 4096;
-const MAX_BYTES: u64 = 80 * 1024 * 1024;
+pub(crate) const MAX_BYTES: u64 = 80 * 1024 * 1024;
 
 const NAO_ARQUIVO: &str = "Solte uma imagem ou um PDF deste computador.";
 const PASTA: &str = "Solte um arquivo PDF, não uma pasta.";
@@ -104,8 +104,9 @@ fn erro_stat(caminho: &str, erro: &std::io::Error) -> ErroSoltado {
 }
 
 /// O `dropped` fiel (`validateDroppedPdf` + remap para `notFile`):
-/// forma e extensão, arquivo (não pasta) e `%PDF-x.y` nos 1024 bytes.
-fn solto(caminho: &str) -> Result<(String, String), ErroSoltado> {
+/// forma e extensão, arquivo regular (via fd único, sem seguir symlink em
+/// Unix) e `%PDF-x.y` nos 1024 bytes.
+fn solto(caminho: &str) -> Result<(String, String, u64), ErroSoltado> {
     if caminho.is_empty()
         || caminho.len() > MAX_PATH
         || !Path::new(caminho).is_absolute()
@@ -115,44 +116,35 @@ fn solto(caminho: &str) -> Result<(String, String), ErroSoltado> {
     {
         return Err(ErroSoltado::Texto(NAO_ARQUIVO.to_string()));
     }
-    let meta = std::fs::metadata(caminho).map_err(|e| erro_stat(caminho, &e))?;
+    let mut arq = crate::concessoes::abrir_arquivo_sem_seguir(Path::new(caminho)).map_err(|e| {
+        #[cfg(windows)]
+        if e.kind() == std::io::ErrorKind::PermissionDenied && Path::new(caminho).is_dir() {
+            return ErroSoltado::Texto(PASTA.to_string());
+        }
+        erro_stat(caminho, &e)
+    })?;
+    let meta = arq.metadata().map_err(|e| erro_stat(caminho, &e))?;
     if !meta.is_file() {
         return Err(ErroSoltado::Texto(PASTA.to_string()));
     }
     let mut cabeca = [0u8; 1024];
-    let lidos = {
-        use std::io::Read;
-        let mut arq = std::fs::File::open(caminho).map_err(|e| ErroSoltado::Cru {
+    let lidos = crate::concessoes::ler_inicio_arquivo(&mut arq, &mut cabeca).map_err(|e| {
+        ErroSoltado::Cru {
             codigo: codigo_io(&e).to_string(),
             texto: e.to_string(),
-        })?;
-        arq.read(&mut cabeca).map_err(|e| ErroSoltado::Cru {
-            codigo: codigo_io(&e).to_string(),
-            texto: e.to_string(),
-        })?
-    };
-    let texto = String::from_utf8_lossy(&cabeca[..lidos]);
-    let assinatura_ok = texto.find("%PDF-").is_some_and(|i| {
-        let resto = &texto[i + 5..];
-        resto.len() >= 3
-            && resto.as_bytes()[0].is_ascii_digit()
-            && resto.as_bytes()[1] == b'.'
-            && resto.as_bytes()[2].is_ascii_digit()
-    });
-    if !assinatura_ok {
+        }
+    })?;
+    if !crate::concessoes::tem_cabecalho_pdf(&cabeca[..lidos]) {
         return Err(ErroSoltado::Texto(CABECA_INVALIDA.to_string()));
     }
-    Ok((nome_base(caminho), caminho.to_string()))
+    Ok((nome_base(caminho), caminho.to_string(), meta.len()))
 }
 
-/// O `measured` fiel: stat de novo; ilegível ou maior que 80 MB recusa.
-fn medir(nome: &str, caminho: &str) -> Result<(), String> {
-    let meta = std::fs::metadata(caminho)
-        .map_err(|e| nao_lido(nome, &detalhe_falha(&e.to_string(), caminho)))?;
-    if meta.len() > MAX_BYTES {
+/// O `measured` fiel: maior que 80 MB recusa (tamanho vindo do mesmo fd).
+fn medir_tamanho(tamanho: u64) -> Result<(), String> {
+    if tamanho > MAX_BYTES {
         return Err(format!(
-            "O PDF tem {} bytes. Esperado: até 80 MB.",
-            meta.len()
+            "O PDF tem {tamanho} bytes. Esperado: até 80 MB."
         ));
     }
     Ok(())
@@ -169,8 +161,8 @@ fn texto_visivel(erro: ErroSoltado) -> String {
 /// conta as páginas entre validar e conceder, como o host conta entre
 /// `measured` e `accept`).
 pub fn validar(caminho: &str) -> Result<ChatPdfAnexado, String> {
-    let (name, path) = solto(caminho).map_err(texto_visivel)?;
-    medir(&name, &path)?;
+    let (name, path, tamanho) = solto(caminho).map_err(texto_visivel)?;
+    medir_tamanho(tamanho)?;
     Ok(ChatPdfAnexado { name, path })
 }
 
@@ -265,7 +257,7 @@ fn conceder(dir: &Path, sessao: &str, caminho_real: &str) -> Result<String, Stri
             "casca_chat_pdf_conceder: caminho inválido; esperado string de 1 a {MAX_PATH}."
         ));
     }
-    if sessao.is_empty() {
+    if sessao.trim().is_empty() {
         return Err("casca_chat_pdf_conceder: sessão vazia; esperado a sessão corrente.".to_string());
     }
     let mut loja = ler_loja(dir);
@@ -311,8 +303,8 @@ fn entrada_concedida<'a>(caminho: &str, concedidos: &'a [String]) -> Option<&'a 
 /// (`onSkip` fiel) — inclusive o duplo embrulho do `measured`.
 fn reabrir(entry: &str) -> Result<String, String> {
     let base = nome_base(entry);
-    let (name, path) = match solto(entry) {
-        Ok(par) => par,
+    let (_name, _path, tamanho) = match solto(entry) {
+        Ok(tripla) => tripla,
         Err(ErroSoltado::Texto(t)) => {
             return Err(nao_lido(&base, &detalhe_falha(&t, entry)));
         }
@@ -325,7 +317,7 @@ fn reabrir(entry: &str) -> Result<String, String> {
             return Err(nao_lido(&base, &detalhe));
         }
     };
-    if let Err(erro) = medir(&name, &path) {
+    if let Err(erro) = medir_tamanho(tamanho) {
         return Err(nao_lido(&base, &detalhe_falha(&erro, entry)));
     }
     real_exato(entry).map_err(|recusa| nao_lido(&base, &detalhe_falha(&recusa, entry)))
@@ -360,9 +352,24 @@ pub fn autorizar(dir: &Path, sessao: &str, bruto: &Value) -> Result<Autorizados,
     Ok(Autorizados { pdfs, ignorados })
 }
 
+pub(crate) fn validar_com_concessao(
+    caminho: &str,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+) -> Result<ChatPdfAnexado, String> {
+    if !concessoes.eh_candidato_chat_ou_solto(Path::new(caminho)) {
+        return Err(format!(
+            "casca_chat_pdf_validar: recebido {caminho:?} sem seleção ou arraste real no chat; esperado PDF escolhido ou solto pelo usuário."
+        ));
+    }
+    validar(caminho)
+}
+
 #[tauri::command]
-pub fn casca_chat_pdf_validar(caminho: String) -> Result<ChatPdfAnexado, String> {
-    validar(&caminho)
+pub fn casca_chat_pdf_validar(
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
+    caminho: String,
+) -> Result<ChatPdfAnexado, String> {
+    validar_com_concessao(&caminho, &concessoes)
 }
 
 pub(crate) fn anexar_com_concessao(
@@ -547,7 +554,9 @@ mod testes_chatpdf {
     #[test]
     fn loja_tolerante_teto_de_64_e_sessao_vazia() {
         let dir = pasta_temporaria();
-        assert!(anexar(&dir, "", &escrever_pdf(&dir, "Aula.pdf").to_string_lossy()).is_err());
+        let aula_path = escrever_pdf(&dir, "Aula.pdf").to_string_lossy().into_owned();
+        assert!(anexar(&dir, "", &aula_path).is_err());
+        assert!(anexar(&dir, "   ", &aula_path).is_err());
         std::fs::write(dir.join(FILE), "{torto").unwrap();
         assert!(concedidos(&dir, "sessao-a").is_empty());
         let paths: Vec<Value> = (0..70)

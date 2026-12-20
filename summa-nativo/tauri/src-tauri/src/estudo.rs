@@ -214,12 +214,16 @@ pub struct PdfBiblioteca {
 /// o teto protege a pasta pai ampla do porte de varrer a casa toda).
 pub const MAX_PDFS_BIBLIOTECA: usize = 2000;
 
-/// Varredura recursiva de `.pdf` da pasta do curso, espelho do
-/// `scanFiles` fiel: até 6 níveis, ciclo de symlink cortado por pasta
-/// canônica já vista, dedupe de arquivo por canônico, entrada ilegível
-/// pulada. Recusa pasta que não é diretório absoluto existente,
-/// dizendo o recebido e o esperado.
-pub fn listar_pdfs_curso(pasta: &Path) -> Result<Vec<PdfBiblioteca>, String> {
+fn nome_oculto(caminho: &Path) -> bool {
+    caminho
+        .file_name()
+        .is_some_and(|nome| nome.to_string_lossy().starts_with('.'))
+}
+
+fn listar_pdfs_curso_com_profundidade(
+    pasta: &Path,
+    profundidade_max: usize,
+) -> Result<Vec<PdfBiblioteca>, String> {
     let formato = "pasta absoluta existente; esperado o diretório do curso com PDFs.";
     if !pasta.is_absolute() {
         return Err(format!("casca_curso_pdfs_listar: recebido {pasta:?}; esperado {formato}."));
@@ -235,7 +239,7 @@ pub fn listar_pdfs_curso(pasta: &Path) -> Result<Vec<PdfBiblioteca>, String> {
     let mut pilha: Vec<(PathBuf, usize)> = vec![(raiz.clone(), 0)];
     pastas_vistas.insert(raiz.clone());
     while let Some((atual, profundidade)) = pilha.pop() {
-        if profundidade > 6 || achados.len() >= MAX_PDFS_BIBLIOTECA {
+        if profundidade > profundidade_max || achados.len() >= MAX_PDFS_BIBLIOTECA {
             continue;
         }
         let Ok(entradas) = std::fs::read_dir(&atual) else {
@@ -246,6 +250,9 @@ pub fn listar_pdfs_curso(pasta: &Path) -> Result<Vec<PdfBiblioteca>, String> {
         // Recursão imediata na ordem da varredura, como o `scanFiles`.
         let mut subpastas: Vec<PathBuf> = Vec::new();
         for caminho in nomes {
+            if nome_oculto(&caminho) {
+                continue;
+            }
             let Ok(meta) = std::fs::metadata(&caminho) else {
                 continue;
             };
@@ -261,7 +268,10 @@ pub fn listar_pdfs_curso(pasta: &Path) -> Result<Vec<PdfBiblioteca>, String> {
                 let Ok(canonico) = crate::caminho::canonico(&caminho) else {
                     continue;
                 };
-                if !canonico.starts_with(&raiz) || !arquivos_vistos.insert(canonico.clone()) {
+                if nome_oculto(&canonico)
+                    || !canonico.starts_with(&raiz)
+                    || !arquivos_vistos.insert(canonico.clone())
+                {
                     continue;
                 }
                 let folder = canonico
@@ -287,10 +297,15 @@ pub fn listar_pdfs_curso(pasta: &Path) -> Result<Vec<PdfBiblioteca>, String> {
                 }
             }
         }
-        for sub in subpastas.into_iter().rev() {
-            if let Ok(canonico) = crate::caminho::canonico(&sub) {
-                if canonico.starts_with(&raiz) && pastas_vistas.insert(canonico.clone()) {
-                    pilha.push((canonico, profundidade + 1));
+        if profundidade < profundidade_max {
+            for sub in subpastas.into_iter().rev() {
+                if let Ok(canonico) = crate::caminho::canonico(&sub) {
+                    if !nome_oculto(&canonico)
+                        && canonico.starts_with(&raiz)
+                        && pastas_vistas.insert(canonico.clone())
+                    {
+                        pilha.push((canonico, profundidade + 1));
+                    }
                 }
             }
         }
@@ -299,19 +314,33 @@ pub fn listar_pdfs_curso(pasta: &Path) -> Result<Vec<PdfBiblioteca>, String> {
     Ok(achados)
 }
 
+/// Varredura recursiva de `.pdf` da pasta do curso, espelho do
+/// `scanFiles` fiel: até 6 níveis, arquivos/pastas iniciados por `.`
+/// pulados (alinhado a `config::visitar`), ciclo de symlink cortado por
+/// pasta canônica já vista, dedupe de arquivo por canônico, entrada
+/// ilegível pulada. Recusa pasta que não é diretório absoluto existente,
+/// dizendo o recebido e o esperado.
+pub fn listar_pdfs_curso(pasta: &Path) -> Result<Vec<PdfBiblioteca>, String> {
+    listar_pdfs_curso_com_profundidade(pasta, 6)
+}
+
 pub(crate) fn listar_pdfs_curso_autorizado(
     dir_casca: &str,
     pdf_partida: Option<&str>,
     pasta: &Path,
     concessoes: &crate::concessoes::EstadoConcessoes,
 ) -> Result<Vec<PdfBiblioteca>, String> {
-    let raiz = crate::config::pasta_em_curso_autorizado(
+    let autorizada = crate::config::autorizar_pasta_curso(
         dir_casca,
         pdf_partida,
         pasta,
         "casca_curso_pdfs_listar",
     )?;
-    let pdfs = listar_pdfs_curso(&raiz)?;
+    let profundidade_max = match autorizada.origem {
+        crate::config::OrigemPastaCurso::CursoEfetivo => 6,
+        crate::config::OrigemPastaCurso::PastaPartida => 0,
+    };
+    let pdfs = listar_pdfs_curso_com_profundidade(&autorizada.raiz, profundidade_max)?;
     concessoes.conceder_biblioteca_pdfs(pdfs.iter().map(|pdf| &pdf.path));
     Ok(pdfs)
 }
@@ -1907,14 +1936,15 @@ mod testes {
         let dir = dir_teste("biblioteca");
         std::fs::write(dir.join("b.pdf"), b"%PDF-b").unwrap();
         std::fs::write(dir.join("A.PDF"), b"%PDF-a").unwrap();
-        // O `isMatch` fiel é regex no nome: arquivo chamado só `.pdf` entra.
         std::fs::write(dir.join(".pdf"), b"%PDF-ponto").unwrap();
+        std::fs::create_dir_all(dir.join(".oculta")).unwrap();
+        std::fs::write(dir.join(".oculta").join("escondido.pdf"), b"%PDF-oculta").unwrap();
         std::fs::write(dir.join("nota.txt"), b"texto").unwrap();
         std::fs::create_dir_all(dir.join("Cap 1")).unwrap();
         std::fs::write(dir.join("Cap 1").join("c.pdf"), b"%PDF-c").unwrap();
         let achados = listar_pdfs_curso(&dir).unwrap();
         let nomes: Vec<&str> = achados.iter().map(|a| a.name.as_str()).collect();
-        assert_eq!(nomes, [".pdf", "A.PDF", "b.pdf", "c.pdf"]);
+        assert_eq!(nomes, ["A.PDF", "b.pdf", "c.pdf"]);
         let do_cap = achados.iter().find(|a| a.name == "c.pdf").unwrap();
         assert_eq!(do_cap.folder, "Cap 1");
         assert_eq!(achados[0].folder, "");

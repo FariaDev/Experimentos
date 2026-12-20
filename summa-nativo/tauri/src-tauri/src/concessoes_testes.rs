@@ -113,7 +113,7 @@ fn pdf_so_de_chat_nao_vaza_para_leitor() {
     assert!(autorizar_leitura_pdf(&dir, &concessoes, &chat_str, None, None).is_err());
     assert!(autorizar_leitura_pdf(&dir, &concessoes, &chat_str, None, Some("leitor")).is_err());
     assert!(autorizar_leitura_pdf(&dir, &concessoes, &chat_str, None, Some("chat-contar")).is_ok());
-    assert!(crate::janela::validar_pdf_solto_com_concessao(&chat_str, &concessoes).is_err());
+    assert!(crate::janela::validar_pdf_solto_com_concessao(&chat_str, &concessoes, true).is_err());
 
     crate::chatpdf::anexar_com_concessao(&dir, "sessao-a", &chat_str, &concessoes).unwrap();
     assert!(autorizar_leitura_pdf(&dir, &concessoes, &chat_str, Some("sessao-a"), None).is_err());
@@ -135,23 +135,40 @@ fn pdf_so_de_chat_nao_vaza_para_leitor() {
 fn soltado_e_chat_conceder_exigem_origem_real() {
     let dir = dir_temp("origem-real");
     let sem_drop = escrever_pdf(&dir.join("arbitrario.pdf"));
+    let inexistente = dir.join("nao-existe.pdf");
     let drop_valido = escrever_pdf(&dir.join("drop-ok.pdf"));
+    let drop_livre = escrever_pdf(&dir.join("drop-livre.pdf"));
     let irmao_drop = escrever_pdf(&dir.join("irmao.pdf"));
     let drop_falso = dir.join("falso.pdf");
     std::fs::write(&drop_falso, b"nao e pdf").unwrap();
     let concessoes = EstadoConcessoes::novo();
 
-    assert!(crate::janela::validar_pdf_solto_com_concessao(&sem_drop.to_string_lossy(), &concessoes).is_err());
+    assert!(crate::janela::validar_pdf_solto_com_concessao(&sem_drop.to_string_lossy(), &concessoes, true).is_err());
     assert!(crate::chatpdf::anexar_com_concessao(&dir, "s1", &sem_drop.to_string_lossy(), &concessoes).is_err());
+    let err_nao_cand = crate::chatpdf::validar_com_concessao(&sem_drop.to_string_lossy(), &concessoes).unwrap_err();
+    let err_inex = crate::chatpdf::validar_com_concessao(&inexistente.to_string_lossy(), &concessoes).unwrap_err();
+    assert!(err_nao_cand.contains("sem seleção ou arraste real"), "{err_nao_cand}");
+    assert!(err_inex.contains("sem seleção ou arraste real"), "{err_inex}");
 
-    concessoes.registrar_soltos_reais([&drop_valido, &drop_falso]);
-    assert!(crate::janela::validar_pdf_solto_com_concessao(&drop_falso.to_string_lossy(), &concessoes).is_err());
+    concessoes.registrar_soltos_reais([&drop_valido, &drop_falso, &drop_livre]);
+    assert!(crate::janela::validar_pdf_solto_com_concessao(&drop_falso.to_string_lossy(), &concessoes, true).is_err());
+    let err_reuso_falso = crate::janela::validar_pdf_solto_com_concessao(&drop_falso.to_string_lossy(), &concessoes, true).unwrap_err();
+    assert!(err_reuso_falso.contains("sem evento real"), "falha deve consumir soltos_reais_pdf: {err_reuso_falso}");
     assert!(autorizar_leitura_pdf(&dir, &concessoes, &drop_falso.to_string_lossy(), None, None).is_err());
 
-    let validado = crate::janela::validar_pdf_solto_com_concessao(&drop_valido.to_string_lossy(), &concessoes).unwrap();
+    let validado = crate::janela::validar_pdf_solto_com_concessao(&drop_valido.to_string_lossy(), &concessoes, true).unwrap();
     assert_eq!(validado.name, "drop-ok.pdf");
+    let err_reuso_ok = crate::janela::validar_pdf_solto_com_concessao(&drop_valido.to_string_lossy(), &concessoes, true).unwrap_err();
+    assert!(err_reuso_ok.contains("sem evento real"), "sucesso deve consumir soltos_reais_pdf: {err_reuso_ok}");
     assert!(autorizar_leitura_pdf(&dir, &concessoes, &drop_valido.to_string_lossy(), None, None).is_ok());
     assert!(autorizar_leitura_pdf(&dir, &concessoes, &irmao_drop.to_string_lossy(), None, Some("tutor")).is_err());
+    assert!(crate::chatpdf::validar_com_concessao(&drop_valido.to_string_lossy(), &concessoes).is_ok());
+
+    let livre_ok = crate::janela::validar_pdf_solto_com_concessao(&drop_livre.to_string_lossy(), &concessoes, false).unwrap();
+    assert_eq!(livre_ok.name, "drop-livre.pdf");
+    assert!(autorizar_leitura_pdf(&dir, &concessoes, &drop_livre.to_string_lossy(), None, None).is_err(), "ramo Livre não promove original para avulsos_pdf");
+    assert!(autorizar_leitura_pdf(&dir, &concessoes, &drop_livre.to_string_lossy(), None, Some("chat-contar")).is_ok());
+    assert!(crate::janela::validar_pdf_solto_com_concessao(&drop_livre.to_string_lossy(), &concessoes, false).is_err());
 
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -167,8 +184,15 @@ fn curso_pdfs_recusa_fora_traversal_prefixo_e_oculta() {
     let descoberto = vault.join("Courses").join("Fisica");
     let oculto = vault.join("Courses").join("Oculta");
     let partida = escrever_pdf(&dir.join("partida").join("start.pdf"));
+    escrever_pdf(&dir.join("partida").join("irmao.pdf"));
+    escrever_pdf(&dir.join("partida").join("sub").join("profundo.pdf"));
+    escrever_pdf(&dir.join("partida").join(".oculto.pdf"));
+    escrever_pdf(&dir.join("partida").join(".dir").join("escondido.pdf"));
+    let partida_oculta = escrever_pdf(&dir.join(".oculta").join("start.pdf"));
 
     escrever_pdf(&curso.join("aula.pdf"));
+    escrever_pdf(&curso.join(".dotfile.pdf"));
+    escrever_pdf(&curso.join(".dotdir").join("dentro.pdf"));
     escrever_pdf(&prefixo_falso.join("segredo.pdf"));
     escrever_pdf(&fora.join("segredo.pdf"));
     escrever_pdf(&descoberto.join("mecanica.pdf"));
@@ -201,7 +225,10 @@ fn curso_pdfs_recusa_fora_traversal_prefixo_e_oculta() {
     let lista_desc = crate::estudo::listar_pdfs_curso_autorizado(&casca_str, None, &descoberto, &concessoes).unwrap();
     assert_eq!(lista_desc.len(), 1);
     let lista_part = crate::estudo::listar_pdfs_curso_autorizado(&casca_str, partida.to_str(), partida.parent().unwrap(), &concessoes).unwrap();
-    assert_eq!(lista_part.len(), 1);
+    let nomes_part: Vec<&str> = lista_part.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(nomes_part, ["irmao.pdf", "start.pdf"], "pasta de partida deve ficar em profundidade 0 e sem dotfiles");
+    assert!(crate::estudo::listar_pdfs_curso_autorizado(&casca_str, partida.to_str(), &dir.join("partida").join("sub"), &concessoes).is_err());
+    assert!(crate::estudo::listar_pdfs_curso_autorizado(&casca_str, partida_oculta.to_str(), partida_oculta.parent().unwrap(), &concessoes).is_err());
 
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -316,6 +343,7 @@ fn carregar_do_disco_e_filtrar_estado() {
 
     let anterior = json!({
         "pdfs": [{"path": "/desaparecido/preservado.pdf", "page": 1}],
+        "sessionStudies": {"s_ant": {"pdf": "/desaparecido/estudo.pdf"}},
         "courseStates": {"c1": {"pdfs": [{"path": "/desaparecido/curso.pdf"}]}},
         "bounds": {"x": 10, "y": 20, "width": 800, "height": 600},
         "miniBounds": {"x": 5, "y": 5, "width": 300, "height": 200},
@@ -333,8 +361,22 @@ fn carregar_do_disco_e_filtrar_estado() {
             {"path": drop_nao_validado, "page": 1},
             {"path": ""}
         ],
+        "sessionStudies": {
+            "s1": {"pdf": "/segredo.pdf", "title": "Ataque"},
+            "s2": {"pdf": ataque, "pdfs": [{"path": ataque}, {"path": painel_antigo}], "ref": {"path": ataque}},
+            "s_ant": {"pdf": "/desaparecido/estudo.pdf"}
+        },
         "courseStates": {
-            "c1": {"pdfs": [{"path": "/desaparecido/curso.pdf"}, {"path": ataque}]}
+            "c1": {
+                "pdfs": [{"path": "/desaparecido/curso.pdf"}, {"path": ataque}],
+                "sessionStudies": {
+                    "s1": {
+                        "pdf": ataque,
+                        "pdfs": [{"path": ataque}, {"path": painel_antigo}],
+                        "ref": {"path": ataque, "page": 2}
+                    }
+                }
+            }
         },
         "free": {
             "sessions": {"s1": {"pdfs": [{"path": livre_ok}, {"path": ataque}]}}
@@ -350,12 +392,93 @@ fn carregar_do_disco_e_filtrar_estado() {
     assert_eq!(pdfs.len(), 4, "ataque, chat e drop não validado removidos: {pdfs:?}");
     assert_eq!(filtrado["courseStates"]["c1"]["pdfs"].as_array().unwrap().len(), 1);
     assert_eq!(filtrado["free"]["sessions"]["s1"]["pdfs"].as_array().unwrap().len(), 1);
+    assert!(filtrado["sessionStudies"]["s1"].get("pdf").is_none(), "sessionStudies.s1.pdf removido");
+    assert!(filtrado["sessionStudies"]["s2"].get("pdf").is_none());
+    assert_eq!(filtrado["sessionStudies"]["s2"]["pdfs"].as_array().unwrap().len(), 1);
+    assert!(filtrado["sessionStudies"]["s2"]["ref"].get("path").is_none());
+    assert_eq!(filtrado["sessionStudies"]["s_ant"]["pdf"], "/desaparecido/estudo.pdf");
+    let cs_s1 = &filtrado["courseStates"]["c1"]["sessionStudies"]["s1"];
+    assert!(cs_s1.get("pdf").is_none(), "courseStates.c1.sessionStudies.s1.pdf removido");
+    assert_eq!(cs_s1["pdfs"].as_array().unwrap().len(), 1);
+    assert!(cs_s1["ref"].get("path").is_none(), "courseStates.c1.sessionStudies.s1.ref.path removido");
+    assert_eq!(cs_s1["ref"]["page"], 2, "demais campos de ref preservados");
+
+    std::fs::write(casca.join("estado.json"), &filtrado_texto).unwrap();
+    let recarregado = EstadoConcessoes::novo();
+    carregar_do_disco(&recarregado, &casca, partida.to_str());
+    assert!(!recarregado.autorizado_leitor(&crate::caminho::canonico(&ataque).unwrap()), "ataque não promovido ao recarregar");
+    assert!(recarregado.autorizado_leitor(&crate::caminho::canonico(&painel_antigo).unwrap()));
+
     let (mini_bounds, mini_topo) = crate::geometria::mini_do_estado(&anterior);
     let com_mini = crate::geometria::mesclar_mini_no_estado(&filtrado_texto, mini_bounds, mini_topo).unwrap();
     let final_json: Value = serde_json::from_str(&com_mini).unwrap();
     assert_eq!(final_json["bounds"]["width"], 800);
     assert_eq!(final_json["miniBounds"]["width"].as_f64(), Some(300.0));
     assert_eq!(final_json["miniAlwaysOnTop"], true);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn chat_contar_exige_cabecalho_teto_e_no_follow() {
+    let dir = dir_temp("chat-contar");
+    let valido = escrever_pdf(&dir.join("ok.pdf"));
+    let falso = dir.join("falso.pdf");
+    std::fs::write(&falso, b"nao e pdf").unwrap();
+    let gigante = dir.join("gigante.pdf");
+    std::fs::write(&gigante, b"%PDF-1.7\n").unwrap();
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&gigante)
+        .unwrap()
+        .set_len(crate::chatpdf::MAX_BYTES + 1)
+        .unwrap();
+
+    let bytes = ler_bytes_pdf_com_limite(
+        &crate::caminho::canonico(&valido).unwrap(),
+        &valido.to_string_lossy(),
+        "chat-contar",
+        Some(crate::chatpdf::MAX_BYTES),
+        true,
+    )
+    .unwrap();
+    assert!(bytes.starts_with(b"%PDF-1.7"));
+
+    let err_falso = ler_bytes_pdf_com_limite(
+        &crate::caminho::canonico(&falso).unwrap(),
+        &falso.to_string_lossy(),
+        "chat-contar",
+        Some(crate::chatpdf::MAX_BYTES),
+        true,
+    )
+    .unwrap_err();
+    assert!(err_falso.contains("%PDF-"), "{err_falso}");
+
+    let err_teto = ler_bytes_pdf_com_limite(
+        &crate::caminho::canonico(&gigante).unwrap(),
+        &gigante.to_string_lossy(),
+        "chat-contar",
+        Some(crate::chatpdf::MAX_BYTES),
+        true,
+    )
+    .unwrap_err();
+    assert!(err_teto.contains("bytes"), "{err_teto}");
+
+    #[cfg(unix)]
+    {
+        let link = dir.join("link.pdf");
+        std::os::unix::fs::symlink(&valido, &link).unwrap();
+        assert!(ler_bytes_pdf_com_limite(
+            &link,
+            &link.to_string_lossy(),
+            "chat-contar",
+            Some(crate::chatpdf::MAX_BYTES),
+            true,
+        )
+        .is_err(), "O_NOFOLLOW deve recusar symlink");
+        assert!(crate::janela::validar_pdf_solto(&link.to_string_lossy()).is_err());
+        assert!(crate::chatpdf::validar(&link.to_string_lossy()).is_err());
+    }
 
     let _ = std::fs::remove_dir_all(&dir);
 }

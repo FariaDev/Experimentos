@@ -192,13 +192,13 @@ impl EstadoConcessoes {
             .unwrap_or(false)
     }
 
-    pub fn foi_solto_real(&self, caminho: &Path) -> bool {
+    pub fn consumir_solto_real(&self, caminho: &Path) -> bool {
         let Ok(real) = crate::caminho::canonico(caminho) else {
             return false;
         };
         self.0
             .lock()
-            .map(|c| c.soltos_reais_pdf.contains(&real))
+            .map(|mut c| c.soltos_reais_pdf.remove(&real))
             .unwrap_or(false)
     }
 
@@ -271,9 +271,14 @@ fn coletar_pdfs_paineis_do_estado(estado: &Value) -> HashSet<String> {
         return crus;
     };
     coletar_de_lista_pdfs(obj.get("pdfs").and_then(Value::as_array), &mut crus);
+    coletar_de_session_studies(obj.get("sessionStudies").and_then(Value::as_object), &mut crus);
     if let Some(cursos) = obj.get("courseStates").and_then(Value::as_object) {
         for curso in cursos.values() {
             coletar_de_lista_pdfs(curso.get("pdfs").and_then(Value::as_array), &mut crus);
+            coletar_de_session_studies(
+                curso.get("sessionStudies").and_then(Value::as_object),
+                &mut crus,
+            );
         }
     }
     if let Some(sessoes) = obj
@@ -356,6 +361,19 @@ pub fn carregar_do_disco(
     }
 }
 
+fn caminho_pdf_permitido(
+    bruto: &str,
+    permitidos_canon: &HashSet<PathBuf>,
+    anterior_crus: &HashSet<String>,
+) -> bool {
+    if anterior_crus.contains(bruto) {
+        return true;
+    }
+    crate::caminho::canonico(bruto)
+        .ok()
+        .is_some_and(|real| permitidos_canon.contains(&real))
+}
+
 fn filtrar_lista_pdfs(
     lista: &mut Vec<Value>,
     permitidos_canon: &HashSet<PathBuf>,
@@ -365,18 +383,48 @@ fn filtrar_lista_pdfs(
         let Some(bruto) = extrair_caminho_pdf(item) else {
             return true;
         };
-        if anterior_crus.contains(bruto) {
-            return true;
-        }
-        crate::caminho::canonico(bruto)
-            .ok()
-            .is_some_and(|real| permitidos_canon.contains(&real))
+        caminho_pdf_permitido(bruto, permitidos_canon, anterior_crus)
     });
 }
 
-/// Remove de `pdfs`, `courseStates[*].pdfs` e `free.sessions[*].pdfs` qualquer
-/// caminho não autorizado pelo host (nem presente em `anterior_json`). Preserva
-/// slots vazios/`null` e todos os demais campos do JSON.
+fn remover_campo_pdf_nao_permitido(
+    obj: &mut serde_json::Map<String, Value>,
+    chave: &str,
+    permitidos_canon: &HashSet<PathBuf>,
+    anterior_crus: &HashSet<String>,
+) {
+    let remover = obj
+        .get(chave)
+        .and_then(Value::as_str)
+        .filter(|s| !s.trim().is_empty())
+        .is_some_and(|caminho| !caminho_pdf_permitido(caminho, permitidos_canon, anterior_crus));
+    if remover {
+        obj.remove(chave);
+    }
+}
+
+fn filtrar_session_studies(
+    estudos: &mut serde_json::Map<String, Value>,
+    permitidos_canon: &HashSet<PathBuf>,
+    anterior_crus: &HashSet<String>,
+) {
+    for estudo in estudos.values_mut() {
+        let Some(obj) = estudo.as_object_mut() else {
+            continue;
+        };
+        remover_campo_pdf_nao_permitido(obj, "pdf", permitidos_canon, anterior_crus);
+        if let Some(lista) = obj.get_mut("pdfs").and_then(Value::as_array_mut) {
+            filtrar_lista_pdfs(lista, permitidos_canon, anterior_crus);
+        }
+        if let Some(ref_obj) = obj.get_mut("ref").and_then(Value::as_object_mut) {
+            remover_campo_pdf_nao_permitido(ref_obj, "path", permitidos_canon, anterior_crus);
+        }
+    }
+}
+
+/// Remove de `pdfs`, `sessionStudies`, `courseStates[*].{pdfs,sessionStudies}`
+/// e `free.sessions[*].pdfs` qualquer caminho não autorizado pelo host (nem
+/// presente em `anterior_json`). Preserva slots vazios/`null` e demais campos.
 pub(crate) fn filtrar_pdfs_no_estado(
     estado_json: &str,
     anterior_json: &str,
@@ -402,10 +450,16 @@ pub(crate) fn filtrar_pdfs_no_estado(
         if let Some(lista) = obj.get_mut("pdfs").and_then(Value::as_array_mut) {
             filtrar_lista_pdfs(lista, &permitidos_canon, &anterior_crus);
         }
+        if let Some(estudos) = obj.get_mut("sessionStudies").and_then(Value::as_object_mut) {
+            filtrar_session_studies(estudos, &permitidos_canon, &anterior_crus);
+        }
         if let Some(cursos) = obj.get_mut("courseStates").and_then(Value::as_object_mut) {
             for curso in cursos.values_mut() {
                 if let Some(lista) = curso.get_mut("pdfs").and_then(Value::as_array_mut) {
                     filtrar_lista_pdfs(lista, &permitidos_canon, &anterior_crus);
+                }
+                if let Some(estudos) = curso.get_mut("sessionStudies").and_then(Value::as_object_mut) {
+                    filtrar_session_studies(estudos, &permitidos_canon, &anterior_crus);
                 }
             }
         }
@@ -478,6 +532,146 @@ pub(crate) fn autorizar_leitura_pdf(
             "ler_pdf: recebido finalidade {outra:?}; esperado \"leitor\", \"tutor\" ou \"chat-contar\"."
         )),
     }
+}
+
+#[cfg(all(
+    unix,
+    any(
+        target_os = "macos",
+        target_os = "ios",
+        target_os = "freebsd",
+        target_os = "openbsd",
+        target_os = "netbsd",
+        target_os = "dragonfly"
+    )
+))]
+const O_NOFOLLOW_SO: i32 = 0x0100;
+#[cfg(all(
+    unix,
+    target_os = "linux",
+    any(target_arch = "aarch64", target_arch = "arm")
+))]
+const O_NOFOLLOW_SO: i32 = 0o100000;
+#[cfg(all(
+    unix,
+    target_os = "linux",
+    not(any(target_arch = "aarch64", target_arch = "arm"))
+))]
+const O_NOFOLLOW_SO: i32 = 0o400000;
+#[cfg(all(
+    unix,
+    not(any(
+        target_os = "macos",
+        target_os = "ios",
+        target_os = "freebsd",
+        target_os = "openbsd",
+        target_os = "netbsd",
+        target_os = "dragonfly",
+        target_os = "linux"
+    ))
+))]
+const O_NOFOLLOW_SO: i32 = 0;
+
+/// Abre arquivo para leitura reutilizando o mesmo descritor para stat e leitura.
+/// Em Unix usa `O_NOFOLLOW` para recusar link simbólico na ponta final.
+pub(crate) fn abrir_arquivo_sem_seguir(caminho: &Path) -> std::io::Result<std::fs::File> {
+    let mut opcoes = std::fs::OpenOptions::new();
+    opcoes.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opcoes.custom_flags(O_NOFOLLOW_SO);
+    }
+    opcoes.open(caminho)
+}
+
+/// Lê até `destino.len()` bytes do início do descritor aberto (repete em `EINTR`).
+pub(crate) fn ler_inicio_arquivo(
+    arq: &mut std::fs::File,
+    destino: &mut [u8],
+) -> std::io::Result<usize> {
+    use std::io::Read;
+    let mut total = 0;
+    while total < destino.len() {
+        match arq.read(&mut destino[total..]) {
+            Ok(0) => break,
+            Ok(n) => total += n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(total)
+}
+
+/// Confere assinatura `%PDF-x.y` nos primeiros 1024 bytes.
+pub(crate) fn tem_cabecalho_pdf(bytes: &[u8]) -> bool {
+    let inicio = &bytes[..bytes.len().min(1024)];
+    inicio.windows(5).position(|w| w == b"%PDF-").is_some_and(|i| {
+        let resto = &inicio[i + 5..];
+        resto.len() >= 3
+            && resto[0].is_ascii_digit()
+            && resto[1] == b'.'
+            && resto[2].is_ascii_digit()
+    })
+}
+
+/// Lê PDF a partir de um único descritor aberto (sem reabrir por path): valida
+/// `is_file()`, aplica `limite_bytes` opcional (inclusive durante a leitura) e
+/// confere cabeçalho `%PDF-x.y` quando exigido (ex.: `finalidade="chat-contar"`).
+pub(crate) fn ler_bytes_pdf_com_limite(
+    canonico: &Path,
+    caminho: &str,
+    finalidade: &str,
+    limite_bytes: Option<u64>,
+    exigir_cabecalho: bool,
+) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let mut arq = abrir_arquivo_sem_seguir(canonico).map_err(|erro| {
+        format!("ler_pdf: recebido {caminho:?} ({erro}); esperado arquivo legível.")
+    })?;
+    let meta = arq.metadata().map_err(|erro| {
+        format!("ler_pdf: recebido {caminho:?} ({erro}); esperado arquivo legível.")
+    })?;
+    if !meta.is_file() {
+        return Err(format!(
+            "ler_pdf: recebido {caminho:?}; esperado arquivo regular."
+        ));
+    }
+    if let Some(teto) = limite_bytes {
+        if meta.len() > teto {
+            return Err(format!(
+                "ler_pdf: PDF de {finalidade} tem {} bytes; esperado até {teto} bytes.",
+                meta.len()
+            ));
+        }
+    }
+    let mut bytes = Vec::new();
+    if exigir_cabecalho {
+        let mut cabeca = [0u8; 1024];
+        let lidos = ler_inicio_arquivo(&mut arq, &mut cabeca).map_err(|erro| {
+            format!("ler_pdf: recebido {caminho:?} ({erro}); esperado arquivo legível.")
+        })?;
+        if !tem_cabecalho_pdf(&cabeca[..lidos]) {
+            return Err(format!(
+                "ler_pdf: recebido {caminho:?} sem cabeçalho %PDF- válido; esperado arquivo PDF."
+            ));
+        }
+        bytes.extend_from_slice(&cabeca[..lidos]);
+    }
+    let restante = limite_bytes
+        .map(|t| t.saturating_sub(bytes.len() as u64).saturating_add(1))
+        .unwrap_or(u64::MAX);
+    arq.take(restante).read_to_end(&mut bytes).map_err(|erro| {
+        format!("ler_pdf: recebido {caminho:?} ({erro}); esperado arquivo legível.")
+    })?;
+    if let Some(teto) = limite_bytes {
+        if bytes.len() as u64 > teto {
+            return Err(format!(
+                "ler_pdf: PDF de {finalidade} excedeu o teto de {teto} bytes durante a leitura."
+            ));
+        }
+    }
+    Ok(bytes)
 }
 
 #[cfg(test)]

@@ -2836,7 +2836,7 @@ const livreMateriais = criarMateriaisLivres(livreSessoes, {
     const resposta = /** @type {any} */ (await invoke('casca_escolher', {tipo: 'pdf', titulo}));
     return resposta && typeof resposta.caminho === 'string' && resposta.caminho ? resposta.caminho : null;
   },
-  lerBytesPdf: async (/** @type {string} */ caminho) => bytesB64Executor(await invoke('ler_pdf', {caminho})),
+  lerBytesPdf: async (/** @type {string} */ caminho) => bytesB64Executor(await invoke('ler_pdf', {caminho, finalidade: 'chat-contar'})),
   codificarB64: bytesParaBase64,
   gravarMaterial: (/** @type {any} */ pedido) => invoke('casca_free_material_gravar', {
     dirCasca: configCasca?.dir || '', sessaoId: pedido.sessaoId, nome: pedido.nome, base64: pedido.base64,
@@ -6005,13 +6005,14 @@ const deskReal = {
     if (!caminho) {
       throw new Error('Solte um arquivo PDF local neste leitor.');
     }
-    const validado = await invoke('casca_pdf_soltado_validar', {caminho});
+    const emLivre = estadoEmMemoria.courseId === ID_LIVRE;
+    const validado = await invoke('casca_pdf_soltado_validar', {caminho, promoverLeitor: !emLivre});
     const caminhoValidado = validado?.path || caminho;
-    /* Ramo Livre fiel (pdf-drop-host.cjs:43 + free-host.cjs:39): soltar
-       na mesa livre importa o PDF como material gerenciado da sessão,
-       foca no painel pedido e devolve o `initialData`; fora do Livre,
-       concede como avulso no ato (P0 do editor). */
-    if (estadoEmMemoria.courseId === ID_LIVRE) {
+    /* Ramo Livre fiel (pdf-drop-host.cjs:43 + free-host.cjs:39 + pdf-host.cjs:49):
+       soltar na mesa livre importa o PDF como material gerenciado da sessão,
+       foca no painel pedido e devolve o `initialData` sem promover o original
+       para `avulsos_pdf`; fora do Livre, concede como avulso no ato (P0 do editor). */
+    if (emLivre) {
       const importado = await livreMateriais.importarPdfSoltado(caminhoValidado);
       await focarEPersistirMaterialLivre(importado.material ?? importado, indicePainel);
       await reiniciarConcessoesLeitor();

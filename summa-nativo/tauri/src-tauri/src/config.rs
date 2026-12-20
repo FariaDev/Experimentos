@@ -442,15 +442,32 @@ fn raizes_cursos_efetivos(dir: &str) -> Vec<PathBuf> {
     raizes
 }
 
-/// Confere se `pasta` (canônica) coincide com ou está dentro de um curso
-/// efetivo do `config.json`, de `<vaultPath>/Courses/*/_state.md` (não oculto)
-/// ou, quando `pdf_partida` é fornecido, da pasta pai desse PDF.
-pub(crate) fn pasta_em_curso_autorizado(
+pub(crate) enum OrigemPastaCurso {
+    CursoEfetivo,
+    PastaPartida,
+}
+
+pub(crate) struct PastaCursoAutorizada {
+    pub raiz: PathBuf,
+    pub origem: OrigemPastaCurso,
+}
+
+fn nome_pasta_oculto(caminho: &Path) -> bool {
+    caminho
+        .file_name()
+        .is_some_and(|nome| nome.to_string_lossy().starts_with('.'))
+}
+
+/// Autoriza `pasta` (canônica) como curso efetivo do `config.json`, curso
+/// descoberto em `<vaultPath>/Courses/*/_state.md` (não oculto), ou — somente
+/// quando coincide exatamente com a pasta pai não oculta de `pdf_partida` —
+/// como `PastaPartida` (limitada à profundidade 0 pelo chamador).
+pub(crate) fn autorizar_pasta_curso(
     dir_casca: &str,
     pdf_partida: Option<&str>,
     pasta: &Path,
     comando: &str,
-) -> Result<PathBuf, String> {
+) -> Result<PastaCursoAutorizada, String> {
     let real = crate::caminho::canonico(pasta).map_err(|e| {
         format!("{comando}: recebido {pasta:?} ({e}); esperado pasta dentro de um curso configurado ou descoberto no cofre.")
     })?;
@@ -459,25 +476,44 @@ pub(crate) fn pasta_em_curso_autorizado(
             "{comando}: recebido {pasta:?}; esperado pasta dentro de um curso configurado ou descoberto no cofre."
         ));
     }
-    let mut raizes = raizes_cursos_efetivos(dir_casca);
+    let raizes = raizes_cursos_efetivos(dir_casca);
+    if raizes.iter().any(|raiz| real.starts_with(raiz)) {
+        return Ok(PastaCursoAutorizada {
+            raiz: real,
+            origem: OrigemPastaCurso::CursoEfetivo,
+        });
+    }
     if let Some(pdf) = pdf_partida.map(str::trim).filter(|p| !p.is_empty()) {
         if let Ok(real_pdf) = crate::caminho::canonico(pdf) {
             let ext_ok = real_pdf.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
             let regular = std::fs::symlink_metadata(&real_pdf).is_ok_and(|m| m.file_type().is_file());
             if ext_ok && regular {
                 if let Some(pai) = real_pdf.parent() {
-                    raizes.push(pai.to_path_buf());
+                    if !nome_pasta_oculto(pai) && real == pai {
+                        return Ok(PastaCursoAutorizada {
+                            raiz: real,
+                            origem: OrigemPastaCurso::PastaPartida,
+                        });
+                    }
                 }
             }
         }
     }
-    if raizes.iter().any(|raiz| real.starts_with(raiz)) {
-        Ok(real)
-    } else {
-        Err(format!(
-            "{comando}: recebido {pasta:?}; esperado pasta dentro de um curso configurado ou descoberto no cofre."
-        ))
-    }
+    Err(format!(
+        "{comando}: recebido {pasta:?}; esperado pasta dentro de um curso configurado ou descoberto no cofre."
+    ))
+}
+
+/// Confere se `pasta` (canônica) coincide com ou está dentro de um curso
+/// efetivo do `config.json`, de `<vaultPath>/Courses/*/_state.md` (não oculto)
+/// ou, quando `pdf_partida` é fornecido, da pasta pai imediata não oculta.
+pub(crate) fn pasta_em_curso_autorizado(
+    dir_casca: &str,
+    pdf_partida: Option<&str>,
+    pasta: &Path,
+    comando: &str,
+) -> Result<PathBuf, String> {
+    autorizar_pasta_curso(dir_casca, pdf_partida, pasta, comando).map(|a| a.raiz)
 }
 
 fn ocultas_da_config(config: &Value) -> Vec<(String, String)> {

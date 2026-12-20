@@ -1096,7 +1096,7 @@ async fn casca_abrir_pdf(app: tauri::AppHandle) -> Option<InfoPdf> {
     let costura = std::env::var("SUMMA_NATIVO_CASCA_ESCOLHA")
         .is_ok_and(|v| !v.trim().is_empty());
     diag!("[casca] abrir_pdf via={}", via_abertura_pdf(costura));
-    let concessoes = app.state::<concessoes::EstadoConcessoes>();
+    let concessoes = app.try_state::<concessoes::EstadoConcessoes>()?;
     match janela::escolher_interno(&app, &concessoes, "pdf", None, None, None) {
         Ok(escolha) => escolha
             .caminho
@@ -1399,6 +1399,7 @@ fn ler_pdf(
         .lock()
         .map(|c| c.casca_dir.clone())
         .unwrap_or_default();
+    let fin = finalidade.as_deref().unwrap_or("leitor");
     let canonico = concessoes::autorizar_leitura_pdf(
         std::path::Path::new(&dir),
         &concessoes,
@@ -1406,9 +1407,18 @@ fn ler_pdf(
         sessao.as_deref(),
         finalidade.as_deref(),
     )?;
-    let bytes = std::fs::read(&canonico).map_err(|erro| {
-        format!("ler_pdf: recebido {caminho:?} ({erro}); esperado arquivo legível.")
-    })?;
+    let (limite_bytes, exigir_cabecalho) = if fin == "chat-contar" {
+        (Some(chatpdf::MAX_BYTES), true)
+    } else {
+        (None, false)
+    };
+    let bytes = concessoes::ler_bytes_pdf_com_limite(
+        &canonico,
+        &caminho,
+        fin,
+        limite_bytes,
+        exigir_cabecalho,
+    )?;
     Ok(base64_codificar(&bytes))
 }
 

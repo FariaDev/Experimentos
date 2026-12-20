@@ -1678,29 +1678,24 @@ pub fn validar_pdf_solto(caminho: &str) -> Result<SoltoValidado, String> {
             "Solte um arquivo PDF local neste leitor. (casca_pdf_soltado_validar: recebido {caminho:?}; esperado {formato}.)"
         ));
     }
-    let meta = std::fs::metadata(caminho)
-        .map_err(|e| format!("Solte um arquivo PDF local neste leitor. (recebido {caminho:?}: {e}; esperado {formato}.)"))?;
+    let mut arq = crate::concessoes::abrir_arquivo_sem_seguir(Path::new(caminho)).map_err(|e| {
+        #[cfg(windows)]
+        if e.kind() == std::io::ErrorKind::PermissionDenied && Path::new(caminho).is_dir() {
+            return "Solte um arquivo PDF, não uma pasta.".to_string();
+        }
+        format!("Solte um arquivo PDF local neste leitor. (recebido {caminho:?}: {e}; esperado {formato}.)")
+    })?;
+    let meta = arq.metadata().map_err(|e| {
+        format!("Solte um arquivo PDF local neste leitor. (recebido {caminho:?}: {e}; esperado {formato}.)")
+    })?;
     if !meta.is_file() {
         return Err("Solte um arquivo PDF, não uma pasta.".to_string());
     }
     let mut cabeca = [0u8; 1024];
-    let lidos = {
-        use std::io::Read;
-        let mut arq = std::fs::File::open(caminho)
-            .map_err(|e| format!("O arquivo não contém um cabeçalho PDF válido. (recebido {caminho:?}: {e}; esperado arquivo legível.)"))?;
-        arq.read(&mut cabeca)
-            .map_err(|e| format!("O arquivo não contém um cabeçalho PDF válido. (recebido {caminho:?}: {e}; esperado arquivo legível.)"))?
-    };
-    let texto = String::from_utf8_lossy(&cabeca[..lidos]);
-    let m = texto.find("%PDF-");
-    let assinatura_ok = m.is_some_and(|i| {
-        let resto = &texto[i + 5..];
-        resto.len() >= 3
-            && resto.as_bytes()[0].is_ascii_digit()
-            && resto.as_bytes()[1] == b'.'
-            && resto.as_bytes()[2].is_ascii_digit()
-    });
-    if !assinatura_ok {
+    let lidos = crate::concessoes::ler_inicio_arquivo(&mut arq, &mut cabeca).map_err(|e| {
+        format!("O arquivo não contém um cabeçalho PDF válido. (recebido {caminho:?}: {e}; esperado arquivo legível.)")
+    })?;
+    if !crate::concessoes::tem_cabecalho_pdf(&cabeca[..lidos]) {
         return Err("O arquivo não contém um cabeçalho PDF válido.".to_string());
     }
     let nome = Path::new(caminho)
@@ -1713,14 +1708,17 @@ pub fn validar_pdf_solto(caminho: &str) -> Result<SoltoValidado, String> {
 pub(crate) fn validar_pdf_solto_com_concessao(
     caminho: &str,
     concessoes: &crate::concessoes::EstadoConcessoes,
+    promover_leitor: bool,
 ) -> Result<SoltoValidado, String> {
-    if !concessoes.foi_solto_real(Path::new(caminho)) {
+    if !concessoes.consumir_solto_real(Path::new(caminho)) {
         return Err(format!(
             "Solte um arquivo PDF local neste leitor. (casca_pdf_soltado_validar: recebido {caminho:?} sem evento real de arrastar e soltar; esperado arquivo PDF solto pelo usuário.)"
         ));
     }
     let validado = validar_pdf_solto(caminho)?;
-    concessoes.conceder_avulso_pdf(&validado.path);
+    if promover_leitor {
+        concessoes.conceder_avulso_pdf(&validado.path);
+    }
     Ok(validado)
 }
 
@@ -1728,8 +1726,9 @@ pub(crate) fn validar_pdf_solto_com_concessao(
 pub fn casca_pdf_soltado_validar(
     concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
     caminho: String,
+    promover_leitor: Option<bool>,
 ) -> Result<SoltoValidado, String> {
-    validar_pdf_solto_com_concessao(&caminho, &concessoes)
+    validar_pdf_solto_com_concessao(&caminho, &concessoes, promover_leitor.unwrap_or(true))
 }
 
 #[cfg(test)]
