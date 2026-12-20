@@ -4001,6 +4001,7 @@ dependencies = [
  "objc2-user-notifications",
  "objc2-web-kit",
  "reqwest",
+ "rfd",
  "rustls",
  "serde",
  "serde_json",
