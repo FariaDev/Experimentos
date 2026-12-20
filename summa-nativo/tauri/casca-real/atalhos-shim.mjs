@@ -145,7 +145,22 @@ export function intencaoZoomJanela(evento) {
 }
 
 /**
- * Cria os três métodos do mapa de atalhos mais a instalação do ouvinte da
+ * No WebKitGTK, a busca vazia ainda impede Esc de cancelar o modal.
+ * `requestClose` preserva o veto de `cancel` em Configurações.
+ * @param {KeyboardEvent} evento
+ */
+function cancelarModalDaBusca(evento) {
+  if (evento.key !== 'Escape' || evento.defaultPrevented || evento.isComposing) return;
+  const campo = /** @type {HTMLInputElement | null} */ (evento.target);
+  if (!campo?.matches?.('input[type="search"]') || campo.value !== '') return;
+  const dialogo = /** @type {HTMLDialogElement | null} */ (campo.closest('dialog:modal'));
+  if (typeof dialogo?.requestClose !== 'function') return;
+  evento.preventDefault();
+  dialogo.requestClose();
+}
+
+/**
+ * Cria os três métodos do mapa de atalhos mais a instalação dos ouvintes da
  * janela (uma vez por boot; sem `window`, vira só o estado, para os testes
  * Node puros).
  * @param {DepsAtalhos} deps
@@ -225,7 +240,12 @@ export function criarMetodosAtalhos(deps) {
   }
 
   const temJanela = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
-  if (temJanela) window.addEventListener('keydown', aoTecla, true);
+  if (temJanela) {
+    window.addEventListener('keydown', aoTecla, true);
+    if (/^Linux\b/.test(window.navigator?.platform ?? '')) {
+      window.addEventListener('keydown', cancelarModalDaBusca);
+    }
+  }
 
   return {
     /** O mapa do renderer (`apply()` de `keys.mjs`): menu guardado para o
