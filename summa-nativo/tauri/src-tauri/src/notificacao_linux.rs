@@ -5,9 +5,9 @@
 //! `"Summa"` (`desk/main.cjs:72`). Só o Linux usa esta casca: macOS e
 //! Windows seguem pelas vias de `notificacao.rs`.
 //!
-//! A montagem do pedido (app_name, título e corpo) é pura e a entrega é
-//! uma via injetada (`ViaNotificacao`), para o teste usar um fake nomeado
-//! sem tocar no D-Bus.
+//! A montagem do pedido (app_name, título, corpo e rótulo da ação padrão) é
+//! pura e a entrega é uma via injetada (`ViaNotificacao`), para o teste usar
+//! um fake nomeado sem tocar no D-Bus.
 
 #![cfg_attr(not(target_os = "linux"), allow(dead_code))]
 
@@ -19,13 +19,19 @@ pub const APPNAME_FIEL: &str = "Summa";
 /// O título da notificação fiel (`desk/desk-notify-host.cjs:41`).
 pub const TITULO_FIEL: &str = "Summa";
 
+/// O rótulo da ação padrão da notificação fiel
+/// (`desk/desk-notify-host.cjs:41-45`): o clique em "Mostrar" foca a janela.
+pub const ROTULO_ACAO_FIEL: &str = "Mostrar";
+
 /// Os campos que a entrega direta manda ao servidor de notificações:
-/// `app_name`, `summary` (título) e `body`, nesta ordem no `Notify`.
+/// `app_name`, `summary` (título), `body` e o rótulo da ação padrão,
+/// nesta ordem no `Notify`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PedidoNotificacao {
     pub appname: String,
     pub summary: String,
     pub body: String,
+    pub acao: String,
 }
 
 /// Monta o pedido da fiel para o corpo já normalizado por `corpo_valido`
@@ -35,6 +41,7 @@ pub fn montar_pedido(corpo: &str) -> PedidoNotificacao {
         appname: APPNAME_FIEL.to_string(),
         summary: TITULO_FIEL.to_string(),
         body: corpo.to_string(),
+        acao: ROTULO_ACAO_FIEL.to_string(),
     }
 }
 
@@ -61,9 +68,9 @@ pub fn entregar_notificacao(via: &dyn ViaNotificacao, corpo: &str) -> Result<boo
     }
 }
 
-/// Via real do Linux: `notify-rust` direto com `appname("Summa")`, título
-/// e corpo, e o `default` para o clique focar a janela (o mesmo `tap` do
-/// plugin, B9#5).
+/// Via real do Linux: `notify-rust` direto com `appname("Summa")`, título,
+/// corpo e o rótulo "Mostrar" na ação `default` para o clique focar a janela
+/// (o mesmo `tap` do plugin, B9#5).
 #[cfg(target_os = "linux")]
 pub struct ViaNotifyRust;
 
@@ -75,7 +82,7 @@ impl ViaNotificacao for ViaNotifyRust {
             .appname(&pedido.appname)
             .summary(&pedido.summary)
             .body(&pedido.body)
-            .action("default", "");
+            .action("default", &pedido.acao);
         let handle = notificacao.show().map_err(|erro| erro.to_string())?;
         acompanhar_clique(handle);
         Ok(())
@@ -137,7 +144,7 @@ mod testes_notificacao_linux {
     }
 
     #[test]
-    fn entrega_direta_monta_appname_summa_titulo_e_corpo() {
+    fn entrega_direta_monta_appname_summa_titulo_corpo_e_acao_mostrar() {
         let fake = FakeViaNotificacao::aceitando();
         let mostrou = entregar_notificacao(&fake, "Resumo da matéria pronto para revisar.")
             .expect("entrega não devolve erro ao renderer");
@@ -146,6 +153,8 @@ mod testes_notificacao_linux {
         assert_eq!(pedido.appname, "Summa");
         assert_eq!(pedido.summary, "Summa");
         assert_eq!(pedido.body, "Resumo da matéria pronto para revisar.");
+        assert_eq!(pedido.acao, "Mostrar");
+        assert_eq!(ROTULO_ACAO_FIEL, "Mostrar");
     }
 
     #[test]
@@ -157,5 +166,6 @@ mod testes_notificacao_linux {
         assert_eq!(pedido.appname, "Summa");
         assert_eq!(pedido.summary, "Summa");
         assert_eq!(pedido.body, "corpo");
+        assert_eq!(pedido.acao, "Mostrar");
     }
 }
