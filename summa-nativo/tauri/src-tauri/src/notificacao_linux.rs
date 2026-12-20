@@ -19,9 +19,16 @@ pub const APPNAME_FIEL: &str = "Summa";
 /// O título da notificação fiel (`desk/desk-notify-host.cjs:41`).
 pub const TITULO_FIEL: &str = "Summa";
 
-/// O rótulo da ação padrão da notificação fiel
-/// (`desk/desk-notify-host.cjs:41-45`): o clique em "Mostrar" foca a janela.
-pub const ROTULO_ACAO_FIEL: &str = "Mostrar";
+/// O rótulo da ação padrão em português: o clique nela foca a janela,
+/// como o `click` da notificação fiel (`desk/desk-notify-host.cjs:45`).
+pub const ROTULO_ACAO_PT_BR: &str = "Mostrar";
+
+/// O rótulo em inglês. Vale para `en*`, demais locales e ausente/vazio:
+/// o `fromSystem` fiel só devolve pt-BR para locale `pt*` (`core/language.bend`).
+pub const ROTULO_ACAO_EN: &str = "Show";
+
+/// O identificador da ação cujo clique é o `tap` no corpo da notificação.
+pub const ACAO_PADRAO: &str = "default";
 
 /// Os campos que a entrega direta manda ao servidor de notificações:
 /// `app_name`, `summary` (título), `body` e o rótulo da ação padrão,
@@ -34,14 +41,51 @@ pub struct PedidoNotificacao {
     pub acao: String,
 }
 
+/// Resolve o rótulo pelo locale do sistema usando o mesmo `resolveUi` já
+/// espelhado no processo: só prefixo `pt` vira português; vazio/ausente cai
+/// em inglês.
+pub fn rotulo_acao_para_locale(locale: Option<&str>) -> &'static str {
+    match crate::resolver_idioma_ui(None, locale.unwrap_or("")) {
+        "pt-BR" => ROTULO_ACAO_PT_BR,
+        _ => ROTULO_ACAO_EN,
+    }
+}
+
 /// Monta o pedido da fiel para o corpo já normalizado por `corpo_valido`
-/// (`notificacao.rs`).
-pub fn montar_pedido(corpo: &str) -> PedidoNotificacao {
+/// (`notificacao.rs`) e o locale explícito.
+pub fn montar_pedido_com_locale(corpo: &str, locale: Option<&str>) -> PedidoNotificacao {
     PedidoNotificacao {
         appname: APPNAME_FIEL.to_string(),
         summary: TITULO_FIEL.to_string(),
         body: corpo.to_string(),
-        acao: ROTULO_ACAO_FIEL.to_string(),
+        acao: rotulo_acao_para_locale(locale).to_string(),
+    }
+}
+
+/// Monta o pedido com o locale do sistema no momento da entrega.
+pub fn montar_pedido(corpo: &str) -> PedidoNotificacao {
+    let locale = crate::locale_sistema_do_processo();
+    montar_pedido_com_locale(corpo, Some(&locale))
+}
+
+/// Os argumentos efetivamente passados ao builder do `notify-rust`. Manter
+/// esta montagem pura deixa o par `("default", rótulo)` testável no macOS,
+/// sem exigir o D-Bus ou a dependência Linux-only.
+pub struct ArgumentosNotifyRust<'a> {
+    pub appname: &'a str,
+    pub summary: &'a str,
+    pub body: &'a str,
+    pub acao_identificador: &'static str,
+    pub acao_rotulo: &'a str,
+}
+
+pub fn argumentos_notify_rust(pedido: &PedidoNotificacao) -> ArgumentosNotifyRust<'_> {
+    ArgumentosNotifyRust {
+        appname: &pedido.appname,
+        summary: &pedido.summary,
+        body: &pedido.body,
+        acao_identificador: ACAO_PADRAO,
+        acao_rotulo: &pedido.acao,
     }
 }
 
@@ -69,7 +113,7 @@ pub fn entregar_notificacao(via: &dyn ViaNotificacao, corpo: &str) -> Result<boo
 }
 
 /// Via real do Linux: `notify-rust` direto com `appname("Summa")`, título,
-/// corpo e o rótulo "Mostrar" na ação `default` para o clique focar a janela
+/// corpo e o rótulo localizado na ação `default` para o clique focar a janela
 /// (o mesmo `tap` do plugin, B9#5).
 #[cfg(target_os = "linux")]
 pub struct ViaNotifyRust;
@@ -77,12 +121,13 @@ pub struct ViaNotifyRust;
 #[cfg(target_os = "linux")]
 impl ViaNotificacao for ViaNotifyRust {
     fn entregar(&self, pedido: &PedidoNotificacao) -> Result<(), String> {
+        let argumentos = argumentos_notify_rust(pedido);
         let mut notificacao = notify_rust::Notification::new();
         notificacao
-            .appname(&pedido.appname)
-            .summary(&pedido.summary)
-            .body(&pedido.body)
-            .action("default", &pedido.acao);
+            .appname(argumentos.appname)
+            .summary(argumentos.summary)
+            .body(argumentos.body)
+            .action(argumentos.acao_identificador, argumentos.acao_rotulo);
         let handle = notificacao.show().map_err(|erro| erro.to_string())?;
         acompanhar_clique(handle);
         Ok(())
@@ -143,8 +188,48 @@ mod testes_notificacao_linux {
         }
     }
 
+    fn rotulo_do_ambiente() -> &'static str {
+        rotulo_acao_para_locale(Some(&crate::locale_sistema_do_processo()))
+    }
+
     #[test]
-    fn entrega_direta_monta_appname_summa_titulo_corpo_e_acao_mostrar() {
+    fn rotulo_acao_segue_locale_pt_en_outros_e_ausente() {
+        assert_eq!(rotulo_acao_para_locale(Some("pt-BR")), "Mostrar");
+        assert_eq!(rotulo_acao_para_locale(Some("PT")), "Mostrar");
+        assert_eq!(rotulo_acao_para_locale(Some("en-US")), "Show");
+        assert_eq!(rotulo_acao_para_locale(Some("fr-FR")), "Show");
+        assert_eq!(rotulo_acao_para_locale(Some("")), "Show");
+        assert_eq!(rotulo_acao_para_locale(None), "Show");
+    }
+
+    #[test]
+    fn pedido_em_ptbr_e_enus_leva_rotulo_localizado() {
+        let pt = montar_pedido_com_locale("corpo", Some("pt-BR"));
+        assert_eq!(pt.appname, "Summa");
+        assert_eq!(pt.summary, "Summa");
+        assert_eq!(pt.body, "corpo");
+        assert_eq!(pt.acao, "Mostrar");
+        let en = montar_pedido_com_locale("corpo", Some("en-US"));
+        assert_eq!(en.appname, "Summa");
+        assert_eq!(en.summary, "Summa");
+        assert_eq!(en.body, "corpo");
+        assert_eq!(en.acao, "Show");
+    }
+
+    #[test]
+    fn argumentos_do_builder_usam_default_e_rotulo_nao_vazio() {
+        let pedido = montar_pedido_com_locale("corpo", Some("en-US"));
+        let argumentos = argumentos_notify_rust(&pedido);
+        assert_eq!(argumentos.appname, "Summa");
+        assert_eq!(argumentos.summary, "Summa");
+        assert_eq!(argumentos.body, "corpo");
+        assert_eq!(argumentos.acao_identificador, "default");
+        assert_eq!(argumentos.acao_rotulo, "Show");
+        assert!(!argumentos.acao_rotulo.is_empty(), "o rótulo vazio não passa despercebido");
+    }
+
+    #[test]
+    fn entrega_direta_monta_appname_summa_titulo_corpo_e_acao_localizada() {
         let fake = FakeViaNotificacao::aceitando();
         let mostrou = entregar_notificacao(&fake, "Resumo da matéria pronto para revisar.")
             .expect("entrega não devolve erro ao renderer");
@@ -153,8 +238,8 @@ mod testes_notificacao_linux {
         assert_eq!(pedido.appname, "Summa");
         assert_eq!(pedido.summary, "Summa");
         assert_eq!(pedido.body, "Resumo da matéria pronto para revisar.");
-        assert_eq!(pedido.acao, "Mostrar");
-        assert_eq!(ROTULO_ACAO_FIEL, "Mostrar");
+        assert_eq!(pedido.acao, rotulo_do_ambiente());
+        assert!(!pedido.acao.is_empty());
     }
 
     #[test]
@@ -166,6 +251,6 @@ mod testes_notificacao_linux {
         assert_eq!(pedido.appname, "Summa");
         assert_eq!(pedido.summary, "Summa");
         assert_eq!(pedido.body, "corpo");
-        assert_eq!(pedido.acao, "Mostrar");
+        assert_eq!(pedido.acao, rotulo_do_ambiente());
     }
 }

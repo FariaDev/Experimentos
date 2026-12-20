@@ -7134,16 +7134,19 @@ function alvoDropChatPdf(x, y) {
  * ou do mapa na mesma entrega.
  * @param {any} alvo o elemento do renderer que recebe o drop
  * @param {string[]} caminhos @param {string} rotulo o rótulo do log
+ * @param {boolean} [registrarPendente] se a entrega alimenta a fila do chat/leitor
  */
-function despacharDropPdfSolto(alvo, caminhos, rotulo) {
+function despacharDropPdfSolto(alvo, caminhos, rotulo, registrarPendente = true) {
   try {
     pendentesChatPdf.clear();
     pendenteSolto = null;
     const dt = new DataTransfer();
     for (const caminho of caminhos) {
       const nome = caminho.split('/').pop().split('\\').pop() || 'documento.pdf';
-      pendurarCaminhoPendente(nome, caminho);
-      if (!pendenteSolto) pendenteSolto = {path: caminho, name: nome};
+      if (registrarPendente) {
+        pendurarCaminhoPendente(nome, caminho);
+        if (!pendenteSolto) pendenteSolto = {path: caminho, name: nome};
+      }
       const arquivo = new File([], nome, {type: 'application/pdf'});
       try { arquivo.path = caminho; arquivo.caminhoTauri = caminho; } catch { /* o mapa cobre */ }
       dt.items.add(arquivo);
@@ -7176,7 +7179,7 @@ async function tratarPdfSoltado(carga) {
        antes dos painéis/bandeja inertes atrás. */
     const setup = alvoSetupPdf(elemento);
     if (setup) {
-      despacharDropPdfSolto(setup, caminhos, 'assistente');
+      despacharDropPdfSolto(setup, caminhos, 'assistente', false);
       return;
     }
     const paineis = [...document.querySelectorAll('section.pdf-panel')];
