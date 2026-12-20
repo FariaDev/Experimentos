@@ -235,9 +235,40 @@ test('fiel 1.5.3: .code-lang herda line-height:1.6 de .message e fica fora do ge
   const css = CSS_LINE_HEIGHT_NORMAL;
   assert.ok(!css.includes('.code-lang{'), '.code-lang fora do CSS gerado (herda 1.6 de .message)');
   assert.ok(css.includes('#ctx-meter{line-height:14.5px}'), 'controle: regra vizinha de 11px sans preservada');
-  assert.ok(css.includes('.img-wrap .img-copy{line-height:14.5px}'), 'controle: .img-copy preservado');
+  assert.ok(css.includes('.step-output-retry{line-height:16px}'), 'controle: regra vizinha preservada');
   assert.ok(css.includes('.chat-head .session-title{line-height:18.5px}'), 'controle: título da sessão preservado');
   const arvore = calcularModuloLineHeightNormalDaArvore();
   assert.ok(!arvore.regras.some((r) => r.seletor === '.code-lang'), 'árvore de regras sem .code-lang');
-  assert.ok(arvore.regras.some((r) => r.seletor === '.img-wrap .img-copy'), 'árvore mantém as demais regras aceitas');
+  assert.ok(arvore.regras.some((r) => r.seletor === '.step-output-retry'), 'árvore mantém as demais regras aceitas');
+});
+
+test('auditoria 24-lh: as 21 regras excluídas ficam fora do gerado', () => {
+  const css = CSS_LINE_HEIGHT_NORMAL;
+  const arvore = calcularModuloLineHeightNormalDaArvore();
+  for (const seletor of [
+    '.img-wrap .img-copy',
+    '.note-heading',
+    '.quiz-sent',
+    '.quiz-pending',
+    '.quiz-dismissed',
+    '.quiz-note',
+    '.quiz-explain',
+    '.quiz-details',
+    '.quiz-question-block .cq-header',
+    '.history-media-note',
+    '.history-media-retry',
+    '#free-pdf-content',
+    '.guide-topic code',
+    '#composer-foot>#context-line',
+    '.livros-resolver',
+    '.release-badge',
+    '.release-signup',
+    '.release-login-body p',
+    '.release-command code',
+    '.release-login-foot',
+    '.pdf-panel>.pdf-title :is(strong,.pdf-select,.page-number)',
+  ]) {
+    assert.ok(!css.includes(`${seletor}{`), `seletor excluído ainda no CSS gerado: ${seletor}`);
+    assert.ok(!arvore.regras.some((r) => r.seletor === seletor), `seletor excluído ainda na árvore de regras: ${seletor}`);
+  }
 });
