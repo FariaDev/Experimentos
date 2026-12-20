@@ -81,3 +81,11 @@ test('prova do CI compara com o mesmo AUMID fiel e o workflow roda o passo no Wi
   assert.ok(workflow.includes('scripts/prova-instalador-windows.mjs'),
     'o passo de prova do instalador tem de rodar scripts/prova-instalador-windows.mjs');
 });
+
+test('runtime não libera manualmente o buffer entregue ao PROPVARIANT do AUMID', () => {
+  const fonte = ler('src-tauri/src/notificacao.rs');
+  const gravarAtalho = fonte.slice(fonte.indexOf('fn gravar_atalho('), fonte.indexOf('static APP_NOTIFICACAO'));
+  assert.ok(gravarAtalho.includes('loja.SetValue'), 'esperado escrever o AUMID no IPropertyStore');
+  assert.ok(!gravarAtalho.includes('CoTaskMemFree'),
+    'PROPVARIANT do windows-rs já libera o buffer VT_LPWSTR no Drop');
+});
