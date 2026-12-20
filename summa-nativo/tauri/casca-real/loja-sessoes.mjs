@@ -12,6 +12,7 @@ import {
   atualizarConversaNativa, criarConversaNativa, existeConversaNativa,
   gravarConversaNativa, lerConversaNativa, recuperarConversaNativa,
 } from './loja-conversa.mjs';
+import sessionsCore from './src/generated/sessions.core.js';
 
 const LS_DESCRITOR_RE = /^(opencode|claude)-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/;
 const LS_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -49,28 +50,50 @@ export function caminhoDoDescritorConversa(dirCasca, id, engine = 'opencode') {
 
 /** @param {string} texto @returns {string} */
 function cortarSufixosDaMesa(texto) {
-  let saida = String(texto || '');
-  const marcas = ['[Da Conversa]', '[Contexto da Mesa]', '[Desk context]', '[Contexto da sessão na Mesa:', '[Referências abertas', '[Conferência visual', '[Ferramenta pedida na Mesa:'];
-  for (const marca of marcas) {
-    const at = saida.indexOf(marca);
-    if (at >= 0) saida = saida.slice(0, at);
-  }
-  return saida;
+  return sessionsCore.cutSuffixes(sessionsCore.mesaSuffix(), String(texto || ''));
+}
+
+/** @param {number} n @returns {string} */
+function pad2Rotulo(n) {
+  return String(n).padStart(2, '0');
 }
 
 /**
- * `formatSessionLabel` fiel (`desk/lib.cjs:141-159`): data `dd/mm, hh:mm`
- * (ou "Sessão") + nota de 40 caracteres da prévia cortada nos blocos da Mesa.
- * @param {{started?: unknown, preview?: unknown}} sessao @returns {string}
+ * Degradação defensiva do `labelFallback` fiel (`desk/lib.cjs:107-111`):
+ * só roda se o núcleo gerado falhar; o caminho normal é o núcleo.
+ * @param {unknown} preview @param {boolean} valida @param {Date | null} data @returns {string}
  */
-export function rotuloDaSessao({started, preview} = {}) {
-  const carimbo = Number(started) || 0;
-  const data = carimbo > 0 ? new Date(carimbo) : null;
-  const valida = !!data && !Number.isNaN(data.getTime());
-  const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
-  const quando = valida ? `${pad(data.getDate())}/${pad(data.getMonth() + 1)}, ${pad(data.getHours())}:${pad(data.getMinutes())}` : 'Sessão';
-  const nota = cortarSufixosDaMesa(String(preview || '')).replace(/\s+/g, ' ').trim().slice(0, 40);
+function rotuloDaSessaoFallback(preview, valida, data) {
+  const quando = valida && data
+    ? `${pad2Rotulo(data.getDate())}/${pad2Rotulo(data.getMonth() + 1)}, ${pad2Rotulo(data.getHours())}:${pad2Rotulo(data.getMinutes())}`
+    : 'Sessão';
+  const nota = String(preview || '').replace(/\s+/g, ' ').trim().slice(0, 40);
   return nota ? `${quando} · ${nota}` : quando;
+}
+
+/**
+ * `formatSessionLabel` fiel (`desk/lib.cjs:141-159`) sobre o mesmo núcleo
+ * gerado `sessions.core.js`: `/conferir` vira "Conferir Xournal++", os blocos
+ * da Mesa cortam em `\n\n`+marcador ou espaço+marcador, e `cleanText` colapsa
+ * só os espaços ASCII do núcleo (NBSP não vira espaço).
+ * @param {{started?: unknown, preview?: unknown, path?: unknown}} sessao @returns {string}
+ */
+export function rotuloDaSessao({started, preview, path} = {}) {
+  const carimbo = started || sessionsCore.sessionStartedFromPath(String(path || ''));
+  const data = carimbo ? new Date(/** @type {number} */ (carimbo)) : null;
+  const valida = !!data && !Number.isNaN(data.getTime());
+  let visivel = String(preview || '');
+  try { visivel = sessionsCore.applyCuts(visivel, sessionsCore.mesaCuts()); } catch { /* o fallback abaixo cobre */ }
+  try {
+    const rotulo = sessionsCore.formatSessionLabel('', cortarSufixosDaMesa(visivel), false, valida,
+      valida && data ? data.getDate() : 0,
+      valida && data ? data.getMonth() + 1 : 0,
+      valida && data ? data.getHours() : 0,
+      valida && data ? data.getMinutes() : 0);
+    return rotulo.startsWith('Conversa') ? `Sessão${rotulo.slice('Conversa'.length)}` : rotulo;
+  } catch {
+    return rotuloDaSessaoFallback(visivel, valida, data);
+  }
 }
 
 /**
@@ -102,7 +125,7 @@ export function sessaoPublica(sessao) {
   const id = typeof sessao?.id === 'string' && sessao.id ? sessao.id : uuidDoCaminhoConversa(caminho);
   const started = Number.isFinite(Number(sessao?.started)) ? Number(sessao.started) : (Number(sessao?.at) || 0);
   const preview = typeof sessao?.preview === 'string' ? sessao.preview : '';
-  const label = typeof sessao?.label === 'string' && sessao.label ? sessao.label : rotuloDaSessao({started, preview});
+  const label = typeof sessao?.label === 'string' && sessao.label ? sessao.label : rotuloDaSessao({started, preview, path: caminho});
   const origem = sessao?.origin && typeof sessao.origin === 'object' ? sessao.origin : (sessao?.origin || 'mesa');
   return {
     id,
