@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-aHA7RBTjbHbSDKFNkKluDJVkiMemXoUN302C4aZw4/g=' 'wasm-unsafe-eval' 'sha256-aHA7RBTjbHbSDKFNkKluDJVkiMemXoUN302C4aZw4/g=' 'sha256-aHA7RBTjbHbSDKFNkKluDJVkiMemXoUN302C4aZw4/g='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2Bt5qCaZGyR1H69Z+KaqeYUfQnFeMrRWXBseiVHIEyI=' 'wasm-unsafe-eval' 'sha256-2Bt5qCaZGyR1H69Z+KaqeYUfQnFeMrRWXBseiVHIEyI=' 'sha256-2Bt5qCaZGyR1H69Z+KaqeYUfQnFeMrRWXBseiVHIEyI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -45205,6 +45205,17 @@ assinarMenuCheckConferir({
    a posição recebe o drop DOM fiel (bindPdfDrop → dropPDF → openDroppedPDF
    com o caminho nativo carimbado no arquivo sintético). */
 /**
+ * O `#setup` do assistente da primeira abertura sob o ponto: é o elemento
+ * que o `wireDrop` fiel escuta (`setup.addEventListener('drop', ...)`). Fora
+ * de `body[data-first-run]` o CSS o mantém `display:none` e
+ * `elementFromPoint` não o devolve.
+ * @param {any} elemento @returns {any | null}
+ */
+function alvoSetupPdf(elemento) {
+  return elemento?.closest?.('#setup') || null;
+}
+
+/**
  * O destino do drop nativo fora dos leitores (R4): a bandeja do chat ou
  * o diálogo de refs do tutor sob o ponto, se houver.
  * @param {number} x @param {number} y coordenadas lógicas
@@ -45235,7 +45246,7 @@ function despacharDropPdfSolto(alvo, caminhos, rotulo) {
       pendurarCaminhoPendente(nome, caminho);
       if (!pendenteSolto) pendenteSolto = {path: caminho, name: nome};
       const arquivo = new File([], nome, {type: 'application/pdf'});
-      try { arquivo.caminhoTauri = caminho; } catch { /* o mapa cobre */ }
+      try { arquivo.path = caminho; arquivo.caminhoTauri = caminho; } catch { /* o mapa cobre */ }
       dt.items.add(arquivo);
     }
     alvo.dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: dt}));
@@ -45260,6 +45271,15 @@ async function tratarPdfSoltado(carga) {
   const x = Number(carga?.position?.x ?? -1) / escala;
   const y = Number(carga?.position?.y ?? -1) / escala;
   if (typeof document !== 'undefined') {
+    const elemento = document.elementFromPoint(x, y);
+    /* O assistente cobre a Mesa atrás (`fixed`, z-index 50): quando visível
+       e sob o ponto, o drop nativo cai no `#setup` que o `wireDrop` escuta,
+       antes dos painéis/bandeja inertes atrás. */
+    const setup = alvoSetupPdf(elemento);
+    if (setup) {
+      despacharDropPdfSolto(setup, caminhos, 'assistente');
+      return;
+    }
     const paineis = [...document.querySelectorAll('section.pdf-panel')];
     const indice = paineis.findIndex((el) => {
       const r = el.getBoundingClientRect();

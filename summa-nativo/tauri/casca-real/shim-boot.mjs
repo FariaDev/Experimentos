@@ -6989,6 +6989,17 @@ assinarMenuCheckConferir({
    a posição recebe o drop DOM fiel (bindPdfDrop → dropPDF → openDroppedPDF
    com o caminho nativo carimbado no arquivo sintético). */
 /**
+ * O `#setup` do assistente da primeira abertura sob o ponto: é o elemento
+ * que o `wireDrop` fiel escuta (`setup.addEventListener('drop', ...)`). Fora
+ * de `body[data-first-run]` o CSS o mantém `display:none` e
+ * `elementFromPoint` não o devolve.
+ * @param {any} elemento @returns {any | null}
+ */
+function alvoSetupPdf(elemento) {
+  return elemento?.closest?.('#setup') || null;
+}
+
+/**
  * O destino do drop nativo fora dos leitores (R4): a bandeja do chat ou
  * o diálogo de refs do tutor sob o ponto, se houver.
  * @param {number} x @param {number} y coordenadas lógicas
@@ -7019,7 +7030,7 @@ function despacharDropPdfSolto(alvo, caminhos, rotulo) {
       pendurarCaminhoPendente(nome, caminho);
       if (!pendenteSolto) pendenteSolto = {path: caminho, name: nome};
       const arquivo = new File([], nome, {type: 'application/pdf'});
-      try { arquivo.caminhoTauri = caminho; } catch { /* o mapa cobre */ }
+      try { arquivo.path = caminho; arquivo.caminhoTauri = caminho; } catch { /* o mapa cobre */ }
       dt.items.add(arquivo);
     }
     alvo.dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: dt}));
@@ -7044,6 +7055,15 @@ async function tratarPdfSoltado(carga) {
   const x = Number(carga?.position?.x ?? -1) / escala;
   const y = Number(carga?.position?.y ?? -1) / escala;
   if (typeof document !== 'undefined') {
+    const elemento = document.elementFromPoint(x, y);
+    /* O assistente cobre a Mesa atrás (`fixed`, z-index 50): quando visível
+       e sob o ponto, o drop nativo cai no `#setup` que o `wireDrop` escuta,
+       antes dos painéis/bandeja inertes atrás. */
+    const setup = alvoSetupPdf(elemento);
+    if (setup) {
+      despacharDropPdfSolto(setup, caminhos, 'assistente');
+      return;
+    }
     const paineis = [...document.querySelectorAll('section.pdf-panel')];
     const indice = paineis.findIndex((el) => {
       const r = el.getBoundingClientRect();
