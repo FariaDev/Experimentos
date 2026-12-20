@@ -24,6 +24,10 @@
   "larguraUtilPt": 502.61,
   "inicioXMedianoPt": 45,
   "titulosPt": {
+    "h1Titulo": {
+      "larguraPt": 131.03,
+      "alturaPt": 31.45
+    },
     "h2": {
       "larguraPt": 217.54,
       "alturaPt": 22.8
@@ -33,11 +37,8 @@
       "alturaPt": 19.65
     }
   },
-  "titulosPendentes": {
-    "h1Titulo": "h1 real do material (\"Aula de óptica\"): o medidor agora mede e reporta titulosMedidos.h1Titulo, mas ainda não há baseline numérica em titulosPt; medir no runner Linux (CI testes (linux) / passo Medidor PDF do material (pdf-escala)) e na fiel com o medidor antes de travar número aqui — zero número inventado ou extrapolado."
-  },
   "toleranciaTituloRelativa": 0.02,
-  "notaTitulos": "Caixas dos títulos da sonda medidas pelo medidor (união bbox da linha). A sonda usa o título da matéria 'Aula de óptica' e o template desloca todo heading Markdown em +1 nível (`template.mjs`: depth + 1): o título é o único <h1> real (`h1Titulo`, 'Aula de óptica'), o `# Aula de prova: óptica geométrica` do Markdown vira o <h2> real (`h2`) e o `## Parte N` vira o <h3> real (`h3`). As chaves antigas h1/h2Parte mediam exatamente esses <h2>/<h3>; foram renomeadas para h2/h3 com os mesmos valores medidos (sem mudar número nem baseline): no topo valem os números da fiel (poppler sobre o PDF do Chromium 1.5.3, medidos na correção pós-merge da fatia pdf-escala) e são a meta do Linux. As larguras são comparáveis entre produtores/extratores (macOS 217,58/39,55 e Windows 217,46/39,52 no CI antes, ±0,1% da fiel); as alturas não: dependem do produtor do PDF e do extrator (poppler no macOS/Linux, pdfminer no Windows) — por isso macOS e Windows têm seção própria com a baseline deles medida no CI antes (run 49557575217), que a correção não toca (antes = depois por construção). h1Titulo ('Aula de óptica') ainda não tem baseline numérica em nenhum SO: está em titulosPendentes e é sempre medido/reportado em titulosMedidos.h1Titulo até a medição real no runner Linux (CI testes (linux) / workflow) e na fiel — nada de extrapolar.",
+  "notaTitulos": "Caixas dos títulos da sonda medidas pelo medidor (união bbox da linha). A sonda usa o título da matéria 'Aula de óptica' e o template desloca todo heading Markdown em +1 nível (`template.mjs`: depth + 1): o título é o único <h1> real (`h1Titulo`, 'Aula de óptica'), o `# Aula de prova: óptica geométrica` do Markdown vira o <h2> real (`h2`) e o `## Parte N` vira o <h3> real (`h3`). As chaves antigas h1/h2Parte mediam exatamente esses <h2>/<h3>; foram renomeadas para h2/h3 com os mesmos valores medidos (sem mudar número nem baseline): no topo valem os números da fiel (poppler sobre o PDF do Chromium 1.5.3; h1Titulo 131,03x31,45 medido na fiel e 131,71x31,44 no Linux run 50642411821). As larguras são comparáveis entre produtores/extratores; as alturas não: dependem do produtor do PDF e do extrator (poppler no macOS/Linux, pdfminer no Windows) — por isso macOS (run 50642411821 para h1Titulo, 49557575217 para h2/h3) e Windows têm seção própria com a baseline real medida.",
   "porSO": {
     "macos": {
       "origem": "Porte macOS release do CI principal (run 49428007019, build assinado) com a correção da fatia aplicada — o caminho macOS não recebe o atributo do Linux nem a fonte 10,64pt, então estes números valem antes e depois por construção. Os duplicados nas bordas são o fatiador WKWebView pré-existente (no build debug local saíam 16/34/51; o release fatia 17/34/52).",
@@ -77,6 +78,10 @@
         109
       ],
       "titulosPt": {
+        "h1Titulo": {
+          "larguraPt": 131.07,
+          "alturaPt": 20
+        },
         "h2": {
           "larguraPt": 217.58,
           "alturaPt": 14.5
@@ -122,6 +127,10 @@
       "inicioXMedianoPt": 45,
       "larguraPalavraReferenciaPt": 30.79,
       "titulosPt": {
+        "h1Titulo": {
+          "larguraPt": 130.99,
+          "alturaPt": 19.99
+        },
         "h2": {
           "larguraPt": 217.46,
           "alturaPt": 14.49

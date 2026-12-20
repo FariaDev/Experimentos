@@ -158,27 +158,28 @@ test('medidor: h1Titulo pendente exige presença sem comparar número', () => {
   assert.ok(violacoes.some((v) => v.includes('titulo h1Titulo: ausente')), violacoes.join(';'));
 });
 
-test('referência: h2/h3 reais preservam o baseline medido e h1Titulo fica pendente', () => {
+test('referência: h1Titulo, h2 e h3 reais trazem a baseline medida sem chaves antigas', () => {
   const referencia = JSON.parse(readFileSync(new URL('../scripts/pdf-escala-referencia.json', import.meta.url), 'utf8'));
   assert.deepEqual(referencia.titulosPt, {
+    h1Titulo: {larguraPt: 131.03, alturaPt: 31.45},
     h2: {larguraPt: 217.54, alturaPt: 22.8},
     h3: {larguraPt: 39.54, alturaPt: 19.65},
   });
   assert.deepEqual(referencia.porSO.macos.titulosPt, {
+    h1Titulo: {larguraPt: 131.07, alturaPt: 20},
     h2: {larguraPt: 217.58, alturaPt: 14.5},
     h3: {larguraPt: 39.55, alturaPt: 12.5},
   });
   assert.deepEqual(referencia.porSO.windows.titulosPt, {
+    h1Titulo: {larguraPt: 130.99, alturaPt: 19.99},
     h2: {larguraPt: 217.46, alturaPt: 14.49},
     h3: {larguraPt: 39.52, alturaPt: 12.49},
   });
   for (const secao of [referencia.titulosPt, referencia.porSO.macos.titulosPt, referencia.porSO.windows.titulosPt]) {
     assert.ok(!('h1' in secao), 'chave antiga h1 não pode ficar no titulosPt');
     assert.ok(!('h2Parte' in secao), 'chave antiga h2Parte não pode ficar no titulosPt');
-    assert.ok(!('h1Titulo' in secao), 'h1Titulo não pode ter número inventado antes da medição real');
   }
-  assert.match(referencia.titulosPendentes?.h1Titulo ?? '', /Linux/);
-  assert.match(referencia.titulosPendentes?.h1Titulo ?? '', /fiel/);
+  assert.equal(referencia.titulosPendentes, undefined);
 });
 
 test('sonda: título, # e ## viram h1/h2/h3 reais após o deslocamento +1 do template', () => {
