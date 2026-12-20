@@ -1,19 +1,19 @@
 # Paridade visual no Windows — tarefa 1
 
-**Estado: parcial; menu raiz medido nos dois temas.** Base do porte: `fd7790e5a38ffacbb1bd07a22828a9bff5834b37` (`summa-nativo/fase-1` no início da tarefa), build local Tauri debug/MSVC com WebView2 159.0.4402.72. Referência: Summa Electron `v1.5.3` (`4ff6c306`, Electron 45.6.1 / Chromium 156.0.8078.129). Plataforma: Windows Server 2022, tela 1600×1200 e 96 DPI (100%).
+**Estado: parcial; estados de 5 dos 8 itens explícitos medidos nos dois temas.** Base do porte: `fd7790e5a38ffacbb1bd07a22828a9bff5834b37` (`summa-nativo/fase-1` no início da tarefa), build local Tauri debug/MSVC com WebView2 159.0.4402.72. Referência: Summa Electron `v1.5.3` (`4ff6c306`, Electron 45.6.1 / Chromium 156.0.8078.129). Plataforma: Windows Server 2022, tela 1600×1200 e 96 DPI (100%).
 
 ## Itens explícitos [~] na base
 
 | PARIDADE.md | Item | Claro | Escuro |
 | --- | --- | --- | --- |
 | L64 | Menu nativo do SO e atalhos (B.9) | Menu raiz medido | Menu raiz medido |
-| L132 | Geometria de janela do SO (B.9) | Pendente | Pendente |
+| L132 | Geometria de janela do SO (B.9) | Maximizar/restaurar em um monitor | Maximizar/restaurar em um monitor |
 | L230 | Seleção de texto e tinta | Pendente | Pendente |
 | L269 | Tutor real sobre a casca (B.3) | Pendente | Pendente |
-| L286 | Host OpenCode | Pendente | Pendente |
+| L286 | Host OpenCode | Popover de modelos com fake | Popover de modelos com fake |
 | L367 | Foto por celular (subitem) | Pendente | Pendente |
-| L489 | Sidechat e passividade | Pendente | Pendente |
-| L1001 | Caderno e anotações de curso (B.7) | Pendente | Pendente |
+| L489 | Sidechat e passividade | Lateral anexado vazio | Lateral anexado vazio |
+| L1001 | Caderno e anotações de curso (B.7) | Revisão e Notas vazias | Revisão e Notas vazias |
 
 Entradas complementares fora da listagem de caixas: indexação de PDF/arXiv (L1731), revisão “vencendo hoje” (L1764) e fullscreen (L1955), ainda sem captura nesta etapa; cofre real (L1614) e equivalência dos testes `verify:flow` × `test:janela` (L2077) não têm uma tela própria para comparar.
 
@@ -31,6 +31,21 @@ As janelas tinham **1100×700 px**, mesma origem visível (63,62), com um curso 
 No escuro, o contorno do fundo claro do popup (mínimo RGB > 180 dentro da vizinhança do menu) mede **122×164 px** na fiel (`x=13..134, y=36..199`) e **139×116 px** no porte (`x=13..151, y=36..151`): mesmo topo/esquerda, **+17 px de largura e −48 px de altura**. O popup permanece claro nos dois temas e tem cantos arredondados e sombra mais extensa na fiel, contra contorno retangular e espaçamento vertical mais compacto no porte. Os cinco rótulos — Summa, Editar, Estudar, Visualizar, Ajuda — são iguais, na mesma ordem e sem quebra de linha. O primeiro rótulo começa 13 px acima no porte; “Ajuda” começa 40 px acima (primeiros pixels escuros dos rótulos no escuro). Não é só diferença na borda de glifo. Submenus e aceleradores ainda não exercitados.
 
 Controles de Mesa com menu fechado, para distinguir resíduos fora do popup: claro [fiel](windows-paridade-visual/fiel-claro-mesa.png), [porte](windows-paridade-visual/porte-claro-mesa.png), [diff](windows-paridade-visual/diff-claro-mesa.png), 8.743/770.000; escuro [fiel](windows-paridade-visual/fiel-escuro-mesa.png), [porte](windows-paridade-visual/porte-escuro-mesa.png), [diff](windows-paridade-visual/diff-escuro-mesa.png), 11.381/770.000. Esse controle não mede restauração de janela.
+
+## Geometria, Caderno, Sidechat e OpenCode
+
+Capturas e heatmaps em [`windows-paridade-visual/`](windows-paridade-visual/): para cada sufixo abaixo, `fiel-{claro,escuro}-<sufixo>.png`, `porte-{claro,escuro}-<sufixo>.png` e `diff-{claro,escuro}-<sufixo>[-recorte].png`. Coordenadas das regiões em pixels da janela, com limites finais exclusivos.
+
+| Estado (sufixo) | Janela claro / escuro: Δ>0 | Recorte claro / escuro: Δ>0 | Onde aparece e efeito no texto |
+| --- | ---: | ---: | --- |
+| Geometria `maximizada` | 7.185 / 7.269 de 1.856.000 | — | Ambas passaram de `(63,62) 1100×700` a `(0,0) 1600×1160` ao clicar maximizar: **0 px** de diferença de posição/tamanho. Resíduo visual inclui barra, moldura e hora de sessão não congelada; sem nova quebra observada. |
+| Geometria `restaurada` | 8.238 / 8.323 de 770.000 | — | Clique em restaurar trouxe as quatro janelas de volta a `(63,62) 1100×700`, **0 px** de diferença. Não é prova de reabertura, arraste, hotplug ou DPI misto. |
+| Caderno, Revisão vazia (`caderno`) | 5.248 / 5.333 de 770.000 | 137 / 137 de 462.480 | Recorte `[1,43,706,699]`; diferenças dos contadores “0” no cabeçalho (`[549,56,644,69]`, 95×13 px). Mensagem “Nada guardado ainda”, texto abaixo e quebras iguais. |
+| Caderno, Notas vazias (`caderno-notas`) | 5.242 / 5.327 de 770.000 | 131 / 131 de 462.480 | Mesmo recorte; contadores (`[548,56,644,69]`, 96×13 px). A instrução sobre guardar uma nota fica em uma linha nos dois. Sem criação, tinta, reabertura ou itens para revisar. |
+| Sidechat anexado e vazio (`sidechat`) | 5.108 / 5.195 de 770.000 | **0 / 0** de 233.536 | Recorte `[352,43,708,699]`: título “Chat lateral”, chip “OpenCode”, placeholder e controles pixel a pixel iguais. Os resíduos da janela estão fora do lateral. Sem teste da janela solta, troca de sessão ou aviso de passividade. |
+| OpenCode, seletor de modelos (`opencode`) | 14.811 / 13.447 de 770.000 | 9.221 / 7.033 de 151.620 | Recorte `[710,101,1090,500]`, diferença limitada a `[710,101,1090,291]`, 380×190 px: topo do popover, busca, aviso de conta, cartão “Automático” e cabeçalho “OpenCode Zen”. As três linhas de modelo têm os mesmos nomes e quebras (descrição do GPT 5.5 em duas linhas). Provedores, conexão de conta e cancelamento ainda não medidos. |
+
+Os contadores da janela inteira incluem a moldura e o minuto do título da sessão; não são uma medida isolada do componente. Para reproduzir os números, use [`compare.py`](windows-paridade-visual/compare.py) com Pillow: `python compare.py FIEL.png PORTE.png DIFF.png [--crop X0 Y0 X1 Y1]`.
 
 ## Protocolo
 
