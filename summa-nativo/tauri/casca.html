@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-aJ0DzlQoyyBggwVd0E8Ufqip8JmpfFIFUID5FBK110s=' 'wasm-unsafe-eval' 'sha256-aJ0DzlQoyyBggwVd0E8Ufqip8JmpfFIFUID5FBK110s=' 'sha256-aJ0DzlQoyyBggwVd0E8Ufqip8JmpfFIFUID5FBK110s='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-yhJNsApStBH6asZEFgGHPsPiO0UfdY2pjSI/ISk0yfA=' 'wasm-unsafe-eval' 'sha256-yhJNsApStBH6asZEFgGHPsPiO0UfdY2pjSI/ISk0yfA=' 'sha256-yhJNsApStBH6asZEFgGHPsPiO0UfdY2pjSI/ISk0yfA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -7726,6 +7726,7 @@ function assinarMenuCheckConferir(deps) {
  *   registrarChamada: (metodo: string, detalhe?: unknown) => void,
  *   textoErroMapa?: () => string,
  *   textoErroAtalho?: () => string,
+ *   plataforma?: () => string,
  * }} DepsAtalhos
  */
 
@@ -7812,17 +7813,22 @@ function mesmoInitTecla(esquerdo, direito, loose) {
  * @param {InitTecla} combo
  * @param {EntradaTecla[]} entradas
  * @param {boolean} capturando
+ * @param {string} [plataforma]
  * @returns {{replay: InitTecla | null} | null}
  */
-function decidirTecla(combo, entradas, capturando) {
+function decidirTecla(combo, entradas, capturando, plataforma) {
   if (capturando) return null;
+  /** @param {EntradaTecla} entrada */
+  const usaPadrao = (entrada) => entrada.defaults.some((padrao) => mesmoInitTecla(
+    padrao, entrada.current, plataforma !== 'win32' || entrada.id !== 'command-palette',
+  ));
   for (const entrada of entradas) {
     if (!mesmoInitTecla(combo, entrada.current, entrada.loose)) continue;
-    if (entrada.defaults.some((padrao) => mesmoInitTecla(padrao, entrada.current, true))) return null;
+    if (usaPadrao(entrada)) return null;
     return {replay: entrada.defaults[0]};
   }
   for (const entrada of entradas) {
-    if (entrada.defaults.some((padrao) => mesmoInitTecla(padrao, entrada.current, true))) continue;
+    if (usaPadrao(entrada)) continue;
     if (entrada.defaults.some((padrao) => mesmoInitTecla(combo, padrao, entrada.loose))) return {replay: null};
   }
   return null;
@@ -7928,7 +7934,7 @@ function criarMetodosAtalhos(deps) {
       return;
     }
     if (evento.isComposing) return;
-    const hit = decidirTecla(initDoEvento(evento), entradas, false);
+    const hit = decidirTecla(initDoEvento(evento), entradas, false, deps.plataforma?.());
     if (!hit) return;
     evento.preventDefault();
     evento.stopImmediatePropagation();
@@ -41815,6 +41821,7 @@ tratarLinkExternoDoAplet = (url) => {
 
 const metodosAtalhosB6 = criarMetodosAtalhos({
   registrarReal, registrarChamada,
+  plataforma: plataformaAtual,
   /* Tetos do preload fiel (P2-9) nos textos do catálogo, no idioma corrente. */
   textoErroMapa: () => idioma === 'en' ? 'The keymap exceeds the 40-entry limit.' : 'O mapa de atalhos excede o limite de 40 entradas.',
   textoErroAtalho: () => idioma === 'en' ? 'A shortcut exceeds the 40-character limit.' : 'Um atalho excede o limite de 40 caracteres.',

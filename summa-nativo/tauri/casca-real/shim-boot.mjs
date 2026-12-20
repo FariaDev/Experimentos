@@ -3594,6 +3594,7 @@ tratarLinkExternoDoAplet = (url) => {
 
 const metodosAtalhosB6 = criarMetodosAtalhos({
   registrarReal, registrarChamada,
+  plataforma: plataformaAtual,
   /* Tetos do preload fiel (P2-9) nos textos do catálogo, no idioma corrente. */
   textoErroMapa: () => idioma === 'en' ? 'The keymap exceeds the 40-entry limit.' : 'O mapa de atalhos excede o limite de 40 entradas.',
   textoErroAtalho: () => idioma === 'en' ? 'A shortcut exceeds the 40-character limit.' : 'Um atalho excede o limite de 40 caracteres.',

@@ -17,6 +17,7 @@
  *   registrarChamada: (metodo: string, detalhe?: unknown) => void,
  *   textoErroMapa?: () => string,
  *   textoErroAtalho?: () => string,
+ *   plataforma?: () => string,
  * }} DepsAtalhos
  */
 
@@ -103,17 +104,22 @@ export function mesmoInitTecla(esquerdo, direito, loose) {
  * @param {InitTecla} combo
  * @param {EntradaTecla[]} entradas
  * @param {boolean} capturando
+ * @param {string} [plataforma]
  * @returns {{replay: InitTecla | null} | null}
  */
-export function decidirTecla(combo, entradas, capturando) {
+export function decidirTecla(combo, entradas, capturando, plataforma) {
   if (capturando) return null;
+  /** @param {EntradaTecla} entrada */
+  const usaPadrao = (entrada) => entrada.defaults.some((padrao) => mesmoInitTecla(
+    padrao, entrada.current, plataforma !== 'win32' || entrada.id !== 'command-palette',
+  ));
   for (const entrada of entradas) {
     if (!mesmoInitTecla(combo, entrada.current, entrada.loose)) continue;
-    if (entrada.defaults.some((padrao) => mesmoInitTecla(padrao, entrada.current, true))) return null;
+    if (usaPadrao(entrada)) return null;
     return {replay: entrada.defaults[0]};
   }
   for (const entrada of entradas) {
-    if (entrada.defaults.some((padrao) => mesmoInitTecla(padrao, entrada.current, true))) continue;
+    if (usaPadrao(entrada)) continue;
     if (entrada.defaults.some((padrao) => mesmoInitTecla(combo, padrao, entrada.loose))) return {replay: null};
   }
   return null;
@@ -219,7 +225,7 @@ export function criarMetodosAtalhos(deps) {
       return;
     }
     if (evento.isComposing) return;
-    const hit = decidirTecla(initDoEvento(evento), entradas, false);
+    const hit = decidirTecla(initDoEvento(evento), entradas, false, deps.plataforma?.());
     if (!hit) return;
     evento.preventDefault();
     evento.stopImmediatePropagation();
