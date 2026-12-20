@@ -168,10 +168,20 @@ Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verific
 | ⇧F10 | Botão Anexar focado | Abriu «Fixar na caixa de mensagem» e focou o primeiro item. | Mesmo menu, com a mesma opção focada. | igual |
 | ← / Home | Primeira aba de matéria focada | Mudou a seleção e o foco para Livre. | Mesma mudança em ambas as teclas. | igual |
 | Enter | Plano, campo da primeira tarefa vazio e focado | O painel passou de um a dois campos «Tarefa»; o segundo apareceu abaixo do primeiro. | Mesma mudança na árvore AX. | igual |
+| Backspace | Plano, segundo campo de tarefa vazio e focado | Removeu a tarefa vazia; o painel voltou de dois campos a um, que recebeu o foco. | Mesma mudança de dois campos para um, com retorno do foco. | igual |
 | Enter | Buscar das Configurações, com consulta digitada | Manteve o campo focado e a consulta, sem confirmar o painel. | Mesmo resultado. | igual |
 | Tab / ⇧Tab | Buscar das Configurações, com consulta digitada | Tab avançou até a aba Matérias; ⇧Tab voltou à busca. | Mesma ordem de foco. | igual |
 | Esc | Buscar das Configurações, com consulta digitada e selecionada | Limpou a consulta e manteve o painel e o foco na busca. | Mesmo resultado. | igual — com consulta; os casos de campo vazio estão separados. |
 | ⌃⇧P / ⌃N | CodeMirror do Tutor | ⌃⇧P estendeu a seleção à linha de cima; ⌃N moveu à linha de baixo. | Mesmos destinos e seleção, descontada a representação AX da quebra. | igual |
 | ⌃⇧N | CodeMirror do Tutor | Abriu «Anotações do material» e transferiu o foco ao editor da anotação. | Abriu o mesmo painel e focou o editor da anotação. | igual — a ação da Mesa tomou precedência sobre a seleção do CodeMirror nos dois. |
+| ← / → / ↑ / ↓ | Passeio da primeira abertura | → e ↓ avançaram um quadro; ← e ↑ voltaram um quadro. | Mesma sequência de títulos do passeio. | igual |
+| PageUp / PageDown | Passeio da primeira abertura | PageDown avançou de «Abra o material» para «Resolva do seu jeito»; PageUp voltou. | Mesmas transições. | igual |
+| Home / End | Passeio da primeira abertura, a partir do primeiro quadro | Home manteve «Abra o material»; End foi para «Onde está o quê». | Mesmos quadros. | igual |
+| Enter | Primeira abertura, campo Nome da matéria preenchido | Avançou para a etapa de escolher a pasta. | Avançou para a mesma etapa. | igual |
 
-O cenário de GeoGebra focado segue pendente: a URL do pacote fixado pela referência intacta retornou HTTP 404. O pacote mais recente não foi usado para substituir silenciosamente a dependência da referência.
+### Cobertura ainda pendente
+
+- GeoGebra focado (`⌘K` e `⌘⇧G`): a URL do pacote fixado pela referência intacta retornou HTTP 404. O pacote mais recente não foi usado para substituir a dependência da referência.
+- Caderno (`⌘S` e Esc): a nota sintética existia em disco, mas a sonda não chegou ao editor com foco nos dois apps. Não houve um teste de salvamento válido.
+- Primeira abertura: a letra A manteve o quadro nos dois no instante da sonda, mas não se mediu a pausa do avanço automático; o Enter de criação não foi exercitado com a etapa final pronta.
+- Ainda faltam os pares para menu/modelo/material/sessões onde não se confirmou o mesmo foco, remapeamento, fila e interrupção de resposta, Livro, chat lateral, Quadro, controles de opções, seleção e demais camadas de Esc, parte do CodeMirror e os demais contextos não cobertos acima. A colagem de PNG sintético gerou um anexo na referência, mas não há par válido para colagem de imagem, recorte ou zoom da prévia.
