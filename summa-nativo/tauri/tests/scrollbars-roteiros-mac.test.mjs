@@ -14,6 +14,7 @@ const PIN = "'-AppleShowScrollBars', 'WhenScrolling'";
 
 /** Roteiros Mac ativos e o número de lançamentos de app de cada um. */
 const ROTEIROS = [
+  ['capturar-par-tela.mjs', 2],
   ['capturar-153-b11editor.mjs', 1],
   ['provar-tauri-b11editor.mjs', 1],
   ['capturar-153-b11f5.mjs', 1],
