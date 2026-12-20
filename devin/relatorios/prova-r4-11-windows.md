@@ -5,7 +5,7 @@
 | Item de PARIDADE.md | Critério da prova | Estado |
 | --- | --- | --- |
 | Dois painéis de leitura (linha 257 no pedido; linha 263 na base) | Par 1.5.3 × porte em ambos os temas, dois leitores, escala 1× medida e registro do residual de páginas de tamanho variável. | **Diferente:** conteúdo da primeira folha idêntico no recorte dos leitores; segunda folha tem 83 pixels diferentes por tema. |
-| Histórico legado (linha 265 no pedido) | Par em ambos os temas para listas de conversas, chat lateral e atividades; distinguir a leitura legada do comportamento pós-`74eda511`. | Lado 1.5.3 medido; porte e comparação pendentes. |
+| Histórico legado (linha 265 no pedido; linha 272 na base) | Par em ambos os temas para listas de conversas, chat lateral e atividades; distinguir a leitura legada do comportamento pós-`74eda511`. | **Diferente:** conversa e lateral recuperados; o porte não encontra a atividade legada que abre na 1.5.3. |
 
 Protocolo: perfis isolados via `scripts/isolamento-captura.mjs`, dados sintéticos, mesma janela lógica, comparação sem realinhamento. Nenhum item fechado e nenhuma alteração de produto.
 
@@ -46,8 +46,27 @@ Na mesma área web de 1400×850 e DPR 1, os dois temas mostraram “Frações e 
 | Após acionar “Abrir” no cartão | [PNG](prova-r4-11-windows/fiel-claro-historico-atividade.png) | [PNG](prova-r4-11-windows/fiel-escuro-historico-atividade.png) |
 | Lateral anexado | [PNG](prova-r4-11-windows/fiel-claro-historico-lateral.png) | [PNG](prova-r4-11-windows/fiel-escuro-historico-lateral.png) |
 
+## Histórico — pares Windows
+
+Com a mesma matéria e os mesmos registros sintéticos da 1.5.3, o porte encontrou e abriu a conversa Claude em leitura, com a mesma pergunta e resposta. Nos dois apps, o seletor mostrou “Buscar sessões” e a entrada antiga com data e modelo. O lateral recuperou a pergunta “Pergunta lateral antiga: como comparar as frações?” e a resposta “Resposta lateral antiga: compare os denominadores.” O recorte interior do lateral em ambos os apps, `[506,44,1009,850)` (503×806 px), deu **0/405.418 pixels diferentes** em cada tema. O recorte não inclui a coluna da conversa principal.
+
+A atividade é uma divergência funcional: após abrir a mesma conversa, a 1.5.3 exibe o cartão e, ao acioná-lo, “Atividade antiga: 1/2 = 2/4”. O porte exibe “Atividade não encontrada nesta sessão.”; não há botão equivalente para abrir. Portanto a linha “atividade aberta × ausente” compara os resultados disponíveis, não duas atividades abertas. O mesmo cartão foi publicado no formato da 1.5.3 pelo seu próprio `activity-store.cjs`. Após `74eda511`, a loja resolve `legado:<rel>` para o caminho dentro da casca e consulta o índice da pasta original por conversa, em vez de fundir a atividade na lista genérica; esta prova não confirma edição, persistência ou a causa da ausência no Windows.
+
+| Estado | Tema | 1.5.3 · Porte · Diff | Janela Δ>0 | Janela Δ>64 | Caixa Δ>0 |
+| --- | --- | --- | ---: | ---: | --- |
+| Lista | Claro | [1.5.3](prova-r4-11-windows/fiel-claro-historico-lista.png) · [porte](prova-r4-11-windows/porte-claro-historico-lista.png) · [diff](prova-r4-11-windows/diff-claro-historico-lista.png) | 25.581 (2,1497%) | 7.487 | [57,8,1383,791) |
+| Lista | Escuro | [1.5.3](prova-r4-11-windows/fiel-escuro-historico-lista.png) · [porte](prova-r4-11-windows/porte-escuro-historico-lista.png) · [diff](prova-r4-11-windows/diff-escuro-historico-lista.png) | 29.329 (2,4646%) | 6.987 | [57,8,1383,791) |
+| Conversa aberta | Claro | [1.5.3](prova-r4-11-windows/fiel-claro-historico-aberto.png) · [porte](prova-r4-11-windows/porte-claro-historico-aberto.png) · [diff](prova-r4-11-windows/diff-claro-historico-aberto.png) | 5.109 (0,4293%) | 3.744 | [57,8,1383,791) |
+| Conversa aberta | Escuro | [1.5.3](prova-r4-11-windows/fiel-escuro-historico-aberto.png) · [porte](prova-r4-11-windows/porte-escuro-historico-aberto.png) · [diff](prova-r4-11-windows/diff-escuro-historico-aberto.png) | 5.107 (0,4292%) | 4.127 | [57,8,1383,791) |
+| Atividade aberta × ausente | Claro | [1.5.3](prova-r4-11-windows/fiel-claro-historico-atividade.png) · [porte](prova-r4-11-windows/porte-claro-historico-aberto.png) · [diff](prova-r4-11-windows/diff-claro-historico-atividade-ausente.png) | 7.912 (0,6649%) | 6.210 | [57,8,1400,850) |
+| Atividade aberta × ausente | Escuro | [1.5.3](prova-r4-11-windows/fiel-escuro-historico-atividade.png) · [porte](prova-r4-11-windows/porte-escuro-historico-aberto.png) · [diff](prova-r4-11-windows/diff-escuro-historico-atividade-ausente.png) | 9.685 (0,8139%) | 6.570 | [57,8,1400,850) |
+| Lateral após tentativa de atividade | Claro | [1.5.3](prova-r4-11-windows/fiel-claro-historico-lateral.png) · [porte](prova-r4-11-windows/porte-claro-historico-lateral.png) · [diff](prova-r4-11-windows/diff-claro-historico-lateral.png) | 4.952 (0,4161%) | 3.686 | [57,8,1383,791) |
+| Lateral após tentativa de atividade | Escuro | [1.5.3](prova-r4-11-windows/fiel-escuro-historico-lateral.png) · [porte](prova-r4-11-windows/porte-escuro-historico-lateral.png) · [diff](prova-r4-11-windows/diff-escuro-historico-lateral.png) | 4.951 (0,4161%) | 4.046 | [57,8,1383,791) |
+
 ## Checagens e lacunas
 
 - Build MSVC no ambiente do VS, `npm run tauri -- build --debug --no-bundle`: `Finished dev profile [unoptimized + debuginfo] target(s) in 3m 24s`; executável produzido e inicializado com WebView2 159.0.4402.72. A tentativa de acesso CDP por porta não abriu; a inicialização por si só não é evidência de paridade.
 - `node --test tests/isolamento-captura.test.mjs tests/casca-atividades-legado-lugar.test.mjs tests/casca-atividades-legado-lugar-adocao.test.mjs`: `tests 20`, `pass 20`, `fail 0`. O Windows emitiu `AVISO_SERVE_NAO_VERIFICAVEL: sem lsof/ps para identificar o opencode serve pela base`; a sobrevivência do processo não foi verificada por esse diagnóstico.
 - `scripts/provar-atividade-legado-153.mjs`: não passou (`ActivityStoreError: atividade ou versão não encontrada.`).
+- `node --test tests/casca-leitor-conversas.test.mjs`: `tests 12`, `pass 12`, `fail 0`. Esse teste não substitui a abertura no WebView2.
+- 34 imagens PNG de 1400×850, incluindo 12 mapas de diferenças. Não medidos por DOM no porte: canvases, caixas CSS fracionárias e painel esquerdo no menu de zoom. Não exercitados: outros motores de conversa, edição da atividade e persistência. Nenhum item foi marcado como fechado.
