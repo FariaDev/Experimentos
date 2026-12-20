@@ -20,6 +20,7 @@ import {admitirSessaoDaResposta, mensagemFalhaMcp, registrarMcpMesaNaPasta, sess
 import {caminhoDoDescritorConversa, criarLojaDeSessoes, ehCaminhoDeConversaNativa, nomeDoCaminhoConversa, rotuloDaSessao, sessaoPublica, uuidDoCaminhoConversa} from './loja-sessoes.mjs';
 import {uuidDeterministicoDe} from './loja-tutor.mjs';
 import {aplicarCorrecoesPreMonoWebKit, plataformaUsaCorrecoesWebKit} from './pre-mono-shim.mjs';
+import {aplicarCorrecaoFocoEnvioWebKit} from './envio-foco-shim.mjs';
 import {adotarPacote, hostAdocaoTauri} from './adocao-pacote.mjs';
 import {aplicarCorrecoesModelosRolagem, medirTextoLinhasModelos} from './modelos-rolagem-shim.mjs';
 import {aplicarCorrecoesMensagensRolagem} from './mensagens-rolagem-shim.mjs';
@@ -5602,6 +5603,7 @@ const deskReal = {
       aplicarCorrecoesModelosRolagem(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       aplicarCorrecoesMensagensRolagem(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       aplicarAjusteLarguraMensagens(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
+      aplicarCorrecaoFocoEnvioWebKit(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       await aplicarCorrecoesPreMonoWebKit(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       instalarSincroniaTituloAbaCaderno();
       const dados = await popularSessoesDoEstado(await enriquecerB7(await metodosConfig.construirDadosIniciais()));
