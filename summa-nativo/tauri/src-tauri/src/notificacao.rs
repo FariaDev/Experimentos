@@ -338,7 +338,7 @@ fn ler_detalhes_atalho(caminho: &std::path::Path) -> Option<DetalhesAtalho> {
 fn gravar_atalho(caminho: &std::path::Path, detalhes: &DetalhesAtalho) -> Result<(), String> {
     use windows::core::{Interface, PCWSTR};
     use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
-    use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoTaskMemAlloc, CoTaskMemFree, IPersistFile};
+    use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoTaskMemAlloc, IPersistFile};
     use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
     let link: IShellLinkW = unsafe {
         windows::Win32::System::Com::CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)
@@ -371,7 +371,6 @@ fn gravar_atalho(caminho: &std::path::Path, detalhes: &DetalhesAtalho) -> Result
     let chave = chave_aumid();
     let resultado = unsafe { loja.SetValue(&chave, &valor) }
         .and_then(|_| unsafe { loja.Commit() });
-    unsafe { CoTaskMemFree(Some(copia)) };
     resultado.map_err(|e| format!("IPropertyStore.SetValue/Commit: {e}"))?;
     let arquivo: IPersistFile = link.cast().map_err(|e| format!("IPersistFile: {e}"))?;
     let caminho_wide = wide_de(&caminho.to_string_lossy());
