@@ -1,0 +1,280 @@
+{
+  "electron": {
+    "viewport": "1600x1020 @1",
+    "frio": {
+      "interativoMs": {
+        "n": 10,
+        "mediana": 1588.6,
+        "p90": 1846.2,
+        "min": 1413.9,
+        "max": 1951.7
+      },
+      "pinturaMs": {
+        "n": 10,
+        "mediana": 1622.35,
+        "p90": 1879.1,
+        "min": 1437.6,
+        "max": 1988.5
+      }
+    },
+    "morno": {
+      "interativoMs": {
+        "n": 10,
+        "mediana": 1116.05,
+        "p90": 1220.4,
+        "min": 883.2,
+        "max": 1273.1
+      },
+      "pinturaMs": {
+        "n": 10,
+        "mediana": 1152.9499999999998,
+        "p90": 1257.4,
+        "min": 911.4,
+        "max": 1309.1
+      }
+    },
+    "memoriaMesa": {
+      "rssKiB": {
+        "n": 10,
+        "mediana": 838402,
+        "p90": 842224,
+        "min": 835456,
+        "max": 842944
+      },
+      "pssKiB": {
+        "n": 10,
+        "mediana": 429280.5,
+        "p90": 431880,
+        "min": 427127,
+        "max": 436073
+      }
+    },
+    "memoriaAposVisitas": {
+      "rssKiB": {
+        "n": 10,
+        "mediana": 1089772,
+        "p90": 1091012,
+        "min": 1082300,
+        "max": 1092836
+      },
+      "pssKiB": {
+        "n": 10,
+        "mediana": 573340,
+        "p90": 575758,
+        "min": 567724,
+        "max": 576868
+      }
+    },
+    "telas": {
+      "Mesa → Caderno": {
+        "n": 10,
+        "mediana": 45.95,
+        "p90": 55.9,
+        "min": 38.1,
+        "max": 58.5
+      },
+      "Caderno → Livros": {
+        "n": 10,
+        "mediana": 14.2,
+        "p90": 22.6,
+        "min": 9.3,
+        "max": 39.9
+      },
+      "Livros → Livre": {
+        "n": 10,
+        "mediana": 182,
+        "p90": 210.4,
+        "min": 163.1,
+        "max": 228.1
+      },
+      "Livre → Mesa": {
+        "n": 10,
+        "mediana": 86.9,
+        "p90": 102.8,
+        "min": 75.8,
+        "max": 116.4
+      },
+      "Mesa → Plano": {
+        "n": 10,
+        "mediana": 16.75,
+        "p90": 31.8,
+        "min": 5.7,
+        "max": 51.9
+      },
+      "Plano → Mesa": {
+        "n": 10,
+        "mediana": 14.2,
+        "p90": 25.1,
+        "min": 12.7,
+        "max": 28.6
+      },
+      "Mesa → Ajustes": {
+        "n": 10,
+        "mediana": 44,
+        "p90": 60.8,
+        "min": 40.6,
+        "max": 62.1
+      },
+      "Ajustes → Mesa": {
+        "n": 10,
+        "mediana": 21.25,
+        "p90": 30,
+        "min": 12.6,
+        "max": 30.4
+      },
+      "Mesa → GeoGebra": {
+        "n": 10,
+        "mediana": 14.35,
+        "p90": 16.4,
+        "min": 12.6,
+        "max": 20.4
+      },
+      "GeoGebra → Mesa": {
+        "n": 10,
+        "mediana": 153.7,
+        "p90": 156.7,
+        "min": 149.4,
+        "max": 172.9
+      }
+    }
+  },
+  "tauri": {
+    "viewport": "1600x1020 @1",
+    "frio": {
+      "interativoMs": {
+        "n": 10,
+        "mediana": 1423.15,
+        "p90": 1765.6,
+        "min": 1118.4,
+        "max": 2970.7
+      },
+      "pinturaMs": {
+        "n": 10,
+        "mediana": 1842.25,
+        "p90": 2138.6,
+        "min": 1201.4,
+        "max": 3392.7
+      }
+    },
+    "morno": {
+      "interativoMs": {
+        "n": 10,
+        "mediana": 1114.25,
+        "p90": 1667.5,
+        "min": 1002.6,
+        "max": 2021.2
+      },
+      "pinturaMs": {
+        "n": 10,
+        "mediana": 1228.8,
+        "p90": 1925.5,
+        "min": 1086.6,
+        "max": 2181.2
+      }
+    },
+    "memoriaMesa": {
+      "rssKiB": {
+        "n": 10,
+        "mediana": 698106,
+        "p90": 716188,
+        "min": 693772,
+        "max": 736488
+      },
+      "pssKiB": {
+        "n": 10,
+        "mediana": 448995.5,
+        "p90": 467499,
+        "min": 444867,
+        "max": 484690
+      }
+    },
+    "memoriaAposVisitas": {
+      "rssKiB": {
+        "n": 10,
+        "mediana": 983842,
+        "p90": 995388,
+        "min": 946748,
+        "max": 995680
+      },
+      "pssKiB": {
+        "n": 10,
+        "mediana": 730865.5,
+        "p90": 735712,
+        "min": 694189,
+        "max": 739861
+      }
+    },
+    "telas": {
+      "Mesa → Caderno": {
+        "n": 10,
+        "mediana": 127.5,
+        "p90": 155,
+        "min": 80,
+        "max": 170
+      },
+      "Caderno → Livros": {
+        "n": 10,
+        "mediana": 305.5,
+        "p90": 440,
+        "min": 33,
+        "max": 453
+      },
+      "Livros → Livre": {
+        "n": 10,
+        "mediana": 257,
+        "p90": 341,
+        "min": 213,
+        "max": 343
+      },
+      "Livre → Mesa": {
+        "n": 10,
+        "mediana": 177.5,
+        "p90": 226,
+        "min": 141,
+        "max": 233
+      },
+      "Mesa → Plano": {
+        "n": 10,
+        "mediana": 55.5,
+        "p90": 97,
+        "min": 19,
+        "max": 125
+      },
+      "Plano → Mesa": {
+        "n": 10,
+        "mediana": 31.5,
+        "p90": 45,
+        "min": 19,
+        "max": 57
+      },
+      "Mesa → Ajustes": {
+        "n": 10,
+        "mediana": 125,
+        "p90": 166,
+        "min": 112,
+        "max": 278
+      },
+      "Ajustes → Mesa": {
+        "n": 10,
+        "mediana": 81,
+        "p90": 96,
+        "min": 47,
+        "max": 148
+      },
+      "Mesa → GeoGebra": {
+        "n": 10,
+        "mediana": 48.5,
+        "p90": 106,
+        "min": 42,
+        "max": 113
+      },
+      "GeoGebra → Mesa": {
+        "n": 10,
+        "mediana": 554.5,
+        "p90": 818,
+        "min": 149,
+        "max": 881
+      }
+    }
+  }
+}
