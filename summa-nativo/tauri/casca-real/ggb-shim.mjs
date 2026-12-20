@@ -101,8 +101,8 @@ export function criarPonteQuadro({enviar, aoPronto = () => {}, aoQuaseSaindo = (
       if (typeof mensagem.b64 === 'string') aoQuaseSaindo(mensagem.b64);
       return true;
     }
-    /* Link externo clicado no applet (R7/#81): a página só pede; quem
-       confirma com o diálogo da Mesa, o host de `link-confirm-shim.mjs`. */
+    /* Link externo clicado no applet (R7/#81): a página só pede;
+       o host confirma antes de abrir no navegador. */
     if (mensagem.tipo === 'summa-ggb-link-externo') {
       if (typeof mensagem.url === 'string' && mensagem.url) aoLinkDoAplet(mensagem.url);
       return true;

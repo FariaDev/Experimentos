@@ -15,6 +15,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import {nucleos, ajudantes} from '../casca-real/nucleos-casca.mjs';
+import {installMessageLinks} from '../casca-real/src/chat/message-links.mjs';
 
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const COURSE_ID = 'curso-sintetico';
@@ -167,6 +168,22 @@ test('revelar e "Abrir" no Obsidian mandam o rel em texto e o id ao Rust', async
   assert.deepEqual(ultimo('casca_curso_revelar'), pedido);
   await desk.openExternal({kind: 'course-note', ...pedido});
   assert.deepEqual(ultimo('casca_curso_abrir_obsidian'), pedido);
+});
+
+test('clique no Markdown da nota envia URL e rótulo à confirmação do host', async () => {
+  const url = 'https://summa-validation.test/confirm';
+  const anchor = {getAttribute: () => url, textContent: 'Revisar o guia'};
+  let click;
+  installMessageLinks(/** @type {any} */ ({
+    dataset: {},
+    contains: (element) => element === anchor,
+    addEventListener: (_event, handler) => { click = handler; },
+  }));
+  let contido = false;
+  click({target: {closest: (selector) => selector === 'a[href]' ? anchor : null}, preventDefault: () => { contido = true; }});
+  await Promise.resolve();
+  assert.equal(contido, true);
+  assert.deepEqual(ultimo('casca_abrir_externo'), {url, label: 'Revisar o guia'});
 });
 
 test('pedido sem rel falha com o valor recebido e o formato esperado', async () => {

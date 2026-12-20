@@ -2617,7 +2617,8 @@ pub fn run() {
             sobre::casca_xournal_versao,
             sobre::casca_opencode_fatos,
             sobre::casca_xournal_ultima_pagina,
-            sobre::casca_xournal_ultima_json
+            sobre::casca_xournal_ultima_json,
+            janela::casca_opencode_abrir_console
         ])
         .build(contexto)
         .expect("erro ao construir o app Tauri");

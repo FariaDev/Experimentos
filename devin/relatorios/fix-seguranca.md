@@ -1,8 +1,8 @@
 # Rodada 4 — Inventário de segurança do porte Tauri
 
-**Estado: parcial.** Inventário e regressão HTTP/OAuth verificados no Linux; faltam a conclusão do CI do código final e a prova de abertura no navegador em macOS e Windows.
+**Estado: parcial.** A validação macOS de `163c02a4` passou para HTTP genérico, OAuth e suítes, mas reproduziu a falta de confirmação HTTPS em notas. A confirmação foi corrigida no host; falta validar a correção no navegador em macOS e fazer a prova nativa em Windows.
 
-Base do rebase: `bb477babf9840b037f56a7297fe3ec84dd073d02` (`origin/summa-nativo/fase-1`). Porte após rebase: `24984e7b95f56bc20b578786c700329a046544c0`; código inventariado: `e3dd82d6007abb15144971a8a460651c22679cde`. Referência: `FariaDev/summa` tag `v1.5.3`, commit `4ff6c30692485c715875035b96467270b3e2a683`. `src-tauri/`, `casca-real/` e os HTMLs referem-se a `summa-nativo/tauri/` em Experimentos. Nenhum item de paridade foi fechado.
+Base do rebase: `bb477babf9840b037f56a7297fe3ec84dd073d02` (`origin/summa-nativo/fase-1`). Porte após rebase: `24984e7b95f56bc20b578786c700329a046544c0`; inventário atualizado após a correção de confirmação HTTPS. Referência: `FariaDev/summa` tag `v1.5.3`, commit `4ff6c30692485c715875035b96467270b3e2a683`. `src-tauri/`, `casca-real/` e os HTMLs referem-se a `summa-nativo/tauri/` em Experimentos. Nenhum item de paridade foi fechado.
 
 ## Deltas e aperto proposto na rodada 3
 
@@ -35,7 +35,7 @@ O registro do porte contém 200 comandos na base (`src-tauri/src/lib.rs:2418–2
 | `casca_livre_promover_preparar/commit/desfazer`, `casca_livre_material_copiar`, `casca_livre_promover_alvo/conferir/devolver` e `casca_livre_diario_abrir/marcar/restaurar/concluir`, `casca_livre_diarios_listar` dividem a transação em IPCs com pasta, plano ou raiz enviados pelo renderer (`src-tauri/src/promocao.rs:352–414,437–519`, `src-tauri/src/promocao_alvos.rs:31–72`, `src-tauri/src/promocao_diario.rs:96–149,181–196,218–242,288–315`). | `desk/free-host.cjs:90–129`: destino derivado do curso ou escolhido no painel, e o host dirige a transação. | Prender plano/diário ao destino concedido e ao ID emitido pelo host; manter rollback e recuperação. |
 | `casca_adocao_ler_loja_pacote`, `casca_adocao_conversa_dentro` e `casca_adocao_ler_conversa_pacote` recebem a pasta de pacote no IPC mesmo com validações internas de loja e caminhos (`src-tauri/src/adocao.rs:258–280,365–385,428–439`). | `desk/study-backup-host.cjs:53–60` chama adoção com resultado da importação; `desk/main.cjs:280–287` vincula runtime; `desk/src/study-data/adopt-package.cjs:18–65` opera nesse resultado. | Usar a concessão de importação também na adoção, sem perder lojas ou conversas importadas. |
 
-### Inventário dos comandos IPC — 202 registros
+### Inventário dos comandos IPC — 203 registros
 
 **Porte** aponta para a implementação e o registro em `generate_handler!`. **1.5.3** aponta para o canal ou a operação interna mais próxima; citar operação interna não significa que a fiel a exponha como IPC. **Sem equivalente** indica que não foi identificado o mesmo comando/operação diretamente exposto. O registro de um comando não demonstra que um iframe remoto possa chamá-lo.
 
@@ -108,16 +108,16 @@ O registro do porte contém 200 comandos na base (`src-tauri/src/lib.rs:2418–2
 | `casca_sidechat_fechar` | `src-tauri/src/janela.rs:422`; registro `src-tauri/src/lib.rs:2483` | `desk/sidechat-window-host.cjs:181` | Fecho explícito por IPC; fiel medeia ciclo da janela. |
 | `casca_zoom` | `src-tauri/src/janela.rs:1118`; registro `src-tauri/src/lib.rs:2484` | `desk/preload.cjs:324` | Fiel aplica zoom no preload; porte valida escala no Rust. |
 | `casca_badge` | `src-tauri/src/janela.rs:1127`; registro `src-tauri/src/lib.rs:2485` | `desk/desk-notify-host.cjs:58` (`badge`) | Contador específico, não permissão geral de janela. |
-| `casca_abrir_externo` | `src-tauri/src/janela.rs:1144`; registro `src-tauri/src/lib.rs:2486` | `desk/src/open-external-host.mts:89` | HTTPS em ambos; confirmação no renderer no porte, no host na fiel. |
-| `casca_escolher` | `src-tauri/src/janela.rs:1244`; registro `src-tauri/src/lib.rs:2487` | `desk/src/boot-ipc-host.mts:109` (`pick-folder`) | Porte concentra diálogos; fiel separa pasta/XOPP/executável. |
+| `casca_abrir_externo` | `src-tauri/src/janela.rs:1144`; registro `src-tauri/src/lib.rs:2486` | `desk/src/open-external-host.mts:86–105` | HTTPS em ambos; confirmação vinculada ao destino no host, exceto destinos conhecidos. |
+| `casca_escolher` | `src-tauri/src/janela.rs:1327`; registro `src-tauri/src/lib.rs:2487` | `desk/src/boot-ipc-host.mts:109` (`pick-folder`) | Porte concentra diálogos; fiel separa pasta/XOPP/executável. |
 | `casca_cofre_status` | `src-tauri/src/cofre.rs:480`; registro `src-tauri/src/lib.rs:2488` | `desk/opencode-host.cjs:307` (`opencode-status`) | Consulta própria ao cofre. |
 | `casca_cofre_gravar` | `src-tauri/src/cofre.rs:494`; registro `src-tauri/src/lib.rs:2489` | `desk/opencode-host.cjs:312` (`opencode-key-save`) | Salva no cofre; não é escrita genérica de arquivo. |
 | `casca_cofre_apagar` | `src-tauri/src/cofre.rs:503`; registro `src-tauri/src/lib.rs:2490` | `desk/opencode-host.cjs:314` (`opencode-key-remove`) | Remoção específica de credencial. |
 | `casca_cofre_testar` | `src-tauri/src/cofre.rs:545`; registro `src-tauri/src/lib.rs:2491` | `desk/opencode-host.cjs:313` (`opencode-key-test`) | Teste específico de credencial. |
 | `casca_auth_info` | `src-tauri/src/cofre.rs:661`; registro `src-tauri/src/lib.rs:2492` | `desk/opencode-host.cjs:307` (`opencode-status`) | Dados do arquivo auth expostos à parte no porte. |
 | `casca_auth_usar` | `src-tauri/src/cofre.rs:718`; registro `src-tauri/src/lib.rs:2493` | `desk/opencode-host.cjs:315` (`opencode-auth-file-use`) | Opt-in ao arquivo auth do OpenCode. |
-| `casca_confirmar` | `src-tauri/src/janela.rs:1276`; registro `src-tauri/src/lib.rs:2494` | `desk/src/confirm-native.mts:1` | Diálogo desacoplado no porte; fiel vincula confirmação às operações sensíveis no main. |
-| `casca_exportar_chat` | `src-tauri/src/janela.rs:1414`; registro `src-tauri/src/lib.rs:2495` | `desk/chat-export-host.cjs:35` (`export-chat`) | Exportação com diálogo; formato/escopo próprios. |
+| `casca_confirmar` | `src-tauri/src/janela.rs:1359`; registro `src-tauri/src/lib.rs:2494` | `desk/src/confirm-native.mts:1` | Diálogo desacoplado no porte; fiel vincula confirmação às operações sensíveis no main. |
+| `casca_exportar_chat` | `src-tauri/src/janela.rs:1502`; registro `src-tauri/src/lib.rs:2495` | `desk/chat-export-host.cjs:35` (`export-chat`) | Exportação com diálogo; formato/escopo próprios. |
 | `casca_estudo_ler` | `src-tauri/src/estudo.rs:155`; registro `src-tauri/src/lib.rs:2496` | `desk/study-host.cjs:92` (`study-notes-read`) | Porte expõe loja por nome; fiel expõe operação de domínio. |
 | `casca_estudo_gravar` | `src-tauri/src/estudo.rs:160`; registro `src-tauri/src/lib.rs:2497` | `desk/study-host.cjs:93` (`study-notes-save`) | Porte grava texto em loja nomeada; fiel expõe operação de domínio. |
 | `casca_estudo_quarentenar` | `src-tauri/src/estudo.rs:199`; registro `src-tauri/src/lib.rs:2498` | sem equivalente | Quarentena de loja como IPC específico. |
@@ -200,13 +200,13 @@ O registro do porte contém 200 comandos na base (`src-tauri/src/lib.rs:2418–2
 | `casca_retomada_ler` | `src-tauri/src/retomada.rs:240`; registro `src-tauri/src/lib.rs:2575` | `desk/course-state-host.cjs:179` | Porte recebe raiz; fiel deriva do host. |
 | `casca_retomada_gravar` | `src-tauri/src/retomada.rs:245`; registro `src-tauri/src/lib.rs:2576` | `desk/study-records-host.cjs:64` (`end-day-save`) | Porte recebe raiz; fiel salva no fim do dia via host. |
 | `casca_retomada_limpar` | `src-tauri/src/retomada.rs:262`; registro `src-tauri/src/lib.rs:2577` | `desk/study-records-host.cjs:71` (`resume-clear`) | Porte recebe raiz; fiel limpa na sessão do host. |
-| `casca_pdf_soltado_validar` | `src-tauri/src/janela.rs:1556`; registro `src-tauri/src/lib.rs:2578` | `desk/pdf-host.cjs:42` (`open-dropped-pdf`) | Porte recebe caminho; fiel concede a partir de File no preload. |
+| `casca_pdf_soltado_validar` | `src-tauri/src/janela.rs:1644`; registro `src-tauri/src/lib.rs:2578` | `desk/pdf-host.cjs:42` (`open-dropped-pdf`) | Porte recebe caminho; fiel concede a partir de File no preload. |
 | `casca_mini_modo` | `src-tauri/src/janela.rs:837`; registro `src-tauri/src/lib.rs:2579` | `desk/mini-mode-host.cjs:230` (`mini-mode`) | Operação de janela específica. |
 | `casca_midia_imagem_ler` | `src-tauri/src/midia.rs:391`; registro `src-tauri/src/lib.rs:2580` | `desk/pdf-host.cjs:91` (`read-image`) | Porte recebe raiz/caminho; fiel mantém raiz no host. |
 | `casca_midia_imagem_abrir` | `src-tauri/src/midia.rs:398`; registro `src-tauri/src/lib.rs:2581` | `desk/pdf-host.cjs:95` (`open-image`) | Porte recebe raiz/caminho; fiel mantém raiz no host. |
 | `casca_midia_historico_ler` | `src-tauri/src/midia.rs:405`; registro `src-tauri/src/lib.rs:2582` | `desk/history-media-host.cjs:279–283` (`history-media-read`) | Porte recebe raiz/ID; fiel resolve recurso na sessão. |
 | `casca_midia_historico_gravar` | `src-tauri/src/midia_registro.rs:122`; registro `src-tauri/src/lib.rs:2583` | `desk/history-media-host.cjs:109,129` | Porte expõe registro de mídia por raiz; a fiel registra as entradas da conversa no host. |
-| `casca_abrir_pasta` | `src-tauri/src/janela.rs:1484`; registro `src-tauri/src/lib.rs:2584` | `desk/study-backup-host.cjs:61` (`backup-open-folder`) | Porte recebe caminho; fiel restringe aos destinos de cópia. |
+| `casca_abrir_pasta` | `src-tauri/src/janela.rs:1572`; registro `src-tauri/src/lib.rs:2584` | `desk/study-backup-host.cjs:61` (`backup-open-folder`) | Porte recebe caminho; fiel restringe aos destinos de cópia. |
 | `casca_copia_listar` | `src-tauri/src/copia.rs:591`; registro `src-tauri/src/lib.rs:2585` | `desk/study-backup-host.cjs:18` (`backup-list`) | Porte recebe destino; fiel deriva no serviço. |
 | `casca_copia_conferir` | `src-tauri/src/copia.rs:597`; registro `src-tauri/src/lib.rs:2586` | `desk/study-backup-host.cjs:27` (`backup-verify`) | Porte recebe destino/ID; fiel recebe ID e deriva destino. |
 | `casca_copia_podar` | `src-tauri/src/copia.rs:619`; registro `src-tauri/src/lib.rs:2587` | `desk/study-backup-host.cjs:26` (`backup-run`) | Porte expõe poda por destino; fiel a mantém na manutenção. |
@@ -243,6 +243,7 @@ O registro do porte contém 200 comandos na base (`src-tauri/src/lib.rs:2418–2
 | `casca_opencode_fatos` | `src-tauri/src/sobre.rs:284`; registro `src-tauri/src/lib.rs:2618` | `desk/update-host.cjs:400` (`components`) | Fatos expostos separadamente no porte. |
 | `casca_xournal_ultima_pagina` | `src-tauri/src/sobre.rs:575`; registro `src-tauri/src/lib.rs:2619` | `desk/preload.cjs:538` (`notebook-page-read`) | Consulta última captura; fiel medeia leitura da página. |
 | `casca_xournal_ultima_json` | `src-tauri/src/sobre.rs:581`; registro `src-tauri/src/lib.rs:2620` | `desk/ambitus-bridge-host.cjs:397–410` | Metadados expostos separadamente; fiel mantém no host. |
+| `casca_opencode_abrir_console` | `src-tauri/src/janela.rs:1228`; registro `src-tauri/src/lib.rs:2621` | `desk/opencode-host.cjs:39,308` (`opencode-open-console`) | Abre somente a URL HTTPS fixa do console; não aceita destino do renderer. |
 
 ### Capabilities, permissões e escopos
 
@@ -285,12 +286,13 @@ Busca na tag `v1.5.3`: `shell.openExternal`, `openExternalLink`, chamadas `openE
 
 | Origem | 1.5.3 | Porte | HTTP não-TLS |
 |---|---|---|---|
-| Gate genérico do bridge | `desk/preload.cjs:584`; `desk/update-host.cjs:430–433`; `desk/src/open-external-host.mts:86–109` | `casca-real/config-metodos.mjs:770–786`; `src-tauri/src/janela.rs:1139–1151` | Ambos rejeitam texto que não comece por `https://`; nem mesmo o modo de teste da fiel contorna a verificação de esquema. |
+| Gate genérico do bridge | `desk/preload.cjs:584`; `desk/update-host.cjs:430–433`; `desk/src/open-external-host.mts:86–109` | `casca-real/config-metodos.mjs:770–787`; `src-tauri/src/janela.rs:1139–1225` | Ambos recusam HTTP e pedem confirmação nativa para HTTPS fora da lista de destinos conhecidos. |
+| Caderno → link no Markdown de uma nota | `desk/src/notebook-notes.mjs:175–184` → `desk/src/chat/message-links.mjs:45–61` → gate genérico | `casca-real/src/notebook-notes.mjs:175–184` → `casca-real/src/chat/message-links.mjs:45–61` → gate genérico | O clique não navega na WebView; o host rejeita HTTP e consulta sobre HTTPS não conhecido. |
 | Conversas/Markdown e mensagens do Tutor | `desk/src/chat/message-links.mjs:38–61` → gate genérico | `casca-real/src/chat/message-links.mjs:38–61` → mesmo esquema no shim/Rust | HTTP não chega à abertura na fiel. |
 | Links dentro de atividades | `desk/src/activity-frame.mjs:136–139` → gate genérico | `casca-real/src/activity-frame.mjs:136–139` → gate genérico | HTTP não chega à abertura na fiel. |
 | Sobre/componentes/release | `desk/src/about-update.mjs:107,126`; `desk/src/open-external-host.mts:19–43,99–105` | `casca-real/src/about-update.mjs:107,126` → gate genérico | Os destinos conhecidos são HTTPS; uma URL dinâmica HTTP também é rejeitada. |
 | Ajuda do OpenCode na primeira abertura, Go e console do provedor | `desk/src/setup/first-run.mjs:75`; `desk/src/release-notes-ui.mjs:17,79`; `desk/opencode-host.cjs:39,308` | Renderer vendored nos mesmos trechos; `casca-real/provedores-shim.mjs:434–436` para o console | Documentação e cadastro passam pelo gate genérico; o console usa URL fixa HTTPS pelo host. |
-| GeoGebra, popup/link | `desk/geogebra-host.cjs:127`; `desk/web-guards.cjs:28–35,59–72` | `public/ggb.html:221–255`; `casca-real/shim-boot.mjs:3571–3590` | O guard da fiel só entrega HTTPS confirmado ao shell. O porte também recusa HTTP no applet. Navegação dentro do applet não é abertura externa. |
+| GeoGebra, popup/link | `desk/geogebra-host.cjs:127`; `desk/web-guards.cjs:28–35,59–72` | `public/ggb.html:221–255`; `casca-real/shim-boot.mjs:1682–1687` | Ambos exigem confirmação até para HTTPS conhecido no applet. No porte o diálogo agora é nativo, não uma segunda confirmação após o antigo diálogo do renderer. |
 | Caderno → Obsidian/nota local | `desk/src/notebook-notes.mjs:168`; `desk/src/open-external-host.mts:86–88`; `desk/course-notes-host.cjs:35–48` | `casca-real/config-metodos.mjs:772–780`; `casca-real/estudo-shim.mjs:1876`; `src-tauri/src/estudo.rs:831` | `obsidian:` é separado; fallback local, não HTTP e não passa pelo gate HTTPS. |
 | Diagnóstico → abrir formulário de issue | `desk/triage-host.cjs:48–53` | sem equivalente de host identificado no porte (interface vendored em `casca-real/src/triage.mjs:119`) | A fiel valida apenas o formulário HTTPS do repositório. A ausência desse host no porte não é regressão de bloqueio HTTP. Nenhuma issue foi aberta. |
 | OAuth inicial e reabertura | `desk/opencode-providers-host.cjs:148–157,169–172,260–264` → `desk/main.cjs:340–341,368–370`; `desk/src/opencode-providers-state.mjs:63–69,282–296` | `casca-real/provedores-shim.mjs:495–505,565–575` → `src-tauri/src/tutor.rs:51–106,505–542` → `src-tauri/src/abrir_so.rs:11–47` | Única exceção HTTP externa na fiel. O porte mantém a URL HTTP(S) retornada pelo OpenCode no host, por instância/tentativa, fora do gate genérico; o renderer não fornece URL ao comando que a abre. |
@@ -298,6 +300,18 @@ Busca na tag `v1.5.3`: `shell.openExternal`, `openExternalLink`, chamadas `openE
 **Regressão encontrada e corrigida na rodada 4.** No fluxo inicial, `normalizeAttempt` da fiel trata o ID da resposta como texto opaco; só a reabertura aplica `ATTEMPT_RE`. A versão anterior do porte aplicava o filtro da reabertura já ao registrar a resposta e não abria HTTP para um ID sintético com ponto/espaço. Confirmei com os hosts JS da própria 1.5.3, usando `fetchImpl` e `openExternal` injetados (sem rede ou navegador): `v1.5.3: HTTP genérico rejeitado; OAuth inicial abriu; reabertura com ID fora do formato rejeitada.` O teste Rust `oauth_abre_http_no_inicio_com_id_opaco_retornado_pelo_provedor` antes falhou com `left: None`, `right: Some("http://example.test/oauth")`. O host agora normaliza o ID da resposta para a mesma chave do renderer e autoriza apenas a primeira abertura quando o ID não é elegível para reabrir; mantém a associação à resposta do provedor e o prazo de 15 minutos. O limite HTTPS para links genéricos não mudou.
 
 **Veredito:** não foi identificado outro caminho na 1.5.3 que entregue HTTP ao navegador. O caso OAuth encontrado é coberto no host e o app continua bloqueando HTTP genérico. Isso não comprova a entrega nativa do navegador em cada SO nem uma equivalência de todas as políticas dos WebViews.
+
+### macOS: confirmação HTTPS ausente em `163c02a4`
+
+No relatório macOS e no pacote `macos-163c02a4-evidence.zip`, o link sintético `https://summa-validation.test/confirm` em Caderno → Notas abriu o Safari sem confirmação duas vezes no porte (`port-https-unconfirmed-after.png`, `port-https-repeat-after.png`). Na 1.5.3, `153-https-cancel-prompt.png` e os pares `cancel-after`/`confirm-after` registram o diálogo “Abrir este link?”; Cancelar não abriu, Abrir navegou. Os casos de HTTP genérico e OAuth passaram. As suítes do porte nesse SHA passaram: Node `# tests 2253`, `# pass 2250`, `# fail 0`, `# skipped 3`; Rust `585 passed; 0 failed; 1 ignored`; sintaxe/guarda-sementes, fidelidade, paridade, tear e Bend também aprovados nos respectivos logs.
+
+**Causa:** o clique é interceptado pelo mesmo renderer nas duas versões: `notebook-notes.mjs:177` instala `installMessageLinks`; `chat/message-links.mjs:56–61` cancela a navegação do WebView e manda `{kind:'external-link', url, label}`. Na fiel, `desk/preload.cjs:584` encaminha ao IPC, registrado em `desk/update-host.cjs:430–433`; `desk/src/open-external-host.mts:71–83,99–105` chama `dialog.showMessageBox` nativo com Cancelar como padrão e só abre no botão Abrir. Em `163c02a4`, o shim `config-metodos.mjs:781–786` descartava o rótulo e o handler `janela.rs:1144–1151` chamava diretamente o abridor do SO. Na base atual `bb477bab`, o mesmo clique passa pelo mesmo shim (`config-metodos.mjs:781–786`) e pelo handler direto (`janela.rs:1146–1153`); a única diferença nesse caminho é a lista de esquemas mais ampla na base, não uma confirmação. Conferência da base por leitura do código executado, sem executar a base no macOS.
+
+**Correção:** `casca_abrir_externo` valida e usa a mesma URL para a confirmação e a abertura; a caixa nativa exibe host, caminho e rótulo sanitizado, e só o clique explícito em Abrir chega ao abridor do SO. Notas, mensagens do Tutor e atividades passam pelo mesmo gate; Sobre e links de ajuda preservam as exceções da fiel. GeoGebra já confirmava no renderer; usa agora uma única confirmação nativa, obrigatória mesmo para destino conhecido. O console do provedor tem IPC próprio com URL fixa para preservar a abertura direta sem criar uma exceção genérica. OAuth e abertura da nota no Obsidian não passam por esse gate e ficaram inalterados; o host de diagnóstico da fiel continua sem equivalente no porte.
+
+**Regressão automatizada:** antes, o teste Node do clique real do handler Markdown deu `not ok 1 - clique no Markdown da nota envia URL e rótulo à confirmação do host`: esperava `label: 'Revisar o guia'`, mas só recebeu a URL. Depois: `ok 1198 - clique no Markdown da nota envia URL e rótulo à confirmação do host`. Os testes Rust de decisão injetam o resultado da confirmação e o abridor: `externo_so_abre_o_mesmo_destino_depois_de_confirmar ... ok` e `externo_respeita_excecoes_do_host_e_confirma_sempre_no_applet ... ok`.
+
+Suítes Linux após a correção: `npm test`: `# tests 2252`, `# pass 2247`, `# fail 0`, `# cancelled 0`, `# skipped 5`; `cargo test --locked`: `test result: ok. 584 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out`. `npm run check`: `check: sintaxe ok em 731 arquivos.`, `guarda-sementes: ok`; `verify:fidelidade`: `673 arquivos conferem com desk/src v1.5.3 (nenhum byte divergiu).`; `test:parity`: `test:parity: 3 verificadores de paridade ok.`
 
 ## Correções e regressões da rodada 3
 
@@ -324,7 +338,7 @@ A primeira execução Rust não herdou o Node do nvm: `574 passed; 7 failed`, co
 
 O PDF.js emite `Warning: Cannot load "@napi-rs/canvas" package` no fixture de busca, que copia o PDF.js para fora da árvore de dependências (`tests/ajuda-busca-corpus-fiel.mjs:152–156`). O módulo carrega a partir do diretório do porte; o aviso do fixture não reprovou a suíte e esta rodada não valida renderização de PDFs.
 
-CI do código final: [run 50653658717](https://github.com/FariaDev/Experimentos/actions/runs/50653658717), para `e3dd82d6`. Os harnesses `test:janela` e `test:atualizador` do `DEVIN.md` não foram executados no Linux: dependem respectivamente dos scripts Swift de captura/gestos e de bundles assinados `darwin-aarch64`. Não houve validação nativa no navegador no Linux, macOS ou Windows. Não foram executados testes de ataque.
+CI da etapa OAuth: [run 50653658717](https://github.com/FariaDev/Experimentos/actions/runs/50653658717), para `e3dd82d6`. Os harnesses `test:janela` e `test:atualizador` do `DEVIN.md` não foram executados no Linux: dependem respectivamente dos scripts Swift de captura/gestos e de bundles assinados `darwin-aarch64`. A correção de confirmação ainda não foi verificada visualmente. Não foram executados testes de ataque.
 
 ### Reprodução pendente em macOS e Windows
 

@@ -1141,13 +1141,96 @@ fn esquema_permitido(url: &str) -> bool {
 }
 
 #[tauri::command]
-pub fn casca_abrir_externo(url: String) -> Result<(), String> {
-    if url.len() > 2048 || !esquema_permitido(&url) {
-        return Err(format!(
-            "casca_abrir_externo: esperado URL https:// de até 2048 caracteres."
-        ));
+pub async fn casca_abrir_externo(
+    janela: tauri::WebviewWindow,
+    url: String,
+    label: Option<String>,
+    applet: Option<bool>,
+) -> Result<(), String> {
+    abrir_externo_confirmado(
+        &url, label.as_deref(), applet == Some(true),
+        |detalhe| confirmar_link_nativo(&janela, detalhe),
+        |url| {
+            if janela.app_handle().get_webview_window(janela.label()).is_some() {
+                abrir_url_externa(url)?;
+            }
+            Ok(())
+        },
+    ).await
+}
+
+fn validar_url_externa(url: &str) -> Result<reqwest::Url, String> {
+    if url.len() <= 2048 && esquema_permitido(url) {
+        if let Ok(parsed) = reqwest::Url::parse(url) {
+            return Ok(parsed);
+        }
     }
-    crate::abrir_so::abrir_url(&url)
+    Err("casca_abrir_externo: esperado URL https:// de até 2048 caracteres.".to_string())
+}
+
+fn destino_conhecido(url: &reqwest::Url) -> bool {
+    let caminho = url.path().to_ascii_lowercase();
+    if ["%2f", "%5c", "%2e"].iter().any(|escape| caminho.contains(escape)) {
+        return false;
+    }
+    matches!(url.as_str(),
+        "https://github.com/xournalpp/xournalpp/releases/latest"
+        | "https://opencode.ai/console"
+        | "https://opencode.ai/v2/docs/"
+    ) || (url.host_str() == Some("github.com") && url.port().is_none()
+        && url.path().starts_with("/FariaDev/summa/releases/"))
+}
+
+fn detalhe_link(url: &reqwest::Url, label: Option<&str>) -> String {
+    let mut host = url.host_str().unwrap_or_default().to_string();
+    if let Some(porta) = url.port() {
+        host.push_str(&format!(":{porta}"));
+    }
+    let caminho = url.query().map_or_else(|| url.path().to_string(), |q| format!("{}?{q}", url.path()));
+    let caminho: String = caminho.chars().take(200).collect();
+    let mut detalhe = format!("{host}\n{caminho}");
+    let limpo: String = label.unwrap_or_default().chars().filter(|c| {
+        !c.is_control() && !matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+    }).collect();
+    let limpo: String = limpo.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(200).collect();
+    if !limpo.is_empty() {
+        detalhe.push('\n');
+        detalhe.push_str(&limpo);
+    }
+    detalhe
+}
+
+async fn abrir_externo_confirmado<F: std::future::Future<Output = bool>>(
+    url: &str,
+    label: Option<&str>,
+    applet: bool,
+    confirmar: impl FnOnce(String) -> F,
+    abrir: impl FnOnce(&str) -> Result<(), String>,
+) -> Result<(), String> {
+    let parsed = validar_url_externa(url)?;
+    if (applet || !destino_conhecido(&parsed)) && !confirmar(detalhe_link(&parsed, label)).await {
+        return Ok(());
+    }
+    abrir(parsed.as_str())
+}
+
+async fn confirmar_link_nativo(janela: &tauri::WebviewWindow, detalhe: String) -> bool {
+    let (titulo, cancelar, abrir) = if crate::idioma_resolvido_do_processo() == "en" {
+        ("Open this link?", "Cancel", "Open")
+    } else {
+        ("Abrir este link?", "Cancelar", "Abrir")
+    };
+    let resultado = dialogo_confirmar_nativo(titulo.into(), detalhe, cancelar.into(), abrir.into(), Some(janela.clone())).await;
+    interpretar_clique_confirmacao(rotulo_do_resultado_confirmacao(&resultado), abrir)
+}
+
+#[tauri::command]
+pub fn casca_opencode_abrir_console() -> Result<(), String> {
+    abrir_url_externa("https://opencode.ai/auth")
+}
+
+fn abrir_url_externa(url: &str) -> Result<(), String> {
+    crate::abrir_so::abrir_url(url)
         .map_err(|e| format!("casca_abrir_externo: esperado abertura pelo sistema: {e}"))
 }
 
@@ -1287,7 +1370,7 @@ pub async fn casca_confirmar(
         }
     }
     let texto_cancelar = cancelar.unwrap_or_else(|| "Cancelar".to_string());
-    let resultado = dialogo_confirmar_nativo(titulo, mensagem, texto_cancelar, confirmar.clone()).await;
+    let resultado = dialogo_confirmar_nativo(titulo, mensagem, texto_cancelar, confirmar.clone(), None).await;
     let rotulo = rotulo_do_resultado_confirmacao(&resultado);
     let confirmado = interpretar_clique_confirmacao(rotulo, &confirmar);
     diag!("[casca-confirmar] via=nativo rotulo={rotulo:?} confirmado={confirmado}");
@@ -1316,16 +1399,20 @@ async fn dialogo_confirmar_nativo(
     mensagem: String,
     texto_cancelar: String,
     confirmar: String,
+    janela: Option<tauri::WebviewWindow>,
 ) -> rfd::MessageDialogResult {
     use rfd::{AsyncMessageDialog, MessageButtons, MessageLevel};
     let botoes = MessageButtons::OkCancelCustom(texto_cancelar, confirmar.clone());
-    AsyncMessageDialog::new()
+    let dialogo = AsyncMessageDialog::new()
         .set_title(titulo)
         .set_description(mensagem)
         .set_level(MessageLevel::Warning)
-        .set_buttons(botoes)
-        .show()
-        .await
+        .set_buttons(botoes);
+    let dialogo = match janela.as_ref() {
+        Some(janela) => dialogo.set_parent(janela),
+        None => dialogo,
+    };
+    dialogo.show().await
 }
 
 /// Diálogo de confirmação nativo no Linux (GTK3): o `AsyncMessageDialog`
@@ -1342,6 +1429,7 @@ async fn dialogo_confirmar_nativo(
     mensagem: String,
     texto_cancelar: String,
     confirmar: String,
+    _janela: Option<tauri::WebviewWindow>,
 ) -> rfd::MessageDialogResult {
     use rfd::{MessageButtons, MessageDialog, MessageLevel};
     let botoes = MessageButtons::OkCancelCustom(texto_cancelar, confirmar.clone());
@@ -1941,8 +2029,48 @@ mod testes_janela {
         assert!(!esquema_permitido("file:///etc/passwd"));
         assert!(!esquema_permitido("javascript:alert(1)"));
         assert!(!esquema_permitido("HTTPS://opencode.ai/auth"));
-        assert!(casca_abrir_externo(String::new()).is_err());
-        assert!(casca_abrir_externo(format!("https://example.test/{}", "a".repeat(2048))).is_err());
+        assert!(validar_url_externa("").is_err());
+        assert!(validar_url_externa(&format!("https://example.test/{}", "a".repeat(2048))).is_err());
+    }
+
+    #[test]
+    fn externo_so_abre_o_mesmo_destino_depois_de_confirmar() {
+        let url = "https://summa-validation.test/confirm?origem=nota";
+        for confirmar in [false, true] {
+            let mut abertas = Vec::new();
+            tauri::async_runtime::block_on(abrir_externo_confirmado(
+                url, Some("Guia\u{202e}   da nota"), false,
+                |detalhe| {
+                    assert_eq!(detalhe, "summa-validation.test\n/confirm?origem=nota\nGuia da nota");
+                    std::future::ready(confirmar)
+                },
+                |destino| { abertas.push(destino.to_string()); Ok(()) },
+            )).unwrap();
+            assert_eq!(abertas, if confirmar { vec![url] } else { vec![] });
+        }
+    }
+
+    #[test]
+    fn externo_respeita_excecoes_do_host_e_confirma_sempre_no_applet() {
+        let conhecido = "https://github.com/FariaDev/summa/releases/tag/v1.5.3";
+        for (url, applet, pergunta, abre) in [
+            (conhecido, false, false, true),
+            (conhecido, true, true, false),
+            ("https://github.com/FariaDev/summa/releases/%2foutra", false, true, false),
+            ("https://github.com:444/FariaDev/summa/releases/tag/v1", false, true, false),
+            ("https://opencode.ai/auth", false, true, false),
+            ("http://summa-validation.test/confirm", false, false, false),
+        ] {
+            let mut perguntou = false;
+            let mut abriu = false;
+            let resultado = tauri::async_runtime::block_on(abrir_externo_confirmado(
+                url, None, applet,
+                |_| { perguntou = true; std::future::ready(false) },
+                |_| { abriu = true; Ok(()) },
+            ));
+            assert_eq!(resultado.is_ok(), url.starts_with("https://"));
+            assert_eq!((perguntou, abriu), (pergunta, abre), "{url}");
+        }
     }
 
     #[test]

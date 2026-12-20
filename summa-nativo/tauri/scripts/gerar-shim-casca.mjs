@@ -42,7 +42,6 @@ const MODULOS_EMBUTIDOS = [
   'ggb-capturas.mjs',
   'ggb-restauro-epoca.mjs',
   'ggb-quadro.mjs',
-  'link-confirm-shim.mjs',
   'phone-shim.mjs',
   'conferir-shim.mjs',
   'atalhos-shim.mjs',

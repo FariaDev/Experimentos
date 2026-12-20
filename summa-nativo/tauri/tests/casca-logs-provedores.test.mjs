@@ -42,7 +42,7 @@ function montarProvedores(opcoes = {}) {
         if (opcoes.authRejeita) throw new Error('falha de leitura sintética');
         return opcoes.authUso ?? {ok: true, outcome: 'ok', message: 'freeModels.test.ok', masked: 'sk-••••cdef'};
       }
-      if (comando === 'casca_abrir_externo') return undefined;
+      if (comando === 'casca_opencode_abrir_console') return undefined;
       if (comando === 'casca_opencode_detectado') return opcoes.detectado ?? '';
       return undefined;
     },

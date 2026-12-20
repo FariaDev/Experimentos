@@ -783,7 +783,8 @@ export function criarMetodosConfig(deps) {
       if (!url.startsWith('https://')) {
         throw new Error('URL inválida. Use https.');
       }
-      await deps.invoke('casca_abrir_externo', {url});
+      const label = alvo?.kind === 'external-link' && typeof alvo.label === 'string' ? alvo.label : undefined;
+      await deps.invoke('casca_abrir_externo', {url, label});
     },
     // Notificação real do SO (B.9): o Rust valida o corpo e entrega pelo
     // UNUserNotificationCenter só com a janela fora de foco (a regra fiel).

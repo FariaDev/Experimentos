@@ -280,15 +280,6 @@ test('components (D29 real): produtor do Sobre devolve as linhas do bundle, nunc
   assert.ok(logTem('REAL desk.components'));
 });
 
-test('linkConfirmRespond (R7 real): id desconhecido ou ausente devolve o stale fiel', async () => {
-  /* Rebase S1 sobre a mainline: o stub D25 foi substituído pelo host real
-     da R7 (link-confirm-shim); sem pedido pendente, desconhecido e sem id
-     são ambos `stale`, sem lançar. */
-  assert.deepEqual(await desk.linkConfirmRespond({id: 'l-1', ok: true}), {ok: false, stale: true});
-  assert.deepEqual(await desk.linkConfirmRespond({ok: true}), {ok: false, stale: true});
-  assert.ok(logTem('REAL desk.linkConfirmRespond'));
-});
-
 test('quadroOpenFromCourse (R9 real): id inválido rejeita no texto fiel; peça ausente rejeita nomeado', async () => {
   /* Rebase S1 sobre a mainline: o stub D26 foi substituído pela
      implementação real da R9 (quadro-abrir-shim) — nunca o stub. */
@@ -350,9 +341,7 @@ test('boot desligado: sessões vêm da loja e Conferir nasce disponível (fiel 1
 });
 
 test('ouvintes sem produtor: registrar loga STUB nomeado em cada canal (nunca silêncio)', () => {
-  /* `onLinkConfirm` saiu da lista no rebase: é REAL desde a R7 (dispara no
-     clique do applet), não mais um ouvinte sem produtor. Pelo mesmo
-     motivo saem `onAmbitusPage`/`onAmbitusPageThumb` no rebase-prep B.11
+  /* Saem `onAmbitusPage`/`onAmbitusPageThumb` no rebase-prep B.11
      Ambitus GUI: a ponte real escuta os dois canais (emitem pela lista
      viva do boot), não são mais ouvintes sem produtor. `onPhoneEvent`
      saiu no rebase D23: é REAL (canal `phone-event` do host do celular). */
