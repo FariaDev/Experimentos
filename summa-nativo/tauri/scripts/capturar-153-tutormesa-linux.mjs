@@ -25,7 +25,7 @@ import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import {ClienteCdp, caminhoBinarioElectron, dimensoesPng} from './captura-cdp.mjs';
+import {ClienteCdp, ErroNomeadoCaptura, caminhoBinarioElectron, dimensoesPng} from './captura-cdp.mjs';
 import {encerrarArvoreDoFilho} from './encerrar-arvore.mjs';
 import {
   ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica, criarBaseIsolada,
@@ -45,9 +45,108 @@ export const CURSO_ID = 'curso-b1';
 export const CURSO_NOME = 'Estudo (B.1)';
 export const PERGUNTA = 'o que é limite?';
 export const MARCA_RESPOSTA = 'Limite de uma função';
+export const ESPERA_WCO_MS = 5000;
+export const INTERVALO_WCO_MS = 200;
+export const RESERVA_FALLBACK_WCO = 138;
 
 /** @param {number} ms @returns {Promise<void>} */
 const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Expressão CDP que lê o windowControlsOverlay e a reserva da barra de título. */
+export const EXPRESSAO_ESTADO_WCO = `(() => {
+  const overlay = navigator.windowControlsOverlay;
+  let rect = null;
+  try {
+    const r = overlay?.getTitlebarAreaRect?.();
+    if (r) rect = {x: r.x, y: r.y, width: r.width, height: r.height};
+  } catch (erro) {
+    rect = {erro: String(erro?.message || erro)};
+  }
+  return {
+    existe: Boolean(overlay),
+    visible: overlay?.visible === true,
+    rect,
+    titlebarReserve: getComputedStyle(document.documentElement).getPropertyValue('--titlebar-reserve').trim(),
+  };
+})()`;
+
+/**
+ * O overlay de controles da janela já está visível e a reserva
+ * `--titlebar-reserve` saiu do fallback de 138 px?
+ * @param {{visible?: any, rect?: any, titlebarReserve?: any}} [estado]
+ * @returns {boolean}
+ */
+export function wcoPronto(estado) {
+  const reserva = String(estado?.titlebarReserve ?? '').trim();
+  return estado?.visible === true && reserva !== '' && reserva !== `${RESERVA_FALLBACK_WCO}px`;
+}
+
+/**
+ * Estado final do WCO para log/medicao-fiel-<tema>.json.
+ * @param {any} estado
+ * @returns {{visible: boolean, rect: {x: number, y: number, width: number, height: number}|null, titlebarReserve: string}}
+ */
+export function normalizarEstadoWco(estado) {
+  const r = estado?.rect;
+  const rect = r && typeof r === 'object'
+    && ['x', 'y', 'width', 'height'].every((campo) => Number.isFinite(Number(r[campo])))
+    ? {x: Number(r.x), y: Number(r.y), width: Number(r.width), height: Number(r.height)}
+    : null;
+  return {
+    visible: estado?.visible === true,
+    rect,
+    titlebarReserve: String(estado?.titlebarReserve ?? '').trim(),
+  };
+}
+
+/**
+ * Diagnóstico gravado no log/medicao-fiel-<tema>.json quando o WCO fica no fallback.
+ * @param {string} tema
+ * @param {any} estado
+ * @returns {{erro: 'ERRO_WCO_FALLBACK', tema: string, visible: boolean, rect: {x: number, y: number, width: number, height: number}|null, titlebarReserve: string}}
+ */
+export function diagnosticoWcoFallback(tema, estado) {
+  return {erro: 'ERRO_WCO_FALLBACK', tema, ...normalizarEstadoWco(estado)};
+}
+
+/**
+ * Erro nomeado `ERRO_WCO_FALLBACK` com o estado final do WCO.
+ * @param {string} tema
+ * @param {any} estado
+ * @param {number} [esperaMs]
+ * @returns {ErroNomeadoCaptura}
+ */
+export function erroWcoFallback(tema, estado, esperaMs = ESPERA_WCO_MS) {
+  const diagnostico = diagnosticoWcoFallback(tema, estado);
+  return new ErroNomeadoCaptura('ERRO_WCO_FALLBACK',
+    `tema=${tema} windowControlsOverlay não ficou pronto em ${esperaMs} ms: `
+    + `visible=${JSON.stringify(diagnostico.visible)} rect=${JSON.stringify(diagnostico.rect)} `
+    + `--titlebar-reserve=${JSON.stringify(diagnostico.titlebarReserve)}; `
+    + `esperado visible=true e reserva real (≠ '' e ≠ '${RESERVA_FALLBACK_WCO}px') — o sync() da barra de título pode ter rodado antes do overlay visível.`);
+}
+
+/**
+ * Aguarda por CDP o overlay visível e a reserva fora do fallback (polling curto).
+ * @param {{avaliar: (expressao: string) => Promise<any>}} cdp
+ * @param {{esperaMs?: number, intervaloMs?: number}} [opcoes]
+ * @returns {Promise<{pronto: boolean, estado: any}>}
+ */
+export async function esperarWcoFiel(cdp, opcoes = {}) {
+  const esperaMs = opcoes.esperaMs ?? ESPERA_WCO_MS;
+  const intervaloMs = opcoes.intervaloMs ?? INTERVALO_WCO_MS;
+  const limite = Date.now() + esperaMs;
+  /** @type {any} */
+  let estado = null;
+  for (;;) {
+    estado = await cdp.avaliar(EXPRESSAO_ESTADO_WCO).catch((erro) => ({
+      existe: false, visible: false, rect: null, titlebarReserve: '',
+      erroCdp: String(erro instanceof Error ? erro.message : erro),
+    }));
+    if (wcoPronto(estado)) return {pronto: true, estado};
+    if (Date.now() > limite) return {pronto: false, estado};
+    await esperar(intervaloMs);
+  }
+}
 
 /**
  * Argumentos do harness Linux da fiel (puro; recusa nomeada).
@@ -345,11 +444,27 @@ async function medirFielLinux(opcoes) {
       };
     })()`);
 
+    /* Antes do despejo: o sync() da barra própria roda em rAF e pode gravar
+       FALLBACK_RESERVE (138 px) antes de o windowControlsOverlay ficar
+       visível; no Xvfb Linux a reserva real é 113 px (header-nav 775,
+       header-actions x=797). Espera o overlay visível e a reserva fora do
+       fallback; se não vier, registra o estado e falha nomeado. */
+    const esperaMsWco = Math.min(ESPERA_WCO_MS, timeoutMs);
+    const esperaWco = await esperarWcoFiel(cdp, {esperaMs: esperaMsWco});
+    if (!esperaWco.pronto) {
+      const diagnostico = diagnosticoWcoFallback(tema, esperaWco.estado);
+      console.log(`[fiel-linux] ${diagnostico.erro} ${JSON.stringify(diagnostico)}`);
+      writeFileSync(path.join(saida, `medicao-fiel-${tema}.json`), `${JSON.stringify(diagnostico, null, 2)}\n`);
+      throw erroWcoFallback(tema, esperaWco.estado, esperaMsWco);
+    }
+    const wco = normalizarEstadoWco(esperaWco.estado);
+
     const fonteShim = readFileSync(path.join(RAIZ_PORT, 'casca-real', 'shim-boot.mjs'), 'utf8');
     const despejo = await cdp.avaliar(`(${extrairFonteDespejo(fonteShim)})()`);
     validarDespejoFiel(despejo);
     writeFileSync(path.join(saida, `fiel-mesa-${tema}.json`), `${JSON.stringify(despejo)}\n`);
-    const medicao = await cdp.avaliar(`(${extrairFonteMedicaoPreMono(fonteShim)})()`);
+    const brutoMedicao = await cdp.avaliar(`(${extrairFonteMedicaoPreMono(fonteShim)})()`);
+    const medicao = {...brutoMedicao, wco};
     validarMedicaoFiel(medicao);
     writeFileSync(path.join(saida, `medicao-fiel-${tema}.json`), `${JSON.stringify(medicao, null, 2)}\n`);
     const resumo = resumirMedicaoFiel(medicao);
@@ -387,7 +502,7 @@ async function medirFielLinux(opcoes) {
     writeFileSync(path.join(saida, `fiel-mesa-${tema}.png`), comFaixa);
     console.log(`[fiel-linux] tema=${tema} locale=${despejo.locale} linhas=${despejo.linhas.length} `
       + `pre=${JSON.stringify(resumo.preRect)} linhaPre=${resumo.linhaPre} codePre=${resumo.codePreLinha} `
-      + `linhasPre=${resumo.linhasPre} katex=${resumo.katex} hover=${JSON.stringify(hover)} `
+      + `linhasPre=${resumo.linhasPre} katex=${resumo.katex} wco=${JSON.stringify(wco)} hover=${JSON.stringify(hover)} `
       + `foto=${dimensoes.largura}×${dimensoes.altura}+faixa=${dimensoesComFaixa?.largura}×${dimensoesComFaixa?.altura}`);
   } catch (erro) {
     writeFileSync(path.join(saida, `fiel-app-${tema}.log`), logApp);
