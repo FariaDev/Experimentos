@@ -1,0 +1,68 @@
+{
+  "AltGr+Q ABNT2": {
+    "HKL": "0xfffffffff0100416",
+    "active": true,
+    "typed": "/",
+    "focus": "prompt"
+  },
+  "Ctrl+Shift+C global": {
+    "before": "R4-13 Synthetic Writing Window",
+    "after": "Summa — Estudo sintético R4-13 — p. 1",
+    "summaForeground": true,
+    "buttons": [
+      "Abrir prévia: Anexo: python.png",
+      "Anexo: python.png",
+      "Remover python.png",
+      "Conferir python",
+      "Captura de python anexada — escreva e envie."
+    ]
+  },
+  "Enter Tutor livre": {
+    "busy": true,
+    "requests": [
+      "GET /api/event",
+      "POST /api/session/[session]/prompt"
+    ]
+  },
+  "Esc Tutor ocupado": {
+    "busyAfter": false,
+    "prompt": "\n",
+    "requests": [
+      "GET /api/event",
+      "POST /api/session/[session]/prompt"
+    ],
+    "queue": []
+  },
+  "Ctrl+1 a Ctrl+9 e ciclo de abas (1600x960)": {
+    "visible": [
+      "Estudo sintético R4-13",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9"
+    ],
+    "titles": {
+      "1": "Summa — Estudo sintético R4-13 — p. 1",
+      "2": "Summa — 2",
+      "3": "Summa — 3",
+      "4": "Summa — 4",
+      "5": "Summa — 5",
+      "6": "Summa — 6",
+      "7": "Summa — 7",
+      "8": "Summa — 8",
+      "9": "Summa — 9",
+      "Ctrl+Tab": "Summa — Estudo sintético R4-13 — p. 1",
+      "Ctrl+Shift+Tab": "Summa — 9"
+    },
+    "frame": [
+      0,
+      0,
+      1600,
+      960
+    ]
+  }
+}

@@ -6,7 +6,7 @@
 | --- | --- |
 | L1148 — Configurações inteiras, nos dois temas, com o mesmo tamanho de janela | 10 pares por tema nas seis seções, com rolagem até o fim nas quatro seções longas. Nenhum par pixel-idêntico. Legenda clássica Win32 do porte medida; falta medida DOM da rolagem clássica do porte. Amostra de navegação com NVDA executada. |
 | L1148 — Salvar provedores pela interface | OpenAI, nos dois temas: ambos gravaram a chave sintética no armazenamento do fake persistente e mostraram “Conectado” após reiniciar. Com o fake original, em memória, só a 1.5.3 manteve “Conectado” logo após a submissão no claro; não é prova de perda com o OpenCode real. |
-| L1177 — Todos os atalhos da 1.5.3, incluindo Shift e Alt, conflito e persistência no editor | Cinco pares por tema para Guia e editor. Remapeamento acionou Configurações após reinício nos dois apps e temas. Menu pareado nos dois temas. As sondas de teclado no claro registram resultados e lacunas por gesto; catálogo completo não comprovado. |
+| L1177 — Todos os atalhos da 1.5.3, incluindo Shift e Alt, conflito e persistência no editor | Cinco pares por tema para Guia e editor. Remapeamento acionou Configurações após reinício nos dois apps e temas. Menu pareado nos dois temas. Tabelas no claro e no escuro, com sondas em PDFs carregados, Tutor ocupado, captura global, nove matérias e ABNT2; catálogo completo não comprovado. |
 
 Consulta inicial: `summa-nativo/fase-1/{ESTADO,PARIDADE,DEVIN}.md`, resumos das três rodadas, provas anteriores de paridade visual e atalhos Windows. O plano `orq5/plano-reabertos-20-12.md` não está no topo testado. As provas anteriores não substituem a recaptura neste SHA. Nenhum item de paridade foi alterado.
 
@@ -156,7 +156,7 @@ Enviei os gestos via `SendInput` para cada app em primeiro plano no tema claro. 
 
 Na repetição de remapeamento ([1.5.3](prova-r4-13-windows/catalog-remap-fiel-claro.json), [porte](prova-r4-13-windows/catalog-remap-porte-claro.json)), gravei cada variante separadamente e pressionei o gesto com o editor fechado. O resultado é a presença de `settings-title`; o texto de status não foi lido pela UIA. A persistência após reinício dessas três variantes individuais não foi medida (o ensaio de reinício acima é do Ctrl+Alt+Shift+Y).
 
-Nas sondas de troca de abas, a UIA não mostrou as nove matérias como abas utilizáveis. Os títulos acima **não** provam que os atalhos numéricos falhem ou funcionem no contexto exigido. Não repeti as seguintes famílias do inventário nesta rodada: captura global ou no chat lateral; inversão, zoom e navegação com PDF carregado; buscas/ocorrências com conteúdo; controles de página; seletor de modelos; envio, nova linha, fila e cancelamento com Tutor ocupado; Caderno; restauração individual do override; gestos contextuais em abas, divisórias, paleta, menus, seletores, imagens, Livros, briefing de primeiro uso, rolagem e roteiro. Os papéis exclusivos do macOS (por exemplo Cmd+Option+H) não são atalhos Windows. Nenhum resultado antigo foi contado como reexecução.
+Nas primeiras sondas de troca de abas, a UIA não mostrou as nove matérias como abas utilizáveis. Os títulos daquela sonda não provam que os atalhos numéricos falhem ou funcionem nesse contexto; a repetição com nove abas verificadas está abaixo. Ainda não houve reexecução completa dos gestos no chat lateral, GeoGebra aberto, seletor de modelos, Caderno, restauração individual do override, divisórias, paleta, menus/seletores, imagens, Livros, briefing de primeiro uso, rolagem e roteiro. Não foi demonstrado que esses ensaios sejam impossíveis nesta VM. Papéis exclusivos do macOS, como Cmd+Option+H, não são atalhos Windows. Nenhum resultado antigo foi contado como reexecução.
 
 ### Complemento: dois PDFs sintéticos, no claro e no escuro
 
@@ -223,13 +223,33 @@ Nos quatro perfis novos, “stream longo R4” ativou o fluxo longo do fake (400
 | Shift+Enter — resposta em curso | Inseriu quebra no rascunho, sem novo POST | Igual |
 | Enter — resposta em curso | Mostrou “Na fila · 1”, sem novo POST imediato | Igual |
 | Ctrl+Enter — resposta em curso | Novo POST; Tutor ainda ocupado após o gesto | Novo POST; Tutor voltou a livre e a fila ficou guardada |
-| Esc — resposta em curso | Interrompeu com aviso de fila guardada nos dois temas | Sequência acima não manteve o Tutor ocupado até Esc; não conclui efeito de Esc nesse contexto |
-| Ctrl+Shift+C — janela sintética externa em primeiro plano | Summa recuperou o foco nos dois temas; a sonda não registrou um anexo | Summa recuperou o foco e mostrou prévia de `python.png` nos dois temas |
-| AltGr+Q — pt-BR ABNT2 (`0416:00010416`) | Com HKL do aplicativo em pt-BR, digitou `/` no composer nos dois temas | Claro: digitou `/`; escuro: o HWND medido permaneceu em en-US nessa repetição, portanto o gesto não foi avaliado sob ABNT2 |
+| Esc — resposta em curso | Na sonda isolada, encerrou estado ocupado nos dois temas; com fila, o ensaio anterior mostrou aviso de fila guardada | Na sonda isolada, encerrou estado ocupado nos dois temas; preservação da fila sob Esc não aferida |
+| Ctrl+Shift+C — janela sintética externa em primeiro plano | Summa recuperou o foco e mostrou prévia de `python.png` nos dois temas após ampliar a espera | Igual |
+| AltGr+Q — pt-BR ABNT2 (`0416:00010416`) | Digitou `/` sem tirar foco do composer, nos dois temas, com HKL ativo verificado | Igual, após mudar o layout na janela com foco |
 
 | Par com Tutor ocupado | 1.5.3 | Porte | Pixels RGB diferentes (1200×820) |
 |---|---|---|---:|
 | Claro | [Captura](prova-r4-13-windows/fiel-claro-tutor-ocupado.png) | [Captura](prova-r4-13-windows/porte-claro-tutor-ocupado.png) | 31.499 (3,201%) |
 | Escuro | [Captura](prova-r4-13-windows/fiel-escuro-tutor-ocupado.png) | [Captura](prova-r4-13-windows/porte-escuro-tutor-ocupado.png) | 36.314 (3,690%) |
+
+### Repetição controlada: nove matérias, AltGr, captura global e Esc
+
+[1.5.3 claro](prova-r4-13-windows/final-fiel-claro.json), [porte claro](prova-r4-13-windows/final-porte-claro.json), [1.5.3 escuro](prova-r4-13-windows/final-fiel-escuro.json) e [porte escuro](prova-r4-13-windows/final-porte-escuro.json). Instalei `pt-BR` com `Set-WinUserLanguageList` e confirmei o TIP ABNT2 `0416:00010416` e o HKL ativo antes de enviar Alt direito + Q. Dei até 8 s à captura global e confirmei a prévia com o app sintético em primeiro plano antes do gesto. Em cada app, repeti Esc durante um novo fluxo longo, sem Ctrl+Enter antes, e confirmei que o botão Parar deixou de estar visível.
+
+Para as nove matérias, a largura de 1200 px e os rótulos mais longos deixavam as abas no seletor compacto. Em 1600×960, encurtei os rótulos de 2 a 9 e desativei abas de ferramentas só no perfil sintético. A UIA confirmou as nove abas visíveis antes dos testes. As leituras abaixo são o título da janela; para Ctrl+1, a sonda começa na primeira matéria, então prova apenas que ela ficou selecionada. O retorno de 9 para 1 foi exercitado com Ctrl+Tab.
+
+| Tecla | 1.5.3 claro / escuro | Porte claro / escuro |
+|---|---|---|
+| Ctrl+1 | Estudo sintético R4-13 (já ativa) | Igual |
+| Ctrl+2 | Matéria 2 | Igual |
+| Ctrl+3 | Matéria 3 | Igual |
+| Ctrl+4 | Matéria 4 | Igual |
+| Ctrl+5 | Matéria 5 | Igual |
+| Ctrl+6 | Matéria 6 | Igual |
+| Ctrl+7 | Matéria 7 | Igual |
+| Ctrl+8 | Matéria 8 | Igual |
+| Ctrl+9 | Matéria 9 | Igual |
+| Ctrl+Tab a partir da 9 | Matéria 1 | Igual |
+| Ctrl+Shift+Tab a partir da 1 | Escuro: matéria 9. Claro: o título reportou a matéria 1 nessa leitura | Matéria 9 em ambos os temas |
 
 Nenhum código do aplicativo ou critério de paridade foi alterado.
