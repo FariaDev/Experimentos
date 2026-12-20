@@ -49,8 +49,45 @@ Ubuntu 22.04, Node 22.24.0. Node, Bun e Bend estavam no `PATH`. A primeira execu
 | `npm run test:tear` | `PASS test lateral-entrega (tests/tear-lateral.tear.ts) — 200/200 passed, 0 failed (2400 steps)` |
 | `npx tauri build --debug --no-bundle` | ``Finished `dev` profile [unoptimized + debuginfo] target(s) in 21.59s``; prova no WebKitGTK: `Anotação sintética visível na lista e gravada em estudo/pdf-notes.json`. |
 
-## O que falta verificar
+## Rodada 4 — rebase, persistência e tema escuro
 
-- macOS e Windows não verificados localmente. O [workflow multiplataforma no commit da correção](https://github.com/FariaDev/Experimentos/actions/runs/50646291190) foi disparado, mas os resultados desses runners ainda não estavam disponíveis na verificação local.
-- Tema escuro pós-correção, seleção de trecho e reabertura do app real após salvar. A verificação desta rodada cobriu a abertura no claro, a lista e a gravação em disco.
-- Nenhum item de `PARIDADE.md` foi marcado como fechado.
+Rebase sobre `origin/summa-nativo/fase-1` em `bb477bab`, sem alterar a correção. O gerador informou `shim inalterado`. O [workflow da rodada 3](https://github.com/FariaDev/Experimentos/actions/runs/50646291190) terminou verde, com Node e Rust completos em Linux, macOS e Windows; esse resultado não substitui o CI da ponta da rodada 4.
+
+### Linux: salvar e reabrir nos dois temas
+
+Ubuntu 22.04, WebKitGTK 2.50.4, Xvfb, viewport 1191 × 763, DPR 1, interface em português. A referência usou a tag `v1.5.3` (`4ff6c306`), sem alterar o repositório original. Os apps usaram perfis separados criados com `isolamento-captura.mjs`, o mesmo curso e PDF sintéticos, tutor desligado e nenhuma anotação prévia. A captura foi feita após renderizar a página e terminar as transições.
+
+No porte, `Ctrl+Shift+N` abriu **Anotações do material** com a mensagem de estado vazio e o formulário, sem erro. Em cada tema, digitei “Anotação sintética — limite de uma função” e cliquei **Salvar anotação**. A nota ficou visível na lista e gravada em `estudo/pdf-notes.json`. Encerrei a sessão WebDriver, confirmei a saída do processo, abri o mesmo perfil num novo PID e conferi o texto integral na lista. A referência foi aberta pela ação do leitor para comparar o mesmo formulário vazio.
+
+| Tema | Fiel 1.5.3 | Porte, formulário vazio | Porte, após reabrir | Mapa de diferenças |
+| --- | --- | --- | --- | --- |
+| Escuro | [Diálogo](fix-anotacao-linux-evidencias/fiel-escuro-dialogo.png) | [Diálogo](fix-anotacao-linux-evidencias/porte-escuro-dialogo.png) | [Nota persistida](fix-anotacao-linux-evidencias/porte-escuro-reaberto.png) | [Diff](fix-anotacao-linux-evidencias/diff-escuro-dialogo.png) |
+| Claro | [Diálogo](fix-anotacao-linux-evidencias/fiel-claro-dialogo.png) | [Diálogo](fix-anotacao-linux-evidencias/porte-claro-dialogo.png) | [Nota persistida](fix-anotacao-linux-evidencias/porte-claro-reaberto.png) | [Diff](fix-anotacao-linux-evidencias/diff-claro-dialogo.png) |
+
+### Comparação pixel a pixel
+
+Para cada coordenada, contei a maior diferença absoluta nos canais RGB; magenta representa delta de 1 a 32, vermelho representa delta maior que 32. Comparei o viewport inteiro (908.733 pixels) e um recorte fixo que contém o diálogo dos dois lados (x = 345–845, y = 221–541, 160.821 pixels). Os pares não são pixel-idênticos.
+
+| Tema | Viewport: qualquer delta / delta > 32 | Recorte: qualquer delta / delta > 32 |
+| --- | ---: | ---: |
+| Escuro | 397.865 (43,78%) / 24.436 (2,69%) | 9.548 (5,94%) / 6.231 (3,87%) |
+| Claro | 84.905 (9,34%) / 24.191 (2,66%) | 9.922 (6,17%) / 6.186 (3,85%) |
+
+A caixa mede 500 × 319,5 px CSS na 1.5.3 e 500 × 319 no porte, nos dois temas. Os mapas mostram diferenças em glifos, contornos, sombra, painel do PDF e cromo; no escuro, também há diferenças pequenas em grandes áreas do fundo. No diálogo, as cores computadas coincidem: o fundo escuro é `#393939`, o campo é `#161616`, o texto é `#f4f4f4` e o botão primário usa `#161616` sobre `#e6e6e6`, como na 1.5.3. Contraste texto/fundo 10,50:1, texto/campo 16,45:1 e botão primário 14,50:1. Não encontrei texto ilegível, quebra diferente, elemento ausente ou superfície clara indevida no diálogo escuro; não alterei CSS nem tokens. As medições não equivalem a aceite de paridade visual geral.
+
+### Suítes e pendências
+
+| Verificação local, Linux | Resultado |
+| --- | --- |
+| `npx tauri build --debug --no-bundle` | `Finished dev profile [unoptimized + debuginfo] target(s) in 2m 36s`. |
+| `npm test` | `# tests 2253`; `# pass 2248`; `# fail 0`; `# skipped 5`. |
+| `npm run check` | `check: sintaxe ok em 732 arquivos.` |
+| `npm run verify:fidelidade` | `673 arquivos conferem com desk/src v1.5.3 (nenhum byte divergiu).` |
+| `npm run test:parity` | `test:parity: 3 verificadores de paridade ok.` |
+| `REQUIRE_BEND=1 npm run test:proof` | `ALL PROOFS CHECK`; 77 módulos vendored, 75 artefatos conferidos. |
+| `npm run test:tear` | `200/200 passed, 0 failed (2400 steps)`. |
+| `cargo test --locked --features tauri/custom-protocol` (debug, HOME/XDG isolados) | `577 passed; 0 failed; 2 ignored`. |
+
+O [CI desta branch](https://github.com/FariaDev/Experimentos/actions/workflows/summa-nativo-tauri-builds.yml?query=branch%3Adevin%2Ffix-anotacao-linux) é a fonte de resultados para Linux, macOS e Windows. Em cada linha da matriz roda `npm test`, fidelidade, sintaxe, paridade, provas Bend obrigatórias, tear e `cargo test --locked --release --features tauri/custom-protocol` sem filtro de teste. A interface não foi exercitada no macOS ou Windows nesta sessão; a prova Linux não cobre seleção de trecho nem desenho de marca.
+
+**Para ficar pronta:** três tentativas verdes de Node e Rust nos três sistemas no SHA final, verificáveis no CI da branch. Nenhum item de `PARIDADE.md` foi marcado como fechado.
