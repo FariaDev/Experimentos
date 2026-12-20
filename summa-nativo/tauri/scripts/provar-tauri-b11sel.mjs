@@ -379,39 +379,38 @@ async function boot1() {
     vereditos.envio = String(payloadEnviou.bolha || '').includes('Fundamentos');
     await esperar(2000);
     fotografar(pid, `tauri-${TEMA}-enviado.png`);
-    /* Tinta: nova seleção + ⌘⇧N abre o diálogo com o trecho preenchido.
-       A espera após o arrasto é longa (4 s): com 900 ms o diálogo abriu
-       duas vezes com o trecho vazio nesta janela menor (o snapshot da
-       seleção ainda não tinha assentado), e o preencher via
-       "usar selecao" em seguida crescia o layout, deixando velhos os
-       retângulos publicados no payload — digitar/Salvar caíam fora. */
-    /* Três arrastos com pausa: o arrasto único falhava sem deixar sinal
-       em uma rodada (sem seleção nova a sonda não republica sel-botao
-       neste boot, então não há como verificar por ela) — repetir o mesmo
-       arrasto sobre a mesma linha é idempotente quando já selecionou. */
-    for (let rodada = 0; rodada < 3; rodada += 1) {
+    /* Tinta: um arrasto por ciclo, nunca repetido sobre seleção viva no
+       WKWebView (o arrasto coalescido devolveu o trecho "ca"). Antes de
+       cada tentativa limpa a seleção clicando no branco à direita da
+       linha (dentro de .pdf-page, fora dos spans), espera 4 s pelo
+       snapshot assentar e abre com ⌘⇧N. Quote vazio/errado (ou sem
+       nota/Salvar): Esc fecha, limpa, arrasta de novo e reabre — sem
+       clicar no `usar`, cujo snapshot antigo não vale como passe. */
+    const pontoBranco = {x: Math.round(pronta.linha.x + pronta.linha.w / 2 + 32), y: Math.round(pronta.linha.y)};
+    let dialogo = null;
+    let falhas = '';
+    for (let ciclo = 1; ciclo <= 3 && !dialogo; ciclo += 1) {
+      clicarPonto(pid, pontoBranco, pronta.innerW, pronta.innerH);
+      await esperar(500);
       arrastarSelecao(pid, pronta.linha, pronta.innerW, pronta.innerH);
-      await esperar(1500);
-    }
-    await esperar(2500);
-    gestos(pid, ['activate']);
-    gestos(pid, ['cmdshift', '45']);
-    let dialogo = await esperarPayload('tinta-dialogo', deslocamento, 120000);
-    const deslocAposDialogo = tamanhoLog();
-    if (!dialogo?.nota) throw new Error(`diálogo de anotações não abriu; log:\n${resumo(lerDeskLogBoot(deslocamento).slice(-2000))}`);
-    console.log(`DIALOGO quote=${resumo(dialogo.quote)} lista=${resumo(dialogo.itens)}`);
-    if (!String(dialogo.quote || '').includes('Fundamentos') && dialogo.usar) {
-      clicarPonto(pid, dialogo.usar, pronta.innerW, pronta.innerH);
-      await esperar(800);
-      /* O preencher cresce o diálogo e move os campos: aguarda a
-         republicação da sonda com os retângulos assentados (a partir do
-         deslocamento de antes do clique, para não perder a republicação
-         que assenta sozinha) e passa a usar esses pontos. */
+      await esperar(4000);
+      gestos(pid, ['activate']);
       coletor.ultimos.delete('tinta-dialogo');
-      const fresco = await esperarPayload('tinta-dialogo', deslocAposDialogo, 30000);
-      if (fresco?.nota) dialogo = fresco;
-      console.log(`DIALOGO fresco quote=${resumo(dialogo.quote)}`);
+      const antesCiclo = tamanhoLog();
+      gestos(pid, ['cmdshift', '45']);
+      const achado = await esperarPayload('tinta-dialogo', antesCiclo, 30000);
+      console.log(`DIALOGO ciclo=${ciclo} quote=${resumo(achado?.quote)} lista=${resumo(achado?.itens)}`);
+      try {
+        if (!achado) throw new Error('payload tinta-dialogo não apareceu');
+        validarDialogoNotas(achado, {lado: 'porte', tema: TEMA});
+        dialogo = achado;
+      } catch (erro) {
+        falhas = erro instanceof Error ? erro.message : String(erro);
+        gestos(pid, ['key', 'esc']);
+        await esperar(1500);
+      }
     }
+    if (!dialogo) throw new Error(`diálogo de anotações sem o trecho completo após 3 ciclos (${falhas}); log:\n${resumo(lerDeskLogBoot(deslocamento).slice(-2000))}`);
     validarDialogoNotas(dialogo, {lado: 'porte', tema: TEMA});
     fotografar(pid, `tauri-${TEMA}-tinta-dialogo.png`);
     clicarPonto(pid, dialogo.nota, pronta.innerW, pronta.innerH);

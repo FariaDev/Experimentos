@@ -361,6 +361,29 @@ test('roteiros b11sel: seed pelo módulo, relógio congelado e validadores; sond
   assert.ok(porte.includes("SUMMA_NATIVO_LADO_PROVA: 'leitor-sel'"), 'porte: reusa a sonda leitor-sel existente');
 });
 
+test('porte b11sel tinta: um arrasto por ciclo, limpa no branco e refaz sem o snapshot `usar`', () => {
+  const fonte = readFileSync(path.join(SCRIPTS, 'provar-tauri-b11sel.mjs'), 'utf8');
+  const inicio = fonte.indexOf('/* Tinta:');
+  const fim = fonte.indexOf("validarDialogoNotas(dialogo, {lado: 'porte', tema: TEMA});", inicio);
+  assert.ok(inicio >= 0 && fim > inicio, 'bloco da tinta presente no roteiro do porte');
+  const bloco = fonte.slice(inicio, fim);
+  const contar = (texto, trecho) => texto.split(trecho).length - 1;
+  assert.ok(!fonte.includes('rodada < 3'), 'o laço de três arrastos cegos saiu do roteiro');
+  assert.equal(contar(bloco, 'arrastarSelecao(pid, pronta.linha, pronta.innerW, pronta.innerH)'), 1,
+    'um único arrasto por tentativa no bloco da tinta');
+  assert.match(fonte, /const pontoBranco = \{x: Math\.round\(pronta\.linha\.x \+ pronta\.linha\.w \/ 2 \+ 32\), y: Math\.round\(pronta\.linha\.y\)\};/,
+    'ponto de limpeza no branco à direita da linha, dentro de .pdf-page e fora dos spans');
+  assert.match(bloco, /clicarPonto\(pid, pontoBranco, pronta\.innerW, pronta\.innerH\);\n\s+await esperar\(500\);\n\s+arrastarSelecao\(/,
+    'antes de cada arrasto limpa a seleção com clique no branco');
+  assert.match(bloco, /gestos\(pid, \['key', 'esc'\]\)/, 'fecha com Esc o diálogo aberto com quote ruim');
+  assert.match(bloco, /gestos\(pid, \['cmdshift', '45'\]\)/, 'reabre o diálogo com ⌘⇧N no ciclo');
+  assert.match(bloco, /for \(let ciclo = 1; ciclo <= 3 && !dialogo; ciclo \+= 1\)/, 'tentativas limitadas a três ciclos');
+  assert.match(bloco, /validarDialogoNotas\(achado, \{lado: 'porte', tema: TEMA\}\);/,
+    'o trecho do diálogo é conferido pelo validador estrito antes de aceitar');
+  assert.ok(!bloco.includes('dialogo.usar') && !bloco.includes('clicarPonto(pid, dialogo.usar'),
+    'não usa o snapshot `usar` como caminho de passe');
+});
+
 test('semente da seleção com study-stats congelado: show e batimento dos dois lados não mudam a projeção travada', async () => {
   const m = await carregarApoio();
   const timerEsperado = {running: true, idle: false, held: false, courseId: 'curso-b1',
