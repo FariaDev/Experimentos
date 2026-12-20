@@ -73,7 +73,9 @@ Para cada coordenada, contei a maior diferença absoluta nos canais RGB; magenta
 | Escuro | 397.865 (43,78%) / 24.436 (2,69%) | 9.548 (5,94%) / 6.231 (3,87%) |
 | Claro | 84.905 (9,34%) / 24.191 (2,66%) | 9.922 (6,17%) / 6.186 (3,85%) |
 
-A caixa mede 500 × 319,5 px CSS na 1.5.3 e 500 × 319 no porte, nos dois temas. Os mapas mostram diferenças em glifos, contornos, sombra, painel do PDF e cromo; no escuro, também há diferenças pequenas em grandes áreas do fundo. No diálogo, as cores computadas coincidem: o fundo escuro é `#393939`, o campo é `#161616`, o texto é `#f4f4f4` e o botão primário usa `#161616` sobre `#e6e6e6`, como na 1.5.3. Contraste texto/fundo 10,50:1, texto/campo 16,45:1 e botão primário 14,50:1. Não encontrei texto ilegível, quebra diferente, elemento ausente ou superfície clara indevida no diálogo escuro; não alterei CSS nem tokens. As medições não equivalem a aceite de paridade visual geral.
+A caixa mede 500 × 319,5 px CSS na 1.5.3 e 500 × 319 no porte, nos dois temas. Dentro do recorte, as diferenças visíveis aparecem sobretudo nas bordas dos glifos, nos contornos e na sombra. Fora dele, também aparecem no painel do PDF e no cromo da janela. O percentual alto do viewport escuro não indica uma troca de cores do diálogo: 357.254 dos 397.865 pixels diferentes (89,79%) variam apenas 1 nível RGB, espalhados principalmente pelo fundo. No claro, 48.949 dos 84.905 pixels diferentes (57,65%) variam apenas 1 nível.
+
+As cores computadas de fundo, texto, campo e botão coincidem entre os apps nos dois temas. No escuro, o fundo é `#393939`, o campo é `#161616`, o texto é `#f4f4f4` e o botão primário usa `#161616` sobre `#e6e6e6`. Os contrastes são 10,50:1 para texto/fundo, 16,45:1 para texto/campo e 14,50:1 para o botão. As diferenças medidas não se traduziram em defeito no diálogo: não houve texto ilegível, quebra diferente, elemento ausente ou superfície clara indevida, e o formulário abriu, salvou e recuperou a nota nos dois temas. Por isso, não alterei CSS nem tokens. Isso não equivale a paridade visual pixel a pixel do aplicativo.
 
 ### Suítes e pendências
 
@@ -90,4 +92,16 @@ A caixa mede 500 × 319,5 px CSS na 1.5.3 e 500 × 319 no porte, nos dois temas.
 
 O [CI desta branch](https://github.com/FariaDev/Experimentos/actions/workflows/summa-nativo-tauri-builds.yml?query=branch%3Adevin%2Ffix-anotacao-linux) é a fonte de resultados para Linux, macOS e Windows. Em cada linha da matriz roda `npm test`, fidelidade, sintaxe, paridade, provas Bend obrigatórias, tear e `cargo test --locked --release --features tauri/custom-protocol` sem filtro de teste. A interface não foi exercitada no macOS ou Windows nesta sessão; a prova Linux não cobre seleção de trecho nem desenho de marca.
 
-**Para ficar pronta:** três tentativas verdes de Node e Rust nos três sistemas no SHA final, verificáveis no CI da branch. Nenhum item de `PARIDADE.md` foi marcado como fechado.
+#### CI da rodada 4
+
+Na [tentativa 1](https://github.com/FariaDev/Experimentos/actions/runs/50653551759/attempts/1), no SHA de código `362658b51c8e142b44083fd19c8478a93c898e45`, a matriz principal estava assim no fechamento deste relatório:
+
+| Sistema | Checagem rápida | Job completo |
+| --- | --- | --- |
+| Linux | [Verde](https://github.com/FariaDev/Experimentos/actions/runs/50653551759/job/156300366661) | [Verde — Node e Rust](https://github.com/FariaDev/Experimentos/actions/runs/50653551759/job/156313531954) |
+| Windows | [Verde](https://github.com/FariaDev/Experimentos/actions/runs/50653551759/job/156300366674) | [Verde — Node e Rust](https://github.com/FariaDev/Experimentos/actions/runs/50653551759/job/156313531893) |
+| macOS | [Verde](https://github.com/FariaDev/Experimentos/actions/runs/50653551759/job/156300366643) | [Em andamento — etapas Node e Rust verdes](https://github.com/FariaDev/Experimentos/actions/runs/50653551759/job/156313531948) |
+
+Também passaram a [verificação de SHA](https://github.com/FariaDev/Experimentos/actions/runs/50653551759/job/156300314319), o [teste Linux com dois monitores](https://github.com/FariaDev/Experimentos/actions/runs/50653551759/job/156300314636) e o [teste Linux de notificações](https://github.com/FariaDev/Experimentos/actions/runs/50653551759/job/156300366608). O job completo de macOS saiu da fila após a espera prolongada e ainda não tinha conclusão registrada. Não houve reruns. Este commit altera só o relatório; os links identificam o SHA de código testado.
+
+**Status: parcial.** Falta verificar a conclusão verde do job completo de macOS e da tentativa 1 e obter mais duas tentativas completas verdes nos três sistemas no mesmo SHA de código. Nenhum item de `PARIDADE.md` foi marcado como fechado.
