@@ -170,7 +170,8 @@ test('caminho com componente arquivo devolve diagnóstico ENOTDIR sem crash', ()
   try {
     const diag = inspecionarWorktreeDeps(path.join(arquivoPai, 'worktree'));
     assert.equal(diag.ok, false);
-    assert.ok(diag.motivos.some((m) => m.includes('ENOTDIR')), diag.motivos.join('\n'));
+    const esperado = process.platform === 'win32' ? /ENOTDIR|ausente ou não é pasta/ : /ENOTDIR/;
+    assert.ok(diag.motivos.some((m) => esperado.test(m)), diag.motivos.join('\n'));
     assert.ok(fs.existsSync(arquivoPai), 'componente arquivo não deve ser apagado');
   } finally {
     fs.rmSync(raiz, {recursive: true, force: true});

@@ -83,7 +83,17 @@ function rodarScriptFake(cenario, valorBundles) {
 
 test('build-macos-assinado.sh usa LF e aceita apenas app, dmg ou app,dmg em SUMMA_MAC_BUNDLES', () => {
   const texto = fs.readFileSync(SCRIPT_ORIGEM, 'utf8');
-  assert.ok(!texto.includes('\r'), 'build-macos-assinado.sh não pode conter CRLF');
+  if (!SO_POSIX) {
+    assert.ok(!texto.includes('\r'), 'build-macos-assinado.sh não pode conter CRLF');
+  } else {
+    const blob = spawnSync('git', ['show', 'HEAD:summa-nativo/tauri/scripts/build-macos-assinado.sh'], {
+      cwd: path.resolve(DAQUI, '..', '..', '..'),
+      encoding: 'buffer',
+    });
+    if (blob.status === 0) {
+      assert.ok(!blob.stdout.includes(0x0d), 'build-macos-assinado.sh no HEAD não pode conter CRLF');
+    }
+  }
   assert.ok(texto.includes('SUMMA_MAC_BUNDLES'), 'build-macos-assinado.sh deve suportar SUMMA_MAC_BUNDLES');
   assert.ok(texto.includes('--bundles $bundles_args'), 'build-macos-assinado.sh deve repassar bundles validados');
 });

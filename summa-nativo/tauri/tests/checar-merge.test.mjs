@@ -24,7 +24,7 @@ function caminhoCascaFs(dir) {
 
 /** Executa git num repo temporário com identidade local fixa. @param {string} cwd @param {string[]} args */
 function gitTemp(cwd, args) {
-  return execFileSync('git', ['-c', 'user.name=Teste', '-c', 'user.email=teste@local', ...args], {
+  return execFileSync('git', ['-c', 'user.name=Teste', '-c', 'user.email=teste@local', '-c', 'core.autocrlf=false', ...args], {
     cwd,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
