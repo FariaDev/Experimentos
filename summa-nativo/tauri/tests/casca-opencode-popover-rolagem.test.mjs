@@ -72,9 +72,15 @@ test('gate de motor: win32 não insere nada e mantém content-visibility:auto; d
     if (plataforma === 'darwin') {
       assert.ok(estilo.textContent.includes('.model-pop .model-list{padding-right:4px}'),
         'darwin: compensa os 2px a mais da barra thin do WebKit (13px × 11px do Chromium) para a linha medir 293px como na fiel');
+      assert.ok(!estilo.textContent.includes('.pdf-viewport') && !estilo.textContent.includes('padding-right:17px'),
+        'darwin: sem regra Linux (.pdf-viewport/17px)');
     } else {
       assert.ok(!estilo.textContent.includes('.model-pop .model-list{padding-right:4px}'),
-        'linux: padding-right:4px não aplica (barra do WebKitGTK ainda não medida)');
+        'linux: padding-right:4px do macOS não aplica');
+      assert.ok(estilo.textContent.includes('.model-pop .model-list{padding-right:17px}'),
+        'linux: padding-right 17px (6+11) leva a linha overlay de 304px aos 293px da fiel');
+      assert.ok(!estilo.textContent.includes('.pdf-viewport'),
+        'linux: .pdf-viewport fica fora deste lote (só .model-list 293px)');
     }
     assert.ok(!estilo.textContent.includes('.model-row[data-row]{content-visibility:visible'),
       'não sobrescreve a regra base .model-row[data-row] do CSS vendorizado');
@@ -116,6 +122,8 @@ test('altura do título deriva das métricas da IBM Plex Sans (11px → 14.5px, 
   assert.ok(!shim.includes('function aplicarEstiloModelosRolagem()'), 'função antiga sem gate removida do shim');
   assert.ok(casca.includes('function aplicarCorrecoesModelosRolagem(') && casca.includes('shim-modelos-rolagem'),
     'casca.html gerado embute o módulo e o style');
+  assert.ok(casca.includes('.model-pop .model-list{padding-right:17px}'),
+    'casca.html gerado embute a regra Linux da barra do popover (293px)');
 });
 
 test('materialização replica a proximidade do Chromium em lote e corrige desbloqueio prévio do WebKit', () => {
