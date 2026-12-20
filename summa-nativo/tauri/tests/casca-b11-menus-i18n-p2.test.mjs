@@ -82,7 +82,9 @@ test('P2-5 redirect do main.js usa o idioma resolvido do host', () => {
 test('P2-13/P2-14/P2-10 fiação Rust presente nas fontes', () => {
   const janela = lerTauri('src-tauri/src/janela.rs');
   assert.match(janela, /OkCancelCustom\(texto_cancelar, confirmar\.clone\(\)\)/, 'ordem [cancelar, confirmar]');
-  assert.match(janela, /blocking_show_with_result\(\)/, 'resultado pelo rótulo, não pela posição');
+  assert.match(janela, /rotulo_do_resultado_confirmacao\(/, 'resultado pelo rótulo, não pela posição');
+  assert.doesNotMatch(janela, /blocking_show_with_result\(/, 'sem o remap OkCancelCustom do plugin');
+  assert.match(janela, /dialogo_confirmar_nativo\(/, 'provedor rfd direto nos 3 SO');
   assert.doesNotMatch(janela, /\.title\("Chat lateral"\)/, 'sem título PT fixo na lateral');
   assert.match(janela, /url_da_lateral\(/, 'lateral abre com ?lang=');
   const lib = lerTauri('src-tauri/src/lib.rs');
