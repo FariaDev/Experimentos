@@ -5,7 +5,7 @@
 | Critério | Evidência desta rodada |
 | --- | --- |
 | L1148 — Configurações inteiras, nos dois temas, com o mesmo tamanho de janela | 10 pares por tema nas seis seções, com rolagem até o fim nas quatro seções longas. Nenhum par pixel-idêntico. Legenda clássica Win32 do porte medida; falta medida DOM da rolagem clássica do porte. Amostra de navegação com NVDA executada. |
-| L1148 — Salvar provedores pela interface | OpenAI, tema claro: ambos gravaram a chave sintética no armazenamento do fake persistente e mostraram “Conectado” após reiniciar. Com o fake original, em memória, só a 1.5.3 manteve “Conectado” logo após a submissão; não é prova de perda com o OpenCode real. |
+| L1148 — Salvar provedores pela interface | OpenAI, nos dois temas: ambos gravaram a chave sintética no armazenamento do fake persistente e mostraram “Conectado” após reiniciar. Com o fake original, em memória, só a 1.5.3 manteve “Conectado” logo após a submissão no claro; não é prova de perda com o OpenCode real. |
 | L1177 — Todos os atalhos da 1.5.3, incluindo Shift e Alt, conflito e persistência no editor | Cinco pares por tema para Guia e editor. Remapeamento acionou Configurações após reinício nos dois apps e temas. Menu pareado nos dois temas. As sondas de teclado no claro registram resultados e lacunas por gesto; catálogo completo não comprovado. |
 
 Consulta inicial: `summa-nativo/fase-1/{ESTADO,PARIDADE,DEVIN}.md`, resumos das três rodadas, provas anteriores de paridade visual e atalhos Windows. O plano `orq5/plano-reabertos-20-12.md` não está no topo testado. As provas anteriores não substituem a recaptura neste SHA. Nenhum item de paridade foi alterado.
@@ -65,7 +65,14 @@ Em perfis separados dos pares de Configurações, habilitei o Tutor e usei o Ope
 }
 ```
 
-Isso demonstra que os dois apps enviam a chave e recuperam o status após o restart quando o servidor persiste a conexão. O arquivo é do fixture, não o `config.json` do Summa nem o armazenamento de credenciais do OpenCode de produção; esse armazenamento, os demais provedores e o tema escuro não foram provados neste ensaio.
+No escuro, repeti a submissão por Enter em perfis novos: ambos mostraram “Conectado” e voltaram ao mesmo estado após reiniciar, sem redigitar. Também aqui cada perfil persistiu a chave sintética conferida (redigida no extrato acima), com 1 POST e 3 GETs de integração por app, duas instâncias do fake na 1.5.3 e três no porte.
+
+| Estado “Conectado” após reinício | 1.5.3 | Porte | Pixels RGB diferentes (1200×820) |
+|---|---|---|---:|
+| Claro | [Captura](prova-r4-13-windows/fiel-claro-provedor-persistido.png) | [Captura](prova-r4-13-windows/porte-claro-provedor-persistido.png) | 55.311 (5,621%) |
+| Escuro | [Captura](prova-r4-13-windows/fiel-escuro-provedor-persistido.png) | [Captura](prova-r4-13-windows/porte-escuro-provedor-persistido.png) | 113.944 (11,580%) |
+
+Isso demonstra que os dois apps enviam a chave e recuperam o status após reiniciar quando o servidor persiste a conexão. O arquivo é do fixture, não o `config.json` do Summa nem o armazenamento de credenciais do OpenCode de produção; esse armazenamento e os demais provedores não foram provados neste ensaio.
 
 ## Atalhos
 
