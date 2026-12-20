@@ -562,7 +562,7 @@ function criarAmbienteLateral(/** @type {ReturnType<typeof baseLateral>} */ base
   return {lateral, chamadas};
 }
 
-test('shim lateral: nova fala do aluno no descritor carrega uuid local e serverId do motor', async () => {
+test('shim lateral: .turn carrega uuid local; descritor lateral grava serverId sem uuid', async () => {
   const base = baseLateral('identidade');
   const {lateral, chamadas} = criarAmbienteLateral(base);
   const aberto = await lateral.metodos.sidechatOpen({refs: []});
@@ -584,6 +584,7 @@ test('shim lateral: nova fala do aluno no descritor carrega uuid local e serverI
   const lateralSalvo = JSON.parse(fs.readFileSync(lateralFile, 'utf8'));
   const falaLateral = lateralSalvo.messages.find((/** @type {any} */ m) => m.role === 'user' && m.content?.[0]?.text?.includes('pergunta do lateral'));
   assert.ok(falaLateral, 'fala do aluno no descritor lateral');
-  assert.equal(falaLateral.uuid, falaPendente.uuid, 'mesmo uuid local no descritor lateral');
+  assert.deepEqual(Object.keys(falaLateral), ['role', 'content', 'serverId'], 'fala do descritor lateral grava os campos da 1.5.3');
+  assert.equal(Object.hasOwn(falaLateral, 'uuid'), false, 'uuid local mora no .turn, não no descritor lateral (sidechat-manager.cjs:605)');
   assert.equal(falaLateral.serverId, idMotor, 'mesmo serverId no descritor lateral');
 });
