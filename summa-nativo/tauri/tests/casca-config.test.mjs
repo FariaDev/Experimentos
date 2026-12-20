@@ -337,11 +337,15 @@ test('fabrica: executavel so muda pelo seletor (keepSaved fiel)', async () => {
   assert.equal(disco.config.opencodePath, '');
   // pelo seletor (invoke fake do diálogo): fica
   const invokeOriginal = deps.invoke;
-  deps.invoke = async (comando, args) => (comando === 'casca_escolher'
-    ? {caminho: '/novo/opencode', nativo: false}
-    : invokeOriginal(comando, args));
+  let campoEscolhido;
+  deps.invoke = async (comando, args) => {
+    if (comando !== 'casca_escolher') return invokeOriginal(comando, args);
+    campoEscolhido = args?.campo;
+    return {caminho: '/novo/opencode', nativo: false};
+  };
   const escolhido = await fabrica.metodos.pickExecutable('opencode');
   assert.equal(escolhido, '/novo/opencode');
+  assert.equal(campoEscolhido, 'opencode', 'o host recebe qual executável o seletor entregou');
   const relido = await fabrica.metodos.getConfig();
   await fabrica.metodos.saveConfig({...relido.config, opencodePath: escolhido});
   assert.equal(disco.config.opencodePath, '/novo/opencode');
@@ -349,6 +353,30 @@ test('fabrica: executavel so muda pelo seletor (keepSaved fiel)', async () => {
   const deNovo = await fabrica.metodos.getConfig();
   await fabrica.metodos.saveConfig({...deNovo.config, opencodePath: '/outro/opencode'});
   assert.equal(disco.config.opencodePath, '/novo/opencode');
+});
+
+test('fabrica: saveConfig adota o objeto efetivo devolvido pelo Rust', async () => {
+  const {deps, disco} = depsFalsosMetodos();
+  disco.config = {
+    vaultPath: '/tmp/cofre', runtimePath: '', piPath: '', claudePath: '',
+    xournalPath: '', opencodePath: '/salvo/opencode', courses: [], hiddenCourses: [], desk: {},
+  };
+  const invokeBase = deps.invoke;
+  deps.invoke = async (comando, args) => {
+    if (comando === 'casca_escolher') return {caminho: '/novo/opencode', nativo: true};
+    if (comando !== 'casca_config_gravar') return invokeBase(comando, args);
+    /* Rust sem o caminho na memória da sessão: o keepSaved da fronteira
+       manda o salvo de volta, e a memória do renderer não pode ficar no /novo. */
+    const efetiva = {...JSON.parse(args.configJson), opencodePath: '/salvo/opencode'};
+    disco.config = efetiva;
+    return efetiva;
+  };
+  const fabrica = criarMetodosConfig(deps);
+  const inicial = await fabrica.metodos.getConfig();
+  const escolhido = await fabrica.metodos.pickExecutable('opencode');
+  const salvo = await fabrica.metodos.saveConfig({...inicial.config, opencodePath: escolhido});
+  assert.equal(salvo.config.opencodePath, '/salvo/opencode');
+  assert.equal(fabrica.configGuardadaAtual().opencodePath, '/salvo/opencode');
 });
 
 test('fabrica: config do disco preserva xournalPath salvo/autodetectado no payload inicial', async () => {

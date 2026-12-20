@@ -587,27 +587,42 @@ pub fn casca_abrir_log() -> Result<ResultadoLog, String> {
     Ok(ResultadoLog { ok: true, caminho: legivel })
 }
 
-/// O `open-xournal` fiel (`shell.openPath` fora do Linux; `spawn` do binário
-/// no Linux) como comando genérico: abre o caminho no aplicativo padrão do
-/// SO. Vazio é recusa nomeada no formato do porte; o chamador traduz a falha
-/// no texto catalogado `err.xournal.launchFailed`.
-#[tauri::command]
-pub fn casca_abrir_caminho(caminho: String) -> Result<(), String> {
-    if caminho.trim().is_empty() {
+fn abrir_xournal_alvo(alvo: &str) -> Result<(), String> {
+    if alvo.trim().is_empty() {
         return Err(format!(
-            "casca_abrir_caminho: recebido {caminho:?}; esperado caminho não vazio para abrir"
+            "casca_abrir_caminho: recebido {alvo:?}; esperado caminho não vazio para abrir"
         ));
     }
     #[cfg(target_os = "linux")]
-    let resultado = std::process::Command::new(&caminho)
+    let resultado = std::process::Command::new(alvo)
         .spawn()
         .map(|_| ())
         .map_err(|e| e.to_string());
     #[cfg(not(target_os = "linux"))]
-    let resultado = crate::abrir_so::abrir_caminho(std::path::Path::new(&caminho));
+    let resultado = crate::abrir_so::abrir_caminho(std::path::Path::new(alvo));
     resultado.map_err(|e| {
-        format!("casca_abrir_caminho: recebido caminho {caminho:?}; esperado abertura aceita pelo sistema: {e}")
+        format!("casca_abrir_caminho: recebido caminho {alvo:?}; esperado abertura aceita pelo sistema: {e}")
     })
+}
+
+/// O `open-xournal` fiel sem caminho vindo do renderer: o alvo sai do
+/// `config.json` isolado, da autodetecção do Linux ou do `.app` padrão do
+/// macOS. Manter o nome do IPC evita uma migração fora do escopo; o campo
+/// `caminho` que versões antigas enviavam passa a ser ignorado.
+#[tauri::command]
+pub fn casca_abrir_caminho(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    executaveis: tauri::State<'_, crate::executaveis::EstadoExecutaveis>,
+) -> Result<(), String> {
+    let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
+    let alvo = crate::executaveis::resolver_xournal_alvo_do_dir(&dir, &executaveis);
+    if alvo.is_empty() {
+        return Err(
+            "casca_abrir_caminho: Xournal++ não configurado; esperado xournalPath válido ou /Applications/Xournal++.app"
+                .to_string(),
+        );
+    }
+    abrir_xournal_alvo(&alvo)
 }
 
 #[cfg(test)]
@@ -889,9 +904,9 @@ mod testes_desklog {
 
     #[test]
     fn abrir_caminho_vazio_recusa_nomeado() {
-        let erro = casca_abrir_caminho(String::new()).unwrap_err();
+        let erro = abrir_xournal_alvo("").unwrap_err();
         assert!(erro.contains("esperado caminho não vazio"), "erro: {erro}");
-        let erro_espacos = casca_abrir_caminho("   ".to_string()).unwrap_err();
+        let erro_espacos = abrir_xournal_alvo("   ").unwrap_err();
         assert!(erro_espacos.contains("esperado caminho não vazio"), "erro: {erro_espacos}");
     }
 }

@@ -473,6 +473,10 @@ test('D29: desk.components pelo shim-boot devolve as linhas do bundle (sem Node 
   assert.equal(xournal.state, 'unknown');
   assert.equal(xournal.hint, '');
   assert.equal(invocador.contadores.pagina, 0);
+  const versao = invocador.comandos.find(([comando]) => comando === 'casca_xournal_versao');
+  const argsVazio = versao?.[1] == null
+    || (typeof versao?.[1] === 'object' && !Array.isArray(versao[1]) && Object.keys(versao[1]).length === 0);
+  assert.ok(argsVazio, 'a versão do Xournal++ é resolvida no Rust, sem {alvo} do renderer');
 });
 
 test('D29: verificar agora busca a última, compara e o cache em memória dispensa a rede seguinte', async () => {

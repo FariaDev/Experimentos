@@ -311,7 +311,7 @@ export function criarComponentesAtualizador(deps) {
       manual, testMode: fatos.testMode === true, systemNode: fatos.systemNode === true,
       platform: fatos.platform,
       opencodeVersion: String(opencode.versao || ''), opencodeFound: opencode.encontrado === true,
-      lerVersaoXournal: async (alvo) => String(await deps.invoke('casca_xournal_versao', {alvo}) || ''),
+      lerVersaoXournal: async () => String(await deps.invoke('casca_xournal_versao') || ''),
       buscarLocalizacaoUltima: async () => String(await deps.invoke('casca_xournal_ultima_pagina') || ''),
       buscarJsonUltima: buscarJsonCompartilhado,
       gravarUltima: fatos.gravarUltima,

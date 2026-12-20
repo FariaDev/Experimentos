@@ -465,16 +465,35 @@ export function criarMetodosConfig(deps) {
   }
 
   /**
-   * Um diálogo de arquivo/pasta pela costura única do Rust.
+   * Um diálogo de arquivo/pasta pela costura única do Rust. `campo` identifica
+   * ao host qual executável o seletor entregou (sem ele, o Rust não lembra o
+   * caminho — a regra fail-closed do S1-A).
    * @param {'pdf' | 'pasta' | 'xopp' | 'executavel'} tipo
    * @param {string} titulo
+   * @param {string} [campo]
    * @returns {Promise<string | null>}
    */
-  async function invocarEscolha(tipo, titulo) {
-    const resposta = /** @type {any} */ (await deps.invoke('casca_escolher', {tipo, titulo}));
+  async function invocarEscolha(tipo, titulo, campo) {
+    const resposta = /** @type {any} */ (await deps.invoke('casca_escolher', {tipo, titulo, ...(campo ? {campo} : {})}));
     const caminho = resposta && typeof resposta.caminho === 'string' ? resposta.caminho : null;
     deps.registrarReal(`escolher:${tipo}`, resposta?.nativo === true ? 'painel nativo' : (caminho ? 'costura de prova' : 'cancelado'));
     return caminho;
+  }
+
+  /**
+   * O objeto realmente gravado pelo Rust. Harnesses antigos devolviam
+   * `undefined`/`{ok:true}` no invoke falso; neles vale o objeto enviado.
+   * @param {unknown} retorno
+   * @param {Record<string, any>} enviada
+   * @returns {Record<string, any>}
+   */
+  function configGravadaEfetiva(retorno, enviada) {
+    const registro = retorno && typeof retorno === 'object' && !Array.isArray(retorno)
+      ? /** @type {Record<string, any>} */ (retorno)
+      : null;
+    const pareceConfig = !!registro && typeof registro.vaultPath === 'string'
+      && typeof registro.runtimePath === 'string' && Array.isArray(registro.courses);
+    return pareceConfig ? registro : enviada;
   }
 
   /**
@@ -532,6 +551,7 @@ export function criarMetodosConfig(deps) {
         deps.registrarReal('saveConfig', 'legado B.1 (descarta, como antes)');
         return deps.dadosLegados(deps.lerEstado());
       }
+      let gravadaConfig;
       const normalizada = normalizarConfig(recebida, {
         guardada: configGuardada,
         entregues: executaveisEntregues,
@@ -557,7 +577,7 @@ export function criarMetodosConfig(deps) {
         entregues: executaveisEntregues,
       });
       try {
-        await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(salva)});
+        gravadaConfig = await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(salva)});
       } catch (erro) {
         /* boot-ipc-host.mts:145: o código do erro vai ao log, nunca à tela; a
            mensagem da tela continua a mesma (o Rust manda {message, code}). */
@@ -570,18 +590,19 @@ export function criarMetodosConfig(deps) {
       /* boot-ipc-host.mts:149: o save bem-sucedido vai ao log fiel. */
       registrarLogFiel('config', 'info', 'configurações salvas');
       const anterior = configGuardada;
-      const mudouOpenCode = salva.opencodePath !== anterior?.opencodePath;
-      configGuardada = salva;
+      const efetiva = configGravadaEfetiva(gravadaConfig, salva);
+      const mudouOpenCode = efetiva.opencodePath !== anterior?.opencodePath;
+      configGuardada = efetiva;
       await atualizarVaultExiste();
       /* `boot-ipc-host.mts:152`: `live.courses = mergeCourses(live.config, appendLog)`
          depois de gravar. */
-      atualizarCursosVivos(salva, plataforma);
+      atualizarCursosVivos(efetiva, plataforma);
       /* Fiel `save-config` (`boot-ipc-host.mts:151-153`): depois de gravar a
          config com sucesso, `stopBridge('configuração salva')` antes de aplicar. */
       if (typeof deps.invalidarConnect === 'function') deps.invalidarConnect('configuração salva');
       deps.registrarReal('saveConfig', 'config.json isolado gravado');
       // B.9: o menu nativo guarda a flag do Conferir e o nome do app.
-      if (typeof deps.aoSalvarConfig === 'function') await deps.aoSalvarConfig(salva, mudouOpenCode);
+      if (typeof deps.aoSalvarConfig === 'function') await deps.aoSalvarConfig(efetiva, mudouOpenCode);
       return construirDadosIniciais();
     }),
     switchCourse: async (/** @type {any} */ id) => {
@@ -727,7 +748,7 @@ export function criarMetodosConfig(deps) {
       if (tipo !== 'xournal' && tipo !== 'opencode') {
         throw new Error(`Tipo de executável desconhecido: ${String(tipo)}. Use xournal ou opencode.`);
       }
-      const caminho = await invocarEscolha('executavel', tituloDoExecutavel(tipo));
+      const caminho = await invocarEscolha('executavel', tituloDoExecutavel(tipo), tipo);
       if (caminho) {
         const campo = tipo === 'xournal' ? 'xournalPath' : 'opencodePath';
         if (!executaveisEntregues.has(campo)) executaveisEntregues.set(campo, new Set());
@@ -753,13 +774,14 @@ export function criarMetodosConfig(deps) {
         {...base, desk: {...base.desk, calculator: visivel === true}},
         {guardada: base, entregues: executaveisEntregues},
       );
+      let gravada;
       try {
-        await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
+        gravada = await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(normalizada)});
       } catch (erro) {
         deps.registrarChamada('setCalculatorVisibleFalha', mensagemDoErroInvoke(erro));
         return;
       }
-      configGuardada = normalizada;
+      configGuardada = configGravadaEfetiva(gravada, normalizada);
     },
     badge: async (/** @type {any} */ total) => {
       deps.registrarReal('badge', String(total));
@@ -862,11 +884,12 @@ export function criarMetodosConfig(deps) {
     if (!configGuardada || modo !== 'config') return null;
     const base = configGuardada;
     const next = normalizarConfig({...base, courses: [...(Array.isArray(base.courses) ? base.courses : []), curso]}, {guardada: base});
-    await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(next)});
-    configGuardada = next;
+    const gravada = await deps.invoke('casca_config_gravar', {configJson: JSON.stringify(next)});
+    const efetiva = configGravadaEfetiva(gravada, next);
+    configGuardada = efetiva;
     await atualizarVaultExiste();
-    atualizarCursosVivos(next, plataformaConfig());
-    return next;
+    atualizarCursosVivos(efetiva, plataformaConfig());
+    return efetiva;
   };
   return {
     metodos, construirDadosIniciais, carregarConfig, configGuardadaAtual, configSemMaterias,

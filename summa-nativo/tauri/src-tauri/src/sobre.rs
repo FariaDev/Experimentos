@@ -251,11 +251,10 @@ fn rodar_versao_com_prazo(programa: &str, args: &[&str], prazo_ms: u64, teto_byt
     }
 }
 
-/// A versão instalada do Xournal++ no alvo que o shim resolveu: no macOS,
+/// A versão instalada do Xournal++ no alvo resolvido pelo host: no macOS,
 /// o `CFBundleShortVersionString` do `Info.plist` do `.app`; fora dele, o
 /// `<alvo> --version`. Alvo vazio ou ilegível devolve vazio (desconhecida).
-#[tauri::command]
-pub fn casca_xournal_versao(alvo: String) -> String {
+fn versao_xournal_de_alvo(alvo: &str) -> String {
     let alvo = alvo.trim();
     if alvo.is_empty() {
         return String::new();
@@ -274,6 +273,17 @@ pub fn casca_xournal_versao(alvo: String) -> String {
         }
         rodar_versao_com_prazo(alvo, &["--version"], 8000, 4096)
     }
+}
+
+/// Versão do Xournal++ sem alvo vindo do renderer: o host resolve a config
+/// isolada, a autodetecção do Linux ou o `.app` padrão do macOS.
+#[tauri::command]
+pub fn casca_xournal_versao(estado: tauri::State<'_, crate::EstadoConfig>) -> String {
+    let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
+    let (plataforma, detectado) = crate::executaveis::ambiente_xournal();
+    let config = crate::config::config_json_do_dir(&dir);
+    let alvo = crate::executaveis::resolver_xournal_alvo(config.as_ref(), plataforma, &detectado);
+    versao_xournal_de_alvo(&alvo)
 }
 
 /// Os fatos do OpenCode do painel: o binário que o porte já detecta no
@@ -586,8 +596,8 @@ pub async fn casca_xournal_ultima_json() -> Result<String, String> {
 mod test_sobre {
     use super::{
         atraso_para_retry, buscar_json_ultimo, buscar_localizacao_ultima, caminho_alvo_app,
-        casca_xournal_versao, extrair_versao_plist, extrair_versao_plist_binario,
-        rodar_versao_com_prazo, status_transitorio_para_retry, versao_plist_de_bytes,
+        extrair_versao_plist, extrair_versao_plist_binario, rodar_versao_com_prazo,
+        status_transitorio_para_retry, versao_plist_de_bytes, versao_xournal_de_alvo,
     };
     use std::time::Duration;
     use std::io::{Read, Write};
@@ -610,8 +620,8 @@ mod test_sobre {
 
     #[test]
     fn versao_xournal_sem_alvo_devolve_vazio() {
-        assert_eq!(casca_xournal_versao(String::new()), "");
-        assert_eq!(casca_xournal_versao("  ".to_string()), "");
+        assert_eq!(versao_xournal_de_alvo(""), "");
+        assert_eq!(versao_xournal_de_alvo("  "), "");
     }
 
     #[test]

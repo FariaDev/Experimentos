@@ -25,6 +25,10 @@ let lida = {existe: true, config: {xournalPath: ''}, vault_existe: false, caminh
 let falharConfigLer = false;
 /** @type {Array<[string, any]>} */
 const comandos = [];
+/* `invoke('comando')` do @tauri-apps/api entrega `{}` ao internals; zero-arg
+   aqui significa sem caminho/alvo controlado pelo renderer. */
+const semArgumentos = (/** @type {any} */ args) => args == null
+  || (typeof args === 'object' && !Array.isArray(args) && Object.keys(args).length === 0);
 let estadoSrv = null;
 
 globalThis.window = globalThis;
@@ -71,18 +75,20 @@ const ultimoArg = (comando, campo) => {
   return campo ? chamada?.[1]?.[campo] : chamada?.[1];
 };
 
-test('openXournal usa ConfigLida.config.xournalPath salvo', async () => {
+test('openXournal usa ConfigLida.config.xournalPath salvo na UX e abre zero-arg', async () => {
   lida = {existe: true, config: {xournalPath: '/opt/xournalpp'}, vault_existe: false};
   comandos.length = 0;
   await desk.openXournal();
-  assert.equal(ultimoArg('casca_abrir_caminho', 'caminho'), '/opt/xournalpp');
+  assert.ok(semArgumentos(ultimoArg('casca_abrir_caminho')));
+  assert.ok(globalThis.window.__deskChamadasBoot.some((linha) => linha.includes('REAL desk.openXournal "/opt/xournalpp"')));
 });
 
-test('openXournal: Linux virgem (existe false, config null) usa xournal_path_linux detectado', async () => {
+test('openXournal: Linux virgem usa xournal_path_linux na UX e abre zero-arg', async () => {
   lida = {existe: false, config: null, vault_existe: false, xournal_path_linux: '/usr/bin/xournalpp'};
   comandos.length = 0;
   await desk.openXournal();
-  assert.equal(ultimoArg('casca_abrir_caminho', 'caminho'), '/usr/bin/xournalpp');
+  assert.ok(semArgumentos(ultimoArg('casca_abrir_caminho')));
+  assert.ok(globalThis.window.__deskChamadasBoot.some((linha) => linha.includes('REAL desk.openXournal "/usr/bin/xournalpp"')));
 });
 
 test('openXournal: vazio, ausente, config null, invoke falho e formato antigo recusam o pathMissing fiel', async () => {
@@ -116,7 +122,7 @@ test('components: a linha do Xournal++ recebe ConfigLida.config.xournalPath', as
   const xournal = rows.find((/** @type {any} */ r) => r.id === 'xournal');
   assert.equal(xournal.version, '1.2.7');
   assert.equal(xournal.hint, '');
-  assert.equal(ultimoArg('casca_xournal_versao', 'alvo'), '/usr/bin/xournalpp');
+  assert.ok(semArgumentos(ultimoArg('casca_xournal_versao')));
 });
 
 test('components: Linux virgem usa xournal_path_linux detectado', async () => {
@@ -126,7 +132,7 @@ test('components: Linux virgem usa xournal_path_linux detectado', async () => {
   const xournal = rows.find((/** @type {any} */ r) => r.id === 'xournal');
   assert.equal(xournal.version, '1.2.7');
   assert.equal(xournal.hint, '');
-  assert.equal(ultimoArg('casca_xournal_versao', 'alvo'), '/usr/bin/xournalpp');
+  assert.ok(semArgumentos(ultimoArg('casca_xournal_versao')));
 });
 
 test('components: sem xournalPath no ConfigLida a linha fica sem alvo (Linux)', async () => {
@@ -141,7 +147,7 @@ test('components: sem xournalPath no ConfigLida a linha fica sem alvo (Linux)', 
     const xournal = rows.find((/** @type {any} */ r) => r.id === 'xournal');
     assert.equal(xournal.version, '', JSON.stringify(caso));
     assert.ok(xournal.hint.length > 0, `hint de não configurado em ${JSON.stringify(caso)}`);
-    assert.equal(ultimoArg('casca_xournal_versao', 'alvo'), undefined, `não mede versão sem alvo em ${JSON.stringify(caso)}`);
+    assert.equal(comandos.some(([c]) => c === 'casca_xournal_versao'), false, `não mede versão sem alvo em ${JSON.stringify(caso)}`);
   }
 });
 

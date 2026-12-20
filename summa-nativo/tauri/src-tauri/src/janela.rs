@@ -1370,6 +1370,34 @@ pub(crate) fn registrar_concessao_escolha(
     }
 }
 
+fn campo_executavel(campo: Option<&str>) -> Option<&'static str> {
+    match campo {
+        Some("xournal") => Some("xournalPath"),
+        Some("opencode") => Some("opencodePath"),
+        _ => None,
+    }
+}
+
+fn lembrar_executavel_escolhido(
+    executaveis: &crate::executaveis::EstadoExecutaveis,
+    tipo: &str,
+    campo: Option<&str>,
+    caminho: Option<&str>,
+) {
+    if tipo != "executavel" {
+        return;
+    }
+    let Some(campo) = campo_executavel(campo) else {
+        return;
+    };
+    if let Some(caminho) = caminho.filter(|caminho| !caminho.is_empty()) {
+        executaveis.lembrar(campo, caminho);
+    }
+}
+
+/// Fluxo comum do diálogo sem `State` de Tauri: chamadores internos (como o
+/// "Abrir PDF…" da casca) não fabricam estado gerenciado só para reutilizar
+/// o comando IPC.
 pub(crate) fn escolher_interno(
     app: &AppHandle,
     concessoes: &crate::concessoes::EstadoConcessoes,
@@ -1393,19 +1421,22 @@ pub(crate) fn escolher_interno(
 pub async fn casca_escolher(
     app: AppHandle,
     concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
+    executaveis: tauri::State<'_, crate::executaveis::EstadoExecutaveis>,
     tipo: String,
     titulo: Option<String>,
     filtro: Option<String>,
     campo: Option<String>,
 ) -> Result<Escolha, String> {
-    escolher_interno(
+    let escolha = escolher_interno(
         &app,
         &concessoes,
         &tipo,
         titulo.as_deref(),
         filtro.as_deref(),
         campo.as_deref(),
-    )
+    )?;
+    lembrar_executavel_escolhido(&executaveis, &tipo, campo.as_deref(), escolha.caminho.as_deref());
+    Ok(escolha)
 }
 
 /// Confirmação destrutiva nativa (o `confirmDestructive` do host fiel):
@@ -2331,8 +2362,11 @@ mod testes_janela {
 mod testes_revisor_janela {
     use super::*;
 
+    static TRAVA_ENV_ESCOLHA: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
     fn revisor_p2_costura_aceita_pasta_criar_como_pasta() {
+        let _trava = TRAVA_ENV_ESCOLHA.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!(
             "summa-revisor-pasta-criar-{}",
             std::process::id()
@@ -2348,6 +2382,37 @@ mod testes_revisor_janela {
             Some(Some(dir.to_string_lossy().into_owned())),
             "o diálogo de pasta com criar-pasta-nova usa a mesma costura do tipo pasta"
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn costura_executavel_com_campo_xournal_lembra_e_sem_campo_nao_lembra() {
+        let _trava = TRAVA_ENV_ESCOLHA.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!(
+            "summa-campo-executavel-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let executavel = dir.join("xournalpp-falso");
+        std::fs::write(&executavel, b"#!/bin/sh\n").unwrap();
+        std::env::set_var("SUMMA_NATIVO_CASCA_ESCOLHA", &executavel);
+        let escolhido = escolha_da_costura("executavel").flatten();
+        std::env::remove_var("SUMMA_NATIVO_CASCA_ESCOLHA");
+        let caminho = executavel.to_string_lossy().into_owned();
+        assert_eq!(escolhido.as_deref(), Some(caminho.as_str()));
+
+        let com_campo = crate::executaveis::EstadoExecutaveis::novo();
+        lembrar_executavel_escolhido(&com_campo, "executavel", Some("xournal"), escolhido.as_deref());
+        assert!(com_campo.aceita("xournalPath", &caminho, ""));
+        assert!(!com_campo.aceita("opencodePath", &caminho, ""), "campo xournal não libera opencodePath");
+
+        let sem_campo = crate::executaveis::EstadoExecutaveis::novo();
+        lembrar_executavel_escolhido(&sem_campo, "executavel", None, escolhido.as_deref());
+        assert!(!sem_campo.aceita("xournalPath", &caminho, ""), "sem campo conhecido não lembra");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

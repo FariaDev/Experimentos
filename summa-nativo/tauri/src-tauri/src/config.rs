@@ -342,6 +342,12 @@ fn caminho_config(dir: &str) -> std::path::PathBuf {
     Path::new(dir).join("config.json")
 }
 
+/// O `config.json` isolado já parseado, para os comandos que resolvem um
+/// executável fora da tela de Configurações.
+pub(crate) fn config_json_do_dir(dir: &str) -> Option<Value> {
+    ler_json_objeto(&caminho_config(dir))
+}
+
 pub(crate) fn pasta_curso_do_dir(dir: &str, course_id: &str) -> Option<String> {
     let config = ler_json_objeto(&caminho_config(dir))?;
     if course_id.is_empty() {
@@ -822,10 +828,16 @@ fn config_lida_do_dir(dir: &str, plataforma: &str, detectado_xournal: &str) -> C
 }
 
 #[tauri::command]
-pub fn casca_config_ler(estado: tauri::State<'_, crate::EstadoConfig>) -> ConfigLida {
+pub fn casca_config_ler(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    executaveis: tauri::State<'_, crate::executaveis::EstadoExecutaveis>,
+) -> ConfigLida {
     let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
     let plataforma = std::env::consts::OS;
     let detectado = if plataforma == "linux" { linux_xournal_path() } else { String::new() };
+    if plataforma == "linux" {
+        executaveis.lembrar("xournalPath", &detectado);
+    }
     config_lida_do_dir(&dir, plataforma, &detectado)
 }
 
@@ -1043,30 +1055,62 @@ fn mesclar_extras_config(raw: Option<&Value>, normalizado: Value) -> Value {
     merged
 }
 
-/// Grava o `config.json` isolado (atômico) preservando os extras crus de
-/// `writeConfigPreservingExtras` e devolve o objeto gravado; a normalização
-/// dos campos é do shim, como o `normalize` do host fiel espelhava o núcleo
-/// Bend.
-#[tauri::command]
-pub fn casca_config_gravar(
-    estado: tauri::State<'_, crate::EstadoConfig>,
-    config_json: String,
+/// Cópia do salvo usada na comparação dos executáveis. No Linux, o
+/// `xournalpp` autodetectado entra como valor salvo em memória; sem isto,
+/// a primeira gravação de uma instalação detectada trataria o próprio
+/// caminho entregue pelo host como arbitrário.
+fn salvo_para_executaveis(raw: Option<&Value>, plataforma: &str, detectado_xournal: &str) -> Option<Value> {
+    let mut salvo = raw.cloned()?;
+    preencher_xournal_path_linux(&mut salvo, plataforma, detectado_xournal);
+    Some(salvo)
+}
+
+fn gravar_config_normalizado(
+    dir: &str,
+    mut normalizado: Value,
+    executaveis: &crate::executaveis::EstadoExecutaveis,
+    plataforma: &str,
+    detectado_xournal: &str,
+    em_ingles: bool,
 ) -> Result<Value, ErroConfigGravar> {
-    let normalizado = validar_json_objeto(&config_json, "casca_config_gravar")
-        .map_err(|message| ErroConfigGravar::novo(message, String::new()))?;
-    let dir_recusa = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
-    if let Some(erro) = erro_runtime_diferente(
-        &normalizado, &dir_recusa, crate::idioma_resolvido_do_processo().starts_with("en")) {
+    if let Some(erro) = erro_runtime_diferente(&normalizado, dir, em_ingles) {
         return Err(ErroConfigGravar::novo(erro, String::new()));
     }
-    let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
-    let caminho = caminho_config(&dir);
+    let caminho = caminho_config(dir);
     let raw = ler_json_objeto(&caminho);
+    let salvo = salvo_para_executaveis(raw.as_ref(), plataforma, detectado_xournal);
+    crate::executaveis::keep_saved(&mut normalizado, salvo.as_ref(), executaveis, dir);
     let valor = mesclar_extras_config(raw.as_ref(), normalizado);
     let texto = serde_json::to_string_pretty(&valor).unwrap_or_default();
     gravar_atomico_detalhado(&caminho, texto.as_bytes(), false)
         .map_err(|erro| ErroConfigGravar::novo(erro.mensagem, erro.codigo))?;
     Ok(valor)
+}
+
+/// Grava o `config.json` isolado (atômico) preservando os extras crus de
+/// `writeConfigPreservingExtras` e devolve o objeto gravado; a normalização
+/// dos campos é do shim, como o `normalize` do host fiel espelhava o núcleo
+/// Bend. Os executáveis passam antes pelo `keep_saved` do host: sem esta
+/// fronteira, qualquer webview comprometida trocaria o binário a executar.
+#[tauri::command]
+pub fn casca_config_gravar(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    executaveis: tauri::State<'_, crate::executaveis::EstadoExecutaveis>,
+    config_json: String,
+) -> Result<Value, ErroConfigGravar> {
+    let normalizado = validar_json_objeto(&config_json, "casca_config_gravar")
+        .map_err(|message| ErroConfigGravar::novo(message, String::new()))?;
+    let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
+    let plataforma = std::env::consts::OS;
+    let detectado = if plataforma == "linux" { linux_xournal_path() } else { String::new() };
+    gravar_config_normalizado(
+        &dir,
+        normalizado,
+        &executaveis,
+        plataforma,
+        &detectado,
+        crate::idioma_resolvido_do_processo().starts_with("en"),
+    )
 }
 
 /// `bookmarks.json` isolado (a loja de favoritos por matéria da 1.5.3).
@@ -1382,8 +1426,14 @@ pub fn opencode_no_caminho() -> String {
 }
 
 #[tauri::command]
-pub async fn casca_opencode_detectado() -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(opencode_no_caminho).await.map_err(|e| e.to_string())
+pub async fn casca_opencode_detectado(
+    executaveis: tauri::State<'_, crate::executaveis::EstadoExecutaveis>,
+) -> Result<String, String> {
+    let detectado = tauri::async_runtime::spawn_blocking(opencode_no_caminho)
+        .await
+        .map_err(|e| e.to_string())?;
+    executaveis.lembrar("opencodePath", &detectado);
+    Ok(detectado)
 }
 
 #[cfg(test)]
@@ -2007,6 +2057,84 @@ mod testes {
         gravar_atomico(&alvo, novo).unwrap();
         assert_eq!(std::fs::read(&alvo).unwrap(), novo);
         assert!(sobras_temporarias(&dir).is_empty(), "sem temporário sobrando");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    fn config_minima_executaveis(xournal: &str, opencode: &str, claude: &str) -> Value {
+        serde_json::json!({
+            "vaultPath": "/tmp/cofre",
+            "runtimePath": "",
+            "piPath": "",
+            "claudePath": claude,
+            "xournalPath": xournal,
+            "opencodePath": opencode,
+            "courses": [],
+            "hiddenCourses": [],
+            "desk": {}
+        })
+    }
+
+    fn gravar_config_de_teste(
+        dir: &Path,
+        entrada: Value,
+        executaveis: &crate::executaveis::EstadoExecutaveis,
+        plataforma: &str,
+        detectado: &str,
+    ) -> Value {
+        gravar_config_normalizado(
+            &dir.to_string_lossy(),
+            entrada,
+            executaveis,
+            plataforma,
+            detectado,
+            false,
+        )
+        .expect("gravação da fixture")
+    }
+
+    #[test]
+    fn casca_config_gravar_recusa_troca_arbitraria_de_executaveis_sem_lembrar() {
+        let dir = dir_temporario("config-gravar-executaveis");
+        let salvo = config_minima_executaveis("/salvo/xournalpp", "/salvo/opencode", "/salvo/claude");
+        std::fs::write(dir.join("config.json"), serde_json::to_string_pretty(&salvo).unwrap()).unwrap();
+        let executaveis = crate::executaveis::EstadoExecutaveis::novo();
+        let entrada = config_minima_executaveis("/arbitrario/xournalpp", "/arbitrario/opencode", "/arbitrario/claude");
+        let gravada = gravar_config_de_teste(&dir, entrada, &executaveis, "macos", "");
+        assert_eq!(gravada["xournalPath"], "/salvo/xournalpp");
+        assert_eq!(gravada["opencodePath"], "/salvo/opencode");
+        assert_eq!(gravada["claudePath"], "/salvo/claude");
+        let disco = ler_json_objeto(&dir.join("config.json")).expect("config gravado");
+        assert_eq!(disco["xournalPath"], "/salvo/xournalpp");
+        assert_eq!(disco["opencodePath"], "/salvo/opencode");
+        assert_eq!(disco["claudePath"], "/salvo/claude");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn casca_config_gravar_aceita_executavel_entregue_pelo_host() {
+        let dir = dir_temporario("config-gravar-entregue");
+        let salvo = config_minima_executaveis("/salvo/xournalpp", "/salvo/opencode", "/salvo/claude");
+        std::fs::write(dir.join("config.json"), serde_json::to_string_pretty(&salvo).unwrap()).unwrap();
+        let executaveis = crate::executaveis::EstadoExecutaveis::novo();
+        executaveis.lembrar("xournalPath", "/entregue/xournalpp");
+        executaveis.lembrar("opencodePath", "/entregue/opencode");
+        let entrada = config_minima_executaveis("/entregue/xournalpp", "/entregue/opencode", "/arbitrario/claude");
+        let gravada = gravar_config_de_teste(&dir, entrada, &executaveis, "macos", "");
+        assert_eq!(gravada["xournalPath"], "/entregue/xournalpp");
+        assert_eq!(gravada["opencodePath"], "/entregue/opencode");
+        assert_eq!(gravada["claudePath"], "/salvo/claude", "claudePath segue protegido sem seletor");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn casca_config_gravar_linux_aceita_xournal_autodetectado_como_salvo_em_memoria() {
+        let dir = dir_temporario("config-gravar-linux-xournal");
+        let salvo = config_minima_executaveis("", "/salvo/opencode", "/salvo/claude");
+        std::fs::write(dir.join("config.json"), serde_json::to_string_pretty(&salvo).unwrap()).unwrap();
+        let executaveis = crate::executaveis::EstadoExecutaveis::novo();
+        let entrada = config_minima_executaveis("/usr/bin/xournalpp", "/salvo/opencode", "/salvo/claude");
+        let gravada = gravar_config_de_teste(&dir, entrada, &executaveis, "linux", "/usr/bin/xournalpp");
+        assert_eq!(gravada["xournalPath"], "/usr/bin/xournalpp");
         std::fs::remove_dir_all(&dir).ok();
     }
 

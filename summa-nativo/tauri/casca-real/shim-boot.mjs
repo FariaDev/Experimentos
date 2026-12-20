@@ -6227,7 +6227,7 @@ const deskReal = {
     const alvo = configurado || (ehMac ? '/Applications/Xournal++.app' : '');
     if (!alvo) throw new Error('Indique o caminho do Xournal++ em Configurações.');
     try {
-      await invoke('casca_abrir_caminho', {caminho: alvo});
+      await invoke('casca_abrir_caminho');
     } catch (erro) {
       registrarChamada('openXournal', `falha ao abrir ${alvo}: ${String(erro).slice(0, 80)}`);
       throw new Error(`Não foi possível abrir o Xournal++ (${String(erro).slice(0, 60)}). O caminho nas Configurações deve apontar para o executável do Xournal++; recebido ${alvo}.`);

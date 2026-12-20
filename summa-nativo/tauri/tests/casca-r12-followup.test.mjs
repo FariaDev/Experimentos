@@ -24,6 +24,10 @@ const GZ_CADERNO = zlib.gzipSync(Buffer.from(XML_CADERNO, 'utf8'));
 
 /** @type {string[][]} */
 const comandos = [];
+/* `invoke('comando')` do @tauri-apps/api entrega `{}` ao internals; o que a
+   prova precisa garantir é que nenhuma chave controlada pelo renderer chega. */
+const semArgumentos = (/** @type {any} */ args) => args == null
+  || (typeof args === 'object' && !Array.isArray(args) && Object.keys(args).length === 0);
 let abrirCaminhoFalha = false;
 /* Estado + descritor servidos pelo fake (null = sem estado, como nos demais
    testes); o teste do boot desligado liga e desliga. */
@@ -259,17 +263,18 @@ test('phone: start/stop/status devolvem o snapshot fiel desligado/erro, logados'
   assert.ok(logTem('REAL desk.phoneStop'));
 });
 
-test('openXournal: abre o alvo resolvido via comando Rust; falha vira launchFailed fiel', async () => {
+test('openXournal: abre pelo comando Rust zero-arg; falha vira launchFailed fiel', async () => {
   await desk.openXournal();
-  assert.ok(comandos.some(([c, a]) => c === 'casca_abrir_caminho' && a?.caminho === '/Applications/Xournal++.app'));
-  assert.ok(logTem('REAL desk.openXournal'));
+  assert.ok(comandos.some(([c, a]) => c === 'casca_abrir_caminho' && semArgumentos(a)));
+  assert.ok(logTem('REAL desk.openXournal "/Applications/Xournal++.app"'));
   abrirCaminhoFalha = true;
   try {
     await assert.rejects(() => desk.openXournal(), /Não foi possível abrir o Xournal\+\+ \(.*\)\. O caminho nas Configurações deve apontar para o executável do Xournal\+\+; recebido \/Applications\/Xournal\+\+\.app\./);
   } finally { abrirCaminhoFalha = false; }
   configLer = {existe: true, config: {xournalPath: '/opt/Xournal++.app'}, vault_existe: false};
   await desk.openXournal();
-  assert.ok(comandos.some(([c, a]) => c === 'casca_abrir_caminho' && a?.caminho === '/opt/Xournal++.app'));
+  assert.ok(comandos.some(([c, a]) => c === 'casca_abrir_caminho' && semArgumentos(a)));
+  assert.ok(logTem('REAL desk.openXournal "/opt/Xournal++.app"'));
   configLer = {};
 });
 

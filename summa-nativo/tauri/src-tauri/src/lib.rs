@@ -37,6 +37,7 @@ mod config;
 mod anexos_conversa;
 mod conversas;
 mod estudo;
+mod executaveis;
 mod atividade_loja;
 mod lateral;
 mod legado;
@@ -2223,6 +2224,7 @@ pub fn run() {
         })
         .manage(EstadoConfig(Mutex::new(ler_config_inicial())))
         .manage(concessoes::EstadoConcessoes::novo())
+        .manage(executaveis::EstadoExecutaveis::novo())
         .manage(tutor::EstadoTutor::novo())
         .manage(mesa::EstadoMesa::novo())
         .manage(conferir::EstadoConferirGlobal::novo())
