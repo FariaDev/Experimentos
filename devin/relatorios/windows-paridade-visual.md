@@ -1,6 +1,6 @@
 # Paridade visual no Windows — tarefa 1
 
-**Estado: parcial; estados de 7 dos 8 itens explícitos medidos nos dois temas.** Base do porte: `fd7790e5a38ffacbb1bd07a22828a9bff5834b37` (`summa-nativo/fase-1` no início da tarefa), build local Tauri debug/MSVC com WebView2 159.0.4402.72. Referência: Summa Electron `v1.5.3` (`4ff6c306`, Electron 45.6.1 / Chromium 156.0.8078.129). Plataforma: Windows Server 2022, tela 1600×1200 e 96 DPI (100%).
+**Estado: parcial; ao menos um estado de cada um dos 8 itens explícitos medido nos dois temas, sem fechar nenhum item.** Base do porte: `fd7790e5a38ffacbb1bd07a22828a9bff5834b37` (`summa-nativo/fase-1` no início da tarefa), build local Tauri debug/MSVC com WebView2 159.0.4402.72. Referência: Summa Electron `v1.5.3` (`4ff6c306`, Electron 45.6.1 / Chromium 156.0.8078.129). Plataforma: Windows Server 2022, tela 1600×1200 e 96 DPI (100%).
 
 ## Itens explícitos [~] na base
 
@@ -9,7 +9,7 @@
 | L64 | Menu nativo do SO e atalhos (B.9) | Menu raiz medido | Menu raiz medido |
 | L132 | Geometria de janela do SO (B.9) | Maximizar/restaurar em um monitor | Maximizar/restaurar em um monitor |
 | L230 | Seleção de texto e tinta | Seleção no PDF; tinta pendente | Seleção no PDF; tinta pendente |
-| L269 | Tutor real sobre a casca (B.3) | Pendente | Pendente |
+| L269 | Tutor real sobre a casca (B.3) | Resposta Markdown concluída via fake | Resposta Markdown concluída via fake |
 | L286 | Host OpenCode | Popover de modelos com fake | Popover de modelos com fake |
 | L367 | Foto por celular (subitem) | Popover parado, sem QR/URL | Popover parado, sem QR/URL |
 | L489 | Sidechat e passividade | Lateral anexado vazio | Lateral anexado vazio |
@@ -54,6 +54,14 @@ Os contadores da janela inteira incluem a moldura e o minuto do título da sess�
 | Página sintética antes da seleção (`pdf`) | 6.658 / 5.915 de 770.000 | — | Controle com o mesmo PDF de teste na página 1. |
 | Seleção por arraste (`selecao`) | 6.048 / 6.050 de 770.000 | 135 / 136 de 58.110 | Recorte `[55,118,445,267]`, diferença limitada a `[377,258,438,263]` (61×5 px), na sombra abaixo de “Citar”. O destaque e as quebras das linhas do PDF são iguais nesse recorte. Fora dele, a prévia “Vai junto” no porte lista o nome da fonte novamente em forma truncada; na fiel o nome aparece uma vez. Sem teste de tinta, gesto de citação ou reabertura. |
 | Foto por celular após “Parar” (`phone`) | 14.751 / 15.449 de 770.000 | 8.150 / 8.059 de 52.124 | Recorte `[730,416,1044,582]`; mudanças no topo do contorno, glifos da instrução/aviso/estado e botão “Ligar de novo”, limitadas a `[730,416,1044,565]`. Mesmo conteúdo e mesmas quebras visíveis (instrução em 2 linhas, estado em 1, aviso em 3). Nenhum QR, URL ou endereço de rede publicado; os demais estados e a página móvel não foram comparados. |
+
+## Tutor na casca
+
+| Estado (sufixo) | Janela claro / escuro: Δ>0 | Recorte claro / escuro: Δ>0 | Onde aparece e efeito no texto |
+| --- | ---: | ---: | --- |
+| Turno concluído com resposta fixa do fake (`tutor-final`) | 6.979 / 5.537 de 770.000 | **0 / 0** de 61.790 | Recorte `[720,153,1090,320]`: título “Limite de teste”, parágrafo e lista de dois exemplos sem diferenças de texto, quebra ou posição. O balão da pergunta está fora do recorte: a entrada automatizada deixou “??” na fiel clara e “?” nas demais, portanto o total claro da janela inclui essa diferença de entrada. |
+
+O recorte só mede a resposta após o turno. Tutor desligado, transição de streaming, histórico, fórmulas e blocos de código ficam sem par neste relatório.
 
 ## Protocolo
 
