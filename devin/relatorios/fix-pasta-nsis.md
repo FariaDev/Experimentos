@@ -1,5 +1,23 @@
 # Windows — abertura da pasta da matéria e primeira execução NSIS
 
+## Rodada 4 — Parte A, tarefa 9 (parcial)
+
+- Branch rebaseada sobre o topo de `origin/summa-nativo/fase-1`
+  (`bb477babf9840b037f56a7297fe3ec84dd073d02`); código a validar:
+  `3a84589badbd302ce8ff7fb5204cc0ea12e8c9cd`.
+- Windows Server 2022 (build 20348), `npm test`: 2.253 testes,
+  2.236 aprovados, 0 falhas, 17 ignorados. O teste do botão Folder
+  requer o executável instalado e não rodou nessa passagem.
+  Fidelidade: 673 arquivos; sintaxe: 732 arquivos; paridade: 3
+  verificadores; tear: 200/200 com Bun 1.4.2;
+  Bend: `ALL PROOFS CHECK`, 77 módulos e 75 artefatos.
+- Pendentes nesta etapa: cliques em Finish nos dois pacotes release
+  e consulta do Event Viewer, suíte Rust local e resultado da
+  [matriz GitHub Actions no SHA rebaseado](https://github.com/FariaDev/Experimentos/commit/3a84589badbd302ce8ff7fb5204cc0ea12e8c9cd/checks).
+  Os resultados abaixo são da rodada anterior, não retestes do rebase.
+
+## Rodada 3
+
 **Correção reproduzida para Folder; crash de partida não reproduzido.**
 Base: `a695f02ab0aeca994316248433b5597f954b23c0`.
 Windows Server 2022, build 20348. Nenhum critério de paridade foi alterado.
