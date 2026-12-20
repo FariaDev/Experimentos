@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build release macOS ASSINADO (.app + .dmg) pela trava de build pesado.
+# Build release macOS ASSINADO (.app + .dmg por padrão; SUMMA_MAC_BUNDLES=app|dmg|app,dmg) pela trava de build pesado.
 #
 # Identidade de assinatura (ordem):
 #   1. $APPLE_SIGNING_IDENTITY, se definida;
@@ -25,6 +25,23 @@ DIR_TAURI=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$DIR_TAURI"
 
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/Library/Caches/summa-nativo/target-tauri}"
+
+bundles_raw="${SUMMA_MAC_BUNDLES-app,dmg}"
+case "$bundles_raw" in
+  app)
+    bundles_args="app"
+    ;;
+  dmg)
+    bundles_args="dmg"
+    ;;
+  app,dmg)
+    bundles_args="app dmg"
+    ;;
+  *)
+    echo "erro: SUMMA_MAC_BUNDLES recebido '${bundles_raw}', esperado 'app', 'dmg' ou 'app,dmg'" >&2
+    exit 1
+    ;;
+esac
 
 # Disco: parar abaixo de 25 GB decimais livres (piso do Duet, 13/12:
 # 24.414.063 KiB; o valor antigo 26.214.400 era 25 GiB, acima do piso).
@@ -81,8 +98,18 @@ fi
 override=$(printf '{"bundle":{"macOS":{"signingIdentity":"%s"}}}' "$identidade")
 extra_features=""
 if [ -n "${SUMMA_TAURI_FEATURES:-}" ]; then extra_features="--features $SUMMA_TAURI_FEATURES"; fi
-../comum/pesado.sh ./node_modules/.bin/tauri build $extra_features --config "$override" --bundles app dmg
+../comum/pesado.sh ./node_modules/.bin/tauri build $extra_features --config "$override" --bundles $bundles_args
 
 echo "artefatos:"
-ls -ld "$CARGO_TARGET_DIR/release/bundle/macos/"*.app \
-       "$CARGO_TARGET_DIR/release/bundle/dmg/"*.dmg
+case "$bundles_raw" in
+  app)
+    ls -ld "$CARGO_TARGET_DIR/release/bundle/macos/"*.app
+    ;;
+  dmg)
+    ls -ld "$CARGO_TARGET_DIR/release/bundle/dmg/"*.dmg
+    ;;
+  app,dmg)
+    ls -ld "$CARGO_TARGET_DIR/release/bundle/macos/"*.app \
+           "$CARGO_TARGET_DIR/release/bundle/dmg/"*.dmg
+    ;;
+esac
