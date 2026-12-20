@@ -7,7 +7,7 @@
     "copiar-pdfjs": "node scripts/copiar-pdfjs.mjs",
     "predev": "npm run copiar-pdfjs && node scripts/gerar-shim-casca.mjs",
     "dev": "vite",
-    "prebuild": "npm run copiar-pdfjs && node scripts/gerar-shim-casca.mjs",
+    "prebuild": "node scripts/preflight-dev.mjs --so-guarda-node-modules && npm run copiar-pdfjs && node scripts/gerar-shim-casca.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "tauri": "tauri",
