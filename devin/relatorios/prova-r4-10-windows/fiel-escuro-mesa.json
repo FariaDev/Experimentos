@@ -1,0 +1,628 @@
+﻿{
+  "titulo": "Summa — Curso sintético R4-10",
+  "visibilidade": "visible",
+  "viewport": [
+    1100,
+    700,
+    1
+  ],
+  "regioes": {
+    "html": [
+      {
+        "caixa": [
+          0,
+          0,
+          1100,
+          700
+        ],
+        "color": "rgb(244, 244, 244)",
+        "backgroundColor": "rgb(22, 22, 22)",
+        "colorScheme": "dark",
+        "texto": "Pular para o tutor\nCurso sintético R4-10\nLivre\n+\nCaderno\nGeoGebra\nLivros\nPlano\nEstudar\nBuscar…\nCtrl+K\nEnunciado\nNenhum material\nAbrir PDF…\nSolte um PDF aqui\nAbrir\nPasta\nPedir ao tutor\nFormulário & apoio\nSessão de 20/12, ",
+        "title": "",
+        "foco": false
+      }
+    ],
+    "body": [
+      {
+        "caixa": [
+          0,
+          0,
+          1100,
+          700
+        ],
+        "color": "rgb(244, 244, 244)",
+        "backgroundColor": "rgb(22, 22, 22)",
+        "colorScheme": "dark",
+        "texto": "Pular para o tutor\nCurso sintético R4-10\nLivre\n+\nCaderno\nGeoGebra\nLivros\nPlano\nEstudar\nBuscar…\nCtrl+K\nEnunciado\nNenhum material\nAbrir PDF…\nSolte um PDF aqui\nAbrir\nPasta\nPedir ao tutor\nFormulário & apoio\nSessão de 20/12, ",
+        "title": "",
+        "foco": true
+      }
+    ],
+    "#chat": [
+      {
+        "caixa": [
+          710,
+          44,
+          390,
+          616
+        ],
+        "color": "rgb(244, 244, 244)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "Sessão de 20/12, 17:03\n\nO tutor está desligado.\n\nChame-o quando precisar.\n\nChamar o tutor\nOu escreva: o tutor liga para responder…\n\nConferir\nTutor desligado",
+        "title": "",
+        "foco": false
+      }
+    ],
+    "#composer": [
+      {
+        "caixa": [
+          710,
+          476,
+          390,
+          184
+        ],
+        "color": "rgb(244, 244, 244)",
+        "backgroundColor": "rgb(22, 22, 22)",
+        "colorScheme": "dark",
+        "texto": "Ou escreva: o tutor liga para responder…\n\nConferir\nTutor desligado",
+        "title": "",
+        "foco": false
+      }
+    ],
+    "#prompt": [
+      {
+        "caixa": [
+          731,
+          507,
+          346,
+          72
+        ],
+        "color": "rgb(244, 244, 244)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "Ou escreva: o tutor liga para responder…",
+        "title": "",
+        "foco": false
+      }
+    ],
+    "#send": [
+      {
+        "caixa": [
+          1051,
+          587,
+          32,
+          32
+        ],
+        "color": "rgb(198, 198, 198)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "",
+        "title": "",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      }
+    ],
+    "#check": [
+      {
+        "caixa": [
+          767,
+          587,
+          75.234375,
+          32
+        ],
+        "color": "rgb(198, 198, 198)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "Conferir",
+        "title": "Anexar a captura do Xournal++ à mensagem (Ctrl+⇧C)",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      }
+    ],
+    "#tutor-state": [
+      {
+        "caixa": [
+          710,
+          104,
+          390,
+          354
+        ],
+        "color": "rgb(244, 244, 244)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "O tutor está desligado.\n\nChame-o quando precisar.\n\nChamar o tutor",
+        "title": "",
+        "foco": false
+      }
+    ],
+    "#theme-mode": [],
+    "[id*=support]": [
+      {
+        "caixa": [
+          675,
+          44,
+          34,
+          656
+        ],
+        "color": "rgb(244, 244, 244)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "Formulário & apoio",
+        "title": "",
+        "foco": false
+      },
+      {
+        "caixa": [
+          676,
+          44,
+          33,
+          656
+        ],
+        "color": "rgb(198, 198, 198)",
+        "backgroundColor": "rgb(22, 22, 22)",
+        "colorScheme": "dark",
+        "texto": "Formulário & apoio",
+        "title": "Mostrar Formulário & apoio",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      }
+    ],
+    "[id*=titlebar]": [],
+    "[class*=titlebar]": [
+      {
+        "caixa": [
+          0,
+          0,
+          1100,
+          700
+        ],
+        "color": "rgb(244, 244, 244)",
+        "backgroundColor": "rgb(22, 22, 22)",
+        "colorScheme": "dark",
+        "texto": "Pular para o tutor\nCurso sintético R4-10\nLivre\n+\nCaderno\nGeoGebra\nLivros\nPlano\nEstudar\nBuscar…\nCtrl+K\nEnunciado\nNenhum material\nAbrir PDF…\nSolte um PDF aqui\nAbrir\nPasta\nPedir ao tutor\nFormulário & apoio\nSessão de 20/12, ",
+        "title": "",
+        "foco": true
+      }
+    ],
+    "textarea": [],
+    "button": [
+      {
+        "caixa": [
+          12,
+          7.5,
+          28,
+          28
+        ],
+        "color": "rgb(198, 198, 198)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "",
+        "title": "Menu da Summa",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          44,
+          7.5,
+          158.421875,
+          28
+        ],
+        "color": "rgb(255, 255, 255)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "Curso sintético R4-10",
+        "title": "Trocar de matéria",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          206.421875,
+          0,
+          54.15625,
+          43
+        ],
+        "color": "rgb(198, 198, 198)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "Livre",
+        "title": "",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          262.578125,
+          0,
+          32.40625,
+          43
+        ],
+        "color": "rgb(198, 198, 198)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "+",
+        "title": "Nova matéria (abre as Configurações)",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          311.984375,
+          0,
+          76.90625,
+          43
+        ],
+        "color": "rgb(198, 198, 198)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "Caderno",
+        "title": "Abrir o Caderno de revisão",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          390.890625,
+          0,
+          108.359375,
+          43
+        ],
+        "color": "rgb(198, 198, 198)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "GeoGebra",
+        "title": "GeoGebra embutido (gráficos, geometria e CAS no applet da web)",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          501.25,
+          0,
+          82.140625,
+          43
+        ],
+        "color": "rgb(198, 198, 198)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "Livros",
+        "title": "",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          587.390625,
+          0,
+          82.5625,
+          43
+        ],
+        "color": "rgb(198, 198, 198)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "Plano",
+        "title": "",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          683.4375,
+          7.5,
+          63.5625,
+          28
+        ],
+        "color": "rgb(244, 244, 244)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "Estudar",
+        "title": "",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          751,
+          7.5,
+          168,
+          28
+        ],
+        "color": "rgb(198, 198, 198)",
+        "backgroundColor": "rgb(22, 22, 22)",
+        "colorScheme": "dark",
+        "texto": "Buscar…\nCtrl+K",
+        "title": "Buscar uma ação pelo nome",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          923,
+          7.5,
+          28,
+          28
+        ],
+        "color": "rgb(244, 244, 244)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "",
+        "title": "Configurações",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          641,
+          50,
+          28,
+          28
+        ],
+        "color": "rgb(198, 198, 198)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "",
+        "title": "Mais opções",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          228.734375,
+          482.359375,
+          48.46875,
+          32
+        ],
+        "color": "rgb(244, 244, 244)",
+        "backgroundColor": "rgb(22, 22, 22)",
+        "colorScheme": "dark",
+        "texto": "Abrir",
+        "title": "",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          283.203125,
+          482.359375,
+          51.953125,
+          32
+        ],
+        "color": "rgb(244, 244, 244)",
+        "backgroundColor": "rgb(22, 22, 22)",
+        "colorScheme": "dark",
+        "texto": "Pasta",
+        "title": "",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          341.15625,
+          482.359375,
+          95.09375,
+          32
+        ],
+        "color": "rgb(244, 244, 244)",
+        "backgroundColor": "rgb(22, 22, 22)",
+        "colorScheme": "dark",
+        "texto": "Pedir ao tutor",
+        "title": "",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          676,
+          44,
+          33,
+          656
+        ],
+        "color": "rgb(198, 198, 198)",
+        "backgroundColor": "rgb(22, 22, 22)",
+        "colorScheme": "dark",
+        "texto": "Formulário & apoio",
+        "title": "Mostrar Formulário & apoio",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          722,
+          52,
+          274,
+          24
+        ],
+        "color": "rgb(244, 244, 244)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "Sessão de 20/12, 17:03",
+        "title": "Sessões da matéria",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          1002,
+          50,
+          28,
+          28
+        ],
+        "color": "rgb(198, 198, 198)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "",
+        "title": "Abrir o chat lateral",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          1034,
+          50,
+          28,
+          28
+        ],
+        "color": "rgb(198, 198, 198)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "",
+        "title": "Nova sessão",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          1066,
+          50,
+          28,
+          28
+        ],
+        "color": "rgb(198, 198, 198)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "",
+        "title": "Mais opções",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          852.796875,
+          297.921875,
+          104.390625,
+          30
+        ],
+        "color": "rgb(22, 22, 22)",
+        "backgroundColor": "rgb(230, 230, 230)",
+        "colorScheme": "dark",
+        "texto": "Chamar o tutor",
+        "title": "Liga o tutor desta sessão",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          731,
+          587,
+          32,
+          32
+        ],
+        "color": "rgb(198, 198, 198)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "",
+        "title": "Anexar (Ctrl+V)",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          767,
+          587,
+          75.234375,
+          32
+        ],
+        "color": "rgb(198, 198, 198)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "Conferir",
+        "title": "Anexar a captura do Xournal++ à mensagem (Ctrl+⇧C)",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          846.234375,
+          587,
+          32,
+          32
+        ],
+        "color": "rgb(230, 230, 230)",
+        "backgroundColor": "oklab(0.924934 0.0000422001 0.000018537 / 0.11)",
+        "colorScheme": "dark",
+        "texto": "",
+        "title": "Incluir PDFs na mensagem",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          958.75,
+          628,
+          129.25,
+          24
+        ],
+        "color": "rgb(198, 198, 198)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "Tutor desligado",
+        "title": "",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          1003.0625,
+          666,
+          24,
+          28
+        ],
+        "color": "rgb(198, 198, 198)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "=",
+        "title": "",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      },
+      {
+        "caixa": [
+          1066,
+          666,
+          28,
+          28
+        ],
+        "color": "rgb(198, 198, 198)",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "colorScheme": "dark",
+        "texto": "",
+        "title": "Expandir calculadora",
+        "disabled": false,
+        "foco": false,
+        "valor": ""
+      }
+    ]
+  }
+}
