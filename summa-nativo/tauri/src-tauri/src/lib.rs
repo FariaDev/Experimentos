@@ -71,6 +71,7 @@ mod phone;
 mod relogio_prova;
 mod retomada;
 mod sobre;
+mod texto_js;
 mod tutor;
 mod opencode_config;
 mod opencode_dono_hora;
@@ -2623,7 +2624,8 @@ pub fn run() {
             sobre::casca_xournal_versao,
             sobre::casca_opencode_fatos,
             sobre::casca_xournal_ultima_pagina,
-            sobre::casca_xournal_ultima_json
+            sobre::casca_xournal_ultima_json,
+            janela::casca_opencode_abrir_console
         ])
         .build(contexto)
         .expect("erro ao construir o app Tauri");
