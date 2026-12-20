@@ -1,6 +1,6 @@
 # Tarefa 4 — testes instáveis do porte Tauri no macOS
 
-**macOS — 10/10 rodadas da suíte Node concluídas.** Nenhuma falha intermitente foi observada nas séries Node, Rust, tear, migração ou atualizador. A prova de escala do PDF reprovou nas 10 rodadas. O caso `boot-sem-regravar` falhou nas duas primeiras rodadas da prova complementar de janela.
+**macOS — 10/10 rodadas da suíte Node concluídas.** Nenhuma falha intermitente foi observada nas séries Node, Rust, tear, migração ou atualizador. A prova de escala do PDF reprovou nas 10 rodadas. O caso `boot-sem-regravar` falhou nas cinco primeiras rodadas da prova de janela.
 
 - Base testada: `fd7790e5a38ffacbb1bd07a22828a9bff5834b37`, ponta de `summa-nativo/fase-1` na coleta.
 - Ambiente: macOS 26.6.2 (25G83), arm64; Node v22.24.0 (mesma série do CI), npm 10.8.3, Bun 1.4.2, Cargo e rustc 1.99.0, Tauri CLI 2.13.0, Xcode 26.6 (17F113).
@@ -57,7 +57,10 @@ Uma tentativa preliminar de Node com `umask 077` não integra a série: `casca-d
 | ---: | ---: | ---: | ---: |
 | 1 | 16 | 1 | 177,50 |
 | 2 | 16 | 1 | 170,95 |
+| 3 | 16 | 1 | 168,50 |
+| 4 | 16 | 1 | 169,28 |
+| 5 | 16 | 1 | 167,99 |
 
-`boot-sem-regravar` (2/2): “após 60 s sem linha SUMMA_CASCA REAL desk.caderno.boot no stderr”; recebeu o evento `primeira_pintura`, sem retratos. Não foi intermitente nas rodadas concluídas.
+`boot-sem-regravar` (5/5): “após 60 s sem linha SUMMA_CASCA REAL desk.caderno.boot no stderr”; recebeu o evento `primeira_pintura`, sem retratos. Não foi intermitente nas rodadas concluídas.
 
 Logs e provas sintéticas de PDF estão na pasta de trabalho local, fora do repositório (`summa-flaky-macos/pdf-01/folha-*.png` e equivalentes por rodada).
