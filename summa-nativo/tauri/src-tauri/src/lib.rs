@@ -2411,6 +2411,8 @@ pub fn run() {
                 if let Err(erro) = menu::instalar_menu(app.handle(), &inicial) {
                     diag!("[casca-menu] menu inicial falhou: {erro}");
                 }
+                #[cfg(target_os = "linux")]
+                menu::instalar_f11(app.handle());
             }
             aparencia::aplicar_no_boot(app.handle());
             Ok(())
