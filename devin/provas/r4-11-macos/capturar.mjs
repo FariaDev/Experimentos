@@ -107,11 +107,11 @@ async function arvore() {
   return stdout;
 }
 
-async function clicar(rotulo) {
+async function clicar(rotulo, minX = 0) {
   const linha = (await arvore()).split('\n').find(l => {
     const [caixa, , titulo, descricao, valor] = l.split('\t');
-    const [, , w, h] = caixa.split(',').map(Number);
-    return w > 0 && h > 0 && [titulo, descricao, valor].some(t => rotulo.test(t || ''));
+    const [x, , w, h] = caixa.split(',').map(Number);
+    return x >= minX && w > 0 && h > 0 && [titulo, descricao, valor].some(t => rotulo.test(t || ''));
   });
   assert(linha, `Controle AX não encontrado: ${rotulo}`);
   const [x, y, w, h] = linha.split('\t')[0].split(',').map(Number);
@@ -145,12 +145,28 @@ try {
   await gestos(app.pid, 'activate', 'wait', '1000');
   await esperar(async () => (await arvore()).includes(marcador));
   if (historico) {
-    await foto('historico-principal', ax => assert.match(ax, /Resposta Orion da conversa principal/));
-    await clicar(/^Sessão:.*Abrir a lista de sessões/);
-    await foto('historico-lista', ax => assert.match(ax, /Conversa Orion anterior/));
-    await gestos(app.pid, 'key', 'escape', 'wait', '400');
+    await esperar(async () => (await arvore()).includes('Resposta Orion da conversa principal'));
+    await foto('historico-principal', ax => {
+      assert.match(ax, /Resposta Orion da conversa principal/);
+      assert.match(ax, /Atividade: Atividade Orion legada/);
+    });
+    const janela = await infoJanela(app.pid);
+    await clicar(/^Abrir$/, janela.x + janela.largura - 390);
+    const desfecho = /Atividade sintética Orion|A atividade demorou demais para carregar/;
+    await esperar(async () => desfecho.test(await arvore()));
+    await foto('historico-atividade', ax => {
+      const resultado = ax.match(desfecho);
+      assert(resultado, 'Sem desfecho da atividade legada');
+      console.log('Atividade aberta:', resultado[0]);
+    });
     await clicar(/^Chat lateral$/);
     await foto('historico-lateral', ax => assert.match(ax, /Resposta Orion lateral/));
+    await clicar(/^Fechar o chat lateral$/);
+    await clicar(/^Sessão:.*Abrir a lista de sessões/);
+    await foto('historico-lista', ax => assert.match(ax, /Conversa Orion anterior/));
+    await clicar(/^Conversa Orion anterior/);
+    await esperar(async () => (await arvore()).includes('Resposta Orion anterior'));
+    await foto('historico-anterior', ax => assert.match(ax, /Resposta Orion anterior/));
   } else {
     if ((await arvore()).includes('Mostrar Formulário & apoio')) await clicar(/^Mostrar Formulário & apoio$/);
     await esperar(async () => (await arvore()).split('Capitulo Um Fundamentos').length >= 3);
