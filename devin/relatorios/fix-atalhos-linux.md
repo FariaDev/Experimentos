@@ -1,5 +1,20 @@
 # Tarefa 11 — atalhos no Linux
 
+## Rodada 4 — Parte A, tarefa 6
+
+**Branch:** `devin/fix-atalhos-linux`. **Rebase:** `bb477babf9840b037f56a7297fe3ec84dd073d02` (`origin/summa-nativo/fase-1`). **Commit de código:** `28d732ea244977079e6073d0e4a2c2c4e20f3864`. A seção abaixo é o registro histórico da rodada 3.
+
+- **Alt no chat destacado.** A 1.5.3 cria a filha com `autoHideMenuBar: true` e oculta a barra no arranque (`desk/sidechat-window-host.cjs:121,196–198`). O shim aplicava à janela `mesa-sidechat` a mesma exclusão de Alt usada para evitar dois menus na janela principal em modo overlay. Agora a filha encaminha Alt ao menu nativo sem mudar a rota da principal. O teste Node passou de 11/12 a 12/12. Em X11 com dados sintéticos, a versão anterior não mostrou a barra; a corrigida deslocou o cabeçalho 25 px (16/16 linhas), escondeu com outro Alt, clique no conteúdo ou perda de foco, e não abriu com Alt+X.
+- **Ctrl+R com ≡ aberto.** Na 1.5.3, `Recarregar` é o papel `reload` do Electron (`desk/desk-menu.cjs:87–98`); a rodada 3 mediu fechamento do popup e recarga nesse gesto. No porte, o popup GTK recebe a tecla no lugar da janela principal. O handler Linux captura Ctrl+R no popup e nos seus submenus, cancela o popup e chama a ação de recarga uma vez, após sair do loop modal. No binário anterior, o teste X11 abriu o popup e expirou com `Ctrl+R fecha o popup antes de disparar a recarga não saiu em 5000 ms`; no corrigido, o popup fechou, a recarga disparou uma vez e o novo boot foi observado. Ctrl+Shift+R manteve o menu aberto e não recarregou. Não houve alteração na árvore fiel `casca-real/src/`.
+
+**Suítes Linux locais:** `npm test` — 2.260 aprovados, 0 falhas, 5 pulados; `npm run check`, `npm run verify:fidelidade`, `npm run test:parity`, `REQUIRE_BEND=1 npm run test:proof` e `npm run test:tear` terminaram com 0. `cargo test --locked --release --features tauri/custom-protocol` — 582 aprovados, 0 falhas, 2 ignorados, com HOME/XDG isolados e Node 22 no PATH.
+
+**CI:** a [execução do rebase](https://github.com/FariaDev/Experimentos/actions/runs/50653023156) reproduziu a falha de Alt na lateral. No [CI do commit corrigido](https://github.com/FariaDev/Experimentos/actions/runs/50653532300), o job [dois monitores Linux](https://github.com/FariaDev/Experimentos/actions/runs/50653532300/job/156300247322) passou sem mudar tolerâncias, cobrindo os dois atalhos no app real. As checagens rápidas Linux e Windows passaram. O workflow executa `npm test` e `cargo test` completos nos três SOs; ainda não há resultado completo dos três no commit corrigido.
+
+**Veredito: parcial — faltam os resultados da suíte completa de Node e Rust no CI dos três sistemas (com a checagem rápida do macOS ainda pendente).**
+
+## Rodada 3 — registro histórico
+
 **Base:** `origin/summa-nativo/fase-1` em `a695f02ab0aeca994316248433b5597f954b23c0`. **Branch:** `devin/fix-atalhos-linux`.
 
 **Referência:** Summa `v1.5.3` (tag anotada `c9f15cf8ed7a7fa186d1d661d51c2fdfa89800d9`, commit apontado `4ff6c30692485c715875035b96467270b3e2a683`). As seis diferenças da rodada 2 foram tratadas em seis commits, sem editar `casca-real/src/`. As comparações usaram o porte debug, WebKitGTK 2.50.4, Xvfb, Openbox, eventos X11 reais de `xdotool` e apenas dados sintéticos. Os caminhos de código abaixo são relativos a `summa-nativo/tauri/`, exceto `desk/`, que se refere à tag da 1.5.3.
