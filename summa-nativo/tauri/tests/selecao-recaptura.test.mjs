@@ -235,7 +235,28 @@ test('arrasto da seleção: início antes do "C" da linha com folga de 1 px e pi
   }
 });
 
-test('validadores exigem o começo "Capitulo 1 Fundamentos": um "C" faltante reprova os cinco estados', async () => {
+test('arrasto dos roteiros b11editor: início pelo helper de seleção e sem 0.48 no início', async () => {
+  const contar = (texto, trecho) => texto.split(trecho).length - 1;
+  for (const [nome, arquivo, chamadas] of [
+    ['fiel', 'capturar-153-b11editor.mjs', 2],
+    ['porte', 'provar-tauri-b11editor.mjs', 1],
+  ]) {
+    const fonte = readFileSync(path.join(SCRIPTS, arquivo), 'utf8');
+    assert.match(fonte, /import\s*\{[^}]*\bcalcularInicioArrastoSelecao\b[^}]*\}\s*from\s*'\.\/par-telas\/selecao-apoio\.mjs'/,
+      `${nome}: importa calcularInicioArrastoSelecao de ./par-telas/selecao-apoio.mjs`);
+    assert.equal(contar(fonte, 'calcularInicioArrastoSelecao(linha)'), chamadas,
+      `${nome}: ${chamadas} chamada(s) ao helper no início do arrasto (HID${chamadas > 1 ? ' e reserva CDP' : ''})`);
+    assert.ok(!fonte.includes('linha.x - Math.round(linha.w * 0.48)'), `${nome}: início HID não usa mais 0.48`);
+    assert.ok(!fonte.includes('linha.x - linha.w * 0.48'), `${nome}: início da reserva CDP não usa mais 0.48`);
+    assert.equal(contar(fonte, 'linha.w * 0.48'), chamadas,
+      `${nome}: todo 0.48 restante é o fim do arrasto (x + ...), nunca o início`);
+    assert.ok(fonte.includes('linha.x + Math.round(linha.w * 0.48)'), `${nome}: o fim do arrasto HID segue x + round(w * 0.48)`);
+  }
+  const fonteFiel = readFileSync(path.join(SCRIPTS, 'capturar-153-b11editor.mjs'), 'utf8');
+  assert.ok(fonteFiel.includes('linha.x + linha.w * 0.48'), 'fiel: o fim da reserva CDP segue x + w * 0.48');
+});
+
+test('validadores exigem o começo "Capitulo 1 Fundamentos": um "C" faltante reprova as seis entradas/estados', async () => {
   const m = await carregarApoio();
   const rect = {x: 300, y: 200, w: 120, h: 30};
   const comC = 'Capitulo 1 Fundamentos - pagina fisica';
