@@ -319,7 +319,7 @@ export function aplicarCorrecoesModelosRolagem(documento, plataforma, registrarR
     const regraBarra = plataforma === 'darwin'
       ? '.model-pop .model-list{padding-right:4px}'
       : plataforma === 'linux'
-        ? '.model-pop .model-list{padding-right:17px}'
+        ? '::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:transparent}'
         : '';
     estilo.textContent = `.model-row[data-row].${CLASSE_LINHA_MATERIALIZADA}{content-visibility:visible;contain-intrinsic-size:none}`
       + regraBarra

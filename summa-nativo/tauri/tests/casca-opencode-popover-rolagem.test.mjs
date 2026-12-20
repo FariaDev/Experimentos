@@ -77,8 +77,8 @@ test('gate de motor: win32 não insere nada e mantém content-visibility:auto; d
     } else {
       assert.ok(!estilo.textContent.includes('.model-pop .model-list{padding-right:4px}'),
         'linux: padding-right:4px do macOS não aplica');
-      assert.ok(estilo.textContent.includes('.model-pop .model-list{padding-right:17px}'),
-        'linux: padding-right 17px (6+11) leva a linha overlay de 304px aos 293px da fiel');
+      assert.ok(estilo.textContent.includes('::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:transparent}'),
+        'linux: barra clássica de 10px via ::-webkit-scrollbar (track/thumb transparentes) no lugar do padding-right 17px');
       assert.ok(!estilo.textContent.includes('.pdf-viewport'),
         'linux: .pdf-viewport fica fora deste lote (só .model-list 293px)');
     }
@@ -122,8 +122,8 @@ test('altura do título deriva das métricas da IBM Plex Sans (11px → 14.5px, 
   assert.ok(!shim.includes('function aplicarEstiloModelosRolagem()'), 'função antiga sem gate removida do shim');
   assert.ok(casca.includes('function aplicarCorrecoesModelosRolagem(') && casca.includes('shim-modelos-rolagem'),
     'casca.html gerado embute o módulo e o style');
-  assert.ok(casca.includes('.model-pop .model-list{padding-right:17px}'),
-    'casca.html gerado embute a regra Linux da barra do popover (293px)');
+  assert.ok(casca.includes('::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:transparent}'),
+    'casca.html gerado embute a barra clássica Linux (10px) do popover');
 });
 
 test('materialização replica a proximidade do Chromium em lote e corrige desbloqueio prévio do WebKit', () => {
