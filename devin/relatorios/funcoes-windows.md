@@ -36,6 +36,8 @@ Não identifiquei a causa. A captura do porte documenta o controle acionado; a s
 
 ## A conferir
 
+- **§8.14 — Release NSIS, migração parcial:** sem `SUMMA_NATIVO_CASCA_DIR`, criei uma origem sintética em `%APPDATA%\Mesa de Estudos` sob o perfil isolado. O porte registrou `migração da primeira abertura: 3 arquivos copiados`, criou `Summa Nativo` ao lado e abriu `TesouraVioleta`, página 1. Conferi `config.json`, `estado.json` e `livros/TesouraVioleta.pdf` no destino; o SHA-256 do livro coincidiu e os três arquivos da origem mantiveram seus hashes. A origem era um fixture, não um perfil completo criado pela interface do Electron: ainda falta validar revisões, sessões livres e o teste de edição seguido de reabertura na 1.5.3.
+
 - 2–6 e 8–11: criação persistente de matéria, comparação de leitura/rolagem de PDF após o assistente, tema, abas, questão no Caderno, tutor/exportação, PDF A4, janela e persistência.
 - 12–16: notificações, acessibilidade (NVDA no Windows), migração, falha de cópia, multimonitor e DPI. A VM expõe um monitor (1600 × 1200); isso não substitui o teste com dois monitores físicos e DPI misto.
 - 17–21: publicação e atualização de produção (fora de execução nesta VM), notificações e NVDA no instalado, linhas de componentes no Sobre.
