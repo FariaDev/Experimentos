@@ -17,6 +17,8 @@ Na retomada, o lançamento com `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-d
 
 Para a linha 341, o único modo anunciado pelo monitor virtual foi **1600×1200 px**. Os mínimos configurados são **900×650 px** em ambos os apps (`desk/main.cjs:181` e `summa-nativo/tauri/src-tauri/tauri.conf.json:20–21`): lado a lado seriam necessários pelo menos 1800 px de largura, e, uma acima da outra, 1300 px de altura. Capturas sequenciais na mesma posição não cumprem o requisito de duas janelas inteiras sem sobreposição. Nos ensaios sequenciais, em ambos os temas, o botão Parar estava visível e os dois renderers tinham dois elementos KaTeX, um em bloco, mas em momentos diferentes do fluxo (249 caracteres na 1.5.3 × 339 no porte). A captura seguinte parou em `Error: Sem primeiro plano fiel`; não há par utilizável nem percentual de paridade para a linha.
 
+Na nova checagem, `Set-DisplayResolution -Force` rejeitou **1920×1200** e **1600×1440** com “The settings you specified are not supported by your video device(s).” A sessão de console continuou com uma única tela ativa (`DISPLAY2`, 1600×1200); o listener RDP não tinha sessão gráfica conectada nem forneceu um segundo monitor. Não alterei os mínimos dos builds comparados.
+
 ## Linha 993 — card inicial, tema escuro
 
 O DevTools embutido com UI Automation permitiu verificar o texto e as caixas do DOM no porte. Captura sequencial das duas janelas via `CopyFromScreen`, no mesmo retângulo do desktop e sem oclusão. A janela mede **910×660 px**, com viewport **908×659 CSS px** em DPR 1. A coluna do Tutor mede **390×575 CSS px** em ambos os lados, em (518, 44). O primeiro quiz tem caixa idêntica: (530, 94), **356×175,5 CSS px**; texto, opções e botões coincidem.
