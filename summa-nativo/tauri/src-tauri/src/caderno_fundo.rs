@@ -9,7 +9,7 @@
 //! `rustc --edition=2021 --test src-tauri/src/caderno_fundo.rs`.
 //! Integração futura em `estudo.rs`:
 //! - `canonico`: `|p| crate::caminho::canonico(p).ok()`
-//! - `autorizar_pdf`: `|p| resolver_pdf_com(&p.to_string_lossy(), &bib, &exatos).is_ok()`
+//! - `autorizar_pdf`: `|p| resolver_pdf_com(&p.to_string_lossy(), &bib, &exatos).ok().map(|r| r.caminho)`
 //! - descompressão gzip com teto via `flate2`:
 //!   `descomprimir_e_validar_xml(&bytes, NOTEBOOK_MAX_XML_BYTES, |b, lim| { let mut out = Vec::new(); flate2::read::GzDecoder::new(b).take(lim as u64).read_to_end(&mut out).map_err(|e| e.to_string())?; Ok(out) })`
 
@@ -177,26 +177,27 @@ fn estilo_valido(estilo: &str) -> bool {
 }
 
 fn decodificar_entidade(corpo: &str) -> Option<char> {
-    if let Some(hex) = corpo.strip_prefix("#x").or_else(|| corpo.strip_prefix("#X")) {
+    let ch = if let Some(hex) = corpo.strip_prefix("#x").or_else(|| corpo.strip_prefix("#X")) {
         if hex.is_empty() || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
             return None;
         }
-        return u32::from_str_radix(hex, 16).ok().and_then(char::from_u32);
-    }
-    if let Some(dec) = corpo.strip_prefix('#') {
+        u32::from_str_radix(hex, 16).ok().and_then(char::from_u32)?
+    } else if let Some(dec) = corpo.strip_prefix('#') {
         if !digitos_ascii(dec) {
             return None;
         }
-        return dec.parse::<u32>().ok().and_then(char::from_u32);
-    }
-    match corpo {
-        "quot" => Some('"'),
-        "apos" => Some('\''),
-        "amp" => Some('&'),
-        "lt" => Some('<'),
-        "gt" => Some('>'),
-        _ => None,
-    }
+        dec.parse::<u32>().ok().and_then(char::from_u32)?
+    } else {
+        match corpo {
+            "quot" => '"',
+            "apos" => '\'',
+            "amp" => '&',
+            "lt" => '<',
+            "gt" => '>',
+            _ => return None,
+        }
+    };
+    (ch != '\0').then_some(ch)
 }
 
 /// Decodifica entidades XML; `&` solto, entidade longa (> 12) ou desconhecida retorna `None`.
@@ -451,17 +452,22 @@ fn nome_attach_seguro(filename: &str) -> bool {
         && !filename.contains('/')
         && !filename.contains('\\')
         && !filename.contains("..")
+        && !filename.contains('\0')
+        && !filename.contains(':')
         && filename != "."
 }
 
 impl<FAuth, FCanon, FRegular> ContextoFundo<'_, FAuth, FCanon, FRegular>
 where
-    FAuth: Fn(&Path) -> bool,
+    FAuth: Fn(&Path) -> Option<PathBuf>,
     FCanon: Fn(&Path) -> Option<PathBuf>,
     FRegular: Fn(&Path) -> bool,
 {
     fn tag_absoluto(&self, tipo: &str, attrs: &HashMap<String, String>) -> ResultadoTag {
-        let Some(filename) = attrs.get("filename").filter(|s| !s.is_empty()) else {
+        let Some(filename) = attrs
+            .get("filename")
+            .filter(|s| !s.is_empty() && !s.bytes().any(|b| matches!(b, 0 | b'\n' | b'\r')))
+        else {
             return ResultadoTag::branco();
         };
         let input = if Path::new(filename).is_absolute() {
@@ -470,17 +476,20 @@ where
             self.notebook_dir.join(filename)
         };
         let resolved = resolver_ou_normalizar(&input, &self.canonico);
-        let resolved_str = resolved.to_string_lossy();
         // #213: fundo PDF nunca é liberado por ser vizinho do `.xopp`.
-        let autorizado = if tipo == "pdf" {
-            (self.autorizar_pdf)(&resolved)
+        let final_path = if tipo == "pdf" {
+            let Some(allowed) = (self.autorizar_pdf)(&resolved) else {
+                return ResultadoTag::branco();
+            };
+            allowed
         } else {
-            arquivo_imediato(&resolved_str, &self.real_dir, self.case_sensitive)
+            if !arquivo_imediato(&resolved.to_string_lossy(), &self.real_dir, self.case_sensitive) {
+                return ResultadoTag::branco();
+            }
+            resolved
         };
-        if !autorizado {
-            return ResultadoTag::branco();
-        }
-        let esc = escapar_atributo(&resolved_str);
+        let final_str = final_path.to_string_lossy();
+        let esc = escapar_atributo(&final_str);
         let extra = extra_pageno(tipo, attrs);
         ResultadoTag::aceito(format!(r#"<background type="{tipo}" domain="absolute" filename="{esc}"{extra}/>"#), None)
     }
@@ -501,7 +510,7 @@ where
         }
         let esc = escapar_atributo(filename);
         let extra = extra_pageno(tipo, attrs);
-        let copy = CopiaAnexo { origem: source, nome_arquivo: filename.to_string() };
+        let copy = CopiaAnexo { origem: real_src, nome_arquivo: filename.to_string() };
         ResultadoTag::aceito(format!(r#"<background type="{tipo}" domain="attach" filename="{esc}"{extra}/>"#), Some(copy))
     }
 
@@ -531,7 +540,7 @@ pub fn higienizar_fundos_com(
     notebook_path: &Path,
     notebook_dir: &Path,
     case_sensitive: bool,
-    autorizar_pdf: impl Fn(&Path) -> bool,
+    autorizar_pdf: impl Fn(&Path) -> Option<PathBuf>,
     canonico: impl Fn(&Path) -> Option<PathBuf>,
     eh_arquivo_regular: impl Fn(&Path) -> bool,
 ) -> ResultadoHigienizacao {
@@ -583,7 +592,7 @@ pub fn higienizar_fundos(
     xml: &str,
     notebook_path: &Path,
     notebook_dir: &Path,
-    autorizar_pdf: impl Fn(&Path) -> bool,
+    autorizar_pdf: impl Fn(&Path) -> Option<PathBuf>,
     canonico: impl Fn(&Path) -> Option<PathBuf>,
 ) -> ResultadoHigienizacao {
     higienizar_fundos_com(
@@ -604,7 +613,7 @@ pub fn validar_e_higienizar_xml(
     notebook_path: &Path,
     notebook_dir: &Path,
     case_sensitive: bool,
-    autorizar_pdf: impl Fn(&Path) -> bool,
+    autorizar_pdf: impl Fn(&Path) -> Option<PathBuf>,
     canonico: impl Fn(&Path) -> Option<PathBuf>,
     eh_arquivo_regular: impl Fn(&Path) -> bool,
 ) -> Result<ResultadoHigienizacao, ErroXmlCaderno> {
@@ -635,8 +644,10 @@ mod testes {
 
     fn xml_pagina(fundo: &str) -> String { format!("<xournal><page>{fundo}</page></xournal>") }
     fn xml_duas(f1: &str, f2: &str) -> String { format!("<xournal><page>{f1}</page><page>{f2}</page></xournal>") }
-    fn negar_pdf(_: &Path) -> bool { false }
-    fn aceitar_pdf_exato(permitido: PathBuf) -> impl Fn(&Path) -> bool { move |p| p == permitido }
+    fn negar_pdf(_: &Path) -> Option<PathBuf> { None }
+    fn aceitar_pdf_exato(permitido: PathBuf) -> impl Fn(&Path) -> Option<PathBuf> {
+        move |p| (p == permitido).then(|| permitido.clone())
+    }
     fn sempre_regular(_: &Path) -> bool { true }
     fn canonico_identidade(p: &Path) -> Option<PathBuf> {
         let s = p.to_string_lossy();
@@ -717,6 +728,20 @@ mod testes {
             let r = higienizar_falso(&xml, "/tmp/aula/c.xopp", "/tmp/aula", true);
             assert!(r.background_ignored && r.xml == xml_pagina(FUNDO_BRANCO), "fn: {fn_val}");
         }
+
+        // Emite o caminho canônico retornado por `autorizar_pdf`, nunca a entrada decorada.
+        let xml_dec = xml_pagina(r#"<background type="pdf" domain="absolute" filename="/cursos/Aula.pdf (p. 3)" pageno="3"/>"#);
+        let r_dec = higienizar_fundos_com(
+            &xml_dec,
+            Path::new("/tmp/aula/c.xopp"),
+            Path::new("/tmp/aula"),
+            true,
+            |p| p.to_string_lossy().contains("Aula.pdf").then(|| PathBuf::from("/cursos/Aula.pdf")),
+            canonico_identidade,
+            sempre_regular,
+        );
+        assert!(!r_dec.background_ignored);
+        assert_eq!(r_dec.xml, xml_pagina(r#"<background type="pdf" domain="absolute" filename="/cursos/Aula.pdf" pageno="3"/>"#));
     }
 
     #[test]
@@ -761,13 +786,13 @@ mod testes {
         let r_ok = higienizar_fundos(&xml_ok, &caderno, &dir_aula, negar_pdf, canonico_sem_prefixo_windows);
         assert!(!r_ok.background_ignored);
         assert_eq!(r_ok.attach_copies, vec![
-            CopiaAnexo { origem: anexo_pdf, nome_arquivo: "bg_1.pdf".into() },
-            CopiaAnexo { origem: anexo_png, nome_arquivo: "café.png".into() },
+            CopiaAnexo { origem: canonico_sem_prefixo_windows(&anexo_pdf).unwrap(), nome_arquivo: "bg_1.pdf".into() },
+            CopiaAnexo { origem: canonico_sem_prefixo_windows(&anexo_png).unwrap(), nome_arquivo: "café.png".into() },
         ]);
         assert!(r_ok.xml.contains(r#"filename="bg_1.pdf" pageno="2"/>"#));
         assert!(r_ok.xml.contains(r#"filename="café.png"/>"#));
 
-        for nome in ["../evil", "a/b", r"a\b", ".", "foo/../bar", "foo..bar", "", "&#x2e;&#x2e;/x"] {
+        for nome in ["../evil", "a/b", r"a\b", ".", "foo/../bar", "foo..bar", "", "&#x2e;&#x2e;/x", "ok.png&#0;evil", "bg.pdf:secret", "C:evil.pdf"] {
             let xml = xml_pagina(&format!(r#"<background type="pdf" domain="attach" filename="{nome}"/>"#));
             let r = higienizar_falso(&xml, "/tmp/aula/c.xopp", "/tmp/aula", true);
             assert!(r.background_ignored && r.attach_copies.is_empty() && r.xml == xml_pagina(FUNDO_BRANCO), "nome: {nome:?}");
@@ -789,6 +814,12 @@ mod testes {
             std::os::unix::fs::symlink(&segredo, dir_aula.join("aula.xopp.link.pdf")).unwrap();
             let r_link = higienizar_fundos(&xml_pagina(r#"<background type="pdf" domain="attach" filename="link.pdf"/>"#), &caderno, &dir_aula, negar_pdf, canonico_sem_prefixo_windows);
             assert!(r_link.background_ignored && r_link.attach_copies.is_empty());
+
+            // Symlink interno: CopiaAnexo.origem deve apontar para real_src, não para o symlink.
+            std::os::unix::fs::symlink(&anexo_pdf, dir_aula.join("aula.xopp.interno.pdf")).unwrap();
+            let r_int = higienizar_fundos(&xml_pagina(r#"<background type="pdf" domain="attach" filename="interno.pdf"/>"#), &caderno, &dir_aula, negar_pdf, canonico_sem_prefixo_windows);
+            assert!(!r_int.background_ignored);
+            assert_eq!(r_int.attach_copies, vec![CopiaAnexo { origem: canonico_sem_prefixo_windows(&anexo_pdf).unwrap(), nome_arquivo: "interno.pdf".into() }]);
         }
     }
 
@@ -799,6 +830,9 @@ mod testes {
             r#"<background type="pdf" domain="absolute" filename="a&b.pdf"/>"#,
             r#"<background type="pdf" domain="absolute" filename="&#xZZZZ;.pdf"/>"#,
             r#"<background type="pdf" domain="absolute" filename="&#xD800;.pdf"/>"#,
+            r#"<background type="pixmap" domain="absolute" filename="ok.png&#0;evil"/>"#,
+            r#"<background type="pixmap" domain="absolute" filename="ok.png&#x0;evil"/>"#,
+            r#"<background type="pixmap" domain="absolute" filename="a&#10;b&#13;c.png"/>"#,
             r#"<background type="pdf" domain="absolute" filename="&#99999999;.pdf"/>"#,
             r#"<background type="pdf" domain="absolute" filename="&entidadelongademais;"/>"#,
             r#"<background type="solid" type="pdf" filename="/fora.pdf"/>"#,
