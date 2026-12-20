@@ -1,0 +1,19 @@
+{
+  "materias": "capturado",
+  "leitores": "capturado",
+  "abas": "capturado",
+  "recursos": "capturado",
+  "aparencia": "capturado",
+  "aparencia-fim": "capturado",
+  "pastas": "capturado",
+  "pastas-fim": "capturado",
+  "provedor-chave": "capturado",
+  "provedor-resultado": "capturado",
+  "postKeys": 1,
+  "provedor-reconsulta": "capturado",
+  "guia": "capturado",
+  "atalhos": "capturado",
+  "atalho-conflito": "capturado",
+  "atalho-option-shift": "capturado",
+  "atalho-option-shift-executado": "capturado"
+}

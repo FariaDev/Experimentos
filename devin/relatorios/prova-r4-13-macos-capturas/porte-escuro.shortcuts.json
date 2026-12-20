@@ -1,0 +1,72 @@
+{
+  "paleta": {
+    "observou": true,
+    "width": 1100,
+    "height": 700
+  },
+  "config": {
+    "observou": true,
+    "width": 1100,
+    "height": 700
+  },
+  "guia": {
+    "observou": true,
+    "width": 1100,
+    "height": 700
+  },
+  "pesquisa-pdf": {
+    "observou": false,
+    "width": 1100,
+    "height": 700
+  },
+  "pesquisa-estudos": {
+    "observou": false,
+    "width": 1100,
+    "height": 700
+  },
+  "anotacoes": {
+    "observou": false,
+    "width": 1100,
+    "height": 700
+  },
+  "nova-materia": {
+    "observou": false,
+    "width": 1100,
+    "height": 700
+  },
+  "tutor-recolhido": {
+    "observou": false,
+    "width": 1100,
+    "height": 700
+  },
+  "tutor-inteiro": {
+    "observou": false,
+    "width": 1100,
+    "height": 700
+  },
+  "tutor-mini": {
+    "observou": false,
+    "width": 1100,
+    "height": 700
+  },
+  "controle-negativo-option-esquerda": {
+    "observou": true,
+    "width": 1100,
+    "height": 700
+  },
+  "controle-negativo-option-direita": {
+    "observou": true,
+    "width": 1100,
+    "height": 700
+  },
+  "alternar-densidade": {
+    "observou": false,
+    "width": 1100,
+    "height": 700
+  },
+  "inverter-pdf": {
+    "observou": false,
+    "width": 1100,
+    "height": 700
+  }
+}

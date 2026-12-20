@@ -110,6 +110,56 @@
     "meanDeltaRGBA": 0.7223
   },
   {
+    "stem": "atalho-option-shift-executado-escuro",
+    "width": 1100,
+    "height": 700,
+    "pixels": 770000,
+    "deltaPx": 11759,
+    "strongPx": 6520,
+    "deltaMax": 233,
+    "meanDeltaRGBA": 0.6848
+  },
+  {
+    "stem": "atalho-option-shift-reinicio-claro",
+    "width": 1100,
+    "height": 700,
+    "pixels": 770000,
+    "deltaPx": 11621,
+    "strongPx": 6502,
+    "deltaMax": 241,
+    "meanDeltaRGBA": 0.6826
+  },
+  {
+    "stem": "atalho-option-shift-reinicio-escuro",
+    "width": 1100,
+    "height": 700,
+    "pixels": 770000,
+    "deltaPx": 11682,
+    "strongPx": 6380,
+    "deltaMax": 233,
+    "meanDeltaRGBA": 0.6692
+  },
+  {
+    "stem": "atalho-restaurado-claro",
+    "width": 1100,
+    "height": 700,
+    "pixels": 770000,
+    "deltaPx": 67775,
+    "strongPx": 24097,
+    "deltaMax": 233,
+    "meanDeltaRGBA": 2.9419
+  },
+  {
+    "stem": "atalho-restaurado-escuro",
+    "width": 1100,
+    "height": 700,
+    "pixels": 770000,
+    "deltaPx": 56924,
+    "strongPx": 29106,
+    "deltaMax": 222,
+    "meanDeltaRGBA": 2.3531
+  },
+  {
     "stem": "atalhos-claro",
     "width": 1100,
     "height": 700,
@@ -128,6 +178,126 @@
     "strongPx": 29311,
     "deltaMax": 222,
     "meanDeltaRGBA": 2.4112
+  },
+  {
+    "stem": "gesto-config-claro",
+    "width": 1100,
+    "height": 700,
+    "pixels": 770000,
+    "deltaPx": 11615,
+    "strongPx": 6506,
+    "deltaMax": 241,
+    "meanDeltaRGBA": 0.6829
+  },
+  {
+    "stem": "gesto-config-escuro",
+    "width": 1100,
+    "height": 700,
+    "pixels": 770000,
+    "deltaPx": 11677,
+    "strongPx": 6386,
+    "deltaMax": 233,
+    "meanDeltaRGBA": 0.6695
+  },
+  {
+    "stem": "gesto-controle-negativo-option-direita-claro",
+    "width": 1100,
+    "height": 700,
+    "pixels": 770000,
+    "deltaPx": 235789,
+    "strongPx": 56192,
+    "deltaMax": 241,
+    "meanDeltaRGBA": 8.4147
+  },
+  {
+    "stem": "gesto-controle-negativo-option-direita-escuro",
+    "width": 1100,
+    "height": 700,
+    "pixels": 770000,
+    "deltaPx": 441946,
+    "strongPx": 415011,
+    "deltaMax": 255,
+    "meanDeltaRGBA": 86.4145
+  },
+  {
+    "stem": "gesto-controle-negativo-option-esquerda-claro",
+    "width": 1100,
+    "height": 700,
+    "pixels": 770000,
+    "deltaPx": 235789,
+    "strongPx": 56192,
+    "deltaMax": 241,
+    "meanDeltaRGBA": 8.4147
+  },
+  {
+    "stem": "gesto-controle-negativo-option-esquerda-escuro",
+    "width": 1100,
+    "height": 700,
+    "pixels": 770000,
+    "deltaPx": 441946,
+    "strongPx": 415011,
+    "deltaMax": 255,
+    "meanDeltaRGBA": 86.4145
+  },
+  {
+    "stem": "gesto-guia-claro",
+    "width": 1100,
+    "height": 700,
+    "pixels": 770000,
+    "deltaPx": 61143,
+    "strongPx": 41923,
+    "deltaMax": 241,
+    "meanDeltaRGBA": 5.4876
+  },
+  {
+    "stem": "gesto-guia-escuro",
+    "width": 1100,
+    "height": 700,
+    "pixels": 770000,
+    "deltaPx": 61204,
+    "strongPx": 46989,
+    "deltaMax": 233,
+    "meanDeltaRGBA": 5.3075
+  },
+  {
+    "stem": "gesto-paleta-claro",
+    "width": 1100,
+    "height": 700,
+    "pixels": 770000,
+    "deltaPx": 27736,
+    "strongPx": 9559,
+    "deltaMax": 233,
+    "meanDeltaRGBA": 0.8495
+  },
+  {
+    "stem": "gesto-paleta-escuro",
+    "width": 1100,
+    "height": 700,
+    "pixels": 770000,
+    "deltaPx": 27901,
+    "strongPx": 8857,
+    "deltaMax": 222,
+    "meanDeltaRGBA": 0.7878
+  },
+  {
+    "stem": "gesto-pesquisa-estudos-claro",
+    "width": 1100,
+    "height": 700,
+    "pixels": 770000,
+    "deltaPx": 34863,
+    "strongPx": 8706,
+    "deltaMax": 233,
+    "meanDeltaRGBA": 1.0647
+  },
+  {
+    "stem": "gesto-pesquisa-pdf-claro",
+    "width": 1100,
+    "height": 700,
+    "pixels": 770000,
+    "deltaPx": 26891,
+    "strongPx": 19403,
+    "deltaMax": 241,
+    "meanDeltaRGBA": 2.1103
   },
   {
     "stem": "guia-claro",
@@ -188,6 +358,26 @@
     "strongPx": 6464,
     "deltaMax": 233,
     "meanDeltaRGBA": 0.6808
+  },
+  {
+    "stem": "menu-estudar-claro",
+    "width": 500,
+    "height": 210,
+    "pixels": 105000,
+    "deltaPx": 17776,
+    "strongPx": 4865,
+    "deltaMax": 216,
+    "meanDeltaRGBA": 3.5838
+  },
+  {
+    "stem": "menu-estudar-escuro",
+    "width": 500,
+    "height": 210,
+    "pixels": 105000,
+    "deltaPx": 18591,
+    "strongPx": 5211,
+    "deltaMax": 229,
+    "meanDeltaRGBA": 3.9714
   },
   {
     "stem": "pastas-claro",

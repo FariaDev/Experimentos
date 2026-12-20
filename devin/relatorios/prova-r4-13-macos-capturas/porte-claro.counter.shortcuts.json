@@ -1,0 +1,40 @@
+{
+  "guia": {
+    "erro": "pid alvo não está em primeiro plano"
+  },
+  "pesquisa-pdf": {
+    "observou": true,
+    "width": 1100,
+    "height": 700
+  },
+  "pesquisa-estudos": {
+    "observou": true,
+    "width": 1100,
+    "height": 700
+  },
+  "anotacoes": {
+    "observou": false,
+    "width": 1100,
+    "height": 700
+  },
+  "nova-materia": {
+    "observou": false,
+    "width": 1100,
+    "height": 700
+  },
+  "tutor-recolhido": {
+    "observou": false,
+    "width": 1100,
+    "height": 700
+  },
+  "tutor-inteiro": {
+    "observou": false,
+    "width": 1100,
+    "height": 700
+  },
+  "tutor-mini": {
+    "observou": false,
+    "width": 1100,
+    "height": 700
+  }
+}
