@@ -1,0 +1,160 @@
+{
+  "Ctrl+=": [
+    [
+      28,
+      29,
+      61,
+      56
+    ],
+    [
+      34,
+      34,
+      63,
+      58
+    ]
+  ],
+  "Ctrl++": [
+    [
+      34,
+      34,
+      63,
+      58
+    ],
+    [
+      40,
+      40,
+      65,
+      59
+    ]
+  ],
+  "Ctrl+-": [
+    [
+      40,
+      40,
+      65,
+      59
+    ],
+    [
+      34,
+      34,
+      63,
+      58
+    ]
+  ],
+  "Ctrl+0": [
+    [
+      34,
+      34,
+      63,
+      58
+    ],
+    [
+      28,
+      29,
+      61,
+      56
+    ]
+  ],
+  "Ctrl+Shift+D": [
+    [
+      596,
+      72,
+      628,
+      669
+    ],
+    [
+      596,
+      72,
+      628,
+      675
+    ]
+  ],
+  "Ctrl+Shift+E": [
+    [
+      596,
+      72,
+      628,
+      675
+    ],
+    [
+      700,
+      72,
+      297,
+      675
+    ]
+  ],
+  "Shift+F10": [
+    [],
+    []
+  ],
+  "Tecla Menu": [
+    [],
+    []
+  ],
+  "Alt sozinho": [
+    [],
+    []
+  ],
+  "abas disponiveis": [
+    [
+      "Abrir o Caderno de revisão",
+      false
+    ],
+    [
+      "GeoGebra",
+      false
+    ],
+    [
+      "Livros",
+      false
+    ]
+  ],
+  "Ctrl+1": [
+    "Summa — Livre",
+    "Summa — Livre"
+  ],
+  "Ctrl+2": [
+    "Summa — Livre",
+    "Summa — Livre"
+  ],
+  "Ctrl+3": [
+    "Summa — Livre",
+    "Summa — Livre"
+  ],
+  "Ctrl+4": [
+    "Summa — Livre",
+    "Summa — Livre"
+  ],
+  "Ctrl+5": [
+    "Summa — Livre",
+    "Summa — Livre"
+  ],
+  "Ctrl+6": [
+    "Summa — Livre",
+    "Summa — Livre"
+  ],
+  "Ctrl+7": [
+    "Summa — Livre",
+    "Summa — Livre"
+  ],
+  "Ctrl+8": [
+    "Summa — Livre",
+    "Summa — Livre"
+  ],
+  "Ctrl+9": [
+    "Summa — Livre",
+    "Summa — Livre"
+  ],
+  "Ctrl+Tab": [
+    "Summa — Livre",
+    "Summa — Livre"
+  ],
+  "Ctrl+Shift+Tab": [
+    "Summa — Livre",
+    "Summa — Livre"
+  ],
+  "Alt+F4": [
+    1,
+    0
+  ]
+}

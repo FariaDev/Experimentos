@@ -1,0 +1,164 @@
+{
+  "Ctrl+=": [
+    [
+      28,
+      29,
+      61,
+      56
+    ],
+    [
+      28,
+      29,
+      61,
+      56
+    ]
+  ],
+  "Ctrl++": [
+    [
+      28,
+      29,
+      61,
+      56
+    ],
+    [
+      28,
+      29,
+      61,
+      56
+    ]
+  ],
+  "Ctrl+-": [
+    [
+      28,
+      29,
+      61,
+      56
+    ],
+    [
+      28,
+      29,
+      61,
+      56
+    ]
+  ],
+  "Ctrl+0": [
+    [
+      28,
+      29,
+      61,
+      56
+    ],
+    [
+      28,
+      29,
+      61,
+      56
+    ]
+  ],
+  "Ctrl+Shift+D": [
+    [
+      346,
+      72,
+      878,
+      669
+    ],
+    [
+      346,
+      72,
+      878,
+      669
+    ]
+  ],
+  "Ctrl+Shift+E": [
+    [
+      346,
+      72,
+      878,
+      669
+    ],
+    [
+      346,
+      72,
+      878,
+      669
+    ]
+  ],
+  "Shift+F10": [
+    [],
+    []
+  ],
+  "Tecla Menu": [
+    [],
+    []
+  ],
+  "Alt sozinho": [
+    [],
+    []
+  ],
+  "abas disponiveis": [
+    [
+      "Livre",
+      false
+    ],
+    [
+      "Abrir o Caderno de revisão",
+      false
+    ],
+    [
+      "GeoGebra",
+      true
+    ],
+    [
+      "Livros",
+      false
+    ]
+  ],
+  "Ctrl+1": [
+    "Summa — Estudo sintético R4-13",
+    "Summa — Estudo sintético R4-13"
+  ],
+  "Ctrl+2": [
+    "Summa — Estudo sintético R4-13",
+    "Summa — Estudo sintético R4-13"
+  ],
+  "Ctrl+3": [
+    "Summa — Estudo sintético R4-13",
+    "Summa — Estudo sintético R4-13"
+  ],
+  "Ctrl+4": [
+    "Summa — Estudo sintético R4-13",
+    "Summa — Estudo sintético R4-13"
+  ],
+  "Ctrl+5": [
+    "Summa — Estudo sintético R4-13",
+    "Summa — Estudo sintético R4-13"
+  ],
+  "Ctrl+6": [
+    "Summa — Estudo sintético R4-13",
+    "Summa — Estudo sintético R4-13"
+  ],
+  "Ctrl+7": [
+    "Summa — Estudo sintético R4-13",
+    "Summa — Estudo sintético R4-13"
+  ],
+  "Ctrl+8": [
+    "Summa — Estudo sintético R4-13",
+    "Summa — Estudo sintético R4-13"
+  ],
+  "Ctrl+9": [
+    "Summa — Estudo sintético R4-13",
+    "Summa — Estudo sintético R4-13"
+  ],
+  "Ctrl+Tab": [
+    "Summa — Estudo sintético R4-13",
+    "Summa — Estudo sintético R4-13"
+  ],
+  "Ctrl+Shift+Tab": [
+    "Summa — Estudo sintético R4-13",
+    "Summa — Estudo sintético R4-13"
+  ],
+  "Alt+F4": [
+    1,
+    0
+  ]
+}
