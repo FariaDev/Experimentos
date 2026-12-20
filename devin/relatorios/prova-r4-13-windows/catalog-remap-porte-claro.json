@@ -1,0 +1,23 @@
+{
+  "Alt+J": {
+    "status": "",
+    "opened": true
+  },
+  "Alt+Shift+J": {
+    "status": "",
+    "opened": true
+  },
+  "Ctrl+Shift+K": {
+    "status": "",
+    "opened": true
+  },
+  "Esc": {
+    "status": "",
+    "previousStillOpens": true
+  },
+  "Restaurar padrões": {
+    "status": "",
+    "overrideOpens": false,
+    "defaultOpens": true
+  }
+}
