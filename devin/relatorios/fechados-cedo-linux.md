@@ -1,6 +1,6 @@
 # Itens fechados cedo — Linux
 
-**Parcial — PDF e histórico comparados.** Esta rodada não altera o app, o critério nem as marcas de paridade. Windows fica em outra sessão.
+**Comparação Linux entregue — os quatro itens diferem nos dois temas nos cenários ensaiados.** Esta rodada não altera o app, o critério nem as marcas de paridade. Windows fica em outra sessão.
 
 Base: porte `6384810d` (`summa-nativo/fase-1`); fiel `v1.5.3` (`4ff6c306`), exportada por `git archive` sem alterar o repositório de origem. Escopo conforme a [auditoria da primeira rodada](https://github.com/FariaDev/Experimentos/blob/devin/auditoria-fechados/devin/relatorios/auditoria-fechados.md): diálogo nativo de PDF, soltar PDF, atividades/cards e histórico legado.
 
@@ -10,13 +10,19 @@ Ambiente: Ubuntu 22.04, X11/Xvfb + Openbox, WebKitGTK 2.50.4, janela de 1100 × 
 | --- | --- | --- |
 | Diálogo nativo de PDF | **Diferente** — [diálogo](capturas-fechados-cedo-linux/par-dialogo-claro.png) · [PDF aberto](capturas-fechados-cedo-linux/par-dialogo-aberto-claro.png) | **Diferente** — [diálogo](capturas-fechados-cedo-linux/par-dialogo-escuro.png) · [PDF aberto](capturas-fechados-cedo-linux/par-dialogo-aberto-escuro.png) |
 | Soltar PDF na janela | **Diferente visualmente** — [par](capturas-fechados-cedo-linux/par-soltar-claro.png) | **Diferente visualmente** — [par](capturas-fechados-cedo-linux/par-soltar-escuro.png) |
-| Atividades e cards | A medir | A medir |
+| Atividades e cards | **Diferente** — atividade: [publicação](capturas-fechados-cedo-linux/par-atividade-claro.png) · [gesto](capturas-fechados-cedo-linux/par-atividade-gesto-claro.png); quiz: [criado](capturas-fechados-cedo-linux/par-card-criado-claro.png) · [respondido](capturas-fechados-cedo-linux/par-card-respondido-claro.png) | **Diferente** — atividade: [publicação](capturas-fechados-cedo-linux/par-atividade-escuro.png) · [gesto](capturas-fechados-cedo-linux/par-atividade-gesto-escuro.png); quiz: [criado](capturas-fechados-cedo-linux/par-card-criado-escuro.png) · [respondido](capturas-fechados-cedo-linux/par-card-respondido-escuro.png) |
 | Histórico antigo | **Diferente** — [lista](capturas-fechados-cedo-linux/par-historico-lista-claro.png) · [conversa aberta](capturas-fechados-cedo-linux/par-historico-aberto-claro.png) | **Diferente** — [lista](capturas-fechados-cedo-linux/par-historico-lista-escuro.png) · [conversa aberta; porte volta ao claro](capturas-fechados-cedo-linux/par-historico-aberto-escuro.png) |
 
 ### PDF
 
 - **Diálogo:** cliquei em **Abrir** no leitor Enunciado, alinhei os seletores a 850 × 510 para comparar os controles, indiquei o mesmo PDF sintético e confirmei com Enter. Ambos abriram o PDF e mantiveram o filtro `PDF`. O seletor ficou claro nos dois temas do app; a fiel mostrou **Select** e a opção **Open files read-only**; o porte mostrou **Open**, sem essa opção. Os locais laterais e a lista de recentes variaram nesta VM; o recente visível é apenas o PDF do ensaio anterior. A fiel usa `dialog.showOpenDialog` em `desk/pdf-host.cjs`; no porte, `casca_abrir_pdf` vai ao seletor de `src-tauri/src/janela.rs`, com diagnóstico `abrir_pdf via=dialogo-nativo` nos dois temas. Não generalizei os controles para outros ambientes Linux.
 - **Drop:** após abrir o primeiro PDF, arrastei um segundo PDF sintético de uma janela GTK externa (`text/uri-list`, XDND real com mouse) para o centro do leitor Enunciado, sem injetar evento DOM ou chamar IPC. Ambos trocaram para `sintetico-soltar.pdf` e renderizaram a página; o porte registrou `solto caminhos=1`. O resultado funcional deste gesto é igual, mas não o tamanho: canvas de 665 px na fiel e 675 px no porte, a 1×, em ambos os temas. O handler nativo do porte está em `src-tauri/src/lib.rs` (`WindowEvent::DragDrop`); a rotina de abertura no renderer compartilhado está em `casca-real/src/pdf/pdf.mjs`. A origem da diferença de escala não foi isolada.
+
+### Atividades e cards
+
+- Rodei os dois apps reais com o mesmo `testes-fakes/fake-opencode.mjs` como motor determinístico, sem modelo nem credenciais, e enviei as perguntas pelo compositor. A ferramenta do quiz recebeu as mesmas opções, resposta e explicação, e o texto final do motor foi fixado nos dois apps.
+- **Atividade:** pedi à ferramenta `criar_atividade` o contador sintético de frações em uma sessão nova. Nos dois temas, a fiel montou a atividade e o clique em **Somar um quarto** trocou `1/2` por `3/4`. No porte a ferramenta reportou publicação, mas após a estabilização apareceu **Atividade não encontrada nesta sessão** e nenhum iframe de atividade; no par do gesto, a metade do porte mostra esse mesmo estado, sem controle para clicar. O renderer em `casca-real/src/activity.mjs` mostra essa mensagem quando não resolve o item para o slot. A execução também registrou `atividadeSemToolCalled` em `casca-real/shim-boot.mjs` (identificador alternativo após 3 s); o log não prova por si só por que a busca falhou. Não generalizei a falha para o OpenCode real, que não foi usado.
+- **Card (quiz):** ambos criaram o quiz e, ao escolher **4**, mostraram **Correta**, a explicação e os controles **Concluir** e **Dispensar**. O gesto e o retorno foram iguais; a apresentação não: nos dois temas, o card respondido mede 356 px na fiel e 366 px no porte e aparece 46 px mais acima no porte no estado capturado. O porte também mantém **Pergunte aqui.** visível sob a conversa. Não foram ensaiados outros tipos de card, conclusão/dispensa ou retomada após reinício.
 
 ### Histórico antigo
 
