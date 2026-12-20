@@ -75,6 +75,12 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_chat_pdf_validar') return {name: nomeBase(args.caminho), path: args.caminho};
     if (comando === 'casca_chat_pdf_conceder') return {name: nomeBase(args.caminho), path: args.caminho};
     if (comando === 'casca_chat_pdf_concedidos') return [];
+    if (comando === 'casca_primeira_resolver') {
+      return {
+        folder: args.paths[0], kind: 'pdfs', pdfCount: args.paths.length,
+        pdfNames: args.paths.map((/** @type {string} */ p) => nomeBase(p)), elsewhere: 0,
+      };
+    }
     return undefined;
   },
 };
@@ -126,15 +132,20 @@ class DataTransferDeTeste {
     this.files = [];
     this.items = {add: (/** @type {any} */ f) => { this.files.push(f); }};
   }
+  /** O `types` que o `wireDrop` fiel lê (`hasFiles`: ['Files']). */
+  get types() { return this.files.length ? ['Files'] : []; }
 }
 class DragEventDeTeste {
   constructor(/** @type {string} */ tipo, /** @type {any} */ opts) {
     this.type = tipo;
     this.dataTransfer = opts?.dataTransfer;
+    this.bubbles = opts?.bubbles === true;
+    this.cancelable = opts?.cancelable === true;
   }
 }
 /** @param {any} valor o elemento que elementFromPoint devolve */
 function instalarDocumentosDeTeste(valor) {
+  dropDomCapturado = null;
   globalThis.document = {
     querySelectorAll: (/** @type {any} */ _s) => (valor.paineis || []),
     elementFromPoint: () => valor.ponto || null,
@@ -166,6 +177,66 @@ test('P2-14: homônimos no chat resolvem por fila, na ordem da entrega', async (
   await desk.attachChatPDF({name: 'Aula.pdf'});
   const validados = comandos.filter(([c]) => c === 'casca_chat_pdf_validar').map(([, a]) => a.caminho);
   assert.deepEqual(validados, ['/a/Aula.pdf', '/b/Aula.pdf'], 'antes: o mapa por nome devolvia só o segundo homônimo');
+});
+
+test('P2-14: drop no assistente vira drop DOM no #setup (mesmo sobre painel inerte) e firstRunResolveDrop resolve', async () => {
+  const painel = {
+    getBoundingClientRect: () => ({left: 0, right: 500, top: 0, bottom: 500}),
+    dispatchEvent: () => { throw new Error('o painel inerte atrás do assistente não recebe o drop'); },
+  };
+  const setup = {
+    closest: (/** @type {string} */ s) => (s === '#setup' ? setup : null),
+    dispatchEvent: (/** @type {any} */ ev) => { dropDomCapturado = ev; return true; },
+  };
+  instalarDocumentosDeTeste({paineis: [painel], ponto: setup});
+  comandos.length = 0;
+  await ouvinteDropPdf({payload: {paths: ['/a/Aula.pdf', '/b/Lista.pdf'], position: {x: 10, y: 10}, scaleFactor: 1}});
+  assert.ok(dropDomCapturado, 'o #setup recebeu o drop DOM');
+  assert.equal(dropDomCapturado.type, 'drop');
+  assert.equal(dropDomCapturado.bubbles, true);
+  assert.equal(dropDomCapturado.cancelable, true);
+  assert.deepEqual([...dropDomCapturado.dataTransfer.types], ['Files'], 'o wireDrop enxerga Files');
+  assert.deepEqual(dropDomCapturado.dataTransfer.files.map((/** @type {any} */ f) => f.name), ['Aula.pdf', 'Lista.pdf']);
+  assert.equal(dropDomCapturado.dataTransfer.files[0].path, '/a/Aula.pdf');
+  assert.equal(dropDomCapturado.dataTransfer.files[0].caminhoTauri, '/a/Aula.pdf');
+  const resolvido = await desk.firstRunResolveDrop(Array.from(dropDomCapturado.dataTransfer.files));
+  assert.equal(resolvido.folder, '/a/Aula.pdf');
+  const resolver = comandos.find(([c]) => c === 'casca_primeira_resolver');
+  assert.deepEqual(resolver?.[1], {paths: ['/a/Aula.pdf', '/b/Lista.pdf']});
+});
+
+test('P2-14: pasta solta no assistente também segue ao firstRunResolveDrop', async () => {
+  const setup = {
+    closest: (/** @type {string} */ s) => (s === '#setup' ? setup : null),
+    dispatchEvent: (/** @type {any} */ ev) => { dropDomCapturado = ev; return true; },
+  };
+  instalarDocumentosDeTeste({paineis: [], ponto: setup});
+  comandos.length = 0;
+  await ouvinteDropPdf({payload: {paths: ['/a/PDFs'], position: {x: 10, y: 10}, scaleFactor: 1}});
+  assert.equal(dropDomCapturado.dataTransfer.files[0].path, '/a/PDFs');
+  await desk.firstRunResolveDrop(Array.from(dropDomCapturado.dataTransfer.files));
+  const resolver = comandos.find(([c]) => c === 'casca_primeira_resolver');
+  assert.deepEqual(resolver?.[1], {paths: ['/a/PDFs']});
+});
+
+test('P2-14: drop fora dos leitores não entrega drop DOM', async () => {
+  const fora = {closest: () => null};
+  instalarDocumentosDeTeste({paineis: [], ponto: fora});
+  comandos.length = 0;
+  await ouvinteDropPdf({payload: {paths: ['/a/Aula.pdf'], position: {x: 10, y: 10}, scaleFactor: 1}});
+  assert.equal(dropDomCapturado, null, 'nada de drop DOM fora dos leitores');
+  assert.ok(!comandos.some(([c]) => c === 'casca_chat_pdf_validar' || c === 'casca_primeira_resolver'));
+});
+
+test('P2-14: diálogo de refs do tutor continua recebendo o drop fora do assistente', async () => {
+  const dialogo = {
+    closest: (/** @type {string} */ s) => (s === '#tutor-pdf-dialog' ? dialogo : null),
+    dispatchEvent: (/** @type {any} */ ev) => { dropDomCapturado = ev; return true; },
+  };
+  instalarDocumentosDeTeste({paineis: [], ponto: dialogo});
+  await ouvinteDropPdf({payload: {paths: ['/a/Ref.pdf'], position: {x: 10, y: 10}, scaleFactor: 1}});
+  assert.equal(dropDomCapturado.dataTransfer.files[0].path, '/a/Ref.pdf');
+  assert.equal(dropDomCapturado.dataTransfer.files[0].caminhoTauri, '/a/Ref.pdf');
 });
 
 /* ---- Fábrica do estudo: escopo, ids, teto e evicção ---- */
