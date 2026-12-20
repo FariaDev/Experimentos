@@ -1,7 +1,9 @@
 # Base da fase 2 no Windows — rodada 2
 
-**Parcial.** Faltam o roteiro completo com Livre, a memória ao fim desse
-roteiro e a comparação pareada. Nenhuma alteração no produto nem em PARIDADE.md.
+**Parcial.** O perfil padrão do porte continua bloqueado na entrada da
+Livre. Um piloto separado do porte, com outra grafia para a mesma pasta
+isolada, completou o roteiro; sem comparação pareada com a 1.5.3.
+Nenhuma alteração no produto nem em PARIDADE.md.
 
 Base do porte: `6384810d4ce092569d96d52cf860602cc15726dd`
 (`summa-nativo/fase-1`). Referência: instalador oficial Windows de
@@ -24,7 +26,27 @@ de processos, 10 segundos depois do roteiro, com Ajustes aberto.
   A rodada não foi aceita. Em outro, Livros ficou selecionada no DOM mas
   133 capturas não registraram nenhuma mudança de pixels (fração máxima
   0,00000), e o quadro de `PrintWindow` mostrou só a moldura. O piloto por
-  UI Automation não expôs o estado de seleção da Mesa.
-- Tauri: o primeiro comando de build foi chamado antes de o MSVC/SDK estar
-  pronto e tentou usar o `link.exe` do Git. O build release sem bundle,
-  sem assinatura, foi retomado com MSVC e SDK no ambiente do VS.
+  UI Automation não expôs o estado de seleção da Mesa. Um teste adicional
+  com captura CDP antes da sonda desenhou a Mesa, mas não resolveu a
+  leitura da troca: 128 quadros, nenhuma mudança, Livros selecionada no DOM.
+- Tauri: `npm ci` instalou 45 pacotes. `npm.cmd run tauri -- build --no-bundle`,
+  com MSVC/SDK carregados pelo PowerShell de desenvolvedor do VS, concluiu o
+  perfil **release** otimizado em 3m29s. Sem instalador nem assinatura.
+- **Porte, perfil padrão:** a sonda rejeitou Caderno → Livre
+  (`UI Automation tab is not selected: livre`), e
+  [a captura da janela](../bench-windows/rodada-2-tauri-livre-bloqueada.png)
+  mostra a Mesa ativa e o aviso “caminho nativo da sessão inválido”.
+  O diretório isolado continha um descritor recém-criado para `mesa-free`.
+  Na casca, `criarRegistro` aloca o descritor e passa seu caminho a
+  `gravarRegistro`; o construtor usa o diretório recebido da configuração,
+  e `caminhoNativoLivre` recusa caminhos por letra de unidade
+  (aceita prefixo `/`, `free-session:` ou `tutor/`).
+- **Ensaio separado do porte:** `BENCH_TAURI_CASCA_COM_RAIZ=1` envia
+  ao porte a mesma pasta sintética com `/…` a partir da raiz do drive,
+  sem letra de unidade e com barras normais. O coletor verifica que a
+  grafia resolve para o runtime isolado tanto no diretório do coletor
+  quanto no do binário; não muda a aplicação, o fake, a sonda, os
+  limites de estabilidade nem as confirmações de destino. O piloto
+  validou 14/14 trocas e leu **198,512 MiB** com Ajustes aberto;
+  a série de dez rodadas está em coleta. Não representa a primeira
+  entrada da Livre usando o perfil padrão.
