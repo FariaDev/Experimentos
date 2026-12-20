@@ -196,10 +196,12 @@ function inteiroLivre(valor) {
 }
 
 /**
- * Caminho nativo aceito pelo porte: absoluto (o caso fiel), o token
- * `free-session:<id>` (o formato que o próprio host fiel aceita para abrir
- * a sessão) ou o caminho da loja do tutor fake (`tutor/ses_local_N`). Sem
- * controles e dentro do teto; `''`/null/undefined é ausência.
+ * Caminho nativo aceito pelo porte: absoluto no POSIX (`/x`), em unidade do
+ * Windows (`C:\x` ou `C:/x`) ou UNC (`\\servidor\share\x`) — o mesmo critério
+ * do `path.isAbsolute` da 1.5.3 (`free-workspace-record.cjs:41,48`) —, o
+ * token `free-session:<id>` (o formato que o próprio host fiel aceita para
+ * abrir a sessão) ou o caminho da loja do tutor fake (`tutor/ses_local_N`).
+ * Sem controles e dentro do teto; `''`/null/undefined é ausência.
  * @param {unknown} bruto @param {string} codigo @returns {string}
  */
 function caminhoNativoLivre(bruto, codigo) {
@@ -207,7 +209,9 @@ function caminhoNativoLivre(bruto, codigo) {
   if (typeof bruto !== 'string' || !textoCurtoLivre(bruto) || /[\u0000\r\n]/.test(bruto)) {
     throw new ErroLivre(codigo, 'caminho nativo da sessão inválido');
   }
-  const absoluto = bruto.startsWith('/');
+  const absoluto = bruto.startsWith('/')
+    || /^[a-zA-Z]:[\\/]/.test(bruto)
+    || /^\\\\[^\\/]+[\\/][^\\/]+/.test(bruto);
   const token = bruto.startsWith(PREFIXO_TOKEN_LIVRE) && bruto.length > PREFIXO_TOKEN_LIVRE.length;
   const lojaTutor = bruto.startsWith('tutor/');
   if (!absoluto && !token && !lojaTutor) throw new ErroLivre(codigo, 'caminho nativo da sessão inválido');
