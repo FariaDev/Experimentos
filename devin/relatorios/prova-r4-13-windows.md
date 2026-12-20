@@ -6,7 +6,7 @@
 | --- | --- |
 | L1148 — Configurações inteiras, nos dois temas, com o mesmo tamanho de janela | 10 pares por tema nas seis seções, com rolagem até o fim nas quatro seções longas. Nenhum par pixel-idêntico. Faltam a medida DOM da barra clássica no porte e o reteste com NVDA. |
 | L1148 — Salvar provedores pela interface | Submissão OpenAI testada nos dois apps no claro com OpenCode falso. A 1.5.3 exibiu “Conectado”; o porte voltou a “Não conectado”. Persistência em armazenamento e após reabertura não comprovada. |
-| L1177 — Todos os atalhos da 1.5.3, incluindo Shift e Alt, conflito e persistência no editor | Cinco pares por tema para Guia e editor. Remapeamento acionou Configurações após reinício no porte escuro; falta prova equivalente na 1.5.3 e no claro, o par do menu nativo e a execução do catálogo completo. |
+| L1177 — Todos os atalhos da 1.5.3, incluindo Shift e Alt, conflito e persistência no editor | Cinco pares por tema para Guia e editor. Remapeamento acionou Configurações após reinício no porte escuro e claro e na 1.5.3 escura; faltam o ensaio na 1.5.3 clara, o par do menu nativo e a execução do catálogo completo. |
 
 Consulta inicial: `summa-nativo/fase-1/{ESTADO,PARIDADE,DEVIN}.md`, resumos das três rodadas, provas anteriores de paridade visual e atalhos Windows. O plano `orq5/plano-reabertos-20-12.md` não está no topo testado. As provas anteriores não substituem a recaptura neste SHA. Nenhum item de paridade foi alterado.
 
@@ -47,5 +47,7 @@ O processo fake iniciou uma vez na 1.5.3 e duas no porte. Como o fake guarda con
 ## Atalhos
 
 Gestos físicos (`SendInput`) nos dois apps e temas abriram Configurações com Ctrl+, e o Guia com Ctrl+/. No editor, foi digitado Ctrl+Alt+Shift+Y para Configurações e tentado Ctrl+K na mesma ação para exercitar conflito com “Buscar ações”. Após fechar e relançar o porte escuro no mesmo perfil, Ctrl+Alt+Shift+Y [abriu Configurações](prova-r4-13-windows/porte-escuro-remap-restart.png), confirmado pelo elemento `settings-title` via UI Automation. Na primeira tentativa equivalente na 1.5.3 escura, o combo não abriu Configurações, embora Ctrl+, ainda abrisse. Não foi possível repetir com a gravação confirmada imediatamente antes de fechar o app; não é uma prova conclusiva de falha de persistência na referência. Há uma captura isolada após pressionar Alt no porte escuro; não constitui prova pareada de menu. O inventário de gestos do relatório anterior de Windows não substitui a execução integral nesta rodada, incluindo as variantes de Shift, Alt/AltGr e os atalhos dependentes do foco em leitor, chat ou menu.
+
+**Repetição controlada:** na [1.5.3 escura](prova-r4-13-windows/fiel-escuro-remap-record.png) e no [porte claro](prova-r4-13-windows/porte-claro-remap-record.png), o editor anunciou “Configurações agora é Ctrl+Alt+Shift+Y”. O gesto abriu Configurações antes de sair. Fechei cada processo, reabri o mesmo perfil isolado, confirmei que Configurações não estava aberto e pressionei só Ctrl+Alt+Shift+Y. O elemento `settings-title` apareceu na [1.5.3 escura](prova-r4-13-windows/fiel-escuro-remap-restart.png) e no [porte claro](prova-r4-13-windows/porte-claro-remap-restart.png). A repetição com gravação confirmada supera a tentativa inconclusiva anterior na referência escura.
 
 Nenhum código do aplicativo ou critério de paridade foi alterado.
