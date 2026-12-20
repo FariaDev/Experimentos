@@ -285,6 +285,8 @@ mod testes_explorer {
             (r"C:\pasta", r#""C:\pasta""#),
             (r"C:\pasta\", r#""C:\pasta""#),
             (r"C:\pasta com espaco\", r#""C:\pasta com espaco""#),
+            (r"\\srv\share\", r#""\\srv\share""#),
+            (r"\\srv\share\pasta com espaco\", r#""\\srv\share\pasta com espaco""#),
             (r"C:\", r#""C:\\""#),
         ] {
             assert_eq!(
