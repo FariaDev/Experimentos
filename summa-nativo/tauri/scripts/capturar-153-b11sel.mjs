@@ -22,7 +22,7 @@ import {Cdp, esperarAlvoCdp} from './b11sel-cdp.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 import {congelarMainFiel, portaLivre} from './par-estrutural.mjs';
 import {
-  EXPRESSAO_ESTADO_FIEL, TEXTO_OBSERVACAO, TEXTO_ORIGEM, expressaoCongelarRelogio, opcoesEstadoSelecao,
+  EXPRESSAO_ESTADO_FIEL, TEXTO_OBSERVACAO, TEXTO_ORIGEM, calcularInicioArrastoSelecao, expressaoCongelarRelogio, opcoesEstadoSelecao,
   resolverFonteRef, validarCitar, validarDialogoNotas, validarEnviado, validarEstadoSelecao, validarSelecao, validarSelecaoAntes,
   validarTintaReaberta, validarTintaSalva,
 } from './par-telas/selecao-apoio.mjs';
@@ -194,7 +194,7 @@ function clicarPonto(/** @type {number} */ pid, /** @type {any} */ ponto, /** @t
 }
 
 function arrastarSelecao(/** @type {number} */ pid, /** @type {any} */ linha, /** @type {number} */ innerW, /** @type {number} */ innerH) {
-  const inicio = fracaoDe({x: linha.x - Math.round(linha.w * 0.48), y: linha.y}, innerW, innerH, pid);
+  const inicio = fracaoDe({x: calcularInicioArrastoSelecao(linha), y: linha.y}, innerW, innerH, pid);
   const fim = fracaoDe({x: linha.x + Math.round(linha.w * 0.48), y: linha.y}, innerW, innerH, pid);
   gestos(pid, ['activate']);
   gestos(pid, ['dragativado', inicio.fx.toFixed(4), inicio.fy.toFixed(4), fim.fx.toFixed(4), fim.fy.toFixed(4)]);
@@ -251,7 +251,7 @@ class SessaoFiel {
       o Input do CDP posta down/move/up em coordenadas CSS do viewport. */
   async arrastarSelecaoViaCdp(/** @type {any} */ linha) {
     console.log('RESERVA CDP: arrasto de seleção via Input porque o HID não selecionou');
-    const x1 = Math.max(5, Math.round(linha.x - linha.w * 0.48));
+    const x1 = calcularInicioArrastoSelecao(linha);
     const x2 = Math.round(linha.x + linha.w * 0.48);
     const y = Math.round(linha.y);
     const enviarMouse = (/** @type {string} */ tipo, /** @type {number} */ x, /** @type {number} */ yy, /** @type {number} */ buttons = 0) =>

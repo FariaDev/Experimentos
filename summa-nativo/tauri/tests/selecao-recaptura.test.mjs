@@ -213,6 +213,51 @@ test('validadores: os sete estados passam nas formas fiel e porte e recusam desp
   }
 });
 
+test('arrasto da seleção: início antes do "C" da linha com folga de 1 px e piso de 5 px', async () => {
+  const m = await carregarApoio();
+  assert.equal(m.calcularInicioArrastoSelecao({x: 256, w: 369}), 73, 'fiel: round(256 - 369/2) + 1 = 73');
+  assert.equal(m.calcularInicioArrastoSelecao({x: 255, w: 368}), 72, 'porte: round(255 - 368/2) + 1 = 72');
+  for (const [nome, x] of [['fiel', 73], ['porte', 72]]) {
+    assert.ok(x < 78.5, `${nome}: início ${x} antes do meio do "C" (~78.5)`);
+    assert.ok(x >= 5, `${nome}: piso de 5 px`);
+  }
+  assert.equal(m.calcularInicioArrastoSelecao({x: 4, w: 10}), 5, 'clamp: nunca antes de 5 px');
+  assert.equal(m.calcularInicioArrastoSelecao({x: -100, w: 2}), 5, 'clamp: piso vale para linha fora à esquerda');
+  assert.throws(() => m.calcularInicioArrastoSelecao({x: Number.NaN, w: 10}), /calcularInicioArrastoSelecao/, 'linha sem x numérico é recusada');
+  assert.throws(() => m.calcularInicioArrastoSelecao(null), /calcularInicioArrastoSelecao/, 'linha ausente é recusada');
+  const fonteFiel = readFileSync(path.join(SCRIPTS, 'capturar-153-b11sel.mjs'), 'utf8');
+  const fontePorte = readFileSync(path.join(SCRIPTS, 'provar-tauri-b11sel.mjs'), 'utf8');
+  const contar = (texto, trecho) => texto.split(trecho).length - 1;
+  assert.equal(contar(fonteFiel, 'calcularInicioArrastoSelecao(linha)'), 2, 'fiel: HID e reserva CDP usam o helper');
+  assert.equal(contar(fontePorte, 'calcularInicioArrastoSelecao(linha)'), 1, 'porte: HID usa o helper');
+  for (const [nome, fonte] of [['fiel', fonteFiel], ['porte', fontePorte]]) {
+    assert.ok(fonte.includes('linha.x + Math.round(linha.w * 0.48)'), `${nome}: o fim do arrasto segue x + round(w * 0.48)`);
+  }
+});
+
+test('validadores exigem o começo "Capitulo 1 Fundamentos": um "C" faltante reprova os cinco estados', async () => {
+  const m = await carregarApoio();
+  const rect = {x: 300, y: 200, w: 120, h: 30};
+  const comC = 'Capitulo 1 Fundamentos - pagina fisica';
+  const semC = 'apitulo 1 Fundamentos - pagina fisica';
+  const casos = [
+    ['selecao', m.validarSelecao, (texto) => ({botao: rect, selecao: texto, draft: ''})],
+    ['citar', m.validarCitar, (texto) => ({draft: `> ${texto}\n>\n> ${ORIGEM}\n\n`, enviar: rect, bolhas: []})],
+    ['enviado', m.validarEnviado, (texto) => ({bolhas: [`${texto} ${ORIGEM}`]})],
+    ['tinta-dialogo', m.validarDialogoNotas, (texto) => ({dialogoAberto: true, dialogoQuote: texto, notaRect: rect, salvarRect: rect, itens: []})],
+    ['tinta-salva', m.validarTintaSalva, (texto) => ({itens: [`Observação p. 1 livro-outline.pdf ${texto} ${OBSERVACAO} Editar Remover`]})],
+    ['tinta-reaberta', m.validarTintaReaberta, (texto) => ({dialogoAberto: true, itens: [`Observação p. 1 livro-outline.pdf ${texto} ${OBSERVACAO} Editar Remover`]})],
+  ];
+  for (const [nome, validar, montar] of casos) {
+    assert.doesNotThrow(() => validar(montar(comC), {lado: 'fiel'}), `${nome}: aceita "${comC}"`);
+    assert.throws(() => validar(montar(semC), {lado: 'fiel'}), (erro) => {
+      assert.match(erro.message, /recebido/, `${nome}: mostra o recebido`);
+      assert.match(erro.message, /Capitulo 1 Fundamentos/, `${nome}: cita o começo exigido`);
+      return true;
+    }, `${nome}: recusa "${semC}"`);
+  }
+});
+
 test('fotos: sete tempos × dois lados × dois temas = 28 nomes presentes em capturas-prova-b11sel', async () => {
   const m = await carregarApoio();
   assert.deepEqual([...m.ESTADOS_SELECAO], ['antes', 'selecao', 'citar', 'enviado', 'tinta-dialogo', 'tinta-salva', 'tinta-reaberta']);

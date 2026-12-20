@@ -15,7 +15,7 @@ import {INSTANTE_CONGELADO_MS, diaCongelado} from '../semente-estado-travado.mjs
 
 export const TEXTO_OBSERVACAO = 'rever o teorema desta pagina';
 export const TEXTO_ORIGEM = '(livro-outline.pdf, p. 1)';
-export const TRECHO_FUNDAMENTOS = 'Fundamentos';
+export const INICIO_TRECHO_SELECAO = 'Capitulo 1 Fundamentos';
 export const TEXTO_PDF_SELECAO = 'Capitulo 1 Fundamentos - pagina fisica 1';
 export const CURSO_SELECAO = 'curso-b1';
 export const NOME_CURSO_SELECAO = 'Curso B11 Sel';
@@ -79,6 +79,18 @@ export function opcoesEstadoSelecao({lado, raiz, tema = 'claro', instanteMs = IN
     };
   }
   return {...base, cursoId: CURSO_SELECAO, extrasEstado: {passivityNotice: true, pdfs: [dadosPdf]}};
+}
+
+/** X CSS de início do arrasto da linha do título: entra pela metade esquerda
+ *  com 1 px de folga, antes do meio do "C" — as duas capturas reais da 1.5.3
+ *  (x=256/w=369 fiel, x=255/w=368 porte) começavam em 73/72 e um começo
+ *  depois do "C" perdia a primeira letra do trecho. Piso de 5 px do viewport
+ *  para o gesto nunca cair na borda. @param {{x: number, w: number}} linha */
+export function calcularInicioArrastoSelecao(linha) {
+  if (!linha || typeof linha !== 'object' || !Number.isFinite(Number(linha.x)) || !Number.isFinite(Number(linha.w))) {
+    throw new Error(`calcularInicioArrastoSelecao: linha=${JSON.stringify(linha)}; esperado {x,w} numéricos`);
+  }
+  return Math.max(5, Math.round(Number(linha.x) - Number(linha.w) / 2) + 1);
 }
 
 /** Nome da foto de um tempo do par (7 por lado/tema; 28 no total). */
@@ -225,7 +237,9 @@ export function validarSelecaoAntes(estado, contexto = {}) {
 export function validarSelecao(estado, contexto = {}) {
   const lado = contexto.lado ?? '?';
   const selecao = String(estado?.selecao ?? '').replace(/\s+/g, ' ').trim();
-  if (!selecao.includes(TRECHO_FUNDAMENTOS)) throw erro('selecao', lado, resumo(estado?.selecao ?? null), 'seleção com o trecho "Fundamentos" no leitor');
+  if (!selecao.startsWith(INICIO_TRECHO_SELECAO)) {
+    throw erro('selecao', lado, resumo(estado?.selecao ?? null), `seleção começando em "${INICIO_TRECHO_SELECAO}" no leitor (o "C" inicial incluído)`);
+  }
   if (!ehRetangulo(estado?.botao)) throw erro('selecao', lado, resumo(estado?.botao ?? null), 'botão "Citar" visível {x,y,w,h}');
   if (estado?.draft !== undefined && String(estado.draft).includes(TEXTO_ORIGEM)) {
     throw erro('selecao', lado, resumo(estado.draft), 'rascunho ainda sem a origem citada');
@@ -237,7 +251,9 @@ export function validarSelecao(estado, contexto = {}) {
 export function validarCitar(estado, contexto = {}) {
   const lado = contexto.lado ?? '?';
   const draft = String(estado?.draft ?? '');
-  if (!draft.includes(TRECHO_FUNDAMENTOS)) throw erro('citar', lado, resumo(draft), 'rascunho com o trecho "Fundamentos"');
+  if (!draft.includes(`> ${INICIO_TRECHO_SELECAO}`)) {
+    throw erro('citar', lado, resumo(draft), `rascunho com o trecho "> ${INICIO_TRECHO_SELECAO}" (o "C" inicial incluído)`);
+  }
   if (!/> /.test(draft)) throw erro('citar', lado, resumo(draft), 'linhas citadas com prefixo "> "');
   if (!draft.includes(`> ${TEXTO_ORIGEM}`)) throw erro('citar', lado, resumo(draft), `origem citada "> ${TEXTO_ORIGEM}"`);
   if (estado?.enviar !== undefined && !ehRetangulo(estado.enviar)) throw erro('citar', lado, resumo(estado.enviar), 'botão Enviar {x,y,w,h}');
@@ -251,7 +267,9 @@ export function validarCitar(estado, contexto = {}) {
 export function validarEnviado(estado, contexto = {}) {
   const lado = contexto.lado ?? '?';
   const texto = typeof estado?.bolha === 'string' ? estado.bolha : Array.isArray(estado?.bolhas) ? estado.bolhas.join(' ') : '';
-  if (!texto.includes(TRECHO_FUNDAMENTOS)) throw erro('enviado', lado, resumo(texto), 'bolha do usuário com "Fundamentos"');
+  if (!texto.includes(INICIO_TRECHO_SELECAO)) {
+    throw erro('enviado', lado, resumo(texto), `bolha do usuário com o trecho "${INICIO_TRECHO_SELECAO}" (o "C" inicial incluído)`);
+  }
   if (!texto.includes(TEXTO_ORIGEM)) throw erro('enviado', lado, resumo(texto), `bolha do usuário com "${TEXTO_ORIGEM}"`);
   return true;
 }
@@ -261,7 +279,9 @@ export function validarDialogoNotas(estado, contexto = {}) {
   const lado = contexto.lado ?? '?';
   if (estado?.dialogoAberto !== undefined && estado.dialogoAberto !== true) throw erro('tinta-dialogo', lado, resumo(estado.dialogoAberto), 'diálogo "Anotações do material" aberto');
   const quote = String(estado?.quote ?? estado?.dialogoQuote ?? '').replace(/\s+/g, ' ').trim();
-  if (!quote.includes(TRECHO_FUNDAMENTOS)) throw erro('tinta-dialogo', lado, resumo(quote || null), 'diálogo aberto com o trecho selecionado "Fundamentos"');
+  if (!quote.startsWith(INICIO_TRECHO_SELECAO)) {
+    throw erro('tinta-dialogo', lado, resumo(quote || null), `diálogo aberto com o trecho selecionado "${INICIO_TRECHO_SELECAO}" (o "C" inicial incluído)`);
+  }
   const nota = estado?.nota ?? estado?.notaRect;
   if (!ehRetangulo(nota)) throw erro('tinta-dialogo', lado, resumo(nota ?? null), 'campo da observação visível {x,y,w,h}');
   const salvar = estado?.salvar ?? estado?.salvarRect;
@@ -282,7 +302,9 @@ function validarCartao(tela, estado, contexto) {
   if (!itens || !itens.length) throw erro(tela, lado, resumo(estado?.itens ?? null), 'lista de anotações com o cartão salvo');
   const cartao = itens.find((item) => item.includes(TEXTO_OBSERVACAO));
   if (!cartao) throw erro(tela, lado, resumo(itens), `cartão com a observação "${TEXTO_OBSERVACAO}"`);
-  if (!cartao.includes(TRECHO_FUNDAMENTOS)) throw erro(tela, lado, resumo(cartao), 'cartão com o trecho citado "Fundamentos"');
+  if (!cartao.includes(INICIO_TRECHO_SELECAO)) {
+    throw erro(tela, lado, resumo(cartao), `cartão com o trecho citado "${INICIO_TRECHO_SELECAO}" (o "C" inicial incluído)`);
+  }
   if (!cartao.includes('p. 1')) throw erro(tela, lado, resumo(cartao), 'cartão com a página "p. 1"');
   if (!cartao.includes('livro-outline.pdf')) throw erro(tela, lado, resumo(cartao), 'cartão com o material "livro-outline.pdf"');
   return true;

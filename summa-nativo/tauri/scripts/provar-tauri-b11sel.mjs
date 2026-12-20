@@ -20,7 +20,7 @@ import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-trava
 import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 import {
-  TEXTO_OBSERVACAO, TEXTO_ORIGEM, caminhoPdfSelecao, opcoesEstadoSelecao, resolverAppOrigemPorte, validarCitar, validarDialogoNotas,
+  TEXTO_OBSERVACAO, TEXTO_ORIGEM, calcularInicioArrastoSelecao, caminhoPdfSelecao, opcoesEstadoSelecao, resolverAppOrigemPorte, validarCitar, validarDialogoNotas,
   validarEnviado, validarEstadoSelecao, validarRelogioProvaCongelado, validarSelecao, validarSelecaoAntes,
   validarTintaReaberta, validarTintaSalva,
 } from './par-telas/selecao-apoio.mjs';
@@ -253,7 +253,7 @@ function clicarPonto(/** @type {number} */ pid, /** @type {any} */ ponto, /** @t
 }
 
 function arrastarSelecao(/** @type {number} */ pid, /** @type {any} */ linha, /** @type {number} */ innerW, /** @type {number} */ innerH) {
-  const inicio = fracaoDe({x: linha.x - Math.round(linha.w * 0.48), y: linha.y}, innerW, innerH, pid);
+  const inicio = fracaoDe({x: calcularInicioArrastoSelecao(linha), y: linha.y}, innerW, innerH, pid);
   const fim = fracaoDe({x: linha.x + Math.round(linha.w * 0.48), y: linha.y}, innerW, innerH, pid);
   gestos(pid, ['activate']);
   gestos(pid, ['dragativado', inicio.fx.toFixed(4), inicio.fy.toFixed(4), fim.fx.toFixed(4), fim.fy.toFixed(4)]);
