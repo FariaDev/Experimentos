@@ -95,3 +95,19 @@ Todos os itens seguintes estão pendentes nos dois apps em macOS. Uma linha pode
 - **Porte:** `npm ci` e `npm run tauri build -- --debug --bundles app` em `summa-nativo/tauri`. O build terminou com 52 avisos de compilação e produziu o executável `src-tauri/target/debug/bundle/macos/Summa.app/Contents/MacOS/summa-nativo-tauri` (relativo a esse diretório). A abertura chegou à janela nativa e registrou `primeira_pintura` e `primeira_pagina_pdf`, sem falha de runtime no log.
 - **Referência:** `git archive v1.5.3` extraído fora do repositório de origem, com dependências copiadas para `desk/node_modules`. O binário `desk/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron` (45.6.1) abriu o `desk/` extraído. Sem `DESK_TEST`, chegou à janela nativa e registrou `summa:first-paint` e `summa:pdf-page-rendered` no curso sintético `Estudo (B.9)`, sem falha de runtime no log.
 - As duas aberturas passaram por `scripts/isolamento-captura.mjs`, com perfis independentes e PDF sintético. Os processos de verificação foram encerrados depois da abertura; para os testes da tecla global, executar um app por vez. As marcas confirmam abertura e renderização, não a paridade dos atalhos.
+
+## Execução da matriz macOS — primeiro lote
+
+Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verificação do PID em primeiro plano antes de cada atalho. As observações abaixo usam a árvore de acessibilidade (AX) e a geometria da janela antes e depois do evento. O perfil da referência era sintético e estava sem `DESK_TEST`. Nenhum veredito foi atribuído sem a observação correspondente no porte.
+
+| Atalho | Contexto | Electron v1.5.3 | Tauri | Veredito |
+| --- | --- | --- | --- | --- |
+| ⌘K | Mesa, documento principal | Abriu a paleta «Buscar ações da Summa». | Pendente | Pendente |
+| ⌘, | Mesa | Abriu o painel Configurações, com campo Buscar. | Pendente | Pendente |
+| ⌘/ | Mesa | Abriu o Guia da Summa, com campo Buscar no guia. | Pendente | Pendente |
+| ⌘⇧G | Mesa sem GeoGebra aberto | A chamada `ggb-shot` retornou «openFirst»; nenhuma janela nova. Não cobre captura com GeoGebra aberto. | Pendente | Pendente |
+| ⌘\ | Mesa, Tutor visível | Recolheu o Tutor; o segundo toque o restaurou. | Pendente | Pendente |
+| ⌘⇧E | Mesa, Tutor visível | O leitor saiu da árvore AX ao alternar para Tutor em tela inteira. | Pendente | Pendente |
+| ⌘⇧M | Mesa | A janela passou de 1100×700 para 360×480 e mostrou «Voltar à Mesa». | Pendente | Pendente |
+| ⌘F | Mesa com PDF, fora do composer | Abriu o campo de busca «Buscar em Enunciado». | Pendente | Pendente |
+| ⌘⇧F | Mesa | Abriu o painel «Buscar nos estudos». | Pendente | Pendente |
