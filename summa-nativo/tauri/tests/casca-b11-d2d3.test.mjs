@@ -57,6 +57,19 @@ test('D2 Linux: página de impressão mantém as linhas correntes sem o número 
   assert.match(imprimir, /grupo\.className = 'pdf-keep'/);
 });
 
+test('D2 macOS: página de impressão suprime barra de rolagem na captura de tela e mantém margem fiel à 1.5.3', () => {
+  const ler = (relativo) => readFileSync(new URL(relativo, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const rust = ler('../src-tauri/src/material_pdf.rs');
+  const html = ler('../material-print.html');
+  const ref = JSON.parse(ler('../scripts/pdf-escala-referencia.json'));
+  assert.match(rust, /dataset\.semBarraRolagem/);
+  assert.match(html, /@media screen\s*\{[\s\S]*?\[data-sem-barra-rolagem\][\s\S]*?overflow:\s*hidden/);
+  assert.ok(
+    Math.abs(ref.porSO.macos.inicioXMedianoPt - ref.inicioXMedianoPt) <= 1,
+    `referência macOS inicioXMedianoPt (${ref.porSO.macos.inicioXMedianoPt} pt) deve casar com a 1.5.3 (${ref.inicioXMedianoPt} pt ±1 pt)`,
+  );
+});
+
 /** O disco falso dos dois fluxos: config/desk isolados, diário, palco/pasta. */
 function discoFalsoD2D3() {
   const disco = {
