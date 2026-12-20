@@ -53,3 +53,39 @@ O [CI de `48e4c501`](https://github.com/FariaDev/Experimentos/commit/48e4c501cae
 No job Windows, tanto o teste de órfãos do OpenCode quanto o teste de cache GeoGebra que bloqueou a execução local terminaram com `ok`.
 
 Os harnesses `test:janela` e `test:atualizador` documentados no DEVIN usam respectivamente Swift/AppKit e pacotes `.app` de macOS; não foram executados localmente no Windows. Não verifiquei um instalador final, nem fiz verificação visual no macOS ou no Linux.
+
+## Rodada 4 — F11 com foco no WebView2
+
+**Status: parcial.** Falta rodar as suítes completas Node e Rust no macOS e no Linux e confirmar o CI nos três sistemas sobre o novo topo. F11 no chat destacado não foi exercitado na GUI. A suíte Rust local no Windows também não ficou verde: os dois bloqueios anteriores da VM se repetiram.
+
+A branch `devin/fix-tela-cheia` foi rebaseada sem conflitos sobre `origin/summa-nativo/fase-1` (`bb477bab`). A branch base não foi alterada.
+
+### Correção
+
+- No Windows, `src-tauri/src/menu.rs` registra um `AcceleratorKeyPressedEventHandler` via `ICoreWebView2Controller::add_AcceleratorKeyPressed`. O registro é feito para `principal` no setup de `src-tauri/src/lib.rs` e para o chat destacado ao criar sua janela em `src-tauri/src/janela.rs`.
+- O filtro puro `deve_alternar_tela_cheia_f11` aceita apenas `VK_F11` (`0x7A`) no primeiro `KEY_DOWN`, sem Ctrl, Alt ou Shift. O handler chama `SetHandled(true)` antes de inverter o estado de tela cheia da janela que recebeu o evento, evitando que o mesmo gesto dispare também o acelerador do menu.
+- O clique em `menu:fullscreen` agora alterna a janela focada, com fallback para `principal`. A regressão Rust cobre o primeiro F11, repetição, soltura, cada modificador e outra tecla; a regressão Node de menu verifica o alvo e a inversão do estado.
+
+### Verificação real no Windows
+
+Compilei e executei o binário debug com `cargo build --locked --features tauri/custom-protocol`: ``Finished `dev` profile [unoptimized + debuginfo] target(s) in 59.19s``. Cada execução usou um perfil sintético distinto via `isolamento-captura.mjs` e abriu a matéria `Estudo Sintetico F11`. No teste de teclado, cliquei no conteúdo e confirmei a janela em primeiro plano (`foreground=true`) e foco no WebView2 (`focusClass="Chrome_WidgetWin_1"`) em todas as medições.
+
+O monitor tinha limites `0,0,1600,1200`. Coordenadas de `GetWindowRect`: esquerda, topo, direita, base.
+
+| Gesto | `GetWindowRect` | Novo log de tela cheia |
+| --- | --- | --- |
+| Antes do primeiro F11 | `40,50,956,708` | nenhum |
+| F11 com foco no WebView2 | `0,0,1600,1200` | `[casca-menu] tela cheia alternada para true` |
+| Segundo F11 com foco no WebView2 | `40,50,956,708` | `[casca-menu] tela cheia alternada para false` |
+| Ctrl+F11 com foco no WebView2 | `40,50,956,708` | nenhum |
+| Antes do clique no menu nativo | `40,50,956,739` | nenhum |
+| Visualizar → Tela cheia, primeiro clique | `0,0,1600,1200` | `[casca-menu] tela cheia alternada para true` |
+| Visualizar → Tela cheia, segundo clique | `40,50,956,739` | `[casca-menu] tela cheia alternada para false` |
+
+O teclado foi testado com a barra própria padrão. Como o popup do botão ≡ não ficou visivelmente selecionável nessa execução, testei o clique no menu nativo em outra execução com `SUMMA_SYSTEM_TITLEBAR=1`, revelando a barra com Alt. Houve uma única alternância por clique. As duas instâncias fecharam pelo botão da janela, com `[casca-janela] flush concluído; fechando` e código de saída `0`.
+
+### Suítes no Windows
+
+- Node (`npm test`): `2237 pass, 0 fail, 16 skipped`.
+- Rust: `test menu::testes_menu::f11_alterna_apenas_sem_modificador_no_primeiro_keydown ... ok`. A suíte completa foi interrompida após o teste GeoGebra travar. Excluindo apenas esse teste: `test result: FAILED. 549 passed; 1 failed; 2 ignored; 0 measured; 1 filtered out; finished in 34.55s`.
+- Os dois bloqueios preexistentes na VM repetiram-se mesmo em execuções individuais: `ggb_cache::testes_ggb_cache::ids_da_prova_da_153_gravam_e_leem_igual_em_cada_so` ainda estava rodando após 60 s e foi interrompido aos 80 s; `opencode_orfaos::testes_orfaos_integracao::partida_seguinte_recolhe_so_o_orfao_do_ledger_e_preserva_o_vizinho`, com `--test-threads=1`, falhou após 33,28 s em `opencode_orfaos_integracao_testes.rs:154`: `a hora de início foi anotada (4 tentativas; CIM/PowerShell não respondeu em 2 s sob carga)`.

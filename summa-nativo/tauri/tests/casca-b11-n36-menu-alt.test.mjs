@@ -226,8 +226,10 @@ test('Visualizar: no Windows, Tela cheia é um item ativo com F11', () => {
     'o papel não implementado no Windows não deve aparecer');
   assert.match(visual, /if eh_mac \|\| cfg!\(target_os = "windows"\) \{[\s\S]*?\.id\("menu:fullscreen"\)\s*\.accelerator\(if eh_mac \{ "Ctrl\+Cmd\+F" \} else \{ "F11" \}\)\s*\.enabled\(true\)[\s\S]*?visual = visual\.item\(&tela_cheia\);/,
     'o item custom do Visualizar deve estar ativo com o atalho F11 no Windows');
-  assert.match(fonte, /if id == "menu:fullscreen" \{\s*if let Some\(janela\) = app\.get_webview_window\("principal"\) \{\s*let atual = janela\.is_fullscreen\(\)[\s\S]*?janela\.set_fullscreen\(!atual\)/,
-    'o clique alterna o estado da janela principal, inclusive para sair');
+  assert.match(fonte, /if id == "menu:fullscreen" \{[\s\S]*?\.find\(\|janela\| janela\.is_focused\(\)\.unwrap_or\(false\)\)[\s\S]*?\.or_else\(\|\| app\.get_webview_window\("principal"\)\)[\s\S]*?alternar_tela_cheia\(&janela\)/,
+    'o clique alterna a janela focada, ou a principal sem foco');
+  assert.match(fonte, /fn alternar_tela_cheia\([\s\S]*?\.is_fullscreen\(\)[\s\S]*?janela\.set_fullscreen\(!atual\)/,
+    'o toggle inverte o estado da janela, inclusive para sair');
 });
 
 /* ---- O bloco clássico EMBUTIDO no casca.html (o que o WKWebView roda) ---- */
