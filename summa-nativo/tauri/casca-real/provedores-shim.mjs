@@ -274,20 +274,25 @@ export function criarMetodosProvedores(deps) {
     return {ok: true, outcome: 'ok', message: MENSAGENS_DESFECHO.ok, masked: mascaraGuardada, relink};
   }
 
+  /** O retorno plano do relink: só `busy===true` vira a marca da UI.
+   *  @param {{relinked?: boolean, busy?: boolean} | null | undefined} relink
+   *  @returns {{relinked: boolean, busy?: true}} */
+  function relinkNormalizado(relink) {
+    return {relinked: relink?.relinked === true, ...(relink?.busy === true ? {busy: true} : {})};
+  }
+
   /** Religa o tutor depois de um login completo (o `relinkTutor` fiel).
    *  @returns {Promise<{relinked: boolean, busy?: true}>} */
   async function religarAposLogin() {
-    /** @type {{relinked?: boolean, busy?: boolean} | null | undefined} */
     const relink = await deps.relinkTutor().catch(() => ({relinked: false}));
-    return {relinked: relink?.relinked === true, ...(relink?.busy ? {busy: true} : {})};
+    return relinkNormalizado(relink);
   }
 
   /** O `relink()` do host de provedores (`opencode-providers-host.cjs:176-181`):
    *  a falha do `relinkTutor` vira linha fiel e `{relinked:false}`. */
   async function religarAposLoginProvedor() {
     try {
-      const relink = await deps.relinkTutor();
-      return {relinked: relink?.relinked === true};
+      return relinkNormalizado(await deps.relinkTutor());
     } catch (erro) {
       registrarLogFiel('opencode', 'info', `religação depois do login falhou: ${String(mensagemDeErroProvedores(erro) || erro).slice(0, 160)}`);
       return {relinked: false};
