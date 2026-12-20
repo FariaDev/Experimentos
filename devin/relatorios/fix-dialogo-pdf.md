@@ -110,6 +110,67 @@ As duas falhas da suíte Rust também impediram a validação serial
 (`test result: FAILED. 0 passed; 1 failed`) e o GeoGebra não
 terminou dentro de 45 s. Não foi demostrado que sejam falhas de carga.
 
+## Pilha simbolizada e contraprova
+
+Com os PDBs da Microsoft e o PDB do próprio release, o dump mostra
+`rfd::…::pick_file_async` → `rfd::…::init_com<…pick_file::run>` →
+`comdlg32!CFileOpenSave::Show` → inicialização da barra de navegação
+(`explorerframe!CBreadcrumbBar::RefreshImagelist`) → restauração do
+cache de ícones (`shell32!IconCacheRestore`) →
+`windows_storage!kfapi::CFolderCache::GetPath` → destrutor de
+`ATL::CComPtrBase<IAggregateFolderGroupProvider>`. O slot de
+`Release` da vtable lido no dump é zero, assim como o RIP na
+exceção. Isso localiza a falha imediata no Windows Storage antes de
+qualquer seleção, mas não explica por que o slot está zerado.
+
+A entrada do porte é `src-tauri/src/lib.rs:1092` →
+`src-tauri/src/janela.rs:1246` → `janela.rs:1217`. A hipótese de
+execução do diálogo bloqueante na thread principal não bate com o
+dump: `blocking_pick_file` do plugin 2.9.0 chama o mesmo
+`pick_file` não bloqueante e só espera a resposta pelo canal.
+No Windows, `rfd` 0.18 executa o seletor na thread criada por
+`async_thread`; é essa pilha que aparece no dump. Remover a espera
+bloqueante do comando, por si só, não troca a thread nem o backend
+onde ocorreu a exceção. Não foi demonstrado que a espera contribua
+indiretamente para a falha.
+
+No mesmo release instalado, sem mudança de código:
+
+| Entrada | Debug | Release NSIS |
+| --- | --- | --- |
+| Mesa, leitor vazio, **Open** | Cancelou e abriu o PDF sintético | Duas falhas iniciais; em nova execução cancelou e abriu o mesmo tipo de PDF na página 1 |
+| Livros, **Add book** | Cancelou e chegou à confirmação de seções | Uma falha antes de mostrar o seletor, com `0xc0000005`; seleção e cancelamento não verificados |
+| Livre, abertura de PDF | Não verificado | Tentativa de mudar de aba não chegou ao seletor |
+| Chat, anexo / referências | Não verificado | Anexo acionado, mas sem confirmação de abertura do seletor |
+
+Mesa e Livros chamam `casca_abrir_pdf`. Livre e a rota de fallback
+do anexo chamam `casca_escolher` com `tipo: 'pdf'`
+(`casca-real/shim-boot.mjs:2842` e `:559`); o seletor HTML de
+referências do tutor é distinto. Ajustes não oferece um seletor de PDF
+via `casca_escolher`. Uma nova consulta ao Event Viewer retornou
+`Eventos Application Summa: 0`.
+
+Inventário das esperas nativas encontradas no Rust:
+
+- `janela.rs:1217–1232`: PDF, Xournal++, pasta, criação de pasta,
+  executável, Markdown e pacote de matéria esperam dentro do comando
+  async `casca_escolher`.
+- `janela.rs:1416,1457`: exportação de chat espera em
+  `blocking_save_file` dentro do comando async.
+- `lib.rs:276,2360`: aviso de erro de migração usa
+  `blocking_show` durante o `setup`, antes de sair do processo.
+  Não é o caminho de PDF.
+- `janela.rs:1322–1359`: confirmação usa `AsyncMessageDialog` em
+  Windows/macOS; usa `MessageDialog` síncrono no `spawn_blocking`
+  em Linux porque o resultado de cancelamento do backend GTK difere.
+
+**Veredito: parcial.** Há reprodução e dump simbolizado, mas não há
+uma causa corrigível no porte demonstrada, teste vermelho/verde ou
+correção validada. O próximo experimento é comparar o mesmo seletor
+nativo usando a STA da janela versus a STA da thread do `rfd`, com
+repetições em processos novos no mesmo Windows. Um único sucesso
+não comprovaria correção: o release sem mudanças também funcionou.
+
 ## Suíte Rust na base
 
 `cargo test --locked` no Windows compilou e iniciou os 552 testes,
