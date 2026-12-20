@@ -11,10 +11,57 @@
   Fidelidade: 673 arquivos; sintaxe: 732 arquivos; paridade: 3
   verificadores; tear: 200/200 com Bun 1.4.2;
   Bend: `ALL PROOFS CHECK`, 77 módulos e 75 artefatos.
-- Pendentes nesta etapa: cliques em Finish nos dois pacotes release
-  e consulta do Event Viewer, suíte Rust local e resultado da
-  [matriz GitHub Actions no SHA rebaseado](https://github.com/FariaDev/Experimentos/commit/3a84589badbd302ce8ff7fb5204cc0ea12e8c9cd/checks).
-  Os resultados abaixo são da rodada anterior, não retestes do rebase.
+- **Crash de partida não reproduzido (0/2).** No Server 2022
+  (20348.5622, WebView2 159.0.4402.72), compilei dois releases x64
+  com `npm run tauri -- build --bundles nsis` no ambiente MSVC:
+  base (10,85 MiB) e branch (10,86 MiB). Usei destinos de instalação
+  separados e um perfil vazio novo para cada execução, com
+  `isolamento-captura.mjs`, runtime e WebView2 isolados, sem dados
+  reais. A base foi instalação nova; a branch passou por
+  **Add/Reinstall components**, em outro destino. Cliquei com o
+  mouse em **Finish** com **Run Summa** marcado, sem executar o
+  binário manualmente. Em ambos, `SETUP EXIT: 0`, novo PID do
+  executável instalado, `Welcome to Summa.` e `Responding: True`
+  após cerca de 41 s. Os dois escreveram `desk.log` no runtime isolado.
+  O código NSIS gerado liga o checkbox a `RunMainBinary` →
+  `nsis_tauri_utils::RunAsUser`; a correção de Folder não altera
+  esse caminho de partida.
+
+| Pacote | Final do NSIS | Primeiro lançamento | Event Viewer (UTC, 20/12) |
+| --- | --- | --- | --- |
+| Base `bb477bab` | [Run Summa marcado](https://app.devin.ai/attachments/3307ff1d-8e09-4c06-b0de-e9e135e27f7a/ss_071d3cee.png) | [Welcome to Summa](https://app.devin.ai/attachments/30fa4f46-6e68-4ed2-a1d8-0076b3cf2c4b/ss_4972866b.png), PID 9412 | 17:07:51–17:09:03, `APPLICATION EVENTS: 0` |
+| Branch `3a84589b` | [Run Summa marcado](https://app.devin.ai/attachments/4188b4fc-b1d9-4c77-a24a-a951b4004a52/ss_4a8e331f.png) | [Welcome to Summa](https://app.devin.ai/attachments/ed4a8f91-ce05-46cd-84d4-19ea11ca5c7a/ss_b29f6dc7.png), PID 8276 | 17:09:32–17:10:48, `APPLICATION EVENTS: 0` |
+
+Consultei `Get-WinEvent` no log **Application** desde o início
+de cada tentativa, filtrando **Application Error**, **Windows Error
+Reporting**, **.NET Runtime** e registros de **WebView2** referentes
+à Summa, ao instalador ou a `msedgewebview2`. Não houve entradas
+correspondentes nem dump de partida. Isso não descarta um crash
+intermitente nem atribui a falha histórica ao instalador.
+
+- A regressão `node --test tests/curso-pasta-windows.test.mjs`,
+  com `SUMMA_TESTE_BIN` apontado para o release da branch instalado,
+  passou: `pass 1`, `fail 0`, `skipped 0`. O aviso de limpeza
+  `AVISO_SERVE_NAO_VERIFICAVEL: sem lsof/ps` é do harness no Windows;
+  nenhum teste gráfico iniciou o Tutor.
+- Rust local (`cargo test --locked --release --features
+  tauri/custom-protocol`): `running 554 tests`. Falhou
+  `partida_seguinte_recolhe_so_o_orfao_do_ledger_e_preserva_o_vizinho`;
+  `ids_da_prova_da_153_gravam_e_leem_igual_em_cada_so` ficou
+  em `has been running for over 60 seconds`; interrompi o processo
+  de teste sem resumo final. Os dois problemas
+  já foram observados na mesma base na rodada anterior. Não apliquei
+  a correção de cache de outra tarefa.
+- [CI no SHA rebaseado](https://github.com/FariaDev/Experimentos/commit/3a84589badbd302ce8ff7fb5204cc0ea12e8c9cd/checks):
+  as checagens rápidas dos três SOs passaram. A matriz completa
+  `testes (linux)`, `testes (macos)` e `testes (windows)`
+  (jobs 156303584021, 156303584130 e 156303584040) ainda estava em
+  andamento. Os harnesses dedicados `test:janela` e
+  `test:atualizador` para bundle macOS não foram executados nesta VM.
+
+**Veredito: parcial.** A tentativa de reprodução pelo Finish e o
+reteste de Folder foram concluídos; faltam a suíte Rust local verde
+e os resultados das suítes completas nos outros SOs.
 
 ## Rodada 3
 
