@@ -217,12 +217,13 @@ function corpoEmbutivelIsolado(relativo) {
   return `const {describeReceived: descreverRecebidoFiel} = (() => {\n${corpoEmbutivel(relativo)}\nreturn {describeReceived};\n})();`;
 }
 
-/* Núcleos gerados usados pelos módulos embutidos (hoje `config-shim.mjs`):
-   o import ESM é removido no corpo embutido; o artefato vira uma IIFE no
-   mesmo escopo do shim, como `MODULOS_EM_ESCOPO` faz para os outros. */
+/* Núcleos gerados usados pelos módulos embutidos (`config-shim.mjs`,
+   `loja-sessoes.mjs`): o import ESM é removido no corpo embutido; o artefato
+   vira uma IIFE no mesmo escopo do shim, como `MODULOS_EM_ESCOPO` faz. */
 const CORES_EMBUTIDOS = {
   configCore: 'src/generated/config.core.js',
   coursesCore: 'src/generated/courses.core.js',
+  sessionsCore: 'src/generated/sessions.core.js',
 };
 
 const prefixos = [

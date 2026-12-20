@@ -317,6 +317,48 @@ test('registro: tutor-sessao-clamp existe no índice com id, estado, escopo e va
   }, `${NOME}: validarSessaoClamp recusa despejo com "Nenhuma mensagem ainda" no lugar do preview longo`);
 });
 
+test('rotuloDaSessao cobre os cantos do núcleo sessions da fiel 1.5.3', () => {
+  const started = new Date('2026-12-16T15:14:00').getTime();
+  const previews = [
+    '',
+    'olá mundo',
+    '  olá\n\n\tmundo  ',
+    'olá\u00a0mundo',
+    '/conferir',
+    '/conferir página 2',
+    '/conferirabc',
+    'texto aqui\n[Contexto da Mesa] segredo',
+    'texto aqui\n\n[Contexto da Mesa] segredo',
+    'texto [Contexto da Mesa] segredo',
+    'texto\n\n[Referências abertas x',
+    'texto\n\n[Da Conversa] x',
+  ];
+  for (const preview of previews) {
+    assert.equal(
+      rotuloDaSessao({started, preview}),
+      formatSessionLabelFiel(started, preview),
+      `preview ${JSON.stringify(preview)}: rótulo do porte igual ao núcleo sessions da fiel`,
+    );
+  }
+  assert.equal(rotuloDaSessao({started, preview: '/conferir'}), '16/12, 15:14 · Conferir Xournal++');
+  assert.equal(rotuloDaSessao({started, preview: 'olá\u00a0mundo'}), '16/12, 15:14 · olá\u00a0mundo');
+  assert.equal(
+    rotuloDaSessao({started, preview: 'texto aqui\n[Contexto da Mesa] segredo'}),
+    '16/12, 15:14 · texto aqui [Contexto da Mesa] segredo',
+    'uma quebra simples não é o corte `\n\n`+marcador nem o espaço+marcador do núcleo',
+  );
+  const stamp = 1797444855144;
+  assert.equal(
+    rotuloDaSessao({started: 0, preview: '', path: `/tmp/pi-${stamp}.jsonl`}),
+    rotuloDaSessao({started: stamp, preview: ''}),
+    'sem started, o rótulo cai no timestamp pi-<ms>.jsonl como formatSessionLabel',
+  );
+  const casca = readFileSync(path.join(RAIZ_TAURI, 'casca.html'), 'utf8');
+  assert.ok(casca.includes('const sessionsCore = (() =>'), 'casca.html embute sessions.core.js para o shim clássico');
+  assert.ok(casca.includes('function rotuloDaSessaoFallback('), 'casca.html regenerado carrega o rotuloDaSessao do núcleo');
+  assert.equal(/import sessionsCore/.test(casca), false, 'import ESM de sessionsCore não pode sobrar no shim clássico');
+});
+
 test('DOM real: startsWith(lead) é false com rotuloDaSessao, sessionNameParts e formatSessionLabel fiel', async () => {
   const fonteConv = readFileSync(path.join(RAIZ_TAURI, 'casca-real', 'src', 'course-conversations.mjs'), 'utf8');
   assert.match(fonteConv, /const lead=entry\.title\.replace\(\/…\$\/,''\)\.trim\(\);/,
