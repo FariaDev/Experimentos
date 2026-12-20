@@ -655,25 +655,36 @@ pub fn evento_de(id: &str) -> Option<&'static str> {
 }
 
 #[cfg(target_os = "linux")]
-pub fn instalar_f11(app: &tauri::AppHandle) {
-    use gtk::{gdk::keys::constants::F11, glib::Propagation, prelude::WidgetExt};
+fn acao_atalho_gtk(tecla: gtk::gdk::keys::Key, mods: gtk::gdk::ModifierType) -> Option<&'static str> {
+    use gtk::gdk::{keys::constants, ModifierType};
+    match tecla {
+        constants::F11 if mods.is_empty() => Some("menu:fullscreen"),
+        constants::r | constants::R if mods == ModifierType::CONTROL_MASK => Some("menu:reload"),
+        _ => None,
+    }
+}
+
+#[cfg(target_os = "linux")]
+pub fn instalar_atalhos_gtk(app: &tauri::AppHandle) {
+    use gtk::{glib::Propagation, prelude::WidgetExt};
     use tauri::Manager;
 
     let Some(janela) = app.get_webview_window("principal") else { return };
     let gtk = match janela.gtk_window() {
         Ok(gtk) => gtk,
         Err(erro) => {
-            diag!("[casca-menu] janela GTK indisponível para F11: {erro}");
+            diag!("[casca-menu] janela GTK indisponível para atalhos: {erro}");
             return;
         }
     };
     let app = app.clone();
     // GTK só ativa o acelerador do item enquanto a barra está visível.
     gtk.connect_key_press_event(move |_, tecla| {
-        if tecla.keyval() != F11 || tecla.state().intersects(gtk::accelerator_get_default_mod_mask()) {
+        let mods = tecla.state() & gtk::accelerator_get_default_mod_mask();
+        let Some(id) = acao_atalho_gtk(tecla.keyval(), mods) else {
             return Propagation::Proceed;
-        }
-        tratar_clique(&app, "menu:fullscreen");
+        };
+        tratar_clique(&app, id);
         Propagation::Stop
     });
 }
@@ -936,6 +947,21 @@ mod testes_menu {
         let limpo = normalizar_mapa_menu(&mapa(&[("reload", Some("F5"))]));
         assert!(!limpo.contains_key("reload"), "reload não é remapeável, como na fiel");
         assert_eq!(accel_de(&limpo, "reload").as_deref(), Some("CmdOrCtrl+R"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn atalhos_gtk_recarrega_so_com_ctrl_r() {
+        use gtk::gdk::{keys::constants::{r, R, F11}, ModifierType as Mod};
+
+        let ctrl = Mod::CONTROL_MASK;
+        assert_eq!(acao_atalho_gtk(r, ctrl), Some("menu:reload"));
+        assert_eq!(acao_atalho_gtk(R, ctrl), Some("menu:reload"));
+        for mods in [Mod::empty(), ctrl | Mod::SHIFT_MASK, ctrl | Mod::MOD1_MASK, Mod::SUPER_MASK] {
+            assert_eq!(acao_atalho_gtk(r, mods), None);
+        }
+        assert_eq!(acao_atalho_gtk(F11, Mod::empty()), Some("menu:fullscreen"));
+        assert_eq!(acao_atalho_gtk(F11, ctrl), None);
     }
 
     #[test]

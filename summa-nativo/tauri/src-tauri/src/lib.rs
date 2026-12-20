@@ -2416,7 +2416,7 @@ pub fn run() {
                     menu::instalar_f11_webview(&janela);
                 }
                 #[cfg(target_os = "linux")]
-                menu::instalar_f11(app.handle());
+                menu::instalar_atalhos_gtk(app.handle());
             }
             aparencia::aplicar_no_boot(app.handle());
             Ok(())
