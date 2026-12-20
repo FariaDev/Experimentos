@@ -49,6 +49,11 @@ on:
   push:
     paths:
       - "summa-nativo/tauri/**"
+      # Ignora apenas markdown de topo (RESULTADO-*.md, README.md, etc.) e
+      # docs/ futuro. Não usar **/*.md para não pular templates Rust
+      # (src-tauri/templates/*.md), fixtures de captura nem casca-real/src/**/*.md.
+      - "!summa-nativo/tauri/*.md"
+      - "!summa-nativo/tauri/docs/**"
       - "summa-nativo/comum/pesado.sh"
       - ".github/workflows/summa-nativo-tauri-builds.yml"
 
