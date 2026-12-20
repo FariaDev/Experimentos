@@ -127,7 +127,10 @@ test('onPhoneEvent recebe status e foto do evento phone-event do Rust', async ()
   invokePhoneFalso.dispararEvento('phone-event', {photo: foto});
   assert.equal(recebidos.length, 2);
   assert.equal(recebidos[0].status.state, 'received');
-  assert.deepEqual(recebidos[1].photo, foto);
+  const fotoRecebida = recebidos[1].photo;
+  const blob = new Blob([fotoRecebida.bytes], {type: fotoRecebida.mimeType});
+  assert.deepEqual([...new Uint8Array(await blob.arrayBuffer())], foto.bytes);
+  assert.deepEqual(fotoRecebida, {...foto, bytes: Uint8Array.from(foto.bytes)});
 });
 
 test('sonda phonepop: o Rust aceita o modo e o shim clica o botão real do celular com guarda', () => {
