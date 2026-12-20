@@ -1,11 +1,6 @@
 import assert from 'node:assert/strict';
-import path from 'node:path';
-import {pathToFileURL} from 'node:url';
 import test from 'node:test';
-
-const casca = path.resolve(process.env.SUMMA_ANOTACAO_CASCA || 'casca-real');
-const importar = (file) => import(pathToFileURL(path.join(casca, file)));
-const {nucleos, ajudantes} = await importar('nucleos-casca.mjs');
+import {nucleos, ajudantes} from '../casca-real/nucleos-casca.mjs';
 
 test('Anotações do material na primeira leitura após o evento inicial de janela', async () => {
   const eventos = new Map();
@@ -25,7 +20,7 @@ test('Anotações do material na primeira leitura após o evento inicial de jane
       if (comando === 'casca_estudo_gravar') loja.set(args.nome, args.texto);
     },
   };
-  await importar('shim-boot.mjs');
+  await import('../casca-real/shim-boot.mjs');
   assert.equal(globalThis.__summaB7, undefined);
   assert.equal(typeof eventos.get('casca-estudo-ciclo'), 'function');
   eventos.get('casca-estudo-ciclo')({payload: {kind: 'show'}});
