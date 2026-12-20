@@ -7218,7 +7218,12 @@ escutarEventoTauri('casca-pdf-soltado', (carga) => { void tratarPdfSoltado(carga
 void sincronizarMenuNativo();
 /* B.11 N36: o Alt isolado mostra/esconde o menu nativo; no Linux com
    barra própria, o renderer já abre o ≡ pelo mesmo atalho. */
-instalarMenuAlt({invocar: invoke, alvo: window, modoBarra: () => deskReal.titleBarMode, registrarReal, registrarChamada});
+const chamadoraEhLateral = (() => {
+  try {
+    return (/** @type {any} */ (globalThis).__TAURI_INTERNALS__?.metadata?.currentWindow?.label) === 'mesa-sidechat';
+  } catch { return false; }
+})();
+instalarMenuAlt({invocar: invoke, alvo: window, modoBarra: () => deskReal.titleBarMode, janelaLateral: chamadoraEhLateral, registrarReal, registrarChamada});
 /* B.10: com `SUMMA_NATIVO_CASCA_ROLAR=1`, o harness dirige o scroll real
    do leitor a partir daqui (o destino B.2 nº 7, lado testes). */
 void dirigirRolagemCasca();
@@ -7521,11 +7526,6 @@ void atualizarZenAoVivoTutor();
    da mesa que o renderer sobe ali dentro não pode pintar na principal
    nem atropelar o título do painel (B.11 fatia 16). */
 let ultimoTituloCasca = '';
-const chamadoraEhLateral = (() => {
-  try {
-    return (/** @type {any} */ (globalThis).__TAURI_INTERNALS__?.metadata?.currentWindow?.label) === 'mesa-sidechat';
-  } catch { return false; }
-})();
 if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.head) {
   const observadorTitulo = new MutationObserver(() => {
     if (chamadoraEhLateral) return;
@@ -10599,11 +10599,7 @@ void (async () => {
    `mesa-sidechat` com a própria casca; nela, este mesmo shim esconde tudo
    menos o painel lateral. Fechar a janela solta volta o painel à principal
    (o Rust avisa pelo evento `casca-sidechat-fechou`). */
-const ehLateralSoltado = (() => {
-  try {
-    return (/** @type {any} */ (globalThis).__TAURI_INTERNALS__?.metadata?.currentWindow?.label) === 'mesa-sidechat';
-  } catch { return false; }
-})();
+const ehLateralSoltado = chamadoraEhLateral;
 
 /** Título nativo da janela lateral solta (B.11 fatia 16): espelho do
     `paintChildDocument`/`syncChildChrome` fiéis (`sidechat-detach.mjs:150,172`):
