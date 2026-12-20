@@ -121,7 +121,7 @@ async function lancarFiel() {
   const portaInspector = await portaLivre();
   const filho = lancarAppIsolado(iso, ELECTRON_BIN, [
     REF_DESK, ...argumentosElectronIsolados(iso), '--lang=pt-BR',
-    `--remote-debugging-port=${PORTA_CDP}`, `--inspect=${portaInspector}`,
+    `--remote-debugging-port=${PORTA_CDP}`, `--inspect=${portaInspector}`, '-AppleShowScrollBars', 'WhenScrolling',
   ], {detached: true, env, stdio: ['ignore', 'pipe', 'pipe']});
   filho.stdout.on('data', (d) => process.stdout.write(`[153] ${d}`));
   filho.stderr.on('data', (d) => process.stdout.write(`[153!] ${d}`));

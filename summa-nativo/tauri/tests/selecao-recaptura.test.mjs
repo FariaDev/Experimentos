@@ -343,6 +343,7 @@ test('roteiros b11sel: seed pelo módulo, relógio congelado e validadores; sond
   const porte = readFileSync(path.join(SCRIPTS, 'provar-tauri-b11sel.mjs'), 'utf8');
   for (const [nome, fonte] of [['fiel', fiel], ['porte', porte]]) {
     assert.ok(fonte.includes("'./par-telas/selecao-apoio.mjs'"), `${nome}: importa o apoio de seleção`);
+    assert.ok(fonte.includes("'-AppleShowScrollBars', 'WhenScrolling'"), `${nome}: barra de rolagem determinística (WhenScrolling) no lançamento comum aos dois boots`);
     assert.ok(fonte.includes('opcoesEstadoSelecao'), `${nome}: seed montada por opcoesEstadoSelecao`);
     assert.ok(fonte.includes('validarEstadoSelecao'), `${nome}: seed validada sem B.7`);
     for (const validador of ['validarSelecaoAntes', 'validarSelecao', 'validarCitar', 'validarEnviado', 'validarDialogoNotas', 'validarTintaSalva', 'validarTintaReaberta']) {
