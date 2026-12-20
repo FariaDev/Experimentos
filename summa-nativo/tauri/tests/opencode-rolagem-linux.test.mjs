@@ -3,7 +3,7 @@
    condição 2 do Duet 20/12 09:21 BRT na Opção A do scrollbar Linux): o
    harness do porte mede larguraLista/larguraLinha/larguraBarra/
    paddingHorizontalLista com o padding computado de medirTextoLinhasModelos
-   (shim .model-list 17px no Linux → 4+17=21); o harness irmão da fiel 1.5.3
+   (shim .model-list 16px no Linux → 4+16=20); o harness irmão da fiel 1.5.3
    Linux Electron mede o mesmo .model-list no mesmo dispatch; o workflow só
    liga os dois no dispatch manual `medir_rolagem_linux` e compartilha o
    checkout/preparo da fiel com o gate do tutor (OR, sem baixar 2×). */
@@ -55,7 +55,7 @@ test('harness rolamento Linux: argumentos, kept e resumo da barra com padding me
   assert.equal(PADDING_HORIZONTAL_LISTA, 10, 'padding horizontal do .model-list na fiel (--space-1 4 + --space-2 6)');
   assert.equal(larguraDaBarra(314, 293), 11, 'fiel/macOS histórico: 314 − 10 − 293 = 11');
   assert.equal(larguraDaBarra(314, 294, 10), 10, 'fiel Linux clássico: 314 − 10 − 294 = 10');
-  assert.equal(larguraDaBarra(314, 293, 21), 0, 'porte com shim 17px e overlay: 314 − 21 − 293 = 0');
+  assert.equal(larguraDaBarra(314, 294, 20), 0, 'porte com shim 16px e overlay: 314 − 20 − 294 = 0');
 
   const semPadding = resumirLargurasRolagem({
     listRect: [773, 133, 314, 321],
@@ -83,14 +83,14 @@ test('harness rolamento Linux: argumentos, kept e resumo da barra com padding me
   const porte = resumirLargurasRolagem({
     listRect: [773, 133, 314, 298],
     textoLinhas: {
-      caixaLista: [773, 133, 314, 298], paddingLeft: 4, paddingRight: 17,
-      linhas: [{rect: [777, 137, 293, 48]}, {rect: [777, 201, 293, 64]}, {rect: [777, 265, 293, 48]}],
+      caixaLista: [773, 133, 314, 298], paddingLeft: 4, paddingRight: 16,
+      linhas: [{rect: [777, 137, 294, 48]}, {rect: [777, 201, 294, 64]}, {rect: [777, 265, 294, 48]}],
     },
   });
-  assert.equal(porte.paddingHorizontalLista, 21, '4 + 17 (shim provisório do .model-list no Linux)');
+  assert.equal(porte.paddingHorizontalLista, 20, '4 + 16 (shim do .model-list no Linux)');
   assert.equal(porte.paddingHorizontalMedido, true, 'soma paddingLeft+paddingRight quando não vem somado');
-  assert.equal(porte.larguraLinha, 293);
-  assert.equal(porte.larguraBarra, 0, 'overlay do WebKitGTK: 314 − 21 − 293 = 0');
+  assert.equal(porte.larguraLinha, 294);
+  assert.equal(porte.larguraBarra, 0, 'overlay do WebKitGTK: 314 − 20 − 294 = 0');
   assert.equal(porte.linhasVisiveis, 3);
 
   assert.throws(() => resumirLargurasRolagem({listRect: [773, 133, 314, 321], textoLinhas: {linhas: []}}),

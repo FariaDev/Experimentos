@@ -6,7 +6,7 @@
    as 5 posições em `ggb-kept`. `larguraBarra = larguraLista −
    paddingHorizontalLista − larguraLinha`, com o padding horizontal computado
    MEDIDO em `medirTextoLinhasModelos` (agora a sonda `.model-list` usa
-   padding-right 17px no Linux → padding horizontal 4+17=21). A fiel 1.5.3
+   padding-right 16px no Linux → padding horizontal 4+16=20). A fiel 1.5.3
    Linux real é medida no MESMO dispatch pelo harness irmão
    `capturar-153-opencode-rolagem-linux.mjs` (condição 2 do Duet: o valor do
    `.model-list` sai da medição real, não de 294 previsto). O harness não
@@ -33,7 +33,7 @@ const MODELOS_FAKE = '60';
 /** Padding horizontal do `.model-list` no CSS da fiel (`--space-1` 4px +
  *  `--space-2` 6px = 10px): fallback para fixture antiga sem o padding
  *  computado; a medição viva usa `paddingHorizontalLista` de
- *  `medirTextoLinhasModelos` (4+6=10 na fiel, 4+17=21 no porte com o shim). */
+ *  `medirTextoLinhasModelos` (4+6=10 na fiel, 4+16=20 no porte com o shim). */
 export const PADDING_HORIZONTAL_LISTA = 10;
 export const TIMEOUT_PADRAO_MS = 240000;
 

@@ -319,11 +319,12 @@ export function aplicarCorrecoesModelosRolagem(documento, plataforma, registrarR
        293px de linha na fiel). O padding direito 4px escopado devolve os
        293px da linha no WKWebView sem mexer na folha vendorizada; só vale no
        macOS, onde a barra foi medida.
-       No Linux (WebKitGTK, overlay default) a barra mede 0px e a lista dá
-       304px de linha (314 - 4 - 6) contra os 293px do alvo histórico; o
-       padding direito 17px (6 + 11) é PROVISÓRIO até a fiel 1.5.3 Linux real
-       ser medida no mesmo dispatch (`medir_rolagem_linux`): o valor final do
-       `.model-list` sai dessa medição, sem chutar 294. `GTK_OVERLAY_SCROLLING=0`
+       No Linux (WebKitGTK, overlay default) a barra mede 0px; a fiel 1.5.3
+       Linux medida no dispatch 50637284811 dá larguraLista=314,
+       larguraLinha=294, larguraBarra=10 e paddingHorizontalLista=10 (4+6),
+       então o padding direito 16px (6 + 10) fecha a conta com barra 0:
+       paddingHorizontalLista=20 → linha 314 - 20 = 294 (Δ=0; o 17px
+       provisório dava linha 293px). `GTK_OVERLAY_SCROLLING=0`
        foi descartado porque o `scrollbarSize` do Adwaita 2.44/2.46 é 21px, o
        que fazia o `.model-list` reservar 21px (linha 283px, -10px).
        No `.pdf-viewport` a fiel Linux reserva a calha clássica de 10px sempre
@@ -333,7 +334,7 @@ export function aplicarCorrecoesModelosRolagem(documento, plataforma, registrarR
     const regraBarra = plataforma === 'darwin'
       ? '.model-pop .model-list{padding-right:4px}'
       : plataforma === 'linux'
-        ? '.model-pop .model-list{padding-right:17px}.pdf-viewport{padding-right:10px;--gutter:10px!important}'
+        ? '.model-pop .model-list{padding-right:16px}.pdf-viewport{padding-right:10px;--gutter:10px!important}'
         : '';
     estilo.textContent = `.model-row[data-row].${CLASSE_LINHA_MATERIALIZADA}{content-visibility:visible;contain-intrinsic-size:none}`
       + regraBarra
