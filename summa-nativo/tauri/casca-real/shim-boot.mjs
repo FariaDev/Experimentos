@@ -24,7 +24,7 @@ import {aplicarCorrecaoFocoEnvioWebKit} from './envio-foco-shim.mjs';
 import {adotarPacote, hostAdocaoTauri} from './adocao-pacote.mjs';
 import {aplicarCorrecoesModelosRolagem, medirTextoLinhasModelos} from './modelos-rolagem-shim.mjs';
 import {aplicarCorrecoesMensagensRolagem} from './mensagens-rolagem-shim.mjs';
-import {aplicarAjusteLarguraMensagens} from './mensagens-largura-shim.mjs';
+import {aplicarAjusteLarguraMensagens, medirLarguraMensagensSemRolagem} from './mensagens-largura-shim.mjs';
 import {DESCRITOR_TUTOR, SESSAO_TUTOR, anotarModelos, capacidadesTutor, catalogoDoServe, compilarSelecao, converterHistoricoTutor, criarTradutorTutor, idDoFioDeMensagem, lerHistoricoVisivelTutor, mensagemTutor, rotuloDataHoraTutor, selecaoDeMudanca, textosDoAssistente, tituloSessaoServidorTutor, usoDeContexto} from './tutor-fake.mjs';
 import {MSG_MODELO_ESCOLHA, MSG_MODELO_TROCADO, criarRecuperacaoModelo, erroDeTransporteTutor, textoLogTutorPtBr} from './tutor-falhas.mjs';
 import {criarLateral} from './sidechat-shim.mjs';
@@ -8224,11 +8224,36 @@ async function travarBolhaEHoverMesa() {
   registrarReal('sondaMesaCorrecao', `travado hover=${sinal ? 1 : 0}`);
 }
 
+/** Mede a largura útil de #messages no estado SEM transbordo (antes de o
+ *  turno encher a conversa) e grava em ggb-kept para o harness do porte
+ *  comparar com a fiel 1.5.3 no mesmo run (condição 1 da Opção A no Linux):
+ *  sem transbordo o shim não reserva os 10px e a largura tem de bater com a
+ *  fiel sem a reserva. Só roda dentro do modo de prova `mesacorrecao`
+ *  (SUMMA_NATIVO_LADO_PROVA), nunca no boot normal. */
+async function gravarLarguraMensagensSemRolagem() {
+  try {
+    await esperarSonda(() => sessaoAtualVar.path !== DESCRITOR_TUTOR
+      && document.querySelector('#messages') && document.querySelector('#composer-field'), 20000);
+    await new Promise((resolver) => setTimeout(resolver, 600));
+    const medida = medirLarguraMensagensSemRolagem(document, '#messages');
+    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(medida))));
+    await invoke('casca_ggb_guardados_gravar', {
+      chave: 'sonda-mensagens-sem-rolagem',
+      itens: [{origin: 'student', b64, at: Date.now()}],
+    });
+    registrarReal('sondaMesaCorrecao',
+      `sem-rolagem transborda=${medida.transborda ? 1 : 0} sh=${medida.scrollHeight} ch=${medida.clientHeight} cw=${medida.clientWidth} pr=${medida.paddingRight} inline=${medida.inlinePaddingRight || '-'} util=${medida.larguraUtil} filhos=${medida.filhos}`);
+  } catch (erro) {
+    registrarReal('sondaMesaCorrecao', `sem-rolagem falhou ${String(erro).slice(0, 120)}`);
+  }
+}
+
 /** Mesa do tutor (fatia tutor-mesa-correcao): turno real + fatos do
  *  rodapé + despejo na mesma execução, e o clique de copiar depois
  *  do despejo (o estado "Copiado" não contamina o par estrutural). */
 async function sondarProvaMesaCorrecao() {
   registrarReal('sondaMesaCorrecao', 'inicio');
+  await gravarLarguraMensagensSemRolagem();
   if (!await sondarTurnoMesaCorrecao()) return;
   registrarFatosRodapeMesa('aposTurno');
   await esperarQuiescenciaSonda();

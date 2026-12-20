@@ -39,6 +39,7 @@ import {
   ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, lancarAppIsolado,
 } from './isolamento-captura.mjs';
 import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {validarMedicaoSemRolagem} from './comparar-fiel-porte-linux.mjs';
 
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ_PORT = path.dirname(RAIZ_SCRIPTS);
@@ -413,6 +414,15 @@ async function medirTema(opcoes) {
       throw new Error(`provar-tauri-tutormesa-linux: medição sem dom.pre (${JSON.stringify(resumo)}); esperado a última resposta com pre/código/KaTeX.`);
     }
     const estrutura = decodificarKeptUltimo(readFileSync(caminhoEstrutura, 'utf8'), 'sondaEstrutura');
+    /* Condição 1 da Opção A no Linux: estado SEM transbordo medido antes do
+       turno (o shim não reserva os 10px) para comparar com a fiel no mesmo
+       run; sem o kept a medição não saiu e o harness falha nomeado. */
+    const caminhoSemRolagem = path.join(runtime, 'ggb-kept', 'sonda-mensagens-sem-rolagem.kept.json');
+    if (!existsSync(caminhoSemRolagem)) {
+      throw new Error(`provar-tauri-tutormesa-linux: ${caminhoSemRolagem} ausente depois do fimCopia; recebido log ${JSON.stringify(lerDeskLog(runtime).slice(-1500))}; esperado a sonda gravar a medição sem rolagem (#messages antes do turno).`);
+    }
+    const semRolagem = decodificarKeptUltimo(readFileSync(caminhoSemRolagem, 'utf8'), 'medidaSemRolagem');
+    validarMedicaoSemRolagem(semRolagem, 'porte');
     /* A foto sai com a mesa travada e o turno liquidado, como no par. */
     await esperar(700);
     const bruta = path.join(saida, `porte-tela-${tema}-bruta.png`);
@@ -424,12 +434,15 @@ async function medirTema(opcoes) {
     writeFileSync(path.join(saida, `porte-mesa-${tema}.png`), preencherBarraTitulo(readFileSync(bruta), tema));
     writeFileSync(path.join(saida, `medicao-porte-${tema}.json`), `${JSON.stringify(medicao)}\n`);
     writeFileSync(path.join(saida, `porte-mesa-${tema}.json`), `${JSON.stringify(estrutura)}\n`);
+    writeFileSync(path.join(saida, `sem-rolagem-porte-${tema}.json`), `${JSON.stringify(semRolagem)}\n`);
     const linhas = lerDeskLog(runtime).split('\n')
       .filter((linha) => /sondaMesaCorrecao|medicaoPreMono|preMono|sondaDispatch|estrutura/.test(linha));
     writeFileSync(path.join(saida, `desk-log-${tema}.txt`), `${linhas.join('\n')}\n`);
     console.log(`[tutor-linux] tema=${tema} face600=${resumo.face600 ? 'sim' : 'NAO'} check600=${resumo.check600} `
       + `avancoConst=${resumo.avancoConst} linhaPre=${resumo.linhaPre} alturaPre=${resumo.alturaPre} `
-      + `menlo=${JSON.stringify(resumo.menlo)} katex=${resumo.katex} foto=${imagem.width}×${imagem.height}+faixa`);
+      + `menlo=${JSON.stringify(resumo.menlo)} katex=${resumo.katex} foto=${imagem.width}×${imagem.height}+faixa `
+      + `semRolagem transborda=${semRolagem.transborda} sh=${semRolagem.scrollHeight} ch=${semRolagem.clientHeight} `
+      + `barra=${semRolagem.barra} util=${semRolagem.larguraUtil} paddingRight=${semRolagem.paddingRight} inline=${JSON.stringify(semRolagem.inlinePaddingRight)}`);
   } catch (erro) {
     writeFileSync(path.join(saida, `app-${tema}.log`), logApp);
     throw erro;

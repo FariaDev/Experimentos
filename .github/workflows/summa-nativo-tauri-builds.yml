@@ -33,6 +33,19 @@ on:
         description: "Medir o Tutor real no Linux/WebKitGTK (Xvfb + DPR 2, job dois-monitores-linux)"
         type: boolean
         default: false
+      # Fatia linux-scrollbar-opcao-a (condição 2 do Duet 20/12 09:21 BRT):
+      # mede a barra fina (`scrollbar-width:thin`) do `.model-list` no
+      # WebKitGTK (Host OpenCode) e, no mesmo job dois-monitores-linux, a
+      # fiel 1.5.3 Linux real do popover (maiúscula: o valor medido decide o
+      # ajuste do `.model-list` no porte, sem 294 previsto). Desligada por
+      # padrão: push nenhum paga os passos; só o dispatch manual com
+      # `-f medir_rolagem_linux=true` roda a medição. Com
+      # `medir_tutor_linux=true` no mesmo dispatch a fiel 1.5.3 é
+      # baixada/preparada uma vez só (gate OR dos passos de checkout/preparo).
+      medir_rolagem_linux:
+        description: "Medir a barra fina do popover de modelos no Linux/WebKitGTK × fiel 1.5.3 (job dois-monitores-linux)"
+        type: boolean
+        default: false
   push:
     paths:
       - "summa-nativo/tauri/**"
@@ -797,15 +810,18 @@ jobs:
             node scripts/provar-tauri-tutormesa-linux.mjs --binario "$BIN" --tema "$tema" --saida provas-tutor-linux
           done
 
-      # Fatia tutor-linux-fiel-json (716 px): a fiel 1.5.3 medida no MESMO
-      # run e no MESMO Linux (Electron/Chromium sob Xvfb, DPR 2) para
-      # comparar com o porte WebKitGTK — o JSON da fiel versionado em
-      # capturas-pre-linha-derivada é do macOS e não distingue porte de
-      # motor. Só no dispatch manual; push nenhum paga checkout/npm/Electron.
-      # O repo da fiel é público (sem token); o checkout é tolerante a falha
-      # e o passo seguinte registra o bloqueio real com nome.
+      # Fatia tutor-linux-fiel-json (716 px) + condição 2 da Opção A do
+      # scrollbar Linux: a fiel 1.5.3 é medida no MESMO run e no MESMO Linux
+      # (Electron/Chromium sob Xvfb) para comparar com o porte WebKitGTK — o
+      # JSON da fiel versionado em capturas-pre-linha-derivada é do macOS e
+      # não distingue porte de motor. O checkout/preparo abaixo serve os dois
+      # gates manuais (OR: medir_tutor_linux ou medir_rolagem_linux), então a
+      # fiel é baixada e preparada UMA vez mesmo com os dois no mesmo
+      # dispatch; push nenhum paga checkout/npm/Electron. O repo da fiel é
+      # público (sem token); o checkout é tolerante a falha e o passo
+      # seguinte registra o bloqueio real com nome.
       - name: Checkout da fiel 1.5.3 (somente leitura)
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.medir_tutor_linux == true }}
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.medir_tutor_linux == true || inputs.medir_rolagem_linux == true) }}
         continue-on-error: true
         uses: actions/checkout@v4
         with:
@@ -815,7 +831,7 @@ jobs:
           fetch-depth: 1
 
       - name: Preparar a fiel 1.5.3 para CDP (Linux)
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.medir_tutor_linux == true }}
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.medir_tutor_linux == true || inputs.medir_rolagem_linux == true) }}
         working-directory: summa-nativo/tauri
         shell: bash
         run: |
@@ -890,8 +906,8 @@ jobs:
         run: |
           D=provas-tutor-linux
           for tema in claro escuro; do
-            for arq in "fiel-mesa-$tema.json" "fiel-mesa-$tema.png" "porte-mesa-$tema.json" "porte-mesa-$tema.png"; do
-              test -f "$D/$arq" || { echo "BLOQUEIO: $D/$arq ausente (fiel 1.5.3 do mesmo run não foi medida)"; exit 1; }
+            for arq in "fiel-mesa-$tema.json" "fiel-mesa-$tema.png" "porte-mesa-$tema.json" "porte-mesa-$tema.png" "sem-rolagem-fiel-$tema.json" "sem-rolagem-porte-$tema.json"; do
+              test -f "$D/$arq" || { echo "BLOQUEIO: $D/$arq ausente (medição do mesmo run não saiu: fiel 1.5.3 × porte)"; exit 1; }
             done
           done
           node scripts/analisar-tutormesa-katex-codigo.mjs --dir "$D" --json > "$D/analise-katex-codigo-fiel-linux.json"
@@ -906,4 +922,74 @@ jobs:
         with:
           name: tutor-linux-webkitgtk
           path: summa-nativo/tauri/provas-tutor-linux/
+          if-no-files-found: warn
+
+      # Fatia medir-rolagem-thin-linux (19296505) + condição 2 do Duet 20/12
+      # 09:21 BRT (Opção A do scrollbar Linux): mede no WebKitGTK a largura
+      # da linha e da barra `scrollbar-width:thin` do `.model-list` com a
+      # sonda `modelosrolagem` já existente e o tutor fake, no mesmo binário
+      # debug do job; `larguraBarra = larguraLista − paddingHorizontalLista
+      # − larguraLinha` com o padding horizontal computado medido. Só roda no
+      # dispatch manual acima; nenhum push paga a medição. Hard-fail apenas
+      # se a medição não sair — o aceite da largura é decisão do Duet.
+      - name: Medir barra fina do popover de modelos Linux/WebKitGTK (Xvfb)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.medir_rolagem_linux == true }}
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: |
+          command -v xdotool >/dev/null || { echo "BLOQUEIO: xdotool indisponível"; exit 1; }
+          BIN="$GITHUB_WORKSPACE/summa-nativo/tauri/src-tauri/target/debug/summa-nativo-tauri"
+          test -x "$BIN" || { echo "BLOQUEIO: binário debug ausente em $BIN"; exit 1; }
+          # Xvfb próprio (:97): 1600x1000 a 96 dpi (DPR 1) comporta a
+          # janela 1100×700 na posição da semente (40,50).
+          Xvfb :97 -screen 0 1600x1000x24 -dpi 96 -nolisten tcp -ac -noreset > /tmp/xvfb-rolagem-linux.log 2>&1 &
+          XVFB_PID=$!
+          trap 'kill "$XVFB_PID" 2>/dev/null || true' EXIT
+          export DISPLAY=:97
+          for tentativa in $(seq 1 40); do
+            xrandr --query >/dev/null 2>&1 && break
+            sleep 0.25
+          done
+          xrandr --query
+          mkdir -p provas-rolagem-linux
+          for tema in claro escuro; do
+            node scripts/provar-tauri-opencode-rolagem-linux.mjs --binario "$BIN" --tema "$tema" --saida provas-rolagem-linux
+          done
+          cat provas-rolagem-linux/resumo-*.json >> "$GITHUB_STEP_SUMMARY"
+
+      # Condição 2 (a seu tempo, no mesmo job e junto da medição do porte): a
+      # fiel 1.5.3 Linux Electron do popover `.model-list`
+      # (`larguraLista`, `larguraLinha`, `larguraBarra`,
+      # `paddingHorizontalLista`). Reusa a cópia `ref153` preparada acima pelo
+      # gate OR — com ou sem `medir_tutor_linux` no dispatch, sem baixar 2×.
+      - name: Medir fiel 1.5.3 do popover de modelos no Linux (Xvfb + DPR 1)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.medir_rolagem_linux == true }}
+        working-directory: summa-nativo/tauri
+        shell: bash
+        run: |
+          DESK="$GITHUB_WORKSPACE/ref153"
+          test -f "$DESK/main.cjs" || { echo "BLOQUEIO: cópia isolada da fiel ausente em $DESK"; exit 1; }
+          # Xvfb próprio (:96): 1600x1000 a 96 dpi (DPR 1) comporta a janela
+          # 1100×700 na posição da semente (40,50).
+          Xvfb :96 -screen 0 1600x1000x24 -dpi 96 -nolisten tcp -ac -noreset > /tmp/xvfb-rolagem-fiel-linux.log 2>&1 &
+          XVFB_PID=$!
+          trap 'kill "$XVFB_PID" 2>/dev/null || true' EXIT
+          export DISPLAY=:96
+          for tentativa in $(seq 1 40); do
+            xrandr --query >/dev/null 2>&1 && break
+            sleep 0.25
+          done
+          xrandr --query
+          mkdir -p provas-rolagem-linux
+          for tema in claro escuro; do
+            node scripts/capturar-153-opencode-rolagem-linux.mjs --desk "$DESK" --tema "$tema" --saida provas-rolagem-linux
+          done
+          cat provas-rolagem-linux/fiel-resumo-*.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Artefato medição barra fina Linux (WebKitGTK × fiel 1.5.3)
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.medir_rolagem_linux == true }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: rolagem-linux-webkitgtk
+          path: summa-nativo/tauri/provas-rolagem-linux/
           if-no-files-found: warn

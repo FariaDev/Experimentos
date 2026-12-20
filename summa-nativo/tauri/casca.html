@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-C5LW3x7WTDfpfwJ0ua2IKEaIg2eYKz/t1C01QGryJJg=' 'wasm-unsafe-eval' 'sha256-C5LW3x7WTDfpfwJ0ua2IKEaIg2eYKz/t1C01QGryJJg=' 'sha256-C5LW3x7WTDfpfwJ0ua2IKEaIg2eYKz/t1C01QGryJJg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-oQf/vHIZd+vbSHRFXD1jZpzFvLHLZiYaDdwnW+dullk=' 'wasm-unsafe-eval' 'sha256-oQf/vHIZd+vbSHRFXD1jZpzFvLHLZiYaDdwnW+dullk=' 'sha256-oQf/vHIZd+vbSHRFXD1jZpzFvLHLZiYaDdwnW+dullk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -31342,12 +31342,15 @@ function materializarLinhasProximasModelos(documento, janela = documento?.defaul
  *  a mesma função roda no porte (sonda) e na fiel (CDP). */
 function medirTextoLinhasModelos(documento) {
   const lista = documento && documento.querySelector ? documento.querySelector('#model-pop .model-list') : null;
-  if (!lista) return {caixaLista: null, linhas: []};
+  if (!lista) return {caixaLista: null, paddingLeft: null, paddingRight: null, paddingHorizontal: null, linhas: []};
   const janela = documento.defaultView || globalThis;
   const lerEstilo = janela.getComputedStyle.bind(janela);
   const Filtro = janela.NodeFilter || globalThis.NodeFilter;
   const caixa = lista.getBoundingClientRect();
   const caixaLista = [caixa.x, caixa.y, caixa.width, caixa.height].map((n) => Math.round(n * 100) / 100);
+  const estiloLista = lerEstilo(lista);
+  const paddingLeft = Number.parseFloat(estiloLista?.paddingLeft) || 0;
+  const paddingRight = Number.parseFloat(estiloLista?.paddingRight) || 0;
   const linhas = [];
   for (const linha of Array.from(lista.querySelectorAll('.model-row[data-row]'))) {
     const r = linha.getBoundingClientRect();
@@ -31411,7 +31414,13 @@ function medirTextoLinhasModelos(documento) {
       nota: medir(linha.querySelector('.model-row-note')),
     });
   }
-  return {caixaLista, linhas};
+  return {
+    caixaLista,
+    paddingLeft: Math.round(paddingLeft * 100) / 100,
+    paddingRight: Math.round(paddingRight * 100) / 100,
+    paddingHorizontal: Math.round((paddingLeft + paddingRight) * 100) / 100,
+    linhas,
+  };
 }
 
 /** Intercepta `hidden` do `#model-pop` sem observer global: o fluxo real do
@@ -31505,15 +31514,20 @@ function aplicarCorrecoesModelosRolagem(documento, plataforma, registrarReal = (
        293px da linha no WKWebView sem mexer na folha vendorizada; só vale no
        macOS, onde a barra foi medida.
        No Linux (WebKitGTK, overlay default) a barra mede 0px e a lista dá
-       304px de linha (314 - 4 - 6) contra o alvo histórico de 293px da fiel:
-       o padding direito 17px (6 + 11) devolve os 293px. `GTK_OVERLAY_SCROLLING=0`
+       304px de linha (314 - 4 - 6) contra os 293px do alvo histórico; o
+       padding direito 17px (6 + 11) é PROVISÓRIO até a fiel 1.5.3 Linux real
+       ser medida no mesmo dispatch (`medir_rolagem_linux`): o valor final do
+       `.model-list` sai dessa medição, sem chutar 294. `GTK_OVERLAY_SCROLLING=0`
        foi descartado porque o `scrollbarSize` do Adwaita 2.44/2.46 é 21px, o
-       que fazia o `.model-list` reservar 21px (linha 283px, -10px) e subir o
-       KaTeX maxDeltaCaixa para [21,0,1,0]. */
+       que fazia o `.model-list` reservar 21px (linha 283px, -10px).
+       No `.pdf-viewport` a fiel Linux reserva a calha clássica de 10px sempre
+       (`scrollbar-gutter:stable`, readers.css:288) e o overlay do WebKitGTK
+       deixa o palco 10px mais largo: `padding-right:10px` e `--gutter:10px`
+       com `!important` para vencer o `--gutter` inline medido pelo pdf.mjs. */
     const regraBarra = plataforma === 'darwin'
       ? '.model-pop .model-list{padding-right:4px}'
       : plataforma === 'linux'
-        ? '.model-pop .model-list{padding-right:17px}'
+        ? '.model-pop .model-list{padding-right:17px}.pdf-viewport{padding-right:10px;--gutter:10px!important}'
         : '';
     estilo.textContent = `.model-row[data-row].${CLASSE_LINHA_MATERIALIZADA}{content-visibility:visible;contain-intrinsic-size:none}`
       + regraBarra
@@ -31774,7 +31788,11 @@ function aplicarCorrecoesMensagensRolagem(documento, plataforma, registrarReal =
    desk/style.css:175). A WKWebView reserva 13px e o texto fica 2px mais
    estreito (355x353 e 364x362). Só o WebKit recebe o ajuste
    (`plataformaUsaCorrecoesWebKit` de pre-mono-shim.mjs); em win32 (WebView2,
-   Chromium igual à fiel) nada é ligado e nenhuma leitura é feita.
+   Chromium igual à fiel) nada é ligado e nenhuma leitura é feita. No Linux
+   (WebKitGTK, barra overlay de 0px) o cálculo próprio reserva a calha de 10px
+   da fiel (`RESERVA_BARRA_FIEL_LINUX`) só com transbordo real; sem transbordo
+   (`scrollHeight <= clientHeight`) o inline fica vazio e a largura é a da
+   fiel sem a reserva.
 
    O módulo não fixa o padding da folha: guarda por lista o padding-direito
    lido do estilo computado sem o inline do shim (WeakMap). Com o inline do
@@ -31810,6 +31828,14 @@ function aplicarCorrecoesMensagensRolagem(documento, plataforma, registrarReal =
  *  reserva 13px; o excesso acima desta referência é devolvido ao
  *  padding-direito da lista. */
 const RESERVA_BARRA_FIEL_153 = 11;
+
+/** Largura da barra clássica no Linux (Adwaita 2.44/2.46): 10px medidos em
+ *  #messages na fiel 1.5.3. No porte (WebKitGTK, overlay default) a barra mede
+ *  0px; o cálculo Linux garante 10px de calha à direita qualquer que seja a
+ *  barra do motor, e só age com transbordo real (`scrollHeight > clientHeight`).
+ *  `GTK_OVERLAY_SCROLLING=0` foi descartado: o `scrollbarSize` de 21px do
+ *  Adwaita 2.44/2.46 fazia `.model-list` reservar 21px. */
+const RESERVA_BARRA_FIEL_LINUX = 10;
 
 /** Padding-direito da folha (sem o inline do shim) já lido por lista e o
  *  último inline aplicado pelo shim. Enquanto o inline atual for o aplicado e
@@ -31855,6 +31881,28 @@ function calcularPaddingLarguraMensagens(medidas) {
   const excesso = larguraBarraPx - RESERVA_BARRA_FIEL_153;
   if (!transborda || !(excesso > 0) || !Number.isFinite(paddingFolhaPx)) return '';
   return `${Math.max(0, paddingFolhaPx - excesso)}px`;
+}
+
+/**
+ * Calcula o padding-direito final no Linux a partir das medidas já lidas do
+ * rolador e do padding-direito da folha: soma à folha a calha da barra
+ * clássica da fiel Linux (`RESERVA_BARRA_FIEL_LINUX`, 10px) e desconta a barra
+ * medida no motor, garantindo 10px à direita mesmo com a barra overlay (0px).
+ * Não lê o DOM.
+ * @param {{transborda: boolean, larguraBarraPx: number, paddingFolhaPx: number}} medidas
+ *   `larguraBarraPx` = `offsetWidth - clientWidth - bordas` (barra medida em px);
+ *   `paddingFolhaPx` = padding-direito da folha, sem o inline do shim.
+ * @returns {string} valor inline desejado (`'22px'`, `'9px'`) ou `''` quando
+ *   não há transbordo, as medidas não são finitas ou a barra já reserva os 10px
+ * @example calcularPaddingLarguraMensagensLinux({transborda: true, larguraBarraPx: 13, paddingFolhaPx: 16}) // '13px'
+ */
+function calcularPaddingLarguraMensagensLinux(medidas) {
+  const transborda = Boolean(medidas && medidas.transborda);
+  const larguraBarraPx = Number(medidas && medidas.larguraBarraPx);
+  const paddingFolhaPx = Number(medidas && medidas.paddingFolhaPx);
+  if (!transborda || !Number.isFinite(larguraBarraPx) || !Number.isFinite(paddingFolhaPx)) return '';
+  const desejado = Math.max(0, paddingFolhaPx + RESERVA_BARRA_FIEL_LINUX - larguraBarraPx);
+  return desejado === paddingFolhaPx ? '' : `${desejado}px`;
 }
 
 /**
@@ -31906,7 +31954,9 @@ function ajustarLarguraMensagens(
   const paddingFolhaPx = usaGuardado ? guardado.valorPx : Number.parseFloat(estiloLista?.paddingRight);
   const transborda = rolador.scrollHeight > rolador.clientHeight;
   const larguraBarraPx = rolador.offsetWidth - rolador.clientWidth - bordas;
-  const desejado = calcularPaddingLarguraMensagens({transborda, larguraBarraPx, paddingFolhaPx});
+  const desejado = plataforma === 'linux'
+    ? calcularPaddingLarguraMensagensLinux({transborda, larguraBarraPx, paddingFolhaPx})
+    : calcularPaddingLarguraMensagens({transborda, larguraBarraPx, paddingFolhaPx});
   if ((lista.style.paddingRight || '') !== desejado) lista.style.paddingRight = desejado;
   if (Number.isFinite(paddingFolhaPx)) {
     CACHE_PADDING_FOLHA.set(lista, {valorPx: paddingFolhaPx, inlineAplicado: desejado});
@@ -32104,6 +32154,62 @@ function aplicarAjusteLarguraMensagens(documento, plataforma, registrarReal = ()
     'ajuste de largura das listas de mensagens ligado (respiro clássico 11px da fiel; excesso acima de 11 devolvido ao padding-direito)',
   );
   return true;
+}
+
+/**
+ * Mede a largura útil das mensagens num estado SEM transbordo (o rolador com
+ * `scrollHeight <= clientHeight`, ex.: `#messages` antes do turno): caixa,
+ * larguras, padding computado e inline do shim, barra medida (0 no overlay e
+ * na fiel sem rolagem) e largura útil `clientWidth - paddingLeft -
+ * paddingRight` (390 - 24 = 366, sem a reserva de 10px). Autônoma de propósito:
+ * a mesma função roda no porte (sonda) e na fiel (CDP), e não decide aceite;
+ * sem o elemento devolve os campos nulos. Lê o DOM.
+ * @param {any} documento
+ * @param {string} [seletor]
+ * @returns {{momento: string, transborda: boolean, scrollHeight: number|null,
+ *   clientHeight: number|null, offsetWidth: number|null, clientWidth: number|null,
+ *   rect: number[]|null, paddingLeft: number|null, paddingRight: number|null,
+ *   inlinePaddingRight: string, bordas: number|null, barra: number|null,
+ *   larguraUtil: number|null, filhos: number|null}}
+ */
+function medirLarguraMensagensSemRolagem(documento, seletor = '#messages') {
+  const vazio = {momento: 'sem-rolagem', transborda: false, scrollHeight: null, clientHeight: null,
+    offsetWidth: null, clientWidth: null, rect: null, paddingLeft: null, paddingRight: null,
+    inlinePaddingRight: '', bordas: null, barra: null, larguraUtil: null, filhos: null};
+  const lista = documento && typeof documento.querySelector === 'function'
+    ? documento.querySelector(seletor) : null;
+  const janela = (documento && documento.defaultView) || (typeof window !== 'undefined' ? window : null);
+  if (!lista || !janela || typeof janela.getComputedStyle !== 'function') return vazio;
+  const cs = janela.getComputedStyle(lista);
+  const numero = (/** @type {any} */ valor) => {
+    const n = Number.parseFloat(valor);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const arredondar = (/** @type {number} */ valor) => Math.round(valor * 100) / 100;
+  const paddingLeft = numero(cs.paddingLeft);
+  const paddingRight = numero(cs.paddingRight);
+  const bordas = numero(cs.borderLeftWidth) + numero(cs.borderRightWidth);
+  const rect = typeof lista.getBoundingClientRect === 'function' ? lista.getBoundingClientRect() : null;
+  const clientWidth = Number(lista.clientWidth);
+  const offsetWidth = Number(lista.offsetWidth);
+  const scrollHeight = Number(lista.scrollHeight);
+  const clientHeight = Number(lista.clientHeight);
+  return {
+    momento: 'sem-rolagem',
+    transborda: scrollHeight > clientHeight,
+    scrollHeight,
+    clientHeight,
+    offsetWidth,
+    clientWidth,
+    rect: rect ? [rect.x, rect.y, rect.width, rect.height].map(arredondar) : null,
+    paddingLeft: arredondar(paddingLeft),
+    paddingRight: arredondar(paddingRight),
+    inlinePaddingRight: String((lista.style && lista.style.paddingRight) || ''),
+    bordas: arredondar(bordas),
+    barra: arredondar(offsetWidth - clientWidth - bordas),
+    larguraUtil: arredondar(clientWidth - paddingLeft - paddingRight),
+    filhos: lista.children ? lista.children.length : null,
+  };
 }
 
 /* Biblioteca de conversas do porte Tauri (revisão geral B.11, R2): espelho
@@ -46436,11 +46542,36 @@ async function travarBolhaEHoverMesa() {
   registrarReal('sondaMesaCorrecao', `travado hover=${sinal ? 1 : 0}`);
 }
 
+/** Mede a largura útil de #messages no estado SEM transbordo (antes de o
+ *  turno encher a conversa) e grava em ggb-kept para o harness do porte
+ *  comparar com a fiel 1.5.3 no mesmo run (condição 1 da Opção A no Linux):
+ *  sem transbordo o shim não reserva os 10px e a largura tem de bater com a
+ *  fiel sem a reserva. Só roda dentro do modo de prova `mesacorrecao`
+ *  (SUMMA_NATIVO_LADO_PROVA), nunca no boot normal. */
+async function gravarLarguraMensagensSemRolagem() {
+  try {
+    await esperarSonda(() => sessaoAtualVar.path !== DESCRITOR_TUTOR
+      && document.querySelector('#messages') && document.querySelector('#composer-field'), 20000);
+    await new Promise((resolver) => setTimeout(resolver, 600));
+    const medida = medirLarguraMensagensSemRolagem(document, '#messages');
+    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(medida))));
+    await invoke('casca_ggb_guardados_gravar', {
+      chave: 'sonda-mensagens-sem-rolagem',
+      itens: [{origin: 'student', b64, at: Date.now()}],
+    });
+    registrarReal('sondaMesaCorrecao',
+      `sem-rolagem transborda=${medida.transborda ? 1 : 0} sh=${medida.scrollHeight} ch=${medida.clientHeight} cw=${medida.clientWidth} pr=${medida.paddingRight} inline=${medida.inlinePaddingRight || '-'} util=${medida.larguraUtil} filhos=${medida.filhos}`);
+  } catch (erro) {
+    registrarReal('sondaMesaCorrecao', `sem-rolagem falhou ${String(erro).slice(0, 120)}`);
+  }
+}
+
 /** Mesa do tutor (fatia tutor-mesa-correcao): turno real + fatos do
  *  rodapé + despejo na mesma execução, e o clique de copiar depois
  *  do despejo (o estado "Copiado" não contamina o par estrutural). */
 async function sondarProvaMesaCorrecao() {
   registrarReal('sondaMesaCorrecao', 'inicio');
+  await gravarLarguraMensagensSemRolagem();
   if (!await sondarTurnoMesaCorrecao()) return;
   registrarFatosRodapeMesa('aposTurno');
   await esperarQuiescenciaSonda();

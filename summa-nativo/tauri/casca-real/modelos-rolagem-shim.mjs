@@ -148,12 +148,15 @@ export function materializarLinhasProximasModelos(documento, janela = documento?
  *  a mesma função roda no porte (sonda) e na fiel (CDP). */
 export function medirTextoLinhasModelos(documento) {
   const lista = documento && documento.querySelector ? documento.querySelector('#model-pop .model-list') : null;
-  if (!lista) return {caixaLista: null, linhas: []};
+  if (!lista) return {caixaLista: null, paddingLeft: null, paddingRight: null, paddingHorizontal: null, linhas: []};
   const janela = documento.defaultView || globalThis;
   const lerEstilo = janela.getComputedStyle.bind(janela);
   const Filtro = janela.NodeFilter || globalThis.NodeFilter;
   const caixa = lista.getBoundingClientRect();
   const caixaLista = [caixa.x, caixa.y, caixa.width, caixa.height].map((n) => Math.round(n * 100) / 100);
+  const estiloLista = lerEstilo(lista);
+  const paddingLeft = Number.parseFloat(estiloLista?.paddingLeft) || 0;
+  const paddingRight = Number.parseFloat(estiloLista?.paddingRight) || 0;
   const linhas = [];
   for (const linha of Array.from(lista.querySelectorAll('.model-row[data-row]'))) {
     const r = linha.getBoundingClientRect();
@@ -217,7 +220,13 @@ export function medirTextoLinhasModelos(documento) {
       nota: medir(linha.querySelector('.model-row-note')),
     });
   }
-  return {caixaLista, linhas};
+  return {
+    caixaLista,
+    paddingLeft: Math.round(paddingLeft * 100) / 100,
+    paddingRight: Math.round(paddingRight * 100) / 100,
+    paddingHorizontal: Math.round((paddingLeft + paddingRight) * 100) / 100,
+    linhas,
+  };
 }
 
 /** Intercepta `hidden` do `#model-pop` sem observer global: o fluxo real do
@@ -311,15 +320,20 @@ export function aplicarCorrecoesModelosRolagem(documento, plataforma, registrarR
        293px da linha no WKWebView sem mexer na folha vendorizada; só vale no
        macOS, onde a barra foi medida.
        No Linux (WebKitGTK, overlay default) a barra mede 0px e a lista dá
-       304px de linha (314 - 4 - 6) contra o alvo histórico de 293px da fiel:
-       o padding direito 17px (6 + 11) devolve os 293px. `GTK_OVERLAY_SCROLLING=0`
+       304px de linha (314 - 4 - 6) contra os 293px do alvo histórico; o
+       padding direito 17px (6 + 11) é PROVISÓRIO até a fiel 1.5.3 Linux real
+       ser medida no mesmo dispatch (`medir_rolagem_linux`): o valor final do
+       `.model-list` sai dessa medição, sem chutar 294. `GTK_OVERLAY_SCROLLING=0`
        foi descartado porque o `scrollbarSize` do Adwaita 2.44/2.46 é 21px, o
-       que fazia o `.model-list` reservar 21px (linha 283px, -10px) e subir o
-       KaTeX maxDeltaCaixa para [21,0,1,0]. */
+       que fazia o `.model-list` reservar 21px (linha 283px, -10px).
+       No `.pdf-viewport` a fiel Linux reserva a calha clássica de 10px sempre
+       (`scrollbar-gutter:stable`, readers.css:288) e o overlay do WebKitGTK
+       deixa o palco 10px mais largo: `padding-right:10px` e `--gutter:10px`
+       com `!important` para vencer o `--gutter` inline medido pelo pdf.mjs. */
     const regraBarra = plataforma === 'darwin'
       ? '.model-pop .model-list{padding-right:4px}'
       : plataforma === 'linux'
-        ? '.model-pop .model-list{padding-right:17px}'
+        ? '.model-pop .model-list{padding-right:17px}.pdf-viewport{padding-right:10px;--gutter:10px!important}'
         : '';
     estilo.textContent = `.model-row[data-row].${CLASSE_LINHA_MATERIALIZADA}{content-visibility:visible;contain-intrinsic-size:none}`
       + regraBarra

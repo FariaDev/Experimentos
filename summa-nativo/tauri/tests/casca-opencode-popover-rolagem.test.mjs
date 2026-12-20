@@ -78,9 +78,9 @@ test('gate de motor: win32 não insere nada e mantém content-visibility:auto; d
       assert.ok(!estilo.textContent.includes('.model-pop .model-list{padding-right:4px}'),
         'linux: padding-right:4px do macOS não aplica');
       assert.ok(estilo.textContent.includes('.model-pop .model-list{padding-right:17px}'),
-        'linux: padding-right 17px (6+11) leva a linha overlay de 304px aos 293px da fiel');
-      assert.ok(!estilo.textContent.includes('.pdf-viewport'),
-        'linux: .pdf-viewport fica fora deste lote (só .model-list 293px)');
+        'linux: padding-right 17px (6+11) PROVISÓRIO até a fiel 1.5.3 Linux real ser medida no mesmo dispatch');
+      assert.ok(estilo.textContent.includes('.pdf-viewport{padding-right:10px;--gutter:10px!important}'),
+        'linux: .pdf-viewport reserva os 10px da calha clássica (scrollbar-gutter:stable) e fixa o --gutter em 10px');
     }
     assert.ok(!estilo.textContent.includes('.model-row[data-row]{content-visibility:visible'),
       'não sobrescreve a regra base .model-row[data-row] do CSS vendorizado');
@@ -122,8 +122,28 @@ test('altura do título deriva das métricas da IBM Plex Sans (11px → 14.5px, 
   assert.ok(!shim.includes('function aplicarEstiloModelosRolagem()'), 'função antiga sem gate removida do shim');
   assert.ok(casca.includes('function aplicarCorrecoesModelosRolagem(') && casca.includes('shim-modelos-rolagem'),
     'casca.html gerado embute o módulo e o style');
-  assert.ok(casca.includes('.model-pop .model-list{padding-right:17px}'),
-    'casca.html gerado embute a regra Linux da barra do popover (293px)');
+  assert.ok(casca.includes('.model-pop .model-list{padding-right:17px}.pdf-viewport{padding-right:10px;--gutter:10px!important}'),
+    'casca.html gerado embute as regras Linux da barra do popover (17px provisório) e do viewport (10px)');
+});
+
+test('medirTextoLinhasModelos lê o padding horizontal computado do .model-list', () => {
+  const lista = {
+    getBoundingClientRect: () => ({x: 773, y: 133, width: 314, height: 298, right: 1087, bottom: 431}),
+    querySelectorAll: () => [],
+  };
+  const doc = {
+    querySelector: (/** @type {string} */ sel) => (sel === '#model-pop .model-list' ? lista : null),
+    defaultView: {getComputedStyle: () => ({paddingLeft: '4px', paddingRight: '17px'}), NodeFilter: {SHOW_TEXT: 4}},
+  };
+  const m = modelos.medirTextoLinhasModelos(doc);
+  assert.deepEqual(m.caixaLista, [773, 133, 314, 298]);
+  assert.equal(m.paddingLeft, 4);
+  assert.equal(m.paddingRight, 17);
+  assert.equal(m.paddingHorizontal, 21, '4 + 17 do shim Linux (medido nos dois lados pelo mesmo helper)');
+  assert.deepEqual(m.linhas, []);
+  const semLista = modelos.medirTextoLinhasModelos({querySelector: () => null});
+  assert.equal(semLista.paddingHorizontal, null);
+  assert.deepEqual(semLista.linhas, []);
 });
 
 test('materialização replica a proximidade do Chromium em lote e corrige desbloqueio prévio do WebKit', () => {

@@ -217,10 +217,8 @@ test('constante nomeada cita a medida da fiel 1.5.3 (11px) e 13px devolve 355/36
   });
   const mensagens = /** @type {any} */ (env.doc.querySelector('#messages'));
   const lateral = /** @type {any} */ (env.doc.querySelector('#sidechat-messages'));
-  for (const plataforma of ['darwin', 'linux']) {
-    assert.equal(largura.ajustarLarguraMensagens(mensagens, plataforma, env.doc), '10px', `${plataforma}: #messages 13→11`);
-    assert.equal(largura.ajustarLarguraMensagens(lateral, plataforma, env.doc), '10px', `${plataforma}: #sidechat-messages 13→11`);
-  }
+  assert.equal(largura.ajustarLarguraMensagens(mensagens, 'darwin', env.doc), '10px', 'darwin: #messages 13→11');
+  assert.equal(largura.ajustarLarguraMensagens(lateral, 'darwin', env.doc), '10px', 'darwin: #sidechat-messages 13→11');
   assert.equal(mensagens.style.paddingRight, '10px');
   assert.equal(lateral.style.paddingRight, '10px');
   // 390 - 12 (esquerdo da folha) - 10 (direito ajustado) - 13 (barra WebKit) = 355, caixa de texto da fiel.
@@ -243,6 +241,103 @@ test('barra sobreposta (0): inline vazio mesmo com transbordo', () => {
   const lista = /** @type {any} */ (env.doc.querySelector('#messages'));
   assert.equal(largura.ajustarLarguraMensagens(lista, 'darwin', env.doc), '');
   assert.equal(lista.style.paddingRight, '', 'overlay: padding da folha permanece');
+});
+
+test('linux: RESERVA_BARRA_FIEL_LINUX = 10 garante a calha da barra clássica (overlay 0 → 22px)', () => {
+  assert.equal(largura.RESERVA_BARRA_FIEL_LINUX, 10, 'barra clássica da fiel Linux (Adwaita 2.44/2.46)');
+  const casos = [
+    ['overlay (barra 0)', 0, '22px', 'folha 12 + reserva 10 - 0'],
+    ['barra 13', 13, '9px', 'folha 12 + reserva 10 - 13'],
+    ['barra 21', 21, '1px', 'folha 12 + reserva 10 - 21'],
+    ['barra 10 (igual à fiel)', 10, '', 'folha 12 + reserva 10 - 10 = padding da folha'],
+  ];
+  for (const [nome, barra, esperado, conta] of casos) {
+    const env = criarAmbiente({
+      listas: {'#messages': criarLista({
+        id: 'messages', sheetPadding: '12px', offsetWidth: 390, clientWidth: 390 - barra, scrollHeight: 700, clientHeight: 500,
+      })},
+    });
+    const lista = /** @type {any} */ (env.doc.querySelector('#messages'));
+    assert.equal(largura.ajustarLarguraMensagens(lista, 'linux', env.doc), esperado, `${nome}: ${conta}`);
+    assert.equal(lista.style.paddingRight, esperado, `${nome}: inline`);
+  }
+  // Estado SEM overflow: o shim Linux não reserva os 10px (largura da fiel sem a reserva: 390 − 24 = 366).
+  const semTransbordo = criarAmbiente({
+    listas: {'#messages': criarLista({
+      id: 'messages', sheetPadding: '12px', offsetWidth: 390, clientWidth: 390, scrollHeight: 366, clientHeight: 403,
+    })},
+  });
+  const listaSem = /** @type {any} */ (semTransbordo.doc.querySelector('#messages'));
+  listaSem.style.paddingRight = '22px';
+  assert.equal(largura.ajustarLarguraMensagens(listaSem, 'linux', semTransbordo.doc), '',
+    'sem transbordo o cálculo Linux não age');
+  assert.equal(listaSem.style.paddingRight, '', 'sem transbordo o inline é limpo (padding da folha permanece)');
+  assert.equal(
+    largura.calcularPaddingLarguraMensagensLinux({transborda: false, larguraBarraPx: 0, paddingFolhaPx: 12}),
+    '', 'sem transbordo não age (puro)',
+  );
+  assert.equal(
+    largura.calcularPaddingLarguraMensagensLinux({transborda: true, larguraBarraPx: 0, paddingFolhaPx: 12}),
+    '22px',
+    'overlay 0 reserva 10px à direita',
+  );
+  assert.equal(
+    largura.calcularPaddingLarguraMensagensLinux({transborda: true, larguraBarraPx: 13, paddingFolhaPx: 12}),
+    '9px',
+    'barra clássica maior que 10 desconta o excesso',
+  );
+  assert.equal(
+    largura.calcularPaddingLarguraMensagensLinux({transborda: true, larguraBarraPx: Number.NaN, paddingFolhaPx: 12}),
+    '',
+    'largura de barra não finita não age',
+  );
+  assert.equal(
+    largura.calcularPaddingLarguraMensagensLinux({transborda: true, larguraBarraPx: 0, paddingFolhaPx: Number.POSITIVE_INFINITY}),
+    '',
+    'padding da folha não finito não age',
+  );
+});
+
+test('medirLarguraMensagensSemRolagem: estado sem overflow devolve 390 − 24 = 366 e barra 0', () => {
+  const el = {
+    style: {paddingRight: ''},
+    children: [],
+    clientWidth: 390,
+    offsetWidth: 390,
+    scrollHeight: 403,
+    clientHeight: 403,
+    getBoundingClientRect: () => ({x: 800, y: 84, width: 390, height: 403}),
+  };
+  const doc = {
+    querySelector: (/** @type {string} */ sel) => (sel === '#messages' ? el : null),
+    defaultView: {
+      getComputedStyle: () => ({
+        paddingLeft: '12px', paddingRight: '12px', borderLeftWidth: '0px', borderRightWidth: '0px',
+      }),
+    },
+  };
+  const medida = largura.medirLarguraMensagensSemRolagem(doc, '#messages');
+  assert.equal(medida.transborda, false);
+  assert.equal(medida.barra, 0, 'fiel sem rolagem e WebKitGTK overlay: barra 0');
+  assert.equal(medida.larguraUtil, 366, '390 − 12 − 12 = 366, sem a reserva de 10px');
+  assert.equal(medida.clientWidth, 390);
+  assert.equal(medida.offsetWidth, 390);
+  assert.equal(medida.paddingLeft, 12);
+  assert.equal(medida.paddingRight, 12);
+  assert.equal(medida.inlinePaddingRight, '', 'o shim não deixa inline sem transbordo');
+  assert.deepEqual(medida.rect, [800, 84, 390, 403]);
+  assert.equal(medida.filhos, 0);
+
+  const comTransbordo = largura.medirLarguraMensagensSemRolagem({
+    ...doc,
+    querySelector: () => ({...el, scrollHeight: 563}),
+  });
+  assert.equal(comTransbordo.transborda, true, 'scrollHeight 563 > clientHeight 403');
+
+  const vazio = largura.medirLarguraMensagensSemRolagem({querySelector: () => null, defaultView: doc.defaultView});
+  assert.equal(vazio.transborda, false);
+  assert.equal(vazio.larguraUtil, null);
+  assert.equal(vazio.barra, null);
 });
 
 test('barra de 11px (igual à fiel): excesso 0 não age e inline fica vazio', () => {
@@ -601,8 +696,12 @@ test('fiação: shim-boot só liga, gerador embute o módulo e casca.html regene
   assert.ok(gerador.includes("'mensagens-largura-shim.mjs'"), 'gerador embute mensagens-largura-shim.mjs');
   assert.ok(casca.includes('function aplicarAjusteLarguraMensagens('), 'casca.html regenerado contém o módulo');
   assert.ok(casca.includes('const RESERVA_BARRA_FIEL_153 = 11;'), 'constante nomeada embutida em casca.html');
+  assert.ok(casca.includes('const RESERVA_BARRA_FIEL_LINUX = 10;'), 'constante Linux embutida em casca.html');
+  assert.ok(casca.includes('function calcularPaddingLarguraMensagensLinux('), 'cálculo Linux embutido em casca.html');
   assert.ok(!/\b12\b/.test(modulo), 'o módulo não fixa o padding da folha (12) no código');
   assert.ok(modulo.includes('RESERVA_BARRA_FIEL_153'), 'a referência 11 da fiel é uma constante nomeada');
+  assert.ok(modulo.includes('RESERVA_BARRA_FIEL_LINUX'), 'a referência Linux (10) é uma constante nomeada');
+  assert.ok(modulo.includes("plataforma === 'linux'"), 'o cálculo Linux só é escolhido na plataforma linux');
   const tutor = ler('../casca-real/src/tutor/tutor-chat.css');
   const lateral = ler('../casca-real/src/support-sidechat.css');
   assert.ok(tutor.includes('#messages{position:relative;flex:1;overflow:auto;padding:var(--space-4) var(--space-5);min-height:84px;contain:size}'),

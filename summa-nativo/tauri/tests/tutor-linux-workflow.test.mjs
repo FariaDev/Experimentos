@@ -79,6 +79,9 @@ test('harness Linux: sonda existente, DPR 2, semente travada e foto X11 (sem kil
   assert.match(fonteHarness, /GDK_SCALE: '2'/, 'DPR 2 como o par macOS');
   assert.match(fonteHarness, /sonda-pre-mono/, 'decodifica a medição pré-mono');
   assert.match(fonteHarness, /sonda-estrutura/, 'decodifica o despejo estrutural');
+  assert.match(fonteHarness, /sonda-mensagens-sem-rolagem/, 'decodifica a medição SEM overflow do porte (condição 1)');
+  assert.match(fonteHarness, /sem-rolagem-porte-\$\{tema\}\.json/, 'grava o estado sem rolagem do porte');
+  assert.match(fonteHarness, /validarMedicaoSemRolagem\(semRolagem, 'porte'\)/, 'valida transborda=false antes de gravar');
   assert.match(fonteHarness, /execFileSync\('import'/, 'foto da janela por ImageMagick (X11)');
   assert.match(fonteHarness, /'xdotool'/, 'lê geometria/hover por xdotool');
   assert.match(fonteHarness, /criarBaseIsolada/, 'base isolada comum');
@@ -94,7 +97,12 @@ test('workflow: medição só no dispatch manual, sem afrouxar o job existente',
   assert.match(workflow, /medir_tutor_linux:\n\s+description:[\s\S]*?default: false/,
     'entrada do dispatch nasce desligada (push não paga)');
   const gate = /if: \$\{\{ (?:(?:success|always)\(\) && )?github\.event_name == 'workflow_dispatch' && inputs\.medir_tutor_linux == true \}\}/g;
-  assert.equal((workflow.match(gate) || []).length, 7, 'medição, análise, fiel (checkout/preparo/medição/comparação) e artefato no gate manual');
+  assert.equal((workflow.match(gate) || []).length, 5, 'medição, fiel, análise, comparação e artefato no gate manual do tutor');
+  const gateFiel = /if: \$\{\{ github\.event_name == 'workflow_dispatch' && \(inputs\.medir_tutor_linux == true \|\| inputs\.medir_rolagem_linux == true\) \}\}/g;
+  assert.equal((workflow.match(gateFiel) || []).length, 2,
+    'checkout/preparo da fiel 1.5.3 compartilhados com o gate da medição do popover (uma cópia só)');
+  assert.match(workflow, /"sem-rolagem-fiel-\$tema\.json" "sem-rolagem-porte-\$tema\.json"/,
+    'comparação exige as medições SEM overflow dos dois lados (condição 1) no mesmo run');
   assert.match(workflow, /node scripts\/prova-dois-monitores-linux\.mjs --binario "\$GITHUB_WORKSPACE\/summa-nativo\/tauri\/src-tauri\/target\/debug\/summa-nativo-tauri"/,
     'prova existente dos dois monitores segue intacta');
   assert.match(workflow, /tutor-linux-workflow[\s\S]*provar-tauri-tutormesa-linux\.mjs/, 'passo chama o harness Linux');

@@ -34,6 +34,8 @@ import {
 import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
 import {extrairFonteDespejo, extrairFonteMedicaoPreMono} from './estrutural.mjs';
 import {LIMITES_FIEL_CONTEUDO, PAD_TITULO_BARRA, preencherBarraTitulo} from './provar-tauri-tutormesa-linux.mjs';
+import {medirLarguraMensagensSemRolagem} from '../casca-real/mensagens-largura-shim.mjs';
+import {validarMedicaoSemRolagem} from './comparar-fiel-porte-linux.mjs';
 
 const RAIZ_SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ_PORT = path.dirname(RAIZ_SCRIPTS);
@@ -414,6 +416,14 @@ async function medirFielLinux(opcoes) {
       campoTitulo.dispatchEvent(new Event('change', {bubbles: true}));
       return 'título preenchido';
     })()`).catch(() => null);
+    /* Condição 1 da Opção A no Linux (estado SEM overflow): mede #messages
+       antes do turno com a mesma função que a sonda do porte roda, na mesma
+       janela 1190×731 a DPR 2; o comparador cruza com o porte no mesmo run. */
+    await cdp.esperar('mensagens montadas', `!!document.querySelector('#messages')`, Math.min(15000, timeoutMs)).catch(() => null);
+    const semRolagem = await cdp.avaliar(`(${medirLarguraMensagensSemRolagem.toString()})(document, '#messages')`);
+    validarMedicaoSemRolagem(semRolagem, 'fiel');
+    writeFileSync(path.join(saida, `sem-rolagem-fiel-${tema}.json`), `${JSON.stringify(semRolagem)}\n`);
+    console.log(`[fiel-linux] sem-rolagem antes do turno: transborda=${semRolagem.transborda} sh=${semRolagem.scrollHeight} ch=${semRolagem.clientHeight} barra=${semRolagem.barra} util=${semRolagem.larguraUtil} paddingRight=${semRolagem.paddingRight} inline=${JSON.stringify(semRolagem.inlinePaddingRight)} filhos=${semRolagem.filhos}`);
     let liquidou = false;
     for (let tentativa = 0; tentativa < 4 && !liquidou; tentativa += 1) {
       await cdp.esperar(`enviar valendo (tentativa ${tentativa + 1})`,

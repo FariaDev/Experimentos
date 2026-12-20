@@ -11,7 +11,11 @@
    desk/style.css:175). A WKWebView reserva 13px e o texto fica 2px mais
    estreito (355x353 e 364x362). Só o WebKit recebe o ajuste
    (`plataformaUsaCorrecoesWebKit` de pre-mono-shim.mjs); em win32 (WebView2,
-   Chromium igual à fiel) nada é ligado e nenhuma leitura é feita.
+   Chromium igual à fiel) nada é ligado e nenhuma leitura é feita. No Linux
+   (WebKitGTK, barra overlay de 0px) o cálculo próprio reserva a calha de 10px
+   da fiel (`RESERVA_BARRA_FIEL_LINUX`) só com transbordo real; sem transbordo
+   (`scrollHeight <= clientHeight`) o inline fica vazio e a largura é a da
+   fiel sem a reserva.
 
    O módulo não fixa o padding da folha: guarda por lista o padding-direito
    lido do estilo computado sem o inline do shim (WeakMap). Com o inline do
@@ -48,6 +52,14 @@ import {plataformaUsaCorrecoesWebKit} from './pre-mono-shim.mjs';
  *  reserva 13px; o excesso acima desta referência é devolvido ao
  *  padding-direito da lista. */
 export const RESERVA_BARRA_FIEL_153 = 11;
+
+/** Largura da barra clássica no Linux (Adwaita 2.44/2.46): 10px medidos em
+ *  #messages na fiel 1.5.3. No porte (WebKitGTK, overlay default) a barra mede
+ *  0px; o cálculo Linux garante 10px de calha à direita qualquer que seja a
+ *  barra do motor, e só age com transbordo real (`scrollHeight > clientHeight`).
+ *  `GTK_OVERLAY_SCROLLING=0` foi descartado: o `scrollbarSize` de 21px do
+ *  Adwaita 2.44/2.46 fazia `.model-list` reservar 21px. */
+export const RESERVA_BARRA_FIEL_LINUX = 10;
 
 /** Padding-direito da folha (sem o inline do shim) já lido por lista e o
  *  último inline aplicado pelo shim. Enquanto o inline atual for o aplicado e
@@ -93,6 +105,28 @@ export function calcularPaddingLarguraMensagens(medidas) {
   const excesso = larguraBarraPx - RESERVA_BARRA_FIEL_153;
   if (!transborda || !(excesso > 0) || !Number.isFinite(paddingFolhaPx)) return '';
   return `${Math.max(0, paddingFolhaPx - excesso)}px`;
+}
+
+/**
+ * Calcula o padding-direito final no Linux a partir das medidas já lidas do
+ * rolador e do padding-direito da folha: soma à folha a calha da barra
+ * clássica da fiel Linux (`RESERVA_BARRA_FIEL_LINUX`, 10px) e desconta a barra
+ * medida no motor, garantindo 10px à direita mesmo com a barra overlay (0px).
+ * Não lê o DOM.
+ * @param {{transborda: boolean, larguraBarraPx: number, paddingFolhaPx: number}} medidas
+ *   `larguraBarraPx` = `offsetWidth - clientWidth - bordas` (barra medida em px);
+ *   `paddingFolhaPx` = padding-direito da folha, sem o inline do shim.
+ * @returns {string} valor inline desejado (`'22px'`, `'9px'`) ou `''` quando
+ *   não há transbordo, as medidas não são finitas ou a barra já reserva os 10px
+ * @example calcularPaddingLarguraMensagensLinux({transborda: true, larguraBarraPx: 13, paddingFolhaPx: 16}) // '13px'
+ */
+export function calcularPaddingLarguraMensagensLinux(medidas) {
+  const transborda = Boolean(medidas && medidas.transborda);
+  const larguraBarraPx = Number(medidas && medidas.larguraBarraPx);
+  const paddingFolhaPx = Number(medidas && medidas.paddingFolhaPx);
+  if (!transborda || !Number.isFinite(larguraBarraPx) || !Number.isFinite(paddingFolhaPx)) return '';
+  const desejado = Math.max(0, paddingFolhaPx + RESERVA_BARRA_FIEL_LINUX - larguraBarraPx);
+  return desejado === paddingFolhaPx ? '' : `${desejado}px`;
 }
 
 /**
@@ -144,7 +178,9 @@ export function ajustarLarguraMensagens(
   const paddingFolhaPx = usaGuardado ? guardado.valorPx : Number.parseFloat(estiloLista?.paddingRight);
   const transborda = rolador.scrollHeight > rolador.clientHeight;
   const larguraBarraPx = rolador.offsetWidth - rolador.clientWidth - bordas;
-  const desejado = calcularPaddingLarguraMensagens({transborda, larguraBarraPx, paddingFolhaPx});
+  const desejado = plataforma === 'linux'
+    ? calcularPaddingLarguraMensagensLinux({transborda, larguraBarraPx, paddingFolhaPx})
+    : calcularPaddingLarguraMensagens({transborda, larguraBarraPx, paddingFolhaPx});
   if ((lista.style.paddingRight || '') !== desejado) lista.style.paddingRight = desejado;
   if (Number.isFinite(paddingFolhaPx)) {
     CACHE_PADDING_FOLHA.set(lista, {valorPx: paddingFolhaPx, inlineAplicado: desejado});
@@ -342,4 +378,60 @@ export function aplicarAjusteLarguraMensagens(documento, plataforma, registrarRe
     'ajuste de largura das listas de mensagens ligado (respiro clássico 11px da fiel; excesso acima de 11 devolvido ao padding-direito)',
   );
   return true;
+}
+
+/**
+ * Mede a largura útil das mensagens num estado SEM transbordo (o rolador com
+ * `scrollHeight <= clientHeight`, ex.: `#messages` antes do turno): caixa,
+ * larguras, padding computado e inline do shim, barra medida (0 no overlay e
+ * na fiel sem rolagem) e largura útil `clientWidth - paddingLeft -
+ * paddingRight` (390 - 24 = 366, sem a reserva de 10px). Autônoma de propósito:
+ * a mesma função roda no porte (sonda) e na fiel (CDP), e não decide aceite;
+ * sem o elemento devolve os campos nulos. Lê o DOM.
+ * @param {any} documento
+ * @param {string} [seletor]
+ * @returns {{momento: string, transborda: boolean, scrollHeight: number|null,
+ *   clientHeight: number|null, offsetWidth: number|null, clientWidth: number|null,
+ *   rect: number[]|null, paddingLeft: number|null, paddingRight: number|null,
+ *   inlinePaddingRight: string, bordas: number|null, barra: number|null,
+ *   larguraUtil: number|null, filhos: number|null}}
+ */
+export function medirLarguraMensagensSemRolagem(documento, seletor = '#messages') {
+  const vazio = {momento: 'sem-rolagem', transborda: false, scrollHeight: null, clientHeight: null,
+    offsetWidth: null, clientWidth: null, rect: null, paddingLeft: null, paddingRight: null,
+    inlinePaddingRight: '', bordas: null, barra: null, larguraUtil: null, filhos: null};
+  const lista = documento && typeof documento.querySelector === 'function'
+    ? documento.querySelector(seletor) : null;
+  const janela = (documento && documento.defaultView) || (typeof window !== 'undefined' ? window : null);
+  if (!lista || !janela || typeof janela.getComputedStyle !== 'function') return vazio;
+  const cs = janela.getComputedStyle(lista);
+  const numero = (/** @type {any} */ valor) => {
+    const n = Number.parseFloat(valor);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const arredondar = (/** @type {number} */ valor) => Math.round(valor * 100) / 100;
+  const paddingLeft = numero(cs.paddingLeft);
+  const paddingRight = numero(cs.paddingRight);
+  const bordas = numero(cs.borderLeftWidth) + numero(cs.borderRightWidth);
+  const rect = typeof lista.getBoundingClientRect === 'function' ? lista.getBoundingClientRect() : null;
+  const clientWidth = Number(lista.clientWidth);
+  const offsetWidth = Number(lista.offsetWidth);
+  const scrollHeight = Number(lista.scrollHeight);
+  const clientHeight = Number(lista.clientHeight);
+  return {
+    momento: 'sem-rolagem',
+    transborda: scrollHeight > clientHeight,
+    scrollHeight,
+    clientHeight,
+    offsetWidth,
+    clientWidth,
+    rect: rect ? [rect.x, rect.y, rect.width, rect.height].map(arredondar) : null,
+    paddingLeft: arredondar(paddingLeft),
+    paddingRight: arredondar(paddingRight),
+    inlinePaddingRight: String((lista.style && lista.style.paddingRight) || ''),
+    bordas: arredondar(bordas),
+    barra: arredondar(offsetWidth - clientWidth - bordas),
+    larguraUtil: arredondar(clientWidth - paddingLeft - paddingRight),
+    filhos: lista.children ? lista.children.length : null,
+  };
 }

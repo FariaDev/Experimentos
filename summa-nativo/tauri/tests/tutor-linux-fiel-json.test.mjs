@@ -12,7 +12,8 @@ import path from 'node:path';
 
 import {
   acharPreEPai, carregarTema, compararFaixa, compararTema, elementosNaFaixa,
-  formatarTexto, lerArgumentosComparador, resumoMedicao,
+  formatarTexto, lerArgumentosComparador, resumirRolagem, resumirSemRolagem,
+  resumoMedicao, validarMedicaoSemRolagem,
 } from '../scripts/comparar-fiel-porte-linux.mjs';
 import {
   DPR_FIEL, ESPERA_WCO_MS, EXPRESSAO_ESTADO_WCO, RESERVA_FALLBACK_WCO,
@@ -189,6 +190,10 @@ test('fiel Linux: argumentos, despejo, medição e fonte do harness (puro)', () 
   assert.match(fonteFiel, /montarEstadoTravado\('plano-congelado', \{\n\s+lado: 'fiel'/, 'semente pelo módulo travado, lado fiel (a mesma do porte)');
   assert.match(fonteFiel, /conferirSementeSintetica\(runtime, CURSO_NOME\)/, 'guarda da semente sintética antes do spawn');
   assert.match(fonteFiel, /INSTANTE_CONGELADO_MS/, 'instante congelado igual ao do porte');
+  assert.match(fonteFiel, /medirLarguraMensagensSemRolagem/, 'mede o estado SEM overflow com a mesma função da sonda do porte');
+  assert.match(fonteFiel, /validarMedicaoSemRolagem\(semRolagem, 'fiel'\)/, 'valida transborda=false antes de gravar');
+  assert.match(fonteFiel, /sem-rolagem-fiel-\$\{tema\}\.json/, 'grava o estado sem rolagem da fiel no mesmo run');
+  assert.match(fonteFiel, /antes do turno/, 'medição sem rolagem ocorre antes de o turno encher a conversa');
   assert.ok(!/writeFileSync\([^)]*(desk|config|estado|review|tutor-sessoes)\.json/.test(fonteFiel), 'harness não escreve estado de estudo no próprio roteiro');
   assert.ok(!/\bswift\b|screencapture|pbpaste|pbcopy/.test(fonteFiel), 'sem ferramenta só-macOS no harness Linux');
   assert.ok(!/\bpkill\b|\bkillall\b|pgrep\s+-f/.test(fonteFiel), 'sem kill por nome/pattern');
@@ -403,6 +408,91 @@ test('comparador fiel Linux × porte: sumindo/sobrando/>2 px, texto e linha yCss
   assert.ok(!/\bpkill\b|\bkillall\b/.test(fonteComparador), 'sem kill por nome/pattern');
 });
 
+test('comparador: rolagem com overflow (356/354/356, Δ=0) e estado sem overflow (390 − 24 = 366)', () => {
+  /** @param {number} artigo @param {number} codeblock @param {number} pre */
+  const arvore = (artigo, codeblock, pre) => corpo([
+    {tag: 'main', rect: [0, 44, 1190, 687], filhos: [
+      {tag: 'aside', rect: [800, 44, 390, 687], filhos: [
+        {tag: 'div', attrs: {id: 'messages'}, rect: [800, 84, 390, 403], filhos: [
+          {tag: 'article', rect: [812, 1, artigo, 460], filhos: [
+            {tag: 'div', rect: [812, 1, artigo, 428], filhos: [
+              {tag: 'div', rect: [812, 326, codeblock, 104], filhos: [
+                {tag: 'pre', rect: [813, 356, pre, 73]},
+              ]},
+            ]},
+          ]},
+        ]},
+      ]},
+    ]},
+  ]);
+  /** @param {number} b4 */
+  const medicao = (b4) => ({
+    dom: {pre: {rect: [813, 356, 354, 73], lineHeight: '23.25px', padding: ['12px', '12px', '12px', '12px']}},
+    katex: [{}, {}, {}, {}, {rect: [812, 120, b4, 29]}, {}, {}],
+  });
+
+  const antes = compararTema(
+    compilar(arvore(356, 356, 354)),
+    compilar(arvore(366, 366, 364), {locale: 'C'}),
+    {medicaoFiel: medicao(356), medicaoPorte: medicao(366)},
+  );
+  assert.equal(antes.rolagem.fiel.paddingH, 12, 'offset esquerdo do artigo = padding horizontal (--space-5)');
+  assert.equal(antes.rolagem.fiel.barra, 10, 'fiel Linux/Chromium: 390 − 24 − 356 = 10');
+  assert.equal(antes.rolagem.porte.barra, 0, 'porte WebKitGTK overlay sem o shim: 390 − 24 − 366 = 0');
+  assert.equal(antes.rolagem.delta.barra, 10);
+  assert.equal(antes.rolagem.fiel.b4?.[2], 356, 'b4 = katex[4] (wrapper de largura de coluna)');
+  assert.deepEqual([antes.rolagem.delta.codeblock, antes.rolagem.delta.pre, antes.rolagem.delta.b4], [10, 10, 10]);
+
+  const comReserva = compararTema(
+    compilar(arvore(356, 356, 354)),
+    compilar(arvore(356, 356, 354), {locale: 'C'}),
+    {medicaoFiel: medicao(356), medicaoPorte: medicao(356)},
+  );
+  assert.equal(comReserva.rolagem.porte.barra, 10,
+    'porte com a reserva Linux de 10px (padding-right 22px, overlay 0): 390 − 24 − 356 = 10');
+  assert.deepEqual([
+    comReserva.rolagem.delta.barra, comReserva.rolagem.delta.codeblock,
+    comReserva.rolagem.delta.pre, comReserva.rolagem.delta.b4,
+  ], [0, 0, 0, 0], 'condição 1 COM overflow: 356/354/356, Δ=0');
+
+  const semRolagemFiel = {
+    transborda: false, scrollHeight: 403, clientHeight: 403, offsetWidth: 390, clientWidth: 390,
+    rect: [800, 84, 390, 403], paddingLeft: 12, paddingRight: 12, inlinePaddingRight: '',
+    bordas: 0, barra: 0, larguraUtil: 366, filhos: 0,
+  };
+  const semRolagemPorte = {...semRolagemFiel};
+  const sem = compararTema(
+    compilar(arvore(356, 356, 354)),
+    compilar(arvore(356, 356, 354), {locale: 'C'}),
+    {semRolagemFiel, semRolagemPorte},
+  );
+  assert.equal(sem.semRolagem.fiel.transborda, false);
+  assert.equal(sem.semRolagem.porte.transborda, false);
+  assert.equal(sem.semRolagem.fiel.larguraUtil, 366, 'sem overflow: 390 − 12 − 12 = 366 (sem a reserva de 10px)');
+  assert.deepEqual([sem.semRolagem.delta.barra, sem.semRolagem.delta.larguraUtil, sem.semRolagem.delta.paddingRight], [0, 0, 0]);
+  assert.equal(sem.semRolagem.porte.inlinePaddingRight, '', 'o shim Linux não deixa inline no estado sem overflow');
+
+  const texto = formatarTexto({claro: comReserva});
+  assert.match(texto, /rolagem \(#messages\): fiel=\[800,84,390,403\] porte=\[800,84,390,403\] paddingH fiel=12 porte=12 barra fiel=10 porte=10 delta=0/);
+  assert.match(texto, /larguras: codeblock fiel=356 porte=356 delta=0; pre fiel=354 porte=354 delta=0; b4 \(katex\[4\]\) fiel=356 porte=356 delta=0/);
+  const textoSem = formatarTexto({claro: sem});
+  assert.match(textoSem, /sem rolagem \(#messages, antes do turno\): transborda fiel=false porte=false; barra fiel=0 porte=0 delta=0; larguraUtil fiel=366 porte=366 delta=0; paddingRight fiel=12 porte=12 inline porte=""/);
+
+  const expandido = {locale: 'pt-BR', linhas: []};
+  const vazio = resumirRolagem(expandido, expandido, {}, {});
+  assert.equal(vazio.fiel.barra, null, 'sem #messages não inventa barra');
+  assert.equal(vazio.fiel.b4, null, 'sem katex[4] não inventa b4');
+  assert.equal(resumirSemRolagem(null, null), null, 'sem as medições sem rolagem não inventa');
+  assert.equal(compararTema(compilar(arvore(356, 356, 354)), compilar(arvore(356, 356, 354), {locale: 'C'})).semRolagem, null,
+    'compararTema sem opções sem-rolagem devolve semRolagem null');
+
+  assert.equal(validarMedicaoSemRolagem(semRolagemPorte, 'porte'), true);
+  assert.throws(() => validarMedicaoSemRolagem({...semRolagemPorte, transborda: true}, 'porte'),
+    /medição sem rolagem do porte com transborda=true/);
+  assert.throws(() => validarMedicaoSemRolagem({...semRolagemPorte, larguraUtil: null}, 'fiel'),
+    /medição sem rolagem do fiel sem os campos esperados/);
+});
+
 test('harness do porte: hover mira a resposta (não o centro da janela)', () => {
   const geometria = {x: 40, y: 50, width: 2380, height: 1462};
   const alvo = pontoHoverResposta(geometria);
@@ -422,9 +512,9 @@ test('workflow: fiel do mesmo run só no dispatch manual, sem token e sem afroux
   const job = workflow.slice(inicioJob, fimJob > inicioJob ? fimJob : undefined);
   assert.ok(inicioJob > 0 && fimJob > inicioJob, 'job dois-monitores-linux localizado');
 
-  assert.match(job, /- name: Checkout da fiel 1\.5\.3 \(somente leitura\)\n\s+if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.medir_tutor_linux == true \}\}\n\s+continue-on-error: true\n\s+uses: actions\/checkout@v4\n\s+with:\n\s+repository: FariaDev\/summa\n\s+ref: v1\.5\.3\n\s+path: ref153-src\n\s+fetch-depth: 1/,
-    'checkout da fiel 1.5.3 público no gate manual');
-  assert.match(job, /- name: Preparar a fiel 1\.5\.3 para CDP \(Linux\)\n\s+if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.medir_tutor_linux == true \}\}/);
+  assert.match(job, /- name: Checkout da fiel 1\.5\.3 \(somente leitura\)\n\s+if: \$\{\{ github\.event_name == 'workflow_dispatch' && \(inputs\.medir_tutor_linux == true \|\| inputs\.medir_rolagem_linux == true\) \}\}\n\s+continue-on-error: true\n\s+uses: actions\/checkout@v4\n\s+with:\n\s+repository: FariaDev\/summa\n\s+ref: v1\.5\.3\n\s+path: ref153-src\n\s+fetch-depth: 1/,
+    'checkout da fiel 1.5.3 público no gate manual (tutor ou popover de modelos, uma cópia só)');
+  assert.match(job, /- name: Preparar a fiel 1\.5\.3 para CDP \(Linux\)\n\s+if: \$\{\{ github\.event_name == 'workflow_dispatch' && \(inputs\.medir_tutor_linux == true \|\| inputs\.medir_rolagem_linux == true\) \}\}/);
   assert.match(job, /node scripts\/preparar-fiel-cdp\.mjs --origem "\$GITHUB_WORKSPACE\/ref153-src\/desk" --destino "\$GITHUB_WORKSPACE\/ref153"/);
   assert.match(job, /- name: Medir fiel 1\.5\.3 no Linux\/WebKitGTK \(Xvfb \+ DPR 2\)\n\s+if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.medir_tutor_linux == true \}\}/);
   assert.match(job, /Xvfb :97 -screen 0 2600x1800x24/, 'Xvfb próprio da fiel (:97)');
@@ -435,6 +525,8 @@ test('workflow: fiel do mesmo run só no dispatch manual, sem token e sem afroux
   assert.match(job, /node scripts\/comparar-fiel-porte-linux\.mjs --dir "\$D" --json > "\$D\/comparacao-fiel-linux\.json"/);
   assert.match(job, /node scripts\/comparar-fiel-porte-linux\.mjs --dir "\$D" \| tee "\$D\/comparacao-fiel-linux\.txt"/);
   assert.match(job, /fiel-mesa-\$tema\.json/, 'falha nomeada se o JSON da fiel não saiu');
+  assert.match(job, /"sem-rolagem-fiel-\$tema\.json" "sem-rolagem-porte-\$tema\.json"/,
+    'falha nomeada se a medição SEM overflow dos dois lados não saiu (condição 1)');
 
   const blocoNovo = job.slice(job.indexOf('Checkout da fiel 1.5.3'));
   assert.ok(!/continue-on-error/.test(blocoNovo.replace('continue-on-error: true\n        uses: actions/checkout@v4', 'uses: actions/checkout@v4')),

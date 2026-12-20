@@ -202,12 +202,178 @@ function compararMedicao(medicaoFiel, medicaoPorte) {
   return {fiel, porte, deltaPre: deltaDe('pre'), deltaCodePre: deltaDe('codePre'), deltaConst: deltaDe('constSpan')};
 }
 
+/* Dossiê scrollbar clássica Linux: o bloco `b4` do relatório é o 5º
+   wrapper `.katex` (índice 4), o único de largura de coluna (356×366 no
+   par c30c013d +10 px); os outros são fórmulas inline de largura própria. */
+export const INDICE_B4_KATEX = 4;
+
+/**
+ * @param {any} linha
+ * @returns {number[]|null}
+ */
+function rectDaCaixa(linha) {
+  const rect = linha && linha.rect;
+  return Array.isArray(rect) && rect.length >= 4
+    ? rect.slice(0, 4).map(Number) : null;
+}
+
+/**
+ * Container de rolagem do Tutor (`#messages`) e o artigo da resposta
+ * (ancestral do `pre`) dentro de um despejo expandido.
+ * @param {{linhas: LinhaExpandida[]}} expandido
+ * @param {{caminho: string}|null} pre
+ * @returns {{mensagens: LinhaExpandida|null, artigo: LinhaExpandida|null}}
+ */
+function caixaDaRolagem(expandido, pre) {
+  const mensagens = expandido.linhas.find((linha) => linha.tag === 'div'
+    && linha.attrs && linha.attrs.id === 'messages') ?? null;
+  /** @type {LinhaExpandida|null} */
+  let artigo = null;
+  if (pre && typeof pre.caminho === 'string') {
+    const partes = pre.caminho.split('>');
+    for (let k = partes.length - 1; k >= 1 && !artigo; k--) {
+      const prefixo = partes.slice(0, k).join('>');
+      const linha = expandido.linhas.find((l) => l.caminho === prefixo);
+      if (linha && linha.tag === 'article') artigo = linha;
+    }
+  }
+  return {mensagens, artigo};
+}
+
+/**
+ * Resumo do dossiê scrollbar clássica: geometria de `#messages` e do
+ * artigo da resposta, barra de rolagem derivada (`#messages` − padding
+ * horizontal simétrico − artigo; CSS `#messages{padding:var(--space-4)
+ * var(--space-5)}`, 12 px laterais, conferido pelo offset esquerdo) e
+ * larguras de `.codeblock`, `pre` e `b4` (`medicao.katex[4]`).
+ * @param {{linhas: LinhaExpandida[]}} fiel
+ * @param {{linhas: LinhaExpandida[]}} porte
+ * @param {any} [medicaoFiel]
+ * @param {any} [medicaoPorte]
+ * @returns {{
+ *   fiel: {mensagens: number[]|null, article: number[]|null, paddingH: number|null,
+ *          barra: number|null, codeblock: number[]|null, pre: number[]|null, b4: number[]|null},
+ *   porte: {mensagens: number[]|null, article: number[]|null, paddingH: number|null,
+ *           barra: number|null, codeblock: number[]|null, pre: number[]|null, b4: number[]|null},
+ *   delta: {barra: number|null, codeblock: number|null, pre: number|null, b4: number|null}}}
+ */
+export function resumirRolagem(fiel, porte, medicaoFiel, medicaoPorte) {
+  /** @param {{linhas: LinhaExpandida[]}} expandido @param {any} medicao */
+  const lado = (expandido, medicao) => {
+    const preECodeblock = acharPreEPai(expandido);
+    const {mensagens, artigo} = caixaDaRolagem(expandido, preECodeblock.pre);
+    const rectMensagens = rectDaCaixa(mensagens);
+    const rectArtigo = rectDaCaixa(artigo);
+    const paddingH = rectMensagens && rectArtigo
+      ? Number((rectArtigo[0] - rectMensagens[0]).toFixed(4)) : null;
+    const barra = rectMensagens && rectArtigo && paddingH !== null
+      ? Number((rectMensagens[2] - 2 * paddingH - rectArtigo[2]).toFixed(4)) : null;
+    const katex = Array.isArray(medicao?.katex) ? medicao.katex : [];
+    return {
+      mensagens: rectMensagens,
+      article: rectArtigo,
+      paddingH,
+      barra,
+      codeblock: rectDaCaixa(preECodeblock.pai),
+      pre: rectDaCaixa(preECodeblock.pre),
+      b4: rectDaCaixa(katex[INDICE_B4_KATEX]),
+    };
+  };
+  const a = lado(fiel, medicaoFiel);
+  const b = lado(porte, medicaoPorte);
+  /** @param {number[]|null} x @param {number[]|null} y */
+  const deltaLargura = (x, y) => (x && y && Number.isFinite(x[2]) && Number.isFinite(y[2])
+    ? Number(Math.abs(x[2] - y[2]).toFixed(4)) : null);
+  return {
+    fiel: a,
+    porte: b,
+    delta: {
+      barra: a.barra !== null && b.barra !== null
+        ? Number(Math.abs(a.barra - b.barra).toFixed(4)) : null,
+      codeblock: deltaLargura(a.codeblock, b.codeblock),
+      pre: deltaLargura(a.pre, b.pre),
+      b4: deltaLargura(a.b4, b.b4),
+    },
+  };
+}
+
+/**
+ * Estado SEM overflow da condição 1 da Opção A no Linux: o `#messages` medido
+ * antes do turno entrega a largura da fiel sem a reserva de 10px (390 − 12 −
+ * 12 = 366, barra 0, inline do shim vazio). Compara fiel 1.5.3 × porte.
+ * @param {any} medicaoFiel
+ * @param {any} medicaoPorte
+ * @returns {{fiel: any, porte: any, delta: {barra: number|null, larguraUtil: number|null,
+ *   clientWidth: number|null, paddingRight: number|null}}|null}
+ */
+export function resumirSemRolagem(medicaoFiel, medicaoPorte) {
+  /** @param {any} m */
+  const lado = (m) => {
+    if (!m || typeof m !== 'object') return null;
+    /** @param {any} v @returns {number|null} */
+    const n = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+    return {
+      transborda: m.transborda === true,
+      barra: n(m.barra),
+      larguraUtil: n(m.larguraUtil),
+      clientWidth: n(m.clientWidth),
+      offsetWidth: n(m.offsetWidth),
+      paddingLeft: n(m.paddingLeft),
+      paddingRight: n(m.paddingRight),
+      inlinePaddingRight: String(m.inlinePaddingRight ?? ''),
+      scrollHeight: n(m.scrollHeight),
+      clientHeight: n(m.clientHeight),
+      filhos: n(m.filhos),
+    };
+  };
+  const a = lado(medicaoFiel);
+  const b = lado(medicaoPorte);
+  if (!a && !b) return null;
+  /** @param {'barra'|'larguraUtil'|'clientWidth'|'paddingRight'} campo @returns {number|null} */
+  const delta = (campo) => (a && b && a[campo] !== null && b[campo] !== null
+    ? Number(Math.abs(a[campo] - b[campo]).toFixed(4)) : null);
+  return {
+    fiel: a,
+    porte: b,
+    delta: {
+      barra: delta('barra'),
+      larguraUtil: delta('larguraUtil'),
+      clientWidth: delta('clientWidth'),
+      paddingRight: delta('paddingRight'),
+    },
+  };
+}
+
+/**
+ * Valida a medição do estado sem overflow (o harness do porte e a fiel a
+ * exigem): campos numéricos e `transborda === false` — o estado só vale como
+ * "sem rolagem" se o rolador não transbordou.
+ * @param {any} medida
+ * @param {string} lado
+ * @returns {true}
+ */
+export function validarMedicaoSemRolagem(medida, lado) {
+  const campos = ['scrollHeight', 'clientHeight', 'offsetWidth', 'clientWidth',
+    'paddingLeft', 'paddingRight', 'bordas', 'barra', 'larguraUtil'];
+  const faltando = campos.filter((campo) => medida?.[campo] === null || medida?.[campo] === undefined
+    || !Number.isFinite(Number(medida[campo])));
+  if (faltando.length || typeof medida?.transborda !== 'boolean') {
+    throw new Error(`comparar-fiel-porte-linux: medição sem rolagem do ${lado} sem os campos esperados (${faltando.join(', ') || 'transborda'}; recebido ${JSON.stringify(medida ?? null)}); esperado o objeto de medirLarguraMensagensSemRolagem.`);
+  }
+  if (medida.transborda) {
+    throw new Error(`comparar-fiel-porte-linux: medição sem rolagem do ${lado} com transborda=true (scrollHeight=${medida.scrollHeight} clientHeight=${medida.clientHeight}); esperado o estado SEM overflow (#messages antes do turno).`);
+  }
+  return true;
+}
+
 /**
  * @typedef {{fielLinhas: number, porteLinhas: number, fielLocale: string, porteLocale: string,
  *   y: {yDevice: number, padTituloCss: number, yImagemCss: number, yConteudoCss: number,
  *       linhaDaFoto: ReturnType<typeof compararFaixa>, linhaDoDespejo: ReturnType<typeof compararFaixa>,
  *       preECodeblock: ReturnType<typeof compararPreECodeblock>},
  *   medicao: ReturnType<typeof compararMedicao>,
+ *   rolagem: ReturnType<typeof resumirRolagem>,
+ *   semRolagem: ReturnType<typeof resumirSemRolagem>,
  *   grupos: {sumindo: string[], sobrando: string[], andouMaisDe2px: string[], textoDiferente: string[],
  *            attrsDiferentes: string[], estilosDiferentes: string[], erroVisivel: string[], outros: string[]},
  *   avisos: string[], totalFalhas: number}} ResultadoTema
@@ -217,7 +383,7 @@ function compararMedicao(medicaoFiel, medicaoPorte) {
  * Compara os despejos (compactos do `despejarEstrutura`) dos dois lados num
  * tema, mais a linha do yDevice da foto e as medições quando presentes.
  * @param {any} fielDespejo @param {any} porteDespejo
- * @param {{medicaoFiel?: any, medicaoPorte?: any, yDevice?: number}} [opcoes]
+ * @param {{medicaoFiel?: any, medicaoPorte?: any, semRolagemFiel?: any, semRolagemPorte?: any, yDevice?: number}} [opcoes]
  * @returns {ResultadoTema}
  */
 export function compararTema(fielDespejo, porteDespejo, opcoes = {}) {
@@ -261,6 +427,8 @@ export function compararTema(fielDespejo, porteDespejo, opcoes = {}) {
       preECodeblock: compararPreECodeblock(fiel, porte),
     },
     medicao: compararMedicao(opcoes.medicaoFiel, opcoes.medicaoPorte),
+    rolagem: resumirRolagem(fiel, porte, opcoes.medicaoFiel, opcoes.medicaoPorte),
+    semRolagem: resumirSemRolagem(opcoes.semRolagemFiel, opcoes.semRolagemPorte),
     grupos,
     avisos: comparacao.avisos,
     totalFalhas: comparacao.falhas.length,
@@ -290,6 +458,8 @@ export function carregarTema(dir, tema, yDevice = Y_DEVICE_FIEL) {
   return compararTema(ler(`fiel-mesa-${tema}.json`), ler(`porte-mesa-${tema}.json`), {
     medicaoFiel: lerOpcional(`medicao-fiel-${tema}.json`),
     medicaoPorte: lerOpcional(`medicao-porte-${tema}.json`),
+    semRolagemFiel: lerOpcional(`sem-rolagem-fiel-${tema}.json`),
+    semRolagemPorte: lerOpcional(`sem-rolagem-porte-${tema}.json`),
     yDevice,
   });
 }
@@ -353,6 +523,17 @@ export function formatarTexto(temas) {
     const pc = r.y.preECodeblock;
     linhas.push(`  pre: fiel=${rectTexto(pc.pre.fiel?.rect ?? null)} porte=${rectTexto(pc.pre.porte?.rect ?? null)} delta=${JSON.stringify(pc.pre.delta)}`);
     linhas.push(`  pai do pre (codeblock): fiel=${rectTexto(pc.pai.fiel?.rect ?? null)} porte=${rectTexto(pc.pai.porte?.rect ?? null)} delta=${JSON.stringify(pc.pai.delta)}`);
+    if (r.rolagem) {
+      const ro = r.rolagem;
+      const larguraDe = (/** @type {number[]|null} */ rect) => (rect ? String(rect[2]) : '—');
+      linhas.push(`  rolagem (#messages): fiel=${rectTexto(ro.fiel.mensagens)} porte=${rectTexto(ro.porte.mensagens)} paddingH fiel=${ro.fiel.paddingH ?? '—'} porte=${ro.porte.paddingH ?? '—'} barra fiel=${ro.fiel.barra ?? '—'} porte=${ro.porte.barra ?? '—'} delta=${ro.delta.barra ?? '—'}`);
+      linhas.push(`  larguras: codeblock fiel=${larguraDe(ro.fiel.codeblock)} porte=${larguraDe(ro.porte.codeblock)} delta=${ro.delta.codeblock ?? '—'}; pre fiel=${larguraDe(ro.fiel.pre)} porte=${larguraDe(ro.porte.pre)} delta=${ro.delta.pre ?? '—'}; b4 (katex[4]) fiel=${larguraDe(ro.fiel.b4)} porte=${larguraDe(ro.porte.b4)} delta=${ro.delta.b4 ?? '—'}`);
+    }
+    if (r.semRolagem) {
+      const sr = r.semRolagem;
+      const num = (/** @type {number|null|undefined} */ v) => (v === null || v === undefined ? '—' : String(v));
+      linhas.push(`  sem rolagem (#messages, antes do turno): transborda fiel=${sr.fiel?.transborda ?? '—'} porte=${sr.porte?.transborda ?? '—'}; barra fiel=${num(sr.fiel?.barra)} porte=${num(sr.porte?.barra)} delta=${sr.delta.barra ?? '—'}; larguraUtil fiel=${num(sr.fiel?.larguraUtil)} porte=${num(sr.porte?.larguraUtil)} delta=${sr.delta.larguraUtil ?? '—'}; paddingRight fiel=${num(sr.fiel?.paddingRight)} porte=${num(sr.porte?.paddingRight)} inline porte=${JSON.stringify(sr.porte?.inlinePaddingRight ?? '')}`);
+    }
     linhas.push(`  faixa yCss=${r.y.yImagemCss} no despejo (coordenada do conteúdo, sem a faixa; ±${MARGEM_FAIXA_CSS} px no topo):`);
     imprimirFaixa(r.y.linhaDoDespejo, linhas);
     imprimirLista('sumindo (fiel sem porte)', r.grupos.sumindo, linhas);
