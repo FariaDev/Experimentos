@@ -163,3 +163,6 @@ Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verific
 | ⇧F10 | Botão Anexar focado | Abriu «Fixar na caixa de mensagem» e focou o primeiro item. | Mesmo menu, com a mesma opção focada. | igual |
 | ← / Home | Primeira aba de matéria focada | Mudou a seleção e o foco para Livre. | Mesma mudança em ambas as teclas. | igual |
 | Enter | Plano, campo da primeira tarefa vazio e focado | O painel passou de um a dois campos «Tarefa»; o segundo apareceu abaixo do primeiro. | Mesma mudança na árvore AX. | igual |
+| Enter | Buscar das Configurações, com consulta digitada | Manteve o campo focado e a consulta, sem confirmar o painel. | Mesmo resultado. | igual |
+| Tab / ⇧Tab | Buscar das Configurações, com consulta digitada | Tab avançou até a aba Matérias; ⇧Tab voltou à busca. | Mesma ordem de foco. | igual |
+| Esc | Buscar das Configurações, com consulta digitada e selecionada | Limpou a consulta e manteve o painel e o foco na busca. | Mesmo resultado. | igual — com consulta; os casos de campo vazio estão separados. |
