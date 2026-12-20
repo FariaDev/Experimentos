@@ -150,6 +150,17 @@ test('#1148 free-models.mjs: colar chave (startWithKey) dispara reconnect apenas
     await doc.querySelector('#cfg-opencode-remove').onclick();
     await tick();
     assert.equal(ocupado.registro.connect, 0, 'remover com busy=true não religa');
+
+    prepararEstadoConectado();
+    await doc.querySelector('#cfg-opencode-usefile').onclick();
+    await tick();
+    assert.equal(ocupado.registro.connect, 0, 'importar auth.json com busy=true não religa');
+
+    prepararEstadoConectado();
+    assert.deepEqual(await ocupado.metodos.opencodeClipboardPeek(), {found: true, masked: 'sk-••••cdef'});
+    await startWithKey(await ocupado.metodos.opencodeClipboardAccept());
+    await tick();
+    assert.equal(ocupado.registro.connect, 0, 'clipboard com busy=true não religa');
   } finally {
     if (descritor) Object.defineProperty(globalThis, 'navigator', descritor);
     else delete /** @type {any} */ (globalThis).navigator;
