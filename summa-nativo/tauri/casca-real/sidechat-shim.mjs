@@ -1370,8 +1370,7 @@ export function criarLateral(deps) {
       refsLimpasLateral(input.refs);
       const ctx = deps.sessaoPrincipal();
       /* Lateral histórico da conversa legada aberta: o painel mostra o
-         descritor da 1.5.3 em leitura mesmo desligado (a leitura fiel do
-         store é local); conversa nova continua atrás do portão do tutor. */
+         descritor da 1.5.3 em leitura (a leitura fiel do store é local). */
       if (input.fresh !== true) {
         const historicos = await carregarLegados();
         const legadoId = historicos.mapping[ctx.path] || '';
@@ -1383,11 +1382,6 @@ export function criarLateral(deps) {
             : `lateral legado ${legado.id} em leitura`);
           return payloadPara(await resolverEntrada({id: legado.id}));
         }
-      }
-      /* Desligado (S1, DECISÃO D21): o painel abre vazio e logado. */
-      if (!deps.tutorLigado()) {
-        deps.registrarChamada('sidechatOpen', 'tutor desligado: painel vazio');
-        return {};
       }
       await carregarLoja();
       if (input.fresh !== true && loja) {
@@ -1438,18 +1432,6 @@ export function criarLateral(deps) {
       return payloadPara(entrada);
     },
     sidechatRead: async (input = {}) => {
-      if (!deps.tutorLigado()) {
-        /* Leitura histórica é local (store da fiel): descritor legado abre
-           em leitura desligado; o resto segue o stub nomeado de sempre. */
-        const historicos = await carregarLegados();
-        const idLido = typeof input === 'string' ? input : input?.id;
-        const idsDoIndice = new Set(Object.values(historicos.mapping));
-        if (typeof idLido === 'string' && (historicos.descriptors[idLido] || idsDoIndice.has(idLido))) {
-          /* No índice mas sem descritor válido: o resolver diz não-encontrado. */
-          return payloadPara(await resolverEntrada(input));
-        }
-        return deps.stubNomeado('sidechatRead')(input);
-      }
       deps.registrarReal('sidechatRead', 'leitura do lateral sem tocar o motor');
       return payloadPara(await resolverEntrada(input));
     },
@@ -1467,7 +1449,7 @@ export function criarLateral(deps) {
       return enviarInterno(entrada, input);
     },
     sidechatWarm: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatWarm')(input);
+      if (!deps.tutorLigado()) return {warmed: false};
       if (!ehObjetoLateral(input)) return {warmed: false};
       let entrada;
       try {
@@ -1486,7 +1468,7 @@ export function criarLateral(deps) {
       return {warmed: await entrada.warming};
     },
     sidechatAbort: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatAbort')(input);
+      if (!deps.tutorLigado()) return {aborted: false};
       const entrada = await resolverEntrada(input);
       if (!entrada.channelReady) return {aborted: false};
       const serverId = nativoDeCache(entrada.descriptor)?.nativeSessionId || entrada.descriptor.nativeSessionId;
@@ -1499,7 +1481,6 @@ export function criarLateral(deps) {
       }
     },
     sidechatSave: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatSave')(input);
       const entrada = await resolverEntrada(input);
       if (entrada.descriptor.legado === true) throw Error('Chat lateral legado somente leitura.');
       if (typeof input.draft !== 'string') throw Error('Rascunho inválido.');
@@ -1508,7 +1489,7 @@ export function criarLateral(deps) {
       return {ok: true, draft: entrada.descriptor.draft};
     },
     sidechatSetModel: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatSetModel')(input);
+      if (!deps.tutorLigado()) throw Error(TEXTO_OPENCODE_AUSENTE);
       if (!ehObjetoLateral(input)) throw Error('Pedido inválido.');
       const entrada = await resolverEntrada(input);
       const descritor = entrada.descriptor;
@@ -1575,7 +1556,6 @@ export function criarLateral(deps) {
       return payloadPara(entrada);
     },
     sidechatContext: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatContext')(input);
       const entrada = await resolverEntrada(input);
       if (entrada.descriptor.legado === true) throw Error('Chat lateral legado somente leitura.');
       entrada.descriptor.context = await snapshotOuFalha(input.refs);
@@ -1584,35 +1564,31 @@ export function criarLateral(deps) {
       return payloadPara(entrada);
     },
     sidechatCardAnswer: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatCardAnswer')(input);
       const entrada = await resolverEntrada(input);
       const card = await comCartao(entrada, (m) => m.cardAnswer({id: input.cardId, answer: input.answer}));
       notificarCartao(entrada, 'update', card);
       return card;
     },
     sidechatCardDraft: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatCardDraft')(input);
       const entrada = await resolverEntrada(input);
       const card = await comCartao(entrada, (m) => m.cardDraft({id: input.cardId, draft: input.draft}));
       notificarCartao(entrada, 'update', card);
       return card;
     },
     sidechatCardDismiss: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatCardDismiss')(input);
       const entrada = await resolverEntrada(input);
       const card = await comCartao(entrada, (m) => m.cardDismiss({id: input.cardId}));
       notificarCartao(entrada, 'update', card);
       return card;
     },
     sidechatCardConclude: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatCardConclude')(input);
       const entrada = await resolverEntrada(input);
       const resultado = await comCartao(entrada, (m) => m.cardConclude({id: input.cardId}));
       notificarCartao(entrada, resultado?.ok ? 'update' : 'failed', resultado?.card, String(resultado?.error || ''));
       return resultado;
     },
     sidechatRespond: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatRespond')(input);
+      if (!deps.tutorLigado()) throw Error(mensagemTutor('err.sidechat.noPending'));
       const entrada = await resolverEntrada(input);
       const resposta = input.response;
       if (!ehObjetoLateral(resposta) || typeof resposta.id !== 'string' || !resposta.id
@@ -1705,6 +1681,7 @@ export function criarLateral(deps) {
     },
     /* O envio do resultado do cartão volta pela sessão do lateral. */
     enviarTextoCartao: async (/** @type {string} */ id, /** @type {string} */ texto) => {
+      if (!deps.tutorLigado()) return {sent: false, retryable: true, error: TEXTO_OPENCODE_AUSENTE};
       const entrada = await resolverEntrada({id});
       if (entrada.descriptor.legado === true) {
         return {sent: false, retryable: false, error: 'Chat lateral legado somente leitura: abra uma conversa nova para continuar.'};
