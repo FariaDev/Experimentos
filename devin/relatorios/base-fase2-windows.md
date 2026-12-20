@@ -1,9 +1,11 @@
 # Base da fase 2 — Windows
 
 **Status: parcial.** Abertura e memória inicial medidas em dez rodadas
-pareadas. Há também um piloto visual completo de trocas de tela e memória
-após navegar por app release, mas não a série pareada de dez rodadas para
-essas duas métricas. Nenhuma alteração no app ou nos critérios de paridade.
+pareadas. No roteiro sem Livre, o Tauri release tem dez rodadas com
+trocas validadas e memória após o roteiro. O Electron 1.5.3
+não teve amostra visual validada por CDP. Faltam todas as trocas
+envolvendo Livre, a memória após visitar todas as telas e a comparação
+pareada da navegação. Nenhuma alteração no app ou nos critérios de paridade.
 
 ## Ambiente e executáveis
 
@@ -77,12 +79,19 @@ $env:BENCH_NATIVE_ONLY = '1'
 node devin/bench-windows/medir.mjs $electron $tauri $destino 10
 ```
 
-## Pilotos de navegação (release, n=1 por app)
+## Sonda visual de navegação (release)
 
-O [fallback visual](../bench-windows/visual.ps1) usa UI Automation para
-localizar os controles e envia um clique do Windows ao centro do controle.
-Cronometra com `Stopwatch`, imediatamente antes do clique até confirmar
-uma mudança estável do conteúdo visível da janela em primeiro plano. A
+No Tauri, a [sonda visual](../bench-windows/visual.ps1) usa UI Automation
+para localizar os controles e envia um clique do Windows ao centro do
+controle. Nas tentativas mais recentes do Electron, o
+[coletor](../bench-windows/medir.mjs) abre uma porta CDP em loopback e
+dispara `Runtime.evaluate` → `element.click()` nos mesmos controles, sem
+UI Automation. O `Stopwatch` começa imediatamente antes de injetar o
+clique do Windows ou enviar a solicitação ao processo que opera CDP.
+O mesmo código, em ambos os casos, confirma uma mudança estável do
+conteúdo visível da janela em primeiro plano. O tempo do Electron
+incluiria a entrega local por CDP; a confirmação do DOM é posterior
+à captura e não define o fim da medição. A
 sonda captura a área cliente (1280 × 800, DPR 1) e a reduz a 160 × 100 para
 comparar os pixels; um pixel difere se algum canal variar em mais de 20
 níveis. Para encerrar, exige três comparações consecutivas com pelo menos
@@ -92,48 +101,95 @@ diferente da captura anterior. Entre capturas há uma espera solicitada de
 Os tempos incluem essa confirmação; não equivalem ao primeiro frame nem
 aos tempos do piloto CDP.
 
-O roteiro cobre os 12 pares orientados das quatro abas (Mesa, Livros,
-Caderno, Livre), abre e fecha Plano a partir da Mesa e abre Ajustes a
+O roteiro completo tenta cobrir os 12 pares orientados das quatro abas
+(Mesa, Livros, Caderno, Livre), abrir e fechar Plano a partir da Mesa e abrir Ajustes a
 partir do menu de Configurações. A abertura do menu não entra no tempo de
 Ajustes. A memória é lida por CIM 10 s após o roteiro, com Ajustes aberto,
 usando o mesmo contador da série de abertura. A árvore agora também
 exclui candidatos criados antes do processo pai observado no snapshot,
 uma proteção contra reutilização de PID. A versão do WebView2 é lida do
-executável dos filhos em execução.
+executável dos filhos em execução. Após a descoberta abaixo, a sonda
+também exige que a aba de origem e a de destino estejam selecionadas
+(UI Automation no Tauri, DOM no Electron); Plano e Ajustes precisam
+aparecer na árvore de acessibilidade ou no DOM. Essa confirmação não
+entra no relógio; se falhar, a rodada não é aceita.
+
+### Série final de navegação (subconjunto sem Livre)
+
+[CSV Tauri validado](../bench-windows/amostras-visuais-tauri-sem-livre.csv):
+11 lançamentos, oito transições e uma leitura de memória por lançamento,
+zero incompletos. A rodada 0 é aquecimento e fica fora da tabela. Todas
+as amostras Tauri abaixo usaram WebView2 Evergreen **159.0.4402.72**;
+não houve política, build debug ou runtime fixo. P90 por interpolação
+linear (tipo 7).
+
+| Transição ou métrica | Electron n | Tauri n | Mediana Tauri | P90 Tauri | Mín.–máx. Tauri |
+|---|---:|---:|---:|---:|---:|
+| Mesa → Livros (ms) | 0 | 10 | 243,1 | 265,9 | 242,3–322,4 |
+| Livros → Caderno (ms) | 0 | 10 | 416,8 | 430,8 | 400,4–497,6 |
+| Caderno → Livros (ms) | 0 | 10 | 150,2 | 152,4 | 148,9–165,2 |
+| Livros → Mesa (ms) | 0 | 10 | 283,5 | 300,3 | 283,0–304,7 |
+| Mesa → Caderno (ms) | 0 | 10 | 217,0 | 234,6 | 216,4–250,7 |
+| Caderno → Mesa (ms) | 0 | 10 | 150,5 | 151,3 | 149,2–152,3 |
+| Mesa → Plano (ms) | 0 | 10 | 216,0 | 227,0 | 200,3–233,8 |
+| Mesa → Ajustes (ms) | 0 | 10 | 290,7 | 326,8 | 156,0–431,7 |
+| Memória após roteiro **sem Livre** (MiB) | 0 | 10 | 173,569 | 175,380 | 170,352–175,391 |
+| Seis transições de/para Livre e memória após o roteiro completo | 0 | 0 | — | — | — |
+
+Não há mediana ou P90 visual do Electron nesta série.
+
+### Por que Livre → Mesa foi invalidada
+
+Os 1.965,3 ms do piloto eram **um falso positivo do critério visual,
+não tempo de troca de aba**. A [repetição diagnóstica sem validação de
+destino](../bench-windows/diagnostico-tauri-sem-validacao.csv) detectou
+novamente uma mudança perto de 2 s. Em uma repetição com capturas ao
+longo da troca, os quadros reduzidos de 0, 250, 750 e 1.517 ms eram
+idênticos. Aos 2.117 ms, a única diferença na imagem de 160 × 100
+estava na área do aviso (x=129…159, y=66…72): [antes](../bench-windows/tauri-livre-mesa-toast-antes.png)
+e [depois](../bench-windows/tauri-livre-mesa-toast-depois.png). O probe
+estava cronometrando o desaparecimento do aviso.
+
+Com confirmação da aba selecionada, a primeira tentativa de entrar
+na Livre (Caderno → Livre) falhou em dois lançamentos. O
+[quadro em resolução original](../bench-windows/tauri-livre-destino-nao-atingido.png)
+mostra a Mesa ainda selecionada e o aviso **“caminho nativo da sessão
+inválido”**. O caminho de código é `selectTab` → `switchCourse` →
+`trocarCursoLivre` → `livreSessoes.garantirAtivo`; a mensagem vem da
+validação de `nativePath` em `caminhoNativoLivre`. O valor recusado
+não foi capturado: o validador aceita prefixo absoluto `/`, mas não é
+possível afirmar só pelo aviso que recebeu caminho absoluto do Windows.
+Nenhuma troca envolvendo Livre nem memória do roteiro completo foi
+aceita da rodada sem validação.
+
+**Electron por CDP:** três pilotos não conseguiram validar sequer a
+primeira troca, Mesa → Livros. Nos dois pilotos instrumentados, o DOM
+confirmou Livros selecionada após o clique; a sonda registrou 146 e 141
+capturas, respectivamente, sem nenhuma mudança de pixels. As PNGs
+reduzidas do último antes/depois eram idênticas (mesmo SHA-256) e uma
+[captura adicional por `PrintWindow`](../bench-windows/electron-cdp-janela-sem-pintura.png)
+também mostra apenas a moldura com a área sem conteúdo, mesmo após
+`Page.bringToFront`. Isso verifica o resultado do clique no DOM e a
+ausência de mudança na janela capturada, mas não identifica o motivo da
+ausência de pintura. Não substituí a métrica visual por um tempo de DOM.
+
+### Pilotos anteriores (exploratórios, não validados)
 
 Dados: [Electron](../bench-windows/piloto-visual-electron.csv) e
-[Tauri](../bench-windows/piloto-visual-tauri.csv). São lançamentos
-isolados que completaram o roteiro, não uma rodada pareada: a sonda
-deu foco ao app de forma diferente nas duas revisões do piloto. Não
-há estimativa de dispersão ou evidência de diferença sistemática aqui.
+[Tauri](../bench-windows/piloto-visual-tauri.csv). São saídas isoladas
+da sonda antiga, sem confirmação de destino, e não entram na série final
+ou numa comparação entre apps.
 O piloto Tauri usou WebView2 Evergreen **159.0.4402.72**; nenhum número
 foi coletado em debug nem com WebView2 fixo.
 
-| Transição ou métrica | Electron 1.5.3 | Tauri release |
-|---|---:|---:|
-| Mesa → Livros (ms) | 208,8 | 243,5 |
-| Livros → Caderno (ms) | 414,9 | 417,2 |
-| Caderno → Livre (ms) | 282,7 | 250,3 |
-| Livre → Livros (ms) | 133,3 | 149,2 |
-| Livros → Livre (ms) | 166,8 | 283,2 |
-| Livre → Caderno (ms) | 199,4 | 239,1 |
-| Caderno → Livros (ms) | 132,3 | 149,1 |
-| Livros → Mesa (ms) | 265,5 | 282,3 |
-| Mesa → Caderno (ms) | 182,2 | 199,3 |
-| Caderno → Mesa (ms) | 166,1 | 200,0 |
-| Mesa → Livre (ms) | 199,5 | 250,4 |
-| Livre → Mesa (ms) | 233,2 | 1.965,3 |
-| Mesa → Plano (ms) | 199,1 | 199,6 |
-| Mesa → Ajustes (ms) | 266,5 | 282,5 |
-| Memória após o roteiro (MiB) | 224,168 | 176,320 |
-
-Para repetir o fallback no console interativo, sem sobrepor outras
-janelas, com as mesmas variáveis da seção anterior:
+Para repetir a série Tauri sem Livre no console interativo, sem sobrepor
+outras janelas, com as mesmas variáveis da seção anterior:
 
 ```powershell
 Remove-Item Env:BENCH_NATIVE_ONLY -ErrorAction SilentlyContinue
 $env:BENCH_VISUAL = '1'
-node devin/bench-windows/medir.mjs $electron $tauri $destino 10
+$env:BENCH_VISUAL_SEM_LIVRE = '1'
+node devin/bench-windows/medir.mjs '-' $tauri $destino 10
 ```
 
 ## Evidência dos pilotos e pendências
@@ -161,7 +217,7 @@ node devin/bench-windows/medir.mjs $electron $tauri $destino 10
   eram atualizações do runtime, não o pacote Fixed Version. Não foi aplicado
   novo override: as chaves `BrowserExecutableFolder` estavam ausentes em
   HKLM e HKCU.
-- **Tentativa de série visual:** o piloto Electron chegou a todos os destinos,
+- **Tentativa anterior com UI Automation no Electron:** o piloto chegou a todos os destinos,
   mas em três outras execuções a primeira aba de destino não veio da árvore
   UI Automation: `UI Automation control not found: troca_mesa_livros`. A
   repetição com espera de até 5 s e solicitação de acessibilidade no renderer
@@ -170,8 +226,7 @@ node devin/bench-windows/medir.mjs $electron $tauri $destino 10
   o foco nativo. A causa da ausência intermitente da aba no Electron não foi
   isolada; uma captura da janela e uma leitura da árvore no instante da falha
   ajudariam a distinguir um estado de UI diferente de ausência do controle
-  no provedor de acessibilidade. Não houve série com N≥10, nem teste na
-  build debug, nem capturas publicáveis.
+  no provedor de acessibilidade. Não houve teste na build debug.
 - **Limpeza:** o módulo comum avisou que o verificador `lsof/ps` não está
   disponível no Windows. O coletor encerrou a árvore por PID com
   `taskkill /T /F`; a consulta CIM pós-série não encontrou processos do
