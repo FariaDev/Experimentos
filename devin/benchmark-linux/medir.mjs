@@ -13,7 +13,7 @@ import {lerBoot, medirPasso, passos} from './telas.mjs';
 const launcher = fileURLToPath(new URL('./lancar.sh', import.meta.url));
 const opencode = fileURLToPath(new URL('../../summa-nativo/tauri/testes-fakes/fake-opencode.mjs', import.meta.url));
 const marcador = NOTA_MARKDOWN_SEMENTE.marcador;
-const bounds = {x: 40, y: 50, width: 1280, height: 800};
+const bounds = {x: 40, y: 30, width: 1600, height: 1020};
 const porta = Number(process.env.BENCH_PORT || 29170);
 
 async function aguardar(fn, objetivo, tempo = 30000) {

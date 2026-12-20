@@ -7,7 +7,7 @@ quantidade=${4:-10}
 script=$(realpath "$(dirname "$0")/medir.mjs")
 XDG_RUNTIME_DIR=$(mktemp -d "$saida/xdg-runtime-XXXXXX")
 export XDG_RUNTIME_DIR
-xvfb-run -a -s '-screen 0 1600x1000x24 -dpi 96' dbus-run-session -- sh -eu -c '
+xvfb-run -a -s '-screen 0 1920x1080x24 -dpi 96' dbus-run-session -- sh -eu -c '
   kwin_x11 --no-kactivities > "$1/kwin.log" 2>&1 &
   wm=$!
   trap "kill $wm 2>/dev/null || true" EXIT
