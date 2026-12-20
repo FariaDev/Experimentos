@@ -3635,7 +3635,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 
 globalThis.document?.addEventListener?.('DOMContentLoaded', () => {
   if (plataformaAtual() !== 'win32') return;
-  window.addEventListener('keydown', (evento) => {
+  globalThis.window?.addEventListener?.('keydown', (evento) => {
     bloquearBuscaWebviewNoDialogo(evento, Boolean(document.querySelector('dialog[open]')));
   });
 }, {once: true});
