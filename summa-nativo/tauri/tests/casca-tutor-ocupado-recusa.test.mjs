@@ -31,7 +31,7 @@ globalThis.window = globalThis;
 globalThis.__summaB7 = {ajudantes, nucleos};
 globalThis.location = {search: '?tema=claro', href: 'tauri://localhost/casca.html?tema=claro'};
 
-/** @type {{estudo: Map<string, string>, eventos: Map<string, (carga: any) => void>, http: any[], logs: string[], copia: string[], confirmar: () => any, promptar: (args: any) => any, compactar: (args: any) => any, modelar: (args: any) => any}} */
+/** @type {{estudo: Map<string, string>, eventos: Map<string, (carga: any) => void>, http: any[], logs: string[], copia: string[], confirmar: () => any, promptar: (args: any) => any, compactar: (args: any) => any, modelar: (args: any) => any, retomar: () => any}} */
 let cena;
 
 function aceitarPrompt(/** @type {any} */ args) {
@@ -76,6 +76,7 @@ globalThis.__TAURI_INTERNALS__ = {
       if (metodo === 'POST' && rota.endsWith('/prompt')) return cena.promptar(args);
       if (metodo === 'POST' && rota.endsWith('/model')) return cena.modelar(args);
       if (metodo === 'POST' && rota.endsWith('/compact')) return cena.compactar(args);
+      if (metodo === 'POST' && rota.endsWith('/interrupt?resume=true')) return cena.retomar();
       if (metodo === 'POST' && String(rota).includes('/interrupt')) return {status: 200, payload: null};
       if (metodo === 'GET' && rota.startsWith('/api/mcp')) return {status: 200, payload: {data: [{name: 'mesa', status: 'connected'}]}};
       if (metodo === 'PUT' && rota.startsWith('/api/experimental/')) return {status: 204, payload: null};
@@ -90,6 +91,7 @@ async function carregarApp(sufixo) {
   cena = {
     estudo: new Map(), conversas: new Map(), estadoTexto: null, eventos: new Map(), http: [], logs: [], copia: [], confirmar: () => true,
     promptar: aceitarPrompt, compactar: () => ACEITA_COMPACTACAO, modelar: () => ({status: 204, payload: null}),
+    retomar: () => ({status: 200, payload: null}),
   };
   globalThis.__TAURI__ = {event: {listen: async (/** @type {string} */ canal, /** @type {(carga: any) => void} */ fn) => { cena.eventos.set(canal, fn); }}};
   await import(`../casca-real/shim-boot.mjs?ocupado-recusa-${sufixo}`);
@@ -188,6 +190,37 @@ test('prompt não-steer durante turno aberto é recusado com opencode.svc.busy; 
 
   emitirSse('session.execution.succeeded', {sessionID: 'ses_recusa'});
   assert.deepEqual(await desk.prompt({text: 'Depois do fim.', attemptId: 't-depois'}), {streaming: true});
+});
+
+test('steer consome o eco anterior à resposta HTTP e mantém o turno até a retomada terminar', async () => {
+  const {desk} = await carregarApp('steer-eco');
+  await desk.connect('id-steer-eco');
+  const liquidacoes = [];
+  desk.onEvent((evento) => { if (evento.type === 'agent_settled') liquidacoes.push(evento); });
+  assert.deepEqual(await desk.prompt({text: 'Abre o turno.', attemptId: 't-abre'}), {streaming: true});
+  cena.retomar = () => {
+    emitirSse('session.execution.interrupted', {sessionID: 'ses_recusa'});
+    return {status: 200, payload: {data: {interrupted: true}}};
+  };
+  assert.deepEqual(await desk.prompt({text: 'Agora.', attemptId: 't-steer', steer: true}), {streaming: true});
+  assert.deepEqual(liquidacoes, [], 'o eco não cancela a resposta nem esconde Parar');
+  assert.equal((await desk.health()).isStreaming, true);
+  emitirSse('session.execution.succeeded', {sessionID: 'ses_recusa'});
+  assert.deepEqual(liquidacoes.map((evento) => evento.cancelled), [false]);
+});
+
+test('steer sem interrupção não engole um cancelamento real posterior', async () => {
+  const {desk} = await carregarApp('steer-sem-eco');
+  await desk.connect('id-steer-sem-eco');
+  const liquidacoes = [];
+  desk.onEvent((evento) => { if (evento.type === 'agent_settled') liquidacoes.push(evento); });
+  assert.deepEqual(await desk.prompt({text: 'Abre o turno.', attemptId: 't-abre'}), {streaming: true});
+  for (const resposta of [{status: 503, payload: null}, {status: 200, payload: {interrupted: false}}]) {
+    cena.retomar = () => resposta;
+    assert.deepEqual(await desk.prompt({text: 'Agora.', steer: true}), {streaming: true});
+  }
+  emitirSse('session.execution.interrupted', {sessionID: 'ses_recusa'});
+  assert.deepEqual(liquidacoes.map((evento) => evento.cancelled), [true]);
 });
 
 test('prompt: resposta HTTP não aceita segue o outcome da fiel e marca conversationStatus.uncertain fora das recusas provadas', async () => {

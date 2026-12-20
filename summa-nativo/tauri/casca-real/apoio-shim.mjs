@@ -1575,7 +1575,12 @@ export function criarMetodosTutor(deps) {
       if (steering) {
         /* `steerNow` do adaptador: o envio com `delivery:'steer'` já entrou
            como mensagem do turno; o interrupt com resume é o "enviar agora". */
-        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt?resume=true`, {}, 500).catch(() => null);
+        const descartarEco = tradutorTutor.esperarEcoDeRetomada(serverId);
+        const interrupcao = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt?resume=true`, {}, 500).catch(() => null);
+        const dados = interrupcao?.payload?.data ?? interrupcao?.payload;
+        if (!interrupcao || interrupcao.status < 200 || interrupcao.status >= 300 || dados?.interrupted === false) {
+          descartarEco();
+        }
       }
       return {streaming: true, ...(fatosPassividade ? {passivity: fatosPassividade} : {})};
       });

@@ -72,3 +72,19 @@ Isso verifica a configuração e o caminho de despacho no fonte, não o binário
 - `npm run test:tear`: `error: can't run bun for TypeScript tests: program not found`.
 - Não executados: testes de janela/atualizador, reprodução visual das três correções, suítes macOS/Linux, demais diferenças e resolução das 19 linhas inconclusivas da rodada 2.
 - A primeira correção exigiu um segundo commit para corrigir a compatibilidade com testes de boot; o histórico publicado não foi reescrito. As três correções estão na branch indicada, sem PR ou alteração na base.
+
+## Continuação — paleta remapeada e Ctrl+Enter
+
+**Ctrl+Shift+K — `b4f1df80`.** A 1.5.3 ignora Shift ao comparar o remapeamento ao padrão no preload (`desk/preload.cjs:249–269`) e também registra o acelerador e o clique da paleta no menu Electron (`desk/desk-menu.cjs`). No porte, o renderer restaura `mesa.keys` e reaplica o mapa no boot (`casca-real/src/keys.mjs:256–285,329–347,670–685`); o mapa alimenta o menu nativo (`casca-real/shim-boot.mjs:587–608,3595–3606`, `src-tauri/src/menu.rs:495–501,556,647`). O teste de boot confirma que o override chega ao menu como `CmdOrCtrl+Shift+K`.
+
+Esconder a barra não apaga a tabela de aceleradores: o Muda 0.22.2 usa `SetMenu(hwnd, NULL)` em `src/platform_impl/windows/mod.rs:351–360`; o hook do Tauri 2.13.0 ainda tenta `TranslateAcceleratorW` usando a tabela dos menus gerenciados (`src/app.rs:2553–2569`). Isso não prova que a tecla específica, com foco no WebView2, gerou o clique nativo na rodada 2. Sem entrega nativa, o transdutor antes descartava a diferença de Shift e o handler da paleta rejeitava Shift. `casca-real/atalhos-shim.mjs:110–125,228` passa a distinguir Shift **só para a paleta no Windows**, reenvia o padrão quando a tecla chega ao DOM e desativa o combo antigo.
+
+- Antes (`tests/casca-atalhos-windows.test.mjs:32`): `AssertionError [ERR_ASSERTION]: o transdutor reenvia Ctrl+K ao handler da paleta`, `0 !== 1`, após confirmar o mapa restaurado.
+- Depois: `ℹ tests 50`, `ℹ pass 50`, `ℹ fail 0`. O teste simula o armazenamento de um boot anterior e não injeta clique nativo.
+
+**Ctrl+Enter com Tutor ocupado.** Assim como `opencode-steer-now.cjs:44–58` e `opencode-turn-guard.cjs:35–59` na 1.5.3, `casca-real/apoio-shim.mjs:1575–1584` arma o eco antes do POST `/interrupt?resume=true` e o descarta se a resposta não confirma a interrupção. `casca-real/tutor-fake.mjs:822–830,855–860` consome um eco da sessão esperada sem emitir `agent_settled`; o fim real do turno continua chegando ao renderer. O vigia de retomada da referência não faz parte desta correção.
+
+- Antes (`tests/casca-tutor-ocupado-recusa.test.mjs:195`): `AssertionError [ERR_ASSERTION]: o eco não cancela a resposta nem esconde Parar`; o SSE entregue durante o POST emitiu `agent_settled` com `cancelled: true`.
+- Depois: `ℹ tests 49`, `ℹ pass 49`, `ℹ fail 0`, incluindo retomada bem-sucedida e cancelamento real após resposta de interrupção recusada.
+
+Nos dois ajustes, o segundo passe da geração de `casca.html` confirmou `shim inalterado`. No Windows, a suíte Node final registrou `ℹ tests 2259`, `ℹ pass 2243`, `ℹ fail 0`, `ℹ skipped 16`; sintaxe e os três verificadores de paridade também passaram. Sem verificação em janela do foco da paleta, do botão Parar ou da entrega do acelerador nativo. O caminho da sessão Livre não foi alterado.

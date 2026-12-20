@@ -524,6 +524,8 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
   let esperaCompactacao = null;
   let bloqueado = false;
   let aberto = false;
+  /** @type {Set<{sessao: string}>} */
+  const ecosDeRetomada = new Set();
   let runId = '';
   let mensagemCorrente = '';
   /** @param {string} id @returns {{text: string, thinking: string, startedAt: number, tools: Array<Record<string, unknown>>}} */
@@ -580,6 +582,7 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
   /** @param {{cancelled?: boolean, isError?: boolean, uncertain?: boolean}} fim */
   function liquidar(fim) {
     if (!aberto) return;
+    ecosDeRetomada.clear();
     fecharPartes();
     cancelarPermissoesPendentes();
     aberto = false;
@@ -816,7 +819,15 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
     if (tipo === 'session.compaction.ended') return compactacaoTerminou(dados);
     if (tipo === 'session.compaction.failed') return compactacaoFalhou(dados);
     if (tipo === 'session.execution.succeeded') return liquidar({});
-    if (tipo === 'session.execution.interrupted') return liquidar({cancelled: true});
+    if (tipo === 'session.execution.interrupted') {
+      for (const eco of ecosDeRetomada) {
+        if (eco.sessao !== dados.sessionID) continue;
+        ecosDeRetomada.delete(eco);
+        falhaDoPasso = null;
+        return;
+      }
+      return liquidar({cancelled: true});
+    }
     if (tipo === 'session.step.failed') { falhaDoPasso = dados.error ?? null; return; }
     if (tipo === 'session.execution.failed') {
       const falha = dados.error ?? falhaDoPasso;
@@ -841,6 +852,12 @@ export function criarTradutorTutor({emitir, conversationId, agora = () => Date.n
 
   return {
     aguardarAceite() { bloqueado = true; },
+    /** @param {string} sessao */
+    esperarEcoDeRetomada(sessao) {
+      const eco = {sessao};
+      if (aberto) ecosDeRetomada.add(eco);
+      return () => ecosDeRetomada.delete(eco);
+    },
     /** @param {string} novoRunId o id da fala do aluno no servidor (o runId)
      *  @param {string} [modelo] `provider/id` do turno (a recusa de conta cita o provedor) */
     abrirTurno(novoRunId, modelo = '') {

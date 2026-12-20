@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-yhJNsApStBH6asZEFgGHPsPiO0UfdY2pjSI/ISk0yfA=' 'wasm-unsafe-eval' 'sha256-yhJNsApStBH6asZEFgGHPsPiO0UfdY2pjSI/ISk0yfA=' 'sha256-yhJNsApStBH6asZEFgGHPsPiO0UfdY2pjSI/ISk0yfA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-L7WKnsqY/XZHKBYn5EdcWdvw9kP04go/nq3AdWejDmY=' 'wasm-unsafe-eval' 'sha256-L7WKnsqY/XZHKBYn5EdcWdvw9kP04go/nq3AdWejDmY=' 'sha256-L7WKnsqY/XZHKBYn5EdcWdvw9kP04go/nq3AdWejDmY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -5115,6 +5115,8 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
   let esperaCompactacao = null;
   let bloqueado = false;
   let aberto = false;
+  /** @type {Set<{sessao: string}>} */
+  const ecosDeRetomada = new Set();
   let runId = '';
   let mensagemCorrente = '';
   /** @param {string} id @returns {{text: string, thinking: string, startedAt: number, tools: Array<Record<string, unknown>>}} */
@@ -5171,6 +5173,7 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
   /** @param {{cancelled?: boolean, isError?: boolean, uncertain?: boolean}} fim */
   function liquidar(fim) {
     if (!aberto) return;
+    ecosDeRetomada.clear();
     fecharPartes();
     cancelarPermissoesPendentes();
     aberto = false;
@@ -5407,7 +5410,15 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
     if (tipo === 'session.compaction.ended') return compactacaoTerminou(dados);
     if (tipo === 'session.compaction.failed') return compactacaoFalhou(dados);
     if (tipo === 'session.execution.succeeded') return liquidar({});
-    if (tipo === 'session.execution.interrupted') return liquidar({cancelled: true});
+    if (tipo === 'session.execution.interrupted') {
+      for (const eco of ecosDeRetomada) {
+        if (eco.sessao !== dados.sessionID) continue;
+        ecosDeRetomada.delete(eco);
+        falhaDoPasso = null;
+        return;
+      }
+      return liquidar({cancelled: true});
+    }
     if (tipo === 'session.step.failed') { falhaDoPasso = dados.error ?? null; return; }
     if (tipo === 'session.execution.failed') {
       const falha = dados.error ?? falhaDoPasso;
@@ -5432,6 +5443,12 @@ function criarTradutorTutor({emitir, conversationId, agora = () => Date.now(), a
 
   return {
     aguardarAceite() { bloqueado = true; },
+    /** @param {string} sessao */
+    esperarEcoDeRetomada(sessao) {
+      const eco = {sessao};
+      if (aberto) ecosDeRetomada.add(eco);
+      return () => ecosDeRetomada.delete(eco);
+    },
     /** @param {string} novoRunId o id da fala do aluno no servidor (o runId)
      *  @param {string} [modelo] `provider/id` do turno (a recusa de conta cita o provedor) */
     abrirTurno(novoRunId, modelo = '') {
@@ -29981,7 +29998,12 @@ function criarMetodosTutor(deps) {
       if (steering) {
         /* `steerNow` do adaptador: o envio com `delivery:'steer'` já entrou
            como mensagem do turno; o interrupt com resume é o "enviar agora". */
-        await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt?resume=true`, {}, 500).catch(() => null);
+        const descartarEco = tradutorTutor.esperarEcoDeRetomada(serverId);
+        const interrupcao = await tutorHttp('POST', `/api/session/${encodeURIComponent(serverId)}/interrupt?resume=true`, {}, 500).catch(() => null);
+        const dados = interrupcao?.payload?.data ?? interrupcao?.payload;
+        if (!interrupcao || interrupcao.status < 200 || interrupcao.status >= 300 || dados?.interrupted === false) {
+          descartarEco();
+        }
       }
       return {streaming: true, ...(fatosPassividade ? {passivity: fatosPassividade} : {})};
       });
