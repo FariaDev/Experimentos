@@ -39,6 +39,7 @@ export function ehAltSemRepetir(evento) {
  * @param {{
  *   invocar: (comando: string, args: Record<string, unknown>) => Promise<any>,
  *   alvo: {addEventListener?: unknown} | null | undefined,
+ *   modoBarra?: () => string,
  *   registrarReal?: (nome: string, detalhe: unknown) => void,
  *   registrarChamada?: (nome: string, detalhe: unknown) => void,
  * }} deps
@@ -54,9 +55,11 @@ export function instalarMenuAlt(deps) {
   /* No macOS o menu é global do app (topo da tela) e fica sempre visível:
      nada de escutar Alt/clique — o comportamento da 1.5.3 fica intacto. */
   const navegador = /** @type {{navigator?: {platform?: unknown}}} */ (alvo);
-  if (typeof navegador.navigator?.platform === 'string' && /mac/i.test(navegador.navigator.platform)) {
+  const plataforma = navegador.navigator?.platform;
+  if (typeof plataforma === 'string' && /mac/i.test(plataforma)) {
     return true;
   }
+  const linux = typeof plataforma === 'string' && /^Linux\b/i.test(plataforma);
   /** Última visibilidade conhecida (retorno do Rust): evita mandar clique
    * quando a barra já está escondida; começa visível para o primeiro clique
    * sempre perguntar ao Rust. */
@@ -68,6 +71,7 @@ export function instalarMenuAlt(deps) {
    * @param {string} [tecla]
    */
   const enviar = (evento, tecla) => {
+    if (linux && deps.modoBarra?.() === 'overlay') return;
     const args = tecla === undefined ? {evento} : {evento, tecla};
     return deps.invocar(COMANDO_MENU_ALT, args)
       .then((resultado) => {
