@@ -572,15 +572,44 @@ const O_NOFOLLOW_SO: i32 = 0o400000;
 ))]
 const O_NOFOLLOW_SO: i32 = 0;
 
+#[cfg(all(
+    unix,
+    any(
+        target_os = "macos",
+        target_os = "ios",
+        target_os = "freebsd",
+        target_os = "openbsd",
+        target_os = "netbsd",
+        target_os = "dragonfly"
+    )
+))]
+const O_NONBLOCK_SO: i32 = 0x0004;
+#[cfg(all(unix, target_os = "linux"))]
+const O_NONBLOCK_SO: i32 = 0o4000;
+#[cfg(all(
+    unix,
+    not(any(
+        target_os = "macos",
+        target_os = "ios",
+        target_os = "freebsd",
+        target_os = "openbsd",
+        target_os = "netbsd",
+        target_os = "dragonfly",
+        target_os = "linux"
+    ))
+))]
+const O_NONBLOCK_SO: i32 = 0;
+
 /// Abre arquivo para leitura reutilizando o mesmo descritor para stat e leitura.
-/// Em Unix usa `O_NOFOLLOW` para recusar link simbólico na ponta final.
+/// Em Unix usa `O_NOFOLLOW | O_NONBLOCK` para recusar symlink na ponta final e
+/// não travar se o caminho for um FIFO antes da checagem `meta.is_file()`.
 pub(crate) fn abrir_arquivo_sem_seguir(caminho: &Path) -> std::io::Result<std::fs::File> {
     let mut opcoes = std::fs::OpenOptions::new();
     opcoes.read(true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        opcoes.custom_flags(O_NOFOLLOW_SO);
+        opcoes.custom_flags(O_NOFOLLOW_SO | O_NONBLOCK_SO);
     }
     opcoes.open(caminho)
 }

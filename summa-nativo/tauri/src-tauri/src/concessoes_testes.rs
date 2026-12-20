@@ -478,6 +478,31 @@ fn chat_contar_exige_cabecalho_teto_e_no_follow() {
         .is_err(), "O_NOFOLLOW deve recusar symlink");
         assert!(crate::janela::validar_pdf_solto(&link.to_string_lossy()).is_err());
         assert!(crate::chatpdf::validar(&link.to_string_lossy()).is_err());
+
+        let fifo = dir.join("tubo.pdf");
+        if std::process::Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .is_ok_and(|s| s.success())
+        {
+            let fifo_clonado = fifo.clone();
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let res = ler_bytes_pdf_com_limite(
+                    &fifo_clonado,
+                    &fifo_clonado.to_string_lossy(),
+                    "chat-contar",
+                    Some(crate::chatpdf::MAX_BYTES),
+                    true,
+                );
+                let _ = tx.send(res.is_err());
+            });
+            assert!(
+                rx.recv_timeout(std::time::Duration::from_secs(2))
+                    .expect("O_NONBLOCK deve impedir travamento em FIFO"),
+                "FIFO não deve ser aceito como PDF"
+            );
+        }
     }
 
     let _ = std::fs::remove_dir_all(&dir);
