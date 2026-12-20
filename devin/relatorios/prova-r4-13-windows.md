@@ -4,16 +4,48 @@
 
 | Critério | Evidência desta rodada |
 | --- | --- |
-| L1148 — Configurações inteiras, nos dois temas, com o mesmo tamanho de janela | 10 estados da 1.5.3 por tema; falta o porte e a comparação pixel a pixel. |
-| L1148 — Salvar provedores pela interface | Pendente: verificar no armazenamento isolado e após reabrir, sem contas ou chaves reais. |
-| L1177 — Todos os atalhos da 1.5.3, incluindo Shift e Alt, conflito e persistência no editor | Guia e editor capturados na 1.5.3 nos dois temas; ainda faltam o porte, a comparação, o menu nativo e o restante dos gestos. |
+| L1148 — Configurações inteiras, nos dois temas, com o mesmo tamanho de janela | 10 pares por tema nas seis seções, com rolagem até o fim nas quatro seções longas. Nenhum par pixel-idêntico. Faltam a medida DOM da barra clássica no porte e o reteste com NVDA. |
+| L1148 — Salvar provedores pela interface | Submissão OpenAI testada nos dois apps no claro com OpenCode falso. A 1.5.3 exibiu “Conectado”; o porte voltou a “Não conectado”. Persistência em armazenamento e após reabertura não comprovada. |
+| L1177 — Todos os atalhos da 1.5.3, incluindo Shift e Alt, conflito e persistência no editor | Cinco pares por tema para Guia e editor. Faltam o par do menu nativo, a execução do catálogo completo e a prova de persistência do remapeamento. |
 
 Consulta inicial: `summa-nativo/fase-1/{ESTADO,PARIDADE,DEVIN}.md`, resumos das três rodadas, provas anteriores de paridade visual e atalhos Windows. O plano `orq5/plano-reabertos-20-12.md` não está no topo testado. As provas anteriores não substituem a recaptura neste SHA. Nenhum item de paridade foi alterado.
 
-## Referência Windows (1.5.3)
+## Ambiente e medidas
 
 NSIS oficial `Summa-Setup-1.5.3.exe`, SHA-256 `423c2f49d5a94251f6bbb5fabcd472b628463750f96235a8ef02d0c62b2b5488`; pacote declara `1.5.3`, Electron `45.6.1`. Perfis independentes por tema via `isolamento-captura.mjs`; marcador “Estudo sintético R4-13” conferido antes de cada captura, sem material real e com Tutor desligado. Janela em primeiro plano confirmada por `GetForegroundWindow`, recorte DWM em `(48,49)` com tamanho externo de **1200×820 px**, viewport **1198×819 CSS px** e DPR 1.
 
-[Capturas e metadados](prova-r4-13-windows/): seis seções de Configurações, com posição inicial e final de rolagem onde necessário, em cada tema. Para a 1.5.3, a área de conteúdo rolável tem 755 px de altura e usa uma barra clássica de 10 px em Leitores, Recursos, Aparência e Pastas. Alturas do conteúdo: 898, 876, 1057 e 798 px, respectivamente, iguais nos dois temas. Em Pastas, os provedores indicam que o OpenCode não foi encontrado; não houve gravação de chave nesse perfil.
+[Capturas, mapas de diferença e metadados da referência](prova-r4-13-windows/). O porte Tauri debug registrou o mesmo frame de 1200×820 e viewport de 1198×819 via UI Automation nos dois temas. Na 1.5.3, a área de conteúdo rolável mede 755 CSS px de altura; Leitores, Recursos, Aparência e Pastas mostram barra clássica de 10 CSS px. Os conteúdos medem 898, 876, 1057 e 798 CSS px, com deslocamentos finais de 143, 121, 302 e 43 px, respectivamente, iguais nos dois temas. A rolagem no porte foi até os extremos com a roda física; não foi coletada a geometria DOM equivalente.
 
-Gestos físicos (`SendInput`) para abrir Configurações com Ctrl+, e o Guia com Ctrl+/. No editor aberto pelo Guia, Ctrl+Alt+Shift+Y é aceito para Configurações; tentar Ctrl+K na mesma ação exibe conflito com “Buscar ações”. Capturas `editor-*` não representam ainda uma prova de persistência após reinício nem dos demais atalhos.
+## Comparação pixel a pixel
+
+Cada imagem RGB tem 984.000 pixels. Um pixel conta como diferente se pelo menos um dos três canais difere. A tabela mostra a contagem e o percentual sobre o frame inteiro, incluindo a moldura, sem realinhamento nem limiar. Nos arquivos `diff-*`, pixels diferentes aparecem em vermelho sobre a referência escurecida. Nenhum destes pares é prova de identidade visual.
+
+| Estado | Claro: pixels diferentes | Escuro: pixels diferentes |
+| --- | ---: | ---: |
+| Matérias | 10.110 (1,027439%) | 10.116 (1,028049%) |
+| Leitores | 37.566 (3,817683%) | 37.586 (3,819715%) |
+| Leitores, fim da rolagem | 37.654 (3,826626%) | 37.662 (3,827439%) |
+| Abas | 23.228 (2,360569%) | 23.257 (2,363516%) |
+| Recursos | 56.169 (5,708232%) | 56.244 (5,715854%) |
+| Recursos, fim da rolagem | 65.160 (6,621951%) | 65.234 (6,629472%) |
+| Aparência | 60.381 (6,136280%) | 60.367 (6,134858%) |
+| Aparência, fim da rolagem | 54.426 (5,531098%) | 54.438 (5,532317%) |
+| Pastas | 61.215 (6,221037%) | 61.259 (6,225508%) |
+| Pastas, fim da rolagem | 59.627 (6,059654%) | 59.649 (6,061890%) |
+| Guia | 41.582 (4,225813%) | 39.614 (4,025813%) |
+| Editor | 134.752 (13,694309%) | 165.637 (16,833028%) |
+| Editor, gravação | 162.246 (16,488415%) | 193.140 (19,628049%) |
+| Editor, remapeamento com Shift+Alt | 147.526 (14,992480%) | 178.427 (18,132825%) |
+| Editor, tentativa de conflito | 159.995 (16,259654%) | 192.498 (19,562805%) |
+
+## Gravação de provedor pela interface
+
+Em perfis separados dos pares de Configurações, habilitei o Tutor e usei o OpenCode falso do repositório com uma chave sintética. Nos dois apps, em Pastas, abri “Usar uma chave de API” do OpenAI, digitei a chave e enviei com Enter. Ambos registraram `GET /api/integration`, `POST /api/integration/openai/connect/key`, outro `GET /api/integration` e “login openai por chave: completo”. A [1.5.3 mostrou Conectado](prova-r4-13-windows/fiel-claro-provedor-conectado.png); o [porte mostrou Não conectado](prova-r4-13-windows/porte-claro-provedor-nao-conectado.png), e a espera por “Conectado” expirou.
+
+O processo fake iniciou uma vez na 1.5.3 e duas no porte. Como o fake guarda conexões em memória, a divergência observada não prova perda com o OpenCode real, nem que a chave foi gravada de modo persistente em qualquer dos apps. Não houve prova no tema escuro nem com outros provedores.
+
+## Atalhos
+
+Gestos físicos (`SendInput`) nos dois apps e temas abriram Configurações com Ctrl+, e o Guia com Ctrl+/. No editor, foi gravado Ctrl+Alt+Shift+Y para Configurações e tentado Ctrl+K na mesma ação para exercitar conflito com “Buscar ações”. As capturas mostram os estados do editor, não a execução da ação remapeada após reiniciar. Há uma captura isolada após pressionar Alt no porte escuro; não constitui prova pareada de menu. O inventário de gestos do relatório anterior de Windows não substitui a execução integral nesta rodada, incluindo as variantes de Shift, Alt/AltGr e os atalhos dependentes do foco em leitor, chat ou menu.
+
+Nenhum código do aplicativo ou critério de paridade foi alterado.
