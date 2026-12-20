@@ -1,0 +1,247 @@
+{
+  "Ctrl+,": [
+    false,
+    true
+  ],
+  "Ctrl+/": [
+    false,
+    true
+  ],
+  "Ctrl+K": [
+    "RootWebArea",
+    "command-palette-item-1"
+  ],
+  "Ctrl+T": [
+    false,
+    true
+  ],
+  "Ctrl+Shift+F": [
+    [
+      "prompt",
+      []
+    ],
+    [
+      "study-search-input",
+      [
+        "study-search-title"
+      ]
+    ]
+  ],
+  "Ctrl+Shift+N": [
+    [
+      "prompt",
+      []
+    ],
+    [
+      "study-note-note",
+      [
+        "study-notes-title",
+        "study-note-compose-title"
+      ]
+    ]
+  ],
+  "Ctrl+Shift+C (Mesa)": [
+    [
+      "prompt",
+      []
+    ],
+    [
+      "prompt",
+      []
+    ]
+  ],
+  "Ctrl+Shift+G": [
+    [
+      "prompt",
+      []
+    ],
+    [
+      "prompt",
+      []
+    ]
+  ],
+  "Ctrl+Shift+M": [
+    [
+      41,
+      49,
+      1255,
+      876
+    ],
+    [
+      1216,
+      664,
+      1592,
+      1152
+    ]
+  ],
+  "Ctrl+Shift+E": [
+    [
+      [
+        "prompt",
+        "expression"
+      ],
+      [
+        41,
+        49,
+        1255,
+        876
+      ]
+    ],
+    [
+      [
+        "prompt",
+        "expression"
+      ],
+      [
+        41,
+        49,
+        1255,
+        876
+      ]
+    ]
+  ],
+  "Ctrl+Backslash": [
+    true,
+    false
+  ],
+  "Ctrl+F (Leitor sem PDF)": [
+    "RootWebArea",
+    "Buscar em Enunciado"
+  ],
+  "Ctrl+F (Tutor)": [
+    "prompt",
+    "chat-find-input"
+  ],
+  "Ctrl+Shift+I (sem PDF)": [
+    [
+      "prompt",
+      []
+    ],
+    [
+      "prompt",
+      []
+    ]
+  ],
+  "Ctrl+Shift+D": [
+    "not verified",
+    "TypeError"
+  ],
+  "Ctrl+Tab": [
+    "Estudo sintético R4-13",
+    "Estudo sintético R4-13"
+  ],
+  "Ctrl+Shift+Tab": [
+    "Estudo sintético R4-13",
+    "Estudo sintético R4-13"
+  ],
+  "Ctrl+1": [
+    "Estudo sintético R4-13",
+    "Estudo sintético R4-13"
+  ],
+  "Ctrl+2": [
+    "Estudo sintético R4-13",
+    "Estudo sintético R4-13"
+  ],
+  "Ctrl+3": [
+    "Estudo sintético R4-13",
+    "Estudo sintético R4-13"
+  ],
+  "Ctrl+4": [
+    "Estudo sintético R4-13",
+    "Estudo sintético R4-13"
+  ],
+  "Ctrl+5": [
+    "Estudo sintético R4-13",
+    "Estudo sintético R4-13"
+  ],
+  "Ctrl+6": [
+    "Estudo sintético R4-13",
+    "Estudo sintético R4-13"
+  ],
+  "Ctrl+7": [
+    "Estudo sintético R4-13",
+    "Estudo sintético R4-13"
+  ],
+  "Ctrl+8": [
+    "Estudo sintético R4-13",
+    "Estudo sintético R4-13"
+  ],
+  "Ctrl+9": [
+    "Estudo sintético R4-13",
+    "Estudo sintético R4-13"
+  ],
+  "Ctrl+=": [
+    "not verified",
+    "TypeError"
+  ],
+  "Ctrl++": [
+    "not verified",
+    "TypeError"
+  ],
+  "Ctrl+-": [
+    "not verified",
+    "TypeError"
+  ],
+  "Ctrl+0": [
+    "not verified",
+    "TypeError"
+  ],
+  "Ctrl+Z": [
+    "r4test",
+    "r4tes"
+  ],
+  "Ctrl+Y": [
+    "r4tes",
+    "r4test"
+  ],
+  "Ctrl+X": [
+    "r4test",
+    ""
+  ],
+  "Ctrl+C e Ctrl+V": [
+    "r4test",
+    "r4testr4test"
+  ],
+  "Ctrl+A": [
+    "r4test",
+    "x"
+  ],
+  "Shift+Tab": [
+    "settings-search",
+    "settings-save"
+  ],
+  "Ctrl+R": [
+    true,
+    false
+  ],
+  "F11": [
+    [
+      41,
+      49,
+      1255,
+      876
+    ],
+    [
+      0,
+      0,
+      1600,
+      1200
+    ]
+  ],
+  "Shift+F10": [
+    false,
+    false
+  ],
+  "Tecla Menu": [
+    false,
+    false
+  ],
+  "Alt+Shift": [
+    "RootWebArea",
+    "RootWebArea"
+  ],
+  "AltGr": [
+    "RootWebArea",
+    "RootWebArea"
+  ]
+}

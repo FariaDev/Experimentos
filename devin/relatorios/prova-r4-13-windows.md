@@ -6,7 +6,7 @@
 | --- | --- |
 | L1148 — Configurações inteiras, nos dois temas, com o mesmo tamanho de janela | 10 pares por tema nas seis seções, com rolagem até o fim nas quatro seções longas. Nenhum par pixel-idêntico. Faltam a medida DOM da barra clássica no porte e o reteste com NVDA. |
 | L1148 — Salvar provedores pela interface | OpenAI, tema claro: ambos gravaram a chave sintética no armazenamento do fake persistente e mostraram “Conectado” após reiniciar. Com o fake original, em memória, só a 1.5.3 manteve “Conectado” logo após a submissão; não é prova de perda com o OpenCode real. |
-| L1177 — Todos os atalhos da 1.5.3, incluindo Shift e Alt, conflito e persistência no editor | Cinco pares por tema para Guia e editor. Remapeamento acionou Configurações após reinício nos dois apps e temas. Menu pareado nos dois temas; falta a execução do catálogo completo. |
+| L1177 — Todos os atalhos da 1.5.3, incluindo Shift e Alt, conflito e persistência no editor | Cinco pares por tema para Guia e editor. Remapeamento acionou Configurações após reinício nos dois apps e temas. Menu pareado nos dois temas. As sondas de teclado no claro registram resultados e lacunas por gesto; catálogo completo não comprovado. |
 
 Consulta inicial: `summa-nativo/fase-1/{ESTADO,PARIDADE,DEVIN}.md`, resumos das três rodadas, provas anteriores de paridade visual e atalhos Windows. O plano `orq5/plano-reabertos-20-12.md` não está no topo testado. As provas anteriores não substituem a recaptura neste SHA. Nenhum item de paridade foi alterado.
 
@@ -79,5 +79,60 @@ Sem semente B.7, no frame de 1200×820: apertar e soltar Alt abriu o menu da 1.5
 | --- | --- | --- |
 | Alt | [1.5.3](prova-r4-13-windows/fiel-claro-menu-alt.png) × [porte](prova-r4-13-windows/porte-claro-menu-alt.png): 17.434 pixels diferentes | [1.5.3](prova-r4-13-windows/fiel-escuro-menu-alt.png) × [porte](prova-r4-13-windows/porte-escuro-menu-alt.png): 32.888 |
 | Botão Menu | [1.5.3](prova-r4-13-windows/fiel-claro-menu-button.png) × [porte](prova-r4-13-windows/porte-claro-menu-button.png): 30.193 | [1.5.3](prova-r4-13-windows/fiel-escuro-menu-button.png) × [porte](prova-r4-13-windows/porte-escuro-menu-button.png): 33.841 |
+
+### Sondas do catálogo Windows
+
+Enviei os gestos via `SendInput` para cada app em primeiro plano no tema claro. [Registros brutos da 1.5.3](prova-r4-13-windows/catalog-fiel-claro.json) e [do porte](prova-r4-13-windows/catalog-porte-claro.json): 42 sondas por app, com valores antes/depois de foco, janela, texto ou elemento UIA. Uma sonda inconclusiva não conta como paridade. A referência para o que ainda deve ser ensaiado é o catálogo de `desk/src/keys.mjs:20–67` e o [inventário Windows da rodada anterior](https://github.com/FariaDev/Experimentos/blob/devin/atalhos-windows/devin/relatorios/atalhos-windows.md), que também cita os contextos em que os handlers operam.
+
+| Gesto e contexto | 1.5.3 | Porte |
+| --- | --- | --- |
+| Ctrl+, | Abriu Configurações | Abriu Configurações |
+| Ctrl+/ | Abriu o Guia | Abriu o Guia |
+| Ctrl+K | Focou o primeiro item da paleta | Mesmo foco |
+| Ctrl+T | Abriu Configurações | Abriu Configurações |
+| Ctrl+Shift+F | Abriu Busca de estudos, foco em `study-search-input` | Mesmo foco |
+| Ctrl+Shift+N | Abriu Notas, foco em `study-note-note` | Mesmo foco |
+| Ctrl+Shift+C (Mesa, sem app de escrita) | Foco permaneceu no composer; captura não provada | Foco em “Escolher outro programa…”; captura não provada |
+| Ctrl+Shift+G (sem GeoGebra) | Sonda não detectou mudança de foco ou diálogo | Sonda não detectou mudança; começou em outro foco, não prova igualdade |
+| Ctrl+Shift+M | Exterior Win32 1214×827 → 376×488 | 1214×827 → 376×488; origem 8 px mais à direita nesta sonda |
+| Ctrl+Shift+E (Tutor desligado) | Sonda de retângulo externo e lista de campos não discriminou | Mesmo limite; sem conclusão sobre ampliação |
+| Ctrl+\ | Composer passou de visível a oculto | Mesmo resultado |
+| Ctrl+F (leitor sem PDF) | Foco em “Buscar em Enunciado” | Mesmo foco |
+| Ctrl+F (composer) | Foco em `chat-find-input` | Mesmo foco |
+| Ctrl+Shift+I (sem PDF) | Nenhum efeito relevante medido | Nenhum efeito relevante medido; inversão não testada |
+| Ctrl+Shift+D | Sonda do retângulo falhou | Composer subiu 6 px, dimensões iguais |
+| Ctrl+Tab | Título permaneceu “Estudo sintético R4-13” | Mesmo título; ordem completa não aferida |
+| Ctrl+Shift+Tab | Título permaneceu “Estudo sintético R4-13” | Título mudou para “Livre” |
+| Ctrl+1 | Título permaneceu “Estudo…” | Título permaneceu “Livre” |
+| Ctrl+2 | Título permaneceu “Estudo…” | Título permaneceu “Livre” |
+| Ctrl+3 | Título permaneceu “Estudo…” | Título permaneceu “Livre” |
+| Ctrl+4 | Título permaneceu “Estudo…” | Título permaneceu “Livre” |
+| Ctrl+5 | Título permaneceu “Estudo…” | Título permaneceu “Livre” |
+| Ctrl+6 | Título permaneceu “Estudo…” | Título permaneceu “Livre” |
+| Ctrl+7 | Título permaneceu “Estudo…” | Título permaneceu “Livre” |
+| Ctrl+8 | Título permaneceu “Estudo…” | Título permaneceu “Livre” |
+| Ctrl+9 | Título permaneceu “Estudo…” | Título permaneceu “Livre” |
+| Ctrl+= | Sonda do retângulo falhou | Botão Menu ampliou de 28×29 a 34×34 |
+| Ctrl++ | Sonda do retângulo falhou | Ampliou de 34×34 a 40×40 |
+| Ctrl+- | Sonda do retângulo falhou | Reduziu de 40×40 a 34×34 |
+| Ctrl+0 | Sonda do retângulo falhou | Voltou a 28×29 |
+| Ctrl+Z (busca nos Ajustes) | `r4test` → `r4tes` | Igual |
+| Ctrl+Y (busca nos Ajustes) | `r4tes` → `r4test` | Igual |
+| Ctrl+X (seleção na busca) | Removeu a seleção | Igual |
+| Ctrl+C (seleção na busca) | Ctrl+V subsequente reinseriu a seleção | Igual |
+| Ctrl+V (fim da busca) | Duplicou `r4test` | Igual |
+| Ctrl+A (busca) | Digitar `x` depois substituiu todo o campo | Igual |
+| Shift+Tab no campo de busca dos Ajustes | Foco anterior em `settings-save` | Foco reportado em `RootWebArea` |
+| Ctrl+R (Ajustes abertos) | Fechou Ajustes | Fechou Ajustes |
+| F11 | Exterior Win32 1214×827 → 1600×1200 | Exterior não mudou |
+| Shift+F10 | `GetMenu` não detectou menu anexo; popup não aferido | Mesmo limite |
+| Tecla Menu | `GetMenu` não detectou menu anexo; popup não aferido | Mesmo limite |
+| Alt | Abriu popup | Não abriu o popup equivalente; ver par acima |
+| Alt+Shift | Foco registrado permaneceu no documento | Mesmo foco; mudança de layout do SO não aferida |
+| Alt direito (tecla física equivalente; AltGr não comprovado em layout dedicado) | Foco permaneceu no documento | Foco passou a “Summa” |
+| Ctrl+Alt+Shift+Y, remapeado | Abriu Ajustes depois do reinício nos dois temas | Mesmo resultado |
+| Ctrl+K na gravação de Configurações | Captura do conflito no editor | Captura do conflito no editor |
+
+Nas sondas de troca de abas, a presença das nove posições utilizáveis não foi confirmada antes de enviar cada dígito; os títulos acima **não** provam que cada atalho falhe ou funcione. Não repeti as seguintes famílias do inventário nesta rodada: captura global ou no chat lateral; inversão e navegação com PDF carregado; buscas/ocorrências com conteúdo; controles de página; seletor de modelos; envio, nova linha, fila e cancelamento com Tutor ocupado; Caderno; Alt+F4; remaps Alt+J, Alt+Shift+J e Ctrl+Shift+K como operações separadas; limpar e restaurar override; gestos contextuais em abas, divisórias, paleta, menus, seletores, imagens, Livros, briefing de primeiro uso, rolagem e roteiro. Os papéis exclusivos do macOS (por exemplo Cmd+Option+H) não são atalhos Windows. Nenhum resultado antigo foi contado como reexecução.
 
 Nenhum código do aplicativo ou critério de paridade foi alterado.
