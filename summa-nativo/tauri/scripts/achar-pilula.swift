@@ -28,7 +28,9 @@ func ehPilula(_ x: Int, _ y: Int) -> Bool {
     let indice = (y * larguraPx + x) * bytesPorPixel
     guard indice + 2 < CFDataGetLength(dados) else { return false }
     let r = Int(ponteiro[indice]), g = Int(ponteiro[indice + 1]), b = Int(ponteiro[indice + 2])
-    return r > 40 && r < 115 && abs(r - g) < 18 && abs(g - b) < 18 && abs(r - b) < 18
+    // Pílula medida em rgb(117,117,117); fundo 35/39 e tons >=119 têm
+    // corridas curtas (<200 px), então o teto 140 dá folga sem falso positivo.
+    return r > 40 && r < 140 && abs(r - g) < 18 && abs(g - b) < 18 && abs(r - b) < 18
 }
 // Melhor corrida horizontal sólida por linha; a pílula tem >=10 linhas
 // seguidas com corrida longa na mesma faixa de x.
