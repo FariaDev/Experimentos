@@ -159,6 +159,14 @@ function cancelarModalDaBusca(evento) {
   dialogo.requestClose();
 }
 
+/** @param {KeyboardEvent} evento */
+function normalizarTabInverso(evento) {
+  if (evento.key !== 'Unidentified' || evento.code !== 'Tab' ||
+      !evento.ctrlKey || !evento.shiftKey || evento.altKey || evento.metaKey ||
+      evento.defaultPrevented || evento.isComposing) return;
+  Object.defineProperty(evento, 'key', {value: 'Tab'});
+}
+
 /**
  * Cria os três métodos do mapa de atalhos mais a instalação dos ouvintes da
  * janela (uma vez por boot; sem `window`, vira só o estado, para os testes
@@ -241,10 +249,10 @@ export function criarMetodosAtalhos(deps) {
 
   const temJanela = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
   if (temJanela) {
+    const linux = /^Linux\b/.test(window.navigator?.platform ?? '');
+    if (linux) window.addEventListener('keydown', normalizarTabInverso, true);
     window.addEventListener('keydown', aoTecla, true);
-    if (/^Linux\b/.test(window.navigator?.platform ?? '')) {
-      window.addEventListener('keydown', cancelarModalDaBusca);
-    }
+    if (linux) window.addEventListener('keydown', cancelarModalDaBusca);
   }
 
   return {

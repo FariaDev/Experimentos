@@ -5,11 +5,12 @@ import {criarMetodosAtalhos} from '../casca-real/atalhos-shim.mjs';
 
 function janelaTecladoFalsa(t, plataforma = 'Linux x86_64') {
   const ouvintes = [];
+  const ouvintesCaptura = [];
   const anterior = globalThis.window;
   globalThis.window = {
     navigator: {platform: plataforma},
     addEventListener(tipo, ouvinte, captura) {
-      if (tipo === 'keydown' && !captura) ouvintes.push(ouvinte);
+      if (tipo === 'keydown') (captura ? ouvintesCaptura : ouvintes).push(ouvinte);
     },
   };
   t.after(() => {
@@ -23,6 +24,7 @@ function janelaTecladoFalsa(t, plataforma = 'Linux x86_64') {
       preventDefault() { this.defaultPrevented = true; },
       ...props,
     };
+    ouvintesCaptura.forEach(ouvinte => ouvinte(evento));
     ouvintes.forEach(ouvinte => ouvinte(evento));
     return evento;
   };
@@ -85,6 +87,46 @@ test('Windows e macOS: Esc na busca modal fica com o webview', async t => {
       const {campo, dialogo} = campoEmDialogoFalso();
       assert.equal(pressionar(campo).defaultPrevented, false);
       assert.equal(dialogo.pedidos, 0);
+    });
+  }
+});
+
+const tabInversoWebKit = {key: 'Unidentified', code: 'Tab', ctrlKey: true, shiftKey: true};
+
+test('Linux: Ctrl+Shift+Tab chega ao renderer como Tab no evento original', t => {
+  const pressionar = janelaTecladoFalsa(t);
+  const evento = pressionar(null, {...tabInversoWebKit, repeat: true, isTrusted: true});
+  assert.equal(evento.key, 'Tab');
+  assert.equal(evento.code, 'Tab');
+  assert.equal(evento.ctrlKey && evento.shiftKey, true);
+  assert.equal(evento.repeat && evento.isTrusted, true);
+  assert.equal(evento.defaultPrevented, false);
+});
+
+test('Linux: normalização não altera Ctrl+Tab, Shift+Tab ou combinações não reconhecidas', t => {
+  const pressionar = janelaTecladoFalsa(t);
+  const outros = [
+    {key: 'Tab', shiftKey: false},
+    {ctrlKey: false},
+    {shiftKey: false},
+    {altKey: true},
+    {metaKey: true},
+    {code: 'KeyQ'},
+    {key: 'ArrowLeft'},
+    {isComposing: true},
+    {defaultPrevented: true},
+  ];
+  for (const outro of outros) {
+    const props = {...tabInversoWebKit, ...outro};
+    assert.equal(pressionar(null, props).key, props.key);
+  }
+});
+
+test('Windows e macOS: não normaliza o Tab inverso', async t => {
+  for (const plataforma of ['Win32', 'MacIntel']) {
+    await t.test(plataforma, t => {
+      const pressionar = janelaTecladoFalsa(t, plataforma);
+      assert.equal(pressionar(null, tabInversoWebKit).key, 'Unidentified');
     });
   }
 });
