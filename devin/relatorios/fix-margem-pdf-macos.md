@@ -1,4 +1,49 @@
-# Correção: margem esquerda do PDF no macOS deslocada pela barra de rolagem do WKWebView (Tarefa 6)
+# Margem esquerda do PDF no macOS — Parte A, tarefa 7 (rodada 4)
+
+- **Branch:** `devin/fix-margem-pdf-macos`, rebase sobre `origin/summa-nativo/fase-1` em `bb477bab`.
+- **Antes:** `33c9f39e` (correção da barra de rolagem da rodada 3, já rebaseada). **Correção:** `e75eda3b`.
+- **Veredito: parcial** — margem exata e suíte local comprovadas no macOS. Faltam a matriz completa de CI nos três sistemas e, em particular, os resultados Rust de Linux e Windows.
+
+## Causa e correção
+
+No porte, `summa-nativo/tauri/src-tauri/src/material_pdf.rs:23,311–343,1015` abre um WKWebView de 794 px e captura o layout de tela. A regra fiel `.pdf-doc { width: 178mm; margin: 0 auto }` (`casca-real/src/materials/pdf-template.css:7,18–26`) deixa (794 − ≈672,75) / 2 = 60,625 px à esquerda. O fatiador converte por 72/96 (`material_pdf.rs:364–375,419–441`): 60,625 px → **45,468750 pt**, a origem medida no PDF.
+
+Na 1.5.3, o caminho é `printToPDF` com `preferCSSPageSize: true` e margens de API zeradas (`desk/material-pdf.cjs:349–356`); o CSS de impressão define A4 e margem lateral de 16 mm (`desk/src/materials/print.css:5–8`). O stream do PDF do Chromium já coloca o conteúdo em X = 187,5 × 0,24 = **45,00 pt**, com escala de conteúdo 3,125 × 0,24 = 0,75 pt/px. O `xMin` bruto do mesmo parágrafo foi 44,999998 pt na fiel e 45,468750 pt no porte anterior. A escala é a mesma, e as caixas A4 medem 594,96 × 841,92 pt nos dois; a diferença vem da origem X do layout, não da escala ou da caixa do PDF.
+
+Em `summa-nativo/tauri/material-print.html:58–66`, só a captura de tela marcada por `data-sem-barra-rolagem` (macOS) ancora o documento em 60 px CSS, produzindo X = **45,000000 pt**. A barra continua suprimida. Não há mudança no vendorizado, no fatiador, na largura do documento nem no caminho `@media print` do Windows/Linux.
+
+## Medição e regressão
+
+macOS arm64 26.6.2, Electron 45.6.1, Poppler 26.12.0. Lancei o serviço real de PDF da tag `v1.5.3` (commit `4ff6c306`) em uma cópia isolada e o release ad-hoc do porte pela sonda `pdfescala`, usando o mesmo Markdown sintético. A coluna de margem é a mediana de X do início dos parágrafos medida no PDF, com duas casas decimais.
+
+| Exportação | `Always` | `WhenScrolling` | Folhas | Último marcador por folha |
+| --- | ---: | ---: | ---: | --- |
+| Electron 1.5.3 | 45,00 pt | 45,00 pt | 5 | 15 / 32 / 49 / 107 / 112 |
+| Porte antes | 45,47 pt | 45,47 pt | 5 | 17 / 34 / 52 / 109 / 112 |
+| Porte depois | **45,00 pt** | **45,00 pt** | 5 | 17 / 34 / 52 / 109 / 112 |
+
+Na medição completa do porte, somente o X inicial e o X final mudaram (fim 548,31 → 547,84 pt). A largura útil permaneceu em 502,84 pt. A diferença de paginação em relação à fiel é anterior e não mudou; não se declara paridade total do PDF.
+
+- `tests/material-pdf-margem-macos.test.mjs`: exige X exato nos dois modos mantendo as asserções de estabilidade e paginação. Antes: `actual: [ 45.47, 45.47 ], expected: [ 45, 45 ]`; depois: regressão passou na suíte Node com `E2E_PDF_MARGEM_EXIGIR=1`.
+- `scripts/pdf-escala-referencia.json`: só a tolerância de X para macOS passa de 3 a 0 pt na medição à centésima. O PDF anterior viola o critério (`inicio X: 45.47 pt vs ~45 pt (desvio > 0 pt)`); o novo resulta em `[pdf-escala] dentro da referência`. A mesma sonda roda após o build na matriz de CI.
+
+## Suítes da rodada 4
+
+| Sistema | Node | Rust |
+| --- | --- | --- |
+| macOS local | 2.254 testes, 2.251 aprovados, 0 falhas, 3 skips | 581 aprovados, 0 falhas, 1 ignorado (`cargo test --locked --release --features tauri/custom-protocol`) |
+| Linux (CI) | Checagem rápida: 2.254 testes, 2.248 aprovados, 0 falhas, 6 skips (job `156299603847`) | Não iniciado |
+| Windows (CI) | Checagem rápida: 2.254 testes, 2.237 aprovados, 0 falhas, 17 skips (job `156299603862`) | Não iniciado |
+
+No macOS: `verify:fidelidade` (673 arquivos), `check` (732 arquivos e guarda de sementes), `test:parity` (3 verificadores), `test:proof` (`ALL PROOFS CHECK`, 77 módulos, 75 artefatos), `test:tear` (200/200) e prova real de escala aprovados. Dos três skips do Node, a migração sintética e o B16 com a fiel passaram isoladamente (1/1 cada); o terceiro é exclusivo do Linux.
+
+`test:janela`: 17/17 (inclusive `boot-sem-regravar`, com build `--features prova-relogio`); o MD5 da cópia externa do binário ficou inalterado. `test:atualizador`: `RESULTADO: 4/4 PASS`, com artefatos sintéticos e chave descartável fora do repo; chave removida após o build.
+
+A matriz completa do [CI de `e75eda3b`](https://github.com/FariaDev/Experimentos/commit/e75eda3bf859e1323096fc937a574b28f8912cde/checks) depende das três checagens rápidas. No último snapshot, o job rápido macOS `156299603851` ainda não havia terminado; a espera de 10 minutos expirou e os jobs `testes (macos|linux|windows)` ainda não estavam listados. Nenhum item de `PARIDADE.md` foi fechado.
+
+---
+
+## Histórico da rodada 3 — margem deslocada pela barra do WKWebView (tarefa 6)
 
 - **Branch:** `devin/fix-margem-pdf-macos` (a partir de `origin/summa-nativo/fase-1` em `a695f02a`)
 - **Commits:**
