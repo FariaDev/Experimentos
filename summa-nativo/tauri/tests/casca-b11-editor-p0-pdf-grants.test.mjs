@@ -66,16 +66,18 @@ const ouvintesFake = new Map();
 /** @type {Map<string, string>} */
 const lojaEstudoFake = new Map();
 
-/** O resolver fake espelha o Rust (`casca_pdf_resolver`): exato por
- *  inteiro, biblioteca libera a pasta irmã, resto recusa com o texto fiel. */
+/** Concessões simuladas no host (S1-B: o resolver não recebe listas do renderer). */
+const hostBibFake = new Set([PROVA]);
+const hostAvulsosFake = new Set();
+
+/** O resolver fake espelha o Rust (`casca_pdf_resolver`): usa só o estado do
+ *  host (exato por inteiro, biblioteca libera a pasta irmã), ignorando o IPC. */
 function resolverPdfFakeFiel(/** @type {any} */ args) {
   const alvo = String(args?.caminho || '');
-  const biblioteca = Array.isArray(args?.biblioteca) ? args.biblioteca : [];
-  const exatos = Array.isArray(args?.exatos) ? args.exatos : [];
   const dirDe = (/** @type {string} */ p) => p.split('/').slice(0, -1).join('/');
-  if (exatos.includes(alvo) || biblioteca.includes(alvo)) return {caminho: alvo, mtimeMs: 1, tamanho: 10};
-  if (biblioteca.some((/** @type {string} */ b) => dirDe(b) === dirDe(alvo))) {
-    return {caminho: alvo, mtimeMs: 1, tamanho: 10};
+  if (hostAvulsosFake.has(alvo) || hostBibFake.has(alvo)) return {caminho: alvo, mtimeMs: 1, tamanho: 10};
+  for (const b of hostBibFake) {
+    if (dirDe(b) === dirDe(alvo)) return {caminho: alvo, mtimeMs: 1, tamanho: 10};
   }
   throw new Error(`PDF recusado: recebi ${JSON.stringify(alvo)}. Para autorizar outro arquivo, abra-o na Mesa.`);
 }
@@ -108,8 +110,8 @@ globalThis.__TAURI_INTERNALS__ = {
     if (comando === 'casca_retomada_ler') return null;
     if (comando === 'casca_estudo_ler') return lojaEstudoFake.get(args.nome) ?? null;
     if (comando === 'casca_estudo_gravar') { lojaEstudoFake.set(args.nome, args.texto); return null; }
-    if (comando === 'casca_abrir_pdf') return {name: nomeBase(DIALOGO), path: DIALOGO};
-    if (comando === 'casca_pdf_soltado_validar') return {name: nomeBase(args.caminho), path: args.caminho};
+    if (comando === 'casca_abrir_pdf') { hostAvulsosFake.add(DIALOGO); return {name: nomeBase(DIALOGO), path: DIALOGO}; }
+    if (comando === 'casca_pdf_soltado_validar') { hostAvulsosFake.add(args.caminho); return {name: nomeBase(args.caminho), path: args.caminho}; }
     if (comando === 'casca_chat_pdf_concedidos') return [];
     if (comando === 'casca_pdf_resolver') return resolverPdfFakeFiel(args);
     if (comando === 'casca_mesa_responder') { respostasMesa.push(args); return null; }
@@ -181,11 +183,14 @@ test('P0: o tutor recebe solto e diálogo como exact (só eles, nunca a pasta) e
   const [resolver] = comandos.filter(([c]) => c === 'casca_pdf_resolver');
   assert.ok(resolver, 'o executor chamou o resolver Rust');
   assert.equal(resolver[1].caminho, SOLTO);
-  assert.ok(resolver[1].exatos.includes(SOLTO), 'o solto entra como exact');
-  assert.ok(resolver[1].exatos.includes(DIALOGO), 'o do diálogo entra como exact');
-  assert.ok(!resolver[1].exatos.includes('/fora/Irmao.pdf'), 'o irmão do solto não entra: avulso não libera a pasta');
-  assert.ok(!resolver[1].biblioteca.includes(SOLTO), 'avulso não vira biblioteca');
-  assert.ok(resolver[1].biblioteca.includes(PROVA), 'a biblioteca segue a de partida');
+  assert.equal(typeof resolver[1].sessao, 'string', 'a sessão segue para o host consultar chatpdf');
+  assert.ok(!('biblioteca' in resolver[1]), 'S1-B: biblioteca não vem mais do renderer');
+  assert.ok(!('exatos' in resolver[1]), 'S1-B: exatos não vêm mais do renderer');
+  assert.ok(hostAvulsosFake.has(SOLTO), 'o solto entra como avulso no host');
+  assert.ok(hostAvulsosFake.has(DIALOGO), 'o do diálogo entra como avulso no host');
+  assert.ok(!hostAvulsosFake.has('/fora/Irmao.pdf'), 'o irmão do solto não entra: avulso não libera a pasta');
+  assert.ok(!hostBibFake.has(SOLTO), 'avulso não vira biblioteca');
+  assert.ok(hostBibFake.has(PROVA), 'a biblioteca segue a de partida');
   /* Depois do resolver, o pdf.js pede DOM (ausente no Node): o erro é
      esse — nunca o "PDF recusado" da autorização. */
   const erro = String(respostasMesa[0].resultado?.error || '');

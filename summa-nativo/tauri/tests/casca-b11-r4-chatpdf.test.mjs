@@ -88,6 +88,7 @@ test('R4: File sem caminho (o <input> do WKWebView) usa o picker nativo da casca
   const picker = comandos.find(([c]) => c === 'casca_escolher');
   assert.ok(picker, 'o picker nativo abriu uma vez');
   assert.equal(picker[1].tipo, 'pdf');
+  assert.equal(picker[1].campo, 'chat');
   assert.ok(comandos.some(([c]) => c === 'casca_chat_pdf_conceder'));
 });
 

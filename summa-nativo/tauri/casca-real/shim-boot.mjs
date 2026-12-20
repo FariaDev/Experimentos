@@ -556,7 +556,7 @@ async function caminhoDoArquivoChatPdf(arquivo) {
      vem do File do preload) e os pickers irmãos (pdf-host.cjs:18,
      livros-host.cjs:113) abrem sem `title` — o fallback do porte segue
      o padrão do SO, como eles. */
-  const escolha = await invoke('casca_escolher', {tipo: 'pdf', titulo: ''});
+  const escolha = await invoke('casca_escolher', {tipo: 'pdf', titulo: '', campo: 'chat'});
   const caminho = escolha?.caminho;
   if (typeof caminho !== 'string' || !caminho) {
     throw new Error('Solte uma imagem ou um PDF deste computador.');
@@ -4504,15 +4504,11 @@ async function executarPedidoMesa(pedido) {
     }
   }
   if (pedido.kind === 'pdf-page') {
-    /* DECISÃO B.11 nº 10 (fatia 12): autoriza no resolver Rust (espelho de
-       `resolveTutorPdf`), lê os bytes pelo `ler_pdf` existente e extrai o
-       texto/páginas pelo pdf.js da janela (pdfpagina-shim). */
+    /* S1-B: o host deriva biblioteca e exatos (avulsos + chatpdf da sessão);
+       o renderer só envia caminho e sessão corrente. */
     const resolvido = await invoke('casca_pdf_resolver', {
       caminho: String(plano.path || ''),
-      biblioteca: bibliotecasPdf12(),
-      /* R4: os anexados pela bandeja desta sessão leem como `exact`
-         (o `grants.exact` do `resolveTutorPdfArg` fiel). */
-      exatos: await concedidosChatPdf12(),
+      sessao: sessaoB7(),
     });
     statPdf12.set(resolvido.caminho, {mtimeMs: resolvido.mtimeMs, size: resolvido.tamanho});
     const lido = await obterLeitorPdf12().ler({
@@ -4718,48 +4714,6 @@ async function exportarPaginaCaderno12(pedido, idioma12) {
   return String(png || '');
 }
 
-/**
- * Os `exact` do resolver do tutor: concessões `attachChatPDF` da sessão
- * (R4) + avulsos do leitor (P0) — o `pdfGrants.resolveArgs(chatGrants)`
- * fiel soma os dois (`exact: [...singles, ...chat]`). Avulso vale só por
- * inteiro, nunca a pasta. Falha de leitura do chat vira lista vazia
- * (o resolver segue com a biblioteca e os avulsos).
- * @returns {Promise<string[]>} caminhos concedidos por inteiro
- */
-async function concedidosChatPdf12() {
-  let doChat = [];
-  try {
-    const lista = await invoke('casca_chat_pdf_concedidos', {
-      dirCasca: configCasca?.dir || '', sessao: sessaoB7(),
-    });
-    doChat = Array.isArray(lista) ? lista.filter((/** @type {any} */ x) => typeof x === 'string') : [];
-  } catch {
-    doChat = [];
-  }
-  return [...new Set([...concessoesLeitor.avulsos(), ...doChat])];
-}
-
-/** PDFs conhecidos da janela: os abertos e o de partida (a biblioteca do resolver). */
-function bibliotecasPdf12() {
-  const lista = [];
-  const pdfs = estadoEmMemoria.pdfs;
-  if (Array.isArray(pdfs)) {
-    for (const entrada of pdfs) {
-      const caminho = typeof entrada === 'string' ? entrada : entrada?.path;
-      if (typeof caminho === 'string' && caminho) lista.push(caminho);
-    }
-  }
-  if (typeof configCasca?.pdf === 'string' && configCasca.pdf) lista.push(configCasca.pdf);
-  const dir = typeof configCasca?.dir === 'string' ? configCasca.dir : '';
-  if (dir) {
-    for (const entrada of caminhosLivroB7) {
-      const id = entrada.startsWith('livro:') ? entrada.slice(6) : '';
-      if (/^[0-9a-f]{64}$/.test(id)) lista.push(`${dir}/livros/${id}/livro.pdf`);
-    }
-  }
-  return lista;
-}
-
 let pdfjsExecutorCache = null;
 async function carregarPdfjsExecutor() {
   if (!pdfjsExecutorCache) {
@@ -4787,7 +4741,7 @@ function urlsPdfjsExecutor() {
  * (páginas `{page,text}`, texto colapsado e título dos metadados). */
 async function lerTextoPdfBusca(caminho) {
   const pdfjs = await carregarPdfjsExecutor();
-  const bytes = bytesB64Executor(await invoke('ler_pdf', {caminho}));
+  const bytes = bytesB64Executor(await invoke('ler_pdf', {caminho, finalidade: 'tutor', sessao: sessaoB7()}));
   const loading = pdfjs.getDocument({data: bytes, isEvalSupported: false, useSystemFonts: false, verbosity: 0, fontExtraProperties: true, ...urlsPdfjsExecutor()});
   try {
     const doc = await loading.promise;
@@ -4821,7 +4775,7 @@ async function contarPaginasChatPdf(caminho) {
   const costura = globalThis.__summaContarPaginasPdf;
   if (typeof costura === 'function') return await costura(caminho);
   const pdfjs = await carregarPdfjsExecutor();
-  const bytes = bytesB64Executor(await invoke('ler_pdf', {caminho}));
+  const bytes = bytesB64Executor(await invoke('ler_pdf', {caminho, finalidade: 'chat-contar'}));
   const loading = pdfjs.getDocument({data: bytes, isEvalSupported: false, useSystemFonts: false, verbosity: 0, fontExtraProperties: true, ...urlsPdfjsExecutor()});
   try {
     const documento = await loading.promise;
@@ -4837,7 +4791,7 @@ async function contarPaginasChatPdf(caminho) {
 /** Render da página para a imagem do `ler_pdf`: abre, renderiza, fecha. */
 async function renderizarPaginaExecutor({file, page, girar, recorte, ampliar, marcas}) {
   const pdfjs = await carregarPdfjsExecutor();
-  const bytes = bytesB64Executor(await invoke('ler_pdf', {caminho: file}));
+  const bytes = bytesB64Executor(await invoke('ler_pdf', {caminho: file, finalidade: 'tutor', sessao: sessaoB7()}));
   const loading = pdfjs.getDocument({data: bytes, isEvalSupported: false, useSystemFonts: false, verbosity: 0, fontExtraProperties: true, ...urlsPdfjsExecutor()});
   try {
     const doc = await loading.promise;
@@ -4859,7 +4813,7 @@ function obterLeitorPdf12() {
   if (!leitorPdf12) {
     leitorPdf12 = criarLeitorPaginasPdf({
       carregarPdfjs: carregarPdfjsExecutor,
-      lerBytes: async (file) => bytesB64Executor(await invoke('ler_pdf', {caminho: file})),
+      lerBytes: async (file) => bytesB64Executor(await invoke('ler_pdf', {caminho: file, finalidade: 'tutor', sessao: sessaoB7()})),
       statArquivo: (file) => statPdf12.get(file) || null,
       renderPage: renderizarPaginaExecutor,
       urlsPdfjs: urlsPdfjsExecutor(),
@@ -4894,8 +4848,8 @@ async function statExecutor12(caminho) {
 async function pdfAutorizarExecutor12(resolvido) {
   try {
     const resposta = await invoke('casca_pdf_resolver', {
-      caminho: String(resolvido || ''), biblioteca: bibliotecasPdf12(),
-      exatos: await concedidosChatPdf12(),
+      caminho: String(resolvido || ''),
+      sessao: sessaoB7(),
     });
     return resposta?.caminho || null;
   } catch {
