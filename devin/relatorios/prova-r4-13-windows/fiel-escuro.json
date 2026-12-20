@@ -1,0 +1,411 @@
+{
+  "materias": {
+    "title": "Summa — Estudo sintético R4-13",
+    "visibility": "visible",
+    "theme": "dark",
+    "viewport": [
+      1198,
+      819,
+      1
+    ],
+    "focus": "settings-tab-materias",
+    "settingsBody": [
+      288,
+      0,
+      910,
+      755
+    ],
+    "scroll": [
+      755,
+      755,
+      0,
+      0
+    ],
+    "dialogs": [
+      "settings-dialog"
+    ],
+    "frame": "(48, 49, 1248, 869)"
+  },
+  "leitores": {
+    "title": "Summa — Estudo sintético R4-13",
+    "visibility": "visible",
+    "theme": "dark",
+    "viewport": [
+      1198,
+      819,
+      1
+    ],
+    "focus": "settings-tab-leitores",
+    "settingsBody": [
+      288,
+      0,
+      910,
+      755
+    ],
+    "scroll": [
+      755,
+      898,
+      0,
+      10
+    ],
+    "dialogs": [
+      "settings-dialog"
+    ],
+    "frame": "(48, 49, 1248, 869)"
+  },
+  "leitores-rolagem-1": {
+    "title": "Summa — Estudo sintético R4-13",
+    "visibility": "visible",
+    "theme": "dark",
+    "viewport": [
+      1198,
+      819,
+      1
+    ],
+    "focus": "settings-tab-leitores",
+    "settingsBody": [
+      288,
+      0,
+      910,
+      755
+    ],
+    "scroll": [
+      755,
+      898,
+      143,
+      10
+    ],
+    "dialogs": [
+      "settings-dialog"
+    ],
+    "frame": "(48, 49, 1248, 869)"
+  },
+  "abas": {
+    "title": "Summa — Estudo sintético R4-13",
+    "visibility": "visible",
+    "theme": "dark",
+    "viewport": [
+      1198,
+      819,
+      1
+    ],
+    "focus": "settings-tab-abas",
+    "settingsBody": [
+      288,
+      0,
+      910,
+      755
+    ],
+    "scroll": [
+      755,
+      755,
+      0,
+      0
+    ],
+    "dialogs": [
+      "settings-dialog"
+    ],
+    "frame": "(48, 49, 1248, 869)"
+  },
+  "recursos": {
+    "title": "Summa — Estudo sintético R4-13",
+    "visibility": "visible",
+    "theme": "dark",
+    "viewport": [
+      1198,
+      819,
+      1
+    ],
+    "focus": "settings-tab-mesa",
+    "settingsBody": [
+      288,
+      0,
+      910,
+      755
+    ],
+    "scroll": [
+      755,
+      876,
+      0,
+      10
+    ],
+    "dialogs": [
+      "settings-dialog"
+    ],
+    "frame": "(48, 49, 1248, 869)"
+  },
+  "recursos-rolagem-1": {
+    "title": "Summa — Estudo sintético R4-13",
+    "visibility": "visible",
+    "theme": "dark",
+    "viewport": [
+      1198,
+      819,
+      1
+    ],
+    "focus": "settings-tab-mesa",
+    "settingsBody": [
+      288,
+      0,
+      910,
+      755
+    ],
+    "scroll": [
+      755,
+      876,
+      121,
+      10
+    ],
+    "dialogs": [
+      "settings-dialog"
+    ],
+    "frame": "(48, 49, 1248, 869)"
+  },
+  "aparencia": {
+    "title": "Summa — Estudo sintético R4-13",
+    "visibility": "visible",
+    "theme": "dark",
+    "viewport": [
+      1198,
+      819,
+      1
+    ],
+    "focus": "settings-tab-avisos",
+    "settingsBody": [
+      288,
+      0,
+      910,
+      755
+    ],
+    "scroll": [
+      755,
+      1057,
+      0,
+      10
+    ],
+    "dialogs": [
+      "settings-dialog"
+    ],
+    "frame": "(48, 49, 1248, 869)"
+  },
+  "aparencia-rolagem-1": {
+    "title": "Summa — Estudo sintético R4-13",
+    "visibility": "visible",
+    "theme": "dark",
+    "viewport": [
+      1198,
+      819,
+      1
+    ],
+    "focus": "settings-tab-avisos",
+    "settingsBody": [
+      288,
+      0,
+      910,
+      755
+    ],
+    "scroll": [
+      755,
+      1057,
+      302,
+      10
+    ],
+    "dialogs": [
+      "settings-dialog"
+    ],
+    "frame": "(48, 49, 1248, 869)"
+  },
+  "pastas": {
+    "title": "Summa — Estudo sintético R4-13",
+    "visibility": "visible",
+    "theme": "dark",
+    "viewport": [
+      1198,
+      819,
+      1
+    ],
+    "focus": "settings-tab-pastas",
+    "settingsBody": [
+      288,
+      0,
+      910,
+      755
+    ],
+    "scroll": [
+      755,
+      798,
+      0,
+      10
+    ],
+    "dialogs": [
+      "settings-dialog"
+    ],
+    "frame": "(48, 49, 1248, 869)"
+  },
+  "pastas-rolagem-1": {
+    "title": "Summa — Estudo sintético R4-13",
+    "visibility": "visible",
+    "theme": "dark",
+    "viewport": [
+      1198,
+      819,
+      1
+    ],
+    "focus": "settings-tab-pastas",
+    "settingsBody": [
+      288,
+      0,
+      910,
+      755
+    ],
+    "scroll": [
+      755,
+      798,
+      43,
+      10
+    ],
+    "dialogs": [
+      "settings-dialog"
+    ],
+    "frame": "(48, 49, 1248, 869)"
+  },
+  "guia": {
+    "title": "Summa — Estudo sintético R4-13",
+    "visibility": "visible",
+    "theme": "dark",
+    "viewport": [
+      1198,
+      819,
+      1
+    ],
+    "focus": "guide-search",
+    "settingsBody": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "scroll": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "dialogs": [
+      "help-dialog"
+    ],
+    "frame": "(48, 49, 1248, 869)"
+  },
+  "editor": {
+    "title": "Summa — Estudo sintético R4-13",
+    "visibility": "visible",
+    "theme": "dark",
+    "viewport": [
+      1198,
+      819,
+      1
+    ],
+    "focus": "",
+    "settingsBody": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "scroll": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "dialogs": [
+      "help-dialog",
+      "keys-dialog"
+    ],
+    "frame": "(48, 49, 1248, 869)"
+  },
+  "editor-gravar": {
+    "title": "Summa — Estudo sintético R4-13",
+    "visibility": "visible",
+    "theme": "dark",
+    "viewport": [
+      1198,
+      819,
+      1
+    ],
+    "focus": "",
+    "settingsBody": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "scroll": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "dialogs": [
+      "help-dialog",
+      "keys-dialog"
+    ],
+    "frame": "(48, 49, 1248, 869)"
+  },
+  "editor-shift-alt": {
+    "title": "Summa — Estudo sintético R4-13",
+    "visibility": "visible",
+    "theme": "dark",
+    "viewport": [
+      1198,
+      819,
+      1
+    ],
+    "focus": "",
+    "settingsBody": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "scroll": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "dialogs": [
+      "help-dialog",
+      "keys-dialog"
+    ],
+    "frame": "(48, 49, 1248, 869)"
+  },
+  "editor-conflito": {
+    "title": "Summa — Estudo sintético R4-13",
+    "visibility": "visible",
+    "theme": "dark",
+    "viewport": [
+      1198,
+      819,
+      1
+    ],
+    "focus": "",
+    "settingsBody": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "scroll": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "dialogs": [
+      "help-dialog",
+      "keys-dialog"
+    ],
+    "frame": "(48, 49, 1248, 869)"
+  }
+}
