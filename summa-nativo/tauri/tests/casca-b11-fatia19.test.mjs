@@ -184,6 +184,7 @@ test('f19: caminhos nativos aceitos são os do porte (absoluto, token e loja)', 
   assert.equal(caminhoNativoLivre('tutor/ses_local_3', 'X'), 'tutor/ses_local_3');
   assert.equal(caminhoNativoLivre('', 'X'), '');
   assert.throws(() => caminhoNativoLivre('pasta/relativa', 'X'), (erro) => erro.code === 'X');
+  assert.throws(() => caminhoNativoLivre('C:sessao.json', 'X'), (erro) => erro.code === 'X');
   assert.equal(inteiroLivre('7.9'), 7);
   assert.equal(inteiroLivre(-2), 0);
 });
@@ -218,6 +219,21 @@ test('f19: sem registro válido, garantirAtivo cria a primeira sessão livre', a
   assert.equal(chamadas.length, 1);
   assert.equal(chamadas[0].workspaces['sessao-f19-1'].nativePath, 'free-session:sessao-f19-1');
   assert.equal(chamadas[0].sessions['sessao-f19-1'].engine, 'opencode');
+});
+
+test('f19: primeira entrada na Livre aceita e persiste o caminho nativo do Windows', async () => {
+  for (const caminho of [
+    String.raw`C:\Summa sintética\conversations\opencode-f19.json`,
+    String.raw`\\servidor\casca\conversations\opencode-f19.json`,
+  ]) {
+    const {deps, chamadas} = depsSessoesFalsasLivre();
+    const sessoes = criarSessoesLivres({...deps, novoCaminhoNativo: async () => caminho});
+    const criada = await sessoes.garantirAtivo();
+    assert.equal(criada.nativePath, caminho);
+    assert.equal(chamadas[0].workspaces[criada.id].nativePath, caminho);
+    sessoes.restaurar(chamadas[0]);
+    assert.equal((await sessoes.garantirAtivo()).nativePath, caminho);
+  }
 });
 
 test('f19: registrada promovida não é escolhida e recusa mutação', async () => {

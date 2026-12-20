@@ -207,7 +207,8 @@ function caminhoNativoLivre(bruto, codigo) {
   if (typeof bruto !== 'string' || !textoCurtoLivre(bruto) || /[\u0000\r\n]/.test(bruto)) {
     throw new ErroLivre(codigo, 'caminho nativo da sessão inválido');
   }
-  const absoluto = bruto.startsWith('/');
+  const absoluto = bruto.startsWith('/') || /^[a-z]:[\\/]/i.test(bruto)
+    || /^\\\\[^\\/]+[\\/][^\\/]+/.test(bruto);
   const token = bruto.startsWith(PREFIXO_TOKEN_LIVRE) && bruto.length > PREFIXO_TOKEN_LIVRE.length;
   const lojaTutor = bruto.startsWith('tutor/');
   if (!absoluto && !token && !lojaTutor) throw new ErroLivre(codigo, 'caminho nativo da sessão inválido');
