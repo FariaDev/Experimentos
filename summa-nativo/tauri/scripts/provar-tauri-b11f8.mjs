@@ -145,6 +145,21 @@ const ambiente = ambienteIsolado(iso, {
 mkdirSync(homeIso, {recursive: true});
 mkdirSync(ambiente.TMPDIR, {recursive: true});
 conferirSementeSintetica(runtime, 'Cálculo ILucas');
+function mensagensLaterais() {
+  try {
+    const pasta = path.join(runtime, 'sidechats');
+    return readdirSync(pasta)
+      .filter((nome) => /^sc-[0-9a-f-]{36}\.json$/.test(nome))
+      .reduce((maior, nome) => {
+        const descritor = JSON.parse(readFileSync(path.join(pasta, nome), 'utf8'));
+        return Math.max(maior, Array.isArray(descritor.messages) ? descritor.messages.length : 0);
+      }, 0);
+  } catch {
+    return 0;
+  }
+}
+const antesQtd = mensagensLaterais();
+console.log(`lateral semeado: mensagens=${antesQtd}`);
 const filho = lancarAppIsolado(iso, BIN, [], {env: ambiente, stdio: ['ignore', 'pipe', 'pipe']});
 const log = [];
 filho.stderr.on('data', (pedaco) => log.push(String(pedaco)));
@@ -174,18 +189,14 @@ function lerDeskLog() {
 async function esperarLiquidaçao() {
   const limite = Date.now() + 150000;
   while (Date.now() < limite) {
-    try {
-      const pasta = path.join(runtime, 'sidechats');
-      const descritores = readdirSync(pasta)
-        .filter((nome) => /^sc-[0-9a-f-]{36}\.json$/.test(nome))
-        .map((nome) => JSON.parse(readFileSync(path.join(pasta, nome), 'utf8')));
-      const pronto = descritores.some((/** @type {any} */ d) => Array.isArray(d.messages) && d.messages.length >= 2);
-      const soltado = cenario !== 'detach' || /clique sempre-no-topo \(religar\) feito/.test(`${lerDeskLog()}\n${log.join('')}`);
-      if (pronto && soltado) return true;
-    } catch { /* loja ainda não gravada */ }
+    const logSonda = `${lerDeskLog()}\n${log.join('')}`;
+    const pronto = mensagensLaterais() > antesQtd;
+    const liquidado = /turno do lateral liquidado/.test(logSonda);
+    const soltado = cenario !== 'detach' || /clique sempre-no-topo \(religar\) feito/.test(logSonda);
+    if (pronto && liquidado && soltado) return true;
     await esperar(500);
   }
-  return false;
+  throw new Error(`sonda b11f8: turno do lateral não liquidou em 150 s (mensagens=${mensagensLaterais()}, antes=${antesQtd})`);
 }
 
 try {
@@ -199,8 +210,8 @@ try {
   }
   console.log(`janela: ${geo}`);
   await esperar(3000);
-  const liquidou = await esperarLiquidaçao();
-  console.log(`sonda liquidou: ${liquidou ? 'sim' : 'NÃO (timeout)'}`);
+  await esperarLiquidaçao();
+  console.log('sonda liquidou: sim');
   await esperar(1500);
   if (cenario === 'detach') {
     await execFileP('osascript', ['-e',

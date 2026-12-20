@@ -107,13 +107,15 @@ export function metadadoDoParPosGesto(estado, ladoFiel, ladoPorte, opcoes = {}) 
   const porte = lerLadoPosGesto(ladoPorte, 'porte');
   const divergencias = [];
   const antesCerto = fiel.hashSemente !== null && porte.hashSemente !== null
+    && fiel.hashSemente === porte.hashSemente
     && fiel.antes.ok && porte.antes.ok
     && fiel.antes.hash !== null && porte.antes.hash !== null
+    && fiel.antes.hash === porte.antes.hash
     && fiel.antes.hash === fiel.hashSemente && porte.antes.hash === porte.hashSemente;
   if (!antesCerto) {
     divergencias.push(`antes: fiel=${textoAntes(fiel)} (semente=${JSON.stringify(fiel.hashSemente)}) `
       + `porte=${textoAntes(porte)} (semente=${JSON.stringify(porte.hashSemente)}); `
-      + 'esperado antes.fiel === sementeDeclarada.fiel e antes.porte === sementeDeclarada.porte com conferência ok nos dois lados');
+      + 'esperado sementes declaradas iguais (fiel===porte), antes.fiel === antes.porte e ambos === sementeDeclarada com conferência ok nos dois lados');
   }
   const roteiroIgual = fiel.roteiro !== null && porte.roteiro !== null
     && fiel.roteiro.id === porte.roteiro.id && fiel.roteiro.hash === porte.roteiro.hash;

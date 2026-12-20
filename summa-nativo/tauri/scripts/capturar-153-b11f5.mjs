@@ -314,6 +314,7 @@ try {
     })()`);
     console.log(`lateral: ${alternador}`);
     await cdp.esperar('caixa do lateral', `!!document.querySelector('#sidechat-prompt')`, 30000);
+    const antesQtd = Number(await cdp.avaliar(`document.querySelectorAll('#sidechat-messages .sidechat-msg').length`));
     const envio = await cdp.avaliar(`(() => {
       const caixa = document.querySelector('#sidechat-prompt');
       const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
@@ -322,13 +323,13 @@ try {
       document.querySelector('#sidechat-send')?.click();
       return 'enviou';
     })()`);
-    console.log(`envio lateral: ${envio}`);
+    console.log(`envio lateral: ${envio} (mensagens antes=${antesQtd})`);
     const liquidou = await cdp.esperar('turno do lateral liquidado', `(() => {
       const msgs = document.querySelectorAll('#sidechat-messages .sidechat-msg');
       const stop = document.querySelector('#sidechat-stop');
       const ocupado = stop && !stop.hidden && stop.offsetParent !== null;
-      return msgs.length >= 2 && !ocupado;
-    })()`, 45000).then(() => 'sim').catch(() => 'não em 45 s');
+      return msgs.length >= ${antesQtd + 2} && !ocupado;
+    })()`, 45000).then(() => 'sim');
     console.log(`turno do lateral liquidou: ${liquidou}`);
     await new Promise((r) => setTimeout(r, 1500));
     await despejarEstruturaSePedido(cdp);
