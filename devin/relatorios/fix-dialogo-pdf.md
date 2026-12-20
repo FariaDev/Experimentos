@@ -68,7 +68,47 @@ pelo mesmo caminho bloqueante descrito acima. Sem reproduzir a
 exceção, não foi feita uma troca especulativa do seletor nem foi
 demonstrado um teste de regressão vermelho/verde. O próximo passo é
 repetir a prova no ambiente da rodada 2 com um dump capturado no
-momento da exceção.
+momento da exceção. A rodada adicional abaixo reproduziu a exceção
+sem precisar da versão antiga do runtime.
+
+## Reprodução adicional: release instalado por NSIS
+
+A rodada 2 acionava **Abrir** no leitor vazio de uma matéria em build
+debug, nos dois temas, com perfil sintético e também sem isolamento.
+O crash precedia a escolha de arquivo; não há relato de caminho longo,
+Unicode, de rede, nem de cancelamento. A rodada 1 relata passos de
+seletor **de pasta** e de primeira abertura, não de seletor de PDF.
+
+Nesta VM, `npm.cmd run tauri -- build --bundles nsis` gerou
+`Summa_0.1.0_x64-setup.exe (10.85 MiB)`; instalação silenciosa
+terminou com código 0. No **release instalado**, com matéria
+sintética já cadastrada, clicar em **Open** no leitor de PDF vazio
+reproduziu **2/2** com WebView2 Evergreen local `159.0.4402.72`,
+sem a janela do seletor e sem escolher arquivo:
+
+```text
+[casca] abrir_pdf via=dialogo-nativo
+app exit: 3221225477 null 0xc0000005
+```
+
+WER LocalDumps foi configurado com `DumpType=2`; o WER desta VM tem
+`Disabled=1` e o serviço está desabilitado. Não apareceram eventos
+Application 1000/1001 do binário. ProcDump conectado ao segundo
+processo capturou um dump completo de 185454589 bytes:
+`Unhandled: C0000005.ACCESS_VIOLATION`. O registro da exceção marca
+tentativa de executar endereço nulo (`ExceptionInformation = 8, 0`).
+O dump não foi publicado.
+
+No debug, **Livros → Add book** abriu o seletor Win32; cancelar
+retornou ao catálogo e selecionar o PDF chegou à confirmação de seções.
+O runtime Fixed Version 131 não foi localizado: a página oficial
+oferecia 155–159. O instalador Evergreen 131 encontrado não é um
+pacote Fixed Version; não substituí o runtime do sistema.
+
+As duas falhas da suíte Rust também impediram a validação serial
+(`--test-threads=1`): o teste OpenCode repetiu o mesmo erro de CIM
+(`test result: FAILED. 0 passed; 1 failed`) e o GeoGebra não
+terminou dentro de 45 s. Não foi demostrado que sejam falhas de carga.
 
 ## Suíte Rust na base
 
