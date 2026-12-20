@@ -17,6 +17,8 @@ import {INSTANTE_CONGELADO_MS, semearRuntimePdfEscala} from '../scripts/semente-
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ_TAURI = path.join(AQUI, '..');
 const ESPERADOS = Array.from({length: 60}, (_, i) => i + 1).concat(Array.from({length: 12}, (_, i) => 101 + i));
+/** @type {Array<'claro' | 'escuro'>} */
+const TEMAS_PDF_MARGEM = ['claro', 'escuro'];
 
 /** @returns {string | null} */
 function acharBinarioBundleMac() {
@@ -36,9 +38,10 @@ const esperar = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * de rolagem informado (-AppleShowScrollBars) e devolve a medição do PDF.
  * @param {string} binario
  * @param {'Always' | 'WhenScrolling'} modoBarra
+ * @param {'claro' | 'escuro'} [tema]
  */
-async function medirPdfComBarra(binario, modoBarra) {
-  const iso = criarBaseIsolada(`pdf-margem-${modoBarra.toLowerCase()}`);
+async function medirPdfComBarra(binario, modoBarra, tema = 'claro') {
+  const iso = criarBaseIsolada(`pdf-margem-${tema}-${modoBarra.toLowerCase()}`);
   const dirMateriais = semearRuntimePdfEscala(iso.runtimeDir, INSTANTE_CONGELADO_MS);
   conferirSementeSintetica(iso.runtimeDir, 'Cálculo ILucas');
   const filho = lancarAppIsolado(iso, binario, ['-AppleShowScrollBars', modoBarra], {
@@ -46,7 +49,7 @@ async function medirPdfComBarra(binario, modoBarra) {
       SUMMA_NATIVO_CASCA: '1',
       SUMMA_NATIVO_CASCA_LIVRE: '1',
       SUMMA_NATIVO_CASCA_DIR: iso.runtimeDir,
-      SUMMA_NATIVO_TEMA: 'claro',
+      SUMMA_NATIVO_TEMA: tema,
       SUMMA_NATIVO_TUTOR_FAKE: '1',
       SUMMA_NATIVO_LADO_PROVA: 'pdfescala',
       XDG_RUNTIME_DIR: iso.tmpDir,
@@ -70,7 +73,7 @@ async function medirPdfComBarra(binario, modoBarra) {
     }
     await esperar(1000);
     const pdf = path.join(dirMateriais, 'Aula de óptica.pdf');
-    assert.ok(fim && existsSync(pdf), `sonda pdfescala não gerou PDF em modo ${modoBarra} (fim=${fim})`);
+    assert.ok(fim && existsSync(pdf), `sonda pdfescala não gerou PDF em modo ${modoBarra} com tema ${tema} (fim=${fim})`);
     return analisarMedicao(paginasDoPdf(pdf), ESPERADOS);
   } finally {
     try { filho.kill('SIGTERM'); } catch { /* já saiu */ }
@@ -79,23 +82,13 @@ async function medirPdfComBarra(binario, modoBarra) {
   }
 }
 
-test('macOS WKWebView: margem esquerda do PDF não muda com -AppleShowScrollBars Always vs WhenScrolling', async (t) => {
-  if (process.platform !== 'darwin') {
-    t.skip('teste exclusivo do WKWebView no macOS');
-    return;
-  }
-  const binario = acharBinarioBundleMac();
-  if (!binario || !existsSync(binario)) {
-    if (process.env.E2E_PDF_MARGEM_EXIGIR === '1') {
-      assert.fail('E2E_PDF_MARGEM_EXIGIR=1 exige Summa.app compilado ou SUMMA_PDF_ESCALA_BIN');
-    }
-    t.skip('bundle Summa.app ausente (defina SUMMA_PDF_ESCALA_BIN ou compile com tauri build --bundles app)');
-    return;
-  }
-  const ref = JSON.parse(readFileSync(path.join(RAIZ_TAURI, 'scripts/pdf-escala-referencia.json'), 'utf8'));
-  const always = await medirPdfComBarra(binario, 'Always');
-  const whenScrolling = await medirPdfComBarra(binario, 'WhenScrolling');
-
+/**
+ * Confere paginação e margem esquerda medidas nos dois modos de barra.
+ * @param {ReturnType<typeof analisarMedicao>} always
+ * @param {ReturnType<typeof analisarMedicao>} whenScrolling
+ * @param {{inicioXMedianoPt: number, toleranciaInicioXPt: number}} ref
+ */
+function conferirMargemPdf(always, whenScrolling, ref) {
   assert.equal(always.folhas, 5, `Always deve manter 5 folhas (recebido ${always.folhas})`);
   assert.equal(whenScrolling.folhas, 5, `WhenScrolling deve manter 5 folhas (recebido ${whenScrolling.folhas})`);
   assert.deepEqual(always.ultimoPorFolha, whenScrolling.ultimoPorFolha, 'paginação deve ser idêntica nos dois modos de barra');
@@ -118,4 +111,25 @@ test('macOS WKWebView: margem esquerda do PDF não muda com -AppleShowScrollBars
     [ref.inicioXMedianoPt, ref.inicioXMedianoPt],
     'margem esquerda em pt (Always, WhenScrolling) deve casar com a 1.5.3 à centésima',
   );
-});
+}
+
+for (const tema of TEMAS_PDF_MARGEM) {
+  test(`macOS WKWebView: margem esquerda do PDF não muda com -AppleShowScrollBars Always vs WhenScrolling (${tema})`, async (t) => {
+    if (process.platform !== 'darwin') {
+      t.skip('teste exclusivo do WKWebView no macOS');
+      return;
+    }
+    const binario = acharBinarioBundleMac();
+    if (!binario || !existsSync(binario)) {
+      if (process.env.E2E_PDF_MARGEM_EXIGIR === '1') {
+        assert.fail('E2E_PDF_MARGEM_EXIGIR=1 exige Summa.app compilado ou SUMMA_PDF_ESCALA_BIN');
+      }
+      t.skip('bundle Summa.app ausente (defina SUMMA_PDF_ESCALA_BIN ou compile com tauri build --bundles app)');
+      return;
+    }
+    const ref = JSON.parse(readFileSync(path.join(RAIZ_TAURI, 'scripts/pdf-escala-referencia.json'), 'utf8'));
+    const always = await medirPdfComBarra(binario, 'Always', tema);
+    const whenScrolling = await medirPdfComBarra(binario, 'WhenScrolling', tema);
+    conferirMargemPdf(always, whenScrolling, ref);
+  });
+}
