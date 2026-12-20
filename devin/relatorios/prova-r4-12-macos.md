@@ -1,6 +1,6 @@
 # Rodada 4 — Parte B, tarefa 12 — macOS
 
-**Parcial.** Base do porte: `bb477babf9840b037f56a7297fe3ec84dd073d02` (`origin/summa-nativo/fase-1`). Referência somente leitura: `FariaDev/summa`, tag `v1.5.3` (commit `4ff6c306`).
+**Pares publicados; paridade não demonstrada.** Base do porte: `bb477babf9840b037f56a7297fe3ec84dd073d02` (`origin/summa-nativo/fase-1`). Referência somente leitura: `FariaDev/summa`, tag `v1.5.3` (commit `4ff6c306`).
 
 Os números 341 e 993 são os da auditoria; na base usada, as entradas correspondentes estão em `summa-nativo/fase-1/PARIDADE.md:349` e `:1004`. A documentação de repasse e os resumos das rodadas 1–3 foram consultados; `orq5/plano-reabertos-20-12.md` não está versionado nesta base. Nenhum item foi marcado como fechado.
 
@@ -23,12 +23,16 @@ A mesma pergunta sintética acionou a mesma resposta longa pelo SSE, com Markdow
 
 ## Linha 993 — atividades, peças e cards
 
-Primeiros pares da linha, também em 900 × 650 px e com um runtime limpo por lado e cenário:
+Pares em 900 × 650 px, com um runtime limpo por lado e cenário:
 
 | Cenário | Claro | Escuro |
 | --- | ---: | ---: |
 | Atividade **Explorar o MRUV** no chat | 40.011 (6,8395%) | 42.971 (7,3455%) |
 | Card de pergunta no chat (antes da ação) | 21.340 (3,6479%) | 21.401 (3,6583%) |
+| Card após **Responder** | 20.986 (3,5874%) | 20.979 (3,5862%) |
+| Card após **Concluir** | 52.024 (8,8930%) | 52.022 (8,8926%) |
+| Card após **Dispensar** | 22.120 (3,7812%) | 22.088 (3,7757%) |
+| Card após **Guardar nota** | 16.632 (2,8431%) | 16.594 (2,8366%) |
 | Peça **Busca linear** no iframe em tela cheia | 9.247 (1,5807%) | 9.994 (1,7084%) |
 | Folha de `piece-inspect` exibida na janela | 9.833 (1,6809%) | 12.190 (2,0838%) |
 
@@ -38,7 +42,9 @@ A folha de `piece-inspect` veio da fixture fiel `pecas-inspect-main.cjs` e da so
 
 Nos pares `atividade-chat`, o mesmo pedido acionou `criar_atividade` com a fixture de movimento. A 1.5.3 mostrou o enunciado, o campo de previsão, o controle de aceleração e **Registrar previsão**. Nos dois temas o fake registrou que a chamada criou a atividade no porte, mas a interface mostrou **Atividade não encontrada nesta sessão.** Portanto, o cartão e seus controles não ficaram disponíveis no porte nesse ensaio. O par registra a falha observada, não sua causa.
 
-Pendentes: ações dos cards.
+**Responder** registrou a opção “Por partes” nos dois apps, e **Dispensar** exibiu “Dispensado.” em ambas as janelas. **Concluir** trocou os botões por “Respostas enviadas ao tutor.” nos dois. A resposta subsequente do fake divergiu (“Recebi o resultado do cartão.” na fiel; “Resposta do OpenCode falso:” no porte); o diff também inclui esse texto e a posição de rolagem, não é uma medida isolada do card.
+
+**Guardar nota** mostrou a confirmação “Guardada em Notas/Nota sintética da captura.md.” e o link **Abrir no Caderno** nos dois apps. A prova termina nessa confirmação: não inclui abrir o link, reabrir o app ou comparar o arquivo persistido.
 
 ## Checagens
 
