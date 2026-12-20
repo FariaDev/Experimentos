@@ -22,7 +22,7 @@ import {Cdp, esperarAlvoCdp} from './b11sel-cdp.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 import {congelarMainFiel, portaLivre} from './par-estrutural.mjs';
 import {
-  EXPRESSAO_ESTADO_FIEL, TEXTO_OBSERVACAO, TEXTO_ORIGEM, calcularInicioArrastoSelecao, expressaoCongelarRelogio, opcoesEstadoSelecao,
+  EXPRESSAO_ESTADO_FIEL, TEXTO_OBSERVACAO, TEXTO_ORIGEM, calcularInicioArrastoSelecao, caminhoPdfSelecao, expressaoCongelarRelogio, opcoesEstadoSelecao,
   resolverFonteRef, validarCitar, validarDialogoNotas, validarEnviado, validarEstadoSelecao, validarSelecao, validarSelecaoAntes,
   validarTintaReaberta, validarTintaSalva,
 } from './par-telas/selecao-apoio.mjs';
@@ -43,7 +43,7 @@ const INSTANTE_MS = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CON
 const APP_ROOT = path.join(BASE, `app-${TEMA}`);
 const RUNTIME = path.join(APP_ROOT, 'runtime');
 const HOME_PROVA = path.join(APP_ROOT, 'home');
-const PDF_AULA = path.join(RUNTIME, 'curso-b1/livro-outline.pdf');
+const PDF_AULA = caminhoPdfSelecao({lado: 'fiel', raiz: RUNTIME});
 const CAMINHO_ESTADO = path.join(CAPTURAS, `estado-${TEMA}.json`);
 let estadoMontado = null;
 

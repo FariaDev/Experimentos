@@ -49,11 +49,15 @@ export function resolverAppOrigemPorte(valor, home = '') {
   return caminho;
 }
 
-/** Caminho do PDF sintético com outline no layout de cada lado (fiel raiz × porte material/). */
+/** Caminho do PDF sintético com outline no mesmo relativo dos dois lados
+ *  (`curso-b1/material/livro-outline.pdf`): a varredura recursiva da fiel 1.5.3
+ *  (`courses.cjs`/`scanFiles`) e a do porte (`casca_listar_pdfs`) aceitam a
+ *  subpasta, e o sufixo relativo (42 chars com " (p. 1)") cobre os últimos 40
+ *  chars do `[Contexto da Mesa]` mesmo com raízes `runtime/` × `casca/`. */
 export function caminhoPdfSelecao({lado, raiz}) {
   if (lado !== 'fiel' && lado !== 'porte') throw new Error(`caminhoPdfSelecao: lado=${JSON.stringify(lado)}; esperado 'fiel' ou 'porte'`);
   if (typeof raiz !== 'string' || raiz === '') throw new Error(`caminhoPdfSelecao: raiz=${JSON.stringify(raiz)}; esperado caminho não vazio`);
-  const rel = lado === 'fiel' ? 'curso-b1/livro-outline.pdf' : 'curso-b1/material/livro-outline.pdf';
+  const rel = 'curso-b1/material/livro-outline.pdf';
   return path.join(raiz, ...rel.split('/'));
 }
 

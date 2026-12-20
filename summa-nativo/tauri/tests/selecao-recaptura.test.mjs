@@ -435,6 +435,25 @@ test('ambiente do roteiro b11editor: SUMMA153_REF_DESK e SUMMA_PORTE_BIN com e s
   assert.ok(porte.includes("resolverAppOrigemPorte(process.env.SUMMA_PORTE_BIN, process.env.HOME || '')"), 'b11editor porte: APP_ORIGEM segue SUMMA_PORTE_BIN com fallback preservado');
 });
 
+test('caminho do PDF de b11sel: mesmo relativo nos dois lados e eco do fake byte-idêntico nos últimos 40 chars', async () => {
+  const m = await carregarApoio();
+  const fiel = m.caminhoPdfSelecao({lado: 'fiel', raiz: '/cache/b11sel-prova/app-claro/runtime'});
+  const porte = m.caminhoPdfSelecao({lado: 'porte', raiz: '/tmp/summa-b11sel-prova/tauri-claro/casca'});
+  const rel = ['curso-b1', 'material', 'livro-outline.pdf'];
+  assert.deepEqual(fiel.split(path.sep).slice(-3), rel, 'fiel: PDF em curso-b1/material/livro-outline.pdf');
+  assert.deepEqual(porte.split(path.sep).slice(-3), rel, 'porte: mesmo relativo do fiel');
+  const brutoFiel = `> Capitulo 1 Fundamentos - pagina fisica\n>\n> (livro-outline.pdf, p. 1)\n\n\n\n[Contexto da Mesa]\n- matéria: Curso B11 Sel\n- referências abertas na mesa (abertas, não lidas por você):\n  · ${fiel} (p. 1)`;
+  const brutoPorte = `> Capitulo 1 Fundamentos - pagina fisica\n>\n> (livro-outline.pdf, p. 1)\n\n\n\n[Contexto da Mesa]\n- referências abertas na mesa (abertas, não lidas por você):\n  · ${porte} (p. 1)`;
+  assert.equal(brutoFiel.slice(-40), brutoPorte.slice(-40), 'raw.slice(-40) do [Contexto da Mesa] igual nos dois lados');
+  assert.equal(brutoFiel.slice(-40).replaceAll(path.sep, '/'), 'rso-b1/material/livro-outline.pdf (p. 1)', 'sufixo de 40 chars cobre o relativo inteiro');
+  assert.equal(`Resposta do OpenCode falso: ${brutoFiel.slice(-40)}`, `Resposta do OpenCode falso: ${brutoPorte.slice(-40)}`, 'eco do fake idêntico nos dois lados');
+  const fonteFiel = readFileSync(path.join(SCRIPTS, 'capturar-153-b11sel.mjs'), 'utf8');
+  const fontePorte = readFileSync(path.join(SCRIPTS, 'provar-tauri-b11sel.mjs'), 'utf8');
+  assert.ok(fonteFiel.includes("caminhoPdfSelecao({lado: 'fiel', raiz: RUNTIME})"), 'fiel: roteiro usa o helper no mesmo relativo');
+  assert.ok(fontePorte.includes("caminhoPdfSelecao({lado: 'porte', raiz: RUNTIME})"), 'porte: roteiro usa o helper no mesmo relativo');
+  assert.ok(!fonteFiel.includes("path.join(RUNTIME, 'curso-b1/livro-outline.pdf')"), 'fiel: roteiro não volta ao layout raiz');
+});
+
 test('modo seco: b11sel monta o mesmo hash fiel×porte nos dois temas', async () => {
   const m = await carregarApoio();
   for (const tema of ['claro', 'escuro']) {
