@@ -525,10 +525,18 @@ fn instalar_menu_interno(
             .item(&PredefinedMenuItem::show_all(app, None)?)
             .item(&PredefinedMenuItem::separator(app)?);
     }
-    app_menu = app_menu.item(&PredefinedMenuItem::quit(
-        app,
-        Some(rotulo(pedido, "menu.role.quit", "Sair da Summa")),
-    )?);
+    /* Item 4b: o Sair é item custom com `app.exit(0)` em `tratar_clique`, não
+       o papel `quit` — o papel vira `terminate:` no macOS e
+       `PostQuitMessage(0)` no Windows, os dois pulando o `ExitRequested`
+       (freeze + `casca-save-flush`), e no GTK nasce desabilitado. Fora do
+       Windows leva o `CmdOrCtrl+Q` (o ⌘Q que o `role: 'quit'` fiel tinha no
+       macOS, `desk-menu.cjs:88,94`; no Windows o sistema já usa o Alt+F4). */
+    let sair = MenuItemBuilder::new(rotulo(pedido, "menu.role.quit", "Sair da Summa"))
+        .id("menu:quit")
+        .enabled(true);
+    #[cfg(not(target_os = "windows"))]
+    let sair = sair.accelerator("CmdOrCtrl+Q");
+    app_menu = app_menu.item(&sair.build(app)?);
 
     let separador = PredefinedMenuItem::separator(app)?;
     let editar = SubmenuBuilder::new(app, rotulo(pedido, "menu.edit", "Editar"))
@@ -608,11 +616,16 @@ fn instalar_menu_interno(
             aplicar_visibilidade_guardada(&janela);
         }
     }
+    /* O Sair leva o acelerador fixo do papel fiel fora do Windows; conta no
+       log de prova como os demais itens com accelerator. */
+    #[cfg(not(target_os = "windows"))]
+    let aplicados = aplicados + 1;
     Ok(aplicados)
 }
 
 /// O evento Tauri de um id de menu custom (o `menu-<nome>` que o send fiel
-/// emitia com outro canal); `None` para papéis predefinidos do sistema.
+/// emitia com outro canal); `None` para papéis predefinidos do sistema e
+/// para as ações do próprio app (recarregar, tela cheia, sair).
 pub fn evento_de(id: &str) -> Option<&'static str> {
     match id {
         "menu:check" => Some("casca-menu-check"),
@@ -629,10 +642,19 @@ pub fn evento_de(id: &str) -> Option<&'static str> {
 
 /// Trata o clique de um item custom no `on_menu_event` do Builder: emite o
 /// evento à janela principal (o shim liga ao `onMenu*` fiel). O recarregar
-/// é ação da janela, como o papel `reload` do Electron.
+/// é ação da janela, como o papel `reload` do Electron; o Sair chama
+/// `app.exit(0)` e entra no `ExitRequested` (freeze + flush dos saves).
 pub fn tratar_clique(app: &tauri::AppHandle, id: &str) {
     use tauri::Emitter;
     use tauri::Manager;
+    if id == "menu:quit" {
+        /* Item 4b: o Sair/⌘Q entra pelo `ExitRequested` (freeze +
+           `casca-save-flush`), como o `before-quit` fiel; o papel `quit`
+           pulava esse caminho e só disparava `RunEvent::Exit`. */
+        diag!("[casca-menu] sair pelo menu via app.exit(0)");
+        app.exit(0);
+        return;
+    }
     if id == "menu:reload" {
         if let Some(janela) = app.get_webview_window("principal") {
             let _ = janela.eval("location.reload()");
@@ -922,6 +944,38 @@ mod testes_menu {
         }
         assert_eq!(evento_de("menu:reload"), None);
         assert_eq!(evento_de("menu:fullscreen"), None);
+        assert_eq!(evento_de("menu:quit"), None, "o Sair é ação do app, não evento do shim");
+    }
+
+    #[test]
+    fn sair_e_item_custom_com_app_exit_e_accelerator_fora_do_windows() {
+        /* Item 4b (Duet 20/12): o papel `quit` vira `terminate:` no macOS e
+           `PostQuitMessage` no Windows — os dois pulam o `ExitRequested`
+           (freeze + casca-save-flush) — e no GTK nasce desabilitado. O Sair
+           é item custom `menu:quit` com `app.exit(0)` em `tratar_clique` (o
+           caminho do `ExitRequested`) e o CmdOrCtrl+Q do papel fiel fora do
+           Windows. */
+        let fonte = include_str!("menu.rs");
+        let producao = &fonte[..fonte.find("#[cfg(test)]").expect("módulo de testes")];
+        assert!(
+            !producao.contains("PredefinedMenuItem::quit"),
+            "o Sair não pode voltar ao papel quit (bypassa o ExitRequested)"
+        );
+        assert!(producao.contains("id == \"menu:quit\""), "tratar_clique trata o Sair");
+        assert!(producao.contains("app.exit(0)"), "o Sair sai pelo app.exit(0)");
+        let linhas: Vec<&str> = producao.lines().map(str::trim).collect();
+        let id = linhas
+            .iter()
+            .position(|l| *l == ".id(\"menu:quit\")")
+            .expect("item custom menu:quit");
+        let gate = (id..linhas.len())
+            .find(|&i| linhas[i] == "#[cfg(not(target_os = \"windows\"))]")
+            .expect("cfg(not(windows)) do acelerador do Sair");
+        assert_eq!(
+            linhas.get(gate + 1).copied(),
+            Some("let sair = sair.accelerator(\"CmdOrCtrl+Q\");"),
+            "o CmdOrCtrl+Q do Sair só existe na compilação fora do Windows"
+        );
     }
 
     #[test]
