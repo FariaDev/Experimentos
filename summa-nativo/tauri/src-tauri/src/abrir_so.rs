@@ -1,6 +1,31 @@
 use std::ffi::OsStr;
 use std::path::Path;
 
+#[cfg(any(windows, test))]
+fn argumento_explorer(pasta: &OsStr) -> std::ffi::OsString {
+    let mut caminho = pasta.to_string_lossy().into_owned();
+    let raiz_de_drive = {
+        let bytes = caminho.as_bytes();
+        bytes.len() == 3
+            && bytes[0].is_ascii_alphabetic()
+            && bytes[1] == b':'
+            && (bytes[2] == b'\\' || bytes[2] == b'/')
+    };
+    if !raiz_de_drive {
+        let sem_finais = caminho.trim_end_matches(|c| c == '\\' || c == '/');
+        if !sem_finais.is_empty() {
+            caminho.truncate(sem_finais.len());
+        }
+    }
+    let mut argumento = std::ffi::OsString::from("\"");
+    argumento.push(&caminho);
+    if caminho.ends_with('\\') {
+        argumento.push("\\");
+    }
+    argumento.push("\"");
+    argumento
+}
+
 pub fn abrir_caminho(caminho: &Path) -> Result<(), String> {
     #[cfg(windows)]
     return windows::abrir(&windows::caminho_shell(caminho));
@@ -180,9 +205,7 @@ mod windows {
             return Err("não foi possível localizar o diretório do Windows".into());
         }
         let explorer = PathBuf::from(OsString::from_wide(&diretorio[..tamanho])).join("explorer.exe");
-        let mut argumento = OsString::from("\"");
-        argumento.push(pasta);
-        argumento.push("\"");
+        let argumento = super::argumento_explorer(&pasta);
         Command::new(explorer)
             .raw_arg(argumento)
             .spawn()
@@ -248,6 +271,26 @@ mod windows {
             ] {
                 assert_eq!(caminho_shell(Path::new(origem)), OsStr::new(esperado));
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod testes_explorer {
+    use super::*;
+
+    #[test]
+    fn argumento_do_explorer_nao_quebra_com_separador_final() {
+        for (entrada, esperado) in [
+            (r"C:\pasta", r#""C:\pasta""#),
+            (r"C:\pasta\", r#""C:\pasta""#),
+            (r"C:\pasta com espaco\", r#""C:\pasta com espaco""#),
+            (r"C:\", r#""C:\\""#),
+        ] {
+            assert_eq!(
+                argumento_explorer(OsStr::new(entrada)),
+                OsStr::new(esperado)
+            );
         }
     }
 }
