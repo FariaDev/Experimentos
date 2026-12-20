@@ -1,6 +1,6 @@
 # Base da fase 2 — Linux
 
-**Estado:** parcial; roteiro publicado, medições comparativas em andamento. Esta fatia mede Linux; Windows e macOS ficam em outras sessões. Não altera o app nem a lista de paridade.
+**Estado:** entregue para Linux/X11. Foram 10 pares de aberturas por app (fria e morna), 40 amostras de memória e 200 trocas de tela ao todo. Esta fatia não altera o app nem a lista de paridade; Windows e macOS ficam em outras sessões.
 
 ## Ambiente
 
@@ -36,4 +36,49 @@ node devin/benchmark-linux/resumir.mjs "$SAIDA/amostras.jsonl"
 
 ## Resultados e lacunas
 
-Sem comparação publicada ainda. As primeiras execuções de depuração não integram a amostra: rodaram junto à compilação e foram usadas exclusivamente para conferir isolamento, automação e fechamento normal.
+Dados: [amostras individuais](../benchmark-linux/amostras.jsonl) e [resumo gerado](../benchmark-linux/resumo.json). Todas as 40 partidas reportaram viewport de 1600 × 1020, DPR 1; todas as 20 frias reportaram zero páginas residentes nos artefatos antes do lançamento. As 20 mornas encontraram páginas residentes. As execuções de depuração (compilação concorrente ou geometria desigual) não entraram na amostra.
+
+### Abertura — mediana / p90, em ms
+
+| Condição e marco | Electron 1.5.3 | Tauri |
+|---|---:|---:|
+| Fria, Mesa interativa | 1.588,6 / 1.846,2 | 1.423,2 / 1.765,6 |
+| Fria, primeira pintura | 1.622,3 / 1.879,1 | 1.842,2 / 2.138,6 |
+| Morna, Mesa interativa | 1.116,0 / 1.220,4 | 1.114,2 / 1.667,5 |
+| Morna, primeira pintura | 1.152,9 / 1.257,4 | 1.228,8 / 1.925,5 |
+
+O porte chegou à marca interativa fria cerca de 10% mais cedo na mediana, mas chegou à marca de pintura fria cerca de 14% mais tarde. As medianas mornas até a marca interativa ficaram praticamente empatadas, com p90 maior no porte. As duas marcas medem etapas diferentes; a marca “primeira pintura” é a sonda de dois quadros do app, não uma medição física da saída de vídeo.
+
+### Memória agregada — mediana / p90, em MiB
+
+| Estado e métrica | Electron 1.5.3 | Tauri |
+|---|---:|---:|
+| Mesa ociosa, RSS | 818,8 / 822,5 | 681,7 / 699,4 |
+| Mesa ociosa, PSS | 419,2 / 421,8 | 438,5 / 456,5 |
+| Após visitar as telas, RSS | 1.064,2 / 1.065,4 | 960,8 / 972,1 |
+| Após visitar as telas, PSS | 559,9 / 562,3 | 713,7 / 718,5 |
+
+O porte somou menos RSS nos dois pontos, mas usou cerca de 5% mais PSS na Mesa e 27% mais PSS após o roteiro. A soma de RSS, sozinha, apontaria na direção oposta à da memória proporcional.
+
+### Troca de tela — mediana / p90, em ms
+
+| Transição | Electron 1.5.3 | Tauri |
+|---|---:|---:|
+| Mesa → Caderno | 46,0 / 55,9 | 127,5 / 155,0 |
+| Caderno → Livros | 14,2 / 22,6 | 305,5 / 440,0 |
+| Livros → Livre | 182,0 / 210,4 | 257,0 / 341,0 |
+| Livre → Mesa | 86,9 / 102,8 | 177,5 / 226,0 |
+| Mesa → Plano | 16,8 / 31,8 | 55,5 / 97,0 |
+| Plano → Mesa | 14,2 / 25,1 | 31,5 / 45,0 |
+| Mesa → Ajustes | 44,0 / 60,8 | 125,0 / 166,0 |
+| Ajustes → Mesa | 21,2 / 30,0 | 81,0 / 96,0 |
+| Mesa → GeoGebra | 14,3 / 16,4 | 48,5 / 106,0 |
+| GeoGebra → Mesa | 153,7 / 156,7 | 554,5 / 818,0 |
+
+O porte teve mediana maior nas dez transições amostradas. Os maiores desvios absolutos foram no retorno do GeoGebra (aprox. +401 ms) e na ida do Caderno para Livros (+291 ms). São diferenças observadas no roteiro; o benchmark não identifica a causa.
+
+### O que fica aberto
+
+- Não mede Wayland, GPU física, dados volumosos, PDFs, tutor real, animação completa ou a carga do applet GeoGebra. Mede o roteiro acima, não todas as permutações possíveis de abas. Não houve captura visual; a validação da tela foi feita no DOM.
+- O frio é somente dos arquivos distribuídos, não de todo o SO: o pacote Electron inclui Chromium, enquanto as bibliotecas do WebKitGTK são do sistema e não foram expurgadas. Também não mede a montagem da AppImage ou um instalador Tauri.
+- Resultados de uma VM e 10 amostras por grupo: baseline para repetir nas mesmas condições, não teto de desempenho nem validação de paridade.
