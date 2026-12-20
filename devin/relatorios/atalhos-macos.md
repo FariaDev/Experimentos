@@ -171,3 +171,7 @@ Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verific
 | Enter | Buscar das Configurações, com consulta digitada | Manteve o campo focado e a consulta, sem confirmar o painel. | Mesmo resultado. | igual |
 | Tab / ⇧Tab | Buscar das Configurações, com consulta digitada | Tab avançou até a aba Matérias; ⇧Tab voltou à busca. | Mesma ordem de foco. | igual |
 | Esc | Buscar das Configurações, com consulta digitada e selecionada | Limpou a consulta e manteve o painel e o foco na busca. | Mesmo resultado. | igual — com consulta; os casos de campo vazio estão separados. |
+| ⌃⇧P / ⌃N | CodeMirror do Tutor | ⌃⇧P estendeu a seleção à linha de cima; ⌃N moveu à linha de baixo. | Mesmos destinos e seleção, descontada a representação AX da quebra. | igual |
+| ⌃⇧N | CodeMirror do Tutor | Abriu «Anotações do material» e transferiu o foco ao editor da anotação. | Abriu o mesmo painel e focou o editor da anotação. | igual — a ação da Mesa tomou precedência sobre a seleção do CodeMirror nos dois. |
+
+O cenário de GeoGebra focado segue pendente: a URL do pacote fixado pela referência intacta retornou HTTP 404. O pacote mais recente não foi usado para substituir silenciosamente a dependência da referência.
