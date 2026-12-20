@@ -222,13 +222,17 @@ test('R2: window.desk.libraryChatUpdate grava chat-library.json e relista editad
   assert.equal(relida.favorite, true);
 });
 
-test('R2: window.desk.libraryChatOpen inválido/desconhecido rejeita; sem tutor, abrir honesto rejeita (não undefined)', async () => {
+test('R2: window.desk.libraryChatOpen inválido/desconhecido rejeita; sem tutor, abrir troca local e o connect recusa', async () => {
   await assert.rejects(desk.libraryChatOpen('não-é-id'), /Sessão inválida/);
   await assert.rejects(desk.libraryChatOpen(`chat-${'b'.repeat(32)}`), /não está mais disponível/);
   const linhas = await desk.libraryChats();
-  /* Sem tutor (followup R12/S1, DECISÃO D21): abrir propaga a recusa fiel
-     do `openSession` desligado em vez do `não encontrada` do wrapper. */
-  await assert.rejects(desk.libraryChatOpen(linhas[0].id), (/** @type {Error} */ erro) => {
+  const alvo = linhas.find((linha) => !linha.current) || linhas[0];
+  const esperado = alvo.preview === 'Como faço fração?' ? CAMINHO_BIB1 : CAMINHO_BIB2;
+  /* D21: `libraryChatOpen` faz a troca local da 1.5.3 mesmo sem tutor; o
+     renderer chama `connect` em seguida e só aí recebe `err.opencode.notFound`. */
+  const carga = await desk.libraryChatOpen(alvo.id);
+  assert.equal(carga.session, esperado);
+  await assert.rejects(desk.connect(), (/** @type {Error} */ erro) => {
     assert.deepEqual(parseMessage(erro.message), {key: 'err.opencode.notFound', args: {}});
     return true;
   });
