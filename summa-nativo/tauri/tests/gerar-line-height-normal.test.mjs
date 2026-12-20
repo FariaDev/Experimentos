@@ -161,6 +161,7 @@ test('grupo 1: não vaza para elemento com line-height explícito ou herdado', (
     '.study-note-card .study-note-quote{', '.study-note-body{',
     '.study-notes-dialog #study-note-quote{',
     '.mesa-bkp p{', '.mesa-bkp .mesa-bkp-check{', '.mesa-bkp .mesa-bkp-import p{', '.mesa-bkp .mesa-bkp-transcript-text{',
+    '.phone-address code{',
   ]) {
     assert.ok(!css.includes(proibido), `regra nova mudaria elemento com line-height explícito/efetivo: ${proibido}`);
   }
