@@ -6,7 +6,12 @@
    O invoke do Tauri é fakeado pelo __TAURI_INTERNALS__ (harness do casca-shim). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import fs from 'node:fs';
 import zlib from 'node:zlib';
+
+import {ajudantes, nucleos} from '../casca-real/nucleos-casca.mjs';
+import {createI18n, parseMessage} from '../casca-real/src/i18n.mjs';
 
 const XML_CADERNO = [
   '<xournal><metadata/><page width="600" height="800">',
@@ -25,7 +30,17 @@ let abrirCaminhoFalha = false;
 let estadoSrv = null;
 /** @type {Map<string, string>} */
 const conversasSrv = new Map();
+/** @type {Map<string, string>} */
+const estudoSrv = new Map();
 let configLer = {xournalPath: '/Applications/Xournal++.app'};
+
+/* Textos fiéis (pt-BR.json 1.5.3): err.opencode.notFound / recordMissing. */
+const MSG_SEM_OPENCODE = 'O OpenCode não está instalado.';
+const MSG_SEM_RECORD = 'O registro desta sessão está indisponível. O arquivo foi preservado; comece outra sessão.';
+const i18nPt = createI18n({
+  catalogs: {'pt-BR': JSON.parse(fs.readFileSync(new URL('../casca-real/src/locales/pt-BR.json', import.meta.url), 'utf8'))},
+  language: 'pt-BR',
+});
 
 globalThis.window = globalThis;
 globalThis.location = {search: '', href: 'tauri://localhost/casca.html'};
@@ -52,7 +67,12 @@ globalThis.__TAURI_INTERNALS__ = {
       case 'ler_xopp': return GZ_CADERNO.toString('base64');
       case 'casca_caderno_exportar': return 'UE5HLUZPEFRVUkE=';
       case 'casca_pdf_resolver': return null;
-      case 'casca_estudo_ler': return null;
+      case 'casca_estudo_ler': return estudoSrv.get(String(args?.nome || '')) ?? null;
+      case 'casca_estudo_gravar':
+        estudoSrv.set(String(args?.nome || ''), String(args?.texto ?? ''));
+        return undefined;
+      /* Sem OpenCode instalado o Rust recusa a subida do tutor com o texto fiel. */
+      case 'casca_tutor_subir': throw new Error(MSG_SEM_OPENCODE);
       /* D23 real: o fake devolve os snapshots fiéis desligado/erro do host. */
       case 'casca_phone_start': return {state: 'error', count: 0, seen: false, url: '', address: '', candidates: [], qr: null};
       case 'casca_phone_stop':
@@ -67,10 +87,6 @@ const desk = globalThis.window.desk;
 
 /** @param {string} trecho @returns {boolean} */
 const logTem = (trecho) => globalThis.window.__deskChamadasBoot.some((/** @type {string} */ l) => l.includes(trecho));
-
-/* Textos fiéis (pt-BR.json 1.5.3): err.opencode.notFound / recordMissing. */
-const MSG_SEM_OPENCODE = 'O OpenCode não está instalado.';
-const MSG_SEM_RECORD = 'O registro desta sessão está indisponível. O arquivo foi preservado; comece outra sessão.';
 
 test('S1: connect rejeita com o texto fiel (foco, Ligar, enviar e troca voam connect)', async () => {
   await assert.rejects(() => desk.connect(), (erro) => {
@@ -106,11 +122,84 @@ test('S1: exportChat rejeita com o recordMissing fiel em vez de silêncio', asyn
   });
 });
 
-test('S1: sidechatPrompt recusa {sent:false,error} fiel; sidechatOpen abre painel vazio logado', async () => {
+test('S1/D21: sidechatPrompt recusa {sent:false,error} fiel; sidechatOpen devolve payload local (fiel 1.5.3)', async () => {
   const r = await desk.sidechatPrompt({id: 'sc-1', text: 'olá'});
   assert.equal(r.sent, false);
+  assert.equal(r.retryable, true);
   assert.equal(r.error, MSG_SEM_OPENCODE);
-  assert.deepEqual(await desk.sidechatOpen({refs: []}), {});
+  const aberto = await desk.sidechatOpen({refs: []});
+  assert.match(aberto.id, /^sc-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  assert.equal(aberto.engine, 'opencode');
+  assert.deepEqual(aberto.messages, []);
+  assert.equal(aberto.draft, '');
+  assert.equal(aberto.busy, false);
+  assert.equal(aberto.delivery, null);
+  assert.ok(Array.isArray(aberto.cards));
+  assert.ok(aberto.context && typeof aberto.context === 'object');
+  assert.deepEqual(aberto.context.refs, []);
+  assert.equal(typeof aberto.context.at, 'number');
+  assert.deepEqual(await desk.sidechatWarm({id: aberto.id}), {warmed: false});
+  assert.deepEqual(await desk.sidechatAbort({id: aberto.id}), {aborted: false});
+  await assert.rejects(
+    () => desk.sidechatSetModel({id: aberto.id, model: {provider: 'opencode', id: 'modelo-x'}}),
+    (/** @type {Error} */ e) => e.message === MSG_SEM_OPENCODE,
+  );
+  await assert.rejects(
+    () => desk.sidechatRespond({id: aberto.id, response: {id: 'r1'}}),
+    (/** @type {Error} */ e) => {
+      assert.deepEqual(parseMessage(e.message), {key: 'err.sidechat.noPending', args: {}});
+      assert.equal(i18nPt.text(e.message), 'Nenhum pedido pendente neste chat lateral.');
+      return true;
+    },
+  );
+  assert.deepEqual(await desk.sidechatPrompt({id: aberto.id, text: 'olá de novo'}), {sent: false, retryable: true, error: MSG_SEM_OPENCODE});
+});
+
+test('S1/D21: sidechatRead/save/context e cartões são locais com tutor desligado; concluir cartão recusa no prompt ausente', async () => {
+  const aberto = await desk.sidechatOpen({refs: []});
+  const id = String(aberto.id);
+  const lida = await desk.sidechatRead({id});
+  assert.equal(lida.id, id);
+  assert.equal(lida.engine, 'opencode');
+  assert.deepEqual(lida.messages, []);
+  assert.deepEqual(await desk.sidechatSave({id, draft: 'rascunho local'}), {ok: true, draft: 'rascunho local'});
+  assert.equal((await desk.sidechatRead({id})).draft, 'rascunho local');
+  const renovado = await desk.sidechatContext({id, refs: []});
+  assert.equal(renovado.id, id);
+  assert.equal(renovado.draft, 'rascunho local');
+  assert.deepEqual(renovado.context.refs, []);
+  assert.equal(typeof renovado.context.at, 'number');
+
+  const CARD_ID = 'card-11111111-1111-4111-8111-111111111111';
+  const chave = createHash('sha256').update(id).digest('hex').slice(0, 40);
+  estudoSrv.set('cards.json', JSON.stringify({sessions: {[chave]: {session: id, cards: [{
+    schemaVersion: 1, id: CARD_ID, kind: 'quiz', session: id, createdAt: 1700000000000,
+    question: 'Quanto é 2+2?', options: [{label: '3', value: '3'}, {label: '4', value: '4'}],
+    correctValues: ['4'], multiSelect: false,
+    state: {$: 'Card', answered: false, correct: false, dismissed: false, send: {$: 'SendState.NotSent'}, choice: ''},
+    answer: {selected: [], text: ''},
+  }]}}}));
+  const comCartoes = await desk.sidechatRead({id});
+  assert.equal(comCartoes.cards.length, 1);
+  assert.equal(comCartoes.cards[0].id, CARD_ID);
+  const rascunho = await desk.sidechatCardDraft({id, cardId: CARD_ID, draft: {selected: [1]}});
+  assert.equal(rascunho.id, CARD_ID);
+  assert.deepEqual(rascunho.draft, {selected: [1]});
+  const respondido = await desk.sidechatCardAnswer({id, cardId: CARD_ID, answer: {selected: [2]}});
+  assert.equal(respondido.answered, true);
+  assert.equal(respondido.correct, true);
+  const concluido = await desk.sidechatCardConclude({id, cardId: CARD_ID});
+  assert.equal(concluido.ok, false);
+  assert.equal(concluido.retryable, true);
+  assert.equal(concluido.error, MSG_SEM_OPENCODE);
+  assert.equal(concluido.card?.id, CARD_ID);
+  assert.equal(concluido.card?.sendState, 'notSent');
+  assert.equal(concluido.card?.sendError, MSG_SEM_OPENCODE);
+  const descartado = await desk.sidechatCardDismiss({id, cardId: CARD_ID});
+  assert.equal(descartado.id, CARD_ID);
+  assert.equal(descartado.dismissed, true);
+  await desk.sidechatSave({id, draft: ''});
+  estudoSrv.delete('cards.json');
 });
 
 test('S1: connectCancel desligado devolve false fiel (sem tentativa em voo)', async () => {

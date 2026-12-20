@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-QCIV5V8QKMiFxevKb3rm32fW2kCwV1LkwadwsyBVIco=' 'wasm-unsafe-eval' 'sha256-QCIV5V8QKMiFxevKb3rm32fW2kCwV1LkwadwsyBVIco=' 'sha256-QCIV5V8QKMiFxevKb3rm32fW2kCwV1LkwadwsyBVIco='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-q9MbIHpVO6cS95Y9oTgWOGMBU9gTPiQuZPqWbrR1/o0=' 'wasm-unsafe-eval' 'sha256-q9MbIHpVO6cS95Y9oTgWOGMBU9gTPiQuZPqWbrR1/o0=' 'sha256-q9MbIHpVO6cS95Y9oTgWOGMBU9gTPiQuZPqWbrR1/o0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -26430,8 +26430,7 @@ function criarLateral(deps) {
       refsLimpasLateral(input.refs);
       const ctx = deps.sessaoPrincipal();
       /* Lateral histórico da conversa legada aberta: o painel mostra o
-         descritor da 1.5.3 em leitura mesmo desligado (a leitura fiel do
-         store é local); conversa nova continua atrás do portão do tutor. */
+         descritor da 1.5.3 em leitura (a leitura fiel do store é local). */
       if (input.fresh !== true) {
         const historicos = await carregarLegados();
         const legadoId = historicos.mapping[ctx.path] || '';
@@ -26443,11 +26442,6 @@ function criarLateral(deps) {
             : `lateral legado ${legado.id} em leitura`);
           return payloadPara(await resolverEntrada({id: legado.id}));
         }
-      }
-      /* Desligado (S1, DECISÃO D21): o painel abre vazio e logado. */
-      if (!deps.tutorLigado()) {
-        deps.registrarChamada('sidechatOpen', 'tutor desligado: painel vazio');
-        return {};
       }
       await carregarLoja();
       if (input.fresh !== true && loja) {
@@ -26498,18 +26492,6 @@ function criarLateral(deps) {
       return payloadPara(entrada);
     },
     sidechatRead: async (input = {}) => {
-      if (!deps.tutorLigado()) {
-        /* Leitura histórica é local (store da fiel): descritor legado abre
-           em leitura desligado; o resto segue o stub nomeado de sempre. */
-        const historicos = await carregarLegados();
-        const idLido = typeof input === 'string' ? input : input?.id;
-        const idsDoIndice = new Set(Object.values(historicos.mapping));
-        if (typeof idLido === 'string' && (historicos.descriptors[idLido] || idsDoIndice.has(idLido))) {
-          /* No índice mas sem descritor válido: o resolver diz não-encontrado. */
-          return payloadPara(await resolverEntrada(input));
-        }
-        return deps.stubNomeado('sidechatRead')(input);
-      }
       deps.registrarReal('sidechatRead', 'leitura do lateral sem tocar o motor');
       return payloadPara(await resolverEntrada(input));
     },
@@ -26527,7 +26509,7 @@ function criarLateral(deps) {
       return enviarInterno(entrada, input);
     },
     sidechatWarm: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatWarm')(input);
+      if (!deps.tutorLigado()) return {warmed: false};
       if (!ehObjetoLateral(input)) return {warmed: false};
       let entrada;
       try {
@@ -26546,7 +26528,7 @@ function criarLateral(deps) {
       return {warmed: await entrada.warming};
     },
     sidechatAbort: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatAbort')(input);
+      if (!deps.tutorLigado()) return {aborted: false};
       const entrada = await resolverEntrada(input);
       if (!entrada.channelReady) return {aborted: false};
       const serverId = nativoDeCache(entrada.descriptor)?.nativeSessionId || entrada.descriptor.nativeSessionId;
@@ -26559,7 +26541,6 @@ function criarLateral(deps) {
       }
     },
     sidechatSave: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatSave')(input);
       const entrada = await resolverEntrada(input);
       if (entrada.descriptor.legado === true) throw Error('Chat lateral legado somente leitura.');
       if (typeof input.draft !== 'string') throw Error('Rascunho inválido.');
@@ -26568,7 +26549,7 @@ function criarLateral(deps) {
       return {ok: true, draft: entrada.descriptor.draft};
     },
     sidechatSetModel: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatSetModel')(input);
+      if (!deps.tutorLigado()) throw Error(TEXTO_OPENCODE_AUSENTE);
       if (!ehObjetoLateral(input)) throw Error('Pedido inválido.');
       const entrada = await resolverEntrada(input);
       const descritor = entrada.descriptor;
@@ -26635,7 +26616,6 @@ function criarLateral(deps) {
       return payloadPara(entrada);
     },
     sidechatContext: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatContext')(input);
       const entrada = await resolverEntrada(input);
       if (entrada.descriptor.legado === true) throw Error('Chat lateral legado somente leitura.');
       entrada.descriptor.context = await snapshotOuFalha(input.refs);
@@ -26644,35 +26624,31 @@ function criarLateral(deps) {
       return payloadPara(entrada);
     },
     sidechatCardAnswer: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatCardAnswer')(input);
       const entrada = await resolverEntrada(input);
       const card = await comCartao(entrada, (m) => m.cardAnswer({id: input.cardId, answer: input.answer}));
       notificarCartao(entrada, 'update', card);
       return card;
     },
     sidechatCardDraft: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatCardDraft')(input);
       const entrada = await resolverEntrada(input);
       const card = await comCartao(entrada, (m) => m.cardDraft({id: input.cardId, draft: input.draft}));
       notificarCartao(entrada, 'update', card);
       return card;
     },
     sidechatCardDismiss: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatCardDismiss')(input);
       const entrada = await resolverEntrada(input);
       const card = await comCartao(entrada, (m) => m.cardDismiss({id: input.cardId}));
       notificarCartao(entrada, 'update', card);
       return card;
     },
     sidechatCardConclude: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatCardConclude')(input);
       const entrada = await resolverEntrada(input);
       const resultado = await comCartao(entrada, (m) => m.cardConclude({id: input.cardId}));
       notificarCartao(entrada, resultado?.ok ? 'update' : 'failed', resultado?.card, String(resultado?.error || ''));
       return resultado;
     },
     sidechatRespond: async (input = {}) => {
-      if (!deps.tutorLigado()) return deps.stubNomeado('sidechatRespond')(input);
+      if (!deps.tutorLigado()) throw Error(mensagemTutor('err.sidechat.noPending'));
       const entrada = await resolverEntrada(input);
       const resposta = input.response;
       if (!ehObjetoLateral(resposta) || typeof resposta.id !== 'string' || !resposta.id
@@ -26765,6 +26741,7 @@ function criarLateral(deps) {
     },
     /* O envio do resultado do cartão volta pela sessão do lateral. */
     enviarTextoCartao: async (/** @type {string} */ id, /** @type {string} */ texto) => {
+      if (!deps.tutorLigado()) return {sent: false, retryable: true, error: TEXTO_OPENCODE_AUSENTE};
       const entrada = await resolverEntrada({id});
       if (entrada.descriptor.legado === true) {
         return {sent: false, retryable: false, error: 'Chat lateral legado somente leitura: abra uma conversa nova para continuar.'};
