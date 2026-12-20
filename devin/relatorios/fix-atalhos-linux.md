@@ -9,9 +9,9 @@
 
 **Suítes Linux locais:** `npm test` — 2.260 aprovados, 0 falhas, 5 pulados; `npm run check`, `npm run verify:fidelidade`, `npm run test:parity`, `REQUIRE_BEND=1 npm run test:proof` e `npm run test:tear` terminaram com 0. `cargo test --locked --release --features tauri/custom-protocol` — 582 aprovados, 0 falhas, 2 ignorados, com HOME/XDG isolados e Node 22 no PATH.
 
-**CI:** a [execução do rebase](https://github.com/FariaDev/Experimentos/actions/runs/50653023156) reproduziu a falha de Alt na lateral. No [CI do commit corrigido](https://github.com/FariaDev/Experimentos/actions/runs/50653532300), o job [dois monitores Linux](https://github.com/FariaDev/Experimentos/actions/runs/50653532300/job/156300247322) passou sem mudar tolerâncias, cobrindo os dois atalhos no app real. As checagens rápidas Linux e Windows passaram. O workflow executa `npm test` e `cargo test` completos nos três SOs; ainda não há resultado completo dos três no commit corrigido.
+**CI:** a [execução do rebase](https://github.com/FariaDev/Experimentos/actions/runs/50653023156) reproduziu a falha de Alt na lateral. Tanto a [execução do commit corrigido](https://github.com/FariaDev/Experimentos/actions/runs/50653532300) (`28d732ea`) quanto a [execução manual](https://github.com/FariaDev/Experimentos/actions/runs/50654202044) (`7b6c5d13`, que só acrescentou o relatório) passaram nas checagens rápidas de Linux e Windows, na checagem de SHA em `t3/*` e nos jobs de notificação Linux (dbus-monitor) e [dois monitores Linux](https://github.com/FariaDev/Experimentos/actions/runs/50653532300/job/156300247322). Este último cobriu os dois atalhos no app real sem mudar tolerâncias.
 
-**Veredito: parcial — faltam os resultados da suíte completa de Node e Rust no CI dos três sistemas (com a checagem rápida do macOS ainda pendente).**
+**Veredito: parcial.** Nas duas execuções, a checagem rápida do macOS aguardava runner há mais de uma hora. Como a matriz completa depende das três checagens rápidas, os jobs `testes (macos)`, `testes (windows)` e `testes (linux)` ainda não haviam sido iniciados. Faltam os resultados completos de Node e Rust no CI dos três sistemas; no Linux, ambas as suítes completas passaram localmente.
 
 ## Rodada 3 — registro histórico
 
