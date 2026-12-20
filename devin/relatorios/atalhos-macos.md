@@ -105,19 +105,22 @@ Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verific
 | ⌘K | Mesa, documento principal | Abriu a paleta «Buscar ações da Summa». | Abriu a mesma paleta. | igual |
 | ⌘, | Mesa | Abriu o painel Configurações, com campo Buscar. | Abriu o mesmo painel. | igual |
 | ⌘/ | Mesa | Abriu o Guia da Summa, com campo Buscar no guia. | Abriu o mesmo guia. | igual |
-| ⌘⇧G | Mesa sem GeoGebra aberto | A chamada `ggb-shot` retornou «openFirst»; nenhuma janela nova. Não cobre captura com GeoGebra aberto. | Pendente | Pendente |
-| ⌘\ | Mesa, Tutor visível | Recolheu o Tutor; o segundo toque o restaurou. | Pendente | Pendente |
-| ⌘⇧E | Mesa, Tutor visível | O leitor saiu da árvore AX ao alternar para Tutor em tela inteira. | Pendente | Pendente |
-| ⌘⇧M | Mesa | A janela passou de 1100×700 para 360×480 e mostrou «Voltar à Mesa». | Pendente | Pendente |
-| ⌘F | Mesa com PDF, fora do composer | Abriu o campo de busca «Buscar em Enunciado». | Pendente | Pendente |
-| ⌘⇧F | Mesa | Abriu o painel «Buscar nos estudos». | Pendente | Pendente |
-| ⌘⇧N | Mesa, com PDF | Abriu «Anotações do material», com grupo Nova anotação. | Pendente | Pendente |
-| ⌘T | Mesa | Abriu Configurações, com campo Buscar. | Pendente | Pendente |
+| ⌘⇧G | Mesa sem GeoGebra aberto | A chamada `ggb-shot` retornou «openFirst»; nenhuma captura. | Registrou aviso de indisponibilidade da captura do applet; nenhuma captura. | diferente — o diagnóstico registrado é diferente; o teste com GeoGebra focado continua pendente. |
+| ⌘\ | Mesa, Tutor visível | Recolheu o Tutor; o segundo toque o restaurou. | Recolheu o Tutor; leitores voltaram a ocupar o espaço. | igual |
+| ⌘⇧E | Mesa, Tutor visível | O leitor saiu da árvore AX ao alternar para Tutor em tela inteira. | O leitor também saiu da árvore AX. | igual |
+| ⌘⇧M | Mesa | A janela passou de 1100×700 para 360×480 e mostrou «Voltar à Mesa». | A mesma transição de tamanho, com «Voltar à Mesa». | igual |
+| ⌘F | Mesa com PDF, fora do composer | Abriu o campo de busca «Buscar em Enunciado». | Abriu o mesmo campo. | igual |
+| ⌘⇧F | Mesa | Abriu o painel «Buscar nos estudos». | Abriu o mesmo painel. | igual |
+| ⌘⇧N | Mesa, com PDF | Abriu «Anotações do material», com grupo Nova anotação. | Abriu o mesmo painel. | igual |
+| ⌘T | Mesa | Abriu Configurações, com campo Buscar. | Abriu o mesmo painel. | igual |
+| Esc | Campo Buscar das Configurações | Fechou Configurações e retornou à Mesa. | O painel e o campo permaneceram abertos; foi necessário clicar Cancelar para continuar. | diferente — o Esc não fechou o painel no porte. |
+| Esc | Campo Buscar no Guia | Fechou o Guia e retornou à Mesa. | O campo e o painel permaneceram no foco após Esc; o botão Fechar o guia fechou o painel. | diferente — o Esc não fechou o Guia no porte. |
 | ⌘1–⌘9 | Nove matérias visíveis, janela de 1550 px | Cada tecla abriu a matéria de mesmo número, de Estudo (B.9) a Estudo 9. | Pendente | Pendente |
 | ⌘1 | Controle negativo, Livre | Com Livre ativo, foi para a primeira matéria; não selecionou Livre. | Pendente | Pendente |
-| ⌘Tab / ⌘⇧Tab | Mesa | Ambos fizeram Finder assumir primeiro plano; nenhuma aba mudou. Interceptação do macOS. | Pendente | Pendente |
-| ⌘⌥← | Controle negativo, matéria Estudo 9 | Nenhuma mudança de aba; PDF permaneceu na página 1. | Pendente | Pendente |
-| ⌘⌥→ | Controle negativo, matéria Estudo 9 | Nenhuma mudança de aba; PDF mudou da página 1 para 2. | Pendente | Pendente |
+| ⌘Tab | Mesa | O macOS mudou o app em primeiro plano; nenhuma aba mudou. | O macOS também mudou o app em primeiro plano; nenhuma aba mudou. | igual — o seletor de apps do macOS interceptou a tecla nos dois. |
+| ⌘⇧Tab | Mesa | O macOS mudou o app em primeiro plano; nenhuma aba mudou. | O macOS também mudou o app em primeiro plano; nenhuma aba mudou. | igual — o seletor de apps do macOS interceptou a tecla nos dois. |
+| ⌘⌥← | Controle negativo, matéria com PDF na página 1 | Nenhuma mudança de aba; PDF permaneceu na página 1. | Nenhuma mudança de aba; PDF permaneceu na página 1. | igual |
+| ⌘⌥→ | Controle negativo, matéria com PDF na página 1 | Nenhuma mudança de aba; PDF mudou da página 1 para 2. | Nenhuma mudança de aba; PDF também mudou para a página 2. | igual |
 | ⌥ sozinho | Mesa | Não abriu menu customizado nem mudou a matéria/página. | Pendente | Pendente |
 | ⌘ + roda | Cursor sobre o PDF | Apareceu «Visualização Padrão» após o zoom. | Pendente | Pendente |
 | ← / → | PDF, fora de campo | A seta direita avançou da pág. 2 para 3; a esquerda retornou à pág. 2. | Pendente | Pendente |
