@@ -19,6 +19,16 @@ import {fileURLToPath} from 'node:url';
 
 const MARCADOR = /^\((\d{1,3})\)$/;
 const TITULO_PARTE = /^Parte \d+$/;
+/* Níveis REAIS do HTML impresso: `prepareMaterialMarkdown` desloca todo
+   heading Markdown em +1 (`# ...` vira <h2>, `## Parte N` vira <h3>) e o
+   título do campo é o único <h1> ("Aula de óptica"). O medidor sempre
+   reporta os três; `h1Titulo` ainda não tem baseline numérica versionada
+   (ver titulosPendentes em scripts/pdf-escala-referencia.json) — medir no
+   runner Linux e na fiel, sem inventar/extrapolar número. O `## Calibração
+   de linhas` também é <h3> impresso, mas fica fora da caixa (como no antigo
+   h2Parte) para preservar a baseline medida de "Parte N". */
+const TITULO_MATERIA = 'Aula de óptica';
+const TIPOS_TITULO = ['h1Titulo', 'h2', 'h3'];
 
 /** @param {string} xml @returns {PaginaPdf[]} */
 export function analisarBbox(xml) {
@@ -105,8 +115,8 @@ const ROTULOS_TITULO = new Set(['Calibração de linhas']);
 
 /** @param {PalavraPdf[]} linha @returns {boolean} */
 function ehLinhaDeTitulo(linha) {
-  const texto = linha.map((p) => p.texto).join(' ');
-  return TITULO_PARTE.test(texto) || ROTULOS_TITULO.has(texto) || texto.startsWith('Aula de prova');
+  const texto = linha.map((p) => p.texto).join(' ').normalize('NFC');
+  return texto === TITULO_MATERIA || TITULO_PARTE.test(texto) || ROTULOS_TITULO.has(texto) || texto.startsWith('Aula de prova');
 }
 
 /** @param {number} numero @param {number} pagina @param {PalavraPdf[][]} linhas @returns {ParagrafoNumerado} */
@@ -128,12 +138,19 @@ function montarParagrafo(numeroOriginal, pagina, linhasOriginal) {
 }
 
 /**
- * Caixas dos títulos impressos (h1/h2 da sonda): união bbox das
- * palavras da linha do título, em pt. A largura mistura os
- * avanços dos glifos e a altura é a tinta dos glifos (ascendente
- * a descendente) — é o que a correção pós-merge da fatia
- * pdf-escala mediu à mão (h1 217,54×22,80 pt e h2 "Parte"
- * 39,54×19,65 pt na fiel) e o Linux imprimiu ~6,8% maior.
+ * Caixas dos títulos impressos por nível REAL do HTML, união bbox das
+ * palavras da linha do título, em pt. O template
+ * (`casca-real/src/materials/template.mjs`) desloca todo heading
+ * Markdown em +1 nível, então o título do campo é o único <h1>
+ * (`h1Titulo`, "Aula de óptica"), o `# ...` do Markdown vira <h2>
+ * ("Aula de prova: óptica geométrica") e o `## Parte N` vira <h3>.
+ * A largura mistura os avanços dos glifos e a altura é a tinta dos
+ * glifos (ascendente a descendente) — é o que a correção pós-merge da
+ * fatia pdf-escala mediu à mão (h2 217,54×22,80 pt e h3 "Parte"
+ * 39,54×19,65 pt na fiel) e o Linux imprimiu ~6,8% maior. `h1Titulo`
+ * é medido e reportado, mas ainda não tem baseline numérica
+ * (titulosPendentes na referência): precisa da medição real no runner
+ * Linux (CI testes (linux)) e na fiel.
  * @param {PaginaPdf[]} paginas
  * @returns {{tipo: string, texto: string, folha: number, larguraPt: number, alturaPt: number}[]}
  */
@@ -143,8 +160,10 @@ export function titulosDasFolhas(paginas) {
   paginas.forEach((pagina) => {
     for (const linha of agruparLinhas(pagina.palavras)) {
       const texto = linha.map((p) => p.texto).join(' ');
-      const tipo = texto.startsWith('Aula de prova') ? 'h1'
-        : TITULO_PARTE.test(texto) ? 'h2Parte' : null;
+      const normalizado = texto.normalize('NFC');
+      const tipo = normalizado === TITULO_MATERIA ? 'h1Titulo'
+        : normalizado.startsWith('Aula de prova') ? 'h2'
+          : TITULO_PARTE.test(normalizado) ? 'h3' : null;
       if (!tipo) continue;
       titulos.push({
         tipo, texto, folha: pagina.pagina,
@@ -160,7 +179,7 @@ export function titulosDasFolhas(paginas) {
 function resumirTitulos(titulos) {
   /** @type {Record<string, {ocorrencias: number, larguraPt: number, alturaPt: number}>} */
   const resumo = {};
-  for (const tipo of ['h1', 'h2Parte']) {
+  for (const tipo of TIPOS_TITULO) {
     const lista = titulos.filter((titulo) => titulo.tipo === tipo);
     if (!lista.length) continue;
     resumo[tipo] = {
@@ -274,7 +293,7 @@ function classificarPitches(todos) {
  * Confere uma medição contra a referência versionada. Devolve as
  * violações nomeadas (vazio = dentro da referência).
  * @param {ReturnType<typeof analisarMedicao>} medicao
- * @param {{ultimoPorFolha: number[], toleranciaPassoRelativa: number, toleranciaLarguraPt: number, toleranciaInicioXPt: number, passosPorLinhasPt: Record<string, number>, pitchInternoPorLinhasPt: Record<string, number>, larguraUtilPt: number, inicioXMedianoPt: number, duplicadosAceitos?: number[], titulosPt?: Record<string, {larguraPt: number, alturaPt: number}>, toleranciaTituloRelativa?: number, quebrasDos60?: number[]}} referencia
+ * @param {{ultimoPorFolha: number[], toleranciaPassoRelativa: number, toleranciaLarguraPt: number, toleranciaInicioXPt: number, passosPorLinhasPt: Record<string, number>, pitchInternoPorLinhasPt: Record<string, number>, larguraUtilPt: number, inicioXMedianoPt: number, duplicadosAceitos?: number[], titulosPt?: Record<string, {larguraPt: number, alturaPt: number}>, titulosPendentes?: Record<string, string>, toleranciaTituloRelativa?: number, quebrasDos60?: number[]}} referencia
  * @returns {string[]}
  */
 export function conferirContraReferencia(medicao, referencia) {
@@ -303,6 +322,11 @@ export function conferirContraReferencia(medicao, referencia) {
   compararTolRelativa(violacoes, 'passo', medicao.passosPorLinhasPt, referencia.passosPorLinhasPt, referencia.toleranciaPassoRelativa);
   compararTolRelativa(violacoes, 'pitch interno', medicao.pitchInternoPorLinhasPt, referencia.pitchInternoPorLinhasPt, referencia.toleranciaPitchRelativa ?? referencia.toleranciaPassoRelativa);
   compararTolAbsoluta(violacoes, 'inicio X', medicao.inicioXMedianoPt, referencia.inicioXMedianoPt, referencia.toleranciaInicioXPt);
+  for (const [tipo, motivo] of Object.entries(referencia.titulosPendentes ?? {})) {
+    if (!medicao.titulosMedidos?.[tipo]) {
+      violacoes.push(`titulo ${tipo}: ausente (medição real obrigatória; baseline pendente — ${motivo})`);
+    }
+  }
   for (const [tipo, esperado] of Object.entries(referencia.titulosPt ?? {})) {
     const medido = medicao.titulosMedidos?.[tipo];
     if (!medido) {

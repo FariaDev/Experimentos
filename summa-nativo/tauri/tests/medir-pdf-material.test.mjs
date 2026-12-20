@@ -3,6 +3,7 @@
 // pé, largura útil e passo por classe de linhas. Entradas são o XML
 // do pdftotext -bbox-layout sobre texto sintético conhecido.
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 
 import {analisarBbox, analisarMedicao, conferirContraReferencia} from '../scripts/medir-pdf-material.mjs';
@@ -25,13 +26,22 @@ function pagina(inner) {
   return `<page width="594.96" height="841.92">${bloco(inner)}</page>`;
 }
 
-/** XML com: folha 1 = (1) de 1 linha, (2) de 2 linhas e "Parte 2" sozinho no pé; folha 2 = (3) de 3 linhas. */
-function xmlSintetico(comTituloNoPe = true) {
+/**
+ * XML com os três níveis reais da sonda: h1Titulo "Aula de óptica" (título
+ * do campo, único <h1>), h2 "Aula de prova: óptica geométrica" (heading `#`
+ * do Markdown após o deslocamento +1 do template) e h3 "Parte 2" (heading
+ * `##`, também +1, sozinho no pé). Folha 1 = (1) de 1 linha, (2) de 2
+ * linhas; folha 2 = (3) de 3 linhas.
+ */
+function xmlSintetico(comTituloNoPe = true, comTituloMateria = true) {
   const folha1 = [
-    `<line xMin="45" yMin="20" xMax="345" yMax="44">${palavra('Aula', 45, 20, 50, 24)}${palavra('de', 100, 20, 25, 24)}${palavra('prova:', 130, 20, 55, 24)}${palavra('óptica', 190, 20, 60, 24)}${palavra('geométrica', 255, 20, 90, 24)}</line>`,
-    `<line xMin="45" yMin="50" xMax="550" yMax="60">${linha(['ótima', '(1)'], 50)}</line>`,
-    `<line xMin="45" yMin="66" xMax="500" yMax="76">${linha(['ótima'], 66)}</line>`,
-    `<line xMin="45" yMin="83" xMax="200" yMax="93">${linha(['(2)'], 83)}</line>`,
+    ...(comTituloMateria
+      ? [`<line xMin="45" yMin="10" xMax="130" yMax="28">${palavra('Aula', 45, 10, 28, 18)}${palavra('de', 76, 10, 12, 18)}${palavra('óptica', 91, 10, 39, 18)}</line>`]
+      : []),
+    `<line xMin="45" yMin="34" xMax="345" yMax="46">${palavra('Aula', 45, 34, 50, 12)}${palavra('de', 100, 34, 25, 12)}${palavra('prova:', 130, 34, 55, 12)}${palavra('óptica', 190, 34, 60, 12)}${palavra('geométrica', 255, 34, 90, 12)}</line>`,
+    `<line xMin="45" yMin="60" xMax="550" yMax="70">${linha(['ótima', '(1)'], 60)}</line>`,
+    `<line xMin="45" yMin="76" xMax="500" yMax="86">${linha(['ótima'], 76)}</line>`,
+    `<line xMin="45" yMin="93" xMax="200" yMax="103">${linha(['(2)'], 93)}</line>`,
     ...(comTituloNoPe
       ? [`<line xMin="45" yMin="760" xMax="150" yMax="775">${palavra('Parte', 45, 760, 40)}${palavra('2', 90, 760, 12)}</line>`]
       : []),
@@ -42,6 +52,20 @@ function xmlSintetico(comTituloNoPe = true) {
     `<line xMin="45" yMin="84" xMax="200" yMax="94">${linha(['(3)'], 84)}</line>`,
   ].join('');
   return `<?xml version="1.0" encoding="UTF-8"?><doc>${pagina(folha1)}${pagina(folha2)}</doc>`;
+}
+
+/** Referência mínima comum que aprova a medição sintética (títulos à parte). @param {ReturnType<typeof analisarMedicao>} medicao */
+function referenciaBase(medicao) {
+  return {
+    ultimoPorFolha: medicao.ultimoPorFolha,
+    toleranciaPassoRelativa: 0.02,
+    toleranciaLarguraPt: 1000,
+    toleranciaInicioXPt: 1000,
+    passosPorLinhasPt: {},
+    pitchInternoPorLinhasPt: {},
+    larguraUtilPt: medicao.larguraUtilPt,
+    inicioXMedianoPt: medicao.inicioXMedianoPt,
+  };
 }
 
 test('medidor: ultimo por folha, título sozinho no pé e faltando/duplicado', () => {
@@ -82,13 +106,16 @@ test('medidor: conferir reprova quebra diferente, título sozinho e escala fora'
   assert.ok(violacoes.some((v) => v.includes('marcadores faltando')), violacoes.join(';'));
 });
 
-test('medidor: mede as caixas dos títulos h1 e h2Parte', () => {
+test('medidor: mede as caixas dos títulos h1Titulo, h2 e h3 reais', () => {
   const medicao = analisarMedicao(analisarBbox(xmlSintetico()), [1, 2, 3]);
   assert.deepEqual(medicao.titulosMedidos, {
-    h1: {ocorrencias: 1, larguraPt: 300, alturaPt: 24},
-    h2Parte: {ocorrencias: 1, larguraPt: 57, alturaPt: 10},
+    h1Titulo: {ocorrencias: 1, larguraPt: 85, alturaPt: 18},
+    h2: {ocorrencias: 1, larguraPt: 300, alturaPt: 12},
+    h3: {ocorrencias: 1, larguraPt: 57, alturaPt: 10},
   });
+  assert.deepEqual(medicao.titulosOcorrencias.map((t) => t.tipo), ['h1Titulo', 'h2', 'h3']);
   assert.deepEqual(medicao.titulosOcorrencias.map((t) => t.texto), [
+    'Aula de óptica',
     'Aula de prova: óptica geométrica',
     'Parte 2',
   ]);
@@ -96,28 +123,75 @@ test('medidor: mede as caixas dos títulos h1 e h2Parte', () => {
 
 test('medidor: conferir reprova título fora da referência e aprova dentro', () => {
   const medicao = analisarMedicao(analisarBbox(xmlSintetico()), [1, 2, 3]);
-  const base = {
-    ultimoPorFolha: medicao.ultimoPorFolha,
-    toleranciaPassoRelativa: 0.02,
-    toleranciaLarguraPt: 1000,
-    toleranciaInicioXPt: 1000,
-    passosPorLinhasPt: {},
-    pitchInternoPorLinhasPt: {},
-    larguraUtilPt: medicao.larguraUtilPt,
-    inicioXMedianoPt: medicao.inicioXMedianoPt,
-    titulosSozinhosNoPe: [],
-  };
+  const base = referenciaBase(medicao);
   const fora = conferirContraReferencia(medicao, {
     ...base,
-    titulosPt: {h1: {larguraPt: 280, alturaPt: 24}, h2Parte: {larguraPt: 57, alturaPt: 9}},
+    titulosPt: {
+      h1Titulo: {larguraPt: 80, alturaPt: 18},
+      h2: {larguraPt: 280, alturaPt: 12},
+      h3: {larguraPt: 57, alturaPt: 9},
+    },
   });
-  assert.ok(fora.some((v) => v.includes('titulo h1 largura')), fora.join(';'));
-  assert.ok(fora.some((v) => v.includes('titulo h2Parte altura')), fora.join(';'));
+  assert.ok(fora.some((v) => v.includes('titulo h1Titulo largura')), fora.join(';'));
+  assert.ok(fora.some((v) => v.includes('titulo h2 largura')), fora.join(';'));
+  assert.ok(fora.some((v) => v.includes('titulo h3 altura')), fora.join(';'));
   const dentro = conferirContraReferencia(medicao, {
     ...base,
-    titulosPt: {h1: {larguraPt: 300, alturaPt: 24}, h2Parte: {larguraPt: 57, alturaPt: 10}},
+    titulosPt: {
+      h1Titulo: {larguraPt: 85, alturaPt: 18},
+      h2: {larguraPt: 300, alturaPt: 12},
+      h3: {larguraPt: 57, alturaPt: 10},
+    },
   });
   assert.deepEqual(dentro.filter((v) => v.includes('titulo h')), []);
+});
+
+test('medidor: h1Titulo pendente exige presença sem comparar número', () => {
+  const medicao = analisarMedicao(analisarBbox(xmlSintetico()), [1, 2, 3]);
+  const referencia = {
+    ...referenciaBase(medicao),
+    titulosPendentes: {h1Titulo: 'medir no runner Linux e na fiel'},
+  };
+  assert.deepEqual(conferirContraReferencia(medicao, referencia).filter((v) => v.includes('titulo h1Titulo')), []);
+  const semTitulo = analisarMedicao(analisarBbox(xmlSintetico(true, false)), [1, 2, 3]);
+  const violacoes = conferirContraReferencia(semTitulo, referencia);
+  assert.ok(violacoes.some((v) => v.includes('titulo h1Titulo: ausente')), violacoes.join(';'));
+});
+
+test('referência: h2/h3 reais preservam o baseline medido e h1Titulo fica pendente', () => {
+  const referencia = JSON.parse(readFileSync(new URL('../scripts/pdf-escala-referencia.json', import.meta.url), 'utf8'));
+  assert.deepEqual(referencia.titulosPt, {
+    h2: {larguraPt: 217.54, alturaPt: 22.8},
+    h3: {larguraPt: 39.54, alturaPt: 19.65},
+  });
+  assert.deepEqual(referencia.porSO.macos.titulosPt, {
+    h2: {larguraPt: 217.58, alturaPt: 14.5},
+    h3: {larguraPt: 39.55, alturaPt: 12.5},
+  });
+  assert.deepEqual(referencia.porSO.windows.titulosPt, {
+    h2: {larguraPt: 217.46, alturaPt: 14.49},
+    h3: {larguraPt: 39.52, alturaPt: 12.49},
+  });
+  for (const secao of [referencia.titulosPt, referencia.porSO.macos.titulosPt, referencia.porSO.windows.titulosPt]) {
+    assert.ok(!('h1' in secao), 'chave antiga h1 não pode ficar no titulosPt');
+    assert.ok(!('h2Parte' in secao), 'chave antiga h2Parte não pode ficar no titulosPt');
+    assert.ok(!('h1Titulo' in secao), 'h1Titulo não pode ter número inventado antes da medição real');
+  }
+  assert.match(referencia.titulosPendentes?.h1Titulo ?? '', /Linux/);
+  assert.match(referencia.titulosPendentes?.h1Titulo ?? '', /fiel/);
+});
+
+test('sonda: título, # e ## viram h1/h2/h3 reais após o deslocamento +1 do template', () => {
+  const ler = (relativo) => readFileSync(new URL(relativo, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const shim = ler('../casca-real/shim-boot.mjs');
+  const fiel = ler('../scripts/sondar-fiel-material-pdf.cjs');
+  for (const fonte of [shim, fiel]) {
+    assert.match(fonte, /title:\s*'Aula de óptica'/);
+    assert.match(fonte, /# Aula de prova: óptica geométrica/);
+    assert.match(fonte, /## Parte \$\{Math\.ceil\(i \/ 15\)\}/);
+  }
+  const template = ler('../casca-real/src/materials/template.mjs');
+  assert.match(template, /Number\(token\.depth\) \+ 1/);
 });
 
 test('medidor: conferir aprova medição dentro da referência', () => {
