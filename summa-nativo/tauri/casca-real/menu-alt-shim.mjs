@@ -40,6 +40,7 @@ export function ehAltSemRepetir(evento) {
  *   invocar: (comando: string, args: Record<string, unknown>) => Promise<any>,
  *   alvo: {addEventListener?: unknown} | null | undefined,
  *   modoBarra?: () => string,
+ *   janelaLateral?: boolean,
  *   registrarReal?: (nome: string, detalhe: unknown) => void,
  *   registrarChamada?: (nome: string, detalhe: unknown) => void,
  * }} deps
@@ -71,7 +72,7 @@ export function instalarMenuAlt(deps) {
    * @param {string} [tecla]
    */
   const enviar = (evento, tecla) => {
-    if (linux && deps.modoBarra?.() === 'overlay') return;
+    if (linux && !deps.janelaLateral && deps.modoBarra?.() === 'overlay') return;
     const args = tecla === undefined ? {evento} : {evento, tecla};
     return deps.invocar(COMANDO_MENU_ALT, args)
       .then((resultado) => {
