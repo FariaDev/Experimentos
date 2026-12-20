@@ -46,5 +46,46 @@ confirmada: o uso de um seletor bloqueante, por si só, não prova a causa.
   COM em outro thread. Isso é evidência contra atribuir a exceção ao
   uso de `async` + `blocking_pick_file` sem uma pilha nativa.
 
-Reprodução local do porte, log de exceção, teste vermelho/verde e suíte
-do binário Rust pendentes.
+## Tentativa de reprodução no Windows
+
+No Windows Server 2022 com WebView2 `159.0.4402.72`, o binário debug
+da base, sem alterações no porte, abriu o seletor nativo com o filtro
+PDF nos temas claro e escuro. Em ambos, escolher o PDF sintético
+carregou a página 1 de 3. No escuro, cancelei primeiro e voltei a
+abrir o seletor, sem que o processo encerrasse. O log registrou
+`[casca] abrir_pdf via=dialogo-nativo`, seguido de
+`[casca-dialogo] tipo=pdf via=nativo caminho=<cancelado>` no
+cancelamento e de `desk.readPDF` na seleção. No claro, fechar pela
+janela depois da leitura terminou com `app exit: 0 null 0x0`.
+Não houve evento de falha do binário (IDs 1000/1001 no log Application)
+nem dump WER nesta tentativa.
+
+A rodada 2 usou WebView2 `131.0.2903.86`; o `Cargo.lock` é o mesmo
+entre a base daquela rodada e a desta. A diferença de runtime não
+estabelece a causa: não foi possível repetir o teste com a versão
+antiga nem obter a pilha nativa daquela falha. O teste local passa
+pelo mesmo caminho bloqueante descrito acima. Sem reproduzir a
+exceção, não foi feita uma troca especulativa do seletor nem foi
+demonstrado um teste de regressão vermelho/verde. O próximo passo é
+repetir a prova no ambiente da rodada 2 com um dump capturado no
+momento da exceção.
+
+## Suíte Rust na base
+
+`cargo test --locked` no Windows compilou e iniciou os 552 testes,
+mas não terminou. Saída relevante:
+
+```text
+test opencode_orfaos::testes_orfaos_integracao::partida_seguinte_recolhe_so_o_orfao_do_ledger_e_preserva_o_vizinho ... FAILED
+test ggb_cache::testes_ggb_cache::ids_da_prova_da_153_gravam_e_leem_igual_em_cada_so has been running for over 60 seconds
+error: test failed, to rerun pass `--lib`
+```
+
+Interrompi a suíte quando o teste do cache GeoGebra ainda não havia
+terminado. O teste de OpenCode, repetido isoladamente, falhou em
+`src-tauri/src/opencode_orfaos_integracao_testes.rs:154` com
+`a hora de início foi anotada (4 tentativas; CIM/PowerShell não respondeu em 2 s sob carga)`.
+Ambos são resultados da base sem correção e estão fora do escopo desta
+tarefa. `npm.cmd run test:proof` informou `bend não encontrado; provas ignoradas`;
+as provas Bend não foram verificadas. Não houve alteração de código
+compartilhado nem execução em macOS ou Linux.
