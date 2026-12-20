@@ -256,6 +256,72 @@ o `rfd` 0.18 já remove o prefixo `\\?\` antes de
 assim o texto entregue ao Shell é igual nos dois braços com caminho.
 Isso não testa UNC verbatim, que não aparece nos parâmetros da base.
 
+### Resultados: HWND, diretório e executável isolado
+
+Mesmo Windows e WebView2 do A/B anterior. A automação UIA abriu
+o leitor vazio em 20 processos novos por braço, cada um com dados
+sintéticos. A base era o NSIS original; os outros três modos
+vieram de um único build experimental NSIS (10,87 MiB, instalação
+com código 0), alterando só o parâmetro listado. No modo com pai,
+`set_parent` recebeu a janela principal com HWND válido, mantendo
+o seletor na thread STA do `rfd`; o repasse até `Show` está em
+`tauri-plugin-dialog/src/desktop.rs:100–102` e
+`rfd/src/backend/win_cid/file_dialog/dialog_ffi.rs:129–132,165–175`.
+Os logs confirmaram 20/20 chamadas do seletor em cada braço do
+porte e 20/20 chamadas da configuração experimental quando ativa.
+
+| Braço | `0xc0000005` | `0xc000041d` | `0xc0000374` | Total de encerramentos espontâneos | Demais resultados |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Base: sem diretório nem pai | 7 | 9 | 0 | 16/20 | 4 sem confirmação de cancelamento |
+| HWND pai, sem diretório | 7 | 7 | 1 | 15/20 | 5 sem confirmação do seletor via UIA |
+| Diretório sintético local verbatim, sem pai | 15 | 0 | 0 | 15/20 | 5 sem confirmação de cancelamento |
+| Mesmo tipo de diretório sem prefixo, sem pai | 12 | 0 | 1 | 13/20 | 7 sem confirmação de cancelamento |
+| Binário Rust isolado | 0 | 0 | 0 | 0/20 | 20 cancelamentos confirmados |
+
+O binário isolado usa o mesmo `rfd = 0.18.0` e a mesma feature
+Windows `common-controls-v6`. Executou `rfd::FileDialog::new()
+.add_filter("PDF", &["pdf"]).pick_file()` numa nova
+`std::thread`, como faz internamente a variante async do
+`rfd`. Sem Tauri ou WebView2, a UIA encontrou o diálogo Win32 e
+o fechamento por `WM_CLOSE` resultou em `result: None` e saída
+0 em 20/20. Isso contraria a hipótese de que os argumentos
+explícitos do seletor bastem para reproduzir a queda. Não distingue
+estado do processo, ambiente/sessão do Shell ou diferenças de
+agendamento entre o porte e o binário isolado. A primeira rodada
+do binário isolado também não caiu (0/20), mas o cancelamento por
+UIA não retornou resultado; a tabela usa a rodada conclusiva.
+
+### Dumps das duas saídas
+
+Rodada separada da base com ProcDump (`-ma -e -t`): cinco
+saídas `0xc000041d`, uma `0xc0000005` e quatro execuções sem
+confirmação de cancelamento em dez tentativas. Dumps completos
+e logs permaneceram locais (`%USERPROFILE%\summa-dialogo-ab-round3-*`).
+
+- Tentativa 1: ProcDump registrou `Exception: C0000005.ACCESS_VIOLATION`
+  seguida de `Unhandled: C000041D`. O dump mostra
+  `ExceptionCode: c000041d` e
+  `windows_storage!kfapi::CFolderCache::GetPath+0x1f4` abaixo de
+  `guard_dispatch_icall_nop`, durante criação da vista de pasta,
+  com `comdlg32!CFileOpenSave::Show+0xa41` na pilha.
+- Tentativa 4: `ExceptionCode: c0000005 (Access violation)`;
+  `Attempt to read from address 000000000000001a` em
+  `windows_storage!kfapi::CFolderCache::GetPath+0x1a1`, na
+  inicialização da barra de navegação do seletor. É uma leitura
+  inválida, distinta da execução de endereço nulo do primeiro dump,
+  mas passa pelo mesmo cache de pastas conhecidas.
+
+**Veredito: parcial.** Nenhuma variante do porte zerou as quedas,
+então retirei o código experimental. O zero do binário isolado
+não é uma correção validada para o porte. O ponto de entrada segue
+`src-tauri/src/janela.rs:1217`; os dumps localizam a falha imediata
+no cache do Shell, sem identificar uma linha do porte que provoque
+a corrupção. A saída `0xc0000374` não teve dump nesta rodada.
+Não houve teste vermelho/verde, nova suíte ou captura pós-correção.
+O próximo teste útil é usar a mesma sonda de `rfd` com uma aplicação
+Tauri mínima, antes e depois de criar a WebView2, na mesma sessão
+Windows, sem alterar simultaneamente os argumentos.
+
 ## Suíte Rust na base
 
 `cargo test --locked` no Windows compilou e iniciou os 552 testes,
