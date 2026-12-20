@@ -196,10 +196,21 @@ mod nativo {
         }
     }
 
+    /// Script do render no macOS: marca o documento para suprimir a barra
+    /// de rolagem no layout de tela (onde `createPDFWithConfiguration:`
+    /// captura), impedindo que `AppleShowScrollBars=Always` encolha a
+    /// viewport CSS de 794 px e desloque a margem esquerda do PDF.
+    fn script_gerar_macos(carga: &Value) -> String {
+        format!(
+            "document.documentElement.dataset.semBarraRolagem = '';{}",
+            script_gerar(carga)
+        )
+    }
+
     /// Dispara o render (sem esperar o retorno: o resultado volta como
     /// texto em `window.__summaMaterialResultado`).
     fn disparar_render(janela: &tauri::WebviewWindow, carga: &Value) {
-        let script_txt = script_gerar(carga);
+        let script_txt = script_gerar_macos(carga);
         let _ = janela.with_webview(move |webview| {
             let script = NSString::from_str(&script_txt);
             let wk: &WKWebView = unsafe { &*webview.inner().cast::<WKWebView>() };
@@ -1177,6 +1188,19 @@ mod nativo {
             assert_perto(cms[0][3], -0.75, "d escalado");
             /* f original 254 escalado, mais o delta da folha única. */
             assert_perto(cms[0][5], 254.0 * 0.75 + (841.92 - 51.02 - 375.0), "f da folha única");
+        }
+
+        #[test]
+        fn script_macos_marca_sem_barra_rolagem_antes_do_render() {
+            let carga = serde_json::json!({"title": "Teste", "markdown": "# Oi"});
+            let script = script_gerar_macos(&carga);
+            let idx_attr = script
+                .find("document.documentElement.dataset.semBarraRolagem = '';")
+                .expect("marca semBarraRolagem no macOS");
+            let idx_chamada = script
+                .find("window.__summaGerarMaterialPdf(")
+                .expect("chamada do render");
+            assert!(idx_attr < idx_chamada, "atributo deve ser definido antes do render: {script}");
         }
     }
 
