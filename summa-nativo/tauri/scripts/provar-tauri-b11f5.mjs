@@ -20,7 +20,8 @@ import {fileURLToPath} from 'node:url';
 
 import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
 import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
-import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
+import {conferirAntesDoGesto, executarModoSeco, gravarEstadoPosGestoLado} from './estado-par-captura.mjs';
+import {OPCOES_SIDECHAT_LATERAL} from './par-telas/sidechat-apoio.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -73,12 +74,12 @@ async function fotografarTela(destino) {
 
 function opcoesEstadoTravado(raiz, temaAtual) {
   const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
+  /* Mesma semente de `OPCOES_SIDECHAT_LATERAL` (sidechat-apoio.mjs) do fiel. */
   return {
+    ...OPCOES_SIDECHAT_LATERAL,
     instanteMs,
-    cursoId: 'curso-b1', nomeCurso: 'Cálculo ILucas', pastaCurso: 'curso-b11f5',
+    cursoId: 'curso-b1', nomeCurso: 'Cálculo ILucas',
     opencodePath: process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs'),
-    bounds: {x: 40, y: 50, width: 1190, height: 763},
-    extrasEstado: {study: {title: 'Lista de teste — limites', xopp: ''}, passivityNotice: true},
   };
 }
 if (process.argv.includes('--seco')) {
@@ -110,6 +111,7 @@ const iso = criarBaseIsolada('provar-tauri-b11f5');
 const ladoProva = process.env.SUMMA_NATIVO_LADO_PROVA || cenario;
 const runtimeOrigem = process.env.SUMMA_B11F5_RUNTIME_ORIGEM || '';
 let estadoMontado = null;
+let conferenciaAntes = null;
 if (runtimeOrigem && path.resolve(runtimeOrigem) === path.resolve(runtime)) {
   /* Reuso no lugar (a fase anterior liquidou neste mesmo runtime):
      só o log da sonda recomeça, sem apagar a conversa guardada. */
@@ -137,6 +139,9 @@ if (runtimeOrigem && path.resolve(runtimeOrigem) === path.resolve(runtime)) {
   rmSync(runtime, {recursive: true, force: true});
   estadoMontado = montarEstadoTravado('mesa-limpa', {
     ...opcoesEstadoTravado(runtime, tema), lado: 'porte', raiz: runtime, tema,
+  });
+  conferenciaAntes = conferirAntesDoGesto({
+    estado: 'mesa-limpa', lado: 'porte', raiz: runtime, hashSemente: estadoMontado.hash,
   });
   console.log(`estado travado B11f5: hash=${estadoMontado.hash}`);
 }
@@ -247,7 +252,10 @@ try {
   }
   await fotografarJanela(filho.pid, path.join(SAIDA, `casca-b11f5-${cenario}-${tema}.png`));
   if (estadoMontado) {
-    gravarEstadoLado({estado: 'mesa-limpa', lado: 'porte', raiz: runtime, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
+    gravarEstadoPosGestoLado({
+      estado: 'mesa-limpa', lado: 'porte', raiz: runtime, hashSemente: estadoMontado.hash,
+      roteiro: `b11f5/${cenario}`, antes: conferenciaAntes, caminhoPar: CAMINHO_ESTADO,
+    });
   }
   /* A intendência do lateral fica no arquivo isolado para conferência. */
   try {

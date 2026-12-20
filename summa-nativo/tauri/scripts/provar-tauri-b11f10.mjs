@@ -16,7 +16,8 @@ import {fileURLToPath} from 'node:url';
 
 import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
 import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
-import {conferirAntesDoGesto, executarModoSeco, gravarEstadoLado, gravarEstadoPosGestoLado} from './estado-par-captura.mjs';
+import {conferirAntesDoGesto, executarModoSeco, gravarEstadoPosGestoLado} from './estado-par-captura.mjs';
+import {OPCOES_RODADA_TRAVADA} from './par-telas/sidechat-apoio.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -47,14 +48,19 @@ async function fotografarJanela(pid, destino) {
   console.log(`foto-janela: ${destino}`);
 }
 
+const ESTUDO_B11F10 = Object.freeze({title: 'Lista de teste — limites', xopp: 'caderno-b11f10.xopp'});
 function opcoesEstadoTravado(raiz, temaAtual) {
   const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
-  const caderno = path.join(raiz, 'caderno-b11f10.xopp');
+  /* Mesma semente `OPCOES_RODADA_TRAVADA` (sidechat-apoio.mjs) do fiel, com a
+     rodada em Tentando só no cenário `rodada`; detalhe da fatia 10: caderno
+     sintético em curso-b11f10 para o toque de mtime contar tentativa. */
   return {
+    ...OPCOES_RODADA_TRAVADA,
+    ...(cenario === 'rodada' ? {} : {rodada: null}),
     instanteMs,
-    cursoId: 'curso-b1', nomeCurso: 'Cálculo ILucas', pastaCurso: 'curso-b11f10',
+    cursoId: 'curso-b1', nomeCurso: 'Cálculo ILucas',
     opencodePath: process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs'),
-    extrasEstado: {study: {title: 'Lista de teste — limites', xopp: caderno}, passivityNotice: true},
+    estudo: ESTUDO_B11F10,
   };
 }
 if (process.argv.includes('--seco')) {
@@ -74,9 +80,7 @@ const iso = criarBaseIsolada('provar-tauri-b11f10');
 let estadoMontado = null;
 let conferenciaAntes = null;
 rmSync(runtime, {recursive: true, force: true});
-const caderno = path.join(runtime, 'caderno-b11f10.xopp');
-mkdirSync(runtime, {recursive: true});
-writeFileSync(caderno, 'xopp sintético da fatia 10 — só o mtime importa\n');
+const caderno = path.join(runtime, 'curso-b11f10', 'caderno-b11f10.xopp');
 estadoMontado = montarEstadoTravado('mesa-limpa', {
   ...opcoesEstadoTravado(runtime, tema), lado: 'porte', raiz: runtime, tema,
 });
@@ -165,17 +169,10 @@ try {
       if (l.includes('sondaF10')) console.log(l.slice(0, 300));
     }
   } catch { /* sem log */ }
-  if (cenario === 'rodada') {
-    gravarEstadoPosGestoLado({
-      estado: 'mesa-limpa', lado: 'porte', raiz: runtime, hashSemente: estadoMontado.hash,
-      roteiro: 'b11f10/rodada', antes: conferenciaAntes, caminhoPar: CAMINHO_ESTADO,
-    });
-  } else {
-    gravarEstadoLado({
-      estado: 'mesa-limpa', lado: 'porte', raiz: runtime,
-      hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO,
-    });
-  }
+  gravarEstadoPosGestoLado({
+    estado: 'mesa-limpa', lado: 'porte', raiz: runtime, hashSemente: estadoMontado.hash,
+    roteiro: `b11f10/${cenario}`, antes: conferenciaAntes, caminhoPar: CAMINHO_ESTADO,
+  });
 } finally {
   await derrubar();
 }

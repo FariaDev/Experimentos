@@ -6,9 +6,11 @@
    - detach <tema>: o mesmo com =detach; na janela solta mesa-sidechat o
      shim sonda o pino e clica o item "sempre por cima" do menu ···
      (desliga/religa pelo botão real); foto SÓ da janela solta.
-   Semente alinhada com a fiel: chatWidth 390, pdfSplit 0.5 (o chip some
-   por container ≤300px quando a coluna nasce estreita), sempre-no-topo
-   ligado. Uso: node scripts/provar-tauri-b11f8.mjs <lado|detach> <claro|escuro> */
+   Semente alinhada com a fiel por `OPCOES_SIDECHAT_CHIP` (sidechat-apoio.mjs):
+   estudoStats iniciado-congelado, semRevisao, estudo/sidechat/lateral com
+   chatWidth 390, pdfSplit 0.5 (o chip some por container ≤300px quando a
+   coluna nasce estreita), sempre-no-topo ligado e bounds 1190×763.
+   Uso: node scripts/provar-tauri-b11f8.mjs <lado|detach> <claro|escuro> */
 import {spawn, execFile} from 'node:child_process';
 import {cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, readdirSync} from 'node:fs';
 import {promisify} from 'node:util';
@@ -17,7 +19,8 @@ import {fileURLToPath} from 'node:url';
 
 import {gerarPdfSintetico} from './gerar-pdf-sintetico.mjs';
 import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
-import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
+import {conferirAntesDoGesto, executarModoSeco, gravarEstadoPosGestoLado} from './estado-par-captura.mjs';
+import {OPCOES_SIDECHAT_CHIP} from './par-telas/sidechat-apoio.mjs';
 import {lancarAppIsolado, ambienteIsolado, conferirSementeSintetica, criarBaseIsolada} from './isolamento-captura.mjs';
 
 const execFileP = promisify(execFile);
@@ -87,13 +90,10 @@ async function fotografarSolta(pid, destino) {
 function opcoesEstadoTravado(raiz, temaAtual) {
   const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
   return {
+    ...OPCOES_SIDECHAT_CHIP,
     instanteMs,
-    cursoId: 'curso-b1', nomeCurso: 'Cálculo ILucas', pastaCurso: 'curso-b11f8',
-    opencodePath: ambiente_fake_path(), bounds: {x: 40, y: 50, width: 1600, height: 1020},
-    extrasEstado: {
-      study: {title: 'Lista de teste — limites', xopp: ''}, passivityNotice: true,
-      sidechatDetached: false, sidechatAlwaysOnTop: true,
-    },
+    cursoId: 'curso-b1', nomeCurso: 'Cálculo ILucas',
+    opencodePath: ambiente_fake_path(),
   };
 }
 if (process.argv.includes('--seco')) {
@@ -118,12 +118,16 @@ const runtime = path.join(BASE, `casca-${cenario}-${tema}`);
 const CAMINHO_ESTADO = path.join(CAPTURAS, `estado-b11f8-${cenario}-${tema}.json`);
 const iso = criarBaseIsolada('provar-tauri-b11f8');
 let estadoMontado = null;
+let conferenciaAntes = null;
 rmSync(runtime, {recursive: true, force: true});
 function ambiente_fake_path() {
   return process.env.SUMMA_NATIVO_FAKE_OPENCODE || path.join(RAIZ_PORT, 'testes-fakes', 'fake-opencode.mjs');
 }
 estadoMontado = montarEstadoTravado('mesa-limpa', {
   ...opcoesEstadoTravado(runtime, tema), lado: 'porte', raiz: runtime, tema,
+});
+conferenciaAntes = conferirAntesDoGesto({
+  estado: 'mesa-limpa', lado: 'porte', raiz: runtime, hashSemente: estadoMontado.hash,
 });
 console.log(`estado travado B11f8: hash=${estadoMontado.hash}`);
 
@@ -207,7 +211,10 @@ try {
   } else {
     await fotografarJanela(filho.pid, path.join(CAPTURAS, `casca-b11f8-lado-${tema}.png`));
   }
-  gravarEstadoLado({estado: 'mesa-limpa', lado: 'porte', raiz: runtime, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
+  gravarEstadoPosGestoLado({
+    estado: 'mesa-limpa', lado: 'porte', raiz: runtime, hashSemente: estadoMontado.hash,
+    roteiro: `b11f8/${cenario}`, antes: conferenciaAntes, caminhoPar: CAMINHO_ESTADO,
+  });
 } finally {
   await derrubar();
   const linhas = `${lerDeskLog()}\n${log.join('')}`.split('\n')

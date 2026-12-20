@@ -14,13 +14,13 @@
    Preparar a fonte uma vez (ditto + npm ci + electron install.js), depois:
    Uso: node scripts/capturar-153-b11f10.mjs <passividade2|rodada> <claro|escuro> */
 import {spawn, execFile} from 'node:child_process';
-import {createHash} from 'node:crypto';
-import {existsSync, mkdirSync, rmSync, writeFileSync, utimesSync, readFileSync} from 'node:fs';
+import {existsSync, mkdirSync, rmSync, utimesSync, readFileSync} from 'node:fs';
 import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {INSTANTE_CONGELADO_MS, UUID_SESSAO_SINTETICA, montarEstadoTravado} from './semente-estado-travado.mjs';
-import {conferirAntesDoGesto, executarModoSeco, gravarEstadoLado, gravarEstadoPosGestoLado} from './estado-par-captura.mjs';
+import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
+import {conferirAntesDoGesto, executarModoSeco, gravarEstadoPosGestoLado} from './estado-par-captura.mjs';
+import {OPCOES_RODADA_TRAVADA} from './par-telas/sidechat-apoio.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 import {encerrarArvoreDoFilho} from './encerrar-arvore.mjs';
 
@@ -45,17 +45,20 @@ const CAMINHO_ESTADO = path.join(CAPTURAS, `estado-${cenario}-${tema}.json`);
 let estadoMontado = null;
 let conferenciaAntes = null;
 
+const ESTUDO_B11F10 = Object.freeze({title: 'Lista de teste — limites', xopp: 'caderno-b11f10.xopp'});
 function opcoesEstadoTravado(raiz, temaAtual) {
   const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
-  const caderno = path.join(raiz, 'curso-b11f10', 'caderno-b11f10.xopp');
-  const study = {title: 'Lista de teste — limites', xopp: caderno};
+  /* Semente `OPCOES_RODADA_TRAVADA` (sidechat-apoio.mjs): semRevisao +
+     estudoStats iniciado-congelado + estudo/sidechat + bounds 1190×763 e a
+     rodada em Tentando só no cenário `rodada`. Detalhe da fatia 10: o
+     caderno sintético fica em curso-b11f10 para o toque de mtime contar
+     tentativa na passividade2. */
   return {
+    ...OPCOES_RODADA_TRAVADA,
+    ...(cenario === 'rodada' ? {} : {rodada: null}),
     instanteMs,
-    cursoId: CURSO_ID, nomeCurso: CURSO_NOME, pastaCurso: 'curso-b11f10', vaultPath: raiz,
-    opencodePath: FAKE, kindCurso: 'course',
-    extrasDesk: {passivityNotice: true, study},
-    extrasCurso: {study},
-    extrasEstado: {passivityNotice: true, study},
+    cursoId: CURSO_ID, nomeCurso: CURSO_NOME, opencodePath: FAKE,
+    estudo: ESTUDO_B11F10,
   };
 }
 if (process.argv.includes('--seco')) {
@@ -69,30 +72,12 @@ if (!existsSync(BINARIO)) {
 }
 if (!existsSync(FAKE)) throw new Error(`fake OpenCode ausente: ${FAKE}`);
 
-/** @returns {{caderno: string, sessao: string}} */
+/** @returns {{caderno: string}} */
 function semearRuntime() {
   rmSync(RUNTIME, {recursive: true, force: true});
   mkdirSync(path.join(RUNTIME, 'home'), {recursive: true});
   mkdirSync(path.join(RUNTIME, 'tmp'), {recursive: true});
-  const pastaCurso = path.join(RUNTIME, 'curso-b11f10');
-  const caderno = path.join(pastaCurso, 'caderno-b11f10.xopp');
-  const sessao = path.join(RUNTIME, 'conversations', `opencode-${UUID_SESSAO_SINTETICA}.json`);
-  mkdirSync(pastaCurso, {recursive: true});
-  writeFileSync(caderno, 'xopp sintético da fatia 10 — só o mtime importa\n');
-  if (cenario === 'rodada') {
-    /* O registro travado no formato do host fiel (`no-hints-host.cjs`:
-       sha256 de JSON [curso, basename da sessão], fase Tentando). */
-    const dirRodadas = path.join(RUNTIME, 'exam-rounds');
-    mkdirSync(dirRodadas, {recursive: true});
-    const nomeArquivo = `${createHash('sha256')
-      .update(JSON.stringify([CURSO_ID, path.basename(sessao)])).digest('hex')}.json`;
-    const registro = {
-      phase: 'Tentando',
-      exam: {id: 'simulado-1', name: 'Simulado B.11 fatia 10', date: '2026-12-20'},
-    };
-    writeFileSync(path.join(dirRodadas, nomeArquivo), `${JSON.stringify(registro, null, 2)}\n`);
-    console.log(`rodada semeada (Tentando): ${nomeArquivo}`);
-  }
+  const caderno = path.join(RUNTIME, 'curso-b11f10', 'caderno-b11f10.xopp');
   estadoMontado = montarEstadoTravado('mesa-limpa', {
     ...opcoesEstadoTravado(RUNTIME, tema), lado: 'fiel', raiz: RUNTIME, tema,
   });
@@ -100,7 +85,7 @@ function semearRuntime() {
     estado: 'mesa-limpa', lado: 'fiel', raiz: RUNTIME, hashSemente: estadoMontado.hash,
   });
   console.log(`estado travado B11f10: hash=${estadoMontado.hash}`);
-  return {caderno, sessao};
+  return {caderno};
 }
 
 class ClienteCdp {
@@ -417,17 +402,10 @@ try {
     console.log(`resposta em quadro: ${JSON.stringify(emQuadro)}`);
     await capturarJanela(filho.pid, path.join(CAPTURAS, `153-b11f10-rodada-livre-${tema}.png`));
   }
-  if (cenario === 'rodada') {
-    gravarEstadoPosGestoLado({
-      estado: 'mesa-limpa', lado: 'fiel', raiz: RUNTIME, hashSemente: estadoMontado.hash,
-      roteiro: 'b11f10/rodada', antes: conferenciaAntes, caminhoPar: CAMINHO_ESTADO,
-    });
-  } else {
-    gravarEstadoLado({
-      estado: 'mesa-limpa', lado: 'fiel', raiz: RUNTIME,
-      hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO,
-    });
-  }
+  gravarEstadoPosGestoLado({
+    estado: 'mesa-limpa', lado: 'fiel', raiz: RUNTIME, hashSemente: estadoMontado.hash,
+    roteiro: `b11f10/${cenario}`, antes: conferenciaAntes, caminhoPar: CAMINHO_ESTADO,
+  });
 } finally {
   await derrubar();
 }
