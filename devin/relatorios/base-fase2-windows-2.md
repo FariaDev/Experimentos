@@ -3,8 +3,8 @@
 **Parcial.** O porte completou dez rodadas com as seis trocas envolvendo
 Livre e memória após todas as telas, usando uma grafia alternativa do
 caminho do perfil isolado. O perfil padrão do porte continua bloqueado na
-entrada da Livre. A 1.5.3 não completou o roteiro visual, então não há
-memória pós-roteiro dela nem comparação pareada. Nenhuma alteração no
+entrada da Livre. A 1.5.3 completou o piloto visual após o ajuste do
+coletor; a série pareada ainda está em andamento. Nenhuma alteração no
 produto nem em PARIDADE.md.
 
 Base do porte: `6384810d4ce092569d96d52cf860602cc15726dd`
@@ -59,6 +59,27 @@ processos, lida 10 segundos depois do roteiro, com Ajustes aberto.
   do descritor salvo na sessão Livre do piloto começava com `/`, sem
   letra de unidade. O ensaio não representa a entrada na Livre usando o
   perfil padrão.
+
+### Causa da falha visual na 1.5.3
+
+O piloto controlado, com a janela em primeiro plano e sem as duas
+opções de oclusão, parou em **Mesa → Livros**. O renderer reportou
+`{"visibility":"hidden","focus":true}` mesmo com foco. Após o clique,
+o CDP confirmou a seleção de `/livros`, mas o quadro da janela ficou
+sem conteúdo atualizado: `frames=147; max diff=0.00000; CDP=ok, selected=ok`.
+Outro piloto com `--disable-direct-composition` não corrigiu o sintoma.
+
+Mantendo o mesmo CDP, seletores, capturas da tela e limites de estabilidade,
+o piloto com `--disable-features=CalculateNativeWinOcclusion` e
+`--disable-backgrounding-occluded-windows` reportou
+`{"visibility":"visible","focus":true}`, passou por **14/14 trocas**
+(inclusive Caderno → Livre, 282,698 ms) e mediu **210,270 MiB** após
+Ajustes. O teste A/B isola o bloqueio reproduzível no tratamento de
+oclusão do Chromium neste desktop Windows, não no clique em Livros
+nem no critério da sonda. As opções foram testadas juntas: não se
+atribui a falha a uma delas em particular, nem se conclui que o
+timeout isolado anterior em Livre tenha a mesma causa. O coletor
+aplica as opções somente no lançamento visual da 1.5.3.
 
 ### Causa da falha da Livre no perfil padrão
 

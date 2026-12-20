@@ -85,6 +85,9 @@ function lancar(lado, binario, iso, porta) {
       ? process.env.WEBVIEW2_BROWSER_EXECUTABLE_FOLDER : undefined,
   }, {ambienteBase});
   const args = lado === 'electron' ? [...argumentosElectronIsolados(iso), ...(flags?.split(' ') ?? [])] : [];
+  if (visual && porta && lado === 'electron') {
+    args.push('--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows');
+  }
   return lancarAppIsolado(iso, binario, args, {
     cwd: path.dirname(binario), env, exigirUserDataDir: lado === 'electron', stdio: 'ignore',
   });
@@ -357,7 +360,14 @@ async function sondaVisualCdp(args, pagina) {
     }
     const {code, error} = await termino;
     if (error) throw error;
-    if (code !== 0 || !resultado) throw new Error(stderr.trim() || 'visual CDP probe did not complete');
+    if (code !== 0 || !resultado) {
+      const estado = await pagina.avaliar(() => ({
+        visibility: document.visibilityState, focus: document.hasFocus(),
+        selected: document.querySelector('#course-tabs button[aria-selected="true"]')?.dataset.id,
+      })).catch(error => ({error: error.message}));
+      console.error('Electron CDP after visual failure:', JSON.stringify(estado));
+      throw new Error(stderr.trim() || 'visual CDP probe did not complete');
+    }
     return resultado;
   } finally {
     clearTimeout(timeout);
@@ -399,6 +409,9 @@ async function rodada(lado, binario, raiz, salvar, capturar) {
       if (porta && !inspecionar) {
         pagina = await conectar(porta, processo);
         await pagina.cdp('Page.bringToFront', {});
+        console.log('Electron renderer:', JSON.stringify(await pagina.avaliar(() => ({
+          visibility: document.visibilityState, focus: document.hasFocus(),
+        }))));
         resultados = await sondaVisualCdp(args, pagina);
       } else {
         const {stdout} = await executar('powershell.exe', args, {windowsHide: true, timeout: 90000});
@@ -451,8 +464,8 @@ if (process.platform !== 'win32' || !electron || !tauri || (electron === '-' && 
   throw new Error('Uso no Windows: node medir.mjs <electron.exe|-> <tauri.exe|-> <pasta nova> [repeticoes]');
 }
 if (semLivre && (!visual || electron !== '-')) throw new Error('BENCH_VISUAL_SEM_LIVRE is for Tauri-only visual runs');
-if (cascaComRaiz && (!visual || semLivre || electron !== '-' || tauri === '-')) {
-  throw new Error('BENCH_TAURI_CASCA_COM_RAIZ is for Tauri-only visual runs with Livre');
+if (cascaComRaiz && (!visual || semLivre || tauri === '-')) {
+  throw new Error('BENCH_TAURI_CASCA_COM_RAIZ requires a Tauri visual run with Livre');
 }
 const alvos = Object.entries({electron, tauri}).filter(([, binario]) => binario !== '-');
 const raiz = path.resolve(destino);
