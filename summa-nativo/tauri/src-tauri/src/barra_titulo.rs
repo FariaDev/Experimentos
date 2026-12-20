@@ -331,6 +331,65 @@ pub fn menu_popup_aberto() -> bool {
     MENU_POPUP_ABERTO.load(Ordering::Acquire)
 }
 
+#[cfg(target_os = "linux")]
+fn menus_do_popup(menu: gtk::Menu) -> Vec<gtk::Menu> {
+    use gtk::prelude::*;
+    let mut menus = vec![menu];
+    let mut indice = 0;
+    while let Some(menu) = menus.get(indice) {
+        let submenus = menu.children().into_iter().filter_map(|item| {
+            item.downcast::<gtk::MenuItem>().ok()?.submenu()?.downcast::<gtk::Menu>().ok()
+        });
+        menus.extend(submenus);
+        indice += 1;
+    }
+    menus
+}
+
+#[cfg(target_os = "linux")]
+fn popup_gtk(
+    janela: &tauri::WebviewWindow,
+    menu: &tauri::menu::Menu<tauri::Wry>,
+    posicao: tauri::Position,
+) -> (tauri::Result<()>, bool) {
+    use gtk::prelude::*;
+    use std::{cell::{Cell, RefCell}, rc::Rc};
+
+    let recarregar = Rc::new(Cell::new(false));
+    let conexoes = Rc::new(RefCell::new(Vec::new()));
+    if let Ok(gtk) = janela.gtk_window() {
+        let conexoes = Rc::downgrade(&conexoes);
+        let recarregar = Rc::clone(&recarregar);
+        // O muda anexa o GtkMenu à janela antes de entrar no loop modal.
+        gtk::glib::idle_add_local_once(move || {
+            let Some(conexoes) = conexoes.upgrade() else { return };
+            let Some(raiz) = gtk::Menu::for_attach_widget(&gtk).into_iter()
+                .filter_map(|widget| widget.downcast::<gtk::Menu>().ok())
+                .find(|menu| menu.is_mapped()) else { return };
+            for menu in menus_do_popup(raiz.clone()) {
+                let raiz = raiz.downgrade();
+                let recarregar = Rc::clone(&recarregar);
+                let id = menu.connect_key_press_event(move |_, tecla| {
+                    use gtk::glib::Propagation;
+                    if crate::menu::acao_do_evento_gtk(tecla) != Some("menu:reload") {
+                        return Propagation::Proceed;
+                    }
+                    let Some(raiz) = raiz.upgrade() else { return Propagation::Proceed };
+                    recarregar.set(true);
+                    raiz.cancel();
+                    Propagation::Stop
+                });
+                conexoes.borrow_mut().push((menu, id));
+            }
+        });
+    }
+    let resultado = janela.popup_menu_at(menu, posicao);
+    for (menu, id) in conexoes.take() {
+        menu.disconnect(id);
+    }
+    (resultado, recarregar.get())
+}
+
 /// `title-bar-menu` fiel: abre o menu do app na posição do ≡ (CSS px
 /// da viewport, relativos ao canto da janela). Sem menu, sem janela ou
 /// com outro popup já aberto, `{ok:false}`; as coordenadas são
@@ -352,13 +411,18 @@ pub fn casca_barra_menu(app: tauri::AppHandle, x: f64, y: f64) -> Result<ValorBa
         x.round().max(0.0),
         y.round().max(0.0),
     ));
-    let resultado = janela
-        .popup_menu_at(&menu, posicao)
-        .map_err(|erro| format!("casca_barra_menu: o menu recusou abrir em ({x}, {y}): {erro}"));
+    #[cfg(target_os = "linux")]
+    let (resultado, recarregar) = popup_gtk(&janela, &menu, posicao);
+    #[cfg(not(target_os = "linux"))]
+    let resultado = janela.popup_menu_at(&menu, posicao);
     drop(guarda);
     crate::menu::aplicar_atualizacao_pendente(&app);
-    resultado?;
+    resultado.map_err(|erro| format!("casca_barra_menu: o menu recusou abrir em ({x}, {y}): {erro}"))?;
     diag!("[casca-barra] menu aberto em x={} y={}", x.round(), y.round());
+    #[cfg(target_os = "linux")]
+    if recarregar {
+        crate::menu::tratar_clique(&app, "menu:reload");
+    }
     Ok(ValorBarra { ok: true })
 }
 

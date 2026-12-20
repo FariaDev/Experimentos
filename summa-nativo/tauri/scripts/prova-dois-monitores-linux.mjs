@@ -803,6 +803,55 @@ async function provarMenuAltLinux(binario) {
   return {principal, sidechat};
 }
 
+/** @param {string} id */
+function ehPopupMenuX11(id) {
+  try {
+    const tipo = execFileSync('xprop', ['-id', id, '_NET_WM_WINDOW_TYPE'], {encoding: 'utf8'});
+    return /_NET_WM_WINDOW_TYPE_(?:POPUP|DROPDOWN)_MENU\b/.test(tipo);
+  } catch {
+    return false;
+  }
+}
+
+/** @param {string} binario */
+async function provarRecargaComMenuAberto(binario) {
+  const iso = criarBaseIsolada('recarga-menu-aberto');
+  prepararBaseDaProva(iso.runtimeDir, CENARIOS_DOIS_MONITORES[0].bounds);
+  const {filho, estado} = lancarAppComLog(iso, binario, {});
+  const lerLog = () => estado.log;
+  const boot = /desk\.espelhoUi [^\n]*tutorOn\\?":true/;
+  try {
+    await aguardarColocada(filho, lerLog, () => estado.erroSpawn);
+    const {id} = await aguardarPosicaoEstavel(/** @type {number} */ (filho.pid));
+    await esperarMarcadorNoLog(filho, estado, lerLog, boot, 'boot antes de Ctrl+R');
+    const inicio = estado.log.length;
+    const lerNovosLogs = () => estado.log.slice(inicio);
+    const popups = () => procurarJanelasVisiveis(/** @type {number} */ (filho.pid)).filter(ehPopupMenuX11);
+    await enviarAltIsolado(id, 'principal com barra própria');
+    const limite = Date.now() + 5000;
+    while (!popups().length && Date.now() < limite) await esperar(100);
+    if (!popups().length) throw new Error('Ctrl+R: Alt não abriu o popup nativo do ≡.');
+    xdotool(['key', 'ctrl+shift+r']);
+    await esperar(200);
+    if (!popups().length || /\[casca-menu\] recarregar/.test(lerNovosLogs())) {
+      throw new Error('Ctrl+R: Ctrl+Shift+R não deve fechar o popup nem recarregar.');
+    }
+    xdotool(['key', 'ctrl+r']);
+    await esperarMarcadorNoLog(filho, estado, lerNovosLogs,
+      /\[casca-barra\] menu aberto[^\n]*\n[\s\S]*?\[casca-menu\] recarregar via=eval/,
+      'Ctrl+R fecha o popup antes de disparar a recarga', 5000);
+    await esperarMarcadorNoLog(filho, estado, lerNovosLogs,
+      /\[casca-menu\] recarregar via=eval[^\n]*\n[\s\S]*?desk\.sondaDispatch/,
+      'novo boot depois de Ctrl+R');
+    if (popups().length || (lerNovosLogs().match(/\[casca-menu\] recarregar via=eval/g) ?? []).length !== 1) {
+      throw new Error('Ctrl+R: esperado popup fechado e uma única recarga.');
+    }
+    console.log('[recarga-menu-linux] OK: Alt abre o popup, Ctrl+Shift+R preserva, Ctrl+R fecha e recarrega uma vez.');
+  } finally {
+    await encerrarFilho(filho);
+  }
+}
+
 async function principal() {
   if (process.platform !== 'linux') {
     throw new Error(`prova-dois-monitores-linux: recebido plataforma=${JSON.stringify(process.platform)}; esperado linux com X11/Xvfb (esta prova roda no CI Linux).`);
@@ -811,13 +860,12 @@ async function principal() {
     throw new Error('prova-dois-monitores-linux: recebido DISPLAY ausente; esperado DISPLAY do Xvfb com os dois monitores RandR.');
   }
   const {binario} = lerArgumentos(process.argv.slice(2));
-  const monitores = lerMonitoresDoDisplay();
-  /** @type {Record<string, unknown>[]} */
-  const registros = [];
-  for (const cenario of CENARIOS_DOIS_MONITORES) {
-    registros.push(await medirCenario(binario, cenario, monitores));
+  if (!process.argv.includes('--so-atalhos')) {
+    const monitores = lerMonitoresDoDisplay();
+    for (const cenario of CENARIOS_DOIS_MONITORES) await medirCenario(binario, cenario, monitores);
+    console.log(`[dois-monitores-linux] OK: ${CENARIOS_DOIS_MONITORES.length} cenário(s) com posição exata (tolerância 0 px).`);
   }
-  console.log(`[dois-monitores-linux] OK: ${registros.length} cenário(s) com posição exata (tolerância 0 px).`);
+  await provarRecargaComMenuAberto(binario);
   await provarMenuAltLinux(binario);
 }
 

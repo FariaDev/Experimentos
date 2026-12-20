@@ -665,6 +665,12 @@ fn acao_atalho_gtk(tecla: gtk::gdk::keys::Key, mods: gtk::gdk::ModifierType) -> 
 }
 
 #[cfg(target_os = "linux")]
+pub(crate) fn acao_do_evento_gtk(tecla: &gtk::gdk::EventKey) -> Option<&'static str> {
+    let mods = tecla.state() & gtk::accelerator_get_default_mod_mask();
+    acao_atalho_gtk(tecla.keyval(), mods)
+}
+
+#[cfg(target_os = "linux")]
 pub fn instalar_atalhos_gtk(app: &tauri::AppHandle) {
     use gtk::{glib::Propagation, prelude::WidgetExt};
     use tauri::Manager;
@@ -680,8 +686,7 @@ pub fn instalar_atalhos_gtk(app: &tauri::AppHandle) {
     let app = app.clone();
     // GTK só ativa o acelerador do item enquanto a barra está visível.
     gtk.connect_key_press_event(move |_, tecla| {
-        let mods = tecla.state() & gtk::accelerator_get_default_mod_mask();
-        let Some(id) = acao_atalho_gtk(tecla.keyval(), mods) else {
+        let Some(id) = acao_do_evento_gtk(tecla) else {
             return Propagation::Proceed;
         };
         tratar_clique(&app, id);
