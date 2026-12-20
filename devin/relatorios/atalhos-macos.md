@@ -122,9 +122,13 @@ Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verific
 | ⌘⌥← | Controle negativo, matéria com PDF na página 1 | Nenhuma mudança de aba; PDF permaneceu na página 1. | Nenhuma mudança de aba; PDF permaneceu na página 1. | igual |
 | ⌘⌥→ | Controle negativo, matéria com PDF na página 1 | Nenhuma mudança de aba; PDF mudou da página 1 para 2. | Nenhuma mudança de aba; PDF também mudou para a página 2. | igual |
 | ⌥ sozinho | Mesa | Não abriu menu customizado nem mudou a matéria/página. | Não abriu menu customizado nem mudou a matéria/página. | igual |
-| ⌘ + roda | Cursor sobre o PDF | Apareceu «Visualização Padrão» após o zoom. | Pendente | Pendente |
+| ⌘⇧I | PDF focado | A inversão passou de desligada para ligada no primeiro leitor, com mudança nos pixels; o segundo leitor não inverteu. | Mesmo resultado nos dois leitores. | igual |
+| ⌘⇧D | Mesa, fora do seletor de modelo | A posição vertical do campo do Tutor mudou de 557 para 551 px; o PDF não mudou. | Mesma mudança na geometria do campo, sem alteração no PDF. | igual |
+| ⌘= / ⌘+ / ⌘− | PDF focado | Zoom registrado em sequência: 100% → 120% → 140% → 120%, com mudança nos pixels. | Mesmos valores, com mudança nos pixels. | igual |
+| ⌘0 | PDF focado, zoom do leitor em 120% | Zoom do leitor permaneceu em 120%, sem alteração nos pixels amostrados. | Mesmo resultado. | igual — o teste não verifica o reset partindo de zoom nativo da janela diferente de 100%. |
+| ⌘ + roda / ⌃ + roda | Cursor sobre o PDF | ⌘ + roda passou de 120% a 100%; ⌃ + roda passou de 100% a 80%. | Mesmos valores registrados para cada gesto. | igual |
 | ← / → | PDF, fora de campo | A seta direita avançou da pág. 1 para 2; a esquerda retornou à pág. 1. | Mesmas transições registradas no título e no controle de página. | igual |
-| ⌘⌥H | Mesa com segunda janela sintética visível | A outra aplicação passou de visível a oculta; Summa continuou em primeiro plano. | Pendente | Pendente |
+| ⌘⌥H | Mesa com segunda janela sintética visível | A outra aplicação passou de visível a oculta; Summa continuou em primeiro plano. | Mesmo resultado; o processo da outra aplicação continuou vivo. | igual |
 | ⌘H | Mesa | Electron ficou oculto e Finder assumiu primeiro plano. | Tauri ficou oculto e Finder assumiu primeiro plano. | igual |
 | ⌘M | Mesa | A janela deixou de estar na lista de janelas visíveis; o PID permaneceu vivo. | A janela também sumiu da lista de janelas visíveis, com `AXMinimized=true`; o PID permaneceu vivo. | igual |
 | ⌘W | Janela restaurada e visível | A janela da Mesa continuou visível e o processo permaneceu vivo. | A janela fechou e o processo encerrou. | diferente — só o porte fechou a janela. |
@@ -133,6 +137,7 @@ Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verific
 | ⌘R | Mesa | A árvore de leitores foi reconstruída com o PDF ainda na página 2. | A árvore dos leitores foi reconstruída e o log registrou nova `primeira_pintura`. | igual |
 | ⌃⌘F | Mesa | A janela não mudou de geometria após o gesto. | A janela também não mudou de geometria; AX informou `AXFullScreen=false`. | igual — a tela cheia não foi observada com essa combinação na sessão. |
 | ⌘⌥I | Mesa, controle de DevTools | Nenhuma janela de DevTools apareceu na árvore AX. | Nenhuma janela de Web Inspector apareceu na árvore AX. | igual — nenhum inspetor abriu pelo gesto testado. |
+| ⌘⌥J | Mesa, controle de console de DevTools | Nenhuma janela de console apareceu na árvore AX. | Nenhuma janela de console apareceu na árvore AX. | igual — nenhum console abriu pelo gesto testado. |
 | ⌘⇧R | Mesa, controle de recarga forçada | Nenhuma reconstrução de leitores foi observada na sonda. | Nenhuma reconstrução de leitores nem nova primeira pintura nessa sonda. | igual — nenhum efeito de recarga confirmado para essa variante. |
 | ↑ / ↓ | Paleta | ↓ moveu a opção para Buscar estudos; ↑ voltou a Abrir PDF. | O foco AX ficou no campo da paleta; não se confirmou a mudança da opção selecionada nessa sonda. | Pendente |
 | Tab | Paleta | O foco permaneceu na paleta. | O foco permaneceu na paleta. | igual |
