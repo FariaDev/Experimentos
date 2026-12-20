@@ -1,10 +1,13 @@
 // @ts-check
 /* Item 4c: `xournalPathExecutor12` lê o wrapper `ConfigLida` de
-   `casca_config_ler` (`config.rs:558-570`) — o caminho salvo mora em
-   `config.xournalPath`, não no topo. Os quatro consumidores (exportar página
-   do caderno ×2, componentes e openXournal) recebem o caminho salvo ou o
-   autodetectado no Linux; vazio, ausente, `config: null` e o formato antigo
-   (topo) devolvem vazio, como a fiel sem alvo. */
+   `casca_config_ler` (`config.rs:558-573`): com `config.json`, o caminho
+   salvo/autodetectado mora em `config.xournalPath`; no Linux virgem
+   (`existe: false`, `config: null`), o `xournalpp` detectado chega em
+   `xournal_path_linux` (como o `seedConfig` fiel que nasce com
+   `detectXournalPath()`, `desk/config.cjs:335`). Os quatro consumidores
+   (exportar página do caderno ×2, componentes e openXournal) recebem o
+   caminho salvo ou o autodetectado; vazio, ausente, `config: null` sem
+   detecção e o formato antigo (topo) devolvem vazio, como a fiel sem alvo. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -75,12 +78,20 @@ test('openXournal usa ConfigLida.config.xournalPath salvo', async () => {
   assert.equal(ultimoArg('casca_abrir_caminho', 'caminho'), '/opt/xournalpp');
 });
 
+test('openXournal: Linux virgem (existe false, config null) usa xournal_path_linux detectado', async () => {
+  lida = {existe: false, config: null, vault_existe: false, xournal_path_linux: '/usr/bin/xournalpp'};
+  comandos.length = 0;
+  await desk.openXournal();
+  assert.equal(ultimoArg('casca_abrir_caminho', 'caminho'), '/usr/bin/xournalpp');
+});
+
 test('openXournal: vazio, ausente, config null, invoke falho e formato antigo recusam o pathMissing fiel', async () => {
   const casos = [
     {existe: true, config: {xournalPath: ''}, vault_existe: false},
     {existe: true, config: {}, vault_existe: false},
     {existe: true, config: null, vault_existe: false},
     {existe: false, config: null, vault_existe: false},
+    {existe: false, config: null, vault_existe: false, xournal_path_linux: ''},
     {xournalPath: '/legado/formato-antigo'},
   ];
   for (const caso of casos) {
@@ -100,6 +111,16 @@ test('openXournal: vazio, ausente, config null, invoke falho e formato antigo re
 
 test('components: a linha do Xournal++ recebe ConfigLida.config.xournalPath', async () => {
   lida = {existe: true, config: {xournalPath: '/usr/bin/xournalpp'}, vault_existe: false};
+  comandos.length = 0;
+  const {rows} = await desk.components({manual: false});
+  const xournal = rows.find((/** @type {any} */ r) => r.id === 'xournal');
+  assert.equal(xournal.version, '1.2.7');
+  assert.equal(xournal.hint, '');
+  assert.equal(ultimoArg('casca_xournal_versao', 'alvo'), '/usr/bin/xournalpp');
+});
+
+test('components: Linux virgem usa xournal_path_linux detectado', async () => {
+  lida = {existe: false, config: null, vault_existe: false, xournal_path_linux: '/usr/bin/xournalpp'};
   comandos.length = 0;
   const {rows} = await desk.components({manual: false});
   const xournal = rows.find((/** @type {any} */ r) => r.id === 'xournal');
@@ -134,8 +155,19 @@ test('readNotebookPage: a exportação do caderno manda ConfigLida.config.xourna
   assert.equal(ultimoArg('casca_caderno_exportar', 'xournalPath'), '/usr/bin/xournalpp');
 });
 
+test('readNotebookPage: Linux virgem exporta com o xournal_path_linux detectado', async () => {
+  lida = {existe: false, config: null, vault_existe: false, xournal_path_linux: '/usr/bin/xournalpp'};
+  await desk.init();
+  assert.equal(await desk.pickXopp(), '/tmp/caderno.xopp');
+  comandos.length = 0;
+  const r = await desk.readNotebookPage({caminho: '/tmp/caderno.xopp', pagina: 1});
+  assert.equal(r.image, 'UE5HLUZPEFRVUkE=');
+  assert.equal(ultimoArg('casca_caderno_exportar', 'xournalPath'), '/usr/bin/xournalpp');
+});
+
 test('shim-boot: nenhum leitor plano antigo de xournalPath em casca_config_ler', () => {
   const shim = fs.readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(shim, /\bcfg\?\.xournalPath\b/);
   assert.match(shim, /lida\?\.config\?\.xournalPath/);
+  assert.match(shim, /lida\?\.xournal_path_linux/);
 });

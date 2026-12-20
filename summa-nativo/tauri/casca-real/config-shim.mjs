@@ -537,13 +537,16 @@ export function normalizarConfig(bruto, opcoes = {}) {
 
 /**
  * A semente `(config.json)` de uma pasta nova: sem matérias, o `needsSetup`
- * nasce verdadeiro como na 1.5.3 virgem.
+ * nasce verdadeiro como na 1.5.3 virgem. O `xournalPath` é o detectado no
+ * Linux virgem (`casca_config_ler.xournal_path_linux`), como o
+ * `detectXournalPath()` do `seedConfig` fiel (`desk/config.cjs:335`).
  * @param {string} runtimePath
+ * @param {string} [xournalPath]
  * @returns {Record<string, any>}
  */
-export function sementeConfig(runtimePath) {
+export function sementeConfig(runtimePath, xournalPath = '') {
   return {
-    vaultPath: '', runtimePath, piPath: '', claudePath: '', xournalPath: '', opencodePath: '',
+    vaultPath: '', runtimePath, piPath: '', claudePath: '', xournalPath, opencodePath: '',
     courses: [], hiddenCourses: [], desk: normalizarDeskConfig(null),
   };
 }

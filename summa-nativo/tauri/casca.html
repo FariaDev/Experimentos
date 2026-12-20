@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-U8etHX6u/tQ5+GywRwpWQFN4pgEYVSknR6cNngXaHp8=' 'wasm-unsafe-eval' 'sha256-U8etHX6u/tQ5+GywRwpWQFN4pgEYVSknR6cNngXaHp8=' 'sha256-U8etHX6u/tQ5+GywRwpWQFN4pgEYVSknR6cNngXaHp8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-QVW8jyfNh7wPa4nne481WTi54sHte+bx1CWdik15hUA=' 'wasm-unsafe-eval' 'sha256-QVW8jyfNh7wPa4nne481WTi54sHte+bx1CWdik15hUA=' 'sha256-QVW8jyfNh7wPa4nne481WTi54sHte+bx1CWdik15hUA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -8519,13 +8519,16 @@ function normalizarConfig(bruto, opcoes = {}) {
 
 /**
  * A semente `(config.json)` de uma pasta nova: sem matérias, o `needsSetup`
- * nasce verdadeiro como na 1.5.3 virgem.
+ * nasce verdadeiro como na 1.5.3 virgem. O `xournalPath` é o detectado no
+ * Linux virgem (`casca_config_ler.xournal_path_linux`), como o
+ * `detectXournalPath()` do `seedConfig` fiel (`desk/config.cjs:335`).
  * @param {string} runtimePath
+ * @param {string} [xournalPath]
  * @returns {Record<string, any>}
  */
-function sementeConfig(runtimePath) {
+function sementeConfig(runtimePath, xournalPath = '') {
   return {
-    vaultPath: '', runtimePath, piPath: '', claudePath: '', xournalPath: '', opencodePath: '',
+    vaultPath: '', runtimePath, piPath: '', claudePath: '', xournalPath, opencodePath: '',
     courses: [], hiddenCourses: [], desk: normalizarDeskConfig(null),
   };
 }
@@ -9135,7 +9138,11 @@ function criarMetodosConfig(deps) {
     const casca = await deps.lerConfigCasca().catch(() => null);
     const virgem = casca?.virgem === true && !lida.existe;
     if (virgem || !lida.config || typeof lida.config !== 'object') {
-      configGuardada = sementeConfig(deps.dirCasca());
+      /* Instalação Linux virgem (`existe: false`, `config: null`): o Rust
+         detecta o `xournalpp` e o embarca em `xournal_path_linux`, como o
+         `seedConfig` fiel que nasce com `detectXournalPath()`. A semente
+         conserva `existe: false`/`needsSetup` do boot virgem. */
+      configGuardada = sementeConfig(deps.dirCasca(), typeof lida.xournal_path_linux === 'string' ? lida.xournal_path_linux : '');
       if (virgem) vaultExiste = false;
     } else {
       configGuardada = normalizarConfig(lida.config, {});
@@ -43037,12 +43044,14 @@ async function pdfAutorizarExecutor12(resolvido) {
 }
 
 /** O caminho do Xournal++ da config do vault (vazio = `xournalpp` do PATH).
- *  `casca_config_ler` devolve o wrapper `ConfigLida` (`config.rs:558-570`): o
- *  caminho salvo mora em `config.xournalPath`. */
+ *  `casca_config_ler` devolve o wrapper `ConfigLida` (`config.rs:558-573`): o
+ *  caminho salvo/autodetectado com `config.json` mora em `config.xournalPath`;
+ *  no Linux virgem (`existe: false`, `config: null`) o detectado chega em
+ *  `xournal_path_linux`, como o `seedConfig` fiel. */
 async function xournalPathExecutor12() {
   try {
     const lida = await invoke('casca_config_ler');
-    return String(lida?.config?.xournalPath || '');
+    return String(lida?.config?.xournalPath || lida?.xournal_path_linux || '');
   } catch {
     return '';
   }
