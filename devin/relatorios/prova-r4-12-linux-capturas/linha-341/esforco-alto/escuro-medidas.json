@@ -1,0 +1,1364 @@
+{
+  "pensando": {
+    "fiel": {
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "tema": "dark",
+      "visibilidade": "visible",
+      "erroModels": false,
+      "textoChat": "Você\n\nMostre um stream longo.\n\nO tutor está pensando…\n1s",
+      "scroll": 0,
+      "katexBlocos": 0,
+      "katexInline": 0,
+      "elementos": {
+        "coluna": {
+          "rect": [
+            800,
+            44,
+            390,
+            687
+          ],
+          "texto": "Sessão de 14/12, 15:00\nVocê\n\nMostre um stream longo.\n\nO tutor está pensando…\n1s\nPergunte…\n\nConferir\nParar\nVai junto\nLista de teste — limites\nEditar\nZ\nDeepS",
+          "aria": null,
+          "estado": null,
+          "classe": ""
+        },
+        "sessao": {
+          "rect": [
+            812,
+            52,
+            274,
+            24
+          ],
+          "texto": "Sessão de 14/12, 15:00",
+          "aria": "Sessão: Sessão de 14/12, 15:00. Abrir a lista de sessões da matéria",
+          "estado": null,
+          "classe": "session-title"
+        },
+        "chip": {
+          "rect": [
+            954.75,
+            659,
+            223.25,
+            24
+          ],
+          "texto": "Z\nDeepSeek V4.1 Flash Free\n · alto",
+          "aria": "Tutor ligado: DeepSeek V4.1 Flash Free · alto. Trocar modelo e esforço.",
+          "estado": "on",
+          "classe": "model-indicator"
+        },
+        "modelo": {
+          "rect": [
+            981.75,
+            662,
+            141.17,
+            18
+          ],
+          "texto": "DeepSeek V4.1 Flash Free",
+          "aria": null,
+          "estado": null,
+          "classe": "mi-model"
+        },
+        "esforco": {
+          "rect": [
+            1122.92,
+            662,
+            30.08,
+            18
+          ],
+          "texto": "· alto",
+          "aria": null,
+          "estado": null,
+          "classe": "mi-level"
+        },
+        "conexao": null,
+        "atividade": {
+          "rect": [
+            800,
+            487,
+            390,
+            18
+          ],
+          "texto": "",
+          "aria": null,
+          "estado": null,
+          "classe": ""
+        },
+        "pensando": {
+          "rect": [
+            812,
+            167,
+            18,
+            18
+          ],
+          "texto": "",
+          "aria": null,
+          "estado": null,
+          "classe": "work-mark"
+        },
+        "enviar": null,
+        "parar": {
+          "rect": [
+            1105.34,
+            618,
+            67.66,
+            32
+          ],
+          "texto": "Parar",
+          "aria": null,
+          "estado": null,
+          "classe": ""
+        },
+        "chat": {
+          "rect": [
+            800,
+            84,
+            390,
+            403
+          ],
+          "texto": "Você\n\nMostre um stream longo.\n\nO tutor está pensando…\n1s",
+          "aria": null,
+          "estado": null,
+          "classe": ""
+        },
+        "markdown": null,
+        "bloco": null,
+        "inline": null,
+        "lista": null,
+        "codigo": null
+      },
+      "janela": {
+        "id": "2097154",
+        "mapeada": true,
+        "x": 20,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    },
+    "porte": {
+      "erroModels": false,
+      "tema": "dark",
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "katexInline": 0,
+      "visibilidade": "visible",
+      "textoChat": "Você\nMostre um stream longo.\n\n\nO tutor está pensando…\n1s\n",
+      "elementos": {
+        "sessao": {
+          "rect": [
+            812,
+            52,
+            274,
+            24
+          ],
+          "texto": "Sessão de 14/12 15:00",
+          "estado": null,
+          "classe": "session-title",
+          "aria": "Sessão: Sessão de 14/12 15:00. Abrir a lista de sessões da matéria"
+        },
+        "chat": {
+          "rect": [
+            800,
+            84,
+            390,
+            195.5
+          ],
+          "texto": "Você\nMostre um stream longo.\n\n\nO tutor está pensando…\n1s",
+          "estado": null,
+          "classe": "",
+          "aria": null
+        },
+        "esforco": {
+          "rect": [
+            1123.09,
+            662,
+            29.91,
+            18
+          ],
+          "texto": "· alto",
+          "estado": null,
+          "classe": "mi-level",
+          "aria": null
+        },
+        "lista": null,
+        "chip": {
+          "rect": [
+            953.39,
+            659,
+            224.61,
+            24
+          ],
+          "texto": "Z\nDeepSeek V4.1 Flash Free\n · alto",
+          "estado": "on",
+          "classe": "model-indicator",
+          "aria": "Tutor ligado: DeepSeek V4.1 Flash Free · alto. Trocar modelo e esforço."
+        },
+        "pensando": {
+          "rect": [
+            812,
+            167,
+            18,
+            18
+          ],
+          "texto": "",
+          "estado": null,
+          "classe": "work-mark",
+          "aria": null
+        },
+        "inline": null,
+        "enviar": null,
+        "parar": {
+          "rect": [
+            1103.23,
+            618,
+            69.77,
+            32
+          ],
+          "texto": "Parar",
+          "estado": null,
+          "classe": "",
+          "aria": null
+        },
+        "coluna": {
+          "rect": [
+            800,
+            44,
+            390,
+            687
+          ],
+          "texto": "Sessão de 14/12 15:00\n\n\n\nVocê\nMostre um stream longo.\n\n\nO tutor está pensando…\n1s\nPergunte aqui.\n\nPergunte…\n\n\nConferir\n\n\nParar\n\nVai junto\nLista de teste — ",
+          "estado": null,
+          "classe": "",
+          "aria": null
+        },
+        "bloco": null,
+        "modelo": {
+          "rect": [
+            980.39,
+            662,
+            142.7,
+            18
+          ],
+          "texto": "DeepSeek V4.1 Flash Free",
+          "estado": null,
+          "classe": "mi-model",
+          "aria": null
+        },
+        "codigo": null,
+        "markdown": null,
+        "atividade": {
+          "rect": [
+            800,
+            487,
+            390,
+            18
+          ],
+          "texto": "",
+          "estado": null,
+          "classe": "",
+          "aria": null
+        },
+        "conexao": null
+      },
+      "scroll": 0,
+      "katexBlocos": 0,
+      "janela": {
+        "id": "12582915",
+        "mapeada": true,
+        "x": 1240,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    }
+  },
+  "streaming": {
+    "fiel": {
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "tema": "dark",
+      "visibilidade": "visible",
+      "erroModels": false,
+      "textoChat": "Você\n\nMostre um stream longo.\n\nTutor\nPasso 1\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n1\n+\n0\nf(x)=x\n1\n+0 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n\n∫\n0\n1\n𝑥\n1\n \n𝑑\n𝑥\n=\n1\n2\n∫\n0\n1\n\t​\n\nx\n1\ndx=\n2\n1\n\t​\n\n\nUm trecho de código para fixar:\n\nJS\nconst derivada = (x) => 1 * x ** 0;\n\nPa",
+      "scroll": 109,
+      "katexBlocos": 1,
+      "katexInline": 1,
+      "elementos": {
+        "coluna": {
+          "rect": [
+            800,
+            44,
+            390,
+            687
+          ],
+          "texto": "Sessão de 14/12, 15:00\nVocê\n\nMostre um stream longo.\n\nTutor\nPasso 1\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n1\n+\n0\nf(x)=x\n1\n+0 e conferir o sinal.\n\nderiv",
+          "aria": null,
+          "estado": null,
+          "classe": ""
+        },
+        "sessao": {
+          "rect": [
+            812,
+            52,
+            274,
+            24
+          ],
+          "texto": "Sessão de 14/12, 15:00",
+          "aria": "Sessão: Sessão de 14/12, 15:00. Abrir a lista de sessões da matéria",
+          "estado": null,
+          "classe": "session-title"
+        },
+        "chip": {
+          "rect": [
+            954.75,
+            659,
+            223.25,
+            24
+          ],
+          "texto": "Z\nDeepSeek V4.1 Flash Free\n · alto",
+          "aria": "Tutor ligado: DeepSeek V4.1 Flash Free · alto. Trocar modelo e esforço.",
+          "estado": "on",
+          "classe": "model-indicator"
+        },
+        "modelo": {
+          "rect": [
+            981.75,
+            662,
+            141.17,
+            18
+          ],
+          "texto": "DeepSeek V4.1 Flash Free",
+          "aria": null,
+          "estado": null,
+          "classe": "mi-model"
+        },
+        "esforco": {
+          "rect": [
+            1122.92,
+            662,
+            30.08,
+            18
+          ],
+          "texto": "· alto",
+          "aria": null,
+          "estado": null,
+          "classe": "mi-level"
+        },
+        "conexao": null,
+        "atividade": {
+          "rect": [
+            800,
+            487,
+            390,
+            18
+          ],
+          "texto": "O tutor está pensando… · 5s",
+          "aria": null,
+          "estado": null,
+          "classe": ""
+        },
+        "pensando": null,
+        "enviar": null,
+        "parar": {
+          "rect": [
+            1105.34,
+            618,
+            67.66,
+            32
+          ],
+          "texto": "Parar",
+          "aria": null,
+          "estado": null,
+          "classe": ""
+        },
+        "chat": {
+          "rect": [
+            800,
+            84,
+            390,
+            403
+          ],
+          "texto": "Você\n\nMostre um stream longo.\n\nTutor\nPasso 1\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n1\n+\n0\nf(x)=x\n1\n+0 e conferir o sinal.\n\nderive termo a termo\nsimplif",
+          "aria": null,
+          "estado": null,
+          "classe": ""
+        },
+        "markdown": {
+          "rect": [
+            812,
+            53,
+            356,
+            21.59
+          ],
+          "texto": "Passo 1",
+          "aria": null,
+          "estado": null,
+          "classe": ""
+        },
+        "bloco": {
+          "rect": [
+            812,
+            230.59,
+            356,
+            52.94
+          ],
+          "texto": "∫\n0\n1\n𝑥\n1\n \n𝑑\n𝑥\n=\n1\n2\n∫\n0\n1\n\t​\n\nx\n1\ndx=\n2\n1\n\t​",
+          "aria": null,
+          "estado": null,
+          "classe": "katex-display"
+        },
+        "inline": {
+          "rect": [
+            972.61,
+            81.59,
+            108.44,
+            21
+          ],
+          "texto": "𝑓\n(\n𝑥\n)\n=\n𝑥\n1\n+\n0\nf(x)=x\n1\n+0",
+          "aria": null,
+          "estado": null,
+          "classe": "katex"
+        },
+        "lista": {
+          "rect": [
+            812,
+            143.59,
+            356,
+            72
+          ],
+          "texto": "derive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim",
+          "aria": null,
+          "estado": null,
+          "classe": ""
+        },
+        "codigo": {
+          "rect": [
+            813,
+            360.53,
+            354,
+            48.25
+          ],
+          "texto": "const derivada = (x) => 1 * x ** 0;",
+          "aria": null,
+          "estado": null,
+          "classe": "hl"
+        }
+      },
+      "janela": {
+        "id": "2097154",
+        "mapeada": true,
+        "x": 20,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    },
+    "porte": {
+      "erroModels": false,
+      "tema": "dark",
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "katexInline": 1,
+      "visibilidade": "visible",
+      "textoChat": "Você\nMostre um stream longo.\n\nTutor\nPasso 1\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n1\n+\n0\nf(x)=x \n1\n +0 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira\n\n\n",
+      "elementos": {
+        "sessao": {
+          "rect": [
+            812,
+            52,
+            274,
+            24
+          ],
+          "texto": "Sessão de 14/12 15:00",
+          "estado": null,
+          "classe": "session-title",
+          "aria": "Sessão: Sessão de 14/12 15:00. Abrir a lista de sessões da matéria"
+        },
+        "chat": {
+          "rect": [
+            800,
+            84,
+            390,
+            195.5
+          ],
+          "texto": "Você\nMostre um stream longo.\n\nTutor\nPasso 1\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n1\n+\n0\nf(x)=x \n1\n +0 e conferir o sinal.\n\nderive termo a termo\nsimplifiqu",
+          "estado": null,
+          "classe": "",
+          "aria": null
+        },
+        "esforco": {
+          "rect": [
+            1123.09,
+            662,
+            29.91,
+            18
+          ],
+          "texto": "· alto",
+          "estado": null,
+          "classe": "mi-level",
+          "aria": null
+        },
+        "lista": {
+          "rect": [
+            812,
+            183.03,
+            366,
+            72
+          ],
+          "texto": "derive termo a termo\nsimplifique antes de substituir\nconfira",
+          "estado": null,
+          "classe": "",
+          "aria": null
+        },
+        "chip": {
+          "rect": [
+            953.39,
+            659,
+            224.61,
+            24
+          ],
+          "texto": "Z\nDeepSeek V4.1 Flash Free\n · alto",
+          "estado": "on",
+          "classe": "model-indicator",
+          "aria": "Tutor ligado: DeepSeek V4.1 Flash Free · alto. Trocar modelo e esforço."
+        },
+        "pensando": null,
+        "inline": {
+          "rect": [
+            977.85,
+            122.03,
+            105.22,
+            19
+          ],
+          "texto": "f\n(\nx\n)\n=\nx\n1\n+\n0\nf(x)=x \n1\n +0",
+          "estado": null,
+          "classe": "katex",
+          "aria": null
+        },
+        "enviar": null,
+        "parar": {
+          "rect": [
+            1103.23,
+            618,
+            69.77,
+            32
+          ],
+          "texto": "Parar",
+          "estado": null,
+          "classe": "",
+          "aria": null
+        },
+        "coluna": {
+          "rect": [
+            800,
+            44,
+            390,
+            687
+          ],
+          "texto": "Sessão de 14/12 15:00\n\n\n\nVocê\nMostre um stream longo.\n\nTutor\nPasso 1\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n1\n+\n0\nf(x)=x \n1\n +0 e conferir o sinal.\n\nderive",
+          "estado": null,
+          "classe": "",
+          "aria": null
+        },
+        "bloco": null,
+        "modelo": {
+          "rect": [
+            980.39,
+            662,
+            142.7,
+            18
+          ],
+          "texto": "DeepSeek V4.1 Flash Free",
+          "estado": null,
+          "classe": "mi-model",
+          "aria": null
+        },
+        "codigo": null,
+        "markdown": {
+          "rect": [
+            812,
+            93.03,
+            366,
+            21
+          ],
+          "texto": "Passo 1",
+          "estado": null,
+          "classe": "",
+          "aria": null
+        },
+        "atividade": {
+          "rect": [
+            800,
+            487,
+            390,
+            18
+          ],
+          "texto": "O tutor está pensando… · 4s",
+          "estado": null,
+          "classe": "",
+          "aria": null
+        },
+        "conexao": null
+      },
+      "scroll": 69,
+      "katexBlocos": 0,
+      "janela": {
+        "id": "12582915",
+        "mapeada": true,
+        "x": 1240,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    }
+  },
+  "streaming-avancado": {
+    "fiel": {
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "tema": "dark",
+      "visibilidade": "visible",
+      "erroModels": false,
+      "textoChat": "Tutor\nPasso 1\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n1\n+\n0\nf(x)=x\n1\n+0 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n\n∫\n0\n1\n𝑥\n1\n \n𝑑\n𝑥\n=\n1\n2\n∫\n0\n1\n\t​\n\nx\n1\ndx=\n2\n1\n\t​\n\n\nUm trecho de código para fixar:\n\nJS\nconst derivada = (x) => 1 * x ** 0;\n\nPasso 2\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n2\n+\n1\nf(x)=x\n2\n+1 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n\n∫\n0\n1\n𝑥\n2\n \n𝑑\n𝑥\n=\n1\n3\n∫\n0\n1\n\t​\n\nx\n2\ndx=\n3\n1\n\t​\n\n\nUm trecho de código para fixar:\n\nJS\nconst derivada = (x) => 2 * x ** 1;\n\nPasso 3\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n3\n+\n2\nf(x)=x\n3\n+2 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n\n∫\n0\n1\n𝑥\n3\n \n𝑑\n𝑥\n=\n1\n4\n∫\n0\n1\n\t​\n\nx\n3\ndx=\n4\n1\n\t​\n\n\nUm trecho de código para fixar:\n\nJS\nconst derivada = (x) => 3 * x ** 2;\n\nPasso 4\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n4\n+\n3\nf(x)=x\n4\n+3 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n\n∫\n0\n1\n𝑥\n4\n \n𝑑\n𝑥\n=\n1\n5\n∫\n0\n1\n\t​\n\nx\n4\ndx=\n5\n1\n\t​\n\n\nUm trecho de código para fixar:\n\nJS\nconst derivada = (x) => 4 * x ** 3;\n\nPasso 5\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n5\n+\n4\nf(x)=x\n5\n+4 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n\n$",
+      "scroll": 1410,
+      "katexBlocos": 4,
+      "katexInline": 5,
+      "elementos": {
+        "coluna": {
+          "rect": [
+            800,
+            44,
+            390,
+            687
+          ],
+          "texto": "Sessão de 14/12, 15:00\nTutor\nPasso 1\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n1\n+\n0\nf(x)=x\n1\n+0 e conferir o sinal.\n\nderive termo a termo\nsimplifique ant",
+          "aria": null,
+          "estado": null,
+          "classe": ""
+        },
+        "sessao": {
+          "rect": [
+            812,
+            52,
+            274,
+            24
+          ],
+          "texto": "Sessão de 14/12, 15:00",
+          "aria": "Sessão: Sessão de 14/12, 15:00. Abrir a lista de sessões da matéria",
+          "estado": null,
+          "classe": "session-title"
+        },
+        "chip": {
+          "rect": [
+            954.75,
+            659,
+            223.25,
+            24
+          ],
+          "texto": "Z\nDeepSeek V4.1 Flash Free\n · alto",
+          "aria": "Tutor ligado: DeepSeek V4.1 Flash Free · alto. Trocar modelo e esforço.",
+          "estado": "on",
+          "classe": "model-indicator"
+        },
+        "modelo": {
+          "rect": [
+            981.75,
+            662,
+            141.17,
+            18
+          ],
+          "texto": "DeepSeek V4.1 Flash Free",
+          "aria": null,
+          "estado": null,
+          "classe": "mi-model"
+        },
+        "esforco": {
+          "rect": [
+            1122.92,
+            662,
+            30.08,
+            18
+          ],
+          "texto": "· alto",
+          "aria": null,
+          "estado": null,
+          "classe": "mi-level"
+        },
+        "conexao": null,
+        "atividade": {
+          "rect": [
+            800,
+            487,
+            390,
+            18
+          ],
+          "texto": "O tutor está pensando… · 12s",
+          "aria": null,
+          "estado": null,
+          "classe": ""
+        },
+        "pensando": null,
+        "enviar": null,
+        "parar": {
+          "rect": [
+            1105.34,
+            618,
+            67.66,
+            32
+          ],
+          "texto": "Parar",
+          "aria": null,
+          "estado": null,
+          "classe": ""
+        },
+        "chat": {
+          "rect": [
+            800,
+            84,
+            390,
+            403
+          ],
+          "texto": "Tutor\nPasso 1\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n1\n+\n0\nf(x)=x\n1\n+0 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfir",
+          "aria": null,
+          "estado": null,
+          "classe": ""
+        },
+        "markdown": {
+          "rect": [
+            812,
+            -1248,
+            356,
+            21.59
+          ],
+          "texto": "Passo 1",
+          "aria": null,
+          "estado": null,
+          "classe": ""
+        },
+        "bloco": {
+          "rect": [
+            812,
+            -1070.41,
+            356,
+            52.94
+          ],
+          "texto": "∫\n0\n1\n𝑥\n1\n \n𝑑\n𝑥\n=\n1\n2\n∫\n0\n1\n\t​\n\nx\n1\ndx=\n2\n1\n\t​",
+          "aria": null,
+          "estado": null,
+          "classe": "katex-display"
+        },
+        "inline": {
+          "rect": [
+            972.61,
+            -1219.41,
+            108.44,
+            21
+          ],
+          "texto": "𝑓\n(\n𝑥\n)\n=\n𝑥\n1\n+\n0\nf(x)=x\n1\n+0",
+          "aria": null,
+          "estado": null,
+          "classe": "katex"
+        },
+        "lista": {
+          "rect": [
+            812,
+            -1157.41,
+            356,
+            72
+          ],
+          "texto": "derive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim",
+          "aria": null,
+          "estado": null,
+          "classe": ""
+        },
+        "codigo": {
+          "rect": [
+            813,
+            -940.47,
+            354,
+            48.25
+          ],
+          "texto": "const derivada = (x) => 1 * x ** 0;",
+          "aria": null,
+          "estado": null,
+          "classe": "hl"
+        }
+      },
+      "janela": {
+        "id": "2097154",
+        "mapeada": true,
+        "x": 20,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    },
+    "porte": {
+      "erroModels": false,
+      "tema": "dark",
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "katexInline": 4,
+      "visibilidade": "visible",
+      "textoChat": "Você\nMostre um stream longo.\n\nTutor\nPasso 1\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n1\n+\n0\nf(x)=x \n1\n +0 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n∫\n0\n1\nx\n1\n \nd\nx\n=\n1\n2\n∫ \n0\n1\n​\t\n x \n1\n dx= \n2\n1\n​\t\n \n\nUm trecho de código para fixar:\n\nJS\n\nconst derivada = (x) => 1 * x ** 0;\nPasso 2\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n2\n+\n1\nf(x)=x \n2\n +1 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n∫\n0\n1\nx\n2\n \nd\nx\n=\n1\n3\n∫ \n0\n1\n​\t\n x \n2\n dx= \n3\n1\n​\t\n \n\nUm trecho de código para fixar:\n\nJS\n\nconst derivada = (x) => 2 * x ** 1;\nPasso 3\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n3\n+\n2\nf(x)=x \n3\n +2 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n∫\n0\n1\nx\n3\n \nd\nx\n=\n1\n4\n∫ \n0\n1\n​\t\n x \n3\n dx= \n4\n1\n​\t\n \n\nUm trecho de código para fixar:\n\nJS\n\nconst derivada = (x) => 3 * x ** 2;\nPasso 4\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n4\n+\n3\nf(x)=x \n4\n +3 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n∫\n0\n1\nx\n4\n \nd\nx\n=\n1\n5\n∫ \n0\n1\n​\t\n x \n4\n dx= \n5\n1\n​\t\n \n\nUm trecho de código para fixar:\n\nJS\n\nconst derivada = (x) => 4 * x ** 3;\nPasso 5\nA ideia\n\n\n\n",
+      "elementos": {
+        "sessao": {
+          "rect": [
+            812,
+            52,
+            274,
+            24
+          ],
+          "texto": "Sessão de 14/12 15:00",
+          "estado": null,
+          "classe": "session-title",
+          "aria": "Sessão: Sessão de 14/12 15:00. Abrir a lista de sessões da matéria"
+        },
+        "chat": {
+          "rect": [
+            800,
+            84,
+            390,
+            403
+          ],
+          "texto": "Você\nMostre um stream longo.\n\nTutor\nPasso 1\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n1\n+\n0\nf(x)=x \n1\n +0 e conferir o sinal.\n\nderive termo a termo\nsimplifiqu",
+          "estado": null,
+          "classe": "",
+          "aria": null
+        },
+        "esforco": {
+          "rect": [
+            1123.09,
+            662,
+            29.91,
+            18
+          ],
+          "texto": "· alto",
+          "estado": null,
+          "classe": "mi-level",
+          "aria": null
+        },
+        "lista": {
+          "rect": [
+            812,
+            -1002,
+            366,
+            72
+          ],
+          "texto": "derive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim",
+          "estado": null,
+          "classe": "",
+          "aria": null
+        },
+        "chip": {
+          "rect": [
+            953.39,
+            659,
+            224.61,
+            24
+          ],
+          "texto": "Z\nDeepSeek V4.1 Flash Free\n · alto",
+          "estado": "on",
+          "classe": "model-indicator",
+          "aria": "Tutor ligado: DeepSeek V4.1 Flash Free · alto. Trocar modelo e esforço."
+        },
+        "pensando": null,
+        "inline": {
+          "rect": [
+            977.85,
+            -1064,
+            108.03,
+            21
+          ],
+          "texto": "f\n(\nx\n)\n=\nx\n1\n+\n0\nf(x)=x \n1\n +0",
+          "estado": null,
+          "classe": "katex",
+          "aria": null
+        },
+        "enviar": null,
+        "parar": {
+          "rect": [
+            1103.23,
+            618,
+            69.77,
+            32
+          ],
+          "texto": "Parar",
+          "estado": null,
+          "classe": "",
+          "aria": null
+        },
+        "coluna": {
+          "rect": [
+            800,
+            44,
+            390,
+            687
+          ],
+          "texto": "Sessão de 14/12 15:00\n\n\n\nVocê\nMostre um stream longo.\n\nTutor\nPasso 1\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n1\n+\n0\nf(x)=x \n1\n +0 e conferir o sinal.\n\nderive",
+          "estado": null,
+          "classe": "",
+          "aria": null
+        },
+        "bloco": {
+          "rect": [
+            812,
+            -915,
+            366,
+            52.94
+          ],
+          "texto": "∫\n0\n1\nx\n1\n \nd\nx\n=\n1\n2\n∫ \n0\n1\n​\t\n x \n1\n dx= \n2\n1\n​",
+          "estado": null,
+          "classe": "katex-display",
+          "aria": null
+        },
+        "modelo": {
+          "rect": [
+            980.39,
+            662,
+            142.7,
+            18
+          ],
+          "texto": "DeepSeek V4.1 Flash Free",
+          "estado": null,
+          "classe": "mi-model",
+          "aria": null
+        },
+        "codigo": {
+          "rect": [
+            813,
+            -785.06,
+            364,
+            47.5
+          ],
+          "texto": "const derivada = (x) => 1 * x ** 0;",
+          "estado": null,
+          "classe": "hl",
+          "aria": null
+        },
+        "markdown": {
+          "rect": [
+            812,
+            -1092,
+            366,
+            21
+          ],
+          "texto": "Passo 1",
+          "estado": null,
+          "classe": "",
+          "aria": null
+        },
+        "atividade": {
+          "rect": [
+            800,
+            487,
+            390,
+            18
+          ],
+          "texto": "O tutor está pensando… · 10s",
+          "estado": null,
+          "classe": "",
+          "aria": null
+        },
+        "conexao": null
+      },
+      "scroll": 1254,
+      "katexBlocos": 4,
+      "janela": {
+        "id": "12582915",
+        "mapeada": true,
+        "x": 1240,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    }
+  },
+  "concluido": {
+    "fiel": {
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "tema": "dark",
+      "visibilidade": "visible",
+      "erroModels": false,
+      "textoChat": "Você\n\nMostre um stream longo.\n\nTutor\nPasso 1\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n1\n+\n0\nf(x)=x\n1\n+0 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n\n∫\n0\n1\n𝑥\n1\n \n𝑑\n𝑥\n=\n1\n2\n∫\n0\n1\n\t​\n\nx\n1\ndx=\n2\n1\n\t​\n\n\nUm trecho de código para fixar:\n\nJS\nconst derivada = (x) => 1 * x ** 0;\n\nPasso 2\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n2\n+\n1\nf(x)=x\n2\n+1 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n\n∫\n0\n1\n𝑥\n2\n \n𝑑\n𝑥\n=\n1\n3\n∫\n0\n1\n\t​\n\nx\n2\ndx=\n3\n1\n\t​\n\n\nUm trecho de código para fixar:\n\nJS\nconst derivada = (x) => 2 * x ** 1;\n\nPasso 3\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n3\n+\n2\nf(x)=x\n3\n+2 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n\n∫\n0\n1\n𝑥\n3\n \n𝑑\n𝑥\n=\n1\n4\n∫\n0\n1\n\t​\n\nx\n3\ndx=\n4\n1\n\t​\n\n\nUm trecho de código para fixar:\n\nJS\nconst derivada = (x) => 3 * x ** 2;\n\nPasso 4\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n4\n+\n3\nf(x)=x\n4\n+3 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n\n∫\n0\n1\n𝑥\n4\n \n𝑑\n𝑥\n=\n1\n5\n∫\n0\n1\n\t​\n\nx\n4\ndx=\n5\n1\n\t​\n\n\nUm trecho de código para fixar:\n\nJS\nconst derivada = (x) => 4 * x ** 3;\n\nPasso 5\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n5\n+\n4\nf(x)=x\n5\n+4 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n\n∫\n0\n1\n𝑥\n5\n \n𝑑\n𝑥\n=\n1\n6\n∫\n0\n1\n\t​\n\nx\n5\ndx=\n6\n1\n\t​\n\n\nUm trecho de código para fixar:\n\nJS\nconst derivada = (x) => 5 * x ** 4;\n\nPasso 6\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n6\n+\n5\nf(x)=x\n6\n+5 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n\n∫\n0\n1\n𝑥\n6\n \n𝑑\n𝑥\n=\n1\n7\n∫\n0\n1\n\t​\n\nx\n6\ndx=\n7\n1\n\t​\n\n\nUm trecho de código para fixar:\n\nJS\nconst derivada = (x) => 6 * x ** 5;\n\nPasso 7\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n7\n+\n6\nf(x)=x\n7\n+6 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n\n∫\n0\n1\n𝑥\n7\n \n𝑑\n𝑥\n=\n1\n8\n∫\n0\n1\n\t​\n\nx\n7\ndx=\n8\n1\n\t​\n\n\nUm trecho de código para fixar:\n\nJS\nconst derivada = (x) => 7 * x ** 6;\n\nPasso 8\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n8\n+\n7\nf(x)=x\n8\n+7 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n\n∫\n0\n1\n𝑥\n8\n \n𝑑\n𝑥\n=\n1\n9\n∫\n0\n1\n\t​\n\nx\n8\ndx=\n9\n1\n\t​\n\n\nUm trecho de código para fixar:\n\nJS\nconst derivada = (x) => 8 * x ** 7;\n\nPasso 9\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n9\n+\n8\nf(x)=x\n9\n+8 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n\n∫\n0\n1\n𝑥\n9\n \n𝑑\n𝑥\n=\n1\n10\n∫\n0\n1\n\t​\n\nx\n9\ndx=\n10\n1\n\t​\n\n\nUm trecho de código para fixar:\n\nJS\nconst derivada = (x) => 9 * x ** 8;\n\nPasso 10\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n10\n+\n9\nf(x)=x\n10\n+9 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n\n∫\n0\n1\n𝑥\n10\n \n𝑑\n𝑥\n=\n1\n11\n∫\n0\n1\n\t​\n\nx\n10\ndx=\n11\n1\n\t​\n\n\nUm trecho de código para fixar:\n\nJS\nconst derivada = (x) => 10 * x ** 9;\n\nPasso 11\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n11\n+\n10\nf(x)=x\n11\n+10 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n\n∫\n0\n1\n𝑥\n11\n \n𝑑\n𝑥\n=\n1\n12\n∫\n0\n1\n\t​\n\nx\n11\ndx=\n12\n1\n\t​\n\n\nUm trecho de código para fixar:\n\nJS\nconst derivada = (x) => 11 * x ** 10;\n\nPasso 12\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n12\n+\n11\nf(x)=x\n12\n+11 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n\n∫\n0\n1\n𝑥\n12\n \n𝑑\n𝑥\n=\n1\n13\n∫\n0\n1\n\t​\n\nx\n12\ndx=\n13\n1\n\t​\n\n\nUm trecho de código para fixar:\n\nJS\nconst derivada = (x) => 12 * x ** 11;\n\n\nFim da resposta longa do tutor.\n\n17:02",
+      "scroll": 0,
+      "katexBlocos": 12,
+      "katexInline": 12,
+      "elementos": {
+        "coluna": {
+          "rect": [
+            800,
+            44,
+            390,
+            687
+          ],
+          "texto": "Sessão de 14/12, 15:00\nVocê\n\nMostre um stream longo.\n\nTutor\nPasso 1\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n1\n+\n0\nf(x)=x\n1\n+0 e conferir o sinal.\n\nderiv",
+          "aria": null,
+          "estado": null,
+          "classe": ""
+        },
+        "sessao": {
+          "rect": [
+            812,
+            52,
+            274,
+            24
+          ],
+          "texto": "Sessão de 14/12, 15:00",
+          "aria": "Sessão: Sessão de 14/12, 15:00. Abrir a lista de sessões da matéria",
+          "estado": null,
+          "classe": "session-title"
+        },
+        "chip": {
+          "rect": [
+            954.75,
+            659,
+            223.25,
+            24
+          ],
+          "texto": "Z\nDeepSeek V4.1 Flash Free\n · alto",
+          "aria": "Tutor ligado: DeepSeek V4.1 Flash Free · alto. Trocar modelo e esforço.",
+          "estado": "on",
+          "classe": "model-indicator"
+        },
+        "modelo": {
+          "rect": [
+            981.75,
+            662,
+            141.17,
+            18
+          ],
+          "texto": "DeepSeek V4.1 Flash Free",
+          "aria": null,
+          "estado": null,
+          "classe": "mi-model"
+        },
+        "esforco": {
+          "rect": [
+            1122.92,
+            662,
+            30.08,
+            18
+          ],
+          "texto": "· alto",
+          "aria": null,
+          "estado": null,
+          "classe": "mi-level"
+        },
+        "conexao": null,
+        "atividade": {
+          "rect": [
+            800,
+            487,
+            390,
+            18
+          ],
+          "texto": "",
+          "aria": null,
+          "estado": null,
+          "classe": ""
+        },
+        "pensando": null,
+        "enviar": {
+          "rect": [
+            1141,
+            618,
+            32,
+            32
+          ],
+          "texto": "",
+          "aria": "Enviar mensagem",
+          "estado": null,
+          "classe": ""
+        },
+        "parar": null,
+        "chat": {
+          "rect": [
+            800,
+            84,
+            390,
+            403
+          ],
+          "texto": "Você\n\nMostre um stream longo.\n\nTutor\nPasso 1\n\nA ideia central é aplicar \n𝑓\n(\n𝑥\n)\n=\n𝑥\n1\n+\n0\nf(x)=x\n1\n+0 e conferir o sinal.\n\nderive termo a termo\nsimplif",
+          "aria": null,
+          "estado": null,
+          "classe": ""
+        },
+        "markdown": {
+          "rect": [
+            812,
+            162,
+            356,
+            21.59
+          ],
+          "texto": "Passo 1",
+          "aria": null,
+          "estado": null,
+          "classe": ""
+        },
+        "bloco": {
+          "rect": [
+            812,
+            339.59,
+            356,
+            52.94
+          ],
+          "texto": "∫\n0\n1\n𝑥\n1\n \n𝑑\n𝑥\n=\n1\n2\n∫\n0\n1\n\t​\n\nx\n1\ndx=\n2\n1\n\t​",
+          "aria": null,
+          "estado": null,
+          "classe": "katex-display"
+        },
+        "inline": {
+          "rect": [
+            972.61,
+            190.59,
+            108.44,
+            21
+          ],
+          "texto": "𝑓\n(\n𝑥\n)\n=\n𝑥\n1\n+\n0\nf(x)=x\n1\n+0",
+          "aria": null,
+          "estado": null,
+          "classe": "katex"
+        },
+        "lista": {
+          "rect": [
+            812,
+            252.59,
+            356,
+            72
+          ],
+          "texto": "derive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim",
+          "aria": null,
+          "estado": null,
+          "classe": ""
+        },
+        "codigo": {
+          "rect": [
+            813,
+            469.53,
+            354,
+            48.25
+          ],
+          "texto": "const derivada = (x) => 1 * x ** 0;",
+          "aria": null,
+          "estado": null,
+          "classe": "hl"
+        }
+      },
+      "janela": {
+        "id": "2097154",
+        "mapeada": true,
+        "x": 20,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    },
+    "porte": {
+      "erroModels": false,
+      "tema": "dark",
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "katexInline": 12,
+      "visibilidade": "visible",
+      "textoChat": "Você\nMostre um stream longo.\n\nTutor\nPasso 1\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n1\n+\n0\nf(x)=x \n1\n +0 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n∫\n0\n1\nx\n1\n \nd\nx\n=\n1\n2\n∫ \n0\n1\n​\t\n x \n1\n dx= \n2\n1\n​\t\n \n\nUm trecho de código para fixar:\n\nJS\n\nconst derivada = (x) => 1 * x ** 0;\nPasso 2\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n2\n+\n1\nf(x)=x \n2\n +1 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n∫\n0\n1\nx\n2\n \nd\nx\n=\n1\n3\n∫ \n0\n1\n​\t\n x \n2\n dx= \n3\n1\n​\t\n \n\nUm trecho de código para fixar:\n\nJS\n\nconst derivada = (x) => 2 * x ** 1;\nPasso 3\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n3\n+\n2\nf(x)=x \n3\n +2 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n∫\n0\n1\nx\n3\n \nd\nx\n=\n1\n4\n∫ \n0\n1\n​\t\n x \n3\n dx= \n4\n1\n​\t\n \n\nUm trecho de código para fixar:\n\nJS\n\nconst derivada = (x) => 3 * x ** 2;\nPasso 4\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n4\n+\n3\nf(x)=x \n4\n +3 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n∫\n0\n1\nx\n4\n \nd\nx\n=\n1\n5\n∫ \n0\n1\n​\t\n x \n4\n dx= \n5\n1\n​\t\n \n\nUm trecho de código para fixar:\n\nJS\n\nconst derivada = (x) => 4 * x ** 3;\nPasso 5\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n5\n+\n4\nf(x)=x \n5\n +4 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n∫\n0\n1\nx\n5\n \nd\nx\n=\n1\n6\n∫ \n0\n1\n​\t\n x \n5\n dx= \n6\n1\n​\t\n \n\nUm trecho de código para fixar:\n\nJS\n\nconst derivada = (x) => 5 * x ** 4;\nPasso 6\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n6\n+\n5\nf(x)=x \n6\n +5 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n∫\n0\n1\nx\n6\n \nd\nx\n=\n1\n7\n∫ \n0\n1\n​\t\n x \n6\n dx= \n7\n1\n​\t\n \n\nUm trecho de código para fixar:\n\nJS\n\nconst derivada = (x) => 6 * x ** 5;\nPasso 7\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n7\n+\n6\nf(x)=x \n7\n +6 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n∫\n0\n1\nx\n7\n \nd\nx\n=\n1\n8\n∫ \n0\n1\n​\t\n x \n7\n dx= \n8\n1\n​\t\n \n\nUm trecho de código para fixar:\n\nJS\n\nconst derivada = (x) => 7 * x ** 6;\nPasso 8\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n8\n+\n7\nf(x)=x \n8\n +7 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n∫\n0\n1\nx\n8\n \nd\nx\n=\n1\n9\n∫ \n0\n1\n​\t\n x \n8\n dx= \n9\n1\n​\t\n \n\nUm trecho de código para fixar:\n\nJS\n\nconst derivada = (x) => 8 * x ** 7;\nPasso 9\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n9\n+\n8\nf(x)=x \n9\n +8 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n∫\n0\n1\nx\n9\n \nd\nx\n=\n1\n10\n∫ \n0\n1\n​\t\n x \n9\n dx= \n10\n1\n​\t\n \n\nUm trecho de código para fixar:\n\nJS\n\nconst derivada = (x) => 9 * x ** 8;\nPasso 10\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n10\n+\n9\nf(x)=x \n10\n +9 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n∫\n0\n1\nx\n10\n \nd\nx\n=\n1\n11\n∫ \n0\n1\n​\t\n x \n10\n dx= \n11\n1\n​\t\n \n\nUm trecho de código para fixar:\n\nJS\n\nconst derivada = (x) => 10 * x ** 9;\nPasso 11\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n11\n+\n10\nf(x)=x \n11\n +10 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n∫\n0\n1\nx\n11\n \nd\nx\n=\n1\n12\n∫ \n0\n1\n​\t\n x \n11\n dx= \n12\n1\n​\t\n \n\nUm trecho de código para fixar:\n\nJS\n\nconst derivada = (x) => 11 * x ** 10;\nPasso 12\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n12\n+\n11\nf(x)=x \n12\n +11 e conferir o sinal.\n\nderive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim\n∫\n0\n1\nx\n12\n \nd\nx\n=\n1\n13\n∫ \n0\n1\n​\t\n x \n12\n dx= \n13\n1\n​\t\n \n\nUm trecho de código para fixar:\n\nJS\n\nconst derivada = (x) => 12 * x ** 11;\nFim da resposta longa do tutor.\n\n17:03\n\n\n\n",
+      "elementos": {
+        "sessao": {
+          "rect": [
+            812,
+            52,
+            274,
+            24
+          ],
+          "texto": "Sessão de 14/12 15:00",
+          "estado": null,
+          "classe": "session-title",
+          "aria": "Sessão: Sessão de 14/12 15:00. Abrir a lista de sessões da matéria"
+        },
+        "chat": {
+          "rect": [
+            800,
+            84,
+            390,
+            403
+          ],
+          "texto": "Você\nMostre um stream longo.\n\nTutor\nPasso 1\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n1\n+\n0\nf(x)=x \n1\n +0 e conferir o sinal.\n\nderive termo a termo\nsimplifiqu",
+          "estado": null,
+          "classe": "",
+          "aria": null
+        },
+        "esforco": {
+          "rect": [
+            1123.09,
+            662,
+            29.91,
+            18
+          ],
+          "texto": "· alto",
+          "estado": null,
+          "classe": "mi-level",
+          "aria": null
+        },
+        "lista": {
+          "rect": [
+            812,
+            252,
+            366,
+            72
+          ],
+          "texto": "derive termo a termo\nsimplifique antes de substituir\nconfira a unidade no fim",
+          "estado": null,
+          "classe": "",
+          "aria": null
+        },
+        "chip": {
+          "rect": [
+            953.39,
+            659,
+            224.61,
+            24
+          ],
+          "texto": "Z\nDeepSeek V4.1 Flash Free\n · alto",
+          "estado": "on",
+          "classe": "model-indicator",
+          "aria": "Tutor ligado: DeepSeek V4.1 Flash Free · alto. Trocar modelo e esforço."
+        },
+        "pensando": null,
+        "inline": {
+          "rect": [
+            977.85,
+            190,
+            108.03,
+            21
+          ],
+          "texto": "f\n(\nx\n)\n=\nx\n1\n+\n0\nf(x)=x \n1\n +0",
+          "estado": null,
+          "classe": "katex",
+          "aria": null
+        },
+        "enviar": {
+          "rect": [
+            1141,
+            618,
+            32,
+            32
+          ],
+          "texto": "",
+          "estado": null,
+          "classe": "",
+          "aria": "Enviar mensagem"
+        },
+        "parar": null,
+        "coluna": {
+          "rect": [
+            800,
+            44,
+            390,
+            687
+          ],
+          "texto": "Sessão de 14/12 15:00\n\n\n\nVocê\nMostre um stream longo.\n\nTutor\nPasso 1\nA ideia central é aplicar \nf\n(\nx\n)\n=\nx\n1\n+\n0\nf(x)=x \n1\n +0 e conferir o sinal.\n\nderive",
+          "estado": null,
+          "classe": "",
+          "aria": null
+        },
+        "bloco": {
+          "rect": [
+            812,
+            339,
+            366,
+            52.94
+          ],
+          "texto": "∫\n0\n1\nx\n1\n \nd\nx\n=\n1\n2\n∫ \n0\n1\n​\t\n x \n1\n dx= \n2\n1\n​",
+          "estado": null,
+          "classe": "katex-display",
+          "aria": null
+        },
+        "modelo": {
+          "rect": [
+            980.39,
+            662,
+            142.7,
+            18
+          ],
+          "texto": "DeepSeek V4.1 Flash Free",
+          "estado": null,
+          "classe": "mi-model",
+          "aria": null
+        },
+        "codigo": {
+          "rect": [
+            813,
+            468.94,
+            364,
+            47.5
+          ],
+          "texto": "const derivada = (x) => 1 * x ** 0;",
+          "estado": null,
+          "classe": "hl",
+          "aria": null
+        },
+        "markdown": {
+          "rect": [
+            812,
+            162,
+            366,
+            21
+          ],
+          "texto": "Passo 1",
+          "estado": null,
+          "classe": "",
+          "aria": null
+        },
+        "atividade": {
+          "rect": [
+            800,
+            487,
+            390,
+            18
+          ],
+          "texto": "",
+          "estado": null,
+          "classe": "",
+          "aria": null
+        },
+        "conexao": null
+      },
+      "scroll": 0,
+      "katexBlocos": 12,
+      "janela": {
+        "id": "12582915",
+        "mapeada": true,
+        "x": 1240,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    }
+  }
+}

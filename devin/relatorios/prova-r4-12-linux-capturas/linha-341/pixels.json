@@ -1,0 +1,188 @@
+[
+  {
+    "par": "claro-pensando",
+    "janela": {
+      "total": 869890,
+      "deltaMax": 241,
+      "deltaMedio": 1.7082711607214704,
+      "maiorQue0": 29323,
+      "maiorQue2": 28368,
+      "maiorQue32": 13401,
+      "bboxMaiorQue32": [
+        14,
+        14,
+        1178,
+        717
+      ]
+    },
+    "tutor": {
+      "total": 268320,
+      "deltaMax": 241,
+      "deltaMedio": 2.461620453190221,
+      "maiorQue0": 17310,
+      "maiorQue2": 16710,
+      "maiorQue32": 6061,
+      "bboxMaiorQue32": [
+        11,
+        14,
+        378,
+        674
+      ]
+    }
+  },
+  {
+    "par": "claro-streaming",
+    "janela": {
+      "total": 869890,
+      "deltaMax": 248,
+      "deltaMedio": 3.132319028842727,
+      "maiorQue0": 61730,
+      "maiorQue2": 61052,
+      "maiorQue32": 19810,
+      "bboxMaiorQue32": [
+        14,
+        14,
+        1187,
+        717
+      ]
+    },
+    "tutor": {
+      "total": 268320,
+      "deltaMax": 248,
+      "deltaMedio": 7.074616129994037,
+      "maiorQue0": 49661,
+      "maiorQue2": 49320,
+      "maiorQue32": 12463,
+      "bboxMaiorQue32": [
+        12,
+        14,
+        387,
+        674
+      ]
+    }
+  },
+  {
+    "par": "claro-concluido",
+    "janela": {
+      "total": 869890,
+      "deltaMax": 241,
+      "deltaMedio": 2.6505075354355148,
+      "maiorQue0": 30556,
+      "maiorQue2": 29796,
+      "maiorQue32": 18966,
+      "bboxMaiorQue32": [
+        14,
+        14,
+        1187,
+        717
+      ]
+    },
+    "tutor": {
+      "total": 268320,
+      "deltaMax": 241,
+      "deltaMedio": 5.516413237924866,
+      "maiorQue0": 18543,
+      "maiorQue2": 18138,
+      "maiorQue32": 11627,
+      "bboxMaiorQue32": [
+        12,
+        14,
+        387,
+        674
+      ]
+    }
+  },
+  {
+    "par": "escuro-pensando",
+    "janela": {
+      "total": 869890,
+      "deltaMax": 233,
+      "deltaMedio": 1.625968800652956,
+      "maiorQue0": 28103,
+      "maiorQue2": 19257,
+      "maiorQue32": 13098,
+      "bboxMaiorQue32": [
+        14,
+        14,
+        1177,
+        717
+      ]
+    },
+    "tutor": {
+      "total": 268320,
+      "deltaMax": 233,
+      "deltaMedio": 2.0533169350029814,
+      "maiorQue0": 16034,
+      "maiorQue2": 7463,
+      "maiorQue32": 5087,
+      "bboxMaiorQue32": [
+        12,
+        15,
+        377,
+        674
+      ]
+    }
+  },
+  {
+    "par": "escuro-streaming",
+    "janela": {
+      "total": 869890,
+      "deltaMax": 233,
+      "deltaMedio": 3.188388187012151,
+      "maiorQue0": 54758,
+      "maiorQue2": 53215,
+      "maiorQue32": 21503,
+      "bboxMaiorQue32": [
+        14,
+        14,
+        1187,
+        717
+      ]
+    },
+    "tutor": {
+      "total": 268320,
+      "deltaMax": 233,
+      "deltaMedio": 7.1184630292188436,
+      "maiorQue0": 42682,
+      "maiorQue2": 41438,
+      "maiorQue32": 13482,
+      "bboxMaiorQue32": [
+        12,
+        15,
+        387,
+        674
+      ]
+    }
+  },
+  {
+    "par": "escuro-concluido",
+    "janela": {
+      "total": 869890,
+      "deltaMax": 233,
+      "deltaMedio": 2.9020220947476116,
+      "maiorQue0": 31450,
+      "maiorQue2": 29982,
+      "maiorQue32": 20738,
+      "bboxMaiorQue32": [
+        14,
+        14,
+        1187,
+        717
+      ]
+    },
+    "tutor": {
+      "total": 268320,
+      "deltaMax": 233,
+      "deltaMedio": 6.190265354800238,
+      "maiorQue0": 19381,
+      "maiorQue2": 18188,
+      "maiorQue32": 12727,
+      "bboxMaiorQue32": [
+        12,
+        15,
+        387,
+        674
+      ]
+    }
+  }
+]
