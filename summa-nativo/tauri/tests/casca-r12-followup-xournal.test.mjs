@@ -11,7 +11,7 @@ Object.defineProperty(globalThis, 'navigator', {value: {platform: 'Win32'}, conf
 globalThis.__TAURI_INTERNALS__ = {
   invoke: async (/** @type {string} */ comando) => {
     if (comando === 'casca_config') return {dir: '/tmp/casca-r12f-win', estadoJson: null, platform: 'win32'};
-    if (comando === 'casca_config_ler') return {xournalPath: ''};
+    if (comando === 'casca_config_ler') return {existe: true, config: {xournalPath: ''}, vault_existe: false};
     return undefined;
   },
 };

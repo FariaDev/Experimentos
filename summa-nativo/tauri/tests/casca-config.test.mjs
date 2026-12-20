@@ -37,6 +37,15 @@ test('normalizarConfig descarta executavel velho nao entregue e nao salvo', () =
   assert.equal(normalizada.opencodePath, '');
 });
 
+test('normalizarConfig sem guardada (leitura) preserva executaveis salvos e autodetectados', () => {
+  const lida = normalizarConfig({
+    xournalPath: '/usr/bin/xournalpp', opencodePath: '/opt/opencode', claudePath: '/opt/claude',
+  }, {});
+  assert.equal(lida.xournalPath, '/usr/bin/xournalpp');
+  assert.equal(lida.opencodePath, '/opt/opencode');
+  assert.equal(lida.claudePath, '/opt/claude');
+});
+
 test('normalizarConfig nao injeta curso nenhum e nao corta a lista', () => {
   const vazia = normalizarConfig({courses: []}, {});
   assert.deepEqual(vazia.courses, []);
@@ -340,6 +349,19 @@ test('fabrica: executavel so muda pelo seletor (keepSaved fiel)', async () => {
   const deNovo = await fabrica.metodos.getConfig();
   await fabrica.metodos.saveConfig({...deNovo.config, opencodePath: '/outro/opencode'});
   assert.equal(disco.config.opencodePath, '/novo/opencode');
+});
+
+test('fabrica: config do disco preserva xournalPath salvo/autodetectado no payload inicial', async () => {
+  const {deps, disco} = depsFalsosMetodos();
+  disco.config = {
+    vaultPath: '/tmp/cofre', runtimePath: '', piPath: '', claudePath: '',
+    xournalPath: '/usr/bin/xournalpp', opencodePath: '', courses: [], hiddenCourses: [], desk: {},
+  };
+  const fabrica = criarMetodosConfig(deps);
+  const dados = await fabrica.metodos.getConfig();
+  assert.equal(dados.config.xournalPath, '/usr/bin/xournalpp', 'leitura do disco não pode zerar o executável salvo');
+  await fabrica.metodos.saveConfig({...dados.config, vaultPath: '/tmp/cofre'});
+  assert.equal(disco.config.xournalPath, '/usr/bin/xournalpp', 'salvar de novo mantém o caminho salvo');
 });
 
 test('fabrica: idioma get/set persiste e devolve o tutor guardado (follow) com chosen', async () => {

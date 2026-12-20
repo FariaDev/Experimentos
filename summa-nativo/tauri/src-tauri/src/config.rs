@@ -582,10 +582,100 @@ fn caminhos_cursos_existentes(config: Option<&Value>) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Candidatos comuns do Linux na ordem da 1.5.3 (`desk/src/xournal-path.mts:14-16`):
+/// apt/dpkg, snap e flatpak (do usuário e do sistema).
+fn xournal_candidatos_comuns_linux(home: Option<&Path>) -> Vec<PathBuf> {
+    let mut lista = vec![
+        PathBuf::from("/usr/local/bin/xournalpp"),
+        PathBuf::from("/usr/bin/xournalpp"),
+        PathBuf::from("/snap/bin/xournalpp"),
+    ];
+    if let Some(casa) = home {
+        lista.push(casa.join(".local/share/flatpak/exports/bin/com.github.xournalpp.xournalpp"));
+    }
+    lista.push(PathBuf::from("/var/lib/flatpak/exports/bin/com.github.xournalpp.xournalpp"));
+    lista
+}
+
+/// `fs.accessSync(file, fs.constants.X_OK)` + `fs.statSync(file).isFile()` do
+/// Node: arquivo comum (o `metadata` segue symlink, como o `statSync`) com
+/// algum bit de execução. Fora do Unix não há `X_OK` a conferir.
+fn xournal_executavel(arquivo: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::metadata(arquivo)
+            .map(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
+            .unwrap_or(false)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = arquivo;
+        false
+    }
+}
+
+/// `linuxXournalPath` fiel (`desk/src/xournal-path.mts:12-21`): procura
+/// `xournalpp` nos diretórios absolutos do `PATH` e, em seguida, nos caminhos
+/// comuns do Linux, exigindo `X_OK` + arquivo comum, sem rodar shell. Devolve
+/// vazio quando não acha. `candidates` substitui a lista comum, como na fiel.
+pub fn linux_xournal_path_de(
+    path_env: Option<&str>,
+    home: Option<&Path>,
+    candidates: Option<&[PathBuf]>,
+) -> String {
+    let comuns = match candidates {
+        Some(lista) => lista.to_vec(),
+        None => xournal_candidatos_comuns_linux(home),
+    };
+    let no_path = path_env
+        .unwrap_or("")
+        .split(':')
+        .filter(|dir| dir.starts_with('/'))
+        .map(|dir| Path::new(dir).join("xournalpp"));
+    no_path
+        .chain(comuns)
+        .find(|arquivo| xournal_executavel(arquivo))
+        .map(|arquivo| arquivo.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+/// Detecta o `xournalpp` do Linux com o ambiente do processo (`PATH` e o
+/// `os.homedir()` fiel).
+pub fn linux_xournal_path() -> String {
+    let path_env = std::env::var("PATH").ok();
+    let home = std::env::home_dir();
+    linux_xournal_path_de(path_env.as_deref(), home.as_deref(), None)
+}
+
+/// `applyEnvOverrides` fiel (`desk/src/desk-boot-config.mts:25-26`): só no
+/// Linux e só quando a config não tem `xournalPath` salvo, a config viva
+/// recebe o caminho detectado (o disco não é tocado aqui).
+pub fn preencher_xournal_path_linux(config: &mut Value, plataforma: &str, detectado: &str) {
+    if plataforma != "linux" {
+        return;
+    }
+    let Some(objeto) = config.as_object_mut() else { return; };
+    let salvo_vazio = match objeto.get("xournalPath") {
+        None => true,
+        Some(Value::String(texto)) => texto.is_empty(),
+        Some(_) => true,
+    };
+    if salvo_vazio {
+        objeto.insert("xournalPath".to_string(), Value::String(detectado.to_string()));
+    }
+}
+
 #[tauri::command]
 pub fn casca_config_ler(estado: tauri::State<'_, crate::EstadoConfig>) -> ConfigLida {
     let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
-    let config = ler_json_objeto(&caminho_config(&dir));
+    let mut config = ler_json_objeto(&caminho_config(&dir));
+    if std::env::consts::OS == "linux" {
+        let detectado = linux_xournal_path();
+        if let Some(cfg) = config.as_mut() {
+            preencher_xournal_path_linux(cfg, "linux", &detectado);
+        }
+    }
     let vault_existe = config
         .as_ref()
         .and_then(|c| c.get("vaultPath"))
@@ -1800,5 +1890,141 @@ mod testes {
         assert_eq!(mesclar_extras_config(None, normalizado.clone()), normalizado, "sem cru: normalizado intacto");
         let lista = serde_json::json!([{"x": 1}]);
         assert_eq!(mesclar_extras_config(Some(&lista), normalizado.clone()), normalizado, "cru que não é objeto: normalizado intacto");
+    }
+
+    #[test]
+    fn xournal_candidatos_comuns_linux_seguem_a_153() {
+        let comuns = xournal_candidatos_comuns_linux(Some(Path::new("/home/u")));
+        assert_eq!(
+            comuns,
+            vec![
+                PathBuf::from("/usr/local/bin/xournalpp"),
+                PathBuf::from("/usr/bin/xournalpp"),
+                PathBuf::from("/snap/bin/xournalpp"),
+                PathBuf::from("/home/u/.local/share/flatpak/exports/bin/com.github.xournalpp.xournalpp"),
+                PathBuf::from("/var/lib/flatpak/exports/bin/com.github.xournalpp.xournalpp"),
+            ],
+            "ordem exata de desk/src/xournal-path.mts:14-16"
+        );
+        assert_eq!(
+            xournal_candidatos_comuns_linux(None),
+            vec![
+                PathBuf::from("/usr/local/bin/xournalpp"),
+                PathBuf::from("/usr/bin/xournalpp"),
+                PathBuf::from("/snap/bin/xournalpp"),
+                PathBuf::from("/var/lib/flatpak/exports/bin/com.github.xournalpp.xournalpp"),
+            ]
+        );
+    }
+
+    #[cfg(unix)]
+    fn xournal_fixture(caminho: &Path, modo: u32) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::create_dir_all(caminho.parent().unwrap()).unwrap();
+        std::fs::write(caminho, b"#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(caminho, std::fs::Permissions::from_mode(modo)).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn linux_xournal_path_de_acha_no_path_absoluto_e_ignora_relativo() {
+        let dir = dir_temporario("xournal-path");
+        let abs = dir.join("bin");
+        let alvo = abs.join("xournalpp");
+        xournal_fixture(&alvo, 0o755);
+        let path_env = format!("relativo:.:{}", abs.display());
+        assert_eq!(linux_xournal_path_de(Some(&path_env), None, Some(&[])), alvo.to_string_lossy());
+        assert_eq!(
+            linux_xournal_path_de(Some("relativo:."), None, Some(&[])),
+            "",
+            "diretório relativo do PATH fica fora (path.isAbsolute da fiel)"
+        );
+        assert_eq!(linux_xournal_path_de(Some(""), None, Some(&[])), "");
+        assert_eq!(linux_xournal_path_de(None, None, Some(&[])), "");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn linux_xournal_path_de_exige_x_ok_e_arquivo_comum() {
+        let dir = dir_temporario("xournal-xok");
+        let path_dir = dir.join("bin");
+        let sem_x = path_dir.join("xournalpp");
+        xournal_fixture(&sem_x, 0o644);
+        let bom = dir.join("candidato").join("xournalpp");
+        xournal_fixture(&bom, 0o755);
+        assert_eq!(
+            linux_xournal_path_de(Some(&path_dir.display().to_string()), None, Some(&[bom.clone()])),
+            bom.to_string_lossy(),
+            "arquivo sem X_OK é pulado e o candidato comum atende"
+        );
+        /* Diretório chamado xournalpp não é arquivo comum (`statSync().isFile()`). */
+        let so_dir = dir.join("so-dir");
+        std::fs::create_dir_all(so_dir.join("xournalpp")).unwrap();
+        assert_eq!(linux_xournal_path_de(Some(&so_dir.display().to_string()), None, Some(&[])), "");
+        /* Symlink para executável segue o statSync fiel. */
+        let link_dir = dir.join("links");
+        std::fs::create_dir_all(&link_dir).unwrap();
+        std::os::unix::fs::symlink(&bom, link_dir.join("xournalpp")).unwrap();
+        assert_eq!(
+            linux_xournal_path_de(Some(&link_dir.display().to_string()), None, Some(&[])),
+            link_dir.join("xournalpp").to_string_lossy()
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn linux_xournal_path_de_path_vence_candidatos_e_respeita_ordem() {
+        let dir = dir_temporario("xournal-ordem");
+        let path_dir = dir.join("bin");
+        xournal_fixture(&path_dir.join("xournalpp"), 0o755);
+        let primeiro = dir.join("primeiro").join("xournalpp");
+        let segundo = dir.join("segundo").join("xournalpp");
+        xournal_fixture(&primeiro, 0o755);
+        xournal_fixture(&segundo, 0o755);
+        assert_eq!(
+            linux_xournal_path_de(
+                Some(&path_dir.display().to_string()),
+                None,
+                Some(&[primeiro.clone(), segundo.clone()])
+            ),
+            path_dir.join("xournalpp").to_string_lossy(),
+            "PATH absoluto vem antes dos caminhos comuns"
+        );
+        assert_eq!(
+            linux_xournal_path_de(Some(""), None, Some(&[primeiro.clone(), segundo.clone()])),
+            primeiro.to_string_lossy(),
+            "candidatos comuns valem na ordem dada"
+        );
+        assert_eq!(linux_xournal_path_de(Some(""), None, Some(&[])), "");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn preencher_xournal_path_linux_so_no_linux_e_so_quando_vazio() {
+        let mut vazio = serde_json::json!({"vaultPath": "/v", "xournalPath": ""});
+        preencher_xournal_path_linux(&mut vazio, "linux", "/usr/bin/xournalpp");
+        assert_eq!(vazio["xournalPath"], "/usr/bin/xournalpp");
+
+        let mut ausente = serde_json::json!({"vaultPath": "/v"});
+        preencher_xournal_path_linux(&mut ausente, "linux", "/snap/bin/xournalpp");
+        assert_eq!(ausente["xournalPath"], "/snap/bin/xournalpp");
+
+        let mut nulo = serde_json::json!({"xournalPath": null});
+        preencher_xournal_path_linux(&mut nulo, "linux", "/usr/local/bin/xournalpp");
+        assert_eq!(nulo["xournalPath"], "/usr/local/bin/xournalpp");
+
+        let mut salvo = serde_json::json!({"xournalPath": "/opt/xournalpp"});
+        preencher_xournal_path_linux(&mut salvo, "linux", "/usr/bin/xournalpp");
+        assert_eq!(salvo["xournalPath"], "/opt/xournalpp", "salvo vence a autodetecção");
+
+        let mut mac = serde_json::json!({"xournalPath": ""});
+        preencher_xournal_path_linux(&mut mac, "darwin", "/usr/bin/xournalpp");
+        assert_eq!(mac["xournalPath"], "", "fora do Linux não autodetecta");
+
+        let mut nao_objeto = serde_json::json!(["x"]);
+        preencher_xournal_path_linux(&mut nao_objeto, "linux", "/usr/bin/xournalpp");
+        assert_eq!(nao_objeto, serde_json::json!(["x"]));
     }
 }
