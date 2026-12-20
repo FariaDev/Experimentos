@@ -21,7 +21,8 @@ resto 58).
   `SUMMA_NATIVO_CASCA=1`); fatia intacta sem a variável.
 - [x] Leitores vazios ("Nenhum material" / "Solte um PDF aqui") com
   botões Abrir/Pasta/Pedir ao tutor.
-- [x] Coluna do tutor desligado com composer e faixa "Formulário & apoio".
+- [~] Coluna do tutor desligado com composer e faixa "Formulário & apoio".
+  - **reaberto 20/12 (auditoria):** falta par visual do gesto desligado (foco/enviar/Ligar/troca) nos 2 temas + corrigir ou aceitar as 17 falhas/tema do `#check` (gate `captureAvailable: fatos.ligado &&`).
   Followup R12/S1 (`tauri/RESULTADO-B11-R12-FOLLOWUP.md`, DECISÃO D21):
   foco/enviar/Ligar e troca com o tutor desligado recusam com o texto fiel
   "O OpenCode não está instalado." (antes: `TypeError` cru de
@@ -29,7 +30,8 @@ resto 58).
   visual do gesto desligado segue pendente (dono: fatia de capturas) —
   nenhuma caixa nova por esta nota.
 - [x] Calculadora na faixa inferior (Bend calcview).
-- [x] Tema claro e escuro idênticos (mesma árvore, `light-dark()`).
+- [~] Tema claro e escuro idênticos (mesma árvore, `light-dark()`).
+  - **reaberto 20/12 (auditoria):** falta par fiel×porte limpo/aceito nos 2 temas após as correções de barra/cromo (hoje `mesa-{claro,escuro}` com 12 CAIXA/tema) + revalidação de campo (Windows: dark→salvar→reabrir).
 - [x] Idioma pt-BR do boot (catálogo antes da pintura, sem chave crua).
 - [x] Setup de primeira abertura FUNCIONAL (B.6): runtime virgem
   isolado dos dois lados, criar matéria persiste no estado; par em
@@ -53,7 +55,8 @@ resto 58).
   dentro de `<svg>` em `<defs>`, sem diferença de pixel atribuível nos heatmaps);
   1100×700 teve 2 falhas/0 avisos nos 2 temas (2 `oklab` delta 0/0/0/0,
   0 CAIXA/TEXTO/FALTA/SOBRA).
-- [x] Título e barra de janela do SO: título "Summa — <matéria>"
+- [~] Título e barra de janela do SO: título "Summa — <matéria>"
+  - **reaberto 20/12 (auditoria):** falta paridade ou aceite explícito com prova para a aparência divergente (botões/popup/margens em `RESULTADO-barra-janela.md`); se a caixa cobre macOS, par da barra macOS nos 2 temas (`269a9492`).
   sincronizado na B.6; "Summa — Livre" confirmado ao abrir o
   assistente e ao trocar para Livre. Overlay Win/Linux (B9#3)
   exercitado nos dois temas, com menu, arrasto e controles reais.
@@ -192,7 +195,8 @@ resto 58).
 
 ## Leitor de PDF (B.2 em diante)
 
-- [x] PDF Linux: títulos h1/h2/h3 batem com a 1.5.3 no Linux — **corrigido** em `pdf-linux-titulos` (mesclado em `467d4c6`, CI fase-1 `49591433083` x3, branch CI `49588755457`, Mac verde). Medição por glifo nos PDFs reais: antes Linux h1 230,07×24,36 pt e h2 "Parte" 42,25×21,00 pt vs fiel 217,54×22,80 e 39,54×19,65 (+5,8%/+6,8% e +6,9%/+6,9%); depois h1 215,10×22,56 (−1,1%/−1,0%) e h2 40,25×19,65 (+1,8%/0,0%), quebras dos 60 parágrafos **15/32/49/60** travadas (`quebrasDos60`; `pdftotext -layout` confirma 1–15/16–32/33–49/50–60; calibração 101–112 deixa `ultimoPorFolha` 15/32/49/107/112 no Linux/Windows e 17/34/52/109/112 no macOS) e corpo inalterado; macOS/Windows com JSONs antes×depois idênticos campo a campo no CI. Causa: os títulos têm `font-size` fixo em pt (20/14,5/12,5) e não herdam o corpo 10,64 pt; o WebKitGTK os imprime ×1,068 — regras só Linux sob `[data-margens-no-fluxo]` em `material-print.html` (h1 18,72 / h2 13,43 / h3 11,70 pt, inverso da escala medida); medidor ganhou caixas h1/h2 e baseline por SO. Limites declarados: h3 é extrapolação, títulos de modelos ficam como estavam, h2 em degrau com largura +1,8% (tolerância 2%), h1 jitter ~1%. Decisão anterior do Duet/Lucas (15/12 10:20, "não fica mais aceita") cumprida.
+- [~] PDF Linux: títulos h1/h2/h3 batem com a 1.5.3 no Linux — **corrigido** em `pdf-linux-titulos` (mesclado em `467d4c6`, CI fase-1 `49591433083` x3, branch CI `49588755457`, Mac verde). Medição por glifo nos PDFs reais: antes Linux h1 230,07×24,36 pt e h2 "Parte" 42,25×21,00 pt vs fiel 217,54×22,80 e 39,54×19,65 (+5,8%/+6,8% e +6,9%/+6,9%); depois h1 215,10×22,56 (−1,1%/−1,0%) e h2 40,25×19,65 (+1,8%/0,0%), quebras dos 60 parágrafos **15/32/49/60** travadas (`quebrasDos60`; `pdftotext -layout` confirma 1–15/16–32/33–49/50–60; calibração 101–112 deixa `ultimoPorFolha` 15/32/49/107/112 no Linux/Windows e 17/34/52/109/112 no macOS) e corpo inalterado; macOS/Windows com JSONs antes×depois idênticos campo a campo no CI. Causa: os títulos têm `font-size` fixo em pt (20/14,5/12,5) e não herdam o corpo 10,64 pt; o WebKitGTK os imprime ×1,068 — regras só Linux sob `[data-margens-no-fluxo]` em `material-print.html` (h1 18,72 / h2 13,43 / h3 11,70 pt, inverso da escala medida); medidor ganhou caixas h1/h2 e baseline por SO. Limites declarados: h3 é extrapolação, títulos de modelos ficam como estavam, h2 em degrau com largura +1,8% (tolerância 2%), h1 jitter ~1%. Decisão anterior do Duet/Lucas (15/12 10:20, "não fica mais aceita") cumprida.
+  - **reaberto 20/12 (auditoria):** falta medir h3 em PDF real no Linux e na 1.5.3 (caixa no medidor + sonda com h3 + baseline) ou restringir a caixa a h1/h2 com aceite.
 - [x] Fatia fase 0/A.1: PDF sintético 1000 pp., numeração impressa,
   salto impressa 700 → física 710, busca com contador Bend, orçamento
   de memória 20 Mpx (leitor próprio da fatia, não o da casca real).
@@ -248,13 +252,16 @@ resto 58).
   sem produtor com registro logado (D28); dono: fatia da ponte Ambitus;
   visível sim (toggle sem efeito). É a tinta do Ambitus, distinta da
   tinta do leitor deste item.
-- [x] Abrir pelo diálogo nativo do SO (B.6, plugin de diálogo do
+- [~] Abrir pelo diálogo nativo do SO (B.6, plugin de diálogo do
+  - **reaberto 20/12 (auditoria):** falta par fiel×porte do diálogo nativo do SO nos 2 temas (aberto + fechado com Esc, pasta sintética), ou aceite explícito do recorte só-porte.
   Tauri; painel aberto e fechado com Esc na prova). Fecha a DECISÃO
   B.2 nº 1.
-- [x] Drop de PDF na janela (B.9): evento de arrastar do Tauri entrega
+- [~] Drop de PDF na janela (B.9): evento de arrastar do Tauri entrega
+  - **reaberto 20/12 (auditoria):** falta captura do gesto no lado fiel + par fiel×porte nos 2 temas (arrastar do Finder abre no leitor), ou aceite explícito da prova só-porte.
   o caminho nativo e abre no leitor (provado do Finder ao painel,
   foto e log); fecha a DECISÃO B.2 nº 3.
-- [x] Dois painéis de leitura simultâneos como na 1.5.3 (B.2).
+- [~] Dois painéis de leitura simultâneos como na 1.5.3 (B.2).
+  - **reaberto 20/12 (auditoria):** falta captura/medição a 1× (ou aceite explícito da lacuna) + registrar o residual de PDFs de tamanho variável.
   **Diferença aceita pelo Lucas (18/12 13:29):** na linha "A matriz A e …" o destaque da seleção fica até 3 px mais largo (375 × 372 px); o texto
   visível é igual. **Fechado em 18/12:** recaptura no claro depois da altura de linha, com o estado gravado igual nos dois lados e só as diferenças aceitas (estado `dois-leitores`). Ver ESTADO, 18/12.
   **Topo recapturado em 19/12** (app do Lote L `23bf5a19`, claro, PDF de 1000 páginas): a faixa da janela e a linha de 1 px
@@ -262,7 +269,8 @@ resto 58).
 
 ## Chat do tutor e OpenCode (parte chat)
 
-- [x] histórico de conversas/sidechats/activities da 1.5.3 exibido no porte — fechado por `leitor-conversas` (`8502332`, CI `49499163816` x3, Mac verde; fatia mesclada em `summa-nativo/fase-1` em 15/12): lê `conversations/`, `sidechats/` e `activities/` em memória e funde nas listas/lateral/atividades; dados preservados na pasta própria `Summa Nativo` (Decisão A do Duet). Dono: orquestradora (fechado).
+- [~] histórico de conversas/sidechats/activities da 1.5.3 exibido no porte — fechado por `leitor-conversas` (`8502332`, CI `49499163816` x3, Mac verde; fatia mesclada em `summa-nativo/fase-1` em 15/12): lê `conversations/`, `sidechats/` e `activities/` em memória e funde nas listas/lateral/atividades; dados preservados na pasta própria `Summa Nativo` (Decisão A do Duet). Dono: orquestradora (fechado).
+  - **reaberto 20/12 (auditoria):** falta par visual fiel×porte, mesma janela, nos 2 temas, do histórico legado nas listas/lateral/atividades + atualizar a redação "funde… atividades" (pós-`74eda511`).
 - [x] retomar conversa legada da 1.5.3 — **opencode estabelecido** — dono: porte (fechado). Só `opencode` com descritor nativo `nativeEstablished: true` e `ses_` válido retoma: conversa principal (`retomada-legada`, `3ef1ca2`, CI `49517909387` x3) e chat lateral (`retomada-sidechat-legado`, `83912ef`, CI `49538994632` x3, Mac verde) adotam o `ses_` nas lojas próprias (`tutor-sessoes.json`/`sidechats.json`), garantem a sessão no servidor (`GET` → `POST` mesmo id) e seguem o turno pelo tutor normal; **arquivos legados intocados byte a byte** (SHA-256 nos testes e sonda HTTP real isolada); a 1.5.3 reaberta vê o cache pré-adoção (migração unidirecional, Decisão A do Duet 15/12 05:21 BRT). Limites declarados no ESTADO (retrato > 8 MiB de `tutor-sessoes.json`, turno ponta a ponta no app compilado, retrato inicial = cache do lateral). Conforme decisão do Duet (15/12 09:21 BRT), este `[~]` fecha **só** para opencode estabelecido.
 - [x] retomar conversa legada da 1.5.3 — **pi / claude / opencode não estabelecido** — dono: thread (fechado 15/12, Duet 17:25). Pi/claude seguem **somente leitura por paridade** com a fiel (`tutor-bridge-host.cjs:60-62` lança `legacyReadOnly` fora do opencode; `createEngine` do lateral só conhece opencode em `sidechat-host.cjs:95-98`), já batia. **OpenCode não estabelecido retoma** principal e lateral (`resume: record.nativeEstablished` em `opencode-tutor-host.cjs:147,194` + `admitSession` em `opencode-adapter.cjs:193-211`), com `ses_` do descritor ou id cunhado na loja própria (`ses_local_N`/`ses_side_N`), arquivos legados intocados byte a byte (`retomada-legado-restante`: `76fca73`, `2b685f6`, sync `f484864`, CI `49645674984` verde 3 SOs em `1687aa1`, Mac `orq3/suite-retomada-legado-restante-1687aa1.log` verde md5 `b8f0583f9d3fa12de16b8c483a5612cd`, 10/10 56,3 s, atualizador 3/3, reais iguais; 88/88 testes, check 336/337, fidelidade 673). **Transcript importado** (decisão Duet 17:25 — seguir a 1.5.3): a fiel carimba `importedTranscript` ao retomar não estabelecida com mensagens (`tutor-engine-host.cjs:232-235`) e o injeta no prompt (`:243`; `desk-prompts.cjs:161-169,182-185`); o porte carimba na loja própria (nunca no legado) e publica no canal de instruções, provado por teste vermelho→verde (88/88; PUT do canal com a cerca e neutralização). Lacunas herdadas no RESULTADO (retrato > 8 MiB, delivery/marcas de turno, migração unidirecional no lateral; transcript de pacote/handoff em sessão própria fora desta fatia). **Decisão do Lucas (18/12):** a parte **Pi antigo** (sessões `.jsonl` legadas) saiu do porte — leitura/listagem/retomada/handoff cortados e o rótulo `Pi (antigo)` não aparece; **Claude e OpenCode** legados ficam como estão (Claude somente leitura; OpenCode não estabelecido retoma), conforme a nota `fora: cortado pelo Lucas 18/12` abaixo.
 - [x] Fatia: streaming markdown + KaTeX inline/bloco nos dois temas.
@@ -338,7 +346,8 @@ resto 58).
     após o merge; nenhum steer de line-height/candidatos bloqueia (não é
     tela/captura; ausente de `orq5/candidatos-corte.md`)
     (`RESULTADO-NOTENCRYPTED-DOSSIE.md`, `9f9fe013`).
-- [x] Streaming ao vivo, markdown, KaTeX inline/bloco, estado da
+- [~] Streaming ao vivo, markdown, KaTeX inline/bloco, estado da
+  - **reaberto 20/12 (auditoria):** falta par pós-B.8, mesma janela/tamanho e mesmo enquadramento, nos 2 temas, mostrando a coluna (sessão, chip, "pensando", Parar) igual.
   conexão sem o erro `r.models` e coluna do tutor (sessão, chip,
   "pensando", Parar) iguais à 1.5.3 nos pares `par-b3-*` (B.3).
 - [x] Compactação manual da conversa com resumo entrando na conversa
@@ -470,7 +479,8 @@ resto 58).
   `tests/casca-b11-biblioteca-restante.test.mjs` (BIB-P1-7, BIB-P2-8,
   BIB-P2-9, BIB-P2-11) e no teste Rust
   `chat_library_simbolica_recusa`. Caixa inalterada nesta fatia.
-- [x] Modo livre e modelos gratuitos (free-*): marca completa com
+- [~] Modo livre e modelos gratuitos (free-*): marca completa com
+  - **reaberto 20/12 (auditoria):** falta produtor de `onTutorMaterial` (ou rebaixar/estreitar a caixa e registrar D30) + atualizar a nota contraditória de D2/D3 (`PARIDADE.md:486-488` vs `:2016-2065`).
   política/cauda (B.8).
   Followup R12: `onTutorMaterial` sem produtor, registro logado (DECISÃO
   D30, dono: fatia do material PDF da Livre, adjacente à fatia 19 D2/D3);
@@ -746,7 +756,8 @@ resto 58).
 
 ## Conferir (parte Conferir)
 
-- [x] Capturar a janela do Xournal++ e conferir (hosts conferir-*).
+- [~] Capturar a janela do Xournal++ e conferir (hosts conferir-*).
+  - **reaberto 20/12 (auditoria):** falta versionar registro sanitizado (sem dados do Lucas) + prova de envio real no Windows (hoje só captura nativa) + corrigir as frases velhas `753-754`/`767-768`.
   **Fechado em 19/12 (OK Duet):** envio real com `claude-haiku-5-5` aceito em 19/12 15:53 (imagem sintética transcrita com o código certo; login e configurações iguais antes e depois; registro em `orq5/xournal-Bp-artefatos/RESULTADO-haiku-home-real-1912.md`). **Linux:** a 1.5.3 também não captura janela no Linux (`boot-host.mts:239/244`); o porte `conferir.rs` devolve erro de plataforma igual.
   Captura ScreenCaptureKit em Rust e anexação à bandeja provadas ao
   vivo na B.5 nos dois temas e apps (botão fixo, popover, ⌘⇧C na
@@ -990,7 +1001,8 @@ resto 58).
   cantos curtos; o shim fixa 2px para desenhar igual no WebKit. Nos pixels, mesma posição e forma; só o suavizado dos cantos muda.
   **Mantém `[x]` (Duet 19/12 15:2x):** o raio de 2px é proposital; posição e forma iguais, só suavização em 28 de 400 px, dentro da regra de até 2 px.
 
-- [x] Atividades e peças (activity-*), cards de estudo (B.7;
+- [~] Atividades e peças (activity-*), cards de estudo (B.7;
+  - **reaberto 20/12 (auditoria):** falta pares nos 2 temas (mesma janela) de atividade no chat/cartão e de card (responder/dispensar/concluir/guardar nota) + recapturar peça com runtime limpo e tamanho igual + fechar/aceitar `piece-inspect` e o iframe em tela.
   persistência isolada real; medição de preview e criação via
   tutor nas DECISÃOs B.7 nº 3 e nº 6 — fechadas pela B.8:
   `previsao-shim.mjs` mede o preview e o `cardDraft` vai pela ponte).
@@ -1145,7 +1157,8 @@ resto 58).
   `[~]` com lacunas registradas (banner do toast sem foto no runner;
   clique-para-focar do toast instalado não exercitado; dono: verificação
   no Windows físico/Lucas).
-- [x] Tela de configurações inteira (aparência, leitura, layout,
+- [~] Tela de configurações inteira (aparência, leitura, layout,
+  - **reaberto 20/12 (auditoria):** falta captura do regime clássico (Aparência/Pastas com mouse/Always, Δvp=±1) + prova da gravação de chave pela UI + derivar/commitar `porte-config-leitores-claro.png` + corrigir a citação `orq3` (só fiel) + reteste de acessibilidade (Orca/VoiceOver/NVDA).
   acessibilidade, atalhos, provedores) funcional sobre dados reais
   isolados (B.6; `tauri/capturas/config-par-*`).
   **Baixado para [~] em 14/12 (varredura estrutural) e fechado em
@@ -1174,7 +1187,8 @@ resto 58).
 
 - [x] Inglês completo (en.json) com troca de idioma em tela provada
   pt→en→pt, sem chave crua (B.6).
-- [x] Atalhos de teclado iguais aos da 1.5.3: ⌘, e ⌘/ provados, editor
+- [~] Atalhos de teclado iguais aos da 1.5.3: ⌘, e ⌘/ provados, editor
+  - **reaberto 20/12 (auditoria):** falta recapturar menu nativo sem semente B.7 (fecha L64) + gestuar combos com Shift/Option no editor (captura, conflito, persistência).
   grava/conflita/persiste remap (B.6); menu nativo com os accelerators
   remapeados fechado na B.9 (re-sincroniza a cada `setKeymap`).
 - [x] Setup de primeira abertura funcional (criar matéria/curso)

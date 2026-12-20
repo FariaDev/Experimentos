@@ -6246,3 +6246,15 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
   - `/Volumes/Hd 1tb`: `253.800.288 KiB` (`242Gi`).
 - **KaTeX quebra no Linux (Lucas/Duet 09:49 BRT):** **OPÇÃO 1** — largura certa **`356 px`** (igual à 1.5.3; não usar `366 px`); diferença de quebra/deslocamento `21 px` registrada em `orq5/fase-2-diferencas.md` **#5**; `ca6abbbf` liberado nessa linha; item fecha só com OK do Duet no `MARCO`.
 - **Sequência de merges retomada:** `item3` (`0b750eea`) → `B1` (`5963aad9`) → `B2` (`16d9bbb2`) rebaseados uma vez sobre este topo (`ESTADO.md`-only), em **3 merges `ff` separados**, cada um com CI 3 OS no SHA exato + `suite-mac.sh` no SHA exato.
+
+### 20/12 (11:25 BRT) — `item3`/`B1`/`B2`/`lote-pos-b2-harness` mesclados; 14 `[x]` reabertos → placar `37/22/0`
+- **Merges `ff-only` concluídos em `origin/summa-nativo/fase-1`:**
+  - `fd7790e5 → 307572df` (`item3`: CI `50627560818` 9/9, `orq5/suite-lote-item3-307572df.log` `### SUITE OK`)
+  - `307572df → c9a90054` (`B1` 4a+4b+4c: CI `50627563377` 9/9 + instaladores `50627563360`, `orq5/suite-lote-b1-c9a90054.log` `### SUITE OK`)
+  - `c9a90054 → 6384810d` (`B2` 4d+`r3par`: CI `50627566797` 9/9 + instaladores `50627566777`, `orq5/suite-lote-b2-6384810d.log` `### SUITE OK`; `cartoes` `0/0` nos 2 temas)
+  - `6384810d → fe97c024` (`lote-pos-b2-harness`: CI `50630856632` 9/9, `orq5/suite-lote-pos-b2-harness-fe97c024.log` `### SUITE OK`)
+- **Reabertura dos 14 `[x]` da auditoria (Duet 11:21 #2):** linhas `24, 32, 56, 195, 251, 254, 257, 265, 341, 473, 749, 993, 1148, 1177` reabertas como `[~]` em `PARIDADE.md` (agrupadas em `orq5/plano-reabertos-20-12.md`).
+- **Placar (`summa-nativo/comum/contar-paridade.sh`):** **`37 [x] / 22 [~] / 0 [ ]`**.
+- **Medição Opção A scrollbar Linux (`b9e1df92`, run `50634175603`):** `#messages` com rolagem `barra=10/10 Δ=0`, `codeblock=356/356`, `pre=354/354`, `b4=356/356`; sem rolagem `transborda=false`, `barra=0/0`, `larguraUtil=366/366`, `inline=""`; porte `.model-list=314/293/0/pad21`. Só o último passo (`capturar-153-opencode-rolagem-linux.mjs`) falhou por `sun_path` > 107 B (`Socket path too long`) — encurtamento + re-dispatch em andamento.
+- **Prontos para lote único (Duet 11:21 #3):** `t3/prova-phone-feature` @ `6bf17bb7` (CI `50633990421` + instaladores `50633990378` `success`, `suite-prova-phone-6bf17bb7.log` `### SUITE OK`) + `t3/harness-phonepar-received-toast` @ `93c6eecb` (CI `50633360032` `success`).
+- **Disco `/` (pós-`fe97c024`):** `46.685.992 KiB` (~`44,5 GiB`); `/Volumes/Hd 1tb`: `250.091.588 KiB` (~`238,5 GiB`).
