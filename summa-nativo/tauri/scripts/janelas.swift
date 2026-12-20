@@ -10,17 +10,35 @@ import Foundation
 // O modo --alerta lista as janelas do com.apple.UserNotificationCenter
 // (alertas nativos do rfd sem .parent()), uma por linha:
 // "<numero> <pidDono> <x>,<y>,<largura>,<altura>", da maior para a
-// menor, ignorando área 0.
-// Uso: swift janelas.swift <pid> | swift janelas.swift --alerta
+// menor, ignorando área 0. Um pidDono opcional ao lado de --alerta
+// (janelas.swift <pidDono> --alerta ou janelas.swift --alerta <pidDono>)
+// restringe às janelas daquela UserNotificationCenter — a limpeza do
+// diálogo de confirmação confere só o id aberto pela prova.
+// Uso: swift janelas.swift <pid> | swift janelas.swift --alerta [pidDono]
 guard CommandLine.arguments.count > 1 else {
-    fputs("uso: janelas.swift <pid|--alerta>\n", stderr)
+    fputs("uso: janelas.swift <pid|--alerta [pidDono]>\n", stderr)
     exit(2)
 }
-let modoAlerta = CommandLine.arguments[1] == "--alerta"
+let argumentos = Array(CommandLine.arguments.dropFirst())
+let modoAlerta = argumentos.contains("--alerta")
 var pid: Int32 = 0
-if !modoAlerta {
-    guard let pidLido = Int32(CommandLine.arguments[1]) else {
-        fputs("uso: janelas.swift <pid|--alerta>\n", stderr)
+var filtroAlerta: Int32? = nil
+if modoAlerta {
+    let restantes = argumentos.filter { $0 != "--alerta" }
+    guard restantes.count <= 1 else {
+        fputs("uso: janelas.swift <pid|--alerta [pidDono]>\n", stderr)
+        exit(2)
+    }
+    if let texto = restantes.first {
+        guard let pidLido = Int32(texto) else {
+            fputs("uso: janelas.swift <pid|--alerta [pidDono]>\n", stderr)
+            exit(2)
+        }
+        filtroAlerta = pidLido
+    }
+} else {
+    guard argumentos.count == 1, let pidLido = Int32(argumentos[0]) else {
+        fputs("uso: janelas.swift <pid|--alerta [pidDono]>\n", stderr)
         exit(2)
     }
     pid = pidLido
@@ -39,6 +57,7 @@ for janela in lista {
     guard let dono = janela[kCGWindowOwnerPID as String] as? Int32 else { continue }
     if modoAlerta {
         guard donosAlerta.contains(dono) else { continue }
+        if let filtro = filtroAlerta, dono != filtro { continue }
     } else {
         guard dono == pid else { continue }
     }

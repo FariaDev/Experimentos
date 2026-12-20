@@ -17,6 +17,13 @@
    real (casca_confirmar → diálogo do sistema).
    SUMMA_R3PAR_PARAR_APOS=previa|confirmar|enter|esc|picker1 para
    reconhecimento dos diálogos nativos (enter/esc provam a DECISÃO nº 35).
+   Enter/Esc (DEC 35) e o confirmar ("Restaurar") agem por Accessibility
+   na janela do alerta (ax-pressionar.swift: --default-title, --default,
+   --cancel, Restaurar): a UserNotificationCenter é .accessory e ignora
+   activate, então tecla/clique HID cego não a alcança. O diálogo aberto e
+   ainda não respondido é fechado no finally (AX "Cancelar" e poll do id em
+   janelas.swift <pidDono> --alerta) antes de derrubar o filho — nunca por
+   nome de processo.
    Bundle: SUMMA_R3PAR_BUNDLE_APP ou o padrão do cache compartilhado.
    Saída: capturas-prova-b11r3par/tauri-{tema}-r3-{etapa}.png
    Uso: node scripts/provar-tauri-r3par.mjs [claro|escuro|ambos] */
@@ -37,15 +44,18 @@ const SAIDA = path.join(RAIZ, 'capturas-prova-b11r3par');
 const GESTOS = path.join(RAIZ, 'scripts/gestos.swift');
 const JANELAS = path.join(RAIZ, 'scripts/janelas.swift');
 const ATIVAR = path.join(RAIZ, 'scripts/ativar-app.swift');
+const AX_PRESSIONAR = path.join(RAIZ, 'scripts/ax-pressionar.swift');
 const argTema = process.argv[2] || 'ambos';
 const BUNDLE_APP = process.env.SUMMA_R3PAR_BUNDLE_APP
   || path.join(homedir(), 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos/Summa.app');
 const NOME_CURSO = 'Estudo (B.1)';
 const FAKE = path.join(RAIZ, 'testes-fakes/fake-opencode.mjs');
 const PARAR_APOS = process.env.SUMMA_R3PAR_PARAR_APOS || '';
-/* Fração (dentro do retângulo do diálogo nativo) do botão de confirmação
-   — calibrada na foto de reconhecimento confirmar-dialogo. */
-const CONFIRMAR_FRACAO = {x: 0.8, y: 0.85};
+/* Limpeza determinística do diálogo de confirmação no finally: intervalo e
+   teto do poll do id em janelas.swift <pidDono> --alerta depois do AX
+   "Cancelar"; se o id ficar, avisa sem nunca matar processo por nome. */
+const LIMPEZA_DIALOGO_INTERVALO_MS = 300;
+const LIMPEZA_DIALOGO_LIMITE_MS = 10000;
 const inicioSessao = (() => {
   const d = new Date();
   d.setHours(5, 57, 0, 0);
@@ -54,6 +64,9 @@ const inicioSessao = (() => {
 
 /** @param {number} ms @returns {Promise<void>} */
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** @param {unknown} erro @returns {string} */
+const mensagemDeErro = (erro) => erro instanceof Error ? erro.message : String(erro);
 
 /**
  * Maior janela do pid (op `janela` do gestos.swift: id + retângulo).
@@ -102,11 +115,14 @@ export function analisarJanelasAlerta(stdout) {
 }
 
 /**
- * Janelas da UserNotificationCenter (alertas nativos; janelas.swift --alerta).
+ * Janelas da UserNotificationCenter (alertas nativos; janelas.swift --alerta),
+ * opcionalmente só as do pidDono dado (janelas.swift <pidDono> --alerta).
+ * @param {number} [pidDono]
  * @returns {Promise<Array<{id: number, pidDono: number, x: number, y: number, w: number, h: number}>>}
  */
-async function janelasDoAlerta() {
-  const {stdout} = await execFileP('/usr/bin/swift', [JANELAS, '--alerta'], {timeout: 30000});
+async function janelasDoAlerta(pidDono) {
+  const args = pidDono == null ? [JANELAS, '--alerta'] : [JANELAS, String(pidDono), '--alerta'];
+  const {stdout} = await execFileP('/usr/bin/swift', args, {timeout: 30000});
   return analisarJanelasAlerta(stdout);
 }
 
@@ -151,6 +167,17 @@ async function gestosPid(pid, ...args) {
 }
 
 /**
+ * Ação AX via ax-pressionar.swift (botão por título ou modos de alerta:
+ * --default-title, --default <titulo>, --cancel, com [--quadro x,y,w,h]).
+ * @param {number} pid @param {...string} args
+ * @returns {Promise<string>} stdout aparado
+ */
+async function axPressionar(pid, ...args) {
+  const {stdout} = await execFileP('/usr/bin/swift', [AX_PRESSIONAR, String(pid), ...args], {timeout: 30000});
+  return stdout.trim();
+}
+
+/**
  * Derruba o binário do porte pela árvore de processos (o filho sai junto).
  * @param {import('node:child_process').ChildProcessWithoutNullStreams | null} filho
  */
@@ -175,6 +202,67 @@ async function derrubarFilho(filho) {
   } catch { /* ps falhou: mata o filho direto abaixo */ }
   try { filho.kill('SIGKILL'); } catch { /* já morto */ }
   await dormir(800);
+}
+
+/**
+ * Fecha o diálogo de confirmação nativo que esta prova abriu e ainda não
+ * respondeu (chamada do `finally`, sucesso ou erro, antes de derrubar o
+ * filho). Se o id ainda estiver em janelas.swift <pidDono> --alerta, dispara
+ * `ax-pressionar.swift <pidDono> "Cancelar"` e faz poll do id até sumir;
+ * nunca mata processo por nome — só age no diálogo aberto por esta execução.
+ * Nunca lança: falhas e diálogo teimoso viram aviso no log.
+ * @param {{id: number, pidDono: number} | null} dialogo
+ * @param {{
+ *   listarAlerta?: (pidDono: number) => Promise<Array<{id: number, pidDono: number}>>,
+ *   pressionarCancelar?: (pidDono: number) => Promise<unknown>,
+ *   dormir?: (ms: number) => Promise<void>,
+ *   avisar?: (mensagem: string) => void,
+ *   intervaloMs?: number, limiteMs?: number,
+ * }} [opcoes]
+ * @returns {Promise<'sem-dialogo'|'ja-fechado'|'fechado'|'persistiu'|'erro-listagem'>}
+ */
+export async function fecharDialogoConfirmarPendente(dialogo, opcoes = {}) {
+  if (!dialogo) return 'sem-dialogo';
+  const listarAlerta = opcoes.listarAlerta ?? janelasDoAlerta;
+  const pressionarCancelar = opcoes.pressionarCancelar ?? ((pidDono) => axPressionar(pidDono, 'Cancelar'));
+  const dormirMs = opcoes.dormir ?? dormir;
+  const avisar = opcoes.avisar ?? ((mensagem) => console.warn(mensagem));
+  const intervaloMs = opcoes.intervaloMs ?? LIMPEZA_DIALOGO_INTERVALO_MS;
+  const limiteMs = opcoes.limiteMs ?? LIMPEZA_DIALOGO_LIMITE_MS;
+  const {id, pidDono} = dialogo;
+  /**
+   * Só o id do pidDono dono conta: id igual em outra UserNotificationCenter
+   * não é o diálogo aberto por esta prova.
+   * @returns {Promise<boolean>}
+   */
+  const presente = async () => {
+    const janelas = await listarAlerta(pidDono);
+    return janelas.some((j) => Number(j.id) === Number(id) && Number(j.pidDono) === Number(pidDono));
+  };
+  let aindaPresente;
+  try {
+    aindaPresente = await presente();
+  } catch (erro) {
+    avisar(`[r3par] limpeza: não consegui listar os alertas do pidDono ${pidDono} (diálogo ${id}): ${mensagemDeErro(erro)}`);
+    return 'erro-listagem';
+  }
+  if (!aindaPresente) return 'ja-fechado';
+  try {
+    await pressionarCancelar(pidDono);
+  } catch (erro) {
+    avisar(`[r3par] limpeza: AX "Cancelar" falhou no diálogo ${id} (pidDono ${pidDono}): ${mensagemDeErro(erro)}`);
+  }
+  const tentativas = Math.max(1, Math.ceil(limiteMs / intervaloMs));
+  for (let tentativa = 0; tentativa < tentativas; tentativa++) {
+    let presenteAgora = true;
+    try {
+      presenteAgora = await presente();
+    } catch { /* listagem transitória: segue no poll até o teto */ }
+    if (presenteAgora === false) return 'fechado';
+    if (tentativa < tentativas - 1) await dormirMs(intervaloMs);
+  }
+  avisar(`[r3par] limpeza: diálogo ${id} (pidDono ${pidDono}) continua em janelas.swift --alerta após AX "Cancelar" (${limiteMs} ms)`);
+  return 'persistiu';
 }
 
 /**
@@ -211,6 +299,23 @@ async function esperarJanelaNova(pid, idsAntes, limiteMs = 30000, idsAlertaAntes
       janelasDoAlerta().catch(() => []),
     ]);
     const nova = selecionarJanelaNova({pid, idsAntes, idsAlertaAntes, janelasApp, janelasAlerta});
+    if (nova) return nova;
+    await dormir(500);
+  }
+  return null;
+}
+
+/**
+ * Espera uma janela NOVA da UserNotificationCenter (alerta nativo): id fora
+ * de `idsAlertaAntes`, ignorando área 0.
+ * @param {Set<number>} idsAlertaAntes @param {number} [limiteMs]
+ * @returns {Promise<{id: number, pidDono: number, x: number, y: number, w: number, h: number} | null>}
+ */
+async function esperarAlerta(idsAlertaAntes, limiteMs = 30000) {
+  const fim = Date.now() + limiteMs;
+  while (Date.now() < fim) {
+    const janelasAlerta = await janelasDoAlerta().catch(() => []);
+    const nova = selecionarJanelaNova({pid: 0, idsAntes: [], idsAlertaAntes, janelasAlerta});
     if (nova) return nova;
     await dormir(500);
   }
@@ -261,6 +366,8 @@ async function fotografarTema(bin, tema, iso, paths) {
   filho.stdout.on('data', (/** @type {Buffer} */ c) => { log += String(c); });
   filho.stderr.on('data', (/** @type {Buffer} */ c) => { log += String(c); });
   const foto = (/** @type {string} */ etapa) => path.join(SAIDA, `tauri-${tema}-r3-${etapa}.png`);
+  /** @type {{id: number, pidDono: number, x: number, y: number, w: number, h: number} | null} */
+  let dialogoConfirmar = null;
   try {
     const textoLog = () => {
       const deskLog = path.join(paths.runtime, 'desk.log');
@@ -312,14 +419,29 @@ async function fotografarTema(bin, tema, iso, paths) {
     const idsAlertaAntes = new Set((await janelasDoAlerta().catch(() => [])).map((j) => j.id));
     if (PARAR_APOS === 'previa') { console.log('[scout] parando após a prévia'); return ''; }
     await esperarNoLog('confirmando restaurar', 'confirmação de restaurar');
-    const dialogoConfirmar = await esperarJanelaNova(pid, idsIniciais, 30000, idsAlertaAntes);
-    if (!dialogoConfirmar) throw new Error('diálogo nativo de confirmação não apareceu (30s)');
+    const alertaConfirmar = await esperarAlerta(idsAlertaAntes, 30000);
+    if (!alertaConfirmar) throw new Error('diálogo nativo de confirmação não apareceu (30s)');
+    dialogoConfirmar = alertaConfirmar;
     console.log(`[tauri-${tema}] diálogo de confirmação: ${JSON.stringify(dialogoConfirmar)}`);
     await fotoJanelaId(dialogoConfirmar.pidDono, dialogoConfirmar.id, foto('confirmar-dialogo'));
     if (PARAR_APOS === 'confirmar') { console.log('[scout] parando no diálogo de confirmação'); return ''; }
-    /* DECISÃO nº 35 (P2-13): Enter cai no primeiro botão (cancelar) e Esc nunca confirma. */
+    const quadroConfirmar = `${Math.round(dialogoConfirmar.x)},${Math.round(dialogoConfirmar.y)},${Math.round(dialogoConfirmar.w)},${Math.round(dialogoConfirmar.h)}`;
+    /* DECISÃO nº 35 (P2-13): Enter cai no botão padrão (Cancelar) e Esc nunca
+       confirma. A UserNotificationCenter é .accessory e ignora activate: tecla
+       HID cega não chega; age-se pela janela AX do alerta (AXDefaultButton
+       confere "Cancelar" antes de pressionar; AXCancel é o Esc). */
     if (PARAR_APOS === 'enter' || PARAR_APOS === 'esc') {
-      await gestosPid(dialogoConfirmar.pidDono, 'key', PARAR_APOS === 'enter' ? 'return' : 'escape');
+      if (PARAR_APOS === 'enter') {
+        const tituloPadrao = await axPressionar(dialogoConfirmar.pidDono, '--default-title', '--quadro', quadroConfirmar);
+        if (tituloPadrao !== 'Cancelar') {
+          throw new Error(`DEC 35 enter: AXDefaultButton=${JSON.stringify(tituloPadrao)}; esperado "Cancelar"`);
+        }
+        const pressionado = await axPressionar(dialogoConfirmar.pidDono, '--default', 'Cancelar', '--quadro', quadroConfirmar);
+        console.log(`[tauri-${tema}] DEC 35 enter: AXDefaultButton=${JSON.stringify(tituloPadrao)} ${pressionado}`);
+      } else {
+        const cancelado = await axPressionar(dialogoConfirmar.pidDono, '--cancel', '--quadro', quadroConfirmar);
+        console.log(`[tauri-${tema}] DEC 35 esc: ${cancelado}`);
+      }
       await esperarNoLog('[casca-confirmar] via=nativo', `DEC 35 ${PARAR_APOS}`, 30000);
       await dormir(150);
       const linha = textoLog().split('\n').filter((l) => l.includes('[casca-confirmar] via=nativo')).pop() || '';
@@ -330,12 +452,9 @@ async function fotografarTema(bin, tema, iso, paths) {
       console.log(`[tauri-${tema}] DEC 35 ${PARAR_APOS} ok: ${linha.trim()}`);
       return '';
     }
-    const pontoConfirmar = {
-      x: Math.round(dialogoConfirmar.x + CONFIRMAR_FRACAO.x * dialogoConfirmar.w),
-      y: Math.round(dialogoConfirmar.y + CONFIRMAR_FRACAO.y * dialogoConfirmar.h),
-    };
-    console.log(`[tauri-${tema}] clicando confirmar em ${JSON.stringify(pontoConfirmar)}`);
-    await gestosPid(dialogoConfirmar.pidDono, 'clickabs', String(pontoConfirmar.x), String(pontoConfirmar.y));
+    console.log(`[tauri-${tema}] pressionando 'Restaurar' via AX no diálogo de confirmação`);
+    const restaurarPressionado = await axPressionar(dialogoConfirmar.pidDono, 'Restaurar');
+    console.log(`[tauri-${tema}] ${restaurarPressionado}`);
     await fotografarEtapa('aplicado', 'aplicado');
     await fotografarEtapa('compartilhar', 'compartilhar');
     await fotografarEtapa('exportado', 'exportado');
@@ -356,6 +475,13 @@ async function fotografarTema(bin, tema, iso, paths) {
     await fotografarEtapa('importado', 'importado');
     return pacote;
   } finally {
+    let limpeza = 'erro';
+    try {
+      limpeza = await fecharDialogoConfirmarPendente(dialogoConfirmar);
+    } catch (erroLimpeza) {
+      console.warn(`[tauri-${tema}] limpeza do diálogo falhou: ${mensagemDeErro(erroLimpeza)}`);
+    }
+    if (dialogoConfirmar) console.log(`[tauri-${tema}] limpeza do diálogo de confirmação: ${limpeza}`);
     await derrubarFilho(/** @type {import('node:child_process').ChildProcessWithoutNullStreams} */ (filho));
   }
 }
