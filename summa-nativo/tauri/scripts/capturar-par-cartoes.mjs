@@ -74,7 +74,7 @@ export function cartoesDoPar(instanteMs = INSTANTE_CONGELADO_MS) {
       schemaVersion: 1, id: ID_CARTAO_QUIZ_ENVIADO, kind: 'quiz', createdAt: base + 2000,
       question: TEXTO_QUIZ_PERGUNTA, details: TEXTO_QUIZ_DETALHES, note: TEXTO_QUIZ_NOTA,
       explanation: TEXTO_QUIZ_EXPLICACAO, options: [{label: '3'}, {label: '4'}],
-      correctValues: [2], multiSelect: false,
+      correctValues: ['2'], multiSelect: false,
       state: {
         $: 'Card', answered: true, correct: true, dismissed: false,
         send: {$: 'SendState.Sent'}, choice: '{"selected":[2]}',
@@ -84,7 +84,7 @@ export function cartoesDoPar(instanteMs = INSTANTE_CONGELADO_MS) {
     {
       schemaVersion: 1, id: ID_CARTAO_QUIZ_ENVIANDO, kind: 'quiz', createdAt: base + 3000,
       question: TEXTO_QUIZ_ENVIANDO_PERGUNTA, options: [{label: '5'}, {label: '6'}],
-      correctValues: [2], multiSelect: false,
+      correctValues: ['2'], multiSelect: false,
       state: {
         $: 'Card', answered: true, correct: false, dismissed: false,
         send: {$: 'SendState.Sending'}, choice: '{"selected":[1]}',
@@ -94,7 +94,7 @@ export function cartoesDoPar(instanteMs = INSTANTE_CONGELADO_MS) {
     {
       schemaVersion: 1, id: ID_CARTAO_QUIZ_DISPENSADO, kind: 'quiz', createdAt: base + 4000,
       question: TEXTO_QUIZ_DISPENSADO_PERGUNTA, options: [{label: '7'}, {label: '8'}],
-      correctValues: [2], multiSelect: false,
+      correctValues: ['2'], multiSelect: false,
       state: {
         $: 'Card', answered: false, correct: false, dismissed: true,
         send: {$: 'SendState.NotSent'}, choice: '',
