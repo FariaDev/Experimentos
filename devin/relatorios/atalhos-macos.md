@@ -169,6 +169,8 @@ Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verific
 | ← / Home | Primeira aba de matéria focada | Mudou a seleção e o foco para Livre. | Mesma mudança em ambas as teclas. | igual |
 | Enter | Plano, campo da primeira tarefa vazio e focado | O painel passou de um a dois campos «Tarefa»; o segundo apareceu abaixo do primeiro. | Mesma mudança na árvore AX. | igual |
 | Backspace | Plano, segundo campo de tarefa vazio e focado | Removeu a tarefa vazia; o painel voltou de dois campos a um, que recebeu o foco. | Mesma mudança de dois campos para um, com retorno do foco. | igual |
+| ⌘S | Caderno → Notas, edição Markdown de nota sintética | Gravou o texto acrescentado no arquivo, voltou à leitura e focou «Editar». | Gravou no arquivo, voltou à leitura e focou o mesmo botão. | igual |
+| Esc | Caderno → Notas, nova edição da mesma nota | Gravou a segunda alteração no arquivo, saiu do editor e focou «Editar». | Gravou a segunda alteração, saiu do editor e focou o mesmo botão. | igual |
 | Enter | Buscar das Configurações, com consulta digitada | Manteve o campo focado e a consulta, sem confirmar o painel. | Mesmo resultado. | igual |
 | Tab / ⇧Tab | Buscar das Configurações, com consulta digitada | Tab avançou até a aba Matérias; ⇧Tab voltou à busca. | Mesma ordem de foco. | igual |
 | Esc | Buscar das Configurações, com consulta digitada e selecionada | Limpou a consulta e manteve o painel e o foco na busca. | Mesmo resultado. | igual — com consulta; os casos de campo vazio estão separados. |
@@ -190,6 +192,5 @@ Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verific
 ### Cobertura ainda pendente
 
 - GeoGebra focado (`⌘K` e `⌘⇧G`): a URL do pacote fixado pela referência intacta retornou HTTP 404. O pacote mais recente não foi usado para substituir a dependência da referência.
-- Caderno (`⌘S` e Esc): a nota sintética existia em disco, mas a sonda não chegou ao editor com foco nos dois apps. Não houve um teste de salvamento válido.
 - Primeira abertura: a letra A manteve o quadro nos dois no instante da sonda, mas não se mediu a pausa do avanço automático; o Enter de criação não foi exercitado com a etapa final pronta.
 - Ainda faltam os pares para menu/modelo/material/sessões onde não se confirmou o mesmo foco, remapeamento, fila e interrupção de resposta, Livro, chat lateral, Quadro, controles de opções, seleção e demais camadas de Esc, parte do CodeMirror e os demais contextos não cobertos acima. A colagem de PNG sintético gerou um anexo na referência, mas não há par válido para colagem de imagem, recorte ou zoom da prévia.
