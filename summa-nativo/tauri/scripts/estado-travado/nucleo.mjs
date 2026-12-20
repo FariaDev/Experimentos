@@ -1052,6 +1052,76 @@ function escreverRodadaSintetica(raiz, ctx, opcoes, lado) {
     gravarJson(path.join(raiz, 'estudo', 'exam-rounds.json'), {'': registro});
   }
 }
+/* Cartões sintéticos das telas de conversa (opção `cartoes` do
+   `montarEstadoTravado`): a mesma lista de cartões crus vai para a fiel em
+   `cards/<sha256(sessão)[:40]>.json` (`{schemaVersion, session, cards}`) e
+   para o porte em `estudo/cards.json` (`{sessions: {<chave>: {session,
+   cards}}}`), com `session` injetado e os campos do host validados aqui
+   para o cartão não ser ignorado na leitura estrita dos dois lados. Sem a
+   opção, nenhum arquivo de cartão é escrito (presets existentes intactos). */
+const PADRAO_ID_CARTAO_ESTADO = /^card-[0-9a-f-]{36}$/;
+function normalizarCartoesDasOpcoes(cartoes, instanteMs) {
+  exigirOpcao(Array.isArray(cartoes) && cartoes.length > 0,
+    `montarEstadoTravado: cartoes=${JSON.stringify(cartoes)}; esperado array não vazio de cartões {id, kind, ...}`);
+  const vistos = new Set();
+  return cartoes.map((bruto, indice) => {
+    const rotulo = `montarEstadoTravado: cartoes[${indice}]`;
+    exigirOpcao(bruto && typeof bruto === 'object' && !Array.isArray(bruto),
+      `${rotulo}=${JSON.stringify(bruto)}; esperado objeto de cartão`);
+    exigirOpcao(typeof bruto.id === 'string' && PADRAO_ID_CARTAO_ESTADO.test(bruto.id),
+      `${rotulo}.id=${JSON.stringify(bruto.id)}; esperado card-<uuid> (card-[0-9a-f-]{36})`);
+    exigirOpcao(!vistos.has(bruto.id),
+      `${rotulo}.id=${JSON.stringify(bruto.id)}; esperado id único entre os cartões`);
+    vistos.add(bruto.id);
+    exigirOpcao(['note', 'quiz', 'ask'].includes(bruto.kind),
+      `${rotulo}.kind=${JSON.stringify(bruto.kind)}; esperado "note", "quiz" ou "ask"`);
+    const schemaVersion = bruto.schemaVersion === undefined ? 1 : bruto.schemaVersion;
+    exigirOpcao(schemaVersion === 1, `${rotulo}.schemaVersion=${JSON.stringify(bruto.schemaVersion)}; esperado 1`);
+    const createdAt = bruto.createdAt === undefined ? instanteMs : bruto.createdAt;
+    exigirOpcao(Number.isFinite(createdAt) && createdAt > 0,
+      `${rotulo}.createdAt=${JSON.stringify(bruto.createdAt)}; esperado número finito > 0`);
+    exigirOpcao(bruto.state && typeof bruto.state === 'object' && !Array.isArray(bruto.state) && typeof bruto.state.$ === 'string',
+      `${rotulo}.state=${JSON.stringify(bruto.state)}; esperado objeto {$, ...} do estado cru do cartão`);
+    if (bruto.kind === 'note') {
+      exigirOpcao(typeof bruto.title === 'string' && bruto.title.length > 0,
+        `${rotulo}.title=${JSON.stringify(bruto.title)}; esperado texto não vazio`);
+      exigirOpcao(typeof bruto.content === 'string' && bruto.content.length > 0,
+        `${rotulo}.content=${JSON.stringify(bruto.content)}; esperado texto não vazio`);
+    } else if (bruto.kind === 'quiz') {
+      exigirOpcao(typeof bruto.question === 'string' && bruto.question.length > 0,
+        `${rotulo}.question=${JSON.stringify(bruto.question)}; esperado texto não vazio`);
+      exigirOpcao(Array.isArray(bruto.options) && bruto.options.length > 0,
+        `${rotulo}.options=${JSON.stringify(bruto.options)}; esperado array não vazio de opções`);
+      exigirOpcao(Array.isArray(bruto.correctValues),
+        `${rotulo}.correctValues=${JSON.stringify(bruto.correctValues)}; esperado array`);
+    } else {
+      exigirOpcao(Array.isArray(bruto.questions) && bruto.questions.length > 0,
+        `${rotulo}.questions=${JSON.stringify(bruto.questions)}; esperado array não vazio de perguntas`);
+    }
+    return {...bruto, schemaVersion, createdAt, state: {...bruto.state}};
+  });
+}
+function escreverCartoesSinteticos(raiz, ctx, cartoes, lado) {
+  const lista = normalizarCartoesDasOpcoes(cartoes, ctx.instanteMs);
+  const arquivoEstado = lado === 'fiel' ? path.join(raiz, 'desk.json') : path.join(raiz, 'estado.json');
+  const estado = lerJson(arquivoEstado);
+  const sessao = estado && typeof estado.session === 'string' ? estado.session : '';
+  exigirOpcao(sessao !== '',
+    `montarEstadoTravado: cartoes recebido sem sessão em ${JSON.stringify(arquivoEstado)}; esperado sessão sintética criada pelo preset`);
+  const cartoesComSessao = lista.map((cartao) => ({...cartao, session: sessao}));
+  const chave = createHash('sha256').update(sessao).digest('hex').slice(0, 40);
+  if (lado === 'fiel') {
+    const dir = path.join(raiz, 'cards');
+    mkdirSync(dir, {recursive: true});
+    writeFileSync(path.join(dir, `${chave}.json`),
+      `${JSON.stringify({schemaVersion: 1, session: sessao, cards: cartoesComSessao}, null, 2)}\n`);
+  } else {
+    const dir = path.join(raiz, 'estudo');
+    mkdirSync(dir, {recursive: true});
+    writeFileSync(path.join(dir, 'cards.json'),
+      `${JSON.stringify({sessions: {[chave]: {session: sessao, cards: cartoesComSessao}}}, null, 2)}\n`);
+  }
+}
 /* Só cria a pasta do cofre dentro da raiz isolada: a tela `config-pastas` usa
    '/sintetico/cofre' apenas como texto, e a semente nunca grava fora da raiz. */
 /** @param {string} raiz @param {unknown} vaultPath */
@@ -1103,6 +1173,7 @@ export function montarEstadoTravado(nome, opcoes = {}) {
   if (opcoes.lateral && typeof opcoes.lateral === 'object') escreverLateralSintetico(raiz, ctx, opcoes);
   if (opcoes.rodada && typeof opcoes.rodada === 'object') escreverRodadaSintetica(raiz, ctx, opcoes, opcoes.lado);
   escreverHistoricoSintetico(raiz, ctx, opcoes, opcoes.lado);
+  if (opcoes.cartoes !== undefined) escreverCartoesSinteticos(raiz, ctx, opcoes.cartoes, opcoes.lado);
   if (ctx.conexoesFake) escreverConexoesFake(raiz, ctx.conexoesFake);
   const projecao = projetarEstado(opcoes.lado, raiz);
   return {nome, lado: opcoes.lado, raiz, hash: hashEstadoDados(separarCamposDeBoot(projecao).semBoot), arquivos: arquivosSob(raiz), estado: projecao};

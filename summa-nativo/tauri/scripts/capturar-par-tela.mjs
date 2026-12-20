@@ -236,6 +236,7 @@ async function capturarFiel({definicao, tema, saida, destinoBackup = ''}) {
   const argsFiel = idioma.viaProcesso
     ? [REF_DESK_PADRAO, '-AppleLanguages', idioma.apple, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0', `--inspect=${portaInspector}`]
     : [REF_DESK_PADRAO, ...argumentosElectronIsolados(iso), '--remote-debugging-port=0', '--lang=pt-BR', `--inspect=${portaInspector}`];
+  argsFiel.push('-AppleShowScrollBars', 'WhenScrolling');
   const filho = lancarAppIsolado(iso, binario, argsFiel, {cwd: REF_DESK_PADRAO, env: ambiente, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe']});
   let saidaDevtools = '';
   let conferencia = null;
@@ -339,7 +340,7 @@ async function capturarPorte({definicao, tema, saida, destinoBackup = ''}) {
     conferirSementeSintetica(casca, marcador);
   }
   const finsAntes = contarFinsEstrutura(casca);
-  const filho = lancarAppIsolado(iso, binario, ['-AppleLanguages', idioma.apple], {
+  const filho = lancarAppIsolado(iso, binario, ['-AppleLanguages', idioma.apple, '-AppleShowScrollBars', 'WhenScrolling'], {
     env: ambienteIsoladoDaTela(iso, definicao, 'porte', {tema, raiz: casca}),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -409,7 +410,7 @@ async function capturarPorte({definicao, tema, saida, destinoBackup = ''}) {
 }
 
 /** @param {{definicao: any, tema: string, saida: string}} opcoes */
-async function executar({definicao, tema, saida}) {
+export async function executar({definicao, tema, saida}) {
   const id = definicao.id;
   const ehVirgem = definicao.virgem === true;
   const pastaDestino = definicao.precisaDestinoBackup === true
