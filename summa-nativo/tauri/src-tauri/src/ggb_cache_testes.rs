@@ -175,6 +175,43 @@ fn assert_eq_set(obtido: &[String], esperado: &[&str], mensagem: &str) {
     assert_eq!(a, b, "{mensagem}");
 }
 
+#[cfg(windows)]
+#[test]
+fn nomes_reservados_usam_arquivos_literais_em_vez_de_dispositivos() {
+    let dir = pasta_teste("nomes-reservados");
+    let base = dir.join("ggb");
+    std::fs::create_dir(&base).unwrap();
+    let base_literal = base.canonicalize().unwrap();
+    let mut dispositivos = Vec::new();
+    for nome in [
+        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+        "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    ] {
+        for id in [
+            nome.to_string(),
+            format!("{}.curso", nome.to_ascii_lowercase()),
+            format!("{nome} ."),
+        ] {
+            let esperado = base_literal.join(format!("{id}.b64"));
+            std::fs::write(&esperado, "QUJD").unwrap();
+            let caminho = super::caminho_cache(&dir, &id, "teste").unwrap();
+            // Falhar sem ler ou gravar no dispositivo DOS (CON pode bloquear).
+            if !std::fs::metadata(caminho).is_ok_and(|meta| meta.is_file() && meta.len() == 4) {
+                dispositivos.push(id);
+                std::fs::remove_file(esperado).unwrap();
+                continue;
+            }
+            assert_eq!(ler_cache(&dir, &id).unwrap(), "QUJD", "{id:?}");
+            gravar_cache(&dir, &id, "REVG").unwrap();
+            assert_eq!(std::fs::read_to_string(&esperado).unwrap(), "REVG", "{id:?}");
+            apagar_cache(&dir, &id).unwrap();
+            assert!(!esperado.exists(), "{id:?}");
+        }
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(dispositivos.is_empty(), "não abriram o arquivo literal: {dispositivos:?}");
+}
+
 #[test]
 fn id_que_escapa_ou_tem_nul_eh_recusado_com_o_recebido_e_o_esperado() {
     let dir = pasta_teste("id-inseguro");
