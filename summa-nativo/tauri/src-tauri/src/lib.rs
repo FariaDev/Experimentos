@@ -2415,6 +2415,8 @@ pub fn run() {
                 if let Some(janela) = app.get_webview_window("principal") {
                     menu::instalar_f11_webview(&janela);
                 }
+                #[cfg(target_os = "linux")]
+                menu::instalar_f11(app.handle());
             }
             aparencia::aplicar_no_boot(app.handle());
             Ok(())
