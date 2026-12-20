@@ -1,6 +1,6 @@
 # Tarefa 4 — testes instáveis do porte Tauri no macOS
 
-**macOS — 10/10 rodadas da suíte Node concluídas.** Nenhuma falha intermitente foi observada nas séries Node, Rust, tear, migração ou atualizador. A prova de escala do PDF reprovou nas 10 rodadas; a prova complementar de janela teve uma falha na primeira rodada.
+**macOS — 10/10 rodadas da suíte Node concluídas.** Nenhuma falha intermitente foi observada nas séries Node, Rust, tear, migração ou atualizador. A prova de escala do PDF reprovou nas 10 rodadas. O caso `boot-sem-regravar` falhou nas duas primeiras rodadas da prova complementar de janela.
 
 - Base testada: `fd7790e5a38ffacbb1bd07a22828a9bff5834b37`, ponta de `summa-nativo/fase-1` na coleta.
 - Ambiente: macOS 26.6.2 (25G83), arm64; Node v22.24.0 (mesma série do CI), npm 10.8.3, Bun 1.4.2, Cargo e rustc 1.99.0, Tauri CLI 2.13.0, Xcode 26.6 (17F113).
@@ -51,6 +51,13 @@ Uma tentativa preliminar de Node com `umask 077` não integra a série: `casca-d
 
 ## Janela empacotada
 
-`npm run test:janela` com `SUMMA_TESTE_BIN` apontando para uma cópia do bundle fora da árvore e `SUMMA_TESTE_PDF` para um PDF sintético de 1.000 páginas gerado por `python3 -I ../comum/gerar_pdf.py`: 16 passaram, 1 falhou (177,50 s; código 1). Falhou `boot-sem-regravar`: “após 60 s sem linha SUMMA_CASCA REAL desk.caderno.boot no stderr”; recebeu o evento `primeira_pintura`, sem retratos. O MD5 do binário da cópia ficou inalterado (`db947601a686040b33486b04adc7d97b`). Capturas automáticas locais em `summa-flaky-macos/janela-01/*.png`, não versionadas.
+`npm run test:janela` com `SUMMA_TESTE_BIN` apontando para uma cópia do bundle fora da árvore e `SUMMA_TESTE_PDF` para um PDF sintético de 1.000 páginas gerado por `python3 -I ../comum/gerar_pdf.py`. O MD5 do binário da cópia ficou inalterado (`db947601a686040b33486b04adc7d97b`). Capturas automáticas locais em `summa-flaky-macos/janela-01/*.png` e equivalentes por rodada, não versionadas.
 
-A segunda rodada de janela ainda está em andamento. Logs e provas sintéticas de PDF estão na pasta de trabalho local, fora do repositório (`summa-flaky-macos/pdf-01/folha-*.png` e equivalentes por rodada).
+| Rodada | Passaram | Falharam | Duração (s) |
+| ---: | ---: | ---: | ---: |
+| 1 | 16 | 1 | 177,50 |
+| 2 | 16 | 1 | 170,95 |
+
+`boot-sem-regravar` (2/2): “após 60 s sem linha SUMMA_CASCA REAL desk.caderno.boot no stderr”; recebeu o evento `primeira_pintura`, sem retratos. Não foi intermitente nas rodadas concluídas.
+
+Logs e provas sintéticas de PDF estão na pasta de trabalho local, fora do repositório (`summa-flaky-macos/pdf-01/folha-*.png` e equivalentes por rodada).
