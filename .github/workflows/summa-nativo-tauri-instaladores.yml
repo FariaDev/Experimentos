@@ -38,6 +38,7 @@ on:
       - "summa-nativo/tauri/scripts/publicar-atualizador.mjs"
       - "summa-nativo/tauri/updater-teste/**"
       - "summa-nativo/tauri/tests/casca-b11-updater-componentes.test.mjs"
+      - "summa-nativo/tauri/tests/curso-pasta-windows.test.mjs"
       - "summa-nativo/tauri/tests/instalador-windows-aumid.test.mjs"
       - "summa-nativo/tauri/tests/publicar-atualizador.test.mjs"
 
@@ -195,10 +196,15 @@ jobs:
       # pelo WinRT direto (scripts/prova-instalador-windows.*). O log vira
       # artefato; graças ao resumo do passo, o bloqueio fica visível sem
       # depender de procurar no log completo.
+      # Após AUMID/notificação e antes de desinstalar o NSIS, o mesmo passo
+      # exporta SUMMA_TESTE_BIN=<exe NSIS> aos testes existentes em
+      # SUMMA_TESTES_APP_NSIS (arquivos ausentes no HEAD são pulados).
       - name: Prova instalador Windows (atalho/AUMID + notificação)
         if: runner.os == 'Windows'
         working-directory: summa-nativo/tauri
         shell: bash
+        env:
+          SUMMA_TESTES_APP_NSIS: tests/curso-pasta-windows.test.mjs
         run: node scripts/prova-instalador-windows.mjs
 
       - name: Artefato prova instalador Windows (log)

@@ -199,6 +199,59 @@ function criarAjudante() {
   return {ajudante, win};
 }
 
+/**
+ * Separa os caminhos relativos de testes focados do app NSIS entre existentes e ausentes.
+ * Recusa caminho absoluto ou saída da raiz Tauri para impedir execução arbitrária via env.
+ * @param {string} especificacao @param {string} [raizTauri]
+ */
+export function resolverTestesAppNsis(especificacao, raizTauri = RAIZ_TAURI) {
+  const raizAbs = path.resolve(raizTauri);
+  const tokens = String(especificacao ?? '').split(/[,\r\n]+/).map((item) => item.trim()).filter(Boolean);
+  const existentes = [];
+  const ausentes = [];
+  for (const token of tokens) {
+    if (path.isAbsolute(token)) {
+      throw new Error(`teste NSIS recebido "${token}" é caminho absoluto; esperado caminho relativo dentro de ${raizAbs}`);
+    }
+    const alvo = path.resolve(raizAbs, token);
+    const rel = path.relative(raizAbs, alvo);
+    if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) {
+      throw new Error(`teste NSIS recebido "${token}" escapa de ${raizAbs}; esperado caminho relativo em tests/`);
+    }
+    if (existsSync(alvo)) existentes.push(alvo);
+    else ausentes.push(token);
+  }
+  return {existentes, ausentes};
+}
+
+/**
+ * Roda testes focados com SUMMA_TESTE_BIN apontando para o exe NSIS instalado.
+ * @param {string} exeInstalado @param {string} especificacao
+ * @param {{raizTauri?: string, envBase?: NodeJS.ProcessEnv, executar?: (comando: string, args: string[], opcoes: {cwd: string, env: NodeJS.ProcessEnv, encoding: 'utf8', timeout: number, windowsHide: boolean}) => {status: number | null, stdout: string, stderr: string, error?: Error}}} [deps]
+ */
+export function rodarTestesAppNsis(exeInstalado, especificacao, deps = {}) {
+  const raizTauri = path.resolve(deps.raizTauri ?? RAIZ_TAURI);
+  const {existentes, ausentes} = resolverTestesAppNsis(especificacao, raizTauri);
+  if (existentes.length === 0) {
+    return {ok: true, executados: [], ausentes, status: 0, stdout: '', stderr: ''};
+  }
+  if (!exeInstalado) {
+    throw new Error('exeInstalado vazio; esperado caminho do binário NSIS instalado para SUMMA_TESTE_BIN');
+  }
+  const env = {...(deps.envBase ?? process.env), SUMMA_TESTE_BIN: exeInstalado};
+  const executar = deps.executar ?? spawnSync;
+  const res = executar(process.execPath, ['--test', ...existentes], {
+    cwd: raizTauri,
+    env,
+    encoding: 'utf8',
+    timeout: 180000,
+    windowsHide: true,
+  });
+  if (res.error) throw res.error;
+  const status = res.status ?? 1;
+  return {ok: status === 0, executados: existentes, ausentes, status, stdout: res.stdout ?? '', stderr: res.stderr ?? ''};
+}
+
 async function provarUmInstalador(rotulo, caminhoInstalador, win) {
   let exeInstalado = null;
   const logMsiVerbosO = path.join(RAIZ_TAURI, 'prova-msi-install.log');
@@ -271,7 +324,24 @@ async function provarUmInstalador(rotulo, caminhoInstalador, win) {
       try { aumidDireto = await win('aumid', atalhoDireto); } catch (erro) { aumidDireto = `erro: ${erro.message}`; }
     }
     registrar(`PROVA|instalador=${rotulo}|aumidAposDireto=${aumidDireto || '(vazio)'}`);
-    return {rotulo, aumidAntes, aumidDepois, entregou, toastAceito};
+    let testesApp = null;
+    if (rotulo === 'nsis' && process.env.SUMMA_TESTES_APP_NSIS) {
+      // Aproveita o NSIS já instalado (e após as checagens de AUMID/notificação)
+      // antes de o finally desinstalá-lo para a fase MSI.
+      testesApp = rodarTestesAppNsis(exeInstalado, process.env.SUMMA_TESTES_APP_NSIS);
+      const detalhe = [
+        `SUMMA_TESTE_BIN=${exeInstalado}`,
+        `executados=${testesApp.executados.map((p) => path.relative(RAIZ_TAURI, p)).join(',') || '(nenhum)'}`,
+        `ausentes=${testesApp.ausentes.join(',') || '(nenhum)'}`,
+        `status=${testesApp.status}`,
+      ].join(' ');
+      registrar(`PROVA|instalador=nsis|testesApp=${detalhe}`);
+      if (!testesApp.ok) {
+        const falha = `${testesApp.stdout}\n${testesApp.stderr}`.replace(/\s+/g, ' ').trim().slice(-500);
+        registrar(`PROVA|instalador=nsis|testesAppFalha=${falha || '(sem saída)'}`);
+      }
+    }
+    return {rotulo, aumidAntes, aumidDepois, entregou, toastAceito, testesApp};
   } finally {
     try {
       if (rotulo === 'nsis') { if (exeInstalado) desinstalarNsis(exeInstalado); }
@@ -310,13 +380,15 @@ async function main() {
   const porRotulo = Object.fromEntries(resultados.map((r) => [r.rotulo, r]));
   const aumidOk = porRotulo.nsis.aumidAntes === AUMID_FIEL;
   const notifOk = porRotulo.nsis.entregou === true || porRotulo.nsis.toastAceito;
-  registrar(`PROVA-RESUMO|aumidFiel=${AUMID_FIEL}|aumidOk=${aumidOk}|aumidMsiPre=${porRotulo.msi.aumidAntes || '(vazio)'}|notificacaoAceitaOk=${notifOk}|detalhe=${resultados.map((r) => `${r.rotulo}:aumidPre=${r.aumidAntes || '(vazio)'}/aumidPos=${r.aumidDepois || '(vazio)'}/app=${r.entregou}/toastDireto=${r.toastAceito}`).join(' ')}`);
+  const testesAppOk = !porRotulo.nsis.testesApp || porRotulo.nsis.testesApp.ok;
+  registrar(`PROVA-RESUMO|aumidFiel=${AUMID_FIEL}|aumidOk=${aumidOk}|aumidMsiPre=${porRotulo.msi.aumidAntes || '(vazio)'}|notificacaoAceitaOk=${notifOk}|testesAppOk=${testesAppOk}|detalhe=${resultados.map((r) => `${r.rotulo}:aumidPre=${r.aumidAntes || '(vazio)'}/aumidPos=${r.aumidDepois || '(vazio)'}/app=${r.entregou}/toastDireto=${r.toastAceito}`).join(' ')}`);
   const resumo = process.env.GITHUB_STEP_SUMMARY;
   if (resumo) {
-    appendFileSync(resumo, `\nProva instalador Windows: AUMID fiel=${AUMID_FIEL} ok=${aumidOk}; notificação aceita ok=${notifOk} (detalhes no log do passo e no artefato prova-instalador-windows).\n`);
+    appendFileSync(resumo, `\nProva instalador Windows: AUMID fiel=${AUMID_FIEL} ok=${aumidOk}; notificação aceita ok=${notifOk}; testes app NSIS ok=${testesAppOk} (detalhes no log do passo e no artefato prova-instalador-windows).\n`);
   }
   assert.ok(aumidOk, `AUMID do NSIS difere da fiel ${AUMID_FIEL}; ver linhas PROVA acima.`);
   assert.ok(notifOk, 'Nenhuma notificação do app NSIS foi aceita pelo sistema (plugin nem WinRT direto); ver linhas PROVA acima.');
+  assert.ok(testesAppOk, 'Teste(s) focado(s) no app NSIS instalado falharam; ver PROVA|instalador=nsis|testesApp acima.');
 }
 
 const ehPrincipal = !!process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
