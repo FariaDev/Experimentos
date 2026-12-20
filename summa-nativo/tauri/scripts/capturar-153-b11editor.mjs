@@ -22,13 +22,13 @@ import {fileURLToPath} from 'node:url';
 
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, registrarRaizDaProva} from './isolamento-captura.mjs';
-import {calcularInicioArrastoSelecao} from './par-telas/selecao-apoio.mjs';
+import {calcularInicioArrastoSelecao, resolverFonteRef} from './par-telas/selecao-apoio.mjs';
 import {semearRuntimeB11Editor} from './semente-estado-travado.mjs';
 
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CAPTURAS = path.join(RAIZ_PORT, 'capturas-prova-b11editor');
 const BASE = '/tmp/summa-editor-captura';
-const REF_DESK = path.join(BASE, 'ref153/desk');
+const REF_DESK = resolverFonteRef(process.env.SUMMA153_REF_DESK, '/tmp/summa-editor-captura/ref153/desk');
 const ELECTRON_BIN = path.join(REF_DESK, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron');
 const FAKE = path.join(RAIZ_PORT, 'testes-fakes/fake-opencode.mjs');
 const GESTOS = path.join(RAIZ_PORT, 'scripts/gestos.bin');

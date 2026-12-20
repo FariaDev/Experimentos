@@ -421,6 +421,25 @@ test('ambiente do roteiro: SUMMA153_REF_DESK e SUMMA_PORTE_BIN respeitam o env c
   assert.ok(!fiel.includes('(geo.x + ponto.x)'), 'fiel: fracaoDe não soma a origem da janela (gestos já soma)');
 });
 
+test('ambiente do roteiro b11editor: SUMMA153_REF_DESK e SUMMA_PORTE_BIN com e sem env, fallback preservado', async () => {
+  const m = await carregarApoio();
+  const refPadrao = '/tmp/summa-editor-captura/ref153/desk';
+  assert.equal(m.resolverFonteRef(undefined, refPadrao), refPadrao);
+  assert.equal(m.resolverFonteRef('', refPadrao), refPadrao);
+  assert.equal(m.resolverFonteRef('/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153', refPadrao), '/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153');
+  const home = '/Users/sintetico';
+  const appPadrao = path.join(home, 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos', 'Summa.app');
+  assert.equal(m.resolverAppOrigemPorte(undefined, home), appPadrao);
+  assert.equal(m.resolverAppOrigemPorte('', home), appPadrao);
+  assert.equal(m.resolverAppOrigemPorte('/Volumes/prova/Summa.app', home), path.resolve('/Volumes/prova/Summa.app'));
+  assert.equal(m.resolverAppOrigemPorte('/Volumes/prova/Summa.app/Contents/MacOS/summa-nativo-tauri', home), path.resolve('/Volumes/prova/Summa.app'));
+  const fiel = readFileSync(path.join(SCRIPTS, 'capturar-153-b11editor.mjs'), 'utf8');
+  const porte = readFileSync(path.join(SCRIPTS, 'provar-tauri-b11editor.mjs'), 'utf8');
+  assert.ok(fiel.includes("resolverFonteRef(process.env.SUMMA153_REF_DESK, '/tmp/summa-editor-captura/ref153/desk')"), 'b11editor fiel: REF_DESK segue SUMMA153_REF_DESK com fallback preservado');
+  assert.ok(!fiel.includes("const REF_DESK = path.join(BASE, 'ref153/desk')"), 'b11editor fiel: REF_DESK não ignora o env');
+  assert.ok(porte.includes("resolverAppOrigemPorte(process.env.SUMMA_PORTE_BIN, process.env.HOME || '')"), 'b11editor porte: APP_ORIGEM segue SUMMA_PORTE_BIN com fallback preservado');
+});
+
 test('modo seco: b11sel monta o mesmo hash fiel×porte nos dois temas', async () => {
   const m = await carregarApoio();
   for (const tema of ['claro', 'escuro']) {
