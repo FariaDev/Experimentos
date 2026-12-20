@@ -270,14 +270,16 @@ export function criarMetodosProvedores(deps) {
     /* opencode-host.cjs:207: a chave guardada com sucesso vai ao log fiel. */
     registrarLogFiel('opencode', 'info', `chave guardada (${origem})`);
     registrarReal('opencodeKeySave', `guardada (${origem}) religa o tutor`);
-    const relink = await deps.relinkTutor().catch(() => ({relinked: false}));
-    return {ok: true, outcome: 'ok', message: MENSAGENS_DESFECHO.ok, masked: mascaraGuardada, relinked: relink.relinked === true};
+    const relink = await religarAposLogin();
+    return {ok: true, outcome: 'ok', message: MENSAGENS_DESFECHO.ok, masked: mascaraGuardada, relink};
   }
 
-  /** Religa o tutor depois de um login completo (o `relinkTutor` fiel). */
+  /** Religa o tutor depois de um login completo (o `relinkTutor` fiel).
+   *  @returns {Promise<{relinked: boolean, busy?: true}>} */
   async function religarAposLogin() {
+    /** @type {{relinked?: boolean, busy?: boolean} | null | undefined} */
     const relink = await deps.relinkTutor().catch(() => ({relinked: false}));
-    return {relinked: relink.relinked === true};
+    return {relinked: relink?.relinked === true, ...(relink?.busy ? {busy: true} : {})};
   }
 
   /** O `relink()` do host de provedores (`opencode-providers-host.cjs:176-181`):
@@ -370,9 +372,9 @@ export function criarMetodosProvedores(deps) {
       await deps.aplicarEstado({opencodeModel: ''});
       /* opencode-host.cjs:283: a chave removida vai ao log fiel. */
       registrarLogFiel('opencode', 'info', 'chave removida');
-      const relink = await deps.relinkTutor().catch(() => ({relinked: false}));
+      const relink = await religarAposLogin();
       registrarReal('opencodeKeyRemove', `apagada=${apagou === true}`);
-      return {ok: true, relinked: relink.relinked === true};
+      return {ok: true, relink};
     },
     opencodeClipboardPeek: async () => {
       registrarReal('opencodeClipboardPeek', 'área de transferência do sistema');
@@ -437,7 +439,7 @@ export function criarMetodosProvedores(deps) {
       registrarLogFiel('opencode', 'info', 'chave guardada (auth.json do OpenCode)');
       await deps.aplicarEstado({opencodeModel: ''});
       const relink = await religarAposLogin();
-      return {ok: true, outcome: 'ok', message: MENSAGENS_DESFECHO.ok, masked: String(uso.masked || '••••'), relinked: relink.relinked};
+      return {ok: true, outcome: 'ok', message: MENSAGENS_DESFECHO.ok, masked: String(uso.masked || '••••'), relink};
     },
     opencodeOpenConsole: async () => {
       registrarReal('opencodeOpenConsole', URL_CONSOLE_PROVEDORES);
