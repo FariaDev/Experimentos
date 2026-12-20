@@ -3796,6 +3796,7 @@ function obterEstudoB7() {
   const {nucleos, ajudantes} = nucleosB7();
   estudoB7 = criarMetodosEstudo({
     invoke, nucleos, ajudantes,
+    nucleoAnotacoes: () => nucleosB7().nucleos.studyannotations,
     comNavegacao: (/** @type {any} */ fn) => livreSessoes.comNavegacao(fn),
     afirmarSemMutacao: () => livreSessoes.afirmarSemMutacao(),
     afirmarSemNavegacao: () => livreSessoes.afirmarSemNavegacao(),

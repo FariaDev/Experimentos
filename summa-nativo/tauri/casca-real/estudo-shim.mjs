@@ -161,7 +161,7 @@ function criarMetodosEstudo(deps) {
   const comNavegacao = typeof deps.comNavegacao === 'function' ? deps.comNavegacao : (/** @type {any} */ fn) => fn();
   const afirmarSemMutacao = typeof deps.afirmarSemMutacao === 'function' ? deps.afirmarSemMutacao : () => {};
   const afirmarSemNavegacao = typeof deps.afirmarSemNavegacao === 'function' ? deps.afirmarSemNavegacao : () => {};
-  const annotCore = nucleos.studyannotations;
+  const nucleoAnotacoes = () => nucleos.studyannotations ?? deps.nucleoAnotacoes?.();
   const scheduleCore = nucleos.reviewschedule;
   const kindCore = nucleos.errorkind;
   const statsCore = nucleos.studystats;
@@ -236,8 +236,8 @@ function criarMetodosEstudo(deps) {
     maxScopes: 500,
   };
   Object.defineProperties(anot, {
-    idCap: {enumerable: true, get: () => Number(annotCore?.maxId?.() ?? 80)},
-    maxItems: {enumerable: true, get: () => Number(annotCore?.maxItems?.() ?? 500)},
+    idCap: {enumerable: true, get: () => Number(nucleoAnotacoes()?.maxId?.() ?? 80)},
+    maxItems: {enumerable: true, get: () => Number(nucleoAnotacoes()?.maxItems?.() ?? 500)},
   });
 
   const FREE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -246,7 +246,7 @@ function criarMetodosEstudo(deps) {
     const courseId = typeof scope?.courseId === 'string' ? scope.courseId.slice(0, 400) : '';
     const freeId = !courseId && typeof scope?.conversationId === 'string' && FREE_ID_RE.test(scope.conversationId)
       ? scope.conversationId : '';
-    return annotCore.scopeOf(!!freeId, courseId, freeId);
+    return nucleoAnotacoes().scopeOf(!!freeId, courseId, freeId);
   }
 
   function itemCore(host) {
@@ -282,6 +282,7 @@ function criarMetodosEstudo(deps) {
     const id = typeof raw.id === 'string' ? raw.id : '';
     if (id.length > anot.idCap) return null;
     const ref = ehObjetoB7(raw.ref) ? raw.ref : {};
+    const annotCore = nucleoAnotacoes();
     const item = annotCore.newItem(
       id,
       raw.kind === 'duvida',
@@ -448,6 +449,7 @@ function criarMetodosEstudo(deps) {
       if (mudou) assertAutorizado(source, autorizados);
     }
     const lista = coreList(atual.map(itemCore));
+    const annotCore = nucleoAnotacoes();
     let shaped;
     let removida = null;
     if (mode === 'remove') {
