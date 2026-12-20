@@ -14,6 +14,7 @@ import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 
 import {INSTANTE_CONGELADO_MS, conferirEstadoTravado, montarEstadoTravado} from '../scripts/semente-estado-travado.mjs';
+import {OPCOES_RODADA_TRAVADA, OPCOES_SIDECHAT_CHIP, OPCOES_SIDECHAT_LATERAL} from '../scripts/par-telas/sidechat-apoio.mjs';
 
 const RAIZ_TAURI = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const SCRIPTS = path.join(RAIZ_TAURI, 'scripts');
@@ -141,4 +142,58 @@ test('módulo: kindCurso/extrasCurso ficam no curso da fiel e rotuloSessao no tu
     assert.equal(conferirEstadoTravado({nome: 'mesa-limpa', lado: 'fiel', raiz: fiel.raiz, hashDeclarado: fiel.hash}).ok, true);
     assert.equal(conferirEstadoTravado({nome: 'mesa-limpa', lado: 'porte', raiz: porte.raiz, hashDeclarado: porte.hash}).ok, true);
   });
+});
+
+const ROTEIROS_POS_GESTO = [
+  {nome: 'capturar-153-b11f5.mjs', opcoes: 'OPCOES_SIDECHAT_LATERAL'},
+  {nome: 'provar-tauri-b11f5.mjs', opcoes: 'OPCOES_SIDECHAT_LATERAL'},
+  {nome: 'capturar-153-b11f8.mjs', opcoes: 'OPCOES_SIDECHAT_CHIP'},
+  {nome: 'provar-tauri-b11f8.mjs', opcoes: 'OPCOES_SIDECHAT_CHIP'},
+  {nome: 'capturar-153-b11f10.mjs', opcoes: 'OPCOES_RODADA_TRAVADA'},
+  {nome: 'provar-tauri-b11f10.mjs', opcoes: 'OPCOES_RODADA_TRAVADA'},
+];
+
+test('b11f5/b11f8/b11f10: semente OPCOES_* e par pós-gesto (conferirAntesDoGesto + gravarEstadoPosGestoLado)', () => {
+  for (const {nome, opcoes} of ROTEIROS_POS_GESTO) {
+    const fonte = readFileSync(path.join(SCRIPTS, nome), 'utf8');
+    const importEstado = /import \{([^}]*)\} from '\.\/estado-par-captura\.mjs'/.exec(fonte);
+    assert.ok(importEstado, `${nome}: importa estado-par-captura.mjs`);
+    for (const nomeImport of ['conferirAntesDoGesto', 'gravarEstadoPosGestoLado']) {
+      assert.ok(importEstado[1].includes(nomeImport), `${nome}: importa ${nomeImport}`);
+    }
+    assert.equal(importEstado[1].includes('gravarEstadoLado'), false, `${nome}: não importa gravarEstadoLado`);
+    assert.equal(/\bgravarEstadoLado\s*\(/.test(fonte), false, `${nome}: não chama gravarEstadoLado`);
+    assert.ok(fonte.includes(opcoes), `${nome}: semente pelo ${opcoes} de sidechat-apoio.mjs`);
+    assert.ok(fonte.includes('conferirAntesDoGesto({'), `${nome}: confere o estado antes do gesto`);
+    assert.ok(fonte.includes('gravarEstadoPosGestoLado({'), `${nome}: grava o metadado pós-gesto`);
+    assert.ok(fonte.includes('antes: conferenciaAntes'), `${nome}: usa a conferência antes do gesto`);
+    assert.ok(fonte.includes('roteiro: `b11f'), `${nome}: declara o roteiro do gesto`);
+  }
+});
+
+test('b11f5/b11f8/b11f10: modo seco usa a mesma semente OPCOES_* (hash direto)', () => {
+  const estudoB11f10 = Object.freeze({title: 'Lista de teste — limites', xopp: 'caderno-b11f10.xopp'});
+  const casos = [
+    {nome: 'b11f5', opcoes: OPCOES_SIDECHAT_LATERAL, extra: {},
+      fiel: ['capturar-153-b11f5.mjs', 'lado', 'claro'], porte: ['provar-tauri-b11f5.mjs', 'lado', 'claro']},
+    {nome: 'b11f8', opcoes: OPCOES_SIDECHAT_CHIP, extra: {},
+      fiel: ['capturar-153-b11f8.mjs', 'lado', 'claro'], porte: ['provar-tauri-b11f8.mjs', 'lado', 'claro']},
+    {nome: 'b11f10-passividade2', opcoes: OPCOES_RODADA_TRAVADA, extra: {rodada: null, estudo: estudoB11f10},
+      fiel: ['capturar-153-b11f10.mjs', 'passividade2', 'claro'], porte: ['provar-tauri-b11f10.mjs', 'passividade2', 'claro']},
+    {nome: 'b11f10-rodada', opcoes: OPCOES_RODADA_TRAVADA, extra: {estudo: estudoB11f10},
+      fiel: ['capturar-153-b11f10.mjs', 'rodada', 'claro'], porte: ['provar-tauri-b11f10.mjs', 'rodada', 'claro']},
+  ];
+  for (const caso of casos) {
+    comBase((base) => {
+      for (const lado of ['fiel', 'porte']) {
+        const esperado = montarEstadoTravado('mesa-limpa', {
+          ...caso.opcoes, ...caso.extra, lado, raiz: path.join(base, `${caso.nome}-${lado}`), tema: 'claro',
+          instanteMs: INSTANTE_CONGELADO_MS, cursoId: 'curso-b1', nomeCurso: 'Cálculo ILucas',
+        });
+        const r = rodarSeco(caso[lado]);
+        assert.equal(r.status, 0, `${caso.nome} ${lado}: ${r.stderr}`);
+        assert.equal(hashDe(r.stdout), esperado.hash, `${caso.nome} ${lado}: hash do modo seco = semente OPCOES_*`);
+      }
+    });
+  }
 });

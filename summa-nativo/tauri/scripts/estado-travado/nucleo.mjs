@@ -508,7 +508,16 @@ function normalizarStats(stats) {
   const t = meta.timer && typeof meta.timer === 'object' ? meta.timer : {};
   const timer = {running: t.running ?? null, idle: t.idle ?? null, held: t.held ?? null,
     courseId: t.courseId ?? null, startedAt: t.startedAt ?? null, seconds: t.seconds ?? null, lastSession: t.lastSession ?? null};
-  return {version: stats.version ?? null, activity: stats.activity ?? {}, prompts: stats.prompts ?? [], usage: stats.usage ?? {},
+  /* `studyStats.prompts[].id` é UUID aleatório gerado nos dois lados a cada
+     aceite (`crypto.randomUUID()`: `apoio-shim.mjs:1579`; fiel
+     `tutor-prompt-host.cjs:125`), então só esse campo vira marcador fixo para
+     o hash pós-gesto bater; os demais campos ficam intactos e `prompts: []`
+     continua `[]` (hashes `cf3168ed…` e `5e225716…` preservados). */
+  const prompts = Array.isArray(stats.prompts)
+    ? stats.prompts.map((/** @type {any} */ p) => (p && typeof p === 'object' && !Array.isArray(p) && typeof p.id === 'string'
+      ? {...p, id: '<uuid>'} : p))
+    : [];
+  return {version: stats.version ?? null, activity: stats.activity ?? {}, prompts, usage: stats.usage ?? {},
     meta: {createdAt: meta.createdAt ?? null, resetAt: meta.resetAt ?? null, frozen: meta.frozen ?? null, timer}};
 }
 function sha256Texto(texto) {
