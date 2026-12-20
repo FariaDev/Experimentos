@@ -1,6 +1,6 @@
 # Windows — abertura da pasta da matéria e primeira execução NSIS
 
-## Rodada 4 — Parte A, tarefa 9 (parcial)
+## Rodada 4 — Parte A, tarefa 9
 
 - Branch rebaseada sobre o topo de `origin/summa-nativo/fase-1`
   (`bb477babf9840b037f56a7297fe3ec84dd073d02`); código a validar:
@@ -49,25 +49,44 @@ intermitente nem atribui a falha histórica ao instalador.
   `partida_seguinte_recolhe_so_o_orfao_do_ledger_e_preserva_o_vizinho`;
   `ids_da_prova_da_153_gravam_e_leem_igual_em_cada_so` ficou
   em `has been running for over 60 seconds`; interrompi o processo
-  de teste sem resumo final. Os dois problemas
-  já foram observados na mesma base na rodada anterior. Não apliquei
-  a correção de cache de outra tarefa.
-- [GitHub Actions, run 50653162290](https://github.com/FariaDev/Experimentos/actions/runs/50653162290),
-  no SHA de código rebaseado: as checagens rápidas dos três SOs
-  passaram. Na matriz completa,
-  [Linux](https://github.com/FariaDev/Experimentos/actions/runs/50653162290/job/156303584021)
-  passou (Node: 2.247 aprovados, 0 falhas; Rust: 579 aprovados,
-  0 falhas, 2 ignorados; `ALL PROOFS CHECK`).
-  Os jobs completos de
-  [macOS](https://github.com/FariaDev/Experimentos/actions/runs/50653162290/job/156303584130)
-  e [Windows](https://github.com/FariaDev/Experimentos/actions/runs/50653162290/job/156303584040)
-  ainda estavam em andamento. Os harnesses dedicados
-  `test:janela` e `test:atualizador` para bundle macOS não foram
-  executados nesta VM.
+  de teste sem resumo final. Repeti os dois testes isoladamente,
+  por nome exato, no código sem a correção de Folder em
+  `origin/summa-nativo/fase-1` (`bb477bab`), na mesma VM:
+  - Órfãos: `0 passed; 1 failed` em 33,28 s. Pânico em
+    `opencode_orfaos_integracao_testes.rs:154:13`:
+    `a hora de início foi anotada (4 tentativas; CIM/PowerShell não respondeu em 2 s sob carga)`.
+  - GeoGebra: `has been running for over 60 seconds`; encerrei
+    por timeout após 70 s (`ETIMEDOUT`).
+  Os dois problemas locais são reproduzíveis sem o patch. Na branch,
+  repeti o mesmo comando Rust acrescentando somente estes dois filtros:
 
-**Veredito: parcial.** A tentativa de reprodução pelo Finish e o
-reteste de Folder foram concluídos; faltam a suíte Rust local verde
-e os resultados das suítes completas pendentes no CI.
+  ```text
+  cargo test --locked --release --features tauri/custom-protocol -- --skip partida_seguinte_recolhe_so_o_orfao_do_ledger_e_preserva_o_vizinho --skip ids_da_prova_da_153_gravam_e_leem_igual_em_cada_so
+  test result: ok. 550 passed; 0 failed; 2 ignored; 0 measured; 2 filtered out; finished in 5.48s
+  ```
+
+- [GitHub Actions, run 50653162290](https://github.com/FariaDev/Experimentos/actions/runs/50653162290):
+  `9 passed, 0 failed, 0 pending, 0 skipped`. A matriz completa
+  rodou no SHA de código rebaseado `3a84589b`; os commits
+  posteriores só alteram este relatório e não acionam o workflow
+  pelo filtro `push.paths`.
+
+| Job completo | Node | Rust (release, sem filtros adicionais) |
+| --- | --- | --- |
+| [Linux](https://github.com/FariaDev/Experimentos/actions/runs/50653162290/job/156303584021) | 2.247 aprovados, 0 falhas | 579 aprovados, 0 falhas, 2 ignorados |
+| [macOS](https://github.com/FariaDev/Experimentos/actions/runs/50653162290/job/156303584130) | 2.249 aprovados, 0 falhas | 580 aprovados, 0 falhas, 1 ignorado |
+| [Windows](https://github.com/FariaDev/Experimentos/actions/runs/50653162290/job/156303584040) | 2.236 aprovados, 0 falhas | 552 aprovados, 0 falhas, 2 ignorados |
+
+No CI Windows, os testes de órfãos e GeoGebra passaram sem exclusões.
+Os harnesses dedicados `test:janela` e `test:atualizador` para
+bundle macOS não foram executados nesta VM.
+
+**Veredito: pronta.** As suítes completas passaram no CI dos três
+sistemas, o teste de Folder passou no Windows com o binário instalado
+e o crash pelo Finish não foi reproduzido em nenhum dos dois
+instaladores. A suíte Rust local sem filtros continua sem resultado
+verde nesta VM pelos dois problemas reproduzidos na base; não houve
+mudança no código do NSIS nem se declarou corrigido o crash.
 
 ## Rodada 3
 
