@@ -22,6 +22,7 @@ mod adocao;
 mod ambitus;
 mod aparencia;
 mod barra_titulo;
+mod caderno_fundo;
 mod cadernos;
 mod caminho;
 mod chatpdf;

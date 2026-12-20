@@ -4640,6 +4640,8 @@ async function lerPaginaCadernoComMundo(caminho, pagina) {
           anexos: anexos.map((a) => ({de: a.source, para: a.filename})),
           nomeBase: String(file).split('/').pop() || 'caderno.xopp',
           idioma: idioma12,
+          caminho: file,
+          sessao: sessaoB7(),
         });
         return String(png || '');
       },
@@ -4710,6 +4712,8 @@ async function exportarPaginaCaderno12(pedido, idioma12) {
     anexos: pedido.anexos.map((/** @type {any} */ a) => ({de: a.source, para: a.filename})),
     nomeBase: String(pedido.file).split('/').pop() || 'caderno.xopp',
     idioma: idioma12,
+    caminho: pedido.file,
+    sessao: sessaoB7(),
   });
   return String(png || '');
 }

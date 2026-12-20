@@ -449,7 +449,12 @@ export async function lerPaginaCaderno(args, deps) {
   let bytes;
   try {
     bytes = await deps.lerBytes(file);
-  } catch {
+  } catch (erro) {
+    const texto = String(erro instanceof Error ? erro.message : erro || '');
+    if (texto.includes('[zipUnsupported]')) throw Error(msg.zip(base));
+    if (texto.includes('[tooLarge]')) throw Error(msg.tooLarge(base));
+    if (texto.includes('[doctype]')) throw Error(msg.doctype(base));
+    if (texto.includes('[badFormat]')) throw Error(msg.badFormat(base));
     throw Error(msg.notFound(base));
   }
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
