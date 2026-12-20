@@ -45,6 +45,7 @@ const REGRAS_DIRIGIDAS_PROVADAS = [
 const SELETORES_NAO_EMITIR_PROVADOS = new Map([
   ['.mesa-bkp .mesa-bkp-check', 'herda line-height:1.5 de #mesa-backup-panel .mesa-bkp-check (study-tools.css:51; diálogo #mesa-backup-panel em backup-panel.mjs:43)'],
   ['.code-lang', 'herda line-height:1.6 de .message (desk/src/tutor/tutor-chat.css:146; .code-lang :230 só fixa font-size:var(--fs-2xs)=11px; .codeblock>.code-head dentro de .message.body em markdown.mjs:277-281/talkview.core.js:424-428)'],
+  ['.study-notes-dialog #study-note-quote', 'é <textarea> (pdf-notes.mjs:388) e casa textarea{line-height:1.5} de composer/composer.css:173-178; o id sem tag não conflita na heurística e o override de 16.5px encolhia a caixa de 63px para 54px (e causava 74,9% / 73.158 pm de tinta-dialogo em b11sel)'],
 ]);
 /* Família provada por herança de regra separada no DOM de JS (o <g class="tr-z">
    recebe serif em trio.css:27 e os <text class="tr-z1/tr-z2"> filhos a herdam,

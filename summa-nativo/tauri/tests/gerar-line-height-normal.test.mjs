@@ -131,7 +131,6 @@ test('grupo 1: CSS embutido em .mjs gera regras (Estatísticas, Busca, Notas, Ba
     '.study-note-actions button{line-height:16px}',
     '.study-notes-target{line-height:16px}',
     '.study-notes-dialog .study-notes-ref{line-height:16px}',
-    '.study-notes-dialog #study-note-quote{line-height:16.5px}',
     '.study-notes-dialog .study-notes-bar label{line-height:16px}',
     '.mesa-bkp .mesa-bkp-head h2{line-height:19.5px}',
     '.mesa-bkp .mesa-bkp-field{line-height:16px}',
@@ -160,10 +159,15 @@ test('grupo 1: não vaza para elemento com line-height explícito ou herdado', (
     '.study-stats-headline{', '.study-stats-close{', '.study-stats-value{', '.study-stats-foot p{',
     '.study-search-filter-summary p{', '.study-search-result .study-search-snippet{',
     '.study-note-card .study-note-quote{', '.study-note-body{',
+    '.study-notes-dialog #study-note-quote{',
     '.mesa-bkp p{', '.mesa-bkp .mesa-bkp-check{', '.mesa-bkp .mesa-bkp-import p{', '.mesa-bkp .mesa-bkp-transcript-text{',
   ]) {
     assert.ok(!css.includes(proibido), `regra nova mudaria elemento com line-height explícito/efetivo: ${proibido}`);
   }
+  assert.ok(
+    !css.includes('.study-notes-dialog #study-note-quote{'),
+    'textarea #study-note-quote herda line-height:1.5 de textarea (composer.css:173-178) e o override de 16.5px encolhia a caixa de 63px para 54px',
+  );
 });
 
 test('grupo 2: resolve tamanhos relativos determináveis e lista o resto com motivo', () => {
