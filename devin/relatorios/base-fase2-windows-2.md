@@ -60,6 +60,35 @@ processos, lida 10 segundos depois do roteiro, com Ajustes aberto.
   letra de unidade. O ensaio não representa a entrada na Livre usando o
   perfil padrão.
 
+### Causa da falha da Livre no perfil padrão
+
+**Bug do porte, não falta de configuração do tutor nem clique errado.**
+O clique em Livre chegou ao app (aviso na captura). Na execução que
+falhou, o runtime sintético continha um descritor novo de OpenCode
+com `courseId: "mesa-free"`, nome correspondente ao ID do descritor
+e caminho absoluto com letra de unidade. A gravação desse arquivo
+confirma que a configuração com tutor fake alcançou a alocação.
+
+A cadeia é `trocarCursoLivre` → `garantirAtivo` →
+`criarRegistro` → `novoCaminhoNativo` → `newSession` com
+`alocarCaminho: true` → `novaSessao`. O Rust devolve o diretório
+configurado sem reescrevê-lo (`ler_config_casca`), o construtor
+`caminhoDoDescritorConversa` o combina com o arquivo e
+`gravarRegistro` chama `caminhoNativoLivre` com o código
+`BAD_PATH`. A sonda independente, importando esses dois módulos
+do porte e usando um ID e diretório sintéticos, reproduziu:
+
+```text
+default C:\synthetic\runtime\conversations\opencode-00000000-0000-4000-8000-000000000007.json BAD_PATH caminho nativo da sessão inválido
+rooted /synthetic/runtime/conversations/opencode-00000000-0000-4000-8000-000000000007.json accepted
+```
+
+O mesmo binário, tutor fake e semente passaram quando só a grafia do
+diretório mudou; o registro salvo pela Livre então continha um caminho
+iniciado por `/`. Acrescentar um motor ou alterar o clique não resolve
+o conflito entre o construtor e o validador. Corrigir a entrada da Livre
+com a grafia padrão exigiria mudar código do app, fora do escopo.
+
 ## Série do porte — caminho do perfil enraizado
 
 [CSV bruto](../bench-windows/rodada-2-amostras-tauri-raiz.csv): 11
