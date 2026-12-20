@@ -27,6 +27,7 @@ Primeiros pares da linha, também em 900 × 650 px e com um runtime limpo por la
 
 | Cenário | Claro | Escuro |
 | --- | ---: | ---: |
+| Atividade **Explorar o MRUV** no chat | 40.011 (6,8395%) | 42.971 (7,3455%) |
 | Card de pergunta no chat (antes da ação) | 21.340 (3,6479%) | 21.401 (3,6583%) |
 | Peça **Busca linear** no iframe em tela cheia | 9.247 (1,5807%) | 9.994 (1,7084%) |
 | Folha de `piece-inspect` exibida na janela | 9.833 (1,6809%) | 12.190 (2,0838%) |
@@ -35,7 +36,9 @@ A pergunta foi semeada com `opcoesEstadoDosCartoes`; os dois apps exibiram as op
 
 A folha de `piece-inspect` veio da fixture fiel `pecas-inspect-main.cjs` e da sonda `pecainspect` do porte, exibida em tamanho natural no mesmo fundo cinza. Nos dois temas a fiel reportou **800 × 156 px** e o porte **800 × 158 px**; as duas folhas mostram dois quadros. O diff compara as janelas, não redimensiona nem recorta os PNGs brutos para igualar suas alturas. A diferença de 2 px permanece observada, sem aceitar paridade.
 
-Pendentes: ações dos cards e atividade criada no chat.
+Nos pares `atividade-chat`, o mesmo pedido acionou `criar_atividade` com a fixture de movimento. A 1.5.3 mostrou o enunciado, o campo de previsão, o controle de aceleração e **Registrar previsão**. Nos dois temas o fake registrou que a chamada criou a atividade no porte, mas a interface mostrou **Atividade não encontrada nesta sessão.** Portanto, o cartão e seus controles não ficaram disponíveis no porte nesse ensaio. O par registra a falha observada, não sua causa.
+
+Pendentes: ações dos cards.
 
 ## Checagens
 
