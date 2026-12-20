@@ -21,14 +21,16 @@ for (const dir of ['cmaps', 'standard_fonts', 'wasm']) {
   }
   fs.cpSync(origem, path.join(RAIZ, 'public', 'pdfjs-dist', dir), {recursive: true});
 }
-const worker = path.join(RAIZ, 'node_modules', 'pdfjs-dist', 'build', 'pdf.worker.mjs');
+/* O build legado traz os polyfills de ES2025 (Uint8Array.prototype.toHex etc.)
+   necessários no WebView2 < Chromium 140 (Windows). */
+const worker = path.join(RAIZ, 'node_modules', 'pdfjs-dist', 'legacy', 'build', 'pdf.worker.mjs');
 if (!fs.existsSync(worker)) {
   throw new Error(`copiar-pdfjs: worker não existe (${worker}); esperado npm install antes.`);
 }
 fs.cpSync(worker, path.join(RAIZ, 'public', 'pdfjs-worker', 'pdf.worker.mjs'));
 /* O executor da mesa (shim clássico) carrega o pdf.js por import dinâmico:
    o build vai para public/pdfjs-dist/build/pdf.mjs (fatia 12, nº 10). */
-const moduloPdfjs = path.join(RAIZ, 'node_modules', 'pdfjs-dist', 'build', 'pdf.mjs');
+const moduloPdfjs = path.join(RAIZ, 'node_modules', 'pdfjs-dist', 'legacy', 'build', 'pdf.mjs');
 if (!fs.existsSync(moduloPdfjs)) {
   throw new Error(`copiar-pdfjs: pdf.mjs não existe (${moduloPdfjs}); esperado npm install antes.`);
 }

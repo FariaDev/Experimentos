@@ -6,10 +6,12 @@
    WebKit, então metade das páginas sobe um passo e a soma acompanha a 1.5.3.
    O `vite.config.js` troca por este módulo o pdf.js que `src/pdf/pdfjs-loader.mjs`
    importa; `src/` fica igual ao da 1.5.3. */
-import * as pdfjs from '../node_modules/pdfjs-dist/build/pdf.mjs';
+/* O build legado traz os polyfills de ES2025 (Uint8Array.prototype.toHex etc.)
+   que o WebView2 mais antigo no Windows (Chromium < 140) não tem nativamente. */
+import * as pdfjs from '../node_modules/pdfjs-dist/legacy/build/pdf.mjs';
 import {precisaDaGradeDoChromium, usarGradeDoChromium} from './pdf-altura-grade.mjs';
 
-export * from '../node_modules/pdfjs-dist/build/pdf.mjs';
+export * from '../node_modules/pdfjs-dist/legacy/build/pdf.mjs';
 
 /**
  * `getDocument` do pdf.js; no WebKit em tela 2×, as páginas saem ajustadas.

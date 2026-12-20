@@ -12,12 +12,12 @@
    este arquivo nos testes dos módulos que o importam. As pastas de dados
    seguem relativas à base (ver pdfjsDataUrls), copiadas para o build pelo
    vite.config.js. */
-const WORKER_URL_FALLBACK = new URL('../../node_modules/pdfjs-dist/build/pdf.worker.mjs', import.meta.url).href;
+const WORKER_URL_FALLBACK = new URL('../../node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs', import.meta.url).href;
 
 /** URL do worker do pdf.js: asset do Vite no app, caminho do fonte no resto. @returns {Promise<string>} */
 async function resolverWorkerUrl() {
   try {
-    const modulo = await import('pdfjs-dist/build/pdf.worker.mjs?url');
+    const modulo = await import('pdfjs-dist/legacy/build/pdf.worker.mjs?url');
     return modulo.default || WORKER_URL_FALLBACK;
   } catch {
     return WORKER_URL_FALLBACK;
@@ -48,7 +48,7 @@ export function pdfjsDataUrls(base) {
  * @example const loadPdfjs = createPdfjsLoader();
  * const pdfjs = await loadPdfjs();
  */
-export function createPdfjsLoader({load = () => import('pdfjs-dist/build/pdf.mjs')} = {}) {
+export function createPdfjsLoader({load = () => import('pdfjs-dist/legacy/build/pdf.mjs')} = {}) {
   /** @type {Promise<any> | null} */
   let pending = null;
   return function loadPdfjs() {

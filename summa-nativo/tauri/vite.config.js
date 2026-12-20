@@ -32,7 +32,10 @@ function cascaNodeModules() {
     name: 'summa-nativo-casca-node-modules',
     resolveId(id, importer) {
       if (!importer?.includes('casca-real') || !id.includes('node_modules/')) return null;
-      return path.join(TAURI_DIR, id.slice(id.indexOf('node_modules/')));
+      const relativo = id
+        .slice(id.indexOf('node_modules/'))
+        .replace(/^node_modules\/pdfjs-dist\/build\/(pdf(?:\.worker)?\.mjs)$/, 'node_modules/pdfjs-dist/legacy/build/$1');
+      return path.join(TAURI_DIR, relativo);
     },
   };
 }
