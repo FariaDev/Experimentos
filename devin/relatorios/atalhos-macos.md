@@ -174,6 +174,14 @@ Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verific
 | Esc | Buscar das Configurações, com consulta digitada e selecionada | Limpou a consulta e manteve o painel e o foco na busca. | Mesmo resultado. | igual — com consulta; os casos de campo vazio estão separados. |
 | ⌃⇧P / ⌃N | CodeMirror do Tutor | ⌃⇧P estendeu a seleção à linha de cima; ⌃N moveu à linha de baixo. | Mesmos destinos e seleção, descontada a representação AX da quebra. | igual |
 | ⌃⇧N | CodeMirror do Tutor | Abriu «Anotações do material» e transferiu o foco ao editor da anotação. | Abriu o mesmo painel e focou o editor da anotação. | igual — a ação da Mesa tomou precedência sobre a seleção do CodeMirror nos dois. |
+| ⌃A / ⌃E | CodeMirror do Tutor, meio da segunda linha | Foi ao início e ao fim da linha, respectivamente. | Mesmos destinos. | igual |
+| ⌃⇧A / ⌃⇧E | CodeMirror do Tutor, meio da segunda linha | ⌃⇧A selecionou «gamma »; ⌃⇧E não alterou a seleção ou o cursor. | Mesma seleção de seis caracteres com ⌃⇧A e nenhuma mudança com ⌃⇧E. | igual |
+| Backspace / ⇧Backspace / Delete | CodeMirror do Tutor, cursor antes de «delta» | Backspace e ⇧Backspace removeram o espaço anterior; Delete removeu o «d». | Mesmas alterações de texto e posição relativa do cursor. | igual |
+| ⌥Backspace / ⌥Delete | CodeMirror do Tutor, cursor antes de «delta» | ⌥Backspace removeu «gamma »; ⌥Delete removeu «delta». | Mesmos trechos removidos. | igual |
+| ⌘Backspace / ⌘Delete | CodeMirror do Tutor, cursor antes de «delta» | Apagou até o começo/fim da linha, respectivamente. | Mesmos trechos removidos. | igual |
+| ⌘U / ⌘⇧U | CodeMirror do Tutor, seleção de um caractere | ⌘U desfez a seleção; ⌘⇧U a restaurou. Nenhuma alteração no texto. | Mesma sequência. | igual |
+| ⌃D / ⌃H / ⌃K / ⌃⌥H | CodeMirror do Tutor, cursor antes de «delta» | Apagou o «d» seguinte, o espaço anterior, o restante da linha e a palavra anterior, respectivamente. | Mesmos trechos removidos. | igual |
+| ⌃O / ⌃T / ⌃V | CodeMirror do Tutor, cursor antes de «delta» | Inseriu quebra sem avançar o cursor; trocou o espaço com o «d» seguinte; foi ao fim do rascunho curto. | Mesmas alterações ou destinos, respectivamente. | igual |
 | ← / → / ↑ / ↓ | Passeio da primeira abertura | → e ↓ avançaram um quadro; ← e ↑ voltaram um quadro. | Mesma sequência de títulos do passeio. | igual |
 | PageUp / PageDown | Passeio da primeira abertura | PageDown avançou de «Abra o material» para «Resolva do seu jeito»; PageUp voltou. | Mesmas transições. | igual |
 | Home / End | Passeio da primeira abertura, a partir do primeiro quadro | Home manteve «Abra o material»; End foi para «Onde está o quê». | Mesmos quadros. | igual |
