@@ -305,13 +305,25 @@ export function aplicarCorrecoesModelosRolagem(documento, plataforma, registrarR
     const alturaLinha = alturaLinhaTituloGrupoModelos(tamanhoFonteTituloGrupoModelos(documento));
     const estilo = documento.createElement('style');
     estilo.id = 'shim-modelos-rolagem';
-    /* A barra thin do `.model-list` ocupa 13px no WebKit contra 11px no
-       Chromium (medido; o conteúdo de 314px com padding 4/6 resulta em
+    /* A barra thin do `.model-list` ocupa 13px no WebKit do macOS contra 11px
+       no Chromium (medido; o conteúdo de 314px com padding 4/6 resulta em
        293px de linha na fiel). O padding direito 4px escopado devolve os
-       293px da linha no WebKit sem mexer na folha vendorizada; só vale no
-       macOS (darwin), onde a barra foi medida — no Linux (WebKitGTK) fica
-       pendente de medição. */
-    const regraBarra = plataforma === 'darwin' ? '.model-pop .model-list{padding-right:4px}' : '';
+       293px da linha no WKWebView sem mexer na folha vendorizada; só vale no
+       macOS, onde a barra foi medida.
+       No Linux (WebKitGTK, overlay default) a barra mede 0px e a lista dá
+       304px de linha (314 - 4 - 6) contra o alvo histórico de 293px da fiel:
+       o padding direito 17px (6 + 11) devolve os 293px. `GTK_OVERLAY_SCROLLING=0`
+       foi descartado porque o `scrollbarSize` do Adwaita 2.44/2.46 é 21px, o
+       que fazia o `.model-list` reservar 21px (linha 283px, -10px) e subir o
+       KaTeX maxDeltaCaixa para [21,0,1,0]. No `.pdf-viewport` a barra
+       clássica da fiel mede 10px e o overlay do porte deixa o palco 10px mais
+       largo (b4 Δw +10px): padding direito 10px e `--gutter:10px` com
+       `!important` para vencer o `--gutter` inline medido pelo pdf.mjs. */
+    const regraBarra = plataforma === 'darwin'
+      ? '.model-pop .model-list{padding-right:4px}'
+      : plataforma === 'linux'
+        ? '.model-pop .model-list{padding-right:17px}.pdf-viewport{padding-right:10px;--gutter:10px!important}'
+        : '';
     estilo.textContent = `.model-row[data-row].${CLASSE_LINHA_MATERIALIZADA}{content-visibility:visible;contain-intrinsic-size:none}`
       + regraBarra
       + `.model-pop .model-group-title{line-height:${alturaLinha}px}`;

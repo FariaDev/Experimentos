@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-dxAOzr0ac1Ybby2Esg8s1fPUKKxkgGuB+HsVz2FI8eM=' 'wasm-unsafe-eval' 'sha256-dxAOzr0ac1Ybby2Esg8s1fPUKKxkgGuB+HsVz2FI8eM=' 'sha256-dxAOzr0ac1Ybby2Esg8s1fPUKKxkgGuB+HsVz2FI8eM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-FrwNa4vOjE8tp+X5q7qLUTAxpkAgKGTGvRqQy5dafoI=' 'wasm-unsafe-eval' 'sha256-FrwNa4vOjE8tp+X5q7qLUTAxpkAgKGTGvRqQy5dafoI=' 'sha256-FrwNa4vOjE8tp+X5q7qLUTAxpkAgKGTGvRqQy5dafoI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -31334,13 +31334,25 @@ function aplicarCorrecoesModelosRolagem(documento, plataforma, registrarReal = (
     const alturaLinha = alturaLinhaTituloGrupoModelos(tamanhoFonteTituloGrupoModelos(documento));
     const estilo = documento.createElement('style');
     estilo.id = 'shim-modelos-rolagem';
-    /* A barra thin do `.model-list` ocupa 13px no WebKit contra 11px no
-       Chromium (medido; o conteúdo de 314px com padding 4/6 resulta em
+    /* A barra thin do `.model-list` ocupa 13px no WebKit do macOS contra 11px
+       no Chromium (medido; o conteúdo de 314px com padding 4/6 resulta em
        293px de linha na fiel). O padding direito 4px escopado devolve os
-       293px da linha no WebKit sem mexer na folha vendorizada; só vale no
-       macOS (darwin), onde a barra foi medida — no Linux (WebKitGTK) fica
-       pendente de medição. */
-    const regraBarra = plataforma === 'darwin' ? '.model-pop .model-list{padding-right:4px}' : '';
+       293px da linha no WKWebView sem mexer na folha vendorizada; só vale no
+       macOS, onde a barra foi medida.
+       No Linux (WebKitGTK, overlay default) a barra mede 0px e a lista dá
+       304px de linha (314 - 4 - 6) contra o alvo histórico de 293px da fiel:
+       o padding direito 17px (6 + 11) devolve os 293px. `GTK_OVERLAY_SCROLLING=0`
+       foi descartado porque o `scrollbarSize` do Adwaita 2.44/2.46 é 21px, o
+       que fazia o `.model-list` reservar 21px (linha 283px, -10px) e subir o
+       KaTeX maxDeltaCaixa para [21,0,1,0]. No `.pdf-viewport` a barra
+       clássica da fiel mede 10px e o overlay do porte deixa o palco 10px mais
+       largo (b4 Δw +10px): padding direito 10px e `--gutter:10px` com
+       `!important` para vencer o `--gutter` inline medido pelo pdf.mjs. */
+    const regraBarra = plataforma === 'darwin'
+      ? '.model-pop .model-list{padding-right:4px}'
+      : plataforma === 'linux'
+        ? '.model-pop .model-list{padding-right:17px}.pdf-viewport{padding-right:10px;--gutter:10px!important}'
+        : '';
     estilo.textContent = `.model-row[data-row].${CLASSE_LINHA_MATERIALIZADA}{content-visibility:visible;contain-intrinsic-size:none}`
       + regraBarra
       + `.model-pop .model-group-title{line-height:${alturaLinha}px}`;
@@ -31637,6 +31649,13 @@ function aplicarCorrecoesMensagensRolagem(documento, plataforma, registrarReal =
  *  padding-direito da lista. */
 const RESERVA_BARRA_FIEL_153 = 11;
 
+/** Largura da barra clássica no Linux (Adwaita 2.44/2.46): 10px medidos em
+ *  #messages na fiel 1.5.3. No porte (WebKitGTK, overlay default) a barra mede
+ *  0px; o cálculo Linux garante 10px de calha à direita qualquer que seja a
+ *  barra do motor. `GTK_OVERLAY_SCROLLING=0` foi descartado: o `scrollbarSize`
+ *  de 21px do Adwaita 2.44/2.46 fazia `.model-list` reservar 21px. */
+const RESERVA_BARRA_FIEL_LINUX = 10;
+
 /** Padding-direito da folha (sem o inline do shim) já lido por lista e o
  *  último inline aplicado pelo shim. Enquanto o inline atual for o aplicado e
  *  o valor não tiver sido invalidado, o ajuste usa o valor guardado sem limpar
@@ -31681,6 +31700,28 @@ function calcularPaddingLarguraMensagens(medidas) {
   const excesso = larguraBarraPx - RESERVA_BARRA_FIEL_153;
   if (!transborda || !(excesso > 0) || !Number.isFinite(paddingFolhaPx)) return '';
   return `${Math.max(0, paddingFolhaPx - excesso)}px`;
+}
+
+/**
+ * Calcula o padding-direito final no Linux a partir das medidas já lidas do
+ * rolador e do padding-direito da folha: soma à folha a calha da barra
+ * clássica da fiel Linux (`RESERVA_BARRA_FIEL_LINUX`, 10px) e desconta a barra
+ * medida no motor, garantindo 10px à direita mesmo com a barra overlay (0px).
+ * Não lê o DOM.
+ * @param {{transborda: boolean, larguraBarraPx: number, paddingFolhaPx: number}} medidas
+ *   `larguraBarraPx` = `offsetWidth - clientWidth - bordas` (barra medida em px);
+ *   `paddingFolhaPx` = padding-direito da folha, sem o inline do shim.
+ * @returns {string} valor inline desejado (`'22px'`, `'9px'`) ou `''` quando
+ *   não há transbordo, as medidas não são finitas ou a barra já reserva os 10px
+ * @example calcularPaddingLarguraMensagensLinux({transborda: true, larguraBarraPx: 13, paddingFolhaPx: 16}) // '13px'
+ */
+function calcularPaddingLarguraMensagensLinux(medidas) {
+  const transborda = Boolean(medidas && medidas.transborda);
+  const larguraBarraPx = Number(medidas && medidas.larguraBarraPx);
+  const paddingFolhaPx = Number(medidas && medidas.paddingFolhaPx);
+  if (!transborda || !Number.isFinite(larguraBarraPx) || !Number.isFinite(paddingFolhaPx)) return '';
+  const desejado = Math.max(0, paddingFolhaPx + RESERVA_BARRA_FIEL_LINUX - larguraBarraPx);
+  return desejado === paddingFolhaPx ? '' : `${desejado}px`;
 }
 
 /**
@@ -31732,7 +31773,9 @@ function ajustarLarguraMensagens(
   const paddingFolhaPx = usaGuardado ? guardado.valorPx : Number.parseFloat(estiloLista?.paddingRight);
   const transborda = rolador.scrollHeight > rolador.clientHeight;
   const larguraBarraPx = rolador.offsetWidth - rolador.clientWidth - bordas;
-  const desejado = calcularPaddingLarguraMensagens({transborda, larguraBarraPx, paddingFolhaPx});
+  const desejado = plataforma === 'linux'
+    ? calcularPaddingLarguraMensagensLinux({transborda, larguraBarraPx, paddingFolhaPx})
+    : calcularPaddingLarguraMensagens({transborda, larguraBarraPx, paddingFolhaPx});
   if ((lista.style.paddingRight || '') !== desejado) lista.style.paddingRight = desejado;
   if (Number.isFinite(paddingFolhaPx)) {
     CACHE_PADDING_FOLHA.set(lista, {valorPx: paddingFolhaPx, inlineAplicado: desejado});

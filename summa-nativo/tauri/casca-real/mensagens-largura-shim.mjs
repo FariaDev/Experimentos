@@ -49,6 +49,13 @@ import {plataformaUsaCorrecoesWebKit} from './pre-mono-shim.mjs';
  *  padding-direito da lista. */
 export const RESERVA_BARRA_FIEL_153 = 11;
 
+/** Largura da barra clássica no Linux (Adwaita 2.44/2.46): 10px medidos em
+ *  #messages na fiel 1.5.3. No porte (WebKitGTK, overlay default) a barra mede
+ *  0px; o cálculo Linux garante 10px de calha à direita qualquer que seja a
+ *  barra do motor. `GTK_OVERLAY_SCROLLING=0` foi descartado: o `scrollbarSize`
+ *  de 21px do Adwaita 2.44/2.46 fazia `.model-list` reservar 21px. */
+export const RESERVA_BARRA_FIEL_LINUX = 10;
+
 /** Padding-direito da folha (sem o inline do shim) já lido por lista e o
  *  último inline aplicado pelo shim. Enquanto o inline atual for o aplicado e
  *  o valor não tiver sido invalidado, o ajuste usa o valor guardado sem limpar
@@ -93,6 +100,28 @@ export function calcularPaddingLarguraMensagens(medidas) {
   const excesso = larguraBarraPx - RESERVA_BARRA_FIEL_153;
   if (!transborda || !(excesso > 0) || !Number.isFinite(paddingFolhaPx)) return '';
   return `${Math.max(0, paddingFolhaPx - excesso)}px`;
+}
+
+/**
+ * Calcula o padding-direito final no Linux a partir das medidas já lidas do
+ * rolador e do padding-direito da folha: soma à folha a calha da barra
+ * clássica da fiel Linux (`RESERVA_BARRA_FIEL_LINUX`, 10px) e desconta a barra
+ * medida no motor, garantindo 10px à direita mesmo com a barra overlay (0px).
+ * Não lê o DOM.
+ * @param {{transborda: boolean, larguraBarraPx: number, paddingFolhaPx: number}} medidas
+ *   `larguraBarraPx` = `offsetWidth - clientWidth - bordas` (barra medida em px);
+ *   `paddingFolhaPx` = padding-direito da folha, sem o inline do shim.
+ * @returns {string} valor inline desejado (`'22px'`, `'9px'`) ou `''` quando
+ *   não há transbordo, as medidas não são finitas ou a barra já reserva os 10px
+ * @example calcularPaddingLarguraMensagensLinux({transborda: true, larguraBarraPx: 13, paddingFolhaPx: 16}) // '13px'
+ */
+export function calcularPaddingLarguraMensagensLinux(medidas) {
+  const transborda = Boolean(medidas && medidas.transborda);
+  const larguraBarraPx = Number(medidas && medidas.larguraBarraPx);
+  const paddingFolhaPx = Number(medidas && medidas.paddingFolhaPx);
+  if (!transborda || !Number.isFinite(larguraBarraPx) || !Number.isFinite(paddingFolhaPx)) return '';
+  const desejado = Math.max(0, paddingFolhaPx + RESERVA_BARRA_FIEL_LINUX - larguraBarraPx);
+  return desejado === paddingFolhaPx ? '' : `${desejado}px`;
 }
 
 /**
@@ -144,7 +173,9 @@ export function ajustarLarguraMensagens(
   const paddingFolhaPx = usaGuardado ? guardado.valorPx : Number.parseFloat(estiloLista?.paddingRight);
   const transborda = rolador.scrollHeight > rolador.clientHeight;
   const larguraBarraPx = rolador.offsetWidth - rolador.clientWidth - bordas;
-  const desejado = calcularPaddingLarguraMensagens({transborda, larguraBarraPx, paddingFolhaPx});
+  const desejado = plataforma === 'linux'
+    ? calcularPaddingLarguraMensagensLinux({transborda, larguraBarraPx, paddingFolhaPx})
+    : calcularPaddingLarguraMensagens({transborda, larguraBarraPx, paddingFolhaPx});
   if ((lista.style.paddingRight || '') !== desejado) lista.style.paddingRight = desejado;
   if (Number.isFinite(paddingFolhaPx)) {
     CACHE_PADDING_FOLHA.set(lista, {valorPx: paddingFolhaPx, inlineAplicado: desejado});
