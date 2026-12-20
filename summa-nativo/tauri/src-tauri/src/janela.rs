@@ -362,6 +362,8 @@ pub async fn casca_sidechat_soltar(
             "casca_sidechat_soltar: recebido largura={largura} altura={altura}; esperado janela lateral nova: {e}"
         )
     })?;
+    #[cfg(target_os = "windows")]
+    crate::menu::instalar_f11_webview(&janela_solta);
     /* Espelho de `autoHideMenuBar`/`setMenuBarVisibility(false)` da 1.5.3:
        no Windows/Linux a barra nasce escondida mantendo o menu/atalhos
        ligados (o Alt isolado mostra e esconde de novo, máquina `AltMenu`

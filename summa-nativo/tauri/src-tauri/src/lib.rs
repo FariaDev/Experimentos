@@ -2411,6 +2411,10 @@ pub fn run() {
                 if let Err(erro) = menu::instalar_menu(app.handle(), &inicial) {
                     diag!("[casca-menu] menu inicial falhou: {erro}");
                 }
+                #[cfg(target_os = "windows")]
+                if let Some(janela) = app.get_webview_window("principal") {
+                    menu::instalar_f11_webview(&janela);
+                }
             }
             aparencia::aplicar_no_boot(app.handle());
             Ok(())
