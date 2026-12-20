@@ -299,7 +299,7 @@ test('R7 ggb.html: clique https é interceptado; fragmento e javascript passam',
   assert.equal(postadas.length, antes, 'http nem pede confirmação');
 });
 
-/* ---- A fiação real do shim-boot: desk.onLinkConfirm/linkConfirmRespond ----
+/* ---- A fiação real do shim-boot: link do applet até o host nativo ----
    Importa o boot com invoke fake (padrão R10); o iframe do GeoGebra é o
    fake com nome abaixo e a mensagem do applet entra pelo ouvinte `message`
    que o `ggb-quadro.mjs` registrou de verdade na janela. */
@@ -393,20 +393,9 @@ const dialogR7 = new FakeDialogLink();
 const documentoR7 = new FakeDocumentoCasca(dialogR7);
 globalThis.document = documentoR7;
 
-/** Os pedidos que o ouvinte do renderer recebeu, na ordem. @type {Array<{id: string, url: string}>} */
-const pedidosRecebidosR7 = [];
-deskR7.onLinkConfirm((/** @type {any} */ data) => {
-  const id = typeof data?.id === 'string' ? data.id : '';
-  const url = typeof data?.url === 'string' ? data.url : '';
-  if (!id || !url) return;
-  pedidosRecebidosR7.push({id, url});
-  const answer = (/** @type {boolean} */ ok) => deskR7.linkConfirmRespond({id, ok});
-  Promise.resolve().then(() => confirmOpenLink(url)).then(answer).catch(() => answer(false));
-});
-
-/** As aberturas que chegaram ao comando Rust existente (`casca_abrir_externo`). */
-function aberturasR7() {
-  return comandosR7.filter(([comando]) => comando === 'casca_abrir_externo').map(([, args]) => args?.url);
+/** Os pedidos que chegaram ao comando Rust de confirmação e abertura. */
+function pedidosR7() {
+  return comandosR7.filter(([comando]) => comando === 'casca_abrir_externo').map(([, args]) => args);
 }
 
 /** Posta a mensagem do applet na janela, como a página do `ggb.html` postaria. */
@@ -420,47 +409,17 @@ async function mostrarQuadroEPostarLink(/** @type {string} */ url) {
   }
 }
 
-test('R7 boot: onLinkConfirm é ouvinte real e linkConfirmRespond existe', async () => {
-  assert.equal(typeof deskR7.onLinkConfirm, 'function');
-  assert.equal(typeof deskR7.linkConfirmRespond, 'function');
-  const logs = comandosR7.filter(([c]) => c === 'registrar_log').map(([, a]) => String(a?.mensagem || ''));
-  assert.ok(logs.some((l) => l.includes('REAL desk.onLinkConfirm')), 'registrado como REAL, não stub');
-  assert.ok(!logs.some((l) => l.includes('STUB desk.onLinkConfirm')), 'não é o ouvinte que nunca dispara');
-  assert.deepEqual(await deskR7.linkConfirmRespond({id: 'nao-existe', ok: true}), {ok: false, stale: true});
-});
-
-test('R7 boot: https do applet abre o diálogo e só o Abrir chega ao Rust', async () => {
-  const url = 'https://exemplo.com/ajuda';
+test('R7 boot: HTTPS do applet pede confirmação nativa até para destino conhecido', async () => {
+  const url = 'https://opencode.ai/v2/docs/';
   await mostrarQuadroEPostarLink(url);
   await descarregarMicrotarefas();
-  await descarregarMicrotarefas();
-  assert.equal(pedidosRecebidosR7.length, 1);
-  assert.equal(pedidosRecebidosR7[0].url, url);
-  assert.equal(dialogR7.open, true, 'o diálogo real da Mesa abriu');
-  assert.equal(dialogR7.querySelector('#link-host').textContent, 'exemplo.com');
-  assert.deepEqual(aberturasR7(), [], 'nada abriu antes da resposta');
-  dialogR7.close('ok');
-  dialogR7.runQueuedClose();
-  await descarregarMicrotarefas();
-  await descarregarMicrotarefas();
-  await descarregarMicrotarefas();
-  assert.deepEqual(aberturasR7(), [url], 'o "Abrir" chamou o comando Rust de abrir URL');
+  assert.deepEqual(pedidosR7(), [{url, applet: true}]);
+  assert.equal(dialogR7.open, false, 'não abre um segundo diálogo no renderer');
 });
 
-test('R7 boot: Cancelar não chama o Rust; http nem pede ao renderer', async () => {
-  await mostrarQuadroEPostarLink('https://exemplo.com/negado');
-  await descarregarMicrotarefas();
-  await descarregarMicrotarefas();
-  assert.equal(dialogR7.open, true);
-  dialogR7.close('cancel');
-  dialogR7.runQueuedClose();
-  await descarregarMicrotarefas();
-  await descarregarMicrotarefas();
-  assert.deepEqual(aberturasR7(), ['https://exemplo.com/ajuda'], 'o cancelado não abriu');
-  const pedidosAntes = pedidosRecebidosR7.length;
+test('R7 boot: HTTP do applet nem pede confirmação nativa', async () => {
+  const pedidosAntes = pedidosR7().length;
   await mostrarQuadroEPostarLink('http://exemplo.com/sem-confirmacao');
   await descarregarMicrotarefas();
-  await descarregarMicrotarefas();
-  assert.equal(pedidosRecebidosR7.length, pedidosAntes, 'http não chegou ao ouvinte do diálogo');
-  assert.equal(dialogR7.open, false, 'o diálogo não abriu para http');
+  assert.equal(pedidosR7().length, pedidosAntes);
 });

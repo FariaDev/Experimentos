@@ -433,7 +433,7 @@ export function criarMetodosProvedores(deps) {
     },
     opencodeOpenConsole: async () => {
       registrarReal('opencodeOpenConsole', URL_CONSOLE_PROVEDORES);
-      await invoke('casca_abrir_externo', {url: URL_CONSOLE_PROVEDORES}).catch(() => {});
+      await invoke('casca_opencode_abrir_console', {}).catch(() => {});
       return undefined;
     },
     opencodePaidAck: async () => {
