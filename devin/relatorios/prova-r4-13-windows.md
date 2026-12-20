@@ -4,7 +4,7 @@
 
 | Critério | Evidência desta rodada |
 | --- | --- |
-| L1148 — Configurações inteiras, nos dois temas, com o mesmo tamanho de janela | 10 pares por tema nas seis seções, com rolagem até o fim nas quatro seções longas. Nenhum par pixel-idêntico. Faltam a medida DOM da barra clássica no porte e o reteste com NVDA. |
+| L1148 — Configurações inteiras, nos dois temas, com o mesmo tamanho de janela | 10 pares por tema nas seis seções, com rolagem até o fim nas quatro seções longas. Nenhum par pixel-idêntico. Legenda clássica Win32 do porte medida; falta medida DOM da rolagem clássica do porte. Amostra de navegação com NVDA executada. |
 | L1148 — Salvar provedores pela interface | OpenAI, tema claro: ambos gravaram a chave sintética no armazenamento do fake persistente e mostraram “Conectado” após reiniciar. Com o fake original, em memória, só a 1.5.3 manteve “Conectado” logo após a submissão; não é prova de perda com o OpenCode real. |
 | L1177 — Todos os atalhos da 1.5.3, incluindo Shift e Alt, conflito e persistência no editor | Cinco pares por tema para Guia e editor. Remapeamento acionou Configurações após reinício nos dois apps e temas. Menu pareado nos dois temas. As sondas de teclado no claro registram resultados e lacunas por gesto; catálogo completo não comprovado. |
 
@@ -19,6 +19,10 @@ NSIS oficial `Summa-Setup-1.5.3.exe`, SHA-256 `423c2f49d5a94251f6bbb5fabcd472b62
 ### Barra de título clássica no porte
 
 Com `SUMMA_SYSTEM_TITLEBAR=1`, o log dos dois temas confirmou `[casca-barra] modo=system (barra do SO mantida)` (`summa-nativo/tauri/src-tauri/src/barra_titulo.rs:114–116,253–255`). Mesmo frame DWM `(48,49)–(1248,869)`, 1200×820 px @1×. `GetTitleBarInfo` retornou `(71,57)–(1247,80)`: **23 px** para o retângulo acessível da legenda. O cliente começa em `(49,80)`, a **31 px** do topo do frame, com viewport **1198×788 px** em [claro](prova-r4-13-windows/porte-claro-classic-titlebar.png) e [escuro](prova-r4-13-windows/porte-escuro-classic-titlebar.png). No [overlay padrão claro](prova-r4-13-windows/porte-claro-titlebar.png) o cliente começa em `(49,49)` e mede **1198×819 px**. Estes 31 px adicionais de faixa fora do cliente não são largura de barra de rolagem; os pares de Configurações acima foram capturados no overlay padrão.
+
+### Amostra com NVDA
+
+O Chocolatey instalou NVDA **2026.3**. No tema claro, abri Configurações pelo gesto remapeado, naveguei com Tab e Shift+Tab e entrei em Aparência e Pastas. Nos dois apps, UIA mediu a mesma sequência de foco para a amostra; a saída de fala do NVDA incluiu “Configurações, dialog”, “Seções das configurações, navigation landmark”, “Buscar, edit”, “Matérias, button, current page”, “Aparência e avisos, region”, “Pastas e programas, region” e “Pasta do vault / dados Escolher, edit”. Isso verifica anúncio e foco nessa sequência, não todos os controles nem o tema escuro.
 
 ## Comparação pixel a pixel
 
