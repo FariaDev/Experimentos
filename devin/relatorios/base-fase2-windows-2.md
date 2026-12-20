@@ -1,11 +1,12 @@
 # Base da fase 2 no Windows — rodada 2
 
-**Parcial.** O porte completou dez rodadas com as seis trocas envolvendo
-Livre e memória após todas as telas, usando uma grafia alternativa do
-caminho do perfil isolado. O perfil padrão do porte continua bloqueado na
-entrada da Livre. A 1.5.3 completou o piloto visual após o ajuste do
-coletor; a série pareada ainda está em andamento. Nenhuma alteração no
-produto nem em PARIDADE.md.
+**Parcial: série pareada completa, perfil padrão do porte ainda
+bloqueado.** Foram dez pares com todas as 14 trocas por app, seis delas
+envolvendo Livre, e memória pós-roteiro mediana de **216,168 MiB na
+1.5.3** e **197,445 MiB no porte**. O porte só completou o roteiro com
+uma grafia alternativa do caminho do perfil isolado; o perfil padrão
+ainda falha ao entrar na Livre. Nenhuma alteração no produto nem em
+PARIDADE.md.
 
 Base do porte: `6384810d4ce092569d96d52cf860602cc15726dd`
 (`summa-nativo/fase-1`). Referência: instalador oficial Windows de
@@ -13,6 +14,10 @@ Base do porte: `6384810d4ce092569d96d52cf860602cc15726dd`
 SHA-256 `423c2f49d5a94251f6bbb5fabcd472b628463750f96235a8ef02d0c62b2b5488`.
 Windows Server 2022 build 20348, 8 vCPU, Node 24.22.2,
 WebView2 Evergreen 159.0.4402.72.
+
+As medições de abertura e memória inicial continuam sendo as da
+[primeira rodada](https://github.com/FariaDev/Experimentos/blob/devin/base-fase2-windows/devin/relatorios/base-fase2-windows.md);
+não são substitutos para as leituras pós-roteiro.
 
 Reutilizei o [coletor](../bench-windows/medir.mjs) e a
 [sonda visual](../bench-windows/visual.ps1) da
@@ -157,3 +162,61 @@ coletor encerrou cada árvore por PID; a consulta CIM após a série não
 encontrou processos do cenário ou do fake. O verificador Unix do
 isolamento emitiu `AVISO_SERVE_NAO_VERIFICAVEL` no Windows, como na
 primeira rodada.
+
+## Comparação pareada — 1.5.3 e porte com caminho enraizado
+
+Neste ensaio, o mesmo coletor roda os dois apps na mesma máquina com
+perfis novos, alternando a ordem a cada rodada. O número da rodada é
+a chave do par; a rodada 0 é aquecimento. A captura dos pixels, o
+critério de estabilidade, o roteiro e o intervalo para medir memória
+são comuns. A 1.5.3 usa CDP para clicar e confirmar o destino
+e é lançada com as opções de oclusão citadas acima. O porte usa UI
+Automation, com a grafia enraizada do diretório sintético. Logo, a
+comparação não representa os dois lançamentos sem ajustes de bancada.
+
+O [CSV da série pareada](../bench-windows/rodada-2-amostras-pareadas.csv)
+contém 330 medições, incluindo o aquecimento. Nos dez pares contados
+são 280 trocas validadas, 120 envolvendo Livre, e 20 amostras de
+memória. A memória inclui 7 processos da 1.5.3 e 10 do porte
+(7 do WebView2 Evergreen 159.0.4402.72) por rodada. Uma consulta CIM
+ao fim não encontrou processos restantes identificados pelo caminho
+do ensaio.
+
+Cada coluna de app mostra mediana / P90 (tipo 7) / mín.–máx.
+A última coluna é a mediana das diferenças dentro de cada par
+(1.5.3 menos porte), não a diferença entre as duas medianas.
+Tempos em ms, salvo a última linha.
+
+| Troca ou métrica | Electron 1.5.3 | Porte (caminho enraizado) | Diferença pareada |
+|---|---:|---:|---:|
+| Mesa → Livros | 212,0 / 228,7 / 159,0–258,1 | 290,1 / 313,1 / 251,9–358,1 | −82,2 |
+| Livros → Caderno | 416,4 / 437,4 / 383,5–449,1 | 412,3 / 434,1 / 249,9–438,4 | −6,2 |
+| Caderno → Livre | 314,5 / 332,9 / 266,0–333,1 | 184,1 / 331,9 / 149,5–349,8 | +116,3 |
+| Livre → Livros | 149,2 / 154,8 / 132,0–182,2 | 149,6 / 179,6 / 148,3–180,2 | −0,5 |
+| Livros → Livre | 195,8 / 405,1 / 165,7–450,3 | 199,9 / 218,9 / 180,9–228,2 | +11,8 |
+| Livre → Caderno | 206,6 / 220,1 / 183,4–249,7 | 230,6 / 273,1 / 214,9–282,9 | −22,2 |
+| Caderno → Livros | 146,2 / 171,9 / 132,2–174,6 | 158,6 / 186,7 / 148,3–195,4 | −10,3 |
+| Livros → Mesa | 286,5 / 334,1 / 233,5–353,8 | 334,8 / 383,4 / 199,6–387,7 | −74,7 |
+| Mesa → Caderno | 180,7 / 201,9 / 166,1–214,4 | 218,4 / 248,4 / 212,9–263,8 | −36,4 |
+| Caderno → Mesa | 166,3 / 183,4 / 132,8–183,6 | 173,7 / 207,7 / 149,2–226,3 | −2,1 |
+| Mesa → Livre | 241,1 / 275,7 / 199,8–278,2 | 266,7 / 339,4 / 245,5–346,5 | −33,3 |
+| Livre → Mesa | 260,6 / 291,1 / 217,0–299,9 | 316,0 / 365,1 / 166,0–366,0 | −57,8 |
+| Mesa → Plano | 167,9 / 206,5 / 149,4–220,7 | 233,0 / 284,0 / 213,9–289,6 | −56,8 |
+| Mesa → Ajustes | 272,4 / 314,8 / 232,0–321,4 | 303,0 / 318,5 / 281,9–328,8 | −35,5 |
+| Memória pós-roteiro (MiB) | 216,168 / 219,726 / 210,355–219,754 | 197,445 / 198,710 / 190,094–203,242 | +19,060 |
+
+A 1.5.3 foi mais rápida em 12 das 14 trocas pela mediana das
+diferenças pareadas; o porte foi mais rápido em Caderno → Livre
+e Livros → Livre e usou menos memória após o roteiro. São resultados
+deste cenário sintético e não incluem medição com o perfil padrão do
+porte.
+
+Para reproduzir na raiz, com `$electron` apontando à 1.5.3 instalada,
+`$tauri` ao binário release do porte e `$destino` a uma pasta nova
+no mesmo drive:
+
+```powershell
+$env:BENCH_VISUAL = '1'
+$env:BENCH_TAURI_CASCA_COM_RAIZ = '1'
+node devin/bench-windows/medir.mjs $electron $tauri $destino 10
+```
