@@ -127,10 +127,10 @@ function lancar(iso, app, stamp, log) {
 async function sessao(app, iso, condicao, medirTelas) {
   const stamp = join(iso.base, 'inicio-' + condicao);
   const log = join(iso.base, condicao + '.log');
-  const paginas = cache(app.artefato, condicao === 'frio');
-  const child = lancar(iso, app, stamp, log);
-  let navegador;
+  let child, navegador;
   try {
+    const paginas = cache(app.artefato, condicao === 'frio');
+    child = lancar(iso, app, stamp, log);
     navegador = await (app.nome === 'electron' ? abrirCDP() : abrirWebDriver());
     const raiz = await aguardar(() => raizDoApp(child.pid, app.binario), 'processo do app');
     const boot = await aguardar(async () => {
@@ -165,11 +165,13 @@ async function sessao(app, iso, condicao, medirTelas) {
     throw erro;
   } finally {
     await navegador?.close();
-    const vivos = processos().filter(({sessao}) => sessao === child.pid);
-    for (const {pid} of vivos) {
-      try { process.kill(pid, 'SIGTERM'); } catch (erro) { if (erro.code !== 'ESRCH') throw erro; }
+    if (child?.pid) {
+      const vivos = processos().filter(({sessao}) => sessao === child.pid);
+      for (const {pid} of vivos) {
+        try { process.kill(pid, 'SIGTERM'); } catch (erro) { if (erro.code !== 'ESRCH') throw erro; }
+      }
+      await aguardar(() => !processos().some(({sessao}) => sessao === child.pid), 'encerramento da sessão', 5000);
     }
-    await aguardar(() => !processos().some(({sessao}) => sessao === child.pid), 'encerramento da sessão', 5000);
   }
 }
 

@@ -7,6 +7,8 @@ export const passos = [
   ['Plano', 'Mesa', '.study-plan-trigger'],
   ['Mesa', 'Ajustes', '#settings-pop [role="menuitem"]'],
   ['Ajustes', 'Mesa', '#settings-dialog button[value="cancel"], #settings-dialog button[value="close"]'],
+  ['Mesa', 'GeoGebra', '#course-tabs [data-id="geogebra"]'],
+  ['GeoGebra', 'Mesa', '#course-tabs [data-id="curso-notas"], #course-pop [data-id="curso-notas"]'],
 ];
 
 export async function medirPasso(origem, destino, seletor) {
@@ -15,19 +17,20 @@ export async function medirPasso(origem, destino, seletor) {
   const ativo = (id) => !!$(`#course-tabs [data-id="${id}"].active:not(:disabled)`);
   const naTela = {
     Mesa: () => ativo('curso-notas') && !visivel($('#review-view')) && !visivel($('#livros-shelf'))
-      && !$('#study-plan-menu.open') && !$('#settings-dialog').open,
+      && !visivel($('#ggb-bar')) && !$('#study-plan-menu.open') && !$('#settings-dialog').open,
     Caderno: () => visivel($('#review-view')) && $('#review-view').childElementCount > 0,
     Livros: () => visivel($('#livros-shelf')) && $('#livros-grid').childElementCount > 0,
     Livre: () => ativo('mesa-free') && (visivel($('#free-empty')) || visivel($('#free-bar'))),
     Plano: () => !!$('#study-plan-menu.open') && $('#study-plan-pop').childElementCount > 0,
     Ajustes: () => $('#settings-dialog').open && $('#settings-tabs').childElementCount > 0,
+    GeoGebra: () => visivel($('#ggb-bar')) && $('#references').classList.contains('ggb'),
   };
   if (!naTela[origem]() || naTela[destino]()) throw new Error(`Origem inválida: ${origem} → ${destino}`);
   const quadro = () => new Promise((resolve) => requestAnimationFrame(resolve));
   if (destino === 'Ajustes') {
     $('#settings-trigger').click();
     await quadro();
-  } else if (origem === 'Livre' && !visivel($('#course-tabs [data-id="curso-notas"]'))) {
+  } else if (seletor.includes('#course-pop') && !visivel($('#course-tabs [data-id="curso-notas"]'))) {
     $('#course-menu .nav-trigger').click();
     await quadro();
   }
