@@ -558,19 +558,24 @@ fn conteudo_legivel(junta: &str) -> String {
     }
 }
 
-/// O `open-log` fiel: junta `desk.log.1` + `desk.log` na versão legível ao
-/// lado e abre no editor padrão do SO, como o `shell.openPath`.
-/// `SUMMA_NATIVO_CASCA_LOG_SEM_ABRIR=1` só grava (costura das provas).
-#[tauri::command]
-pub fn casca_abrir_log(dir_casca: String) -> Result<ResultadoLog, String> {
+fn gravar_log_legivel(dir_casca: &str) -> Result<String, String> {
     let junta = format!(
         "{}{}",
         ler_se_existe(&format!("{dir_casca}/desk.log.1")),
-        ler_se_existe(&caminho_log(&dir_casca))
+        ler_se_existe(&caminho_log(dir_casca))
     );
     let legivel = format!("{dir_casca}/desk-legivel.log");
     std::fs::write(&legivel, conteudo_legivel(&junta))
         .map_err(|e| format!("casca_abrir_log: recebido log em {dir_casca:?}; esperado escrita em {legivel:?}: {e}"))?;
+    Ok(legivel)
+}
+
+/// O `open-log` fiel: junta `desk.log.1` + `desk.log` na versão legível ao
+/// lado e abre no editor padrão do SO, como o `shell.openPath`.
+/// `SUMMA_NATIVO_CASCA_LOG_SEM_ABRIR=1` só grava (costura das provas).
+#[tauri::command]
+pub fn casca_abrir_log() -> Result<ResultadoLog, String> {
+    let legivel = gravar_log_legivel(&crate::dir_casca())?;
     if std::env::var("SUMMA_NATIVO_CASCA_LOG_SEM_ABRIR").as_deref() == Ok("1") {
         diag!("[casca-log] legivel gravado sem abrir caminho={legivel}");
         return Ok(ResultadoLog { ok: true, caminho: legivel });
@@ -608,6 +613,30 @@ pub fn casca_abrir_caminho(caminho: String) -> Result<(), String> {
 #[cfg(test)]
 mod testes_desklog {
     use super::*;
+
+    #[test]
+    fn abrir_log_nao_recebe_raiz_e_grava_so_na_pasta_do_log() {
+        let _: fn() -> Result<ResultadoLog, String> = casca_abrir_log;
+        let instancia = tempfile::tempdir().unwrap();
+        let outra = tempfile::tempdir().unwrap();
+        std::fs::write(instancia.path().join("desk.log"), "instância\n").unwrap();
+        std::fs::write(outra.path().join("desk.log"), "outro diretório\n").unwrap();
+        let saida = gravar_log_legivel(instancia.path().to_str().unwrap()).unwrap();
+        assert_eq!(std::path::Path::new(&saida), instancia.path().join("desk-legivel.log"));
+        assert_eq!(std::fs::read_to_string(saida).unwrap(), "— INFO [-] instância\n");
+        assert!(!outra.path().join("desk-legivel.log").exists());
+    }
+
+    #[test]
+    fn gravar_log_legivel_em_pasta_vazia_e_com_destino_invalido() {
+        let instancia = tempfile::tempdir().unwrap();
+        let dir = instancia.path().to_str().unwrap();
+        let saida = gravar_log_legivel(dir).unwrap();
+        assert_eq!(std::fs::read_to_string(saida).unwrap(), "(log vazio)\n");
+        std::fs::remove_file(instancia.path().join("desk-legivel.log")).unwrap();
+        std::fs::create_dir(instancia.path().join("desk-legivel.log")).unwrap();
+        assert!(gravar_log_legivel(dir).is_err());
+    }
 
     #[test]
     fn texto_legivel_segue_parse_e_readable_do_log_entry() {

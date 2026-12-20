@@ -44,11 +44,11 @@ test('notify extrai o corpo do payload do renderer e chama o comando real', asyn
   assert.ok(comandos.slice(antes).some(([c, a]) => c === 'casca_notificar' && a.body === 'resposta pronta'));
 });
 
-test('openLog chama casca_abrir_log com a pasta da casca', async () => {
+test('openLog chama casca_abrir_log sem informar uma pasta ao host', async () => {
   const antes = comandos.length;
   const resultado = await desk.openLog();
   assert.equal(resultado.ok, true);
-  assert.ok(comandos.slice(antes).some(([c, a]) => c === 'casca_abrir_log' && a.dirCasca === '/tmp/casca-teste-b9'));
+  assert.deepEqual(comandos.slice(antes).find(([c]) => c === 'casca_abrir_log'), ['casca_abrir_log', {}]);
 });
 
 test('traySave e pendingSave persistem pela sessão corrente', async () => {
