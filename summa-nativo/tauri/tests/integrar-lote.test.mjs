@@ -15,6 +15,7 @@ import {
   extrairConflitosMergeTree,
   formatarRelatorioLote,
   lerArgumentosIntegrarLote,
+  normalizarCascaSemShim,
   regenerarCascaIdempotente,
   simularLote,
   validarHashCspCasca,
@@ -55,18 +56,35 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const raiz = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const destino = path.join(raiz, 'casca.html');
 const fonte = fs.readFileSync(path.join(raiz, 'shim.mjs'), 'utf8').replace(/\\r\\n/g, '\\n');
 const bloco = '<script>\\n/* Shim da casca embutido (teste) */\\n(() => {\\n' + fonte.trim() + '\\n})();\\n</script>';
 const corpo = bloco.slice(bloco.indexOf('>') + 1, bloco.indexOf('</script>'));
-const hash = crypto.createHash('sha256').update(corpo).digest('base64');
-const csp = Array.from({length: 3}, () => "'sha256-" + hash + "'").join(' ');
-const html = '<!doctype html>\\n<html><head>\\n<meta http-equiv="Content-Security-Policy" content="default-src \\'self\\'; script-src \\'self\\' ' + csp + ';">\\n</head><body>\\n' + bloco + '\\n</body></html>\\n';
-fs.writeFileSync(path.join(raiz, 'casca.html'), html);
+const hashNovo = crypto.createHash('sha256').update(corpo).digest('base64');
+let html = fs.readFileSync(destino, 'utf8').replace(/\\r\\n/g, '\\n');
+const inicio = html.indexOf('<script>\\n/* Shim');
+const fim = html.indexOf('\\n</script>', inicio);
+const antigo = html.slice(inicio, fim + 1 + '</script>'.length);
+const hashAntigo = crypto.createHash('sha256').update(antigo.slice(antigo.indexOf('>') + 1, antigo.indexOf('</script>'))).digest('base64');
+html = html.slice(0, inicio) + bloco + html.slice(fim + 1 + '</script>'.length);
+if (hashAntigo !== hashNovo) {
+  html = html.split("'sha256-" + hashAntigo + "'").join("'sha256-" + hashNovo + "'");
+}
+fs.writeFileSync(destino, html);
 `;
   fs.writeFileSync(path.join(scripts, 'gerar-shim-casca.mjs'), gerador);
   fs.writeFileSync(path.join(tauri, 'shim.mjs'), 'const a = 1;\n\n\n\n\nconst b = 2;\n');
   fs.writeFileSync(path.join(tauri, 'codigo.txt'), 'linha-1\nlinha-2\n');
-  spawnSync(process.execPath, [path.join(scripts, 'gerar-shim-casca.mjs')], {cwd: dir, encoding: 'utf8'});
+  const seed = montarCasca('const seed = 0;', 3).html.replace(
+    '<body>\n',
+    '<body>\n<header>cabecalho-base</header>\n',
+  ).replace(
+    '\n</body>',
+    '\n<footer>rodape-base</footer>\n</body>',
+  );
+  fs.writeFileSync(path.join(tauri, 'casca.html'), seed);
+  const resGerador = spawnSync(process.execPath, [path.join(scripts, 'gerar-shim-casca.mjs')], {cwd: dir, encoding: 'utf8'});
+  assert.equal(resGerador.status, 0, resGerador.stderr);
   git(dir, ['add', '.']);
   git(dir, ['commit', '-m', 'base inicial']);
   return {dir, tauri, scripts};
@@ -211,6 +229,137 @@ test('simularLote e CLI detectam conflito real e abortam sem aplicar', () => {
 
     const naoAplicado = aplicarLote([shaConflito], {base: 'HEAD', cwd: repo.dir});
     assert.equal(naoAplicado.aplicado, false);
+    assert.equal(git(repo.dir, ['status', '--porcelain']), '');
+  } finally {
+    fs.rmSync(repo.dir, {recursive: true, force: true});
+  }
+});
+
+test('normalizarCascaSemShim mascara so shim/hash proprio e detecta diferencas reais', () => {
+  const a = montarCasca('console.log(1);', 3);
+  const b = montarCasca('console.log(2);', 3);
+  assert.equal(normalizarCascaSemShim(a.html.replace(/\n/g, '\r\n')), normalizarCascaSemShim(b.html));
+  const duasOcorrencias = montarCasca('console.log(2);', 2);
+  assert.notEqual(normalizarCascaSemShim(a.html), normalizarCascaSemShim(duasOcorrencias.html));
+  const cspExtra = b.html.replace("default-src 'self'", "default-src 'self' https://exemplo.invalid");
+  assert.notEqual(normalizarCascaSemShim(a.html), normalizarCascaSemShim(cspExtra));
+  assert.equal(normalizarCascaSemShim('<html><body>sem shim</body></html>'), null);
+});
+
+test('simularLote e aplicarLote recusam perder mudanca real fora do shim em casca.html', () => {
+  const repo = criarRepoTemp();
+  try {
+    const cascaPath = path.join(repo.tauri, 'casca.html');
+    git(repo.dir, ['checkout', '-b', 'feat-footer']);
+    fs.writeFileSync(path.join(repo.tauri, 'shim.mjs'), 'const a = 10;\n\n\n\n\nconst b = 2;\n');
+    const htmlFeat = fs.readFileSync(cascaPath, 'utf8').replace('rodape-base', 'rodape-feat');
+    fs.writeFileSync(cascaPath, htmlFeat);
+    assert.equal(spawnSync(process.execPath, [path.join(repo.scripts, 'gerar-shim-casca.mjs')], {cwd: repo.dir}).status, 0);
+    git(repo.dir, ['add', '.']);
+    git(repo.dir, ['commit', '-m', 'muda shim e rodape']);
+    const shaFeat = git(repo.dir, ['rev-parse', 'HEAD']);
+
+    git(repo.dir, ['checkout', 'base']);
+    fs.writeFileSync(path.join(repo.tauri, 'shim.mjs'), 'const a = 1;\n\n\n\n\nconst b = 20;\n');
+    const htmlBase = fs.readFileSync(cascaPath, 'utf8').replace('cabecalho-base', 'cabecalho-base-novo');
+    fs.writeFileSync(cascaPath, htmlBase);
+    assert.equal(spawnSync(process.execPath, [path.join(repo.scripts, 'gerar-shim-casca.mjs')], {cwd: repo.dir}).status, 0);
+    git(repo.dir, ['add', '.']);
+    git(repo.dir, ['commit', '-m', 'muda shim e cabecalho']);
+
+    const sim = simularLote([shaFeat], {base: 'HEAD', cwd: repo.dir});
+    assert.equal(sim.temConflitoReal, true);
+    assert.equal(sim.temSoCasca, false);
+    assert.deepEqual(sim.itens[0].reais, [CASCA_HTML_REL]);
+
+    const res = aplicarLote([shaFeat], {base: 'HEAD', cwd: repo.dir, modo: 'cherry-pick'});
+    assert.equal(res.aplicado, false);
+    assert.equal(git(repo.dir, ['status', '--porcelain']), '');
+  } finally {
+    fs.rmSync(repo.dir, {recursive: true, force: true});
+  }
+});
+
+test('aplicarLote preserva HTML novo da base quando branch alterou apenas o shim', () => {
+  const repo = criarRepoTemp();
+  try {
+    const cascaPath = path.join(repo.tauri, 'casca.html');
+    git(repo.dir, ['checkout', '-b', 'so-shim']);
+    fs.writeFileSync(path.join(repo.tauri, 'shim.mjs'), 'const a = 10;\n\n\n\n\nconst b = 2;\n');
+    assert.equal(spawnSync(process.execPath, [path.join(repo.scripts, 'gerar-shim-casca.mjs')], {cwd: repo.dir}).status, 0);
+    git(repo.dir, ['add', '.']);
+    git(repo.dir, ['commit', '-m', 'muda apenas shim']);
+    const shaShim = git(repo.dir, ['rev-parse', 'HEAD']);
+
+    git(repo.dir, ['checkout', 'base']);
+    fs.writeFileSync(path.join(repo.tauri, 'shim.mjs'), 'const a = 1;\n\n\n\n\nconst b = 20;\n');
+    const htmlBase = fs.readFileSync(cascaPath, 'utf8').replace('cabecalho-base', 'cabecalho-base-novo');
+    fs.writeFileSync(cascaPath, htmlBase);
+    assert.equal(spawnSync(process.execPath, [path.join(repo.scripts, 'gerar-shim-casca.mjs')], {cwd: repo.dir}).status, 0);
+    git(repo.dir, ['add', '.']);
+    git(repo.dir, ['commit', '-m', 'muda shim e cabecalho na base']);
+
+    const aplicado = aplicarLote([shaShim], {base: 'HEAD', cwd: repo.dir, modo: 'cherry-pick'});
+    assert.equal(aplicado.aplicado, true);
+    const cascaFinal = fs.readFileSync(cascaPath, 'utf8');
+    assert.match(cascaFinal, /cabecalho-base-novo/);
+    assert.equal(fs.readFileSync(path.join(repo.tauri, 'shim.mjs'), 'utf8'), 'const a = 10;\n\n\n\n\nconst b = 20;\n');
+    assert.equal(validarHashCspCasca(cascaFinal).ok, true);
+  } finally {
+    fs.rmSync(repo.dir, {recursive: true, force: true});
+  }
+});
+
+test('aplicarLote em rebase aborta se commit intermediario mexeu fora do shim mesmo com topo igual', () => {
+  const repo = criarRepoTemp();
+  try {
+    const cascaPath = path.join(repo.tauri, 'casca.html');
+    git(repo.dir, ['checkout', '-b', 'feat-revert']);
+    fs.writeFileSync(path.join(repo.tauri, 'shim.mjs'), 'const a = 10;\n\n\n\n\nconst b = 2;\n');
+    fs.writeFileSync(cascaPath, fs.readFileSync(cascaPath, 'utf8').replace('rodape-base', 'rodape-temp'));
+    assert.equal(spawnSync(process.execPath, [path.join(repo.scripts, 'gerar-shim-casca.mjs')], {cwd: repo.dir}).status, 0);
+    git(repo.dir, ['add', '.']);
+    git(repo.dir, ['commit', '-m', 'altera rodape e shim']);
+
+    fs.writeFileSync(cascaPath, fs.readFileSync(cascaPath, 'utf8').replace('rodape-temp', 'rodape-base'));
+    git(repo.dir, ['add', '.']);
+    git(repo.dir, ['commit', '-m', 'reverte rodape']);
+
+    git(repo.dir, ['checkout', 'base']);
+    fs.writeFileSync(path.join(repo.tauri, 'shim.mjs'), 'const a = 1;\n\n\n\n\nconst b = 20;\n');
+    assert.equal(spawnSync(process.execPath, [path.join(repo.scripts, 'gerar-shim-casca.mjs')], {cwd: repo.dir}).status, 0);
+    git(repo.dir, ['add', '.']);
+    git(repo.dir, ['commit', '-m', 'muda shim na base']);
+
+    assert.throws(
+      () => aplicarLote(['feat-revert'], {base: 'base', cwd: repo.dir, modo: 'rebase'}),
+      /alteração fora do bloco gerado do shim\/CSP/,
+    );
+    assert.equal(git(repo.dir, ['status', '--porcelain']), '');
+  } finally {
+    fs.rmSync(repo.dir, {recursive: true, force: true});
+  }
+});
+
+test('aplicarLote em modo cherry-pick pula commit vazio ja aplicado na base', () => {
+  const repo = criarRepoTemp();
+  try {
+    git(repo.dir, ['checkout', '-b', 'ja-aplicado']);
+    fs.writeFileSync(path.join(repo.tauri, 'codigo.txt'), 'linha-1\nlinha-2\nlinha-nova\n');
+    git(repo.dir, ['add', '.']);
+    git(repo.dir, ['commit', '-m', 'adiciona linha-nova']);
+    const shaDuplicado = git(repo.dir, ['rev-parse', 'HEAD']);
+
+    git(repo.dir, ['checkout', 'base']);
+    fs.writeFileSync(path.join(repo.tauri, 'codigo.txt'), 'linha-1\nlinha-2\nlinha-nova\n');
+    git(repo.dir, ['add', '.']);
+    git(repo.dir, ['commit', '-m', 'mesmo patch ja na base']);
+    const headAntes = git(repo.dir, ['rev-parse', 'HEAD']);
+
+    const aplicado = aplicarLote([shaDuplicado], {base: 'HEAD', cwd: repo.dir, modo: 'cherry-pick'});
+    assert.equal(aplicado.aplicado, true);
+    assert.equal(aplicado.mudouCasca, false);
+    assert.equal(git(repo.dir, ['rev-parse', 'HEAD']), headAntes);
     assert.equal(git(repo.dir, ['status', '--porcelain']), '');
   } finally {
     fs.rmSync(repo.dir, {recursive: true, force: true});

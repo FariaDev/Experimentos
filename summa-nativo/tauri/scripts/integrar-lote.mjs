@@ -109,34 +109,63 @@ export function classificarConflitos(conflitos, artefatoGerado = CASCA_HTML_REL)
 }
 
 /**
+ * Localiza o bloco clássico do shim em `casca.html` e calcula seu SHA-256 base64.
+ * @param {string} htmlBruto
+ */
+function encontrarBlocoShim(htmlBruto) {
+  const html = htmlBruto.replace(/\r\n/g, '\n');
+  const inicio = html.indexOf('<script>\n/* Shim');
+  const fim = html.indexOf('\n</script>', inicio);
+  if (inicio < 0 || fim < 0) return null;
+  const fimBloco = fim + 1 + '</script>'.length;
+  const bloco = html.slice(inicio, fimBloco);
+  const corpo = bloco.slice(bloco.indexOf('>') + 1, bloco.indexOf('</script>'));
+  const hash = crypto.createHash('sha256').update(corpo).digest('base64');
+  return {html, inicio, fimBloco, hash};
+}
+
+/**
+ * Mascara apenas o bloco gerado do shim e seu próprio hash CSP; qualquer outra
+ * diferença em `casca.html` continua visível na comparação.
+ * @param {string} htmlBruto
+ * @returns {string | null}
+ */
+export function normalizarCascaSemShim(htmlBruto) {
+  const bloco = encontrarBlocoShim(htmlBruto);
+  if (!bloco) return null;
+  const semShim = bloco.html.slice(0, bloco.inicio) + '<script>\n/* __SHIM_GERADO__ */\n</script>' + bloco.html.slice(bloco.fimBloco);
+  const match = semShim.match(/(<meta\s+http-equiv="Content-Security-Policy"\s+content=")([^"]+)(">)/);
+  if (!match || match.index === undefined) return null;
+  const token = `'sha256-${bloco.hash}'`;
+  if (!match[2].includes(token)) return null;
+  const contentNorm = match[2].split(token).join("'sha256-__HASH_SHIM__'");
+  return semShim.slice(0, match.index) + match[1] + contentNorm + match[3] + semShim.slice(match.index + match[0].length);
+}
+
+/**
  * Calcula o SHA-256 base64 do bloco clássico do shim e confere as ocorrências no CSP.
  * @param {string} htmlBruto
  * @param {number} [esperadas]
  */
 export function validarHashCspCasca(htmlBruto, esperadas = OCORRENCIAS_CSP_ESPERADAS) {
-  const html = htmlBruto.replace(/\r\n/g, '\n');
-  const inicio = html.indexOf('<script>\n/* Shim');
-  const fim = html.indexOf('\n</script>', inicio);
-  if (inicio < 0 || fim < 0) {
+  const bloco = encontrarBlocoShim(htmlBruto);
+  if (!bloco) {
     return {ok: false, hash: '', ocorrencias: 0, motivo: 'bloco <script>/* Shim ... */ não encontrado em casca.html'};
   }
-  const bloco = html.slice(inicio, fim + 1 + '</script>'.length);
-  const corpo = bloco.slice(bloco.indexOf('>') + 1, bloco.indexOf('</script>'));
-  const hash = crypto.createHash('sha256').update(corpo).digest('base64');
-  const metaMatch = html.match(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)">/);
+  const metaMatch = bloco.html.match(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)">/);
   if (!metaMatch) {
-    return {ok: false, hash, ocorrencias: 0, motivo: 'meta Content-Security-Policy não encontrado em casca.html'};
+    return {ok: false, hash: bloco.hash, ocorrencias: 0, motivo: 'meta Content-Security-Policy não encontrado em casca.html'};
   }
-  const ocorrencias = metaMatch[1].split(`'sha256-${hash}'`).length - 1;
+  const ocorrencias = metaMatch[1].split(`'sha256-${bloco.hash}'`).length - 1;
   if (ocorrencias !== esperadas) {
     return {
       ok: false,
-      hash,
+      hash: bloco.hash,
       ocorrencias,
-      motivo: `CSP sha256-${hash} encontrado ${ocorrencias}x; esperado ${esperadas}x`,
+      motivo: `CSP sha256-${bloco.hash} encontrado ${ocorrencias}x; esperado ${esperadas}x`,
     };
   }
-  return {ok: true, hash, ocorrencias};
+  return {ok: true, hash: bloco.hash, ocorrencias};
 }
 
 /** @param {string} cwd @param {ExecutorComando} executar @returns {string} */
@@ -155,6 +184,32 @@ function resolverCommit(raiz, ref, executar) {
     throw new Error(`ref "${ref}" não resolvida para um commit válido; recebido "${ref}"`);
   }
   return res.stdout.trim();
+}
+
+/**
+ * Lê um blob git sem aparar espaços/newlines. Retorna `null` se o estágio/ref não existir.
+ * @param {string} raiz @param {string} spec @param {string} caminho @param {ExecutorComando} executar
+ */
+function lerBlobGit(raiz, spec, caminho, executar) {
+  const res = executar('git', ['show', `${spec}:${normalizarCaminhoGit(caminho)}`], raiz);
+  return res.status === 0 ? res.stdout : null;
+}
+
+/**
+ * Só considera conflito de `casca.html` artificial se o lado `theirs` não mudou
+ * nada fora do bloco gerado do shim e de seu próprio hash CSP em relação à base.
+ * @param {string} raiz @param {string} baseSpec @param {string} oursSpec @param {string} theirsSpec @param {string} cascaRel @param {ExecutorComando} executar
+ */
+function conflitoCascaSomenteShim(raiz, baseSpec, oursSpec, theirsSpec, cascaRel, executar) {
+  const baseHtml = lerBlobGit(raiz, baseSpec, cascaRel, executar);
+  const oursHtml = lerBlobGit(raiz, oursSpec, cascaRel, executar);
+  const theirsHtml = lerBlobGit(raiz, theirsSpec, cascaRel, executar);
+  if (baseHtml === null || oursHtml === null || theirsHtml === null) return false;
+  const baseNorm = normalizarCascaSemShim(baseHtml);
+  const oursNorm = normalizarCascaSemShim(oursHtml);
+  const theirsNorm = normalizarCascaSemShim(theirsHtml);
+  if (baseNorm === null || oursNorm === null || theirsNorm === null) return false;
+  return theirsNorm === baseNorm;
 }
 
 /**
@@ -178,8 +233,16 @@ export function simularLote(refs, opcoes = {}) {
     }
     const conflitos = extrairConflitosMergeTree(res.stdout);
     const classif = classificarConflitos(conflitos, artefatoGerado);
-    const status = classif.somenteCasca ? /** @type {const} */ ('so-casca-html') : /** @type {const} */ ('conflito-real');
-    itens.push({ref, sha, status, reais: classif.reais, gerados: classif.gerados, somenteCasca: classif.somenteCasca});
+    let somenteCasca = classif.somenteCasca;
+    if (somenteCasca) {
+      const mergeBase = executar('git', ['merge-base', baseSha, sha], raiz);
+      const ancestral = mergeBase.status === 0 ? mergeBase.stdout.trim() : '';
+      somenteCasca = Boolean(ancestral) && conflitoCascaSomenteShim(raiz, ancestral, baseSha, sha, artefatoGerado, executar);
+    }
+    const reais = somenteCasca ? [] : (classif.reais.length ? classif.reais : classif.gerados);
+    const gerados = somenteCasca ? classif.gerados : [];
+    const status = somenteCasca ? /** @type {const} */ ('so-casca-html') : /** @type {const} */ ('conflito-real');
+    itens.push({ref, sha, status, reais, gerados, somenteCasca});
   }
   const temConflitoReal = itens.some((item) => item.status === 'conflito-real');
   const temSoCasca = itens.some((item) => item.status === 'so-casca-html');
@@ -224,17 +287,30 @@ function listarUnmerged(raiz, executar) {
   return res.stdout.replace(/\r\n/g, '\n').split('\n').map(normalizarCaminhoGit).filter(Boolean);
 }
 
+/** @param {string} raiz @param {ResultadoComando} res @param {ExecutorComando} executar */
+function ehCommitVazio(raiz, res, executar) {
+  const msg = `${res.stdout}\n${res.stderr}`;
+  if (!/previous (?:cherry-pick|rebase) is now empty|nothing to commit/i.test(msg)) return false;
+  return executar('git', ['diff', '--cached', '--quiet'], raiz).status === 0;
+}
+
 /**
- * Resolve conflito exclusivo de `casca.html` usando o lado base e conclui o passo atual.
- * @param {string} raiz @param {ModoIntegracao} modo @param {string} cascaRel @param {ExecutorComando} executar
+ * Resolve conflito exclusivo de `casca.html` (somente bloco gerado do shim/CSP)
+ * usando o lado base e conclui o passo atual.
+ * @param {string} raiz @param {ModoIntegracao} modo @param {string} cascaRel @param {ResultadoComando} resAnterior @param {ExecutorComando} executar
  * @returns {ResultadoComando}
  */
-function resolverConflitoSomenteCasca(raiz, modo, cascaRel, executar) {
+function resolverConflitoSomenteCasca(raiz, modo, cascaRel, resAnterior, executar) {
   const unmerged = listarUnmerged(raiz, executar);
   const classif = classificarConflitos(unmerged, cascaRel);
   if (!classif.somenteCasca) {
     executar('git', [modo, '--abort'], raiz);
-    throw new Error(`conflito real durante ${modo}: ${classif.reais.join(', ') || 'desconhecido'}`);
+    const detalhe = classif.reais.join(', ') || resAnterior.stderr.trim() || resAnterior.stdout.trim() || 'desconhecido';
+    throw new Error(`conflito real durante ${modo}: ${detalhe}`);
+  }
+  if (!conflitoCascaSomenteShim(raiz, ':1', ':2', ':3', cascaRel, executar)) {
+    executar('git', [modo, '--abort'], raiz);
+    throw new Error(`conflito real em ${cascaRel} durante ${modo}: alteração fora do bloco gerado do shim/CSP`);
   }
   const checkout = executar('git', ['checkout', '--ours', '--', cascaRel], raiz);
   if (checkout.status !== 0) {
@@ -260,8 +336,12 @@ function aplicarUmaRef(raiz, modo, alvo, base, cascaRel, executar) {
       executar('git', [modo, '--abort'], raiz);
       throw new Error(`limite de 100 conflitos de ${cascaRel} excedido durante ${modo}`);
     }
-    res = resolverConflitoSomenteCasca(raiz, modo, cascaRel, executar);
-    if (res.status !== 0 && listarUnmerged(raiz, executar).length === 0) {
+    if (listarUnmerged(raiz, executar).length === 0 && ehCommitVazio(raiz, res, executar)) {
+      res = executar('git', [modo, '--skip'], raiz);
+      continue;
+    }
+    res = resolverConflitoSomenteCasca(raiz, modo, cascaRel, res, executar);
+    if (res.status !== 0 && listarUnmerged(raiz, executar).length === 0 && !ehCommitVazio(raiz, res, executar)) {
       executar('git', [modo, '--abort'], raiz);
       throw new Error(`falha em git ${modo}: ${res.stderr.trim() || res.stdout.trim()}`);
     }
