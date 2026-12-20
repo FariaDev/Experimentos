@@ -86,7 +86,7 @@ test('esperarJanelaNova: aceita janela nova do app ou da UserNotificationCenter 
 
 test('provar-tauri-r3par: alerta dirigido pelo pidDono, CONFIRMAR_FRACAO e pasta importada definidos', () => {
   const fonte = fs.readFileSync(new URL('../scripts/provar-tauri-r3par.mjs', import.meta.url), 'utf8');
-  assert.match(fonte, /fotografarEtapa\('previa', 'previa'\);\n\s*const idsAlertaAntes = new Set\(\(await janelasDoAlerta\(\)/,
+  assert.match(fonte, /fotografarEtapa\('previa', 'previa'\);\r?\n\s*const idsAlertaAntes = new Set\(\(await janelasDoAlerta\(\)/,
     'snapshot idsAlertaAntes logo após fotografar a prévia');
   assert.match(fonte, /fotoJanelaId\(dialogoConfirmar\.pidDono, dialogoConfirmar\.id/,
     'foto do diálogo ativa o pid dono (UserNotificationCenter), não o app');
