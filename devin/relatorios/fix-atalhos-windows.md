@@ -1,4 +1,4 @@
-# Atalhos no Windows — rodada 3 (parcial)
+# Atalhos no Windows — rodadas 3 e 4 (parcial)
 
 Branch `devin/fix-atalhos-windows`, iniciada em `origin/summa-nativo/fase-1` (`bb477bab`). Referência somente leitura: `FariaDev/summa` `v1.5.3` (`4ff6c306`). As medições comparativas abaixo vêm da [rodada 2](https://github.com/FariaDev/Experimentos/blob/devin/atalhos-windows/devin/relatorios/atalhos-windows.md). Os caminhos de código são relativos a `summa-nativo/tauri/`.
 
@@ -190,3 +190,12 @@ error: can't run bun for TypeScript tests: program not found
 ```
 
 `cargo test --manifest-path src-tauri/Cargo.toml` saiu com 101 após colocar Cargo e o diretório da toolchain GNU no PATH: `dlltool.exe: CreateProcess`, seguido de ``error: could not compile `getrandom` (lib) due to 1 previous error``. Não foram verificados a GUI/Win32/UIA em janela real, o atalho global com outro aplicativo em foco, os diálogos nativos, a reinicialização real do app nem as suítes macOS/Linux. Os 19 casos estão discriminados acima no nível de evidência disponível; o relatório não fecha os gestos não medidos nem as duas diferenças ligadas à Livre.
+
+## Rodada 4 — Parte A, tarefa 5
+
+- `git fetch origin` e `git rebase origin/summa-nativo/fase-1`: a base atual `bb477babf9840b037f56a7297fe3ec84dd073d02` já era ancestral de `b4f21c872b03e33d90cef1250f791841babb79e0`. Sem conflitos; o push da branch informou `Everything up-to-date`.
+- Windows Server 2022, Node 24.22.2: `npm.cmd test` — `2260 tests; 2244 pass; 0 fail; 16 skipped`. `npm.cmd run build` — `built in 2.47s`. Sintaxe, guarda de sementes, fidelidade dos 673 arquivos e os três verificadores de paridade passaram. Com Bun 1.4.2, Tear passou (`200/200 passed, 0 failed`); com a revisão fixada do Bend e o patch Windows do CI, `npm.cmd run test:proof` imprimiu `ALL PROOFS CHECK` (77 módulos, 75 artefatos).
+- O [CI do código `e30a7424`](https://github.com/FariaDev/Experimentos/actions/runs/50648638944), idêntico a `b4f21c87` fora deste relatório, mostra `Testes npm (suíte Node nos três sistemas)` com `success` nos três jobs de checagem rápida. Isso não comprova o passo Rust da matriz pesada.
+- Referência: release Windows 1.5.3, perfil sintético criado com `scripts/isolamento-captura.mjs`. Em primeiro plano confirmado por `GetForegroundWindow`, com foco UIA em `prompt`, F11 via `SendInput` mudou o retângulo Win32 de `[27,40,1143,748]` para `[0,0,1600,1200]`; outro F11 restaurou `[27,40,1143,748]`. Ctrl+/ focou `guide-search`; Ctrl+F manteve o foco nesse campo; Esc devolveu o foco a `prompt`.
+
+**Veredito: parcial.** Faltam a conclusão das suítes Rust nos três sistemas e a comparação pareada da matriz de gestos reais, inclusive os dois casos de navegação para Livre.
