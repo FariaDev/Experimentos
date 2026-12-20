@@ -2561,6 +2561,133 @@ function aplicarAjusteLarguraCorpoBackup(plataforma) {
   return true;
 }
 
+/** Largura útil do popover do Plano (`#study-plan-pop`, fatia
+ *  plano-estudo-largura-pop, 20/12): quando as ofertas renderizam o
+ *  popover transborda `max-height:min(600px,75vh)` e a barra clássica
+ *  `scrollbar-width:thin` (`:where(*){scrollbar-width:thin}` em
+ *  casca-real/style.css:225-226) reserva 13px na WKWebView contra 11px no
+ *  Chromium da fiel — `#study-plan-pop` (`casca-real/src/study/
+ *  study-plan.css:14-18`) tem `width:var(--plan-pop-width)`,
+ *  `box-sizing:border-box; padding:0` e a borda de 1px por lado do
+ *  `.nav-pop` (`casca-real/src/header.css:109-114`), então o conteúdo cai
+ *  de 427px (440 − 2 de borda − 11) para 425px e os filhos diretos
+ *  esticados pelo flex column encolhem 2px (76 CAIXA nos dois temas).
+ *  Como o padding horizontal do popover é 0 e alargar o border-box mudaria
+ *  a caixa do próprio popover (440×425 na fiel), o excesso
+ *  `larguraBarra - 11` é devolvido à margem direita de cada filho direto
+ *  (`margemBase - excesso`, base lida do estilo computado antes do inline:
+ *  0 nas seções e 8px em `.study-plan-add`), o que restaura os 427px de
+ *  conteúdo sem tocar o border box; `overflow-x:hidden` enquanto ativo
+ *  evita a barra horizontal de 2px fora do scrollport. Em overlay (barra
+ *  0), sem transbordo ou fechado (display:none) limpa o inline; no `win32`
+ *  (WebView2/Chromium, o motor da fiel) nem entra
+ *  (`plataformaUsaCorrecoesWebKit`). */
+/** @type {WeakMap<Element, number>} */
+const MARGEM_BASE_FILHO_PLANO_POP = new WeakMap();
+
+/** Mede e ajusta a largura útil de `#study-plan-pop`; devolve o excesso
+ *  compensado em px (0 quando limpo ou fora do WebKit). */
+function ajustarLarguraPlanoPop(pop, plataforma) {
+  if (!pop || !plataformaUsaCorrecoesWebKit(plataforma)) return 0;
+  const janela = (pop.ownerDocument && pop.ownerDocument.defaultView)
+    || (typeof window !== 'undefined' ? window : null);
+  const estiloPop = janela && typeof janela.getComputedStyle === 'function' ? janela.getComputedStyle(pop) : null;
+  const bordas = (Number.parseFloat(estiloPop && estiloPop.borderLeftWidth) || 0)
+    + (Number.parseFloat(estiloPop && estiloPop.borderRightWidth) || 0);
+  const transborda = pop.scrollHeight > pop.clientHeight;
+  const larguraBarra = pop.offsetWidth - pop.clientWidth - bordas;
+  const excesso = transborda && larguraBarra > 11 ? larguraBarra - 11 : 0;
+  const filhos = pop.children ? Array.from(pop.children) : [];
+  for (const filho of filhos) {
+    if (!filho || !filho.style) continue;
+    let desejado = '';
+    if (excesso > 0) {
+      if (!MARGEM_BASE_FILHO_PLANO_POP.has(filho)) {
+        const estiloFilho = janela && typeof janela.getComputedStyle === 'function' ? janela.getComputedStyle(filho) : null;
+        MARGEM_BASE_FILHO_PLANO_POP.set(filho, Number.parseFloat(estiloFilho && estiloFilho.marginRight) || 0);
+      }
+      const base = MARGEM_BASE_FILHO_PLANO_POP.get(filho) || 0;
+      desejado = `${base - excesso}px`;
+    }
+    if ((filho.style.marginRight || '') !== desejado) filho.style.marginRight = desejado;
+  }
+  const overflowX = excesso > 0 ? 'hidden' : '';
+  if ((pop.style.overflowX || '') !== overflowX) pop.style.overflowX = overflowX;
+  return excesso;
+}
+
+/** Liga o ajuste de largura de `#study-plan-pop` no boot e o mantém em
+ *  abertura/fechamento do menu (`#study-plan-menu` ganha/perde `open`),
+ *  repintura do conteúdo (MutationObserver no pop, `childList`/`subtree`,
+ *  `characterData` e `hidden`/`class`), mudança de tamanho do pop e dos
+ *  filhos diretos (ResizeObserver; `field-sizing:content` cresce/encolhe
+ *  sem mutação de DOM) e resize da janela; a guarda de valor igual em
+ *  `ajustarLarguraPlanoPop` impede laço com os próprios observadores.
+ *  No `win32` nada é ligado; idempotente por `dataset.shimPlanoPopLargura`. */
+function aplicarAjusteLarguraPlanoPop(plataforma) {
+  if (!plataformaUsaCorrecoesWebKit(plataforma)) return false;
+  if (typeof document === 'undefined' || !document.body) return false;
+  if (document.body.dataset.shimPlanoPopLargura) return true;
+  document.body.dataset.shimPlanoPopLargura = '1';
+  const reajustarPopPlano = () => {
+    const pop = document.querySelector('#study-plan-pop');
+    if (pop) ajustarLarguraPlanoPop(pop, plataforma);
+  };
+  const ligarPopPlano = (/** @type {HTMLElement} */ pop) => {
+    if (!pop || pop.dataset.shimPlanoPop) return;
+    pop.dataset.shimPlanoPop = '1';
+    const observadorTamanho = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(() => ajustarLarguraPlanoPop(pop, plataforma))
+      : null;
+    /** @type {Set<Element>} */
+    const filhosObservados = new Set();
+    const sincronizarFilhos = () => {
+      if (!observadorTamanho) return;
+      const atuais = new Set(Array.from(pop.children || []));
+      for (const filho of atuais) {
+        if (!filhosObservados.has(filho)) {
+          filhosObservados.add(filho);
+          observadorTamanho.observe(filho);
+        }
+      }
+      for (const filho of [...filhosObservados]) {
+        if (!atuais.has(filho)) {
+          filhosObservados.delete(filho);
+          observadorTamanho.unobserve(filho);
+        }
+      }
+    };
+    const ajustar = () => {
+      sincronizarFilhos();
+      ajustarLarguraPlanoPop(pop, plataforma);
+    };
+    sincronizarFilhos();
+    ajustar();
+    new MutationObserver(ajustar).observe(pop, {
+      childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class'],
+    });
+    const menu = typeof pop.closest === 'function' ? pop.closest('#study-plan-menu') : null;
+    if (menu && !menu.dataset.shimPlanoPopMenu) {
+      menu.dataset.shimPlanoPopMenu = '1';
+      new MutationObserver(ajustar).observe(menu, {
+        attributes: true, attributeFilter: ['class', 'hidden'],
+      });
+    }
+    if (observadorTamanho) observadorTamanho.observe(pop);
+  };
+  const procurarPopPlano = () => {
+    const pop = document.querySelector('#study-plan-pop');
+    if (pop) ligarPopPlano(pop);
+  };
+  procurarPopPlano();
+  new MutationObserver(procurarPopPlano).observe(document.body, {childList: true, subtree: true});
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('resize', reajustarPopPlano);
+  }
+  registrarReal('planoPopLargura', 'ajuste de largura do popover do Plano ligado (respiro clássico 11px da fiel)');
+  return true;
+}
+
 /* ---- Config/i18n, atalhos e provedores (B.6): fábricas em
    config-metodos.mjs, atalhos-shim.mjs e provedores-shim.mjs. O estado e o
    idioma moram aqui; `dadosIniciais` segue como o caminho legado B.1–B.5
@@ -5471,6 +5598,7 @@ const deskReal = {
       aplicarEstiloLineHeightNormal();
       aplicarAjusteLarguraCorpoConfig();
       aplicarAjusteLarguraCorpoBackup(plataformaAtual());
+      aplicarAjusteLarguraPlanoPop(plataformaAtual());
       aplicarCorrecoesModelosRolagem(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       aplicarCorrecoesMensagensRolagem(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
       aplicarAjusteLarguraMensagens(typeof document === 'undefined' ? null : document, plataformaAtual(), registrarReal);
