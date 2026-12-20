@@ -381,21 +381,103 @@ pub(crate) fn pasta_curso_do_dir(dir: &str, course_id: &str) -> Option<String> {
     /* Oculta não é aceita com a identidade da 1.5.3 (`desk/courses.cjs:21-25`):
        darwin/win32 dobram caixa+NFC (id e caminho normalizado sem barra
        final); Linux casa exato. */
-    let dobra = cfg!(any(target_os = "macos", target_os = "windows"));
-    let ocultas = ocultas_da_config(&config);
-    let oculto = ocultas.iter().any(|(oculta_id, oculta_path)| {
-        let id_oculto = identidade_texto_config(oculta_id, dobra);
-        let id_curso = identidade_texto_config(&nome, dobra);
-        let por_id = !id_oculto.is_empty() && !id_curso.is_empty() && id_oculto == id_curso;
-        let path_oculto = identidade_caminho_config(oculta_path, dobra);
-        let path_curso = identidade_caminho_config(&caminho_texto, dobra);
-        let por_path = !path_oculto.is_empty() && !path_curso.is_empty() && path_oculto == path_curso;
-        por_id || por_path
-    });
-    if oculto {
+    if curso_oculto(&config, &nome, &caminho_texto) {
         return None;
     }
     Some(caminho_texto)
+}
+
+fn curso_oculto(config: &Value, nome: &str, caminho_texto: &str) -> bool {
+    let dobra = cfg!(any(target_os = "macos", target_os = "windows"));
+    let ocultas = ocultas_da_config(config);
+    ocultas.iter().any(|(oculta_id, oculta_path)| {
+        let id_oculto = identidade_texto_config(oculta_id, dobra);
+        let id_curso = identidade_texto_config(nome, dobra);
+        let por_id = !id_oculto.is_empty() && !id_curso.is_empty() && id_oculto == id_curso;
+        let path_oculto = identidade_caminho_config(oculta_path, dobra);
+        let path_curso = identidade_caminho_config(caminho_texto, dobra);
+        let por_path = !path_oculto.is_empty() && !path_curso.is_empty() && path_oculto == path_curso;
+        por_id || por_path
+    })
+}
+
+fn raizes_cursos_efetivos(dir: &str) -> Vec<PathBuf> {
+    let Some(config) = ler_json_objeto(&caminho_config(dir)) else {
+        return Vec::new();
+    };
+    let mut raizes = Vec::new();
+    if let Some(cursos) = config.get("courses").and_then(Value::as_array) {
+        for curso in cursos {
+            if let Some(caminho) = curso
+                .get("path")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|p| !p.is_empty())
+            {
+                if let Ok(real) = crate::caminho::canonico(caminho) {
+                    if real.is_dir() && !raizes.contains(&real) {
+                        raizes.push(real);
+                    }
+                }
+            }
+        }
+    }
+    if let Some(vault) = vault_path_do_config(Some(&config)) {
+        let descoberta = descobrir_cursos_no_vault(Some(&vault));
+        if descoberta.erro.is_none() {
+            for nome in descoberta.cursos {
+                let caminho = Path::new(&vault).join("Courses").join(&nome);
+                let texto = caminho.to_string_lossy().into_owned();
+                if curso_oculto(&config, &nome, &texto) {
+                    continue;
+                }
+                if let Ok(real) = crate::caminho::canonico(&caminho) {
+                    if real.is_dir() && !raizes.contains(&real) {
+                        raizes.push(real);
+                    }
+                }
+            }
+        }
+    }
+    raizes
+}
+
+/// Confere se `pasta` (canônica) coincide com ou está dentro de um curso
+/// efetivo do `config.json`, de `<vaultPath>/Courses/*/_state.md` (não oculto)
+/// ou, quando `pdf_partida` é fornecido, da pasta pai desse PDF.
+pub(crate) fn pasta_em_curso_autorizado(
+    dir_casca: &str,
+    pdf_partida: Option<&str>,
+    pasta: &Path,
+    comando: &str,
+) -> Result<PathBuf, String> {
+    let real = crate::caminho::canonico(pasta).map_err(|e| {
+        format!("{comando}: recebido {pasta:?} ({e}); esperado pasta dentro de um curso configurado ou descoberto no cofre.")
+    })?;
+    if !real.is_dir() {
+        return Err(format!(
+            "{comando}: recebido {pasta:?}; esperado pasta dentro de um curso configurado ou descoberto no cofre."
+        ));
+    }
+    let mut raizes = raizes_cursos_efetivos(dir_casca);
+    if let Some(pdf) = pdf_partida.map(str::trim).filter(|p| !p.is_empty()) {
+        if let Ok(real_pdf) = crate::caminho::canonico(pdf) {
+            let ext_ok = real_pdf.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
+            let regular = std::fs::symlink_metadata(&real_pdf).is_ok_and(|m| m.file_type().is_file());
+            if ext_ok && regular {
+                if let Some(pai) = real_pdf.parent() {
+                    raizes.push(pai.to_path_buf());
+                }
+            }
+        }
+    }
+    if raizes.iter().any(|raiz| real.starts_with(raiz)) {
+        Ok(real)
+    } else {
+        Err(format!(
+            "{comando}: recebido {pasta:?}; esperado pasta dentro de um curso configurado ou descoberto no cofre."
+        ))
+    }
 }
 
 fn ocultas_da_config(config: &Value) -> Vec<(String, String)> {
@@ -1024,15 +1106,25 @@ fn fim_digitos(bytes: &[u8], inicio: usize) -> usize {
 /// Devolve também quantos arquivos regulares ficaram de fora (o `elsewhere`
 /// da primeira abertura conta só o que sobrou da escolha, não isto).
 pub fn listar_pdfs(dir: &Path) -> Vec<EntradaPdf> {
+    let Ok(raiz_canonica) = crate::caminho::canonico(dir) else {
+        return Vec::new();
+    };
+    let mut vistas = std::collections::HashSet::new();
+    vistas.insert(raiz_canonica.clone());
     let mut achados = Vec::new();
-    visitar(dir, &mut achados);
+    visitar(dir, &raiz_canonica, &mut vistas, &mut achados);
     achados.sort_by(|x, y| {
         comparar_natural(&x.name, &y.name).then_with(|| x.path.cmp(&y.path))
     });
     achados
 }
 
-fn visitar(dir: &Path, achados: &mut Vec<EntradaPdf>) {
+fn visitar(
+    dir: &Path,
+    raiz_canonica: &Path,
+    vistas: &mut std::collections::HashSet<PathBuf>,
+    achados: &mut Vec<EntradaPdf>,
+) {
     if achados.len() >= MAX_VARREDURA {
         return;
     }
@@ -1045,24 +1137,39 @@ fn visitar(dir: &Path, achados: &mut Vec<EntradaPdf>) {
         if nome.starts_with('.') {
             continue;
         }
-        if caminho.is_dir() {
-            visitar(&caminho, achados);
-        } else if caminho.extension().is_some_and(|x| x.eq_ignore_ascii_case("pdf")) {
+        let Ok(canonico) = crate::caminho::canonico(&caminho) else {
+            continue;
+        };
+        if !canonico.starts_with(raiz_canonica) {
+            continue;
+        }
+        if canonico.is_dir() {
+            if vistas.insert(canonico) {
+                visitar(&caminho, raiz_canonica, vistas, achados);
+            }
+        } else if canonico.is_file()
+            && canonico.extension().is_some_and(|x| x.eq_ignore_ascii_case("pdf"))
+        {
             let pasta = caminho.parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
             achados.push(EntradaPdf { name: nome, path: caminho.to_string_lossy().into_owned(), folder: pasta });
         }
     }
 }
 
-#[tauri::command]
-pub fn casca_listar_pdfs(dir: String) -> Result<Vec<EntradaPdf>, String> {
-    let raiz = Path::new(&dir);
+pub(crate) fn listar_pdfs_autorizados(
+    dir_casca: &str,
+    dir: &str,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+) -> Result<Vec<EntradaPdf>, String> {
+    let raiz = Path::new(dir);
     if !raiz.is_dir() {
         return Err(format!(
             "casca_listar_pdfs: recebido dir {dir:?}; esperado uma pasta existente."
         ));
     }
+    pasta_em_curso_autorizado(dir_casca, None, raiz, "casca_listar_pdfs")?;
     let mut pdfs = listar_pdfs(raiz);
+    concessoes.conceder_biblioteca_pdfs(pdfs.iter().map(|pdf| &pdf.path));
     for pdf in &mut pdfs {
         pdf.folder = Path::new(&pdf.folder)
             .strip_prefix(raiz)
@@ -1075,6 +1182,16 @@ pub fn casca_listar_pdfs(dir: String) -> Result<Vec<EntradaPdf>, String> {
             .unwrap_or_default();
     }
     Ok(pdfs)
+}
+
+#[tauri::command]
+pub fn casca_listar_pdfs(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
+    dir: String,
+) -> Result<Vec<EntradaPdf>, String> {
+    let dir_casca = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
+    listar_pdfs_autorizados(&dir_casca, &dir, &concessoes)
 }
 
 /// O resumo de uma pasta solta/escolhida na primeira abertura (o
@@ -1523,18 +1640,29 @@ mod testes {
     #[test]
     fn biblioteca_da_materia_devolve_subpastas_relativas() {
         let dir = dir_temporario("biblioteca");
+        let casca = dir_temporario("biblioteca-casca");
         let apoio = dir.join("Apoio").join("Tabelas");
         std::fs::create_dir_all(&apoio).unwrap();
         std::fs::write(dir.join("Aula.pdf"), b"%PDF").unwrap();
         std::fs::write(apoio.join("Tabela.pdf"), b"%PDF").unwrap();
+        let cfg = serde_json::json!({"courses": [{"id": "c1", "path": dir}]});
+        std::fs::write(casca.join("config.json"), cfg.to_string()).unwrap();
+        let concessoes = crate::concessoes::EstadoConcessoes::novo();
 
-        let pdfs = casca_listar_pdfs(dir.to_string_lossy().into_owned()).unwrap();
-        std::fs::remove_dir_all(&dir).unwrap();
+        let pdfs = listar_pdfs_autorizados(
+            &casca.to_string_lossy(),
+            &dir.to_string_lossy(),
+            &concessoes,
+        )
+        .unwrap();
         assert_eq!(pdfs.len(), 2);
         assert_eq!(pdfs[0].name, "Aula.pdf");
         assert_eq!(pdfs[0].folder, "");
         assert_eq!(pdfs[1].name, "Tabela.pdf");
         assert_eq!(pdfs[1].folder, "Apoio/Tabelas");
+        assert!(concessoes.autorizado_leitor(&crate::caminho::canonico(dir.join("Aula.pdf")).unwrap()));
+        std::fs::remove_dir_all(&dir).unwrap();
+        std::fs::remove_dir_all(&casca).unwrap();
     }
 
     #[test]

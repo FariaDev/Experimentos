@@ -365,13 +365,28 @@ pub fn casca_chat_pdf_validar(caminho: String) -> Result<ChatPdfAnexado, String>
     validar(&caminho)
 }
 
+pub(crate) fn anexar_com_concessao(
+    dir: &Path,
+    sessao: &str,
+    caminho: &str,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+) -> Result<ChatPdfAnexado, String> {
+    if !concessoes.eh_candidato_chat_ou_solto(Path::new(caminho)) {
+        return Err(format!(
+            "casca_chat_pdf_conceder: recebido {caminho:?} sem seleção ou arraste real no chat; esperado PDF escolhido ou solto pelo usuário."
+        ));
+    }
+    anexar(dir, sessao, caminho)
+}
+
 #[tauri::command]
 pub fn casca_chat_pdf_conceder(
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
     dir_casca: String,
     sessao: String,
     caminho: String,
 ) -> Result<ChatPdfAnexado, String> {
-    anexar(Path::new(&dir_casca), &sessao, &caminho)
+    anexar_com_concessao(Path::new(&dir_casca), &sessao, &caminho, &concessoes)
 }
 
 #[tauri::command]

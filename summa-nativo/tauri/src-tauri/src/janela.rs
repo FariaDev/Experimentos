@@ -1351,19 +1351,61 @@ fn escolher_nativo(
     }))
 }
 
+pub(crate) fn registrar_concessao_escolha(
+    concessoes: &crate::concessoes::EstadoConcessoes,
+    tipo: &str,
+    campo: Option<&str>,
+    caminho: Option<&str>,
+) {
+    if tipo != "pdf" {
+        return;
+    }
+    let Some(caminho) = caminho.filter(|c| !c.trim().is_empty()) else {
+        return;
+    };
+    if campo == Some("chat") {
+        concessoes.conceder_candidato_chat_pdf(caminho);
+    } else {
+        concessoes.conceder_avulso_pdf(caminho);
+    }
+}
+
+pub(crate) fn escolher_interno(
+    app: &AppHandle,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+    tipo: &str,
+    titulo: Option<&str>,
+    filtro: Option<&str>,
+    campo: Option<&str>,
+) -> Result<Escolha, String> {
+    let escolha = if let Some(caminho) = escolha_da_costura(tipo) {
+        Escolha { caminho, nativo: false }
+    } else {
+        let caminho = escolher_nativo(app, tipo, titulo, filtro)?;
+        diag!("[casca-dialogo] tipo={tipo} via=nativo caminho={}", caminho.as_deref().unwrap_or("<cancelado>"));
+        Escolha { caminho, nativo: true }
+    };
+    registrar_concessao_escolha(concessoes, tipo, campo, escolha.caminho.as_deref());
+    Ok(escolha)
+}
+
 #[tauri::command]
 pub async fn casca_escolher(
     app: AppHandle,
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
     tipo: String,
     titulo: Option<String>,
     filtro: Option<String>,
+    campo: Option<String>,
 ) -> Result<Escolha, String> {
-    if let Some(caminho) = escolha_da_costura(&tipo) {
-        return Ok(Escolha { caminho, nativo: false });
-    }
-    let caminho = escolher_nativo(&app, &tipo, titulo.as_deref(), filtro.as_deref())?;
-    diag!("[casca-dialogo] tipo={tipo} via=nativo caminho={}", caminho.as_deref().unwrap_or("<cancelado>"));
-    Ok(Escolha { caminho, nativo: true })
+    escolher_interno(
+        &app,
+        &concessoes,
+        &tipo,
+        titulo.as_deref(),
+        filtro.as_deref(),
+        campo.as_deref(),
+    )
 }
 
 /// Confirmação destrutiva nativa (o `confirmDestructive` do host fiel):
@@ -1668,9 +1710,26 @@ pub fn validar_pdf_solto(caminho: &str) -> Result<SoltoValidado, String> {
     Ok(SoltoValidado { name: nome, path: caminho.to_string() })
 }
 
+pub(crate) fn validar_pdf_solto_com_concessao(
+    caminho: &str,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+) -> Result<SoltoValidado, String> {
+    if !concessoes.foi_solto_real(Path::new(caminho)) {
+        return Err(format!(
+            "Solte um arquivo PDF local neste leitor. (casca_pdf_soltado_validar: recebido {caminho:?} sem evento real de arrastar e soltar; esperado arquivo PDF solto pelo usuário.)"
+        ));
+    }
+    let validado = validar_pdf_solto(caminho)?;
+    concessoes.conceder_avulso_pdf(&validado.path);
+    Ok(validado)
+}
+
 #[tauri::command]
-pub fn casca_pdf_soltado_validar(caminho: String) -> Result<SoltoValidado, String> {
-    validar_pdf_solto(&caminho)
+pub fn casca_pdf_soltado_validar(
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
+    caminho: String,
+) -> Result<SoltoValidado, String> {
+    validar_pdf_solto_com_concessao(&caminho, &concessoes)
 }
 
 #[cfg(test)]

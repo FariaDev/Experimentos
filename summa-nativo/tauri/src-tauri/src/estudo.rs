@@ -261,7 +261,7 @@ pub fn listar_pdfs_curso(pasta: &Path) -> Result<Vec<PdfBiblioteca>, String> {
                 let Ok(canonico) = crate::caminho::canonico(&caminho) else {
                     continue;
                 };
-                if !arquivos_vistos.insert(canonico.clone()) {
+                if !canonico.starts_with(&raiz) || !arquivos_vistos.insert(canonico.clone()) {
                     continue;
                 }
                 let folder = canonico
@@ -289,7 +289,7 @@ pub fn listar_pdfs_curso(pasta: &Path) -> Result<Vec<PdfBiblioteca>, String> {
         }
         for sub in subpastas.into_iter().rev() {
             if let Ok(canonico) = crate::caminho::canonico(&sub) {
-                if pastas_vistas.insert(canonico.clone()) {
+                if canonico.starts_with(&raiz) && pastas_vistas.insert(canonico.clone()) {
                     pilha.push((canonico, profundidade + 1));
                 }
             }
@@ -299,9 +299,36 @@ pub fn listar_pdfs_curso(pasta: &Path) -> Result<Vec<PdfBiblioteca>, String> {
     Ok(achados)
 }
 
+pub(crate) fn listar_pdfs_curso_autorizado(
+    dir_casca: &str,
+    pdf_partida: Option<&str>,
+    pasta: &Path,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+) -> Result<Vec<PdfBiblioteca>, String> {
+    let raiz = crate::config::pasta_em_curso_autorizado(
+        dir_casca,
+        pdf_partida,
+        pasta,
+        "casca_curso_pdfs_listar",
+    )?;
+    let pdfs = listar_pdfs_curso(&raiz)?;
+    concessoes.conceder_biblioteca_pdfs(pdfs.iter().map(|pdf| &pdf.path));
+    Ok(pdfs)
+}
+
 #[tauri::command]
-pub fn casca_curso_pdfs_listar(pasta: String) -> Result<Vec<PdfBiblioteca>, String> {
-    listar_pdfs_curso(Path::new(&pasta))
+pub fn casca_curso_pdfs_listar(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
+    pasta: String,
+) -> Result<Vec<PdfBiblioteca>, String> {
+    let dir_casca = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
+    listar_pdfs_curso_autorizado(
+        &dir_casca,
+        crate::pdf_da_casca().as_deref(),
+        Path::new(&pasta),
+        &concessoes,
+    )
 }
 
 /* ---- Livros: arquivo por sha256 ---- */
@@ -428,29 +455,57 @@ pub fn casca_livro_bak(id: String, nome: String) -> Result<bool, String> {
     renomear_livro_bak(&dir_casca(), &id, &nome)
 }
 
-#[tauri::command]
-pub fn casca_livros_listar() -> Vec<String> {
-    listar_livros(&dir_casca())
+pub(crate) fn listar_livros_com_concessao(
+    dir: &Path,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+) -> Vec<String> {
+    let ids = listar_livros(dir);
+    for id in &ids {
+        if livro_referencia_existe(dir, id) {
+            concessoes.conceder_biblioteca_pdf(dir.join("livros").join(id).join("livro.pdf"));
+        }
+    }
+    ids
 }
 
-/// O `bookReferenceExists` fiel (`review.cjs:150-158`): pasta do livro,
-/// `livro.pdf` e `indice.json` regulares por `lstat` (link simbólico não conta).
+#[tauri::command]
+pub fn casca_livros_listar(
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
+) -> Vec<String> {
+    listar_livros_com_concessao(&dir_casca(), &concessoes)
+}
+
+/// O `bookReferenceExists` fiel (`review.cjs:150-158`): pasta `livros/`, pasta
+/// do livro, `livro.pdf` e `indice.json` regulares por `lstat` (link simbólico não conta).
 pub fn livro_referencia_existe(dir: &Path, id: &str) -> bool {
     if !id_valido(id) {
         return false;
     }
-    let pasta = dir.join("livros").join(id);
+    let livros_dir = dir.join("livros");
+    let pasta = livros_dir.join(id);
     let regular = |caminho: PathBuf| {
         std::fs::symlink_metadata(caminho).is_ok_and(|meta| meta.file_type().is_file())
     };
-    std::fs::symlink_metadata(&pasta).is_ok_and(|meta| meta.file_type().is_dir())
+    let regular_dir = |caminho: &Path| {
+        std::fs::symlink_metadata(caminho).is_ok_and(|meta| meta.file_type().is_dir())
+    };
+    regular_dir(&livros_dir)
+        && regular_dir(&pasta)
         && regular(pasta.join("livro.pdf"))
         && regular(pasta.join("indice.json"))
 }
 
 #[tauri::command]
-pub fn casca_livro_referencia_existe(id: String) -> bool {
-    livro_referencia_existe(&dir_casca(), &id)
+pub fn casca_livro_referencia_existe(
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
+    id: String,
+) -> bool {
+    let dir = dir_casca();
+    let existe = livro_referencia_existe(&dir, &id);
+    if existe {
+        concessoes.conceder_biblioteca_pdf(dir.join("livros").join(&id).join("livro.pdf"));
+    }
+    existe
 }
 
 /* ---- base64 (sem crate: alfabeto padrão, com padding) ---- */
@@ -1040,32 +1095,27 @@ fn pdf_razao_rejeicao(caminho: &Path) -> String {
     }
 }
 
-/// Espelho de `resolveTutorPdf` (pdf-read-path.cjs): exatos só por inteiro;
-/// permitidos liberam a pasta irmã. A comparação NFC/NFD da fiel vira a
-/// canonicalização dos dois lados (o APFS resolve a forma gravada).
-#[tauri::command]
-pub fn casca_pdf_resolver(
-    caminho: String,
-    biblioteca: Vec<String>,
-    exatos: Vec<String>,
+/// Núcleo puro do `resolveTutorPdf` (pdf-read-path.cjs): exatos só por inteiro;
+/// biblioteca libera a pasta irmã. Reutilizado por `casca_pdf_resolver`,
+/// `ler_pdf(finalidade="tutor")` e `caderno_fundo.rs` (S1-C).
+pub(crate) fn resolver_pdf_com(
+    caminho: &str,
+    biblioteca: &[PathBuf],
+    exatos: &[PathBuf],
 ) -> Result<PdfResolvido, String> {
     if caminho.trim().is_empty() {
-        return Err(pdf_recusa(&caminho));
+        return Err(pdf_recusa(caminho));
     }
-    let limpo = pdf_sem_decoracao(&caminho);
-    let canonico = |p: &str| crate::caminho::canonico(p).ok();
+    let limpo = pdf_sem_decoracao(caminho);
     let mut chaves: Vec<PathBuf> = Vec::new();
     let mut pastas: Vec<PathBuf> = Vec::new();
     for entrada in exatos.iter().chain(biblioteca.iter()) {
-        if entrada.is_empty() {
-            continue;
-        }
-        if let Some(real) = canonico(entrada) {
+        if let Ok(real) = crate::caminho::canonico(entrada) {
             chaves.push(real);
         }
     }
-    for entrada in &biblioteca {
-        if let Some(real) = canonico(entrada) {
+    for entrada in biblioteca {
+        if let Ok(real) = crate::caminho::canonico(entrada) {
             if let Some(pai) = real.parent() {
                 pastas.push(pai.to_path_buf());
             }
@@ -1086,7 +1136,7 @@ pub fn casca_pdf_resolver(
             tamanho: info.len(),
         })
     };
-    if let Some(real) = canonico(&limpo) {
+    if let Ok(real) = crate::caminho::canonico(&limpo) {
         if chaves.contains(&real) {
             let porque = pdf_razao_rejeicao(&real);
             if porque.is_empty() {
@@ -1104,7 +1154,20 @@ pub fn casca_pdf_resolver(
             return Err(format!("PDF recusado: recebi {caminho:?}. {porque}"));
         }
     }
-    Err(pdf_recusa(&caminho))
+    Err(pdf_recusa(caminho))
+}
+
+#[tauri::command]
+pub fn casca_pdf_resolver(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
+    caminho: String,
+    sessao: Option<String>,
+) -> Result<PdfResolvido, String> {
+    let dir = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
+    let biblioteca = concessoes.biblioteca_pdf();
+    let exatos = concessoes.exatos_com_chat(Path::new(&dir), sessao.as_deref());
+    resolver_pdf_com(&caminho, &biblioteca, &exatos)
 }
 
 /// O manipulador do esquema `mesa-activity`: serve o documento gravado pelo

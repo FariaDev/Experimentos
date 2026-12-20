@@ -25,6 +25,7 @@ mod barra_titulo;
 mod cadernos;
 mod caminho;
 mod chatpdf;
+mod concessoes;
 mod copia;
 mod copia_auxiliar;
 mod copiacria;
@@ -310,7 +311,7 @@ fn resolver_pdf_casca(env_valor: Option<String>, arg_valor: Option<String>) -> O
 
 /// PDF que a casca B.2 abre ao partir: `SUMMA_NATIVO_CASCA_PDF` ou `--pdf`.
 /// Fora dessas duas vias, nenhum material — a casca segue vazia como na B.1.
-fn pdf_da_casca() -> Option<String> {
+pub(crate) fn pdf_da_casca() -> Option<String> {
     resolver_pdf_casca(
         std::env::var("SUMMA_NATIVO_CASCA_PDF").ok(),
         pdf_dos_argumentos(),
@@ -1091,10 +1092,12 @@ fn via_abertura_pdf(costura_ligada: bool) -> &'static str {
 
 #[tauri::command]
 async fn casca_abrir_pdf(app: tauri::AppHandle) -> Option<InfoPdf> {
+    use tauri::Manager;
     let costura = std::env::var("SUMMA_NATIVO_CASCA_ESCOLHA")
         .is_ok_and(|v| !v.trim().is_empty());
     diag!("[casca] abrir_pdf via={}", via_abertura_pdf(costura));
-    match janela::casca_escolher(app, "pdf".into(), None, None).await {
+    let concessoes = app.state::<concessoes::EstadoConcessoes>();
+    match janela::escolher_interno(&app, &concessoes, "pdf", None, None, None) {
         Ok(escolha) => escolha
             .caminho
             .filter(|c| std::path::Path::new(c).is_file())
@@ -1294,7 +1297,11 @@ fn limites_logicos_da_janela(janela: &tauri::Window) -> Option<geometria::Limite
 /// redimensionar (o espelho `janela-limites.json` da B.9). O resto do
 /// save cru do renderer vai intacto.
 #[tauri::command]
-fn casca_gravar_estado(app: tauri::AppHandle, estado_json: String) -> Result<(), String> {
+fn casca_gravar_estado(
+    app: tauri::AppHandle,
+    concessoes: State<'_, concessoes::EstadoConcessoes>,
+    estado_json: String,
+) -> Result<(), String> {
     const LIMITE: usize = 1_000_000;
     if estado_json.len() > LIMITE || serde_json::from_str::<serde_json::Value>(&estado_json).is_err() {
         return Err(format!(
@@ -1317,10 +1324,11 @@ fn casca_gravar_estado(app: tauri::AppHandle, estado_json: String) -> Result<(),
             ));
         }
     };
+    let filtrado = concessoes::filtrar_pdfs_no_estado(&estado_json, &anterior, &concessoes)?;
     let texto = match limites_atuais_da_janela(&app).or_else(|| geometria::bounds_do_estado(&anterior)) {
-        Some(limites) => geometria::mesclar_bounds_no_estado(&estado_json, limites)
-            .unwrap_or_else(|_| estado_json.clone()),
-        None => estado_json,
+        Some(limites) => geometria::mesclar_bounds_no_estado(&filtrado, limites)
+            .unwrap_or_else(|_| filtrado.clone()),
+        None => filtrado,
     };
     /* Os campos mini moram no estado do host, não no save do renderer
        (como no fiel, onde o `persist()` do main os carrega): o que já
@@ -1379,21 +1387,25 @@ pub fn base64_codificar(bytes: &[u8]) -> String {
 /// Bytes de um PDF como base64 — o `readPDF` do preload da Summa, via Rust.
 /// Recusa caminho sem `.pdf` e arquivo inexistente dizendo o que veio.
 #[tauri::command]
-fn ler_pdf(caminho: String) -> Result<String, String> {
-    let formato = "caminho de arquivo .pdf existente (string não vazia)";
-    if caminho.trim().is_empty() || !caminho.to_lowercase().ends_with(".pdf") {
-        return Err(format!(
-            "ler_pdf: recebido {caminho:?}; esperado {formato}."
-        ));
-    }
-    let canonico = crate::caminho::canonico(&caminho).map_err(|erro| {
-        format!("ler_pdf: recebido {caminho:?} ({erro}); esperado {formato}.")
-    })?;
-    if !canonico.is_file() {
-        return Err(format!(
-            "ler_pdf: recebido {caminho:?}; esperado {formato}."
-        ));
-    }
+fn ler_pdf(
+    estado: State<'_, EstadoConfig>,
+    concessoes: State<'_, concessoes::EstadoConcessoes>,
+    caminho: String,
+    sessao: Option<String>,
+    finalidade: Option<String>,
+) -> Result<String, String> {
+    let dir = estado
+        .0
+        .lock()
+        .map(|c| c.casca_dir.clone())
+        .unwrap_or_default();
+    let canonico = concessoes::autorizar_leitura_pdf(
+        std::path::Path::new(&dir),
+        &concessoes,
+        &caminho,
+        sessao.as_deref(),
+        finalidade.as_deref(),
+    )?;
     let bytes = std::fs::read(&canonico).map_err(|erro| {
         format!("ler_pdf: recebido {caminho:?} ({erro}); esperado arquivo legível.")
     })?;
@@ -2200,6 +2212,7 @@ pub fn run() {
             estudo::responder_atividade(&raiz_estudo, pedido)
         })
         .manage(EstadoConfig(Mutex::new(ler_config_inicial())))
+        .manage(concessoes::EstadoConcessoes::novo())
         .manage(tutor::EstadoTutor::novo())
         .manage(mesa::EstadoMesa::novo())
         .manage(conferir::EstadoConferirGlobal::novo())
@@ -2278,10 +2291,16 @@ pub fn run() {
             }
             match evento {
                 WindowEvent::DragDrop(tauri::DragDropEvent::Drop {paths, position}) => {
+                    use tauri::Manager;
                     diag!(
                         "[casca-janela] solto caminhos={} posicao={position:?}",
                         paths.len()
                     );
+                    if let Some(concessoes) =
+                        janela.app_handle().try_state::<concessoes::EstadoConcessoes>()
+                    {
+                        concessoes.registrar_soltos_reais(paths.iter());
+                    }
                     let carga = serde_json::json!({
                         "paths": paths.iter().map(|p| p.to_string_lossy().into_owned()).collect::<Vec<_>>(),
                         "position": {"x": position.x, "y": position.y},
@@ -2364,8 +2383,17 @@ pub fn run() {
             // diálogo e encerra sem criar o destino.
             migrar_pasta_propria_uma_vez(app.handle());
             // `sweepAtBoot` fiel (`desk/main.cjs:160`, `opencode-serve-owner.cjs:402-412`).
-            let _ = opencode_orfaos::recolher_na_partida(&dir_casca());
+            let dir_boot = dir_casca();
+            let _ = opencode_orfaos::recolher_na_partida(&dir_boot);
             use tauri::Manager as _;
+            {
+                let concessoes = app.state::<concessoes::EstadoConcessoes>();
+                concessoes::carregar_do_disco(
+                    &concessoes,
+                    std::path::Path::new(&dir_boot),
+                    pdf_da_casca().as_deref(),
+                );
+            }
             // B.11 phone (DECISÃO D23): o host de celular publica os
             // eventos `phone-event` na janela principal (o `send` da fiel).
             app.manage(std::sync::Arc::new(phone::PhoneEstado::producao(

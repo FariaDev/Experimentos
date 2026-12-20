@@ -117,9 +117,50 @@ fn gravar_material(dir: &Path, sessao_id: &str, nome: &str, base64: &str) -> Res
     })
 }
 
+/// Devolve o caminho canônico se `alvo` for um arquivo `.pdf` regular dentro
+/// de `<dir>/free/<sessao>/materials/<nome>.pdf` (sem atravessar symlink).
+pub(crate) fn dentro_area_livre(dir: &Path, alvo: &Path) -> Option<PathBuf> {
+    let raiz_canonica = crate::caminho::canonico(dir.join("free")).ok()?;
+    let canonico = crate::caminho::canonico(alvo).ok()?;
+    let pai = canonico.parent()?;
+    let sessao = pai
+        .parent()
+        .and_then(|p| p.file_name())
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let nome = canonico
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let regular = std::fs::symlink_metadata(&canonico).is_ok_and(|m| m.file_type().is_file());
+    let dentro = pai.file_name().is_some_and(|n| n == "materials")
+        && sessao_id_valido(&sessao)
+        && pai.parent().is_some_and(|p| p.parent() == Some(raiz_canonica.as_path()))
+        && regular
+        && nome_material_valido(&nome);
+    dentro.then_some(canonico)
+}
+
+pub(crate) fn gravar_material_com_concessao(
+    dir_host: &Path,
+    dir_pedido: &Path,
+    sessao_id: &str,
+    nome: &str,
+    base64: &str,
+    concessoes: &crate::concessoes::EstadoConcessoes,
+) -> Result<MaterialGravado, String> {
+    let gravado = gravar_material(dir_pedido, sessao_id, nome, base64)?;
+    if let Some(confinado) = dentro_area_livre(dir_host, Path::new(&gravado.path)) {
+        concessoes.conceder_biblioteca_pdf(confinado);
+    }
+    Ok(gravado)
+}
+
 /// Grava o material PDF da sessão livre sem sobrescrever (ver o módulo).
 #[tauri::command]
 pub fn casca_free_material_gravar(
+    estado: tauri::State<'_, crate::EstadoConfig>,
+    concessoes: tauri::State<'_, crate::concessoes::EstadoConcessoes>,
     dir_casca: String,
     sessao_id: String,
     nome: String,
@@ -128,32 +169,23 @@ pub fn casca_free_material_gravar(
     if dir_casca.trim().is_empty() {
         return Err("casca_free_material_gravar: recebido dirCasca vazio; esperado a pasta isolada da casca.".to_string());
     }
-    gravar_material(Path::new(&dir_casca), &sessao_id, &nome, &base64)
+    let dir_host = estado.0.lock().map(|c| c.casca_dir.clone()).unwrap_or_default();
+    gravar_material_com_concessao(
+        Path::new(&dir_host),
+        Path::new(&dir_casca),
+        &sessao_id,
+        &nome,
+        &base64,
+        &concessoes,
+    )
 }
 
 fn apagar_material(dir: &Path, caminho: &str) -> Result<bool, String> {
-    let raiz_livre = dir.join("free");
-    let raiz_canonica = crate::caminho::canonico(&raiz_livre).map_err(|e| {
-        format!("casca_free_material_apagar: recebido caminho {caminho:?}; esperado material dentro de {} ({e}).", raiz_livre.display())
-    })?;
-    let alvo = Path::new(caminho);
-    let canonico = crate::caminho::canonico(alvo).map_err(|e| {
-        format!("casca_free_material_apagar: recebido caminho {caminho:?}; esperado arquivo existente na área livre ({e}).")
-    })?;
-    let pai = canonico.parent().ok_or_else(|| {
-        format!("casca_free_material_apagar: recebido caminho {caminho:?}; esperado <sessao>/materials/<nome>.pdf.")
-    })?;
-    let sessao = pai.parent().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let dentro = pai.file_name().is_some_and(|n| n == "materials")
-        && sessao_id_valido(&sessao)
-        && pai.parent().is_some_and(|p| p.parent() == Some(raiz_canonica.as_path()))
-        && canonico.is_file()
-        && nome_material_valido(&canonico.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
-    if !dentro {
-        return Err(format!(
+    let canonico = dentro_area_livre(dir, Path::new(caminho)).ok_or_else(|| {
+        format!(
             "casca_free_material_apagar: recebido caminho {caminho:?}; esperado arquivo dentro de <casca>/free/<sessao>/materials/."
-        ));
-    }
+        )
+    })?;
     std::fs::remove_file(&canonico).map_err(|e| {
         format!("casca_free_material_apagar: apagar {} falhou: {e}", canonico.display())
     })?;
