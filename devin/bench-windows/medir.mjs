@@ -20,6 +20,7 @@ const bounds = {x: 80, y: 80, width: 1280, height: 800};
 const nativo = process.env.BENCH_NATIVE_ONLY === '1';
 const visual = process.env.BENCH_VISUAL === '1';
 const semLivre = process.env.BENCH_VISUAL_SEM_LIVRE === '1';
+const cascaComRaiz = process.env.BENCH_TAURI_CASCA_COM_RAIZ === '1';
 const sondaVisual = fileURLToPath(new URL('./visual.ps1', import.meta.url));
 
 function semear(iso, opencode) {
@@ -50,6 +51,17 @@ async function portaLivre() {
   return port;
 }
 
+function raizCasca(lado, binario, runtime) {
+  if (!cascaComRaiz || lado !== 'tauri') return runtime;
+  const root = path.parse(runtime).root;
+  const alias = '/' + runtime.slice(root.length).split(path.sep).join('/');
+  if (!/^[a-z]:\\$/i.test(root) || path.resolve(process.cwd(), alias) !== runtime ||
+      path.resolve(path.dirname(binario), alias) !== runtime) {
+    throw new Error('Drive-rooted casca path must resolve to the same isolated runtime');
+  }
+  return alias;
+}
+
 function lancar(lado, binario, iso, porta) {
   const flags = porta ? `--remote-debugging-port=${porta} --remote-debugging-address=127.0.0.1`
     : visual ? '--force-renderer-accessibility' : undefined;
@@ -62,7 +74,7 @@ function lancar(lado, binario, iso, porta) {
     LEARNING_DESK_LOCALE: 'pt-BR',
     SUMMA_NO_REDIRECT: '1',
     SUMMA_NATIVO_CASCA: '1',
-    SUMMA_NATIVO_CASCA_DIR: iso.runtimeDir,
+    SUMMA_NATIVO_CASCA_DIR: raizCasca(lado, binario, iso.runtimeDir),
     SUMMA_NATIVO_TEMA: 'claro',
     SUMMA_NATIVO_DEBUG: '0',
     SUMMA_NATIVO_TUTOR_FAKE: '1',
@@ -439,6 +451,9 @@ if (process.platform !== 'win32' || !electron || !tauri || (electron === '-' && 
   throw new Error('Uso no Windows: node medir.mjs <electron.exe|-> <tauri.exe|-> <pasta nova> [repeticoes]');
 }
 if (semLivre && (!visual || electron !== '-')) throw new Error('BENCH_VISUAL_SEM_LIVRE is for Tauri-only visual runs');
+if (cascaComRaiz && (!visual || semLivre || electron !== '-' || tauri === '-')) {
+  throw new Error('BENCH_TAURI_CASCA_COM_RAIZ is for Tauri-only visual runs with Livre');
+}
 const alvos = Object.entries({electron, tauri}).filter(([, binario]) => binario !== '-');
 const raiz = path.resolve(destino);
 mkdirSync(raiz);
