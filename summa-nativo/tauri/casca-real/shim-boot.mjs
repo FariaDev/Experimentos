@@ -3763,6 +3763,25 @@ function nucleosB7() {
   return globalThis.__summaB7 || {nucleos: {}, ajudantes: {}};
 }
 
+/* Prontidão B.7: `nucleos-casca.mjs:121` publica TODOS os núcleos e
+   ajudantes numa atribuição só (`globalThis.__summaB7 = {nucleos, ajudantes}`)
+   no ESM do renderer, depois deste shim clássico. As fábricas abaixo e a
+   fila do ciclo só podem usar/cachear depois disto: nascidas antes,
+   guardavam o fallback vazio do boot (`nucleos={}`) pelo resto da janela. */
+const NUCLEOS_B7_PUBLICADOS = [
+  'reviewschedule', 'errorkind', 'studystats', 'studyannotations', 'review', 'livros',
+  'studysearch', 'rodadasemdicas', 'quizcard', 'notesuggestion', 'tutornotes', 'undoview',
+  'activityview', 'freeworkspaces',
+];
+
+function nucleosB7Prontos() {
+  const b7 = globalThis.__summaB7;
+  return Boolean(b7?.nucleos && b7?.ajudantes
+    && NUCLEOS_B7_PUBLICADOS.every((nome) => b7.nucleos[nome])
+    && typeof b7.ajudantes.documentThemeCss === 'function'
+    && typeof b7.ajudantes.derivarSecoes === 'function');
+}
+
 /** @type {string[]} */
 let caminhosLivroB7 = [];
 
@@ -3788,13 +3807,15 @@ async function idsDosLivrosB7() {
 }
 
 let estudoB7 = null;
-let estudoB7ComNucleos = false;
+let estudoB7Pronto = false;
 let livrosB7 = null;
+let livrosB7Pronto = false;
 let cartaoB7 = null;
+let cartaoB7Pronto = false;
 
 function obterEstudoB7() {
-  const temNucleos = Boolean(globalThis.__summaB7?.nucleos?.review);
-  if (estudoB7 && (estudoB7ComNucleos || !temNucleos)) return estudoB7;
+  const pronto = nucleosB7Prontos();
+  if (estudoB7 && (estudoB7Pronto || !pronto)) return estudoB7;
   const {nucleos, ajudantes} = nucleosB7();
   estudoB7 = criarMetodosEstudo({
     invoke, nucleos, ajudantes,
@@ -3903,13 +3924,14 @@ function obterEstudoB7() {
       lerLateral: (/** @type {any} */ carga) => lateral.metodos.sidechatRead(carga),
     },
   });
-  estudoB7ComNucleos = temNucleos;
   estudoB7.registrar(registrarReal, registrarChamada, stubNomeado);
+  estudoB7Pronto = pronto;
   return estudoB7;
 }
 
 function obterLivrosB7() {
-  if (livrosB7) return livrosB7;
+  const pronto = nucleosB7Prontos();
+  if (livrosB7 && (livrosB7Pronto || !pronto)) return livrosB7;
   const {nucleos, ajudantes} = nucleosB7();
   livrosB7 = criarMetodosLivros({
     invoke, nucleos, ajudantes,
@@ -3941,11 +3963,13 @@ function obterLivrosB7() {
     },
   });
   livrosB7.registrar(registrarReal, registrarChamada, stubNomeado);
+  livrosB7Pronto = pronto;
   return livrosB7;
 }
 
 /** O medidor de prévia (B.8), criado na primeira chamada MCP de atividade. */
 let medidorPrevia = null;
+let medidorPreviaPronto = false;
 
 /** Rascunhos de prévia compartilhados entre o medidor e o cartão
     (`desk/activity-preview-drafts.cjs`: TTL 30 min, teto 32, escopo da conversa). */
@@ -3959,7 +3983,8 @@ function obterMedidorPrevia() {
   /* Costura de teste (B.11 fatia 11): o teste Node injeta um medidor falso
      com este nome antes de importar o shim — em produção nunca existe. */
   if (/** @type {any} */ (globalThis).__summaMedidorPrevia) return /** @type {any} */ (globalThis).__summaMedidorPrevia;
-  if (medidorPrevia) return medidorPrevia;
+  const pronto = nucleosB7Prontos();
+  if (medidorPrevia && (medidorPreviaPronto || !pronto)) return medidorPrevia;
   const {ajudantes} = nucleosB7();
   /* `previewSpec` fiel (`desk/activity-preview.cjs:67-81`) preserva `peca` no
      spec normalizado para a janela oculta montar o kit (`activity-document.cjs:
@@ -3991,6 +4016,7 @@ function obterMedidorPrevia() {
     gravarDocumento: (id, versao, html) => invoke('casca_atividade_doc_gravar', {id, versao, html}),
     registrarReal,
   });
+  medidorPreviaPronto = pronto;
   return medidorPrevia;
 }
 
@@ -4030,9 +4056,11 @@ function obterImpressora() {
    de `review-proposal-host.cjs`, com a loja do estudo B.7 por baixo. */
 /** @type {any} */
 let hostRevisao = null;
+let hostRevisaoPronto = false;
 /** @returns {any} */
 function obterHostRevisao() {
-  if (hostRevisao) return hostRevisao;
+  const pronto = nucleosB7Prontos();
+  if (hostRevisao && (hostRevisaoPronto || !pronto)) return hostRevisao;
   const estudo = obterEstudoB7();
   const {ajudantes} = nucleosB7();
   hostRevisao = criarHostRevisao({
@@ -4057,6 +4085,7 @@ function obterHostRevisao() {
   });
   hostRevisao.aoPropor((/** @type {any} */ carga) => dispararOuvintes('onReviewProposal', carga));
   hostRevisao.aoCancelar((/** @type {any} */ carga) => dispararOuvintes('onReviewProposalCancel', carga));
+  hostRevisaoPronto = pronto;
   return hostRevisao;
 }
 
@@ -5013,7 +5042,8 @@ function stemNotaTitulo(titulo, maxTitulo) {
 }
 
 function obterCartaoB7() {
-  if (cartaoB7) return cartaoB7;
+  const pronto = nucleosB7Prontos();
+  if (cartaoB7 && (cartaoB7Pronto || !pronto)) return cartaoB7;
   const {nucleos, ajudantes} = nucleosB7();
   cartaoB7 = criarMetodosCartaoAtividades({
     invoke, nucleos, ajudantes,
@@ -5111,6 +5141,7 @@ function obterCartaoB7() {
     measure: (spec) => medirPublicacaoAtividade(spec),
   });
   cartaoB7.registrar(registrarReal, () => {});
+  cartaoB7Pronto = pronto;
   return cartaoB7;
 }
 
@@ -5154,6 +5185,7 @@ const delegadosCartaoB7 = delegarB7(obterCartaoB7, NOMES_CARTAO_B7);
 /** Enriquece os dados iniciais com Caderno/cartões isolados (B.7); falha por
     item não derruba o boot (o log nomeia). */
 async function enriquecerB7(dados) {
+  drenarFilaCicloB7();
   try {
     /* Nº3: na Livre o Caderno de curso é vazio (o `reviewPayload` fiel
        devolve só livros nela); sem a guarda, um balde semeado antigo
@@ -5517,6 +5549,7 @@ const deskReal = {
   initialLanguage: idioma,
   tempoEnabled: false,
   init: async () => {
+    drenarFilaCicloB7();
     registrarChamada('init', 'real: dados iniciais sintéticos');
     void invoke('casca_cadernos_limpar')
       .then((resultado) => {
@@ -10684,8 +10717,17 @@ if (typeof setInterval !== 'undefined') {
    hide/minimize/show/restore da janela, suspend/resume do sistema e grava
    freeze no before-quit; o Rust emite `casca-estudo-ciclo` para os eventos
    que o WebView não avisa e o `visibilitychange` cobre o restante. */
-const emitirCicloEstudo = (/** @type {any} */ acao) => {
-  if (!globalThis.__summaB7?.nucleos?.studystats) return Promise.resolve();
+/* Fila do ciclo de estudo: quando `DOMContentLoaded`/`casca-estudo-ciclo`
+   chegam antes de `nucleos-casca.mjs:121` publicar `__summaB7`, a ação (o
+   `show` do boot grava `meta.lifecycle`/`meta.frozen:false`; o `freeze`,
+   `frozen:true`) entra na fila e é reexecutada em ordem quando os núcleos
+   chegam — nunca descartada nem duplicada. */
+/** @type {any[]} */
+const filaCicloB7 = [];
+let drenandoCicloB7 = false;
+
+/** @param {any} acao @returns {Promise<any>} */
+function executarAcaoCicloEstudo(acao) {
   try {
     const metodos = obterEstudoB7().metodos;
     const chamada = acao.tipo === 'ciclo'
@@ -10695,7 +10737,46 @@ const emitirCicloEstudo = (/** @type {any} */ acao) => {
   } catch {
     return Promise.resolve();
   }
+}
+
+function drenarFilaCicloB7() {
+  if (drenandoCicloB7 || !filaCicloB7.length || !nucleosB7Prontos()) return;
+  drenandoCicloB7 = true;
+  try {
+    while (filaCicloB7.length) executarAcaoCicloEstudo(filaCicloB7.shift());
+  } finally {
+    drenandoCicloB7 = false;
+  }
+}
+
+const emitirCicloEstudo = (/** @type {any} */ acao) => {
+  if (drenandoCicloB7 || !nucleosB7Prontos()) {
+    filaCicloB7.push(acao);
+    return Promise.resolve();
+  }
+  drenarFilaCicloB7();
+  return executarAcaoCicloEstudo(acao);
 };
+
+/* A publicação de `__summaB7` é uma atribuição só (`nucleos-casca.mjs:121`):
+   um setter observa a chegada e drena a fila do ciclo. Se o ambiente não
+   deixar redefinir a propriedade, `drenarFilaCicloB7` ainda roda nos pontos
+   naturais (`init`/`enriquecerB7`/`emitirCicloEstudo`). */
+{
+  let valorPublicado = globalThis.__summaB7;
+  try {
+    Object.defineProperty(globalThis, '__summaB7', {
+      configurable: true,
+      enumerable: true,
+      get: () => valorPublicado,
+      set: (/** @type {any} */ novo) => {
+        valorPublicado = novo;
+        drenarFilaCicloB7();
+      },
+    });
+  } catch { /* sem defineProperty: leitura direta do global */ }
+  drenarFilaCicloB7();
+}
 /* Guarda `freeMutation||quitting` fiel (`main.cjs:287,301`): na casca real
    vale a mutação Livre correndo ou o encerramento em curso. O `TEST_MODE`
    fiel (`main.cjs:298-301`) corresponde aqui ao relógio de prova congelado
