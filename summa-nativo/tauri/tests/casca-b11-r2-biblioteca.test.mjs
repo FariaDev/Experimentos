@@ -12,6 +12,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {criarBiblioteca, identidadeBiblioteca} from '../casca-real/biblioteca-shim.mjs';
+import {parseMessage} from '../casca-real/src/i18n.mjs';
 
 /* ---- Fábrica com fakes nomeados ---- */
 
@@ -227,7 +228,10 @@ test('R2: window.desk.libraryChatOpen inválido/desconhecido rejeita; sem tutor,
   const linhas = await desk.libraryChats();
   /* Sem tutor (followup R12/S1, DECISÃO D21): abrir propaga a recusa fiel
      do `openSession` desligado em vez do `não encontrada` do wrapper. */
-  await assert.rejects(desk.libraryChatOpen(linhas[0].id), /O OpenCode não está instalado\./);
+  await assert.rejects(desk.libraryChatOpen(linhas[0].id), (/** @type {Error} */ erro) => {
+    assert.deepEqual(parseMessage(erro.message), {key: 'err.opencode.notFound', args: {}});
+    return true;
+  });
 });
 
 /* ---- O bloco clássico EMBUTIDO no casca.html (o que o WKWebView roda) ----

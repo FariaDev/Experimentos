@@ -5,6 +5,7 @@
    para ele caber no teto de linhas. Funções de fiação: quem chama entra
    por parâmetro. */
 import {providerView} from './src/opencode-providers-state.mjs';
+import {message} from './src/i18n.mjs';
 import {describeReceived as descreverRecebidoFiel} from './src/error-detail.mjs';
 import {converterHistoricoTutor, historicoVisivelDoPayload, idDoFioDeMensagem, lerHistoricoVisivelTutor, mensagemTutor, rotuloDataHoraTutor, tituloSessaoServidorTutor} from './tutor-fake.mjs';
 import {MSG_COMPACTACAO_INCONFIRMADA, MSG_COMPACTACAO_OCUPADA, MSG_COMPACTACAO_RECUSADA, classificarRespostaHttp, textoLogTutorPtBr} from './tutor-falhas.mjs';
@@ -19,12 +20,13 @@ import {injetarMarcasTurno} from './marcas-turno.mjs';
 import {previaDaConversaNativa, resolverMensagensDaConversa} from './anexos-conversa.mjs';
 import {criarTurnoPrincipal, entregaPorStatusHttp, reinserirPaginasMarcadas} from './turno-principal.mjs';
 
-/* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha os
-   textos catalogados fiéis que o host da 1.5.3 lança quando o programa não
-   sobe (`err.opencode.notFound` / `err.opencode.recordMissing` do pt-BR) —
-   a coluna e o toast mostram a mensagem nomeada, nunca o TypeError cru de
-   `result.models` que o voo do connect fazia com o `undefined` do stub. */
-export const TEXTO_OPENCODE_AUSENTE = 'O OpenCode não está instalado.';
+/* S1 do followup R12 (DECISÃO D21): com o tutor desligado, o porte espelha as
+   mensagens catalogadas fiéis que o host da 1.5.3 lança quando o programa não
+   sobe (`err.opencode.notFound` / `err.opencode.recordMissing`) — a coluna e o
+   toast mostram a mensagem nomeada, nunca o TypeError cru de `result.models`
+   que o voo do connect fazia com o `undefined` do stub. O fio i18n é obrigatório:
+   `tutorstate.core.js` procura a chave crua para escolher os botões de instalação. */
+export const TEXTO_OPENCODE_AUSENTE = message('err.opencode.notFound');
 export const TEXTO_SEM_REGISTRO_SESSAO = 'O registro desta sessão está indisponível. O arquivo foi preservado; comece outra sessão.';
 
 /**
