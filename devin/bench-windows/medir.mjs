@@ -1,0 +1,285 @@
+import {execFile, execFileSync} from 'node:child_process';
+import {appendFileSync, mkdirSync, mkdtempSync, writeFileSync} from 'node:fs';
+import {createServer} from 'node:net';
+import path from 'node:path';
+import {setTimeout as esperar} from 'node:timers/promises';
+import {fileURLToPath} from 'node:url';
+import {promisify} from 'node:util';
+import {
+  ambienteIsolado, argumentosElectronIsolados, conferirSementeSintetica,
+  criarBaseIsolada, exigirMateriaSintetica, lancarAppIsolado,
+} from '../../summa-nativo/tauri/scripts/isolamento-captura.mjs';
+
+const executar = promisify(execFile);
+const materia = 'Curso sintetico Fase 2';
+const cursoId = 'bench-fase2';
+const fake = fileURLToPath(new URL('../../summa-nativo/tauri/testes-fakes/fake-opencode.mjs', import.meta.url));
+const bounds = {x: 80, y: 80, width: 1280, height: 800};
+
+function semear(iso) {
+  const runtime = iso.runtimeDir;
+  const curso = path.join(runtime, cursoId);
+  mkdirSync(curso, {recursive: true});
+  const estado = {
+    courseId: cursoId, activeCourseId: cursoId, bounds, theme: 'light',
+    uiLanguage: 'pt-BR', releaseNotesSeen: '1.5.3', passivityNotice: true,
+  };
+  const gravar = (nome, valor) => writeFileSync(path.join(runtime, nome + '.json'), JSON.stringify(valor));
+  gravar('config', {
+    vaultPath: runtime, runtimePath: runtime, opencodePath: fake,
+    desk: {notebookTab: true, booksTab: true, freeTab: true, geogebraTab: false},
+    courses: [{id: cursoId, name: materia, path: curso, color: '#4a4a4a'}],
+  });
+  gravar('desk', estado);
+  gravar('estado', estado);
+  gravar('janela-limites', bounds);
+  conferirSementeSintetica(runtime, materia);
+}
+
+async function portaLivre() {
+  const server = createServer();
+  await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
+  const {port} = server.address();
+  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  return port;
+}
+
+function lancar(lado, binario, iso, porta) {
+  const flags = `--remote-debugging-port=${porta} --remote-debugging-address=127.0.0.1`;
+  const ambienteBase = Object.fromEntries(Object.entries(process.env).filter(
+    ([nome]) => !/^(LEARNING_DESK_|SUMMA_|WEBVIEW2_|DESK_TEST$)/i.test(nome),
+  ));
+  const env = ambienteIsolado(iso, {
+    LEARNING_DESK_RUNTIME: iso.runtimeDir,
+    LEARNING_DESK_OPENCODE: fake,
+    LEARNING_DESK_LOCALE: 'pt-BR',
+    SUMMA_NO_REDIRECT: '1',
+    SUMMA_NATIVO_CASCA: '1',
+    SUMMA_NATIVO_CASCA_DIR: iso.runtimeDir,
+    SUMMA_NATIVO_TEMA: 'claro',
+    SUMMA_NATIVO_TUTOR_FAKE: '1',
+    SUMMA_NATIVO_FAKE_OPENCODE: fake,
+    WEBVIEW2_USER_DATA_FOLDER: iso.userDataDir,
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: lado === 'tauri' ? flags : undefined,
+    WEBVIEW2_BROWSER_EXECUTABLE_FOLDER: lado === 'tauri' ? process.env.WEBVIEW2_BROWSER_EXECUTABLE_FOLDER : undefined,
+  }, {ambienteBase});
+  const args = lado === 'electron' ? [...argumentosElectronIsolados(iso), ...flags.split(' ')] : [];
+  return lancarAppIsolado(iso, binario, args, {
+    cwd: path.dirname(binario), env, exigirUserDataDir: lado === 'electron', stdio: 'ignore',
+  });
+}
+
+async function conectar(porta, processo) {
+  let alvo;
+  for (let i = 0; i < 180 && !alvo; i++) {
+    if (processo.exitCode !== null) throw new Error(`app exited (${processo.exitCode}) before CDP`);
+    const resp = await fetch(`http://127.0.0.1:${porta}/json/list`, {signal: AbortSignal.timeout(200)}).catch(() => null);
+    if (resp?.ok) alvo = (await resp.json()).find(p => p.type === 'page' && /^((file|tauri):|https?:\/\/tauri\.localhost)/.test(p.url));
+    if (!alvo) await esperar(100);
+  }
+  if (!alvo) throw new Error('no application page over loopback CDP');
+  const ws = new WebSocket(alvo.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    ws.addEventListener('open', resolve, {once: true});
+    ws.addEventListener('error', reject, {once: true});
+  });
+  let seq = 0;
+  function cdp(method, params) {
+    const id = ++seq;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        ws.removeEventListener('message', onMessage);
+        reject(new Error(`CDP ${method} timed out`));
+      }, 8000);
+      function onMessage(e) {
+        const r = JSON.parse(e.data);
+        if (r.id !== id) return;
+        ws.removeEventListener('message', onMessage);
+        clearTimeout(timer);
+        if (r.error) reject(new Error(r.error.message));
+        else resolve(r.result);
+      }
+      ws.addEventListener('message', onMessage);
+      ws.send(JSON.stringify({id, method, params}));
+    });
+  }
+  return {
+    fechar: () => ws.close(), cdp,
+    avaliar: async (fn, ...args) => {
+      const r = await cdp('Runtime.evaluate', {
+        expression: `(${fn})(...${JSON.stringify(args)})`, awaitPromise: true, returnByValue: true,
+      });
+      if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+      return r.result.value;
+    },
+  };
+}
+
+async function primeiraPintura(pagina) {
+  for (let i = 0; i < 150; i++) {
+    const r = await pagina.avaliar(() => {
+      const paint = performance.getEntriesByName('summa:first-paint', 'mark')[0];
+      if (!paint || document.visibilityState !== 'visible') return null;
+      return {
+        epoch: performance.timeOrigin + paint.startTime,
+        visivel: document.querySelector('header')?.innerText,
+        width: innerWidth, height: innerHeight, dpr: devicePixelRatio,
+      };
+    });
+    if (r) {
+      exigirMateriaSintetica(r.visivel, materia);
+      return r;
+    }
+    await esperar(100);
+  }
+  throw new Error('visible startup mark summa:first-paint absent');
+}
+
+async function memoria(pid) {
+  const comando = `
+$ErrorActionPreference='Stop'
+$all = Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,Name
+$ids = [System.Collections.Generic.HashSet[uint32]]::new()
+[void]$ids.Add(${pid})
+do {
+  $antes = $ids.Count
+  foreach ($p in $all) { if ($ids.Contains($p.ParentProcessId)) { [void]$ids.Add($p.ProcessId) } }
+} while ($ids.Count -ne $antes)
+$amostras = @(Get-CimInstance Win32_PerfRawData_PerfProc_Process | Where-Object { $ids.Contains($_.IDProcess) })
+if ($amostras.Count -ne $ids.Count) { throw 'Incomplete private working set counters' }
+[pscustomobject]@{
+  bytes = ($amostras | Measure-Object WorkingSetPrivate -Sum).Sum
+  processos = $amostras.Count
+  webviews = @($all | Where-Object { $ids.Contains($_.ProcessId) -and $_.Name -eq 'msedgewebview2.exe' }).Count
+} | ConvertTo-Json -Compress
+`;
+  const {stdout} = await executar('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', comando], {windowsHide: true});
+  return JSON.parse(stdout);
+}
+
+function navegar(tela, curso, anterior) {
+  const q = s => document.querySelector(s);
+  const visivel = el => el && el.getClientRects().length > 0 && getComputedStyle(el).visibility === 'visible';
+  const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+  const opcao = id => `button[data-id="${id}"]`;
+  const ativo = id => q(`#course-tabs ${opcao(id)}[aria-selected="true"]`);
+  const popAberto = id => q(`[aria-controls="${id}"]`)?.getAttribute('aria-expanded') === 'true';
+  async function esperarRender(predicado) {
+    const limite = performance.now() + 5000;
+    while (!predicado()) {
+      if (performance.now() > limite) throw new Error('render marker absent: ' + tela);
+      await frame();
+    }
+    await frame();
+    await frame();
+  }
+  async function aba(id) {
+    const direto = q(`#course-tabs ${opcao(id)}`);
+    if (visivel(direto)) return direto;
+    const menu = q('#course-menu > button');
+    if (!popAberto('course-pop')) menu?.click();
+    const item = q(`#course-pop ${opcao(id)}`);
+    if (visivel(item)) return item;
+    throw new Error('missing tab: ' + id);
+  }
+  return (async () => {
+    let botao, pronto;
+    if (tela === 'plano') {
+      botao = q('.study-plan-trigger');
+      pronto = () => popAberto('study-plan-pop') && visivel(q('#study-plan-pop'));
+    } else if (tela === 'ajustes') {
+      q('#settings-trigger')?.click();
+      botao = q('#settings-pop #settings') ?? [...q('#settings-pop').querySelectorAll('button')]
+        .find(el => el.textContent.trim() === 'Configurações');
+      pronto = () => visivel(q('#settings-dialog[open]'));
+    } else {
+      const id = {mesa: curso, livros: '/livros', caderno: 'review', livre: 'mesa-free'}[tela];
+      botao = await aba(id);
+      pronto = {
+        mesa: () => !!ativo(curso) && !['#livros-shelf', '#review-view', '#free-bar'].some(s => visivel(q(s))),
+        livros: () => visivel(q('#livros-shelf')),
+        caderno: () => visivel(q('#review-view')),
+        livre: () => !!ativo(id) && (visivel(q('#free-bar')) || visivel(q('#free-empty'))),
+      }[tela];
+    }
+    if (!visivel(botao) || botao.disabled || pronto()) throw new Error('invalid pre-click state: ' + tela);
+    const t0 = performance.now();
+    botao.click();
+    await esperarRender(pronto);
+    const duracao = performance.now() - t0;
+    if (tela === 'plano') botao.click();
+    if (tela === 'ajustes') q('#settings-dialog[open]').close();
+    return {duracao, anterior};
+  })();
+}
+
+async function rodada(lado, binario, raiz, salvar, capturar) {
+  const base = mkdtempSync(path.join(raiz, lado + '-'));
+  const iso = criarBaseIsolada('fase2-' + lado, base);
+  semear(iso);
+  const porta = await portaLivre();
+  const inicio = Date.now();
+  const processo = lancar(lado, binario, iso, porta);
+  let pagina;
+  try {
+    pagina = await conectar(porta, processo);
+    const paint = await primeiraPintura(pagina);
+    if (paint.epoch < inicio) throw new Error('startup mark precedes launch');
+    salvar('abertura', paint.epoch - inicio, 'ms', paint);
+    await esperar(10000);
+    const idle = await memoria(processo.pid);
+    if (lado === 'tauri' && !idle.webviews) throw new Error('WebView2 absent from process tree');
+    salvar('memoria_inicial', idle.bytes / 1048576, 'MiB', idle);
+    for (const [tela, anterior] of [
+      ['livros', 'mesa'], ['caderno', 'livros'], ['livre', 'caderno'],
+      ['mesa', 'livre'], ['plano', 'mesa'], ['ajustes', 'mesa'],
+    ]) {
+      const r = await pagina.avaliar(navegar, tela, cursoId, anterior);
+      salvar('troca_' + tela, r.duracao, 'ms', r);
+      await esperar(250);
+    }
+    await esperar(10000);
+    const final = await memoria(processo.pid);
+    if (lado === 'tauri' && !final.webviews) throw new Error('WebView2 absent from process tree');
+    salvar('memoria_pos_telas', final.bytes / 1048576, 'MiB', final);
+    if (capturar) {
+      const {data} = await pagina.cdp('Page.captureScreenshot', {format: 'png'});
+      writeFileSync(path.join(raiz, lado + '.png'), Buffer.from(data, 'base64'));
+    }
+  } finally {
+    pagina?.fechar();
+    if (processo.pid && processo.exitCode === null) {
+      execFileSync('taskkill.exe', ['/PID', String(processo.pid), '/T', '/F'], {stdio: 'ignore', windowsHide: true});
+    }
+  }
+}
+
+const [electron, tauri, destino, repeticoes = '10'] = process.argv.slice(2);
+if (process.platform !== 'win32' || (!electron && !tauri) || !destino || !/^\d+$/.test(repeticoes)) {
+  throw new Error('Uso no Windows: node medir.mjs <electron.exe|-> <tauri.exe|-> <pasta nova> [repeticoes]');
+}
+const alvos = Object.entries({electron, tauri}).filter(([, binario]) => binario !== '-');
+const raiz = path.resolve(destino);
+mkdirSync(raiz);
+const csv = path.join(raiz, 'amostras.csv');
+writeFileSync(csv, 'alvo,rodada,metrica,valor,unidade,processos,webviews,largura_css,altura_css,dpr\n');
+let falhou = false;
+for (let i = 0; i <= Number(repeticoes); i++) {
+  for (const [lado, binario] of (i % 2 === 0 ? alvos : [...alvos].reverse())) {
+    try {
+      await rodada(lado, path.resolve(binario), raiz, (metrica, valor, unidade, extra) => {
+        appendFileSync(csv, [lado, i, metrica, valor.toFixed(3), unidade, extra.processos ?? '',
+          extra.webviews ?? '', extra.width ?? '', extra.height ?? '', extra.dpr ?? ''].join(',') + '\n');
+        console.log(lado, i, metrica, valor.toFixed(3), unidade);
+      }, i === 1);
+    } catch (erro) {
+      console.error(lado, i, erro.message);
+      appendFileSync(csv, [lado, i, 'incompleta', '', '', '', '', '', '', ''].join(',') + '\n');
+      falhou = true;
+      break;
+    }
+    await esperar(1500);
+  }
+  if (falhou) break;
+}
+if (falhou) process.exitCode = 1;
