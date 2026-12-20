@@ -123,12 +123,12 @@ Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verific
 | ⌘⌥→ | Controle negativo, matéria com PDF na página 1 | Nenhuma mudança de aba; PDF mudou da página 1 para 2. | Nenhuma mudança de aba; PDF também mudou para a página 2. | igual |
 | ⌥ sozinho | Mesa | Não abriu menu customizado nem mudou a matéria/página. | Não abriu menu customizado nem mudou a matéria/página. | igual |
 | ⌘ + roda | Cursor sobre o PDF | Apareceu «Visualização Padrão» após o zoom. | Pendente | Pendente |
-| ← / → | PDF, fora de campo | A seta direita avançou da pág. 2 para 3; a esquerda retornou à pág. 2. | Mesmas transições registradas no título e no controle de página. | igual |
+| ← / → | PDF, fora de campo | A seta direita avançou da pág. 1 para 2; a esquerda retornou à pág. 1. | Mesmas transições registradas no título e no controle de página. | igual |
 | ⌘⌥H | Mesa com segunda janela sintética visível | A outra aplicação passou de visível a oculta; Summa continuou em primeiro plano. | Pendente | Pendente |
 | ⌘H | Mesa | Electron ficou oculto e Finder assumiu primeiro plano. | Tauri ficou oculto e Finder assumiu primeiro plano. | igual |
 | ⌘M | Mesa | A janela deixou de estar na lista de janelas visíveis; o PID permaneceu vivo. | A janela também sumiu da lista de janelas visíveis, com `AXMinimized=true`; o PID permaneceu vivo. | igual |
 | ⌘W | Janela restaurada e visível | A janela da Mesa continuou visível e o processo permaneceu vivo. | A janela fechou e o processo encerrou. | diferente — só o porte fechou a janela. |
-| ⌘Q | Mesa | Processo encerrou após a tecla. | Pendente | Pendente |
+| ⌘Q | Mesa | Processo encerrou após a tecla. | Depois da tecla, o PID já não estava vivo e a lista AX tinha zero janelas. | igual |
 | ⌘⇧C | Global, janela de escrita sintética em primeiro plano | Registro nativo confirmado (`registered: true`), e depois da tecla Electron assumiu primeiro plano. A escolha manual do alvo tinha retornado PNG válido; nessa primeira sonda não se confirmou anexo novo gerado pela tecla global. | Tauri assumiu o primeiro plano, percorreu a captura nativa e registrou «Captura de SyntheticWriting anexada — escreva e envie.» | Pendente — foco igual; evidência do anexo da referência ainda incompleta. |
 | ⌘R | Mesa | A árvore de leitores foi reconstruída com o PDF ainda na página 2. | A árvore dos leitores foi reconstruída e o log registrou nova `primeira_pintura`. | igual |
 | ⌃⌘F | Mesa | A janela não mudou de geometria após o gesto. | A janela também não mudou de geometria; AX informou `AXFullScreen=false`. | igual — a tela cheia não foi observada com essa combinação na sessão. |
@@ -144,3 +144,6 @@ Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verific
 | ⇧Enter | Composer, texto sintético | Inseriu quebra de linha antes da última palavra; não enviou. | Inseriu quebra de linha no mesmo ponto; não enviou. | igual |
 | Enter / ⌘Enter | Composer principal, texto curto | O rascunho saiu do campo nos dois gestos. | O rascunho saiu do campo nos dois gestos. | igual — somente o efeito no rascunho; fila em sessão ocupada e steer continuam pendentes. |
 | Esc | PDF, campo do número de página | Saiu do campo numérico sem mudar a página. | Saiu do campo sem mudar a página. | igual |
+| Enter | PDF, campo do número de página | Confirmou o valor 3 digitado, mudou da página 2 para 3 e saiu do campo. | Mesma transição 2 → 3, com saída do campo. | igual |
+| Enter / ⇧Enter | PDF, busca por termo presente nas páginas 1 e 2 | Enter manteve a página 1 nessa sequência; ⇧Enter foi para a página 2. Ambos mantiveram foco na busca. | Mesmas transições no título da janela e no controle de página. | igual |
+| Esc | PDF, campo de busca aberto | Fechou a busca mantendo a página 2. | Fechou a busca mantendo a página 2. | igual |
