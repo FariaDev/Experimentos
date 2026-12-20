@@ -256,6 +256,32 @@ test('descritor grava messages/importedPrefixLength/preview, externaliza a image
   assert.equal(lida.dataUrl, `data:image/png;base64,${PNG_1PX_B64}`, 'os bytes resolvidos do anexo são os da imagem original');
 });
 
+test('aceite não grava preview cru de 120 chars: o preview fiel de 160 entra só no flush/settle', async () => {
+  await desk.connect();
+  await desk.newSession();
+  const loja = lojaTutor();
+  const atual = loja.sessions.find((/** @type {any} */ s) => s.id === loja.current);
+  assert.ok(atual);
+  const texto = 'palavra '.repeat(30).trim();
+  assert.ok(texto.length > 160);
+  const envio = await desk.prompt({text: texto});
+  assert.equal(envio?.streaming, true);
+  const aceito = lerDescritor(atual.id);
+  assert.equal(aceito.preview, '',
+    'o aceite não grava preview cru de 120 chars (a fiel só grava no onMessages, native-persistence.cjs:55-57)');
+  assert.equal(fs.existsSync(arquivoLado(atual.id)), true, 'o aceite abre o turno no sidecar .turn');
+  const resultado = await desk.exportChat();
+  assert.equal(resultado.saved, true);
+  const flushed = lerDescritor(atual.id);
+  assert.equal(flushed.preview, texto.slice(0, 160), 'flush grava o preview fiel de 160 chars');
+  emitirEvento('casca-tutor-sse', {type: 'session.text.delta', data: {assistantMessageID: 'msg_resp_prev', delta: 'certo'}});
+  emitirEvento('casca-tutor-sse', {type: 'session.step.ended', data: {}});
+  emitirEvento('casca-tutor-sse', {type: 'session.execution.succeeded', data: {sessionID: atual.nativeSessionId}});
+  await esperarAte(() => !fs.existsSync(arquivoLado(atual.id)) && lerDescritor(atual.id).delivery?.status === 'settled',
+    'conclusão assenta o turno do preview');
+  assert.equal(lerDescritor(atual.id).preview, texto.slice(0, 160), 'settle mantém o preview fiel de 160 chars');
+});
+
 test('loja-conversa externaliza por conteúdo, deduplica, migra descritor antigo e recupera pendente com anexo', async () => {
   const loja = await import('../casca-real/loja-conversa.mjs');
   const lado = await import('../casca-real/turno-sidecar.mjs');
