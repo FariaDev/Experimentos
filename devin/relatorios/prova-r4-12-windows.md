@@ -17,4 +17,14 @@ Na retomada, o lançamento com `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-d
 
 Para a linha 341, o único modo anunciado pelo monitor virtual foi **1600×1200 px**. Os mínimos configurados são **900×650 px** em ambos os apps (`desk/main.cjs` e `src-tauri/tauri.conf.json`): lado a lado seriam necessários pelo menos 1800 px de largura, e, uma acima da outra, 1300 px de altura. Capturas sequenciais na mesma posição não cumprem o requisito de duas janelas inteiras sem sobreposição.
 
-Não há pares válidos, PNGs de diff nem percentuais de pixels divergentes. O streaming no tema escuro e os cenários de atividades, cards e peças seguem sem prova. Nenhum código do aplicativo, critério ou marcação de paridade foi alterado.
+## Linha 993 — card inicial, tema escuro
+
+O DevTools embutido com UI Automation permitiu verificar o texto e as caixas do DOM no porte. Captura sequencial das duas janelas via `CopyFromScreen`, no mesmo retângulo do desktop e sem occlusão. A janela mede **910×660 px**, com viewport **908×659 CSS px** em DPR 1. A coluna do Tutor mede **390×575 CSS px** em ambos os lados, em (518, 44). O primeiro quiz tem caixa idêntica: (530, 94), **356×175,5 CSS px**; texto, opções e botões coincidem.
+
+| Estado | Pixels RGB diferentes | Δ máximo > 10 | MAE RGB (0–255) | Evidência |
+| --- | ---: | ---: | ---: | --- |
+| Card inicial — escuro | 5.597 / 600.600 (**0,9319%**) | 0,9172% | 0,6932 | [1.5.3](prova-r4-12-windows/fiel-escuro-card-inicial.png) · [porte](prova-r4-12-windows/porte-escuro-card-inicial.png) · [diff](prova-r4-12-windows/diff-escuro-card-inicial.png) |
+
+Comparação RGB sem limiar nem realinhamento; o diff marca em vermelho qualquer pixel com pelo menos um canal diferente. No retângulo inteiro do primeiro card, arredondado para fora (356×176 px), são **0 / 62.656 pixels diferentes**. O diff de janela inteira marca elementos fora do card, sobretudo a barra superior e as bordas; a origem dessas diferenças não foi isolada.
+
+A linha 993 segue parcial: este par comprova somente o estado inicial em escuro. O par claro inicial foi descartado porque a ativação da janela abriu o menu Estudar sobre o card. A linha 341 continua sem par válido para o critério simultâneo. Nenhum código do aplicativo, critério ou marcação de paridade foi alterado.
