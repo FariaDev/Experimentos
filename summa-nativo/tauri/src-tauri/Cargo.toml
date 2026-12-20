@@ -89,6 +89,15 @@ objc2-user-notifications = "0.3"
 # takeSnapshot p/ PNG da figura/prévia; já no grafo via wry.
 objc2-web-kit = { version = "0.3", features = ["WKPDFConfiguration", "block2", "WKWebView", "WKNavigation"] }
 objc2-app-kit = "0.3"
+# Confirmação nativa (casca_confirmar, DECISÃO nº 35): o
+# `tauri-plugin-dialog 2.9.0` remapeia `rfd::MessageDialogResult::Cancel`
+# (Esc/fechar) para `Custom(2º botão)` — com a ordem fiel [cancelar,
+# confirmar] isso é `Custom(confirmar)` — e Esc/fechar confirmava o
+# destrutivo. Falamos com o `rfd` 0.18 direto (já no grafo via o plugin,
+# mesma versão do Cargo.lock, sem crate nova): no macOS o
+# `AsyncMessageDialog` (UserAlert) devolve `Custom(rótulo)` no clique e
+# `Cancel` em Esc/fechar.
+rfd = { version = "0.18", default-features = false }
 
 # Vista do GeoGebra sem permissão (GGB-03): o snapshot da própria webview
 # fora do macOS — CapturePreview do WebView2 (Windows) e snapshot do
@@ -114,6 +123,11 @@ windows = { version = "0.62", features = [
     "Win32_UI_Shell_PropertiesSystem",
     "Win32_UI_WindowsAndMessaging",
 ] }
+# Confirmação nativa (DECISÃO nº 35): rfd 0.18 direto (já no grafo via
+# `tauri-plugin-dialog`, mesma versão do Cargo.lock, sem crate nova). O
+# `common-controls-v6` mantém o TaskDialogIndirect com os rótulos
+# custom, como o plugin o liga; nele `IDCANCEL` (Esc/fechar) é `Cancel`.
+rfd = { version = "0.18", default-features = false, features = ["common-controls-v6"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Notificação direta só no Linux (fatia notificacao-linux-appname):
@@ -134,6 +148,12 @@ tempfile = "3"
 # da feature `png` do cairo-rs já transitivo do webkit2gtk (mesma versão
 # do lock; sem crate nova — CI Linux 49047668851 E0599 sem a feature).
 cairo-rs = { version = "0.22", features = ["png"] }
+# Confirmação nativa (DECISÃO nº 35): rfd 0.18 direto (já no grafo via
+# `tauri-plugin-dialog`, mesma versão do Cargo.lock, sem crate nova). No
+# Linux o `gtk3` usa o `GtkMessageDialog::run` síncrono, que distingue o
+# clique do 2º botão (`Custom`) de Esc/fechar (`Cancel`/DELETE_EVENT); o
+# async do rfd colapsa os dois em `Cancel`.
+rfd = { version = "0.18", default-features = false, features = ["gtk3"] }
 
 # Testes em todas as plataformas (geometria.rs do PR #7 usa
 # `tempfile::tempdir()`; no Linux o crate também é dependência
