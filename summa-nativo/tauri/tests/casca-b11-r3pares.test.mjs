@@ -214,9 +214,12 @@ test('limpeza do diálogo: erro de listagem avisa e não pressiona; corpo só us
   assert.ok(avisos.some((m) => m.includes('swift janelas falhou')), 'avisa o erro da listagem');
 
   const fonte = fs.readFileSync(new URL('../scripts/provar-tauri-r3par.mjs', import.meta.url), 'utf8');
-  const inicio = fonte.indexOf('export async function fecharDialogoConfirmarPendente');
+  const fonteLf = fonte.replaceAll('\r\n', '\n');
+  const inicio = fonteLf.indexOf('export async function fecharDialogoConfirmarPendente');
   assert.ok(inicio > 0, 'função de limpeza exportada existe');
-  const corpo = fonte.slice(inicio, fonte.indexOf('\n}\n', inicio));
+  const fim = fonteLf.indexOf('\n}\n', inicio);
+  assert.ok(fim > inicio, 'fim do corpo da função encontrado com LF normalizado');
+  const corpo = fonteLf.slice(inicio, fim);
   assert.match(corpo, /axPressionar\(pidDono, 'Cancelar'\)/, 'fecha via ax-pressionar.swift <pidDono> "Cancelar"');
   assert.match(corpo, /listarAlerta\(pidDono\)/, 'confere o id em janelas.swift <pidDono> --alerta');
   assert.doesNotMatch(corpo, /process\.kill|SIGKILL|SIGTERM|\bpkill\b|\bkillall\b/, 'limpeza nunca mata processo');

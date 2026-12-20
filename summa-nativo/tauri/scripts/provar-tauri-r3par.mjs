@@ -475,13 +475,15 @@ async function fotografarTema(bin, tema, iso, paths) {
     await fotografarEtapa('importado', 'importado');
     return pacote;
   } finally {
-    let limpeza = 'erro';
     try {
-      limpeza = await fecharDialogoConfirmarPendente(dialogoConfirmar);
-    } catch (erroLimpeza) {
-      console.warn(`[tauri-${tema}] limpeza do diálogo falhou: ${mensagemDeErro(erroLimpeza)}`);
-    }
-    if (dialogoConfirmar) console.log(`[tauri-${tema}] limpeza do diálogo de confirmação: ${limpeza}`);
+      let limpeza = 'erro';
+      try {
+        limpeza = await fecharDialogoConfirmarPendente(dialogoConfirmar);
+      } catch (erroLimpeza) {
+        console.warn(`[tauri-${tema}] limpeza do diálogo falhou: ${mensagemDeErro(erroLimpeza)}`);
+      }
+      if (dialogoConfirmar) console.log(`[tauri-${tema}] limpeza do diálogo de confirmação: ${limpeza}`);
+    } catch {}
     await derrubarFilho(/** @type {import('node:child_process').ChildProcessWithoutNullStreams} */ (filho));
   }
 }
