@@ -139,7 +139,7 @@ Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verific
 | ⌘⌥I | Mesa, controle de DevTools | Nenhuma janela de DevTools apareceu na árvore AX. | Nenhuma janela de Web Inspector apareceu na árvore AX. | igual — nenhum inspetor abriu pelo gesto testado. |
 | ⌘⌥J | Mesa, controle de console de DevTools | Nenhuma janela de console apareceu na árvore AX. | Nenhuma janela de console apareceu na árvore AX. | igual — nenhum console abriu pelo gesto testado. |
 | ⌘⇧R | Mesa, controle de recarga forçada | Nenhuma reconstrução de leitores foi observada na sonda. | Nenhuma reconstrução de leitores nem nova primeira pintura nessa sonda. | igual — nenhum efeito de recarga confirmado para essa variante. |
-| ↑ / ↓ | Paleta | ↓ moveu a opção para Buscar estudos; ↑ voltou a Abrir PDF. | O foco AX ficou no campo da paleta; não se confirmou a mudança da opção selecionada nessa sonda. | Pendente |
+| ↑ / ↓ | Paleta sem texto, partindo de «Abrir PDF no leitor em foco» | ↓ seguido de Enter abriu Conferir (foco em «Escolher outro programa…»); ↓ e ↑ seguidos de Enter abriram o diálogo nativo de PDF. | As mesmas sequências abriram Conferir e o diálogo de PDF, respectivamente; o foco AX ficou no campo enquanto a paleta estava aberta. | igual — mesmas ações selecionadas, embora a opção ativa não seja exposta da mesma forma na árvore AX. |
 | Tab | Paleta | O foco permaneceu na paleta. | O foco permaneceu na paleta. | igual |
 | Enter | Paleta, após buscar por «config» | Executou Configurações. | Executou Configurações. | igual |
 | Esc | Paleta | Fechou a paleta e devolveu foco ao Tutor. | Fechou a paleta e devolveu foco ao Tutor. | igual |
