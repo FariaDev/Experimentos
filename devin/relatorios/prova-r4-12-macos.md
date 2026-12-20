@@ -23,4 +23,21 @@ A mesma pergunta sintética acionou a mesma resposta longa pelo SSE, com Markdow
 
 ## Linha 993 — atividades, peças e cards
 
-Pares nos dois temas em andamento; ainda não há resultado.
+Primeiros pares da linha, também em 900 × 650 px e com um runtime limpo por lado e cenário:
+
+| Cenário | Claro | Escuro |
+| --- | ---: | ---: |
+| Card de pergunta no chat (antes da ação) | 21.340 (3,6479%) | 21.401 (3,6583%) |
+| Peça **Busca linear** no iframe em tela cheia | 9.247 (1,5807%) | 9.994 (1,7084%) |
+| Folha de `piece-inspect` exibida na janela | 9.833 (1,6809%) | 12.190 (2,0838%) |
+
+A pergunta foi semeada com `opcoesEstadoDosCartoes`; os dois apps exibiram as opções e os botões **Responder** e **Dispensar**. A peça foi publicada pela loja da fiel e por `piece-publish` no porte (sonda `peca12`); o iframe mostra código, vetor, controles e quadro 1/2. É a superfície do documento em tela cheia, não a prova do gesto para expandi-lo pelo card.
+
+A folha de `piece-inspect` veio da fixture fiel `pecas-inspect-main.cjs` e da sonda `pecainspect` do porte, exibida em tamanho natural no mesmo fundo cinza. Nos dois temas a fiel reportou **800 × 156 px** e o porte **800 × 158 px**; as duas folhas mostram dois quadros. O diff compara as janelas, não redimensiona nem recorta os PNGs brutos para igualar suas alturas. A diferença de 2 px permanece observada, sem aceitar paridade.
+
+Pendentes: ações dos cards e atividade criada no chat.
+
+## Checagens
+
+- Build: `Finished 1 bundle at:` … `Summa.app (67.38 MiB)`.
+- `node --test tests/isolamento-captura.test.mjs tests/capturar-par-cartoes.test.mjs tests/casca-piece-inspect-captura.test.mjs`: `tests 22` · `pass 22` · `fail 0`. Não é a suíte integral.
