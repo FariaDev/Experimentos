@@ -664,16 +664,90 @@ pub fn tratar_clique(app: &tauri::AppHandle, id: &str) {
         return;
     }
     if id == "menu:fullscreen" {
-        if let Some(janela) = app.get_webview_window("principal") {
-            let atual = janela.is_fullscreen().unwrap_or(false);
-            let _ = janela.set_fullscreen(!atual);
-            diag!("[casca-menu] tela cheia alternada para {}", !atual);
+        let alvo = app
+            .webview_windows()
+            .into_values()
+            .find(|janela| janela.is_focused().unwrap_or(false))
+            .or_else(|| app.get_webview_window("principal"));
+        if let Some(janela) = alvo {
+            alternar_tela_cheia(&janela);
         }
         return;
     }
     let Some(evento) = evento_de(id) else { return };
     diag!("[casca-menu] clique id={id} evento={evento}");
     let _ = app.emit_to("principal", evento, ());
+}
+
+fn alternar_tela_cheia(janela: &tauri::WebviewWindow) {
+    let resultado = janela
+        .is_fullscreen()
+        .and_then(|atual| janela.set_fullscreen(!atual).map(|()| !atual));
+    match resultado {
+        Ok(tela_cheia) => diag!("[casca-menu] tela cheia alternada para {tela_cheia}"),
+        Err(erro) => diag!("[casca-menu] não alternou tela cheia: {erro}"),
+    }
+}
+
+#[cfg(any(test, target_os = "windows"))]
+fn deve_alternar_tela_cheia_f11(
+    tecla: u32,
+    pressionada: bool,
+    ja_pressionada: bool,
+    ctrl: bool,
+    alt: bool,
+    shift: bool,
+) -> bool {
+    tecla == 0x7A && pressionada && !ja_pressionada && !ctrl && !alt && !shift
+}
+
+#[cfg(target_os = "windows")]
+pub(crate) fn instalar_f11_webview(janela: &tauri::WebviewWindow) {
+    use webview2_com::{
+        AcceleratorKeyPressedEventHandler,
+        Microsoft::Web::WebView2::Win32::{
+            COREWEBVIEW2_KEY_EVENT_KIND, COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN,
+            COREWEBVIEW2_PHYSICAL_KEY_STATUS,
+        },
+    };
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT,
+    };
+
+    let alvo = janela.clone();
+    if let Err(erro) = janela.with_webview(move |webview| {
+        let handler = AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let mut tecla = 0;
+            let mut tipo = COREWEBVIEW2_KEY_EVENT_KIND::default();
+            let mut estado = COREWEBVIEW2_PHYSICAL_KEY_STATUS::default();
+            unsafe {
+                args.VirtualKey(&mut tecla)?;
+                args.KeyEventKind(&mut tipo)?;
+                args.PhysicalKeyStatus(&mut estado)?;
+                if deve_alternar_tela_cheia_f11(
+                    tecla,
+                    tipo == COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN,
+                    estado.WasKeyDown.as_bool(),
+                    GetKeyState(i32::from(VK_CONTROL.0)) < 0,
+                    GetKeyState(i32::from(VK_MENU.0)) < 0,
+                    GetKeyState(i32::from(VK_SHIFT.0)) < 0,
+                ) {
+                    args.SetHandled(true)?;
+                    alternar_tela_cheia(&alvo);
+                }
+            }
+            Ok(())
+        }));
+        let mut token = 0;
+        if let Err(erro) = unsafe {
+            webview.controller().add_AcceleratorKeyPressed(&handler, &mut token)
+        } {
+            diag!("[casca-menu] WebView2 não registrou F11: {erro}");
+        }
+    }) {
+        diag!("[casca-menu] não acessou o WebView2 para F11: {erro}");
+    }
 }
 
 /// Pedido de `casca_menu_atualizar` adiado enquanto `casca_barra_menu`
@@ -977,6 +1051,18 @@ mod testes_menu {
             Some("let sair = sair.accelerator(\"CmdOrCtrl+Q\");"),
             "o CmdOrCtrl+Q do Sair só existe na compilação fora do Windows"
         );
+    }
+
+    #[test]
+    fn f11_alterna_apenas_sem_modificador_no_primeiro_keydown() {
+        let f11 = 0x7A;
+        assert!(deve_alternar_tela_cheia_f11(f11, true, false, false, false, false));
+        assert!(!deve_alternar_tela_cheia_f11(f11, true, true, false, false, false));
+        assert!(!deve_alternar_tela_cheia_f11(f11, false, false, false, false, false));
+        assert!(!deve_alternar_tela_cheia_f11(f11, true, false, true, false, false));
+        assert!(!deve_alternar_tela_cheia_f11(f11, true, false, false, true, false));
+        assert!(!deve_alternar_tela_cheia_f11(f11, true, false, false, false, true));
+        assert!(!deve_alternar_tela_cheia_f11(0x7B, true, false, false, false, false));
     }
 
     #[test]
