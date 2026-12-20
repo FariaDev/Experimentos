@@ -4,7 +4,7 @@
 
 ## Contagem
 
-- Comparei a primeira abertura (§8.1), as duas formas de informar a pasta dos PDFs durante a criação de matéria (§8.2) e a Busca de ações (§8.7). **1 passo divergente, com 2 comportamentos distintos**; a persistência da matéria ainda não foi comparada.
+- Comparei a primeira abertura (§8.1), as duas formas de informar a pasta dos PDFs durante a criação de matéria (§8.2), a troca para o tema escuro (§8.4, parcial) e a Busca de ações (§8.7). **1 passo divergente, com 2 comportamentos distintos**; a persistência da matéria ainda não foi comparada.
 - Capturas: [Electron 1.5.3, PDF aberto na página 1](capturas/funcoes-windows/electron-153-pdf-pagina-1.png), 1560 × 1020 px, 43.138 bytes (área renderizada); [Tauri, etapa PDFs antes de acionar o seletor](capturas/funcoes-windows/tauri-antes-seletor-pasta.png), 1576 × 1028 px, 56.311 bytes.
 
 ## Passo divergente — §8.2, escolher a pasta dos PDFs
@@ -28,7 +28,9 @@ Não identifiquei a causa nem testei o build release. A captura do porte documen
 - **§8.7 — Ambos:** `Ctrl+K` abriu a Busca, `notebook` retornou a ação `Review notebook` e `Esc` fechou a paleta. No Electron conferi via CDP com a matéria ativa; no porte, na sessão sem matéria, por teclado e UI Automation. Não testei busca de conteúdo na matéria no porte.
 - **Porte:** `npm ci` instalou 45 pacotes e reportou 0 vulnerabilidades. WebView2 instalado (retorno `0`). Após provisionar SDK/MSVC e Rust, `npm.cmd run tauri -- build --debug --bundles nsis` sob `VsDevCmd` concluiu (`Finished 1 bundle`); `Summa_0.1.0_x64-setup.exe` instalado com `/S` (retorno `0`). Teste feito com o binário instalado, não `cargo run`.
 - **§8.1 — Tauri:** perfil virgem e isolado, `Welcome to Summa` em `en-US`, igual ao idioma inicial observado na 1.5.3. Selecionei `Português do Brasil` e o texto mudou para `Boas-vindas à Summa.`; o controle `Claro` confirmou a seleção.
+- **§8.4 — Tauri:** em `Settings → Appearance and notices → Dark`, Ajustes e a aba Livros passaram a escuro sem reiniciar. [Captura do porte, Livros em escuro](capturas/funcoes-windows/tauri-livros-escuro.png), 1576 × 1028 px, 35.364 bytes. Não conferi a volta para claro nem todas as superfícies em ambos.
 - **§8.5 — Tauri, sem matéria:** acionei Caderno, GeoGebra e Livros. GeoGebra ficou selecionado na árvore de acessibilidade; Livros mostrou `No books yet`. Não verifiquei o conteúdo do Caderno/GeoGebra nem o Plano, nem concluí a comparação na matéria.
+- **§8.10 — Tauri:** o botão Minimizar ocultou a janela e o Windows a restaurou com o conteúdo de Livros intacto. A tela cheia e a comparação com o Electron não foram concluídas.
 
 ## A conferir
 
