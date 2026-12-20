@@ -4,7 +4,7 @@
 
 ## Contagem
 
-- Comparei a primeira abertura (§8.1) e as duas formas de informar a pasta dos PDFs durante a criação de matéria (§8.2). **1 passo divergente, com 2 comportamentos distintos**; a persistência da matéria ainda não foi comparada.
+- Comparei a primeira abertura (§8.1), as duas formas de informar a pasta dos PDFs durante a criação de matéria (§8.2) e a Busca de ações (§8.7). **1 passo divergente, com 2 comportamentos distintos**; a persistência da matéria ainda não foi comparada.
 - Capturas: [Electron 1.5.3, PDF aberto na página 1](capturas/funcoes-windows/electron-153-pdf-pagina-1.png), 1560 × 1020 px, 43.138 bytes (área renderizada); [Tauri, etapa PDFs antes de acionar o seletor](capturas/funcoes-windows/tauri-antes-seletor-pasta.png), 1576 × 1028 px, 56.311 bytes.
 
 ## Passo divergente — §8.2, escolher a pasta dos PDFs
@@ -25,13 +25,14 @@ Não identifiquei a causa nem testei o build release. A captura do porte documen
 - **§8.2 — Electron:** criei `TesouraVioleta` pelo assistente. O nome aparece como aba; persistência após reabrir não medida. A referência usa `LEARNING_DESK_RUNTIME` para isolamento e nesse modo o código desativa a gravação da configuração (`desk/main.cjs`, `persistConfig`); perda de configuração nesse perfil não é um defeito medido da 1.5.3.
 - **§8.3 — Electron:** arrastei `TesouraVioleta.pdf` (sintético) ao assistente pelo CDP. O leitor rendeu o texto real da folha 1, exibiu `1 / 4` e, após rolar, mostrou `4 / 4` e o título da folha 4. Este PDF de entrada não é prova do PDF exportado do item 9.
 - **§8.4–5 — Electron:** em Ajustes, trocar de claro para escuro mudou o fundo renderizado para `rgb(22, 22, 22)` na sessão aberta. Caderno e Livros abriram com o estado vazio; GeoGebra mostrou sua barra e carregou um alvo de renderização secundário, mas não conferi a conclusão do carregamento do applet. Plano abriu os controles de tarefas, notas e provas. Ainda sem comparação pareada para esses passos.
-- **§8.7 — Electron:** clicar no campo `Search…` e digitar `notebook` retornou `Commands → Review notebook`. O fechamento por `Esc` e o atalho `Ctrl+K` ainda não confirmados.
+- **§8.7 — Ambos:** `Ctrl+K` abriu a Busca, `notebook` retornou a ação `Review notebook` e `Esc` fechou a paleta. No Electron conferi via CDP com a matéria ativa; no porte, na sessão sem matéria, por teclado e UI Automation. Não testei busca de conteúdo na matéria no porte.
 - **Porte:** `npm ci` instalou 45 pacotes e reportou 0 vulnerabilidades. WebView2 instalado (retorno `0`). Após provisionar SDK/MSVC e Rust, `npm.cmd run tauri -- build --debug --bundles nsis` sob `VsDevCmd` concluiu (`Finished 1 bundle`); `Summa_0.1.0_x64-setup.exe` instalado com `/S` (retorno `0`). Teste feito com o binário instalado, não `cargo run`.
 - **§8.1 — Tauri:** perfil virgem e isolado, `Welcome to Summa` em `en-US`, igual ao idioma inicial observado na 1.5.3. Selecionei `Português do Brasil` e o texto mudou para `Boas-vindas à Summa.`; o controle `Claro` confirmou a seleção.
+- **§8.5 — Tauri, sem matéria:** acionei Caderno, GeoGebra e Livros. GeoGebra ficou selecionado na árvore de acessibilidade; Livros mostrou `No books yet`. Não verifiquei o conteúdo do Caderno/GeoGebra nem o Plano, nem concluí a comparação na matéria.
 
 ## A conferir
 
-- 2–11: criação persistente de matéria, comparação de leitura/rolagem de PDF após o assistente, tema, abas, questão no Caderno, Busca com teclado, tutor/exportação, PDF A4, janela e persistência.
+- 2–6 e 8–11: criação persistente de matéria, comparação de leitura/rolagem de PDF após o assistente, tema, abas, questão no Caderno, tutor/exportação, PDF A4, janela e persistência.
 - 12–16: notificações, acessibilidade (NVDA no Windows), migração, falha de cópia, multimonitor e DPI. A VM expõe um monitor (1600 × 1200); isso não substitui o teste com dois monitores físicos e DPI misto.
 - 17–21: publicação e atualização de produção (fora de execução nesta VM), notificações e NVDA no instalado, linhas de componentes no Sobre.
 - 22: suspensão/retomada e ociosidade. 23: específico de macOS, não se aplica.
