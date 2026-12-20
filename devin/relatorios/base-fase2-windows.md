@@ -1,8 +1,9 @@
 # Base da fase 2 — Windows
 
-**Status: parcial.** Foram preparados os dois executáveis, o isolamento dos perfis
-e o coletor. Os pilotos não atenderam ao critério de visibilidade/conexão; não há
-série comparável. Nenhuma alteração no app ou nos critérios de paridade.
+**Status: parcial.** Os pilotos por CDP não produziram uma série comparável de
+trocas de tela. O coletor passou a usar uma sonda nativa para medir abertura e
+memória inicial nos dois executáveis, sem depender de CDP. Nenhuma alteração
+no app ou nos critérios de paridade.
 
 ## Ambiente e executáveis
 
@@ -32,34 +33,45 @@ janela solicitada de 1280 × 800, um aquecimento e dez relançamentos por app,
 em ordem intercalada (A/B, B/A). Perfis novos para cada processo, caches do
 sistema não expurgados: não é partida a frio estrita. A largura e altura
 efetivas em CSS e o DPR são registrados em cada execução para conferir a
-igualdade. Não há PDFs, conversa, dados de usuário ou GeoGebra.
+igualdade (retângulo cliente no modo nativo; viewport CSS no modo CDP).
+Não há PDFs, conversa, dados de usuário ou GeoGebra.
 
 | Métrica | Critério de coleta | Electron 1.5.3 | Tauri release |
 |---|---|---|---|
-| Abertura | Relógio imediatamente antes do lançamento até a marca `summa:first-paint` do renderer com a matéria sintética selecionada e a página visível | n=0 | n=0 |
-| Memória inicial | 10 s após detectar a abertura, somar `WorkingSetPrivate` (MiB) por PID da árvore via CIM/PerfProc | n=0 | n=0 |
+| Abertura | Relógio imediatamente antes do lançamento até detectar a janela nativa visível e não minimizada, com o nome da matéria sintética no título | série em andamento | série em andamento |
+| Memória inicial | 10 s após detectar a abertura, somar `WorkingSetPrivate` (MiB) por PID da árvore via CIM/PerfProc | série em andamento | série em andamento |
 | Troca de tela | `performance.now()` antes do clique DOM até o marcador de destino visível + dois `requestAnimationFrame`, sem incluir a abertura dos menus de acesso | n=0 | n=0 |
 | Memória após telas | Mesmo contador e árvore (inclui filhos `msedgewebview2.exe` no Tauri), 10 s depois de Livros → Caderno → Livre → Mesa → Plano → Ajustes | n=0 | n=0 |
 
-Somente rodadas completas e pareadas servirão à comparação. Estatísticas
-planejadas: mediana, p90, mín. e máx., separadas por métrica e destino da
-troca. Não houve capturas publicáveis: a sonda só captura após verificar o
-marcador sintético e completar os checkpoints.
+No modo `BENCH_NATIVE_ONLY=1`, o monitor nativo é inicializado antes de
+lançar o app. A sondagem é a cada ~15 ms, mais o custo da chamada; mede
+uma janela identificável, não a hora exata de composição do primeiro frame.
+Não há sessão CDP nem em Electron nem em Tauri nesse modo. A contagem é a
+memória residente privada, não RSS, commit ou memória total do SO. Inclui
+os processos auxiliares na árvore, inclusive o tutor sintético. Não houve
+capturas publicáveis.
 
 ## Evidência dos pilotos e pendências
 
-- **Electron:** CDP em loopback encontrou o renderer; nele havia abas
+- **Electron/CDP:** CDP em loopback encontrou o renderer; nele havia abas
   renderizadas, a matéria sintética estava presente e `summa:interactive`
   havia sido registrada. A página reportou `visibilityState: hidden` e não
   registrou `summa:first-paint`; por isso não foi contado como pintura.
   A habilitação experimental de flags de oclusão também não produziu
   amostra válida. O fake `.mjs` direto falhou com `spawn EFTYPE` no Electron;
   foi substituído no coletor por um lançador `.cmd`, sem editar a aplicação.
-- **Tauri:** com o WebView2 Evergreen e a flag de CDP em loopback, o piloto
-  terminou com `no application page over loopback CDP`. Isso não indica
-  ausência de janela nem falha do app, apenas que o coletor não chegou a uma
-  página. Falta validar diante de uma janela em primeiro plano e de um runtime
-  WebView2 que permita CDP no executável release.
+  Após fechar a janela de sistema “Shutdown Event Tracker”, um piloto
+  registrou abertura pela marca da página (1.461,6 ms), memória inicial
+  (234,926 MiB, 8 processos) e as trocas para Livros (33,6 ms), Caderno
+  (88,6 ms) e Livre (183,2 ms). A volta à Mesa não completou o piloto.
+  Os [dados do piloto](../bench-windows/piloto-cdp-electron.csv) não entram
+  na série nativa nem sustentam uma comparação de telas.
+- **Tauri/CDP:** o WebView2 Evergreen e o runtime fixo 155.0.4283.62, inclusive
+  com uma política temporária só para o executável de teste, terminaram com
+  `no application page over loopback CDP`. No piloto com runtime fixo foram
+  observados a janela sintética e os processos WebView2; o processo principal
+  do WebView2 não continha a flag de porta. A política foi removida e não foi
+  usada na série nativa. Trocas de tela e memória pós-telas ficam sem comparação.
 - **Precedentes:** [método da fase 0](../../summa-nativo/medidas/METODO.md),
   [resultados](../../summa-nativo/medidas/RESULTADOS.md) e scripts da mesma
   pasta são medições de PDF e da abertura no macOS, com ferramentas e

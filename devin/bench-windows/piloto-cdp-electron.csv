@@ -1,0 +1,7 @@
+alvo,rodada,metrica,valor,unidade,processos,webviews,largura_css,altura_css,dpr
+electron,0,abertura,1461.600,ms,,,1280,800,1
+electron,0,memoria_inicial,234.926,MiB,8,0,,,
+electron,0,troca_livros,33.600,ms,,,,,
+electron,0,troca_caderno,88.600,ms,,,,,
+electron,0,troca_livre,183.200,ms,,,,,
+electron,0,incompleta,,,,,,,
