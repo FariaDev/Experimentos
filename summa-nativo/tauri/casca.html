@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-QCIV5V8QKMiFxevKb3rm32fW2kCwV1LkwadwsyBVIco=' 'wasm-unsafe-eval' 'sha256-QCIV5V8QKMiFxevKb3rm32fW2kCwV1LkwadwsyBVIco=' 'sha256-QCIV5V8QKMiFxevKb3rm32fW2kCwV1LkwadwsyBVIco='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-h0b+lSj2YinvVAI+4eCobrBM3jsThK3x9X6w8Wi4Dxs=' 'wasm-unsafe-eval' 'sha256-h0b+lSj2YinvVAI+4eCobrBM3jsThK3x9X6w8Wi4Dxs=' 'sha256-h0b+lSj2YinvVAI+4eCobrBM3jsThK3x9X6w8Wi4Dxs='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -30815,8 +30815,9 @@ async function medirMetricasFontesPre(documento, tamanhoFontePx) {
 
 /**
  * Lê a sonda da fiel sem o override de line-height do próprio shim: no boot
- * o `<style>` ainda não existe, mas numa troca de degrau em sessão ele já
- * está no head e venceria a folha da fiel no seletor `.message pre`.
+ * o `<style>` ainda não existe, e numa troca de degrau em sessão limpar o
+ * `<style>` garante que a sonda (um `pre` nu, sem `<code>` filho) leia a
+ * folha da fiel mesmo que o seletor do shim volte a alcançá-la.
  * @param {Document} documento
  * @returns {{tamanhoFontePx: number, linhaComputadaPx: number}}
  */
@@ -30877,17 +30878,18 @@ async function derivarLinhaPreDoDocumento(documento, plataforma) {
 
 /**
  * Monta o texto do `<style>` de pre/kw para a linha derivada (ou o resto do
- * override sem linha, quando a derivação falha). No macOS mantém a string
- * histórica byte-a-byte; no Linux compensa o floor do WebKitGTK em `pre code`.
+ * override sem linha, quando a derivação falha). O seletor restrito cobre só
+ * `pre` com `<code>` filho e `.codeblock pre` (`pre.note-content` sem `<code>`
+ * fica fora); no Linux compensa o floor do WebKitGTK em `pre > code`.
  * @param {string} plataforma
  * @param {{linhaUsadaPx: number, linhaComputadaPx?: number}|null} derivacao
  * @returns {string}
  */
 function montarRegrasPreMono(plataforma, derivacao) {
   const kw = '.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}';
-  if (!derivacao) return '.message pre,.message .codeblock pre{font-family:var(--font-mono)}' + kw;
+  if (!derivacao) return '.message pre:has(> code),.message .codeblock pre{font-family:var(--font-mono)}' + kw;
   if (plataforma !== 'linux') {
-    return `.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:${derivacao.linhaUsadaPx}px}` + kw;
+    return `.message pre:has(> code),.message .codeblock pre{font-family:var(--font-mono);line-height:${derivacao.linhaUsadaPx}px}` + kw;
   }
   const ajuste = derivarAjustePreWebKitGtk(/** @type {number} */ (derivacao.linhaComputadaPx), derivacao.linhaUsadaPx);
   const sinal = ajuste.deltaPaddingPx < 0 ? '-' : '+';
@@ -30895,8 +30897,8 @@ function montarRegrasPreMono(plataforma, derivacao) {
   const padding = ajuste.deltaPaddingPx === 0
     ? ''
     : `;padding-top:calc(var(--space-5) ${sinal} ${modulo}px);padding-bottom:calc(var(--space-5) ${sinal} ${modulo}px)`;
-  return `.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:${ajuste.linhaComputadaPx}px${padding}}`
-    + `.message pre code{line-height:${ajuste.linhaInteiraPx}px}`
+  return `.message pre:has(> code),.message .codeblock pre{font-family:var(--font-mono);line-height:${ajuste.linhaComputadaPx}px${padding}}`
+    + `.message pre:has(> code) code{line-height:${ajuste.linhaInteiraPx}px}`
     + kw;
 }
 

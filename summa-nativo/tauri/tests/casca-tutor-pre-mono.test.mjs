@@ -165,7 +165,7 @@ function criarDocumentoFalso(opcoes = {}) {
         if (el.tagName !== 'PRE') return {fontSize: '', lineHeight: ''};
         const fontePx = opcoes.tamanhoFontePx ?? lerTamanhoCodigoPx();
         const estiloShim = estilos.find((item) => item.id === 'shim-pre-mono');
-        const casamento = estiloShim && estiloShim.textContent.match(/\.message pre[^{]*\{[^}]*line-height:([0-9.]+)px/);
+        const casamento = estiloShim && estiloShim.textContent.match(/\.message pre:has\(> code\),\.message \.codeblock pre\{[^}]*line-height:([0-9.]+)px/);
         const linhaFielPx = Number((fontePx * 1.55).toFixed(2));
         const linhaPx = casamento ? Number(casamento[1]) : (opcoes.linhaComputadaPx ?? linhaFielPx);
         return {fontSize: `${fontePx}px`, lineHeight: `${linhaPx}px`};
@@ -184,7 +184,8 @@ const fontsCss = readFileSync(new URL('../casca-real/src/fonts.css', import.meta
 const capturaFiel = readFileSync(new URL('../scripts/capturar-153-tutormesa.mjs', import.meta.url), 'utf8');
 const capturaPorte = readFileSync(new URL('../scripts/provar-tauri-tutormesa.mjs', import.meta.url), 'utf8');
 
-const REGRA_PRE = '.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:23.75px}';
+const SELETOR_PRE = '.message pre:has(> code),.message .codeblock pre';
+const REGRA_PRE = `${SELETOR_PRE}{font-family:var(--font-mono);line-height:23.75px}`;
 const REGRA_KW = '.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}';
 const REGRAS_PRE_MONO = [REGRA_PRE, REGRA_KW];
 
@@ -255,6 +256,49 @@ test('overrides WebKit: pre Plex Mono/23.75px e kw com text-stroke 0.5px, sem pa
   }
 });
 
+test('seletor restrito: pre.note-content sem <code> filho fica fora do override de 23.75px; pre > code e .codeblock pre seguem cobertos', async () => {
+  const modulo = exigirModuloPreMono();
+  const original = globalThis.CSSFontFaceRule;
+  globalThis.CSSFontFaceRule = /** @type {any} */ (RegraFonteFalsa);
+  try {
+    const alvo = criarDocumentoFalso();
+    await modulo.aplicarCorrecoesPreMonoWebKit(alvo.doc, 'darwin');
+    const estilo = alvo.doc.getElementById('shim-pre-mono');
+    assert.ok(estilo, 'style de pre/kw presente');
+    assert.equal(estilo.textContent, `${REGRA_PRE}${REGRA_KW}`, 'regra de pre restringida e mantida em 23,75px');
+    const regraPre = estilo.textContent.slice(0, estilo.textContent.length - REGRA_KW.length);
+    const seletores = regraPre.slice(0, regraPre.indexOf('{')).split(',').map((s) => s.trim());
+    assert.deepEqual(seletores, ['.message pre:has(> code)', '.message .codeblock pre'], 'seletor cobre só pre com <code> filho e .codeblock pre');
+    assert.ok(!seletores.includes('.message pre'), 'sem .message pre nu que alcançaria pre.note-content');
+
+    /** Casa os seletores emitidos contra um pre mínimo: ancestrais em ordem e presença de <code> filho direto. */
+    const alcancaPre = (ancestrais, temCodeFilho) => seletores.some((seletor) => {
+      let resto = seletor;
+      const exigeCodeFilho = resto.includes(':has(> code)');
+      resto = resto.replace(/:has\(> code\)/g, '');
+      const partes = resto.split(/\s+/);
+      if (partes.pop() !== 'pre') return false;
+      if (exigeCodeFilho && !temCodeFilho) return false;
+      let cursor = 0;
+      for (const parte of partes) {
+        if (!parte.startsWith('.')) return false;
+        const indice = ancestrais.indexOf(parte.slice(1), cursor);
+        if (indice < 0) return false;
+        cursor = indice + 1;
+      }
+      return true;
+    });
+
+    assert.equal(alcancaPre(['message'], false), false, 'pre.note-content (.message > pre sem <code> filho) fica fora do override de 23.75px');
+    assert.equal(alcancaPre(['message'], true), true, 'pre > code dentro de .message continua coberto');
+    assert.equal(alcancaPre(['message', 'codeblock'], false), true, '.message .codeblock pre continua coberto');
+    assert.ok(cssChat.includes('.note-content{') && cssChat.includes('font:var(--fs-sm)/1.5 var(--font-mono)'), 'pre.note-content mantém a regra da fiel sem override do shim');
+  } finally {
+    if (original === undefined) delete globalThis.CSSFontFaceRule;
+    else globalThis.CSSFontFaceRule = original;
+  }
+});
+
 test('derivação da linha do pre: métricas do motor dão 23,75px a 15px e acompanham o degrau de leitura', async () => {
   const modulo = exigirModuloPreMono();
   const original = globalThis.CSSFontFaceRule;
@@ -276,8 +320,8 @@ test('derivação da linha do pre: métricas do motor dão 23,75px a 15px e acom
     await modulo.aplicarCorrecoesPreMonoWebKit(alvo16.doc, 'darwin');
     const pre16 = alvo16.doc.getElementById('shim-pre-mono');
     assert.ok(pre16, 'style de pre/kw presente no degrau de 16px');
-    assert.equal(pre16.textContent, '.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:25.3px}'
-      + '.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}', 'line-height vem das métricas do degrau, não de número fixo');
+    assert.equal(pre16.textContent, `${SELETOR_PRE}{font-family:var(--font-mono);line-height:25.3px}`
+      + REGRA_KW, 'line-height vem das métricas do degrau, não de número fixo');
     assert.ok(!pre16.textContent.includes('23.75px'), '16px não herda um valor fixo de 15px');
   } finally {
     if (original === undefined) delete globalThis.CSSFontFaceRule;
@@ -304,8 +348,8 @@ test('regra derivada acompanha data-reading-size e data-code-size trocados na se
     await modulo.aplicarCorrecoesPreMonoWebKit(alvo.doc, 'darwin', (/** @type {string} */ m, /** @type {unknown} */ d) => eventos.push([m, d]));
     const estilo = alvo.doc.getElementById('shim-pre-mono');
     assert.ok(estilo, 'style de pre/kw presente');
-    const regra = (/** @type {string} */ linhaPx) => `.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:${linhaPx}px}`
-      + '.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}';
+    const regra = (/** @type {string} */ linhaPx) => `${SELETOR_PRE}{font-family:var(--font-mono);line-height:${linhaPx}px}`
+      + REGRA_KW;
     assert.equal(estilo.textContent, regra('23.75'), 'boot em 15px segue 23,75px');
 
     const premono = () => eventos.filter(([m]) => m === 'preMono').length;
@@ -387,7 +431,7 @@ test('absolutizarUrlsFonte resolve url relativa contra a folha e preserva data/a
   assert.throws(() => absolutizarUrlsFonte('  ', href), /src=.*esperado o descritor src de @font-face não vazio/, 'src vazio recusa nomeado');
 });
 
-test('linux (WebKitGTK): pre compensa floor inteiro (23.75->24, padding -0.25) e darwin segue byte-idêntico', async () => {
+test('linux (WebKitGTK): pre compensa floor inteiro (23.75->24, padding -0.25) e darwin emite a regra derivada', async () => {
   const modulo = exigirModuloPreMono();
   const original = globalThis.CSSFontFaceRule;
   globalThis.CSSFontFaceRule = /** @type {any} */ (RegraFonteFalsa);
@@ -402,7 +446,7 @@ test('linux (WebKitGTK): pre compensa floor inteiro (23.75->24, padding -0.25) e
 
     const darwin = criarDocumentoFalso();
     await modulo.aplicarCorrecoesPreMonoWebKit(darwin.doc, 'darwin');
-    assert.equal(darwin.doc.getElementById('shim-pre-mono').textContent, `${REGRA_PRE}${REGRA_KW}`, 'darwin permanece byte-idêntico');
+    assert.equal(darwin.doc.getElementById('shim-pre-mono').textContent, `${REGRA_PRE}${REGRA_KW}`, 'darwin emite a regra restrita com 23,75px');
 
     const linux = criarDocumentoFalso();
     const eventos = [];
@@ -410,8 +454,8 @@ test('linux (WebKitGTK): pre compensa floor inteiro (23.75->24, padding -0.25) e
     const preLinux = linux.doc.getElementById('shim-pre-mono');
     assert.equal(
       preLinux.textContent,
-      '.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:23.25px;padding-top:calc(var(--space-5) - 0.25px);padding-bottom:calc(var(--space-5) - 0.25px)}'
-      + '.message pre code{line-height:24px}'
+      `${SELETOR_PRE}{font-family:var(--font-mono);line-height:23.25px;padding-top:calc(var(--space-5) - 0.25px);padding-bottom:calc(var(--space-5) - 0.25px)}`
+      + '.message pre:has(> code) code{line-height:24px}'
       + REGRA_KW,
       'linux emite compensação exata de 2×24 + 2×11.75 = 71.5px',
     );
@@ -437,6 +481,7 @@ test('shim chama o módulo com plataformaAtual() no boot e casca.html gerado con
     assert.ok(casca.includes(derivada), `regra presente no bloco gerado: ${derivada}`);
   }
   assert.ok(!casca.includes('line-height:23.75px'), 'casca gerada sem o número fixo 23,75px');
+  assert.ok(!casca.includes('.message pre,.message .codeblock pre'), 'casca gerada sem o seletor nu .message pre,.message .codeblock pre');
   assert.ok(!casca.includes('padding-bottom:0.296875px') && !casca.includes('0.1015625px'), 'casca gerada sem os paddings fracionários do KaTeX');
   assert.ok(casca.includes('function medirPreMono()'), 'função de medição presente no bloco gerado');
   assert.ok(casca.includes('gravarMetricasPreMono'), 'sonda mesacorrecao grava a medição');
