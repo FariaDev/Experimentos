@@ -1,0 +1,21 @@
+{
+  "geometry": [
+    1320,
+    820,
+    1,
+    "light"
+  ],
+  "main": "VocêRevisão sintética de órbitas\nTutorUma volta completa corresponde a uma órbita.\n15:00Trabalhou por 1s · 1 ferramentaCriar atividadeAtividade criadaDetalhes técnicosEntrada: {\"titulo\":\"Contador sintético de órbitas\"}",
+  "acts": [
+    "Atividade: Contador sintético de órbitasQuadro fechadoAbrirLevar ao tutorDescrição textual: Uma órbita por volta.",
+    "Atividade: Contador sintético de órbitasQuadro fechadoAbrirLevar ao tutorDescrição textual: Uma órbita por volta.",
+    "Atividade: Contador sintético de órbitas"
+  ],
+  "activityStore": [
+    {
+      "title": "Contador sintético de órbitas",
+      "toolCallId": "opencode-mcp:orbita-call-1",
+      "kind": "activity"
+    }
+  ]
+}
