@@ -18,6 +18,7 @@ import {fileURLToPath} from 'node:url';
 
 import {gerarPdfComOutline} from './gerar-pdf-outline-b11f15.mjs';
 import {lancarAppIsolado, ambienteIsolado, criarBaseIsolada, registrarDirCascaDaProva, registrarRaizDaProva} from './isolamento-captura.mjs';
+import {calcularInicioArrastoSelecao} from './par-telas/selecao-apoio.mjs';
 import {semearRuntimeB11Editor} from './semente-estado-travado.mjs';
 
 const RAIZ_PORT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -230,7 +231,7 @@ function clicarPonto(/** @type {number} */ pid, /** @type {any} */ ponto, /** @t
 }
 
 function arrastarSelecao(/** @type {number} */ pid, /** @type {any} */ linha, /** @type {number} */ innerW, /** @type {number} */ innerH) {
-  const inicio = fracaoDe({x: linha.x - Math.round(linha.w * 0.48), y: linha.y}, innerW, innerH, pid);
+  const inicio = fracaoDe({x: calcularInicioArrastoSelecao(linha), y: linha.y}, innerW, innerH, pid);
   const fim = fracaoDe({x: linha.x + Math.round(linha.w * 0.48), y: linha.y}, innerW, innerH, pid);
   gestos(pid, ['activate']);
   gestos(pid, ['dragativado', inicio.fx.toFixed(4), inicio.fy.toFixed(4), fim.fx.toFixed(4), fim.fy.toFixed(4)]);
