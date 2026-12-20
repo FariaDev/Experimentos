@@ -795,7 +795,8 @@ resto 58).
 
 ## Livros, estudo e revisão (parte resto/estudo)
 
-- [~] Aba Livros: estante, leitura, índice de exercícios/figuras
+- [x] Aba Livros: estante, leitura, índice de exercícios/figuras
+  **Flip para `[x]` (Duet 20/12 03:21 e 06:21 BRT, pós-`dd6f5f00`):** `dd6f5f00` mesclado por ff-only em `summa-nativo/fase-1` (CI `50596397376` `9/9 success` no SHA exato; `suite-lh-21-dba78dad.log` e `suite-lote-harness-65abb3dd.log` ambos `### SUITE OK`), trazendo a exclusão de `.livros-resolver` no modo texto (21 regras `line-height`). `display: flow-root × -webkit-box` em `q:nth-of-type(1)` (caixa `[364, 231, 232, 50]` exata, mesmo texto de 120 ch, CSS byte-idêntico, 0 CAIXA/TEXTO/FALTA/SOBRA nos 2 temas) estendido de `marcas-form` para `marcas` com aceite do Duet; `livros-arxiv/estante/indice/leitura` = **0/0** nos 2 temas.
   **`display: flow-root × -webkit-box` aceita pelo Duet (19/12, Lote Q `1ebebfc1`):** em `marcas-form` (recaptura `orq5/recaptura-lote-q-harness/`), a única falha/tema é `display: fiel=flow-root porte=-webkit-box` em `q:nth-of-type(1)`, aceita só como serialização de motor porque deu **0 CAIXA/TEXTO/FALTA/SOBRA nos 2 temas** (`livros-arxiv/estante/indice/leitura` = **0/0** nos 2 temas). Se aparecer em outra tela com caixa diferente, é correção.
   **Volta a `[~]` (Duet 16/12 20:37 BRT): evidência com semente B.7, recapturar sem semente** — dono plano-lacunas parte 1 (`tauri/RESULTADO-PLANO-SEMENTE.md`, `a65a61aa`, classe B).
   (B.7; livro sintético no isolado, pares
