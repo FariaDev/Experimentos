@@ -173,8 +173,9 @@ async function medirMetricasFontesPre(documento, tamanhoFontePx) {
 
 /**
  * Lê a sonda da fiel sem o override de line-height do próprio shim: no boot
- * o `<style>` ainda não existe, mas numa troca de degrau em sessão ele já
- * está no head e venceria a folha da fiel no seletor `.message pre`.
+ * o `<style>` ainda não existe, e numa troca de degrau em sessão limpar o
+ * `<style>` garante que a sonda (um `pre` nu, sem `<code>` filho) leia a
+ * folha da fiel mesmo que o seletor do shim volte a alcançá-la.
  * @param {Document} documento
  * @returns {{tamanhoFontePx: number, linhaComputadaPx: number}}
  */
@@ -235,17 +236,18 @@ async function derivarLinhaPreDoDocumento(documento, plataforma) {
 
 /**
  * Monta o texto do `<style>` de pre/kw para a linha derivada (ou o resto do
- * override sem linha, quando a derivação falha). No macOS mantém a string
- * histórica byte-a-byte; no Linux compensa o floor do WebKitGTK em `pre code`.
+ * override sem linha, quando a derivação falha). O seletor restrito cobre só
+ * `pre` com `<code>` filho e `.codeblock pre` (`pre.note-content` sem `<code>`
+ * fica fora); no Linux compensa o floor do WebKitGTK em `pre > code`.
  * @param {string} plataforma
  * @param {{linhaUsadaPx: number, linhaComputadaPx?: number}|null} derivacao
  * @returns {string}
  */
 function montarRegrasPreMono(plataforma, derivacao) {
   const kw = '.message [data-hl="kw"]{-webkit-text-stroke:0.5px currentColor}';
-  if (!derivacao) return '.message pre,.message .codeblock pre{font-family:var(--font-mono)}' + kw;
+  if (!derivacao) return '.message pre:has(> code),.message .codeblock pre{font-family:var(--font-mono)}' + kw;
   if (plataforma !== 'linux') {
-    return `.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:${derivacao.linhaUsadaPx}px}` + kw;
+    return `.message pre:has(> code),.message .codeblock pre{font-family:var(--font-mono);line-height:${derivacao.linhaUsadaPx}px}` + kw;
   }
   const ajuste = derivarAjustePreWebKitGtk(/** @type {number} */ (derivacao.linhaComputadaPx), derivacao.linhaUsadaPx);
   const sinal = ajuste.deltaPaddingPx < 0 ? '-' : '+';
@@ -253,8 +255,8 @@ function montarRegrasPreMono(plataforma, derivacao) {
   const padding = ajuste.deltaPaddingPx === 0
     ? ''
     : `;padding-top:calc(var(--space-5) ${sinal} ${modulo}px);padding-bottom:calc(var(--space-5) ${sinal} ${modulo}px)`;
-  return `.message pre,.message .codeblock pre{font-family:var(--font-mono);line-height:${ajuste.linhaComputadaPx}px${padding}}`
-    + `.message pre code{line-height:${ajuste.linhaInteiraPx}px}`
+  return `.message pre:has(> code),.message .codeblock pre{font-family:var(--font-mono);line-height:${ajuste.linhaComputadaPx}px${padding}}`
+    + `.message pre:has(> code) code{line-height:${ajuste.linhaInteiraPx}px}`
     + kw;
 }
 
