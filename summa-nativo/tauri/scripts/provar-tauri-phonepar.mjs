@@ -93,13 +93,16 @@ async function janelaDoPid(pid) {
   throw new Error(`janela do pid ${pid} não apareceu em 14s: ${ultimoErro instanceof Error ? ultimoErro.message : String(ultimoErro)}`);
 }
 
-/** @param {number} pid @param {object} janela @param {string} destino */
-async function fotoArea(pid, janela, destino) {
-  await execFileP('/usr/bin/swift', [path.join(RAIZ_SCRIPTS, 'ativar-app.swift'), String(pid)], {timeout: 30000}).catch(() => null);
-  await dormir(800);
+/** @param {number} pid @param {object} janela @param {string} destino @param {boolean} [jaAtivada] */
+async function fotoArea(pid, janela, destino, jaAtivada = false) {
+  if (!jaAtivada) {
+    await execFileP('/usr/bin/swift', [path.join(RAIZ_SCRIPTS, 'ativar-app.swift'), String(pid)], {timeout: 30000}).catch(() => null);
+    await dormir(800);
+  }
+  const tFoto = Date.now();
   await execFileP('/usr/sbin/screencapture', ['-l', String(/** @type {{id: number}} */ (janela).id), '-o', '-x', destino], {timeout: 30000});
   const {stdout} = await execFileP('/usr/bin/sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', destino], {timeout: 15000});
-  console.log(`[foto] ${destino} :: ${stdout.trim().split('\n').slice(1).join(' ')}`);
+  console.log(`[foto] ${destino} em=${tFoto} delta=${Date.now() - tFoto}ms :: ${stdout.trim().split('\n').slice(1).join(' ')}`);
 }
 
 /** Cliente CDP mínimo (Runtime.evaluate) sobre o WebSocket do alvo. */
@@ -358,6 +361,19 @@ async function fotografarTema(bin, tema, fase, iso, paths, lan) {
     if (fase === 'seen' || fase === 'received' || fase === 'expired') {
       exigirUrlLoopback(url);
       await esperarNoLog('gravado b64=', 'despejo inicial da sonda phonepare');
+      /** @type {object|null} */
+      let janelaRecebida = null;
+      /** @type {number|null} */
+      let pidRecebida = null;
+      let tPostRecebida = 0;
+      if (fase === 'received') {
+        pidRecebida = filho.pid ?? null;
+        if (!pidRecebida) throw new Error('processo do porte sem pid para os gestos');
+        await execFileP('/usr/bin/swift', [path.join(RAIZ_SCRIPTS, 'ativar-app.swift'), String(pidRecebida)], {timeout: 30000}).catch(() => null);
+        await dormir(800);
+        janelaRecebida = await janelaDoPid(pidRecebida);
+        console.log(`[foto] janela pid=${pidRecebida} ${JSON.stringify(janelaRecebida)}`);
+      }
       /* expired não faz GET/POST: qualquer pedido válido chama `touch()` e
          reinicia a ociosidade de 600 s (phone.rs:613; phone-host.cjs:210-211);
          o host expira sozinho e o renderer pinta o texto de `#phone-state`. */
@@ -367,6 +383,7 @@ async function fotografarTema(bin, tema, fase, iso, paths, lan) {
         await respGet.text();
         if (fase === 'received') {
           const respPost = await fetch(urlDoPost(url), {method: 'POST', headers: {'Content-Type': 'image/jpeg'}, body: jpegSintetico(), signal: AbortSignal.timeout(15000)});
+          tPostRecebida = Date.now();
           const corpo = await respPost.json().catch(() => ({}));
           if (respPost.status !== 201 || corpo?.ok !== true || Number(corpo?.count) < 1) {
             throw new Error(`POST sintético (received): recebido HTTP ${respPost.status} corpo=${JSON.stringify(corpo)}; esperado 201 {ok:true,count:1}`);
@@ -376,6 +393,11 @@ async function fotografarTema(bin, tema, fase, iso, paths, lan) {
       mkdirSync(ggbKept, {recursive: true});
       const caminhoPedido = path.join(ggbKept, `${CHAVE_PEDIDO_SEGUNDO_DESPEJO}.kept.json`);
       writeFileSync(caminhoPedido, JSON.stringify([{origin: 'student', b64: b64PedidoSegundoDespejo(fase), at: Date.now()}]));
+      if (fase === 'received') {
+        await dormir(500);
+        await fotoArea(/** @type {number} */ (pidRecebida), /** @type {object} */ (janelaRecebida), saidaPng, true);
+        console.log(`[received] post=${tPostRecebida} foto=${Date.now()} delta=${Date.now() - tPostRecebida}ms`);
+      }
       await esperarNoLog('gravado2 b64=', `segundo despejo da sonda phonepare (${fase})`, fase === 'expired' ? LIMITE_OCIOSIDADE_MS : 90000);
       const despejo = lerKeptDespejo(path.join(ggbKept, `${CHAVE_SEGUNDO_DESPEJO}.kept.json`), `${tema}/${fase}`);
       validarDespejoPhone(fase, despejo, {lado: 'porte'});
@@ -383,11 +405,13 @@ async function fotografarTema(bin, tema, fase, iso, paths, lan) {
       console.log(`[tauri-${tema}] estrutura ${fase}: ${despejo.linhas?.length} linhas`);
       rmSync(caminhoPedido, {force: true});
       rmSync(path.join(ggbKept, `${CHAVE_SEGUNDO_DESPEJO}.kept.json`), {force: true});
-      await dormir(1200);
-      const pid = filho.pid;
-      if (!pid) throw new Error('processo do porte sem pid para os gestos');
-      const janela = await janelaDoPid(pid);
-      await fotoArea(pid, janela, saidaPng);
+      if (fase !== 'received') {
+        await dormir(1200);
+        const pid = filho.pid;
+        if (!pid) throw new Error('processo do porte sem pid para os gestos');
+        const janela = await janelaDoPid(pid);
+        await fotoArea(pid, janela, saidaPng);
+      }
       return {url};
     }
     /* Só a fase popover precisa do despejo da sonda; a fase página usa
