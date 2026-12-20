@@ -364,6 +364,35 @@ test('fabrica: config do disco preserva xournalPath salvo/autodetectado no paylo
   assert.equal(disco.config.xournalPath, '/usr/bin/xournalpp', 'salvar de novo mantém o caminho salvo');
 });
 
+test('fabrica: Linux virgem semeia xournalPath detectado sem quebrar needsSetup', async () => {
+  /** @type {Record<string, any>} */
+  const disco = {config: null};
+  const {deps} = depsFalsosMetodos({
+    invoke: async (/** @type {string} */ comando, /** @type {any} */ args) => {
+      if (comando === 'casca_config_ler') {
+        return {existe: false, config: null, vault_existe: false, xournal_path_linux: '/usr/bin/xournalpp'};
+      }
+      if (comando === 'casca_config_gravar') {
+        disco.config = JSON.parse(args.configJson);
+        return {ok: true};
+      }
+      return undefined;
+    },
+  });
+  const fabrica = criarMetodosConfig(deps);
+  const inicial = await fabrica.metodos.getConfig();
+  assert.equal(inicial.needsSetup, true, 'instalação virgem continua needsSetup');
+  assert.deepEqual(inicial.visibleCourses, []);
+  assert.equal(inicial.config.xournalPath, '/usr/bin/xournalpp', 'semente fiel nasce com o detectado');
+  const salvo = await fabrica.metodos.saveConfig({
+    ...inicial.config,
+    vaultPath: '/tmp/cofre-virgem',
+    courses: [{id: 'calculo', name: 'Cálculo I', path: '/tmp/mat/calc'}],
+  });
+  assert.equal(salvo.needsSetup, false);
+  assert.equal(disco.config.xournalPath, '/usr/bin/xournalpp', 'salvar preserva o detectado na semente');
+});
+
 test('fabrica: idioma get/set persiste e devolve o tutor guardado (follow) com chosen', async () => {
   const {deps, estadoDe} = depsFalsosMetodos();
   const fabrica = criarMetodosConfig(deps);

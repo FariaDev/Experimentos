@@ -268,7 +268,11 @@ export function criarMetodosConfig(deps) {
     const casca = await deps.lerConfigCasca().catch(() => null);
     const virgem = casca?.virgem === true && !lida.existe;
     if (virgem || !lida.config || typeof lida.config !== 'object') {
-      configGuardada = sementeConfig(deps.dirCasca());
+      /* Instalação Linux virgem (`existe: false`, `config: null`): o Rust
+         detecta o `xournalpp` e o embarca em `xournal_path_linux`, como o
+         `seedConfig` fiel que nasce com `detectXournalPath()`. A semente
+         conserva `existe: false`/`needsSetup` do boot virgem. */
+      configGuardada = sementeConfig(deps.dirCasca(), typeof lida.xournal_path_linux === 'string' ? lida.xournal_path_linux : '');
       if (virgem) vaultExiste = false;
     } else {
       configGuardada = normalizarConfig(lida.config, {});
