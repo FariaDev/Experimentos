@@ -1,6 +1,14 @@
 # Pares que faltavam no Linux — Summa 1.5.3 × porte Tauri
 
-**Estado: parcial.** Seis pares de seleção, citação e diálogo de anotação nos temas claro e escuro. O diálogo do porte abre com erro. Foto pelo celular fica para a próxima etapa. Nenhum item de `PARIDADE.md` foi fechado.
+**Estado: parcial.** Oito pares e duas capturas da 1.5.3 sem equivalente no porte, nos temas claro e escuro. O diálogo de anotação do porte abre com erro e a foto aceita pelo servidor não aparece no compositor do porte. Nenhum item de `PARIDADE.md` foi fechado.
+
+| Área | Estado | Diferença no claro | Diferença no escuro | Resultado |
+| --- | --- | ---: | ---: | --- |
+| Seleção de texto | Arrastar no PDF | 2,8819% | 3,5255% | Mesmo trecho, botão flutuante **Citar** nos dois apps |
+| Seleção de texto | Citar no compositor | 2,8181% | 3,4284% | Mesma citação, com fonte e página |
+| Tinta | Diálogo de anotação | 8,5868% | 45,1070% | Diálogo abre nos dois; o porte exibe erro |
+| Foto pelo celular | Menu antes de ligar | 3,3930% | 4,1018% | **Foto do celular** disponível nos dois apps |
+| Foto pelo celular | Anexo recebido | — | — | Miniatura só na 1.5.3; sem par comparável |
 
 ## Ambiente e método
 
@@ -8,7 +16,7 @@
 - Fiel: tag `v1.5.3`, commit `4ff6c30692485c715875035b96467270b3e2a683`, Electron 45.6.1. Porte: base `6384810d4ce092569d96d52cf860602cc15726dd`, build `npx tauri build --debug --no-bundle`, WebKitGTK 2.50.4 e tauri-driver 2.2.0.
 - Perfis independentes criados com `isolamento-captura.mjs`, rede restrita ao loopback. O único material era o PDF de uma página `Orion.pdf`, gerado para este teste e aberto pelo seletor de materiais da Mesa no curso sintético. Não foi semeada seleção, anotação ou conteúdo do tutor.
 - Seleção real com press/move/release no texto do PDF: CDP Input na fiel (o arraste X11 não selecionou nesta montagem) e xdotool no porte. Os cliques e o atalho foram feitos via X11; CDP/WebDriver conferiram o estado do DOM sem inserir a citação ou a anotação.
-- PNGs da janela capturados com ImageMagick `import`; todos os 18 PNGs conferidos visualmente, incluindo os mapas. Os mapas vêm de `compare -metric AE -fuzz 0 -highlight-color red -lowlight-color white`: contam qualquer diferença de canal, inclusive de um nível. Denominador: 770.000 pixels por par. A comparação é descritiva da janela inteira, não substitui o comparador com estado travado nem prova aceite de paridade.
+- PNGs da janela capturados com ImageMagick `import`; os 26 PNGs foram conferidos visualmente, incluindo os mapas. Não há QR, URL de sessão, token ou caminho pessoal nas imagens. Os mapas vêm de `compare -metric AE -fuzz 0 -highlight-color red -lowlight-color white`: contam qualquer diferença de canal, inclusive de um nível. Denominador: 770.000 pixels por par. A comparação é descritiva da janela inteira, não substitui o comparador com estado travado nem prova aceite de paridade.
 
 ## Seleção de texto
 
@@ -28,6 +36,8 @@ O mesmo trecho foi selecionado de novo e `Ctrl+Shift+N` abriu **Anotações do m
 
 **Diferença funcional, nos dois temas:** a fiel exibe “Nenhuma anotação ainda. Selecione um trecho no PDF para anotar.” O porte exibe `undefined is not an object (evaluating 'annotCore.scopeOf')` no mesmo espaço; o trecho e os campos ainda aparecem. A captura cobre o diálogo, não a gravação, reabertura ou desenho de marca sobre a página. A diferença de pixels no escuro inclui grandes áreas de fundo quase iguais: por exemplo, no chat em (950, 300), RGB (9, 9, 9) na fiel e (10, 10, 10) no porte.
 
+No porte, `studyNotesSave` passa pela mesma resolução de escopo que falhou na leitura (`escopoAtual` → `scopeOf` em `estudo-shim.mjs`), antes de gravar. Esse erro bloqueia a gravação nesse cenário pelo fluxo do código; não foi acionado **Salvar anotação** na sessão de captura.
+
 | Estado | Tema | Fiel | Porte | Mapa | Pixels diferentes |
 | --- | --- | --- | --- | --- | ---: |
 | Diálogo de anotação | Claro | [1.5.3](linux-pares-faltantes-capturas/tinta-anotacao/fiel-claro.png) | [Tauri](linux-pares-faltantes-capturas/tinta-anotacao/porte-claro.png) | [Diff](linux-pares-faltantes-capturas/tinta-anotacao/diff-claro.png) | 66.118 (8,5868%) |
@@ -35,4 +45,17 @@ O mesmo trecho foi selecionado de novo e `Ctrl+Shift+N` abriu **Anotações do m
 
 ## Foto pelo celular
 
-Pendente nesta etapa.
+**Menu antes de ligar (`celular-popover`).** Clique em **Anexar**, com o ponteiro sobre **Foto do celular**, sem clicar nessa opção até depois da captura. O menu e a dica são legíveis nos dois apps. A caixa ocupa a mesma região; há diferenças de sombra, de peso no rótulo escuro e nos controles e na rolagem da janela.
+
+**Recepção (`celular-anexo-recebido`).** Após a captura do menu, o clique abriu o servidor real em loopback, num namespace de rede sem interface externa. Nos dois apps e temas, o GET da página retornou HTTP 200 e o POST de um JPEG sintético de 320 × 240 retornou HTTP 201 com uma foto aceita. Na 1.5.3, a miniatura apareceu na bandeja do compositor; `Esc` fechou o popover e a miniatura permaneceu visível. Nenhuma mensagem foi enviada ao tutor.
+
+**Falha do porte, nos dois temas.** O renderer recebeu o evento da foto e o estado `received`, mas a bandeja ficou sem miniatura. O evento chega como um `Array` de números via `phone.rs` e `shim-boot.mjs`; `uprightFile` em `phone-photo.mjs` passa esse valor diretamente a `Blob`. Uma sonda no mesmo WebKitGTK, sem alterar o evento nem inserir anexo, reproduziu `InvalidStateError` na decodificação desse `Blob`; os mesmos bytes como `Uint8Array` decodificaram para 320 × 240. Não foi publicada uma bandeja vazia como captura de anexo recebido, nem gerado um mapa para esse estado.
+
+| Estado | Tema | Fiel | Porte | Mapa | Pixels diferentes |
+| --- | --- | --- | --- | --- | ---: |
+| Menu antes de ligar | Claro | [1.5.3](linux-pares-faltantes-capturas/celular-popover/fiel-claro.png) | [Tauri](linux-pares-faltantes-capturas/celular-popover/porte-claro.png) | [Diff](linux-pares-faltantes-capturas/celular-popover/diff-claro.png) | 26.126 (3,3930%) |
+| Menu antes de ligar | Escuro | [1.5.3](linux-pares-faltantes-capturas/celular-popover/fiel-escuro.png) | [Tauri](linux-pares-faltantes-capturas/celular-popover/porte-escuro.png) | [Diff](linux-pares-faltantes-capturas/celular-popover/diff-escuro.png) | 31.584 (4,1018%) |
+| Anexo recebido | Claro | [1.5.3](linux-pares-faltantes-capturas/celular-anexo-recebido/fiel-claro.png) | Sem miniatura | — | — |
+| Anexo recebido | Escuro | [1.5.3](linux-pares-faltantes-capturas/celular-anexo-recebido/fiel-escuro.png) | Sem miniatura | — | — |
+
+**Lacunas:** celular físico, câmera, leitura de QR e tráfego pela LAN não foram testados; o POST em loopback exercitou a transferência e a entrega ao renderer, não a conectividade entre aparelhos. A página móvel e o popover com o servidor ativo não foram capturados.
