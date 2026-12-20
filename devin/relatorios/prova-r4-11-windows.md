@@ -4,7 +4,20 @@
 
 | Item de PARIDADE.md | Critério da prova | Estado |
 | --- | --- | --- |
-| Dois painéis de leitura (linha 257 no pedido) | Par 1.5.3 × porte em ambos os temas, dois leitores, escala 1× medida e registro do residual de páginas de tamanho variável. | A medir. |
+| Dois painéis de leitura (linha 257 no pedido; linha 263 na base) | Par 1.5.3 × porte em ambos os temas, dois leitores, escala 1× medida e registro do residual de páginas de tamanho variável. | Lado 1.5.3 medido; porta e comparação pendentes. |
 | Histórico legado (linha 265 no pedido) | Par em ambos os temas para listas de conversas, chat lateral e atividades; distinguir a leitura legada do comportamento pós-`74eda511`. | A medir. |
 
 Protocolo: perfis isolados via `scripts/isolamento-captura.mjs`, dados sintéticos, mesma janela lógica, comparação sem realinhamento. Nenhum item fechado e nenhuma alteração de produto.
+
+## Leitores — referência 1.5.3
+
+Electron 45.6.1 / Chromium 156.0.8078.129. Capturas da área web a **1400×850 px CSS e físicos**, DPR 1 (96 DPI efetivos), sem borda nativa. Mesmos PDFs sintéticos, cada um com duas páginas de tamanhos distintos, e ambos os leitores simultâneos a **100%**, tanto no claro como no escuro. O 1× do leitor é ajuste à largura de cada página individualmente, não equivalência 1 px = 1 pt físico.
+
+| Painel (px CSS) | Folha | MediaBox (pt) | Caixa da página (px CSS) | Canvas (px) |
+| --- | --- | --- | --- | --- |
+| Enunciado (504,5) | 1 | 595×842 | 495×700,484 | 495×701 |
+| Enunciado (504,5) | 2 | 480×420 | 495×433,125 | 495×434 |
+| Referência (503,5) | 1 | 612×792 | 494×639,281 | 494×640 |
+| Referência (503,5) | 2 | 792×480 | 494×299,391 | 494×300 |
+
+Capturas: [claro, folha 1](prova-r4-11-windows/fiel-claro-leitores-1x-p1.png) · [claro, folha 2](prova-r4-11-windows/fiel-claro-leitores-1x-p2.png) · [escuro, folha 1](prova-r4-11-windows/fiel-escuro-leitores-1x-p1.png) · [escuro, folha 2](prova-r4-11-windows/fiel-escuro-leitores-1x-p2.png). Sem veredito de paridade até medir o porte.
