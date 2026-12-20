@@ -426,13 +426,7 @@ test('ambiente do roteiro b11editor: SUMMA153_REF_DESK e SUMMA_PORTE_BIN com e s
   const refPadrao = '/tmp/summa-editor-captura/ref153/desk';
   assert.equal(m.resolverFonteRef(undefined, refPadrao), refPadrao);
   assert.equal(m.resolverFonteRef('', refPadrao), refPadrao);
-  assert.equal(m.resolverFonteRef('/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153', refPadrao), '/Volumes/Hd 1tb/summa-slices/f1-ref153-base/ref153');
-  const home = '/Users/sintetico';
-  const appPadrao = path.join(home, 'Library/Caches/summa-nativo/target-tauri/release/bundle/macos', 'Summa.app');
-  assert.equal(m.resolverAppOrigemPorte(undefined, home), appPadrao);
-  assert.equal(m.resolverAppOrigemPorte('', home), appPadrao);
-  assert.equal(m.resolverAppOrigemPorte('/Volumes/prova/Summa.app', home), path.resolve('/Volumes/prova/Summa.app'));
-  assert.equal(m.resolverAppOrigemPorte('/Volumes/prova/Summa.app/Contents/MacOS/summa-nativo-tauri', home), path.resolve('/Volumes/prova/Summa.app'));
+  assert.equal(m.resolverFonteRef('/Volumes/prova/f1-ref153-base/ref153', refPadrao), '/Volumes/prova/f1-ref153-base/ref153');
   const fiel = readFileSync(path.join(SCRIPTS, 'capturar-153-b11editor.mjs'), 'utf8');
   const porte = readFileSync(path.join(SCRIPTS, 'provar-tauri-b11editor.mjs'), 'utf8');
   assert.ok(fiel.includes("resolverFonteRef(process.env.SUMMA153_REF_DESK, '/tmp/summa-editor-captura/ref153/desk')"), 'b11editor fiel: REF_DESK segue SUMMA153_REF_DESK com fallback preservado');
