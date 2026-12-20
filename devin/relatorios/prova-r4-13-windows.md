@@ -86,6 +86,8 @@ A mesma repetição também passou na [1.5.3 clara](prova-r4-13-windows/fiel-cla
 
 Sem semente B.7, no frame de 1200×820: apertar e soltar Alt abriu o menu da 1.5.3, mas o porte não exibiu o popup ancorado. O botão do menu abriu o popup nos dois apps; ambos mostraram Summa, Editar, Estudar, Visualizar e Ajuda. A referência mostrou um menu arredondado e com linhas mais altas; o porte mostrou um retângulo mais largo e compacto. O raster inclui o relógio variável da sessão; os números não isolam o menu.
 
+**Achado Windows — Alt sozinho:** a 1.5.3 instala `watchLoneAlt` em `desk/src/title-bar.mjs:75–80,131–148`, chama o IPC em `desk/preload.cjs:392` e pede `Menu.popup` em `desk/title-bar-host.cjs:66–73`. O porte também tem `watchLoneAlt` em `summa-nativo/tauri/casca-real/src/title-bar.mjs:75–80,131–148`; sua ponte chama `casca_barra_menu` em `casca-real/config-metodos.mjs:809–823`, que pede `popup_menu_at` em `src-tauri/src/barra_titulo.rs:340–357` (caminho que funcionou pelo botão). As capturas demonstram a divergência do gesto, não se a perda ocorreu na entrega do evento Alt ao WebView2 ou depois do listener.
+
 | Gesto | Claro | Escuro |
 | --- | --- | --- |
 | Alt | [1.5.3](prova-r4-13-windows/fiel-claro-menu-alt.png) × [porte](prova-r4-13-windows/porte-claro-menu-alt.png): 17.434 pixels diferentes | [1.5.3](prova-r4-13-windows/fiel-escuro-menu-alt.png) × [porte](prova-r4-13-windows/porte-escuro-menu-alt.png): 32.888 |
