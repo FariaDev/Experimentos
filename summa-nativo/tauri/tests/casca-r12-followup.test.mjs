@@ -32,7 +32,9 @@ let estadoSrv = null;
 const conversasSrv = new Map();
 /** @type {Map<string, string>} */
 const estudoSrv = new Map();
-let configLer = {xournalPath: '/Applications/Xournal++.app'};
+/* Forma inválida (sem `config`/`existe`): os testes de boot deste arquivo
+   ficam no modo legado; o teste do openXournal define a ConfigLida real. */
+let configLer = {};
 
 /* Textos fiéis (pt-BR.json 1.5.3): err.opencode.notFound / recordMissing. */
 const MSG_SEM_OPENCODE = 'O OpenCode não está instalado.';
@@ -244,9 +246,10 @@ test('openXournal: abre o alvo resolvido via comando Rust; falha vira launchFail
   try {
     await assert.rejects(() => desk.openXournal(), /Não foi possível abrir o Xournal\+\+ \(.*\)\. O caminho nas Configurações deve apontar para o executável do Xournal\+\+; recebido \/Applications\/Xournal\+\+\.app\./);
   } finally { abrirCaminhoFalha = false; }
-  configLer = {xournalPath: '/opt/Xournal++.app'};
+  configLer = {existe: true, config: {xournalPath: '/opt/Xournal++.app'}, vault_existe: false};
   await desk.openXournal();
   assert.ok(comandos.some(([c, a]) => c === 'casca_abrir_caminho' && a?.caminho === '/opt/Xournal++.app'));
+  configLer = {};
 });
 
 test('ambitusInk: status desligado fiel, set recusa nomeada sem ponte e valida payload', async () => {
