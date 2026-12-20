@@ -1,0 +1,3236 @@
+{
+  "responder-antes": {
+    "fiel": {
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "tema": "light",
+      "scroll": 141,
+      "alvo": {
+        "classe": "message assistant quiz",
+        "rect": [
+          812,
+          172.94,
+          356,
+          224.28
+        ],
+        "texto": "Quanto é 2+2?\n\nDetalhe sintético do quiz.\n\n1. 3\n2. 4\n\nObservação sintética do quiz.\n\nNão sei\nDispensar",
+        "aria": "Pergunta de quiz"
+      },
+      "elementos": [
+        {
+          "classe": "quiz-card",
+          "rect": [
+            812,
+            172.94,
+            356,
+            224.28
+          ],
+          "texto": "Quanto é 2+2?\n\nDetalhe sintético do quiz.\n\n1. 3\n2. 4\n\nObservação sintética do quiz.\n\nNão sei\nDispensar",
+          "aria": null
+        },
+        {
+          "classe": "quiz-option",
+          "rect": [
+            825,
+            237.53,
+            330,
+            35.75
+          ],
+          "texto": "1. 3",
+          "aria": null
+        },
+        {
+          "classe": "quiz-option",
+          "rect": [
+            825,
+            279.28,
+            330,
+            35.75
+          ],
+          "texto": "2. 4",
+          "aria": null
+        },
+        {
+          "classe": "quiz-dontknow",
+          "rect": [
+            825,
+            348.22,
+            71.86,
+            38
+          ],
+          "texto": "Não sei",
+          "aria": null
+        },
+        {
+          "classe": "quiz-skip",
+          "rect": [
+            902.86,
+            348.22,
+            89.41,
+            38
+          ],
+          "texto": "Dispensar",
+          "aria": null
+        }
+      ],
+      "janela": {
+        "id": "2097154",
+        "mapeada": true,
+        "x": 20,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    },
+    "porte": {
+      "alvo": {
+        "rect": [
+          812,
+          -34,
+          366,
+          222
+        ],
+        "texto": "Quanto é 2+2?\nDetalhe sintético do quiz.\n1. 3\n2. 4\nObservação sintética do quiz.\n\nNão sei\n\nDispensar",
+        "src": null,
+        "aria": "Pergunta de quiz",
+        "estado": null,
+        "natural": null,
+        "classe": "message assistant quiz shim-msg-materializada"
+      },
+      "tema": "light",
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "elementos": [
+        {
+          "rect": [
+            812,
+            -34,
+            366,
+            222
+          ],
+          "texto": "Quanto é 2+2?\nDetalhe sintético do quiz.\n1. 3\n2. 4\nObservação sintética do quiz.\n\nNão sei\n\nDispensar",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card"
+        },
+        {
+          "rect": [
+            825,
+            30,
+            340,
+            35
+          ],
+          "texto": "1. 3",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option"
+        },
+        {
+          "rect": [
+            825,
+            71,
+            340,
+            35
+          ],
+          "texto": "2. 4",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option"
+        },
+        {
+          "rect": [
+            825,
+            139,
+            72,
+            38
+          ],
+          "texto": "Não sei",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-dontknow"
+        },
+        {
+          "rect": [
+            903,
+            139,
+            90,
+            38
+          ],
+          "texto": "Dispensar",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-skip"
+        }
+      ],
+      "scroll": 347,
+      "janela": {
+        "id": "12582915",
+        "mapeada": true,
+        "x": 1240,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    }
+  },
+  "responder-depois": {
+    "fiel": {
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "tema": "light",
+      "scroll": 168,
+      "alvo": {
+        "classe": "message assistant quiz",
+        "rect": [
+          812,
+          145.94,
+          356,
+          279.47
+        ],
+        "texto": "Quanto é 2+2?\n\nDetalhe sintético do quiz.\n\n1. 3\n2. 4\n✗\n\n✗ Incorreta.\n\nObservação sintética do quiz.\n\nExplicação sintética da resposta.\n\nConcluir\nDispensar",
+        "aria": "Pergunta de quiz"
+      },
+      "elementos": [
+        {
+          "classe": "quiz-card",
+          "rect": [
+            812,
+            145.94,
+            356,
+            279.47
+          ],
+          "texto": "Quanto é 2+2?\n\nDetalhe sintético do quiz.\n\n1. 3\n2. 4\n✗\n\n✗ Incorreta.\n\nObservação sintética do quiz.\n\nExplicação sintética da resposta.\n\nConcluir\nDispensar",
+          "aria": null
+        },
+        {
+          "classe": "quiz-option dim",
+          "rect": [
+            825,
+            210.53,
+            330,
+            35.75
+          ],
+          "texto": "1. 3",
+          "aria": null
+        },
+        {
+          "classe": "quiz-option wrong",
+          "rect": [
+            825,
+            252.28,
+            330,
+            35.75
+          ],
+          "texto": "2. 4\n✗",
+          "aria": null
+        },
+        {
+          "classe": "quiz-conclude primary",
+          "rect": [
+            825,
+            376.41,
+            77.64,
+            38
+          ],
+          "texto": "Concluir",
+          "aria": null
+        },
+        {
+          "classe": "quiz-skip",
+          "rect": [
+            908.64,
+            376.41,
+            89.41,
+            38
+          ],
+          "texto": "Dispensar",
+          "aria": null
+        }
+      ],
+      "janela": {
+        "id": "2097154",
+        "mapeada": true,
+        "x": 20,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    },
+    "porte": {
+      "alvo": {
+        "rect": [
+          812,
+          147,
+          366,
+          277
+        ],
+        "texto": "Quanto é 2+2?\nDetalhe sintético do quiz.\n1. 3\n2. 4\n✗\n✗ Incorreta.\n\nObservação sintética do quiz.\nExplicação sintética da resposta.\n\nConcluir\n\nDispensar",
+        "src": null,
+        "aria": "Pergunta de quiz",
+        "estado": null,
+        "natural": null,
+        "classe": "message assistant quiz shim-msg-materializada"
+      },
+      "tema": "light",
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "elementos": [
+        {
+          "rect": [
+            812,
+            147,
+            366,
+            277
+          ],
+          "texto": "Quanto é 2+2?\nDetalhe sintético do quiz.\n1. 3\n2. 4\n✗\n✗ Incorreta.\n\nObservação sintética do quiz.\nExplicação sintética da resposta.\n\nConcluir\n\nDispensar",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card"
+        },
+        {
+          "rect": [
+            825,
+            211,
+            340,
+            35
+          ],
+          "texto": "1. 3",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option dim"
+        },
+        {
+          "rect": [
+            825,
+            252,
+            340,
+            35
+          ],
+          "texto": "2. 4\n✗",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option wrong"
+        },
+        {
+          "rect": [
+            825,
+            375,
+            79,
+            38
+          ],
+          "texto": "Concluir",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-conclude primary"
+        },
+        {
+          "rect": [
+            910,
+            375,
+            90,
+            38
+          ],
+          "texto": "Dispensar",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-skip"
+        }
+      ],
+      "scroll": 166,
+      "janela": {
+        "id": "12582915",
+        "mapeada": true,
+        "x": 1240,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    }
+  },
+  "dispensar-antes": {
+    "fiel": {
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "tema": "light",
+      "scroll": 324,
+      "alvo": {
+        "classe": "message assistant quiz",
+        "rect": [
+          812,
+          285.41,
+          356,
+          175.5
+        ],
+        "texto": "Quanto é 4+4?\n\n1. 7\n2. 8\nNão sei\nDispensar",
+        "aria": "Pergunta de quiz"
+      },
+      "elementos": [
+        {
+          "classe": "quiz-card",
+          "rect": [
+            812,
+            285.41,
+            356,
+            175.5
+          ],
+          "texto": "Quanto é 4+4?\n\n1. 7\n2. 8\nNão sei\nDispensar",
+          "aria": null
+        },
+        {
+          "classe": "quiz-option",
+          "rect": [
+            825,
+            324.41,
+            330,
+            35.75
+          ],
+          "texto": "1. 7",
+          "aria": null
+        },
+        {
+          "classe": "quiz-option",
+          "rect": [
+            825,
+            366.16,
+            330,
+            35.75
+          ],
+          "texto": "2. 8",
+          "aria": null
+        },
+        {
+          "classe": "quiz-dontknow",
+          "rect": [
+            825,
+            411.91,
+            71.86,
+            38
+          ],
+          "texto": "Não sei",
+          "aria": null
+        },
+        {
+          "classe": "quiz-skip",
+          "rect": [
+            902.86,
+            411.91,
+            89.41,
+            38
+          ],
+          "texto": "Dispensar",
+          "aria": null
+        }
+      ],
+      "janela": {
+        "id": "2097154",
+        "mapeada": true,
+        "x": 20,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    },
+    "porte": {
+      "alvo": {
+        "rect": [
+          812,
+          287,
+          366,
+          174
+        ],
+        "texto": "Quanto é 4+4?\n1. 7\n2. 8\n\nNão sei\n\nDispensar",
+        "src": null,
+        "aria": "Pergunta de quiz",
+        "estado": null,
+        "natural": null,
+        "classe": "message assistant quiz"
+      },
+      "tema": "light",
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "elementos": [
+        {
+          "rect": [
+            812,
+            287,
+            366,
+            174
+          ],
+          "texto": "Quanto é 4+4?\n1. 7\n2. 8\n\nNão sei\n\nDispensar",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card"
+        },
+        {
+          "rect": [
+            825,
+            326,
+            340,
+            35
+          ],
+          "texto": "1. 7",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option"
+        },
+        {
+          "rect": [
+            825,
+            367,
+            340,
+            35
+          ],
+          "texto": "2. 8",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option"
+        },
+        {
+          "rect": [
+            825,
+            412,
+            72,
+            38
+          ],
+          "texto": "Não sei",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-dontknow"
+        },
+        {
+          "rect": [
+            903,
+            412,
+            90,
+            38
+          ],
+          "texto": "Dispensar",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-skip"
+        }
+      ],
+      "scroll": 319,
+      "janela": {
+        "id": "12582915",
+        "mapeada": true,
+        "x": 1240,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    }
+  },
+  "dispensar-depois": {
+    "fiel": {
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "tema": "light",
+      "scroll": 313,
+      "alvo": {
+        "classe": "message assistant quiz",
+        "rect": [
+          812,
+          296.41,
+          356,
+          164.69
+        ],
+        "texto": "Quanto é 4+4?\n\n1. 7\n2. 8\nDispensado.",
+        "aria": "Pergunta de quiz"
+      },
+      "elementos": [
+        {
+          "classe": "quiz-card",
+          "rect": [
+            812,
+            296.41,
+            356,
+            164.69
+          ],
+          "texto": "Quanto é 4+4?\n\n1. 7\n2. 8\nDispensado.",
+          "aria": null
+        },
+        {
+          "classe": "quiz-option",
+          "rect": [
+            825,
+            335.41,
+            330,
+            35.75
+          ],
+          "texto": "1. 7",
+          "aria": null
+        },
+        {
+          "classe": "quiz-option",
+          "rect": [
+            825,
+            377.16,
+            330,
+            35.75
+          ],
+          "texto": "2. 8",
+          "aria": null
+        }
+      ],
+      "janela": {
+        "id": "2097154",
+        "mapeada": true,
+        "x": 20,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    },
+    "porte": {
+      "alvo": {
+        "rect": [
+          812,
+          298,
+          366,
+          163
+        ],
+        "texto": "Quanto é 4+4?\n1. 7\n2. 8\nDispensado.",
+        "src": null,
+        "aria": "Pergunta de quiz",
+        "estado": null,
+        "natural": null,
+        "classe": "message assistant quiz"
+      },
+      "tema": "light",
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "elementos": [
+        {
+          "rect": [
+            812,
+            298,
+            366,
+            163
+          ],
+          "texto": "Quanto é 4+4?\n1. 7\n2. 8\nDispensado.",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card"
+        },
+        {
+          "rect": [
+            825,
+            337,
+            340,
+            35
+          ],
+          "texto": "1. 7",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option"
+        },
+        {
+          "rect": [
+            825,
+            378,
+            340,
+            35
+          ],
+          "texto": "2. 8",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option"
+        }
+      ],
+      "scroll": 308,
+      "janela": {
+        "id": "12582915",
+        "mapeada": true,
+        "x": 1240,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    }
+  },
+  "guardar-nota-antes": {
+    "fiel": {
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "tema": "light",
+      "scroll": 0,
+      "alvo": {
+        "classe": "message assistant quiz note",
+        "rect": [
+          812,
+          94,
+          356,
+          203.94
+        ],
+        "texto": "Nota sugerida\nNota sintética da captura\nResumo sintético para o par estrutural do cartão de nota.\nGuardar\nDescartar",
+        "aria": "Nota sugerida pelo tutor"
+      },
+      "elementos": [
+        {
+          "classe": "quiz-card note-card",
+          "rect": [
+            812,
+            94,
+            356,
+            203.94
+          ],
+          "texto": "Nota sugerida\nNota sintética da captura\nResumo sintético para o par estrutural do cartão de nota.\nGuardar\nDescartar",
+          "aria": null
+        },
+        {
+          "classe": "quiz-conclude note-save primary",
+          "rect": [
+            825,
+            248.94,
+            76.59,
+            38
+          ],
+          "texto": "Guardar",
+          "aria": null
+        },
+        {
+          "classe": "quiz-skip note-dismiss",
+          "rect": [
+            907.59,
+            248.94,
+            87.52,
+            38
+          ],
+          "texto": "Descartar",
+          "aria": null
+        }
+      ],
+      "janela": {
+        "id": "2097154",
+        "mapeada": true,
+        "x": 20,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    },
+    "porte": {
+      "alvo": {
+        "rect": [
+          812,
+          94,
+          366,
+          203
+        ],
+        "texto": "Nota sugerida\nNota sintética da captura\nResumo sintético para o par estrutural do cartão de nota.\nGuardar\nDescartar",
+        "src": null,
+        "aria": "Nota sugerida pelo tutor",
+        "estado": null,
+        "natural": null,
+        "classe": "message assistant quiz note shim-msg-materializada"
+      },
+      "tema": "light",
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "elementos": [
+        {
+          "rect": [
+            812,
+            94,
+            366,
+            203
+          ],
+          "texto": "Nota sugerida\nNota sintética da captura\nResumo sintético para o par estrutural do cartão de nota.\nGuardar\nDescartar",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card note-card"
+        },
+        {
+          "rect": [
+            825,
+            248,
+            77.92,
+            38
+          ],
+          "texto": "Guardar",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-conclude note-save primary"
+        },
+        {
+          "rect": [
+            908.92,
+            248,
+            88.06,
+            38
+          ],
+          "texto": "Descartar",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-skip note-dismiss"
+        }
+      ],
+      "scroll": 0,
+      "janela": {
+        "id": "12582915",
+        "mapeada": true,
+        "x": 1240,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    }
+  },
+  "guardar-nota-depois": {
+    "fiel": {
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "tema": "light",
+      "scroll": 0,
+      "alvo": {
+        "classe": "message assistant quiz note",
+        "rect": [
+          812,
+          94,
+          356,
+          218.31
+        ],
+        "texto": "Nota sugerida\nNota sintética da captura\nResumo sintético para o par estrutural do cartão de nota.\n\nGuardada em Notas/Nota sintética da captura.md. Abrir no Caderno",
+        "aria": "Nota sugerida pelo tutor"
+      },
+      "elementos": [
+        {
+          "classe": "quiz-card note-card",
+          "rect": [
+            812,
+            94,
+            356,
+            218.31
+          ],
+          "texto": "Nota sugerida\nNota sintética da captura\nResumo sintético para o par estrutural do cartão de nota.\n\nGuardada em Notas/Nota sintética da captura.md. Abrir no Caderno",
+          "aria": null
+        },
+        {
+          "classe": "note-open-notebook",
+          "rect": [
+            831,
+            270.13,
+            91.02,
+            19.19
+          ],
+          "texto": "Abrir no Caderno",
+          "aria": null
+        }
+      ],
+      "janela": {
+        "id": "2097154",
+        "mapeada": true,
+        "x": 20,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    },
+    "porte": {
+      "alvo": {
+        "rect": [
+          812,
+          94,
+          366,
+          217
+        ],
+        "texto": "Nota sugerida\nNota sintética da captura\nResumo sintético para o par estrutural do cartão de nota.\nGuardada em Notas/Nota sintética da captura.md. Abrir no Caderno",
+        "src": null,
+        "aria": "Nota sugerida pelo tutor",
+        "estado": null,
+        "natural": null,
+        "classe": "message assistant quiz note shim-msg-materializada"
+      },
+      "tema": "light",
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "elementos": [
+        {
+          "rect": [
+            812,
+            94,
+            366,
+            217
+          ],
+          "texto": "Nota sugerida\nNota sintética da captura\nResumo sintético para o par estrutural do cartão de nota.\nGuardada em Notas/Nota sintética da captura.md. Abrir no Caderno",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card note-card"
+        },
+        {
+          "rect": [
+            831,
+            269,
+            91,
+            19
+          ],
+          "texto": "Abrir no Caderno",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "note-open-notebook"
+        }
+      ],
+      "scroll": 0,
+      "janela": {
+        "id": "12582915",
+        "mapeada": true,
+        "x": 1240,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    }
+  },
+  "atividade-chat": {
+    "fiel": {
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "tema": "light",
+      "scroll": 651,
+      "alvo": {
+        "classe": "activity-card",
+        "rect": [
+          812,
+          254.47,
+          356,
+          117
+        ],
+        "texto": "Atividade: Soma de teste\nLevar ao tutor\nDescrição textual:\n\nDois mais três resultam em cinco.",
+        "aria": null,
+        "estado": "ready"
+      },
+      "elementos": [
+        {
+          "classe": "activity-stage",
+          "rect": [
+            812,
+            254.47,
+            356,
+            85
+          ],
+          "texto": "",
+          "aria": null
+        },
+        {
+          "classe": "activity-iframe",
+          "rect": [
+            812,
+            254.47,
+            356,
+            85
+          ],
+          "texto": "",
+          "aria": null,
+          "src": "mesa-activity://act-307e87723c--v1/index.html"
+        },
+        {
+          "classe": "activity-action activity-action-icononly",
+          "rect": [
+            1070,
+            260.47,
+            28,
+            28
+          ],
+          "texto": "",
+          "aria": "Recomeçar"
+        },
+        {
+          "classe": "activity-action activity-action-icononly",
+          "rect": [
+            1102,
+            260.47,
+            28,
+            28
+          ],
+          "texto": "",
+          "aria": "Parar"
+        },
+        {
+          "classe": "activity-action activity-expand activity-action-icononly",
+          "rect": [
+            1134,
+            260.47,
+            28,
+            28
+          ],
+          "texto": "",
+          "aria": "Tela cheia"
+        },
+        {
+          "classe": "activity-action",
+          "rect": [
+            804,
+            343.47,
+            112.11,
+            28
+          ],
+          "texto": "Levar ao tutor",
+          "aria": null
+        }
+      ],
+      "janela": {
+        "id": "2097154",
+        "mapeada": true,
+        "x": 20,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    },
+    "porte": {
+      "alvo": {
+        "rect": [
+          800,
+          84,
+          390,
+          403
+        ],
+        "texto": "Nota sugerida\nNota sintética da captura\nResumo sintético para o par estrutural do cartão de nota.\nGuardada em Notas/Nota sintética da captura.md. Abrir no Caderno\n\nQuanto é 2+2?\nDetalhe sintético do quiz.\n1. 3\n2. 4\n✗\n✗ Incorreta.\n\nObservação sintética do quiz.\nExplicação sintética da resposta.\n\nConcluir\n\nDispensar\nQuanto é 4+4?\n1. 7\n2. 8\nDispensado.\nVocê\nMostre uma soma.\n\n\nTrabalhou por 6s · 1 fer",
+        "src": null,
+        "aria": null,
+        "estado": null,
+        "natural": null,
+        "classe": ""
+      },
+      "tema": "light",
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "elementos": [
+        {
+          "rect": [
+            812,
+            -441,
+            366,
+            217
+          ],
+          "texto": "Nota sugerida\nNota sintética da captura\nResumo sintético para o par estrutural do cartão de nota.\nGuardada em Notas/Nota sintética da captura.md. Abrir no Caderno",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card note-card"
+        },
+        {
+          "rect": [
+            831,
+            -266,
+            91,
+            19
+          ],
+          "texto": "Abrir no Caderno",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "note-open-notebook"
+        },
+        {
+          "rect": [
+            812,
+            -208,
+            366,
+            277
+          ],
+          "texto": "Quanto é 2+2?\nDetalhe sintético do quiz.\n1. 3\n2. 4\n✗\n✗ Incorreta.\n\nObservação sintética do quiz.\nExplicação sintética da resposta.\n\nConcluir\n\nDispensar",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card"
+        },
+        {
+          "rect": [
+            825,
+            -144,
+            340,
+            35
+          ],
+          "texto": "1. 3",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option dim"
+        },
+        {
+          "rect": [
+            825,
+            -103,
+            340,
+            35
+          ],
+          "texto": "2. 4\n✗",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option wrong"
+        },
+        {
+          "rect": [
+            825,
+            20,
+            79,
+            38
+          ],
+          "texto": "Concluir",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-conclude primary"
+        },
+        {
+          "rect": [
+            910,
+            20,
+            90,
+            38
+          ],
+          "texto": "Dispensar",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-skip"
+        },
+        {
+          "rect": [
+            812,
+            85,
+            366,
+            163
+          ],
+          "texto": "Quanto é 4+4?\n1. 7\n2. 8\nDispensado.",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card"
+        },
+        {
+          "rect": [
+            825,
+            124,
+            340,
+            35
+          ],
+          "texto": "1. 7",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option"
+        },
+        {
+          "rect": [
+            825,
+            165,
+            340,
+            35
+          ],
+          "texto": "2. 8",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option"
+        },
+        {
+          "rect": [
+            1154,
+            308,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Copiar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-copy"
+        },
+        {
+          "rect": [
+            812,
+            332,
+            366,
+            24
+          ],
+          "texto": "Trabalhou por 6s · 1 ferramenta",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "work-head"
+        },
+        {
+          "rect": [
+            1098,
+            437,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Copiar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-copy"
+        },
+        {
+          "rect": [
+            1126,
+            437,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Guardar para revisar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-review"
+        },
+        {
+          "rect": [
+            1154,
+            437,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Tentar de novo",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-retry"
+        }
+      ],
+      "scroll": 535,
+      "janela": {
+        "id": "12582915",
+        "mapeada": true,
+        "x": 1240,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    }
+  },
+  "atividade-aberta": {
+    "fiel": {
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "tema": "light",
+      "scroll": 651,
+      "alvo": {
+        "classe": "activity-card",
+        "rect": [
+          812,
+          254.47,
+          356,
+          117
+        ],
+        "texto": "Atividade: Soma de teste\nLevar ao tutor\nDescrição textual:\n\nDois mais três resultam em cinco.",
+        "aria": null,
+        "estado": "ready"
+      },
+      "elementos": [
+        {
+          "classe": "activity-stage",
+          "rect": [
+            812,
+            254.47,
+            356,
+            85
+          ],
+          "texto": "",
+          "aria": null
+        },
+        {
+          "classe": "activity-iframe",
+          "rect": [
+            812,
+            254.47,
+            356,
+            85
+          ],
+          "texto": "",
+          "aria": null,
+          "src": "mesa-activity://act-307e87723c--v1/index.html"
+        },
+        {
+          "classe": "activity-action activity-action-icononly",
+          "rect": [
+            1070,
+            260.47,
+            28,
+            28
+          ],
+          "texto": "",
+          "aria": "Recomeçar"
+        },
+        {
+          "classe": "activity-action activity-action-icononly",
+          "rect": [
+            1102,
+            260.47,
+            28,
+            28
+          ],
+          "texto": "",
+          "aria": "Parar"
+        },
+        {
+          "classe": "activity-action activity-expand activity-action-icononly",
+          "rect": [
+            1134,
+            260.47,
+            28,
+            28
+          ],
+          "texto": "",
+          "aria": "Tela cheia"
+        },
+        {
+          "classe": "activity-action",
+          "rect": [
+            804,
+            343.47,
+            112.11,
+            28
+          ],
+          "texto": "Levar ao tutor",
+          "aria": null
+        }
+      ],
+      "janela": {
+        "id": "2097154",
+        "mapeada": true,
+        "x": 20,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    },
+    "porte": {
+      "alvo": {
+        "rect": [
+          800,
+          84,
+          390,
+          403
+        ],
+        "texto": "Nota sugerida\nNota sintética da captura\nResumo sintético para o par estrutural do cartão de nota.\nGuardada em Notas/Nota sintética da captura.md. Abrir no Caderno\n\nQuanto é 2+2?\nDetalhe sintético do quiz.\n1. 3\n2. 4\n✗\n✗ Incorreta.\n\nObservação sintética do quiz.\nExplicação sintética da resposta.\n\nConcluir\n\nDispensar\nQuanto é 4+4?\n1. 7\n2. 8\nDispensado.\nVocê\nMostre uma soma.\n\n\nTrabalhou por 6s · 1 fer",
+        "src": null,
+        "aria": null,
+        "estado": null,
+        "natural": null,
+        "classe": ""
+      },
+      "tema": "light",
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "elementos": [
+        {
+          "rect": [
+            812,
+            -441,
+            366,
+            217
+          ],
+          "texto": "Nota sugerida\nNota sintética da captura\nResumo sintético para o par estrutural do cartão de nota.\nGuardada em Notas/Nota sintética da captura.md. Abrir no Caderno",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card note-card"
+        },
+        {
+          "rect": [
+            831,
+            -266,
+            91,
+            19
+          ],
+          "texto": "Abrir no Caderno",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "note-open-notebook"
+        },
+        {
+          "rect": [
+            812,
+            -208,
+            366,
+            277
+          ],
+          "texto": "Quanto é 2+2?\nDetalhe sintético do quiz.\n1. 3\n2. 4\n✗\n✗ Incorreta.\n\nObservação sintética do quiz.\nExplicação sintética da resposta.\n\nConcluir\n\nDispensar",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card"
+        },
+        {
+          "rect": [
+            825,
+            -144,
+            340,
+            35
+          ],
+          "texto": "1. 3",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option dim"
+        },
+        {
+          "rect": [
+            825,
+            -103,
+            340,
+            35
+          ],
+          "texto": "2. 4\n✗",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option wrong"
+        },
+        {
+          "rect": [
+            825,
+            20,
+            79,
+            38
+          ],
+          "texto": "Concluir",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-conclude primary"
+        },
+        {
+          "rect": [
+            910,
+            20,
+            90,
+            38
+          ],
+          "texto": "Dispensar",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-skip"
+        },
+        {
+          "rect": [
+            812,
+            85,
+            366,
+            163
+          ],
+          "texto": "Quanto é 4+4?\n1. 7\n2. 8\nDispensado.",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card"
+        },
+        {
+          "rect": [
+            825,
+            124,
+            340,
+            35
+          ],
+          "texto": "1. 7",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option"
+        },
+        {
+          "rect": [
+            825,
+            165,
+            340,
+            35
+          ],
+          "texto": "2. 8",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option"
+        },
+        {
+          "rect": [
+            1154,
+            308,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Copiar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-copy"
+        },
+        {
+          "rect": [
+            812,
+            332,
+            366,
+            24
+          ],
+          "texto": "Trabalhou por 6s · 1 ferramenta",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "work-head"
+        },
+        {
+          "rect": [
+            1098,
+            437,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Copiar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-copy"
+        },
+        {
+          "rect": [
+            1126,
+            437,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Guardar para revisar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-review"
+        },
+        {
+          "rect": [
+            1154,
+            437,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Tentar de novo",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-retry"
+        }
+      ],
+      "scroll": 535,
+      "janela": {
+        "id": "12582915",
+        "mapeada": true,
+        "x": 1240,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    }
+  },
+  "peca-chat": {
+    "fiel": {
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "tema": "light",
+      "scroll": 902,
+      "alvo": {
+        "classe": "activity-card",
+        "rect": [
+          812,
+          315.47,
+          356,
+          80
+        ],
+        "texto": "Atividade: Busca linear\nBusca linear\nAbrir\nLevar ao tutor\nAbrir no quadro\nDescrição textual:\n\nBusca linear passo a passo.",
+        "aria": null,
+        "estado": "idle"
+      },
+      "elementos": [
+        {
+          "classe": "activity-stage",
+          "rect": [
+            812,
+            315.47,
+            356,
+            48
+          ],
+          "texto": "Busca linear\nAbrir",
+          "aria": null
+        },
+        {
+          "classe": "activity-action",
+          "rect": [
+            891.78,
+            325.47,
+            64.47,
+            28
+          ],
+          "texto": "Abrir",
+          "aria": null
+        },
+        {
+          "classe": "activity-action",
+          "rect": [
+            804,
+            367.47,
+            112.11,
+            28
+          ],
+          "texto": "Levar ao tutor",
+          "aria": null
+        },
+        {
+          "classe": "activity-action",
+          "rect": [
+            922.11,
+            367.47,
+            121.88,
+            28
+          ],
+          "texto": "Abrir no quadro",
+          "aria": null
+        }
+      ],
+      "janela": {
+        "id": "2097154",
+        "mapeada": true,
+        "x": 20,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    },
+    "porte": {
+      "alvo": {
+        "rect": [
+          800,
+          84,
+          390,
+          403
+        ],
+        "texto": "Nota sugerida\nNota sintética da captura\nResumo sintético para o par estrutural do cartão de nota.\nGuardada em Notas/Nota sintética da captura.md. Abrir no Caderno\n\nQuanto é 2+2?\nDetalhe sintético do quiz.\n1. 3\n2. 4\n✗\n✗ Incorreta.\n\nObservação sintética do quiz.\nExplicação sintética da resposta.\n\nConcluir\n\nDispensar\nQuanto é 4+4?\n1. 7\n2. 8\nDispensado.\nVocê\nMostre uma soma.\n\n\nTrabalhou por 6s · 1 fer",
+        "src": null,
+        "aria": null,
+        "estado": null,
+        "natural": null,
+        "classe": ""
+      },
+      "tema": "light",
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "elementos": [
+        {
+          "rect": [
+            812,
+            -638,
+            366,
+            217
+          ],
+          "texto": "Nota sugerida\nNota sintética da captura\nResumo sintético para o par estrutural do cartão de nota.\nGuardada em Notas/Nota sintética da captura.md. Abrir no Caderno",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card note-card"
+        },
+        {
+          "rect": [
+            831,
+            -463,
+            91,
+            19
+          ],
+          "texto": "Abrir no Caderno",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "note-open-notebook"
+        },
+        {
+          "rect": [
+            812,
+            -405,
+            366,
+            277
+          ],
+          "texto": "Quanto é 2+2?\nDetalhe sintético do quiz.\n1. 3\n2. 4\n✗\n✗ Incorreta.\n\nObservação sintética do quiz.\nExplicação sintética da resposta.\n\nConcluir\n\nDispensar",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card"
+        },
+        {
+          "rect": [
+            825,
+            -341,
+            340,
+            35
+          ],
+          "texto": "1. 3",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option dim"
+        },
+        {
+          "rect": [
+            825,
+            -300,
+            340,
+            35
+          ],
+          "texto": "2. 4\n✗",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option wrong"
+        },
+        {
+          "rect": [
+            825,
+            -177,
+            79,
+            38
+          ],
+          "texto": "Concluir",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-conclude primary"
+        },
+        {
+          "rect": [
+            910,
+            -177,
+            90,
+            38
+          ],
+          "texto": "Dispensar",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-skip"
+        },
+        {
+          "rect": [
+            812,
+            -112,
+            366,
+            163
+          ],
+          "texto": "Quanto é 4+4?\n1. 7\n2. 8\nDispensado.",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card"
+        },
+        {
+          "rect": [
+            825,
+            -73,
+            340,
+            35
+          ],
+          "texto": "1. 7",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option"
+        },
+        {
+          "rect": [
+            825,
+            -32,
+            340,
+            35
+          ],
+          "texto": "2. 8",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option"
+        },
+        {
+          "rect": [
+            1154,
+            111,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Copiar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-copy"
+        },
+        {
+          "rect": [
+            812,
+            135,
+            366,
+            24
+          ],
+          "texto": "Trabalhou por 6s · 1 ferramenta",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "work-head"
+        },
+        {
+          "rect": [
+            1126,
+            240,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Copiar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-copy"
+        },
+        {
+          "rect": [
+            1154,
+            240,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Guardar para revisar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-review"
+        },
+        {
+          "rect": [
+            1154,
+            308,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Copiar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-copy"
+        },
+        {
+          "rect": [
+            812,
+            332,
+            366,
+            24
+          ],
+          "texto": "Trabalhou por 8s · 1 ferramenta",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "work-head"
+        },
+        {
+          "rect": [
+            1098,
+            437,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Copiar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-copy"
+        },
+        {
+          "rect": [
+            1126,
+            437,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Guardar para revisar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-review"
+        },
+        {
+          "rect": [
+            1154,
+            437,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Tentar de novo",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-retry"
+        }
+      ],
+      "scroll": 732,
+      "janela": {
+        "id": "12582915",
+        "mapeada": true,
+        "x": 1240,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    }
+  },
+  "peca-aberta": {
+    "fiel": {
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "tema": "light",
+      "scroll": 850,
+      "alvo": {
+        "classe": "activity-card activity-fullscreen",
+        "rect": [
+          812,
+          367.47,
+          356,
+          28
+        ],
+        "texto": "Atividade: Busca linear\nLevar ao tutor\nAbrir no quadro\nDescrição textual:\n\nBusca linear passo a passo.",
+        "aria": null,
+        "estado": "ready"
+      },
+      "elementos": [
+        {
+          "classe": "activity-stage",
+          "rect": [
+            0,
+            0,
+            1190,
+            731
+          ],
+          "texto": "",
+          "aria": null
+        },
+        {
+          "classe": "activity-iframe",
+          "rect": [
+            24,
+            52,
+            1142,
+            655
+          ],
+          "texto": "",
+          "aria": null,
+          "src": "mesa-activity://act-75ecd2bab3--v1/index.html"
+        },
+        {
+          "classe": "activity-action activity-action-icononly",
+          "rect": [
+            1074,
+            12,
+            28,
+            28
+          ],
+          "texto": "",
+          "aria": "Recomeçar"
+        },
+        {
+          "classe": "activity-action activity-action-icononly",
+          "rect": [
+            1106,
+            12,
+            28,
+            28
+          ],
+          "texto": "",
+          "aria": "Parar"
+        },
+        {
+          "classe": "activity-action activity-expand activity-action-icononly",
+          "rect": [
+            1138,
+            12,
+            28,
+            28
+          ],
+          "texto": "",
+          "aria": "Sair da tela cheia"
+        },
+        {
+          "classe": "activity-action",
+          "rect": [
+            804,
+            367.47,
+            112.11,
+            28
+          ],
+          "texto": "Levar ao tutor",
+          "aria": null
+        },
+        {
+          "classe": "activity-action",
+          "rect": [
+            922.11,
+            367.47,
+            121.88,
+            28
+          ],
+          "texto": "Abrir no quadro",
+          "aria": null
+        }
+      ],
+      "janela": {
+        "id": "2097154",
+        "mapeada": true,
+        "x": 20,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    },
+    "porte": {
+      "alvo": {
+        "rect": [
+          800,
+          84,
+          390,
+          403
+        ],
+        "texto": "Nota sugerida\nNota sintética da captura\nResumo sintético para o par estrutural do cartão de nota.\nGuardada em Notas/Nota sintética da captura.md. Abrir no Caderno\n\nQuanto é 2+2?\nDetalhe sintético do quiz.\n1. 3\n2. 4\n✗\n✗ Incorreta.\n\nObservação sintética do quiz.\nExplicação sintética da resposta.\n\nConcluir\n\nDispensar\nQuanto é 4+4?\n1. 7\n2. 8\nDispensado.\nVocê\nMostre uma soma.\n\n\nTrabalhou por 6s · 1 fer",
+        "src": null,
+        "aria": null,
+        "estado": null,
+        "natural": null,
+        "classe": ""
+      },
+      "tema": "light",
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "elementos": [
+        {
+          "rect": [
+            812,
+            -638,
+            366,
+            217
+          ],
+          "texto": "Nota sugerida\nNota sintética da captura\nResumo sintético para o par estrutural do cartão de nota.\nGuardada em Notas/Nota sintética da captura.md. Abrir no Caderno",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card note-card"
+        },
+        {
+          "rect": [
+            831,
+            -463,
+            91,
+            19
+          ],
+          "texto": "Abrir no Caderno",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "note-open-notebook"
+        },
+        {
+          "rect": [
+            812,
+            -405,
+            366,
+            277
+          ],
+          "texto": "Quanto é 2+2?\nDetalhe sintético do quiz.\n1. 3\n2. 4\n✗\n✗ Incorreta.\n\nObservação sintética do quiz.\nExplicação sintética da resposta.\n\nConcluir\n\nDispensar",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card"
+        },
+        {
+          "rect": [
+            825,
+            -341,
+            340,
+            35
+          ],
+          "texto": "1. 3",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option dim"
+        },
+        {
+          "rect": [
+            825,
+            -300,
+            340,
+            35
+          ],
+          "texto": "2. 4\n✗",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option wrong"
+        },
+        {
+          "rect": [
+            825,
+            -177,
+            79,
+            38
+          ],
+          "texto": "Concluir",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-conclude primary"
+        },
+        {
+          "rect": [
+            910,
+            -177,
+            90,
+            38
+          ],
+          "texto": "Dispensar",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-skip"
+        },
+        {
+          "rect": [
+            812,
+            -112,
+            366,
+            163
+          ],
+          "texto": "Quanto é 4+4?\n1. 7\n2. 8\nDispensado.",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card"
+        },
+        {
+          "rect": [
+            825,
+            -73,
+            340,
+            35
+          ],
+          "texto": "1. 7",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option"
+        },
+        {
+          "rect": [
+            825,
+            -32,
+            340,
+            35
+          ],
+          "texto": "2. 8",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option"
+        },
+        {
+          "rect": [
+            1154,
+            111,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Copiar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-copy"
+        },
+        {
+          "rect": [
+            812,
+            135,
+            366,
+            24
+          ],
+          "texto": "Trabalhou por 6s · 1 ferramenta",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "work-head"
+        },
+        {
+          "rect": [
+            1126,
+            240,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Copiar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-copy"
+        },
+        {
+          "rect": [
+            1154,
+            240,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Guardar para revisar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-review"
+        },
+        {
+          "rect": [
+            1154,
+            308,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Copiar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-copy"
+        },
+        {
+          "rect": [
+            812,
+            332,
+            366,
+            24
+          ],
+          "texto": "Trabalhou por 8s · 1 ferramenta",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "work-head"
+        },
+        {
+          "rect": [
+            1098,
+            437,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Copiar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-copy"
+        },
+        {
+          "rect": [
+            1126,
+            437,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Guardar para revisar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-review"
+        },
+        {
+          "rect": [
+            1154,
+            437,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Tentar de novo",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-retry"
+        }
+      ],
+      "scroll": 732,
+      "janela": {
+        "id": "12582915",
+        "mapeada": true,
+        "x": 1240,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    }
+  },
+  "concluir-antes": {
+    "fiel": {
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "tema": "light",
+      "scroll": 183,
+      "alvo": {
+        "classe": "message assistant quiz",
+        "rect": [
+          812,
+          145.31,
+          356,
+          279.47
+        ],
+        "texto": "Quanto é 2+2?\n\nDetalhe sintético do quiz.\n\n1. 3\n2. 4\n✗\n\n✗ Incorreta.\n\nObservação sintética do quiz.\n\nExplicação sintética da resposta.\n\nConcluir\nDispensar",
+        "aria": "Pergunta de quiz"
+      },
+      "elementos": [
+        {
+          "classe": "quiz-card",
+          "rect": [
+            812,
+            145.31,
+            356,
+            279.47
+          ],
+          "texto": "Quanto é 2+2?\n\nDetalhe sintético do quiz.\n\n1. 3\n2. 4\n✗\n\n✗ Incorreta.\n\nObservação sintética do quiz.\n\nExplicação sintética da resposta.\n\nConcluir\nDispensar",
+          "aria": null
+        },
+        {
+          "classe": "quiz-option dim",
+          "rect": [
+            825,
+            209.91,
+            330,
+            35.75
+          ],
+          "texto": "1. 3",
+          "aria": null
+        },
+        {
+          "classe": "quiz-option wrong",
+          "rect": [
+            825,
+            251.66,
+            330,
+            35.75
+          ],
+          "texto": "2. 4\n✗",
+          "aria": null
+        },
+        {
+          "classe": "quiz-conclude primary",
+          "rect": [
+            825,
+            375.78,
+            77.64,
+            38
+          ],
+          "texto": "Concluir",
+          "aria": null
+        },
+        {
+          "classe": "quiz-skip",
+          "rect": [
+            908.64,
+            375.78,
+            89.41,
+            38
+          ],
+          "texto": "Dispensar",
+          "aria": null
+        }
+      ],
+      "janela": {
+        "id": "2097154",
+        "mapeada": true,
+        "x": 20,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    },
+    "porte": {
+      "alvo": {
+        "rect": [
+          812,
+          -563,
+          366,
+          277
+        ],
+        "texto": "Quanto é 2+2?\nDetalhe sintético do quiz.\n1. 3\n2. 4\n✗\n✗ Incorreta.\n\nObservação sintética do quiz.\nExplicação sintética da resposta.\n\nConcluir\n\nDispensar",
+        "src": null,
+        "aria": "Pergunta de quiz",
+        "estado": null,
+        "natural": null,
+        "classe": "message assistant quiz shim-msg-materializada"
+      },
+      "tema": "light",
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "elementos": [
+        {
+          "rect": [
+            812,
+            -563,
+            366,
+            277
+          ],
+          "texto": "Quanto é 2+2?\nDetalhe sintético do quiz.\n1. 3\n2. 4\n✗\n✗ Incorreta.\n\nObservação sintética do quiz.\nExplicação sintética da resposta.\n\nConcluir\n\nDispensar",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card"
+        },
+        {
+          "rect": [
+            825,
+            -499,
+            340,
+            35
+          ],
+          "texto": "1. 3",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option dim"
+        },
+        {
+          "rect": [
+            825,
+            -458,
+            340,
+            35
+          ],
+          "texto": "2. 4\n✗",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option wrong"
+        },
+        {
+          "rect": [
+            825,
+            -335,
+            79,
+            38
+          ],
+          "texto": "Concluir",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-conclude primary"
+        },
+        {
+          "rect": [
+            910,
+            -335,
+            90,
+            38
+          ],
+          "texto": "Dispensar",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-skip"
+        }
+      ],
+      "scroll": 890,
+      "janela": {
+        "id": "12582915",
+        "mapeada": true,
+        "x": 1240,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    }
+  },
+  "concluir-depois": {
+    "fiel": {
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "tema": "light",
+      "scroll": 177,
+      "alvo": {
+        "classe": "message assistant quiz",
+        "rect": [
+          812,
+          151.31,
+          356,
+          268.66
+        ],
+        "texto": "Quanto é 2+2?\n\nDetalhe sintético do quiz.\n\n1. 3\n2. 4\n✗\n\n✗ Incorreta.\n\nObservação sintética do quiz.\n\nExplicação sintética da resposta.\n\nResultado do quiz enviado ao tutor.",
+        "aria": "Pergunta de quiz"
+      },
+      "elementos": [
+        {
+          "classe": "quiz-card",
+          "rect": [
+            812,
+            151.31,
+            356,
+            268.66
+          ],
+          "texto": "Quanto é 2+2?\n\nDetalhe sintético do quiz.\n\n1. 3\n2. 4\n✗\n\n✗ Incorreta.\n\nObservação sintética do quiz.\n\nExplicação sintética da resposta.\n\nResultado do quiz enviado ao tutor.",
+          "aria": null
+        },
+        {
+          "classe": "quiz-option dim",
+          "rect": [
+            825,
+            215.91,
+            330,
+            35.75
+          ],
+          "texto": "1. 3",
+          "aria": null
+        },
+        {
+          "classe": "quiz-option wrong",
+          "rect": [
+            825,
+            257.66,
+            330,
+            35.75
+          ],
+          "texto": "2. 4\n✗",
+          "aria": null
+        }
+      ],
+      "janela": {
+        "id": "2097154",
+        "mapeada": true,
+        "x": 20,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    },
+    "porte": {
+      "alvo": {
+        "rect": [
+          812,
+          152,
+          366,
+          266
+        ],
+        "texto": "Quanto é 2+2?\nDetalhe sintético do quiz.\n1. 3\n2. 4\n✗\n✗ Incorreta.\n\nObservação sintética do quiz.\nExplicação sintética da resposta.\nResultado do quiz enviado ao tutor.",
+        "src": null,
+        "aria": "Pergunta de quiz",
+        "estado": null,
+        "natural": null,
+        "classe": "message assistant quiz shim-msg-materializada"
+      },
+      "tema": "light",
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "elementos": [
+        {
+          "rect": [
+            812,
+            152,
+            366,
+            266
+          ],
+          "texto": "Quanto é 2+2?\nDetalhe sintético do quiz.\n1. 3\n2. 4\n✗\n✗ Incorreta.\n\nObservação sintética do quiz.\nExplicação sintética da resposta.\nResultado do quiz enviado ao tutor.",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card"
+        },
+        {
+          "rect": [
+            825,
+            216,
+            340,
+            35
+          ],
+          "texto": "1. 3",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option dim"
+        },
+        {
+          "rect": [
+            825,
+            257,
+            340,
+            35
+          ],
+          "texto": "2. 4\n✗",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option wrong"
+        }
+      ],
+      "scroll": 175,
+      "janela": {
+        "id": "12582915",
+        "mapeada": true,
+        "x": 1240,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    }
+  },
+  "peca-iframe": {
+    "fiel": {
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "tema": "light",
+      "scroll": 177,
+      "alvo": {
+        "classe": "",
+        "rect": [
+          0,
+          0,
+          1190,
+          731
+        ],
+        "texto": "",
+        "aria": null,
+        "src": "mesa-activity://act-75ecd2bab3--v1/index.html"
+      },
+      "elementos": [],
+      "janela": {
+        "id": "2097154",
+        "mapeada": true,
+        "x": 20,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    },
+    "porte": {
+      "alvo": {
+        "rect": [
+          0,
+          0,
+          1190,
+          731
+        ],
+        "texto": "",
+        "src": "mesa-activity://act-ac1742ebb7--v1/index.html",
+        "aria": null,
+        "estado": null,
+        "natural": null,
+        "classe": ""
+      },
+      "tema": "light",
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "elementos": [],
+      "scroll": 175,
+      "janela": {
+        "id": "12582915",
+        "mapeada": true,
+        "x": 1240,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    }
+  },
+  "piece-inspect": {
+    "fiel": {
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "tema": "light",
+      "scroll": 177,
+      "alvo": {
+        "classe": "",
+        "rect": [
+          0,
+          0,
+          1190,
+          731
+        ],
+        "texto": "",
+        "aria": null
+      },
+      "elementos": [
+        {
+          "classe": "",
+          "rect": [
+            0,
+            0,
+            800,
+            156
+          ],
+          "texto": "",
+          "aria": null,
+          "src": "data:",
+          "natural": [
+            800,
+            156
+          ]
+        }
+      ],
+      "janela": {
+        "id": "2097154",
+        "mapeada": true,
+        "x": 20,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    },
+    "porte": {
+      "alvo": {
+        "rect": [
+          800,
+          84,
+          390,
+          403
+        ],
+        "texto": "Nota sugerida\nNota sintética da captura\nResumo sintético para o par estrutural do cartão de nota.\nGuardada em Notas/Nota sintética da captura.md. Abrir no Caderno\n\nQuanto é 2+2?\nDetalhe sintético do quiz.\n1. 3\n2. 4\n✗\n✗ Incorreta.\n\nObservação sintética do quiz.\nExplicação sintética da resposta.\nResultado do quiz enviado ao tutor.\nQuanto é 4+4?\n1. 7\n2. 8\nDispensado.\nVocê\nMostre uma soma.\n\n\nTrabalhou",
+        "src": null,
+        "aria": null,
+        "estado": null,
+        "natural": null,
+        "classe": ""
+      },
+      "tema": "light",
+      "viewport": [
+        1190,
+        731,
+        1
+      ],
+      "visibilidade": "visible",
+      "elementos": [
+        {
+          "rect": [
+            812,
+            -81,
+            366,
+            217
+          ],
+          "texto": "Nota sugerida\nNota sintética da captura\nResumo sintético para o par estrutural do cartão de nota.\nGuardada em Notas/Nota sintética da captura.md. Abrir no Caderno",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card note-card"
+        },
+        {
+          "rect": [
+            831,
+            94,
+            91,
+            19
+          ],
+          "texto": "Abrir no Caderno",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "note-open-notebook"
+        },
+        {
+          "rect": [
+            812,
+            152,
+            366,
+            266
+          ],
+          "texto": "Quanto é 2+2?\nDetalhe sintético do quiz.\n1. 3\n2. 4\n✗\n✗ Incorreta.\n\nObservação sintética do quiz.\nExplicação sintética da resposta.\nResultado do quiz enviado ao tutor.",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card"
+        },
+        {
+          "rect": [
+            825,
+            216,
+            340,
+            35
+          ],
+          "texto": "1. 3",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option dim"
+        },
+        {
+          "rect": [
+            825,
+            257,
+            340,
+            35
+          ],
+          "texto": "2. 4\n✗",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option wrong"
+        },
+        {
+          "rect": [
+            812,
+            434,
+            366,
+            163
+          ],
+          "texto": "Quanto é 4+4?\n1. 7\n2. 8\nDispensado.",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-card"
+        },
+        {
+          "rect": [
+            825,
+            473,
+            340,
+            35
+          ],
+          "texto": "1. 7",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option"
+        },
+        {
+          "rect": [
+            825,
+            514,
+            340,
+            35
+          ],
+          "texto": "2. 8",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "quiz-option"
+        },
+        {
+          "rect": [
+            1154,
+            657,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Copiar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-copy"
+        },
+        {
+          "rect": [
+            812,
+            681,
+            366,
+            24
+          ],
+          "texto": "Trabalhou por 6s · 1 ferramenta",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "work-head"
+        },
+        {
+          "rect": [
+            1126,
+            786,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Copiar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-copy"
+        },
+        {
+          "rect": [
+            1154,
+            786,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Guardar para revisar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-review"
+        },
+        {
+          "rect": [
+            1154,
+            854,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Copiar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-copy"
+        },
+        {
+          "rect": [
+            812,
+            878,
+            366,
+            24
+          ],
+          "texto": "Trabalhou por 8s · 1 ferramenta",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "work-head"
+        },
+        {
+          "rect": [
+            1126,
+            983,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Copiar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-copy"
+        },
+        {
+          "rect": [
+            1154,
+            983,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Guardar para revisar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-review"
+        },
+        {
+          "rect": [
+            1154,
+            1051,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Copiar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-copy"
+        },
+        {
+          "rect": [
+            812,
+            1075,
+            366,
+            24
+          ],
+          "texto": "Trabalhou por 11s · 1 ferramenta",
+          "src": null,
+          "aria": null,
+          "estado": null,
+          "natural": null,
+          "classe": "work-head"
+        },
+        {
+          "rect": [
+            1098,
+            1141,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Copiar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-copy"
+        },
+        {
+          "rect": [
+            1126,
+            1141,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Guardar para revisar",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-review"
+        },
+        {
+          "rect": [
+            1154,
+            1141,
+            24,
+            24
+          ],
+          "texto": "",
+          "src": null,
+          "aria": "Tentar de novo",
+          "estado": null,
+          "natural": null,
+          "classe": "msg-retry"
+        }
+      ],
+      "scroll": 175,
+      "janela": {
+        "id": "12582915",
+        "mapeada": true,
+        "x": 1240,
+        "y": 30,
+        "width": 1190,
+        "height": 731
+      }
+    }
+  }
+}

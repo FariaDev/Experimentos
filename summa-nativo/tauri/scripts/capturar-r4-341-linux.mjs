@@ -82,7 +82,7 @@ async function abrirFiel() {
   const base = preparar('fiel', 20);
   const app = lancar('fiel', base, caminhoBinarioElectron(desk),
     [desk, ...argumentosElectronIsolados(base.iso), '--remote-debugging-port=0', '--lang=pt-BR', '--noerrdialogs']);
-  const ws = await aguardar('porta CDP', () => /DevTools listening on (ws:\/\/\S+)/.exec(app.log)?.[1]);
+  const ws = await aguardar('porta CDP', () => app.log.match(/DevTools listening on (ws:\/\/\S+)/)?.[1]);
   const url = new URL(ws);
   const alvo = await aguardar('alvo CDP', async () =>
     (await fetch(`http://${url.host}/json/list`).then((r) => r.json())).find((p) => p.type === 'page'));

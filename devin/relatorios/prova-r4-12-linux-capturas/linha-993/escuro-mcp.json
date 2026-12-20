@@ -1,0 +1,32 @@
+{
+  "criar_atividade": {
+    "fiel": {
+      "result": "Atividade “Soma de teste” mostrada na conversa (act-dc6ab1be34 v1). O aluno já a vê: não a anuncie nem a repita na resposta; não diga que ele respondeu ou que algo foi avaliado. Para revisar, repita a chamada com activityId \"act-dc6ab1be34\".",
+      "imagens": 0
+    },
+    "porte": {
+      "result": "Atividade “Soma de teste” mostrada na conversa (act-b35d879e83 v1). O aluno já a vê: não a anuncie nem a repita na resposta; não diga que ele respondeu ou que algo foi avaliado. Para revisar, repita a chamada com activityId \"act-b35d879e83\".",
+      "imagens": 0
+    }
+  },
+  "criar_peca": {
+    "fiel": {
+      "result": "Peça “Busca linear” mostrada na conversa (act-b4b32f1408 v1). O aluno já a vê: não a anuncie nem a repita. Para revisar, chame criar_peca com pecaId \"act-b4b32f1408\".",
+      "imagens": 0
+    },
+    "porte": {
+      "result": "Peça “Busca linear” mostrada na conversa (act-a63816b323 v1). O aluno já a vê: não a anuncie nem a repita. Para revisar, chame criar_peca com pecaId \"act-a63816b323\".",
+      "imagens": 0
+    }
+  },
+  "ver_peca": {
+    "fiel": {
+      "result": "\n2 passos · 2 quadros-chave (#1, #2).\nSem avisos.",
+      "imagens": 1
+    },
+    "porte": {
+      "result": "casca_mesa_imprimir: a janela escondida não abriu (invalid window url: data URLs are not supported without the `webview-data-url` feature.).",
+      "imagens": 0
+    }
+  }
+}
