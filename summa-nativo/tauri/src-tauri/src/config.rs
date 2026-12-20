@@ -789,7 +789,7 @@ pub fn preencher_xournal_path_linux(config: &mut Value, plataforma: &str, detect
     let Some(objeto) = config.as_object_mut() else { return; };
     let salvo_vazio = match objeto.get("xournalPath") {
         None => true,
-        Some(Value::String(texto)) => texto.is_empty(),
+        Some(Value::String(texto)) => texto.trim().is_empty(),
         Some(_) => true,
     };
     if salvo_vazio {
@@ -1055,16 +1055,6 @@ fn mesclar_extras_config(raw: Option<&Value>, normalizado: Value) -> Value {
     merged
 }
 
-/// Cópia do salvo usada na comparação dos executáveis. No Linux, o
-/// `xournalpp` autodetectado entra como valor salvo em memória; sem isto,
-/// a primeira gravação de uma instalação detectada trataria o próprio
-/// caminho entregue pelo host como arbitrário.
-fn salvo_para_executaveis(raw: Option<&Value>, plataforma: &str, detectado_xournal: &str) -> Option<Value> {
-    let mut salvo = raw.cloned()?;
-    preencher_xournal_path_linux(&mut salvo, plataforma, detectado_xournal);
-    Some(salvo)
-}
-
 fn gravar_config_normalizado(
     dir: &str,
     mut normalizado: Value,
@@ -1078,8 +1068,12 @@ fn gravar_config_normalizado(
     }
     let caminho = caminho_config(dir);
     let raw = ler_json_objeto(&caminho);
-    let salvo = salvo_para_executaveis(raw.as_ref(), plataforma, detectado_xournal);
-    crate::executaveis::keep_saved(&mut normalizado, salvo.as_ref(), executaveis, dir);
+    /* O caminho detectado é entregue pelo próprio host; lembrar aqui cobre
+       a primeira gravação antes de qualquer `casca_config_ler`. */
+    if plataforma == "linux" {
+        executaveis.lembrar("xournalPath", detectado_xournal);
+    }
+    crate::executaveis::keep_saved(&mut normalizado, raw.as_ref(), executaveis, dir);
     let valor = mesclar_extras_config(raw.as_ref(), normalizado);
     let texto = serde_json::to_string_pretty(&valor).unwrap_or_default();
     gravar_atomico_detalhado(&caminho, texto.as_bytes(), false)
@@ -2074,6 +2068,10 @@ mod testes {
         })
     }
 
+    fn log_do_dir(dir: &Path) -> String {
+        std::fs::read_to_string(dir.join("desk.log")).unwrap_or_default()
+    }
+
     fn gravar_config_de_teste(
         dir: &Path,
         entrada: Value,
@@ -2135,6 +2133,131 @@ mod testes {
         let entrada = config_minima_executaveis("/usr/bin/xournalpp", "/salvo/opencode", "/salvo/claude");
         let gravada = gravar_config_de_teste(&dir, entrada, &executaveis, "linux", "/usr/bin/xournalpp");
         assert_eq!(gravada["xournalPath"], "/usr/bin/xournalpp");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn casca_config_gravar_tipo_errado_ou_chave_ausente_preserva_executavel_salvo() {
+        let casos: Vec<(&str, Option<Value>)> = vec![
+            ("numero", Some(serde_json::json!(123))),
+            ("nulo", Some(Value::Null)),
+            ("objeto", Some(serde_json::json!({}))),
+            ("ausente", None),
+        ];
+        for (rotulo, valor) in casos {
+            let dir = dir_temporario(&format!("config-gravar-tipo-{rotulo}"));
+            let salvo = config_minima_executaveis("/salvo/xournalpp", "/salvo/opencode", "/salvo/claude");
+            std::fs::write(dir.join("config.json"), serde_json::to_string_pretty(&salvo).unwrap()).unwrap();
+            let executaveis = crate::executaveis::EstadoExecutaveis::novo();
+            let mut entrada = config_minima_executaveis("/salvo/xournalpp", "/salvo/opencode", "/salvo/claude");
+            if let Some(valor) = valor {
+                entrada["xournalPath"] = valor;
+            } else {
+                entrada.as_object_mut().unwrap().remove("xournalPath");
+            }
+            let gravada = gravar_config_de_teste(&dir, entrada, &executaveis, "macos", "");
+            assert_eq!(gravada["xournalPath"], "/salvo/xournalpp", "{rotulo}: salvo preservado");
+            assert!(
+                log_do_dir(&dir).contains("xournalPath ignorado: o caminho muda só pelo botão Escolher ou Detectar"),
+                "{rotulo}: recusa registrada"
+            );
+            std::fs::remove_dir_all(&dir).ok();
+        }
+    }
+
+    #[test]
+    fn casca_config_gravar_executavel_lembrado_nao_vaza_entre_campos() {
+        let dir = dir_temporario("config-gravar-cruzamento");
+        let salvo = config_minima_executaveis("/salvo/xournalpp", "/salvo/opencode", "/salvo/claude");
+        std::fs::write(dir.join("config.json"), serde_json::to_string_pretty(&salvo).unwrap()).unwrap();
+        let executaveis = crate::executaveis::EstadoExecutaveis::novo();
+        executaveis.lembrar("xournalPath", "/entregue/xournalpp");
+        let entrada = config_minima_executaveis("/entregue/xournalpp", "/entregue/xournalpp", "/entregue/xournalpp");
+        let gravada = gravar_config_de_teste(&dir, entrada, &executaveis, "macos", "");
+        assert_eq!(gravada["xournalPath"], "/entregue/xournalpp", "campo dono aceita o entregue");
+        assert_eq!(gravada["opencodePath"], "/salvo/opencode", "memória de xournal não libera opencode");
+        assert_eq!(gravada["claudePath"], "/salvo/claude", "memória de xournal não libera claude");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn casca_config_gravar_aceita_limpar_executaveis_para_automatico() {
+        let dir = dir_temporario("config-gravar-limpeza");
+        let salvo = config_minima_executaveis("/salvo/xournalpp", "/salvo/opencode", "/salvo/claude");
+        std::fs::write(dir.join("config.json"), serde_json::to_string_pretty(&salvo).unwrap()).unwrap();
+        let executaveis = crate::executaveis::EstadoExecutaveis::novo();
+        let entrada = config_minima_executaveis("", "", "");
+        let gravada = gravar_config_de_teste(&dir, entrada, &executaveis, "macos", "");
+        assert_eq!(gravada["xournalPath"], "");
+        assert_eq!(gravada["opencodePath"], "");
+        assert_eq!(gravada["claudePath"], "");
+        assert!(!log_do_dir(&dir).contains("ignorado"), "limpeza legítima não vira recusa");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn casca_config_gravar_aviso_de_recusa_nao_vaza_caminho_recusado() {
+        let dir = dir_temporario("config-gravar-log-recusa");
+        let salvo = config_minima_executaveis("/salvo/xournalpp", "/salvo/opencode", "/salvo/claude");
+        std::fs::write(dir.join("config.json"), serde_json::to_string_pretty(&salvo).unwrap()).unwrap();
+        let executaveis = crate::executaveis::EstadoExecutaveis::novo();
+        let recusado = "/arbitrario/xournalpp-com-segredo";
+        let entrada = config_minima_executaveis(recusado, "/salvo/opencode", "/salvo/claude");
+        let gravada = gravar_config_de_teste(&dir, entrada, &executaveis, "macos", "");
+        assert_eq!(gravada["xournalPath"], "/salvo/xournalpp");
+        let log = log_do_dir(&dir);
+        let linhas: Vec<&str> = log.lines().collect();
+        assert_eq!(linhas.len(), 1, "só o campo recusado gera aviso: {log}");
+        let linha: Value = serde_json::from_str(linhas[0]).unwrap();
+        assert_eq!(linha["area"], "config");
+        assert_eq!(linha["level"], "info");
+        assert_eq!(linha["msg"], "xournalPath ignorado: o caminho muda só pelo botão Escolher ou Detectar");
+        assert!(!log.contains(recusado), "o aviso não pode vazar o caminho recusado: {log}");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn casca_config_gravar_linux_virgem_aceita_detectado_sem_leitura_previa() {
+        let dir = dir_temporario("config-gravar-linux-virgem");
+        assert!(!dir.join("config.json").exists(), "a instalação do teste começa virgem");
+        let executaveis = crate::executaveis::EstadoExecutaveis::novo();
+        let entrada = config_minima_executaveis("/usr/bin/xournalpp", "", "");
+        let gravada = gravar_config_de_teste(&dir, entrada, &executaveis, "linux", "/usr/bin/xournalpp");
+        assert_eq!(gravada["xournalPath"], "/usr/bin/xournalpp");
+        let disco = ler_json_objeto(&dir.join("config.json")).expect("config gravado");
+        assert_eq!(disco["xournalPath"], "/usr/bin/xournalpp");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn casca_config_gravar_linux_com_xournal_vazio_preserva_automatico_contra_arbitrario() {
+        let dir = dir_temporario("config-gravar-linux-vazio");
+        let salvo = config_minima_executaveis("", "/salvo/opencode", "/salvo/claude");
+        std::fs::write(dir.join("config.json"), serde_json::to_string_pretty(&salvo).unwrap()).unwrap();
+        let executaveis = crate::executaveis::EstadoExecutaveis::novo();
+        let recusado = "/arbitrario/xournalpp";
+        let entrada = config_minima_executaveis(recusado, "/salvo/opencode", "/salvo/claude");
+        let gravada = gravar_config_de_teste(&dir, entrada, &executaveis, "linux", "/usr/bin/xournalpp");
+        assert_eq!(gravada["xournalPath"], "", "o automático salvo no disco não vira o detectado");
+        let disco = ler_json_objeto(&dir.join("config.json")).expect("config gravado");
+        assert_eq!(disco["xournalPath"], "");
+        let log = log_do_dir(&dir);
+        assert!(log.contains("xournalPath ignorado: o caminho muda só pelo botão Escolher ou Detectar"), "{log}");
+        assert!(!log.contains(recusado), "o aviso não pode vazar o caminho recusado: {log}");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn casca_config_gravar_config_json_invalido_nao_trata_lixo_como_salvo() {
+        let dir = dir_temporario("config-gravar-json-invalido");
+        std::fs::write(dir.join("config.json"), "{\"xournalPath\":").unwrap();
+        let executaveis = crate::executaveis::EstadoExecutaveis::novo();
+        let entrada = config_minima_executaveis("/arbitrario/xournalpp", "", "");
+        let gravada = gravar_config_de_teste(&dir, entrada, &executaveis, "macos", "");
+        assert_eq!(gravada["xournalPath"], "", "JSON inválido não vira valor salvo confiável");
+        let disco = ler_json_objeto(&dir.join("config.json")).expect("config regravado válido");
+        assert_eq!(disco["xournalPath"], "");
+        assert!(log_do_dir(&dir).contains("xournalPath ignorado:"), "recusa registrada");
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -2331,6 +2454,10 @@ mod testes {
         let mut nulo = serde_json::json!({"xournalPath": null});
         preencher_xournal_path_linux(&mut nulo, "linux", "/usr/local/bin/xournalpp");
         assert_eq!(nulo["xournalPath"], "/usr/local/bin/xournalpp");
+
+        let mut espacos = serde_json::json!({"xournalPath": "   "});
+        preencher_xournal_path_linux(&mut espacos, "linux", "/usr/bin/xournalpp");
+        assert_eq!(espacos["xournalPath"], "/usr/bin/xournalpp", "só espaços conta como vazio");
 
         let mut salvo = serde_json::json!({"xournalPath": "/opt/xournalpp"});
         preencher_xournal_path_linux(&mut salvo, "linux", "/usr/bin/xournalpp");

@@ -21,6 +21,7 @@ impl EstadoExecutaveis {
     /// Guarda um caminho entregue pelo host. Campo fora da lista e valor
     /// vazio não entram — vazio já é aceito por `aceita` como "automático".
     pub fn lembrar(&self, campo: &str, valor: &str) {
+        let valor = valor.trim();
         if valor.is_empty() || !CAMPOS_EXECUTAVEIS.contains(&campo) {
             return;
         }
@@ -33,7 +34,8 @@ impl EstadoExecutaveis {
     /// O contrato fiel do salvar: vazio (automático), o valor já salvo, ou
     /// um caminho que o host entregou nesta sessão.
     pub fn aceita(&self, campo: &str, pedido: &str, salvo: &str) -> bool {
-        if pedido.is_empty() || pedido == salvo {
+        let pedido = pedido.trim();
+        if pedido.is_empty() || pedido == salvo.trim() {
             return true;
         }
         self.mapa()
@@ -64,10 +66,7 @@ pub fn keep_saved(
     };
     for campo in CAMPOS_EXECUTAVEIS {
         let pedido = texto_aparado(objeto.get(campo));
-        let guardado = salvo
-            .and_then(|cfg| cfg.get(campo))
-            .and_then(Value::as_str)
-            .unwrap_or("");
+        let guardado = texto_aparado(salvo.and_then(|cfg| cfg.get(campo))).unwrap_or("");
         let aceito = pedido.is_some_and(|valor| estado.aceita(campo, valor, guardado));
         let efetivo = if aceito { pedido.unwrap_or("") } else { guardado };
         objeto.insert(campo.to_string(), Value::String(efetivo.to_string()));
@@ -197,6 +196,49 @@ mod testes_executaveis {
     }
 
     #[test]
+    fn keep_saved_apara_caminhos_na_comparacao() {
+        let dir = dir_do_teste("apara");
+        let dir_txt = dir.to_string_lossy().into_owned();
+        let estado = EstadoExecutaveis::novo();
+        estado.lembrar("xournalPath", "  /entregue/xournalpp  ");
+        assert!(estado.aceita("xournalPath", " /entregue/xournalpp ", ""));
+        assert!(estado.aceita("xournalPath", "/salvo/xournalpp", "  /salvo/xournalpp  "));
+        let salvo = serde_json::json!({"xournalPath": "  /salvo/xournalpp  "});
+        let mut entrante = serde_json::json!({
+            "xournalPath": "/salvo/xournalpp",
+            "opencodePath": "",
+            "claudePath": ""
+        });
+        keep_saved(&mut entrante, Some(&salvo), &estado, &dir_txt);
+        assert_eq!(entrante["xournalPath"], "/salvo/xournalpp", "salvo com margem compara aparado");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn keep_saved_trata_xournal_salvo_nao_string_ou_so_espacos_como_vazio() {
+        let casos = vec![
+            ("nao-string", serde_json::json!({"xournalPath": 123})),
+            ("espacos", serde_json::json!({"xournalPath": "   "})),
+        ];
+        for (rotulo, salvo) in casos {
+            let dir = dir_do_teste(&format!("adulterado-{rotulo}"));
+            let dir_txt = dir.to_string_lossy().into_owned();
+            let estado = EstadoExecutaveis::novo();
+            let mut entrante = serde_json::json!({
+                "xournalPath": "/arbitrario/xournalpp",
+                "opencodePath": "",
+                "claudePath": ""
+            });
+            keep_saved(&mut entrante, Some(&salvo), &estado, &dir_txt);
+            assert_eq!(entrante["xournalPath"], "", "{rotulo}: valor adulterado não é salvo confiável");
+            let log = std::fs::read_to_string(dir.join("desk.log")).unwrap_or_default();
+            assert!(log.contains("xournalPath ignorado:"), "{rotulo}: recusa registrada");
+            assert!(!log.contains("/arbitrario/xournalpp"), "{rotulo}: caminho recusado fora do log");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
+    #[test]
     fn ambiente_xournal_reflete_a_plataforma_do_processo() {
         let (plataforma, detectado) = ambiente_xournal();
         assert_eq!(plataforma, std::env::consts::OS);
@@ -222,8 +264,31 @@ mod testes_executaveis {
         assert_eq!(resolver_xournal_alvo(Some(&config), "linux", "/usr/bin/xournalpp"), "/opt/xournalpp");
         let vazio = serde_json::json!({"xournalPath": ""});
         assert_eq!(resolver_xournal_alvo(Some(&vazio), "linux", "/usr/bin/xournalpp"), "/usr/bin/xournalpp");
+        let espacos = serde_json::json!({"xournalPath": "   "});
+        assert_eq!(resolver_xournal_alvo(Some(&espacos), "linux", "/usr/bin/xournalpp"), "/usr/bin/xournalpp");
+        let nao_string = serde_json::json!({"xournalPath": 123});
+        assert_eq!(resolver_xournal_alvo(Some(&nao_string), "linux", "/usr/bin/xournalpp"), "/usr/bin/xournalpp");
         assert_eq!(resolver_xournal_alvo(None, "macos", ""), "/Applications/Xournal++.app");
         assert_eq!(resolver_xournal_alvo(None, "darwin", ""), "/Applications/Xournal++.app");
         assert_eq!(resolver_xournal_alvo(None, "windows", ""), "");
+    }
+
+    #[test]
+    fn resolver_xournal_alvo_do_dir_ignora_config_adulterado() {
+        let dir = dir_do_teste("alvo-adulterado");
+        let dir_txt = dir.to_string_lossy().into_owned();
+        let estado = EstadoExecutaveis::novo();
+        let (plataforma, detectado) = ambiente_xournal();
+        let esperado = resolver_xournal_alvo(None, plataforma, &detectado);
+        let casos = [
+            ("nao-string", r#"{"xournalPath":123}"#),
+            ("espacos", r#"{"xournalPath":"   "}"#),
+            ("json-invalido", "{\"xournalPath\":"),
+        ];
+        for (rotulo, conteudo) in casos {
+            std::fs::write(dir.join("config.json"), conteudo).unwrap();
+            assert_eq!(resolver_xournal_alvo_do_dir(&dir_txt, &estado), esperado, "{rotulo}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -2364,6 +2364,27 @@ mod testes_revisor_janela {
 
     static TRAVA_ENV_ESCOLHA: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+    struct GuardaEnvEscolha {
+        anterior: Option<std::ffi::OsString>,
+    }
+
+    impl GuardaEnvEscolha {
+        fn substituir(caminho: &Path) -> Self {
+            let anterior = std::env::var_os("SUMMA_NATIVO_CASCA_ESCOLHA");
+            std::env::set_var("SUMMA_NATIVO_CASCA_ESCOLHA", caminho);
+            Self { anterior }
+        }
+    }
+
+    impl Drop for GuardaEnvEscolha {
+        fn drop(&mut self) {
+            match &self.anterior {
+                Some(valor) => std::env::set_var("SUMMA_NATIVO_CASCA_ESCOLHA", valor),
+                None => std::env::remove_var("SUMMA_NATIVO_CASCA_ESCOLHA"),
+            }
+        }
+    }
+
     #[test]
     fn revisor_p2_costura_aceita_pasta_criar_como_pasta() {
         let _trava = TRAVA_ENV_ESCOLHA.lock().unwrap_or_else(|e| e.into_inner());
@@ -2372,10 +2393,9 @@ mod testes_revisor_janela {
             std::process::id()
         ));
         std::fs::create_dir_all(&dir).unwrap();
-        std::env::set_var("SUMMA_NATIVO_CASCA_ESCOLHA", &dir);
+        let _guarda = GuardaEnvEscolha::substituir(&dir);
         let via_criar = escolha_da_costura("pasta-criar");
         let via_pasta = escolha_da_costura("pasta");
-        std::env::remove_var("SUMMA_NATIVO_CASCA_ESCOLHA");
         assert_eq!(via_pasta, Some(Some(dir.to_string_lossy().into_owned())));
         assert_eq!(
             via_criar,
@@ -2399,9 +2419,8 @@ mod testes_revisor_janela {
         std::fs::create_dir_all(&dir).unwrap();
         let executavel = dir.join("xournalpp-falso");
         std::fs::write(&executavel, b"#!/bin/sh\n").unwrap();
-        std::env::set_var("SUMMA_NATIVO_CASCA_ESCOLHA", &executavel);
+        let _guarda = GuardaEnvEscolha::substituir(&executavel);
         let escolhido = escolha_da_costura("executavel").flatten();
-        std::env::remove_var("SUMMA_NATIVO_CASCA_ESCOLHA");
         let caminho = executavel.to_string_lossy().into_owned();
         assert_eq!(escolhido.as_deref(), Some(caminho.as_str()));
 
@@ -2414,6 +2433,27 @@ mod testes_revisor_janela {
         lembrar_executavel_escolhido(&sem_campo, "executavel", None, escolhido.as_deref());
         assert!(!sem_campo.aceita("xournalPath", &caminho, ""), "sem campo conhecido não lembra");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn lembrar_executavel_escolhido_recusa_campo_invalido_e_tipo_errado() {
+        let caminho = Some("/escolhido/binario");
+        for campo in ["claude", "xournalPath", "opencodePath", ""] {
+            let estado = crate::executaveis::EstadoExecutaveis::novo();
+            lembrar_executavel_escolhido(&estado, "executavel", Some(campo), caminho);
+            assert!(!estado.aceita("xournalPath", "/escolhido/binario", ""), "{campo} não libera xournal");
+            assert!(!estado.aceita("opencodePath", "/escolhido/binario", ""), "{campo} não libera opencode");
+            assert!(!estado.aceita("claudePath", "/escolhido/binario", ""), "{campo} não libera claude");
+        }
+
+        let tipo_errado = crate::executaveis::EstadoExecutaveis::novo();
+        lembrar_executavel_escolhido(&tipo_errado, "pdf", Some("xournal"), caminho);
+        assert!(!tipo_errado.aceita("xournalPath", "/escolhido/binario", ""), "tipo não-executável não lembra");
+
+        let opencode = crate::executaveis::EstadoExecutaveis::novo();
+        lembrar_executavel_escolhido(&opencode, "executavel", Some("opencode"), caminho);
+        assert!(opencode.aceita("opencodePath", "/escolhido/binario", ""), "campo opencode lembra opencodePath");
+        assert!(!opencode.aceita("xournalPath", "/escolhido/binario", ""), "campo opencode não libera xournalPath");
     }
 
     #[test]

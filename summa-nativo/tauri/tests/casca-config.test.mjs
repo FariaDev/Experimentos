@@ -379,6 +379,77 @@ test('fabrica: saveConfig adota o objeto efetivo devolvido pelo Rust', async () 
   assert.equal(fabrica.configGuardadaAtual().opencodePath, '/salvo/opencode');
 });
 
+test('fabrica: pickExecutable xournal envia o campo xournal ao host', async () => {
+  const {deps} = depsFalsosMetodos();
+  const invokeBase = deps.invoke;
+  /** @type {any} */
+  let pedido;
+  deps.invoke = async (/** @type {string} */ comando, /** @type {any} */ args) => {
+    if (comando === 'casca_escolher') {
+      pedido = args;
+      return {caminho: '/novo/xournalpp', nativo: false};
+    }
+    return invokeBase(comando, args);
+  };
+  const fabrica = criarMetodosConfig(deps);
+  const escolhido = await fabrica.metodos.pickExecutable('xournal');
+  assert.equal(escolhido, '/novo/xournalpp');
+  assert.equal(pedido?.tipo, 'executavel');
+  assert.equal(pedido?.campo, 'xournal', 'o host recebe qual executável o seletor entregou');
+});
+
+test('fabrica: setCalculatorVisible adota o objeto efetivo devolvido pelo Rust', async () => {
+  const {deps, disco} = depsFalsosMetodos();
+  disco.config = {
+    vaultPath: '/tmp/cofre', runtimePath: '', piPath: '', claudePath: '',
+    xournalPath: '', opencodePath: '/salvo/opencode', courses: [], hiddenCourses: [], desk: {calculator: true},
+  };
+  const invokeBase = deps.invoke;
+  deps.invoke = async (/** @type {string} */ comando, /** @type {any} */ args) => {
+    if (comando !== 'casca_config_gravar') return invokeBase(comando, args);
+    const enviada = JSON.parse(args.configJson);
+    const efetiva = {
+      ...enviada,
+      xournalPath: '/detectado/xournalpp',
+      desk: {...enviada.desk, calculator: true},
+    };
+    disco.config = efetiva;
+    return efetiva;
+  };
+  const fabrica = criarMetodosConfig(deps);
+  await fabrica.metodos.setCalculatorVisible(false);
+  assert.equal(fabrica.configGuardadaAtual()?.desk?.calculator, true, 'vale o objeto efetivo, não o pedido');
+  assert.equal(fabrica.configGuardadaAtual()?.xournalPath, '/detectado/xournalpp');
+});
+
+test('fabrica: adotarCursoImportado adota o objeto efetivo devolvido pelo Rust', async () => {
+  const {deps, disco} = depsFalsosMetodos();
+  disco.config = {
+    vaultPath: '/tmp/cofre', runtimePath: '', piPath: '', claudePath: '',
+    xournalPath: '', opencodePath: '/salvo/opencode', courses: [], hiddenCourses: [], desk: {},
+  };
+  const invokeBase = deps.invoke;
+  deps.invoke = async (/** @type {string} */ comando, /** @type {any} */ args) => {
+    if (comando !== 'casca_config_gravar') return invokeBase(comando, args);
+    const enviada = JSON.parse(args.configJson);
+    const efetiva = {
+      ...enviada,
+      xournalPath: '/detectado/xournalpp',
+      courses: enviada.courses.map((/** @type {any} */ curso) => curso.id === 'importada'
+        ? {...curso, name: 'Importada efetiva'}
+        : curso),
+    };
+    disco.config = efetiva;
+    return efetiva;
+  };
+  const fabrica = criarMetodosConfig(deps);
+  const adotada = await fabrica.adotarCursoImportado({id: 'importada', name: 'Importada', path: '/tmp/importada'});
+  assert.equal(adotada?.xournalPath, '/detectado/xournalpp');
+  assert.equal(fabrica.configGuardadaAtual()?.xournalPath, '/detectado/xournalpp');
+  assert.equal(fabrica.configGuardadaAtual()?.courses?.[0]?.name, 'Importada efetiva');
+  assert.deepEqual(fabrica.cursosAtuais().map((/** @type {any} */ curso) => curso.name), ['Importada efetiva']);
+});
+
 test('fabrica: config do disco preserva xournalPath salvo/autodetectado no payload inicial', async () => {
   const {deps, disco} = depsFalsosMetodos();
   disco.config = {
