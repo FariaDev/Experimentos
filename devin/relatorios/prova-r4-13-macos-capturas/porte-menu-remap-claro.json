@@ -1,0 +1,205 @@
+[
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdModifiers" : "8",
+    "menu" : "Summa",
+    "title" : "Sobre a Summa"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "J",
+    "AXMenuItemCmdModifiers" : "15",
+    "menu" : "Summa",
+    "title" : "Configurações…"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "H",
+    "AXMenuItemCmdModifiers" : "0",
+    "menu" : "Summa",
+    "title" : "Hide Summa"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "H",
+    "AXMenuItemCmdModifiers" : "2",
+    "menu" : "Summa",
+    "title" : "Hide Others"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdModifiers" : "8",
+    "menu" : "Summa",
+    "title" : "Show All"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "Q",
+    "AXMenuItemCmdModifiers" : "0",
+    "menu" : "Summa",
+    "title" : "Sair da Summa"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "Z",
+    "AXMenuItemCmdModifiers" : "0",
+    "menu" : "Editar",
+    "title" : "Desfazer"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "Z",
+    "AXMenuItemCmdModifiers" : "1",
+    "menu" : "Editar",
+    "title" : "Refazer"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "X",
+    "AXMenuItemCmdModifiers" : "0",
+    "menu" : "Editar",
+    "title" : "Recortar"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "C",
+    "AXMenuItemCmdModifiers" : "0",
+    "menu" : "Editar",
+    "title" : "Copiar"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "V",
+    "AXMenuItemCmdModifiers" : "0",
+    "menu" : "Editar",
+    "title" : "Colar"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "A",
+    "AXMenuItemCmdModifiers" : "0",
+    "menu" : "Editar",
+    "title" : "Selecionar tudo"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdModifiers" : "0",
+    "menu" : "Editar",
+    "title" : "AutoFill"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "D",
+    "AXMenuItemCmdModifiers" : "24",
+    "menu" : "Editar",
+    "title" : "Start Dictation…"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "E",
+    "AXMenuItemCmdModifiers" : "24",
+    "menu" : "Editar",
+    "title" : "Emoji & Symbols"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "C",
+    "AXMenuItemCmdModifiers" : "1",
+    "menu" : "Estudar",
+    "title" : "Conferir Xournal++"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "G",
+    "AXMenuItemCmdModifiers" : "1",
+    "menu" : "Estudar",
+    "title" : "Conferir GeoGebra"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "\\",
+    "AXMenuItemCmdModifiers" : "0",
+    "menu" : "Estudar",
+    "title" : "Alternar tutor"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdModifiers" : "8",
+    "menu" : "Estudar",
+    "title" : "Parar"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "K",
+    "AXMenuItemCmdModifiers" : "0",
+    "menu" : "Visualizar",
+    "title" : "Buscar ações…"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "R",
+    "AXMenuItemCmdModifiers" : "0",
+    "menu" : "Visualizar",
+    "title" : "Recarregar"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "F",
+    "AXMenuItemCmdModifiers" : "24",
+    "menu" : "Visualizar",
+    "title" : "Tela cheia"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "F",
+    "AXMenuItemCmdModifiers" : "4",
+    "menu" : "Visualizar",
+    "title" : "Tela cheia"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "M",
+    "AXMenuItemCmdModifiers" : "0",
+    "menu" : "Janela",
+    "title" : "Minimize"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdModifiers" : "8",
+    "menu" : "Janela",
+    "title" : "Zoom"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "W",
+    "AXMenuItemCmdModifiers" : "0",
+    "menu" : "Janela",
+    "title" : "Close Window"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "W",
+    "AXMenuItemCmdModifiers" : "2",
+    "menu" : "Janela",
+    "title" : "Close All"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdModifiers" : "8",
+    "menu" : "Janela",
+    "title" : "Bring All to Front"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdChar" : "\/",
+    "AXMenuItemCmdModifiers" : "0",
+    "menu" : "Ajuda",
+    "title" : "Guia da Summa"
+  },
+  {
+    "AXEnabled" : "1",
+    "AXMenuItemCmdModifiers" : "8",
+    "menu" : "Ajuda",
+    "title" : "Sobre"
+  }
+]
