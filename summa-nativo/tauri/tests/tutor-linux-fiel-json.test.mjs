@@ -15,7 +15,9 @@ import {
   formatarTexto, lerArgumentosComparador, resumoMedicao,
 } from '../scripts/comparar-fiel-porte-linux.mjs';
 import {
-  DPR_FIEL, lerArgumentosFielLinux, resumirMedicaoFiel, validarDespejoFiel, validarMedicaoFiel,
+  DPR_FIEL, ESPERA_WCO_MS, EXPRESSAO_ESTADO_WCO, RESERVA_FALLBACK_WCO,
+  diagnosticoWcoFallback, erroWcoFallback, esperarWcoFiel, lerArgumentosFielLinux,
+  normalizarEstadoWco, resumirMedicaoFiel, validarDespejoFiel, validarMedicaoFiel, wcoPronto,
 } from '../scripts/capturar-153-tutormesa-linux.mjs';
 import {
   ALVO_HOVER_RESPOSTA_CSS, LIMITES_FIEL_CONTEUDO, pontoHoverResposta,
@@ -183,6 +185,83 @@ test('fiel Linux: argumentos, despejo, medição e fonte do harness (puro)', () 
   assert.ok(!/writeFileSync\([^)]*(desk|config|estado|review|tutor-sessoes)\.json/.test(fonteFiel), 'harness não escreve estado de estudo no próprio roteiro');
   assert.ok(!/\bswift\b|screencapture|pbpaste|pbcopy/.test(fonteFiel), 'sem ferramenta só-macOS no harness Linux');
   assert.ok(!/\bpkill\b|\bkillall\b|pgrep\s+-f/.test(fonteFiel), 'sem kill por nome/pattern');
+});
+
+test('fiel Linux: espera o windowControlsOverlay e a reserva real antes do despejo (ERRO_WCO_FALLBACK)', async () => {
+  const overlayOk = {existe: true, visible: true, rect: {x: 894, y: 0, width: 296, height: 43}, titlebarReserve: '113px'};
+  const fallback = {existe: true, visible: false, rect: null, titlebarReserve: '138px'};
+  const rAF = {existe: true, visible: true, rect: {x: 894, y: 0, width: 296, height: 43}, titlebarReserve: '138px'};
+
+  assert.equal(wcoPronto(overlayOk), true);
+  assert.equal(wcoPronto({...overlayOk, titlebarReserve: ' 113px '}), true, 'reserva aparada');
+  assert.equal(wcoPronto(fallback), false, 'overlay ainda invisível com fallback 138px');
+  assert.equal(wcoPronto(rAF), false, 'sync em rAF gravou 138px antes do overlay visível');
+  assert.equal(wcoPronto({...overlayOk, titlebarReserve: ''}), false, 'reserva vazia recusada');
+  assert.equal(wcoPronto({...overlayOk, visible: 'true'}), false, 'visible precisa ser booleano true');
+  assert.equal(wcoPronto(null), false);
+
+  assert.deepEqual(normalizarEstadoWco(overlayOk),
+    {visible: true, rect: {x: 894, y: 0, width: 296, height: 43}, titlebarReserve: '113px'});
+  assert.deepEqual(normalizarEstadoWco({visible: false, rect: null, titlebarReserve: '138px'}),
+    {visible: false, rect: null, titlebarReserve: '138px'});
+  assert.deepEqual(normalizarEstadoWco({visible: true, rect: {x: 1}, titlebarReserve: '113px'}),
+    {visible: true, rect: null, titlebarReserve: '113px'}, 'rect incompleto vira null');
+
+  const diagnostico = diagnosticoWcoFallback('claro', fallback);
+  assert.equal(diagnostico.erro, 'ERRO_WCO_FALLBACK');
+  assert.equal(diagnostico.tema, 'claro');
+  assert.equal(diagnostico.visible, false);
+  assert.equal(diagnostico.rect, null);
+  assert.equal(diagnostico.titlebarReserve, '138px');
+
+  const erro = erroWcoFallback('claro', rAF, 5000);
+  assert.equal(erro.codigo, 'ERRO_WCO_FALLBACK');
+  assert.match(erro.message, /^ERRO_WCO_FALLBACK: tema=claro .*5000 ms/);
+  assert.match(erro.message, /visible=true/);
+  assert.match(erro.message, /--titlebar-reserve="138px"/);
+  assert.match(erro.message, /rect=\{"x":894/);
+
+  let chamadas = 0;
+  const cdp = {
+    avaliar: async (expressao) => {
+      chamadas += 1;
+      assert.equal(expressao, EXPRESSAO_ESTADO_WCO);
+      return chamadas === 1 ? rAF : overlayOk;
+    },
+  };
+  const espera = await esperarWcoFiel(cdp, {esperaMs: 150, intervaloMs: 1});
+  assert.equal(espera.pronto, true);
+  assert.equal(chamadas, 2, 'repete até sair do fallback');
+  assert.equal(espera.estado.titlebarReserve, '113px');
+
+  const cdpFalho = {avaliar: async () => ({existe: true, visible: false, rect: null, titlebarReserve: '138px'})};
+  const semWco = await esperarWcoFiel(cdpFalho, {esperaMs: 12, intervaloMs: 2});
+  assert.equal(semWco.pronto, false, 'sem WCO visível após timeout não silencia');
+  assert.equal(semWco.estado.titlebarReserve, '138px');
+  assert.deepEqual(diagnosticoWcoFallback('escuro', semWco.estado), {
+    erro: 'ERRO_WCO_FALLBACK', tema: 'escuro', visible: false, rect: null, titlebarReserve: '138px',
+  });
+
+  const cdpAusente = {avaliar: async () => { throw new Error('CDP avaliar falhou: alvo fechado'); }};
+  const ausente = await esperarWcoFiel(cdpAusente, {esperaMs: 8, intervaloMs: 2});
+  assert.equal(ausente.pronto, false);
+  assert.equal(ausente.estado.visible, false);
+  assert.equal(ausente.estado.rect, null);
+
+  assert.equal(ESPERA_WCO_MS, 5000);
+  assert.equal(RESERVA_FALLBACK_WCO, 138);
+  assert.match(EXPRESSAO_ESTADO_WCO, /navigator\.windowControlsOverlay/);
+  assert.match(EXPRESSAO_ESTADO_WCO, /getTitlebarAreaRect/);
+  assert.match(EXPRESSAO_ESTADO_WCO, /getComputedStyle\(document\.documentElement\)/);
+  assert.match(EXPRESSAO_ESTADO_WCO, /--titlebar-reserve/);
+  assert.match(EXPRESSAO_ESTADO_WCO, /overlay\?\.visible === true/);
+
+  const posEspera = fonteFiel.indexOf('esperarWcoFiel(cdp');
+  const posDespejo = fonteFiel.indexOf('const despejo = await cdp.avaliar');
+  assert.ok(posEspera > 0 && posDespejo > posEspera, 'espera o WCO antes do despejo de cada tema');
+  assert.match(fonteFiel, /ERRO_WCO_FALLBACK/, 'falha nomeada quando o WCO fica no fallback');
+  assert.match(fonteFiel, /JSON\.stringify\(diagnostico, null, 2\)/, 'registra o diagnóstico no medicao-fiel do tema');
+  assert.match(fonteFiel, /wco=\$\{JSON\.stringify\(wco\)\}/, 'log registra o WCO final');
 });
 
 test('comparador fiel Linux × porte: sumindo/sobrando/>2 px, texto e linha yCss=358', () => {
