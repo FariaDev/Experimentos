@@ -5,7 +5,7 @@
 | Critério | Evidência desta rodada |
 | --- | --- |
 | L1148 — Configurações inteiras, nos dois temas, com o mesmo tamanho de janela | 10 pares por tema nas seis seções, com rolagem até o fim nas quatro seções longas. Nenhum par pixel-idêntico. Faltam a medida DOM da barra clássica no porte e o reteste com NVDA. |
-| L1148 — Salvar provedores pela interface | Submissão OpenAI testada nos dois apps no claro com OpenCode falso. A 1.5.3 exibiu “Conectado”; o porte voltou a “Não conectado”. Persistência em armazenamento e após reabertura não comprovada. |
+| L1148 — Salvar provedores pela interface | OpenAI, tema claro: ambos gravaram a chave sintética no armazenamento do fake persistente e mostraram “Conectado” após reiniciar. Com o fake original, em memória, só a 1.5.3 manteve “Conectado” logo após a submissão; não é prova de perda com o OpenCode real. |
 | L1177 — Todos os atalhos da 1.5.3, incluindo Shift e Alt, conflito e persistência no editor | Cinco pares por tema para Guia e editor. Remapeamento acionou Configurações após reinício nos dois apps e temas. Menu pareado nos dois temas; falta a execução do catálogo completo. |
 
 Consulta inicial: `summa-nativo/fase-1/{ESTADO,PARIDADE,DEVIN}.md`, resumos das três rodadas, provas anteriores de paridade visual e atalhos Windows. O plano `orq5/plano-reabertos-20-12.md` não está no topo testado. As provas anteriores não substituem a recaptura neste SHA. Nenhum item de paridade foi alterado.
@@ -42,7 +42,22 @@ Cada imagem RGB tem 984.000 pixels. Um pixel conta como diferente se pelo menos 
 
 Em perfis separados dos pares de Configurações, habilitei o Tutor e usei o OpenCode falso do repositório com uma chave sintética. Nos dois apps, em Pastas, abri “Usar uma chave de API” do OpenAI, digitei a chave e enviei com Enter. Ambos registraram `GET /api/integration`, `POST /api/integration/openai/connect/key`, outro `GET /api/integration` e “login openai por chave: completo”. A [1.5.3 mostrou Conectado](prova-r4-13-windows/fiel-claro-provedor-conectado.png); o [porte mostrou Não conectado](prova-r4-13-windows/porte-claro-provedor-nao-conectado.png), e a espera por “Conectado” expirou.
 
-O processo fake iniciou uma vez na 1.5.3 e duas no porte. Como o fake guarda conexões em memória, a divergência observada não prova perda com o OpenCode real, nem que a chave foi gravada de modo persistente em qualquer dos apps. Não houve prova no tema escuro nem com outros provedores.
+**Causa no ensaio original.** Ambos os caminhos fazem POST e religam o Tutor após sucesso (porte: `summa-nativo/tauri/casca-real/provedores-shim.mjs:475–491`; referência: `desk/opencode-providers-host.cjs:161–181` no tag `v1.5.3`). O porte chama `casca_tutor_parar` em `casca-real/shim-boot.mjs:1073–1087`; `src-tauri/src/tutor.rs:102–119` limpa o servidor, acionando o encerramento do filho em `src-tauri/src/opencode_processo.rs:207–225`. A 1.5.3 chama `stopBridge` (`desk/tutor-relink.cjs:15–24`); ele libera a ponte (`desk/tutor-bridge-host.cjs:104–121`), mas `openCodeTutor.release` só esquece chamadas (`desk/opencode-tutor-host.cjs:277–282`), e `acquireAuth` reutiliza o servidor vivo (`desk/src/agents/opencode-serve-owner.cjs:371–388`). No ensaio, o fake iniciou uma vez na 1.5.3 e duas no porte. Seu POST só altera `connections` em memória, e o GET lê esse objeto (`summa-nativo/tauri/testes-fakes/fake-opencode.mjs:301,1023–1037`), por isso a segunda instância do porte não viu a conexão.
+
+**Contraprova com persistência habilitada no fixture:** sem modificar os apps, usei perfis novos e um wrapper externo do mesmo fake. Ao aceitar o POST, o fake gravou atomicamente a credencial sintética e seu estado no `synthetic-provider-config.json` do perfil; cada novo processo do fake leu as conexões desse arquivo usando `FAKE_OPENCODE_SEED` (`fake-opencode.mjs:1208–1218,1314`). Após uma única submissão por Enter em cada app, ambos mostraram “Conectado”. Fechei e relancei os apps; sem redigitar, [a 1.5.3](prova-r4-13-windows/fiel-claro-provedor-persistido.png) e [o porte](prova-r4-13-windows/porte-claro-provedor-persistido.png) voltaram a mostrar “Conectado”. Cada log ficou com 1 POST de chave e 3 GETs de integração; no total iniciaram duas instâncias do fake na referência e três no porte. O arquivo separado de cada perfil continha o mesmo valor sintético submetido; extrato redigido:
+
+```json
+{
+  "connections": {
+    "openai": [
+      {"type": "credential", "id": "cred_openai_key", "label": "API key", "method": "key"}
+    ]
+  },
+  "syntheticKey": "[REDACTED]"
+}
+```
+
+Isso demonstra que os dois apps enviam a chave e recuperam o status após o restart quando o servidor persiste a conexão. O arquivo é do fixture, não o `config.json` do Summa nem o armazenamento de credenciais do OpenCode de produção; esse armazenamento, os demais provedores e o tema escuro não foram provados neste ensaio.
 
 ## Atalhos
 
