@@ -27,6 +27,7 @@ atualizador-teste = ["atualizador"]
 # `SUMMA_NATIVO_ZEN_PROVA` no ramo `SUMMA_NATIVO_SEM_REDE=1`. Desligada por
 # padrão: o build de release normal (CI/suíte) devolve `None` como na fase-1
 # e não embute a leitura nem o nome da variável no binário.
+# Também libera `SUMMA_NATIVO_CASCA_ZEN_FAKE_URL` como endpoint fake da sonda do cofre.
 prova-zen = []
 
 # Relógio congelado da prova (`relogio-prova-src`): só com esta feature (ou
