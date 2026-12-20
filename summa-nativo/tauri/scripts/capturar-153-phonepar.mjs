@@ -99,13 +99,14 @@ async function janelaDoPid(pid) {
   throw new Error(`janela do pid ${pid} não apareceu em 14s: ${ultimoErro instanceof Error ? ultimoErro.message : String(ultimoErro)}`);
 }
 
-/** @param {number} pid @param {string} destino @returns {Promise<object>} */
-async function fotoJanela(pid, destino) {
-  const janela = await janelaDoPid(pid);
-  console.log(`[foto] janela pid=${pid} ${JSON.stringify(janela)}`);
+/** @param {number} pid @param {string} destino @param {{id: number, x: number, y: number, w: number, h: number}|null} [janelaPronta] @returns {Promise<object>} */
+async function fotoJanela(pid, destino, janelaPronta = null) {
+  const janela = janelaPronta || await janelaDoPid(pid);
+  if (!janelaPronta) console.log(`[foto] janela pid=${pid} ${JSON.stringify(janela)}`);
+  const tFoto = Date.now();
   await execFileP('/usr/sbin/screencapture', ['-l', String(janela.id), '-o', '-x', destino], {timeout: 30000});
   const {stdout} = await execFileP('/usr/bin/sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', destino], {timeout: 15000});
-  console.log(`[foto] ${destino} :: ${stdout.trim().split('\n').slice(1).join(' ')}`);
+  console.log(`[foto] ${destino} em=${tFoto} delta=${Date.now() - tFoto}ms :: ${stdout.trim().split('\n').slice(1).join(' ')}`);
   return janela;
 }
 
@@ -339,6 +340,14 @@ async function fotografarTema(tema, fase, iso, paths) {
     exigirMateriaSintetica(String(await cliente.ev(`document.body.innerText`) || ''), NOME_CURSO);
     console.log(`[153-${tema}] guarda sintética OK (DOM isolado)`);
     if (extra) await mostrarJanelaFiel(portaInspector);
+    /** @type {{id: number, x: number, y: number, w: number, h: number}|null} */
+    let janelaRecebida = null;
+    if (fase === 'received') {
+      const pidR = filho.pid;
+      if (!pidR) throw new Error('processo Electron sem pid para os gestos');
+      janelaRecebida = await janelaDoPid(pidR);
+      console.log(`[foto] janela pid=${pidR} ${JSON.stringify(janelaRecebida)}`);
+    }
     await cliente.ev(`document.querySelector('#phone-photo').click()`);
     const exprAssentou = `(() => { const pop = document.querySelector('#phone-pop'); const e = pop ? getComputedStyle(pop) : null; return !!pop && !pop.hidden && !!e && e.opacity === '1' && e.transform === 'none'; })()`;
     if (fase === 'error') {
@@ -408,10 +417,14 @@ async function fotografarTema(tema, fase, iso, paths) {
       await respGet.text();
       await esperar(`(async () => { const s = await window.desk.phoneStatus(); return !!s && s.state === 'waiting' && s.seen === true; })()`, 'seen marcado pelo GET');
       const respPost = await fetch(urlDoPost(url), {method: 'POST', headers: {'Content-Type': 'image/jpeg'}, body: jpegSintetico(), signal: AbortSignal.timeout(15000)});
+      const tPost = Date.now();
       const corpo = await respPost.json().catch(() => ({}));
       if (respPost.status !== 201 || corpo?.ok !== true || Number(corpo?.count) < 1) {
         throw new Error(`POST sintético (received): recebido HTTP ${respPost.status} corpo=${JSON.stringify(corpo)}; esperado 201 {ok:true,count:1}`);
       }
+      await dormir(500);
+      await fotoJanela(/** @type {number} */ (filho.pid), path.join(SAIDA, `fiel-${tema}-received.png`), janelaRecebida);
+      console.log(`[received] post=${tPost} foto=${Date.now()} delta=${Date.now() - tPost}ms`);
       await esperar(`(async () => { const s = await window.desk.phoneStatus(); return !!s && s.state === 'received' && Number(s.count) >= 1 && (document.querySelector('#phone-state')?.textContent || '').trim() === ${JSON.stringify(TEXTO_ESTADO_PHONE.received)}; })()`, 'received pintado');
     }
     await esperar(exprAssentou, `popover assentado (${fase})`);
@@ -425,7 +438,7 @@ async function fotografarTema(tema, fase, iso, paths) {
     console.log(`[153-${tema}] estrutura ${fase}: ${destinoJson} (${despejo.linhas?.length} linhas)`);
     const pid = filho.pid;
     if (!pid) throw new Error('processo Electron sem pid para os gestos');
-    await fotoJanela(pid, path.join(SAIDA, `fiel-${tema}-${fase}.png`));
+    if (fase !== 'received') await fotoJanela(pid, path.join(SAIDA, `fiel-${tema}-${fase}.png`));
     return {url};
   } finally {
     cliente?.fechar();
