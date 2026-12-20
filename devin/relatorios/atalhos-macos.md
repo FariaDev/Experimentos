@@ -171,6 +171,12 @@ Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verific
 | Backspace | Plano, segundo campo de tarefa vazio e focado | Removeu a tarefa vazia; o painel voltou de dois campos a um, que recebeu o foco. | Mesma mudança de dois campos para um, com retorno do foco. | igual |
 | ⌘S | Caderno → Notas, edição Markdown de nota sintética | Gravou o texto acrescentado no arquivo, voltou à leitura e focou «Editar». | Gravou no arquivo, voltou à leitura e focou o mesmo botão. | igual |
 | Esc | Caderno → Notas, nova edição da mesma nota | Gravou a segunda alteração no arquivo, saiu do editor e focou «Editar». | Gravou a segunda alteração, saiu do editor e focou o mesmo botão. | igual |
+| ⌘V | Tutor principal, PNG sintético na área de transferência | A bandeja ganhou «Abrir prévia: Anexo: image.png». | Ganhou o mesmo anexo. | igual |
+| ← / → / ↑ / ↓ | Área do recorte de imagem focada | Moveu a moldura nos quatro sentidos (por exemplo, → deslocou x de 304 para 317 px). | Mesmos sentidos e deslocamento horizontal; arredondamento de até 1 px nas dimensões AX. | igual |
+| ⇧← / ⇧→ / ⇧↑ / ⇧↓ | Área do recorte de imagem focada | Alterou largura com as setas horizontais e altura com as verticais, sem deslocar a origem. | Mesmas alterações; dimensões AX arredondadas em até 1 px. | igual |
+| Esc | Recorte de imagem ativo | Removeu a área de recorte e focou «Recortar a imagem»; a prévia permaneceu aberta, com o mesmo quadro. | Mesmo cancelamento, foco e prévia aberta. | igual |
+| Enter | Recorte de imagem ativo, após aumentar a largura | Aplicou o recorte: a área de recorte sumiu, o botão voltou ao foco e a geometria da prévia mudou. | Mesmas alterações de foco e geometria. | igual |
+| = / + / − / 0 | Prévia de imagem aberta | = mudou de ajuste para 200%; + manteve 200% nessa sequência; − voltou ao ajuste e 0 o manteve. | Mesma sequência dos níveis expostos na árvore AX. | igual |
 | Enter | Buscar das Configurações, com consulta digitada | Manteve o campo focado e a consulta, sem confirmar o painel. | Mesmo resultado. | igual |
 | Tab / ⇧Tab | Buscar das Configurações, com consulta digitada | Tab avançou até a aba Matérias; ⇧Tab voltou à busca. | Mesma ordem de foco. | igual |
 | Esc | Buscar das Configurações, com consulta digitada e selecionada | Limpou a consulta e manteve o painel e o foco na busca. | Mesmo resultado. | igual — com consulta; os casos de campo vazio estão separados. |
@@ -191,6 +197,6 @@ Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verific
 
 ### Cobertura ainda pendente
 
-- GeoGebra focado (`⌘K` e `⌘⇧G`): a URL do pacote fixado pela referência intacta retornou HTTP 404. O pacote mais recente não foi usado para substituir a dependência da referência.
+- **Bloqueio externo — GeoGebra focado (`⌘K` e `⌘⇧G`)**: nova consulta ao pacote 5.4.932.1 fixado pela referência intacta retornou HTTP 404. Não foi usado outro pacote para substituir a dependência.
 - Primeira abertura: a letra A manteve o quadro nos dois no instante da sonda, mas não se mediu a pausa do avanço automático; o Enter de criação não foi exercitado com a etapa final pronta.
-- Ainda faltam os pares para menu/modelo/material/sessões onde não se confirmou o mesmo foco, remapeamento, fila e interrupção de resposta, Livro, chat lateral, Quadro, controles de opções, seleção e demais camadas de Esc, parte do CodeMirror e os demais contextos não cobertos acima. A colagem de PNG sintético gerou um anexo na referência, mas não há par válido para colagem de imagem, recorte ou zoom da prévia.
+- Ainda faltam os pares para menu/modelo/material/sessões onde não se confirmou o mesmo foco, remapeamento, fila e interrupção de resposta, Livro, chat lateral (inclusive colagem de imagem), Quadro, controles de opções, seleção e demais camadas de Esc, parte do CodeMirror e os demais contextos não cobertos acima.
