@@ -258,6 +258,35 @@ test('preset plano-congelado: tarefa sem pdf vai com page 0, como os dois apps g
   });
 });
 
+function caminhoStatsDe(montado) {
+  return path.join(montado.raiz, montado.lado === 'fiel' ? 'study-stats.json' : 'estudo/study-stats.json');
+}
+
+function gravarPromptsStats(montado, prompts) {
+  const caminho = caminhoStatsDe(montado);
+  const stats = JSON.parse(readFileSync(caminho, 'utf8'));
+  stats.prompts = prompts;
+  writeFileSync(caminho, `${JSON.stringify(stats, null, 1)}\n`);
+}
+
+function promptsProjetados(montado) {
+  return conferirEstadoTravado({nome: montado.nome, lado: montado.lado, raiz: montado.raiz, hashDeclarado: montado.hash})
+    .projecao.studyStats.prompts;
+}
+
+test('plano-congelado: ids determinísticos semente-b7-0..3 preservados e hash declarado de volta a 0c821cea…', () => {
+  comBase((base) => {
+    const fiel = montarEstadoTravado('plano-congelado', {lado: 'fiel', raiz: path.join(base, 'fiel'), instanteMs: INSTANTE});
+    const porte = montarEstadoTravado('plano-congelado', {lado: 'porte', raiz: path.join(base, 'porte'), instanteMs: INSTANTE});
+    assert.equal(fiel.hash, porte.hash, 'plano-congelado: hash fiel x porte');
+    const ids = ['semente-b7-0', 'semente-b7-1', 'semente-b7-2', 'semente-b7-3'];
+    assert.deepEqual(fiel.estado.studyStats.prompts.map((/** @type {any} */ p) => p.id), ids, 'ids determinísticos preservados no fiel');
+    assert.deepEqual(porte.estado.studyStats.prompts.map((/** @type {any} */ p) => p.id), ids, 'ids determinísticos preservados no porte');
+    assert.equal(fiel.hash, '0c821ceaf968a361632bb3af6dd8047316e9596c64cf3a22a28d0dfcd959de45',
+      'hash declarado de plano-congelado volta a 0c821cea…');
+  });
+});
+
 test('studyStats.prompts[].id: UUID aleatório dos dois lados normaliza no hash e prompts: [] fica idêntico', () => {
   comBase((base) => {
     const opcoes = {instanteMs: INSTANTE, estudoStats: 'iniciado-congelado'};
@@ -270,27 +299,105 @@ test('studyStats.prompts[].id: UUID aleatório dos dois lados normaliza no hash 
     const hp0 = hashEstadoAtual({nome: 'mesa-limpa', lado: 'porte', raiz: porte.raiz});
     assert.equal(hf0, fiel.hash, 'prompts: [] preserva o hash declarado no fiel');
     assert.equal(hp0, porte.hash, 'prompts: [] preserva o hash declarado no porte');
-    const caminhoStats = (/** @type {any} */ montado) =>
-      path.join(montado.raiz, montado.lado === 'fiel' ? 'study-stats.json' : 'estudo/study-stats.json');
-    const gravarPrompts = (/** @type {any} */ montado, /** @type {any[]} */ prompts) => {
-      const stats = JSON.parse(readFileSync(caminhoStats(montado), 'utf8'));
-      stats.prompts = prompts;
-      writeFileSync(caminhoStats(montado), `${JSON.stringify(stats, null, 1)}\n`);
-    };
     const basePrompt = {day: 20800, courseId: 'curso-b1', engine: 'opencode', model: 'fake', attempt: 1};
-    gravarPrompts(fiel, [{...basePrompt, id: '11111111-1111-4111-8111-111111111111'}]);
-    gravarPrompts(porte, [{...basePrompt, id: '22222222-2222-4222-8222-222222222222'}]);
+    gravarPromptsStats(fiel, [{...basePrompt, id: '11111111-1111-4111-8111-111111111111'}]);
+    gravarPromptsStats(porte, [{...basePrompt, id: '22222222-2222-4222-8222-222222222222'}]);
     const hf1 = hashEstadoAtual({nome: 'mesa-limpa', lado: 'fiel', raiz: fiel.raiz});
     const hp1 = hashEstadoAtual({nome: 'mesa-limpa', lado: 'porte', raiz: porte.raiz});
     assert.equal(hf1, hp1, 'UUIDs diferentes nos dois lados → mesmo hash');
+    assert.deepEqual(promptsProjetados(fiel).map((/** @type {any} */ p) => p.id), ['<uuid>'], 'UUID vira marcador fixo');
     assert.notEqual(hf1, fiel.hash, 'prompt novo muda o hash');
     assert.equal(conferirEstadoTravado({nome: 'mesa-limpa', lado: 'fiel', raiz: fiel.raiz, hashDeclarado: fiel.hash}).ok, false,
       'hash declarado da semente não confere mais depois do gesto');
-    gravarPrompts(porte, [{...basePrompt, id: '33333333-3333-4333-8333-333333333333', model: 'outro-modelo'}]);
+    gravarPromptsStats(porte, [{...basePrompt, id: '33333333-3333-4333-8333-333333333333', model: 'outro-modelo'}]);
     assert.notEqual(
       hashEstadoAtual({nome: 'mesa-limpa', lado: 'fiel', raiz: fiel.raiz}),
       hashEstadoAtual({nome: 'mesa-limpa', lado: 'porte', raiz: porte.raiz}),
       'só o id normaliza; outro campo do prompt continua mudando o hash',
     );
+    gravarPromptsStats(porte, [{...basePrompt, id: 'AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA'}]);
+    assert.equal(
+      hashEstadoAtual({nome: 'mesa-limpa', lado: 'fiel', raiz: fiel.raiz}),
+      hashEstadoAtual({nome: 'mesa-limpa', lado: 'porte', raiz: porte.raiz}),
+      'UUID maiúsculo também normaliza (regex /i)',
+    );
+  });
+});
+
+test('studyStats.prompts[].id não-UUID: preservado, diverge entre os lados e entra no hash', () => {
+  comBase((base) => {
+    const opcoes = {instanteMs: INSTANTE, estudoStats: 'iniciado-congelado'};
+    const fiel = montarEstadoTravado('mesa-limpa', {...opcoes, lado: 'fiel', raiz: path.join(base, 'fiel')});
+    const porte = montarEstadoTravado('mesa-limpa', {...opcoes, lado: 'porte', raiz: path.join(base, 'porte')});
+    const basePrompt = {day: 20800, courseId: 'curso-b1', engine: 'opencode', model: 'fake', attempt: 1};
+    gravarPromptsStats(fiel, [{...basePrompt, id: 'semente-b7-0'}]);
+    gravarPromptsStats(porte, [{...basePrompt, id: 'semente-b7-0'}]);
+    assert.deepEqual(promptsProjetados(fiel).map((/** @type {any} */ p) => p.id), ['semente-b7-0'],
+      'ID determinístico não é substituído por <uuid>');
+    assert.equal(
+      hashEstadoAtual({nome: 'mesa-limpa', lado: 'fiel', raiz: fiel.raiz}),
+      hashEstadoAtual({nome: 'mesa-limpa', lado: 'porte', raiz: porte.raiz}),
+      'mesmo ID determinístico nos dois lados → mesmo hash',
+    );
+    gravarPromptsStats(porte, [{...basePrompt, id: 'semente-b7-1'}]);
+    assert.notEqual(
+      hashEstadoAtual({nome: 'mesa-limpa', lado: 'fiel', raiz: fiel.raiz}),
+      hashEstadoAtual({nome: 'mesa-limpa', lado: 'porte', raiz: porte.raiz}),
+      'IDs não-UUID diferentes divergem no hash',
+    );
+  });
+});
+
+test('studyStats.prompts: ordem e quantidade entram no hash', () => {
+  comBase((base) => {
+    const opcoes = {instanteMs: INSTANTE, estudoStats: 'iniciado-congelado'};
+    const fiel = montarEstadoTravado('mesa-limpa', {...opcoes, lado: 'fiel', raiz: path.join(base, 'fiel')});
+    const porte = montarEstadoTravado('mesa-limpa', {...opcoes, lado: 'porte', raiz: path.join(base, 'porte')});
+    const p1 = {id: '11111111-1111-4111-8111-111111111111', day: 20800, courseId: 'curso-b1', engine: 'opencode', model: 'fake', attempt: 1};
+    const p2 = {id: '22222222-2222-4222-8222-222222222222', day: 20799, courseId: 'curso-b1', engine: 'opencode', model: 'fake', attempt: 2};
+    const p3 = {id: '33333333-3333-4333-8333-333333333333', day: 20798, courseId: 'curso-b1', engine: 'opencode', model: 'fake', attempt: 3};
+    gravarPromptsStats(fiel, [p1, p2]);
+    gravarPromptsStats(porte, [
+      {...p1, id: '44444444-4444-4444-8444-444444444444'},
+      {...p2, id: '55555555-5555-4555-8555-555555555555'},
+    ]);
+    const hf = hashEstadoAtual({nome: 'mesa-limpa', lado: 'fiel', raiz: fiel.raiz});
+    const hp = hashEstadoAtual({nome: 'mesa-limpa', lado: 'porte', raiz: porte.raiz});
+    assert.equal(hf, hp, 'mesma ordem e quantidade com UUIDs diferentes → mesmo hash');
+    assert.deepEqual(promptsProjetados(fiel).map((/** @type {any} */ p) => p.day), [20800, 20799],
+      'ordem dos prompts preservada');
+    gravarPromptsStats(porte, [
+      {...p2, id: '55555555-5555-4555-8555-555555555555'},
+      {...p1, id: '44444444-4444-4444-8444-444444444444'},
+    ]);
+    assert.notEqual(hashEstadoAtual({nome: 'mesa-limpa', lado: 'porte', raiz: porte.raiz}), hf, 'trocar a ordem muda o hash');
+    gravarPromptsStats(porte, [
+      {...p1, id: '44444444-4444-4444-8444-444444444444'},
+      {...p2, id: '55555555-5555-4555-8555-555555555555'},
+      {...p3, id: '66666666-6666-4666-8666-666666666666'},
+    ]);
+    assert.notEqual(hashEstadoAtual({nome: 'mesa-limpa', lado: 'porte', raiz: porte.raiz}), hf,
+      'acrescentar prompt muda o hash (quantidade conta)');
+  });
+});
+
+test('studyStats.prompts malformado (não-array) não vira [] e diverge', () => {
+  comBase((base) => {
+    const opcoes = {instanteMs: INSTANTE, estudoStats: 'iniciado-congelado'};
+    const fiel = montarEstadoTravado('mesa-limpa', {...opcoes, lado: 'fiel', raiz: path.join(base, 'fiel')});
+    const porte = montarEstadoTravado('mesa-limpa', {...opcoes, lado: 'porte', raiz: path.join(base, 'porte')});
+    gravarPromptsStats(fiel, 'não é lista');
+    gravarPromptsStats(porte, 'não é lista');
+    assert.deepEqual(promptsProjetados(fiel), 'não é lista', 'prompts string não é coagido a []');
+    assert.deepEqual(promptsProjetados(porte), 'não é lista');
+    const hfString = hashEstadoAtual({nome: 'mesa-limpa', lado: 'fiel', raiz: fiel.raiz});
+    const hpString = hashEstadoAtual({nome: 'mesa-limpa', lado: 'porte', raiz: porte.raiz});
+    assert.equal(hfString, hpString, 'mesmo prompts malformado nos dois lados → mesmo hash');
+    gravarPromptsStats(porte, []);
+    assert.notEqual(hfString, hashEstadoAtual({nome: 'mesa-limpa', lado: 'porte', raiz: porte.raiz}),
+      'prompts malformado diverge de prompts: []');
+    gravarPromptsStats(porte, {quebrado: true});
+    assert.deepEqual(promptsProjetados(porte), {quebrado: true}, 'prompts objeto não é coagido a []');
+    assert.notEqual(hfString, hashEstadoAtual({nome: 'mesa-limpa', lado: 'porte', raiz: porte.raiz}));
   });
 });

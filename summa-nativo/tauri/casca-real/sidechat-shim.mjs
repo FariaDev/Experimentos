@@ -1245,7 +1245,6 @@ export function criarLateral(deps) {
     const falaUsuario = {
       role: 'user', content: [{type: 'text', text: falada}],
       ...(cadernosVisiveis.length ? {notebooks: cadernosVisiveis} : {}),
-      uuid: promptId,
     };
     anexarMensagem(descritor, falaUsuario);
     entrada.pendingUser = falaUsuario;

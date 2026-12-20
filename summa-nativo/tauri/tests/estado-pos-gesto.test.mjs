@@ -181,6 +181,19 @@ test('antes ≠ semente: par inválido nomeia o item, os dois lados e o esperado
   });
 });
 
+test('sementes divergentes entre fiel e porte: par inválido nomeia o item, os dois lados e o esperado; comparador recusa', () => {
+  comBase((base) => {
+    const fiel = ladoBase(HASH_A, HASH_C);
+    const porte = ladoBase(HASH_B, HASH_C);
+    const meta = metadadoDoParPosGesto(NOME, fiel, porte);
+    assert.equal(meta.valido, false);
+    const linha = meta.divergencias.find((d) => d.startsWith('antes:'));
+    assert.ok(linha, meta.divergencias.join('; '));
+    for (const valor of [HASH_A, HASH_B, 'esperado']) assert.ok(linha.includes(valor), linha);
+    comparadorRecusa(base, meta, 'antes:', HASH_A, HASH_B);
+  });
+});
+
 test('roteiro diferente: par inválido nomeia o item, os dois lados e o esperado; comparador recusa', () => {
   comBase((base) => {
     const fiel = ladoBase();

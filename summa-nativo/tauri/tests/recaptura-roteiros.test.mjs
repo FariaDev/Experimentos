@@ -197,3 +197,27 @@ test('b11f5/b11f8/b11f10: modo seco usa a mesma semente OPCOES_* (hash direto)',
     });
   }
 });
+
+test('b11f5/b11f8: espera pós-envio mede antesQtd e exige par novo, sem engolir timeout', () => {
+  for (const nome of ['capturar-153-b11f5.mjs', 'capturar-153-b11f8.mjs']) {
+    const fonte = readFileSync(path.join(SCRIPTS, nome), 'utf8');
+    const idxAntes = fonte.indexOf('const antesQtd = Number(await cdp.avaliar(');
+    const idxClique = fonte.indexOf("document.querySelector('#sidechat-send')?.click()");
+    assert.ok(idxAntes >= 0, `${nome}: deve medir antesQtd`);
+    assert.ok(idxAntes < idxClique, `${nome}: antesQtd é medido antes de clicar enviar`);
+    assert.match(fonte, /msgs\.length >= \$\{antesQtd \+ 2\} && !ocupado/, `${nome}: exige o par novo de mensagens`);
+    assert.doesNotMatch(fonte, /não em 45 s/, `${nome}: não engole timeout da espera pós-envio`);
+    assert.match(fonte, /const liquidou = await cdp\.esperar\('turno do lateral liquidado'/, `${nome}: espera o turno do lateral liquidado sem .catch`);
+  }
+});
+
+test('provar-tauri-b11f8: liquidação exige log da sonda e messages.length > antesQtd antes de fotografar/gravar', () => {
+  const fonte = readFileSync(path.join(SCRIPTS, 'provar-tauri-b11f8.mjs'), 'utf8');
+  assert.doesNotMatch(fonte, /d\.messages\.length >= 2/, 'sem a condição vacuosa da semente de 2 mensagens');
+  assert.match(fonte, /\/turno do lateral liquidado\//, 'espera o log da sonda');
+  const idxAntes = fonte.indexOf('const antesQtd = ');
+  const idxSpawn = fonte.indexOf('const filho = lancarAppIsolado');
+  assert.ok(idxAntes >= 0 && idxAntes < idxSpawn, 'antesQtd medido antes de lançar o app');
+  assert.match(fonte, /mensagensLaterais\(\) > antesQtd/, 'exige messages.length > antesQtd');
+  assert.match(fonte, /throw new Error\(`[^`]*não liquidou/, 'timeout falha alto, sem fotografar/gravar');
+});

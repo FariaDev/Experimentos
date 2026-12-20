@@ -207,11 +207,19 @@ test('lateral novo grava conversations/opencode-<uuid>.json igual ao da fiel e a
 
   const envio = await desk.sidechatPrompt({id, text: 'me ajude com fração'});
   assert.equal(envio.sent, true, JSON.stringify(envio));
+  const chamadaPrompt = chamadas.filter((/** @type {any} */ c) => c.metodo === 'POST' && c.rota.endsWith('/prompt')).at(-1);
+  const idMotor = String(chamadaPrompt?.corpo?.id || '');
   const descritorDepois = lerLateralDoMapa(estudo, id);
   const usuarioDescritor = descritorDepois?.messages?.filter((/** @type {any} */ m) => m.role === 'user').at(-1);
-  assert.equal(usuarioDescritor?.content?.[0]?.text, 'me ajude com fração',
-    'o descritor lateral grava a fala visível crua (falada), sem o envelope do contexto (sidechat-manager.cjs:588-606)');
-  const chamadaPrompt = chamadas.filter((/** @type {any} */ c) => c.metodo === 'POST' && c.rota.endsWith('/prompt')).at(-1);
+  assert.deepEqual(usuarioDescritor, {
+    role: 'user',
+    content: [{type: 'text', text: 'me ajude com fração'}],
+    serverId: idMotor,
+  }, 'descritor lateral grava a fala visível crua com a forma da 1.5.3 (sem uuid; sidechat-manager.cjs:588-606)');
+  assert.deepEqual(Object.keys(usuarioDescritor || {}), ['role', 'content', 'serverId'],
+    'fala do usuário no descritor lateral com os campos e ordem da 1.5.3');
+  assert.equal(Object.hasOwn(usuarioDescritor || {}, 'uuid'), false,
+    'uuid não é campo do descritor lateral persistido (sidechat-manager.cjs:605)');
   const textoFio = String(chamadaPrompt?.corpo?.text || '');
   assert.ok(textoFio.includes('[Contexto do chat lateral]'), 'o fio mantém a mensagem com o envelope');
   assert.ok(textoFio.endsWith('me ajude com fração'), 'o fio termina com a fala crua');
