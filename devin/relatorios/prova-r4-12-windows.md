@@ -47,10 +47,26 @@ Com a automação do Console estabilizada, ambos os apps chegaram aos estados **
 
 Nos dois temas, `criar_atividade` retornou sucesso nos dois apps; somente o porte retornou também “Aviso: a Mesa não conseguiu medir o quadro; a altura pode demorar a assentar.” A captura que exigia um cartão montado parou em `Error: Sem atividade publicada`. O retorno de ferramenta não comprova a renderização do cartão, da peça, do iframe ou de `piece-inspect`.
 
-### Atividade no chat — divergência observada no claro
+### Atividade no chat — divergência nos dois temas
 
 No ensaio seguinte, sem exigir que o cartão existisse para fotografar o chat, ambas as janelas mediam **910×660** e estavam com rolagem **0**. A 1.5.3 mostrou o cartão e o quadro de frações no iframe (cartão **366×80** e iframe **366×48 CSS px**, ambos em (530,195)); o porte mostrou **“Atividade não encontrada nesta sessão.”**, sem cartão nem iframe. O DOM tinha **1 × 0** cartões montados após o turno. O ramo que apresenta a nota de atividade não encontrada fica em `desk/src/activity.mjs:218–257` na referência e `summa-nativo/tauri/casca-real/src/activity.mjs:218–257` no porte; a causa para o item não ser resolvido no porte não foi isolada.
 
-Janela inteira: **9.913 / 600.600 (1,6505%)** pixels RGB diferentes, **1,6325%** com Δ máximo > 10 e **MAE 1,7026**. A duração e o texto de resposta do fake também diferem e entram nesse total; a ausência do cartão é observável separadamente. [1.5.3](prova-r4-12-windows/fiel-claro-atividade-chat.png) · [porte](prova-r4-12-windows/porte-claro-atividade-chat.png) · [diff](prova-r4-12-windows/diff-claro-atividade-chat.png).
+| Tema | Pixels RGB diferentes | Δ máximo > 10 | MAE RGB | Evidência |
+| --- | ---: | ---: | ---: | --- |
+| Claro | 9.913 / 600.600 (**1,6505%**) | 1,6325% | 1,7026 | [1.5.3](prova-r4-12-windows/fiel-claro-atividade-chat.png) · [porte](prova-r4-12-windows/porte-claro-atividade-chat.png) · [diff](prova-r4-12-windows/diff-claro-atividade-chat.png) |
+| Escuro | 9.912 / 600.600 (**1,6503%**) | 1,6332% | 1,9534 | [1.5.3](prova-r4-12-windows/fiel-escuro-atividade-chat.png) · [porte](prova-r4-12-windows/porte-escuro-atividade-chat.png) · [diff](prova-r4-12-windows/diff-escuro-atividade-chat.png) |
+
+A duração e a resposta textual do fake também diferem e entram nos totais; a ausência do cartão é observável separadamente.
+
+### Peça e `piece-inspect` — divergências nos dois temas
+
+Em perfis novos e isolados, após a atividade sintética, a 1.5.3 publicou **Busca linear sintética**; no porte, `criar_peca` retornou **“A análise da peça não voltou em 10000 ms.”** (timeout em `summa-nativo/tauri/casca-real/shim-boot.mjs:4911`) e o chat mostrou “Atividade não encontrada nesta sessão.” Os dois PNGs de cada tema medem **910×660**. A rolagem automática após o turno ficou em **271 × 149 CSS px** (referência × porte) na coluna; os diffs de janela abaixo registram a divergência final, não são comparações no mesmo scroll nem do iframe da peça.
+
+| Tema | Pixels RGB diferentes | Δ máximo > 10 | MAE RGB | Evidência |
+| --- | ---: | ---: | ---: | --- |
+| Claro | 25.635 / 600.600 (**4,2682%**) | 4,2459% | 2,0854 | [1.5.3](prova-r4-12-windows/fiel-claro-peca-chat.png) · [porte](prova-r4-12-windows/porte-claro-peca-chat.png) · [diff](prova-r4-12-windows/diff-claro-peca-chat.png) |
+| Escuro | 25.636 / 600.600 (**4,2684%**) | 4,2489% | 2,4636 | [1.5.3](prova-r4-12-windows/fiel-escuro-peca-chat.png) · [porte](prova-r4-12-windows/porte-escuro-peca-chat.png) · [diff](prova-r4-12-windows/diff-escuro-peca-chat.png) |
+
+`ver_peca` com a definição em memória retornou **1 imagem de 800×156**, dois passos e dois quadros-chave na 1.5.3 ([claro](prova-r4-12-windows/fiel-claro-piece-inspect.png), [escuro](prova-r4-12-windows/fiel-escuro-piece-inspect.png); captura da referência em `desk/activity-preview.cjs:254`). O porte retornou **0 imagens** em ambos os temas: `casca_mesa_imprimir: a janela escondida não abriu (invalid window url: data URLs are not supported without the \`webview-data-url\` feature.).` (`summa-nativo/tauri/src-tauri/src/impressao.rs:129,179`). Sem imagem do porte, não há diff de `piece-inspect`; sem peça publicada no porte, não há par do iframe em tela.
 
 Nenhum código do aplicativo, critério ou marcação de paridade foi alterado.
