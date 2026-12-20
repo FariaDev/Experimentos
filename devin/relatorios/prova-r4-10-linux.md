@@ -20,7 +20,7 @@ No repouso, ambos mostram “O tutor está desligado.”, “Chamar o tutor”, 
 
 - **Foco, envio e Ligar:** ambos mostram “O OpenCode não está instalado.” na coluna. A fiel oferece “Instalar o OpenCode”, “Ver o log” e “Configurações do tutor”; o porte oferece “Chamar de novo” e “Ver o log”. O envio conserva o texto na fila nos dois. Após Ligar, o foco ficou em `state-opencode-install` na fiel e `connect` no porte; as capturas incluem as ajudas que ficaram visíveis após o gesto.
 - **Troca de sessão:** a fiel muda para o estado de recusa na coluna; o porte preserva o convite do Tutor desligado e mostra a recusa num toast. Não tratei essa diferença funcional como antialiasing.
-- **Conferir (`#check`):** na bancada sem janela de escrita nem Ambitus ativo, ficou visível e desabilitado, com “Conferir Xournal++ indisponível neste computador” nos dois apps. A largura no repouso mediu 75,23 CSS px na fiel e 74,95 no porte, por 32 px de altura. Isso não exercita Conferir com captura disponível e não resolve as 17 falhas por tema citadas na auditoria.
+- **Conferir (`#check`):** na bancada sem janela de escrita nem Ambitus ativo, ficou visível e desabilitado, com “Conferir Xournal++ indisponível neste computador” nos dois apps. A largura no repouso mediu 75,23 CSS px na fiel e 74,95 no porte, por 32 px de altura; a abertura do menu Anexar preservou esse estado nos dois temas. Isso não exercita Conferir com captura disponível e não resolve as 17 falhas por tema citadas na auditoria.
 
 | Gesto | Tema | Fiel | Porte | Diff | Pixels diferentes / 770.000 | Fortes |
 | --- | --- | --- | --- | --- | ---: | ---: |
@@ -32,6 +32,8 @@ No repouso, ambos mostram “O tutor está desligado.”, “Chamar o tutor”, 
 | Ligar | Escuro | [1.5.3](prova-r4-10-linux-capturas/ligar-fiel-escuro.png) | [Tauri](prova-r4-10-linux-capturas/ligar-porte-escuro.png) | [PNG](prova-r4-10-linux-capturas/ligar-diff-escuro.png) | 29.413 (3,8199%) | 21.911 |
 | Troca | Claro | [1.5.3](prova-r4-10-linux-capturas/troca-fiel-claro.png) | [Tauri](prova-r4-10-linux-capturas/troca-porte-claro.png) | [PNG](prova-r4-10-linux-capturas/troca-diff-claro.png) | 42.349 (5,4999%) | 28.671 |
 | Troca | Escuro | [1.5.3](prova-r4-10-linux-capturas/troca-fiel-escuro.png) | [Tauri](prova-r4-10-linux-capturas/troca-porte-escuro.png) | [PNG](prova-r4-10-linux-capturas/troca-diff-escuro.png) | 43.069 (5,5934%) | 30.057 |
+| Anexar / Conferir | Claro | [1.5.3](prova-r4-10-linux-capturas/anexar-fiel-claro.png) | [Tauri](prova-r4-10-linux-capturas/anexar-porte-claro.png) | [PNG](prova-r4-10-linux-capturas/anexar-diff-claro.png) | 23.769 (3,0869%) | 11.343 |
+| Anexar / Conferir | Escuro | [1.5.3](prova-r4-10-linux-capturas/anexar-fiel-escuro.png) | [Tauri](prova-r4-10-linux-capturas/anexar-porte-escuro.png) | [PNG](prova-r4-10-linux-capturas/anexar-diff-escuro.png) | 25.687 (3,3360%) | 12.828 |
 
 ## Linha 32 — temas claro e escuro: diferem
 
