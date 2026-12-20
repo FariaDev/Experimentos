@@ -75,6 +75,26 @@ test('N36: ehAltSemRepetir só aceita o Alt isolado, sem repetição nem modific
   assert.equal(ehAltSemRepetir('Alt'), false);
 });
 
+test('Linux: Alt na barra própria não disputa o menu ≡; a barra do sistema continua recebendo Alt', () => {
+  const alvo = criarAlvoTecladoFalso({navigator: {platform: 'Linux x86_64'}});
+  const invocador = criarInvocadorMenuAltFalso();
+  let modo = 'overlay';
+  instalarMenuAlt({invocar: invocador.invocar, alvo, modoBarra: () => modo});
+  const alt = () => {
+    alvo.disparar('keydown', {key: 'Alt'});
+    alvo.disparar('keyup', {key: 'Alt'});
+  };
+  alt();
+  alvo.disparar('mousedown', {button: 0});
+  assert.deepEqual(invocador.comandos, [], 'o renderer é o único dono do Alt na barra própria');
+  modo = 'system';
+  alt();
+  assert.deepEqual(invocador.comandos, [
+    ['casca_menu_alt', {evento: 'keydown', tecla: 'Alt'}],
+    ['casca_menu_alt', {evento: 'keyup', tecla: 'Alt'}],
+  ]);
+});
+
 test('N36: Alt apertado e solto isolado chama casca_menu_alt em keydown e keyup', async () => {
   const alvo = criarAlvoTecladoFalso();
   const invocador = criarInvocadorMenuAltFalso();
