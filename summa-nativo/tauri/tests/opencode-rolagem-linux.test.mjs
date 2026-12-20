@@ -110,7 +110,7 @@ test('harness fiel 1.5.3 Linux do popover: argumentos, constantes e fonte (puro)
   assert.throws(() => lerArgumentosFielRolagemLinux(['--desk', '/tmp/ref153', '--timeout-ms', '0']), /--timeout-ms="0"; esperado número de ms > 0/);
 
   assert.deepEqual(BOUNDS_ROLAGEM, {x: 40, y: 50, width: 1100, height: 700}, 'mesma janela do harness do porte');
-  assert.equal(DPR_FIEL_ROLAGEM, 1, 'DPR 1 como o Xvfb :97 do porte');
+  assert.equal(DPR_FIEL_ROLAGEM, 1, 'DPR 1 como o Xvfb :95 do porte');
   assert.equal(MODELOS_FAKE_ROLAGEM, '60', 'catálogo fake largo o bastante para rolar');
 
   const fonte = ler('scripts/capturar-153-opencode-rolagem-linux.mjs');
@@ -177,7 +177,7 @@ test('workflow: medição da barra fina só no dispatch manual, com a fiel 1.5.3
     'passo chama o harness Linux do porte');
   assert.match(workflow, /node scripts\/capturar-153-opencode-rolagem-linux\.mjs --desk "\$DESK" --tema "\$tema" --saida provas-rolagem-linux/,
     'passo chama o harness Linux da fiel 1.5.3 no mesmo gate');
-  assert.match(workflow, /Xvfb :97 -screen 0 1600x1000x24 -dpi 96/, 'Xvfb próprio da medição do porte');
+  assert.match(workflow, /Xvfb :95 -screen 0 1600x1000x24 -dpi 96/, 'Xvfb próprio da medição do porte (:95, sem colidir com o :97 da fiel do tutor)');
   assert.match(workflow, /Xvfb :96 -screen 0 1600x1000x24 -dpi 96/, 'Xvfb próprio da medição da fiel');
   assert.match(workflow, /cat provas-rolagem-linux\/resumo-\*\.json >> "\$GITHUB_STEP_SUMMARY"/, 'resumo do porte no sumário');
   assert.match(workflow, /cat provas-rolagem-linux\/fiel-resumo-\*\.json >> "\$GITHUB_STEP_SUMMARY"/, 'resumo da fiel no sumário');

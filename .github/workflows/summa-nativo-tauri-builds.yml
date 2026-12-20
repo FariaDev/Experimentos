@@ -940,12 +940,13 @@ jobs:
           command -v xdotool >/dev/null || { echo "BLOQUEIO: xdotool indisponível"; exit 1; }
           BIN="$GITHUB_WORKSPACE/summa-nativo/tauri/src-tauri/target/debug/summa-nativo-tauri"
           test -x "$BIN" || { echo "BLOQUEIO: binário debug ausente em $BIN"; exit 1; }
-          # Xvfb próprio (:97): 1600x1000 a 96 dpi (DPR 1) comporta a
-          # janela 1100×700 na posição da semente (40,50).
-          Xvfb :97 -screen 0 1600x1000x24 -dpi 96 -nolisten tcp -ac -noreset > /tmp/xvfb-rolagem-linux.log 2>&1 &
+          # Xvfb próprio (:95): 1600x1000 a 96 dpi (DPR 1) comporta a
+          # janela 1100×700 na posição da semente (40,50). :95 e não :97
+          # porque o passo da fiel do tutor (linha 858) usa :97 no mesmo job.
+          Xvfb :95 -screen 0 1600x1000x24 -dpi 96 -nolisten tcp -ac -noreset > /tmp/xvfb-rolagem-linux.log 2>&1 &
           XVFB_PID=$!
           trap 'kill "$XVFB_PID" 2>/dev/null || true' EXIT
-          export DISPLAY=:97
+          export DISPLAY=:95
           for tentativa in $(seq 1 40); do
             xrandr --query >/dev/null 2>&1 && break
             sleep 0.25
