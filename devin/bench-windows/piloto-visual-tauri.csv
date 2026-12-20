@@ -1,0 +1,16 @@
+alvo,rodada,metrica,valor,unidade,processos,webviews,largura_css,altura_css,dpr,webview2
+tauri,0,troca_mesa_livros,243.450,ms,,,1280,800,1,159.0.4402.72
+tauri,0,troca_livros_caderno,417.169,ms,,,1280,800,1,159.0.4402.72
+tauri,0,troca_caderno_livre,250.268,ms,,,1280,800,1,159.0.4402.72
+tauri,0,troca_livre_livros,149.201,ms,,,1280,800,1,159.0.4402.72
+tauri,0,troca_livros_livre,283.237,ms,,,1280,800,1,159.0.4402.72
+tauri,0,troca_livre_caderno,239.126,ms,,,1280,800,1,159.0.4402.72
+tauri,0,troca_caderno_livros,149.124,ms,,,1280,800,1,159.0.4402.72
+tauri,0,troca_livros_mesa,282.276,ms,,,1280,800,1,159.0.4402.72
+tauri,0,troca_mesa_caderno,199.307,ms,,,1280,800,1,159.0.4402.72
+tauri,0,troca_caderno_mesa,200.003,ms,,,1280,800,1,159.0.4402.72
+tauri,0,troca_mesa_livre,250.374,ms,,,1280,800,1,159.0.4402.72
+tauri,0,troca_livre_mesa,1965.256,ms,,,1280,800,1,159.0.4402.72
+tauri,0,troca_mesa_plano,199.586,ms,,,1280,800,1,159.0.4402.72
+tauri,0,troca_mesa_ajustes,282.484,ms,,,1280,800,1,159.0.4402.72
+tauri,0,memoria_pos_telas,176.320,MiB,10,7,,,,159.0.4402.72
