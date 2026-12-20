@@ -19,6 +19,17 @@ Para a linha 341, o único modo anunciado pelo monitor virtual foi **1600×1200 
 
 Na nova checagem, `Set-DisplayResolution -Force` rejeitou **1920×1200** e **1600×1440** com “The settings you specified are not supported by your video device(s).” A sessão de console continuou com uma única tela ativa (`DISPLAY2`, 1600×1200); o listener RDP não tinha sessão gráfica conectada nem forneceu um segundo monitor. Não alterei os mínimos dos builds comparados.
 
+## Linha 341 — pares de streaming (sem satisfazer a condição de não sobreposição)
+
+O harness voltou a executar no Console WebView2 após serializar e identificar as respostas UI Automation. A 1.5.3 preserva os limites salvos quando a barra do título cabe na área útil (`desk/lib.cjs:64–76`); usei esse posicionamento salvo para a janela de referência e repliquei a regra na colocação do porte. Os retângulos Win32 medidos foram (12, 30, 910, 660) e (682, 515, 910, 660). As janelas se sobrepõem em **240×175 px**; os PNGs individuais foram obtidos com `PrintWindow`, não com um recorte de uma janela coberta. **A condição de duas janelas inteiras sem sobreposição não foi satisfeita nesta VM.**
+
+| Tema | Pixels RGB diferentes | Δ máximo > 10 | MAE RGB | Evidência |
+| --- | ---: | ---: | ---: | --- |
+| Claro | 4.200 / 600.600 (**0,6993%**) | 0,6836% | 0,6323 | [1.5.3](prova-r4-12-windows/fiel-claro-streaming.png) · [porte](prova-r4-12-windows/porte-claro-streaming.png) · [diff](prova-r4-12-windows/diff-claro-streaming.png) |
+| Escuro | 4.207 / 600.600 (**0,7005%**) | 0,6856% | 0,6693 | [1.5.3](prova-r4-12-windows/fiel-escuro-streaming.png) · [porte](prova-r4-12-windows/porte-escuro-streaming.png) · [diff](prova-r4-12-windows/diff-escuro-streaming.png) |
+
+Nos dois temas, os apps estavam no mesmo trecho parcial (322 caracteres na área de mensagens). Viewport **908×659 CSS px**, DPR 1; em ambos, coluna **390×575** em (518,44), sessão **264×24**, chip automático **106,89×24**, “O tutor está pensando…” **380×18**, Parar **67,66×32** e KaTeX de bloco **356×52,94**. O Markdown, a fórmula em bloco e os controles aparecem nas imagens. A fórmula inline existe no DOM de ambos, mas ficou acima do recorte visível; no claro, o contador de espera também difere em 1 s nas capturas. Os percentuais medem estes pares, não demonstram paridade integral.
+
 ## Linha 993 — card inicial, tema escuro
 
 O DevTools embutido com UI Automation permitiu verificar o texto e as caixas do DOM no porte. Captura sequencial das duas janelas via `CopyFromScreen`, no mesmo retângulo do desktop e sem oclusão. A janela mede **910×660 px**, com viewport **908×659 CSS px** em DPR 1. A coluna do Tutor mede **390×575 CSS px** em ambos os lados, em (518, 44). O primeiro quiz tem caixa idêntica: (530, 94), **356×175,5 CSS px**; texto, opções e botões coincidem.
