@@ -373,7 +373,7 @@ test('porte b11sel tinta: um arrasto por ciclo, limpa no branco e refaz sem o sn
     'um único arrasto por tentativa no bloco da tinta');
   assert.match(fonte, /const pontoBranco = \{x: Math\.round\(pronta\.linha\.x \+ pronta\.linha\.w \/ 2 \+ 32\), y: Math\.round\(pronta\.linha\.y\)\};/,
     'ponto de limpeza no branco à direita da linha, dentro de .pdf-page e fora dos spans');
-  assert.match(bloco, /clicarPonto\(pid, pontoBranco, pronta\.innerW, pronta\.innerH\);\n\s+await esperar\(500\);\n\s+arrastarSelecao\(/,
+  assert.match(bloco, /clicarPonto\(pid, pontoBranco, pronta\.innerW, pronta\.innerH\);\r?\n\s+await esperar\(500\);\r?\n\s+arrastarSelecao\(/,
     'antes de cada arrasto limpa a seleção com clique no branco');
   assert.match(bloco, /gestos\(pid, \['key', 'esc'\]\)/, 'fecha com Esc o diálogo aberto com quote ruim');
   assert.match(bloco, /gestos\(pid, \['cmdshift', '45'\]\)/, 'reabre o diálogo com ⌘⇧N no ciclo');
