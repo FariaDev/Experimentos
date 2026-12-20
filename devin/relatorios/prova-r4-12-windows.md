@@ -47,4 +47,10 @@ Com a automação do Console estabilizada, ambos os apps chegaram aos estados **
 
 Nos dois temas, `criar_atividade` retornou sucesso nos dois apps; somente o porte retornou também “Aviso: a Mesa não conseguiu medir o quadro; a altura pode demorar a assentar.” A captura que exigia um cartão montado parou em `Error: Sem atividade publicada`. O retorno de ferramenta não comprova a renderização do cartão, da peça, do iframe ou de `piece-inspect`.
 
+### Atividade no chat — divergência observada no claro
+
+No ensaio seguinte, sem exigir que o cartão existisse para fotografar o chat, ambas as janelas mediam **910×660** e estavam com rolagem **0**. A 1.5.3 mostrou o cartão e o quadro de frações no iframe (cartão **366×80** e iframe **366×48 CSS px**, ambos em (530,195)); o porte mostrou **“Atividade não encontrada nesta sessão.”**, sem cartão nem iframe. O DOM tinha **1 × 0** cartões montados após o turno. O ramo que apresenta a nota de atividade não encontrada fica em `desk/src/activity.mjs:218–257` na referência e `summa-nativo/tauri/casca-real/src/activity.mjs:218–257` no porte; a causa para o item não ser resolvido no porte não foi isolada.
+
+Janela inteira: **9.913 / 600.600 (1,6505%)** pixels RGB diferentes, **1,6325%** com Δ máximo > 10 e **MAE 1,7026**. A duração e o texto de resposta do fake também diferem e entram nesse total; a ausência do cartão é observável separadamente. [1.5.3](prova-r4-12-windows/fiel-claro-atividade-chat.png) · [porte](prova-r4-12-windows/porte-claro-atividade-chat.png) · [diff](prova-r4-12-windows/diff-claro-atividade-chat.png).
+
 Nenhum código do aplicativo, critério ou marcação de paridade foi alterado.
