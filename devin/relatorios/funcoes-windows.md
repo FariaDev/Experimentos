@@ -15,9 +15,11 @@ Com perfil novo, inicie o assistente, pule a explicação, digite `TesouraViolet
 | --- | --- |
 | Abriu o seletor nativo `Select Folder` (janela Win32 `#32770`, do processo Electron). Cancelei e a primeira abertura continuou na etapa PDFs, ainda com `TesouraVioleta`. | O processo encerrou **2/2** vezes com `app exit: 3221225477` (`0xC0000005`), antes de selecionar uma pasta. Reproduzi em dois perfis novos: por UI Automation em pt-BR e por clique de mouse em en-US. |
 
-Não identifiquei a causa nem testei o build release. A captura do porte documenta o controle acionado; a saída do processo, e não a captura, comprova o encerramento.
+Não identifiquei a causa. A captura do porte documenta o controle acionado; a saída do processo, e não a captura, comprova o encerramento.
 
 **Alternativa por arraste, na mesma etapa:** arrastei `TesouraVioleta.pdf` do Explorer para o centro da área de soltar, com mouse, nos dois builds instalados. A 1.5.3 exibiu `1 PDF encontrado · TesouraVioleta.pdf` e habilitou **Continuar**. No porte a janela permaneceu aberta, mas `The PDF folder is missing.` e **Continue** desabilitado permaneceram; o log registrou `solto caminhos=1` e `desk.pdfSoltado "fora dos leitores …"`. O log confirma que o arraste chegou ao porte; não é prova de que a importação pelo leitor da matéria também falhe.
+
+**Release NSIS:** `npm.cmd run tauri -- build --bundles nsis` concluiu o perfil otimizado em 2 min 35 s; instalador de 10,87 MiB, instalação `/S` com retorno `0`. O executável instalado foi distinto do debug (27.174.912 contra 38.869.504 bytes). Em **2/2** perfis virgens isolados, o release encerrou na primeira abertura, antes de qualquer clique, com `app exit: 3221225477` (`0xC0000005`); a última mensagem da casca foi `desk.firstRunDefaults`. Esse resultado **não** confirma que os gestos de seletor/arraste reproduzam em release: não cheguei à etapa PDFs nessas duas aberturas. A causa do encerramento na abertura não foi determinada.
 
 ## Execução inicial
 
