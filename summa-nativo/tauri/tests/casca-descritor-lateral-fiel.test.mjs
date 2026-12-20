@@ -207,6 +207,14 @@ test('lateral novo grava conversations/opencode-<uuid>.json igual ao da fiel e a
 
   const envio = await desk.sidechatPrompt({id, text: 'me ajude com fração'});
   assert.equal(envio.sent, true, JSON.stringify(envio));
+  const descritorDepois = lerLateralDoMapa(estudo, id);
+  const usuarioDescritor = descritorDepois?.messages?.filter((/** @type {any} */ m) => m.role === 'user').at(-1);
+  assert.equal(usuarioDescritor?.content?.[0]?.text, 'me ajude com fração',
+    'o descritor lateral grava a fala visível crua (falada), sem o envelope do contexto (sidechat-manager.cjs:588-606)');
+  const chamadaPrompt = chamadas.filter((/** @type {any} */ c) => c.metodo === 'POST' && c.rota.endsWith('/prompt')).at(-1);
+  const textoFio = String(chamadaPrompt?.corpo?.text || '');
+  assert.ok(textoFio.includes('[Contexto do chat lateral]'), 'o fio mantém a mensagem com o envelope');
+  assert.ok(textoFio.endsWith('me ajude com fração'), 'o fio termina com a fala crua');
   const nativoDepois = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
   const ladoTurno = JSON.parse(fs.readFileSync(`${arquivo}.turn`, 'utf8'));
   assert.equal(nativoDepois.nativeEstablished, false, 'o aceite não reescreve o descritor: o turno mora no .turn (conversations.cjs:200-202,368-373)');
@@ -215,6 +223,8 @@ test('lateral novo grava conversations/opencode-<uuid>.json igual ao da fiel e a
   assert.equal(ladoTurno.nativeEstablished, true, 'nativeEstablished vira true no aceite no .turn (native-persistence.cjs:52-54)');
   assert.equal(ladoTurno.pendingMessages.length, 1, 'fala aceita pendente no .turn (conversation-turn.cjs:207-218)');
   assert.ok(ladoTurno.pendingMessages[0].content[0].text.includes('me ajude com fração'));
+  assert.ok(ladoTurno.pendingMessages[0].content[0].text.includes('[Contexto do chat lateral]'),
+    'o .turn mantém a mensagem com o envelope (só o descritor grava falada crua)');
   assert.equal(ladoTurno.nativeTurns.length, 1, 'nativeTurns no .turn (native-persistence.cjs:78-86)');
   assert.equal(ladoTurno.pendingMessages[0].uuid, ladoTurno.delivery.id, 'identidade local é a mesma da entrega');
   assert.equal(ladoTurno.nativeTurns[0].user, ladoTurno.delivery.id);

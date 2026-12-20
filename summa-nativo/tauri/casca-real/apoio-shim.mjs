@@ -1538,14 +1538,6 @@ export function criarMetodosTutor(deps) {
         serverId, text: texto, files: imagens, modelo: String(modelo || ''),
         ...(messageIdServidor ? {messageId: messageIdServidor} : {}),
       };
-      /* O contexto só conta como enviado no aceite; a etiqueta da sessão
-         ganha o começo da conversa para a biblioteca (o preview do host). */
-      if (!descricao.preview && textoBase.trim()) {
-        const previa = umaLinha(textoBase).slice(0, 120);
-        descricao.preview = previa;
-        try { await sessoes.atualizarDescritor(descricao.path, {preview: previa}); }
-        catch (erro) { registrarErroDescritor(descricao.id, erro); }
-      }
       /* O runId interno é o attemptId do renderer (a Mesa casa o turno pelo
          runId); o id do fio (`corpo.id`) é só o que o servidor ordena — medido:
          com ele no lugar do attemptId, runId divergia (xournal-e2e). O
