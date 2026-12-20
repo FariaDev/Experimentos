@@ -9,6 +9,8 @@
 
 ## Atalhos de aplicação, menu e captura
 
+O quadro abaixo é o inventário inicial. Os vereditos atualizados e os contextos que ainda faltam estão na matriz de execução.
+
 | Atalho no macOS | Ação e contexto da 1.5.3 | Fonte na tag | macOS (Electron × Tauri) |
 | --- | --- | --- | --- |
 | ⌘K | Buscar ações; testar com o documento principal e com GeoGebra focado, quando só o menu recebe o gesto | `desk/desk-menu.cjs:12,97–98`; `desk/src/palette-boot.mjs:13–23`; `desk/src/command-palette.mjs:326–340`; `desk/src/main.mjs:772–774` | Pendente |
@@ -178,6 +180,7 @@ Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verific
 | Enter | Recorte de imagem ativo, após aumentar a largura | Aplicou o recorte: a área de recorte sumiu, o botão voltou ao foco e a geometria da prévia mudou. | Mesmas alterações de foco e geometria. | igual |
 | = / + / − / 0 | Prévia de imagem aberta | = mudou de ajuste para 200%; + manteve 200% nessa sequência; − voltou ao ajuste e 0 o manteve. | Mesma sequência dos níveis expostos na árvore AX. | igual |
 | = / + / − / 0 | Livros, leitor de livro sintético | Indicador de zoom: 100% → 125% → 150% → 125% → 100%. | Mesma sequência de níveis. | igual |
+| ↓ / Espaço / PageDown | Livros, leitura ativa no primeiro passo, com um perfil novo por tecla | Cada tecla avançou e gravou o passo 2 da página 1. | Cada tecla gravou o mesmo avanço. | igual |
 | Esc | Livros, Sumário aberto | Fechou o sumário e devolveu foco a «Sumário». | Mesmo fechamento e foco. | igual |
 | Esc | Livros, menu Marcas aberto | Fechou o menu e devolveu foco a «Marcas». | Mesmo fechamento e foco. | igual |
 | Esc | Livros, Mais opções aberto | Fechou as opções e devolveu foco a «Mais opções do livro». | Mesmo fechamento e foco. | igual |
@@ -187,6 +190,23 @@ Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verific
 | ↓ / ↑ / Home / End | Anexar do chat lateral | ↓ no gatilho abriu o menu em «Imagem»; ↑ e End, a partir de «Imagem», focaram «Conferir Xournal++»; Home manteve «Imagem». | Mesmas opções e destinos do foco. | igual |
 | Tab | Menu Anexar do chat lateral aberto em «Imagem» | Fechou o menu e focou «Redimensionar o tutor». | Fechou o menu e retornou à área web, sem focar o separador. | diferente — destino do foco no fechamento. |
 | Esc | Menu Anexar do chat lateral aberto em «Imagem» | Fechou o menu e restaurou o foco em «Anexar». | Mesmo fechamento e foco. | igual |
+| Enter | Seletor de sessões, com a sessão atual como única opção | Confirmou a sessão, fechou a lista e devolveu o foco ao título. | Mesmo fechamento e foco. | igual |
+| Espaço / Enter / ↑ / ↓ | Seletor de material fechado, foco em «Documento de Enunciado» | Cada tecla abriu a lista com o PDF sintético como opção inicial. | Cada tecla abriu a mesma lista; o AX apontou para a busca, não para a opção ativa. | igual — mesma abertura; a representação AX difere. |
+| Esc | Seletor de material aberto | Fechou a lista e devolveu foco a «Documento de Enunciado». | Mesmo fechamento e foco. | igual |
+| Enter | Busca do seletor de material, filtrada para o PDF sintético | Confirmou o PDF da lista e retornou ao gatilho. | Mesmo fechamento e foco, com o mesmo PDF no seletor. | igual |
+| ⌘D | Seletor de modelos, Big Pickle ativo | Marcou Big Pickle como favorito, sem trocar o modelo da sessão. | Marcou o mesmo favorito, sem trocar o modelo da sessão. | igual |
+| ⌘⇧D | Seletor de modelos, Big Pickle ativo e já favoritado | Salvou Big Pickle como modelo padrão; na amostra AX imediata, ainda não mostrava a marca «Padrão». | Salvou o mesmo modelo padrão; a marca já aparecia na amostra AX imediata. | igual — mesmo padrão persistido; a indicação AX imediata não coincidiu. |
+| Enter | Seletor de modelos, Big Pickle ativo | Selecionou Big Pickle e manteve a lista aberta. | Selecionou o mesmo modelo e manteve a lista aberta. | igual |
+| Esc | Seletor de modelos aberto | Fechou a lista e devolveu o foco ao indicador de modelo. | Mesmo fechamento e foco. | igual |
+| Esc | Remapeamento, gravação de Modo mini ativa | Cancelou a gravação sem trocar ⌘⇧M nem fechar o editor. | Mesmo cancelamento e atalho preservado. | igual |
+| ⌘K | Remapeamento, tentativa de atribuir à ação Modo mini | Não concluiu a gravação e não abriu a paleta. | Também manteve a gravação ativa, sem abrir a paleta. | igual |
+| ⌃⌥⇧M | Remapeamento, gravação de Modo mini ativa | Encerrou a gravação e exibiu ⌃⌥⇧M como atalho atual. | Mesma alteração exibida no editor. | igual |
+| Esc | Remapeamento, editor aberto sem gravação ativa | Fechou o editor. | Também fechou o editor. | igual |
+| ⌃⌥⇧M | Modo mini remapeado, foco no composer | Encolheu a janela de 1100×700 para 360×480. | Mesma transição para a janela mini. | igual |
+| ⌘⇧M | Modo mini já ativo, após remapeamento para ⌃⌥⇧M | O atalho antigo não desativou o modo mini. | Também permaneceu em modo mini. | igual |
+| Enter / Espaço | Botão de edição do item sintético na fila | As duas teclas abriram a edição e focaram o campo com o texto do item. | Mesmo resultado para as duas teclas. | igual |
+| Enter | Fila, campo de edição com texto alterado | Salvou «segundo item sintetico», fechou a edição e voltou ao composer. | Mesmo texto persistido e mesmo destino de foco. | igual |
+| Esc | Fila, campo de edição com nova alteração não confirmada | Fechou a edição, voltou ao composer e preservou «segundo item sintetico» em disco. | Mesmo descarte da edição, foco e texto persistido. | igual |
 | Enter | Buscar das Configurações, com consulta digitada | Manteve o campo focado e a consulta, sem confirmar o painel. | Mesmo resultado. | igual |
 | Tab / ⇧Tab | Buscar das Configurações, com consulta digitada | Tab avançou até a aba Matérias; ⇧Tab voltou à busca. | Mesma ordem de foco. | igual |
 | Esc | Buscar das Configurações, com consulta digitada e selecionada | Limpou a consulta e manteve o painel e o foco na busca. | Mesmo resultado. | igual — com consulta; os casos de campo vazio estão separados. |
@@ -205,8 +225,19 @@ Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verific
 | Home / End | Passeio da primeira abertura, a partir do primeiro quadro | Home manteve «Abra o material»; End foi para «Onde está o quê». | Mesmos quadros. | igual |
 | Enter | Primeira abertura, campo Nome da matéria preenchido | Avançou para a etapa de escolher a pasta. | Avançou para a mesma etapa. | igual |
 
-### Cobertura ainda pendente
+### Bloqueios e cobertura pendente
 
-- **Bloqueio externo — GeoGebra focado (`⌘K` e `⌘⇧G`)**: nova consulta ao pacote 5.4.932.1 fixado pela referência intacta retornou HTTP 404. Não foi usado outro pacote para substituir a dependência.
-- Primeira abertura: a letra A manteve o quadro nos dois no instante da sonda, mas não se mediu a pausa do avanço automático; o Enter de criação não foi exercitado com a etapa final pronta.
-- Ainda faltam os pares para menu/modelo/material/sessões onde não se confirmou o mesmo foco, remapeamento, fila e interrupção de resposta, Livro, chat lateral (inclusive colagem de imagem), Quadro, controles de opções, seleção e demais camadas de Esc, parte do CodeMirror e os demais contextos não cobertos acima.
+| Atalho | Contexto | Electron v1.5.3 | Tauri | Veredito |
+| --- | --- | --- | --- | --- |
+| ⌘K | GeoGebra focado | Não executado: pacote 5.4.932.1 fixado na referência retorna HTTP 404. | Sem par com o GeoGebra fixado. | bloqueado — HTTP 404 externo |
+| ⌘⇧G | GeoGebra focado | Não executado: mesmo pacote fixado retorna HTTP 404. | Sem par com o GeoGebra fixado. | bloqueado — HTTP 404 externo |
+
+O pacote do GeoGebra não foi substituído. As lacunas a seguir não são bloqueios externos nem resultados de paridade:
+
+- **Quadro:** a atividade sintética «Busca linear» ficou visível na referência, mas a sonda do porte abortou antes de publicar a peça: a guarda não encontrou a matéria sintética «Estudo (B.1)» no DOM, inclusive com a semente B.11 do porte. Não há par para ←/→/Home/End nas abas ou no roteiro, nem para Enter no campo do roteiro.
+- **Seletores:** faltou conferir a opção ativa de ↑/↓ (modelos e sessões) e ↑/↓/Home/End (material) no porte: o AX reportou o campo de busca, enquanto na referência reportou a opção ativa. O Enter pareado confirma a seleção indicada na tabela, não toda a navegação. O ↓ no gatilho do modelo e Esc com o seletor de sessões aberto ainda não têm par.
+- **Remapeamento:** gravação, cancelamento e disparo pareados acima; faltam a persistência após reiniciar e a restauração por teclado.
+- **Chat lateral:** anexos e rascunho pareados acima; faltam o Enter de resposta livre, os menus internos e a rolagem manual durante resposta. Os testes não exercitaram interrupção durante uma resposta.
+- **Livros:** não há par confirmado para Enter no exercício, Enter/⇧Enter em notas e tutor, nem Esc no popover do tutor.
+- **Primeira abertura:** a letra A manteve o quadro nos dois no instante da sonda, mas não se mediu a pausa do avanço automático. O Enter de criação não foi exercitado com a etapa final pronta.
+- **Demais casos:** ainda falta terminar os menus internos, sugestões de comandos/menções, opções e campos de configurações/Livre/provedores, camadas específicas de Esc, rolagem do chat e as variantes do CodeMirror que não aparecem na matriz.
