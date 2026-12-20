@@ -2,7 +2,7 @@
 /* Regressão macOS: a barra de rolagem clássica do WKWebView
    (-AppleShowScrollBars Always) não pode encolher a viewport CSS de
    material-print.html nem deslocar a margem esquerda do PDF impresso.
-   Compara Always vs WhenScrolling contra a margem da 1.5.3 (45 pt ±3 pt)
+   Compara Always vs WhenScrolling contra a margem da 1.5.3 (45,00 pt)
    e exige paginação intacta (5 folhas, mesmo ultimoPorFolha). */
 import assert from 'node:assert/strict';
 import {existsSync, readFileSync} from 'node:fs';
@@ -112,5 +112,10 @@ test('macOS WKWebView: margem esquerda do PDF não muda com -AppleShowScrollBars
   assert.ok(
     Math.abs(whenScrolling.inicioXMedianoPt - ref.inicioXMedianoPt) <= ref.toleranciaInicioXPt,
     `WhenScrolling inicioXMedianoPt=${whenScrolling.inicioXMedianoPt} pt fora da margem da 1.5.3 (${ref.inicioXMedianoPt} ± ${ref.toleranciaInicioXPt} pt)`,
+  );
+  assert.deepEqual(
+    [always.inicioXMedianoPt, whenScrolling.inicioXMedianoPt],
+    [ref.inicioXMedianoPt, ref.inicioXMedianoPt],
+    'margem esquerda em pt (Always, WhenScrolling) deve casar com a 1.5.3 à centésima',
   );
 });

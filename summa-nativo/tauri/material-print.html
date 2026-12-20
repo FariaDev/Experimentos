@@ -60,6 +60,9 @@
   html[data-sem-barra-rolagem] body {
     overflow: hidden;
   }
+  /* A origem X no PDF da 1.5.3 é 45 pt (60 px CSS), não os
+     60,625 px da centralização de 178 mm na viewport de 794 px. */
+  [data-sem-barra-rolagem] .pdf-doc { margin-left: 60px; }
 }
 </style>
 </head>
