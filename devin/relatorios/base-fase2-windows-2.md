@@ -1,9 +1,11 @@
 # Base da fase 2 no Windows — rodada 2
 
-**Parcial.** O perfil padrão do porte continua bloqueado na entrada da
-Livre. Um piloto separado do porte, com outra grafia para a mesma pasta
-isolada, completou o roteiro; sem comparação pareada com a 1.5.3.
-Nenhuma alteração no produto nem em PARIDADE.md.
+**Parcial.** O porte completou dez rodadas com as seis trocas envolvendo
+Livre e memória após todas as telas, usando uma grafia alternativa do
+caminho do perfil isolado. O perfil padrão do porte continua bloqueado na
+entrada da Livre. A 1.5.3 não completou o roteiro visual, então não há
+memória pós-roteiro dela nem comparação pareada. Nenhuma alteração no
+produto nem em PARIDADE.md.
 
 Base do porte: `6384810d4ce092569d96d52cf860602cc15726dd`
 (`summa-nativo/fase-1`). Referência: instalador oficial Windows de
@@ -12,12 +14,18 @@ SHA-256 `423c2f49d5a94251f6bbb5fabcd472b628463750f96235a8ef02d0c62b2b5488`.
 Windows Server 2022 build 20348, 8 vCPU, Node 24.22.2,
 WebView2 Evergreen 159.0.4402.72.
 
-Reutilizei o [coletor da primeira rodada](https://github.com/FariaDev/Experimentos/blob/devin/base-fase2-windows/devin/relatorios/base-fase2-windows.md):
-área cliente 1280 × 800, DPR 1, perfis novos com matéria sintética e tutor
-fake. A sonda cronometra a mudança estável dos pixels em primeiro plano e
-confirma o destino pela aba selecionada; confirmação só por DOM não é
-uma amostra visual. A memória é a soma de Working Set Private da árvore
-de processos, 10 segundos depois do roteiro, com Ajustes aberto.
+Reutilizei o [coletor](../bench-windows/medir.mjs) e a
+[sonda visual](../bench-windows/visual.ps1) da
+[primeira rodada](https://github.com/FariaDev/Experimentos/blob/devin/base-fase2-windows/devin/relatorios/base-fase2-windows.md):
+tema claro, área cliente 1280 × 800, DPR 1, perfis novos com matéria
+sintética vazia e tutor fake. A sonda cronometra a mudança estável dos
+pixels em primeiro plano (três comparações seguidas com pelo menos 0,5%
+dos pixels diferentes do quadro anterior ao clique e no máximo 0,1%
+diferente do quadro precedente; capturas reduzidas a 160 × 100, limiar
+de 20 níveis por canal). Depois, exige a confirmação do destino pela UI
+Automation no porte ou pelo DOM na 1.5.3. A memória é a soma de
+`Win32_PerfRawData_PerfProc_Process.WorkingSetPrivate` da árvore de
+processos, lida 10 segundos depois do roteiro, com Ajustes aberto.
 
 ## Pilotos
 
@@ -47,6 +55,55 @@ de processos, 10 segundos depois do roteiro, com Ajustes aberto.
   grafia resolve para o runtime isolado tanto no diretório do coletor
   quanto no do binário; não muda a aplicação, o fake, a sonda, os
   limites de estabilidade nem as confirmações de destino. O piloto
-  validou 14/14 trocas e leu **198,512 MiB** com Ajustes aberto;
-  a série de dez rodadas está em coleta. Não representa a primeira
-  entrada da Livre usando o perfil padrão.
+  validou 14/14 trocas e leu **198,512 MiB** com Ajustes aberto. O caminho
+  do descritor salvo na sessão Livre do piloto começava com `/`, sem
+  letra de unidade. O ensaio não representa a entrada na Livre usando o
+  perfil padrão.
+
+## Série do porte — caminho do perfil enraizado
+
+[CSV bruto](../bench-windows/rodada-2-amostras-tauri-raiz.csv): 11
+lançamentos completos, com 14 trocas e uma leitura de memória em cada.
+A rodada 0 é aquecimento e não entra na tabela. Nas dez rodadas
+contadas, foram **140 trocas validadas, 60 envolvendo Livre**.
+A memória somou 10 processos em cada rodada (7 do WebView2
+Evergreen 159.0.4402.72). P90 por interpolação linear (tipo 7).
+
+| Troca ou métrica | n | Mediana | P90 | Mín.–máx. |
+|---|---:|---:|---:|---:|
+| Mesa → Livros (ms) | 10 | 250,7 | 274,6 | 240,7–276,2 |
+| Livros → Caderno (ms) | 10 | 416,1 | 425,6 | 399,1–433,3 |
+| Caderno → Livre (ms) | 10 | 169,3 | 316,9 | 149,4–317,8 |
+| Livre → Livros (ms) | 10 | 149,1 | 151,6 | 148,5–166,6 |
+| Livros → Livre (ms) | 10 | 183,4 | 193,2 | 179,5–220,0 |
+| Livre → Caderno (ms) | 10 | 216,2 | 233,3 | 199,0–239,8 |
+| Caderno → Livros (ms) | 10 | 149,6 | 165,8 | 148,4–169,3 |
+| Livros → Mesa (ms) | 10 | 325,0 | 336,1 | 182,3–366,7 |
+| Mesa → Caderno (ms) | 10 | 224,5 | 243,4 | 214,3–249,1 |
+| Caderno → Mesa (ms) | 10 | 150,6 | 184,4 | 149,1–199,4 |
+| Mesa → Livre (ms) | 10 | 257,8 | 269,4 | 234,1–282,5 |
+| Livre → Mesa (ms) | 10 | 296,5 | 305,3 | 282,5–312,0 |
+| Mesa → Plano (ms) | 10 | 227,1 | 235,6 | 214,7–249,4 |
+| Mesa → Ajustes (ms) | 10 | 299,0 | 324,1 | 150,6–331,4 |
+| Memória após o roteiro (MiB) | 10 | 201,955 | 204,167 | 196,176–204,895 |
+
+Para reproduzir na raiz, com `$tauri` apontando ao binário release e
+`$destino` a uma pasta ainda inexistente, no mesmo drive. Execute no
+desktop interativo, sem janelas sobrepostas:
+
+```powershell
+$env:BENCH_VISUAL = '1'
+$env:BENCH_TAURI_CASCA_COM_RAIZ = '1'
+node devin/bench-windows/medir.mjs - $tauri $destino 10
+```
+
+O roteiro cobre Mesa, Livros, Caderno, Livre, Plano e Ajustes como na
+primeira rodada Windows, sem GeoGebra. O clique que fecha Plano não é
+cronometrado. A outra grafia da pasta e o roteiro mais longo tornam esta
+série distinta da série antiga do porte sem Livre. Não use a memória
+inicial da 1.5.3 da primeira rodada como se fosse memória após todas as
+telas, nem substitua as trocas visuais da 1.5.3 por tempo de DOM. O
+coletor encerrou cada árvore por PID; a consulta CIM após a série não
+encontrou processos do cenário ou do fake. O verificador Unix do
+isolamento emitiu `AVISO_SERVE_NAO_VERIFICAVEL` no Windows, como na
+primeira rodada.
