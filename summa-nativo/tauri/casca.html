@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-2LdJiwEh8DYISd9JiMISRlilYYO8NsAHAK3WNGOmEP4=' 'wasm-unsafe-eval' 'sha256-2LdJiwEh8DYISd9JiMISRlilYYO8NsAHAK3WNGOmEP4=' 'sha256-2LdJiwEh8DYISd9JiMISRlilYYO8NsAHAK3WNGOmEP4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-nQD+w1VHN2wtwgyNZ4J1DWSizXdg/FJCMeFOqgwpuZE=' 'wasm-unsafe-eval' 'sha256-nQD+w1VHN2wtwgyNZ4J1DWSizXdg/FJCMeFOqgwpuZE=' 'sha256-nQD+w1VHN2wtwgyNZ4J1DWSizXdg/FJCMeFOqgwpuZE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -9930,14 +9930,16 @@ function criarMetodosProvedores(deps) {
     /* opencode-host.cjs:207: a chave guardada com sucesso vai ao log fiel. */
     registrarLogFiel('opencode', 'info', `chave guardada (${origem})`);
     registrarReal('opencodeKeySave', `guardada (${origem}) religa o tutor`);
-    const relink = await deps.relinkTutor().catch(() => ({relinked: false}));
-    return {ok: true, outcome: 'ok', message: MENSAGENS_DESFECHO.ok, masked: mascaraGuardada, relinked: relink.relinked === true};
+    const relink = await religarAposLogin();
+    return {ok: true, outcome: 'ok', message: MENSAGENS_DESFECHO.ok, masked: mascaraGuardada, relink};
   }
 
-  /** Religa o tutor depois de um login completo (o `relinkTutor` fiel). */
+  /** Religa o tutor depois de um login completo (o `relinkTutor` fiel).
+   *  @returns {Promise<{relinked: boolean, busy?: true}>} */
   async function religarAposLogin() {
+    /** @type {{relinked?: boolean, busy?: boolean} | null | undefined} */
     const relink = await deps.relinkTutor().catch(() => ({relinked: false}));
-    return {relinked: relink.relinked === true};
+    return {relinked: relink?.relinked === true, ...(relink?.busy ? {busy: true} : {})};
   }
 
   /** O `relink()` do host de provedores (`opencode-providers-host.cjs:176-181`):
@@ -10030,9 +10032,9 @@ function criarMetodosProvedores(deps) {
       await deps.aplicarEstado({opencodeModel: ''});
       /* opencode-host.cjs:283: a chave removida vai ao log fiel. */
       registrarLogFiel('opencode', 'info', 'chave removida');
-      const relink = await deps.relinkTutor().catch(() => ({relinked: false}));
+      const relink = await religarAposLogin();
       registrarReal('opencodeKeyRemove', `apagada=${apagou === true}`);
-      return {ok: true, relinked: relink.relinked === true};
+      return {ok: true, relink};
     },
     opencodeClipboardPeek: async () => {
       registrarReal('opencodeClipboardPeek', 'área de transferência do sistema');
@@ -10097,7 +10099,7 @@ function criarMetodosProvedores(deps) {
       registrarLogFiel('opencode', 'info', 'chave guardada (auth.json do OpenCode)');
       await deps.aplicarEstado({opencodeModel: ''});
       const relink = await religarAposLogin();
-      return {ok: true, outcome: 'ok', message: MENSAGENS_DESFECHO.ok, masked: String(uso.masked || '••••'), relinked: relink.relinked};
+      return {ok: true, outcome: 'ok', message: MENSAGENS_DESFECHO.ok, masked: String(uso.masked || '••••'), relink};
     },
     opencodeOpenConsole: async () => {
       registrarReal('opencodeOpenConsole', URL_CONSOLE_PROVEDORES);

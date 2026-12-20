@@ -17,7 +17,7 @@ const CHAVE = 'sk-teste-sintetico-0123456789abcdef';
  * @param {{gravarErro?: any, gravarResultado?: any, authUso?: any, authRejeita?: boolean, confirmar?: boolean,
  *   cofreTestar?: any, cofreStatus?: any, apagarErro?: any, tutorLigado?: boolean,
  *   tutorHttp?: (metodo: string, rota: string, corpo?: unknown) => Promise<{status: number, payload: any}>,
- *   relinkTutor?: () => Promise<{relinked: boolean}>, detectado?: string}} [opcoes]
+ *   relinkTutor?: () => Promise<{relinked: boolean, busy?: boolean}>, detectado?: string}} [opcoes]
  */
 function montarProvedores(opcoes = {}) {
   const chamadas = [];
@@ -216,6 +216,8 @@ test('logs 1.5.3 opencode: chave guardada com sucesso grava teste e chave guarda
   const resultado = await cena.metodos.opencodeKeySave(CHAVE);
   assert.equal(resultado.ok, true);
   assert.equal(resultado.masked, 'sk-••••cdef');
+  assert.deepEqual(resultado.relink, {relinked: true});
+  assert.equal('relinked' in resultado, false);
   assert.deepEqual(cena.logs, [
     {area: 'opencode', level: 'info', msg: 'teste da chave: ok'},
     {area: 'opencode', level: 'info', msg: 'chave guardada (campo)'},
@@ -263,6 +265,8 @@ test('logs 1.5.3 opencode: chave removida grava opencode/info e recusa/cancelame
   const cena = montarProvedores();
   const removida = await cena.metodos.opencodeKeyRemove();
   assert.equal(removida.ok, true);
+  assert.deepEqual(removida.relink, {relinked: true});
+  assert.equal('relinked' in removida, false);
   assert.deepEqual(cena.logs, [
     {area: 'opencode', level: 'info', msg: 'chave removida'},
   ]);
@@ -318,10 +322,52 @@ test('logs 1.5.3 opencode: auth.json sem chave não grava; uso aceito grava test
   const aceito = montarProvedores();
   const resultado = await aceito.metodos.opencodeAuthFileUse();
   assert.equal(resultado.ok, true);
+  assert.deepEqual(resultado.relink, {relinked: true});
+  assert.equal('relinked' in resultado, false);
   assert.deepEqual(aceito.logs, [
     {area: 'opencode', level: 'info', msg: 'teste da chave: ok'},
     {area: 'opencode', level: 'info', msg: 'chave guardada (auth.json do OpenCode)'},
   ]);
+});
+
+test('#1148 opencode: salvar, colar, importar auth.json e remover devolvem relink aninhado (opencode-host.cjs:208,284)', async () => {
+  const cenarios = [
+    {nome: 'relinked: true', relinkTutor: async () => ({relinked: true}), esperado: {relinked: true}},
+    {nome: 'relinked: false', relinkTutor: async () => ({relinked: false}), esperado: {relinked: false}},
+    {nome: 'busy: true', relinkTutor: async () => ({relinked: false, busy: true}), esperado: {relinked: false, busy: true}},
+    {nome: 'rejeição do relinkTutor', relinkTutor: async () => { throw new Error('falha sintética'); }, esperado: {relinked: false}},
+  ];
+  const descritor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', {value: {clipboard: {readText: async () => CHAVE}}, configurable: true});
+  try {
+    for (const cenario of cenarios) {
+      const cena = montarProvedores({relinkTutor: cenario.relinkTutor});
+
+      const salvo = await cena.metodos.opencodeKeySave(CHAVE);
+      assert.equal(salvo.ok, true, cenario.nome);
+      assert.deepEqual(salvo.relink, cenario.esperado, `save (${cenario.nome})`);
+      assert.equal('relinked' in salvo, false, `save sem relinked plano (${cenario.nome})`);
+
+      assert.deepEqual(await cena.metodos.opencodeClipboardPeek(), {found: true, masked: 'sk-••••cdef'});
+      const colado = await cena.metodos.opencodeClipboardAccept();
+      assert.equal(colado.ok, true, cenario.nome);
+      assert.deepEqual(colado.relink, cenario.esperado, `clipboard (${cenario.nome})`);
+      assert.equal('relinked' in colado, false, `clipboard sem relinked plano (${cenario.nome})`);
+
+      const importado = await cena.metodos.opencodeAuthFileUse();
+      assert.equal(importado.ok, true, cenario.nome);
+      assert.deepEqual(importado.relink, cenario.esperado, `authFile (${cenario.nome})`);
+      assert.equal('relinked' in importado, false, `authFile sem relinked plano (${cenario.nome})`);
+
+      const removido = await cena.metodos.opencodeKeyRemove();
+      assert.equal(removido.ok, true, cenario.nome);
+      assert.deepEqual(removido.relink, cenario.esperado, `remove (${cenario.nome})`);
+      assert.equal('relinked' in removido, false, `remove sem relinked plano (${cenario.nome})`);
+    }
+  } finally {
+    if (descritor) Object.defineProperty(globalThis, 'navigator', descritor);
+    else delete /** @type {any} */ (globalThis).navigator;
+  }
 });
 
 test('logs 1.5.3 opencode: auth.json com chave recusada no teste grava o desfecho', async () => {
