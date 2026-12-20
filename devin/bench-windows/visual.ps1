@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][int]$AppId, [switch]$Inspect)
+param([Parameter(Mandatory=$true)][int]$AppId, [switch]$Inspect, [switch]$Cdp, [string]$Evidence)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
@@ -29,6 +29,8 @@ public static class SummaVisual {
     private static extern bool GetCursorPos(out Point point);
     [DllImport("user32.dll")]
     private static extern IntPtr WindowFromPoint(Point point);
+    [DllImport("user32.dll")]
+    private static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
     [DllImport("user32.dll")]
     private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
     private static bool IsForeground(IntPtr hwnd) {
@@ -76,13 +78,33 @@ public static class SummaVisual {
                 changed++;
         return 3.0 * changed / a.Length;
     }
+    public static void Save(byte[] data, string path) {
+        using (var image = new Bitmap(160, 100, PixelFormat.Format24bppRgb)) {
+            var bits = image.LockBits(new Rectangle(0, 0, 160, 100), ImageLockMode.WriteOnly, image.PixelFormat);
+            try { Marshal.Copy(data, 0, bits.Scan0, data.Length); }
+            finally { image.UnlockBits(bits); }
+            image.Save(path, ImageFormat.Png);
+        }
+    }
+    public static void SaveComposed(IntPtr hwnd, string path) {
+        Rect rect;
+        if (!GetClientRect(hwnd, out rect)) throw new InvalidOperationException("No client area");
+        using (var bitmap = new Bitmap(rect.Right, rect.Bottom))
+        using (var g = Graphics.FromImage(bitmap)) {
+            IntPtr hdc = g.GetHdc();
+            bool ok;
+            try { ok = PrintWindow(hwnd, hdc, 3); }
+            finally { g.ReleaseHdc(hdc); }
+            if (ok) bitmap.Save(path, ImageFormat.Png);
+        }
+    }
 }
 '@
 
 $hwnd = (Get-Process -Id $AppId).MainWindowHandle
 if (!$hwnd) { throw 'Main window not found' }
 if (![SummaVisual]::Focus($hwnd)) { throw 'Could not focus the app on the interactive desktop' }
-$root = [Windows.Automation.AutomationElement]::FromHandle($hwnd)
+$root = if (!$Cdp) { [Windows.Automation.AutomationElement]::FromHandle($hwnd) }
 $clock = [Diagnostics.Stopwatch]::StartNew()
 
 function Find-Element([string[]]$Ids, [string[]]$Names) {
@@ -108,28 +130,66 @@ function Point-At($element) {
     Start-Sleep -Milliseconds 300
 }
 
-function Measure-Transition($element, [string]$metric) {
-    if (!$element) { throw ('UI Automation control not found: ' + $metric) }
-    Point-At $element
+function Send-CdpClick([string]$Action, [string]$Target) {
+    [Console]::WriteLine((@{acao=$Action; tela=$Target} | ConvertTo-Json -Compress))
+}
+
+function Confirm-CdpClick([string]$Target) {
+    $answer = [Console]::ReadLine()
+    if ($answer -ne 'ok') { throw ('CDP ' + $Target + ': ' + $answer) }
+}
+
+function Measure-Transition($element, [string]$metric, [string]$target) {
+    if (!$Cdp) {
+        if (!$element) { throw ('UI Automation control not found: ' + $metric) }
+        Point-At $element
+    }
     $before = [SummaVisual]::Frame($hwnd)
-    $start = $clock.Elapsed.TotalMilliseconds
-    [SummaVisual]::Click($hwnd)
-    $previous = $before
     $stable = 0
+    $frames = 0
+    $first = $null
+    $maxGap = 0
+    $maxDifference = 0
+    $previous = $before
+    $start = $clock.Elapsed.TotalMilliseconds
+    if ($Cdp) { Send-CdpClick 'clicar' $target } else { [SummaVisual]::Click($hwnd) }
+    $last = $start
     do {
         Start-Sleep -Milliseconds 15
         $current = [SummaVisual]::Frame($hwnd)
         $end = $clock.Elapsed.TotalMilliseconds
+        $maxGap = [Math]::Max($maxGap, $end-$last)
+        $last = $end
+        $frames++
         $difference = [SummaVisual]::Difference($before, $current)
+        $maxDifference = [Math]::Max($maxDifference, $difference)
+        if ($null -eq $first -and $difference -ge 0.005) { $first = $end-$start }
         if ($difference -ge 0.005 -and [SummaVisual]::Difference($previous, $current) -le 0.001) {
             $stable++
             if ($stable -ge 3) {
-                return [pscustomobject]@{metrica=$metric; duracao=$end-$start; diferenca=$difference}
+                if ($Cdp) {
+                    Confirm-CdpClick $target
+                    Send-CdpClick 'verificar' $target
+                    Confirm-CdpClick $target
+                }
+                return [pscustomobject]@{metrica=$metric; duracao=$end-$start; diferenca=$difference;
+                    primeira=$first; intervalo=$maxGap; capturas=$frames}
             }
         } else { $stable = 0 }
         $previous = $current
     } while ($end - $start -lt 5000)
-    throw ('Stable visual change not found: ' + $metric)
+    if ($Evidence) {
+        [SummaVisual]::Save($before, (Join-Path $Evidence ($metric + '-before.png')))
+        [SummaVisual]::Save($current, (Join-Path $Evidence ($metric + '-after.png')))
+        [SummaVisual]::SaveComposed($hwnd, (Join-Path $Evidence ($metric + '-printwindow.png')))
+    }
+    $ack = ''
+    if ($Cdp) {
+        $ack = [Console]::ReadLine()
+        Send-CdpClick 'verificar' $target
+        $ack += ', selected=' + [Console]::ReadLine()
+    }
+    throw ('Stable visual change not found: {0}; frames={1}; max diff={2:F5}; CDP={3}' -f $metric,$frames,$maxDifference,$ack)
 }
 
 if ($Inspect) {
@@ -151,18 +211,34 @@ $results = @()
 $source = 'mesa'
 foreach ($target in @('livros','caderno','livre','livros','livre','caderno','livros','mesa','caderno','mesa','livre','mesa','plano','ajustes')) {
     if ($target -eq 'ajustes') {
-        Point-At (Find-Element @('settings-trigger') @('Ajustes'))
-        [SummaVisual]::Click($hwnd)
+        if ($Cdp) {
+            Send-CdpClick 'clicar' 'menu'
+            Confirm-CdpClick 'menu'
+        } else {
+            Point-At (Find-Element @('settings-trigger') @('Ajustes'))
+            [SummaVisual]::Click($hwnd)
+        }
         Start-Sleep -Milliseconds 750
     }
-    $step = $controls[$target]
-    $control = Find-Element $step.Ids $step.Names
+    $control = $null
+    if ($Cdp) {
+        Send-CdpClick 'verificar' $source
+        Confirm-CdpClick $source
+        Send-CdpClick 'preparar' $target
+        Confirm-CdpClick $target
+    } else {
+        $step = $controls[$target]
+        $control = Find-Element $step.Ids $step.Names
+    }
     $metric = 'troca_' + $source + '_' + $target
-    try { $results += Measure-Transition $control $metric }
+    try { $results += Measure-Transition $control $metric $target }
     catch { throw ($metric + ': ' + $_.Exception.Message) }
     Start-Sleep -Milliseconds 750
     if ($target -eq 'plano') {
-        [SummaVisual]::Click($hwnd)
+        if ($Cdp) {
+            Send-CdpClick 'clicar' $target
+            Confirm-CdpClick $target
+        } else { [SummaVisual]::Click($hwnd) }
         Start-Sleep -Milliseconds 750
     } else {
         $source = $target

@@ -68,7 +68,8 @@ function lancar(lado, binario, iso, porta) {
     SUMMA_NATIVO_FAKE_OPENCODE: fake,
     WEBVIEW2_USER_DATA_FOLDER: iso.userDataDir,
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: lado === 'tauri' ? flags : undefined,
-    WEBVIEW2_BROWSER_EXECUTABLE_FOLDER: lado === 'tauri' ? process.env.WEBVIEW2_BROWSER_EXECUTABLE_FOLDER : undefined,
+    WEBVIEW2_BROWSER_EXECUTABLE_FOLDER: lado === 'tauri' && !visual
+      ? process.env.WEBVIEW2_BROWSER_EXECUTABLE_FOLDER : undefined,
   }, {ambienteBase});
   const args = lado === 'electron' ? [...argumentosElectronIsolados(iso), ...(flags?.split(' ') ?? [])] : [];
   return lancarAppIsolado(iso, binario, args, {
@@ -298,11 +299,66 @@ function navegar(tela, curso, anterior) {
   })();
 }
 
+function controleVisual(acao, tela, curso) {
+  const q = s => document.querySelector(s);
+  const ids = {mesa: curso, livros: '/livros', caderno: 'review', livre: 'mesa-free'};
+  const seletores = {plano: '.study-plan-trigger', ajustes: '#settings-pop #settings', menu: '#settings-trigger'};
+  const seletor = seletores[tela] ?? `#course-tabs button[data-id="${ids[tela]}"]`;
+  const el = q(seletor);
+  const visivel = el => !!el?.getClientRects().length && getComputedStyle(el).visibility === 'visible';
+  if (acao === 'verificar') {
+    if (tela === 'plano') return visivel(q('#study-plan-pop'));
+    if (tela === 'ajustes') return visivel(q('#settings-dialog[open]'));
+    if (tela === 'mesa' && !visivel(el)) return false;
+    return el?.getAttribute('aria-selected') === 'true';
+  }
+  if (!visivel(el) || el.disabled) throw new Error('visible enabled visual control absent: ' + tela);
+  if (acao === 'clicar') el.click();
+  return true;
+}
+
+async function sondaVisualCdp(args, pagina) {
+  const sonda = spawn('powershell.exe', [...args, '-Cdp'], {windowsHide: true, stdio: ['pipe', 'pipe', 'pipe']});
+  const termino = new Promise(resolve => {
+    sonda.once('error', error => resolve({error}));
+    sonda.once('close', code => resolve({code}));
+  });
+  let stderr = '';
+  sonda.stderr.setEncoding('utf8').on('data', bloco => { stderr = (stderr + bloco).slice(-4000); });
+  sonda.stdin.on('error', () => {});
+  const timeout = setTimeout(() => sonda.kill(), 90000);
+  let resultado;
+  try {
+    for await (const linha of createInterface({input: sonda.stdout})) {
+      const msg = JSON.parse(linha);
+      if (Array.isArray(msg)) resultado = msg;
+      else {
+        try {
+          const r = await pagina.avaliar(controleVisual, msg.acao, msg.tela, cursoId);
+          sonda.stdin.write(r ? 'ok\n' : 'estado diferente\n');
+        } catch (erro) {
+          console.error(erro.message);
+          sonda.stdin.write('controle indisponivel\n');
+        }
+      }
+    }
+    const {code, error} = await termino;
+    if (error) throw error;
+    if (code !== 0 || !resultado) throw new Error(stderr.trim() || 'visual CDP probe did not complete');
+    return resultado;
+  } finally {
+    clearTimeout(timeout);
+    sonda.stdin.end();
+    if (sonda.exitCode === null) sonda.kill();
+  }
+}
+
 async function rodada(lado, binario, raiz, salvar, capturar) {
   const base = mkdtempSync(path.join(raiz, lado + '-'));
   const iso = criarBaseIsolada('fase2-' + lado, base);
   semear(iso, lado === 'electron' ? fakeElectron : fake);
-  const porta = nativo || visual ? null : await portaLivre();
+  const porta = visual ? (lado === 'electron' ? await portaLivre() : null)
+    : nativo ? null : await portaLivre();
   const observador = nativo || visual ? await monitorNativo() : null;
   const inicio = Date.now();
   const processo = lancar(lado, binario, iso, porta);
@@ -323,18 +379,26 @@ async function rodada(lado, binario, raiz, salvar, capturar) {
         throw new Error('unexpected client geometry: ' + JSON.stringify(paint));
       }
       const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', sondaVisual,
-        '-AppId', String(processo.pid)];
+        '-AppId', String(processo.pid), '-Evidence', base];
       const inspecionar = process.env.BENCH_VISUAL_INSPECT === '1';
       if (inspecionar) args.push('-Inspect');
-      const {stdout} = await executar('powershell.exe', args, {windowsHide: true, timeout: 90000});
-      if (inspecionar) return console.log(stdout);
+      let resultados;
+      if (porta && !inspecionar) {
+        pagina = await conectar(porta, processo);
+        await pagina.cdp('Page.bringToFront', {});
+        resultados = await sondaVisualCdp(args, pagina);
+      } else {
+        const {stdout} = await executar('powershell.exe', args, {windowsHide: true, timeout: 90000});
+        if (inspecionar) return console.log(stdout);
+        resultados = JSON.parse(stdout);
+      }
       await esperar(10000);
       const final = await memoria(processo.pid);
       if (lado === 'tauri' && !/^\d+\.\d+\.\d+\.\d+$/.test(final.runtime)) {
         throw new Error('expected one running WebView2 version');
       }
-      for (const r of JSON.parse(stdout)) {
-        salvar(r.metrica, r.duracao, 'ms', {...paint, runtime: final.runtime});
+      for (const r of resultados) {
+        salvar(r.metrica, r.duracao, 'ms', {...paint, runtime: final.runtime, ...r});
       }
       salvar('memoria_pos_telas', final.bytes / 1048576, 'MiB', final);
       return;
@@ -377,19 +441,21 @@ const alvos = Object.entries({electron, tauri}).filter(([, binario]) => binario 
 const raiz = path.resolve(destino);
 mkdirSync(raiz);
 const csv = path.join(raiz, 'amostras.csv');
-writeFileSync(csv, 'alvo,rodada,metrica,valor,unidade,processos,webviews,largura_css,altura_css,dpr,webview2\n');
+writeFileSync(csv, 'alvo,rodada,metrica,valor,unidade,processos,webviews,largura_css,altura_css,dpr,webview2,primeira_mudanca_ms,maior_intervalo_ms,capturas,fracao_pixels_alterados\n');
 let falhou = false;
 for (let i = 0; i <= Number(repeticoes); i++) {
   for (const [lado, binario] of (i % 2 === 0 ? alvos : [...alvos].reverse())) {
     try {
       await rodada(lado, path.resolve(binario), raiz, (metrica, valor, unidade, extra) => {
         appendFileSync(csv, [lado, i, metrica, valor.toFixed(3), unidade, extra.processos ?? '',
-          extra.webviews ?? '', extra.width ?? '', extra.height ?? '', extra.dpr ?? '', extra.runtime ?? ''].join(',') + '\n');
+          extra.webviews ?? '', extra.width ?? '', extra.height ?? '', extra.dpr ?? '', extra.runtime ?? '',
+          extra.primeira?.toFixed(3) ?? '', extra.intervalo?.toFixed(3) ?? '', extra.capturas ?? '',
+          extra.diferenca?.toFixed(5) ?? ''].join(',') + '\n');
         console.log(lado, i, metrica, valor.toFixed(3), unidade);
       }, i === 1);
     } catch (erro) {
       console.error(lado, i, erro.stderr?.trim() || erro.message);
-      appendFileSync(csv, [lado, i, 'incompleta', '', '', '', '', '', '', '', ''].join(',') + '\n');
+      appendFileSync(csv, [lado, i, 'incompleta', ...Array(12).fill('')].join(',') + '\n');
       falhou = true;
       break;
     }
