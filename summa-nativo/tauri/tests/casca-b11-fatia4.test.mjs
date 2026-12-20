@@ -83,6 +83,8 @@ test('B9#3: o assistente desativa a Mesa, mas o botÃ£o de fechar continua acessÃ
     }
     const rotulosBarraPropria = () => ({});
     const aplicarOverlayCaption = () => {};
+    const plataformaAtual = () => 'win32';
+    const reservaOverlayBarra = () => 138;
     let benched = [];
     ${instalar}
     ${bench}

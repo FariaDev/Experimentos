@@ -10843,6 +10843,18 @@ let overlayCaptionAtual = {color: '#f7f7f7', symbolColor: '#1f1f1f', height: 44}
 /** @type {ReturnType<typeof setInterval> | null} */
 let sondagemCaption = null;
 
+/* Reserva da barra de título no modo overlay (titlebar Linux, auditoria
+   a5d4018f): a fiel 1.5.3 no Adwaita/GNOME-fallback mede 113 px
+   (end_spacing 5 + 3×(5+24+5) + 2×3); o Windows segue com os três botões de
+   46 px (138 px). */
+const RESERVA_OVERLAY_LINUX = 113;
+const RESERVA_OVERLAY_WIN32 = 138;
+
+/** @param {string} plataforma @returns {number} a reserva dos botões do sistema */
+function reservaOverlayBarra(plataforma) {
+  return plataforma === 'linux' ? RESERVA_OVERLAY_LINUX : RESERVA_OVERLAY_WIN32;
+}
+
 function aplicarOverlayCaption(/** @type {any} */ overlay) {
   if (overlay && typeof overlay.color === 'string') {
     overlayCaptionAtual = {
@@ -10898,13 +10910,72 @@ function garantirBotaoMenuBarra() {
   navegacao.prepend(botao);
 }
 
+/* Altura da faixa do topo à vista, para a área anunciada ao renderer.
+   Segue a mesma prioridade do `TOP_BARS` de `src/title-bar.mjs` (mini,
+   primeira abertura, header geral) e pula a faixa oculta: no DOM o
+   `.setup-bar` oculto vem antes do header e, no modo mini, o header oculto
+   vem antes do `#mini-head`. */
+function alturaBarraTitulo() {
+  if (typeof document === 'undefined' || !document.body) return 0;
+  const faixas = [
+    {seletor: '#mini-head', visivel: document.body.classList.contains('mini-mode')},
+    {seletor: '.setup-bar', visivel: document.body.hasAttribute('data-first-run')},
+    {seletor: 'body>header', visivel: true},
+  ];
+  for (const {seletor, visivel} of faixas) {
+    if (!visivel) continue;
+    const barra = document.querySelector(seletor);
+    const altura = Math.round(barra?.offsetHeight || 0);
+    if (altura > 0) return altura;
+  }
+  return 0;
+}
+
+/* O `src/title-bar.mjs` (cópia fiel congelada) regrava `--titlebar-reserve`
+   no `sync()` com o `controlsReserve`, que sem um `windowControlsOverlay`
+   visível cai no FALLBACK_RESERVE de 138 px. No Linux o porte não tem esse
+   overlay nativo: um objeto mínimo anuncia a faixa real (janela − 113 px) e
+   mantém a reserva fiel de 113 px a cada `sync`/resize. No Windows/macOS
+   nada é tocado. */
+function garantirOverlayWindowControls() {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  if (plataformaAtual() !== 'linux') return false;
+  const atual = /** @type {any} */ (navigator).windowControlsOverlay;
+  if (atual && atual.visible) return false;
+  const reserva = reservaOverlayBarra('linux');
+  try {
+    Object.defineProperty(navigator, 'windowControlsOverlay', {
+      configurable: true,
+      value: {
+        visible: true,
+        getTitlebarAreaRect: () => ({
+          x: 0,
+          y: 0,
+          width: Math.max(0, window.innerWidth - reserva),
+          height: alturaBarraTitulo(),
+        }),
+        addEventListener() {},
+        removeEventListener() {},
+      },
+    });
+  } catch {
+    return false;
+  }
+  return true;
+}
+
 function instalarBotoesCaption() {
   if (typeof document === 'undefined' || !document.body) return false;
   if (document.querySelector('#summa-caption-controls')) return true;
+  const plataforma = plataformaAtual();
   const caixa = document.createElement('div');
   caixa.id = 'summa-caption-controls';
   caixa.style.cssText = 'position:fixed;top:0;right:0;display:flex;z-index:9999;'
-    + '-webkit-app-region:no-drag;';
+    + '-webkit-app-region:no-drag;'
+    + (plataforma === 'linux'
+      ? `align-items:center;width:${reservaOverlayBarra(plataforma)}px;box-sizing:border-box;`
+        + 'padding-right:5px;gap:3px;'
+      : '');
   const rotulos = rotulosBarraPropria();
   const botoes = [
     {acao: 'minimizar', rotulo: '–', titulo: rotulos.minimizar},
@@ -10917,8 +10988,9 @@ function instalarBotoesCaption() {
     botao.title = titulo;
     botao.setAttribute('aria-label', titulo);
     botao.textContent = rotulo;
-    botao.style.cssText = 'width:46px;height:100%;border:0;background:transparent;'
-      + 'font-size:14px;cursor:pointer;-webkit-app-region:no-drag;';
+    botao.style.cssText = `width:${plataforma === 'linux' ? 34 : 46}px;height:100%;border:0;background:transparent;`
+      + 'font-size:14px;cursor:pointer;-webkit-app-region:no-drag;'
+      + (plataforma === 'linux' ? 'flex:none;box-sizing:border-box;padding:0;' : '');
     botao.addEventListener('click', () => {
       void invoke('casca_janela_controle', {acao}).catch(() => {});
     });
@@ -10951,7 +11023,8 @@ function sincronizarBarraTitulo(/** @type {string} */ modo) {
   try {
     if (modo === 'overlay') {
       document.body?.classList.add('custom-titlebar');
-      document.documentElement?.style.setProperty('--titlebar-reserve', '138px');
+      garantirOverlayWindowControls();
+      document.documentElement?.style.setProperty('--titlebar-reserve', `${reservaOverlayBarra(plataformaAtual())}px`);
       garantirBotaoMenuBarra();
       tentarInstalarCaption();
       marcarArrastoBarra();
