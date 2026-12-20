@@ -133,6 +133,23 @@ test('onPhoneEvent recebe status e foto do evento phone-event do Rust', async ()
   assert.deepEqual(fotoRecebida, {...foto, bytes: Uint8Array.from(foto.bytes)});
 });
 
+test('onPhoneEvent repassa Uint8Array já pronto sem copiar e converte array vazio', () => {
+  /** @type {any[]} */
+  const recebidos = [];
+  desk.onPhoneEvent((/** @type {any} */ evento) => recebidos.push(evento));
+  const bytes = new Uint8Array([1, 2, 3]);
+  const cargaPronta = {photo: {bytes, mimeType: 'image/png', name: 'pronta', orientation: 0}};
+  invokePhoneFalso.dispararEvento('phone-event', cargaPronta);
+  assert.equal(recebidos.length, 1);
+  assert.equal(recebidos[0], cargaPronta, 'a carga com Uint8Array passa direto');
+  assert.equal(recebidos[0].photo.bytes, bytes, 'os bytes já prontos mantêm a referência');
+  const vazia = {bytes: [], mimeType: 'image/jpeg', name: 'vazia', orientation: 1};
+  invokePhoneFalso.dispararEvento('phone-event', {photo: vazia});
+  assert.equal(recebidos.length, 2);
+  assert.ok(recebidos[1].photo.bytes instanceof Uint8Array, 'array vazio vira Uint8Array');
+  assert.equal(recebidos[1].photo.bytes.length, 0);
+});
+
 test('sonda phonepop: o Rust aceita o modo e o shim clica o botão real do celular com guarda', () => {
   assert.ok(modoDeProvaAceito('phonepop'), 'lado_prova_de aceita phonepop');
   const shim = fs.readFileSync(new URL('../casca-real/shim-boot.mjs', import.meta.url), 'utf8');
