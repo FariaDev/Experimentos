@@ -7085,10 +7085,9 @@ escutarEventoTauri('casca-pdf-soltado', (carga) => { void tratarPdfSoltado(carga
 /* Menu nativo inicial já sincronizado no boot (o Rust instalou o padrão;
    aqui entram mapa vazio, rótulos do idioma e a flag da config). */
 void sincronizarMenuNativo();
-/* B.11 N36: o Alt isolado (e o clique fora) mostra/esconde a barra do menu
-   no Windows/Linux; a decisão e o hide/show moram no Rust e aqui só o
-   recorte dos eventos do webview. */
-instalarMenuAlt({invocar: invoke, alvo: window, registrarReal, registrarChamada});
+/* B.11 N36: só a barra do sistema trata Alt pelo menu nativo;
+   na barra própria, title-bar.mjs abre o menu do ≡. */
+instalarMenuAlt({invocar: invoke, alvo: window, modoBarra: () => deskReal.titleBarMode, registrarReal, registrarChamada});
 /* B.10: com `SUMMA_NATIVO_CASCA_ROLAR=1`, o harness dirige o scroll real
    do leitor a partir daqui (o destino B.2 nº 7, lado testes). */
 void dirigirRolagemCasca();

@@ -60,6 +60,26 @@ function criarInvocadorMenuAltFalso(respostas = []) {
   };
 }
 
+test('Alt isolado não revela o menu nativo com a barra própria ativa', () => {
+  const alvo = criarAlvoTecladoFalso({navigator: {platform: 'Win32'}});
+  const invocador = criarInvocadorMenuAltFalso();
+  let modo = 'overlay';
+  instalarMenuAlt({invocar: invocador.invocar, alvo, modoBarra: () => modo});
+
+  alvo.disparar('keydown', {key: 'Alt'});
+  alvo.disparar('keyup', {key: 'Alt'});
+  alvo.disparar('mousedown', {});
+  assert.deepEqual(invocador.comandos, []);
+
+  modo = 'system';
+  alvo.disparar('keydown', {key: 'Alt'});
+  alvo.disparar('keyup', {key: 'Alt'});
+  assert.deepEqual(invocador.comandos, [
+    ['casca_menu_alt', {evento: 'keydown', tecla: 'Alt'}],
+    ['casca_menu_alt', {evento: 'keyup', tecla: 'Alt'}],
+  ]);
+});
+
 test('N36: ehAltSemRepetir só aceita o Alt isolado, sem repetição nem modificador', () => {
   assert.equal(ehAltSemRepetir({key: 'Alt', repeat: false}), true);
   assert.equal(ehAltSemRepetir({key: 'Alt'}), true);
@@ -220,7 +240,7 @@ test('N36: o Rust registra casca_menu_alt e a máquina pura AltMenu mora no menu
 
 /* ---- O bloco clássico EMBUTIDO no casca.html (o que o WKWebView roda) ---- */
 
-test('N36: bloco embutido do casca.html liga o Alt isolado a casca_menu_alt', async () => {
+test('N36: bloco embutido do casca.html liga o Alt isolado a casca_menu_alt no modo system', async () => {
   const {readFileSync} = await import('node:fs');
   const {dirname, join} = await import('node:path');
   const {fileURLToPath} = await import('node:url');
@@ -254,12 +274,14 @@ test('N36: bloco embutido do casca.html liga o Alt isolado a casca_menu_alt', as
       if (comando === 'casca_config') return {dir: '/tmp/casca-teste-n36', estadoJson: null, pdf: null, medir: false, tutorFake: false, tutorBinario: '', capturarDisponivel: true};
       if (comando === 'casca_pending_ler') return {items: [], attachments: [], pdfs: [], held: false, live: false};
       if (comando === 'casca_retomada_ler') return null;
+      if (comando === 'casca_barra_modo') return 'system';
       if (comando === 'casca_menu_alt') return true;
       return undefined;
     },
   };
   vm.createContext(contexto);
   vm.runInContext(bloco, contexto, {filename: 'bloco-n36.js', timeout: 20000});
+  await descarregarMicrotarefas();
 
   const nossos = (/** @type {string} */ tipo) =>
     (ouvintesBloco.get(tipo) ?? []).filter((fn) => String(fn).includes('altAbaixo'));
