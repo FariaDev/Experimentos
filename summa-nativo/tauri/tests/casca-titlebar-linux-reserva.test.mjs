@@ -42,12 +42,13 @@ function declaracoes(cssText) {
   }));
 }
 
-/** Elemento mínimo do DOM falso. @param {string} tag */
-function elemento(tag) {
+/** Elemento mínimo do DOM falso. @param {string} tag @param {{id?: string, className?: string, offsetHeight?: number}} [opcoes] */
+function elemento(tag, opcoes = {}) {
+  const altura = opcoes.offsetHeight ?? (tag === 'header' ? 44 : 0);
   return {
-    tag, style: {}, children: [], id: '', className: '', type: '', title: '', textContent: '', innerHTML: '',
-    get offsetHeight() { return tag === 'header' ? 44 : 0; },
-    get clientHeight() { return tag === 'header' ? 44 : 0; },
+    tag, style: {}, children: [], id: opcoes.id ?? '', className: opcoes.className ?? '', type: '', title: '', textContent: '', innerHTML: '',
+    get offsetHeight() { return altura; },
+    get clientHeight() { return altura; },
     appendChild(filho) { this.children.push(filho); return filho; },
     prepend(filho) { this.children.unshift(filho); return filho; },
     querySelectorAll(seletor) { return seletor === 'button' ? this.children.filter((filho) => filho.tag === 'button') : []; },
@@ -57,15 +58,25 @@ function elemento(tag) {
   };
 }
 
+/** Um seletor simples (`body>header`, `.classe`, `#id`) casa com o elemento? @param {any} el @param {string} seletor @returns {boolean} */
+function casa(el, seletor) {
+  if (seletor === 'body>header') return el.tag === 'header';
+  if (seletor.startsWith('#')) return el.id === seletor.slice(1);
+  if (seletor.startsWith('.')) return el.className.split(/\s+/).includes(seletor.slice(1));
+  return false;
+}
+
 /**
  * Documento/janela falsos com o shim ligado pela extração das funções reais:
  * `sincronizarBarraTitulo` roda uma vez no papel que o Rust confirma em
- * `casca_barra_modo`. Tudo o que as asserções leem volta na cena.
- * @param {{plataforma: string, modo?: 'overlay' | 'system', overlayNativo?: any}} opcoes
+ * `casca_barra_modo`. Tudo o que as asserções leem volta na cena. A ordem do
+ * corpo espelha o DOM real: `.setup-bar` oculto antes do `<header>` e
+ * `#mini-head` (dentro do `#chat`) depois.
+ * @param {{plataforma: string, modo?: 'overlay' | 'system', overlayNativo?: any, firstRun?: boolean, miniMode?: boolean, barras?: {tag: string, id?: string, className?: string, offsetHeight?: number}[]}} opcoes
  */
-function montarCena({plataforma, modo = 'overlay', overlayNativo = undefined}) {
+function montarCena({plataforma, modo = 'overlay', overlayNativo = undefined, firstRun = false, miniMode = false, barras = undefined}) {
   const propriedades = new Map();
-  const classes = new Set();
+  const classes = new Set(miniMode ? ['mini-mode'] : []);
   const body = {
     children: [],
     classList: {
@@ -73,7 +84,7 @@ function montarCena({plataforma, modo = 'overlay', overlayNativo = undefined}) {
       remove: (nome) => classes.delete(nome),
       contains: (nome) => classes.has(nome),
     },
-    hasAttribute: () => false,
+    hasAttribute: (nome) => nome === 'data-first-run' && firstRun,
     appendChild(el) { this.children.push(el); return el; },
   };
   const doc = {
@@ -81,15 +92,17 @@ function montarCena({plataforma, modo = 'overlay', overlayNativo = undefined}) {
     documentElement: {style: {setProperty: (nome, valor) => propriedades.set(nome, valor)}},
     createElement: (tag) => elemento(tag),
     querySelector(seletor) {
-      if (seletor === '#summa-caption-controls') return body.children.find((el) => el.id === 'summa-caption-controls') ?? null;
-      if (seletor === 'body>header' || seletor === 'body>header, .setup-bar, #mini-head') {
-        return body.children.find((el) => el.tag === 'header') ?? null;
-      }
-      return null;
+      const partes = seletor.split(',').map((parte) => parte.trim());
+      return body.children.find((el) => partes.some((parte) => casa(el, parte))) ?? null;
     },
     querySelectorAll: () => [],
   };
-  body.children.push(elemento('header'));
+  const barrasPadrao = [
+    {tag: 'div', className: 'setup-bar', offsetHeight: 0},
+    {tag: 'header', offsetHeight: 44},
+    {tag: 'div', id: 'mini-head', offsetHeight: 0},
+  ];
+  for (const opcoes of barras ?? barrasPadrao) body.children.push(elemento(opcoes.tag, opcoes));
   const navigator = {platform: plataforma === 'win32' ? 'Win32' : plataforma === 'linux' ? 'Linux x86_64' : 'MacIntel'};
   if (overlayNativo) navigator.windowControlsOverlay = overlayNativo;
   const ouvintes = new Map();
@@ -196,6 +209,69 @@ test('Linux overlay: container e 3 botões somam 113px alinhados à direita', ()
   const rect = overlay.getTitlebarAreaRect();
   assert.equal(cena.win.innerWidth - (rect.x + rect.width), 113);
   assert.equal(rect.height, 44, 'altura da faixa à vista');
+});
+
+test('Linux overlay: altura da faixa segue a prioridade do TOP_BARS e pula a faixa oculta', () => {
+  const cena = montarCena({plataforma: 'linux'});
+  assert.equal(
+    cena.navigator.windowControlsOverlay.getTitlebarAreaRect().height,
+    44,
+    'o .setup-bar oculto antes do header não zera a altura da faixa',
+  );
+
+  const primeiraAbertura = montarCena({plataforma: 'linux', firstRun: true, barras: [
+    {tag: 'div', className: 'setup-bar', offsetHeight: 52},
+    {tag: 'header', offsetHeight: 44},
+    {tag: 'div', id: 'mini-head', offsetHeight: 0},
+  ]});
+  assert.equal(
+    primeiraAbertura.navigator.windowControlsOverlay.getTitlebarAreaRect().height,
+    52,
+    'na primeira abertura vale o .setup-bar, acima do header',
+  );
+
+  const mini = montarCena({plataforma: 'linux', miniMode: true, barras: [
+    {tag: 'div', className: 'setup-bar', offsetHeight: 0},
+    {tag: 'header', offsetHeight: 0},
+    {tag: 'div', id: 'mini-head', offsetHeight: 40},
+  ]});
+  assert.equal(
+    mini.navigator.windowControlsOverlay.getTitlebarAreaRect().height,
+    40,
+    'no modo mini vale o #mini-head, não o header oculto que vem antes',
+  );
+
+  const semMini = montarCena({plataforma: 'linux', barras: [
+    {tag: 'div', className: 'setup-bar', offsetHeight: 0},
+    {tag: 'header', offsetHeight: 44},
+    {tag: 'div', id: 'mini-head', offsetHeight: 40},
+  ]});
+  assert.equal(
+    semMini.navigator.windowControlsOverlay.getTitlebarAreaRect().height,
+    44,
+    '#mini-head fora do mini-mode não conta',
+  );
+
+  const semFirstRun = montarCena({plataforma: 'linux', barras: [
+    {tag: 'div', className: 'setup-bar', offsetHeight: 52},
+    {tag: 'header', offsetHeight: 44},
+  ]});
+  assert.equal(
+    semFirstRun.navigator.windowControlsOverlay.getTitlebarAreaRect().height,
+    44,
+    '.setup-bar visível sem data-first-run não conta',
+  );
+
+  const vazio = montarCena({plataforma: 'linux', barras: [
+    {tag: 'div', className: 'setup-bar', offsetHeight: 0},
+    {tag: 'header', offsetHeight: 0},
+    {tag: 'div', id: 'mini-head', offsetHeight: 0},
+  ]});
+  assert.equal(
+    vazio.navigator.windowControlsOverlay.getTitlebarAreaRect().height,
+    0,
+    'sem faixa visível a altura anunciada é 0',
+  );
 });
 
 test('Linux overlay: o title-bar.mjs real conserva 113px no sync e após resize', () => {

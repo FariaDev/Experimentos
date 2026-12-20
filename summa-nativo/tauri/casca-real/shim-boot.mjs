@@ -10782,11 +10782,25 @@ function garantirBotaoMenuBarra() {
   navegacao.prepend(botao);
 }
 
-/* Altura da faixa do topo à vista, para a área anunciada ao renderer. */
+/* Altura da faixa do topo à vista, para a área anunciada ao renderer.
+   Segue a mesma prioridade do `TOP_BARS` de `src/title-bar.mjs` (mini,
+   primeira abertura, header geral) e pula a faixa oculta: no DOM o
+   `.setup-bar` oculto vem antes do header e, no modo mini, o header oculto
+   vem antes do `#mini-head`. */
 function alturaBarraTitulo() {
-  if (typeof document === 'undefined') return 0;
-  const barra = document.querySelector('body>header, .setup-bar, #mini-head');
-  return Math.round(barra?.offsetHeight || 0);
+  if (typeof document === 'undefined' || !document.body) return 0;
+  const faixas = [
+    {seletor: '#mini-head', visivel: document.body.classList.contains('mini-mode')},
+    {seletor: '.setup-bar', visivel: document.body.hasAttribute('data-first-run')},
+    {seletor: 'body>header', visivel: true},
+  ];
+  for (const {seletor, visivel} of faixas) {
+    if (!visivel) continue;
+    const barra = document.querySelector(seletor);
+    const altura = Math.round(barra?.offsetHeight || 0);
+    if (altura > 0) return altura;
+  }
+  return 0;
 }
 
 /* O `src/title-bar.mjs` (cópia fiel congelada) regrava `--titlebar-reserve`
@@ -10802,17 +10816,20 @@ function garantirOverlayWindowControls() {
   if (atual && atual.visible) return false;
   const reserva = reservaOverlayBarra('linux');
   try {
-    /** @type {any} */ (navigator).windowControlsOverlay = {
-      visible: true,
-      getTitlebarAreaRect: () => ({
-        x: 0,
-        y: 0,
-        width: Math.max(0, window.innerWidth - reserva),
-        height: alturaBarraTitulo(),
-      }),
-      addEventListener() {},
-      removeEventListener() {},
-    };
+    Object.defineProperty(navigator, 'windowControlsOverlay', {
+      configurable: true,
+      value: {
+        visible: true,
+        getTitlebarAreaRect: () => ({
+          x: 0,
+          y: 0,
+          width: Math.max(0, window.innerWidth - reserva),
+          height: alturaBarraTitulo(),
+        }),
+        addEventListener() {},
+        removeEventListener() {},
+      },
+    });
   } catch {
     return false;
   }
