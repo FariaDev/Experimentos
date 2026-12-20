@@ -15,11 +15,11 @@ No tema claro da 1.5.3, durante o streaming sintético, o DOM registrou o botão
 
 Na retomada, o lançamento com `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9223` não abriu a porta: a janela Tauri renderizou, mas os argumentos do processo do WebView2 não incluíram a opção e o harness voltou a registrar `Error: Sem CDP porte`. O DevTools embutido abriu via F12, e o UI Automation localizou o `Console prompt`. O `CopyFromScreen` capturou a janela isolada do porte sem a sobreposição do Docker Desktop, em **910×660 px**; essa verificação da automação não constitui par de paridade.
 
-Para a linha 341, o único modo anunciado pelo monitor virtual foi **1600×1200 px**. Os mínimos configurados são **900×650 px** em ambos os apps (`desk/main.cjs` e `src-tauri/tauri.conf.json`): lado a lado seriam necessários pelo menos 1800 px de largura, e, uma acima da outra, 1300 px de altura. Capturas sequenciais na mesma posição não cumprem o requisito de duas janelas inteiras sem sobreposição.
+Para a linha 341, o único modo anunciado pelo monitor virtual foi **1600×1200 px**. Os mínimos configurados são **900×650 px** em ambos os apps (`desk/main.cjs:181` e `summa-nativo/tauri/src-tauri/tauri.conf.json:20–21`): lado a lado seriam necessários pelo menos 1800 px de largura, e, uma acima da outra, 1300 px de altura. Capturas sequenciais na mesma posição não cumprem o requisito de duas janelas inteiras sem sobreposição. Nos ensaios sequenciais, em ambos os temas, o botão Parar estava visível e os dois renderers tinham dois elementos KaTeX, um em bloco, mas em momentos diferentes do fluxo (249 caracteres na 1.5.3 × 339 no porte). A captura seguinte parou em `Error: Sem primeiro plano fiel`; não há par utilizável nem percentual de paridade para a linha.
 
 ## Linha 993 — card inicial, tema escuro
 
-O DevTools embutido com UI Automation permitiu verificar o texto e as caixas do DOM no porte. Captura sequencial das duas janelas via `CopyFromScreen`, no mesmo retângulo do desktop e sem occlusão. A janela mede **910×660 px**, com viewport **908×659 CSS px** em DPR 1. A coluna do Tutor mede **390×575 CSS px** em ambos os lados, em (518, 44). O primeiro quiz tem caixa idêntica: (530, 94), **356×175,5 CSS px**; texto, opções e botões coincidem.
+O DevTools embutido com UI Automation permitiu verificar o texto e as caixas do DOM no porte. Captura sequencial das duas janelas via `CopyFromScreen`, no mesmo retângulo do desktop e sem oclusão. A janela mede **910×660 px**, com viewport **908×659 CSS px** em DPR 1. A coluna do Tutor mede **390×575 CSS px** em ambos os lados, em (518, 44). O primeiro quiz tem caixa idêntica: (530, 94), **356×175,5 CSS px**; texto, opções e botões coincidem.
 
 | Estado | Pixels RGB diferentes | Δ máximo > 10 | MAE RGB (0–255) | Evidência |
 | --- | ---: | ---: | ---: | --- |
@@ -27,4 +27,6 @@ O DevTools embutido com UI Automation permitiu verificar o texto e as caixas do 
 
 Comparação RGB sem limiar nem realinhamento; o diff marca em vermelho qualquer pixel com pelo menos um canal diferente. No retângulo inteiro do primeiro card, arredondado para fora (356×176 px), são **0 / 62.656 pixels diferentes**. O diff de janela inteira marca elementos fora do card, sobretudo a barra superior e as bordas; a origem dessas diferenças não foi isolada.
 
-A linha 993 segue parcial: este par comprova somente o estado inicial em escuro. O par claro inicial foi descartado porque a ativação da janela abriu o menu Estudar sobre o card. A linha 341 continua sem par válido para o critério simultâneo. Nenhum código do aplicativo, critério ou marcação de paridade foi alterado.
+A linha 993 segue parcial: este par comprova somente o estado inicial em escuro. No claro, `CopyFromScreen` registrou o menu Estudar aberto sobre o card; o ensaio com `PrintWindow` renderizou as duas janelas, mas em posições de rolagem diferentes, por isso ambos os pares foram descartados. Nos dois temas, a ferramenta sintética `criar_atividade` retornou sucesso nos dois apps; isso não substitui a captura do cartão ou iframe. O console do WebView2 abriu e recebeu comandos, mas perdeu o foco durante as ações seguintes (`Error: Sem foco do Console`); faltam as provas das ações dos cards, do cartão da atividade, da peça, do iframe e de `piece-inspect`.
+
+Nenhum código do aplicativo, critério ou marcação de paridade foi alterado.
