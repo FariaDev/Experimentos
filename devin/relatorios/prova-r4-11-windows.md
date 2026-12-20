@@ -4,7 +4,7 @@
 
 | Item de PARIDADE.md | Critério da prova | Estado |
 | --- | --- | --- |
-| Dois painéis de leitura (linha 257 no pedido; linha 263 na base) | Par 1.5.3 × porte em ambos os temas, dois leitores, escala 1× medida e registro do residual de páginas de tamanho variável. | Lado 1.5.3 medido; porta e comparação pendentes. |
+| Dois painéis de leitura (linha 257 no pedido; linha 263 na base) | Par 1.5.3 × porte em ambos os temas, dois leitores, escala 1× medida e registro do residual de páginas de tamanho variável. | **Diferente:** conteúdo da primeira folha idêntico no recorte dos leitores; segunda folha tem 83 pixels diferentes por tema. |
 | Histórico legado (linha 265 no pedido) | Par em ambos os temas para listas de conversas, chat lateral e atividades; distinguir a leitura legada do comportamento pós-`74eda511`. | Lado 1.5.3 medido; porte e comparação pendentes. |
 
 Protocolo: perfis isolados via `scripts/isolamento-captura.mjs`, dados sintéticos, mesma janela lógica, comparação sem realinhamento. Nenhum item fechado e nenhuma alteração de produto.
@@ -20,7 +20,20 @@ Electron 45.6.1 / Chromium 156.0.8078.129. Capturas da área web a **1400×850 p
 | Referência (503,5) | 1 | 612×792 | 494×639,281 | 494×640 |
 | Referência (503,5) | 2 | 792×480 | 494×299,391 | 494×300 |
 
-Capturas: [claro, folha 1](prova-r4-11-windows/fiel-claro-leitores-1x-p1.png) · [claro, folha 2](prova-r4-11-windows/fiel-claro-leitores-1x-p2.png) · [escuro, folha 1](prova-r4-11-windows/fiel-escuro-leitores-1x-p1.png) · [escuro, folha 2](prova-r4-11-windows/fiel-escuro-leitores-1x-p2.png). Sem veredito de paridade até medir o porte.
+## Leitores — pares Windows
+
+Porte: Tauri 2.13.0 / WebView2 159.0.4402.72. Captura física da área cliente **1400×850 a 96 DPI**, conferida com Win32. No porte, o menu do leitor direito mostrou **100%**; os contornos e conteúdos dos dois leitores nas imagens coincidiram com a geometria 1× da referência. Os valores fracionários e o tamanho dos canvases acima são sondas DOM da referência, não medições DOM do porte.
+
+Comparação RGB exata, sem realinhamento, pelo `compare.py` do relatório da rodada anterior (`origin/devin/windows-paridade-visual`). Δ é o maior delta dos canais; caixas são `[x0,y0,x1,y1)`. A janela tem 1.190.000 pixels; o recorte dos leitores `[0,83,1009,850)` tem 773.903.
+
+| Estado | 1.5.3 · Porte · Diff | Janela Δ>0 | Janela Δ>64 | Caixa Δ>0 | Leitores Δ>0 |
+| --- | --- | ---: | ---: | --- | ---: |
+| Claro, folha 1 | [1.5.3](prova-r4-11-windows/fiel-claro-leitores-1x-p1.png) · [porte](prova-r4-11-windows/porte-claro-leitores-1x-p1.png) · [diff](prova-r4-11-windows/diff-claro-leitores-1x-p1.png) | 3.011 (0,2530%) | 2.103 | [57,8,1383,791) | 0 |
+| Claro, folha 2 | [1.5.3](prova-r4-11-windows/fiel-claro-leitores-1x-p2.png) · [porte](prova-r4-11-windows/porte-claro-leitores-1x-p2.png) · [diff](prova-r4-11-windows/diff-claro-leitores-1x-p2.png) | 3.094 (0,2600%) | 2.145 | [57,8,1383,843) | 83 (0,0107%) |
+| Escuro, folha 1 | [1.5.3](prova-r4-11-windows/fiel-escuro-leitores-1x-p1.png) · [porte](prova-r4-11-windows/porte-escuro-leitores-1x-p1.png) · [diff](prova-r4-11-windows/diff-escuro-leitores-1x-p1.png) | 3.010 (0,2529%) | 2.290 | [57,8,1383,791) | 0 |
+| Escuro, folha 2 | [1.5.3](prova-r4-11-windows/fiel-escuro-leitores-1x-p2.png) · [porte](prova-r4-11-windows/porte-escuro-leitores-1x-p2.png) · [diff](prova-r4-11-windows/diff-escuro-leitores-1x-p2.png) | 5.481 (0,4606%) | 4.720 | [57,8,1400,850) | 83 (0,0107%) |
+
+Na folha 2, os 83 pixels ficam em `[483,834,994,843)` nos dois temas, junto aos marcadores inferiores dos leitores. As diferenças restantes são fora das páginas: a faixa superior, metadados/controles da mesa e, no escuro/folha 2, a área de foco após fechar o menu de zoom. Isso não prova igualdade da janela toda nem atribui as diferenças a rasterização.
 
 ## Histórico — referência 1.5.3
 
