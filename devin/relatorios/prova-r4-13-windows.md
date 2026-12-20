@@ -236,20 +236,22 @@ Nos quatro perfis novos, “stream longo R4” ativou o fluxo longo do fake (400
 
 [1.5.3 claro](prova-r4-13-windows/final-fiel-claro.json), [porte claro](prova-r4-13-windows/final-porte-claro.json), [1.5.3 escuro](prova-r4-13-windows/final-fiel-escuro.json) e [porte escuro](prova-r4-13-windows/final-porte-escuro.json). Instalei `pt-BR` com `Set-WinUserLanguageList` e confirmei o TIP ABNT2 `0416:00010416` e o HKL ativo antes de enviar Alt direito + Q. Dei até 8 s à captura global e confirmei a prévia com o app sintético em primeiro plano antes do gesto. Em cada app, repeti Esc durante um novo fluxo longo, sem Ctrl+Enter antes, e confirmei que o botão Parar deixou de estar visível.
 
-Para as nove matérias, a largura de 1200 px e os rótulos mais longos deixavam as abas no seletor compacto. Em 1600×960, encurtei os rótulos de 2 a 9 e desativei abas de ferramentas só no perfil sintético. A UIA confirmou as nove abas visíveis antes dos testes. As leituras abaixo são o título da janela; para Ctrl+1, a sonda começa na primeira matéria, então prova apenas que ela ficou selecionada. O retorno de 9 para 1 foi exercitado com Ctrl+Tab.
+Para as nove matérias, a primeira sonda deixou as matérias no seletor compacto. Em 1600×960, encurtei os rótulos de 2 a 9 e desativei abas de ferramentas só no perfil sintético. A UIA confirmou as nove abas visíveis. A repetição dedicada leu o título antes e depois de cada gesto e testou Ctrl+1 a partir da matéria 9: [1.5.3 claro](prova-r4-13-windows/tabs-fiel-claro.json), [porte claro](prova-r4-13-windows/tabs-porte-claro.json), [1.5.3 escuro](prova-r4-13-windows/tabs-fiel-escuro.json), [porte escuro](prova-r4-13-windows/tabs-porte-escuro.json).
 
 | Tecla | 1.5.3 claro / escuro | Porte claro / escuro |
 |---|---|---|
-| Ctrl+1 | Estudo sintético R4-13 (já ativa) | Igual |
-| Ctrl+2 | Matéria 2 | Igual |
-| Ctrl+3 | Matéria 3 | Igual |
-| Ctrl+4 | Matéria 4 | Igual |
-| Ctrl+5 | Matéria 5 | Igual |
+| Ctrl+1 a partir da 9 | Matéria 1 | Igual |
+| Ctrl+2 | Matéria 2 | Matéria 2 após o ensaio do Tutor; na repetição dedicada, permaneceu na matéria 1 |
+| Ctrl+3 | Matéria 3 | Matéria 3 após o ensaio do Tutor; na repetição dedicada, permaneceu na matéria 1 |
+| Ctrl+4 | Matéria 4 | Matéria 4 após o ensaio do Tutor; na repetição dedicada, permaneceu na matéria 1 |
+| Ctrl+5 | Matéria 5 | Matéria 5 após o ensaio do Tutor; na repetição dedicada, título da matéria 3 no claro e da 2 no escuro |
 | Ctrl+6 | Matéria 6 | Igual |
 | Ctrl+7 | Matéria 7 | Igual |
 | Ctrl+8 | Matéria 8 | Igual |
 | Ctrl+9 | Matéria 9 | Igual |
 | Ctrl+Tab a partir da 9 | Matéria 1 | Igual |
-| Ctrl+Shift+Tab a partir da 1 | Escuro: matéria 9. Claro: o título reportou a matéria 1 nessa leitura | Matéria 9 em ambos os temas |
+| Ctrl+Shift+Tab a partir da 1 | Matéria 9 na repetição dedicada; na primeira leitura do tema claro, o título ainda reportava matéria 1 | Matéria 9 em ambos os ensaios e temas |
+
+A primeira sequência ocorreu depois do Tutor; a dedicada começou logo após abrir cada app. O porte chegou a todas as matérias na primeira sequência, mas o resultado de Ctrl+2 a Ctrl+5 não foi estável na repetição. A causa dessa diferença de leitura/navegação não foi isolada. Nenhum dos cenários solicitados nesta extensão foi bloqueado pela VM; persistem resultados instáveis e contextos do inventário ainda sem reexecução integral.
 
 Nenhum código do aplicativo ou critério de paridade foi alterado.
