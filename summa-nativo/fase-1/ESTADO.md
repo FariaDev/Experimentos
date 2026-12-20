@@ -6217,3 +6217,24 @@ Obsoleta: `t3/item6-pdf-linux-quebras` `c1de3b54` — a regra `orphans/widows` f
      - `conversations[].preview` do Sidechat: lateral (`sidechat-shim.mjs:1231-1232`) já está igual à 1.5.3; diferença residual (`apoio-shim.mjs:1543`, 120 chars cru) é só no chat principal antes do `agent_settled`.
 - **NÃO apagar** `/Volumes/Hd 1tb/summa-slices/lote-q-harness` (`node_modules` symlinkado por worktrees irmãs).
 - **Estado do Mac na pausa:** **0** processos nossos em execução (`ps`), **0** tarefas locais em background. **Disco (20:15 BRT):** `/` `41.588.796 KiB` (~39,7 GiB livre); `/Volumes/Hd 1tb` `275.920.660 KiB` (~263,1 GiB livre).
+
+### 20/12 (~09:49 BRT) — Duet 20/12 09:21 (item 3d): pilha B pronta 9/9 aguardando disco; placar 51/8/0
+- **Topo de `summa-nativo/fase-1`:** **`faee79d5`** (`c279e00c` → `dd6f5f00` `lh21`, CI `50596397376` **9/9 `success`** → `faee79d5` Aba Livros `[x]` `[skip ci]`).
+- **Placar (`summa-nativo/comum/contar-paridade.sh`):** **`51 [x] / 8 [~] / 0 [ ]`**.
+- **Pilha pronta `9/9` aguardando disco (3 merges `ff` separados, em ordem; empilhadas `faee79d5` → `0b750eea` → `5963aad9` → `16d9bbb2`):**
+  1. `t3/lote-item3-d21-a-b11sel` @ `0b750eea` — CI `50609159329` **9/9 `success`**; D21 + Sidechat A + `b11sel` r2 (`fe8e7546`, `5fa077c5`, `726d7b96`, `878e2058`, `28dd8644`, `5b384123`, `0b750eea`).
+  2. `t3/lote-b1-4a-4b-4c` @ `5963aad9` — CI `50610029669` **9/9 `success`**; 4a `e5bdbfec`, 4b `3ab4cd6e`, 4c `370db068` (originais das fatias; lote reescrito `0940106d..5963aad9`).
+  3. `t3/lote-b2-4d-r3par` @ `16d9bbb2` — CI `50611740936` **9/9 `success`** na 2ª tentativa (a 1ª falhou só em `testes (macos)` no flaky `opencode_orfaos::testes_orfaos_integracao::partida_seguinte_escala_para_sigkill_num_servidor_que_ignora_sigterm`, `opencode_orfaos_integracao_testes.rs:275:5`, 577/1; rerun verde); 4d `5f9c56d1` + `r3par` `b1163625` (originais; lote `dcfe075f`, `6b0dc46f`, `11eaaa8f`, `16d9bbb2`).
+- **Fila pós-B2:**
+  - `t3/harness-sidechat-projecao-volateis` @ `15915588` (base `2654cc3c`) — CI `50608276121` **9/9 `success`**; review `APROVAR`.
+  - `t3/prova-phone-feature` @ `c765ce94` (base `c279e00c`) — CI `50613388994` **9/9 `success`**; bytes crus `0/0/0/0` no release sem feature; review `APROVAR COM RESSALVA`.
+  - `t3/harness-par-cartoes-lh21` @ `77e808ba` (base `65abb3dd`) — **CI `50596355089` `failure`** nos 3 SOs: `capturar-par-cartoes.test.mjs` 34/35 esperam `correctValues` `[2]` e `77e808ba` grava `['2']` (`card-store.cjs:98`); corrigir a expectativa do teste e rodar CI antes do merge (o commit anterior `952364f8` tem CI `50592325176` **9/9 `success`**).
+  - `t3/fix-flaky-opencode-orfaos` @ `36a153bf` (base `faee79d5`) — CI `50619293266` **9/9 `success`**.
+  - `t3/fix-b11sel-path-relativo` @ `de4fe162` (base `16d9bbb2`, em cima do B2) — CI `50620299781` **9/9 `success`**; `material/livro-outline.pdf` nos dois lados; `raw.slice(-40)` igual.
+- **Provas e decisões de 20/12:**
+  - **`<pre>` +1 px no macOS:** `line-height` `23,75` usada × `23,25` computada (`73×74` px fiel×porte no `pre` em `cartoes`); o 4d (`dcfe075f`, original `5f9c56d1`) restringe o override a `pre:has(> code)` e `.codeblock pre` e resolve com a conta da derivação (`23,25 + |11−10|/2 = 23,75`); fecha com `cartoes` `0/0` pós-B2.
+  - **Scrollbar Linux (`09fd4d69`, run `50622653434`, `9/9 success`):** `::-webkit-scrollbar` 100% inerte no WebKitGTK (`barra=0`, `.model-list=304`). Duet 09:21 escolheu **(A):** `RESERVA_BARRA_FIEL_LINUX = 10` só no Linux e só com overflow real (`356/354/356`, Δ=0) + `.model-list` no valor medido da fiel Linux no mesmo dispatch (`orq5/fase-2-diferencas.md` nº 4; itens 4 e 5 seguem `[~]` até o dispatch); em preparo local no HD (`bugs/linux-scrollbar-opcao-a`, branch `t3/linux-scrollbar-opcao-a-prep`, base `faee79d5`; push/dispatch só com `WIP <= 5`).
+  - **`Caderno enviado`:** máscara de bordas (`orq5/mascara-caderno-enviado/`) = **`100,000%`** (`0` fora) nos 2 temas; sidebar `y 470..520` explicada (trecho do caminho `…untime/curso-b1/livro-` × `…rso-b1/material/livro-`) e corrigida no harness (`de4fe162`).
+  - **Foto por celular (`orq5/phonepar-dbf13056/capturas-12-pares/`):** 12 pares macOS **`0/0`** (`falhas: 0`, `caixaMaior1px: 0`; `expired` 600 s reais, `78c50b1b`). Recaptura `received` do toast (bundle `dbf13056`, âncora comum `POST + 500 ms`, diff só-JS não commitado em `orq5/phonepar-dbf13056/capturas-received-toast/harness-received.diff`) fechada em 2 temas × 2 lados (`678–716 ms`, toast visível nos 4 PNGs, `158 linhas`, `falhas=0`, `CAIXA>1px=0`); flip segue aguardando OK Duet + gates `L + W2`.
+  - **Geometria:** lacunas físicas no `DEVIN §8 #16` (Lucas).
+- **Disco `/`:** **`< 20 GiB`** — última leitura `df -k /` (09:44 BRT): **`20.266.276 KiB`** (~19,33 GiB; anteriores: 09:27 BRT `20.441.008 KiB`, 09:21 BRT `20.552.484 KiB`); piso `24.414.063 KiB`; aguardando `sudo tmutil` pelo Lucas.
