@@ -9239,7 +9239,11 @@ async function sondarProvaLateral(modo) {
        ordem do switchCourse fiel (load, depois troca). */
     registrarReal('sondaQuadroPend', 'início da sonda do quadro');
     try {
-      const materiaVisivel = (document.body?.innerText || '').includes('Estudo (B.1)');
+      const materiaVisivel = await esperarSonda(() => {
+        const curso = metodosConfig.cursoAtivoConfig();
+        if (curso?.name !== 'Estudo (B.1)') return false;
+        return !!document.querySelector(`#course-tabs button[data-id="${CSS.escape(curso.id)}"][aria-selected="true"]`);
+      }, 20000);
       registrarReal('sondaQuadroPend', `guarda sintetica visivel=${materiaVisivel ? 'sim' : 'NÃO'}`);
       if (!materiaVisivel) throw new Error('guarda de isolamento: matéria sintética Estudo (B.1) não visível — abortando sem publicar');
       await esperarSonda(() => typeof globalThis.__summaB7?.ajudantes?.documentThemeCss === 'function', 30000);
