@@ -31,6 +31,7 @@ const MODULOS_EMBUTIDOS = [
   'backup-shim.mjs',
   'src/opencode-providers-state.mjs',
   'src/study/study-plan.mjs',
+  'src/i18n.mjs',
   'src/error-detail.mjs',
   'tutor-falhas.mjs',
   'src/agents/tutor-prompt-text.mjs',
