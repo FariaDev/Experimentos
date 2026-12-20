@@ -1,15 +1,36 @@
 # Auditoria das caixas fechadas de PARIDADE.md
 
-Base auditada: `fd7790e5a38ffacbb1bd07a22828a9bff5834b37`, topo remoto de `summa-nativo/fase-1` na consulta inicial. **Entrega parcial:** linhas 1–795, 34 de 51 caixas fechadas; as 17 restantes estão nas linhas 796–2217. Incluída a subcaixa de anexos (L349); menções em prosa não são caixas.
+## Resumo executivo
 
-Resultado do recorte: **10 sustentadas, 13 com ressalva e 11 fechadas cedo demais**.
+**51/51 caixas auditadas: 18 sustentadas, 19 com ressalva e 14 fechadas cedo demais.** Base: `fd7790e5a38ffacbb1bd07a22828a9bff5834b37`, topo remoto de `summa-nativo/fase-1` na consulta inicial. São 34 caixas nas linhas 1–795 e 17 nas linhas 796–2217. A subcaixa de anexos (L349) conta; menções e estados de subitens em prosa, inclusive em “Destino das 36 diferenças”, “Lacunas de verificação” e B.11, servem de evidência, não de caixas adicionais.
 
-## Critério e limites
+### Método e limites
 
 - **Sustentado:** a evidência encontrada sustenta o recorte escrito, inclusive quando ele declara ser só a fatia de protótipo. **Com ressalva:** há evidência direta do núcleo ou aceite específico, mas falta rastreabilidade, cobertura ou atualização da redação. **Fechado cedo demais:** falta prova central, o artefato não demonstra o que a caixa afirma, ou há divergência relevante sem cobertura ou aceite localizado.
 - Comparei `PARIDADE.md` (inclusive Lacunas e B.11), `DEVIN.md` §§1, 5 e 8, o histórico de aceites de `ESTADO.md`, `REVISAO-DEVIN-PARIDADE.md` e `VARREDURA-FUNCIONAL-DEVIN.md`. A regra é prova dos dois apps; para itens visíveis, par de mesma janela lógica nos dois temas. CI de compilação/testes não é prova de GUI. Apliquei os aceites expressamente registrados só ao caso aceito, não como dispensa geral.
 - Verificação documental: existência de arquivos/objetos Git, cabeçalhos PNG (quantidade e resolução), resultados dos roteiros e escopo declarado. Não rodei apps, nem fiz nova comparação visual ou pixel a pixel. IDs de CI abaixo são referências registradas, não uma inspeção independente dos logs de Actions. A ausência de evidência nesta árvore/histórico disponível não prova que ela nunca existiu.
 - Caminhos abreviados: `T/` = `summa-nativo/tauri/`; `F/` = `summa-nativo/fase-1/`. As linhas são de `F/PARIDADE.md` no SHA auditado.
+
+## Fechados cedo demais — 14
+
+| Linha / item | Prova citada ou localizada | Por que não sustenta a caixa |
+|---|---|---|
+| 24 · Tutor desligado | R12, `casca-r12-followup.test.mjs` | Teste comprova recusa, mas o par do gesto está explicitamente pendente. |
+| 32 · Temas idênticos | Capturas B.1/Mesa, revisão visual e varredura | As imagens provam renderização dos temas; há diferenças de cromo e uma rodada Windows reabriu no tema errado, sem revalidação equivalente localizada. |
+| 56 · Título e barra nativa | `RESULTADO-barra-janela.md`, 16 PNGs | Título e gestos existem; controles, geometria e margens de menu não são iguais, sem aceite específico localizado para o conjunto. |
+| 195 · Títulos PDF h1/h2/h3 no Linux | `467d4c6`, `RESULTADO-PDF-LINUX-TITULOS.md` | A sonda mede h1 e h2; não contém h3, para o qual só se extrapolou o fator. |
+| 251 · Diálogo nativo para abrir PDF | B.6, `dialogo-nativo.png`, varredura Linux | Só o porte foi localizado para esse gesto; falta o par do diálogo em ambos os temas. |
+| 254 · Soltar PDF na janela | B.9, `b9-tauri-drop-depois.png` e log | Finder→porte foi demonstrado; não há ali comparativo do gesto nos dois apps e temas. |
+| 257 · Dois leitores | B.2, `casca-dois-leitores.png`, `23bf5a19` | Há recaptura clara, mas o próprio estado documenta diferenças após a correção em 2× e lacuna em 1×. |
+| 265 · Histórico legado visível | `8502332`, `RESULTADO-LEITOR-CONVERSAS.md` | Prova do leitor e da união das listas, sem recaptura visual fiel × porte, como declara o relatório. |
+| 341 · Streaming e coluna do tutor iguais | B.3, `par-b3-*.png` | Turno contra fake demonstra o streaming; janela fiel oculta, chip e esforço diferentes não demonstram igualdade da coluna. |
+| 473 · Livre e modelos gratuitos completos | `d6a2642`, repreparo da biblioteca e BIB-P1-3 | A prova cobre importação/drop; não demonstra o conjunto, e a própria nota aponta produtor ausente. |
+| 749 · Conferir Xournal++ | B.5, captura nativa Windows e aceite de envio no Mac | Registro primário do envio Mac não está no Git; habilitar/capturar no Windows não demonstra ali envio real comparativo. |
+| 993 · Atividades, peças e cards | B.7/B.8, `previsao-shim.mjs`, fatia 12 | Há persistência e prova do executor de peças, mas não par completo dos gestos visíveis de atividade/card; B.7 documenta a lacuna do iframe. |
+| 1148 · Configurações inteiras | `config-par-*`, recaptura de cinco seções e `RESULTADO-CONFIG-SCROLL-DX.md` | O regime clássico continua só com aritmética/fakes, a tela tem queda documentada com Orca e a prova de provedores não cobre gravação real pela tela. |
+| 1177 · Atalhos iguais aos da 1.5.3 | B.6/B.9, `atalhos-editor-remap.png`, teste de menu | Gestos e persistência limitados a poucos casos, sem combos Shift/Option na prova B.6; a caixa de menu nativo foi reaberta depois. |
+
+## Auditoria por seção
 
 ## Casca, janela e boot (B.1)
 
@@ -70,6 +91,38 @@ Resultado do recorte: **10 sustentadas, 13 com ressalva e 11 fechadas cedo demai
 |---|---|---|
 | 749 · Captura do Xournal++ e envio | Fechado cedo demais | `T/RESULTADO-B5.md` e `T/RESULTADO-B11-{CAPTURAR-WINDOWS,MENUS-CONFERIR,AMBITUS,AMBITUS-GUI}.md` existem. A prova de campo Windows é da captura nativa (corrige o achado anterior da varredura); Linux tem indisponibilidade documentada, não precisa capturar. `F/ESTADO.md` L6164–6165 confirma o aceite de um envio real de imagem sintética no Mac, mas o registro primário `orq5/xournal-Bp-artefatos/RESULTADO-haiku-home-real-1912.md` está fora do Git, a caixa ainda diz que o envio real está pendente, e não localizei envio real comparativo equivalente no Windows. Não confundir a prova de Ambitus ou a anexação contra fake com esse envio. |
 
-## O que ficou aberto
+## Livros, estudo e revisão
 
-Auditar as 17 caixas a partir da L798. Para os achados deste recorte, as provas prioritárias são h3 medido no PDF Linux, gestos/estados GUI faltantes, as diferenças visíveis da barra/tutor e o artefato primário do envio real do Conferir. Reconciliar observações históricas com os aceites posteriores antes de alterar qualquer caixa. Nenhuma edição no checklist, teste de app, captura nova ou mudança de produto foi feita.
+| Linha / item | Avaliação | Evidência e motivo |
+|---|---|---|
+| 798 · Aba Livros (estante, leitura e índice) | Com ressalva | `dd6f5f00`, `dba78dad`, `65abb3dd`, `1ebebfc1`, `145ff89`, `0956690`, `a91b4f4`, `4a23ddf`, `6f394cb` e `c60b396` existem; `a65a61aa` não resolveu no Git disponível, mas `T/RESULTADO-PLANO-SEMENTE.md` existe. Há `T/RESULTADO-{B11-LIVROS-ARXIV,CLASSIFICA-CAIXA,ABA-LIVROS,LIVROS-RECAPTURA}.md`, shim e renderer vendorizado de leitura; dois pares `T/capturas/par-livros-{claro,escuro}.png` (4400×1400) e seis PNGs em `T/capturas-aba-livros/` (2200×1400). A recaptura/aceite de 20/12 supera as notas antigas de layout e de semente B.7; não localizei os quatro logs de suíte citados nem `orq5/recaptura-lote-q-harness/`. O teste de arXiv com rede real continua não demonstrado (`F/DEVIN.md` F14). CIs citados: 50596397376, 49680041930 e 49692169353. |
+| 866 · Plano de estudo e revisões | Com ressalva | `282d6af`, `23adcfe`, `d5d937b`, `1fa8b008`, quatro PNGs B.7 de 2200×1400, recortes e dumps em `T/capturas-plano-inteiro/`, `T/RESULTADO-{CLASSIFICA-CAIXA,PROVA-OKLAB,PLANO-INTEIRO,PLANO-RECAPTURA}.md` e `T/scripts/comparar-cor-efetiva.mjs` existem. A recaptura final do Plano congelado tem aceite explícito (0 CAIXA/TEXTO/ATTR, 27 ESTILO de checkbox e 0 px de fundo no recorte); o diretório `orq5/recaptura-lote-app-1-1fa8b008/` não está na árvore e a aceitação não cobre Plano vazio puro nem todos os fluxos de agenda. B.11 registra prova separada do badge/fila “Vencendo hoje”. |
+| 874 · Estatísticas de estudo | Com ressalva | `e67eee7`, `26ed01e`, `74ab443`, `T/RESULTADO-{B11-F3-ESTATISTICAS,ESTATISTICAS-RESTANTES}.md`, `T/scripts/capturar-par-estatisticas-relogio.mjs` e quatro PNGs 2200×1400 em `T/capturas-prova-estatisticas-relogio/` existem. Relógio congelado corrige a comparação inválida com Δ de 1 min; novo estrutural zero nos dois temas, tooltip nativo excluído com aceite. O batimento/ociosidade/suspensão ainda não tem prova real nos três SOs (`F/DEVIN.md` §8 passo 22); código Electron de referência externo. CIs citados: 49504206790 e 49502031571. |
+| 993 · Atividades, peças e cards | Fechado cedo demais | `T/RESULTADO-{B7,B8,B11-FATIA12}.md`, `T/casca-real/previsao-shim.mjs` e `T/tests/casca-b11-fatia12.test.mjs` localizados. Persistência, `cardDraft` e execução de roteiro têm prova funcional; B.7 declara que o iframe de atividade não foi provado em tela. Mesmo com a prova posterior de peças, não localizei pares nos dois temas dos gestos de atividade e criação/resposta de card que sustentem a caixa inteira. A captura de página para gerar itens tem dono separado. |
+| 1095 · Prévia e lista de versões do backup | Com ressalva | `f2a8f4bf`, `38d9a963`, `T/RESULTADO-PREVIA-BACKUP-ESTADO.md`, `T/scripts/capturar-par-tela.mjs` e `T/tests/backup-previa-estado.test.mjs` existem. A prova versionada cobre a semente, a lista e os validadores; o fechamento dos dois temas consta em `F/ESTADO.md` L6179 com um sufixo em detalhe recolhido. Não localizei os PNGs/dumps finais de Restaurar/Compartilhar em `capturas-prova-altura-linha/`. A divergência antiga da restauração aplicada na varredura não é teste da prévia. |
+| 1096 · Tela de backup sem Git | Com ressalva | `5b9ced98`, `522d4ce`, `T/RESULTADO-{BACKUP-RECAPTURA,CORTE-GIT-BACKUP}.md` e testes `backup-recaptura.test.mjs` e `casca-corte-git-backup.test.mjs` existem. Testes documentam preservação das chaves Git em arquivo de runtime, não de um arquivo de usuário no checkout. Aceite do corte de produto e recaptura 0/0 nos dois temas com compensação de 36 px estão em `F/ESTADO.md` L6179; PNGs/dumps finais não localizados. O relatório do harness explicita que ele próprio não rodou o app. |
+
+## Configuração, i18n, temas e atalhos
+
+| Linha / item | Avaliação | Evidência e motivo |
+|---|---|---|
+| 1102 · Boot pt-BR e claro/escuro | Sustentado | `T/RESULTADO-B1.md`, `T/capturas/casca-{claro,escuro}.png` e `T/capturas/paridade-b1-{claro,escuro}.png` (4738×1520) registram idioma e renderização de cada tema. Aqui o recorte é o boot B.1, não a alegação de identidade da L32 nem a persistência Windows. |
+| 1103 · Configuração e log reais | Sustentado | `0f1f762`, `T/RESULTADO-{B6,B9,ESTADO-WINDOWS-LEITURA}.md` e `T/src-tauri/src/{desklog,config,janela,lib}.rs` existem. Reloads de idioma e saída de log em disco sustentam os caminhos reais; o retry Windows é uma divergência deliberada documentada contra o `json-file.cjs` fiel externo. CI citado 49660400846. O `config.json` do item é runtime isolado, não prova de credencial real pelo fluxo de UI. |
+| 1148 · Configurações inteiras | Fechado cedo demais | `9358a8a`, `6102e84`, `T/RESULTADO-{B6,RECAPTURA-CONFIG-FINAL,CONFIG-SCROLL-DX}.md`, `T/capturas/config-par-*.png` e `T/capturas-recaptura-config-final/` existem. O `orq3/recaptura-config-head-9358a8a/` exato não está na árvore; a cópia versionada tem dez relatórios estruturais, 19 PNGs (falta `porte-config-leitores-claro.png`, embora o dump exista). O overlay tem evidência direta; o regime clássico está explicitamente pendente e só provado por fakes/aritmética. A nota de acessibilidade registra abortos 4/4 com Orca na principal; Lacunas registra gravação pela UI de provedores ainda não provada. CI citado 49670890596/49672805606. |
+| 1175 · Inglês e troca de idioma | Sustentado | `T/casca-real/src/locales/en.json`, `T/RESULTADO-B6.md`, `T/capturas/config-par-{claro,escuro,en}.png` e imagens EN individuais existem; o resultado demonstra pt→en→pt sem chave crua e persistência. Vale para o catálogo e para a troca exercitada, não garante cada texto nativo ou mensagem de instalador. A revisão de uma rodada anterior com idiomas desencontrados não é par válido para julgar a troca. |
+| 1177 · Atalhos e remap | Fechado cedo demais | `T/RESULTADO-{B6,B9}.md`, `T/capturas/atalhos-editor-remap.png`, par `b9-*-menu-estudar.png` e `T/tests/casca-b9.test.mjs` existem. ⌘, / ⌘/, conflito, gravação e persistência têm casos concretos, mas B.6 limita a interação a ⌘+tecla, sem Shift/Option. A nota B.9 em “Destino” confirma ressincronização; a caixa de menu nativo L64 foi depois reaberta porque a prova usava a semente B.7 e exigia nova captura sem essa semente. Nem um teste de mapa nem a varredura de alguns atalhos Win/Mac prova igualdade do conjunto. |
+| 1180 · Setup virgem funcional e par a 1100 | Sustentado | `T/RESULTADO-B11-{F4-SETUP-VIRGEM,PAR1100-SETUP}.md`, pares F4 a 1200 (L34) e dois `T/capturas/par-setup1100-*.png` (4400×1400 montados) existem. Par documenta mesmo frame/viewport e empilhamento, 0,14% de diff de conteúdo nos dois temas, e B.6 prova persistência isolada. Esta caixa cita as duas provas arquivadas, não depende da recaptura externa posterior. |
+| 1190 · Descobrir matérias no cofre | Com ressalva | `4644a278`, `37fc1fb7`, `T/RESULTADO-MATERIAS-DESCOBERTA-COFRE.md` e `T/tests/casca-materias-descoberta-cofre-shim.test.mjs` existem. A primeira frase descreve o defeito anterior, superado pela implementação e testes de descoberta. O aceite 0/0 nos dois temas consta no checklist/estado, mas `orq5/recaptura-item14-materias-cofre/` não está no checkout; `_state.md` e `config.json` no item são entradas de runtime e o host `desk/courses.cjs` é referência externa. |
+
+## Atualizador e instaladores
+
+| Linha / item | Avaliação | Evidência e motivo |
+|---|---|---|
+| 1233 · Atualizador local 3/3 | Sustentado | `T/RESULTADO-ATUALIZADOR-PONTA-A-PONTA-LOCAL.md`, `T/RESULTADO-B10-FINAL.md` e `T/scripts/provar-atualizador-local.mjs` existem. Saídas registradas 3/3 para atualização com reinício, ausência de versão nova e rejeição de artefato inválido, repetidas com o código final. É teste local, não prova de release de produção ou cobertura em três SOs. |
+| 1236 · Atualizador pronto para ligar | Sustentado | `T/src-tauri/tauri.updater.conf.json`, `T/src-tauri/Cargo.toml` e `T/RESULTADO-B10-FINAL.md` §1 localizados. Prova do fluxo em build de produção com overlay local de teste, e busca documentada no binário normal sem o material de teste. “Pronta para ligar” não significa que endpoint, publicação e instalação de produção tenham sido exercitados; `F/DEVIN.md` §8 ainda exige esse passo. |
+| 1244 · Instalador macOS assinado | Sustentado | `T/RESULTADO-INSTALADORES.md`, `T/RESULTADO-B10-FINAL.md` e `T/scripts/{build-macos-assinado,verificar-macos}.sh` existem. O resultado registra build de `.app` e `.dmg` e `codesign --verify --deep` OK no bundle com identidade local; binários são artefatos de build, não arquivos versionados. Não implica notarização, identidade Developer ID ou distribuição pública. |
+| 1259 · Instaladores Windows/Linux fora do CI | Sustentado | `cc400cdd0480fc0e0733c7812dbce1a882b15cee`, `F/ESTADO.md` L4127–4169, `F/DEVIN.md` §7.1 e 21 PNGs em `T/capturas/instalacao-real/49181388686/` (10 de 1480×1100, 11 de 1600×1200), incluindo os quatro links do estado, foram localizados. A evidência de instalar/abrir/remover cobre .deb, AppImage, RPM, NSIS e MSI no ambiente declarado. Não cobre menu Fedora nem Windows 11; texto do aviso de OpenCode em inglês segue como follow-up, sem invalidar a instalação demonstrada. |
+
+## Próximas provas prioritárias
+
+Medir h3 em PDF real no Linux, guardar os pares finais hoje referidos só por diretórios externos, compará-los nos gestos/estados pendentes, e disponibilizar evidência sintética e revisável do envio real de Conferir. Nenhuma caixa foi alterada; os vereditos são recomendações de auditoria documental, não decisão de fechamento.
