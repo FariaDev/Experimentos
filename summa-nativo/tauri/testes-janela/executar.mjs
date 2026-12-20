@@ -536,7 +536,15 @@ const CASOS = [
     args: [],
     correr: async (s) => {
       const espelho = await s.aguardar(
-        (x) => x.casacaLinhas.find((l) => l.includes('REAL desk.caderno.boot')) ?? null,
+        (x) => {
+          const inativo = x.casacaLinhas.find((l) => l.includes('REAL desk.relogioProva "congelado=inativo"'));
+          if (inativo) {
+            throw new FalhaCaso(
+              `relógio de prova inativo no binário (${inativo.trim()}); boot-sem-regravar exige build compilado com --features prova-relogio (ex.: npm run tauri build -- --features prova-relogio ou SUMMA_TAURI_FEATURES=prova-relogio)`,
+            );
+          }
+          return x.casacaLinhas.find((l) => l.includes('REAL desk.caderno.boot')) ?? null;
+        },
         60000,
         'linha SUMMA_CASCA REAL desk.caderno.boot no stderr (espelho de DOM do Caderno com SUMMA_NATIVO_AUTOTESTE_CADERNO=1, SUMMA_NATIVO_DEBUG=1 e relógio de prova)',
       );

@@ -17,9 +17,13 @@ cd summa-nativo/tauri
 npm ci   # só na primeira vez (árvore nova)
 
 # build release pela trava de build pesado (uma vez; repetir só se o
-# fonte mudar — o harness aponta para este bundle):
+# fonte mudar — o harness aponta para este bundle). A feature
+# `prova-relogio` é obrigatória para o caso `boot-sem-regravar` (builds
+# de release sem a feature desativam `SUMMA_NATIVO_RELOGIO_PROVA` de
+# propósito; em scripts/build-macos-assinado.sh, use
+# `SUMMA_TAURI_FEATURES=prova-relogio`):
 export CARGO_TARGET_DIR=$HOME/Library/Caches/summa-nativo/target-tauri
-../comum/pesado.sh npm run tauri build
+../comum/pesado.sh npm run tauri build -- --features prova-relogio
 
 # PDF sintético de 1000 pp. (o harness gera neste caminho se faltar):
 python3 -I ../comum/gerar_pdf.py /tmp/summa-nativo-1000.pdf
