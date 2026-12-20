@@ -5,9 +5,11 @@
    Electron do próprio pacote (a Summa.app instalada é 1.5.2 e nunca é
    executada), HOME/TMPDIR/`LEARNING_DESK_RUNTIME` próprios e o MESMO fake
    OpenCode determinístico via `LEARNING_DESK_OPENCODE`.
-   Semente alinhada com o porte: chatWidth 390, pdfSplit 0.5, bounds
-   1600x1020 (a coluna do lateral passa de 300px e o chip aparece),
-   sidechatAlwaysOnTop ligado. Ações por CDP sobre botões reais:
+   Semente alinhada com o porte por `OPCOES_SIDECHAT_CHIP` (sidechat-apoio.mjs):
+   estudoStats iniciado-congelado, semRevisao, estudo/sidechat/lateral com
+   sempre-no-topo ligado, chatWidth 390, pdfSplit 0.5 e bounds 1190×763 (a
+   coluna do lateral passa de 300px e o chip aparece). Ações por CDP sobre
+   botões reais:
    alternador, envio, soltar; na solta, o item "sempre por cima" do menu
    ··· desligado e religado pelo clique real, com sonda do pino/chip.
    Uso: node scripts/capturar-153-b11f8.mjs <lado|detach> <claro|escuro> */
@@ -17,7 +19,8 @@ import {promisify} from 'node:util';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {INSTANTE_CONGELADO_MS, montarEstadoTravado} from './semente-estado-travado.mjs';
-import {executarModoSeco, gravarEstadoLado} from './estado-par-captura.mjs';
+import {conferirAntesDoGesto, executarModoSeco, gravarEstadoPosGestoLado} from './estado-par-captura.mjs';
+import {OPCOES_SIDECHAT_CHIP} from './par-telas/sidechat-apoio.mjs';
 import {lancarAppIsolado, ambienteIsolado, argumentosElectronIsolados, criarBaseIsolada, exigirMateriaSintetica} from './isolamento-captura.mjs';
 import {encerrarArvoreDoFilho} from './encerrar-arvore.mjs';
 
@@ -40,17 +43,14 @@ const CURSO_ID = 'curso-b1';
 const CURSO_NOME = 'Cálculo ILucas';
 const CAMINHO_ESTADO = path.join(CAPTURAS, `estado-b11f8-${cenario}-${tema}.json`);
 let estadoMontado = null;
+let conferenciaAntes = null;
 
 function opcoesEstadoTravado(raiz, temaAtual) {
   const instanteMs = Number(process.env.SUMMA_INSTANTE_ESTADO_MS) || INSTANTE_CONGELADO_MS;
   return {
+    ...OPCOES_SIDECHAT_CHIP,
     instanteMs,
-    cursoId: CURSO_ID, nomeCurso: CURSO_NOME, pastaCurso: 'curso-b11f8', vaultPath: raiz,
-    opencodePath: FAKE, kindCurso: 'course',
-    bounds: {x: 40, y: 50, width: 1600, height: 1020},
-    extrasDesk: {chatWidth: 390, pdfSplit: 0.5, passivityNotice: true, sidechatAlwaysOnTop: true, sidechatDetached: false},
-    extrasCurso: {study: {title: 'Lista de teste — limites', xopp: ''}},
-    extrasEstado: {passivityNotice: true, sidechatAlwaysOnTop: true, sidechatDetached: false},
+    cursoId: CURSO_ID, nomeCurso: CURSO_NOME, opencodePath: FAKE,
   };
 }
 if (process.argv.includes('--seco')) {
@@ -85,6 +85,9 @@ function semearRuntime() {
   mkdirSync(path.join(RUNTIME, 'tmp'), {recursive: true});
   estadoMontado = montarEstadoTravado('mesa-limpa', {
     ...opcoesEstadoTravado(RUNTIME, tema), lado: 'fiel', raiz: RUNTIME, tema,
+  });
+  conferenciaAntes = conferirAntesDoGesto({
+    estado: 'mesa-limpa', lado: 'fiel', raiz: RUNTIME, hashSemente: estadoMontado.hash,
   });
   console.log(`estado travado B11f8: hash=${estadoMontado.hash}`);
 }
@@ -331,7 +334,10 @@ try {
   } else {
     await capturarJanela(filho.pid, path.join(CAPTURAS, `153-b11f8-lateral-${tema}.png`));
   }
-  gravarEstadoLado({estado: 'mesa-limpa', lado: 'fiel', raiz: RUNTIME, hashDeclarado: estadoMontado.hash, caminhoPar: CAMINHO_ESTADO});
+  gravarEstadoPosGestoLado({
+    estado: 'mesa-limpa', lado: 'fiel', raiz: RUNTIME, hashSemente: estadoMontado.hash,
+    roteiro: `b11f8/${cenario}`, antes: conferenciaAntes, caminhoPar: CAMINHO_ESTADO,
+  });
 } finally {
   await derrubar();
 }
