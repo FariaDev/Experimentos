@@ -179,6 +179,13 @@ test('fiel Linux: argumentos, despejo, medição e fonte do harness (puro)', () 
   assert.match(fonteFiel, /lancarAppIsolado/, 'lançamento pela função única');
   assert.match(fonteFiel, /argumentosElectronIsolados/, '--user-data-dir temporário obrigatório');
   assert.match(fonteFiel, /encerrarArvoreDoFilho/, 'encerra só a árvore do pid lançado');
+  const inicioAmbiente = fonteFiel.indexOf('function ambienteDaFiel(');
+  const fimAmbiente = fonteFiel.indexOf('\n}', inicioAmbiente);
+  const blocoAmbiente = fonteFiel.slice(inicioAmbiente, fimAmbiente);
+  assert.ok(inicioAmbiente > 0 && fimAmbiente > inicioAmbiente, 'ambienteDaFiel localizado');
+  assert.match(blocoAmbiente, /delete\s+ambiente\.SUMMA_SYSTEM_TITLEBAR/,
+    'env da fiel não herda SUMMA_SYSTEM_TITLEBAR do shell (não desliga o WCO silenciosamente)');
+  assert.ok(!/SUMMA_SYSTEM_TITLEBAR\s*:/.test(blocoAmbiente), 'não liga SUMMA_SYSTEM_TITLEBAR no env da fiel');
   assert.match(fonteFiel, /montarEstadoTravado\('plano-congelado', \{\n\s+lado: 'fiel'/, 'semente pelo módulo travado, lado fiel (a mesma do porte)');
   assert.match(fonteFiel, /conferirSementeSintetica\(runtime, CURSO_NOME\)/, 'guarda da semente sintética antes do spawn');
   assert.match(fonteFiel, /INSTANTE_CONGELADO_MS/, 'instante congelado igual ao do porte');
@@ -188,24 +195,46 @@ test('fiel Linux: argumentos, despejo, medição e fonte do harness (puro)', () 
 });
 
 test('fiel Linux: espera o windowControlsOverlay e a reserva real antes do despejo (ERRO_WCO_FALLBACK)', async () => {
-  const overlayOk = {existe: true, visible: true, rect: {x: 894, y: 0, width: 296, height: 43}, titlebarReserve: '113px'};
+  const overlayOk = {
+    existe: true, visible: true,
+    rect: {x: 0, y: 0, width: 1077, height: 43}, innerWidth: 1190, titlebarReserve: '113px',
+  };
   const fallback = {existe: true, visible: false, rect: null, titlebarReserve: '138px'};
-  const rAF = {existe: true, visible: true, rect: {x: 894, y: 0, width: 296, height: 43}, titlebarReserve: '138px'};
+  const rAF = {
+    existe: true, visible: true,
+    rect: {x: 0, y: 0, width: 1077, height: 43}, innerWidth: 1190, titlebarReserve: '138px',
+  };
 
-  assert.equal(wcoPronto(overlayOk), true);
+  assert.equal(wcoPronto(overlayOk), true, 'innerWidth 1190 − (0 + 1077) = 113px');
   assert.equal(wcoPronto({...overlayOk, titlebarReserve: ' 113px '}), true, 'reserva aparada');
+  assert.equal(wcoPronto({
+    ...overlayOk, rect: {x: 0, y: 0, width: 1052, height: 43}, titlebarReserve: '138px',
+  }), true, 'reserva legítima de 138 px (1190 − 1052) passa, não é o fallback');
   assert.equal(wcoPronto(fallback), false, 'overlay ainda invisível com fallback 138px');
-  assert.equal(wcoPronto(rAF), false, 'sync em rAF gravou 138px antes do overlay visível');
+  assert.equal(wcoPronto(rAF), false, 'sync em rAF gravou 138px antes de o overlay atualizar (esperado 113px)');
+  assert.equal(wcoPronto({
+    ...overlayOk, rect: {x: 0, y: 0, width: 1190, height: 43}, titlebarReserve: '0px',
+  }), false, 'reserva real 0px recusada');
+  assert.equal(wcoPronto({...overlayOk, rect: {x: 0, y: 0, width: 0, height: 43}, titlebarReserve: '1190px'}),
+    false, 'rect com width 0 recusado');
+  assert.equal(wcoPronto({...overlayOk, rect: null}), false, 'rect nulo recusado');
+  assert.equal(wcoPronto({...overlayOk, rect: {x: 0, y: 0, width: 1077}}), false, 'rect incompleto recusado');
+  assert.equal(wcoPronto({...overlayOk, innerWidth: undefined}), false, 'sem innerWidth não confirma a reserva');
+  assert.equal(wcoPronto({...overlayOk, titlebarReserve: '112px'}), false, 'reserva CSS diferente da esperada recusada');
   assert.equal(wcoPronto({...overlayOk, titlebarReserve: ''}), false, 'reserva vazia recusada');
   assert.equal(wcoPronto({...overlayOk, visible: 'true'}), false, 'visible precisa ser booleano true');
   assert.equal(wcoPronto(null), false);
 
   assert.deepEqual(normalizarEstadoWco(overlayOk),
-    {visible: true, rect: {x: 894, y: 0, width: 296, height: 43}, titlebarReserve: '113px'});
+    {visible: true, rect: {x: 0, y: 0, width: 1077, height: 43}, titlebarReserve: '113px'});
   assert.deepEqual(normalizarEstadoWco({visible: false, rect: null, titlebarReserve: '138px'}),
     {visible: false, rect: null, titlebarReserve: '138px'});
   assert.deepEqual(normalizarEstadoWco({visible: true, rect: {x: 1}, titlebarReserve: '113px'}),
     {visible: true, rect: null, titlebarReserve: '113px'}, 'rect incompleto vira null');
+  assert.deepEqual(
+    normalizarEstadoWco({visible: false, rect: null, titlebarReserve: '', erroCdp: 'CDP avaliar falhou: alvo fechado'}),
+    {visible: false, rect: null, titlebarReserve: '', erroCdp: 'CDP avaliar falhou: alvo fechado'},
+    'erroCdp preservado no estado normalizado');
 
   const diagnostico = diagnosticoWcoFallback('claro', fallback);
   assert.equal(diagnostico.erro, 'ERRO_WCO_FALLBACK');
@@ -214,12 +243,29 @@ test('fiel Linux: espera o windowControlsOverlay e a reserva real antes do despe
   assert.equal(diagnostico.rect, null);
   assert.equal(diagnostico.titlebarReserve, '138px');
 
+  const diagnosticoCdp = diagnosticoWcoFallback('claro', {
+    visible: false, rect: null, titlebarReserve: '', erroCdp: 'CDP avaliar falhou: alvo fechado',
+  });
+  assert.deepEqual(diagnosticoCdp, {
+    erro: 'ERRO_WCO_FALLBACK', tema: 'claro', visible: false, rect: null, titlebarReserve: '',
+    erroCdp: 'CDP avaliar falhou: alvo fechado',
+  }, 'diagnóstico mantém erroCdp para não reportar CDP quebrado como corrida de boot');
+
   const erro = erroWcoFallback('claro', rAF, 5000);
   assert.equal(erro.codigo, 'ERRO_WCO_FALLBACK');
   assert.match(erro.message, /^ERRO_WCO_FALLBACK: tema=claro .*5000 ms/);
   assert.match(erro.message, /visible=true/);
   assert.match(erro.message, /--titlebar-reserve="138px"/);
-  assert.match(erro.message, /rect=\{"x":894/);
+  assert.match(erro.message, /rect=\{"x":0/);
+  assert.match(erro.message, /rect válido com width > 0/);
+
+  const erroCdp = erroWcoFallback('claro', {
+    visible: false, rect: null, titlebarReserve: '', erroCdp: 'CDP avaliar falhou: alvo fechado',
+  }, 5000);
+  assert.equal(erroCdp.codigo, 'ERRO_WCO_FALLBACK');
+  assert.match(erroCdp.message, /erroCdp="CDP avaliar falhou: alvo fechado"/);
+  assert.match(erroCdp.message, /CDP falhou ao ler o windowControlsOverlay/);
+  assert.ok(!/sync\(\) da barra/.test(erroCdp.message), 'CDP quebrado não é reportado como corrida de boot');
 
   let chamadas = 0;
   const cdp = {
@@ -229,7 +275,7 @@ test('fiel Linux: espera o windowControlsOverlay e a reserva real antes do despe
       return chamadas === 1 ? rAF : overlayOk;
     },
   };
-  const espera = await esperarWcoFiel(cdp, {esperaMs: 150, intervaloMs: 1});
+  const espera = await esperarWcoFiel(cdp, {esperaMs: ESPERA_WCO_MS, intervaloMs: 1});
   assert.equal(espera.pronto, true);
   assert.equal(chamadas, 2, 'repete até sair do fallback');
   assert.equal(espera.estado.titlebarReserve, '113px');
@@ -247,11 +293,17 @@ test('fiel Linux: espera o windowControlsOverlay e a reserva real antes do despe
   assert.equal(ausente.pronto, false);
   assert.equal(ausente.estado.visible, false);
   assert.equal(ausente.estado.rect, null);
+  assert.equal(ausente.estado.erroCdp, 'CDP avaliar falhou: alvo fechado');
+  assert.equal(diagnosticoWcoFallback('claro', ausente.estado).erroCdp, 'CDP avaliar falhou: alvo fechado',
+    'CDP quebrado preservado no diagnóstico');
+  assert.match(erroWcoFallback('claro', ausente.estado).message,
+    /erroCdp="CDP avaliar falhou: alvo fechado"/, 'erro nomeado inclui o erro CDP no log');
 
   assert.equal(ESPERA_WCO_MS, 5000);
   assert.equal(RESERVA_FALLBACK_WCO, 138);
   assert.match(EXPRESSAO_ESTADO_WCO, /navigator\.windowControlsOverlay/);
   assert.match(EXPRESSAO_ESTADO_WCO, /getTitlebarAreaRect/);
+  assert.match(EXPRESSAO_ESTADO_WCO, /innerWidth/);
   assert.match(EXPRESSAO_ESTADO_WCO, /getComputedStyle\(document\.documentElement\)/);
   assert.match(EXPRESSAO_ESTADO_WCO, /--titlebar-reserve/);
   assert.match(EXPRESSAO_ESTADO_WCO, /overlay\?\.visible === true/);
@@ -260,7 +312,14 @@ test('fiel Linux: espera o windowControlsOverlay e a reserva real antes do despe
   const posDespejo = fonteFiel.indexOf('const despejo = await cdp.avaliar');
   assert.ok(posEspera > 0 && posDespejo > posEspera, 'espera o WCO antes do despejo de cada tema');
   assert.match(fonteFiel, /ERRO_WCO_FALLBACK/, 'falha nomeada quando o WCO fica no fallback');
-  assert.match(fonteFiel, /JSON\.stringify\(diagnostico, null, 2\)/, 'registra o diagnóstico no medicao-fiel do tema');
+  const inicioFallback = fonteFiel.indexOf('if (!esperaWco.pronto)');
+  const fimFallback = fonteFiel.indexOf('const wco = normalizarEstadoWco', inicioFallback);
+  const blocoFallback = fonteFiel.slice(inicioFallback, fimFallback);
+  assert.ok(inicioFallback > 0 && fimFallback > inicioFallback, 'bloco do ERRO_WCO_FALLBACK localizado');
+  assert.match(blocoFallback, /writeFileSync\(path\.join\(saida, `wco-fallback-fiel-\$\{tema\}\.json`\)/,
+    'diagnóstico gravado em arquivo próprio wco-fallback-fiel-<tema>.json');
+  assert.match(blocoFallback, /JSON\.stringify\(diagnostico, null, 2\)/, 'grava o diagnóstico completo (com erroCdp)');
+  assert.ok(!blocoFallback.includes('medicao-fiel-'), 'ERRO_WCO_FALLBACK não sobrescreve medicao-fiel-<tema>.json');
   assert.match(fonteFiel, /wco=\$\{JSON\.stringify\(wco\)\}/, 'log registra o WCO final');
 });
 
