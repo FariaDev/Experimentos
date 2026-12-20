@@ -12,6 +12,7 @@
    nomeado) e o bloco embutido no casca.html ligando o mesmo caminho. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 
 import {ehAltSemRepetir, instalarMenuAlt} from '../casca-real/menu-alt-shim.mjs';
 
@@ -216,6 +217,17 @@ test('N36: o Rust registra casca_menu_alt e a máquina pura AltMenu mora no menu
   const janelaRs = readFileSync(join(raizPort, 'src-tauri/src/janela.rs'), 'utf8');
   assert.match(janelaRs, /janela_solta\.hide_menu\(\)/, 'a filha do sidechat nasce com hide_menu');
   assert.match(janelaRs, /registrar_janela_oculta\(ROTULO_LATERAL\)/, 'o estado da filha nasce oculto');
+});
+
+test('Visualizar: no Windows, Tela cheia é um item ativo com F11', () => {
+  const fonte = readFileSync(new URL('../src-tauri/src/menu.rs', import.meta.url), 'utf8');
+  const visual = fonte.slice(fonte.indexOf('let mut visual ='), fonte.indexOf('let app_menu = app_menu.build()'));
+  assert.match(visual, /#\[cfg\(not\(target_os = "windows"\)\)\]\s*\{\s*visual = visual\.item\(&PredefinedMenuItem::fullscreen\(/,
+    'o papel não implementado no Windows não deve aparecer');
+  assert.match(visual, /if eh_mac \|\| cfg!\(target_os = "windows"\) \{[\s\S]*?\.id\("menu:fullscreen"\)\s*\.accelerator\(if eh_mac \{ "Ctrl\+Cmd\+F" \} else \{ "F11" \}\)\s*\.enabled\(true\)[\s\S]*?visual = visual\.item\(&tela_cheia\);/,
+    'o item custom do Visualizar deve estar ativo com o atalho F11 no Windows');
+  assert.match(fonte, /if id == "menu:fullscreen" \{\s*if let Some\(janela\) = app\.get_webview_window\("principal"\) \{\s*let atual = janela\.is_fullscreen\(\)[\s\S]*?janela\.set_fullscreen\(!atual\)/,
+    'o clique alterna o estado da janela principal, inclusive para sair');
 });
 
 /* ---- O bloco clássico EMBUTIDO no casca.html (o que o WKWebView roda) ---- */
