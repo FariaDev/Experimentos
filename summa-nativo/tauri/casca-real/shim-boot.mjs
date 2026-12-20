@@ -3788,11 +3788,13 @@ async function idsDosLivrosB7() {
 }
 
 let estudoB7 = null;
+let estudoB7ComNucleos = false;
 let livrosB7 = null;
 let cartaoB7 = null;
 
 function obterEstudoB7() {
-  if (estudoB7) return estudoB7;
+  const temNucleos = Boolean(globalThis.__summaB7?.nucleos?.review);
+  if (estudoB7 && (estudoB7ComNucleos || !temNucleos)) return estudoB7;
   const {nucleos, ajudantes} = nucleosB7();
   estudoB7 = criarMetodosEstudo({
     invoke, nucleos, ajudantes,
@@ -3901,6 +3903,7 @@ function obterEstudoB7() {
       lerLateral: (/** @type {any} */ carga) => lateral.metodos.sidechatRead(carga),
     },
   });
+  estudoB7ComNucleos = temNucleos;
   estudoB7.registrar(registrarReal, registrarChamada, stubNomeado);
   return estudoB7;
 }
@@ -10657,6 +10660,7 @@ if (typeof setInterval !== 'undefined') {
    freeze no before-quit; o Rust emite `casca-estudo-ciclo` para os eventos
    que o WebView não avisa e o `visibilitychange` cobre o restante. */
 const emitirCicloEstudo = (/** @type {any} */ acao) => {
+  if (!globalThis.__summaB7?.nucleos?.studystats) return Promise.resolve();
   try {
     const metodos = obterEstudoB7().metodos;
     const chamada = acao.tipo === 'ciclo'
