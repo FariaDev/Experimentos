@@ -1608,7 +1608,7 @@ mod testes_janela {
            transformava Esc/fechar em confirmação nos 3 SO.
            `casca_confirmar` deve falar com o `rfd` direto e só confirmar no
            clique cujo rótulo é o texto do confirmar. */
-        let fonte = include_str!("janela.rs");
+        let fonte = include_str!("janela.rs").replace("\r\n", "\n");
         let (_, comando) = fonte
             .split_once("pub async fn casca_confirmar(")
             .expect("casca_confirmar presente");
