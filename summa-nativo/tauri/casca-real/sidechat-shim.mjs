@@ -1307,7 +1307,6 @@ export function criarLateral(deps) {
     }
     tradutorLateral.abrirTurno(promptId);
     const messageIdMotor = String(item.id || corpo.id);
-    falaUsuario.serverId = messageIdMotor;
     entrada.pendingUser = null;
     const liquidada = entrada.settledTurn?.id === promptId ? entrada.settledTurn : null;
     entrada.settledTurn = null;

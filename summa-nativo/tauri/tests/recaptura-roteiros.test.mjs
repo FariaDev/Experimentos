@@ -221,3 +221,16 @@ test('provar-tauri-b11f8: liquidação exige log da sonda e messages.length > an
   assert.match(fonte, /mensagensLaterais\(\) > antesQtd/, 'exige messages.length > antesQtd');
   assert.match(fonte, /throw new Error\(`[^`]*não liquidou/, 'timeout falha alto, sem fotografar/gravar');
 });
+
+test('provar-tauri-b11f5: liquidação mede antesQtd real (> antesQtd), exige log da sonda e falha alto no timeout', () => {
+  const fonte = readFileSync(path.join(SCRIPTS, 'provar-tauri-b11f5.mjs'), 'utf8');
+  assert.doesNotMatch(fonte, /d\.messages\.length >= 2/, 'sem a condição vacuosa da semente de 2 mensagens');
+  assert.doesNotMatch(fonte, /return false;/, 'timeout não devolve false em silêncio');
+  assert.match(fonte, /\/turno do lateral liquidado\//, 'espera o log da sonda');
+  assert.match(fonte, /clique de soltar/, 'mantém a espera do clique de soltar no detach');
+  const idxAntes = fonte.indexOf('const antesQtd = mensagensLaterais();');
+  const idxSpawn = fonte.indexOf('const filho = lancarAppIsolado');
+  assert.ok(idxAntes >= 0 && idxAntes < idxSpawn, 'antesQtd medido antes de lançar o app');
+  assert.match(fonte, /mensagensLaterais\(\) > antesQtd/, 'exige messages.length > antesQtd');
+  assert.match(fonte, /throw new Error\(`[^`]*não liquidou/, 'timeout falha alto, sem fotografar/gravar');
+});
