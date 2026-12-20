@@ -2450,6 +2450,7 @@ pub fn run() {
             tutor::casca_tutor_http,
             tutor::casca_tutor_oauth_iniciar,
             tutor::casca_tutor_oauth_abrir,
+            tutor::casca_tutor_oauth_remover,
             tutor::casca_zen_ao_vivo,
             tutor::casca_tutor_sse_abrir,
             tutor::casca_tutor_sse_fechar,
