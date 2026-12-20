@@ -1,5 +1,6 @@
 //! Transporte local do OpenCode: HTTP Basic e eventos SSE por loopback.
 
+use std::collections::HashMap;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::Path;
@@ -44,6 +45,45 @@ struct ServidorTutor {
     filho: FilhoServe,
     base: String,
     senha: String,
+    oauth: TentativasOAuth,
+}
+
+const PRAZO_OAUTH: Duration = Duration::from_secs(15 * 60);
+
+#[derive(Default)]
+struct TentativasOAuth(HashMap<String, (Instant, reqwest::Url)>);
+
+impl TentativasOAuth {
+    fn registrar(&mut self, payload: &serde_json::Value) {
+        let dados = payload.get("data").filter(|d| d.is_object()).unwrap_or(payload);
+        let Some(id) = dados.get("attemptID").and_then(|v| v.as_str()).map(str::trim) else { return };
+        if !id_oauth_valido(id, 120, |b| b.is_ascii_alphanumeric(), b"_-") {
+            return;
+        }
+        let agora = Instant::now();
+        self.0.retain(|_, (prazo, _)| *prazo > agora);
+        self.0.remove(id);
+        if let Some(url) = dados.get("url").and_then(|v| v.as_str()).and_then(url_oauth) {
+            self.0.insert(id.to_string(), (agora + PRAZO_OAUTH, url));
+        }
+    }
+
+    fn url(&self, id: &str) -> Option<&reqwest::Url> {
+        self.0.get(id).filter(|(prazo, _)| *prazo > Instant::now()).map(|(_, url)| url)
+    }
+}
+
+fn id_oauth_valido(id: &str, limite: usize, alfanumerico: impl Fn(u8) -> bool, extras: &[u8]) -> bool {
+    !id.is_empty() && id.len() <= limite && id.bytes().all(|b| alfanumerico(b) || extras.contains(&b))
+}
+
+fn url_oauth(valor: &str) -> Option<reqwest::Url> {
+    let valor = valor.trim();
+    if valor.encode_utf16().count() > 2000 {
+        return None;
+    }
+    let url = reqwest::Url::parse(valor).ok()?;
+    matches!(url.scheme(), "http" | "https").then_some(url)
 }
 
 struct SseTutor {
@@ -95,7 +135,7 @@ impl EstadoTutor {
         let fake = tutor_fake_ligado().then(caminho_fake);
         let dir = crate::dir_casca();
         let (filho, base, senha) = opencode_processo::iniciar(Path::new(&dir), fake.as_deref())?;
-        interno.servidor = Some(ServidorTutor { filho, base: base.clone(), senha });
+        interno.servidor = Some(ServidorTutor { filho, base: base.clone(), senha, oauth: TentativasOAuth::default() });
         Ok(base)
     }
 
@@ -437,6 +477,45 @@ pub async fn casca_zen_ao_vivo() -> Option<Vec<String>> {
 pub struct RespostaTutorHttp {
     pub status: u16,
     pub payload: Option<serde_json::Value>,
+}
+
+#[tauri::command]
+pub async fn casca_tutor_oauth_iniciar(
+    app: AppHandle,
+    integration_id: String,
+    method_id: String,
+) -> Result<RespostaTutorHttp, ErroTutorHttp> {
+    let id_integracao = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit();
+    if !id_oauth_valido(&integration_id, 80, id_integracao, b"-")
+        || !integration_id.bytes().next().is_some_and(id_integracao)
+        || !id_oauth_valido(&method_id, 120, |b| b.is_ascii_alphanumeric(), b"._-")
+        || !method_id.as_bytes()[0].is_ascii_alphanumeric()
+    {
+        return Err(ErroTutorHttp::recusa("Identificadores de integração ou método OAuth inválidos.".to_string()));
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let estado = app.state::<EstadoTutor>();
+        let (base, senha) = estado.base_e_senha().map_err(ErroTutorHttp::recusa)?;
+        let rota = format!("/api/integration/{integration_id}/connect/oauth");
+        let corpo = serde_json::json!({"methodID": method_id}).to_string();
+        let resposta = pedido_http(&base, &senha, "POST", &rota, Some(&corpo))?;
+        let payload = serde_json::from_str(&resposta.texto).ok();
+        if let Some(dados) = payload.as_ref().filter(|_| (200..300).contains(&resposta.status)) {
+            let mut interno = estado.travar().map_err(ErroTutorHttp::recusa)?;
+            if let Some(servidor) = interno.servidor.as_mut().filter(|s| s.base == base && s.senha == senha) {
+                servidor.oauth.registrar(dados);
+            }
+        }
+        Ok(RespostaTutorHttp { status: resposta.status, payload })
+    }).await.map_err(|e| ErroTutorHttp::recusa(e.to_string()))?
+}
+
+#[tauri::command]
+pub fn casca_tutor_oauth_abrir(app: AppHandle, attempt_id: String) -> Result<(), String> {
+    let url = app.state::<EstadoTutor>().travar()?.servidor.as_ref()
+        .and_then(|servidor| servidor.oauth.url(&attempt_id)).cloned()
+        .ok_or_else(|| "Nenhuma URL OAuth ativa para esta tentativa.".to_string())?;
+    crate::abrir_so::abrir_url(url.as_str())
 }
 
 #[tauri::command]
@@ -942,6 +1021,22 @@ mod test_tutor {
         let bloqueio = ErroTutorHttp::transporte("GET", "/api/model", "resposta completa do OpenCode", &std::io::Error::new(std::io::ErrorKind::WouldBlock, "Resource temporarily unavailable"));
         assert!(bloqueio.timeout);
         assert_eq!(bloqueio.code, "timeout");
+    }
+
+    #[test]
+    fn oauth_so_abre_http_ou_https_de_tentativa_ativa_do_provedor() {
+        let mut tentativas = TentativasOAuth::default();
+        assert!(tentativas.url("id").is_none());
+        for url in ["http://example.test/oauth", "https://example.test/oauth"] {
+            tentativas.registrar(&serde_json::json!({"data": {"attemptID": "id", "url": url}}));
+            assert_eq!(tentativas.url("id").unwrap().as_str(), url);
+        }
+        tentativas.0.get_mut("id").unwrap().0 = Instant::now();
+        assert!(tentativas.url("id").is_none());
+        for url in ["", "http://", "mailto:aluno@example.test", "file:///tmp/log"] {
+            tentativas.registrar(&serde_json::json!({"attemptID": "id", "url": url}));
+            assert!(tentativas.url("id").is_none());
+        }
     }
 
     #[test]

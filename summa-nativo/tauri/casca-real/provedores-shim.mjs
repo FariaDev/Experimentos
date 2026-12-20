@@ -19,6 +19,7 @@ import {normalizeAttempt, normalizeAttemptStatus, providerView, safeReason} from
  *   tutorLigado: () => boolean,
  *   garantirTutor?: () => Promise<void>,
  *   tutorHttp: (metodo: string, rota: string, corpo?: unknown) => Promise<{status: number, payload: any}>,
+ *   tutorOAuthIniciar: (integrationId: string, methodId: string) => Promise<{status: number, payload: any}>,
  *   tutorBinario: () => string,
  *   tutorVersaoAntiga?: () => string,
  *   lerEstado: () => Record<string, any>,
@@ -492,7 +493,7 @@ export function criarMetodosProvedores(deps) {
         }
         const metodo = String(corpo.methodID || '');
         if (!metodo) return {ok: false, outcome: 'invalid'};
-        const resposta = await tutorHttp('POST', `/api/integration/${id}/connect/oauth`, {methodID: metodo}, 30000);
+        const resposta = await deps.tutorOAuthIniciar(id, metodo);
         if (resposta.status < 200 || resposta.status >= 300) return {ok: false, outcome: falhaPorStatusProvedores(resposta.status)};
         const tentativa = normalizeAttempt(resposta.payload);
         if (!tentativa) return {ok: false, outcome: 'server'};
@@ -501,7 +502,7 @@ export function criarMetodosProvedores(deps) {
         let navegador = false;
         if (tentativa.url) {
           try {
-            await invoke('casca_abrir_externo', {url: tentativa.url});
+            await invoke('casca_tutor_oauth_abrir', {attemptId: tentativa.attemptID});
             navegador = true;
           } catch { navegador = false; }
         }
@@ -569,7 +570,7 @@ export function criarMetodosProvedores(deps) {
       registrarReal('opencodeProviderLoginOpen', id);
       if (!tentativa?.url) return {ok: false, outcome: 'expired'};
       try {
-        await invoke('casca_abrir_externo', {url: tentativa.url});
+        await invoke('casca_tutor_oauth_abrir', {attemptId: id});
         return {ok: true};
       } catch {
         return {ok: false, outcome: 'unreachable'};
