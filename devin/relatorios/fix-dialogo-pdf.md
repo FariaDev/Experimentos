@@ -239,6 +239,23 @@ defeituosa do porte. Para separar efeito de parentagem de efeito
 do ambiente, o próximo passo útil é comparar com e sem HWND pai
 na mesma STA dedicada e capturar um dump para cada código de saída.
 
+## Parâmetros do seletor antes do A/B com HWND pai
+
+| Parâmetro | Porte | Summa 1.5.3 |
+| --- | --- | --- |
+| Diretório | Mesa e Livros não passam diretório nem chamam `canonicalize`: `src-tauri/src/lib.rs:1092–1104`, `src-tauri/src/janela.rs:1204–1217`. O builder 2.9.0 inicia com `starting_directory: None` (`src/lib.rs:426–437`, repasse em `src/desktop.rs:85–103`). O Shell escolhe sua pasta; o diretório inicial efetivo não foi observado nos crashes. | `desk/pdf-host.cjs:18`, `desk/livros-host.cjs:113` e `desk/free-host.cjs:41` não fornecem `defaultPath`; o Electron 45.6.1 escolhe Downloads se existir ou Home, e usa `SetDefaultFolder` se o caminho for absoluto (`shell/common/electron_paths.cc:119–130`; `shell/browser/ui/file_dialog_win.cc:79–88,100–110,150–152`). |
+| Filtro e quantidade | Um arquivo, filtro `PDF (*.pdf)` (`janela.rs:1217`). | Um arquivo e o mesmo filtro nos três handlers acima. Electron também ajusta tipo e extensão padrão (`file_dialog_win.cc:118–147`). |
+| Título e nome | Sem título e sem nome inicial em Mesa/Livros; o comando preserva título não vazio vindo de Livre (`janela.rs:1212–1216`; `casca-real/shim-boot.mjs:2841–2842`). | Título omitido em Mesa/Livros, traduzido em Livre. O backend passa nome vazio quando o caminho padrão é um diretório (`file_dialog_win.cc:100–113`). |
+| Janela pai | Nenhum HWND explícito (`janela.rs:1211–1217`). | Os três handlers passam `win()`; Electron passa o HWND a `Show` (`file_dialog_win.cc:91–98,179–181,227–229`). |
+
+O caso sem `set_directory` é a própria base. As outras duas formas
+de argumento testam um diretório local sintético existente, com e
+sem o prefixo verbatim vindo de `canonicalize`. Para unidade local,
+o `rfd` 0.18 já remove o prefixo `\\?\` antes de
+`SHCreateItemFromParsingName` (`src/backend/win_cid/file_dialog/dialog_ffi.rs:237–262`);
+assim o texto entregue ao Shell é igual nos dois braços com caminho.
+Isso não testa UNC verbatim, que não aparece nos parâmetros da base.
+
 ## Suíte Rust na base
 
 `cargo test --locked` no Windows compilou e iniciou os 552 testes,
