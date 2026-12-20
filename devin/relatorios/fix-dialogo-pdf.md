@@ -1,7 +1,9 @@
 # Windows — diálogo de abertura de PDF
 
-**Estado: parcial.** Base `a695f02ab0aeca994316248433b5597f954b23c0` de
-`origin/summa-nativo/fase-1`. Dados somente sintéticos.
+**Estado: parcial.** Rebase em `bb477bab` de `origin/summa-nativo/fase-1`
+(anteriormente `a695f02ab0aeca994316248433b5597f954b23c0`; durante a espera do CI
+`origin/summa-nativo/fase-1` avançou para `bbb7fc0b`, 8 commits sem código Rust).
+Dados somente sintéticos.
 
 ## Referência 1.5.3 e evidência anterior
 
@@ -470,3 +472,68 @@ Ambos são resultados da base sem correção e estão fora do escopo desta
 tarefa. `npm.cmd run test:proof` informou `bend não encontrado; provas ignoradas`;
 as provas Bend não foram verificadas. Não houve alteração de código
 compartilhado nem execução em macOS ou Linux.
+
+## Rodada 4 — rebase e suítes completas (Windows local + CI nos 3 SOs)
+
+### Rebase e revisão do diff
+
+- Rebase limpo (10/10 commits, sem conflitos) sobre `origin/summa-nativo/fase-1`
+  em `bb477bab`, publicado como `5ff86a7e` em `devin/fix-dialogo-pdf`.
+- Diff de código restrito a 2 arquivos em `summa-nativo/tauri/`:
+  - `src-tauri/src/notificacao.rs`: remove `CoTaskMemFree(Some(copia))` na
+    função `#[cfg(target_os = "windows")] fn gravar_atalho` (confirmado por
+    busca no crate que não há outros usos de `PROPVARIANT`).
+  - `tests/instalador-windows-aumid.test.mjs`: teste de regressão da posse do
+    buffer do `PROPVARIANT`.
+
+### Suíte Node completa no Windows (local, pós-rebase `5ff86a7e`)
+
+- `npm.cmd ci`: 45 pacotes, 0 vulnerabilidades.
+- `npm.cmd run verify:fidelidade`: OK — 673 arquivos conferem com `desk/src` v1.5.3.
+- `npm.cmd run check`: OK — sintaxe em 731 arquivos e `guarda-sementes` OK.
+- `npm.cmd run test:parity`: OK — 3 verificadores (`cores`, `find`, `worklog`).
+- `npm.cmd test`: **2253 testes, 2237 pass, 0 fail, 16 skipped** (`78,1 s`).
+- `npm.cmd run test:tear`: não executado localmente (`bun` ausente na VM Windows).
+- `npm.cmd run test:proof`: `bend não encontrado; provas ignoradas` localmente.
+
+### Suíte Rust no Windows (local, pós-rebase `5ff86a7e`, `rustc 1.100.1` + MSVC 2022)
+
+Executada com `HOME`/`APPDATA`/`LOCALAPPDATA`/`USERPROFILE` isolados em pasta
+temporária (após `npm.cmd run build` gerar `dist/`):
+
+- `cargo test --locked` (debug, suíte completa de 552 testes): **550/552
+  passaram** (incluindo todos os testes de `notificacao::`). Repetiram-se os
+  mesmos 2 problemas pré-existentes da base nesta VM Windows Server 2022
+  (Build 20348), sem relação com `notificacao.rs`:
+  1. `opencode_orfaos::testes_orfaos_integracao::partida_seguinte_recolhe_so_o_orfao_do_ledger_e_preserva_o_vizinho`
+     — falha mesmo isolado (`src/opencode_orfaos_integracao_testes.rs:154`:
+     `a hora de início foi anotada (4 tentativas; CIM/PowerShell não respondeu em 2 s sob carga)`).
+  2. `ggb_cache::testes_ggb_cache::ids_da_prova_da_153_gravam_e_leem_igual_em_cada_so`
+     — trava acima de 60 s mesmo isolado ao abrir `con.b64` (dispositivo de
+     console `CON` no Win32 do Windows Server 2022).
+- `cargo test --locked --release --features tauri/custom-protocol` pulando esses
+  2 testes da base: **550 passed, 0 failed, 2 ignored, 2 filtered out** (`7,79 s`).
+
+### CI nos 3 SOs (`summa-nativo-tauri-builds`, run `50653066443` em `5ff86a7e`)
+
+- **6/9 jobs concluídos com sucesso:**
+  - `confirmar SHA já verificado em t3/*` (`success`)
+  - `dois monitores Linux (Xvfb + RandR)` (`success`)
+  - `notificacao Linux (dbus-monitor)` (`success`)
+  - `checagem rápida (windows)` — `npm run check` + `npm test` (`success`)
+  - `checagem rápida (linux)` — `npm run check` + `npm test` (`success`)
+  - `checagem rápida (macos)` — `npm run check` + `npm test` (`success`)
+- **3/9 jobs ainda na fila do GitHub Actions ao fechar a sessão** (fila cheia
+  pelos runs paralelos da rodada 4): `testes (macos)`, `testes (windows)` e
+  `testes (linux)` — responsáveis por `cargo test --locked --release --features tauri/custom-protocol`
+  completo (552/552), `test:tear`, `test:proof`, `migracao-pasta-e2e` e
+  `pdf-escala` nos 3 sistemas.
+
+### O que falta para marcar `pronta`
+
+1. Aguardar a conclusão verde de `testes (macos)`, `testes (windows)` e
+   `testes (linux)` no run [`50653066443`](https://github.com/FariaDev/Experimentos/actions/runs/50653066443)
+   (validando os 552/552 testes Rust, `test:tear` e `test:proof` nos 3 SOs,
+   inclusive os 2 testes da base bloqueados apenas na VM Windows Server 2022).
+2. Antes de mesclar, rebase final sobre o topo atual de `origin/summa-nativo/fase-1`
+   (avançou para `bbb7fc0b` durante a fila do CI, com 8 commits sem código Rust).
