@@ -21,8 +21,15 @@ Capturas da área renderizada (1560 × 1020): claro [antes](capturas/repro-cader
 
 Capturas da área cliente (1560 × 1020): claro [antes](capturas/repro-caderno-windows/tauri-claro-antes.png) / [após relançar](capturas/repro-caderno-windows/tauri-claro-depois.png); escuro [antes](capturas/repro-caderno-windows/tauri-escuro-antes.png) / [após relançar](capturas/repro-caderno-windows/tauri-escuro-depois.png).
 
+### Porte Tauri instalado via NSIS — claro e escuro
+
+- Compilei também o instalador `Summa_0.1.0_x64-setup.exe` da mesma base (`6384810d`); o empacotamento terminou com `Finished 1 bundle` (10,86 MiB). Instalei-o em uma pasta isolada e executei o binário instalado, não o executável da pasta de build.
+- Em dois novos perfis sintéticos, repeti o salvamento no Caderno, fechei com Alt+F4 e relancei sem ressemear. Nos dois temas, a UI Automation encontrou `Open the Review notebook — 1 item` no novo processo e a mesma pergunta ao abrir o Caderno. Os hashes de `estudo/review.json` e `estudo/review-schedule.json` permaneceram iguais antes e depois em cada perfil.
+
+Capturas da área cliente (1560 × 1020): claro [antes](capturas/repro-caderno-windows/tauri-nsis-claro-antes.png) / [após relançar](capturas/repro-caderno-windows/tauri-nsis-claro-depois.png); escuro [antes](capturas/repro-caderno-windows/tauri-nsis-escuro-antes.png) / [após relançar](capturas/repro-caderno-windows/tauri-nsis-escuro-depois.png).
+
 ### Histórico e limites
 
-- O relatório Windows anterior usou o instalador NSIS release da base `fd7790e5` e registrou a questão no disco, mas não na UI. Usei o executável release **sem instalador** da base `6384810d`; a diferença de base, de instalação e de perfil sintético impede afirmar que a divergência anterior foi corrigida ou que não ocorre no NSIS.
+- O relatório Windows anterior usou o instalador NSIS release da base `fd7790e5` e registrou a questão no disco, mas não na UI. Nesta rodada, o item reapareceu também com NSIS, o que descarta a presença do instalador como condição suficiente para o sintoma na base atual e nos perfis testados. A diferença de base e de perfil impede afirmar que a divergência anterior foi corrigida.
 - No porte atual, `casca-real/src/review.mjs` (`saveReview`) passa o ID da matéria ao host; `casca-real/estudo-shim.mjs` (`reviewSaveOp` / `escreverItensReview`) grava nesse escopo. O boot em `casca-real/shim-boot.mjs` (`init` → `enriquecerB7`) lê pelo ID da matéria; ao abrir o Caderno, `refresh` consulta `studyReviewToday`, que sincroniza a agenda da matéria atual. Nesta execução o log confirmou a matéria sintética e as chamadas a `studyReviewToday`, e a UI e o disco concordaram. **Causa da divergência anterior não confirmada.**
-- Não testei NSIS, migração de perfis, provedor real, Linux ou macOS nesta sessão. Nenhum item de paridade foi fechado. Não houve correção, teste de regressão nem suíte de código nesta fatia de reprodução.
+- Não testei migração de perfis, provedor real, Linux ou macOS nesta sessão. O isolamento usou perfis distintos e dados sintéticos; a verificação automática de processos remanescentes do tutor não estava disponível no Windows (`AVISO_SERVE_NAO_VERIFICAVEL`). Nenhum item de paridade foi fechado. Não houve correção, teste de regressão nem suíte de código nesta fatia de reprodução.
