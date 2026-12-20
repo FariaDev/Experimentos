@@ -1,7 +1,8 @@
-import {execFile, execFileSync} from 'node:child_process';
+import {execFile, execFileSync, spawn} from 'node:child_process';
 import {appendFileSync, mkdirSync, mkdtempSync, writeFileSync} from 'node:fs';
 import {createServer} from 'node:net';
 import path from 'node:path';
+import {createInterface} from 'node:readline';
 import {setTimeout as esperar} from 'node:timers/promises';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
@@ -16,6 +17,7 @@ const cursoId = 'bench-fase2';
 const fake = fileURLToPath(new URL('../../summa-nativo/tauri/testes-fakes/fake-opencode.mjs', import.meta.url));
 const fakeElectron = fileURLToPath(new URL('./fake-opencode.cmd', import.meta.url));
 const bounds = {x: 80, y: 80, width: 1280, height: 800};
+const nativo = process.env.BENCH_NATIVE_ONLY === '1';
 
 function semear(iso, opencode) {
   const runtime = iso.runtimeDir;
@@ -46,7 +48,7 @@ async function portaLivre() {
 }
 
 function lancar(lado, binario, iso, porta) {
-  const flags = `--remote-debugging-port=${porta} --remote-debugging-address=127.0.0.1`;
+  const flags = porta ? `--remote-debugging-port=${porta} --remote-debugging-address=127.0.0.1` : undefined;
   const ambienteBase = Object.fromEntries(Object.entries(process.env).filter(
     ([nome]) => !/^(LEARNING_DESK_|SUMMA_|WEBVIEW2_|DESK_TEST$)/i.test(nome),
   ));
@@ -65,7 +67,7 @@ function lancar(lado, binario, iso, porta) {
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: lado === 'tauri' ? flags : undefined,
     WEBVIEW2_BROWSER_EXECUTABLE_FOLDER: lado === 'tauri' ? process.env.WEBVIEW2_BROWSER_EXECUTABLE_FOLDER : undefined,
   }, {ambienteBase});
-  const args = lado === 'electron' ? [...argumentosElectronIsolados(iso), ...flags.split(' ')] : [];
+  const args = lado === 'electron' ? [...argumentosElectronIsolados(iso), ...(flags?.split(' ') ?? [])] : [];
   return lancarAppIsolado(iso, binario, args, {
     cwd: path.dirname(binario), env, exigirUserDataDir: lado === 'electron', stdio: 'ignore',
   });
@@ -168,6 +170,63 @@ if ($amostras.Count -ne $ids.Count) { throw 'Incomplete private working set coun
   return JSON.parse(stdout);
 }
 
+async function monitorNativo() {
+  const script = `
+$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class SummaProbe {
+  [StructLayout(LayoutKind.Sequential)]
+  public struct Rect { public int Left, Top, Right, Bottom; }
+  [DllImport("user32.dll")]
+  public static extern bool IsWindowVisible(IntPtr hwnd);
+  [DllImport("user32.dll")]
+  public static extern bool IsIconic(IntPtr hwnd);
+  [DllImport("user32.dll")]
+  public static extern bool GetClientRect(IntPtr hwnd, out Rect rect);
+  [DllImport("user32.dll")]
+  public static extern uint GetDpiForWindow(IntPtr hwnd);
+}
+'@
+[Console]::WriteLine('ready')
+$appId = [int][Console]::ReadLine()
+$deadline = [DateTimeOffset]::UtcNow.AddSeconds(15)
+do {
+  $p = Get-Process -Id $appId -ErrorAction SilentlyContinue
+  if (-not $p) { throw 'Process exited before native startup marker' }
+  $hwnd = $p.MainWindowHandle
+  if ($hwnd -ne [IntPtr]::Zero -and [SummaProbe]::IsWindowVisible($hwnd) -and
+      -not [SummaProbe]::IsIconic($hwnd) -and $p.MainWindowTitle.Contains('${materia}')) {
+    $epoch = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    $r = New-Object 'SummaProbe+Rect'
+    if (-not [SummaProbe]::GetClientRect($hwnd, [ref]$r)) { throw 'Failed to read window client rect' }
+    $dpr = [SummaProbe]::GetDpiForWindow($hwnd) / 96.0
+    if ($dpr -le 0) { throw 'Failed to read window DPI' }
+    [Console]::WriteLine(([pscustomobject]@{epoch=$epoch; width=($r.Right-$r.Left)/$dpr;
+      height=($r.Bottom-$r.Top)/$dpr; dpr=$dpr} | ConvertTo-Json -Compress))
+    exit 0
+  }
+  Start-Sleep -Milliseconds 15
+} while ([DateTimeOffset]::UtcNow -lt $deadline)
+throw 'Visible native window title with synthetic marker was not observed'
+`;
+  const encoded = Buffer.from(script, 'utf16le').toString('base64');
+  const obs = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
+    {windowsHide: true, stdio: ['pipe', 'pipe', 'ignore']});
+  const linhas = createInterface({input: obs.stdout})[Symbol.asyncIterator]();
+  if ((await linhas.next()).value !== 'ready') throw new Error('native title monitor failed to initialize');
+  return {
+    observar: async pid => {
+      obs.stdin.end(String(pid) + '\r\n');
+      const linha = (await linhas.next()).value;
+      if (!linha) throw new Error('visible native window title with synthetic marker was not observed');
+      return JSON.parse(linha);
+    },
+    fechar: () => obs.kill(),
+  };
+}
+
 function navegar(tela, curso, anterior) {
   const q = s => document.querySelector(s);
   const visivel = el => el && el.getClientRects().length > 0 && getComputedStyle(el).visibility === 'visible';
@@ -213,7 +272,9 @@ function navegar(tela, curso, anterior) {
         livre: () => !!ativo(id) && (visivel(q('#free-bar')) || visivel(q('#free-empty'))),
       }[tela];
     }
-    if (!visivel(botao) || botao.disabled || pronto()) throw new Error('invalid pre-click state: ' + tela);
+    if (!visivel(botao)) throw new Error('button not visible: ' + tela);
+    if (botao.disabled) throw new Error('button unavailable: ' + tela);
+    if (pronto()) throw new Error('destination already visible: ' + tela);
     const t0 = performance.now();
     botao.click();
     await esperarRender(pronto);
@@ -228,27 +289,33 @@ async function rodada(lado, binario, raiz, salvar, capturar) {
   const base = mkdtempSync(path.join(raiz, lado + '-'));
   const iso = criarBaseIsolada('fase2-' + lado, base);
   semear(iso, lado === 'electron' ? fakeElectron : fake);
-  const porta = await portaLivre();
+  const porta = nativo ? null : await portaLivre();
+  const observador = nativo ? await monitorNativo() : null;
   const inicio = Date.now();
   const processo = lancar(lado, binario, iso, porta);
   let pagina;
   try {
-    pagina = await conectar(porta, processo);
-    await esperar(1200);
-    const paint = await primeiraPintura(pagina);
+    let paint;
+    if (observador) paint = await observador.observar(processo.pid);
+    else {
+      pagina = await conectar(porta, processo);
+      await esperar(1200);
+      paint = await primeiraPintura(pagina);
+    }
     if (paint.epoch < inicio) throw new Error('startup mark precedes launch');
-    salvar('abertura', paint.epoch - inicio, 'ms', paint);
+    salvar(nativo ? 'abertura_titulo_nativo' : 'abertura', paint.epoch - inicio, 'ms', paint);
     await esperar(10000);
     const idle = await memoria(processo.pid);
     if (lado === 'tauri' && !idle.webviews) throw new Error('WebView2 absent from process tree');
     salvar('memoria_inicial', idle.bytes / 1048576, 'MiB', idle);
+    if (nativo) return;
     for (const [tela, anterior] of [
       ['livros', 'mesa'], ['caderno', 'livros'], ['livre', 'caderno'],
       ['mesa', 'livre'], ['plano', 'mesa'], ['ajustes', 'mesa'],
     ]) {
       const r = await pagina.avaliar(navegar, tela, cursoId, anterior);
       salvar('troca_' + tela, r.duracao, 'ms', r);
-      await esperar(250);
+      await esperar(750);
     }
     await esperar(10000);
     const final = await memoria(processo.pid);
@@ -259,6 +326,7 @@ async function rodada(lado, binario, raiz, salvar, capturar) {
       writeFileSync(path.join(raiz, lado + '.png'), Buffer.from(data, 'base64'));
     }
   } finally {
+    observador?.fechar();
     pagina?.fechar();
     if (processo.pid && processo.exitCode === null) {
       execFileSync('taskkill.exe', ['/PID', String(processo.pid), '/T', '/F'], {stdio: 'ignore', windowsHide: true});
