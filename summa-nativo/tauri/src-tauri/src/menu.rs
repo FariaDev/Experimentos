@@ -555,11 +555,14 @@ fn instalar_menu_interno(
     let mut visual = SubmenuBuilder::new(app, rotulo(pedido, "menu.view", "Visualizar"))
         .item(&item("menu:command-palette", rotulo(pedido, "menu.palette", "Buscar ações…"), true)?)
         .item(&PredefinedMenuItem::separator(app)?)
-        .item(&item("menu:reload", rotulo(pedido, "menu.role.reload", "Recarregar"), true)?)
-        .item(&PredefinedMenuItem::fullscreen(
+        .item(&item("menu:reload", rotulo(pedido, "menu.role.reload", "Recarregar"), true)?);
+    #[cfg(not(target_os = "windows"))]
+    {
+        visual = visual.item(&PredefinedMenuItem::fullscreen(
             app,
             Some(rotulo(pedido, "menu.role.togglefullscreen", "Tela cheia")),
         )?);
+    }
     if cfg!(target_os = "macos") {
         /* F5: no macOS a fiel mostra DOIS "Tela cheia" (o 🌐F do papel e
            o ⌃⌘F) — medido na captura do menu 1.5.3. O segundo é item
@@ -568,6 +571,15 @@ fn instalar_menu_interno(
         let tela_cheia = MenuItemBuilder::new(rotulo(pedido, "menu.role.togglefullscreen", "Tela cheia"))
             .id("menu:fullscreen")
             .accelerator("Ctrl+Cmd+F")
+            .enabled(true)
+            .build(app)?;
+        visual = visual.item(&tela_cheia);
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let tela_cheia = MenuItemBuilder::new(rotulo(pedido, "menu.role.togglefullscreen", "Tela cheia"))
+            .id("menu:fullscreen")
+            .accelerator("F11")
             .enabled(true)
             .build(app)?;
         visual = visual.item(&tela_cheia);
@@ -991,6 +1003,29 @@ mod testes_menu {
             .find("\"menu:fullscreen\"")
             .expect("item custom menu:fullscreen presente");
         assert!(papel < custom, "fullscreen custom depois do papel");
+    }
+
+    #[test]
+    fn visualizar_windows_tem_f11_e_despacha_tela_cheia() {
+        let fonte = include_str!("menu.rs");
+        let (_, visual) = fonte.split_once("let mut visual =").unwrap();
+        let (visual, _) = visual.split_once("let app_menu = app_menu.build()").unwrap();
+        let (_, papel) = visual
+            .split_once("#[cfg(not(target_os = \"windows\"))]")
+            .expect("o papel fullscreen não é suportado no Windows");
+        let (papel, windows) = papel
+            .split_once("#[cfg(target_os = \"windows\")]")
+            .expect("item Tela cheia dedicado ao Windows");
+        assert!(papel.contains("PredefinedMenuItem::fullscreen("));
+        assert!(windows.contains(".id(\"menu:fullscreen\")"));
+        assert!(windows.contains(".accelerator(\"F11\")"));
+        assert!(windows.contains(".enabled(true)"));
+        assert!(windows.contains("visual = visual.item(&tela_cheia);"));
+
+        let (_, despacho) = fonte.split_once("if id == \"menu:fullscreen\" {").unwrap();
+        let (despacho, _) = despacho.split_once("let Some(evento) = evento_de(id)").unwrap();
+        assert!(despacho.contains("janela.set_fullscreen(!atual)"));
+        assert!(include_str!("lib.rs").contains("menu::tratar_clique(app, evento.id().as_ref());"));
     }
 
     #[test]
