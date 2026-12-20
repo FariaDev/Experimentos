@@ -214,12 +214,13 @@ test('lateral novo grava conversations/opencode-<uuid>.json igual ao da fiel e a
   assert.deepEqual(usuarioDescritor, {
     role: 'user',
     content: [{type: 'text', text: 'me ajude com fração'}],
-    serverId: idMotor,
-  }, 'descritor lateral grava a fala visível crua com a forma da 1.5.3 (sem uuid; sidechat-manager.cjs:588-606)');
-  assert.deepEqual(Object.keys(usuarioDescritor || {}), ['role', 'content', 'serverId'],
+  }, 'descritor lateral grava a fala visível crua com a forma da 1.5.3 (sem uuid nem serverId; sidechat-manager.cjs:605-606)');
+  assert.deepEqual(Object.keys(usuarioDescritor || {}), ['role', 'content'],
     'fala do usuário no descritor lateral com os campos e ordem da 1.5.3');
-  assert.equal(Object.hasOwn(usuarioDescritor || {}, 'uuid'), false,
-    'uuid não é campo do descritor lateral persistido (sidechat-manager.cjs:605)');
+  for (const campo of ['uuid', 'serverId']) {
+    assert.equal(Object.hasOwn(usuarioDescritor || {}, campo), false,
+      `${campo} não é campo do descritor lateral persistido (sidechat-manager.cjs:605-606)`);
+  }
   const textoFio = String(chamadaPrompt?.corpo?.text || '');
   assert.ok(textoFio.includes('[Contexto do chat lateral]'), 'o fio mantém a mensagem com o envelope');
   assert.ok(textoFio.endsWith('me ajude com fração'), 'o fio termina com a fala crua');
@@ -235,6 +236,7 @@ test('lateral novo grava conversations/opencode-<uuid>.json igual ao da fiel e a
     'o .turn mantém a mensagem com o envelope (só o descritor grava falada crua)');
   assert.equal(ladoTurno.nativeTurns.length, 1, 'nativeTurns no .turn (native-persistence.cjs:78-86)');
   assert.equal(ladoTurno.pendingMessages[0].uuid, ladoTurno.delivery.id, 'identidade local é a mesma da entrega');
+  assert.equal(ladoTurno.pendingMessages[0].serverId, idMotor, 'serverId do motor mora no .turn nativo, não no descritor');
   assert.equal(ladoTurno.nativeTurns[0].user, ladoTurno.delivery.id);
   assert.equal(nativoDepois.model, 'opencode/m2', 'modelo continua no descritor nativo');
   assert.equal(lerLateralDoMapa(estudo, id)?.delivery?.status, 'accepted');
