@@ -316,7 +316,7 @@ export const CAMPOS_VOLATEIS_POR_PROCESSO = Object.freeze({
   sidechats: Object.freeze(['descriptors[].createdAt', 'descriptors[].updatedAt', 'descriptors[].delivery.id',
     'descriptors[].delivery.at', 'descriptors[].context.at', 'descriptors[].mainSession',
     'descriptors[].context.mainSession', 'descriptors[].nativePath/claude', 'descriptors[].session',
-    'index/mapping: chaves de sessão principal']),
+    'descriptors[].messages[].id/uuid/timestamp', 'index/mapping: chaves de sessão principal']),
   /* fiel src/agents/conversations.cjs:66-96/230-247 + conversation-turn.cjs:30/86;
      porte shim-boot.mjs:5059-5082 / apoio-shim.mjs:490-509. */
   conversations: Object.freeze(['descriptors[].id (uuid do arquivo)', 'descriptors[].nativeSessionId',
@@ -413,11 +413,20 @@ export function projetarConversasFiel(raiz) {
 export function projetarConversasPorte(raiz) {
   return projetarConversasFiel(raiz);
 }
+const ID_GERADO = /^(?:msg_[A-Za-z0-9_-]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+function normalizarMensagemLateral(mensagem) {
+  if (!mensagem || typeof mensagem !== 'object' || Array.isArray(mensagem)) return mensagem;
+  const saida = {...mensagem};
+  if (typeof saida.id === 'string' && ID_GERADO.test(saida.id)) saida.id = '<id>';
+  if (typeof saida.uuid === 'string' && ID_GERADO.test(saida.uuid)) saida.uuid = '<uuid>';
+  if (typeof saida.timestamp === 'number' && Number.isFinite(saida.timestamp) && saida.timestamp > 0) saida.timestamp = '<timestamp>';
+  return saida;
+}
 function normalizarLateral(bruto, idChave) {
   const d = obj(bruto), c = d.context && typeof d.context === 'object' ? obj(d.context) : null;
   return {
     id: texto(d.id || idChave), engine: texto(d.engine), courseId: texto(d.courseId), draft: texto(d.draft),
-    messages: lista(d.messages), delivery: d.delivery && typeof d.delivery === 'object' ? {status: texto(d.delivery.status)} : null,
+    messages: lista(d.messages).map(normalizarMensagemLateral), delivery: d.delivery && typeof d.delivery === 'object' ? {status: texto(d.delivery.status)} : null,
     context: c ? {refs: lista(c.refs).map((ref) => ({page: numero(obj(ref).page, 1), arquivo: referenciaBinaria(texto(obj(ref).path))})),
       study: normalizarEstudo(c.study), digest: texto(c.digest), key: texto(c.key)} : null,
     contextDeliveredKey: texto(d.contextDeliveredKey),
