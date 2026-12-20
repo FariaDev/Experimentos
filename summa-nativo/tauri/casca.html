@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <!-- CSP (#637): `connect-src 'self'` basta — medido em janela, leitores e Mesa abrem sem `file:` (o pdf.js busca cmaps/fontes relativos sob o app); a guarda de sessão (`file-guard.cjs`) segue negando `file:` fora dos estáticos. -->
 
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-FWrju5iP57ilXNd+Kx4a5sxZQrRzH6aPoudAoA+c50A=' 'wasm-unsafe-eval' 'sha256-FWrju5iP57ilXNd+Kx4a5sxZQrRzH6aPoudAoA+c50A=' 'sha256-FWrju5iP57ilXNd+Kx4a5sxZQrRzH6aPoudAoA+c50A='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-FSlIFCYHDafcCsjlvgCFK1G0bSczmV3T+b4ufGk2Jjw=' 'wasm-unsafe-eval' 'sha256-FSlIFCYHDafcCsjlvgCFK1G0bSczmV3T+b4ufGk2Jjw=' 'sha256-FSlIFCYHDafcCsjlvgCFK1G0bSczmV3T+b4ufGk2Jjw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self' mesa-ggb: mesa-activity:;"><!-- i18n-pending (#836): se a URL abre com ?lang=en (o main monta), marca o <html> antes do primeiro desenho; o CSS esconde só o texto dos fallbacks em PT até o catálogo aplicar (ui-text.mjs). --><script>(function(){var l=new URLSearchParams(location.search).get("lang");if(l==="en"){var h=document.documentElement;h.classList.add("i18n-pending");setTimeout(function(){h.classList.remove("i18n-pending");},5000);}})();</script>
   <script type="importmap">{"imports":{"@codemirror/state":"./node_modules/@codemirror/state/dist/index.js","@codemirror/view":"./node_modules/@codemirror/view/dist/index.js","@codemirror/commands":"./node_modules/@codemirror/commands/dist/index.js","@codemirror/language":"./node_modules/@codemirror/language/dist/index.js","@lezer/common":"./node_modules/@lezer/common/dist/index.js","@lezer/highlight":"./node_modules/@lezer/highlight/dist/index.js","@lezer/lr":"./node_modules/@lezer/lr/dist/index.js","@marijn/find-cluster-break":"./node_modules/@marijn/find-cluster-break/src/index.js","style-mod":"./node_modules/style-mod/src/style-mod.js","w3c-keyname":"./node_modules/w3c-keyname/index.js","crelt":"./node_modules/crelt/index.js","@codemirror/streamparser":"./node_modules/@codemirror/streamparser/dist/index.js"}}</script>
   <title>Summa</title>
   <link rel="stylesheet" href="./node_modules/katex/dist/katex.min.css">
@@ -35458,6 +35458,7 @@ function ehAltSemRepetir(evento) {
  *   invocar: (comando: string, args: Record<string, unknown>) => Promise<any>,
  *   alvo: {addEventListener?: unknown} | null | undefined,
  *   modoBarra?: () => string,
+ *   janelaLateral?: boolean,
  *   registrarReal?: (nome: string, detalhe: unknown) => void,
  *   registrarChamada?: (nome: string, detalhe: unknown) => void,
  * }} deps
@@ -35489,7 +35490,7 @@ function instalarMenuAlt(deps) {
    * @param {string} [tecla]
    */
   const enviar = (evento, tecla) => {
-    if (linux && deps.modoBarra?.() === 'overlay') return;
+    if (linux && !deps.janelaLateral && deps.modoBarra?.() === 'overlay') return;
     const args = tecla === undefined ? {evento} : {evento, tecla};
     return deps.invocar(COMANDO_MENU_ALT, args)
       .then((resultado) => {
@@ -45431,7 +45432,12 @@ escutarEventoTauri('casca-pdf-soltado', (carga) => { void tratarPdfSoltado(carga
 void sincronizarMenuNativo();
 /* B.11 N36: o Alt isolado mostra/esconde o menu nativo; no Linux com
    barra própria, o renderer já abre o ≡ pelo mesmo atalho. */
-instalarMenuAlt({invocar: invoke, alvo: window, modoBarra: () => deskReal.titleBarMode, registrarReal, registrarChamada});
+const chamadoraEhLateral = (() => {
+  try {
+    return (/** @type {any} */ (globalThis).__TAURI_INTERNALS__?.metadata?.currentWindow?.label) === 'mesa-sidechat';
+  } catch { return false; }
+})();
+instalarMenuAlt({invocar: invoke, alvo: window, modoBarra: () => deskReal.titleBarMode, janelaLateral: chamadoraEhLateral, registrarReal, registrarChamada});
 /* B.10: com `SUMMA_NATIVO_CASCA_ROLAR=1`, o harness dirige o scroll real
    do leitor a partir daqui (o destino B.2 nº 7, lado testes). */
 void dirigirRolagemCasca();
@@ -45692,11 +45698,6 @@ void atualizarZenAoVivoTutor();
    da mesa que o renderer sobe ali dentro não pode pintar na principal
    nem atropelar o título do painel (B.11 fatia 16). */
 let ultimoTituloCasca = '';
-const chamadoraEhLateral = (() => {
-  try {
-    return (/** @type {any} */ (globalThis).__TAURI_INTERNALS__?.metadata?.currentWindow?.label) === 'mesa-sidechat';
-  } catch { return false; }
-})();
 if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.head) {
   const observadorTitulo = new MutationObserver(() => {
     if (chamadoraEhLateral) return;
@@ -48764,11 +48765,7 @@ void (async () => {
    `mesa-sidechat` com a própria casca; nela, este mesmo shim esconde tudo
    menos o painel lateral. Fechar a janela solta volta o painel à principal
    (o Rust avisa pelo evento `casca-sidechat-fechou`). */
-const ehLateralSoltado = (() => {
-  try {
-    return (/** @type {any} */ (globalThis).__TAURI_INTERNALS__?.metadata?.currentWindow?.label) === 'mesa-sidechat';
-  } catch { return false; }
-})();
+const ehLateralSoltado = chamadoraEhLateral;
 
 /** Título nativo da janela lateral solta (B.11 fatia 16): espelho do
     `paintChildDocument`/`syncChildChrome` fiéis (`sidechat-detach.mjs:150,172`):

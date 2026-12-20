@@ -95,6 +95,18 @@ test('Linux: Alt na barra própria não disputa o menu ≡; a barra do sistema c
   ]);
 });
 
+test('Linux: chat destacado recebe Alt mesmo com a janela principal em modo overlay', () => {
+  const alvo = criarAlvoTecladoFalso({navigator: {platform: 'Linux x86_64'}});
+  const invocador = criarInvocadorMenuAltFalso();
+  instalarMenuAlt({invocar: invocador.invocar, alvo, modoBarra: () => 'overlay', janelaLateral: true});
+  alvo.disparar('keydown', {key: 'Alt'});
+  alvo.disparar('keyup', {key: 'Alt'});
+  assert.deepEqual(invocador.comandos, [
+    ['casca_menu_alt', {evento: 'keydown', tecla: 'Alt'}],
+    ['casca_menu_alt', {evento: 'keyup', tecla: 'Alt'}],
+  ]);
+});
+
 test('N36: Alt apertado e solto isolado chama casca_menu_alt em keydown e keyup', async () => {
   const alvo = criarAlvoTecladoFalso();
   const invocador = criarInvocadorMenuAltFalso();
