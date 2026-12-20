@@ -201,25 +201,39 @@ function criarAjudante() {
 
 /**
  * Separa os caminhos relativos de testes focados do app NSIS entre existentes e ausentes.
- * Recusa caminho absoluto ou saída da raiz Tauri para impedir execução arbitrária via env.
+ * Recusa caminho absoluto, saída da raiz Tauri ou arquivo fora de tests/ para impedir execução arbitrária via env.
  * @param {string} especificacao @param {string} [raizTauri]
  */
 export function resolverTestesAppNsis(especificacao, raizTauri = RAIZ_TAURI) {
   const raizAbs = path.resolve(raizTauri);
+  const raizTests = path.join(raizAbs, 'tests');
   const tokens = String(especificacao ?? '').split(/[,\r\n]+/).map((item) => item.trim()).filter(Boolean);
   const existentes = [];
   const ausentes = [];
   for (const token of tokens) {
     if (path.isAbsolute(token)) {
-      throw new Error(`teste NSIS recebido "${token}" é caminho absoluto; esperado caminho relativo dentro de ${raizAbs}`);
+      throw new Error(`teste NSIS recebido "${token}" é caminho absoluto; esperado caminho relativo dentro de ${raizTests}`);
     }
     const alvo = path.resolve(raizAbs, token);
-    const rel = path.relative(raizAbs, alvo);
-    if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) {
+    const relRaiz = path.relative(raizAbs, alvo);
+    if (relRaiz === '' || relRaiz === '..' || relRaiz.startsWith('..' + path.sep) || path.isAbsolute(relRaiz)) {
       throw new Error(`teste NSIS recebido "${token}" escapa de ${raizAbs}; esperado caminho relativo em tests/`);
     }
-    if (existsSync(alvo)) existentes.push(alvo);
-    else ausentes.push(token);
+    const relTests = path.relative(raizTests, alvo);
+    if (relTests === '') {
+      throw new Error(`teste NSIS recebido "${token}" é o diretório tests; esperado arquivo em tests/`);
+    }
+    if (relTests === '..' || relTests.startsWith('..' + path.sep) || path.isAbsolute(relTests)) {
+      throw new Error(`teste NSIS recebido "${token}" não está sob ${raizTests}; esperado caminho relativo estritamente em tests/`);
+    }
+    if (!existsSync(alvo)) {
+      ausentes.push(token);
+      continue;
+    }
+    if (!statSync(alvo).isFile()) {
+      throw new Error(`teste NSIS recebido "${token}" não é arquivo; esperado arquivo em tests/`);
+    }
+    existentes.push(alvo);
   }
   return {existentes, ausentes};
 }
@@ -250,6 +264,15 @@ export function rodarTestesAppNsis(exeInstalado, especificacao, deps = {}) {
   if (res.error) throw res.error;
   const status = res.status ?? 1;
   return {ok: status === 0, executados: existentes, ausentes, status, stdout: res.stdout ?? '', stderr: res.stderr ?? ''};
+}
+
+/** Deixa explícito quando zero testes do app NSIS rodaram. @param {{ok: boolean, executados: string[], ausentes: string[]} | null} testesApp @returns {string} */
+export function resumirTestesAppNsis(testesApp) {
+  if (!testesApp) return 'nao-solicitado(0/0)';
+  const executados = testesApp.executados.length;
+  const total = executados + testesApp.ausentes.length;
+  if (executados === 0) return `skip(${executados}/${total})`;
+  return `${testesApp.ok ? 'ok' : 'falhou'}(${executados}/${total})`;
 }
 
 async function provarUmInstalador(rotulo, caminhoInstalador, win) {
@@ -381,10 +404,11 @@ async function main() {
   const aumidOk = porRotulo.nsis.aumidAntes === AUMID_FIEL;
   const notifOk = porRotulo.nsis.entregou === true || porRotulo.nsis.toastAceito;
   const testesAppOk = !porRotulo.nsis.testesApp || porRotulo.nsis.testesApp.ok;
-  registrar(`PROVA-RESUMO|aumidFiel=${AUMID_FIEL}|aumidOk=${aumidOk}|aumidMsiPre=${porRotulo.msi.aumidAntes || '(vazio)'}|notificacaoAceitaOk=${notifOk}|testesAppOk=${testesAppOk}|detalhe=${resultados.map((r) => `${r.rotulo}:aumidPre=${r.aumidAntes || '(vazio)'}/aumidPos=${r.aumidDepois || '(vazio)'}/app=${r.entregou}/toastDireto=${r.toastAceito}`).join(' ')}`);
+  const testesAppResumo = resumirTestesAppNsis(porRotulo.nsis.testesApp);
+  registrar(`PROVA-RESUMO|aumidFiel=${AUMID_FIEL}|aumidOk=${aumidOk}|aumidMsiPre=${porRotulo.msi.aumidAntes || '(vazio)'}|notificacaoAceitaOk=${notifOk}|testesAppOk=${testesAppOk}|testesApp=${testesAppResumo}|detalhe=${resultados.map((r) => `${r.rotulo}:aumidPre=${r.aumidAntes || '(vazio)'}/aumidPos=${r.aumidDepois || '(vazio)'}/app=${r.entregou}/toastDireto=${r.toastAceito}`).join(' ')}`);
   const resumo = process.env.GITHUB_STEP_SUMMARY;
   if (resumo) {
-    appendFileSync(resumo, `\nProva instalador Windows: AUMID fiel=${AUMID_FIEL} ok=${aumidOk}; notificação aceita ok=${notifOk}; testes app NSIS ok=${testesAppOk} (detalhes no log do passo e no artefato prova-instalador-windows).\n`);
+    appendFileSync(resumo, `\nProva instalador Windows: AUMID fiel=${AUMID_FIEL} ok=${aumidOk}; notificação aceita ok=${notifOk}; testes app NSIS ok=${testesAppOk} resumo=${testesAppResumo} (detalhes no log do passo e no artefato prova-instalador-windows).\n`);
   }
   assert.ok(aumidOk, `AUMID do NSIS difere da fiel ${AUMID_FIEL}; ver linhas PROVA acima.`);
   assert.ok(notifOk, 'Nenhuma notificação do app NSIS foi aceita pelo sistema (plugin nem WinRT direto); ver linhas PROVA acima.');

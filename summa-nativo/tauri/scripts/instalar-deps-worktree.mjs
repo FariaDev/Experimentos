@@ -15,16 +15,24 @@ const RAIZ_TAURI_PADRAO = path.resolve(path.dirname(fileURLToPath(import.meta.ur
 /** @typedef {{status: number, stdout: string, stderr: string}} ResultadoComando */
 /** @typedef {(pedido: PedidoComando) => ResultadoComando} ExecutorComando */
 /** @typedef {{dir: string, nodeModules: string, nodeModulesAninhado: string, lockfile: string, ok: boolean, motivos: string[]}} DiagnosticoWorktreeDeps */
-/** @typedef {{executado: boolean, status: number, comando: string, args: string[], cache: string | null, diagnostico: DiagnosticoWorktreeDeps}} ResultadoInstalarDeps */
+/** @typedef {{executado: boolean, status: number, comando: string, args: string[], cache: string | null, diagnostico: DiagnosticoWorktreeDeps, stdout?: string, stderr?: string}} ResultadoInstalarDeps */
+/** @typedef {{stat: fs.Stats | null, erro: NodeJS.ErrnoException | null}} ResultadoLstatOpcional */
 
-/** @param {string} caminho @returns {fs.Stats | null} */
+/** @param {string} caminho @returns {ResultadoLstatOpcional} */
 function lstatOpcional(caminho) {
   try {
-    return fs.lstatSync(caminho);
+    return {stat: fs.lstatSync(caminho), erro: null};
   } catch (erro) {
-    if (/** @type {NodeJS.ErrnoException} */ (erro).code === 'ENOENT') return null;
+    const errno = /** @type {NodeJS.ErrnoException} */ (erro);
+    if (errno.code === 'ENOENT') return {stat: null, erro: null};
+    if (errno.code === 'ELOOP' || errno.code === 'ENOTDIR') return {stat: null, erro: errno};
     throw erro;
   }
+}
+
+/** @param {string} caminho @param {NodeJS.ErrnoException} erro @returns {string} */
+function diagnosticarErroLstat(caminho, erro) {
+  return `falha ao inspecionar "${caminho}" (${erro.code}); esperado caminho acessível sem loop nem componente que não seja diretório (nada foi apagado)`;
 }
 
 /** @param {string[]} argv @returns {OpcoesInstalarDeps} */
@@ -58,27 +66,42 @@ export function inspecionarWorktreeDeps(dir) {
   const lockfile = path.join(dirAbs, 'package-lock.json');
   /** @type {string[]} */
   const motivos = [];
-  const statDir = lstatOpcional(dirAbs);
+  const resDir = lstatOpcional(dirAbs);
+  if (resDir.erro) {
+    motivos.push(diagnosticarErroLstat(dirAbs, resDir.erro));
+    return {dir: dirAbs, nodeModules, nodeModulesAninhado, lockfile, ok: false, motivos};
+  }
+  const statDir = resDir.stat;
   if (!statDir || !statDir.isDirectory()) {
     motivos.push(`diretório recebido "${dirAbs}" ausente ou não é pasta; esperado pasta da worktree com package-lock.json`);
     return {dir: dirAbs, nodeModules, nodeModulesAninhado, lockfile, ok: false, motivos};
   }
-  if (!lstatOpcional(lockfile)?.isFile()) {
+  const resLockfile = lstatOpcional(lockfile);
+  if (resLockfile.erro) motivos.push(diagnosticarErroLstat(lockfile, resLockfile.erro));
+  else if (!resLockfile.stat?.isFile()) {
     motivos.push(`package-lock.json ausente em "${dirAbs}"; esperado lockfile para executar npm ci --prefer-offline`);
   }
-  const statNm = lstatOpcional(nodeModules);
+  const resNm = lstatOpcional(nodeModules);
+  if (resNm.erro) motivos.push(diagnosticarErroLstat(nodeModules, resNm.erro));
+  const statNm = resNm.stat;
   if (statNm?.isSymbolicLink()) {
     motivos.push(`node_modules recebido em "${nodeModules}" é symlink; esperado ausência ou diretório real (remova o link manualmente antes de instalar)`);
+  } else if (statNm && !statNm.isDirectory()) {
+    motivos.push(`node_modules recebido em "${nodeModules}" não é diretório nem symlink; esperado ausência ou diretório real (inspeção de node_modules/node_modules resultaria ENOTDIR; nada foi apagado)`);
   }
-  if (lstatOpcional(nodeModulesAninhado)) {
-    motivos.push(`node_modules/node_modules detectado em "${nodeModulesAninhado}"; esperado árvore plana sem link circular (nada foi apagado)`);
+  if (statNm?.isDirectory() && !statNm.isSymbolicLink()) {
+    const resAninhado = lstatOpcional(nodeModulesAninhado);
+    if (resAninhado.erro) motivos.push(diagnosticarErroLstat(nodeModulesAninhado, resAninhado.erro));
+    else if (resAninhado.stat) {
+      motivos.push(`node_modules/node_modules detectado em "${nodeModulesAninhado}"; esperado árvore plana sem link circular (nada foi apagado)`);
+    }
   }
   return {dir: dirAbs, nodeModules, nodeModulesAninhado, lockfile, ok: motivos.length === 0, motivos};
 }
 
 /** @param {string[]} npmArgs @param {NodeJS.Platform} plataforma @returns {{comando: string, args: string[]}} */
 export function montarInvocacaoNpm(npmArgs, plataforma = process.platform) {
-  if (plataforma === 'win32') return {comando: 'cmd.exe', args: ['/d', '/s', '/c', 'npm', ...npmArgs]};
+  if (plataforma === 'win32') return {comando: 'cmd.exe', args: ['/d', '/s', '/c', 'npm.cmd', ...npmArgs]};
   return {comando: 'npm', args: npmArgs};
 }
 
@@ -112,10 +135,15 @@ export function instalarDepsWorktree(opcoes, deps = {}) {
   }
   /** @type {NodeJS.ProcessEnv} */
   const env = {...(deps.envBase ?? process.env)};
-  if (opcoes.cache) env.npm_config_cache = opcoes.cache;
+  if (opcoes.cache) {
+    for (const chave of Object.keys(env)) {
+      if (chave.toLowerCase() === 'npm_config_cache') delete env[chave];
+    }
+    env.npm_config_cache = opcoes.cache;
+  }
   const executor = deps.executor ?? executarComandoPadrao;
   const res = executor({comando, args, cwd: diagnostico.dir, env});
-  return {executado: true, status: res.status, comando, args, cache: opcoes.cache, diagnostico};
+  return {executado: true, status: res.status, comando, args, cache: opcoes.cache, diagnostico, stdout: res.stdout, stderr: res.stderr};
 }
 
 /** @param {ResultadoInstalarDeps} resultado @returns {string} */
@@ -126,7 +154,13 @@ export function formatarResultadoInstalarDeps(resultado) {
   const cacheTxt = resultado.cache ? ` npm_config_cache="${resultado.cache}"` : '';
   const linhaCmd = `${resultado.comando} ${resultado.args.join(' ')}${cacheTxt} (cwd=${resultado.diagnostico.dir})`;
   if (!resultado.executado) return `instalar-deps-worktree: dry-run ok\ncomando: ${linhaCmd}\nuse --executar para rodar.`;
-  return `instalar-deps-worktree: exit=${resultado.status}\ncomando: ${linhaCmd}`;
+  const base = `instalar-deps-worktree: exit=${resultado.status}\ncomando: ${linhaCmd}`;
+  if (resultado.status === 0) return base;
+  /** @param {string} texto @returns {string} */
+  const resumir = (texto) => texto.length > 1200 ? `…${texto.slice(-1200)}` : texto;
+  const stdout = resumir(resultado.stdout ?? '') || '(vazio)';
+  const stderr = resumir(resultado.stderr ?? '') || '(vazio)';
+  return `${base}\nstdout:\n${stdout}\nstderr:\n${stderr}`;
 }
 
 /** @param {string[]} argv */

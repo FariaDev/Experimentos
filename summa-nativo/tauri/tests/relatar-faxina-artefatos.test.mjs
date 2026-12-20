@@ -91,3 +91,22 @@ test('relatarFaxinaArtefatos ignora symlinks sem seguir nem contabilizar alvo ex
     fs.rmSync(externo, {recursive: true, force: true});
   }
 });
+
+test('relatarFaxinaArtefatos deduplica artefato quando diretório e subdiretório são informados', () => {
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'faxina-overlap-'));
+  const agoraMs = Date.UTC(2026, 11, 20, 12, 0, 0);
+  try {
+    const sub = path.join(raiz, 'sub');
+    fs.mkdirSync(sub, {recursive: true});
+    const dmg = path.join(sub, 'Summa-antiga.dmg');
+    fs.writeFileSync(dmg, Buffer.alloc(128 * 1024, 5));
+    definirMtime(dmg, agoraMs - 5 * MS_POR_DIA);
+
+    const rel = relatarFaxinaArtefatos({diretorios: [raiz, sub], diasMinimos: 3, json: false}, {agoraMs});
+    assert.equal(rel.resumo.quantidade, 1);
+    assert.equal(rel.resumo.totalBytes, 128 * 1024);
+    assert.deepEqual(rel.candidatos.map((item) => item.caminho), [dmg]);
+  } finally {
+    fs.rmSync(raiz, {recursive: true, force: true});
+  }
+});

@@ -39,6 +39,7 @@ on:
       - "summa-nativo/tauri/updater-teste/**"
       - "summa-nativo/tauri/tests/casca-b11-updater-componentes.test.mjs"
       - "summa-nativo/tauri/tests/curso-pasta-windows.test.mjs"
+      - "summa-nativo/tauri/tests/fixtures/curso-pasta-windows.ps1"
       - "summa-nativo/tauri/tests/instalador-windows-aumid.test.mjs"
       - "summa-nativo/tauri/tests/publicar-atualizador.test.mjs"
 

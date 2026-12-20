@@ -4,24 +4,35 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import {resolverTestesAppNsis, rodarTestesAppNsis} from '../scripts/prova-instalador-windows.mjs';
+import {fileURLToPath} from 'node:url';
+import {resolverTestesAppNsis, resumirTestesAppNsis, rodarTestesAppNsis} from '../scripts/prova-instalador-windows.mjs';
+
+const DAQUI = path.dirname(fileURLToPath(import.meta.url));
+const RAIZ_REPO = path.resolve(DAQUI, '..', '..', '..');
 
 /** Cria raiz Tauri temporária com testes fictícios. */
 function criarRaizTauriTemp() {
   const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'prova-inst-win-'));
   fs.mkdirSync(path.join(raiz, 'tests'), {recursive: true});
   const testePresente = path.join(raiz, 'tests', 'presente.test.mjs');
+  const testeEstranho = path.join(raiz, 'tests', '..estranho.test.mjs');
   fs.writeFileSync(testePresente, '// fake\n', 'utf8');
-  return {raiz, testePresente};
+  fs.writeFileSync(testeEstranho, '// fake\n', 'utf8');
+  fs.mkdirSync(path.join(raiz, 'tests', 'pasta.test.mjs'));
+  return {raiz, testePresente, testeEstranho};
 }
 
 test('resolverTestesAppNsis separa existentes e ausentes e bloqueia escape de pasta', () => {
-  const {raiz, testePresente} = criarRaizTauriTemp();
+  const {raiz, testePresente, testeEstranho} = criarRaizTauriTemp();
   try {
     const res = resolverTestesAppNsis('tests/presente.test.mjs, tests/ausente.test.mjs', raiz);
     assert.deepEqual(res.existentes, [testePresente]);
     assert.deepEqual(res.ausentes, ['tests/ausente.test.mjs']);
+    assert.deepEqual(resolverTestesAppNsis('tests/..estranho.test.mjs', raiz).existentes, [testeEstranho]);
     assert.throws(() => resolverTestesAppNsis('../fora.test.mjs', raiz), /escapa/);
+    assert.throws(() => resolverTestesAppNsis('fora.test.mjs', raiz), /estritamente em tests/);
+    assert.throws(() => resolverTestesAppNsis('tests', raiz), /diretório tests/);
+    assert.throws(() => resolverTestesAppNsis('tests/pasta.test.mjs', raiz), /não é arquivo/);
     assert.throws(() => resolverTestesAppNsis(path.join(raiz, 'tests', 'presente.test.mjs'), raiz), /absoluto/);
   } finally {
     fs.rmSync(raiz, {recursive: true, force: true});
@@ -74,4 +85,22 @@ test('rodarTestesAppNsis injeta SUMMA_TESTE_BIN do NSIS e propaga falha do teste
   } finally {
     fs.rmSync(raiz, {recursive: true, force: true});
   }
+});
+
+test('resumirTestesAppNsis nunca apresenta zero execuções como sucesso real', () => {
+  assert.equal(resumirTestesAppNsis(null), 'nao-solicitado(0/0)');
+  assert.equal(resumirTestesAppNsis({ok: true, executados: [], ausentes: ['tests/ausente.test.mjs']}), 'skip(0/1)');
+  assert.equal(resumirTestesAppNsis({ok: true, executados: ['tests/presente.test.mjs'], ausentes: []}), 'ok(1/1)');
+  assert.equal(resumirTestesAppNsis({ok: false, executados: ['tests/presente.test.mjs'], ausentes: ['tests/ausente.test.mjs']}), 'falhou(1/2)');
+});
+
+test('PROVA-RESUMO e step summary carregam o resumo explícito dos testes do app', () => {
+  const fonte = fs.readFileSync(path.resolve(DAQUI, '..', 'scripts', 'prova-instalador-windows.mjs'), 'utf8');
+  assert.ok(fonte.includes('testesAppOk=${testesAppOk}|testesApp=${testesAppResumo}'));
+  assert.ok(fonte.includes('testes app NSIS ok=${testesAppOk} resumo=${testesAppResumo}'));
+});
+
+test('workflow de instaladores observa a fixture PowerShell do teste NSIS', () => {
+  const workflow = fs.readFileSync(path.join(RAIZ_REPO, '.github', 'workflows', 'summa-nativo-tauri-instaladores.yml'), 'utf8');
+  assert.ok(workflow.includes('summa-nativo/tauri/tests/fixtures/curso-pasta-windows.ps1'));
 });

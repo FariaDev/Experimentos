@@ -71,6 +71,28 @@ export function lerArgumentosFaxina(argv) {
   return opcoes;
 }
 
+/** @param {string} caminho @returns {string} */
+function caminhoCanonico(caminho) {
+  try {
+    return fs.realpathSync(caminho);
+  } catch {
+    return path.resolve(caminho);
+  }
+}
+
+/** Deduplica artefatos quando diretórios de varredura se sobrepõem. @param {ItemArtefato[]} candidatos @returns {ItemArtefato[]} */
+function deduplicarCandidatos(candidatos) {
+  const vistos = new Set();
+  const unicos = [];
+  for (const item of candidatos) {
+    const chave = caminhoCanonico(item.caminho);
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    unicos.push(item);
+  }
+  return unicos;
+}
+
 /** Percorre `dir` em modo somente leitura coletando artefatos elegíveis. @param {string} dir @param {number} diasMinimos @param {number} agoraMs @param {ItemArtefato[]} destino */
 function coletarEmDiretorio(dir, diasMinimos, agoraMs, destino) {
   for (const nome of fs.readdirSync(dir)) {
@@ -115,15 +137,16 @@ export function relatarFaxinaArtefatos(opcoes, deps = {}) {
     }
     coletarEmDiretorio(dir, opcoes.diasMinimos, agoraMs, candidatos);
   }
-  candidatos.sort((a, b) => b.bytes - a.bytes || a.caminho.localeCompare(b.caminho));
-  const totalBytes = candidatos.reduce((soma, item) => soma + item.bytes, 0);
+  const candidatosUnicos = deduplicarCandidatos(candidatos);
+  candidatosUnicos.sort((a, b) => b.bytes - a.bytes || a.caminho.localeCompare(b.caminho));
+  const totalBytes = candidatosUnicos.reduce((soma, item) => soma + item.bytes, 0);
   return {
     diretorios: opcoes.diretorios,
     diretoriosAusentes,
     diasMinimos: opcoes.diasMinimos,
-    candidatos,
+    candidatos: candidatosUnicos,
     resumo: {
-      quantidade: candidatos.length,
+      quantidade: candidatosUnicos.length,
       totalBytes,
       totalMib: bytesParaMib(totalBytes),
     },

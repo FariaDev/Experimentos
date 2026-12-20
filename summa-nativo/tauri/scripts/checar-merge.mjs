@@ -9,6 +9,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 export const BASE_PADRAO = 'origin/summa-nativo/fase-1';
+export const CAMINHO_CASCA_HTML = 'summa-nativo/tauri/casca.html';
+export const WORKFLOW_CI_PADRAO = 'summa-nativo-tauri-builds';
 export const JOBS_OBRIGATORIOS_PADRAO = ['testes (macos)', 'testes (windows)', 'testes (linux)'];
 
 /** @typedef {{status: number, stdout: string, stderr: string}} ResultadoTexto */
@@ -17,6 +19,7 @@ export const JOBS_OBRIGATORIOS_PADRAO = ['testes (macos)', 'testes (windows)', '
 /** @typedef {(args: string[], cwd: string) => ResultadoBuffer} ExecutorGitBuffer */
 /** @typedef {{name: string, status?: string, conclusion: string | null}} JobCi */
 /** @typedef {{headSha: string, workflowName?: string, status?: string, conclusion?: string | null, jobs: JobCi[]}} RunCi */
+/** @typedef {{databaseId: number, workflowName?: string, headSha: string, status?: string, conclusion?: string | null, createdAt?: string}} ItemRunListaGh */
 /** @typedef {(sha: string, cwd: string) => RunCi | null} ConsultorCi */
 /** @typedef {{sha: string, base: string, cwd: string, rangeBase: string | null, rangeTip: string | null, logSuite: string | null, ciJson: string | null, consultarCi: boolean, exigirJobs: string | null, json: boolean}} OpcoesChecarMerge */
 /** @typedef {{ok: boolean, status: 'limpo' | 'apenas-casca' | 'conflito-real' | 'erro', conflitosReais: string[], conflitosCasca: string[], erro?: string}} ResultadoMergeTree */
@@ -26,10 +29,20 @@ export const JOBS_OBRIGATORIOS_PADRAO = ['testes (macos)', 'testes (windows)', '
 /** @typedef {{ok: boolean, headSha: string | null, totalJobs: number, jobsOk: number, jobsNaoVerdes: string[], jobsAusentes: string[], erro?: string}} ResultadoCi */
 /** @typedef {{ok: boolean, sha: string, shaResolvido: string, base: string, mergeTree: ResultadoMergeTree, diffCrlf: ResultadoDiffCrlf, rangeDiff: ResultadoRangeDiff | null, logSuite: ResultadoLogSuite | null, ci: ResultadoCi | null}} RelatorioChecarMerge */
 
+/** @param {string} caminho @returns {string} */
+function normalizarCaminhoGit(caminho) {
+  return caminho.replace(/\\/g, '/').trim().replace(/^\.\//, '');
+}
+
 /** @param {string} caminho @returns {boolean} */
 function ehCascaHtml(caminho) {
-  const normal = caminho.replace(/\\/g, '/').trim();
-  return normal === 'casca.html' || normal.endsWith('/casca.html');
+  return normalizarCaminhoGit(caminho) === CAMINHO_CASCA_HTML;
+}
+
+/** merge-tree relativiza a saída ao cwd; range-diff sempre usa o caminho completo do repo. @param {string} caminho @returns {boolean} */
+function ehCascaHtmlMergeTree(caminho) {
+  const normal = normalizarCaminhoGit(caminho);
+  return normal === CAMINHO_CASCA_HTML || normal === 'casca.html';
 }
 
 /** @param {string[]} args @param {string} cwd @returns {ResultadoTexto} */
@@ -48,13 +61,26 @@ function executarGitBufferPadrao(args, cwd) {
   return {status: res.status ?? 1, stdout, stderr};
 }
 
+/** Escolhe apenas o run mais recente do workflow de builds no SHA exato. @param {ItemRunListaGh[]} runs @param {string} sha @returns {ItemRunListaGh | null} */
+export function escolherRunCiBuilds(runs, sha) {
+  const timestamp = (/** @type {ItemRunListaGh} */ run) => {
+    const valor = Date.parse(run.createdAt ?? '');
+    return Number.isFinite(valor) ? valor : 0;
+  };
+  const candidatos = runs
+    .filter((run) => run.headSha === sha && run.workflowName === WORKFLOW_CI_PADRAO)
+    .sort((a, b) => timestamp(b) - timestamp(a) || b.databaseId - a.databaseId);
+  return candidatos[0] ?? null;
+}
+
 /** @param {string} sha @param {string} cwd @returns {RunCi | null} */
 function consultarCiViaGh(sha, cwd) {
-  const listRes = spawnSync('gh', ['run', 'list', '--commit', sha, '--json', 'databaseId,workflowName,headSha,status,conclusion'], {cwd, encoding: 'utf8'});
+  const campos = 'databaseId,workflowName,headSha,status,conclusion,createdAt';
+  const listRes = spawnSync('gh', ['run', 'list', '--commit', sha, '--json', campos], {cwd, encoding: 'utf8'});
   if (listRes.error) throw new Error(`falha ao executar gh run list: ${listRes.error.message}`);
   if (listRes.status !== 0) throw new Error(`gh run list saiu ${listRes.status}: ${listRes.stderr.trim()}`);
-  const runs = /** @type {{databaseId: number, workflowName?: string, headSha: string, status?: string, conclusion?: string | null}[]} */ (JSON.parse(listRes.stdout || '[]'));
-  const escolhido = runs.find((r) => r.headSha === sha && (r.workflowName ?? '').includes('tauri-builds')) ?? runs.find((r) => r.headSha === sha);
+  const runs = /** @type {ItemRunListaGh[]} */ (JSON.parse(listRes.stdout || '[]'));
+  const escolhido = escolherRunCiBuilds(runs, sha);
   if (!escolhido) return null;
   const viewRes = spawnSync('gh', ['run', 'view', String(escolhido.databaseId), '--json', 'headSha,status,conclusion,jobs'], {cwd, encoding: 'utf8'});
   if (viewRes.error) throw new Error(`falha ao executar gh run view: ${viewRes.error.message}`);
@@ -122,8 +148,8 @@ export function conferirMergeTree(base, sha, cwd, executarGit) {
   if (res.status !== 1 || conflitos.length === 0) {
     return {ok: false, status: 'erro', conflitosReais: [], conflitosCasca: [], erro: res.stderr.trim() || `merge-tree saiu ${res.status}`};
   }
-  const conflitosCasca = conflitos.filter(ehCascaHtml);
-  const conflitosReais = conflitos.filter((arquivo) => !ehCascaHtml(arquivo));
+  const conflitosCasca = conflitos.filter(ehCascaHtmlMergeTree);
+  const conflitosReais = conflitos.filter((arquivo) => !ehCascaHtmlMergeTree(arquivo));
   const status = conflitosReais.length === 0 ? 'apenas-casca' : 'conflito-real';
   return {ok: conflitosReais.length === 0, status, conflitosReais, conflitosCasca};
 }
@@ -139,18 +165,30 @@ export function conferirDiffECrlf(base, sha, cwd, executarGit, executarGitBin) {
   const check = executarGit(['diff', '--check', intervalo], cwd);
   const diffCheckSaida = `${check.stdout}${check.stderr}`.trim();
   const diffCheckOk = check.status === 0 && diffCheckSaida === '';
-  const nomes = executarGit(['diff', '--name-only', '--diff-filter=ACMR', intervalo], cwd);
+  const nomes = executarGit(['diff', '--name-only', '-z', '--diff-filter=ACMR', intervalo], cwd);
   if (nomes.status !== 0) {
     return {ok: false, mergeBase, diffCheckOk, diffCheckSaida, arquivosTocados: [], arquivosComCrlf: [], erro: nomes.stderr.trim() || 'falha ao listar arquivos tocados'};
   }
-  const arquivosTocados = nomes.stdout.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const arquivosTocados = nomes.stdout.split('\0').filter(Boolean);
   const arquivosComCrlf = [];
   for (const arquivo of arquivosTocados) {
     const blob = executarGitBin(['show', `${sha}:${arquivo}`], cwd);
-    if (blob.status !== 0 || blob.stdout.includes(0)) continue;
+    if (blob.status !== 0) {
+      const detalhe = blob.stderr.trim() || 'conteúdo do blob indisponível';
+      return {ok: false, mergeBase, diffCheckOk, diffCheckSaida, arquivosTocados, arquivosComCrlf, erro: `git show ${sha}:${arquivo} saiu ${blob.status}: ${detalhe}`};
+    }
+    if (blob.stdout.includes(0)) continue;
     if (blob.stdout.includes(0x0d)) arquivosComCrlf.push(arquivo);
   }
   return {ok: diffCheckOk && arquivosComCrlf.length === 0, mergeBase, diffCheckOk, diffCheckSaida, arquivosTocados, arquivosComCrlf};
+}
+
+/** Remove o contexto textual de um cabeçalho `@@` preservando apenas o caminho. @param {string} texto @returns {string} */
+function extrairCaminhoRangeDiff(texto) {
+  const semPrefixo = texto.trim().replace(/^[ab]\//, '');
+  const fimContexto = semPrefixo.indexOf(': ');
+  const semContexto = fimContexto >= 0 ? semPrefixo.slice(0, fimContexto) : semPrefixo;
+  return semContexto.replace(/\s+\((?:mode change|new|deleted)\b[^)]*\)\s*$/, '').trim();
 }
 
 /** Analisa a saída de `git range-diff --no-color` separando diferenças em casca.html das reais. @param {string} saida @returns {ResultadoRangeDiff} */
@@ -158,6 +196,17 @@ export function analisarRangeDiff(saida) {
   const linhas = saida.split(/\r?\n/);
   const reais = new Set();
   const casca = new Set();
+  /** @param {string} arquivo */
+  const registrarReal = (arquivo) => {
+    casca.delete(arquivo);
+    reais.add(arquivo);
+  };
+  /** @param {string} arquivo */
+  const registrarDiferenca = (arquivo) => {
+    if (reais.has(arquivo)) return;
+    if (ehCascaHtml(arquivo)) casca.add(arquivo);
+    else reais.add(arquivo);
+  };
   let commitsAlterados = 0;
   let emCommitAlterado = false;
   let arquivoAtual = '';
@@ -182,11 +231,12 @@ export function analisarRangeDiff(saida) {
     if (!emCommitAlterado) continue;
     const cabSecao = /^\s{4}([+-]?)\s*(?:##\s+(.+?)(?:\s+\([^)]+\))?\s+##|@@\s+(?![+-]\d)(.+?)\s*)$/.exec(linha);
     if (cabSecao) {
-      arquivoAtual = (cabSecao[2] ?? cabSecao[3]).trim();
+      arquivoAtual = extrairCaminhoRangeDiff(cabSecao[2] ?? cabSecao[3]);
       if (cabSecao[1] === '+' || cabSecao[1] === '-') {
         mudouNoCommit = true;
-        if (ehCascaHtml(arquivoAtual)) casca.add(arquivoAtual);
-        else reais.add(arquivoAtual);
+        const modoAlteradoNaSecao = /\(mode change\s/.test(linha);
+        if (modoAlteradoNaSecao) registrarReal(arquivoAtual);
+        else registrarDiferenca(arquivoAtual);
       }
       continue;
     }
@@ -194,12 +244,16 @@ export function analisarRangeDiff(saida) {
     if (diffGit) { arquivoAtual = diffGit[2]; continue; }
     const arqCab = /^\s*(?:[+-]\s*)?\+\+\+ b\/(.+)$/.exec(linha);
     if (arqCab) { arquivoAtual = arqCab[1]; continue; }
+    const modoAlterado = /^\s{4}[+-]\s*(?:new file mode|old mode|new mode)\b/.test(linha);
+    if (modoAlterado) {
+      mudouNoCommit = true;
+      registrarReal(arquivoAtual || '(arquivo desconhecido)');
+      continue;
+    }
     const alterado = /^\s{4}[+-](?!\s*@@)/.test(linha) && !/^\s{4}(?:---|\+\+\+)\s/.test(linha);
     if (!alterado) continue;
     mudouNoCommit = true;
-    const alvo = arquivoAtual || '(arquivo desconhecido)';
-    if (ehCascaHtml(alvo)) casca.add(alvo);
-    else reais.add(alvo);
+    registrarDiferenca(arquivoAtual || '(arquivo desconhecido)');
   }
   finalizarCommit();
   const diferencasReais = [...reais].sort();
@@ -258,8 +312,10 @@ export function avaliarRunCi(shaEsperado, run, exigirJobs) {
       if (!jobs.some((j) => j.name === nome && j.conclusion === 'success') && !jobsAusentes.includes(nome)) jobsAusentes.push(nome);
     }
   }
-  const ok = jobs.length > 0 && jobsNaoVerdes.length === 0 && jobsAusentes.length === 0;
-  return {ok, headSha: run.headSha, totalJobs: jobs.length, jobsOk, jobsNaoVerdes, jobsAusentes};
+  const runVerde = run.status === 'completed' && run.conclusion === 'success';
+  const ok = runVerde && jobs.length > 0 && jobsNaoVerdes.length === 0 && jobsAusentes.length === 0;
+  const erro = runVerde ? undefined : `run recebido status=${run.status ?? '(ausente)'} conclusion=${run.conclusion ?? '(ausente)'}; esperado status=completed conclusion=success`;
+  return {ok, headSha: run.headSha, totalJobs: jobs.length, jobsOk, jobsNaoVerdes, jobsAusentes, ...(erro ? {erro} : {})};
 }
 
 /** @param {string} arquivo @param {string} shaEsperado @returns {RunCi | null} */
