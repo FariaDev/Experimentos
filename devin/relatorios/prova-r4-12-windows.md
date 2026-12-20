@@ -30,16 +30,21 @@ O harness voltou a executar no Console WebView2 após serializar e identificar a
 
 Nos dois temas, os apps estavam no mesmo trecho parcial (322 caracteres na área de mensagens). Viewport **908×659 CSS px**, DPR 1; em ambos, coluna **390×575** em (518,44), sessão **264×24**, chip automático **106,89×24**, “O tutor está pensando…” **380×18**, Parar **67,66×32** e KaTeX de bloco **356×52,94**. O Markdown, a fórmula em bloco e os controles aparecem nas imagens. A fórmula inline existe no DOM de ambos, mas ficou acima do recorte visível; no claro, o contador de espera também difere em 1 s nas capturas. Os percentuais medem estes pares, não demonstram paridade integral.
 
-## Linha 993 — card inicial, tema escuro
+## Linha 993 — cards de estudo
 
 O DevTools embutido com UI Automation permitiu verificar o texto e as caixas do DOM no porte. Captura sequencial das duas janelas via `CopyFromScreen`, no mesmo retângulo do desktop e sem oclusão. A janela mede **910×660 px**, com viewport **908×659 CSS px** em DPR 1. A coluna do Tutor mede **390×575 CSS px** em ambos os lados, em (518, 44). O primeiro quiz tem caixa idêntica: (530, 94), **356×175,5 CSS px**; texto, opções e botões coincidem.
 
 | Estado | Pixels RGB diferentes | Δ máximo > 10 | MAE RGB (0–255) | Evidência |
 | --- | ---: | ---: | ---: | --- |
 | Card inicial — escuro | 5.597 / 600.600 (**0,9319%**) | 0,9172% | 0,6932 | [1.5.3](prova-r4-12-windows/fiel-escuro-card-inicial.png) · [porte](prova-r4-12-windows/porte-escuro-card-inicial.png) · [diff](prova-r4-12-windows/diff-escuro-card-inicial.png) |
+| Nota sugerida (pendente) — claro | 3.154 / 600.600 (**0,5251%**) | 0,5098% | 0,4673 | [1.5.3](prova-r4-12-windows/fiel-claro-nota-pendente.png) · [porte](prova-r4-12-windows/porte-claro-nota-pendente.png) · [diff](prova-r4-12-windows/diff-claro-nota-pendente.png) |
 
 Comparação RGB sem limiar nem realinhamento; o diff marca em vermelho qualquer pixel com pelo menos um canal diferente. No retângulo inteiro do primeiro card, arredondado para fora (356×176 px), são **0 / 62.656 pixels diferentes**. O diff de janela inteira marca elementos fora do card, sobretudo a barra superior e as bordas; a origem dessas diferenças não foi isolada.
 
-A linha 993 segue parcial: este par comprova somente o estado inicial em escuro. No claro, `CopyFromScreen` registrou o menu Estudar aberto sobre o card; o ensaio com `PrintWindow` renderizou as duas janelas, mas em posições de rolagem diferentes, por isso ambos os pares foram descartados. Nos dois temas, a ferramenta sintética `criar_atividade` retornou sucesso nos dois apps; isso não substitui a captura do cartão ou iframe. O console do WebView2 abriu e recebeu comandos, mas perdeu o foco durante as ações seguintes (`Error: Sem foco do Console`); faltam as provas das ações dos cards, do cartão da atividade, da peça, do iframe e de `piece-inspect`.
+Na retomada, a nota pendente em claro foi recapturada com `PrintWindow`, com a mesma rolagem: **290 CSS px** no contêiner da coluna e **0** em `#messages`. O cartão de nota está em (530,187), **356×203,94 CSS px**, com **0 / 72.624 pixels diferentes** no retângulo de 356×204. O primeiro quiz ficou acima da área visível, portanto este par claro comprova a nota pendente, não o quiz inicial.
+
+Com a automação do Console estabilizada, ambos os apps chegaram aos estados **Correta**, resultado do quiz enviado, **Dispensado** e nota guardada em `Notas/Nota sintética da captura.md`, nos dois temas. Isso não é uma prova visual integral: nos primeiros ensaios o quiz respondido ficou fora do quadro e, após Concluir, o scroll diferiu **16 CSS px** (por exemplo, 410 × 394 na captura de nota guardada em claro). Os diffs desses estados com enquadramento inválido não entram na tabela.
+
+Nos dois temas, `criar_atividade` retornou sucesso nos dois apps; somente o porte retornou também “Aviso: a Mesa não conseguiu medir o quadro; a altura pode demorar a assentar.” A captura que exigia um cartão montado parou em `Error: Sem atividade publicada`. O retorno de ferramenta não comprova a renderização do cartão, da peça, do iframe ou de `piece-inspect`.
 
 Nenhum código do aplicativo, critério ou marcação de paridade foi alterado.
