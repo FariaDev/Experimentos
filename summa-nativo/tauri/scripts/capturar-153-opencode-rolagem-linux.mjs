@@ -168,7 +168,7 @@ async function medirFielRolagem(opcoes) {
     throw new Error(`capturar-153-opencode-rolagem-linux: binário do Electron ausente em ${binario}; esperado a cópia preparada por preparar-fiel-cdp.mjs (npm ci + install.js do Electron no Linux).`);
   }
   mkdirSync(saida, {recursive: true});
-  const iso = criarBaseIsolada('capturar-153-opencode-rolagem-linux');
+  const iso = criarBaseIsolada('fiel-rol');
   const runtime = prepararBaseDaRolagemFiel(iso, tema);
   const logFake = path.join(iso.tmpDir, `fake153-rolagem-${tema}.log`);
   const ambiente = ambienteDaFielRolagem(iso, runtime, tema, logFake);
