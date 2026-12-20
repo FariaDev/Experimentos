@@ -7417,7 +7417,13 @@ deskReal.phoneStart = metodosPhone.phoneStart;
 deskReal.phoneStop = metodosPhone.phoneStop;
 deskReal.phoneStatus = metodosPhone.phoneStatus;
 deskReal.onPhoneEvent = registrarOuvinteReal('onPhoneEvent');
-escutarEventoTauri('phone-event', (carga) => dispararOuvintes('onPhoneEvent', carga));
+escutarEventoTauri('phone-event', (carga) => {
+  const foto = carga?.photo;
+  const evento = Array.isArray(foto?.bytes)
+    ? {...carga, photo: {...foto, bytes: Uint8Array.from(foto.bytes)}}
+    : carga;
+  dispararOuvintes('onPhoneEvent', evento);
+});
 metodosPhone.pararNoBoot();
 console.info('[casca-b1] shim window.desk instalado (mínimo de boot)');
 
