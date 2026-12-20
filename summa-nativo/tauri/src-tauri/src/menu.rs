@@ -555,19 +555,20 @@ fn instalar_menu_interno(
     let mut visual = SubmenuBuilder::new(app, rotulo(pedido, "menu.view", "Visualizar"))
         .item(&item("menu:command-palette", rotulo(pedido, "menu.palette", "Buscar ações…"), true)?)
         .item(&PredefinedMenuItem::separator(app)?)
-        .item(&item("menu:reload", rotulo(pedido, "menu.role.reload", "Recarregar"), true)?)
-        .item(&PredefinedMenuItem::fullscreen(
+        .item(&item("menu:reload", rotulo(pedido, "menu.role.reload", "Recarregar"), true)?);
+    #[cfg(not(target_os = "windows"))]
+    {
+        visual = visual.item(&PredefinedMenuItem::fullscreen(
             app,
             Some(rotulo(pedido, "menu.role.togglefullscreen", "Tela cheia")),
         )?);
-    if cfg!(target_os = "macos") {
-        /* F5: no macOS a fiel mostra DOIS "Tela cheia" (o 🌐F do papel e
-           o ⌃⌘F) — medido na captura do menu 1.5.3. O segundo é item
-           custom com o accelerator fixo do papel; o clique alterna a
-           tela cheia em tratar_clique. Fora do macOS a fiel tem um só. */
+    }
+    if eh_mac || cfg!(target_os = "windows") {
+        /* F5: a fiel mostra dois itens no macOS (🌐F e ⌃⌘F). No Windows,
+           o papel do Tauri é desabilitado e a fiel só mostra o F11. */
         let tela_cheia = MenuItemBuilder::new(rotulo(pedido, "menu.role.togglefullscreen", "Tela cheia"))
             .id("menu:fullscreen")
-            .accelerator("Ctrl+Cmd+F")
+            .accelerator(if eh_mac { "Ctrl+Cmd+F" } else { "F11" })
             .enabled(true)
             .build(app)?;
         visual = visual.item(&tela_cheia);
