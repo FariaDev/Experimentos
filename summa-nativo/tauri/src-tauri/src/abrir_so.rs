@@ -8,6 +8,11 @@ pub fn abrir_caminho(caminho: &Path) -> Result<(), String> {
     abrir_caminho_unix(caminho, false)
 }
 
+#[cfg(windows)]
+pub fn abrir_pasta_no_explorer(caminho: &Path) -> Result<(), String> {
+    windows::abrir_pasta(caminho)
+}
+
 pub fn abrir_url(url: &str) -> Result<(), String> {
     #[cfg(windows)]
     return windows::abrir(OsStr::new(url));
@@ -86,14 +91,17 @@ pub fn obsidian_disponivel() -> bool {
 #[cfg(windows)]
 mod windows {
     use std::ffi::{OsStr, OsString};
-    use std::os::windows::ffi::OsStrExt;
-    use std::path::{Component, Path, Prefix};
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    use std::os::windows::process::CommandExt;
+    use std::path::{Component, Path, PathBuf, Prefix};
+    use std::process::Command;
     use std::ptr;
     use windows::core::{w, PCWSTR};
     use windows::Win32::Foundation::RPC_E_CHANGED_MODE;
     use windows::Win32::System::Com::{
         CoInitializeEx, CoTaskMemFree, CoUninitialize, COINIT_APARTMENTTHREADED,
     };
+    use windows::Win32::System::SystemInformation::GetSystemWindowsDirectoryW;
     use windows::Win32::UI::Shell::{
         AssocQueryStringW, SHOpenFolderAndSelectItems, SHParseDisplayName, ShellExecuteW,
         ASSOCF_IS_PROTOCOL, ASSOCSTR_EXECUTABLE,
@@ -158,6 +166,28 @@ mod windows {
                 "ShellExecuteW recusou a abertura (código {codigo})"
             ))
         }
+    }
+
+    pub(super) fn abrir_pasta(caminho: &Path) -> Result<(), String> {
+        let absoluto = std::path::absolute(caminho).map_err(|e| e.to_string())?;
+        let pasta = caminho_shell(&absoluto);
+        if pasta.encode_wide().any(|c| c == 0 || c == u16::from(b'"')) {
+            return Err("caminho contém um caractere NUL ou aspas".into());
+        }
+        let mut diretorio = [0; 260];
+        let tamanho = unsafe { GetSystemWindowsDirectoryW(Some(&mut diretorio)) } as usize;
+        if tamanho == 0 || tamanho >= diretorio.len() {
+            return Err("não foi possível localizar o diretório do Windows".into());
+        }
+        let explorer = PathBuf::from(OsString::from_wide(&diretorio[..tamanho])).join("explorer.exe");
+        let mut argumento = OsString::from("\"");
+        argumento.push(pasta);
+        argumento.push("\"");
+        Command::new(explorer)
+            .raw_arg(argumento)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("Explorer falhou ao lançar: {e}"))
     }
 
     pub(super) fn revelar(caminho: &Path) -> Result<(), String> {
