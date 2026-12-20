@@ -181,6 +181,12 @@ Eventos de teclado foram enviados ao macOS via `CGEvent` no tap HID, com verific
 | Esc | Livros, Sumário aberto | Fechou o sumário e devolveu foco a «Sumário». | Mesmo fechamento e foco. | igual |
 | Esc | Livros, menu Marcas aberto | Fechou o menu e devolveu foco a «Marcas». | Mesmo fechamento e foco. | igual |
 | Esc | Livros, Mais opções aberto | Fechou as opções e devolveu foco a «Mais opções do livro». | Mesmo fechamento e foco. | igual |
+| ⇧Enter | Composer do chat lateral, com rascunho sintético | Inseriu quebra de linha e manteve o texto no campo. | Mesma quebra, mesmo foco. | igual |
+| Enter / ⌘Enter | Composer do chat lateral, com rascunho sintético | Cada gesto esvaziou o campo mantendo o foco nele. | Mesmo comportamento do campo; não foi testada interrupção de resposta no lateral. | igual |
+| ⌘V | Composer do chat lateral, PNG sintético | Criou a prévia do anexo na bandeja lateral. | Criou a mesma prévia na bandeja lateral. | igual |
+| ↓ / ↑ / Home / End | Anexar do chat lateral | ↓ no gatilho abriu o menu em «Imagem»; ↑ e End, a partir de «Imagem», focaram «Conferir Xournal++»; Home manteve «Imagem». | Mesmas opções e destinos do foco. | igual |
+| Tab | Menu Anexar do chat lateral aberto em «Imagem» | Fechou o menu e focou «Redimensionar o tutor». | Fechou o menu e retornou à área web, sem focar o separador. | diferente — destino do foco no fechamento. |
+| Esc | Menu Anexar do chat lateral aberto em «Imagem» | Fechou o menu e restaurou o foco em «Anexar». | Mesmo fechamento e foco. | igual |
 | Enter | Buscar das Configurações, com consulta digitada | Manteve o campo focado e a consulta, sem confirmar o painel. | Mesmo resultado. | igual |
 | Tab / ⇧Tab | Buscar das Configurações, com consulta digitada | Tab avançou até a aba Matérias; ⇧Tab voltou à busca. | Mesma ordem de foco. | igual |
 | Esc | Buscar das Configurações, com consulta digitada e selecionada | Limpou a consulta e manteve o painel e o foco na busca. | Mesmo resultado. | igual — com consulta; os casos de campo vazio estão separados. |
