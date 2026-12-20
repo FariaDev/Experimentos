@@ -46,8 +46,8 @@ Suíte Linux (blueprint completo, mais Tear e Rust):
 | `npm run test:tear` | `PASS test lateral-entrega (tests/tear-lateral.tear.ts) — 200/200 passed, 0 failed (2400 steps)` |
 | `cargo test` | `test result: ok. 577 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 3.37s` |
 
-## Limites
+## CI e limites
 
-- [CI 50645746470](https://github.com/FariaDev/Experimentos/actions/runs/50645746470), do commit da correção: os três jobs de checagem rápida passaram; a matriz completa ainda estava rodando ao registrar a prova local.
+- [CI 50645746470](https://github.com/FariaDev/Experimentos/actions/runs/50645746470), do commit da correção: `9 passed, 0 failed, 0 pending, 0 skipped`. Os jobs completos de Linux, macOS e Windows passaram nas etapas da suíte npm, dos verificadores de fidelidade/sintaxe/paridade, das provas Bend e do `cargo test` em release.
 - Não testei a bandeja nas janelas do macOS ou Windows, nem um celular físico, câmera, leitura do QR ou tráfego via LAN. `test:janela` e `test:atualizador` locais dependem de um bundle macOS; não foram executados no Linux.
 - Nenhum item de `PARIDADE.md` foi alterado ou dado por fechado.
