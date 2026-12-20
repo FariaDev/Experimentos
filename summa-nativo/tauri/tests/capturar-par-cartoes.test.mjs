@@ -65,7 +65,7 @@ test('cartões do par: nota pendente e quiz enviado no formato cru do host', () 
   });
   assert.deepEqual(quiz.answer, {selected: [2], text: ''});
   assert.deepEqual(quiz.options, [{label: '3'}, {label: '4'}]);
-  assert.deepEqual(quiz.correctValues, [2]);
+  assert.deepEqual(quiz.correctValues, ['2']);
   assert.match(quiz.question, /2\+2/);
   assert.ok(cartoes.some((c) => c.id === ID_CARTAO_QUIZ_ENVIANDO && c.state.send.$ === 'SendState.Sending'));
   assert.ok(cartoes.some((c) => c.id === ID_CARTAO_QUIZ_DISPENSADO && c.state.dismissed === true));
@@ -117,7 +117,7 @@ test('estado travado: cartões simétricos fiel × porte nos dois temas e hash c
       });
       assert.deepEqual(quiz.answer, {selected: [2], text: ''});
       assert.deepEqual(quiz.options, [{label: '3'}, {label: '4'}]);
-      assert.deepEqual(quiz.correctValues, [2]);
+      assert.deepEqual(quiz.correctValues, ['2']);
       assert.ok(brutoFiel.cards.some((c) => c.id === ID_CARTAO_NOTA_SALVA), `${tema}: nota salva no par`);
       for (const [rotulo, caminho] of [['fiel', path.join(raizFiel, 'study-stats.json')], ['porte', path.join(raizPorte, 'estudo', 'study-stats.json')]]) {
         assert.ok(existsSync(caminho), `${tema}: ${rotulo} com study-stats.json congelado`);
