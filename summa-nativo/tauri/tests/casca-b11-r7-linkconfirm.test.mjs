@@ -377,6 +377,8 @@ class FakeDocumentoCasca {
 
   /** @param {string} id */
   getElementById(id) { return id === 'link-dialog' ? this.dialog : null; }
+
+  querySelector() { return null; }
 }
 
 await import('../casca-real/shim-boot.mjs');
@@ -391,7 +393,6 @@ globalThis.removeEventListener = () => {};
 
 const dialogR7 = new FakeDialogLink();
 const documentoR7 = new FakeDocumentoCasca(dialogR7);
-globalThis.document = documentoR7;
 
 /** Os pedidos que chegaram ao comando Rust de confirmação e abertura. */
 function pedidosR7() {
@@ -400,12 +401,19 @@ function pedidosR7() {
 
 /** Posta a mensagem do applet na janela, como a página do `ggb.html` postaria. */
 async function mostrarQuadroEPostarLink(/** @type {string} */ url) {
-  await deskR7.ggbShow({visible: true, rect: {x: 0, y: 0, width: 800, height: 600}});
-  const quadro = documentoR7.quadrosCriados.at(-1);
-  assert.ok(quadro, 'o iframe do quadro foi criado pelo ggbShow real');
-  const dado = {origem: GGB_ORIGEM_PAGINA, tipo: 'summa-ggb-link-externo', url};
-  for (const ouvinte of ouvintesJanelaR7.filter((o) => o.tipo === 'message')) {
-    ouvinte.fn({source: quadro.contentWindow, data: dado});
+  const anterior = /** @type {any} */ (globalThis).document;
+  /** @type {any} */ (globalThis).document = documentoR7;
+  try {
+    await deskR7.ggbShow({visible: true, rect: {x: 0, y: 0, width: 800, height: 600}});
+    const quadro = documentoR7.quadrosCriados.at(-1);
+    assert.ok(quadro, 'o iframe do quadro foi criado pelo ggbShow real');
+    const dado = {origem: GGB_ORIGEM_PAGINA, tipo: 'summa-ggb-link-externo', url};
+    for (const ouvinte of ouvintesJanelaR7.filter((o) => o.tipo === 'message')) {
+      ouvinte.fn({source: quadro.contentWindow, data: dado});
+    }
+  } finally {
+    if (anterior === undefined) delete /** @type {any} */ (globalThis).document;
+    else /** @type {any} */ (globalThis).document = anterior;
   }
 }
 
