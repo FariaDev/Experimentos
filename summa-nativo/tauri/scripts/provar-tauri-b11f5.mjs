@@ -164,6 +164,21 @@ const ambiente = ambienteIsolado(iso, {
 mkdirSync(homeIso, {recursive: true});
 mkdirSync(ambiente.TMPDIR, {recursive: true});
 conferirSementeSintetica(runtime, 'Cálculo ILucas');
+function mensagensLaterais() {
+  try {
+    const pasta = path.join(runtime, 'sidechats');
+    return readdirSync(pasta)
+      .filter((nome) => /^sc-[0-9a-f-]{36}\.json$/.test(nome))
+      .reduce((maior, nome) => {
+        const descritor = JSON.parse(readFileSync(path.join(pasta, nome), 'utf8'));
+        return Math.max(maior, Array.isArray(descritor.messages) ? descritor.messages.length : 0);
+      }, 0);
+  } catch {
+    return 0;
+  }
+}
+const antesQtd = mensagensLaterais();
+console.log(`lateral semeado: mensagens=${antesQtd}`);
 /* Fase do despejo: locale do WebKit travado em pt-BR por argv (como
    no b6) — sem isto o navigator sai en-GB do sistema e o despejo é
    recusado na decodificação, mesmo com a UI em pt-BR pela semente. */
@@ -204,25 +219,20 @@ async function esperarLiquidaçao() {
   while (Date.now() < limite) {
     if (cenario === 'passividade') {
       if (/aviso de passividade visível/.test(`${lerDeskLog()}\n${log.join('')}`)) return true;
+    } else if (ladoProva === 'estrutura') {
+      return true;
     } else {
-      try {
-        const pasta = path.join(runtime, 'sidechats');
-        const descritores = readdirSync(pasta)
-          .filter((nome) => /^sc-[0-9a-f-]{36}\.json$/.test(nome))
-          .map((nome) => JSON.parse(readFileSync(path.join(pasta, nome), 'utf8')));
-        const pronto = descritores.some((/** @type {any} */ d) => Array.isArray(d.messages) && d.messages.length >= 2);
-        const soltado = cenario !== 'detach' || /clique de soltar/.test(`${lerDeskLog()}\n${log.join('')}`);
-        /* A loja grava a resposta antes de o renderer pintar o fim do
-           streaming (foto com "respondendo…"/Parar, medida na G3):
-           a foto só sai quando a sonda loga o turno liquidado. */
-        const liquidado = ladoProva === 'estrutura'
-          || /turno do lateral liquidado/.test(`${lerDeskLog()}\n${log.join('')}`);
-        if (pronto && soltado && liquidado) return true;
-      } catch { /* loja ainda não gravada */ }
+      const pronto = mensagensLaterais() > antesQtd;
+      const soltado = cenario !== 'detach' || /clique de soltar/.test(`${lerDeskLog()}\n${log.join('')}`);
+      /* A loja grava a resposta antes de o renderer pintar o fim do
+         streaming (foto com "respondendo…"/Parar, medida na G3):
+         a foto só sai quando a sonda loga o turno liquidado. */
+      const liquidado = /turno do lateral liquidado/.test(`${lerDeskLog()}\n${log.join('')}`);
+      if (pronto && soltado && liquidado) return true;
     }
     await esperar(500);
   }
-  return false;
+  throw new Error(`sonda b11f5: turno do lateral não liquidou em ${cenario === 'passividade' ? 180 : 60} s (mensagens=${mensagensLaterais()}, antes=${antesQtd})`);
 }
 
 try {
@@ -236,8 +246,8 @@ try {
   }
   console.log(`janela: ${geo}`);
   await esperar(3000);
-  const liquidou = await esperarLiquidaçao();
-  console.log(`sonda liquidou: ${liquidou ? 'sim' : 'NÃO (timeout)'}`);
+  await esperarLiquidaçao();
+  console.log('sonda liquidou: sim');
   await esperar(1200);
   if (cenario === 'detach') {
     /* A janela solta sobe a casca inteira de novo; dar tempo de montar. */

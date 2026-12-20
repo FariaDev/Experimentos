@@ -562,7 +562,7 @@ function criarAmbienteLateral(/** @type {ReturnType<typeof baseLateral>} */ base
   return {lateral, chamadas};
 }
 
-test('shim lateral: .turn carrega uuid local; descritor lateral grava serverId sem uuid', async () => {
+test('shim lateral: .turn carrega uuid local e serverId; descritor lateral grava a fala crua sem uuid nem serverId', async () => {
   const base = baseLateral('identidade');
   const {lateral, chamadas} = criarAmbienteLateral(base);
   const aberto = await lateral.metodos.sidechatOpen({refs: []});
@@ -584,7 +584,9 @@ test('shim lateral: .turn carrega uuid local; descritor lateral grava serverId s
   const lateralSalvo = JSON.parse(fs.readFileSync(lateralFile, 'utf8'));
   const falaLateral = lateralSalvo.messages.find((/** @type {any} */ m) => m.role === 'user' && m.content?.[0]?.text?.includes('pergunta do lateral'));
   assert.ok(falaLateral, 'fala do aluno no descritor lateral');
-  assert.deepEqual(Object.keys(falaLateral), ['role', 'content', 'serverId'], 'fala do descritor lateral grava os campos da 1.5.3');
-  assert.equal(Object.hasOwn(falaLateral, 'uuid'), false, 'uuid local mora no .turn, não no descritor lateral (sidechat-manager.cjs:605)');
-  assert.equal(falaLateral.serverId, idMotor, 'mesmo serverId no descritor lateral');
+  assert.deepEqual(falaLateral, {role: 'user', content: [{type: 'text', text: 'pergunta do lateral'}]},
+    'fala do descritor lateral grava a forma exata da 1.5.3 (role/content, sem envelope)');
+  assert.deepEqual(Object.keys(falaLateral), ['role', 'content'], 'fala do descritor lateral grava os campos da 1.5.3');
+  assert.equal(Object.hasOwn(falaLateral, 'uuid'), false, 'uuid local mora no .turn, não no descritor lateral (sidechat-manager.cjs:605-606)');
+  assert.equal(Object.hasOwn(falaLateral, 'serverId'), false, 'serverId do motor mora no .turn, não no descritor lateral (sidechat-manager.cjs:605-606)');
 });
