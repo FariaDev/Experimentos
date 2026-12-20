@@ -824,7 +824,7 @@ export function criarMetodosConfig(deps) {
     // "Ver o log" real (B.9): o Rust escreve a versão legível do desk.log e
     // abre no editor padrão, como o open-log fiel.
     openLog: async () => {
-      const resultado = await deps.invoke('casca_abrir_log', {dirCasca: deps.dirCasca()});
+      const resultado = await deps.invoke('casca_abrir_log', {});
       deps.registrarReal('openLog', String(resultado?.caminho || ''));
       return resultado;
     },
