@@ -178,6 +178,41 @@ Com os dois leitores abertos, usei PDFs de três páginas, com cinco ocorrência
 | Claro | [Captura](prova-r4-13-windows/fiel-claro-leitores.png) | [Captura](prova-r4-13-windows/porte-claro-leitores.png) | 9.961 (1,012%) |
 | Escuro | [Captura](prova-r4-13-windows/fiel-escuro-leitores.png) | [Captura](prova-r4-13-windows/porte-escuro-leitores.png) | 9.958 (1,012%) |
 
+### Repetição da tabela básica no escuro
+
+42 IDs iguais aos da primeira tabela: [1.5.3](prova-r4-13-windows/catalog-fiel-escuro.json), [porte](prova-r4-13-windows/catalog-porte-escuro.json). Este ensaio partiu de perfis com PDFs e Tutor; alguns gestos encontraram foco ou diálogos diferentes. Não usei esses casos como prova de regressão ou equivalência. Onde a sonda inicial trazia “sem PDF”, os testes dedicados da seção anterior são a evidência para PDF realmente carregado.
+
+| Tecla / contexto | 1.5.3 escuro | Porte escuro |
+|---|---|---|
+| Ctrl+, | Abriu Ajustes | Igual |
+| Ctrl+/ | A sonda não encontrou o painel esperado | Igual; inconclusivo, a captura anterior mostra o Guia |
+| Ctrl+K | Focou primeiro item da paleta | Permaneceu na busca de Ajustes (contexto diferente) |
+| Ctrl+T | Abriu Ajustes | A sonda não registrou abertura |
+| Ctrl+Shift+F | Busca de estudos | Permaneceu em Ajustes (contexto diferente) |
+| Ctrl+Shift+N | Notas | Permaneceu em um diálogo (contexto diferente) |
+| Ctrl+Shift+C na Mesa | Permaneceu no composer | Foco passou ao composer; ver captura global abaixo |
+| Ctrl+Shift+G | Foco não mudou sem GeoGebra aberto | Igual |
+| Ctrl+Shift+M | Janela foi a 376×488 | Igual; deslocada 8 px em x |
+| Ctrl+Shift+E | Sonda de janela/campos sem mudança | Igual; não aferiu largura do composer |
+| Ctrl+\ | Ocultou o composer | Igual |
+| Ctrl+F no leitor | Foco em Buscar em Enunciado | Igual |
+| Ctrl+F no Tutor | Foco em `chat-find-input` | Igual |
+| Ctrl+Shift+I partindo do composer | Sonda de foco sem mudança | Igual; ver sonda visual dedicada |
+| Ctrl+Shift+D | Composer subiu 6 px | Igual |
+| Ctrl+Tab / Ctrl+Shift+Tab | Sufixo do título permaneceu `p. 1` | Igual; essa observação não identifica a matéria |
+| Ctrl+1, +2, +3, +4, +5, +6, +7, +8, +9 | O sufixo foi `p. 1` antes e depois de cada dígito | Igual; ensaio separado de abas abaixo |
+| Ctrl+= / Ctrl++ / Ctrl+- / Ctrl+0, sem leitor focado | Botão Menu seguiu em 28×29 | 28×29 → 34×34 → 40×40 → 34×34 → 28×29 |
+| Ctrl+Z / Ctrl+Y na busca | `r4test → r4tes → r4test` | Igual |
+| Ctrl+X | Apagou a seleção | Igual |
+| Ctrl+C seguido de Ctrl+V | Duplicou `r4test` | Igual |
+| Ctrl+A seguido de x | Substituiu a seleção | Igual |
+| Shift+Tab na busca | Foco em `settings-save` | Foco em `RootWebArea` |
+| Ctrl+R em Ajustes | Fechou Ajustes | Igual |
+| F11 | Exterior passou a 1600×1200 | Exterior não mudou |
+| Shift+F10 / Menu | Não detectou menu anexo (popup não aferido) | Igual |
+| Alt+Shift | Foco não mudou | Igual |
+| Alt direito sem layout confirmado | Foco não mudou | Igual; ver ABNT2 abaixo |
+
 ### Complemento: Tutor em streaming, captura global e AltGr
 
 Nos quatro perfis novos, “stream longo R4” ativou o fluxo longo do fake (400 deltas a 100 ms, `testes-fakes/fake-opencode.mjs:681–708,1305`). Os registros da repetição são [1.5.3 claro](prova-r4-13-windows/followup-fiel-claro.json), [porte claro](prova-r4-13-windows/followup-porte-claro.json), [1.5.3 escuro](prova-r4-13-windows/followup-fiel-escuro.json) e [porte escuro](prova-r4-13-windows/followup-porte-escuro.json). Para a captura global, a janela em primeiro plano era um app sintético separado; não foi usado material de escrita real.
