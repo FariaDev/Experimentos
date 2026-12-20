@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import {execFile, spawnSync} from 'node:child_process';
+import {execFile} from 'node:child_process';
 import {mkdirSync, realpathSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
+import {encerrarArvoreDoFilho} from '../scripts/encerrar-arvore.mjs';
 import {ambienteIsolado, conferirSementeSintetica, criarBaseIsolada, lancarAppIsolado} from '../scripts/isolamento-captura.mjs';
 
 const bin = process.env.SUMMA_TESTE_BIN;
@@ -37,8 +38,6 @@ test('Folder abre a pasta sintética no Explorer sem encerrar a Summa instalada'
     const codigo = app.exitCode === null ? 'em execução' : `0x${(app.exitCode >>> 0).toString(16)}`;
     throw new Error(`Summa: ${codigo}. ${erro.stdout || erro.message}`, {cause: erro});
   } finally {
-    if (app.pid && app.exitCode === null) {
-      spawnSync('taskkill.exe', ['/F', '/T', '/PID', String(app.pid)], {stdio: 'ignore', windowsHide: true});
-    }
+    await encerrarArvoreDoFilho(app);
   }
 });
