@@ -181,7 +181,14 @@ fn nomes_reservados_usam_arquivos_literais_em_vez_de_dispositivos() {
     let dir = pasta_teste("nomes-reservados");
     let base = dir.join("ggb");
     std::fs::create_dir(&base).unwrap();
-    let base_literal = base.canonicalize().unwrap();
+    let base = base.to_str().unwrap();
+    let base_literal = std::path::PathBuf::from(if base.starts_with(r"\\?\") {
+        base.to_string()
+    } else if let Some(unc) = base.strip_prefix(r"\\") {
+        format!(r"\\?\UNC\{unc}")
+    } else {
+        format!(r"\\?\{base}")
+    });
     let mut dispositivos = Vec::new();
     for nome in [
         "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
