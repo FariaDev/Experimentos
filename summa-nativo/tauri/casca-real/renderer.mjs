@@ -9,6 +9,9 @@ import './src/startup-marks.mjs';
 import './nucleos-casca.mjs';
 /* B.11 fatia 11: o markup do chat para o executor desenhar a figura. */
 import './figura-publicar.mjs';
+/* Reabertura 20/12 (D30/fix 473): publica o `checkMaterial` fiel
+   (`template.mjs`) para o produtor de `onTutorMaterial` do shim embutido. */
+import './material-conferir.mjs';
 import './src/chat/chat.mjs';
 import './src/pdf/pdf.mjs';
 import './src/ggb.mjs';

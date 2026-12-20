@@ -349,18 +349,20 @@ test('boot desligado: sessões vêm da loja e Conferir nasce disponível (fiel 1
   }
 });
 
-test('ouvintes sem produtor: registrar loga STUB nomeado em cada canal (nunca silêncio)', () => {
+test('onTutorMaterial é REAL (produtor criar_pdf/pdf-create da fix-473); registrar loga REAL e devolve cancelamento', () => {
   /* `onLinkConfirm` saiu da lista no rebase: é REAL desde a R7 (dispara no
      clique do applet), não mais um ouvinte sem produtor. Pelo mesmo
      motivo saem `onAmbitusPage`/`onAmbitusPageThumb` no rebase-prep B.11
      Ambitus GUI: a ponte real escuta os dois canais (emitem pela lista
      viva do boot), não são mais ouvintes sem produtor. `onPhoneEvent`
-     saiu no rebase D23: é REAL (canal `phone-event` do host do celular). */
-  for (const canal of ['onTutorMaterial']) {
-    const antes = globalThis.window.__deskChamadasBoot.length;
-    const cancelar = desk[canal](() => {});
-    const novas = globalThis.window.__deskChamadasBoot.slice(antes).join('\n');
-    assert.ok(novas.includes(`STUB desk.${canal}`), `${canal} logado: ${novas}`);
-    assert.equal(typeof cancelar, 'function');
-  }
+     saiu no rebase D23: é REAL (canal `phone-event` do host do celular).
+     `onTutorMaterial` saiu na reabertura 20/12 (D30/fix 473): é REAL — o
+     produtor é o `criar_pdf` da ponte mesa (`pdf-create` → `prepareTutorMaterial`
+     em `tutor-material-shim.mjs`). A lista de ouvintes sem produtor ficou vazia. */
+  const antes = globalThis.window.__deskChamadasBoot.length;
+  const cancelar = desk.onTutorMaterial(() => {});
+  const novas = globalThis.window.__deskChamadasBoot.slice(antes).join('\n');
+  assert.ok(novas.includes('REAL desk.onTutorMaterial'), `onTutorMaterial logado: ${novas}`);
+  assert.equal(typeof cancelar, 'function');
+  cancelar();
 });

@@ -32,6 +32,12 @@ const PRAZO_IMAGEM: Duration = Duration::from_secs(35);
 /// prazo do diálogo, senão o `pending`/`timeout` fiel virava 504 aqui.
 const PRAZO_REVISAO: Duration = Duration::from_secs(130);
 
+/// Prazo do material do tutor (reabertura 20/12, D30/fix 473): o
+/// `criar_pdf` da 1.5.3 espera até 65 s (`tutor-materials.cjs:94`
+/// requestTimeout e o cliente `tutor-pdf/client.mjs`); a ponte não pode
+/// devolver 504 antes do cliente MCP.
+const PRAZO_MATERIAL: Duration = Duration::from_secs(65);
+
 /// Fatia da espera ocupada em sondar o socket do cliente (B10): a cada
 /// fatia, um `peek` diz se o cliente MCP desceu no meio do pedido.
 const FATIA_ESPERA: Duration = Duration::from_millis(250);
@@ -41,13 +47,15 @@ const FATIA_ESPERA: Duration = Duration::from_millis(250);
 fn prazo_do_pedido(kind: &str) -> Duration {
     match kind {
         "review-proposal" => PRAZO_REVISAO,
+        "pdf-create" => PRAZO_MATERIAL,
         "activity-preview" | "figure-inspect" | "piece-inspect" => PRAZO_IMAGEM,
         _ => PRAZO_RESPOSTA,
     }
 }
 
 /// Evento Tauri quando o cliente MCP cai com um pedido em voo (`{id}`):
-/// a janela aborta o pedido (só a revisão tem caminho de cancelamento).
+/// a janela aborta o pedido (revisão e material do tutor têm caminho de
+/// cancelamento; o resto segue até o prazo).
 pub const EVENTO_MESA_CANCELAR: &str = "casca-mesa-cancelar";
 
 /// O que o shim precisa para registrar o MCP `mesa` no envio ao fake
@@ -432,6 +440,7 @@ mod test_mesa {
            a peça agora também mede e imprime a folha; o resto segue no
            prazo curto de sempre. */
         assert_eq!(prazo_do_pedido("review-proposal"), Duration::from_secs(130));
+        assert_eq!(prazo_do_pedido("pdf-create"), Duration::from_secs(65));
         assert_eq!(prazo_do_pedido("figure-inspect"), Duration::from_secs(35));
         assert_eq!(prazo_do_pedido("activity-preview"), Duration::from_secs(35));
         assert_eq!(prazo_do_pedido("piece-inspect"), Duration::from_secs(35));

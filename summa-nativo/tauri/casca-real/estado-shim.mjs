@@ -17,6 +17,7 @@ import {sanitizeQuadro} from './src/study/quadro/quadro-state.mjs';
 import {cleanDismissals} from './src/passivity-calibration.mjs';
 import {normalizarEscolhaConferir} from './conferir-shim.mjs';
 import {idiomaSalvoNormalizado, normalizarIdiomaTutor, sanitizarLojaPresetsConfig} from './config-shim.mjs';
+import {normalizarRascunhoPdfLivre} from './livre-shim.mjs';
 
 /** @typedef {{draft: string, theme: string, referenceVisible: boolean, chatWidth: number, calcHeight: number, pdfSplit: number}} LayoutNormalizadoEstado */
 
@@ -42,6 +43,24 @@ function splitCanonico(valor) {
 /** @param {unknown} bruto @returns {Record<string, unknown>} */
 function registroDeEstado(bruto) {
   return bruto && typeof bruto === 'object' ? /** @type {Record<string, unknown>} */ (bruto) : {};
+}
+
+/**
+ * Os rascunhos de PDF das matérias (`pdfDrafts`, chave `[courseId, session]`):
+ * o equivalente do `pdf-drafts.json` fiel (`src/study-data/course-materials.cjs`)
+ * no estado isolado do porte; entrada inválida some como no `read`/`getDraft`.
+ * @param {unknown} valor @returns {Record<string, Record<string, any>>}
+ */
+function sanitizarRascunhosPdf(valor) {
+  /** @type {Record<string, Record<string, any>>} */
+  const saida = {};
+  if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return saida;
+  for (const [chave, bruto] of Object.entries(valor)) {
+    if (!chave || chave === '__proto__' || chave.length > 400) continue;
+    const draft = normalizarRascunhoPdfLivre(bruto);
+    if (draft) saida[chave] = draft;
+  }
+  return saida;
 }
 
 /**
@@ -314,6 +333,11 @@ export function sanitizarEstadoFiel(salvoBruto) {
   for (const [id, entrada] of Object.entries(/** @type {Record<string, unknown>} */ (estados))) {
     if (id === '__proto__') continue;
     saida.courseStates[id] = sanitizarEstadoCurso(entrada);
+  }
+  /* Rascunhos de PDF das matérias (reabertura 20/12, fix 473): só existem
+     quando gravados; entrada inválida some como no `getDraft` fiel. */
+  if (Object.prototype.hasOwnProperty.call(fonte, 'pdfDrafts')) {
+    saida.pdfDrafts = sanitizarRascunhosPdf(fonte.pdfDrafts);
   }
   const alturaComposer = comoAlturaComposer(fonte.composerHeight);
   if (alturaComposer) saida.composerHeight = alturaComposer; else delete saida.composerHeight;
